@@ -1,0 +1,5 @@
+#nível poo
+var erros: Erro[] = [novo ErroDeValor("a"), novo ErroDeÍndice("b"), novo ErroAritmético("c"), novo ErroNãoImplementado("d")]
+para x em erros {
+    escreva("${refletir(x).nome}: é Erro? ${x é Erro}, é ErroDeValor? ${x é ErroDeValor}")
+}

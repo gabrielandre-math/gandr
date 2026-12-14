@@ -1,0 +1,9 @@
+erro[E2050]: tratamento de erros (`tente`) não faz parte de Algoritmos 2
+ --> excecao_fora_de_poo.gandr:2:1
+  |
+2 | tente {
+  | ^^^^^^^ recurso de Programação Orientada a Objetos
+  |
+  = explicação: o arquivo declara `#nível algoritmos2`; tratamento de erros (`tente`) existe no Gandr e faz parte de Programação Orientada a Objetos
+  = saiba mais: gandr explicar E2050
+

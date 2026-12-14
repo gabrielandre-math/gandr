@@ -1,0 +1,11 @@
+erro[E2102]: `Ponto` já foi importado
+ --> nome_importado_duplicado.gandr:3:8
+  |
+2 | importar { Ponto } de "_modulos/geometria"
+  |            ----- importado aqui
+3 | classe Ponto { }
+  |        ^^^^^ declarado de novo aqui
+  |
+  = sugestão: use outro nome, ou importe com outro nome: `importar { X como Y } de ...`
+  = saiba mais: gandr explicar E2102
+

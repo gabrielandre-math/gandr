@@ -1,0 +1,12 @@
+aviso[W0106]: este `pegue` nunca é alcançado
+ --> pegue_inalcancavel.gandr:6:3
+  |
+4 | } pegue (erro: Erro) {
+  |   -------------------- este `pegue` já trata esse erro
+...
+6 | } pegue (erro: ErroDeValor) {
+  |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^ erro já tratado acima
+  |
+  = sugestão: coloque os `pegue` mais específicos primeiro
+  = saiba mais: gandr explicar W0106
+

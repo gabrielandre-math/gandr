@@ -1,0 +1,6 @@
+#nível poo
+tente {
+    falhar novo ErroDeValor("idade negativa")
+} pegue (erro) {
+    escreva(erro)
+}

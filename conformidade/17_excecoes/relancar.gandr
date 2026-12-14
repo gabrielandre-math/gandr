@@ -1,0 +1,14 @@
+#nível poo
+função processar() {
+    tente {
+        falhar novo ErroDeChave("sem chave")
+    } pegue (erro) {
+        escreva("registrando: ${erro.mensagem}")
+        falhar erro
+    }
+}
+tente {
+    processar()
+} pegue (erro: ErroDeChave) {
+    escreva("tratado em cima")
+}

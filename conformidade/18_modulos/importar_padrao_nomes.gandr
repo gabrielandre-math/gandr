@@ -1,0 +1,4 @@
+#nível poo
+importar { raiz, potência } de matemática
+escreva(raiz(49))
+escreva(potência(2, 10))

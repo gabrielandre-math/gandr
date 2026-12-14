@@ -1,0 +1,17 @@
+#nível poo
+exportar const PI_APROX = 3.14
+
+exportar função áreaCírculo(r: real): real {
+    retorna PI_APROX * r * r
+}
+
+exportar classe Ponto {
+    x: real
+    y: real
+    construtor(x: real, y: real) { isto.x = x; isto.y = y }
+    distância(o: Ponto): real {
+        retorna ((isto.x - o.x) ** 2 + (isto.y - o.y) ** 2) ** 0.5
+    }
+}
+
+função auxiliarSecreta(): texto { retorna "escondida" }

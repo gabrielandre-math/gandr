@@ -1,0 +1,9 @@
+erro[E2038]: `pegue` recebe classes de erro, mas Coisa não é erro
+ --> pegue_tipo_nao_erro.gandr:5:13
+  |
+5 | } pegue (x: Coisa) {
+  |             ^^^^^ não herda de Erro
+  |
+  = sugestão: declare `classe MeuErro herda Erro { }`
+  = saiba mais: gandr explicar E2038
+

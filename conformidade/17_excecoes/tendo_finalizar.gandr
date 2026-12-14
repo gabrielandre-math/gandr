@@ -1,0 +1,11 @@
+#nível poo
+classe Recurso {
+    nome: texto
+    construtor(n: texto) { isto.nome = n; escreva("abrindo ${n}") }
+    usar() { escreva("usando ${isto.nome}") }
+    finalizar() { escreva("fechando ${isto.nome}") }
+}
+tendo novo Recurso("banco") como r {
+    r.usar()
+}
+escreva("fim")

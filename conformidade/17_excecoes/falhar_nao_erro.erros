@@ -1,0 +1,10 @@
+erro[E3050]: Erro: socorro
+ --> falhar_nao_erro.gandr:2:1
+  |
+2 | falhar "socorro"
+  | ^^^^^^^^^^^^^^^^ o erro aconteceu aqui
+  |
+  = explicação: o erro foi lançado com `falhar` e nenhum `tente ... pegue` o tratou
+  = sugestão: envolva a chamada num `tente` e trate o erro num `pegue`
+  = saiba mais: gandr explicar E3050
+

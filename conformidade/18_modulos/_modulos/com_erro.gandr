@@ -1,0 +1,4 @@
+#nível poo
+exportar função quebrada(): inteiro {
+    retorna "texto"
+}

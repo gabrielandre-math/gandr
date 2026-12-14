@@ -1,0 +1,9 @@
+erro[E1001]: `tente` sem `pegue` nem `finalmente`
+ --> tente_sem_pegue.gandr:2:1
+  |
+2 | tente {
+  | ^^^^^^^ este `tente` não trata erro nenhum
+  |
+  = sugestão: acrescente `pegue (erro) { ... }` depois do bloco
+  = saiba mais: gandr explicar E1001
+

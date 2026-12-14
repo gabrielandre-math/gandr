@@ -1036,7 +1036,7 @@ impl<'c> Verificador<'c> {
         itens: &[Expr],
         esperado: Option<&Tipo>,
     ) -> Tipo {
-        self.exigir_nivel(Nivel::Algoritmos2, e.span, "conjuntos");
+        self.exigir_nivel(Nivel::Algoritmos2, e.span, "o uso de conjuntos");
         let elem_esperado = match esperado.map(|t| self.res(t)) {
             Some(Tipo::Conjunto(t)) => Some(*t),
             _ => None,

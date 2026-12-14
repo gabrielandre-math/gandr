@@ -1,0 +1,9 @@
+erro[E2009]: `tendo` precisa de um objeto com `finalizar()`, mas isto é Caneca
+ --> tendo_sem_finalizar.gandr:3:7
+  |
+3 | tendo novo Caneca() como c {
+  |       ^^^^^^^^^^^^^ isto é Caneca
+  |
+  = explicação: ao sair do bloco, o Gandr chama `finalizar()` do objeto, mesmo se houver erro
+  = saiba mais: gandr explicar E2009
+
