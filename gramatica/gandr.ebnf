@@ -1,0 +1,110 @@
+(* Gramática do Gandr, fase 1 (níveis algoritmos1 e algoritmos2).
+   Esta é a gramática que o parser de crates/gandr_sintaxe aceita hoje.
+   A gramática completa, com classes, módulos e exceções, está na seção 15
+   de docs/especificacao.md e entra aqui à medida que as fases avançam.
+
+   Notação: { x } repete zero ou mais vezes, [ x ] é opcional,
+   "x" é texto literal, MAIÚSCULAS são tokens do analisador léxico.
+   A precedência das expressões vai da menor (atribuição) para a maior
+   (pós-fixos), como na tabela da seção 2.5 da especificação. *)
+
+programa        = { NOVA_LINHA } { diretiva } { declaracao } FIM ;
+diretiva        = "#" "nível" IDENT NOVA_LINHA ;      (* algoritmos1 | algoritmos2 | poo | estruturas | completo *)
+
+declaracao      = decl_var | decl_funcao | instrucao ;
+
+decl_var        = ( "var" | "variável" | "const" | "constante" | "fixo" )
+                  alvo_decl [ ":" tipo ] [ "=" expressao ] fim ;
+alvo_decl       = IDENT { "," IDENT }
+                | "(" alvo_decl { "," alvo_decl } ")" ;
+
+decl_funcao     = "função" IDENT "(" [ params ] ")" [ ":" tipo ] bloco ;
+params          = param { "," param } ;
+param           = IDENT [ ":" tipo ] [ "=" expressao ] ;
+
+instrucao       = se | enquanto | fazer | repita | para | escolha | rotulado
+                | "retorna" [ expressao ] fim
+                | "sustar" [ IDENT ] fim
+                | ( "continua" | "continuar" ) [ IDENT ] fim
+                | "asserção" expressao [ "," expressao ] fim
+                | instrucao_expr fim
+                | bloco ;
+
+instrucao_expr  = expressao
+                | alvos ( "=" | "<-" ) expressao { "," expressao }   (* a, b = b, a *)
+                | alvo OP_ATRIB expressao
+                | alvo ( "++" | "--" ) ;
+alvos           = alvo { "," alvo } ;
+alvo            = IDENT | posfixa "[" expressao "]" | posfixa "." IDENT ;
+OP_ATRIB        = "+=" | "-=" | "*=" | "/=" | "\=" | "%=" | "**=" ;
+
+se              = "se" expressao bloco [ "senão" ( se | bloco ) ] ;
+enquanto        = "enquanto" expressao bloco ;
+fazer           = ( "fazer" | "faça" ) bloco "enquanto" expressao fim ;
+repita          = "repita" bloco "até" expressao fim ;
+para            = "para" IDENT "de" expressao "até" expressao [ "passo" expressao ] bloco
+                | "para" [ "cada" ] padrao_laco "em" expressao bloco
+                | "para" "(" [ decl_var_curta | instrucao_expr ] ";" [ expressao ] ";"
+                  [ instrucao_expr ] ")" bloco ;
+padrao_laco     = IDENT | "(" IDENT { "," IDENT } ")" ;
+decl_var_curta  = "var" IDENT [ ":" tipo ] "=" expressao ;
+escolha         = "escolha" expressao "{" { "caso" expressao { "," expressao } ":" corpo_caso }
+                  [ "padrão" ":" corpo_caso ] "}" ;
+corpo_caso      = bloco | { declaracao } ;
+rotulado        = IDENT ":" ( enquanto | para | fazer | repita ) ;
+bloco           = "{" { declaracao } "}" ;
+
+tipo            = tipo_base { "[]" } [ "?" ]
+                | "(" tipo ")"                                  (* agrupamento *)
+                | "(" tipo "," [ tipo { "," tipo } ] ")" { "[]" } [ "?" ]   (* tupla *)
+                | "(" [ tipo { "," tipo } ] ")" "=>" tipo       (* função *)
+                | "função" "(" [ tipo { "," tipo } ] ")" [ ":" tipo ] ;
+tipo_base       = IDENT [ "<" tipo { "," tipo } ">" ] ;
+                  (* inteiro, real, texto, caractere, lógico, qualquer, vazio,
+                     dicionário<K, V>, intervalo *)
+
+expressao       = ternario ;
+ternario        = coalescencia [ "?" expressao ":" expressao ] ;
+coalescencia    = ou [ ( "??" | "?:" ) coalescencia ] ;
+ou              = e { "ou" e } ;
+e               = nao { "e" nao } ;
+nao             = "não" nao | comparacao ;
+comparacao      = bit_ou { OP_COMP bit_ou } ;               (* encadeável: 0 <= i < n *)
+OP_COMP         = "==" | "!=" | "<" | "<=" | ">" | ">=" | "em" | "não" "em" ;
+bit_ou          = bit_xou { "|" bit_xou } ;
+bit_xou         = bit_e { "^" bit_e } ;
+bit_e           = deslocamento { "&" deslocamento } ;
+deslocamento    = intervalo { ( "<<" | ">>" ) intervalo } ;
+intervalo       = aditiva [ ( ".." | "..=" ) aditiva ] ;
+aditiva         = multiplicativa { ( "+" | "-" ) multiplicativa } ;
+multiplicativa  = unaria { ( "*" | "/" | "\" | "%" ) unaria } ;
+unaria          = ( "-" | "+" | "~" ) unaria | potencia ;
+potencia        = posfixa [ "**" unaria ] ;                  (* direita: -2 ** 2 = -4 *)
+posfixa         = primaria { "(" [ args ] ")"
+                           | "." ( IDENT | INTEIRO )
+                           | "[" expressao "]"
+                           | "[" [ expressao ] ":" [ expressao ] [ ":" [ expressao ] ] "]"
+                           | "!" } ;
+args            = arg { "," arg } ;
+arg             = [ IDENT ":" ] expressao ;                  (* argumento nomeado: casas: 2 *)
+
+primaria        = INTEIRO | REAL | TEXTO | TEXTO_INTERPOLADO | CARACTERE
+                | "verdadeiro" | "falso" | "nulo" | IDENT
+                | "(" expressao ")"
+                | "(" expressao "," [ expressao { "," expressao } ] ")"     (* tupla *)
+                | "[" [ expressao { "," expressao } [ "," ] ] "]"
+                | "{" ":" "}"
+                | "{" expressao ":" expressao { "," expressao ":" expressao } [ "," ] "}"
+                | lambda
+                | "função" "(" [ params ] ")" [ ":" tipo ] bloco
+                | "tipo" "de" unaria
+                | se_valor ;
+se_valor        = "se" expressao bloco_valor "senão" ( bloco_valor | se_valor ) ;
+bloco_valor     = "{" expressao "}" ;
+lambda          = ( IDENT | "(" [ params ] ")" [ ":" tipo ] ) "=>" ( expressao | bloco ) ;
+
+fim             = ";" | NOVA_LINHA | (* antes de "}" ou do fim do arquivo *) ;
+
+(* Continuação de linha: dentro de ( ), [ ] e { } de expressão, as quebras
+   de linha são ignoradas; uma linha que termina em operador binário ou em
+   vírgula continua na seguinte. *)

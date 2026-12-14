@@ -1,0 +1,725 @@
+# 08. Especificação da nova linguagem (versão 0.1, proposta)
+
+> Esta é a especificação de referência do Gandr. O comando é `gandr` e os arquivos usam a extensão `.gandr`. O que já roda está marcado no README; o resto descreve as fases seguintes do plano.
+
+Objetivo: uma linguagem em português para ensinar Algoritmos, Programação Orientada a Objetos e Estruturas de Dados a universitários, que cubra tudo o que a Delégua oferece (relatórios 01 a 06) e corrija o que nela atrapalha o ensino. Cada decisão abaixo diz, quando relevante, o que a Delégua faz e por que o Gandr faz diferente.
+
+## 1. Princípios de projeto
+
+1. **O aluno sempre entende o que aconteceu.** Todo erro tem código fixo, linha e coluna, trecho sublinhado, explicação em português e, quando dá, sugestão de correção. Nada do sistema hospedeiro vaza (na Delégua vazam `TypeError`, `true`, `[object Object]` e a pilha do JavaScript).
+2. **Uma regra para cada coisa.** Uma regra de veracidade, uma igualdade, uma inferência de tipos, a mesma cadeia de análise na CLI, no editor web e no VS Code (na Delégua as três ferramentas dão respostas diferentes para o mesmo programa).
+3. **O que se ensina é o que roda.** `inteiro` é inteiro de verdade, estouro é detectado, recursão infinita gera "estouro de pilha" com explicação, o depurador tem a mesma semântica da execução normal (na Delégua os fechamentos ficam desligados ao depurar).
+4. **A memória é visível.** Pilha, montão, objetos e referências podem ser vistos a cada passo, para frente e para trás.
+5. **A linguagem cresce com a disciplina.** Níveis liberam recursos aos poucos (Algoritmos 1, Algoritmos 2, POO, Estruturas de Dados, Completo).
+6. **Português de verdade.** Palavras com e sem acento são equivalentes, formas imperativa e infinitiva são aceitas (configurável), mensagens com concordância correta.
+7. **Rápida o bastante para Algoritmos.** Entradas de 10^6 elementos rodam em tempo razoável (a Delégua usa um `await` por nó da árvore e ordenação O(n²) na biblioteca).
+
+## 2. Léxico
+
+### 2.1 Arquivo e codificação
+- Código-fonte em UTF-8. Fim de linha `\n` ou `\r\n`.
+- Identificadores: letras Unicode (inclui acentuadas e `ç`), dígitos e `_`, sem começar por dígito. Normalização NFC antes de comparar, para que `ação` digitado de formas diferentes seja o mesmo nome.
+- `;` é opcional no fim de linha. Uma expressão continua na linha seguinte quando a linha termina em operador binário, vírgula ou parêntese, colchete ou chave aberta. Regra única e documentada (na Delégua `(` na linha seguinte vira chamada mas `++` não vira pós-fixo).
+
+### 2.2 Comentários
+```gandr
+// comentário de linha
+/* comentário de bloco /* aninhável */ */
+/** comentário de documentação: @parametro, @retorna, @exemplo, @lança, @obsoleto, @veja, @complexidade */
+```
+Comentários de documentação alimentam `ajuda()`, o passar o mouse do editor e o gerador de documentação; blocos `@exemplo` viram testes executáveis (como os doctests do Rust).
+
+### 2.3 Palavras reservadas
+Todas aceitam a forma sem acento. O lexador normaliza para um único token por conceito (a Delégua tem tokens duplicados como `FUNCAO` e `FUNÇÃO`, o que espalha `ou` pelo parser).
+
+| Grupo | Palavras |
+|---|---|
+| Declarações | `var`, `variável`, `const`, `constante`, `fixo`, `função`, `classe`, `interface`, `enumeração`, `registro`, `extensão`, `tipo` (apelido), `módulo` |
+| Controle | `se`, `senão`, `enquanto`, `fazer`/`faça`, `repita`, `até`, `para`, `cada`, `de`, `em`, `passo`, `escolha`, `caso`, `padrão`, `sustar`, `continua`, `retorna`, `tente`, `pegue`, `finalmente`, `falhar`, `tendo`, `como` |
+| POO | `novo`, `isto`, `super`, `herda`, `implementa`, `mescla`, `construtor`, `público`, `privado`, `protegido`, `estático`, `abstrata`/`abstrato`, `final`, `operador`, `obter`, `definir`, `estrangeira` |
+| Operadores em palavra | `e`, `ou`, `não`, `contém`, `é`, `tipo de` (locução) |
+| Literais | `verdadeiro`, `falso`, `nulo` |
+| Módulos | `importar`, `exportar`, `tudo` |
+| E/S e utilidades | `escreva`, `leia`, `ajuda`, `asserção` |
+| Reservadas para o futuro | `assíncrona`, `aguardar`, `produzir`, `tarefa` |
+
+Formas infinitivas aceitas: `escrever`, `ler`, `retornar`, `escolher`, `tentar`, `pegar`, `continuar`, `importar`, `repetir`. A configuração do projeto escolhe `ambas` (padrão), `imperativa` ou `infinitiva` (a Delégua tem esse filtro só pela metade).
+
+`quebrar` não existe (na Delégua é reservada e morta). O laço é interrompido com `sustar`.
+
+### 2.4 Literais
+| Literal | Exemplos | Observações |
+|---|---|---|
+| Inteiro | `42`, `1_000_000`, `0xFF`, `0b1010`, `0o17` | separador `_` (a Delégua não tem) |
+| Real | `3.14`, `1e3`, `2.5e-3` | |
+| Inteiro grande | `123456789012345678901234567890g` | sufixo `g`; equivale ao `longo` da Delégua, mas sem limite |
+| Texto | `"olá"`, `'olá'` | aspas simples ou duplas, como na Delégua |
+| Texto multilinha | `"""..."""` | remove a indentação comum |
+| Interpolação | `"Olá, ${nome}! Você tem ${idade + 1} anos."` | analisada na compilação, com erro de sintaxe apontando dentro do texto; escape `\$`; chaves internas permitidas (na Delégua a interpolação é reanalisada a cada execução e apaga chaves) |
+| Texto cru | `c"C:\pasta\arquivo"` | sem escapes |
+| Caractere | `` `a` `` | crase evita a ambiguidade da Delégua, onde `'D'` vira caractere e `'Do'` vira texto |
+| Lógico | `verdadeiro`, `falso` | |
+| Nulo | `nulo` | só cabe em tipo opcional `T?` |
+| Vetor | `[1, 2, 3]`, `[]` | |
+| Dicionário | `{"a": 1, "b": 2}`, `{:}` (vazio) | chaves de qualquer tipo comparável, não só texto |
+| Conjunto | `#{1, 2, 3}` | novo |
+| Tupla | `(1, "a")`, `(1,)` | sem limite de tamanho; acesso `t.0` ou por nome (`t.primeiro`) até o décimo, cobrindo Dupla a Deceto da Delégua |
+| Intervalo | `1..10` (exclusivo), `1..=10` (inclusivo), `10..1 passo -1` | |
+| Expressão regular | `r/[0-9]+/i` | a Delégua usa `\|\|...\|\|`, que conflita com OU e perde espaços |
+| Função anônima | `função(x: inteiro) { retorna x * 2 }`, `(x) => x * 2` | |
+
+### 2.5 Operadores e precedência
+Da menor para a maior. Tabela única, publicada na gramática formal e testada contra o parser (a gramática ANTLR da Delégua está desatualizada em relação ao parser real).
+
+| Nível | Operadores | Associatividade |
+|---|---|---|
+| 1 | `=`, `<-`, `+=`, `-=`, `*=`, `/=`, `\=`, `%=`, `**=`, `&=`, `\|=`, `^=`, `<<=`, `>>=`, `??=` | direita |
+| 2 | `c ? a : b` | direita |
+| 3 | `??` e `?:` (sinônimos, coalescência de nulo, **com curto-circuito**) | direita |
+| 4 | `ou` | esquerda |
+| 5 | `e` | esquerda |
+| 6 | `não` (prefixo lógico) | direita |
+| 7 | `==`, `!=`, `<`, `<=`, `>`, `>=`, `em`, `não em`, `contém`, `não contém`, `é`, `não é` (encadeáveis: `0 <= i < n`) | ver nota |
+| 8 | `\|` | esquerda |
+| 9 | `^` (ou exclusivo de bits) | esquerda |
+| 10 | `&` | esquerda |
+| 11 | `<<`, `>>` | esquerda |
+| 12 | `..`, `..=` | nenhuma |
+| 13 | `+`, `-` | esquerda |
+| 14 | `*`, `/`, `\` (divisão inteira), `%` | esquerda |
+| 15 | `-`, `+`, `~`, `!` (prefixos) | direita |
+| 16 | `**` | direita (`-2 ** 2 = -4`) |
+| 17 | `f()`, `a.b`, `a?.b`, `a[i]`, `a[i:j:k]`, `a!` (desembrulhar opcional) | esquerda |
+
+Notas:
+- **Comparações encadeadas** como Python: `0 <= i < n` significa `0 <= i e i < n`. Pertinência (`em`, `contém`) fica no mesmo nível das comparações, igual a Python (na Delégua `em` fica entre `e` e `==`, e `x em v == verdadeiro` dá resultado inesperado).
+- `e`/`ou` são **sempre lógicos** e exigem `lógico` (na Delégua `1 e 2` vira operação de bits e dá 0). Bits usam `& | ^ ~ << >>`, com `^` entre `&` e `|` como em C e Python.
+- `!` é sinônimo de `não` só como prefixo de expressão lógica.
+- `++` e `--` existem como **instruções** (`i++`), não como expressões, para evitar `a[i++] = i` em sala. Nível Completo libera o uso em expressão com aviso.
+- `<-` é atribuição alternativa (estilo pseudocódigo, como na Delégua e no VisuAlg).
+- `\` é divisão inteira (como na Delégua); `/` entre inteiros dá real.
+
+## 3. Tipos
+
+### 3.1 Tipos embutidos
+| Tipo | Representação | Notas |
+|---|---|---|
+| `inteiro` | 64 bits com sinal | estouro gera erro E3001 "estouro de inteiro" com explicação; `inteiro.máximo`, `inteiro.mínimo` |
+| `inteiroGrande` | precisão arbitrária | cobre `longo` da Delégua; `longo` aceito como apelido |
+| `real` | IEEE 754, 64 bits | `número` aceito como apelido de `real` para quem vem da Delégua |
+| `decimal` | decimal exato (28 dígitos) | para dinheiro; novo |
+| `lógico` | verdadeiro/falso | |
+| `caractere` | um escalar Unicode | |
+| `texto` | UTF-8 imutável | `tamanho()` conta grafemas (emoji e acento combinado contam 1); `bytes()` e `escalares()` existem |
+| `vetor<T>` ou `T[]` | dinâmico, contíguo | |
+| `dicionário<K, V>` | tabela de dispersão com ordem de inserção | |
+| `conjunto<T>` | tabela de dispersão | novo |
+| `(A, B, ...)` | tupla imutável | |
+| `intervalo` | `1..10` | iterável, preguiçoso |
+| `T?` | opcional | único lugar onde `nulo` cabe |
+| `função(A, B): R` | tipo de função | |
+| `qualquer` | dinâmico verificado em execução | ponte para código no estilo da Delégua |
+| `vazio` | ausência de valor de retorno | |
+| `nunca` | função que não retorna (ex.: sempre falha) | |
+
+### 3.2 Regras
+- **Estática com inferência local.** `var x = 3` infere `inteiro`. Parâmetros de função e propriedades de classe exigem tipo nos níveis POO em diante; em Algoritmos 1 podem ser omitidos e são inferidos pelo uso (com dica no editor mostrando o tipo inferido).
+- `qualquer` desliga a verificação estática para aquele valor e a transfere para a execução. Útil para portar código da Delégua e para ensinar a diferença entre tipagem estática e dinâmica.
+- **Conversões só explícitas**: `real(3)`, `inteiro(3.7)` (trunca, com nome claro `truncar`), `texto(42)`, `inteiro("42")` devolve `inteiro?` ou falha conforme a variante (`inteiro.de("42")` devolve opcional, `inteiro.converter("42")` falha com mensagem). Exceção: `inteiro` é promovido para `real` em operação mista (`1 + 2.5` dá `3.5`), regra única e documentada. Na Delégua `var x: inteiro = 3.7` passa em silêncio.
+- **Veracidade:** condições de `se`, `enquanto`, `?:` e operandos de `e`/`ou`/`não` exigem `lógico`. `se lista { }` é erro E2010 com sugestão `se não lista.vazio() { }`. (Na Delégua texto vazio e vetor vazio contam como verdadeiro.)
+- **Igualdade:** `==` é estrutural para texto, números, tuplas, vetores, dicionários, conjuntos, registros e enumerações; para objetos de classe é identidade, a menos que a classe defina `operador ==`. `mesmo(a, b)` testa identidade sempre. As asserções de teste usam essa mesma igualdade (na Delégua `afirmar.igual([1,2],[1,2])` falha).
+- **Nulo:** só em `T?`. Acesso seguro `a?.b`, coalescência `a ?? b`, desembrulhar `a!` (falha com E3010 se nulo), `se var x = opcional { ... }` (vincula se não nulo), e casamento de padrões. Variável `T?` não pode ser usada como `T` sem verificação (análise de fluxo estreita o tipo após `se x != nulo`).
+- **Genéricos** em funções, classes, interfaces e registros: `classe Pilha<T>`, `função maior<T: Comparável>(a: T, b: T): T`. Restrições por interface. Monomorfização na compilação para bytecode não é necessária; a VM trabalha com valores etiquetados e os genéricos são verificados estaticamente.
+- **Apelidos de tipo:** `tipo Matriz = real[][]`.
+- **Variância:** vetores são invariantes (evita o problema clássico de covariância de arrays do Java, explicado na mensagem de erro).
+
+### 3.3 Conversão e texto de valores
+`texto(v)` e `escreva(v)` usam sempre a representação em português: `verdadeiro`, `[1, 2, 3]`, `{"a": 1}`, `(1, "a")`, `Ponto(x: 1.0, y: 2.0)` para registros, `<Cachorro #12>` para objetos sem `paraTexto()`. Nunca `true` ou `[object Object]`.
+
+## 4. Declarações e escopo
+
+```gandr
+var idade: inteiro = 20
+var nome = "Ana"            // tipo inferido: texto
+const PI = 3.14159
+fixo LIMITE = 100           // sinônimo de const, como na Delégua
+var a, b = 1, 2             // atribuição múltipla
+var (q, r) = divmod(17, 5)  // desestruturação de tupla
+var [primeiro, ...resto] = lista   // desestruturação de vetor (a Delégua não tem)
+var {nome, idade} = pessoa  // desestruturação de registro ou objeto, cada nome com o seu tipo
+```
+
+- Escopo de bloco. A variável de controle do `para` e do `para cada` pertence ao laço e **não vaza** (na Delégua vaza).
+- Usar variável antes de atribuir é erro de compilação (análise de atribuição definida).
+- Sombreamento em bloco interno gera aviso didático W0102.
+- Funções globais da biblioteca não podem ser redefinidas sem `substituir` explícito (na Delégua `var tamanho = 3` apaga a função sem aviso).
+- Constantes são imutáveis em profundidade para tipos de valor; para objetos, `const` fixa a referência e a mensagem explica a diferença (tópico de POO).
+
+## 5. Estruturas de controle
+
+```gandr
+se nota >= 7 {
+    escreva("aprovado")
+} senão se nota >= 5 {
+    escreva("prova final")
+} senão {
+    escreva("reprovado")
+}
+
+enquanto i < n { i += 1 }
+
+fazer { x = leia.inteiro("valor: ") } enquanto x < 0
+
+repita { tentativas += 1 } até acertou      // estilo VisuAlg, novo na Delégua padrão
+
+para i de 1 até 10 { escreva(i) }            // inclusivo, estilo pseudocódigo
+para i de 10 até 1 passo -2 { escreva(i) }
+para i em 0..n { escreva(i) }                // intervalo
+para (var i = 0; i < n; i++) { escreva(i) }  // forma C, coberta como na Delégua
+para cada x em lista { escreva(x) }
+para cada (i, x) em lista.enumerar() { escreva(i, x) }
+para cada (chave, valor) em dicionario { escreva(chave, valor) }
+
+escolha comando {
+    caso "sair", "fim": sustar
+    caso texto t se t.começaCom("ir "): mover(t.fatiar(3))
+    padrão: escreva("comando desconhecido")
+}
+
+tente {
+    var n = inteiro.converter(leia())
+} pegue (e: ErroDeConversão) {
+    escreva("Digite um número: ", e.mensagem)
+} pegue (e) {
+    escreva("Outro erro: ", e)
+} senão {
+    escreva("sem erro")           // como na Delégua
+} finalmente {
+    escreva("fim")
+}
+
+falhar ErroDeValor("saldo insuficiente")
+
+tendo arquivo = abrir("dados.txt") como f {    // gerenciador de contexto; finalizar() SEMPRE roda, inclusive com erro
+    escreva(f.lerTudo())
+}
+
+asserção x > 0, "x deve ser positivo"
+```
+
+- `sustar` e `continua` aceitam rótulo: `sustar externo` com `externo: para i ...` (a Delégua não tem rótulos).
+- `escolha` com casamento de padrões (seção 8.3). Sem queda para o próximo caso; vários valores separados por vírgula.
+- **Laços e `se` como expressão** (cobre o "laço como construto" da Delégua de forma mais clara): `var m = se a > b { a } senão { b }`. Para laços, o valor é dado por `sustar valor`: `var achou = para cada x em v { se x > 10 { sustar x } } senão { -1 }`.
+- **Compreensão de lista** (como na Delégua): `[x * x para cada x em 0..10 se x % 2 == 0]`, e também de dicionário e conjunto.
+
+## 6. Funções
+
+```gandr
+função somar(a: inteiro, b: inteiro = 0): inteiro {
+    retorna a + b
+}
+
+função média(...valores: real[]): real {         // variádica
+    retorna valores.somar() / valores.tamanho()
+}
+
+função dividir(a: inteiro, b: inteiro): (inteiro, inteiro) {   // vários retornos via tupla
+    retorna (a \ b, a % b)
+}
+
+var dobro = (x: inteiro) => x * 2
+var contador = criarContador()      // fechamentos com captura por referência, iguais ao depurar ou não
+
+escreva(somar(b: 3, a: 2))          // argumentos nomeados
+```
+
+- Recursão com limite de profundidade configurável (padrão 10.000 quadros); estouro gera E3020 "estouro de pilha" mostrando os últimos quadros e a sugestão de conferir o caso base.
+- Funções são valores de primeira classe; `função` pode ser aninhada.
+- Retorno estruturado da Delégua (retornar `{campo: valor}` que vira construtor) é coberto por registros: `retorna Ponto(x: 1, y: 2)`.
+- Anotação `@pura` (opcional) pede ao verificador que proíba efeitos colaterais; útil em aulas de programação funcional.
+
+## 7. Orientação a objetos
+
+### 7.1 Classes
+```gandr
+classe Conta {
+    privado saldo: decimal = 0          // valor inicial na declaração (a Delégua não aceita)
+    público titular: texto
+    estático total: inteiro = 0
+
+    construtor(titular: texto) {
+        isto.titular = titular
+        Conta.total += 1
+    }
+
+    público depositar(valor: decimal) {
+        se valor <= 0 { falhar ErroDeValor("depósito precisa ser positivo") }
+        isto.saldo += valor
+    }
+
+    público obter saldoAtual: decimal { retorna isto.saldo }      // acessor
+    público definir limite(v: decimal) { ... }
+
+    paraTexto(): texto { retorna "Conta de ${isto.titular}" }
+}
+
+var c = novo Conta("Ana")
+c.depositar(100)
+escreva(c.saldoAtual)
+```
+
+- **`novo` obrigatório** para criar objeto. A Delégua cria objeto chamando a classe como função, o que esconde do aluno a diferença entre chamar função e instanciar. O dialeto de compatibilidade Delégua aceita sem `novo`.
+- Visibilidade por membro (`público` é o padrão) e também em bloco, para compatibilidade: `privado { ... }` (a Delégua só aceita bloco).
+- `protegido`: visível na classe e nas subclasses, verificado na compilação e na execução.
+- Propriedades declaradas são as únicas que existem: atribuir propriedade não declarada é erro (evita o erro de digitação `isto.sado = 10` criar campo novo).
+- `isto` dentro de método; método que não usa `isto` recebe dica "poderia ser estático".
+- `paraTexto()`, `operador ==`, `dispersão()` e `comparar()` são os métodos especiais (protocolo de objetos).
+
+### 7.2 Herança, interfaces e mesclas
+```gandr
+classe abstrata Forma {
+    abstrato área(): real
+    descrever(): texto { retorna "forma de área ${isto.área()}" }
+}
+
+classe Círculo herda Forma implementa Desenhável, Comparável<Círculo> {
+    raio: real
+    construtor(raio: real) { super.construtor(); isto.raio = raio }
+    área(): real { retorna PI * isto.raio ** 2 }
+    desenhar(t: Tela) { ... }
+    comparar(outro: Círculo): inteiro { retorna isto.raio.comparar(outro.raio) }
+}
+
+interface Desenhável {
+    desenhar(t: Tela)
+    padrão contorno(): texto { retorna "linha" }    // método padrão
+}
+
+mescla Registrável {                 // mixin com estado e métodos
+    log: texto[] = []
+    registrar(m: texto) { isto.log.adicionar(m) }
+}
+classe Serviço herda Base mescla Registrável { ... }
+```
+
+- **Herança simples de classes** (`herda`), **interfaces múltiplas** (`implementa`) com métodos padrão, e **mesclas** (`mescla`) para reuso horizontal. Isso cobre a herança múltipla da Delégua com uma regra que o aluno consegue prever; a ordem de resolução é linear e mostrada por `ajuda(Classe)`.
+- `classe final` impede herança; `final` em método impede sobrescrita.
+- Sobrescrita exige anotação `@sobrescreve`, com erro se nada for sobrescrito (pega erro de digitação no nome).
+- Interfaces podem ser declaradas depois do uso e importadas de outros módulos (limitações documentadas da Delégua).
+- `x é Círculo` testa tipo e estreita o tipo dentro do `se`. `tipo de x` devolve o nome do tipo (como na Delégua).
+- **Sobrecarga de operadores**: `operador +(outro: Vetor2): Vetor2`, também `-`, `*`, `/`, `==`, `<` (via `comparar`), `[]` (índice), `chamar`.
+- **Extensões** (como na Delégua): `extensão texto { gritar(): texto { retorna isto.maiúsculo() + "!" } }`, visíveis só onde o módulo da extensão é importado.
+- **Classe estrangeira** (FFI, como na Delégua): `classe estrangeira Janela @biblioteca("gtk") { ... }`, liberada só no nível Completo e fora do modo sandbox.
+
+### 7.3 Registros e enumerações
+```gandr
+registro Ponto { x: real, y: real }                   // valor imutável com igualdade estrutural
+var p = Ponto(x: 1, y: 2)
+var q = p.com(y: 5)                                    // cópia alterada
+
+enumeração Cor { Vermelho, Verde, Azul }
+
+enumeração Forma {
+    Círculo(raio: real),
+    Retângulo(largura: real, altura: real),
+    Ponto
+}
+
+função área(f: Forma): real {
+    escolha f {
+        caso Círculo(r): retorna PI * r * r
+        caso Retângulo(l, a): retorna l * a
+        caso Ponto: retorna 0
+    }   // o compilador avisa se faltar um caso (exaustividade)
+}
+```
+A Delégua não tem enumerações nem casamento de padrões; os registros substituem o retorno estruturado dela.
+
+### 7.4 Decoradores
+Sintaxe igual à da Delégua, `@nome.pontuado(chave = valor)`, aplicável a classe, método, propriedade, função e chamada. Diferença: os decoradores da biblioteca padrão têm significado definido (`@teste`, `@sobrescreve`, `@obsoleto("use x")`, `@pura`, `@complexidade("O(n log n)")`, `@limiteTempo(2s)`), e os de usuário são metadados lidos por reflexão (`refletir(Classe).decoradores`), útil para frameworks como o Líquido.
+
+## 8. Módulos e pacotes
+
+```gandr
+// arquivo geometria.gandr
+exportar função área(r: real): real { retorna PI * r * r }
+exportar classe Círculo { ... }
+função auxiliar() { }        // não exportada
+
+// arquivo principal.gandr
+importar geometria                        // usa geometria.área(...)
+importar { área, Círculo } de geometria
+importar tudo como g de "pasta/geometria.gandr"
+importar { área como a } de geometria
+exportar { área } de geometria             // reexportação (cobre "para reexportação" da Delégua)
+```
+
+- **Exportação explícita** com `exportar` (na Delégua tudo é exportado, o que dificulta ensinar encapsulamento). O dialeto de compatibilidade exporta tudo.
+- Cada módulo é carregado **uma vez** e compartilhado (na Delégua cada `importar` cria uma instância nova no Node).
+- Tipos de outros módulos podem ser usados em anotações: `var c: geometria.Círculo`.
+- Importar nome inexistente é erro com sugestão (na Delégua é ignorado em silêncio).
+- Importação dinâmica `importar("nome")` como expressão, no nível Completo.
+- Pacotes: manifesto `pacote.toml`, trava `pacote.trava`, registro próprio e dependências do GitHub (cobre a Pacoteca).
+
+## 9. Entrada e saída
+
+```gandr
+escreva("Olá", nome)                  // separa por espaço e quebra linha
+escreva("sem quebra", fim: "")        // cobre escrevaMesmaLinha
+escreva("a", "b", separador: ", ")
+escreva(formatar(3.14159, casas: 2))  // "3,14"; também formatar(x, largura: 8)
+escreva("${preço:.2} reais")          // formato dentro da interpolação
+var nome = leia("Seu nome: ")         // texto
+var idade = leia.inteiro("Idade: ")   // repete a pergunta com mensagem amigável se não for inteiro
+var notas = leia.reais("Notas: ")     // vetor a partir de uma linha
+```
+`escreva` e `leia` são funções comuns (a Delégua trata `escreva` como declaração, então não dá para usá-lo como valor). `leia` funciona igual no terminal, no editor web (campo de entrada no painel, não um diálogo) e no corretor automático (entrada pré-definida).
+
+## 10. Erros e exceções
+
+### 10.1 Hierarquia
+`Erro` (base) com `ErroDeValor`, `ErroDeTipo`, `ErroDeÍndice`, `ErroDeChave`, `ErroDeConversão`, `ErroAritmético` (divisão por zero, estouro), `ErroDeNulo`, `ErroDeArquivo`, `ErroDeAsserção`, `ErroDeEstouroDePilha`, `ErroNãoImplementado`. Classes do usuário herdam de `Erro`. Cada erro carrega `mensagem`, `causa` (encadeamento) e `pilha` (pilha de chamadas **do Gandr**, com arquivo, linha e coluna de cada quadro).
+
+### 10.2 Diagnósticos
+Formato único em todas as ferramentas:
+
+```
+erro[E2003]: tipo incompatível na atribuição
+  --> exercicio1.gandr:7:14
+   |
+ 7 |     var total: inteiro = media * 2
+   |                ------    ^^^^^^^^^ isto é um `real`
+   |                |
+   |                a variável foi declarada como `inteiro`
+   |
+   = explicação: um valor `real` pode ter parte fracionária, e guardá-lo num `inteiro` perderia essa parte.
+   = sugestão: use `inteiro(media * 2)` para truncar, ou declare `var total: real`.
+   = saiba mais: gandr explicar E2003
+```
+
+- Códigos fixos por ponto de emissão (na Delégua o código é deduzido por expressão regular sobre o texto da mensagem): `E0xxx` léxicos, `E1xxx` sintáticos, `E2xxx` de nomes e tipos, `E3xxx` de execução, `W0xxx` avisos, `D0xxx` dicas pedagógicas.
+- Sugestão "você quis dizer" por distância de edição para nomes, métodos, palavras-chave e campos.
+- Todos os erros de compilação de uma vez (com recuperação), ordenados por posição.
+- `gandr explicar E2003` mostra a explicação longa com exemplo errado e corrigido (catálogo versionado, também no editor).
+- Mensagens em catálogo separado do código (arquivos Fluent `.ftl`), com concordância de gênero e número, prontas para tradução (a Delégua tem 1120 mensagens embutidas no código).
+- Erros de execução nunca mostram detalhes do Rust; um defeito interno vira "erro interno do Gandr, por favor relate", com identificador para o relatório.
+
+### 10.3 Dicas pedagógicas (lints)
+Inclui as regras do Portugol Studio (variável não usada, leitura depois do uso, troca sem variável auxiliar) e acrescenta: condição constante em laço, laço que não altera a variável da condição, comparação de `real` com `==`, recursão sem caso base detectável, atributo público mutável que poderia ser privado, método que não usa `isto`, classe com muitos métodos estáticos, `escolha` sem `padrão` em tipo não exaustivo, variável com nome de uma letra fora de laço, código inalcançável, retorno ausente em algum caminho. Cada dica tem nível de severidade ajustável pelo professor.
+
+## 11. Biblioteca padrão
+
+Mesma API em todos os modos (interpretador, navegador, binário), diferente da Delégua, onde Node, LLVM e deldel expõem conjuntos diferentes. Escrita em Rust (funções nativas) e no próprio Gandr (estruturas de dados), para o aluno poder ler o código.
+
+### 11.1 Global
+`escreva`, `leia`, `ajuda`, `tipo de`, `tamanho`, `intervalo`, `texto`, `inteiro`, `real`, `lógico`, `caractere`, `vetor`, `tupla`, `conjunto`, `dicionário`, `clonar` (profundo), `mesmo`, `máximo`, `mínimo`, `somar`, `ordenar`, `ordenado`, `mapear`, `filtrar`, `reduzir`, `algum`, `todos`, `encontrar`, `encontrarÍndice`, `encontrarÚltimo`, `encontrarÚltimoÍndice`, `paraCada`, `enumerar`, `zipar`, `inverter`, `arredondar`, `absoluto`, `aleatório` (módulo). Todos os nomes da Delégua (inclusive `filtrarPor`, `incluído`, `primeiroEmCondição`, `todosEmCondição`, `aleatórioEntre`, `longo`, `número`) existem como apelidos, com comportamento correto (na Delégua `algum` e `encontrarÍndice` tratam qualquer retorno como verdadeiro e `reduzir` ignora valor inicial 0).
+
+### 11.2 Primitivas por tipo
+- **texto**: tudo da Delégua (`aparar`, `apararInício`, `apararFim`, `começaCom`, `terminaCom`, `concatenar`, `dividir`, `encontrar`, `encontrarÚltimo`, `fatiar`, `subtexto`, `inclui`, `inverter` por grafemas, `maiúsculo`, `minúsculo`, `tudoMaiúsculo`, `tudoMinúsculo`, `partição`, `substituir`, `tamanho`) mais `substituirTodos`, `repetir`, `contar`, `centralizar`, `preencherEsquerda`, `preencherDireita`, `éNúmero`, `éLetra`, `éDígito`, `éEspaço`, `linhas`, `caracteres`, `bytes`, `corresponde(regex)`, `buscarTodos(regex)`, `semAcentos`, `formatar`.
+- **inteiro/real**: tudo da Delégua (`absoluto`, `arredondarParaBaixo`, `arredondarParaCima`, `formatar`) mais `arredondar(casas)`, `truncar`, `éPar`, `éÍmpar`, `éPrimo`, `raiz`, `potência`, `mdc`, `mmc`, `paraBinário`, `paraHexadecimal`, `éFinito`, `éNaN`, `comparar`, `limitar(min, max)`.
+- **vetor**: tudo da Delégua (`adicionar` variádico de verdade, `empilhar`, `concatenar`, `encaixar`, `fatiar`, `filtrarPor`, `inclui`, `inverter`, `juntar`, `mapear`, `ordenar` com comparador em O(n log n), `paraTupla`, `remover`, `removerPrimeiro`, `removerÚltimo`, `somar`, `tamanho`) mais `inserir`, `índice`, `contar`, `limpar`, `copiar`, `vazio`, `primeiro`, `último`, `ordenarPor(chave)`, `embaralhar(semente?)`, `buscaBinária`, `únicos`, `agrupar`, `janelas`, `pedaços`, `zipar`, `enumerar`, `mínimo`, `máximo`, `média`.
+- **dicionário**: tudo da Delégua (`chaves`, `valores`, `itens`, `contém` sem enxergar o protótipo, `obter`, `mesclar`, `concatenar`, `remover` que diz se removeu, `tamanho`) mais `definirSeAusente`, `contar`, `vazio`, `limpar`, ordem de inserção garantida, chaves de qualquer tipo comparável.
+- **tupla**: `paraVetor`, `paraTexto`, `tamanho`, acesso por posição e por nome ordinal.
+- **conjunto**: `adicionar`, `remover`, `contém`, `união`, `interseção`, `diferença`, `diferençaSimétrica`, `éSubconjunto`, `tamanho`.
+
+### 11.3 Módulos padrão
+| Módulo | Conteúdo | Cobre na Delégua |
+|---|---|---|
+| `matemática` | constantes, trigonometria, logaritmos, raízes, combinatória, geometria analítica, vetores e matrizes, frações | `delegua-matematica` (55 funções, com as fórmulas corrigidas) e `matematica-delegua` |
+| `estatística` | média, mediana, moda, variância, desvio padrão, quartis, correlação, regressão linear | `delegua-estatistica` (ampliada) |
+| `aleatório` | `semente`, `inteiro(a, b)`, `real`, `escolher`, `embaralhar`, `amostra` | `aleatorio`, `aleatorioEntre` (com semente, essencial para correção automática) |
+| `tempo` | data, hora, duração, fuso, formatação em pt-BR, `cronômetro` | `delegua-tempo` |
+| `texto.formato` | json, csv, yaml, toml | `delegua-json`, `delegua-csv`, `delegua-yaml` |
+| `arquivos` | ler, escrever, listar, caminhos | `delegua-arquivos` |
+| `rede` | cliente HTTP e TCP | `delegua-http` e módulo de rede do node |
+| `sistema` | argumentos, ambiente, sair, executar processo | módulos `argumentos` e `processo` |
+| `cripto` | hash, cifras didáticas (César, Vigenère, RSA de brinquedo) e reais | `delegua-criptografia` |
+| `física` | cinemática, dinâmica, unidades | `delegua-fisica` (ampliada) |
+| `imagens` | Netpbm e PNG, pixels como matriz | `delegua-imagens` |
+| `gráfico` | tartaruga, desenho 2D, gráficos de dados (no web e no terminal) | `delegua-interface-grafica` |
+| `brasil` | CPF, CNPJ, CEP, feriados, estados | `delegua-brasil`, `brasil-delegua` (com o Corpus Christi corrigido) |
+| `dados` | tabela de dados no estilo pandas | `delegua-dados` |
+| `testes` | ver seção 13 | `testes` |
+| `estruturas` | `Pilha`, `Fila`, `Deque`, `ListaLigada`, `ListaDuplamenteLigada`, `FilaDePrioridade`, `Heap`, `ÁrvoreBinária`, `ÁrvoreBináriaDeBusca`, `ÁrvoreAVL`, `ÁrvoreRubroNegra`, `TabelaHash`, `Grafo` (lista e matriz de adjacência), `UniãoBusca` | não existe na Delégua |
+| `algoritmos` | ordenações (bolha, seleção, inserção, merge, quick, heap, contagem, radix), buscas, BFS, DFS, Dijkstra, Kruskal, Prim, Floyd-Warshall, programação dinâmica clássica, todos instrumentados | não existe na Delégua |
+
+Os módulos `estruturas` e `algoritmos` são escritos em Gandr legível, documentados com complexidade, e cada operação emite eventos para o visualizador (seção 12.2).
+
+## 12. Recursos de ensino (diferenciais)
+
+### 12.1 Níveis por disciplina
+Declarados no topo do arquivo (`#nível algoritmos1`) ou no `pacote.toml` da turma. O compilador recusa recursos acima do nível com mensagem que explica que o recurso existe e em que disciplina será visto.
+
+| Nível | Libera |
+|---|---|
+| `algoritmos1` | variáveis, tipos básicos, operadores, `se`, `escolha` simples, laços, `escreva`/`leia`, vetores, funções simples; tipos podem ser omitidos |
+| `algoritmos2` | matrizes, dicionários, conjuntos, tuplas, recursão, funções de ordem superior, texto avançado, arquivos |
+| `poo` | classes, `novo`, visibilidade, herança, interfaces, abstratas, polimorfismo, exceções, registros, enumerações; anotações obrigatórias em parâmetros e propriedades |
+| `estruturas` | genéricos, módulos `estruturas` e `algoritmos`, opcionais avançados, iteradores próprios |
+| `completo` | tudo: mesclas, extensões, sobrecarga de operadores, decoradores com reflexão, FFI, importação dinâmica, `qualquer` |
+
+O professor pode criar níveis próprios (lista de recursos permitidos e proibidos), por exemplo proibir `ordenar()` numa lista em que o aluno deve implementar a ordenação.
+
+### 12.2 Memória visível
+- `gandr executar --passo-a-passo programa.gandr` no terminal e o painel "Memória" no editor web e no VS Code mostram, a cada passo: quadros da pilha com variáveis, objetos no montão com identificador, setas de referência, valores de vetores e dicionários, e o trecho do código em execução.
+- **Voltar no tempo**: a VM grava um registro de eventos e instantâneos periódicos; o aluno arrasta uma linha do tempo para frente e para trás.
+- Desenhos específicos para estruturas da biblioteca (lista ligada como caixas e setas, árvore como árvore, grafo como grafo, heap como árvore e vetor), e para classes do aluno marcadas com `@visualizar(como: "lista")`.
+- Funções embutidas `memória()` (imprime o estado atual como texto) e `pausar()` (ponto de parada no código).
+- Explicação em texto de cada passo (modo acessível e para leitor de tela): "linha 5: a variável `i` passou de 2 para 3".
+
+### 12.3 Complexidade e medição
+```gandr
+var r = medir {
+    ordenarPorInserção(v)
+}
+escreva(r.comparações, r.trocas, r.passos, r.tempo)
+
+contar operações(v.tamanho()) para n em [100, 1000, 10000] {
+    buscaLinear(gerarVetor(n), -1)
+}   // desenha o gráfico n x operações e estima a ordem de crescimento
+```
+Contadores de comparações, atribuições, acessos a vetor, chamadas e alocações, além de tempo. Gráfico gerado no editor web e em SVG pela CLI.
+
+### 12.4 Diagramas a partir do código
+- `gandr diagrama classes` gera diagrama de classes UML (Mermaid `classDiagram`, PlantUML e SVG) com herança, interfaces, composição, visibilidade e multiplicidade inferida dos tipos. A Delégua não gera diagrama de classes.
+- `gandr diagrama fluxo função` gera fluxograma (Mermaid e SVG) cobrindo todos os construtos (o da Delégua deixa 11 construtos como "não implementado").
+- `gandr diagrama chamadas` gera a árvore de recursão de uma execução (ótimo para Fibonacci e merge sort).
+
+### 12.5 Para o professor
+- **Formato de exercício** (`exercicio.toml`): enunciado em Markdown, nível, arquivos iniciais, testes públicos e ocultos (entrada e saída esperada, ou testes em Gandr), limites de tempo e memória, funções proibidas, pesos e rubrica.
+- `gandr corrigir exercicio.toml respostas/` roda cada resposta em sandbox (sem arquivos, rede ou FFI, com limite de passos e memória), gera nota, relatório por aluno e planilha CSV, e saída JUnit e TAP para integração contínua.
+- Integração LTI 1.3 (Moodle, Canvas) e exportação para Google Classroom em fase posterior.
+- Detecção de similaridade entre respostas por comparação de árvores (para apoiar a verificação de plágio, sempre com revisão humana).
+- Modo prova: nível travado, bibliotecas restritas e registro de execuções.
+
+### 12.6 Ajuda embutida
+`ajuda` (como na Delégua) para palavra-chave, tipo, função, método, módulo e classe do usuário, gerada da mesma documentação que o editor usa. `ajuda(erro)` explica a última mensagem de erro.
+
+## 13. Testes embutidos
+```gandr
+importar { teste, grupo, afirmar } de testes
+
+grupo("Pilha", função() {
+    var p: Pilha<inteiro>
+    antesDeCada(função() { p = novo Pilha() })
+
+    teste("empilhar aumenta o tamanho", função() {
+        p.empilhar(1)
+        afirmar.igual(p.tamanho(), 1)
+    })
+
+    teste.parametrizado("soma", [(1, 2, 3), (2, 2, 4)], função(a, b, esperado) {
+        afirmar.igual(a + b, esperado)
+    })
+})
+
+@teste
+função testeRaiz() {
+    afirmar.aproximado(raiz(2), 1.41421, tolerância: 1e-5)
+}
+```
+Cobre tudo da Delégua (`teste`, `grupo`, `pular`, `apenas`, quatro ganchos, `igual`, `diferente`, `verdadeiro`, `falso`, `nulo`, `erro`, arquivos `*.teste.gandr`, cobertura LCOV) e acrescenta igualdade estrutural com diferença destacada, `aproximado`, `contém`, `tipo`, `maiorQue`, `menorQue`, `lança(TipoDeErro)`, mensagem personalizada, testes parametrizados, limite de tempo por teste, testes de entrada e saída (`afirmar.saída(programa, entrada, esperado)`), modo observação, relatórios JUnit, TAP e JSON.
+
+## 14. Dialetos e compatibilidade
+O Gandr tem uma árvore sintática central; dialetos são front-ends que produzem essa árvore e herdam verificador, VM, depurador, visualizador, LSP e corretor.
+
+| Dialeto | Extensão | Prioridade |
+|---|---|---|
+| Gandr padrão | `.gandr` | fase 1 |
+| Compatibilidade Delégua (roda programas Delégua sem mudar, com avisos de migração) | `.delegua`, `.egua` | fase 3 |
+| VisuAlg | `.alg` | fase 3 |
+| Portugol Studio | `.por` | fase 3 |
+| Pituguês e sintaxe por indentação estilo Python | `.pitu` | fase 5 |
+| Potigol, Mapler, Calango, Portugol IPT | `.poti`, `.mapler`, `.calango`, `.ipt` | fase 5 |
+| BIRL, Égua clássico, Prisma, Tenda | | opcionais (curiosidade) |
+
+O modo de compatibilidade Delégua é estratégico: permite que turmas que já usam Delégua migrem trazendo o código.
+
+## 15. Gramática formal (núcleo, EBNF)
+
+```ebnf
+programa        = { diretiva } { declaracao } ;
+diretiva        = "#" ( "nível" IDENT | "paradigma" IDENT ) ;
+
+declaracao      = [ decoradores ] ( decl_var | decl_const | decl_funcao | decl_classe
+                | decl_interface | decl_mescla | decl_enum | decl_registro | decl_extensao
+                | decl_tipo | importar | exportar | instrucao ) ;
+decoradores     = { "@" nome_pontuado [ "(" [ args_nomeados ] ")" ] } ;
+
+decl_var        = ( "var" | "variável" ) alvo_decl [ ":" tipo ] [ "=" expressao ] fim ;
+decl_const      = ( "const" | "constante" | "fixo" ) alvo_decl [ ":" tipo ] "=" expressao fim ;
+alvo_decl       = IDENT { "," IDENT } | "(" alvo_decl { "," alvo_decl } ")"
+                | "[" IDENT { "," IDENT } [ "," "..." IDENT ] "]" | "{" IDENT { "," IDENT } "}" ;
+
+decl_funcao     = [ "exportar" ] "função" IDENT [ genericos ] "(" [ params ] ")" [ ":" tipo ] bloco ;
+params          = param { "," param } ;
+param           = [ "..." ] IDENT [ ":" tipo ] [ "=" expressao ] ;
+genericos       = "<" IDENT [ ":" tipo { "+" tipo } ] { "," IDENT [ ":" tipo ] } ">" ;
+
+decl_classe     = [ "exportar" ] { "abstrata" | "final" | "estrangeira" } "classe" IDENT [ genericos ]
+                  [ "herda" tipo ] [ "implementa" tipo { "," tipo } ] [ "mescla" tipo { "," tipo } ]
+                  "{" { membro } "}" ;
+membro          = [ decoradores ] [ visibilidade ] { "estático" | "abstrato" | "final" }
+                  ( propriedade | metodo | construtor | acessor | sobrecarga ) | bloco_modificador ;
+visibilidade    = "público" | "privado" | "protegido" ;
+bloco_modificador = ( visibilidade | "estático" | "abstrato" ) "{" { membro } "}" ;
+propriedade     = IDENT ":" tipo [ "=" expressao ] fim ;
+metodo          = IDENT [ genericos ] "(" [ params ] ")" [ ":" tipo ] ( bloco | fim ) ;
+construtor      = "construtor" "(" [ params ] ")" bloco ;
+acessor         = ( "obter" IDENT ":" tipo bloco ) | ( "definir" IDENT "(" param ")" bloco ) ;
+sobrecarga      = "operador" OP "(" [ params ] ")" [ ":" tipo ] bloco ;
+
+decl_interface  = [ "exportar" ] "interface" IDENT [ genericos ] [ "herda" tipo { "," tipo } ]
+                  "{" { assinatura | ( "padrão" metodo ) } "}" ;
+decl_mescla     = [ "exportar" ] "mescla" IDENT "{" { membro } "}" ;
+decl_enum       = [ "exportar" ] "enumeração" IDENT [ genericos ] "{" variante { "," variante } [ "," ] "}" ;
+variante        = IDENT [ "(" campo { "," campo } ")" ] ;
+decl_registro   = [ "exportar" ] "registro" IDENT [ genericos ] "{" campo { "," campo } [ "," ] "}" ;
+campo           = IDENT ":" tipo [ "=" expressao ] ;
+decl_extensao   = "extensão" tipo "{" { metodo } "}" ;
+decl_tipo       = "tipo" IDENT [ genericos ] "=" tipo fim ;
+
+importar        = "importar" ( nome_pontuado | TEXTO )
+                | "importar" "{" item_imp { "," item_imp } "}" "de" ( nome_pontuado | TEXTO )
+                | "importar" "tudo" "como" IDENT "de" ( nome_pontuado | TEXTO ) ;
+item_imp        = IDENT [ "como" IDENT ] ;
+exportar        = "exportar" ( declaracao | "{" item_imp { "," item_imp } "}" [ "de" ( nome_pontuado | TEXTO ) ] ) ;
+
+instrucao       = se | enquanto | fazer | repita | para | escolha | tente | tendo | rotulado
+                | "retorna" [ expressao ] fim | "sustar" [ IDENT ] [ expressao ] fim
+                | "continua" [ IDENT ] fim | "falhar" expressao fim
+                | "asserção" expressao [ "," expressao ] fim | expressao fim | bloco ;
+se              = "se" ( expressao | "var" padrao "=" expressao ) bloco [ "senão" ( se | bloco ) ] ;
+enquanto        = "enquanto" expressao bloco ;
+fazer           = ( "fazer" | "faça" ) bloco "enquanto" expressao fim ;
+repita          = "repita" bloco "até" expressao fim ;
+para            = "para" IDENT "de" expressao "até" expressao [ "passo" expressao ] bloco
+                | "para" padrao "em" expressao bloco
+                | "para" "cada" padrao ( "em" | "de" ) expressao bloco [ "senão" bloco ]
+                | "para" "(" [ decl_var | expressao ] ";" [ expressao ] ";" [ expressao ] ")" bloco ;
+escolha         = "escolha" expressao "{" { "caso" padrao { "," padrao } [ "se" expressao ] ":" corpo_caso }
+                  [ "padrão" ":" corpo_caso ] "}" ;
+tente           = "tente" bloco { "pegue" [ "(" IDENT [ ":" tipo { "|" tipo } ] ")" ] bloco }
+                  [ "senão" bloco ] [ "finalmente" bloco ] ;
+tendo           = "tendo" expressao "como" IDENT bloco ;
+rotulado        = IDENT ":" ( enquanto | para | repita | fazer ) ;
+bloco           = "{" { declaracao } "}" ;
+
+padrao          = "_" | literal | IDENT | tipo IDENT | nome_pontuado "(" [ padrao { "," padrao } ] ")"
+                | "(" padrao { "," padrao } ")" | "[" [ padrao { "," padrao } ] [ "," "..." IDENT ] "]"
+                | expressao ".." expressao | padrao "|" padrao ;
+
+tipo            = tipo_base { "[]" } [ "?" ] | "(" tipo { "," tipo } ")" | "função" "(" [ tipo { "," tipo } ] ")" ":" tipo ;
+tipo_base       = nome_pontuado [ "<" tipo { "," tipo } ">" ] ;
+
+expressao       = atribuicao ;
+(* precedência conforme a tabela da seção 2.5; cada nível é uma regra
+   nivel_n = nivel_n+1 { OP_n nivel_n+1 } com a associatividade indicada *)
+primario        = literal | IDENT | "isto" | "super" | "(" expressao ")" | tupla | vetor | dicionario
+                | conjunto | compreensao | lambda | "novo" tipo "(" [ args ] ")" | "tipo" "de" unario
+                | se_expr | "leia" [ "(" [ args ] ")" ] ;
+fim             = ";" | NOVA_LINHA ;
+```
+
+A gramática completa (com todos os níveis de expressão e as regras de continuação de linha) mora no repositório como `gramatica/gandr.ebnf`; o parser é testado contra o corpus de programas em `conformidade/`.
+
+## 16. Exemplos completos
+
+### 16.1 Algoritmos 1
+```gandr
+#nível algoritmos1
+
+var n = leia.inteiro("Quantos números? ")
+var soma = 0
+para i de 1 até n {
+    var x = leia.inteiro("Número ${i}: ")
+    soma += x
+}
+escreva("Média: ${formatar(soma / n, casas: 2)}")
+```
+
+### 16.2 POO
+```gandr
+#nível poo
+
+interface Animal {
+    nome(): texto
+    som(): texto
+}
+
+classe abstrata AnimalBase implementa Animal {
+    protegido apelido: texto
+    construtor(apelido: texto) { isto.apelido = apelido }
+    nome(): texto { retorna isto.apelido }
+    abstrato som(): texto
+}
+
+classe Cachorro herda AnimalBase {
+    @sobrescreve som(): texto { retorna "au au" }
+}
+
+classe Gato herda AnimalBase {
+    @sobrescreve som(): texto { retorna "miau" }
+}
+
+var bichos: Animal[] = [novo Cachorro("Rex"), novo Gato("Mimi")]
+para cada b em bichos {
+    escreva("${b.nome()} faz ${b.som()}")
+}
+```
+
+### 16.3 Estruturas de Dados
+```gandr
+#nível estruturas
+
+classe Nó<T> {
+    valor: T
+    próximo: Nó<T>? = nulo
+    construtor(valor: T) { isto.valor = valor }
+}
+
+@visualizar(como: "lista", próximo: "próximo")
+classe ListaLigada<T> {
+    privado início: Nó<T>? = nulo
+    privado qtd: inteiro = 0
+
+    inserirNoInício(v: T) {
+        var novoNó = novo Nó(v)
+        novoNó.próximo = isto.início
+        isto.início = novoNó
+        isto.qtd += 1
+    }
+
+    @complexidade("O(n)")
+    contém(v: T): lógico {
+        var atual = isto.início
+        enquanto var nó = atual {
+            se nó.valor == v { retorna verdadeiro }
+            atual = nó.próximo
+        }
+        retorna falso
+    }
+
+    tamanho(): inteiro { retorna isto.qtd }
+}
+
+var l = novo ListaLigada<inteiro>()
+para i de 1 até 5 { l.inserirNoInício(i) }
+pausar()            // abre o painel de memória e mostra as caixas e setas da lista
+escreva(l.contém(3))
+```
+
+### 16.4 Teste usado pelo corretor
+```gandr
+// testes/media.teste.gandr
+importar { teste, afirmar } de testes
+importar { media } de "../resposta.gandr"
+
+teste("média de três notas", função() {
+    afirmar.aproximado(media([7.0, 8.0, 9.0]), 8.0)
+})
+
+teste("vetor vazio falha com ErroDeValor", função() {
+    afirmar.lança(ErroDeValor, função() { media([]) })
+})
+```
