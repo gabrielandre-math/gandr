@@ -1,0 +1,10 @@
+[package]
+name = "gandr_sintaxe"
+description = "Lexador, parser e árvore sintática do Gandr"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+gandr_diagnosticos = { path = "../gandr_diagnosticos" }

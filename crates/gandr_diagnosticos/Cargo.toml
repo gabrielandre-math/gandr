@@ -1,0 +1,9 @@
+[package]
+name = "gandr_diagnosticos"
+description = "Diagnósticos do Gandr: códigos fixos, catálogo de explicações e renderização no terminal e em JSON"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]

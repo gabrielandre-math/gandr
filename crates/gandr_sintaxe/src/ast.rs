@@ -1,0 +1,378 @@
+//! Árvore sintática abstrata do Gandr.
+//!
+//! Cada expressão e cada declaração de nome tem um identificador numérico
+//! (`Id`) único no programa. O verificador guarda o que descobre (tipos,
+//! resolução de nomes, capturas) em tabelas indexadas por esse número, e o
+//! compilador lê essas tabelas.
+
+use gandr_diagnosticos::Span;
+use std::rc::Rc;
+
+pub type Id = u32;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Nivel {
+    Algoritmos1,
+    Algoritmos2,
+    Poo,
+    Estruturas,
+    Completo,
+}
+
+impl Nivel {
+    pub fn de_nome(nome: &str) -> Option<Nivel> {
+        Some(match gandr_diagnosticos::sem_acentos(nome).to_lowercase().as_str() {
+            "algoritmos1" => Nivel::Algoritmos1,
+            "algoritmos2" => Nivel::Algoritmos2,
+            "poo" => Nivel::Poo,
+            "estruturas" => Nivel::Estruturas,
+            "completo" => Nivel::Completo,
+            _ => return None,
+        })
+    }
+
+    pub fn nome(self) -> &'static str {
+        match self {
+            Nivel::Algoritmos1 => "algoritmos1",
+            Nivel::Algoritmos2 => "algoritmos2",
+            Nivel::Poo => "poo",
+            Nivel::Estruturas => "estruturas",
+            Nivel::Completo => "completo",
+        }
+    }
+
+    pub fn disciplina(self) -> &'static str {
+        match self {
+            Nivel::Algoritmos1 => "Algoritmos 1",
+            Nivel::Algoritmos2 => "Algoritmos 2",
+            Nivel::Poo => "Programação Orientada a Objetos",
+            Nivel::Estruturas => "Estruturas de Dados",
+            Nivel::Completo => "o nível completo",
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Programa {
+    pub nivel: Option<(Nivel, Span)>,
+    pub instrucoes: Vec<Instr>,
+}
+
+/// Um nome sendo declarado (variável, parâmetro, função).
+#[derive(Debug, Clone)]
+pub struct Decl {
+    pub id: Id,
+    pub nome: String,
+    pub span: Span,
+}
+
+/// Lado esquerdo de uma declaração ou de um `para cada`: um nome ou uma tupla
+/// de nomes, como em `para cada (chave, valor) em d`.
+#[derive(Debug, Clone)]
+pub enum Alvo {
+    Nome(Decl),
+    Tupla(Vec<Alvo>, Span),
+}
+
+impl Alvo {
+    pub fn span(&self) -> Span {
+        match self {
+            Alvo::Nome(d) => d.span,
+            Alvo::Tupla(_, s) => *s,
+        }
+    }
+
+    pub fn nomes(&self) -> Vec<&Decl> {
+        match self {
+            Alvo::Nome(d) => vec![d],
+            Alvo::Tupla(v, _) => v.iter().flat_map(|a| a.nomes()).collect(),
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub enum TipoAst {
+    Nome { nome: String, argumentos: Vec<TipoAst>, span: Span },
+    Vetor(Box<TipoAst>, Span),
+    Opcional(Box<TipoAst>, Span),
+    Tupla(Vec<TipoAst>, Span),
+    Funcao(Vec<TipoAst>, Box<TipoAst>, Span),
+}
+
+impl TipoAst {
+    pub fn span(&self) -> Span {
+        match self {
+            TipoAst::Nome { span, .. }
+            | TipoAst::Vetor(_, span)
+            | TipoAst::Opcional(_, span)
+            | TipoAst::Tupla(_, span)
+            | TipoAst::Funcao(_, _, span) => *span,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Param {
+    pub decl: Decl,
+    pub tipo: Option<TipoAst>,
+    pub padrao: Option<Expr>,
+}
+
+#[derive(Debug, Clone)]
+pub enum CorpoFuncao {
+    Bloco(Bloco),
+    /// Corpo de função de seta: `(x) => x * 2`.
+    Expr(Box<Expr>),
+}
+
+#[derive(Debug, Clone)]
+pub struct Funcao {
+    /// Identificador da função em si (usado para guardar a assinatura).
+    pub id: Id,
+    pub nome: Option<Decl>,
+    pub params: Vec<Param>,
+    pub retorno: Option<TipoAst>,
+    pub corpo: CorpoFuncao,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone)]
+pub struct Bloco {
+    pub instrucoes: Vec<Instr>,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone)]
+pub struct Rotulo {
+    pub nome: String,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone)]
+pub enum PadraoCaso {
+    Valor(Expr),
+    Intervalo { inicio: Expr, fim: Expr, inclusivo: bool },
+}
+
+#[derive(Debug, Clone)]
+pub struct Caso {
+    pub padroes: Vec<PadraoCaso>,
+    pub corpo: Bloco,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone)]
+pub struct Instr {
+    pub tipo: InstrK,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone)]
+pub enum InstrK {
+    Var {
+        alvo: Alvo,
+        anotacao: Option<TipoAst>,
+        valor: Option<Expr>,
+        constante: bool,
+    },
+    Funcao(Rc<Funcao>),
+    Expr(Expr),
+    Atribuicao {
+        alvo: Expr,
+        op: Option<OpBin>,
+        valor: Expr,
+        span_op: Span,
+    },
+    /// `i++` e `i--` (instruções, não expressões).
+    Incremento { alvo: Expr, delta: i64 },
+    Se {
+        cond: Expr,
+        entao: Bloco,
+        senao: Option<Box<Instr>>,
+    },
+    Enquanto { cond: Expr, corpo: Bloco, rotulo: Option<Rotulo> },
+    Fazer { corpo: Bloco, cond: Expr, rotulo: Option<Rotulo> },
+    /// `repita { } até cond`: repete enquanto a condição for falsa.
+    Repita { corpo: Bloco, cond: Expr, rotulo: Option<Rotulo> },
+    ParaNumerico {
+        var: Decl,
+        inicio: Expr,
+        fim: Expr,
+        passo: Option<Expr>,
+        corpo: Bloco,
+        rotulo: Option<Rotulo>,
+    },
+    ParaCada {
+        alvo: Alvo,
+        iteravel: Expr,
+        corpo: Bloco,
+        rotulo: Option<Rotulo>,
+    },
+    ParaC {
+        inicio: Option<Box<Instr>>,
+        cond: Option<Expr>,
+        passo: Option<Box<Instr>>,
+        corpo: Bloco,
+        rotulo: Option<Rotulo>,
+    },
+    Escolha {
+        valor: Expr,
+        casos: Vec<Caso>,
+        padrao: Option<Bloco>,
+    },
+    Retorna(Option<Expr>),
+    Sustar(Option<Rotulo>),
+    Continua(Option<Rotulo>),
+    Assercao { cond: Expr, mensagem: Option<Expr> },
+    Bloco(Bloco),
+    /// Instrução que não pôde ser analisada (o erro já foi registrado).
+    Invalida,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OpBin {
+    Soma,
+    Sub,
+    Mul,
+    Div,
+    DivInt,
+    Resto,
+    Pot,
+    BitE,
+    BitOu,
+    BitXou,
+    DeslEsq,
+    DeslDir,
+}
+
+impl OpBin {
+    pub fn simbolo(self) -> &'static str {
+        match self {
+            OpBin::Soma => "+",
+            OpBin::Sub => "-",
+            OpBin::Mul => "*",
+            OpBin::Div => "/",
+            OpBin::DivInt => "\\",
+            OpBin::Resto => "%",
+            OpBin::Pot => "**",
+            OpBin::BitE => "&",
+            OpBin::BitOu => "|",
+            OpBin::BitXou => "^",
+            OpBin::DeslEsq => "<<",
+            OpBin::DeslDir => ">>",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OpCmp {
+    Igual,
+    Diferente,
+    Menor,
+    MenorIgual,
+    Maior,
+    MaiorIgual,
+    Em,
+    NaoEm,
+    Contem,
+    NaoContem,
+}
+
+impl OpCmp {
+    pub fn simbolo(self) -> &'static str {
+        match self {
+            OpCmp::Igual => "==",
+            OpCmp::Diferente => "!=",
+            OpCmp::Menor => "<",
+            OpCmp::MenorIgual => "<=",
+            OpCmp::Maior => ">",
+            OpCmp::MaiorIgual => ">=",
+            OpCmp::Em => "em",
+            OpCmp::NaoEm => "não em",
+            OpCmp::Contem => "contém",
+            OpCmp::NaoContem => "não contém",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OpUn {
+    Neg,
+    Pos,
+    Nao,
+    BitNao,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OpLogico {
+    E,
+    Ou,
+}
+
+#[derive(Debug, Clone)]
+pub struct Arg {
+    pub nome: Option<(String, Span)>,
+    pub valor: Expr,
+}
+
+#[derive(Debug, Clone)]
+pub enum ParteInterp {
+    Texto(String),
+    Expr { expr: Expr, casas: Option<u8> },
+}
+
+#[derive(Debug, Clone)]
+pub struct Expr {
+    pub id: Id,
+    pub tipo: ExprK,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone)]
+pub enum ExprK {
+    Inteiro(i64),
+    Real(f64),
+    Texto(Rc<str>),
+    Interpolacao(Vec<ParteInterp>),
+    Caractere(char),
+    Logico(bool),
+    Nulo,
+    Nome(String),
+    Vetor(Vec<Expr>),
+    Dicionario(Vec<(Expr, Expr)>),
+    Tupla(Vec<Expr>),
+    Unaria(OpUn, Box<Expr>),
+    Binaria(OpBin, Box<Expr>, Box<Expr>),
+    /// Comparações encadeadas: `0 <= i < n` vira uma lista.
+    Comparacao(Box<Expr>, Vec<(OpCmp, Expr, Span)>),
+    Logica(OpLogico, Box<Expr>, Box<Expr>),
+    Ternario(Box<Expr>, Box<Expr>, Box<Expr>),
+    Coalescencia(Box<Expr>, Box<Expr>),
+    Chamada { funcao: Box<Expr>, args: Vec<Arg> },
+    Membro { objeto: Box<Expr>, nome: String, span_nome: Span },
+    Indice(Box<Expr>, Box<Expr>),
+    CampoTupla(Box<Expr>, usize),
+    Desembrulhar(Box<Expr>),
+    Lambda(Rc<Funcao>),
+    TipoDe(Box<Expr>),
+    Intervalo { inicio: Box<Expr>, fim: Box<Expr>, inclusivo: bool },
+    /// Expressão que não pôde ser analisada (o erro já foi registrado).
+    Invalida,
+}
+
+impl Expr {
+    /// Literal constante (usado para valores padrão de parâmetros).
+    pub fn eh_literal(&self) -> bool {
+        match &self.tipo {
+            ExprK::Inteiro(_)
+            | ExprK::Real(_)
+            | ExprK::Texto(_)
+            | ExprK::Caractere(_)
+            | ExprK::Logico(_)
+            | ExprK::Nulo => true,
+            ExprK::Unaria(OpUn::Neg, e) => matches!(e.tipo, ExprK::Inteiro(_) | ExprK::Real(_)),
+            ExprK::Vetor(v) => v.is_empty(),
+            _ => false,
+        }
+    }
+}
