@@ -1,8 +1,21 @@
 [package]
 name = "gandr_cli"
+description = "Linha de comando do Gandr: executar, verificar, REPL, bytecode e explicações de erros"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
 repository.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "gandr"
+path = "src/main.rs"
 
 [dependencies]
+gandr_diagnosticos = { path = "../gandr_diagnosticos" }
+gandr_sintaxe = { path = "../gandr_sintaxe" }
+gandr_semantica = { path = "../gandr_semantica" }
+gandr_bytecode = { path = "../gandr_bytecode" }
+gandr_compilador = { path = "../gandr_compilador" }
+gandr_vm = { path = "../gandr_vm" }
+gandr_padrao = { path = "../gandr_padrao" }

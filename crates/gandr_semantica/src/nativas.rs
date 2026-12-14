@@ -204,6 +204,9 @@ metodos! {
     Vetor."máximo" => "(): T", "Maior elemento.";
     Vetor."mínimo" => "(): T", "Menor elemento.";
     Vetor."média" => "(): real", "Média aritmética dos elementos.";
+    Vetor."enumerar" => "(): (inteiro, T)[]", "Pares (posição, elemento).";
+    Vetor."algum" => "(f: função(T): lógico): lógico", "Verdadeiro se f vale para algum elemento.";
+    Vetor."todos" => "(f: função(T): lógico): lógico", "Verdadeiro se f vale para todos os elementos.";
 
     Dicionario."tamanho" => "(): inteiro", "Quantidade de pares.";
     Dicionario."vazio" => "(): lógico", "Verdadeiro se o dicionário não tem pares.";
