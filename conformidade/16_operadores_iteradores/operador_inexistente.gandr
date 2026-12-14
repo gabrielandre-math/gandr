@@ -1,0 +1,6 @@
+#nível poo
+classe Peso {
+    kg: real
+    construtor(k: real) { isto.kg = k }
+}
+escreva(novo Peso(1) + novo Peso(2))

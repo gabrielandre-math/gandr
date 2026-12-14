@@ -1,0 +1,14 @@
+#nível poo
+interface Repositório<T> {
+    salvar(item: T)
+    todos(): T[]
+}
+classe RepositórioEmMemória<T> implementa Repositório<T> {
+    privado dados: T[] = []
+    salvar(item: T) { isto.dados.adicionar(item) }
+    todos(): T[] { retorna isto.dados }
+}
+var r: Repositório<texto> = novo RepositórioEmMemória<texto>()
+r.salvar("ana")
+r.salvar("bia")
+escreva(r.todos())

@@ -867,26 +867,36 @@ fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             let r = v.borrow_mut().remove(0);
             Ok(r)
         },
-        (Vetor, "inclui") | (Vetor, "contém") => |_, a| {
+        (Vetor, "inclui") | (Vetor, "contém") => |vm, a| {
             let x = a.get(1).cloned().unwrap_or(Valor::Nulo);
-            Ok(Valor::Logico(
-                vetor(a, 0)?.borrow().iter().any(|y| y.igual(&x)),
-            ))
+            let itens = vetor(a, 0)?.borrow().clone();
+            for y in &itens {
+                if vm.igual_valores(y, &x)? {
+                    return Ok(Valor::Logico(true));
+                }
+            }
+            Ok(Valor::Logico(false))
         },
-        (Vetor, "índice") => |_, a| {
+        (Vetor, "índice") => |vm, a| {
             let x = a.get(1).cloned().unwrap_or(Valor::Nulo);
-            Ok(
-                match vetor(a, 0)?.borrow().iter().position(|y| y.igual(&x)) {
-                    Some(i) => Valor::Inteiro(i as i64),
-                    None => Valor::Nulo,
-                },
-            )
+            let itens = vetor(a, 0)?.borrow().clone();
+            for (i, y) in itens.iter().enumerate() {
+                if vm.igual_valores(y, &x)? {
+                    return Ok(Valor::Inteiro(i as i64));
+                }
+            }
+            Ok(Valor::Nulo)
         },
-        (Vetor, "contar") => |_, a| {
+        (Vetor, "contar") => |vm, a| {
             let x = a.get(1).cloned().unwrap_or(Valor::Nulo);
-            Ok(Valor::Inteiro(
-                vetor(a, 0)?.borrow().iter().filter(|y| y.igual(&x)).count() as i64,
-            ))
+            let itens = vetor(a, 0)?.borrow().clone();
+            let mut n = 0;
+            for y in &itens {
+                if vm.igual_valores(y, &x)? {
+                    n += 1;
+                }
+            }
+            Ok(Valor::Inteiro(n))
         },
         (Vetor, "inverter") => |_, a| {
             Ok(Valor::vetor(

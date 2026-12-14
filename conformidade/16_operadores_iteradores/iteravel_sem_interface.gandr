@@ -1,0 +1,5 @@
+#nível poo
+classe Bolsa {
+    itens: texto[] = []
+}
+para i em novo Bolsa() { escreva(i) }

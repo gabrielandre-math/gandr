@@ -1,0 +1,10 @@
+erro[E2001]: o operador `+` não funciona entre Peso e Peso
+ --> operador_inexistente.gandr:6:9
+  |
+6 | escreva(novo Peso(1) + novo Peso(2))
+  |         ^^^^^^^^^^^^   ------------ isto é Peso
+  |         |
+  |         isto é Peso
+  |
+  = saiba mais: gandr explicar E2001
+
