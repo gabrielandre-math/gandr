@@ -143,6 +143,17 @@ pub struct Funcao {
     pub retorno: Option<TipoAst>,
     pub corpo: CorpoFuncao,
     pub span: Span,
+    pub decoradores: Vec<Decorador>,
+    /// Parâmetros de tipo: `função maior<T: Comparável>(...)`.
+    pub genericos: Vec<ParamGenerico>,
+}
+
+/// Parâmetro de tipo de uma classe ou função genérica, com as restrições.
+#[derive(Debug, Clone)]
+pub struct ParamGenerico {
+    pub nome: String,
+    pub span: Span,
+    pub restricoes: Vec<TipoAst>,
 }
 
 #[derive(Debug, Clone)]
@@ -160,6 +171,13 @@ pub struct Rotulo {
 #[derive(Debug, Clone)]
 pub enum PadraoCaso {
     Valor(Expr),
+    /// Variante de enumeração com ligações: `caso Círculo(r):`.
+    Variante {
+        qualificador: Option<String>,
+        nome: String,
+        span: Span,
+        ligacoes: Vec<Decl>,
+    },
     Intervalo {
         inicio: Expr,
         fim: Expr,
@@ -256,8 +274,172 @@ pub enum InstrK {
         mensagem: Option<Expr>,
     },
     Bloco(Bloco),
+    /// `classe`, `interface`, `registro` e `enumeração`.
+    Classe(Rc<Classe>),
+    Tente {
+        corpo: Bloco,
+        pegues: Vec<Pegue>,
+        senao: Option<Bloco>,
+        finalmente: Option<Bloco>,
+    },
+    Falhar(Expr),
+    /// `tendo expr como f { ... }`: `f.finalizar()` sempre roda no fim.
+    Tendo {
+        valor: Expr,
+        decl: Decl,
+        corpo: Bloco,
+    },
+    Importar(Importacao),
+    /// `exportar` antes de uma declaração.
+    Exportar(Box<Instr>),
     /// Instrução que não pôde ser analisada (o erro já foi registrado).
     Invalida,
+}
+
+#[derive(Debug, Clone)]
+pub struct Pegue {
+    pub decl: Option<Decl>,
+    pub tipo: Option<TipoAst>,
+    pub corpo: Bloco,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone)]
+pub struct Importacao {
+    /// Nome do módulo (`geometria`, `matemática`) ou caminho entre aspas.
+    pub modulo: String,
+    pub caminho: bool,
+    pub span_modulo: Span,
+    pub forma: FormaImportacao,
+}
+
+#[derive(Debug, Clone)]
+pub enum FormaImportacao {
+    /// `importar geometria`: os nomes ficam em `geometria.nome`.
+    Modulo(Decl),
+    /// `importar tudo como g de geometria`.
+    Tudo(Decl),
+    /// `importar { a, b como c } de geometria`.
+    Nomes(Vec<(String, Span, Decl)>),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TipoClasse {
+    Classe,
+    Interface,
+    Registro,
+    Enumeracao,
+    Mescla,
+    Extensao,
+}
+
+impl TipoClasse {
+    pub fn nome(self) -> &'static str {
+        match self {
+            TipoClasse::Classe => "classe",
+            TipoClasse::Interface => "interface",
+            TipoClasse::Registro => "registro",
+            TipoClasse::Enumeracao => "enumeração",
+            TipoClasse::Mescla => "mescla",
+            TipoClasse::Extensao => "extensão",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Visibilidade {
+    Publico,
+    Protegido,
+    Privado,
+}
+
+impl Visibilidade {
+    pub fn nome(self) -> &'static str {
+        match self {
+            Visibilidade::Publico => "público",
+            Visibilidade::Protegido => "protegido",
+            Visibilidade::Privado => "privado",
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Decorador {
+    pub nome: String,
+    pub args: Vec<Arg>,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone)]
+pub struct Variante {
+    pub nome: Decl,
+    pub campos: Vec<(Decl, TipoAst)>,
+}
+
+#[derive(Debug, Clone)]
+pub struct Classe {
+    pub id: Id,
+    pub tipo: TipoClasse,
+    pub nome: Decl,
+    pub abstrata: bool,
+    pub final_: bool,
+    pub genericos: Vec<ParamGenerico>,
+    pub pai: Option<TipoAst>,
+    pub interfaces: Vec<TipoAst>,
+    pub mesclas: Vec<TipoAst>,
+    /// Tipo estendido por uma `extensão`.
+    pub alvo: Option<TipoAst>,
+    pub membros: Vec<Membro>,
+    pub variantes: Vec<Variante>,
+    pub decoradores: Vec<Decorador>,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TipoMetodo {
+    Normal,
+    Construtor,
+    Obter,
+    Definir,
+    Operador,
+}
+
+#[derive(Debug, Clone)]
+pub enum MembroK {
+    Campo {
+        decl: Decl,
+        tipo: Option<TipoAst>,
+        valor: Option<Expr>,
+        constante: bool,
+    },
+    /// Método: o primeiro parâmetro de `funcao` é `isto` (exceto nos estáticos).
+    /// Um método sem corpo (abstrato ou de interface) tem corpo vazio e `sem_corpo`.
+    Metodo {
+        tipo: TipoMetodo,
+        funcao: Rc<Funcao>,
+        sem_corpo: bool,
+    },
+}
+
+#[derive(Debug, Clone)]
+pub struct Membro {
+    pub visibilidade: Visibilidade,
+    pub estatico: bool,
+    pub abstrato: bool,
+    pub final_: bool,
+    pub padrao: bool,
+    pub decoradores: Vec<Decorador>,
+    pub k: MembroK,
+    pub span: Span,
+}
+
+impl Membro {
+    pub fn nome(&self) -> &str {
+        match &self.k {
+            MembroK::Campo { decl, .. } => &decl.nome,
+            MembroK::Metodo { funcao, .. } => &funcao.nome.as_ref().unwrap().nome,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -397,6 +579,26 @@ pub enum ExprK {
         inicio: Box<Expr>,
         fim: Box<Expr>,
         inclusivo: bool,
+    },
+    /// `#{1, 2, 3}`
+    Conjunto(Vec<Expr>),
+    /// `novo Classe(args)`
+    Novo {
+        classe: String,
+        span_classe: Span,
+        tipos: Vec<TipoAst>,
+        args: Vec<Arg>,
+    },
+    /// `super.nome` (só aparece como função de uma chamada).
+    Super {
+        nome: String,
+        span_nome: Span,
+    },
+    /// `x é Tipo` e `x não é Tipo`.
+    Eh {
+        valor: Box<Expr>,
+        tipo: TipoAst,
+        negado: bool,
     },
     /// Expressão que não pôde ser analisada (o erro já foi registrado).
     Invalida,

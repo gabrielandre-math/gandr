@@ -6,4 +6,4 @@ pub mod parser;
 pub mod token;
 
 pub use lexer::tokenizar;
-pub use parser::{analisar, analisar_a_partir, Resultado};
+pub use parser::{analisar, analisar_a_partir, analisar_modulo, Resultado};

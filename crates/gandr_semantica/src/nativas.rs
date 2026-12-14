@@ -17,6 +17,7 @@ pub enum Receptor {
     Dicionario,
     Tupla,
     Intervalo,
+    Conjunto,
 }
 
 impl Receptor {
@@ -30,6 +31,7 @@ impl Receptor {
             Receptor::Dicionario => "dicionário",
             Receptor::Tupla => "tupla",
             Receptor::Intervalo => "intervalo",
+            Receptor::Conjunto => "conjunto",
         }
     }
 }
@@ -71,7 +73,21 @@ macro_rules! metodos {
 }
 
 /// Espaços de nomes embutidos (`leia.inteiro`, `inteiro.máximo`...).
-pub static ESPACOS: &[&str] = &["leia", "inteiro", "real", "aleatório", "texto"];
+pub static ESPACOS: &[&str] = &[
+    "leia",
+    "inteiro",
+    "real",
+    "aleatório",
+    "texto",
+    "matemática",
+    "tempo",
+    "arquivos",
+    "sistema",
+    "formatos",
+];
+
+/// Espaços que só existem depois de `importar` (os outros estão sempre disponíveis).
+pub static MODULOS_PADRAO: &[&str] = &["matemática", "tempo", "arquivos", "sistema", "formatos", "aleatório"];
 
 nativas! {
     "escreva", variadico 0 => "(valores: qualquer, separador: texto = nulo, fim: texto = nulo): vazio",
@@ -132,6 +148,57 @@ nativas! {
     "aleatório.escolher" => "(valores: T[]): T", "Elemento sorteado do vetor.";
     "aleatório.semente" => "(semente: inteiro): vazio",
         "Fixa a semente do sorteio, para que o programa sorteie sempre a mesma sequência (útil na correção automática).";
+    "aleatório.embaralhar" => "(valores: T[]): vazio", "Embaralha o próprio vetor (Fisher-Yates).";
+    "conjunto" => "(valores: T[]): conjunto<T>", "Conjunto com os elementos do vetor, sem repetições.";
+
+    "matemática.pi" => ": real", "A razão entre o perímetro e o diâmetro de um círculo: 3.141592653589793.";
+    "matemática.e" => ": real", "A base dos logaritmos naturais: 2.718281828459045.";
+    "matemática.infinito" => ": real", "Um real maior que qualquer outro.";
+    "matemática.raiz" => "(x: real): real", "Raiz quadrada. Falha com E3003 para números negativos.";
+    "matemática.potência" => "(base: real, expoente: real): real", "base elevada ao expoente.";
+    "matemática.seno" => "(x: real): real", "Seno de x (x em radianos).";
+    "matemática.cosseno" => "(x: real): real", "Cosseno de x (x em radianos).";
+    "matemática.tangente" => "(x: real): real", "Tangente de x (x em radianos).";
+    "matemática.arcoSeno" => "(x: real): real", "Ângulo (em radianos) cujo seno é x.";
+    "matemática.arcoCosseno" => "(x: real): real", "Ângulo (em radianos) cujo cosseno é x.";
+    "matemática.arcoTangente" => "(x: real): real", "Ângulo (em radianos) cuja tangente é x.";
+    "matemática.arcoTangente2" => "(y: real, x: real): real", "Ângulo (em radianos) do ponto (x, y), considerando o quadrante.";
+    "matemática.log" => "(x: real): real", "Logaritmo natural (base e).";
+    "matemática.log10" => "(x: real): real", "Logaritmo na base 10.";
+    "matemática.log2" => "(x: real): real", "Logaritmo na base 2.";
+    "matemática.exp" => "(x: real): real", "e elevado a x.";
+    "matemática.piso" => "(x: real): inteiro", "Maior inteiro menor ou igual a x.";
+    "matemática.teto" => "(x: real): inteiro", "Menor inteiro maior ou igual a x.";
+    "matemática.arredondar" => "(x: real, casas: inteiro = nulo): real", "Arredonda para o número de casas (0 se omitido).";
+    "matemática.absoluto" => "(x: real): real", "Valor absoluto.";
+    "matemática.radianos" => "(graus: real): real", "Converte graus em radianos.";
+    "matemática.graus" => "(radianos: real): real", "Converte radianos em graus.";
+    "matemática.mdc" => "(a: inteiro, b: inteiro): inteiro", "Máximo divisor comum.";
+    "matemática.mmc" => "(a: inteiro, b: inteiro): inteiro", "Mínimo múltiplo comum.";
+    "matemática.fatorial" => "(n: inteiro): inteiro", "n! (falha com E3001 se não couber num inteiro).";
+
+    "tempo.agora" => "(): real", "Segundos desde 1/1/1970, com fração.";
+    "tempo.milissegundos" => "(): inteiro", "Milissegundos desde que o programa começou (para medir duração).";
+    "tempo.dormir" => "(milissegundos: inteiro): vazio", "Espera o tempo pedido antes de continuar.";
+    "tempo.data" => "(): texto", "A data de hoje no formato dd/mm/aaaa (horário UTC).";
+    "tempo.hora" => "(): texto", "A hora atual no formato hh:mm:ss (horário UTC).";
+
+    "arquivos.ler" => "(caminho: texto): texto", "Todo o conteúdo do arquivo. Falha com ErroDeArquivo se não conseguir ler.";
+    "arquivos.linhas" => "(caminho: texto): texto[]", "As linhas do arquivo.";
+    "arquivos.escrever" => "(caminho: texto, conteúdo: texto): vazio", "Escreve o conteúdo no arquivo, substituindo o que havia.";
+    "arquivos.acrescentar" => "(caminho: texto, conteúdo: texto): vazio", "Acrescenta o conteúdo ao fim do arquivo.";
+    "arquivos.existe" => "(caminho: texto): lógico", "Verdadeiro se o arquivo existe.";
+    "arquivos.remover" => "(caminho: texto): vazio", "Apaga o arquivo.";
+
+    "sistema.argumentos" => "(): texto[]", "Os argumentos passados ao programa na linha de comando.";
+    "sistema.sair" => "(código: inteiro = nulo): vazio", "Termina o programa com o código de saída (0 se omitido).";
+    "sistema.variável" => "(nome: texto): texto?", "Valor de uma variável de ambiente, ou nulo.";
+    "sistema.plataforma" => "(): texto", "O sistema operacional: linux, macos ou windows.";
+
+    "formatos.json" => "(valor: qualquer): texto", "O valor em JSON (vetores, dicionários, registros e objetos viram listas e objetos JSON).";
+    "formatos.moeda" => "(valor: real): texto", "O valor em reais: formatos.moeda(1234.5) dá \"R$ 1.234,50\".";
+    "formatos.porcentagem" => "(valor: real, casas: inteiro = nulo): texto", "A fração como porcentagem: formatos.porcentagem(0.256) dá \"25,6%\".";
+    "formatos.milhares" => "(valor: inteiro): texto", "O número com ponto separando os milhares: 1.234.567.";
 }
 
 metodos! {
@@ -222,6 +289,18 @@ metodos! {
 
     Intervalo."paraVetor" => "(): inteiro[]", "Vetor com os números do intervalo.";
     Intervalo."tamanho" => "(): inteiro", "Quantidade de números do intervalo.";
+
+    Conjunto."tamanho" => "(): inteiro", "Quantidade de elementos.";
+    Conjunto."vazio" => "(): lógico", "Verdadeiro se o conjunto não tem elementos.";
+    Conjunto."adicionar" => "(item: T): vazio", "Acrescenta o elemento (se já existir, nada muda).";
+    Conjunto."remover" => "(item: T): lógico", "Tira o elemento e diz se ele estava no conjunto.";
+    Conjunto."contém" => "(item: T): lógico", "Verdadeiro se o elemento está no conjunto.";
+    Conjunto."união" => "(outro: conjunto<T>): conjunto<T>", "Elementos que estão em um ou no outro.";
+    Conjunto."interseção" => "(outro: conjunto<T>): conjunto<T>", "Elementos que estão nos dois.";
+    Conjunto."diferença" => "(outro: conjunto<T>): conjunto<T>", "Elementos deste que não estão no outro.";
+    Conjunto."éSubconjunto" => "(outro: conjunto<T>): lógico", "Verdadeiro se todos os elementos estão no outro.";
+    Conjunto."paraVetor" => "(): T[]", "Vetor com os elementos, na ordem em que entraram.";
+    Conjunto."limpar" => "(): vazio", "Remove todos os elementos.";
 }
 
 /// Procura uma função nativa pelo nome, ignorando acentos.

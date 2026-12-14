@@ -229,3 +229,38 @@ mod testes {
         assert_eq!(mais_parecido("xyz", nomes), None);
     }
 }
+
+/// Classes de erro embutidas, na ordem em que viram globais (a mesma no
+/// verificador e na máquina virtual). Cada uma traz o nome da classe mãe.
+pub const CLASSES_ERRO: &[(&str, &str)] = &[
+    ("Erro", ""),
+    ("ErroDeValor", "Erro"),
+    ("ErroDeTipo", "Erro"),
+    ("ErroDeÍndice", "Erro"),
+    ("ErroDeChave", "Erro"),
+    ("ErroDeConversão", "Erro"),
+    ("ErroAritmético", "Erro"),
+    ("ErroDeNulo", "Erro"),
+    ("ErroDeArquivo", "Erro"),
+    ("ErroDeAsserção", "Erro"),
+    ("ErroDeEstouroDePilha", "Erro"),
+    ("ErroNãoImplementado", "Erro"),
+];
+
+/// Campos de todo objeto de erro, nesta ordem.
+pub const CAMPOS_ERRO: &[&str] = &["mensagem", "causa", "pilha"];
+
+/// Interfaces e registros embutidos, que vêm logo depois das classes de erro
+/// entre as globais (a mesma ordem no verificador e na máquina virtual).
+pub const CLASSES_EXTRAS: &[&str] = &["Comparável", "Iterador", "Iterável", "Reflexão"];
+
+/// Campos do registro `Reflexão` devolvido por `refletir`, nesta ordem.
+pub const CAMPOS_REFLEXAO: &[&str] = &[
+    "nome",
+    "tipo",
+    "pai",
+    "campos",
+    "métodos",
+    "decoradores",
+    "decoradoresDe",
+];

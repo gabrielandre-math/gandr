@@ -1,0 +1,1040 @@
+//! Partes do parser da fase 2: classes, interfaces, registros, enumerações,
+//! decoradores, exceções e módulos.
+
+use super::{Parser, R};
+use crate::ast::*;
+use crate::token::{fase_da_reservada, Tk};
+use gandr_diagnosticos::{sem_acentos, Diagnostico, Span};
+use std::rc::Rc;
+
+/// Palavra reservada normalizada (sem acento), se o token for uma.
+pub(super) fn reservada(tk: &Tk) -> Option<String> {
+    match tk {
+        Tk::Reservada(p) => Some(sem_acentos(p)),
+        _ => None,
+    }
+}
+
+impl<'a> Parser<'a> {
+    pub(super) fn eh_res(&mut self, palavra: &str) -> bool {
+        reservada(self.olhar()).as_deref() == Some(palavra)
+    }
+
+    fn eh_res_adiante(&self, n: usize, palavra: &str) -> bool {
+        reservada(self.olhar_adiante(n)).as_deref() == Some(palavra)
+    }
+
+    /// Instrução que começa com palavra reservada da fase 2.
+    pub(super) fn instrucao_reservada(&mut self, p: &str) -> R<Instr> {
+        let inicio = self.olhar_span();
+        match sem_acentos(p).as_str() {
+            "classe" | "interface" | "registro" | "enumeracao" | "abstrata" | "abstrato"
+            | "mescla" | "extensao" => {
+                let c = self.classe(Vec::new())?;
+                Ok(Instr {
+                    tipo: InstrK::Classe(Rc::new(c)),
+                    span: self.desde(inicio),
+                })
+            }
+            "isto" | "super" | "novo" => self.instrucao_expressao(true),
+            "tente" | "tentar" => self.tente(),
+            "falhar" => {
+                self.avancar();
+                let e = self.expressao()?;
+                self.fim_instrucao()?;
+                Ok(Instr {
+                    tipo: InstrK::Falhar(e),
+                    span: self.desde(inicio),
+                })
+            }
+            "tendo" => self.tendo(),
+            "importar" => self.importar(),
+            "exportar" => self.exportar(),
+            _ => {
+                let s = self.avancar().span;
+                let palavra = p.to_string();
+                self.diags.push(
+                    Diagnostico::erro("E1008", format!("`{palavra}` ainda não está implementado"))
+                        .em(s, "recurso de uma fase seguinte")
+                        .explicando(format!(
+                            "`{palavra}` faz parte da especificação do Gandr e chega na {}",
+                            fase_da_reservada(&palavra)
+                        )),
+                );
+                Err(())
+            }
+        }
+    }
+
+    /// `@nome`, `@nome.pontuado(args)`: zero ou mais decoradores seguidos.
+    pub(super) fn decoradores(&mut self) -> R<Vec<Decorador>> {
+        let mut v = Vec::new();
+        while self.eh(&Tk::Arroba) {
+            let inicio = self.avancar().span;
+            let (mut nome, _) = self.esperar_nome("o nome do decorador")?;
+            while self.eh(&Tk::Ponto) {
+                self.avancar();
+                let (n, _) = self.esperar_nome("o nome do decorador")?;
+                nome.push('.');
+                nome.push_str(&n);
+            }
+            let mut args = Vec::new();
+            if self.eh(&Tk::AbreParen) {
+                let abre = self.avancar().span;
+                self.ignora_nl += 1;
+                while !self.eh(&Tk::FechaParen) {
+                    let nome_arg = match (self.olhar().clone(), self.olhar_adiante(1).clone()) {
+                        (Tk::Nome(n), Tk::DoisPontos) | (Tk::Nome(n), Tk::Atribui) => {
+                            let s = self.avancar().span;
+                            self.avancar();
+                            Some((n, s))
+                        }
+                        _ => None,
+                    };
+                    let valor = self.expressao()?;
+                    args.push(Arg {
+                        nome: nome_arg,
+                        valor,
+                    });
+                    if !self.veio(&Tk::Virgula) {
+                        break;
+                    }
+                }
+                self.esperar_fecha(Tk::FechaParen, abre)?;
+                self.ignora_nl -= 1;
+            }
+            v.push(Decorador {
+                nome,
+                args,
+                span: self.desde(inicio),
+            });
+            self.pular_nls();
+        }
+        Ok(v)
+    }
+
+    /// Decoradores antes de uma função ou classe.
+    pub(super) fn instrucao_decorada(&mut self) -> R<Instr> {
+        let inicio = self.olhar_span();
+        let decs = self.decoradores()?;
+        let exportar = self.eh_res("exportar");
+        if exportar {
+            self.avancar();
+        }
+        let tipo = if self.eh(&Tk::Funcao) && matches!(self.olhar_adiante(1), Tk::Nome(_)) {
+            let mut f = self.funcao(true)?;
+            f.decoradores = decs;
+            self.pular_nls();
+            InstrK::Funcao(Rc::new(f))
+        } else if matches!(
+            reservada(self.olhar()).as_deref(),
+            Some("classe" | "interface" | "registro" | "enumeracao" | "abstrata" | "abstrato")
+        ) {
+            InstrK::Classe(Rc::new(self.classe(decs)?))
+        } else {
+            self.erro_esperava("uma função ou classe depois do decorador");
+            return Err(());
+        };
+        let span = self.desde(inicio);
+        let i = Instr { tipo, span };
+        if exportar {
+            Ok(Instr {
+                tipo: InstrK::Exportar(Box::new(i)),
+                span,
+            })
+        } else {
+            Ok(i)
+        }
+    }
+
+    fn exportar(&mut self) -> R<Instr> {
+        let inicio = self.avancar().span;
+        if self.eh(&Tk::AbreChave) {
+            let s = self.olhar_span();
+            self.diags.push(
+                Diagnostico::erro("E1008", "reexportação com `exportar { ... }` ainda não está implementada")
+                    .em(s, "chega na fase 4")
+                    .sugerindo("escreva `exportar` antes de cada declaração"),
+            );
+            return Err(());
+        }
+        let ok = matches!(self.olhar(), Tk::Var | Tk::Const | Tk::Arroba)
+            || (self.eh(&Tk::Funcao) && matches!(self.olhar_adiante(1), Tk::Nome(_)))
+            || matches!(
+                reservada(self.olhar()).as_deref(),
+                Some("classe" | "interface" | "registro" | "enumeracao" | "abstrata" | "abstrato")
+            );
+        if !ok {
+            self.erro_esperava("uma declaração (função, classe, var ou const) depois de `exportar`");
+            return Err(());
+        }
+        let i = self.instrucao()?;
+        Ok(Instr {
+            tipo: InstrK::Exportar(Box::new(i)),
+            span: self.desde(inicio),
+        })
+    }
+
+    fn importar(&mut self) -> R<Instr> {
+        let inicio = self.avancar().span;
+        let forma;
+        let modulo;
+        if self.eh(&Tk::AbreChave) {
+            let abre = self.avancar().span;
+            self.ignora_nl += 1;
+            let mut nomes = Vec::new();
+            while !self.eh(&Tk::FechaChave) {
+                let (n, s) = self.esperar_nome("o nome a importar")?;
+                let (apelido, sa) = if self.eh_palavra("como") {
+                    self.avancar();
+                    self.esperar_nome("o novo nome")?
+                } else {
+                    (n.clone(), s)
+                };
+                let id = self.novo_id();
+                nomes.push((
+                    n,
+                    s,
+                    Decl {
+                        id,
+                        nome: apelido,
+                        span: sa,
+                    },
+                ));
+                if !self.veio(&Tk::Virgula) {
+                    break;
+                }
+            }
+            self.esperar_fecha(Tk::FechaChave, abre)?;
+            self.ignora_nl -= 1;
+            if !self.eh_palavra("de") {
+                self.erro_esperava("`de` e o nome do módulo");
+                return Err(());
+            }
+            self.avancar();
+            modulo = self.nome_modulo()?;
+            forma = FormaImportacao::Nomes(nomes);
+        } else if self.eh_palavra("tudo") {
+            self.avancar();
+            if !self.eh_palavra("como") {
+                self.erro_esperava("`como` e um nome (importar tudo como g de modulo)");
+                return Err(());
+            }
+            self.avancar();
+            let (n, s) = self.esperar_nome("o nome do módulo importado")?;
+            let decl = Decl {
+                id: self.novo_id(),
+                nome: n,
+                span: s,
+            };
+            if !self.eh_palavra("de") {
+                self.erro_esperava("`de` e o nome do módulo");
+                return Err(());
+            }
+            self.avancar();
+            modulo = self.nome_modulo()?;
+            forma = FormaImportacao::Tudo(decl);
+        } else {
+            modulo = self.nome_modulo()?;
+            let nome = modulo
+                .0
+                .rsplit(['/', '\\'])
+                .next()
+                .unwrap_or("")
+                .trim_end_matches(".gandr")
+                .to_string();
+            let (nome, span) = if self.eh_palavra("como") {
+                self.avancar();
+                self.esperar_nome("o novo nome")?
+            } else {
+                (nome, modulo.2)
+            };
+            forma = FormaImportacao::Modulo(Decl {
+                id: self.novo_id(),
+                nome,
+                span,
+            });
+        }
+        self.fim_instrucao()?;
+        Ok(Instr {
+            tipo: InstrK::Importar(Importacao {
+                modulo: modulo.0,
+                caminho: modulo.1,
+                span_modulo: modulo.2,
+                forma,
+            }),
+            span: self.desde(inicio),
+        })
+    }
+
+    fn nome_modulo(&mut self) -> R<(String, bool, Span)> {
+        match self.olhar().clone() {
+            Tk::Texto(t) => {
+                let s = self.avancar().span;
+                Ok((t, true, s))
+            }
+            Tk::Nome(n) => {
+                let s = self.avancar().span;
+                Ok((n, false, s))
+            }
+            _ => {
+                self.erro_esperava("o nome do módulo");
+                Err(())
+            }
+        }
+    }
+
+    fn tente(&mut self) -> R<Instr> {
+        let inicio = self.avancar().span;
+        let corpo = self.bloco()?;
+        let mut pegues = Vec::new();
+        let mut senao = None;
+        let mut finalmente = None;
+        loop {
+            let i = self.pos;
+            self.pular_quebras();
+            if self.eh_res("pegue") || self.eh_res("pegar") {
+                let ini = self.avancar().span;
+                let (decl, tipo) = if self.eh(&Tk::AbreParen) {
+                    let abre = self.avancar().span;
+                    let (n, s) = self.esperar_nome("o nome do erro capturado")?;
+                    let decl = Decl {
+                        id: self.novo_id(),
+                        nome: n,
+                        span: s,
+                    };
+                    let tipo = if self.veio(&Tk::DoisPontos) {
+                        Some(self.tipo()?)
+                    } else {
+                        None
+                    };
+                    self.esperar_fecha(Tk::FechaParen, abre)?;
+                    (Some(decl), tipo)
+                } else {
+                    (None, None)
+                };
+                let corpo = self.bloco()?;
+                pegues.push(Pegue {
+                    decl,
+                    tipo,
+                    corpo,
+                    span: self.desde(ini),
+                });
+            } else if self.eh(&Tk::Senao) && senao.is_none() && finalmente.is_none() {
+                self.avancar();
+                senao = Some(self.bloco()?);
+            } else if self.eh_res("finalmente") && finalmente.is_none() {
+                self.avancar();
+                finalmente = Some(self.bloco()?);
+            } else {
+                self.pos = i;
+                break;
+            }
+        }
+        if pegues.is_empty() && finalmente.is_none() {
+            let s = self.desde(inicio);
+            self.diags.push(
+                Diagnostico::erro("E1001", "`tente` sem `pegue` nem `finalmente`")
+                    .em(s, "este `tente` não trata erro nenhum")
+                    .sugerindo("acrescente `pegue (e) { ... }` depois do bloco"),
+            );
+        }
+        self.pular_nls();
+        Ok(Instr {
+            tipo: InstrK::Tente {
+                corpo,
+                pegues,
+                senao,
+                finalmente,
+            },
+            span: self.desde(inicio),
+        })
+    }
+
+    fn tendo(&mut self) -> R<Instr> {
+        let inicio = self.avancar().span;
+        let valor = self.expressao()?;
+        if !self.eh_palavra("como") {
+            self.erro_esperava("`como` e um nome (tendo valor como f { ... })");
+            return Err(());
+        }
+        self.avancar();
+        let (n, s) = self.esperar_nome("um nome")?;
+        let decl = Decl {
+            id: self.novo_id(),
+            nome: n,
+            span: s,
+        };
+        let corpo = self.bloco()?;
+        self.pular_nls();
+        Ok(Instr {
+            tipo: InstrK::Tendo { valor, decl, corpo },
+            span: self.desde(inicio),
+        })
+    }
+
+    // ----- classes ------------------------------------------------------------
+
+    pub(super) fn classe(&mut self, decoradores: Vec<Decorador>) -> R<Classe> {
+        let inicio = self.olhar_span();
+        let mut abstrata = false;
+        let mut final_ = false;
+        if self.eh_res("abstrata") || self.eh_res("abstrato") {
+            self.avancar();
+            abstrata = true;
+        }
+        let palavra = reservada(self.olhar()).unwrap_or_default();
+        let tipo = match palavra.as_str() {
+            "classe" => TipoClasse::Classe,
+            "interface" => TipoClasse::Interface,
+            "registro" => TipoClasse::Registro,
+            "enumeracao" => TipoClasse::Enumeracao,
+            "mescla" => TipoClasse::Mescla,
+            "extensao" => TipoClasse::Extensao,
+            _ => {
+                self.erro_esperava("`classe`");
+                return Err(());
+            }
+        };
+        self.avancar();
+        loop {
+            if self.eh_res("abstrata") || self.eh_res("abstrato") {
+                self.avancar();
+                abstrata = true;
+            } else if self.eh_palavra("final") {
+                self.avancar();
+                final_ = true;
+            } else {
+                break;
+            }
+        }
+        if abstrata && tipo != TipoClasse::Classe {
+            self.diags.push(
+                Diagnostico::erro("E1010", format!("{} não pode ser abstrata", tipo.nome()))
+                    .em(self.desde(inicio), "só classes podem ser abstratas"),
+            );
+        }
+        let mut alvo = None;
+        let (nome, span_nome) = if tipo == TipoClasse::Extensao {
+            let t = self.tipo()?;
+            let s = t.span();
+            let texto = match &t {
+                TipoAst::Nome { nome, .. } => nome.clone(),
+                _ => "?".to_string(),
+            };
+            alvo = Some(t);
+            (texto, s)
+        } else {
+            self.esperar_nome(&format!("o nome da {}", tipo.nome()))?
+        };
+        let nome = Decl {
+            id: self.novo_id(),
+            nome,
+            span: span_nome,
+        };
+        let genericos = self.genericos()?;
+        let mut pai: Option<TipoAst> = None;
+        let mut interfaces = Vec::new();
+        let mut mesclas = Vec::new();
+        loop {
+            if self.eh_res("herda") {
+                self.avancar();
+                let n = self.tipo()?;
+                if pai.is_some() {
+                    self.diags.push(
+                        Diagnostico::erro("E1010", "uma classe herda de uma só classe")
+                            .em(n.span(), "segunda classe mãe")
+                            .explicando("o Gandr tem herança simples; para reunir comportamentos use interfaces (`implementa`) ou mesclas (`mescla`)"),
+                    );
+                }
+                pai = Some(n);
+            } else if self.eh_res("implementa") {
+                self.avancar();
+                loop {
+                    interfaces.push(self.tipo()?);
+                    if !self.veio(&Tk::Virgula) {
+                        break;
+                    }
+                }
+            } else if self.eh_res("mescla") {
+                self.avancar();
+                loop {
+                    mesclas.push(self.tipo()?);
+                    if !self.veio(&Tk::Virgula) {
+                        break;
+                    }
+                }
+            } else {
+                break;
+            }
+        }
+        self.pular_quebras();
+        let abre = self.esperar(Tk::AbreChave, &format!("`{{` para abrir a {}", tipo.nome()))?;
+        let salvo = self.ignora_nl;
+        self.ignora_nl = 0;
+        let mut membros = Vec::new();
+        let mut variantes = Vec::new();
+        if tipo == TipoClasse::Enumeracao {
+            self.variantes(&mut variantes)?;
+        }
+        self.membros(tipo, Visibilidade::Publico, &mut membros, abre)?;
+        self.ignora_nl = salvo;
+        self.pular_nls();
+        Ok(Classe {
+            id: self.novo_id(),
+            tipo,
+            nome,
+            abstrata,
+            final_,
+            genericos,
+            pai,
+            interfaces,
+            mesclas,
+            alvo,
+            membros,
+            variantes,
+            decoradores,
+            span: self.desde(inicio),
+        })
+    }
+
+    /// `<T, U: Comparável>` depois do nome de uma classe ou função.
+    pub(super) fn genericos(&mut self) -> R<Vec<ParamGenerico>> {
+        let mut v: Vec<ParamGenerico> = Vec::new();
+        if !self.eh(&Tk::Menor) {
+            return Ok(v);
+        }
+        self.avancar();
+        loop {
+            let (nome, span) = self.esperar_nome("o nome do parâmetro de tipo")?;
+            let mut restricoes = Vec::new();
+            if self.veio(&Tk::DoisPontos) {
+                loop {
+                    restricoes.push(self.tipo()?);
+                    if !self.veio(&Tk::Mais) {
+                        break;
+                    }
+                }
+            }
+            if v.iter().any(|g| g.nome == nome) {
+                self.diags.push(
+                    Diagnostico::erro("E1009", format!("parâmetro de tipo `{nome}` repetido"))
+                        .em(span, "nome repetido"),
+                );
+            }
+            v.push(ParamGenerico {
+                nome,
+                span,
+                restricoes,
+            });
+            if !self.veio(&Tk::Virgula) {
+                break;
+            }
+        }
+        self.fechar_generico()?;
+        Ok(v)
+    }
+
+    fn nome_qualificado(&mut self, o_que: &str) -> R<(String, Span)> {
+        let (mut n, s) = self.esperar_nome(o_que)?;
+        let mut span = s;
+        while self.eh(&Tk::Ponto) {
+            self.avancar();
+            let (m, sm) = self.esperar_nome(o_que)?;
+            n.push('.');
+            n.push_str(&m);
+            span = span.juntar(sm);
+        }
+        Ok((n, span))
+    }
+
+    fn variantes(&mut self, v: &mut Vec<Variante>) -> R<()> {
+        self.pular_nls();
+        while let Tk::Nome(n) = self.olhar().clone() {
+            let s = self.avancar().span;
+            let nome = Decl {
+                id: self.novo_id(),
+                nome: n,
+                span: s,
+            };
+            let mut campos = Vec::new();
+            if self.eh(&Tk::AbreParen) {
+                let abre = self.avancar().span;
+                self.ignora_nl += 1;
+                while !self.eh(&Tk::FechaParen) {
+                    let (cn, cs) = self.esperar_nome("o nome do campo")?;
+                    self.esperar(Tk::DoisPontos, "`:` e o tipo do campo")?;
+                    let t = self.tipo()?;
+                    let id = self.novo_id();
+                    campos.push((
+                        Decl {
+                            id,
+                            nome: cn,
+                            span: cs,
+                        },
+                        t,
+                    ));
+                    if !self.veio(&Tk::Virgula) {
+                        break;
+                    }
+                }
+                self.esperar_fecha(Tk::FechaParen, abre)?;
+                self.ignora_nl -= 1;
+            }
+            v.push(Variante { nome, campos });
+            self.veio(&Tk::Virgula);
+            self.pular_nls();
+        }
+        Ok(())
+    }
+
+    /// Membros até `}`. `vis` é a visibilidade de um bloco `privado { ... }`.
+    fn membros(
+        &mut self,
+        tipo: TipoClasse,
+        vis: Visibilidade,
+        membros: &mut Vec<Membro>,
+        abre: Span,
+    ) -> R<()> {
+        self.pular_nls();
+        loop {
+            match self.tokens[self.pos].tk {
+                Tk::FechaChave => {
+                    self.avancar();
+                    return Ok(());
+                }
+                Tk::Fim => {
+                    let s = self.tokens[self.pos].span;
+                    self.diags.push(
+                        Diagnostico::erro("E1002", format!("{} não foi fechada", tipo.nome()))
+                            .em(s, "o arquivo acabou aqui")
+                            .tambem(abre, "`{` aberto aqui"),
+                    );
+                    return Ok(());
+                }
+                _ => {}
+            }
+            let pos = self.pos;
+            match self.membro(tipo, vis, membros) {
+                Ok(()) => {}
+                Err(()) => {
+                    if self.pos == pos {
+                        self.pos += 1;
+                    }
+                    self.sincronizar();
+                }
+            }
+            self.veio(&Tk::Virgula);
+            self.pular_nls();
+        }
+    }
+
+    fn membro(
+        &mut self,
+        tipo: TipoClasse,
+        vis_bloco: Visibilidade,
+        membros: &mut Vec<Membro>,
+    ) -> R<()> {
+        let inicio = self.olhar_span();
+        let decoradores = self.decoradores()?;
+        let mut vis = None;
+        let mut estatico = false;
+        let mut abstrato = false;
+        let mut final_ = false;
+        let mut padrao = false;
+        loop {
+            let r = reservada(self.olhar());
+            match r.as_deref() {
+                Some("publico") => vis = Some(Visibilidade::Publico),
+                Some("privado") => vis = Some(Visibilidade::Privado),
+                Some("protegido") => vis = Some(Visibilidade::Protegido),
+                Some("estatico") => estatico = true,
+                Some("abstrato") | Some("abstrata") => abstrato = true,
+                _ => {
+                    if self.eh_palavra("final")
+                        && matches!(self.olhar_adiante(1), Tk::Nome(_) | Tk::Reservada(_))
+                    {
+                        final_ = true;
+                    } else if self.eh(&Tk::Padrao) {
+                        padrao = true;
+                    } else {
+                        break;
+                    }
+                }
+            }
+            self.avancar();
+        }
+        // bloco de visibilidade: privado { ... }
+        if let (Some(v), true) = (vis, self.eh(&Tk::AbreChave)) {
+            let abre = self.avancar().span;
+            return self.membros(tipo, v, membros, abre);
+        }
+        let visibilidade = vis.unwrap_or(vis_bloco);
+        let mut constante = false;
+        if self.eh(&Tk::Var) {
+            self.avancar();
+        } else if self.eh(&Tk::Const) {
+            self.avancar();
+            constante = true;
+        }
+        // método especial ou acessor
+        let mut tipo_metodo = TipoMetodo::Normal;
+        let (mut nome, span_nome) = if self.eh_res("construtor") {
+            tipo_metodo = TipoMetodo::Construtor;
+            let s = self.avancar().span;
+            ("construtor".to_string(), s)
+        } else if self.eh_res("operador") {
+            let s = self.avancar().span;
+            tipo_metodo = TipoMetodo::Operador;
+            let t = self.avancar();
+            let mut fim = t.span;
+            let op = match &t.tk {
+                Tk::IgualIgual => "==",
+                Tk::Mais => "+",
+                Tk::Menos => "-",
+                Tk::Asterisco => "*",
+                Tk::Barra => "/",
+                Tk::BarraInvertida => "\\",
+                Tk::Porcento => "%",
+                Tk::Potencia => "**",
+                Tk::Menor => "<",
+                Tk::AbreColchete => {
+                    fim = self.esperar(Tk::FechaColchete, "`]` em `operador []`")?;
+                    if self.eh(&Tk::Atribui) {
+                        fim = self.avancar().span;
+                        "[]="
+                    } else {
+                        "[]"
+                    }
+                }
+                Tk::Nome(n) if n == "chamar" => "chamar",
+                _ => {
+                    self.diags.push(
+                        Diagnostico::erro("E1009", "este operador não pode ser redefinido")
+                            .em(t.span, "operador")
+                            .explicando("podem ser redefinidos: + - * / \\ % ** == < [] []= e chamar; `!=`, `>`, `<=` e `>=` vêm de graça a partir de `==` e `<`"),
+                    );
+                    return Err(());
+                }
+            };
+            (format!("operador {op}"), s.juntar(fim))
+        } else if (self.eh_palavra("obter") || self.eh_palavra("definir"))
+            && matches!(self.olhar_adiante(1), Tk::Nome(_))
+        {
+            tipo_metodo = if self.eh_palavra("obter") {
+                TipoMetodo::Obter
+            } else {
+                TipoMetodo::Definir
+            };
+            self.avancar();
+            self.esperar_nome("o nome do acessor")?
+        } else {
+            self.esperar_nome("o nome de um campo ou método")?
+        };
+        if constante && (self.eh(&Tk::AbreParen) || tipo_metodo != TipoMetodo::Normal) {
+            self.erro_esperava("`:` e o tipo do campo constante");
+            return Err(());
+        }
+        let eh_metodo = tipo_metodo != TipoMetodo::Normal
+            || self.eh(&Tk::AbreParen)
+            || self.eh(&Tk::Menor);
+        if !eh_metodo {
+            // campo
+            let decl = Decl {
+                id: self.novo_id(),
+                nome,
+                span: span_nome,
+            };
+            let t = if self.veio(&Tk::DoisPontos) {
+                Some(self.tipo()?)
+            } else {
+                None
+            };
+            let valor = if self.veio(&Tk::Atribui) {
+                self.pular_quebras();
+                Some(self.expressao()?)
+            } else {
+                None
+            };
+            if t.is_none() && valor.is_none() {
+                self.erro_esperava("`:` e o tipo do campo, ou `(` para um método");
+                return Err(());
+            }
+            membros.push(Membro {
+                visibilidade,
+                estatico,
+                abstrato,
+                final_,
+                padrao,
+                decoradores,
+                k: MembroK::Campo {
+                    decl,
+                    tipo: t,
+                    valor,
+                    constante,
+                },
+                span: self.desde(inicio),
+            });
+            return Ok(());
+        }
+        // método
+        let genericos = self.genericos()?;
+        let mut params = if tipo_metodo == TipoMetodo::Obter && !self.eh(&Tk::AbreParen) {
+            Vec::new()
+        } else {
+            self.parametros()?
+        };
+        let retorno = if self.veio(&Tk::DoisPontos) {
+            Some(self.tipo()?)
+        } else {
+            None
+        };
+        if !estatico {
+            let id = self.novo_id();
+            params.insert(
+                0,
+                Param {
+                    decl: Decl {
+                        id,
+                        nome: "isto".into(),
+                        span: span_nome,
+                    },
+                    tipo: None,
+                    padrao: None,
+                },
+            );
+        }
+        let sem_corpo = !self.eh(&Tk::AbreChave);
+        let corpo = if sem_corpo {
+            Bloco {
+                instrucoes: Vec::new(),
+                span: self.anterior,
+            }
+        } else {
+            self.corpo_funcao()?
+        };
+        if tipo_metodo == TipoMetodo::Operador && nome == "operador -" && params.is_empty() {
+            nome = "operador neg".to_string();
+        }
+        if sem_corpo && !abstrato && tipo != TipoClasse::Interface {
+            let s = self.olhar_span();
+            self.diags.push(
+                Diagnostico::erro("E1001", format!("o método `{nome}` não tem corpo"))
+                    .em(s, "esperava `{` com o corpo do método")
+                    .sugerindo("se o método deve ser implementado pelas subclasses, marque-o como `abstrato`"),
+            );
+            return Err(());
+        }
+        let decl = Decl {
+            id: self.novo_id(),
+            nome,
+            span: span_nome,
+        };
+        let funcao = Funcao {
+            id: self.novo_id(),
+            nome: Some(decl),
+            params,
+            retorno,
+            corpo: CorpoFuncao::Bloco(corpo),
+            span: self.desde(inicio),
+            decoradores: decoradores.clone(),
+            genericos,
+        };
+        membros.push(Membro {
+            visibilidade,
+            estatico,
+            abstrato,
+            final_,
+            padrao,
+            decoradores,
+            k: MembroK::Metodo {
+                tipo: tipo_metodo,
+                funcao: Rc::new(funcao),
+                sem_corpo,
+            },
+            span: self.desde(inicio),
+        });
+        Ok(())
+    }
+
+    /// `caso Círculo(r):` ou `caso Forma.Círculo(r, _):`. Devolve `None` (sem
+    /// consumir nada) se o que vem não tem essa forma.
+    pub(super) fn padrao_variante(&mut self) -> Option<PadraoCaso> {
+        let i = self.pos;
+        let (qual, nome, span) = match (
+            self.tokens[i].tk.clone(),
+            self.tokens.get(i + 1).map(|t| t.tk.clone()),
+            self.tokens.get(i + 2).map(|t| t.tk.clone()),
+        ) {
+            (Tk::Nome(n), Some(Tk::AbreParen), _) => (None, n, self.tokens[i].span),
+            (Tk::Nome(q), Some(Tk::Ponto), Some(Tk::Nome(n)))
+                if self.tokens.get(i + 3).map(|t| &t.tk) == Some(&Tk::AbreParen) =>
+            {
+                (Some(q), n, self.tokens[i].span.juntar(self.tokens[i + 2].span))
+            }
+            _ => return None,
+        };
+        let mut j = if qual.is_some() { i + 4 } else { i + 2 };
+        let mut ligacoes = Vec::new();
+        loop {
+            match self.tokens.get(j).map(|t| t.tk.clone()) {
+                Some(Tk::FechaParen) => {
+                    j += 1;
+                    break;
+                }
+                Some(Tk::Nome(n)) => {
+                    ligacoes.push((n, self.tokens[j].span));
+                    j += 1;
+                    match self.tokens.get(j).map(|t| &t.tk) {
+                        Some(Tk::Virgula) => j += 1,
+                        Some(Tk::FechaParen) => {}
+                        _ => return None,
+                    }
+                }
+                _ => return None,
+            }
+        }
+        if !matches!(
+            self.tokens.get(j).map(|t| &t.tk),
+            Some(Tk::DoisPontos) | Some(Tk::Virgula)
+        ) {
+            return None;
+        }
+        self.pos = j;
+        let ligacoes = ligacoes
+            .into_iter()
+            .map(|(n, s)| Decl {
+                id: self.novo_id(),
+                nome: n,
+                span: s,
+            })
+            .collect();
+        Some(PadraoCaso::Variante {
+            qualificador: qual,
+            nome,
+            span,
+            ligacoes,
+        })
+    }
+
+    pub(super) fn conjunto(&mut self) -> R<Expr> {
+        let inicio = self.avancar().span; // #
+        let abre = self.esperar(Tk::AbreChave, "`{` depois de `#`")?;
+        self.ignora_nl += 1;
+        let mut itens = Vec::new();
+        while !self.eh(&Tk::FechaChave) {
+            itens.push(self.expressao()?);
+            if !self.veio(&Tk::Virgula) {
+                break;
+            }
+        }
+        self.esperar_fecha(Tk::FechaChave, abre)?;
+        self.ignora_nl -= 1;
+        let s = self.desde(inicio);
+        Ok(self.expr(ExprK::Conjunto(itens), s))
+    }
+
+    /// `novo Classe(args)`
+    pub(super) fn novo(&mut self) -> R<Expr> {
+        let inicio = self.avancar().span;
+        let (classe, span_classe) = self.nome_qualificado("o nome da classe depois de `novo`")?;
+        let mut tipos = Vec::new();
+        if self.eh(&Tk::Menor) {
+            self.avancar();
+            loop {
+                tipos.push(self.tipo()?);
+                if !self.veio(&Tk::Virgula) {
+                    break;
+                }
+            }
+            self.fechar_generico()?;
+        }
+        let args = if self.eh(&Tk::AbreParen) {
+            self.argumentos()?
+        } else {
+            let s = self.olhar_span();
+            self.diags.push(
+                Diagnostico::erro("E1001", format!("faltou `(` depois de `novo {classe}`"))
+                    .em(s, "esperava os argumentos do construtor")
+                    .sugerindo(format!("escreva `novo {classe}()` mesmo sem argumentos")),
+            );
+            return Err(());
+        };
+        let s = self.desde(inicio);
+        Ok(self.expr(
+            ExprK::Novo {
+                classe,
+                span_classe,
+                tipos,
+                args,
+            },
+            s,
+        ))
+    }
+
+    pub(super) fn super_(&mut self) -> R<Expr> {
+        let inicio = self.avancar().span;
+        if !self.eh(&Tk::Ponto) {
+            self.diags.push(
+                Diagnostico::erro("E1001", "`super` sozinho não é um valor")
+                    .em(inicio, "use `super.metodo(...)` ou `super.construtor(...)`"),
+            );
+            return Err(());
+        }
+        self.avancar();
+        let t = self.avancar();
+        let nome = match t.tk {
+            Tk::Nome(n) => n,
+            Tk::Reservada(ref p) if sem_acentos(p) == "construtor" => "construtor".into(),
+            _ => {
+                self.pos -= 1;
+                self.erro_esperava("o nome de um método depois de `super.`");
+                return Err(());
+            }
+        };
+        if !self.eh(&Tk::AbreParen) {
+            let s = self.olhar_span();
+            self.diags.push(
+                Diagnostico::erro("E1001", "depois de `super.` vem uma chamada de método")
+                    .em(s, "esperava `(`")
+                    .explicando("campos herdados são acessados com `isto.campo`"),
+            );
+            return Err(());
+        }
+        let s = self.desde(inicio);
+        Ok(self.expr(
+            ExprK::Super {
+                nome,
+                span_nome: t.span,
+            },
+            s,
+        ))
+    }
+
+    /// `x é Tipo` / `x não é Tipo`, logo depois do operando esquerdo.
+    pub(super) fn talvez_eh(&mut self, esq: Expr) -> R<Expr> {
+        let negado = if self.eh(&Tk::Nao) && self.eh_res_adiante(1, "e") {
+            self.avancar();
+            true
+        } else if self.eh(&Tk::Nao) && matches!(self.olhar_adiante(1), Tk::Reservada(p) if p == "é")
+        {
+            self.avancar();
+            true
+        } else if matches!(self.olhar(), Tk::Reservada(p) if p == "é") {
+            false
+        } else {
+            return Ok(esq);
+        };
+        self.avancar();
+        let tipo = self.tipo()?;
+        let span = esq.span.juntar(tipo.span());
+        Ok(self.expr(
+            ExprK::Eh {
+                valor: Box::new(esq),
+                tipo,
+                negado,
+            },
+            span,
+        ))
+    }
+}

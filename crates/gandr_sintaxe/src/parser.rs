@@ -10,6 +10,8 @@ use crate::token::{fase_da_reservada, ParteTexto, Tk, Token};
 use gandr_diagnosticos::{Diagnostico, Span};
 use std::rc::Rc;
 
+mod poo;
+
 type R<T> = Result<T, ()>;
 
 pub struct Resultado {
@@ -26,9 +28,16 @@ pub fn analisar(fonte: &str) -> Resultado {
 
 /// Analisa um arquivo começando a numeração de identificadores em `primeiro_id`.
 pub fn analisar_a_partir(fonte: &str, primeiro_id: Id) -> Resultado {
-    let (tokens, mut diagnosticos) = tokenizar(fonte, 0);
+    analisar_modulo(fonte, primeiro_id, 0)
+}
+
+/// Analisa um arquivo cujas posições começam em `base` (cada módulo de um
+/// programa ocupa uma faixa própria de posições, para os erros apontarem o arquivo certo).
+pub fn analisar_modulo(fonte: &str, primeiro_id: Id, base: u32) -> Resultado {
+    let (tokens, mut diagnosticos) = tokenizar(fonte, base);
     let mut p = Parser {
         fonte,
+        base,
         tokens,
         pos: 0,
         ignora_nl: 0,
@@ -50,6 +59,7 @@ pub fn analisar_a_partir(fonte: &str, primeiro_id: Id) -> Resultado {
 
 struct Parser<'a> {
     fonte: &'a str,
+    base: u32,
     tokens: Vec<Token>,
     pos: usize,
     ignora_nl: u32,
@@ -435,27 +445,8 @@ impl<'a> Parser<'a> {
                 );
                 return Err(());
             }
-            Tk::Arroba => {
-                let s = self.avancar().span;
-                self.diags.push(
-                    Diagnostico::erro("E1008", "decoradores ainda não estão implementados")
-                        .em(s, "decorador")
-                        .explicando("decoradores (@teste, @sobrescreve, @complexidade...) chegam na fase 2 do Gandr"),
-                );
-                return Err(());
-            }
-            Tk::Reservada(p) => {
-                let s = self.avancar().span;
-                self.diags.push(
-                    Diagnostico::erro("E1008", format!("`{p}` ainda não está implementado"))
-                        .em(s, "recurso de uma fase seguinte")
-                        .explicando(format!(
-                            "`{p}` faz parte da especificação do Gandr e chega na {}",
-                            fase_da_reservada(&p)
-                        )),
-                );
-                return Err(());
-            }
+            Tk::Arroba => return self.instrucao_decorada(),
+            Tk::Reservada(p) => return self.instrucao_reservada(&p),
             _ => return self.instrucao_expressao(true),
         };
         let span = self.desde(inicio);
@@ -559,15 +550,7 @@ impl<'a> Parser<'a> {
 
     fn validar_alvo(&mut self, alvo: &Expr) -> R<()> {
         match &alvo.tipo {
-            ExprK::Nome(_) | ExprK::Indice(..) => Ok(()),
-            ExprK::Membro { .. } => {
-                self.diags.push(
-                    Diagnostico::erro("E1004", "não dá para atribuir a um campo")
-                        .em(alvo.span, "campo")
-                        .explicando("objetos com campos chegam com as classes, na fase 2"),
-                );
-                Err(())
-            }
+            ExprK::Nome(_) | ExprK::Indice(..) | ExprK::Membro { .. } => Ok(()),
             ExprK::CampoTupla(..) => {
                 self.diags.push(
                     Diagnostico::erro("E1004", "tuplas não podem ser alteradas")
@@ -1065,6 +1048,13 @@ impl<'a> Parser<'a> {
                     let ini_caso = self.avancar().span;
                     let mut padroes = Vec::new();
                     loop {
+                        if let Some(pv) = self.padrao_variante() {
+                            padroes.push(pv);
+                            if !self.veio(&Tk::Virgula) {
+                                break;
+                            }
+                            continue;
+                        }
                         let e = self.expressao()?;
                         padroes.push(match e.tipo {
                             ExprK::Intervalo {
@@ -1229,6 +1219,7 @@ impl<'a> Parser<'a> {
         } else {
             None
         };
+        let genericos = self.genericos()?;
         let params = self.parametros()?;
         let retorno = if self.veio(&Tk::DoisPontos) {
             Some(self.tipo()?)
@@ -1243,6 +1234,8 @@ impl<'a> Parser<'a> {
             retorno,
             corpo,
             span: self.desde(inicio),
+            decoradores: Vec::new(),
+            genericos,
         })
     }
 
@@ -1288,6 +1281,8 @@ impl<'a> Parser<'a> {
             retorno,
             corpo,
             span,
+            decoradores: Vec::new(),
+            genericos: Vec::new(),
         };
         Ok(Expr {
             id: self.novo_id(),
@@ -1298,11 +1293,18 @@ impl<'a> Parser<'a> {
 
     // ----- tipos ------------------------------------------------------------
 
-    fn tipo(&mut self) -> R<TipoAst> {
+    pub(super) fn tipo(&mut self) -> R<TipoAst> {
         let inicio = self.olhar_span();
         let mut t = match self.olhar().clone() {
-            Tk::Nome(nome) => {
+            Tk::Nome(mut nome) => {
                 self.avancar();
+                while self.eh(&Tk::Ponto) && matches!(self.olhar_adiante(1), Tk::Nome(_)) {
+                    self.avancar();
+                    if let Tk::Nome(n) = self.avancar().tk {
+                        nome.push('.');
+                        nome.push_str(&n);
+                    }
+                }
                 let mut argumentos = Vec::new();
                 if self.eh(&Tk::Menor) {
                     self.avancar();
@@ -1381,7 +1383,7 @@ impl<'a> Parser<'a> {
         Ok(t)
     }
 
-    fn fechar_generico(&mut self) -> R<()> {
+    pub(super) fn fechar_generico(&mut self) -> R<()> {
         match self.olhar().clone() {
             Tk::Maior => {
                 self.avancar();
@@ -1505,6 +1507,10 @@ impl<'a> Parser<'a> {
 
     fn comparacao(&mut self) -> R<Expr> {
         let esq = self.bit_ou()?;
+        let esq = self.talvez_eh(esq)?;
+        if matches!(esq.tipo, ExprK::Eh { .. }) {
+            return Ok(esq);
+        }
         let mut cadeia = Vec::new();
         loop {
             let atual = self.olhar().clone();
@@ -1673,26 +1679,7 @@ impl<'a> Parser<'a> {
         loop {
             match self.olhar().clone() {
                 Tk::AbreParen => {
-                    let abre = self.avancar().span;
-                    self.ignora_nl += 1;
-                    let mut args = Vec::new();
-                    while !self.eh(&Tk::FechaParen) {
-                        let nome = match (self.olhar().clone(), self.olhar_adiante(1).clone()) {
-                            (Tk::Nome(n), Tk::DoisPontos) => {
-                                let s = self.avancar().span;
-                                self.avancar();
-                                Some((n, s))
-                            }
-                            _ => None,
-                        };
-                        let valor = self.expressao()?;
-                        args.push(Arg { nome, valor });
-                        if !self.veio(&Tk::Virgula) {
-                            break;
-                        }
-                    }
-                    self.esperar_fecha(Tk::FechaParen, abre)?;
-                    self.ignora_nl -= 1;
+                    let args = self.argumentos()?;
                     let span = e.span.juntar(self.anterior);
                     e = self.expr(
                         ExprK::Chamada {
@@ -1713,7 +1700,8 @@ impl<'a> Parser<'a> {
                             continue;
                         }
                         ref tk if tk.eh_palavra_reservada() => {
-                            self.fonte[t.span.inicio as usize..t.span.fim as usize].to_string()
+                            self.fonte[(t.span.inicio - self.base) as usize..(t.span.fim - self.base) as usize]
+                                .to_string()
                         }
                         _ => {
                             self.pos -= 1;
@@ -1761,6 +1749,30 @@ impl<'a> Parser<'a> {
             }
         }
         Ok(e)
+    }
+
+    fn argumentos(&mut self) -> R<Vec<Arg>> {
+        let abre = self.avancar().span;
+        self.ignora_nl += 1;
+        let mut args = Vec::new();
+        while !self.eh(&Tk::FechaParen) {
+            let nome = match (self.olhar().clone(), self.olhar_adiante(1).clone()) {
+                (Tk::Nome(n), Tk::DoisPontos) => {
+                    let s = self.avancar().span;
+                    self.avancar();
+                    Some((n, s))
+                }
+                _ => None,
+            };
+            let valor = self.expressao()?;
+            args.push(Arg { nome, valor });
+            if !self.veio(&Tk::Virgula) {
+                break;
+            }
+        }
+        self.esperar_fecha(Tk::FechaParen, abre)?;
+        self.ignora_nl -= 1;
+        Ok(args)
     }
 
     fn primaria(&mut self) -> R<Expr> {
@@ -1896,15 +1908,35 @@ impl<'a> Parser<'a> {
                 return Ok(self.expr(ExprK::Lambda(Rc::new(f)), s));
             }
             Tk::Se => return self.se_expressao(),
+            Tk::Cerquilha => return self.conjunto(),
+            Tk::Reservada(ref p) if poo::reservada(&tk).as_deref() == Some("isto") => {
+                let _ = p;
+                ExprK::Nome("isto".into())
+            }
+            Tk::Reservada(_) if poo::reservada(&tk).as_deref() == Some("super") => {
+                return self.super_();
+            }
+            Tk::Reservada(_) if poo::reservada(&tk).as_deref() == Some("novo") => {
+                return self.novo();
+            }
             Tk::Reservada(p) => {
-                self.diags.push(
-                    Diagnostico::erro("E1008", format!("`{p}` ainda não está implementado"))
-                        .em(span, "recurso de uma fase seguinte")
-                        .explicando(format!(
-                            "`{p}` faz parte da especificação do Gandr e chega na {}",
-                            fase_da_reservada(&p)
-                        )),
-                );
+                let n = gandr_diagnosticos::sem_acentos(&p);
+                if matches!(n.as_str(), "classe" | "interface" | "registro" | "enumeracao") {
+                    self.diags.push(
+                        Diagnostico::erro("E1003", format!("`{p}` não é um valor"))
+                            .em(span, "aqui era esperado um valor")
+                            .explicando("declarações de classe ficam no topo do arquivo, fora de expressões"),
+                    );
+                } else {
+                    self.diags.push(
+                        Diagnostico::erro("E1008", format!("`{p}` ainda não está implementado"))
+                            .em(span, "recurso de uma fase seguinte")
+                            .explicando(format!(
+                                "`{p}` faz parte da especificação do Gandr e chega na {}",
+                                fase_da_reservada(&p)
+                            )),
+                    );
+                }
                 return Err(());
             }
             Tk::Atribui => {
@@ -2076,7 +2108,8 @@ mod testes {
 
     #[test]
     fn reservadas_futuras() {
-        assert_eq!(codigos("classe Conta { }"), vec!["E1008"]);
+        assert_eq!(codigos("x = tarefa"), vec!["E1008"]);
+        assert!(codigos("classe Conta { }").is_empty());
     }
 
     #[test]
