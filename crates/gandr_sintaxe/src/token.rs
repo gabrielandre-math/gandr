@@ -293,7 +293,7 @@ pub fn palavra_reservada(texto: &str) -> Option<Tk> {
 pub fn fase_da_reservada(palavra: &str) -> &'static str {
     match gandr_diagnosticos::sem_acentos(palavra).as_str() {
         "assincrona" | "aguardar" | "produzir" | "tarefa" => "reservada para versões futuras",
-        "mescla" | "extensao" | "operador" | "estrangeira" => "fase 4 (nível completo)",
+        "estrangeira" => "fase 4 (nível completo)",
         _ => "fase 2 (POO e módulos)",
     }
 }

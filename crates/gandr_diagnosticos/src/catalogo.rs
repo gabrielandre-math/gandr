@@ -68,6 +68,9 @@ catalogo! {
     "E1009", "parâmetros mal declarados",
     "Os parâmetros de uma função precisam ter nomes diferentes, e os que têm valor padrão vêm depois dos que não têm.\n\nErrado:\n    função f(a = 1, b) { }\n\nCerto:\n    função f(b, a = 1) { }";
 
+    "E1010", "declaração de classe mal formada",
+    "A declaração de classe tem uma combinação que o Gandr não aceita: herdar de duas classes, marcar como abstrata algo que não é classe, ou repetir um modificador.\n\nO Gandr tem herança simples: uma classe herda de uma só classe mãe. Para reunir comportamentos de várias fontes, use interfaces.\n\nErrado:\n    classe Pato herda Ave herda Nadador { }\n\nCerto:\n    interface Nadador { nadar() }\n    classe Pato herda Ave implementa Nadador { nadar() { escreva(\"nadando\") } }";
+
     "E2001", "operação com tipos que não combinam",
     "Cada operador aceita certos tipos. `+` soma números, junta textos e junta vetores, mas não mistura texto com número. O Gandr não converte valores escondido; a conversão é sempre explícita. A única exceção é inteiro com real, em que o inteiro vira real (1 + 2.5 dá 3.5).\n\nErrado:\n    escreva(\"Total: \" + total)\n\nCerto:\n    escreva(\"Total: ${total}\")\n    escreva(\"Total: \" + texto(total))";
 
@@ -140,6 +143,39 @@ catalogo! {
     "E2022", "função não devolve valor",
     "A função tem retorno `vazio`, então o resultado dela não pode ser usado como valor.\n\nErrado:\n    var x = escreva(\"oi\")";
 
+    "E2031", "membro não visível aqui",
+    "O membro foi declarado `privado` ou `protegido`. Um membro privado só pode ser usado dentro da própria classe; um protegido, dentro da classe e das subclasses.\n\nErrado:\n    classe Conta { privado saldo: real = 0 }\n    var c = novo Conta()\n    escreva(c.saldo)\n\nCerto:\n    classe Conta {\n        privado saldo: real = 0\n        obter saldoAtual: real { retorna isto.saldo }\n    }\n    escreva(c.saldoAtual)";
+
+    "E2032", "herança inválida",
+    "Uma classe só pode herdar de outra classe (não de interface, registro ou enumeração), não pode herdar de uma classe `final` e não pode herdar de si mesma, direta ou indiretamente. `implementa` recebe apenas interfaces.\n\nErrado:\n    interface Voador { voar() }\n    classe Ave herda Voador { }\n\nCerto:\n    classe Ave implementa Voador { voar() { escreva(\"voando\") } }";
+
+    "E2033", "classe abstrata ou método sem implementação",
+    "Uma classe abstrata ou interface não pode ser criada com `novo`; ela existe para ser herdada. E toda classe concreta precisa implementar os métodos abstratos herdados e os métodos das interfaces que declara.\n\nErrado:\n    classe abstrata Forma { abstrato área(): real }\n    classe Quadrado herda Forma { lado: real = 1 }\n\nCerto:\n    classe Quadrado herda Forma {\n        lado: real = 1\n        @sobrescreve\n        área(): real { retorna isto.lado * isto.lado }\n    }";
+
+    "E2034", "sobrescrita inválida",
+    "Ao redefinir um método herdado, marque-o com `@sobrescreve`, e mantenha os mesmos parâmetros e o mesmo tipo de retorno. Se `@sobrescreve` aparece num método que não existe na classe mãe, provavelmente o nome está errado. Métodos `final` não podem ser redefinidos.\n\nErrado:\n    classe Cachorro herda Animal {\n        @sobrescreve\n        falr(): texto { retorna \"au\" }\n    }\n\nCerto:\n    classe Cachorro herda Animal {\n        @sobrescreve\n        falar(): texto { retorna \"au\" }\n    }";
+
+    "E2035", "criação de objeto inválida",
+    "Objetos de classe são criados com `novo`. Registros e erros são criados chamando o nome direto: `Ponto(x: 1, y: 2)`, `ErroDeValor(\"mensagem\")`. Enumerações têm seus valores fixos: `Cor.Vermelho`.\n\nErrado:\n    var c = Conta(\"Ana\")\n\nCerto:\n    var c = novo Conta(\"Ana\")";
+
+    "E2036", "construtor ou super inválido",
+    "`super` só existe dentro de métodos de uma classe que herda de outra. Se o construtor da classe mãe recebe argumentos, o construtor da filha precisa chamar `super.construtor(...)` com eles.\n\nErrado:\n    classe Aluno herda Pessoa {\n        construtor(nome: texto, curso: texto) { isto.curso = curso }\n    }\n\nCerto:\n    classe Aluno herda Pessoa {\n        construtor(nome: texto, curso: texto) {\n            super.construtor(nome)\n            isto.curso = curso\n        }\n    }";
+
+    "E2037", "variante ou padrão inválido",
+    "Num `escolha` sobre uma enumeração, cada `caso` usa uma variante da enumeração, com o mesmo número de nomes que a variante tem de campos.\n\nErrado:\n    enumeração Forma { Círculo(raio: real), Quadrado(lado: real) }\n    escolha f { caso Círculo(r, x): escreva(r) }\n\nCerto:\n    escolha f {\n        caso Círculo(r): escreva(r)\n        caso Quadrado(l): escreva(l)\n    }";
+
+    "E2038", "erro inválido em falhar ou pegue",
+    "`falhar` recebe um objeto de erro (como `ErroDeValor(\"mensagem\")`) ou um texto. `pegue (e: Tipo)` só aceita classes que herdam de `Erro`.\n\nErrado:\n    falhar 42\n\nCerto:\n    falhar ErroDeValor(\"o valor precisa ser positivo\")";
+
+    "E2039", "módulo ou importação inválida",
+    "O módulo não foi encontrado, o nome importado não é exportado por ele, ou os módulos se importam em ciclo. Só o que está marcado com `exportar` pode ser importado.\n\nErrado:\n    importar { auxiliar } de geometria   // auxiliar não foi exportada\n\nCerto:\n    // em geometria.gandr\n    exportar função área(r: real): real { retorna 3.14 * r * r }\n    // no programa\n    importar { área } de geometria";
+
+    "E2040", "decorador desconhecido ou mal usado",
+    "Os decoradores do Gandr são `@sobrescreve` (em métodos que redefinem um herdado), `@obsoleto(\"mensagem\")` (em funções e métodos) e `@memorizar` (em funções, guarda os resultados já calculados).\n\nErrado:\n    @sobreescreve\n    falar(): texto { retorna \"au\" }\n\nCerto:\n    @sobrescreve\n    falar(): texto { retorna \"au\" }";
+
+    "E2041", "isto fora de método",
+    "`isto` é o objeto que recebeu a chamada do método. Ele só existe dentro de métodos (não estáticos) de uma classe.\n\nErrado:\n    função mostrar() { escreva(isto.nome) }\n\nCerto:\n    classe Pessoa {\n        nome: texto = \"\"\n        mostrar() { escreva(isto.nome) }\n    }";
+
     "E2050", "recurso acima do nível da disciplina",
     "O arquivo declara um nível (#nível) e usa um recurso que só é visto numa disciplina mais adiante. O recurso existe no Gandr; ele só está travado neste nível para que a turma siga a ordem do curso.\n\nNíveis: algoritmos1 (variáveis, se, laços, vetores, funções simples), algoritmos2 (matrizes, dicionários, tuplas, recursão, funções como valores), poo, estruturas e completo.";
 
@@ -197,6 +233,18 @@ catalogo! {
     "E3040", "asserção falhou",
     "Uma `asserção` encontrou a condição falsa. Asserções documentam o que o programador tem certeza de que é verdade; quando falham, há um defeito antes deste ponto.";
 
+    "E2042", "tipo não atende à restrição",
+    "Uma classe ou função genérica declarou o que espera do parâmetro de tipo (por exemplo `<T: Comparável>`), e o tipo usado não atende.\n\nErrado:\n    função maior<T: Comparável>(a: T, b: T): T { ... }\n    maior(novo Caixa(), novo Caixa())   // Caixa não implementa Comparável\n\nCerto:\n    classe Caixa implementa Comparável<Caixa> {\n        peso: inteiro = 0\n        comparar(outra: Caixa): inteiro { retorna isto.peso - outra.peso }\n    }";
+
+    "E3050", "erro não tratado",
+    "Um erro foi lançado com `falhar` (ou aconteceu durante a execução) e nenhum `tente ... pegue` o tratou, então o programa parou.\n\nPara tratar:\n    tente {\n        conta.sacar(500)\n    } pegue (e: ErroDeValor) {\n        escreva(\"não deu:\", e.mensagem)\n    }";
+
+    "E3060", "erro de arquivo",
+    "O arquivo não pôde ser lido ou escrito: ele não existe, o caminho está errado ou falta permissão. Confira o caminho (relativo à pasta onde o programa roda) e use `arquivos.existe(caminho)` antes de ler.";
+
+    "E3061", "objeto sem o membro pedido",
+    "Durante a execução, o objeto não tinha o campo ou método usado. Isso acontece quando o valor é de outro tipo do que o esperado (por exemplo, `qualquer`).";
+
     "E3099", "erro interno do Gandr",
     "Isto é um defeito do Gandr, não do seu programa. Por favor, relate em github.com/gabrielandre-math/gandr com o código que causou o erro.";
 
@@ -211,6 +259,15 @@ catalogo! {
 
     "W0104", "código inalcançável",
     "As instruções depois de `retorna`, `sustar` ou `continua` no mesmo bloco nunca executam.";
+
+    "W0105", "escolha não cobre todas as variantes",
+    "O `escolha` sobre uma enumeração não tem `caso` para todas as variantes nem um `padrão`. Se o valor for uma variante esquecida, nenhum caso executa.\n\nAcrescente os casos que faltam ou um `padrão { }`.";
+
+    "W0106", "pegue inalcançável",
+    "Um `pegue` anterior já trata esse tipo de erro (ou uma classe mãe dele), então este nunca executa. Coloque os `pegue` mais específicos primeiro.\n\nErrado:\n    tente { ... } pegue (e: Erro) { ... } pegue (e: ErroDeValor) { ... }\n\nCerto:\n    tente { ... } pegue (e: ErroDeValor) { ... } pegue (e: Erro) { ... }";
+
+    "W0107", "uso de algo obsoleto",
+    "A função ou método foi marcado com `@obsoleto` por quem o escreveu: ele ainda funciona, mas deve ser trocado. A mensagem do aviso diz o que usar no lugar.";
 
     "D0001", "comparação exata de reais",
     "Reais são aproximados: 0.1 + 0.2 == 0.3 dá falso. Compare com uma tolerância:\n\n    se absoluto(a - b) < 0.000001 { ... }";

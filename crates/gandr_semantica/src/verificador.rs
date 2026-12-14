@@ -12,6 +12,13 @@ use gandr_sintaxe::ast::*;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
+mod poo;
+mod poo_expr;
+pub use poo::{
+    ClasseCompilada, InfoCampo, InfoClasse, InfoExtensao, InfoGenerico, InfoMetodo, InfoVariante,
+    TesteTipo,
+};
+
 /// A que um nome se refere.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Ref {
@@ -76,6 +83,21 @@ pub struct Contexto {
     metodos: Vec<Rc<Assinatura>>,
     /// No REPL, redeclarar um nome do topo substitui o anterior.
     pub modo_repl: bool,
+    /// Classes, interfaces, registros e enumerações de todos os módulos.
+    pub classes: Vec<InfoClasse>,
+    classes_por_nome: HashMap<String, u32>,
+    /// Nomes exportados de cada módulo do usuário, pela chave do módulo.
+    pub modulos: HashMap<String, Vec<(String, u32)>>,
+    /// Como cada `importar "..."` do módulo atual se resolve (texto escrito para chave).
+    pub resolucao: HashMap<String, String>,
+    /// Funções marcadas com `@obsoleto`, pela global.
+    obsoletos: HashMap<u32, String>,
+    /// Parâmetros de tipo de classes e funções genéricas.
+    pub genericos: Vec<InfoGenerico>,
+    /// Métodos de extensão (`extensão texto { ... }`).
+    pub extensoes: Vec<InfoExtensao>,
+    /// Chave do módulo sendo verificado.
+    pub modulo_atual: String,
 }
 
 #[derive(Debug, Default)]
@@ -95,6 +117,30 @@ pub struct Analise {
     pub globais_decl: HashMap<Id, u32>,
     /// `para cada x em dicionário` com um só nome percorre as chaves (pelo id do iterável).
     pub para_chaves: HashSet<Id>,
+    /// Classes declaradas neste programa, pelo id da declaração da classe.
+    pub classes: HashMap<Id, ClasseCompilada>,
+    /// `novo Classe(...)`: global da classe, pelo id da expressão.
+    pub novos: HashMap<Id, u32>,
+    /// `super.m(...)`: global da classe mãe, pelo id da chamada.
+    pub supers: HashMap<Id, u32>,
+    /// Variante de enumeração usada sem o nome da enumeração: (global, variante).
+    pub variantes_nome: HashMap<Id, (u32, String)>,
+    /// Padrões de variante do `escolha`, pelo início do trecho: índice da variante.
+    pub padroes: HashMap<u32, u32>,
+    /// `x é Tipo`, pelo id da expressão.
+    pub eh: HashMap<Id, TesteTipo>,
+    /// Classe de cada `pegue (e: Tipo)`, pelo início do trecho do `pegue`.
+    pub pegues: HashMap<u32, u32>,
+    /// Nomes exportados pelo módulo: (nome, global).
+    pub exportados: Vec<(String, u32)>,
+    /// Funções com `@memorizar`, pelo id da função.
+    pub memorizar: HashSet<Id>,
+    /// Construtores que precisam chamar o da classe mãe antes do corpo (pelo id da função).
+    pub super_implicito: HashMap<Id, u32>,
+    /// Métodos de extensão declarados: global da função, pelo id da função.
+    pub extensoes: HashMap<Id, u32>,
+    /// Chamadas de métodos de extensão: global da função, pelo id da chamada.
+    pub chamadas_extensao: HashMap<Id, u32>,
     pub diagnosticos: Vec<Diagnostico>,
     pub nivel: Option<Nivel>,
 }
@@ -116,7 +162,16 @@ impl Contexto {
             nativas: Vec::new(),
             metodos: Vec::new(),
             modo_repl: false,
+            classes: Vec::new(),
+            classes_por_nome: HashMap::new(),
+            modulos: HashMap::new(),
+            resolucao: HashMap::new(),
+            obsoletos: HashMap::new(),
+            genericos: Vec::new(),
+            extensoes: Vec::new(),
+            modulo_atual: String::new(),
         };
+        ctx.registrar_erros();
         for n in NATIVAS {
             let sig = if let Some(t) = n.assinatura.strip_prefix(':') {
                 SigNativa::Constante(ler_tipo(t.trim()))
@@ -195,6 +250,9 @@ fn tipo_fixo(t: &TipoAst) -> Tipo {
                     Box::new(tipo_fixo(&argumentos[0])),
                     Box::new(tipo_fixo(&argumentos[1])),
                 ),
+                None if nome == "conjunto" => {
+                    Tipo::Conjunto(Box::new(tipo_fixo(&argumentos[0])))
+                }
                 None => panic!("tipo desconhecido na assinatura: {nome}"),
             }
         }
@@ -229,6 +287,7 @@ fn resolver_com(subst: &[Option<Tipo>], t: &Tipo) -> Tipo {
         },
         Tipo::Vetor(t) => Tipo::Vetor(Box::new(resolver_com(subst, t))),
         Tipo::Opcional(t) => Tipo::opcional(resolver_com(subst, t)),
+        Tipo::Conjunto(t) => Tipo::Conjunto(Box::new(resolver_com(subst, t))),
         Tipo::Dicionario(k, v) => Tipo::Dicionario(
             Box::new(resolver_com(subst, k)),
             Box::new(resolver_com(subst, v)),
@@ -238,6 +297,11 @@ fn resolver_com(subst: &[Option<Tipo>], t: &Tipo) -> Tipo {
             p.iter().map(|t| resolver_com(subst, t)).collect(),
             Box::new(resolver_com(subst, r)),
         ),
+        Tipo::Objeto(c) if !c.args.is_empty() => Tipo::Objeto(crate::tipos::RefClasse {
+            id: c.id,
+            nome: c.nome.clone(),
+            args: c.args.iter().map(|t| resolver_com(subst, t)).collect(),
+        }),
         t => t.clone(),
     }
 }
@@ -252,6 +316,7 @@ fn receptor_de(t: &Tipo) -> Option<Receptor> {
         Tipo::Dicionario(..) => Receptor::Dicionario,
         Tipo::Tupla(_) => Receptor::Tupla,
         Tipo::Intervalo => Receptor::Intervalo,
+        Tipo::Conjunto(_) => Receptor::Conjunto,
         _ => return None,
     })
 }
@@ -296,6 +361,29 @@ struct Verificador<'c> {
     globais_usadas: HashSet<u32>,
     globais_novas: Vec<u32>,
     nivel: Option<Nivel>,
+    /// Classes cujos métodos estão sendo verificados (a de dentro por último).
+    classe_atual: Vec<u32>,
+    /// Tipos estreitados por `se x é C` e `se x != nulo`.
+    estreitos: Vec<(String, Tipo)>,
+    /// Módulos padrão importados (nome canônico) e apelidos (`tudo como m`).
+    espacos_importados: HashSet<String>,
+    apelidos_espaco: HashMap<String, String>,
+    /// Funções padrão importadas pelo nome (`importar { pi } de matemática`).
+    nativas_importadas: HashMap<String, usize>,
+    /// Módulos do usuário importados inteiros: nome usado para chave.
+    modulos_apelido: HashMap<String, String>,
+    /// Estamos dentro de um método estático (sem `isto`).
+    em_estatico: bool,
+    /// Classe de cada declaração de classe deste programa (pelo id da declaração).
+    ids_classe: HashMap<Id, u32>,
+    /// Parâmetros de tipo visíveis (o de dentro por último).
+    genericos_visiveis: Vec<(String, Tipo)>,
+    /// Parâmetros de tipo já criados para cada classe ou função genérica.
+    genericos_de: HashMap<Id, Vec<(String, Tipo)>>,
+    /// Módulos do usuário importados por este módulo (para as extensões).
+    modulos_importados: HashSet<String>,
+    /// Tipo de `isto` nos métodos de uma extensão.
+    alvo_extensao: Option<Tipo>,
 }
 
 /// Verifica um programa inteiro.
@@ -311,8 +399,23 @@ pub fn verificar(programa: &Programa, ctx: &mut Contexto) -> Analise {
         globais_usadas: HashSet::new(),
         globais_novas: Vec::new(),
         nivel: programa.nivel.map(|n| n.0),
+        classe_atual: Vec::new(),
+        estreitos: Vec::new(),
+        espacos_importados: HashSet::new(),
+        apelidos_espaco: HashMap::new(),
+        nativas_importadas: HashMap::new(),
+        modulos_apelido: HashMap::new(),
+        em_estatico: false,
+        ids_classe: HashMap::new(),
+        genericos_visiveis: Vec::new(),
+        genericos_de: HashMap::new(),
+        modulos_importados: HashSet::new(),
+        alvo_extensao: None,
     };
     v.a.nivel = v.nivel;
+    v.importacoes(&programa.instrucoes);
+    v.declarar_classes(&programa.instrucoes);
+    v.construir_classes(&programa.instrucoes);
     v.declarar_funcoes(&programa.instrucoes);
     v.instrucoes(&programa.instrucoes);
     v.fechar_escopo();
@@ -322,6 +425,8 @@ pub fn verificar(programa: &Programa, ctx: &mut Contexto) -> Analise {
             if !v.globais_usadas.contains(&g)
                 && !info.nome.starts_with('_')
                 && info.assinatura.is_none()
+                && !matches!(info.tipo, Tipo::Classe(_))
+                && !v.a.exportados.iter().any(|(_, e)| *e == g)
             {
                 let d = Diagnostico::aviso(
                     "W0101",
@@ -374,9 +479,9 @@ impl<'c> Verificador<'c> {
                 true
             }
             (Tipo::Qualquer | Tipo::Erro, _) | (_, Tipo::Qualquer | Tipo::Erro) => true,
-            (Tipo::Vetor(x), Tipo::Vetor(y)) | (Tipo::Opcional(x), Tipo::Opcional(y)) => {
-                self.unificar(x, y)
-            }
+            (Tipo::Vetor(x), Tipo::Vetor(y))
+            | (Tipo::Opcional(x), Tipo::Opcional(y))
+            | (Tipo::Conjunto(x), Tipo::Conjunto(y)) => self.unificar(x, y),
             (Tipo::Dicionario(k1, v1), Tipo::Dicionario(k2, v2)) => {
                 self.unificar(k1, k2) && self.unificar(v1, v2)
             }
@@ -387,6 +492,10 @@ impl<'c> Verificador<'c> {
                 p1.len() == p2.len()
                     && p1.iter().zip(p2.iter()).all(|(a, b)| self.unificar(a, b))
                     && self.unificar(r1, r2)
+            }
+            (Tipo::Objeto(x), Tipo::Objeto(y)) if x.id == y.id => {
+                x.args.len() == y.args.len()
+                    && x.args.iter().zip(y.args.iter()).all(|(a, b)| self.unificar(a, b))
             }
             _ => a == b,
         }
@@ -418,6 +527,11 @@ impl<'c> Verificador<'c> {
                     && p1.iter().zip(p2.iter()).all(|(a, b)| self.atribuivel(b, a))
                     && (**r2 == Tipo::Vazio || self.atribuivel(r1, r2))
             }
+            (Tipo::Objeto(a), Tipo::Objeto(b)) => self.objeto_atribuivel(a, b),
+            (Tipo::Conjunto(a), Tipo::Conjunto(b)) => self.unificar(a, b),
+            (Tipo::Generico(..), _) | (_, Tipo::Generico(..)) => {
+                de == para || self.generico_atribuivel(&de, &para)
+            }
             _ => de == para,
         }
     }
@@ -435,6 +549,10 @@ impl<'c> Verificador<'c> {
             (Tipo::Opcional(x), t) | (t, Tipo::Opcional(x)) => {
                 let i = self.unir(x, t)?;
                 Some(Tipo::opcional(i))
+            }
+            (Tipo::Objeto(x), Tipo::Objeto(y)) => {
+                let c = self.ctx.ancestral_comum(x.id, y.id)?;
+                Some(self.ctx.tipo_objeto(c))
             }
             _ => {
                 if self.unificar(&a, &b) {
@@ -457,6 +575,7 @@ impl<'c> Verificador<'c> {
                 n
             }
             Tipo::Vetor(t) => Tipo::vetor(self.instanciar(t, ligados)),
+            Tipo::Conjunto(t) => Tipo::Conjunto(Box::new(self.instanciar(t, ligados))),
             Tipo::Opcional(t) => Tipo::opcional(self.instanciar(t, ligados)),
             Tipo::Dicionario(k, v) => Tipo::Dicionario(
                 Box::new(self.instanciar(k, ligados)),
@@ -712,6 +831,22 @@ impl<'c> Verificador<'c> {
                     let t = self.tipo_de_ast(&argumentos[0]);
                     return self.tipo_vetor(t, *span);
                 }
+                if base == "conjunto" {
+                    self.exigir_nivel(Nivel::Algoritmos2, *span, "conjunto");
+                    let t = match argumentos.first() {
+                        Some(a) => self.tipo_de_ast(a),
+                        None => self.nova_var(),
+                    };
+                    return Tipo::Conjunto(Box::new(t));
+                }
+                if argumentos.is_empty() {
+                    if let Some(t) = self.generico_visivel(nome) {
+                        return t;
+                    }
+                }
+                if let Some(c) = self.classe_por_nome(nome) {
+                    return self.tipo_classe_args(c, argumentos, *span);
+                }
                 if !argumentos.is_empty() {
                     self.erro(
                         Diagnostico::erro("E2013", format!("`{nome}` não recebe tipos entre < >"))
@@ -755,7 +890,7 @@ impl<'c> Verificador<'c> {
                             d = d.explicando("os tipos do Gandr têm nomes em português: inteiro, real, texto, lógico, caractere");
                         } else if matches!(
                             base.as_str(),
-                            "longo" | "inteirogrande" | "decimal" | "conjunto"
+                            "longo" | "inteirogrande" | "decimal"
                         ) {
                             d = d.explicando(format!("o tipo `{nome}` faz parte da especificação e chega numa fase seguinte"));
                         }
@@ -798,12 +933,21 @@ impl<'c> Verificador<'c> {
     /// da linha em que aparecem (e uma chamar a outra).
     fn declarar_funcoes(&mut self, instrs: &[Instr]) {
         for i in instrs {
-            if let InstrK::Funcao(f) = &i.tipo {
-                let sig = Rc::new(self.assinatura_de(f, None));
-                self.assinaturas.insert(f.id, sig.clone());
-                let decl = f.nome.as_ref().unwrap();
-                self.declarar(decl, sig.tipo(), true, false, false, Some(sig));
-            }
+            let f = match &i.tipo {
+                InstrK::Funcao(f) => f,
+                InstrK::Exportar(d) => match &d.tipo {
+                    InstrK::Funcao(f) => f,
+                    _ => continue,
+                },
+                _ => continue,
+            };
+            let n = self.abrir_genericos(f.id, &f.genericos, true);
+            let sig = Rc::new(self.assinatura_de(f, None));
+            self.fechar_genericos(n);
+            self.assinaturas.insert(f.id, sig.clone());
+            let decl = f.nome.as_ref().unwrap();
+            self.declarar(decl, sig.tipo(), true, false, false, Some(sig));
+            self.decoradores_funcao(f);
         }
     }
 
@@ -875,7 +1019,9 @@ impl<'c> Verificador<'c> {
                     .get(&f.id)
                     .cloned()
                     .unwrap_or_else(|| Rc::new(self.assinatura_de(f, None)));
+                let n = self.abrir_genericos(f.id, &f.genericos, true);
                 self.corpo_funcao(f, &sig);
+                self.fechar_genericos(n);
             }
             InstrK::Expr(e) => {
                 self.expr(e, None);
@@ -900,9 +1046,13 @@ impl<'c> Verificador<'c> {
             }
             InstrK::Se { cond, entao, senao } => {
                 self.condicao(cond, "se");
+                let n = self.estreitar(cond, true);
                 self.bloco(entao);
+                self.estreitos.truncate(self.estreitos.len() - n);
                 if let Some(s) = senao {
+                    let n = self.estreitar(cond, false);
                     self.instrucao(s);
+                    self.estreitos.truncate(self.estreitos.len() - n);
                 }
             }
             InstrK::Enquanto {
@@ -992,6 +1142,8 @@ impl<'c> Verificador<'c> {
                     Tipo::Vetor(e) => (**e).clone(),
                     Tipo::Texto => Tipo::Caractere,
                     Tipo::Intervalo => Tipo::Inteiro,
+                    Tipo::Conjunto(e) => (**e).clone(),
+                    Tipo::Objeto(r) => self.elemento_iteravel(r, iteravel.span),
                     Tipo::Dicionario(k, _) if matches!(alvo, Alvo::Nome(_)) => {
                         self.a.para_chaves.insert(iteravel.id);
                         (**k).clone()
@@ -1045,6 +1197,12 @@ impl<'c> Verificador<'c> {
                 padrao,
             } => {
                 let tv = self.valor(valor, None);
+                if let Tipo::Objeto(r) = self.res(&tv) {
+                    if self.ctx.classes[r.id as usize].tipo == TipoClasse::Enumeracao {
+                        self.escolha_enum(r.id, casos, padrao.as_ref(), i.span);
+                        return;
+                    }
+                }
                 for c in casos {
                     for p in &c.padroes {
                         match p {
@@ -1054,6 +1212,17 @@ impl<'c> Verificador<'c> {
                             PadraoCaso::Intervalo { inicio, fim, .. } => {
                                 self.caso_constante(inicio, &tv);
                                 self.caso_constante(fim, &tv);
+                            }
+                            PadraoCaso::Variante { span, nome, .. } => {
+                                let t = self.res(&tv);
+                                if !t.eh_aberto() {
+                                    let d = Diagnostico::erro(
+                                        "E2037",
+                                        format!("`caso {nome}(...)` casa variantes de enumeração, mas o valor é {t}"),
+                                    )
+                                    .em(*span, "padrão de variante");
+                                    self.erro(d);
+                                }
                             }
                         }
                     }
@@ -1094,6 +1263,17 @@ impl<'c> Verificador<'c> {
                     self.bloco(b);
                 }
             }
+            InstrK::Classe(c) => self.instr_classe(c),
+            InstrK::Tente {
+                corpo,
+                pegues,
+                senao,
+                finalmente,
+            } => self.instr_tente(corpo, pegues, senao.as_ref(), finalmente.as_ref(), i.span),
+            InstrK::Falhar(e) => self.instr_falhar(e, i.span),
+            InstrK::Tendo { valor, decl, corpo } => self.instr_tendo(valor, decl, corpo, i.span),
+            InstrK::Importar(_) => {}
+            InstrK::Exportar(dentro) => self.instr_exportar(dentro, i.span),
             InstrK::Invalida => {}
         }
     }
@@ -1323,8 +1503,18 @@ impl<'c> Verificador<'c> {
                         self.erro(d);
                         Tipo::Erro
                     }
+                    Tipo::Objeto(r) => self.indice_objeto_atribuir(r, idx, obj.span),
                     _ => self.tipo_indice(&to, idx, obj.span),
                 };
+                self.a.tipos.insert(alvo.id, t.clone());
+                t
+            }
+            ExprK::Membro {
+                objeto,
+                nome,
+                span_nome,
+            } => {
+                let t = self.alvo_membro(objeto, nome, *span_nome);
                 self.a.tipos.insert(alvo.id, t.clone());
                 t
             }
@@ -1471,6 +1661,24 @@ impl<'c> Verificador<'c> {
         };
         let mut params = Vec::new();
         for (i, p) in f.params.iter().enumerate() {
+            if i == 0 && p.decl.nome == "isto" && p.tipo.is_none() {
+                if let Some(t) = &self.alvo_extensao {
+                    params.push(ParamSig {
+                        nome: "isto".into(),
+                        tipo: t.clone(),
+                        opcional: false,
+                    });
+                    continue;
+                }
+                if let Some(&c) = self.classe_atual.last() {
+                    params.push(ParamSig {
+                        nome: "isto".into(),
+                        tipo: self.ctx.tipo_objeto(c),
+                        opcional: false,
+                    });
+                    continue;
+                }
+            }
             let tipo = match &p.tipo {
                 Some(t) => self.tipo_de_ast(t),
                 None => match &esperados {
@@ -1780,6 +1988,8 @@ impl<'c> Verificador<'c> {
                     OpUn::Neg | OpUn::Pos => {
                         if tr.eh_numerico() || tr.eh_aberto() {
                             tr
+                        } else if let (OpUn::Neg, Tipo::Objeto(r)) = (op, &tr) {
+                            self.negar_objeto(r, x.span)
                         } else {
                             self.erro_operador(op_un_simbolo(*op), &tr, x.span);
                             Tipo::Erro
@@ -1825,7 +2035,11 @@ impl<'c> Verificador<'c> {
                 Tipo::Logico
             }
             ExprK::Logica(op, a, b) => {
-                for x in [a, b] {
+                let mut estreitados = 0;
+                for (k, x) in [a, b].into_iter().enumerate() {
+                    if k == 1 {
+                        estreitados = self.estreitar(a, *op == OpLogico::E);
+                    }
                     let t = self.valor(x, Some(&Tipo::Logico));
                     let t = self.res(&t);
                     if t != Tipo::Logico && !t.eh_aberto() {
@@ -1836,6 +2050,7 @@ impl<'c> Verificador<'c> {
                         self.erro(d);
                     }
                 }
+                self.estreitos.truncate(self.estreitos.len() - estreitados);
                 Tipo::Logico
             }
             ExprK::Ternario(c, a, b) => {
@@ -1914,10 +2129,7 @@ impl<'c> Verificador<'c> {
                 }
                 if let ExprK::Nome(ns) = &objeto.tipo {
                     if self.eh_espaco(ns) {
-                        let ns_canon = ESPACOS
-                            .iter()
-                            .find(|x| sem_acentos(x) == sem_acentos(ns))
-                            .unwrap();
+                        let ns_canon = self.espaco_canonico(ns);
                         let opcoes: Vec<&str> = NATIVAS
                             .iter()
                             .filter_map(|n| {
@@ -1937,10 +2149,16 @@ impl<'c> Verificador<'c> {
                         return Tipo::Erro;
                     }
                 }
+                if let Some(t) = self.membro_de_modulo(e, objeto, nome, *span_nome) {
+                    return t;
+                }
                 let to = self.valor(objeto, None);
                 let to = self.res(&to);
                 if to.eh_aberto() {
                     return Tipo::Qualquer;
+                }
+                if let Some(t) = self.membro_poo(&to, objeto, nome, *span_nome) {
+                    return t;
                 }
                 let mut d = Diagnostico::erro("E2009", format!("{to} não tem o campo `{nome}`"))
                     .em(*span_nome, "campo desconhecido");
@@ -2027,22 +2245,53 @@ impl<'c> Verificador<'c> {
                 }
                 Tipo::Intervalo
             }
+            ExprK::Conjunto(itens) => self.expr_conjunto(e, itens, esperado),
+            ExprK::Novo {
+                classe,
+                span_classe,
+                tipos,
+                args,
+            } => self.expr_novo(e, classe, *span_classe, tipos, args),
+            ExprK::Super { span_nome, .. } => {
+                let d = Diagnostico::erro("E2036", "`super.metodo` precisa ser chamado")
+                    .em(*span_nome, "falta (...)");
+                self.erro(d);
+                Tipo::Erro
+            }
+            ExprK::Eh {
+                valor,
+                tipo,
+                negado: _,
+            } => self.expr_eh(e, valor, tipo),
             ExprK::Invalida => Tipo::Erro,
         }
     }
 
     fn eh_espaco(&self, nome: &str) -> bool {
-        self.procurar(nome).is_none() && ESPACOS.iter().any(|e| sem_acentos(e) == sem_acentos(nome))
+        self.procurar(nome).is_none()
+            && (self.apelidos_espaco.contains_key(nome)
+                || ESPACOS.iter().any(|e| sem_acentos(e) == sem_acentos(nome)))
     }
 
-    fn nativa_de_espaco(&self, objeto: &Expr, nome: &str) -> Option<usize> {
+    /// Nome canônico do espaço (`matematica` ou um apelido viram `matemática`).
+    fn espaco_canonico(&self, nome: &str) -> &'static str {
+        let alvo = match self.apelidos_espaco.get(nome) {
+            Some(n) => sem_acentos(n),
+            None => sem_acentos(nome),
+        };
+        ESPACOS.iter().find(|e| sem_acentos(e) == alvo).unwrap()
+    }
+
+    fn nativa_de_espaco(&mut self, objeto: &Expr, nome: &str) -> Option<usize> {
         let ExprK::Nome(ns) = &objeto.tipo else {
             return None;
         };
         if !self.eh_espaco(ns) {
             return None;
         }
-        let alvo = format!("{}.{}", sem_acentos(ns), sem_acentos(nome));
+        let canon = self.espaco_canonico(ns);
+        self.exigir_importacao(canon, objeto.span);
+        let alvo = format!("{}.{}", sem_acentos(canon), sem_acentos(nome));
         NATIVAS.iter().position(|n| sem_acentos(n.nome) == alvo)
     }
 
@@ -2058,7 +2307,7 @@ impl<'c> Verificador<'c> {
                 }
                 self.a.refs.insert(e.id, Ref::Local(decl));
                 self.verificar_recursao(decl, e.span);
-                tipo
+                self.estreito(nome).unwrap_or(tipo)
             }
             Some(Simb::Global(g)) => {
                 self.globais_usadas.insert(g);
@@ -2072,9 +2321,13 @@ impl<'c> Verificador<'c> {
                 if let Some(d) = decl {
                     self.verificar_recursao(d, e.span);
                 }
-                self.ctx.globais[g as usize].tipo.clone()
+                let t = self.ctx.globais[g as usize].tipo.clone();
+                self.estreito(nome).unwrap_or(t)
             }
             None => {
+                if let Some(t) = self.nome_extra(nome, e) {
+                    return t;
+                }
                 if let Some(idx) = crate::nativas::nativa_por_nome(nome) {
                     if !NATIVAS[idx].nome.contains('.') {
                         self.a.refs.insert(e.id, Ref::Nativa(idx as u32));
@@ -2152,7 +2405,8 @@ impl<'c> Verificador<'c> {
                 "true" => Some("em Gandr é `verdadeiro`"),
                 "false" => Some("em Gandr é `falso`"),
                 "null" | "none" | "nil" => Some("em Gandr é `nulo`"),
-                "pi" => Some("constantes matemáticas chegam com o módulo `matemática` na fase 2; por enquanto declare `const PI = 3.141592653589793`"),
+                "pi" => Some("a constante está no módulo matemática: `importar matemática` e use `matemática.pi`"),
+                "this" | "self" => Some("em Gandr o objeto atual se chama `isto`"),
                 _ => None,
             };
             if let Some(t) = dica {
@@ -2197,6 +2451,7 @@ impl<'c> Verificador<'c> {
                 self.valor(idx, None);
                 Tipo::Qualquer
             }
+            Tipo::Objeto(r) => self.indice_objeto(r, idx, span_obj),
             t => {
                 self.valor(idx, None);
                 let d = Diagnostico::erro("E2012", format!("{t} não pode ser acessado com [ ]"))
@@ -2241,6 +2496,11 @@ impl<'c> Verificador<'c> {
         let b = self.res(tb);
         if a == Tipo::Erro || b == Tipo::Erro {
             return Tipo::Erro;
+        }
+        if let Tipo::Objeto(r) = &a {
+            if let Some(t) = self.operador_objeto(r, op.simbolo(), &b, sb) {
+                return t;
+            }
         }
         let aberto = a.eh_aberto() || b.eh_aberto();
         let numeros = |x: &Tipo| x.eh_numerico() || x.eh_aberto();
@@ -2368,7 +2628,7 @@ impl<'c> Verificador<'c> {
                 }
             }
             OpCmp::Menor | OpCmp::MenorIgual | OpCmp::Maior | OpCmp::MaiorIgual => {
-                if aberto {
+                if aberto || self.ordenaveis_poo(&a, &b, sa) {
                     return;
                 }
                 if !ordenaveis(&a, &b) {
@@ -2396,6 +2656,7 @@ impl<'c> Verificador<'c> {
                     }
                     Tipo::Dicionario(k, _) => Some((**k).clone()),
                     Tipo::Intervalo => Some(Tipo::Inteiro),
+                    Tipo::Conjunto(t) => Some((**t).clone()),
                     t if t.eh_aberto() => return,
                     _ => None,
                 };
@@ -2451,12 +2712,26 @@ impl<'c> Verificador<'c> {
                     return t;
                 }
             }
+            if let Some(t) = self.chamada_modulo(e, funcao, objeto, nome, *span_nome, args) {
+                return t;
+            }
             return self.chamada_metodo(e, objeto, nome, *span_nome, args);
+        }
+        if let ExprK::Super { nome, span_nome } = &funcao.tipo {
+            return self.chamada_super(e, nome, *span_nome, args);
+        }
+        if let Some(t) = self.chamada_classe(e, funcao, args) {
+            return t;
         }
         // função nativa ou função declarada (tem nomes de parâmetros e padrões)
         if let ExprK::Nome(nome) = &funcao.tipo {
             match self.procurar(nome) {
                 None => {
+                    if let Some(&idx) = self.nativas_importadas.get(nome) {
+                        self.a.refs.insert(funcao.id, Ref::Nativa(idx as u32));
+                        self.a.tipos.insert(funcao.id, Tipo::Qualquer);
+                        return self.chamada_nativa(e, idx, args, funcao.span);
+                    }
                     if let Some(idx) = crate::nativas::nativa_por_nome(nome) {
                         if matches!(self.ctx.nativas[idx], SigNativa::Funcao(_))
                             && !NATIVAS[idx].nome.contains('.')
@@ -2475,6 +2750,9 @@ impl<'c> Verificador<'c> {
                     if let Some(sig) = sig {
                         let tf = self.expr(funcao, None);
                         let _ = tf;
+                        if let Simb::Global(g) = s {
+                            self.avisar_obsoleto(g, funcao.span);
+                        }
                         let r = self.res(&sig.retorno);
                         if matches!(r, Tipo::Var(_))
                             && self
@@ -2489,7 +2767,7 @@ impl<'c> Verificador<'c> {
                             self.verificar_args(e, &sig, args, nome);
                             return Tipo::Erro;
                         }
-                        return self.verificar_args(e, &sig, args, nome);
+                        return self.chamar_com_genericos(e, &sig, args, nome);
                     }
                 }
             }
@@ -2517,6 +2795,7 @@ impl<'c> Verificador<'c> {
                 };
                 self.verificar_args(e, &sig, args, &nome)
             }
+            Tipo::Objeto(r) => self.chamar_objeto(e, &r, args, funcao.span),
             t if t.eh_aberto() => {
                 let ordem = (0..args.len()).map(FonteArg::Arg).collect();
                 self.a.args.insert(e.id, ordem);
@@ -2716,6 +2995,9 @@ impl<'c> Verificador<'c> {
             }
             return Tipo::Qualquer;
         }
+        if let Some(t) = self.chamada_metodo_poo(e, &to, objeto, nome, span_nome, args) {
+            return t;
+        }
         let rec = match receptor_de(&to) {
             Some(r) => r,
             None => {
@@ -2760,6 +3042,9 @@ impl<'c> Verificador<'c> {
             Tipo::Dicionario(k, v) => {
                 ligados.insert(g(b'K'), (**k).clone());
                 ligados.insert(g(b'V'), (**v).clone());
+            }
+            Tipo::Conjunto(t) => {
+                ligados.insert(g(b'T'), (**t).clone());
             }
             _ => {}
         }
@@ -3018,10 +3303,39 @@ fn nome_alvo(a: &Alvo) -> String {
     }
 }
 
+thread_local! {
+    /// Trechos de `escolha` sobre enumeração que cobrem todas as variantes.
+    static EXAUSTIVOS: std::cell::RefCell<HashSet<u32>> = Default::default();
+}
+
+fn marcar_exaustivo(span: Span) {
+    EXAUSTIVOS.with(|e| e.borrow_mut().insert(span.inicio));
+}
+
 /// Todo caminho do bloco termina em `retorna`?
 fn termina(instrs: &[Instr]) -> bool {
     instrs.iter().any(|i| match &i.tipo {
-        InstrK::Retorna(_) => true,
+        InstrK::Retorna(_) | InstrK::Falhar(_) => true,
+        InstrK::Escolha {
+            casos,
+            padrao: None,
+            ..
+        } => {
+            EXAUSTIVOS.with(|e| e.borrow().contains(&i.span.inicio))
+                && casos.iter().all(|c| termina(&c.corpo.instrucoes))
+        }
+        InstrK::Tente {
+            corpo,
+            pegues,
+            senao,
+            finalmente,
+        } => {
+            finalmente.as_ref().is_some_and(|f| termina(&f.instrucoes))
+                || ((termina(&corpo.instrucoes)
+                    || senao.as_ref().is_some_and(|s| termina(&s.instrucoes)))
+                    && pegues.iter().all(|p| termina(&p.corpo.instrucoes)))
+        }
+        InstrK::Tendo { corpo, .. } => termina(&corpo.instrucoes),
         InstrK::Se {
             entao,
             senao: Some(s),

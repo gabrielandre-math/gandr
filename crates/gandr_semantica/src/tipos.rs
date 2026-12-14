@@ -1,6 +1,23 @@
-//! Tipos do Gandr na fase 1.
+//! Tipos do Gandr.
 
 use std::fmt;
+use std::rc::Rc;
+
+/// Referência a uma classe (ou interface, registro, enumeração) pelo número
+/// dela no contexto. O nome vai junto só para as mensagens.
+#[derive(Debug, Clone)]
+pub struct RefClasse {
+    pub id: u32,
+    pub nome: Rc<str>,
+    /// Argumentos de tipo de uma classe genérica (`Caixa<inteiro>`).
+    pub args: Vec<Tipo>,
+}
+
+impl PartialEq for RefClasse {
+    fn eq(&self, outro: &Self) -> bool {
+        self.id == outro.id
+    }
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Tipo {
@@ -19,6 +36,13 @@ pub enum Tipo {
     Tupla(Vec<Tipo>),
     Opcional(Box<Tipo>),
     Funcao(Vec<Tipo>, Box<Tipo>),
+    /// Instância de uma classe (ou valor de registro ou enumeração).
+    Objeto(RefClasse),
+    /// A própria classe usada como valor (`Conta.total`, `Ponto(x: 1, y: 2)`).
+    Classe(RefClasse),
+    Conjunto(Box<Tipo>),
+    /// Parâmetro de tipo (`T`) dentro da classe ou função genérica que o declara.
+    Generico(u32, Rc<str>),
     /// Variável de tipo, resolvida por unificação (por exemplo o `T` de `[]`).
     Var(u32),
     /// Tipo de uma expressão que já deu erro; não gera erros em cascata.
@@ -53,10 +77,11 @@ impl Tipo {
     pub fn contem_var(&self) -> bool {
         match self {
             Tipo::Var(_) => true,
-            Tipo::Vetor(t) | Tipo::Opcional(t) => t.contem_var(),
+            Tipo::Vetor(t) | Tipo::Opcional(t) | Tipo::Conjunto(t) => t.contem_var(),
             Tipo::Dicionario(k, v) => k.contem_var() || v.contem_var(),
             Tipo::Tupla(v) => v.iter().any(Tipo::contem_var),
             Tipo::Funcao(p, r) => p.iter().any(Tipo::contem_var) || r.contem_var(),
+            Tipo::Objeto(c) | Tipo::Classe(c) => c.args.iter().any(Tipo::contem_var),
             _ => false,
         }
     }
@@ -110,6 +135,26 @@ impl fmt::Display for Tipo {
                 }
                 write!(f, "): {r}")
             }
+            Tipo::Objeto(c) => {
+                write!(f, "{}", c.nome)?;
+                if !c.args.is_empty() {
+                    write!(f, "<")?;
+                    for (i, t) in c.args.iter().enumerate() {
+                        if i > 0 {
+                            write!(f, ", ")?;
+                        }
+                        write!(f, "{t}")?;
+                    }
+                    write!(f, ">")?;
+                }
+                Ok(())
+            }
+            Tipo::Generico(_, n) => write!(f, "{n}"),
+            Tipo::Classe(c) => write!(f, "a classe {}", c.nome),
+            Tipo::Conjunto(t) => match **t {
+                Tipo::Var(_) => write!(f, "conjunto"),
+                _ => write!(f, "conjunto<{t}>"),
+            },
             Tipo::Var(_) => write!(f, "qualquer"),
             Tipo::Erro => write!(f, "?"),
         }
