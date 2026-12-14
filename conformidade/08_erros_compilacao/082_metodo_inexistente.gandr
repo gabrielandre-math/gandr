@@ -1,0 +1,4 @@
+var nome = "Ana"
+escreva(nome.tamanhu())
+var v = [1, 2]
+v.push(3)

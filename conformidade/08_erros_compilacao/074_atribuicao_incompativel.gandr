@@ -1,0 +1,4 @@
+var idade: inteiro = 20
+idade = "vinte"
+var x: inteiro = 3.7
+escreva(idade, x)

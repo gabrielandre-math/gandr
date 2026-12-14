@@ -1,0 +1,10 @@
+erro[E2013]: o parâmetro `x` precisa de tipo
+ --> 070_poo_exige_tipos_nos_parametros.gandr:3:14
+  |
+3 | função dobro(x) {
+  |              ^ sem tipo
+  |
+  = explicação: a partir do nível poo, parâmetros sempre têm o tipo escrito
+  = sugestão: escreva `x: inteiro` (ou o tipo certo)
+  = saiba mais: gandr explicar E2013
+

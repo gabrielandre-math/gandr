@@ -5,7 +5,6 @@ version.workspace = true
 edition.workspace = true
 authors.workspace = true
 repository.workspace = true
-rust-version.workspace = true
 
 [[bin]]
 name = "gandr"
@@ -19,3 +18,6 @@ gandr_bytecode = { path = "../gandr_bytecode" }
 gandr_compilador = { path = "../gandr_compilador" }
 gandr_vm = { path = "../gandr_vm" }
 gandr_padrao = { path = "../gandr_padrao" }
+
+[lints]
+workspace = true

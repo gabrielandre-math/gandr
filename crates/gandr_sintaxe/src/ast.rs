@@ -21,14 +21,19 @@ pub enum Nivel {
 
 impl Nivel {
     pub fn de_nome(nome: &str) -> Option<Nivel> {
-        Some(match gandr_diagnosticos::sem_acentos(nome).to_lowercase().as_str() {
-            "algoritmos1" => Nivel::Algoritmos1,
-            "algoritmos2" => Nivel::Algoritmos2,
-            "poo" => Nivel::Poo,
-            "estruturas" => Nivel::Estruturas,
-            "completo" => Nivel::Completo,
-            _ => return None,
-        })
+        Some(
+            match gandr_diagnosticos::sem_acentos(nome)
+                .to_lowercase()
+                .as_str()
+            {
+                "algoritmos1" => Nivel::Algoritmos1,
+                "algoritmos2" => Nivel::Algoritmos2,
+                "poo" => Nivel::Poo,
+                "estruturas" => Nivel::Estruturas,
+                "completo" => Nivel::Completo,
+                _ => return None,
+            },
+        )
     }
 
     pub fn nome(self) -> &'static str {
@@ -92,7 +97,11 @@ impl Alvo {
 
 #[derive(Debug, Clone)]
 pub enum TipoAst {
-    Nome { nome: String, argumentos: Vec<TipoAst>, span: Span },
+    Nome {
+        nome: String,
+        argumentos: Vec<TipoAst>,
+        span: Span,
+    },
     Vetor(Box<TipoAst>, Span),
     Opcional(Box<TipoAst>, Span),
     Tupla(Vec<TipoAst>, Span),
@@ -151,7 +160,11 @@ pub struct Rotulo {
 #[derive(Debug, Clone)]
 pub enum PadraoCaso {
     Valor(Expr),
-    Intervalo { inicio: Expr, fim: Expr, inclusivo: bool },
+    Intervalo {
+        inicio: Expr,
+        fim: Expr,
+        inclusivo: bool,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -184,16 +197,31 @@ pub enum InstrK {
         span_op: Span,
     },
     /// `i++` e `i--` (instruções, não expressões).
-    Incremento { alvo: Expr, delta: i64 },
+    Incremento {
+        alvo: Expr,
+        delta: i64,
+    },
     Se {
         cond: Expr,
         entao: Bloco,
         senao: Option<Box<Instr>>,
     },
-    Enquanto { cond: Expr, corpo: Bloco, rotulo: Option<Rotulo> },
-    Fazer { corpo: Bloco, cond: Expr, rotulo: Option<Rotulo> },
+    Enquanto {
+        cond: Expr,
+        corpo: Bloco,
+        rotulo: Option<Rotulo>,
+    },
+    Fazer {
+        corpo: Bloco,
+        cond: Expr,
+        rotulo: Option<Rotulo>,
+    },
     /// `repita { } até cond`: repete enquanto a condição for falsa.
-    Repita { corpo: Bloco, cond: Expr, rotulo: Option<Rotulo> },
+    Repita {
+        corpo: Bloco,
+        cond: Expr,
+        rotulo: Option<Rotulo>,
+    },
     ParaNumerico {
         var: Decl,
         inicio: Expr,
@@ -223,7 +251,10 @@ pub enum InstrK {
     Retorna(Option<Expr>),
     Sustar(Option<Rotulo>),
     Continua(Option<Rotulo>),
-    Assercao { cond: Expr, mensagem: Option<Expr> },
+    Assercao {
+        cond: Expr,
+        mensagem: Option<Expr>,
+    },
     Bloco(Bloco),
     /// Instrução que não pôde ser analisada (o erro já foi registrado).
     Invalida,
@@ -348,14 +379,25 @@ pub enum ExprK {
     Logica(OpLogico, Box<Expr>, Box<Expr>),
     Ternario(Box<Expr>, Box<Expr>, Box<Expr>),
     Coalescencia(Box<Expr>, Box<Expr>),
-    Chamada { funcao: Box<Expr>, args: Vec<Arg> },
-    Membro { objeto: Box<Expr>, nome: String, span_nome: Span },
+    Chamada {
+        funcao: Box<Expr>,
+        args: Vec<Arg>,
+    },
+    Membro {
+        objeto: Box<Expr>,
+        nome: String,
+        span_nome: Span,
+    },
     Indice(Box<Expr>, Box<Expr>),
     CampoTupla(Box<Expr>, usize),
     Desembrulhar(Box<Expr>),
     Lambda(Rc<Funcao>),
     TipoDe(Box<Expr>),
-    Intervalo { inicio: Box<Expr>, fim: Box<Expr>, inclusivo: bool },
+    Intervalo {
+        inicio: Box<Expr>,
+        fim: Box<Expr>,
+        inclusivo: bool,
+    },
     /// Expressão que não pôde ser analisada (o erro já foi registrado).
     Invalida,
 }

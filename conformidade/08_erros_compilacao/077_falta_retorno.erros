@@ -1,0 +1,10 @@
+erro[E2017]: a função `sinal` pode terminar sem devolver texto
+ --> 077_falta_retorno.gandr:7:1
+  |
+7 | }
+  | ^ a função pode chegar aqui sem `retorna`
+  |
+  = explicação: todo caminho de uma função que devolve valor precisa terminar num `retorna`
+  = sugestão: acrescente um `retorna` no fim ou um `senão` que também retorne
+  = saiba mais: gandr explicar E2017
+

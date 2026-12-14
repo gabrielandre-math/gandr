@@ -1,0 +1,9 @@
+erro[E2101]: `contadr` não foi definido
+ --> 073_nome_nao_definido.gandr:2:1
+  |
+2 | contadr += 1
+  | ^^^^^^^ nome desconhecido
+  |
+  = sugestão: você quis dizer `contador`?
+  = saiba mais: gandr explicar E2101
+

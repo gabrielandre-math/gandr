@@ -1,0 +1,11 @@
+var v = [10, 20, 30]
+escreva(v, v[0], v[2], tamanho(v))
+v[1] = 25
+v.adicionar(40)
+escreva(v)
+v.inserir(0, 5)
+escreva(v)
+var removido = v.remover(1)
+escreva(removido, v)
+escreva(v.removerÚltimo(), v.removerPrimeiro(), v)
+escreva(v.vazio(), [].vazio())

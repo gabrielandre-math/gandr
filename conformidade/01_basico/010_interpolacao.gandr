@@ -1,0 +1,7 @@
+var nome = "Bia"
+var idade = 19
+var preço = 12.5
+escreva("Olá, ${nome}! Ano que vem você terá ${idade + 1} anos.")
+escreva("Preço: R$ ${preço:.2}")
+escreva("Lista: ${[1, 2, 3]} e ${verdadeiro}")
+escreva("Escape: \${não interpola}")

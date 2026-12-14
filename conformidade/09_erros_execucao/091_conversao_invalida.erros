@@ -1,0 +1,9 @@
+erro[E3003]: não dá para converter "12a" em inteiro
+ --> 091_conversao_invalida.gandr:2:9
+  |
+2 | escreva(inteiro(t))
+  |         ^^^^^^^^^^ o erro aconteceu aqui
+  |
+  = sugestão: use inteiro.de(t), que devolve nulo em vez de parar o programa
+  = saiba mais: gandr explicar E3003
+

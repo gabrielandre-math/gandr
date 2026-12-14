@@ -1,0 +1,20 @@
+erro[E2010]: a condição do `se` precisa ser lógica, mas é inteiro[]
+ --> 075_condicao_nao_logica.gandr:2:4
+  |
+2 | se lista {
+  |    ^^^^^ isto é inteiro[]
+  |
+  = explicação: no Gandr, só verdadeiro e falso servem de condição; números, textos e vetores não viram lógico sozinhos
+  = sugestão: para testar se tem elementos use `não x.vazio()`
+  = saiba mais: gandr explicar E2010
+
+erro[E2010]: a condição do `enquanto` precisa ser lógica, mas é inteiro
+ --> 075_condicao_nao_logica.gandr:6:10
+  |
+6 | enquanto n {
+  |          ^ isto é inteiro
+  |
+  = explicação: no Gandr, só verdadeiro e falso servem de condição; números, textos e vetores não viram lógico sozinhos
+  = sugestão: compare explicitamente, por exemplo `x != 0`
+  = saiba mais: gandr explicar E2010
+

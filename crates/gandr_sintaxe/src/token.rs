@@ -7,7 +7,11 @@ pub enum ParteTexto {
     /// Código entre `${` e `}`. `inicio` é o deslocamento do código no arquivo,
     /// para que os erros dentro da interpolação apontem o lugar certo.
     /// `casas` vem do formato opcional `${valor:.2}`.
-    Codigo { texto: String, inicio: u32, casas: Option<u8> },
+    Codigo {
+        texto: String,
+        inicio: u32,
+        casas: Option<u8>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]

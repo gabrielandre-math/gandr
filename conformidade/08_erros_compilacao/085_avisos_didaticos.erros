@@ -1,0 +1,19 @@
+aviso[W0101]: a variável `não_usada` nunca é usada
+ --> 085_avisos_didaticos.gandr:1:5
+  |
+1 | var não_usada = 3
+  |     ^^^^^^^^^ declarada aqui
+  |
+  = sugestão: se for proposital, comece o nome com _
+  = saiba mais: gandr explicar W0101
+
+dica[D0001]: comparação exata de reais
+ --> 085_avisos_didaticos.gandr:3:6
+  |
+3 | se x == 0.3 {
+  |      ^^ reais são aproximados
+  |
+  = explicação: 0.1 + 0.2 == 0.3 dá falso
+  = sugestão: compare com tolerância: absoluto(a - b) < 0.000001
+  = saiba mais: gandr explicar D0001
+

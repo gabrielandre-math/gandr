@@ -1,0 +1,11 @@
+função mdc(a: inteiro, b: inteiro): inteiro {
+    enquanto b != 0 {
+        a, b = b, a % b
+    }
+    retorna a
+}
+função mmc(a: inteiro, b: inteiro): inteiro {
+    retorna a \ mdc(a, b) * b
+}
+escreva(mdc(48, 18), mmc(4, 6))
+escreva(mdc(17, 5), mmc(21, 6))

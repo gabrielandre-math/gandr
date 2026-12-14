@@ -92,13 +92,21 @@ impl Diagnostico {
 
     /// Marca o trecho principal.
     pub fn em(mut self, span: Span, mensagem: impl Into<String>) -> Self {
-        self.rotulos.push(Rotulo { span, mensagem: mensagem.into(), principal: true });
+        self.rotulos.push(Rotulo {
+            span,
+            mensagem: mensagem.into(),
+            principal: true,
+        });
         self
     }
 
     /// Marca um trecho secundário.
     pub fn tambem(mut self, span: Span, mensagem: impl Into<String>) -> Self {
-        self.rotulos.push(Rotulo { span, mensagem: mensagem.into(), principal: false });
+        self.rotulos.push(Rotulo {
+            span,
+            mensagem: mensagem.into(),
+            principal: false,
+        });
         self
     }
 
@@ -146,7 +154,9 @@ pub fn distancia_edicao(a: &str, b: &str) -> usize {
         atual[0] = i;
         for j in 1..=b.len() {
             let custo = if a[i - 1] == b[j - 1] { 0 } else { 1 };
-            atual[j] = (anterior[j] + 1).min(atual[j - 1] + 1).min(anterior[j - 1] + custo);
+            atual[j] = (anterior[j] + 1)
+                .min(atual[j - 1] + 1)
+                .min(anterior[j - 1] + custo);
         }
         std::mem::swap(&mut anterior, &mut atual);
     }
@@ -177,7 +187,10 @@ pub fn sem_acentos(texto: &str) -> String {
 
 /// Escolhe, entre os candidatos, o nome mais parecido com `alvo`
 /// ("você quis dizer ...?"). Diferenças só de acento contam como iguais.
-pub fn mais_parecido<'a>(alvo: &str, candidatos: impl IntoIterator<Item = &'a str>) -> Option<&'a str> {
+pub fn mais_parecido<'a>(
+    alvo: &str,
+    candidatos: impl IntoIterator<Item = &'a str>,
+) -> Option<&'a str> {
     let alvo_norm = sem_acentos(alvo).to_lowercase();
     let limite = match alvo.chars().count() {
         0..=2 => 1,
@@ -190,7 +203,7 @@ pub fn mais_parecido<'a>(alvo: &str, candidatos: impl IntoIterator<Item = &'a st
             continue;
         }
         let d = distancia_edicao(&alvo_norm, &sem_acentos(c).to_lowercase());
-        if d <= limite && melhor.map_or(true, |(_, md)| d < md) {
+        if d <= limite && melhor.is_none_or(|(_, md)| d < md) {
             melhor = Some((c, d));
         }
     }

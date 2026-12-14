@@ -7,9 +7,13 @@ version = "0.1.0"
 edition = "2021"
 authors = ["Gabriel André de Lima Silva"]
 repository = "https://github.com/gabrielandre-math/gandr"
-rust-version = "1.75"
 
 [profile.release]
 lto = "thin"
 codegen-units = 1
 panic = "abort"
+
+[workspace.lints.clippy]
+# Os erros de execução carregam o diagnóstico inteiro (mensagem, trecho e pilha).
+# Eles só existem no caminho frio, quando o programa já vai parar.
+result_large_err = "allow"

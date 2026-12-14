@@ -1,0 +1,11 @@
+erro[E2001]: o operador `+` não funciona entre texto e inteiro
+ --> 072_texto_mais_inteiro.gandr:2:9
+  |
+2 | escreva("Total: " + total)
+  |         ^^^^^^^^^   ----- isto é inteiro
+  |         |
+  |         isto é texto
+  |
+  = sugestão: para juntar texto com outro valor, use interpolação: "total: ${x}", ou texto(x)
+  = saiba mais: gandr explicar E2001
+

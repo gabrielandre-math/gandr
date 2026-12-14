@@ -1,0 +1,9 @@
+var soma = 0
+var lidos = 0
+enquanto verdadeiro {
+    var x = leia.inteiro()
+    se x < 0 { sustar }
+    soma += x
+    lidos += 1
+}
+escreva(lidos, "números, soma", soma)
