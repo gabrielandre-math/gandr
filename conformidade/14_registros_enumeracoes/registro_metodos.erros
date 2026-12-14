@@ -1,0 +1,10 @@
+dica[D0001]: comparação exata de reais
+ --> registro_metodos.gandr:6:47
+  |
+6 |     quadrado(): lógico { retorna isto.largura == isto.altura }
+  |                                               ^^ reais são aproximados
+  |
+  = explicação: 0.1 + 0.2 == 0.3 dá falso
+  = sugestão: compare com tolerância: absoluto(a - b) < 0.000001
+  = saiba mais: gandr explicar D0001
+

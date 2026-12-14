@@ -1,0 +1,6 @@
+#nível poo
+classe Animal { }
+classe Gato herda Animal { }
+var a: Animal = novo Gato()
+var g: Gato = a
+escreva(g)

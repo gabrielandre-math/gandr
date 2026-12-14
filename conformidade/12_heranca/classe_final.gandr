@@ -1,0 +1,5 @@
+#nível poo
+classe final Moeda {
+    valor: inteiro = 1
+}
+classe MoedaFalsa herda Moeda { }

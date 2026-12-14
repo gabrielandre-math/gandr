@@ -1,0 +1,8 @@
+#nível poo
+classe Conta {
+    final número(): texto { retorna "001" }
+}
+classe Especial herda Conta {
+    @sobrescreve
+    número(): texto { retorna "999" }
+}

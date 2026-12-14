@@ -1,0 +1,11 @@
+erro[E2003]: tipo incompatível na atribuição
+ --> tipo_campo.gandr:6:10
+  |
+6 | i.anos = "dez"
+  | ------   ^^^^^ este valor é texto
+  | |
+  | isto é inteiro
+  |
+  = sugestão: para converter texto em número use inteiro(valor)
+  = saiba mais: gandr explicar E2003
+

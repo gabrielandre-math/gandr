@@ -1,0 +1,5 @@
+#nível poo
+classe Fruta { }
+classe Maçã herda Fruta { }
+var frutas: Fruta[] = [novo Fruta(), novo Maçã()]
+para f em frutas { escreva(tipo de f) }

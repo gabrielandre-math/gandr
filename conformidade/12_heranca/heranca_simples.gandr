@@ -1,0 +1,12 @@
+#nível poo
+classe Animal {
+    nome: texto
+    construtor(nome: texto) { isto.nome = nome }
+    comer(): texto { retorna "${isto.nome} está comendo" }
+}
+classe Cachorro herda Animal {
+    latir(): texto { retorna "${isto.nome}: au au" }
+}
+var c = novo Cachorro("Rex")
+escreva(c.comer())
+escreva(c.latir())

@@ -1,0 +1,10 @@
+erro[E2031]: `segredo` é protegido em `Base`
+ --> protegido_externo.gandr:7:11
+  |
+7 | escreva(d.segredo)
+  |           ^^^^^^^ membro protegido
+  |
+  = explicação: só `Base` e as classes que herdam dela podem usá-lo
+  = sugestão: use um método público da classe, ou um `obter`
+  = saiba mais: gandr explicar E2031
+

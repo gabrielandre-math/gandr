@@ -1,0 +1,9 @@
+erro[E2009]: `Conta` não tem o campo `sado`
+ --> campo_inexistente.gandr:6:3
+  |
+6 | c.sado = 10
+  |   ^^^^ campo desconhecido
+  |
+  = sugestão: você quis dizer `saldo`?
+  = saiba mais: gandr explicar E2009
+

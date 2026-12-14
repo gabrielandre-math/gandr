@@ -1,0 +1,4 @@
+#nível poo
+enumeração Cor { Vermelho, Verde, Azul }
+var c = Cor.Roxo
+escreva(c)

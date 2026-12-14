@@ -1,0 +1,6 @@
+#nível poo
+registro Endereço { rua: texto, número: inteiro, cidade: texto }
+var en = Endereço(rua: "Rua A", número: 10, cidade: "Rio")
+var f = en.com(número: 20)
+escreva(en)
+escreva(f)

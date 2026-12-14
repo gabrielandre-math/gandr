@@ -1,0 +1,8 @@
+erro[E2009]: `Animal` não tem o método `buscar`
+ --> interface_metodo_inexistente.gandr:8:11
+  |
+8 | escreva(a.buscar())
+  |           ^^^^^^ método desconhecido
+  |
+  = saiba mais: gandr explicar E2009
+

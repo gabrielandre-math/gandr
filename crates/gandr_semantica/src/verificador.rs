@@ -363,6 +363,8 @@ struct Verificador<'c> {
     classe_atual: Vec<u32>,
     /// Tipos estreitados por `se x é C` e `se x != nulo`.
     estreitos: Vec<(String, Tipo)>,
+    /// Tipo do objeto de cada `?.` aberto.
+    alvos: Vec<Tipo>,
     /// Módulos padrão importados (nome canônico) e apelidos (`tudo como m`).
     espacos_importados: HashSet<String>,
     apelidos_espaco: HashMap<String, String>,
@@ -399,6 +401,7 @@ pub fn verificar(programa: &Programa, ctx: &mut Contexto) -> Analise {
         nivel: programa.nivel.map(|n| n.0),
         classe_atual: Vec::new(),
         estreitos: Vec::new(),
+        alvos: Vec::new(),
         espacos_importados: HashSet::new(),
         apelidos_espaco: HashMap::new(),
         nativas_importadas: HashMap::new(),
@@ -1059,7 +1062,9 @@ impl<'c> Verificador<'c> {
                 rotulo,
             } => {
                 self.condicao(cond, "enquanto");
+                let n = self.estreitar(cond, true);
                 self.laco(corpo, rotulo);
+                self.estreitos.truncate(self.estreitos.len() - n);
             }
             InstrK::Fazer {
                 corpo,
@@ -2160,6 +2165,12 @@ impl<'c> Verificador<'c> {
                 }
                 let mut d = Diagnostico::erro("E2009", format!("{to} não tem o campo `{nome}`"))
                     .em(*span_nome, "campo desconhecido");
+                if let Tipo::Opcional(_) = to {
+                    d = Diagnostico::erro("E2009", format!("o valor pode ser nulo ({to})"))
+                        .em(objeto.span, format!("isto é {to}"))
+                        .explicando(format!("antes de ler `.{nome}`, é preciso saber que o valor não é nulo"))
+                        .sugerindo(format!("confira com `se x != nulo {{ ... }}`, use `x?.{nome}` ou desembrulhe com `x!.{nome}`"));
+                }
                 if let Some(r) = receptor_de(&to) {
                     if metodo_por_nome(r, nome).is_some() {
                         d = Diagnostico::erro(
@@ -2209,6 +2220,31 @@ impl<'c> Verificador<'c> {
                     }
                 }
             }
+            ExprK::Seguro { objeto, corpo } => {
+                let t = self.valor(objeto, None);
+                let interno = match self.res(&t) {
+                    Tipo::Opcional(t) => *t,
+                    t if t.eh_aberto() => t,
+                    Tipo::Nulo => Tipo::Erro,
+                    t => {
+                        let d = Diagnostico::aviso(
+                            "W0104",
+                            format!(
+                                "`?.` só faz sentido com valores que podem ser nulo, e isto é {t}"
+                            ),
+                        )
+                        .em(objeto.span, "nunca é nulo")
+                        .sugerindo("use `.` simples");
+                        self.erro(d);
+                        t
+                    }
+                };
+                self.alvos.push(interno);
+                let tc = self.valor(corpo, None);
+                self.alvos.pop();
+                Tipo::opcional(self.res(&tc))
+            }
+            ExprK::Alvo => self.alvos.last().cloned().unwrap_or(Tipo::Erro),
             ExprK::Desembrulhar(x) => {
                 let t = self.valor(x, None);
                 match self.res(&t) {
@@ -2956,6 +2992,10 @@ impl<'c> Verificador<'c> {
 
     fn exigir_comparavel(&mut self, t: &Tipo, span: Span) {
         let t = self.res(t);
+        if matches!(t, Tipo::Objeto(_) | Tipo::Generico(..)) {
+            self.ordenaveis_poo(&t, &t, span);
+            return;
+        }
         if !(t.eh_numerico() || matches!(t, Tipo::Texto | Tipo::Caractere) || t.eh_aberto()) {
             let d = Diagnostico::erro(
                 "E2002",

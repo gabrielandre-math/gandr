@@ -286,12 +286,10 @@ impl<'c> Verificador<'c> {
                     }
                     None => {
                         if info.obter.iter().any(|o| o.nome == nome) {
-                            let d = Diagnostico::erro(
-                                "E2008",
-                                format!("`{nome}` só pode ser lido"),
-                            )
-                            .em(span, "tem `obter` mas não tem `definir`")
-                            .sugerindo(format!(
+                            let d =
+                                Diagnostico::erro("E2008", format!("`{nome}` só pode ser lido"))
+                                    .em(span, "tem `obter` mas não tem `definir`")
+                                    .sugerindo(format!(
                                 "acrescente `definir {nome}(valor: Tipo) {{ ... }}` na classe"
                             ));
                             self.erro(d);
@@ -509,7 +507,7 @@ impl<'c> Verificador<'c> {
                 ),
             ),
             TipoClasse::Registro if com_novo => (
-                format!("registros são criados sem `novo`"),
+                "registros são criados sem `novo`".to_string(),
                 format!("escreva `{nome}(campo: valor, ...)`"),
             ),
             TipoClasse::Classe if info.abstrata => (

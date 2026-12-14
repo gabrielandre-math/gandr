@@ -1,0 +1,14 @@
+#nível poo
+classe Calculadora {
+    privado validar(x: inteiro): lógico { retorna x >= 0 }
+    raizInteira(x: inteiro): inteiro {
+        se não isto.validar(x) { retorna -1 }
+        var r = 0
+        enquanto (r + 1) * (r + 1) <= x { r += 1 }
+        retorna r
+    }
+}
+var c = novo Calculadora()
+escreva(c.raizInteira(17))
+escreva(c.raizInteira(-4))
+c.validar(3)

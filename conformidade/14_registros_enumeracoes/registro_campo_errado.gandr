@@ -1,0 +1,4 @@
+#nível poo
+registro Ponto { x: real, y: real }
+var p = Ponto(x: 1, z: 2)
+escreva(p)

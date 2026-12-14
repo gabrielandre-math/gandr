@@ -76,9 +76,14 @@ pub fn executar(vm: &mut Vm, c: &Compilado) -> Result<Valor, ErroExec> {
 
 /// Bytecode legível de um programa.
 pub fn desmontar(c: &Compilado) -> String {
+    desmontar_proto(&c.principal)
+}
+
+/// Bytecode legível de um proto (um arquivo do programa).
+pub fn desmontar_proto(proto: &Proto) -> String {
     let nomes: Vec<&str> = gandr_semantica::NATIVAS.iter().map(|n| n.nome).collect();
     gandr_bytecode::desmontar(
-        &c.principal,
+        proto,
         &|i| {
             nomes
                 .get(i as usize)
@@ -360,7 +365,10 @@ pub fn executar_projeto(vm: &mut Vm, p: &Projeto) -> Result<(), ErroExec> {
 }
 
 fn modulo_de(modulos: &[Modulo], pos: u32) -> Option<&Modulo> {
-    modulos.iter().rev().find(|m| m.base <= pos)
+    modulos
+        .iter()
+        .filter(|m| m.base <= pos)
+        .max_by_key(|m| m.base)
 }
 
 fn deslocar(s: Span, base: u32) -> Span {

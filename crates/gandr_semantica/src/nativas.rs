@@ -310,6 +310,7 @@ metodos! {
     Conjunto."união" => "(outro: conjunto<T>): conjunto<T>", "Elementos que estão em um ou no outro.";
     Conjunto."interseção" => "(outro: conjunto<T>): conjunto<T>", "Elementos que estão nos dois.";
     Conjunto."diferença" => "(outro: conjunto<T>): conjunto<T>", "Elementos deste que não estão no outro.";
+    Conjunto."diferençaSimétrica" => "(outro: conjunto<T>): conjunto<T>", "Elementos que estão em só um dos dois.";
     Conjunto."éSubconjunto" => "(outro: conjunto<T>): lógico", "Verdadeiro se todos os elementos estão no outro.";
     Conjunto."paraVetor" => "(): T[]", "Vetor com os elementos, na ordem em que entraram.";
     Conjunto."limpar" => "(): vazio", "Remove todos os elementos.";

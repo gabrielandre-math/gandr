@@ -1,0 +1,4 @@
+#nível poo
+enumeração Naipe { Copas, Espadas, Ouros, Paus }
+para n em Naipe.valores() { escreva(n) }
+escreva(Naipe.valores().tamanho())

@@ -1,0 +1,11 @@
+erro[E2032]: `Moeda` é final e não pode ser herdada
+ --> classe_final.gandr:5:25
+  |
+2 | classe final Moeda {
+  |              ----- declarada final aqui
+...
+5 | classe MoedaFalsa herda Moeda { }
+  |                         ^^^^^ classe final
+  |
+  = saiba mais: gandr explicar E2032
+

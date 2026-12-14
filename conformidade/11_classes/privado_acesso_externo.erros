@@ -1,0 +1,10 @@
+erro[E2031]: `valor` é privado em `Senha`
+ --> privado_acesso_externo.gandr:6:11
+  |
+6 | escreva(s.valor)
+  |           ^^^^^ membro privado
+  |
+  = explicação: só os métodos de `Senha` podem usá-lo
+  = sugestão: use um método público da classe, ou um `obter`
+  = saiba mais: gandr explicar E2031
+

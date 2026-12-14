@@ -1,0 +1,18 @@
+#nível poo
+classe SerVivo {
+    respira(): lógico { retorna verdadeiro }
+}
+classe Animal herda SerVivo {
+    move(): lógico { retorna verdadeiro }
+}
+classe Mamífero herda Animal {
+    mama(): lógico { retorna verdadeiro }
+}
+classe Baleia herda Mamífero {
+    @sobrescreve
+    move(): lógico { retorna verdadeiro }
+    nada(): texto { retorna "nadando" }
+}
+var b = novo Baleia()
+escreva("${b.respira()} ${b.move()} ${b.mama()} ${b.nada()}")
+escreva(b é SerVivo)

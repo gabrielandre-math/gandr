@@ -1,0 +1,6 @@
+#nível poo
+classe abstrata Forma {
+    abstrato área(): real
+}
+var f = novo Forma()
+escreva(f)

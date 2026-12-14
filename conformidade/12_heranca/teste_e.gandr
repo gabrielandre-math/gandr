@@ -1,0 +1,10 @@
+#nível poo
+classe Animal { }
+classe Ave herda Animal { }
+classe Pinguim herda Ave { }
+var p = novo Pinguim()
+escreva(p é Pinguim)
+escreva(p é Ave)
+escreva(p é Animal)
+var a: Animal = novo Ave()
+escreva(a é Pinguim)

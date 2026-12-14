@@ -1,0 +1,4 @@
+#nível poo
+interface Nomeado {
+    nome: texto
+}

@@ -1,0 +1,9 @@
+erro[E2035]: a classe `Forma` é abstrata e não cria objetos
+ --> abstrata_instanciar.gandr:5:14
+  |
+5 | var f = novo Forma()
+  |              ^^^^^ criação inválida
+  |
+  = sugestão: crie um objeto de uma classe que herda de `Forma`
+  = saiba mais: gandr explicar E2035
+

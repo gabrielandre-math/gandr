@@ -1,0 +1,9 @@
+erro[E2034]: `@sobrescreve` em `fala`, mas nenhuma classe mãe tem esse método
+ --> sobrescreve_sem_metodo.gandr:6:5
+  |
+6 |     @sobrescreve
+  |     ^^^^^^^^^^^^ nada para sobrescrever
+  |
+  = sugestão: você quis dizer `falar`?
+  = saiba mais: gandr explicar E2034
+

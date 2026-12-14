@@ -587,10 +587,45 @@ impl<'a> Parser<'a> {
                 self.ignora_nl -= 1;
             }
             v.push(Variante { nome, campos });
-            self.veio(&Tk::Virgula);
+            // as variantes são separadas por vírgula; depois da última vêm os métodos
+            let virgula = self.veio(&Tk::Virgula);
             self.pular_nls();
+            if !virgula && !self.parece_variante() {
+                break;
+            }
         }
         Ok(())
+    }
+
+    /// Sem vírgula, a próxima linha ainda é variante se não parecer um método
+    /// (`nome(...)` seguido de `:` ou `{`) nem um campo (`nome: tipo`).
+    fn parece_variante(&mut self) -> bool {
+        if !matches!(self.olhar(), Tk::Nome(_)) {
+            return false;
+        }
+        match self.olhar_adiante(1) {
+            Tk::DoisPontos => false,
+            Tk::AbreParen => {
+                let mut prof = 0;
+                let mut i = 1;
+                loop {
+                    match self.olhar_adiante(i) {
+                        Tk::AbreParen => prof += 1,
+                        Tk::FechaParen => {
+                            prof -= 1;
+                            if prof == 0 {
+                                break;
+                            }
+                        }
+                        Tk::Fim => return false,
+                        _ => {}
+                    }
+                    i += 1;
+                }
+                !matches!(self.olhar_adiante(i + 1), Tk::DoisPontos | Tk::AbreChave)
+            }
+            _ => true,
+        }
     }
 
     /// Membros até `}`. `vis` é a visibilidade de um bloco `privado { ... }`.
@@ -1021,10 +1056,9 @@ impl<'a> Parser<'a> {
 
     /// `x é Tipo` / `x não é Tipo`, logo depois do operando esquerdo.
     pub(super) fn talvez_eh(&mut self, esq: Expr) -> R<Expr> {
-        let negado = if self.eh(&Tk::Nao) && self.eh_res_adiante(1, "e") {
-            self.avancar();
-            true
-        } else if self.eh(&Tk::Nao) && matches!(self.olhar_adiante(1), Tk::Reservada(p) if p == "é")
+        let negado = if self.eh(&Tk::Nao)
+            && (self.eh_res_adiante(1, "e")
+                || matches!(self.olhar_adiante(1), Tk::Reservada(p) if p == "é"))
         {
             self.avancar();
             true

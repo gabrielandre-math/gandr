@@ -1,0 +1,6 @@
+#nível poo
+var nomes = ["ana", "bia", "ana", "caio", "bia"]
+var únicos = conjunto(nomes)
+escreva(únicos)
+escreva(únicos.tamanho())
+para n em únicos { escreva(n) }

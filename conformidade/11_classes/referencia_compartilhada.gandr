@@ -1,0 +1,10 @@
+#nível poo
+classe Caixa {
+    itens: inteiro = 0
+}
+var a = novo Caixa()
+var b = a
+b.itens = 10
+escreva(a.itens)
+escreva(a == b)
+escreva(a == novo Caixa())

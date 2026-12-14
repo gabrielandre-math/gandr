@@ -1,0 +1,12 @@
+#nível poo
+classe A {
+    construtor() { escreva("construindo A") }
+}
+classe B herda A {
+    construtor() { super.construtor(); escreva("construindo B") }
+}
+classe C herda B {
+    construtor() { super.construtor(); escreva("construindo C") }
+}
+var c = novo C()
+escreva(c é A)

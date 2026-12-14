@@ -1,0 +1,8 @@
+#nível poo
+interface Animal { som(): texto }
+classe Cão implementa Animal {
+    som(): texto { retorna "au" }
+    buscar(): texto { retorna "bolinha" }
+}
+var a: Animal = novo Cão()
+escreva(a.buscar())

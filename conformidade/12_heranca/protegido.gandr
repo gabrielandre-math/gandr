@@ -1,0 +1,13 @@
+#nível poo
+classe Conta {
+    protegido saldo: real = 0
+    depositar(v: real) { isto.saldo += v }
+}
+classe Poupança herda Conta {
+    renderJuros(taxa: real) { isto.saldo += isto.saldo * taxa }
+    ver(): real { retorna isto.saldo }
+}
+var p = novo Poupança()
+p.depositar(1000)
+p.renderJuros(0.01)
+escreva(p.ver())

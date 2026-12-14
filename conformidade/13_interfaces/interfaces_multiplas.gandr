@@ -1,0 +1,15 @@
+#nível poo
+interface Voador { voar(): texto }
+interface Nadador { nadar(): texto }
+classe Pato implementa Voador, Nadador {
+    voar(): texto { retorna "voando" }
+    nadar(): texto { retorna "nadando" }
+}
+var p = novo Pato()
+escreva(p.voar())
+escreva(p.nadar())
+var v: Voador = p
+var n: Nadador = p
+escreva(v.voar() + " e " + n.nadar())
+escreva(p é Voador)
+escreva(p é Nadador)

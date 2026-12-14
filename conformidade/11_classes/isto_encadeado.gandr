@@ -1,0 +1,11 @@
+#nível poo
+classe Contador {
+    valor: inteiro = 0
+    incrementar(): Contador {
+        isto.valor += 1
+        retorna isto
+    }
+}
+var c = novo Contador()
+c.incrementar().incrementar().incrementar()
+escreva(c.valor)

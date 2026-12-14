@@ -1,0 +1,9 @@
+erro[E2007]: `Ponto` não tem parâmetro chamado `z`
+ --> registro_campo_errado.gandr:3:21
+  |
+3 | var p = Ponto(x: 1, z: 2)
+  |                     ^ nome desconhecido
+  |
+  = sugestão: você quis dizer `x`?
+  = saiba mais: gandr explicar E2007
+
