@@ -1,0 +1,19 @@
+aviso[W0105]: o `escolha` não cobre: Azul
+ --> enumeracao_exaustividade.gandr:4:5
+  |
+4 |     escolha c {
+  |     ^^^^^^^^^^^ variantes sem caso
+  |
+  = sugestão: acrescente os casos que faltam ou um `padrão { }`
+  = saiba mais: gandr explicar W0105
+
+erro[E2017]: a função `nome` pode terminar sem devolver texto
+ --> enumeracao_exaustividade.gandr:8:1
+  |
+8 | }
+  | ^ a função pode chegar aqui sem `retorna`
+  |
+  = explicação: todo caminho de uma função que devolve valor precisa terminar num `retorna`
+  = sugestão: acrescente um `retorna` no fim ou um `senão` que também retorne
+  = saiba mais: gandr explicar E2017
+

@@ -1,0 +1,7 @@
+#nível poo
+classe Temperatura {
+    estático paraFahrenheit(c: real): real { retorna c * 9 / 5 + 32 }
+    estático paraCelsius(f: real): real { retorna (f - 32) * 5 / 9 }
+}
+escreva(Temperatura.paraFahrenheit(100))
+escreva(Temperatura.paraCelsius(32))

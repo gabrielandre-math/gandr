@@ -1,0 +1,18 @@
+aviso[W0101]: a variável `v` nunca é usada
+ --> mescla_nao_e_tipo.gandr:3:5
+  |
+3 | var v: Voo = nulo
+  |     ^ declarada aqui
+  |
+  = sugestão: se for proposital, comece o nome com _
+  = saiba mais: gandr explicar W0101
+
+erro[E2013]: `Voo` é uma mescla, não um tipo
+ --> mescla_nao_e_tipo.gandr:3:8
+  |
+3 | var v: Voo = nulo
+  |        ^^^ mescla
+  |
+  = explicação: mesclas só servem para acrescentar membros a classes com `mescla`
+  = saiba mais: gandr explicar E2013
+

@@ -1,0 +1,12 @@
+#nível poo
+classe Lâmpada {
+    ligada: lógico = falso
+    ligar() { isto.ligada = verdadeiro }
+    desligar() { isto.ligada = falso }
+}
+var l = novo Lâmpada()
+escreva(l.ligada)
+l.ligar()
+escreva(l.ligada)
+l.desligar()
+escreva(l.ligada)

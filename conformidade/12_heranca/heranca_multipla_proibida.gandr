@@ -1,0 +1,4 @@
+#nível poo
+classe A { }
+classe B { }
+classe C herda A herda B { }

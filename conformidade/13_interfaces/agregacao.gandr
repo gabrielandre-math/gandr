@@ -1,0 +1,20 @@
+#nível poo
+classe Professor {
+    nome: texto
+    construtor(n: texto) { isto.nome = n }
+}
+classe Departamento {
+    professores: Professor[] = []
+    contratar(p: Professor) { isto.professores.adicionar(p) }
+    nomes(): texto { retorna isto.professores.mapear(função(p: Professor): texto { retorna p.nome }).juntar(", ") }
+}
+var ana = novo Professor("Ana")
+var d1 = novo Departamento()
+var d2 = novo Departamento()
+d1.contratar(ana)
+d2.contratar(ana)
+d1.contratar(novo Professor("Rui"))
+escreva(d1.nomes())
+escreva(d2.nomes())
+ana.nome = "Ana Souza"
+escreva(d2.nomes())

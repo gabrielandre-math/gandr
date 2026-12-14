@@ -1,6 +1,9 @@
 //! `gandr`: a linha de comando da linguagem Gandr.
 
-use gandr_cli::{compilar, compilar_com, desmontar, executar, nova_vm};
+use gandr_cli::{
+    compilar_com, compilar_projeto, desmontar_proto, executar, executar_projeto, ler_do_disco,
+    nova_vm, renderizar_no_projeto, Modulo, Projeto,
+};
 use gandr_diagnosticos::{
     explicacao_longa, renderizar_json, renderizar_terminal, titulo_do_codigo, Diagnostico, Estilo,
     Fonte, CODIGOS,
@@ -8,13 +11,14 @@ use gandr_diagnosticos::{
 use gandr_semantica::Contexto;
 use gandr_vm::{Captura, Terminal, Valor};
 use std::io::{IsTerminal, Write};
+use std::path::Path;
 use std::process::ExitCode;
 
 const AJUDA: &str = "\
 Gandr: linguagem de programação em português para o ensino de computação
 
 Uso:
-  gandr <arquivo.gandr>              executa o programa
+  gandr <arquivo.gandr> [args...]    executa o programa (args vão para sistema.argumentos())
   gandr executar <arquivo.gandr>     o mesmo, com opções:
         --entrada <arquivo>          lê a entrada de um arquivo em vez do teclado
         --passos <n>                 para o programa depois de n instruções
@@ -62,18 +66,40 @@ fn ler_arquivo(caminho: &str) -> Result<String, ExitCode> {
     })
 }
 
+fn mostrar_projeto(diags: &[Diagnostico], modulos: &[Modulo]) {
+    let e = estilo();
+    let mut err = std::io::stderr().lock();
+    for d in diags {
+        let _ = writeln!(err, "{}", renderizar_no_projeto(d, modulos, e));
+    }
+}
+
+/// Lê, verifica e compila o arquivo e o que ele importa.
+fn carregar(arquivo: &str) -> Result<Projeto, ExitCode> {
+    let texto = ler_arquivo(arquivo)?.replace("\r\n", "\n");
+    match compilar_projeto(Path::new(arquivo), arquivo, &texto, &ler_do_disco) {
+        Ok(p) => Ok(p),
+        Err((modulos, d)) => {
+            mostrar_projeto(&d, &modulos);
+            resumo(&d);
+            Err(ExitCode::from(1))
+        }
+    }
+}
+
 fn cmd_executar(args: &[String]) -> ExitCode {
     let mut arquivo = None;
     let mut entrada = None;
     let mut passos = None;
+    let mut argumentos = Vec::new();
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
-            "--entrada" => {
+            "--entrada" if arquivo.is_none() || argumentos.is_empty() => {
                 i += 1;
                 entrada = args.get(i).cloned();
             }
-            "--passos" => {
+            "--passos" if arquivo.is_none() || argumentos.is_empty() => {
                 i += 1;
                 passos = args.get(i).and_then(|s| s.parse::<u64>().ok());
                 if passos.is_none() {
@@ -82,10 +108,7 @@ fn cmd_executar(args: &[String]) -> ExitCode {
                 }
             }
             a if arquivo.is_none() => arquivo = Some(a.to_string()),
-            a => {
-                eprintln!("erro: argumento inesperado {a:?}");
-                return ExitCode::from(64);
-            }
+            a => argumentos.push(a.to_string()),
         }
         i += 1;
     }
@@ -93,20 +116,11 @@ fn cmd_executar(args: &[String]) -> ExitCode {
         eprintln!("erro: diga qual arquivo executar, por exemplo: gandr ola.gandr");
         return ExitCode::from(64);
     };
-    let texto = match ler_arquivo(&arquivo) {
-        Ok(t) => t,
+    let p = match carregar(&arquivo) {
+        Ok(p) => p,
         Err(c) => return c,
     };
-    let fonte = Fonte::new(arquivo.clone(), texto.clone());
-    let c = match compilar(&texto) {
-        Ok(c) => c,
-        Err(d) => {
-            mostrar(&d, &fonte);
-            resumo(&d);
-            return ExitCode::from(1);
-        }
-    };
-    mostrar(&c.avisos, &fonte);
+    mostrar_projeto(&p.avisos, &p.modulos);
     let ambiente: Box<dyn gandr_vm::Ambiente> = match entrada {
         Some(caminho) => match ler_arquivo(&caminho) {
             Ok(t) => {
@@ -114,11 +128,12 @@ fn cmd_executar(args: &[String]) -> ExitCode {
                 let saida = cap.saida.clone();
                 let mut vm = nova_vm(Box::new(cap));
                 vm.limite_passos = passos;
-                let r = executar(&mut vm, &c);
+                vm.argumentos = argumentos;
+                let r = executar_projeto(&mut vm, &p);
                 drop(vm);
                 print!("{}", saida.borrow());
                 let _ = std::io::stdout().flush();
-                return terminar(r, &fonte);
+                return terminar(r, &p.modulos);
             }
             Err(c) => return c,
         },
@@ -126,17 +141,22 @@ fn cmd_executar(args: &[String]) -> ExitCode {
     };
     let mut vm = nova_vm(ambiente);
     vm.limite_passos = passos;
-    let r = executar(&mut vm, &c);
+    vm.argumentos = argumentos;
+    let r = executar_projeto(&mut vm, &p);
     drop(vm);
-    terminar(r, &fonte)
+    terminar(r, &p.modulos)
 }
 
-fn terminar(r: Result<Valor, gandr_vm::ErroExec>, fonte: &Fonte) -> ExitCode {
+fn terminar(r: Result<(), gandr_vm::ErroExec>, modulos: &[Modulo]) -> ExitCode {
+    let _ = std::io::stdout().flush();
     match r {
         Ok(_) => ExitCode::SUCCESS,
+        // sistema.sair(código)
+        Err(e) if e.codigo == "E0000" => {
+            ExitCode::from(e.mensagem.parse::<i64>().unwrap_or(0).clamp(0, 255) as u8)
+        }
         Err(e) => {
-            let _ = std::io::stdout().flush();
-            mostrar(&[e.para_diagnostico()], fonte);
+            mostrar_projeto(&[e.para_diagnostico()], modulos);
             ExitCode::from(2)
         }
     }
@@ -149,18 +169,19 @@ fn cmd_verificar(args: &[String]) -> ExitCode {
         return ExitCode::from(64);
     };
     let texto = match ler_arquivo(arquivo) {
-        Ok(t) => t,
+        Ok(t) => t.replace("\r\n", "\n"),
         Err(c) => return c,
     };
     let fonte = Fonte::new(arquivo.clone(), texto.clone());
-    let (diags, ok) = match compilar(&texto) {
-        Ok(c) => (c.avisos, true),
-        Err(d) => (d, false),
-    };
+    let (diags, modulos, ok) =
+        match compilar_projeto(Path::new(arquivo), arquivo, &texto, &ler_do_disco) {
+            Ok(p) => (p.avisos, p.modulos, true),
+            Err((m, d)) => (d, m, false),
+        };
     if json {
         println!("{}", renderizar_json(&diags, &fonte));
     } else {
-        mostrar(&diags, &fonte);
+        mostrar_projeto(&diags, &modulos);
         if ok {
             let avisos = diags.len();
             if avisos == 0 {
@@ -187,21 +208,17 @@ fn cmd_bytecode(args: &[String]) -> ExitCode {
         eprintln!("erro: diga qual arquivo mostrar");
         return ExitCode::from(64);
     };
-    let texto = match ler_arquivo(arquivo) {
-        Ok(t) => t,
+    let p = match carregar(arquivo) {
+        Ok(p) => p,
         Err(c) => return c,
     };
-    match compilar(&texto) {
-        Ok(c) => {
-            print!("{}", desmontar(&c));
-            ExitCode::SUCCESS
+    for (m, proto) in p.modulos.iter().zip(&p.protos) {
+        if p.modulos.len() > 1 {
+            println!("== {} ==", m.fonte.nome);
         }
-        Err(d) => {
-            mostrar(&d, &Fonte::new(arquivo.clone(), texto));
-            resumo(&d);
-            ExitCode::from(1)
-        }
+        print!("{}", desmontar_proto(proto));
     }
+    ExitCode::SUCCESS
 }
 
 fn cmd_explicar(args: &[String]) -> ExitCode {

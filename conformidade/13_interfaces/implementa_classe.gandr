@@ -1,0 +1,3 @@
+#nível poo
+classe Base { }
+classe X implementa Base { }

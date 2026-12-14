@@ -1,0 +1,9 @@
+erro[E2036]: `super` só existe nos métodos de uma classe que herda de outra
+ --> super_sem_pai.gandr:3:26
+  |
+3 |     construtor() { super.construtor() }
+  |                          ^^^^^^^^^^ sem classe mãe aqui
+  |
+  = explicação: `super.metodo()` chama a versão da classe mãe
+  = saiba mais: gandr explicar E2036
+

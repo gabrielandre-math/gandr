@@ -72,7 +72,7 @@ fn milhares(n: i64) -> String {
     let s = n.unsigned_abs().to_string();
     let mut r = String::new();
     for (i, c) in s.chars().enumerate() {
-        if i > 0 && (s.len() - i) % 3 == 0 {
+        if i > 0 && (s.len() - i).is_multiple_of(3) {
             r.push('.');
         }
         r.push(c);
@@ -474,6 +474,20 @@ pub(crate) fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
                 .filter(|(k, _)| !Chave::de(k).is_some_and(|c| y.contem(&c)))
                 .map(|(k, _)| k.clone())
                 .collect();
+            novo_conjunto(itens)
+        },
+        (Conjunto, "diferençaSimétrica") => |_, a| {
+            let (x, y) = (conjunto_arg(a, 0)?, conjunto_arg(a, 1)?);
+            let (x, y) = (x.borrow(), y.borrow());
+            let so_em = |a: &Dic, b: &Dic| -> Vec<Valor> {
+                a.entradas
+                    .iter()
+                    .filter(|(k, _)| !Chave::de(k).is_some_and(|c| b.contem(&c)))
+                    .map(|(k, _)| k.clone())
+                    .collect()
+            };
+            let mut itens = so_em(&x, &y);
+            itens.extend(so_em(&y, &x));
             novo_conjunto(itens)
         },
         (Conjunto, "éSubconjunto") => |_, a| {

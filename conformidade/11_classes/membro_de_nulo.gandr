@@ -1,0 +1,7 @@
+#nível poo
+classe Nó {
+    valor: inteiro = 0
+    próximo: Nó? = nulo
+}
+var n = novo Nó()
+escreva(n.próximo!.valor)

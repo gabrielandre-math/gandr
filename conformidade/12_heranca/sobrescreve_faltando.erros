@@ -1,0 +1,10 @@
+erro[E2034]: `falar` redefine o método de `Animal` e precisa de `@sobrescreve`
+ --> sobrescreve_faltando.gandr:6:5
+  |
+6 |     falar(): texto { retorna "au" }
+  |     ^^^^^ redefinição sem @sobrescreve
+  |
+  = explicação: a marca deixa claro que a redefinição é proposital e protege contra erros de digitação
+  = sugestão: escreva `@sobrescreve` na linha de cima
+  = saiba mais: gandr explicar E2034
+

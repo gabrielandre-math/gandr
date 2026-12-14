@@ -1,0 +1,9 @@
+erro[E1010]: uma classe herda de uma só classe
+ --> heranca_multipla_proibida.gandr:4:24
+  |
+4 | classe C herda A herda B { }
+  |                        ^ segunda classe mãe
+  |
+  = explicação: o Gandr tem herança simples; para reunir comportamentos use interfaces (`implementa`) ou mesclas (`mescla`)
+  = saiba mais: gandr explicar E1010
+

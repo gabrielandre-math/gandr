@@ -1,0 +1,9 @@
+erro[E2032]: `implementa` recebe interfaces, mas `Base` é classe
+ --> implementa_classe.gandr:3:21
+  |
+3 | classe X implementa Base { }
+  |                     ^^^^ não é interface
+  |
+  = sugestão: use `herda Base`
+  = saiba mais: gandr explicar E2032
+

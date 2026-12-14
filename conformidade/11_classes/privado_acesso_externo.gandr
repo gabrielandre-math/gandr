@@ -1,0 +1,6 @@
+#nível poo
+classe Senha {
+    privado valor: texto = "1234"
+}
+var s = novo Senha()
+escreva(s.valor)

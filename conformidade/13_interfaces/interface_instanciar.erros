@@ -1,0 +1,9 @@
+erro[E2035]: `Tocável` é uma interface e não cria objetos
+ --> interface_instanciar.gandr:3:14
+  |
+3 | var t = novo Tocável()
+  |              ^^^^^^^ criação inválida
+  |
+  = sugestão: crie um objeto de uma classe que `implementa Tocável`
+  = saiba mais: gandr explicar E2035
+

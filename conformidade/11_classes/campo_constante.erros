@@ -1,0 +1,12 @@
+erro[E2008]: o campo `código` é constante
+  --> campo_constante.gandr:10:3
+   |
+ 3 |     const código: texto
+   |           ------ declarado com `constante`
+...
+10 | p.código = "B2"
+   |   ^^^^^^ não pode mudar
+   |
+   = explicação: campos constantes recebem valor só na declaração ou no construtor
+   = saiba mais: gandr explicar E2008
+

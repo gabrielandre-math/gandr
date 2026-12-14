@@ -1,0 +1,9 @@
+erro[E1010]: interface não tem campos de instância
+ --> interface_com_campo.gandr:3:5
+  |
+3 |     nome: texto
+  |     ^^^^ campo
+  |
+  = explicação: interfaces só declaram métodos; os campos ficam nas classes que as implementam
+  = saiba mais: gandr explicar E1010
+

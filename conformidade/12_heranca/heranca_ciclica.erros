@@ -1,0 +1,8 @@
+erro[E2032]: a classe `A` herda de si mesma (ciclo de herança)
+ --> heranca_ciclica.gandr:3:16
+  |
+3 | classe B herda A { }
+  |                ^ aqui o ciclo se fecha
+  |
+  = saiba mais: gandr explicar E2032
+

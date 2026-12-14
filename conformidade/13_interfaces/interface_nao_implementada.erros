@@ -1,0 +1,10 @@
+erro[E2033]: a classe `Crescente` não implementa: `nome` (de Comparador)
+ --> interface_nao_implementada.gandr:6:8
+  |
+6 | classe Crescente implementa Comparador {
+  |        ^^^^^^^^^ métodos sem implementação
+  |
+  = explicação: uma classe concreta precisa implementar os métodos abstratos herdados e os das interfaces
+  = sugestão: implemente os métodos, ou declare `classe abstrata Crescente`
+  = saiba mais: gandr explicar E2033
+

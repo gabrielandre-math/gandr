@@ -55,6 +55,8 @@ pub struct Compilador<'a> {
     devolver_ultima: bool,
     /// Declaração do `isto` de cada método sendo compilado.
     isto: Vec<Option<Id>>,
+    /// Posição local que guarda o objeto de cada `?.` aberto.
+    alvos: Vec<u16>,
 }
 
 /// Compila um programa. `devolver_ultima`: o REPL quer o valor da última
@@ -65,6 +67,7 @@ pub fn compilar(programa: &Programa, analise: &Analise, devolver_ultima: bool) -
         funcs: vec![EstadoFuncao::novo("principal")],
         devolver_ultima,
         isto: Vec::new(),
+        alvos: Vec::new(),
     };
     c.topo(&programa.instrucoes);
     let f = c.funcs.pop().unwrap();
@@ -1012,6 +1015,23 @@ impl<'a> Compilador<'a> {
             ExprK::CampoTupla(t, i) => {
                 self.expr(t);
                 self.emitir(Op::CampoTupla(*i as u32), span);
+            }
+            ExprK::Seguro { objeto, corpo } => {
+                self.expr(objeto);
+                let p = self.emitir(Op::PuloSeNaoNulo(0), span);
+                self.emitir(Op::Nulo, span);
+                let fim = self.emitir(Op::Pulo(0), span);
+                self.remendar(p);
+                let tmp = self.novo_slot("(?.)");
+                self.emitir(Op::GuardaLocal(tmp), span);
+                self.alvos.push(tmp);
+                self.expr(corpo);
+                self.alvos.pop();
+                self.remendar(fim);
+            }
+            ExprK::Alvo => {
+                let tmp = *self.alvos.last().expect("`?.` sem objeto");
+                self.emitir(Op::CarregaLocal(tmp), span);
             }
             ExprK::Desembrulhar(x) => {
                 self.expr(x);

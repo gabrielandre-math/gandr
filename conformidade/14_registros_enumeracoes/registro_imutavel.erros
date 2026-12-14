@@ -1,0 +1,9 @@
+erro[E2008]: os campos de um registro não mudam (`x`)
+ --> registro_imutavel.gandr:4:3
+  |
+4 | p.x = 5
+  |   ^ registro é imutável
+  |
+  = sugestão: crie uma cópia alterada: `p.com(x: novoValor)`
+  = saiba mais: gandr explicar E2008
+

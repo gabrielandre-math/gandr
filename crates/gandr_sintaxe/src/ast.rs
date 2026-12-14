@@ -573,6 +573,14 @@ pub enum ExprK {
     Indice(Box<Expr>, Box<Expr>),
     CampoTupla(Box<Expr>, usize),
     Desembrulhar(Box<Expr>),
+    /// `objeto?.resto`: se `objeto` for nulo, o resultado é nulo; senão `corpo` é
+    /// avaliado com `Alvo` valendo o objeto.
+    Seguro {
+        objeto: Box<Expr>,
+        corpo: Box<Expr>,
+    },
+    /// O objeto (já sem nulo) dentro do `corpo` de um `Seguro`.
+    Alvo,
     Lambda(Rc<Funcao>),
     TipoDe(Box<Expr>),
     Intervalo {

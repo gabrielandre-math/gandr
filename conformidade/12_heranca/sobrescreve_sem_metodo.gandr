@@ -1,0 +1,8 @@
+#nível poo
+classe Animal {
+    falar(): texto { retorna "..." }
+}
+classe Cão herda Animal {
+    @sobrescreve
+    fala(): texto { retorna "au" }
+}

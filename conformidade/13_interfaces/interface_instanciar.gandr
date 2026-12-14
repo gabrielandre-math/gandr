@@ -1,0 +1,4 @@
+#nível poo
+interface Tocável { tocar() }
+var t = novo Tocável()
+escreva(t)

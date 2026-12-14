@@ -1676,7 +1676,26 @@ impl<'a> Parser<'a> {
 
     fn posfixa(&mut self) -> R<Expr> {
         let mut e = self.primaria()?;
+        // objeto de um `?.` ainda aberto: o resto da cadeia vira o corpo
+        let mut seguro: Option<Expr> = None;
         loop {
+            if self.eh(&Tk::Interrogacao) && matches!(self.olhar_adiante(1), Tk::Ponto) {
+                self.avancar();
+                if let Some(obj) = seguro.take() {
+                    let span = obj.span.juntar(e.span);
+                    e = self.expr(
+                        ExprK::Seguro {
+                            objeto: Box::new(obj),
+                            corpo: Box::new(e),
+                        },
+                        span,
+                    );
+                }
+                let s = e.span;
+                seguro = Some(e);
+                e = self.expr(ExprK::Alvo, s);
+                continue;
+            }
             match self.olhar().clone() {
                 Tk::AbreParen => {
                     let args = self.argumentos()?;
@@ -1748,6 +1767,16 @@ impl<'a> Parser<'a> {
                 }
                 _ => break,
             }
+        }
+        if let Some(obj) = seguro {
+            let span = obj.span.juntar(e.span);
+            e = self.expr(
+                ExprK::Seguro {
+                    objeto: Box::new(obj),
+                    corpo: Box::new(e),
+                },
+                span,
+            );
         }
         Ok(e)
     }

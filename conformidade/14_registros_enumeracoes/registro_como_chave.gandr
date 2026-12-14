@@ -1,0 +1,7 @@
+#nível poo
+registro Casa { linha: inteiro, coluna: inteiro }
+var tabuleiro: dicionário<Casa, texto> = {}
+tabuleiro[Casa(linha: 0, coluna: 0)] = "torre"
+tabuleiro[Casa(linha: 0, coluna: 1)] = "cavalo"
+escreva(tabuleiro[Casa(linha: 0, coluna: 1)])
+escreva(tabuleiro.tamanho())

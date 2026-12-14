@@ -1,0 +1,6 @@
+#nível poo
+classe Conta {
+    saldo: real = 0
+}
+var c = novo Conta()
+c.sado = 10

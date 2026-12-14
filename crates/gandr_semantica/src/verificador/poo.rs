@@ -1045,6 +1045,13 @@ impl<'c> Verificador<'c> {
         if !self.garantir(c, por_indice, t.span()) {
             return None;
         }
+        if self.ctx.classes[c as usize].tipo == TipoClasse::Mescla {
+            return Some(RefClasse {
+                id: c,
+                nome: self.ctx.classes[c as usize].nome.as_str().into(),
+                args: Vec::new(),
+            });
+        }
         match self.tipo_de_ast(t) {
             Tipo::Objeto(r) => Some(r),
             _ => None,
@@ -1120,6 +1127,9 @@ impl<'c> Verificador<'c> {
                     info.definir = pai.definir.iter().map(|x| metodo_subst(x, &m)).collect();
                     info.construtor = pai.construtor.as_ref().map(|x| metodo_subst(x, &m));
                     info.eh_erro = pai.eh_erro;
+                    // membros estáticos herdados (continuam pertencendo à mãe)
+                    info.estaticos = pai.estaticos.clone();
+                    info.metodos_estaticos = pai.metodos_estaticos.clone();
                     info.pai = Some(r);
                 }
             }
@@ -1706,12 +1716,18 @@ impl<'c> Verificador<'c> {
             }
             TipoMetodo::Normal | TipoMetodo::Operador => {
                 if mb.estatico {
-                    if info.metodos_estaticos.iter().any(|x| x.nome == nome) {
+                    if info
+                        .metodos_estaticos
+                        .iter()
+                        .any(|x| x.nome == nome && x.dona == idx)
+                    {
                         let d = Diagnostico::erro("E2102", format!("o método `{nome}` já foi declarado"))
                             .em(span, "de novo")
                             .explicando("o Gandr não tem sobrecarga de métodos: use outro nome ou parâmetros com valor padrão");
                         self.erro(d);
                     }
+                    // um estático com o mesmo nome esconde o da mãe
+                    info.metodos_estaticos.retain(|x| x.nome != nome);
                     info.metodos_estaticos.push(im);
                     return;
                 }

@@ -1,0 +1,10 @@
+erro[E2031]: `validar` é privado em `Calculadora`
+  --> privado_metodo.gandr:14:3
+   |
+14 | c.validar(3)
+   |   ^^^^^^^ membro privado
+   |
+   = explicação: só os métodos de `Calculadora` podem usá-lo
+   = sugestão: use um método público da classe, ou um `obter`
+   = saiba mais: gandr explicar E2031
+

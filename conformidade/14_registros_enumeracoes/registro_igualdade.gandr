@@ -1,0 +1,8 @@
+#nível poo
+registro Data { dia: inteiro, mês: inteiro, ano: inteiro }
+var a = Data(dia: 1, mês: 1, ano: 2026)
+var b = Data(dia: 1, mês: 1, ano: 2026)
+var c = Data(dia: 2, mês: 1, ano: 2026)
+escreva(a == b)
+escreva(a == c)
+escreva(a != c)

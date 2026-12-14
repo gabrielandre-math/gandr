@@ -1,0 +1,8 @@
+#nível poo
+interface Comparador {
+    comparar(a: inteiro, b: inteiro): inteiro
+    nome(): texto
+}
+classe Crescente implementa Comparador {
+    comparar(a: inteiro, b: inteiro): inteiro { retorna a - b }
+}

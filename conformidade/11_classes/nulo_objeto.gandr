@@ -1,0 +1,14 @@
+#nível poo
+classe Nó {
+    valor: inteiro
+    próximo: Nó? = nulo
+    construtor(v: inteiro) { isto.valor = v }
+}
+var a = novo Nó(1)
+a.próximo = novo Nó(2)
+a.próximo!.próximo = novo Nó(3)
+var atual: Nó? = a
+enquanto atual != nulo {
+    escreva(atual.valor)
+    atual = atual.próximo
+}

@@ -1,0 +1,14 @@
+#nível poo
+classe Animal { }
+classe Cão herda Animal {
+    buscar(): texto { retorna "buscou a bolinha" }
+}
+classe Gato herda Animal { }
+função brincar(a: Animal): texto {
+    se a é Cão {
+        retorna a.buscar()
+    }
+    retorna "ignorou"
+}
+escreva(brincar(novo Cão()))
+escreva(brincar(novo Gato()))

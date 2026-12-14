@@ -210,26 +210,6 @@ pub fn mais_parecido<'a>(
     melhor.map(|(c, _)| c)
 }
 
-#[cfg(test)]
-mod testes {
-    use super::*;
-
-    #[test]
-    fn distancia_basica() {
-        assert_eq!(distancia_edicao("soma", "some"), 1);
-        assert_eq!(distancia_edicao("", "abc"), 3);
-        assert_eq!(distancia_edicao("média", "media"), 1);
-    }
-
-    #[test]
-    fn sugere_nome_com_acento() {
-        let nomes = ["média", "total", "contador"];
-        assert_eq!(mais_parecido("media", nomes), Some("média"));
-        assert_eq!(mais_parecido("contdor", nomes), Some("contador"));
-        assert_eq!(mais_parecido("xyz", nomes), None);
-    }
-}
-
 /// Classes de erro embutidas, na ordem em que viram globais (a mesma no
 /// verificador e na máquina virtual). Cada uma traz o nome da classe mãe.
 pub const CLASSES_ERRO: &[(&str, &str)] = &[
@@ -264,3 +244,23 @@ pub const CAMPOS_REFLEXAO: &[&str] = &[
     "decoradores",
     "decoradoresDe",
 ];
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn distancia_basica() {
+        assert_eq!(distancia_edicao("soma", "some"), 1);
+        assert_eq!(distancia_edicao("", "abc"), 3);
+        assert_eq!(distancia_edicao("média", "media"), 1);
+    }
+
+    #[test]
+    fn sugere_nome_com_acento() {
+        let nomes = ["média", "total", "contador"];
+        assert_eq!(mais_parecido("media", nomes), Some("média"));
+        assert_eq!(mais_parecido("contdor", nomes), Some("contador"));
+        assert_eq!(mais_parecido("xyz", nomes), None);
+    }
+}

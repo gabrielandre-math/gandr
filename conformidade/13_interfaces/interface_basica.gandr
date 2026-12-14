@@ -1,0 +1,12 @@
+#nível poo
+interface Desenhável {
+    desenhar(): texto
+}
+classe Quadrado implementa Desenhável {
+    desenhar(): texto { retorna "[]" }
+}
+classe Triângulo implementa Desenhável {
+    desenhar(): texto { retorna "/\\" }
+}
+var figuras: Desenhável[] = [novo Quadrado(), novo Triângulo()]
+para f em figuras { escreva(f.desenhar()) }
