@@ -2,7 +2,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/logo-escuro.png">
-    <img src="assets/logo-claro.png" alt="Gandr" height="110">
+    <img src="assets/logo-claro.png" alt="Gandr" height="84">
   </picture>
 </p>
 
@@ -360,7 +360,7 @@ O Gandr é uma implementação nova, em Rust, com outra arquitetura: verificaç�
 
 A definir. Até a licença ser escolhida, todos os direitos são reservados ao autor.
 
-A logo foi desenhada para o projeto e é gerada por [`assets/fonte/gerar_logo.py`](assets/fonte/gerar_logo.py). O nome usa a fonte Inter, distribuída sob a SIL Open Font License.
+A logo foi desenhada para o projeto e é gerada por [`assets/fonte/gerar_logo.py`](assets/fonte/gerar_logo.py). O nome usa a fonte Onest, distribuída sob a SIL Open Font License.
 
 ---
 
