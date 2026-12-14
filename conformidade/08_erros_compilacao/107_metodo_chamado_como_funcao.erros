@@ -1,0 +1,10 @@
+erro[E2101]: `média` não foi definido
+ --> 107_metodo_chamado_como_funcao.gandr:2:9
+  |
+2 | escreva(média(notas))
+  |         ^^^^^ nome desconhecido
+  |
+  = explicação: `média` existe, mas é um método de vetor: ele vem depois do valor e de um ponto
+  = sugestão: escreva o valor antes do ponto, por exemplo `notas.média()`
+  = saiba mais: gandr explicar E2101
+

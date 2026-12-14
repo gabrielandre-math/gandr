@@ -1,0 +1,19 @@
+// Algoritmos 2: vetores, funções e situação de cada aluno.
+#nível algoritmos2
+
+função situacao(media: real): texto {
+    se media >= 7.0 { retorna "aprovado" }
+    senão se media >= 5.0 { retorna "recuperação" }
+    retorna "reprovado"
+}
+
+var alunos = ["Ana", "Bruno", "Carla", "Diego"]
+var notas = [[8.5, 7.0, 9.0], [5.0, 6.5, 4.0], [3.0, 4.5, 5.0], [10.0, 9.5, 9.0]]
+
+para i de 0 até tamanho(alunos) - 1 {
+    var m = notas[i].média()
+    escreva("${alunos[i]}: média ${formatar(m, casas: 1)}, ${situacao(m)}")
+}
+
+var medias = mapear(notas, n => n.média())
+escreva("Maior média da turma: ${formatar(máximo(medias), casas: 1)}")

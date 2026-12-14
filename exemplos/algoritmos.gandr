@@ -1,0 +1,38 @@
+// Três clássicos de Algoritmos e Estruturas de Dados.
+
+função ordenarPorInsercao(v: inteiro[]) {
+    para i de 1 até tamanho(v) - 1 {
+        var chave = v[i]
+        var j = i - 1
+        enquanto j >= 0 e v[j] > chave {
+            v[j + 1] = v[j]
+            j -= 1
+        }
+        v[j + 1] = chave
+    }
+}
+
+função buscaBinaria(v: inteiro[], alvo: inteiro): inteiro {
+    var inicio = 0
+    var fim = tamanho(v) - 1
+    enquanto inicio <= fim {
+        var meio = (inicio + fim) \ 2
+        se v[meio] == alvo { retorna meio }
+        senão se v[meio] < alvo { inicio = meio + 1 }
+        senão { fim = meio - 1 }
+    }
+    retorna -1
+}
+
+função mdc(a: inteiro, b: inteiro): inteiro {
+    enquanto b != 0 {
+        a, b = b, a % b
+    }
+    retorna a
+}
+
+var dados = [42, 7, 19, 3, 88, 25, 61]
+ordenarPorInsercao(dados)
+escreva("Ordenado:", dados)
+escreva("Posição do 25:", buscaBinaria(dados, 25))
+escreva("mdc(84, 36) =", mdc(84, 36))
