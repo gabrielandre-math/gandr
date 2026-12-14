@@ -25,6 +25,10 @@ version = "0.1.0"
 [[package]]
 name = "gandr_semantica"
 version = "0.1.0"
+dependencies = [
+ "gandr_diagnosticos",
+ "gandr_sintaxe",
+]
 
 [[package]]
 name = "gandr_sintaxe"

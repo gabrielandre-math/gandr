@@ -128,6 +128,15 @@ catalogo! {
     "E2020", "não dá para alterar este nome",
     "Constantes (const, fixo) e a variável de controle de um `para` não podem receber outro valor. No `para`, quem muda a variável é o próprio laço.\n\nErrado:\n    para i de 1 até 10 { i = i + 1 }\n\nCerto: use `passo` para pular valores:\n    para i de 1 até 10 passo 2 { ... }";
 
+    "E2021", "variável sem tipo nem valor",
+    "Uma variável declarada sem valor inicial precisa dizer o tipo, para que o Gandr saiba o que ela guarda e com que valor começa (0, 0.0, \"\", falso, [] ou nulo).\n\nErrado:\n    var total\n\nCerto:\n    var total: inteiro\n    var total = 0";
+
+    "E2023", "chamada recursiva sem tipo de retorno",
+    "A função chama a si mesma, mas o Gandr ainda não sabe que tipo ela devolve. Escreva o tipo de retorno na declaração.\n\nCerto:\n    função fatorial(n: inteiro): inteiro {\n        se n <= 1 { retorna 1 }\n        retorna n * fatorial(n - 1)\n    }";
+
+    "E2024", "valor de caso precisa ser constante",
+    "Cada `caso` de um `escolha` compara com um valor fixo: um número, um texto, um caractere, um lógico ou um intervalo de números como 1..=5. Para condições mais gerais, use `se`/`senão se`.\n\nErrado:\n    escolha nota {\n        caso media: escreva(\"na média\")\n    }\n\nCerto:\n    se nota == media { escreva(\"na média\") }";
+
     "E2022", "função não devolve valor",
     "A função tem retorno `vazio`, então o resultado dela não pode ser usado como valor.\n\nErrado:\n    var x = escreva(\"oi\")";
 
