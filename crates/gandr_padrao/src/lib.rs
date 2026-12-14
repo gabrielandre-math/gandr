@@ -795,6 +795,29 @@ fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             let s = somar_valores(&v)?.como_real().unwrap_or(0.0);
             Ok(Valor::Real(s / v.len() as f64))
         },
+        (Vetor, "enumerar") => |_, a| {
+            let v = vetor(a, 0)?;
+            let r = v.borrow().iter().enumerate().map(|(i, x)| Valor::tupla(vec![Valor::Inteiro(i as i64), x.clone()])).collect();
+            Ok(Valor::vetor(r))
+        },
+        (Vetor, "algum") => |vm, a| {
+            let v = vetor(a, 0)?.borrow().clone();
+            for x in &v {
+                if chamar_bool(vm, &a[1], x)? {
+                    return Ok(Valor::Logico(true));
+                }
+            }
+            Ok(Valor::Logico(false))
+        },
+        (Vetor, "todos") => |vm, a| {
+            let v = vetor(a, 0)?.borrow().clone();
+            for x in &v {
+                if !chamar_bool(vm, &a[1], x)? {
+                    return Ok(Valor::Logico(false));
+                }
+            }
+            Ok(Valor::Logico(true))
+        },
         // dicionário
         (Dicionario, "tamanho") => |_, a| Ok(Valor::Inteiro(dic(a, 0)?.borrow().len() as i64)),
         (Dicionario, "vazio") => |_, a| Ok(Valor::Logico(dic(a, 0)?.borrow().is_empty())),

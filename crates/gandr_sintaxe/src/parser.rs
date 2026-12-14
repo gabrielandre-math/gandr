@@ -631,6 +631,40 @@ impl<'a> Parser<'a> {
         Ok(Instr { tipo: InstrK::Se { cond, entao, senao }, span: self.desde(inicio) })
     }
 
+    /// `se cond { a } senão { b }` usado como valor: vira o mesmo nó do operador ternário.
+    fn se_expressao(&mut self) -> R<Expr> {
+        let inicio = self.avancar().span;
+        let cond = self.condicao()?;
+        let a = self.bloco_valor()?;
+        let salvo = self.pos;
+        self.pular_quebras();
+        if !self.eh(&Tk::Senao) {
+            self.pos = salvo;
+            let s = self.desde(inicio);
+            self.diags.push(
+                Diagnostico::erro("E1001", "`se` usado como valor precisa de `senão`")
+                    .em(s, "sem `senão`, qual seria o valor quando a condição for falsa?")
+                    .sugerindo("acrescente `senão { outro_valor }`"),
+            );
+            return Err(());
+        }
+        self.avancar();
+        let b = if self.eh(&Tk::Se) { self.se_expressao()? } else { self.bloco_valor()? };
+        let span = self.desde(inicio);
+        Ok(self.expr(ExprK::Ternario(Box::new(cond), Box::new(a), Box::new(b)), span))
+    }
+
+    fn bloco_valor(&mut self) -> R<Expr> {
+        let abre = self.esperar(Tk::AbreChave, "`{` com o valor")?;
+        let salvo = self.ignora_nl;
+        self.ignora_nl += 1;
+        let e = self.expressao();
+        self.ignora_nl = salvo;
+        let e = e?;
+        self.esperar_fecha(Tk::FechaChave, abre)?;
+        Ok(e)
+    }
+
     fn corpo_laco(&mut self) -> R<Bloco> {
         self.em_laco += 1;
         let b = self.bloco();
@@ -972,7 +1006,13 @@ impl<'a> Parser<'a> {
                     }
                 }
                 self.esperar_fecha(Tk::FechaParen, abre)?;
-                TipoAst::Tupla(v, self.desde(inicio))
+                if self.veio(&Tk::SetaDupla) {
+                    // (inteiro, inteiro) => inteiro: tipo de função na forma de seta
+                    let ret = self.tipo()?;
+                    TipoAst::Funcao(v, Box::new(ret), self.desde(inicio))
+                } else {
+                    TipoAst::Tupla(v, self.desde(inicio))
+                }
             }
             Tk::Funcao => {
                 self.avancar();
@@ -1441,14 +1481,7 @@ impl<'a> Parser<'a> {
                 let s = f.span;
                 return Ok(self.expr(ExprK::Lambda(Rc::new(f)), s));
             }
-            Tk::Se => {
-                self.diags.push(
-                    Diagnostico::erro("E1008", "`se` como expressão ainda não está implementado")
-                        .em(span, "chega na fase 2")
-                        .sugerindo("use o operador ternário: condição ? valor_se_verdadeiro : valor_se_falso"),
-                );
-                return Err(());
-            }
+            Tk::Se => return self.se_expressao(),
             Tk::Reservada(p) => {
                 self.diags.push(
                     Diagnostico::erro("E1008", format!("`{p}` ainda não está implementado"))

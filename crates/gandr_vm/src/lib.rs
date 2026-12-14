@@ -68,6 +68,8 @@ pub type FnNativa = fn(&mut Vm, &[Valor]) -> Resultado<Valor>;
 pub trait Ambiente {
     fn escrever(&mut self, texto: &str);
     fn ler_linha(&mut self) -> Option<String>;
+    /// Garante que tudo o que foi escrito apareceu (antes de mostrar um erro, por exemplo).
+    fn descarregar(&mut self) {}
 }
 
 /// Terminal de verdade.
@@ -84,9 +86,10 @@ impl Default for Terminal {
 impl Ambiente for Terminal {
     fn escrever(&mut self, texto: &str) {
         let _ = self.saida.write_all(texto.as_bytes());
-        if texto.contains('\n') && texto.len() < 64 {
-            // saída interativa aparece logo; laços grandes continuam rápidos
-        }
+    }
+
+    fn descarregar(&mut self) {
+        let _ = self.saida.flush();
     }
 
     fn ler_linha(&mut self) -> Option<String> {

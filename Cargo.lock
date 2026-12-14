@@ -12,6 +12,15 @@ dependencies = [
 [[package]]
 name = "gandr_cli"
 version = "0.1.0"
+dependencies = [
+ "gandr_bytecode",
+ "gandr_compilador",
+ "gandr_diagnosticos",
+ "gandr_padrao",
+ "gandr_semantica",
+ "gandr_sintaxe",
+ "gandr_vm",
+]
 
 [[package]]
 name = "gandr_compilador"
