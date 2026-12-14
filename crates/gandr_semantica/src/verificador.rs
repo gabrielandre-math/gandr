@@ -2110,7 +2110,34 @@ impl<'c> Verificador<'c> {
         let mut d = Diagnostico::erro("E2101", format!("`{nome}` não foi definido"))
             .em(span, "nome desconhecido");
         let visiveis = self.nomes_visiveis();
-        if let Some(s) = mais_parecido(nome, visiveis.iter().map(String::as_str)) {
+        let alvo = sem_acentos(nome);
+        let mut donos: Vec<&str> = Vec::new();
+        for m in METODOS.iter().filter(|m| sem_acentos(m.nome) == alvo) {
+            if !donos.contains(&m.receptor.nome()) {
+                donos.push(m.receptor.nome());
+            }
+        }
+        if !atribuicao && !donos.is_empty() {
+            let metodo = METODOS
+                .iter()
+                .find(|m| sem_acentos(m.nome) == alvo)
+                .map(|m| m.nome)
+                .unwrap_or(nome);
+            let quem = match donos.as_slice() {
+                [um] => format!("de {um}"),
+                [inicio @ .., ultimo] => format!("de {} e {ultimo}", inicio.join(", ")),
+                [] => unreachable!(),
+            };
+            d = d
+                .explicando(format!("`{metodo}` existe, mas é um método {quem}: ele vem depois do valor e de um ponto"))
+                .sugerindo(format!("escreva o valor antes do ponto, por exemplo `{}.{metodo}()`", match donos[0] {
+                    "vetor" => "notas",
+                    "texto" => "nome",
+                    "dicionário" => "agenda",
+                    "caractere" => "letra",
+                    _ => "x",
+                }));
+        } else if let Some(s) = mais_parecido(nome, visiveis.iter().map(String::as_str)) {
             d = d.sugerindo(format!("você quis dizer `{s}`?"));
         } else if atribuicao {
             d = d.sugerindo(format!("para criar a variável, escreva `var {nome} = ...`"));
