@@ -1,0 +1,240 @@
+//! Assinaturas da biblioteca padrão da fase 1.
+//!
+//! As assinaturas são escritas na própria sintaxe do Gandr e lidas pelo parser
+//! da linguagem, então o que está aqui é exatamente o que o aluno escreveria.
+//! As letras maiúsculas sozinhas (T, U, K, V) são tipos genéricos. Um parâmetro
+//! com `= nulo` é opcional. A implementação de cada função fica no crate
+//! `gandr_padrao`; um teste garante que nenhuma assinatura ficou sem
+//! implementação.
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Receptor {
+    Texto,
+    Caractere,
+    Inteiro,
+    Real,
+    Vetor,
+    Dicionario,
+    Tupla,
+    Intervalo,
+}
+
+impl Receptor {
+    pub fn nome(self) -> &'static str {
+        match self {
+            Receptor::Texto => "texto",
+            Receptor::Caractere => "caractere",
+            Receptor::Inteiro => "inteiro",
+            Receptor::Real => "real",
+            Receptor::Vetor => "vetor",
+            Receptor::Dicionario => "dicionário",
+            Receptor::Tupla => "tupla",
+            Receptor::Intervalo => "intervalo",
+        }
+    }
+}
+
+pub struct DefNativa {
+    /// Nome canônico, com acentos. Funções de um espaço de nomes usam ponto: `leia.inteiro`.
+    pub nome: &'static str,
+    /// `(parâmetros): retorno` para funções, ou `: tipo` para constantes.
+    pub assinatura: &'static str,
+    /// Posição do parâmetro que recebe vários argumentos, se houver.
+    pub variadico: Option<usize>,
+    pub descricao: &'static str,
+}
+
+pub struct DefMetodo {
+    pub receptor: Receptor,
+    pub nome: &'static str,
+    pub assinatura: &'static str,
+    pub variadico: Option<usize>,
+    pub descricao: &'static str,
+}
+
+macro_rules! nativas {
+    ($( $nome:literal $(, variadico $v:literal)? => $assin:literal, $desc:literal; )*) => {
+        pub static NATIVAS: &[DefNativa] = &[
+            $( DefNativa { nome: $nome, assinatura: $assin, variadico: nativas!(@v $($v)?), descricao: $desc }, )*
+        ];
+    };
+    (@v) => { None };
+    (@v $v:literal) => { Some($v) };
+}
+
+macro_rules! metodos {
+    ($( $rec:ident . $nome:literal $(, variadico $v:literal)? => $assin:literal, $desc:literal; )*) => {
+        pub static METODOS: &[DefMetodo] = &[
+            $( DefMetodo { receptor: Receptor::$rec, nome: $nome, assinatura: $assin, variadico: nativas!(@v $($v)?), descricao: $desc }, )*
+        ];
+    };
+}
+
+/// Espaços de nomes embutidos (`leia.inteiro`, `inteiro.máximo`...).
+pub static ESPACOS: &[&str] = &["leia", "inteiro", "real", "aleatório", "texto"];
+
+nativas! {
+    "escreva", variadico 0 => "(valores: qualquer, separador: texto = nulo, fim: texto = nulo): vazio",
+        "Mostra os valores separados por espaço e quebra a linha. `fim:` troca a quebra de linha e `separador:` troca o espaço.";
+    "leia" => "(mensagem: texto = nulo): texto",
+        "Lê uma linha digitada. Se receber uma mensagem, mostra antes de ler.";
+    "leia.inteiro" => "(mensagem: texto = nulo): inteiro",
+        "Lê um inteiro. Se a pessoa digitar outra coisa, explica e pergunta de novo.";
+    "leia.real" => "(mensagem: texto = nulo): real",
+        "Lê um real (aceita vírgula ou ponto). Se a pessoa digitar outra coisa, explica e pergunta de novo.";
+    "leia.inteiros" => "(mensagem: texto = nulo): inteiro[]",
+        "Lê vários inteiros numa linha, separados por espaço.";
+    "leia.reais" => "(mensagem: texto = nulo): real[]",
+        "Lê vários reais numa linha, separados por espaço.";
+    "tamanho" => "(valor: qualquer): inteiro",
+        "Quantidade de elementos de um texto, vetor, dicionário, tupla ou intervalo.";
+    "texto" => "(valor: qualquer): texto",
+        "Representação em texto de qualquer valor, em português: verdadeiro, [1, 2], {\"a\": 1}.";
+    "inteiro" => "(valor: qualquer): inteiro",
+        "Converte para inteiro: de real, trunca; de texto, falha com E3003 se não for um número; de caractere, devolve o código Unicode.";
+    "inteiro.de" => "(valor: texto): inteiro?",
+        "Converte um texto em inteiro, ou devolve nulo se o texto não for um número.";
+    "inteiro.máximo" => ": inteiro", "Maior inteiro representável: 9223372036854775807.";
+    "inteiro.mínimo" => ": inteiro", "Menor inteiro representável: -9223372036854775808.";
+    "real" => "(valor: qualquer): real",
+        "Converte para real: de inteiro, sem perda até 2^53; de texto, aceita vírgula ou ponto.";
+    "real.de" => "(valor: texto): real?",
+        "Converte um texto em real, ou devolve nulo se o texto não for um número.";
+    "caractere" => "(código: inteiro): caractere",
+        "Caractere com o código Unicode dado: caractere(65) é `A`.";
+    "formatar" => "(valor: real, casas: inteiro = nulo, largura: inteiro = nulo): texto",
+        "Número em texto no formato brasileiro, com vírgula: formatar(3.14159, casas: 2) dá \"3,14\".";
+    "máximo", variadico 0 => "(valores: T): T",
+        "Maior entre os valores, ou maior elemento de um vetor.";
+    "mínimo", variadico 0 => "(valores: T): T",
+        "Menor entre os valores, ou menor elemento de um vetor.";
+    "somar" => "(valores: T[]): T", "Soma dos elementos de um vetor de números.";
+    "absoluto" => "(x: T): T", "Valor absoluto de um número.";
+    "arredondar" => "(x: real, casas: inteiro = nulo): real",
+        "Arredonda para o número de casas pedido (0 se omitido). Metade vai para longe do zero: 2.5 vira 3.";
+    "raiz" => "(x: real): real", "Raiz quadrada. Falha com E3003 para números negativos.";
+    "potência" => "(base: real, expoente: real): real", "base elevada ao expoente, como real.";
+    "vetor" => "(tamanho: inteiro, valor: T): T[]", "Vetor com `tamanho` cópias de `valor`: vetor(3, 0) dá [0, 0, 0].";
+    "intervalo" => "(início: inteiro, fim: inteiro): intervalo", "O mesmo que início..fim (sem incluir o fim).";
+    "ordenado" => "(valores: T[]): T[]", "Cópia ordenada do vetor, sem alterar o original.";
+    "mapear" => "(valores: T[], f: função(T): U): U[]", "Vetor com f aplicada a cada elemento.";
+    "filtrar" => "(valores: T[], f: função(T): lógico): T[]", "Elementos para os quais f devolve verdadeiro.";
+    "reduzir" => "(valores: T[], f: função(U, T): U, inicial: U): U",
+        "Combina os elementos da esquerda para a direita, começando por `inicial`.";
+    "algum" => "(valores: T[], f: função(T): lógico): lógico", "Verdadeiro se f vale para algum elemento.";
+    "todos" => "(valores: T[], f: função(T): lógico): lógico", "Verdadeiro se f vale para todos os elementos.";
+    "enumerar" => "(valores: T[]): (inteiro, T)[]", "Pares (posição, elemento).";
+    "zipar" => "(a: T[], b: U[]): (T, U)[]", "Pares formados pelos elementos de mesma posição.";
+    "clonar" => "(valor: T): T", "Cópia profunda: vetores e dicionários dentro dele também são copiados.";
+    "mesmo" => "(a: qualquer, b: qualquer): lógico", "Verdadeiro se a e b são o mesmo objeto na memória (não apenas iguais).";
+    "aleatório.inteiro" => "(mínimo: inteiro, máximo: inteiro): inteiro", "Inteiro sorteado entre mínimo e máximo, incluindo os dois.";
+    "aleatório.real" => "(): real", "Real sorteado entre 0 (incluído) e 1 (excluído).";
+    "aleatório.escolher" => "(valores: T[]): T", "Elemento sorteado do vetor.";
+    "aleatório.semente" => "(semente: inteiro): vazio",
+        "Fixa a semente do sorteio, para que o programa sorteie sempre a mesma sequência (útil na correção automática).";
+}
+
+metodos! {
+    Texto."tamanho" => "(): inteiro", "Quantidade de caracteres (acentos combinados contam junto com a letra).";
+    Texto."vazio" => "(): lógico", "Verdadeiro se o texto não tem caracteres.";
+    Texto."maiúsculo" => "(): texto", "O texto em letras maiúsculas.";
+    Texto."minúsculo" => "(): texto", "O texto em letras minúsculas.";
+    Texto."aparar" => "(): texto", "O texto sem espaços no começo e no fim.";
+    Texto."dividir" => "(separador: texto = nulo): texto[]", "Partes do texto. Sem separador, divide nos espaços.";
+    Texto."inclui" => "(parte: texto): lógico", "Verdadeiro se o texto contém a parte.";
+    Texto."contém" => "(parte: texto): lógico", "Verdadeiro se o texto contém a parte.";
+    Texto."começaCom" => "(prefixo: texto): lógico", "Verdadeiro se o texto começa com o prefixo.";
+    Texto."terminaCom" => "(sufixo: texto): lógico", "Verdadeiro se o texto termina com o sufixo.";
+    Texto."substituir" => "(antigo: texto, novo_texto: texto): texto", "Troca todas as ocorrências de `antigo` por `novo_texto`.";
+    Texto."fatiar" => "(início: inteiro, fim: inteiro = nulo): texto", "Pedaço do texto do início até antes do fim. Posições negativas contam do fim.";
+    Texto."caracteres" => "(): caractere[]", "Vetor com os caracteres do texto.";
+    Texto."repetir" => "(vezes: inteiro): texto", "O texto repetido.";
+    Texto."inverter" => "(): texto", "O texto de trás para frente.";
+    Texto."encontrar" => "(parte: texto): inteiro?", "Posição da primeira ocorrência, ou nulo.";
+    Texto."contar" => "(parte: texto): inteiro", "Quantas vezes a parte aparece, sem sobreposição.";
+    Texto."linhas" => "(): texto[]", "Vetor com as linhas do texto.";
+    Texto."éNúmero" => "(): lógico", "Verdadeiro se o texto é um número inteiro ou real.";
+    Texto."semAcentos" => "(): texto", "O texto com as letras acentuadas trocadas pelas sem acento.";
+
+    Caractere."éLetra" => "(): lógico", "Verdadeiro para letras, com ou sem acento.";
+    Caractere."éDígito" => "(): lógico", "Verdadeiro para 0 a 9.";
+    Caractere."éEspaço" => "(): lógico", "Verdadeiro para espaço, tabulação e quebra de linha.";
+    Caractere."maiúsculo" => "(): caractere", "A letra maiúscula correspondente.";
+    Caractere."minúsculo" => "(): caractere", "A letra minúscula correspondente.";
+    Caractere."código" => "(): inteiro", "Código Unicode do caractere.";
+
+    Inteiro."éPar" => "(): lógico", "Verdadeiro se o número é par.";
+    Inteiro."éÍmpar" => "(): lógico", "Verdadeiro se o número é ímpar.";
+    Inteiro."éPrimo" => "(): lógico", "Verdadeiro se o número é primo.";
+    Inteiro."absoluto" => "(): inteiro", "Valor absoluto.";
+    Inteiro."paraBinário" => "(): texto", "Representação em base 2.";
+    Inteiro."paraHexadecimal" => "(): texto", "Representação em base 16.";
+
+    Real."arredondar" => "(casas: inteiro = nulo): real", "Arredonda para o número de casas (0 se omitido).";
+    Real."arredondarParaBaixo" => "(): inteiro", "Maior inteiro menor ou igual ao número.";
+    Real."arredondarParaCima" => "(): inteiro", "Menor inteiro maior ou igual ao número.";
+    Real."truncar" => "(): inteiro", "Parte inteira, descartando a fração.";
+    Real."absoluto" => "(): real", "Valor absoluto.";
+    Real."formatar" => "(casas: inteiro = nulo): texto", "O número em texto com vírgula decimal.";
+
+    Vetor."tamanho" => "(): inteiro", "Quantidade de elementos.";
+    Vetor."vazio" => "(): lógico", "Verdadeiro se o vetor não tem elementos.";
+    Vetor."adicionar", variadico 0 => "(itens: T): vazio", "Acrescenta um ou mais elementos ao final.";
+    Vetor."inserir" => "(posição: inteiro, item: T): vazio", "Insere o elemento na posição, empurrando os seguintes.";
+    Vetor."remover" => "(posição: inteiro): T", "Tira o elemento da posição e o devolve.";
+    Vetor."removerÚltimo" => "(): T", "Tira o último elemento e o devolve.";
+    Vetor."removerPrimeiro" => "(): T", "Tira o primeiro elemento e o devolve.";
+    Vetor."inclui" => "(item: T): lógico", "Verdadeiro se o vetor tem o elemento.";
+    Vetor."contém" => "(item: T): lógico", "Verdadeiro se o vetor tem o elemento.";
+    Vetor."índice" => "(item: T): inteiro?", "Posição da primeira ocorrência, ou nulo.";
+    Vetor."contar" => "(item: T): inteiro", "Quantas vezes o elemento aparece.";
+    Vetor."inverter" => "(): T[]", "Cópia do vetor de trás para frente.";
+    Vetor."ordenar" => "(comparador: função(T, T): inteiro = nulo): vazio",
+        "Ordena o próprio vetor (merge sort, estável, O(n log n)). O comparador devolve negativo, zero ou positivo.";
+    Vetor."juntar" => "(separador: texto = nulo): texto", "Os elementos em texto, unidos pelo separador.";
+    Vetor."primeiro" => "(): T", "O primeiro elemento.";
+    Vetor."último" => "(): T", "O último elemento.";
+    Vetor."copiar" => "(): T[]", "Cópia rasa do vetor.";
+    Vetor."limpar" => "(): vazio", "Remove todos os elementos.";
+    Vetor."fatiar" => "(início: inteiro, fim: inteiro = nulo): T[]", "Pedaço do vetor do início até antes do fim.";
+    Vetor."mapear" => "(f: função(T): U): U[]", "Vetor com f aplicada a cada elemento.";
+    Vetor."filtrar" => "(f: função(T): lógico): T[]", "Elementos para os quais f devolve verdadeiro.";
+    Vetor."reduzir" => "(f: função(U, T): U, inicial: U): U", "Combina os elementos da esquerda para a direita.";
+    Vetor."somar" => "(): T", "Soma dos elementos.";
+    Vetor."máximo" => "(): T", "Maior elemento.";
+    Vetor."mínimo" => "(): T", "Menor elemento.";
+    Vetor."média" => "(): real", "Média aritmética dos elementos.";
+
+    Dicionario."tamanho" => "(): inteiro", "Quantidade de pares.";
+    Dicionario."vazio" => "(): lógico", "Verdadeiro se o dicionário não tem pares.";
+    Dicionario."chaves" => "(): K[]", "As chaves, na ordem em que foram inseridas.";
+    Dicionario."valores" => "(): V[]", "Os valores, na ordem em que foram inseridos.";
+    Dicionario."itens" => "(): (K, V)[]", "Os pares (chave, valor), na ordem em que foram inseridos.";
+    Dicionario."contém" => "(chave: K): lógico", "Verdadeiro se a chave existe.";
+    Dicionario."obter" => "(chave: K, se_ausente: V): V", "O valor da chave, ou `se_ausente` se ela não existir.";
+    Dicionario."remover" => "(chave: K): lógico", "Remove a chave e diz se ela existia.";
+    Dicionario."limpar" => "(): vazio", "Remove todos os pares.";
+
+    Tupla."tamanho" => "(): inteiro", "Quantidade de elementos.";
+
+    Intervalo."paraVetor" => "(): inteiro[]", "Vetor com os números do intervalo.";
+    Intervalo."tamanho" => "(): inteiro", "Quantidade de números do intervalo.";
+}
+
+/// Procura uma função nativa pelo nome, ignorando acentos.
+pub fn nativa_por_nome(nome: &str) -> Option<usize> {
+    let alvo = gandr_diagnosticos::sem_acentos(nome);
+    NATIVAS.iter().position(|n| gandr_diagnosticos::sem_acentos(n.nome) == alvo)
+}
+
+/// Procura um método de um receptor pelo nome, ignorando acentos.
+pub fn metodo_por_nome(receptor: Receptor, nome: &str) -> Option<usize> {
+    let alvo = gandr_diagnosticos::sem_acentos(nome);
+    METODOS
+        .iter()
+        .position(|m| m.receptor == receptor && gandr_diagnosticos::sem_acentos(m.nome) == alvo)
+}
+
+pub fn metodos_de(receptor: Receptor) -> impl Iterator<Item = &'static DefMetodo> {
+    METODOS.iter().filter(move |m| m.receptor == receptor)
+}

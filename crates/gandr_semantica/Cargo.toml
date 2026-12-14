@@ -1,8 +1,12 @@
 [package]
 name = "gandr_semantica"
+description = "Resolução de nomes, verificação de tipos, níveis por disciplina e dicas do Gandr"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
 repository.workspace = true
+rust-version.workspace = true
 
 [dependencies]
+gandr_diagnosticos = { path = "../gandr_diagnosticos" }
+gandr_sintaxe = { path = "../gandr_sintaxe" }

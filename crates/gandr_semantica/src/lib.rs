@@ -1,1 +1,10 @@
-pub fn _x(){}
+//! Análise semântica do Gandr: tipos, resolução de nomes, níveis por
+//! disciplina e a assinatura de toda a biblioteca padrão.
+
+pub mod nativas;
+pub mod tipos;
+pub mod verificador;
+
+pub use nativas::{metodo_por_nome, nativa_por_nome, Receptor, METODOS, NATIVAS};
+pub use tipos::Tipo;
+pub use verificador::{verificar, Analise, Assinatura, Contexto, FonteArg, ParamSig, Ref};
