@@ -250,9 +250,7 @@ fn tipo_fixo(t: &TipoAst) -> Tipo {
                     Box::new(tipo_fixo(&argumentos[0])),
                     Box::new(tipo_fixo(&argumentos[1])),
                 ),
-                None if nome == "conjunto" => {
-                    Tipo::Conjunto(Box::new(tipo_fixo(&argumentos[0])))
-                }
+                None if nome == "conjunto" => Tipo::Conjunto(Box::new(tipo_fixo(&argumentos[0]))),
                 None => panic!("tipo desconhecido na assinatura: {nome}"),
             }
         }
@@ -495,7 +493,10 @@ impl<'c> Verificador<'c> {
             }
             (Tipo::Objeto(x), Tipo::Objeto(y)) if x.id == y.id => {
                 x.args.len() == y.args.len()
-                    && x.args.iter().zip(y.args.iter()).all(|(a, b)| self.unificar(a, b))
+                    && x.args
+                        .iter()
+                        .zip(y.args.iter())
+                        .all(|(a, b)| self.unificar(a, b))
             }
             _ => a == b,
         }
@@ -888,10 +889,7 @@ impl<'c> Verificador<'c> {
                                 | "char"
                         ) {
                             d = d.explicando("os tipos do Gandr têm nomes em português: inteiro, real, texto, lógico, caractere");
-                        } else if matches!(
-                            base.as_str(),
-                            "longo" | "inteirogrande" | "decimal"
-                        ) {
+                        } else if matches!(base.as_str(), "longo" | "inteirogrande" | "decimal") {
                             d = d.explicando(format!("o tipo `{nome}` faz parte da especificação e chega numa fase seguinte"));
                         }
                         self.erro(d);
@@ -2831,6 +2829,11 @@ impl<'c> Verificador<'c> {
         let mut ligados = HashMap::new();
         let inst = self.instanciar_sig(&sig, &mut ligados);
         match nome {
+            "refletir" => {
+                self.exigir_nivel(Nivel::Poo, span, "`refletir`");
+                self.verificar_args(e, &inst, args, nome);
+                return self.ctx.tipo_objeto(poo::REFLEXAO);
+            }
             "máximo" | "mínimo" => {
                 if args.len() == 1 && args[0].nome.is_none() {
                     let t = self.valor(&args[0].valor, None);

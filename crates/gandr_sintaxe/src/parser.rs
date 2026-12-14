@@ -1700,7 +1700,8 @@ impl<'a> Parser<'a> {
                             continue;
                         }
                         ref tk if tk.eh_palavra_reservada() => {
-                            self.fonte[(t.span.inicio - self.base) as usize..(t.span.fim - self.base) as usize]
+                            self.fonte[(t.span.inicio - self.base) as usize
+                                ..(t.span.fim - self.base) as usize]
                                 .to_string()
                         }
                         _ => {
@@ -1921,7 +1922,10 @@ impl<'a> Parser<'a> {
             }
             Tk::Reservada(p) => {
                 let n = gandr_diagnosticos::sem_acentos(&p);
-                if matches!(n.as_str(), "classe" | "interface" | "registro" | "enumeracao") {
+                if matches!(
+                    n.as_str(),
+                    "classe" | "interface" | "registro" | "enumeracao"
+                ) {
                     self.diags.push(
                         Diagnostico::erro("E1003", format!("`{p}` não é um valor"))
                             .em(span, "aqui era esperado um valor")

@@ -87,7 +87,14 @@ pub static ESPACOS: &[&str] = &[
 ];
 
 /// Espaços que só existem depois de `importar` (os outros estão sempre disponíveis).
-pub static MODULOS_PADRAO: &[&str] = &["matemática", "tempo", "arquivos", "sistema", "formatos", "aleatório"];
+pub static MODULOS_PADRAO: &[&str] = &[
+    "matemática",
+    "tempo",
+    "arquivos",
+    "sistema",
+    "formatos",
+    "aleatório",
+];
 
 nativas! {
     "escreva", variadico 0 => "(valores: qualquer, separador: texto = nulo, fim: texto = nulo): vazio",
@@ -143,6 +150,7 @@ nativas! {
     "zipar" => "(a: T[], b: U[]): (T, U)[]", "Pares formados pelos elementos de mesma posição.";
     "clonar" => "(valor: T): T", "Cópia profunda: vetores e dicionários dentro dele também são copiados.";
     "mesmo" => "(a: qualquer, b: qualquer): lógico", "Verdadeiro se a e b são o mesmo objeto na memória (não apenas iguais).";
+    "refletir" => "(valor: qualquer): qualquer", "Descrição da classe de um objeto (ou da própria classe): nome, campos, métodos e decoradores, num registro Reflexão.";
     "aleatório.inteiro" => "(mínimo: inteiro, máximo: inteiro): inteiro", "Inteiro sorteado entre mínimo e máximo, incluindo os dois.";
     "aleatório.real" => "(): real", "Real sorteado entre 0 (incluído) e 1 (excluído).";
     "aleatório.escolher" => "(valores: T[]): T", "Elemento sorteado do vetor.";
@@ -230,6 +238,10 @@ metodos! {
     Caractere."minúsculo" => "(): caractere", "A letra minúscula correspondente.";
     Caractere."código" => "(): inteiro", "Código Unicode do caractere.";
 
+    Inteiro."comparar" => "(outro: inteiro): inteiro", "Negativo se for menor que o outro, zero se igual, positivo se maior.";
+    Real."comparar" => "(outro: real): inteiro", "Negativo se for menor que o outro, zero se igual, positivo se maior.";
+    Texto."comparar" => "(outro: texto): inteiro", "Ordem alfabética: negativo se vem antes do outro, zero se igual, positivo se vem depois.";
+    Caractere."comparar" => "(outro: caractere): inteiro", "Negativo se vem antes do outro, zero se igual, positivo se vem depois.";
     Inteiro."éPar" => "(): lógico", "Verdadeiro se o número é par.";
     Inteiro."éÍmpar" => "(): lógico", "Verdadeiro se o número é ímpar.";
     Inteiro."éPrimo" => "(): lógico", "Verdadeiro se o número é primo.";

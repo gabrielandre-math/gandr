@@ -12,10 +12,15 @@ use gandr_sintaxe::ast::*;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
+mod poo;
+use poo::Fin;
+
 struct Laco {
     rotulo: Option<String>,
     continuas: Vec<usize>,
     sustars: Vec<usize>,
+    /// Trechos protegidos (`tente`, `tendo`) já abertos quando o laço começou.
+    protecoes: usize,
 }
 
 struct EstadoFuncao {
@@ -24,6 +29,7 @@ struct EstadoFuncao {
     capturas: Vec<(Id, Captura)>,
     lacos: Vec<Laco>,
     pre_criadas: HashSet<Id>,
+    protecoes: Vec<Fin>,
 }
 
 impl EstadoFuncao {
@@ -37,6 +43,7 @@ impl EstadoFuncao {
             capturas: Vec::new(),
             lacos: Vec::new(),
             pre_criadas: HashSet::new(),
+            protecoes: Vec::new(),
         }
     }
 }
@@ -46,6 +53,8 @@ pub struct Compilador<'a> {
     funcs: Vec<EstadoFuncao>,
     /// No REPL, o valor da última expressão é devolvido para ser mostrado.
     devolver_ultima: bool,
+    /// Declaração do `isto` de cada método sendo compilado.
+    isto: Vec<Option<Id>>,
 }
 
 /// Compila um programa. `devolver_ultima`: o REPL quer o valor da última
@@ -55,6 +64,7 @@ pub fn compilar(programa: &Programa, analise: &Analise, devolver_ultima: bool) -
         a: analise,
         funcs: vec![EstadoFuncao::novo("principal")],
         devolver_ultima,
+        isto: Vec::new(),
     };
     c.topo(&programa.instrucoes);
     let f = c.funcs.pop().unwrap();
@@ -216,6 +226,7 @@ impl<'a> Compilador<'a> {
 
     fn topo(&mut self, instrs: &[Instr]) {
         self.preparar_bloco(instrs);
+        self.definir_classes(instrs);
         let n = instrs.len();
         for (i, ins) in instrs.iter().enumerate() {
             if self.devolver_ultima && i + 1 == n {
@@ -246,6 +257,10 @@ impl<'a> Compilador<'a> {
             }
         }
         for ins in instrs {
+            let ins = match &ins.tipo {
+                InstrK::Exportar(dentro) => dentro,
+                _ => ins,
+            };
             if let InstrK::Funcao(f) = &ins.tipo {
                 self.funcao(f);
                 let d = f.nome.as_ref().unwrap();
@@ -478,11 +493,20 @@ impl<'a> Compilador<'a> {
                 for c in casos {
                     let mut para_corpo = Vec::new();
                     for p in &c.padroes {
+                        if let Some(vi) = self.variante_do_padrao(p) {
+                            self.emitir(Op::CarregaLocal(t), c.span);
+                            self.emitir(Op::TestaVariante(vi as u16), c.span);
+                            para_corpo.push(self.emitir(Op::PuloSeVerdadeiro(0), c.span));
+                            continue;
+                        }
                         match p {
                             PadraoCaso::Valor(e) => {
                                 self.emitir(Op::CarregaLocal(t), e.span);
                                 self.expr(e);
                                 self.emitir(Op::Igual, e.span);
+                            }
+                            PadraoCaso::Variante { .. } => {
+                                self.emitir(Op::Falso, c.span);
                             }
                             PadraoCaso::Intervalo {
                                 inicio,
@@ -508,6 +532,13 @@ impl<'a> Compilador<'a> {
                     for p in para_corpo {
                         self.remendar(p);
                     }
+                    if let [PadraoCaso::Variante { ligacoes, .. }] = c.padroes.as_slice() {
+                        for (k, d) in ligacoes.iter().enumerate() {
+                            self.emitir(Op::CarregaLocal(t), d.span);
+                            self.emitir(Op::CampoObjeto(k as u16), d.span);
+                            self.declarar(d, true);
+                        }
+                    }
                     self.bloco(&c.corpo);
                     fins.push(self.emitir(Op::Pulo(0), c.span));
                     self.remendar(proximo);
@@ -519,17 +550,41 @@ impl<'a> Compilador<'a> {
                     self.remendar(f);
                 }
             }
-            InstrK::Retorna(v) => match v {
-                Some(v) => {
-                    self.expr(v);
-                    self.emitir(Op::Retorna, span);
+            InstrK::Retorna(v) => {
+                let protegido = !self.f().protecoes.is_empty();
+                match v {
+                    Some(v) if protegido => {
+                        self.expr(v);
+                        let t = self.novo_slot("(retorno)");
+                        self.emitir(Op::GuardaLocal(t), span);
+                        self.desfazer_protecoes(0, span);
+                        self.emitir(Op::CarregaLocal(t), span);
+                        self.emitir(Op::Retorna, span);
+                    }
+                    Some(v) => {
+                        self.expr(v);
+                        self.emitir(Op::Retorna, span);
+                    }
+                    None => {
+                        self.desfazer_protecoes(0, span);
+                        self.emitir(Op::RetornaNulo, span);
+                    }
                 }
-                None => {
-                    self.emitir(Op::RetornaNulo, span);
-                }
-            },
+            }
             InstrK::Sustar(r) | InstrK::Continua(r) => {
                 let eh_sustar = matches!(i.tipo, InstrK::Sustar(_));
+                let f = self.f();
+                let idx_laco = match r {
+                    Some(r) => f
+                        .lacos
+                        .iter()
+                        .rposition(|l| l.rotulo.as_deref() == Some(r.nome.as_str())),
+                    None => f.lacos.len().checked_sub(1),
+                };
+                if let Some(il) = idx_laco {
+                    let ate = self.f().lacos[il].protecoes;
+                    self.desfazer_protecoes(ate, span);
+                }
                 let pos = self.emitir(Op::Pulo(0), span);
                 let f = self.f();
                 let idx = match r {
@@ -563,15 +618,33 @@ impl<'a> Compilador<'a> {
                     self.bloco(b);
                 }
             }
+            InstrK::Classe(_) | InstrK::Importar(_) => {}
+            InstrK::Exportar(dentro) => match &dentro.tipo {
+                InstrK::Funcao(_) | InstrK::Classe(_) => {}
+                _ => self.instrucao(dentro),
+            },
+            InstrK::Tente {
+                corpo,
+                pegues,
+                senao,
+                finalmente,
+            } => self.instr_tente(corpo, pegues, senao.as_ref(), finalmente.as_ref(), span),
+            InstrK::Falhar(e) => {
+                self.expr(e);
+                self.emitir(Op::Falhar, span);
+            }
+            InstrK::Tendo { valor, decl, corpo } => self.instr_tendo(valor, decl, corpo, span),
             InstrK::Invalida => {}
         }
     }
 
     fn abrir_laco(&mut self, rotulo: &Option<Rotulo>) {
+        let protecoes = self.f().protecoes.len();
         self.f().lacos.push(Laco {
             rotulo: rotulo.as_ref().map(|r| r.nome.clone()),
             continuas: Vec::new(),
             sustars: Vec::new(),
+            protecoes,
         });
     }
 
@@ -602,6 +675,12 @@ impl<'a> Compilador<'a> {
                             self.emitir(Op::CampoTupla(i as u32), a.span);
                             self.emitir(Op::GuardaIndice, a.span);
                         }
+                        ExprK::Membro { objeto, nome, .. } if !self.a.refs.contains_key(&a.id) => {
+                            self.expr(objeto);
+                            self.emitir(Op::CarregaLocal(tmp), a.span);
+                            self.emitir(Op::CampoTupla(i as u32), a.span);
+                            self.guarda_nome(nome, a.span);
+                        }
                         _ => {
                             self.emitir(Op::CarregaLocal(tmp), a.span);
                             self.emitir(Op::CampoTupla(i as u32), a.span);
@@ -630,6 +709,9 @@ impl<'a> Compilador<'a> {
                     self.expr(valor);
                 }
                 self.emitir(Op::GuardaIndice, alvo.span);
+            }
+            ExprK::Membro { objeto, nome, .. } => {
+                self.atribuir_membro(objeto, nome, alvo, op, valor)
             }
             _ => {
                 if let Some(op) = op {
@@ -682,6 +764,11 @@ impl<'a> Compilador<'a> {
                 self.emitir(Op::EmCelula(s), p.decl.span);
             }
         }
+        if let (Some(&g), Some(isto)) = (self.a.super_implicito.get(&f.id), f.params.first()) {
+            self.emitir(Op::CarregaGlobal(g), f.span);
+            self.carregar_local(isto.decl.id, f.span);
+            self.chama_super_construtor(f.span);
+        }
         match &f.corpo {
             CorpoFuncao::Bloco(b) => {
                 self.bloco(b);
@@ -702,6 +789,18 @@ impl<'a> Compilador<'a> {
         pai.proto.protos.push(Rc::new(proto));
         let idx = pai.proto.protos.len() as u32 - 1;
         self.emitir(Op::Closure(idx), f.span);
+        if self.a.memorizar.contains(&f.id) {
+            self.emitir(Op::Memorizar, f.span);
+        }
+    }
+
+    fn chama_super_construtor(&mut self, span: Span) {
+        let c = self
+            .f()
+            .proto
+            .constante(Constante::Texto(Rc::from("construtor")));
+        self.emitir(Op::ChamaSuper(c, 0), span);
+        self.emitir(Op::Pop, span);
     }
 
     // ----- expressões ------------------------------------------------------------
@@ -758,9 +857,15 @@ impl<'a> Compilador<'a> {
                     self.emitir(Op::CarregaGlobal(g), span);
                 }
                 Some(Ref::Nativa(i)) => self.nativa(i, span),
-                None => {
-                    self.emitir(Op::Nulo, span);
-                }
+                None => match self.a.variantes_nome.get(&e.id).cloned() {
+                    Some((g, var)) => {
+                        self.emitir(Op::CarregaGlobal(g), span);
+                        self.obtem_nome(&var, span);
+                    }
+                    None => {
+                        self.emitir(Op::Nulo, span);
+                    }
+                },
             },
             ExprK::Vetor(itens) => {
                 for it in itens {
@@ -883,6 +988,9 @@ impl<'a> Compilador<'a> {
                     self.emitir(Op::ChamaMetodo(m, n as u8), span);
                     return;
                 }
+                if self.chamada_poo(e, funcao, args) {
+                    return;
+                }
                 match self.a.refs.get(&funcao.id).copied() {
                     Some(Ref::Nativa(i)) if matches!(funcao.tipo, ExprK::Membro { .. }) => {
                         self.nativa(i, funcao.span)
@@ -892,12 +1000,10 @@ impl<'a> Compilador<'a> {
                 let n = self.argumentos(e.id, args);
                 self.emitir(Op::Chama(n as u8), span);
             }
-            ExprK::Membro { .. } => match self.a.refs.get(&e.id).copied() {
-                Some(Ref::Nativa(i)) => self.nativa(i, span),
-                _ => {
-                    self.emitir(Op::Nulo, span);
-                }
-            },
+            ExprK::Membro { objeto, nome, .. } => self.membro(e, objeto, nome),
+            ExprK::Conjunto(_) | ExprK::Novo { .. } | ExprK::Super { .. } | ExprK::Eh { .. } => {
+                self.expr_poo(e)
+            }
             ExprK::Indice(c, i) => {
                 self.expr(c);
                 self.expr(i);
@@ -978,6 +1084,7 @@ fn coletar_decls<'b>(instrs: &'b [Instr], saida: &mut Vec<&'b Decl>) {
         match &i.tipo {
             InstrK::Var { alvo, .. } => saida.extend(alvo.nomes()),
             InstrK::Funcao(f) => saida.extend(f.nome.iter()),
+            InstrK::Exportar(dentro) => coletar_decls(std::slice::from_ref(&**dentro), saida),
             InstrK::Bloco(b) if b.span == Span::new(0, 0) => coletar_decls(&b.instrucoes, saida),
             _ => {}
         }

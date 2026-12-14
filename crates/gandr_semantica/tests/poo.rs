@@ -2,7 +2,11 @@ use gandr_semantica::{verificar, Contexto};
 
 fn diags(fonte: &str) -> Vec<(String, String)> {
     let r = gandr_sintaxe::analisar(fonte);
-    assert!(r.diagnosticos.is_empty(), "erro de sintaxe: {:?}", r.diagnosticos);
+    assert!(
+        r.diagnosticos.is_empty(),
+        "erro de sintaxe: {:?}",
+        r.diagnosticos
+    );
     let mut ctx = Contexto::new();
     let a = verificar(&r.programa, &mut ctx);
     a.diagnosticos
@@ -13,12 +17,18 @@ fn diags(fonte: &str) -> Vec<(String, String)> {
 
 fn sem_erros(fonte: &str) {
     let c = diags(fonte);
-    assert!(c.is_empty(), "esperava nenhum diagnóstico, veio {c:?}\n{fonte}");
+    assert!(
+        c.is_empty(),
+        "esperava nenhum diagnóstico, veio {c:?}\n{fonte}"
+    );
 }
 
 fn tem(fonte: &str, codigo: &str) {
     let c = diags(fonte);
-    assert!(c.iter().any(|x| x.0 == codigo), "esperava {codigo}, veio {c:?}\n{fonte}");
+    assert!(
+        c.iter().any(|x| x.0 == codigo),
+        "esperava {codigo}, veio {c:?}\n{fonte}"
+    );
 }
 
 #[test]
@@ -45,12 +55,24 @@ se c é Cachorro { escreva(c.som()) }
 
 #[test]
 fn erros_de_classe() {
-    tem("classe A { f(): inteiro { retorna 1 } }\nclasse B herda A { f(): inteiro { retorna 2 } }", "E2034");
-    tem("classe abstrata A { abstrato f(): inteiro }\nclasse B herda A { }", "E2033");
-    tem("classe A { privado x: inteiro = 1 }\nvar a = novo A()\nescreva(a.x)", "E2031");
+    tem(
+        "classe A { f(): inteiro { retorna 1 } }\nclasse B herda A { f(): inteiro { retorna 2 } }",
+        "E2034",
+    );
+    tem(
+        "classe abstrata A { abstrato f(): inteiro }\nclasse B herda A { }",
+        "E2033",
+    );
+    tem(
+        "classe A { privado x: inteiro = 1 }\nvar a = novo A()\nescreva(a.x)",
+        "E2031",
+    );
     tem("classe A { }\nvar a = A()", "E2035");
     tem("interface I { f(): inteiro }\nvar a = novo I()", "E2035");
-    tem("classe A { construtor(x: inteiro) { } }\nclasse B herda A { construtor() { } }", "E2036");
+    tem(
+        "classe A { construtor(x: inteiro) { } }\nclasse B herda A { construtor() { } }",
+        "E2036",
+    );
 }
 
 #[test]
@@ -78,7 +100,10 @@ escreva(area(Quadrado(3.0)))
 escreva(area(Forma.Vazia))
 "#,
     );
-    tem("registro P { x: inteiro }\nvar p = P(x: 1)\np.x = 2", "E2008");
+    tem(
+        "registro P { x: inteiro }\nvar p = P(x: 1)\np.x = 2",
+        "E2008",
+    );
 }
 
 #[test]

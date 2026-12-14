@@ -22,7 +22,10 @@ impl<'c> Verificador<'c> {
     fn erro_visibilidade(&mut self, nome: &str, dona: u32, vis: Visibilidade, span: Span) {
         let classe = self.ctx.classes[dona as usize].nome.clone();
         let (palavra, explica) = match vis {
-            Visibilidade::Privado => ("privado", format!("só os métodos de `{classe}` podem usá-lo")),
+            Visibilidade::Privado => (
+                "privado",
+                format!("só os métodos de `{classe}` podem usá-lo"),
+            ),
             _ => (
                 "protegido",
                 format!("só `{classe}` e as classes que herdam dela podem usá-lo"),
@@ -50,10 +53,13 @@ impl<'c> Verificador<'c> {
     fn achar_campo(&self, r: &RefClasse, nome: &str) -> Option<InfoCampo> {
         let info = self.ctx.classes.get(r.id as usize)?;
         let m = mapa(&info.genericos, &r.args);
-        info.campos.iter().find(|x| x.nome == nome).map(|x| InfoCampo {
-            tipo: subst(&x.tipo, &m),
-            ..x.clone()
-        })
+        info.campos
+            .iter()
+            .find(|x| x.nome == nome)
+            .map(|x| InfoCampo {
+                tipo: subst(&x.tipo, &m),
+                ..x.clone()
+            })
     }
 
     fn achar_acessor(&self, r: &RefClasse, nome: &str, definir: bool) -> Option<InfoMetodo> {
@@ -113,7 +119,10 @@ impl<'c> Verificador<'c> {
                 if info.tipo == TipoClasse::Enumeracao {
                     let d = Diagnostico::erro(
                         "E2009",
-                        format!("os campos de uma variante de `{}` são lidos com `escolha`", info.nome),
+                        format!(
+                            "os campos de uma variante de `{}` são lidos com `escolha`",
+                            info.nome
+                        ),
                     )
                     .em(span, "campo de variante")
                     .sugerindo("por exemplo `escolha forma { caso Círculo(r): ... }`");
@@ -121,11 +130,9 @@ impl<'c> Verificador<'c> {
                     return Some(Tipo::Erro);
                 }
                 let opcoes = self.nomes_membros(r.id);
-                let mut d = Diagnostico::erro(
-                    "E2009",
-                    format!("`{}` não tem o campo `{nome}`", info.nome),
-                )
-                .em(span, "campo desconhecido");
+                let mut d =
+                    Diagnostico::erro("E2009", format!("`{}` não tem o campo `{nome}`", info.nome))
+                        .em(span, "campo desconhecido");
                 if let Some(s) = mais_parecido(nome, opcoes.iter().map(|s| s.as_str())) {
                     d = d.sugerindo(format!("você quis dizer `{s}`?"));
                 }
@@ -144,24 +151,37 @@ impl<'c> Verificador<'c> {
                     if v.campos.is_empty() {
                         return Some(self.ctx.tipo_objeto(r.id));
                     }
-                    let campos: Vec<String> = v.campos.iter().map(|(n, t)| format!("{n}: {t}")).collect();
+                    let campos: Vec<String> =
+                        v.campos.iter().map(|(n, t)| format!("{n}: {t}")).collect();
                     let d = Diagnostico::erro(
                         "E2009",
                         format!("a variante `{nome}` tem campos e precisa deles entre parênteses"),
                     )
                     .em(span, "faltam os campos")
-                    .sugerindo(format!("escreva `{}.{nome}({})`", info.nome, campos.join(", ")));
+                    .sugerindo(format!(
+                        "escreva `{}.{nome}({})`",
+                        info.nome,
+                        campos.join(", ")
+                    ));
                     self.erro(d);
                     return Some(Tipo::Erro);
                 }
                 if info.campos.iter().any(|f| f.nome == nome) {
                     let d = Diagnostico::erro(
                         "E2009",
-                        format!("`{nome}` é campo de cada objeto de `{}`, não da classe", info.nome),
+                        format!(
+                            "`{nome}` é campo de cada objeto de `{}`, não da classe",
+                            info.nome
+                        ),
                     )
                     .em(span, "campo de instância")
-                    .explicando("só campos `estático` pertencem à classe; os outros existem em cada objeto")
-                    .sugerindo(format!("crie um objeto com `novo {}(...)` e use `objeto.{nome}`", info.nome));
+                    .explicando(
+                        "só campos `estático` pertencem à classe; os outros existem em cada objeto",
+                    )
+                    .sugerindo(format!(
+                        "crie um objeto com `novo {}(...)` e use `objeto.{nome}`",
+                        info.nome
+                    ));
                     self.erro(d);
                     return Some(Tipo::Erro);
                 }
@@ -201,15 +221,22 @@ impl<'c> Verificador<'c> {
     pub(super) fn alvo_membro(&mut self, objeto: &Expr, nome: &str, span: Span) -> Tipo {
         if let ExprK::Nome(m) = &objeto.tipo {
             if self.procurar(m).is_none() && self.modulos_apelido.contains_key(m) {
-                let d = Diagnostico::erro("E2039", "nomes de outro módulo não podem ser alterados daqui")
-                    .em(span, "nome importado");
+                let d = Diagnostico::erro(
+                    "E2039",
+                    "nomes de outro módulo não podem ser alterados daqui",
+                )
+                .em(span, "nome importado");
                 self.erro(d);
                 return Tipo::Erro;
             }
         }
         let to = self.valor(objeto, None);
         let to = self.res(&to);
-        let no_construtor = self.funcoes.last().map(|f| f.nome == "construtor").unwrap_or(false);
+        let no_construtor = self
+            .funcoes
+            .last()
+            .map(|f| f.nome == "construtor")
+            .unwrap_or(false);
         match &to {
             t if t.eh_aberto() => Tipo::Qualquer,
             Tipo::Objeto(r) => {
@@ -217,7 +244,12 @@ impl<'c> Verificador<'c> {
                     if !self.pode_ver(def.dona, def.vis) {
                         self.erro_visibilidade(nome, def.dona, def.vis, span);
                     }
-                    return def.sig.params.first().map(|p| p.tipo.clone()).unwrap_or(Tipo::Erro);
+                    return def
+                        .sig
+                        .params
+                        .first()
+                        .map(|p| p.tipo.clone())
+                        .unwrap_or(Tipo::Erro);
                 }
                 let info = self.ctx.classes[r.id as usize].clone();
                 match self.achar_campo(r, nome) {
@@ -226,30 +258,47 @@ impl<'c> Verificador<'c> {
                             self.erro_visibilidade(nome, f.dona, f.vis, span);
                         }
                         if info.tipo == TipoClasse::Registro {
-                            let d = Diagnostico::erro("E2008", format!("os campos de um registro não mudam (`{nome}`)"))
-                                .em(span, "registro é imutável")
-                                .sugerindo(format!("crie uma cópia alterada: `{}.com({nome}: novoValor)`", objeto_nome(objeto)));
+                            let d = Diagnostico::erro(
+                                "E2008",
+                                format!("os campos de um registro não mudam (`{nome}`)"),
+                            )
+                            .em(span, "registro é imutável")
+                            .sugerindo(format!(
+                                "crie uma cópia alterada: `{}.com({nome}: novoValor)`",
+                                objeto_nome(objeto)
+                            ));
                             self.erro(d);
                         } else if f.constante
                             && !(no_construtor && self.classe_atual.last() == Some(&f.dona))
                         {
-                            let d = Diagnostico::erro("E2008", format!("o campo `{nome}` é constante"))
-                                .em(span, "não pode mudar")
-                                .tambem(f.span, "declarado com `constante`")
-                                .explicando("campos constantes recebem valor só na declaração ou no construtor");
+                            let d = Diagnostico::erro(
+                                "E2008",
+                                format!("o campo `{nome}` é constante"),
+                            )
+                            .em(span, "não pode mudar")
+                            .tambem(f.span, "declarado com `constante`")
+                            .explicando(
+                                "campos constantes recebem valor só na declaração ou no construtor",
+                            );
                             self.erro(d);
                         }
                         f.tipo
                     }
                     None => {
                         if info.obter.iter().any(|o| o.nome == nome) {
-                            let d = Diagnostico::erro("E2008", format!("`{nome}` só pode ser lido"))
-                                .em(span, "tem `obter` mas não tem `definir`")
-                                .sugerindo(format!("acrescente `definir {nome}(valor: Tipo) {{ ... }}` na classe"));
+                            let d = Diagnostico::erro(
+                                "E2008",
+                                format!("`{nome}` só pode ser lido"),
+                            )
+                            .em(span, "tem `obter` mas não tem `definir`")
+                            .sugerindo(format!(
+                                "acrescente `definir {nome}(valor: Tipo) {{ ... }}` na classe"
+                            ));
                             self.erro(d);
                             return Tipo::Erro;
                         }
-                        self.membro_poo(&to, objeto, nome, span).unwrap_or(Tipo::Erro)
+                        self.membro_poo(&to, objeto, nome, span)
+                            .unwrap_or(Tipo::Erro)
                     }
                 }
             }
@@ -261,13 +310,16 @@ impl<'c> Verificador<'c> {
                             self.erro_visibilidade(nome, f.dona, f.vis, span);
                         }
                         if f.constante {
-                            let d = Diagnostico::erro("E2008", format!("o campo `{nome}` é constante"))
-                                .em(span, "não pode mudar");
+                            let d =
+                                Diagnostico::erro("E2008", format!("o campo `{nome}` é constante"))
+                                    .em(span, "não pode mudar");
                             self.erro(d);
                         }
                         f.tipo.clone()
                     }
-                    None => self.membro_poo(&to, objeto, nome, span).unwrap_or(Tipo::Erro),
+                    None => self
+                        .membro_poo(&to, objeto, nome, span)
+                        .unwrap_or(Tipo::Erro),
                 }
             }
             t => {
@@ -335,10 +387,13 @@ impl<'c> Verificador<'c> {
                 .iter()
                 .map(|(c, _)| self.ctx.classes[*c as usize].nome.clone())
                 .collect();
-            let d = Diagnostico::erro("E2101", format!("`{nome}` existe em mais de uma enumeração"))
-                .em(e.span, "nome ambíguo")
-                .sugerindo(format!("escreva `{}.{nome}`", nomes[0]))
-                .com_nota(format!("enumerações com `{nome}`: {}", nomes.join(", ")));
+            let d = Diagnostico::erro(
+                "E2101",
+                format!("`{nome}` existe em mais de uma enumeração"),
+            )
+            .em(e.span, "nome ambíguo")
+            .sugerindo(format!("escreva `{}.{nome}`", nomes[0]))
+            .com_nota(format!("enumerações com `{nome}`: {}", nomes.join(", ")));
             self.erro(d);
             return Some(Tipo::Erro);
         }
@@ -353,7 +408,9 @@ impl<'c> Verificador<'c> {
             if eh_campo || eh_metodo {
                 let d = Diagnostico::erro("E2101", format!("`{nome}` não foi definido"))
                     .em(e.span, "nome desconhecido")
-                    .explicando(format!("`{nome}` é membro de `{classe}`; membros são acessados pelo objeto"))
+                    .explicando(format!(
+                        "`{nome}` é membro de `{classe}`; membros são acessados pelo objeto"
+                    ))
                     .sugerindo(format!("escreva `isto.{nome}`"));
                 self.erro(d);
                 return Some(Tipo::Erro);
@@ -361,7 +418,9 @@ impl<'c> Verificador<'c> {
             if eh_estatico {
                 let d = Diagnostico::erro("E2101", format!("`{nome}` não foi definido"))
                     .em(e.span, "nome desconhecido")
-                    .sugerindo(format!("campos estáticos são acessados pela classe: `{classe}.{nome}`"));
+                    .sugerindo(format!(
+                        "campos estáticos são acessados pela classe: `{classe}.{nome}`"
+                    ));
                 self.erro(d);
                 return Some(Tipo::Erro);
             }
@@ -443,7 +502,10 @@ impl<'c> Verificador<'c> {
                 format!("os valores de `{nome}` são as variantes"),
                 format!(
                     "use `{nome}.{}`",
-                    info.variantes.first().map(|v| v.nome.as_str()).unwrap_or("Variante")
+                    info.variantes
+                        .first()
+                        .map(|v| v.nome.as_str())
+                        .unwrap_or("Variante")
                 ),
             ),
             TipoClasse::Registro if com_novo => (
@@ -481,7 +543,9 @@ impl<'c> Verificador<'c> {
     }
 
     pub(super) fn chamada_classe(&mut self, e: &Expr, funcao: &Expr, args: &[Arg]) -> Option<Tipo> {
-        let ExprK::Nome(nome) = &funcao.tipo else { return None };
+        let ExprK::Nome(nome) = &funcao.tipo else {
+            return None;
+        };
         match self.procurar(nome) {
             Some(Simb::Global(g)) => {
                 let Tipo::Classe(r) = self.ctx.globais[g as usize].tipo.clone() else {
@@ -596,9 +660,12 @@ impl<'c> Verificador<'c> {
             .last()
             .and_then(|c| self.ctx.classes[*c as usize].pai.clone());
         let Some(r) = pai.filter(|_| !self.em_estatico && !self.funcoes.is_empty()) else {
-            let d = Diagnostico::erro("E2036", "`super` só existe nos métodos de uma classe que herda de outra")
-                .em(span, "sem classe mãe aqui")
-                .explicando("`super.metodo()` chama a versão da classe mãe");
+            let d = Diagnostico::erro(
+                "E2036",
+                "`super` só existe nos métodos de uma classe que herda de outra",
+            )
+            .em(span, "sem classe mãe aqui")
+            .explicando("`super.metodo()` chama a versão da classe mãe");
             self.erro(d);
             for a in args {
                 self.valor(&a.valor, None);
@@ -610,8 +677,11 @@ impl<'c> Verificador<'c> {
         self.a.supers.insert(e.id, pai_info.global);
         if nome == "construtor" {
             if self.funcoes.last().map(|f| f.nome.as_str()) != Some("construtor") {
-                let d = Diagnostico::erro("E2036", "`super.construtor(...)` só pode ser chamado dentro do construtor")
-                    .em(span, "fora do construtor");
+                let d = Diagnostico::erro(
+                    "E2036",
+                    "`super.construtor(...)` só pode ser chamado dentro do construtor",
+                )
+                .em(span, "fora do construtor");
                 self.erro(d);
             }
             let s = match &pai_info.construtor {
@@ -628,8 +698,11 @@ impl<'c> Verificador<'c> {
         match self.achar_metodo(&r, nome) {
             Some(mt) => {
                 if mt.abstrato {
-                    let d = Diagnostico::erro("E2033", format!("`{nome}` é abstrato em `{}` e não tem corpo", pai_info.nome))
-                        .em(span, "método sem implementação na mãe");
+                    let d = Diagnostico::erro(
+                        "E2033",
+                        format!("`{nome}` é abstrato em `{}` e não tem corpo", pai_info.nome),
+                    )
+                    .em(span, "método sem implementação na mãe");
                     self.erro(d);
                 }
                 if !self.pode_ver(mt.dona, mt.vis) {
@@ -637,13 +710,23 @@ impl<'c> Verificador<'c> {
                 }
                 self.chamada_generica(e, &mt.sig, &mt.genericos, args, nome)
             }
-            None if nome == "paraTexto" => {
-                self.verificar_args(e, &Assinatura { params: vec![], retorno: Tipo::Texto, variadico: None }, args, nome)
-            }
+            None if nome == "paraTexto" => self.verificar_args(
+                e,
+                &Assinatura {
+                    params: vec![],
+                    retorno: Tipo::Texto,
+                    variadico: None,
+                },
+                args,
+                nome,
+            ),
             None => {
                 let opcoes: Vec<String> = pai_info.metodos.iter().map(|m| m.nome.clone()).collect();
-                let mut d = Diagnostico::erro("E2009", format!("`{}` não tem o método `{nome}`", pai_info.nome))
-                    .em(span, "método desconhecido");
+                let mut d = Diagnostico::erro(
+                    "E2009",
+                    format!("`{}` não tem o método `{nome}`", pai_info.nome),
+                )
+                .em(span, "método desconhecido");
                 if let Some(s) = mais_parecido(nome, opcoes.iter().map(|s| s.as_str())) {
                     d = d.sugerindo(format!("você quis dizer `super.{s}`?"));
                 }
@@ -690,12 +773,23 @@ impl<'c> Verificador<'c> {
                 for rt in restricoes {
                     if let Tipo::Objeto(ri) = self.res(&rt) {
                         if let Some(mt) = self.achar_metodo(&ri, nome) {
-                            return Some(self.chamada_generica(e, &mt.sig, &mt.genericos, args, nome));
+                            return Some(self.chamada_generica(
+                                e,
+                                &mt.sig,
+                                &mt.genericos,
+                                args,
+                                nome,
+                            ));
                         }
                     }
                 }
                 if nome == "paraTexto" {
-                    return Some(self.verificar_args(e, &Self::sig_simples(vec![], Tipo::Texto), args, nome));
+                    return Some(self.verificar_args(
+                        e,
+                        &Self::sig_simples(vec![], Tipo::Texto),
+                        args,
+                        nome,
+                    ));
                 }
                 let d = Diagnostico::erro("E2009", format!("não se sabe se um `{n}` tem o método `{nome}`"))
                     .em(span, "método de tipo genérico")
@@ -721,7 +815,13 @@ impl<'c> Verificador<'c> {
 
     fn chamar_extensao(&mut self, e: &Expr, to: &Tipo, ext: &InfoExtensao, args: &[Arg]) -> Tipo {
         let _ = to;
-        self.chamada_generica(e, &ext.metodo.sig, &ext.metodo.genericos, args, &ext.metodo.nome)
+        self.chamada_generica(
+            e,
+            &ext.metodo.sig,
+            &ext.metodo.genericos,
+            args,
+            &ext.metodo.nome,
+        )
     }
 
     fn metodo_objeto(
@@ -764,14 +864,21 @@ impl<'c> Verificador<'c> {
                     .em(a.valor.span, "argumento sem nome")
                     .sugerindo(format!(
                         "por exemplo `.com({}: valor)`",
-                        info.campos.first().map(|f| f.nome.as_str()).unwrap_or("campo")
+                        info.campos
+                            .first()
+                            .map(|f| f.nome.as_str())
+                            .unwrap_or("campo")
                     ));
                 self.erro(d);
             }
             return self.verificar_args(e, &s, args, "com");
         }
         if info.tipo == TipoClasse::Enumeracao && (nome == "nome" || nome == "ordinal") {
-            let t = if nome == "nome" { Tipo::Texto } else { Tipo::Inteiro };
+            let t = if nome == "nome" {
+                Tipo::Texto
+            } else {
+                Tipo::Inteiro
+            };
             return self.verificar_args(e, &Self::sig_simples(vec![], t), args, nome);
         }
         if nome == "paraTexto" {
@@ -810,14 +917,23 @@ impl<'c> Verificador<'c> {
             .map(|m| m.nome.clone())
             .filter(|n| !n.starts_with("operador"))
             .collect();
-        let mut d = Diagnostico::erro("E2009", format!("`{}` não tem o método `{nome}`", info.nome))
-            .em(span, "método desconhecido");
+        let mut d = Diagnostico::erro(
+            "E2009",
+            format!("`{}` não tem o método `{nome}`", info.nome),
+        )
+        .em(span, "método desconhecido");
         if let Some(s) = mais_parecido(nome, opcoes.iter().map(|s| s.as_str())) {
             d = d.sugerindo(format!("você quis dizer `{s}`?"));
         } else if info.campos.iter().any(|f| f.nome == nome) {
-            d = d.sugerindo(format!("`{nome}` é um campo: use `{}.{nome}` sem parênteses", objeto_nome(objeto)));
+            d = d.sugerindo(format!(
+                "`{nome}` é um campo: use `{}.{nome}` sem parênteses",
+                objeto_nome(objeto)
+            ));
         } else if info.metodos_estaticos.iter().any(|m| m.nome == nome) {
-            d = d.sugerindo(format!("`{nome}` é estático: chame `{}.{nome}(...)`", info.nome));
+            d = d.sugerindo(format!(
+                "`{nome}` é estático: chame `{}.{nome}(...)`",
+                info.nome
+            ));
         }
         self.erro(d);
         for a in args {
@@ -826,9 +942,21 @@ impl<'c> Verificador<'c> {
         Tipo::Erro
     }
 
-    fn metodo_classe(&mut self, e: &Expr, r: &RefClasse, nome: &str, span: Span, args: &[Arg]) -> Tipo {
+    fn metodo_classe(
+        &mut self,
+        e: &Expr,
+        r: &RefClasse,
+        nome: &str,
+        span: Span,
+        args: &[Arg],
+    ) -> Tipo {
         let info = self.ctx.classes[r.id as usize].clone();
-        if let Some(mt) = info.metodos_estaticos.iter().find(|m| m.nome == nome).cloned() {
+        if let Some(mt) = info
+            .metodos_estaticos
+            .iter()
+            .find(|m| m.nome == nome)
+            .cloned()
+        {
             if !self.pode_ver(mt.dona, mt.vis) {
                 self.erro_visibilidade(nome, mt.dona, mt.vis, span);
             }
@@ -844,14 +972,26 @@ impl<'c> Verificador<'c> {
             let t = Tipo::vetor(self.ctx.tipo_objeto(r.id));
             return self.verificar_args(e, &Self::sig_simples(vec![], t), args, nome);
         }
-        let mut d = Diagnostico::erro("E2009", format!("`{}` não tem o método estático `{nome}`", info.nome))
-            .em(span, "método desconhecido");
+        let mut d = Diagnostico::erro(
+            "E2009",
+            format!("`{}` não tem o método estático `{nome}`", info.nome),
+        )
+        .em(span, "método desconhecido");
         if info.metodos.iter().any(|m| m.nome == nome) {
             d = d
-                .explicando(format!("`{nome}` é um método de cada objeto, não da classe"))
-                .sugerindo(format!("crie um objeto (`novo {}(...)`) e chame `objeto.{nome}(...)`", info.nome));
+                .explicando(format!(
+                    "`{nome}` é um método de cada objeto, não da classe"
+                ))
+                .sugerindo(format!(
+                    "crie um objeto (`novo {}(...)`) e chame `objeto.{nome}(...)`",
+                    info.nome
+                ));
         } else {
-            let opcoes: Vec<&str> = info.metodos_estaticos.iter().map(|m| m.nome.as_str()).collect();
+            let opcoes: Vec<&str> = info
+                .metodos_estaticos
+                .iter()
+                .map(|m| m.nome.as_str())
+                .collect();
             if let Some(s) = mais_parecido(nome, opcoes.iter().copied()) {
                 d = d.sugerindo(format!("você quis dizer `{s}`?"));
             }
@@ -892,7 +1032,12 @@ impl<'c> Verificador<'c> {
 
     // ----- conjuntos e `é` ----------------------------------------------------------------
 
-    pub(super) fn expr_conjunto(&mut self, e: &Expr, itens: &[Expr], esperado: Option<&Tipo>) -> Tipo {
+    pub(super) fn expr_conjunto(
+        &mut self,
+        e: &Expr,
+        itens: &[Expr],
+        esperado: Option<&Tipo>,
+    ) -> Tipo {
         self.exigir_nivel(Nivel::Algoritmos2, e.span, "conjuntos");
         let elem_esperado = match esperado.map(|t| self.res(t)) {
             Some(Tipo::Conjunto(t)) => Some(*t),
@@ -912,10 +1057,13 @@ impl<'c> Verificador<'c> {
                     Some(u) if elem_esperado.is_none() || self.atribuivel(&t, &atual) => Some(u),
                     _ => {
                         let (a, b) = (self.res(&atual), self.res(&t));
-                        let d = Diagnostico::erro("E2015", "elementos de tipos diferentes no mesmo conjunto")
-                            .em(it.span, format!("isto é {b}"))
-                            .tambem(itens[0].span, format!("os anteriores são {a}"))
-                            .explicando("um conjunto guarda elementos de um único tipo");
+                        let d = Diagnostico::erro(
+                            "E2015",
+                            "elementos de tipos diferentes no mesmo conjunto",
+                        )
+                        .em(it.span, format!("isto é {b}"))
+                        .tambem(itens[0].span, format!("os anteriores são {a}"))
+                        .explicando("um conjunto guarda elementos de um único tipo");
                         self.erro(d);
                         return Tipo::Conjunto(Box::new(Tipo::Erro));
                     }
@@ -1020,11 +1168,15 @@ impl<'c> Verificador<'c> {
                 tipo,
                 negado,
             } => {
-                let ExprK::Nome(n) = &valor.tipo else { return 0 };
+                let ExprK::Nome(n) = &valor.tipo else {
+                    return 0;
+                };
                 if verdadeiro == *negado {
                     return 0;
                 }
-                let Some(atual) = self.tipo_atual(n) else { return 0 };
+                let Some(atual) = self.tipo_atual(n) else {
+                    return 0;
+                };
                 let alvo = match tipo {
                     TipoAst::Nome { nome, .. } => match self.classe_por_nome(nome) {
                         Some(c) => {
@@ -1076,7 +1228,8 @@ impl<'c> Verificador<'c> {
                 }
             }
             ExprK::Logica(op, a, b) => {
-                let ambos = (*op == OpLogico::E && verdadeiro) || (*op == OpLogico::Ou && !verdadeiro);
+                let ambos =
+                    (*op == OpLogico::E && verdadeiro) || (*op == OpLogico::Ou && !verdadeiro);
                 if ambos {
                     self.estreitar(a, verdadeiro) + self.estreitar(b, verdadeiro)
                 } else {
@@ -1129,7 +1282,12 @@ impl<'c> Verificador<'c> {
     pub(super) fn indice_objeto(&mut self, r: &RefClasse, idx: &Expr, span: Span) -> Tipo {
         match self.metodo_operador(r, "operador []") {
             Some(mt) => {
-                let p = mt.sig.params.first().map(|p| p.tipo.clone()).unwrap_or(Tipo::Erro);
+                let p = mt
+                    .sig
+                    .params
+                    .first()
+                    .map(|p| p.tipo.clone())
+                    .unwrap_or(Tipo::Erro);
                 let t = self.valor(idx, Some(&p));
                 self.argumento_operador(idx, &t, &p);
                 mt.sig.retorno.clone()
@@ -1152,7 +1310,12 @@ impl<'c> Verificador<'c> {
             }
             _ => {
                 self.valor(idx, None);
-                self.sem_operador(r, "[]=", "operador []=(i: inteiro, valor: Tipo) { ... }", span);
+                self.sem_operador(
+                    r,
+                    "[]=",
+                    "operador []=(i: inteiro, valor: Tipo) { ... }",
+                    span,
+                );
                 Tipo::Erro
             }
         }
@@ -1179,13 +1342,25 @@ impl<'c> Verificador<'c> {
         }
     }
 
-    pub(super) fn operador_objeto(&mut self, r: &RefClasse, simbolo: &str, b: &Tipo, sb: Span) -> Option<Tipo> {
+    pub(super) fn operador_objeto(
+        &mut self,
+        r: &RefClasse,
+        simbolo: &str,
+        b: &Tipo,
+        sb: Span,
+    ) -> Option<Tipo> {
         let mt = self.metodo_operador(r, &format!("operador {simbolo}"))?;
         let p = mt.sig.params.first()?.tipo.clone();
         if !self.atribuivel(b, &p) {
             let (x, y) = (self.res(b), self.res(&p));
-            let d = Diagnostico::erro("E2006", format!("o operador `{simbolo}` de `{}` espera {y}, mas recebeu {x}", r.nome))
-                .em(sb, format!("isto é {x}"));
+            let d = Diagnostico::erro(
+                "E2006",
+                format!(
+                    "o operador `{simbolo}` de `{}` espera {y}, mas recebeu {x}",
+                    r.nome
+                ),
+            )
+            .em(sb, format!("isto é {x}"));
             self.erro(d);
         }
         Some(mt.sig.retorno.clone())
@@ -1214,14 +1389,22 @@ impl<'c> Verificador<'c> {
             }
             Tipo::Generico(g, _) => {
                 let rs = self.ctx.genericos[*g as usize].restricoes.clone();
-                let ok = rs.iter().any(|r| matches!(self.res(r), Tipo::Objeto(ri) if ri.id == COMPARAVEL));
+                let ok = rs
+                    .iter()
+                    .any(|r| matches!(self.res(r), Tipo::Objeto(ri) if ri.id == COMPARAVEL));
                 ok && (a == b || b.eh_aberto())
             }
             _ => false,
         }
     }
 
-    pub(super) fn chamar_objeto(&mut self, e: &Expr, r: &RefClasse, args: &[Arg], span: Span) -> Tipo {
+    pub(super) fn chamar_objeto(
+        &mut self,
+        e: &Expr,
+        r: &RefClasse,
+        args: &[Arg],
+        span: Span,
+    ) -> Tipo {
         match self.metodo_operador(r, "operador chamar") {
             Some(mt) => self.chamada_generica(e, &mt.sig, &mt.genericos, args, &r.nome),
             None => {

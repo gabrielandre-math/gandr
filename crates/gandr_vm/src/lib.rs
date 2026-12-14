@@ -4,6 +4,7 @@
 //! usam a pilha do Rust (os quadros ficam num vetor), então recursão profunda
 //! só para no limite configurado, com o erro E3020.
 
+pub mod poo;
 pub mod valor;
 
 use gandr_bytecode::{Constante, Op, Proto};
@@ -12,7 +13,10 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::io::{BufRead, Write};
 use std::rc::Rc;
-pub use valor::{exibir_real, formatar_numero, Celula, Chave, Closure, Dic, Iterador, Valor};
+pub use valor::{
+    exibir_real, formatar_numero, Celula, Chave, ClasseRt, Closure, Dic, Iterador, Memo, Objeto,
+    Valor,
+};
 
 /// Erro durante a execução.
 #[derive(Debug, Clone)]
@@ -23,6 +27,8 @@ pub struct ErroExec {
     pub explicacao: Option<String>,
     pub sugestao: Option<String>,
     pub pilha: Vec<(String, Span)>,
+    /// O objeto de erro, quando o erro foi lançado com `falhar` ou já virou objeto.
+    pub valor: Option<Valor>,
 }
 
 impl ErroExec {
@@ -34,7 +40,13 @@ impl ErroExec {
             explicacao: None,
             sugestao: None,
             pilha: Vec::new(),
+            valor: None,
         }
+    }
+
+    pub fn com_valor(mut self, v: Valor) -> Self {
+        self.valor = Some(v);
+        self
     }
 
     pub fn explicando(mut self, t: impl Into<String>) -> Self {
@@ -163,6 +175,15 @@ struct Quadro {
     closure: Rc<Closure>,
     ip: usize,
     base: usize,
+    /// Num construtor: o objeto que a chamada devolve.
+    construcao: Option<Valor>,
+}
+
+/// Um `tente` ativo: para onde ir se acontecer um erro.
+struct Tratador {
+    quadro: usize,
+    pilha: usize,
+    ip: usize,
 }
 
 /// Código de receptor de métodos (mesma ordem de `gandr_semantica::Receptor`).
@@ -176,6 +197,7 @@ pub fn receptor_de(v: &Valor) -> Option<u8> {
         Valor::Dicionario(_) => 5,
         Valor::Tupla(_) => 6,
         Valor::Intervalo(..) => 7,
+        Valor::Conjunto(_) => 8,
         _ => return None,
     })
 }
@@ -185,7 +207,7 @@ pub struct Vm {
     quadros: Vec<Quadro>,
     pub globais: Vec<Valor>,
     nativas: Vec<FnNativa>,
-    pub nomes_nativas: Vec<&'static str>,
+    pub nomes_nativas: Rc<[&'static str]>,
     metodos: Vec<DefMetodo>,
     metodos_por_nome: HashMap<(u8, String), usize>,
     pub ambiente: Box<dyn Ambiente>,
@@ -196,6 +218,15 @@ pub struct Vm {
     /// Estado do gerador de números aleatórios.
     pub aleatorio: u64,
     span_atual: Span,
+    tratadores: Vec<Tratador>,
+    /// Argumentos da linha de comando (para `sistema.argumentos`).
+    pub argumentos: Vec<String>,
+    /// Quando a máquina foi criada (para `tempo.milissegundos`).
+    pub inicio: std::time::Instant,
+    embutidas: Vec<Rc<ClasseRt>>,
+    proximo_id: u64,
+    /// Erros da máquina que viraram objetos (para `relançar` mostrar o erro original).
+    erros_originais: Vec<(Rc<Objeto>, ErroExec)>,
 }
 
 impl Vm {
@@ -228,6 +259,12 @@ impl Vm {
             limite_chamadas: 10_000,
             aleatorio: semente | 1,
             span_atual: Span::default(),
+            tratadores: Vec::new(),
+            argumentos: Vec::new(),
+            inicio: std::time::Instant::now(),
+            embutidas: Vec::new(),
+            proximo_id: 0,
+            erros_originais: Vec::new(),
         }
     }
 
@@ -256,8 +293,10 @@ impl Vm {
         if self.globais.len() < nglobais {
             self.globais.resize(nglobais, Valor::Nulo);
         }
+        self.criar_embutidas();
         self.pilha.clear();
         self.quadros.clear();
+        self.tratadores.clear();
         let closure = Rc::new(Closure {
             proto: principal,
             capturas: Vec::new(),
@@ -269,6 +308,7 @@ impl Vm {
             closure,
             ip: 0,
             base: 1,
+            construcao: None,
         });
         let r = self.laco(0);
         self.quadros.clear();
@@ -292,6 +332,26 @@ impl Vm {
                 self.entrar(c, args.len())?;
                 self.laco(profundidade)?;
                 Ok(self.pilha.pop().unwrap_or(Valor::Nulo))
+            }
+            Valor::Memo(m) => {
+                let m = m.clone();
+                self.chamar_memo(&m, args.to_vec())
+            }
+            Valor::Classe(c) => {
+                let profundidade = self.quadros.len();
+                self.pilha.push(f.clone());
+                self.pilha.extend_from_slice(args);
+                self.construir(c.clone(), args.len())?;
+                if self.quadros.len() > profundidade {
+                    self.laco(profundidade)?;
+                }
+                Ok(self.pilha.pop().unwrap_or(Valor::Nulo))
+            }
+            Valor::Objeto(_) if self.operador(f, "operador chamar").is_some() => {
+                let g = self.operador(f, "operador chamar").unwrap();
+                let mut a = vec![f.clone()];
+                a.extend_from_slice(args);
+                self.chamar(&g, &a)
             }
             v => Err(ErroExec::new_tipo(format!(
                 "{} não é uma função",
@@ -332,6 +392,7 @@ impl Vm {
             closure: c,
             ip: 0,
             base,
+            construcao: None,
         });
         Ok(())
     }
@@ -347,21 +408,45 @@ impl Vm {
     }
 
     fn laco(&mut self, profundidade: usize) -> Resultado<()> {
-        match self.laco_interno(profundidade) {
-            Ok(()) => Ok(()),
-            Err(mut e) => {
-                if e.span.is_none() {
-                    e.span = Some(self.span_atual);
+        loop {
+            match self.laco_interno(profundidade) {
+                Ok(()) => return Ok(()),
+                Err(mut e) => {
+                    if e.span.is_none() {
+                        e.span = Some(self.span_atual);
+                    }
+                    if e.pilha.is_empty() {
+                        e.pilha = self.pilha_de_chamadas();
+                    }
+                    // um `tente` desta execução trata o erro? (o limite de passos não se trata)
+                    let pode = e.codigo != "E3021"
+                        && e.codigo != "E0000"
+                        && self.tratadores.last().is_some_and(|t| {
+                            t.quadro >= profundidade && t.quadro < self.quadros.len()
+                        });
+                    if pode {
+                        let t = self.tratadores.pop().unwrap();
+                        let v = self.valor_do_erro(&e);
+                        self.quadros.truncate(t.quadro + 1);
+                        self.pilha.truncate(t.pilha);
+                        self.pilha.push(v);
+                        self.quadros[t.quadro].ip = t.ip;
+                        continue;
+                    }
+                    while self
+                        .tratadores
+                        .last()
+                        .is_some_and(|t| t.quadro >= profundidade)
+                    {
+                        self.tratadores.pop();
+                    }
+                    // desfaz os quadros desta execução
+                    while self.quadros.len() > profundidade {
+                        let q = self.quadros.pop().unwrap();
+                        self.pilha.truncate(q.base.saturating_sub(1));
+                    }
+                    return Err(e);
                 }
-                if e.pilha.is_empty() {
-                    e.pilha = self.pilha_de_chamadas();
-                }
-                // desfaz os quadros desta execução
-                while self.quadros.len() > profundidade {
-                    let q = self.quadros.pop().unwrap();
-                    self.pilha.truncate(q.base.saturating_sub(1));
-                }
-                Err(e)
             }
         }
     }
@@ -532,6 +617,28 @@ impl Vm {
                             continue;
                         }
                     }
+                    if let Valor::Objeto(_) = &a {
+                        let nome = match op {
+                            Op::Soma => "operador +",
+                            Op::Sub => "operador -",
+                            Op::Mul => "operador *",
+                            Op::Div => "operador /",
+                            Op::DivInt => "operador \\",
+                            Op::Resto => "operador %",
+                            Op::Pot => "operador **",
+                            _ => "",
+                        };
+                        if let Some(f) = self.operador(&a, nome) {
+                            self.pilha.push(f.clone());
+                            self.pilha.push(a);
+                            self.pilha.push(b);
+                            salvar!();
+                            self.span_atual = proto.spans[ip - 1];
+                            tentar!(self.chamar_valor(f, 2));
+                            restaurar!();
+                            continue;
+                        }
+                    }
                     let r = tentar!(aritmetica(op, &a, &b));
                     self.pilha.push(r);
                 }
@@ -543,6 +650,20 @@ impl Vm {
                             None => erro!(estouro()),
                         },
                         Valor::Real(r) => Valor::Real(-r),
+                        v @ Valor::Objeto(_) => {
+                            let Some(f) = self.operador(&v, "operador neg") else {
+                                erro!(ErroExec::new_tipo(format!(
+                                    "a classe {} não define `operador -` (unário)",
+                                    v.descrever_tipo()
+                                )))
+                            };
+                            self.pilha.push(f.clone());
+                            self.pilha.push(v);
+                            salvar!();
+                            tentar!(self.chamar_valor(f, 1));
+                            restaurar!();
+                            continue;
+                        }
                         v => erro!(ErroExec::new_tipo(format!(
                             "não dá para negar {}",
                             v.nome_tipo()
@@ -573,7 +694,12 @@ impl Vm {
                 Op::Igual | Op::Diferente => {
                     let b = self.pop();
                     let a = self.pop();
-                    let r = a.igual(&b);
+                    let r = if matches!(a, Valor::Objeto(_)) {
+                        salvar!();
+                        tentar!(self.igual_valores(&a, &b))
+                    } else {
+                        a.igual(&b)
+                    };
                     self.pilha
                         .push(Valor::Logico(if op == Op::Igual { r } else { !r }));
                 }
@@ -588,7 +714,13 @@ impl Vm {
                             _ => x >= y,
                         }
                     } else {
-                        match a.comparar(&b) {
+                        let ordem = if matches!(a, Valor::Objeto(_)) {
+                            salvar!();
+                            tentar!(self.comparar_objetos(&a, &b))
+                        } else {
+                            a.comparar(&b)
+                        };
+                        match ordem {
                             Some(o) => match op {
                                 Op::Menor => o.is_lt(),
                                 Op::MenorIgual => o.is_le(),
@@ -705,6 +837,15 @@ impl Vm {
                 Op::Indice => {
                     let i = self.pop();
                     let c = self.pop();
+                    if let Some(f) = self.operador(&c, "operador []") {
+                        self.pilha.push(f.clone());
+                        self.pilha.push(c);
+                        self.pilha.push(i);
+                        salvar!();
+                        tentar!(self.chamar_valor(f, 2));
+                        restaurar!();
+                        continue;
+                    }
                     let r = tentar!(indexar(&c, &i));
                     self.pilha.push(r);
                 }
@@ -712,6 +853,11 @@ impl Vm {
                     let v = self.pop();
                     let i = self.pop();
                     let c = self.pop();
+                    if let Some(f) = self.operador(&c, "operador []=") {
+                        salvar!();
+                        tentar!(self.chamar(&f, &[c, i, v]));
+                        continue;
+                    }
                     tentar!(guardar_indice(&c, &i, v));
                 }
                 Op::CampoTupla(i) => {
@@ -750,6 +896,27 @@ impl Vm {
                             let g = self.nativas[i as usize];
                             let r = tentar!(g(self, &args));
                             self.pilha.push(r);
+                        }
+                        Valor::Classe(c) => {
+                            salvar!();
+                            self.span_atual = proto.spans[ip - 1];
+                            tentar!(self.construir(c, n));
+                            restaurar!();
+                        }
+                        Valor::Memo(m) => {
+                            let args = self.pilha.split_off(self.pilha.len() - n);
+                            self.pilha.pop();
+                            salvar!();
+                            let r = tentar!(self.chamar_memo(&m, args));
+                            self.pilha.push(r);
+                        }
+                        v @ Valor::Objeto(_) if self.operador(&v, "operador chamar").is_some() => {
+                            let g = self.operador(&v, "operador chamar").unwrap();
+                            let inicio = self.pilha.len() - n - 1;
+                            self.pilha.insert(inicio, g.clone());
+                            salvar!();
+                            tentar!(self.chamar_valor(g, n + 1));
+                            restaurar!();
                         }
                         Valor::Nulo => erro!(ErroExec::novo("E3010", "chamada de um valor nulo")
                             .sugerindo("a variável ainda não recebeu uma função")),
@@ -823,8 +990,15 @@ impl Vm {
                         Valor::Nulo
                     };
                     self.pilha.truncate(base - 1);
-                    self.pilha.push(r);
-                    self.quadros.pop();
+                    let q = self.quadros.pop().unwrap();
+                    self.pilha.push(q.construcao.unwrap_or(r));
+                    while self
+                        .tratadores
+                        .last()
+                        .is_some_and(|t| t.quadro >= self.quadros.len())
+                    {
+                        self.tratadores.pop();
+                    }
                     if self.quadros.len() <= profundidade {
                         return Ok(());
                     }
@@ -852,6 +1026,14 @@ impl Vm {
                         ),
                         Valor::Intervalo(a, b, inc) => Iterador::Intervalo(a, b, inc),
                         Valor::Tupla(t) => Iterador::Lista(t.to_vec(), 0),
+                        Valor::Conjunto(d) => Iterador::Lista(
+                            d.borrow().entradas.iter().map(|(k, _)| k.clone()).collect(),
+                            0,
+                        ),
+                        v @ Valor::Objeto(_) => {
+                            salvar!();
+                            tentar!(self.iterador_objeto(v))
+                        }
                         v => erro!(ErroExec::new_tipo(format!(
                             "não dá para percorrer {} com `para cada`",
                             v.nome_tipo()
@@ -861,7 +1043,19 @@ impl Vm {
                 }
                 Op::IterProximo(slot, d) => {
                     let prox = match &self.pilha[base + slot as usize] {
-                        Valor::Iter(it) => it.borrow_mut().proximo(),
+                        Valor::Iter(it) => {
+                            let obj = match &*it.borrow() {
+                                Iterador::Objeto(o) => Some(o.clone()),
+                                _ => None,
+                            };
+                            match obj {
+                                Some(o) => {
+                                    salvar!();
+                                    tentar!(self.proximo_objeto(&o))
+                                }
+                                None => it.borrow_mut().proximo(),
+                            }
+                        }
                         _ => None,
                     };
                     match prox {
@@ -914,10 +1108,11 @@ impl Vm {
                 Op::Interpolar(n) => {
                     let partes = self.pilha.split_off(self.pilha.len() - n as usize);
                     let mut s = String::new();
+                    salvar!();
                     for p in &partes {
                         match p {
                             Valor::Texto(t) => s.push_str(t),
-                            v => s.push_str(&self.exibir(v)),
+                            v => s.push_str(&tentar!(self.exibir_r(v))),
                         }
                     }
                     self.pilha.push(Valor::texto(&s));
@@ -952,7 +1147,10 @@ impl Vm {
                     let c = self.pop();
                     if !matches!(c, Valor::Logico(true)) {
                         let texto = match msg {
-                            Some(m) => format!("asserção falhou: {}", self.exibir(&m)),
+                            Some(m) => {
+                                salvar!();
+                                format!("asserção falhou: {}", tentar!(self.exibir_r(&m)))
+                            }
                             None => "asserção falhou".to_string(),
                         };
                         erro!(ErroExec::novo("E3040", texto));
@@ -960,10 +1158,119 @@ impl Vm {
                 }
                 Op::TipoDe => {
                     let v = self.pop();
-                    self.pilha.push(Valor::texto(v.nome_tipo()));
+                    match &v {
+                        Valor::Objeto(o) => self.pilha.push(Valor::Texto(o.classe.nome.clone())),
+                        _ => self.pilha.push(Valor::texto(v.nome_tipo())),
+                    }
+                }
+                Op::DefineClasse(i) => {
+                    let d = proto.classes[i as usize].clone();
+                    let c = tentar!(self.definir_classe(&d));
+                    self.pilha.push(c);
+                }
+                Op::ObtemNome(c) => {
+                    let nome = texto_constante(&proto, c);
+                    salvar!();
+                    self.span_atual = proto.spans[ip - 1];
+                    tentar!(self.obter_membro(&nome));
+                    restaurar!();
+                }
+                Op::GuardaNome(c) => {
+                    let nome = texto_constante(&proto, c);
+                    salvar!();
+                    self.span_atual = proto.spans[ip - 1];
+                    tentar!(self.guardar_membro(&nome));
+                }
+                Op::ChamaMetodoNome(c, n) => {
+                    let nome = texto_constante(&proto, c);
+                    salvar!();
+                    self.span_atual = proto.spans[ip - 1];
+                    tentar!(self.chamar_metodo_nome(&nome, n as usize));
+                    restaurar!();
+                }
+                Op::ChamaSuper(c, n) => {
+                    let nome = texto_constante(&proto, c);
+                    salvar!();
+                    self.span_atual = proto.spans[ip - 1];
+                    tentar!(self.chamar_super(&nome, n as usize));
+                    restaurar!();
+                }
+                Op::CampoObjeto(i) => {
+                    let v = self.pop();
+                    match &v {
+                        Valor::Objeto(o) => {
+                            let x = o
+                                .campos
+                                .borrow()
+                                .get(i as usize)
+                                .cloned()
+                                .unwrap_or(Valor::Nulo);
+                            self.pilha.push(x);
+                        }
+                        _ => self.pilha.push(Valor::Nulo),
+                    }
+                }
+                Op::TestaVariante(i) => {
+                    let v = self.pop();
+                    let r = matches!(&v, Valor::Objeto(o) if o.variante == Some(i));
+                    self.pilha.push(Valor::Logico(r));
+                }
+                Op::EClasse(g) => {
+                    let v = self.pop();
+                    let r = matches!(&v, Valor::Objeto(o) if o.classe.ancestrais.contains(&g));
+                    self.pilha.push(Valor::Logico(r));
+                }
+                Op::EhTipo(t) => {
+                    let v = self.pop();
+                    let r = match t {
+                        0 => matches!(v, Valor::Inteiro(_)),
+                        1 => matches!(v, Valor::Real(_)),
+                        2 => matches!(v, Valor::Texto(_)),
+                        3 => matches!(v, Valor::Logico(_)),
+                        4 => matches!(v, Valor::Caractere(_)),
+                        5 => matches!(v, Valor::Vetor(_)),
+                        6 => matches!(v, Valor::Dicionario(_)),
+                        7 => matches!(v, Valor::Tupla(_)),
+                        8 => matches!(v, Valor::Conjunto(_)),
+                        9 => matches!(v, Valor::Nulo),
+                        10 => matches!(v, Valor::Funcao(_) | Valor::Nativa(_) | Valor::Memo(_)),
+                        _ => false,
+                    };
+                    self.pilha.push(Valor::Logico(r));
+                }
+                Op::Tente(d) => self.novo_tratador(d as usize),
+                Op::FimTente => {
+                    self.tratadores.pop();
+                }
+                Op::Falhar | Op::Relancar => {
+                    let v = self.pop();
+                    let e = self.erro_lancado(v, op == Op::Relancar);
+                    erro!(e);
+                }
+                Op::NovoConjunto(n) => {
+                    let itens = self.pilha.split_off(self.pilha.len() - n as usize);
+                    let mut d = Dic::default();
+                    for k in itens {
+                        let Some(c) = Chave::de(&k) else {
+                            erro!(chave_invalida(&k));
+                        };
+                        d.inserir(c, k, Valor::Nulo);
+                    }
+                    self.pilha.push(Valor::Conjunto(Rc::new(RefCell::new(d))));
+                }
+                Op::Memorizar => {
+                    let f = self.pop();
+                    self.pilha.push(poo::memorizar(f));
                 }
             }
         }
+    }
+}
+
+fn texto_constante(proto: &Proto, c: u32) -> Rc<str> {
+    match &proto.constantes[c as usize] {
+        Constante::Texto(t) => t.clone(),
+        _ => Rc::from(""),
     }
 }
 
@@ -1112,7 +1419,9 @@ pub fn contem(colecao: &Valor, item: &Valor) -> Resultado<bool> {
                 )))
             }
         },
-        Valor::Dicionario(d) => Chave::de(item).is_some_and(|k| d.borrow().contem(&k)),
+        Valor::Dicionario(d) | Valor::Conjunto(d) => {
+            Chave::de(item).is_some_and(|k| d.borrow().contem(&k))
+        }
         Valor::Intervalo(a, b, inc) => match item {
             Valor::Inteiro(n) => *n >= *a && if *inc { *n <= *b } else { *n < *b },
             _ => false,

@@ -1,0 +1,969 @@
+//! Classes, objetos e exceções em tempo de execução.
+
+use crate::valor::{ClasseRt, Memo, Objeto};
+use crate::{Chave, Dic, Iterador, Valor};
+use crate::{ErroExec, Resultado, Tratador, Vm};
+use gandr_bytecode::ClasseDesc;
+use gandr_diagnosticos::{sem_acentos, CAMPOS_ERRO, CAMPOS_REFLEXAO, CLASSES_ERRO, CLASSES_EXTRAS};
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::rc::Rc;
+
+/// Índices das classes de erro embutidas (mesma ordem de `CLASSES_ERRO`).
+pub const ERRO: usize = 0;
+
+fn nome_classe_erro(codigo: &str) -> &'static str {
+    match codigo {
+        "E3001" | "E3002" | "E3004" | "E3012" | "E3005" | "E3006" => "ErroAritmético",
+        "E3007" => "ErroDeÍndice",
+        "E3008" => "ErroDeChave",
+        "E3010" => "ErroDeNulo",
+        "E3011" => "ErroDeTipo",
+        "E3003" => "ErroDeConversão",
+        "E3040" => "ErroDeAsserção",
+        "E3020" => "ErroDeEstouroDePilha",
+        "E3060" => "ErroDeArquivo",
+        "E3062" => "ErroNãoImplementado",
+        "E3063" => "ErroDeValor",
+        _ => "Erro",
+    }
+}
+
+pub(crate) fn erro_membro(o_que: &str, nome: &str) -> ErroExec {
+    ErroExec::novo("E3061", format!("{o_que} não tem o membro `{nome}`"))
+        .explicando("só existem os campos e métodos declarados na classe (e nas que ela herda)")
+}
+
+impl Vm {
+    /// Cria as classes embutidas (erros, interfaces e `Reflexão`) nas primeiras globais.
+    pub(crate) fn criar_embutidas(&mut self) {
+        if self.embutidas.is_empty() {
+            let mut lista: Vec<Rc<ClasseRt>> = Vec::new();
+            for (i, (nome, pai)) in CLASSES_ERRO.iter().enumerate() {
+                let pai = if pai.is_empty() {
+                    None
+                } else {
+                    Some(lista[ERRO].clone())
+                };
+                let campos: Vec<Rc<str>> = CAMPOS_ERRO.iter().map(|c| Rc::from(*c)).collect();
+                let mut ancestrais = vec![i as u32];
+                if let Some(p) = &pai {
+                    ancestrais.extend(p.ancestrais.iter().copied());
+                }
+                lista.push(Rc::new(classe_vazia(
+                    nome, i as u32, 0, pai, ancestrais, campos, true,
+                )));
+            }
+            for (k, nome) in CLASSES_EXTRAS.iter().enumerate() {
+                let g = (CLASSES_ERRO.len() + k) as u32;
+                let (tipo, campos) = if *nome == "Reflexão" {
+                    (2, CAMPOS_REFLEXAO.iter().map(|c| Rc::from(*c)).collect())
+                } else {
+                    (1, Vec::new())
+                };
+                lista.push(Rc::new(classe_vazia(
+                    nome,
+                    g,
+                    tipo,
+                    None,
+                    vec![g],
+                    campos,
+                    false,
+                )));
+            }
+            self.embutidas = lista;
+        }
+        for (i, c) in self.embutidas.iter().enumerate() {
+            if i < self.globais.len() && matches!(self.globais[i], Valor::Nulo) {
+                self.globais[i] = Valor::Classe(c.clone());
+            }
+        }
+    }
+
+    pub(crate) fn embutida(&self, nome: &str) -> Rc<ClasseRt> {
+        self.embutidas
+            .iter()
+            .find(|c| &*c.nome == nome)
+            .cloned()
+            .unwrap_or_else(|| self.embutidas[ERRO].clone())
+    }
+
+    pub fn novo_objeto(
+        &mut self,
+        classe: &Rc<ClasseRt>,
+        variante: Option<u16>,
+        campos: Vec<Valor>,
+    ) -> Valor {
+        self.proximo_id += 1;
+        Valor::Objeto(Rc::new(Objeto {
+            classe: classe.clone(),
+            id: self.proximo_id,
+            variante,
+            campos: RefCell::new(campos),
+        }))
+    }
+
+    /// Cria um objeto de erro de uma classe embutida.
+    pub fn objeto_erro(&mut self, classe: &str, mensagem: &str) -> Valor {
+        let c = self.embutida(classe);
+        let pilha = self.texto_pilha();
+        self.novo_objeto(
+            &c,
+            None,
+            vec![Valor::texto(mensagem), Valor::Nulo, Valor::texto(&pilha)],
+        )
+    }
+
+    fn texto_pilha(&self) -> String {
+        let mut s = String::new();
+        for (f, sp) in self.pilha_de_chamadas() {
+            if !s.is_empty() {
+                s.push('\n');
+            }
+            let _ = sp;
+            s.push_str(&format!("em {f}"));
+        }
+        s
+    }
+
+    /// Converte um erro de execução no objeto de erro que o `pegue` recebe.
+    pub(crate) fn valor_do_erro(&mut self, e: &ErroExec) -> Valor {
+        if let Some(v) = &e.valor {
+            return v.clone();
+        }
+        let v = self.objeto_erro(nome_classe_erro(e.codigo), &e.mensagem);
+        if let Valor::Objeto(o) = &v {
+            self.erros_originais.push((o.clone(), e.clone()));
+            if self.erros_originais.len() > 16 {
+                self.erros_originais.remove(0);
+            }
+        }
+        v
+    }
+
+    /// O erro que `falhar` (ou `relançar`) lança com este valor.
+    pub(crate) fn erro_lancado(&mut self, v: Valor, relancar: bool) -> ErroExec {
+        if relancar {
+            if let Valor::Objeto(o) = &v {
+                if let Some((_, e)) = self.erros_originais.iter().find(|(x, _)| Rc::ptr_eq(x, o)) {
+                    let mut e = e.clone();
+                    e.valor = Some(v.clone());
+                    return e;
+                }
+            }
+        }
+        let v = match v {
+            Valor::Texto(t) => self.objeto_erro("Erro", &t),
+            v => v,
+        };
+        let mensagem = match &v {
+            Valor::Objeto(o) if o.classe.eh_erro => {
+                let pilha = self.texto_pilha();
+                if let Some(i) = o.posicao("pilha") {
+                    let mut c = o.campos.borrow_mut();
+                    if matches!(&c[i], Valor::Texto(t) if t.is_empty())
+                        || matches!(c[i], Valor::Nulo)
+                    {
+                        c[i] = Valor::texto(&pilha);
+                    }
+                }
+                self.exibir(&v)
+            }
+            v => self.exibir(v),
+        };
+        ErroExec::novo("E3050", mensagem)
+            .explicando("o erro foi lançado com `falhar` e nenhum `tente ... pegue` o tratou")
+            .sugerindo("envolva a chamada num `tente` e trate o erro num `pegue`")
+            .com_valor(v)
+    }
+
+    // ----- definição de classes ------------------------------------------------
+
+    pub(crate) fn definir_classe(&mut self, d: &ClasseDesc) -> Resultado<Valor> {
+        let n = d.metodos.len() + d.tem_iniciar as usize;
+        let mut fechos = self.pilha.split_off(self.pilha.len() - n);
+        let iniciar = if d.tem_iniciar {
+            Some(fechos.remove(0))
+        } else {
+            None
+        };
+        let classe_de = |vm: &Vm, g: u32| -> Option<Rc<ClasseRt>> {
+            match vm.globais.get(g as usize) {
+                Some(Valor::Classe(c)) => Some(c.clone()),
+                _ => None,
+            }
+        };
+        let pai = d.pai.and_then(|g| classe_de(self, g));
+        let interfaces: Vec<Rc<ClasseRt>> = d
+            .interfaces
+            .iter()
+            .filter_map(|g| classe_de(self, *g))
+            .collect();
+        let mesclas: Vec<Rc<ClasseRt>> = d
+            .mesclas
+            .iter()
+            .filter_map(|g| classe_de(self, *g))
+            .collect();
+        let mut ancestrais = vec![d.global];
+        let mut campos: Vec<Rc<str>> = Vec::new();
+        let mut iniciares = Vec::new();
+        let mut metodos: HashMap<Rc<str>, Valor> = HashMap::new();
+        let mut obter = HashMap::new();
+        let mut definir = HashMap::new();
+        for i in &interfaces {
+            ancestrais.extend(i.ancestrais.iter().copied());
+            for (k, v) in &i.metodos {
+                metodos.insert(k.clone(), v.clone());
+            }
+        }
+        if let Some(p) = &pai {
+            ancestrais.extend(p.ancestrais.iter().copied());
+            campos.extend(p.campos.iter().cloned());
+            iniciares.extend(p.iniciares.iter().cloned());
+            for (k, v) in &p.metodos {
+                metodos.insert(k.clone(), v.clone());
+            }
+            obter.extend(p.obter.iter().map(|(k, v)| (k.clone(), v.clone())));
+            definir.extend(p.definir.iter().map(|(k, v)| (k.clone(), v.clone())));
+        }
+        for m in &mesclas {
+            ancestrais.extend(m.ancestrais.iter().copied());
+            for c in &m.campos {
+                if !campos.contains(c) {
+                    campos.push(c.clone());
+                }
+            }
+            iniciares.extend(m.iniciares.iter().cloned());
+            for (k, v) in &m.metodos {
+                metodos.insert(k.clone(), v.clone());
+            }
+            obter.extend(m.obter.iter().map(|(k, v)| (k.clone(), v.clone())));
+            definir.extend(m.definir.iter().map(|(k, v)| (k.clone(), v.clone())));
+        }
+        for c in &d.campos {
+            if !campos.contains(c) {
+                campos.push(c.clone());
+            }
+        }
+        if let Some(f) = iniciar {
+            iniciares.push(f);
+        }
+        let mut metodos_estaticos = HashMap::new();
+        let mut nomes_metodos = Vec::new();
+        let mut nomes_estaticos = Vec::new();
+        for ((nome, estatico), f) in d.metodos.iter().zip(fechos) {
+            if *estatico {
+                nomes_estaticos.push(nome.clone());
+                metodos_estaticos.insert(nome.clone(), f);
+            } else if let Some(campo) = nome.strip_prefix("obter ") {
+                obter.insert(Rc::from(campo), f);
+            } else if let Some(campo) = nome.strip_prefix("definir ") {
+                definir.insert(Rc::from(campo), f);
+            } else {
+                nomes_metodos.push(nome.clone());
+                metodos.insert(nome.clone(), f);
+            }
+        }
+        let indice = campos
+            .iter()
+            .enumerate()
+            .map(|(i, c)| (c.clone(), i))
+            .collect();
+        let estaticos = d
+            .estaticos
+            .iter()
+            .map(|s| (s.clone(), Valor::Nulo))
+            .collect();
+        let eh_erro = d.eh_erro || pai.as_ref().is_some_and(|p| p.eh_erro);
+        let classe = ClasseRt {
+            nome: d.nome.clone(),
+            global: d.global,
+            tipo: d.tipo,
+            pai,
+            ancestrais,
+            campos,
+            indice,
+            iniciares,
+            metodos,
+            obter,
+            definir,
+            estaticos: RefCell::new(estaticos),
+            metodos_estaticos,
+            variantes: d.variantes.clone(),
+            unitarias: RefCell::new(vec![None; d.variantes.len()]),
+            abstrata: d.abstrata,
+            eh_erro,
+            decoradores: d.decoradores.clone(),
+            decoradores_membros: d.decoradores_membros.clone(),
+            nomes_metodos,
+            nomes_estaticos,
+        };
+        Ok(Valor::Classe(Rc::new(classe)))
+    }
+
+    // ----- construção -------------------------------------------------------------
+
+    /// `Classe(args)`: a pilha tem [classe, args...]. Pode entrar no construtor.
+    pub(crate) fn construir(&mut self, c: Rc<ClasseRt>, n: usize) -> Resultado<()> {
+        let inicio = self.pilha.len() - n - 1;
+        match c.tipo {
+            1 | 4 => {
+                return Err(ErroExec::new_tipo(format!(
+                    "não dá para criar objetos de {} {}",
+                    if c.tipo == 1 {
+                        "uma interface, como"
+                    } else {
+                        "uma mescla, como"
+                    },
+                    c.nome
+                )))
+            }
+            3 => {
+                return Err(ErroExec::new_tipo(format!(
+                    "use uma das variantes de {} (por exemplo `{}.{}`)",
+                    c.nome,
+                    c.nome,
+                    c.variantes.first().map(|v| &*v.0).unwrap_or("Variante")
+                )))
+            }
+            _ => {}
+        }
+        if c.abstrata {
+            return Err(ErroExec::new_tipo(format!(
+                "a classe {} é abstrata; crie um objeto de uma classe filha",
+                c.nome
+            )));
+        }
+        let args = self.pilha.split_off(inicio + 1);
+        self.pilha.pop();
+        let obj = self.instanciar(&c)?;
+        if c.tipo == 2 {
+            if let Valor::Objeto(o) = &obj {
+                let mut campos = o.campos.borrow_mut();
+                for (i, a) in args.into_iter().enumerate() {
+                    if i < campos.len() && !matches!(a, Valor::Ausente) {
+                        campos[i] = a;
+                    }
+                }
+            }
+            self.pilha.push(obj);
+            return Ok(());
+        }
+        match c.metodos.get("construtor").cloned() {
+            Some(Valor::Funcao(f)) => {
+                self.pilha.push(Valor::Funcao(f.clone()));
+                self.pilha.push(obj.clone());
+                self.pilha.extend(args);
+                self.entrar(f, n + 1)?;
+                self.quadros.last_mut().unwrap().construcao = Some(obj);
+            }
+            _ if c.eh_erro => {
+                if let Valor::Objeto(o) = &obj {
+                    iniciar_erro(o, &args);
+                }
+                self.pilha.push(obj);
+            }
+            _ => {
+                if args.iter().any(|a| !matches!(a, Valor::Ausente)) {
+                    return Err(ErroExec::new_tipo(format!(
+                        "a classe {} não tem construtor, então não recebe argumentos",
+                        c.nome
+                    )));
+                }
+                self.pilha.push(obj);
+            }
+        }
+        Ok(())
+    }
+
+    /// Cria o objeto e roda os valores iniciais dos campos.
+    pub fn instanciar(&mut self, c: &Rc<ClasseRt>) -> Resultado<Valor> {
+        let campos = vec![Valor::Nulo; c.campos.len()];
+        let obj = self.novo_objeto(c, None, campos);
+        if c.eh_erro {
+            if let Valor::Objeto(o) = &obj {
+                let mut cs = o.campos.borrow_mut();
+                if let Some(i) = o.posicao("mensagem") {
+                    cs[i] = Valor::texto("");
+                }
+                if let Some(i) = o.posicao("pilha") {
+                    cs[i] = Valor::texto("");
+                }
+            }
+        }
+        for f in c.iniciares.clone() {
+            self.chamar(&f, std::slice::from_ref(&obj))?;
+        }
+        Ok(obj)
+    }
+
+    /// `super.nome(args)`: a pilha tem [classe mãe, isto, args...].
+    pub(crate) fn chamar_super(&mut self, nome: &str, n: usize) -> Resultado<()> {
+        let inicio = self.pilha.len() - n - 2;
+        let Valor::Classe(pai) = self.pilha[inicio].clone() else {
+            self.pilha.truncate(inicio);
+            self.pilha.push(Valor::Nulo);
+            return Ok(());
+        };
+        if let Some(Valor::Funcao(f)) = pai.metodos.get(nome).cloned() {
+            self.pilha[inicio] = Valor::Funcao(f.clone());
+            return self.entrar(f, n + 1);
+        }
+        let args = self.pilha.split_off(inicio + 2);
+        let isto = self.pilha.pop().unwrap_or(Valor::Nulo);
+        self.pilha.pop();
+        let r = if nome == "construtor" {
+            if pai.eh_erro {
+                if let Valor::Objeto(o) = &isto {
+                    iniciar_erro(o, &args);
+                }
+            }
+            Valor::Nulo
+        } else if nome == "paraTexto" {
+            Valor::texto(&self.exibir(&isto))
+        } else {
+            return Err(erro_membro(&format!("a classe {}", pai.nome), nome));
+        };
+        self.pilha.push(r);
+        Ok(())
+    }
+
+    // ----- membros ------------------------------------------------------------------
+
+    /// `obj.nome`: a pilha tem [obj]. Pode entrar num acessor `obter`.
+    pub(crate) fn obter_membro(&mut self, nome: &str) -> Resultado<()> {
+        let v = self.pilha.pop().unwrap_or(Valor::Nulo);
+        match &v {
+            Valor::Objeto(o) => {
+                if let Some(Valor::Funcao(f)) = o.classe.obter.get(nome).cloned() {
+                    self.pilha.push(Valor::Funcao(f.clone()));
+                    self.pilha.push(v.clone());
+                    return self.entrar(f, 1);
+                }
+                if let Some(x) = o.campo(nome) {
+                    self.pilha.push(x);
+                    return Ok(());
+                }
+                if o.classe.metodos.contains_key(nome) {
+                    return Err(ErroExec::new_tipo(format!(
+                        "`{nome}` é um método; chame-o com `{nome}()`"
+                    )));
+                }
+                Err(erro_membro(&o.classe.nome, nome))
+            }
+            Valor::Classe(c) => {
+                if let Some(i) = c.variantes.iter().position(|x| &*x.0 == nome) {
+                    let u = self.variante(c, i, Vec::new())?;
+                    self.pilha.push(u);
+                    return Ok(());
+                }
+                if let Some(x) = c.estatico(nome) {
+                    self.pilha.push(x);
+                    return Ok(());
+                }
+                if let Some(x) = c.metodo_estatico(nome) {
+                    self.pilha.push(x);
+                    return Ok(());
+                }
+                Err(erro_membro(&format!("a classe {}", c.nome), nome))
+            }
+            Valor::Nulo => Err(ErroExec::novo(
+                "E3010",
+                format!("o valor é nulo; não dá para ler `{nome}`"),
+            )
+            .sugerindo("confira com `!= nulo` antes, ou use `?.`")),
+            v => Err(erro_membro(v.nome_tipo(), nome)),
+        }
+    }
+
+    /// `obj.nome = valor`: a pilha tem [obj, valor].
+    pub(crate) fn guardar_membro(&mut self, nome: &str) -> Resultado<()> {
+        let val = self.pilha.pop().unwrap_or(Valor::Nulo);
+        let alvo = self.pilha.pop().unwrap_or(Valor::Nulo);
+        match &alvo {
+            Valor::Objeto(o) => {
+                if let Some(f) = o.classe.definir.get(nome).cloned() {
+                    self.chamar(&f, &[alvo.clone(), val])?;
+                    return Ok(());
+                }
+                match o.posicao(nome) {
+                    Some(i) => {
+                        o.campos.borrow_mut()[i] = val;
+                        Ok(())
+                    }
+                    None => Err(erro_membro(&o.classe.nome, nome)),
+                }
+            }
+            Valor::Classe(c) => {
+                if c.guardar_estatico(nome, val) {
+                    Ok(())
+                } else {
+                    Err(erro_membro(&format!("a classe {}", c.nome), nome))
+                }
+            }
+            Valor::Nulo => Err(ErroExec::novo(
+                "E3010",
+                format!("o valor é nulo; não dá para guardar em `{nome}`"),
+            )),
+            v => Err(erro_membro(v.nome_tipo(), nome)),
+        }
+    }
+
+    pub(crate) fn variante(
+        &mut self,
+        c: &Rc<ClasseRt>,
+        i: usize,
+        args: Vec<Valor>,
+    ) -> Resultado<Valor> {
+        let ncampos = c.variantes[i].1.len();
+        if ncampos == 0 {
+            if let Some(u) = c.unitarias.borrow()[i].clone() {
+                return Ok(u);
+            }
+            let u = self.novo_objeto(c, Some(i as u16), Vec::new());
+            c.unitarias.borrow_mut()[i] = Some(u.clone());
+            return Ok(u);
+        }
+        let mut campos: Vec<Valor> = args
+            .into_iter()
+            .map(|a| {
+                if matches!(a, Valor::Ausente) {
+                    Valor::Nulo
+                } else {
+                    a
+                }
+            })
+            .collect();
+        campos.resize(ncampos, Valor::Nulo);
+        Ok(self.novo_objeto(c, Some(i as u16), campos))
+    }
+
+    /// `alvo.nome(args)` para objetos, classes e valores embutidos.
+    /// A pilha tem [alvo, args...]. Pode entrar num método.
+    pub(crate) fn chamar_metodo_nome(&mut self, nome: &str, n: usize) -> Resultado<()> {
+        let inicio = self.pilha.len() - n - 1;
+        let alvo = self.pilha[inicio].clone();
+        match &alvo {
+            Valor::Objeto(o) => {
+                if let Some(f) = o.classe.metodos.get(nome).cloned() {
+                    self.pilha.insert(inicio, f.clone());
+                    return self.chamar_valor(f, n + 1);
+                }
+                if let Some(f) = o.campo(nome) {
+                    if matches!(
+                        f,
+                        Valor::Funcao(_) | Valor::Nativa(_) | Valor::Memo(_) | Valor::Objeto(_)
+                    ) {
+                        self.pilha[inicio] = f.clone();
+                        return self.chamar_valor(f, n);
+                    }
+                }
+                let args = self.pilha.split_off(inicio + 1);
+                self.pilha.pop();
+                let r = self.metodo_embutido_objeto(o, nome, args)?;
+                self.pilha.push(r);
+                Ok(())
+            }
+            Valor::Classe(c) => {
+                if let Some(f) = c.metodo_estatico(nome) {
+                    self.pilha[inicio] = f.clone();
+                    return self.chamar_valor(f, n);
+                }
+                let args = self.pilha.split_off(inicio + 1);
+                self.pilha.pop();
+                let r = if let Some(i) = c.variantes.iter().position(|x| &*x.0 == nome) {
+                    self.variante(c, i, args)?
+                } else if c.tipo == 3 && (nome == "valores" || nome == "todos") {
+                    let mut v = Vec::new();
+                    for i in 0..c.variantes.len() {
+                        if c.variantes[i].1.is_empty() {
+                            v.push(self.variante(c, i, Vec::new())?);
+                        }
+                    }
+                    Valor::vetor(v)
+                } else if let Some(f) = c.estatico(nome) {
+                    self.pilha.push(f.clone());
+                    self.pilha.extend(args);
+                    return self.chamar_valor(f, n);
+                } else {
+                    return Err(erro_membro(&format!("a classe {}", c.nome), nome));
+                };
+                self.pilha.push(r);
+                Ok(())
+            }
+            Valor::Nulo => Err(ErroExec::novo(
+                "E3010",
+                format!("o valor é nulo; não dá para chamar `{nome}`"),
+            )
+            .sugerindo("confira com `!= nulo` antes, ou use `?.`")),
+            v => {
+                let codigo = crate::receptor_de(v);
+                match codigo.and_then(|c| self.metodos_por_nome.get(&(c, sem_acentos(nome)))) {
+                    Some(&i) => {
+                        let args = self.pilha.split_off(inicio);
+                        let g = self.metodos[i].f;
+                        let r = g(self, &args)?;
+                        self.pilha.push(r);
+                        Ok(())
+                    }
+                    None => Err(ErroExec::new_tipo(format!(
+                        "{} não tem o método `{nome}`",
+                        v.nome_tipo()
+                    ))),
+                }
+            }
+        }
+    }
+
+    fn metodo_embutido_objeto(
+        &mut self,
+        o: &Rc<Objeto>,
+        nome: &str,
+        args: Vec<Valor>,
+    ) -> Resultado<Valor> {
+        let c = &o.classe;
+        Ok(match nome {
+            "com" if c.tipo == 2 => {
+                let mut campos = o.campos.borrow().clone();
+                for (i, a) in args.into_iter().enumerate() {
+                    if i < campos.len() && !matches!(a, Valor::Ausente) {
+                        campos[i] = a;
+                    }
+                }
+                self.novo_objeto(c, None, campos)
+            }
+            "nome" if c.tipo == 3 => match o.variante {
+                Some(i) => Valor::Texto(c.variantes[i as usize].0.clone()),
+                None => Valor::texto(""),
+            },
+            "ordinal" if c.tipo == 3 => Valor::Inteiro(o.variante.unwrap_or(0) as i64),
+            "paraTexto" => Valor::texto(&self.exibir(&Valor::Objeto(o.clone()))),
+            _ => return Err(erro_membro(&c.nome, nome)),
+        })
+    }
+
+    /// Chama `f` com a pilha já arrumada como [f, args(n)].
+    pub(crate) fn chamar_valor(&mut self, f: Valor, n: usize) -> Resultado<()> {
+        match f {
+            Valor::Funcao(c) => self.entrar(c, n),
+            f => {
+                let args = self.pilha.split_off(self.pilha.len() - n);
+                self.pilha.pop();
+                let r = self.chamar(&f, &args)?;
+                self.pilha.push(r);
+                Ok(())
+            }
+        }
+    }
+
+    /// Método de operador definido pela classe do objeto.
+    pub(crate) fn operador(&self, v: &Valor, nome: &str) -> Option<Valor> {
+        match v {
+            Valor::Objeto(o) => o.classe.metodos.get(nome).cloned(),
+            _ => None,
+        }
+    }
+
+    /// Compara dois objetos com `operador <` ou `comparar`.
+    pub fn comparar_objetos(
+        &mut self,
+        a: &Valor,
+        b: &Valor,
+    ) -> Resultado<Option<std::cmp::Ordering>> {
+        if let Some(f) = self.operador(a, "comparar") {
+            let r = self.chamar(&f, &[a.clone(), b.clone()])?;
+            return Ok(match r {
+                Valor::Inteiro(n) => Some(n.cmp(&0)),
+                _ => None,
+            });
+        }
+        if let Some(f) = self.operador(a, "operador <") {
+            let menor = matches!(
+                self.chamar(&f, &[a.clone(), b.clone()])?,
+                Valor::Logico(true)
+            );
+            if menor {
+                return Ok(Some(std::cmp::Ordering::Less));
+            }
+            let maior = matches!(
+                self.chamar(&f, &[b.clone(), a.clone()])?,
+                Valor::Logico(true)
+            );
+            return Ok(Some(if maior {
+                std::cmp::Ordering::Greater
+            } else {
+                std::cmp::Ordering::Equal
+            }));
+        }
+        Ok(a.comparar(b))
+    }
+
+    /// Comparação geral (usada por `ordenar`, `máximo` e afins).
+    pub fn comparar_valores(
+        &mut self,
+        a: &Valor,
+        b: &Valor,
+    ) -> Resultado<Option<std::cmp::Ordering>> {
+        if matches!(a, Valor::Objeto(_)) {
+            self.comparar_objetos(a, b)
+        } else {
+            Ok(a.comparar(b))
+        }
+    }
+
+    /// Igualdade com `operador ==` quando a classe o define.
+    pub fn igual_valores(&mut self, a: &Valor, b: &Valor) -> Resultado<bool> {
+        if let Some(f) = self.operador(a, "operador ==") {
+            if matches!(b, Valor::Objeto(_)) {
+                let r = self.chamar(&f, &[a.clone(), b.clone()])?;
+                return Ok(matches!(r, Valor::Logico(true)));
+            }
+        }
+        Ok(a.igual(b))
+    }
+
+    /// Texto de um valor usando o `paraTexto` dos objetos.
+    pub fn exibir_r(&mut self, v: &Valor) -> Resultado<String> {
+        self.exibir_modo(v, false)
+    }
+
+    pub fn exibir_modo(&mut self, v: &Valor, literal: bool) -> Resultado<String> {
+        if !contem_objeto(v) {
+            return Ok(if literal {
+                v.exibir_literal(&self.nomes_nativas)
+            } else {
+                self.exibir(v)
+            });
+        }
+        let nomes = self.nomes_nativas.clone();
+        let mut erro = None;
+        let s = v.exibir_com(&nomes, literal, &mut |x| {
+            if erro.is_some() {
+                return None;
+            }
+            let Valor::Objeto(o) = x else { return None };
+            let f = o.classe.metodos.get("paraTexto")?.clone();
+            match self.chamar(&f, std::slice::from_ref(x)) {
+                Ok(Valor::Texto(t)) => Some(t.to_string()),
+                Ok(v) => Some(v.exibir(&nomes)),
+                Err(e) => {
+                    erro = Some(e);
+                    None
+                }
+            }
+        });
+        match erro {
+            Some(e) => Err(e),
+            None => Ok(s),
+        }
+    }
+
+    // ----- iteração e outros ------------------------------------------------------
+
+    /// Iterador para `para cada` sobre um objeto.
+    pub(crate) fn iterador_objeto(&mut self, v: Valor) -> Resultado<Iterador> {
+        let Valor::Objeto(o) = &v else { unreachable!() };
+        if let Some(f) = metodo_flex(o, "iterador") {
+            let it = self.chamar(&f, std::slice::from_ref(&v))?;
+            return match &it {
+                Valor::Objeto(_) => Ok(Iterador::Objeto(it)),
+                Valor::Vetor(x) => Ok(Iterador::Vetor(x.clone(), 0)),
+                _ => Err(ErroExec::new_tipo(
+                    "`iterador()` precisa devolver um iterador",
+                )),
+            };
+        }
+        if metodo_flex(o, "temPróximo").is_some() {
+            return Ok(Iterador::Objeto(v.clone()));
+        }
+        Err(ErroExec::new_tipo(format!(
+            "não dá para percorrer um objeto de {} com `para cada`",
+            o.classe.nome
+        ))
+        .sugerindo("implemente a interface Iterável (método `iterador()`) ou Iterador (`temPróximo()` e `próximo()`)"))
+    }
+
+    pub(crate) fn proximo_objeto(&mut self, it: &Valor) -> Resultado<Option<Valor>> {
+        let Valor::Objeto(o) = it else {
+            return Ok(None);
+        };
+        let tem = metodo_flex(o, "temPróximo")
+            .ok_or_else(|| erro_membro(&o.classe.nome, "temPróximo"))?;
+        let prox =
+            metodo_flex(o, "próximo").ok_or_else(|| erro_membro(&o.classe.nome, "próximo"))?;
+        if !matches!(
+            self.chamar(&tem, std::slice::from_ref(it))?,
+            Valor::Logico(true)
+        ) {
+            return Ok(None);
+        }
+        Ok(Some(self.chamar(&prox, std::slice::from_ref(it))?))
+    }
+
+    pub(crate) fn chamar_memo(&mut self, m: &Rc<Memo>, args: Vec<Valor>) -> Resultado<Valor> {
+        let chave = args
+            .iter()
+            .map(Chave::de)
+            .collect::<Option<Vec<_>>>()
+            .map(Chave::Tupla);
+        if let Some(k) = &chave {
+            if let Some(v) = m.cache.borrow().get(k) {
+                return Ok(v.clone());
+            }
+        }
+        let r = self.chamar(&m.funcao, &args)?;
+        if let Some(k) = chave {
+            m.cache.borrow_mut().insert(k, r.clone());
+        }
+        Ok(r)
+    }
+
+    pub(crate) fn novo_tratador(&mut self, ip: usize) {
+        self.tratadores.push(Tratador {
+            quadro: self.quadros.len() - 1,
+            pilha: self.pilha.len(),
+            ip,
+        });
+    }
+
+    /// Registro `Reflexão` com o que se sabe de uma classe (ou da classe de um objeto).
+    pub fn refletir(&mut self, v: &Valor) -> Valor {
+        let c = match v {
+            Valor::Objeto(o) => Some(o.classe.clone()),
+            Valor::Classe(c) => Some(c.clone()),
+            _ => None,
+        };
+        let textos =
+            |xs: &[Rc<str>]| Valor::vetor(xs.iter().map(|x| Valor::Texto(x.clone())).collect());
+        let campos = match &c {
+            Some(c) => {
+                let mut ms: Vec<Rc<str>> = c.nomes_metodos.clone();
+                ms.extend(c.nomes_estaticos.iter().cloned());
+                let mut d = Dic::default();
+                for (n, ds) in &c.decoradores_membros {
+                    let k = Valor::Texto(n.clone());
+                    if let Some(ch) = Chave::de(&k) {
+                        d.inserir(ch, k, textos(ds));
+                    }
+                }
+                let mut todos_campos = c.campos.clone();
+                for e in c.estaticos.borrow().keys() {
+                    if !todos_campos.contains(e) {
+                        todos_campos.push(e.clone());
+                    }
+                }
+                vec![
+                    Valor::Texto(c.nome.clone()),
+                    Valor::texto(c.tipo_nome()),
+                    c.pai
+                        .as_ref()
+                        .map(|p| Valor::Texto(p.nome.clone()))
+                        .unwrap_or(Valor::Nulo),
+                    textos(&todos_campos),
+                    textos(&ms),
+                    textos(&c.decoradores),
+                    Valor::Dicionario(Rc::new(RefCell::new(d))),
+                ]
+            }
+            None => vec![
+                Valor::texto(v.nome_tipo()),
+                Valor::texto("primitivo"),
+                Valor::Nulo,
+                Valor::vetor(Vec::new()),
+                Valor::vetor(Vec::new()),
+                Valor::vetor(Vec::new()),
+                Valor::Dicionario(Rc::default()),
+            ],
+        };
+        let r = self.embutida("Reflexão");
+        self.novo_objeto(&r, None, campos)
+    }
+}
+
+fn metodo_flex(o: &Objeto, nome: &str) -> Option<Valor> {
+    if let Some(f) = o.classe.metodos.get(nome) {
+        return Some(f.clone());
+    }
+    let alvo = sem_acentos(nome);
+    o.classe
+        .metodos
+        .iter()
+        .find(|(k, _)| sem_acentos(k) == alvo)
+        .map(|(_, v)| v.clone())
+}
+
+fn iniciar_erro(o: &Objeto, args: &[Valor]) {
+    let mut cs = o.campos.borrow_mut();
+    if let (Some(a), Some(i)) = (args.first(), o.posicao("mensagem")) {
+        if !matches!(a, Valor::Ausente) {
+            cs[i] = a.clone();
+        }
+    }
+    if let (Some(a), Some(i)) = (args.get(1), o.posicao("causa")) {
+        if !matches!(a, Valor::Ausente) {
+            cs[i] = a.clone();
+        }
+    }
+}
+
+fn contem_objeto(v: &Valor) -> bool {
+    match v {
+        Valor::Objeto(_) => true,
+        Valor::Vetor(x) => x.borrow().iter().any(contem_objeto),
+        Valor::Tupla(t) => t.iter().any(contem_objeto),
+        Valor::Dicionario(d) => d
+            .borrow()
+            .entradas
+            .iter()
+            .any(|(k, v)| contem_objeto(k) || contem_objeto(v)),
+        Valor::Conjunto(d) => d.borrow().entradas.iter().any(|(k, _)| contem_objeto(k)),
+        Valor::Celula(c) => contem_objeto(&c.borrow()),
+        _ => false,
+    }
+}
+
+fn classe_vazia(
+    nome: &str,
+    global: u32,
+    tipo: u8,
+    pai: Option<Rc<ClasseRt>>,
+    ancestrais: Vec<u32>,
+    campos: Vec<Rc<str>>,
+    eh_erro: bool,
+) -> ClasseRt {
+    let indice = campos
+        .iter()
+        .enumerate()
+        .map(|(i, c)| (c.clone(), i))
+        .collect();
+    ClasseRt {
+        nome: Rc::from(nome),
+        global,
+        tipo,
+        pai,
+        ancestrais,
+        campos,
+        indice,
+        iniciares: Vec::new(),
+        metodos: HashMap::new(),
+        obter: HashMap::new(),
+        definir: HashMap::new(),
+        estaticos: RefCell::new(HashMap::new()),
+        metodos_estaticos: HashMap::new(),
+        variantes: Vec::new(),
+        unitarias: RefCell::new(Vec::new()),
+        abstrata: false,
+        eh_erro,
+        decoradores: Vec::new(),
+        decoradores_membros: Vec::new(),
+        nomes_metodos: Vec::new(),
+        nomes_estaticos: Vec::new(),
+    }
+}
+
+pub(crate) fn memorizar(f: Valor) -> Valor {
+    Valor::Memo(Rc::new(Memo {
+        funcao: f,
+        cache: RefCell::new(HashMap::new()),
+    }))
+}
