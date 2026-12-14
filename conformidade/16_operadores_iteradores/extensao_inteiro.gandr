@@ -1,0 +1,13 @@
+#nível poo
+extensão inteiro {
+    vezes(f: () => vazio) {
+        para i em 0..isto { f() }
+    }
+    fatorial(): inteiro {
+        var r = 1
+        para i em 2..=isto { r *= i }
+        retorna r
+    }
+}
+3.vezes(função() { escreva("oi") })
+escreva(5.fatorial())

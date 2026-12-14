@@ -1,0 +1,11 @@
+#nível poo
+extensão texto {
+    gritar(): texto { retorna isto.maiúsculo() + "!" }
+    éPalíndromo(): lógico {
+        var limpo = isto.minúsculo().substituir(" ", "")
+        retorna limpo == limpo.inverter()
+    }
+}
+escreva("cuidado".gritar())
+escreva("A base do teto desaba".éPalíndromo())
+escreva("gandr".éPalíndromo())

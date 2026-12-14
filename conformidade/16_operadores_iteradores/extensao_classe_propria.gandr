@@ -1,0 +1,10 @@
+#nível poo
+classe Retângulo {
+    l: real
+    a: real
+    construtor(l: real, a: real) { isto.l = l; isto.a = a }
+}
+extensão Retângulo {
+    área(): real { retorna isto.l * isto.a }
+}
+escreva(novo Retângulo(2, 4).área())

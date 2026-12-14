@@ -1,0 +1,3 @@
+#nível poo
+classe Caixa { }
+escreva(novo Caixa() < novo Caixa())

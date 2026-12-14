@@ -1,0 +1,31 @@
+#nível poo
+classe Nó<T> {
+    valor: T
+    próximo: Nó<T>? = nulo
+    construtor(v: T) { isto.valor = v }
+}
+classe ListaLigada<T> implementa Iterável<T> {
+    privado início: Nó<T>? = nulo
+    privado fim: Nó<T>? = nulo
+    adicionar(v: T) {
+        var n = novo Nó<T>(v)
+        se isto.fim == nulo { isto.início = n } senão { isto.fim!.próximo = n }
+        isto.fim = n
+    }
+    iterador(): Iterador<T> { retorna novo IteradorLista<T>(isto.início) }
+}
+classe IteradorLista<T> implementa Iterador<T> {
+    privado atual: Nó<T>?
+    construtor(n: Nó<T>?) { isto.atual = n }
+    temPróximo(): lógico { retorna isto.atual != nulo }
+    próximo(): T {
+        var v = isto.atual!.valor
+        isto.atual = isto.atual!.próximo
+        retorna v
+    }
+}
+var l = novo ListaLigada<texto>()
+l.adicionar("um")
+l.adicionar("dois")
+l.adicionar("três")
+para x em l { escreva(x) }

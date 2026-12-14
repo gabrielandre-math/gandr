@@ -1,0 +1,18 @@
+#nível poo
+classe Vetor2 {
+    x: real
+    y: real
+    construtor(x: real, y: real) { isto.x = x; isto.y = y }
+    operador +(o: Vetor2): Vetor2 { retorna novo Vetor2(isto.x + o.x, isto.y + o.y) }
+    operador -(o: Vetor2): Vetor2 { retorna novo Vetor2(isto.x - o.x, isto.y - o.y) }
+    operador *(k: real): Vetor2 { retorna novo Vetor2(isto.x * k, isto.y * k) }
+    oposto(): Vetor2 { retorna novo Vetor2(-isto.x, -isto.y) }
+    paraTexto(): texto { retorna "(${isto.x}, ${isto.y})" }
+}
+var a = novo Vetor2(1, 2)
+var b = novo Vetor2(3, 5)
+escreva(a + b)
+escreva(b - a)
+escreva(a * 3)
+escreva(a.oposto())
+escreva(a + b * 2)

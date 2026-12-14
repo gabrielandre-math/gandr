@@ -1,0 +1,9 @@
+erro[E2002]: o parâmetro `n` de `trocar` espera inteiro, mas recebeu texto
+ --> generico_tipo_errado.gandr:8:11
+  |
+8 | cx.trocar("dois")
+  |           ^^^^^^ isto é texto
+  |
+  = sugestão: para converter texto em número use inteiro(valor)
+  = saiba mais: gandr explicar E2002
+

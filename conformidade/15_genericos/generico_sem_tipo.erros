@@ -1,0 +1,9 @@
+erro[E2013]: `Caixa` é genérica e precisa dos tipos entre < >
+ --> generico_sem_tipo.gandr:6:8
+  |
+6 | var x: Caixa = novo Caixa<inteiro>(1)
+  |        ^^^^^ faltam os tipos
+  |
+  = sugestão: por exemplo `Caixa<inteiro>`
+  = saiba mais: gandr explicar E2013
+

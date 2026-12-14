@@ -1,0 +1,4 @@
+#nível poo
+classe X {
+    operador e(o: X): lógico { retorna verdadeiro }
+}
