@@ -182,6 +182,9 @@ catalogo! {
     "E3011", "tipo errado durante a execução",
     "Um valor do tipo `qualquer` (ou de um parâmetro sem tipo declarado) chegou com um tipo que a operação não aceita. Declarar os tipos dos parâmetros faz o verificador achar este erro antes de rodar.";
 
+    "E3012", "operação matemática inválida",
+    "A operação não tem resultado para esses valores, como raiz de número negativo ou sorteio entre um mínimo maior que o máximo. A mensagem diz qual valor causou o problema.";
+
     "E3020", "estouro de pilha",
     "Chamadas demais, uma dentro da outra, quase sempre por recursão sem caso base (ou com caso base que nunca é alcançado). Confira se a função para em algum momento e se cada chamada se aproxima do caso base.\n\n    função fatorial(n: inteiro): inteiro {\n        se n <= 1 { retorna 1 }          // caso base\n        retorna n * fatorial(n - 1)      // aproxima do caso base\n    }";
 

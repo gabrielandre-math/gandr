@@ -1,8 +1,11 @@
 [package]
 name = "gandr_bytecode"
+description = "Instruções da máquina virtual do Gandr e o desmontador em português"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
 repository.workspace = true
+rust-version.workspace = true
 
 [dependencies]
+gandr_diagnosticos = { path = "../gandr_diagnosticos" }

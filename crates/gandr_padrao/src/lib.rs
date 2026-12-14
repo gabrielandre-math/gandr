@@ -1,1 +1,894 @@
-pub fn _x(){}
+//! Biblioteca padrão do Gandr.
+//!
+//! As assinaturas (tipos, parâmetros, descrições) ficam em
+//! `gandr_semantica::nativas`; aqui ficam as implementações, ligadas pelo nome.
+//! O teste `toda_assinatura_tem_implementacao` garante que nenhuma falte.
+
+use gandr_diagnosticos::sem_acentos;
+use gandr_semantica::{Receptor, METODOS, NATIVAS};
+use gandr_vm::{exibir_real, formatar_numero, Ambiente, Chave, DefMetodo, Dic, ErroExec, FnNativa, Resultado, Valor, Vm};
+use std::cell::RefCell;
+use std::cmp::Ordering;
+use std::rc::Rc;
+
+/// Cria uma máquina virtual com toda a biblioteca padrão instalada.
+pub fn nova_vm(ambiente: Box<dyn Ambiente>) -> Vm {
+    Vm::new(nativas(), metodos(), ambiente)
+}
+
+pub fn nativas() -> Vec<(&'static str, FnNativa)> {
+    NATIVAS
+        .iter()
+        .map(|n| (n.nome, nativa(n.nome).unwrap_or_else(|| panic!("nativa sem implementação: {}", n.nome))))
+        .collect()
+}
+
+pub fn metodos() -> Vec<DefMetodo> {
+    METODOS
+        .iter()
+        .map(|m| DefMetodo {
+            receptor: m.receptor as u8,
+            nome: m.nome,
+            f: metodo(m.receptor, m.nome).unwrap_or_else(|| panic!("método sem implementação: {}.{}", m.receptor.nome(), m.nome)),
+        })
+        .collect()
+}
+
+// ----- utilidades ------------------------------------------------------------------
+
+fn arg(args: &[Valor], i: usize) -> Option<&Valor> {
+    match args.get(i) {
+        None | Some(Valor::Ausente) | Some(Valor::Nulo) => None,
+        Some(v) => Some(v),
+    }
+}
+
+fn tipo_errado(o_que: &str, v: &Valor) -> ErroExec {
+    ErroExec::new_tipo(format!("{o_que}, mas recebeu {}", v.nome_tipo()))
+}
+
+fn int(args: &[Valor], i: usize) -> Resultado<i64> {
+    match arg(args, i) {
+        Some(Valor::Inteiro(n)) => Ok(*n),
+        Some(v) => Err(tipo_errado("esperava inteiro", v)),
+        None => Err(ErroExec::new_tipo("faltou um argumento inteiro")),
+    }
+}
+
+fn real(args: &[Valor], i: usize) -> Resultado<f64> {
+    match arg(args, i) {
+        Some(v) => v.como_real().ok_or_else(|| tipo_errado("esperava número", v)),
+        None => Err(ErroExec::new_tipo("faltou um argumento numérico")),
+    }
+}
+
+fn texto(args: &[Valor], i: usize) -> Resultado<Rc<str>> {
+    match arg(args, i) {
+        Some(Valor::Texto(t)) => Ok(t.clone()),
+        Some(v) => Err(tipo_errado("esperava texto", v)),
+        None => Err(ErroExec::new_tipo("faltou um argumento de texto")),
+    }
+}
+
+fn vetor(args: &[Valor], i: usize) -> Resultado<Rc<RefCell<Vec<Valor>>>> {
+    match arg(args, i) {
+        Some(Valor::Vetor(v)) => Ok(v.clone()),
+        Some(v) => Err(tipo_errado("esperava vetor", v)),
+        None => Err(ErroExec::new_tipo("faltou um vetor")),
+    }
+}
+
+fn dic(args: &[Valor], i: usize) -> Resultado<Rc<RefCell<Dic>>> {
+    match arg(args, i) {
+        Some(Valor::Dicionario(d)) => Ok(d.clone()),
+        Some(v) => Err(tipo_errado("esperava dicionário", v)),
+        None => Err(ErroExec::new_tipo("faltou um dicionário")),
+    }
+}
+
+fn caractere(args: &[Valor], i: usize) -> Resultado<char> {
+    match arg(args, i) {
+        Some(Valor::Caractere(c)) => Ok(*c),
+        Some(v) => Err(tipo_errado("esperava caractere", v)),
+        None => Err(ErroExec::new_tipo("faltou um caractere")),
+    }
+}
+
+fn logico(v: Valor) -> Resultado<bool> {
+    match v {
+        Valor::Logico(b) => Ok(b),
+        v => Err(tipo_errado("a função passada precisa devolver lógico", &v)),
+    }
+}
+
+fn vazia(o_que: &str) -> ErroExec {
+    ErroExec::novo("E3009", format!("{o_que}: a coleção está vazia")).sugerindo("confira com `.vazio()` antes")
+}
+
+fn invalida(msg: impl Into<String>) -> ErroExec {
+    ErroExec::novo("E3012", msg)
+}
+
+fn v_texto(s: impl AsRef<str>) -> Valor {
+    Valor::texto(s.as_ref())
+}
+
+fn ok_vazio() -> Resultado<Valor> {
+    Ok(Valor::Nulo)
+}
+
+fn para_inteiro(x: f64, o_que: &str) -> Resultado<i64> {
+    if x.is_finite() && x >= -9.223_372_036_854_776e18 && x < 9.223_372_036_854_776e18 {
+        Ok(x as i64)
+    } else {
+        Err(ErroExec::novo("E3003", format!("{o_que}: {} não cabe num inteiro", exibir_real(x))))
+    }
+}
+
+fn ler_texto_inteiro(t: &str) -> Option<i64> {
+    let t = t.trim().replace('_', "");
+    let t = t.strip_prefix('+').unwrap_or(&t);
+    t.parse::<i64>().ok()
+}
+
+fn ler_texto_real(t: &str) -> Option<f64> {
+    let t = t.trim();
+    if t.is_empty() {
+        return None;
+    }
+    // aceita vírgula decimal: "3,5"
+    let t = if t.contains(',') && !t.contains('.') { t.replace(',', ".") } else { t.to_string() };
+    let t = t.strip_prefix('+').unwrap_or(&t);
+    if t.chars().any(|c| c.is_alphabetic() && c != 'e' && c != 'E') {
+        return None;
+    }
+    t.parse::<f64>().ok()
+}
+
+/// Cópia profunda (vetores, dicionários e tuplas novos em todos os níveis).
+fn clonar_profundo(v: &Valor) -> Valor {
+    match v {
+        Valor::Vetor(x) => Valor::vetor(x.borrow().iter().map(clonar_profundo).collect()),
+        Valor::Tupla(x) => Valor::tupla(x.iter().map(clonar_profundo).collect()),
+        Valor::Dicionario(d) => {
+            let mut n = Dic::default();
+            for (k, x) in &d.borrow().entradas {
+                if let Some(c) = Chave::de(k) {
+                    n.inserir(c, k.clone(), clonar_profundo(x));
+                }
+            }
+            Valor::Dicionario(Rc::new(RefCell::new(n)))
+        }
+        v => v.clone(),
+    }
+}
+
+fn comparar(a: &Valor, b: &Valor) -> Resultado<Ordering> {
+    a.comparar(b)
+        .ok_or_else(|| ErroExec::new_tipo(format!("não dá para comparar {} com {}", a.nome_tipo(), b.nome_tipo())))
+}
+
+/// Ordenação estável (merge sort) com comparação que pode falhar.
+fn ordenar_por(v: &mut Vec<Valor>, cmp: &mut dyn FnMut(&Valor, &Valor) -> Resultado<Ordering>) -> Resultado<()> {
+    if v.len() < 2 {
+        return Ok(());
+    }
+    let meio = v.len() / 2;
+    let mut dir = v.split_off(meio);
+    ordenar_por(v, cmp)?;
+    ordenar_por(&mut dir, cmp)?;
+    let esq = std::mem::take(v);
+    let mut i = esq.into_iter().peekable();
+    let mut j = dir.into_iter().peekable();
+    loop {
+        match (i.peek(), j.peek()) {
+            (Some(a), Some(b)) => {
+                if cmp(b, a)? == Ordering::Less {
+                    v.push(j.next().unwrap());
+                } else {
+                    v.push(i.next().unwrap());
+                }
+            }
+            (Some(_), None) => v.push(i.next().unwrap()),
+            (None, Some(_)) => v.push(j.next().unwrap()),
+            (None, None) => break,
+        }
+    }
+    Ok(())
+}
+
+fn somar_valores(itens: &[Valor]) -> Resultado<Valor> {
+    let mut int: i64 = 0;
+    let mut r: f64 = 0.0;
+    let mut eh_real = false;
+    for x in itens {
+        match x {
+            Valor::Inteiro(n) if !eh_real => int = int.checked_add(*n).ok_or_else(gandr_vm::estouro)?,
+            Valor::Inteiro(n) => r += *n as f64,
+            Valor::Real(x) => {
+                if !eh_real {
+                    eh_real = true;
+                    r = int as f64;
+                }
+                r += x;
+            }
+            v => return Err(tipo_errado("somar precisa de números", v)),
+        }
+    }
+    Ok(if eh_real { Valor::Real(r) } else { Valor::Inteiro(int) })
+}
+
+fn extremo(itens: &[Valor], maior: bool, nome: &str) -> Resultado<Valor> {
+    let mut melhor = itens.first().ok_or_else(|| vazia(nome))?;
+    for x in &itens[1..] {
+        let o = comparar(x, melhor)?;
+        if (maior && o == Ordering::Greater) || (!maior && o == Ordering::Less) {
+            melhor = x;
+        }
+    }
+    Ok(melhor.clone())
+}
+
+fn indice_fatia(n: usize, ini: i64, fim: Option<i64>) -> (usize, usize) {
+    let lim = |x: i64| x.clamp(0, n as i64) as usize;
+    let a = lim(ini);
+    let b = fim.map(lim).unwrap_or(n);
+    if a > b {
+        (a, a)
+    } else {
+        (a, b)
+    }
+}
+
+fn ler(vm: &mut Vm, mensagem: Option<&Valor>) -> Resultado<String> {
+    if let Some(m) = mensagem {
+        let t = vm.exibir(m);
+        vm.escrever(&t);
+    }
+    vm.ambiente.ler_linha().ok_or_else(|| {
+        ErroExec::novo("E3030", "a entrada acabou: o programa pediu um valor, mas não há mais nada para ler")
+            .sugerindo("se estiver rodando com entrada de arquivo, confira se ele tem uma linha para cada leitura")
+    })
+}
+
+fn chamar_bool(vm: &mut Vm, f: &Valor, x: &Valor) -> Resultado<bool> {
+    let r = vm.chamar(f, std::slice::from_ref(x))?;
+    logico(r)
+}
+
+fn eh_primo(n: i64) -> bool {
+    if n < 2 {
+        return false;
+    }
+    if n < 4 {
+        return true;
+    }
+    if n % 2 == 0 || n % 3 == 0 {
+        return false;
+    }
+    let mut i: i64 = 5;
+    while i.saturating_mul(i) <= n {
+        if n % i == 0 || n % (i + 2) == 0 {
+            return false;
+        }
+        i += 6;
+    }
+    true
+}
+
+fn arredondar_casas(x: f64, casas: Option<i64>) -> f64 {
+    match casas {
+        None | Some(0) => x.round(),
+        Some(c) => {
+            let f = 10f64.powi(c.clamp(-15, 15) as i32);
+            (x * f).round() / f
+        }
+    }
+}
+
+fn formatar_valor(x: f64, casas: Option<i64>, largura: Option<i64>) -> String {
+    let s = match casas {
+        Some(c) => formatar_numero(x, c.clamp(0, 20) as usize),
+        None => exibir_real(x).replace('.', ","),
+    };
+    match largura {
+        Some(l) if (l as usize) > s.chars().count() => format!("{}{s}", " ".repeat(l as usize - s.chars().count())),
+        _ => s,
+    }
+}
+
+// ----- funções globais ----------------------------------------------------------------
+
+fn nativa(nome: &str) -> Option<FnNativa> {
+    Some(match nome {
+        "escreva" => |vm, args| {
+            let n = args.len().saturating_sub(2);
+            let sep = match arg(args, n) {
+                Some(Valor::Texto(t)) => t.to_string(),
+                _ => " ".into(),
+            };
+            let fim = match arg(args, n + 1) {
+                Some(Valor::Texto(t)) => t.to_string(),
+                _ => "\n".into(),
+            };
+            let mut s = String::new();
+            for (i, v) in args[..n].iter().enumerate() {
+                if i > 0 {
+                    s.push_str(&sep);
+                }
+                s.push_str(&vm.exibir(v));
+            }
+            s.push_str(&fim);
+            vm.escrever(&s);
+            ok_vazio()
+        },
+        "leia" => |vm, args| Ok(v_texto(ler(vm, arg(args, 0))?)),
+        "leia.inteiro" => |vm, args| loop {
+            let l = ler(vm, arg(args, 0))?;
+            match ler_texto_inteiro(&l) {
+                Some(n) => return Ok(Valor::Inteiro(n)),
+                None => vm.escrever(&format!("\"{}\" não é um número inteiro. Tente de novo.\n", l.trim())),
+            }
+        },
+        "leia.real" => |vm, args| loop {
+            let l = ler(vm, arg(args, 0))?;
+            match ler_texto_real(&l) {
+                Some(x) => return Ok(Valor::Real(x)),
+                None => vm.escrever(&format!("\"{}\" não é um número. Tente de novo.\n", l.trim())),
+            }
+        },
+        "leia.inteiros" => |vm, args| loop {
+            let l = ler(vm, arg(args, 0))?;
+            let partes: Option<Vec<Valor>> = l
+                .split(|c: char| c.is_whitespace() || c == ',' || c == ';')
+                .filter(|p| !p.is_empty())
+                .map(|p| ler_texto_inteiro(p).map(Valor::Inteiro))
+                .collect();
+            match partes {
+                Some(v) => return Ok(Valor::vetor(v)),
+                None => vm.escrever("Digite números inteiros separados por espaço. Tente de novo.\n"),
+            }
+        },
+        "leia.reais" => |vm, args| loop {
+            let l = ler(vm, arg(args, 0))?;
+            let partes: Option<Vec<Valor>> = l
+                .split(|c: char| c.is_whitespace() || c == ';')
+                .filter(|p| !p.is_empty())
+                .map(|p| ler_texto_real(p).map(Valor::Real))
+                .collect();
+            match partes {
+                Some(v) => return Ok(Valor::vetor(v)),
+                None => vm.escrever("Digite números separados por espaço. Tente de novo.\n"),
+            }
+        },
+        "tamanho" => |_, args| {
+            Ok(Valor::Inteiro(match arg(args, 0) {
+                Some(Valor::Texto(t)) => t.chars().count() as i64,
+                Some(Valor::Vetor(v)) => v.borrow().len() as i64,
+                Some(Valor::Dicionario(d)) => d.borrow().len() as i64,
+                Some(Valor::Tupla(t)) => t.len() as i64,
+                Some(Valor::Intervalo(a, b, inc)) => tamanho_intervalo(*a, *b, *inc),
+                Some(v) => return Err(tipo_errado("tamanho mede textos e coleções", v)),
+                None => return Err(ErroExec::novo("E3010", "tamanho de um valor nulo")),
+            }))
+        },
+        "texto" => |vm, args| Ok(v_texto(vm.exibir(args.first().unwrap_or(&Valor::Nulo)))),
+        "inteiro" => |_, args| match arg(args, 0) {
+            Some(Valor::Inteiro(n)) => Ok(Valor::Inteiro(*n)),
+            Some(Valor::Real(x)) => Ok(Valor::Inteiro(para_inteiro(x.trunc(), "inteiro()")?)),
+            Some(Valor::Logico(b)) => Ok(Valor::Inteiro(*b as i64)),
+            Some(Valor::Caractere(c)) => c
+                .to_digit(10)
+                .map(|d| Valor::Inteiro(d as i64))
+                .ok_or_else(|| ErroExec::novo("E3003", format!("o caractere `{c}` não é um dígito")).sugerindo("para o código Unicode use c.código()")),
+            Some(Valor::Texto(t)) => ler_texto_inteiro(t).map(Valor::Inteiro).ok_or_else(|| {
+                let mut e = ErroExec::novo("E3003", format!("não dá para converter {:?} em inteiro", &**t));
+                e = if ler_texto_real(t).is_some() {
+                    e.sugerindo("o texto tem parte fracionária; use inteiro(real(t))")
+                } else {
+                    e.sugerindo("use inteiro.de(t), que devolve nulo em vez de parar o programa")
+                };
+                e
+            }),
+            Some(v) => Err(tipo_errado("inteiro() converte números, textos, caracteres e lógicos", v)),
+            None => Err(ErroExec::novo("E3010", "inteiro() de um valor nulo")),
+        },
+        "inteiro.de" => |_, args| Ok(ler_texto_inteiro(&texto(args, 0)?).map(Valor::Inteiro).unwrap_or(Valor::Nulo)),
+        "inteiro.máximo" => |_, _| Ok(Valor::Inteiro(i64::MAX)),
+        "inteiro.mínimo" => |_, _| Ok(Valor::Inteiro(i64::MIN)),
+        "real" => |_, args| match arg(args, 0) {
+            Some(Valor::Inteiro(n)) => Ok(Valor::Real(*n as f64)),
+            Some(Valor::Real(x)) => Ok(Valor::Real(*x)),
+            Some(Valor::Texto(t)) => ler_texto_real(t)
+                .map(Valor::Real)
+                .ok_or_else(|| ErroExec::novo("E3003", format!("não dá para converter {:?} em real", &**t)).sugerindo("use real.de(t), que devolve nulo em vez de parar o programa")),
+            Some(v) => Err(tipo_errado("real() converte números e textos", v)),
+            None => Err(ErroExec::novo("E3010", "real() de um valor nulo")),
+        },
+        "real.de" => |_, args| Ok(ler_texto_real(&texto(args, 0)?).map(Valor::Real).unwrap_or(Valor::Nulo)),
+        "caractere" => |_, args| {
+            let n = int(args, 0)?;
+            u32::try_from(n)
+                .ok()
+                .and_then(char::from_u32)
+                .map(Valor::Caractere)
+                .ok_or_else(|| ErroExec::novo("E3003", format!("{n} não é um código de caractere válido")))
+        },
+        "formatar" => |_, args| {
+            let x = real(args, 0)?;
+            let casas = arg(args, 1).map(|_| int(args, 1)).transpose()?;
+            let largura = arg(args, 2).map(|_| int(args, 2)).transpose()?;
+            Ok(v_texto(formatar_valor(x, casas, largura)))
+        },
+        "máximo" | "mínimo" => {
+            if nome == "máximo" {
+                |_, args| extremos(args, true)
+            } else {
+                |_, args| extremos(args, false)
+            }
+        }
+        "somar" => |_, args| somar_valores(&vetor(args, 0)?.borrow()),
+        "absoluto" => |_, args| match arg(args, 0) {
+            Some(Valor::Inteiro(n)) => n.checked_abs().map(Valor::Inteiro).ok_or_else(gandr_vm::estouro),
+            Some(Valor::Real(x)) => Ok(Valor::Real(x.abs())),
+            Some(v) => Err(tipo_errado("absoluto precisa de número", v)),
+            None => Err(ErroExec::novo("E3010", "absoluto de um valor nulo")),
+        },
+        "arredondar" => |_, args| {
+            let casas = arg(args, 1).map(|_| int(args, 1)).transpose()?;
+            Ok(Valor::Real(arredondar_casas(real(args, 0)?, casas)))
+        },
+        "raiz" => |_, args| {
+            let x = real(args, 0)?;
+            if x < 0.0 {
+                return Err(invalida(format!("raiz de número negativo: {}", exibir_real(x))));
+            }
+            Ok(Valor::Real(x.sqrt()))
+        },
+        "potência" => |_, args| Ok(Valor::Real(real(args, 0)?.powf(real(args, 1)?))),
+        "vetor" => |_, args| {
+            let n = int(args, 0)?;
+            if n < 0 {
+                return Err(invalida(format!("tamanho negativo para vetor: {n}")));
+            }
+            if n > 100_000_000 {
+                return Err(invalida(format!("vetor grande demais: {n} elementos")));
+            }
+            let v = args.get(1).cloned().unwrap_or(Valor::Nulo);
+            Ok(Valor::vetor((0..n).map(|_| clonar_profundo(&v)).collect()))
+        },
+        "intervalo" => |_, args| Ok(Valor::Intervalo(int(args, 0)?, int(args, 1)?, false)),
+        "ordenado" => |_, args| {
+            let mut v = vetor(args, 0)?.borrow().clone();
+            ordenar_por(&mut v, &mut |a, b| comparar(a, b))?;
+            Ok(Valor::vetor(v))
+        },
+        "mapear" => |vm, args| mapear(vm, &vetor(args, 0)?, args.get(1).unwrap_or(&Valor::Nulo)),
+        "filtrar" => |vm, args| filtrar(vm, &vetor(args, 0)?, args.get(1).unwrap_or(&Valor::Nulo)),
+        "reduzir" => |vm, args| reduzir(vm, &vetor(args, 0)?, args.get(1).unwrap_or(&Valor::Nulo), args.get(2).cloned().unwrap_or(Valor::Nulo)),
+        "algum" => |vm, args| {
+            let v = vetor(args, 0)?.borrow().clone();
+            for x in &v {
+                if chamar_bool(vm, &args[1], x)? {
+                    return Ok(Valor::Logico(true));
+                }
+            }
+            Ok(Valor::Logico(false))
+        },
+        "todos" => |vm, args| {
+            let v = vetor(args, 0)?.borrow().clone();
+            for x in &v {
+                if !chamar_bool(vm, &args[1], x)? {
+                    return Ok(Valor::Logico(false));
+                }
+            }
+            Ok(Valor::Logico(true))
+        },
+        "enumerar" => |_, args| {
+            let v = vetor(args, 0)?;
+            let r = v.borrow().iter().enumerate().map(|(i, x)| Valor::tupla(vec![Valor::Inteiro(i as i64), x.clone()])).collect();
+            Ok(Valor::vetor(r))
+        },
+        "zipar" => |_, args| {
+            let a = vetor(args, 0)?;
+            let b = vetor(args, 1)?;
+            let r = a.borrow().iter().zip(b.borrow().iter()).map(|(x, y)| Valor::tupla(vec![x.clone(), y.clone()])).collect();
+            Ok(Valor::vetor(r))
+        },
+        "clonar" => |_, args| Ok(clonar_profundo(args.first().unwrap_or(&Valor::Nulo))),
+        "mesmo" => |_, args| {
+            let (a, b) = (args.first().unwrap_or(&Valor::Nulo), args.get(1).unwrap_or(&Valor::Nulo));
+            Ok(Valor::Logico(match (a, b) {
+                (Valor::Vetor(x), Valor::Vetor(y)) => Rc::ptr_eq(x, y),
+                (Valor::Dicionario(x), Valor::Dicionario(y)) => Rc::ptr_eq(x, y),
+                (Valor::Tupla(x), Valor::Tupla(y)) => Rc::ptr_eq(x, y),
+                (Valor::Funcao(x), Valor::Funcao(y)) => Rc::ptr_eq(x, y),
+                _ => a.igual(b),
+            }))
+        },
+        "aleatório.inteiro" => |vm, args| {
+            let (a, b) = (int(args, 0)?, int(args, 1)?);
+            if a > b {
+                return Err(invalida(format!("sorteio entre {a} e {b}: o mínimo é maior que o máximo")));
+            }
+            let faixa = (b as i128 - a as i128 + 1) as u128;
+            let r = (vm.proximo_aleatorio() as u128 % faixa) as i128 + a as i128;
+            Ok(Valor::Inteiro(r as i64))
+        },
+        "aleatório.real" => |vm, _| Ok(Valor::Real((vm.proximo_aleatorio() >> 11) as f64 / (1u64 << 53) as f64)),
+        "aleatório.escolher" => |vm, args| {
+            let v = vetor(args, 0)?;
+            let n = v.borrow().len();
+            if n == 0 {
+                return Err(vazia("aleatório.escolher"));
+            }
+            let i = (vm.proximo_aleatorio() % n as u64) as usize;
+            let r = v.borrow()[i].clone();
+            Ok(r)
+        },
+        "aleatório.semente" => |vm, args| {
+            let s = int(args, 0)? as u64;
+            vm.aleatorio = s.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+            ok_vazio()
+        },
+        _ => return None,
+    })
+}
+
+fn tamanho_intervalo(a: i64, b: i64, inc: bool) -> i64 {
+    let n = b as i128 - a as i128 + inc as i128;
+    n.clamp(0, i64::MAX as i128) as i64
+}
+
+fn extremos(args: &[Valor], maior: bool) -> Resultado<Valor> {
+    let nome = if maior { "máximo" } else { "mínimo" };
+    if let [Valor::Vetor(v)] = args {
+        return extremo(&v.borrow(), maior, nome);
+    }
+    extremo(args, maior, nome)
+}
+
+fn mapear(vm: &mut Vm, v: &Rc<RefCell<Vec<Valor>>>, f: &Valor) -> Resultado<Valor> {
+    let itens = v.borrow().clone();
+    let mut r = Vec::with_capacity(itens.len());
+    for x in &itens {
+        r.push(vm.chamar(f, std::slice::from_ref(x))?);
+    }
+    Ok(Valor::vetor(r))
+}
+
+fn filtrar(vm: &mut Vm, v: &Rc<RefCell<Vec<Valor>>>, f: &Valor) -> Resultado<Valor> {
+    let itens = v.borrow().clone();
+    let mut r = Vec::new();
+    for x in itens {
+        if chamar_bool(vm, f, &x)? {
+            r.push(x);
+        }
+    }
+    Ok(Valor::vetor(r))
+}
+
+fn reduzir(vm: &mut Vm, v: &Rc<RefCell<Vec<Valor>>>, f: &Valor, inicial: Valor) -> Resultado<Valor> {
+    let itens = v.borrow().clone();
+    let mut acc = inicial;
+    for x in itens {
+        acc = vm.chamar(f, &[acc, x])?;
+    }
+    Ok(acc)
+}
+
+// ----- métodos ------------------------------------------------------------------------
+
+fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
+    use Receptor::*;
+    Some(match (rec, nome) {
+        // texto
+        (Texto, "tamanho") => |_, a| Ok(Valor::Inteiro(texto(a, 0)?.chars().count() as i64)),
+        (Texto, "vazio") => |_, a| Ok(Valor::Logico(texto(a, 0)?.is_empty())),
+        (Texto, "maiúsculo") => |_, a| Ok(v_texto(texto(a, 0)?.to_uppercase())),
+        (Texto, "minúsculo") => |_, a| Ok(v_texto(texto(a, 0)?.to_lowercase())),
+        (Texto, "aparar") => |_, a| Ok(v_texto(texto(a, 0)?.trim())),
+        (Texto, "dividir") => |_, a| {
+            let t = texto(a, 0)?;
+            let partes: Vec<Valor> = match arg(a, 1) {
+                None => t.split_whitespace().map(v_texto).collect(),
+                Some(_) => {
+                    let sep = texto(a, 1)?;
+                    if sep.is_empty() {
+                        t.chars().map(|c| v_texto(c.to_string())).collect()
+                    } else {
+                        t.split(&*sep).map(v_texto).collect()
+                    }
+                }
+            };
+            Ok(Valor::vetor(partes))
+        },
+        (Texto, "inclui") | (Texto, "contém") => |_, a| Ok(Valor::Logico(texto(a, 0)?.contains(&*texto(a, 1)?))),
+        (Texto, "começaCom") => |_, a| Ok(Valor::Logico(texto(a, 0)?.starts_with(&*texto(a, 1)?))),
+        (Texto, "terminaCom") => |_, a| Ok(Valor::Logico(texto(a, 0)?.ends_with(&*texto(a, 1)?))),
+        (Texto, "substituir") => |_, a| {
+            let antigo = texto(a, 1)?;
+            if antigo.is_empty() {
+                return Err(invalida("substituir: o texto a procurar está vazio"));
+            }
+            Ok(v_texto(texto(a, 0)?.replace(&*antigo, &texto(a, 2)?)))
+        },
+        (Texto, "fatiar") => |_, a| {
+            let t: Vec<char> = texto(a, 0)?.chars().collect();
+            let fim = arg(a, 2).map(|_| int(a, 2)).transpose()?;
+            let (i, j) = indice_fatia(t.len(), int(a, 1)?, fim);
+            Ok(v_texto(t[i..j].iter().collect::<String>()))
+        },
+        (Texto, "caracteres") => |_, a| Ok(Valor::vetor(texto(a, 0)?.chars().map(Valor::Caractere).collect())),
+        (Texto, "repetir") => |_, a| {
+            let n = int(a, 1)?;
+            if n < 0 {
+                return Err(invalida(format!("repetir um número negativo de vezes: {n}")));
+            }
+            let t = texto(a, 0)?;
+            if (t.len() as u128) * (n as u128) > 100_000_000 {
+                return Err(invalida("o texto repetido ficaria grande demais"));
+            }
+            Ok(v_texto(t.repeat(n as usize)))
+        },
+        (Texto, "inverter") => |_, a| Ok(v_texto(texto(a, 0)?.chars().rev().collect::<String>())),
+        (Texto, "encontrar") => |_, a| {
+            let t = texto(a, 0)?;
+            let p = texto(a, 1)?;
+            Ok(match t.find(&*p) {
+                Some(b) => Valor::Inteiro(t[..b].chars().count() as i64),
+                None => Valor::Nulo,
+            })
+        },
+        (Texto, "contar") => |_, a| {
+            let p = texto(a, 1)?;
+            if p.is_empty() {
+                return Err(invalida("contar: o texto a procurar está vazio"));
+            }
+            Ok(Valor::Inteiro(texto(a, 0)?.matches(&*p).count() as i64))
+        },
+        (Texto, "linhas") => |_, a| Ok(Valor::vetor(texto(a, 0)?.lines().map(v_texto).collect())),
+        (Texto, "éNúmero") => |_, a| Ok(Valor::Logico(ler_texto_real(&texto(a, 0)?).is_some())),
+        (Texto, "semAcentos") => |_, a| Ok(v_texto(remover_acentos(&texto(a, 0)?))),
+        // caractere
+        (Caractere, "éLetra") => |_, a| Ok(Valor::Logico(caractere(a, 0)?.is_alphabetic())),
+        (Caractere, "éDígito") => |_, a| Ok(Valor::Logico(caractere(a, 0)?.is_ascii_digit())),
+        (Caractere, "éEspaço") => |_, a| Ok(Valor::Logico(caractere(a, 0)?.is_whitespace())),
+        (Caractere, "maiúsculo") => |_, a| {
+            let c = caractere(a, 0)?;
+            Ok(Valor::Caractere(c.to_uppercase().next().unwrap_or(c)))
+        },
+        (Caractere, "minúsculo") => |_, a| {
+            let c = caractere(a, 0)?;
+            Ok(Valor::Caractere(c.to_lowercase().next().unwrap_or(c)))
+        },
+        (Caractere, "código") => |_, a| Ok(Valor::Inteiro(caractere(a, 0)? as i64)),
+        // inteiro
+        (Inteiro, "éPar") => |_, a| Ok(Valor::Logico(int(a, 0)? % 2 == 0)),
+        (Inteiro, "éÍmpar") => |_, a| Ok(Valor::Logico(int(a, 0)? % 2 != 0)),
+        (Inteiro, "éPrimo") => |_, a| Ok(Valor::Logico(eh_primo(int(a, 0)?))),
+        (Inteiro, "absoluto") => |_, a| int(a, 0)?.checked_abs().map(Valor::Inteiro).ok_or_else(gandr_vm::estouro),
+        (Inteiro, "paraBinário") => |_, a| {
+            let n = int(a, 0)?;
+            Ok(v_texto(if n < 0 { format!("-{:b}", n.unsigned_abs()) } else { format!("{n:b}") }))
+        },
+        (Inteiro, "paraHexadecimal") => |_, a| {
+            let n = int(a, 0)?;
+            Ok(v_texto(if n < 0 { format!("-{:X}", n.unsigned_abs()) } else { format!("{n:X}") }))
+        },
+        // real
+        (Real, "arredondar") => |_, a| {
+            let casas = arg(a, 1).map(|_| int(a, 1)).transpose()?;
+            Ok(Valor::Real(arredondar_casas(real(a, 0)?, casas)))
+        },
+        (Real, "arredondarParaBaixo") => |_, a| Ok(Valor::Inteiro(para_inteiro(real(a, 0)?.floor(), "arredondarParaBaixo")?)),
+        (Real, "arredondarParaCima") => |_, a| Ok(Valor::Inteiro(para_inteiro(real(a, 0)?.ceil(), "arredondarParaCima")?)),
+        (Real, "truncar") => |_, a| Ok(Valor::Inteiro(para_inteiro(real(a, 0)?.trunc(), "truncar")?)),
+        (Real, "absoluto") => |_, a| Ok(Valor::Real(real(a, 0)?.abs())),
+        (Real, "formatar") => |_, a| {
+            let casas = arg(a, 1).map(|_| int(a, 1)).transpose()?;
+            Ok(v_texto(formatar_valor(real(a, 0)?, casas, None)))
+        },
+        // vetor
+        (Vetor, "tamanho") => |_, a| Ok(Valor::Inteiro(vetor(a, 0)?.borrow().len() as i64)),
+        (Vetor, "vazio") => |_, a| Ok(Valor::Logico(vetor(a, 0)?.borrow().is_empty())),
+        (Vetor, "adicionar") => |_, a| {
+            let v = vetor(a, 0)?;
+            v.borrow_mut().extend(a[1..].iter().cloned());
+            ok_vazio()
+        },
+        (Vetor, "inserir") => |_, a| {
+            let v = vetor(a, 0)?;
+            let p = int(a, 1)?;
+            let n = v.borrow().len();
+            if p < 0 || p as usize > n {
+                return Err(ErroExec::novo("E3007", format!("posição {p} inválida para inserir: o vetor tem {n} elementos (posições 0 a {n})")));
+            }
+            v.borrow_mut().insert(p as usize, a.get(2).cloned().unwrap_or(Valor::Nulo));
+            ok_vazio()
+        },
+        (Vetor, "remover") => |_, a| {
+            let v = vetor(a, 0)?;
+            let p = int(a, 1)?;
+            let n = v.borrow().len();
+            if p < 0 || p as usize >= n {
+                return Err(ErroExec::novo("E3007", format!("posição {p} fora dos limites: o vetor tem {n} elementos")));
+            }
+            let r = v.borrow_mut().remove(p as usize);
+            Ok(r)
+        },
+        (Vetor, "removerÚltimo") => |_, a| vetor(a, 0)?.borrow_mut().pop().ok_or_else(|| vazia("removerÚltimo")),
+        (Vetor, "removerPrimeiro") => |_, a| {
+            let v = vetor(a, 0)?;
+            if v.borrow().is_empty() {
+                return Err(vazia("removerPrimeiro"));
+            }
+            let r = v.borrow_mut().remove(0);
+            Ok(r)
+        },
+        (Vetor, "inclui") | (Vetor, "contém") => |_, a| {
+            let x = a.get(1).cloned().unwrap_or(Valor::Nulo);
+            Ok(Valor::Logico(vetor(a, 0)?.borrow().iter().any(|y| y.igual(&x))))
+        },
+        (Vetor, "índice") => |_, a| {
+            let x = a.get(1).cloned().unwrap_or(Valor::Nulo);
+            Ok(match vetor(a, 0)?.borrow().iter().position(|y| y.igual(&x)) {
+                Some(i) => Valor::Inteiro(i as i64),
+                None => Valor::Nulo,
+            })
+        },
+        (Vetor, "contar") => |_, a| {
+            let x = a.get(1).cloned().unwrap_or(Valor::Nulo);
+            Ok(Valor::Inteiro(vetor(a, 0)?.borrow().iter().filter(|y| y.igual(&x)).count() as i64))
+        },
+        (Vetor, "inverter") => |_, a| Ok(Valor::vetor(vetor(a, 0)?.borrow().iter().rev().cloned().collect())),
+        (Vetor, "ordenar") => |vm, a| {
+            let v = vetor(a, 0)?;
+            let mut itens = std::mem::take(&mut *v.borrow_mut());
+            let r = match arg(a, 1).cloned() {
+                None => ordenar_por(&mut itens, &mut |x, y| comparar(x, y)),
+                Some(f) => ordenar_por(&mut itens, &mut |x, y| match vm.chamar(&f, &[x.clone(), y.clone()])? {
+                    Valor::Inteiro(n) => Ok(n.cmp(&0)),
+                    Valor::Real(r) => Ok(r.partial_cmp(&0.0).unwrap_or(Ordering::Equal)),
+                    v => Err(tipo_errado("o comparador precisa devolver inteiro (negativo, zero ou positivo)", &v)),
+                }),
+            };
+            *v.borrow_mut() = itens;
+            r.map(|_| Valor::Nulo)
+        },
+        (Vetor, "juntar") => |vm, a| {
+            let sep = match arg(a, 1) {
+                Some(_) => texto(a, 1)?.to_string(),
+                None => ", ".into(),
+            };
+            let v = vetor(a, 0)?;
+            let partes: Vec<String> = v.borrow().iter().map(|x| vm.exibir(x)).collect();
+            Ok(v_texto(partes.join(&sep)))
+        },
+        (Vetor, "primeiro") => |_, a| vetor(a, 0)?.borrow().first().cloned().ok_or_else(|| vazia("primeiro")),
+        (Vetor, "último") => |_, a| vetor(a, 0)?.borrow().last().cloned().ok_or_else(|| vazia("último")),
+        (Vetor, "copiar") => |_, a| Ok(Valor::vetor(vetor(a, 0)?.borrow().clone())),
+        (Vetor, "limpar") => |_, a| {
+            vetor(a, 0)?.borrow_mut().clear();
+            ok_vazio()
+        },
+        (Vetor, "fatiar") => |_, a| {
+            let v = vetor(a, 0)?;
+            let fim = arg(a, 2).map(|_| int(a, 2)).transpose()?;
+            let n = v.borrow().len();
+            let (i, j) = indice_fatia(n, int(a, 1)?, fim);
+            let r = v.borrow()[i..j].to_vec();
+            Ok(Valor::vetor(r))
+        },
+        (Vetor, "mapear") => |vm, a| mapear(vm, &vetor(a, 0)?, a.get(1).unwrap_or(&Valor::Nulo)),
+        (Vetor, "filtrar") => |vm, a| filtrar(vm, &vetor(a, 0)?, a.get(1).unwrap_or(&Valor::Nulo)),
+        (Vetor, "reduzir") => |vm, a| reduzir(vm, &vetor(a, 0)?, a.get(1).unwrap_or(&Valor::Nulo), a.get(2).cloned().unwrap_or(Valor::Nulo)),
+        (Vetor, "somar") => |_, a| somar_valores(&vetor(a, 0)?.borrow()),
+        (Vetor, "máximo") => |_, a| extremo(&vetor(a, 0)?.borrow(), true, "máximo"),
+        (Vetor, "mínimo") => |_, a| extremo(&vetor(a, 0)?.borrow(), false, "mínimo"),
+        (Vetor, "média") => |_, a| {
+            let v = vetor(a, 0)?;
+            let v = v.borrow();
+            if v.is_empty() {
+                return Err(vazia("média"));
+            }
+            let s = somar_valores(&v)?.como_real().unwrap_or(0.0);
+            Ok(Valor::Real(s / v.len() as f64))
+        },
+        // dicionário
+        (Dicionario, "tamanho") => |_, a| Ok(Valor::Inteiro(dic(a, 0)?.borrow().len() as i64)),
+        (Dicionario, "vazio") => |_, a| Ok(Valor::Logico(dic(a, 0)?.borrow().is_empty())),
+        (Dicionario, "chaves") => |_, a| Ok(Valor::vetor(dic(a, 0)?.borrow().entradas.iter().map(|e| e.0.clone()).collect())),
+        (Dicionario, "valores") => |_, a| Ok(Valor::vetor(dic(a, 0)?.borrow().entradas.iter().map(|e| e.1.clone()).collect())),
+        (Dicionario, "itens") => |_, a| {
+            Ok(Valor::vetor(dic(a, 0)?.borrow().entradas.iter().map(|(k, v)| Valor::tupla(vec![k.clone(), v.clone()])).collect()))
+        },
+        (Dicionario, "contém") => |_, a| {
+            let k = a.get(1).cloned().unwrap_or(Valor::Nulo);
+            Ok(Valor::Logico(Chave::de(&k).is_some_and(|c| dic(a, 0).map(|d| d.borrow().contem(&c)).unwrap_or(false))))
+        },
+        (Dicionario, "obter") => |_, a| {
+            let k = a.get(1).cloned().unwrap_or(Valor::Nulo);
+            let d = dic(a, 0)?;
+            let r = Chave::de(&k).and_then(|c| d.borrow().obter(&c).cloned());
+            Ok(r.unwrap_or_else(|| a.get(2).cloned().unwrap_or(Valor::Nulo)))
+        },
+        (Dicionario, "remover") => |_, a| {
+            let k = a.get(1).cloned().unwrap_or(Valor::Nulo);
+            let d = dic(a, 0)?;
+            let r = Chave::de(&k).and_then(|c| d.borrow_mut().remover(&c));
+            Ok(Valor::Logico(r.is_some()))
+        },
+        (Dicionario, "limpar") => |_, a| {
+            dic(a, 0)?.borrow_mut().limpar();
+            ok_vazio()
+        },
+        // tupla e intervalo
+        (Tupla, "tamanho") => |_, a| match a.first() {
+            Some(Valor::Tupla(t)) => Ok(Valor::Inteiro(t.len() as i64)),
+            _ => Err(ErroExec::new_tipo("esperava tupla")),
+        },
+        (Intervalo, "paraVetor") => |_, a| match a.first() {
+            Some(Valor::Intervalo(x, y, inc)) => {
+                let n = tamanho_intervalo(*x, *y, *inc);
+                if n > 100_000_000 {
+                    return Err(invalida("intervalo grande demais para virar vetor"));
+                }
+                Ok(Valor::vetor((0..n).map(|i| Valor::Inteiro(x + i)).collect()))
+            }
+            _ => Err(ErroExec::new_tipo("esperava intervalo")),
+        },
+        (Intervalo, "tamanho") => |_, a| match a.first() {
+            Some(Valor::Intervalo(x, y, inc)) => Ok(Valor::Inteiro(tamanho_intervalo(*x, *y, *inc))),
+            _ => Err(ErroExec::new_tipo("esperava intervalo")),
+        },
+        _ => return None,
+    })
+}
+
+fn remover_acentos(t: &str) -> String {
+    t.chars()
+        .map(|c| {
+            let s = c.to_string();
+            let base = sem_acentos(&s);
+            if c.is_uppercase() {
+                base.to_uppercase()
+            } else {
+                base
+            }
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn toda_assinatura_tem_implementacao() {
+        assert_eq!(nativas().len(), NATIVAS.len());
+        assert_eq!(metodos().len(), METODOS.len());
+    }
+
+    #[test]
+    fn leitura_aceita_virgula() {
+        assert_eq!(ler_texto_real("3,5"), Some(3.5));
+        assert_eq!(ler_texto_real(" 2.25 "), Some(2.25));
+        assert_eq!(ler_texto_real("abc"), None);
+        assert_eq!(ler_texto_inteiro("+42"), Some(42));
+        assert_eq!(ler_texto_inteiro("1_000"), Some(1000));
+    }
+
+    #[test]
+    fn formatacao_brasileira() {
+        assert_eq!(formatar_valor(3.14159, Some(2), None), "3,14");
+        assert_eq!(formatar_valor(2.5, None, None), "2,5");
+        assert_eq!(formatar_valor(7.0, Some(1), Some(6)), "   7,0");
+    }
+
+    #[test]
+    fn primos() {
+        let p: Vec<i64> = (0..30).filter(|n| eh_primo(*n)).collect();
+        assert_eq!(p, vec![2, 3, 5, 7, 11, 13, 17, 19, 23, 29]);
+    }
+}
