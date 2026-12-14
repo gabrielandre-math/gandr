@@ -1,0 +1,7 @@
+var a = 7
+var b = 3
+var maior = se a > b { a } senão { b }
+escreva(maior)
+escreva(a % 2 == 0 ? "par" : "ímpar")
+var faixa = se a < 0 { "negativo" } senão se a == 0 { "zero" } senão { "positivo" }
+escreva(faixa)

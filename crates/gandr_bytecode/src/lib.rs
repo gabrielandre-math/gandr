@@ -246,7 +246,10 @@ fn nome_op(op: &Op) -> (&'static str, String) {
         NovoVetor(n) => ("NOVO_VETOR", format!("{n}")),
         NovoDicionario(n) => ("NOVO_DICIONARIO", format!("{n}")),
         NovaTupla(n) => ("NOVA_TUPLA", format!("{n}")),
-        NovoIntervalo(inc) => ("NOVO_INTERVALO", s(if inc { "inclusivo" } else { "exclusivo" })),
+        NovoIntervalo(inc) => (
+            "NOVO_INTERVALO",
+            s(if inc { "inclusivo" } else { "exclusivo" }),
+        ),
         Indice => ("INDICE", s("")),
         GuardaIndice => ("GUARDA_INDICE", s("")),
         CampoTupla(i) => ("CAMPO_TUPLA", format!("{i}")),
@@ -273,14 +276,22 @@ fn nome_op(op: &Op) -> (&'static str, String) {
 }
 
 /// Texto legível do bytecode de uma função e das funções internas.
-pub fn desmontar(p: &Proto, nome_nativa: &dyn Fn(u32) -> String, nome_metodo: &dyn Fn(u32) -> String) -> String {
+pub fn desmontar(
+    p: &Proto,
+    nome_nativa: &dyn Fn(u32) -> String,
+    nome_metodo: &dyn Fn(u32) -> String,
+) -> String {
     let mut s = String::new();
     desmontar_em(&mut s, p, nome_nativa, nome_metodo);
     s
 }
 
 fn desmontar_em(s: &mut String, p: &Proto, nn: &dyn Fn(u32) -> String, nm: &dyn Fn(u32) -> String) {
-    let _ = writeln!(s, "== função {} (parâmetros: {}, locais: {}) ==", p.nome, p.aridade, p.nlocais);
+    let _ = writeln!(
+        s,
+        "== função {} (parâmetros: {}, locais: {}) ==",
+        p.nome, p.aridade, p.nlocais
+    );
     for (i, op) in p.codigo.iter().enumerate() {
         let (nome, arg) = nome_op(op);
         let comentario = match *op {
@@ -290,9 +301,16 @@ fn desmontar_em(s: &mut String, p: &Proto, nn: &dyn Fn(u32) -> String, nm: &dyn 
                 Constante::Texto(t) => format!("{t:?}"),
                 Constante::Caractere(c) => format!("`{c}`"),
             },
-            Op::CarregaLocal(l) | Op::GuardaLocal(l) | Op::NovaCelula(l) | Op::EmCelula(l) | Op::CarregaCelula(l) | Op::GuardaCelula(l) => {
-                p.nomes_locais.get(l as usize).map(|n| n.to_string()).unwrap_or_default()
-            }
+            Op::CarregaLocal(l)
+            | Op::GuardaLocal(l)
+            | Op::NovaCelula(l)
+            | Op::EmCelula(l)
+            | Op::CarregaCelula(l)
+            | Op::GuardaCelula(l) => p
+                .nomes_locais
+                .get(l as usize)
+                .map(|n| n.to_string())
+                .unwrap_or_default(),
             Op::Nativa(n) => nn(n),
             Op::ChamaMetodo(m, _) => nm(m),
             Op::Closure(f) => p.protos[f as usize].nome.to_string(),
@@ -326,7 +344,10 @@ mod testes {
 
     #[test]
     fn desmonta_em_portugues() {
-        let mut p = Proto { nome: "principal".into(), ..Default::default() };
+        let mut p = Proto {
+            nome: "principal".into(),
+            ..Default::default()
+        };
         let c = p.constante(Constante::Texto("oi".into()));
         p.emitir(Op::Nativa(0), Span::default());
         p.emitir(Op::Const(c), Span::default());

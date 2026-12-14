@@ -1,0 +1,5 @@
+const PI = 3.14159
+fixo LIMITE = 100
+var raio = 2.0
+escreva(PI * raio ** 2)
+escreva(LIMITE \ 3)

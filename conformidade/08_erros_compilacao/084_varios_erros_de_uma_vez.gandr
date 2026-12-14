@@ -1,0 +1,4 @@
+var b: inteiro = "x"
+escreva(c)
+var d = 1 + verdadeiro
+escreva(b, d)

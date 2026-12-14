@@ -217,11 +217,17 @@ catalogo! {
 }
 
 pub fn titulo_do_codigo(codigo: &str) -> Option<&'static str> {
-    CODIGOS.iter().find(|e| e.codigo.eq_ignore_ascii_case(codigo)).map(|e| e.titulo)
+    CODIGOS
+        .iter()
+        .find(|e| e.codigo.eq_ignore_ascii_case(codigo))
+        .map(|e| e.titulo)
 }
 
 pub fn explicacao_longa(codigo: &str) -> Option<&'static str> {
-    CODIGOS.iter().find(|e| e.codigo.eq_ignore_ascii_case(codigo)).map(|e| e.explicacao)
+    CODIGOS
+        .iter()
+        .find(|e| e.codigo.eq_ignore_ascii_case(codigo))
+        .map(|e| e.explicacao)
 }
 
 #[cfg(test)]

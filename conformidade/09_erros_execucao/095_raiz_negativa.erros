@@ -1,0 +1,10 @@
+erro[E3012]: raiz de número negativo: -4.0
+ --> 095_raiz_negativa.gandr:1:9
+  |
+1 | escreva(raiz(-4.0))
+  |         ^^^^^^^^^^ o erro aconteceu aqui
+  |
+  = explicação: entre os números reais, a raiz quadrada só existe para valores maiores ou iguais a zero
+  = sugestão: confira o sinal antes, ou use raiz(absoluto(x)) se for isso que você quer
+  = saiba mais: gandr explicar E3012
+

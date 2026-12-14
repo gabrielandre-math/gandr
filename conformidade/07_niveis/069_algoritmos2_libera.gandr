@@ -1,0 +1,9 @@
+#nível algoritmos2
+
+função soma(v: inteiro[]): inteiro {
+    se tamanho(v) == 0 { retorna 0 }
+    retorna v[0] + soma(v.fatiar(1))
+}
+var m = [[1, 2], [3, 4]]
+var d = {"a": 1}
+escreva(soma([1, 2, 3, 4]), m[1][0], d["a"], mapear([1, 2], x => x + 1))

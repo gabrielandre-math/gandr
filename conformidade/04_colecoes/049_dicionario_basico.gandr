@@ -1,0 +1,11 @@
+var idades = {"Ana": 20, "Rui": 31}
+escreva(idades["Ana"])
+idades["Lia"] = 18
+idades["Ana"] = 21
+escreva(idades)
+escreva(tamanho(idades), "Rui" em idades, idades.contém("Zé"))
+escreva(idades.chaves(), idades.valores())
+escreva(idades.obter("Zé", 0), idades.obter("Lia", 0))
+escreva(idades.remover("Rui"), idades.remover("Rui"), idades)
+var vazio: dicionário<texto, inteiro> = {:}
+escreva(vazio, vazio.vazio())

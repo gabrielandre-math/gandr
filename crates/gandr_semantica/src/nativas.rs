@@ -227,7 +227,9 @@ metodos! {
 /// Procura uma função nativa pelo nome, ignorando acentos.
 pub fn nativa_por_nome(nome: &str) -> Option<usize> {
     let alvo = gandr_diagnosticos::sem_acentos(nome);
-    NATIVAS.iter().position(|n| gandr_diagnosticos::sem_acentos(n.nome) == alvo)
+    NATIVAS
+        .iter()
+        .position(|n| gandr_diagnosticos::sem_acentos(n.nome) == alvo)
 }
 
 /// Procura um método de um receptor pelo nome, ignorando acentos.

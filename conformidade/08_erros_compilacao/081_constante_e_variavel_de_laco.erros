@@ -1,0 +1,30 @@
+aviso[W0101]: a variável `LIMITE` nunca é usada
+ --> 081_constante_e_variavel_de_laco.gandr:1:7
+  |
+1 | const LIMITE = 10
+  |       ^^^^^^ declarada aqui
+  |
+  = sugestão: se for proposital, comece o nome com _
+  = saiba mais: gandr explicar W0101
+
+erro[E2020]: `LIMITE` não pode receber outro valor
+ --> 081_constante_e_variavel_de_laco.gandr:2:1
+  |
+1 | const LIMITE = 10
+  |       ------ declarado como constante
+2 | LIMITE = 20
+  | ^^^^^^ atribuição aqui
+  |
+  = saiba mais: gandr explicar E2020
+
+erro[E2020]: `i` não pode receber outro valor
+ --> 081_constante_e_variavel_de_laco.gandr:4:5
+  |
+3 | para i de 1 até 3 {
+  |      - variável controlada pelo laço
+4 |     i = 5
+  |     ^ atribuição aqui
+  |
+  = sugestão: quem muda a variável do `para` é o próprio laço; use `passo` ou um `enquanto`
+  = saiba mais: gandr explicar E2020
+

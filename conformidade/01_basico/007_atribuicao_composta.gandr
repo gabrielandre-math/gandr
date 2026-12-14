@@ -1,0 +1,23 @@
+var x = 10
+x += 5
+escreva(x)
+x -= 3
+escreva(x)
+x *= 2
+escreva(x)
+x \= 5
+escreva(x)
+x %= 3
+escreva(x)
+x **= 4
+escreva(x)
+x <- 42
+escreva(x)
+var r = 1.5
+r /= 2
+escreva(r)
+var n = 0
+n++
+n++
+n--
+escreva(n)

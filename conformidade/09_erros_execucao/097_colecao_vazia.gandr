@@ -1,0 +1,2 @@
+var notas: real[] = []
+escreva("maior nota:", notas.máximo())

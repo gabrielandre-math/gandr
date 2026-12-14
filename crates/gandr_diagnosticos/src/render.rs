@@ -18,7 +18,15 @@ struct Cores {
     fim: &'static str,
 }
 
-const SEM_COR: Cores = Cores { negrito: "", vermelho: "", amarelo: "", ciano: "", azul: "", verde: "", fim: "" };
+const SEM_COR: Cores = Cores {
+    negrito: "",
+    vermelho: "",
+    amarelo: "",
+    ciano: "",
+    azul: "",
+    verde: "",
+    fim: "",
+};
 const COM_COR: Cores = Cores {
     negrito: "\x1b[1m",
     vermelho: "\x1b[1;31m",
@@ -43,7 +51,11 @@ const COM_COR: Cores = Cores {
 ///    = saiba mais: gandr explicar E2001
 /// ```
 pub fn renderizar_terminal(d: &Diagnostico, fonte: &Fonte, estilo: Estilo) -> String {
-    let c = if estilo == Estilo::Colorido { &COM_COR } else { &SEM_COR };
+    let c = if estilo == Estilo::Colorido {
+        &COM_COR
+    } else {
+        &SEM_COR
+    };
     let cor_sev = match d.severidade {
         Severidade::Erro => c.vermelho,
         Severidade::Aviso => c.amarelo,
@@ -74,7 +86,11 @@ pub fn renderizar_terminal(d: &Diagnostico, fonte: &Fonte, estilo: Estilo) -> St
 
     if let Some(span) = d.span_principal() {
         let p = fonte.posicao(span.inicio);
-        let _ = writeln!(s, "{margem}{}-->{} {}:{}:{}", c.azul, c.fim, fonte.nome, p.linha, p.coluna);
+        let _ = writeln!(
+            s,
+            "{margem}{}-->{} {}:{}:{}",
+            c.azul, c.fim, fonte.nome, p.linha, p.coluna
+        );
         let _ = writeln!(s, "{margem} {}|{}", c.azul, c.fim);
         let mut anterior: Option<usize> = None;
         for &linha in &linhas {
@@ -86,65 +102,149 @@ pub fn renderizar_terminal(d: &Diagnostico, fonte: &Fonte, estilo: Estilo) -> St
             anterior = Some(linha);
             let texto = fonte.linha(linha);
             let _ = writeln!(s, "{}{:>largura$} |{} {}", c.azul, linha, c.fim, texto);
-            // Rótulos desta linha: os mais à direita primeiro, como no rustc.
+            // Rótulos desta linha, da esquerda para a direita. Todas as marcas numa linha;
+            // a mensagem do último vai ao lado, as outras descem com uma barra, como no rustc.
             let mut daqui: Vec<_> = d
                 .rotulos
                 .iter()
                 .filter(|r| fonte.posicao(r.span.inicio).linha == linha)
                 .collect();
-            daqui.sort_by_key(|r| std::cmp::Reverse(r.span.inicio));
-            for r in daqui {
+            daqui.sort_by_key(|r| r.span.inicio);
+            let mut marcas_linha = String::new();
+            let mut colunas_ini = Vec::new();
+            let mut cursor = 1usize;
+            for r in &daqui {
                 let ini = fonte.posicao(r.span.inicio);
                 let fim = fonte.posicao(r.span.fim.max(r.span.inicio));
                 let colunas = if fim.linha == ini.linha {
                     fim.coluna.saturating_sub(ini.coluna).max(1)
                 } else {
-                    (texto.chars().count() + 1).saturating_sub(ini.coluna).max(1)
+                    (texto.chars().count() + 1)
+                        .saturating_sub(ini.coluna)
+                        .max(1)
                 };
-                let (marca, cor) = if r.principal { ('^', cor_sev) } else { ('-', c.ciano) };
-                let marcas: String = std::iter::repeat(marca).take(colunas).collect();
-                let espacos = " ".repeat(ini.coluna - 1);
-                if r.mensagem.is_empty() {
-                    let _ = writeln!(s, "{margem} {}|{} {espacos}{cor}{marcas}{}", c.azul, c.fim, c.fim);
+                let col = ini.coluna.max(cursor);
+                let (marca, cor) = if r.principal {
+                    ('^', cor_sev)
                 } else {
+                    ('-', c.ciano)
+                };
+                marcas_linha.push_str(&" ".repeat(col - cursor));
+                marcas_linha.push_str(cor);
+                marcas_linha.extend(std::iter::repeat_n(marca, colunas));
+                marcas_linha.push_str(c.fim);
+                cursor = col + colunas;
+                colunas_ini.push((col, if r.principal { cor_sev } else { c.ciano }));
+            }
+            let ultimo = daqui.len().saturating_sub(1);
+            match daqui.last() {
+                Some(r) if !r.mensagem.is_empty() => {
+                    let cor = colunas_ini[ultimo].1;
                     let _ = writeln!(
                         s,
-                        "{margem} {}|{} {espacos}{cor}{marcas} {}{}",
+                        "{margem} {}|{} {marcas_linha} {cor}{}{}",
                         c.azul, c.fim, r.mensagem, c.fim
                     );
                 }
+                Some(_) => {
+                    let _ = writeln!(s, "{margem} {}|{} {marcas_linha}", c.azul, c.fim);
+                }
+                None => {}
+            }
+            let barras = |ate: usize, com_ultima: bool| -> String {
+                let mut t = String::new();
+                let mut cur = 1usize;
+                for (i, (col, cor)) in colunas_ini.iter().enumerate().take(ate + 1) {
+                    if i == ate && !com_ultima {
+                        break;
+                    }
+                    t.push_str(&" ".repeat(col.saturating_sub(cur)));
+                    t.push_str(cor);
+                    t.push('|');
+                    t.push_str(c.fim);
+                    cur = col + 1;
+                }
+                t
+            };
+            for k in (0..ultimo).rev() {
+                let r = daqui[k];
+                if r.mensagem.is_empty() {
+                    continue;
+                }
+                let (col, cor) = colunas_ini[k];
+                let _ = writeln!(s, "{margem} {}|{} {}", c.azul, c.fim, barras(k, true));
+                let antes = barras(k, false);
+                let largura_antes = if k == 0 { 0 } else { colunas_ini[k - 1].0 };
+                let pad = " ".repeat(col.saturating_sub(largura_antes + 1));
+                let _ = writeln!(
+                    s,
+                    "{margem} {}|{} {antes}{pad}{cor}{}{}",
+                    c.azul, c.fim, r.mensagem, c.fim
+                );
             }
         }
         let _ = writeln!(s, "{margem} {}|{}", c.azul, c.fim);
     }
 
     if !d.pilha.is_empty() {
-        let _ = writeln!(s, "{margem} {}={} pilha de chamadas (a mais recente primeiro):", c.azul, c.fim);
+        let _ = writeln!(
+            s,
+            "{margem} {}={} pilha de chamadas (a mais recente primeiro):",
+            c.azul, c.fim
+        );
         let total = d.pilha.len();
         let mostrar: Vec<_> = if total > 12 {
-            d.pilha.iter().take(8).chain(d.pilha.iter().skip(total - 3)).collect()
+            d.pilha
+                .iter()
+                .take(8)
+                .chain(d.pilha.iter().skip(total - 3))
+                .collect()
         } else {
             d.pilha.iter().collect()
         };
         for (i, q) in mostrar.iter().enumerate() {
             if total > 12 && i == 8 {
-                let _ = writeln!(s, "{margem}     ... mais {} chamadas iguais ou parecidas ...", total - 11);
+                let _ = writeln!(
+                    s,
+                    "{margem}     ... mais {} chamadas iguais ou parecidas ...",
+                    total - 11
+                );
             }
             let p = fonte.posicao(q.span.inicio);
-            let _ = writeln!(s, "{margem}     em {} ({}:{}:{})", q.funcao, fonte.nome, p.linha, p.coluna);
+            let _ = writeln!(
+                s,
+                "{margem}     em {} ({}:{}:{})",
+                q.funcao, fonte.nome, p.linha, p.coluna
+            );
         }
     }
     if let Some(e) = &d.explicacao {
-        let _ = writeln!(s, "{margem} {}={} {}explicação:{} {}", c.azul, c.fim, c.negrito, c.fim, e);
+        let _ = writeln!(
+            s,
+            "{margem} {}={} {}explicação:{} {}",
+            c.azul, c.fim, c.negrito, c.fim, e
+        );
     }
     for n in &d.notas {
-        let _ = writeln!(s, "{margem} {}={} {}nota:{} {}", c.azul, c.fim, c.negrito, c.fim, n);
+        let _ = writeln!(
+            s,
+            "{margem} {}={} {}nota:{} {}",
+            c.azul, c.fim, c.negrito, c.fim, n
+        );
     }
     if let Some(sug) = &d.sugestao {
-        let _ = writeln!(s, "{margem} {}={} {}sugestão:{} {}", c.azul, c.fim, c.negrito, c.fim, sug);
+        let _ = writeln!(
+            s,
+            "{margem} {}={} {}sugestão:{} {}",
+            c.azul, c.fim, c.negrito, c.fim, sug
+        );
     }
     if crate::catalogo::explicacao_longa(d.codigo).is_some() {
-        let _ = writeln!(s, "{margem} {}={} saiba mais: gandr explicar {}", c.azul, c.fim, d.codigo);
+        let _ = writeln!(
+            s,
+            "{margem} {}={} saiba mais: gandr explicar {}",
+            c.azul, c.fim, d.codigo
+        );
     }
     s
 }
@@ -225,7 +325,10 @@ mod testes {
 
     #[test]
     fn desenha_formato_esperado() {
-        let fonte = Fonte::new("exemplo.gandr", "var total = 3\nescreva(\"Total: \" + total)\n");
+        let fonte = Fonte::new(
+            "exemplo.gandr",
+            "var total = 3\nescreva(\"Total: \" + total)\n",
+        );
         let ini = fonte.texto.find("\"Total").unwrap();
         let fim = fonte.texto.find("total)").unwrap() + 5;
         let d = Diagnostico::erro("E2001", "a operação `+` não aceita `texto` e `inteiro`")

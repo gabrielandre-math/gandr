@@ -1,0 +1,21 @@
+função descrever(c: texto): texto {
+    escolha c {
+        caso "sair", "fim":
+            retorna "saindo"
+        caso "ajuda":
+            retorna "mostrando ajuda"
+        padrão:
+            retorna "comando desconhecido: " + c
+    }
+}
+escreva(descrever("fim"))
+escreva(descrever("ajuda"))
+escreva(descrever("pular"))
+função faixa(n: inteiro): texto {
+    escolha n {
+        caso 0: retorna "zero"
+        caso 1, 2, 3: retorna "pouco"
+        padrão: retorna "muito"
+    }
+}
+escreva(faixa(0), faixa(2), faixa(9))

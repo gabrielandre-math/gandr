@@ -7,16 +7,25 @@ pub struct Span {
 
 impl Span {
     pub fn new(inicio: usize, fim: usize) -> Self {
-        Span { inicio: inicio as u32, fim: fim as u32 }
+        Span {
+            inicio: inicio as u32,
+            fim: fim as u32,
+        }
     }
 
     /// O menor intervalo que contém os dois.
     pub fn juntar(self, outro: Span) -> Span {
-        Span { inicio: self.inicio.min(outro.inicio), fim: self.fim.max(outro.fim) }
+        Span {
+            inicio: self.inicio.min(outro.inicio),
+            fim: self.fim.max(outro.fim),
+        }
     }
 
     pub fn deslocar(self, base: u32) -> Span {
-        Span { inicio: self.inicio + base, fim: self.fim + base }
+        Span {
+            inicio: self.inicio + base,
+            fim: self.fim + base,
+        }
     }
 }
 
@@ -45,7 +54,11 @@ impl Fonte {
                 inicios.push(i + 1);
             }
         }
-        Fonte { nome: nome.into(), texto, inicios }
+        Fonte {
+            nome: nome.into(),
+            texto,
+            inicios,
+        }
     }
 
     /// Índice (a partir de 0) da linha que contém o byte `deslocamento`.
@@ -61,7 +74,10 @@ impl Fonte {
         let linha = self.linha_de(deslocamento);
         let inicio = self.inicios[linha];
         let coluna = self.texto[inicio..deslocamento].chars().count() + 1;
-        Posicao { linha: linha + 1, coluna }
+        Posicao {
+            linha: linha + 1,
+            coluna,
+        }
     }
 
     /// Texto da linha `numero` (a partir de 1), sem a quebra de linha.
@@ -91,9 +107,21 @@ mod testes {
     fn colunas_contam_caracteres() {
         let f = Fonte::new("t", "var ação = 1\nescreva(ação)\n");
         let pos = f.posicao(f.texto.find('=').unwrap() as u32);
-        assert_eq!(pos, Posicao { linha: 1, coluna: 10 });
+        assert_eq!(
+            pos,
+            Posicao {
+                linha: 1,
+                coluna: 10
+            }
+        );
         let pos = f.posicao(f.texto.find("escreva").unwrap() as u32);
-        assert_eq!(pos, Posicao { linha: 2, coluna: 1 });
+        assert_eq!(
+            pos,
+            Posicao {
+                linha: 2,
+                coluna: 1
+            }
+        );
         assert_eq!(f.linha(2), "escreva(ação)");
     }
 }

@@ -1,0 +1,17 @@
+função crivo(limite: inteiro): inteiro[] {
+    var marcado = vetor(limite + 1, falso)
+    var primos: inteiro[] = []
+    para i de 2 até limite {
+        se não marcado[i] {
+            primos.adicionar(i)
+            var j = i * i
+            enquanto j <= limite {
+                marcado[j] = verdadeiro
+                j += i
+            }
+        }
+    }
+    retorna primos
+}
+escreva(crivo(50))
+escreva(tamanho(crivo(1000)))

@@ -1,0 +1,5 @@
+#nível algoritmos1
+
+var idades = {"Ana": 20}
+var par = (1, 2)
+escreva(idades, par)

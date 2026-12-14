@@ -1,0 +1,2 @@
+var total = 10
+escreva("Total: " + total)

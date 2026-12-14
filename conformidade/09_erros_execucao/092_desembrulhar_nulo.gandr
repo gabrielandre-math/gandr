@@ -1,0 +1,3 @@
+var v = [1, 2, 3]
+var posição = v.índice(10)
+escreva(posição! + 1)

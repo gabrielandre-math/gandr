@@ -1,0 +1,8 @@
+var lista = [1, 2]
+se lista {
+    escreva("tem itens")
+}
+var n = 3
+enquanto n {
+    n -= 1
+}

@@ -1,0 +1,7 @@
+// passos: 5000
+var i = 0
+enquanto i < 10 {
+    i -= 1
+    se i < -2 { i = -1 }
+}
+escreva(i)

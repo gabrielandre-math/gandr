@@ -1,0 +1,23 @@
+erro[E3020]: estouro de pilha: mais de 10000 chamadas aninhadas
+ --> 090_estouro_de_pilha.gandr:2:13
+  |
+2 |     retorna contar(n + 1)
+  |             ^^^^^^^^^^^^^ o erro aconteceu aqui
+  |
+  = pilha de chamadas (a mais recente primeiro):
+      em contar (090_estouro_de_pilha.gandr:2:13)
+      em contar (090_estouro_de_pilha.gandr:2:13)
+      em contar (090_estouro_de_pilha.gandr:2:13)
+      em contar (090_estouro_de_pilha.gandr:2:13)
+      em contar (090_estouro_de_pilha.gandr:2:13)
+      em contar (090_estouro_de_pilha.gandr:2:13)
+      em contar (090_estouro_de_pilha.gandr:2:13)
+      em contar (090_estouro_de_pilha.gandr:2:13)
+      ... mais 9989 chamadas iguais ou parecidas ...
+      em contar (090_estouro_de_pilha.gandr:2:13)
+      em contar (090_estouro_de_pilha.gandr:2:13)
+      em principal (090_estouro_de_pilha.gandr:4:9)
+  = explicação: cada chamada que ainda não terminou ocupa espaço; uma recursão sem caso base, ou com um caso base que nunca é alcançado, cresce até este limite
+  = sugestão: confira se a função recursiva sempre se aproxima do caso base
+  = saiba mais: gandr explicar E3020
+

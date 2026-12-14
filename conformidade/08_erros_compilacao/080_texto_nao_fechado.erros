@@ -1,0 +1,19 @@
+erro[E0002]: texto não foi fechado
+ --> 080_texto_nao_fechado.gandr:1:9
+  |
+1 | escreva("Olá)
+  |         ^ o texto começa aqui
+  |
+  = sugestão: feche com " no fim do texto (para várias linhas use """)
+  = saiba mais: gandr explicar E0002
+
+erro[E1002]: esperava `)`, mas encontrei o nome `escreva`
+ --> 080_texto_nao_fechado.gandr:2:1
+  |
+1 | escreva("Olá)
+  |        - `(` aberto aqui
+2 | escreva("fim")
+  | ^^^^^^^ esperava `)` aqui
+  |
+  = saiba mais: gandr explicar E1002
+

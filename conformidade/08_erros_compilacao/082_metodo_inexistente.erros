@@ -1,0 +1,18 @@
+erro[E2009]: texto não tem o método `tamanhu`
+ --> 082_metodo_inexistente.gandr:2:14
+  |
+2 | escreva(nome.tamanhu())
+  |              ^^^^^^^ método desconhecido
+  |
+  = sugestão: você quis dizer `tamanho`?
+  = saiba mais: gandr explicar E2009
+
+erro[E2009]: vetor não tem o método `push`
+ --> 082_metodo_inexistente.gandr:4:3
+  |
+4 | v.push(3)
+  |   ^^^^ método desconhecido
+  |
+  = nota: métodos de vetor: tamanho, vazio, adicionar, inserir, remover, removerÚltimo, removerPrimeiro, inclui, contém, índice, contar, inverter, ordenar, juntar, primeiro, último, copiar, limpar, fatiar, mapear, filtrar, reduzir, somar, máximo, mínimo, média, enumerar, algum, todos
+  = saiba mais: gandr explicar E2009
+

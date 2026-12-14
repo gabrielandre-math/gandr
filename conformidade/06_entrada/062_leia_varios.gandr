@@ -1,0 +1,4 @@
+var notas = leia.reais("Notas: ")
+escreva("Média: ${formatar(notas.média(), casas: 1)}")
+var ns = leia.inteiros()
+escreva(ns.somar(), ns)

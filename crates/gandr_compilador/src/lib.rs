@@ -29,7 +29,10 @@ struct EstadoFuncao {
 impl EstadoFuncao {
     fn novo(nome: &str) -> Self {
         EstadoFuncao {
-            proto: Proto { nome: Rc::from(nome), ..Default::default() },
+            proto: Proto {
+                nome: Rc::from(nome),
+                ..Default::default()
+            },
             slots: HashMap::new(),
             capturas: Vec::new(),
             lacos: Vec::new(),
@@ -48,7 +51,11 @@ pub struct Compilador<'a> {
 /// Compila um programa. `devolver_ultima`: o REPL quer o valor da última
 /// expressão.
 pub fn compilar(programa: &Programa, analise: &Analise, devolver_ultima: bool) -> Rc<Proto> {
-    let mut c = Compilador { a: analise, funcs: vec![EstadoFuncao::novo("principal")], devolver_ultima };
+    let mut c = Compilador {
+        a: analise,
+        funcs: vec![EstadoFuncao::novo("principal")],
+        devolver_ultima,
+    };
     c.topo(&programa.instrucoes);
     let f = c.funcs.pop().unwrap();
     Rc::new(c.fechar(f))
@@ -111,14 +118,24 @@ impl<'a> Compilador<'a> {
         if nivel == 0 {
             return None;
         }
-        if let Some(i) = self.funcs[nivel].capturas.iter().position(|(d, _)| *d == decl) {
+        if let Some(i) = self.funcs[nivel]
+            .capturas
+            .iter()
+            .position(|(d, _)| *d == decl)
+        {
             return Some(i as u16);
         }
         let cap = if let Some(s) = self.funcs[nivel - 1].slots.get(&decl) {
-            Captura { local: true, indice: *s }
+            Captura {
+                local: true,
+                indice: *s,
+            }
         } else {
             let i = self.resolver_captura(nivel - 1, decl)?;
-            Captura { local: false, indice: i }
+            Captura {
+                local: false,
+                indice: i,
+            }
         };
         self.funcs[nivel].capturas.push((decl, cap));
         Some(self.funcs[nivel].capturas.len() as u16 - 1)
@@ -126,7 +143,11 @@ impl<'a> Compilador<'a> {
 
     fn carregar_local(&mut self, decl: Id, span: Span) {
         if let Some(s) = self.f().slots.get(&decl).copied() {
-            let op = if self.capturada(decl) { Op::CarregaCelula(s) } else { Op::CarregaLocal(s) };
+            let op = if self.capturada(decl) {
+                Op::CarregaCelula(s)
+            } else {
+                Op::CarregaLocal(s)
+            };
             self.emitir(op, span);
             return;
         }
@@ -143,7 +164,11 @@ impl<'a> Compilador<'a> {
 
     fn guardar_local(&mut self, decl: Id, span: Span) {
         if let Some(s) = self.f().slots.get(&decl).copied() {
-            let op = if self.capturada(decl) { Op::GuardaCelula(s) } else { Op::GuardaLocal(s) };
+            let op = if self.capturada(decl) {
+                Op::GuardaCelula(s)
+            } else {
+                Op::GuardaLocal(s)
+            };
             self.emitir(op, span);
             return;
         }
@@ -271,7 +296,12 @@ impl<'a> Compilador<'a> {
                     Some(v) => self.expr(v),
                     None => {
                         let t = match alvo {
-                            Alvo::Nome(d) => self.a.tipos_decl.get(&d.id).cloned().unwrap_or(Tipo::Qualquer),
+                            Alvo::Nome(d) => self
+                                .a
+                                .tipos_decl
+                                .get(&d.id)
+                                .cloned()
+                                .unwrap_or(Tipo::Qualquer),
                             Alvo::Tupla(..) => Tipo::Qualquer,
                         };
                         self.valor_inicial(&t, span);
@@ -284,9 +314,15 @@ impl<'a> Compilador<'a> {
                 self.expr(e);
                 self.emitir(Op::Pop, span);
             }
-            InstrK::Atribuicao { alvo, op, valor, .. } => self.atribuicao(alvo, *op, valor),
+            InstrK::Atribuicao {
+                alvo, op, valor, ..
+            } => self.atribuicao(alvo, *op, valor),
             InstrK::Incremento { alvo, delta } => {
-                let um = Expr { id: Id::MAX, tipo: ExprK::Inteiro(delta.abs()), span: alvo.span };
+                let um = Expr {
+                    id: Id::MAX,
+                    tipo: ExprK::Inteiro(delta.abs()),
+                    span: alvo.span,
+                };
                 let op = if *delta > 0 { OpBin::Soma } else { OpBin::Sub };
                 self.atribuicao(alvo, Some(op), &um);
             }
@@ -304,7 +340,11 @@ impl<'a> Compilador<'a> {
                     None => self.remendar(pf),
                 }
             }
-            InstrK::Enquanto { cond, corpo, rotulo } => {
+            InstrK::Enquanto {
+                cond,
+                corpo,
+                rotulo,
+            } => {
                 let inicio = self.aqui();
                 self.expr(cond);
                 let pf = self.emitir(Op::PuloSeFalso(0), cond.span);
@@ -314,7 +354,11 @@ impl<'a> Compilador<'a> {
                 self.remendar(pf);
                 self.fechar_laco(inicio);
             }
-            InstrK::Fazer { corpo, cond, rotulo } => {
+            InstrK::Fazer {
+                corpo,
+                cond,
+                rotulo,
+            } => {
                 let inicio = self.aqui();
                 self.abrir_laco(rotulo);
                 self.bloco(corpo);
@@ -323,7 +367,11 @@ impl<'a> Compilador<'a> {
                 self.emitir(Op::PuloSeVerdadeiro(inicio as u32), cond.span);
                 self.fechar_laco(teste);
             }
-            InstrK::Repita { corpo, cond, rotulo } => {
+            InstrK::Repita {
+                corpo,
+                cond,
+                rotulo,
+            } => {
                 let inicio = self.aqui();
                 self.abrir_laco(rotulo);
                 self.bloco(corpo);
@@ -332,7 +380,14 @@ impl<'a> Compilador<'a> {
                 self.emitir(Op::PuloSeFalso(inicio as u32), cond.span);
                 self.fechar_laco(teste);
             }
-            InstrK::ParaNumerico { var, inicio, fim, passo, corpo, rotulo } => {
+            InstrK::ParaNumerico {
+                var,
+                inicio,
+                fim,
+                passo,
+                corpo,
+                rotulo,
+            } => {
                 let c = self.novo_slot("(contador)");
                 self.novo_slot("(fim)");
                 self.novo_slot("(passo)");
@@ -358,9 +413,22 @@ impl<'a> Compilador<'a> {
                 self.remendar(pfim);
                 self.fechar_laco(incr);
             }
-            InstrK::ParaCada { alvo, iteravel, corpo, rotulo } => {
+            InstrK::ParaCada {
+                alvo,
+                iteravel,
+                corpo,
+                rotulo,
+            } => {
                 let it = self.novo_slot("(iterador)");
                 self.expr(iteravel);
+                if self.a.para_chaves.contains(&iteravel.id) {
+                    let m = gandr_semantica::metodo_por_nome(
+                        gandr_semantica::Receptor::Dicionario,
+                        "chaves",
+                    )
+                    .expect("dicionário.chaves") as u32;
+                    self.emitir(Op::ChamaMetodo(m, 0), iteravel.span);
+                }
                 self.emitir(Op::IterInicio(it), iteravel.span);
                 let laco = self.aqui();
                 let pfim = self.emitir(Op::IterProximo(it, 0), span);
@@ -371,7 +439,13 @@ impl<'a> Compilador<'a> {
                 self.remendar(pfim);
                 self.fechar_laco(laco);
             }
-            InstrK::ParaC { inicio, cond, passo, corpo, rotulo } => {
+            InstrK::ParaC {
+                inicio,
+                cond,
+                passo,
+                corpo,
+                rotulo,
+            } => {
                 if let Some(i) = inicio {
                     self.instrucao(i);
                 }
@@ -392,7 +466,11 @@ impl<'a> Compilador<'a> {
                 }
                 self.fechar_laco(cont);
             }
-            InstrK::Escolha { valor, casos, padrao } => {
+            InstrK::Escolha {
+                valor,
+                casos,
+                padrao,
+            } => {
                 let t = self.novo_slot("(escolha)");
                 self.expr(valor);
                 self.emitir(Op::GuardaLocal(t), valor.span);
@@ -406,11 +484,22 @@ impl<'a> Compilador<'a> {
                                 self.expr(e);
                                 self.emitir(Op::Igual, e.span);
                             }
-                            PadraoCaso::Intervalo { inicio, fim, inclusivo } => {
+                            PadraoCaso::Intervalo {
+                                inicio,
+                                fim,
+                                inclusivo,
+                            } => {
                                 self.emitir(Op::CarregaLocal(t), inicio.span);
                                 self.expr(inicio);
                                 self.expr(fim);
-                                self.emitir(if *inclusivo { Op::EntreInclusivo } else { Op::EntreExclusivo }, inicio.span.juntar(fim.span));
+                                self.emitir(
+                                    if *inclusivo {
+                                        Op::EntreInclusivo
+                                    } else {
+                                        Op::EntreExclusivo
+                                    },
+                                    inicio.span.juntar(fim.span),
+                                );
                             }
                         }
                         para_corpo.push(self.emitir(Op::PuloSeVerdadeiro(0), c.span));
@@ -444,7 +533,10 @@ impl<'a> Compilador<'a> {
                 let pos = self.emitir(Op::Pulo(0), span);
                 let f = self.f();
                 let idx = match r {
-                    Some(r) => f.lacos.iter().rposition(|l| l.rotulo.as_deref() == Some(r.nome.as_str())),
+                    Some(r) => f
+                        .lacos
+                        .iter()
+                        .rposition(|l| l.rotulo.as_deref() == Some(r.nome.as_str())),
                     None => f.lacos.len().checked_sub(1),
                 };
                 if let Some(idx) = idx {
@@ -476,7 +568,11 @@ impl<'a> Compilador<'a> {
     }
 
     fn abrir_laco(&mut self, rotulo: &Option<Rotulo>) {
-        self.f().lacos.push(Laco { rotulo: rotulo.as_ref().map(|r| r.nome.clone()), continuas: Vec::new(), sustars: Vec::new() });
+        self.f().lacos.push(Laco {
+            rotulo: rotulo.as_ref().map(|r| r.nome.clone()),
+            continuas: Vec::new(),
+            sustars: Vec::new(),
+        });
     }
 
     fn fechar_laco(&mut self, alvo_continua: usize) {
@@ -492,6 +588,36 @@ impl<'a> Compilador<'a> {
 
     fn atribuicao(&mut self, alvo: &Expr, op: Option<OpBin>, valor: &Expr) {
         match &alvo.tipo {
+            ExprK::Tupla(alvos) => {
+                // avalia todos os valores antes de atribuir (a, b = b, a troca)
+                self.expr(valor);
+                let tmp = self.novo_slot("(tupla)");
+                self.emitir(Op::GuardaLocal(tmp), valor.span);
+                for (i, a) in alvos.iter().enumerate() {
+                    match &a.tipo {
+                        ExprK::Indice(c, ix) => {
+                            self.expr(c);
+                            self.expr(ix);
+                            self.emitir(Op::CarregaLocal(tmp), a.span);
+                            self.emitir(Op::CampoTupla(i as u32), a.span);
+                            self.emitir(Op::GuardaIndice, a.span);
+                        }
+                        _ => {
+                            self.emitir(Op::CarregaLocal(tmp), a.span);
+                            self.emitir(Op::CampoTupla(i as u32), a.span);
+                            match self.a.refs.get(&a.id) {
+                                Some(Ref::Local(d)) => self.guardar_local(*d, a.span),
+                                Some(Ref::Global(g)) => {
+                                    self.emitir(Op::GuardaGlobal(*g), a.span);
+                                }
+                                _ => {
+                                    self.emitir(Op::Pop, a.span);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             ExprK::Indice(c, i) => {
                 self.expr(c);
                 self.expr(i);
@@ -529,7 +655,11 @@ impl<'a> Compilador<'a> {
     // ----- funções ---------------------------------------------------------------
 
     fn funcao(&mut self, f: &Funcao) {
-        let nome = f.nome.as_ref().map(|d| d.nome.as_str()).unwrap_or("anônima");
+        let nome = f
+            .nome
+            .as_ref()
+            .map(|d| d.nome.as_str())
+            .unwrap_or("anônima");
         let mut est = EstadoFuncao::novo(nome);
         est.proto.aridade = f.params.len() as u16;
         est.proto.obrigatorios = f.params.iter().take_while(|p| p.padrao.is_none()).count() as u16;
@@ -555,7 +685,10 @@ impl<'a> Compilador<'a> {
         match &f.corpo {
             CorpoFuncao::Bloco(b) => {
                 self.bloco(b);
-                let fim = Span { inicio: b.span.fim.saturating_sub(1), fim: b.span.fim };
+                let fim = Span {
+                    inicio: b.span.fim.saturating_sub(1),
+                    fim: b.span.fim,
+                };
                 self.emitir(Op::RetornaNulo, fim);
             }
             CorpoFuncao::Expr(e) => {
@@ -606,7 +739,9 @@ impl<'a> Compilador<'a> {
             ExprK::Interpolacao(partes) => {
                 for p in partes {
                     match p {
-                        ParteInterp::Texto(t) => self.constante(Constante::Texto(Rc::from(t.as_str())), span),
+                        ParteInterp::Texto(t) => {
+                            self.constante(Constante::Texto(Rc::from(t.as_str())), span)
+                        }
                         ParteInterp::Expr { expr, casas } => {
                             self.expr(expr);
                             if let Some(c) = casas {
@@ -668,7 +803,11 @@ impl<'a> Compilador<'a> {
             }
             ExprK::Comparacao(primeiro, cadeia) => {
                 self.expr(primeiro);
-                let temp = if cadeia.len() > 1 { Some(self.novo_slot("(comparação)")) } else { None };
+                let temp = if cadeia.len() > 1 {
+                    Some(self.novo_slot("(comparação)"))
+                } else {
+                    None
+                };
                 let mut saidas = Vec::new();
                 for (i, (op, b, sop)) in cadeia.iter().enumerate() {
                     if i > 0 {
@@ -708,7 +847,14 @@ impl<'a> Compilador<'a> {
             }
             ExprK::Logica(op, a, b) => {
                 self.expr(a);
-                let p = self.emitir(if *op == OpLogico::E { Op::PuloSeFalsoMantem(0) } else { Op::PuloSeVerdadeiroMantem(0) }, span);
+                let p = self.emitir(
+                    if *op == OpLogico::E {
+                        Op::PuloSeFalsoMantem(0)
+                    } else {
+                        Op::PuloSeVerdadeiroMantem(0)
+                    },
+                    span,
+                );
                 self.expr(b);
                 self.remendar(p);
             }
@@ -729,14 +875,18 @@ impl<'a> Compilador<'a> {
             }
             ExprK::Chamada { funcao, args } => {
                 if let Some(m) = self.a.metodos.get(&e.id).copied() {
-                    let ExprK::Membro { objeto, .. } = &funcao.tipo else { unreachable!() };
+                    let ExprK::Membro { objeto, .. } = &funcao.tipo else {
+                        unreachable!()
+                    };
                     self.expr(objeto);
                     let n = self.argumentos(e.id, args);
                     self.emitir(Op::ChamaMetodo(m, n as u8), span);
                     return;
                 }
                 match self.a.refs.get(&funcao.id).copied() {
-                    Some(Ref::Nativa(i)) if matches!(funcao.tipo, ExprK::Membro { .. }) => self.nativa(i, funcao.span),
+                    Some(Ref::Nativa(i)) if matches!(funcao.tipo, ExprK::Membro { .. }) => {
+                        self.nativa(i, funcao.span)
+                    }
                     _ => self.expr(funcao),
                 }
                 let n = self.argumentos(e.id, args);
@@ -766,7 +916,11 @@ impl<'a> Compilador<'a> {
                 self.expr(x);
                 self.emitir(Op::TipoDe, span);
             }
-            ExprK::Intervalo { inicio, fim, inclusivo } => {
+            ExprK::Intervalo {
+                inicio,
+                fim,
+                inclusivo,
+            } => {
                 self.expr(inicio);
                 self.expr(fim);
                 self.emitir(Op::NovoIntervalo(*inclusivo), span);

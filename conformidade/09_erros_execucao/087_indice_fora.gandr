@@ -1,0 +1,4 @@
+var notas = [7.5, 8.0, 9.5]
+para i de 0 até tamanho(notas) {
+    escreva(notas[i])
+}

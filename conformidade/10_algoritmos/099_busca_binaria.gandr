@@ -1,0 +1,20 @@
+função buscaBinaria(v: inteiro[], alvo: inteiro): inteiro {
+    var inicio = 0
+    var fim = tamanho(v) - 1
+    enquanto inicio <= fim {
+        var meio = (inicio + fim) \ 2
+        se v[meio] == alvo {
+            retorna meio
+        } senão se v[meio] < alvo {
+            inicio = meio + 1
+        } senão {
+            fim = meio - 1
+        }
+    }
+    retorna -1
+}
+var v = [2, 3, 5, 7, 11, 13, 17, 19, 23]
+escreva(buscaBinaria(v, 13))
+escreva(buscaBinaria(v, 2))
+escreva(buscaBinaria(v, 23))
+escreva(buscaBinaria(v, 4))

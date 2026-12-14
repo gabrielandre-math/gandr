@@ -1,0 +1,9 @@
+erro[E1007]: nível desconhecido `algoritimos1`
+ --> 071_nivel_desconhecido.gandr:1:8
+  |
+1 | #nível algoritimos1
+  |        ^^^^^^^^^^^^ nível desconhecido
+  |
+  = sugestão: use algoritmos1, algoritmos2, poo, estruturas ou completo
+  = saiba mais: gandr explicar E1007
+

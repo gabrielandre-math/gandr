@@ -5,9 +5,11 @@ version.workspace = true
 edition.workspace = true
 authors.workspace = true
 repository.workspace = true
-rust-version.workspace = true
 
 [dependencies]
 gandr_diagnosticos = { path = "../gandr_diagnosticos" }
 gandr_semantica = { path = "../gandr_semantica" }
 gandr_vm = { path = "../gandr_vm" }
+
+[lints]
+workspace = true

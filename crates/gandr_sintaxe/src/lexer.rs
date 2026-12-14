@@ -37,16 +37,30 @@ impl<'a> Lexer<'a> {
     }
 
     fn byte(&self) -> usize {
-        self.chars.get(self.pos).map(|&(b, _)| b).unwrap_or(self.fonte.len())
+        self.chars
+            .get(self.pos)
+            .map(|&(b, _)| b)
+            .unwrap_or(self.fonte.len())
     }
 
     fn span(&self, inicio: usize) -> Span {
-        Span::new(inicio + self.base as usize, self.byte() + self.base as usize)
+        Span::new(
+            inicio + self.base as usize,
+            self.byte() + self.base as usize,
+        )
     }
 
     fn empurrar(&mut self, tk: Tk, inicio: usize) {
         let span = self.span(inicio);
-        if tk == Tk::NovaLinha && matches!(self.tokens.last(), Some(Token { tk: Tk::NovaLinha, .. }) | None) {
+        if tk == Tk::NovaLinha
+            && matches!(
+                self.tokens.last(),
+                Some(Token {
+                    tk: Tk::NovaLinha,
+                    ..
+                }) | None
+            )
+        {
             return;
         }
         self.tokens.push(Token { tk, span });
@@ -87,8 +101,17 @@ impl<'a> Lexer<'a> {
         }
         let fim = self.fonte.len();
         let span = Span::new(fim + self.base as usize, fim + self.base as usize);
-        if !matches!(self.tokens.last(), Some(Token { tk: Tk::NovaLinha, .. }) | None) {
-            self.tokens.push(Token { tk: Tk::NovaLinha, span });
+        if !matches!(
+            self.tokens.last(),
+            Some(Token {
+                tk: Tk::NovaLinha,
+                ..
+            }) | None
+        ) {
+            self.tokens.push(Token {
+                tk: Tk::NovaLinha,
+                span,
+            });
         }
         self.tokens.push(Token { tk: Tk::Fim, span });
     }
@@ -100,7 +123,8 @@ impl<'a> Lexer<'a> {
         while nivel > 0 {
             match (self.atual(), self.espiar(1)) {
                 (None, _) => {
-                    let span = Span::new(inicio + self.base as usize, inicio + 2 + self.base as usize);
+                    let span =
+                        Span::new(inicio + self.base as usize, inicio + 2 + self.base as usize);
                     self.erro(
                         Diagnostico::erro("E0004", "comentário de bloco não foi fechado")
                             .em(span, "o comentário começa aqui")
@@ -157,7 +181,10 @@ impl<'a> Lexer<'a> {
                     break;
                 }
             }
-            let digitos: String = self.fonte[ini_digitos..self.byte()].chars().filter(|&c| c != '_').collect();
+            let digitos: String = self.fonte[ini_digitos..self.byte()]
+                .chars()
+                .filter(|&c| c != '_')
+                .collect();
             match i64::from_str_radix(&digitos, raiz) {
                 Ok(n) if !digitos.is_empty() => self.empurrar(Tk::Inteiro(n), inicio),
                 _ => {
@@ -183,23 +210,31 @@ impl<'a> Lexer<'a> {
             let depois = self.espiar(1);
             let depois2 = self.espiar(2);
             let tem_expoente = depois.is_some_and(|c| c.is_ascii_digit())
-                || (matches!(depois, Some('+') | Some('-')) && depois2.is_some_and(|c| c.is_ascii_digit()));
+                || (matches!(depois, Some('+') | Some('-'))
+                    && depois2.is_some_and(|c| c.is_ascii_digit()));
             if tem_expoente {
                 real = true;
                 self.pos += 2;
                 self.digitos();
             }
         }
-        let bruto: String = self.fonte[inicio..self.byte()].chars().filter(|&c| c != '_').collect();
+        let bruto: String = self.fonte[inicio..self.byte()]
+            .chars()
+            .filter(|&c| c != '_')
+            .collect();
         if self.atual().is_some_and(|c| c.is_alphabetic() || c == '_') {
             // `10x`, `123g`: letras grudadas no número.
             let ini_sufixo = self.byte();
-            while self.atual().is_some_and(|c| c.is_alphanumeric() || c == '_') {
+            while self
+                .atual()
+                .is_some_and(|c| c.is_alphanumeric() || c == '_')
+            {
                 self.pos += 1;
             }
             let sufixo = self.fonte[ini_sufixo..self.byte()].to_string();
             let span = self.span(inicio);
-            let mut d = Diagnostico::erro("E0003", "número inválido").em(span, "letras grudadas no número");
+            let mut d =
+                Diagnostico::erro("E0003", "número inválido").em(span, "letras grudadas no número");
             if sufixo == "g" {
                 d = d.explicando("o sufixo `g` (inteiroGrande, precisão ilimitada) faz parte da especificação, mas chega na fase 2");
             } else {
@@ -231,7 +266,9 @@ impl<'a> Lexer<'a> {
 
     fn digitos(&mut self) {
         while let Some(c) = self.atual() {
-            if c.is_ascii_digit() || (c == '_' && self.espiar(1).is_some_and(|d| d.is_ascii_digit())) {
+            if c.is_ascii_digit()
+                || (c == '_' && self.espiar(1).is_some_and(|d| d.is_ascii_digit()))
+            {
                 self.pos += 1;
             } else {
                 break;
@@ -267,7 +304,9 @@ impl<'a> Lexer<'a> {
                     Some(ch) => ch,
                     None => {
                         let span = self.span(inicio_escape);
-                        self.erro(Diagnostico::erro("E0006", "código Unicode inválido").em(span, "aqui"));
+                        self.erro(
+                            Diagnostico::erro("E0006", "código Unicode inválido").em(span, "aqui"),
+                        );
                         '\u{fffd}'
                     }
                 }
@@ -275,9 +314,14 @@ impl<'a> Lexer<'a> {
             outro => {
                 let span = self.span(inicio_escape);
                 self.erro(
-                    Diagnostico::erro("E0006", format!("sequência de escape desconhecida `\\{outro}`"))
-                        .em(span, "escape desconhecido")
-                        .sugerindo("para uma barra invertida literal escreva \\\\, ou use texto cru: c\"...\""),
+                    Diagnostico::erro(
+                        "E0006",
+                        format!("sequência de escape desconhecida `\\{outro}`"),
+                    )
+                    .em(span, "escape desconhecido")
+                    .sugerindo(
+                        "para uma barra invertida literal escreva \\\\, ou use texto cru: c\"...\"",
+                    ),
                 );
                 outro
             }
@@ -297,7 +341,8 @@ impl<'a> Lexer<'a> {
         loop {
             match self.atual() {
                 None | Some('\n') => {
-                    let span = Span::new(inicio + self.base as usize, inicio + 1 + self.base as usize);
+                    let span =
+                        Span::new(inicio + self.base as usize, inicio + 1 + self.base as usize);
                     self.erro(
                         Diagnostico::erro("E0002", "texto não foi fechado")
                             .em(span, "o texto começa aqui")
@@ -345,11 +390,19 @@ impl<'a> Lexer<'a> {
         loop {
             match self.atual() {
                 None => {
-                    let span = Span::new(inicio + self.base as usize, inicio + 3 + self.base as usize);
-                    self.erro(Diagnostico::erro("E0002", "texto de várias linhas não foi fechado").em(span, "começa aqui"));
+                    let span =
+                        Span::new(inicio + self.base as usize, inicio + 3 + self.base as usize);
+                    self.erro(
+                        Diagnostico::erro("E0002", "texto de várias linhas não foi fechado")
+                            .em(span, "começa aqui"),
+                    );
                     break;
                 }
-                Some(c) if c == aspas && self.espiar(1) == Some(aspas) && self.espiar(2) == Some(aspas) => {
+                Some(c)
+                    if c == aspas
+                        && self.espiar(1) == Some(aspas)
+                        && self.espiar(2) == Some(aspas) =>
+                {
                     self.pos += 3;
                     break;
                 }
@@ -377,7 +430,13 @@ impl<'a> Lexer<'a> {
             .unwrap_or(0);
         let mut saida: Vec<String> = linhas
             .iter()
-            .map(|l| if l.len() >= indent { l[indent..].to_string() } else { l.trim_start().to_string() })
+            .map(|l| {
+                if l.len() >= indent {
+                    l[indent..].to_string()
+                } else {
+                    l.trim_start().to_string()
+                }
+            })
             .collect();
         if saida.last().is_some_and(|l| l.trim().is_empty()) {
             saida.pop();
@@ -419,7 +478,10 @@ impl<'a> Lexer<'a> {
         }
         let fim_codigo = self.byte();
         if self.atual() != Some('}') {
-            let span = Span::new(ini_dolar + self.base as usize, ini_codigo + self.base as usize);
+            let span = Span::new(
+                ini_dolar + self.base as usize,
+                ini_codigo + self.base as usize,
+            );
             self.erro(
                 Diagnostico::erro("E0007", "interpolação não foi fechada")
                     .em(span, "a interpolação começa aqui")
@@ -431,7 +493,10 @@ impl<'a> Lexer<'a> {
         let mut codigo = self.fonte[ini_codigo..fim_codigo].to_string();
         if codigo.trim().is_empty() {
             let span = self.span(ini_dolar);
-            self.erro(Diagnostico::erro("E0007", "interpolação vazia").em(span, "falta a expressão entre as chaves"));
+            self.erro(
+                Diagnostico::erro("E0007", "interpolação vazia")
+                    .em(span, "falta a expressão entre as chaves"),
+            );
             return None;
         }
         // Formato opcional: ${valor:.2}
@@ -443,7 +508,11 @@ impl<'a> Lexer<'a> {
                 codigo.truncate(p);
             }
         }
-        Some(ParteTexto::Codigo { texto: codigo, inicio: ini_codigo as u32 + self.base, casas })
+        Some(ParteTexto::Codigo {
+            texto: codigo,
+            inicio: ini_codigo as u32 + self.base,
+            casas,
+        })
     }
 
     fn caractere(&mut self) {
@@ -454,7 +523,10 @@ impl<'a> Lexer<'a> {
             match self.atual() {
                 None | Some('\n') => {
                     let span = self.span(inicio);
-                    self.erro(Diagnostico::erro("E0005", "caractere não foi fechado").em(span, "falta a crase do fim"));
+                    self.erro(
+                        Diagnostico::erro("E0005", "caractere não foi fechado")
+                            .em(span, "falta a crase do fim"),
+                    );
                     break;
                 }
                 Some('`') => {
@@ -478,7 +550,11 @@ impl<'a> Lexer<'a> {
             let span = self.span(inicio);
             let mut d = Diagnostico::erro("E0005", "um caractere tem exatamente um símbolo").em(
                 span,
-                if conteudo.is_empty() { "caractere vazio" } else { "mais de um símbolo" },
+                if conteudo.is_empty() {
+                    "caractere vazio"
+                } else {
+                    "mais de um símbolo"
+                },
             );
             if conteudo.len() > 1 {
                 let texto: String = conteudo.iter().collect();
@@ -486,7 +562,10 @@ impl<'a> Lexer<'a> {
             }
             self.erro(d);
         }
-        self.empurrar(Tk::Caractere(conteudo.first().copied().unwrap_or(' ')), inicio);
+        self.empurrar(
+            Tk::Caractere(conteudo.first().copied().unwrap_or(' ')),
+            inicio,
+        );
     }
 
     fn simbolo(&mut self) {
@@ -548,7 +627,8 @@ impl<'a> Lexer<'a> {
             _ => {
                 self.pos += 1;
                 let span = self.span(inicio);
-                let mut d = Diagnostico::erro("E0001", format!("caractere inesperado `{c}`")).em(span, "o Gandr não reconhece este símbolo");
+                let mut d = Diagnostico::erro("E0001", format!("caractere inesperado `{c}`"))
+                    .em(span, "o Gandr não reconhece este símbolo");
                 if c == '\u{2018}' || c == '\u{2019}' || c == '\u{201c}' || c == '\u{201d}' {
                     d = d.sugerindo("estas são aspas tipográficas (de editor de texto); use aspas retas \" ou '");
                 } else if c == '\u{2212}' || c == '\u{2013}' || c == '\u{2014}' {
@@ -576,12 +656,12 @@ mod testes {
     #[test]
     fn numeros() {
         assert_eq!(
-            tks("1_000 0xFF 0b101 3.14 2e3 1..10"),
+            tks("1_000 0xFF 0b101 2.5 2e3 1..10"),
             vec![
                 Tk::Inteiro(1000),
                 Tk::Inteiro(255),
                 Tk::Inteiro(5),
-                Tk::Real(3.14),
+                Tk::Real(2.5),
                 Tk::Real(2000.0),
                 Tk::Inteiro(1),
                 Tk::PontoPonto,
@@ -594,7 +674,10 @@ mod testes {
 
     #[test]
     fn palavras_com_e_sem_acento() {
-        assert_eq!(tks("funcao função senao senão nao")[..5], [Tk::Funcao, Tk::Funcao, Tk::Senao, Tk::Senao, Tk::Nao]);
+        assert_eq!(
+            tks("funcao função senao senão nao")[..5],
+            [Tk::Funcao, Tk::Funcao, Tk::Senao, Tk::Senao, Tk::Nao]
+        );
         assert_eq!(tks("média")[0], Tk::Nome("média".into()));
     }
 
@@ -605,8 +688,12 @@ mod testes {
             Tk::TextoInterpolado(p) => {
                 assert_eq!(p.len(), 4);
                 assert_eq!(p[0], ParteTexto::Literal("Olá, ".into()));
-                assert!(matches!(&p[1], ParteTexto::Codigo { texto, inicio: 9, casas: None } if texto == "nome"));
-                assert!(matches!(&p[3], ParteTexto::Codigo { texto, casas: Some(2), .. } if texto == "x"));
+                assert!(
+                    matches!(&p[1], ParteTexto::Codigo { texto, inicio: 9, casas: None } if texto == "nome")
+                );
+                assert!(
+                    matches!(&p[3], ParteTexto::Codigo { texto, casas: Some(2), .. } if texto == "x")
+                );
             }
             outro => panic!("{outro:?}"),
         }
@@ -614,7 +701,10 @@ mod testes {
 
     #[test]
     fn comentarios_aninhados_e_caractere() {
-        assert_eq!(tks("/* a /* b */ c */ `x`"), vec![Tk::Caractere('x'), Tk::NovaLinha, Tk::Fim]);
+        assert_eq!(
+            tks("/* a /* b */ c */ `x`"),
+            vec![Tk::Caractere('x'), Tk::NovaLinha, Tk::Fim]
+        );
     }
 
     #[test]

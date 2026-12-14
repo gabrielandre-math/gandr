@@ -26,7 +26,12 @@ pub fn compilar(texto: &str) -> Result<Compilado, Vec<Diagnostico>> {
 
 /// Como `compilar`, mas com um contexto que sobrevive entre chamadas (REPL).
 /// Devolve também o próximo id livre para a árvore da entrada seguinte.
-pub fn compilar_com(texto: &str, ctx: &mut Contexto, primeiro_id: u32, repl: bool) -> Result<(Compilado, u32), Vec<Diagnostico>> {
+pub fn compilar_com(
+    texto: &str,
+    ctx: &mut Contexto,
+    primeiro_id: u32,
+    repl: bool,
+) -> Result<(Compilado, u32), Vec<Diagnostico>> {
     let r = gandr_sintaxe::analisar_a_partir(texto, primeiro_id);
     let mut diags = r.diagnosticos;
     if diags.iter().any(|d| d.eh_erro()) {
@@ -36,11 +41,22 @@ pub fn compilar_com(texto: &str, ctx: &mut Contexto, primeiro_id: u32, repl: boo
     let analise = gandr_semantica::verificar(&r.programa, ctx);
     diags.extend(analise.diagnosticos.iter().cloned());
     ordenar(&mut diags);
+    // o mesmo problema achado por dois caminhos aparece uma vez só
+    diags.dedup_by(|a, b| {
+        a.codigo == b.codigo && a.mensagem == b.mensagem && a.span_principal() == b.span_principal()
+    });
     if diags.iter().any(|d| d.eh_erro()) {
         return Err(diags);
     }
     let principal = gandr_compilador::compilar(&r.programa, &analise, repl);
-    Ok((Compilado { principal, nglobais: ctx.globais.len(), avisos: diags }, r.proximo_id))
+    Ok((
+        Compilado {
+            principal,
+            nglobais: ctx.globais.len(),
+            avisos: diags,
+        },
+        r.proximo_id,
+    ))
 }
 
 /// Máquina virtual com a biblioteca padrão.
@@ -58,8 +74,18 @@ pub fn desmontar(c: &Compilado) -> String {
     let nomes: Vec<&str> = gandr_semantica::NATIVAS.iter().map(|n| n.nome).collect();
     gandr_bytecode::desmontar(
         &c.principal,
-        &|i| nomes.get(i as usize).map(|s| s.to_string()).unwrap_or_else(|| format!("#{i}")),
-        &|i| METODOS.get(i as usize).map(|m| format!("{}.{}", m.receptor.nome(), m.nome)).unwrap_or_else(|| format!("#{i}")),
+        &|i| {
+            nomes
+                .get(i as usize)
+                .map(|s| s.to_string())
+                .unwrap_or_else(|| format!("#{i}"))
+        },
+        &|i| {
+            METODOS
+                .get(i as usize)
+                .map(|m| format!("{}.{}", m.receptor.nome(), m.nome))
+                .unwrap_or_else(|| format!("#{i}"))
+        },
     )
 }
 
@@ -78,7 +104,11 @@ impl Rodada {
 
     /// Códigos dos erros, na ordem em que aparecem.
     pub fn codigos(&self) -> Vec<&'static str> {
-        self.diagnosticos.iter().filter(|d| d.eh_erro()).map(|d| d.codigo).collect()
+        self.diagnosticos
+            .iter()
+            .filter(|d| d.eh_erro())
+            .map(|d| d.codigo)
+            .collect()
     }
 }
 
@@ -87,7 +117,11 @@ impl Rodada {
 pub fn rodar(nome: &str, texto: &str, entrada: &str, limite_passos: Option<u64>) -> Rodada {
     let fonte = Fonte::new(nome, texto);
     match compilar(texto) {
-        Err(diagnosticos) => Rodada { saida: String::new(), diagnosticos, fonte },
+        Err(diagnosticos) => Rodada {
+            saida: String::new(),
+            diagnosticos,
+            fonte,
+        },
         Ok(c) => {
             let captura = Captura::com_entrada(entrada);
             let saida = captura.saida.clone();
@@ -99,7 +133,11 @@ pub fn rodar(nome: &str, texto: &str, entrada: &str, limite_passos: Option<u64>)
             }
             drop(vm);
             let saida = saida.borrow().clone();
-            Rodada { saida, diagnosticos, fonte }
+            Rodada {
+                saida,
+                diagnosticos,
+                fonte,
+            }
         }
     }
 }

@@ -1,0 +1,23 @@
+erro[E2003]: tipo incompatível na atribuição
+ --> 074_atribuicao_incompativel.gandr:2:9
+  |
+2 | idade = "vinte"
+  | -----   ^^^^^^^ este valor é texto
+  | |
+  | isto é inteiro
+  |
+  = sugestão: para converter texto em número use inteiro(valor)
+  = saiba mais: gandr explicar E2003
+
+erro[E2003]: tipo incompatível na atribuição
+ --> 074_atribuicao_incompativel.gandr:3:18
+  |
+3 | var x: inteiro = 3.7
+  |        -------   ^^^ este valor é real
+  |        |
+  |        a variável é inteiro
+  |
+  = explicação: real não vira inteiro sozinho, porque perderia a parte fracionária
+  = sugestão: para descartar a fração use inteiro(valor); para arredondar use inteiro(arredondar(valor))
+  = saiba mais: gandr explicar E2003
+

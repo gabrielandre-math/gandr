@@ -1,0 +1,9 @@
+erro[E1005]: atribuição dentro de condição
+ --> 078_atribuicao_em_condicao.gandr:2:6
+  |
+2 | se x = 1 {
+  |      ^ isto atribui, não compara
+  |
+  = sugestão: para comparar use ==
+  = saiba mais: gandr explicar E1005
+

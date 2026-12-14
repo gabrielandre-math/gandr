@@ -194,7 +194,9 @@ impl Valor {
             (Valor::Nulo | Valor::Ausente, Valor::Nulo | Valor::Ausente) => true,
             (Valor::Logico(a), Valor::Logico(b)) => a == b,
             (Valor::Inteiro(a), Valor::Inteiro(b)) => a == b,
-            (Valor::Inteiro(_) | Valor::Real(_), Valor::Inteiro(_) | Valor::Real(_)) => self.como_real() == outro.como_real(),
+            (Valor::Inteiro(_) | Valor::Real(_), Valor::Inteiro(_) | Valor::Real(_)) => {
+                self.como_real() == outro.como_real()
+            }
             (Valor::Caractere(a), Valor::Caractere(b)) => a == b,
             (Valor::Texto(a), Valor::Texto(b)) => a == b,
             (Valor::Vetor(a), Valor::Vetor(b)) => {
@@ -203,12 +205,18 @@ impl Valor {
                     a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| x.igual(y))
                 }
             }
-            (Valor::Tupla(a), Valor::Tupla(b)) => a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| x.igual(y)),
+            (Valor::Tupla(a), Valor::Tupla(b)) => {
+                a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| x.igual(y))
+            }
             (Valor::Dicionario(a), Valor::Dicionario(b)) => {
                 Rc::ptr_eq(a, b) || {
                     let (a, b) = (a.borrow(), b.borrow());
                     a.len() == b.len()
-                        && a.entradas.iter().all(|(k, v)| Chave::de(k).and_then(|k| b.obter(&k)).is_some_and(|w| v.igual(w)))
+                        && a.entradas.iter().all(|(k, v)| {
+                            Chave::de(k)
+                                .and_then(|k| b.obter(&k))
+                                .is_some_and(|w| v.igual(w))
+                        })
                 }
             }
             (Valor::Funcao(a), Valor::Funcao(b)) => Rc::ptr_eq(a, b),
@@ -222,7 +230,9 @@ impl Valor {
     pub fn comparar(&self, outro: &Valor) -> Option<Ordering> {
         match (self, outro) {
             (Valor::Inteiro(a), Valor::Inteiro(b)) => Some(a.cmp(b)),
-            (Valor::Inteiro(_) | Valor::Real(_), Valor::Inteiro(_) | Valor::Real(_)) => self.como_real()?.partial_cmp(&outro.como_real()?),
+            (Valor::Inteiro(_) | Valor::Real(_), Valor::Inteiro(_) | Valor::Real(_)) => {
+                self.como_real()?.partial_cmp(&outro.como_real()?)
+            }
             (Valor::Texto(a), Valor::Texto(b)) => Some(a.cmp(b)),
             (Valor::Caractere(a), Valor::Caractere(b)) => Some(a.cmp(b)),
             (Valor::Logico(a), Valor::Logico(b)) => Some(a.cmp(b)),
@@ -245,19 +255,36 @@ impl Valor {
         exibir_em(&mut s, self, false, nomes_nativas, 0);
         s
     }
+
+    /// Como o valor aparece dentro de uma coleção: textos com aspas, caracteres com crase.
+    pub fn exibir_literal(&self, nomes_nativas: &[&str]) -> String {
+        let mut s = String::new();
+        exibir_em(&mut s, self, true, nomes_nativas, 0);
+        s
+    }
 }
 
 pub fn exibir_real(r: f64) -> String {
     if r.is_nan() {
         "NaN".into()
     } else if r.is_infinite() {
-        if r > 0.0 { "infinito".into() } else { "-infinito".into() }
+        if r > 0.0 {
+            "infinito".into()
+        } else {
+            "-infinito".into()
+        }
     } else if r.fract() == 0.0 && r.abs() < 1e16 {
         format!("{r:.1}")
     } else {
         let s = format!("{r}");
-        if s.contains('e') || s.len() < 24 {
+        if s.contains('e') {
             s
+        } else if s.len() < 24 {
+            if s.contains('.') {
+                s
+            } else {
+                s + ".0"
+            }
         } else {
             format!("{r:e}")
         }
@@ -334,7 +361,11 @@ fn exibir_em(s: &mut String, v: &Valor, dentro: bool, nn: &[&str], profundidade:
             let _ = write!(s, "<função {}>", c.proto.nome);
         }
         Valor::Nativa(i) => {
-            let _ = write!(s, "<função {}>", nn.get(*i as usize).copied().unwrap_or("nativa"));
+            let _ = write!(
+                s,
+                "<função {}>",
+                nn.get(*i as usize).copied().unwrap_or("nativa")
+            );
         }
         Valor::Intervalo(a, b, inc) => {
             let _ = write!(s, "{a}..{}{b}", if *inc { "=" } else { "" });

@@ -1,0 +1,3 @@
+var a = leia.real()
+var b = leia.real()
+escreva(a + b)

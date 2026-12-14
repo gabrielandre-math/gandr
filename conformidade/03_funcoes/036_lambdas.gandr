@@ -1,0 +1,6 @@
+var dobro = (x: inteiro) => x * 2
+var soma = (a: inteiro, b: inteiro) => a + b
+escreva(dobro(21), soma(2, 3))
+var quadrado = função(x: inteiro): inteiro { retorna x * x }
+escreva(quadrado(9))
+escreva(mapear([1, 2, 3], x => x * 10))

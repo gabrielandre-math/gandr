@@ -27,7 +27,14 @@ pub struct ErroExec {
 
 impl ErroExec {
     pub fn novo(codigo: &'static str, mensagem: impl Into<String>) -> Self {
-        ErroExec { codigo, mensagem: mensagem.into(), span: None, explicacao: None, sugestao: None, pilha: Vec::new() }
+        ErroExec {
+            codigo,
+            mensagem: mensagem.into(),
+            span: None,
+            explicacao: None,
+            sugestao: None,
+            pilha: Vec::new(),
+        }
     }
 
     pub fn explicando(mut self, t: impl Into<String>) -> Self {
@@ -56,7 +63,17 @@ impl ErroExec {
         if let Some(s) = &self.sugestao {
             d = d.sugerindo(s.clone());
         }
-        d.pilha = self.pilha.iter().map(|(f, s)| QuadroDiag { funcao: f.clone(), span: *s }).collect();
+        // Com um quadro só (o programa principal), a pilha não diz nada que o trecho já não diga.
+        if self.pilha.len() > 1 {
+            d.pilha = self
+                .pilha
+                .iter()
+                .map(|(f, s)| QuadroDiag {
+                    funcao: f.clone(),
+                    span: *s,
+                })
+                .collect();
+        }
         d
     }
 }
@@ -79,7 +96,9 @@ pub struct Terminal {
 
 impl Default for Terminal {
     fn default() -> Self {
-        Terminal { saida: std::io::BufWriter::new(std::io::stdout()) }
+        Terminal {
+            saida: std::io::BufWriter::new(std::io::stdout()),
+        }
     }
 }
 
@@ -117,7 +136,10 @@ pub struct Captura {
 
 impl Captura {
     pub fn com_entrada(texto: &str) -> Self {
-        Captura { saida: Rc::default(), entrada: texto.lines().map(String::from).collect() }
+        Captura {
+            saida: Rc::default(),
+            entrada: texto.lines().map(String::from).collect(),
+        }
     }
 }
 
@@ -177,10 +199,16 @@ pub struct Vm {
 }
 
 impl Vm {
-    pub fn new(nativas: Vec<(&'static str, FnNativa)>, metodos: Vec<DefMetodo>, ambiente: Box<dyn Ambiente>) -> Self {
+    pub fn new(
+        nativas: Vec<(&'static str, FnNativa)>,
+        metodos: Vec<DefMetodo>,
+        ambiente: Box<dyn Ambiente>,
+    ) -> Self {
         let mut por_nome = HashMap::new();
         for (i, m) in metodos.iter().enumerate() {
-            por_nome.entry((m.receptor, sem_acentos(m.nome))).or_insert(i);
+            por_nome
+                .entry((m.receptor, sem_acentos(m.nome)))
+                .or_insert(i);
         }
         let semente = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -230,11 +258,18 @@ impl Vm {
         }
         self.pilha.clear();
         self.quadros.clear();
-        let closure = Rc::new(Closure { proto: principal, capturas: Vec::new() });
+        let closure = Rc::new(Closure {
+            proto: principal,
+            capturas: Vec::new(),
+        });
         self.pilha.push(Valor::Funcao(closure.clone()));
         let n = closure.proto.nlocais as usize;
         self.pilha.resize(1 + n, Valor::Nulo);
-        self.quadros.push(Quadro { closure, ip: 0, base: 1 });
+        self.quadros.push(Quadro {
+            closure,
+            ip: 0,
+            base: 1,
+        });
         let r = self.laco(0);
         self.quadros.clear();
         let v = self.pilha.pop().unwrap_or(Valor::Nulo);
@@ -258,7 +293,10 @@ impl Vm {
                 self.laco(profundidade)?;
                 Ok(self.pilha.pop().unwrap_or(Valor::Nulo))
             }
-            v => Err(ErroExec::new_tipo(format!("{} não é uma função", v.nome_tipo()))),
+            v => Err(ErroExec::new_tipo(format!(
+                "{} não é uma função",
+                v.nome_tipo()
+            ))),
         }
     }
 
@@ -290,7 +328,11 @@ impl Vm {
             self.pilha.push(Valor::Ausente);
         }
         self.pilha.resize(base + p.nlocais as usize, Valor::Nulo);
-        self.quadros.push(Quadro { closure: c, ip: 0, base });
+        self.quadros.push(Quadro {
+            closure: c,
+            ip: 0,
+            base,
+        });
         Ok(())
     }
 
@@ -369,9 +411,14 @@ impl Vm {
                 self.passos += 1;
                 if self.passos > limite {
                     ip += 1;
-                    erro!(ErroExec::novo("E3021", format!("o programa passou de {limite} passos e foi interrompido"))
-                        .explicando("isto costuma ser um laço infinito: a condição de parada nunca fica falsa")
-                        .sugerindo("confira se a variável da condição muda dentro do laço"));
+                    erro!(ErroExec::novo(
+                        "E3021",
+                        format!("o programa passou de {limite} passos e foi interrompido")
+                    )
+                    .explicando(
+                        "isto costuma ser um laço infinito: a condição de parada nunca fica falsa"
+                    )
+                    .sugerindo("confira se a variável da condição muda dentro do laço"));
                 }
             }
             let op = proto.codigo[ip];
@@ -411,7 +458,8 @@ impl Vm {
                     self.globais[i] = v;
                 }
                 Op::NovaCelula(i) => {
-                    self.pilha[base + i as usize] = Valor::Celula(Rc::new(RefCell::new(Valor::Nulo)));
+                    self.pilha[base + i as usize] =
+                        Valor::Celula(Rc::new(RefCell::new(Valor::Nulo)));
                 }
                 Op::EmCelula(i) => {
                     let slot = &mut self.pilha[base + i as usize];
@@ -429,7 +477,9 @@ impl Vm {
                     let v = self.pop();
                     match &self.pilha[base + i as usize] {
                         Valor::Celula(c) => *c.borrow_mut() = v,
-                        _ => self.pilha[base + i as usize] = Valor::Celula(Rc::new(RefCell::new(v))),
+                        _ => {
+                            self.pilha[base + i as usize] = Valor::Celula(Rc::new(RefCell::new(v)))
+                        }
                     }
                 }
                 Op::CarregaCaptura(i) => {
@@ -455,7 +505,18 @@ impl Vm {
                     self.pilha.push(a);
                     self.pilha.push(b);
                 }
-                Op::Soma | Op::Sub | Op::Mul | Op::Div | Op::DivInt | Op::Resto | Op::Pot | Op::BitE | Op::BitOu | Op::BitXou | Op::DeslEsq | Op::DeslDir => {
+                Op::Soma
+                | Op::Sub
+                | Op::Mul
+                | Op::Div
+                | Op::DivInt
+                | Op::Resto
+                | Op::Pot
+                | Op::BitE
+                | Op::BitOu
+                | Op::BitXou
+                | Op::DeslEsq
+                | Op::DeslDir => {
                     let b = self.pop();
                     let a = self.pop();
                     // caminho rápido para inteiros
@@ -482,7 +543,10 @@ impl Vm {
                             None => erro!(estouro()),
                         },
                         Valor::Real(r) => Valor::Real(-r),
-                        v => erro!(ErroExec::new_tipo(format!("não dá para negar {}", v.nome_tipo()))),
+                        v => erro!(ErroExec::new_tipo(format!(
+                            "não dá para negar {}",
+                            v.nome_tipo()
+                        ))),
                     };
                     self.pilha.push(r);
                 }
@@ -490,21 +554,28 @@ impl Vm {
                     let a = self.pop();
                     match a {
                         Valor::Logico(b) => self.pilha.push(Valor::Logico(!b)),
-                        v => erro!(ErroExec::new_tipo(format!("`não` precisa de lógico, mas recebeu {}", v.nome_tipo()))),
+                        v => erro!(ErroExec::new_tipo(format!(
+                            "`não` precisa de lógico, mas recebeu {}",
+                            v.nome_tipo()
+                        ))),
                     }
                 }
                 Op::BitNao => {
                     let a = self.pop();
                     match a {
                         Valor::Inteiro(n) => self.pilha.push(Valor::Inteiro(!n)),
-                        v => erro!(ErroExec::new_tipo(format!("`~` precisa de inteiro, mas recebeu {}", v.nome_tipo()))),
+                        v => erro!(ErroExec::new_tipo(format!(
+                            "`~` precisa de inteiro, mas recebeu {}",
+                            v.nome_tipo()
+                        ))),
                     }
                 }
                 Op::Igual | Op::Diferente => {
                     let b = self.pop();
                     let a = self.pop();
                     let r = a.igual(&b);
-                    self.pilha.push(Valor::Logico(if op == Op::Igual { r } else { !r }));
+                    self.pilha
+                        .push(Valor::Logico(if op == Op::Igual { r } else { !r }));
                 }
                 Op::Menor | Op::MenorIgual | Op::Maior | Op::MaiorIgual => {
                     let b = self.pop();
@@ -528,7 +599,11 @@ impl Vm {
                                 if a.como_real().is_some() && b.como_real().is_some() {
                                     false // NaN
                                 } else {
-                                    erro!(ErroExec::new_tipo(format!("não dá para comparar {} com {}", a.nome_tipo(), b.nome_tipo())))
+                                    erro!(ErroExec::new_tipo(format!(
+                                        "não dá para comparar {} com {}",
+                                        a.nome_tipo(),
+                                        b.nome_tipo()
+                                    )))
                                 }
                             }
                         }
@@ -552,7 +627,13 @@ impl Vm {
                     let ini = self.pop();
                     let v = self.pop();
                     let a = v.comparar(&ini).is_some_and(|o| o.is_ge());
-                    let b = v.comparar(&fim).is_some_and(|o| if op == Op::EntreInclusivo { o.is_le() } else { o.is_lt() });
+                    let b = v.comparar(&fim).is_some_and(|o| {
+                        if op == Op::EntreInclusivo {
+                            o.is_le()
+                        } else {
+                            o.is_lt()
+                        }
+                    });
                     self.pilha.push(Valor::Logico(a && b));
                 }
                 Op::Pulo(d) => ip = d as usize,
@@ -611,8 +692,14 @@ impl Vm {
                     let b = self.pop();
                     let a = self.pop();
                     match (a, b) {
-                        (Valor::Inteiro(a), Valor::Inteiro(b)) => self.pilha.push(Valor::Intervalo(a, b, inc)),
-                        (a, b) => erro!(ErroExec::new_tipo(format!("intervalos são de inteiros, não de {} e {}", a.nome_tipo(), b.nome_tipo()))),
+                        (Valor::Inteiro(a), Valor::Inteiro(b)) => {
+                            self.pilha.push(Valor::Intervalo(a, b, inc))
+                        }
+                        (a, b) => erro!(ErroExec::new_tipo(format!(
+                            "intervalos são de inteiros, não de {} e {}",
+                            a.nome_tipo(),
+                            b.nome_tipo()
+                        ))),
                     }
                 }
                 Op::Indice => {
@@ -632,9 +719,18 @@ impl Vm {
                     match t {
                         Valor::Tupla(t) => match t.get(i as usize) {
                             Some(v) => self.pilha.push(v.clone()),
-                            None => erro!(ErroExec::novo("E3007", format!("a tupla tem {} elementos; a posição {i} não existe", t.len()))),
+                            None => erro!(ErroExec::novo(
+                                "E3007",
+                                format!(
+                                    "a tupla tem {} elementos; a posição {i} não existe",
+                                    t.len()
+                                )
+                            )),
                         },
-                        v => erro!(ErroExec::new_tipo(format!("`.{i}` precisa de tupla, mas recebeu {}", v.nome_tipo()))),
+                        v => erro!(ErroExec::new_tipo(format!(
+                            "`.{i}` precisa de tupla, mas recebeu {}",
+                            v.nome_tipo()
+                        ))),
                     }
                 }
                 Op::Chama(n) => {
@@ -657,7 +753,10 @@ impl Vm {
                         }
                         Valor::Nulo => erro!(ErroExec::novo("E3010", "chamada de um valor nulo")
                             .sugerindo("a variável ainda não recebeu uma função")),
-                        v => erro!(ErroExec::new_tipo(format!("{} não é uma função", v.nome_tipo()))),
+                        v => erro!(ErroExec::new_tipo(format!(
+                            "{} não é uma função",
+                            v.nome_tipo()
+                        ))),
                     }
                 }
                 Op::ChamaMetodo(m, n) => {
@@ -668,14 +767,22 @@ impl Vm {
                     let codigo = receptor_de(receptor);
                     if codigo != Some(self.metodos[idx].receptor) {
                         let nome = self.metodos[idx].nome;
-                        match codigo.and_then(|c| self.metodos_por_nome.get(&(c, sem_acentos(nome)))) {
+                        match codigo
+                            .and_then(|c| self.metodos_por_nome.get(&(c, sem_acentos(nome))))
+                        {
                             Some(i) => idx = *i,
                             None => {
                                 if matches!(receptor, Valor::Nulo) {
-                                    erro!(ErroExec::novo("E3010", format!("o valor é nulo; não dá para chamar `{nome}`"))
-                                        .sugerindo("confira com `!= nulo` antes, ou use `??`"));
+                                    erro!(ErroExec::novo(
+                                        "E3010",
+                                        format!("o valor é nulo; não dá para chamar `{nome}`")
+                                    )
+                                    .sugerindo("confira com `!= nulo` antes, ou use `??`"));
                                 }
-                                erro!(ErroExec::new_tipo(format!("{} não tem o método `{nome}`", receptor.nome_tipo())));
+                                erro!(ErroExec::new_tipo(format!(
+                                    "{} não tem o método `{nome}`",
+                                    receptor.nome_tipo()
+                                )));
                             }
                         }
                     }
@@ -696,16 +803,25 @@ impl Vm {
                                 let v = std::mem::replace(&mut self.pilha[slot], Valor::Nulo);
                                 self.pilha[slot] = Valor::Celula(Rc::new(RefCell::new(v)));
                             }
-                            let Valor::Celula(cel) = &self.pilha[slot] else { unreachable!() };
+                            let Valor::Celula(cel) = &self.pilha[slot] else {
+                                unreachable!()
+                            };
                             capturas.push(cel.clone());
                         } else {
                             capturas.push(closure.capturas[c.indice as usize].clone());
                         }
                     }
-                    self.pilha.push(Valor::Funcao(Rc::new(Closure { proto: filho, capturas })));
+                    self.pilha.push(Valor::Funcao(Rc::new(Closure {
+                        proto: filho,
+                        capturas,
+                    })));
                 }
                 Op::Retorna | Op::RetornaNulo => {
-                    let r = if op == Op::Retorna { self.pop() } else { Valor::Nulo };
+                    let r = if op == Op::Retorna {
+                        self.pop()
+                    } else {
+                        Valor::Nulo
+                    };
                     self.pilha.truncate(base - 1);
                     self.pilha.push(r);
                     self.quadros.pop();
@@ -723,14 +839,23 @@ impl Vm {
                     let v = self.pop();
                     let it = match v {
                         Valor::Vetor(v) => Iterador::Vetor(v, 0),
-                        Valor::Texto(t) => Iterador::Lista(t.chars().map(Valor::Caractere).collect(), 0),
+                        Valor::Texto(t) => {
+                            Iterador::Lista(t.chars().map(Valor::Caractere).collect(), 0)
+                        }
                         Valor::Dicionario(d) => Iterador::Lista(
-                            d.borrow().entradas.iter().map(|(k, v)| Valor::tupla(vec![k.clone(), v.clone()])).collect(),
+                            d.borrow()
+                                .entradas
+                                .iter()
+                                .map(|(k, v)| Valor::tupla(vec![k.clone(), v.clone()]))
+                                .collect(),
                             0,
                         ),
                         Valor::Intervalo(a, b, inc) => Iterador::Intervalo(a, b, inc),
                         Valor::Tupla(t) => Iterador::Lista(t.to_vec(), 0),
-                        v => erro!(ErroExec::new_tipo(format!("não dá para percorrer {} com `para cada`", v.nome_tipo()))),
+                        v => erro!(ErroExec::new_tipo(format!(
+                            "não dá para percorrer {} com `para cada`",
+                            v.nome_tipo()
+                        ))),
                     };
                     self.pilha[base + slot as usize] = Valor::Iter(Rc::new(RefCell::new(it)));
                 }
@@ -747,10 +872,16 @@ impl Vm {
                 Op::ParaInicio(slot, d) => {
                     let s = base + slot as usize;
                     match &self.pilha[s + 2] {
-                        Valor::Inteiro(0) => erro!(ErroExec::novo("E3006", "o passo do `para` é zero")
-                            .explicando("com passo zero a variável nunca muda e o laço não termina")),
+                        Valor::Inteiro(0) => erro!(ErroExec::novo(
+                            "E3006",
+                            "o passo do `para` é zero"
+                        )
+                        .explicando("com passo zero a variável nunca muda e o laço não termina")),
                         Valor::Inteiro(_) => {}
-                        v => erro!(ErroExec::new_tipo(format!("o passo do `para` precisa ser inteiro, mas é {}", v.nome_tipo()))),
+                        v => erro!(ErroExec::new_tipo(format!(
+                            "o passo do `para` precisa ser inteiro, mas é {}",
+                            v.nome_tipo()
+                        ))),
                     }
                     let _ = d;
                 }
@@ -773,7 +904,9 @@ impl Vm {
                 Op::ParaIncr(slot) => {
                     let s = base + slot as usize;
                     let novo = match (&self.pilha[s], &self.pilha[s + 2]) {
-                        (Valor::Inteiro(c), Valor::Inteiro(p)) => c.checked_add(*p).map(Valor::Inteiro).unwrap_or(Valor::Nulo),
+                        (Valor::Inteiro(c), Valor::Inteiro(p)) => {
+                            c.checked_add(*p).map(Valor::Inteiro).unwrap_or(Valor::Nulo)
+                        }
                         _ => Valor::Nulo,
                     };
                     self.pilha[s] = novo;
@@ -792,8 +925,13 @@ impl Vm {
                 Op::Formatar(c) => {
                     let v = self.pop();
                     match v.como_real() {
-                        Some(x) => self.pilha.push(Valor::texto(&formatar_numero(x, c as usize))),
-                        None => erro!(ErroExec::new_tipo(format!("só números podem ser formatados com casas, não {}", v.nome_tipo()))),
+                        Some(x) => self
+                            .pilha
+                            .push(Valor::texto(&formatar_numero(x, c as usize))),
+                        None => erro!(ErroExec::new_tipo(format!(
+                            "só números podem ser formatados com casas, não {}",
+                            v.nome_tipo()
+                        ))),
                     }
                 }
                 Op::ParaReal => {
@@ -842,12 +980,16 @@ pub fn estouro() -> ErroExec {
 }
 
 fn chave_invalida(k: &Valor) -> ErroExec {
-    ErroExec::novo("E3011", format!("{} não pode ser chave de dicionário", k.nome_tipo()))
-        .sugerindo("use inteiro, texto, caractere, lógico ou tupla desses como chave")
+    ErroExec::novo(
+        "E3011",
+        format!("{} não pode ser chave de dicionário", k.nome_tipo()),
+    )
+    .sugerindo("use inteiro, texto, caractere, lógico ou tupla desses como chave")
 }
 
 fn divisao_por_zero() -> ErroExec {
-    ErroExec::novo("E3002", "divisão por zero").sugerindo("confira se o divisor é diferente de zero antes de dividir")
+    ErroExec::novo("E3002", "divisão por zero")
+        .sugerindo("confira se o divisor é diferente de zero antes de dividir")
 }
 
 pub fn aritmetica(op: Op, a: &Valor, b: &Valor) -> Resultado<Valor> {
@@ -867,7 +1009,12 @@ pub fn aritmetica(op: Op, a: &Valor, b: &Valor) -> Resultado<Valor> {
         Op::DeslEsq => "<<",
         _ => ">>",
     };
-    let erro_tipo = || ErroExec::new_tipo(format!("o operador `{simbolo}` não funciona entre {}", nomes()));
+    let erro_tipo = || {
+        ErroExec::new_tipo(format!(
+            "o operador `{simbolo}` não funciona entre {}",
+            nomes()
+        ))
+    };
     Ok(match (op, a, b) {
         (Op::Soma, Inteiro(x), Inteiro(y)) => Inteiro(x.checked_add(*y).ok_or_else(estouro)?),
         (Op::Sub, Inteiro(x), Inteiro(y)) => Inteiro(x.checked_sub(*y).ok_or_else(estouro)?),
@@ -884,7 +1031,9 @@ pub fn aritmetica(op: Op, a: &Valor, b: &Valor) -> Resultado<Valor> {
             Valor::vetor(v)
         }
         (Op::Div, _, _) => {
-            let (Some(x), Some(y)) = (a.como_real(), b.como_real()) else { return Err(erro_tipo()) };
+            let (Some(x), Some(y)) = (a.como_real(), b.como_real()) else {
+                return Err(erro_tipo());
+            };
             if y == 0.0 {
                 return Err(divisao_por_zero());
             }
@@ -904,15 +1053,19 @@ pub fn aritmetica(op: Op, a: &Valor, b: &Valor) -> Resultado<Valor> {
         }
         (Op::Pot, Inteiro(x), Inteiro(y)) => {
             if *y < 0 {
-                return Err(ErroExec::novo("E3004", "expoente negativo em potência de inteiros")
-                    .explicando("2 ** -1 é 0,5, que não é inteiro")
-                    .sugerindo("use um real na base: 2.0 ** -1"));
+                return Err(
+                    ErroExec::novo("E3004", "expoente negativo em potência de inteiros")
+                        .explicando("2 ** -1 é 0,5, que não é inteiro")
+                        .sugerindo("use um real na base: 2.0 ** -1"),
+                );
             }
             let e = u32::try_from(*y).map_err(|_| estouro())?;
             Inteiro(x.checked_pow(e).ok_or_else(estouro)?)
         }
         (Op::Soma | Op::Sub | Op::Mul | Op::Resto | Op::Pot, _, _) => {
-            let (Some(x), Some(y)) = (a.como_real(), b.como_real()) else { return Err(erro_tipo()) };
+            let (Some(x), Some(y)) = (a.como_real(), b.como_real()) else {
+                return Err(erro_tipo());
+            };
             Real(match op {
                 Op::Soma => x + y,
                 Op::Sub => x - y,
@@ -929,8 +1082,18 @@ pub fn aritmetica(op: Op, a: &Valor, b: &Valor) -> Resultado<Valor> {
         (Op::BitE, Inteiro(x), Inteiro(y)) => Inteiro(x & y),
         (Op::BitOu, Inteiro(x), Inteiro(y)) => Inteiro(x | y),
         (Op::BitXou, Inteiro(x), Inteiro(y)) => Inteiro(x ^ y),
-        (Op::DeslEsq, Inteiro(x), Inteiro(y)) => Inteiro(u32::try_from(*y).ok().and_then(|y| x.checked_shl(y)).ok_or_else(estouro)?),
-        (Op::DeslDir, Inteiro(x), Inteiro(y)) => Inteiro(u32::try_from(*y).ok().and_then(|y| x.checked_shr(y)).ok_or_else(estouro)?),
+        (Op::DeslEsq, Inteiro(x), Inteiro(y)) => Inteiro(
+            u32::try_from(*y)
+                .ok()
+                .and_then(|y| x.checked_shl(y))
+                .ok_or_else(estouro)?,
+        ),
+        (Op::DeslDir, Inteiro(x), Inteiro(y)) => Inteiro(
+            u32::try_from(*y)
+                .ok()
+                .and_then(|y| x.checked_shr(y))
+                .ok_or_else(estouro)?,
+        ),
         _ => return Err(erro_tipo()),
     })
 }
@@ -942,24 +1105,45 @@ pub fn contem(colecao: &Valor, item: &Valor) -> Resultado<bool> {
         Valor::Texto(t) => match item {
             Valor::Caractere(c) => t.contains(*c),
             Valor::Texto(s) => t.contains(&**s),
-            v => return Err(ErroExec::new_tipo(format!("não dá para procurar {} dentro de texto", v.nome_tipo()))),
+            v => {
+                return Err(ErroExec::new_tipo(format!(
+                    "não dá para procurar {} dentro de texto",
+                    v.nome_tipo()
+                )))
+            }
         },
         Valor::Dicionario(d) => Chave::de(item).is_some_and(|k| d.borrow().contem(&k)),
         Valor::Intervalo(a, b, inc) => match item {
             Valor::Inteiro(n) => *n >= *a && if *inc { *n <= *b } else { *n < *b },
             _ => false,
         },
-        v => return Err(ErroExec::new_tipo(format!("`em` procura em coleções, não em {}", v.nome_tipo()))),
+        v => {
+            return Err(ErroExec::new_tipo(format!(
+                "`em` procura em coleções, não em {}",
+                v.nome_tipo()
+            )))
+        }
     })
 }
 
 fn indice_fora(i: i64, n: usize, o_que: &str) -> ErroExec {
-    let faixa = if n == 0 { format!("o {o_que} está vazio") } else { format!("o {o_que} tem {n} elemento{} (posições 0 a {})", if n == 1 { "" } else { "s" }, n - 1) };
+    let faixa = if n == 0 {
+        format!("o {o_que} está vazio")
+    } else {
+        format!(
+            "o {o_que} tem {n} elemento{} (posições 0 a {})",
+            if n == 1 { "" } else { "s" },
+            n - 1
+        )
+    };
     let mut e = ErroExec::novo("E3007", format!("posição {i} fora dos limites: {faixa}"));
     if i < 0 {
         e = e.sugerindo("posições começam em 0; para o último elemento use `v[v.tamanho() - 1]` ou `v.último()`");
     } else if i as usize == n && n > 0 {
-        e = e.sugerindo(format!("a última posição é {}, porque a contagem começa em 0", n - 1));
+        e = e.sugerindo(format!(
+            "a última posição é {}, porque a contagem começa em 0",
+            n - 1
+        ));
     }
     e
 }
@@ -982,15 +1166,24 @@ pub fn indexar(c: &Valor, i: &Valor) -> Resultado<Valor> {
             Err(indice_fora(*n, t.chars().count(), "texto"))
         }
         (Valor::Dicionario(d), k) => {
-            let Some(chave) = Chave::de(k) else { return Err(chave_invalida(k)) };
+            let Some(chave) = Chave::de(k) else {
+                return Err(chave_invalida(k));
+            };
             match d.borrow().obter(&chave) {
                 Some(v) => Ok(v.clone()),
-                None => Err(ErroExec::novo("E3008", format!("a chave {} não existe no dicionário", k.exibir(&[])))
-                    .sugerindo("confira antes com `chave em d`, ou use `d.obter(chave, padrão)`")),
+                None => Err(ErroExec::novo(
+                    "E3008",
+                    format!("a chave {} não existe no dicionário", k.exibir_literal(&[])),
+                )
+                .sugerindo("confira antes com `chave em d`, ou use `d.obter(chave, padrão)`")),
             }
         }
         (Valor::Nulo, _) => Err(ErroExec::novo("E3010", "acesso com [ ] num valor nulo")),
-        (c, i) => Err(ErroExec::new_tipo(format!("não dá para acessar {} com um índice {}", c.nome_tipo(), i.nome_tipo()))),
+        (c, i) => Err(ErroExec::new_tipo(format!(
+            "não dá para acessar {} com um índice {}",
+            c.nome_tipo(),
+            i.nome_tipo()
+        ))),
     }
 }
 
@@ -1009,11 +1202,18 @@ pub fn guardar_indice(c: &Valor, i: &Valor, v: Valor) -> Resultado<()> {
             Ok(())
         }
         (Valor::Dicionario(d), k) => {
-            let Some(chave) = Chave::de(k) else { return Err(chave_invalida(k)) };
+            let Some(chave) = Chave::de(k) else {
+                return Err(chave_invalida(k));
+            };
             d.borrow_mut().inserir(chave, k.clone(), v);
             Ok(())
         }
-        (Valor::Texto(_), _) => Err(ErroExec::new_tipo("textos não podem ser alterados por posição")),
-        (c, _) => Err(ErroExec::new_tipo(format!("não dá para guardar com [ ] em {}", c.nome_tipo()))),
+        (Valor::Texto(_), _) => Err(ErroExec::new_tipo(
+            "textos não podem ser alterados por posição",
+        )),
+        (c, _) => Err(ErroExec::new_tipo(format!(
+            "não dá para guardar com [ ] em {}",
+            c.nome_tipo()
+        ))),
     }
 }

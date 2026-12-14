@@ -1,0 +1,7 @@
+20
+{"Ana": 21, "Rui": 31, "Lia": 18}
+3 verdadeiro falso
+["Ana", "Rui", "Lia"] [21, 31, 18]
+0 18
+verdadeiro falso {"Ana": 21, "Lia": 18}
+{:} verdadeiro

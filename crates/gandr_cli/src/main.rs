@@ -1,7 +1,10 @@
 //! `gandr`: a linha de comando da linguagem Gandr.
 
 use gandr_cli::{compilar, compilar_com, desmontar, executar, nova_vm};
-use gandr_diagnosticos::{explicacao_longa, renderizar_json, renderizar_terminal, titulo_do_codigo, Diagnostico, Estilo, Fonte, CODIGOS};
+use gandr_diagnosticos::{
+    explicacao_longa, renderizar_json, renderizar_terminal, titulo_do_codigo, Diagnostico, Estilo,
+    Fonte, CODIGOS,
+};
 use gandr_semantica::Contexto;
 use gandr_vm::{Captura, Terminal, Valor};
 use std::io::{IsTerminal, Write};
@@ -43,7 +46,11 @@ fn mostrar(diags: &[Diagnostico], fonte: &Fonte) {
 fn resumo(diags: &[Diagnostico]) {
     let erros = diags.iter().filter(|d| d.eh_erro()).count();
     if erros > 0 {
-        let s = if erros == 1 { "1 erro encontrado".to_string() } else { format!("{erros} erros encontrados") };
+        let s = if erros == 1 {
+            "1 erro encontrado".to_string()
+        } else {
+            format!("{erros} erros encontrados")
+        };
         eprintln!("{s}; o programa não foi executado.");
     }
 }
@@ -159,7 +166,10 @@ fn cmd_verificar(args: &[String]) -> ExitCode {
             if avisos == 0 {
                 eprintln!("{arquivo}: nenhum problema encontrado.");
             } else {
-                eprintln!("{arquivo}: sem erros ({avisos} {}).", if avisos == 1 { "aviso" } else { "avisos" });
+                eprintln!(
+                    "{arquivo}: sem erros ({avisos} {}).",
+                    if avisos == 1 { "aviso" } else { "avisos" }
+                );
             }
         } else {
             resumo(&diags);
@@ -210,7 +220,9 @@ fn cmd_explicar(args: &[String]) -> ExitCode {
                     ExitCode::SUCCESS
                 }
                 _ => {
-                    eprintln!("erro: não conheço o código {c}. Veja a lista com: gandr explicar --todos");
+                    eprintln!(
+                        "erro: não conheço o código {c}. Veja a lista com: gandr explicar --todos"
+                    );
                     ExitCode::from(64)
                 }
             }
@@ -258,7 +270,10 @@ fn exibir_repl(v: &Valor, vm: &gandr_vm::Vm) -> String {
 }
 
 fn cmd_repl() -> ExitCode {
-    println!("Gandr {} (modo interativo). Digite :ajuda para os comandos, :sair para sair.", env!("CARGO_PKG_VERSION"));
+    println!(
+        "Gandr {} (modo interativo). Digite :ajuda para os comandos, :sair para sair.",
+        env!("CARGO_PKG_VERSION")
+    );
     let mut ctx = Contexto::new();
     ctx.modo_repl = true;
     let mut vm = nova_vm(Box::new(Terminal::default()));

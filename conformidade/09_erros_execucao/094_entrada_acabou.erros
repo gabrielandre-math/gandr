@@ -1,0 +1,9 @@
+erro[E3030]: a entrada acabou: o programa pediu um valor, mas não há mais nada para ler
+ --> 094_entrada_acabou.gandr:2:9
+  |
+2 | var b = leia.inteiro()
+  |         ^^^^^^^^^^^^^^ o erro aconteceu aqui
+  |
+  = sugestão: se estiver rodando com entrada de arquivo, confira se ele tem uma linha para cada leitura
+  = saiba mais: gandr explicar E3030
+

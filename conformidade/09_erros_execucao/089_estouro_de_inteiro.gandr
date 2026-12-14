@@ -1,0 +1,3 @@
+var x = inteiro.máximo
+escreva(x)
+x += 1

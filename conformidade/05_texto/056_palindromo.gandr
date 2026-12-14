@@ -1,0 +1,10 @@
+função éPalíndromo(frase: texto): lógico {
+    var limpo = ""
+    para cada c em frase.minúsculo().semAcentos() {
+        se c.éLetra() { limpo += texto(c) }
+    }
+    retorna limpo == limpo.inverter()
+}
+escreva(éPalíndromo("Socorram-me, subi no ônibus em Marrocos"))
+escreva(éPalíndromo("A base do teto desaba"))
+escreva(éPalíndromo("Gandr"))
