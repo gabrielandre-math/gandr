@@ -341,7 +341,7 @@ impl<'a> Parser<'a> {
             self.diags.push(
                 Diagnostico::erro("E1001", "`tente` sem `pegue` nem `finalmente`")
                     .em(s, "este `tente` não trata erro nenhum")
-                    .sugerindo("acrescente `pegue (e) { ... }` depois do bloco"),
+                    .sugerindo("acrescente `pegue (erro) { ... }` depois do bloco"),
             );
         }
         self.pular_nls();

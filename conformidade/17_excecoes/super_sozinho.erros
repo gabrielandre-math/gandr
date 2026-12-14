@@ -1,0 +1,8 @@
+erro[E1001]: `super` sozinho não é um valor
+ --> super_sozinho.gandr:4:9
+  |
+4 |         super(m)
+  |         ^^^^^ use `super.metodo(...)` ou `super.construtor(...)`
+  |
+  = saiba mais: gandr explicar E1001
+

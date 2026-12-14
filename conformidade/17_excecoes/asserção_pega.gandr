@@ -1,0 +1,6 @@
+#nível poo
+tente {
+    asserção 1 + 1 == 3, "a matemática quebrou"
+} pegue (erro: ErroDeAsserção) {
+    escreva(erro.mensagem)
+}

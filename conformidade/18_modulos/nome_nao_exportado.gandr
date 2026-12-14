@@ -1,0 +1,3 @@
+#nível poo
+importar { auxiliarSecreta } de "_modulos/geometria"
+escreva(auxiliarSecreta())

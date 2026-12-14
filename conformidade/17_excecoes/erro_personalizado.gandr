@@ -1,0 +1,24 @@
+#nível poo
+classe SaldoInsuficiente herda ErroDeValor {
+    falta: real
+    construtor(falta: real) {
+        super.construtor("saldo insuficiente, faltam ${falta}")
+        isto.falta = falta
+    }
+}
+classe Conta {
+    privado saldo: real = 100
+    sacar(v: real) {
+        se v > isto.saldo { falhar novo SaldoInsuficiente(v - isto.saldo) }
+        isto.saldo -= v
+    }
+}
+var c = novo Conta()
+tente {
+    c.sacar(30)
+    c.sacar(100)
+} pegue (erro: SaldoInsuficiente) {
+    escreva(erro.mensagem)
+    escreva("falta: ${erro.falta}")
+    escreva(erro é ErroDeValor)
+}

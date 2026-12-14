@@ -1,0 +1,3 @@
+#nível poo
+importar { a } de "_modulos/ciclo_a"
+escreva(a())

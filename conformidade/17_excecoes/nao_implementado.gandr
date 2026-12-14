@@ -1,0 +1,9 @@
+#nível poo
+classe Forma {
+    área(): real { falhar novo ErroNãoImplementado("Forma.área") }
+}
+tente {
+    novo Forma().área()
+} pegue (erro: ErroNãoImplementado) {
+    escreva("faltou implementar: ${erro.mensagem}")
+}

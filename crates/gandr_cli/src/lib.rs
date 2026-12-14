@@ -212,6 +212,8 @@ struct Carregador<'a> {
     proxima_base: u32,
     diags: Vec<Diagnostico>,
     raiz: PathBuf,
+    /// Pasta do programa principal como o usuário a escreveu, para nomear os módulos.
+    prefixo: PathBuf,
 }
 
 impl Carregador<'_> {
@@ -265,15 +267,20 @@ impl Carregador<'_> {
                 }
                 None => {
                     resolucao.remove(&imp.modulo);
-                    self.diags.push(
-                        Diagnostico::erro(
-                            "E2039",
-                            format!("módulo `{}` não encontrado", imp.modulo),
-                        )
-                        .em(imp.span_modulo, "arquivo não encontrado")
-                        .explicando(format!("procurei o arquivo {}", self.nome_relativo(&alvo)))
-                        .sugerindo("o caminho é relativo à pasta do arquivo que importa"),
-                    );
+                    let mut d = Diagnostico::erro(
+                        "E2039",
+                        format!("módulo `{}` não encontrado", imp.modulo),
+                    )
+                    .em(imp.span_modulo, "arquivo não encontrado")
+                    .explicando(format!("procurei o arquivo {}", self.nome_relativo(&alvo)))
+                    .sugerindo("o caminho é relativo à pasta do arquivo que importa");
+                    if !imp.caminho {
+                        d = d.com_nota(format!(
+                            "módulos da biblioteca padrão: {}",
+                            gandr_semantica::nativas::MODULOS_PADRAO.join(", ")
+                        ));
+                    }
+                    self.diags.push(d);
                 }
             }
         }
@@ -289,8 +296,9 @@ impl Carregador<'_> {
     }
 
     fn nome_relativo(&self, p: &Path) -> String {
-        p.strip_prefix(&self.raiz)
-            .unwrap_or(p)
+        let rel = p.strip_prefix(&self.raiz).unwrap_or(p);
+        self.prefixo
+            .join(rel)
             .to_string_lossy()
             .replace('\\', "/")
     }
@@ -314,6 +322,10 @@ pub fn compilar_projeto(
         proxima_base: 0,
         diags: Vec::new(),
         raiz,
+        prefixo: Path::new(nome)
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or_default(),
     };
     c.carregar(caminho, nome.to_string(), texto.to_string());
     let Carregador {

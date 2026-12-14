@@ -1,0 +1,10 @@
+erro[E2039]: importação circular
+ --> /home/user/gandr/conformidade/18_modulos/_modulos/ciclo_b.gandr:2:19
+  |
+2 | importar { a } de "ciclo_a"
+  |                   ^^^^^^^^^ este import fecha um ciclo
+  |
+  = explicação: os módulos dependem uns dos outros em círculo: /home/user/gandr/conformidade/18_modulos/_modulos/ciclo_a.gandr -> /home/user/gandr/conformidade/18_modulos/_modulos/ciclo_b.gandr -> /home/user/gandr/conformidade/18_modulos/_modulos/ciclo_a.gandr
+  = sugestão: mova o que os dois usam para um terceiro módulo
+  = saiba mais: gandr explicar E2039
+

@@ -1,0 +1,3 @@
+#nível poo
+importar { a } de "ciclo_a"
+exportar função b(): inteiro { retorna 2 }

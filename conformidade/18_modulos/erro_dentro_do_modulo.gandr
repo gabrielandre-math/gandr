@@ -1,0 +1,3 @@
+#nível poo
+importar { quebrada } de "_modulos/com_erro"
+escreva(quebrada())

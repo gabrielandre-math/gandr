@@ -1,0 +1,3 @@
+#nível poo
+importar { áreaCírculo } de "_modulos/geometria.gandr"
+escreva(áreaCírculo(1))

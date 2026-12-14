@@ -1,0 +1,17 @@
+erro[E2039]: `_modulos/geometria` não exporta `auxiliarSecreta`
+ --> nome_nao_exportado.gandr:2:12
+  |
+2 | importar { auxiliarSecreta } de "_modulos/geometria"
+  |            ^^^^^^^^^^^^^^^ nome não exportado
+  |
+  = nota: o módulo exporta: PI_APROX, áreaCírculo, Ponto
+  = saiba mais: gandr explicar E2039
+
+erro[E2101]: `auxiliarSecreta` não foi definido
+ --> nome_nao_exportado.gandr:3:9
+  |
+3 | escreva(auxiliarSecreta())
+  |         ^^^^^^^^^^^^^^^ nome desconhecido
+  |
+  = saiba mais: gandr explicar E2101
+

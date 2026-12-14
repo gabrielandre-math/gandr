@@ -1,0 +1,15 @@
+#nível poo
+função executar(falha: lógico) {
+    tente {
+        se falha { falhar novo ErroDeValor("falhou") }
+        escreva("corpo ok")
+    } pegue (erro) {
+        escreva("pegue: ${erro.mensagem}")
+    } senão {
+        escreva("senão: nenhum erro")
+    } finalmente {
+        escreva("finalmente sempre roda")
+    }
+}
+executar(falso)
+executar(verdadeiro)

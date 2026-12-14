@@ -1,0 +1,16 @@
+#nível poo
+função testar(n: inteiro) {
+    tente {
+        se n == 1 { falhar novo ErroDeValor("valor ruim") }
+        se n == 2 { falhar novo ErroDeChave("chave ruim") }
+        se n == 3 { falhar novo Erro("genérico") }
+        escreva("${n}: tudo certo")
+    } pegue (erro: ErroDeValor) {
+        escreva("${n}: valor -> ${erro.mensagem}")
+    } pegue (erro: ErroDeChave) {
+        escreva("${n}: chave -> ${erro.mensagem}")
+    } pegue (erro) {
+        escreva("${n}: outro -> ${erro.mensagem}")
+    }
+}
+para i em 0..4 { testar(i) }

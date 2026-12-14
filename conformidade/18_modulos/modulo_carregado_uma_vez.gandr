@@ -1,0 +1,6 @@
+#nível poo
+importar { incrementar } de "_modulos/contador"
+importar { dobrarContagem } de "_modulos/usa_contador"
+escreva(incrementar())
+escreva(dobrarContagem())
+escreva(incrementar())

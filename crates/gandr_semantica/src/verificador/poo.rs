@@ -616,7 +616,7 @@ impl<'c> Verificador<'c> {
             return n;
         }
         if let Some(p) = params.first() {
-            self.exigir_nivel(Nivel::Poo, p.span, "genéricos");
+            self.exigir_nivel(Nivel::Poo, p.span, "o uso de genéricos");
         }
         let mut criados = Vec::new();
         for p in params {
@@ -1444,7 +1444,7 @@ impl<'c> Verificador<'c> {
         let n = v.len();
         self.genericos_visiveis.extend(v.clone());
         // restrições
-        self.exigir_nivel(Nivel::Poo, c.genericos[0].span, "genéricos");
+        self.exigir_nivel(Nivel::Poo, c.genericos[0].span, "o uso de genéricos");
         for (p, (_, t)) in c.genericos.iter().zip(v) {
             let Tipo::Generico(id, _) = t else { continue };
             let mut restricoes = Vec::new();
@@ -2427,6 +2427,49 @@ impl<'c> Verificador<'c> {
     // ----- módulos ---------------------------------------------------------------------
 
     pub(super) fn importacoes(&mut self, instrs: &[Instr]) {
+        self.importacoes_internas(instrs);
+        // um nome importado não pode ser declarado de novo no mesmo arquivo
+        let mut importados: Vec<(&str, Span)> = Vec::new();
+        for i in instrs {
+            if let InstrK::Importar(imp) = &i.tipo {
+                match &imp.forma {
+                    FormaImportacao::Modulo(d) | FormaImportacao::Tudo(d) => {
+                        importados.push((&d.nome, d.span))
+                    }
+                    FormaImportacao::Nomes(nomes) => {
+                        importados.extend(nomes.iter().map(|(_, _, d)| (d.nome.as_str(), d.span)))
+                    }
+                }
+            }
+        }
+        if importados.is_empty() {
+            return;
+        }
+        for i in instrs {
+            let mut alvo = i;
+            while let InstrK::Exportar(dentro) = &alvo.tipo {
+                alvo = dentro;
+            }
+            let decl = match &alvo.tipo {
+                InstrK::Classe(c) => Some(&c.nome),
+                InstrK::Funcao(f) => f.nome.as_ref(),
+                InstrK::Var {
+                    alvo: Alvo::Nome(d), ..
+                } => Some(d),
+                _ => None,
+            };
+            let Some(d) = decl else { continue };
+            if let Some((_, s)) = importados.iter().find(|(n, _)| *n == d.nome) {
+                let dd = Diagnostico::erro("E2102", format!("`{}` já foi importado", d.nome))
+                    .em(d.span, "declarado de novo aqui")
+                    .tambem(*s, "importado aqui")
+                    .sugerindo("use outro nome, ou importe com outro nome: `importar { X como Y } de ...`");
+                self.erro(dd);
+            }
+        }
+    }
+
+    fn importacoes_internas(&mut self, instrs: &[Instr]) {
         for i in instrs {
             let InstrK::Importar(imp) = &i.tipo else {
                 continue;
@@ -2482,7 +2525,7 @@ impl<'c> Verificador<'c> {
                 }
                 continue;
             }
-            self.exigir_nivel(Nivel::Algoritmos2, imp.span_modulo, "módulos");
+            self.exigir_nivel(Nivel::Algoritmos2, imp.span_modulo, "o uso de módulos");
             let Some(chave) = self.ctx.resolucao.get(&imp.modulo).cloned() else {
                 let d = Diagnostico::erro("E2039", format!("módulo `{}` não encontrado", imp.modulo))
                     .em(imp.span_modulo, "módulo desconhecido")

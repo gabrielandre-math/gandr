@@ -1,0 +1,12 @@
+#nível poo
+classe Arquivo {
+    finalizar() { escreva("arquivo fechado mesmo com erro") }
+    ler(): texto { falhar novo ErroDeArquivo("disco cheio") }
+}
+tente {
+    tendo novo Arquivo() como f {
+        escreva(f.ler())
+    }
+} pegue (erro: ErroDeArquivo) {
+    escreva("erro: ${erro.mensagem}")
+}

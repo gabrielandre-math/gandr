@@ -1,0 +1,13 @@
+erro[E3050]: ErroDeValor: número de pessoas deve ser positivo
+ --> erro_nao_tratado.gandr:3:23
+  |
+3 |     se pessoas <= 0 { falhar novo ErroDeValor("número de pessoas deve ser positivo") }
+  |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
+  |
+  = pilha de chamadas (a mais recente primeiro):
+      em dividirConta (erro_nao_tratado.gandr:3:23)
+      em principal (erro_nao_tratado.gandr:7:9)
+  = explicação: o erro foi lançado com `falhar` e nenhum `tente ... pegue` o tratou
+  = sugestão: envolva a chamada num `tente` e trate o erro num `pegue`
+  = saiba mais: gandr explicar E3050
+
