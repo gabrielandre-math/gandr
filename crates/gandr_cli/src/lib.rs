@@ -3,9 +3,14 @@
 //! A linha de comando (`main.rs`), os testes de conformidade e, mais tarde,
 //! o editor web usam estas funções.
 
-use gandr_diagnosticos::{ordenar, Diagnostico, Fonte};
+use gandr_diagnosticos::{
+    ordenar, renderizar_terminal, sem_acentos, Diagnostico, Estilo, Fonte, Quadro, Span,
+};
 use gandr_semantica::{Contexto, METODOS};
+use gandr_sintaxe::ast::{InstrK, Programa as Arvore};
 use gandr_vm::{Ambiente, Captura, ErroExec, Valor, Vm};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 pub use gandr_bytecode::Proto;
@@ -137,6 +142,324 @@ pub fn rodar(nome: &str, texto: &str, entrada: &str, limite_passos: Option<u64>)
                 saida,
                 diagnosticos,
                 fonte,
+            }
+        }
+    }
+}
+
+// ----- programas com vários arquivos (módulos) -------------------------------------------
+
+/// Um arquivo de um programa. As posições dele começam em `base`.
+pub struct Modulo {
+    pub fonte: Fonte,
+    pub base: u32,
+    chave: String,
+    arvore: Arvore,
+    /// Como cada `importar` deste arquivo foi resolvido: texto do import -> chave.
+    resolucao: HashMap<String, String>,
+}
+
+/// Programa de um ou mais arquivos, pronto para rodar (dependências primeiro).
+pub struct Projeto {
+    pub modulos: Vec<Modulo>,
+    pub protos: Vec<Rc<Proto>>,
+    pub nglobais: usize,
+    pub avisos: Vec<Diagnostico>,
+}
+
+/// Módulos da biblioteca padrão (não são arquivos).
+fn eh_padrao(nome: &str) -> bool {
+    let n = sem_acentos(nome);
+    gandr_semantica::nativas::MODULOS_PADRAO
+        .iter()
+        .chain(gandr_semantica::nativas::ESPACOS.iter())
+        .any(|m| sem_acentos(m) == n)
+}
+
+fn caminho_do_import(modulo: &str, dir: &Path) -> PathBuf {
+    let mut nome = modulo.to_string();
+    if !nome.ends_with(".gandr") {
+        nome.push_str(".gandr");
+    }
+    let p = dir.join(nome);
+    // normaliza `a/./b` e `a/x/../b` sem tocar no disco
+    let mut r = PathBuf::new();
+    for c in p.components() {
+        match c {
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir => {
+                if !r.pop() {
+                    r.push("..");
+                }
+            }
+            c => r.push(c),
+        }
+    }
+    r
+}
+
+struct Carregador<'a> {
+    ler: &'a dyn Fn(&Path) -> Option<String>,
+    modulos: Vec<Modulo>,
+    feitos: HashMap<String, usize>,
+    em_andamento: Vec<String>,
+    proximo_id: u32,
+    proxima_base: u32,
+    diags: Vec<Diagnostico>,
+    raiz: PathBuf,
+}
+
+impl Carregador<'_> {
+    fn carregar(&mut self, caminho: &Path, nome: String, texto: String) {
+        let chave = caminho.to_string_lossy().to_string();
+        let base = self.proxima_base;
+        self.proxima_base += texto.len() as u32 + 1;
+        let r = gandr_sintaxe::analisar_modulo(&texto, self.proximo_id, base);
+        self.proximo_id = r.proximo_id;
+        self.diags.extend(r.diagnosticos);
+        self.em_andamento.push(chave.clone());
+        let dir = caminho.parent().map(Path::to_path_buf).unwrap_or_default();
+        let mut resolucao = HashMap::new();
+        for i in &r.programa.instrucoes {
+            let imp = match &i.tipo {
+                InstrK::Importar(imp) => imp,
+                InstrK::Exportar(_) => continue,
+                _ => continue,
+            };
+            if !imp.caminho && eh_padrao(&imp.modulo) {
+                continue;
+            }
+            let alvo = caminho_do_import(&imp.modulo, &dir);
+            let ck = alvo.to_string_lossy().to_string();
+            if self.em_andamento.contains(&ck) {
+                let ciclo: Vec<String> = self.em_andamento
+                    [self.em_andamento.iter().position(|c| *c == ck).unwrap()..]
+                    .iter()
+                    .chain(std::iter::once(&ck))
+                    .map(|c| self.nome_relativo(Path::new(c)))
+                    .collect();
+                self.diags.push(
+                    Diagnostico::erro("E2039", "importação circular")
+                        .em(imp.span_modulo, "este import fecha um ciclo")
+                        .explicando(format!(
+                            "os módulos dependem uns dos outros em círculo: {}",
+                            ciclo.join(" -> ")
+                        ))
+                        .sugerindo("mova o que os dois usam para um terceiro módulo"),
+                );
+                continue;
+            }
+            resolucao.insert(imp.modulo.clone(), ck.clone());
+            if self.feitos.contains_key(&ck) {
+                continue;
+            }
+            match (self.ler)(&alvo) {
+                Some(t) => {
+                    let nome = self.nome_relativo(&alvo);
+                    self.carregar(&alvo, nome, t);
+                }
+                None => {
+                    resolucao.remove(&imp.modulo);
+                    self.diags.push(
+                        Diagnostico::erro(
+                            "E2039",
+                            format!("módulo `{}` não encontrado", imp.modulo),
+                        )
+                        .em(imp.span_modulo, "arquivo não encontrado")
+                        .explicando(format!("procurei o arquivo {}", self.nome_relativo(&alvo)))
+                        .sugerindo("o caminho é relativo à pasta do arquivo que importa"),
+                    );
+                }
+            }
+        }
+        self.em_andamento.pop();
+        self.feitos.insert(chave.clone(), self.modulos.len());
+        self.modulos.push(Modulo {
+            fonte: Fonte::new(nome, texto),
+            base,
+            chave,
+            arvore: r.programa,
+            resolucao,
+        });
+    }
+
+    fn nome_relativo(&self, p: &Path) -> String {
+        p.strip_prefix(&self.raiz)
+            .unwrap_or(p)
+            .to_string_lossy()
+            .replace('\\', "/")
+    }
+}
+
+/// Analisa, verifica e compila um programa e os módulos que ele importa.
+/// `ler` lê um arquivo (o disco, ou arquivos em memória nos testes).
+pub fn compilar_projeto(
+    caminho: &Path,
+    nome: &str,
+    texto: &str,
+    ler: &dyn Fn(&Path) -> Option<String>,
+) -> Result<Projeto, (Vec<Modulo>, Vec<Diagnostico>)> {
+    let raiz = caminho.parent().map(Path::to_path_buf).unwrap_or_default();
+    let mut c = Carregador {
+        ler,
+        modulos: Vec::new(),
+        feitos: HashMap::new(),
+        em_andamento: Vec::new(),
+        proximo_id: 0,
+        proxima_base: 0,
+        diags: Vec::new(),
+        raiz,
+    };
+    c.carregar(caminho, nome.to_string(), texto.to_string());
+    let Carregador {
+        modulos, mut diags, ..
+    } = c;
+    if diags.iter().any(|d| d.eh_erro()) {
+        ordenar(&mut diags);
+        return Err((modulos, diags));
+    }
+    let mut ctx = Contexto::new();
+    let varios = modulos.len() > 1;
+    let mut analises = Vec::new();
+    for m in &modulos {
+        ctx.resolucao = m.resolucao.clone();
+        if varios {
+            ctx.novo_modulo(&m.chave);
+        }
+        let a = gandr_semantica::verificar(&m.arvore, &mut ctx);
+        ctx.modulos.insert(m.chave.clone(), a.exportados.clone());
+        diags.extend(a.diagnosticos.iter().cloned());
+        analises.push(a);
+    }
+    ordenar(&mut diags);
+    diags.dedup_by(|a, b| {
+        a.codigo == b.codigo && a.mensagem == b.mensagem && a.span_principal() == b.span_principal()
+    });
+    if diags.iter().any(|d| d.eh_erro()) {
+        return Err((modulos, diags));
+    }
+    let protos = modulos
+        .iter()
+        .zip(analises.iter())
+        .map(|(m, a)| gandr_compilador::compilar(&m.arvore, a, false))
+        .collect();
+    Ok(Projeto {
+        modulos,
+        protos,
+        nglobais: ctx.globais.len(),
+        avisos: diags,
+    })
+}
+
+/// Executa os arquivos do projeto, cada um uma vez, dependências primeiro.
+pub fn executar_projeto(vm: &mut Vm, p: &Projeto) -> Result<(), ErroExec> {
+    for proto in &p.protos {
+        vm.executar(proto.clone(), p.nglobais)?;
+    }
+    Ok(())
+}
+
+fn modulo_de(modulos: &[Modulo], pos: u32) -> Option<&Modulo> {
+    modulos.iter().rev().find(|m| m.base <= pos)
+}
+
+fn deslocar(s: Span, base: u32) -> Span {
+    Span {
+        inicio: s.inicio.saturating_sub(base),
+        fim: s.fim.saturating_sub(base),
+    }
+}
+
+/// Mostra um diagnóstico no arquivo certo do projeto.
+pub fn renderizar_no_projeto(d: &Diagnostico, modulos: &[Modulo], estilo: Estilo) -> String {
+    let Some(pos) = d.span_principal().map(|s| s.inicio) else {
+        let f = modulos
+            .last()
+            .map(|m| m.fonte.clone())
+            .unwrap_or_else(|| Fonte::new("", ""));
+        return renderizar_terminal(d, &f, estilo);
+    };
+    let Some(m) = modulo_de(modulos, pos) else {
+        return renderizar_terminal(d, &Fonte::new("", ""), estilo);
+    };
+    if m.base == 0 && modulos.len() == 1 {
+        return renderizar_terminal(d, &m.fonte, estilo);
+    }
+    let mut d = d.clone();
+    for r in &mut d.rotulos {
+        r.span = deslocar(r.span, m.base);
+    }
+    d.pilha = d
+        .pilha
+        .iter()
+        .map(|q| match modulo_de(modulos, q.span.inicio) {
+            Some(o) if o.base == m.base => Quadro {
+                funcao: q.funcao.clone(),
+                span: deslocar(q.span, m.base),
+            },
+            Some(o) => Quadro {
+                funcao: format!("{} (em {})", q.funcao, o.fonte.nome),
+                span: Span::default(),
+            },
+            None => q.clone(),
+        })
+        .collect();
+    renderizar_terminal(&d, &m.fonte, estilo)
+}
+
+/// Lê um arquivo do disco, devolvendo `None` se não existir.
+pub fn ler_do_disco(p: &Path) -> Option<String> {
+    std::fs::read_to_string(p)
+        .ok()
+        .map(|t| t.replace("\r\n", "\n"))
+}
+
+/// Resultado de rodar um programa de arquivo (com seus módulos).
+pub struct RodadaProjeto {
+    pub saida: String,
+    pub diagnosticos: Vec<Diagnostico>,
+    pub modulos: Vec<Modulo>,
+}
+
+impl RodadaProjeto {
+    pub fn renderizar(&self, estilo: Estilo) -> String {
+        self.diagnosticos
+            .iter()
+            .map(|d| renderizar_no_projeto(d, &self.modulos, estilo) + "\n")
+            .collect()
+    }
+}
+
+/// Compila e roda o arquivo `caminho` (e o que ele importa), capturando a saída.
+pub fn rodar_arquivo(caminho: &Path, entrada: &str, limite_passos: Option<u64>) -> RodadaProjeto {
+    let texto = ler_do_disco(caminho).unwrap_or_default();
+    let nome = caminho
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_default();
+    match compilar_projeto(caminho, &nome, &texto, &ler_do_disco) {
+        Err((modulos, diagnosticos)) => RodadaProjeto {
+            saida: String::new(),
+            diagnosticos,
+            modulos,
+        },
+        Ok(p) => {
+            let captura = Captura::com_entrada(entrada);
+            let saida = captura.saida.clone();
+            let mut vm = nova_vm(Box::new(captura));
+            vm.limite_passos = limite_passos;
+            let mut diagnosticos = p.avisos.clone();
+            if let Err(e) = executar_projeto(&mut vm, &p) {
+                if e.codigo != "E0000" {
+                    diagnosticos.push(e.para_diagnostico());
+                }
+            }
+            drop(vm);
+            let saida = saida.borrow().clone();
+            RodadaProjeto {
+                saida,
+                diagnosticos,
+                modulos: p.modulos,
             }
         }
     }

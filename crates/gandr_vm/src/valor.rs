@@ -9,6 +9,130 @@ use std::rc::Rc;
 
 pub type Celula = Rc<RefCell<Valor>>;
 
+/// Uma classe (ou interface, registro, enumeração, mescla) em tempo de execução.
+pub struct ClasseRt {
+    pub nome: Rc<str>,
+    pub global: u32,
+    /// 0 classe, 1 interface, 2 registro, 3 enumeração, 4 mescla.
+    pub tipo: u8,
+    pub pai: Option<Rc<ClasseRt>>,
+    /// Globais desta classe e de tudo de que ela herda (mães, interfaces, mesclas).
+    pub ancestrais: Vec<u32>,
+    /// Todos os campos de instância, os herdados primeiro.
+    pub campos: Vec<Rc<str>>,
+    pub indice: HashMap<Rc<str>, usize>,
+    /// Closures que dão os valores iniciais dos campos, da mãe mais distante à própria classe.
+    pub iniciares: Vec<Valor>,
+    /// Métodos de instância, inclusive os herdados.
+    pub metodos: HashMap<Rc<str>, Valor>,
+    /// Acessores `obter` e `definir`, pelo nome do campo.
+    pub obter: HashMap<Rc<str>, Valor>,
+    pub definir: HashMap<Rc<str>, Valor>,
+    pub estaticos: RefCell<HashMap<Rc<str>, Valor>>,
+    pub metodos_estaticos: HashMap<Rc<str>, Valor>,
+    pub variantes: Vec<(Rc<str>, Vec<Rc<str>>)>,
+    /// Valores das variantes sem campos (criados uma vez).
+    pub unitarias: RefCell<Vec<Option<Valor>>>,
+    pub abstrata: bool,
+    pub eh_erro: bool,
+    pub decoradores: Vec<Rc<str>>,
+    pub decoradores_membros: Vec<(Rc<str>, Vec<Rc<str>>)>,
+    /// Nomes dos métodos declarados na própria classe (para `refletir`).
+    pub nomes_metodos: Vec<Rc<str>>,
+    pub nomes_estaticos: Vec<Rc<str>>,
+}
+
+impl std::fmt::Debug for ClasseRt {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "<classe {}>", self.nome)
+    }
+}
+
+impl ClasseRt {
+    pub fn tipo_nome(&self) -> &'static str {
+        match self.tipo {
+            1 => "interface",
+            2 => "registro",
+            3 => "enumeração",
+            4 => "mescla",
+            _ => "classe",
+        }
+    }
+
+    /// Campo estático procurado nesta classe e nas mães.
+    pub fn estatico(&self, nome: &str) -> Option<Valor> {
+        if let Some(v) = self.estaticos.borrow().get(nome) {
+            return Some(v.clone());
+        }
+        self.pai.as_ref()?.estatico(nome)
+    }
+
+    /// Guarda num campo estático (da classe que o declarou).
+    pub fn guardar_estatico(&self, nome: &str, v: Valor) -> bool {
+        if self.estaticos.borrow().contains_key(nome) {
+            self.estaticos.borrow_mut().insert(Rc::from(nome), v);
+            return true;
+        }
+        match &self.pai {
+            Some(p) => p.guardar_estatico(nome, v),
+            None => false,
+        }
+    }
+
+    pub fn metodo_estatico(&self, nome: &str) -> Option<Valor> {
+        if let Some(v) = self.metodos_estaticos.get(nome) {
+            return Some(v.clone());
+        }
+        self.pai.as_ref()?.metodo_estatico(nome)
+    }
+}
+
+/// Instância de uma classe, valor de registro ou de enumeração.
+pub struct Objeto {
+    pub classe: Rc<ClasseRt>,
+    pub id: u64,
+    pub variante: Option<u16>,
+    pub campos: RefCell<Vec<Valor>>,
+}
+
+impl std::fmt::Debug for Objeto {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "<{} #{}>", self.classe.nome, self.id)
+    }
+}
+
+impl Objeto {
+    /// Nomes dos campos deste objeto (os da variante, numa enumeração).
+    pub fn nomes_campos(&self) -> Vec<Rc<str>> {
+        match self.variante {
+            Some(v) => self.classe.variantes[v as usize].1.clone(),
+            None => self.classe.campos.clone(),
+        }
+    }
+
+    pub fn posicao(&self, nome: &str) -> Option<usize> {
+        match self.variante {
+            Some(v) => self.classe.variantes[v as usize]
+                .1
+                .iter()
+                .position(|c| &**c == nome),
+            None => self.classe.indice.get(nome).copied(),
+        }
+    }
+
+    pub fn campo(&self, nome: &str) -> Option<Valor> {
+        let i = self.posicao(nome)?;
+        self.campos.borrow().get(i).cloned()
+    }
+}
+
+/// Função com `@memorizar`: guarda os resultados já calculados.
+#[derive(Debug)]
+pub struct Memo {
+    pub funcao: Valor,
+    pub cache: RefCell<HashMap<Chave, Valor>>,
+}
+
 #[derive(Debug)]
 pub struct Closure {
     pub proto: Rc<Proto>,
@@ -33,6 +157,11 @@ pub enum Valor {
     Intervalo(i64, i64, bool),
     Celula(Celula),
     Iter(Rc<RefCell<Iterador>>),
+    Objeto(Rc<Objeto>),
+    Classe(Rc<ClasseRt>),
+    /// Conjunto: um dicionário só com chaves (lembra a ordem de inserção).
+    Conjunto(Rc<RefCell<Dic>>),
+    Memo(Rc<Memo>),
 }
 
 #[derive(Debug)]
@@ -40,6 +169,8 @@ pub enum Iterador {
     Vetor(Rc<RefCell<Vec<Valor>>>, usize),
     Lista(Vec<Valor>, usize),
     Intervalo(i64, i64, bool),
+    /// Objeto com `temPróximo()` e `próximo()`.
+    Objeto(Valor),
 }
 
 impl Iterador {
@@ -70,6 +201,7 @@ impl Iterador {
                 }
                 Some(Valor::Inteiro(r))
             }
+            Iterador::Objeto(_) => None,
         }
     }
 }
@@ -83,6 +215,10 @@ pub enum Chave {
     Caractere(char),
     Texto(Rc<str>),
     Tupla(Vec<Chave>),
+    /// Registro ou variante: igualdade pelo conteúdo.
+    Valor(usize, Option<u16>, Vec<Chave>),
+    /// Objeto comum: igualdade pela identidade.
+    Identidade(usize),
 }
 
 impl Chave {
@@ -94,6 +230,16 @@ impl Chave {
             Valor::Caractere(c) => Chave::Caractere(*c),
             Valor::Texto(t) => Chave::Texto(t.clone()),
             Valor::Tupla(t) => Chave::Tupla(t.iter().map(Chave::de).collect::<Option<_>>()?),
+            Valor::Objeto(o) if matches!(o.classe.tipo, 2 | 3) => Chave::Valor(
+                Rc::as_ptr(&o.classe) as usize,
+                o.variante,
+                o.campos
+                    .borrow()
+                    .iter()
+                    .map(Chave::de)
+                    .collect::<Option<_>>()?,
+            ),
+            Valor::Objeto(o) => Chave::Identidade(Rc::as_ptr(o) as usize),
             _ => return None,
         })
     }
@@ -177,6 +323,19 @@ impl Valor {
             Valor::Funcao(_) | Valor::Nativa(_) => "função",
             Valor::Intervalo(..) => "intervalo",
             Valor::Celula(_) | Valor::Iter(_) => "interno",
+            Valor::Objeto(_) => "objeto",
+            Valor::Classe(_) => "classe",
+            Valor::Conjunto(_) => "conjunto",
+            Valor::Memo(_) => "função",
+        }
+    }
+
+    /// Nome do tipo para mensagens: o nome da classe, para objetos.
+    pub fn descrever_tipo(&self) -> String {
+        match self {
+            Valor::Objeto(o) => o.classe.nome.to_string(),
+            Valor::Classe(c) => format!("a classe {}", c.nome),
+            v => v.nome_tipo().to_string(),
         }
     }
 
@@ -222,6 +381,27 @@ impl Valor {
             (Valor::Funcao(a), Valor::Funcao(b)) => Rc::ptr_eq(a, b),
             (Valor::Nativa(a), Valor::Nativa(b)) => a == b,
             (Valor::Intervalo(a, b, c), Valor::Intervalo(d, e, f)) => (a, b, c) == (d, e, f),
+            (Valor::Objeto(a), Valor::Objeto(b)) => {
+                Rc::ptr_eq(a, b)
+                    || (Rc::ptr_eq(&a.classe, &b.classe)
+                        && matches!(a.classe.tipo, 2 | 3)
+                        && a.variante == b.variante
+                        && {
+                            let (x, y) = (a.campos.borrow(), b.campos.borrow());
+                            x.len() == y.len() && x.iter().zip(y.iter()).all(|(p, q)| p.igual(q))
+                        })
+            }
+            (Valor::Classe(a), Valor::Classe(b)) => Rc::ptr_eq(a, b),
+            (Valor::Conjunto(a), Valor::Conjunto(b)) => {
+                Rc::ptr_eq(a, b) || {
+                    let (a, b) = (a.borrow(), b.borrow());
+                    a.len() == b.len()
+                        && a.entradas
+                            .iter()
+                            .all(|(k, _)| Chave::de(k).is_some_and(|k| b.contem(&k)))
+                }
+            }
+            (Valor::Memo(a), Valor::Memo(b)) => Rc::ptr_eq(a, b),
             _ => false,
         }
     }
@@ -252,14 +432,26 @@ impl Valor {
     /// Texto que `escreva` e `texto()` mostram.
     pub fn exibir(&self, nomes_nativas: &[&str]) -> String {
         let mut s = String::new();
-        exibir_em(&mut s, self, false, nomes_nativas, 0);
+        exibir_em(&mut s, self, false, nomes_nativas, 0, &mut |_| None);
+        s
+    }
+
+    /// Como `exibir`, mas `objeto` pode dar o texto de um objeto (o `paraTexto` dele).
+    pub fn exibir_com(
+        &self,
+        nomes_nativas: &[&str],
+        literal: bool,
+        objeto: &mut dyn FnMut(&Valor) -> Option<String>,
+    ) -> String {
+        let mut s = String::new();
+        exibir_em(&mut s, self, literal, nomes_nativas, 0, objeto);
         s
     }
 
     /// Como o valor aparece dentro de uma coleção: textos com aspas, caracteres com crase.
     pub fn exibir_literal(&self, nomes_nativas: &[&str]) -> String {
         let mut s = String::new();
-        exibir_em(&mut s, self, true, nomes_nativas, 0);
+        exibir_em(&mut s, self, true, nomes_nativas, 0, &mut |_| None);
         s
     }
 }
@@ -291,7 +483,16 @@ pub fn exibir_real(r: f64) -> String {
     }
 }
 
-fn exibir_em(s: &mut String, v: &Valor, dentro: bool, nn: &[&str], profundidade: usize) {
+type Objetos<'a> = &'a mut dyn FnMut(&Valor) -> Option<String>;
+
+fn exibir_em(
+    s: &mut String,
+    v: &Valor,
+    dentro: bool,
+    nn: &[&str],
+    profundidade: usize,
+    ob: Objetos,
+) {
     if profundidade > 64 {
         s.push_str("...");
         return;
@@ -323,7 +524,7 @@ fn exibir_em(s: &mut String, v: &Valor, dentro: bool, nn: &[&str], profundidade:
                 if i > 0 {
                     s.push_str(", ");
                 }
-                exibir_em(s, x, true, nn, profundidade + 1);
+                exibir_em(s, x, true, nn, profundidade + 1, ob);
             }
             s.push(']');
         }
@@ -333,7 +534,7 @@ fn exibir_em(s: &mut String, v: &Valor, dentro: bool, nn: &[&str], profundidade:
                 if i > 0 {
                     s.push_str(", ");
                 }
-                exibir_em(s, x, true, nn, profundidade + 1);
+                exibir_em(s, x, true, nn, profundidade + 1, ob);
             }
             if t.len() == 1 {
                 s.push(',');
@@ -351,9 +552,9 @@ fn exibir_em(s: &mut String, v: &Valor, dentro: bool, nn: &[&str], profundidade:
                 if i > 0 {
                     s.push_str(", ");
                 }
-                exibir_em(s, k, true, nn, profundidade + 1);
+                exibir_em(s, k, true, nn, profundidade + 1, ob);
                 s.push_str(": ");
-                exibir_em(s, x, true, nn, profundidade + 1);
+                exibir_em(s, x, true, nn, profundidade + 1, ob);
             }
             s.push('}');
         }
@@ -370,8 +571,65 @@ fn exibir_em(s: &mut String, v: &Valor, dentro: bool, nn: &[&str], profundidade:
         Valor::Intervalo(a, b, inc) => {
             let _ = write!(s, "{a}..{}{b}", if *inc { "=" } else { "" });
         }
-        Valor::Celula(c) => exibir_em(s, &c.borrow(), dentro, nn, profundidade + 1),
+        Valor::Celula(c) => exibir_em(s, &c.borrow(), dentro, nn, profundidade + 1, ob),
         Valor::Iter(_) => s.push_str("<iterador>"),
+        Valor::Objeto(o) => {
+            if let Some(t) = ob(v) {
+                s.push_str(&t);
+                return;
+            }
+            let c = &o.classe;
+            if c.eh_erro {
+                let msg = o.campo("mensagem").unwrap_or(Valor::Nulo);
+                let _ = write!(s, "{}", c.nome);
+                if let Valor::Texto(m) = &msg {
+                    if !m.is_empty() {
+                        let _ = write!(s, ": {m}");
+                    }
+                }
+                return;
+            }
+            let (nome, nomes): (Rc<str>, Vec<Rc<str>>) = match (c.tipo, o.variante) {
+                (3, Some(i)) => (
+                    c.variantes[i as usize].0.clone(),
+                    c.variantes[i as usize].1.clone(),
+                ),
+                (2, _) => (c.nome.clone(), c.campos.clone()),
+                _ => {
+                    let _ = write!(s, "<{} #{}>", c.nome, o.id);
+                    return;
+                }
+            };
+            s.push_str(&nome);
+            if c.tipo == 3 && nomes.is_empty() {
+                return;
+            }
+            s.push('(');
+            let campos = o.campos.borrow().clone();
+            for (i, (n, x)) in nomes.iter().zip(campos.iter()).enumerate() {
+                if i > 0 {
+                    s.push_str(", ");
+                }
+                let _ = write!(s, "{n}: ");
+                exibir_em(s, x, true, nn, profundidade + 1, ob);
+            }
+            s.push(')');
+        }
+        Valor::Classe(c) => {
+            let _ = write!(s, "<{} {}>", c.tipo_nome(), c.nome);
+        }
+        Valor::Conjunto(d) => {
+            let itens: Vec<Valor> = d.borrow().entradas.iter().map(|(k, _)| k.clone()).collect();
+            s.push_str("#{");
+            for (i, x) in itens.iter().enumerate() {
+                if i > 0 {
+                    s.push_str(", ");
+                }
+                exibir_em(s, x, true, nn, profundidade + 1, ob);
+            }
+            s.push('}');
+        }
+        Valor::Memo(m) => exibir_em(s, &m.funcao, dentro, nn, profundidade + 1, ob),
     }
 }
 

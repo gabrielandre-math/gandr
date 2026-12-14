@@ -4,6 +4,8 @@
 //! `gandr_semantica::nativas`; aqui ficam as implementações, ligadas pelo nome.
 //! O teste `toda_assinatura_tem_implementacao` garante que nenhuma falte.
 
+mod modulos;
+
 use gandr_diagnosticos::sem_acentos;
 use gandr_semantica::{Receptor, METODOS, NATIVAS};
 use gandr_vm::{
@@ -183,16 +185,6 @@ fn clonar_profundo(v: &Valor) -> Valor {
     }
 }
 
-fn comparar(a: &Valor, b: &Valor) -> Resultado<Ordering> {
-    a.comparar(b).ok_or_else(|| {
-        ErroExec::new_tipo(format!(
-            "não dá para comparar {} com {}",
-            a.nome_tipo(),
-            b.nome_tipo()
-        ))
-    })
-}
-
 /// Ordenação estável (merge sort) com comparação que pode falhar.
 fn ordenar_por(
     v: &mut Vec<Valor>,
@@ -252,10 +244,10 @@ fn somar_valores(itens: &[Valor]) -> Resultado<Valor> {
     })
 }
 
-fn extremo(itens: &[Valor], maior: bool, nome: &str) -> Resultado<Valor> {
+fn extremo(vm: &mut Vm, itens: &[Valor], maior: bool, nome: &str) -> Resultado<Valor> {
     let mut melhor = itens.first().ok_or_else(|| vazia(nome))?;
     for x in &itens[1..] {
-        let o = comparar(x, melhor)?;
+        let o = modulos::comparar_vm(vm, x, melhor)?;
         if (maior && o == Ordering::Greater) || (!maior && o == Ordering::Less) {
             melhor = x;
         }
@@ -276,7 +268,7 @@ fn indice_fatia(n: usize, ini: i64, fim: Option<i64>) -> (usize, usize) {
 
 fn ler(vm: &mut Vm, mensagem: Option<&Valor>) -> Resultado<String> {
     if let Some(m) = mensagem {
-        let t = vm.exibir(m);
+        let t = vm.exibir_r(m)?;
         vm.escrever(&t);
     }
     vm.ambiente.ler_linha().ok_or_else(|| {
@@ -352,7 +344,7 @@ fn nativa(nome: &str) -> Option<FnNativa> {
                 if i > 0 {
                     s.push_str(&sep);
                 }
-                s.push_str(&vm.exibir(v));
+                s.push_str(&vm.exibir_r(v)?);
             }
             s.push_str(&fim);
             vm.escrever(&s);
@@ -416,7 +408,7 @@ fn nativa(nome: &str) -> Option<FnNativa> {
                 None => return Err(ErroExec::novo("E3010", "tamanho de um valor nulo")),
             }))
         },
-        "texto" => |vm, args| Ok(v_texto(vm.exibir(args.first().unwrap_or(&Valor::Nulo)))),
+        "texto" => |vm, args| Ok(v_texto(vm.exibir_r(args.first().unwrap_or(&Valor::Nulo))?)),
         "inteiro" => |_, args| match arg(args, 0) {
             Some(Valor::Inteiro(n)) => Ok(Valor::Inteiro(*n)),
             Some(Valor::Real(x)) => Ok(Valor::Inteiro(para_inteiro(x.trunc(), "inteiro()")?)),
@@ -486,9 +478,9 @@ fn nativa(nome: &str) -> Option<FnNativa> {
         },
         "máximo" | "mínimo" => {
             if nome == "máximo" {
-                |_, args| extremos(args, true)
+                |vm, args| extremos(vm, args, true)
             } else {
-                |_, args| extremos(args, false)
+                |vm, args| extremos(vm, args, false)
             }
         }
         "somar" => |_, args| somar_valores(&vetor(args, 0)?.borrow()),
@@ -527,9 +519,9 @@ fn nativa(nome: &str) -> Option<FnNativa> {
             Ok(Valor::vetor((0..n).map(|_| clonar_profundo(&v)).collect()))
         },
         "intervalo" => |_, args| Ok(Valor::Intervalo(int(args, 0)?, int(args, 1)?, false)),
-        "ordenado" => |_, args| {
+        "ordenado" => |vm, args| {
             let mut v = vetor(args, 0)?.borrow().clone();
-            ordenar_por(&mut v, &mut |a, b| comparar(a, b))?;
+            ordenar_por(&mut v, &mut |a, b| modulos::comparar_vm(vm, a, b))?;
             Ok(Valor::vetor(v))
         },
         "mapear" => |vm, args| mapear(vm, &vetor(args, 0)?, args.get(1).unwrap_or(&Valor::Nulo)),
@@ -587,6 +579,9 @@ fn nativa(nome: &str) -> Option<FnNativa> {
                 args.first().unwrap_or(&Valor::Nulo),
                 args.get(1).unwrap_or(&Valor::Nulo),
             );
+            if let Some(r) = modulos::mesmo_objeto(a, b) {
+                return Ok(Valor::Logico(r));
+            }
             Ok(Valor::Logico(match (a, b) {
                 (Valor::Vetor(x), Valor::Vetor(y)) => Rc::ptr_eq(x, y),
                 (Valor::Dicionario(x), Valor::Dicionario(y)) => Rc::ptr_eq(x, y),
@@ -626,7 +621,7 @@ fn nativa(nome: &str) -> Option<FnNativa> {
             vm.aleatorio = s.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
             ok_vazio()
         },
-        _ => return None,
+        _ => return modulos::nativa(nome),
     })
 }
 
@@ -635,12 +630,13 @@ fn tamanho_intervalo(a: i64, b: i64, inc: bool) -> i64 {
     n.clamp(0, i64::MAX as i128) as i64
 }
 
-fn extremos(args: &[Valor], maior: bool) -> Resultado<Valor> {
+fn extremos(vm: &mut Vm, args: &[Valor], maior: bool) -> Resultado<Valor> {
     let nome = if maior { "máximo" } else { "mínimo" };
     if let [Valor::Vetor(v)] = args {
-        return extremo(&v.borrow(), maior, nome);
+        let itens = v.borrow().clone();
+        return extremo(vm, &itens, maior, nome);
     }
-    extremo(args, maior, nome)
+    extremo(vm, args, maior, nome)
 }
 
 fn mapear(vm: &mut Vm, v: &Rc<RefCell<Vec<Valor>>>, f: &Valor) -> Resultado<Valor> {
@@ -901,7 +897,7 @@ fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             let v = vetor(a, 0)?;
             let mut itens = std::mem::take(&mut *v.borrow_mut());
             let r = match arg(a, 1).cloned() {
-                None => ordenar_por(&mut itens, &mut |x, y| comparar(x, y)),
+                None => ordenar_por(&mut itens, &mut |x, y| modulos::comparar_vm(vm, x, y)),
                 Some(f) => ordenar_por(&mut itens, &mut |x, y| match vm
                     .chamar(&f, &[x.clone(), y.clone()])?
                 {
@@ -922,7 +918,11 @@ fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
                 None => ", ".into(),
             };
             let v = vetor(a, 0)?;
-            let partes: Vec<String> = v.borrow().iter().map(|x| vm.exibir(x)).collect();
+            let itens = v.borrow().clone();
+            let mut partes = Vec::with_capacity(itens.len());
+            for x in &itens {
+                partes.push(vm.exibir_r(x)?);
+            }
             Ok(v_texto(partes.join(&sep)))
         },
         (Vetor, "primeiro") => |_, a| {
@@ -963,8 +963,14 @@ fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             )
         },
         (Vetor, "somar") => |_, a| somar_valores(&vetor(a, 0)?.borrow()),
-        (Vetor, "máximo") => |_, a| extremo(&vetor(a, 0)?.borrow(), true, "máximo"),
-        (Vetor, "mínimo") => |_, a| extremo(&vetor(a, 0)?.borrow(), false, "mínimo"),
+        (Vetor, "máximo") => |vm, a| {
+            let itens = vetor(a, 0)?.borrow().clone();
+            extremo(vm, &itens, true, "máximo")
+        },
+        (Vetor, "mínimo") => |vm, a| {
+            let itens = vetor(a, 0)?.borrow().clone();
+            extremo(vm, &itens, false, "mínimo")
+        },
         (Vetor, "média") => |_, a| {
             let v = vetor(a, 0)?;
             let v = v.borrow();
@@ -1080,7 +1086,7 @@ fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             }
             _ => Err(ErroExec::new_tipo("esperava intervalo")),
         },
-        _ => return None,
+        _ => return modulos::metodo(rec, nome),
     })
 }
 

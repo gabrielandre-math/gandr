@@ -125,6 +125,61 @@ pub enum Op {
     /// `escolha` com intervalo: valor, início, fim -> lógico.
     EntreInclusivo,
     EntreExclusivo,
+    /// Cria a classe descrita em `classes[i]` com as closures do topo da pilha
+    /// (o `iniciar`, se houver, e os métodos na ordem da descrição).
+    DefineClasse(u32),
+    /// objeto -> membro com o nome da constante (campo, acessor, estático, variante).
+    ObtemNome(u32),
+    /// objeto, valor -> (guarda no membro com o nome da constante).
+    GuardaNome(u32),
+    /// receptor, args... -> resultado do método com o nome da constante.
+    ChamaMetodoNome(u32, u8),
+    /// classe mãe, isto, args... -> resultado da versão da mãe.
+    ChamaSuper(u32, u8),
+    /// objeto -> campo pela posição (campos de variantes no `escolha`).
+    CampoObjeto(u16),
+    /// valor -> lógico: é a variante de número `n`?
+    TestaVariante(u16),
+    /// valor -> lógico: é objeto da classe guardada na global (ou de uma filha)?
+    EClasse(u32),
+    /// valor -> lógico: é do tipo primitivo de código `n`?
+    EhTipo(u8),
+    /// Começa um `tente`: um erro desvia para o destino com o erro na pilha.
+    Tente(u32),
+    /// Fim da parte protegida do `tente`.
+    FimTente,
+    /// erro ou texto -> (falha com ele).
+    Falhar,
+    /// erro -> (falha de novo com o mesmo erro).
+    Relancar,
+    /// itens... -> conjunto
+    NovoConjunto(u32),
+    /// função -> a mesma função, lembrando os resultados (`@memorizar`).
+    Memorizar,
+}
+
+/// Descrição de uma classe para `DefineClasse`.
+#[derive(Debug, Default)]
+pub struct ClasseDesc {
+    pub nome: Rc<str>,
+    pub global: u32,
+    /// 0 classe, 1 interface, 2 registro, 3 enumeração, 4 mescla.
+    pub tipo: u8,
+    pub pai: Option<u32>,
+    pub interfaces: Vec<u32>,
+    pub mesclas: Vec<u32>,
+    /// Campos de instância declarados na própria classe.
+    pub campos: Vec<Rc<str>>,
+    pub estaticos: Vec<Rc<str>>,
+    pub variantes: Vec<(Rc<str>, Vec<Rc<str>>)>,
+    pub abstrata: bool,
+    pub eh_erro: bool,
+    pub decoradores: Vec<Rc<str>>,
+    pub decoradores_membros: Vec<(Rc<str>, Vec<Rc<str>>)>,
+    /// Métodos na ordem das closures na pilha: (nome, estático).
+    pub metodos: Vec<(Rc<str>, bool)>,
+    /// Há uma closure que dá os valores iniciais dos campos (vem antes dos métodos).
+    pub tem_iniciar: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -148,6 +203,8 @@ pub struct Proto {
     pub capturas: Vec<Captura>,
     /// Nomes das posições locais (para o desmontador e mensagens).
     pub nomes_locais: Vec<Rc<str>>,
+    /// Classes criadas por `DefineClasse`.
+    pub classes: Vec<Rc<ClasseDesc>>,
 }
 
 impl Proto {
@@ -182,6 +239,7 @@ impl Proto {
             Op::IterProximo(s, _) => Op::IterProximo(s, d),
             Op::ParaInicio(s, _) => Op::ParaInicio(s, d),
             Op::ParaTesta(s, _) => Op::ParaTesta(s, d),
+            Op::Tente(_) => Op::Tente(d),
             op => panic!("remendar: {op:?} não é salto"),
         };
     }
@@ -272,6 +330,21 @@ fn nome_op(op: &Op) -> (&'static str, String) {
         TipoDe => ("TIPO_DE", s("")),
         EntreInclusivo => ("ENTRE_INCLUSIVO", s("")),
         EntreExclusivo => ("ENTRE_EXCLUSIVO", s("")),
+        DefineClasse(i) => ("DEFINE_CLASSE", format!("{i}")),
+        ObtemNome(c) => ("OBTEM_MEMBRO", format!("#{c}")),
+        GuardaNome(c) => ("GUARDA_MEMBRO", format!("#{c}")),
+        ChamaMetodoNome(c, n) => ("CHAMA_METODO_NOME", format!("#{c} {n}")),
+        ChamaSuper(c, n) => ("CHAMA_SUPER", format!("#{c} {n}")),
+        CampoObjeto(i) => ("CAMPO_OBJETO", format!("{i}")),
+        TestaVariante(i) => ("TESTA_VARIANTE", format!("{i}")),
+        EClasse(g) => ("E_CLASSE", format!("{g}")),
+        EhTipo(t) => ("E_TIPO", format!("{t}")),
+        Tente(d) => ("TENTE", format!("-> {d}")),
+        FimTente => ("FIM_TENTE", s("")),
+        Falhar => ("FALHA", s("")),
+        Relancar => ("RELANCA", s("")),
+        NovoConjunto(n) => ("NOVO_CONJUNTO", format!("{n}")),
+        Memorizar => ("MEMORIZA", s("")),
     }
 }
 
@@ -314,6 +387,14 @@ fn desmontar_em(s: &mut String, p: &Proto, nn: &dyn Fn(u32) -> String, nm: &dyn 
             Op::Nativa(n) => nn(n),
             Op::ChamaMetodo(m, _) => nm(m),
             Op::Closure(f) => p.protos[f as usize].nome.to_string(),
+            Op::ObtemNome(c)
+            | Op::GuardaNome(c)
+            | Op::ChamaMetodoNome(c, _)
+            | Op::ChamaSuper(c, _) => match &p.constantes[c as usize] {
+                Constante::Texto(t) => t.to_string(),
+                _ => String::new(),
+            },
+            Op::DefineClasse(i) => p.classes[i as usize].nome.to_string(),
             _ => String::new(),
         };
         if comentario.is_empty() {

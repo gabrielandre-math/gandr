@@ -152,9 +152,12 @@ impl<'a> Parser<'a> {
         if self.eh(&Tk::AbreChave) {
             let s = self.olhar_span();
             self.diags.push(
-                Diagnostico::erro("E1008", "reexportação com `exportar { ... }` ainda não está implementada")
-                    .em(s, "chega na fase 4")
-                    .sugerindo("escreva `exportar` antes de cada declaração"),
+                Diagnostico::erro(
+                    "E1008",
+                    "reexportação com `exportar { ... }` ainda não está implementada",
+                )
+                .em(s, "chega na fase 4")
+                .sugerindo("escreva `exportar` antes de cada declaração"),
             );
             return Err(());
         }
@@ -165,7 +168,9 @@ impl<'a> Parser<'a> {
                 Some("classe" | "interface" | "registro" | "enumeracao" | "abstrata" | "abstrato")
             );
         if !ok {
-            self.erro_esperava("uma declaração (função, classe, var ou const) depois de `exportar`");
+            self.erro_esperava(
+                "uma declaração (função, classe, var ou const) depois de `exportar`",
+            );
             return Err(());
         }
         let i = self.instrucao()?;
@@ -735,9 +740,8 @@ impl<'a> Parser<'a> {
             self.erro_esperava("`:` e o tipo do campo constante");
             return Err(());
         }
-        let eh_metodo = tipo_metodo != TipoMetodo::Normal
-            || self.eh(&Tk::AbreParen)
-            || self.eh(&Tk::Menor);
+        let eh_metodo =
+            tipo_metodo != TipoMetodo::Normal || self.eh(&Tk::AbreParen) || self.eh(&Tk::Menor);
         if !eh_metodo {
             // campo
             let decl = Decl {
@@ -870,7 +874,11 @@ impl<'a> Parser<'a> {
             (Tk::Nome(q), Some(Tk::Ponto), Some(Tk::Nome(n)))
                 if self.tokens.get(i + 3).map(|t| &t.tk) == Some(&Tk::AbreParen) =>
             {
-                (Some(q), n, self.tokens[i].span.juntar(self.tokens[i + 2].span))
+                (
+                    Some(q),
+                    n,
+                    self.tokens[i].span.juntar(self.tokens[i + 2].span),
+                )
             }
             _ => return None,
         };
