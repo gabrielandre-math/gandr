@@ -5,11 +5,14 @@
 //! os erros de uma vez, em ordem.
 
 use crate::ast::*;
+use crate::cst::construtor::MarcaNo;
+use crate::cst::TipoSintaxe;
 use crate::lexer::tokenizar;
 use crate::token::{fase_da_reservada, ParteTexto, Tk, Token};
 use gandr_diagnosticos::{Diagnostico, Span};
 use std::rc::Rc;
 
+mod marcas;
 mod poo;
 
 type R<T> = Result<T, ()>;
@@ -34,7 +37,29 @@ pub fn analisar_a_partir(fonte: &str, primeiro_id: Id) -> Resultado {
 /// Analisa um arquivo cujas posições começam em `base` (cada módulo de um
 /// programa ocupa uma faixa própria de posições, para os erros apontarem o arquivo certo).
 pub fn analisar_modulo(fonte: &str, primeiro_id: Id, base: u32) -> Resultado {
-    let (tokens, mut diagnosticos) = tokenizar(fonte, base);
+    let (tokens, diagnosticos) = tokenizar(fonte, base);
+    analisar_tokens(fonte, primeiro_id, base, tokens, diagnosticos, None).0
+}
+
+/// Ponto de entrada da árvore concreta: analisa os tokens dados (com base 0)
+/// guardando as marcas de nó de cada regra. A AST sai igual à de `analisar`.
+pub(crate) fn analisar_com_marcas(
+    fonte: &str,
+    tokens: Vec<Token>,
+    diagnosticos: Vec<Diagnostico>,
+) -> (Resultado, Vec<MarcaNo>) {
+    let (r, marcas) = analisar_tokens(fonte, 0, 0, tokens, diagnosticos, Some(Vec::new()));
+    (r, marcas.unwrap_or_default())
+}
+
+fn analisar_tokens(
+    fonte: &str,
+    primeiro_id: Id,
+    base: u32,
+    tokens: Vec<Token>,
+    mut diagnosticos: Vec<Diagnostico>,
+    marcas: Option<Vec<MarcaNo>>,
+) -> (Resultado, Option<Vec<MarcaNo>>) {
     let mut p = Parser {
         fonte,
         base,
@@ -49,16 +74,18 @@ pub fn analisar_modulo(fonte: &str, primeiro_id: Id, base: u32) -> Resultado {
         seta_e_atribuicao: false,
         em_medir: 0,
         dicas: ConfigDicas::default(),
+        marcas,
     };
     let mut programa = p.programa();
     programa.dicas = std::mem::take(&mut p.dicas);
     programa.documentacao = documentacao(fonte, base);
     diagnosticos.append(&mut p.diags);
-    Resultado {
+    let r = Resultado {
         programa,
         diagnosticos,
         proximo_id: p.proximo_id,
-    }
+    };
+    (r, p.marcas.take())
 }
 
 struct Parser<'a> {
@@ -76,6 +103,8 @@ struct Parser<'a> {
     /// Dentro de um `medir { }` ou `contar operações { }` (onde `retorna` não vale).
     em_medir: u32,
     dicas: ConfigDicas,
+    /// Marcas de nó para a árvore concreta (`None` no modo normal).
+    marcas: Option<Vec<MarcaNo>>,
 }
 
 impl<'a> Parser<'a> {
@@ -266,14 +295,17 @@ impl<'a> Parser<'a> {
         let mut nivel = None;
         let mut instrucoes = Vec::new();
         while self.tokens[self.pos].tk == Tk::Cerquilha {
+            let m = self.abrir();
             if let Some(n) = self.diretiva() {
                 nivel = Some(n);
             }
+            self.fechar(m, TipoSintaxe::Diretiva);
             self.pular_nls();
         }
         while self.tokens[self.pos].tk != Tk::Fim {
             if self.tokens[self.pos].tk == Tk::FechaChave {
                 let span = self.avancar().span;
+                self.marcar(TipoSintaxe::Erro, span);
                 self.diags.push(
                     Diagnostico::erro("E1001", "`}` sem `{` correspondente")
                         .em(span, "este `}` não fecha nenhum bloco"),
@@ -378,9 +410,10 @@ impl<'a> Parser<'a> {
     }
 
     fn declaracao(&mut self) -> Instr {
+        let marca = self.abrir();
         let salvo_nl = self.ignora_nl;
         let inicio = self.tokens[self.pos].span;
-        match self.instrucao() {
+        let i = match self.instrucao() {
             Ok(i) => i,
             Err(()) => {
                 self.ignora_nl = salvo_nl;
@@ -391,7 +424,9 @@ impl<'a> Parser<'a> {
                     span: self.desde(inicio),
                 }
             }
-        }
+        };
+        self.fechar_instrucao(marca, &i);
+        i
     }
 
     fn instrucao(&mut self) -> R<Instr> {
@@ -784,10 +819,9 @@ impl<'a> Parser<'a> {
             }
         }
         self.ignora_nl = salvo;
-        Ok(Bloco {
-            instrucoes,
-            span: self.desde(abre),
-        })
+        let span = self.desde(abre);
+        self.marcar(TipoSintaxe::Bloco, span);
+        Ok(Bloco { instrucoes, span })
     }
 
     fn condicao(&mut self) -> R<Expr> {
@@ -1121,6 +1155,7 @@ impl<'a> Parser<'a> {
                     break;
                 }
                 Tk::Caso => {
+                    let m = self.abrir();
                     let ini_caso = self.avancar().span;
                     let mut padroes = Vec::new();
                     loop {
@@ -1150,6 +1185,7 @@ impl<'a> Parser<'a> {
                     }
                     self.esperar(Tk::DoisPontos, "`:` depois dos valores do `caso`")?;
                     let corpo = self.corpo_caso();
+                    self.fechar(m, TipoSintaxe::CasoEscolha);
                     casos.push(Caso {
                         padroes,
                         corpo,
@@ -1157,6 +1193,7 @@ impl<'a> Parser<'a> {
                     });
                 }
                 Tk::Padrao => {
+                    let m = self.abrir();
                     let s = self.avancar().span;
                     self.esperar(Tk::DoisPontos, "`:` depois de `padrão`")?;
                     if padrao.is_some() {
@@ -1166,6 +1203,7 @@ impl<'a> Parser<'a> {
                         );
                     }
                     padrao = Some(self.corpo_caso());
+                    self.fechar(m, TipoSintaxe::CasoEscolha);
                 }
                 Tk::Fim => {
                     let s = self.tokens[self.pos].span;
@@ -1215,6 +1253,7 @@ impl<'a> Parser<'a> {
     // ----- funções ----------------------------------------------------------
 
     fn parametros(&mut self) -> R<Vec<Param>> {
+        let lista = self.abrir();
         let abre = self.esperar(Tk::AbreParen, "`(` com os parâmetros")?;
         self.ignora_nl += 1;
         let mut params: Vec<Param> = Vec::new();
@@ -1230,6 +1269,7 @@ impl<'a> Parser<'a> {
                 );
                 return Err(());
             }
+            let m = self.abrir();
             let (nome, span) = self.esperar_nome("o nome do parâmetro")?;
             let tipo = if self.veio(&Tk::DoisPontos) {
                 Some(self.tipo()?)
@@ -1241,6 +1281,7 @@ impl<'a> Parser<'a> {
             } else {
                 None
             };
+            self.fechar(m, TipoSintaxe::Parametro);
             if params.iter().any(|p| p.decl.nome == nome) {
                 self.diags.push(
                     Diagnostico::erro("E1009", format!("parâmetro `{nome}` repetido"))
@@ -1270,6 +1311,7 @@ impl<'a> Parser<'a> {
         }
         self.esperar_fecha(Tk::FechaParen, abre)?;
         self.ignora_nl -= 1;
+        self.fechar(lista, TipoSintaxe::ListaParametros);
         Ok(params)
     }
 
@@ -1480,6 +1522,7 @@ impl<'a> Parser<'a> {
             decoradores: Vec::new(),
             genericos: Vec::new(),
         };
+        self.marcar(TipoSintaxe::ExprLambda, span);
         Ok(Expr {
             id: self.novo_id(),
             tipo: ExprK::Lambda(Rc::new(f)),
@@ -1576,6 +1619,7 @@ impl<'a> Parser<'a> {
         if self.veio(&Tk::Interrogacao) {
             t = TipoAst::Opcional(Box::new(t), self.desde(inicio));
         }
+        self.marcar(TipoSintaxe::Tipo, t.span());
         Ok(t)
     }
 
@@ -1626,6 +1670,7 @@ impl<'a> Parser<'a> {
     // ----- expressões ---------------------------------------------------------
 
     fn expr(&mut self, tipo: ExprK, span: Span) -> Expr {
+        self.marcar_expr(&tipo, span);
         Expr {
             id: self.novo_id(),
             tipo,
@@ -1995,6 +2040,7 @@ impl<'a> Parser<'a> {
     }
 
     fn argumentos(&mut self) -> R<Vec<Arg>> {
+        let lista = self.abrir();
         let abre = self.avancar().span;
         self.ignora_nl += 1;
         let mut args = Vec::new();
@@ -2015,6 +2061,7 @@ impl<'a> Parser<'a> {
         }
         self.esperar_fecha(Tk::FechaParen, abre)?;
         self.ignora_nl -= 1;
+        self.fechar(lista, TipoSintaxe::ListaArgumentos);
         Ok(args)
     }
 
@@ -2099,6 +2146,7 @@ impl<'a> Parser<'a> {
                     self.esperar_fecha(Tk::FechaParen, abre)?;
                     let mut e = primeiro;
                     e.span = self.desde(abre);
+                    self.marcar(TipoSintaxe::ExprParenteses, e.span);
                     e
                 };
                 self.ignora_nl -= 1;
