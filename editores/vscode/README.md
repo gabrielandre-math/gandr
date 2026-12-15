@@ -29,21 +29,24 @@ Se a sua versão do `gandr` ainda não tiver algum desses comandos, só o recurs
 - Realce completo para arquivos `.gandr`: palavras reservadas com e sem acento (`função`/`funcao`, `senão`/`senao`), textos com interpolação `${expressão}` e formato `${x:.2}`, textos de três aspas, texto cru `c"..."`, caracteres entre crases, comentários `//` e `/* */` aninhados, comentários de documentação com `@parametro` e afins, decoradores como `@teste` e a diretiva `#nível`.
 - Realce simples para os dialetos que o mesmo `gandr` executa: VisuAlg (`.alg`), Portugol (`.por`) e Delégua (`.delegua`).
 - Fechamento automático de chaves, parênteses, colchetes, aspas, crases e `/**`; recuo automático; dobras por chaves e por marcadores `// região` ... `// fim região`.
-- Trechos de código em português. Digite o começo e escolha na lista:
+- Trechos de código em português, separados por nível da disciplina: a lista mostra só os trechos do nível do arquivo e dos níveis de baixo. O nível vem da diretiva `#nível` do arquivo, da configuração `gandr.nivel` ou do `pacote.toml` da turma (um nível próprio da turma vale pelo `base` dele); sem nada disso, todos aparecem. Digite o começo e escolha na lista:
 
-| Prefixo | Gera |
-|---|---|
-| `função` | declaração de função com tipos |
-| `seta` | função de seta `(x) => x` |
-| `classe`, `herda` | classe com construtor, classe com herança |
-| `interface`, `registro`, `enumeração` | as declarações correspondentes |
-| `se`, `sesenão` | `se` e `se ... senão` |
-| `para`, `paracada` | `para i de 1 até 10` e `para cada item em lista` |
-| `enquanto`, `fazer`, `repita` | os laços correspondentes |
-| `escolha` | `escolha` com `caso` e `padrão` |
-| `tente` | `tente ... pegue ... finalmente` |
-| `teste`, `grupo`, `@teste` | testes com a biblioteca `testes` |
-| `importar`, `escreva`, `#nível` | importação, escrita e diretiva de nível |
+| Nível | Prefixo | Gera |
+|---|---|---|
+| `algoritmos1` | `função` | declaração de função com tipos |
+| `algoritmos1` | `se`, `sesenão` | `se` e `se ... senão` |
+| `algoritmos1` | `para`, `paracada` | `para i de 1 até 10` e `para cada item em lista` |
+| `algoritmos1` | `enquanto`, `fazer`, `repita` | os laços correspondentes |
+| `algoritmos1` | `escolha` | `escolha` com `caso` e `padrão` |
+| `algoritmos1` | `leia`, `vetor` | leitura de um número e declaração de vetor |
+| `algoritmos1` | `@teste`, `importar`, `escreva`, `#nível` | função de teste, importação, escrita e diretiva de nível |
+| `algoritmos2` | `seta`, `recursiva` | função de seta `(x) => x` e função recursiva |
+| `algoritmos2` | `matriz`, `dicionário` | as declarações correspondentes |
+| `algoritmos2` | `teste`, `grupo` | testes com a biblioteca `testes` |
+| `poo` | `classe`, `herda` | classe com construtor, classe com herança |
+| `poo` | `interface`, `registro`, `enumeração` | as declarações correspondentes |
+| `poo` | `tente` | `tente ... pegue ... finalmente` |
+| `completo` | `qualquer` | variável sem verificação de tipo |
 
 ### Servidor de linguagem
 

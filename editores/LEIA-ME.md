@@ -106,9 +106,10 @@ vscode/
 ├── extension.js                     ativação, cliente LSP, comandos, depurador, tarefas
 ├── lib/painel-memoria.js            painel de memória (lado da extensão)
 ├── lib/painel-explicacao.js         painel do "Explicar erro"
+├── lib/trechos.js                   trechos prontos por nível (e lib/trechos.teste.js)
 ├── media/                           ícones, CSS e o script do painel de memória
 ├── syntaxes/                        gramáticas TextMate (gandr, visualg, portugol, delegua)
-├── snippets/gandr.json              trechos em português
+├── snippets/<nível>.json            trechos em português, um arquivo por nível
 ├── language-configuration*.json     comentários, pares, recuo e dobras
 ├── README.md                        documentação da extensão
 └── CHANGELOG.md

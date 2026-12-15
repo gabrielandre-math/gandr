@@ -27,6 +27,7 @@ const {
 
 const { PainelMemoria } = require('./lib/painel-memoria');
 const { PainelExplicacao } = require('./lib/painel-explicacao');
+const trechos = require('./lib/trechos');
 
 const IDIOMAS = ['gandr', 'visualg', 'portugol', 'delegua'];
 const CODIGO_VALIDO = /^[EWD]\d{4}$/;
@@ -493,6 +494,43 @@ const provedorAcoes = {
 };
 
 // ---------------------------------------------------------------------------
+// Trechos prontos por nível
+
+let todosOsTrechos;
+
+/** Os trechos do nível do arquivo (diretiva, configuração ou turma). */
+const provedorTrechos = {
+  provideCompletionItems(documento) {
+    if (!todosOsTrechos) {
+      try {
+        todosOsTrechos = trechos.carregar(path.join(contextoGlobal.extensionPath, 'snippets'));
+      } catch (_) {
+        todosOsTrechos = {};
+      }
+    }
+    const configurado = vscode.workspace.getConfiguration('gandr', documento.uri).get('nivel', '');
+    const caminho = documento.uri.scheme === 'file' ? documento.uri.fsPath : undefined;
+    const nivel = trechos.nivelDoArquivo(documento.getText(), caminho, configurado);
+    const itens = [];
+    for (const t of trechos.trechosDoNivel(nivel, todosOsTrechos)) {
+      for (const prefixo of t.prefixos) {
+        const item = new vscode.CompletionItem(
+          { label: prefixo, description: t.descricao },
+          vscode.CompletionItemKind.Snippet,
+        );
+        item.insertText = new vscode.SnippetString(t.corpo);
+        item.detail = `${t.descricao} (nível ${t.nivel})`;
+        item.documentation = new vscode.MarkdownString().appendCodeblock(trechos.previa(t.corpo), 'gandr');
+        item.filterText = prefixo;
+        item.sortText = `~${prefixo}`;
+        itens.push(item);
+      }
+    }
+    return itens;
+  },
+};
+
+// ---------------------------------------------------------------------------
 // Painel de memória
 
 async function comandoMostrarMemoria(uri) {
@@ -593,6 +631,7 @@ async function activate(contexto) {
 
   contexto.subscriptions.push(
     vscode.tasks.registerTaskProvider('gandr', provedorTarefas),
+    vscode.languages.registerCompletionItemProvider({ language: 'gandr' }, provedorTrechos),
     vscode.languages.registerCodeActionsProvider({ language: 'gandr' }, provedorAcoes, {
       providedCodeActionKinds: [vscode.CodeActionKind.QuickFix],
     }),

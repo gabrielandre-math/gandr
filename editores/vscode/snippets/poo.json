@@ -1,0 +1,78 @@
+{
+  "classe": {
+    "prefix": "classe",
+    "body": [
+      "classe ${1:Nome} {",
+      "\t${2:nome}: ${3:texto}",
+      "",
+      "\tconstrutor(${2:nome}: ${3:texto}) {",
+      "\t\tisto.${2:nome} = ${2:nome}",
+      "\t}",
+      "",
+      "\t${0}",
+      "}"
+    ],
+    "description": "Declara uma classe com construtor"
+  },
+  "classe com herança": {
+    "prefix": [
+      "classe herda",
+      "herda"
+    ],
+    "body": [
+      "classe ${1:Filha} herda ${2:Mae} {",
+      "\tconstrutor(${3}) {",
+      "\t\tsuper.construtor(${4})",
+      "\t}",
+      "",
+      "\t${0}",
+      "}"
+    ],
+    "description": "Classe que herda de outra",
+    "contexto": [
+      "classe Mae {",
+      "}"
+    ]
+  },
+  "interface": {
+    "prefix": "interface",
+    "body": [
+      "interface ${1:Nome} {",
+      "\t${2:metodo}(): ${3:texto}",
+      "}"
+    ],
+    "description": "Declara uma interface"
+  },
+  "registro": {
+    "prefix": "registro",
+    "body": [
+      "registro ${1:Ponto} { ${2:x}: ${3:real}, ${4:y}: ${5:real} }"
+    ],
+    "description": "Declara um registro"
+  },
+  "enumeração": {
+    "prefix": [
+      "enumeração",
+      "enumeracao"
+    ],
+    "body": [
+      "enumeração ${1:Cor} {",
+      "\t${2:Vermelho}, ${3:Verde}, ${4:Azul}",
+      "}"
+    ],
+    "description": "Declara uma enumeração"
+  },
+  "tente": {
+    "prefix": "tente",
+    "body": [
+      "tente {",
+      "\t${1}",
+      "} pegue (${2:erro}) {",
+      "\t${3:escreva(${2:erro})}",
+      "} finalmente {",
+      "\t${0}",
+      "}"
+    ],
+    "description": "Instrução tente ... pegue ... finalmente"
+  }
+}
