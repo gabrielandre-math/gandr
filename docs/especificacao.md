@@ -137,6 +137,9 @@ Notas:
 ### 3.3 Conversão e texto de valores
 `texto(v)` e `escreva(v)` usam sempre a representação em português: `verdadeiro`, `[1, 2, 3]`, `{"a": 1}`, `(1, "a")`, `Ponto(x: 1.0, y: 2.0)` para registros, `<Cachorro #12>` para objetos sem `paraTexto()`. Nunca `true` ou `[object Object]`.
 
+### 3.4 Estado da implementação (léxico, expressões e tipos)
+- Escapes em textos e caracteres: `\n`, `\t`, `\r`, `\0`, `\\`, `\"`, `\'`, `` \` ``, `\$`, `\e` (escape, U+001B, para cores do terminal), `\xNN` (exatamente dois dígitos hexadecimais, de `\x00` a `\xFF`, o caractere U+00NN) e `\u{código}`. Escape incompleto ou desconhecido dá E0006.
+
 ## 4. Declarações e escopo
 
 ```gandr

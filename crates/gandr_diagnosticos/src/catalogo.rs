@@ -36,7 +36,7 @@ catalogo! {
     "Um caractere é escrito entre crases e contém exatamente um símbolo: `a`, `7`, `\\n`. Para textos use aspas.\n\nErrado:\n    var letra = `ab`\n\nCerto:\n    var letra = `a`\n    var palavra = \"ab\"";
 
     "E0006", "sequência de escape desconhecida",
-    "Dentro de textos, a barra invertida começa uma sequência especial. As válidas são: \\n (nova linha), \\t (tabulação), \\\\ (barra), \\\" e \\' (aspas), \\` (crase), \\$ (cifrão), \\0 e \\u{código}.\n\nPara escrever caminhos do Windows sem escapes, use texto cru: c\"C:\\pasta\\arquivo\".";
+    "Dentro de textos, a barra invertida começa uma sequência especial. As válidas são: \\n (nova linha), \\t (tabulação), \\\\ (barra), \\\" e \\' (aspas), \\` (crase), \\$ (cifrão), \\0, \\e (o caractere de escape, usado em cores do terminal), \\xNN (código com dois dígitos hexadecimais, de 00 a FF) e \\u{código}.\n\nPara escrever caminhos do Windows sem escapes, use texto cru: c\"C:\\pasta\\arquivo\".";
 
     "E0007", "interpolação mal formada",
     "Dentro de um texto, ${expressão} insere o valor da expressão. A interpolação precisa fechar com } e não pode ser vazia.\n\nErrado:\n    escreva(\"Olá, ${nome\")\n\nCerto:\n    escreva(\"Olá, ${nome}\")";
