@@ -33,6 +33,7 @@ Uso:
                                      (comparações, trocas, acessos, passos, tempo)
         --semente <n>                números aleatórios repetíveis (mesma semente,
                                      mesma sequência)
+        --grafico <arquivo.svg>      grava o gráfico de cada `contar operações` em SVG
         --passo-a-passo              anda pela execução para frente e para trás,
                                      vendo a linha, as variáveis e a memória
         --                           o que vem depois vai inteiro para o programa
@@ -182,6 +183,7 @@ struct OpcoesExecutar {
     nivel: Option<String>,
     medir: bool,
     semente: Option<u64>,
+    grafico: Option<String>,
     argumentos: Vec<String>,
 }
 
@@ -218,6 +220,7 @@ fn ler_opcoes_executar(args: &[String]) -> Result<OpcoesExecutar, String> {
             }
             "--passo-a-passo" if pode_opcao => o.passo_a_passo = true,
             "--medir" if pode_opcao => o.medir = true,
+            "--grafico" | "--gráfico" if pode_opcao => o.grafico = Some(valor("--grafico")?),
             "--semente" if pode_opcao => {
                 let v = valor("--semente")?;
                 o.semente =
@@ -336,6 +339,15 @@ fn cmd_executar(args: &[String]) -> ExitCode {
         },
         None => Box::new(Terminal::default()),
     };
+    let copia = std::rc::Rc::new(std::cell::RefCell::new(String::new()));
+    let ambiente: Box<dyn gandr_vm::Ambiente> = if o.grafico.is_some() {
+        Box::new(gandr_cli::grafico::Espelho {
+            dentro: ambiente,
+            copia: copia.clone(),
+        })
+    } else {
+        ambiente
+    };
     let mut vm = nova_vm(ambiente);
     vm.limite_passos = o.passos;
     vm.argumentos = o.argumentos.clone();
@@ -360,6 +372,22 @@ fn cmd_executar(args: &[String]) -> ExitCode {
     let codigo = terminar(r, &p.modulos);
     if let Some(m) = medicao {
         eprintln!("{m}");
+    }
+    if let Some(base) = &o.grafico {
+        let contagens = gandr_cli::grafico::contagens_da_saida(&copia.borrow());
+        if contagens.is_empty() {
+            eprintln!("aviso: o programa não usou `contar operações`; nenhum gráfico gravado");
+        }
+        for (k, c) in contagens.iter().enumerate() {
+            let destino = gandr_cli::grafico::nome_do_arquivo(base, k);
+            match std::fs::write(&destino, gandr_cli::grafico::svg(c)) {
+                Ok(()) => eprintln!("gráfico gravado em {destino}"),
+                Err(e) => {
+                    eprintln!("erro: não consegui gravar {destino:?}: {e}");
+                    return ExitCode::from(73);
+                }
+            }
+        }
     }
     codigo
 }
@@ -494,7 +522,7 @@ fn main() -> ExitCode {
         }
         Some(
             "-c" | "-" | "--" | "--entrada" | "--passos" | "--passo-a-passo" | "--medir"
-            | "--semente" | "--nível" | "--nivel",
+            | "--semente" | "--nível" | "--nivel" | "--grafico" | "--gráfico",
         ) => cmd_executar(&args),
         Some(a) if a.starts_with('-') => {
             eprintln!("erro: opção desconhecida {a:?}\n");

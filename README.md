@@ -292,6 +292,7 @@ gandr exemplos/notas.gandr
 | `gandr executar programa.gandr --nível algoritmos1` | impõe um nível a todos os arquivos do programa |
 | `gandr executar programa.gandr --medir` | no fim, escreve a medição do programa inteiro (comparações, trocas, passos, tempo) |
 | `gandr executar programa.gandr --semente 42` | números aleatórios repetíveis |
+| `gandr executar programa.gandr --grafico contagem.svg` | grava o gráfico de cada `contar operações` em SVG |
 | `gandr verificar programa.gandr` | só verifica sintaxe e tipos, sem executar |
 | `gandr verificar programa.gandr --json` | diagnósticos em JSON, para editores e corretores |
 | `gandr bytecode programa.gandr` | mostra o bytecode que a máquina virtual executa, em português |
