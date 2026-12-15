@@ -47,8 +47,25 @@
         </label>
       </div>
       <div class="grupo">
-        <button id="btAbrir" title="Abrir um arquivo .gandr (ou .alg, .por, .delegua para traduzir)">Abrir arquivo</button>
-        <button id="btBaixar" title="Baixar o código como arquivo .gandr">Baixar arquivo</button>
+        <div class="menu" id="menuProjetoCaixa">
+          <button id="btMenuProjeto" aria-haspopup="menu" aria-expanded="false" aria-controls="menuProjeto" title="Projetos, arquivos, exportar e importar">
+            Projeto <span id="nomeProjeto" class="nome-projeto"></span>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4z"/></svg>
+          </button>
+          <div id="menuProjeto" class="menu-lista" role="menu" hidden>
+            <button role="menuitem" id="btNovoProjeto">Novo projeto</button>
+            <button role="menuitem" id="btAbrirProjeto">Abrir projeto guardado...</button>
+            <button role="menuitem" id="btRenomearProjeto">Renomear projeto</button>
+            <button role="menuitem" id="btApagarProjeto">Apagar projeto</button>
+            <hr>
+            <button role="menuitem" id="btExportarZip">Exportar projeto (.zip)</button>
+            <button role="menuitem" id="btExportarJson">Exportar projeto (.json)</button>
+            <button role="menuitem" id="btImportarProjeto">Importar projeto (.zip ou .json)</button>
+            <hr>
+            <button role="menuitem" id="btAbrir" title="Abrir um arquivo .gandr (ou .alg, .por, .delegua para traduzir) no projeto">Abrir arquivo no projeto</button>
+            <button role="menuitem" id="btBaixar" title="Baixar o arquivo aberto como .gandr">Baixar arquivo aberto</button>
+          </div>
+        </div>
         <button id="btAbrirExercicio" title="Abrir um exercício (arquivo .json do professor)">Abrir exercício</button>
         <button id="btTema" class="icone" title="Trocar tema claro ou escuro" aria-label="Trocar tema claro ou escuro">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zm0 1.5v10a5 5 0 0 1 0-10z"/></svg>
@@ -57,12 +74,14 @@
     </nav>
     <input type="file" id="arquivoCodigo" accept=".gandr,.alg,.por,.delegua,.egua,.txt" hidden>
     <input type="file" id="arquivoExercicio" accept=".json,application/json" hidden>
+    <input type="file" id="arquivoProjeto" accept=".zip,.json,application/zip,application/json" hidden>
   </header>
 
   <main class="principal">
     <section class="coluna-editor" aria-label="Código">
       <div class="faixa-arquivo">
-        <span id="nomeArquivo" class="nome-arquivo">programa.gandr</span>
+        <div id="abasArquivos" class="abas-arquivos" role="tablist" aria-label="Arquivos do projeto"></div>
+        <button id="btNovoArquivo" class="discreto" title="Criar um arquivo no projeto">+ Arquivo</button>
         <span id="situacaoVerificacao" class="situacao" aria-live="polite"></span>
       </div>
 
@@ -188,8 +207,38 @@
     </form>
   </dialog>
 
+  <div id="menuArquivo" class="menu-lista flutuante" role="menu" hidden>
+    <button role="menuitem" id="btRenomearArquivo">Renomear</button>
+    <button role="menuitem" id="btPrincipalArquivo">Definir como principal (o que Executar roda)</button>
+    <button role="menuitem" id="btApagarArquivo" class="perigo">Apagar arquivo</button>
+  </div>
+
+  <dialog id="dialogoNome" aria-labelledby="tituloDialogoNome">
+    <form method="dialog" id="formNome">
+      <h2 id="tituloDialogoNome">Nome</h2>
+      <label for="campoNome" id="rotuloNome">Nome</label>
+      <input id="campoNome" required maxlength="160" autocomplete="off" spellcheck="false">
+      <p id="erroNome" class="erro-campo" role="alert"></p>
+      <div class="acoes-dialogo">
+        <button value="cancelar" formnovalidate class="discreto">Cancelar</button>
+        <button value="ok" id="okNome" class="primario">Confirmar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dialogoProjetos" aria-labelledby="tituloDialogoProjetos">
+    <form method="dialog">
+      <h2 id="tituloDialogoProjetos">Projetos guardados neste navegador</h2>
+      <ul id="listaProjetos" class="lista-projetos"></ul>
+      <div class="acoes-dialogo">
+        <button value="fechar" class="discreto">Fechar</button>
+      </div>
+    </form>
+  </dialog>
+
   <div id="aviso" class="aviso-flutuante" role="status" aria-live="polite" hidden></div>
 
+  <script src="projeto.js"></script>
   <script src="realce.js"></script>
   <script src="markdown.js"></script>
   <script src="memoria.js"></script>

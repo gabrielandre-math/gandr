@@ -8,9 +8,13 @@
 // (nucleo.js) e confere saída, rastro, diagnósticos, formatação, diagramas,
 // tradução, explicações, funções proibidas e o exercício de exemplo. Roda o
 // Web Worker (trabalhador.js) num contexto simulado e passa a suíte de
-// conformidade inteira pelo .wasm, comparando com as saídas esperadas.
+// conformidade inteira pelo .wasm, comparando com as saídas esperadas (os
+// programas com módulos rodam como projetos de vários arquivos). Também
+// testa os projetos (projeto.js): nomes, exportar e importar em .json e .zip,
+// e a guarda no navegador.
 
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
+import { deflateRawSync } from 'node:zlib';
 import { createRequire } from 'node:module';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -49,7 +53,7 @@ const igual = (a, b, mensagem) => confere(a === b, `${mensagem}\n  esperado: ${J
 
 const wasm = await arquivoDoSite('gandr.wasm');
 if (base) confere(/application\/wasm/.test(wasm.tipo), `o servidor manda gandr.wasm como application/wasm (veio ${wasm.tipo})`);
-for (const f of ['index.html', 'estilo.css', 'app.js', 'memoria.js', 'markdown.js', 'realce.js', 'nucleo.js', 'trabalhador.js',
+for (const f of ['index.html', 'estilo.css', 'app.js', 'memoria.js', 'markdown.js', 'realce.js', 'nucleo.js', 'trabalhador.js', 'projeto.js',
   'fontes/Onest-wght.ttf', 'fontes/OFL.txt', 'imagens/marca.png', 'exemplos/soma.json', 'exemplos/ola.gandr']) {
   try {
     const a = await arquivoDoSite(f);
@@ -62,7 +66,8 @@ for (const f of ['index.html', 'estilo.css', 'app.js', 'memoria.js', 'markdown.j
 const modulo = await WebAssembly.compile(wasm.bytes);
 const nomesExportados = WebAssembly.Module.exports(modulo).map((e) => e.name);
 for (const n of ['memory', 'alocar', 'liberar', 'verificar', 'executar', 'rastrear', 'formatar', 'diagrama_classes',
-  'fluxograma', 'funcoes', 'traduzir', 'explicar', 'usos_proibidos', 'versao', 'definir_relogio', 'definir_semente']) {
+  'fluxograma', 'funcoes', 'traduzir', 'explicar', 'usos_proibidos', 'versao', 'definir_relogio', 'definir_semente',
+  'verificar_projeto', 'executar_projeto', 'rastrear_projeto']) {
   confere(nomesExportados.includes(n), `o .wasm exporta ${n}`);
 }
 igual(WebAssembly.Module.imports(modulo).length, 0, 'o .wasm não importa nada do JavaScript');
@@ -222,6 +227,150 @@ confere(/^\d+\.\d+\.\d+/.test(g.versao()), `versão: ${g.versao()}`);
   igual(JSON.stringify(usos.map((u) => [u.linha, u.coluna])), '[[2,1],[3,3]]', 'funções proibidas (fora de textos e comentários)');
 }
 
+// ----- projetos de vários arquivos no .wasm --------------------------------------------------
+
+{
+  const util = 'exportar função dobro(x: inteiro): inteiro {\n    retorna x * 2\n}\n\nexportar função dividir(a: inteiro, b: inteiro): inteiro {\n    retorna a \\ b\n}\n';
+  const proj = {
+    principal: 'programa.gandr',
+    arquivos: { 'programa.gandr': 'importar { dobro, dividir } de "util/contas"\nescreva(dobro(21))\nescreva(dividir(1, 0))\n', 'util/contas.gandr': util },
+  };
+  const r = g.executarProjeto(proj, '');
+  igual(r.saida, '42\n', 'projeto: importar entre arquivos');
+  igual(r.erro && r.erro.arquivo, 'util/contas.gandr', 'projeto: o erro de execução diz o arquivo');
+  igual(r.erro && r.erro.linha, 6, 'projeto: linha do erro no arquivo importado');
+  const dp = r.diagnosticos.find((d) => d.severidade === 'erro');
+  confere(dp && dp.pilha.some((q) => q.arquivo === 'programa.gandr' && q.linha === 3), 'projeto: a pilha diz arquivo e linha de cada chamada', dp);
+  igual(g.verificarProjeto(JSON.stringify(proj)).length, 0, 'projeto: verificar aceita o projeto em texto');
+  const quebrado = g.verificarProjeto({ principal: 'a.gandr', arquivos: { 'a.gandr': 'importar { f } de "b"\nescreva(f())\n', 'b.gandr': 'exportar função f(): inteiro {\n    retorna "x"\n}\n' } });
+  confere(quebrado.length && quebrado[0].arquivo === 'b.gandr' && quebrado[0].linha === 2, 'projeto: erro de compilação no arquivo importado', quebrado);
+  const comoPrincipal = g.verificarProjeto({ principal: 'b.gandr', arquivos: { 'a.gandr': 'escreva(1)\n', 'b.gandr': 'escreva(y)\n' } });
+  confere(comoPrincipal.length === 1 && comoPrincipal[0].arquivo === 'b.gandr', 'projeto: verificar o arquivo aberto como principal', comoPrincipal);
+  const rastro = g.rastrearProjeto(proj, '', 0);
+  confere(rastro.passos.some((p) => p.arquivo === 'util/contas.gandr'), 'projeto: o rastro passa pelo arquivo importado');
+  let lancou = false;
+  try {
+    g.verificarProjeto('{');
+  } catch (e) {
+    lancou = /projeto inválido/.test(e.message);
+  }
+  confere(lancou, 'projeto inválido vira exceção no JavaScript');
+}
+
+// ----- projeto.js: nomes, exportar, importar e guardar -------------------------------------
+
+{
+  const P = require(join(web, 'projeto.js'));
+  igual(P.normalizarNome('./a/../b\\c.gandr'), 'b/c.gandr', 'normalizar nome');
+  igual(P.validarNomeArquivo('util', []).nome, 'util.gandr', 'nome sem extensão ganha .gandr');
+  confere(P.validarNomeArquivo('Util.gandr', ['util.gandr']).erro, 'nome repetido (sem diferenciar maiúsculas)');
+  confere(P.validarNomeArquivo('nota.txt', []).erro, 'só arquivos .gandr');
+  confere(P.validarNomeArquivo('../fora.gandr', []).erro, 'nome não sobe de pasta');
+  igual(P.validarNomeArquivo('a.gandr', ['a.gandr'], 'a.gandr').nome, 'a.gandr', 'renomear para o mesmo nome');
+  igual(P.textoInicial('algoritmos1'), '#nível algoritmos1\n\n', 'texto inicial com o nível padrão');
+  igual(P.textoInicial('completo'), '', 'nível completo não escreve diretiva');
+
+  const p = P.novoProjeto('Teste', [{ nome: 'programa.gandr', texto: 'escreva(1)\n' }]);
+  P.criarArquivo(p, 'util/listas', 'exportar const N = 3\n');
+  igual(p.ativo, 'util/listas.gandr', 'arquivo criado vira a aba ativa');
+  P.renomearArquivo(p, 'programa.gandr', 'principal.gandr');
+  igual(p.principal, 'principal.gandr', 'renomear o principal atualiza o principal');
+  let erro = '';
+  try {
+    P.renomearArquivo(p, 'principal.gandr', 'util/listas.gandr');
+  } catch (e) {
+    erro = e.message;
+  }
+  confere(/Já existe/.test(erro), 'renomear para um nome que já existe', erro);
+  igual(JSON.parse(P.paraVm(p)).principal, 'principal.gandr', 'paraVm usa o principal');
+  igual(JSON.parse(P.paraVm(p, 'util/listas.gandr')).principal, 'util/listas.gandr', 'paraVm com outro principal');
+  P.apagarArquivo(p, 'util/listas.gandr');
+  igual(p.arquivos.length, 1, 'apagar arquivo');
+  erro = '';
+  try {
+    P.apagarArquivo(p, 'principal.gandr');
+  } catch (e) {
+    erro = e.message;
+  }
+  confere(/pelo menos um/.test(erro), 'não apaga o último arquivo');
+
+  const completo = P.novoProjeto('Escola São José', [
+    { nome: 'principal.gandr', texto: 'importar { Turma } de "turma"\nescreva(Turma)\n' },
+    { nome: 'turma.gandr', texto: 'exportar const Turma = "POO ção 😀"\n' },
+    { nome: 'modelos/pessoa.gandr', texto: '// vazio\n' },
+  ], 'principal.gandr');
+  const json = P.exportarJson(completo);
+  const devolta = P.importarJson(json);
+  confere(devolta.nome === 'Escola São José' && devolta.principal === 'principal.gandr' && devolta.arquivos.length === 3
+    && devolta.arquivos[1].texto.includes('😀'), 'exportar e importar em JSON', devolta);
+  confere(devolta.id !== completo.id, 'projeto importado ganha id novo');
+  erro = '';
+  try {
+    P.importarJson('{"formato":"outro"}');
+  } catch (e) {
+    erro = e.message;
+  }
+  confere(/formato desconhecido/.test(erro), 'JSON de outro formato é recusado', erro);
+  igual(g.executarProjeto(P.paraVm(devolta), '').saida, 'POO ção 😀\n', 'o projeto importado roda');
+
+  const zip = P.criarZip(completo, new Date(2026, 0, 2, 3, 4, 6));
+  igual(zip[0] + zip[1] * 256, 0x4b50, 'o .zip começa com PK');
+  const entradas = await P.lerEntradasZip(zip);
+  igual(entradas.map((e) => e.nome).join(','), 'principal.gandr,turma.gandr,modelos/pessoa.gandr,projeto.json', 'arquivos no .zip');
+  const doZip = await P.importarZip(zip);
+  confere(doZip.nome === 'Escola São José' && doZip.principal === 'principal.gandr' && doZip.arquivos.length === 3
+    && doZip.arquivos[1].texto === completo.arquivos[1].texto, 'exportar e importar em .zip', doZip);
+  igual(P.crc32(new TextEncoder().encode('123456789')).toString(16), 'cbf43926', 'CRC-32 de referência');
+
+  // .zip comprimido (deflate) de uma pasta, como os que o sistema operacional gera
+  function zipDeflate(arquivos) {
+    const cod = new TextEncoder();
+    const partes = [];
+    const central = [];
+    let desl = 0;
+    for (const [nome, texto] of arquivos) {
+      const n = cod.encode(nome);
+      const dados = cod.encode(texto);
+      const comp = new Uint8Array(deflateRawSync(dados));
+      const l = Buffer.alloc(30);
+      l.writeUInt32LE(0x04034b50, 0); l.writeUInt16LE(20, 4); l.writeUInt16LE(0x0800, 6); l.writeUInt16LE(8, 8);
+      l.writeUInt32LE(P.crc32(dados), 14); l.writeUInt32LE(comp.length, 18); l.writeUInt32LE(dados.length, 22); l.writeUInt16LE(n.length, 26);
+      partes.push(l, n, comp);
+      const c = Buffer.alloc(46);
+      c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); c.writeUInt16LE(20, 6); c.writeUInt16LE(0x0800, 8); c.writeUInt16LE(8, 10);
+      c.writeUInt32LE(P.crc32(dados), 16); c.writeUInt32LE(comp.length, 20); c.writeUInt32LE(dados.length, 24); c.writeUInt16LE(n.length, 28);
+      c.writeUInt32LE(desl, 42);
+      central.push(c, n);
+      desl += 30 + n.length + comp.length;
+    }
+    const tam = central.reduce((s, b) => s + b.length, 0);
+    const f = Buffer.alloc(22);
+    f.writeUInt32LE(0x06054b50, 0); f.writeUInt16LE(arquivos.length, 8); f.writeUInt16LE(arquivos.length, 10); f.writeUInt32LE(tam, 12); f.writeUInt32LE(desl, 16);
+    return new Uint8Array(Buffer.concat([...partes, ...central, f]));
+  }
+  const pasta = zipDeflate([['meu-trabalho/programa.gandr', 'importar { x } de "lib/x"\r\nescreva(x)\r\n'], ['meu-trabalho/lib/x.gandr', 'exportar const x = 5\n'], ['meu-trabalho/LEIA.txt', 'ignorar']]);
+  const daPasta = await P.importarZip(pasta);
+  confere(daPasta.nome === 'meu-trabalho' && daPasta.arquivos.length === 2 && daPasta.arquivos[0].nome === 'programa.gandr'
+    && !daPasta.arquivos[0].texto.includes('\r'), 'importar .zip comprimido de uma pasta', daPasta);
+  igual(g.executarProjeto(P.paraVm(daPasta), '').saida, '5\n', 'o projeto do .zip comprimido roda');
+
+  // guarda no navegador
+  const m = new Map();
+  const ls = { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
+  m.set('gandr.codigo', 'escreva("antigo")\n');
+  const arm = P.criarArmazem(ls);
+  const migrado = arm.migrarAntigo();
+  confere(migrado && migrado.arquivos[0].texto === 'escreva("antigo")\n' && arm.listar().length === 1, 'o código do editor antigo vira um projeto');
+  igual(arm.migrarAntigo(), null, 'a migração acontece uma vez só');
+  arm.salvar(completo);
+  igual(arm.listar()[0].id, completo.id, 'o projeto salvo por último vem primeiro na lista');
+  igual(arm.carregar(completo.id).arquivos.length, 3, 'carregar projeto guardado');
+  arm.apagar(completo.id);
+  confere(arm.carregar(completo.id) === null && arm.listar().length === 1, 'apagar projeto guardado');
+  const quebrado = P.criarArmazem({ getItem: () => { throw new Error('bloqueado'); }, setItem: () => { throw new Error('cheio'); }, removeItem() {} });
+  confere(quebrado.listar().length === 0 && quebrado.salvar(P.novoProjeto('x')) === false, 'sem localStorage o editor continua funcionando');
+}
+
 // ----- trabalhador.js num contexto simulado -----------------------------------------------
 
 async function trabalhadorSimulado() {
@@ -322,13 +471,30 @@ function programas(dir, lista) {
 }
 
 const ler = (p) => (existsSync(p) ? readFileSync(p, 'utf8').replace(/\r\n/g, '\n') : null);
-// Diferenças esperadas no navegador: arquivos de outros módulos (o editor só
-// conhece um arquivo), disco, sistema operacional e relógio de verdade.
-const PULAR_NO_NAVEGADOR = /importar[^\n]*de\s+"|arquivos\.|sistema\.plataforma|sistema\.ambiente|tempo_medicao/;
+// Diferenças esperadas no navegador: disco, sistema operacional e relógio de
+// verdade. Programas que importam outros arquivos rodam como projetos com
+// todos os .gandr da mesma pasta (e subpastas).
+const PULAR_NO_NAVEGADOR = /arquivos\.|sistema\.plataforma|sistema\.ambiente|tempo_medicao/;
+const IMPORTA_ARQUIVO = /importar[^\n]*de\s+"/;
+
+function projetoDaPasta(principal) {
+  const dir = dirname(principal);
+  const arquivos = {};
+  const juntar = (d) => {
+    for (const nome of readdirSync(d)) {
+      const p = join(d, nome);
+      if (statSync(p).isDirectory()) juntar(p);
+      else if (nome.endsWith('.gandr')) arquivos[relative(dir, p).split('\\').join('/')] = ler(p);
+    }
+  };
+  juntar(dir);
+  return { principal: relative(dir, principal), arquivos };
+}
 {
   const lista = programas(join(raiz, 'conformidade'), []);
   let iguais = 0;
   let pulados = 0;
+  let comoProjeto = 0;
   const diferentes = [];
   const inicio = Date.now();
   for (const p of lista) {
@@ -342,13 +508,18 @@ const PULAR_NO_NAVEGADOR = /importar[^\n]*de\s+"|arquivos\.|sistema\.plataforma|
     const esperado = ler(p.replace(/\.gandr$/, '.saida')) || '';
     const errosEsperados = ler(p.replace(/\.gandr$/, '.erros')) || '';
     const passos = Number((texto.split('\n')[0].match(/^\/\/ passos:\s*(\d+)/) || [])[1]) || 200000000;
-    const r = g.executar(texto, entrada, passos);
+    let r;
+    if (IMPORTA_ARQUIVO.test(texto)) {
+      comoProjeto++;
+      r = g.executarProjeto(projetoDaPasta(p), entrada, passos);
+    } else r = g.executar(texto, entrada, passos);
     const codigosEsperados = [...errosEsperados.matchAll(/^erro\[(\w+)\]/gm)].map((m) => m[1]);
     const codigos = r.diagnosticos.filter((d) => d.severidade === 'erro').map((d) => d.codigo);
     if (r.saida === esperado && JSON.stringify(codigos) === JSON.stringify(codigosEsperados)) iguais++;
     else diferentes.push(`${rel}: saída ${r.saida === esperado ? 'igual' : 'diferente'}, erros ${JSON.stringify(codigos)} (esperado ${JSON.stringify(codigosEsperados)})`);
   }
-  console.log(`conformidade pelo .wasm: ${iguais} iguais, ${diferentes.length} diferentes, ${pulados} pulados (de ${lista.length}) em ${Date.now() - inicio} ms`);
+  console.log(`conformidade pelo .wasm: ${iguais} iguais (${comoProjeto} como projeto), ${diferentes.length} diferentes, ${pulados} pulados (de ${lista.length}) em ${Date.now() - inicio} ms`);
+  confere(comoProjeto >= 10, `programas com módulos rodaram como projeto (${comoProjeto})`);
   confere(diferentes.length === 0, 'toda a conformidade roda igual no .wasm', diferentes.join('\n'));
   confere(iguais >= 300, `pelo menos 300 programas de conformidade conferidos (${iguais})`);
 }

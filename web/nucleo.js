@@ -60,7 +60,16 @@
       }
     }
 
-    const chamar = (nome, textos, numeros) => JSON.parse(chamarTexto(nome, textos, numeros));
+    function chamar(nome, textos, numeros) {
+      const r = JSON.parse(chamarTexto(nome, textos, numeros));
+      if (r && typeof r === 'object' && !Array.isArray(r) && typeof r.erro_interno === 'string') {
+        throw new Error(r.erro_interno);
+      }
+      return r;
+    }
+
+    /** Projeto como texto JSON: aceita o objeto do editor ou um texto já pronto. */
+    const textoDoProjeto = (p) => (typeof p === 'string' ? p : JSON.stringify(p));
 
     function prepararExecucao(semente) {
       const e = instancia();
@@ -89,6 +98,16 @@
       traduzir: (dialeto, codigo) => chamar('traduzir', [dialeto, codigo]),
       explicar: (codigoErro) => chamar('explicar', [codigoErro]),
       usosProibidos: (codigo, nomes) => chamar('usos_proibidos', [codigo, JSON.stringify(nomes || [])]),
+      // projetos de vários arquivos: {principal, arquivos: {caminho: texto}}
+      verificarProjeto: (projeto) => chamar('verificar_projeto', [textoDoProjeto(projeto)]),
+      executarProjeto: (projeto, entrada, limite, semente) => {
+        prepararExecucao(semente);
+        return chamar('executar_projeto', [textoDoProjeto(projeto), entrada], [limite || 0]);
+      },
+      rastrearProjeto: (projeto, entrada, maxPassos, semente) => {
+        prepararExecucao(semente);
+        return chamar('rastrear_projeto', [textoDoProjeto(projeto), entrada], [maxPassos || 0]);
+      },
     };
   }
 

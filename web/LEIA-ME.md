@@ -7,6 +7,9 @@ arquivos estáticos serve.
 
 O que o editor faz:
 
+- projetos com vários arquivos em abas: criar, renomear e apagar arquivos,
+  `importar { x } de "outro"` entre eles, vários projetos guardados no
+  navegador, exportar e importar o projeto como `.zip` ou `.json`;
 - verifica o código enquanto você digita, sublinha os erros e lista os problemas
   (clique para ir à linha, "Explicar" mostra a explicação do código do erro);
 - executa o programa, com um campo de entrada (cada linha é lida por um `leia()`);
@@ -14,8 +17,8 @@ O que o editor faz:
   teclado), pilha de chamadas, variáveis globais, objetos, vetores e dicionários
   com setas para as referências e destaque do que mudou em cada passo;
 - formata o código, desenha o diagrama de classes e o fluxograma de uma função;
-- abre e baixa arquivos `.gandr` e traduz arquivos de VisuAlg (`.alg`),
-  Portugol Studio (`.por`) e Delégua (`.delegua`, `.egua`);
+- abre arquivos `.gandr` no projeto, baixa o arquivo aberto e traduz arquivos
+  de VisuAlg (`.alg`), Portugol Studio (`.por`) e Delégua (`.delegua`, `.egua`);
 - abre exercícios, roda os testes públicos e gera o arquivo de resposta do aluno.
 
 ## Montar
@@ -62,6 +65,54 @@ Markdown e passa todos os programas de `conformidade/` pelo WebAssembly.
 
 O CI monta o site e guarda `web/dist` como o artefato `editor-web` de cada
 execução. Nada é publicado automaticamente.
+
+## Projetos com vários arquivos
+
+Tudo o que se escreve no editor fica num projeto, guardado no `localStorage`
+do navegador (cada projeto numa chave `gandr.projeto.<id>` e a lista em
+`gandr.projetos`). O código de versões antigas do editor, que guardavam um
+arquivo só em `gandr.codigo`, vira o primeiro projeto na primeira visita.
+
+- **Abas.** Cada arquivo do projeto é uma aba acima do editor. "+ Arquivo" cria
+  um arquivo (o nome pode ter pastas, como `modelos/pessoa.gandr`); o botão `⋯`
+  de cada aba renomeia, apaga ou marca o arquivo como principal. Clique duplo
+  no nome também renomeia. Renomear não muda os `importar` que usam o nome
+  antigo.
+- **Arquivo principal.** Executar e Passo a passo rodam o arquivo principal
+  (marcado com ★ quando há mais de um arquivo). A verificação enquanto se digita
+  olha o arquivo aberto e os que ele importa; erros de outros arquivos aparecem
+  na lista de problemas com o nome do arquivo, e clicar neles abre a aba certa.
+  O passo a passo troca de aba quando a execução entra em outro arquivo.
+- **Importar.** `importar { dobro } de "util/contas"` procura `util/contas.gandr`
+  a partir da pasta do arquivo que importa, como na linha de comando. O
+  WebAssembly recebe o projeto inteiro em JSON
+  (`{"principal": "programa.gandr", "arquivos": {"util/contas.gandr": "..."}}`)
+  e o carregador de módulos lê os arquivos desse mapa em vez do disco: a
+  função que o carregador de `gandr_cli` já recebia para ler arquivos é a fonte
+  abstraída, então nada mudou fora de `crates/gandr_web` (veja
+  `crates/gandr_web/src/projeto.rs`).
+- **Menu Projeto.** Novo projeto, abrir um projeto guardado, renomear, apagar,
+  exportar como `.zip` (os arquivos e um `projeto.json` com o nome e o arquivo
+  principal) ou `.json` (formato `gandr-projeto-1`), importar `.zip` ou `.json`,
+  abrir um arquivo do computador dentro do projeto e baixar o arquivo aberto.
+  O `.zip` exportado não é comprimido; ao importar, o editor lê `.zip`
+  comprimidos (deflate) com o `DecompressionStream` do navegador e, se o zip
+  for de uma pasta, tira a pasta do começo dos nomes.
+- **Entrada.** O campo de entrada é guardado junto com cada projeto.
+
+O formato `.json` de um projeto:
+
+```json
+{
+  "formato": "gandr-projeto-1",
+  "nome": "Escola",
+  "principal": "principal.gandr",
+  "arquivos": {
+    "principal.gandr": "importar { Turma } de \"turma\"\n...",
+    "turma.gandr": "exportar classe Turma { ... }\n"
+  }
+}
+```
 
 ## Exercícios
 
@@ -137,8 +188,8 @@ que o aluno não conhece, rode a resposta recebida com os seus próprios testes.
 
 ## Limitações
 
-- Um arquivo só: o editor não tem sistema de arquivos, então `importe` de outros
-  arquivos `.gandr` não funciona. Os módulos da biblioteca padrão funcionam.
+- O projeto mora no navegador: limpar os dados do site apaga os projetos.
+  Exporte como `.zip` ou `.json` para guardar uma cópia.
 - O módulo `arquivos` sempre falha com `ErroDeArquivo` (não há disco), e
   `sistema` informa a plataforma do WebAssembly.
 - O relógio vem do navegador no momento em que o programa começa e `tempo.dormir`
