@@ -2,6 +2,7 @@
 //! disciplina e a assinatura de toda a biblioteca padrão.
 
 pub mod ajuda;
+pub mod decoradores;
 pub mod dicas;
 pub mod nativas;
 pub mod tipos;
