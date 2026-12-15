@@ -4,14 +4,14 @@ version = 4
 
 [[package]]
 name = "gandr_bytecode"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "gandr_diagnosticos",
 ]
 
 [[package]]
 name = "gandr_cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "gandr_bytecode",
  "gandr_compilador",
@@ -24,7 +24,7 @@ dependencies = [
 
 [[package]]
 name = "gandr_compilador"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "gandr_bytecode",
  "gandr_diagnosticos",
@@ -34,11 +34,11 @@ dependencies = [
 
 [[package]]
 name = "gandr_diagnosticos"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "gandr_padrao"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "gandr_diagnosticos",
  "gandr_semantica",
@@ -47,7 +47,7 @@ dependencies = [
 
 [[package]]
 name = "gandr_semantica"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "gandr_diagnosticos",
  "gandr_sintaxe",
@@ -55,14 +55,14 @@ dependencies = [
 
 [[package]]
 name = "gandr_sintaxe"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "gandr_diagnosticos",
 ]
 
 [[package]]
 name = "gandr_vm"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "gandr_bytecode",
  "gandr_diagnosticos",

@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/gabrielandre-math/gandr/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/gabrielandre-math/gandr/ci.yml?branch=main&label=CI" alt="CI"></a>
-  <img src="https://img.shields.io/badge/vers%C3%A3o-0.1.0-1f5a43" alt="versão 0.1.0">
+  <img src="https://img.shields.io/badge/vers%C3%A3o-0.2.0-1f5a43" alt="versão 0.2.0">
   <img src="https://img.shields.io/badge/fase-2%20de%206%20conclu%C3%ADda-1f5a43" alt="fase 2 de 6 concluída">
   <img src="https://img.shields.io/badge/conformidade-348%20programas-1f5a43" alt="348 programas de conformidade">
   <img src="https://img.shields.io/badge/Rust-est%C3%A1vel-1f5a43?logo=rust&logoColor=white" alt="Rust estável">
@@ -93,7 +93,7 @@ O visualizador de memória, os diagramas gerados a partir do código, o editor n
 
 ## Exemplos
 
-Todos os trechos desta seção foram executados com a versão 0.1.0, e a saída mostrada é a que o Gandr produz.
+Todos os trechos desta seção foram executados com a versão 0.2.0, e a saída mostrada é a que o Gandr produz.
 
 ### Variáveis, laços e interpolação
 
