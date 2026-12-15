@@ -1187,6 +1187,58 @@ fn nota_da_rubrica(criterios: &[ResultadoCriterio]) -> f64 {
     10.0 * ganho / total
 }
 
+/// O código Gandr de uma resposta (traduzido, se veio de um dialeto), para a
+/// comparação de similaridade.
+pub fn codigo_gandr(caminho: &Path) -> Option<String> {
+    let texto = std::fs::read_to_string(caminho).ok()?.replace("\r\n", "\n");
+    let nome = caminho.file_name()?.to_string_lossy().to_string();
+    match gandr_dialetos::dialeto_da_extensao(&nome) {
+        Some(d) => {
+            let t = gandr_dialetos::traduzir(d, &nome, &texto);
+            (!t.tem_erros()).then_some(t.codigo)
+        }
+        None => Some(texto),
+    }
+}
+
+/// Os pares de respostas parecidas, as planilhas e o relatório de
+/// similaridade (`similaridade.csv` e `similaridade.md`). `anterior` é a
+/// planilha de uma correção anterior, para manter a coluna `revisao`.
+pub fn similaridade(
+    ex: &Exercicio,
+    correcoes: &[Correcao],
+    limiar: f64,
+    anterior: Option<&str>,
+) -> (usize, String, String) {
+    use crate::similaridade as sim;
+    let base = sim::assinatura(&ex.arquivo_inicial);
+    let codigos: Vec<String> = correcoes
+        .iter()
+        .map(|c| codigo_gandr(&c.caminho).unwrap_or_default())
+        .collect();
+    let assinaturas: Vec<sim::Assinatura> = codigos
+        .iter()
+        .map(|t| {
+            let mut a = sim::assinatura(t);
+            a.sem(&base);
+            a
+        })
+        .collect();
+    let pares = sim::pares_parecidos(&assinaturas, limiar);
+    let quem: Vec<sim::Identificacao<'_>> = correcoes
+        .iter()
+        .map(|c| sim::Identificacao {
+            aluno: &c.aluno,
+            arquivo: &c.arquivo,
+        })
+        .collect();
+    (
+        pares.len(),
+        sim::csv(&pares, &quem, anterior),
+        sim::relatorio(&pares, &quem, &codigos, limiar),
+    )
+}
+
 /// Arquivos de resposta de uma pasta (`.gandr` e dialetos), em ordem alfabética.
 pub fn respostas_da_pasta(pasta: &Path) -> Result<Vec<PathBuf>, String> {
     let ler = std::fs::read_dir(pasta).map_err(|e| {
