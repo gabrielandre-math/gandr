@@ -202,6 +202,8 @@ pub struct Proto {
     pub aridade: u16,
     /// Parâmetros iniciais sem valor padrão.
     pub obrigatorios: u16,
+    /// O último parâmetro recebe num vetor os argumentos que sobram (`...nome`).
+    pub variadico: bool,
     pub nlocais: u16,
     pub codigo: Vec<Op>,
     pub spans: Vec<Span>,

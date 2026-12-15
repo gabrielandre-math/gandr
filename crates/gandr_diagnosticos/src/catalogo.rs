@@ -71,6 +71,9 @@ catalogo! {
     "E1010", "declaração de classe mal formada",
     "A declaração de classe tem uma combinação que o Gandr não aceita: herdar de duas classes, marcar como abstrata algo que não é classe, ou repetir um modificador.\n\nO Gandr tem herança simples: uma classe herda de uma só classe mãe. Para reunir comportamentos de várias fontes, use interfaces.\n\nErrado:\n    classe Pato herda Ave herda Nadador { }\n\nCerto:\n    interface Nadador { nadar() }\n    classe Pato herda Ave implementa Nadador { nadar() { escreva(\"nadando\") } }";
 
+    "E1021", "parâmetro variádico mal declarado",
+    "Um parâmetro variádico (`...nome`) recebe num vetor todos os argumentos que sobram depois dos outros parâmetros. Por isso ele fica sempre por último e não tem valor padrão: sem argumentos a mais, ele já recebe um vetor vazio.\n\nErrado:\n    função juntar(...partes: texto[], separador: texto) { }\n    função somar(...ns: inteiro[] = []) { }\n\nCerto:\n    função juntar(separador: texto, ...partes: texto[]) { }\n    função somar(...ns: inteiro[]) { }";
+
     "E1501", "caractere inesperado no dialeto",
     "O tradutor de dialetos (VisuAlg, Portugol Studio ou Delégua) encontrou um caractere que não faz parte da linguagem do arquivo. A posição indicada é a do arquivo original.\n\nErrado (VisuAlg):\n    x <- 10 $\n\nCerto:\n    x <- 10";
 
@@ -214,6 +217,9 @@ catalogo! {
 
     "E2060", "valor que não pode ser fatiado",
     "A fatia `v[i:j:k]` pega um pedaço de um vetor, de um texto ou de uma tupla: começa na posição `i`, para antes da posição `j` e anda de `k` em `k`. Qualquer um dos três pode ficar de fora (`v[:j]`, `v[i:]`, `v[::-1]`), e posições negativas contam a partir do fim (`v[-2:]` são os dois últimos). Outros valores, como números e dicionários, não têm posições para fatiar.\n\nErrado:\n    var n = 12345\n    escreva(n[0:2])\n\nCerto:\n    var n = 12345\n    escreva(texto(n)[0:2])   // \"12\"";
+
+    "E2067", "parâmetro variádico que não é vetor",
+    "Os argumentos que sobram chegam ao parâmetro variádico juntos num vetor, então o tipo dele é sempre um vetor: `...valores: real[]` recebe cada argumento como real e, dentro da função, `valores` é um real[]. Sem tipo, cada argumento pode ser de qualquer tipo.\n\nErrado:\n    função média(...valores: real): real { }\n\nCerto:\n    função média(...valores: real[]): real {\n        se valores.tamanho() == 0 { retorna 0.0 }\n        retorna valores.somar() / valores.tamanho()\n    }\n    escreva(média(7.5, 8.0, 9.5))";
 
     "E2068", "`??=` em valor que não é opcional",
     "`x ??= v` guarda `v` em `x` só quando `x` é nulo; é o mesmo que `se x == nulo { x = v }`. Por isso o lado esquerdo precisa ser opcional (`T?`): um valor que não é opcional nunca é nulo e a atribuição nunca aconteceria.\n\nErrado:\n    var total = 10\n    total ??= 5\n\nCerto:\n    var total: inteiro? = nulo\n    total ??= 5      // total agora é 5\n    total ??= 8      // continua 5";

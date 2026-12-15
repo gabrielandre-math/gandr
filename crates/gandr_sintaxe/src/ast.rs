@@ -184,6 +184,8 @@ pub struct Param {
     pub decl: Decl,
     pub tipo: Option<TipoAst>,
     pub padrao: Option<Expr>,
+    /// `...valores: real[]`: recebe os argumentos que sobram num vetor (só o último).
+    pub variadico: bool,
 }
 
 #[derive(Debug, Clone)]

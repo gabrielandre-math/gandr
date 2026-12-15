@@ -1,0 +1,27 @@
+erro[E2067]: o parâmetro variádico `valores` precisa ser um vetor, mas é real
+ --> variadico_tipo.gandr:2:17
+  |
+2 | função média(...valores: real): real {
+  |                 ^^^^^^^ declarado como real
+  |
+  = explicação: os argumentos que sobram chegam juntos num vetor
+  = sugestão: escreva `...valores: real[]`
+  = saiba mais: gandr explicar E2067
+
+erro[E2002]: o parâmetro `ns` de `contar` espera inteiro, mas recebeu texto
+ --> variadico_tipo.gandr:8:19
+  |
+8 | escreva(contar(1, "dois"))
+  |                   ^^^^^^ isto é texto
+  |
+  = sugestão: para converter texto em número use inteiro(valor)
+  = saiba mais: gandr explicar E2002
+
+erro[E2007]: `ns` recebe vários valores e não pode ser passado pelo nome
+ --> variadico_tipo.gandr:9:16
+  |
+9 | escreva(contar(ns: 1))
+  |                ^^ aqui
+  |
+  = saiba mais: gandr explicar E2007
+
