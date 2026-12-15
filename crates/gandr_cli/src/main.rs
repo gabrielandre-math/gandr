@@ -58,6 +58,11 @@ Uso:
         --saida <arquivo>            grava o resultado num arquivo
         --cobertura                  cobertura por linha (e cobertura.lcov)
         --lcov <arquivo>             grava a cobertura LCOV neste arquivo
+  gandr novo projeto <pasta>         cria um projeto (pacote.toml, programa, módulo e teste)
+  gandr novo turma <pasta>           cria a pasta de uma turma: pacote.toml com o nível
+                                     padrão e níveis próprios (recursos permitidos e
+                                     proibidos, como proibir `ordenar`), exemplos e
+                                     um exercício para o corretor
   gandr exercicio novo <pasta>       cria um exercício de exemplo
   gandr exercicio empacotar <exercicio.toml>  gera o JSON do exercício (sem os
                                      testes ocultos) para o editor web
@@ -174,7 +179,7 @@ struct OpcoesExecutar {
     entrada: Option<String>,
     passos: Option<u64>,
     passo_a_passo: bool,
-    nivel: Option<gandr_sintaxe::ast::Nivel>,
+    nivel: Option<String>,
     medir: bool,
     semente: Option<u64>,
     argumentos: Vec<String>,
@@ -220,14 +225,7 @@ fn ler_opcoes_executar(args: &[String]) -> Result<OpcoesExecutar, String> {
                         format!("--semente precisa de um número inteiro, não {v:?}")
                     })?);
             }
-            "--nível" | "--nivel" if pode_opcao => {
-                let v = valor("--nível")?;
-                o.nivel = Some(gandr_sintaxe::ast::Nivel::de_nome(&v).ok_or_else(|| {
-                    format!(
-                        "nível desconhecido {v:?}; use algoritmos1, algoritmos2, poo, estruturas ou completo"
-                    )
-                })?);
-            }
+            "--nível" | "--nivel" if pode_opcao => o.nivel = Some(valor("--nível")?),
             "-c" if o.origem.is_none() => o.origem = Some(Origem::Codigo(valor("-c")?)),
             "-" if o.origem.is_none() => o.origem = Some(Origem::EntradaPadrao),
             _ if o.origem.is_none() => {
@@ -285,7 +283,32 @@ fn cmd_executar(args: &[String]) -> ExitCode {
         Ok(t) => t,
         Err(c) => return c,
     };
-    let opcoes = gandr_cli::OpcoesProjeto { nivel: o.nivel };
+    let mut opcoes = match gandr_cli::OpcoesProjeto::do_caminho(Path::new(&nome), &ler_do_disco) {
+        Ok(op) => op,
+        Err(d) => {
+            mostrar_projeto(&[d], &[]);
+            return ExitCode::from(1);
+        }
+    };
+    if let Some(n) = &o.nivel {
+        if gandr_cli::pacote::resolver_nivel(n, opcoes.pacote.as_ref()).is_none() {
+            let proprios: Vec<String> = opcoes
+                .pacote
+                .iter()
+                .flat_map(|p| p.niveis.iter().map(|n| n.nome.clone()))
+                .collect();
+            let extra = if proprios.is_empty() {
+                String::new()
+            } else {
+                format!(", ou um da turma: {}", proprios.join(", "))
+            };
+            eprintln!(
+                "erro: nível desconhecido {n:?}; use algoritmos1, algoritmos2, poo, estruturas ou completo{extra}"
+            );
+            return ExitCode::from(64);
+        }
+    }
+    opcoes.nivel = o.nivel.clone();
     let p = match gandr_cli::compilar_projeto_com(
         Path::new(&nome),
         &nome,
@@ -458,6 +481,7 @@ fn main() -> ExitCode {
         Some("corrigir") => comandos::cmd_corrigir(&args[1..]),
         Some("lsp") => comandos::lsp::cmd_lsp(&args[1..]),
         Some("dap") => comandos::dap::cmd_dap(&args[1..]),
+        Some("novo") => comandos::novo::cmd_novo(&args[1..]),
         Some("depurar") => comandos::depurar::cmd_depurar(&args[1..]),
         Some("--versão") | Some("--versao") | Some("-V") => {
             println!("gandr {}", env!("CARGO_PKG_VERSION"));

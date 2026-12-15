@@ -21,6 +21,7 @@ pub mod depurar;
 pub mod exercicio;
 pub mod json;
 pub mod lsp;
+pub mod pacote;
 pub mod rastreio;
 pub mod testes;
 pub mod toml;
@@ -194,6 +195,8 @@ pub struct Modulo {
     arvore: Arvore,
     /// Como cada `importar` deste arquivo foi resolvido: texto do import -> chave.
     resolucao: HashMap<String, String>,
+    /// Nível próprio da turma que vale para este arquivo.
+    pub nivel_proprio: Option<pacote::NivelProprio>,
 }
 
 /// Programa de um ou mais arquivos, pronto para rodar (dependências primeiro).
@@ -243,8 +246,27 @@ fn normalizar(p: &Path) -> PathBuf {
 #[derive(Debug, Clone, Default)]
 pub struct OpcoesProjeto {
     /// Nível imposto a todos os arquivos (`gandr --nível`), mesmo aos que
-    /// declaram outro com `#nível`.
-    pub nivel: Option<gandr_sintaxe::ast::Nivel>,
+    /// declaram outro com `#nível`: um nível da linguagem ou um dos níveis
+    /// próprios do pacote.
+    pub nivel: Option<String>,
+    /// O `pacote.toml` da turma ou do projeto (níveis próprios e nível padrão).
+    pub pacote: Option<pacote::Pacote>,
+}
+
+impl OpcoesProjeto {
+    /// Opções com o `pacote.toml` mais próximo de `caminho`.
+    pub fn do_caminho(
+        caminho: &Path,
+        ler: &dyn Fn(&Path) -> Option<String>,
+    ) -> Result<OpcoesProjeto, Diagnostico> {
+        match pacote::achar(caminho, ler) {
+            Ok(p) => Ok(OpcoesProjeto {
+                nivel: None,
+                pacote: p,
+            }),
+            Err((arq, m)) => Err(pacote::diagnostico_invalido(&arq, &m)),
+        }
+    }
 }
 
 struct Carregador<'a> {
@@ -266,9 +288,21 @@ impl Carregador<'_> {
         let chave = caminho.to_string_lossy().to_string();
         let base = self.proxima_base;
         self.proxima_base += texto.len() as u32 + 1;
-        let mut r = gandr_sintaxe::analisar_modulo(&texto, self.proximo_id, base);
-        if let Some(n) = self.opcoes.nivel {
-            r.programa.nivel = Some((n, Span::default()));
+        let (texto_analise, nivel) = pacote::preparar(
+            &texto,
+            self.opcoes.nivel.as_deref(),
+            self.opcoes.pacote.as_ref(),
+        );
+        let mut r = gandr_sintaxe::analisar_modulo(&texto_analise, self.proximo_id, base);
+        drop(texto_analise);
+        let mut nivel_proprio = None;
+        match nivel {
+            pacote::NivelEfetivo::DoArquivo => {}
+            pacote::NivelEfetivo::Linguagem(n) => r.programa.nivel = Some((n, Span::default())),
+            pacote::NivelEfetivo::Proprio(n) => {
+                r.programa.nivel = Some((n.base, Span::default()));
+                nivel_proprio = Some(n);
+            }
         }
         self.proximo_id = r.proximo_id;
         self.diags.extend(r.diagnosticos);
@@ -340,6 +374,7 @@ impl Carregador<'_> {
             chave,
             arvore: r.programa,
             resolucao,
+            nivel_proprio,
         });
     }
 
@@ -357,10 +392,11 @@ pub fn compilar_projeto(
     texto: &str,
     ler: &dyn Fn(&Path) -> Option<String>,
 ) -> Result<Projeto, (Vec<Modulo>, Vec<Diagnostico>)> {
-    compilar_projeto_com(caminho, nome, texto, ler, &OpcoesProjeto::default())
+    let opcoes = OpcoesProjeto::do_caminho(caminho, ler).map_err(|d| (Vec::new(), vec![d]))?;
+    compilar_projeto_com(caminho, nome, texto, ler, &opcoes)
 }
 
-/// Como [`compilar_projeto`], com opções (nível imposto).
+/// Como [`compilar_projeto`], com opções dadas (nível imposto, pacote).
 pub fn compilar_projeto_com(
     caminho: &Path,
     nome: &str,
@@ -406,6 +442,7 @@ pub fn compilar_projeto_com(
         diags.extend(a.diagnosticos.iter().cloned());
         analises.push(a);
     }
+    pacote::aplicar_niveis_proprios(&modulos, &mut diags);
     ordenar(&mut diags);
     diags.dedup_by(|a, b| {
         a.codigo == b.codigo && a.mensagem == b.mensagem && a.span_principal() == b.span_principal()
