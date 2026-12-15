@@ -1,4 +1,4 @@
-função somar(a: inteiro, b: inteiro = 0): inteiro {
+substituir função somar(a: inteiro, b: inteiro = 0): inteiro {
     retorna a + b
 }
 escreva(somar(5))

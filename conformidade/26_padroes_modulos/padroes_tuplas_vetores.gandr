@@ -1,13 +1,13 @@
 // padrões de tupla e de vetor, com `...resto`
-função somar(v: vetor<inteiro>): inteiro {
+função total(v: vetor<inteiro>): inteiro {
     escolha v {
         caso []:
             retorna 0
         caso [x, ...resto]:
-            retorna x + somar(resto)
+            retorna x + total(resto)
     }
 }
-escreva(somar([1, 2, 3, 4]))
+escreva(total([1, 2, 3, 4]))
 
 função pontas(v: vetor<inteiro>): texto {
     escolha v {

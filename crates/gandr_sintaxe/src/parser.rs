@@ -272,6 +272,7 @@ impl<'a> Parser<'a> {
         self.pular_nls();
         let mut nivel = None;
         let mut instrucoes = Vec::new();
+        let mut substituidos = Vec::new();
         while self.tokens[self.pos].tk == Tk::Cerquilha {
             if let Some(n) = self.diretiva() {
                 nivel = Some(n);
@@ -288,6 +289,11 @@ impl<'a> Parser<'a> {
                 self.pular_nls();
                 continue;
             }
+            if let Some(id) = self.substituir(&mut instrucoes) {
+                substituidos.extend(id);
+                self.pular_nls();
+                continue;
+            }
             let i = self.declaracao();
             instrucoes.push(i);
             self.pular_nls();
@@ -297,6 +303,7 @@ impl<'a> Parser<'a> {
             instrucoes,
             documentacao: Vec::new(),
             dicas: ConfigDicas::default(),
+            substituidos,
         }
     }
 

@@ -17,6 +17,7 @@ mod modulos;
 mod padroes;
 mod poo;
 mod poo_expr;
+mod redefinicoes;
 pub use padroes::{chave_padrao, padrao_de_caso, InfoPadrao};
 pub use poo::{
     ClasseCompilada, InfoCampo, InfoClasse, InfoExtensao, InfoGenerico, InfoMetodo, InfoVariante,
@@ -477,6 +478,7 @@ pub fn verificar(programa: &Programa, ctx: &mut Contexto) -> Analise {
     }
     let modo_repl = v.ctx.modo_repl;
     let mut a = v.a;
+    a.diagnosticos.extend(redefinicoes::redefinicoes(programa));
     // Dicas pedagógicas: só em programas sem erros, e nunca no REPL.
     let sem_erros = !a
         .diagnosticos
@@ -815,7 +817,8 @@ impl<'c> Verificador<'c> {
                         Some(self.locais[*i].span)
                     }
                     _ => None,
-                });
+                })
+                .or_else(|| self.global_escondida(&d.nome));
             if let Some(s) = esconde {
                 let dd = Diagnostico::aviso(
                     "W0102",
