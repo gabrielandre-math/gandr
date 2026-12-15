@@ -34,9 +34,8 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             }
             let texto = d.em_texto();
             let svg = || d.em_svg();
-            if !vm.ambiente.figura("svg", &svg, &texto) {
-                vm.escrever(&texto);
-            }
+            vm.ambiente.figura("svg", &svg, &texto);
+            vm.escrever(&texto);
             if let Some(mut obs) = vm.observador.take() {
                 obs.desenho(vm, &d);
                 vm.observador = Some(obs);

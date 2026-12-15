@@ -5,7 +5,9 @@
 // quadros da pilha com as variáveis, as globais e o montão com as caixas
 // (vetores como fila de células, dicionários, objetos com campos), com setas
 // das referências até as caixas. O que mudou desde o passo anterior fica
-// destacado. Adaptado do painel de memória da extensão do VS Code.
+// destacado. As estruturas marcadas com @visualizar (passo.desenhos) aparecem
+// desenhadas antes do montão (ver desenhos.js). Adaptado do painel de
+// memória da extensão do VS Code.
 
 (function (raiz) {
   'use strict';
@@ -255,6 +257,37 @@
       if (c) c.classList.toggle('realce', ligado);
     }
 
+    // ----- estruturas desenhadas (@visualizar) ---------------------------------------------
+
+    /**
+     * As estruturas marcadas com @visualizar do passo, desenhadas pelo Gandr
+     * (desenhos.js monta o SVG da cena). A que mudou desde o passo anterior
+     * fica destacada.
+     */
+    function desenharEstruturas(p, ant) {
+      const desenhos = Array.isArray(p.desenhos) ? p.desenhos : [];
+      if (!desenhos.length || typeof GandrDesenhos === 'undefined') return;
+      const antes = new Map((ant && Array.isArray(ant.desenhos) ? ant.desenhos : []).map((d) => [d.id, d.texto]));
+      el.montao.appendChild(criar('h3', '', 'Estruturas'));
+      for (const d of desenhos) {
+        const fig = criar('figure', 'estrutura');
+        if (ant && antes.get(d.id) !== d.texto) fig.classList.add(antes.has(d.id) ? 'mudou' : 'nova');
+        fig.appendChild(criar('figcaption', 'cabecalho', d.titulo || d.forma || 'estrutura'));
+        const imagem = criar('div', 'estrutura-imagem');
+        imagem.innerHTML = GandrDesenhos.cenaParaSvg(d.cena || {}, `${d.titulo}: ${d.texto || ''}`);
+        fig.appendChild(imagem);
+        const texto = criar('pre', 'estrutura-texto', d.texto || '');
+        texto.hidden = true;
+        fig.appendChild(texto);
+        fig.title = 'Clique para ver em texto';
+        fig.addEventListener('click', () => {
+          texto.hidden = !texto.hidden;
+          imagem.hidden = !texto.hidden;
+        });
+        el.montao.appendChild(fig);
+      }
+    }
+
     // ----- passo atual ---------------------------------------------------------------------
 
     function desenhar() {
@@ -277,6 +310,7 @@
         el.pilha.appendChild(quadro(titulo, q.linha, q.variaveis || [], montao, classe, `${i}:${q.funcao}`, mapaAntes));
       });
 
+      desenharEstruturas(p, ant);
       el.montao.appendChild(criar('h3', '', 'Montão'));
       const ids = Object.keys(montao).sort((a, b) => Number(a) - Number(b));
       if (!ids.length) el.montao.appendChild(criar('div', 'sem-variaveis', 'nenhum objeto ainda'));

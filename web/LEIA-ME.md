@@ -24,6 +24,9 @@ O que o editor faz:
 - passo a passo com painel de memória: linha do tempo, voltar e avançar (setas do
   teclado), pilha de chamadas, variáveis globais, objetos, vetores e dicionários
   com setas para as referências e destaque do que mudou em cada passo;
+- desenha as estruturas de dados: `desenhar(valor)` vira uma figura na Saída e
+  as classes com `@visualizar` aparecem desenhadas no painel Memória a cada
+  passo (veja Desenhos das estruturas);
 - formata o código, desenha o diagrama de classes, o fluxograma de uma função
   e a árvore de chamadas (recursão) de uma execução;
 - abre arquivos `.gandr` no projeto, baixa o arquivo aberto e traduz arquivos
@@ -151,6 +154,42 @@ o valor devolvido, ótima para ver a recursão de Fibonacci ou do merge sort. A
 roda o arquivo principal do projeto no trabalhador de execução (o botão Parar
 funciona), lendo só o campo de entrada. Até 400 chamadas são desenhadas; as
 outras são contadas na nota acima do desenho.
+
+## Desenhos das estruturas
+
+As classes marcadas com `@visualizar(como: "...")` (pilha, fila, lista,
+árvore, heap, tabela hash, grafo e as outras formas da especificação, seção
+12.2) e os vetores, matrizes e dicionários passados a `desenhar` são
+desenhados pelo próprio Gandr (`gandr_vm::desenho`); o JavaScript só põe o
+desenho na página (`desenhos.js`).
+
+**Figura na saída.** A Saída aceita um tipo de saída genérico, a *figura*:
+um trecho da saída que também existe como imagem. O texto continua na saída
+(para copiar, para leitores de tela e para os testes de exercício, que
+comparam só o texto), e a página mostra a imagem no lugar dele. Hoje só
+`desenhar` produz figuras, mas qualquer saída gráfica nova (um gráfico, por
+exemplo) pode usar o mesmo formato:
+
+- `executar` e `executarProjeto` devolvem `figuras: [{inicio, fim, formato,
+  conteudo}]`, com `inicio` e `fim` em unidades UTF-16 de `saida` (os índices
+  de texto do JavaScript): o trecho `saida.slice(inicio, fim)` é a figura em
+  texto;
+- `executarInterativo` põe a figura na transcrição: `{tipo: "figura", texto,
+  formato, conteudo}` entre os trechos de saída e entrada.
+
+`formato` diz como ler `conteudo`; só `"svg"` (um documento SVG) é desenhado,
+e um formato desconhecido aparece como o texto. No Rust, quem produz a figura
+chama `Ambiente::figura(tipo, conteudo, texto)` antes de escrever o texto;
+`Captura` guarda as figuras quando o campo `figuras` existe.
+
+**Painel Memória.** Cada passo do rastro pode trazer `desenhos`: `[{id,
+titulo, forma, texto, cena}]`, com a `cena` já disposta em pixels (`largura`,
+`altura`, `pecas` de tipo `caixa`, `circulo`, `linha` ou `texto`, e
+`legenda`). O painel mostra as estruturas acima do montão, em cores do tema,
+destaca a que mudou desde o passo anterior e troca para o desenho em texto
+com um clique. Os destaques de `destacar` aparecem no rastro; os do método
+`destaques()` só nos desenhos de `desenhar` e de `memória()`, porque o rastro
+não roda código do aluno.
 
 ## Exemplos
 

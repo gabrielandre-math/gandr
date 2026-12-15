@@ -82,11 +82,14 @@ fn pedir(novo: &str) -> Resposta {
     })
 }
 
-/// Um pedaço da transcrição: o que o programa escreveu ou o que o aluno respondeu.
+/// Um pedaço da transcrição: o que o programa escreveu ou o que o aluno
+/// respondeu, ou uma figura (o desenho de `desenhar`, com o texto dela).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Trecho {
     pub entrada: bool,
     pub texto: String,
+    /// `Some((formato, conteudo))` numa figura.
+    pub figura: Option<(String, String)>,
 }
 
 #[derive(Default)]
@@ -101,15 +104,21 @@ struct Estado {
     perguntar: bool,
     /// Faltou resposta (reexecução): tamanho da saída e dos trechos no pedido.
     faltou: Option<(usize, usize, usize)>,
+    /// Texto de uma figura que vai ser escrito em seguida (já está no trecho
+    /// da figura, então não entra de novo na transcrição).
+    figura_pendente: Option<String>,
 }
 
 impl Estado {
     fn acrescentar(&mut self, entrada: bool, texto: &str) {
         match self.trechos.last_mut() {
-            Some(t) if t.entrada == entrada && !entrada => t.texto.push_str(texto),
+            Some(t) if t.entrada == entrada && !entrada && t.figura.is_none() => {
+                t.texto.push_str(texto)
+            }
             _ => self.trechos.push(Trecho {
                 entrada,
                 texto: texto.to_string(),
+                figura: None,
             }),
         }
     }
@@ -122,7 +131,21 @@ impl Ambiente for AmbienteWeb {
     fn escrever(&mut self, texto: &str) {
         let mut e = self.0.borrow_mut();
         e.saida.push_str(texto);
-        e.acrescentar(false, texto);
+        if e.figura_pendente.as_deref() == Some(texto) {
+            e.figura_pendente = None;
+        } else {
+            e.acrescentar(false, texto);
+        }
+    }
+
+    fn figura(&mut self, tipo: &str, conteudo: &dyn Fn() -> String, texto: &str) {
+        let mut e = self.0.borrow_mut();
+        e.trechos.push(Trecho {
+            entrada: false,
+            texto: texto.to_string(),
+            figura: Some((tipo.to_string(), conteudo())),
+        });
+        e.figura_pendente = Some(texto.to_string());
     }
 
     fn ler_linha(&mut self) -> Option<String> {
@@ -169,10 +192,15 @@ impl Ambiente for AmbienteWeb {
 fn trechos_json(ts: &[Trecho]) -> Json {
     Json::Lista(
         ts.iter()
-            .map(|t| {
-                Json::objeto()
-                    .com("tipo", if t.entrada { "entrada" } else { "saida" })
+            .map(|t| match &t.figura {
+                Some((formato, conteudo)) => Json::objeto()
+                    .com("tipo", "figura")
                     .com("texto", t.texto.as_str())
+                    .com("formato", formato.as_str())
+                    .com("conteudo", conteudo.as_str()),
+                None => Json::objeto()
+                    .com("tipo", if t.entrada { "entrada" } else { "saida" })
+                    .com("texto", t.texto.as_str()),
             })
             .collect(),
     )
@@ -184,7 +212,8 @@ fn trechos_json(ts: &[Trecho]) -> Json {
 /// diz se a página quer ser chamada quando as duas acabarem.
 ///
 /// Resposta: os campos de [`crate::executar_projeto`] mais `trechos`
-/// (`[{tipo: "saida"|"entrada", texto}]`), `respostas_usadas` e
+/// (`[{tipo: "saida"|"entrada", texto}]`, e `{tipo: "figura", texto,
+/// formato, conteudo}` para cada figura, como o desenho de `desenhar`), `respostas_usadas` e
 /// `falta_entrada` (o programa parou esperando uma resposta, no modo de
 /// reexecução; aí `saida` e `trechos` vão até o pedido e não há erro).
 pub fn executar_interativo(

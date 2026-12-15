@@ -128,13 +128,12 @@ pub trait Ambiente {
     fn interativo(&self) -> bool {
         false
     }
-    /// Uma figura para a saída (`desenhar` no editor web): `tipo` é o formato
-    /// (`"svg"`), `conteudo` monta a figura (só chamado se ela for aceita) e
-    /// `texto` é a mesma coisa em texto. Devolve `false` quando a saída só
-    /// aceita texto (o terminal): quem chamou escreve o texto no lugar.
-    fn figura(&mut self, _tipo: &str, _conteudo: &dyn Fn() -> String, _texto: &str) -> bool {
-        false
-    }
+    /// Avisa que o `texto` que vai ser escrito em seguida (o desenho de
+    /// `desenhar`) também existe como figura: `tipo` é o formato (`"svg"`) e
+    /// `conteudo` monta a figura, só se a saída souber mostrá-la. O texto é
+    /// escrito de qualquer jeito, então a saída em texto não muda; o editor
+    /// web troca esse trecho da saída pela figura.
+    fn figura(&mut self, _tipo: &str, _conteudo: &dyn Fn() -> String, _texto: &str) {}
     /// Espera `ms` milissegundos (`tempo.dormir`).
     fn dormir(&mut self, ms: u64) {
         relogio::dormir(ms);
@@ -283,20 +282,20 @@ impl Drop for Terminal {
 pub struct Captura {
     pub saida: Rc<RefCell<String>>,
     pub entrada: std::collections::VecDeque<String>,
-    /// Com `Some`, as figuras (`desenhar`) são guardadas aqui em vez de
-    /// escritas como texto (o editor web as mostra na saída).
+    /// Com `Some`, as figuras (`desenhar`) são guardadas aqui, além do texto
+    /// escrito na saída (o editor web as mostra no lugar desse texto).
     pub figuras: Option<Rc<RefCell<Vec<Figura>>>>,
 }
 
-/// Uma figura da saída, no ponto `posicao` (bytes da saída escritos antes dela).
+/// Uma figura da saída: ocupa os bytes `posicao..posicao + tamanho` da
+/// saída em texto, que trazem a mesma figura em texto.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Figura {
     pub posicao: usize,
+    pub tamanho: usize,
     /// Formato do conteúdo: `"svg"`.
     pub tipo: String,
     pub conteudo: String,
-    /// A mesma figura em texto (para leitores de tela e para copiar).
-    pub texto: String,
 }
 
 impl Captura {
@@ -323,17 +322,15 @@ impl Ambiente for Captura {
         self.entrada.pop_front()
     }
 
-    fn figura(&mut self, tipo: &str, conteudo: &dyn Fn() -> String, texto: &str) -> bool {
-        let Some(figuras) = &self.figuras else {
-            return false;
-        };
-        figuras.borrow_mut().push(Figura {
-            posicao: self.saida.borrow().len(),
-            tipo: tipo.to_string(),
-            conteudo: conteudo(),
-            texto: texto.to_string(),
-        });
-        true
+    fn figura(&mut self, tipo: &str, conteudo: &dyn Fn() -> String, texto: &str) {
+        if let Some(figuras) = &self.figuras {
+            figuras.borrow_mut().push(Figura {
+                posicao: self.saida.borrow().len(),
+                tamanho: texto.len(),
+                tipo: tipo.to_string(),
+                conteudo: conteudo(),
+            });
+        }
     }
 }
 
