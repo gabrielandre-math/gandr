@@ -24,3 +24,29 @@ impl Parser<'_> {
         );
     }
 }
+
+impl Parser<'_> {
+    /// `substituir var tamanho = ...` ou `substituir função tamanho(...)` no
+    /// topo do arquivo: a declaração redefine de propósito uma função da
+    /// biblioteca. Devolve o id do nome declarado (dentro de `Some` quando
+    /// havia `substituir`).
+    pub(super) fn substituir(&mut self, instrucoes: &mut Vec<Instr>) -> Option<Option<Id>> {
+        let eh = self.eh_palavra("substituir")
+            && matches!(self.olhar_adiante(1), Tk::Var | Tk::Const | Tk::Funcao);
+        if !eh {
+            return None;
+        }
+        self.avancar();
+        let i = self.declaracao();
+        let id = match &i.tipo {
+            InstrK::Var {
+                alvo: Alvo::Nome(d),
+                ..
+            } => Some(d.id),
+            InstrK::Funcao(f) => f.nome.as_ref().map(|d| d.id),
+            _ => None,
+        };
+        instrucoes.push(i);
+        Some(id)
+    }
+}

@@ -159,6 +159,7 @@ var {nome, idade} = pessoa  // desestruturação de registro ou objeto, cada nom
 - Usar variável antes de atribuir é erro de compilação (análise de atribuição definida).
 - Sombreamento em bloco interno gera aviso didático W0102.
 - Funções globais da biblioteca não podem ser redefinidas sem `substituir` explícito (na Delégua `var tamanho = 3` apaga a função sem aviso).
+- *Estado:* usar variável antes de atribuir é E2063 para tipos sem valor padrão (ver 3.2); os tipos com padrão ficam com a dica D0002. W0102 vale para blocos de funções e também para blocos do topo do arquivo que escondem uma variável global. Declarar no topo uma variável ou função não exportada com o nome de uma função global da biblioteca dá E2064; `substituir var tamanho = 3` ou `substituir função somar(...)` faz a troca de propósito, e `substituir` sem função da biblioteca com aquele nome dá o aviso W0111.
 - Constantes são imutáveis em profundidade para tipos de valor; para objetos, `const` fixa a referência e a mensagem explica a diferença (tópico de POO).
 
 ## 5. Estruturas de controle

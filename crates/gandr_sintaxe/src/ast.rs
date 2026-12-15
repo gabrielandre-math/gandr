@@ -65,6 +65,9 @@ pub struct Programa {
     pub documentacao: Vec<Documentacao>,
     /// Dicas pedagógicas ligadas ou desligadas por `#dicas` no topo do arquivo.
     pub dicas: ConfigDicas,
+    /// Declarações do topo escritas com `substituir` (redefinem uma função
+    /// da biblioteca), pelo id do nome declarado.
+    pub substituidos: Vec<Id>,
 }
 
 /// Um comentário de documentação. Vale para a declaração que começa entre

@@ -89,7 +89,7 @@ var donald = novo Pato("Donald")
 lago.abrigar(pingu)
 lago.abrigar(donald)
 
-var todos: Animal[] = [novo Leão("Mufasa"), pingu, donald]
+substituir var todos: Animal[] = [novo Leão("Mufasa"), pingu, donald]
 para a em todos {
     var linha = "${a} faz ${a.som()}"
     se a é Nadador { linha += ", ${a.nadar()}" }

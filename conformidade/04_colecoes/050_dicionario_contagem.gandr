@@ -1,4 +1,4 @@
-var texto = "o rato roeu a roupa do rei de roma"
+substituir var texto = "o rato roeu a roupa do rei de roma"
 var contagem: dicionário<caractere, inteiro> = {:}
 para cada c em texto {
     se c != ` ` {

@@ -221,6 +221,9 @@ catalogo! {
     "E2063", "variável usada antes de receber valor",
     "A variável foi declarada sem valor e o seu tipo não tem valor padrão (objetos de classes, registros e enumerações, funções e conjuntos). Num dos caminhos até o uso ela ainda não recebeu nada, então valeria nulo e o programa pararia ali. A verificação segue os caminhos do programa: um `se` sem `senão`, um laço que pode não rodar e um `tente` que pode falhar antes da atribuição não contam como atribuição certa.\n\nErrado:\n    var p: Ponto\n    se lido { p = novo Ponto() }\n    escreva(p.x)\n\nCerto:\n    var p: Ponto\n    se lido { p = novo Ponto() } senão { p = novo Ponto(0, 0) }\n    escreva(p.x)\n\nTipos com valor padrão (inteiro, real, texto, lógico, caractere, vetores, dicionários) recebem só a dica D0002.";
 
+    "E2064", "redefinição de função da biblioteca",
+    "A declaração no topo do arquivo usa o nome de uma função global da biblioteca (`tamanho`, `somar`, `texto`, `raiz`...). Depois dela, o nome passaria a ser a sua variável ou função em todo o arquivo, e a da biblioteca sumiria sem aviso. Se a troca é de propósito, escreva `substituir` na frente da declaração.\n\nErrado:\n    var tamanho = 3\n    escreva(tamanho([1, 2]))   // tamanho já não é a função\n\nCerto:\n    var largura = 3\n\nOu, de propósito:\n    substituir função somar(n: inteiro): inteiro { ... }";
+
     "E2101", "nome não definido",
     "O nome não foi declarado antes de ser usado, ou foi declarado num bloco que já fechou. Confira a grafia: o Gandr diferencia `media` de `média` e sugere o nome mais parecido.";
 
@@ -306,7 +309,7 @@ catalogo! {
     "A variável recebe valor mas nunca é lida. Pode ser um resto de código ou um erro de digitação em outro lugar. Se for proposital, comece o nome com _.";
 
     "W0102", "nome esconde outro",
-    "Uma variável num bloco interno tem o mesmo nome de outra de fora. Dentro do bloco, o nome se refere só à de dentro, o que costuma confundir.";
+    "Uma variável num bloco interno tem o mesmo nome de outra de fora (da mesma função ou, no topo do arquivo, de uma variável global). Dentro do bloco, o nome se refere só à de dentro, o que costuma confundir.";
 
     "W0103", "o laço não executa nenhuma vez",
     "No `para i de A até B`, o passo padrão é 1. Se A é maior que B, o laço não executa. Para contar para baixo, escreva o passo:\n\n    para i de 10 até 1 passo -1 { escreva(i) }";
@@ -325,6 +328,9 @@ catalogo! {
 
     "W0110", "padrão que sempre casa",
     "`se var` e `enquanto var` servem para valores que podem não casar com o padrão: opcionais (`T?`), que podem ser nulos, e padrões que testam variantes, tamanhos ou valores. Quando o padrão casa com qualquer valor, o `senão` nunca executa e o `enquanto var` nunca para.\n\nErrado:\n    var n = 3\n    se var x = n { escreva(x) }\n\nCerto:\n    var nome: texto? = procurar(\"ana\")\n    se var x = nome { escreva(x) } senão { escreva(\"não achei\") }";
+
+    "W0111", "`substituir` sem nada a substituir",
+    "`substituir` na frente de uma declaração diz que ela redefine de propósito uma função global da biblioteca. Não há função da biblioteca com esse nome, então o `substituir` não faz nada e pode ser tirado.";
 
     "W0150", "divisão da Delégua",
     "Na Delégua, `/` divide e dá um número que pode não ter casas decimais (10 / 2 escreve 5). No Gandr, `/` sempre dá um real (10 / 2 é 5.0), e `\\` é a divisão inteira.\n\nDelégua:\n    escreva(10 / 2)\n\nGandr:\n    escreva(10 \\ 2)";
