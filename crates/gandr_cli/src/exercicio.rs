@@ -15,6 +15,8 @@
 //! testes_gandr = "testes_resposta.gandr"   # opcional
 //! modo_prova = false                    # opcional: nível travado e registro em prova.log
 //! modulos_permitidos = ["matemática"]   # opcional: só estes módulos podem ser importados
+//! pacotes_permitidos = ["cores"]        # opcional: pacotes do pacote.toml do exercício que a
+//!                                       # resposta pode importar (sem a lista, nenhum)
 //! peso_testes_gandr = 1                 # opcional: peso de cada teste do arquivo acima
 //!
 //! [[criterio]]                         # opcional: rubrica (a nota vem dos critérios)
@@ -91,6 +93,9 @@ pub struct Exercicio {
     /// Módulos que a resposta pode importar (`None`: os da biblioteca padrão,
     /// menos os recusados pelo corretor).
     pub modulos_permitidos: Option<Vec<String>>,
+    /// Pacotes (declarados no `pacote.toml` da pasta do exercício) que a
+    /// resposta pode importar; vazio: nenhum.
+    pub pacotes_permitidos: Vec<String>,
     /// Rubrica: com critérios, a nota é a soma ponderada deles.
     pub criterios: Vec<Criterio>,
     pub testes: Vec<CasoDeTeste>,
@@ -114,6 +119,7 @@ const CHAVES: &[&str] = &[
     "peso_testes_gandr",
     "modo_prova",
     "modulos_permitidos",
+    "pacotes_permitidos",
     "criterio",
     "teste",
 ];
@@ -384,6 +390,18 @@ impl Exercicio {
                 }
             }
         }
+        let pacotes_permitidos = match t.obter("pacotes_permitidos") {
+            None => Vec::new(),
+            Some(Toml::Lista(v)) => v
+                .iter()
+                .map(|x| {
+                    x.texto()
+                        .map(str::to_string)
+                        .ok_or("`pacotes_permitidos` precisa ser uma lista de textos".to_string())
+                })
+                .collect::<Result<Vec<_>, _>>()?,
+            Some(_) => return Err("`pacotes_permitidos` precisa ser uma lista de textos".into()),
+        };
         let mut testes = Vec::new();
         match t.obter("teste") {
             None => {}
@@ -451,6 +469,7 @@ impl Exercicio {
             peso_testes_gandr,
             modo_prova,
             modulos_permitidos,
+            pacotes_permitidos,
             criterios,
             testes,
             pasta: pasta.to_path_buf(),

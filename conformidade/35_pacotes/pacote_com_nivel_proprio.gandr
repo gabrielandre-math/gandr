@@ -1,0 +1,4 @@
+#nível algoritmos2
+// o pacote usa classes (nível poo); este arquivo continua em algoritmos2
+importar { área_do_retângulo } de "formas"
+escreva(área_do_retângulo(3, 4))

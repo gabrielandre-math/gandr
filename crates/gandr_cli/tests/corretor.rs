@@ -583,3 +583,76 @@ fn similaridade_lista_pares_e_mantem_a_revisao() {
     );
     let _ = std::fs::remove_dir_all(&destino);
 }
+
+/// Exercício com dois pacotes de caminho no `pacote.toml`, só um deles
+/// liberado em `pacotes_permitidos`.
+fn pasta_com_pacotes(nome: &str, permitidos: &str) -> PathBuf {
+    let pasta = pasta_com(nome, &[]);
+    let escrever = |rel: &str, texto: &str| {
+        let p = pasta.join(rel);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, texto).unwrap();
+    };
+    escrever(
+        "pacote.toml",
+        "[dependencias]\nsomador = { caminho = \"pacotes/somador\" }\noutro = { caminho = \"pacotes/outro\" }\n",
+    );
+    escrever(
+        "pacotes/somador/pacote.toml",
+        "[pacote]\nnome = \"somador\"\nversao = \"1.0.0\"\n",
+    );
+    escrever(
+        "pacotes/somador/principal.gandr",
+        "exportar função somar(a: inteiro, b: inteiro): inteiro {\n    retorna a + b\n}\n",
+    );
+    escrever(
+        "pacotes/outro/pacote.toml",
+        "[pacote]\nnome = \"outro\"\nversao = \"1.0.0\"\n",
+    );
+    escrever(
+        "pacotes/outro/principal.gandr",
+        "exportar função dobro(a: inteiro): inteiro {\n    retorna 2 * a\n}\n",
+    );
+    escrever(
+        "respostas/usa_somador.gandr",
+        "importar { somar } de \"somador\"\nescreva(somar(leia.inteiro(), leia.inteiro()))\n",
+    );
+    escrever(
+        "respostas/usa_outro.gandr",
+        "importar { dobro } de \"outro\"\nescreva(dobro(leia.inteiro()))\n",
+    );
+    escrever(
+        "exercicio.toml",
+        &format!(
+            "{}pacotes_permitidos = {permitidos}\n{}",
+            "titulo = \"Soma\"\nenunciado = \"Some.\"\n",
+            &SOMA_DOIS[SOMA_DOIS.find("limite_tempo").unwrap()..]
+        ),
+    );
+    pasta
+}
+
+#[test]
+fn pacotes_so_entram_se_o_exercicio_permitir() {
+    let pasta = pasta_com_pacotes("pacotes-sim", "[\"somador\"]");
+    let ex = Exercicio::ler(&pasta.join("exercicio.toml")).unwrap();
+    assert_eq!(ex.pacotes_permitidos, vec!["somador".to_string()]);
+    let c = corretor::corrigir_resposta(&ex, &pasta.join("respostas/usa_somador.gandr"));
+    assert_eq!(c.nota, 10.0, "{:?} {:?}", c.observacoes, c.diagnosticos);
+    let c = corretor::corrigir_resposta(&ex, &pasta.join("respostas/usa_outro.gandr"));
+    assert_eq!(c.nota, 0.0);
+    assert!(
+        c.diagnosticos[0].contains("E2131") && c.diagnosticos[0].contains("`outro`"),
+        "{:?}",
+        c.diagnosticos
+    );
+    let _ = std::fs::remove_dir_all(&pasta);
+
+    // sem a lista, nenhum pacote entra
+    let pasta = pasta_com_pacotes("pacotes-nao", "[]");
+    let ex = Exercicio::ler(&pasta.join("exercicio.toml")).unwrap();
+    let c = corretor::corrigir_resposta(&ex, &pasta.join("respostas/usa_somador.gandr"));
+    assert_eq!(c.nota, 0.0);
+    assert!(c.diagnosticos[0].contains("E2131"), "{:?}", c.diagnosticos);
+    let _ = std::fs::remove_dir_all(&pasta);
+}

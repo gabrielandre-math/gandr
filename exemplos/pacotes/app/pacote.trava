@@ -1,0 +1,9 @@
+# pacote.trava: gerado por `gandr pacote instalar`; não edite à mão.
+versao = 1
+
+[[pacote]]
+nome = "boletim"
+versao = "1.0.0"
+origem = "caminho"
+caminho = "../boletim"
+dependencias = []

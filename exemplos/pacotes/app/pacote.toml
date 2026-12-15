@@ -1,0 +1,12 @@
+# O mesmo pacote.toml guarda a turma (níveis, testes) e as dependências.
+[turma]
+nome = "Exemplo de pacotes"
+nivel = "algoritmos2"
+
+[pacote]
+nome = "app-boletim"
+versao = "0.1.0"
+
+# Do registro seria `boletim = "^1.0"`; aqui o pacote está na pasta ao lado.
+[dependencias]
+boletim = { caminho = "../boletim" }

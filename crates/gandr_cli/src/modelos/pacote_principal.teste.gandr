@@ -1,0 +1,7 @@
+// Testes do pacote. Rode com: gandr testar
+importar { teste, afirmar } de testes
+importar { saudação } de "../principal"
+
+teste("cumprimenta pelo nome", função() {
+    afirmar.igual(saudação("Ana"), "Olá, Ana!")
+})

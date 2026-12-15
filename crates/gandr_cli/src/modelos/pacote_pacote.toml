@@ -1,0 +1,17 @@
+# Pacote Gandr. `gandr pacote empacotar` confere o pacote e gera o arquivo;
+# `gandr pacote publicar` põe a versão no registro.
+[pacote]
+nome = "<<nome>>"
+versao = "0.1.0"
+descricao = "Diga aqui, numa frase, o que o pacote faz"
+autores = []
+licenca = "MIT"
+# arquivo que `importar { ... } de "<<nome>>"` carrega
+entrada = "principal.gandr"
+
+# Outros pacotes que este usa (gandr pacote adicionar <nome>).
+[dependencias]
+
+# `gandr testar`, sem argumentos, roda os testes desta pasta.
+[testes]
+pastas = ["testes"]
