@@ -145,7 +145,9 @@ fn mostrar_projeto(diags: &[Diagnostico], modulos: &[Modulo]) {
     let e = estilo();
     let mut err = std::io::stderr().lock();
     for d in diags {
-        let _ = writeln!(err, "{}", renderizar_no_projeto(d, modulos, e));
+        let texto =
+            comandos::no_dialeto(d, e).unwrap_or_else(|| renderizar_no_projeto(d, modulos, e));
+        let _ = writeln!(err, "{texto}");
     }
 }
 
@@ -418,13 +420,20 @@ fn cmd_verificar(args: &[String]) -> ExitCode {
         Err(c) => return c,
     };
     let fonte = Fonte::new(arquivo.clone(), texto.clone());
+    let texto = match comandos::texto_gandr(arquivo, texto) {
+        Ok(t) => t,
+        Err(c) => return c,
+    };
     let (diags, modulos, ok) =
         match compilar_projeto(Path::new(arquivo), arquivo, &texto, &ler_do_disco) {
             Ok(p) => (p.avisos, p.modulos, true),
             Err((m, d)) => (d, m, false),
         };
     if json {
-        println!("{}", renderizar_json(&diags, &fonte));
+        match comandos::para_o_original(&diags) {
+            Some((d, f)) => println!("{}", renderizar_json(&d, &f)),
+            None => println!("{}", renderizar_json(&diags, &fonte)),
+        }
     } else {
         mostrar_projeto(&diags, &modulos);
         if ok {

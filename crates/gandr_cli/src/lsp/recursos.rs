@@ -415,21 +415,14 @@ pub fn diagnosticos_dialeto(doc: &Documento, dialeto: Dialeto, opcoes: &Opcoes) 
         return v;
     }
     if let Err(erros) = crate::compilar(&t.codigo) {
-        let fonte = gandr_diagnosticos::Fonte::new("", t.codigo.as_str());
+        let dt = crate::dialeto::Dialetal::de(&doc.nome(), &doc.texto, &t);
         for d in erros.iter().filter(|d| d.eh_erro()) {
+            let d = dt.no_original(d);
             let s = d.span_principal().unwrap_or_default();
-            let linha_gandr = fonte.posicao(s.inicio).linha - 1;
-            let original = t.linha_original(linha_gandr).unwrap_or(1).max(1) as usize - 1;
-            let ini = doc.linhas.inicio_da_linha(original);
-            let fim = doc.linhas.fim_da_linha(&doc.texto, original);
-            let intervalo = doc.linhas.json_intervalo(&doc.texto, ini, fim);
-            v.push(diag_base(d, intervalo, opcoes).com(
-                "message",
-                format!(
-                    "no código Gandr traduzido: {}\n(use `gandr traduzir` para ver a tradução)",
-                    mensagem_completa(d)
-                ),
-            ));
+            let intervalo =
+                doc.linhas
+                    .json_intervalo(&doc.texto, s.inicio as usize, s.fim as usize);
+            v.push(diag_base(&d, intervalo, opcoes).com("message", mensagem_completa(&d)));
         }
     }
     v
