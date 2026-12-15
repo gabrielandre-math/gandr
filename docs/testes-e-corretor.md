@@ -137,6 +137,7 @@ testes_gandr = "testes_resposta.gandr"   # opcional
 peso_testes_gandr = 1                    # opcional; peso de cada teste em Gandr
 modo_prova = false                       # opcional; veja "Modo prova"
 modulos_permitidos = ["matemática"]      # opcional; só estes módulos podem ser importados
+pacotes_permitidos = ["cores"]           # opcional; pacotes do pacote.toml da pasta (docs/pacotes.md)
 # [[criterio]] (opcional): rubrica, veja "Rubrica"
 
 [[teste]]

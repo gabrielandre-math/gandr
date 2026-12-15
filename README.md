@@ -97,6 +97,7 @@ Ensino e editores (fase 3):
 - **Diagramas a partir do código.** `gandr diagrama classes`, `fluxo` e `chamadas` geram diagrama de classes, fluxograma e árvore de recursão em Mermaid, SVG e, conforme o diagrama, PlantUML ou texto.
 - **Testes embutidos.** O módulo `testes` traz `teste`, `grupo`, ganchos, testes parametrizados e afirmações com a diferença destacada ("na posição 2: esperava 5, veio 3"). `gandr testar` roda os arquivos `*.teste.gandr`, mede a cobertura de linhas, funções e ramos (LCOV) e gera TAP, JUnit e JSON.
 - **Corretor automático.** O professor descreve o exercício num `exercicio.toml` (enunciado, nível, código inicial, testes públicos e ocultos, pesos, funções proibidas) e `gandr corrigir exercicio.toml respostas/` corrige a turma inteira numa caixa de areia, com limite de tempo e de memória por teste e sem acesso a arquivos ou rede: nota de 0 a 10, `notas.csv`, um relatório por aluno e saída JUnit ou TAP. O exercício pode ter rubrica com critérios e pesos e rodar em modo prova (nível travado, módulos permitidos, registro com horário e SHA-256 de cada entrega), e `--similaridade` lista os pares de respostas parecidas pela árvore sintática para revisão humana. As 40 respostas de demonstração em [`exemplos/exercicios/soma`](exemplos/exercicios/soma) são corrigidas em poucos milissegundos.
+- **Pacotes.** O `pacote.toml` declara as dependências (versões semânticas, pastas ou repositórios Git), `gandr pacote instalar` resolve as versões com retrocesso e grava a `pacote.trava` com a soma SHA-256 de cada pacote, e o programa usa `importar { x } de "pacote"`. O registro é uma pasta ou um repositório Git de índice; publicar num registro remoto só prepara os arquivos do pedido de junção. Veja [`docs/pacotes.md`](docs/pacotes.md).
 - **Editor no navegador.** O Gandr inteiro compila para WebAssembly e roda num site estático, sem servidor: editor com realce e erros enquanto se digita, execução num Web Worker (o botão Parar resolve o laço infinito), painel de memória com linha do tempo, diagramas (classes, fluxograma e árvore de chamadas), exercícios com testes públicos e entrega da resposta num arquivo pronto para o corretor. Projetos com vários arquivos em abas (guardados no navegador, exportáveis como `.zip` ou `.json`), compartilhamento por link com o código comprimido na URL, exemplos por nível, aba Testes para os `*.teste.gandr`, terminal interativo, `leia` que pergunta na própria saída e preferências guardadas. Veja [`web/LEIA-ME.md`](web/LEIA-ME.md).
 - **Servidor de linguagem e depurador.** `gandr lsp` e `gandr dap` atendem VS Code, Neovim, Helix, Zed e outros editores: diagnósticos, informações ao passar o mouse, ir para a definição, renomear, autocompletar, formatação, pontos de parada com condição, pilha e variáveis. A extensão do VS Code fica em [`editores/vscode`](editores/vscode), com a gramática tree-sitter em [`editores/tree-sitter-gandr`](editores/tree-sitter-gandr).
 - **Máquina que não cai.** Estruturas com ciclo não derrubam `escreva`, `==`, `clonar` nem o visualizador; um coletor de ciclos sobre a contagem de referências libera objetos que apontam uns para os outros (`coletarCiclos()` força uma coleta); limites de memória e de tempo param o programa com erro codificado, recursão funda nunca estoura a pilha do Rust e um defeito interno aparece como E3099, em português.
@@ -309,6 +310,9 @@ gandr exemplos/notas.gandr
 | `gandr testar [arquivos ou pastas]` | roda os testes `*.teste.gandr` e os blocos `@exemplo` da documentação (`--cobertura`, `--formato tap\|junit\|json`, `--limite-tempo ms`, `--observar`) |
 | `gandr novo projeto pasta` | cria um projeto com `pacote.toml`, programa, módulo e teste |
 | `gandr novo turma pasta` | cria a pasta da turma: `pacote.toml` com nível padrão e níveis próprios (recursos permitidos e proibidos, como proibir `ordenar`), exemplos e um exercício |
+| `gandr pacote novo nome` | cria um pacote com `pacote.toml`, ponto de entrada e teste |
+| `gandr pacote adicionar nome[@versão]` | declara e instala uma dependência (`--git url --etiqueta v1.0`, `--caminho pasta`, `--dev`); também `remover`, `instalar [--congelado]`, `atualizar`, `árvore` e `buscar` |
+| `gandr pacote empacotar` / `publicar` | confere e gera o `.tar.gz` do pacote; publica num registro local ou prepara o pedido de junção do registro Git |
 | `gandr exercicio novo pasta` | cria um exercício de exemplo para o professor |
 | `gandr exercicio empacotar exercicio.toml` | gera o `exercicio.json` que o editor web abre |
 | `gandr corrigir exercicio.toml respostas/` | corrige as respostas da turma: notas, CSV e relatórios |
@@ -357,6 +361,7 @@ Onde a implementação ainda difere da especificação:
 - No editor web, `importar` funciona entre os arquivos do projeto aberto, mas o módulo `arquivos` não lê o disco no navegador.
 - Os desenhos próprios para estruturas da biblioteca (lista ligada, árvore, grafo) chegam com o módulo `estruturas`, na fase 4.
 - A integração do corretor com Moodle e Canvas fica para a fase 5.
+- O registro padrão de pacotes (um repositório GitHub de índice) ainda não foi criado: por enquanto valem registros locais (`GANDR_REGISTRO`), dependências de caminho e Git. Registros remotos são lidos com o `git` do sistema, e o editor web ainda não resolve pacotes.
 
 ## Documentação
 
@@ -364,6 +369,7 @@ Onde a implementação ainda difere da especificação:
 - [Gramática](gramatica/gandr.ebnf): o que o parser aceita hoje, em EBNF.
 - [Exemplos](exemplos): programas completos, executados pelos testes.
 - [Testes e corretor](docs/testes-e-corretor.md): módulo `testes`, `gandr testar`, cobertura, formato de exercício e `gandr corrigir`.
+- [Pacotes](docs/pacotes.md): `pacote.toml`, requisitos de versão, `pacote.trava`, comandos `gandr pacote` e o formato do registro.
 - [Editor web](web/LEIA-ME.md): como montar o site, servir localmente e distribuir um exercício.
 - [Editores](editores/LEIA-ME.md): extensão do VS Code, servidor de linguagem, depurador e configuração para Neovim, Helix e Zed.
 - [Conformidade](conformidade): 517 programas com a saída e as mensagens esperadas, que funcionam como referência do comportamento da linguagem.
@@ -384,6 +390,7 @@ gandr/
 │  ├─ gandr_dialetos/       tradução de VisuAlg, Portugol Studio e Delégua
 │  ├─ gandr_formatador/     o formatador
 │  ├─ gandr_diagramas/      diagramas de classes e fluxogramas
+│  ├─ gandr_pacotes/        manifesto, versões, resolução, trava, registro e tar.gz dos pacotes
 │  ├─ gandr_cli/            o comando `gandr`: rastreio, testes, corretor, LSP e DAP
 │  └─ gandr_web/            o núcleo em WebAssembly do editor web
 ├─ web/                     o editor web (site estático)

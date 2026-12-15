@@ -22,7 +22,8 @@
 //! arquivo = "arquivos/cores/cores-1.2.0.tar.gz"
 //! ```
 //!
-//! No lugar de `arquivo`, uma versão pode apontar para uma etiqueta de um
+//! `arquivo` também pode apontar para uma pasta com os arquivos do pacote
+//! (útil para montar um registro à mão). No lugar de `arquivo`, uma versão pode apontar para uma etiqueta de um
 //! repositório Git (`git = "https://github.com/ana/cores"` e
 //! `etiqueta = "v1.2.0"`): a soma confere o conteúdo baixado. `retirada = true`
 //! tira a versão das escolhas novas sem quebrar travas que já a usam.
@@ -276,6 +277,12 @@ impl Registro {
         let arquivos = match &v.fonte {
             FonteVersao::Arquivo(rel) => {
                 let p = self.raiz.join(rel);
+                if p.is_dir() {
+                    // a versão pode ser uma pasta com os arquivos do pacote
+                    let a = arquivo::ler_pasta(&p)
+                        .map_err(|e| format!("não consegui ler {}: {e}", p.display()))?;
+                    return self.conferir(nome, v, a);
+                }
                 let bytes = std::fs::read(&p).map_err(|e| {
                     format!(
                         "o registro não tem o arquivo de {nome} {} ({}): {e}",
@@ -291,6 +298,15 @@ impl Registro {
                 git.arquivos(&espelho, &commit)?
             }
         };
+        self.conferir(nome, v, arquivos)
+    }
+
+    fn conferir(
+        &self,
+        nome: &str,
+        v: &VersaoIndice,
+        arquivos: Arquivos,
+    ) -> Result<Arquivos, String> {
         let soma = arquivo::soma_do_conteudo(&arquivos);
         if soma != v.soma {
             return Err(format!(
