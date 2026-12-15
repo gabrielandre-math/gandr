@@ -1,0 +1,9 @@
+erro[E2040]: `@memorizar` é para funções, não para métodos
+ --> memorizar_em_metodo.gandr:3:5
+  |
+3 |     @memorizar
+  |     ^^^^^^^^^^ aqui
+  |
+  = explicação: o resultado de um método pode depender do estado do objeto
+  = saiba mais: gandr explicar E2040
+

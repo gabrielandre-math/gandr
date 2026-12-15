@@ -1,0 +1,10 @@
+erro[E2009]: `Animal` não tem o método `ronronar`
+ --> polimorfismo_metodo_da_filha.gandr:9:11
+  |
+9 | escreva(a.ronronar())
+  |           ^^^^^^^^ método desconhecido
+  |
+  = explicação: a variável é do tipo `Animal`; mesmo que o objeto seja um `Gato`, só os métodos de `Animal` podem ser chamados por ela
+  = sugestão: teste o tipo antes: `se a é Gato { a.ronronar(...) }`
+  = saiba mais: gandr explicar E2009
+

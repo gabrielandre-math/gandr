@@ -1,0 +1,5 @@
+importar sistema
+var p = sistema.plataforma()
+escreva(p.tamanho() > 0)
+escreva(sistema.argumentos())
+escreva(sistema.variável("VARIAVEL_QUE_NAO_EXISTE_GANDR") == nulo)

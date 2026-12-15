@@ -1274,6 +1274,36 @@ impl<'c> Verificador<'c> {
                     let mt = metodo_subst(mt, &m);
                     match info.metodos.iter().find(|x| x.nome == mt.nome) {
                         Some(proprio) => {
+                            let (pd, md) = (proprio.dona, mt.dona);
+                            let duas_interfaces = pd != idx
+                                && pd != md
+                                && !proprio.abstrato
+                                && !mt.abstrato
+                                && self.ctx.classes[pd as usize].tipo == TipoClasse::Interface
+                                && self.ctx.classes[md as usize].tipo == TipoClasse::Interface
+                                && !self.ctx.ancestrais(pd).contains(&md)
+                                && !self.ctx.ancestrais(md).contains(&pd);
+                            if duas_interfaces && c.tipo != TipoClasse::Interface {
+                                let (a, b) = (
+                                    self.ctx.classes[pd as usize].nome.clone(),
+                                    self.ctx.classes[md as usize].nome.clone(),
+                                );
+                                let d = Diagnostico::erro(
+                                    "E2043",
+                                    format!(
+                                        "`{}` vem pronto de `{a}` e de `{b}`, e não dá para saber qual usar",
+                                        mt.nome
+                                    ),
+                                )
+                                .em(c.nome.span, "dois métodos padrão com o mesmo nome")
+                                .explicando("quando duas interfaces trazem o mesmo método com corpo, a classe precisa decidir")
+                                .sugerindo(format!(
+                                    "escreva `{}(...)` em `{nome}`, que pode combinar as duas versões",
+                                    mt.nome
+                                ));
+                                self.erro(d);
+                                continue;
+                            }
                             if !proprio.abstrato || mt.abstrato {
                                 let proprio = proprio.clone();
                                 self.compatibilidade(&proprio, &mt, &iinfo.nome);
@@ -2454,7 +2484,8 @@ impl<'c> Verificador<'c> {
                 InstrK::Classe(c) => Some(&c.nome),
                 InstrK::Funcao(f) => f.nome.as_ref(),
                 InstrK::Var {
-                    alvo: Alvo::Nome(d), ..
+                    alvo: Alvo::Nome(d),
+                    ..
                 } => Some(d),
                 _ => None,
             };
@@ -2463,7 +2494,9 @@ impl<'c> Verificador<'c> {
                 let dd = Diagnostico::erro("E2102", format!("`{}` já foi importado", d.nome))
                     .em(d.span, "declarado de novo aqui")
                     .tambem(*s, "importado aqui")
-                    .sugerindo("use outro nome, ou importe com outro nome: `importar { X como Y } de ...`");
+                    .sugerindo(
+                        "use outro nome, ou importe com outro nome: `importar { X como Y } de ...`",
+                    );
                 self.erro(dd);
             }
         }

@@ -1,0 +1,102 @@
+// Zoológico: abstração, polimorfismo, interfaces com métodos padrão, mesclas e genéricos.
+#nível poo
+
+interface Nadador {
+    velocidadeNado(): real
+    nadar(): texto { retorna "nada a ${isto.velocidadeNado()} km/h" }
+}
+
+interface Voador {
+    altitudeMáxima(): inteiro
+    voar(): texto { retorna "voa até ${isto.altitudeMáxima()} m" }
+}
+
+mescla Registrável {
+    privado ocorrências: texto[] = []
+    registrar(fato: texto) { isto.ocorrências.adicionar(fato) }
+    histórico(): texto { retorna isto.ocorrências.juntar("; ") }
+}
+
+classe abstrata Animal mescla Registrável {
+    nome: texto
+    protegido kgDeComidaPorDia: real
+
+    construtor(nome: texto, kg: real) {
+        isto.nome = nome
+        isto.kgDeComidaPorDia = kg
+    }
+
+    abstrato som(): texto
+    abstrato espécie(): texto
+
+    alimentar(): real {
+        isto.registrar("comeu ${isto.kgDeComidaPorDia} kg")
+        retorna isto.kgDeComidaPorDia
+    }
+
+    paraTexto(): texto { retorna "${isto.nome} (${isto.espécie()})" }
+}
+
+classe Leão herda Animal {
+    construtor(nome: texto) { super.construtor(nome, 7.5) }
+    @sobrescreve
+    som(): texto { retorna "ROAR" }
+    @sobrescreve
+    espécie(): texto { retorna "leão" }
+}
+
+classe Pinguim herda Animal implementa Nadador {
+    construtor(nome: texto) { super.construtor(nome, 1.2) }
+    @sobrescreve
+    som(): texto { retorna "quá" }
+    @sobrescreve
+    espécie(): texto { retorna "pinguim" }
+    velocidadeNado(): real { retorna 9.5 }
+}
+
+classe Pato herda Animal implementa Nadador, Voador {
+    construtor(nome: texto) { super.construtor(nome, 0.3) }
+    @sobrescreve
+    som(): texto { retorna "quack" }
+    @sobrescreve
+    espécie(): texto { retorna "pato" }
+    velocidadeNado(): real { retorna 2.0 }
+    altitudeMáxima(): inteiro { retorna 1200 }
+    @sobrescreve
+    voar(): texto { retorna "bate as asas e " + "voa até ${isto.altitudeMáxima()} m" }
+}
+
+classe Recinto<T: Animal> {
+    nome: texto
+    privado moradores: T[] = []
+    construtor(nome: texto) { isto.nome = nome }
+    abrigar(a: T) { isto.moradores.adicionar(a) }
+    alimentarTodos(): real {
+        var total = 0.0
+        para a em isto.moradores { total += a.alimentar() }
+        retorna total
+    }
+    lotação(): inteiro { retorna isto.moradores.tamanho() }
+}
+
+var savana = novo Recinto<Leão>("Savana")
+savana.abrigar(novo Leão("Simba"))
+savana.abrigar(novo Leão("Nala"))
+
+var lago = novo Recinto<Animal>("Lago")
+var pingu = novo Pinguim("Pingu")
+var donald = novo Pato("Donald")
+lago.abrigar(pingu)
+lago.abrigar(donald)
+
+var todos: Animal[] = [novo Leão("Mufasa"), pingu, donald]
+para a em todos {
+    var linha = "${a} faz ${a.som()}"
+    se a é Nadador { linha += ", ${a.nadar()}" }
+    se a é Voador { linha += ", ${a.voar()}" }
+    escreva(linha)
+}
+
+var comida = savana.alimentarTodos() + lago.alimentarTodos()
+escreva("Comida do dia: ${comida} kg para ${savana.lotação() + lago.lotação()} animais")
+escreva("Histórico de ${donald.nome}: ${donald.histórico()}")

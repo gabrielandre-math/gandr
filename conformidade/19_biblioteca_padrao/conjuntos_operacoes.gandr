@@ -1,0 +1,8 @@
+#nível algoritmos2
+var a = #{1, 2, 3, 4}
+var b = #{3, 4, 5}
+escreva(a.união(b).tamanho())
+escreva(a.interseção(b))
+escreva(a.diferença(b))
+escreva(a.diferençaSimétrica(b))
+escreva(a.contém(2))

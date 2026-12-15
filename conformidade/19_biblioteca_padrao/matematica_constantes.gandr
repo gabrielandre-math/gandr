@@ -1,0 +1,5 @@
+importar { pi, infinito } de matemática
+importar tudo como m de matemática
+escreva(pi > 3)
+escreva(m.pi * 2 > 6)
+escreva(infinito > 1000000)

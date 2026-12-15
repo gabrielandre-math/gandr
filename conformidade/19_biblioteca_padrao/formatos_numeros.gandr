@@ -1,0 +1,5 @@
+importar formatos
+escreva(formatos.moeda(1234.5))
+escreva(formatos.moeda(0.99))
+escreva(formatos.porcentagem(0.256))
+escreva(formatos.milhares(1234567))

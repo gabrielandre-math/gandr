@@ -1,0 +1,9 @@
+aviso[W0107]: `buscar` está obsoleto
+ --> obsoleto_avisa.gandr:7:20
+  |
+7 | escreva(novo Api().buscar())
+  |                    ^^^^^^ uso de algo obsoleto
+  |
+  = sugestão: use buscarTudo()
+  = saiba mais: gandr explicar W0107
+

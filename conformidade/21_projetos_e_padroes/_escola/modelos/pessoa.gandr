@@ -1,0 +1,35 @@
+// Módulo com as classes de pessoas da escola.
+#nível poo
+
+exportar classe abstrata Pessoa {
+    nome: texto
+    construtor(nome: texto) { isto.nome = nome }
+    abstrato papel(): texto
+    paraTexto(): texto { retorna "${isto.nome} (${isto.papel()})" }
+}
+
+exportar classe Estudante herda Pessoa {
+    privado notas: real[] = []
+    lançar(nota: real) {
+        se nota < 0 ou nota > 10 { falhar novo ErroDeValor("nota ${nota} fora de 0 a 10") }
+        isto.notas.adicionar(nota)
+    }
+    média(): real {
+        se isto.notas.vazio() { retorna 0 }
+        var s = 0.0
+        para n em isto.notas { s += n }
+        retorna s / isto.notas.tamanho()
+    }
+    @sobrescreve
+    papel(): texto { retorna "estudante" }
+}
+
+exportar classe Professor herda Pessoa {
+    disciplina: texto
+    construtor(nome: texto, disciplina: texto) {
+        super.construtor(nome)
+        isto.disciplina = disciplina
+    }
+    @sobrescreve
+    papel(): texto { retorna "professor de ${isto.disciplina}" }
+}

@@ -1,0 +1,10 @@
+erro[E2036]: o construtor de `Aluno` precisa chamar o de `Pessoa`
+ --> construtor_mae_exige_argumentos.gandr:8:5
+  |
+8 |     construtor(m: inteiro) {
+  |     ^^^^^^^^^^ construtor sem super.construtor(...)
+  |
+  = explicação: o construtor de `Pessoa` recebe nome, e só a classe filha sabe o que passar
+  = sugestão: comece o construtor com `super.construtor(nome)`
+  = saiba mais: gandr explicar E2036
+

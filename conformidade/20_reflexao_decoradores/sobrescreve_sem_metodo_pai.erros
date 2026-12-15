@@ -1,0 +1,8 @@
+erro[E2034]: `@sobrescreve` em `agir`, mas nenhuma classe mãe tem esse método
+ --> sobrescreve_sem_metodo_pai.gandr:4:5
+  |
+4 |     @sobrescreve
+  |     ^^^^^^^^^^^^ nada para sobrescrever
+  |
+  = saiba mais: gandr explicar E2034
+

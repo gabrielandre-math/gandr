@@ -1,0 +1,9 @@
+erro[E2041]: `isto` só existe dentro de métodos
+ --> isto_fora_de_metodo.gandr:2:9
+  |
+2 | escreva(isto)
+  |         ^^^^ aqui não há objeto
+  |
+  = explicação: `isto` é o objeto cujo método está rodando
+  = saiba mais: gandr explicar E2041
+

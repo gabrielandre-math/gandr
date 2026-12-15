@@ -1,0 +1,11 @@
+#nível poo
+@tabela("alunos")
+classe Aluno {
+    @coluna("nome_completo")
+    nome: texto = ""
+    @rota("/aprovar")
+    aprovar() { }
+}
+var r = refletir(novo Aluno())
+escreva(r.decoradores)
+escreva(r.decoradoresDe["aprovar"])

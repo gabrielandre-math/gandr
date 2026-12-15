@@ -1,0 +1,5 @@
+#nível poo
+classe Util {
+    valor: inteiro = 1
+    estático f(): inteiro { retorna isto.valor }
+}

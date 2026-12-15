@@ -819,6 +819,9 @@ impl<'a> Compilador<'a> {
         match NATIVAS[i as usize].nome {
             "inteiro.máximo" => self.constante(Constante::Inteiro(i64::MAX), span),
             "inteiro.mínimo" => self.constante(Constante::Inteiro(i64::MIN), span),
+            "matemática.pi" => self.constante(Constante::Real(std::f64::consts::PI), span),
+            "matemática.e" => self.constante(Constante::Real(std::f64::consts::E), span),
+            "matemática.infinito" => self.constante(Constante::Real(f64::INFINITY), span),
             _ => {
                 self.emitir(Op::Nativa(i), span);
             }

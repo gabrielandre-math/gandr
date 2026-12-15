@@ -1,0 +1,20 @@
+#nível poo
+classe Animal {
+    nome: texto
+    privado idade: inteiro = 0
+    construtor(n: texto) { isto.nome = n }
+    falar(): texto { retorna "..." }
+}
+classe Cão herda Animal {
+    raça: texto = "vira-lata"
+    construtor(n: texto) { super.construtor(n) }
+    @sobrescreve
+    falar(): texto { retorna "au" }
+    buscar() { }
+}
+var r = refletir(novo Cão("Rex"))
+escreva(r.nome)
+escreva(r.tipo)
+escreva(r.pai)
+escreva(r.campos)
+escreva(r.métodos)

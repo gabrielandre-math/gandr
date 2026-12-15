@@ -1,0 +1,6 @@
+#nível poo
+classe A { }
+classe B herda A {
+    @sobrescreve
+    agir() { }
+}

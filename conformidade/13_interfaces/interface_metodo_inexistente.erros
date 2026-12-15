@@ -4,5 +4,7 @@ erro[E2009]: `Animal` não tem o método `buscar`
 8 | escreva(a.buscar())
   |           ^^^^^^ método desconhecido
   |
+  = explicação: a variável é do tipo `Animal`; mesmo que o objeto seja um `Cão`, só os métodos de `Animal` podem ser chamados por ela
+  = sugestão: teste o tipo antes: `se a é Cão { a.buscar(...) }`
   = saiba mais: gandr explicar E2009
 

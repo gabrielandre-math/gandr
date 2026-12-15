@@ -297,10 +297,7 @@ impl Carregador<'_> {
 
     fn nome_relativo(&self, p: &Path) -> String {
         let rel = p.strip_prefix(&self.raiz).unwrap_or(p);
-        self.prefixo
-            .join(rel)
-            .to_string_lossy()
-            .replace('\\', "/")
+        self.prefixo.join(rel).to_string_lossy().replace('\\', "/")
     }
 }
 
@@ -442,6 +439,11 @@ pub struct RodadaProjeto {
 }
 
 impl RodadaProjeto {
+    /// Verdadeiro se não houve erro (avisos não contam).
+    pub fn ok(&self) -> bool {
+        !self.diagnosticos.iter().any(|d| d.eh_erro())
+    }
+
     pub fn renderizar(&self, estilo: Estilo) -> String {
         self.diagnosticos
             .iter()

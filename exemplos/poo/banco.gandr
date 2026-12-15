@@ -1,0 +1,114 @@
+// Banco: encapsulamento, classes abstratas, acessores, operadores, exceções próprias.
+#nível poo
+
+registro Dinheiro implementa Comparável<Dinheiro> {
+    centavos: inteiro
+
+    estático reais(valor: real): Dinheiro {
+        retorna Dinheiro(centavos: inteiro(valor * 100 + 0.5))
+    }
+    operador +(o: Dinheiro): Dinheiro { retorna Dinheiro(centavos: isto.centavos + o.centavos) }
+    operador -(o: Dinheiro): Dinheiro { retorna Dinheiro(centavos: isto.centavos - o.centavos) }
+    comparar(o: Dinheiro): inteiro { retorna isto.centavos - o.centavos }
+    paraTexto(): texto {
+        var sinal = se isto.centavos < 0 { "-" } senão { "" }
+        var v = se isto.centavos < 0 { -isto.centavos } senão { isto.centavos }
+        var c = v % 100
+        retorna "${sinal}R$ ${v \ 100},${se c < 10 { "0" } senão { "" }}${c}"
+    }
+}
+
+classe SaldoInsuficiente herda ErroDeValor {
+    construtor(pedido: Dinheiro, disponível: Dinheiro) {
+        super.construtor("saque de ${pedido} recusado: disponível ${disponível}")
+    }
+}
+
+classe abstrata Conta {
+    privado estático total: inteiro = 0
+    número: inteiro
+    titular: texto
+    privado _saldo: Dinheiro = Dinheiro(centavos: 0)
+    protegido extrato: texto[] = []
+
+    construtor(titular: texto) {
+        Conta.total += 1
+        isto.número = 1000 + Conta.total
+        isto.titular = titular
+    }
+
+    estático quantidade(): inteiro { retorna Conta.total }
+
+    obter saldo: Dinheiro { retorna isto._saldo }
+
+    protegido mover(valor: Dinheiro, descrição: texto) {
+        isto._saldo = isto._saldo + valor
+        isto.extrato.adicionar(descrição)
+    }
+
+    depositar(valor: Dinheiro) {
+        se valor.centavos <= 0 { falhar novo ErroDeValor("depósito precisa ser positivo") }
+        isto.mover(valor, "depósito ${valor}")
+    }
+
+    sacar(valor: Dinheiro) {
+        se valor > isto.limiteDeSaque() { falhar novo SaldoInsuficiente(valor, isto.limiteDeSaque()) }
+        isto.mover(Dinheiro(centavos: 0) - valor, "saque ${valor}")
+    }
+
+    abstrato limiteDeSaque(): Dinheiro
+    abstrato fecharMês()
+
+    transferir(valor: Dinheiro, destino: Conta) {
+        isto.sacar(valor)
+        destino.depositar(valor)
+    }
+
+    imprimirExtrato() {
+        escreva("Conta ${isto.número} (${isto.titular}): saldo ${isto.saldo}")
+        para linha em isto.extrato { escreva("  - ${linha}") }
+    }
+}
+
+classe ContaCorrente herda Conta {
+    privado limite: Dinheiro
+    construtor(titular: texto, limite: Dinheiro) {
+        super.construtor(titular)
+        isto.limite = limite
+    }
+    @sobrescreve
+    limiteDeSaque(): Dinheiro { retorna isto.saldo + isto.limite }
+    @sobrescreve
+    fecharMês() { var tarifa = Dinheiro.reais(12.9)
+        isto.mover(Dinheiro(centavos: 0) - tarifa, "tarifa mensal ${tarifa}") }
+}
+
+classe final Poupança herda Conta {
+    @sobrescreve
+    limiteDeSaque(): Dinheiro { retorna isto.saldo }
+    @sobrescreve
+    fecharMês() {
+        var rendimento = Dinheiro(centavos: isto.saldo.centavos \ 200)
+        isto.mover(rendimento, "rendimento ${rendimento}")
+    }
+}
+
+var ana = novo ContaCorrente("Ana", Dinheiro.reais(500))
+var bia = novo Poupança("Bia")
+ana.depositar(Dinheiro.reais(1200))
+bia.depositar(Dinheiro.reais(3000))
+ana.transferir(Dinheiro.reais(1500), bia)
+
+var contas: Conta[] = [ana, bia]
+para c em contas {
+    tente {
+        c.sacar(Dinheiro.reais(400))
+    } pegue (erro: SaldoInsuficiente) {
+        escreva("Recusado: ${erro.mensagem}")
+    }
+    c.fecharMês()
+}
+para c em contas { c.imprimirExtrato() }
+escreva("Contas abertas: ${Conta.quantidade()}")
+var maior = se ana.saldo > bia.saldo { ana } senão { bia }
+escreva("Maior saldo: ${maior.titular}")

@@ -1,0 +1,4 @@
+#nível poo
+@obsoleto
+função velha(): inteiro { retorna 1 }
+escreva(velha())

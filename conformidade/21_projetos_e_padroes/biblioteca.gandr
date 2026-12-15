@@ -1,0 +1,135 @@
+// Sistema de biblioteca: herança, interfaces, enumerações, exceções e coleções.
+#nível poo
+
+enumeração Situação {
+    Disponível,
+    Emprestado(leitor: texto),
+    Perdido
+
+    descrição(): texto {
+        escolha isto {
+            caso Situação.Disponível: retorna "disponível"
+            caso Situação.Emprestado(leitor): retorna "com ${leitor}"
+            caso Situação.Perdido: retorna "perdido"
+        }
+    }
+}
+
+classe ItemIndisponível herda Erro {
+    construtor(título: texto, motivo: texto) {
+        super.construtor("\"${título}\" não pode ser emprestado: ${motivo}")
+    }
+}
+
+interface Emprestável {
+    emprestarPara(leitor: texto)
+    devolver()
+    prazoEmDias(): inteiro { retorna 7 }
+}
+
+classe abstrata Item implementa Emprestável {
+    privado estático próximoCódigo: inteiro = 1
+    código: inteiro
+    título: texto
+    protegido situação: Situação = Situação.Disponível
+
+    construtor(título: texto) {
+        isto.código = Item.próximoCódigo
+        Item.próximoCódigo += 1
+        isto.título = título
+    }
+
+    abstrato tipo(): texto
+
+    emprestarPara(leitor: texto) {
+        escolha isto.situação {
+            caso Situação.Disponível: isto.situação = Situação.Emprestado(leitor)
+            caso Situação.Emprestado(outro): falhar novo ItemIndisponível(isto.título, "já está com ${outro}")
+            caso Situação.Perdido: falhar novo ItemIndisponível(isto.título, "está perdido")
+        }
+    }
+
+    devolver() { isto.situação = Situação.Disponível }
+
+    marcarPerdido() { isto.situação = Situação.Perdido }
+
+    paraTexto(): texto {
+        retorna "#${isto.código} ${isto.tipo()} \"${isto.título}\" (${isto.situação.descrição()})"
+    }
+}
+
+classe Livro herda Item {
+    autor: texto
+    construtor(título: texto, autor: texto) {
+        super.construtor(título)
+        isto.autor = autor
+    }
+    @sobrescreve
+    tipo(): texto { retorna "livro" }
+    @sobrescreve
+    prazoEmDias(): inteiro { retorna 14 }
+}
+
+classe Revista herda Item {
+    edição: inteiro
+    construtor(título: texto, edição: inteiro) {
+        super.construtor(título)
+        isto.edição = edição
+    }
+    @sobrescreve
+    tipo(): texto { retorna "revista nº ${isto.edição}" }
+}
+
+classe Biblioteca {
+    privado acervo: Item[] = []
+
+    adicionar(item: Item): Biblioteca {
+        isto.acervo.adicionar(item)
+        retorna isto
+    }
+
+    buscar(trecho: texto): Item[] {
+        var achados: Item[] = []
+        para item em isto.acervo {
+            se item.título.minúsculo().contém(trecho.minúsculo()) { achados.adicionar(item) }
+        }
+        retorna achados
+    }
+
+    emprestar(código: inteiro, leitor: texto) {
+        para item em isto.acervo {
+            se item.código == código {
+                item.emprestarPara(leitor)
+                escreva("${leitor} levou \"${item.título}\" por ${item.prazoEmDias()} dias")
+                retorna
+            }
+        }
+        falhar novo ErroDeChave("não há item com código ${código}")
+    }
+
+    relatório() {
+        para item em isto.acervo { escreva("  ${item}") }
+    }
+}
+
+var b = novo Biblioteca()
+b.adicionar(novo Livro("Dom Casmurro", "Machado de Assis"))
+    .adicionar(novo Livro("Vidas Secas", "Graciliano Ramos"))
+    .adicionar(novo Revista("Ciência Hoje", 412))
+
+b.emprestar(1, "Ana")
+b.emprestar(3, "Bruno")
+
+para tentativa em [1, 9] {
+    tente {
+        b.emprestar(tentativa, "Carla")
+    } pegue (erro: ItemIndisponível) {
+        escreva("Aviso: ${erro.mensagem}")
+    } pegue (erro: ErroDeChave) {
+        escreva("Aviso: ${erro.mensagem}")
+    }
+}
+
+escreva("Busca por \"secas\": ${b.buscar("secas").tamanho()} item")
+escreva("Acervo:")
+b.relatório()

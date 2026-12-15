@@ -1679,6 +1679,23 @@ impl<'a> Parser<'a> {
         // objeto de um `?.` ainda aberto: o resto da cadeia vira o corpo
         let mut seguro: Option<Expr> = None;
         loop {
+            // uma linha que começa com `.` ou `?.` continua a cadeia (estilo fluente)
+            if self.tokens[self.pos].tk == Tk::NovaLinha {
+                let mut j = self.pos;
+                while self.tokens[j].tk == Tk::NovaLinha {
+                    j += 1;
+                }
+                let continua = match &self.tokens[j].tk {
+                    Tk::Ponto => true,
+                    Tk::Interrogacao => {
+                        j + 1 < self.tokens.len() && self.tokens[j + 1].tk == Tk::Ponto
+                    }
+                    _ => false,
+                };
+                if continua {
+                    self.pos = j;
+                }
+            }
             if self.eh(&Tk::Interrogacao) && matches!(self.olhar_adiante(1), Tk::Ponto) {
                 self.avancar();
                 if let Some(obj) = seguro.take() {

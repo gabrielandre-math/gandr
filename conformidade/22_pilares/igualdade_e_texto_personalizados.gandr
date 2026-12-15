@@ -1,0 +1,13 @@
+#nível poo
+classe Fração {
+    n: inteiro
+    d: inteiro
+    construtor(n: inteiro, d: inteiro) { isto.n = n; isto.d = d }
+    operador ==(o: Fração): lógico { retorna isto.n * o.d == o.n * isto.d }
+    operador +(o: Fração): Fração { retorna novo Fração(isto.n * o.d + o.n * isto.d, isto.d * o.d) }
+    paraTexto(): texto { retorna "${isto.n}/${isto.d}" }
+}
+var meio = novo Fração(1, 2)
+escreva(meio == novo Fração(2, 4))
+escreva(meio + novo Fração(1, 3))
+escreva([meio, novo Fração(3, 4)])

@@ -1,0 +1,12 @@
+#nível poo
+var chamadas = 0
+@memorizar
+função fib(n: inteiro): inteiro {
+    chamadas += 1
+    se n < 2 { retorna n }
+    retorna fib(n - 1) + fib(n - 2)
+}
+escreva(fib(40))
+escreva(chamadas)
+escreva(fib(40))
+escreva(chamadas)

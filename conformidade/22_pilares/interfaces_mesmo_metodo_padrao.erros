@@ -1,0 +1,10 @@
+erro[E2043]: `saudar` vem pronto de `Saudação` e de `Cumprimento`, e não dá para saber qual usar
+ --> interfaces_mesmo_metodo_padrao.gandr:4:8
+  |
+4 | classe Pessoa implementa Saudação, Cumprimento { }
+  |        ^^^^^^ dois métodos padrão com o mesmo nome
+  |
+  = explicação: quando duas interfaces trazem o mesmo método com corpo, a classe precisa decidir
+  = sugestão: escreva `saudar(...)` em `Pessoa`, que pode combinar as duas versões
+  = saiba mais: gandr explicar E2043
+
