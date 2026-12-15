@@ -17,11 +17,12 @@
 //! teste pega o erro, marca o teste como falho e segue para o próximo.
 
 use gandr_diagnosticos::{sem_acentos, Span};
+use gandr_vm::relogio::Instante as Instant;
 use gandr_vm::{Chave, ErroExec, FnNativa, Resultado, Valor, Vm};
 use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 // ----- estado ---------------------------------------------------------------------
 
