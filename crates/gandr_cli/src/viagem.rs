@@ -15,7 +15,9 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use gandr_diagnosticos::Span;
-use gandr_vm::{Captura, Contadores, Controle, ErroExec, Numeracao, Observador, Retrato, Vm};
+use gandr_vm::{
+    Alteracao, Captura, Contadores, Controle, ErroExec, Numeracao, Observador, Retrato, Vm,
+};
 
 use crate::rastreio::{explicar_entre, fatos_entre, frase_da_linha, localizar, Instante};
 use crate::{nova_vm, Projeto};
@@ -36,6 +38,9 @@ pub struct Reexecucao {
     pub semente: u64,
     pub argumentos: Vec<String>,
     pub limite_instrucoes: Option<u64>,
+    /// Variáveis mudadas pelo depurador: depois do passo `k` (contado de 0),
+    /// a mudança é aplicada de novo.
+    pub alteracoes: Vec<(usize, Alteracao)>,
 }
 
 impl Reexecucao {
@@ -61,8 +66,17 @@ pub fn retratos_entre(p: &Projeto, r: &Reexecucao, de: usize, ate: usize) -> Vec
         ate: usize,
         numeracao: Numeracao,
         retratos: Rc<RefCell<Vec<(Span, Retrato)>>>,
+        alteracoes: Vec<(usize, Alteracao)>,
     }
     impl Observador for Janela {
+        fn alteracoes(&mut self) -> Vec<Alteracao> {
+            let k = self.k.wrapping_sub(1);
+            self.alteracoes
+                .iter()
+                .filter(|(passo, _)| *passo == k)
+                .map(|(_, a)| a.clone())
+                .collect()
+        }
         fn passo(&mut self, vm: &Vm, trecho: Span) -> Controle {
             let k = self.k;
             self.k += 1;
@@ -84,6 +98,7 @@ pub fn retratos_entre(p: &Projeto, r: &Reexecucao, de: usize, ate: usize) -> Vec
         ate,
         numeracao: Numeracao::default(),
         retratos: retratos.clone(),
+        alteracoes: r.alteracoes.clone(),
     }));
     let _ = crate::executar_projeto(&mut vm, p);
     vm.observador = None;
@@ -194,6 +209,7 @@ pub fn gravar<'p>(p: &'p Projeto, entrada: &str, opcoes: &OpcoesViagem) -> Viage
         semente: opcoes.semente.unwrap_or_else(gandr_vm::relogio::semente),
         argumentos: opcoes.argumentos.clone(),
         limite_instrucoes: opcoes.limite_instrucoes,
+        alteracoes: Vec::new(),
     };
     let saida = Rc::new(RefCell::new(String::new()));
     let dados = Rc::new(RefCell::new(Gravacao {

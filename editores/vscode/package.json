@@ -358,6 +358,10 @@
                 "default": false,
                 "description": "Para na primeira instrução do programa."
               },
+              "semente": {
+                "type": "integer",
+                "description": "Semente dos números aleatórios (sem ela, cada execução sorteia uma). Voltar no tempo repete os mesmos números de qualquer jeito."
+              },
               "nivel": {
                 "type": "string",
                 "enum": [

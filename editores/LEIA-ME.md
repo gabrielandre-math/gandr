@@ -183,6 +183,12 @@ Sincronização: documento inteiro (`didOpen`, `didChange`, `didClose`, `didSave
 
 `launch` com `program` (obrigatório), `entrada` (o texto que `leia()` lê, uma linha por leitura), `arquivoEntrada` (um arquivo com essas linhas), `stopOnEntry`, `nivel`, `args`, `cwd` e `noDebug`. Pontos de parada por linha com condição, contagem de passagens e mensagens de registro; `continue`, `next`, `stepIn`, `stepOut`, `pause`; pilha de chamadas com função, arquivo e linha; escopos Locais e Globais; vetores, dicionários, conjuntos, tuplas e objetos expansíveis; `evaluate` de nomes visíveis e expressões simples sem chamadas de função; saída do programa em eventos `output`; erro de execução com a mensagem completa e parada com motivo `exception` (com `exceptionInfo`); o aviso de pausa da máquina virtual (o de `pausar()`) para com motivo `pause`; `terminated` e `exited` no fim.
 
+Filtros de erro (`setExceptionBreakpoints`): "Erros não tratados" (`naoTratadas`, ligado por padrão) para no erro que encerraria o programa, no lugar onde ele aconteceu, com a pilha e as variáveis daquele momento; "Todos os erros" (`todas`) para também nos erros que um `tente ... pegue` vai tratar, antes de o `pegue` começar (`exceptionInfo` diz `breakMode` `always` para esses e `unhandled` para os outros). Sem nenhum filtro o programa roda até o fim e o erro só aparece no console.
+
+Mudar variáveis (`setVariable`): locais e globais, com um valor simples (número, texto, caractere ou lógico) do mesmo tipo da variável; o valor pode ser uma expressão com as variáveis visíveis (`soma * 2`). Um inteiro serve para uma variável real. A mudança vale a partir da próxima instrução.
+
+Voltar no tempo (`stepBack` e `reverseContinue`): o depurador grava a linha de cada passo e, para mostrar um passo antigo, reexecuta o programa do início com a mesma entrada, a mesma semente de números aleatórios (`semente` no `launch`, ou uma sorteada), os mesmos argumentos e as mesmas variáveis mudadas, guardando os retratos de uma janela de passos em volta. `reverseContinue` volta até o ponto de parada anterior (sem olhar condição nem contagem) ou até o começo. Vendo o passado, `next`, `stepIn`, `stepOut` e `continue` andam pelos passos gravados; ao chegar no presente o programa segue de verdade. No passado as variáveis só podem ser vistas, não mudadas. O relógio (`tempo.milissegundos`) não é repetido.
+
 ### Neovim
 
 Servidor de linguagem (Neovim 0.11 ou mais novo, sem plugins):
