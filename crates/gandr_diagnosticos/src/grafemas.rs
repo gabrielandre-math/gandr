@@ -280,6 +280,11 @@ fn categoria(ch: char) -> Cat {
     {
         return Cat::Controle;
     }
+    // abaixo de U+00A9 (o primeiro escalar das tabelas abaixo) só sobra o
+    // caso comum: ASCII e latim sem marcas
+    if c < 0xA9 {
+        return Cat::Outro;
+    }
     if dentro(c, ESTENDE) {
         return Cat::Estende;
     }
@@ -386,6 +391,17 @@ mod testes {
         assert_eq!(contar("\u{1100}\u{1161}\u{11A8}"), 1);
         assert_eq!(contar("नमस्ते"), 4);
         assert_eq!(grafemas("ae\u{301}b"), vec!["a", "e\u{301}", "b"]);
+    }
+
+    #[test]
+    fn atalho_dos_escalares_baixos_confere_com_as_tabelas() {
+        for t in [ESTENDE, MARCA_ESPACADA, PREFIXO, PICTOGRAFICO] {
+            assert!(t.iter().all(|&(ini, _)| ini >= 0xA9));
+        }
+        assert_eq!(categoria('a'), Cat::Outro);
+        assert_eq!(categoria('\u{A8}'), Cat::Outro);
+        assert_eq!(categoria('\u{AD}'), Cat::Controle);
+        assert_eq!(categoria('\u{A9}'), Cat::Pictografico);
     }
 
     #[test]
