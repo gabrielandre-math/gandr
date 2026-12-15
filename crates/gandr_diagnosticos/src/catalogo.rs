@@ -290,6 +290,18 @@ catalogo! {
     "E3061", "objeto sem o membro pedido",
     "Durante a execução, o objeto não tinha o campo ou método usado. Isso acontece quando o valor é de outro tipo do que o esperado (por exemplo, `qualquer`).";
 
+    "E3070", "expressão regular inválida",
+    "O padrão da expressão regular está mal escrito: um parêntese ou colchete sem par, um quantificador sem nada antes, uma opção desconhecida ou um escape que não existe.\n\nErrado:\n    regex(\"[0-9\", \"\")\n    regex(\"a{2,1}\", \"\")\n\nCerto:\n    regex(\"[0-9]+\", \"\")\n    regex(\"a{1,2}\", \"i\")\n\nOpções: i (ignora maiúsculas e minúsculas), m (^ e $ valem em cada linha), s (o ponto também casa com a quebra de linha). Para procurar um símbolo especial ao pé da letra, escape-o com barra invertida: \\. \\( \\[.";
+
+    "E3071", "expressão regular trabalhou demais",
+    "A busca testou caminhos demais e foi interrompida para o programa não travar. Isso acontece com quantificadores aninhados que podem dividir o mesmo texto de muitas formas, como (a+)+ ou (a|a)*.\n\nErrado:\n    \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaab\".corresponde(\"(a+)+c\")\n\nCerto:\n    \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaab\".corresponde(\"a+c\")";
+
+    "E3072", "dados mal formatados",
+    "O texto não está no formato pedido (JSON, CSV, YAML ou TOML). A mensagem mostra a linha e a coluna onde a leitura parou.\n\nErrado:\n    formatos.lerJson(\"{nome: 1}\")      // em JSON as chaves têm aspas\n\nCerto:\n    formatos.lerJson(\"{\\\"nome\\\": 1}\")";
+
+    "E3073", "processo não pôde rodar",
+    "`sistema.executar` não conseguiu iniciar o programa pedido: ele não existe, não está no caminho (PATH) ou o ambiente não permite criar processos (como no editor do navegador).\n\nConfira o nome do programa e teste no terminal antes.";
+
     "E3099", "erro interno do Gandr",
     "Isto é um defeito do Gandr, não do seu programa. Por favor, relate em github.com/gabrielandre-math/gandr com o código que causou o erro.";
 

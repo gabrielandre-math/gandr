@@ -4,6 +4,8 @@
 //! usam a pilha do Rust (os quadros ficam num vetor), então recursão profunda
 //! só para no limite configurado, com o erro E3020.
 
+pub mod nativo;
+pub use nativo::ValorNativo;
 pub mod observar;
 pub mod poo;
 pub mod relogio;
@@ -104,6 +106,11 @@ pub trait Ambiente {
     fn ler_linha(&mut self) -> Option<String>;
     /// Garante que tudo o que foi escrito apareceu (antes de mostrar um erro, por exemplo).
     fn descarregar(&mut self) {}
+    /// Escreve na saída de erro (`sistema.escreverErro`).
+    fn escrever_erro(&mut self, texto: &str) {
+        self.descarregar();
+        eprint!("{texto}");
+    }
     /// Há uma pessoa no terminal (para `pausar()` esperar o Enter)?
     fn interativo(&self) -> bool {
         false
@@ -174,6 +181,11 @@ impl Ambiente for Captura {
         self.saida.borrow_mut().push_str(texto);
     }
 
+    /// Sem terminal separado (testes e editor web), a saída de erro vai junto com a normal.
+    fn escrever_erro(&mut self, texto: &str) {
+        self.saida.borrow_mut().push_str(texto);
+    }
+
     fn ler_linha(&mut self) -> Option<String> {
         self.entrada.pop_front()
     }
@@ -212,6 +224,7 @@ pub fn receptor_de(v: &Valor) -> Option<u8> {
         Valor::Tupla(_) => 6,
         Valor::Intervalo(..) => 7,
         Valor::Conjunto(_) => 8,
+        Valor::Nativo(n) => n.receptor(),
         _ => return None,
     })
 }
@@ -1075,9 +1088,13 @@ impl Vm {
                     let v = self.pop();
                     let it = match v {
                         Valor::Vetor(v) => Iterador::Vetor(v, 0),
-                        Valor::Texto(t) => {
-                            Iterador::Lista(t.chars().map(Valor::Caractere).collect(), 0)
-                        }
+                        Valor::Texto(t) => Iterador::Lista(
+                            gandr_diagnosticos::grafemas::grafemas(&t)
+                                .into_iter()
+                                .map(valor_de_grafema)
+                                .collect(),
+                            0,
+                        ),
                         Valor::Dicionario(d) => Iterador::Lista(
                             d.borrow()
                                 .entradas
@@ -1521,6 +1538,16 @@ pub fn indice_fora(i: i64, n: usize, o_que: &str) -> ErroExec {
     e
 }
 
+/// Um grafema como valor: caractere se for um escalar só, texto se juntar vários
+/// (letra com acento combinado, emoji com tom de pele, bandeira).
+pub fn valor_de_grafema(g: &str) -> Valor {
+    let mut cs = g.chars();
+    match (cs.next(), cs.next()) {
+        (Some(c), None) => Valor::Caractere(c),
+        _ => Valor::texto(g),
+    }
+}
+
 pub fn indexar(c: &Valor, i: &Valor) -> Resultado<Valor> {
     match (c, i) {
         (Valor::Vetor(v), Valor::Inteiro(n)) => {
@@ -1531,12 +1558,14 @@ pub fn indexar(c: &Valor, i: &Valor) -> Resultado<Valor> {
             Ok(v[*n as usize].clone())
         }
         (Valor::Texto(t), Valor::Inteiro(n)) => {
+            // posições contam grafemas: "e\u{301}"[0] é o "é" inteiro
+            let g = gandr_diagnosticos::grafemas::grafemas(t);
             if *n >= 0 {
-                if let Some(c) = t.chars().nth(*n as usize) {
-                    return Ok(Valor::Caractere(c));
+                if let Some(x) = g.get(*n as usize) {
+                    return Ok(valor_de_grafema(x));
                 }
             }
-            Err(indice_fora(*n, t.chars().count(), "texto"))
+            Err(indice_fora(*n, g.len(), "texto"))
         }
         (Valor::Dicionario(d), k) => {
             let Some(chave) = Chave::de(k) else {

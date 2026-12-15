@@ -1,0 +1,23 @@
+// Expressões regulares usadas pelos métodos de texto.
+escreva("ana@gandr.dev".corresponde("[\\w.]+@\\w+\\.\\w+"))
+escreva("ana@gandr.dev!".corresponde("[\\w.]+@\\w+\\.\\w+"))
+escreva("telefone: 81 99999-1234".buscarTodos("\\d+"))
+escreva("a1b22c333".substituirTodos(regex("\\d+"), "#"))
+escreva("2026-12-15".substituirTodos(regex("(\\d+)-(\\d+)-(\\d+)"), "$3/$2/$1"))
+escreva("um, dois;três  quatro".dividir(regex("[,; ]+")))
+escreva("preço: 10 reais".substituirTodos(regex("\\d+"), x => texto(inteiro(x) * 2)))
+
+// grupos, grupos nomeados e posições em grafemas
+var m = "👍🏽 nasceu em 15/12/2026".buscar("(?<dia>\\d\\d)/(?<mes>\\d\\d)/(\\d{4})")
+escreva(m.texto(), m.início(), m.fim())
+escreva(m.grupo(), m.grupo(3), m.grupo("dia"), m.grupos(), m.nomeados())
+escreva("nada aqui".buscar("\\d"))
+
+// quantificadores gulosos e preguiçosos
+escreva("<b>um</b><b>dois</b>".buscarTodos("<b>.*</b>"))
+escreva("<b>um</b><b>dois</b>".buscarTodos("<b>.*?</b>"))
+// âncoras, limites de palavra e alternativas
+escreva("gato gatoeiro pregato".buscarTodos("\\bgato\\b"))
+escreva("cão|gato".corresponde("cão\\|gato"), "gato".corresponde("cão|gato"))
+escreva("Ação ÉPICA".buscarTodos("\\w+"))
+escreva("a b\tc\nd".buscarTodos("\\S"))

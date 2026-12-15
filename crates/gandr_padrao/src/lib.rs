@@ -4,12 +4,18 @@
 //! `gandr_semantica::nativas`; aqui ficam as implementações, ligadas pelo nome.
 //! O teste `toda_assinatura_tem_implementacao` garante que nenhuma falte.
 
+mod arquivos;
+mod colecoes;
 mod ensino;
+mod formatos;
+mod matematica;
 mod modulos;
+mod nativos;
 pub mod regex;
+mod tempo;
 pub mod testador;
+mod texto;
 
-use gandr_diagnosticos::sem_acentos;
 use gandr_semantica::{Receptor, METODOS, NATIVAS};
 use gandr_vm::{
     exibir_real, formatar_numero, Ambiente, Chave, DefMetodo, Dic, ErroExec, FnNativa, Resultado,
@@ -33,6 +39,7 @@ pub fn nativas() -> Vec<(&'static str, FnNativa)> {
                 n.nome,
                 nativa(n.nome)
                     .or_else(|| ensino::nativa(n.nome))
+                    .or_else(|| nativa_nova(n.nome))
                     .unwrap_or_else(|| panic!("nativa sem implementação: {}", n.nome)),
             )
         })
@@ -47,11 +54,30 @@ pub fn metodos() -> Vec<DefMetodo> {
             nome: m.nome,
             f: metodo(m.receptor, m.nome)
                 .or_else(|| ensino::metodo(m.receptor, m.nome))
+                .or_else(|| metodo_novo(m.receptor, m.nome))
                 .unwrap_or_else(|| {
                     panic!("método sem implementação: {}.{}", m.receptor.nome(), m.nome)
                 }),
         })
         .collect()
+}
+
+/// Funções dos módulos de biblioteca separados por assunto.
+fn nativa_nova(nome: &str) -> Option<FnNativa> {
+    colecoes::nativa(nome)
+        .or_else(|| texto::nativa(nome))
+        .or_else(|| matematica::nativa(nome))
+        .or_else(|| tempo::nativa(nome))
+        .or_else(|| formatos::nativa(nome))
+        .or_else(|| arquivos::nativa(nome))
+}
+
+fn metodo_novo(rec: Receptor, nome: &str) -> Option<FnNativa> {
+    texto::metodo(rec, nome)
+        .or_else(|| colecoes::metodo(rec, nome))
+        .or_else(|| matematica::metodo(rec, nome))
+        .or_else(|| tempo::metodo(rec, nome))
+        .or_else(|| arquivos::metodo(rec, nome))
 }
 
 // ----- utilidades ------------------------------------------------------------------
@@ -407,9 +433,9 @@ fn nativa(nome: &str) -> Option<FnNativa> {
         },
         "tamanho" => |_, args| {
             Ok(Valor::Inteiro(match arg(args, 0) {
-                Some(Valor::Texto(t)) => t.chars().count() as i64,
+                Some(Valor::Texto(t)) => gandr_diagnosticos::grafemas::contar(t) as i64,
                 Some(Valor::Vetor(v)) => v.borrow().len() as i64,
-                Some(Valor::Dicionario(d)) => d.borrow().len() as i64,
+                Some(Valor::Dicionario(d)) | Some(Valor::Conjunto(d)) => d.borrow().len() as i64,
                 Some(Valor::Tupla(t)) => t.len() as i64,
                 Some(Valor::Intervalo(a, b, inc)) => tamanho_intervalo(*a, *b, *inc),
                 Some(v) => return Err(tipo_errado("tamanho mede textos e coleções", v)),
@@ -529,7 +555,10 @@ fn nativa(nome: &str) -> Option<FnNativa> {
         "intervalo" => |_, args| Ok(Valor::Intervalo(int(args, 0)?, int(args, 1)?, false)),
         "ordenado" => |vm, args| {
             let mut v = vetor(args, 0)?.borrow().clone();
-            ordenar_por(&mut v, &mut |a, b| modulos::comparar_vm(vm, a, b))?;
+            match arg(args, 1).cloned() {
+                Some(chave) => colecoes::ordenar_com_chave(vm, &mut v, &chave)?,
+                None => ordenar_por(&mut v, &mut |a, b| modulos::comparar_vm(vm, a, b))?,
+            }
             Ok(Valor::vetor(v))
         },
         "mapear" => |vm, args| mapear(vm, &vetor(args, 0)?, args.get(1).unwrap_or(&Valor::Nulo)),
@@ -640,6 +669,10 @@ fn tamanho_intervalo(a: i64, b: i64, inc: bool) -> i64 {
 
 fn extremos(vm: &mut Vm, args: &[Valor], maior: bool) -> Resultado<Valor> {
     let nome = if maior { "máximo" } else { "mínimo" };
+    if let [Valor::Vetor(v), f @ (Valor::Funcao(_) | Valor::Nativa(_))] = args {
+        let itens = v.borrow().clone();
+        return colecoes::extremo_com_chave(vm, &itens, f, maior);
+    }
     if let [Valor::Vetor(v)] = args {
         let itens = v.borrow().clone();
         return extremo(vm, &itens, maior, nome);
@@ -687,7 +720,11 @@ fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
     use Receptor::*;
     Some(match (rec, nome) {
         // texto
-        (Texto, "tamanho") => |_, a| Ok(Valor::Inteiro(texto(a, 0)?.chars().count() as i64)),
+        (Texto, "tamanho") => |_, a| {
+            Ok(Valor::Inteiro(
+                gandr_diagnosticos::grafemas::contar(&texto(a, 0)?) as i64,
+            ))
+        },
         (Texto, "vazio") => |_, a| Ok(Valor::Logico(texto(a, 0)?.is_empty())),
         (Texto, "maiúsculo") => |_, a| Ok(v_texto(texto(a, 0)?.to_uppercase())),
         (Texto, "minúsculo") => |_, a| Ok(v_texto(texto(a, 0)?.to_lowercase())),
@@ -696,14 +733,18 @@ fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             let t = texto(a, 0)?;
             let partes: Vec<Valor> = match arg(a, 1) {
                 None => t.split_whitespace().map(v_texto).collect(),
-                Some(_) => {
+                Some(Valor::Texto(_)) => {
                     let sep = texto(a, 1)?;
                     if sep.is_empty() {
-                        t.chars().map(|c| v_texto(c.to_string())).collect()
+                        gandr_diagnosticos::grafemas::grafemas(&t)
+                            .into_iter()
+                            .map(v_texto)
+                            .collect()
                     } else {
                         t.split(&*sep).map(v_texto).collect()
                     }
                 }
+                Some(_) => return texto::dividir_regex(&t, &texto::regex_de(a, 1)?),
             };
             Ok(Valor::vetor(partes))
         },
@@ -720,14 +761,15 @@ fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             Ok(v_texto(texto(a, 0)?.replace(&*antigo, &texto(a, 2)?)))
         },
         (Texto, "fatiar") => |_, a| {
-            let t: Vec<char> = texto(a, 0)?.chars().collect();
             let fim = arg(a, 2).map(|_| int(a, 2)).transpose()?;
-            let (i, j) = indice_fatia(t.len(), int(a, 1)?, fim);
-            Ok(v_texto(t[i..j].iter().collect::<String>()))
+            Ok(v_texto(texto::fatiar_texto(&texto(a, 0)?, int(a, 1)?, fim)))
         },
         (Texto, "caracteres") => |_, a| {
             Ok(Valor::vetor(
-                texto(a, 0)?.chars().map(Valor::Caractere).collect(),
+                gandr_diagnosticos::grafemas::grafemas(&texto(a, 0)?)
+                    .into_iter()
+                    .map(gandr_vm::valor_de_grafema)
+                    .collect(),
             ))
         },
         (Texto, "repetir") => |_, a| {
@@ -743,12 +785,12 @@ fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             }
             Ok(v_texto(t.repeat(n as usize)))
         },
-        (Texto, "inverter") => |_, a| Ok(v_texto(texto(a, 0)?.chars().rev().collect::<String>())),
+        (Texto, "inverter") => |_, a| Ok(v_texto(texto::inverter_texto(&texto(a, 0)?))),
         (Texto, "encontrar") => |_, a| {
             let t = texto(a, 0)?;
             let p = texto(a, 1)?;
             Ok(match t.find(&*p) {
-                Some(b) => Valor::Inteiro(t[..b].chars().count() as i64),
+                Some(b) => Valor::Inteiro(texto::grafema_do_byte(&t, b)),
                 None => Valor::Nulo,
             })
         },
@@ -761,7 +803,7 @@ fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
         },
         (Texto, "linhas") => |_, a| Ok(Valor::vetor(texto(a, 0)?.lines().map(v_texto).collect())),
         (Texto, "éNúmero") => |_, a| Ok(Valor::Logico(ler_texto_real(&texto(a, 0)?).is_some())),
-        (Texto, "semAcentos") => |_, a| Ok(v_texto(remover_acentos(&texto(a, 0)?))),
+        (Texto, "semAcentos") => |_, a| Ok(v_texto(texto::sem_acentos(&texto(a, 0)?))),
         // caractere
         (Caractere, "éLetra") => |_, a| Ok(Valor::Logico(caractere(a, 0)?.is_alphabetic())),
         (Caractere, "éDígito") => |_, a| Ok(Valor::Logico(caractere(a, 0)?.is_ascii_digit())),
@@ -833,9 +875,10 @@ fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
         (Vetor, "tamanho") => |_, a| Ok(Valor::Inteiro(vetor(a, 0)?.borrow().len() as i64)),
         (Vetor, "vazio") => |_, a| Ok(Valor::Logico(vetor(a, 0)?.borrow().is_empty())),
         (Vetor, "adicionar") => |_, a| {
+            // devolve o próprio vetor, para encadear: v.adicionar(1).adicionar(2)
             let v = vetor(a, 0)?;
             v.borrow_mut().extend(a[1..].iter().cloned());
-            ok_vazio()
+            Ok(Valor::Vetor(v))
         },
         (Vetor, "inserir") => |_, a| {
             let v = vetor(a, 0)?;
@@ -1106,20 +1149,6 @@ fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
         },
         _ => return modulos::metodo(rec, nome),
     })
-}
-
-fn remover_acentos(t: &str) -> String {
-    t.chars()
-        .map(|c| {
-            let s = c.to_string();
-            let base = sem_acentos(&s);
-            if c.is_uppercase() {
-                base.to_uppercase()
-            } else {
-                base
-            }
-        })
-        .collect()
 }
 
 #[cfg(test)]

@@ -1,0 +1,16 @@
+// O valor regex, com opções i (maiúsculas), m (linhas) e s (ponto pega quebra).
+var re = regex("^(\\w+): (\\d+)$", "m")
+escreva(re, re.padrão(), re.opções())
+var texto_alvo = "ana: 7\nbia: 9\ncaio: x"
+para c em re.buscarTodos(texto_alvo) {
+    escreva(c.grupo(1), "tirou", inteiro(c.grupo(2)!))
+}
+var ignora = regex("olá", "i")
+escreva(ignora.corresponde("OLÁ"), ignora.corresponde("ola"))
+escreva(regex("a.b").corresponde("a\nb"), regex("a.b", "s").corresponde("a\nb"))
+var nomeada = regex("(?<ano>\\d{4})-(?<mes>\\d\\d)")
+escreva(nomeada.nomes(), nomeada.substituirTodos("2026-12 e 2027-01", "$<mes>/$<ano>"), nomeada.substituirTodos("2026-12", "\${ano}"))
+escreva(regex(",\\s*").dividir("a, b,c"))
+escreva(regex("(a+)+b").corresponde("aaab"), regex("(\\w)\\1").buscarTodos("aabbcd").tamanho())
+escreva(regex("x{2,3}").buscarTodos("x xx xxxx"))
+escreva(regex("[^aeiou\\s]+").buscarTodos("programar em gandr").mapear(c => c.texto()))

@@ -489,6 +489,16 @@ Mesma API em todos os modos (interpretador, navegador, binário), diferente da D
 
 Os módulos `estruturas` e `algoritmos` são escritos em Gandr legível, documentados com complexidade, e cada operação emite eventos para o visualizador (seção 12.2).
 
+Estado da implementação (biblioteca):
+- Texto é tratado por grafemas estendidos (segmentação escrita à mão, no estilo do UAX #29, sem as regras de conjuntos índicos): `tamanho`, `[i]`, `fatiar`, `subtexto`, `inverter`, `caracteres` e o `para cada` sobre texto contam "ñ", "👍🏽" e "👨‍👩‍👧" como um só caractere.
+- Expressões regulares com motor próprio (`regex("padrão", "opções")`): classes, quantificadores gulosos e preguiçosos, grupos de captura (também com nome, `(?<nome>...)`), grupos sem captura, alternância, âncoras, `\d \w \s \b` e as opções `i`, `m` e `s`. Os métodos de texto `corresponde`, `buscar`, `buscarTodos`, `substituirTodos` e `dividir` aceitam texto ou regex; na substituição, `$1` e `$<nome>` trazem os grupos. Padrão inválido dá E3070 e busca que trabalha demais dá E3071.
+- Globais e apelidos da Delégua da seção 11.1 e os métodos da seção 11.2 existem (inclusive os ordinais da tupla, `t.primeiro` até `t.décimo`). `adicionar` devolve o próprio vetor, `obter(chave, se_ausente)` aceita o valor padrão e `máximo`/`mínimo`/`ordenado` aceitam `chave:`.
+- `matemática` ganhou combinatória, geometria analítica, vetores e matrizes (determinante e inversa por eliminação de Gauss) e frações exatas (`matemática.fração`). `aleatório.amostra` sorteia sem repetição.
+- `tempo` tem datas com fuso (padrão UTC-3, Brasília), durações, formatação e nomes em pt-BR e `tempo.cronômetro()`. Data inválida dá E3072.
+- O módulo da tabela chamado `texto.formato` existe como `formatos`: `json`, `csv`, `yaml`, `toml` e `lerJson`, `lerCsv`, `lerYaml`, `lerToml` (YAML e TOML no subconjunto de configuração: mapas, listas, textos, números, lógicos e tabelas). Dado mal formatado dá E3072.
+- `arquivos` lista, junta e separa caminhos, testa existência, copia, move e apaga; `arquivos.abrir(caminho, modo)` devolve um arquivo com `finalizar()`, para usar com `tendo`. `sistema` executa processos (`sistema.executar`, E3073 se não puder rodar), escreve no erro padrão, informa a arquitetura e lê argumentos nomeados (`--nome=valor`).
+- Ainda faltam os operadores aritméticos diretos entre frações (use os métodos `somar`, `subtrair`, `multiplicar` e `dividir`) e o nome de três níveis `texto.formato`.
+
 ## 12. Recursos de ensino (diferenciais)
 
 ### 12.1 Níveis por disciplina

@@ -8,7 +8,7 @@ use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::rc::Rc;
 
-fn erro_arquivo(caminho: &str, e: std::io::Error) -> ErroExec {
+pub(crate) fn erro_arquivo(caminho: &str, e: std::io::Error) -> ErroExec {
     let motivo = match e.kind() {
         std::io::ErrorKind::NotFound => "o arquivo não existe".to_string(),
         std::io::ErrorKind::PermissionDenied => "sem permissão".to_string(),
@@ -374,6 +374,9 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             }))
         },
         "formatos.json" => |_, a| {
+            if arg(a, 1).is_some() {
+                return crate::formatos::json_com_recuo(a);
+            }
             let mut s = String::new();
             json(a.first().unwrap_or(&Valor::Nulo), &mut s);
             Ok(v_texto(s))
