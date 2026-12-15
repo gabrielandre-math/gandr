@@ -22,9 +22,13 @@ pub(super) fn redefinicoes(programa: &Programa) -> Vec<Diagnostico> {
             _ => continue,
         };
         let marcada = programa.substituidos.contains(&d.id);
-        let da_biblioteca = NATIVAS
-            .iter()
-            .any(|n| !n.nome.contains('.') && sem_acentos(n.nome) == sem_acentos(&d.nome));
+        // os apelidos da Delégua (`número`, `longo`, `incluído`...) são nomes
+        // comuns de variável: uma variável com esse nome só esconde o apelido
+        let da_biblioteca = NATIVAS.iter().any(|n| {
+            !n.nome.contains('.')
+                && sem_acentos(n.nome) == sem_acentos(&d.nome)
+                && (funcao || !n.descricao.contains("Delégua"))
+        });
         let exemplo = if funcao {
             format!("substituir função {}(...)", d.nome)
         } else {
