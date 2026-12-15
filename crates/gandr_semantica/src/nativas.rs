@@ -84,6 +84,10 @@ pub static ESPACOS: &[&str] = &[
     "arquivos",
     "sistema",
     "formatos",
+    // módulo `testes` (seção 13): `teste.pular`, `afirmar.igual`...
+    "testes",
+    "teste",
+    "afirmar",
 ];
 
 /// Espaços que só existem depois de `importar` (os outros estão sempre disponíveis).
@@ -94,6 +98,7 @@ pub static MODULOS_PADRAO: &[&str] = &[
     "sistema",
     "formatos",
     "aleatório",
+    "testes",
 ];
 
 nativas! {
@@ -207,6 +212,46 @@ nativas! {
     "formatos.moeda" => "(valor: real): texto", "O valor em reais: formatos.moeda(1234.5) dá \"R$ 1.234,50\".";
     "formatos.porcentagem" => "(valor: real, casas: inteiro = nulo): texto", "A fração como porcentagem: formatos.porcentagem(0.256) dá \"25,6%\".";
     "formatos.milhares" => "(valor: inteiro): texto", "O número com ponto separando os milhares: 1.234.567.";
+
+    // ----- módulo `testes` (seção 13) -----
+    "testes.teste" => "(nome: texto, corpo: função(): vazio): vazio",
+        "Declara um teste: roda `corpo` e marca o teste como aprovado, ou como falho se uma afirmação falhar ou acontecer um erro. Uma falha não para o programa: o próximo teste roda.";
+    "testes.grupo" => "(nome: texto, corpo: função(): vazio): vazio",
+        "Reúne testes (e outros grupos) sob um nome. Os ganchos declarados dentro do grupo valem só para os testes dele.";
+    "testes.afirmar" => ": qualquer", "As afirmações usadas dentro dos testes: `afirmar.igual(obtido, esperado)`, `afirmar.verdadeiro(x)`...";
+    "testes.antesDeTodos" => "(gancho: função(): vazio): vazio", "Roda o gancho uma vez, antes do primeiro teste do grupo.";
+    "testes.depoisDeTodos" => "(gancho: função(): vazio): vazio", "Roda o gancho uma vez, depois do último teste do grupo.";
+    "testes.antesDeCada" => "(gancho: função(): vazio): vazio", "Roda o gancho antes de cada teste do grupo (e dos grupos de dentro).";
+    "testes.depoisDeCada" => "(gancho: função(): vazio): vazio", "Roda o gancho depois de cada teste do grupo, mesmo quando o teste falha.";
+    "testes.pularTeste" => "(nome: texto, corpo: função(): vazio): vazio", "O mesmo que `teste.pular`: o teste aparece como pulado e não roda.";
+    "testes.apenasTeste" => "(nome: texto, corpo: função(): vazio): vazio", "O mesmo que `teste.apenas`: só os testes marcados assim rodam.";
+    "testes.testeParametrizado" => "(nome: texto, casos: qualquer[], corpo: qualquer): vazio", "O mesmo que `teste.parametrizado`: um teste para cada caso.";
+    "testes.resumo" => "(): inteiro", "Escreve o resumo dos testes que já rodaram (\"3 testes, 2 passaram, 1 falhou\") e devolve quantos falharam.";
+    "teste.pular" => "(nome: texto, corpo: função(): vazio): vazio", "Declara um teste que não roda agora: ele aparece como pulado no resultado.";
+    "teste.apenas" => "(nome: texto, corpo: função(): vazio): vazio", "Declara um teste em foco: quando existe algum, só os testes marcados com `teste.apenas` rodam.";
+    "teste.parametrizado" => "(nome: texto, casos: qualquer[], corpo: qualquer): vazio",
+        "Um teste para cada caso do vetor. Cada caso (uma tupla ou um valor) vira os argumentos de `corpo`: teste.parametrizado(\"soma\", [(1, 2, 3)], função(a, b, c) { ... }).";
+    "afirmar.igual" => "(obtido: qualquer, esperado: qualquer, mensagem: texto = nulo): vazio",
+        "Falha se os valores forem diferentes. Vetores, dicionários e objetos são comparados por dentro, e a falha diz onde está a diferença.";
+    "afirmar.diferente" => "(obtido: qualquer, esperado: qualquer, mensagem: texto = nulo): vazio", "Falha se os valores forem iguais.";
+    "afirmar.verdadeiro" => "(valor: lógico, mensagem: texto = nulo): vazio", "Falha se o valor não for verdadeiro.";
+    "afirmar.falso" => "(valor: lógico, mensagem: texto = nulo): vazio", "Falha se o valor não for falso.";
+    "afirmar.nulo" => "(valor: qualquer, mensagem: texto = nulo): vazio", "Falha se o valor não for nulo.";
+    "afirmar.nãoNulo" => "(valor: qualquer, mensagem: texto = nulo): vazio", "Falha se o valor for nulo.";
+    "afirmar.aproximado" => "(obtido: real, esperado: real, tolerância: real = nulo, mensagem: texto = nulo): vazio",
+        "Falha se a distância entre os números passar da tolerância (0.000001 se omitida). Use para reais, que são aproximados.";
+    "afirmar.contém" => "(coleção: qualquer, item: qualquer, mensagem: texto = nulo): vazio",
+        "Falha se o texto não contiver o pedaço, ou se o vetor, conjunto ou dicionário (pelas chaves) não contiver o item.";
+    "afirmar.tipo" => "(valor: qualquer, tipo: qualquer, mensagem: texto = nulo): vazio",
+        "Falha se o valor não for do tipo: um nome como \"inteiro\" ou \"vetor\", ou uma classe (vale também para as filhas).";
+    "afirmar.maiorQue" => "(valor: qualquer, limite: qualquer, mensagem: texto = nulo): vazio", "Falha se o valor não for maior que o limite.";
+    "afirmar.menorQue" => "(valor: qualquer, limite: qualquer, mensagem: texto = nulo): vazio", "Falha se o valor não for menor que o limite.";
+    "afirmar.lança" => "(ação: qualquer, erro: qualquer = nulo, mensagem: texto = nulo): qualquer",
+        "Roda a função e falha se ela terminar sem erro, ou com um erro de outra classe que não a pedida. Devolve o erro lançado.";
+    "afirmar.erro" => "(mensagem: texto = nulo): vazio", "Marca o teste como falho, com a mensagem.";
+    "afirmar.saída" => "(programa: texto, entrada: texto, esperado: texto, mensagem: texto = nulo): vazio",
+        "Roda outro programa com a entrada dada e falha se ele não escrever exatamente o esperado (funciona em `gandr testar`).";
+
 }
 
 metodos! {

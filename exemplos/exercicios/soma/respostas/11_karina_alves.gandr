@@ -1,0 +1,7 @@
+// aluno: Karina Alves
+var n = leia.inteiro()
+var v: inteiro[] = []
+para i de 1 até n {
+    v.adicionar(leia.inteiro())
+}
+escreva(v.somar())

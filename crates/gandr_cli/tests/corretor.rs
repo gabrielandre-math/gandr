@@ -1,0 +1,331 @@
+//! O corretor automático com as 40 respostas de `exemplos/exercicios/soma/`.
+//!
+//! As respostas são de alunos fictícios: certas, erradas, que não compilam, com
+//! laço infinito, com função proibida, com nível acima do exercício, com
+//! importação recusada e em VisuAlg e Portugol Studio.
+
+use gandr_cli::corretor::{self, Correcao};
+use gandr_cli::exercicio::Exercicio;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+fn pasta_soma() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../exemplos/exercicios/soma")
+}
+
+fn corrigir_soma() -> (Exercicio, Vec<Correcao>, Duration) {
+    let pasta = pasta_soma();
+    let ex = Exercicio::ler(&pasta.join("exercicio.toml")).expect("exercício válido");
+    let respostas = corretor::respostas_da_pasta(&pasta.join("respostas")).unwrap();
+    let inicio = Instant::now();
+    let correcoes = corretor::corrigir_todas(&ex, &respostas);
+    (ex, correcoes, inicio.elapsed())
+}
+
+fn nota_de<'a>(c: &'a [Correcao], arquivo: &str) -> &'a Correcao {
+    c.iter()
+        .find(|x| x.arquivo == arquivo)
+        .unwrap_or_else(|| panic!("não achei a correção de {arquivo}"))
+}
+
+#[test]
+fn quarenta_respostas_com_as_notas_certas() {
+    let (_, c, duracao) = corrigir_soma();
+    assert_eq!(c.len(), 40);
+    let esperadas: &[(&str, f64, usize)] = &[
+        ("01_ana_souza.gandr", 10.0, 6),
+        ("02_bruno_lima.gandr", 10.0, 6),
+        ("03_carla_dias.gandr", 10.0, 6),
+        // fazer..enquanto lê um número a mais quando n = 0
+        ("04_diego_alves.gandr", 8.57, 5),
+        // recursão não faz parte de algoritmos1 (o nível do exercício)
+        ("05_elisa_rocha.gandr", 0.0, 0),
+        ("06_fabio_nunes.gandr", 0.0, 0),
+        ("07_gabriela_melo.gandr", 0.0, 0),
+        // espaço no fim da linha é tolerado
+        ("08_heitor_reis.gandr", 10.0, 6),
+        // laço infinito em cinco testes; só a lista vazia passa
+        ("09_isabela_costa.gandr", 1.43, 1),
+        // função proibida: os testes passam, mas a nota é zero
+        ("10_joao_pedro.gandr", 0.0, 6),
+        ("11_karina_alves.gandr", 0.0, 6),
+        ("12_lucas_martins.gandr", 0.0, 0),
+        ("13_mariana_freitas.gandr", 0.0, 0),
+        ("14_nicolas_barros.gandr", 0.0, 0),
+        ("15_olivia_ramos.gandr", 10.0, 6),
+        ("16_pedro_henrique.gandr", 0.0, 0),
+        ("17_rafaela_campos.gandr", 1.43, 1),
+        ("18_samuel_teixeira.gandr", 0.0, 0),
+        ("19_tatiane_moura.gandr", 10.0, 6),
+        ("20_ulisses_prado.gandr", 1.43, 1),
+        ("21_vanessa_lopes.gandr", 1.43, 1),
+        ("22_wagner_silva.gandr", 10.0, 6),
+        // a função `somar` é dela: não conta como a proibida
+        ("23_xavier_gomes.gandr", 10.0, 6),
+        ("24_yasmin_cardoso.alg", 10.0, 6),
+        ("25_zeca_ferreira.por", 10.0, 6),
+        ("26_amanda_ribeiro.gandr", 1.43, 1),
+        // resto da divisão por zero quando n = 0
+        ("27_breno_cavalcanti.gandr", 8.57, 5),
+        ("28_camila_araujo.gandr", 10.0, 6),
+        ("29_daniel_moreira.gandr", 1.43, 1),
+        ("30_eduarda_pinto.gandr", 0.0, 0),
+        // fim de linha do Windows
+        ("31_felipe_rezende.gandr", 10.0, 6),
+        ("32_giovana_batista.gandr", 0.0, 0),
+        ("33_hugo_monteiro.gandr", 0.0, 0),
+        // tabulação no fim da linha é tolerada
+        ("34_ingrid_vasconcelos.gandr", 10.0, 6),
+        ("35_julio_cesar.gandr", 10.0, 6),
+        ("36_larissa_queiroz.gandr", 10.0, 6),
+        // dicionário não faz parte de algoritmos1
+        ("37_mateus_fonseca.gandr", 0.0, 0),
+        // `somar` só no comentário
+        ("38_natalia_guimaraes.gandr", 10.0, 6),
+        ("39_otavio_sampaio.gandr", 2.86, 2),
+        ("40_paula_xavier.gandr", 10.0, 6),
+    ];
+    assert_eq!(esperadas.len(), 40);
+    for (arquivo, nota, passados) in esperadas {
+        let x = nota_de(&c, arquivo);
+        assert!(
+            (x.nota - nota).abs() < 0.005,
+            "{arquivo}: nota {} (esperava {nota}); observações: {:?}",
+            x.nota,
+            x.observacoes
+        );
+        assert_eq!(x.passados(), *passados, "{arquivo}: {:?}", x.observacoes);
+        assert_eq!(x.total(), 6, "{arquivo}");
+    }
+    // rápido: as 40 respostas (240 execuções) em bem menos de um segundo numa
+    // máquina comum; o limite folgado é para máquinas lentas de integração contínua
+    assert!(
+        duracao < Duration::from_secs(20),
+        "a correção levou {duracao:?}"
+    );
+}
+
+#[test]
+fn nomes_observacoes_e_diagnosticos() {
+    let (_, c, _) = corrigir_soma();
+    // nome do aluno: comentário `// aluno:` ou o nome do arquivo
+    assert_eq!(nota_de(&c, "01_ana_souza.gandr").aluno, "Ana Souza");
+    assert_eq!(nota_de(&c, "24_yasmin_cardoso.alg").aluno, "Yasmin Cardoso");
+    assert_eq!(
+        nota_de(&c, "31_felipe_rezende.gandr").aluno,
+        "31_felipe_rezende"
+    );
+
+    let joao = nota_de(&c, "10_joao_pedro.gandr");
+    assert!(joao.observacoes[0].contains("usa função proibida: `somar` (linha 7)"));
+    assert!(joao.diagnosticos.iter().any(|d| d.contains("E2130")));
+
+    let karina = nota_de(&c, "11_karina_alves.gandr");
+    assert!(
+        karina.observacoes[0].contains("`somar`"),
+        "o método também conta"
+    );
+
+    let lucas = nota_de(&c, "12_lucas_martins.gandr");
+    assert!(lucas.observacoes[0].starts_with("não compilou (E2101 na linha 7"));
+    assert!(lucas.diagnosticos[0].contains("erro[E2101]"));
+
+    let nicolas = nota_de(&c, "14_nicolas_barros.gandr");
+    assert!(nicolas.diagnosticos.iter().any(|d| d.contains("E2132")));
+
+    let pedro = nota_de(&c, "16_pedro_henrique.gandr");
+    assert!(pedro.diagnosticos.iter().any(|d| d.contains("E2131")));
+
+    let giovana = nota_de(&c, "32_giovana_batista.gandr");
+    assert!(giovana
+        .observacoes
+        .iter()
+        .any(|o| o.contains("laço infinito")));
+    assert!(giovana.casos[0]
+        .motivo
+        .as_deref()
+        .unwrap()
+        .contains("limite de 100.000 passos"));
+
+    let breno = nota_de(&c, "27_breno_cavalcanti.gandr");
+    assert!(breno
+        .observacoes
+        .iter()
+        .any(|o| o == "erro de execução em 1 teste (E3002)"));
+
+    let heitor = nota_de(&c, "08_heitor_reis.gandr");
+    assert!(heitor.casos.iter().all(|x| x.passou && x.tolerado));
+}
+
+#[test]
+fn planilha_e_relatorios() {
+    let (ex, c, _) = corrigir_soma();
+    let csv = corretor::csv(&c);
+    let linhas: Vec<&str> = csv.lines().collect();
+    assert_eq!(linhas.len(), 41);
+    assert_eq!(
+        linhas[0],
+        "aluno,arquivo,nota,testes passados,total,observações"
+    );
+    assert_eq!(linhas[1], "Ana Souza,01_ana_souza.gandr,10.00,6,6,");
+    assert!(csv.contains("Diego Alves,04_diego_alves.gandr,8.57,5,6,"));
+
+    // os testes ocultos não mostram entrada nem saída esperada
+    let r = corretor::relatorio(&ex, nota_de(&c, "17_rafaela_campos.gandr"));
+    assert!(r.contains("# Correção: Soma de uma lista de números"));
+    assert!(r.contains("- Nota: **1,4** de 10"));
+    assert!(r.contains("### dois números (peso 1)"));
+    assert!(r.contains("Saída esperada:\n\n```text\n7\n```"));
+    assert!(r.contains("Teste oculto: a entrada e a saída esperada não são mostradas."));
+    assert!(
+        !r.contains("1000000000"),
+        "a entrada de um teste oculto vazou"
+    );
+
+    let r = corretor::relatorio(&ex, nota_de(&c, "13_mariana_freitas.gandr"));
+    assert!(r.contains("## Diagnósticos"));
+    assert!(r.contains("Nenhum teste rodou"));
+
+    let tabela = corretor::tabela(&c);
+    assert!(tabela.starts_with("Aluno"));
+    assert!(tabela.contains("Otávio Sampaio"));
+
+    let nomes = corretor::nomes_de_relatorio(&c);
+    assert_eq!(nomes[0], "01_ana_souza.md");
+
+    let junit = gandr_cli::testes::junit(&corretor::suites(&c));
+    assert!(junit.contains("<testsuites"));
+    assert!(junit.contains("tests=\"240\""));
+}
+
+#[test]
+fn comando_corrigir_grava_os_arquivos() {
+    let destino = std::env::temp_dir().join(format!("gandr-correcao-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&destino);
+    let pasta = pasta_soma();
+    let saida = std::process::Command::new(env!("CARGO_BIN_EXE_gandr"))
+        .arg("corrigir")
+        .arg(pasta.join("exercicio.toml"))
+        .arg(pasta.join("respostas"))
+        .arg("--saida")
+        .arg(&destino)
+        .arg("--formato")
+        .arg("tap")
+        .output()
+        .unwrap();
+    assert!(
+        saida.status.success(),
+        "{}",
+        String::from_utf8_lossy(&saida.stderr)
+    );
+    let texto = String::from_utf8_lossy(&saida.stdout);
+    assert!(texto.contains("40 respostas corrigidas"), "{texto}");
+    assert!(destino.join("notas.csv").is_file());
+    assert!(destino.join("correcao.tap").is_file());
+    let relatorios = std::fs::read_dir(destino.join("relatorios"))
+        .unwrap()
+        .count();
+    assert_eq!(relatorios, 40);
+    let _ = std::fs::remove_dir_all(&destino);
+}
+
+#[test]
+fn testes_em_gandr_com_a_resposta() {
+    let pasta = std::env::temp_dir().join(format!("gandr-exercicio-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&pasta);
+    std::fs::create_dir_all(pasta.join("respostas")).unwrap();
+    std::fs::write(
+        pasta.join("exercicio.toml"),
+        r#"
+titulo = "Maior"
+nivel = "algoritmos1"
+enunciado = "Escreva a função maior(a, b) e use-a para escrever o maior de dois números lidos."
+testes_gandr = "testes_resposta.gandr"
+
+[[teste]]
+nome = "entrada e saída"
+entrada = "4\n9\n"
+saida = "9\n"
+"#,
+    )
+    .unwrap();
+    std::fs::write(
+        pasta.join("testes_resposta.gandr"),
+        r#"importar { teste, afirmar } de testes
+importar { maior } de "resposta.gandr"
+teste("positivos", função() { afirmar.igual(maior(4, 9), 9) })
+teste("negativos", função() { afirmar.igual(maior(-3, -8), -3) })
+"#,
+    )
+    .unwrap();
+    std::fs::write(
+        pasta.join("respostas/certa.gandr"),
+        "exportar função maior(a: inteiro, b: inteiro): inteiro {\n    se a > b { retorna a }\n    retorna b\n}\nescreva(maior(leia.inteiro(), leia.inteiro()))\n",
+    )
+    .unwrap();
+    std::fs::write(
+        pasta.join("respostas/errada.gandr"),
+        "exportar função maior(a: inteiro, b: inteiro): inteiro {\n    retorna b\n}\nescreva(maior(leia.inteiro(), leia.inteiro()))\n",
+    )
+    .unwrap();
+    std::fs::write(pasta.join("respostas/sem_funcao.gandr"), "escreva(9)\n").unwrap();
+    let ex = Exercicio::ler(&pasta.join("exercicio.toml")).unwrap();
+    let respostas = corretor::respostas_da_pasta(&pasta.join("respostas")).unwrap();
+    let c = corretor::corrigir_todas(&ex, &respostas);
+    let certa = nota_de(&c, "certa.gandr");
+    assert_eq!(certa.nota, 10.0, "{:?}", certa.casos);
+    assert_eq!(certa.total(), 3);
+    let errada = nota_de(&c, "errada.gandr");
+    assert_eq!(errada.passados(), 2, "{:?}", errada.casos);
+    assert!((errada.nota - 6.67).abs() < 0.005);
+    let sem = nota_de(&c, "sem_funcao.gandr");
+    assert_eq!(sem.passados(), 1);
+    assert!(sem
+        .observacoes
+        .iter()
+        .any(|o| o.contains("testes em Gandr não rodaram")));
+    let _ = std::fs::remove_dir_all(&pasta);
+}
+
+#[test]
+fn erro_de_sintaxe_da_zero_com_o_diagnostico() {
+    let pasta = std::env::temp_dir().join(format!("gandr-sintaxe-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&pasta);
+    std::fs::create_dir_all(&pasta).unwrap();
+    let arquivo = pasta.join("sem_chave.gandr");
+    std::fs::write(
+        &arquivo,
+        "// aluno: Sem Chave\nvar n = leia.inteiro()\npara i de 1 até n {\n    escreva(i)\n",
+    )
+    .unwrap();
+    let ex = Exercicio::ler(&pasta_soma().join("exercicio.toml")).unwrap();
+    let c = corretor::corrigir_resposta(&ex, &arquivo);
+    assert_eq!(c.nota, 0.0);
+    assert_eq!(c.aluno, "Sem Chave");
+    assert!(
+        c.observacoes[0].starts_with("não compilou (E1002"),
+        "{:?}",
+        c.observacoes
+    );
+    assert!(c.diagnosticos[0].contains("erro[E1002]"));
+    let _ = std::fs::remove_dir_all(&pasta);
+}
+
+#[test]
+fn desconto_em_vez_de_zero() {
+    let texto = r#"
+titulo = "Soma"
+enunciado = "Some."
+funcoes_proibidas = ["somar"]
+desconto_funcao_proibida = 3
+
+[[teste]]
+nome = "um"
+entrada = "2\n3\n4\n"
+saida = "7\n"
+"#;
+    let pasta = pasta_soma();
+    let ex = Exercicio::de_texto(texto, &pasta).unwrap();
+    let c = corretor::corrigir_resposta(&ex, &pasta.join("respostas/10_joao_pedro.gandr"));
+    assert_eq!(c.nota, 7.0, "{:?}", c.observacoes);
+}

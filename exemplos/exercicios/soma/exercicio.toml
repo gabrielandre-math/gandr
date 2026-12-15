@@ -1,0 +1,63 @@
+# Exercício de exemplo para o corretor automático do Gandr.
+#   gandr corrigir exercicio.toml respostas/
+#   gandr exercicio empacotar exercicio.toml
+
+titulo = "Soma de uma lista de números"
+nivel = "algoritmos1"
+
+enunciado = """
+# Soma de uma lista de números
+
+Leia um inteiro `n` e, em seguida, `n` números inteiros, um por linha.
+Escreva a soma deles. Se `n` for zero, a soma é 0.
+
+Não use a função `somar` (nem o método `.somar()` dos vetores): faça a conta
+com um laço.
+
+| Entrada        | Saída |
+|----------------|-------|
+| 2, 3 e 4 (n=2) | 7     |
+"""
+
+arquivo_inicial = """
+var n = leia.inteiro()
+var soma = 0
+// leia os n números e acumule em soma
+escreva(soma)
+"""
+
+funcoes_proibidas = ["somar"]
+limite_passos = 100000
+
+[[teste]]
+nome = "dois números"
+entrada = "2\n3\n4\n"
+saida = "7\n"
+
+[[teste]]
+nome = "um número só"
+entrada = "1\n10\n"
+saida = "10\n"
+
+[[teste]]
+nome = "com negativos"
+entrada = "3\n-1\n-2\n5\n"
+saida = "2\n"
+peso = 2
+
+[[teste]]
+nome = "lista vazia"
+entrada = "0\n"
+saida = "0\n"
+
+[[teste]]
+nome = "cinco números"
+entrada = "5\n1\n2\n3\n4\n5\n"
+saida = "15\n"
+oculto = true
+
+[[teste]]
+nome = "números grandes"
+entrada = "2\n1000000000\n2000000000\n"
+saida = "3000000000\n"
+oculto = true

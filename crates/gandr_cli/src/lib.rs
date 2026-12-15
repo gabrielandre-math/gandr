@@ -14,8 +14,13 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 pub mod chamadas;
+pub mod cobertura;
+pub mod corretor;
+pub mod exercicio;
 pub mod json;
 pub mod rastreio;
+pub mod testes;
+pub mod toml;
 
 pub use gandr_bytecode::Proto;
 

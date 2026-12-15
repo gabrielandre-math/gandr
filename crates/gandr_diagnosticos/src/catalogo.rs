@@ -218,6 +218,18 @@ catalogo! {
     "E2102", "nome já declarado",
     "Já existe uma variável, constante ou função com este nome neste mesmo bloco. Escolha outro nome ou remova a declaração repetida (para mudar o valor, use só `nome = valor`, sem `var`).";
 
+    "E2130", "função proibida no exercício",
+    "O exercício pede que a solução seja escrita sem esta função (ou método), para treinar a lógica que ela esconde. O corretor procura chamadas e métodos com este nome na resposta. Sem desconto definido pelo professor, a nota é zero; com desconto (`desconto_funcao_proibida` no exercicio.toml), a nota perde esse valor.\n\nReescreva a parte que usa a função com laços, comparações e variáveis.";
+
+    "E2131", "recurso recusado pelo corretor",
+    "Na correção automática a resposta roda isolada: não pode importar outros arquivos, nem usar os módulos `arquivos` e `sistema`, nem ler ou gravar o disco. A entrada vem de `leia()` (o corretor fornece a entrada de cada teste) e a resposta sai por `escreva()`.\n\nTire o `importar` e escreva tudo no próprio arquivo da resposta.";
+
+    "E2132", "nível acima do exercício",
+    "O professor fixou um nível (#nível) para o exercício, e a resposta declara um nível mais avançado. A resposta é recusada para que a turma use só o que já foi visto. Apague a linha `#nível` da resposta (o corretor usa o nível do exercício) ou escreva o nível do exercício.";
+
+    "E2133", "exercício mal escrito",
+    "O arquivo exercicio.toml tem um erro: um campo obrigatório faltando (`titulo`, `enunciado` ou pelo menos um `[[teste]]`), um campo com o tipo errado, um campo desconhecido ou um TOML inválido. A mensagem diz a linha e o campo.\n\nRode `gandr exercicio novo pasta` para ver um exemplo completo.";
+
     "E3001", "estouro de inteiro",
     "O resultado não cabe num `inteiro` de 64 bits (o maior é 9223372036854775807). Em vez de dar um número errado em silêncio, o Gandr para e avisa. Fatoriais passam do limite a partir de 21!.\n\nPara números maiores, use `real` (aproximado).";
 
