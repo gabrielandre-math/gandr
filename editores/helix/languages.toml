@@ -1,0 +1,92 @@
+# Configuração do Gandr para o Helix.
+#
+# Copie este conteúdo para ~/.config/helix/languages.toml (ou para a pasta
+# .helix/ do projeto) e copie runtime/queries/gandr/ para
+# ~/.config/helix/runtime/queries/gandr/. Depois:
+#
+#   hx --grammar fetch
+#   hx --grammar build
+#   hx --health gandr
+#
+# Veja editores/helix/LEIA-ME.md.
+
+[language-server.gandr]
+command = "gandr"
+args = ["lsp"]
+# vai para o servidor como initializationOptions
+config = { nivel = "", dicas = { ativas = true } }
+
+[[language]]
+name = "gandr"
+scope = "source.gandr"
+injection-regex = "gandr"
+file-types = ["gandr"]
+roots = ["gandr.toml"]
+comment-token = "//"
+block-comment-tokens = { start = "/*", end = "*/" }
+indent = { tab-width = 4, unit = "    " }
+language-servers = ["gandr"]
+auto-pairs = { '(' = ')', '{' = '}', '[' = ']', '"' = '"', '`' = '`' }
+
+[language.debugger]
+name = "gandr"
+transport = "stdio"
+command = "gandr"
+args = ["dap"]
+
+[[language.debugger.templates]]
+name = "depurar"
+request = "launch"
+completion = [{ name = "arquivo", completion = "filename", default = "." }]
+args = { program = "{0}" }
+
+[[language.debugger.templates]]
+name = "depurar com entrada"
+request = "launch"
+completion = [
+  { name = "arquivo", completion = "filename", default = "." },
+  { name = "arquivo com a entrada", completion = "filename" },
+]
+args = { program = "{0}", arquivoEntrada = "{1}" }
+
+[[language.debugger.templates]]
+name = "parar na primeira linha"
+request = "launch"
+completion = [{ name = "arquivo", completion = "filename", default = "." }]
+args = { program = "{0}", stopOnEntry = true }
+
+[[grammar]]
+name = "gandr"
+# Troque `rev` pelo commit do ramo principal que tiver a gramática que você
+# quer usar. Para usar um clone local, troque a linha inteira por
+#   source = { path = "/caminho/do/gandr/editores/tree-sitter-gandr" }
+source = { git = "https://github.com/gabrielandre-math/gandr", rev = "e044d13449bdbf436affb669213ca881534841ca", subpath = "editores/tree-sitter-gandr" }
+
+# Dialetos que o executável traduz: o servidor de linguagem confere estes
+# arquivos, mas não há gramática tree-sitter para eles (sem realce).
+
+[[language]]
+name = "visualg"
+scope = "source.visualg"
+file-types = ["alg"]
+comment-token = "//"
+indent = { tab-width = 4, unit = "    " }
+language-servers = ["gandr"]
+
+[[language]]
+name = "portugol"
+scope = "source.portugol"
+file-types = ["por"]
+comment-token = "//"
+block-comment-tokens = { start = "/*", end = "*/" }
+indent = { tab-width = 4, unit = "    " }
+language-servers = ["gandr"]
+
+[[language]]
+name = "delegua"
+scope = "source.delegua"
+file-types = ["delegua"]
+comment-token = "//"
+block-comment-tokens = { start = "/*", end = "*/" }
+indent = { tab-width = 4, unit = "    " }
+language-servers = ["gandr"]
