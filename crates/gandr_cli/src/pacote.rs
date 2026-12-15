@@ -68,6 +68,9 @@ pub struct Pacote {
     pub testes: ConfigTestes,
     /// As seções `[pacote]`, `[dependencias]` e `[dependencias-dev]`.
     pub manifesto: gandr_pacotes::manifesto::Manifesto,
+    /// `[permissões] ffi = true`: os programas do projeto podem chamar
+    /// bibliotecas nativas (`externo`), como com `--permitir-ffi`.
+    pub ffi: bool,
 }
 
 /// Mesma comparação de nomes que a diretiva `#nível` (sem acentos nem maiúsculas).
@@ -164,6 +167,13 @@ impl Pacote {
                 ));
             }
         }
+        if let Some(t) = obter(&raiz, &["permissoes", "permissões"]) {
+            if let Some(f) = t.obter("ffi") {
+                p.ffi = f
+                    .logico()
+                    .ok_or("`permissões.ffi` precisa ser verdadeiro ou falso (true ou false)")?;
+            }
+        }
         if let Some(t) = raiz.obter("testes") {
             p.testes = ConfigTestes {
                 pastas: lista_de_textos(t.obter("pastas"), "testes.pastas")?,
@@ -175,6 +185,11 @@ impl Pacote {
             };
         }
         Ok(p)
+    }
+
+    /// O projeto deixa chamar bibliotecas nativas (`externo`)?
+    pub fn permite_ffi(&self) -> bool {
+        self.ffi
     }
 
     pub fn nivel_proprio(&self, nome: &str) -> Option<&NivelProprio> {
