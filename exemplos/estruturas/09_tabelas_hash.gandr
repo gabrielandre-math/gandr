@@ -1,0 +1,25 @@
+#nível estruturas
+// Aula 9: tabelas hash.
+// A função de espalhamento leva cada chave a um balde. Com encadeamento, o
+// balde é uma lista; com endereçamento aberto, a chave procura o próximo balde
+// livre. Em média, buscar e inserir custam O(1).
+importar { TabelaHash, TabelaHashAberta } de estruturas
+
+var estoque = novo TabelaHash<texto, inteiro>(4)
+estoque["caneta"] = 30
+estoque["caderno"] = 12
+estoque["lápis"] = 50
+escreva(estoque, "| fator de carga:", estoque.fatorDeCarga())
+escreva("baldes:", estoque.baldes)
+escreva("caderno fica no balde", estoque.baldeDe("caderno"))
+// mais uma chave passa de 0,75 e a tabela dobra
+estoque["borracha"] = 8
+escreva("capacidade agora:", estoque.capacidade(), "| baldes:", estoque.baldes)
+escreva("estoque de régua:", estoque.obterOu("régua", 0))
+
+var aberta = novo TabelaHashAberta<inteiro, texto>(8)
+para x em [1, 9, 17] { aberta[x] = "v${x}" }
+escreva(aberta, "| colisões:", aberta.colisões)
+aberta.remover(9)
+escreva("depois de remover o 9:", aberta)
+escreva("o 17 ainda é achado:", aberta[17])

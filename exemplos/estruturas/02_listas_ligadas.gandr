@@ -1,0 +1,42 @@
+#nível estruturas
+// Aula 2: listas ligadas.
+// Primeiro à mão: cada nó guarda um valor e a referência ao próximo. Depois,
+// a `ListaLigada` da biblioteca, com os mesmos nomes de campos (`cabeça`,
+// `valor`, `próximo`), que os desenhos usam para mostrar caixas e setas.
+importar { ListaLigada, ListaDuplamenteLigada } de estruturas
+
+classe Nó {
+    valor: inteiro
+    próximo: Nó? = nulo
+    construtor(valor: inteiro) { isto.valor = valor }
+}
+
+// inserir no início é O(1): o novo nó aponta para a antiga cabeça
+var cabeça: Nó? = nulo
+para x em [3, 2, 1] {
+    var novo_ = novo Nó(x)
+    novo_.próximo = cabeça
+    cabeça = novo_
+}
+var s = ""
+var atual = cabeça
+enquanto var nó = atual {
+    s += "${nó.valor} -> "
+    atual = nó.próximo
+}
+escreva(s + "nulo")
+
+// a mesma ideia, pronta
+var l = novo ListaLigada<inteiro>()
+para x em [1, 2, 3] { l.inserirNoFim(x) }
+l.inserirNoInício(0)
+escreva(l, "tamanho", l.tamanho())
+escreva("l[2] =", l[2], "(anda 2 nós a partir da cabeça)")
+l.inverter()
+escreva("invertida:", l)
+escreva("removido do fim:", l.removerDoFim(), l)
+
+// a lista duplamente ligada anda nos dois sentidos
+var d = novo ListaDuplamenteLigada<texto>()
+para x em ["seg", "ter", "qua"] { d.adicionar(x) }
+escreva(d, d.paraVetorInvertido())
