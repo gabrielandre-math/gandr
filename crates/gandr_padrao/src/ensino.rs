@@ -78,7 +78,9 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             Ok(Valor::Nulo)
         },
         "memória" => |vm, _| {
-            let t = vm.retrato(&mut Numeracao::default()).em_texto();
+            let t = vm
+                .retrato_com_destaques(&mut Numeracao::default())?
+                .em_texto();
             vm.escrever(&t);
             Ok(Valor::Nulo)
         },
