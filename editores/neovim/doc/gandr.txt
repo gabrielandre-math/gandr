@@ -1,0 +1,97 @@
+*gandr.txt*  Suporte à linguagem Gandr no Neovim
+
+==============================================================================
+CONTEÚDO                                                      *gandr-conteudo*
+
+  1. Instalação ................................ |gandr-instalacao|
+  2. Configuração .............................. |gandr-configuracao|
+  3. Comandos .................................. |gandr-comandos|
+  4. Depurador ................................. |gandr-depurador|
+  5. Tree-sitter ............................... |gandr-treesitter|
+
+==============================================================================
+1. INSTALAÇÃO                                               *gandr-instalacao*
+
+O plugin precisa do executável `gandr` no PATH (ou da opção `executavel`).
+Ele fica na pasta `editores/neovim` do repositório do Gandr. Com o lazy.nvim,
+a partir de um clone local:
+>lua
+  { dir = '~/gandr/editores/neovim', config = function()
+      require('gandr').setup()
+    end }
+<
+ou direto do repositório, acrescentando a subpasta ao runtimepath:
+>lua
+  { 'gabrielandre-math/gandr',
+    config = function(plugin)
+      vim.opt.rtp:append(plugin.dir .. '/editores/neovim')
+      require('gandr').setup()
+    end }
+<
+Sem gerenciador: copie ou ligue a pasta para
+`~/.local/share/nvim/site/pack/gandr/start/gandr` e chame
+`require('gandr').setup()` no seu init.lua.
+
+==============================================================================
+2. CONFIGURAÇÃO                                           *gandr-configuracao*
+
+                                                               *gandr.setup()*
+>lua
+  require('gandr').setup({
+    executavel = 'gandr',       -- caminho do executável
+    nivel = '',                 -- nível para arquivos sem a diretiva #nível
+    dicas = true,               -- dicas D0xxx do servidor de linguagem
+    lsp = true,                 -- servidor de linguagem (gandr lsp)
+    dap = true,                 -- adaptador do nvim-dap (gandr dap)
+    treesitter = {              -- false desliga o registro do analisador
+      url = 'https://github.com/gabrielandre-math/gandr',
+      location = 'editores/tree-sitter-gandr',
+      branch = 'main',
+    },
+    salvar_antes = true,        -- salva antes de executar ou testar
+    terminal = { altura = 12 }, -- altura da janela dos comandos
+  })
+<
+Servidor de linguagem: no Neovim 0.11 ou mais novo o plugin usa
+|vim.lsp.config()| e |vim.lsp.enable()|. Em versões anteriores usa o
+nvim-lspconfig, se instalado, e senão |vim.lsp.start()| a cada arquivo.
+Vale para os tipos `gandr`, `visualg` (.alg), `portugol` (.por) e
+`delegua` (.delegua).
+
+==============================================================================
+3. COMANDOS                                                   *gandr-comandos*
+
+:GandrExecutar [arquivo]                                      *:GandrExecutar*
+    Executa o arquivo atual (ou o dado) com `gandr executar`, num terminal
+    embaixo. O terminal aceita digitação, então `leia()` funciona.
+
+:GandrPassoAPasso [arquivo]                                *:GandrPassoAPasso*
+    O mesmo com `gandr executar --passo-a-passo`.
+
+:GandrTestar [caminho]                                          *:GandrTestar*
+    Roda `gandr testar` na raiz do projeto (a pasta com `gandr.toml` ou
+    `.git`), ou no arquivo ou pasta dado.
+
+:GandrExplicar [código]                                       *:GandrExplicar*
+    Mostra a explicação longa de um código de erro (`gandr explicar`).
+    Sem argumento, usa o código do diagnóstico na linha do cursor.
+
+==============================================================================
+4. DEPURADOR                                                 *gandr-depurador*
+
+Com o nvim-dap instalado, o setup registra o adaptador `gandr` (o comando
+`gandr dap`) e três configurações: depurar o arquivo atual, depurar pedindo a
+entrada do programa (as linhas que `leia()` lê; `\n` separa as linhas) e
+parar na primeira linha. Use |dap.continue()| para escolher.
+
+==============================================================================
+5. TREE-SITTER                                              *gandr-treesitter*
+
+As consultas (realce, escopos, recuo, dobras, injeções e objetos de texto)
+vêm na pasta `queries/gandr` do plugin. O analisador é compilado pelo
+nvim-treesitter: depois do setup, rode `:TSInstall gandr`.
+
+As consultas são geradas a partir de `editores/tree-sitter-gandr/queries`
+pelo script `editores/gerar-consultas.js`; não as edite aqui.
+
+ vim:tw=78:ts=8:ft=help:norl:
