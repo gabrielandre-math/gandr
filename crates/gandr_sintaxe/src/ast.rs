@@ -329,6 +329,12 @@ pub enum InstrK {
     },
     Retorna(Option<Expr>),
     Sustar(Option<Rotulo>),
+    /// `sustar valor` (ou `sustar rótulo valor`): sai do laço usado como valor
+    /// e dá esse valor a ele.
+    SustarValor {
+        valor: Expr,
+        rotulo: Option<Rotulo>,
+    },
     Continua(Option<Rotulo>),
     Assercao {
         cond: Expr,
@@ -665,6 +671,13 @@ pub enum ExprK {
     Conjunto(Vec<Expr>),
     /// `[x * x para cada x em v se x > 0]`, `{k: v para cada ...}`, `#{x para cada ...}`.
     Compreensao(Box<Compreensao>),
+    /// Laço usado como valor: `para cada x em v { se x > 10 { sustar x } } senão { -1 }`.
+    /// O valor é o de um `sustar valor`; se o laço termina sem `sustar`, é o do
+    /// `senão` (ou nulo, sem `senão`).
+    Laco {
+        laco: Box<Instr>,
+        senao: Option<Box<Expr>>,
+    },
     /// `novo Classe(args)`
     Novo {
         classe: String,

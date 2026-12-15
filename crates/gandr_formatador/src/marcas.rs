@@ -33,6 +33,8 @@ pub(crate) struct Marcas {
     pub operador_decl: Vec<bool>,
     /// `:` de uma fatia (`v[1:3]`): sem espaço em volta.
     pub fatia: Vec<bool>,
+    /// Rótulo de `sustar rótulo valor`: espaço antes do valor, mesmo um `(`.
+    pub rotulo: Vec<bool>,
     /// Índice do par de cada `(`, `[`, `{` e do seu fechamento.
     pub par: Vec<Option<usize>>,
 }
@@ -54,6 +56,7 @@ pub(crate) fn marcar(tokens: &[Token], programa: &Programa) -> Marcas {
             juntar: vec![false; n],
             operador_decl: vec![false; n],
             fatia: vec![false; n],
+            rotulo: vec![false; n],
             par: pares(tokens),
         },
     };
@@ -439,6 +442,12 @@ impl Marcador<'_> {
                 }
             }
             InstrK::Sustar(_) | InstrK::Continua(_) | InstrK::Importar(_) | InstrK::Invalida => {}
+            InstrK::SustarValor { valor, rotulo } => {
+                if let Some(t) = rotulo.as_ref().and_then(|r| self.comeca_em(r.span.inicio)) {
+                    self.marcas.rotulo[t] = true;
+                }
+                self.expr(valor);
+            }
             InstrK::Assercao { cond, mensagem } => {
                 self.expr(cond);
                 if let Some(m) = mensagem {
@@ -628,6 +637,15 @@ impl Marcador<'_> {
                     self.expr(x);
                 }
             }
+            ExprK::Laco { laco, senao } => {
+                self.instr(laco);
+                if let Some(s) = senao {
+                    if let Some(corpo) = corpo_do_laco(laco) {
+                        self.juntar_depois(corpo, &["senao"]);
+                    }
+                    self.expr(s);
+                }
+            }
             ExprK::Ternario(c, a, b) => {
                 for i in self.dentro(c.span.fim, a.span.inicio) {
                     if matches!(self.tk(i), Tk::Interrogacao) {
@@ -705,5 +723,18 @@ impl Marcador<'_> {
                 self.tipo(tipo);
             }
         }
+    }
+}
+
+/// Corpo de um laço (para juntar o `senão` de um laço usado como valor).
+fn corpo_do_laco(laco: &Instr) -> Option<&Bloco> {
+    match &laco.tipo {
+        InstrK::Enquanto { corpo, .. }
+        | InstrK::Fazer { corpo, .. }
+        | InstrK::Repita { corpo, .. }
+        | InstrK::ParaNumerico { corpo, .. }
+        | InstrK::ParaCada { corpo, .. }
+        | InstrK::ParaC { corpo, .. } => Some(corpo),
+        _ => None,
     }
 }

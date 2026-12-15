@@ -1,0 +1,29 @@
+erro[E2061]: `sustar` com valor só funciona num laço usado como valor
+ --> laco_valor_erros.gandr:3:24
+  |
+3 |     se x > 10 { sustar x }
+  |                        ^ este valor não tem para onde ir
+  |
+  = nota: se `x` era um rótulo, nenhum laço em volta tem esse nome
+  = sugestão: guarde o laço numa variável: `var r = para cada x em v { ... sustar x }`
+  = saiba mais: gandr explicar E2061
+
+erro[E2061]: o laço dá valores de tipos diferentes: inteiro e texto
+ --> laco_valor_erros.gandr:5:61
+  |
+5 | var a = para cada x em v { se x > 10 { sustar x } } senão { "nenhum" }
+  |                                                             ^^^^^^^^ isto é texto
+  |
+  = explicação: todos os `sustar valor` e o `senão` de um laço usado como valor precisam dar o mesmo tipo
+  = saiba mais: gandr explicar E2061
+
+erro[E2001]: o operador `+` não funciona entre inteiro? e inteiro
+ --> laco_valor_erros.gandr:7:12
+  |
+7 | escreva(a, b + 1)
+  |            ^   - isto é inteiro
+  |            |
+  |            isto é inteiro?
+  |
+  = saiba mais: gandr explicar E2001
+

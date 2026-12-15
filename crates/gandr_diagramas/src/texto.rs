@@ -43,7 +43,7 @@ fn tipo_agrupado(t: &TipoAst) -> String {
 /// Precedência de cada forma de expressão (maior liga mais forte).
 fn precedencia(e: &Expr) -> u8 {
     match &e.tipo {
-        ExprK::Ternario(..) | ExprK::Lambda(_) => 1,
+        ExprK::Ternario(..) | ExprK::Lambda(_) | ExprK::Laco { .. } => 1,
         ExprK::Coalescencia(..) => 2,
         ExprK::Logica(OpLogico::Ou, ..) => 3,
         ExprK::Logica(OpLogico::E, ..) => 4,
@@ -265,6 +265,21 @@ impl Impressor {
                 s
             }
             ExprK::Alvo => format!("{}?", self.alvo.last().cloned().unwrap_or_default()),
+            ExprK::Laco { laco, senao } => {
+                let cabeca = match &laco.tipo {
+                    InstrK::ParaCada { alvo, iteravel, .. } => {
+                        format!("para cada {} em {}", alvo_texto(alvo), self.expr(iteravel))
+                    }
+                    InstrK::Enquanto { cond, .. } => format!("enquanto {}", self.expr(cond)),
+                    InstrK::Fazer { .. } => "fazer".into(),
+                    InstrK::Repita { .. } => "repita".into(),
+                    _ => "para".into(),
+                };
+                match senao {
+                    Some(s) => format!("{cabeca} {{ ... }} senão {{ {} }}", self.expr(s)),
+                    None => format!("{cabeca} {{ ... }}"),
+                }
+            }
             ExprK::Lambda(f) => {
                 let params: Vec<String> = f
                     .params
@@ -381,6 +396,10 @@ pub fn instrucao(i: &Instr) -> String {
         InstrK::Sustar(r) => match r {
             Some(r) => format!("sustar {}", r.nome),
             None => "sustar".into(),
+        },
+        InstrK::SustarValor { valor, rotulo } => match rotulo {
+            Some(r) => format!("sustar {} {}", r.nome, expr(valor)),
+            None => format!("sustar {}", expr(valor)),
         },
         InstrK::Continua(r) => match r {
             Some(r) => format!("continua {}", r.nome),

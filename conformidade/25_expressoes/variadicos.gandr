@@ -29,11 +29,11 @@ mostrar(1)
 mostrar(1, 2)
 mostrar(1, 2, 3, 4)
 
-função tudo(...itens) {
+função listar(...itens) {
     escreva(itens.tamanho(), itens)
 }
 
-tudo(1, "a", verdadeiro)
+listar(1, "a", verdadeiro)
 
 classe Placar {
     total(base: inteiro, ...pontos: inteiro[]): inteiro {

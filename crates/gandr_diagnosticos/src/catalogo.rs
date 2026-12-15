@@ -221,6 +221,9 @@ catalogo! {
     "E2060", "valor que não pode ser fatiado",
     "A fatia `v[i:j:k]` pega um pedaço de um vetor, de um texto ou de uma tupla: começa na posição `i`, para antes da posição `j` e anda de `k` em `k`. Qualquer um dos três pode ficar de fora (`v[:j]`, `v[i:]`, `v[::-1]`), e posições negativas contam a partir do fim (`v[-2:]` são os dois últimos). Outros valores, como números e dicionários, não têm posições para fatiar.\n\nErrado:\n    var n = 12345\n    escreva(n[0:2])\n\nCerto:\n    var n = 12345\n    escreva(texto(n)[0:2])   // \"12\"";
 
+    "E2061", "laço usado como valor com `sustar` errado",
+    "Um laço pode ser usado como valor: `sustar valor` sai do laço e dá esse valor a ele; se o laço termina sem `sustar`, o valor é o do bloco `senão` (ou nulo, sem `senão`). O `sustar` com valor só tem sentido num laço usado assim, e todos os `sustar valor` e o `senão` precisam dar valores do mesmo tipo. Um `sustar` sem valor dentro desse laço dá nulo, e o tipo do laço vira opcional.\n\nErrado:\n    para cada x em v {\n        se x > 10 { sustar x }\n    }\n    var r = para cada x em v { se x > 10 { sustar x } } senão { \"nenhum\" }\n\nCerto:\n    var r = para cada x em v { se x > 10 { sustar x } } senão { -1 }\n    escreva(r)   // o primeiro valor acima de 10, ou -1";
+
     "E2067", "parâmetro variádico que não é vetor",
     "Os argumentos que sobram chegam ao parâmetro variádico juntos num vetor, então o tipo dele é sempre um vetor: `...valores: real[]` recebe cada argumento como real e, dentro da função, `valores` é um real[]. Sem tipo, cada argumento pode ser de qualquer tipo.\n\nErrado:\n    função média(...valores: real): real { }\n\nCerto:\n    função média(...valores: real[]): real {\n        se valores.tamanho() == 0 { retorna 0.0 }\n        retorna valores.somar() / valores.tamanho()\n    }\n    escreva(média(7.5, 8.0, 9.5))";
 

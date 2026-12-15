@@ -362,6 +362,9 @@ impl Disposicao<'_> {
         }
         let m = self.marcas;
         let (ta, tb) = (self.tk(a), self.tk(b));
+        if m.rotulo[a] {
+            return true;
+        }
         if m.seta_comparacao[a] || m.seta_comparacao[b] {
             return self.havia_espaco(a, b);
         }
