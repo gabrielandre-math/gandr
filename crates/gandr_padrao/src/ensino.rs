@@ -82,6 +82,10 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             vm.escrever(&t);
             Ok(Valor::Nulo)
         },
+        "coletarCiclos" => |vm, _| {
+            let c = vm.coletar_ciclos();
+            Ok(Valor::Inteiro(c.liberados as i64))
+        },
         "pausar" => |vm, _| {
             if let Some(mut obs) = vm.observador.take() {
                 let trecho = vm.trecho_atual();

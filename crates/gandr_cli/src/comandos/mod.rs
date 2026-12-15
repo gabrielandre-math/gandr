@@ -369,6 +369,9 @@ pub fn cmd_rastrear(args: &[String]) -> ExitCode {
     }
     // Modo acessível: um passo por linha, em texto.
     for k in 0..r.passos.len() {
+        for c in r.coletas.iter().filter(|c| c.passo == k) {
+            println!("   {}", gandr_cli::rastreio::explicar_coleta(c));
+        }
         println!("{}. {}", k + 1, explicar(&p, &r, k));
     }
     final_do_rastro(&p, &r);

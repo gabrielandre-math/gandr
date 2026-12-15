@@ -4,12 +4,14 @@
 //! usam a pilha do Rust (os quadros ficam num vetor), então recursão profunda
 //! só para no limite configurado, com o erro E3020.
 
+pub mod coletor;
 pub mod memoria;
 pub mod observar;
 pub mod poo;
 pub mod relogio;
 pub mod valor;
 
+pub use coletor::Coleta;
 use gandr_bytecode::{Constante, Op, Proto};
 use gandr_diagnosticos::{sem_acentos, Diagnostico, Quadro as QuadroDiag, Span};
 pub use observar::{
@@ -263,6 +265,8 @@ pub struct Vm {
     pub limite_pilha_rust: usize,
     /// Maior uso de memória visto pelos limites (bytes acima do início).
     pub pico_memoria: usize,
+    /// Valores liberados pelo coletor de ciclos desde a criação da máquina.
+    pub ciclos_liberados: u64,
     memoria_base: isize,
     inicio_limites: relogio::Instante,
     /// Esperas de `tempo.dormir` que o ambiente não esperou de verdade (o
@@ -310,10 +314,25 @@ impl Vm {
             limite_tempo: None,
             limite_pilha_rust: memoria::orcamento_pilha(),
             pico_memoria: 0,
+            ciclos_liberados: 0,
             memoria_base: memoria::bytes_em_uso(),
             inicio_limites: relogio::Instante::now(),
             dormido: std::time::Duration::ZERO,
         }
+    }
+
+    /// Roda o coletor de ciclos agora (também roda sozinho quando a lista de
+    /// candidatos passa do limite) e avisa o observador do que foi liberado.
+    pub fn coletar_ciclos(&mut self) -> Coleta {
+        let c = coletor::coletar();
+        self.ciclos_liberados += c.liberados as u64;
+        if c.liberados > 0 {
+            if let Some(mut obs) = self.observador.take() {
+                obs.coleta(self, &c);
+                self.observador = Some(obs);
+            }
+        }
+        c
     }
 
     /// Começa a contar o tempo e a memória para os limites (a execução do
@@ -637,12 +656,16 @@ impl Vm {
         }
         loop {
             self.contadores.passos += 1;
-            if self.contadores.passos & 0x3FF == 0
-                && (self.limite_memoria.is_some() || self.limite_tempo.is_some())
-            {
-                if let Err(e) = self.vigiar_limites() {
-                    ip += 1;
-                    erro!(e);
+            if self.contadores.passos & 0x3FF == 0 {
+                if coletor::hora_de_coletar() {
+                    salvar!();
+                    self.coletar_ciclos();
+                }
+                if self.limite_memoria.is_some() || self.limite_tempo.is_some() {
+                    if let Err(e) = self.vigiar_limites() {
+                        ip += 1;
+                        erro!(e);
+                    }
                 }
             }
             if self.observador.is_some() {
@@ -731,7 +754,10 @@ impl Vm {
                     self.contadores.atribuicoes += 1;
                     let v = self.pop();
                     match &self.pilha[base + i as usize] {
-                        Valor::Celula(c) => *c.borrow_mut() = v,
+                        Valor::Celula(c) => {
+                            let velho = std::mem::replace(&mut *c.borrow_mut(), v);
+                            memoria::soltar(velho);
+                        }
                         _ => {
                             self.pilha[base + i as usize] = Valor::Celula(Rc::new(RefCell::new(v)))
                         }
@@ -744,11 +770,15 @@ impl Vm {
                 Op::GuardaCaptura(i) => {
                     self.contadores.atribuicoes += 1;
                     let v = self.pop();
-                    *closure.capturas[i as usize].borrow_mut() = v;
+                    let velho =
+                        std::mem::replace(&mut *closure.capturas[i as usize].borrow_mut(), v);
+                    memoria::soltar(velho);
                 }
                 Op::Nativa(i) => self.pilha.push(Valor::Nativa(i)),
                 Op::Pop => {
-                    self.pilha.pop();
+                    if let Some(v) = self.pilha.pop() {
+                        memoria::soltar(v);
+                    }
                 }
                 Op::Dup => {
                     let v = self.pilha.last().unwrap().clone();
@@ -1075,6 +1105,9 @@ impl Vm {
                             let g = self.nativas[i as usize];
                             let r = tentar!(g(self, &args));
                             self.pilha.push(r);
+                            for a in args {
+                                memoria::soltar(a);
+                            }
                         }
                         Valor::Classe(c) => {
                             salvar!();
@@ -1138,6 +1171,9 @@ impl Vm {
                     let g = self.metodos[idx].f;
                     let r = tentar!(g(self, &args));
                     self.pilha.push(r);
+                    for a in args {
+                        memoria::soltar(a);
+                    }
                 }
                 Op::Closure(p) => {
                     let filho = proto.protos[p as usize].clone();
@@ -1168,7 +1204,13 @@ impl Vm {
                     } else {
                         Valor::Nulo
                     };
-                    self.pilha.truncate(base - 1);
+                    if self.pilha[base - 1..].iter().any(Valor::pode_ter_ciclo) {
+                        for v in self.pilha.drain(base - 1..) {
+                            memoria::soltar(v);
+                        }
+                    } else {
+                        self.pilha.truncate(base - 1);
+                    }
                     let q = self.quadros.pop().unwrap();
                     let r = q.construcao.unwrap_or(r);
                     if self.observador.is_some() {
@@ -1456,10 +1498,15 @@ impl Vm {
 
 /// As globais e a pilha saem pela fila de liberação: estruturas longas
 /// guardadas em variáveis não estouram a pilha do Rust no fim do programa.
+/// Os ciclos que o programa deixou são coletados na hora, para não ficarem
+/// para a próxima execução na mesma linha (editor, servidor de linguagem).
 impl Drop for Vm {
     fn drop(&mut self) {
         memoria::soltar_todos(std::mem::take(&mut self.globais));
         memoria::soltar_todos(std::mem::take(&mut self.pilha));
+        if coletor::candidatos_pendentes() > 0 {
+            coletor::coletar();
+        }
     }
 }
 
