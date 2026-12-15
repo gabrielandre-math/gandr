@@ -308,17 +308,239 @@ def desembrulhar(x):
     return x
 
 
-def regex(padrao, opcoes=""):
-    import re
+class Regex:
+    """O valor regex do Gandr: guarda o padrão e as opções como foram escritos."""
 
-    flags = 0
-    if "i" in opcoes:
-        flags |= re.IGNORECASE
-    if "m" in opcoes:
-        flags |= re.MULTILINE
-    if "s" in opcoes:
-        flags |= re.DOTALL
-    return re.compile(padrao, flags)
+    def __init__(self, padrão, opções=""):
+        import re
+
+        opções = _p(opções, "")
+        for c in opções:
+            if c not in "ims":
+                raise ErroDeValor(f"opção desconhecida `{c}`: as opções são i, m e s")
+        self.padrão = padrão
+        self.opções = "".join(c for c in "ims" if c in opções)
+        flags = 0
+        if "i" in opções:
+            flags |= re.IGNORECASE
+        if "m" in opções:
+            flags |= re.MULTILINE
+        if "s" in opções:
+            flags |= re.DOTALL
+        try:
+            self.re = re.compile(_padrao_python(padrão, "m" in opções), flags)
+        except re.error as e:
+            raise ErroDeValor(f"expressão regular inválida: {e}")
+        self.nomes = list(self.re.groupindex.keys())
+
+    def __eq__(self, outro):
+        return isinstance(outro, Regex) and (self.padrão, self.opções) == (outro.padrão, outro.opções)
+
+    __hash__ = None
+
+    def __str__(self):
+        return "r/" + self.padrão.replace("/", "\\/") + "/" + self.opções
+
+
+def _padrao_python(p, multilinha):
+    """Traduz a sintaxe de regex do Gandr para o módulo re do Python."""
+    r = []
+    i = 0
+    na_classe = False
+    while i < len(p):
+        c = p[i]
+        if c == "\\" and i + 1 < len(p):
+            d = p[i + 1]
+            if d == "k" and p[i + 2 : i + 3] == "<":
+                f = p.index(">", i)
+                r.append("(?P=" + p[i + 3 : f] + ")")
+                i = f + 1
+                continue
+            r.append(c + d)
+            i += 2
+            continue
+        if na_classe:
+            if c == "]":
+                na_classe = False
+        elif c == "[":
+            na_classe = True
+            if p[i + 1 : i + 2] == "]":
+                r.append("[]")
+                i += 2
+                continue
+        elif c == "(" and p[i + 1 : i + 3] == "?<" and p[i + 3 : i + 4] not in ("=", "!"):
+            r.append("(?P<")
+            i += 3
+            continue
+        elif c == "$" and not multilinha:
+            r.append("\\Z")
+            i += 1
+            continue
+        r.append(c)
+        i += 1
+    return "".join(r)
+
+
+class Correspondência:
+    def __init__(self, re_, m, alvo):
+        self._m = m
+        self._nomes = re_.re.groupindex
+        g = _graf(alvo) if not alvo.isascii() else None
+        if g is None:
+            self._ini, self._fim = m.start(), m.end()
+        else:
+            # posições em grafemas
+            pos = []
+            k = 0
+            for idx, x in enumerate(g):
+                for _ in x:
+                    pos.append(idx)
+                    k += 1
+            pos.append(len(g))
+            self._ini, self._fim = pos[m.start()], pos[m.end()]
+
+    def __str__(self):
+        return f"<correspondência {_debug(self._m.group(0))} em {self._ini}..{self._fim}>"
+
+
+def regex(padrao, opcoes=""):
+    return Regex(padrao, opcoes)
+
+
+def _como_regex(x):
+    return x if isinstance(x, Regex) else Regex(str(x))
+
+
+def regex_corresponde(r, alvo):
+    return r.re.fullmatch(alvo) is not None
+
+
+def regex_buscar(r, alvo):
+    m = r.re.search(alvo)
+    return Correspondência(r, m, alvo) if m else None
+
+
+def regex_buscarTodos(r, alvo):
+    return [Correspondência(r, m, alvo) for m in r.re.finditer(alvo)]
+
+
+def _expandir(r, m, modelo):
+    s = []
+    i = 0
+    n = r.re.groups
+    while i < len(modelo):
+        c = modelo[i]
+        if c == "$" and i + 1 < len(modelo):
+            d = modelo[i + 1]
+            if d == "$":
+                s.append("$")
+                i += 2
+                continue
+            if d.isdigit() and d.isascii():
+                j = i + 1
+                k = 0
+                while j < len(modelo) and modelo[j].isdigit() and modelo[j].isascii() and k * 10 + int(modelo[j]) <= n:
+                    k = k * 10 + int(modelo[j])
+                    j += 1
+                if j == i + 1:
+                    raise ErroDeValor(f"${d} se refere a um grupo que não existe")
+                s.append(m.group(k) or "")
+                i = j
+                continue
+            if d in "{<":
+                fecha = "}" if d == "{" else ">"
+                f = modelo.find(fecha, i + 2)
+                if f >= 0:
+                    nome = modelo[i + 2 : f]
+                    if nome.isdigit() and int(nome) <= n:
+                        g = int(nome)
+                    elif nome in r.re.groupindex:
+                        g = r.re.groupindex[nome]
+                    else:
+                        raise ErroDeValor(f"não existe grupo chamado `{nome}` para ${d}{nome}{fecha}")
+                    s.append(m.group(g) or "")
+                    i = f + 1
+                    continue
+        s.append(c)
+        i += 1
+    return "".join(s)
+
+
+def regex_substituirTodos(r, alvo, novo_texto):
+    if isinstance(novo_texto, str):
+        return r.re.sub(lambda m: _expandir(r, m, novo_texto), alvo)
+    if callable(novo_texto):
+        return r.re.sub(lambda m: texto(novo_texto(m.group(0))), alvo)
+    raise ErroDeTipo("o substituto precisa ser um texto ou uma função")
+
+
+def regex_dividir(r, alvo):
+    partes = []
+    ultimo = 0
+    for m in r.re.finditer(alvo):
+        if m.start() == m.end() and (m.start() == 0 or m.start() == len(alvo)):
+            continue
+        partes.append(alvo[ultimo : m.start()])
+        ultimo = m.end()
+    partes.append(alvo[ultimo:])
+    return partes
+
+
+def regex_padrão(r):
+    return r.padrão
+
+
+def regex_opções(r):
+    return r.opções
+
+
+def regex_nomes(r):
+    return list(r.nomes)
+
+
+def correspondência_texto(m):
+    return m._m.group(0)
+
+
+def correspondência_início(m):
+    return m._ini
+
+
+def correspondência_fim(m):
+    return m._fim
+
+
+def correspondência_grupo(m, qual=None):
+    if qual is None or qual is AUSENTE:
+        return m._m.group(0)
+    if isinstance(qual, str):
+        if qual not in m._nomes:
+            raise ErroDeChave(f"não existe grupo chamado {_debug(qual)}")
+        return m._m.group(qual)
+    n = m._m.re.groups
+    if not 0 <= qual <= n:
+        raise ErroDeÍndice(f"a expressão tem {n} grupo{'' if n == 1 else 's'}; o grupo {qual} não existe")
+    return m._m.group(qual)
+
+
+def correspondência_grupos(m):
+    return list(m._m.groups())
+
+
+def correspondência_nomeados(m):
+    return dict(m._m.groupdict())
+
+
+def texto_corresponde(t, expressão):
+    return regex_corresponde(_como_regex(expressão), t)
+
+
+def texto_buscar(t, expressão):
+    return regex_buscar(_como_regex(expressão), t)
+
+
+def texto_buscarTodos(t, expressão):
+    return [m.group(0) for m in _como_regex(expressão).re.finditer(t)]
 
 
 def sem_tradução(nome):
@@ -836,8 +1058,36 @@ def de_até(início, fim, passo):
     return range(início, fim - 1, passo)
 
 
+def _letra(g):
+    """Um grafema: caractere se for um escalar só, texto se juntar vários."""
+    return Caractere(g) if len(g) == 1 else g
+
+
 def caracteres(t):
-    return [Caractere(c) for c in t]
+    if t.isascii() and "\r\n" not in t:
+        return [Caractere(c) for c in t]
+    return [_letra(g) for g in _graf(t)]
+
+
+def car_em(t, i):
+    """`t[i]` contando grafemas."""
+    g = t if t.isascii() and "\r\n" not in t else _graf(t)
+    if i < 0 or i >= len(g):
+        raise _fora(i, len(g), "texto")
+    return _letra(g[i])
+
+
+def índice(o, i):
+    """`o[i]` com a mesma conferência de limites do Gandr."""
+    if o is None:
+        raise ErroDeNulo("acesso com [ ] num valor nulo")
+    if isinstance(o, str):
+        return car_em(o, i)
+    if isinstance(o, (list, tuple)):
+        if not isinstance(i, int) or isinstance(i, bool) or i < 0 or i >= len(o):
+            raise _fora(i, len(o), "tupla" if isinstance(o, tuple) else "vetor")
+        return o[i]
+    return o[i]
 
 
 def iterar(x):
@@ -849,6 +1099,8 @@ def iterar(x):
 def tamanho(v):
     if v is None:
         raise ErroDeNulo("tamanho de um valor nulo")
+    if isinstance(v, str):
+        return len(_graf(v))
     return len(v)
 
 
@@ -1018,7 +1270,7 @@ def paraCada(valores, f):
 
 def inverter(valores):
     if isinstance(valores, str):
-        return valores[::-1]
+        return "".join(reversed(_graf(valores)))
     if isinstance(valores, tuple):
         return valores[::-1]
     return list(reversed(valores))
@@ -1063,6 +1315,10 @@ def tipo_de(v, estatico=None):
         return "conjunto"
     if isinstance(v, Intervalo):
         return "intervalo"
+    if isinstance(v, Regex):
+        return "regex"
+    if isinstance(v, Correspondência):
+        return "correspondência"
     if isinstance(v, Objeto):
         return type(v).__name__
     if callable(v):
@@ -1239,15 +1495,30 @@ sistema.escreverErro = lambda *v: sys.stderr.write(" ".join(texto(x) for x in v)
 
 
 def _graf(t):
-    """Grafemas aproximados: junta as marcas de acento combinadas à letra anterior."""
+    """Grafemas aproximados: marcas combinadas, junções (ZWJ), tons de pele,
+    bandeiras (pares de indicadores regionais) e o par \\r\\n ficam juntos."""
     r = []
     for c in t:
-        if r and (_unicodedata.combining(c) or c in "‍️" or 0x1F3FB <= ord(c) <= 0x1F3FF):
-            r[-1] += c
-        elif r and r[-1].endswith("‍"):
-            r[-1] += c
-        else:
-            r.append(c)
+        o = ord(c)
+        if r:
+            ant = r[-1]
+            u = ord(ant[-1])
+            if (
+                (c == "\n" and ant == "\r")
+                or _unicodedata.category(c) in ("Mn", "Me", "Mc")
+                or o in (0x200D, 0xFE0E, 0xFE0F)
+                or 0x1F3FB <= o <= 0x1F3FF
+                or 0xE0020 <= o <= 0xE007F
+                or u == 0x200D
+                or (
+                    0x1F1E6 <= o <= 0x1F1FF
+                    and 0x1F1E6 <= u <= 0x1F1FF
+                    and sum(1 for x in ant if 0x1F1E6 <= ord(x) <= 0x1F1FF) % 2 == 1
+                )
+            ):
+                r[-1] += c
+                continue
+        r.append(c)
     return r
 
 
@@ -1287,6 +1558,8 @@ def texto_dividir(t, separador=None):
     separador = _p(separador)
     if separador is None:
         return t.split()
+    if isinstance(separador, Regex):
+        return regex_dividir(separador, t)
     if separador == "":
         return _graf(t)
     return t.split(separador)
@@ -1312,7 +1585,15 @@ def texto_substituir(t, antigo, novo_texto):
 
 
 def texto_substituirTodos(t, expressão, novo_texto):
-    return t.replace(expressão, novo_texto)
+    if isinstance(expressão, Regex):
+        return regex_substituirTodos(expressão, t, novo_texto)
+    if expressão == "":
+        raise ErroDeValor("substituirTodos: o texto a procurar está vazio")
+    if isinstance(novo_texto, str):
+        return t.replace(expressão, novo_texto)
+    import re
+
+    return re.sub(re.escape(expressão), lambda m: texto(novo_texto(m.group(0))), t)
 
 
 def _limites(n, início, fim):
@@ -1337,7 +1618,7 @@ texto_subtexto = texto_fatiar
 
 
 def texto_caracteres(t):
-    return [Caractere(g) for g in _graf(t)]
+    return caracteres(t)
 
 
 def texto_grafemas(t):
@@ -1570,11 +1851,17 @@ def vetor_inserir(v, posição, item):
     v.insert(posição, item)
 
 
+def _fora(i, n, oque):
+    if n == 0:
+        faixa = f"o {oque} está vazio"
+    else:
+        faixa = f"o {oque} tem {n} elemento{'' if n == 1 else 's'} (posições 0 a {n - 1})"
+    return ErroDeÍndice(f"posição {i} fora dos limites: {faixa}")
+
+
 def _checar(v, i):
     if not -len(v) <= i < len(v):
-        n = len(v)
-        faixa = f"o vetor tem {n} elementos (posições 0 a {n - 1})" if n else "o vetor está vazio"
-        raise ErroDeÍndice(f"posição {i} fora dos limites: {faixa}")
+        raise _fora(i, len(v), "vetor")
 
 
 def vetor_remover(v, posição):
@@ -1892,3 +2179,708 @@ def conjunto_paraVetor(c):
 
 def conjunto_limpar(c):
     c._d.clear()
+
+
+# ----- mais métodos de números, texto e vetor ------------------------------------------
+
+
+def inteiro_arredondar(n, casas=None):
+    if casas is None or casas is AUSENTE or casas >= 0:
+        return n
+    f = 10 ** min(-casas, 18)
+    r = n + (f // 2 if n >= 0 else -(f // 2))
+    q = abs(r) // f * f
+    return q if r >= 0 else -q
+
+
+def inteiro_arredondarParaBaixo(n):
+    return n
+
+
+inteiro_arredondarParaCima = inteiro_arredondarParaBaixo
+inteiro_truncar = inteiro_arredondarParaBaixo
+
+
+def inteiro_éFinito(n):
+    return True
+
+
+def inteiro_éNaN(n):
+    return False
+
+
+def _real_na_base(x, base):
+    if not math.isfinite(x):
+        return _real(x)
+    neg = x < 0
+    x = abs(x)
+    parte = math.trunc(x)
+    frac = x - parte
+    if parte >= 1.8e19:
+        return _real(-x if neg else x)
+    s = format(int(parte), "b" if base == 2 else "X")
+    if frac > 0:
+        s += "."
+        casas = 0
+        while frac > 0 and casas < 52:
+            frac *= base
+            d = int(frac)
+            s += "0123456789ABCDEF"[d]
+            frac -= d
+            casas += 1
+    return "-" + s if neg else s
+
+
+def real_paraBinário(x):
+    return _real_na_base(x, 2)
+
+
+def real_paraHexadecimal(x):
+    return _real_na_base(x, 16)
+
+
+def texto_bytes(t):
+    return list(t.encode("utf-8"))
+
+
+def texto_escalares(t):
+    return [Caractere(c) for c in t]
+
+
+def _numero_br(x, casas):
+    return f"{float(x):.{min(casas, 20)}f}".replace(".", ",")
+
+
+def _aplicar_espec(v, espec):
+    if espec is None:
+        return _exibir(v, False, ())
+    e = espec.strip()
+    alinhar = None
+    if e and e[0] in "<>^":
+        alinhar = e[0]
+        e = e[1:]
+    largura, _, casas = e.partition(".")
+    try:
+        largura = int(largura) if largura else 0
+    except ValueError:
+        raise ErroDeValor("formatar: largura inválida em {:" + e + "}")
+    numero = isinstance(v, (int, float)) and not isinstance(v, bool)
+    if casas:
+        if not numero:
+            raise ErroDeTipo("formatar: casas decimais só valem para números")
+        s = _numero_br(v, int(casas))
+    else:
+        s = _exibir(v, False, ())
+    n = len(_graf(s))
+    if largura > n:
+        falta = largura - n
+        alinhar = alinhar or (">" if numero else "<")
+        if alinhar == ">":
+            s = " " * falta + s
+        elif alinhar == "^":
+            s = " " * (falta // 2) + s + " " * (falta - falta // 2)
+        else:
+            s = s + " " * falta
+    return s
+
+
+def texto_formatar(modelo, *valores):
+    s = []
+    proximo = 0
+    i = 0
+    while i < len(modelo):
+        c = modelo[i]
+        if c == "{" and modelo[i + 1 : i + 2] == "{":
+            s.append("{")
+            i += 2
+        elif c == "}" and modelo[i + 1 : i + 2] == "}":
+            s.append("}")
+            i += 2
+        elif c == "{":
+            f = modelo.find("}", i)
+            if f < 0:
+                raise ErroDeValor("formatar: `{` sem o `}` que fecha")
+            dentro = modelo[i + 1 : f]
+            pos, dois, espec = dentro.partition(":")
+            pos = pos.strip()
+            if not pos:
+                idx = proximo
+                proximo += 1
+            else:
+                try:
+                    idx = int(pos)
+                except ValueError:
+                    raise ErroDeValor("formatar: {" + dentro + "} não é uma posição válida")
+            if idx >= len(valores):
+                n = len(valores)
+                raise ErroDeValor(
+                    f"formatar: o modelo pede o valor {idx}, mas só {n} {'foi' if n == 1 else 'foram'} passado{'' if n == 1 else 's'}"
+                )
+            s.append(_aplicar_espec(valores[idx], espec if dois else None))
+            i = f + 1
+        elif c == "}":
+            raise ErroDeValor("formatar: `}` sem o `{` que abre")
+        else:
+            s.append(c)
+            i += 1
+    return "".join(s)
+
+
+def vetor_encaixar(v, início, quantidade, *novos):
+    n = len(v)
+    if início < 0:
+        início = max(n + início, 0)
+    início = min(início, n)
+    if quantidade < 0:
+        raise ErroDeValor(f"encaixar: quantidade negativa ({quantidade})")
+    fim = min(início + quantidade, n)
+    removidos = v[início:fim]
+    v[início:fim] = list(novos)
+    return removidos
+
+
+# ----- formatos -----------------------------------------------------------------------
+
+formatos = _Espaço()
+
+
+def _milhares(n):
+    s = str(abs(n))
+    r = []
+    for i, c in enumerate(s):
+        if i > 0 and (len(s) - i) % 3 == 0:
+            r.append(".")
+        r.append(c)
+    return ("-" if n < 0 else "") + "".join(r)
+
+
+def _reais_br(x, casas):
+    s = f"{abs(x):.{casas}f}"
+    parte, _, frac = s.partition(".")
+    r = _milhares(int(parte))
+    if frac:
+        r += "," + frac
+    if x < 0 and any(c not in "0,." for c in r):
+        r = "-" + r
+    return r
+
+
+def _texto_json(t):
+    r = ['"']
+    for c in t:
+        if c == '"':
+            r.append('\\"')
+        elif c == "\\":
+            r.append("\\\\")
+        elif c == "\n":
+            r.append("\\n")
+        elif c == "\t":
+            r.append("\\t")
+        elif c == "\r":
+            r.append("\\r")
+        elif ord(c) < 0x20:
+            r.append("\\u%04x" % ord(c))
+        else:
+            r.append(c)
+    r.append('"')
+    return "".join(r)
+
+
+def _arvore_json(v, caminho):
+    """O valor como árvore de JSON: (tipo, conteúdo)."""
+    if v is None or v is AUSENTE:
+        return ("nulo", None)
+    if isinstance(v, bool):
+        return ("lógico", v)
+    if isinstance(v, int):
+        return ("inteiro", v)
+    if isinstance(v, float):
+        return ("real", v) if math.isfinite(v) else ("nulo", None)
+    if isinstance(v, str):
+        return ("texto", str.__str__(v))
+    if id(v) in caminho:
+        raise Erro(f"o {tipo_de(v)} contém a si mesmo (um ciclo) e não pode virar JSON")
+    caminho = caminho + (id(v),)
+    if isinstance(v, (list, tuple, Conjunto)):
+        return ("lista", [_arvore_json(x, caminho) for x in v])
+    if isinstance(v, dict):
+        return (
+            "mapa",
+            [(k if isinstance(k, str) else _exibir(k, False, ()), _arvore_json(x, caminho)) for k, x in v.items()],
+        )
+    if isinstance(v, Enumeração) and not getattr(v, "_valores", None):
+        return ("texto", v._variante)
+    if isinstance(v, Registro):
+        return ("mapa", [(n, _arvore_json(getattr(v, n), caminho)) for n in type(v)._nomes])
+    if isinstance(v, Objeto):
+        return ("mapa", [(n, _arvore_json(x, caminho)) for n, x in vars(v).items() if not n.startswith("_")])
+    return ("texto", _exibir(v, False, ()))
+
+
+def _escrever_json(a, recuo, nivel, s):
+    tipo, x = a
+
+    def quebra(n):
+        if recuo is not None:
+            s.append("\n" + " " * (recuo * n))
+
+    sep = "," if recuo is not None else ", "
+    if tipo == "nulo":
+        s.append("null")
+    elif tipo == "lógico":
+        s.append("true" if x else "false")
+    elif tipo == "inteiro":
+        s.append(str(x))
+    elif tipo == "real":
+        s.append(_real(x))
+    elif tipo == "texto":
+        s.append(_texto_json(x))
+    elif tipo == "lista":
+        if not x:
+            s.append("[]")
+            return
+        s.append("[")
+        for i, y in enumerate(x):
+            if i > 0:
+                s.append(sep)
+            quebra(nivel + 1)
+            _escrever_json(y, recuo, nivel + 1, s)
+        quebra(nivel)
+        s.append("]")
+    else:
+        if not x:
+            s.append("{}")
+            return
+        s.append("{")
+        for i, (k, y) in enumerate(x):
+            if i > 0:
+                s.append(sep)
+            quebra(nivel + 1)
+            s.append(_texto_json(k) + ": ")
+            _escrever_json(y, recuo, nivel + 1, s)
+        quebra(nivel)
+        s.append("}")
+
+
+def _json(valor, recuo=None):
+    if recuo is AUSENTE:
+        recuo = None
+    if recuo is not None:
+        recuo = max(0, min(16, recuo))
+    s = []
+    _escrever_json(_arvore_json(valor, ()), recuo, 0, s)
+    return "".join(s)
+
+
+class _LeitorJson:
+    def __init__(self, t):
+        self.c = t
+        self.i = 0
+
+    def erro(self, msg):
+        linha = self.c[: min(self.i, len(self.c))].count("\n") + 1
+        return Erro(f"JSON mal formatado na linha {linha}: {msg}")
+
+    def espacos(self):
+        while self.i < len(self.c) and self.c[self.i].isspace():
+            self.i += 1
+
+    def achou(self):
+        if self.i < len(self.c):
+            return f", mas achou '{self.c[self.i]}'"
+        return ", mas o texto acabou"
+
+    def atual(self):
+        return self.c[self.i] if self.i < len(self.c) else None
+
+    def espera(self, ch):
+        self.espacos()
+        if self.atual() == ch:
+            self.i += 1
+        else:
+            raise self.erro(f"esperava '{ch}'{self.achou()}")
+
+    def valor(self, prof):
+        if prof > 500:
+            raise self.erro("aninhamento fundo demais")
+        self.espacos()
+        c = self.atual()
+        if c == "{":
+            self.i += 1
+            m = {}
+            self.espacos()
+            if self.atual() == "}":
+                self.i += 1
+                return m
+            while True:
+                self.espacos()
+                if self.atual() != '"':
+                    raise self.erro(f"as chaves de um objeto JSON ficam entre aspas{self.achou()}")
+                k = self.texto()
+                self.espera(":")
+                m[k] = self.valor(prof + 1)
+                self.espacos()
+                c = self.atual()
+                if c == ",":
+                    self.i += 1
+                elif c == "}":
+                    self.i += 1
+                    return m
+                else:
+                    raise self.erro(f"esperava ',' ou '}}'{self.achou()}")
+        if c == "[":
+            self.i += 1
+            l = []
+            self.espacos()
+            if self.atual() == "]":
+                self.i += 1
+                return l
+            while True:
+                l.append(self.valor(prof + 1))
+                self.espacos()
+                c = self.atual()
+                if c == ",":
+                    self.i += 1
+                elif c == "]":
+                    self.i += 1
+                    return l
+                else:
+                    raise self.erro(f"esperava ',' ou ']'{self.achou()}")
+        if c == '"':
+            return self.texto()
+        if c is not None and (c == "-" or c in "0123456789"):
+            return self.numero()
+        if c is None:
+            raise self.erro("esperava um valor, mas o texto acabou")
+        for p, v in (("true", True), ("false", False), ("null", None)):
+            if self.c.startswith(p, self.i):
+                self.i += len(p)
+                return v
+        raise self.erro(f"valor inesperado{self.achou()}")
+
+    def hex4(self):
+        h = self.c[self.i : self.i + 4]
+        self.i += 4
+        try:
+            if len(h) < 4:
+                raise ValueError
+            return int(h, 16)
+        except ValueError:
+            raise self.erro("\\u precisa de 4 dígitos hexadecimais")
+
+    def texto(self):
+        self.i += 1
+        s = []
+        while True:
+            c = self.atual()
+            if c is None:
+                raise self.erro("texto sem as aspas de fechamento")
+            if c == '"':
+                self.i += 1
+                return "".join(s)
+            if c == "\\":
+                self.i += 1
+                e = self.atual()
+                self.i += 1
+                if e == "u":
+                    cod = self.hex4()
+                    if 0xD800 <= cod < 0xDC00 and self.c.startswith("\\u", self.i):
+                        self.i += 2
+                        baixo = self.hex4()
+                        cod = 0x10000 + ((cod - 0xD800) << 10) + ((baixo - 0xDC00) & 0x3FF)
+                    s.append(chr(cod))
+                elif e in ('"', "\\", "/"):
+                    s.append(e)
+                elif e in ("n", "t", "r", "b", "f"):
+                    s.append({"n": "\n", "t": "\t", "r": "\r", "b": "\b", "f": "\f"}[e])
+                else:
+                    raise self.erro("escape inválido dentro do texto")
+            else:
+                s.append(c)
+                self.i += 1
+
+    def numero(self):
+        ini = self.i
+        while self.i < len(self.c) and (self.c[self.i] in "0123456789+-.eE"):
+            self.i += 1
+        s = self.c[ini : self.i]
+        if not any(x in s for x in ".eE"):
+            try:
+                return int(s)
+            except ValueError:
+                pass
+        try:
+            r = float(s)
+            if math.isfinite(r):
+                return r
+        except ValueError:
+            pass
+        raise self.erro(f"número inválido: {s}")
+
+
+def _ler_json(texto_json):
+    l = _LeitorJson(texto_json)
+    v = l.valor(0)
+    l.espacos()
+    if l.i < len(l.c):
+        raise l.erro(f"sobrou texto depois do valor{l.achou()}")
+    return v
+
+
+def _porcentagem(valor, casas=None):
+    x = valor * 100.0
+    if casas is None or casas is AUSENTE:
+        s = _real(x).replace(".", ",")
+    else:
+        s = _reais_br(x, max(0, min(15, casas)))
+    if s.endswith(",0"):
+        s = s[:-2]
+    return s + "%"
+
+
+formatos.json = _json
+formatos.lerJson = _ler_json
+formatos.moeda = lambda valor: "R$ " + _reais_br(float(valor), 2)
+formatos.porcentagem = _porcentagem
+formatos.milhares = _milhares
+
+
+# ----- sistema e tempo ----------------------------------------------------------------
+
+
+def _variavel(nome):
+    import os
+
+    return os.environ.get(nome)
+
+
+sistema.variável = _variavel
+
+
+def _agora_utc():
+    return _time.gmtime()
+
+
+tempo.data = lambda: _time.strftime("%d/%m/%Y", _agora_utc())
+tempo.hora = lambda: _time.strftime("%H:%M:%S", _agora_utc())
+
+
+# ----- geometria, vetores e matrizes --------------------------------------------------
+
+
+def _numeros(v, o_que):
+    r = []
+    for x in v:
+        if isinstance(x, bool) or not isinstance(x, (int, float)):
+            raise ErroDeTipo(f"{o_que} precisa ter só números")
+        r.append(float(x))
+    return r
+
+
+def _mesma_dimensao(p, q):
+    if len(p) != len(q):
+        raise ErroDeValor(f"os vetores têm tamanhos diferentes ({len(p)} e {len(q)})")
+
+
+def _soma(xs):
+    s = 0.0
+    for x in xs:
+        s += x
+    return s
+
+
+def _matriz(m):
+    r = [_numeros(l, "cada linha da matriz") for l in m]
+    if r and any(len(l) != len(r[0]) for l in r):
+        raise ErroDeValor("as linhas da matriz têm tamanhos diferentes")
+    return r
+
+
+def _quadrada(m, o_que):
+    if any(len(l) != len(m) for l in m):
+        raise ErroDeValor(f"{o_que} só existe para matrizes quadradas (mesmo número de linhas e colunas)")
+
+
+def _limpo(x):
+    r = float(round(x))
+    return r + 0.0 if abs(x - r) < 1e-9 else x
+
+
+def _gauss(m, inverter):
+    n = len(m)
+    a = [l[:] for l in m]
+    inv = [[1.0 if i == j else 0.0 for j in range(n)] for i in range(n)]
+    det = 1.0
+    for c in range(n):
+        p = c
+        for x in range(c, n):
+            if abs(a[x][c]) >= abs(a[p][c]):
+                p = x
+        if abs(a[p][c]) < 1e-12:
+            return 0.0, None
+        if p != c:
+            a[p], a[c] = a[c], a[p]
+            inv[p], inv[c] = inv[c], inv[p]
+            det = -det
+        piv = a[c][c]
+        det *= piv
+        for j in range(n):
+            a[c][j] /= piv
+            inv[c][j] /= piv
+        for i in range(n):
+            if i != c:
+                f = a[i][c]
+                if f != 0.0:
+                    for j in range(n):
+                        a[i][j] -= f * a[c][j]
+                        inv[i][j] -= f * inv[c][j]
+    return _limpo(det), ([[_limpo(x) for x in l] for l in inv] if inverter else None)
+
+
+def _distancia(p, q):
+    p, q = _numeros(p, "o ponto"), _numeros(q, "o ponto")
+    _mesma_dimensao(p, q)
+    return math.sqrt(_soma((x - y) * (x - y) for x, y in zip(p, q)))
+
+
+def _ponto_medio(p, q):
+    p, q = _numeros(p, "o ponto"), _numeros(q, "o ponto")
+    _mesma_dimensao(p, q)
+    return [(x + y) / 2.0 for x, y in zip(p, q)]
+
+
+def _inclinacao(p, q):
+    p, q = _numeros(p, "o ponto"), _numeros(q, "o ponto")
+    if len(p) != 2 or len(q) != 2:
+        raise ErroDeValor("a inclinação é calculada entre pontos do plano: [x, y]")
+    if p[0] == q[0]:
+        raise ErroDeValor("os dois pontos estão na mesma vertical: a reta não tem inclinação")
+    return (q[1] - p[1]) / (q[0] - p[0])
+
+
+def _area_poligono(vertices):
+    ps = [_numeros(p, "cada vértice") for p in vertices]
+    if len(ps) < 3 or any(len(p) != 2 for p in ps):
+        raise ErroDeValor("o polígono precisa de pelo menos 3 vértices [x, y]")
+    s = 0.0
+    for i in range(len(ps)):
+        p, q = ps[i], ps[(i + 1) % len(ps)]
+        s += p[0] * q[1] - q[0] * p[1]
+    return abs(s) / 2.0
+
+
+def _produto_escalar(u, v):
+    u, v = _numeros(u, "o vetor"), _numeros(v, "o vetor")
+    _mesma_dimensao(u, v)
+    return _soma(x * y for x, y in zip(u, v))
+
+
+def _produto_vetorial(u, v):
+    p, q = _numeros(u, "o vetor"), _numeros(v, "o vetor")
+    if len(p) != 3 or len(q) != 3:
+        raise ErroDeValor("o produto vetorial é definido para vetores de 3 coordenadas")
+    return [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]]
+
+
+def _norma(v):
+    return math.sqrt(_soma(x * x for x in _numeros(v, "o vetor")))
+
+
+def _normalizar(v):
+    p = _numeros(v, "o vetor")
+    n = math.sqrt(_soma(x * x for x in p))
+    if n == 0.0:
+        raise ErroDeValor("o vetor nulo não tem direção para normalizar")
+    return [x / n for x in p]
+
+
+def _somar_vetores(u, v):
+    u, v = _numeros(u, "o vetor"), _numeros(v, "o vetor")
+    _mesma_dimensao(u, v)
+    return [x + y for x, y in zip(u, v)]
+
+
+def _subtrair_vetores(u, v):
+    u, v = _numeros(u, "o vetor"), _numeros(v, "o vetor")
+    _mesma_dimensao(u, v)
+    return [x - y for x, y in zip(u, v)]
+
+
+def _multiplicar_vetor(v, k):
+    return [x * float(k) for x in _numeros(v, "o vetor")]
+
+
+def _angulo_entre(u, v):
+    p, q = _numeros(u, "o vetor"), _numeros(v, "o vetor")
+    _mesma_dimensao(p, q)
+    np_ = math.sqrt(_soma(x * x for x in p))
+    nq = math.sqrt(_soma(x * x for x in q))
+    if np_ == 0.0 or nq == 0.0:
+        raise ErroDeValor("o vetor nulo não forma ângulo com outro vetor")
+    c = _soma(x * y for x, y in zip(p, q)) / (np_ * nq)
+    return math.acos(max(-1.0, min(1.0, c)))
+
+
+def _identidade(n):
+    if not 0 <= n <= 1000:
+        raise ErroDeValor(f"identidade({n}): o tamanho vai de 0 a 1000")
+    return [[1.0 if i == j else 0.0 for j in range(n)] for i in range(n)]
+
+
+def _transposta(m):
+    m = _matriz(m)
+    colunas = len(m[0]) if m else 0
+    return [[l[j] for l in m] for j in range(colunas)]
+
+
+def _somar_matrizes(a, b):
+    x, y = _matriz(a), _matriz(b)
+    if len(x) != len(y) or (x and len(x[0]) != len(y[0])):
+        raise ErroDeValor("só dá para somar matrizes do mesmo tamanho")
+    return [[p + q for p, q in zip(l, k)] for l, k in zip(x, y)]
+
+
+def _multiplicar_matrizes(a, b):
+    x, y = _matriz(a), _matriz(b)
+    cx = len(x[0]) if x else 0
+    if cx != len(y):
+        raise ErroDeValor(
+            f"a primeira matriz tem {cx} colunas e a segunda tem {len(y)} linhas; precisam ser iguais"
+        )
+    cy = len(y[0]) if y else 0
+    return [[_soma(l[k] * y[k][j] for k in range(cx)) for j in range(cy)] for l in x]
+
+
+def _determinante(m):
+    m = _matriz(m)
+    _quadrada(m, "o determinante")
+    return _gauss(m, False)[0]
+
+
+def _inversa(m):
+    m = _matriz(m)
+    _quadrada(m, "a inversa")
+    _, inv = _gauss(m, True)
+    if inv is None:
+        raise ErroDeValor("a matriz não tem inversa (o determinante é zero)")
+    return inv
+
+
+matemática.distância = _distancia
+matemática.pontoMédio = _ponto_medio
+matemática.inclinação = _inclinacao
+matemática.áreaPolígono = _area_poligono
+matemática.produtoEscalar = _produto_escalar
+matemática.produtoVetorial = _produto_vetorial
+matemática.norma = _norma
+matemática.normalizar = _normalizar
+matemática.somarVetores = _somar_vetores
+matemática.subtrairVetores = _subtrair_vetores
+matemática.multiplicarVetor = _multiplicar_vetor
+matemática.ânguloEntre = _angulo_entre
+matemática.identidade = _identidade
+matemática.transposta = _transposta
+matemática.somarMatrizes = _somar_matrizes
+matemática.multiplicarMatrizes = _multiplicar_matrizes
+matemática.determinante = _determinante
+matemática.inversa = _inversa

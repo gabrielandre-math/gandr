@@ -267,6 +267,64 @@ pub static IMPLEMENTADAS: &[&str] = &[
     "conjunto.éSubconjunto",
     "conjunto.paraVetor",
     "conjunto.limpar",
+    // mais métodos de números, texto e vetor
+    "inteiro.arredondar",
+    "inteiro.arredondarParaBaixo",
+    "inteiro.arredondarParaCima",
+    "inteiro.truncar",
+    "inteiro.éFinito",
+    "inteiro.éNaN",
+    "real.paraBinário",
+    "real.paraHexadecimal",
+    "texto.bytes",
+    "texto.escalares",
+    "texto.formatar",
+    "vetor.encaixar",
+    "regex.corresponde",
+    "regex.buscar",
+    "regex.buscarTodos",
+    "regex.substituirTodos",
+    "regex.dividir",
+    "regex.padrão",
+    "regex.opções",
+    "regex.nomes",
+    "correspondência.texto",
+    "correspondência.início",
+    "correspondência.fim",
+    "correspondência.grupo",
+    "correspondência.grupos",
+    "correspondência.nomeados",
+    "texto.corresponde",
+    "texto.buscar",
+    "texto.buscarTodos",
+    // formatos, sistema e tempo
+    "formatos.json",
+    "formatos.lerJson",
+    "formatos.moeda",
+    "formatos.porcentagem",
+    "formatos.milhares",
+    "sistema.variável",
+    "tempo.data",
+    "tempo.hora",
+    // geometria, vetores e matrizes
+    "matemática.distância",
+    "matemática.pontoMédio",
+    "matemática.inclinação",
+    "matemática.áreaPolígono",
+    "matemática.produtoEscalar",
+    "matemática.produtoVetorial",
+    "matemática.norma",
+    "matemática.normalizar",
+    "matemática.somarVetores",
+    "matemática.subtrairVetores",
+    "matemática.multiplicarVetor",
+    "matemática.ânguloEntre",
+    "matemática.identidade",
+    "matemática.transposta",
+    "matemática.somarMatrizes",
+    "matemática.multiplicarMatrizes",
+    "matemática.determinante",
+    "matemática.inversa",
 ];
 
 /// O apoio tem esta função ou este método?
@@ -291,7 +349,15 @@ mod testes {
         for nome in IMPLEMENTADAS {
             let espaco_de_nomes = match nome.split_once('.') {
                 Some((espaco, membro)) => {
-                    ["leia", "aleatório", "matemática", "tempo", "sistema"].contains(&espaco)
+                    [
+                        "leia",
+                        "aleatório",
+                        "matemática",
+                        "tempo",
+                        "sistema",
+                        "formatos",
+                    ]
+                    .contains(&espaco)
                         || (["inteiro", "real"].contains(&espaco)
                             && ["de", "máximo", "mínimo"].contains(&membro))
                 }

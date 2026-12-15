@@ -91,7 +91,7 @@ export function car(c) {
 const _segmentador = typeof Intl !== "undefined" && Intl.Segmenter ? new Intl.Segmenter("pt", { granularity: "grapheme" }) : null;
 
 function _grafemas(t) {
-  if (!/[^\x00-\x7f]/.test(t)) return t.split("");
+  if (!/[^\x00-\x7f]/.test(t) && !t.includes("\r\n")) return t.split("");
   if (_segmentador) return Array.from(_segmentador.segment(t), (s) => s.segment);
   return Array.from(t);
 }
@@ -100,11 +100,16 @@ export function car_em(t, i) {
   const g = _grafemas(t);
   const n = Number(i);
   if (n < 0 || n >= g.length) throw _fora(n, g.length, "texto");
-  return car(g[n]);
+  return _letra(g[n]);
+}
+
+// Um grafema: caractere se for um escalar só, texto se juntar vários.
+function _letra(g) {
+  return g.length === 1 || (g.length === 2 && g.codePointAt(0) > 0xffff) ? car(g) : g;
 }
 
 export function caracteres(t) {
-  return _grafemas(t).map(car);
+  return _grafemas(t).map(_letra);
 }
 
 export class Tupla extends Array {
@@ -885,7 +890,6 @@ function _exibir(v, dentro, caminho) {
     }
     return `<${v.constructor.name} #${v._id}>`;
   }
-  if (v instanceof RegExp) return "/" + v.source + "/";
   return String(v);
 }
 
@@ -1289,6 +1293,8 @@ export function tipo_de(v, estatico = null) {
   if (v instanceof Dicionario) return "dicionário";
   if (v instanceof Conjunto) return "conjunto";
   if (v instanceof Intervalo) return "intervalo";
+  if (v instanceof Regex) return "regex";
+  if (v instanceof Correspondência) return "correspondência";
   if (typeof v === "function") return "função";
   if (v instanceof Objeto) return v.constructor.name;
   return typeof v;
@@ -1309,9 +1315,196 @@ export function memorizar(f, nome = f.name) {
   return memorizada;
 }
 
-export function regex(padrao, opcoes = "") {
-  return new RegExp(padrao, opcoes.replace(/[^gimsuy]/g, ""));
+// O valor regex do Gandr: guarda o padrão e as opções como foram escritos.
+const _PALAVRA = "\\p{L}\\p{N}\\p{M}_";
+
+function _padrao_js(p) {
+  // \w e \b do Gandr valem para letras acentuadas: com a opção u, viram classes Unicode
+  let r = "";
+  let naClasse = false;
+  for (let i = 0; i < p.length; i++) {
+    const c = p[i];
+    if (c === "\\" && i + 1 < p.length) {
+      const d = p[i + 1];
+      i++;
+      if (d === "w") r += naClasse ? _PALAVRA : `[${_PALAVRA}]`;
+      else if (d === "W" && !naClasse) r += `[^${_PALAVRA}]`;
+      else if (d === "b" && !naClasse) r += `(?:(?<=[${_PALAVRA}])(?![${_PALAVRA}])|(?<![${_PALAVRA}])(?=[${_PALAVRA}]))`;
+      else if (d === "B" && !naClasse) r += `(?:(?<=[${_PALAVRA}])(?=[${_PALAVRA}])|(?<![${_PALAVRA}])(?![${_PALAVRA}]))`;
+      else if (d === "d") r += naClasse ? "0-9" : "[0-9]";
+      else if (/[A-Za-z0-9^$\\.*+?()[\]{}|\/]/.test(d) || (naClasse && d === "-")) r += "\\" + d;
+      else r += d;
+      continue;
+    }
+    if (naClasse) {
+      if (c === "]") naClasse = false;
+    } else if (c === "[") {
+      naClasse = true;
+      if (p[i + 1] === "^") {
+        r += "[^";
+        i++;
+        continue;
+      }
+    }
+    r += c;
+  }
+  return r;
 }
+
+export class Regex {
+  constructor(padrão, opções = "") {
+    if (opções === null || opções === undefined || opções === AUSENTE) opções = "";
+    for (const c of opções) if (!"ims".includes(c)) throw new ErroDeValor(`opção desconhecida \`${c}\`: as opções são i, m e s`);
+    this.padrão = padrão;
+    this.opções = [..."ims"].filter((c) => opções.includes(c)).join("");
+    try {
+      this.re = new RegExp(_padrao_js(padrão), this.opções + "gu");
+      this.inteira = new RegExp("(?:" + _padrao_js(padrão) + ")(?![\\s\\S])", this.opções + "yu");
+    } catch (e) {
+      throw new ErroDeValor("expressão regular inválida: " + e.message);
+    }
+    this.nomes = [...padrão.matchAll(/\(\?<([A-Za-z_\p{L}][\p{L}\p{N}_]*)>/gu)].map((m) => m[1]);
+    this.grupos = new RegExp("|" + this.re.source, "u").exec("").length - 1;
+  }
+  $igual(outro) {
+    return outro instanceof Regex && outro.padrão === this.padrão && outro.opções === this.opções;
+  }
+  toString() {
+    return "r/" + this.padrão.replaceAll("/", "\\/") + "/" + this.opções;
+  }
+  *_todas(alvo) {
+    this.re.lastIndex = 0;
+    yield* alvo.matchAll(this.re);
+  }
+}
+
+export class Correspondência {
+  constructor(m, alvo) {
+    this._m = m;
+    const ini = m.index;
+    const fim = m.index + m[0].length;
+    this._ini = _grafemas(alvo.slice(0, ini)).length;
+    this._fim = this._ini + _grafemas(alvo.slice(ini, fim)).length;
+    if (ini === fim) this._fim = this._ini;
+  }
+  toString() {
+    return `<correspondência ${_debug(this._m[0])} em ${this._ini}..${this._fim}>`;
+  }
+}
+
+export function regex(padrao, opcoes = "") {
+  return new Regex(padrao, opcoes);
+}
+
+const _como_regex = (x) => (x instanceof Regex ? x : new Regex(String(x)));
+
+export function regex_corresponde(r, alvo) {
+  r.inteira.lastIndex = 0;
+  return r.inteira.test(alvo);
+}
+export function regex_buscar(r, alvo) {
+  for (const m of r._todas(alvo)) return new Correspondência(m, alvo);
+  return null;
+}
+export const regex_buscarTodos = (r, alvo) => Array.from(r._todas(alvo), (m) => new Correspondência(m, alvo));
+
+function _expandir(r, m, modelo) {
+  let s = "";
+  let i = 0;
+  const g = (k) => (m[k] === undefined ? "" : m[k]);
+  while (i < modelo.length) {
+    const c = modelo[i];
+    if (c === "$" && i + 1 < modelo.length) {
+      const d = modelo[i + 1];
+      if (d === "$") {
+        s += "$";
+        i += 2;
+        continue;
+      }
+      if (d >= "0" && d <= "9") {
+        let j = i + 1;
+        let k = 0;
+        while (j < modelo.length && modelo[j] >= "0" && modelo[j] <= "9" && k * 10 + Number(modelo[j]) <= r.grupos) {
+          k = k * 10 + Number(modelo[j]);
+          j++;
+        }
+        if (j === i + 1) throw new ErroDeValor(`$${d} se refere a um grupo que não existe`);
+        s += g(k);
+        i = j;
+        continue;
+      }
+      if (d === "{" || d === "<") {
+        const fecha = d === "{" ? "}" : ">";
+        const f = modelo.indexOf(fecha, i + 2);
+        if (f >= 0) {
+          const nome = modelo.slice(i + 2, f);
+          if (/^\d+$/.test(nome) && Number(nome) <= r.grupos) s += g(Number(nome));
+          else if (r.nomes.includes(nome)) s += m.groups[nome] === undefined ? "" : m.groups[nome];
+          else throw new ErroDeValor(`não existe grupo chamado \`${nome}\` para $${d}${nome}${fecha}`);
+          i = f + 1;
+          continue;
+        }
+      }
+    }
+    s += c;
+    i++;
+  }
+  return s;
+}
+
+export function regex_substituirTodos(r, alvo, novo) {
+  let s = "";
+  let ultimo = 0;
+  for (const m of r._todas(alvo)) {
+    s += alvo.slice(ultimo, m.index);
+    if (typeof novo === "string") s += _expandir(r, m, novo);
+    else if (typeof novo === "function") s += texto(novo(m[0]));
+    else throw new ErroDeTipo("o substituto precisa ser um texto ou uma função");
+    ultimo = m.index + m[0].length;
+  }
+  return s + alvo.slice(ultimo);
+}
+
+export function regex_dividir(r, alvo) {
+  const partes = [];
+  let ultimo = 0;
+  for (const m of r._todas(alvo)) {
+    const fim = m.index + m[0].length;
+    if (m.index === fim && (m.index === 0 || m.index === alvo.length)) continue;
+    partes.push(alvo.slice(ultimo, m.index));
+    ultimo = fim;
+  }
+  partes.push(alvo.slice(ultimo));
+  return partes;
+}
+export const regex_padrão = (r) => r.padrão;
+export const regex_opções = (r) => r.opções;
+export const regex_nomes = (r) => r.nomes.slice();
+
+export const correspondência_texto = (m) => m._m[0];
+export const correspondência_início = (m) => BigInt(m._ini);
+export const correspondência_fim = (m) => BigInt(m._fim);
+export function correspondência_grupo(m, qual = null) {
+  if (qual === null || qual === undefined || qual === AUSENTE) return m._m[0];
+  if (typeof qual === "string") {
+    if (!m._m.groups || !(qual in m._m.groups)) throw new ErroDeChave(`não existe grupo chamado ${_debug(qual)}`);
+    return m._m.groups[qual] === undefined ? null : m._m.groups[qual];
+  }
+  const n = m._m.length - 1;
+  const k = Number(qual);
+  if (k < 0 || k > n) throw new ErroDeÍndice(`a expressão tem ${n} grupo${n === 1 ? "" : "s"}; o grupo ${k} não existe`);
+  return m._m[k] === undefined ? null : m._m[k];
+}
+export const correspondência_grupos = (m) => m._m.slice(1).map((x) => (x === undefined ? null : x));
+export function correspondência_nomeados(m) {
+  const d = new Dicionario();
+  for (const [k, v] of Object.entries(m._m.groups || {})) d.set(k, v === undefined ? null : v);
+  return d;
+}
+
+export const texto_corresponde = (t, e) => regex_corresponde(_como_regex(e), t);
+export const texto_buscar = (t, e) => regex_buscar(_como_regex(e), t);
+export const texto_buscarTodos = (t, e) => Array.from(_como_regex(e)._todas(t), (m) => m[0]);
 
 // ----- aleatório ----------------------------------------------------------------------
 
@@ -1514,6 +1707,7 @@ export const texto_apararFim = (t) => t.trimEnd();
 export function texto_dividir(t, separador = null) {
   if (separador === null || separador === undefined) return t.split(/\s+/).filter((p) => p);
   if (separador === "") return _grafemas(t);
+  if (separador instanceof Regex) return regex_dividir(separador, t);
   return t.split(separador);
 }
 export const texto_inclui = (t, parte) => t.includes(String(parte));
@@ -1521,7 +1715,12 @@ export const texto_contém = texto_inclui;
 export const texto_começaCom = (t, p) => t.startsWith(String(p));
 export const texto_terminaCom = (t, s) => t.endsWith(String(s));
 export const texto_substituir = (t, a, n) => t.split(String(a)).join(String(n));
-export const texto_substituirTodos = (t, a, n) => (a instanceof RegExp ? t.replace(new RegExp(a.source, a.flags.includes("g") ? a.flags : a.flags + "g"), n) : t.split(String(a)).join(String(n)));
+export function texto_substituirTodos(t, a, n) {
+  if (a instanceof Regex) return regex_substituirTodos(a, t, n);
+  if (a === "") throw new ErroDeValor("substituirTodos: o texto a procurar está vazio");
+  if (typeof n === "string") return t.split(String(a)).join(n);
+  return t.split(String(a)).map((p, i) => (i === 0 ? p : texto(n(a)) + p)).join("");
+}
 export function texto_fatiar(t, início, fim = null) {
   const g = _grafemas(t);
   const [a, b] = _limites(g.length, início, fim);
@@ -1681,7 +1880,14 @@ export const vetor_trocar = (v, i, j) => {
 };
 export const vetor_concatenar = (v, ...outros) => v.concat(...outros.map((o) => Array.from(o)));
 export const vetor_paraTupla = (v) => tup(...v);
-export const vetor_embaralhar = (v) => aleatório.embaralhar(v);
+export function vetor_embaralhar(v, semente = null) {
+  if (semente === null || semente === undefined) return aleatório.embaralhar(v);
+  // com semente, a mesma ordem toda vez (sem mexer no gerador global)
+  const antes = _semente;
+  aleatório.semente(semente);
+  aleatório.embaralhar(v);
+  _semente = antes;
+}
 export function vetor_buscaBinária(v, item) {
   let a = 0;
   let b = v.length - 1;
@@ -1766,3 +1972,551 @@ export const conjunto_diferençaSimétrica = (c, o) => new Conjunto([...[...c].f
 export const conjunto_éSubconjunto = (c, o) => [...c].every((x) => o.has(x));
 export const conjunto_paraVetor = (c) => [...c];
 export const conjunto_limpar = (c) => c._m.clear();
+
+// ----- mais métodos de números, texto e vetor -----------------------------------------
+
+export function inteiro_arredondar(n, casas = null) {
+  if (casas === null || casas === undefined || casas >= 0n) return n;
+  const e = -casas < 18n ? -casas : 18n;
+  const f = 10n ** e;
+  const r = n + (n >= 0n ? f / 2n : -(f / 2n));
+  return (r / f) * f;
+}
+export const inteiro_arredondarParaBaixo = (n) => n;
+export const inteiro_arredondarParaCima = (n) => n;
+export const inteiro_truncar = (n) => n;
+export const inteiro_éFinito = () => true;
+export const inteiro_éNaN = () => false;
+
+function _real_na_base(x, base) {
+  if (!Number.isFinite(x)) return _real(x);
+  const neg = x < 0;
+  x = Math.abs(x);
+  const parte = Math.trunc(x);
+  let frac = x - parte;
+  if (parte >= 1.8e19) return _real(neg ? -x : x);
+  let s = BigInt(parte).toString(base).toUpperCase();
+  if (frac > 0) {
+    s += ".";
+    let casas = 0;
+    while (frac > 0 && casas < 52) {
+      frac *= base;
+      const d = Math.trunc(frac);
+      s += "0123456789ABCDEF"[d];
+      frac -= d;
+      casas++;
+    }
+  }
+  return neg ? "-" + s : s;
+}
+export const real_paraBinário = (x) => _real_na_base(x, 2);
+export const real_paraHexadecimal = (x) => _real_na_base(x, 16);
+
+export const texto_bytes = (t) => Array.from(new TextEncoder().encode(t), (b) => BigInt(b));
+export const texto_escalares = (t) => Array.from(t, (c) => car(c));
+
+function _numero_br(x, casas) {
+  return Number(x).toFixed(Math.min(casas, 20)).replace(".", ",");
+}
+
+function _aplicar_espec(v, espec) {
+  if (espec === null) return _exibir(v, false, []);
+  let e = espec.trim();
+  let alinhar = null;
+  if (e && "<>^".includes(e[0])) {
+    alinhar = e[0];
+    e = e.slice(1);
+  }
+  const ponto = e.indexOf(".");
+  const largTxt = ponto < 0 ? e : e.slice(0, ponto);
+  const casas = ponto < 0 ? null : e.slice(ponto + 1);
+  if (largTxt && !/^\d+$/.test(largTxt)) throw new ErroDeValor("formatar: largura inválida em {:" + e + "}");
+  const largura = largTxt ? Number(largTxt) : 0;
+  const numero = typeof v === "bigint" || typeof v === "number";
+  let s;
+  if (casas !== null) {
+    if (!numero) throw new ErroDeTipo("formatar: casas decimais só valem para números");
+    s = _numero_br(v, Number(casas));
+  } else s = _exibir(v, false, []);
+  const n = _grafemas(s).length;
+  if (largura > n) {
+    const falta = largura - n;
+    const a = alinhar || (numero ? ">" : "<");
+    if (a === ">") s = " ".repeat(falta) + s;
+    else if (a === "^") s = " ".repeat(Math.floor(falta / 2)) + s + " ".repeat(falta - Math.floor(falta / 2));
+    else s = s + " ".repeat(falta);
+  }
+  return s;
+}
+
+export function texto_formatar(modelo, ...valores) {
+  let s = "";
+  let proximo = 0;
+  let i = 0;
+  while (i < modelo.length) {
+    const c = modelo[i];
+    if (c === "{" && modelo[i + 1] === "{") {
+      s += "{";
+      i += 2;
+    } else if (c === "}" && modelo[i + 1] === "}") {
+      s += "}";
+      i += 2;
+    } else if (c === "{") {
+      const f = modelo.indexOf("}", i);
+      if (f < 0) throw new ErroDeValor("formatar: `{` sem o `}` que fecha");
+      const dentro = modelo.slice(i + 1, f);
+      const dois = dentro.indexOf(":");
+      const pos = (dois < 0 ? dentro : dentro.slice(0, dois)).trim();
+      const espec = dois < 0 ? null : dentro.slice(dois + 1);
+      let idx;
+      if (!pos) idx = proximo++;
+      else if (/^\d+$/.test(pos)) idx = Number(pos);
+      else throw new ErroDeValor("formatar: {" + dentro + "} não é uma posição válida");
+      if (idx >= valores.length) {
+        const n = valores.length;
+        throw new ErroDeValor(`formatar: o modelo pede o valor ${idx}, mas só ${n} ${n === 1 ? "foi" : "foram"} passado${n === 1 ? "" : "s"}`);
+      }
+      s += _aplicar_espec(valores[idx], espec);
+      i = f + 1;
+    } else if (c === "}") {
+      throw new ErroDeValor("formatar: `}` sem o `{` que abre");
+    } else {
+      s += c;
+      i++;
+    }
+  }
+  return s;
+}
+
+export function vetor_encaixar(v, início, quantidade, ...novos) {
+  const n = v.length;
+  let ini = Number(início);
+  if (ini < 0) ini = Math.max(n + ini, 0);
+  ini = Math.min(ini, n);
+  if (quantidade < 0) throw new ErroDeValor(`encaixar: quantidade negativa (${quantidade})`);
+  const fim = Math.min(ini + Number(quantidade), n);
+  return v.splice(ini, fim - ini, ...novos);
+}
+
+// ----- formatos -----------------------------------------------------------------------
+
+function _milhares(n) {
+  const neg = n < 0n;
+  const s = (neg ? -n : n).toString();
+  let r = "";
+  for (let i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 === 0) r += ".";
+    r += s[i];
+  }
+  return (neg ? "-" : "") + r;
+}
+
+function _reais_br(x, casas) {
+  const s = Math.abs(x).toFixed(casas);
+  const ponto = s.indexOf(".");
+  const parte = ponto < 0 ? s : s.slice(0, ponto);
+  let r = _milhares(BigInt(parte));
+  if (ponto >= 0) r += "," + s.slice(ponto + 1);
+  if (x < 0 && /[^0,.]/.test(r)) r = "-" + r;
+  return r;
+}
+
+function _texto_json(t) {
+  let r = '"';
+  for (const c of t) {
+    if (c === '"') r += '\\"';
+    else if (c === "\\") r += "\\\\";
+    else if (c === "\n") r += "\\n";
+    else if (c === "\t") r += "\\t";
+    else if (c === "\r") r += "\\r";
+    else if (c.codePointAt(0) < 0x20) r += "\\u" + c.codePointAt(0).toString(16).padStart(4, "0");
+    else r += c;
+  }
+  return r + '"';
+}
+
+function _arvore_json(v, caminho) {
+  if (v === null || v === undefined || v === AUSENTE) return ["nulo", null];
+  if (typeof v === "boolean") return ["lógico", v];
+  if (typeof v === "bigint") return ["inteiro", v];
+  if (typeof v === "number") return Number.isFinite(v) ? ["real", v] : ["nulo", null];
+  if (typeof v === "string") return ["texto", v];
+  if (v instanceof Caractere) return ["texto", v.c];
+  if (caminho.includes(v)) throw new Erro(`o ${tipo_de(v)} contém a si mesmo (um ciclo) e não pode virar JSON`);
+  const c = caminho.concat([v]);
+  if (Array.isArray(v) || v instanceof Conjunto) return ["lista", Array.from(v, (x) => _arvore_json(x, c))];
+  if (v instanceof Dicionario) {
+    const m = [];
+    for (const [k, x] of v) m.push([typeof k === "string" ? k : _exibir(k, false, []), _arvore_json(x, c)]);
+    return ["mapa", m];
+  }
+  if (v instanceof Enumeração && v._valores.length === 0) return ["texto", v._variante];
+  if (v instanceof Registro) return ["mapa", v.constructor._nomes.map((n) => [n, _arvore_json(v[n], c)])];
+  if (v instanceof Objeto) {
+    return ["mapa", Object.keys(v).filter((n) => !n.startsWith("_")).map((n) => [n, _arvore_json(v[n], c)])];
+  }
+  return ["texto", _exibir(v, false, [])];
+}
+
+function _escrever_json(a, recuo, nivel) {
+  const [tipo, x] = a;
+  const quebra = (n) => (recuo === null ? "" : "\n" + " ".repeat(recuo * n));
+  const sep = recuo === null ? ", " : ",";
+  if (tipo === "nulo") return "null";
+  if (tipo === "lógico") return x ? "true" : "false";
+  if (tipo === "inteiro") return x.toString();
+  if (tipo === "real") return _real(x);
+  if (tipo === "texto") return _texto_json(x);
+  if (tipo === "lista") {
+    if (x.length === 0) return "[]";
+    return "[" + x.map((y) => quebra(nivel + 1) + _escrever_json(y, recuo, nivel + 1)).join(sep) + quebra(nivel) + "]";
+  }
+  if (x.length === 0) return "{}";
+  return (
+    "{" +
+    x.map(([k, y]) => quebra(nivel + 1) + _texto_json(k) + ": " + _escrever_json(y, recuo, nivel + 1)).join(sep) +
+    quebra(nivel) +
+    "}"
+  );
+}
+
+function _json(valor, recuo = null) {
+  let r = recuo === null || recuo === undefined || recuo === AUSENTE ? null : Number(recuo);
+  if (r !== null) r = Math.max(0, Math.min(16, r));
+  return _escrever_json(_arvore_json(valor, []), r, 0);
+}
+
+class _LeitorJson {
+  constructor(t) {
+    this.c = Array.from(t);
+    this.i = 0;
+  }
+  erro(msg) {
+    const linha = this.c.slice(0, Math.min(this.i, this.c.length)).filter((c) => c === "\n").length + 1;
+    return new Erro(`JSON mal formatado na linha ${linha}: ${msg}`);
+  }
+  espacos() {
+    while (this.i < this.c.length && /\s/u.test(this.c[this.i])) this.i++;
+  }
+  achou() {
+    return this.i < this.c.length ? `, mas achou '${this.c[this.i]}'` : ", mas o texto acabou";
+  }
+  atual() {
+    return this.i < this.c.length ? this.c[this.i] : null;
+  }
+  espera(ch) {
+    this.espacos();
+    if (this.atual() === ch) this.i++;
+    else throw this.erro(`esperava '${ch}'${this.achou()}`);
+  }
+  valor(prof) {
+    if (prof > 500) throw this.erro("aninhamento fundo demais");
+    this.espacos();
+    const c = this.atual();
+    if (c === "{") {
+      this.i++;
+      const m = new Dicionario();
+      this.espacos();
+      if (this.atual() === "}") {
+        this.i++;
+        return m;
+      }
+      for (;;) {
+        this.espacos();
+        if (this.atual() !== '"') throw this.erro(`as chaves de um objeto JSON ficam entre aspas${this.achou()}`);
+        const k = this.texto();
+        this.espera(":");
+        m.set(k, this.valor(prof + 1));
+        this.espacos();
+        const d = this.atual();
+        if (d === ",") this.i++;
+        else if (d === "}") {
+          this.i++;
+          return m;
+        } else throw this.erro(`esperava ',' ou '}'${this.achou()}`);
+      }
+    }
+    if (c === "[") {
+      this.i++;
+      const l = [];
+      this.espacos();
+      if (this.atual() === "]") {
+        this.i++;
+        return l;
+      }
+      for (;;) {
+        l.push(this.valor(prof + 1));
+        this.espacos();
+        const d = this.atual();
+        if (d === ",") this.i++;
+        else if (d === "]") {
+          this.i++;
+          return l;
+        } else throw this.erro(`esperava ',' ou ']'${this.achou()}`);
+      }
+    }
+    if (c === '"') return this.texto();
+    if (c !== null && (c === "-" || (c >= "0" && c <= "9"))) return this.numero();
+    if (c === null) throw this.erro("esperava um valor, mas o texto acabou");
+    for (const [p, v] of [
+      ["true", true],
+      ["false", false],
+      ["null", null],
+    ]) {
+      if (this.c.slice(this.i, this.i + p.length).join("") === p) {
+        this.i += p.length;
+        return v;
+      }
+    }
+    throw this.erro(`valor inesperado${this.achou()}`);
+  }
+  hex4() {
+    const h = this.c.slice(this.i, this.i + 4).join("");
+    this.i += 4;
+    if (!/^[0-9a-fA-F]{4}$/.test(h)) throw this.erro("\\u precisa de 4 dígitos hexadecimais");
+    return parseInt(h, 16);
+  }
+  texto() {
+    this.i++;
+    let s = "";
+    for (;;) {
+      const c = this.atual();
+      if (c === null) throw this.erro("texto sem as aspas de fechamento");
+      if (c === '"') {
+        this.i++;
+        return s;
+      }
+      if (c === "\\") {
+        this.i++;
+        const e = this.atual();
+        this.i++;
+        if (e === "u") {
+          let cod = this.hex4();
+          if (cod >= 0xd800 && cod < 0xdc00 && this.c[this.i] === "\\" && this.c[this.i + 1] === "u") {
+            this.i += 2;
+            const baixo = this.hex4();
+            cod = 0x10000 + ((cod - 0xd800) << 10) + ((baixo - 0xdc00) & 0x3ff);
+          }
+          s += String.fromCodePoint(cod);
+        } else if (e === '"' || e === "\\" || e === "/") s += e;
+        else if (e !== null && "ntrbf".includes(e)) s += { n: "\n", t: "\t", r: "\r", b: "\b", f: "\f" }[e];
+        else throw this.erro("escape inválido dentro do texto");
+      } else {
+        s += c;
+        this.i++;
+      }
+    }
+  }
+  numero() {
+    const ini = this.i;
+    while (this.i < this.c.length && "0123456789+-.eE".includes(this.c[this.i])) this.i++;
+    const s = this.c.slice(ini, this.i).join("");
+    if (!/[.eE]/.test(s) && /^-?\d+$/.test(s)) return BigInt(s);
+    const r = Number(s);
+    if (s !== "" && Number.isFinite(r) && /^-?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(s)) return r;
+    throw this.erro(`número inválido: ${s}`);
+  }
+}
+
+function _ler_json(textoJson) {
+  const l = new _LeitorJson(textoJson);
+  const v = l.valor(0);
+  l.espacos();
+  if (l.i < l.c.length) throw l.erro(`sobrou texto depois do valor${l.achou()}`);
+  return v;
+}
+
+export const formatos = {
+  json: _json,
+  lerJson: _ler_json,
+  moeda: (valor) => "R$ " + _reais_br(Number(valor), 2),
+  porcentagem: (valor, casas = null) => {
+    const x = Number(valor) * 100;
+    let s = casas === null || casas === undefined ? _real(x).replace(".", ",") : _reais_br(x, Math.max(0, Math.min(15, Number(casas))));
+    if (s.endsWith(",0")) s = s.slice(0, -2);
+    return s + "%";
+  },
+  milhares: (valor) => _milhares(BigInt(valor)),
+};
+
+// ----- sistema e tempo ----------------------------------------------------------------
+
+sistema.variável = (nome) => {
+  if (!_node) return null;
+  const v = globalThis.process.env[nome];
+  return v === undefined ? null : v;
+};
+
+const _dois = (n) => String(n).padStart(2, "0");
+tempo.data = () => {
+  const d = new Date();
+  return `${_dois(d.getUTCDate())}/${_dois(d.getUTCMonth() + 1)}/${String(d.getUTCFullYear()).padStart(4, "0")}`;
+};
+tempo.hora = () => {
+  const d = new Date();
+  return `${_dois(d.getUTCHours())}:${_dois(d.getUTCMinutes())}:${_dois(d.getUTCSeconds())}`;
+};
+
+// ----- geometria, vetores e matrizes --------------------------------------------------
+
+function _numeros(v, o_que) {
+  return Array.from(v, (x) => {
+    if (typeof x !== "bigint" && typeof x !== "number") throw new ErroDeTipo(`${o_que} precisa ter só números`);
+    return Number(x);
+  });
+}
+function _mesma_dimensao(p, q) {
+  if (p.length !== q.length) throw new ErroDeValor(`os vetores têm tamanhos diferentes (${p.length} e ${q.length})`);
+}
+const _somar = (xs) => xs.reduce((s, x) => s + x, 0);
+function _matriz(m) {
+  const r = Array.from(m, (l) => _numeros(l, "cada linha da matriz"));
+  if (r.length && r.some((l) => l.length !== r[0].length)) throw new ErroDeValor("as linhas da matriz têm tamanhos diferentes");
+  return r;
+}
+function _quadrada(m, o_que) {
+  if (m.some((l) => l.length !== m.length)) {
+    throw new ErroDeValor(`${o_que} só existe para matrizes quadradas (mesmo número de linhas e colunas)`);
+  }
+}
+function _limpo(x) {
+  const r = Math.round(x);
+  return Math.abs(x - r) < 1e-9 ? r + 0 : x;
+}
+function _gauss(m, inverter) {
+  const n = m.length;
+  const a = m.map((l) => l.slice());
+  let inv = [];
+  for (let i = 0; i < n; i++) inv.push(Array.from({ length: n }, (_, j) => (i === j ? 1 : 0)));
+  let det = 1;
+  for (let c = 0; c < n; c++) {
+    let p = c;
+    for (let x = c; x < n; x++) if (Math.abs(a[x][c]) >= Math.abs(a[p][c])) p = x;
+    if (Math.abs(a[p][c]) < 1e-12) return [0, null];
+    if (p !== c) {
+      [a[p], a[c]] = [a[c], a[p]];
+      [inv[p], inv[c]] = [inv[c], inv[p]];
+      det = -det;
+    }
+    const piv = a[c][c];
+    det *= piv;
+    for (let j = 0; j < n; j++) {
+      a[c][j] /= piv;
+      inv[c][j] /= piv;
+    }
+    for (let i = 0; i < n; i++) {
+      if (i !== c) {
+        const f = a[i][c];
+        if (f !== 0) {
+          for (let j = 0; j < n; j++) {
+            a[i][j] -= f * a[c][j];
+            inv[i][j] -= f * inv[c][j];
+          }
+        }
+      }
+    }
+  }
+  return [_limpo(det), inverter ? inv.map((l) => l.map(_limpo)) : null];
+}
+
+Object.assign(matemática, {
+  distância(p, q) {
+    [p, q] = [_numeros(p, "o ponto"), _numeros(q, "o ponto")];
+    _mesma_dimensao(p, q);
+    return Math.sqrt(_somar(p.map((x, i) => (x - q[i]) * (x - q[i]))));
+  },
+  pontoMédio(p, q) {
+    [p, q] = [_numeros(p, "o ponto"), _numeros(q, "o ponto")];
+    _mesma_dimensao(p, q);
+    return p.map((x, i) => (x + q[i]) / 2);
+  },
+  inclinação(p, q) {
+    [p, q] = [_numeros(p, "o ponto"), _numeros(q, "o ponto")];
+    if (p.length !== 2 || q.length !== 2) throw new ErroDeValor("a inclinação é calculada entre pontos do plano: [x, y]");
+    if (p[0] === q[0]) throw new ErroDeValor("os dois pontos estão na mesma vertical: a reta não tem inclinação");
+    return (q[1] - p[1]) / (q[0] - p[0]);
+  },
+  áreaPolígono(vértices) {
+    const ps = Array.from(vértices, (p) => _numeros(p, "cada vértice"));
+    if (ps.length < 3 || ps.some((p) => p.length !== 2)) throw new ErroDeValor("o polígono precisa de pelo menos 3 vértices [x, y]");
+    let s = 0;
+    for (let i = 0; i < ps.length; i++) {
+      const [p, q] = [ps[i], ps[(i + 1) % ps.length]];
+      s += p[0] * q[1] - q[0] * p[1];
+    }
+    return Math.abs(s) / 2;
+  },
+  produtoEscalar(u, v) {
+    [u, v] = [_numeros(u, "o vetor"), _numeros(v, "o vetor")];
+    _mesma_dimensao(u, v);
+    return _somar(u.map((x, i) => x * v[i]));
+  },
+  produtoVetorial(u, v) {
+    const [p, q] = [_numeros(u, "o vetor"), _numeros(v, "o vetor")];
+    if (p.length !== 3 || q.length !== 3) throw new ErroDeValor("o produto vetorial é definido para vetores de 3 coordenadas");
+    return [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+  },
+  norma: (v) => Math.sqrt(_somar(_numeros(v, "o vetor").map((x) => x * x))),
+  normalizar(v) {
+    const p = _numeros(v, "o vetor");
+    const n = Math.sqrt(_somar(p.map((x) => x * x)));
+    if (n === 0) throw new ErroDeValor("o vetor nulo não tem direção para normalizar");
+    return p.map((x) => x / n);
+  },
+  somarVetores(u, v) {
+    [u, v] = [_numeros(u, "o vetor"), _numeros(v, "o vetor")];
+    _mesma_dimensao(u, v);
+    return u.map((x, i) => x + v[i]);
+  },
+  subtrairVetores(u, v) {
+    [u, v] = [_numeros(u, "o vetor"), _numeros(v, "o vetor")];
+    _mesma_dimensao(u, v);
+    return u.map((x, i) => x - v[i]);
+  },
+  multiplicarVetor: (v, k) => _numeros(v, "o vetor").map((x) => x * Number(k)),
+  ânguloEntre(u, v) {
+    const [p, q] = [_numeros(u, "o vetor"), _numeros(v, "o vetor")];
+    _mesma_dimensao(p, q);
+    const np = Math.sqrt(_somar(p.map((x) => x * x)));
+    const nq = Math.sqrt(_somar(q.map((x) => x * x)));
+    if (np === 0 || nq === 0) throw new ErroDeValor("o vetor nulo não forma ângulo com outro vetor");
+    const c = _somar(p.map((x, i) => x * q[i])) / (np * nq);
+    return Math.acos(Math.max(-1, Math.min(1, c)));
+  },
+  identidade(n) {
+    if (n < 0n || n > 1000n) throw new ErroDeValor(`identidade(${n}): o tamanho vai de 0 a 1000`);
+    const k = Number(n);
+    return Array.from({ length: k }, (_, i) => Array.from({ length: k }, (_, j) => (i === j ? 1 : 0)));
+  },
+  transposta(m) {
+    m = _matriz(m);
+    const colunas = m.length ? m[0].length : 0;
+    return Array.from({ length: colunas }, (_, j) => m.map((l) => l[j]));
+  },
+  somarMatrizes(a, b) {
+    const [x, y] = [_matriz(a), _matriz(b)];
+    if (x.length !== y.length || (x.length && x[0].length !== y[0].length)) throw new ErroDeValor("só dá para somar matrizes do mesmo tamanho");
+    return x.map((l, i) => l.map((p, j) => p + y[i][j]));
+  },
+  multiplicarMatrizes(a, b) {
+    const [x, y] = [_matriz(a), _matriz(b)];
+    const cx = x.length ? x[0].length : 0;
+    if (cx !== y.length) {
+      throw new ErroDeValor(`a primeira matriz tem ${cx} colunas e a segunda tem ${y.length} linhas; precisam ser iguais`);
+    }
+    const cy = y.length ? y[0].length : 0;
+    return x.map((l) => Array.from({ length: cy }, (_, j) => _somar(Array.from({ length: cx }, (_, k) => l[k] * y[k][j]))));
+  },
+  determinante(m) {
+    m = _matriz(m);
+    _quadrada(m, "o determinante");
+    return _gauss(m, false)[0];
+  },
+  inversa(m) {
+    m = _matriz(m);
+    _quadrada(m, "a inversa");
+    const [, inv] = _gauss(m, true);
+    if (inv === null) throw new ErroDeValor("a matriz não tem inversa (o determinante é zero)");
+    return inv;
+  },
+});

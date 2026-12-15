@@ -930,28 +930,12 @@ impl Emissor<'_> {
         let o = self.exp(obj, P_PRIM);
         let k = self.e(i);
         match self.tipo(obj) {
-            Tipo::Texto => {
-                if self.py {
-                    (format!("gandr.Caractere({o}[{k}])"), P_PRIM)
-                } else {
-                    (format!("gandr.car_em({o}, {k})"), P_PRIM)
-                }
-            }
+            Tipo::Texto => (format!("gandr.car_em({o}, {k})"), P_PRIM),
             Tipo::Dicionario(..) if !self.py => (format!("{o}.get({k})"), P_PRIM),
             Tipo::Objeto(_) if !self.py => (format!("{o}.$índice({k})"), P_PRIM),
-            Tipo::Vetor(_) | Tipo::Tupla(_) if !self.py => {
-                (format!("gandr.índice({o}, {k})"), P_PRIM)
-            }
-            Tipo::Vetor(_) | Tipo::Tupla(_) | Tipo::Dicionario(..) | Tipo::Objeto(_) => {
-                (format!("{o}[{k}]"), P_PRIM)
-            }
-            _ => {
-                if self.py {
-                    (format!("{o}[{k}]"), P_PRIM)
-                } else {
-                    (format!("gandr.índice({o}, {k})"), P_PRIM)
-                }
-            }
+            Tipo::Dicionario(..) | Tipo::Objeto(_) => (format!("{o}[{k}]"), P_PRIM),
+            // vetores e tuplas passam pela leitura conferida: no Python, `v[-1]` não daria erro
+            _ => (format!("gandr.índice({o}, {k})"), P_PRIM),
         }
     }
 
