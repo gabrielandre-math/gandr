@@ -12,6 +12,7 @@ use gandr_sintaxe::ast::*;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
+mod padroes;
 mod poo;
 use poo::Fin;
 
@@ -424,6 +425,19 @@ impl<'a> Compilador<'a> {
                     None => self.remendar(pf),
                 }
             }
+            InstrK::SeVar {
+                padrao,
+                valor,
+                entao,
+                senao,
+            } => self.se_var(padrao, valor, entao, senao.as_deref()),
+            InstrK::EnquantoVar {
+                padrao,
+                valor,
+                corpo,
+                rotulo,
+            } => self.enquanto_var(padrao, valor, corpo, rotulo, span),
+            InstrK::Modulo(_) => {}
             InstrK::Enquanto {
                 cond,
                 corpo,
@@ -559,6 +573,11 @@ impl<'a> Compilador<'a> {
                 valor,
                 casos,
                 padrao,
+            } if self.escolha_completa(casos) => self.escolha_geral(valor, casos, padrao.as_ref()),
+            InstrK::Escolha {
+                valor,
+                casos,
+                padrao,
             } => {
                 let t = self.novo_slot("(escolha)");
                 self.expr(valor);
@@ -579,7 +598,7 @@ impl<'a> Compilador<'a> {
                                 self.expr(e);
                                 self.emitir(Op::Igual, e.span);
                             }
-                            PadraoCaso::Variante { .. } => {
+                            PadraoCaso::Variante { .. } | PadraoCaso::Completo(_) => {
                                 self.emitir(Op::Falso, c.span);
                             }
                             PadraoCaso::Intervalo {
@@ -936,6 +955,12 @@ impl<'a> Compilador<'a> {
             ExprK::Caractere(c) => self.constante(Constante::Caractere(*c), span),
             ExprK::Logico(b) => {
                 self.emitir(if *b { Op::Verdadeiro } else { Op::Falso }, span);
+            }
+            ExprK::ImportarDinamico(arg) => {
+                // provisório: a importação em tempo de execução vem com os módulos
+                self.expr(arg);
+                self.emitir(Op::Pop, span);
+                self.emitir(Op::Nulo, span);
             }
             ExprK::Nulo => {
                 self.emitir(Op::Nulo, span);

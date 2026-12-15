@@ -2381,6 +2381,7 @@ impl<'c> Verificador<'c> {
                         self.erro(d);
                         continue;
                     }
+                    PadraoCaso::Completo(_) => continue,
                 };
                 if let Some(q) = qual {
                     if q != info.nome {

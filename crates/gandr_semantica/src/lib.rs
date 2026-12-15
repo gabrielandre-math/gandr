@@ -9,6 +9,7 @@ pub mod verificador;
 
 pub use nativas::{metodo_por_nome, nativa_por_nome, Receptor, METODOS, NATIVAS};
 pub use tipos::Tipo;
+pub use verificador::{chave_padrao, padrao_de_caso, InfoPadrao};
 pub use verificador::{
     verificar, Analise, Assinatura, ClasseCompilada, Contexto, FonteArg, InfoClasse, ParamSig, Ref,
     TesteTipo,

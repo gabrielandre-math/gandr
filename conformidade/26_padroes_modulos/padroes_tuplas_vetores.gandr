@@ -1,0 +1,59 @@
+// padrões de tupla e de vetor, com `...resto`
+função somar(v: vetor<inteiro>): inteiro {
+    escolha v {
+        caso []:
+            retorna 0
+        caso [x, ...resto]:
+            retorna x + somar(resto)
+    }
+}
+escreva(somar([1, 2, 3, 4]))
+
+função pontas(v: vetor<inteiro>): texto {
+    escolha v {
+        caso []:
+            retorna "vazio"
+        caso [x]:
+            retorna "só ${x}"
+        caso [a, b]:
+            retorna "${a} e ${b}"
+        caso [primeiro, ...meio, último]:
+            retorna "${primeiro} até ${último}, com ${meio.tamanho()} no meio"
+    }
+}
+escreva(pontas([]))
+escreva(pontas([7]))
+escreva(pontas([1, 2]))
+escreva(pontas([1, 2, 3, 4, 5]))
+
+função ponto(p: (inteiro, inteiro)): texto {
+    escolha p {
+        caso (0, 0):
+            retorna "origem"
+        caso (0, _) | (_, 0):
+            retorna "num eixo"
+        caso (x, y) se x == y:
+            retorna "na diagonal"
+        caso (x, y):
+            retorna "(${x}, ${y})"
+    }
+}
+escreva(ponto((0, 0)))
+escreva(ponto((0, 4)))
+escreva(ponto((3, 3)))
+escreva(ponto((1, 2)))
+
+// aninhados: vetor de tuplas
+função primeiro_nome(pessoas: vetor<(texto, inteiro)>): texto {
+    escolha pessoas {
+        caso [(nome, idade), ..._] se idade >= 18:
+            retorna "${nome} (adulto)"
+        caso [(nome, _), ..._]:
+            retorna nome
+        caso []:
+            retorna "ninguém"
+    }
+}
+escreva(primeiro_nome([("Ana", 30), ("Bia", 5)]))
+escreva(primeiro_nome([("Caio", 10)]))
+escreva(primeiro_nome([]))

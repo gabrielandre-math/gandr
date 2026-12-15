@@ -428,7 +428,7 @@ impl<'c> Verificador<'c> {
 
     // ----- construção -------------------------------------------------------------
 
-    fn instanciar_classe(&mut self, c: u32) -> (HashMap<u32, Tipo>, Vec<Tipo>) {
+    pub(super) fn instanciar_classe(&mut self, c: u32) -> (HashMap<u32, Tipo>, Vec<Tipo>) {
         let genericos = self.ctx.classes[c as usize].genericos.clone();
         let mut m = HashMap::new();
         let mut args = Vec::new();
@@ -1098,7 +1098,7 @@ impl<'c> Verificador<'c> {
         Tipo::Conjunto(Box::new(elem))
     }
 
-    fn teste_de_tipo(&mut self, t: &TipoAst) -> Option<(TesteTipo, Tipo)> {
+    pub(super) fn teste_de_tipo(&mut self, t: &TipoAst) -> Option<(TesteTipo, Tipo)> {
         let TipoAst::Nome { nome, span, .. } = t else {
             let d = Diagnostico::erro("E2013", "`é` testa classes e tipos simples")
                 .em(t.span(), "tipo composto")

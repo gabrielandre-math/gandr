@@ -10,6 +10,8 @@ use crate::token::{fase_da_reservada, ParteTexto, Tk, Token};
 use gandr_diagnosticos::{Diagnostico, Span};
 use std::rc::Rc;
 
+mod modulos;
+mod padroes;
 mod poo;
 
 type R<T> = Result<T, ()>;
@@ -49,6 +51,7 @@ pub fn analisar_modulo(fonte: &str, primeiro_id: Id, base: u32) -> Resultado {
         seta_e_atribuicao: false,
         em_medir: 0,
         dicas: ConfigDicas::default(),
+        bloco_membros: (false, false),
     };
     let mut programa = p.programa();
     programa.dicas = std::mem::take(&mut p.dicas);
@@ -76,6 +79,8 @@ struct Parser<'a> {
     /// Dentro de um `medir { }` ou `contar operações { }` (onde `retorna` não vale).
     em_medir: u32,
     dicas: ConfigDicas,
+    /// Dentro de um bloco `estático { }` ou `abstrato { }` de uma classe.
+    bloco_membros: (bool, bool),
 }
 
 impl<'a> Parser<'a> {
@@ -806,6 +811,9 @@ impl<'a> Parser<'a> {
 
     fn se(&mut self) -> R<Instr> {
         let inicio = self.avancar().span;
+        if self.eh(&Tk::Var) {
+            return self.se_var(inicio);
+        }
         let cond = self.condicao()?;
         let entao = self.bloco()?;
         let salvo = self.pos;
@@ -890,6 +898,9 @@ impl<'a> Parser<'a> {
             .map(|r| r.span)
             .unwrap_or_else(|| self.olhar_span());
         self.avancar();
+        if self.eh(&Tk::Var) {
+            return self.enquanto_var(inicio, rotulo);
+        }
         let cond = self.condicao()?;
         let corpo = self.corpo_laco()?;
         self.pular_nls();
@@ -1122,36 +1133,12 @@ impl<'a> Parser<'a> {
                 }
                 Tk::Caso => {
                     let ini_caso = self.avancar().span;
-                    let mut padroes = Vec::new();
-                    loop {
-                        if let Some(pv) = self.padrao_variante() {
-                            padroes.push(pv);
-                            if !self.veio(&Tk::Virgula) {
-                                break;
-                            }
-                            continue;
-                        }
-                        let e = self.expressao()?;
-                        padroes.push(match e.tipo {
-                            ExprK::Intervalo {
-                                inicio,
-                                fim,
-                                inclusivo,
-                            } => PadraoCaso::Intervalo {
-                                inicio: *inicio,
-                                fim: *fim,
-                                inclusivo,
-                            },
-                            _ => PadraoCaso::Valor(e),
-                        });
-                        if !self.veio(&Tk::Virgula) {
-                            break;
-                        }
-                    }
+                    let (padroes, guarda) = self.padroes_do_caso()?;
                     self.esperar(Tk::DoisPontos, "`:` depois dos valores do `caso`")?;
                     let corpo = self.corpo_caso();
                     casos.push(Caso {
                         padroes,
+                        guarda,
                         corpo,
                         span: self.desde(ini_caso),
                     });
@@ -2164,6 +2151,9 @@ impl<'a> Parser<'a> {
             }
             Tk::Reservada(_) if poo::reservada(&tk).as_deref() == Some("novo") => {
                 return self.novo();
+            }
+            Tk::Reservada(_) if poo::reservada(&tk).as_deref() == Some("importar") => {
+                return self.importar_dinamico();
             }
             Tk::Reservada(p) => {
                 let n = gandr_diagnosticos::sem_acentos(&p);
