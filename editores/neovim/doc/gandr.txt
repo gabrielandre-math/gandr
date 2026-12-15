@@ -69,7 +69,7 @@ Vale para os tipos `gandr`, `visualg` (.alg), `portugol` (.por) e
     O mesmo com `gandr executar --passo-a-passo`.
 
 :GandrTestar [caminho]                                          *:GandrTestar*
-    Roda `gandr testar` na raiz do projeto (a pasta com `gandr.toml` ou
+    Roda `gandr testar` na raiz do projeto (a pasta com `pacote.toml` ou
     `.git`), ou no arquivo ou pasta dado.
 
 :GandrExplicar [código]                                       *:GandrExplicar*

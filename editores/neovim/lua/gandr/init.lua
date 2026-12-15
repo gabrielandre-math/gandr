@@ -64,7 +64,7 @@ local function opcoes_iniciais()
 end
 
 local function raiz(arquivo)
-  return vim.fs.root(arquivo, { 'gandr.toml', '.git' }) or vim.fs.dirname(arquivo)
+  return vim.fs.root(arquivo, { 'pacote.toml', '.git' }) or vim.fs.dirname(arquivo)
 end
 
 local function configurar_lsp()
@@ -75,7 +75,7 @@ local function configurar_lsp()
     vim.lsp.config('gandr', {
       cmd = cmd,
       filetypes = TIPOS,
-      root_markers = { 'gandr.toml', '.git' },
+      root_markers = { 'pacote.toml', '.git' },
       init_options = opcoes_iniciais(),
       settings = { gandr = opcoes_iniciais() },
     })
@@ -92,7 +92,7 @@ local function configurar_lsp()
         default_config = {
           cmd = cmd,
           filetypes = TIPOS,
-          root_dir = lspconfig.util.root_pattern('gandr.toml', '.git'),
+          root_dir = lspconfig.util.root_pattern('pacote.toml', '.git'),
           init_options = opcoes_iniciais(),
           settings = { gandr = opcoes_iniciais() },
           single_file_support = true,
