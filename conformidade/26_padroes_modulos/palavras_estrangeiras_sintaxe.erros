@@ -1,0 +1,45 @@
+erro[E1021]: `while` não é palavra do Gandr
+ --> palavras_estrangeiras_sintaxe.gandr:3:1
+  |
+3 | while x < 3 {
+  | ^^^^^ use `enquanto`
+  |
+  = sugestão: em Gandr o laço com condição é `enquanto`: `enquanto x < 10 { ... }`
+  = saiba mais: gandr explicar E1021
+
+erro[E1021]: `for` não é palavra do Gandr
+ --> palavras_estrangeiras_sintaxe.gandr:6:1
+  |
+6 | for i in [1, 2, 3] {
+  | ^^^ use `para`
+  |
+  = sugestão: em Gandr o laço contado é `para`: `para i de 1 até 10 { ... }` ou `para cada x em v { ... }`
+  = saiba mais: gandr explicar E1021
+
+erro[E1021]: `if` não é palavra do Gandr
+ --> palavras_estrangeiras_sintaxe.gandr:9:1
+  |
+9 | if x > 1 {
+  | ^^ use `se`
+  |
+  = sugestão: em Gandr a condição é `se`: `se x > 0 { ... } senão { ... }`
+  = saiba mais: gandr explicar E1021
+
+erro[E1021]: `function` não é palavra do Gandr
+  --> palavras_estrangeiras_sintaxe.gandr:12:1
+   |
+12 | function dobro(n: inteiro): inteiro {
+   | ^^^^^^^^ use `função`
+   |
+   = sugestão: em Gandr a função é declarada com `função`: `função dobro(x: inteiro): inteiro { retorna x * 2 }`
+   = saiba mais: gandr explicar E1021
+
+erro[E1021]: `return` não é palavra do Gandr
+  --> palavras_estrangeiras_sintaxe.gandr:16:5
+   |
+16 |     return n / 2
+   |     ^^^^^^ use `retorna`
+   |
+   = sugestão: em Gandr a função devolve o valor com `retorna`: `retorna x * 2`
+   = saiba mais: gandr explicar E1021
+

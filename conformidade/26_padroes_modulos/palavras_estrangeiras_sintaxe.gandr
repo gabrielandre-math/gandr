@@ -1,0 +1,17 @@
+// instruções começadas por palavras de outras linguagens
+var x = 0
+while x < 3 {
+    x += 1
+}
+for i in [1, 2, 3] {
+    escreva(i)
+}
+if x > 1 {
+    escreva(x)
+}
+function dobro(n: inteiro): inteiro {
+    retorna n * 2
+}
+função metade(n: inteiro): real {
+    return n / 2
+}

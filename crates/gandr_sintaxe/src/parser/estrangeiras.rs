@@ -1,0 +1,26 @@
+//! Instruções que começam com palavras de outras linguagens.
+
+use super::*;
+
+impl Parser<'_> {
+    /// A instrução começou com uma palavra de outra linguagem (`while`,
+    /// `return`, `quebrar`...) e não pôde ser lida: troca os erros dela por
+    /// um só, que diz a palavra do Gandr.
+    pub(super) fn palavra_de_outra_linguagem(&mut self, primeiro: usize, ndiags: usize) {
+        let Tk::Nome(n) = &self.tokens[primeiro].tk else {
+            return;
+        };
+        let Some(e) = crate::estrangeiras::estrangeira(n) else {
+            return;
+        };
+        let Some(gandr) = e.gandr.filter(|_| e.controle) else {
+            return;
+        };
+        self.diags.truncate(ndiags);
+        self.diags.push(
+            Diagnostico::erro("E1021", format!("`{n}` não é palavra do Gandr"))
+                .em(self.tokens[primeiro].span, format!("use `{gandr}`"))
+                .sugerindo(e.sugestao),
+        );
+    }
+}
