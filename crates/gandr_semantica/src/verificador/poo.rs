@@ -2599,8 +2599,28 @@ impl<'c> Verificador<'c> {
                 }
                 continue;
             }
-            self.exigir_nivel(Nivel::Algoritmos2, imp.span_modulo, "o uso de módulos");
+            let embutido = (!imp.caminho)
+                .then(|| gandr_padrao_gandr::modulo(&imp.modulo))
+                .flatten();
+            match embutido {
+                Some(m) => self.exigir_nivel_embutido(m.nome, imp.span_modulo),
+                None => self.exigir_nivel(Nivel::Algoritmos2, imp.span_modulo, "o uso de módulos"),
+            }
             let Some(chave) = self.ctx.resolucao.get(&imp.modulo).cloned() else {
+                if let Some(m) = embutido {
+                    let d = Diagnostico::erro(
+                        "E2039",
+                        format!("o módulo `{}` não pode ser carregado aqui", m.nome),
+                    )
+                    .em(imp.span_modulo, "módulo da biblioteca escrito em Gandr")
+                    .explicando(format!(
+                        "`{}` é escrito no próprio Gandr e é carregado junto com o programa de um arquivo; esta forma de rodar (como o REPL) só tem os módulos nativos",
+                        m.nome
+                    ))
+                    .sugerindo("escreva o programa num arquivo .gandr e rode com `gandr arquivo.gandr`");
+                    self.erro(d);
+                    continue;
+                }
                 let d = Diagnostico::erro("E2039", format!("módulo `{}` não encontrado", imp.modulo))
                     .em(imp.span_modulo, "módulo desconhecido")
                     .explicando("módulos do usuário são arquivos .gandr; escreva o caminho entre aspas, relativo a este arquivo")
@@ -2649,6 +2669,31 @@ impl<'c> Verificador<'c> {
                 }
             }
         }
+    }
+
+    /// `importar { Pilha } de estruturas` antes do nível de Estruturas de
+    /// Dados: o erro diz em que disciplina o módulo entra e lembra que
+    /// implementar a estrutura à mão é o exercício das disciplinas anteriores.
+    fn exigir_nivel_embutido(&mut self, modulo: &str, span: Span) {
+        let Some(n) = self.nivel else { return };
+        if n >= Nivel::Estruturas {
+            return;
+        }
+        let d = Diagnostico::erro(
+            "E2050",
+            format!("o módulo `{modulo}` não faz parte de {}", n.disciplina()),
+        )
+        .em(span, format!("recurso de {}", Nivel::Estruturas.disciplina()))
+        .explicando(format!(
+            "o arquivo declara `#nível {}`; o módulo `{modulo}` existe no Gandr e entra na disciplina de {}, depois que a turma já implementou essas estruturas à mão",
+            n.nome(),
+            Nivel::Estruturas.disciplina()
+        ))
+        .sugerindo(format!(
+            "escreva a sua própria classe (é o exercício deste nível) ou declare `#nível {}` no topo do arquivo",
+            Nivel::Estruturas.nome()
+        ));
+        self.erro(d);
     }
 
     pub(super) fn exigir_importacao(&mut self, canon: &str, span: Span) {

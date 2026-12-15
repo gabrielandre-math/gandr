@@ -1,4 +1,4 @@
-use crate::{Diagnostico, Fonte, Severidade};
+use crate::{Diagnostico, Fonte, Severidade, Span};
 use std::fmt::Write;
 
 /// Como desenhar: com ou sem cores ANSI.
@@ -209,6 +209,11 @@ pub fn renderizar_terminal(d: &Diagnostico, fonte: &Fonte, estilo: Estilo) -> St
                     "{margem}     ... mais {} chamadas iguais ou parecidas ...",
                     total - 11
                 );
+            }
+            // quadro de outro arquivo do projeto: a posição já vem no texto
+            if q.span == Span::default() && q.funcao.ends_with(')') {
+                let _ = writeln!(s, "{margem}     em {}", q.funcao);
+                continue;
             }
             let p = fonte.posicao(q.span.inicio);
             let _ = writeln!(

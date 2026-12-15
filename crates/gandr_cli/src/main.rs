@@ -81,6 +81,9 @@ Uso:
   gandr explicar --todos             lista todos os códigos de erro
   gandr ajuda <nome> [arquivo]       explica uma palavra-chave, tipo, função, método
                                      (texto.dividir), módulo ou classe do arquivo
+                                     (também estruturas.Pilha, algoritmos)
+  gandr fonte <módulo>[.<nome>]      mostra o código de um módulo da biblioteca escrito
+                                     em Gandr, por exemplo: gandr fonte estruturas.Pilha
   gandr repl                         modo interativo (também: gandr sem argumentos)
   gandr lsp                          servidor de linguagem (LSP) para editores, pela
                                      entrada e saída padrão
@@ -562,6 +565,7 @@ fn principal() -> ExitCode {
             ExitCode::SUCCESS
         }
         Some("ajuda") if args.len() > 1 => ajuda::cmd_ajuda(&args[1..]),
+        Some("fonte") => ajuda::cmd_fonte(&args[1..]),
         Some("ajuda") | Some("--ajuda") | Some("-h") | Some("--help") => {
             print!("{AJUDA}");
             ExitCode::SUCCESS
