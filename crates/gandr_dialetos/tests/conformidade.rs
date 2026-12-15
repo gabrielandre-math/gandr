@@ -1,6 +1,7 @@
 //! Conformidade com os testes dos dialetos da outra linguagem (pasta `terceiros/compat/conformidade`).
 //!
-//! Cada `NOME.alg` (VisuAlg) ou `NOME.por` (Portugol Studio) é traduzido e rodado:
+//! Cada `NOME.alg` (VisuAlg), `NOME.por` (Portugol Studio) ou `NOME.compat` (núcleo da outra linguagem)
+//! é traduzido e rodado:
 //!
 //! - `NOME.saida`: o que o programa traduzido deve escrever;
 //! - `NOME.entrada`: o que o programa lê (opcional);
@@ -157,6 +158,11 @@ fn visualg() {
 #[test]
 fn portugol_studio() {
     conferir("portugol-studio", "por", 130);
+}
+
+#[test]
+fn compat() {
+    conferir("compat", "compat", 70);
 }
 
 #[test]
