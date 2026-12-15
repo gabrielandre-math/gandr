@@ -272,3 +272,37 @@ fn ambiente_isolado_sorteia_sempre_a_mesma_sequencia() {
     let (b, _, _) = rodar_isolado(prog, true);
     assert_eq!(a, b);
 }
+
+const CLASSE_COLIDE: &str = "#nível poo
+classe Chave {
+    n: inteiro
+    construtor(n: inteiro) { isto.n = n }
+    operador ==(o: Chave): lógico { retorna isto.n == o.n }
+    dispersão(): inteiro { retorna isto.n % 3 }
+}
+";
+
+#[test]
+fn dispersao_com_colisoes_remove_e_acha_todos() {
+    // 300 objetos em só 3 dispersões; remove os pares e confere o resto.
+    let prog = format!(
+        "{CLASSE_COLIDE}
+var c = conjunto([novo Chave(0)])
+para i em 0..300 {{ c.adicionar(novo Chave(i)) }}
+para i em 0..300 {{ c.adicionar(novo Chave(i)) }}
+escreva(c.tamanho())
+para i em 0..300 {{ se i % 2 == 0 {{ c.remover(novo Chave(i)) }} }}
+var achados = 0
+para i em 0..300 {{ se novo Chave(i) em c {{ achados = achados + 1 }} }}
+escreva(c.tamanho(), achados, novo Chave(299) em c, novo Chave(298) em c)
+var d: dicionário<Chave, inteiro> = {{}}
+para i em 0..90 {{ d[novo Chave(i)] = i }}
+para i em 0..90 {{ d[novo Chave(i)] = d[novo Chave(i)] * 2 }}
+d.remover(novo Chave(0))
+escreva(d.tamanho(), d[novo Chave(89)], d.obter(novo Chave(0), -1))
+"
+    );
+    let (s, r) = rodar_com(&prog, |_| {});
+    r.expect("devia rodar");
+    assert_eq!(s, "300\n150 150 verdadeiro falso\n89 178 -1\n");
+}

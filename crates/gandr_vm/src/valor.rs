@@ -230,24 +230,44 @@ pub enum Chave {
     Valor(usize, Option<u16>, Vec<Chave>),
     /// Objeto comum: igualdade pela identidade.
     Identidade(usize),
+    /// Objeto de classe com `==` e `dispersão()`: o valor da dispersão e a
+    /// vaga entre os objetos diferentes com a mesma dispersão. Só a máquina
+    /// cria esta chave (`Vm::chave_em`), porque precisa chamar o `==`.
+    Dispersao(i64, u32),
 }
+
+/// Registros aninhados mais fundo do que isto não viram chave (um registro
+/// que contém a si mesmo não trava o programa).
+const CHAVE_PROFUNDIDADE: usize = 64;
 
 impl Chave {
     pub fn de(v: &Valor) -> Option<Chave> {
+        Chave::de_em(v, 0)
+    }
+
+    fn de_em(v: &Valor, nivel: usize) -> Option<Chave> {
+        if nivel > CHAVE_PROFUNDIDADE {
+            return None;
+        }
         Some(match v {
             Valor::Nulo => Chave::Nulo,
             Valor::Logico(b) => Chave::Logico(*b),
             Valor::Inteiro(n) => Chave::Inteiro(*n),
             Valor::Caractere(c) => Chave::Caractere(*c),
             Valor::Texto(t) => Chave::Texto(t.clone()),
-            Valor::Tupla(t) => Chave::Tupla(t.iter().map(Chave::de).collect::<Option<_>>()?),
+            Valor::Tupla(t) => Chave::Tupla(
+                t.iter()
+                    .map(|x| Chave::de_em(x, nivel + 1))
+                    .collect::<Option<_>>()?,
+            ),
             Valor::Objeto(o) if matches!(o.classe.tipo, 2 | 3) => Chave::Valor(
                 Rc::as_ptr(&o.classe) as usize,
                 o.variante,
                 o.campos
-                    .borrow()
+                    .try_borrow()
+                    .ok()?
                     .iter()
-                    .map(Chave::de)
+                    .map(|x| Chave::de_em(x, nivel + 1))
                     .collect::<Option<_>>()?,
             ),
             Valor::Objeto(o) => Chave::Identidade(Rc::as_ptr(o) as usize),
@@ -282,8 +302,25 @@ impl Dic {
         }
     }
 
+    /// O valor guardado como chave em `k` (o objeto original, por exemplo).
+    pub fn chave_guardada(&self, k: &Chave) -> Option<&Valor> {
+        self.indice.get(k).map(|i| &self.entradas[*i].0)
+    }
+
     pub fn remover(&mut self, k: &Chave) -> Option<Valor> {
         let i = self.indice.remove(k)?;
+        // as vagas de uma dispersão ficam seguidas: a última ocupa a que saiu
+        if let Chave::Dispersao(h, vaga) = k {
+            let mut ultima = *vaga;
+            while self.indice.contains_key(&Chave::Dispersao(*h, ultima + 1)) {
+                ultima += 1;
+            }
+            if ultima > *vaga {
+                if let Some(pos) = self.indice.remove(&Chave::Dispersao(*h, ultima)) {
+                    self.indice.insert(Chave::Dispersao(*h, *vaga), pos);
+                }
+            }
+        }
         let (_, v) = self.entradas.remove(i);
         for pos in self.indice.values_mut() {
             if *pos > i {

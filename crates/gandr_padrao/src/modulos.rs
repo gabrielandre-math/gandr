@@ -3,6 +3,7 @@
 
 use crate::{arg, int, real, texto, v_texto, vetor};
 use gandr_semantica::Receptor;
+use gandr_vm::dispersao::usa_dispersao;
 use gandr_vm::{exibir_real, Chave, Dic, ErroExec, FnNativa, Resultado, Valor, Vm};
 use std::cell::RefCell;
 use std::cmp::Ordering;
@@ -35,6 +36,35 @@ fn novo_conjunto(itens: impl IntoIterator<Item = Valor>) -> Resultado<Valor> {
         d.inserir(k, x, Valor::Nulo);
     }
     Ok(Valor::Conjunto(Rc::new(RefCell::new(d))))
+}
+
+/// Conjunto novo que respeita a `dispersão()` dos objetos.
+fn conjunto_com(vm: &mut Vm, itens: Vec<Valor>) -> Resultado<Valor> {
+    if !itens.iter().any(usa_dispersao) {
+        return novo_conjunto(itens);
+    }
+    let pares = itens.into_iter().map(|x| (x, Valor::Nulo)).collect();
+    Ok(Valor::Conjunto(vm.dic_de_pares(pares)?))
+}
+
+fn itens_de(d: &Rc<RefCell<Dic>>) -> Vec<Valor> {
+    d.borrow().entradas.iter().map(|(k, _)| k.clone()).collect()
+}
+
+/// Os itens de `de` que estão (ou não, com `dentro` falso) em `outro`.
+fn filtrar(
+    vm: &mut Vm,
+    de: &Rc<RefCell<Dic>>,
+    outro: &Rc<RefCell<Dic>>,
+    dentro: bool,
+) -> Resultado<Vec<Valor>> {
+    let mut r = Vec::new();
+    for k in itens_de(de) {
+        if vm.dic_contem(outro, &k)? == dentro {
+            r.push(k);
+        }
+    }
+    Ok(r)
 }
 
 fn ordem(o: Ordering) -> Valor {
@@ -265,7 +295,10 @@ fn real_ou_erro(x: f64, o_que: &str) -> Resultado<Valor> {
 pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
     Some(match nome {
         "refletir" => |vm, a| Ok(vm.refletir(a.first().unwrap_or(&Valor::Nulo))),
-        "conjunto" => |_, a| novo_conjunto(vetor(a, 0)?.borrow().iter().cloned()),
+        "conjunto" => |vm, a| {
+            let itens = vetor(a, 0)?.borrow().clone();
+            conjunto_com(vm, itens)
+        },
         "aleatório.embaralhar" => |vm, a| {
             let v = vetor(a, 0)?;
             let n = v.borrow().len();
@@ -447,83 +480,59 @@ pub(crate) fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             |_, a| Ok(Valor::Inteiro(conjunto_arg(a, 0)?.borrow().len() as i64))
         }
         (Conjunto, "vazio") => |_, a| Ok(Valor::Logico(conjunto_arg(a, 0)?.borrow().is_empty())),
-        (Conjunto, "adicionar") => |_, a| {
+        (Conjunto, "adicionar") => |vm, a| {
             let d = conjunto_arg(a, 0)?;
             let x = a.get(1).cloned().unwrap_or(Valor::Nulo);
+            if usa_dispersao(&x) {
+                vm.dic_inserir(&d, x, Valor::Nulo)?;
+                return Ok(Valor::Nulo);
+            }
             let k = chave(&x)?;
             d.borrow_mut().inserir(k, x, Valor::Nulo);
             Ok(Valor::Nulo)
         },
-        (Conjunto, "remover") => |_, a| {
+        (Conjunto, "remover") => |vm, a| {
             let d = conjunto_arg(a, 0)?;
-            let k = chave(a.get(1).unwrap_or(&Valor::Nulo))?;
+            let x = a.get(1).unwrap_or(&Valor::Nulo);
+            if usa_dispersao(x) {
+                return Ok(Valor::Logico(vm.dic_remover(&d, x)?.is_some()));
+            }
+            let k = chave(x)?;
             let r = d.borrow_mut().remover(&k).is_some();
             Ok(Valor::Logico(r))
         },
-        (Conjunto, "contém") => |_, a| {
+        (Conjunto, "contém") => |vm, a| {
             let d = conjunto_arg(a, 0)?;
-            let r =
-                Chave::de(a.get(1).unwrap_or(&Valor::Nulo)).is_some_and(|k| d.borrow().contem(&k));
-            Ok(Valor::Logico(r))
+            Ok(Valor::Logico(
+                vm.dic_contem(&d, a.get(1).unwrap_or(&Valor::Nulo))?,
+            ))
         },
-        (Conjunto, "união") => |_, a| {
+        (Conjunto, "união") => |vm, a| {
             let (x, y) = (conjunto_arg(a, 0)?, conjunto_arg(a, 1)?);
-            let itens: Vec<Valor> = x
-                .borrow()
-                .entradas
-                .iter()
-                .chain(y.borrow().entradas.iter())
-                .map(|(k, _)| k.clone())
-                .collect();
-            novo_conjunto(itens)
+            let mut itens = itens_de(&x);
+            itens.extend(itens_de(&y));
+            conjunto_com(vm, itens)
         },
-        (Conjunto, "interseção") => |_, a| {
+        (Conjunto, "interseção") => |vm, a| {
             let (x, y) = (conjunto_arg(a, 0)?, conjunto_arg(a, 1)?);
-            let y = y.borrow();
-            let itens: Vec<Valor> = x
-                .borrow()
-                .entradas
-                .iter()
-                .filter(|(k, _)| Chave::de(k).is_some_and(|c| y.contem(&c)))
-                .map(|(k, _)| k.clone())
-                .collect();
-            novo_conjunto(itens)
+            let itens = filtrar(vm, &x, &y, true)?;
+            conjunto_com(vm, itens)
         },
-        (Conjunto, "diferença") => |_, a| {
+        (Conjunto, "diferença") => |vm, a| {
             let (x, y) = (conjunto_arg(a, 0)?, conjunto_arg(a, 1)?);
-            let y = y.borrow();
-            let itens: Vec<Valor> = x
-                .borrow()
-                .entradas
-                .iter()
-                .filter(|(k, _)| !Chave::de(k).is_some_and(|c| y.contem(&c)))
-                .map(|(k, _)| k.clone())
-                .collect();
-            novo_conjunto(itens)
+            let itens = filtrar(vm, &x, &y, false)?;
+            conjunto_com(vm, itens)
         },
-        (Conjunto, "diferençaSimétrica") => |_, a| {
+        (Conjunto, "diferençaSimétrica") => |vm, a| {
             let (x, y) = (conjunto_arg(a, 0)?, conjunto_arg(a, 1)?);
-            let (x, y) = (x.borrow(), y.borrow());
-            let so_em = |a: &Dic, b: &Dic| -> Vec<Valor> {
-                a.entradas
-                    .iter()
-                    .filter(|(k, _)| !Chave::de(k).is_some_and(|c| b.contem(&c)))
-                    .map(|(k, _)| k.clone())
-                    .collect()
-            };
-            let mut itens = so_em(&x, &y);
-            itens.extend(so_em(&y, &x));
-            novo_conjunto(itens)
+            let mut itens = filtrar(vm, &x, &y, false)?;
+            itens.extend(filtrar(vm, &y, &x, false)?);
+            conjunto_com(vm, itens)
         },
-        (Conjunto, "éSubconjunto") => |_, a| {
+        (Conjunto, "éSubconjunto") => |vm, a| {
             let (x, y) = (conjunto_arg(a, 0)?, conjunto_arg(a, 1)?);
-            let y = y.borrow();
-            let r = x
-                .borrow()
-                .entradas
-                .iter()
-                .all(|(k, _)| Chave::de(k).is_some_and(|c| y.contem(&c)));
-            Ok(Valor::Logico(r))
+            let fora = filtrar(vm, &x, &y, false)?;
+            Ok(Valor::Logico(fora.is_empty()))
         },
         (Conjunto, "paraVetor") => |_, a| {
             Ok(Valor::vetor(
