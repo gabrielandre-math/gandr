@@ -672,6 +672,24 @@ const exercicio = JSON.parse(readFileSync(join(web, 'exemplos', 'soma.json'), 'u
   await w.terminate();
 }
 
+// ----- preferências ---------------------------------------------------------------------------
+
+{
+  // Sem navegador não dá para abrir o diálogo; confere que a página e o app.js
+  // concordam nos campos e que o app.js guarda tudo na mesma chave.
+  const pagina = new TextDecoder().decode((await arquivoDoSite('index.html')).bytes);
+  const app = new TextDecoder().decode((await arquivoDoSite('app.js')).bytes);
+  for (const id of ['btPreferencias', 'dialogoPreferencias', 'prefTamanho', 'prefNivel', 'prefEntradaInterativa',
+    'prefMostrarEntrada', 'prefLembrarPainel', 'btPreferenciasPadrao', 'caixaEntrada']) {
+    confere(pagina.includes(`id="${id}"`), `index.html tem #${id}`);
+    confere(app.includes(`'${id}'`), `app.js usa #${id}`);
+  }
+  for (const chave of ['tamanhoFonte', 'nivelPadrao', 'entradaInterativa', 'mostrarEntrada', 'lembrarPainel', 'painel', 'ultimoProjeto']) {
+    confere(new RegExp(`\\b${chave}:`).test(app), `preferência ${chave} tem valor padrão`);
+  }
+  confere(app.includes("'gandr.preferencias'"), 'preferências guardadas em gandr.preferencias');
+}
+
 // ----- realce e markdown --------------------------------------------------------------------
 
 {

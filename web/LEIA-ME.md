@@ -28,7 +28,10 @@ O que o editor faz:
   e a árvore de chamadas (recursão) de uma execução;
 - abre arquivos `.gandr` no projeto, baixa o arquivo aberto e traduz arquivos
   de VisuAlg (`.alg`), Portugol Studio (`.por`) e Delégua (`.delegua`, `.egua`);
-- abre exercícios, roda os testes públicos e gera o arquivo de resposta do aluno.
+- abre exercícios, roda os testes públicos e gera o arquivo de resposta do aluno;
+- guarda as preferências no navegador: tamanho da letra, nível dos arquivos
+  novos, painel aberto, campo de entrada visível, `leia` interativo e o último
+  projeto aberto.
 
 ## Montar
 
@@ -168,7 +171,9 @@ prévia, como antes). Quando elas acabam e o programa pede mais uma linha, a
 Saída mostra o que ele escreveu até ali e um campo para responder. A resposta
 aparece destacada no meio da saída, como num terminal. **Encerrar entrada**
 (ou Ctrl+D no campo) faz o próximo `leia` avisar que a entrada acabou (E3030),
-como no terminal. O botão Parar interrompe a espera.
+como no terminal. O botão Parar interrompe a espera. Quem preferir o
+comportamento antigo (a entrada acaba e o `leia` dá erro) desliga a pergunta
+em **Preferências**.
 
 Há dois modos, escolhidos sozinhos:
 
@@ -250,6 +255,17 @@ fragmento sai da barra de endereço logo depois de aberto.
 - Ao ler, o editor limita o tamanho descomprimido (8 MB) e valida os nomes dos
   arquivos como na criação de arquivos.
 
+## Preferências
+
+O botão **Preferências** abre um diálogo com o tamanho da letra (do código, da
+saída e do terminal, de 11 a 24 px), o nível dos arquivos e projetos novos (a
+diretiva `#nível` que eles já trazem), se o programa pergunta na Saída quando o
+campo de entrada acaba, se o campo de entrada aparece embaixo do editor e se o
+editor abre no último painel usado. As mudanças valem na hora e ficam em
+`localStorage` na chave `gandr.preferencias`, junto com o último painel usado e
+o id do último projeto aberto, que é o que o editor reabre ao começar.
+"Voltar ao padrão" desfaz tudo menos o último projeto.
+
 ## Exercícios
 
 Um exercício é um arquivo JSON neste formato:
@@ -321,6 +337,18 @@ que o aluno não conhece, rode a resposta recebida com os seus próprios testes.
 
 5. Entregue esse arquivo ao professor pelo canal combinado (e-mail, ambiente da
    turma etc.).
+
+## O editor de código
+
+O plano sugeria o Monaco (o editor do VS Code). A decisão foi manter o editor
+próprio: uma `textarea` com uma camada de realce por baixo (`realce.js`),
+números de linha, sublinhado dos erros, recuo automático e atalhos. O Monaco
+pesa vários megabytes, traria a primeira dependência de terceiros para um
+projeto que não tem nenhuma e precisaria de uma gramática e de um servidor de
+linguagem só para ele. O editor próprio cabe em poucos arquivos, carrega na hora,
+funciona sem rede depois de baixado e já mostra o que importa para a aula
+(erros enquanto digita, explicação, memória). O que se perde é o que o Monaco dá
+de graça: autocompletar, várias seleções, minimapa e busca com substituição.
 
 ## Limitações
 
