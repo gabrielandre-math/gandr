@@ -291,6 +291,17 @@ struct Parada {
     erro: Option<ErroExec>,
     /// O erro vai ser pego por um `pegue`.
     erro_tratado: bool,
+    /// Desenho em texto dos objetos com `@visualizar`, pelo número do objeto
+    /// (aparece como a variável virtual `desenho`).
+    desenhos: HashMap<u64, String>,
+}
+
+/// Os desenhos em texto das estruturas marcadas de um retrato.
+fn desenhos_de(r: &Retrato) -> HashMap<u64, String> {
+    gandr_vm::desenho::desenhos_do_retrato(r)
+        .into_iter()
+        .filter_map(|d| Some((d.id?, d.em_texto())))
+        .collect()
 }
 
 /// Um passo gravado: início e fim do trecho e a profundidade da pilha.
@@ -746,6 +757,7 @@ impl Depuracao {
             trecho,
             erro: None,
             erro_tratado: false,
+            desenhos: desenhos_de(retrato),
         }
     }
 
@@ -873,6 +885,7 @@ impl Depuracao {
             trecho: e.span.unwrap_or_default(),
             erro: Some(e),
             erro_tratado: false,
+            desenhos: desenhos_de(&retrato),
         });
         self.avisar_parada("exception", Some("erro de execução".into()), Some(texto));
         self.esperar();
@@ -1437,7 +1450,21 @@ impl Depuracao {
                 .iter()
                 .map(|(k, v)| var(&resumo(k, &q.montao, 0), v))
                 .collect(),
-            Caixa::Objeto { campos, .. } => campos.iter().map(|(n, v)| var(n, v)).collect(),
+            Caixa::Objeto { campos, .. } => {
+                let mut vs: Vec<Json> = campos.iter().map(|(n, v)| var(n, v)).collect();
+                if let Some(d) = q.desenhos.get(&id) {
+                    vs.insert(
+                        0,
+                        Json::objeto()
+                            .com("name", "desenho")
+                            .com("value", d.trim_end())
+                            .com("type", "desenho")
+                            .com("variablesReference", 0)
+                            .com("presentationHint", Json::objeto().com("kind", "virtual")),
+                    );
+                }
+                vs
+            }
             Caixa::Funcao(_) => Vec::new(),
         })
     }

@@ -41,6 +41,12 @@ Uso:
         --json                       o rastro completo (pilha, montão, saída) em JSON
         --entrada <arquivo>          entrada do programa
         --max-passos <n>             grava no máximo n passos (padrão 10000)
+  gandr desenhar <arquivo>           desenha as estruturas marcadas com @visualizar:
+                                     um arquivo por chamada de desenhar (ou por passo
+                                     em que uma estrutura muda)
+        --formato <f>                svg (padrão) ou texto (sem --saida, na tela)
+        --saida <pasta>              onde gravar (padrão: desenhos/)
+        --entrada <arquivo>          entrada do programa
   gandr formatar <arquivos ou pastas>  formata o código no estilo padrão
         --verificar                  só diz quais arquivos precisam de formatação
         --mostrar                    escreve o resultado na tela em vez de gravar
@@ -550,6 +556,7 @@ fn principal() -> ExitCode {
         Some("formatar") => comandos::cmd_formatar(&args[1..]),
         Some("diagrama") => comandos::cmd_diagrama(&args[1..]),
         Some("rastrear") => comandos::cmd_rastrear(&args[1..]),
+        Some("desenhar") => comandos::desenhar::cmd_desenhar(&args[1..]),
         Some("testar") => comandos::cmd_testar(&args[1..]),
         Some("exercicio") | Some("exercício") => comandos::cmd_exercicio(&args[1..]),
         Some("corrigir") => comandos::cmd_corrigir(&args[1..]),
