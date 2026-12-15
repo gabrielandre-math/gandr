@@ -127,6 +127,8 @@ pub struct Correcao {
     /// Observações curtas para a planilha e o relatório.
     pub observacoes: Vec<String>,
     pub duracao: Duration,
+    /// SHA-256 do arquivo entregue (o modo prova registra e mostra).
+    pub hash: Option<String>,
 }
 
 impl Correcao {
@@ -566,6 +568,29 @@ fn preparar(ex: &Exercicio, caminho: &Path, original: &str) -> Preparo {
                     .explicando("a resposta é corrigida sozinha, sem outros arquivos")
                     .sugerindo("escreva tudo no próprio arquivo da resposta"),
                 );
+            } else if let Some(lista) = ex
+                .modulos_permitidos
+                .as_ref()
+                .filter(|l| !l.iter().any(|x| sem_acentos(x) == m))
+            {
+                let permitidos = if lista.is_empty() {
+                    "nenhum módulo".to_string()
+                } else {
+                    lista
+                        .iter()
+                        .map(|x| format!("`{x}`"))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                };
+                caixa.push(
+                    Diagnostico::erro(
+                        "E2131",
+                        format!("o exercício não deixa usar o módulo `{}`", imp.modulo),
+                    )
+                    .em(imp.span_modulo, "módulo fora da lista")
+                    .explicando(format!("o professor liberou só: {permitidos}"))
+                    .sugerindo("resolva sem este módulo"),
+                );
             } else if MODULOS_RECUSADOS.contains(&m.as_str()) {
                 caixa.push(
                     Diagnostico::erro("E2131", format!("o corretor não deixa usar o módulo `{}`", imp.modulo))
@@ -583,7 +608,7 @@ fn preparar(ex: &Exercicio, caminho: &Path, original: &str) -> Preparo {
             programa.nivel = None;
         }
         match programa.nivel {
-            Some((n, s)) if n > nivel_ex => {
+            Some((n, s)) if n > nivel_ex && !ex.modo_prova => {
                 caixa.push(
                     Diagnostico::erro(
                         "E2132",
@@ -605,6 +630,28 @@ fn preparar(ex: &Exercicio, caminho: &Path, original: &str) -> Preparo {
                     )),
                 );
             }
+            Some((n, s)) if ex.modo_prova && n != nivel_ex => {
+                caixa.push(
+                    Diagnostico::erro(
+                        "E2132",
+                        format!(
+                            "na prova o nível é travado em {}, mas a resposta declara #nível {}",
+                            nivel_ex.nome(),
+                            n.nome()
+                        ),
+                    )
+                    .em(s, "nível diferente do da prova")
+                    .explicando(format!(
+                        "no modo prova vale só o nível {} ({})",
+                        nivel_ex.nome(),
+                        nivel_ex.disciplina()
+                    ))
+                    .sugerindo(format!(
+                        "apague esta linha ou escreva `#nível {}`",
+                        nivel_ex.nome()
+                    )),
+                );
+            }
             Some(_) => {}
             None => programa.nivel = Some((nivel_ex, Span::default())),
         }
@@ -612,6 +659,7 @@ fn preparar(ex: &Exercicio, caminho: &Path, original: &str) -> Preparo {
     if !caixa.is_empty() {
         for d in &caixa {
             prep.observacoes.push(match d.codigo {
+                "E2132" if ex.modo_prova => "recusada: nível diferente do da prova".to_string(),
                 "E2132" => "recusada: nível acima do exercício".to_string(),
                 _ => format!("recusada: {}", d.mensagem),
             });
@@ -885,8 +933,14 @@ pub fn corrigir_resposta(ex: &Exercicio, caminho: &Path) -> Correcao {
         .file_name()
         .map(|n| n.to_string_lossy().to_string())
         .unwrap_or_default();
-    let original = match std::fs::read_to_string(caminho) {
-        Ok(t) => t.replace("\r\n", "\n"),
+    let lido = std::fs::read(caminho).and_then(|b| {
+        let hash = crate::prova::sha256(&b);
+        String::from_utf8(b)
+            .map(|t| (t, hash))
+            .map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidData))
+    });
+    let (original, hash) = match lido {
+        Ok((t, h)) => (t.replace("\r\n", "\n"), h),
         Err(e) => {
             return Correcao {
                 aluno: nome_do_aluno("", caminho),
@@ -900,6 +954,7 @@ pub fn corrigir_resposta(ex: &Exercicio, caminho: &Path) -> Correcao {
                     gandr_diagnosticos::erro_sistema(&e)
                 )],
                 duracao: inicio.elapsed(),
+                hash: None,
             }
         }
     };
@@ -1021,6 +1076,7 @@ pub fn corrigir_resposta(ex: &Exercicio, caminho: &Path) -> Correcao {
         diagnosticos,
         observacoes,
         duracao: inicio.elapsed(),
+        hash: Some(hash),
     }
 }
 
@@ -1101,6 +1157,7 @@ pub fn corrigir_todas(ex: &Exercicio, arquivos: &[PathBuf]) -> Vec<Correcao> {
                 diagnosticos: Vec::new(),
                 observacoes: vec!["erro interno ao corrigir esta resposta".into()],
                 duracao: Duration::ZERO,
+                hash: None,
             })
         })
         .collect()
@@ -1194,6 +1251,11 @@ pub fn relatorio(ex: &Exercicio, c: &Correcao) -> String {
     ));
     if let Some(n) = ex.nivel {
         s.push_str(&format!("- Nível do exercício: {}\n", n.nome()));
+    }
+    if ex.modo_prova {
+        if let Some(h) = &c.hash {
+            s.push_str(&format!("- Modo prova, SHA-256 da resposta: `{h}`\n"));
+        }
     }
     s.push('\n');
     if !c.observacoes.is_empty() {

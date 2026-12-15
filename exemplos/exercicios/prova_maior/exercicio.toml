@@ -1,0 +1,43 @@
+# Exercício de prova para o corretor automático do Gandr: nível travado,
+# módulos restritos, registro das execuções e rubrica.
+#   gandr corrigir exercicio.toml respostas/ --similaridade
+
+titulo = "Maior número da lista"
+nivel = "algoritmos1"
+modo_prova = true
+modulos_permitidos = ["matemática"]
+
+enunciado = """
+# Maior número da lista
+
+Leia um inteiro `n` (pelo menos 1) e, em seguida, `n` números inteiros, um
+por linha. Escreva o maior deles.
+
+Não use a função `máximo` (nem o método `.máximo()` dos vetores).
+"""
+
+funcoes_proibidas = ["máximo"]
+limite_passos = 100000
+limite_tempo_ms = 1000
+limite_memoria_mb = 64
+
+[[teste]]
+nome = "três positivos"
+entrada = "3\n4\n9\n2\n"
+saida = "9\n"
+
+[[teste]]
+nome = "um número só"
+entrada = "1\n7\n"
+saida = "7\n"
+
+[[teste]]
+nome = "todos negativos"
+entrada = "3\n-5\n-2\n-9\n"
+saida = "-2\n"
+
+[[teste]]
+nome = "maior no fim"
+entrada = "4\n1\n2\n3\n10\n"
+saida = "10\n"
+oculto = true

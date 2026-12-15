@@ -13,6 +13,8 @@
 //! limite_tempo_ms = 2000                # opcional: tempo de cada teste (padrão 2000 ms)
 //! limite_memoria_mb = 256               # opcional: memória de cada teste (padrão 256 MiB)
 //! testes_gandr = "testes_resposta.gandr"   # opcional
+//! modo_prova = false                    # opcional: nível travado e registro em prova.log
+//! modulos_permitidos = ["matemática"]   # opcional: só estes módulos podem ser importados
 //! peso_testes_gandr = 1                 # opcional: peso de cada teste do arquivo acima
 //!
 //! [[teste]]
@@ -56,6 +58,12 @@ pub struct Exercicio {
     /// Arquivo de testes em Gandr (caminho completo) e o texto dele.
     pub testes_gandr: Option<(PathBuf, String)>,
     pub peso_testes_gandr: f64,
+    /// Modo prova: o nível é travado (exatamente o do exercício) e cada
+    /// correção é registrada em `prova.log` com horário e SHA-256.
+    pub modo_prova: bool,
+    /// Módulos que a resposta pode importar (`None`: os da biblioteca padrão,
+    /// menos os recusados pelo corretor).
+    pub modulos_permitidos: Option<Vec<String>>,
     pub testes: Vec<CasoDeTeste>,
     /// Pasta do `exercicio.toml`.
     pub pasta: PathBuf,
@@ -75,6 +83,8 @@ const CHAVES: &[&str] = &[
     "limite_memoria_mb",
     "testes_gandr",
     "peso_testes_gandr",
+    "modo_prova",
+    "modulos_permitidos",
     "teste",
 ];
 
@@ -219,6 +229,39 @@ impl Exercicio {
                 .filter(|x| *x >= 0.0)
                 .ok_or("`peso_testes_gandr` precisa ser um número maior ou igual a zero")?,
         };
+        let modo_prova = match t.obter("modo_prova") {
+            None => false,
+            Some(v) => v.logico().ok_or("`modo_prova` é true ou false")?,
+        };
+        if modo_prova && nivel.is_none() {
+            return Err("no modo prova o nível é travado: escreva o `nivel` do exercício".into());
+        }
+        let modulos_permitidos = match t.obter("modulos_permitidos") {
+            None => None,
+            Some(Toml::Lista(v)) => Some(
+                v.iter()
+                    .map(|x| {
+                        x.texto().map(str::to_string).ok_or(
+                            "`modulos_permitidos` precisa ser uma lista de textos".to_string(),
+                        )
+                    })
+                    .collect::<Result<Vec<_>, _>>()?,
+            ),
+            Some(_) => return Err("`modulos_permitidos` precisa ser uma lista de textos".into()),
+        };
+        if let Some(lista) = &modulos_permitidos {
+            for m in lista {
+                let sm = gandr_diagnosticos::sem_acentos(m);
+                if !gandr_semantica::nativas::MODULOS_PADRAO
+                    .iter()
+                    .any(|x| gandr_diagnosticos::sem_acentos(x) == sm)
+                {
+                    return Err(format!(
+                        "`modulos_permitidos`: `{m}` não é um módulo da biblioteca padrão"
+                    ));
+                }
+            }
+        }
         let mut testes = Vec::new();
         match t.obter("teste") {
             None => {}
@@ -283,6 +326,8 @@ impl Exercicio {
             limite_memoria_mb,
             testes_gandr,
             peso_testes_gandr,
+            modo_prova,
+            modulos_permitidos,
             testes,
             pasta: pasta.to_path_buf(),
         })

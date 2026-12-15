@@ -115,6 +115,8 @@ limite_tempo_ms = 2000                   # opcional; tempo de cada teste (padrã
 limite_memoria_mb = 256                  # opcional; memória de cada teste (padrão 256 MiB)
 testes_gandr = "testes_resposta.gandr"   # opcional
 peso_testes_gandr = 1                    # opcional; peso de cada teste em Gandr
+modo_prova = false                       # opcional; veja "Modo prova"
+modulos_permitidos = ["matemática"]      # opcional; só estes módulos podem ser importados
 
 [[teste]]
 nome = "dois números"
@@ -189,6 +191,23 @@ Na pasta de saída (padrão: `correcao/`, ao lado da pasta de respostas):
 - `relatorios/<arquivo>.md`: testes que passaram, os que falharam com entrada,
   saída esperada e saída obtida (só o nome nos ocultos), e os diagnósticos;
 - `correcao.xml` (JUnit) ou `correcao.tap` (TAP), com `--formato`.
+
+### Modo prova
+
+Com `modo_prova = true` (e o `nivel`, que passa a ser obrigatório):
+
+- o nível é travado: uma resposta que declara qualquer outro `#nível`, acima
+  ou abaixo, é recusada (E2132);
+- `modulos_permitidos` (também fora da prova) limita os módulos que a resposta
+  pode importar; um módulo fora da lista é recusado (E2131). Lista vazia: nenhum
+  módulo;
+- cada correção acrescenta uma linha por resposta a `prova.log`, na pasta de
+  saída: horário (UTC), aluno, arquivo, SHA-256 do arquivo entregue, nota e
+  testes que passaram, separados por tabulação. O relatório de cada aluno
+  mostra o mesmo SHA-256, para conferir depois que a resposta corrigida é a que
+  foi entregue (`sha256sum resposta.gandr`).
+
+`exemplos/exercicios/prova_maior/` é uma prova de exemplo com oito respostas.
 
 As respostas são corrigidas em paralelo. As 40 respostas de
 `exemplos/exercicios/soma/` (240 execuções) levam entre 30 e 70 ms numa máquina de 4 núcleos.

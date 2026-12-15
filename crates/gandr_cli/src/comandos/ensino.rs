@@ -295,6 +295,38 @@ notas.csv e um relatório por aluno em relatorios/.
   --formato <f>          também grava junit (correcao.xml) ou tap (correcao.tap)
 ";
 
+/// Acrescenta uma linha por correção ao registro da prova (cria o arquivo,
+/// com o cabeçalho, na primeira vez).
+fn registrar_prova(registro: &Path, correcoes: &[corretor::Correcao]) -> Result<(), ExitCode> {
+    use gandr_cli::prova;
+    use std::io::Write;
+    if let Some(pai) = registro.parent() {
+        let _ = std::fs::create_dir_all(pai);
+    }
+    let novo = !registro.exists();
+    let quando = prova::agora();
+    let mut texto = String::new();
+    if novo {
+        texto.push_str(prova::CABECALHO);
+    }
+    for c in correcoes {
+        texto.push_str(&prova::linha_de_registro(c, quando));
+    }
+    std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(registro)
+        .and_then(|mut f| f.write_all(texto.as_bytes()))
+        .map_err(|e| {
+            eprintln!(
+                "erro: não consegui gravar {}: {}",
+                registro.display(),
+                gandr_diagnosticos::erro_sistema(&e)
+            );
+            ExitCode::from(73)
+        })
+}
+
 /// `gandr corrigir exercicio.toml respostas/`.
 pub fn cmd_corrigir(args: &[String]) -> ExitCode {
     if args.iter().any(|a| a == "--ajuda" || a == "-h") {
@@ -379,6 +411,16 @@ pub fn cmd_corrigir(args: &[String]) -> ExitCode {
             }
         }
         _ => {}
+    }
+    if ex.modo_prova {
+        let registro = destino.join("prova.log");
+        if let Err(c) = registrar_prova(&registro, &correcoes) {
+            return c;
+        }
+        println!(
+            "modo prova: execuções registradas em {}",
+            corretor::mostrar_caminho(&registro)
+        );
     }
     print!("{}", corretor::tabela(&correcoes));
     let media = correcoes.iter().map(|c| c.nota).sum::<f64>() / correcoes.len() as f64;
