@@ -60,14 +60,15 @@ O que já funciona na versão atual:
 
 - **Mensagens de erro com código, trecho, explicação e sugestão.** Cada erro tem um código fixo (`E2001`, `E3007`...) e `gandr explicar E2001` mostra a explicação longa, com exemplo do erro e da correção. São 118 códigos catalogados, entre erros, avisos e dicas.
 - **Níveis por disciplina.** Um arquivo com `#nível algoritmos1` recusa recursão, dicionários e funções anônimas, e diz em que disciplina cada um deles entra.
-- **Tipos com inferência local.** O aluno pode omitir os tipos no começo (`var x = 3`), e o compilador ainda encontra `"Idade: " + idade` antes de rodar.
+- **Tipos com inferência local.** O aluno pode omitir os tipos no começo (`var x = 3`), e o compilador ainda encontra `"Idade: " + idade` antes de rodar. Há apelidos de tipo (`tipo Matriz = real[][]`), o tipo `nunca` para funções que não voltam e o literal de regex `r/[0-9]+/i`.
 - **Todos os erros de uma vez.** O parser se recupera de erros de sintaxe, e o verificador mostra todos os problemas do programa numa só execução.
 - **Erros de execução com linha e pilha de chamadas**, com dicas como "a última posição é 2, porque a contagem começa em 0".
 - **Inteiros que não estouram em silêncio.** Estouro, divisão por zero e recursão infinita viram mensagens claras, nunca um número errado ou uma falha da máquina.
+- **Números exatos.** `inteiroGrande` (literal `10g`, sem limite de tamanho; `longo` é apelido) e `decimal` (28 dígitos, para dinheiro: `0.1 + 0.2` dá exatamente `0.3`), que aceitam inteiros mas não se misturam com `real` sem uma conversão à vista.
 - **Formato brasileiro onde importa.** `leia.real()` aceita `3,5` e `3.5`, e `formatar(x, casas: 2)` escreve `8,00`.
-- **Controle de fluxo completo.** `se` como valor, `escolha`, `enquanto`, `fazer ... enquanto`, `repita ... até`, `para de ... até ... passo`, `para cada`, `para` no estilo C, rótulos, `sustar` e `continua`.
-- **Coleções de verdade.** Vetores, matrizes, dicionários, tuplas e intervalos, com desestruturação e atribuição múltipla.
-- **Funções** com parâmetros padrão e nomeados, funções anônimas, fechamentos e recursão.
+- **Controle de fluxo completo.** `se` como valor, `escolha`, `enquanto`, `fazer ... enquanto`, `repita ... até`, `para de ... até ... passo`, `para cada`, `para` no estilo C, rótulos, `sustar` e `continua`, intervalos com passo (`10..1 passo -1`) e laços como valor (`sustar valor` com `senão`).
+- **Coleções de verdade.** Vetores, matrizes, dicionários, tuplas e intervalos, com fatias (`v[i:j:k]`), compreensões (`[x * x para cada x em v se x > 0]`), desestruturação de tupla, vetor (`var [a, ...resto] = v`) e registro (`var {nome} = p`) e atribuição múltipla.
+- **Funções** com parâmetros padrão, nomeados e variádicos (`...valores: real[]`), funções anônimas, fechamentos e recursão.
 - **Máquina virtual de bytecode** sem dependências externas: um laço de 10 milhões de iterações roda em cerca de meio segundo (build de release, Linux x86-64).
 - **Saída para ferramentas.** `gandr verificar --json` entrega os diagnósticos em JSON para editores e corretores automáticos.
 
