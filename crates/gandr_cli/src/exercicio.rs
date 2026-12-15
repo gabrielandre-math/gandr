@@ -86,8 +86,13 @@ fn texto_opcional(t: &Toml, chave: &str) -> Result<Option<String>, String> {
 impl Exercicio {
     /// Lê `exercicio.toml` do disco (os arquivos citados nele são relativos à pasta dele).
     pub fn ler(caminho: &Path) -> Result<Exercicio, String> {
-        let texto = std::fs::read_to_string(caminho)
-            .map_err(|e| format!("não consegui ler {}: {e}", caminho.display()))?;
+        let texto = std::fs::read_to_string(caminho).map_err(|e| {
+            format!(
+                "não consegui ler {}: {}",
+                caminho.display(),
+                gandr_diagnosticos::erro_sistema(&e)
+            )
+        })?;
         let pasta = caminho.parent().map(Path::to_path_buf).unwrap_or_default();
         let pasta = if pasta.as_os_str().is_empty() {
             PathBuf::from(".")
@@ -112,7 +117,12 @@ impl Exercicio {
         let ler_arquivo = |nome: &str| -> Result<String, String> {
             std::fs::read_to_string(pasta.join(nome))
                 .map(|s| s.replace("\r\n", "\n"))
-                .map_err(|e| format!("não consegui ler {nome}: {e}"))
+                .map_err(|e| {
+                    format!(
+                        "não consegui ler {nome}: {}",
+                        gandr_diagnosticos::erro_sistema(&e)
+                    )
+                })
         };
         let titulo = texto_opcional(&t, "titulo")?.ok_or("falta o `titulo` do exercício")?;
         let nivel = match texto_opcional(&t, "nivel")? {

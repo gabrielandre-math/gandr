@@ -836,7 +836,10 @@ pub fn corrigir_resposta(ex: &Exercicio, caminho: &Path) -> Correcao {
                 nota: 0.0,
                 casos: Vec::new(),
                 diagnosticos: Vec::new(),
-                observacoes: vec![format!("não consegui ler o arquivo: {e}")],
+                observacoes: vec![format!(
+                    "não consegui ler o arquivo: {}",
+                    gandr_diagnosticos::erro_sistema(&e)
+                )],
                 duracao: inicio.elapsed(),
             }
         }
@@ -964,8 +967,13 @@ pub fn corrigir_resposta(ex: &Exercicio, caminho: &Path) -> Correcao {
 
 /// Arquivos de resposta de uma pasta (`.gandr` e dialetos), em ordem alfabética.
 pub fn respostas_da_pasta(pasta: &Path) -> Result<Vec<PathBuf>, String> {
-    let ler = std::fs::read_dir(pasta)
-        .map_err(|e| format!("não consegui abrir a pasta {}: {e}", pasta.display()))?;
+    let ler = std::fs::read_dir(pasta).map_err(|e| {
+        format!(
+            "não consegui abrir a pasta {}: {}",
+            pasta.display(),
+            gandr_diagnosticos::erro_sistema(&e)
+        )
+    })?;
     let mut v: Vec<PathBuf> = ler
         .flatten()
         .map(|e| e.path())

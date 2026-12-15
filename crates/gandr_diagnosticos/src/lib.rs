@@ -9,10 +9,12 @@
 mod catalogo;
 mod fonte;
 mod render;
+mod sistema;
 
 pub use catalogo::{explicacao_longa, titulo_do_codigo, CODIGOS};
 pub use fonte::{Fonte, Posicao, Span};
 pub use render::{renderizar_json, renderizar_terminal, Estilo};
+pub use sistema::erro_sistema;
 
 /// Gravidade de um diagnóstico.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
