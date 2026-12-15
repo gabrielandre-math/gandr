@@ -265,6 +265,41 @@ fn esvaziar(v: &Valor, sacola: &mut Vec<Valor>) {
     }
 }
 
+/// Dispersão dos endereços no índice do coletor: o índice só serve para
+/// achar um nó pelo endereço (nunca é percorrido), então a função não muda
+/// o resultado; é bem mais barata que a SipHash padrão.
+#[derive(Default, Clone, Copy)]
+struct DispersaoEndereco;
+
+#[derive(Default)]
+struct HashEndereco(u64);
+
+impl std::hash::BuildHasher for DispersaoEndereco {
+    type Hasher = HashEndereco;
+
+    fn build_hasher(&self) -> HashEndereco {
+        HashEndereco(0)
+    }
+}
+
+impl std::hash::Hasher for HashEndereco {
+    fn write(&mut self, bytes: &[u8]) {
+        for b in bytes {
+            self.0 = (self.0.rotate_left(8) ^ *b as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        }
+    }
+
+    fn write_usize(&mut self, n: usize) {
+        // os endereços são múltiplos de 8: os bits de baixo não dizem nada
+        let x = (n as u64) >> 3;
+        self.0 = x.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    }
+
+    fn finish(&self) -> u64 {
+        self.0 ^ (self.0 >> 31)
+    }
+}
+
 /// Coleta os ciclos que os candidatos alcançam. Devolve o que foi feito.
 pub(crate) fn coletar() -> Coleta {
     let fracas: Vec<Fraca> = CANDIDATOS
@@ -276,9 +311,10 @@ pub(crate) fn coletar() -> Coleta {
         .unwrap_or_default();
     // Os nós: uma referência forte a cada valor alcançado, sem repetição.
     let mut nos: Vec<Valor> = Vec::new();
-    let mut indice: HashMap<usize, usize> = HashMap::new();
+    let mut indice: HashMap<usize, usize, DispersaoEndereco> = HashMap::default();
     let mut opacos: Vec<bool> = Vec::new();
     let mut fila: Vec<Valor> = Vec::new();
+    let mut fs = Vec::new();
     for f in fracas {
         if let Some(v) = f.subir() {
             fila.push(v);
@@ -289,10 +325,9 @@ pub(crate) fn coletar() -> Coleta {
                 continue;
             }
             indice.insert(e, nos.len());
-            let mut fs = Vec::new();
             opacos.push(!filhos(&v, &mut fs));
             nos.push(v);
-            fila.extend(fs);
+            fila.append(&mut fs);
         }
     }
     let n = nos.len();
@@ -302,7 +337,6 @@ pub(crate) fn coletar() -> Coleta {
     // Referências internas: quantas setas de dentro do pedaço chegam em cada nó.
     let mut internas = vec![0usize; n];
     let mut arestas: Vec<Vec<usize>> = Vec::with_capacity(n);
-    let mut fs = Vec::new();
     for v in &nos {
         fs.clear();
         filhos(v, &mut fs);
