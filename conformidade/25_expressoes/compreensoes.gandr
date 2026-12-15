@@ -1,0 +1,30 @@
+// Compreensões de vetor, dicionário e conjunto.
+escreva([x * x para cada x em 0..10 se x % 2 == 0])
+
+var nomes = ["ana", "bia", "caio"]
+escreva({n: n.tamanho() para cada n em nomes})
+escreva(#{c para cada c em "banana"})
+
+// várias cláusulas, na ordem em que estão escritas
+escreva([(x, y) para cada x em 1..=3 para cada y em 1..=3 se x < y])
+
+// dicionário: um nome percorre as chaves, uma tupla percorre os pares
+var notas = {"ana": 7, "bia": 9}
+escreva([k para cada k em notas])
+escreva([nome para cada (nome, nota) em notas se nota > 8])
+
+// o tipo esperado vale para os elementos
+var reais: real[] = [x para cada x em 1..4]
+escreva(reais)
+
+// cada volta tem a sua variável (funções guardadas lembram o valor da vez)
+var funcoes = [(() => i) para cada i em 0..3]
+escreva(funcoes[0](), funcoes[2]())
+
+escreva([x para cada x em nomes se x == "zé"])
+escreva([[i * j para cada j em 1..=3] para cada i em 1..=3])
+
+// a variável da compreensão só existe dentro dela
+var x = 100
+escreva([x para cada x em 0..2], x)
+escreva([n para cada n em 10..0 passo -3])

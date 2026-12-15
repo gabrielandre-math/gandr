@@ -2172,6 +2172,51 @@ impl<'a> Parser<'a> {
         ))
     }
 
+    /// Resto de uma compreensão, com o cursor no primeiro `para`: as cláusulas
+    /// `para cada alvo em iterável` e `se condição` e o fechamento da coleção.
+    pub(super) fn compreensao(
+        &mut self,
+        colecao: TipoColecao,
+        elemento: Expr,
+        valor: Option<Expr>,
+        abre: Span,
+    ) -> R<Expr> {
+        let mut clausulas = Vec::new();
+        loop {
+            if self.veio(&Tk::Para) {
+                if !self.eh_palavra("cada") {
+                    self.erro_esperava("`cada` (numa compreensão: `para cada x em v`)");
+                    return Err(());
+                }
+                self.avancar();
+                let alvo = self.alvo()?;
+                self.esperar(Tk::Em, "`em` depois do nome em `para cada`")?;
+                let iteravel = self.expressao()?;
+                clausulas.push(Clausula::Para { alvo, iteravel });
+            } else if self.veio(&Tk::Se) {
+                clausulas.push(Clausula::Se(self.expressao()?));
+            } else {
+                break;
+            }
+        }
+        let fecha = match colecao {
+            TipoColecao::Vetor => Tk::FechaColchete,
+            TipoColecao::Dicionario | TipoColecao::Conjunto => Tk::FechaChave,
+        };
+        self.esperar_fecha(fecha, abre)?;
+        self.ignora_nl -= 1;
+        let s = self.desde(abre);
+        Ok(self.expr(
+            ExprK::Compreensao(Box::new(Compreensao {
+                colecao,
+                elemento,
+                valor,
+                clausulas,
+            })),
+            s,
+        ))
+    }
+
     fn argumentos(&mut self) -> R<Vec<Arg>> {
         let abre = self.avancar().span;
         self.ignora_nl += 1;
@@ -2288,6 +2333,10 @@ impl<'a> Parser<'a> {
                 let mut itens = Vec::new();
                 while !self.eh(&Tk::FechaColchete) {
                     itens.push(self.expressao()?);
+                    if itens.len() == 1 && self.eh(&Tk::Para) {
+                        let elemento = itens.pop().unwrap();
+                        return self.compreensao(TipoColecao::Vetor, elemento, None, abre);
+                    }
                     if !self.veio(&Tk::Virgula) {
                         break;
                     }
@@ -2308,6 +2357,9 @@ impl<'a> Parser<'a> {
                         let k = self.expressao()?;
                         self.esperar(Tk::DoisPontos, "`:` entre a chave e o valor")?;
                         let v = self.expressao()?;
+                        if pares.is_empty() && self.eh(&Tk::Para) {
+                            return self.compreensao(TipoColecao::Dicionario, k, Some(v), abre);
+                        }
                         pares.push((k, v));
                         if !self.veio(&Tk::Virgula) {
                             break;

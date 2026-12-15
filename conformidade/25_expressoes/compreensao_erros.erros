@@ -1,0 +1,19 @@
+erro[E2014]: não dá para percorrer inteiro com `para cada`
+ --> compreensao_erros.gandr:3:27
+  |
+3 | escreva([x para cada x em n])
+  |                           ^ isto é inteiro
+  |
+  = explicação: `para cada` percorre vetores, textos, dicionários e intervalos
+  = saiba mais: gandr explicar E2014
+
+erro[E2010]: a condição do `se` precisa ser lógica, mas é inteiro
+ --> compreensao_erros.gandr:4:35
+  |
+4 | escreva([x para cada x em 0..3 se x])
+  |                                   ^ isto é inteiro
+  |
+  = explicação: no Gandr, só verdadeiro e falso servem de condição; números, textos e vetores não viram lógico sozinhos
+  = sugestão: compare explicitamente, por exemplo `x != 0`
+  = saiba mais: gandr explicar E2010
+

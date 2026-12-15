@@ -663,6 +663,8 @@ pub enum ExprK {
     },
     /// `#{1, 2, 3}`
     Conjunto(Vec<Expr>),
+    /// `[x * x para cada x em v se x > 0]`, `{k: v para cada ...}`, `#{x para cada ...}`.
+    Compreensao(Box<Compreensao>),
     /// `novo Classe(args)`
     Novo {
         classe: String,
@@ -728,4 +730,31 @@ impl Expr {
             _ => false,
         }
     }
+}
+
+/// Que coleção uma compreensão monta.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TipoColecao {
+    Vetor,
+    Dicionario,
+    Conjunto,
+}
+
+/// Compreensão: `elemento` (a chave, no dicionário) e `valor` (só no
+/// dicionário) são calculados para cada combinação que passa pelas cláusulas,
+/// na ordem em que foram escritas. A primeira cláusula é sempre um `para cada`.
+#[derive(Debug, Clone)]
+pub struct Compreensao {
+    pub colecao: TipoColecao,
+    pub elemento: Expr,
+    pub valor: Option<Expr>,
+    pub clausulas: Vec<Clausula>,
+}
+
+#[derive(Debug, Clone)]
+pub enum Clausula {
+    /// `para cada alvo em iteravel`
+    Para { alvo: Alvo, iteravel: Expr },
+    /// `se condição`
+    Se(Expr),
 }

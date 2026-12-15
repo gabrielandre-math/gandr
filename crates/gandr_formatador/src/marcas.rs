@@ -556,6 +556,32 @@ impl Marcador<'_> {
                     self.expr(x);
                 }
             }
+            ExprK::Compreensao(c) => {
+                // `{` de dicionário ou `#{` de conjunto: sem espaço por dentro
+                if let Some(a) = self.primeiro_da_expr(e.span.inicio) {
+                    let a = if matches!(self.tk(a), Tk::Cerquilha) {
+                        a + 1
+                    } else {
+                        a
+                    };
+                    if a < self.tokens.len() && matches!(self.tk(a), Tk::AbreChave) {
+                        self.marcas.literal[a] = true;
+                        if let Some(f) = self.marcas.par[a] {
+                            self.marcas.literal[f] = true;
+                        }
+                    }
+                }
+                self.expr(&c.elemento);
+                if let Some(v) = &c.valor {
+                    self.expr(v);
+                }
+                for cl in &c.clausulas {
+                    match cl {
+                        Clausula::Para { iteravel, .. } => self.expr(iteravel),
+                        Clausula::Se(x) => self.expr(x),
+                    }
+                }
+            }
             ExprK::Dicionario(pares) => {
                 if let Some(a) = self.primeiro_da_expr(e.span.inicio) {
                     if matches!(self.tk(a), Tk::AbreChave) {

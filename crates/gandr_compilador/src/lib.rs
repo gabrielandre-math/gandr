@@ -12,6 +12,7 @@ use gandr_sintaxe::ast::*;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
+mod compreensao;
 mod poo;
 use poo::Fin;
 
@@ -1138,6 +1139,7 @@ impl<'a> Compilador<'a> {
                 self.expr(i);
                 self.emitir(Op::Indice, span);
             }
+            ExprK::Compreensao(c) => self.compreensao(c, span),
             ExprK::Fatia {
                 objeto,
                 inicio,
