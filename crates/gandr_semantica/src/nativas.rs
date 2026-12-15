@@ -27,6 +27,9 @@ pub enum Receptor {
     Cronometro,
     Fracao,
     // Módulos dados, imagens e gráfico.
+    Tabela,
+    Serie,
+    Agrupamento,
     Imagem,
     Cor,
 }
@@ -50,13 +53,16 @@ impl Receptor {
             Receptor::Duracao => "duração",
             Receptor::Cronometro => "cronômetro",
             Receptor::Fracao => "fração",
+            Receptor::Tabela => "tabela",
+            Receptor::Serie => "série",
+            Receptor::Agrupamento => "agrupamento",
             Receptor::Imagem => "imagem",
             Receptor::Cor => "cor",
         }
     }
 
     /// Todos os receptores, na ordem dos códigos usados pela máquina virtual.
-    pub const TODOS: [Receptor; 18] = [
+    pub const TODOS: [Receptor; 21] = [
         Receptor::Texto,
         Receptor::Caractere,
         Receptor::Inteiro,
@@ -73,6 +79,9 @@ impl Receptor {
         Receptor::Duracao,
         Receptor::Cronometro,
         Receptor::Fracao,
+        Receptor::Tabela,
+        Receptor::Serie,
+        Receptor::Agrupamento,
         Receptor::Imagem,
         Receptor::Cor,
     ];
@@ -126,6 +135,7 @@ pub static ESPACOS: &[&str] = &[
     "arquivos",
     "sistema",
     "formatos",
+    "dados",
     "imagens",
     // módulo `testes` (seção 13): `teste.pular`, `afirmar.igual`...
     "testes",
@@ -142,6 +152,7 @@ pub static MODULOS_PADRAO: &[&str] = &[
     "formatos",
     "aleatório",
     "testes",
+    "dados",
     "imagens",
 ];
 
@@ -363,6 +374,22 @@ nativas! {
         "Lê YAML simples: dicionários e listas por recuo, valores em linha [a, b] e {a: 1}, textos com ou sem aspas, comentários #.";
     "formatos.toml" => "(valor: qualquer): texto", "O dicionário em TOML (dicionários dentro viram [tabelas]).";
     "formatos.lerToml" => "(texto_toml: texto): qualquer", "Lê TOML: chaves, [tabelas], [[listas de tabelas]], textos, números, lógicos, listas e tabelas em linha.";
+
+    // ----- dados: tabela de dados no estilo pandas -----
+    "dados.tabela" => "(origem: qualquer = nulo, colunas: texto[] = nulo): qualquer",
+        "Tabela de dados com colunas tipadas. A origem é um dicionário de colunas ({\"nome\": [\"Ana\", \"Bia\"], \"nota\": [8.5, 7]}), um vetor de registros (dicionários, registros ou objetos) ou um vetor de linhas (vetores) com `colunas`. Sem origem, uma tabela vazia.";
+    "dados.série" => "(valores: qualquer, nome: texto = nulo): qualquer",
+        "Uma série: uma coluna solta, com nome e tipo, e as estatísticas soma, média, mediana, mínimo, máximo e desvioPadrão.";
+    "dados.lerCsv" => "(caminho: texto, separador: texto = nulo): qualquer",
+        "Lê um arquivo CSV com cabeçalho e devolve a tabela. Números viram inteiros ou reais, verdadeiro e falso viram lógicos e células vazias ficam ausentes (nulo).";
+    "dados.deCsv" => "(texto_csv: texto, separador: texto = nulo): qualquer",
+        "Como dados.lerCsv, a partir do texto CSV.";
+    "dados.lerJson" => "(caminho: texto): qualquer",
+        "Lê um arquivo JSON com uma lista de objetos (uma linha cada) ou um objeto de colunas e devolve a tabela.";
+    "dados.deJson" => "(texto_json: texto): qualquer",
+        "Como dados.lerJson, a partir do texto JSON.";
+    "dados.concatenar" => "(tabelas: qualquer[]): qualquer",
+        "Uma tabela com as linhas de todas, uma embaixo da outra. Colunas que faltam numa delas ficam ausentes.";
 
     // ----- imagens: pixels, Netpbm e PNG -----
     "imagens.Imagem" => "(largura: inteiro, altura: inteiro, cor: qualquer = nulo): qualquer",
@@ -625,6 +652,85 @@ metodos! {
 
     Tupla."paraVetor" => "(): qualquer[]", "Vetor com os elementos da tupla.";
     Tupla."paraTexto" => "(): texto", "A tupla em texto: (1, \"a\").";
+
+    // ----- dados: tabela -----
+    Tabela."formato" => "(): (inteiro, inteiro)", "Quantas linhas e quantas colunas: (3, 2).";
+    Tabela."forma" => "(): (inteiro, inteiro)", "O mesmo que formato() (nome da Delégua).";
+    Tabela."tamanho" => "(): inteiro", "Quantas linhas a tabela tem.";
+    Tabela."colunas" => "(): texto[]", "Os nomes das colunas, na ordem.";
+    Tabela."tipos" => "(): dicionário<texto, texto>", "O tipo de cada coluna: inteiro, real, texto, lógico ou qualquer (misturada).";
+    Tabela."info" => "(): texto", "Resumo da tabela: linhas, colunas, tipo de cada coluna e quantos valores não ausentes ela tem.";
+    Tabela."cabeça" => "(n: inteiro = nulo): qualquer", "As n primeiras linhas (5 se omitido), numa tabela nova.";
+    Tabela."cauda" => "(n: inteiro = nulo): qualquer", "As n últimas linhas (5 se omitido), numa tabela nova.";
+    Tabela."coluna" => "(nome: texto): qualquer", "A coluna como série. O mesmo que tabela[\"nome\"].";
+    Tabela."obter" => "(nome: texto): qualquer", "O mesmo que coluna(nome) (nome da Delégua).";
+    Tabela."linha" => "(posição: inteiro): dicionário<texto, qualquer>", "A linha como dicionário coluna: valor. O mesmo que tabela[posição].";
+    Tabela."obterLinha" => "(posição: inteiro): dicionário<texto, qualquer>", "O mesmo que linha(posição) (nome da Delégua).";
+    Tabela."registros" => "(): dicionário<texto, qualquer>[]", "Todas as linhas, cada uma como dicionário.";
+    Tabela."paraDicionário" => "(): dicionário<texto, qualquer[]>", "Um dicionário de colunas: nome da coluna para o vetor de valores.";
+    Tabela."selecionar" => "(colunas: qualquer): qualquer", "Tabela só com as colunas pedidas (um nome ou um vetor de nomes), na ordem pedida.";
+    Tabela."fatiar" => "(início: inteiro, fim: inteiro = nulo): qualquer", "As linhas de início até fim (sem incluir o fim), numa tabela nova.";
+    Tabela."filtrar" => "(condição: qualquer): qualquer", "As linhas para as quais a função devolve verdadeiro. A função recebe a linha como dicionário: t.filtrar(l => l[\"nota\"] >= 7).";
+    Tabela."ordenar" => "(colunas: qualquer, decrescente: qualquer = nulo): qualquer", "Tabela ordenada por uma coluna ou por várias (vetor de nomes), em ordem estável. `decrescente` é um lógico ou um vetor de lógicos, um por coluna. Ausentes vão para o fim.";
+    Tabela."agrupar" => "(colunas: qualquer): qualquer", "Agrupa as linhas pelo valor de uma coluna (ou de várias). Depois use soma(), média(), contagem(), mínimo(), máximo(), mediana() ou agregar(regras).";
+    Tabela."juntar" => "(outra: qualquer, chave: qualquer, como: texto = nulo): qualquer", "Junta duas tabelas pelas linhas com o mesmo valor na coluna chave (ou colunas). `como` é \"interna\" (padrão, só as linhas que casam), \"esquerda\" (todas as linhas desta, com ausentes onde a outra não tem par), \"direita\" ou \"externa\" (todas as linhas das duas). Colunas repetidas ganham _x e _y.";
+    Tabela."novaColuna" => "(nome: texto, valores: qualquer): qualquer", "Tabela nova com mais uma coluna (ou a coluna trocada). Os valores são um vetor, uma série, um valor só (repetido) ou uma função que recebe a linha: t.novaColuna(\"dobro\", l => l[\"nota\"] * 2).";
+    Tabela."removerColunas" => "(colunas: qualquer): qualquer", "Tabela nova sem as colunas pedidas.";
+    Tabela."renomear" => "(nomes: dicionário<texto, texto>): qualquer", "Tabela nova com as colunas renomeadas: t.renomear({\"nota\": \"média\"}).";
+    Tabela."contarAusentes" => "(): dicionário<texto, inteiro>", "Quantos valores ausentes (nulo) há em cada coluna.";
+    Tabela."removerAusentes" => "(colunas: qualquer = nulo): qualquer", "Tabela sem as linhas que têm algum valor ausente (só nas colunas pedidas, se dadas).";
+    Tabela."preencherAusentes" => "(valor: qualquer): qualquer", "Tabela com os ausentes trocados pelo valor, ou por coluna com um dicionário: {\"nota\": 0, \"nome\": \"?\"}.";
+    Tabela."descrever" => "(): qualquer", "Estatísticas de cada coluna numérica numa tabela: contagem, média, desvio padrão, mínimo, quartis (25%, 50%, 75%) e máximo.";
+    Tabela."dinâmica" => "(índice: texto, colunas: texto, valores: texto, agregação: texto = nulo): qualquer", "Tabela dinâmica: uma linha por valor de `índice`, uma coluna por valor de `colunas`, e nas células a agregação (\"soma\" se omitida; também média, contagem, mínimo, máximo, mediana) da coluna `valores`.";
+    Tabela."amostra" => "(n: inteiro): qualquer", "n linhas sorteadas, sem repetição (respeita aleatório.semente).";
+    Tabela."copiar" => "(): qualquer", "Uma cópia da tabela.";
+    Tabela."paraTexto" => "(): texto", "A tabela inteira em texto, com as colunas alinhadas.";
+    Tabela."mostrar" => "(): vazio", "Escreve a tabela inteira com as colunas alinhadas (escreva mostra só o começo e o fim de tabelas grandes).";
+    Tabela."paraCsv" => "(separador: texto = nulo): texto", "A tabela em CSV, com cabeçalho.";
+    Tabela."salvarCsv" => "(caminho: texto, separador: texto = nulo): vazio", "Grava a tabela num arquivo CSV.";
+    Tabela."paraJson" => "(): texto", "A tabela em JSON: uma lista de objetos, um por linha.";
+    Tabela."salvarJson" => "(caminho: texto): vazio", "Grava a tabela num arquivo JSON.";
+
+    // ----- dados: série -----
+    Serie."nome" => "(): texto", "O nome da série (o da coluna).";
+    Serie."tipo" => "(): texto", "O tipo dos valores: inteiro, real, texto, lógico ou qualquer.";
+    Serie."tamanho" => "(): inteiro", "Quantos valores a série tem (contando os ausentes).";
+    Serie."valores" => "(): qualquer[]", "Os valores num vetor.";
+    Serie."paraVetor" => "(): qualquer[]", "Os valores num vetor.";
+    Serie."obter" => "(posição: inteiro): qualquer", "O valor na posição. O mesmo que série[posição].";
+    Serie."contagem" => "(): inteiro", "Quantos valores não ausentes.";
+    Serie."soma" => "(): real", "A soma dos valores (ausentes ficam de fora). Inteira se todos forem inteiros.";
+    Serie."média" => "(): real", "A média dos valores não ausentes.";
+    Serie."mediana" => "(): real", "O valor do meio dos valores ordenados (a média dos dois do meio, se forem pares).";
+    Serie."mínimo" => "(): qualquer", "O menor valor.";
+    Serie."máximo" => "(): qualquer", "O maior valor.";
+    Serie."variância" => "(): real", "A variância amostral (divide por n - 1).";
+    Serie."desvioPadrão" => "(): real", "O desvio padrão amostral (raiz da variância).";
+    Serie."quantil" => "(q: real): real", "O quantil q, entre 0 e 1, com interpolação linear: quantil(0.5) é a mediana.";
+    Serie."únicos" => "(): qualquer[]", "Os valores sem repetição, na ordem em que aparecem.";
+    Serie."contarValores" => "(): (qualquer, inteiro)[]", "Pares (valor, quantas vezes ele aparece), do mais frequente para o menos.";
+    Serie."contarAusentes" => "(): inteiro", "Quantos valores ausentes (nulo).";
+    Serie."removerAusentes" => "(): qualquer", "A série sem os ausentes.";
+    Serie."preencherAusentes" => "(valor: qualquer): qualquer", "A série com os ausentes trocados pelo valor.";
+    Serie."mapear" => "(f: qualquer): qualquer", "Série nova com a função aplicada a cada valor.";
+    Serie."filtrar" => "(condição: qualquer): qualquer", "Série só com os valores para os quais a função devolve verdadeiro.";
+    Serie."ordenar" => "(decrescente: lógico = nulo): qualquer", "Série ordenada (ausentes no fim).";
+    Serie."cabeça" => "(n: inteiro = nulo): qualquer", "Os n primeiros valores (5 se omitido).";
+    Serie."cauda" => "(n: inteiro = nulo): qualquer", "Os n últimos valores (5 se omitido).";
+    Serie."descrever" => "(): dicionário<texto, qualquer>", "Contagem, média, desvio padrão, mínimo, quartis e máximo num dicionário.";
+    Serie."paraTexto" => "(): texto", "A série em texto, um valor por linha com a posição.";
+
+    // ----- dados: agrupamento -----
+    Agrupamento."soma" => "(): qualquer", "Tabela com uma linha por grupo e a soma de cada coluna numérica.";
+    Agrupamento."média" => "(): qualquer", "Tabela com uma linha por grupo e a média de cada coluna numérica.";
+    Agrupamento."mediana" => "(): qualquer", "Tabela com uma linha por grupo e a mediana de cada coluna numérica.";
+    Agrupamento."mínimo" => "(): qualquer", "Tabela com uma linha por grupo e o mínimo de cada coluna.";
+    Agrupamento."máximo" => "(): qualquer", "Tabela com uma linha por grupo e o máximo de cada coluna.";
+    Agrupamento."contagem" => "(): qualquer", "Tabela com uma linha por grupo e quantas linhas ele tem (coluna contagem).";
+    Agrupamento."agregar" => "(regras: dicionário<texto, qualquer>): qualquer", "Tabela com uma linha por grupo e as agregações pedidas por coluna: agregar({\"nota\": \"média\", \"idade\": [\"mínimo\", \"máximo\"]}). Com mais de uma por coluna, o nome vira coluna_agregação.";
+    Agrupamento."tamanho" => "(): inteiro", "Quantos grupos há.";
+    Agrupamento."chaves" => "(): qualquer[]", "O valor de cada grupo (tupla, se agrupou por várias colunas), na ordem em que aparecem.";
+    Agrupamento."grupo" => "(chave: qualquer): qualquer", "As linhas de um grupo, numa tabela.";
 
     // ----- imagens: imagem -----
     Imagem."largura" => "(): inteiro", "A largura em pixels.";

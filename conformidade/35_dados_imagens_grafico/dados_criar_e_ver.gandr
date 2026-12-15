@@ -1,0 +1,49 @@
+// Tabela de dados: criar de colunas, de registros e de linhas; ver e selecionar.
+importar dados
+
+var t = dados.tabela({"nome": ["Ana", "Bia", "Caio", "Dani"], "turma": ["A", "B", "A", "B"], "nota": [8.5, 7, nulo, 9.25], "faltas": [2, 0, 5, 1]})
+escreva(t)
+escreva(t.formato(), t.tamanho())
+escreva(t.colunas())
+escreva(t.tipos())
+escreva(t.info())
+
+// registros: dicionários ou registros do Gandr
+registro Cidade { nome: texto, estado: texto, habitantes: inteiro }
+var cidades = dados.tabela([Cidade("Recife", "PE", 1488920), Cidade("Natal", "RN", 751300), Cidade("Belém", "PA", 1303403)])
+escreva(cidades)
+var soltos: dicionário<texto, qualquer>[] = [{"x": 1, "y": "um"}, {"x": 2, "z": verdadeiro}]
+escreva(dados.tabela(soltos))
+
+// linhas com os nomes das colunas
+var pontos = dados.tabela([(0, 0.5), (1, 1.5), (2, 4.0)], ["x", "y"])
+escreva(pontos)
+
+// cabeça, cauda, colunas, linhas e fatias
+escreva(t.cabeça(2))
+escreva(t.cauda(1))
+escreva(t["nome"])
+escreva(t.coluna("faltas").soma())
+escreva(t[1])
+escreva(t[-1]["nome"])
+escreva(t.selecionar(["nota", "nome"]))
+escreva(t[["turma"]])
+escreva(t.fatiar(1, 3))
+escreva(t.registros()[0])
+escreva(t.paraDicionário()["faltas"])
+
+// percorrer as linhas
+para cada linha em t {
+    escreva("${linha["nome"]} faltou ${linha["faltas"]} vezes")
+}
+
+// coluna nova no lugar e tabela vazia
+t["aprovado"] = [verdadeiro, verdadeiro, falso, verdadeiro]
+escreva(t.colunas())
+escreva(dados.tabela())
+escreva(dados.tabela(nulo, ["a", "b"]))
+
+// tabelas grandes aparecem resumidas no escreva; mostrar() escreve tudo
+var grande = dados.tabela({"n": 0..30, "quadrado": [x * x para cada x em 0..30]})
+escreva(grande)
+grande.cauda(3).mostrar()
