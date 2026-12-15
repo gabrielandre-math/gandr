@@ -1,0 +1,3 @@
+local v = [1, 2, 3]
+imprima(v[0])
+imprima(v[5])

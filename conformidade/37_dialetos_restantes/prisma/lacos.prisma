@@ -1,0 +1,22 @@
+local soma = 0
+para i = 1, 10 faca
+    soma = soma + i
+fim
+imprima("soma = " .. soma)
+para i = 10, 1, -4 inicio
+    imprima(i)
+fim
+local n = 1
+enquanto n < 100 faca
+    n = n * 3
+fim
+imprima("n = " .. n)
+repita
+    n = n - 40
+ate n < 0
+imprima("n = " .. n)
+para i = 1, 5 faca
+    se i == 2 entao continue fim
+    se i == 4 entao quebre fim
+    imprima("i = " .. i)
+fim

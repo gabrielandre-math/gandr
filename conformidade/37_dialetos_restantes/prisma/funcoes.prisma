@@ -1,0 +1,19 @@
+funcao fatorial(n)
+    se n <= 1 entao
+        retorne 1
+    fim
+    retorne n * fatorial(n - 1)
+fim
+
+local funcao saudacao(nome)
+    retorne "Olá, " .. nome
+fim
+
+funcao linha()
+    imprima("----------")
+fim
+
+linha()
+imprima("5! = " .. fatorial(5))
+imprima(saudacao("Lua em português"))
+linha()

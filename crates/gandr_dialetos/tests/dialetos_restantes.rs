@@ -133,24 +133,13 @@ fn dialetos_restantes() {
         ) {
             continue;
         }
-        if !IMPLEMENTADOS.contains(&d) {
-            continue;
-        }
+        // o Guarani só tem `hai`: poucos programas bastam
+        let minimo = if d == Dialeto::Guarani { 3 } else { 5 };
         let n = vistos.get(d.chave()).copied().unwrap_or(0);
         assert!(
-            n >= 5,
+            n >= minimo,
             "o dialeto {} tem só {n} programas de conformidade",
             d.nome()
         );
     }
 }
-
-/// Dialetos que já têm tradutor (os outros ainda não têm programas).
-const IMPLEMENTADOS: &[Dialeto] = &[
-    Dialeto::Pitugues,
-    Dialeto::Potigol,
-    Dialeto::Calango,
-    Dialeto::Mapler,
-    Dialeto::PortugolIpt,
-    Dialeto::Birl,
-];

@@ -1,0 +1,4 @@
+// hai escreve qualquer valor
+hai(2 + 3 * 4)
+hai("total:", 10 - 3)
+hai(7 > 3, [1, 2, 3])

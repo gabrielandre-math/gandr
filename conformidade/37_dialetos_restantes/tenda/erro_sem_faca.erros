@@ -1,0 +1,7 @@
+erro[E1504]: esperava `faça`, mas encontrou o fim da linha
+ --> erro_sem_faca.tenda:2:15
+  |
+2 | enquanto i < 3
+  |               ^ aqui devia vir `faça`
+  |
+  = saiba mais: gandr explicar E1504

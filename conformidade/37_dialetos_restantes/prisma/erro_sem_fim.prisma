@@ -1,0 +1,4 @@
+local x = 1
+enquanto x < 3 faca
+    x = x + 1
+imprima(x)

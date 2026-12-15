@@ -1,0 +1,6 @@
+seja frutas = ["maçã", "banana", "uva"]
+exiba(frutas tem "uva", frutas tem "kiwi")
+exiba(Lista.tamanho(frutas))
+exiba(frutas[0])
+seja ponto = {x: 3, y: 4}
+exiba(ponto["x"] + ponto["y"])

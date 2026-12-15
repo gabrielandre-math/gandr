@@ -1,0 +1,7 @@
+erro[E1506]: a função `Data.agora` do Tenda ainda não é traduzida para Gandr
+ --> erro_biblioteca.tenda:1:13
+  |
+1 | seja hoje = Data.agora()
+  |             ^^^^^^^^^^ recurso não suportado
+  |
+  = saiba mais: gandr explicar E1506
