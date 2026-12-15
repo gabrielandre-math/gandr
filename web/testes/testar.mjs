@@ -68,7 +68,7 @@ const modulo = await WebAssembly.compile(wasm.bytes);
 const nomesExportados = WebAssembly.Module.exports(modulo).map((e) => e.name);
 for (const n of ['memory', 'alocar', 'liberar', 'verificar', 'executar', 'rastrear', 'formatar', 'diagrama_classes',
   'fluxograma', 'funcoes', 'traduzir', 'explicar', 'usos_proibidos', 'versao', 'definir_relogio', 'definir_semente',
-  'verificar_projeto', 'executar_projeto', 'rastrear_projeto', 'testar_projeto']) {
+  'verificar_projeto', 'executar_projeto', 'rastrear_projeto', 'testar_projeto', 'repl_avaliar', 'repl_reiniciar']) {
   confere(nomesExportados.includes(n), `o .wasm exporta ${n}`);
 }
 igual(WebAssembly.Module.imports(modulo).length, 0, 'o .wasm não importa nada do JavaScript');
@@ -271,6 +271,22 @@ confere(/^\d+\.\d+\.\d+/.test(g.versao()), `versão: ${g.versao()}`);
   confere(errado && errado.situacao === 'falhou' && errado.linha === 5 && errado.arquivo === 'contas.teste.gandr', 'teste que falhou diz arquivo e linha', errado);
   igual(g.testarProjeto(p, '', 'certo', 0).falhou, 0, 'filtro de testes');
   igual(g.testarProjeto({ arquivos: { 'a.gandr': 'escreva(1)\n' } }, '', '', 0).arquivos.length, 0, 'projeto sem testes');
+}
+
+// ----- terminal (REPL) ------------------------------------------------------------------------
+
+{
+  g.replReiniciar();
+  igual(g.replAvaliar('var x = 40', 0).valor, null, 'declaração no terminal não mostra valor');
+  igual(g.replAvaliar('x + 2', 0).valor, '42', 'o terminal lembra as declarações');
+  igual(g.replAvaliar('"oi"', 0).valor, '"oi"', 'texto aparece entre aspas no terminal');
+  igual(g.replAvaliar('se verdadeiro {', 0).incompleto, true, 'bloco aberto pede mais linhas');
+  igual(g.replAvaliar('escreva(x)', 0).saida, '40\n', 'saída do terminal');
+  const r = g.replAvaliar('enquanto verdadeiro {}', 10000);
+  igual(r.erro && r.erro.codigo, 'E3021', 'laço infinito no terminal para pelo limite');
+  igual(g.replAvaliar('x', 0).valor, '40', 'a sessão continua depois de um erro');
+  g.replReiniciar();
+  confere(g.replAvaliar('x', 0).diagnosticos.some((d) => d.severidade === 'erro'), 'recomeçar esquece as declarações');
 }
 
 // ----- projeto.js: nomes, exportar, importar e guardar -------------------------------------

@@ -1044,7 +1044,7 @@
 
   // ===== abas ==========================================================================
 
-  const ABAS = ['Saida', 'Problemas', 'Memoria', 'Diagramas', 'Testes', 'Exercicio'];
+  const ABAS = ['Saida', 'Problemas', 'Memoria', 'Diagramas', 'Terminal', 'Testes', 'Exercicio'];
   function mostrarAba(nome) {
     const chave = semAcentos(nome);
     for (const a of ABAS) {
@@ -1056,6 +1056,7 @@
     if (chave === 'Memoria') painelMemoria.redesenharSetas();
     if (chave === 'Diagramas') desenharDiagrama();
     if (chave === 'Testes') atualizarPainelTestes();
+    if (chave === 'Terminal') abrirTerminal();
   }
   for (const a of ABAS) {
     $(`aba${a}`).addEventListener('click', () => mostrarAba(a));
@@ -1736,6 +1737,175 @@
       } else definirRodando(false, `Falha: ${e.message}`);
     }
   }
+
+  // ===== terminal (REPL) =================================================================
+
+  // O terminal tem um trabalhador só dele, criado quando a aba abre pela
+  // primeira vez: a sessão (variáveis e funções declaradas) vive na instância
+  // do .wasm desse trabalhador. Parar encerra o trabalhador e a sessão.
+  let trabalhadorTerminal = null;
+  let terminalOcupado = false;
+  const historicoTerminal = []; // comandos já enviados, para as setas
+  let posHistorico = 0;
+  let rascunhoTerminal = '';
+
+  function abrirTerminal() {
+    if (!trabalhadorTerminal) {
+      trabalhadorTerminal = new Trabalhador('terminal');
+      linhaTerminal('info', 'Terminal do Gandr: o que você declarar aqui continua valendo nos comandos seguintes. Digite :ajuda para os comandos.');
+    }
+    setTimeout(() => $('terminalEntrada').focus(), 0);
+  }
+
+  function linhaTerminal(classe, texto) {
+    const h = $('terminalHistorico');
+    h.appendChild(criar('div', classe, texto));
+    h.scrollTop = h.scrollHeight;
+  }
+
+  function ajustarEntradaTerminal() {
+    const e = $('terminalEntrada');
+    e.rows = Math.min(10, e.value.split('\n').length);
+    $('terminalPrompt').textContent = e.value.includes('\n') ? '..' : '>>';
+  }
+
+  function terminalRodando(sim) {
+    terminalOcupado = sim;
+    $('btPararTerminal').disabled = !sim;
+    $('situacaoTerminal').textContent = sim ? 'Avaliando...' : 'Pronto.';
+  }
+
+  async function reiniciarSessaoTerminal() {
+    if (!trabalhadorTerminal) return;
+    if (terminalOcupado) {
+      trabalhadorTerminal.reiniciar();
+      terminalRodando(false);
+    } else await trabalhadorTerminal.chamar('replReiniciar');
+    linhaTerminal('info', 'Sessão recomeçada: as declarações anteriores foram esquecidas.');
+  }
+
+  function comandoDoTerminal(texto) {
+    const t = texto.trim();
+    if (t === ':ajuda') {
+      linhaTerminal('info', [
+        'Escreva declarações (var, const, função, classe...) e expressões; o valor de uma expressão aparece logo abaixo.',
+        'Blocos com { continuam na linha seguinte até fechar.',
+        ':limpar   esquece tudo o que foi declarado',
+        ':tela     limpa a tela',
+        'O terminal não lê a entrada: leia() aqui avisa que a entrada acabou.',
+      ].join('\n'));
+      return true;
+    }
+    if (t === ':limpar') {
+      reiniciarSessaoTerminal();
+      return true;
+    }
+    if (t === ':tela') {
+      $('terminalHistorico').textContent = '';
+      return true;
+    }
+    if (t === ':sair' || t === ':q') {
+      linhaTerminal('info', 'No navegador o terminal continua aberto; use :limpar para recomeçar.');
+      return true;
+    }
+    return false;
+  }
+
+  async function enviarTerminal() {
+    if (terminalOcupado) return;
+    const e = $('terminalEntrada');
+    const texto = e.value;
+    if (!texto.trim()) return;
+    if (texto.trim().startsWith(':')) {
+      linhaTerminal('comando', texto);
+      e.value = '';
+      ajustarEntradaTerminal();
+      lembrarComando(texto);
+      comandoDoTerminal(texto) || linhaTerminal('erro', `comando desconhecido: ${texto.trim()} (veja :ajuda)`);
+      return;
+    }
+    abrirTerminal();
+    terminalRodando(true);
+    try {
+      const r = await trabalhadorTerminal.chamar('replAvaliar', texto, LIMITE_EXECUCAO);
+      if (r.incompleto) {
+        // bloco aberto: continua na próxima linha
+        e.value = `${texto}\n${recuoDaUltimaLinha(texto)}    `;
+        ajustarEntradaTerminal();
+        e.setSelectionRange(e.value.length, e.value.length);
+        terminalRodando(false);
+        return;
+      }
+      linhaTerminal('comando', texto);
+      lembrarComando(texto);
+      e.value = '';
+      ajustarEntradaTerminal();
+      if (r.saida) linhaTerminal('', r.saida.replace(/\n$/, ''));
+      if (r.valor !== null && r.valor !== undefined) linhaTerminal('valor', r.valor);
+      const erros = (r.diagnosticos || []).filter((d) => d.severidade === 'erro');
+      for (const d of erros) {
+        const onde = texto.includes('\n') && d.linha ? `linha ${d.linha}: ` : '';
+        linhaTerminal('erro', `${onde}erro ${d.codigo}: ${d.mensagem}${d.sugestao ? `\n  dica: ${d.sugestao}` : ''}`);
+      }
+      for (const d of (r.diagnosticos || []).filter((x) => x.severidade !== 'erro')) {
+        linhaTerminal('info', `${d.severidade} ${d.codigo}: ${d.mensagem}`);
+      }
+      terminalRodando(false);
+    } catch (err) {
+      terminalRodando(false);
+      if (err.parado) linhaTerminal('erro', 'Parado. A sessão foi recomeçada (as declarações anteriores foram esquecidas).');
+      else linhaTerminal('erro', `Falha: ${err.message}`);
+    }
+  }
+
+  function recuoDaUltimaLinha(texto) {
+    const ultima = texto.split('\n').pop();
+    return ultima.match(/^\s*/)[0];
+  }
+
+  function lembrarComando(texto) {
+    if (historicoTerminal[historicoTerminal.length - 1] !== texto) historicoTerminal.push(texto);
+    if (historicoTerminal.length > 200) historicoTerminal.shift();
+    posHistorico = historicoTerminal.length;
+    rascunhoTerminal = '';
+  }
+
+  $('terminalEntrada').addEventListener('keydown', (ev) => {
+    const e = ev.target;
+    if (ev.key === 'Enter' && !ev.shiftKey) {
+      ev.preventDefault();
+      enviarTerminal();
+    } else if (ev.key === 'ArrowUp' && !e.value.slice(0, e.selectionStart).includes('\n')) {
+      if (posHistorico === 0) return;
+      if (posHistorico === historicoTerminal.length) rascunhoTerminal = e.value;
+      ev.preventDefault();
+      posHistorico--;
+      e.value = historicoTerminal[posHistorico];
+      ajustarEntradaTerminal();
+    } else if (ev.key === 'ArrowDown' && !e.value.slice(e.selectionEnd).includes('\n')) {
+      if (posHistorico >= historicoTerminal.length) return;
+      ev.preventDefault();
+      posHistorico++;
+      e.value = posHistorico === historicoTerminal.length ? rascunhoTerminal : historicoTerminal[posHistorico];
+      ajustarEntradaTerminal();
+    } else if (ev.key === 'Tab' && !ev.shiftKey && e.value.includes('\n')) {
+      ev.preventDefault();
+      e.setRangeText('    ', e.selectionStart, e.selectionEnd, 'end');
+    }
+  });
+  $('terminalEntrada').addEventListener('input', ajustarEntradaTerminal);
+  $('btLimparTerminal').addEventListener('click', () => {
+    $('terminalHistorico').textContent = '';
+    $('terminalEntrada').focus();
+  });
+  $('btReiniciarTerminal').addEventListener('click', () => {
+    reiniciarSessaoTerminal();
+    $('terminalEntrada').focus();
+  });
+  $('btPararTerminal').addEventListener('click', () => {
+    if (!trabalhadorTerminal || !terminalOcupado) return;
+    trabalhadorTerminal.reiniciar();
+  });
 
   // ===== aba Testes (arquivos *.teste.gandr do projeto) ==================================
 

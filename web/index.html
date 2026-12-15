@@ -113,6 +113,7 @@
         <button role="tab" id="abaProblemas" aria-controls="painelProblemas" aria-selected="false">Problemas <span id="contaProblemas" class="contador" hidden>0</span></button>
         <button role="tab" id="abaMemoria" aria-controls="painelMemoria" aria-selected="false">Memória</button>
         <button role="tab" id="abaDiagramas" aria-controls="painelDiagramas" aria-selected="false">Diagramas</button>
+        <button role="tab" id="abaTerminal" aria-controls="painelTerminal" aria-selected="false">Terminal</button>
         <button role="tab" id="abaTestes" aria-controls="painelTestes" aria-selected="false">Testes <span id="contaTestes" class="contador" hidden>0</span></button>
         <button role="tab" id="abaExercicio" aria-controls="painelExercicio" aria-selected="false" hidden>Exercício</button>
       </div>
@@ -173,6 +174,23 @@
           <button id="btBaixarSvg" class="discreto">Baixar SVG</button>
         </div>
         <div id="diagrama" class="diagrama"></div>
+      </div>
+
+      <div role="tabpanel" id="painelTerminal" class="painel painel-terminal" aria-labelledby="abaTerminal" hidden>
+        <div class="cabeca-painel">
+          <span id="situacaoTerminal" class="situacao" aria-live="polite">Digite uma expressão ou declaração e tecle Enter.</span>
+          <button id="btPararTerminal" class="discreto" disabled>Parar</button>
+          <button id="btReiniciarTerminal" class="discreto" title="Esquece tudo o que foi declarado (:limpar)">Recomeçar</button>
+          <button id="btLimparTerminal" class="discreto" title="Limpa a tela; as declarações continuam valendo">Limpar tela</button>
+        </div>
+        <div id="terminalHistorico" class="terminal-historico" role="log" aria-live="polite" tabindex="0" aria-label="Histórico do terminal"></div>
+        <div class="terminal-linha">
+          <span id="terminalPrompt" class="terminal-prompt" aria-hidden="true">&gt;&gt;</span>
+          <textarea id="terminalEntrada" rows="1" spellcheck="false" autocapitalize="off" autocomplete="off"
+                    aria-label="Comando do terminal" placeholder="por exemplo: var x = 3 * 7"></textarea>
+        </div>
+        <p class="nota">Enter avalia; Shift+Enter quebra a linha; blocos com <code>{</code> continuam até fechar;
+          setas para cima e para baixo trazem os comandos anteriores. <code>:ajuda</code> mostra os comandos.</p>
       </div>
 
       <div role="tabpanel" id="painelTestes" class="painel" aria-labelledby="abaTestes" hidden>

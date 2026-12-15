@@ -34,6 +34,8 @@
 //! | `verificar_projeto` | projeto |
 //! | `executar_projeto` | projeto, entrada, limite (`f64`) |
 //! | `rastrear_projeto` | projeto, entrada, máximo de passos (`f64`) |
+//! | `repl_avaliar` | trecho digitado no terminal, limite (`f64`) |
+//! | `repl_reiniciar` | (nada; responde `{}`) |
 //! | `testar_projeto` | projeto, arquivo de testes (vazio: todos), filtro, limite por teste (`f64`) |
 //!
 //! Um "projeto" é o JSON `{"principal": caminho, "arquivos": {caminho: texto}}`
@@ -328,4 +330,17 @@ pub unsafe extern "C" fn testar_projeto(
         }
         Err(r) => r,
     }
+}
+
+/// # Safety
+/// `(t, tn)` precisa apontar para `tn` bytes válidos.
+#[no_mangle]
+pub unsafe extern "C" fn repl_avaliar(t: *const u8, tn: usize, limite: f64) -> *mut u8 {
+    responder_json(crate::repl_avaliar(&texto(t, tn), numero(limite)))
+}
+
+#[no_mangle]
+pub extern "C" fn repl_reiniciar() -> *mut u8 {
+    crate::repl_reiniciar();
+    responder_json(Json::objeto())
 }
