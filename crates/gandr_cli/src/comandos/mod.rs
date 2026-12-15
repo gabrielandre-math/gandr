@@ -1,5 +1,8 @@
 //! Comandos da fase 3: traduzir, formatar, diagrama, rastrear e passo a passo.
 
+pub mod dap;
+pub mod lsp;
+
 use std::io::{BufRead, IsTerminal, Write};
 use std::path::Path;
 use std::process::ExitCode;
