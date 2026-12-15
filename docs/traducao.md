@@ -17,7 +17,7 @@ A tradução fica na crate `gandr_tradutores`, com o trait `Tradutor` e duas imp
 
 Cada tradução gera, além dos arquivos do programa, um módulo de apoio (`gandr_apoio.py` ou `gandr_apoio.js`, mais um `package.json` com `"type": "module"` no JavaScript). Ele tem as funções da biblioteca do Gandr com os mesmos nomes e o mesmo comportamento: `escreva`, `leia`, `formatar` (com vírgula decimal), os métodos de texto, vetor, dicionário e conjunto, `matemática`, `formatos`, `tempo`, `sistema`, regex, as classes de erro e a exibição de valores (`[1, 2]`, `{"a": 1}`, `(1, 2)`, `1..=5`, `verdadeiro`, reais com vírgula quando o Gandr usa vírgula).
 
-Um programa com módulos vira vários arquivos: cada `importar { x } de "util/listas.gandr"` vira um `import` do arquivo traduzido correspondente (`util/listas.py` ou `util/listas.js`).
+Um programa com módulos vira vários arquivos: cada `importar { x } de "util/listas.gandr"` vira um `import` do arquivo traduzido correspondente (`util/listas.py` ou `util/listas.js`). Os arquivos de um pacote (`importar { x } de "cores"`) vão para `pacotes/<nome do pacote>/`, mesmo quando o pacote está no cache ou em outra pasta.
 
 Nomes com acento continuam iguais (`média`, `ação`), porque Python 3 e JavaScript aceitam. Nomes que são palavras reservadas no destino ganham um `_` no fim (`lambda` vira `lambda_` no Python, `typeof` vira `typeof_` no JavaScript).
 
@@ -62,7 +62,7 @@ Algumas construções só fazem sentido dentro do Gandr, porque dependem do cont
 - `medir`, `contarOperações`, `complexidade`, `memória()`, `coletarCiclos()`, `pausar()`;
 - `ajuda()` e `refletir()`;
 - os módulos `testes`, `teste` e `afirmar` (o corretor do Gandr);
-- os desenhos;
+- os desenhos (`desenhar`, `destacar` e o decorador `@visualizar`);
 - `importar(...)` calculado durante a execução.
 
 Com `--forçar`, cada uso vira um comentário (como instrução) ou uma chamada que lança `ErroNãoImplementado` (como valor), e o resto do programa é traduzido. A diretiva `#nível` dá só o aviso **W0401** e some da tradução.
@@ -74,7 +74,9 @@ Algumas partes da biblioteca ainda não têm versão no módulo de apoio e dão 
 - `matemática.fração`;
 - `tempo.criarData`, datas, fusos, `duração` e `cronômetro`;
 - `sistema.argumento`, `argumentosNomeados`, `arquitetura`, `executar`, `variáveis`;
-- `decimal`.
+- `decimal`;
+- os módulos `estruturas` e `algoritmos`, escritos em Gandr (o programa que os importa não é traduzido; escreva as classes no próprio programa);
+- as funções de `rede`, `estatística`, `cripto`, `brasil`, `dados`, `imagens` e `gráfico` que ainda não estão no apoio.
 
 A lista exata do que tem tradução fica em `crates/gandr_tradutores/src/biblioteca.rs` (`IMPLEMENTADAS`), e um teste confere que cada nome da lista existe nos dois módulos de apoio.
 
@@ -195,16 +197,16 @@ Os três imprimem:
 
 O teste `crates/gandr_cli/tests/tradutores.rs` traduz os programas de `conformidade/` que não têm erro esperado, roda cada um com `python3` e com `node` (com a `.entrada` do programa, quando houver) e compara com a `.saida`. Sem `python3` ou sem `node` no sistema, aquela metade é pulada com um aviso. O teste falha se menos de 98% dos programas traduzidos derem a mesma saída. `GANDR_TRADUCAO_FILTRO=parte_do_nome` roda só os programas cujo caminho contém o texto.
 
-Resultado atual: dos 344 programas sem erro esperado, 302 são traduzidos (os outros 42 usam o que está em "O que não é traduzido": 32 com E4001 e 10 com E4002). Dos 302:
+Resultado atual: dos 418 programas sem erro esperado, 303 são traduzidos (os outros 115 usam o que está em "O que não é traduzido": 50 com E4001 e 65 com E4002). Dos 303:
 
 | Destino | Mesma saída | Percentual |
 |---|---|---|
-| Python 3 | 301 | 99,7% |
-| JavaScript (Node) | 301 | 99,7% |
+| Python 3 | 302 | 99,7% |
+| JavaScript (Node) | 302 | 99,7% |
 
 O programa que falha nos dois é `25_maquina/visibilidade.gandr`: ele acessa um campo privado por um valor `qualquer` e espera o erro de execução do Gandr, que o código traduzido não confere (veja "Visibilidade" acima).
 
 Programas recusados, por motivo:
 
-- E4001 (sem tradução fiel): `refletir` em `17_excecoes/hierarquia_embutida`, nos seis de `20_reflexao_decoradores` e em dois de `21_projetos_e_padroes`; o corretor (`testes`, `teste`, `afirmar`) nos nove de `23_testes` e em `26_padroes_modulos/decoradores_ensino`; `ajuda` em `24_ensino/ajuda`, `24_ensino/ajuda_classe`, `27_biblioteca/ajuda_biblioteca` e nos dois de `30_ajuda_de_erros`; `complexidade`, `contarOperações`, `medir`, `memória`/`pausar` nos programas de `24_ensino` com esses nomes; `coletarCiclos` em `25_maquina/coletor_ciclos`; `importar(...)` em `26_padroes_modulos/importar_dinamico`.
-- E4002 (biblioteca ainda sem apoio): `19_biblioteca_padrao/arquivo_inexistente_pego` e `arquivos_ida_e_volta`, `27_biblioteca/arquivos_abrir_tendo` e `arquivos_caminhos` (arquivos); `27_biblioteca/formatos_csv_yaml_toml`; `27_biblioteca/matematica_fracoes`; `27_biblioteca/sistema_processo`; `27_biblioteca/tempo_datas` e `tempo_duracao_cronometro`; `29_expressoes/decimal`.
+- E4001 (sem tradução fiel): `refletir` em `17_excecoes/hierarquia_embutida`, nos seis de `20_reflexao_decoradores` e em dois de `21_projetos_e_padroes`; o corretor (`testes`, `teste`, `afirmar`) nos nove de `23_testes` e em `26_padroes_modulos/decoradores_ensino`; `ajuda` em `24_ensino/ajuda`, `24_ensino/ajuda_classe`, `27_biblioteca/ajuda_biblioteca` e nos dois de `30_ajuda_de_erros`; `complexidade`, `contarOperações`, `medir`, `memória`/`pausar` nos programas de `24_ensino` com esses nomes; `coletarCiclos` em `25_maquina/coletor_ciclos`; `importar(...)` em `26_padroes_modulos/importar_dinamico`; `medir` e `contarOperações` em seis programas de `32_algoritmos`; `desenhar` nos onze programas de `33_desenhos` que desenham; `ajuda` em `36_dados_imagens_grafico/ajuda_modulos`.
+- E4002 (biblioteca ainda sem apoio): `19_biblioteca_padrao/arquivo_inexistente_pego` e `arquivos_ida_e_volta`, `27_biblioteca/arquivos_abrir_tendo` e `arquivos_caminhos` (arquivos); `27_biblioteca/formatos_csv_yaml_toml`; `27_biblioteca/matematica_fracoes`; `27_biblioteca/sistema_processo`; `27_biblioteca/tempo_datas` e `tempo_duracao_cronometro`; `29_expressoes/decimal`; os módulos `estruturas` e `algoritmos` nos outros programas de `31_estruturas`, `32_algoritmos` e `33_desenhos`; `rede`, `estatística`, `cripto` e `brasil` em 18 programas de `34_modulos_rede_estatistica_cripto_brasil`; `dados`, `imagens` e `gráfico` em 9 programas de `36_dados_imagens_grafico`.

@@ -485,3 +485,36 @@ fn desenhar_grava_um_svg_por_mudanca() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn traduzir_programa_com_pacote_por_caminho_relativo() {
+    // o caminho relativo ao programa e o caminho absoluto dos pacotes não
+    // podem separar os arquivos: os do pacote vão para `pacotes/<nome>/`
+    let raiz = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let saida = std::env::temp_dir().join(format!("gandr_traduzir_pacote_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&saida);
+    let s = Command::new(env!("CARGO_BIN_EXE_gandr"))
+        .current_dir(&raiz)
+        .args([
+            "traduzir",
+            "conformidade/35_pacotes/importar_pacote.gandr",
+            "--para",
+            "python",
+            "--saida",
+        ])
+        .arg(&saida)
+        .env("NO_COLOR", "1")
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert!(
+        s.status.success(),
+        "{}{}",
+        texto(&s.stdout),
+        texto(&s.stderr)
+    );
+    assert!(saida.join("importar_pacote.py").is_file());
+    assert!(saida.join("pacotes/cores/cores.py").is_file());
+    assert!(saida.join("pacotes/base/principal.py").is_file());
+    let _ = std::fs::remove_dir_all(&saida);
+}

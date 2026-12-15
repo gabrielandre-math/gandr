@@ -88,7 +88,9 @@ node web/testes/testar.mjs --url http://localhost:8000/   # baixa do site servid
 
 O teste em Node (versão 22 ou mais nova) carrega o `.wasm`, chama as funções
 exportadas, roda o trabalhador do editor numa simulação, confere realce e
-Markdown e passa todos os programas de `conformidade/` pelo WebAssembly. Também
+Markdown e passa os programas de `conformidade/` pelo WebAssembly (ficam de
+fora os que dependem do disco, do sistema operacional ou do relógio de
+verdade e os das pastas com `pacote.toml`). Também
 confere projetos (nomes, `.zip`, `.json`, guardar), o link de compartilhar (ida
 e volta, com e sem `CompressionStream`), os exemplos de cada nível (compilam e
 rodam no nível do grupo), a aba Testes, o terminal, a árvore de chamadas, o
@@ -205,12 +207,12 @@ não roda código do aluno.
 O menu **Exemplos** mostra os programas da pasta `exemplos/` do repositório
 agrupados por nível. O catálogo, com títulos, entrada pronta e exemplos de
 vários arquivos (que abrem como projeto), fica em `web/exemplos.js`. O
-`montar.sh` copia todos os `.gandr` de `exemplos/` (menos os exercícios) com as
-subpastas e gera `dist/exemplos/indice.txt`, uma linha `caminho<TAB>nível` por
+`montar.sh` copia todos os `.gandr` de `exemplos/` (menos os exercícios e os
+pacotes, que o editor ainda não resolve) com as subpastas e gera `dist/exemplos/indice.txt`, uma linha `caminho<TAB>nível` por
 programa, lida da diretiva `#nível`. Um programa novo que o catálogo não cita
-entra no grupo do seu nível com o nome do arquivo como título (o grupo
-Estruturas de dados aparece assim que houver exemplos com `#nível
-estruturas`); sem diretiva, vai para Outros. Os testes em `web/testes`
+entra no grupo do seu nível com o nome do arquivo como título (é assim que
+as doze aulas de `exemplos/estruturas` formam o grupo Estruturas de dados);
+sem diretiva, vai para Outros. Os testes em `web/testes`
 conferem que cada exemplo do catálogo compila, cabe no nível do grupo e roda
 sem erro com a sua entrada.
 
@@ -411,6 +413,9 @@ de graça: autocompletar, várias seleções, minimapa e busca com substituiçã
   `sistema` informa a plataforma do WebAssembly. Pelo mesmo motivo, `salvar` e
   `ler` dos módulos `imagens`, `gráfico` e `dados` falham; use `mostrar()` ou
   `paraSvg()` para ver os desenhos.
+- O módulo `rede` é recusado com E3064, como no ambiente isolado do corretor, e
+  `importar` de um pacote (`importar { x } de "pacote"`) ainda não funciona no
+  navegador.
 - O relógio vem do navegador no momento em que o programa começa e `tempo.dormir`
   não espera de verdade: só avança o relógio do programa.
 - O passo a passo guarda até 5.000 passos; programas mais longos mostram um aviso
