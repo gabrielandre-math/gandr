@@ -1,0 +1,27 @@
+erro[E0008]: regex mal escrito
+ --> regex_mal_escrito.gandr:1:9
+  |
+1 | var a = r/(ab/
+  |         ^^^^^^ há um `(` sem o `)` correspondente
+  |
+  = sugestão: para usar um destes símbolos como caractere comum, ponha `\` antes: `\(`, `\[`, `\*`
+  = saiba mais: gandr explicar E0008
+
+erro[E0008]: regex mal escrito
+ --> regex_mal_escrito.gandr:2:9
+  |
+2 | var b = r/[a-z/
+  |         ^^^^^^^ há um `[` sem o `]` correspondente
+  |
+  = sugestão: para usar um destes símbolos como caractere comum, ponha `\` antes: `\(`, `\[`, `\*`
+  = saiba mais: gandr explicar E0008
+
+erro[E0008]: regex mal escrito
+ --> regex_mal_escrito.gandr:3:9
+  |
+3 | var c = r/+a/
+  |         ^^^^^ o `+` não tem nada antes para repetir
+  |
+  = sugestão: para usar um destes símbolos como caractere comum, ponha `\` antes: `\(`, `\[`, `\*`
+  = saiba mais: gandr explicar E0008
+

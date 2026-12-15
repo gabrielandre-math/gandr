@@ -6,6 +6,7 @@
 
 mod ensino;
 mod modulos;
+mod regex;
 pub mod testador;
 
 use gandr_diagnosticos::sem_acentos;
@@ -32,6 +33,7 @@ pub fn nativas() -> Vec<(&'static str, FnNativa)> {
                 n.nome,
                 nativa(n.nome)
                     .or_else(|| ensino::nativa(n.nome))
+                    .or_else(|| regex::nativa(n.nome))
                     .unwrap_or_else(|| panic!("nativa sem implementação: {}", n.nome)),
             )
         })

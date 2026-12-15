@@ -17,6 +17,7 @@ pub const ITERADOR: u32 = COMPARAVEL + 1;
 pub const ITERAVEL: u32 = COMPARAVEL + 2;
 pub const REFLEXAO: u32 = COMPARAVEL + 3;
 pub const MEDICAO: u32 = COMPARAVEL + 4;
+pub const REGEX: u32 = COMPARAVEL + 5;
 
 #[derive(Debug, Clone)]
 pub struct InfoCampo {
@@ -514,7 +515,33 @@ impl Contexto {
             false,
         ));
         self.classes.push(info);
+        self.classes.push(self.info_regex());
         self.nomes_embutidos();
+    }
+
+    /// Regex (valor de `r/padrão/opções` e de `regex(...)`).
+    fn info_regex(&self) -> InfoClasse {
+        let mut info = self.info_embutida("Regex", TipoClasse::Registro, REGEX);
+        let mut params = Vec::new();
+        for c in gandr_diagnosticos::regex::CAMPOS_REGEX {
+            info.campos.push(InfoCampo {
+                nome: (*c).into(),
+                tipo: Tipo::Texto,
+                vis: Visibilidade::Publico,
+                constante: true,
+                dona: REGEX,
+                span: sem_span(),
+                tem_valor: false,
+            });
+            params.push(param(c, Tipo::Texto, false));
+        }
+        info.construtor = Some(Self::metodo_embutido(
+            "construtor",
+            sig(params, Tipo::Vazio),
+            REGEX,
+            false,
+        ));
+        info
     }
 
     fn nomes_embutidos(&mut self) {

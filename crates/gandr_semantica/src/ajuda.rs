@@ -354,6 +354,11 @@ fn texto_classe_embutida(nome: &str) -> Option<String> {
             "Registro devolvido por `medir { }`. Os contadores são inteiros e `tempo` é em milissegundos (real).",
             gandr_diagnosticos::CAMPOS_MEDICAO,
         ),
+        "regex" => (
+            "Regex",
+            "Registro com um padrão de busca em texto, criado pelo literal `r/padrão/opções` ou por `regex(fonte, opções)`. As opções são i (ignora maiúsculas e minúsculas), m (`^` e `$` em cada linha) e s (o ponto pega a quebra de linha).",
+            gandr_diagnosticos::regex::CAMPOS_REGEX,
+        ),
         "reflexao" => (
             "Reflexão",
             "Registro devolvido por `refletir(valor)`, com a descrição da classe.",

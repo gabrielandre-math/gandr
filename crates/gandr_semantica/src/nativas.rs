@@ -213,6 +213,9 @@ nativas! {
     "formatos.porcentagem" => "(valor: real, casas: inteiro = nulo): texto", "A fração como porcentagem: formatos.porcentagem(0.256) dá \"25,6%\".";
     "formatos.milhares" => "(valor: inteiro): texto", "O número com ponto separando os milhares: 1.234.567.";
 
+    "regex" => "(fonte: texto, opções: texto = nulo): Regex",
+        "Um regex com o padrão escrito em fonte e as opções (i: ignora maiúsculas e minúsculas, m: ^ e $ em cada linha, s: o ponto pega a quebra de linha). regex(\"a+\", \"i\") é o mesmo que o literal r/a+/i.";
+
     // Recursos de ensino (seções 12.2, 12.3 e 12.6 da especificação).
     "medir" => "(bloco: função(): T): Medição",
         "Roda o bloco e conta o que ele fez: comparações, trocas, atribuições, acessos, chamadas, alocações, passos e tempo (ms). A forma `medir { ... }` é o mesmo que medir(função() { ... }).";

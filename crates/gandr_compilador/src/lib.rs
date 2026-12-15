@@ -965,6 +965,17 @@ impl<'a> Compilador<'a> {
             ExprK::Real(r) => self.constante(Constante::Real(*r), span),
             ExprK::Texto(t) => self.constante(Constante::Texto(t.clone()), span),
             ExprK::Caractere(c) => self.constante(Constante::Caractere(*c), span),
+            ExprK::Regex { padrao, opcoes } => {
+                // o mesmo que `regex(padrão, opções)`
+                let i = NATIVAS
+                    .iter()
+                    .position(|n| n.nome == "regex")
+                    .expect("nativa regex") as u32;
+                self.emitir(Op::Nativa(i), span);
+                self.constante(Constante::Texto(padrao.clone()), span);
+                self.constante(Constante::Texto(opcoes.clone()), span);
+                self.emitir(Op::Chama(2), span);
+            }
             ExprK::Logico(b) => {
                 self.emitir(if *b { Op::Verdadeiro } else { Op::Falso }, span);
             }

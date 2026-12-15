@@ -1,0 +1,11 @@
+r/\d{5}-\d{3}/
+\d{5}-\d{3}
+verdadeiro
+r/^ana( maria)?$/i i
+\d{2}/\d{2}/[0-9/]+
+r/[a-z]+/im
+r/\d+/
+\s*
+Regex
+padrão x+ com opções [s]
+2.0

@@ -261,6 +261,11 @@ fn tipo_fixo(t: &TipoAst) -> Tipo {
                     nome: nome.as_str().into(),
                     args: Vec::new(),
                 }),
+                None if nome == "Regex" => Tipo::Objeto(crate::tipos::RefClasse {
+                    id: poo::REGEX,
+                    nome: nome.as_str().into(),
+                    args: Vec::new(),
+                }),
                 None => panic!("tipo desconhecido na assinatura: {nome}"),
             }
         }
@@ -1983,6 +1988,7 @@ impl<'c> Verificador<'c> {
             ExprK::Real(_) => Tipo::Real,
             ExprK::Texto(_) => Tipo::Texto,
             ExprK::Caractere(_) => Tipo::Caractere,
+            ExprK::Regex { .. } => self.ctx.tipo_objeto(poo::REGEX),
             ExprK::Logico(_) => Tipo::Logico,
             ExprK::Nulo => Tipo::Nulo,
             ExprK::Interpolacao(partes) => {

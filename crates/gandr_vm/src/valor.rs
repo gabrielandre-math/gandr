@@ -614,6 +614,12 @@ fn exibir_em(
                 s.push_str(&texto_medicao(&o.campos.borrow()));
                 return;
             }
+            if eh_embutida(c, "Regex") {
+                if let [Valor::Texto(p), Valor::Texto(op)] = &o.campos.borrow()[..] {
+                    let _ = write!(s, "r/{}/{op}", p.replace('/', "\\/"));
+                    return;
+                }
+            }
             let (nome, nomes): (Rc<str>, Vec<Rc<str>>) = match (c.tipo, o.variante) {
                 (3, Some(i)) => (
                     c.variantes[i as usize].0.clone(),
@@ -668,6 +674,15 @@ pub fn eh_medicao(c: &ClasseRt) -> bool {
     c.tipo == 2
         && c.global as usize == gandr_diagnosticos::CLASSES_ERRO.len() + k
         && &*c.nome == "Medição"
+}
+
+/// Um dos registros embutidos de `CLASSES_EXTRAS`, pelo nome.
+pub fn eh_embutida(c: &ClasseRt, nome: &str) -> bool {
+    let k = gandr_diagnosticos::CLASSES_EXTRAS
+        .iter()
+        .position(|n| *n == nome)
+        .unwrap_or(usize::MAX);
+    c.global as usize == gandr_diagnosticos::CLASSES_ERRO.len().wrapping_add(k) && &*c.nome == nome
 }
 
 /// Texto de uma medição: "Medição: 3 comparações, 1 troca, ..., 0,012 ms".

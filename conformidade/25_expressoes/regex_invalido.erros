@@ -1,0 +1,10 @@
+erro[E3071]: regex inválido: `g` não é uma opção de regex (as opções são i, m e s)
+ --> regex_invalido.gandr:3:12
+  |
+3 | var ruim = regex("a+", "g")
+  |            ^^^^^^^^^^^^^^^^ o erro aconteceu aqui
+  |
+  = explicação: o padrão e as opções de um regex são conferidos quando ele é criado; as opções são i, m e s
+  = sugestão: para usar `(`, `[`, `*`, `+` ou `?` como caractere comum, ponha `\` antes
+  = saiba mais: gandr explicar E3071
+

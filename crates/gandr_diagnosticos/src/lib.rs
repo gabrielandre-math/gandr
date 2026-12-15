@@ -8,6 +8,7 @@
 
 mod catalogo;
 mod fonte;
+pub mod regex;
 mod render;
 
 pub use catalogo::{explicacao_longa, titulo_do_codigo, CODIGOS};
@@ -232,7 +233,14 @@ pub const CAMPOS_ERRO: &[&str] = &["mensagem", "causa", "pilha"];
 
 /// Interfaces e registros embutidos, que vêm logo depois das classes de erro
 /// entre as globais (a mesma ordem no verificador e na máquina virtual).
-pub const CLASSES_EXTRAS: &[&str] = &["Comparável", "Iterador", "Iterável", "Reflexão", "Medição"];
+pub const CLASSES_EXTRAS: &[&str] = &[
+    "Comparável",
+    "Iterador",
+    "Iterável",
+    "Reflexão",
+    "Medição",
+    "Regex",
+];
 
 /// Campos do registro `Reflexão` devolvido por `refletir`, nesta ordem.
 pub const CAMPOS_REFLEXAO: &[&str] = &[

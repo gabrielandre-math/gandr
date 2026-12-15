@@ -22,6 +22,8 @@ pub enum Tk {
     Texto(String),
     TextoInterpolado(Vec<ParteTexto>),
     Caractere(char),
+    /// `r/padrão/opções`
+    Regex(String, String),
     Nome(String),
 
     // Palavras reservadas (cada conceito tem um único token, com ou sem acento)
@@ -125,6 +127,7 @@ impl Tk {
             Tk::Real(n) => format!("o número `{n}`"),
             Tk::Texto(_) | Tk::TextoInterpolado(_) => "um texto".into(),
             Tk::Caractere(_) => "um caractere".into(),
+            Tk::Regex(..) => "um regex".into(),
             Tk::Nome(n) => format!("o nome `{n}`"),
             Tk::Reservada(p) => format!("a palavra reservada `{p}`"),
             Tk::NovaLinha => "o fim da linha".into(),

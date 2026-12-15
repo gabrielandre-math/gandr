@@ -647,6 +647,11 @@ pub enum ExprK {
     Texto(Rc<str>),
     Interpolacao(Vec<ParteInterp>),
     Caractere(char),
+    /// `r/padrão/opções`: um registro `Regex` com o padrão e as opções.
+    Regex {
+        padrao: Rc<str>,
+        opcoes: Rc<str>,
+    },
     Logico(bool),
     Nulo,
     Nome(String),
