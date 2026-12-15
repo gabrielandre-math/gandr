@@ -1,21 +1,21 @@
 //! `gandr`: a linha de comando da linguagem Gandr.
 
 use gandr_cli::{
-    compilar_com, compilar_projeto, desmontar_proto, executar, executar_projeto, ler_do_disco,
-    nova_vm, renderizar_no_projeto, Modulo, Projeto,
+    compilar_projeto, desmontar_proto, executar_projeto, ler_do_disco, nova_vm,
+    renderizar_no_projeto, Modulo, Projeto,
 };
 use gandr_diagnosticos::{
     explicacao_longa, renderizar_json, renderizar_terminal, titulo_do_codigo, Diagnostico, Estilo,
     Fonte, CODIGOS,
 };
-use gandr_semantica::Contexto;
-use gandr_vm::{Captura, Terminal, Valor};
+use gandr_vm::{Captura, Terminal};
 use std::io::{IsTerminal, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
 mod ajuda;
 mod comandos;
+mod repl;
 
 const AJUDA: &str = "\
 Gandr: linguagem de programação em português para o ensino de computação
@@ -436,127 +436,10 @@ fn cmd_explicar(args: &[String]) -> ExitCode {
     }
 }
 
-/// Conta chaves e parênteses abertos, ignorando textos e comentários.
-fn aberturas(t: &str) -> i32 {
-    let mut n = 0;
-    let mut chars = t.chars().peekable();
-    let mut em_texto: Option<char> = None;
-    while let Some(c) = chars.next() {
-        if let Some(q) = em_texto {
-            if c == '\\' {
-                chars.next();
-            } else if c == q {
-                em_texto = None;
-            }
-            continue;
-        }
-        match c {
-            '"' | '\'' => em_texto = Some(c),
-            '/' if chars.peek() == Some(&'/') => {
-                for c in chars.by_ref() {
-                    if c == '\n' {
-                        break;
-                    }
-                }
-            }
-            '{' | '(' | '[' => n += 1,
-            '}' | ')' | ']' => n -= 1,
-            _ => {}
-        }
-    }
-    n
-}
-
-fn exibir_repl(v: &Valor, vm: &gandr_vm::Vm) -> String {
-    match v {
-        Valor::Texto(t) => format!("{:?}", &**t),
-        Valor::Caractere(c) => format!("'{c}'"),
-        v => vm.exibir(v),
-    }
-}
-
-fn cmd_repl() -> ExitCode {
-    println!(
-        "Gandr {} (modo interativo). Digite :ajuda para os comandos, :sair para sair.",
-        env!("CARGO_PKG_VERSION")
-    );
-    let mut ctx = Contexto::new();
-    ctx.modo_repl = true;
-    let mut vm = nova_vm(Box::new(Terminal::default()));
-    let mut proximo_id = 0u32;
-    let stdin = std::io::stdin();
-    let ler = || {
-        let mut l = String::new();
-        match stdin.read_line(&mut l) {
-            Ok(0) | Err(_) => None,
-            Ok(_) => Some(l.trim_end_matches(['\n', '\r']).to_string()),
-        }
-    };
-    loop {
-        print!(">> ");
-        let _ = std::io::stdout().flush();
-        let Some(mut texto) = ler() else { break };
-        while aberturas(&texto) > 0 {
-            print!(".. ");
-            let _ = std::io::stdout().flush();
-            match ler() {
-                Some(l) => {
-                    texto.push('\n');
-                    texto.push_str(&l);
-                }
-                _ => break,
-            }
-        }
-        match texto.trim() {
-            "" => continue,
-            ":sair" | ":q" => break,
-            ":ajuda" => {
-                println!("Escreva declarações e expressões; o valor de uma expressão aparece logo abaixo.");
-                println!("Blocos com {{ continuam na linha seguinte até fechar.");
-                println!(":sair   sai do modo interativo");
-                println!(":limpar esquece tudo o que foi declarado");
-                continue;
-            }
-            ":limpar" => {
-                ctx = Contexto::new();
-                ctx.modo_repl = true;
-                vm = nova_vm(Box::new(Terminal::default()));
-                continue;
-            }
-            _ => {}
-        }
-        let fonte = Fonte::new("<repl>", texto.clone());
-        match compilar_com(&texto, &mut ctx, proximo_id, true) {
-            Err(d) => {
-                proximo_id += 1_000_000;
-                mostrar(&d, &fonte);
-            }
-            Ok((c, prox)) => {
-                proximo_id = prox;
-                mostrar(&c.avisos, &fonte);
-                match executar(&mut vm, &c) {
-                    Ok(Valor::Nulo) => vm.ambiente.descarregar(),
-                    Ok(v) => {
-                        let s = exibir_repl(&v, &vm);
-                        vm.escrever(&format!("{s}\n"));
-                        vm.ambiente.descarregar();
-                    }
-                    Err(e) => {
-                        vm.ambiente.descarregar();
-                        mostrar(&[e.para_diagnostico()], &fonte);
-                    }
-                }
-            }
-        }
-    }
-    println!();
-    ExitCode::SUCCESS
-}
-
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
-        None | Some("repl") => cmd_repl(),
+        None | Some("repl") => repl::cmd_repl(),
         Some("executar") => cmd_executar(&args[1..]),
         Some("verificar") => cmd_verificar(&args[1..]),
         Some("bytecode") | Some("ver-bytecode") => cmd_bytecode(&args[1..]),
