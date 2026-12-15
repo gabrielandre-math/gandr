@@ -37,6 +37,16 @@ name = "gandr_diagnosticos"
 version = "0.2.0"
 
 [[package]]
+name = "gandr_dialetos"
+version = "0.2.0"
+dependencies = [
+ "gandr_cli",
+ "gandr_diagnosticos",
+ "gandr_semantica",
+ "gandr_sintaxe",
+]
+
+[[package]]
 name = "gandr_padrao"
 version = "0.2.0"
 dependencies = [

@@ -1,0 +1,8 @@
+Gandr
+
+A pasta terceiros/compat/ contém material da outra linguagem (programas de teste dos
+dialetos VisuAlg e Portugol Studio e as saídas esperadas por eles),
+Copyright (c) outros autores, distribuído sob a licença MIT. As licenças
+originais estão em terceiros/compat/.
+
+O restante deste repositório não é derivado da outra linguagem.
