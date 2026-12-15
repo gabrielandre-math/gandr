@@ -52,6 +52,19 @@ pub(crate) fn desenho_do_objeto(r: &Retrato, id: u64) -> Option<Desenho> {
         if *e != id {
             continue;
         }
+        // Um rótulo sem nada para destacar (nulo, vetor vazio) fica de fora,
+        // até da legenda.
+        let valores: Vec<Visto> = match v {
+            Visto::Simples { tipo, .. } if *tipo == "nulo" => Vec::new(),
+            Visto::Ref(x) => match ctx.montao.get(x) {
+                Some(Caixa::Vetor(xs)) | Some(Caixa::Conjunto(xs)) => xs.clone(),
+                _ => vec![v.clone()],
+            },
+            _ => vec![v.clone()],
+        };
+        if valores.is_empty() {
+            continue;
+        }
         let i = match ctx.legenda.iter().position(|x| x == rotulo) {
             Some(i) => i,
             None => {
@@ -59,17 +72,8 @@ pub(crate) fn desenho_do_objeto(r: &Retrato, id: u64) -> Option<Desenho> {
                 ctx.legenda.len() - 1
             }
         };
-        match v {
-            Visto::Ref(x) => match ctx.montao.get(x) {
-                Some(Caixa::Vetor(xs)) | Some(Caixa::Conjunto(xs)) => {
-                    for item in xs {
-                        ctx.destaques.push((i, item.clone()));
-                    }
-                }
-                _ => ctx.destaques.push((i, v.clone())),
-            },
-            _ => ctx.destaques.push((i, v.clone())),
-        }
+        ctx.destaques
+            .extend(valores.into_iter().map(|item| (i, item)));
     }
     let caixa = *ctx.montao.get(&id)?;
     let (forma, titulo, corpo) = match caixa {
@@ -149,6 +153,14 @@ fn curto(s: String) -> String {
     let mut t: String = s.chars().take(15).collect();
     t.push('…');
     t
+}
+
+/// Rótulos de vértices e de nós de árvore dispensam as aspas dos textos.
+fn sem_aspas(t: &str) -> String {
+    match t.strip_prefix('"').and_then(|x| x.strip_suffix('"')) {
+        Some(x) if !x.is_empty() && !x.contains('"') => x.to_string(),
+        _ => t.to_string(),
+    }
 }
 
 fn inteiro(v: &Visto) -> Option<i64> {
@@ -567,9 +579,10 @@ impl<'a> Ctx<'a> {
             .nome_no(f, no, "valor")
             .and_then(|n| self.campo(no, &n));
         let mut el = self.elemento_no(id, no, valor);
+        el.texto = sem_aspas(&el.texto);
         if let Some(nome) = self.nome_no(f, no, "rotulo") {
             if let Some(v) = self.campo(no, &nome) {
-                let t = self.resumo(v);
+                let t = sem_aspas(&self.resumo(v));
                 let limpo = sem_acentos(t.trim_matches('"')).to_lowercase();
                 el.cor = match limpo.as_str() {
                     "vermelho" | "vermelha" | "rubro" => Some(CorNo::Vermelho),
@@ -722,13 +735,8 @@ impl<'a> Ctx<'a> {
             }
             _ => None,
         };
-        // Rótulos de vértice dispensam as aspas dos textos.
-        let mostrado = match t.strip_prefix('"').and_then(|x| x.strip_suffix('"')) {
-            Some(x) if !x.is_empty() && !x.contains('"') => x.to_string(),
-            _ => t.clone(),
-        };
         vertices.push(Elemento {
-            texto: mostrado,
+            texto: sem_aspas(&t),
             marcas,
             id,
             ..Default::default()

@@ -1,0 +1,20 @@
+// desenhar com formato "svg" devolve o texto do SVG; refletir mostra o
+// decorador; memória() desenha as estruturas marcadas.
+@visualizar(como: "pilha")
+classe Pilha {
+    itens: inteiro[] = []
+}
+
+var p = novo Pilha()
+p.itens.adicionar(1)
+p.itens.adicionar(2)
+
+função mostrarSvg(pilha: Pilha) {
+    escreva(desenhar(pilha, formato: "svg"))
+}
+mostrarSvg(p)
+
+var r = refletir(Pilha)
+escreva(r.decoradores)
+
+memória()
