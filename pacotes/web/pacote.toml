@@ -1,0 +1,13 @@
+# O framework web do Gandr, escrito em Gandr sobre o servidor HTTP do módulo
+# `rede`. Guia em LEIA-ME.md.
+#   gandr pacote empacotar   confere e gera alvo/pacote/web-0.1.0.tar.gz
+#   gandr testar             roda os testes de testes/
+[pacote]
+nome = "web"
+versao = "0.1.0"
+descricao = "Framework web pequeno: rotas, JSON, HTML, modelos, estáticos, intermediários, formulários e sessões"
+autores = ["Gabriel André de Lima Silva"]
+entrada = "principal.gandr"
+
+[testes]
+pastas = ["testes"]

@@ -1,0 +1,12 @@
+# Lista de tarefas feita com o pacote `web` (pacotes/web).
+# Rode dentro desta pasta:
+#   gandr principal.gandr                  mostra requisições simuladas, sem rede
+#   gandr principal.gandr -- --porta=8080  sobe o servidor em http://127.0.0.1:8080
+[pacote]
+nome = "lista-de-tarefas"
+versao = "0.1.0"
+descricao = "Exemplo de aplicação com o pacote web"
+
+# Do registro seria `web = "^0.1"`; aqui o pacote está na pasta do repositório.
+[dependencias]
+web = { caminho = "../../pacotes/web" }
