@@ -14,6 +14,8 @@ use gandr_diagnosticos::{Diagnostico, Span};
 use std::collections::{HashMap, HashSet};
 
 const CONFIG: Config = Config {
+    comentario_cerquilha: false,
+    comentario_barras: true,
     comentario_chaves: false,
     comentario_bloco: true,
     escapes: true,
@@ -32,13 +34,13 @@ const CONFIG: Config = Config {
 // ----------------------------------------------------------------------
 
 #[derive(Debug, Clone)]
-struct Ex {
-    k: ExK,
-    span: Span,
+pub(crate) struct Ex {
+    pub(crate) k: ExK,
+    pub(crate) span: Span,
 }
 
 #[derive(Debug, Clone)]
-enum ExK {
+pub(crate) enum ExK {
     Numero(String),
     Texto(String),
     Logico(bool),
@@ -57,23 +59,25 @@ enum ExK {
     Funcao(Vec<ParamD>, Vec<St>),
     TipoDe(Box<Ex>),
     Novo(Box<Ex>),
+    /// `condição ? valor : outro` (o `se` como expressão de outros dialetos).
+    Ternario(Box<Ex>, Box<Ex>, Box<Ex>),
 }
 
 #[derive(Debug, Clone)]
-struct ParamD {
-    nome: String,
-    padrao: Option<Ex>,
+pub(crate) struct ParamD {
+    pub(crate) nome: String,
+    pub(crate) padrao: Option<Ex>,
 }
 
 #[derive(Debug, Clone)]
-struct St {
-    k: StK,
-    linha: u32,
-    span: Span,
+pub(crate) struct St {
+    pub(crate) k: StK,
+    pub(crate) linha: u32,
+    pub(crate) span: Span,
 }
 
 #[derive(Debug, Clone)]
-enum StK {
+pub(crate) enum StK {
     Var(Vec<(String, Option<Ex>)>, bool),
     Expr(Ex),
     Atrib(Ex, &'static str, Ex),
@@ -95,38 +99,40 @@ enum StK {
     Bloco(Vec<St>),
     /// Várias instruções sem escopo novo (atribuição encadeada).
     Varias(Vec<St>),
+    /// `para i de início até fim passo p` (Potigol, Calango e afins).
+    ParaDe(String, Ex, Ex, Option<Ex>, Vec<St>),
 }
 
 #[derive(Debug, Clone)]
-struct Classe {
-    nome: String,
-    pai: Option<String>,
-    metodos: Vec<Metodo>,
-    linha_fim: u32,
+pub(crate) struct Classe {
+    pub(crate) nome: String,
+    pub(crate) pai: Option<String>,
+    pub(crate) metodos: Vec<Metodo>,
+    pub(crate) linha_fim: u32,
 }
 
 #[derive(Debug, Clone)]
-struct Metodo {
-    nome: String,
-    params: Vec<ParamD>,
-    corpo: Vec<St>,
-    linha: u32,
-    linha_fim: u32,
+pub(crate) struct Metodo {
+    pub(crate) nome: String,
+    pub(crate) params: Vec<ParamD>,
+    pub(crate) corpo: Vec<St>,
+    pub(crate) linha: u32,
+    pub(crate) linha_fim: u32,
 }
 
 // ----------------------------------------------------------------------
 // Análise sintática
 // ----------------------------------------------------------------------
 
-struct Analisador {
-    c: Cursor,
+pub(crate) struct Analisador {
+    pub(crate) c: Cursor,
 }
 
-fn ex(k: ExK, span: Span) -> Ex {
+pub(crate) fn ex(k: ExK, span: Span) -> Ex {
     Ex { k, span }
 }
 
-fn juntar(a: Span, b: Span) -> Span {
+pub(crate) fn juntar(a: Span, b: Span) -> Span {
     Span {
         inicio: a.inicio,
         fim: b.fim.max(a.fim),
@@ -139,7 +145,7 @@ impl Analisador {
     }
 
     /// Pula uma anotação de tipo (`inteiro`, `numero[]`, `dicionario<texto, numero>`).
-    fn pular_tipo(&mut self) -> R<()> {
+    pub(crate) fn pular_tipo(&mut self) -> R<()> {
         self.c.nome()?;
         if self.c.aceitar_op("<") {
             let mut nivel = 1;
@@ -307,6 +313,20 @@ impl Analisador {
                     self.c.pular_nl();
                     self.c.avancar();
                     Some(self.corpo()?)
+                } else if self.c.eh_em(k, "senaose") {
+                    // Égua clássico: `senãose (condição) { ... }`
+                    self.c.pular_nl();
+                    let linha2 = self.c.linha();
+                    let span2 = self.c.span();
+                    self.c.avancar();
+                    let cond2 = self.condicao()?;
+                    let entao2 = self.corpo()?;
+                    let resto = self.resto_do_se()?;
+                    Some(vec![St {
+                        k: StK::Se(cond2, entao2, resto),
+                        linha: linha2,
+                        span: span2,
+                    }])
                 } else {
                     None
                 };
@@ -577,6 +597,34 @@ impl Analisador {
         Ok(st(k))
     }
 
+    /// O que vem depois do corpo de um `senãose`: outro `senãose`, um `senão` ou nada.
+    fn resto_do_se(&mut self) -> R<Option<Vec<St>>> {
+        let mut k = 0;
+        while matches!(self.c.ver(k).k, TokK::NovaLinha) {
+            k += 1;
+        }
+        if self.c.eh_em(k, "senao") {
+            self.c.pular_nl();
+            self.c.avancar();
+            return Ok(Some(self.corpo()?));
+        }
+        if self.c.eh_em(k, "senaose") {
+            self.c.pular_nl();
+            let linha = self.c.linha();
+            let span = self.c.span();
+            self.c.avancar();
+            let cond = self.condicao()?;
+            let entao = self.corpo()?;
+            let resto = self.resto_do_se()?;
+            return Ok(Some(vec![St {
+                k: StK::Se(cond, entao, resto),
+                linha,
+                span,
+            }]));
+        }
+        Ok(None)
+    }
+
     fn instrucao_simples_ou_var(&mut self) -> R<St> {
         let linha = self.c.linha();
         let span = self.c.span();
@@ -621,7 +669,7 @@ impl Analisador {
     }
 
     /// Atribuição, incremento ou expressão.
-    fn simples(&mut self) -> R<St> {
+    pub(crate) fn simples(&mut self) -> R<St> {
         let linha = self.c.linha();
         let span = self.c.span();
         let st = |k: StK| St { k, linha, span };
@@ -692,7 +740,7 @@ impl Analisador {
     // Expressões
     // ------------------------------------------------------------------
 
-    fn expressao(&mut self) -> R<Ex> {
+    pub(crate) fn expressao(&mut self) -> R<Ex> {
         self.ou()
     }
 
@@ -1346,6 +1394,13 @@ impl Emissor {
                 (format!("{sa}.{}", nome_membro(m)), Tipo::Desconhecido)
             }
             ExK::Chamada(f, args) => self.chamada(f, args, e.span),
+            ExK::Ternario(c, a, b) => {
+                let (sc, _) = self.expr(c);
+                let (sa, ta) = self.expr(a);
+                let (sb, tb) = self.expr(b);
+                let t = if ta == tb { ta } else { Tipo::Desconhecido };
+                (format!("({sc} ? {sa} : {sb})"), t)
+            }
         }
     }
 
@@ -1832,6 +1887,28 @@ impl Emissor {
                 }
             }
             StK::Varias(v) => self.instrucoes(v),
+            StK::ParaDe(n, ini, fim, passo, corpo) => {
+                let (si, ti) = self.expr_solta(ini);
+                let (sf, _) = self.expr_solta(fim);
+                let sp = passo
+                    .as_ref()
+                    .map(|p| format!(" passo {}", self.expr_solta(p).0))
+                    .unwrap_or_default();
+                self.s
+                    .abrir(format!("para {} de {si} até {sf}{sp} {{", nome_gandr(n)));
+                self.tipos.push(HashMap::new());
+                self.definir_tipo(
+                    n,
+                    if ti == Tipo::Real {
+                        Tipo::Real
+                    } else {
+                        Tipo::Inteiro
+                    },
+                );
+                self.instrucoes(corpo);
+                self.tipos.pop();
+                self.s.fechar("}");
+            }
             StK::Bloco(b) => {
                 self.s.abrir("se verdadeiro {");
                 self.bloco(b);
@@ -1988,6 +2065,11 @@ fn usos_ex(e: &Ex, u: &mut Usos) {
             usos_ex(f, u);
             args.iter().for_each(|x| usos_ex(x, u));
         }
+        ExK::Ternario(c, a, b) => {
+            usos_ex(c, u);
+            usos_ex(a, u);
+            usos_ex(b, u);
+        }
         _ => {}
     }
 }
@@ -2085,6 +2167,15 @@ fn usos(sts: &[St], u: &mut Usos) {
                 }
             }
             StK::Bloco(c) | StK::Varias(c) => usos(c, u),
+            StK::ParaDe(n, a, b, p, corpo) => {
+                u.fora.insert(n.clone());
+                usos_ex(a, u);
+                usos_ex(b, u);
+                if let Some(p) = p {
+                    usos_ex(p, u);
+                }
+                usos(corpo, u);
+            }
         }
     }
 }
@@ -2145,6 +2236,11 @@ fn coletar_ex(e: &Ex, em: &mut Emissor) {
             coletar_ex(f, em);
             args.iter().for_each(|x| coletar_ex(x, em));
         }
+        ExK::Ternario(c, a, b) => {
+            coletar_ex(c, em);
+            coletar_ex(a, em);
+            coletar_ex(b, em);
+        }
         _ => {}
     }
 }
@@ -2200,6 +2296,7 @@ fn coletar(sts: &[St], em: &mut Emissor) {
             StK::Enquanto(_, c)
             | StK::Fazer(c, _)
             | StK::ParaCada(_, _, c)
+            | StK::ParaDe(_, _, _, _, c)
             | StK::Bloco(c)
             | StK::Varias(c) => coletar(c, em),
             StK::Para(i, _, p, c) => {
@@ -2250,7 +2347,9 @@ fn retorna_valor(sts: &[St]) -> bool {
         StK::Enquanto(_, c)
         | StK::Fazer(c, _)
         | StK::ParaCada(_, _, c)
+        | StK::ParaDe(_, _, _, _, c)
         | StK::Bloco(c)
+        | StK::Varias(c)
         | StK::Para(_, _, _, c) => retorna_valor(c),
         StK::Escolha(_, casos, p) => {
             casos.iter().any(|(_, c, _)| retorna_valor(c))
@@ -2284,6 +2383,7 @@ fn campos_isto(sts: &[St], campos: &mut Vec<String>) {
             StK::Enquanto(_, c)
             | StK::Fazer(c, _)
             | StK::ParaCada(_, _, c)
+            | StK::ParaDe(_, _, _, _, c)
             | StK::Bloco(c)
             | StK::Varias(c)
             | StK::Para(_, _, _, c) => campos_isto(c, campos),
@@ -2316,7 +2416,18 @@ pub fn traduzir(nome: &str, texto: &str) -> Traducao {
     };
     a.c.diags = lex.diagnosticos;
     let programa = a.programa();
-    let mut diags = a.c.diags;
+    emitir(crate::Dialeto::Delegua, nome, &programa, a.c.diags)
+}
+
+/// Emite o código Gandr de um programa já analisado na árvore da Delégua.
+/// Serve aos dialetos dinâmicos (Delégua, Pituguês, Potigol, Prisma, Tenda e
+/// Guarani), que produzem esta mesma árvore.
+pub(crate) fn emitir(
+    d: crate::Dialeto,
+    nome: &str,
+    programa: &[St],
+    mut diags: Vec<Diagnostico>,
+) -> Traducao {
     if diags.iter().any(|d| d.eh_erro()) {
         return Traducao {
             codigo: String::new(),
@@ -2330,19 +2441,32 @@ pub fn traduzir(nome: &str, texto: &str) -> Traducao {
         classes: HashMap::new(),
         funcoes: HashSet::new(),
         reatribuidas: HashSet::new(),
-        inteiras: inteiras(&programa),
+        inteiras: inteiras(programa),
         tipos: vec![HashMap::new()],
         avisos_dados: HashSet::new(),
     };
-    coletar(&programa, &mut em);
-    em.diags.push(
-        Diagnostico::aviso("W0156", "as variáveis da Delégua viram `qualquer` no Gandr")
-            .em(Span { inicio: 0, fim: 0 }, "no programa inteiro")
-            .sugerindo("ao migrar, declare o tipo de cada variável, como `var idade: inteiro = 0`"),
-    );
-    em.instrucoes(&programa);
+    coletar(programa, &mut em);
+    let tem_qualquer = d == crate::Dialeto::Delegua || usa_qualquer(programa, &em);
+    if tem_qualquer {
+        let msg = if d == crate::Dialeto::Delegua {
+            "as variáveis da Delégua viram `qualquer` no Gandr".to_string()
+        } else {
+            format!(
+                "as variáveis sem tipo do {} viram `qualquer` no Gandr",
+                d.nome()
+            )
+        };
+        em.diags.push(
+            Diagnostico::aviso("W0156", msg)
+                .em(Span { inicio: 0, fim: 0 }, "no programa inteiro")
+                .sugerindo(
+                    "ao migrar, declare o tipo de cada variável, como `var idade: inteiro = 0`",
+                ),
+        );
+    }
+    em.instrucoes(programa);
     diags.append(&mut em.diags);
-    let comentario = crate::comentario_inicial(crate::Dialeto::Delegua, nome);
+    let comentario = crate::comentario_inicial(d, nome);
     let (codigo, mapa_linhas) = em.s.concluir(&[], &comentario);
     if diags.iter().any(|x| x.eh_erro()) {
         return Traducao {
@@ -2356,4 +2480,17 @@ pub fn traduzir(nome: &str, texto: &str) -> Traducao {
         diagnosticos: diags,
         mapa_linhas,
     }
+}
+
+/// Alguma variável do programa vai virar `qualquer` (declarada com um valor
+/// que não é só de inteiros, ou sem valor).
+fn usa_qualquer(programa: &[St], em: &Emissor) -> bool {
+    let mut u = Usos::default();
+    usos(programa, &mut u);
+    u.valores
+        .iter()
+        .any(|(n, _)| !em.inteiras.contains(n) && !em.classes.contains_key(n))
+        || programa
+            .iter()
+            .any(|s| matches!(&s.k, StK::Var(d, _) if d.iter().any(|(_, v)| v.is_none())))
 }

@@ -1,0 +1,25 @@
+funcao fatorial(n):
+    se n <= 1:
+        retorna 1
+    retorna n * fatorial(n - 1)
+
+funcao fibonacci(n):
+    se n < 2:
+        retorna n
+    retorna fibonacci(n - 1) + fibonacci(n - 2)
+
+funcao saudar(nome, saudacao = "Olá"):
+    retorna saudacao + ", " + nome + "!"
+
+para i de 0 ate 6:
+    imprima(i, fatorial(i), fibonacci(i))
+imprima(saudar("Ana"))
+imprima(saudar("Bia", "Oi"))
+
+contador = 0
+funcao incrementar():
+    contador = contador + 1
+
+incrementar()
+incrementar()
+imprima("contador:", contador)

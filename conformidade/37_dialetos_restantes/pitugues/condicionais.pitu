@@ -1,0 +1,30 @@
+funcao classificar(nota):
+    se nota >= 9:
+        retorna "excelente"
+    senao se nota >= 7:
+        retorna "bom"
+    senaose nota >= 5:
+        retorna "regular"
+    senao:
+        retorna "insuficiente"
+
+para cada n em [10, 8, 5, 2]:
+    imprima(n, classificar(n))
+
+x = 4
+se x > 3 e nao (x == 5): imprima("maior que 3 e diferente de 5")
+se x < 0 ou x > 100:
+    imprima("fora")
+senao:
+    imprima("dentro")
+
+escolha x:
+    caso 1, 2, 3:
+        imprima("pequeno")
+    caso 4:
+        imprima("quatro")
+    padrao:
+        imprima("grande")
+
+paridade = "par" se x % 2 == 0 senao "ímpar"
+imprima(x, paridade, "grande" se x > 100 senao "pequeno")

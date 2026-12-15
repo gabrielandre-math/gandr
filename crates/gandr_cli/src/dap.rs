@@ -20,7 +20,7 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::time::Instant;
 
 use gandr_diagnosticos::{Estilo, Fonte, Span};
-use gandr_dialetos::{dialeto_da_extensao, traduzir};
+use gandr_dialetos::{dialeto_do_arquivo, traduzir};
 use gandr_sintaxe::ast::Nivel;
 use gandr_vm::{
     Alteracao, Ambiente, Caixa, Controle, ErroExec, Numeracao, Observador, Retrato, Valor, Visto,
@@ -2015,7 +2015,7 @@ fn lancar(args: &Json, esc: &Saida) -> Result<(Lancamento, Vec<Arquivo>, bool), 
 
     // dialetos: traduz e guarda o mapa de linhas
     let mut programa_dialeto = None;
-    let (codigo, mapa) = match dialeto_da_extensao(&nome) {
+    let (codigo, mapa) = match dialeto_do_arquivo(&nome, &texto) {
         Some(dialeto) => {
             let t = traduzir(dialeto, &nome, &texto);
             if t.tem_erros() || t.codigo.is_empty() {

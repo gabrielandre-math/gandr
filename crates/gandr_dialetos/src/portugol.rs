@@ -8,6 +8,8 @@ use gandr_diagnosticos::{Diagnostico, Span};
 use std::collections::HashMap;
 
 const CONFIG: Config = Config {
+    comentario_cerquilha: false,
+    comentario_barras: true,
     comentario_chaves: false,
     comentario_bloco: true,
     escapes: true,

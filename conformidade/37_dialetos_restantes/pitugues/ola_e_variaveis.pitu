@@ -1,0 +1,15 @@
+# Variáveis nascem na primeira atribuição, como no Python.
+nome = "Gandr"
+idade = 3
+altura = 1.75
+ativo = Verdadeiro
+imprima("Olá,", nome)
+imprima(f"{nome} tem {idade} anos e {altura} m")
+idade += 1
+imprima("idade agora:", idade)
+imprima("ativo?", ativo)
+var x = 10
+const LIMITE = 100
+imprima(x * 2 + LIMITE)
+imprima(7 / 2, 7 % 3, 2 ** 10)
+imprima("ab" + "cd", tamanho("abc"))

@@ -1,6 +1,6 @@
 //! Programas completos de cada dialeto: traduz, roda no Gandr e compara a saída.
 
-use gandr_dialetos::{dialeto_da_extensao, traduzir, Dialeto, Traducao};
+use gandr_dialetos::{dialeto_da_extensao, dialeto_do_arquivo, traduzir, Dialeto, Traducao};
 
 fn rodar(d: Dialeto, texto: &str, entrada: &str) -> (Traducao, String) {
     let t = traduzir(d, "teste", texto);
@@ -40,6 +40,107 @@ fn extensoes() {
     assert_eq!(dialeto_da_extensao("x.egua"), Some(Dialeto::Delegua));
     assert_eq!(dialeto_da_extensao("x.gandr"), None);
     assert_eq!(dialeto_da_extensao("semextensao"), None);
+    assert_eq!(dialeto_da_extensao("x.pitu"), Some(Dialeto::Pitugues));
+    assert_eq!(dialeto_da_extensao("x.pitugues"), Some(Dialeto::Pitugues));
+    assert_eq!(dialeto_da_extensao("x.poti"), Some(Dialeto::Potigol));
+    assert_eq!(dialeto_da_extensao("x.mapler"), Some(Dialeto::Mapler));
+    assert_eq!(dialeto_da_extensao("x.calango"), Some(Dialeto::Calango));
+    assert_eq!(dialeto_da_extensao("x.ipt"), Some(Dialeto::PortugolIpt));
+    assert_eq!(dialeto_da_extensao("x.birl"), Some(Dialeto::Birl));
+    assert_eq!(dialeto_da_extensao("x.prisma"), Some(Dialeto::Prisma));
+    assert_eq!(dialeto_da_extensao("x.tenda"), Some(Dialeto::Tenda));
+    assert_eq!(dialeto_da_extensao("x.guarani"), Some(Dialeto::Guarani));
+    for d in Dialeto::TODOS {
+        assert_eq!(Dialeto::pelo_nome(d.chave()), Some(d));
+        assert_eq!(Dialeto::pelo_nome(d.nome()), Some(d));
+        for e in d.extensoes() {
+            assert_eq!(dialeto_da_extensao(&format!("a.{e}")), Some(d));
+        }
+    }
+    assert_eq!(
+        Dialeto::pelo_nome("Portugol IPT"),
+        Some(Dialeto::PortugolIpt)
+    );
+    assert_eq!(Dialeto::pelo_nome("égua"), Some(Dialeto::Delegua));
+    assert_eq!(Dialeto::pelo_nome("klingon"), None);
+}
+
+#[test]
+fn diretiva_escolhe_o_dialeto() {
+    let t = "#dialeto pituguês\nimprima(1)\n";
+    assert_eq!(dialeto_do_arquivo("a.txt", t), Some(Dialeto::Pitugues));
+    // a diretiva vale mais que a extensão
+    assert_eq!(dialeto_do_arquivo("a.alg", t), Some(Dialeto::Pitugues));
+    assert_eq!(
+        dialeto_do_arquivo("a.txt", "\n// dialeto: visualg\n"),
+        Some(Dialeto::VisuAlg)
+    );
+    assert_eq!(
+        dialeto_do_arquivo("a.por", "programa {}"),
+        Some(Dialeto::PortugolStudio)
+    );
+    assert_eq!(dialeto_do_arquivo("a.txt", "imprima(1)"), None);
+    confere(Dialeto::Pitugues, t, "", "1\n");
+    // nome desconhecido na diretiva é erro
+    let r = traduzir(Dialeto::Pitugues, "a", "#dialeto klingon\nimprima(1)\n");
+    assert!(r.diagnosticos.iter().any(|d| d.codigo == "E1512"));
+}
+
+// ----------------------------------------------------------------------
+// Pituguês
+// ----------------------------------------------------------------------
+
+#[test]
+fn pitugues_blocos_por_recuo() {
+    confere(
+        Dialeto::Pitugues,
+        "total = 0\nfuncao somar(lista):\n    s = 0\n    para cada x em lista:\n        se x > 0:\n            s += x\n    retorna s\n\nimprima(somar([1, -2, 3]))\n",
+        "",
+        "4\n",
+    );
+}
+
+#[test]
+fn pitugues_declaracao_sobe_para_fora_do_bloco() {
+    // `maior` nasce dentro do `se`, mas é usada depois dele
+    confere(
+        Dialeto::Pitugues,
+        "x = 5\nse x > 3:\n    maior = Verdadeiro\nsenao:\n    maior = Falso\nimprima(maior)\n",
+        "",
+        "verdadeiro\n",
+    );
+}
+
+#[test]
+fn pitugues_f_string_e_chaves_escapadas() {
+    confere(
+        Dialeto::Pitugues,
+        "n = 3\nimprima(f\"{n} itens {{ok}}\")\n",
+        "",
+        "3 itens {ok}\n",
+    );
+}
+
+#[test]
+fn pitugues_parenteses_atravessam_linhas() {
+    confere(
+        Dialeto::Pitugues,
+        "v = soma = (1 +\n    2 +\n        3)\nimprima(v, soma)\n",
+        "",
+        "6 6\n",
+    );
+}
+
+#[test]
+fn pitugues_erros_de_recuo() {
+    let t = traduzir(
+        Dialeto::Pitugues,
+        "a",
+        "se 1 < 2:\n        x = 1\n    y = 2\n",
+    );
+    assert!(t.diagnosticos.iter().any(|d| d.codigo == "E1511"));
+    let t = traduzir(Dialeto::Pitugues, "a", "se 1 < 2:\nx = 1\n");
+    assert!(t.diagnosticos.iter().any(|d| d.codigo == "E1504"));
 }
 
 // ----------------------------------------------------------------------

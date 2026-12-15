@@ -1,0 +1,23 @@
+classe Conta:
+    saldo = 0
+
+    funcao construtor(dono):
+        isto.dono = dono
+
+    funcao depositar(valor):
+        isto.saldo = isto.saldo + valor
+
+    funcao extrato():
+        imprima(isto.dono, "tem", isto.saldo)
+
+classe Poupanca(Conta):
+    funcao render(taxa):
+        isto.depositar(isto.saldo * taxa / 100)
+
+c = Conta("Ana")
+c.depositar(50)
+c.extrato()
+p = Poupanca("Bia")
+p.depositar(200)
+p.render(10)
+p.extrato()

@@ -123,6 +123,12 @@ catalogo! {
     "E1510", "número inválido no dialeto",
     "Um número do programa original está escrito de um jeito que o dialeto não aceita ou não cabe num inteiro de 64 bits.";
 
+    "E1511", "indentação inconsistente no dialeto",
+    "No Pituguês, como no Python, a indentação marca onde cada bloco começa e termina. Uma linha recuada sem que a anterior abra um bloco (com `:` no fim), ou que volta para um recuo que nenhum bloco anterior usou, deixa o programa ambíguo.\n\nErrado (Pituguês):\n    se x > 0:\n        escreva(\"positivo\")\n      escreva(\"fim\")\n\nCerto:\n    se x > 0:\n        escreva(\"positivo\")\n    escreva(\"fim\")\n\nUse sempre o mesmo número de espaços para cada nível (quatro é o costume) e não misture tabulações com espaços.";
+
+    "E1512", "dialeto desconhecido na diretiva",
+    "A diretiva `#dialeto` no topo do arquivo diz em que dialeto o programa está escrito, e o nome dado não é de nenhum dialeto que o Gandr conhece. Os nomes aceitos são visualg, portugol, delegua, pitugues, potigol, mapler, calango, ipt, birl, prisma, tenda e guarani (sem diferença de maiúsculas e acentos). O mesmo nome serve para `gandr traduzir arquivo --de nome`.\n\nErrado:\n    #dialeto potigó\n\nCerto:\n    #dialeto potigol";
+
     "E2001", "operação com tipos que não combinam",
     "Cada operador aceita certos tipos. `+` soma números, junta textos e junta vetores, mas não mistura texto com número. O Gandr não converte valores escondido; a conversão é sempre explícita. A única exceção é inteiro com real, em que o inteiro vira real (1 + 2.5 dá 3.5).\n\nErrado:\n    escreva(\"Total: \" + total)\n\nCerto:\n    escreva(\"Total: ${total}\")\n    escreva(\"Total: \" + texto(total))";
 

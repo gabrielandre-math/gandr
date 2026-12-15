@@ -1,0 +1,8 @@
+erro[E1511]: indentação inesperada
+ --> erro_recuo.pitu:4:7
+  |
+4 |       imprima("recuo a mais")
+  |       ^^^^^^^ esta linha está mais recuada que a anterior
+  |
+  = sugestão: só recue a linha que vem depois de outra terminada em `:` (como `se x > 0:`)
+  = saiba mais: gandr explicar E1511

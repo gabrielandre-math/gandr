@@ -18,7 +18,7 @@ use gandr_cli::rastreio::{localizar, rastrear, rastro_json, OpcoesRastreio};
 use gandr_cli::viagem::{gravar, OpcoesViagem, Viagem};
 use gandr_cli::Projeto;
 use gandr_diagnosticos::{renderizar_terminal, Diagnostico, Fonte};
-use gandr_dialetos::{dialeto_da_extensao, traduzir};
+use gandr_dialetos::{dialeto_do_arquivo, traduzir, Dialeto};
 
 use crate::{carregar, estilo, ler_arquivo, resumo};
 
@@ -54,12 +54,27 @@ pub fn para_o_original(diags: &[Diagnostico]) -> Option<(Vec<Diagnostico>, Fonte
     })
 }
 
-/// Se o arquivo é de um dialeto (`.alg`, `.por`, `.delegua`, `.egua`), devolve
-/// o código Gandr traduzido; senão, o próprio texto. Erros de tradução são
+/// Se o arquivo é de um dialeto (pela diretiva `#dialeto` ou pela extensão:
+/// `.alg`, `.por`, `.delegua`, `.pitu`, `.poti`...), devolve o código Gandr
+/// traduzido; senão, o próprio texto. Erros de tradução são
 /// mostrados no arquivo original, e os erros seguintes (de tipos e de
 /// execução) também, por [`no_dialeto`].
 pub fn texto_gandr(arquivo: &str, texto: String) -> Result<String, ExitCode> {
-    let Some(d) = dialeto_da_extensao(arquivo) else {
+    texto_gandr_no(arquivo, texto, None)
+}
+
+/// Como [`texto_gandr`], com o dialeto escolhido (`--de`) valendo mais que o
+/// arquivo.
+pub fn texto_gandr_no(
+    arquivo: &str,
+    texto: String,
+    escolhido: Option<Dialeto>,
+) -> Result<String, ExitCode> {
+    let diretiva_ruim = gandr_dialetos::erro_da_diretiva(&texto);
+    let Some(d) = escolhido
+        .or_else(|| dialeto_do_arquivo(arquivo, &texto))
+        .or(diretiva_ruim.as_ref().map(|_| Dialeto::Delegua))
+    else {
         return Ok(texto);
     };
     let t = traduzir(d, arquivo, &texto);
@@ -83,21 +98,60 @@ pub fn cmd_traduzir(args: &[String]) -> ExitCode {
     if args.iter().any(|a| a == "--para") {
         return traduzir::cmd_traduzir_para(args);
     }
-    let Some(arquivo) = args.iter().find(|a| !a.starts_with("--")) else {
+    let mut arquivo = None;
+    let mut escolhido = None;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--de" => {
+                i += 1;
+                let Some(nome) = args.get(i) else {
+                    eprintln!(
+                        "erro: --de precisa do nome do dialeto: {}",
+                        Dialeto::TODOS.map(|d| d.chave()).join(", ")
+                    );
+                    return ExitCode::from(64);
+                };
+                match Dialeto::pelo_nome(nome) {
+                    Some(d) => escolhido = Some(d),
+                    None => {
+                        eprintln!(
+                            "erro: o dialeto {nome:?} não existe; os dialetos são: {}",
+                            Dialeto::TODOS.map(|d| d.chave()).join(", ")
+                        );
+                        return ExitCode::from(64);
+                    }
+                }
+            }
+            "--saida" | "--saída" => i += 1,
+            a if a.starts_with("--") => {}
+            a => {
+                if arquivo.is_none() {
+                    arquivo = Some(a.to_string());
+                }
+            }
+        }
+        i += 1;
+    }
+    let Some(arquivo) = arquivo else {
         eprintln!("erro: diga qual arquivo traduzir, por exemplo: gandr traduzir programa.alg");
         return ExitCode::from(64);
     };
-    if dialeto_da_extensao(arquivo).is_none() {
-        eprintln!(
-            "erro: {arquivo:?} não é de um dialeto conhecido (.alg do VisuAlg, .por do Portugol Studio, .delegua ou .egua da Delégua)"
-        );
-        return ExitCode::from(64);
-    }
-    let texto = match ler_arquivo(arquivo) {
+    let texto = match ler_arquivo(&arquivo) {
         Ok(t) => t.replace("\r\n", "\n"),
         Err(c) => return c,
     };
-    let codigo = match texto_gandr(arquivo, texto) {
+    if escolhido.is_none()
+        && dialeto_do_arquivo(&arquivo, &texto).is_none()
+        && gandr_dialetos::erro_da_diretiva(&texto).is_none()
+    {
+        eprintln!(
+            "erro: {arquivo:?} não é de um dialeto conhecido; use --de <dialeto>, a diretiva #dialeto no topo do arquivo ou uma destas extensões: {}",
+            Dialeto::lista_para_ajuda()
+        );
+        return ExitCode::from(64);
+    }
+    let codigo = match texto_gandr_no(&arquivo, texto, escolhido) {
         Ok(c) => c,
         Err(c) => return c,
     };

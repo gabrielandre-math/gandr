@@ -1,0 +1,7 @@
+erro[E1504]: esperava `:`, mas encontrou o fim da linha
+ --> erro_dois_pontos.pitu:1:15
+  |
+1 | enquanto x < 3
+  |               ^ aqui devia vir `:`
+  |
+  = saiba mais: gandr explicar E1504

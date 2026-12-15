@@ -112,3 +112,57 @@ fn erro_de_tipos_aponta_para_o_original() {
         "{saida}"
     );
 }
+
+#[test]
+fn traduzir_com_de_e_com_diretiva() {
+    let dir = pasta("de");
+    std::fs::write(
+        dir.join("prog.txt"),
+        "x = 2\nse x > 1:\n    imprima(\"ok\")\n",
+    )
+    .unwrap();
+    let s = gandr(&dir, &["traduzir", "prog.txt", "--de", "pitugues"]);
+    assert!(s.status.success(), "{}", texto(&s.stderr));
+    assert!(
+        texto(&s.stdout).contains("se x > 1 {"),
+        "{}",
+        texto(&s.stdout)
+    );
+    // sem --de nem diretiva, o arquivo não tem dialeto
+    let s = gandr(&dir, &["traduzir", "prog.txt"]);
+    assert!(!s.status.success());
+    assert!(texto(&s.stderr).contains("--de"), "{}", texto(&s.stderr));
+    // dialeto inexistente
+    let s = gandr(&dir, &["traduzir", "prog.txt", "--de", "klingon"]);
+    assert!(!s.status.success());
+    assert!(
+        texto(&s.stderr).contains("pitugues"),
+        "{}",
+        texto(&s.stderr)
+    );
+    // a diretiva no topo também escolhe o dialeto, para rodar
+    std::fs::write(
+        dir.join("dir.txt"),
+        "#dialeto pituguês\nimprima(\"pela diretiva\")\n",
+    )
+    .unwrap();
+    let s = gandr(&dir, &["dir.txt"]);
+    assert!(s.status.success(), "{}", texto(&s.stderr));
+    assert_eq!(texto(&s.stdout), "pela diretiva\n");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn erro_de_execucao_no_pitugues_aponta_o_original() {
+    let dir = pasta("pitu");
+    std::fs::write(
+        dir.join("p.pitu"),
+        "a = 1\nb = 0\nimprima(\"antes\")\nimprima(a % b)\n",
+    )
+    .unwrap();
+    let s = gandr(&dir, &["p.pitu"]);
+    assert!(!s.status.success());
+    let e = texto(&s.stderr);
+    assert!(e.contains("p.pitu:4"), "{e}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

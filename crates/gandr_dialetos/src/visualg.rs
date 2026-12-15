@@ -9,6 +9,8 @@ use crate::lexico::{self, Config, TokK};
 use gandr_diagnosticos::{Diagnostico, Span};
 
 const CONFIG: Config = Config {
+    comentario_cerquilha: false,
+    comentario_barras: true,
     comentario_chaves: true,
     comentario_bloco: false,
     escapes: false,
