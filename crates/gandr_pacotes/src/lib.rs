@@ -8,5 +8,12 @@
 //! gzip são escritos do zero. O Git é o comando `git` do sistema, chamado
 //! como processo só para dependências do GitHub e para registros remotos.
 
+pub mod arquivo;
+pub mod git;
+pub mod manifesto;
+pub mod registro;
+pub mod resolver;
 pub mod soma;
 pub mod toml;
+pub mod trava;
+pub mod versao;
