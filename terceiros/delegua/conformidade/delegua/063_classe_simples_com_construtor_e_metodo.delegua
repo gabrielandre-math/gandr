@@ -1,0 +1,11 @@
+classe Animal {
+    nome: texto
+    construtor(nome) {
+        isto.nome = nome
+    }
+    falar() {
+        escreva("Animal: " + isto.nome)
+    }
+}
+var a = Animal("Leão")
+a.falar()

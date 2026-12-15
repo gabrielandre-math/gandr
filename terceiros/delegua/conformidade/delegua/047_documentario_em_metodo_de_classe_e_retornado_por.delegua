@@ -1,0 +1,6 @@
+classe Carro {
+    /** Freia o carro. */
+    frear() { }
+}
+var c = Carro()
+escreva(ajuda(c.frear))

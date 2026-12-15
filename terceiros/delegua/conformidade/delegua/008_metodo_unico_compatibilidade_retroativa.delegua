@@ -1,0 +1,7 @@
+classe Simples {
+    saudar() {
+        escreva("Olá mundo")
+    }
+}
+var s = Simples()
+s.saudar()

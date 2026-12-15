@@ -1,0 +1,7 @@
+funcao A(data) { }
+classe B herda A {
+    construtor(data) {
+        super.data(data);
+    }
+}
+var a = B("13/12/1981");

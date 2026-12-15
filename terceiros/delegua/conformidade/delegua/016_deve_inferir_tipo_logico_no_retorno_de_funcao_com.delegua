@@ -1,0 +1,5 @@
+funcao ola(nome) {
+    escreva("Olá, eu me chamo ${nome}")
+    retorna nome != 10
+}
+escreva(tipo de ola("Victor"))

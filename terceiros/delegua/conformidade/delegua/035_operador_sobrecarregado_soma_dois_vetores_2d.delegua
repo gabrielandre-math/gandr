@@ -1,0 +1,14 @@
+classe Vetor2D {
+    x: numero
+    y: numero
+    construtor(x, y) {
+        isto.x = x
+        isto.y = y
+    }
+    operador+(outro) { retorna Vetor2D(isto.x + outro.x, isto.y + outro.y) }
+}
+var a = Vetor2D(1, 2)
+var b = Vetor2D(3, 4)
+var c = a + b
+escreva(c.x)
+escreva(c.y)

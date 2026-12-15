@@ -1,0 +1,13 @@
+classe Ponto {
+    x: numero
+    y: numero
+    construtor(x, y) {
+        isto.x = x
+        isto.y = y
+    }
+    paraTexto() {
+        retorna "(" + isto.x + ", " + isto.y + ")"
+    }
+}
+var p = Ponto(3, 4)
+escreva(p.paraTexto())

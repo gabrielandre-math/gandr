@@ -1,0 +1,11 @@
+classe Ponto {
+    x: numero
+    y: numero
+    construtor(x, y) {
+        isto.x = x
+        isto.y = y
+    }
+}
+var p = Ponto(3, 4)
+escreva(p.x)
+escreva(p.y)

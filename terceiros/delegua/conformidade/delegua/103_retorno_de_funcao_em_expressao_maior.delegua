@@ -1,0 +1,4 @@
+função dobrar(n) {
+    retorna n * 2
+}
+escreva(dobrar(5) + 1)

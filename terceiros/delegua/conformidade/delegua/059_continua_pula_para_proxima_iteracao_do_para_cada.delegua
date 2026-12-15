@@ -1,0 +1,6 @@
+var pares = []
+para cada n em [1, 2, 3, 4, 5] {
+    se (n % 2 != 0) { continua }
+    pares.adicionar(n)
+}
+escreva(pares)

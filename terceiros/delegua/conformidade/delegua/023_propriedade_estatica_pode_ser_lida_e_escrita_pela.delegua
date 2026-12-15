@@ -1,0 +1,7 @@
+classe Caixa {
+    estatico {
+        cor: texto
+    }
+}
+Caixa.cor = "vermelho"
+escreva(Caixa.cor)

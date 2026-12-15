@@ -1,0 +1,8 @@
+função soma(...nums) {
+   var total = 0
+   para cada n em nums {
+       total = total + n
+   }
+   retorna total
+}
+escreva(soma(1, 2, 3, 4))

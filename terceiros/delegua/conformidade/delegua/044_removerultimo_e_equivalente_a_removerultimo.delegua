@@ -1,0 +1,4 @@
+var v = [1, 2, 3]
+var ultimo = v.removerÚltimo()
+escreva(ultimo)
+escreva(v)

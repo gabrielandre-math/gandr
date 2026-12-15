@@ -1,6 +1,7 @@
 //! Conformidade com os testes dos dialetos da Delégua (pasta `terceiros/delegua/conformidade`).
 //!
-//! Cada `NOME.alg` (VisuAlg) ou `NOME.por` (Portugol Studio) é traduzido e rodado:
+//! Cada `NOME.alg` (VisuAlg), `NOME.por` (Portugol Studio) ou `NOME.delegua` (núcleo da Delégua)
+//! é traduzido e rodado:
 //!
 //! - `NOME.saida`: o que o programa traduzido deve escrever;
 //! - `NOME.entrada`: o que o programa lê (opcional);
@@ -157,6 +158,11 @@ fn visualg() {
 #[test]
 fn portugol_studio() {
     conferir("portugol-studio", "por", 130);
+}
+
+#[test]
+fn delegua() {
+    conferir("delegua", "delegua", 70);
 }
 
 #[test]

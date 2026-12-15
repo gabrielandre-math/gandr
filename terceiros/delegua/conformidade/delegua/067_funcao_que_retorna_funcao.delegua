@@ -1,0 +1,7 @@
+função criarSomador(n) {
+    retorna funcao(x) {
+        retorna x + n
+    }
+}
+var soma5 = criarSomador(5)
+escreva(soma5(3))

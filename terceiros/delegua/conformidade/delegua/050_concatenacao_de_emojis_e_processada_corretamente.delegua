@@ -1,0 +1,4 @@
+var emoji1 = "👋"
+var emoji2 = "🌍"
+var mensagem = emoji1 + " " + emoji2
+escreva(mensagem)

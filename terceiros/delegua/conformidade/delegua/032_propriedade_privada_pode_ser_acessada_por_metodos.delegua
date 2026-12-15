@@ -1,0 +1,11 @@
+classe ContaBancaria {
+    privado {
+        saldo: numero
+    }
+    construtor(inicial) { isto.saldo = inicial }
+    depositar(valor) { isto.saldo = isto.saldo + valor }
+    obterSaldo() { retorna isto.saldo }
+}
+var c = ContaBancaria(1000)
+c.depositar(500)
+escreva(c.obterSaldo())

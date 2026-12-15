@@ -624,7 +624,7 @@ O Gandr tem uma árvore sintática central; dialetos são front-ends que produze
 
 O modo de compatibilidade Delégua é estratégico: permite que turmas que já usam Delégua migrem trazendo o código.
 
-Estado da implementação (fase 3): VisuAlg, Portugol Studio e Delégua são traduzidos para a árvore do Gandr pela crate `gandr_dialetos`. `gandr programa.alg` roda direto, os erros (de tipos e de execução, também em `gandr verificar`, no servidor de linguagem e no depurador) apontam para a linha e o texto do arquivo original, com uma nota que mostra a linha traduzida quando ela difere, e `gandr traduzir programa.alg [--saida programa.gandr]` grava a tradução. O servidor de linguagem, o depurador e o corretor aceitam os três. Os programas de teste dos dialetos VisuAlg e Portugol Studio vêm da Delégua e ficam em `terceiros/delegua/`, com a licença MIT original.
+Estado da implementação (fase 3): VisuAlg, Portugol Studio e Delégua são traduzidos para a árvore do Gandr pela crate `gandr_dialetos`. `gandr programa.alg` roda direto, os erros (de tipos e de execução, também em `gandr verificar`, no servidor de linguagem e no depurador) apontam para a linha e o texto do arquivo original, com uma nota que mostra a linha traduzida quando ela difere, e `gandr traduzir programa.alg [--saida programa.gandr]` grava a tradução. O servidor de linguagem, o depurador e o corretor aceitam os três. Os programas de teste dos dialetos VisuAlg e Portugol Studio, e uma amostra dos testes do interpretador do núcleo da Delégua (70 que passam e 44 pendentes, um por recurso ainda não traduzido), vêm da Delégua e ficam em `terceiros/delegua/`, com a licença MIT original e um `NOTICE`.
 
 ## 15. Gramática formal (núcleo, EBNF)
 

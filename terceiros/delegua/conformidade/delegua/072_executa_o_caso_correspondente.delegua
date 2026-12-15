@@ -1,0 +1,6 @@
+var x = 2
+escolha (x) {
+    caso 1: { escreva("um") }
+    caso 2: { escreva("dois") }
+    caso 3: { escreva("três") }
+}

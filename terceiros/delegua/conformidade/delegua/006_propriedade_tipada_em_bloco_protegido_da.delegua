@@ -1,0 +1,16 @@
+classe Animal {
+    protegido {
+        energia: numero
+    }
+}
+classe Cachorro herda Animal {
+    comer() {
+        isto.energia += 10
+    }
+    mostrarEnergia() {
+        escreva("Au Au ${isto.energia}")
+    }
+}
+var c = Cachorro()
+c.comer()
+c.mostrarEnergia()

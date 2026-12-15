@@ -1,0 +1,8 @@
+classe Cofre {
+    privado {
+        segredo: texto
+    }
+    construtor() { isto.segredo = "abc" }
+}
+var co = Cofre()
+co.segredo = "hack"

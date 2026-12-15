@@ -1,0 +1,6 @@
+var i = 0
+enquanto (verdadeiro) {
+    se (i >= 3) { sustar }
+    i++
+}
+escreva(i)

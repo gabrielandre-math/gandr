@@ -1,0 +1,34 @@
+Material de terceiros: Delégua
+
+Os programas e as saídas esperadas desta pasta foram copiados dos testes de
+três repositórios da Design Líquido, todos sob a licença MIT:
+
+conformidade/delegua
+  Origem: https://github.com/DesignLiquido/delegua
+  Commit: 585649989048fdfdfedebaaa6ae35b8bd5d7fc0c
+  Arquivo: testes/interpretador/interpretador.test.ts
+  Copyright (c) 2022-2025 Design Líquido
+  Licença: LICENSE
+
+conformidade/visualg
+  Origem: https://github.com/DesignLiquido/visualg
+  Commit: 20a731a5ebc9b597d61fb91aba79091210e2f0d2
+  Arquivos: testes/*.test.ts
+  Copyright (c) 2024 Design Liquido
+  Licença: LICENSE-visualg
+
+conformidade/portugol-studio
+  Origem: https://github.com/DesignLiquido/portugol-studio
+  Commit: f94a91982dc288a3b5f785c8111b896530a22cc2
+  Arquivos: testes/*.test.ts
+  Copyright (c) 2024 Design Liquido
+  Licença: LICENSE-portugol-studio
+
+Cada programa é o texto do vetor `codigo` de um teste original, uma linha por
+elemento. As saídas (.saida) são as que o teste original espera, salvo onde o
+LEIA-ME.md desta pasta diz o contrário. Os nomes dos arquivos vêm do nome do
+teste, sem acentos. Nenhum código Rust do Gandr foi copiado ou derivado da
+Delégua.
+
+Os avisos de copyright e as licenças acima precisam acompanhar qualquer cópia
+ou parte substancial deste material.

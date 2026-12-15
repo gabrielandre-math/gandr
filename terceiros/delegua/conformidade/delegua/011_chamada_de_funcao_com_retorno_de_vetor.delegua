@@ -1,0 +1,4 @@
+funcao executar() {
+   retorna [1, 2, '3']
+}
+escreva(executar())

@@ -1,0 +1,4 @@
+var saudacao = "Olá"
+var emoji = "👋"
+var mensagem = saudacao + " " + emoji
+escreva(mensagem)

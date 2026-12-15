@@ -1,0 +1,4 @@
+funcao executar(valor1, valor2): vazio {
+    var resultado = valor1 + valor2
+}
+escreva(executar(1, 2))

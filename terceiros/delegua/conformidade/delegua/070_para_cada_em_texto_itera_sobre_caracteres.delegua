@@ -1,0 +1,5 @@
+var chars = []
+para cada c em "abc" {
+    chars.adicionar(c)
+}
+escreva(chars)

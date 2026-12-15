@@ -1,0 +1,5 @@
+função saudar(nome = "mundo") {
+    escreva("Olá, " + nome + "!")
+}
+saudar()
+saudar("Delegua")

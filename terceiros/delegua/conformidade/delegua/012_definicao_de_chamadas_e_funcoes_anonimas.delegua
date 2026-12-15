@@ -1,0 +1,3 @@
+escreva((função (...argumentos) {
+   retorna argumentos
+})(1, 2, 3))

@@ -1,0 +1,2 @@
+var n = aleatório()
+escreva(n >= 0)

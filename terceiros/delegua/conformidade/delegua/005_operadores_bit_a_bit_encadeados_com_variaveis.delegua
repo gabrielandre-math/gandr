@@ -1,0 +1,6 @@
+funcao teste(a, b, c) {
+    var cin = c[0]
+    var x = a ^ b
+    retorne x & cin
+}
+escreva(teste(10, 2, [0]))
