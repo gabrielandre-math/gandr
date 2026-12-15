@@ -1,0 +1,41 @@
+#nível estruturas
+// Estruturas do módulo estruturas (escritas em Gandr): pilha, fila, heap,
+// árvore AVL e tabela hash com dezenas de milhares de operações.
+importar { Pilha, Fila, Heap, ÁrvoreAVL, TabelaHash } de estruturas
+
+var p = novo Pilha<inteiro>()
+var f = novo Fila<inteiro>()
+para i de 1 até 20000 {
+    p.empilhar(i)
+    f.enfileirar(i)
+}
+var s = 0
+enquanto não p.vazio() { s = s + p.desempilhar() - f.desenfileirar() }
+
+var h = novo Heap<inteiro>()
+var x = 7
+para i de 1 até 10000 {
+    x = (x * 31 + 11) % 100003
+    h.inserir(x)
+}
+var anterior = -1
+var emOrdem = verdadeiro
+enquanto não h.vazio() {
+    var t = h.removerTopo()
+    se t < anterior { emOrdem = falso }
+    anterior = t
+}
+
+var avl = novo ÁrvoreAVL<inteiro>()
+para i de 1 até 5000 { avl.inserir((i * 7919) % 10007) }
+var achados = 0
+para i de 1 até 10000 {
+    se avl.contém(i) { achados += 1 }
+}
+
+var th = novo TabelaHash<texto, inteiro>()
+para i de 1 até 5000 { th.inserir("k${i}", i) }
+var somaTh = 0
+para i de 1 até 5000 { somaTh = somaTh + th.obter("k${i}") }
+
+escreva(s, emOrdem, avl.altura(), achados, somaTh)
