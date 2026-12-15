@@ -1,0 +1,67 @@
+erro[E2066]: `@complexidade` espera a notação O entre aspas
+ --> decoradores_ensino_erros.gandr:1:1
+  |
+1 | @complexidade("n log n")
+  | ^^^^^^^^^^^^^^^^^^^^^^^^ argumento inválido
+  |
+  = explicação: a complexidade é escrita como texto, com `O(`, `Θ(` ou `Ω(` e os parênteses fechados
+  = sugestão: escreva, por exemplo, `@complexidade("O(n log n)")`
+  = saiba mais: gandr explicar E2066
+
+erro[E2066]: `@complexidade` espera a notação O entre aspas
+ --> decoradores_ensino_erros.gandr:6:1
+  |
+6 | @complexidade(3)
+  | ^^^^^^^^^^^^^^^^ argumento inválido
+  |
+  = explicação: a complexidade é escrita como texto, com `O(`, `Θ(` ou `Ω(` e os parênteses fechados
+  = sugestão: escreva, por exemplo, `@complexidade("O(n log n)")`
+  = saiba mais: gandr explicar E2066
+
+erro[E2066]: `@complexidade` espera a notação O entre aspas
+  --> decoradores_ensino_erros.gandr:11:1
+   |
+11 | @complexidade("O()")
+   | ^^^^^^^^^^^^^^^^^^^^ argumento inválido
+   |
+   = explicação: a complexidade é escrita como texto, com `O(`, `Θ(` ou `Ω(` e os parênteses fechados
+   = sugestão: escreva, por exemplo, `@complexidade("O(n log n)")`
+   = saiba mais: gandr explicar E2066
+
+erro[E2066]: `@limiteTempo` espera um tempo positivo
+  --> decoradores_ensino_erros.gandr:17:1
+   |
+17 | @limiteTempo("duas horas")
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ argumento inválido
+   |
+   = explicação: o limite é um texto com a unidade (`"2s"`, `"500ms"`) ou um número de segundos
+   = sugestão: escreva, por exemplo, `@limiteTempo("2s")`
+   = saiba mais: gandr explicar E2066
+
+erro[E2066]: `@limiteTempo` espera um tempo positivo
+  --> decoradores_ensino_erros.gandr:23:1
+   |
+23 | @limiteTempo(0)
+   | ^^^^^^^^^^^^^^^ argumento inválido
+   |
+   = explicação: o limite é um texto com a unidade (`"2s"`, `"500ms"`) ou um número de segundos
+   = sugestão: escreva, por exemplo, `@limiteTempo("2s")`
+   = saiba mais: gandr explicar E2066
+
+erro[E2066]: `@pura` não recebe argumentos
+  --> decoradores_ensino_erros.gandr:28:1
+   |
+28 | @pura(verdadeiro)
+   | ^^^^^^^^^^^^^^^^^ aqui
+   |
+   = sugestão: escreva só `@pura` antes da função
+   = saiba mais: gandr explicar E2066
+
+erro[E2040]: `@pura` não se aplica a classes
+  --> decoradores_ensino_erros.gandr:33:1
+   |
+33 | @pura
+   | ^^^^^ aqui
+   |
+   = saiba mais: gandr explicar E2040
+

@@ -227,6 +227,9 @@ catalogo! {
     "E2065", "efeito numa função @pura",
     "A função (ou método) está marcada com `@pura`, que promete calcular o resultado só a partir dos parâmetros. Dentro dela não vale mudar uma variável de fora, alterar o conteúdo de um vetor, dicionário ou objeto recebido (`v[0] = 1`, `v.adicionar(x)`, `isto.campo = x`), escrever, ler, mexer com arquivos nem depender do relógio ou de sorteio. Também não vale chamar outra função que faça uma dessas coisas. Variáveis criadas dentro da própria função podem mudar à vontade.\n\nErrado:\n    var total = 0\n    @pura\n    função somar(v: inteiro[]): inteiro {\n        para cada x em v { total += x }\n        retorna total\n    }\n\nCerto:\n    @pura\n    função somar(v: inteiro[]): inteiro {\n        var total = 0\n        para cada x em v { total += x }\n        retorna total\n    }";
 
+    "E2066", "argumento inválido em decorador de ensino",
+    "Os decoradores de ensino têm argumentos fixos. `@pura` não recebe nenhum. `@complexidade` recebe a notação O entre aspas, com os parênteses fechados: `@complexidade(\"O(n log n)\")` (valem também `Θ(...)` e `Ω(...)`); ela aparece na `ajuda` da função. `@limiteTempo` recebe um tempo positivo, como texto com a unidade (`\"2s\"`, `\"1,5s\"`, `\"500ms\"`) ou como número de segundos (`2`, `0.5`); no `gandr testar`, o teste que passar do limite falha.\n\nErrado:\n    @complexidade(n)\n    @limiteTempo(\"duas horas\")\n\nCerto:\n    @complexidade(\"O(n)\")\n    @limiteTempo(\"2s\")";
+
     "E2101", "nome não definido",
     "O nome não foi declarado antes de ser usado, ou foi declarado num bloco que já fechou. Confira a grafia: o Gandr diferencia `media` de `média` e sugere o nome mais parecido.";
 
@@ -305,6 +308,9 @@ catalogo! {
     "E3061", "objeto sem o membro pedido",
     "Durante a execução, o objeto não tinha o campo ou método usado. Isso acontece quando o valor é de outro tipo do que o esperado (por exemplo, `qualquer`).";
 
+    "E3070", "teste passou do limite de tempo",
+    "A função de teste está marcada com `@limiteTempo` e o corpo dela levou mais do que o limite para terminar. O teste falha mesmo que as afirmações tenham passado: o limite serve para cobrar uma solução eficiente (por exemplo, ordenar 100.000 números em menos de um segundo). Os ganchos `antesDeCada` e `depoisDeCada` não entram na conta.\n\nConfira se o algoritmo tem a complexidade esperada (um laço dentro de outro sobre os mesmos dados costuma ser O(n²)) ou, se o limite estava apertado demais, aumente-o: `@limiteTempo(\"2s\")`.";
+
     "E3099", "erro interno do Gandr",
     "Isto é um defeito do Gandr, não do seu programa. Por favor, relate em github.com/gabrielandre-math/gandr com o código que causou o erro.";
 
@@ -334,6 +340,9 @@ catalogo! {
 
     "W0111", "`substituir` sem nada a substituir",
     "`substituir` na frente de uma declaração diz que ela redefine de propósito uma função global da biblioteca. Não há função da biblioteca com esse nome, então o `substituir` não faz nada e pode ser tirado.";
+
+    "W0112", "limite de tempo fora de teste",
+    "`@limiteTempo` só é aplicado pelo `gandr testar`, nas funções marcadas com `@teste`. Numa função comum ele não muda nada: a função roda sem limite. Marque a função com `@teste` ou tire o decorador.\n\nCerto:\n    @teste\n    @limiteTempo(\"1s\")\n    função ordena_rapido() {\n        afirmar.igual(ordenado([3, 1, 2]), [1, 2, 3])\n    }";
 
     "W0150", "divisão da Delégua",
     "Na Delégua, `/` divide e dá um número que pode não ter casas decimais (10 / 2 escreve 5). No Gandr, `/` sempre dá um real (10 / 2 é 5.0), e `\\` é a divisão inteira.\n\nDelégua:\n    escreva(10 / 2)\n\nGandr:\n    escreva(10 \\ 2)";

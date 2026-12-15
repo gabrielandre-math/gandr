@@ -40,6 +40,8 @@ struct TesteDecl {
     modo: Modo,
     /// O teste já nasce falho (um erro ao montar o grupo).
     falha: Option<String>,
+    /// `@limiteTempo`: o corpo do teste precisa terminar dentro dele.
+    limite: Option<Duration>,
 }
 
 struct GrupoDecl {
@@ -181,6 +183,11 @@ pub fn nova_execucao() {
 
 /// Registra um teste na raiz (usado para as funções marcadas com `@teste`).
 pub fn registrar(nome: &str, corpo: Valor) {
+    registrar_com_limite(nome, corpo, None);
+}
+
+/// Como `registrar`, com o limite de tempo de `@limiteTempo`.
+pub fn registrar_com_limite(nome: &str, corpo: Valor, limite: Option<Duration>) {
     com_estado(|e| {
         if let Some(g) = e.pilha.first_mut() {
             g.itens.push(ItemDecl::Teste(TesteDecl {
@@ -189,6 +196,7 @@ pub fn registrar(nome: &str, corpo: Valor) {
                 args: Vec::new(),
                 modo: Modo::Normal,
                 falha: None,
+                limite,
             }));
         }
     });
@@ -404,7 +412,7 @@ fn milhares(n: u64) -> String {
 
 fn mensagem_do_erro(e: &ErroExec) -> String {
     match e.codigo {
-        "E3040" => e.mensagem.clone(),
+        "E3040" | "E3070" => e.mensagem.clone(),
         "E3021" => match com_estado(|e| e.cfg.passos_por_teste) {
             Some(n) => format!(
                 "o teste passou do limite de {} passos e foi interrompido (laço infinito?)",
@@ -607,8 +615,12 @@ fn rodar_teste(vm: &mut Vm, t: &TesteDecl, ctx: &Execucao) -> ResultadoTeste {
         }
     }
     if erro.is_none() {
+        let inicio_corpo = Instant::now();
         if let Err(e) = vm.chamar(&t.corpo, &t.args) {
             erro = Some(e);
+        }
+        if erro.is_none() {
+            erro = passou_do_limite(t.limite, inicio_corpo.elapsed());
         }
     }
     preparar_limite(vm);
@@ -651,6 +663,31 @@ fn rodar_teste(vm: &mut Vm, t: &TesteDecl, ctx: &Execucao) -> ResultadoTeste {
             saida,
         },
     }
+}
+
+/// `@limiteTempo`: o corpo levou mais do que o limite?
+fn passou_do_limite(limite: Option<Duration>, tempo: Duration) -> Option<ErroExec> {
+    let limite = limite?;
+    if tempo <= limite {
+        return None;
+    }
+    let mut e = ErroExec::new_tipo(format!(
+        "o teste levou {}, mais que o limite de {}",
+        segundos(tempo),
+        segundos(limite)
+    ));
+    e.codigo = "E3070";
+    Some(e)
+}
+
+/// Duração para a mensagem: `75 ms` abaixo de um segundo, `2,5 s` acima.
+fn segundos(d: Duration) -> String {
+    if d < Duration::from_secs(1) {
+        return format!("{} ms", d.as_millis().max(1));
+    }
+    let s = format!("{:.2}", d.as_secs_f64());
+    let s = s.trim_end_matches('0').trim_end_matches('.');
+    format!("{} s", s.replace('.', ","))
 }
 
 // ----- declarações ----------------------------------------------------------------
@@ -716,6 +753,7 @@ fn teste_simples(vm: &mut Vm, a: &[Valor], modo: Modo) -> Resultado<Valor> {
             args: Vec::new(),
             modo,
             falha: None,
+            limite: None,
         },
     )
 }
@@ -748,6 +786,7 @@ fn teste_parametrizado(vm: &mut Vm, a: &[Valor]) -> Resultado<Valor> {
                 args,
                 modo: Modo::Normal,
                 falha: None,
+                limite: None,
             },
         )?;
     }
@@ -771,6 +810,7 @@ fn grupo(vm: &mut Vm, a: &[Valor]) -> Resultado<Valor> {
             args: Vec::new(),
             modo: Modo::Normal,
             falha: Some(mensagem_do_erro(&e)),
+            limite: None,
         }));
     }
     let raiz = com_estado(|e| {

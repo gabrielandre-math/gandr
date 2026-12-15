@@ -13,6 +13,7 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 mod controle;
+mod ensino;
 mod modulos;
 mod padroes;
 mod poo;
@@ -103,6 +104,9 @@ pub struct Contexto {
     pub extensoes: Vec<InfoExtensao>,
     /// Chave do módulo sendo verificado.
     pub modulo_atual: String,
+    /// Anotações de `@pura`, `@complexidade` e `@limiteTempo` para a `ajuda`:
+    /// (global da função, "") ou (global da classe, nome do método).
+    pub anotacoes: HashMap<(u32, String), Vec<String>>,
 }
 
 #[derive(Debug, Default)]
@@ -188,6 +192,7 @@ impl Contexto {
             genericos: Vec::new(),
             extensoes: Vec::new(),
             modulo_atual: String::new(),
+            anotacoes: HashMap::new(),
         };
         ctx.registrar_erros();
         for n in NATIVAS {

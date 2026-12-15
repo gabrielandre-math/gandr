@@ -363,6 +363,8 @@ Sintaxe igual à da Delégua, `@nome.pontuado(chave = valor)`, aplicável a clas
 
 `refletir(valor)` devolve um registro `Reflexão` com `nome`, `tipo` (`classe`, `registro`, `enumeração`...), `pai`, `campos`, `métodos`, `decoradores` e `decoradoresDe` (decoradores de cada método). `@memorizar` vale para funções (o resultado de um método pode depender do estado do objeto) e `@obsoleto` para funções e métodos; decoradores com outros nomes são aceitos como anotações, e um nome parecido com um decorador do Gandr (`@memoriza`) dá erro com sugestão.
 
+Estado dos decoradores de ensino: `@pura` é conferido pelo verificador (E2065, ver seção 6). `@complexidade("O(n log n)")` aceita a notação O, Θ ou Ω entre aspas e aparece na `ajuda` da função ou da classe; não há medição automática (para medir, use `complexidade(f)` e `contar operações`). `@limiteTempo` recebe um texto com unidade (`"2s"`, `"1,5s"`, `"500ms"`) ou um número de segundos, já que `2s` sem aspas não é um literal do Gandr; no `gandr testar` (e no corretor), o teste cujo corpo passar do limite falha com E3070, sem contar os ganchos `antesDeCada` e `depoisDeCada`. Fora de uma função `@teste` ele dá o aviso W0112. Argumentos inválidos nos três dão E2066, e nenhum deles se aplica a classes (E2040).
+
 ### 7.5 Estado da implementação (fase 2)
 Tudo o que está nesta seção roda na versão atual e está coberto pela suíte de conformidade (`conformidade/11_classes` a `conformidade/22_pilares`), com a saída ou as mensagens de erro exatas. Diferenças em relação ao texto acima:
 

@@ -1693,6 +1693,9 @@ impl<'c> Verificador<'c> {
                             );
                     self.erro(dd);
                 }
+                "pura" | "complexidade" | "limiteTempo" => {
+                    self.decorador_de_ensino(d, Some((idx, nome.clone())), &mb.decoradores);
+                }
                 outro => self.decorador_desconhecido(outro, d.span),
             }
         }
@@ -1946,7 +1949,7 @@ impl<'c> Verificador<'c> {
 
     fn decorador_de_classe(&mut self, d: &Decorador) {
         match d.nome.as_str() {
-            "sobrescreve" | "memorizar" | "obsoleto" => {
+            "sobrescreve" | "memorizar" | "obsoleto" | "pura" | "complexidade" | "limiteTempo" => {
                 let dd =
                     Diagnostico::erro("E2040", format!("`@{}` não se aplica a classes", d.nome))
                         .em(d.span, "aqui");
@@ -1973,6 +1976,11 @@ impl<'c> Verificador<'c> {
                     let dd = Diagnostico::erro("E2040", "`@sobrescreve` é para métodos de classe")
                         .em(d.span, "aqui");
                     self.erro(dd);
+                }
+                "pura" | "complexidade" | "limiteTempo" => {
+                    let g = f.nome.as_ref().and_then(|n| self.a.globais_decl.get(&n.id));
+                    let dono = g.map(|g| (*g, String::new()));
+                    self.decorador_de_ensino(d, dono, &f.decoradores);
                 }
                 outro => self.decorador_desconhecido(outro, d.span),
             }
