@@ -71,8 +71,14 @@ pub fn traduzir_arquivo(
         .parent()
         .map(Path::to_path_buf)
         .unwrap_or_default();
+    // os arquivos de um pacote podem estar fora da pasta do programa (no
+    // cache ou em outra pasta): na tradução eles ficam em `pacotes/<nome>/`
     let relativo = |chave: &str| -> String {
         let p = Path::new(chave);
+        if let Some(no_pacote) = projeto.pacotes.nome_no_pacote(p) {
+            let r = Path::new("pacotes").join(no_pacote).with_extension("");
+            return r.to_string_lossy().replace('\\', "/");
+        }
         let r = p.strip_prefix(&raiz).unwrap_or(p).with_extension("");
         r.to_string_lossy().replace('\\', "/")
     };

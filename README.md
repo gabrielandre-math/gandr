@@ -14,7 +14,7 @@
   <a href="https://github.com/gabrielandre-math/gandr/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/gabrielandre-math/gandr/ci.yml?branch=main&label=CI" alt="CI"></a>
   <img src="https://img.shields.io/badge/vers%C3%A3o-0.2.0-1f5a43" alt="versão 0.2.0">
   <img src="https://img.shields.io/badge/fase-2%20de%206%20conclu%C3%ADda-1f5a43" alt="fase 2 de 6 concluída">
-  <img src="https://img.shields.io/badge/conformidade-517%20programas-1f5a43" alt="517 programas de conformidade">
+  <img src="https://img.shields.io/badge/conformidade-626%20programas-1f5a43" alt="626 programas de conformidade">
   <img src="https://img.shields.io/badge/Rust-est%C3%A1vel-1f5a43?logo=rust&logoColor=white" alt="Rust estável">
   <img src="https://img.shields.io/badge/licen%C3%A7a-a%20definir-lightgrey" alt="licença a definir">
 </p>
@@ -58,7 +58,7 @@ Para isso, três ideias guiam o projeto:
 
 O que já funciona na versão atual:
 
-- **Mensagens de erro com código, trecho, explicação e sugestão.** Cada erro tem um código fixo (`E2001`, `E3007`...) e `gandr explicar E2001` mostra a explicação longa, com exemplo do erro e da correção. São 156 códigos catalogados, entre erros, avisos e dicas.
+- **Mensagens de erro com código, trecho, explicação e sugestão.** Cada erro tem um código fixo (`E2001`, `E3007`...) e `gandr explicar E2001` mostra a explicação longa, com exemplo do erro e da correção. São 175 códigos catalogados, entre erros, avisos e dicas.
 - **Níveis por disciplina.** Um arquivo com `#nível algoritmos1` recusa recursão, dicionários e funções anônimas, e diz em que disciplina cada um deles entra.
 - **Tipos com inferência local.** O aluno pode omitir os tipos no começo (`var x = 3`), e o compilador ainda encontra `"Idade: " + idade` antes de rodar. Há apelidos de tipo (`tipo Matriz = real[][]`), o tipo `nunca` para funções que não voltam e o literal de regex `r/[0-9]+/i`.
 - **Todos os erros de uma vez.** O parser se recupera de erros de sintaxe, e o verificador mostra todos os problemas do programa numa só execução.
@@ -94,19 +94,23 @@ A pasta [`exemplos/poo`](exemplos/poo) tem projetos completos (biblioteca, banco
 Ensino e editores (fase 3):
 
 - **Memória visível e volta no tempo.** `gandr executar --passo-a-passo` mostra, a cada linha, a pilha com as variáveis, as globais e os objetos do montão com setas, e deixa voltar e avançar. `gandr rastrear` escreve a explicação de cada passo em texto ("linha 5: a variável `i` passou de 2 para 3"), ou o rastro inteiro em JSON para editores. Dentro do programa, `memória()` escreve o estado atual e `pausar()` é um ponto de parada.
-- **Desenhos das estruturas.** Uma classe marcada com `@visualizar(como: "lista")` (ou pilha, fila, deque, lista dupla, árvore, heap, tabela hash, grafo, união-busca, matriz) aparece desenhada: `desenhar(valor)` escreve caixas e setas em texto, `desenhar(valor, formato: "svg")` devolve o SVG, `destacar(v, "atual", nó)` e o método `destaques()` pintam elementos, e os desenhos entram em `memória()`, no passo a passo, no rastro JSON, no depurador e no painel Memória do editor web. Vetores, matrizes e dicionários também se desenham, e listas circulares não travam o desenho.
 - **Medição de complexidade.** `medir { ... }` devolve comparações, trocas, atribuições, acessos, chamadas, alocações, passos e tempo do bloco; `contar operações(n) para n em [100, 1000, 10000] { ... }` escreve a tabela, um gráfico em texto e a ordem de crescimento estimada; `complexidade(f)` devolve só a estimativa.
 - **Diagramas a partir do código.** `gandr diagrama classes`, `fluxo` e `chamadas` geram diagrama de classes, fluxograma e árvore de recursão em Mermaid, SVG e, conforme o diagrama, PlantUML ou texto.
 - **Testes embutidos.** O módulo `testes` traz `teste`, `grupo`, ganchos, testes parametrizados e afirmações com a diferença destacada ("na posição 2: esperava 5, veio 3"). `gandr testar` roda os arquivos `*.teste.gandr`, mede a cobertura de linhas, funções e ramos (LCOV) e gera TAP, JUnit e JSON.
 - **Corretor automático.** O professor descreve o exercício num `exercicio.toml` (enunciado, nível, código inicial, testes públicos e ocultos, pesos, funções proibidas) e `gandr corrigir exercicio.toml respostas/` corrige a turma inteira numa caixa de areia, com limite de tempo e de memória por teste e sem acesso a arquivos ou rede: nota de 0 a 10, `notas.csv`, um relatório por aluno e saída JUnit ou TAP. O exercício pode ter rubrica com critérios e pesos e rodar em modo prova (nível travado, módulos permitidos, registro com horário e SHA-256 de cada entrega), e `--similaridade` lista os pares de respostas parecidas pela árvore sintática para revisão humana. As 40 respostas de demonstração em [`exemplos/exercicios/soma`](exemplos/exercicios/soma) são corrigidas em poucos milissegundos.
-- **Pacotes.** O `pacote.toml` declara as dependências (versões semânticas, pastas ou repositórios Git), `gandr pacote instalar` resolve as versões com retrocesso e grava a `pacote.trava` com a soma SHA-256 de cada pacote, e o programa usa `importar { x } de "pacote"`. O registro é uma pasta ou um repositório Git de índice; publicar num registro remoto só prepara os arquivos do pedido de junção. Veja [`docs/pacotes.md`](docs/pacotes.md).
 - **Editor no navegador.** O Gandr inteiro compila para WebAssembly e roda num site estático, sem servidor: editor com realce e erros enquanto se digita, execução num Web Worker (o botão Parar resolve o laço infinito), painel de memória com linha do tempo, diagramas (classes, fluxograma e árvore de chamadas), exercícios com testes públicos e entrega da resposta num arquivo pronto para o corretor. Projetos com vários arquivos em abas (guardados no navegador, exportáveis como `.zip` ou `.json`), compartilhamento por link com o código comprimido na URL, exemplos por nível, aba Testes para os `*.teste.gandr`, terminal interativo, `leia` que pergunta na própria saída e preferências guardadas. Veja [`web/LEIA-ME.md`](web/LEIA-ME.md).
 - **Servidor de linguagem e depurador.** `gandr lsp` e `gandr dap` atendem VS Code, Neovim, Helix, Zed e outros editores: diagnósticos, informações ao passar o mouse, ir para a definição, renomear, autocompletar, formatação, pontos de parada com condição, pilha e variáveis. A extensão do VS Code fica em [`editores/vscode`](editores/vscode), com a gramática tree-sitter em [`editores/tree-sitter-gandr`](editores/tree-sitter-gandr).
 - **Máquina que não cai.** Estruturas com ciclo não derrubam `escreva`, `==`, `clonar` nem o visualizador; um coletor de ciclos sobre a contagem de referências libera objetos que apontam uns para os outros (`coletarCiclos()` força uma coleta); limites de memória e de tempo param o programa com erro codificado, recursão funda nunca estoura a pilha do Rust e um defeito interno aparece como E3099, em português.
 - **Formatador.** `gandr formatar` deixa o código no estilo único da linguagem (`--verificar` para o CI).
 - **Ajuda e dicas.** `ajuda("vetor.ordenar")` ou `gandr ajuda texto.dividir` explicam palavras-chave, tipos, funções, métodos, módulos e as classes do próprio programa. Dicas pedagógicas (`D0002` a `D0011`) apontam troca sem variável auxiliar, laço que não muda a condição, recursão sem caso base e outros vícios comuns, sem impedir a execução; `#dicas desligar D0003` desliga uma delas.
 - **Dialetos.** Programas de VisuAlg (`.alg`), Portugol Studio (`.por`) e Delégua (`.delegua`) rodam direto com `gandr programa.alg` e herdam as mensagens, o depurador, o visualizador e o corretor; `gandr traduzir` converte o arquivo para Gandr.
-- **Tradução para Python e JavaScript.** `gandr traduzir programa.gandr --para python` (ou `javascript`) gera código equivalente, com um módulo de apoio que tem a biblioteca do Gandr com os mesmos nomes; 301 dos 302 programas de conformidade traduzidos dão a mesma saída nas duas linguagens. O editor web mostra a tradução no botão Ver em Python/JS.
+
+Estruturas de Dados, pacotes e tradução (fase 4):
+
+- **Módulos `estruturas` e `algoritmos`.** A partir de `#nível estruturas`, `importar { Pilha, Fila } de estruturas` traz pilhas, filas, listas ligadas, heaps, árvores (de busca, AVL, rubro-negra, B), trie, tabelas hash, grafos e união-busca, e `importar tudo como alg de algoritmos` traz ordenações, buscas, BFS, DFS, caminhos mínimos, árvores geradoras, programação dinâmica e backtracking. Os dois são escritos em Gandr legível (`gandr fonte estruturas.Pilha`), com `@complexidade` em cada operação; `medir` conta o trabalho deles como o do código do aluno, e `alg.mostrarPassos(verdadeiro)` desenha cada passo. O curso em [`exemplos/estruturas`](exemplos/estruturas) tem doze aulas.
+- **Desenhos das estruturas.** Uma classe marcada com `@visualizar(como: "lista")` (ou pilha, fila, deque, lista dupla, árvore, heap, tabela hash, grafo, união-busca, matriz) aparece desenhada: `desenhar(valor)` escreve caixas e setas em texto, `desenhar(valor, formato: "svg")` devolve o SVG, `destacar(v, "atual", nó)` e o método `destaques()` pintam elementos, e os desenhos entram em `memória()`, no passo a passo, no rastro JSON, no depurador e no painel Memória do editor web. Vetores, matrizes e dicionários também se desenham, e listas circulares não travam o desenho.
+- **Pacotes.** O `pacote.toml` declara as dependências (versões semânticas, pastas ou repositórios Git), `gandr pacote instalar` resolve as versões com retrocesso e grava a `pacote.trava` com a soma SHA-256 de cada pacote, e o programa usa `importar { x } de "pacote"`. O registro é uma pasta ou um repositório Git de índice; publicar num registro remoto só prepara os arquivos do pedido de junção. Veja [`docs/pacotes.md`](docs/pacotes.md).
+- **Tradução para Python e JavaScript.** `gandr traduzir programa.gandr --para python` (ou `javascript`) gera código equivalente, com um módulo de apoio que tem a biblioteca do Gandr com os mesmos nomes; 302 dos 303 programas de conformidade traduzidos dão a mesma saída nas duas linguagens. O editor web mostra a tradução no botão Ver em Python/JS.
 
 ## Exemplos
 
@@ -263,7 +267,7 @@ erro[E2050]: recursão não faz parte de Algoritmos 1
 | `algoritmos1` | variáveis, tipos básicos, operadores, `se`, `escolha`, laços, `escreva` e `leia`, vetores, funções simples; tipos podem ser omitidos | pronto |
 | `algoritmos2` | matrizes, dicionários, tuplas, recursão, funções anônimas e de ordem superior, texto avançado | pronto |
 | `poo` | classes, herança, interfaces, mesclas, extensões, genéricos, operadores, exceções, registros, enumerações, decoradores, reflexão; tipos obrigatórios nos parâmetros | pronto |
-| `estruturas` | módulos `estruturas` e `algoritmos` (escritos em Gandr, legíveis com `gandr fonte`), visualização | módulos prontos; desenhos na fase 4 |
+| `estruturas` | módulos `estruturas` e `algoritmos` (escritos em Gandr, legíveis com `gandr fonte`), visualização | pronto, com desenhos |
 | `completo` | tudo, sem restrições | aceito |
 
 Sem a diretiva, o arquivo não tem restrição de nível.
@@ -350,14 +354,16 @@ Os códigos de saída seguem a convenção usual: `0` para sucesso, `1` para err
 | 1. Algoritmos 1 e 2 | linguagem básica, tipos, funções, coleções, máquina virtual, CLI | concluída |
 | 2. POO e módulos | orientação a objetos completa (classes, herança, interfaces, mesclas, extensões, genéricos, operadores, iteradores, decoradores, reflexão), registros, enumerações, casamento de padrões, exceções, módulos e biblioteca padrão, nível `poo`, binários para Linux, macOS e Windows | concluída |
 | 3. Ensino e editores | visualizador de memória com volta no tempo, medição de complexidade, diagramas, testes embutidos, corretor automático, LSP, depurador, VS Code, editor web em WebAssembly, formatador, ajuda, dicas pedagógicas, dialetos VisuAlg, Portugol Studio e Delégua | implementada, em revisão; marca a versão 1.0 |
-| 4. Estruturas de Dados | módulos `estruturas` e `algoritmos` com desenhos, pacotes, tradução para Python e JavaScript | planejada |
+| 4. Estruturas de Dados | módulos `estruturas` e `algoritmos` escritos em Gandr, desenhos das estruturas (`@visualizar`, `desenhar`, `destacar`, `gandr desenhar`) ligados ao passo a passo dos algoritmos, módulos `rede`, `estatística`, `cripto`, `brasil`, `dados`, `imagens` e `gráfico`, pacotes com `pacote.toml` e trava, tradução para Python e JavaScript | implementada, em revisão |
 | 5. Alcance | compilação nativa, integração com Moodle e Canvas, mais editores, livro-texto e banco de exercícios | contínua |
 
 A fase 1 atingiu o critério de pronto do plano: os programas de conformidade passam, inclusive os que comparam as mensagens de erro, e o laço de 10^7 iterações roda em 0,53 s. A árvore sintática concreta, que tinha ficado pendente, já existe: guarda o texto inteiro, com espaços e comentários, e é dela que o formatador tira os comentários e o servidor de linguagem tira as dobras e a seleção por intervalo (`gandr cst programa.gandr` mostra a árvore).
 
 A fase 2 trouxe a orientação a objetos inteira, que antes estava dividida com a fase 4: genéricos, mesclas, extensões, sobrecarga de operadores e reflexão já fazem parte do nível `poo`. São 348 programas de conformidade, cada um com a saída ou as mensagens de erro exatas. Os binários prontos são gerados pelo fluxo de lançamento quando uma versão recebe uma etiqueta `v*`.
 
-A fase 3 traz as ferramentas de ensino e os editores. Hoje a suíte tem 517 programas de conformidade, e `cargo test --workspace` roda 373 testes em Rust (a suíte de conformidade inteira conta como um deles). O critério de pronto do plano é um professor criar um exercício, distribuí-lo pelo editor web e corrigir 40 respostas com um comando: o exemplo em [`exemplos/exercicios/soma`](exemplos/exercicios/soma) faz exatamente isso, e o guia [`docs/testes-e-corretor.md`](docs/testes-e-corretor.md) mostra o caminho.
+A fase 3 trouxe as ferramentas de ensino e os editores; ao fim dela a suíte tinha 517 programas de conformidade e 373 testes em Rust. O critério de pronto do plano é um professor criar um exercício, distribuí-lo pelo editor web e corrigir 40 respostas com um comando: o exemplo em [`exemplos/exercicios/soma`](exemplos/exercicios/soma) faz exatamente isso, e o guia [`docs/testes-e-corretor.md`](docs/testes-e-corretor.md) mostra o caminho.
+
+A fase 4 trouxe a disciplina de Estruturas de Dados: os módulos `estruturas` e `algoritmos`, escritos em Gandr e com um curso de doze aulas em [`exemplos/estruturas`](exemplos/estruturas); os desenhos das estruturas, que aparecem no terminal, no passo a passo e no editor web, e o passo a passo dos algoritmos (`algoritmos.mostrarPassos(verdadeiro)`) desenha cada troca ou visita; os módulos `rede`, `estatística`, `cripto`, `brasil`, `dados`, `imagens` e `gráfico`, cujas figuras saem no editor web pelo mesmo caminho dos desenhos; os pacotes; e a tradução para Python e JavaScript. Hoje a suíte tem 626 programas de conformidade, `cargo test --workspace` roda 476 testes em Rust (a suíte de conformidade inteira conta como um deles), o editor web passa nas suas 453 verificações e roda 600 programas de conformidade pelo `.wasm`, e o catálogo tem 175 códigos.
 
 Onde a implementação ainda difere da especificação:
 
@@ -379,7 +385,7 @@ Onde a implementação ainda difere da especificação:
 - [Tradução para Python e JavaScript](docs/traducao.md): o que é traduzido, diferenças de comportamento e exemplos lado a lado.
 - [Editor web](web/LEIA-ME.md): como montar o site, servir localmente e distribuir um exercício.
 - [Editores](editores/LEIA-ME.md): extensão do VS Code, servidor de linguagem, depurador e configuração para Neovim, Helix e Zed.
-- [Conformidade](conformidade): 517 programas com a saída e as mensagens esperadas, que funcionam como referência do comportamento da linguagem.
+- [Conformidade](conformidade): 626 programas com a saída e as mensagens esperadas, que funcionam como referência do comportamento da linguagem.
 - `gandr explicar --todos`: o catálogo de erros, direto no terminal.
 
 ### Como o projeto é organizado
