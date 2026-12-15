@@ -64,6 +64,10 @@ Uso:
   gandr ajuda <nome> [arquivo]       explica uma palavra-chave, tipo, função, método
                                      (texto.dividir), módulo ou classe do arquivo
   gandr repl                         modo interativo (também: gandr sem argumentos)
+  gandr lsp                          servidor de linguagem (LSP) para editores, pela
+                                     entrada e saída padrão
+  gandr dap                          depurador (DAP) para editores, pela entrada e
+                                     saída padrão
   gandr --versão                     mostra a versão
 ";
 
@@ -423,6 +427,8 @@ fn main() -> ExitCode {
         Some("testar") => comandos::cmd_testar(&args[1..]),
         Some("exercicio") | Some("exercício") => comandos::cmd_exercicio(&args[1..]),
         Some("corrigir") => comandos::cmd_corrigir(&args[1..]),
+        Some("lsp") => comandos::lsp::cmd_lsp(&args[1..]),
+        Some("dap") => comandos::dap::cmd_dap(&args[1..]),
         Some("--versão") | Some("--versao") | Some("-V") => {
             println!("gandr {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
