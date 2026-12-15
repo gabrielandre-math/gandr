@@ -12,7 +12,8 @@ CONTEÚDO                                                      *gandr-conteudo*
 ==============================================================================
 1. INSTALAÇÃO                                               *gandr-instalacao*
 
-O plugin precisa do executável `gandr` no PATH (ou da opção `executavel`).
+O plugin precisa do Neovim 0.10 ou mais novo e do executável `gandr` no PATH
+(ou da opção `executavel`).
 Ele fica na pasta `editores/neovim` do repositório do Gandr. Com o lazy.nvim,
 a partir de um clone local:
 >lua
