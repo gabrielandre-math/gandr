@@ -7,16 +7,31 @@ arquivos estáticos serve.
 
 O que o editor faz:
 
+- projetos com vários arquivos em abas: criar, renomear e apagar arquivos,
+  `importar { x } de "outro"` entre eles, vários projetos guardados no
+  navegador, exportar e importar o projeto como `.zip` ou `.json`;
+- compartilha o arquivo aberto ou o projeto inteiro por um link com o código
+  comprimido dentro da URL;
+- terminal interativo (REPL) na aba Terminal, como `gandr repl`;
+- aba Testes: roda os arquivos `*.teste.gandr` do projeto com o módulo
+  `testes` e mostra o que passou e o que falhou, com link para a linha;
+- exemplos separados por nível (Algoritmos 1, Algoritmos 2, POO, padrões de
+  projeto, SOLID, testes), alguns com vários arquivos;
 - verifica o código enquanto você digita, sublinha os erros e lista os problemas
   (clique para ir à linha, "Explicar" mostra a explicação do código do erro);
-- executa o programa, com um campo de entrada (cada linha é lida por um `leia()`);
+- executa o programa com `leia` interativo: lê primeiro o campo de entrada e,
+  quando ele acaba, pergunta na própria saída, como num terminal;
 - passo a passo com painel de memória: linha do tempo, voltar e avançar (setas do
   teclado), pilha de chamadas, variáveis globais, objetos, vetores e dicionários
   com setas para as referências e destaque do que mudou em cada passo;
-- formata o código, desenha o diagrama de classes e o fluxograma de uma função;
-- abre e baixa arquivos `.gandr` e traduz arquivos de VisuAlg (`.alg`),
-  Portugol Studio (`.por`) e Delégua (`.delegua`, `.egua`);
-- abre exercícios, roda os testes públicos e gera o arquivo de resposta do aluno.
+- formata o código, desenha o diagrama de classes, o fluxograma de uma função
+  e a árvore de chamadas (recursão) de uma execução;
+- abre arquivos `.gandr` no projeto, baixa o arquivo aberto e traduz arquivos
+  de VisuAlg (`.alg`), Portugol Studio (`.por`) e Delégua (`.delegua`, `.egua`);
+- abre exercícios, roda os testes públicos e gera o arquivo de resposta do aluno;
+- guarda as preferências no navegador: tamanho da letra, nível dos arquivos
+  novos, painel aberto, campo de entrada visível, `leia` interativo e o último
+  projeto aberto.
 
 ## Montar
 
@@ -46,7 +61,17 @@ servidor estático, por exemplo:
 python3 -m http.server -d web/dist 8000
 ```
 
-e abra `http://localhost:8000/`.
+e abra `http://localhost:8000/`. Para o `leia` interativo esperar a resposta
+sem rodar o programa de novo (veja abaixo), use o servidor que manda os
+cabeçalhos de isolamento de origem:
+
+```sh
+python3 web/servir.py          # porta 8000, pasta web/dist
+```
+
+Numa hospedagem, os cabeçalhos são `Cross-Origin-Opener-Policy: same-origin`
+e `Cross-Origin-Embedder-Policy: require-corp`. Sem eles tudo funciona, só o
+`leia` interativo usa o modo de reexecução.
 
 ## Testes
 
@@ -58,10 +83,193 @@ node web/testes/testar.mjs --url http://localhost:8000/   # baixa do site servid
 
 O teste em Node (versão 22 ou mais nova) carrega o `.wasm`, chama as funções
 exportadas, roda o trabalhador do editor numa simulação, confere realce e
-Markdown e passa todos os programas de `conformidade/` pelo WebAssembly.
+Markdown e passa todos os programas de `conformidade/` pelo WebAssembly. Também
+confere projetos (nomes, `.zip`, `.json`, guardar), o link de compartilhar (ida
+e volta, com e sem `CompressionStream`), os exemplos de cada nível (compilam e
+rodam no nível do grupo), a aba Testes, o terminal, a árvore de chamadas, o
+`leia` interativo nos dois modos (o de espera roda num `worker_threads` de
+verdade, com `Atomics`) e os campos das preferências.
 
 O CI monta o site e guarda `web/dist` como o artefato `editor-web` de cada
 execução. Nada é publicado automaticamente.
+
+## Projetos com vários arquivos
+
+Tudo o que se escreve no editor fica num projeto, guardado no `localStorage`
+do navegador (cada projeto numa chave `gandr.projeto.<id>` e a lista em
+`gandr.projetos`). O código de versões antigas do editor, que guardavam um
+arquivo só em `gandr.codigo`, vira o primeiro projeto na primeira visita.
+
+- **Abas.** Cada arquivo do projeto é uma aba acima do editor. "+ Arquivo" cria
+  um arquivo (o nome pode ter pastas, como `modelos/pessoa.gandr`); o botão `⋯`
+  de cada aba renomeia, apaga ou marca o arquivo como principal. Clique duplo
+  no nome também renomeia. Renomear não muda os `importar` que usam o nome
+  antigo.
+- **Arquivo principal.** Executar e Passo a passo rodam o arquivo principal
+  (marcado com ★ quando há mais de um arquivo). A verificação enquanto se digita
+  olha o arquivo aberto e os que ele importa; erros de outros arquivos aparecem
+  na lista de problemas com o nome do arquivo, e clicar neles abre a aba certa.
+  O passo a passo troca de aba quando a execução entra em outro arquivo.
+- **Importar.** `importar { dobro } de "util/contas"` procura `util/contas.gandr`
+  a partir da pasta do arquivo que importa, como na linha de comando. O
+  WebAssembly recebe o projeto inteiro em JSON
+  (`{"principal": "programa.gandr", "arquivos": {"util/contas.gandr": "..."}}`)
+  e o carregador de módulos lê os arquivos desse mapa em vez do disco: a
+  função que o carregador de `gandr_cli` já recebia para ler arquivos é a fonte
+  abstraída, então nada mudou fora de `crates/gandr_web` (veja
+  `crates/gandr_web/src/projeto.rs`).
+- **Menu Projeto.** Novo projeto, abrir um projeto guardado, renomear, apagar,
+  exportar como `.zip` (os arquivos e um `projeto.json` com o nome e o arquivo
+  principal) ou `.json` (formato `gandr-projeto-1`), importar `.zip` ou `.json`,
+  abrir um arquivo do computador dentro do projeto e baixar o arquivo aberto.
+  O `.zip` exportado não é comprimido; ao importar, o editor lê `.zip`
+  comprimidos (deflate) com o `DecompressionStream` do navegador e, se o zip
+  for de uma pasta, tira a pasta do começo dos nomes.
+- **Entrada.** O campo de entrada é guardado junto com cada projeto.
+
+O formato `.json` de um projeto:
+
+```json
+{
+  "formato": "gandr-projeto-1",
+  "nome": "Escola",
+  "principal": "principal.gandr",
+  "arquivos": {
+    "principal.gandr": "importar { Turma } de \"turma\"\n...",
+    "turma.gandr": "exportar classe Turma { ... }\n"
+  }
+}
+```
+
+## Diagramas
+
+O painel **Diagramas** desenha em SVG o diagrama de classes e o fluxograma do
+programa principal ou de cada função do arquivo aberto, e a **árvore de
+chamadas** de uma execução: cada nó é uma chamada de função com os argumentos e
+o valor devolvido, ótima para ver a recursão de Fibonacci ou do merge sort. A
+árvore vem de `gandr_cli::chamadas`, a mesma de `gandr diagrama chamadas`, e
+roda o arquivo principal do projeto no trabalhador de execução (o botão Parar
+funciona), lendo só o campo de entrada. Até 400 chamadas são desenhadas; as
+outras são contadas na nota acima do desenho.
+
+## Exemplos
+
+O menu **Exemplos** mostra os programas da pasta `exemplos/` do repositório
+agrupados por nível. O catálogo, com títulos, entrada pronta e exemplos de
+vários arquivos (que abrem como projeto), fica em `web/exemplos.js`. O
+`montar.sh` copia todos os `.gandr` de `exemplos/` (menos os exercícios) com as
+subpastas e gera `dist/exemplos/indice.txt`, uma linha `caminho<TAB>nível` por
+programa, lida da diretiva `#nível`. Um programa novo que o catálogo não cita
+entra no grupo do seu nível com o nome do arquivo como título (o grupo
+Estruturas de dados aparece assim que houver exemplos com `#nível
+estruturas`); sem diretiva, vai para Outros. Os testes em `web/testes`
+conferem que cada exemplo do catálogo compila, cabe no nível do grupo e roda
+sem erro com a sua entrada.
+
+Um exemplo aberto é um projeto temporário: só é guardado no navegador quando
+você muda alguma coisa nele.
+
+## Entrada interativa (`leia`)
+
+Ao executar, o programa lê primeiro as linhas do campo **Entrada** (a entrada
+prévia, como antes). Quando elas acabam e o programa pede mais uma linha, a
+Saída mostra o que ele escreveu até ali e um campo para responder. A resposta
+aparece destacada no meio da saída, como num terminal. **Encerrar entrada**
+(ou Ctrl+D no campo) faz o próximo `leia` avisar que a entrada acabou (E3030),
+como no terminal. O botão Parar interrompe a espera. Quem preferir o
+comportamento antigo (a entrada acaba e o `leia` dá erro) desliga a pergunta
+em **Preferências**.
+
+Há dois modos, escolhidos sozinhos:
+
+- **Esperar no trabalhador** (quando o navegador libera `SharedArrayBuffer`,
+  o que exige isolamento de origem; veja `servir.py`). O `.wasm` chama a função
+  importada `gandr.pedir_linha`; o trabalhador manda à página o que o programa
+  escreveu e fica parado em `Atomics.wait` até a página escrever a resposta num
+  `SharedArrayBuffer` e acordá-lo. O programa roda uma vez só.
+- **Reexecução** (sem `SharedArrayBuffer`). No primeiro pedido sem resposta o
+  programa para ali (o que um `tente` fizesse depois disso é descartado) e a
+  página mostra a saída e o campo. Com a resposta, o programa roda de novo desde
+  o começo com as respostas acumuladas, a mesma semente do aleatório e o mesmo
+  relógio, então a saída até o pedido sai igual; e assim por diante até o fim.
+  O custo é rodar o começo do programa uma vez por resposta; para programas de
+  aula isso não se nota. Um programa que leia arquivos ou dependa de algo de
+  fora do Gandr poderia, em tese, se comportar diferente numa reexecução, mas
+  no navegador não há nada assim.
+
+O passo a passo (painel Memória) e os testes de exercício continuam usando só
+o campo de entrada. A função no Rust é `gandr_web::executar_interativo`
+(módulo `entrada_web`); é a única exportação que usa uma função importada.
+
+## Terminal
+
+A aba **Terminal** é o `gandr repl` no navegador: cada trecho digitado é
+compilado no mesmo contexto e roda na mesma máquina virtual, então variáveis,
+funções e classes declaradas continuam valendo; o valor de uma expressão
+aparece logo abaixo (textos entre aspas). Enter avalia, Shift+Enter quebra a
+linha e um bloco com `{`, `(` ou `[` aberto continua na linha seguinte. As
+setas trazem os comandos anteriores. Comandos: `:ajuda`, `:limpar` (esquece as
+declarações) e `:tela` (limpa a tela).
+
+- O terminal tem um trabalhador só dele, criado quando a aba abre pela primeira
+  vez. A sessão fica guardada na instância do `.wasm` desse trabalhador
+  (`gandr_web::terminal`, exportações `repl_avaliar` e `repl_reiniciar`).
+- Cada trecho tem o mesmo limite de instruções do Executar. O botão Parar
+  encerra o trabalhador, e com ele a sessão.
+- O terminal não usa o campo de entrada: `leia()` avisa que a entrada acabou.
+- Não há `importar` de arquivos do projeto no terminal (só módulos da
+  biblioteca padrão).
+
+## Aba Testes
+
+A aba **Testes** roda os arquivos do projeto com nome terminado em
+`.teste.gandr`, como `gandr testar` faz na linha de comando: cada arquivo
+roda como programa principal, com o módulo `testes` no modo coleta, e as
+funções marcadas com `@teste` também entram. O resultado aparece por
+arquivo, com o nome completo de cada teste (grupos incluídos), a mensagem de
+quem falhou, um link para a linha e o que o teste escreveu. Dá para rodar
+todos, só o arquivo de testes aberto e filtrar pelo nome do teste.
+
+- `afirmar.saída("outro.gandr", entrada, esperado)` roda outro arquivo do
+  projeto; o caminho é relativo à pasta do arquivo de testes, como no disco.
+- Cada teste tem limite de 10 milhões de instruções; o botão Parar interrompe
+  tudo (os testes rodam no mesmo trabalhador da execução).
+- Sem arquivos de testes, a aba explica o formato e tem um botão que cria
+  `<principal>.teste.gandr` com um exemplo.
+- A função no Rust é `gandr_web::testar_projeto` (exportada como
+  `testar_projeto`). Ela refaz no navegador o que `gandr_cli::testes` faz com o
+  disco e o relógio do sistema, sem mudar nada fora de `gandr_web`.
+
+## Compartilhar por link
+
+O botão **Compartilhar** gera um link com o código dentro da própria URL.
+Dá para escolher entre só o arquivo aberto ou o projeto inteiro, com ou sem o
+campo de entrada. Quem abre o link recebe uma cópia como projeto temporário:
+ele só é guardado no navegador quando a pessoa muda alguma coisa, e o
+fragmento sai da barra de endereço logo depois de aberto.
+
+- O código vai no fragmento (`#p=...`), que o navegador não envia ao servidor.
+- Formato: `#p=` seguido de uma letra e do conteúdo em base64url (sem `=`).
+  `d` quer dizer deflate (`CompressionStream('deflate-raw')`, quando o
+  navegador tem) e `l` quer dizer uma compressão LZ77 simples feita em
+  `compartilhar.js`, usada quando não há `CompressionStream`. Os dois lados
+  sabem ler os dois formatos.
+- Por dentro há um JSON curto: `{"v":1,"n":nome,"p":principal,"a":{caminho:texto},"e":entrada}` (`e` só aparece quando há entrada).
+- Links com mais de 8000 caracteres ganham um aviso: alguns aplicativos cortam
+  links longos. Para projetos grandes, exporte como `.zip`.
+- Ao ler, o editor limita o tamanho descomprimido (8 MB) e valida os nomes dos
+  arquivos como na criação de arquivos.
+
+## Preferências
+
+O botão **Preferências** abre um diálogo com o tamanho da letra (do código, da
+saída e do terminal, de 11 a 24 px), o nível dos arquivos e projetos novos (a
+diretiva `#nível` que eles já trazem), se o programa pergunta na Saída quando o
+campo de entrada acaba, se o campo de entrada aparece embaixo do editor e se o
+editor abre no último painel usado. As mudanças valem na hora e ficam em
+`localStorage` na chave `gandr.preferencias`, junto com o último painel usado e
+o id do último projeto aberto, que é o que o editor reabre ao começar.
+"Voltar ao padrão" desfaz tudo menos o último projeto.
 
 ## Exercícios
 
@@ -135,10 +343,22 @@ que o aluno não conhece, rode a resposta recebida com os seus próprios testes.
 5. Entregue esse arquivo ao professor pelo canal combinado (e-mail, ambiente da
    turma etc.).
 
+## O editor de código
+
+O plano sugeria o Monaco (o editor do VS Code). A decisão foi manter o editor
+próprio: uma `textarea` com uma camada de realce por baixo (`realce.js`),
+números de linha, sublinhado dos erros, recuo automático e atalhos. O Monaco
+pesa vários megabytes, traria a primeira dependência de terceiros para um
+projeto que não tem nenhuma e precisaria de uma gramática e de um servidor de
+linguagem só para ele. O editor próprio cabe em poucos arquivos, carrega na hora,
+funciona sem rede depois de baixado e já mostra o que importa para a aula
+(erros enquanto digita, explicação, memória). O que se perde é o que o Monaco dá
+de graça: autocompletar, várias seleções, minimapa e busca com substituição.
+
 ## Limitações
 
-- Um arquivo só: o editor não tem sistema de arquivos, então `importe` de outros
-  arquivos `.gandr` não funciona. Os módulos da biblioteca padrão funcionam.
+- O projeto mora no navegador: limpar os dados do site apaga os projetos.
+  Exporte como `.zip` ou `.json` para guardar uma cópia.
 - O módulo `arquivos` sempre falha com `ErroDeArquivo` (não há disco), e
   `sistema` informa a plataforma do WebAssembly.
 - O relógio vem do navegador no momento em que o programa começa e `tempo.dormir`

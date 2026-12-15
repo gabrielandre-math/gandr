@@ -430,7 +430,7 @@ var nome = leia("Seu nome: ")         // texto
 var idade = leia.inteiro("Idade: ")   // repete a pergunta com mensagem amigável se não for inteiro
 var notas = leia.reais("Notas: ")     // vetor a partir de uma linha
 ```
-`escreva` e `leia` são funções comuns (a Delégua trata `escreva` como declaração, então não dá para usá-lo como valor). `leia` funciona igual no terminal, no editor web (campo de entrada no painel, não um diálogo) e no corretor automático (entrada pré-definida).
+`escreva` e `leia` são funções comuns (a Delégua trata `escreva` como declaração, então não dá para usá-lo como valor). `leia` funciona igual no terminal, no editor web (campo de entrada no painel, não um diálogo; quando ele acaba, o programa pergunta na própria saída) e no corretor automático (entrada pré-definida).
 
 ## 10. Erros e exceções
 
@@ -613,7 +613,7 @@ Estado da implementação: `gandr executar programa.gandr --grafico contagem.svg
 - `gandr diagrama fluxo função` gera fluxograma (Mermaid e SVG) cobrindo todos os construtos (o da Delégua deixa 11 construtos como "não implementado").
 - `gandr diagrama chamadas` gera a árvore de recursão de uma execução (ótimo para Fibonacci e merge sort).
 
-Estado da implementação (fase 3): os diagramas saem em `--formato mermaid|plantuml|svg` (o fluxograma em Mermaid ou SVG; a árvore de chamadas também em `texto`) e `--saida arquivo`; `chamadas` aceita `--entrada` para programas que usam `leia`. O editor web desenha o diagrama de classes e o fluxograma em SVG.
+Estado da implementação (fase 3): os diagramas saem em `--formato mermaid|plantuml|svg` (o fluxograma em Mermaid ou SVG; a árvore de chamadas também em `texto`) e `--saida arquivo`; `chamadas` aceita `--entrada` para programas que usam `leia`. O editor web desenha o diagrama de classes, o fluxograma e a árvore de chamadas em SVG.
 
 ### 12.5 Para o professor
 - **Formato de exercício** (`exercicio.toml`): enunciado em Markdown, nível, arquivos iniciais, testes públicos e ocultos (entrada e saída esperada, ou testes em Gandr), limites de tempo e memória, funções proibidas, pesos e rubrica.
@@ -671,10 +671,11 @@ Cobre tudo da Delégua (`teste`, `grupo`, `pular`, `apenas`, quatro ganchos, `ig
 
 Estado da implementação (fase 3):
 - `teste`, `grupo`, os quatro ganchos e `resumo` são importados de `testes`; `afirmar` está sempre disponível. `teste.pular`, `teste.apenas` e `teste.parametrizado` também existem com os nomes `pularTeste`, `apenasTeste` e `testeParametrizado`, para importar pelo nome.
-- `gandr testar [arquivos ou pastas]` acha os `*.teste.gandr`, roda cada teste com seu próprio limite de passos (`--passos`) e de tempo (`--limite-tempo ms`), aceita `--filtro`, `--formato texto|tap|junit|json`, `--saida`, `--cobertura` e `--lcov caminho`. Funções com `@teste` e `afirmar.saída` só rodam em `gandr testar`.
+- `gandr testar [arquivos ou pastas]` acha os `*.teste.gandr`, roda cada teste com seu próprio limite de passos (`--passos`) e de tempo (`--limite-tempo ms`), aceita `--filtro`, `--formato texto|tap|junit|json`, `--saida`, `--cobertura` e `--lcov caminho`. Funções com `@teste` e `afirmar.saída` só rodam em `gandr testar` e na aba Testes do editor web.
 - Os blocos `@exemplo` dos comentários de documentação viram testes: `gandr testar` acha os arquivos `.gandr` comuns que têm exemplos e roda cada bloco depois do código do arquivo. As linhas do bloco que começam com `=>` dizem o que o exemplo deve escrever; sem elas, basta o exemplo rodar sem erro. O bloco vai até a próxima marca (`@retorna`, `@exemplo` etc.) ou o fim do comentário, e cercas ```` ``` ```` são ignoradas.
 - `gandr testar --observar` roda de novo a cada arquivo `.gandr` salvo. A seção `[testes]` do `pacote.toml` (`pastas`, `limite_tempo_ms`, `passos`) dá os padrões.
 - A cobertura LCOV traz linhas (`DA`), funções (`FN`/`FNDA`) e ramos (`BRDA`) de `se`, `enquanto`, `para` e `escolha`.
+- A aba Testes do editor web roda os `*.teste.gandr` do projeto aberto no navegador, com limite de passos por teste e filtro pelo nome; lá não há cobertura nem formatos de saída.
 
 ## 14. Dialetos e compatibilidade
 O Gandr tem uma árvore sintática central; dialetos são front-ends que produzem essa árvore e herdam verificador, VM, depurador, visualizador, LSP e corretor.

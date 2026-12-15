@@ -8,9 +8,14 @@
 // (nucleo.js) e confere saída, rastro, diagnósticos, formatação, diagramas,
 // tradução, explicações, funções proibidas e o exercício de exemplo. Roda o
 // Web Worker (trabalhador.js) num contexto simulado e passa a suíte de
-// conformidade inteira pelo .wasm, comparando com as saídas esperadas.
+// conformidade inteira pelo .wasm, comparando com as saídas esperadas (os
+// programas com módulos rodam como projetos de vários arquivos). Também
+// testa os projetos (projeto.js): nomes, exportar e importar em .json e .zip,
+// e a guarda no navegador, o link compartilhado e os exemplos por nível.
 
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
+import { deflateRawSync } from 'node:zlib';
+import { Worker } from 'node:worker_threads';
 import { createRequire } from 'node:module';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -49,7 +54,8 @@ const igual = (a, b, mensagem) => confere(a === b, `${mensagem}\n  esperado: ${J
 
 const wasm = await arquivoDoSite('gandr.wasm');
 if (base) confere(/application\/wasm/.test(wasm.tipo), `o servidor manda gandr.wasm como application/wasm (veio ${wasm.tipo})`);
-for (const f of ['index.html', 'estilo.css', 'app.js', 'memoria.js', 'markdown.js', 'realce.js', 'nucleo.js', 'trabalhador.js',
+for (const f of ['index.html', 'estilo.css', 'app.js', 'memoria.js', 'markdown.js', 'realce.js', 'nucleo.js', 'trabalhador.js', 'projeto.js', 'compartilhar.js', 'exemplos.js',
+  'exemplos/indice.txt', 'exemplos/poo/escola/modelos/pessoa.gandr',
   'fontes/Onest-wght.ttf', 'fontes/OFL.txt', 'imagens/marca.png', 'exemplos/soma.json', 'exemplos/ola.gandr']) {
   try {
     const a = await arquivoDoSite(f);
@@ -62,10 +68,14 @@ for (const f of ['index.html', 'estilo.css', 'app.js', 'memoria.js', 'markdown.j
 const modulo = await WebAssembly.compile(wasm.bytes);
 const nomesExportados = WebAssembly.Module.exports(modulo).map((e) => e.name);
 for (const n of ['memory', 'alocar', 'liberar', 'verificar', 'executar', 'rastrear', 'formatar', 'diagrama_classes',
-  'fluxograma', 'funcoes', 'traduzir', 'explicar', 'usos_proibidos', 'versao', 'definir_relogio', 'definir_semente']) {
+  'fluxograma', 'funcoes', 'traduzir', 'explicar', 'usos_proibidos', 'versao', 'definir_relogio', 'definir_semente',
+  'verificar_projeto', 'executar_projeto', 'rastrear_projeto', 'testar_projeto', 'repl_avaliar', 'repl_reiniciar', 'executar_interativo', 'arvore_chamadas']) {
   confere(nomesExportados.includes(n), `o .wasm exporta ${n}`);
 }
-igual(WebAssembly.Module.imports(modulo).length, 0, 'o .wasm não importa nada do JavaScript');
+{
+  const imports = WebAssembly.Module.imports(modulo).map((i) => `${i.module}.${i.name}:${i.kind}`);
+  igual(imports.join(), 'gandr.pedir_linha:function', 'o .wasm só importa a função do leia interativo');
+}
 
 const { criarGandr } = require(join(web, 'nucleo.js'));
 const g = criarGandr(modulo);
@@ -222,6 +232,304 @@ confere(/^\d+\.\d+\.\d+/.test(g.versao()), `versão: ${g.versao()}`);
   igual(JSON.stringify(usos.map((u) => [u.linha, u.coluna])), '[[2,1],[3,3]]', 'funções proibidas (fora de textos e comentários)');
 }
 
+// ----- projetos de vários arquivos no .wasm --------------------------------------------------
+
+{
+  const util = 'exportar função dobro(x: inteiro): inteiro {\n    retorna x * 2\n}\n\nexportar função dividir(a: inteiro, b: inteiro): inteiro {\n    retorna a \\ b\n}\n';
+  const proj = {
+    principal: 'programa.gandr',
+    arquivos: { 'programa.gandr': 'importar { dobro, dividir } de "util/contas"\nescreva(dobro(21))\nescreva(dividir(1, 0))\n', 'util/contas.gandr': util },
+  };
+  const r = g.executarProjeto(proj, '');
+  igual(r.saida, '42\n', 'projeto: importar entre arquivos');
+  igual(r.erro && r.erro.arquivo, 'util/contas.gandr', 'projeto: o erro de execução diz o arquivo');
+  igual(r.erro && r.erro.linha, 6, 'projeto: linha do erro no arquivo importado');
+  const dp = r.diagnosticos.find((d) => d.severidade === 'erro');
+  confere(dp && dp.pilha.some((q) => q.arquivo === 'programa.gandr' && q.linha === 3), 'projeto: a pilha diz arquivo e linha de cada chamada', dp);
+  igual(g.verificarProjeto(JSON.stringify(proj)).length, 0, 'projeto: verificar aceita o projeto em texto');
+  const quebrado = g.verificarProjeto({ principal: 'a.gandr', arquivos: { 'a.gandr': 'importar { f } de "b"\nescreva(f())\n', 'b.gandr': 'exportar função f(): inteiro {\n    retorna "x"\n}\n' } });
+  confere(quebrado.length && quebrado[0].arquivo === 'b.gandr' && quebrado[0].linha === 2, 'projeto: erro de compilação no arquivo importado', quebrado);
+  const comoPrincipal = g.verificarProjeto({ principal: 'b.gandr', arquivos: { 'a.gandr': 'escreva(1)\n', 'b.gandr': 'escreva(y)\n' } });
+  confere(comoPrincipal.length === 1 && comoPrincipal[0].arquivo === 'b.gandr', 'projeto: verificar o arquivo aberto como principal', comoPrincipal);
+  const rastro = g.rastrearProjeto(proj, '', 0);
+  confere(rastro.passos.some((p) => p.arquivo === 'util/contas.gandr'), 'projeto: o rastro passa pelo arquivo importado');
+  let lancou = false;
+  try {
+    g.verificarProjeto('{');
+  } catch (e) {
+    lancou = /projeto inválido/.test(e.message);
+  }
+  confere(lancou, 'projeto inválido vira exceção no JavaScript');
+}
+
+// ----- aba Testes: *.teste.gandr do projeto -------------------------------------------------
+
+{
+  const contas = 'exportar função dobro(x: inteiro): inteiro {\n    retorna x * 2\n}\n';
+  const testes = 'importar { teste, afirmar } de testes\nimportar { dobro } de "contas"\n' +
+    'teste("certo", função() { afirmar.igual(dobro(2), 4) })\nteste("errado", função() {\n    afirmar.igual(dobro(2), 5)\n})\n';
+  const p = { principal: 'contas.gandr', arquivos: { 'contas.gandr': contas, 'contas.teste.gandr': testes } };
+  const r = g.testarProjeto(p, '', '', 0);
+  confere(r.passou === 1 && r.falhou === 1 && r.com_erro === 0, 'testar_projeto conta os testes', r);
+  const errado = r.arquivos[0].testes.find((t) => t.nome === 'errado');
+  confere(errado && errado.situacao === 'falhou' && errado.linha === 5 && errado.arquivo === 'contas.teste.gandr', 'teste que falhou diz arquivo e linha', errado);
+  igual(g.testarProjeto(p, '', 'certo', 0).falhou, 0, 'filtro de testes');
+  igual(g.testarProjeto({ arquivos: { 'a.gandr': 'escreva(1)\n' } }, '', '', 0).arquivos.length, 0, 'projeto sem testes');
+}
+
+// ----- árvore de chamadas --------------------------------------------------------------------
+
+{
+  const fib = { arquivos: { 'f.gandr': 'função fib(n: inteiro): inteiro {\n    se n < 2 { retorna n }\n    retorna fib(n - 1) + fib(n - 2)\n}\nescreva(fib(leia.inteiro()))\n' } };
+  const r = g.arvoreChamadas(fib, '5\n', 0);
+  confere(r.svg && r.svg.startsWith('<svg') && r.svg.includes('fib(5) = 5') && r.chamadas === 15, 'árvore de chamadas em SVG', r);
+  confere(!g.arvoreChamadas({ arquivos: { 'a.gandr': 'escreva(x)\n' } }, '', 0).svg, 'sem árvore quando o programa tem erros');
+}
+
+// ----- terminal (REPL) ------------------------------------------------------------------------
+
+{
+  g.replReiniciar();
+  igual(g.replAvaliar('var x = 40', 0).valor, null, 'declaração no terminal não mostra valor');
+  igual(g.replAvaliar('x + 2', 0).valor, '42', 'o terminal lembra as declarações');
+  igual(g.replAvaliar('"oi"', 0).valor, '"oi"', 'texto aparece entre aspas no terminal');
+  igual(g.replAvaliar('se verdadeiro {', 0).incompleto, true, 'bloco aberto pede mais linhas');
+  igual(g.replAvaliar('escreva(x)', 0).saida, '40\n', 'saída do terminal');
+  const r = g.replAvaliar('enquanto verdadeiro {}', 10000);
+  igual(r.erro && r.erro.codigo, 'E3021', 'laço infinito no terminal para pelo limite');
+  igual(g.replAvaliar('x', 0).valor, '40', 'a sessão continua depois de um erro');
+  g.replReiniciar();
+  confere(g.replAvaliar('x', 0).diagnosticos.some((d) => d.severidade === 'erro'), 'recomeçar esquece as declarações');
+}
+
+// ----- projeto.js: nomes, exportar, importar e guardar -------------------------------------
+
+{
+  const P = require(join(web, 'projeto.js'));
+  igual(P.normalizarNome('./a/../b\\c.gandr'), 'b/c.gandr', 'normalizar nome');
+  igual(P.validarNomeArquivo('util', []).nome, 'util.gandr', 'nome sem extensão ganha .gandr');
+  confere(P.validarNomeArquivo('Util.gandr', ['util.gandr']).erro, 'nome repetido (sem diferenciar maiúsculas)');
+  confere(P.validarNomeArquivo('nota.txt', []).erro, 'só arquivos .gandr');
+  confere(P.validarNomeArquivo('../fora.gandr', []).erro, 'nome não sobe de pasta');
+  igual(P.validarNomeArquivo('a.gandr', ['a.gandr'], 'a.gandr').nome, 'a.gandr', 'renomear para o mesmo nome');
+  igual(P.textoInicial('algoritmos1'), '#nível algoritmos1\n\n', 'texto inicial com o nível padrão');
+  igual(P.textoInicial('completo'), '', 'nível completo não escreve diretiva');
+
+  const p = P.novoProjeto('Teste', [{ nome: 'programa.gandr', texto: 'escreva(1)\n' }]);
+  P.criarArquivo(p, 'util/listas', 'exportar const N = 3\n');
+  igual(p.ativo, 'util/listas.gandr', 'arquivo criado vira a aba ativa');
+  P.renomearArquivo(p, 'programa.gandr', 'principal.gandr');
+  igual(p.principal, 'principal.gandr', 'renomear o principal atualiza o principal');
+  let erro = '';
+  try {
+    P.renomearArquivo(p, 'principal.gandr', 'util/listas.gandr');
+  } catch (e) {
+    erro = e.message;
+  }
+  confere(/Já existe/.test(erro), 'renomear para um nome que já existe', erro);
+  igual(JSON.parse(P.paraVm(p)).principal, 'principal.gandr', 'paraVm usa o principal');
+  igual(JSON.parse(P.paraVm(p, 'util/listas.gandr')).principal, 'util/listas.gandr', 'paraVm com outro principal');
+  P.apagarArquivo(p, 'util/listas.gandr');
+  igual(p.arquivos.length, 1, 'apagar arquivo');
+  erro = '';
+  try {
+    P.apagarArquivo(p, 'principal.gandr');
+  } catch (e) {
+    erro = e.message;
+  }
+  confere(/pelo menos um/.test(erro), 'não apaga o último arquivo');
+
+  const completo = P.novoProjeto('Escola São José', [
+    { nome: 'principal.gandr', texto: 'importar { Turma } de "turma"\nescreva(Turma)\n' },
+    { nome: 'turma.gandr', texto: 'exportar const Turma = "POO ção 😀"\n' },
+    { nome: 'modelos/pessoa.gandr', texto: '// vazio\n' },
+  ], 'principal.gandr');
+  const json = P.exportarJson(completo);
+  const devolta = P.importarJson(json);
+  confere(devolta.nome === 'Escola São José' && devolta.principal === 'principal.gandr' && devolta.arquivos.length === 3
+    && devolta.arquivos[1].texto.includes('😀'), 'exportar e importar em JSON', devolta);
+  confere(devolta.id !== completo.id, 'projeto importado ganha id novo');
+  erro = '';
+  try {
+    P.importarJson('{"formato":"outro"}');
+  } catch (e) {
+    erro = e.message;
+  }
+  confere(/formato desconhecido/.test(erro), 'JSON de outro formato é recusado', erro);
+  igual(g.executarProjeto(P.paraVm(devolta), '').saida, 'POO ção 😀\n', 'o projeto importado roda');
+
+  const zip = P.criarZip(completo, new Date(2026, 0, 2, 3, 4, 6));
+  igual(zip[0] + zip[1] * 256, 0x4b50, 'o .zip começa com PK');
+  const entradas = await P.lerEntradasZip(zip);
+  igual(entradas.map((e) => e.nome).join(','), 'principal.gandr,turma.gandr,modelos/pessoa.gandr,projeto.json', 'arquivos no .zip');
+  const doZip = await P.importarZip(zip);
+  confere(doZip.nome === 'Escola São José' && doZip.principal === 'principal.gandr' && doZip.arquivos.length === 3
+    && doZip.arquivos[1].texto === completo.arquivos[1].texto, 'exportar e importar em .zip', doZip);
+  igual(P.crc32(new TextEncoder().encode('123456789')).toString(16), 'cbf43926', 'CRC-32 de referência');
+
+  // .zip comprimido (deflate) de uma pasta, como os que o sistema operacional gera
+  function zipDeflate(arquivos) {
+    const cod = new TextEncoder();
+    const partes = [];
+    const central = [];
+    let desl = 0;
+    for (const [nome, texto] of arquivos) {
+      const n = cod.encode(nome);
+      const dados = cod.encode(texto);
+      const comp = new Uint8Array(deflateRawSync(dados));
+      const l = Buffer.alloc(30);
+      l.writeUInt32LE(0x04034b50, 0); l.writeUInt16LE(20, 4); l.writeUInt16LE(0x0800, 6); l.writeUInt16LE(8, 8);
+      l.writeUInt32LE(P.crc32(dados), 14); l.writeUInt32LE(comp.length, 18); l.writeUInt32LE(dados.length, 22); l.writeUInt16LE(n.length, 26);
+      partes.push(l, n, comp);
+      const c = Buffer.alloc(46);
+      c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); c.writeUInt16LE(20, 6); c.writeUInt16LE(0x0800, 8); c.writeUInt16LE(8, 10);
+      c.writeUInt32LE(P.crc32(dados), 16); c.writeUInt32LE(comp.length, 20); c.writeUInt32LE(dados.length, 24); c.writeUInt16LE(n.length, 28);
+      c.writeUInt32LE(desl, 42);
+      central.push(c, n);
+      desl += 30 + n.length + comp.length;
+    }
+    const tam = central.reduce((s, b) => s + b.length, 0);
+    const f = Buffer.alloc(22);
+    f.writeUInt32LE(0x06054b50, 0); f.writeUInt16LE(arquivos.length, 8); f.writeUInt16LE(arquivos.length, 10); f.writeUInt32LE(tam, 12); f.writeUInt32LE(desl, 16);
+    return new Uint8Array(Buffer.concat([...partes, ...central, f]));
+  }
+  const pasta = zipDeflate([['meu-trabalho/programa.gandr', 'importar { x } de "lib/x"\r\nescreva(x)\r\n'], ['meu-trabalho/lib/x.gandr', 'exportar const x = 5\n'], ['meu-trabalho/LEIA.txt', 'ignorar']]);
+  const daPasta = await P.importarZip(pasta);
+  confere(daPasta.nome === 'meu-trabalho' && daPasta.arquivos.length === 2 && daPasta.arquivos[0].nome === 'programa.gandr'
+    && !daPasta.arquivos[0].texto.includes('\r'), 'importar .zip comprimido de uma pasta', daPasta);
+  igual(g.executarProjeto(P.paraVm(daPasta), '').saida, '5\n', 'o projeto do .zip comprimido roda');
+
+  // guarda no navegador
+  const m = new Map();
+  const ls = { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
+  m.set('gandr.codigo', 'escreva("antigo")\n');
+  const arm = P.criarArmazem(ls);
+  const migrado = arm.migrarAntigo();
+  confere(migrado && migrado.arquivos[0].texto === 'escreva("antigo")\n' && arm.listar().length === 1, 'o código do editor antigo vira um projeto');
+  igual(arm.migrarAntigo(), null, 'a migração acontece uma vez só');
+  const aberto = completo.arquivos[0];
+  arm.salvar(completo);
+  confere(completo.arquivos[0] === aberto, 'salvar mantém os objetos dos arquivos (o editor guarda referência ao aberto)');
+  igual(arm.listar()[0].id, completo.id, 'o projeto salvo por último vem primeiro na lista');
+  igual(arm.carregar(completo.id).arquivos.length, 3, 'carregar projeto guardado');
+  arm.apagar(completo.id);
+  confere(arm.carregar(completo.id) === null && arm.listar().length === 1, 'apagar projeto guardado');
+  const quebrado = P.criarArmazem({ getItem: () => { throw new Error('bloqueado'); }, setItem: () => { throw new Error('cheio'); }, removeItem() {} });
+  confere(quebrado.listar().length === 0 && quebrado.salvar(P.novoProjeto('x')) === false, 'sem localStorage o editor continua funcionando');
+}
+
+// ----- compartilhar por link -------------------------------------------------------------
+
+{
+  const C = require(join(web, 'compartilhar.js'));
+  const P = require(join(web, 'projeto.js'));
+  const bytes = new Uint8Array(256).map((_, i) => i);
+  for (const n of [0, 1, 2, 3, 4, 5, 255, 256]) {
+    const b = bytes.subarray(0, n);
+    const t = C.paraBase64Url(b);
+    confere(/^[A-Za-z0-9_-]*$/.test(t) && C.deBase64Url(t).join() === b.join(), `base64url ida e volta com ${n} bytes`);
+  }
+  igual(C.paraBase64Url(new TextEncoder().encode('Olá?>')), 'T2zDoT8-', 'base64url usa - e _ e não tem =');
+
+  const repetido = 'escreva("olá, mundo")\n'.repeat(200) + 'ção 😀 \u0000 fim';
+  const cru = new TextEncoder().encode(repetido);
+  const lz = C.lzComprimir(cru);
+  confere(lz.length < cru.length / 5, `LZ comprime texto repetitivo (${cru.length} -> ${lz.length} bytes)`);
+  igual(new TextDecoder().decode(C.lzDescomprimir(lz)), repetido, 'LZ ida e volta');
+  const aleatorio = new Uint8Array(5000).map(() => Math.floor(Math.random() * 256));
+  igual(C.lzDescomprimir(C.lzComprimir(aleatorio)).join(), aleatorio.join(), 'LZ ida e volta com bytes aleatórios');
+  igual(C.lzDescomprimir(C.lzComprimir(new Uint8Array(0))).length, 0, 'LZ de nada');
+  let erro = '';
+  try {
+    C.lzDescomprimir(Uint8Array.from([1, 9, 0, 0]));
+  } catch (e) {
+    erro = e.message;
+  }
+  confere(/corrompido/.test(erro), 'LZ recusa cópia antes do começo', erro);
+  erro = '';
+  try {
+    C.lzDescomprimir(C.lzComprimir(new Uint8Array(100000)), 1000);
+  } catch (e) {
+    erro = e.message;
+  }
+  confere(/grande/.test(erro), 'LZ tem limite de tamanho', erro);
+
+  const p = P.novoProjeto('Escola São José', [
+    { nome: 'principal.gandr', texto: 'importar { x } de "lib/x"\nescreva(x)\n' },
+    { nome: 'lib/x.gandr', texto: 'exportar const x = "ção 😀"\n' },
+  ]);
+  for (const lzForcado of [false, true]) {
+    const frag = await C.fragmentoDoProjeto(p, { entrada: '7\n', lz: lzForcado });
+    confere(frag.startsWith(lzForcado ? 'p=l' : 'p=d') && /^p=[A-Za-z0-9_-]+$/.test(frag), `fragmento ${lzForcado ? 'LZ' : 'deflate'} só com caracteres de URL`, frag);
+    const d = await C.projetoDoFragmento('#' + frag);
+    confere(d.nome === 'Escola São José' && d.principal === 'principal.gandr' && d.arquivos.length === 2 && d.entrada === '7\n'
+      && d.arquivos[1].texto === 'exportar const x = "ção 😀"\n', `link ${lzForcado ? 'LZ' : 'deflate'} ida e volta`, d);
+    igual(g.executarProjeto({ principal: d.principal, arquivos: Object.fromEntries(d.arquivos.map((a) => [a.nome, a.texto])) }, '').saida, 'ção 😀\n', 'o projeto do link roda');
+  }
+  const so = await C.projetoDoFragmento(await C.fragmentoDoProjeto(p, { arquivo: 'lib/x.gandr' }));
+  confere(so.arquivos.length === 1 && so.principal === 'lib/x.gandr' && so.entrada === '', 'link de um arquivo só', so);
+  igual(await C.projetoDoFragmento('#outra=coisa'), null, 'fragmento que não é de projeto');
+  for (const ruim of ['#p=dAAAA', '#p=lQQ', '#p=x123', '#p=d' + C.paraBase64Url(new TextEncoder().encode('lixo'))]) {
+    erro = '';
+    try {
+      await C.projetoDoFragmento(ruim);
+    } catch (e) {
+      erro = e.message;
+    }
+    confere(erro.length > 0, `link quebrado dá mensagem de erro (${ruim})`, erro);
+  }
+  const grande = 'var x = 1\n'.repeat(5000);
+  const fg = await C.fragmentoDoProjeto(P.novoProjeto('g', [{ nome: 'a.gandr', texto: grande }]));
+  confere(fg.length < grande.length / 20, `link de código repetitivo fica curto (${grande.length} -> ${fg.length})`);
+}
+
+// ----- exemplos por nível ------------------------------------------------------------------
+
+{
+  const X = require(join(web, 'exemplos.js'));
+  const P = require(join(web, 'projeto.js'));
+  const indice = X.lerIndice(new TextDecoder().decode((await arquivoDoSite('exemplos/indice.txt')).bytes));
+  confere(indice.some((i) => i.caminho === 'media.gandr' && i.nivel === 'algoritmos1'), 'o índice dos exemplos traz o nível', indice.slice(0, 3));
+  const grupos = X.grupos(indice);
+  const titulos = grupos.map((gr) => gr.titulo);
+  confere(['Algoritmos 1', 'Algoritmos 2', 'POO', 'Testes'].every((t) => titulos.includes(t)), 'menu de exemplos agrupado por nível', titulos);
+  confere(!titulos.includes('Estruturas de dados') && !titulos.includes('Outros'), 'grupos vazios não aparecem', titulos);
+  const citados = new Set(grupos.flatMap((gr) => gr.exemplos.flatMap((ex) => ex.arquivos)));
+  const soltos = indice.filter((i) => !citados.has(i.caminho) && !/\.teste\.gandr$/.test(i.caminho));
+  igual(soltos.length, 0, 'todo programa de exemplos/ aparece no menu');
+  // um exemplo novo de estruturas aparece sem mexer no catálogo
+  const comNovo = X.grupos([...indice, { caminho: 'estruturas/pilha_de_pratos.gandr', nivel: 'estruturas' }]);
+  const est = comNovo.find((gr) => gr.id === 'estruturas');
+  confere(est && est.exemplos[0].titulo === 'Pilha de pratos', 'exemplo novo entra no grupo do seu nível', est);
+  confere(X.grupos(indice.filter((i) => i.caminho !== 'poo/escola/turma.gandr')).every((gr) => gr.exemplos.every((ex) => !/Escola/.test(ex.titulo))),
+    'exemplo com arquivo faltando sai do menu');
+  const ids = new Set();
+  for (const gr of grupos) {
+    for (const ex of gr.exemplos) {
+      confere(!ids.has(ex.id), `id único: ${ex.id}`);
+      ids.add(ex.id);
+      const arquivos = X.nomesNoProjeto(ex).map(({ caminho, nome }) => ({ nome, texto: readFileSync(join(raiz, 'exemplos', caminho), 'utf8') }));
+      const p = P.novoProjeto(ex.titulo, arquivos);
+      const ds = g.verificarProjeto(P.paraVm(p));
+      const erros = ds.filter((d) => d.severidade === 'erro');
+      if (ex.comErro) confere(erros.length > 0, `o exemplo "${ex.titulo}" tem o erro de propósito`);
+      else igual(erros.length, 0, `o exemplo "${ex.titulo}" compila sem erros (${erros.map((d) => d.codigo).join(', ')})`);
+      // a diretiva do arquivo (ou a falta dela) cabe no nível do grupo
+      if (!ex.comErro && gr.nivel !== 'completo') {
+        const comNivel = P.novoProjeto(ex.titulo, arquivos.map((a) => ({ nome: a.nome, texto: /^#n[ií]vel/m.test(a.texto) ? a.texto : `#nível ${gr.nivel}\n${a.texto}` })));
+        const dsNivel = g.verificarProjeto(P.paraVm(comNivel)).filter((d) => d.severidade === 'erro');
+        igual(dsNivel.length, 0, `o exemplo "${ex.titulo}" cabe no nível ${gr.nivel} (${dsNivel.map((d) => d.codigo).join(', ')})`);
+      }
+      if (!ex.comErro) {
+        const r = g.executarProjeto(P.paraVm(p), ex.entrada || '');
+        confere(!r.erro, `o exemplo "${ex.titulo}" roda sem erro`, r.erro);
+      }
+    }
+  }
+  const escola = X.nomesNoProjeto(grupos.flatMap((gr) => gr.exemplos).find((ex) => /Escola/.test(ex.titulo))).map((a) => a.nome);
+  igual(escola.join(), 'principal.gandr,turma.gandr,modelos/pessoa.gandr', 'o exemplo de vários arquivos tira a pasta do começo dos nomes');
+}
+
 // ----- trabalhador.js num contexto simulado -----------------------------------------------
 
 async function trabalhadorSimulado() {
@@ -284,6 +592,104 @@ const exercicio = JSON.parse(readFileSync(join(web, 'exemplos', 'soma.json'), 'u
   confere(op.ok === false && /desconhecida/.test(op.erro), 'operação desconhecida dá erro', op);
 }
 
+// ----- leia interativo ------------------------------------------------------------------------
+
+{
+  const soma = { arquivos: { 'p.gandr': 'var a = leia.inteiro("a? ")\nvar b = leia.inteiro("b? ")\nescreva("soma: ${a + b}")\n' } };
+  // a página responde na hora (como o modo que espera no trabalhador)
+  const pedidos = [];
+  const r = g.executarInterativo(soma, '2\n', 0, { pedirLinha: (novo) => (pedidos.push(novo), '5') });
+  igual(r.saida, 'a? b? soma: 7\n', 'leia pergunta à página quando a entrada prévia acaba');
+  igual(JSON.stringify(pedidos), JSON.stringify(['a? b? ']), 'a página recebe o que foi escrito até o pedido');
+  igual(r.trechos.map((t) => `${t.tipo}:${t.texto}`).join('|'), 'saida:a? b? |entrada:5|saida:soma: 7\n', 'transcrição com a resposta no meio');
+  igual(g.executarInterativo(soma, '', 0, { pedirLinha: () => null }).erro.codigo, 'E3030', 'fim da entrada dá o erro de sempre');
+  // reexecução: para no pedido, roda de novo com as respostas
+  const opcoes = { semente: 7, relogio: 1700000000000, pedirLinha: () => undefined };
+  const r1 = g.executarInterativo(soma, '', 0, { ...opcoes, respostas: [] });
+  confere(r1.falta_entrada && r1.saida === 'a? ' && !r1.erro, 'reexecução para no primeiro pedido', r1);
+  const r2 = g.executarInterativo(soma, '', 0, { ...opcoes, respostas: ['3'] });
+  confere(r2.falta_entrada && r2.saida === 'a? b? ', 'reexecução com uma resposta', r2);
+  const r3 = g.executarInterativo(soma, '', 0, { ...opcoes, respostas: ['3', '4'] });
+  confere(!r3.falta_entrada && r3.saida === 'a? b? soma: 7\n' && !r3.erro, 'reexecução até o fim', r3);
+  // mesma semente e mesmo relógio: a saída até o pedido se repete
+  const sorteio = { arquivos: { 's.gandr': 'importar tempo\nescreva(aleatorio.inteiro(1, 1000000))\nescreva(tempo.milissegundos())\nvar x = leia()\nescreva(x)\n' } };
+  const s1 = g.executarInterativo(sorteio, '', 0, { ...opcoes, respostas: [] });
+  const s2 = g.executarInterativo(sorteio, '', 0, { ...opcoes, respostas: ['fim'] });
+  confere(s1.compilou && s2.saida.startsWith(s1.saida) && s2.saida.endsWith('fim\n'), 'reexecução repete a saída com a mesma semente e o mesmo relógio', [s1, s2]);
+}
+
+// O modo que espera de verdade: trabalhador.js num worker_threads, parado em
+// Atomics.wait até a "página" escrever a resposta no SharedArrayBuffer.
+{
+  const ponte = `
+    const { parentPort, workerData } = require('node:worker_threads');
+    const fs = require('node:fs');
+    const vm = require('node:vm');
+    const ctx = { console, TextEncoder, TextDecoder, WebAssembly, Date, Math, JSON, Promise, Atomics, SharedArrayBuffer,
+      Int32Array, Uint8Array, setTimeout, fetch: () => Promise.reject(new Error('sem rede')),
+      postMessage: (m) => parentPort.postMessage(m) };
+    ctx.self = ctx;
+    ctx.importScripts = (a) => vm.runInContext(fs.readFileSync(workerData.web + '/' + a, 'utf8'), ctx, { filename: a });
+    vm.createContext(ctx);
+    vm.runInContext(fs.readFileSync(workerData.web + '/trabalhador.js', 'utf8'), ctx, { filename: 'trabalhador.js' });
+    parentPort.on('message', (m) => ctx.onmessage({ data: m }));
+  `;
+  const w = new Worker(ponte, { eval: true, workerData: { web } });
+  const canal = new SharedArrayBuffer(8 + 64 * 1024);
+  const ctl = new Int32Array(canal, 0, 2);
+  const responder = (linha) => {
+    if (linha === null) Atomics.store(ctl, 0, 2);
+    else {
+      const b = new TextEncoder().encode(linha);
+      new Uint8Array(canal, 8, b.length).set(b);
+      Atomics.store(ctl, 1, b.length);
+      Atomics.store(ctl, 0, 1);
+    }
+    Atomics.notify(ctl, 0);
+  };
+  const pedidos = [];
+  const final = new Promise((resolver, rejeitar) => {
+    const respostas = ['20', '22'];
+    w.on('message', (m) => {
+      if (m.tipo === 'pedirEntrada') {
+        pedidos.push(m.saida);
+        setTimeout(() => responder(respostas.shift() ?? null), 20); // o aluno demora um pouco
+      } else if (m.id === 1) resolver(m);
+    });
+    w.on('error', rejeitar);
+    setTimeout(() => rejeitar(new Error('tempo esgotado')), 10000);
+  });
+  w.postMessage({ tipo: 'iniciar', modulo, canal });
+  const soma = { arquivos: { 'p.gandr': 'var a = leia.inteiro("a? ")\nvar b = leia.inteiro("b? ")\nescreva("soma: ${a + b}")\n' } };
+  w.postMessage({ id: 1, op: 'executarInterativo', args: [soma, '', 0, { modo: 'bloquear' }] });
+  try {
+    const m = await final;
+    confere(m.ok && m.resultado.saida === 'a? b? soma: 42\n', 'leia espera a resposta no trabalhador (Atomics.wait)', m);
+    igual(JSON.stringify(pedidos), JSON.stringify(['a? ', 'b? ']), 'cada pedido traz só o que é novo');
+  } catch (e) {
+    confere(false, `leia interativo no worker: ${e.message}`);
+  }
+  await w.terminate();
+}
+
+// ----- preferências ---------------------------------------------------------------------------
+
+{
+  // Sem navegador não dá para abrir o diálogo; confere que a página e o app.js
+  // concordam nos campos e que o app.js guarda tudo na mesma chave.
+  const pagina = new TextDecoder().decode((await arquivoDoSite('index.html')).bytes);
+  const app = new TextDecoder().decode((await arquivoDoSite('app.js')).bytes);
+  for (const id of ['btPreferencias', 'dialogoPreferencias', 'prefTamanho', 'prefNivel', 'prefEntradaInterativa',
+    'prefMostrarEntrada', 'prefLembrarPainel', 'btPreferenciasPadrao', 'caixaEntrada']) {
+    confere(pagina.includes(`id="${id}"`), `index.html tem #${id}`);
+    confere(app.includes(`'${id}'`), `app.js usa #${id}`);
+  }
+  for (const chave of ['tamanhoFonte', 'nivelPadrao', 'entradaInterativa', 'mostrarEntrada', 'lembrarPainel', 'painel', 'ultimoProjeto']) {
+    confere(new RegExp(`\\b${chave}:`).test(app), `preferência ${chave} tem valor padrão`);
+  }
+  confere(app.includes("'gandr.preferencias'"), 'preferências guardadas em gandr.preferencias');
+}
+
 // ----- realce e markdown --------------------------------------------------------------------
 
 {
@@ -322,13 +728,32 @@ function programas(dir, lista) {
 }
 
 const ler = (p) => (existsSync(p) ? readFileSync(p, 'utf8').replace(/\r\n/g, '\n') : null);
-// Diferenças esperadas no navegador: arquivos de outros módulos (o editor só
-// conhece um arquivo), disco, sistema operacional e relógio de verdade.
-const PULAR_NO_NAVEGADOR = /importar[^\n]*de\s+"|arquivos\.|sistema\.plataforma|sistema\.ambiente|tempo_medicao/;
+// Diferenças esperadas no navegador: disco, sistema operacional, processos
+// externos, níveis da turma (vêm do pacote.toml no disco) e relógio de
+// verdade. Programas que importam outros arquivos (também com
+// `importar("nome")`) rodam como projetos com todos os .gandr da mesma pasta
+// (e subpastas).
+const PULAR_NO_NAVEGADOR = /arquivos\.|sistema\.plataforma|sistema\.ambiente|sistema\.executar|tempo_medicao|niveis_da_turma/;
+const IMPORTA_ARQUIVO = /importar[^\n]*de\s+"|importar\("/;
+
+function projetoDaPasta(principal) {
+  const dir = dirname(principal);
+  const arquivos = {};
+  const juntar = (d) => {
+    for (const nome of readdirSync(d)) {
+      const p = join(d, nome);
+      if (statSync(p).isDirectory()) juntar(p);
+      else if (nome.endsWith('.gandr')) arquivos[relative(dir, p).split('\\').join('/')] = ler(p);
+    }
+  };
+  juntar(dir);
+  return { principal: relative(dir, principal), arquivos };
+}
 {
   const lista = programas(join(raiz, 'conformidade'), []);
   let iguais = 0;
   let pulados = 0;
+  let comoProjeto = 0;
   const diferentes = [];
   const inicio = Date.now();
   for (const p of lista) {
@@ -342,13 +767,18 @@ const PULAR_NO_NAVEGADOR = /importar[^\n]*de\s+"|arquivos\.|sistema\.plataforma|
     const esperado = ler(p.replace(/\.gandr$/, '.saida')) || '';
     const errosEsperados = ler(p.replace(/\.gandr$/, '.erros')) || '';
     const passos = Number((texto.split('\n')[0].match(/^\/\/ passos:\s*(\d+)/) || [])[1]) || 200000000;
-    const r = g.executar(texto, entrada, passos);
+    let r;
+    if (IMPORTA_ARQUIVO.test(texto)) {
+      comoProjeto++;
+      r = g.executarProjeto(projetoDaPasta(p), entrada, passos);
+    } else r = g.executar(texto, entrada, passos);
     const codigosEsperados = [...errosEsperados.matchAll(/^erro\[(\w+)\]/gm)].map((m) => m[1]);
     const codigos = r.diagnosticos.filter((d) => d.severidade === 'erro').map((d) => d.codigo);
     if (r.saida === esperado && JSON.stringify(codigos) === JSON.stringify(codigosEsperados)) iguais++;
     else diferentes.push(`${rel}: saída ${r.saida === esperado ? 'igual' : 'diferente'}, erros ${JSON.stringify(codigos)} (esperado ${JSON.stringify(codigosEsperados)})`);
   }
-  console.log(`conformidade pelo .wasm: ${iguais} iguais, ${diferentes.length} diferentes, ${pulados} pulados (de ${lista.length}) em ${Date.now() - inicio} ms`);
+  console.log(`conformidade pelo .wasm: ${iguais} iguais (${comoProjeto} como projeto), ${diferentes.length} diferentes, ${pulados} pulados (de ${lista.length}) em ${Date.now() - inicio} ms`);
+  confere(comoProjeto >= 10, `programas com módulos rodaram como projeto (${comoProjeto})`);
   confere(diferentes.length === 0, 'toda a conformidade roda igual no .wasm', diferentes.join('\n'));
   confere(iguais >= 300, `pelo menos 300 programas de conformidade conferidos (${iguais})`);
 }

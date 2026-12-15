@@ -38,7 +38,7 @@
       </div>
       <div class="grupo">
         <button id="btFormatar" title="Arrumar recuo e espaços (Shift+Alt+F)">Formatar</button>
-        <button id="btDiagramas" title="Diagrama de classes e fluxogramas">Diagramas</button>
+        <button id="btDiagramas" title="Diagrama de classes, fluxogramas e árvore de chamadas">Diagramas</button>
         <label class="seletor">
           <span class="rotulo-seletor">Exemplos</span>
           <select id="selExemplos" aria-label="Abrir um exemplo">
@@ -47,9 +47,28 @@
         </label>
       </div>
       <div class="grupo">
-        <button id="btAbrir" title="Abrir um arquivo .gandr (ou .alg, .por, .delegua para traduzir)">Abrir arquivo</button>
-        <button id="btBaixar" title="Baixar o código como arquivo .gandr">Baixar arquivo</button>
+        <div class="menu" id="menuProjetoCaixa">
+          <button id="btMenuProjeto" aria-haspopup="menu" aria-expanded="false" aria-controls="menuProjeto" title="Projetos, arquivos, exportar e importar">
+            Projeto <span id="nomeProjeto" class="nome-projeto"></span>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4z"/></svg>
+          </button>
+          <div id="menuProjeto" class="menu-lista" role="menu" hidden>
+            <button role="menuitem" id="btNovoProjeto">Novo projeto</button>
+            <button role="menuitem" id="btAbrirProjeto">Abrir projeto guardado...</button>
+            <button role="menuitem" id="btRenomearProjeto">Renomear projeto</button>
+            <button role="menuitem" id="btApagarProjeto">Apagar projeto</button>
+            <hr>
+            <button role="menuitem" id="btExportarZip">Exportar projeto (.zip)</button>
+            <button role="menuitem" id="btExportarJson">Exportar projeto (.json)</button>
+            <button role="menuitem" id="btImportarProjeto">Importar projeto (.zip ou .json)</button>
+            <hr>
+            <button role="menuitem" id="btAbrir" title="Abrir um arquivo .gandr (ou .alg, .por, .delegua para traduzir) no projeto">Abrir arquivo no projeto</button>
+            <button role="menuitem" id="btBaixar" title="Baixar o arquivo aberto como .gandr">Baixar arquivo aberto</button>
+          </div>
+        </div>
+        <button id="btCompartilhar" title="Copiar um link com o código (ou o projeto inteiro) para mandar a alguém">Compartilhar</button>
         <button id="btAbrirExercicio" title="Abrir um exercício (arquivo .json do professor)">Abrir exercício</button>
+        <button id="btPreferencias" title="Tamanho da letra, nível dos arquivos novos, painéis e entrada">Preferências</button>
         <button id="btTema" class="icone" title="Trocar tema claro ou escuro" aria-label="Trocar tema claro ou escuro">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zm0 1.5v10a5 5 0 0 1 0-10z"/></svg>
         </button>
@@ -57,12 +76,14 @@
     </nav>
     <input type="file" id="arquivoCodigo" accept=".gandr,.alg,.por,.delegua,.egua,.txt" hidden>
     <input type="file" id="arquivoExercicio" accept=".json,application/json" hidden>
+    <input type="file" id="arquivoProjeto" accept=".zip,.json,application/zip,application/json" hidden>
   </header>
 
   <main class="principal">
     <section class="coluna-editor" aria-label="Código">
       <div class="faixa-arquivo">
-        <span id="nomeArquivo" class="nome-arquivo">programa.gandr</span>
+        <div id="abasArquivos" class="abas-arquivos" role="tablist" aria-label="Arquivos do projeto"></div>
+        <button id="btNovoArquivo" class="discreto" title="Criar um arquivo no projeto">+ Arquivo</button>
         <span id="situacaoVerificacao" class="situacao" aria-live="polite"></span>
       </div>
 
@@ -81,8 +102,8 @@
       <p id="dicaEditor" class="dica-editor">Tab recua; Esc e depois Tab sai do editor.</p>
       <div id="problemaDaLinha" class="problema-da-linha" aria-live="polite"></div>
 
-      <div class="entrada">
-        <label for="entrada">Entrada <span class="nota">(o que <code>leia</code> vai ler, uma linha por vez)</span></label>
+      <div class="entrada" id="caixaEntrada">
+        <label for="entrada">Entrada <span class="nota">(o que <code>leia</code> lê primeiro, uma linha por vez; quando acabar, o programa pergunta na Saída)</span></label>
         <textarea id="entrada" rows="3" spellcheck="false" placeholder="Digite aqui as linhas que o programa vai ler"></textarea>
       </div>
     </section>
@@ -93,6 +114,8 @@
         <button role="tab" id="abaProblemas" aria-controls="painelProblemas" aria-selected="false">Problemas <span id="contaProblemas" class="contador" hidden>0</span></button>
         <button role="tab" id="abaMemoria" aria-controls="painelMemoria" aria-selected="false">Memória</button>
         <button role="tab" id="abaDiagramas" aria-controls="painelDiagramas" aria-selected="false">Diagramas</button>
+        <button role="tab" id="abaTerminal" aria-controls="painelTerminal" aria-selected="false">Terminal</button>
+        <button role="tab" id="abaTestes" aria-controls="painelTestes" aria-selected="false">Testes <span id="contaTestes" class="contador" hidden>0</span></button>
         <button role="tab" id="abaExercicio" aria-controls="painelExercicio" aria-selected="false" hidden>Exercício</button>
       </div>
 
@@ -102,6 +125,14 @@
           <button id="btLimparSaida" class="discreto">Limpar</button>
         </div>
         <pre id="saida" class="saida" tabindex="0" aria-label="Saída do programa"></pre>
+        <form id="formLeia" class="campo-leia" hidden>
+          <label for="campoLeia">O programa está esperando uma linha:</label>
+          <div class="linha-leia">
+            <input id="campoLeia" autocomplete="off" spellcheck="false" autocapitalize="off">
+            <button class="primario">Enviar</button>
+            <button type="button" id="btFimEntrada" class="discreto" title="O próximo leia avisa que a entrada acabou (Ctrl+D)">Encerrar entrada</button>
+          </div>
+        </form>
         <div id="erroExecucao"></div>
       </div>
 
@@ -151,7 +182,48 @@
           <button id="btAtualizarDiagrama" class="discreto">Atualizar</button>
           <button id="btBaixarSvg" class="discreto">Baixar SVG</button>
         </div>
+        <p id="notaDiagrama" class="nota" aria-live="polite"></p>
         <div id="diagrama" class="diagrama"></div>
+      </div>
+
+      <div role="tabpanel" id="painelTerminal" class="painel painel-terminal" aria-labelledby="abaTerminal" hidden>
+        <div class="cabeca-painel">
+          <span id="situacaoTerminal" class="situacao" aria-live="polite">Digite uma expressão ou declaração e tecle Enter.</span>
+          <button id="btPararTerminal" class="discreto" disabled>Parar</button>
+          <button id="btReiniciarTerminal" class="discreto" title="Esquece tudo o que foi declarado (:limpar)">Recomeçar</button>
+          <button id="btLimparTerminal" class="discreto" title="Limpa a tela; as declarações continuam valendo">Limpar tela</button>
+        </div>
+        <div id="terminalHistorico" class="terminal-historico" role="log" aria-live="polite" tabindex="0" aria-label="Histórico do terminal"></div>
+        <div class="terminal-linha">
+          <span id="terminalPrompt" class="terminal-prompt" aria-hidden="true">&gt;&gt;</span>
+          <textarea id="terminalEntrada" rows="1" spellcheck="false" autocapitalize="off" autocomplete="off"
+                    aria-label="Comando do terminal" placeholder="por exemplo: var x = 3 * 7"></textarea>
+        </div>
+        <p class="nota">Enter avalia; Shift+Enter quebra a linha; blocos com <code>{</code> continuam até fechar;
+          setas para cima e para baixo trazem os comandos anteriores. <code>:ajuda</code> mostra os comandos.</p>
+      </div>
+
+      <div role="tabpanel" id="painelTestes" class="painel" aria-labelledby="abaTestes" hidden>
+        <div class="cabeca-painel">
+          <button id="btRodarTestes" class="primario" title="Roda todos os arquivos .teste.gandr do projeto">Rodar testes</button>
+          <button id="btRodarTestesArquivo" class="discreto" title="Roda só o arquivo de testes aberto">Só este arquivo</button>
+          <label class="filtro-testes">Filtro
+            <input id="filtroTestes" type="search" placeholder="parte do nome do teste" spellcheck="false" autocomplete="off">
+          </label>
+        </div>
+        <div id="resumoTestesProjeto" class="resumo-testes" aria-live="polite"></div>
+        <div id="testesVazio" class="vazio">
+          <p>Os testes ficam em arquivos com nome terminado em <code>.teste.gandr</code>, usando o módulo
+            <code>testes</code>:</p>
+          <pre class="bloco-entrada">importar { teste, afirmar } de testes
+importar { dobro } de "contas"
+
+teste("o dobro de 21", função() {
+    afirmar.igual(dobro(21), 42)
+})</pre>
+          <button id="btCriarTeste" type="button">Criar arquivo de testes</button>
+        </div>
+        <div id="resultadoTestes"></div>
       </div>
 
       <div role="tabpanel" id="painelExercicio" class="painel painel-exercicio" aria-labelledby="abaExercicio" hidden>
@@ -188,8 +260,89 @@
     </form>
   </dialog>
 
+  <div id="menuArquivo" class="menu-lista flutuante" role="menu" hidden>
+    <button role="menuitem" id="btRenomearArquivo">Renomear</button>
+    <button role="menuitem" id="btPrincipalArquivo">Definir como principal (o que Executar roda)</button>
+    <button role="menuitem" id="btApagarArquivo" class="perigo">Apagar arquivo</button>
+  </div>
+
+  <dialog id="dialogoNome" aria-labelledby="tituloDialogoNome">
+    <form method="dialog" id="formNome">
+      <h2 id="tituloDialogoNome">Nome</h2>
+      <label for="campoNome" id="rotuloNome">Nome</label>
+      <input id="campoNome" required maxlength="160" autocomplete="off" spellcheck="false">
+      <p id="erroNome" class="erro-campo" role="alert"></p>
+      <div class="acoes-dialogo">
+        <button value="cancelar" formnovalidate class="discreto">Cancelar</button>
+        <button value="ok" id="okNome" class="primario">Confirmar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dialogoProjetos" aria-labelledby="tituloDialogoProjetos">
+    <form method="dialog">
+      <h2 id="tituloDialogoProjetos">Projetos guardados neste navegador</h2>
+      <ul id="listaProjetos" class="lista-projetos"></ul>
+      <div class="acoes-dialogo">
+        <button value="fechar" class="discreto">Fechar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dialogoCompartilhar" aria-labelledby="tituloCompartilhar">
+    <form method="dialog">
+      <h2 id="tituloCompartilhar">Compartilhar por link</h2>
+      <p class="nota">O código vai comprimido dentro do próprio link: nada é enviado a servidor nenhum. Quem abrir o link recebe uma cópia.</p>
+      <fieldset class="escolhas">
+        <legend>O que vai no link</legend>
+        <label><input type="radio" name="oQue" value="arquivo" checked> Só o arquivo aberto (<span id="arquivoCompartilhado"></span>)</label>
+        <label><input type="radio" name="oQue" value="projeto"> O projeto inteiro (<span id="arquivosCompartilhados"></span>)</label>
+        <label><input type="checkbox" id="compartilharEntrada"> Incluir o campo de entrada</label>
+      </fieldset>
+      <label for="linkCompartilhado">Link</label>
+      <textarea id="linkCompartilhado" rows="3" readonly spellcheck="false"></textarea>
+      <p id="tamanhoLink" class="nota"></p>
+      <div class="acoes-dialogo">
+        <button value="fechar" class="discreto">Fechar</button>
+        <button type="button" id="btCopiarLink" class="primario">Copiar link</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dialogoPreferencias" aria-labelledby="tituloPreferencias">
+    <form method="dialog">
+      <h2 id="tituloPreferencias">Preferências</h2>
+      <p class="nota">Ficam guardadas neste navegador, junto com o último projeto aberto.</p>
+      <label class="campo-preferencia">Tamanho da letra do código: <strong><span id="valorTamanho">14</span> px</strong>
+        <input type="range" id="prefTamanho" min="11" max="24" step="1" value="14">
+      </label>
+      <label class="campo-preferencia">Nível dos arquivos e projetos novos
+        <select id="prefNivel">
+          <option value="completo">completo (sem restrição)</option>
+          <option value="algoritmos1">algoritmos 1</option>
+          <option value="algoritmos2">algoritmos 2</option>
+          <option value="poo">POO</option>
+          <option value="estruturas">estruturas de dados</option>
+        </select>
+      </label>
+      <label class="campo-preferencia em-linha"><input type="checkbox" id="prefEntradaInterativa">
+        Quando o campo de entrada acabar, o programa pergunta na Saída</label>
+      <label class="campo-preferencia em-linha"><input type="checkbox" id="prefMostrarEntrada">
+        Mostrar o campo de entrada embaixo do editor</label>
+      <label class="campo-preferencia em-linha"><input type="checkbox" id="prefLembrarPainel">
+        Abrir no último painel usado (Saída, Memória, Terminal...)</label>
+      <div class="acoes-dialogo">
+        <button type="button" id="btPreferenciasPadrao" class="discreto">Voltar ao padrão</button>
+        <button value="fechar" class="primario">Fechar</button>
+      </div>
+    </form>
+  </dialog>
+
   <div id="aviso" class="aviso-flutuante" role="status" aria-live="polite" hidden></div>
 
+  <script src="projeto.js"></script>
+  <script src="compartilhar.js"></script>
+  <script src="exemplos.js"></script>
   <script src="realce.js"></script>
   <script src="markdown.js"></script>
   <script src="memoria.js"></script>

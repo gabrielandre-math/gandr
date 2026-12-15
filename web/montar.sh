@@ -26,15 +26,22 @@ rm -rf "$dist"
 mkdir -p "$dist/fontes" "$dist/exemplos" "$dist/imagens"
 cp "$wasm" "$dist/gandr.wasm"
 cp "$aqui/index.html" "$aqui/estilo.css" "$aqui/app.js" "$aqui/memoria.js" \
-   "$aqui/markdown.js" "$aqui/realce.js" "$aqui/nucleo.js" "$aqui/trabalhador.js" "$dist/"
+   "$aqui/markdown.js" "$aqui/realce.js" "$aqui/nucleo.js" "$aqui/trabalhador.js" \
+   "$aqui/projeto.js" "$aqui/compartilhar.js" "$aqui/exemplos.js" "$dist/"
 cp "$aqui/exemplos/"*.json "$dist/exemplos/"
-# programas de exemplos/ que aparecem no menu Exemplos do editor
-for ex in ola media tabuada notas frequencia algoritmos erro_didatico poo/banco poo/zoologico; do
-    cp "$raiz/exemplos/$ex.gandr" "$dist/exemplos/"
+# programas de exemplos/ (menos os exercícios) para o menu Exemplos, com as
+# subpastas, e um índice "caminho<TAB>nível" que o editor usa para agrupar
+# os que não estão no catálogo de exemplos.js
+(cd "$raiz/exemplos" && find . -name '*.gandr' -not -path './exercicios/*' | sed 's|^\./||' | LC_ALL=C sort) |
+while IFS= read -r ex; do
+    mkdir -p "$dist/exemplos/$(dirname "$ex")"
+    cp "$raiz/exemplos/$ex" "$dist/exemplos/$ex"
+    nivel=$(sed -n 's/^#n[^ ]*vel[[:space:]]*\([a-z0-9]*\).*/\1/p' "$raiz/exemplos/$ex" | head -n 1)
+    printf '%s\t%s\n' "$ex" "$nivel" >> "$dist/exemplos/indice.txt"
 done
 cp "$aqui/fontes/"* "$dist/fontes/"
 cp "$raiz/assets/marca.png" "$dist/imagens/marca.png"
 
 tamanho=$(wc -c < "$dist/gandr.wasm" | tr -d ' ')
 echo "pronto: $dist (gandr.wasm com $tamanho bytes)"
-echo "para abrir: python3 -m http.server -d \"$dist\" 8000  e visite http://localhost:8000/"
+echo "para abrir: python3 \"$aqui/servir.py\"  e visite http://localhost:8000/"

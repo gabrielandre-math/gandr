@@ -14,6 +14,8 @@ gandr_cli = { path = "../gandr_cli" }
 gandr_diagnosticos = { path = "../gandr_diagnosticos" }
 gandr_sintaxe = { path = "../gandr_sintaxe" }
 gandr_vm = { path = "../gandr_vm" }
+gandr_padrao = { path = "../gandr_padrao" }
+gandr_semantica = { path = "../gandr_semantica" }
 gandr_formatador = { path = "../gandr_formatador" }
 gandr_diagramas = { path = "../gandr_diagramas" }
 gandr_dialetos = { path = "../gandr_dialetos" }
