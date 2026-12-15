@@ -188,10 +188,10 @@ escolha comando {
 
 tente {
     var n = inteiro.converter(leia())
-} pegue (e: ErroDeConversão) {
-    escreva("Digite um número: ", e.mensagem)
-} pegue (e) {
-    escreva("Outro erro: ", e)
+} pegue (erro: ErroDeConversão) {      // `e` é o operador lógico, por isso o nome é `erro`
+    escreva("Digite um número: ", erro.mensagem)
+} pegue (erro) {
+    escreva("Outro erro: ", erro)
 } senão {
     escreva("sem erro")           // como na Delégua
 } finalmente {
@@ -307,7 +307,11 @@ classe Serviço herda Base mescla Registrável { ... }
 - Sobrescrita exige anotação `@sobrescreve`, com erro se nada for sobrescrito (pega erro de digitação no nome).
 - Interfaces podem ser declaradas depois do uso e importadas de outros módulos (limitações documentadas da Delégua).
 - `x é Círculo` testa tipo e estreita o tipo dentro do `se`. `tipo de x` devolve o nome do tipo (como na Delégua).
-- **Sobrecarga de operadores**: `operador +(outro: Vetor2): Vetor2`, também `-`, `*`, `/`, `==`, `<` (via `comparar`), `[]` (índice), `chamar`.
+- **Sobrecarga de operadores**: `operador +(outro: Vetor2): Vetor2`, também `-`, `*`, `/`, `\`, `%`, `**`, `==`, `<` (ou `comparar` de `Comparável<T>`), `[]` (leitura por índice), `[]=` (escrita por índice) e `chamar` (o objeto usado como função). `!=`, `>`, `<=` e `>=` vêm de `==` e `<`; `contém`, `índice` e `contar` dos vetores usam o `operador ==` da classe.
+- **Dois métodos padrão com o mesmo nome** vindos de interfaces diferentes são um erro (`E2043`): a classe escreve a sua versão. Um método herdado da classe mãe tem prioridade sobre o padrão de uma interface.
+- **Polimorfismo**: chamar pela variável da mãe um método que só a filha tem é erro, com a dica de testar o tipo antes (`se a é Gato { a.ronronar() }`).
+- **Iteradores próprios**: a classe que implementa `Iterável<T>` (método `iterador()`) ou `Iterador<T>` (`temPróximo()` e `próximo()`) funciona em `para x em objeto`.
+- **Cadeias fluentes**: uma linha que começa com `.` ou `?.` continua a expressão da linha anterior, para escrever `biblioteca.adicionar(a)` e, abaixo, `.adicionar(b)`.
 - **Extensões** (como na Delégua): `extensão texto { gritar(): texto { retorna isto.maiúsculo() + "!" } }`, visíveis só onde o módulo da extensão é importado.
 - **Classe estrangeira** (FFI, como na Delégua): `classe estrangeira Janela @biblioteca("gtk") { ... }`, liberada só no nível Completo e fora do modo sandbox.
 
@@ -337,6 +341,17 @@ A Delégua não tem enumerações nem casamento de padrões; os registros substi
 
 ### 7.4 Decoradores
 Sintaxe igual à da Delégua, `@nome.pontuado(chave = valor)`, aplicável a classe, método, propriedade, função e chamada. Diferença: os decoradores da biblioteca padrão têm significado definido (`@teste`, `@sobrescreve`, `@obsoleto("use x")`, `@pura`, `@complexidade("O(n log n)")`, `@limiteTempo(2s)`), e os de usuário são metadados lidos por reflexão (`refletir(Classe).decoradores`), útil para frameworks como o Líquido.
+
+`refletir(valor)` devolve um registro `Reflexão` com `nome`, `tipo` (`classe`, `registro`, `enumeração`...), `pai`, `campos`, `métodos`, `decoradores` e `decoradoresDe` (decoradores de cada método). `@memorizar` vale para funções (o resultado de um método pode depender do estado do objeto) e `@obsoleto` para funções e métodos; decoradores com outros nomes são aceitos como anotações, e um nome parecido com um decorador do Gandr (`@memoriza`) dá erro com sugestão.
+
+### 7.5 Estado da implementação (fase 2)
+Tudo o que está nesta seção roda na versão atual e está coberto pela suíte de conformidade (`conformidade/11_classes` a `conformidade/22_pilares`), com a saída ou as mensagens de erro exatas. Diferenças em relação ao texto acima:
+
+- A chamada ao construtor da mãe é sempre `super.construtor(...)`; `super(...)` sozinho é erro com essa sugestão.
+- Restrições de genéricos usam dois pontos: `classe Recinto<T: Animal>`, `função maior<T: Comparável<T>>(a: T, b: T): T`.
+- Os métodos padrão de interface podem ser escritos com ou sem a palavra `padrão`: o que tem corpo é padrão.
+- Erros podem ser criados com ou sem `novo` (`falhar novo ErroDeValor("x")` ou `falhar ErroDeValor("x")`); um texto em `falhar` vira `Erro`.
+- `dispersão()` ainda não faz parte do protocolo: objetos em conjuntos e como chaves de dicionário usam identidade, e registros usam os campos.
 
 ## 8. Módulos e pacotes
 
@@ -454,9 +469,9 @@ Declarados no topo do arquivo (`#nível algoritmos1`) ou no `pacote.toml` da tur
 |---|---|
 | `algoritmos1` | variáveis, tipos básicos, operadores, `se`, `escolha` simples, laços, `escreva`/`leia`, vetores, funções simples; tipos podem ser omitidos |
 | `algoritmos2` | matrizes, dicionários, conjuntos, tuplas, recursão, funções de ordem superior, texto avançado, arquivos |
-| `poo` | classes, `novo`, visibilidade, herança, interfaces, abstratas, polimorfismo, exceções, registros, enumerações; anotações obrigatórias em parâmetros e propriedades |
-| `estruturas` | genéricos, módulos `estruturas` e `algoritmos`, opcionais avançados, iteradores próprios |
-| `completo` | tudo: mesclas, extensões, sobrecarga de operadores, decoradores com reflexão, FFI, importação dinâmica, `qualquer` |
+| `poo` | a orientação a objetos inteira: classes, `novo`, visibilidade, herança, interfaces, abstratas, polimorfismo, mesclas, extensões, genéricos, sobrecarga de operadores, iteradores próprios, decoradores com reflexão, exceções, registros, enumerações, módulos; anotações obrigatórias em parâmetros e propriedades |
+| `estruturas` | módulos `estruturas` e `algoritmos`, opcionais avançados |
+| `completo` | tudo: FFI, importação dinâmica, `qualquer` |
 
 O professor pode criar níveis próprios (lista de recursos permitidos e proibidos), por exemplo proibir `ordenar()` numa lista em que o aluno deve implementar a ordenação.
 
