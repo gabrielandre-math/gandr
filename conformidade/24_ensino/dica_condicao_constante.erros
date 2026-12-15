@@ -1,0 +1,30 @@
+dica[D0004]: o laço nunca executa: a condição é sempre falsa
+ --> dica_condicao_constante.gandr:3:10
+  |
+3 | enquanto falso {
+  |          ^^^^^ sempre falsa
+  |
+  = explicação: o `enquanto` testa a condição antes da primeira volta; com falso, o corpo nunca roda
+  = sugestão: confira a condição; se o laço não é mais necessário, apague-o
+  = saiba mais: gandr explicar D0004
+
+dica[D0004]: laço sem fim: a condição nunca muda
+  --> dica_condicao_constante.gandr:11:10
+   |
+11 | enquanto verdadeiro {
+   |          ^^^^^^^^^^ a condição é sempre verdadeira
+   |
+   = explicação: nada dentro do laço o termina: não há `sustar`, `retorna` nem `falhar`
+   = sugestão: use uma condição que mude dentro do laço, ou um `sustar` quando o trabalho acabar
+   = saiba mais: gandr explicar D0004
+
+erro[E3021]: o programa passou de 2000 passos e foi interrompido
+  --> dica_condicao_constante.gandr:12:10
+   |
+12 |     n += 1
+   |          ^ o erro aconteceu aqui
+   |
+   = explicação: isto costuma ser um laço infinito: a condição de parada nunca fica falsa
+   = sugestão: confira se a variável da condição muda dentro do laço
+   = saiba mais: gandr explicar E3021
+

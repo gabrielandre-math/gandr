@@ -1,0 +1,10 @@
+dica[D0007]: o método `paraFahrenheit` não usa `isto`
+ --> dica_metodo_sem_isto.gandr:5:5
+  |
+5 |     paraFahrenheit(c: real): real { retorna c * 9 / 5 + 32 }
+  |     ^^^^^^^^^^^^^^ não lê nem muda nada do objeto
+  |
+  = explicação: um método que não usa o objeto não precisa de um objeto para ser chamado
+  = sugestão: marque-o como `estático` e chame com Termômetro.paraFahrenheit(...), ou mova-o para uma função fora da classe
+  = saiba mais: gandr explicar D0007
+

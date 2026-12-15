@@ -103,6 +103,10 @@ pub trait Ambiente {
     fn ler_linha(&mut self) -> Option<String>;
     /// Garante que tudo o que foi escrito apareceu (antes de mostrar um erro, por exemplo).
     fn descarregar(&mut self) {}
+    /// Há uma pessoa no terminal (para `pausar()` esperar o Enter)?
+    fn interativo(&self) -> bool {
+        false
+    }
 }
 
 /// Terminal de verdade.
@@ -125,6 +129,11 @@ impl Ambiente for Terminal {
 
     fn descarregar(&mut self) {
         let _ = self.saida.flush();
+    }
+
+    fn interativo(&self) -> bool {
+        use std::io::IsTerminal;
+        std::io::stdin().is_terminal() && std::io::stdout().is_terminal()
     }
 
     fn ler_linha(&mut self) -> Option<String> {
@@ -304,14 +313,9 @@ impl Vm {
     /// (o REPL usa isso para mostrar o resultado de uma expressão).
     pub fn executar(&mut self, principal: Rc<Proto>, nglobais: usize) -> Resultado<Valor> {
         if self.globais.len() < nglobais {
-            // Com observador, as globais ainda não declaradas ficam ausentes
-            // para não aparecerem no retrato da memória.
-            let vazio = if self.observador.is_some() {
-                Valor::Ausente
-            } else {
-                Valor::Nulo
-            };
-            self.globais.resize(nglobais, vazio);
+            // As globais ainda não declaradas ficam ausentes para não aparecerem
+            // no retrato da memória (`memória()`, rastreio, depurador).
+            self.globais.resize(nglobais, Valor::Ausente);
         }
         self.criar_embutidas();
         self.pilha.clear();
@@ -1318,6 +1322,7 @@ impl Vm {
                     }
                     self.pilha.push(Valor::Conjunto(Rc::new(RefCell::new(d))));
                 }
+                Op::ContaTroca => self.contadores.trocas += 1,
                 Op::Memorizar => {
                     let f = self.pop();
                     self.pilha.push(poo::memorizar(f));
@@ -1495,7 +1500,7 @@ pub fn contem(colecao: &Valor, item: &Valor) -> Resultado<bool> {
     })
 }
 
-fn indice_fora(i: i64, n: usize, o_que: &str) -> ErroExec {
+pub fn indice_fora(i: i64, n: usize, o_que: &str) -> ErroExec {
     let faixa = if n == 0 {
         format!("o {o_que} está vazio")
     } else {

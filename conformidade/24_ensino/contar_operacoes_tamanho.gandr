@@ -1,0 +1,8 @@
+// O valor entre parênteses é o tamanho mostrado na tabela; o bloco recebe n.
+contar operações(n * n) para n em [10, 20, 40] {
+    var soma = 0
+    para i de 1 até n * n { soma += i }
+}
+contar operações para n em [5, 5] {
+    escreva(n)
+}

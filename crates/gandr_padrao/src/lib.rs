@@ -4,6 +4,7 @@
 //! `gandr_semantica::nativas`; aqui ficam as implementações, ligadas pelo nome.
 //! O teste `toda_assinatura_tem_implementacao` garante que nenhuma falte.
 
+mod ensino;
 mod modulos;
 
 use gandr_diagnosticos::sem_acentos;
@@ -27,7 +28,9 @@ pub fn nativas() -> Vec<(&'static str, FnNativa)> {
         .map(|n| {
             (
                 n.nome,
-                nativa(n.nome).unwrap_or_else(|| panic!("nativa sem implementação: {}", n.nome)),
+                nativa(n.nome)
+                    .or_else(|| ensino::nativa(n.nome))
+                    .unwrap_or_else(|| panic!("nativa sem implementação: {}", n.nome)),
             )
         })
         .collect()
@@ -39,9 +42,11 @@ pub fn metodos() -> Vec<DefMetodo> {
         .map(|m| DefMetodo {
             receptor: m.receptor as u8,
             nome: m.nome,
-            f: metodo(m.receptor, m.nome).unwrap_or_else(|| {
-                panic!("método sem implementação: {}.{}", m.receptor.nome(), m.nome)
-            }),
+            f: metodo(m.receptor, m.nome)
+                .or_else(|| ensino::metodo(m.receptor, m.nome))
+                .unwrap_or_else(|| {
+                    panic!("método sem implementação: {}.{}", m.receptor.nome(), m.nome)
+                }),
         })
         .collect()
 }

@@ -1,0 +1,38 @@
+Conta (classe do programa)
+  Uma conta bancária simples.
+  O saldo nunca fica negativo.
+  Campos:
+    titular: texto
+      Nome de quem é dono da conta.
+    privado saldo: real
+  Métodos:
+    construtor(titular: texto)
+    depositar(valor: real): vazio
+      Põe dinheiro na conta.
+    saldoAtual(): real
+Poupança (classe do programa)
+  Herda de Conta.
+  Campos:
+    titular: texto (de Conta)
+      Nome de quem é dono da conta.
+    privado saldo: real (de Conta)
+    taxa: real
+  Métodos:
+    depositar(valor: real): vazio (de Conta)
+      Põe dinheiro na conta.
+    saldoAtual(): real (de Conta)
+total(v: real[]): real (função do programa)
+  Soma os elementos do vetor.
+Conta (classe do programa)
+  Uma conta bancária simples.
+  O saldo nunca fica negativo.
+  Campos:
+    titular: texto
+      Nome de quem é dono da conta.
+    privado saldo: real
+  Métodos:
+    construtor(titular: texto)
+    depositar(valor: real): vazio
+      Põe dinheiro na conta.
+    saldoAtual(): real
+10.0 Ana

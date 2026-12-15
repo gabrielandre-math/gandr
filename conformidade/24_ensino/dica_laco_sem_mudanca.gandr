@@ -1,0 +1,6 @@
+// passos: 2000
+var i = 0
+var n = 3
+enquanto i < n {
+    escreva(i)
+}

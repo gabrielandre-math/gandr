@@ -589,6 +589,10 @@ fn exibir_em(
                 }
                 return;
             }
+            if eh_medicao(c) {
+                s.push_str(&texto_medicao(&o.campos.borrow()));
+                return;
+            }
             let (nome, nomes): (Rc<str>, Vec<Rc<str>>) = match (c.tipo, o.variante) {
                 (3, Some(i)) => (
                     c.variantes[i as usize].0.clone(),
@@ -634,6 +638,45 @@ fn exibir_em(
 }
 
 /// Número com `casas` decimais e vírgula, como se escreve no Brasil.
+/// O registro embutido `Medição` (resultado de `medir { }`).
+pub fn eh_medicao(c: &ClasseRt) -> bool {
+    let k = gandr_diagnosticos::CLASSES_EXTRAS
+        .iter()
+        .position(|n| *n == "Medição")
+        .unwrap_or(usize::MAX);
+    c.tipo == 2
+        && c.global as usize == gandr_diagnosticos::CLASSES_ERRO.len() + k
+        && &*c.nome == "Medição"
+}
+
+/// Texto de uma medição: "Medição: 3 comparações, 1 troca, ..., 0,012 ms".
+pub fn texto_medicao(campos: &[Valor]) -> String {
+    const NOMES: [(&str, &str); 7] = [
+        ("comparação", "comparações"),
+        ("troca", "trocas"),
+        ("atribuição", "atribuições"),
+        ("acesso", "acessos"),
+        ("chamada", "chamadas"),
+        ("alocação", "alocações"),
+        ("passo", "passos"),
+    ];
+    let mut partes = Vec::new();
+    for (i, (um, varios)) in NOMES.iter().enumerate() {
+        let n = match campos.get(i) {
+            Some(Valor::Inteiro(n)) => *n,
+            _ => 0,
+        };
+        partes.push(format!("{n} {}", if n == 1 { um } else { varios }));
+    }
+    let ms = match campos.get(7) {
+        Some(Valor::Real(x)) => *x,
+        Some(Valor::Inteiro(n)) => *n as f64,
+        _ => 0.0,
+    };
+    // Ponto decimal, como os outros reais que o programa escreve.
+    format!("Medição: {}, {ms:.3} ms", partes.join(", "))
+}
+
 pub fn formatar_numero(x: f64, casas: usize) -> String {
     format!("{x:.casas$}").replace('.', ",")
 }

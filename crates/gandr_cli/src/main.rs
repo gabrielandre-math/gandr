@@ -14,6 +14,7 @@ use std::io::{IsTerminal, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
+mod ajuda;
 mod comandos;
 
 const AJUDA: &str = "\
@@ -47,6 +48,8 @@ Uso:
   gandr bytecode <arquivo.gandr>     mostra o bytecode que a máquina virtual executa
   gandr explicar <código>            explica um erro, por exemplo: gandr explicar E2001
   gandr explicar --todos             lista todos os códigos de erro
+  gandr ajuda <nome> [arquivo]       explica uma palavra-chave, tipo, função, método
+                                     (texto.dividir), módulo ou classe do arquivo
   gandr repl                         modo interativo (também: gandr sem argumentos)
   gandr --versão                     mostra a versão
 ";
@@ -408,6 +411,7 @@ fn main() -> ExitCode {
             println!("gandr {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
         }
+        Some("ajuda") if args.len() > 1 => ajuda::cmd_ajuda(&args[1..]),
         Some("ajuda") | Some("--ajuda") | Some("-h") | Some("--help") => {
             print!("{AJUDA}");
             ExitCode::SUCCESS

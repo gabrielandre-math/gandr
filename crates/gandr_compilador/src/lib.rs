@@ -733,9 +733,32 @@ impl<'a> Compilador<'a> {
         }
     }
 
+    /// `v[i], v[j] = v[j], v[i]` num vetor: conta como uma troca (`medir`).
+    fn eh_troca_de_vetor(&self, alvos: &[Expr], valor: &Expr) -> bool {
+        let ExprK::Tupla(valores) = &valor.tipo else {
+            return false;
+        };
+        let ([a, b], [x, y]) = (alvos, valores.as_slice()) else {
+            return false;
+        };
+        let (ExprK::Indice(va, ia), ExprK::Indice(vb, ib)) = (&a.tipo, &b.tipo) else {
+            return false;
+        };
+        let eh_vetor = matches!(
+            self.a.tipos.get(&va.id),
+            Some(Tipo::Vetor(_)) | Some(Tipo::Qualquer) | None
+        );
+        eh_vetor
+            && va.mesma_forma(vb)
+            && !ia.mesma_forma(ib)
+            && x.mesma_forma(b)
+            && y.mesma_forma(a)
+    }
+
     fn atribuicao(&mut self, alvo: &Expr, op: Option<OpBin>, valor: &Expr) {
         match &alvo.tipo {
             ExprK::Tupla(alvos) => {
+                let troca = self.eh_troca_de_vetor(alvos, valor);
                 // avalia todos os valores antes de atribuir (a, b = b, a troca)
                 self.expr(valor);
                 let tmp = self.novo_slot("(tupla)");
@@ -769,6 +792,9 @@ impl<'a> Compilador<'a> {
                             }
                         }
                     }
+                }
+                if troca {
+                    self.emitir(Op::ContaTroca, alvo.span);
                 }
             }
             ExprK::Indice(c, i) => {
@@ -1065,6 +1091,14 @@ impl<'a> Compilador<'a> {
                     self.expr(objeto);
                     let n = self.argumentos(e.id, args);
                     self.emitir(Op::ChamaMetodo(m, n as u8), span);
+                    return;
+                }
+                if let Some(t) = self.a.ajudas.get(&e.id) {
+                    // `ajuda(Classe)`: o verificador já montou o texto (tipos e documentação).
+                    let t: Rc<str> = format!("{}{t}", gandr_semantica::ajuda::MARCA).into();
+                    self.expr(funcao);
+                    self.constante(Constante::Texto(t), span);
+                    self.emitir(Op::Chama(1), span);
                     return;
                 }
                 if self.chamada_poo(e, funcao, args) {

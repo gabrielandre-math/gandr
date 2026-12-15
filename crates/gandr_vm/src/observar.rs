@@ -148,6 +148,11 @@ fn endereco<T: ?Sized>(r: &Rc<T>) -> usize {
 }
 
 impl Vm {
+    /// Trecho do código que está executando agora (a última chamada feita).
+    pub fn trecho_atual(&self) -> Span {
+        self.span_atual
+    }
+
     /// Quantos quadros há na pilha de chamadas.
     pub fn profundidade(&self) -> usize {
         self.quadros.len()

@@ -1,0 +1,9 @@
+erro[E1007]: código de dica desconhecido `D9999`
+ --> dicas_codigo_desconhecido.gandr:1:17
+  |
+1 | #dicas desligar D9999
+  |                 ^^^^^ não é uma dica (D) nem um aviso (W)
+  |
+  = sugestão: veja os códigos com `gandr explicar D0002`, `gandr explicar W0101`...
+  = saiba mais: gandr explicar E1007
+

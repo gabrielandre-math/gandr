@@ -1,0 +1,12 @@
+dica[D0006]: a recursão em `infinita` não tem caso base
+ --> estouro_de_pilha_pego.gandr:2:48
+  |
+2 | função infinita(n: inteiro): inteiro { retorna infinita(n + 1) }
+  |        --------                                ^^^^^^^^^^^^^^^ chama a si mesma sempre
+  |        |
+  |        não há `se` que pare a recursão
+  |
+  = explicação: toda chamada faz outra chamada, até a pilha estourar (E3020)
+  = sugestão: comece com o caso base: se n <= 1 { retorna ... }
+  = saiba mais: gandr explicar D0006
+

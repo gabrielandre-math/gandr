@@ -1,0 +1,12 @@
+dica[D0003]: troca sem variável auxiliar
+ --> dica_troca_sem_auxiliar.gandr:4:1
+  |
+3 | a = b
+  | ----- o valor antigo de `a` se perde aqui
+4 | b = a
+  | ^^^^^ aqui `a` já tem o valor de `b`
+  |
+  = explicação: depois da primeira atribuição, `a` e `b` têm o mesmo valor; a segunda não desfaz isso
+  = sugestão: use uma variável auxiliar (var aux = a; a = b; b = aux) ou a troca em tupla: a, b = b, a
+  = saiba mais: gandr explicar D0003
+

@@ -156,6 +156,9 @@ pub enum Op {
     NovoConjunto(u32),
     /// função -> a mesma função, lembrando os resultados (`@memorizar`).
     Memorizar,
+    /// Conta uma troca de dois elementos de um vetor (`v[i], v[j] = v[j], v[i]`),
+    /// para `medir` e `contar operações`. Não mexe na pilha.
+    ContaTroca,
 }
 
 /// Descrição de uma classe para `DefineClasse`.
@@ -354,6 +357,7 @@ fn nome_op(op: &Op) -> (&'static str, String) {
         Relancar => ("RELANCA", s("")),
         NovoConjunto(n) => ("NOVO_CONJUNTO", format!("{n}")),
         Memorizar => ("MEMORIZA", s("")),
+        ContaTroca => ("CONTA_TROCA", s("")),
     }
 }
 

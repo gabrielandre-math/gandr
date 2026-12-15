@@ -8,7 +8,7 @@
 use super::*;
 use crate::nativas::MODULOS_PADRAO;
 use crate::tipos::RefClasse;
-use gandr_diagnosticos::{CLASSES_ERRO, CLASSES_EXTRAS};
+use gandr_diagnosticos::{CAMPOS_MEDICAO, CLASSES_ERRO, CLASSES_EXTRAS};
 
 /// Índices das classes embutidas (são as primeiras globais e as primeiras classes).
 pub const ERRO: u32 = 0;
@@ -16,6 +16,7 @@ pub const COMPARAVEL: u32 = CLASSES_ERRO.len() as u32;
 pub const ITERADOR: u32 = COMPARAVEL + 1;
 pub const ITERAVEL: u32 = COMPARAVEL + 2;
 pub const REFLEXAO: u32 = COMPARAVEL + 3;
+pub const MEDICAO: u32 = COMPARAVEL + 4;
 
 #[derive(Debug, Clone)]
 pub struct InfoCampo {
@@ -483,6 +484,33 @@ impl Contexto {
             "construtor",
             sig(params, Tipo::Vazio),
             REFLEXAO,
+            false,
+        ));
+        self.classes.push(info);
+        // Medição (resultado de `medir { }`)
+        let mut info = self.info_embutida("Medição", TipoClasse::Registro, MEDICAO);
+        let mut params = Vec::new();
+        for c in CAMPOS_MEDICAO {
+            let t = if *c == "tempo" {
+                Tipo::Real
+            } else {
+                Tipo::Inteiro
+            };
+            info.campos.push(InfoCampo {
+                nome: (*c).into(),
+                tipo: t.clone(),
+                vis: Visibilidade::Publico,
+                constante: true,
+                dona: MEDICAO,
+                span: sem_span(),
+                tem_valor: false,
+            });
+            params.push(param(c, t, false));
+        }
+        info.construtor = Some(Self::metodo_embutido(
+            "construtor",
+            sig(params, Tipo::Vazio),
+            MEDICAO,
             false,
         ));
         self.classes.push(info);
