@@ -103,7 +103,7 @@ Ensino e editores (fase 3):
 - **Máquina que não cai.** Estruturas com ciclo não derrubam `escreva`, `==`, `clonar` nem o visualizador; um coletor de ciclos sobre a contagem de referências libera objetos que apontam uns para os outros (`coletarCiclos()` força uma coleta); limites de memória e de tempo param o programa com erro codificado, recursão funda nunca estoura a pilha do Rust e um defeito interno aparece como E3099, em português.
 - **Formatador.** `gandr formatar` deixa o código no estilo único da linguagem (`--verificar` para o CI).
 - **Ajuda e dicas.** `ajuda("vetor.ordenar")` ou `gandr ajuda texto.dividir` explicam palavras-chave, tipos, funções, métodos, módulos e as classes do próprio programa. Dicas pedagógicas (`D0002` a `D0011`) apontam troca sem variável auxiliar, laço que não muda a condição, recursão sem caso base e outros vícios comuns, sem impedir a execução; `#dicas desligar D0003` desliga uma delas.
-- **Dialetos.** Programas de VisuAlg (`.alg`), Portugol Studio (`.por`) e Delégua (`.delegua`) rodam direto com `gandr programa.alg` e herdam as mensagens, o depurador, o visualizador e o corretor; `gandr traduzir` converte o arquivo para Gandr.
+- **Dialetos.** Programas de VisuAlg (`.alg`), Portugol Studio (`.por`), Delégua (`.delegua`, `.egua`), Pituguês (`.pitu`), Potigol (`.poti`), Calango (`.calango`), Mapler (`.mapler`), Portugol IPT (`.ipt`), BIRL (`.birl`), Prisma (`.prisma`), Tenda (`.tenda`) e Guarani (`.guarani`) rodam direto com `gandr programa.alg` e herdam as mensagens, o depurador, o visualizador e o corretor; `gandr traduzir` converte o arquivo para Gandr, e `--de <dialeto>` ou a diretiva `#dialeto nome` escolhem o dialeto de um arquivo com outra extensão. Veja [`docs/dialetos.md`](docs/dialetos.md).
 
 Estruturas de Dados, pacotes e tradução (fase 4):
 
@@ -400,7 +400,7 @@ gandr/
 │  ├─ gandr_compilador/     árvore verificada para bytecode
 │  ├─ gandr_vm/             máquina virtual de pilha
 │  ├─ gandr_padrao/         funções e métodos embutidos, módulos padrão e o módulo testes
-│  ├─ gandr_dialetos/       tradução de VisuAlg, Portugol Studio e Delégua
+│  ├─ gandr_dialetos/       tradução de VisuAlg, Portugol Studio, Delégua e mais nove dialetos
 │  ├─ gandr_tradutores/     tradução do Gandr para Python e JavaScript
 │  ├─ gandr_formatador/     o formatador
 │  ├─ gandr_diagramas/      diagramas de classes e fluxogramas
