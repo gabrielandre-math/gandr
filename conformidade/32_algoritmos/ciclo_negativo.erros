@@ -5,7 +5,7 @@ erro[E3081]: ErroDeEstrutura: o grafo tem um ciclo de peso negativo alcançável
    |         ^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
    |
    = pilha de chamadas (a mais recente primeiro):
-       em bellmanFord (biblioteca/algoritmos.gandr:751:13)
+       em bellmanFord (biblioteca/algoritmos.gandr:749:13)
        em principal (ciclo_negativo.gandr:10:9)
    = explicação: dar mais uma volta num ciclo negativo sempre diminui a distância, então não existe caminho mínimo
    = sugestão: confira os pesos negativos; num grafo não dirigido, uma aresta negativa sozinha já forma um ciclo negativo

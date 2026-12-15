@@ -1,0 +1,20 @@
+#nível estruturas
+// As classes do módulo estruturas já vêm com @visualizar: pilha, fila e lista ligada.
+importar { Pilha, Fila, ListaLigada } de estruturas
+
+var p = novo Pilha<inteiro>()
+para x em [3, 1, 4] { p.empilhar(x) }
+desenhar(p)
+p.desempilhar()
+desenhar(p)
+
+var f = novo Fila<texto>()
+para nome em ["Ana", "Bia", "Caio"] { f.enfileirar(nome) }
+f.desenfileirar()
+desenhar(f)
+
+var l = novo ListaLigada<inteiro>()
+para x em [10, 20, 30] { l.inserirNoFim(x) }
+l.inserirNoInício(5)
+destacar(l, "atual", l.cabeça?.próximo)
+desenhar(l)

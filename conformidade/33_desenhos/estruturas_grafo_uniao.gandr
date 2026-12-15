@@ -1,0 +1,26 @@
+#nível estruturas
+// Grafo (sem pesos, com pesos e dirigido) e união-busca do módulo estruturas.
+importar { Grafo, UniãoBusca } de estruturas
+
+var g = novo Grafo<texto>()
+g.adicionarAresta("A", "B")
+g.adicionarAresta("A", "C")
+g.adicionarAresta("B", "D")
+desenhar(g)
+
+var estradas = novo Grafo<texto>()
+estradas.adicionarAresta("Rio", "Niterói", 13)
+estradas.adicionarAresta("Rio", "Petrópolis", 68)
+desenhar(estradas)
+
+var tarefas = novo Grafo<texto>(dirigido: verdadeiro)
+tarefas.adicionarAresta("acordar", "café")
+tarefas.adicionarAresta("café", "aula")
+desenhar(tarefas)
+
+var u = novo UniãoBusca(6)
+u.unir(0, 1)
+u.unir(1, 2)
+u.unir(4, 5)
+desenhar(u)
+escreva(u.conectados(0, 2), u.conectados(2, 4))

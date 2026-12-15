@@ -31,6 +31,7 @@ var l = novo ListaLigada<inteiro>()
 para x em [1, 2, 3] { l.inserirNoFim(x) }
 l.inserirNoInício(0)
 escreva(l, "tamanho", l.tamanho())
+desenhar(l)
 escreva("l[2] =", l[2], "(anda 2 nós a partir da cabeça)")
 l.inverter()
 escreva("invertida:", l)

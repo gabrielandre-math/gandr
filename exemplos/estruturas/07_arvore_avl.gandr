@@ -10,6 +10,7 @@ para x em [10, 20, 30, 40, 50, 60, 70] {
     avl.inserir(x)
     escreva("inseriu", x, "->", avl, "| rotações:", avl.rotações)
 }
+desenhar(avl)
 escreva("altura da AVL:", avl.altura(), "| balanceada?", avl.estáBalanceada())
 
 // a mesma sequência numa ABB comum

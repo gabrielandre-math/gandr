@@ -276,15 +276,6 @@ fn importacoes_dinamicas(texto: &str, base: u32) -> Vec<(String, Span)> {
         .collect()
 }
 
-/// O código de um módulo embutido (`estruturas`, `algoritmos`), com as
-/// linhas de ligação ligadas para as funções globais que existem nesta
-/// versão da biblioteca (ver `gandr_padrao_gandr::com_ligacoes`).
-pub fn fonte_embutida(m: &gandr_padrao_gandr::ModuloEmbutido) -> String {
-    gandr_padrao_gandr::com_ligacoes(m.codigo, &|f| {
-        gandr_semantica::NATIVAS.iter().any(|n| n.nome == f)
-    })
-}
-
 /// O módulo é um dos módulos da biblioteca escritos em Gandr?
 pub fn eh_modulo_embutido(m: &Modulo) -> bool {
     gandr_padrao_gandr::eh_chave_embutida(&m.chave)
@@ -570,7 +561,7 @@ impl Carregador<'_> {
         self.estaticos.insert(ck.clone());
         if !self.feitos.contains_key(&ck) {
             let nome = gandr_padrao_gandr::nome_de_arquivo(m);
-            self.carregar(Path::new(&ck), nome, fonte_embutida(m));
+            self.carregar(Path::new(&ck), nome, m.codigo.to_string());
         }
     }
 

@@ -11,10 +11,8 @@
 //
 // Passo a passo: com `algoritmos.mostrarPassos(verdadeiro)`, os algoritmos
 // chamam `desenhar` nos passos importantes (cada troca de uma ordenação,
-// cada vértice visitado de uma busca, cada distância melhorada). As linhas
-// `// ligação desenhar: ...` e `// ligação destacar: ...` viram código
-// quando a função global de mesmo nome existe; sem ela, ficam como
-// comentário e ligar o passo a passo não muda nada.
+// cada vértice visitado de uma busca, cada distância melhorada), com
+// `destacar` marcando as posições ou os vértices do passo.
 
 importar { Grafo, GrafoMatriz, FilaDePrioridade, UniãoBusca, ErroDeEstrutura } de estruturas
 importar matemática
@@ -58,8 +56,8 @@ exportar função ordenarPorBolha<T: Comparável<T>>(v: T[]) {
                 v.trocar(j, j + 1)
                 trocou = verdadeiro
                 se passos {
-                    // ligação destacar: destacar(v, "j", j + 1)
-                    // ligação desenhar: desenhar(v)
+                    destacar(v, "j", j + 1)
+                    desenhar(v)
                 }
             }
         }
@@ -81,8 +79,8 @@ exportar função ordenarPorSeleção<T: Comparável<T>>(v: T[]) {
         se menor != i {
             v.trocar(i, menor)
             se passos {
-                // ligação destacar: destacar(v, "i", i)
-                // ligação desenhar: desenhar(v)
+                destacar(v, "i", i)
+                desenhar(v)
             }
         }
     }
@@ -103,8 +101,8 @@ exportar função ordenarPorInserção<T: Comparável<T>>(v: T[]) {
         }
         v[j + 1] = x
         se passos {
-            // ligação destacar: destacar(v, "i", j + 1)
-            // ligação desenhar: desenhar(v)
+            destacar(v, "i", j + 1)
+            desenhar(v)
         }
     }
 }
@@ -127,7 +125,7 @@ exportar função ordenarPorShell<T: Comparável<T>>(v: T[]) {
             v[j] = x
         }
         se passos {
-            // ligação desenhar: desenhar(v)
+            desenhar(v)
         }
         salto = salto \ 2
     }
@@ -170,9 +168,9 @@ função intercalarDe<T: Comparável<T>>(v: T[], início: inteiro, fim: inteiro)
     }
     para k de 0 até aux.tamanho() - 1 { v[início + k] = aux[k] }
     se passos {
-        // ligação destacar: destacar(v, "início", início)
-        // ligação destacar: destacar(v, "fim", fim)
-        // ligação desenhar: desenhar(v)
+        destacar(v, "início", início)
+        destacar(v, "fim", fim)
+        desenhar(v)
     }
 }
 
@@ -221,8 +219,8 @@ função rápidoDe<T: Comparável<T>>(v: T[], início: inteiro, fim: inteiro, pi
     }
     se i != fim { v.trocar(i, fim) }
     se passos {
-        // ligação destacar: destacar(v, "pivô", i)
-        // ligação desenhar: desenhar(v)
+        destacar(v, "pivô", i)
+        desenhar(v)
     }
     rápidoDe(v, início, i - 1, pivô)
     rápidoDe(v, i + 1, fim, pivô)
@@ -239,8 +237,8 @@ exportar função ordenarPorHeap<T: Comparável<T>>(v: T[]) {
     para fim de n - 1 até 1 passo -1 {
         v.trocar(0, fim)
         se passos {
-            // ligação destacar: destacar(v, "fim", fim)
-            // ligação desenhar: desenhar(v)
+            destacar(v, "fim", fim)
+            desenhar(v)
         }
         descerNoHeap(v, 0, fim)
     }
@@ -284,7 +282,7 @@ exportar função ordenarPorContagem(v: inteiro[]) {
         }
     }
     se passos {
-        // ligação desenhar: desenhar(v)
+        desenhar(v)
     }
 }
 
@@ -319,7 +317,7 @@ exportar função ordenarPorRadix(v: inteiro[]) {
             }
         }
         se passos {
-            // ligação desenhar: desenhar(v)
+            desenhar(v)
         }
         peso *= 10
     }
@@ -355,7 +353,7 @@ exportar função ordenarPorBaldes(v: real[]) {
         }
     }
     se passos {
-        // ligação desenhar: desenhar(v)
+        desenhar(v)
     }
 }
 
@@ -367,8 +365,8 @@ exportar função ordenarPorBaldes(v: real[]) {
 exportar função buscaLinear<T>(v: T[], x: T): inteiro {
     para i de 0 até v.tamanho() - 1 {
         se passos {
-            // ligação destacar: destacar(v, "i", i)
-            // ligação desenhar: desenhar(v)
+            destacar(v, "i", i)
+            desenhar(v)
         }
         se v[i] == x { retorna i }
     }
@@ -385,10 +383,10 @@ exportar função buscaBinária<T: Comparável<T>>(v: T[], x: T): inteiro {
     enquanto início <= fim {
         var meio = (início + fim) \ 2
         se passos {
-            // ligação destacar: destacar(v, "início", início)
-            // ligação destacar: destacar(v, "meio", meio)
-            // ligação destacar: destacar(v, "fim", fim)
-            // ligação desenhar: desenhar(v)
+            destacar(v, "início", início)
+            destacar(v, "meio", meio)
+            destacar(v, "fim", fim)
+            desenhar(v)
         }
         se v[meio] == x { retorna meio }
         se v[meio] < x { início = meio + 1 } senão { fim = meio - 1 }
@@ -426,8 +424,8 @@ exportar função buscaPorInterpolação(v: inteiro[], x: inteiro): inteiro {
         }
         var pos = início + (x - v[início]) * (fim - início) \ (v[fim] - v[início])
         se passos {
-            // ligação destacar: destacar(v, "estimativa", pos)
-            // ligação desenhar: desenhar(v)
+            destacar(v, "estimativa", pos)
+            desenhar(v)
         }
         se v[pos] == x { retorna pos }
         se v[pos] < x { início = pos + 1 } senão { fim = pos - 1 }
@@ -460,9 +458,9 @@ exportar função buscaEmLargura<V>(g: Grafo<V>, início: V): V[] {
         var u = fila.removerPrimeiro()
         ordem.adicionar(u)
         se passos {
-            // ligação destacar: destacar(g, "atual", u)
-            // ligação destacar: destacar(g, "visitados", ordem)
-            // ligação desenhar: desenhar(g)
+            destacar(g, "atual", u)
+            destacar(g, "visitados", ordem)
+            desenhar(g)
         }
         para w em g.vizinhos(u) {
             se não visitados.contém(w) {
@@ -491,9 +489,9 @@ função profundidadeDe<V>(g: Grafo<V>, u: V, visitados: conjunto<V>, ordem: V[]
     visitados.adicionar(u)
     ordem.adicionar(u)
     se passos {
-        // ligação destacar: destacar(g, "atual", u)
-        // ligação destacar: destacar(g, "visitados", ordem)
-        // ligação desenhar: desenhar(g)
+        destacar(g, "atual", u)
+        destacar(g, "visitados", ordem)
+        desenhar(g)
     }
     para w em g.vizinhos(u) {
         profundidadeDe(g, w, visitados, ordem)
@@ -708,9 +706,9 @@ função dijkstraCompleto<V>(g: Grafo<V>, origem: V): (dicionário<V, real>, dic
                 anterior[w] = u
                 fila.enfileirar(w, dist[w])
                 se passos {
-                    // ligação destacar: destacar(g, "atual", u)
-                    // ligação destacar: destacar(g, "melhorado", w)
-                    // ligação desenhar: desenhar(g)
+                    destacar(g, "atual", u)
+                    destacar(g, "melhorado", w)
+                    desenhar(g)
                 }
             }
         }
@@ -742,7 +740,7 @@ exportar função bellmanFord<V>(g: Grafo<V>, origem: V): dicionário<V, real> {
             }
         }
         se passos {
-            // ligação desenhar: desenhar(g)
+            desenhar(g)
         }
         se não mudou { retorna dist }
     }
@@ -786,7 +784,7 @@ exportar função floydWarshall(g: GrafoMatriz): real[][] {
             }
         }
         se passos {
-            // ligação desenhar: desenhar(d)
+            desenhar(d)
         }
     }
     retorna d
@@ -828,8 +826,8 @@ exportar função prim<V>(g: Grafo<V>, início: V? = nulo): (V, V, real)[] {
         dentro.adicionar(w)
         árvore.adicionar((u, w, p))
         se passos {
-            // ligação destacar: destacar(g, "árvore", árvore)
-            // ligação desenhar: desenhar(g)
+            destacar(g, "árvore", árvore)
+            desenhar(g)
         }
         para (x, q) em g.arestasDe(w) {
             se não dentro.contém(x) { fila.enfileirar((w, x), q) }
@@ -853,8 +851,8 @@ exportar função kruskal<V>(g: Grafo<V>): (V, V, real)[] {
         se conjuntos.unir(posição[u], posição[w]) {
             árvore.adicionar((u, w, p))
             se passos {
-                // ligação destacar: destacar(g, "árvore", árvore)
-                // ligação desenhar: desenhar(g)
+                destacar(g, "árvore", árvore)
+                desenhar(g)
             }
         }
     }
@@ -908,7 +906,7 @@ função tabelaDaMochila(pesos: inteiro[], valores: inteiro[], capacidade: intei
             }
         }
         se passos {
-            // ligação desenhar: desenhar(tabela)
+            desenhar(tabela)
         }
     }
     retorna tabela
@@ -1114,7 +1112,7 @@ função rainhasDe(n: inteiro, colunas: inteiro[], soluções: inteiro[][]) {
         se livre {
             colunas.adicionar(c)
             se passos {
-                // ligação desenhar: desenhar(colunas)
+                desenhar(colunas)
             }
             rainhasDe(n, colunas, soluções)
             colunas.removerÚltimo()

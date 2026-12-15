@@ -11,6 +11,7 @@ para (a, b) em [("Sé", "Liberdade"), ("Sé", "República"), ("República", "Luz
     metrô.adicionarAresta(a, b)
 }
 escreva(metrô)
+desenhar(metrô)
 escreva("largura a partir da Sé:", alg.buscaEmLargura(metrô, "Sé"))
 escreva("profundidade a partir da Sé:", alg.buscaEmProfundidade(metrô, "Sé"))
 escreva("menos paradas de Ana Rosa a Luz:", alg.caminhoEmLargura(metrô, "Ana Rosa", "Luz"))

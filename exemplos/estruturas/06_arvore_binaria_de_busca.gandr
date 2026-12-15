@@ -14,6 +14,7 @@ escreva("tem 60?", abb.contém(60), "| tem 65?", abb.contém(65))
 // remover um nó com dois filhos: o sucessor ocupa o lugar dele
 abb.remover(50)
 escreva("sem o 50:", abb)
+desenhar(abb)
 
 // a forma depende da ordem de inserção
 var torta = novo ÁrvoreBináriaDeBusca<inteiro>()
