@@ -1,0 +1,14 @@
+[package]
+name = "gandr_lti"
+description = "LTI 1.3 do Gandr: lançamento OIDC, JWT RS256 (RSA à mão), notas de volta pelo Assignment and Grade Services e Deep Linking, num servidor HTTP sobre a biblioteca padrão"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+gandr_diagnosticos = { path = "../gandr_diagnosticos" }
+gandr_pacotes = { path = "../gandr_pacotes" }
+
+[lints]
+workspace = true

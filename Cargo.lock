@@ -70,6 +70,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "gandr_lti"
+version = "0.2.0"
+dependencies = [
+ "gandr_diagnosticos",
+ "gandr_pacotes",
+]
+
+[[package]]
 name = "gandr_pacotes"
 version = "0.2.0"
 
