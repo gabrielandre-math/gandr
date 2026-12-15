@@ -75,3 +75,34 @@ impl Verificador<'_> {
         (variavel && self.globais_novas.contains(&g)).then_some(info.span)
     }
 }
+
+/// Métodos de texto de Algoritmos 1; os outros são "texto avançado" e entram
+/// em Algoritmos 2 (o aluno de Algoritmos 1 escreve `dividir`, `inverter` e
+/// `encontrar` com laços).
+const TEXTO_BASICO: &[&str] = &[
+    "tamanho",
+    "vazio",
+    "maiusculo",
+    "minusculo",
+    "aparar",
+    "inclui",
+    "contem",
+    "comecaCom",
+    "terminaCom",
+    "eNumero",
+    "comparar",
+];
+
+impl Verificador<'_> {
+    /// `#nível algoritmos1` recusa os métodos de texto avançado.
+    pub(super) fn nivel_do_metodo_de_texto(&mut self, rec: Receptor, nome: &str, span: Span) {
+        if rec != Receptor::Texto || TEXTO_BASICO.contains(&sem_acentos(nome).as_str()) {
+            return;
+        }
+        self.exigir_nivel(
+            Nivel::Algoritmos2,
+            span,
+            &format!("o método de texto `{nome}`"),
+        );
+    }
+}
