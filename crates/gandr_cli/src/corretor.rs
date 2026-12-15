@@ -331,6 +331,7 @@ impl Achador {
             }
             InstrK::Exportar(i) => self.instr(i),
             InstrK::Sustar(_) | InstrK::Continua(_) | InstrK::Importar(_) | InstrK::Invalida => {}
+            InstrK::ApelidoTipo { .. } => {}
             InstrK::SustarValor { valor, .. } => self.expr(valor),
         }
     }

@@ -388,6 +388,12 @@ pub enum InstrK {
     Importar(Importacao),
     /// `exportar` antes de uma declaração.
     Exportar(Box<Instr>),
+    /// `tipo Matriz = real[][]`: outro nome para um tipo.
+    ApelidoTipo {
+        nome: String,
+        span_nome: Span,
+        tipo: TipoAst,
+    },
     /// Instrução que não pôde ser analisada (o erro já foi registrado).
     Invalida,
 }

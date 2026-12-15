@@ -12,6 +12,7 @@ use gandr_sintaxe::ast::*;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
+mod apelidos;
 mod compreensao;
 mod desestruturacao;
 mod laco_valor;
@@ -288,6 +289,7 @@ fn tipo_primitivo(nome: &str) -> Option<Tipo> {
         "vazio" => Tipo::Vazio,
         "qualquer" => Tipo::Qualquer,
         "intervalo" => Tipo::Intervalo,
+        "nunca" => Tipo::Nunca,
         _ => return None,
     })
 }
@@ -372,6 +374,8 @@ struct Verificador<'c> {
     rotulos: Vec<Option<String>>,
     /// Laços usados como valor sendo verificados (`var r = para ... { sustar x }`).
     lacos_valor: Vec<laco_valor::LacoValor>,
+    /// `tipo Nome = ...` do topo do arquivo.
+    apelidos_tipo: HashMap<String, (Tipo, Span)>,
     assinaturas: HashMap<Id, Rc<Assinatura>>,
     globais_usadas: HashSet<u32>,
     globais_novas: Vec<u32>,
@@ -415,6 +419,7 @@ pub fn verificar(programa: &Programa, ctx: &mut Contexto) -> Analise {
         funcoes: Vec::new(),
         rotulos: Vec::new(),
         lacos_valor: Vec::new(),
+        apelidos_tipo: HashMap::new(),
         assinaturas: HashMap::new(),
         globais_usadas: HashSet::new(),
         globais_novas: Vec::new(),
@@ -437,6 +442,7 @@ pub fn verificar(programa: &Programa, ctx: &mut Contexto) -> Analise {
     v.a.nivel = v.nivel;
     v.importacoes(&programa.instrucoes);
     v.declarar_classes(&programa.instrucoes);
+    v.declarar_apelidos(&programa.instrucoes);
     v.construir_classes(&programa.instrucoes);
     v.declarar_funcoes(&programa.instrucoes);
     v.instrucoes(&programa.instrucoes);
@@ -516,7 +522,8 @@ impl<'c> Verificador<'c> {
                 self.ligar(*v, t.clone());
                 true
             }
-            (Tipo::Qualquer | Tipo::Erro, _) | (_, Tipo::Qualquer | Tipo::Erro) => true,
+            (Tipo::Qualquer | Tipo::Erro | Tipo::Nunca, _)
+            | (_, Tipo::Qualquer | Tipo::Erro | Tipo::Nunca) => true,
             (Tipo::Vetor(x), Tipo::Vetor(y))
             | (Tipo::Opcional(x), Tipo::Opcional(y))
             | (Tipo::Conjunto(x), Tipo::Conjunto(y)) => self.unificar(x, y),
@@ -547,7 +554,9 @@ impl<'c> Verificador<'c> {
         let de = self.res(de);
         let para = self.res(para);
         match (&de, &para) {
-            (Tipo::Qualquer | Tipo::Erro, _) | (_, Tipo::Qualquer | Tipo::Erro) => true,
+            (Tipo::Qualquer | Tipo::Erro | Tipo::Nunca, _) | (_, Tipo::Qualquer | Tipo::Erro) => {
+                true
+            }
             (Tipo::Nulo, Tipo::Var(v)) => {
                 let n = self.nova_var();
                 self.ligar(*v, Tipo::opcional(n));
@@ -884,6 +893,9 @@ impl<'c> Verificador<'c> {
                     if let Some(t) = self.generico_visivel(nome) {
                         return t;
                     }
+                    if let Some(t) = self.apelido(nome) {
+                        return t;
+                    }
                 }
                 if let Some(c) = self.classe_por_nome(nome) {
                     return self.tipo_classe_args(c, argumentos, *span);
@@ -1064,9 +1076,8 @@ impl<'c> Verificador<'c> {
                 self.corpo_funcao(f, &sig);
                 self.fechar_genericos(n);
             }
-            InstrK::Expr(e) => {
-                self.expr(e, None);
-            }
+            InstrK::Expr(e) => self.instrucao_expr(e),
+            InstrK::ApelidoTipo { .. } => self.instr_apelido(i.span),
             InstrK::Atribuicao {
                 alvo,
                 op,
@@ -1427,7 +1438,11 @@ impl<'c> Verificador<'c> {
         constante: bool,
         span: Span,
     ) {
-        let t_anot = anotacao.map(|t| self.tipo_de_ast(t));
+        let mut t_anot = anotacao.map(|t| self.tipo_de_ast(t));
+        if let (Some(Tipo::Nunca), Some(a)) = (&t_anot, anotacao) {
+            self.erro_nunca_fora_do_retorno(a.span());
+            t_anot = Some(Tipo::Erro);
+        }
         let t_val = valor.map(|v| self.valor(v, t_anot.as_ref()));
         let tipo = match (t_anot, t_val) {
             (Some(a), Some(v)) => {
@@ -1679,6 +1694,13 @@ impl<'c> Verificador<'c> {
         };
         let (retorno, declarado, nome) = (ctx.retorno.clone(), ctx.declarado, ctx.nome.clone());
         self.funcoes.last_mut().unwrap().teve_retorno = true;
+        if self.res(&retorno) == Tipo::Nunca {
+            self.retorna_em_nunca(&nome, span);
+            if let Some(v) = valor {
+                self.valor(v, None);
+            }
+            return;
+        }
         match valor {
             Some(v) => {
                 let tv = self.valor(v, if declarado { Some(&retorno) } else { None });
@@ -1795,7 +1817,13 @@ impl<'c> Verificador<'c> {
                 }
             }
             let tipo = match &p.tipo {
-                Some(t) => self.tipo_de_ast(t),
+                Some(t) => {
+                    let tt = self.tipo_de_ast(t);
+                    if tt == Tipo::Nunca {
+                        self.erro_nunca_fora_do_retorno(t.span());
+                    }
+                    tt
+                }
                 None => match &esperados {
                     Some(e) => e[i].clone(),
                     None => {
@@ -1925,6 +1953,8 @@ impl<'c> Verificador<'c> {
                 let r = self.res(&sig.retorno);
                 if let Tipo::Var(v) = r {
                     self.ligar(v, Tipo::Vazio);
+                } else if r == Tipo::Nunca {
+                    self.conferir_corpo_nunca(&nome, b);
                 } else if r != Tipo::Vazio && !r.eh_aberto() && !termina(&b.instrucoes) {
                     let span_fim = Span {
                         inicio: b.span.fim.saturating_sub(1),
@@ -3593,6 +3623,7 @@ fn marcar_exaustivo(span: Span) {
 fn termina(instrs: &[Instr]) -> bool {
     instrs.iter().any(|i| match &i.tipo {
         InstrK::Retorna(_) | InstrK::Falhar(_) => true,
+        InstrK::Expr(e) => apelidos::chama_nunca(e),
         InstrK::Escolha {
             casos,
             padrao: None,

@@ -528,6 +528,7 @@ impl Coletor<'_> {
                 }
             }
             InstrK::Sustar(_) | InstrK::Continua(_) | InstrK::Invalida => {}
+            InstrK::ApelidoTipo { .. } => {}
             InstrK::SustarValor { valor, .. } => self.expr(valor),
             InstrK::Assercao { cond, mensagem } => {
                 self.expr(cond);

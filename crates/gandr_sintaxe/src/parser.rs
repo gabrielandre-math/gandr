@@ -612,6 +612,13 @@ impl<'a> Parser<'a> {
                 self.rotulos_ativos.pop();
                 return r;
             }
+            Tk::Nome(ref n)
+                if n == "tipo"
+                    && matches!(self.olhar_adiante(1), Tk::Nome(_))
+                    && *self.olhar_adiante(2) == Tk::Atribui =>
+            {
+                return self.apelido_tipo();
+            }
             Tk::Cerquilha => {
                 let s = self.avancar().span;
                 self.diags.push(
@@ -1087,6 +1094,23 @@ impl<'a> Parser<'a> {
         let e = e?;
         self.esperar_fecha(Tk::FechaChave, abre)?;
         Ok(e)
+    }
+
+    /// `tipo Nome = tipo`
+    fn apelido_tipo(&mut self) -> R<Instr> {
+        let inicio = self.avancar().span;
+        let (nome, span_nome) = self.esperar_nome("o nome do tipo")?;
+        self.avancar();
+        let tipo = self.tipo()?;
+        self.fim_instrucao()?;
+        Ok(Instr {
+            tipo: InstrK::ApelidoTipo {
+                nome,
+                span_nome,
+                tipo,
+            },
+            span: self.desde(inicio),
+        })
     }
 
     /// `sustar valor` ou `sustar rótulo valor`.

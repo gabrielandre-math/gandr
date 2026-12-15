@@ -38,7 +38,7 @@ escreva(par)
 
 // `retorna` com um laço como valor
 função posição(xs: inteiro[], alvo: inteiro): inteiro {
-    retorna para cada k em 0..tamanho(xs) - 1 { se xs[k] == alvo { sustar k } } senão { -1 }
+    retorna para cada k em 0..tamanho(xs) { se xs[k] == alvo { sustar k } } senão { -1 }
 }
 escreva(posição(v, 5), posição(v, 7))
 
