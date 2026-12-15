@@ -1,9 +1,10 @@
 //! Comandos de ensino: `gandr testar`, `gandr exercicio` e `gandr corrigir`.
 
-use std::io::IsTerminal;
+use std::collections::BTreeMap;
+use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::time::Instant;
+use std::time::{Duration, Instant, SystemTime};
 
 use gandr_cli::cobertura::Cobertura;
 use gandr_cli::corretor;
@@ -41,15 +42,35 @@ fn numero(args: &[String], nomes: &[&str]) -> Result<Option<u64>, ExitCode> {
 const AJUDA_TESTAR: &str = "\
 Uso: gandr testar [arquivos ou pastas] [opções]
 
-Roda os arquivos *.teste.gandr (sem argumentos, procura na pasta atual).
+Roda os arquivos *.teste.gandr (sem argumentos, procura nas pastas da seção
+[testes] do pacote.toml, ou na pasta atual).
 
   --filtro <texto>       só os testes cujo nome contém o texto
   --formato <f>          texto (padrão), tap, junit ou json
   --saida <arquivo>      grava o resultado num arquivo em vez da tela
   --cobertura            mostra a cobertura por linha e grava cobertura.lcov
+                         (linhas, funções e ramos)
   --lcov <arquivo>       grava a cobertura LCOV neste arquivo (liga --cobertura)
   --passos <n>           limite de passos de cada teste (padrão 10000000)
+  --limite-tempo <ms>    tempo máximo de cada teste, em milissegundos
+  --observar             roda de novo a cada arquivo .gandr salvo (Ctrl+C sai)
+
+No pacote.toml:
+  [testes]
+  pastas = [\"testes\"]
+  limite_tempo_ms = 2000
+  passos = 1000000
 ";
+
+/// Tudo o que uma rodada de `gandr testar` precisa.
+struct ConfigTestar {
+    formato: String,
+    saida: Option<String>,
+    lcov: Option<String>,
+    com_cobertura: bool,
+    alvos: Vec<String>,
+    opcoes: OpcoesTestes,
+}
 
 /// `gandr testar [arquivos ou pastas]`.
 pub fn cmd_testar(args: &[String]) -> ExitCode {
@@ -64,9 +85,14 @@ pub fn cmd_testar(args: &[String]) -> ExitCode {
         "--saída",
         "--lcov",
         "--passos",
+        "--limite-tempo",
     ];
+    let sem_valor = ["--cobertura", "--observar"];
     for a in args {
-        if a.starts_with("--") && !com_valor.contains(&a.as_str()) && a != "--cobertura" {
+        if a.starts_with("--")
+            && !com_valor.contains(&a.as_str())
+            && !sem_valor.contains(&a.as_str())
+        {
             eprintln!("erro: opção desconhecida {a:?}\n");
             eprint!("{AJUDA_TESTAR}");
             return ExitCode::from(64);
@@ -81,28 +107,88 @@ pub fn cmd_testar(args: &[String]) -> ExitCode {
         Ok(n) => n,
         Err(c) => return c,
     };
+    let limite_tempo = match numero(args, &["--limite-tempo"]) {
+        Ok(n) => n,
+        Err(c) => return c,
+    };
     let lcov = valor_de(args, &["--lcov"]);
     let com_cobertura = lcov.is_some() || args.iter().any(|a| a == "--cobertura");
     let saida = valor_de(args, &["--saida", "--saída"]);
-    let alvos = posicionais(args, &com_valor);
+    let mut alvos = posicionais(args, &com_valor);
     for a in &alvos {
         if !Path::new(a).exists() {
             eprintln!("erro: não encontrei {a:?}");
             return ExitCode::from(66);
         }
     }
-    let arquivos = testes::achar_arquivos(&alvos);
+    // A seção [testes] do pacote.toml mais próximo completa o que a linha
+    // de comando não disse.
+    let base = alvos
+        .first()
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."));
+    let base = std::fs::canonicalize(&base).unwrap_or(base);
+    let pacote = match gandr_cli::pacote::achar(&base, &gandr_cli::ler_do_disco) {
+        Ok(p) => p,
+        Err((arquivo, erro)) => {
+            eprintln!("erro: {}: {erro}", arquivo.display());
+            return ExitCode::from(65);
+        }
+    };
+    let config = pacote
+        .as_ref()
+        .map(|p| p.testes.clone())
+        .unwrap_or_default();
+    if alvos.is_empty() {
+        if let Some(p) = &pacote {
+            for pasta in &config.pastas {
+                let c = p.pasta.join(pasta);
+                if c.exists() {
+                    let c = std::fs::canonicalize(&c).unwrap_or(c);
+                    let visivel = caminho_visivel(&c);
+                    alvos.push(if visivel.is_empty() {
+                        ".".to_string()
+                    } else {
+                        visivel
+                    });
+                }
+            }
+        }
+    }
+    let config = ConfigTestar {
+        formato,
+        saida,
+        lcov,
+        com_cobertura,
+        alvos,
+        opcoes: OpcoesTestes {
+            filtro: valor_de(args, &["--filtro"]),
+            passos_por_teste: passos.or(config.passos),
+            estilo: Some(estilo()),
+            limite_tempo: limite_tempo
+                .or(config.limite_tempo_ms)
+                .map(Duration::from_millis),
+        },
+    };
+    if args.iter().any(|a| a == "--observar") {
+        return observar(&config);
+    }
+    match rodada(&config) {
+        Ok(true) => ExitCode::SUCCESS,
+        Ok(false) => ExitCode::from(1),
+        Err(c) => c,
+    }
+}
+
+/// Roda todos os testes uma vez. `Ok(true)`: tudo passou.
+fn rodada(c: &ConfigTestar) -> Result<bool, ExitCode> {
+    let arquivos = testes::achar_arquivos(&c.alvos);
     if arquivos.is_empty() {
         eprintln!(
             "nenhum arquivo de teste encontrado (os testes ficam em arquivos que terminam em .teste.gandr)"
         );
-        return ExitCode::from(1);
+        return Ok(false);
     }
-    let opcoes = OpcoesTestes {
-        filtro: valor_de(args, &["--filtro"]),
-        passos_por_teste: passos,
-        estilo: Some(estilo()),
-    };
     let inicio = Instant::now();
     let mut cobertura = Cobertura::default();
     let resultados: Vec<_> = arquivos
@@ -110,8 +196,8 @@ pub fn cmd_testar(args: &[String]) -> ExitCode {
         .map(|p| {
             testes::testar_arquivo(
                 p,
-                &opcoes,
-                if com_cobertura {
+                &c.opcoes,
+                if c.com_cobertura {
                     Some(&mut cobertura)
                 } else {
                     None
@@ -122,21 +208,19 @@ pub fn cmd_testar(args: &[String]) -> ExitCode {
     let total = inicio.elapsed();
     let falhou = resultados.iter().any(|r| r.falhou());
     let cores = Cores(
-        saida.is_none()
+        c.saida.is_none()
             && std::env::var_os("NO_COLOR").is_none()
             && std::io::stdout().is_terminal(),
     );
-    let texto = match formato.as_str() {
+    let texto = match c.formato.as_str() {
         "tap" => testes::tap(&testes::suites(&resultados)),
         "junit" => testes::junit(&testes::suites(&resultados)),
         "json" => testes::formato_json(&resultados, total),
         _ => testes::formato_texto(&resultados, total, cores),
     };
-    match &saida {
+    match &c.saida {
         Some(destino) => {
-            if let Err(c) = gravar(Path::new(destino), &texto) {
-                return c;
-            }
+            gravar(Path::new(destino), &texto)?;
             let todos = testes::todos(&resultados);
             eprintln!(
                 "{} (resultado em {destino})",
@@ -145,24 +229,112 @@ pub fn cmd_testar(args: &[String]) -> ExitCode {
         }
         None => print!("{texto}"),
     }
-    if com_cobertura {
+    if c.com_cobertura {
         let visivel = |n: &str| caminho_visivel(Path::new(n));
         let resumo = cobertura.resumo(&visivel);
-        if saida.is_none() && formato == "texto" {
+        if c.saida.is_none() && c.formato == "texto" {
             print!("\n{resumo}");
         } else {
             eprint!("\n{resumo}");
         }
-        let destino = lcov.unwrap_or_else(|| "cobertura.lcov".into());
-        if let Err(c) = gravar(Path::new(&destino), &cobertura.lcov(&visivel)) {
-            return c;
-        }
+        let destino = c.lcov.clone().unwrap_or_else(|| "cobertura.lcov".into());
+        gravar(Path::new(&destino), &cobertura.lcov(&visivel))?;
         eprintln!("cobertura LCOV gravada em {destino}");
     }
-    if falhou {
-        ExitCode::from(1)
-    } else {
-        ExitCode::SUCCESS
+    let _ = std::io::stdout().flush();
+    Ok(!falhou)
+}
+
+/// Data de modificação de cada arquivo `.gandr` (e `pacote.toml`) das pastas.
+fn retrato_das_pastas(alvos: &[String]) -> BTreeMap<PathBuf, SystemTime> {
+    fn visitar(p: &Path, saida: &mut BTreeMap<PathBuf, SystemTime>, fundo: usize) {
+        if fundo > 12 {
+            return;
+        }
+        if p.is_dir() {
+            let Ok(ler) = std::fs::read_dir(p) else {
+                return;
+            };
+            for e in ler.flatten() {
+                let c = e.path();
+                let oculto = c
+                    .file_name()
+                    .is_some_and(|n| n.to_string_lossy().starts_with('.'));
+                if !oculto {
+                    visitar(&c, saida, fundo + 1);
+                }
+            }
+        } else if p.extension().is_some_and(|e| e == "gandr")
+            || p.file_name().is_some_and(|n| n == "pacote.toml")
+        {
+            if let Ok(m) = std::fs::metadata(p).and_then(|m| m.modified()) {
+                saida.insert(p.to_path_buf(), m);
+            }
+        }
+    }
+    let mut saida = BTreeMap::new();
+    if alvos.is_empty() {
+        visitar(Path::new("."), &mut saida, 0);
+    }
+    for a in alvos {
+        // Num arquivo, observa a pasta dele (o código testado mora ao lado).
+        let p = Path::new(a);
+        let pasta = if p.is_dir() {
+            p.to_path_buf()
+        } else {
+            p.parent()
+                .filter(|q| !q.as_os_str().is_empty())
+                .map(Path::to_path_buf)
+                .unwrap_or_else(|| PathBuf::from("."))
+        };
+        visitar(&pasta, &mut saida, 0);
+    }
+    saida
+}
+
+/// `gandr testar --observar`: roda, espera um arquivo mudar e roda de novo.
+/// `GANDR_OBSERVAR_RODADAS` limita as rodadas (para os testes da própria CLI).
+fn observar(c: &ConfigTestar) -> ExitCode {
+    let maximo: Option<usize> = std::env::var("GANDR_OBSERVAR_RODADAS")
+        .ok()
+        .and_then(|v| v.parse().ok());
+    let mut rodadas = 0usize;
+    loop {
+        let antes = retrato_das_pastas(&c.alvos);
+        let passou = match rodada(c) {
+            Ok(p) => p,
+            Err(codigo) => return codigo,
+        };
+        rodadas += 1;
+        if maximo.is_some_and(|m| rodadas >= m) {
+            return if passou {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::from(1)
+            };
+        }
+        eprintln!(
+            "\nobservando os arquivos .gandr; salve um arquivo para rodar de novo (Ctrl+C sai)"
+        );
+        loop {
+            std::thread::sleep(Duration::from_millis(300));
+            let agora = retrato_das_pastas(&c.alvos);
+            if agora != antes {
+                let mudou: Vec<String> = agora
+                    .iter()
+                    .filter(|(p, m)| antes.get(*p) != Some(m))
+                    .map(|(p, _)| caminho_visivel(p))
+                    .chain(
+                        antes
+                            .keys()
+                            .filter(|p| !agora.contains_key(*p))
+                            .map(|p| caminho_visivel(p)),
+                    )
+                    .collect();
+                eprintln!("\n── mudou: {} ──\n", mudou.join(", "));
+                break;
+            }
+        }
     }
 }
 

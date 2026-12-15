@@ -24,6 +24,46 @@ pub struct OpcoesTestes {
     pub passos_por_teste: Option<u64>,
     /// Estilo dos diagnósticos de compilação.
     pub estilo: Option<Estilo>,
+    /// Tempo máximo de cada teste (os ganchos dele contam junto).
+    pub limite_tempo: Option<Duration>,
+}
+
+/// Acompanha a execução dos testes: conta a cobertura (se pedida) e
+/// interrompe o teste que passa do tempo. O começo de cada teste é visto
+/// pela troca do limite de passos, que o testador renova a cada teste.
+struct Vigia {
+    cobertura: Option<ObservadorCobertura>,
+    limite_tempo: Option<Duration>,
+    inicio: Instant,
+    limite_visto: Option<u64>,
+    contador: u32,
+    estourou: Rc<std::cell::Cell<bool>>,
+}
+
+impl gandr_vm::Observador for Vigia {
+    fn passo(&mut self, vm: &gandr_vm::Vm, trecho: gandr_diagnosticos::Span) -> gandr_vm::Controle {
+        if let Some(c) = &mut self.cobertura {
+            c.passo(vm, trecho);
+        }
+        if let Some(limite) = self.limite_tempo {
+            if vm.limite_passos != self.limite_visto {
+                self.limite_visto = vm.limite_passos;
+                self.inicio = Instant::now();
+            }
+            self.contador = self.contador.wrapping_add(1);
+            if self.contador.is_multiple_of(256) && self.inicio.elapsed() > limite {
+                self.estourou.set(true);
+                return gandr_vm::Controle::Parar;
+            }
+        }
+        gandr_vm::Controle::Continuar
+    }
+
+    fn chamada(&mut self, vm: &gandr_vm::Vm, funcao: &gandr_bytecode::Proto, argumentos: &[Valor]) {
+        if let Some(c) = &mut self.cobertura {
+            c.chamada(vm, funcao, argumentos);
+        }
+    }
 }
 
 /// Um teste com a linha onde falhou.
@@ -204,9 +244,19 @@ pub fn testar_arquivo(
     let saida = captura.saida.clone();
     let mut vm = nova_vm(Box::new(captura));
     let contagens: Rc<RefCell<HashMap<u32, u64>>> = Rc::default();
-    if cobertura.is_some() {
-        vm.observador = Some(Box::new(ObservadorCobertura {
-            contagens: contagens.clone(),
+    let chamadas: Rc<RefCell<HashMap<usize, u64>>> = Rc::default();
+    let estourou = Rc::new(std::cell::Cell::new(false));
+    if cobertura.is_some() || opcoes.limite_tempo.is_some() {
+        vm.observador = Some(Box::new(Vigia {
+            cobertura: cobertura.is_some().then(|| ObservadorCobertura {
+                contagens: contagens.clone(),
+                chamadas: chamadas.clone(),
+            }),
+            limite_tempo: opcoes.limite_tempo,
+            inicio: Instant::now(),
+            limite_visto: None,
+            contador: 0,
+            estourou: estourou.clone(),
         }));
     }
     let pasta = abs.parent().map(Path::to_path_buf).unwrap_or_default();
@@ -223,7 +273,10 @@ pub fn testar_arquivo(
     // o código de fora dos testes também tem limite (um laço infinito no topo para)
     vm.limite_passos = Some(limite);
     let mut erro = None;
-    if let Err(e) = executar_projeto(&mut vm, &projeto) {
+    if let Err(mut e) = executar_projeto(&mut vm, &projeto) {
+        if e.codigo == "E3022" && estourou.get() {
+            e.mensagem = mensagem_de_tempo(opcoes.limite_tempo);
+        }
         if e.codigo != "E0000" {
             let d = e.para_diagnostico();
             erro = Some(renderizar_no_projeto(&d, &projeto.modulos, estilo));
@@ -253,7 +306,10 @@ pub fn testar_arquivo(
 
     let testes = resultados
         .into_iter()
-        .map(|r| {
+        .map(|mut r| {
+            if estourou.get() && r.codigo == Some("E3022") {
+                r.mensagem = Some(mensagem_de_tempo(opcoes.limite_tempo));
+            }
             let local = r.trecho.map(|s| {
                 let (m, linha, _) = localizar(&projeto, s);
                 (projeto.modulos[m].fonte.nome.clone(), linha)
@@ -265,7 +321,12 @@ pub fn testar_arquivo(
         })
         .collect();
     if let Some(c) = cobertura {
-        c.acumular(&projeto, &nomes_abs, &contagens.borrow());
+        c.acumular_tudo(
+            &projeto,
+            &nomes_abs,
+            &contagens.borrow(),
+            &chamadas.borrow(),
+        );
     }
     ResultadoArquivo {
         arquivo: visivel,
@@ -273,6 +334,13 @@ pub fn testar_arquivo(
         erro,
         duracao: inicio.elapsed(),
     }
+}
+
+fn mensagem_de_tempo(limite: Option<Duration>) -> String {
+    let ms = limite.map(|d| d.as_millis()).unwrap_or(0);
+    format!(
+        "o teste passou do limite de tempo de {ms} ms (laço infinito ou algoritmo lento demais?)"
+    )
 }
 
 /// `afirmar.saída`: roda outro programa (caminho relativo ao arquivo de testes).

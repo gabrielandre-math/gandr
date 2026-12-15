@@ -601,8 +601,9 @@ Cobre tudo da Delégua (`teste`, `grupo`, `pular`, `apenas`, quatro ganchos, `ig
 
 Estado da implementação (fase 3):
 - `teste`, `grupo`, os quatro ganchos e `resumo` são importados de `testes`; `afirmar` está sempre disponível. `teste.pular`, `teste.apenas` e `teste.parametrizado` também existem com os nomes `pularTeste`, `apenasTeste` e `testeParametrizado`, para importar pelo nome.
-- `gandr testar [arquivos ou pastas]` acha os `*.teste.gandr`, roda cada teste com seu próprio limite de passos (`--passos`), aceita `--filtro`, `--formato texto|tap|junit|json`, `--saida`, `--cobertura` e `--lcov caminho`. Funções com `@teste` e `afirmar.saída` só rodam em `gandr testar`.
-- Ainda não existem o limite de tempo por teste nem o modo observação.
+- `gandr testar [arquivos ou pastas]` acha os `*.teste.gandr`, roda cada teste com seu próprio limite de passos (`--passos`) e de tempo (`--limite-tempo ms`), aceita `--filtro`, `--formato texto|tap|junit|json`, `--saida`, `--cobertura` e `--lcov caminho`. Funções com `@teste` e `afirmar.saída` só rodam em `gandr testar`.
+- `gandr testar --observar` roda de novo a cada arquivo `.gandr` salvo. A seção `[testes]` do `pacote.toml` (`pastas`, `limite_tempo_ms`, `passos`) dá os padrões.
+- A cobertura LCOV traz linhas (`DA`), funções (`FN`/`FNDA`) e ramos (`BRDA`) de `se`, `enquanto`, `para` e `escolha`.
 
 ## 14. Dialetos e compatibilidade
 O Gandr tem uma árvore sintática central; dialetos são front-ends que produzem essa árvore e herdam verificador, VM, depurador, visualizador, LSP e corretor.
