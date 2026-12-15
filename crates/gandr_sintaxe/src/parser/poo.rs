@@ -55,7 +55,7 @@ impl<'a> Parser<'a> {
                 let palavra = p.to_string();
                 self.diags.push(
                     Diagnostico::erro("E1008", format!("`{palavra}` ainda não está implementado"))
-                        .em(s, "recurso de uma fase seguinte")
+                        .em(s, "recurso ainda não disponível")
                         .explicando(format!(
                             "`{palavra}` faz parte da especificação do Gandr e chega na {}",
                             fase_da_reservada(&palavra)

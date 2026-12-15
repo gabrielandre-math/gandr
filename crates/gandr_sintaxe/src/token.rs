@@ -289,11 +289,14 @@ pub fn palavra_reservada(texto: &str) -> Option<Tk> {
     })
 }
 
-/// Em que fase do roteiro chega cada palavra reservada que ainda não funciona.
+/// Quando chega cada palavra reservada que ainda não funciona (completa a
+/// frase "`palavra` faz parte da especificação do Gandr e chega na ...").
 pub fn fase_da_reservada(palavra: &str) -> &'static str {
     match gandr_diagnosticos::sem_acentos(palavra).as_str() {
-        "assincrona" | "aguardar" | "produzir" | "tarefa" => "reservada para versões futuras",
-        "estrangeira" => "fase 4 (nível completo)",
-        _ => "fase 2 (POO e módulos)",
+        "assincrona" | "aguardar" | "produzir" | "tarefa" => {
+            "versão que trouxer programação assíncrona (por enquanto a palavra só fica reservada)"
+        }
+        "estrangeira" => "versão que trouxer classes estrangeiras, no nível completo",
+        _ => "próxima versão do Gandr",
     }
 }

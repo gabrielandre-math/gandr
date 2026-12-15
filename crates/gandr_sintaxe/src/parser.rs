@@ -2179,7 +2179,7 @@ impl<'a> Parser<'a> {
                 } else {
                     self.diags.push(
                         Diagnostico::erro("E1008", format!("`{p}` ainda não está implementado"))
-                            .em(span, "recurso de uma fase seguinte")
+                            .em(span, "recurso ainda não disponível")
                             .explicando(format!(
                                 "`{p}` faz parte da especificação do Gandr e chega na {}",
                                 fase_da_reservada(&p)

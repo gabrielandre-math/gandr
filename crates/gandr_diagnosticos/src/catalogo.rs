@@ -63,7 +63,7 @@ catalogo! {
     "Diretivas começam com # no topo do arquivo. Há duas: #nível, com os níveis algoritmos1, algoritmos2, poo, estruturas e completo, e #dicas, que liga ou desliga avisos e dicas pelo código (sem códigos, vale para todas as dicas D).\n\nExemplo:\n    #nível algoritmos1\n    #dicas desligar D0003, D0010\n    #dicas ligar D0009";
 
     "E1008", "recurso ainda não implementado",
-    "Este recurso faz parte da especificação do Gandr, mas ainda não chegou nesta versão. O roteiro do projeto diz em qual fase ele entra (classes, exceções e módulos estão na fase 2).";
+    "Este recurso faz parte da especificação do Gandr, mas ainda não chegou nesta versão. A mensagem diz o que fazer enquanto isso, quando há uma alternativa.";
 
     "E1009", "parâmetros mal declarados",
     "Os parâmetros de uma função precisam ter nomes diferentes, e os que têm valor padrão vêm depois dos que não têm.\n\nErrado:\n    função f(a = 1, b) { }\n\nCerto:\n    função f(b, a = 1) { }";
