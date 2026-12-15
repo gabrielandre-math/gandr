@@ -59,6 +59,8 @@ Uso:
   gandr verificar <arquivo.gandr>    só verifica (sintaxe e tipos), sem executar
         --json                       diagnósticos em JSON, para editores
   gandr bytecode <arquivo.gandr>     mostra o bytecode que a máquina virtual executa
+  gandr cst <arquivo.gandr>          mostra a árvore sintática concreta (com espaços
+                                     e comentários), para depuração
   gandr explicar <código>            explica um erro, por exemplo: gandr explicar E2001
   gandr explicar --todos             lista todos os códigos de erro
   gandr ajuda <nome> [arquivo]       explica uma palavra-chave, tipo, função, método
@@ -269,6 +271,25 @@ fn cmd_bytecode(args: &[String]) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+fn cmd_cst(args: &[String]) -> ExitCode {
+    let Some(arquivo) = args.first() else {
+        eprintln!("erro: diga qual arquivo mostrar");
+        return ExitCode::from(64);
+    };
+    let texto = match ler_arquivo(arquivo) {
+        Ok(t) => t,
+        Err(c) => return c,
+    };
+    let (cst, diags) = gandr_sintaxe::analisar_cst(&texto);
+    print!("{}", cst.despejar());
+    mostrar(&diags, &Fonte::new(arquivo.as_str(), texto.as_str()));
+    if diags.iter().any(|d| d.eh_erro()) {
+        ExitCode::from(1)
+    } else {
+        ExitCode::SUCCESS
+    }
+}
+
 fn cmd_explicar(args: &[String]) -> ExitCode {
     match args.first().map(String::as_str) {
         None | Some("--todos") => {
@@ -419,6 +440,7 @@ fn main() -> ExitCode {
         Some("executar") => cmd_executar(&args[1..]),
         Some("verificar") => cmd_verificar(&args[1..]),
         Some("bytecode") | Some("ver-bytecode") => cmd_bytecode(&args[1..]),
+        Some("cst") => cmd_cst(&args[1..]),
         Some("explicar") => cmd_explicar(&args[1..]),
         Some("traduzir") => comandos::cmd_traduzir(&args[1..]),
         Some("formatar") => comandos::cmd_formatar(&args[1..]),
