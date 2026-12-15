@@ -125,7 +125,11 @@ pub fn desmontar(c: &Compilado) -> String {
 
 /// Bytecode legível de um proto (um arquivo do programa).
 pub fn desmontar_proto(proto: &Proto) -> String {
-    let nomes: Vec<&str> = gandr_semantica::NATIVAS.iter().map(|n| n.nome).collect();
+    let nomes: Vec<&str> = gandr_semantica::NATIVAS
+        .iter()
+        .map(|n| n.nome)
+        .chain(gandr_semantica::externo::NATIVAS_OCULTAS)
+        .collect();
     gandr_bytecode::desmontar(
         proto,
         &|i| {

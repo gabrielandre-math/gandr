@@ -34,6 +34,8 @@ Uso:
         --semente <n>                números aleatórios repetíveis (mesma semente,
                                      mesma sequência)
         --grafico <arquivo.svg>      grava o gráfico de cada `contar operações` em SVG
+        --permitir-ffi               deixa o programa chamar bibliotecas nativas
+                                     (blocos `externo`; veja docs/compilacao.md)
         --passo-a-passo              anda pela execução para frente e para trás,
                                      vendo a linha, as variáveis e a memória
         --                           o que vem depois vai inteiro para o programa
@@ -212,6 +214,7 @@ struct OpcoesExecutar {
     medir: bool,
     semente: Option<u64>,
     grafico: Option<String>,
+    permitir_ffi: bool,
     argumentos: Vec<String>,
 }
 
@@ -248,6 +251,7 @@ fn ler_opcoes_executar(args: &[String]) -> Result<OpcoesExecutar, String> {
             }
             "--passo-a-passo" if pode_opcao => o.passo_a_passo = true,
             "--medir" if pode_opcao => o.medir = true,
+            "--permitir-ffi" if pode_opcao => o.permitir_ffi = true,
             "--grafico" | "--gráfico" if pode_opcao => o.grafico = Some(valor("--grafico")?),
             "--semente" if pode_opcao => {
                 let v = valor("--semente")?;
@@ -379,6 +383,7 @@ fn cmd_executar(args: &[String]) -> ExitCode {
     let mut vm = nova_vm(ambiente);
     vm.limite_passos = o.passos;
     vm.argumentos = o.argumentos.clone();
+    vm.permitir_ffi = o.permitir_ffi || opcoes.pacote.as_ref().is_some_and(|p| p.permite_ffi());
     if let Some(s) = o.semente {
         // o mesmo embaralhamento de aleatório.semente(n)
         vm.aleatorio = s.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
@@ -611,7 +616,7 @@ fn principal() -> ExitCode {
         }
         Some(
             "-c" | "-" | "--" | "--entrada" | "--passos" | "--passo-a-passo" | "--medir"
-            | "--semente" | "--nível" | "--nivel" | "--grafico" | "--gráfico",
+            | "--semente" | "--nível" | "--nivel" | "--grafico" | "--gráfico" | "--permitir-ffi",
         ) => cmd_executar(&args),
         Some(a) if a.starts_with('-') => {
             eprintln!("erro: opção desconhecida {a:?}\n");

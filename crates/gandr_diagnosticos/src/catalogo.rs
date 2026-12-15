@@ -309,6 +309,12 @@ catalogo! {
     "E2162", "campo do desenho com tipo incompatível",
     "O campo existe, mas não tem o tipo que a forma de `@visualizar` desenha: `itens` e `baldes` precisam ser vetores, `cabeça` e `raiz` precisam guardar um nó (objeto) ou nulo, `adjacência` precisa ser um dicionário, `pai` um vetor de inteiros e `dados` um vetor de vetores.\n\nErrado:\n    @visualizar(como: \"pilha\")\n    classe Pilha {\n        itens: texto = \"\"\n    }\n\nCerto:\n    @visualizar(como: \"pilha\")\n    classe Pilha {\n        itens: texto[] = []\n    }";
 
+    "E2190", "tipo que não passa para o C",
+    "Cada parâmetro de uma função `externo` precisa de um tipo, e o tipo precisa ser um dos que a máquina sabe passar para uma biblioteca em C. São eles: `inteiro` (o `long long` do C, 64 bits), `inteiro32` (o `int`), `real` (o `double`), `texto` (um `const char *` terminado em zero) e `lógico` (um `int` que vale 0 ou 1). No retorno também vale `vazio` (o `void`), ou nenhum tipo.\n\nErrado:\n    externo \"m\" {\n        função cos(x): real              // falta o tipo\n        função soma(v: real[]): real     // vetor não passa\n    }\n\nCerto:\n    externo \"m\" {\n        função cos(x: real): real\n    }\n\nPara passar estruturas, vetores ou ponteiros, escreva em C uma função de apoio que receba só esses tipos.";
+
+    "E2191", "bloco externo mal formado",
+    "O bloco `externo \"biblioteca\" { ... }` declara funções de uma biblioteca nativa (escrita em C) para o programa chamar. Ele tem regras próprias: fica no topo do arquivo (fora de funções e blocos), tem o nome da biblioteca, e cada função tem no máximo 6 parâmetros, sem valor padrão e sem `...`. O limite de 6 vem da tabela fixa de formas de chamada que a máquina usa no lugar da libffi.\n\nErrado:\n    função f() {\n        externo \"m\" { função cos(x: real): real }\n    }\n\nCerto:\n    externo \"m\" {\n        função cos(x: real): real\n    }\n\n    função f() { escreva(cos(0.0)) }\n\nO bloco exige o nível completo e só funciona com permissão para a FFI (veja E3120).";
+
     "E3001", "estouro de inteiro",
     "O resultado não cabe num `inteiro` de 64 bits (o maior é 9223372036854775807). Em vez de dar um número errado em silêncio, o Gandr para e avisa. Fatoriais passam do limite a partir de 21!.\n\nPara números maiores, use `inteiroGrande`, que não tem limite (literal com sufixo g, como `1g`, ou a conversão `inteiroGrande(n)`), ou `real` (aproximado).";
 
@@ -440,6 +446,15 @@ catalogo! {
 
     "E3090", "gráfico com dados inválidos",
     "O gráfico recebeu dados que não dá para desenhar: rótulos e valores de tamanhos diferentes, valores que não são números, uma pizza com valor negativo ou sem nenhum valor positivo, ou uma série de outro tipo de gráfico.\n\nErrado:\n    gráfico.barras([\"jan\", \"fev\"], [10])\n\nCerto:\n    gráfico.barras([\"jan\", \"fev\"], [10, 12])";
+
+    "E3120", "biblioteca nativa sem permissão",
+    "O programa usa um bloco `externo`, que chama funções de uma biblioteca em C. Uma função em C roda fora das proteções do Gandr: pode ler e apagar arquivos, travar o programa ou corromper a memória se for declarada com os tipos errados. Por isso essa porta vem fechada.\n\nNo terminal, quem roda o programa abre a porta:\n    gandr executar --permitir-ffi programa.gandr\n    gandr compilar --permitir-ffi programa.gandr -o programa\n\nNum projeto com pacote.toml, a permissão pode ficar no arquivo:\n    [permissões]\n    ffi = true\n\nO corretor automático, os testes, o modo isolado e o editor web recusam sempre, mesmo com permissão.";
+
+    "E3121", "biblioteca ou função nativa não encontrada",
+    "A máquina não achou a biblioteca do bloco `externo` ou não achou nela a função declarada. O nome da biblioteca pode ser curto ou um caminho: \"c\" e \"m\" são a libc e a libm do sistema; um nome como \"contas\" vira libcontas.so (Linux), libcontas.dylib (macOS) ou contas.dll (Windows), procurados nos lugares de costume do sistema; um caminho como \"./libcontas.so\" é usado como está. O nome da função tem de ser o do C, exatamente (maiúsculas contam).\n\nExemplo:\n    externo \"m\" {\n        função cos(x: real): real\n    }\n\nA mensagem traz a resposta do sistema, que costuma dizer o que faltou.";
+
+    "E3122", "argumento que não cabe no tipo do C",
+    "O valor passado para uma função `externo` não cabe no tipo de C declarado: um inteiro grande demais para um `inteiro32` (que vai de -2147483648 a 2147483647) ou um texto com o caractere nulo (\\0) no meio, que em C marcaria o fim do texto.\n\nErrado:\n    externo \"c\" { função abs(x: inteiro32): inteiro32 }\n    escreva(abs(5000000000))\n\nCerto: declare o parâmetro como `inteiro` (o `long long` do C) se a função aceitar, ou confira o valor antes de chamar.";
 
     "E3099", "erro interno do Gandr",
     "Isto é um defeito do Gandr, não do seu programa. Por favor, relate em github.com/gabrielandre-math/gandr com o código que causou o erro.";

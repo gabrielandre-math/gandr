@@ -512,6 +512,12 @@ impl Marcador<'_> {
             }
             InstrK::Sustar(_) | InstrK::Continua(_) | InstrK::Importar(_) | InstrK::Invalida => {}
             InstrK::ApelidoTipo { tipo, .. } => self.tipo(tipo),
+            InstrK::Externo(e) => {
+                self.chave_que_fecha_em(i.span.fim);
+                for f in &e.funcoes {
+                    self.funcao(f);
+                }
+            }
             InstrK::SustarValor { valor, rotulo } => {
                 if let Some(t) = rotulo.as_ref().and_then(|r| self.comeca_em(r.span.inicio)) {
                     self.marcas.rotulo[t] = true;

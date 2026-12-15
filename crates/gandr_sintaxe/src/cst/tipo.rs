@@ -155,6 +155,8 @@ pub enum TipoSintaxe {
     ComandoTendo,
     /// `tipo Nome = Tipo`.
     DeclApelido,
+    /// `externo "biblioteca" { função ... }`.
+    DeclExterno,
     /// `módulo nome` no topo do arquivo.
     DeclModulo,
     ExprLiteral,
@@ -386,6 +388,7 @@ impl TipoSintaxe {
             InstrK::Retorna(_) => T::ComandoRetorna,
             InstrK::Sustar(_) | InstrK::SustarValor { .. } => T::ComandoSustar,
             InstrK::ApelidoTipo { .. } => T::DeclApelido,
+            InstrK::Externo(_) => T::DeclExterno,
             InstrK::Continua(_) => T::ComandoContinua,
             InstrK::Assercao { .. } => T::ComandoAssercao,
             InstrK::Bloco(_) => return None,
