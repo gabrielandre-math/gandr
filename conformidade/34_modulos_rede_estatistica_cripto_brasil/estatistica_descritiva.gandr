@@ -1,0 +1,19 @@
+// Medidas de posição e de dispersão.
+importar estatística
+
+var notas = [2, 4, 4, 4, 5, 5, 7, 9]
+escreva(estatística.média(notas), estatística.mediana(notas), estatística.moda(notas))
+escreva(estatística.mínimo(notas), estatística.máximo(notas), estatística.amplitude(notas), estatística.soma(notas))
+// amostral divide por n - 1; populacional, por n
+escreva(estatística.variância(notas), estatística.desvioPadrão(notas))
+escreva(estatística.variância(notas, população: verdadeiro), estatística.desvioPadrão(notas, verdadeiro))
+escreva(estatística.variânciaPopulacional(notas), estatística.desvioPadrãoPopulacional(notas))
+escreva(estatística.quartis(notas), estatística.intervaloInterquartil(notas))
+escreva(estatística.percentil(notas, 0), estatística.percentil(notas, 50), estatística.percentil(notas, 90), estatística.percentil(notas, 100))
+escreva(estatística.moda([1, 1, 2, 2, 3]), estatística.moda(["azul", "verde", "azul"]))
+escreva(estatística.assimetria(notas), estatística.curtose(notas))
+escreva(estatística.coeficienteDeVariação(notas), estatística.erroPadrão(notas))
+escreva(estatística.médiaPonderada([7, 8, 10], [1, 2, 3]), estatística.médiaGeométrica([1, 2, 4]), estatística.médiaHarmônica([1, 2, 4]))
+escreva(estatística.discrepantes([10, 12, 11, 13, 12, 50, -20]))
+escreva(estatística.resumo(notas))
+escreva(estatística.média([1.5, 2.5]), estatística.mediana([3, 1, 2]))

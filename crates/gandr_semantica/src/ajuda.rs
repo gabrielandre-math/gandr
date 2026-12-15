@@ -315,6 +315,7 @@ fn texto_metodo(i: usize) -> String {
 fn descricao_modulo(nome: &str) -> Option<&'static str> {
     Some(match nome {
         "rede" => "Cliente HTTP (http feito pelo próprio Gandr, https pelo programa curl), conexões TCP e um servidor HTTP mínimo. O corretor, os testes e o editor web recusam a rede (E3064).",
+        "estatística" => "Estatística descritiva, correlação, regressão linear e as distribuições normal, binomial e de Poisson. As funções amostrais dividem por n - 1; passe população: verdadeiro para dividir por n.",
         _ => return None,
     })
 }
