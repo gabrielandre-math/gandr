@@ -1,0 +1,51 @@
+// espera: erro de execução em 1 teste (E3009)
+classe Pilha {
+    privado itens: inteiro[] = []
+
+    empilhar(x: inteiro) {
+        isto.itens.adicionar(x)
+    }
+
+    desempilhar(): inteiro {
+        retorna isto.itens.removerÚltimo()
+    }
+
+    topo(): inteiro {
+        retorna isto.itens[tamanho(isto.itens) - 1]
+    }
+
+    vazia(): lógico {
+        retorna isto.itens.vazio()
+    }
+}
+
+função avaliar(linha: texto): texto {
+    var p = novo Pilha()
+    var n = 0
+    para cada s em linha.dividir(" ") {
+        se s == "+" ou s == "-" ou s == "*" ou s == "/" {
+            var b = p.desempilhar()
+            var a = p.desempilhar()
+            n -= 1
+            escolha s {
+                caso "+": p.empilhar(a + b)
+                caso "-": p.empilhar(a - b)
+                caso "*": p.empilhar(a * b)
+                padrão: p.empilhar(a \ b)
+            }
+        } senão {
+            p.empilhar(inteiro(s))
+            n += 1
+        }
+    }
+    se n != 1 {
+        retorna "expressão inválida"
+    }
+    retorna texto(p.topo())
+}
+
+var linha = leia()
+enquanto linha != "fim" {
+    escreva(avaliar(linha))
+    linha = leia()
+}

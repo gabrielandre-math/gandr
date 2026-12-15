@@ -1,0 +1,6 @@
+var n = leia.inteiro()
+var f = 1
+para i de 2 até n {
+    f *= i
+}
+escreva(f)

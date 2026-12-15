@@ -1,0 +1,6 @@
+// espera: saída diferente da esperada, na linha 1: esperava "8 3", veio "8 8"
+var a = leia.inteiro()
+var b = leia.inteiro()
+a = b
+b = a
+escreva(a, b)

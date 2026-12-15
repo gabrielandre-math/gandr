@@ -1,0 +1,53 @@
+titulo = "Árvore de expressão"
+nivel = "poo"
+
+enunciado = '''
+# Árvore de expressão
+
+Escreva a classe abstrata `Expr` com `valor(): inteiro` e `paraTexto(): texto`, e as filhas `Num` (um número), `Soma` e `Produto` (cada uma com dois operandos `Expr`). O texto de `Soma` é `(a + b)` e o de `Produto` é `(a * b)`. O programa monta as expressões descritas na entrada em notação pré-fixa (por exemplo `+ 2 * 3 4`), escreve o texto da expressão e o valor.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
++ 2 * 3 4
+```
+
+Saída:
+
+```
+(2 + (3 * 4))
+14
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "+ 2 * 3 4\n"
+saida = "(2 + (3 * 4))\n14\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "7\n"
+saida = "7\n7\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "* + 1 2 + 3 4\n"
+saida = "((1 + 2) * (3 + 4))\n21\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 2"
+entrada = "+ + 1 2 + 3 + 4 5\n"
+saida = "((1 + 2) + (3 + (4 + 5)))\n15\n"
+oculto = true

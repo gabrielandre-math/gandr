@@ -1,0 +1,7 @@
+// espera: laço infinito ou lento demais em 3 testes
+var soma = 0
+var n = leia.inteiro()
+enquanto n != 0 {
+    soma += n
+}
+escreva(soma)

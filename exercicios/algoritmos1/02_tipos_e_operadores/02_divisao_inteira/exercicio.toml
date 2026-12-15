@@ -1,0 +1,53 @@
+titulo = "Quociente e resto"
+nivel = "algoritmos1"
+
+enunciado = '''
+# Quociente e resto
+
+Leia dois inteiros `a` e `b` (b diferente de zero) e escreva o quociente da divisão inteira e o resto, separados por espaço.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+17
+5
+```
+
+Saída:
+
+```
+3 2
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "17\n5\n"
+saida = "3 2\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "20\n4\n"
+saida = "5 0\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "3\n7\n"
+saida = "0 3\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 2"
+entrada = "-17\n5\n"
+saida = "-3 -2\n"
+oculto = true

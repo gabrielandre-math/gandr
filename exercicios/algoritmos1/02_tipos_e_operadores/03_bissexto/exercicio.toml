@@ -1,0 +1,57 @@
+titulo = "Ano bissexto"
+nivel = "algoritmos1"
+
+enunciado = '''
+# Ano bissexto
+
+Leia um ano e escreva `bissexto` ou `comum`. Um ano é bissexto se é divisível por 4 e não por 100, ou se é divisível por 400.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+2024
+```
+
+Saída:
+
+```
+bissexto
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "2024\n"
+saida = "bissexto\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "2023\n"
+saida = "comum\n"
+
+[[teste]]
+nome = "exemplo 3"
+entrada = "1900\n"
+saida = "comum\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "2000\n"
+saida = "bissexto\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 2"
+entrada = "2100\n"
+saida = "comum\n"
+oculto = true

@@ -1,0 +1,51 @@
+titulo = "Estoque com quantidade protegida"
+nivel = "poo"
+
+enunciado = '''
+# Estoque com quantidade protegida
+
+Escreva a classe `Item` com nome e quantidade **privada**, e os métodos `entrada(n)`, `saída(n): lógico` (recusa se não houver estoque suficiente) e `quantidade()`. O programa lê o nome, depois comandos `+ n` ou `- n` até `fim`. Escreva `sem estoque` a cada saída recusada e, no fim, `NOME: quantidade`.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+caneta
++ 10
+- 3
+- 8
+fim
+```
+
+Saída:
+
+```
+sem estoque
+caneta: 7
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "caneta\n+ 10\n- 3\n- 8\nfim\n"
+saida = "sem estoque\ncaneta: 7\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "lápis\nfim\n"
+saida = "lápis: 0\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "borracha\n- 1\n+ 1\n- 1\nfim\n"
+saida = "sem estoque\nborracha: 0\n"
+oculto = true

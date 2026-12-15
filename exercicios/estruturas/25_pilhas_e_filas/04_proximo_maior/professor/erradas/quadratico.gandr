@@ -1,0 +1,32 @@
+// espera: laço infinito ou lento demais em 1 teste
+classe Pilha {
+    privado itens: inteiro[] = []
+
+    empilhar(x: inteiro) {
+        isto.itens.adicionar(x)
+    }
+
+    desempilhar(): inteiro {
+        retorna isto.itens.removerÚltimo()
+    }
+
+    topo(): inteiro {
+        retorna isto.itens[tamanho(isto.itens) - 1]
+    }
+
+    vazia(): lógico {
+        retorna isto.itens.vazio()
+    }
+}
+
+var v = leia().dividir(" ").mapear(x => inteiro(x))
+var resposta = vetor(tamanho(v), -1)
+para i em 0..tamanho(v) {
+    para j em i + 1..tamanho(v) {
+        se v[j] > v[i] {
+            resposta[i] = v[j]
+            sustar
+        }
+    }
+}
+escreva(resposta.mapear(x => texto(x)).juntar(" "))

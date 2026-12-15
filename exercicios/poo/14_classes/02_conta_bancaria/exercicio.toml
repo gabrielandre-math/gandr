@@ -1,0 +1,51 @@
+titulo = "Conta bancária"
+nivel = "poo"
+
+enunciado = '''
+# Conta bancária
+
+Escreva a classe `Conta` com o titular, o saldo (começa em 0) e os métodos `depositar(valor)` e `sacar(valor): lógico` (o saque só acontece se houver saldo; devolve se aconteceu). O programa lê o titular e depois comandos `D valor` ou `S valor` até a linha `fim`. Para cada saque recusado, escreva `saque recusado`. No fim, escreva `TITULAR: saldo` com duas casas.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+Ana
+D 100
+S 30
+S 80
+fim
+```
+
+Saída:
+
+```
+saque recusado
+Ana: 70,00
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "Ana\nD 100\nS 30\nS 80\nfim\n"
+saida = "saque recusado\nAna: 70,00\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "Bia\nfim\n"
+saida = "Bia: 0,00\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "Caio\nD 50\nS 50\nS 0.01\nD 10.5\nfim\n"
+saida = "saque recusado\nCaio: 10,50\n"
+oculto = true

@@ -1,0 +1,46 @@
+titulo = "Saudação"
+nivel = "algoritmos1"
+
+enunciado = '''
+# Saudação
+
+Leia um nome e escreva `Olá, NOME!` com o nome lido.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+Ana
+```
+
+Saída:
+
+```
+Olá, Ana!
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "Ana\n"
+saida = "Olá, Ana!\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "Bruno\n"
+saida = "Olá, Bruno!\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "Maria Clara\n"
+saida = "Olá, Maria Clara!\n"
+oculto = true

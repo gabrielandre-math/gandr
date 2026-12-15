@@ -1,0 +1,63 @@
+titulo = "Situação do aluno"
+nivel = "algoritmos1"
+
+enunciado = '''
+# Situação do aluno
+
+Leia a média final (real). Escreva `aprovado` se for maior ou igual a 7, `recuperação` se for maior ou igual a 4 e menor que 7, e `reprovado` se for menor que 4.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+8.5
+```
+
+Saída:
+
+```
+aprovado
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "8.5\n"
+saida = "aprovado\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "5\n"
+saida = "recuperação\n"
+
+[[teste]]
+nome = "exemplo 3"
+entrada = "7\n"
+saida = "aprovado\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "3.9\n"
+saida = "reprovado\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 2"
+entrada = "4\n"
+saida = "recuperação\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 3"
+entrada = "0\n"
+saida = "reprovado\n"
+oculto = true

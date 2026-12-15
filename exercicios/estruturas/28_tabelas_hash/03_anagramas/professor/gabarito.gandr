@@ -1,0 +1,19 @@
+função chave(p: texto): texto {
+    var letras = p.caracteres()
+    letras.ordenar()
+    retorna letras.juntar("")
+}
+
+var grupos: dicionário<texto, texto[]> = {:}
+var ordem: texto[] = []
+para cada p em leia().dividir(" ") {
+    var k = chave(p)
+    se não grupos.contém(k) {
+        grupos[k] = []
+        ordem.adicionar(k)
+    }
+    grupos[k].adicionar(p)
+}
+para cada k em ordem {
+    escreva(grupos[k].juntar(" "))
+}

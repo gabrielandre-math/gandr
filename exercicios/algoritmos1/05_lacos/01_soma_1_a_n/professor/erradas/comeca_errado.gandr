@@ -1,0 +1,9 @@
+// espera: saída diferente da esperada, na linha 1: esperava "55", veio "45"
+var n = leia.inteiro()
+var soma = 0
+var i = 1
+enquanto i < n {
+    soma += i
+    i += 1
+}
+escreva(soma)

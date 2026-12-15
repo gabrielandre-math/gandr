@@ -1,0 +1,54 @@
+titulo = "Cadastro com validação"
+nivel = "poo"
+
+enunciado = '''
+# Cadastro com validação
+
+Escreva a classe de erro `DadoInválido` (herda de `Erro`) e a função `cadastrar(nome: texto, idade: inteiro): texto` que lança `DadoInválido` com a mensagem `nome vazio` ou `idade fora de 0 a 130`, nessa ordem de verificação, e devolve `cadastrado: NOME` quando tudo está certo. O programa lê `n` pares de linhas (nome e idade) e escreve o resultado ou `erro: MENSAGEM` para cada um.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+3
+Ana
+20
+
+30
+Bia
+200
+```
+
+Saída:
+
+```
+cadastrado: Ana
+erro: nome vazio
+erro: idade fora de 0 a 130
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "3\nAna\n20\n\n30\nBia\n200\n"
+saida = "cadastrado: Ana\nerro: nome vazio\nerro: idade fora de 0 a 130\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "1\nZé\n0\n"
+saida = "cadastrado: Zé\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "2\n  \n-1\nCaio\n130\n"
+saida = "erro: nome vazio\ncadastrado: Caio\n"
+oculto = true

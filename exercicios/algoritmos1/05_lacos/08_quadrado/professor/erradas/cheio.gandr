@@ -1,0 +1,13 @@
+// espera: saída diferente da esperada, na linha 2: esperava "*  *", veio "****"
+var n = leia.inteiro()
+para i de 1 até n {
+    var linha = ""
+    para j de 1 até n {
+        se verdadeiro {
+            linha += "*"
+        } senão {
+            linha += " "
+        }
+    }
+    escreva(linha)
+}

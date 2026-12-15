@@ -1,0 +1,14 @@
+// espera: saída diferente da esperada, na linha 1: esperava "1", veio "2"
+var v = leia().dividir(" ").mapear(x => inteiro(x))
+var soma = 0
+para cada x em v {
+    soma += x
+}
+var media = soma / tamanho(v)
+var acima = 0
+para cada x em v {
+    se x >= media {
+        acima += 1
+    }
+}
+escreva(acima)

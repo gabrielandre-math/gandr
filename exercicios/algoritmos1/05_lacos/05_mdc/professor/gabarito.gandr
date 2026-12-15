@@ -1,0 +1,8 @@
+var a = leia.inteiro()
+var b = leia.inteiro()
+enquanto b != 0 {
+    var resto = a % b
+    a = b
+    b = resto
+}
+escreva(a)

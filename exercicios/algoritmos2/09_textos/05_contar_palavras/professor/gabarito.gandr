@@ -1,0 +1,9 @@
+var palavras = leia().dividir(" ")
+var longa = palavras[0]
+para cada p em palavras {
+    se tamanho(p) > tamanho(longa) {
+        longa = p
+    }
+}
+escreva(tamanho(palavras))
+escreva(longa)

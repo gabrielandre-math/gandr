@@ -1,0 +1,16 @@
+// espera: saída diferente da esperada, na linha 1: esperava "A", veio "B"
+função conceito(nota: real): texto {
+    se nota >= 7 {
+        retorna "B"
+    } senão se nota >= 9 {
+        retorna "A"
+    } senão se nota >= 5 {
+        retorna "C"
+    }
+    retorna "D"
+}
+
+var n = leia.inteiro()
+para i de 1 até n {
+    escreva(conceito(leia.real()))
+}

@@ -1,0 +1,59 @@
+titulo = "Quantidade de divisores"
+nivel = "algoritmos1"
+
+enunciado = '''
+# Quantidade de divisores
+
+Escreva a função `divisores(n: inteiro): inteiro` que conta os divisores positivos de `n` (n maior que zero). O programa lê `n` e escreve a quantidade e, na linha seguinte, `perfeito` se a soma dos divisores menores que `n` for igual a `n`, ou `não perfeito`. Escreva também a função `somaDosDivisoresPróprios`.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+6
+```
+
+Saída:
+
+```
+4
+perfeito
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "6\n"
+saida = "4\nperfeito\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "12\n"
+saida = "6\nnão perfeito\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "1\n"
+saida = "1\nnão perfeito\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 2"
+entrada = "28\n"
+saida = "6\nperfeito\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 3"
+entrada = "97\n"
+saida = "2\nnão perfeito\n"
+oculto = true

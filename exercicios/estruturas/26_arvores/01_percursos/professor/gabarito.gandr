@@ -1,0 +1,59 @@
+classe Nó {
+    valor: inteiro
+    esquerda: Nó? = nulo
+    direita: Nó? = nulo
+
+    construtor(valor: inteiro) {
+        isto.valor = valor
+    }
+}
+
+função inserir(n: Nó?, x: inteiro): Nó {
+    se var nó = n {
+        se x < nó.valor {
+            nó.esquerda = inserir(nó.esquerda, x)
+        } senão se x > nó.valor {
+            nó.direita = inserir(nó.direita, x)
+        }
+        retorna nó
+    }
+    retorna novo Nó(x)
+}
+
+função préOrdem(n: Nó?, saída: texto[]) {
+    se var nó = n {
+        saída.adicionar(texto(nó.valor))
+        préOrdem(nó.esquerda, saída)
+        préOrdem(nó.direita, saída)
+    }
+}
+
+função emOrdem(n: Nó?, saída: texto[]) {
+    se var nó = n {
+        emOrdem(nó.esquerda, saída)
+        saída.adicionar(texto(nó.valor))
+        emOrdem(nó.direita, saída)
+    }
+}
+
+função pósOrdem(n: Nó?, saída: texto[]) {
+    se var nó = n {
+        pósOrdem(nó.esquerda, saída)
+        pósOrdem(nó.direita, saída)
+        saída.adicionar(texto(nó.valor))
+    }
+}
+
+var árvore: Nó? = nulo
+para cada x em leia().dividir(" ").mapear(s => inteiro(s)) {
+    árvore = inserir(árvore, x)
+}
+var a: texto[] = []
+var b: texto[] = []
+var c: texto[] = []
+préOrdem(árvore, a)
+emOrdem(árvore, b)
+pósOrdem(árvore, c)
+escreva(a.juntar(" "))
+escreva(b.juntar(" "))
+escreva(c.juntar(" "))

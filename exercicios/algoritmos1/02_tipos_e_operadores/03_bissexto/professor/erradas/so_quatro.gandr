@@ -1,0 +1,7 @@
+// espera: saída diferente da esperada, na linha 1: esperava "comum", veio "bissexto"
+var ano = leia.inteiro()
+se ano % 4 == 0 {
+    escreva("bissexto")
+} senão {
+    escreva("comum")
+}

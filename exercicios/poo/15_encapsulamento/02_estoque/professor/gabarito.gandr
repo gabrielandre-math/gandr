@@ -1,0 +1,38 @@
+classe Item {
+    nome: texto
+    privado qtd: inteiro = 0
+
+    construtor(nome: texto) {
+        isto.nome = nome
+    }
+
+    entrada(n: inteiro) {
+        isto.qtd += n
+    }
+
+    saída(n: inteiro): lógico {
+        se n > isto.qtd {
+            retorna falso
+        }
+        isto.qtd -= n
+        retorna verdadeiro
+    }
+
+    quantidade(): inteiro {
+        retorna isto.qtd
+    }
+}
+
+var item = novo Item(leia())
+var linha = leia()
+enquanto linha != "fim" {
+    var p = linha.dividir(" ")
+    var n = inteiro(p[1])
+    se p[0] == "+" {
+        item.entrada(n)
+    } senão se não item.saída(n) {
+        escreva("sem estoque")
+    }
+    linha = leia()
+}
+escreva("${item.nome}: ${item.quantidade()}")

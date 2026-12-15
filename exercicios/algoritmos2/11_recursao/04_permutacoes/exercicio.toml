@@ -1,0 +1,58 @@
+titulo = "Permutações de um texto"
+nivel = "algoritmos2"
+
+enunciado = '''
+# Permutações de um texto
+
+Leia uma palavra com letras distintas e escreva todas as suas permutações em ordem alfabética, uma por linha, gerando-as por recursão.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+abc
+```
+
+Saída:
+
+```
+abc
+acb
+bac
+bca
+cab
+cba
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+funcoes_proibidas = ["permutações"]
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "abc\n"
+saida = "abc\nacb\nbac\nbca\ncab\ncba\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "a\n"
+saida = "a\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "dcba\n"
+saida = "abcd\nabdc\nacbd\nacdb\nadbc\nadcb\nbacd\nbadc\nbcad\nbcda\nbdac\nbdca\ncabd\ncadb\ncbad\ncbda\ncdab\ncdba\ndabc\ndacb\ndbac\ndbca\ndcab\ndcba\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 2"
+entrada = "xy\n"
+saida = "xy\nyx\n"
+oculto = true

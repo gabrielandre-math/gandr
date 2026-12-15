@@ -1,0 +1,58 @@
+titulo = "Função área do círculo"
+nivel = "algoritmos1"
+
+enunciado = '''
+# Função área do círculo
+
+Escreva a função `área(raio: real): real` que devolve a área de um círculo (use 3.14159 para pi). O programa lê o raio e escreve a área com duas casas.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+1
+```
+
+Saída:
+
+```
+3,14
+```
+'''
+
+arquivo_inicial = '''
+função área(raio: real): real {
+    // complete
+    retorna 0.0
+}
+
+var r = leia.real()
+escreva("${área(r):.2}")
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "1\n"
+saida = "3,14\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "2.5\n"
+saida = "19,63\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "0\n"
+saida = "0,00\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 2"
+entrada = "10\n"
+saida = "314,16\n"
+oculto = true
