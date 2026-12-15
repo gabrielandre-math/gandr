@@ -116,6 +116,79 @@ pub fn traduzir_arquivo(
     Traduzido { traducao, modulos }
 }
 
+/// Resultado de `gerar_c`: o C (se deu certo), os diagnósticos e os
+/// arquivos carregados, para mostrar os diagnósticos no arquivo certo.
+pub struct GeradoC {
+    pub c: Option<String>,
+    pub diagnosticos: Vec<Diagnostico>,
+    pub modulos: Vec<Modulo>,
+}
+
+/// `gandr compilar --para c`: verifica o programa (um arquivo só) e gera o C
+/// pelo back-end `gandr_c`. As construções fora do subconjunto dão E4101,
+/// E4102 ou E4103.
+pub fn gerar_c(caminho: &Path, ler: &dyn Fn(&Path) -> Option<String>) -> GeradoC {
+    let falha = |d: Diagnostico| GeradoC {
+        c: None,
+        diagnosticos: vec![d],
+        modulos: Vec::new(),
+    };
+    let Some(texto) = ler(caminho) else {
+        return falha(Diagnostico::erro(
+            "E2039",
+            format!("não consegui ler {}", caminho.display()),
+        ));
+    };
+    let nome = caminho
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_default();
+    let projeto = match OpcoesProjeto::do_caminho(caminho, ler) {
+        Ok(p) => p,
+        Err(d) => return falha(d),
+    };
+    let (modulos, analises, avisos) = match verificar(caminho, &nome, &texto, ler, &projeto) {
+        Ok(r) => r,
+        Err((modulos, diagnosticos)) => {
+            return GeradoC {
+                c: None,
+                diagnosticos,
+                modulos,
+            }
+        }
+    };
+    let mut diagnosticos = avisos;
+    // o principal é o que começa na posição 0 (o carregador guarda as
+    // dependências antes, com posições depois dele)
+    let Some(i) = modulos.iter().position(|m| m.base == 0) else {
+        return GeradoC {
+            c: None,
+            diagnosticos,
+            modulos,
+        };
+    };
+    let m = &modulos[i];
+    let entrada = gandr_c::Entrada {
+        programa: &m.arvore,
+        analise: &analises[i],
+        texto: &m.fonte.texto,
+        base: m.base,
+        arquivo: &nome,
+    };
+    let c = match gandr_c::gerar(&entrada) {
+        Ok(c) => Some(c),
+        Err(mut d) => {
+            diagnosticos.append(&mut d);
+            None
+        }
+    };
+    GeradoC {
+        c,
+        diagnosticos,
+        modulos,
+    }
+}
+
 type Verificado = (Vec<Modulo>, Vec<Analise>, Vec<Diagnostico>);
 
 /// Carrega e verifica os arquivos, como `compilar_projeto_com`, mas guarda as
