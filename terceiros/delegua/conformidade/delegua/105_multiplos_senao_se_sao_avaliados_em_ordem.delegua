@@ -1,0 +1,10 @@
+var x = 3
+se (x == 1) {
+    escreva("um")
+} senão se (x == 2) {
+    escreva("dois")
+} senão se (x == 3) {
+    escreva("três")
+} senão {
+    escreva("outro")
+}

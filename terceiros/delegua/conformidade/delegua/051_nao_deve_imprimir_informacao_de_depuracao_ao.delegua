@@ -1,0 +1,6 @@
+funcao teste(a, b) {
+    escreva(a & b)
+    escreva(a | b)
+    escreva(a ^ b)
+}
+escreva(teste(1, 2))

@@ -1,0 +1,10 @@
+interface Imprimivel {
+    imprimir(): vazio
+}
+classe Relatorio implementa Imprimivel {
+    titulo: texto
+    construtor(t) { isto.titulo = t }
+    imprimir() { escreva(isto.titulo) }
+}
+var r = Relatorio("Vendas")
+r.imprimir()

@@ -1,0 +1,8 @@
+classe estática Config {
+    tema: texto
+    versao: numero
+}
+Config.tema = "escuro"
+Config.versao = 2
+escreva(Config.tema)
+escreva(Config.versao)

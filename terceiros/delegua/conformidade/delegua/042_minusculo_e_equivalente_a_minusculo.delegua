@@ -1,0 +1,2 @@
+var t = "OLÁ MUNDO"
+escreva(t.minúsculo())

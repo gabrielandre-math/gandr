@@ -1,0 +1,4 @@
+var resultado = (funcao(a, b) {
+    retorna a * b
+})(4, 5)
+escreva(resultado)

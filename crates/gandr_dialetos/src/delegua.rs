@@ -8,7 +8,7 @@
 
 use crate::cursor::{Cursor, Falha, R};
 use crate::lexico::{self, Config, TokK};
-use crate::saida::{literal_texto, nome_gandr, Saida};
+use crate::saida::{literal_texto, nome_gandr, sem_parenteses_externos, Saida};
 use crate::Traducao;
 use gandr_diagnosticos::{Diagnostico, Span};
 use std::collections::{HashMap, HashSet};
@@ -1021,6 +1021,8 @@ struct Emissor {
     funcoes: HashSet<String>,
     /// Variáveis atribuídas mais de uma vez (o tipo inicial não vale para elas).
     reatribuidas: HashSet<String>,
+    /// Variáveis que só guardam inteiros (ver `inteiras`).
+    inteiras: HashSet<String>,
     tipos: Vec<HashMap<String, Tipo>>,
     avisos_dados: HashSet<&'static str>,
 }
@@ -1069,6 +1071,9 @@ impl Emissor {
     }
 
     fn tipo_var(&self, n: &str) -> Tipo {
+        if self.inteiras.contains(n) {
+            return Tipo::Inteiro;
+        }
         if self.reatribuidas.contains(n) {
             return Tipo::Desconhecido;
         }
@@ -1135,8 +1140,15 @@ impl Emissor {
 
     // -------------------------- expressões ---------------------------
 
-    fn texto_de(&mut self, e: &Ex) -> String {
+    /// Uma expressão num lugar que já a delimita (argumento, valor de uma
+    /// variável, condição): sem os parênteses de fora, que o Gandr dispensa.
+    fn expr_solta(&mut self, e: &Ex) -> (String, Tipo) {
         let (s, t) = self.expr(e);
+        (sem_parenteses_externos(s), t)
+    }
+
+    fn texto_de(&mut self, e: &Ex) -> String {
+        let (s, t) = self.expr_solta(e);
         match t {
             Tipo::Texto => s,
             Tipo::Inteiro | Tipo::Logico => format!("texto({s})"),
@@ -1149,7 +1161,7 @@ impl Emissor {
 
     fn args(&mut self, args: &[Ex]) -> String {
         args.iter()
-            .map(|a| self.expr(a).0)
+            .map(|a| self.expr_solta(a).0)
             .collect::<Vec<_>>()
             .join(", ")
     }
@@ -1232,7 +1244,7 @@ impl Emissor {
                 let partes: Vec<(String, Tipo, bool)> = itens
                     .iter()
                     .map(|i| {
-                        let (s, t) = self.expr(i);
+                        let (s, t) = self.expr_solta(i);
                         (s, t, matches!(i.k, ExK::Nulo))
                     })
                     .collect();
@@ -1266,7 +1278,7 @@ impl Emissor {
                 }
                 let partes: Vec<String> = pares
                     .iter()
-                    .map(|(k, v)| format!("{}: {}", self.expr(k).0, self.expr(v).0))
+                    .map(|(k, v)| format!("{}: {}", self.expr_solta(k).0, self.expr_solta(v).0))
                     .collect();
                 (format!("{{{}}}", partes.join(", ")), Tipo::Dicionario)
             }
@@ -1326,7 +1338,7 @@ impl Emissor {
             }
             ExK::Indice(a, i) => {
                 let (sa, _) = self.expr(a);
-                let (si, _) = self.expr(i);
+                let (si, _) = self.expr_solta(i);
                 (format!("{sa}[{si}]"), Tipo::Desconhecido)
             }
             ExK::Membro(a, m) => {
@@ -1484,16 +1496,36 @@ impl Emissor {
                 ("aleatório.real()".into(), Tipo::Real)
             }
             "aleatorioEntre" => {
-                self.s.importar("aleatório");
                 self.renomeada("aleatorioEntre", "aleatório.inteiro", span);
-                let sa: Vec<String> = args.iter().map(|x| self.expr(x).0).collect();
-                if sa.len() == 2 {
-                    (
-                        format!("aleatório.inteiro({}, {} - 1)", sa[0], sa[1]),
-                        Tipo::Inteiro,
-                    )
-                } else {
-                    (format!("aleatório.inteiro({a})"), Tipo::Inteiro)
+                // Na Delégua o sorteio vai do menor ao maior dos dois limites,
+                // sem incluir o maior; com limites iguais, dá o próprio limite.
+                // Com um só argumento n, o outro limite é 0.
+                let mut sa: Vec<String> = args.iter().map(|x| self.expr_solta(x).0).collect();
+                if sa.len() == 1 {
+                    sa.push("0".into());
+                }
+                let lit = |t: &str| t.trim_matches(|c| c == '(' || c == ')').parse::<i64>().ok();
+                match (
+                    sa.as_slice(),
+                    sa.first().and_then(|t| lit(t)),
+                    sa.get(1).and_then(|t| lit(t)),
+                ) {
+                    (_, Some(x), Some(y)) if x == y => (x.to_string(), Tipo::Inteiro),
+                    (_, Some(x), Some(y)) => {
+                        self.s.importar("aleatório");
+                        (
+                            format!("aleatório.inteiro({}, {})", x.min(y), x.max(y) - 1),
+                            Tipo::Inteiro,
+                        )
+                    }
+                    ([x, y], _, _) => {
+                        self.s.usar("_g_dl_aleatorio_entre");
+                        (format!("_g_dl_aleatorio_entre({x}, {y})"), Tipo::Inteiro)
+                    }
+                    _ => {
+                        self.s.importar("aleatório");
+                        (format!("aleatório.inteiro({a})"), Tipo::Inteiro)
+                    }
                 }
             }
             "mapear" => (format!("mapear({a})"), Tipo::Vetor),
@@ -1530,7 +1562,7 @@ impl Emissor {
     fn params(&mut self, ps: &[ParamD]) -> String {
         ps.iter()
             .map(|p| match &p.padrao {
-                Some(v) => format!("{} = {}", nome_gandr(&p.nome), self.expr(v).0),
+                Some(v) => format!("{} = {}", nome_gandr(&p.nome), self.expr_solta(v).0),
                 None => nome_gandr(&p.nome),
             })
             .collect::<Vec<_>>()
@@ -1563,7 +1595,7 @@ impl Emissor {
                     let g = nome_gandr(nome);
                     match valor {
                         Some(v) => {
-                            let (s, t) = self.expr(v);
+                            let (s, t) = self.expr_solta(v);
                             self.definir_tipo(nome, t);
                             if *constante {
                                 self.s.linha(format!("const {g} = {s}"));
@@ -1578,6 +1610,7 @@ impl Emissor {
                                         }
                                     }
                                     (_, Tipo::Objeto) => "",
+                                    _ if self.inteiras.contains(nome) => ": inteiro",
                                     _ => ": qualquer",
                                 };
                                 self.s.linha(format!("var {g}{anot} = {s}"));
@@ -1591,12 +1624,12 @@ impl Emissor {
                 }
             }
             StK::Expr(e) => {
-                let (s, _) = self.expr(e);
+                let (s, _) = self.expr_solta(e);
                 self.s.linha(s);
             }
             StK::Atrib(alvo, op, v) => {
                 if op.is_empty() {
-                    let (sv, _) = self.expr(v);
+                    let (sv, _) = self.expr_solta(v);
                     let a = self.alvo(alvo);
                     self.s.linha(format!("{a} = {sv}"));
                 } else {
@@ -1604,7 +1637,7 @@ impl Emissor {
                         ExK::Binaria(op, Box::new(alvo.clone()), Box::new(v.clone())),
                         st.span,
                     );
-                    let (sv, _) = self.expr(&bin);
+                    let (sv, _) = self.expr_solta(&bin);
                     let a = self.alvo(alvo);
                     self.s.linha(format!("{a} = {sv}"));
                 }
@@ -1614,7 +1647,21 @@ impl Emissor {
                 self.s.linha(format!("{a} {op}= 1"));
             }
             StK::Escreva(args, quebra) => {
-                let partes: Vec<String> = args.iter().map(|a| self.texto_de(a)).collect();
+                // inteiros, lógicos e textos saem do `escreva` do Gandr como na
+                // Delégua; só os outros valores passam pela conversão da Delégua
+                let partes: Vec<String> = args
+                    .iter()
+                    .map(|a| {
+                        let (s, t) = self.expr_solta(a);
+                        match t {
+                            Tipo::Texto | Tipo::Inteiro | Tipo::Logico => s,
+                            _ => {
+                                self.s.usar("_g_dl_texto");
+                                format!("_g_dl_texto({s})")
+                            }
+                        }
+                    })
+                    .collect();
                 let mut l = partes.join(", ");
                 if !quebra {
                     if !l.is_empty() {
@@ -1625,7 +1672,7 @@ impl Emissor {
                 self.s.linha(format!("escreva({l})"));
             }
             StK::Se(c, entao, senao) => {
-                let (sc, _) = self.expr(c);
+                let (sc, _) = self.expr_solta(c);
                 self.s.abrir(format!("se {sc} {{"));
                 self.bloco(entao);
                 let mut atual = senao.clone();
@@ -1637,7 +1684,7 @@ impl Emissor {
                     }] = b.as_slice()
                     {
                         self.s.origem = *linha;
-                        let (sc2, _) = self.expr(c2);
+                        let (sc2, _) = self.expr_solta(c2);
                         self.s.recuar();
                         self.s.abrir(format!("}} senão se {sc2} {{"));
                         self.bloco(e2);
@@ -1651,7 +1698,7 @@ impl Emissor {
                 self.s.fechar("}");
             }
             StK::Enquanto(c, corpo) => {
-                let (sc, _) = self.expr(c);
+                let (sc, _) = self.expr_solta(c);
                 self.s.abrir(format!("enquanto {sc} {{"));
                 self.bloco(corpo);
                 self.s.fechar("}");
@@ -1659,7 +1706,7 @@ impl Emissor {
             StK::Fazer(corpo, c) => {
                 self.s.abrir("fazer {");
                 self.bloco(corpo);
-                let (sc, _) = self.expr(c);
+                let (sc, _) = self.expr_solta(c);
                 self.s.fechar(format!("}} enquanto {sc}"));
             }
             StK::Para(ini, cond, passo, corpo) => {
@@ -1669,14 +1716,18 @@ impl Emissor {
                         k: StK::Var(d, _), ..
                     }) if d.len() == 1 && d[0].1.is_some() => {
                         let (n, v) = &d[0];
-                        let (sv, t) = self.expr(v.as_ref().unwrap_or(&ex(ExK::Nulo, st.span)));
+                        let (sv, t) =
+                            self.expr_solta(v.as_ref().unwrap_or(&ex(ExK::Nulo, st.span)));
                         self.definir_tipo(n, t);
                         format!("var {} = {sv}", nome_gandr(n))
                     }
                     Some(s) => self.simples_txt(s),
                     None => String::new(),
                 };
-                let sc = cond.as_ref().map(|c| self.expr(c).0).unwrap_or_default();
+                let sc = cond
+                    .as_ref()
+                    .map(|c| self.expr_solta(c).0)
+                    .unwrap_or_default();
                 let sp = passo
                     .as_deref()
                     .map(|p| self.simples_txt(p))
@@ -1687,7 +1738,7 @@ impl Emissor {
                 self.tipos.pop();
             }
             StK::ParaCada(n, col, corpo) => {
-                let (sc, _) = self.expr(col);
+                let (sc, _) = self.expr_solta(col);
                 self.s
                     .abrir(format!("para cada {} em {sc} {{", nome_gandr(n)));
                 self.tipos.push(HashMap::new());
@@ -1697,11 +1748,11 @@ impl Emissor {
                 self.s.fechar("}");
             }
             StK::Escolha(v, casos, padrao) => {
-                let (sv, _) = self.expr(v);
+                let (sv, _) = self.expr_solta(v);
                 self.s.abrir(format!("escolha {sv} {{"));
                 for (valores, corpo, linha) in casos {
                     self.s.origem = *linha;
-                    let vs: Vec<String> = valores.iter().map(|x| self.expr(x).0).collect();
+                    let vs: Vec<String> = valores.iter().map(|x| self.expr_solta(x).0).collect();
                     self.s.abrir(format!("caso {}:", vs.join(", ")));
                     self.bloco(corpo);
                     self.s.recuar();
@@ -1715,7 +1766,7 @@ impl Emissor {
             }
             StK::Retorna(v) => match v {
                 Some(v) => {
-                    let (s, _) = self.expr(v);
+                    let (s, _) = self.expr_solta(v);
                     self.s.linha(format!("retorna {s}"));
                 }
                 None => self.s.linha("retorna"),
@@ -1794,7 +1845,7 @@ impl Emissor {
         match &s.k {
             StK::Atrib(alvo, op, v) => {
                 let a = self.alvo(alvo);
-                let (sv, _) = self.expr(v);
+                let (sv, _) = self.expr_solta(v);
                 if op.is_empty() {
                     format!("{a} = {sv}")
                 } else if *op == "+" || *op == "-" || *op == "*" || *op == "%" {
@@ -1804,7 +1855,7 @@ impl Emissor {
                         ExK::Binaria(op, Box::new(alvo.clone()), Box::new(v.clone())),
                         s.span,
                     );
-                    let (sb, _) = self.expr(&bin);
+                    let (sb, _) = self.expr_solta(&bin);
                     format!("{a} = {sb}")
                 }
             }
@@ -1812,12 +1863,12 @@ impl Emissor {
                 let a = self.alvo(alvo);
                 format!("{a}{op}{op}")
             }
-            StK::Expr(e) => self.expr(e).0,
+            StK::Expr(e) => self.expr_solta(e).0,
             StK::Var(d, _) => {
                 let partes: Vec<String> = d
                     .iter()
                     .map(|(n, v)| match v {
-                        Some(v) => format!("var {} = {}", nome_gandr(n), self.expr(v).0),
+                        Some(v) => format!("var {} = {}", nome_gandr(n), self.expr_solta(v).0),
                         None => format!("var {}: qualquer = nulo", nome_gandr(n)),
                     })
                     .collect();
@@ -1906,6 +1957,175 @@ impl Emissor {
 // ----------------------------------------------------------------------
 // Pré-análise: classes, funções e variáveis reatribuídas
 // ----------------------------------------------------------------------
+
+/// Declarações e atribuições de variáveis por nome, no programa inteiro
+/// (funções e métodos incluídos), para descobrir quais só guardam inteiros.
+#[derive(Default)]
+struct Usos {
+    valores: Vec<(String, Ex)>,
+    /// Nomes que recebem algo que não é uma expressão: parâmetros, variável
+    /// do `para cada`, do `pegue`, declaração sem valor.
+    fora: HashSet<String>,
+}
+
+fn usos_ex(e: &Ex, u: &mut Usos) {
+    match &e.k {
+        ExK::Funcao(params, corpo) => {
+            u.fora.extend(params.iter().map(|p| p.nome.clone()));
+            usos(corpo, u);
+        }
+        ExK::Vetor(v) => v.iter().for_each(|x| usos_ex(x, u)),
+        ExK::Dicionario(p) => p.iter().for_each(|(k, v)| {
+            usos_ex(k, u);
+            usos_ex(v, u);
+        }),
+        ExK::Binaria(_, a, b) | ExK::Indice(a, b) => {
+            usos_ex(a, u);
+            usos_ex(b, u);
+        }
+        ExK::Unaria(_, a) | ExK::Membro(a, _) | ExK::TipoDe(a) | ExK::Novo(a) => usos_ex(a, u),
+        ExK::Chamada(f, args) => {
+            usos_ex(f, u);
+            args.iter().for_each(|x| usos_ex(x, u));
+        }
+        _ => {}
+    }
+}
+
+fn usos(sts: &[St], u: &mut Usos) {
+    for s in sts {
+        match &s.k {
+            StK::Var(d, _) => {
+                for (n, v) in d {
+                    match v {
+                        Some(v) => {
+                            u.valores.push((n.clone(), v.clone()));
+                            usos_ex(v, u);
+                        }
+                        None => {
+                            u.fora.insert(n.clone());
+                        }
+                    }
+                }
+            }
+            StK::Atrib(alvo, op, v) => {
+                if let ExK::Nome(n) = &alvo.k {
+                    let valor = if op.is_empty() {
+                        v.clone()
+                    } else {
+                        ex(
+                            ExK::Binaria(op, Box::new(alvo.clone()), Box::new(v.clone())),
+                            v.span,
+                        )
+                    };
+                    u.valores.push((n.clone(), valor));
+                }
+                usos_ex(alvo, u);
+                usos_ex(v, u);
+            }
+            StK::Incr(..) | StK::Sustar | StK::Continua => {}
+            StK::Expr(e) | StK::Falhar(e) | StK::Retorna(Some(e)) => usos_ex(e, u),
+            StK::Retorna(None) => {}
+            StK::Escreva(args, _) => args.iter().for_each(|x| usos_ex(x, u)),
+            StK::Se(c, a, b) => {
+                usos_ex(c, u);
+                usos(a, u);
+                if let Some(b) = b {
+                    usos(b, u);
+                }
+            }
+            StK::Enquanto(c, corpo) | StK::Fazer(corpo, c) => {
+                usos_ex(c, u);
+                usos(corpo, u);
+            }
+            StK::ParaCada(n, col, corpo) => {
+                u.fora.insert(n.clone());
+                usos_ex(col, u);
+                usos(corpo, u);
+            }
+            StK::Para(i, c, p, corpo) => {
+                for x in [i, p].into_iter().flatten() {
+                    usos(std::slice::from_ref(x), u);
+                }
+                if let Some(c) = c {
+                    usos_ex(c, u);
+                }
+                usos(corpo, u);
+            }
+            StK::Escolha(v, casos, p) => {
+                usos_ex(v, u);
+                for (vs, c, _) in casos {
+                    vs.iter().for_each(|x| usos_ex(x, u));
+                    usos(c, u);
+                }
+                if let Some(p) = p {
+                    usos(p, u);
+                }
+            }
+            StK::Funcao(n, params, corpo, _) => {
+                u.fora.insert(n.clone());
+                u.fora.extend(params.iter().map(|p| p.nome.clone()));
+                usos(corpo, u);
+            }
+            StK::Classe(c) => {
+                u.fora.insert(c.nome.clone());
+                for m in &c.metodos {
+                    u.fora.extend(m.params.iter().map(|p| p.nome.clone()));
+                    usos(&m.corpo, u);
+                }
+            }
+            StK::Tente(a, b, c) => {
+                usos(a, u);
+                if let Some((n, b)) = b {
+                    u.fora.extend(n.iter().cloned());
+                    usos(b, u);
+                }
+                if let Some(c) = c {
+                    usos(c, u);
+                }
+            }
+            StK::Bloco(c) | StK::Varias(c) => usos(c, u),
+        }
+    }
+}
+
+/// As variáveis que só guardam inteiros: toda declaração e toda atribuição
+/// dão uma conta de `+`, `-`, `*`, `\\` ou `%` entre inteiros literais e
+/// outras variáveis assim. Para elas o tradutor não precisa da conversão da
+/// Delégua ao escrever nem ao somar.
+fn inteiras(programa: &[St]) -> HashSet<String> {
+    fn inteira(e: &Ex, c: &HashSet<String>) -> bool {
+        match &e.k {
+            ExK::Numero(n) => n.bytes().all(|b| b.is_ascii_digit()),
+            ExK::Nome(n) => c.contains(n),
+            ExK::Unaria("-", a) => inteira(a, c),
+            ExK::Binaria("+" | "-" | "*" | "\\" | "%", a, b) => inteira(a, c) && inteira(b, c),
+            _ => false,
+        }
+    }
+    let mut u = Usos::default();
+    usos(programa, &mut u);
+    let mut c: HashSet<String> = u
+        .valores
+        .iter()
+        .map(|(n, _)| n.clone())
+        .filter(|n| !u.fora.contains(n))
+        .collect();
+    loop {
+        let fora: Vec<String> = u
+            .valores
+            .iter()
+            .filter(|(n, v)| c.contains(n) && !inteira(v, &c))
+            .map(|(n, _)| n.clone())
+            .collect();
+        if fora.is_empty() {
+            return c;
+        }
+        for n in fora {
+            c.remove(&n);
+        }
+    }
+}
 
 /// Procura funções anônimas dentro de uma expressão e coleta os corpos delas.
 fn coletar_ex(e: &Ex, em: &mut Emissor) {
@@ -2110,6 +2330,7 @@ pub fn traduzir(nome: &str, texto: &str) -> Traducao {
         classes: HashMap::new(),
         funcoes: HashSet::new(),
         reatribuidas: HashSet::new(),
+        inteiras: inteiras(&programa),
         tipos: vec![HashMap::new()],
         avisos_dados: HashSet::new(),
     };

@@ -1,0 +1,6 @@
+var soma = 0
+para (var i = 0; i < 10; i++) {
+    se (i == 5) { sustar }
+    soma = soma + i
+}
+escreva(soma)

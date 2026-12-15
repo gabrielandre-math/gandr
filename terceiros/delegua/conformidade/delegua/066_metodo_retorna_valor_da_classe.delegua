@@ -1,0 +1,7 @@
+classe Calculadora {
+    somar(a, b) {
+        retorna a + b
+    }
+}
+var calc = Calculadora()
+escreva(calc.somar(5, 3))

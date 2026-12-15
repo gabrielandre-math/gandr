@@ -1,32 +1,42 @@
 //! `gandr`: a linha de comando da linguagem Gandr.
 
 use gandr_cli::{
-    compilar_com, compilar_projeto, desmontar_proto, executar, executar_projeto, ler_do_disco,
-    nova_vm, renderizar_no_projeto, Modulo, Projeto,
+    compilar_projeto, desmontar_proto, executar_projeto, ler_do_disco, nova_vm,
+    renderizar_no_projeto, Modulo, Projeto,
 };
 use gandr_diagnosticos::{
     explicacao_longa, renderizar_json, renderizar_terminal, titulo_do_codigo, Diagnostico, Estilo,
     Fonte, CODIGOS,
 };
-use gandr_semantica::Contexto;
-use gandr_vm::{Captura, Terminal, Valor};
+use gandr_vm::{Captura, Terminal};
 use std::io::{IsTerminal, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
 mod ajuda;
 mod comandos;
+mod repl;
 
 const AJUDA: &str = "\
 Gandr: linguagem de programação em português para o ensino de computação
 
 Uso:
   gandr <arquivo.gandr> [args...]    executa o programa (args vão para sistema.argumentos())
-  gandr executar <arquivo.gandr>     o mesmo, com opções:
+  gandr -c <código> [args...]        executa o código escrito na própria linha
+  gandr - [args...]                  executa o programa lido da entrada padrão
+  gandr executar <arquivo.gandr>     o mesmo, com opções (antes ou logo depois do arquivo):
         --entrada <arquivo>          lê a entrada de um arquivo em vez do teclado
         --passos <n>                 para o programa depois de n instruções
+        --nível <nível>              impõe um nível (algoritmos1, algoritmos2, poo,
+                                     estruturas, completo) a todos os arquivos
+        --medir                      no fim, escreve a medição do programa inteiro
+                                     (comparações, trocas, acessos, passos, tempo)
+        --semente <n>                números aleatórios repetíveis (mesma semente,
+                                     mesma sequência)
+        --grafico <arquivo.svg>      grava o gráfico de cada `contar operações` em SVG
         --passo-a-passo              anda pela execução para frente e para trás,
                                      vendo a linha, as variáveis e a memória
+        --                           o que vem depois vai inteiro para o programa
   gandr rastrear <arquivo>           explica cada passo da execução em texto
         --json                       o rastro completo (pilha, montão, saída) em JSON
         --entrada <arquivo>          entrada do programa
@@ -49,6 +59,11 @@ Uso:
         --saida <arquivo>            grava o resultado num arquivo
         --cobertura                  cobertura por linha (e cobertura.lcov)
         --lcov <arquivo>             grava a cobertura LCOV neste arquivo
+  gandr novo projeto <pasta>         cria um projeto (pacote.toml, programa, módulo e teste)
+  gandr novo turma <pasta>           cria a pasta de uma turma: pacote.toml com o nível
+                                     padrão e níveis próprios (recursos permitidos e
+                                     proibidos, como proibir `ordenar`), exemplos e
+                                     um exercício para o corretor
   gandr exercicio novo <pasta>       cria um exercício de exemplo
   gandr exercicio empacotar <exercicio.toml>  gera o JSON do exercício (sem os
                                      testes ocultos) para o editor web
@@ -71,6 +86,11 @@ Uso:
                                      entrada e saída padrão
   gandr dap                          depurador (DAP) para editores, pela entrada e
                                      saída padrão
+  gandr depurar --texto <arquivo>    depurador em texto, com comandos em português
+                                     (passo, continuar, pilha, variáveis, parar em
+                                     <linha>, voltar); digite ajuda para a lista
+        --porta <n>                  atende por TCP em 127.0.0.1:n em vez do teclado
+        --entrada <arquivo>          entrada do programa
   gandr --versão                     mostra a versão
 ";
 
@@ -112,11 +132,14 @@ fn ler_arquivo(caminho: &str) -> Result<String, ExitCode> {
     })
 }
 
+/// Mensagem em português para um erro do sistema operacional.
 fn mostrar_projeto(diags: &[Diagnostico], modulos: &[Modulo]) {
     let e = estilo();
     let mut err = std::io::stderr().lock();
     for d in diags {
-        let _ = writeln!(err, "{}", renderizar_no_projeto(d, modulos, e));
+        let texto =
+            comandos::no_dialeto(d, e).unwrap_or_else(|| renderizar_no_projeto(d, modulos, e));
+        let _ = writeln!(err, "{texto}");
     }
 }
 
@@ -134,71 +157,233 @@ fn carregar(arquivo: &str) -> Result<Projeto, ExitCode> {
     }
 }
 
-fn cmd_executar(args: &[String]) -> ExitCode {
-    let mut arquivo = None;
-    let mut entrada = None;
-    let mut passos = None;
-    let mut passo_a_passo = false;
-    let mut argumentos = Vec::new();
+/// De onde vem o programa a executar.
+#[derive(Debug, Clone, PartialEq)]
+enum Origem {
+    Arquivo(String),
+    /// `gandr -c "código"`
+    Codigo(String),
+    /// `gandr -`: o programa vem pela entrada padrão.
+    EntradaPadrao,
+}
+
+/// Opções de `gandr executar` (e de `gandr programa.gandr`).
+#[derive(Debug, Default, PartialEq)]
+struct OpcoesExecutar {
+    origem: Option<Origem>,
+    entrada: Option<String>,
+    passos: Option<u64>,
+    passo_a_passo: bool,
+    nivel: Option<String>,
+    medir: bool,
+    semente: Option<u64>,
+    grafico: Option<String>,
+    argumentos: Vec<String>,
+}
+
+/// Lê as opções. Depois do programa, o que não for opção conhecida vai para
+/// o programa; depois de `--`, tudo vai para o programa.
+fn ler_opcoes_executar(args: &[String]) -> Result<OpcoesExecutar, String> {
+    let mut o = OpcoesExecutar::default();
     let mut i = 0;
+    let mut so_argumentos = false;
     while i < args.len() {
-        match args[i].as_str() {
-            "--entrada" if arquivo.is_none() || argumentos.is_empty() => {
-                i += 1;
-                entrada = args.get(i).cloned();
+        let a = args[i].as_str();
+        if so_argumentos {
+            o.argumentos.push(a.to_string());
+            i += 1;
+            continue;
+        }
+        // depois dos argumentos do programa, nada mais é opção
+        let pode_opcao = o.origem.is_none() || o.argumentos.is_empty();
+        let mut valor = |nome: &str| -> Result<String, String> {
+            i += 1;
+            args.get(i)
+                .cloned()
+                .ok_or_else(|| format!("{nome} precisa de um valor"))
+        };
+        match a {
+            "--" => so_argumentos = true,
+            "--entrada" if pode_opcao => o.entrada = Some(valor("--entrada")?),
+            "--passos" if pode_opcao => {
+                let v = valor("--passos")?;
+                o.passos = Some(
+                    v.parse::<u64>()
+                        .map_err(|_| "--passos precisa de um número".to_string())?,
+                );
             }
-            "--passos" if arquivo.is_none() || argumentos.is_empty() => {
-                i += 1;
-                passos = args.get(i).and_then(|s| s.parse::<u64>().ok());
-                if passos.is_none() {
-                    eprintln!("erro: --passos precisa de um número");
-                    return ExitCode::from(64);
+            "--passo-a-passo" if pode_opcao => o.passo_a_passo = true,
+            "--medir" if pode_opcao => o.medir = true,
+            "--grafico" | "--gráfico" if pode_opcao => o.grafico = Some(valor("--grafico")?),
+            "--semente" if pode_opcao => {
+                let v = valor("--semente")?;
+                o.semente =
+                    Some(v.parse::<i64>().map(|n| n as u64).map_err(|_| {
+                        format!("--semente precisa de um número inteiro, não {v:?}")
+                    })?);
+            }
+            "--nível" | "--nivel" if pode_opcao => o.nivel = Some(valor("--nível")?),
+            "-c" if o.origem.is_none() => o.origem = Some(Origem::Codigo(valor("-c")?)),
+            "-" if o.origem.is_none() => o.origem = Some(Origem::EntradaPadrao),
+            _ if o.origem.is_none() => {
+                if a.starts_with('-') && a.len() > 1 {
+                    return Err(format!("opção desconhecida {a:?}"));
                 }
+                o.origem = Some(Origem::Arquivo(a.to_string()));
             }
-            "--passo-a-passo" if arquivo.is_none() || argumentos.is_empty() => {
-                passo_a_passo = true;
-            }
-            a if arquivo.is_none() => arquivo = Some(a.to_string()),
-            a => argumentos.push(a.to_string()),
+            _ => o.argumentos.push(a.to_string()),
         }
         i += 1;
     }
-    let Some(arquivo) = arquivo else {
-        eprintln!("erro: diga qual arquivo executar, por exemplo: gandr ola.gandr");
+    Ok(o)
+}
+
+/// Nome e texto do programa a executar, já traduzido se for de um dialeto.
+fn texto_do_programa(origem: &Origem) -> Result<(String, String), ExitCode> {
+    let (nome, texto) = match origem {
+        Origem::Arquivo(a) => (a.clone(), ler_arquivo(a)?),
+        Origem::Codigo(c) => ("-c".to_string(), c.clone()),
+        Origem::EntradaPadrao => {
+            let mut t = String::new();
+            if let Err(e) = std::io::Read::read_to_string(&mut std::io::stdin(), &mut t) {
+                eprintln!("erro: não consegui ler o programa da entrada padrão: {e}");
+                return Err(ExitCode::from(66));
+            }
+            ("-".to_string(), t)
+        }
+    };
+    let texto = texto.replace("\r\n", "\n");
+    let texto = comandos::texto_gandr(&nome, texto)?;
+    Ok((nome, texto))
+}
+
+fn cmd_executar(args: &[String]) -> ExitCode {
+    let o = match ler_opcoes_executar(args) {
+        Ok(o) => o,
+        Err(m) => {
+            eprintln!("erro: {m}");
+            return ExitCode::from(64);
+        }
+    };
+    let Some(origem) = o.origem.clone() else {
+        eprintln!("erro: diga qual arquivo executar, por exemplo: gandr ola.gandr (ou gandr -c \"escreva(1)\")");
         return ExitCode::from(64);
     };
-    if passo_a_passo {
-        return comandos::passo_a_passo(&arquivo, args);
+    if o.passo_a_passo {
+        let Origem::Arquivo(arquivo) = &origem else {
+            eprintln!("erro: o passo a passo precisa de um arquivo");
+            return ExitCode::from(64);
+        };
+        return comandos::passo_a_passo(arquivo, args);
     }
-    let p = match carregar(&arquivo) {
-        Ok(p) => p,
+    let (nome, texto) = match texto_do_programa(&origem) {
+        Ok(t) => t,
         Err(c) => return c,
     };
+    let mut opcoes = match gandr_cli::OpcoesProjeto::do_caminho(Path::new(&nome), &ler_do_disco) {
+        Ok(op) => op,
+        Err(d) => {
+            mostrar_projeto(&[d], &[]);
+            return ExitCode::from(1);
+        }
+    };
+    if let Some(n) = &o.nivel {
+        if gandr_cli::pacote::resolver_nivel(n, opcoes.pacote.as_ref()).is_none() {
+            let proprios: Vec<String> = opcoes
+                .pacote
+                .iter()
+                .flat_map(|p| p.niveis.iter().map(|n| n.nome.clone()))
+                .collect();
+            let extra = if proprios.is_empty() {
+                String::new()
+            } else {
+                format!(", ou um da turma: {}", proprios.join(", "))
+            };
+            eprintln!(
+                "erro: nível desconhecido {n:?}; use algoritmos1, algoritmos2, poo, estruturas ou completo{extra}"
+            );
+            return ExitCode::from(64);
+        }
+    }
+    opcoes.nivel = o.nivel.clone();
+    let p = match gandr_cli::compilar_projeto_com(
+        Path::new(&nome),
+        &nome,
+        &texto,
+        &ler_do_disco,
+        &opcoes,
+    ) {
+        Ok(p) => p,
+        Err((modulos, d)) => {
+            mostrar_projeto(&d, &modulos);
+            resumo(&d);
+            return ExitCode::from(1);
+        }
+    };
     mostrar_projeto(&p.avisos, &p.modulos);
-    let ambiente: Box<dyn gandr_vm::Ambiente> = match entrada {
-        Some(caminho) => match ler_arquivo(&caminho) {
+    let mut saida_capturada = None;
+    let ambiente: Box<dyn gandr_vm::Ambiente> = match &o.entrada {
+        Some(caminho) => match ler_arquivo(caminho) {
             Ok(t) => {
                 let cap = Captura::com_entrada(&t);
-                let saida = cap.saida.clone();
-                let mut vm = nova_vm(Box::new(cap));
-                vm.limite_passos = passos;
-                vm.argumentos = argumentos;
-                let r = executar_projeto(&mut vm, &p);
-                drop(vm);
-                print!("{}", saida.borrow());
-                let _ = std::io::stdout().flush();
-                return terminar(r, &p.modulos);
+                saida_capturada = Some(cap.saida.clone());
+                Box::new(cap)
             }
             Err(c) => return c,
         },
         None => Box::new(Terminal::default()),
     };
+    let copia = std::rc::Rc::new(std::cell::RefCell::new(String::new()));
+    let ambiente: Box<dyn gandr_vm::Ambiente> = if o.grafico.is_some() {
+        Box::new(gandr_cli::grafico::Espelho {
+            dentro: ambiente,
+            copia: copia.clone(),
+        })
+    } else {
+        ambiente
+    };
     let mut vm = nova_vm(ambiente);
-    vm.limite_passos = passos;
-    vm.argumentos = argumentos;
+    vm.limite_passos = o.passos;
+    vm.argumentos = o.argumentos.clone();
+    if let Some(s) = o.semente {
+        // o mesmo embaralhamento de aleatório.semente(n)
+        vm.aleatorio = s.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+    }
+    let inicio = gandr_vm::relogio::Instante::now();
     let r = executar_projeto(&mut vm, &p);
+    let medicao = if o.medir {
+        let ms = inicio.elapsed().as_secs_f64() * 1000.0;
+        let contadores = vm.contadores;
+        let m = vm.nova_medicao(&contadores, ms);
+        Some(vm.exibir(&m))
+    } else {
+        None
+    };
     drop(vm);
-    terminar(r, &p.modulos)
+    if let Some(s) = saida_capturada {
+        print!("{}", s.borrow());
+    }
+    let codigo = terminar(r, &p.modulos);
+    if let Some(m) = medicao {
+        eprintln!("{m}");
+    }
+    if let Some(base) = &o.grafico {
+        let contagens = gandr_cli::grafico::contagens_da_saida(&copia.borrow());
+        if contagens.is_empty() {
+            eprintln!("aviso: o programa não usou `contar operações`; nenhum gráfico gravado");
+        }
+        for (k, c) in contagens.iter().enumerate() {
+            let destino = gandr_cli::grafico::nome_do_arquivo(base, k);
+            match std::fs::write(&destino, gandr_cli::grafico::svg(c)) {
+                Ok(()) => eprintln!("gráfico gravado em {destino}"),
+                Err(e) => {
+                    eprintln!("erro: não consegui gravar {destino:?}: {e}");
+                    return ExitCode::from(73);
+                }
+            }
+        }
+    }
+    codigo
 }
 
 fn terminar(r: Result<(), gandr_vm::ErroExec>, modulos: &[Modulo]) -> ExitCode {
@@ -227,13 +412,20 @@ fn cmd_verificar(args: &[String]) -> ExitCode {
         Err(c) => return c,
     };
     let fonte = Fonte::new(arquivo.clone(), texto.clone());
+    let texto = match comandos::texto_gandr(arquivo, texto) {
+        Ok(t) => t,
+        Err(c) => return c,
+    };
     let (diags, modulos, ok) =
         match compilar_projeto(Path::new(arquivo), arquivo, &texto, &ler_do_disco) {
             Ok(p) => (p.avisos, p.modulos, true),
             Err((m, d)) => (d, m, false),
         };
     if json {
-        println!("{}", renderizar_json(&diags, &fonte));
+        match comandos::para_o_original(&diags) {
+            Some((d, f)) => println!("{}", renderizar_json(&d, &f)),
+            None => println!("{}", renderizar_json(&diags, &fonte)),
+        }
     } else {
         mostrar_projeto(&diags, &modulos);
         if ok {
@@ -320,123 +512,6 @@ fn cmd_explicar(args: &[String]) -> ExitCode {
     }
 }
 
-/// Conta chaves e parênteses abertos, ignorando textos e comentários.
-fn aberturas(t: &str) -> i32 {
-    let mut n = 0;
-    let mut chars = t.chars().peekable();
-    let mut em_texto: Option<char> = None;
-    while let Some(c) = chars.next() {
-        if let Some(q) = em_texto {
-            if c == '\\' {
-                chars.next();
-            } else if c == q {
-                em_texto = None;
-            }
-            continue;
-        }
-        match c {
-            '"' | '\'' => em_texto = Some(c),
-            '/' if chars.peek() == Some(&'/') => {
-                for c in chars.by_ref() {
-                    if c == '\n' {
-                        break;
-                    }
-                }
-            }
-            '{' | '(' | '[' => n += 1,
-            '}' | ')' | ']' => n -= 1,
-            _ => {}
-        }
-    }
-    n
-}
-
-fn exibir_repl(v: &Valor, vm: &gandr_vm::Vm) -> String {
-    match v {
-        Valor::Texto(t) => format!("{:?}", &**t),
-        Valor::Caractere(c) => format!("'{c}'"),
-        v => vm.exibir(v),
-    }
-}
-
-fn cmd_repl() -> ExitCode {
-    println!(
-        "Gandr {} (modo interativo). Digite :ajuda para os comandos, :sair para sair.",
-        env!("CARGO_PKG_VERSION")
-    );
-    let mut ctx = Contexto::new();
-    ctx.modo_repl = true;
-    let mut vm = nova_vm(Box::new(Terminal::default()));
-    let mut proximo_id = 0u32;
-    let stdin = std::io::stdin();
-    let ler = || {
-        let mut l = String::new();
-        match stdin.read_line(&mut l) {
-            Ok(0) | Err(_) => None,
-            Ok(_) => Some(l.trim_end_matches(['\n', '\r']).to_string()),
-        }
-    };
-    loop {
-        print!(">> ");
-        let _ = std::io::stdout().flush();
-        let Some(mut texto) = ler() else { break };
-        while aberturas(&texto) > 0 {
-            print!(".. ");
-            let _ = std::io::stdout().flush();
-            match ler() {
-                Some(l) => {
-                    texto.push('\n');
-                    texto.push_str(&l);
-                }
-                _ => break,
-            }
-        }
-        match texto.trim() {
-            "" => continue,
-            ":sair" | ":q" => break,
-            ":ajuda" => {
-                println!("Escreva declarações e expressões; o valor de uma expressão aparece logo abaixo.");
-                println!("Blocos com {{ continuam na linha seguinte até fechar.");
-                println!(":sair   sai do modo interativo");
-                println!(":limpar esquece tudo o que foi declarado");
-                continue;
-            }
-            ":limpar" => {
-                ctx = Contexto::new();
-                ctx.modo_repl = true;
-                vm = nova_vm(Box::new(Terminal::default()));
-                continue;
-            }
-            _ => {}
-        }
-        let fonte = Fonte::new("<repl>", texto.clone());
-        match compilar_com(&texto, &mut ctx, proximo_id, true) {
-            Err(d) => {
-                proximo_id += 1_000_000;
-                mostrar(&d, &fonte);
-            }
-            Ok((c, prox)) => {
-                proximo_id = prox;
-                mostrar(&c.avisos, &fonte);
-                match executar(&mut vm, &c) {
-                    Ok(Valor::Nulo) => vm.ambiente.descarregar(),
-                    Ok(v) => {
-                        let s = exibir_repl(&v, &vm);
-                        vm.escrever(&format!("{s}\n"));
-                        vm.ambiente.descarregar();
-                    }
-                    Err(e) => {
-                        vm.ambiente.descarregar();
-                        mostrar(&[e.para_diagnostico()], &fonte);
-                    }
-                }
-            }
-        }
-    }
-    println!();
-    ExitCode::SUCCESS
-}
-
 /// Pilha da linha que executa os comandos: grande para que funções da
 /// biblioteca que chamam de volta funções do programa (`mapear`, `ordenar`,
 /// `paraTexto`) possam se aninhar até o limite de chamadas da linguagem. O
@@ -462,7 +537,7 @@ fn main() -> ExitCode {
 fn principal() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
-        None | Some("repl") => cmd_repl(),
+        None | Some("repl") => repl::cmd_repl(),
         Some("executar") => cmd_executar(&args[1..]),
         // Comando interno, sem documentação: provoca um defeito para os testes
         // conferirem a mensagem do E3099 e o código de saída.
@@ -480,6 +555,8 @@ fn principal() -> ExitCode {
         Some("corrigir") => comandos::cmd_corrigir(&args[1..]),
         Some("lsp") => comandos::lsp::cmd_lsp(&args[1..]),
         Some("dap") => comandos::dap::cmd_dap(&args[1..]),
+        Some("novo") => comandos::novo::cmd_novo(&args[1..]),
+        Some("depurar") => comandos::depurar::cmd_depurar(&args[1..]),
         Some("--versão") | Some("--versao") | Some("-V") => {
             println!("gandr {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
@@ -489,6 +566,10 @@ fn principal() -> ExitCode {
             print!("{AJUDA}");
             ExitCode::SUCCESS
         }
+        Some(
+            "-c" | "-" | "--" | "--entrada" | "--passos" | "--passo-a-passo" | "--medir"
+            | "--semente" | "--nível" | "--nivel" | "--grafico" | "--gráfico",
+        ) => cmd_executar(&args),
         Some(a) if a.starts_with('-') => {
             eprintln!("erro: opção desconhecida {a:?}\n");
             eprint!("{AJUDA}");

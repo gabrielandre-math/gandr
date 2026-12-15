@@ -95,7 +95,7 @@ Ensino e editores (fase 3):
 - **Memória visível e volta no tempo.** `gandr executar --passo-a-passo` mostra, a cada linha, a pilha com as variáveis, as globais e os objetos do montão com setas, e deixa voltar e avançar. `gandr rastrear` escreve a explicação de cada passo em texto ("linha 5: a variável `i` passou de 2 para 3"), ou o rastro inteiro em JSON para editores. Dentro do programa, `memória()` escreve o estado atual e `pausar()` é um ponto de parada.
 - **Medição de complexidade.** `medir { ... }` devolve comparações, trocas, atribuições, acessos, chamadas, alocações, passos e tempo do bloco; `contar operações(n) para n em [100, 1000, 10000] { ... }` escreve a tabela, um gráfico em texto e a ordem de crescimento estimada; `complexidade(f)` devolve só a estimativa.
 - **Diagramas a partir do código.** `gandr diagrama classes`, `fluxo` e `chamadas` geram diagrama de classes, fluxograma e árvore de recursão em Mermaid, SVG e, conforme o diagrama, PlantUML ou texto.
-- **Testes embutidos.** O módulo `testes` traz `teste`, `grupo`, ganchos, testes parametrizados e afirmações com a diferença destacada ("na posição 2: esperava 5, veio 3"). `gandr testar` roda os arquivos `*.teste.gandr`, mede a cobertura por linha (LCOV) e gera TAP, JUnit e JSON.
+- **Testes embutidos.** O módulo `testes` traz `teste`, `grupo`, ganchos, testes parametrizados e afirmações com a diferença destacada ("na posição 2: esperava 5, veio 3"). `gandr testar` roda os arquivos `*.teste.gandr`, mede a cobertura de linhas, funções e ramos (LCOV) e gera TAP, JUnit e JSON.
 - **Corretor automático.** O professor descreve o exercício num `exercicio.toml` (enunciado, nível, código inicial, testes públicos e ocultos, pesos, funções proibidas) e `gandr corrigir exercicio.toml respostas/` corrige a turma inteira numa caixa de areia, com limite de tempo e de memória por teste e sem acesso a arquivos ou rede: nota de 0 a 10, `notas.csv`, um relatório por aluno e saída JUnit ou TAP. O exercício pode ter rubrica com critérios e pesos e rodar em modo prova (nível travado, módulos permitidos, registro com horário e SHA-256 de cada entrega), e `--similaridade` lista os pares de respostas parecidas pela árvore sintática para revisão humana. As 40 respostas de demonstração em [`exemplos/exercicios/soma`](exemplos/exercicios/soma) são corrigidas em poucos milissegundos.
 - **Editor no navegador.** O Gandr inteiro compila para WebAssembly e roda num site estático, sem servidor: editor com realce e erros enquanto se digita, execução num Web Worker (o botão Parar resolve o laço infinito), painel de memória com linha do tempo, diagramas, exercícios com testes públicos e entrega da resposta num arquivo pronto para o corretor. Veja [`web/LEIA-ME.md`](web/LEIA-ME.md).
 - **Servidor de linguagem e depurador.** `gandr lsp` e `gandr dap` atendem VS Code, Neovim, Helix, Zed e outros editores: diagnósticos, informações ao passar o mouse, ir para a definição, renomear, autocompletar, formatação, pontos de parada com condição, pilha e variáveis. A extensão do VS Code fica em [`editores/vscode`](editores/vscode), com a gramática tree-sitter em [`editores/tree-sitter-gandr`](editores/tree-sitter-gandr).
@@ -289,6 +289,12 @@ gandr exemplos/notas.gandr
 | `gandr programa.gandr` | executa o programa |
 | `gandr executar programa.gandr --entrada dados.txt` | executa lendo a entrada de um arquivo |
 | `gandr executar programa.gandr --passos 1000000` | para o programa depois de um número de instruções, útil para corrigir exercícios com laço infinito |
+| `gandr -c 'escreva(2 + 2)'` e `gandr - < programa.gandr` | executa código escrito na linha de comando ou lido da entrada padrão |
+| `gandr programa.gandr -- a b` | o que vem depois de `--` vai inteiro para `sistema.argumentos()` |
+| `gandr executar programa.gandr --nível algoritmos1` | impõe um nível a todos os arquivos do programa |
+| `gandr executar programa.gandr --medir` | no fim, escreve a medição do programa inteiro (comparações, trocas, passos, tempo) |
+| `gandr executar programa.gandr --semente 42` | números aleatórios repetíveis |
+| `gandr executar programa.gandr --grafico contagem.svg` | grava o gráfico de cada `contar operações` em SVG |
 | `gandr verificar programa.gandr` | só verifica sintaxe e tipos, sem executar |
 | `gandr verificar programa.gandr --json` | diagnósticos em JSON, para editores e corretores |
 | `gandr bytecode programa.gandr` | mostra o bytecode que a máquina virtual executa, em português |
@@ -300,12 +306,16 @@ gandr exemplos/notas.gandr
 | `gandr diagrama classes\|fluxo\|chamadas programa.gandr` | gera diagramas (`--formato mermaid\|plantuml\|svg`) |
 | `gandr formatar arquivos ou pastas` | formata o código (`--verificar` só confere) |
 | `gandr traduzir programa.alg` | traduz VisuAlg, Portugol Studio ou Delégua para Gandr |
-| `gandr testar [arquivos ou pastas]` | roda os testes `*.teste.gandr` e os blocos `@exemplo` da documentação (`--cobertura`, `--formato tap\|junit\|json`) |
+| `gandr testar [arquivos ou pastas]` | roda os testes `*.teste.gandr` e os blocos `@exemplo` da documentação (`--cobertura`, `--formato tap\|junit\|json`, `--limite-tempo ms`, `--observar`) |
+| `gandr novo projeto pasta` | cria um projeto com `pacote.toml`, programa, módulo e teste |
+| `gandr novo turma pasta` | cria a pasta da turma: `pacote.toml` com nível padrão e níveis próprios (recursos permitidos e proibidos, como proibir `ordenar`), exemplos e um exercício |
 | `gandr exercicio novo pasta` | cria um exercício de exemplo para o professor |
 | `gandr exercicio empacotar exercicio.toml` | gera o `exercicio.json` que o editor web abre |
 | `gandr corrigir exercicio.toml respostas/` | corrige as respostas da turma: notas, CSV e relatórios |
 | `gandr ajuda texto.dividir` | explica uma palavra-chave, tipo, função, método ou módulo |
+| `gandr ajuda E3007` | explica um código de erro (como `ajuda("E3007")`; `ajuda(erro)` num `pegue` explica aquele erro) |
 | `gandr lsp` e `gandr dap` | servidor de linguagem e depurador para editores |
+| `gandr depurar --texto programa.gandr [--porta 4711]` | depurador em texto com comandos em português (`passo`, `continuar`, `pilha`, `variáveis`, `parar em 5`, `voltar`), pelo teclado ou por TCP local |
 | `gandr repl` ou só `gandr` | modo interativo |
 
 O modo interativo aceita blocos de várias linhas e mostra o valor das expressões:
@@ -317,6 +327,8 @@ O modo interativo aceita blocos de várias linhas e mostra o valor das expressõ
 >> [1, 2, 3].mapear(n => n * n)
 [1, 4, 9]
 ```
+
+Comandos do modo interativo: `:tipo expr` mostra o tipo sem executar, `:memória` mostra as variáveis e os objetos, `:erro` explica o último erro, `:ajuda nome`, `:limpar` e `:sair`. No terminal, os valores aparecem com uma cor por tipo (desligadas com `NO_COLOR` ou sem terminal), a linha se edita com as setas e o histórico fica em `~/.gandr_historico`.
 
 Os códigos de saída seguem a convenção usual: `0` para sucesso, `1` para erro de compilação e `2` para erro de execução.
 
@@ -376,7 +388,7 @@ gandr/
 │  └─ gandr_web/            o núcleo em WebAssembly do editor web
 ├─ web/                     o editor web (site estático)
 ├─ editores/                extensão do VS Code e gramática tree-sitter
-├─ terceiros/delegua/       testes de dialetos vindos da Delégua, com a licença MIT original
+├─ terceiros/delegua/       testes da Delégua e dos seus dialetos, com a licença MIT original
 ├─ conformidade/            programas com a saída e as mensagens esperadas
 ├─ exemplos/                programas de exemplo, testados
 ├─ gramatica/gandr.ebnf     gramática do que o parser aceita hoje
@@ -414,7 +426,7 @@ Mensagens, comentários e documentação são escritos em português do Brasil.
 
 A [Delégua](https://github.com/DesignLiquido/delegua) mostrou que existe espaço para uma linguagem de programação em português levada a sério, e o Gandr se propõe a cobrir tudo o que ela oferece. A análise que orientou a especificação comparou os dois recurso por recurso.
 
-O Gandr é uma implementação nova, em Rust, com outra arquitetura: verificação de tipos antes da execução e máquina virtual de bytecode, em vez de interpretação da árvore. O código do Gandr foi escrito do zero. A única coisa aproveitada da Delégua são os programas de teste dos dialetos VisuAlg e Portugol Studio, usados para conferir os tradutores: eles ficam em [`terceiros/delegua`](terceiros/delegua) com a licença MIT original e o aviso de direitos autorais da Design Líquido, registrados em [`NOTICE`](NOTICE).
+O Gandr é uma implementação nova, em Rust, com outra arquitetura: verificação de tipos antes da execução e máquina virtual de bytecode, em vez de interpretação da árvore. O código do Gandr foi escrito do zero. A única coisa aproveitada da Delégua são programas de teste (dos dialetos VisuAlg e Portugol Studio e uma amostra dos testes do interpretador da própria Delégua), usados para conferir os tradutores: eles ficam em [`terceiros/delegua`](terceiros/delegua) com a licença MIT original e o aviso de direitos autorais da Design Líquido, registrados em [`NOTICE`](NOTICE).
 
 ## Licença
 

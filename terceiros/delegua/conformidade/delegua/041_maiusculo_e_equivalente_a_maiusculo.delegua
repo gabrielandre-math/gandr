@@ -1,0 +1,2 @@
+var t = "olá mundo"
+escreva(t.maiúsculo())

@@ -1,0 +1,3 @@
+var d = {"a": 1}
+escreva(d.contem("a"))
+escreva(d.contem("z"))

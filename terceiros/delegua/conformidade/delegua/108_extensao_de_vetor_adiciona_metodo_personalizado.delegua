@@ -1,0 +1,7 @@
+extensão de vetor {
+    primeiro() {
+        retorna isto[0]
+    }
+}
+var lista = [10, 20, 30]
+escreva(lista.primeiro())

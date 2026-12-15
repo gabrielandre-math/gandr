@@ -1,0 +1,7 @@
+// Testes do módulo util. Rode com: gandr testar
+importar { teste, afirmar } de testes
+importar { saudação } de "util"
+
+teste("cumprimenta pelo nome", função() {
+    afirmar.igual(saudação("Ana"), "Olá, Ana!")
+})

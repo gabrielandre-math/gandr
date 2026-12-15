@@ -129,7 +129,8 @@ fn espacos_baguncados_dao_o_mesmo_resultado() {
     let mut testados = 0;
     for (n, p) in corpus().iter().enumerate() {
         let texto = std::fs::read_to_string(p).unwrap();
-        let Ok(esperado) = formatar(&texto) else {
+        // (só os que o analisador aceita direto: sem `#nível` de turma)
+        let Ok(esperado) = formatar_interno(&texto, &Opcoes::default()).map(|r| r.texto) else {
             continue;
         };
         for semente in 0..3u64 {
@@ -300,4 +301,19 @@ fn erro_de_sintaxe_devolve_diagnosticos() {
 fn funcao_com_nome_de_palavra_de_contexto() {
     let t = "função fora() {\n    função passo(): inteiro {\n        retorna 1\n    }\n    escreva(passo())\n}\n";
     assert_eq!(f(t), t);
+}
+
+#[test]
+fn preserva_o_nivel_proprio_da_turma() {
+    let t = "#nível sem-ordenar\nvar   x=1\nescreva( x )\n";
+    let f = formatar(t).unwrap();
+    assert_eq!(f, "#nível sem-ordenar\nvar x = 1\nescreva(x)\n");
+    assert_eq!(formatar(&f).unwrap(), f);
+    // a linha em branco depois da diretiva fica
+    let t = "#nível sem-ordenar\n\nescreva(1)\n";
+    assert_eq!(formatar(t).unwrap(), t);
+    // níveis da linguagem continuam com o analisador
+    assert!(formatar("#nível poo\nvar x = 1\n")
+        .unwrap()
+        .starts_with("#nível poo\n"));
 }

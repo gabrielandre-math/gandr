@@ -1,0 +1,12 @@
+classe estrangeira Modelo {
+    salvar()
+    buscarTodos()
+}
+classe Usuario herda Modelo {
+    nome: texto
+    salvar() { retorne "salvo" }
+    buscarTodos() { retorne "todos" }
+}
+var u = Usuario()
+escreva(u.salvar())
+escreva(u.buscarTodos())

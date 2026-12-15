@@ -1,0 +1,14 @@
+classe Pessoa {
+    _nome: texto
+    nome: texto {
+        definir(valor) {
+            isto._nome = valor
+        }
+        obter() {
+            retorna isto._nome
+        }
+    }
+}
+var p = Pessoa()
+p.nome = "Ada"
+escreva(p.nome)

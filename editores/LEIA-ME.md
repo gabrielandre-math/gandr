@@ -106,9 +106,10 @@ vscode/
 ├── extension.js                     ativação, cliente LSP, comandos, depurador, tarefas
 ├── lib/painel-memoria.js            painel de memória (lado da extensão)
 ├── lib/painel-explicacao.js         painel do "Explicar erro"
+├── lib/trechos.js                   trechos prontos por nível (e lib/trechos.teste.js)
 ├── media/                           ícones, CSS e o script do painel de memória
 ├── syntaxes/                        gramáticas TextMate (gandr, visualg, portugol, delegua)
-├── snippets/gandr.json              trechos em português
+├── snippets/<nível>.json            trechos em português, um arquivo por nível
 ├── language-configuration*.json     comentários, pares, recuo e dobras
 ├── README.md                        documentação da extensão
 └── CHANGELOG.md
@@ -165,6 +166,11 @@ O servidor de linguagem (`gandr lsp`) e o depurador (`gandr dap`) são comandos 
 | Formatação com o formatador do Gandr | `textDocument/formatting` |
 | Dobras | `textDocument/foldingRange` |
 | Realce semântico | `textDocument/semanticTokens/full` |
+| Correções rápidas tiradas das sugestões dos diagnósticos: nome parecido, `=` no lugar de `==`, real em vez de inteiro, `_` em variável sem uso, `var` em atribuição a nome novo, `isto.` em campo, `importar` do módulo que falta | `textDocument/codeAction` |
+| Dicas no texto: tipo inferido das variáveis sem tipo escrito e nome do parâmetro antes de cada argumento posicional (funções do programa, da biblioteca e construtores) | `textDocument/inlayHint` |
+| Lentes "Executar" e "Passo a passo" no topo do programa; em `*.teste.gandr`, "Rodar os testes do arquivo" e "Rodar teste" em cada teste (comandos `gandr.executar`, `gandr.executarPassoAPasso` e `gandr.testar`, este com o nome do teste como filtro) | `textDocument/codeLens` |
+| Símbolos de todos os arquivos `.gandr` da pasta de trabalho (abertos ou não), com busca sem acentos e por letras em ordem | `workspace/symbol` |
+| Renomear ou mover um arquivo ou pasta atualiza os `importar` que apontam para ele, e os imports relativos do próprio arquivo movido | `workspace/willRenameFiles` |
 
 Sincronização: documento inteiro (`didOpen`, `didChange`, `didClose`, `didSave`). Opções em `initializationOptions` (ou na seção `gandr` de `workspace/didChangeConfiguration`):
 
@@ -177,6 +183,12 @@ Sincronização: documento inteiro (`didOpen`, `didChange`, `didClose`, `didSave
 ### O que o depurador faz
 
 `launch` com `program` (obrigatório), `entrada` (o texto que `leia()` lê, uma linha por leitura), `arquivoEntrada` (um arquivo com essas linhas), `stopOnEntry`, `nivel`, `args`, `cwd` e `noDebug`. Pontos de parada por linha com condição, contagem de passagens e mensagens de registro; `continue`, `next`, `stepIn`, `stepOut`, `pause`; pilha de chamadas com função, arquivo e linha; escopos Locais e Globais; vetores, dicionários, conjuntos, tuplas e objetos expansíveis; `evaluate` de nomes visíveis e expressões simples sem chamadas de função; saída do programa em eventos `output`; erro de execução com a mensagem completa e parada com motivo `exception` (com `exceptionInfo`); o aviso de pausa da máquina virtual (o de `pausar()`) para com motivo `pause`; `terminated` e `exited` no fim.
+
+Filtros de erro (`setExceptionBreakpoints`): "Erros não tratados" (`naoTratadas`, ligado por padrão) para no erro que encerraria o programa, no lugar onde ele aconteceu, com a pilha e as variáveis daquele momento; "Todos os erros" (`todas`) para também nos erros que um `tente ... pegue` vai tratar, antes de o `pegue` começar (`exceptionInfo` diz `breakMode` `always` para esses e `unhandled` para os outros). Sem nenhum filtro o programa roda até o fim e o erro só aparece no console.
+
+Mudar variáveis (`setVariable`): locais e globais, com um valor simples (número, texto, caractere ou lógico) do mesmo tipo da variável; o valor pode ser uma expressão com as variáveis visíveis (`soma * 2`). Um inteiro serve para uma variável real. A mudança vale a partir da próxima instrução.
+
+Voltar no tempo (`stepBack` e `reverseContinue`): o depurador grava a linha de cada passo e, para mostrar um passo antigo, reexecuta o programa do início com a mesma entrada, a mesma semente de números aleatórios (`semente` no `launch`, ou uma sorteada), os mesmos argumentos e as mesmas variáveis mudadas, guardando os retratos de uma janela de passos em volta. `reverseContinue` volta até o ponto de parada anterior (sem olhar condição nem contagem) ou até o começo. Vendo o passado, `next`, `stepIn`, `stepOut` e `continue` andam pelos passos gravados; ao chegar no presente o programa segue de verdade. No passado as variáveis só podem ser vistas, não mudadas. O relógio (`tempo.milissegundos`) não é repetido.
 
 ### Neovim
 
@@ -307,7 +319,7 @@ Os testes automáticos estão em `crates/gandr_cli/tests/lsp.rs` (o servidor no 
 - Num ponto de parada numa linha que é um laço inteiro (`enquanto x < 3 { x += 1 }`), o depurador para uma vez por entrada na linha, não a cada volta.
 - Num programa muito longo, os retratos da memória são espaçados para não deixar a execução lenta; se um erro acontecer nessa fase, as variáveis mostradas podem ser de alguns passos antes (o console avisa).
 - A função `pausar()` ainda não está ligada à máquina virtual nesta versão; o depurador já trata o aviso dela (`Observador::pausa`) e vai parar ali quando ela estiver.
-- Num arquivo de dialeto, o depurador roda o código traduzido; linhas geradas pelo tradutor aparecem na linha 1 do arquivo original.
+- Num arquivo de dialeto, o depurador roda o código traduzido; linhas geradas pelo tradutor aparecem na linha 1 do arquivo original. Os erros mostram a linha e o texto do arquivo original, com a linha traduzida numa nota quando ela difere.
 
 ## Licença
 

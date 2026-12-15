@@ -1,0 +1,4 @@
+classe Animal { }
+classe Cachorro herda Animal { }
+var d = Cachorro()
+escreva(d.tipo())

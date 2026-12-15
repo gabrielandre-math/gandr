@@ -139,6 +139,8 @@ Notas:
 - **Apelidos de tipo:** `tipo Matriz = real[][]`.
 - **Variância:** vetores são invariantes (evita o problema clássico de covariância de arrays do Java, explicado na mensagem de erro).
 
+Estado da implementação: o servidor de linguagem (`gandr lsp`) mostra o tipo inferido como dica no texto depois do nome de cada `var` sem tipo escrito, e o nome do parâmetro antes de cada argumento posicional. Ele também oferece correções rápidas tiradas das sugestões dos diagnósticos, lentes para executar o programa e rodar os testes (o arquivo inteiro ou um teste só), busca de símbolos em toda a pasta de trabalho e atualiza os `importar` quando um arquivo ou pasta é renomeado ou movido no editor.
+
 ### 3.3 Conversão e texto de valores
 `texto(v)` e `escreva(v)` usam sempre a representação em português: `verdadeiro`, `[1, 2, 3]`, `{"a": 1}`, `(1, "a")`, `Ponto(x: 1.0, y: 2.0)` para registros, `<Cachorro #12>` para objetos sem `paraTexto()`. Nunca `true` ou `[object Object]`.
 
@@ -570,6 +572,8 @@ Declarados no topo do arquivo (`#nível algoritmos1`) ou no `pacote.toml` da tur
 
 O professor pode criar níveis próprios (lista de recursos permitidos e proibidos), por exemplo proibir `ordenar()` numa lista em que o aluno deve implementar a ordenação.
 
+Estado da implementação: o `pacote.toml` mais próximo do programa (na pasta dele ou acima) pode ter `[turma]` com o `nivel` padrão dos programas e níveis próprios em `[niveis.nome]`, com `base` (um nível da linguagem), `descricao`, `permitidos` (recursos liberados acima da base, com os nomes das mensagens E2050, como `"recursão"`) e `proibidos` (funções e métodos, como `"ordenar"` ou `"vetor.somar"`, recusados com E2150). O programa escolhe o nível com `#nível nome`, e `gandr executar --nível nome` impõe um nível (da linguagem ou da turma) a todos os arquivos. A verificação, o servidor de linguagem e o depurador aplicam os mesmos níveis. `gandr novo turma pasta` cria um modelo com dois níveis próprios, exemplos e um exercício; `gandr novo projeto pasta` cria um projeto com módulo e teste.
+
 ### 12.2 Memória visível
 - `gandr executar --passo-a-passo programa.gandr` no terminal e o painel "Memória" no editor web e no VS Code mostram, a cada passo: quadros da pilha com variáveis, objetos no montão com identificador, setas de referência, valores de vetores e dicionários, e o trecho do código em execução.
 - **Voltar no tempo**: a VM grava um registro de eventos e instantâneos periódicos; o aluno arrasta uma linha do tempo para frente e para trás.
@@ -578,6 +582,8 @@ O professor pode criar níveis próprios (lista de recursos permitidos e proibid
   - `memória()` escreve a pilha (cada quadro com suas variáveis, do mais recente ao programa principal), as globais já declaradas e o montão, com os objetos numerados na ordem em que aparecem (`#1`, `#2`...). A saída é estável e pode ser comparada em testes.
   - `pausar()` avisa o observador da execução (depurador, `--passo-a-passo`); sem observador, num terminal interativo, mostra a memória e espera Enter; sem terminal (entrada redirecionada, testes) não faz nada.
 - Explicação em texto de cada passo (modo acessível e para leitor de tela): "linha 5: a variável `i` passou de 2 para 3".
+
+Estado da implementação: `gandr executar --passo-a-passo`, `gandr rastrear` (em texto) e o voltar no tempo do depurador gravam a execução inteira, sem o antigo teto de 10.000 passos: cada passo guarda só a linha e a saída até ali, e a memória completa fica guardada de N em N passos (N começa em 32 e dobra quando passam de 512 retratos). Para ver um passo sem retrato, o programa é reexecutado do início com a mesma entrada, a mesma semente de números aleatórios e os mesmos argumentos, e os retratos de uma janela em volta do passo ficam guardados para andar sem reexecutar de novo. Os números dos objetos (`#1`, `#2`...) valem dentro de um passo e entre passos vizinhos; de uma reexecução para outra podem mudar. `gandr rastrear --json` continua com teto (`--max-passos`, padrão 10.000), porque o JSON leva a memória de cada passo. O relógio (`tempo.milissegundos`) não é repetido na reexecução. No depurador (`gandr dap` e `gandr depurar`), voltar um passo e voltar até o ponto de parada anterior usam a mesma reexecução, que repete também as variáveis mudadas pelo depurador; o depurador ainda muda variáveis locais e globais com o programa parado e para em todos os erros ou só nos não tratados, conforme o filtro escolhido no editor.
 
 ### 12.3 Complexidade e medição
 ```gandr
@@ -599,6 +605,8 @@ Contadores de comparações, atribuições, acessos a vetor, chamadas e alocaç�
 - `contar operações(TAMANHO) para n em LISTA { bloco }`: para cada valor de `n` da lista, roda o bloco e conta **comparações + atribuições + acessos** (se as três derem zero, conta os passos da máquina). `TAMANHO` é o valor de n mostrado na tabela (uma expressão em `n`; os parênteses podem ser omitidos e então vale o próprio `n`). A tabela é escrita depois de todas as rodadas.
 - A ordem de crescimento é escolhida entre O(1), O(log n), O(n), O(n log n), O(n²), O(n³) e O(2ⁿ): vence a candidata f(n) para a qual operações / f(n) varia menos (em escala logarítmica). São precisos pelo menos dois tamanhos diferentes; tamanhos que crescem bastante (10 vezes) dão estimativas melhores. Operações feitas dentro de funções da biblioteca (como `vetor(n, 0)` ou `ordenar()`) não são contadas como comparações ou acessos.
 - `complexidade(f, tamanhos)` faz a mesma estimativa sem escrever a tabela e devolve o texto, por exemplo `"O(n²)"` (tamanhos padrão: 10, 100 e 1000).
+
+Estado da implementação: `gandr executar programa.gandr --grafico contagem.svg` grava, além da tabela, um gráfico de barras em SVG para cada `contar operações` do programa (o segundo vira `contagem-2.svg`, e assim por diante), com a medida contada e a ordem de crescimento estimada no título.
 
 ### 12.4 Diagramas a partir do código
 - `gandr diagrama classes` gera diagrama de classes UML (Mermaid `classDiagram`, PlantUML e SVG) com herança, interfaces, composição, visibilidade e multiplicidade inferida dos tipos. A Delégua não gera diagrama de classes.
@@ -634,6 +642,8 @@ ajuda(Conta)             // classe do programa: campos, métodos, tipos e coment
 
 Na linha de comando: `gandr ajuda texto.dividir`, `gandr ajuda "contar operações"` ou `gandr ajuda Conta programa.gandr` (classes e funções do arquivo); `gandr ajuda` sem nome mostra a ajuda da linha de comando. Para um nome desconhecido a ajuda sugere o mais parecido ("Você quis dizer `enquanto`?"). O texto vem das descrições da biblioteca padrão e de um catálogo curto de palavras-chave, com um exemplo cada.
 
+Estado da implementação: `ajuda("E3007")` e `gandr ajuda E3007` explicam um código do catálogo de erros e avisos (o mesmo texto de `gandr explicar`). Dentro de um `pegue`, `ajuda(erro)` mostra a classe e a mensagem daquele erro e, para os erros da máquina, a explicação do código dele; um erro criado pelo programa (`falhar Erro("...")`) mostra a mensagem e a ajuda da classe.
+
 ## 13. Testes embutidos
 ```gandr
 importar { teste, grupo, afirmar } de testes
@@ -661,9 +671,10 @@ Cobre tudo da Delégua (`teste`, `grupo`, `pular`, `apenas`, quatro ganchos, `ig
 
 Estado da implementação (fase 3):
 - `teste`, `grupo`, os quatro ganchos e `resumo` são importados de `testes`; `afirmar` está sempre disponível. `teste.pular`, `teste.apenas` e `teste.parametrizado` também existem com os nomes `pularTeste`, `apenasTeste` e `testeParametrizado`, para importar pelo nome.
-- `gandr testar [arquivos ou pastas]` acha os `*.teste.gandr`, roda cada teste com seu próprio limite de passos (`--passos`), aceita `--filtro`, `--formato texto|tap|junit|json`, `--saida`, `--cobertura` e `--lcov caminho`. Funções com `@teste` e `afirmar.saída` só rodam em `gandr testar`.
+- `gandr testar [arquivos ou pastas]` acha os `*.teste.gandr`, roda cada teste com seu próprio limite de passos (`--passos`) e de tempo (`--limite-tempo ms`), aceita `--filtro`, `--formato texto|tap|junit|json`, `--saida`, `--cobertura` e `--lcov caminho`. Funções com `@teste` e `afirmar.saída` só rodam em `gandr testar`.
 - Os blocos `@exemplo` dos comentários de documentação viram testes: `gandr testar` acha os arquivos `.gandr` comuns que têm exemplos e roda cada bloco depois do código do arquivo. As linhas do bloco que começam com `=>` dizem o que o exemplo deve escrever; sem elas, basta o exemplo rodar sem erro. O bloco vai até a próxima marca (`@retorna`, `@exemplo` etc.) ou o fim do comentário, e cercas ```` ``` ```` são ignoradas.
-- Ainda não existem o limite de tempo por teste nem o modo observação.
+- `gandr testar --observar` roda de novo a cada arquivo `.gandr` salvo. A seção `[testes]` do `pacote.toml` (`pastas`, `limite_tempo_ms`, `passos`) dá os padrões.
+- A cobertura LCOV traz linhas (`DA`), funções (`FN`/`FNDA`) e ramos (`BRDA`) de `se`, `enquanto`, `para` e `escolha`.
 
 ## 14. Dialetos e compatibilidade
 O Gandr tem uma árvore sintática central; dialetos são front-ends que produzem essa árvore e herdam verificador, VM, depurador, visualizador, LSP e corretor.
@@ -680,7 +691,7 @@ O Gandr tem uma árvore sintática central; dialetos são front-ends que produze
 
 O modo de compatibilidade Delégua é estratégico: permite que turmas que já usam Delégua migrem trazendo o código.
 
-Estado da implementação (fase 3): VisuAlg, Portugol Studio e Delégua são traduzidos para a árvore do Gandr pela crate `gandr_dialetos`. `gandr programa.alg` roda direto, os erros apontam para a linha do arquivo original, e `gandr traduzir programa.alg [--saida programa.gandr]` grava a tradução. O servidor de linguagem, o depurador e o corretor aceitam os três. Os programas de teste dos dialetos VisuAlg e Portugol Studio vêm da Delégua e ficam em `terceiros/delegua/`, com a licença MIT original.
+Estado da implementação (fase 3): VisuAlg, Portugol Studio e Delégua são traduzidos para a árvore do Gandr pela crate `gandr_dialetos`. `gandr programa.alg` roda direto, os erros (de tipos e de execução, também em `gandr verificar`, no servidor de linguagem e no depurador) apontam para a linha e o texto do arquivo original, com uma nota que mostra a linha traduzida quando ela difere, e `gandr traduzir programa.alg [--saida programa.gandr]` grava a tradução, que evita conversões e parênteses desnecessários (variáveis da Delégua que só guardam inteiros viram `inteiro`, e `escreva("...\n")` do Portugol Studio vira um `escreva` simples). O servidor de linguagem, o depurador e o corretor aceitam os três. Os programas de teste dos dialetos VisuAlg e Portugol Studio, e uma amostra dos testes do interpretador do núcleo da Delégua (70 que passam e 44 pendentes, um por recurso ainda não traduzido), vêm da Delégua e ficam em `terceiros/delegua/`, com a licença MIT original e um `NOTICE`.
 
 ## 15. Gramática formal (núcleo, EBNF)
 

@@ -1,0 +1,3 @@
+var x = "texto";
+x++;
+escreva(x)

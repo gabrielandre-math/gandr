@@ -1,0 +1,8 @@
+var x = 99
+se (x == 1) {
+    escreva("um")
+} senão se (x == 2) {
+    escreva("dois")
+} senão {
+    escreva("outro")
+}

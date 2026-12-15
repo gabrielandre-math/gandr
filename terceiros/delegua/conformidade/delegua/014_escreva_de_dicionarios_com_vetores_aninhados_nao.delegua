@@ -1,0 +1,13 @@
+var reservasDeBananas = {
+    "reserva de bananas 1": ["banana", "banana", "banana", "banana"],
+    "reserva de bananas 2 ": ["banana", "banana"],
+    "reserva de bananas 3 ": ["banana", "banana", "banana"],
+}
+var nomesDeReservas = reservasDeBananas.chaves()
+para cada nomeDeReserva de nomesDeReservas {
+    var tomates = reservasDeBananas[nomeDeReserva].mapear(funcao() {
+        retorna "tomate"
+    })
+    reservasDeBananas[nomeDeReserva] = tomates
+}
+escreva(reservasDeBananas)

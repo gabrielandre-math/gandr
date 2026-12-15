@@ -1,0 +1,28 @@
+# Pacote da turma. Vale para todos os programas desta pasta e das subpastas.
+[pacote]
+nome = "<<nome>>"
+versao = "0.1.0"
+
+[turma]
+nome = "<<nome>>"
+# Nível dos programas que não declaram um com #nível.
+nivel = "algoritmos1"
+
+# Níveis próprios: partem de um nível da linguagem (base), liberam recursos
+# (permitidos, com os nomes das mensagens de nível, como "recursão") e recusam
+# funções e métodos (proibidos). Um programa escolhe o nível com
+# `#nível sem-ordenar`, e `gandr --nível sem-ordenar` impõe o nível.
+[niveis.sem-ordenar]
+base = "algoritmos1"
+descricao = "Lista de ordenação: implemente a ordenação com laços e comparações."
+proibidos = ["ordenar", "ordenarPor"]
+
+[niveis.recursao]
+base = "algoritmos1"
+descricao = "Algoritmos 1 com recursão liberada."
+permitidos = ["recursão"]
+
+[testes]
+pastas = ["."]
+limite_tempo_ms = 2000
+passos = 1000000

@@ -10,3 +10,50 @@ portugol-studio/133_operacao_matematica_adicao.por | teste só do lexador; o pro
 portugol-studio/134_operacao_matematica_subtracao.por | teste só do lexador; o programa chama `esreva` (erro de digitação no original)
 portugol-studio/135_operacao_matematica_multiplicacao.por | teste só do lexador; o programa chama `esreva` (erro de digitação no original)
 portugol-studio/136_operacao_matematica_divisao.por | teste só do lexador; o programa chama `esreva` (erro de digitação no original)
+
+# Núcleo da Delégua (testes/interpretador/interpretador.test.ts): um programa por grupo de testes
+# que o tradutor ainda não cobre.
+delegua/001_formatacao_com_s_string.delegua | Formatação de strings com operador %: E2001: o operador `%` não funciona entre texto e texto
+delegua/006_propriedade_tipada_em_bloco_protegido_da.delegua | Classes: E3011: o operador `+` não funciona entre nulo e inteiro
+delegua/007_despacho_por_aridade_metodos_com_quantidades.delegua | Polimorfismo de métodos: E2006: `somar_` recebe no máximo 1 argumento, mas recebeu 2
+delegua/009_chamada_de_funcao_com_retorno_vazio.delegua | Declaração e chamada de funções: E2022: isto não produz valor
+delegua/012_definicao_de_chamadas_e_funcoes_anonimas.delegua | Tipos anotados e retorno implícito (issue #1513): E2006: `função` recebe no máximo 1 argumento, mas recebeu 3
+delegua/013_espalhamento_coleta_todos_os_argumentos_em_vetor.delegua | Espalhamento (...): E2006: `soma` recebe no máximo 1 argumento, mas recebeu 4
+delegua/014_escreva_de_dicionarios_com_vetores_aninhados_nao.delegua | Entrada e saída: E2009: nenhum tipo tem o método `mapear_`
+delegua/017_membros_da_classe_precisam_ser_declarados.delegua | Classes: a Delégua acusa erro, mas o programa traduzido roda
+delegua/020_erro_ao_atribuir_numero_a_variavel_do_tipo_texto.delegua | Verificação de tipos em atribuição: a Delégua acusa erro, mas o programa traduzido roda
+delegua/021_erro_ao_atribuir_texto_a_variavel_do_tipo_inteiro.delegua | Verificação de tipos em atribuição: a Delégua acusa erro, mas o programa traduzido roda
+delegua/022_erro_ao_atribuir_texto_a_variavel_do_tipo_logico.delegua | Verificação de tipos em atribuição: a Delégua acusa erro, mas o programa traduzido roda
+delegua/023_propriedade_estatica_pode_ser_lida_e_escrita_pela.delegua | Membros estáticos: E1504: esperava um valor, mas encontrou `}`
+delegua/024_obtenedor_e_definidor_de_instancia_funcionam_com.delegua | Acessores de propriedades: E1504: esperava um valor, mas encontrou `}`
+delegua/025_classe_abstrata_nao_pode_ser_instanciada.delegua | Classes abstratas: E1504: esperava um valor, mas encontrou `}`
+delegua/026_subclasse_de_classe_estrangeira_pode_ser.delegua | Classes estrangeiras: E1504: esperava `{`, mas encontrou `Modelo`
+delegua/027_membros_de_classe_estatica_sao_acessiveis.delegua | Classe estática: E1504: esperava o fim da instrução, mas encontrou `:`
+delegua/028_auto_propriedade_com_obter_e_definir_funciona.delegua | Auto-propriedades: E1504: esperava um valor, mas encontrou `}`
+delegua/030_acesso_direto_a_membro_em_bloco_privado_lanca_erro.delegua | Blocos de modificadores: a Delégua acusa erro, mas o programa traduzido roda
+delegua/031_propriedade_privada_nao_pode_ser_acessada_de_fora.delegua | Modificadores de acesso: a Delégua acusa erro, mas o programa traduzido roda
+delegua/034_propriedade_privada_nao_pode_ser_atribuida_de.delegua | Modificadores de acesso: a Delégua acusa erro, mas o programa traduzido roda
+delegua/035_operador_sobrecarregado_soma_dois_vetores_2d.delegua | Sobrecarga de operadores: E1504: esperava `(`, mas encontrou `+`
+delegua/036_classe_que_implementa_interface_corretamente.delegua | Interfaces: E1504: esperava o fim da instrução, mas encontrou `{`
+delegua/037_mro_metodo_do_primeiro_pai_listado_tem_prioridade.delegua | Herança múltipla e misturávels: E1506: herança de mais de uma classe não existe no Gandr
+delegua/038_tipo_retorna_o_nome_da_classe.delegua | Classe base Objeto: E2009: `Cachorro` não tem o método `tipo_`
+delegua/043_tudomaiusculo_e_equivalente_a_tudomaiusculo.delegua | Métodos de texto: E2009: nenhum tipo tem o método `tudoMaiúsculo`
+delegua/045_adicionar_vetor_a_si_mesmo_nao_deve_causar.delegua | Métodos de vetor: E2022: isto não produz valor
+delegua/046_aleatorio_e_equivalente_a_aleatorio.delegua | Funções globais: E2101: `aleatório_` não foi definido
+delegua/047_documentario_em_metodo_de_classe_e_retornado_por.delegua | Documentários: E2009: `frear` é um método e precisa de parênteses
+delegua/051_nao_deve_imprimir_informacao_de_depuracao_ao.delegua | Operações bitwise: E2022: isto não produz valor
+delegua/064_heranca_simples_com_super.delegua | Classes e herança: E2036: `super.construtor(...)` precisa ser a primeira instrução do construtor
+delegua/071_para_cada_em_dicionario_itera_sobre_pares_chave.delegua | Para cada com diferentes iteráveis: E1504: esperava um nome, mas encontrou `{`
+delegua/073_executa_caso_padrao_quando_nenhum_caso_corresponde.delegua | Escolha (switch): E2024: o valor do `caso` precisa ser constante
+delegua/075_indice_1_acessa_o_ultimo_elemento.delegua | Acesso a índice negativo em vetor: E3007: posição -1 fora dos limites: o vetor tem 3 elementos (posições 0 a 2)
+delegua/078_indice_negativo_em_texto_acessa_do_final.delegua | Acesso a índice em texto: E3007: posição -1 fora dos limites: o texto tem 3 elementos (posições 0 a 2)
+delegua/081_contem_verifica_se_vetor_contem_elemento.delegua | Operadores in/contém (lógica): E1504: esperava `)`, mas encontrou `contém`
+delegua/082_e_logico_entre_dois_numeros_age_como_bitwise_and.delegua | E/OU como bitwise com números: E2011: `e` liga condições lógicas, mas isto é inteiro
+delegua/085_pre_incremento_x_retorna_valor_incrementado.delegua | Operadores de incremento/decremento pré e pós-fixo: E1504: esperava um valor, mas encontrou `++`
+delegua/094_absoluto_retorna_valor_absoluto.delegua | Primitivas de número: E2009: inteiro não tem o método `absoluto_`
+delegua/100_contem_verifica_se_chave_existe.delegua | Primitivas de dicionário: E2009: dicionário não tem o método `contem_`
+delegua/102_falhar_sem_mensagem_usa_nulo.delegua | Expressão falhar: E1504: esperava um valor, mas encontrou `)`
+delegua/107_lista_compreensao_filtra_e_transforma_elementos.delegua | Expressão de lista compreensão: E1504: esperava `]`, mas encontrou `para`
+delegua/108_extensao_de_vetor_adiciona_metodo_personalizado.delegua | Extensões de tipo: E1504: esperava um valor, mas encontrou `}`
+delegua/112_nao_de_zero_retorna_verdadeiro_resolve_1421.delegua | Negação (!): E2011: `não` funciona com lógicos, mas isto é inteiro
+delegua/113_mescla_dois_dicionarios_com_mesclar.delegua | Mesclagem de dicionários: E2009: dicionário não tem o método `mesclar`

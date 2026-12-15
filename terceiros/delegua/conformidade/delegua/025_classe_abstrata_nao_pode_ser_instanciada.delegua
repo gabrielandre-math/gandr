@@ -1,0 +1,6 @@
+classe abstrata Forma {
+    abstrato {
+        area(): numero
+    }
+}
+var f = Forma()

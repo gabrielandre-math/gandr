@@ -1,0 +1,6 @@
+// Funções do projeto, usadas pelo principal e pelos testes.
+
+/// Uma saudação para `nome`.
+exportar função saudação(nome: texto): texto {
+    retorna "Olá, ${nome}!"
+}

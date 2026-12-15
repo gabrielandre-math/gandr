@@ -1,0 +1,9 @@
+classe Banco {
+    privado {
+        saldo: numero
+    }
+    construtor(s) { isto.saldo = s }
+    obterSaldo() { retorna isto.saldo }
+}
+var b = Banco(500)
+escreva(b.obterSaldo())

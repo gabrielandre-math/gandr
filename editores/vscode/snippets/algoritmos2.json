@@ -1,0 +1,78 @@
+{
+  "função de seta": {
+    "prefix": [
+      "seta",
+      "=>"
+    ],
+    "body": [
+      "(${1:x}) => ${0:x}"
+    ],
+    "description": "Função de seta (lambda)"
+  },
+  "função recursiva": {
+    "prefix": [
+      "recursiva",
+      "recursão",
+      "recursao"
+    ],
+    "body": [
+      "função ${1:fatorial}(${2:n}: inteiro): inteiro {",
+      "\tse ${2:n} <= 1 {",
+      "\t\tretorna 1",
+      "\t}",
+      "\tretorna ${2:n} * ${1:fatorial}(${2:n} - 1)",
+      "}"
+    ],
+    "description": "Função que chama a si mesma"
+  },
+  "matriz": {
+    "prefix": "matriz",
+    "body": [
+      "var ${1:m}: ${2:inteiro}[][] = [[${3:0}, ${4:0}], [${5:0}, ${6:0}]]"
+    ],
+    "description": "Declara uma matriz (vetor de vetores)"
+  },
+  "dicionário": {
+    "prefix": [
+      "dicionário",
+      "dicionario"
+    ],
+    "body": [
+      "var ${1:idades} = {${2:\"Ana\"}: ${3:20}}"
+    ],
+    "description": "Declara um dicionário"
+  },
+  "teste": {
+    "prefix": "teste",
+    "body": [
+      "teste(\"${1:descrição}\", função() {",
+      "\tafirmar.igual(${2:obtido}, ${3:esperado})",
+      "\t${0}",
+      "})"
+    ],
+    "description": "Caso de teste (com `importar { teste } de testes`)",
+    "contexto": [
+      "importar { teste } de testes",
+      "var obtido = 1",
+      "var esperado = 1"
+    ]
+  },
+  "grupo de testes": {
+    "prefix": "grupo",
+    "body": [
+      "importar { teste, grupo, afirmar } de testes",
+      "",
+      "grupo(\"${1:nome}\", função() {",
+      "\tteste(\"${2:descrição}\", função() {",
+      "\t\tafirmar.igual(${3:obtido}, ${4:esperado})",
+      "\t})",
+      "\t${0}",
+      "})"
+    ],
+    "description": "Grupo de testes",
+    "contexto": [
+      "var obtido = 1",
+      "var esperado = 1"
+    ]
+  }
+}

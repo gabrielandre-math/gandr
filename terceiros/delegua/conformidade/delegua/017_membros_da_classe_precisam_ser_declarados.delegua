@@ -1,0 +1,12 @@
+classe Quadrado {
+  construtor(lado) {
+    isto.lado = lado
+  }
+  area() {
+    retorna isto.lado * isto.lado
+  }
+  perimetro() {
+    retorna 4 * isto.lado
+  }
+}
+var q1 = Quadrado(10)

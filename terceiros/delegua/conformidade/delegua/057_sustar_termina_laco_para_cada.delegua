@@ -1,0 +1,6 @@
+var resultado = 0
+para cada item em [1, 2, 3, 4, 5] {
+    se (item == 3) { sustar }
+    resultado = resultado + item
+}
+escreva(resultado)

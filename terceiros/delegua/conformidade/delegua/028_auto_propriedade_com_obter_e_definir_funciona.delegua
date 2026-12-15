@@ -1,0 +1,6 @@
+classe Pessoa {
+    nome: texto { obter; definir; }
+}
+var p = Pessoa()
+p.nome = "Ana"
+escreva(p.nome)

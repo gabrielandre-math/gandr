@@ -1,0 +1,2 @@
+var pares = [x * 2 para cada x em [1, 2, 3, 4, 5] se x % 2 == 0]
+escreva(pares)

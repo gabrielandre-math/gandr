@@ -146,6 +146,15 @@ impl Vm {
         v
     }
 
+    /// O erro da máquina que virou este objeto de erro (para `ajuda(erro)`
+    /// explicar o código), se ainda estiver guardado.
+    pub fn erro_original(&self, o: &Rc<Objeto>) -> Option<&ErroExec> {
+        self.erros_originais
+            .iter()
+            .find(|(x, _)| Rc::ptr_eq(x, o))
+            .map(|(_, e)| e)
+    }
+
     /// O erro que `falhar` (ou `relançar`) lança com este valor.
     pub(crate) fn erro_lancado(&mut self, v: Valor, relancar: bool) -> ErroExec {
         if relancar {

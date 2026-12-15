@@ -117,12 +117,6 @@
         "path": "./syntaxes/delegua.tmLanguage.json"
       }
     ],
-    "snippets": [
-      {
-        "language": "gandr",
-        "path": "./snippets/gandr.json"
-      }
-    ],
     "taskDefinitions": [
       {
         "type": "gandr",
@@ -146,6 +140,10 @@
             "type": "boolean",
             "default": false,
             "description": "Executa com --passo-a-passo."
+          },
+          "filtro": {
+            "type": "string",
+            "description": "Só os testes cujo nome contém este texto (testar --filtro)."
           }
         }
       }
@@ -354,6 +352,10 @@
                 "default": false,
                 "description": "Para na primeira instrução do programa."
               },
+              "semente": {
+                "type": "integer",
+                "description": "Semente dos números aleatórios (sem ela, cada execução sorteia uma). Voltar no tempo repete os mesmos números de qualquer jeito."
+              },
               "nivel": {
                 "type": "string",
                 "enum": [
@@ -431,7 +433,7 @@
     ]
   },
   "scripts": {
-    "verificar": "node --check extension.js && node --check lib/painel-memoria.js && node --check lib/painel-explicacao.js && node --check media/memoria.js",
+    "verificar": "node --check extension.js && node --check lib/painel-memoria.js && node --check lib/painel-explicacao.js && node --check lib/trechos.js && node --check media/memoria.js && node lib/trechos.teste.js",
     "empacotar": "vsce package --skip-license"
   },
   "dependencies": {

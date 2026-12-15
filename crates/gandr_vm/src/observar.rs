@@ -12,7 +12,7 @@ use gandr_bytecode::Proto;
 use gandr_diagnosticos::Span;
 
 use crate::valor::Valor;
-use crate::Vm;
+use crate::{ErroExec, Vm};
 
 /// O que a máquina faz depois de avisar o observador.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,6 +36,25 @@ pub trait Observador {
     fn pausa(&mut self, _vm: &Vm, _trecho: Span) -> Controle {
         Controle::Continuar
     }
+    /// Aconteceu um erro de execução. `tratado` diz se um `tente` vai pegá-lo;
+    /// os quadros de quem falhou ainda estão na pilha.
+    fn erro(&mut self, _vm: &Vm, _erro: &ErroExec, _tratado: bool) {}
+    /// Mudanças de variáveis a aplicar antes da instrução que vai começar. A
+    /// máquina pergunta logo depois de cada [`Observador::passo`].
+    fn alteracoes(&mut self) -> Vec<Alteracao> {
+        Vec::new()
+    }
+}
+
+/// Uma mudança de variável pedida pelo observador (o depurador muda o valor
+/// de uma variável com o programa parado).
+#[derive(Debug, Clone)]
+pub struct Alteracao {
+    /// Quadro da pilha, contado de baixo (0 é o programa principal); `None`
+    /// para uma variável global.
+    pub quadro: Option<usize>,
+    pub nome: Rc<str>,
+    pub valor: Valor,
 }
 
 /// Contadores de operações, sempre ligados (custam uma soma por operação).
@@ -175,6 +194,46 @@ impl Vm {
 
     /// Fotografa a memória visível agora: quadros com as variáveis que
     /// existem neste ponto do código, globais declaradas e o montão alcançável.
+    /// Muda o valor de uma variável viva (local de um quadro ou global).
+    pub fn alterar(&mut self, a: &Alteracao) -> Result<(), String> {
+        let lugar = match a.quadro {
+            Some(k) => {
+                let total = self.quadros.len();
+                let q = self.quadros.get(k).ok_or("esse quadro já saiu da pilha")?;
+                let p = &q.closure.proto;
+                let pos = if k + 1 == total {
+                    q.ip
+                } else {
+                    q.ip.saturating_sub(1)
+                } as u32;
+                let slot = p
+                    .nomes_locais
+                    .iter()
+                    .enumerate()
+                    .position(|(slot, nome)| {
+                        let (ini, fim) = p.vida.get(slot).copied().unwrap_or((u32::MAX, u32::MAX));
+                        **nome == *a.nome && ini != u32::MAX && pos >= ini && pos < fim
+                    })
+                    .ok_or_else(|| format!("não há variável `{}` neste ponto", a.nome))?;
+                let i = q.base + slot;
+                self.pilha.get_mut(i).ok_or("posição fora da pilha")?
+            }
+            None => {
+                let i = self
+                    .nomes_globais
+                    .iter()
+                    .position(|n| n.as_deref() == Some(&*a.nome))
+                    .ok_or_else(|| format!("não há variável global `{}`", a.nome))?;
+                self.globais.get_mut(i).ok_or("global ainda não criada")?
+            }
+        };
+        match lugar {
+            Valor::Celula(c) => *c.borrow_mut() = a.valor.clone(),
+            v => *v = a.valor.clone(),
+        }
+        Ok(())
+    }
+
     pub fn retrato(&self, numeracao: &mut Numeracao) -> Retrato {
         let mut r = Retrato::default();
         let mut pendentes: Vec<(u64, Valor)> = Vec::new();

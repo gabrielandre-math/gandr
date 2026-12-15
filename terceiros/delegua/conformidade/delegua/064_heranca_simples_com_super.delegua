@@ -1,0 +1,22 @@
+classe Veiculo {
+    tipoVeiculo: texto
+    construtor(tipoVeiculo) {
+        isto.tipoVeiculo = tipoVeiculo
+    }
+    descricao() {
+        retorna "Tipo: " + isto.tipoVeiculo
+    }
+}
+classe Carro herda Veiculo {
+    modelo: texto
+    construtor(modelo) {
+        super();
+        isto.modelo = modelo
+        super.construtor(modelo)
+    }
+    descricao() {
+        retorna "Modelo: " + isto.modelo
+    }
+}
+var c = Carro("Fusca")
+escreva(c.descricao())

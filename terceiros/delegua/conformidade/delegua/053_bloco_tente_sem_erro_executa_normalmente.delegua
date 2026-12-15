@@ -1,0 +1,5 @@
+tente {
+    escreva("ok")
+} pegue {
+    escreva("erro")
+}

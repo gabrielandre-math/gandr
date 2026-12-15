@@ -281,6 +281,12 @@ catalogo! {
     "E2133", "exercício mal escrito",
     "O arquivo exercicio.toml tem um erro: um campo obrigatório faltando (`titulo`, `enunciado` ou pelo menos um `[[teste]]`), um campo com o tipo errado, um campo desconhecido ou um TOML inválido. A mensagem diz a linha e o campo.\n\nRode `gandr exercicio novo pasta` para ver um exemplo completo.";
 
+    "E2150", "recurso proibido pelo nível da turma",
+    "O professor criou um nível próprio no pacote.toml da turma (seção `[niveis.nome]`) e proibiu esta função ou método nele, para que a turma escreva a lógica à mão. Por exemplo, numa lista de ordenação o nível pode proibir `ordenar`.\n\nErrado (no nível `sem-ordenar`):\n    v.ordenar()\n\nCerto:\n    para i de 0 até tamanho(v) - 2 {\n        para j de 0 até tamanho(v) - 2 - i {\n            se v[j] > v[j + 1] {\n                var aux = v[j]\n                v[j] = v[j + 1]\n                v[j + 1] = aux\n            }\n        }\n    }";
+
+    "E2151", "pacote.toml inválido",
+    "O pacote.toml mais próximo do programa (na pasta dele ou numa pasta acima) tem um erro: TOML inválido, um nível próprio sem `base` ou com uma base desconhecida, um nível com o nome de um nível da linguagem, `turma.nivel` que não existe, ou listas que não são de textos. A mensagem diz o campo.\n\nExemplo de nível próprio:\n    [niveis.sem-ordenar]\n    base = \"algoritmos1\"\n    proibidos = [\"ordenar\"]\n    permitidos = [\"recursão\"]\n\nRode `gandr novo turma pasta` para ver um pacote.toml completo.";
+
     "E3001", "estouro de inteiro",
     "O resultado não cabe num `inteiro` de 64 bits (o maior é 9223372036854775807). Em vez de dar um número errado em silêncio, o Gandr para e avisa. Fatoriais passam do limite a partir de 21!.\n\nPara números maiores, use `inteiroGrande`, que não tem limite (literal com sufixo g, como `1g`, ou a conversão `inteiroGrande(n)`), ou `real` (aproximado).";
 

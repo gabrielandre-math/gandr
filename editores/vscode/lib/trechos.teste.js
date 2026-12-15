@@ -1,0 +1,27 @@
+'use strict';
+// Confere a separação dos trechos por nível: node lib/trechos.teste.js
+const t = require('./trechos');
+const assert = require('assert');
+const fs = require('fs'), os = require('os'), path = require('path');
+assert.strictEqual(t.nivelDoTexto('// oi\n\n#nível poo\nvar x = 1'), 'poo');
+assert.strictEqual(t.nivelDoTexto('var x = 1\n#nível poo'), undefined);
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'trechos-'));
+fs.writeFileSync(path.join(dir, 'pacote.toml'), '[turma]\nnivel = "basico"\n\n[niveis.basico]\nbase = "algoritmos1"\n');
+fs.mkdirSync(path.join(dir, 'sub'));
+const arq = path.join(dir, 'sub', 'a.gandr');
+assert.strictEqual(t.nivelDoArquivo('var x = 1', arq, ''), 'algoritmos1');
+assert.strictEqual(t.nivelDoArquivo('#nível poo\n', arq, ''), 'poo');
+assert.strictEqual(t.nivelDoArquivo('', arq, 'algoritmos2'), 'algoritmos2');
+assert.strictEqual(t.nivelDoArquivo('', '/naoexiste/a.gandr', ''), 'completo');
+const todos = t.carregar(path.join(__dirname, '..', 'snippets'));
+const nomes = (n) => t.trechosDoNivel(n, todos).map((x) => x.nome);
+assert.ok(nomes('algoritmos1').includes('se'));
+assert.ok(!nomes('algoritmos1').includes('classe'));
+assert.ok(!nomes('algoritmos1').includes('função de seta'));
+assert.ok(nomes('algoritmos2').includes('função de seta'));
+assert.ok(nomes('poo').includes('classe') && !nomes('poo').includes('qualquer'));
+assert.ok(nomes('estruturas').includes('classe'));
+assert.ok(nomes('completo').includes('qualquer'));
+assert.strictEqual(t.previa('função ${1:f}(${2:x}) {\n\t${0:retorna ${2:x}}\n}'), 'função f(x) {\n\tretorna x\n}');
+assert.strictEqual(t.previa('leia.${2|inteiro,real|}()$0'), 'leia.inteiro()');
+console.log('ok');

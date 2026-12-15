@@ -1,0 +1,3 @@
+var v = [1, 2]
+v.adicionar(3)
+escreva(v)

@@ -1,0 +1,2 @@
+var x = []
+escreva(x.adicionar(x))

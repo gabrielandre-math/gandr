@@ -1,0 +1,4 @@
+var d1 = {"a": 1, "b": 2}
+var d2 = {"c": 3}
+var d3 = d1.mesclar(d2)
+escreva(d3)

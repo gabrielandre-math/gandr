@@ -1,0 +1,9 @@
+classe A {
+    saudar() { escreva("A") }
+}
+classe B {
+    saudar() { escreva("B") }
+}
+classe C herda A, B { }
+var c = C()
+c.saudar()
