@@ -17,3 +17,11 @@ panic = "abort"
 # Os erros de execução carregam o diagnóstico inteiro (mensagem, trecho e pilha).
 # Eles só existem no caminho frio, quando o programa já vai parar.
 result_large_err = "allow"
+
+# Perfil do editor web (gandr_web compilado para wasm32-unknown-unknown):
+# menor que o release, os outros perfis continuam iguais.
+[profile.web]
+inherits = "release"
+opt-level = "s"
+lto = true
+strip = true

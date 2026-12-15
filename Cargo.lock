@@ -97,3 +97,16 @@ dependencies = [
  "gandr_bytecode",
  "gandr_diagnosticos",
 ]
+
+[[package]]
+name = "gandr_web"
+version = "0.2.0"
+dependencies = [
+ "gandr_cli",
+ "gandr_diagnosticos",
+ "gandr_diagramas",
+ "gandr_dialetos",
+ "gandr_formatador",
+ "gandr_sintaxe",
+ "gandr_vm",
+]
