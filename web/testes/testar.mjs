@@ -15,6 +15,7 @@
 
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { deflateRawSync } from 'node:zlib';
+import { Worker } from 'node:worker_threads';
 import { createRequire } from 'node:module';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -68,10 +69,13 @@ const modulo = await WebAssembly.compile(wasm.bytes);
 const nomesExportados = WebAssembly.Module.exports(modulo).map((e) => e.name);
 for (const n of ['memory', 'alocar', 'liberar', 'verificar', 'executar', 'rastrear', 'formatar', 'diagrama_classes',
   'fluxograma', 'funcoes', 'traduzir', 'explicar', 'usos_proibidos', 'versao', 'definir_relogio', 'definir_semente',
-  'verificar_projeto', 'executar_projeto', 'rastrear_projeto', 'testar_projeto', 'repl_avaliar', 'repl_reiniciar']) {
+  'verificar_projeto', 'executar_projeto', 'rastrear_projeto', 'testar_projeto', 'repl_avaliar', 'repl_reiniciar', 'executar_interativo']) {
   confere(nomesExportados.includes(n), `o .wasm exporta ${n}`);
 }
-igual(WebAssembly.Module.imports(modulo).length, 0, 'o .wasm não importa nada do JavaScript');
+{
+  const imports = WebAssembly.Module.imports(modulo).map((i) => `${i.module}.${i.name}:${i.kind}`);
+  igual(imports.join(), 'gandr.pedir_linha:function', 'o .wasm só importa a função do leia interativo');
+}
 
 const { criarGandr } = require(join(web, 'nucleo.js'));
 const g = criarGandr(modulo);
@@ -577,6 +581,86 @@ const exercicio = JSON.parse(readFileSync(join(web, 'exemplos', 'soma.json'), 'u
   igual(proibida.length, 1, 'uso da função proibida do exercício');
   const op = await w.enviar({ id: 5, op: 'naoExiste', args: [] });
   confere(op.ok === false && /desconhecida/.test(op.erro), 'operação desconhecida dá erro', op);
+}
+
+// ----- leia interativo ------------------------------------------------------------------------
+
+{
+  const soma = { arquivos: { 'p.gandr': 'var a = leia.inteiro("a? ")\nvar b = leia.inteiro("b? ")\nescreva("soma: ${a + b}")\n' } };
+  // a página responde na hora (como o modo que espera no trabalhador)
+  const pedidos = [];
+  const r = g.executarInterativo(soma, '2\n', 0, { pedirLinha: (novo) => (pedidos.push(novo), '5') });
+  igual(r.saida, 'a? b? soma: 7\n', 'leia pergunta à página quando a entrada prévia acaba');
+  igual(JSON.stringify(pedidos), JSON.stringify(['a? b? ']), 'a página recebe o que foi escrito até o pedido');
+  igual(r.trechos.map((t) => `${t.tipo}:${t.texto}`).join('|'), 'saida:a? b? |entrada:5|saida:soma: 7\n', 'transcrição com a resposta no meio');
+  igual(g.executarInterativo(soma, '', 0, { pedirLinha: () => null }).erro.codigo, 'E3030', 'fim da entrada dá o erro de sempre');
+  // reexecução: para no pedido, roda de novo com as respostas
+  const opcoes = { semente: 7, relogio: 1700000000000, pedirLinha: () => undefined };
+  const r1 = g.executarInterativo(soma, '', 0, { ...opcoes, respostas: [] });
+  confere(r1.falta_entrada && r1.saida === 'a? ' && !r1.erro, 'reexecução para no primeiro pedido', r1);
+  const r2 = g.executarInterativo(soma, '', 0, { ...opcoes, respostas: ['3'] });
+  confere(r2.falta_entrada && r2.saida === 'a? b? ', 'reexecução com uma resposta', r2);
+  const r3 = g.executarInterativo(soma, '', 0, { ...opcoes, respostas: ['3', '4'] });
+  confere(!r3.falta_entrada && r3.saida === 'a? b? soma: 7\n' && !r3.erro, 'reexecução até o fim', r3);
+  // mesma semente e mesmo relógio: a saída até o pedido se repete
+  const sorteio = { arquivos: { 's.gandr': 'importar tempo\nescreva(aleatorio.inteiro(1, 1000000))\nescreva(tempo.milissegundos())\nvar x = leia()\nescreva(x)\n' } };
+  const s1 = g.executarInterativo(sorteio, '', 0, { ...opcoes, respostas: [] });
+  const s2 = g.executarInterativo(sorteio, '', 0, { ...opcoes, respostas: ['fim'] });
+  confere(s1.compilou && s2.saida.startsWith(s1.saida) && s2.saida.endsWith('fim\n'), 'reexecução repete a saída com a mesma semente e o mesmo relógio', [s1, s2]);
+}
+
+// O modo que espera de verdade: trabalhador.js num worker_threads, parado em
+// Atomics.wait até a "página" escrever a resposta no SharedArrayBuffer.
+{
+  const ponte = `
+    const { parentPort, workerData } = require('node:worker_threads');
+    const fs = require('node:fs');
+    const vm = require('node:vm');
+    const ctx = { console, TextEncoder, TextDecoder, WebAssembly, Date, Math, JSON, Promise, Atomics, SharedArrayBuffer,
+      Int32Array, Uint8Array, setTimeout, fetch: () => Promise.reject(new Error('sem rede')),
+      postMessage: (m) => parentPort.postMessage(m) };
+    ctx.self = ctx;
+    ctx.importScripts = (a) => vm.runInContext(fs.readFileSync(workerData.web + '/' + a, 'utf8'), ctx, { filename: a });
+    vm.createContext(ctx);
+    vm.runInContext(fs.readFileSync(workerData.web + '/trabalhador.js', 'utf8'), ctx, { filename: 'trabalhador.js' });
+    parentPort.on('message', (m) => ctx.onmessage({ data: m }));
+  `;
+  const w = new Worker(ponte, { eval: true, workerData: { web } });
+  const canal = new SharedArrayBuffer(8 + 64 * 1024);
+  const ctl = new Int32Array(canal, 0, 2);
+  const responder = (linha) => {
+    if (linha === null) Atomics.store(ctl, 0, 2);
+    else {
+      const b = new TextEncoder().encode(linha);
+      new Uint8Array(canal, 8, b.length).set(b);
+      Atomics.store(ctl, 1, b.length);
+      Atomics.store(ctl, 0, 1);
+    }
+    Atomics.notify(ctl, 0);
+  };
+  const pedidos = [];
+  const final = new Promise((resolver, rejeitar) => {
+    const respostas = ['20', '22'];
+    w.on('message', (m) => {
+      if (m.tipo === 'pedirEntrada') {
+        pedidos.push(m.saida);
+        setTimeout(() => responder(respostas.shift() ?? null), 20); // o aluno demora um pouco
+      } else if (m.id === 1) resolver(m);
+    });
+    w.on('error', rejeitar);
+    setTimeout(() => rejeitar(new Error('tempo esgotado')), 10000);
+  });
+  w.postMessage({ tipo: 'iniciar', modulo, canal });
+  const soma = { arquivos: { 'p.gandr': 'var a = leia.inteiro("a? ")\nvar b = leia.inteiro("b? ")\nescreva("soma: ${a + b}")\n' } };
+  w.postMessage({ id: 1, op: 'executarInterativo', args: [soma, '', 0, { modo: 'bloquear' }] });
+  try {
+    const m = await final;
+    confere(m.ok && m.resultado.saida === 'a? b? soma: 42\n', 'leia espera a resposta no trabalhador (Atomics.wait)', m);
+    igual(JSON.stringify(pedidos), JSON.stringify(['a? ', 'b? ']), 'cada pedido traz só o que é novo');
+  } catch (e) {
+    confere(false, `leia interativo no worker: ${e.message}`);
+  }
+  await w.terminate();
 }
 
 // ----- realce e markdown --------------------------------------------------------------------

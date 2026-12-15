@@ -22,9 +22,24 @@
    */
   function criarGandr(modulo) {
     let ex = null;
+    // Quem responde aos pedidos de linha do `leia` interativo durante uma
+    // chamada a executarInterativo: (texto escrito desde o último pedido) ->
+    // linha (texto), null (fim da entrada) ou undefined (ainda não há resposta).
+    let pedirAtual = null;
+
+    function pedirLinha(p, n, buf, cap) {
+      const e = ex;
+      const novo = decodificador.decode(new Uint8Array(e.memory.buffer, p, n).slice());
+      const r = pedirAtual ? pedirAtual(novo) : null;
+      if (r === undefined) return -2;
+      if (r === null) return -1;
+      const bytes = codificador.encode(String(r)).subarray(0, cap);
+      new Uint8Array(e.memory.buffer, buf, bytes.length).set(bytes);
+      return bytes.length;
+    }
 
     function instancia() {
-      if (!ex) ex = new WebAssembly.Instance(modulo, {}).exports;
+      if (!ex) ex = new WebAssembly.Instance(modulo, { gandr: { pedir_linha: pedirLinha } }).exports;
       return ex;
     }
 
@@ -71,9 +86,9 @@
     /** Projeto como texto JSON: aceita o objeto do editor ou um texto já pronto. */
     const textoDoProjeto = (p) => (typeof p === 'string' ? p : JSON.stringify(p));
 
-    function prepararExecucao(semente) {
+    function prepararExecucao(semente, relogio) {
       const e = instancia();
-      e.definir_relogio(Date.now());
+      e.definir_relogio(relogio ?? Date.now());
       e.definir_semente(semente ?? Math.floor(Math.random() * 2 ** 52));
     }
 
@@ -107,6 +122,22 @@
       rastrearProjeto: (projeto, entrada, maxPassos, semente) => {
         prepararExecucao(semente);
         return chamar('rastrear_projeto', [textoDoProjeto(projeto), entrada], [maxPassos || 0]);
+      },
+      // `leia` interativo. opcoes: { respostas (linhas já respondidas),
+      // pedirLinha (veja pedirAtual; sem ela o programa não pergunta),
+      // semente, relogio (os dois fixos para a reexecução dar o mesmo resultado) }
+      executarInterativo: (projeto, entrada, limite, opcoes = {}) => {
+        prepararExecucao(opcoes.semente, opcoes.relogio);
+        pedirAtual = opcoes.pedirLinha || null;
+        try {
+          return chamar(
+            'executar_interativo',
+            [textoDoProjeto(projeto), entrada, JSON.stringify(opcoes.respostas || [])],
+            [opcoes.pedirLinha ? 1 : 0, limite || 0],
+          );
+        } finally {
+          pedirAtual = null;
+        }
       },
       // terminal: a sessão fica viva enquanto esta instância do .wasm existir
       replAvaliar: (texto, limite) => {

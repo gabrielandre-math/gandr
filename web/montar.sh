@@ -44,4 +44,4 @@ cp "$raiz/assets/marca.png" "$dist/imagens/marca.png"
 
 tamanho=$(wc -c < "$dist/gandr.wasm" | tr -d ' ')
 echo "pronto: $dist (gandr.wasm com $tamanho bytes)"
-echo "para abrir: python3 -m http.server -d \"$dist\" 8000  e visite http://localhost:8000/"
+echo "para abrir: python3 \"$aqui/servir.py\"  e visite http://localhost:8000/"

@@ -389,7 +389,7 @@ var nome = leia("Seu nome: ")         // texto
 var idade = leia.inteiro("Idade: ")   // repete a pergunta com mensagem amigável se não for inteiro
 var notas = leia.reais("Notas: ")     // vetor a partir de uma linha
 ```
-`escreva` e `leia` são funções comuns (a Delégua trata `escreva` como declaração, então não dá para usá-lo como valor). `leia` funciona igual no terminal, no editor web (campo de entrada no painel, não um diálogo) e no corretor automático (entrada pré-definida).
+`escreva` e `leia` são funções comuns (a Delégua trata `escreva` como declaração, então não dá para usá-lo como valor). `leia` funciona igual no terminal, no editor web (campo de entrada no painel, não um diálogo; quando ele acaba, o programa pergunta na própria saída) e no corretor automático (entrada pré-definida).
 
 ## 10. Erros e exceções
 

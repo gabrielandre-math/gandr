@@ -102,7 +102,7 @@
       <div id="problemaDaLinha" class="problema-da-linha" aria-live="polite"></div>
 
       <div class="entrada">
-        <label for="entrada">Entrada <span class="nota">(o que <code>leia</code> vai ler, uma linha por vez)</span></label>
+        <label for="entrada">Entrada <span class="nota">(o que <code>leia</code> lê primeiro, uma linha por vez; quando acabar, o programa pergunta na Saída)</span></label>
         <textarea id="entrada" rows="3" spellcheck="false" placeholder="Digite aqui as linhas que o programa vai ler"></textarea>
       </div>
     </section>
@@ -124,6 +124,14 @@
           <button id="btLimparSaida" class="discreto">Limpar</button>
         </div>
         <pre id="saida" class="saida" tabindex="0" aria-label="Saída do programa"></pre>
+        <form id="formLeia" class="campo-leia" hidden>
+          <label for="campoLeia">O programa está esperando uma linha:</label>
+          <div class="linha-leia">
+            <input id="campoLeia" autocomplete="off" spellcheck="false" autocapitalize="off">
+            <button class="primario">Enviar</button>
+            <button type="button" id="btFimEntrada" class="discreto" title="O próximo leia avisa que a entrada acabou (Ctrl+D)">Encerrar entrada</button>
+          </div>
+        </form>
         <div id="erroExecucao"></div>
       </div>
 

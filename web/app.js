@@ -92,7 +92,7 @@
 
   // ===== preferências ==================================================================
 
-  const PREFERENCIAS_PADRAO = { ultimoProjeto: null, nivelPadrao: 'completo' };
+  const PREFERENCIAS_PADRAO = { ultimoProjeto: null, nivelPadrao: 'completo', entradaInterativa: true };
 
   function lerPreferencias() {
     try {
@@ -182,6 +182,14 @@
     }
   })();
 
+  // `leia` interativo que espera a resposta no próprio trabalhador: precisa de
+  // SharedArrayBuffer, que o navegador só libera com isolamento de origem
+  // (cabeçalhos COOP e COEP; veja web/servir.py). Sem isso, o editor usa o
+  // modo de reexecução.
+  const ENTRADA_BLOQUEANTE =
+    typeof SharedArrayBuffer === 'function' && typeof Atomics === 'object' && self.crossOriginIsolated === true;
+  const TAMANHO_CANAL = 8 + 64 * 1024;
+
   class Trabalhador {
     constructor(nome) {
       this.nome = nome;
@@ -200,11 +208,12 @@
         ev.preventDefault();
         this.falharTodos(new Error(ev.message || 'erro no trabalhador'));
       };
+      this.canal = ENTRADA_BLOQUEANTE ? new SharedArrayBuffer(TAMANHO_CANAL) : null;
       moduloPronto.then(() => {
         try {
-          this.w.postMessage({ tipo: 'iniciar', modulo: moduloWasm });
+          this.w.postMessage({ tipo: 'iniciar', modulo: moduloWasm, canal: this.canal });
         } catch (_) {
-          this.w.postMessage({ tipo: 'iniciar', modulo: null });
+          this.w.postMessage({ tipo: 'iniciar', modulo: null, canal: this.canal });
         }
       });
     }
@@ -216,6 +225,11 @@
       }
       if (m.tipo === 'falhou') {
         this.aoCarregar({ ok: false, erro: m.erro });
+        return;
+      }
+      if (m.tipo === 'pedirEntrada') {
+        if (this.aoPedirEntrada) this.aoPedirEntrada(m);
+        else this.responderEntrada(null);
         return;
       }
       const p = this.pendentes.get(m.id);
@@ -240,6 +254,20 @@
 
     ocupado() {
       return this.pendentes.size > 0;
+    }
+
+    /** Responde a um pedido de linha (null: fim da entrada). */
+    responderEntrada(linha) {
+      if (!this.canal) return;
+      const ctl = new Int32Array(this.canal, 0, 2);
+      if (linha === null) Atomics.store(ctl, 0, 2);
+      else {
+        const bytes = new TextEncoder().encode(linha).subarray(0, TAMANHO_CANAL - 8);
+        new Uint8Array(this.canal, 8, bytes.length).set(bytes);
+        Atomics.store(ctl, 1, bytes.length);
+        Atomics.store(ctl, 0, 1);
+      }
+      Atomics.notify(ctl, 0);
     }
 
     /** Encerra o que estiver rodando e começa um trabalhador novo. */
@@ -1167,6 +1195,86 @@
     desenharProblemas();
   }
 
+  // ----- leia interativo --------------------------------------------------------------
+
+  let esperaEntrada = null; // { resolver } enquanto o campo de resposta está aberto
+  const PAROU = Symbol('parou');
+
+  /** Mostra a saída com as respostas do aluno no meio, como num terminal. */
+  function desenharTrechos(trechos) {
+    const pre = $('saida');
+    pre.textContent = '';
+    for (const t of trechos || []) {
+      if (t.tipo === 'entrada') pre.appendChild(criar('span', 'eco-entrada', `${t.texto}\n`));
+      else pre.appendChild(document.createTextNode(t.texto));
+    }
+  }
+
+  /** Abre o campo de resposta e espera: devolve a linha, null (fim) ou PAROU. */
+  function pedirRespostaAoAluno() {
+    const form = $('formLeia');
+    form.hidden = false;
+    $('campoLeia').value = '';
+    $('situacaoExecucao').textContent = 'O programa está esperando você digitar uma linha.';
+    setTimeout(() => {
+      $('campoLeia').focus();
+      if (form.scrollIntoView) form.scrollIntoView({ block: 'nearest' });
+    }, 0);
+    return new Promise((resolver) => {
+      esperaEntrada = { resolver };
+    });
+  }
+
+  function responderAoPrograma(valor) {
+    if (!esperaEntrada) return;
+    const { resolver } = esperaEntrada;
+    esperaEntrada = null;
+    $('formLeia').hidden = true;
+    if (valor !== PAROU) $('situacaoExecucao').textContent = 'Executando...';
+    resolver(valor);
+  }
+
+  /**
+   * Executa com `leia` interativo. Com SharedArrayBuffer, o trabalhador fica
+   * parado esperando cada resposta. Sem ele, a cada pedido sem resposta o
+   * programa para, o aluno responde e tudo roda de novo desde o começo com as
+   * respostas acumuladas, a mesma semente e o mesmo relógio (a saída até o
+   * pedido sai igual).
+   */
+  async function executarComPerguntas(p, entrada) {
+    const opcoes = { semente: Math.floor(Math.random() * 2 ** 52), relogio: Date.now(), respostas: [] };
+    if (ENTRADA_BLOQUEANTE) {
+      execucao.aoPedirEntrada = async (m) => {
+        $('saida').appendChild(document.createTextNode(m.saida));
+        const linha = await pedirRespostaAoAluno();
+        if (linha === PAROU) return;
+        if (linha !== null) $('saida').appendChild(criar('span', 'eco-entrada', `${linha}\n`));
+        execucao.responderEntrada(linha);
+      };
+      try {
+        return await execucao.chamar('executarInterativo', GandrProjeto.paraVm(p), entrada, LIMITE_EXECUCAO, { ...opcoes, modo: 'bloquear' });
+      } finally {
+        execucao.aoPedirEntrada = null;
+      }
+    }
+    for (;;) {
+      const r = await execucao.chamar('executarInterativo', GandrProjeto.paraVm(p), entrada, LIMITE_EXECUCAO, { ...opcoes, modo: 'reexecutar' });
+      if (!r.falta_entrada) return r;
+      desenharTrechos(r.trechos);
+      const linha = await pedirRespostaAoAluno();
+      if (linha === PAROU) {
+        const erro = new Error('parado');
+        erro.parado = true;
+        throw erro;
+      }
+      if (linha === null) {
+        // fim da entrada: roda uma última vez sem perguntar (o leia avisa)
+        return execucao.chamar('executarInterativo', GandrProjeto.paraVm(p), entrada, LIMITE_EXECUCAO, { ...opcoes, modo: 'nenhum' });
+      }
+      opcoes.respostas.push(linha);
+    }
+  }
+
   async function executar() {
     if (rodando) return;
     salvarAgora();
@@ -1178,9 +1286,13 @@
     definirRodando(true, 'Executando...');
     const inicio = performance.now();
     try {
-      const r = await execucao.chamar('executarProjeto', GandrProjeto.paraVm(p), entrada, LIMITE_EXECUCAO);
+      const interativo = preferencias.entradaInterativa !== false;
+      const r = interativo
+        ? await executarComPerguntas(p, entrada)
+        : await execucao.chamar('executarProjeto', GandrProjeto.paraVm(p), entrada, LIMITE_EXECUCAO);
       const ms = Math.round(performance.now() - inicio);
-      $('saida').textContent = r.saida;
+      if (r.trechos && r.trechos.some((t) => t.tipo === 'entrada')) desenharTrechos(r.trechos);
+      else $('saida').textContent = r.saida;
       const s = $('situacaoExecucao');
       if (!r.compilou) {
         mostrarErrosDeCompilacao($('erroExecucao'), r.diagnosticos);
@@ -1193,12 +1305,14 @@
       } else {
         definirRodando(false, `Terminou sem erros em ${ms} ms.`);
         s.classList.add('bom');
-        if (!r.saida) $('saida').textContent = '(o programa não escreveu nada)';
+        if (!r.saida && !(r.trechos || []).length) $('saida').textContent = '(o programa não escreveu nada)';
       }
       marcarErroDeExecucao(r);
     } catch (e) {
       if (e.parado) definirRodando(false, 'Execução interrompida.');
       else definirRodando(false, `Falha: ${e.message}`);
+    } finally {
+      responderAoPrograma(PAROU);
     }
   }
 
@@ -1235,6 +1349,7 @@
   }
 
   function parar() {
+    responderAoPrograma(PAROU);
     execucao.reiniciar();
     definirRodando(false, 'Execução interrompida.');
     aviso('Programa parado.');
@@ -2138,6 +2253,18 @@
   $('btExecutar').addEventListener('click', executar);
   $('btPasso').addEventListener('click', passoAPasso);
   $('btParar').addEventListener('click', parar);
+  $('formLeia').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    responderAoPrograma($('campoLeia').value);
+  });
+  $('btFimEntrada').addEventListener('click', () => responderAoPrograma(null));
+  $('campoLeia').addEventListener('keydown', (ev) => {
+    // Ctrl+D encerra a entrada, como no terminal
+    if (ev.key === 'd' && ev.ctrlKey) {
+      ev.preventDefault();
+      responderAoPrograma(null);
+    }
+  });
   $('btRodarTestes').addEventListener('click', () => rodarTestesDoProjeto(false));
   $('btRodarTestesArquivo').addEventListener('click', () => rodarTestesDoProjeto(true));
   $('btCriarTeste').addEventListener('click', criarArquivoDeTeste);
