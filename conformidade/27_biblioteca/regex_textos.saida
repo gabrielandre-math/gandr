@@ -1,0 +1,16 @@
+verdadeiro
+falso
+["81", "99999", "1234"]
+a#b#c#
+15/12/2026
+["um", "dois", "três", "quatro"]
+preço: 20 reais
+15/12/2026 12 22
+15/12/2026 2026 15 ["15", "12", "2026"] {"dia": "15", "mes": "12"}
+nulo
+["<b>um</b><b>dois</b>"]
+["<b>um</b>", "<b>dois</b>"]
+["gato"]
+verdadeiro verdadeiro
+["Ação", "ÉPICA"]
+["a", "b", "c", "d"]

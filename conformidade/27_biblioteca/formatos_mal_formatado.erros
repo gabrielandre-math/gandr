@@ -1,0 +1,9 @@
+erro[E3072]: YAML mal formatado na linha 3: recuo inesperado
+ --> formatos_mal_formatado.gandr:3:9
+  |
+3 | escreva(formatos.lerYaml("a:\n  b: 1\n   c: 2\n"))
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
+  |
+  = sugestão: confira o texto YAML perto da linha 3
+  = saiba mais: gandr explicar E3072
+

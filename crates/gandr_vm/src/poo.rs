@@ -477,6 +477,15 @@ impl Vm {
                 format!("o valor é nulo; não dá para ler `{nome}`"),
             )
             .sugerindo("confira com `!= nulo` antes, ou use `?.`")),
+            Valor::Tupla(t) => match gandr_diagnosticos::ordinal(nome) {
+                Some(i) if i < t.len() => {
+                    let x = t[i].clone();
+                    self.pilha.push(x);
+                    Ok(())
+                }
+                Some(i) => Err(crate::indice_fora(i as i64, t.len(), "tupla")),
+                None => Err(erro_membro("tupla", nome)),
+            },
             v => Err(erro_membro(v.nome_tipo(), nome)),
         }
     }

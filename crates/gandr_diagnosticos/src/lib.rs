@@ -164,6 +164,17 @@ pub fn distancia_edicao(a: &str, b: &str) -> usize {
     anterior[b.len()]
 }
 
+/// Posição (a partir de 0) de um nome ordinal: `primeiro` é 0, `décimo` é 9.
+/// Usado no acesso a tuplas por nome (`t.segundo`).
+pub fn ordinal(nome: &str) -> Option<usize> {
+    const ORDINAIS: [&str; 10] = [
+        "primeiro", "segundo", "terceiro", "quarto", "quinto", "sexto", "setimo", "oitavo", "nono",
+        "decimo",
+    ];
+    let n = sem_acentos(nome);
+    ORDINAIS.iter().position(|o| *o == n)
+}
+
 /// Remove acentos de letras latinas comuns, para comparar `media` com `média`.
 pub fn sem_acentos(texto: &str) -> String {
     texto

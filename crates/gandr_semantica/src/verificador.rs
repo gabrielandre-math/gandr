@@ -2189,6 +2189,18 @@ impl<'c> Verificador<'c> {
                 if let Some(t) = self.membro_poo(&to, objeto, nome, *span_nome) {
                     return t;
                 }
+                if let (Tipo::Tupla(v), Some(i)) = (&to, gandr_diagnosticos::ordinal(nome)) {
+                    if let Some(t) = v.get(i) {
+                        return t.clone();
+                    }
+                    let d = Diagnostico::erro(
+                        "E2012",
+                        format!("a tupla tem {} elementos; não existe o {nome}", v.len()),
+                    )
+                    .em(*span_nome, "posição inexistente");
+                    self.erro(d);
+                    return Tipo::Erro;
+                }
                 let mut d = Diagnostico::erro("E2009", format!("{to} não tem o campo `{nome}`"))
                     .em(*span_nome, "campo desconhecido");
                 if let Tipo::Opcional(_) = to {
@@ -2924,6 +2936,13 @@ impl<'c> Verificador<'c> {
                 return self.ctx.tipo_objeto(poo::REFLEXAO);
             }
             "máximo" | "mínimo" => {
+                if args.iter().any(|a| a.nome.is_some()) {
+                    // máximo(vetor, chave: f): compara pelo resultado de f
+                    let sig = ler_assinatura("(valores: T[], chave: função(T): U): T", None);
+                    let mut ligados = HashMap::new();
+                    let inst = self.instanciar_sig(&sig, &mut ligados);
+                    return self.verificar_args(e, &inst, args, nome);
+                }
                 if args.len() == 1 && args[0].nome.is_none() {
                     let t = self.valor(&args[0].valor, None);
                     self.a.args.insert(e.id, vec![FonteArg::Arg(0)]);
@@ -2985,9 +3004,10 @@ impl<'c> Verificador<'c> {
                             | Tipo::Dicionario(..)
                             | Tipo::Tupla(_)
                             | Tipo::Intervalo
+                            | Tipo::Conjunto(_)
                     ) && !t.eh_aberto()
                     {
-                        let d = Diagnostico::erro("E2002", format!("`tamanho` mede textos, vetores, dicionários, tuplas e intervalos, mas recebeu {t}"))
+                        let d = Diagnostico::erro("E2002", format!("`tamanho` mede textos, vetores, dicionários, conjuntos, tuplas e intervalos, mas recebeu {t}"))
                             .em(a.valor.span, format!("isto é {t}"));
                         self.erro(d);
                     }
@@ -3147,6 +3167,12 @@ impl<'c> Verificador<'c> {
         let inst = self.instanciar_sig(&sig, &mut ligados);
         let nome_completo = format!("{}.{}", rec.nome(), METODOS[idx].nome);
         let r = self.verificar_args(e, &inst, args, &nome_completo);
+        if rec == Receptor::Dicionario && METODOS[idx].nome == "obter" && args.len() == 2 {
+            // com valor para chave ausente, o resultado nunca é nulo
+            if let Tipo::Opcional(t) = self.res(&r) {
+                return *t;
+            }
+        }
         if matches!(METODOS[idx].nome, "somar" | "média" | "máximo" | "mínimo") {
             if let Tipo::Vetor(t) = &to {
                 let t = self.res(t);

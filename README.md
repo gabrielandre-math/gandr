@@ -84,7 +84,7 @@ Orientação a objetos completa, no nível `poo`:
 - **Registros** imutáveis com `.com(...)`, **enumerações** com dados e métodos, e `escolha` que avisa quando falta uma variante.
 - **Opcionais** (`T?`) com `?.`, `??` e `!`, e estreitamento depois de `se x != nulo`.
 - **Exceções** com `tente`, `pegue` por tipo, `senão`, `finalmente` e `falhar`, a hierarquia `Erro`, `ErroDeValor`, `ErroDeÍndice` e outras com `mensagem`, `causa` e `pilha`, erros próprios por herança, e `tendo objeto como x { }`, que sempre chama `finalizar()`.
-- **Módulos**: `exportar`, `importar { a, b como c } de "arquivo"`, `importar tudo como m de "arquivo"`, com aviso de importação circular e de nome não exportado; biblioteca padrão com `matemática`, `aleatório`, `tempo`, `arquivos`, `sistema` e `formatos`.
+- **Módulos**: `exportar`, `importar { a, b como c } de "arquivo"`, `importar tudo como m de "arquivo"`, com aviso de importação circular e de nome não exportado; biblioteca padrão com `matemática`, `aleatório`, `tempo`, `arquivos`, `sistema` e `formatos` (JSON, CSV, YAML e TOML), expressões regulares com motor próprio (`regex("padrão", "opções")`) e textos medidos por grafemas.
 - **Decoradores** `@obsoleto`, `@memorizar` e anotações próprias, e **reflexão** com `refletir(objeto)`, que mostra classe, mãe, campos, métodos e decoradores.
 
 A pasta [`exemplos/poo`](exemplos/poo) tem projetos completos (biblioteca, banco, zoológico e uma escola dividida em módulos), oito padrões de projeto (estratégia, observador, fábrica, decorador, singleton, adaptador, comando e método template) e um exemplo para cada princípio SOLID.
@@ -336,7 +336,6 @@ A fase 3 traz as ferramentas de ensino e os editores, com 391 programas de confo
 
 Onde a implementação ainda difere da especificação:
 
-- `tamanho()` e o acesso por posição em textos contam pontos de código Unicode. A especificação pede grafemas, para que um emoji composto conte como um, o que entra junto com o módulo de texto completo.
 - Parâmetros sem tipo são aceitos como `qualquer` nos níveis de Algoritmos; a partir de `poo` o tipo passa a ser obrigatório, como a especificação manda.
 - Métodos de classe não podem ser `@memorizar`, porque o resultado pode depender do estado do objeto; o decorador vale para funções.
 - A sobrecarga de métodos pelo número ou tipo dos parâmetros não existe; parâmetros padrão e nomeados cobrem os mesmos casos.

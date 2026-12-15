@@ -1,0 +1,9 @@
+0 20 nulo
+bia tem 30
+{"ana": 21, "bia": 30, "caio": 40} {"ana": 20, "bia": 30}
+{"ana": 20, "bia": 30, "dani": 1}
+50 20 {"ana": 20, "bia": 30, "eva": 50}
+2
+Ana 20 verdadeiro
+["Ana", 20, verdadeiro] ("Ana", 20, verdadeiro) 3
+7
