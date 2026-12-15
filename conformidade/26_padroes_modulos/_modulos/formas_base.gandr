@@ -1,0 +1,15 @@
+#nível poo
+módulo formas_base
+
+exportar função área(lado: real): real {
+    retorna lado * lado
+}
+
+exportar função perímetro(lado: real): real {
+    retorna 4 * lado
+}
+
+exportar classe Quadrado {
+    lado: real
+    construtor(l: real) { isto.lado = l }
+}

@@ -72,10 +72,13 @@ pub fn analisar(
             .parent()
             .map(Path::to_path_buf)
             .unwrap_or_default(),
+        estaticos: Default::default(),
+        alvos_dinamicos: Default::default(),
     };
     let carregado = catch_unwind(AssertUnwindSafe(|| {
         c.carregar(&caminho, nome.to_string(), texto.to_string());
     }));
+    c.marcar_dinamicos();
     let Carregador {
         mut modulos,
         mut diags,
@@ -152,6 +155,7 @@ pub fn compilar(a: Analisado) -> Result<Projeto, (Vec<Modulo>, Vec<Diagnostico>)
         .map(|(m, an)| gandr_compilador::compilar(&m.arvore, an.as_ref().unwrap(), false))
         .collect();
     Ok(Projeto {
+        dinamicos: crate::modulos_dinamicos(&a.modulos, &a.ctx),
         nglobais: a.ctx.globais.len(),
         nomes_globais: nomes_globais(&a.ctx),
         avisos: a.diagnosticos,

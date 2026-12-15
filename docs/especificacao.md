@@ -386,6 +386,7 @@ exportar { área } de geometria             // reexportação (cobre "para reexp
 - Tipos de outros módulos podem ser usados em anotações: `var c: geometria.Círculo`.
 - Importar nome inexistente é erro com sugestão (na Delégua é ignorado em silêncio).
 - Importação dinâmica `importar("nome")` como expressão, no nível Completo.
+- *Estado:* `exportar { x } de m` e `exportar { x como y } de m` reexportam nomes de outro módulo do projeto (os da biblioteca padrão não podem ser reexportados, E2039); `exportar { a, b como c }` sem `de` exporta nomes já declarados no arquivo. `módulo nome` no topo declara o nome do módulo, que precisa ser o do arquivo sem `.gandr` (E2039 se diferir). `importar("nome")` exige o nome entre aspas, para que o módulo seja achado e verificado antes da execução; o código do topo dele só roda na primeira vez que a expressão é avaliada (se nenhum import estático pedir o mesmo arquivo), e o valor é um objeto `qualquer` com os nomes exportados (`m.função()`, `m.CONSTANTE`). Nome calculado e módulo da biblioteca padrão dão E2039.
 - Pacotes: manifesto `pacote.toml`, trava `pacote.trava`, registro próprio e dependências do GitHub (cobre a Pacoteca).
 
 ## 9. Entrada e saída

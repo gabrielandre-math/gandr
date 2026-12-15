@@ -144,6 +144,8 @@ pub struct Analise {
     pub eh_variante: HashMap<Id, (u32, u32, bool)>,
     /// Campo de variante lido depois de `x é Variante`: posição do campo, pelo id do objeto.
     pub campos_variante: HashMap<Id, u16>,
+    /// `importar("nome")`: chave do módulo no carregador, pelo id da expressão.
+    pub importacoes_dinamicas: HashMap<Id, String>,
     /// Nomes exportados pelo módulo: (nome, global).
     pub exportados: Vec<(String, u32)>,
     /// Funções com `@memorizar`, pelo id da função.
@@ -1926,11 +1928,7 @@ impl<'c> Verificador<'c> {
             ExprK::Caractere(_) => Tipo::Caractere,
             ExprK::Logico(_) => Tipo::Logico,
             ExprK::Nulo => Tipo::Nulo,
-            ExprK::ImportarDinamico(arg) => {
-                self.exigir_nivel(Nivel::Completo, e.span, "a importação dinâmica");
-                self.valor(arg, Some(&Tipo::Texto));
-                Tipo::Qualquer
-            }
+            ExprK::ImportarDinamico(arg) => self.importar_dinamico(e, arg),
             ExprK::Interpolacao(partes) => {
                 for p in partes {
                     if let ParteInterp::Expr { expr, casas } = p {
@@ -3141,6 +3139,8 @@ impl<'c> Verificador<'c> {
                 Some(i) => {
                     self.a.metodos.insert(e.id, i as u32);
                 }
+                // função exportada por um módulo, chamada pelo objeto de `importar("nome")`
+                None if self.exportado_por_modulo(nome) => {}
                 None => {
                     let d =
                         Diagnostico::erro("E2009", format!("nenhum tipo tem o método `{nome}`"))

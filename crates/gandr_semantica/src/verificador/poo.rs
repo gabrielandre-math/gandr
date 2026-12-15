@@ -2303,6 +2303,10 @@ impl<'c> Verificador<'c> {
                 .em(span, "dentro de um bloco");
             self.erro(d);
         }
+        if let InstrK::Importar(imp) = &dentro.tipo {
+            self.reexportar(imp);
+            return;
+        }
         self.instrucao(dentro);
         let decls: Vec<Decl> = match &dentro.tipo {
             InstrK::Funcao(f) => f.nome.iter().cloned().collect(),

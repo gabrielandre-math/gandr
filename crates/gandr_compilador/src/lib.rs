@@ -956,11 +956,11 @@ impl<'a> Compilador<'a> {
             ExprK::Logico(b) => {
                 self.emitir(if *b { Op::Verdadeiro } else { Op::Falso }, span);
             }
-            ExprK::ImportarDinamico(arg) => {
-                // provisório: a importação em tempo de execução vem com os módulos
-                self.expr(arg);
-                self.emitir(Op::Pop, span);
-                self.emitir(Op::Nulo, span);
+            ExprK::ImportarDinamico(_) => {
+                // a verificação já trocou o nome escrito pela chave do módulo
+                let chave = self.a.importacoes_dinamicas.get(&e.id).cloned();
+                self.constante(Constante::Texto(Rc::from(chave.unwrap_or_default())), span);
+                self.emitir(Op::ImportarModulo, span);
             }
             ExprK::Nulo => {
                 self.emitir(Op::Nulo, span);

@@ -166,6 +166,9 @@ pub enum Op {
     ElementoSeq(i32),
     /// vetor -> novo vetor sem os `a` primeiros e os `b` últimos elementos.
     RestoVetor(u32, u32),
+    /// chave do módulo -> objeto com os nomes que ele exporta (`importar("nome")`).
+    /// O topo do módulo roda na primeira vez.
+    ImportarModulo,
 }
 
 /// Descrição de uma classe para `DefineClasse`.
@@ -368,6 +371,7 @@ fn nome_op(op: &Op) -> (&'static str, String) {
         TestaTamanho(n, t) => ("TESTA_TAMANHO", format!("{n} {t}")),
         ElementoSeq(i) => ("ELEMENTO_SEQ", format!("{i}")),
         RestoVetor(a, b) => ("RESTO_VETOR", format!("{a} {b}")),
+        ImportarModulo => ("IMPORTA_MODULO", s("")),
     }
 }
 

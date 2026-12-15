@@ -430,7 +430,11 @@ impl Disposicao<'_> {
                 Nome(n) => CONTEXTUAIS.contains(&sem_acentos(n).as_str()) && !m.chamada[b],
                 FechaParen | FechaColchete | FechaChave | Texto(_) | TextoInterpolado(_)
                 | Caractere(_) | Exclamacao | Funcao => false,
-                Reservada(p) => !matches!(sem_acentos(p).as_str(), "construtor" | "isto" | "super"),
+                Reservada(p) => {
+                    // `importar("nome")` é uma expressão, escrita como chamada
+                    !m.chamada[b]
+                        && !matches!(sem_acentos(p).as_str(), "construtor" | "isto" | "super")
+                }
                 _ => true,
             };
         }

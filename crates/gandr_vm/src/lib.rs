@@ -4,6 +4,7 @@
 //! usam a pilha do Rust (os quadros ficam num vetor), então recursão profunda
 //! só para no limite configurado, com o erro E3020.
 
+pub mod modulos;
 pub mod observar;
 pub mod poo;
 pub mod relogio;
@@ -248,6 +249,8 @@ pub struct Vm {
     pub contadores: Contadores,
     /// Nome de cada global que o aluno declarou (para os retratos da memória).
     pub nomes_globais: Vec<Option<Rc<str>>>,
+    /// Módulos que `importar("nome")` pode pedir, pela chave do carregador.
+    pub modulos_dinamicos: HashMap<Rc<str>, modulos::ModuloDinamico>,
 }
 
 impl Vm {
@@ -286,6 +289,7 @@ impl Vm {
             observador: None,
             contadores: Contadores::default(),
             nomes_globais: Vec::new(),
+            modulos_dinamicos: HashMap::new(),
         }
     }
 
@@ -1365,6 +1369,15 @@ impl Vm {
                 Op::Memorizar => {
                     let f = self.pop();
                     self.pilha.push(poo::memorizar(f));
+                }
+                Op::ImportarModulo => {
+                    let chave = self.pop();
+                    let chave = match &chave {
+                        Valor::Texto(t) => t.to_string(),
+                        v => v.exibir(&self.nomes_nativas),
+                    };
+                    let v = self.importar_modulo(&chave)?;
+                    self.pilha.push(v);
                 }
             }
         }
