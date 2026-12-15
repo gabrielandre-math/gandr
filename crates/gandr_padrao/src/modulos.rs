@@ -105,7 +105,7 @@ const JSON_PROFUNDIDADE: usize = 500;
 
 /// O valor em JSON. `caminho` guarda as coleções abertas agora: uma coleção
 /// que contém a si mesma não tem representação em JSON e vira erro.
-fn json(v: &Valor, s: &mut String) -> Resultado<()> {
+pub(crate) fn json(v: &Valor, s: &mut String) -> Resultado<()> {
     json_em(v, s, &mut Vec::new())
 }
 

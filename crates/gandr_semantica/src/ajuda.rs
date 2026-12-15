@@ -311,6 +311,14 @@ fn texto_metodo(i: usize) -> String {
     )
 }
 
+/// Uma frase sobre o módulo, quando o nome das funções não basta.
+fn descricao_modulo(nome: &str) -> Option<&'static str> {
+    Some(match nome {
+        "rede" => "Cliente HTTP (http feito pelo próprio Gandr, https pelo programa curl), conexões TCP e um servidor HTTP mínimo. O corretor, os testes e o editor web recusam a rede (E3064).",
+        _ => return None,
+    })
+}
+
 fn texto_modulo(nome: &str) -> String {
     let prefixo = format!("{nome}.");
     let nomes: Vec<&str> = NATIVAS
@@ -318,6 +326,9 @@ fn texto_modulo(nome: &str) -> String {
         .filter_map(|n| n.nome.strip_prefix(&prefixo))
         .collect();
     let mut s = format!("{nome} (módulo padrão)\n");
+    if let Some(d) = descricao_modulo(nome) {
+        s.push_str(&format!("  {d}\n"));
+    }
     if MODULOS_PADRAO.contains(&nome) {
         let exemplo = nomes.first().copied().unwrap_or("algo");
         s.push_str(&format!(
