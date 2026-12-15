@@ -249,3 +249,108 @@ fn comando_testar_codigo_de_saida() {
         .contains("<testsuites"));
     let _ = std::fs::remove_dir_all(&p);
 }
+
+const COM_EXEMPLOS: &str = r#"escreva("carregando")
+
+/// Dobra um número.
+/// @exemplo
+/// escreva(dobro(4))
+/// => 8
+/// @exemplo
+/// escreva(dobro(-1))
+/// => -3
+função dobro(n: inteiro): inteiro {
+    retorna n * 2
+}
+
+/**
+ * Um ponto no plano.
+ * @exemplo
+ * var p = Ponto(x: 1, y: 2)
+ * escreva(p.x + p.y)
+ * escreva("fim")
+ * => 3
+ * => fim
+ */
+registro Ponto { x: inteiro, y: inteiro }
+
+/// Divide sem cuidado.
+/// @exemplo
+/// dividir(1.0, 0.0)
+função dividir(a: real, b: real): real {
+    retorna a / b
+}
+"#;
+
+#[test]
+fn exemplos_da_documentacao() {
+    let p = pasta_com(
+        "doctest",
+        &[
+            ("lib.gandr", COM_EXEMPLOS),
+            ("sem.gandr", "escreva(1)\n"),
+            ("a.teste.gandr", "/// @exemplo\n/// escreva(1)\nvar x = 1\n"),
+        ],
+    );
+    let achados = gandr_cli::doctest::achar_arquivos(&[p.to_string_lossy().to_string()]);
+    assert_eq!(achados, vec![p.join("lib.gandr")]);
+    let r = gandr_cli::doctest::testar_arquivo(&achados[0], &OpcoesTestes::default());
+    assert!(r.erro.is_none(), "{:?}", r.erro);
+    let nomes: Vec<String> = r
+        .testes
+        .iter()
+        .map(|t| t.resultado.nome_completo())
+        .collect();
+    assert_eq!(
+        nomes,
+        [
+            "exemplos > exemplo 1 de dobro",
+            "exemplos > exemplo 2 de dobro",
+            "exemplos > exemplo de Ponto",
+            "exemplos > exemplo de dividir",
+        ]
+    );
+    let s: Vec<Situacao> = r.testes.iter().map(|t| t.resultado.situacao).collect();
+    assert_eq!(
+        s,
+        [
+            Situacao::Passou,
+            Situacao::Falhou,
+            Situacao::Passou,
+            Situacao::Falhou
+        ]
+    );
+    let errada = &r.testes[1].resultado;
+    assert_eq!(errada.codigo, Some("E3040"));
+    assert!(
+        errada
+            .mensagem
+            .as_deref()
+            .unwrap()
+            .contains("esperava \"-3\", veio \"-2\""),
+        "{:?}",
+        errada.mensagem
+    );
+    assert_eq!(r.testes[1].local.as_ref().map(|l| l.1), Some(10));
+    assert_eq!(r.testes[3].resultado.codigo, Some("E3002"));
+    // o filtro vale para os exemplos também
+    let so = gandr_cli::doctest::testar_arquivo(
+        &achados[0],
+        &OpcoesTestes {
+            filtro: Some("Ponto".into()),
+            ..Default::default()
+        },
+    );
+    assert_eq!(so.testes.len(), 1);
+    // um arquivo que nem compila vira erro do arquivo
+    let q = pasta_com(
+        "doctest-erro",
+        &[(
+            "x.gandr",
+            "/// @exemplo\n/// escreva(1)\nvar x: inteiro = \"a\"\n",
+        )],
+    );
+    let r = gandr_cli::doctest::testar_arquivo(&q.join("x.gandr"), &OpcoesTestes::default());
+    assert!(r.testes.is_empty());
+    assert!(r.erro.as_deref().unwrap().contains("E2"), "{:?}", r.erro);
+}

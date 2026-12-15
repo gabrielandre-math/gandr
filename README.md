@@ -297,7 +297,7 @@ gandr exemplos/notas.gandr
 | `gandr diagrama classes\|fluxo\|chamadas programa.gandr` | gera diagramas (`--formato mermaid\|plantuml\|svg`) |
 | `gandr formatar arquivos ou pastas` | formata o código (`--verificar` só confere) |
 | `gandr traduzir programa.alg` | traduz VisuAlg, Portugol Studio ou Delégua para Gandr |
-| `gandr testar [arquivos ou pastas]` | roda os testes `*.teste.gandr` (`--cobertura`, `--formato tap\|junit\|json`) |
+| `gandr testar [arquivos ou pastas]` | roda os testes `*.teste.gandr` e os blocos `@exemplo` da documentação (`--cobertura`, `--formato tap\|junit\|json`) |
 | `gandr exercicio novo pasta` | cria um exercício de exemplo para o professor |
 | `gandr exercicio empacotar exercicio.toml` | gera o `exercicio.json` que o editor web abre |
 | `gandr corrigir exercicio.toml respostas/` | corrige as respostas da turma: notas, CSV e relatórios |
