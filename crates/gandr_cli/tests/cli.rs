@@ -135,3 +135,47 @@ fn ajuda_lista_as_opcoes() {
         assert!(t.contains(o), "falta {o} na ajuda");
     }
 }
+
+#[test]
+fn modo_interativo_com_comandos_e_historico() {
+    let hist = std::env::temp_dir().join(format!("gandr-hist-{}", std::process::id()));
+    let _ = std::fs::remove_file(&hist);
+    let mut filho = Command::new(env!("CARGO_BIN_EXE_gandr"))
+        .arg("repl")
+        .env("NO_COLOR", "1")
+        .env("GANDR_HISTORICO", &hist)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    filho
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(
+            b"var a = [1, 2]\n:tipo a[0] + 0.5\n10 / 0\n:erro\n:memoria\n\"oi\"\n:limpar\n:tipo a\n:sair\n",
+        )
+        .unwrap();
+    let s = filho.wait_with_output().unwrap();
+    let out = texto(&s.stdout);
+    let err = texto(&s.stderr);
+    assert!(out.contains(">> real\n"), "{out}");
+    // :erro explica o último erro: código, mensagem e explicação longa
+    assert!(out.contains("E3002: divisão por zero"), "{out}");
+    assert!(out.contains("Verifique o divisor"), "{out}");
+    assert!(
+        out.contains("a = → #1") && out.contains("#1 vetor [1, 2]"),
+        "{out}"
+    );
+    // sem terminal, sem cores
+    assert!(
+        out.contains(">> \"oi\"\n") && !out.contains("\x1b["),
+        "{out}"
+    );
+    assert!(out.contains("(tudo esquecido)"));
+    assert!(err.contains("`a` não foi definido"), "{err}");
+    let h = std::fs::read_to_string(&hist).unwrap();
+    assert!(h.starts_with("var a = [1, 2]\n:tipo a[0] + 0.5\n"), "{h}");
+    let _ = std::fs::remove_file(&hist);
+}

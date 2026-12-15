@@ -320,6 +320,8 @@ O modo interativo aceita blocos de várias linhas e mostra o valor das expressõ
 [1, 4, 9]
 ```
 
+Comandos do modo interativo: `:tipo expr` mostra o tipo sem executar, `:memória` mostra as variáveis e os objetos, `:erro` explica o último erro, `:ajuda nome`, `:limpar` e `:sair`. No terminal, os valores aparecem com uma cor por tipo (desligadas com `NO_COLOR` ou sem terminal), a linha se edita com as setas e o histórico fica em `~/.gandr_historico`.
+
 Os códigos de saída seguem a convenção usual: `0` para sucesso, `1` para erro de compilação e `2` para erro de execução.
 
 ## Roteiro
