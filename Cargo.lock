@@ -19,6 +19,7 @@ dependencies = [
  "gandr_diagramas",
  "gandr_dialetos",
  "gandr_formatador",
+ "gandr_lti",
  "gandr_pacotes",
  "gandr_padrao",
  "gandr_padrao_gandr",

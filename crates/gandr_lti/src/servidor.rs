@@ -177,7 +177,12 @@ impl Servidor {
 
     fn registrar(&self, linha: &str) {
         if self.interno.registrar {
-            eprintln!("[{}] {linha}", tempo::iso8601(tempo::agora()));
+            use std::io::Write;
+            let _ = writeln!(
+                std::io::stderr(),
+                "[{}] {linha}",
+                tempo::iso8601(tempo::agora())
+            );
         }
     }
 

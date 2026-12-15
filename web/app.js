@@ -2412,6 +2412,46 @@
     }
   }
 
+  // ===== entrega pela plataforma (LTI 1.3) ==============================================
+  // Aberto pelo Moodle, Canvas ou Blackboard (gandr lti servir), o endereço traz
+  // ?lti=<sessão>: o botão Entregar manda a resposta ao servidor, que corrige e
+  // envia a nota ao livro de notas da plataforma.
+
+  const sessaoLti = new URLSearchParams(location.search).get('lti');
+
+  function prepararLti() {
+    if (!sessaoLti || !exercicio) return;
+    $('btEntregarLti').hidden = false;
+    $('btBaixarResposta').hidden = true;
+    $('btFecharExercicio').hidden = true;
+  }
+
+  async function entregarLti() {
+    if (!sessaoLti || !exercicio || rodando) return;
+    const botao = $('btEntregarLti');
+    const caixa = $('exEntrega');
+    botao.disabled = true;
+    caixa.hidden = false;
+    caixa.textContent = 'Corrigindo a resposta...';
+    salvarAgora();
+    try {
+      const url = new URL(`../lti/entregar?sessao=${encodeURIComponent(sessaoLti)}`, location.href);
+      const r = await fetch(url.href, { method: 'POST', headers: { 'Content-Type': 'text/plain; charset=utf-8' }, body: ta.value });
+      const j = await r.json();
+      if (!r.ok || j.erro) throw new Error(j.erro || `HTTP ${r.status}`);
+      const nota = Number(j.nota).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+      const maximo = Number(j.maximo).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+      caixa.textContent = `Nota ${nota} de ${maximo}. ${j.resumo || ''} ${j.enviada ? 'A nota foi para o livro de notas.' : `A nota não foi para o livro de notas: ${j.mensagem}`}`.trim();
+      aviso(j.enviada ? `Entregue: nota ${nota} de ${maximo}` : `Corrigido (nota ${nota}), mas a nota não foi enviada`, 6000);
+    } catch (e) {
+      caixa.textContent = `A entrega falhou: ${e.message}. Sua resposta continua guardada neste navegador; tente de novo.`;
+    } finally {
+      botao.disabled = false;
+    }
+  }
+
+  $('btEntregarLti').addEventListener('click', entregarLti);
+
   // ===== tema ==========================================================================
 
   function alternarTema() {
@@ -2626,6 +2666,7 @@ escreva("5! = \${fatorial(5)}")
     $('entrada').value = projeto.entrada || '';
     const doLink = await projetoDoLink();
     const veioDaUrl = !doLink && (await exercicioDaUrl());
+    if (veioDaUrl) prepararLti();
     if (!veioDaUrl && !doLink) {
       carregarAtivo();
       salvarAgora();
