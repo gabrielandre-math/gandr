@@ -1,0 +1,15 @@
+erro[E3007]: ErroDeEstrutura: elemento 3 fora da união-busca, que tem os elementos de 0 a 2
+ --> uniao_busca_fora.gandr:7:1
+  |
+7 | u.unir(1, 3)
+  | ^^^^^^^^^^^^ o erro aconteceu aqui
+  |
+  = pilha de chamadas (a mais recente primeiro):
+      em conferir (biblioteca/estruturas.gandr:3043:13)
+      em encontrar (biblioteca/estruturas.gandr:2981:9)
+      em unir (biblioteca/estruturas.gandr:2997:18)
+      em principal (uniao_busca_fora.gandr:7:1)
+  = explicação: a união-busca de n elementos trabalha com os números de 0 a n - 1, que são posições do vetor `pai`
+  = sugestão: crie a estrutura com elementos suficientes: `novo UniãoBusca(n)`
+  = saiba mais: gandr explicar E3007
+

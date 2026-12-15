@@ -1,0 +1,12 @@
+#nível estruturas
+// União-busca: `pai` guarda as árvores; compressão de caminho e união por posto.
+importar { UniãoBusca } de estruturas
+
+var u = novo UniãoBusca(6)
+escreva(u, u.quantidadeDeConjuntos(), u.pai)
+escreva(u.unir(0, 1), u.unir(3, 4), u.unir(1, 0), u.unir(4, 5))
+escreva(u, u.quantidadeDeConjuntos())
+escreva(u.conectados(3, 5), u.conectados(0, 2), u.encontrar(5))
+escreva(u.pai, u.posto)
+escreva(u.unir(1, 5), u.conjuntos(), u.tamanho())
+escreva(u.pai)

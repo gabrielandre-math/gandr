@@ -1,0 +1,13 @@
+erro[E3009]: ErroDeEstrutura: pedir o mínimo de uma árvore vazia
+ --> arvore_vazia.gandr:7:9
+  |
+7 | escreva(abb.mínimo())
+  |         ^^^^^^^^^^^^ o erro aconteceu aqui
+  |
+  = pilha de chamadas (a mais recente primeiro):
+      em mínimo (biblioteca/estruturas.gandr:1430:9)
+      em principal (arvore_vazia.gandr:7:9)
+  = explicação: a árvore não tem nenhum elemento agora; tirar ou consultar um elemento de uma estrutura vazia é o erro de subfluxo (underflow)
+  = sugestão: confira com `vazio()` antes
+  = saiba mais: gandr explicar E3009
+

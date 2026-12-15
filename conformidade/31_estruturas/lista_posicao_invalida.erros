@@ -1,0 +1,14 @@
+erro[E3007]: ErroDeEstrutura: posição 2 fora da lista, que tem 2 elementos
+ --> lista_posicao_invalida.gandr:9:9
+  |
+9 | escreva(l[2])
+  |         ^^^^ o erro aconteceu aqui
+  |
+  = pilha de chamadas (a mais recente primeiro):
+      em obter (biblioteca/estruturas.gandr:535:13)
+      em operador [] (biblioteca/estruturas.gandr:551:48)
+      em principal (lista_posicao_invalida.gandr:9:9)
+  = explicação: as posições de uma lista com 2 elementos vão de 0 a 1; numa lista ligada, chegar à posição i exige andar i nós a partir da cabeça
+  = sugestão: confira a posição com `tamanho()` antes
+  = saiba mais: gandr explicar E3007
+
