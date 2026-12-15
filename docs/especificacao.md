@@ -219,6 +219,7 @@ Estado da implementação do casamento de padrões (`conformidade/26_padroes_mod
 - Padrão que não combina com o valor (tupla contra inteiro, campo inexistente, quantidade de campos errada, variante desconhecida com sugestão) é `E2037`.
 - `se var padrão = valor { } senão { }` e `enquanto var padrão = valor { }` aceitam os mesmos padrões (sem guarda). Um nome sozinho casa com qualquer valor não nulo e desembrulha o opcional: `se var nome = procurar(x) { ... }`. Quando o padrão sempre casa, o aviso é `W0110`.
 - `pegue (erro: A | B)` trata vários tipos de erro no mesmo bloco; `erro` tem o tipo da classe de erro ancestral comum mais próxima (`Erro`, se não houver outra). Um tipo repetido ou já tratado num `pegue` anterior dá `W0106`.
+- `tendo` aceita as duas formas: `tendo valor como f { }` e `tendo nome = valor como f { }`. Na segunda, `nome` e `f` são o mesmo objeto e valem só dentro do bloco.
 - `x é Variante` (ou `x é Forma.Círculo`) testa a variante de uma enumeração; dentro do `se`, os campos da variante podem ser lidos direto (`x.raio`). Fora dele, ler um campo de variante continua sendo `E2009`.
 - **Laços e `se` como expressão** (cobre o "laço como construto" da Delégua de forma mais clara): `var m = se a > b { a } senão { b }`. Para laços, o valor é dado por `sustar valor`: `var achou = para cada x em v { se x > 10 { sustar x } } senão { -1 }`.
 - **Compreensão de lista** (como na Delégua): `[x * x para cada x em 0..10 se x % 2 == 0]`, e também de dicionário e conjunto.
@@ -691,7 +692,7 @@ escolha         = "escolha" expressao "{" { "caso" padrao { "," padrao } [ "se" 
                   [ "padrão" ":" corpo_caso ] "}" ;
 tente           = "tente" bloco { "pegue" [ "(" IDENT [ ":" tipo { "|" tipo } ] ")" ] bloco }
                   [ "senão" bloco ] [ "finalmente" bloco ] ;
-tendo           = "tendo" expressao "como" IDENT bloco ;
+tendo           = "tendo" [ IDENT "=" ] expressao "como" IDENT bloco ;
 rotulado        = IDENT ":" ( enquanto | para | repita | fazer ) ;
 bloco           = "{" { declaracao } "}" ;
 

@@ -1,0 +1,10 @@
+abrindo dados.txt
+conteúdo de dados.txt
+verdadeiro
+fechando dados.txt
+abrindo notas.txt
+conteúdo de notas.txt
+fechando notas.txt
+abrindo ruim.txt
+fechando ruim.txt
+erro: falhou no meio
