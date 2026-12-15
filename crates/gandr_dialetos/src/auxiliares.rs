@@ -59,6 +59,14 @@ const AUXILIARES: &[Auxiliar] = &[
 }"#,
     },
     Auxiliar {
+        nome: "_g_c_formatar",
+        deps: &["_g_alinhar"],
+        modulos: &[],
+        codigo: r#"função _g_c_formatar(x: real, largura: inteiro, casas: inteiro): texto {
+    retorna _g_alinhar(formatar(x, casas: casas).substituir(",", "."), largura)
+}"#,
+    },
+    Auxiliar {
         nome: "_g_vg_copia",
         deps: &[],
         modulos: &[],

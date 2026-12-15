@@ -1,0 +1,7 @@
+erro[E1504]: esperava `para`, mas encontrou `enquanto`
+ --> erro_fim_para.mapler:6:9
+  |
+6 |     fim enquanto;
+  |         ^^^^^^^^ aqui devia vir `para`
+  |
+  = saiba mais: gandr explicar E1504

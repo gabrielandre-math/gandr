@@ -1,0 +1,13 @@
+HORA DO SHOW
+    MONSTRO X = 10, Y = 3;
+    TRAPEZIO DESCENDENTE Z = 2.5;
+    FRANGO LETRA = 'B';
+    CE QUER VER ESSA PORRA? ("%d %d %d %d\n", X + Y, X - Y, X * Y, X / Y);
+    CE QUER VER ESSA PORRA? ("resto: %d\n", X % Y);
+    CE QUER VER ESSA PORRA? ("Z = %f, Z*2 = %.1f\n", Z, Z * 2);
+    CE QUER VER ESSA PORRA? ("letra %c, 100%% monstro\n", LETRA);
+    X += 5;
+    X++;
+    CE QUER VER ESSA PORRA? ("X = %d\n", X);
+    BORA CUMPADE 0;
+BIRL

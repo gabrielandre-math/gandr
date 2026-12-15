@@ -1,0 +1,5 @@
+inicio
+    texto nome <- "Portugol IPT"
+    escrever "Olá do ", nome
+    escrever "2 + 3 = ", 2 + 3
+fim

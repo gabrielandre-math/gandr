@@ -1,0 +1,27 @@
+algoritmo funcoes;
+
+funcao inteiro fatorial(inteiro n)
+    se n <= 1 entao
+        retorna 1;
+    fimSe
+    retorna n * fatorial(n - 1);
+fimFuncao
+
+funcao real media(real a, real b)
+    retorna (a + b) / 2;
+fimFuncao
+
+procedimento linha(inteiro tamanho)
+    inteiro i;
+    para i de 1 ate tamanho faca
+        escreva("-");
+    fimPara
+    escreval();
+fimProcedimento
+
+principal
+    linha(10);
+    escreval("5! = ", fatorial(5));
+    escreval("média = ", media(7.0, 8.5));
+    linha(10);
+fimPrincipal

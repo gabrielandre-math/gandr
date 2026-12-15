@@ -1,0 +1,16 @@
+variaveis
+    n: inteiro;
+inicio
+    ler n;
+    se n % 2 = 0 entao
+        escrever n, " é par";
+    senao
+        escrever n, " é ímpar";
+    fim se;
+    se n > 0 e n < 10 entao
+        escrever "um dígito";
+    fim se;
+    se nao (n = 7) entao
+        escrever "diferente de 7";
+    fim se;
+fim

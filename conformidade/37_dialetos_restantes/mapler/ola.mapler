@@ -1,0 +1,9 @@
+variaveis
+    nome: cadeia;
+    idade: inteiro;
+inicio
+    nome <- "Mapler";
+    idade <- 20;
+    escrever "Olá, ", nome;
+    escrever "Idade: ", idade;
+fim

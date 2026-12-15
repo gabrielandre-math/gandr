@@ -1,0 +1,19 @@
+algoritmo decisoes;
+principal
+    inteiro nota;
+    leia(nota);
+    se nota >= 7 entao
+        escreval("aprovado");
+    senao
+        se nota >= 5 entao
+            escreval("recuperação");
+        senao
+            escreval("reprovado");
+        fimSe
+    fimSe
+    escolha nota
+        caso 10: escreval("nota máxima");
+        caso 0: escreval("nota mínima");
+        outroCaso: escreval("nota intermediária");
+    fimEscolha
+fimPrincipal

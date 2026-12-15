@@ -1,0 +1,7 @@
+erro[E1504]: esperava `fimSe`, mas encontrou `fimPrincipal`
+ --> erro_fimse.calango:6:1
+  |
+6 | fimPrincipal
+  | ^^^^^^^^^^^^ aqui devia vir `fimSe`
+  |
+  = saiba mais: gandr explicar E1504

@@ -21,11 +21,17 @@
 
 mod arvore;
 mod auxiliares;
+mod biblioteca_classica;
 mod bibliotecas;
+mod birl;
+mod calango;
+mod classico;
 mod cursor;
 mod delegua;
 mod emissor;
+mod ipt;
 mod lexico;
+mod mapler;
 mod pitugues;
 mod portugol;
 mod potigol;
@@ -316,6 +322,22 @@ pub fn traduzir(d: Dialeto, nome: &str, texto: &str) -> Traducao {
         Dialeto::Delegua => delegua::traduzir(nome, texto),
         Dialeto::Pitugues => pitugues::traduzir(nome, texto),
         Dialeto::Potigol => potigol::traduzir(nome, texto),
+        Dialeto::Calango => {
+            let (p, diags) = calango::analisar(texto);
+            emitir(Sabor::Calango, d, nome, &p, diags)
+        }
+        Dialeto::Mapler => {
+            let (p, diags) = mapler::analisar(texto);
+            emitir(Sabor::Mapler, d, nome, &p, diags)
+        }
+        Dialeto::PortugolIpt => {
+            let (p, diags) = ipt::analisar(texto);
+            emitir(Sabor::Ipt, d, nome, &p, diags)
+        }
+        Dialeto::Birl => {
+            let (p, diags) = birl::analisar(texto);
+            emitir(Sabor::Birl, d, nome, &p, diags)
+        }
         _ => Traducao {
             codigo: String::new(),
             diagnosticos: vec![Diagnostico::erro(

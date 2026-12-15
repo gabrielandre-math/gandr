@@ -14,6 +14,34 @@ use std::collections::HashMap;
 pub enum Sabor {
     VisuAlg,
     Portugol,
+    /// Calango, Mapler e Portugol IPT: divisão real e reais escritos como
+    /// no VisuAlg; o Mapler e o Portugol IPT não diferenciam maiúsculas.
+    Calango,
+    Mapler,
+    Ipt,
+    /// BIRL: como o C, a divisão de inteiros é inteira.
+    Birl,
+}
+
+impl Sabor {
+    /// Os nomes não diferenciam maiúsculas de minúsculas nem acentos.
+    fn sem_caixa(self) -> bool {
+        matches!(self, Sabor::VisuAlg | Sabor::Mapler | Sabor::Ipt)
+    }
+
+    /// Reais escritos sem o `.0` quando são inteiros (como nos
+    /// interpretadores da Delégua para esses dialetos).
+    fn real_curto(self) -> bool {
+        matches!(
+            self,
+            Sabor::VisuAlg | Sabor::Calango | Sabor::Mapler | Sabor::Ipt
+        )
+    }
+
+    /// `inteiro / inteiro` dá inteiro, como no C.
+    fn divisao_inteira(self) -> bool {
+        matches!(self, Sabor::Portugol | Sabor::Birl)
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -151,7 +179,7 @@ impl Emissor {
     }
 
     fn chave(&self, n: &str) -> String {
-        if self.vg() {
+        if self.sabor.sem_caixa() {
             crate::lexico::chave(n)
         } else {
             n.to_string()
@@ -1048,7 +1076,7 @@ impl Emissor {
             let ex = self.expr(&a.valor);
             let p = match (&a.largura, &a.casas) {
                 (None, None) => {
-                    if self.vg() && ex.t == Tipo::Real {
+                    if self.sabor.real_curto() && ex.t == Tipo::Real {
                         self.s.usar("_g_texto_real");
                         format!("_g_texto_real({})", ex.s)
                     } else {
@@ -1067,7 +1095,11 @@ impl Emissor {
                         Some(l) => self.expr(l).s,
                         None => "0".into(),
                     };
-                    if ex.t.eh_numero() {
+                    if ex.t.eh_numero() && self.sabor == Sabor::Birl {
+                        // o printf do C escreve o ponto decimal
+                        self.s.usar("_g_c_formatar");
+                        format!("_g_c_formatar({}, {ls}, {})", ex.s, ce.s)
+                    } else if ex.t.eh_numero() {
                         self.s.usar("_g_vg_formatar");
                         format!("_g_vg_formatar({}, {ls}, {})", ex.s, ce.s)
                     } else {
@@ -1303,7 +1335,7 @@ impl Emissor {
     fn como_texto(&mut self, x: E) -> E {
         match x.t {
             Tipo::Texto => x,
-            Tipo::Real if self.vg() => {
+            Tipo::Real if self.sabor.real_curto() => {
                 self.s.usar("_g_texto_real");
                 atomo(format!("_g_texto_real({})", x.s), Tipo::Texto)
             }
@@ -1522,6 +1554,15 @@ impl Emissor {
                 return r;
             }
         }
+        if matches!(
+            self.sabor,
+            Sabor::Calango | Sabor::Mapler | Sabor::Ipt | Sabor::Birl
+        ) {
+            let k = self.chave(n);
+            if let Some(r) = crate::biblioteca_classica::chamada(self, &k, args, span) {
+                return r;
+            }
+        }
         self.erro(
             "E1507",
             format!("a função `{n}` não existe"),
@@ -1582,7 +1623,7 @@ impl Emissor {
                 )
             }
             Bin::Div => {
-                if self.sabor == Sabor::Portugol && ea.t == Tipo::Inteiro && eb.t == Tipo::Inteiro {
+                if self.sabor.divisao_inteira() && ea.t == Tipo::Inteiro && eb.t == Tipo::Inteiro {
                     return e(
                         format!("{} \\ {}", par(&ea, P_MUL), par(&eb, P_MUL + 1)),
                         Tipo::Inteiro,
