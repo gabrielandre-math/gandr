@@ -64,6 +64,9 @@ pub(crate) enum ExK {
     /// Chamada direta de uma função da biblioteca do Gandr (`ordenado(v)`),
     /// que outros dialetos produzem a partir dos nomes deles.
     Nativa(&'static str, Vec<Ex>),
+    /// O valor como texto, do jeito que a Delégua o escreve (as partes de
+    /// uma interpolação que outros dialetos desmontam).
+    TextoDe(Box<Ex>),
 }
 
 #[derive(Debug, Clone)]
@@ -1408,6 +1411,7 @@ impl Emissor {
                 let sa = self.args(args);
                 (format!("{n}({sa})"), Tipo::Desconhecido)
             }
+            ExK::TextoDe(a) => (self.texto_de(a), Tipo::Texto),
         }
     }
 
@@ -2078,6 +2082,7 @@ fn usos_ex(e: &Ex, u: &mut Usos) {
             usos_ex(b, u);
         }
         ExK::Nativa(_, args) => args.iter().for_each(|x| usos_ex(x, u)),
+        ExK::TextoDe(a) => usos_ex(a, u),
         _ => {}
     }
 }
@@ -2250,6 +2255,7 @@ fn coletar_ex(e: &Ex, em: &mut Emissor) {
             coletar_ex(b, em);
         }
         ExK::Nativa(_, args) => args.iter().for_each(|x| coletar_ex(x, em)),
+        ExK::TextoDe(a) => coletar_ex(a, em),
         _ => {}
     }
 }

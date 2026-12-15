@@ -882,7 +882,9 @@ fn visitar_ex(e: &mut Ex, f: &mut dyn FnMut(&mut Ex)) {
             visitar_ex(a, f);
             visitar_ex(b, f);
         }
-        ExK::Unaria(_, a) | ExK::Membro(a, _) | ExK::TipoDe(a) | ExK::Novo(a) => visitar_ex(a, f),
+        ExK::Unaria(_, a) | ExK::Membro(a, _) | ExK::TipoDe(a) | ExK::Novo(a) | ExK::TextoDe(a) => {
+            visitar_ex(a, f)
+        }
         ExK::Chamada(g, args) => {
             // num método chamado, o nome do método não é uma propriedade
             match &mut g.k {
@@ -1105,6 +1107,8 @@ fn ajustar(e: &mut Ex, sem_parametros: &HashSet<String>) {
                 _ => ExK::Membro(Box::new(obj), p),
             }
         }
+        // `"{lista.tamanho}"`: as partes da interpolação também se ajustam
+        ExK::Texto(t) if t.contains("${") => interpolacao(t, span),
         // `leia_inteiro` e a família
         ExK::Nome(n) if n.starts_with("leia_") => {
             let leia = ex(chamada("leia", vec![], span), span);
@@ -1117,4 +1121,76 @@ fn ajustar(e: &mut Ex, sem_parametros: &HashSet<String>) {
         }
         k => k,
     };
+}
+
+/// Desmonta `"a ${x} b"` em `"a " + texto(x) + " b"`, para que os valores
+/// dentro do texto passem pelos mesmos ajustes do resto do programa. Se
+/// alguma parte não puder ser lida, o texto fica como estava (e o erro sai
+/// na emissão, que lê a interpolação de novo).
+fn interpolacao(t: String, span: Span) -> ExK {
+    let cs: Vec<char> = t.chars().collect();
+    let mut partes: Vec<Ex> = Vec::new();
+    let mut literal = String::new();
+    let mut i = 0;
+    while i < cs.len() {
+        if cs[i] == '$' && cs.get(i + 1) == Some(&'{') {
+            let mut nivel = 1;
+            let mut j = i + 2;
+            while j < cs.len() {
+                match cs[j] {
+                    '{' => nivel += 1,
+                    '}' => {
+                        nivel -= 1;
+                        if nivel == 0 {
+                            break;
+                        }
+                    }
+                    _ => {}
+                }
+                j += 1;
+            }
+            if j >= cs.len() {
+                return ExK::Texto(t);
+            }
+            let fonte: String = cs[i + 2..j].iter().collect();
+            let Some(mut valor) = valor_interpolado(&fonte) else {
+                return ExK::Texto(t);
+            };
+            if !literal.is_empty() {
+                partes.push(ex(ExK::Texto(std::mem::take(&mut literal)), span));
+            }
+            visitar_ex(&mut valor, &mut |e| e.span = span);
+            partes.push(ex(ExK::TextoDe(Box::new(valor)), span));
+            i = j + 1;
+            continue;
+        }
+        literal.push(cs[i]);
+        i += 1;
+    }
+    if !literal.is_empty() {
+        partes.push(ex(ExK::Texto(literal), span));
+    }
+    let mut partes = partes.into_iter();
+    let Some(mut acc) = partes.next() else {
+        return ExK::Texto(String::new());
+    };
+    for p in partes {
+        acc = ex(ExK::Binaria("+", Box::new(acc), Box::new(p)), span);
+    }
+    acc.k
+}
+
+fn valor_interpolado(fonte: &str) -> Option<Ex> {
+    let lex = lexico::tokenizar(fonte, &CONFIG);
+    if !lex.diagnosticos.is_empty() {
+        return None;
+    }
+    let mut a = Analisador {
+        c: Cursor::new(preparar(lex.tokens), false),
+    };
+    let e = a.expressao().ok()?;
+    if !a.c.no_fim() || !a.c.diags.is_empty() {
+        return None;
+    }
+    Some(e)
 }

@@ -1,5 +1,7 @@
-//! Dialetos do Gandr: tradutores do VisuAlg, do Portugol Studio e da Delégua
-//! para código Gandr equivalente.
+//! Dialetos do Gandr: tradutores do VisuAlg, do Portugol Studio, da Delégua
+//! (e do Égua clássico), do Pituguês, do Potigol, do Calango, do Mapler, do
+//! Portugol IPT, do BIRL, do Prisma, do Tenda e do Guarani para código Gandr
+//! equivalente. O guia de cada um está em `docs/dialetos.md`.
 //!
 //! Cada tradutor lê o programa no dialeto original, aponta erros de sintaxe
 //! no próprio arquivo do aluno e, se estiver tudo certo, produz um programa
