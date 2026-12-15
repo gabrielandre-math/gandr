@@ -1,0 +1,17 @@
+importar { modelo, escaparHtml } de "web/modelos"
+
+var página = """
+<h1>{{ título }}</h1>
+{{# alunos }}<p>{{ nome }}: {{ nota }}{{# aprovado }} (aprovado){{/ aprovado }}</p>
+{{/ alunos }}{{^ alunos }}<p>sem alunos</p>
+{{/ alunos }}{{! comentários não aparecem }}<footer>{{{ rodapé }}}</footer>"""
+
+var dados: dicionário<texto, qualquer> = {
+    "título": "Notas & conceitos",
+    "alunos": [{"nome": "Ana", "nota": 9.5, "aprovado": verdadeiro}, {"nome": "<Bruno>", "nota": 4.0, "aprovado": falso}],
+    "rodapé": "<em>Gandr</em>"
+}
+escreva(modelo(página, dados))
+dados["alunos"] = []
+escreva(modelo(página, dados))
+escreva(escaparHtml("\"aspas\" & 'apóstrofos'"))

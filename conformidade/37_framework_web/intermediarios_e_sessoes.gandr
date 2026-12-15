@@ -1,0 +1,38 @@
+// O identificador da sessão é aleatório (cripto.textoAleatório), por isso o
+// programa só mostra se o cookie começa com o nome certo.
+importar { Aplicação, Requisição, Resposta, textoSimples, redirecionar } de "web"
+
+var app = novo Aplicação()
+app.usarSessões()
+var diário: texto[] = []
+app.usar(função(req: Requisição, próximo: função(): Resposta): Resposta {
+    diário.adicionar("entrou ${req}")
+    var r = próximo()
+    diário.adicionar("saiu ${r.estado}")
+    retorna r
+})
+app.usar(função(req: Requisição, próximo: função(): Resposta): Resposta {
+    se req.caminho.começaCom("/admin") e req.sessão.obter("usuário", nulo) == nulo {
+        retorna redirecionar("/entrar")
+    }
+    retorna próximo()
+})
+app.enviar("/entrar", função(req: Requisição): Resposta {
+    req.sessão["usuário"] = req.formulário()["nome"]
+    retorna redirecionar("/admin")
+})
+app.obter("/admin", função(req: Requisição): Resposta {
+    var nome: texto = req.sessão["usuário"]
+    retorna textoSimples("painel de ${nome}")
+})
+
+var r = app.simular("GET", "/admin")
+escreva(r, r.cabeçalhos["Location"])
+r = app.simular("POST", "/entrar", "nome=Carla")
+var cookie = r.cabeçalhos["Set-Cookie"].partição(";").0
+escreva(r, cookie.começaCom("gandr_sessao="), app.quantasSessões())
+r = app.simular("GET", "/admin", "", {"Cookie": cookie})
+escreva(r, r.corpo)
+para linha em diário {
+    escreva(linha)
+}

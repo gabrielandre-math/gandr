@@ -1,0 +1,9 @@
+303 veja outro endereço /entrar
+303 veja outro endereço verdadeiro 1
+200 ok painel de Carla
+entrou GET /admin
+saiu 303
+entrou POST /entrar
+saiu 303
+entrou GET /admin
+saiu 200
