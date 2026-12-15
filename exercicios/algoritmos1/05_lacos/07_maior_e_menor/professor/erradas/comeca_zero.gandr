@@ -1,0 +1,15 @@
+// espera: saída diferente da esperada, na linha 1: esperava "42 42", veio "0 0"
+var n = leia.inteiro()
+var primeiro = leia.inteiro()
+var maior = 0
+var menor = 0
+para i de 2 até n {
+    var x = leia.inteiro()
+    se x > maior {
+        maior = x
+    }
+    se x < menor {
+        menor = x
+    }
+}
+escreva(maior, menor)

@@ -1,0 +1,53 @@
+titulo = "Grupos de anagramas"
+nivel = "estruturas"
+
+enunciado = '''
+# Grupos de anagramas
+
+Leia uma linha de palavras (minúsculas, sem acentos) e agrupe as que são anagramas umas das outras (têm as mesmas letras, nas mesmas quantidades). Escreva um grupo por linha, com as palavras na ordem em que apareceram, e os grupos na ordem da primeira palavra de cada um. Use um dicionário cuja chave é a palavra com as letras em ordem.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+roma amor sol mora los ramo
+```
+
+Saída:
+
+```
+roma amor mora ramo
+sol los
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "roma amor sol mora los ramo\n"
+saida = "roma amor mora ramo\nsol los\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "abc\n"
+saida = "abc\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "ab ba aab aba baa abb\n"
+saida = "ab ba\naab aba baa\nabb\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 2"
+entrada = "ovo ovo voo\n"
+saida = "ovo ovo voo\n"
+oculto = true

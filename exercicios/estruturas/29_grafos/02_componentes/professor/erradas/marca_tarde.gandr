@@ -1,0 +1,38 @@
+// espera: saída diferente da esperada em 1 teste
+var cab = leia().dividir(" ")
+var n = inteiro(cab[0])
+var m = inteiro(cab[1])
+var adj: inteiro[][] = []
+para i de 1 até n {
+    adj.adicionar([])
+}
+para i de 1 até m {
+    var a = leia().dividir(" ")
+    var u = inteiro(a[0])
+    var w = inteiro(a[1])
+    adj[u].adicionar(w)
+    adj[w].adicionar(u)
+}
+var visto = vetor(n, falso)
+var tamanhos: inteiro[] = []
+para s em 0..n {
+    se não visto[s] {
+        visto[s] = verdadeiro
+        var pilha = [s]
+        var t = 0
+        enquanto não pilha.vazio() {
+            var u = pilha.removerÚltimo()
+            visto[u] = verdadeiro
+            t += 1
+            para cada w em adj[u] {
+                se não visto[w] {
+                    pilha.adicionar(w)
+                }
+            }
+        }
+        tamanhos.adicionar(t)
+    }
+}
+tamanhos.ordenar((a, b) => b - a)
+escreva(tamanho(tamanhos))
+escreva(tamanhos.mapear(t => texto(t)).juntar(" "))

@@ -1,0 +1,58 @@
+titulo = "Remover repetidos"
+nivel = "algoritmos2"
+
+enunciado = '''
+# Remover repetidos
+
+Leia uma linha de inteiros e escreva o vetor sem os repetidos, mantendo a primeira ocorrência de cada valor na ordem original. Os números vêm todos numa linha, separados por um espaço.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+1 2 1 3 2
+```
+
+Saída:
+
+```
+[1, 2, 3]
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "1 2 1 3 2\n"
+saida = "[1, 2, 3]\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "5 5 5\n"
+saida = "[5]\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "4 3 2 1\n"
+saida = "[4, 3, 2, 1]\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 2"
+entrada = "1\n"
+saida = "[1]\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 3"
+entrada = "2 1 2 1 2 1\n"
+saida = "[2, 1]\n"
+oculto = true

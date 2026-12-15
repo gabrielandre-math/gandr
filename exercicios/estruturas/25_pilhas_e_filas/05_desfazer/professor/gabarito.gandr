@@ -1,0 +1,52 @@
+classe Editor {
+    conteúdo: texto = ""
+    privado passado: texto[] = []
+    privado futuro: texto[] = []
+
+    privado editar(novoTexto: texto) {
+        isto.passado.adicionar(isto.conteúdo)
+        isto.futuro = []
+        isto.conteúdo = novoTexto
+    }
+
+    escrever(p: texto) {
+        isto.editar(se isto.conteúdo == "" { p } senão { isto.conteúdo + " " + p })
+    }
+
+    apagar() {
+        se isto.conteúdo == "" {
+            retorna
+        }
+        var palavras = isto.conteúdo.dividir(" ")
+        palavras.removerÚltimo()
+        isto.editar(palavras.juntar(" "))
+    }
+
+    desfazer() {
+        se não isto.passado.vazio() {
+            isto.futuro.adicionar(isto.conteúdo)
+            isto.conteúdo = isto.passado.removerÚltimo()
+        }
+    }
+
+    refazer() {
+        se não isto.futuro.vazio() {
+            isto.passado.adicionar(isto.conteúdo)
+            isto.conteúdo = isto.futuro.removerÚltimo()
+        }
+    }
+}
+
+var ed = novo Editor()
+var linha = leia()
+enquanto linha != "fim" {
+    var p = linha.dividir(" ")
+    escolha p[0] {
+        caso "escreve": ed.escrever(p[1])
+        caso "apaga": ed.apagar()
+        caso "desfaz": ed.desfazer()
+        caso "refaz": ed.refazer()
+        padrão: escreva("[${ed.conteúdo}]")
+    }
+    linha = leia()
+}

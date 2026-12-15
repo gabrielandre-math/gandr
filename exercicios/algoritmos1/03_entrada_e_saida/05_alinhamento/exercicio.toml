@@ -1,0 +1,52 @@
+titulo = "Tabela de preços"
+nivel = "algoritmos1"
+
+enunciado = '''
+# Tabela de preços
+
+Leia `n` e depois `n` pares de linhas: nome do produto e preço (real). Escreva cada produto numa linha, no formato `NOME: R$ PREÇO`, com duas casas decimais, e no fim a linha `Total: R$ X`.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+2
+Arroz
+25.9
+Feijão
+8.5
+```
+
+Saída:
+
+```
+Arroz: R$ 25,90
+Feijão: R$ 8,50
+Total: R$ 34,40
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "2\nArroz\n25.9\nFeijão\n8.5\n"
+saida = "Arroz: R$ 25,90\nFeijão: R$ 8,50\nTotal: R$ 34,40\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "0\n"
+saida = "Total: R$ 0,00\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "3\nA\n1\nB\n2\nC\n3.333\n"
+saida = "A: R$ 1,00\nB: R$ 2,00\nC: R$ 3,33\nTotal: R$ 6,33\n"
+oculto = true

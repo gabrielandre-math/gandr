@@ -1,0 +1,53 @@
+titulo = "Função conceito"
+nivel = "algoritmos1"
+
+enunciado = '''
+# Função conceito
+
+Escreva a função `conceito(nota: real): texto` que devolve `A` (9 a 10), `B` (7 a menos de 9), `C` (5 a menos de 7) ou `D` (menos de 5). O programa lê `n` notas e escreve o conceito de cada uma, um por linha.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+4
+9.5
+7
+6.9
+2
+```
+
+Saída:
+
+```
+A
+B
+C
+D
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "4\n9.5\n7\n6.9\n2\n"
+saida = "A\nB\nC\nD\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "1\n10\n"
+saida = "A\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "3\n5\n4.99\n8.99\n"
+saida = "C\nD\nB\n"
+oculto = true

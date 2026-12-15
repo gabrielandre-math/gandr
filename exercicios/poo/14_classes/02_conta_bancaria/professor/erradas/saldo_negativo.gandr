@@ -1,0 +1,32 @@
+// espera: saída diferente da esperada, na linha 1: esperava "saque recusado", veio "Ana: -10,00"
+classe Conta {
+    titular: texto
+    saldo: real = 0.0
+
+    construtor(titular: texto) {
+        isto.titular = titular
+    }
+
+    depositar(valor: real) {
+        isto.saldo += valor
+    }
+
+    sacar(valor: real): lógico {
+        isto.saldo -= valor
+        retorna verdadeiro
+    }
+}
+
+var c = novo Conta(leia())
+var linha = leia()
+enquanto linha != "fim" {
+    var partes = linha.dividir(" ")
+    var valor = real(partes[1])
+    se partes[0] == "D" {
+        c.depositar(valor)
+    } senão se não c.sacar(valor) {
+        escreva("saque recusado")
+    }
+    linha = leia()
+}
+escreva("${c.titular}: ${c.saldo:.2}")

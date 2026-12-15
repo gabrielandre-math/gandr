@@ -1,0 +1,8 @@
+var v = leia().dividir(" ").mapear(x => inteiro(x))
+var r: inteiro[] = []
+var soma = 0
+para cada x em v {
+    soma += x
+    r.adicionar(soma)
+}
+escreva(r)

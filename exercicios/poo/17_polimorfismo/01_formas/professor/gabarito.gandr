@@ -1,0 +1,65 @@
+classe abstrata Forma {
+    abstrato área(): real
+}
+
+classe Círculo herda Forma {
+    r: real
+
+    construtor(r: real) {
+        isto.r = r
+    }
+
+    @sobrescreve
+    área(): real {
+        retorna 3.14159 * isto.r * isto.r
+    }
+}
+
+classe Retângulo herda Forma {
+    l: real
+    a: real
+
+    construtor(l: real, a: real) {
+        isto.l = l
+        isto.a = a
+    }
+
+    @sobrescreve
+    área(): real {
+        retorna isto.l * isto.a
+    }
+}
+
+classe Triângulo herda Forma {
+    b: real
+    h: real
+
+    construtor(b: real, h: real) {
+        isto.b = b
+        isto.h = h
+    }
+
+    @sobrescreve
+    área(): real {
+        retorna isto.b * isto.h / 2
+    }
+}
+
+var n = leia.inteiro()
+var formas: Forma[] = []
+para i de 1 até n {
+    var p = leia().dividir(" ")
+    se p[0] == "círculo" {
+        formas.adicionar(novo Círculo(real(p[1])))
+    } senão se p[0] == "retângulo" {
+        formas.adicionar(novo Retângulo(real(p[1]), real(p[2])))
+    } senão {
+        formas.adicionar(novo Triângulo(real(p[1]), real(p[2])))
+    }
+}
+var soma = 0.0
+para cada f em formas {
+    escreva("${f.área():.2}")
+    soma += f.área()
+}
+escreva("soma: ${soma:.2}")

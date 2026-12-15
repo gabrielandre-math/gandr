@@ -1,0 +1,9 @@
+var n = leia.inteiro()
+var total = 0.0
+para i de 1 até n {
+    var nome = leia()
+    var preco = leia.real()
+    total += preco
+    escreva("${nome}: R$ ${preco:.2}")
+}
+escreva("Total: R$ ${total:.2}")

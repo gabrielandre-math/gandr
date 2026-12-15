@@ -1,0 +1,8 @@
+// espera: saída diferente da esperada, na linha 1: esperava "6", veio "18"
+var a = leia.inteiro()
+var b = leia.inteiro()
+enquanto b != 0 {
+    a = b
+    b = a % b
+}
+escreva(a)

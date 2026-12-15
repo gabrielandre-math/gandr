@@ -1,0 +1,53 @@
+titulo = "Comparação de reais com tolerância"
+nivel = "algoritmos1"
+
+enunciado = '''
+# Comparação de reais com tolerância
+
+Leia dois reais e escreva `iguais` se a diferença entre eles for menor que 0.001, ou `diferentes` caso contrário.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+0.3
+0.3
+```
+
+Saída:
+
+```
+iguais
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "0.3\n0.3\n"
+saida = "iguais\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "1.0\n1.5\n"
+saida = "diferentes\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "2.0001\n2.0\n"
+saida = "iguais\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 2"
+entrada = "-1\n1\n"
+saida = "diferentes\n"
+oculto = true

@@ -1,0 +1,27 @@
+// espera: saída diferente da esperada, na linha 1: esperava "inválida", veio "-300,0 -508,0"
+classe Termômetro {
+    privado c: real = 0.0
+
+    definir(c: real): lógico {
+        isto.c = c
+        retorna verdadeiro
+    }
+
+    celsius(): real {
+        retorna isto.c
+    }
+
+    fahrenheit(): real {
+        retorna isto.c * 9 / 5 + 32
+    }
+}
+
+var t = novo Termômetro()
+var linha = leia()
+enquanto linha != "fim" {
+    se não t.definir(real(linha)) {
+        escreva("inválida")
+    }
+    linha = leia()
+}
+escreva("${t.celsius():.1} ${t.fahrenheit():.1}")

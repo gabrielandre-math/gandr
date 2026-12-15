@@ -1,0 +1,21 @@
+classe Retângulo {
+    largura: real
+    altura: real
+
+    construtor(largura: real, altura: real) {
+        isto.largura = largura
+        isto.altura = altura
+    }
+
+    área(): real {
+        retorna isto.largura * isto.altura
+    }
+
+    perímetro(): real {
+        retorna 2 * (isto.largura + isto.altura)
+    }
+}
+
+var r = novo Retângulo(leia.real(), leia.real())
+escreva("${r.área():.2}")
+escreva("${r.perímetro():.2}")

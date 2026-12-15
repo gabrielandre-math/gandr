@@ -1,0 +1,12 @@
+// espera: saída diferente da esperada, na linha 1: esperava "não", veio "sim"
+função contagem(p: texto): dicionário<caractere, inteiro> {
+    var d: dicionário<caractere, inteiro> = {}
+    para cada c em p {
+        d[c] = d.obter(c, 0) + 1
+    }
+    retorna d
+}
+
+var a = leia()
+var b = leia()
+escreva(se conjunto(a.caracteres()) == conjunto(b.caracteres()) { "sim" } senão { "não" })

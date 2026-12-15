@@ -1,0 +1,7 @@
+// espera: saída diferente da esperada, na linha 1: esperava "3,14", veio "6,28"
+função área(raio: real): real {
+    retorna 2 * 3.14159 * raio
+}
+
+var r = leia.real()
+escreva("${área(r):.2}")

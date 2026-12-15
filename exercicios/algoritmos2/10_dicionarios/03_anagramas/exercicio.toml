@@ -1,0 +1,58 @@
+titulo = "Anagramas"
+nivel = "algoritmos2"
+
+enunciado = '''
+# Anagramas
+
+Leia duas palavras e escreva `sim` se uma é anagrama da outra (as mesmas letras, nas mesmas quantidades), ou `não`. Use um dicionário para contar as letras.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+amor
+roma
+```
+
+Saída:
+
+```
+sim
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "amor\nroma\n"
+saida = "sim\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "casa\ncaso\n"
+saida = "não\n"
+
+[[teste]]
+nome = "exemplo 3"
+entrada = "aab\nabb\n"
+saida = "não\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "radar\nradar\n"
+saida = "sim\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 2"
+entrada = "a\naa\n"
+saida = "não\n"
+oculto = true

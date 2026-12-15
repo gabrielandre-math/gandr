@@ -1,0 +1,53 @@
+titulo = "Observador de temperatura"
+nivel = "poo"
+
+enunciado = '''
+# Observador de temperatura
+
+Use o padrão Observador: a classe `Sensor` guarda uma lista de observadores (interface `Observador` com `notificar(t: real)`) e avisa todos quando a temperatura muda. Há dois observadores: `Painel` (escreve `painel: T` com uma casa) e `Alarme` (escreve `ALARME: T` só quando T passa de um limite dado no construtor). O programa lê o limite e depois temperaturas até `fim`, registrando um painel e um alarme, nessa ordem.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+30
+25
+31
+30
+fim
+```
+
+Saída:
+
+```
+painel: 25,0
+painel: 31,0
+ALARME: 31,0
+painel: 30,0
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "30\n25\n31\n30\nfim\n"
+saida = "painel: 25,0\npainel: 31,0\nALARME: 31,0\npainel: 30,0\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "0\nfim\n"
+saida = ""
+
+[[teste]]
+nome = "oculto 1"
+entrada = "-5\n-10\n-4.5\nfim\n"
+saida = "painel: -10,0\npainel: -4,5\nALARME: -4,5\n"
+oculto = true

@@ -1,0 +1,46 @@
+classe FilaDuasPilhas {
+    privado entrada: inteiro[] = []
+    privado saída: inteiro[] = []
+
+    entrar(x: inteiro) {
+        isto.entrada.adicionar(x)
+    }
+
+    privado reabastecer() {
+        se isto.saída.vazio() {
+            enquanto não isto.entrada.vazio() {
+                isto.saída.adicionar(isto.entrada.removerÚltimo())
+            }
+        }
+    }
+
+    vazia(): lógico {
+        retorna isto.entrada.vazio() e isto.saída.vazio()
+    }
+
+    sair(): inteiro {
+        isto.reabastecer()
+        retorna isto.saída.removerÚltimo()
+    }
+
+    frente(): inteiro {
+        isto.reabastecer()
+        retorna isto.saída[tamanho(isto.saída) - 1]
+    }
+}
+
+var f = novo FilaDuasPilhas()
+var linha = leia()
+enquanto linha != "fim" {
+    var p = linha.dividir(" ")
+    se p[0] == "entra" {
+        f.entrar(inteiro(p[1]))
+    } senão se f.vazia() {
+        escreva("vazia")
+    } senão se p[0] == "sai" {
+        escreva(f.sair())
+    } senão {
+        escreva(f.frente())
+    }
+    linha = leia()
+}

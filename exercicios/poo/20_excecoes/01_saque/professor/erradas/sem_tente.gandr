@@ -1,0 +1,29 @@
+// espera: erro de execução em 2 testes (E3050)
+classe SaldoInsuficiente herda Erro {
+    construtor(faltam: real) {
+        super.construtor("faltam R$ ${faltam:.2}")
+    }
+}
+
+classe Conta {
+    saldo: real
+
+    construtor(saldo: real) {
+        isto.saldo = saldo
+    }
+
+    sacar(valor: real) {
+        se valor > isto.saldo {
+            falhar SaldoInsuficiente(valor - isto.saldo)
+        }
+        isto.saldo -= valor
+    }
+}
+
+var c = novo Conta(leia.real())
+var linha = leia()
+enquanto linha != "fim" {
+    c.sacar(real(linha))
+    escreva("${c.saldo:.2}")
+    linha = leia()
+}

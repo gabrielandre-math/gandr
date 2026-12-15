@@ -1,0 +1,53 @@
+titulo = "Cifra de César"
+nivel = "algoritmos2"
+
+enunciado = '''
+# Cifra de César
+
+Leia um texto e um inteiro `k` (0 a 25). Escreva o texto com cada letra minúscula de `a` a `z` deslocada `k` posições no alfabeto, dando a volta no fim (`z` com k = 1 vira `a`). Os outros caracteres não mudam.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+abc xyz
+1
+```
+
+Saída:
+
+```
+bcd yza
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "abc xyz\n1\n"
+saida = "bcd yza\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "ola, mundo!\n3\n"
+saida = "rod, pxqgr!\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "zebra\n25\n"
+saida = "ydaqz\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 2"
+entrada = "nada muda\n0\n"
+saida = "nada muda\n"
+oculto = true

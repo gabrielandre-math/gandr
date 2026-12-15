@@ -1,0 +1,20 @@
+var a = leia.inteiro()
+var b = leia.inteiro()
+var c = leia.inteiro()
+var aux = 0
+se a > b {
+    aux = a
+    a = b
+    b = aux
+}
+se b > c {
+    aux = b
+    b = c
+    c = aux
+}
+se a > b {
+    aux = a
+    a = b
+    b = aux
+}
+escreva(a, b, c)

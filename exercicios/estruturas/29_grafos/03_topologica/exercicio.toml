@@ -1,0 +1,62 @@
+titulo = "Ordem das disciplinas"
+nivel = "estruturas"
+
+enunciado = '''
+# Ordem das disciplinas
+
+A primeira linha tem `n` disciplinas (0 a `n-1`) e `m` pré-requisitos; cada uma das `m` linhas seguintes tem `a b`, que quer dizer que `a` precisa ser cursada antes de `b`. Escreva uma ordem para cursar todas, separada por espaços, escolhendo sempre, entre as disciplinas liberadas, a de **menor número** (algoritmo de Kahn). Se houver um ciclo, escreva `impossível`. Escreva a estrutura à mão: o exercício não deixa importar módulos.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+4 3
+0 1
+1 2
+0 3
+```
+
+Saída:
+
+```
+0 1 2 3
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+modulos_permitidos = []
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "4 3\n0 1\n1 2\n0 3\n"
+saida = "0 1 2 3\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "3 3\n0 1\n1 2\n2 0\n"
+saida = "impossível\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "5 4\n3 0\n4 0\n0 1\n2 1\n"
+saida = "2 3 4 0 1\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 2"
+entrada = "3 0\n"
+saida = "0 1 2\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 3"
+entrada = "4 4\n1 0\n2 0\n3 1\n3 2\n"
+saida = "3 1 2 0\n"
+oculto = true

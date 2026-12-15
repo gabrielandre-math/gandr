@@ -1,0 +1,52 @@
+titulo = "Contar vogais"
+nivel = "algoritmos2"
+
+enunciado = '''
+# Contar vogais
+
+Leia um texto e escreva quantas vogais ele tem (a, e, i, o, u, maiúsculas ou minúsculas, com ou sem acento).
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+Programação
+```
+
+Saída:
+
+```
+5
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "Programação\n"
+saida = "5\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "xyz\n"
+saida = "0\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "AEIOU aeiou\n"
+saida = "10\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 2"
+entrada = "Árvore é útil\n"
+saida = "6\n"
+oculto = true

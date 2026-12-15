@@ -1,0 +1,12 @@
+// espera: saída diferente da esperada, na linha 1: esperava "não", veio "sim"
+var v = leia().dividir(" ").mapear(x => inteiro(x))
+var alvo = leia.inteiro()
+var vistos: conjunto<inteiro> = conjunto([])
+var achou = falso
+para cada x em v {
+    vistos.adicionar(x)
+    se vistos.contém(alvo - x) {
+        achou = verdadeiro
+    }
+}
+escreva(se achou { "sim" } senão { "não" })

@@ -1,0 +1,4 @@
+var peso = leia.real()
+var altura = leia.real()
+var imc = peso / (altura * altura)
+escreva("${imc:.1}")

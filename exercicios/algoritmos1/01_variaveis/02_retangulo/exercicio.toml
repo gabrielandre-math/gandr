@@ -1,0 +1,54 @@
+titulo = "Área e perímetro do retângulo"
+nivel = "algoritmos1"
+
+enunciado = '''
+# Área e perímetro do retângulo
+
+Leia a base e a altura de um retângulo (inteiros, um por linha) e escreva a área na primeira linha e o perímetro na segunda.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+3
+4
+```
+
+Saída:
+
+```
+12
+14
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "3\n4\n"
+saida = "12\n14\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "10\n1\n"
+saida = "10\n22\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "7\n7\n"
+saida = "49\n28\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 2"
+entrada = "0\n5\n"
+saida = "0\n10\n"
+oculto = true

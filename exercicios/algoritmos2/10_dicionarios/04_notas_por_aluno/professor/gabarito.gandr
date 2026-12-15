@@ -1,0 +1,15 @@
+var soma: dicionário<texto, real> = {}
+var qtd: dicionário<texto, inteiro> = {}
+var n = leia.inteiro()
+para i de 1 até n {
+    var partes = leia().dividir(" ")
+    var nome = partes[0]
+    soma[nome] = soma.obter(nome, 0.0) + real(partes[1])
+    qtd[nome] = qtd.obter(nome, 0) + 1
+}
+var nomes = soma.chaves()
+nomes.ordenar()
+para cada nome em nomes {
+    var media = soma[nome] / qtd[nome]
+    escreva("${nome}: ${media:.1}")
+}

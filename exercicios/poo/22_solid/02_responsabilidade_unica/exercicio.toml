@@ -1,0 +1,51 @@
+titulo = "Uma responsabilidade por classe"
+nivel = "poo"
+
+enunciado = '''
+# Uma responsabilidade por classe
+
+Separe as responsabilidades de um boletim em três classes: `Turma` guarda as notas (nome e nota de cada aluno), `Estatística` calcula a média e o maior valor de um vetor de reais, e `Relatório` monta as linhas de saída. O programa lê `n` linhas `nome nota` e escreve `média: M` e `melhor: NOME (NOTA)`, com uma casa, e depois os nomes dos alunos acima da média, em ordem de entrada. A saída é o que conta; a divisão em classes é avaliada pelo professor.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+3
+ana 7
+bia 9
+caio 5
+```
+
+Saída:
+
+```
+média: 7,0
+melhor: bia (9,0)
+bia
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "3\nana 7\nbia 9\ncaio 5\n"
+saida = "média: 7,0\nmelhor: bia (9,0)\nbia\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "1\nzé 10\n"
+saida = "média: 10,0\nmelhor: zé (10,0)\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "4\na 6\nb 8\nc 8\nd 2\n"
+saida = "média: 6,0\nmelhor: b (8,0)\nb\nc\n"
+oculto = true

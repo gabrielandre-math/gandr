@@ -1,0 +1,58 @@
+titulo = "Palíndromo"
+nivel = "algoritmos2"
+
+enunciado = '''
+# Palíndromo
+
+Leia uma frase e escreva `sim` se ela for um palíndromo, ignorando espaços e diferenças entre maiúsculas e minúsculas, ou `não` caso contrário.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+Ame a ema
+```
+
+Saída:
+
+```
+sim
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "Ame a ema\n"
+saida = "sim\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "banana\n"
+saida = "não\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "A\n"
+saida = "sim\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 2"
+entrada = "Socorram me subi no onibus em Marrocos\n"
+saida = "sim\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 3"
+entrada = "ab\n"
+saida = "não\n"
+oculto = true

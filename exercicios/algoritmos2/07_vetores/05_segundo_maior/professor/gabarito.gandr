@@ -1,0 +1,25 @@
+var v = leia().dividir(" ").mapear(x => inteiro(x))
+var maior = v[0]
+var segundo = v[0]
+para cada x em v {
+    se x > maior {
+        segundo = maior
+        maior = x
+    }
+}
+se segundo == maior {
+    var primeiro = verdadeiro
+    para cada x em v {
+        se x != maior e (primeiro ou x > segundo) {
+            segundo = x
+            primeiro = falso
+        }
+    }
+} senão {
+    para cada x em v {
+        se x != maior e x > segundo {
+            segundo = x
+        }
+    }
+}
+escreva(segundo)

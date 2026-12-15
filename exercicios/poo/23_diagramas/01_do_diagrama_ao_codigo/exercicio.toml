@@ -1,0 +1,74 @@
+titulo = "Do diagrama ao código"
+nivel = "poo"
+
+enunciado = '''
+# Do diagrama ao código
+
+Implemente as classes do diagrama abaixo. `Biblioteca` tem uma lista de `Livro` (composição); `emprestar(título)` devolve falso se o livro não existe ou já está emprestado; `disponíveis()` devolve os títulos não emprestados, em ordem de cadastro.
+
+```mermaid
+classDiagram
+    class Biblioteca {
+        -livros: Livro[]
+        +cadastrar(título: texto)
+        +emprestar(título: texto) lógico
+        +devolver(título: texto)
+        +disponíveis() texto[]
+    }
+    class Livro {
+        +título: texto
+        +emprestado: lógico
+    }
+    Biblioteca *-- Livro
+```
+
+O programa lê comandos até `fim`: `cadastrar TÍTULO`, `emprestar TÍTULO` (escreva `ok` ou `indisponível`), `devolver TÍTULO` e `listar` (escreva os disponíveis separados por vírgula e espaço, ou `nenhum`). Os títulos não têm espaços.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+cadastrar Iracema
+cadastrar Macunaíma
+emprestar Iracema
+emprestar Iracema
+listar
+devolver Iracema
+listar
+fim
+```
+
+Saída:
+
+```
+ok
+indisponível
+Macunaíma
+Iracema, Macunaíma
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "cadastrar Iracema\ncadastrar Macunaíma\nemprestar Iracema\nemprestar Iracema\nlistar\ndevolver Iracema\nlistar\nfim\n"
+saida = "ok\nindisponível\nMacunaíma\nIracema, Macunaíma\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "listar\nfim\n"
+saida = "nenhum\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "cadastrar A\nemprestar B\nemprestar A\nlistar\nfim\n"
+saida = "indisponível\nok\nnenhum\n"
+oculto = true

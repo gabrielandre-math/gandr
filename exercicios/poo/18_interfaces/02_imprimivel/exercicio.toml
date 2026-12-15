@@ -1,0 +1,49 @@
+titulo = "Relatório de imprimíveis"
+nivel = "poo"
+
+enunciado = '''
+# Relatório de imprimíveis
+
+Escreva a interface `Imprimível` com `linha(): texto` e duas classes que a implementam: `Livro` (título e autor; linha `Livro: TÍTULO, de AUTOR`) e `Revista` (título e número; linha `Revista: TÍTULO nº N`). A função `relatório(itens: Imprimível[])` escreve uma linha por item, numerada (`1. ...`). O programa lê `n` linhas separadas por `;` (`livro;título;autor` ou `revista;título;número`).
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+2
+livro;Dom Casmurro;Machado de Assis
+revista;Ciência Hoje;402
+```
+
+Saída:
+
+```
+1. Livro: Dom Casmurro, de Machado de Assis
+2. Revista: Ciência Hoje nº 402
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "2\nlivro;Dom Casmurro;Machado de Assis\nrevista;Ciência Hoje;402\n"
+saida = "1. Livro: Dom Casmurro, de Machado de Assis\n2. Revista: Ciência Hoje nº 402\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "1\nrevista;Piauí;1\n"
+saida = "1. Revista: Piauí nº 1\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "3\nlivro;A;B\nlivro;C;D\nrevista;E;5\n"
+saida = "1. Livro: A, de B\n2. Livro: C, de D\n3. Revista: E nº 5\n"
+oculto = true

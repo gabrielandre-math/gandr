@@ -1,0 +1,51 @@
+titulo = "Média por aluno"
+nivel = "algoritmos2"
+
+enunciado = '''
+# Média por aluno
+
+Leia `n` linhas no formato `nome nota` (um aluno pode aparecer várias vezes). Escreva, em ordem alfabética, `nome: média` com uma casa decimal.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+4
+bia 8
+ana 7
+bia 6
+ana 10
+```
+
+Saída:
+
+```
+ana: 8,5
+bia: 7,0
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "4\nbia 8\nana 7\nbia 6\nana 10\n"
+saida = "ana: 8,5\nbia: 7,0\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "1\nzé 5.5\n"
+saida = "zé: 5,5\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "3\ncaio 1\nbeto 2\nalice 3\n"
+saida = "alice: 3,0\nbeto: 2,0\ncaio: 1,0\n"
+oculto = true

@@ -1,0 +1,53 @@
+titulo = "Vetor invertido"
+nivel = "algoritmos2"
+
+enunciado = '''
+# Vetor invertido
+
+Leia uma linha de inteiros e escreva o vetor na ordem inversa, no formato de `escreva` para vetores (`[3, 2, 1]`), sem usar o método `inverter`. Os números vêm todos numa linha, separados por um espaço.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+1 2 3
+```
+
+Saída:
+
+```
+[3, 2, 1]
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+funcoes_proibidas = ["inverter", "invertido"]
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "1 2 3\n"
+saida = "[3, 2, 1]\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "5\n"
+saida = "[5]\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "10 -2 33 4\n"
+saida = "[4, 33, -2, 10]\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 2"
+entrada = "7 7 1\n"
+saida = "[1, 7, 7]\n"
+oculto = true

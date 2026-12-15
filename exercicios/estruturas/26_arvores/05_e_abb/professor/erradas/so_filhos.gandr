@@ -1,0 +1,58 @@
+// espera: saída diferente da esperada, na linha 1: esperava "não", veio "sim"
+classe Nó {
+    valor: inteiro
+    esquerda: Nó? = nulo
+    direita: Nó? = nulo
+
+    construtor(valor: inteiro) {
+        isto.valor = valor
+    }
+}
+
+classe Leitor {
+    privado símbolos: texto[]
+    privado pos: inteiro = 0
+
+    construtor(linha: texto) {
+        isto.símbolos = linha.dividir(" ")
+    }
+
+    árvore(): Nó? {
+        var s = isto.símbolos[isto.pos]
+        isto.pos += 1
+        se s == "." {
+            retorna nulo
+        }
+        var nó = novo Nó(inteiro(s))
+        nó.esquerda = isto.árvore()
+        nó.direita = isto.árvore()
+        retorna nó
+    }
+}
+
+função éBusca(n: Nó?, mínimo: inteiro, máximo: inteiro): lógico {
+    se var nó = n {
+        se nó.valor <= mínimo ou nó.valor >= máximo {
+            retorna falso
+        }
+        se var e1 = nó.esquerda {
+            se e1.valor >= nó.valor {
+                retorna falso
+            }
+        }
+        se var d1 = nó.direita {
+            se d1.valor <= nó.valor {
+                retorna falso
+            }
+        }
+        retorna éBusca(nó.esquerda, mínimo, máximo) e éBusca(nó.direita, mínimo, máximo)
+    }
+    retorna verdadeiro
+}
+
+var linha = leia()
+enquanto linha != "fim" {
+    var árvore = novo Leitor(linha).árvore()
+    escreva(se éBusca(árvore, -1000000000, 1000000000) { "sim" } senão { "não" })
+    linha = leia()
+}

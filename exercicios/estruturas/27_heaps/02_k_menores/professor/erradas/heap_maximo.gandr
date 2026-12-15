@@ -1,0 +1,11 @@
+// espera: saída diferente da esperada, na linha 1: esperava "1 2 4", veio "9 8 7"
+importar { Heap } de estruturas
+
+var k = leia.inteiro()
+var h = novo Heap<inteiro>("máximo")
+h.construir(leia().dividir(" ").mapear(x => inteiro(x)))
+var r: texto[] = []
+enquanto não h.vazio() e tamanho(r) < k {
+    r.adicionar(texto(h.removerTopo()))
+}
+escreva(r.juntar(" "))

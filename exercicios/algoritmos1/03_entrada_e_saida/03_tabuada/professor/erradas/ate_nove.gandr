@@ -1,0 +1,5 @@
+// espera: saída diferente da esperada, a saída acabou antes da linha 10 (esperava "7 x 10 = 70")
+var n = leia.inteiro()
+para i de 1 até 9 {
+    escreva("${n} x ${i} = ${n * i}")
+}

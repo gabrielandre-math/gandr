@@ -1,0 +1,23 @@
+// espera: saída diferente da esperada, na linha 1: esperava "19 22", veio "17 17"
+função lerMatriz(): inteiro[][] {
+    var n = leia.inteiro()
+    var m: inteiro[][] = []
+    para i de 1 até n {
+        m.adicionar(leia().dividir(" ").mapear(x => inteiro(x)))
+    }
+    retorna m
+}
+
+var a = lerMatriz()
+var b = lerMatriz()
+para i em 0..tamanho(a) {
+    var linha: texto[] = []
+    para j em 0..tamanho(b[0]) {
+        var s = 0
+        para k em 0..tamanho(b) {
+            s += a[i][k] * b[i][k]
+        }
+        linha.adicionar(texto(s))
+    }
+    escreva(linha.juntar(" "))
+}

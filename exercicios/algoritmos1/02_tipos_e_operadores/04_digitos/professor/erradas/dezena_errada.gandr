@@ -1,0 +1,6 @@
+// espera: saída diferente da esperada, na linha 1: esperava "6", veio "27"
+var n = leia.inteiro()
+var centena = n \ 100
+var dezena = n % 100
+var unidade = n % 10
+escreva(centena + dezena + unidade)

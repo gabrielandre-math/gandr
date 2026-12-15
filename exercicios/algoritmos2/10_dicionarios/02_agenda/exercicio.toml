@@ -1,0 +1,52 @@
+titulo = "Agenda telefônica"
+nivel = "algoritmos2"
+
+enunciado = '''
+# Agenda telefônica
+
+Leia `n` e depois `n` linhas `nome telefone`. Em seguida, leia `m` e `m` nomes para consultar; para cada um, escreva o telefone ou `não encontrado`.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+2
+ana 9999-1111
+bia 8888-2222
+2
+bia
+caio
+```
+
+Saída:
+
+```
+8888-2222
+não encontrado
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "2\nana 9999-1111\nbia 8888-2222\n2\nbia\ncaio\n"
+saida = "8888-2222\nnão encontrado\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "0\n1\nana\n"
+saida = "não encontrado\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "1\nzé 1234\n1\nzé\n"
+saida = "1234\n"
+oculto = true

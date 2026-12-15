@@ -1,0 +1,15 @@
+// espera: saída diferente da esperada, na linha 1: esperava "A -> B", veio "A -> C"
+var total = 0
+
+função hanói(n: inteiro, origem: texto, destino: texto, auxiliar: texto) {
+    se n == 0 {
+        retorna
+    }
+    hanói(n - 1, origem, destino, auxiliar)
+    escreva("${origem} -> ${destino}")
+    total += 1
+    hanói(n - 1, auxiliar, destino, origem)
+}
+
+hanói(leia.inteiro(), "A", "C", "B")
+escreva(total)
