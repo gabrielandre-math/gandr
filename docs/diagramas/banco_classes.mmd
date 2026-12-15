@@ -1,0 +1,51 @@
+classDiagram
+    class Dinheiro["Dinheiro"] {
+        <<registro>>
+        +centavos: inteiro
+        +reais(valor: real) Dinheiro$
+        +operador +(o: Dinheiro) Dinheiro
+        +operador -(o: Dinheiro) Dinheiro
+        +comparar(o: Dinheiro) inteiro
+        +paraTexto() texto
+    }
+    class SaldoInsuficiente["SaldoInsuficiente"] {
+        +construtor(pedido: Dinheiro, disponível: Dinheiro)
+    }
+    class Conta["Conta"] {
+        <<abstrata>>
+        -total: inteiro$
+        +número: inteiro
+        +titular: texto
+        -_saldo: Dinheiro
+        #extrato: texto[]
+        +construtor(titular: texto)
+        +quantidade() inteiro$
+        +obter saldo: Dinheiro
+        #mover(valor: Dinheiro, descrição: texto)
+        +depositar(valor: Dinheiro)
+        +sacar(valor: Dinheiro)
+        +limiteDeSaque() Dinheiro*
+        +fecharMês()*
+        +transferir(valor: Dinheiro, destino: Conta)
+        +imprimirExtrato()
+    }
+    class ContaCorrente["ContaCorrente"] {
+        -limite: Dinheiro
+        +construtor(titular: texto, limite: Dinheiro)
+        +limiteDeSaque() Dinheiro
+        +fecharMês()
+    }
+    class Poupanca["Poupança"] {
+        +limiteDeSaque() Dinheiro
+        +fecharMês()
+    }
+    class Comparavel_Dinheiro_["Comparável&lt;Dinheiro&gt;"] {
+        <<interface>>
+    }
+    class ErroDeValor["ErroDeValor"]
+    Comparavel_Dinheiro_ <|.. Dinheiro
+    ErroDeValor <|-- SaldoInsuficiente
+    Conta <|-- ContaCorrente
+    Conta <|-- Poupanca
+    Conta *-- "1" Dinheiro : _saldo
+    ContaCorrente *-- "1" Dinheiro : limite

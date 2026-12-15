@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="592" height="635" viewBox="0 0 592 635" font-family="Onest, sans-serif" font-size="13" fill="#161614">
+<defs>
+<marker id="triangulo" viewBox="0 0 14 14" refX="14" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L14,7 L0,14 Z" fill="#f4f2ee" stroke="#161614" stroke-width="1.2"/></marker>
+<marker id="losango-cheio" viewBox="0 0 18 10" refX="0" refY="5" markerWidth="18" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,5 L9,0 L18,5 L9,10 Z" fill="#161614" stroke="#161614" stroke-width="1"/></marker>
+<marker id="losango-vazio" viewBox="0 0 18 10" refX="0" refY="5" markerWidth="18" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,5 L9,0 L18,5 L9,10 Z" fill="#f4f2ee" stroke="#161614" stroke-width="1"/></marker>
+<marker id="seta-aberta" viewBox="0 0 12 12" refX="12" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L12,6 L0,12" fill="none" stroke="#161614" stroke-width="1.2"/></marker>
+<marker id="seta" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#161614"/></marker>
+</defs>
+<rect x="0" y="0" width="592" height="635" fill="#f4f2ee"/>
+<g transform="translate(42.0,24.0)">
+<g fill="none" stroke="#161614" stroke-width="1.2">
+<path d="M189.3,34.0 L189.3,78.0" marker-end="url(#seta)"/>
+<path d="M189.3,128.0 L189.3,172.0" marker-end="url(#seta)"/>
+<path d="M189.3,226.0 L189.3,248.0 L99.7,248.0 L99.7,270.0" marker-end="url(#seta)"/>
+<path d="M99.7,302.0 L99.7,324.0 L124.8,324.0 L124.8,346.0" marker-end="url(#seta)"/>
+<path d="M124.8,400.0 L124.8,422.0 L70.5,422.0 L70.5,455.0" marker-end="url(#seta)"/>
+<path d="M213.8,373.0 L361.4,373.0 L361.4,444.0" marker-end="url(#seta)"/>
+<path d="M361.4,498.0 L361.4,520.0 L314.3,520.0 L314.3,543.0" marker-end="url(#seta)"/>
+<path d="M444.8,471.0 L469.9,471.0 L469.9,543.0" marker-end="url(#seta)"/>
+<path d="M314.3,575.0 L314.3,587.0 L-18.0,587.0 L-18.0,199.0 L114.8,199.0" marker-end="url(#seta)"/>
+<path d="M469.9,575.0 L469.9,587.0 L-18.0,587.0 L-18.0,199.0 L114.8,199.0" marker-end="url(#seta)"/>
+<path d="M263.7,199.0 L278.9,199.0 L278.9,270.0" marker-end="url(#seta)"/>
+<path d="M70.5,487.0 L70.5,520.0 L101.2,520.0 L101.2,542.0" marker-end="url(#seta)"/>
+<path d="M278.9,302.0 L278.9,324.0 L253.8,324.0 L253.8,422.0 L162.6,422.0 L162.6,520.0 L101.2,520.0 L101.2,542.0" marker-end="url(#seta)"/>
+</g>
+<rect x="76.3" y="0.0" width="225.9" height="34.0" rx="17.0" fill="#1f9e66" stroke="#161614" stroke-width="1.2"/>
+<text x="189.3" y="21.0" text-anchor="middle" fill="#ffffff">Início: buscaBinaria(v, alvo)</text>
+<rect x="100.3" y="78.0" width="177.9" height="50.0" rx="2" fill="#ffffff" stroke="#161614" stroke-width="1.2"/>
+<text x="189.3" y="98.0" text-anchor="middle" fill="#161614">var inicio = 0</text>
+<text x="189.3" y="116.0" text-anchor="middle" fill="#161614">var fim = tamanho(v) - 1</text>
+<polygon points="189.3,172.0 263.7,199.0 189.3,226.0 114.8,199.0" fill="#ffffff" stroke="#1f9e66" stroke-width="1.6"/>
+<text x="189.3" y="203.0" text-anchor="middle" fill="#161614">inicio &lt;= fim?</text>
+<rect x="-0.0" y="270.0" width="199.4" height="32.0" rx="2" fill="#ffffff" stroke="#161614" stroke-width="1.2"/>
+<text x="99.7" y="290.0" text-anchor="middle" fill="#161614">var meio = (inicio + fim) \ 2</text>
+<polygon points="124.8,346.0 213.8,373.0 124.8,400.0 35.8,373.0" fill="#ffffff" stroke="#1f9e66" stroke-width="1.6"/>
+<text x="124.8" y="377.0" text-anchor="middle" fill="#161614">v[meio] == alvo?</text>
+<rect x="18.4" y="455.0" width="104.2" height="32.0" rx="2" fill="#ffffff" stroke="#161614" stroke-width="1.2"/>
+<text x="70.5" y="475.0" text-anchor="middle" fill="#161614">retorna meio</text>
+<polygon points="361.4,444.0 444.8,471.0 361.4,498.0 277.9,471.0" fill="#ffffff" stroke="#1f9e66" stroke-width="1.6"/>
+<text x="361.4" y="475.0" text-anchor="middle" fill="#161614">v[meio] &lt; alvo?</text>
+<rect x="250.4" y="543.0" width="127.6" height="32.0" rx="2" fill="#ffffff" stroke="#161614" stroke-width="1.2"/>
+<text x="314.3" y="563.0" text-anchor="middle" fill="#161614">inicio = meio + 1</text>
+<rect x="414.1" y="543.0" width="111.6" height="32.0" rx="2" fill="#ffffff" stroke="#161614" stroke-width="1.2"/>
+<text x="469.9" y="563.0" text-anchor="middle" fill="#161614">fim = meio - 1</text>
+<rect x="235.4" y="270.0" width="87.0" height="32.0" rx="2" fill="#ffffff" stroke="#161614" stroke-width="1.2"/>
+<text x="278.9" y="290.0" text-anchor="middle" fill="#161614">retorna -1</text>
+<rect x="61.2" y="542.0" width="80.0" height="34.0" rx="17.0" fill="#1f9e66" stroke="#161614" stroke-width="1.2"/>
+<text x="101.2" y="563.0" text-anchor="middle" fill="#ffffff">Fim</text>
+<text x="195.3" y="239.0" font-size="11" fill="#1f9e66" text-anchor="start">sim</text>
+<text x="130.8" y="413.0" font-size="11" fill="#1f9e66" text-anchor="start">sim</text>
+<text x="219.8" y="367.0" font-size="11" fill="#1f9e66" text-anchor="start">não</text>
+<text x="367.4" y="511.0" font-size="11" fill="#1f9e66" text-anchor="start">sim</text>
+<text x="450.8" y="465.0" font-size="11" fill="#1f9e66" text-anchor="start">não</text>
+<text x="269.7" y="193.0" font-size="11" fill="#1f9e66" text-anchor="start">não</text>
+</g>
+</svg>
