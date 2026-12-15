@@ -83,7 +83,12 @@ node web/testes/testar.mjs --url http://localhost:8000/   # baixa do site servid
 
 O teste em Node (versão 22 ou mais nova) carrega o `.wasm`, chama as funções
 exportadas, roda o trabalhador do editor numa simulação, confere realce e
-Markdown e passa todos os programas de `conformidade/` pelo WebAssembly.
+Markdown e passa todos os programas de `conformidade/` pelo WebAssembly. Também
+confere projetos (nomes, `.zip`, `.json`, guardar), o link de compartilhar (ida
+e volta, com e sem `CompressionStream`), os exemplos de cada nível (compilam e
+rodam no nível do grupo), a aba Testes, o terminal, a árvore de chamadas, o
+`leia` interativo nos dois modos (o de espera roda num `worker_threads` de
+verdade, com `Atomics`) e os campos das preferências.
 
 O CI monta o site e guarda `web/dist` como o artefato `editor-web` de cada
 execução. Nada é publicado automaticamente.

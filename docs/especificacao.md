@@ -595,7 +595,8 @@ Cobre tudo da Delégua (`teste`, `grupo`, `pular`, `apenas`, quatro ganchos, `ig
 
 Estado da implementação (fase 3):
 - `teste`, `grupo`, os quatro ganchos e `resumo` são importados de `testes`; `afirmar` está sempre disponível. `teste.pular`, `teste.apenas` e `teste.parametrizado` também existem com os nomes `pularTeste`, `apenasTeste` e `testeParametrizado`, para importar pelo nome.
-- `gandr testar [arquivos ou pastas]` acha os `*.teste.gandr`, roda cada teste com seu próprio limite de passos (`--passos`), aceita `--filtro`, `--formato texto|tap|junit|json`, `--saida`, `--cobertura` e `--lcov caminho`. Funções com `@teste` e `afirmar.saída` só rodam em `gandr testar`.
+- `gandr testar [arquivos ou pastas]` acha os `*.teste.gandr`, roda cada teste com seu próprio limite de passos (`--passos`), aceita `--filtro`, `--formato texto|tap|junit|json`, `--saida`, `--cobertura` e `--lcov caminho`. Funções com `@teste` e `afirmar.saída` só rodam em `gandr testar` e na aba Testes do editor web.
+- A aba Testes do editor web roda os `*.teste.gandr` do projeto aberto no navegador, com limite de passos por teste e filtro pelo nome; lá não há cobertura nem formatos de saída.
 - Ainda não existem o limite de tempo por teste nem o modo observação.
 
 ## 14. Dialetos e compatibilidade
