@@ -1,0 +1,6 @@
+importar formatos
+// JSON não representa ciclos: o erro diz o que aconteceu.
+var a: qualquer[] = [1, 2]
+escreva(formatos.json(a))
+a.adicionar(a)
+escreva(formatos.json(a))

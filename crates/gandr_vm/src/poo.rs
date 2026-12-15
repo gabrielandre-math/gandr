@@ -928,20 +928,36 @@ fn iniciar_erro(o: &Objeto, args: &[Valor]) {
     }
 }
 
+/// Há algum objeto dentro de `v`? Percorre com uma lista de pendentes e
+/// lembra as coleções já vistas, então ciclos e aninhamentos fundos não
+/// usam a pilha do Rust.
 fn contem_objeto(v: &Valor) -> bool {
-    match v {
-        Valor::Objeto(_) => true,
-        Valor::Vetor(x) => x.borrow().iter().any(contem_objeto),
-        Valor::Tupla(t) => t.iter().any(contem_objeto),
-        Valor::Dicionario(d) => d
-            .borrow()
-            .entradas
-            .iter()
-            .any(|(k, v)| contem_objeto(k) || contem_objeto(v)),
-        Valor::Conjunto(d) => d.borrow().entradas.iter().any(|(k, _)| contem_objeto(k)),
-        Valor::Celula(c) => contem_objeto(&c.borrow()),
-        _ => false,
+    let mut pendentes = vec![v.clone()];
+    let mut vistos = std::collections::HashSet::new();
+    while let Some(x) = pendentes.pop() {
+        if let Some(e) = x.endereco() {
+            if !vistos.insert(e) {
+                continue;
+            }
+        }
+        match &x {
+            Valor::Objeto(_) => return true,
+            Valor::Vetor(v) => pendentes.extend(v.borrow().iter().cloned()),
+            Valor::Tupla(t) => pendentes.extend(t.iter().cloned()),
+            Valor::Dicionario(d) => {
+                for (k, v) in &d.borrow().entradas {
+                    pendentes.push(k.clone());
+                    pendentes.push(v.clone());
+                }
+            }
+            Valor::Conjunto(d) => {
+                pendentes.extend(d.borrow().entradas.iter().map(|(k, _)| k.clone()))
+            }
+            Valor::Celula(c) => pendentes.push(c.borrow().clone()),
+            _ => {}
+        }
     }
+    false
 }
 
 fn classe_vazia(
