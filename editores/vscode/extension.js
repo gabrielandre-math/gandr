@@ -159,9 +159,14 @@ async function iniciarCliente() {
 
   let quedas = [];
   const opcoes = {
+    // Os dialetos (VisuAlg, Portugol Studio, Delégua) também recebem
+    // diagnósticos: o servidor traduz e aponta os erros no arquivo original.
     documentSelector: [
       { scheme: 'file', language: 'gandr' },
       { scheme: 'untitled', language: 'gandr' },
+      { scheme: 'file', language: 'visualg' },
+      { scheme: 'file', language: 'portugol' },
+      { scheme: 'file', language: 'delegua' },
     ],
     initializationOptions: opcoesDoServidor(),
     synchronize: { configurationSection: 'gandr' },
@@ -523,6 +528,8 @@ function configuracaoInicial() {
   };
 }
 
+const LINGUAGENS_DEPURAVEIS = ['gandr', 'visualg', 'portugol', 'delegua'];
+
 const provedorDepuracao = {
   provideDebugConfigurations() {
     return [configuracaoInicial()];
@@ -531,7 +538,14 @@ const provedorDepuracao = {
     // F5 sem launch.json: depura o arquivo aberto.
     if (!config.type && !config.request && !config.name) {
       const editor = vscode.window.activeTextEditor;
-      if (editor && editor.document.languageId === 'gandr') Object.assign(config, configuracaoInicial());
+      if (editor && LINGUAGENS_DEPURAVEIS.includes(editor.document.languageId)) {
+        Object.assign(config, configuracaoInicial());
+      }
+    }
+    // Sem "nivel" no launch.json, vale a configuração gandr.nivel.
+    if (config.nivel === undefined) {
+      const nivel = configuracao().get('nivel', '');
+      if (nivel) config.nivel = nivel;
     }
     if (!config.program) {
       vscode.window.showInformationMessage('Abra um arquivo .gandr (ou indique "program" no launch.json) para depurar.');

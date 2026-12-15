@@ -419,3 +419,20 @@ td.linha-sequencia {
 [hidden] {
   display: none !important;
 }
+
+/* Explicação do passo ("linha 4: a variável `i` passou de 2 para 3"). */
+#explicacao {
+  margin-top: 6px;
+  padding: 4px 8px;
+  border-left: 3px solid var(--gandr-verde);
+  background: var(--vscode-textBlockQuote-background, rgba(127, 127, 127, 0.08));
+  font-size: 0.95em;
+}
+
+#explicacao code {
+  font-family: var(--vscode-editor-font-family), monospace;
+}
+
+.valor.simples {
+  font-family: var(--vscode-editor-font-family), monospace;
+}
