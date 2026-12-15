@@ -160,6 +160,8 @@ palavras! {
         "@pura\nfunção dobro(x: inteiro): inteiro { retorna x * 2 }";
     "@complexidade" => "Decorador de função ou método: anota a complexidade (notação O entre aspas), que aparece na `ajuda` da função.",
         "@complexidade(\"O(n)\")\nfunção soma(v: inteiro[]): inteiro { retorna v.somar() }";
+    "@visualizar" ["visualizar"] => "Decorador de classe: diz como `desenhar`, `memória()`, o passo a passo e o painel Memória desenham os objetos da classe (pilha, fila, deque, lista, lista_dupla, árvore, heap, tabela_hash, grafo, união_busca, matriz ou nó). As opções nomeadas trocam os nomes dos campos.",
+        "@visualizar(como: \"lista\", inicio: \"primeiro\")\nclasse Lista {\n    primeiro: Nó? = nulo\n}";
     "@limiteTempo" ["limiteTempo"] => "Decorador de teste: no `gandr testar`, o teste falha se o corpo levar mais do que o limite (\"2s\", \"500ms\" ou um número de segundos).",
         "@teste\n@limiteTempo(\"1s\")\nfunção ordena() { afirmar.igual(ordenado([2, 1]), [1, 2]) }";
 }

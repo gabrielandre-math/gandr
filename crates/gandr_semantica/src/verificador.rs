@@ -24,6 +24,7 @@ mod padroes;
 mod poo;
 mod poo_expr;
 mod redefinicoes;
+mod visualizar;
 pub use padroes::{chave_padrao, padrao_de_caso, InfoPadrao};
 pub use poo::{
     ClasseCompilada, InfoCampo, InfoClasse, InfoExtensao, InfoGenerico, InfoMetodo, InfoVariante,
