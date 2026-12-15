@@ -1729,7 +1729,13 @@ impl<'c> Verificador<'c> {
             _ => (None, None),
         };
         let mut params = Vec::new();
+        let mut variadico = None;
         for (i, p) in f.params.iter().enumerate() {
+            if p.variadico {
+                params.push(self.param_variadico(p));
+                variadico = Some(i);
+                continue;
+            }
             if i == 0 && p.decl.nome == "isto" && p.tipo.is_none() {
                 if let Some(t) = &self.alvo_extensao {
                     params.push(ParamSig {
@@ -1788,7 +1794,38 @@ impl<'c> Verificador<'c> {
         Assinatura {
             params,
             retorno,
-            variadico: None,
+            variadico,
+        }
+    }
+
+    /// `...nome: T[]`: na assinatura o parâmetro tem o tipo de cada argumento
+    /// (`T`) e é opcional, porque pode não receber nenhum.
+    fn param_variadico(&mut self, p: &Param) -> ParamSig {
+        let elemento = match &p.tipo {
+            None => Tipo::Qualquer,
+            Some(t) => match self.tipo_de_ast(t) {
+                Tipo::Vetor(e) => *e,
+                t if t.eh_aberto() => Tipo::Qualquer,
+                t => {
+                    let d = Diagnostico::erro(
+                        "E2067",
+                        format!(
+                            "o parâmetro variádico `{}` precisa ser um vetor, mas é {t}",
+                            p.decl.nome
+                        ),
+                    )
+                    .em(p.decl.span, format!("declarado como {t}"))
+                    .explicando("os argumentos que sobram chegam juntos num vetor")
+                    .sugerindo(format!("escreva `...{}: {t}[]`", p.decl.nome));
+                    self.erro(d);
+                    Tipo::Erro
+                }
+            },
+        };
+        ParamSig {
+            nome: p.decl.nome.clone(),
+            tipo: elemento,
+            opcional: true,
         }
     }
 
@@ -1833,7 +1870,12 @@ impl<'c> Verificador<'c> {
         let rotulos = std::mem::take(&mut self.rotulos);
         self.abrir_escopo();
         for (p, ps) in f.params.iter().zip(&sig.params) {
-            self.declarar(&p.decl, ps.tipo.clone(), false, false, true, None);
+            let t = if p.variadico {
+                Tipo::Vetor(Box::new(ps.tipo.clone()))
+            } else {
+                ps.tipo.clone()
+            };
+            self.declarar(&p.decl, t, false, false, true, None);
         }
         match &f.corpo {
             CorpoFuncao::Bloco(b) => {
@@ -3402,6 +3444,7 @@ impl<'c> Verificador<'c> {
             self.erro(d);
         }
         if sig.variadico == Some(0)
+            && !sig.params[0].opcional
             && extras.is_empty()
             && por_param[0].is_none()
             && nome_funcao != "escreva"

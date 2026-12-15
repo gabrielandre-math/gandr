@@ -390,6 +390,11 @@ impl Vm {
 
     fn entrar(&mut self, c: Rc<Closure>, nargs: usize) -> Resultado<()> {
         let p = &c.proto;
+        let nargs = if p.variadico {
+            self.juntar_variadicos(p, nargs)?
+        } else {
+            nargs
+        };
         if nargs > p.aridade as usize {
             return Err(ErroExec::new_tipo(format!(
                 "`{}` recebe {} argumento{}, mas recebeu {nargs}",
@@ -431,6 +436,27 @@ impl Vm {
             self.observador = Some(obs);
         }
         Ok(())
+    }
+
+    /// Junta num vetor os argumentos a partir do parâmetro variádico (o último)
+    /// e devolve a nova quantidade de argumentos na pilha.
+    fn juntar_variadicos(&mut self, p: &Proto, nargs: usize) -> Resultado<usize> {
+        let fixos = p.aridade as usize - 1;
+        if nargs < p.obrigatorios as usize {
+            return Ok(nargs); // o erro de argumentos a menos sai em `entrar`
+        }
+        let base = self.pilha.len() - nargs;
+        let resto = if nargs > fixos {
+            self.pilha.split_off(base + fixos)
+        } else {
+            for _ in nargs..fixos {
+                self.pilha.push(Valor::Ausente);
+            }
+            Vec::new()
+        };
+        self.contadores.alocacoes += 1;
+        self.pilha.push(Valor::vetor(resto));
+        Ok(p.aridade as usize)
     }
 
     fn pilha_de_chamadas(&self) -> Vec<(String, Span)> {

@@ -1226,16 +1226,19 @@ impl<'a> Parser<'a> {
         self.ignora_nl += 1;
         let mut params: Vec<Param> = Vec::new();
         while !self.eh(&Tk::FechaParen) {
-            if self.eh(&Tk::Reticencias) {
-                let s = self.avancar().span;
-                self.diags.push(
-                    Diagnostico::erro(
-                        "E1008",
-                        "parâmetros variádicos ainda não estão implementados",
-                    )
-                    .em(s, "chega na fase 2"),
-                );
-                return Err(());
+            let reticencias = if self.eh(&Tk::Reticencias) {
+                Some(self.avancar().span)
+            } else {
+                None
+            };
+            if let Some(anterior) = params.iter().find(|p| p.variadico) {
+                let d = Diagnostico::erro("E1021", "nenhum parâmetro pode vir depois do variádico")
+                    .em(self.olhar_span(), "parâmetro depois do variádico")
+                    .com_nota(format!(
+                        "`...{}` recebe todos os argumentos que sobram, por isso fica por último",
+                        anterior.decl.nome
+                    ));
+                self.diags.push(d);
             }
             let (nome, span) = self.esperar_nome("o nome do parâmetro")?;
             let tipo = if self.veio(&Tk::DoisPontos) {
@@ -1253,7 +1256,10 @@ impl<'a> Parser<'a> {
                     Diagnostico::erro("E1009", format!("parâmetro `{nome}` repetido"))
                         .em(span, "nome repetido"),
                 );
-            } else if padrao.is_none() && params.iter().any(|p| p.padrao.is_some()) {
+            } else if padrao.is_none()
+                && reticencias.is_none()
+                && params.iter().any(|p| p.padrao.is_some())
+            {
                 self.diags.push(
                     Diagnostico::erro(
                         "E1009",
@@ -1265,11 +1271,20 @@ impl<'a> Parser<'a> {
                     ),
                 );
             }
+            if let (Some(r), Some(pd)) = (reticencias, &padrao) {
+                self.diags.push(
+                    Diagnostico::erro("E1021", "parâmetro variádico não tem valor padrão")
+                        .em(pd.span, "valor padrão num parâmetro variádico")
+                        .com_nota("sem argumentos a mais, o variádico já recebe um vetor vazio")
+                        .tambem(r, "variádico"),
+                );
+            }
             let id = self.novo_id();
             params.push(Param {
                 decl: Decl { id, nome, span },
                 tipo,
                 padrao,
+                variadico: reticencias.is_some(),
             });
             if !self.veio(&Tk::Virgula) {
                 break;
@@ -1372,6 +1387,7 @@ impl<'a> Parser<'a> {
             },
             tipo: None,
             padrao: None,
+            variadico: false,
         };
         let p1 = param(self);
         let bloco = self.lambda(vec![p1], CorpoFuncao::Bloco(corpo), span_bloco);
@@ -1455,6 +1471,7 @@ impl<'a> Parser<'a> {
                 },
                 tipo: None,
                 padrao: None,
+                variadico: false,
             }]
         } else {
             self.parametros()?

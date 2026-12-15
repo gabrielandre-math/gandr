@@ -391,7 +391,7 @@ impl Disposicao<'_> {
         {
             return false;
         }
-        if matches!(ta, Cerquilha | Arroba) {
+        if matches!(ta, Cerquilha | Arroba | Reticencias) {
             return false;
         }
         if m.operador_decl[a] && (m.operador_decl[b] || matches!(tb, AbreParen)) {

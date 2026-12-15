@@ -855,7 +855,12 @@ impl<'a> Compilador<'a> {
             .unwrap_or("anônima");
         let mut est = EstadoFuncao::novo(nome);
         est.proto.aridade = f.params.len() as u16;
-        est.proto.obrigatorios = f.params.iter().take_while(|p| p.padrao.is_none()).count() as u16;
+        est.proto.obrigatorios = f
+            .params
+            .iter()
+            .take_while(|p| p.padrao.is_none() && !p.variadico)
+            .count() as u16;
+        est.proto.variadico = f.params.last().is_some_and(|p| p.variadico);
         self.funcs.push(est);
         for p in &f.params {
             let s = self.slot_de(&p.decl);

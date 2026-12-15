@@ -840,6 +840,7 @@ impl<'a> Parser<'a> {
                     },
                     tipo: None,
                     padrao: None,
+                    variadico: false,
                 },
             );
         }
