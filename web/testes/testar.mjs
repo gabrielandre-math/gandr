@@ -1,0 +1,367 @@
+// Testes do editor web no Node 22 (sem navegador).
+//
+//   node web/testes/testar.mjs                       lê web/dist/
+//   node web/testes/testar.mjs --url http://localhost:8000/
+//                                                    baixa o site servido
+//
+// Carrega o gandr.wasm, chama as exportações pela mesma ponte da página
+// (nucleo.js) e confere saída, rastro, diagnósticos, formatação, diagramas,
+// tradução, explicações, funções proibidas e o exercício de exemplo. Roda o
+// Web Worker (trabalhador.js) num contexto simulado e passa a suíte de
+// conformidade inteira pelo .wasm, comparando com as saídas esperadas.
+
+import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
+
+const aqui = dirname(fileURLToPath(import.meta.url));
+const web = join(aqui, '..');
+const raiz = join(web, '..');
+const require = createRequire(import.meta.url);
+
+const iUrl = process.argv.indexOf('--url');
+const base = iUrl > 0 ? process.argv[iUrl + 1] : null;
+
+async function arquivoDoSite(nome) {
+  if (base) {
+    const r = await fetch(new URL(nome, base));
+    if (!r.ok) throw new Error(`${nome}: HTTP ${r.status}`);
+    return { bytes: new Uint8Array(await r.arrayBuffer()), tipo: r.headers.get('content-type') || '' };
+  }
+  return { bytes: readFileSync(join(web, 'dist', nome)), tipo: '' };
+}
+
+let falhas = 0;
+let total = 0;
+function confere(cond, mensagem, detalhe) {
+  total++;
+  if (!cond) {
+    falhas++;
+    console.log(`FALHOU: ${mensagem}`);
+    if (detalhe !== undefined) console.log(typeof detalhe === 'string' ? detalhe : JSON.stringify(detalhe, null, 1).slice(0, 1500));
+  }
+}
+const igual = (a, b, mensagem) => confere(a === b, `${mensagem}\n  esperado: ${JSON.stringify(b)}\n  obtido:   ${JSON.stringify(a)}`);
+
+// ----- carregar ------------------------------------------------------------------------
+
+const wasm = await arquivoDoSite('gandr.wasm');
+if (base) confere(/application\/wasm/.test(wasm.tipo), `o servidor manda gandr.wasm como application/wasm (veio ${wasm.tipo})`);
+for (const f of ['index.html', 'estilo.css', 'app.js', 'memoria.js', 'markdown.js', 'realce.js', 'nucleo.js', 'trabalhador.js',
+  'fontes/Onest-wght.ttf', 'fontes/OFL.txt', 'imagens/marca.png', 'exemplos/soma.json', 'exemplos/ola.gandr']) {
+  try {
+    const a = await arquivoDoSite(f);
+    confere(a.bytes.length > 0, `${f} existe e não está vazio`);
+  } catch (e) {
+    confere(false, `${f}: ${e.message}`);
+  }
+}
+
+const modulo = await WebAssembly.compile(wasm.bytes);
+const nomesExportados = WebAssembly.Module.exports(modulo).map((e) => e.name);
+for (const n of ['memory', 'alocar', 'liberar', 'verificar', 'executar', 'rastrear', 'formatar', 'diagrama_classes',
+  'fluxograma', 'funcoes', 'traduzir', 'explicar', 'usos_proibidos', 'versao', 'definir_relogio', 'definir_semente']) {
+  confere(nomesExportados.includes(n), `o .wasm exporta ${n}`);
+}
+igual(WebAssembly.Module.imports(modulo).length, 0, 'o .wasm não importa nada do JavaScript');
+
+const { criarGandr } = require(join(web, 'nucleo.js'));
+const g = criarGandr(modulo);
+confere(/^\d+\.\d+\.\d+/.test(g.versao()), `versão: ${g.versao()}`);
+
+// ----- verificar -------------------------------------------------------------------------
+
+{
+  const ds = g.verificar('var total = 3\nescreva("Total: " + total)\n');
+  igual(ds.length, 1, 'verificar acha um erro');
+  igual(ds[0].codigo, 'E2001', 'código do erro');
+  igual(ds[0].linha, 2, 'linha do erro');
+  igual(ds[0].coluna, 9, 'coluna do erro');
+  igual(ds[0].fim.linha, 2, 'linha do fim do erro');
+  confere(ds[0].fim.coluna > 9, 'o fim do erro vem depois do começo');
+  igual(ds[0].severidade, 'erro', 'severidade');
+  confere(ds[0].mensagem && ds[0].sugestao, 'mensagem e sugestão', ds[0]);
+  confere('explicacao' in ds[0], 'campo explicacao presente');
+  igual(g.verificar('escreva(1)\n').length, 0, 'código certo não tem diagnósticos');
+  // coluna em UTF-16: o emoji conta 2
+  const e = g.verificar('var s = "😀" + 1\n').filter((d) => d.severidade === 'erro');
+  confere(e.length === 1 && e[0].coluna === 9 && e[0].fim.coluna === 13, 'colunas contam unidades UTF-16', e);
+  const n = g.verificar('var total = 0\npara i de 1 até 5 {\n    totl += i\n}\n');
+  confere(n.some((d) => d.codigo.startsWith('E2') && d.linha === 3 && d.coluna === 5), 'nome não definido na linha 3 coluna 5', n);
+}
+
+// ----- executar --------------------------------------------------------------------------
+
+{
+  const r = g.executar('escreva("Olá, mundo!")\n', '');
+  igual(r.saida, 'Olá, mundo!\n', 'saída do olá');
+  igual(r.erro, null, 'olá sem erro');
+  igual(r.compilou, true, 'olá compilou');
+
+  const soma = g.executar('var a = inteiro(leia())\nvar b = inteiro(leia())\nescreva(a + b)\n', '2\n3\n');
+  igual(soma.saida, '5\n', 'leia lê a entrada linha a linha');
+
+  const div = g.executar('var a = 10\nvar b = 0\nescreva("antes")\nescreva(a / b)\n', '');
+  igual(div.saida, 'antes\n', 'saída antes do erro');
+  igual(div.erro && div.erro.codigo, 'E3002', 'divisão por zero');
+  igual(div.erro && div.erro.linha, 4, 'linha do erro de execução');
+  confere(div.diagnosticos.some((d) => d.codigo === 'E3002' && d.linha === 4 && d.sugestao), 'diagnóstico do erro de execução com sugestão', div.diagnosticos);
+
+  const pilha = g.executar('função f(n: inteiro): inteiro {\n    retorna 10 \\ n\n}\nfunção g(n: inteiro): inteiro {\n    retorna f(n)\n}\nescreva(g(0))\n', '');
+  const dp = pilha.diagnosticos.find((d) => d.codigo === pilha.erro?.codigo);
+  confere(dp && dp.pilha.length >= 2 && dp.pilha.every((q) => q.linha > 0), 'erro dentro de função traz a pilha com linhas', pilha);
+
+  const laco = g.executar('var i = 0\nenquanto verdadeiro { i += 1 }\n', '', 100000);
+  igual(laco.erro && laco.erro.codigo, 'E3021', 'limite de instruções');
+
+  const comp = g.executar('escreva(naoExiste)\n', '');
+  igual(comp.compilou, false, 'erro de compilação não executa');
+  confere(comp.diagnosticos.length > 0 && comp.diagnosticos[0].linha === 1, 'diagnóstico de compilação', comp);
+
+  // a semente vem do JavaScript: a mesma semente dá o mesmo sorteio
+  const sorteio = 'importar aleatório\nescreva(aleatório.inteiro(1, 1000000))\nescreva(aleatório.inteiro(1, 1000000))\n';
+  const s1 = g.executar(sorteio, '', 0, 42);
+  const s2 = g.executar(sorteio, '', 0, 42);
+  const s3 = g.executar(sorteio, '', 0, 43);
+  confere(s1.erro === null && s1.saida === s2.saida, 'mesma semente, mesmo sorteio', [s1, s2]);
+  confere(s1.saida !== s3.saida, 'semente diferente, outro sorteio', [s1.saida, s3.saida]);
+
+  // o relógio vem do JavaScript e tempo.dormir só adianta o relógio
+  const tempo = g.executar('importar tempo\nvar a = tempo.milissegundos()\ntempo.dormir(1500)\nescreva(tempo.milissegundos() - a)\nescreva(tempo.agora() > 1000000000)\nescreva(tamanho(tempo.data()))\n', '');
+  confere(tempo.erro === null && tempo.saida === '1500\nverdadeiro\n10\n', 'tempo no navegador (relógio informado pela página)', tempo);
+
+  const arq = g.executar('#nível poo\nimportar arquivos\ntente {\n    escreva(arquivos.ler("x.txt"))\n} pegue (erro: ErroDeArquivo) {\n    escreva("sem arquivos")\n}\n', '');
+  igual(arq.saida, 'sem arquivos\n', 'arquivos não existem no navegador, mas o erro é tratável');
+
+  // recursão funda (a máquina não usa a pilha do Rust nas chamadas)
+  const fundo = g.executar('função f(n: inteiro): inteiro {\n    se n == 0 { retorna 0 }\n    retorna 1 + f(n - 1)\n}\nescreva(f(5000))\n', '');
+  igual(fundo.saida, '5000\n', 'recursão com 5000 chamadas');
+  const infinita = g.executar('função f(n: inteiro): inteiro {\n    retorna f(n + 1)\n}\nescreva(f(0))\n', '');
+  igual(infinita.erro && infinita.erro.codigo, 'E3020', 'recursão infinita dá estouro de pilha');
+}
+
+// ----- rastrear --------------------------------------------------------------------------
+
+{
+  const codigo = 'var v = [3, 1, 2]\nvar soma = 0\npara cada x em v {\n    soma += x\n}\nescreva(soma)\n';
+  const r = g.rastrear(codigo, '', 0);
+  igual(r.compilou, true, 'rastro compilou');
+  igual(r.saida, '6\n', 'saída do rastro');
+  igual(r.erro, null, 'rastro sem erro');
+  confere(r.passos.length > 5, `rastro com vários passos (${r.passos.length})`);
+  igual(r.passos[0].linha, 1, 'o primeiro passo está na linha 1');
+  confere(/começa/.test(r.passos[0].explicacao), 'explicação do primeiro passo', r.passos[0].explicacao);
+  const p = r.passos.find((x) => x.globais.some((v) => v.nome === 'v' && v.valor.ref !== undefined));
+  confere(p && p.montao[String(p.globais.find((v) => v.nome === 'v').valor.ref)].tipo === 'vetor', 'v aponta para um vetor no montão', p);
+  confere(r.passos.some((x) => /`soma` passou de/.test(x.explicacao)), 'explicação fala da soma mudando');
+  for (const k of ['linha', 'coluna', 'arquivo', 'explicacao', 'saida', 'quadros', 'globais', 'montao']) {
+    confere(k in r.passos[0], `passo tem o campo ${k}`);
+  }
+  for (const k of ['arquivo', 'saida', 'erro', 'truncado', 'contadores', 'passos', 'diagnosticos']) confere(k in r, `rastro tem o campo ${k}`);
+  igual(r.passos[0].quadros[0].funcao, 'programa principal', 'nome do quadro principal');
+
+  const f = g.rastrear('função dobro(x: inteiro): inteiro {\n    var y = x * 2\n    retorna y\n}\nescreva(dobro(4))\n', '', 0);
+  const dentro = f.passos.find((x) => x.quadros.length === 2);
+  confere(dentro && dentro.quadros[1].funcao === 'dobro' && dentro.quadros[1].variaveis.some((v) => v.nome === 'x' && v.valor.texto === '4'),
+    'quadro da função com o parâmetro', dentro);
+  confere(f.passos.some((x) => /chamou `dobro` com x = 4/.test(x.explicacao)), 'explicação da chamada');
+
+  const obj = g.rastrear('classe Conta {\n    saldo: real = 0\n}\nvar c = novo Conta()\nc.saldo = 10\nescreva(c.saldo)\n', '', 0);
+  confere(obj.passos.some((x) => Object.values(x.montao).some((c) => c.classe === 'Conta' && c.campos.saldo)), 'objeto com campos no montão', obj.passos.at(-1));
+
+  const dic = g.rastrear('var d = {"a": 1}\nd["b"] = 2\nescreva(d)\n', '', 0);
+  confere(dic.passos.some((x) => Object.values(x.montao).some((c) => c.tipo === 'dicionário' && c.entradas.length === 2)), 'dicionário com entradas');
+
+  const curto = g.rastrear('var i = 0\nenquanto i < 1000 { i += 1 }\n', '', 50);
+  igual(curto.passos.length, 50, 'máximo de passos respeitado');
+  igual(curto.truncado, true, 'rastro truncado');
+
+  const erro = g.rastrear('var v = [1]\nescreva(v[3])\n', '', 0);
+  igual(erro.erro && erro.erro.codigo, 'E3007', 'erro de execução no rastro');
+  igual(erro.erro && erro.erro.linha, 2, 'linha do erro no rastro');
+
+  const quebrado = g.rastrear('var x = \n', '', 0);
+  igual(quebrado.compilou, false, 'rastro de código com erro');
+  igual(quebrado.passos.length, 0, 'sem passos quando não compila');
+
+  const entrada = g.rastrear('var nome = leia()\nescreva("Oi, ${nome}")\n', 'Ana\n', 0);
+  igual(entrada.saida, 'Oi, Ana\n', 'rastro lê a entrada');
+}
+
+// ----- formatar, diagramas, funções, tradução, explicar -----------------------------------
+
+{
+  igual(g.formatar('se verdadeiro {\nescreva(1)\n}\n').codigo, 'se verdadeiro {\n    escreva(1)\n}\n', 'formatar');
+  const f = g.formatar('se {\n');
+  confere(f.codigo === null && f.diagnosticos.length > 0, 'formatar com erro de sintaxe', f);
+
+  const classes = g.diagramaClasses('classe Animal {\n    nome: texto = ""\n    falar() { escreva(isto.nome) }\n}\nclasse Cão herda Animal {\n}\n');
+  confere(classes.svg && classes.svg.startsWith('<svg') && classes.svg.includes('Animal') && classes.svg.includes('Cão'), 'diagrama de classes em SVG', classes);
+  const fluxo = g.fluxograma('função f(n: inteiro): inteiro {\n    se n < 2 { retorna 1 }\n    retorna n * f(n - 1)\n}\nescreva(f(3))\n', 'f');
+  confere(fluxo.svg && fluxo.svg.startsWith('<svg'), 'fluxograma de função', fluxo);
+  confere(g.fluxograma('escreva(1)\n', '').svg, 'fluxograma do programa principal');
+  const semFuncao = g.fluxograma('escreva(1)\n', 'naoTem');
+  confere(semFuncao.svg === null && semFuncao.erro, 'fluxograma de função inexistente', semFuncao);
+  confere(JSON.stringify(g.funcoes('função a() {}\nclasse C {\n    m() {}\n}\n')) === '["a","C.m"]', 'lista de funções');
+
+  const alg = 'algoritmo "soma"\nvar\n   a, b: inteiro\ninicio\n   a <- 2\n   b <- 3\n   escreval(a + b)\nfimalgoritmo\n';
+  const t = g.traduzir('visualg', alg);
+  igual(t.dialeto, 'VisuAlg', 'dialeto traduzido');
+  confere(t.codigo && g.executar(t.codigo, '').saida === '5\n', 'VisuAlg traduzido roda', t);
+  const por = g.traduzir('portugol', 'programa {\n  funcao inicio() {\n    escreva("oi")\n  }\n}\n');
+  confere(por.codigo && g.executar(por.codigo, '').saida.includes('oi'), 'Portugol Studio traduzido roda', por);
+  confere(g.traduzir('cobol', 'x').codigo === null, 'dialeto desconhecido');
+
+  const ex = g.explicar('e3002');
+  confere(ex.codigo === 'E3002' && ex.titulo && ex.explicacao, 'explicar E3002', ex);
+  igual(g.explicar('X0000').explicacao, null, 'código inexistente');
+
+  const usos = g.usosProibidos('var v = [3, 1]\nordenar(v)\nv.ordenar()\nescreva("ordenar(v)")\n// ordenar(v)\n', ['ordenar']);
+  igual(JSON.stringify(usos.map((u) => [u.linha, u.coluna])), '[[2,1],[3,3]]', 'funções proibidas (fora de textos e comentários)');
+}
+
+// ----- trabalhador.js num contexto simulado -----------------------------------------------
+
+async function trabalhadorSimulado() {
+  const mensagens = [];
+  const contexto = {
+    console,
+    TextEncoder,
+    TextDecoder,
+    WebAssembly,
+    Date,
+    Math,
+    JSON,
+    Promise,
+    fetch: () => Promise.reject(new Error('sem rede no teste')),
+    postMessage: (m) => mensagens.push(m),
+  };
+  contexto.self = contexto;
+  contexto.importScripts = (arquivo) => {
+    vm.runInContext(readFileSync(join(web, arquivo), 'utf8'), contexto, { filename: arquivo });
+  };
+  vm.createContext(contexto);
+  vm.runInContext(readFileSync(join(web, 'trabalhador.js'), 'utf8'), contexto, { filename: 'trabalhador.js' });
+  const esperar = async (cond) => {
+    for (let i = 0; i < 200 && !cond(); i++) await new Promise((r) => setTimeout(r, 5));
+  };
+  const enviar = async (m) => {
+    const antes = mensagens.length;
+    contexto.onmessage({ data: m });
+    await esperar(() => mensagens.length > antes);
+    return mensagens[mensagens.length - 1];
+  };
+  contexto.onmessage({ data: { tipo: 'iniciar', modulo } });
+  await esperar(() => mensagens.length > 0);
+  return { mensagens, enviar };
+}
+
+const exercicio = JSON.parse(readFileSync(join(web, 'exemplos', 'soma.json'), 'utf8'));
+{
+  const w = await trabalhadorSimulado();
+  igual(w.mensagens[0] && w.mensagens[0].tipo, 'pronto', 'o trabalhador avisa que carregou');
+  const r = await w.enviar({ id: 1, op: 'executar', args: ['escreva(2 + 2)\n', '', 0] });
+  confere(r.id === 1 && r.ok && r.resultado.saida === '4\n', 'o trabalhador executa', r);
+
+  // exercício de exemplo
+  igual(exercicio.formato, 'gandr-exercicio-1', 'formato do exercício de exemplo');
+  const certo = '#nível algoritmos1\nvar a = inteiro(leia())\nvar b = inteiro(leia())\nescreva(a + b)\n';
+  const t1 = await w.enviar({ id: 2, op: 'testar', args: [certo, exercicio.testes, exercicio.limite_passos] });
+  confere(t1.ok && t1.resultado.length === 3 && t1.resultado.every((x) => x.passou), 'solução certa passa nos testes públicos', t1);
+  const errado = '#nível algoritmos1\nvar a = inteiro(leia())\nvar b = inteiro(leia())\nescreva("Soma: ${a + b}")\n';
+  const t2 = await w.enviar({ id: 3, op: 'testar', args: [errado, exercicio.testes, exercicio.limite_passos] });
+  confere(t2.ok && t2.resultado.every((x) => !x.passou && x.obtido.startsWith('Soma: ')), 'saída diferente não passa', t2);
+  const lento = 'var i = 0\nenquanto verdadeiro { i += 1 }\n';
+  const t3 = await w.enviar({ id: 4, op: 'testar', args: [lento, exercicio.testes.slice(0, 1), exercicio.limite_passos] });
+  confere(t3.ok && !t3.resultado[0].passou && t3.resultado[0].erro.codigo === 'E3021', 'laço infinito para no limite do exercício', t3);
+  const inicial = g.verificar(exercicio.arquivo_inicial);
+  confere(!inicial.some((d) => d.severidade === 'erro'), 'o arquivo inicial do exercício compila', inicial);
+  const proibida = g.usosProibidos('var v = [1, 2]\nescreva(v.somar())\n', exercicio.funcoes_proibidas);
+  igual(proibida.length, 1, 'uso da função proibida do exercício');
+  const op = await w.enviar({ id: 5, op: 'naoExiste', args: [] });
+  confere(op.ok === false && /desconhecida/.test(op.erro), 'operação desconhecida dá erro', op);
+}
+
+// ----- realce e markdown --------------------------------------------------------------------
+
+{
+  const { realcar } = require(join(web, 'realce.js'));
+  const codigo = 'função f() { // <b>\n    escreva("a ${x + 1} b")\n}\n/* bloco /* aninhado */ fim */\nvar n = 3.5\n';
+  const h = realcar(codigo);
+  const semTags = h.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+  igual(semTags, codigo, 'o realce preserva cada caractere');
+  confere(!h.includes('<b>'), 'o realce escapa HTML do código');
+  confere(h.includes('<span class="t-pal">função</span>') && h.includes('<span class="t-int">${</span>') && h.includes('<span class="t-num">3.5</span>'),
+    'o realce marca palavras, interpolação e números', h);
+  confere(h.includes('<span class="t-com">/* bloco /* aninhado */ fim */</span>'), 'comentário de bloco aninhado', h);
+
+  const { renderizarMarkdown } = require(join(web, 'markdown.js'));
+  const m = renderizarMarkdown('# Título\n\nTexto com **negrito**, *itálico* e `código`.\n\n- um\n- dois\n\n1. a\n2. b\n\n```\nvar x = 1 < 2\n```\n\n<script>alert(1)</script>\n');
+  confere(m.includes('<h2>Título</h2>'), 'markdown: título', m);
+  confere(m.includes('<strong>negrito</strong>') && m.includes('<em>itálico</em>') && m.includes('<code>código</code>'), 'markdown: ênfase e código', m);
+  confere(m.includes('<ul><li>um</li><li>dois</li></ul>') && m.includes('<ol><li>a</li><li>b</li></ol>'), 'markdown: listas', m);
+  confere(m.includes('<pre><code>var x = 1 &lt; 2</code></pre>'), 'markdown: bloco de código', m);
+  confere(!m.includes('<script>') && m.includes('&lt;script&gt;'), 'markdown: HTML do texto é escapado', m);
+  const e = renderizarMarkdown(exercicio.enunciado);
+  confere(e.includes('<h2>O que fazer</h2>') && e.includes('<li>'), 'markdown do exercício de exemplo', e);
+  confere(!renderizarMarkdown('soma_total e nome_completo').includes('<em>'), 'markdown: sublinhado dentro de nome não vira itálico');
+}
+
+// ----- conformidade pelo .wasm ------------------------------------------------------------------
+
+function programas(dir, lista) {
+  for (const nome of readdirSync(dir).sort()) {
+    const p = join(dir, nome);
+    if (statSync(p).isDirectory()) {
+      if (!nome.startsWith('_')) programas(p, lista);
+    } else if (nome.endsWith('.gandr')) lista.push(p);
+  }
+  return lista;
+}
+
+const ler = (p) => (existsSync(p) ? readFileSync(p, 'utf8').replace(/\r\n/g, '\n') : null);
+// Diferenças esperadas no navegador: arquivos de outros módulos (o editor só
+// conhece um arquivo), disco, sistema operacional e relógio de verdade.
+const PULAR_NO_NAVEGADOR = /importar[^\n]*de\s+"|arquivos\.|sistema\.plataforma|sistema\.ambiente|tempo_medicao/;
+{
+  const lista = programas(join(raiz, 'conformidade'), []);
+  let iguais = 0;
+  let pulados = 0;
+  const diferentes = [];
+  const inicio = Date.now();
+  for (const p of lista) {
+    const texto = ler(p);
+    const rel = relative(join(raiz, 'conformidade'), p);
+    if (PULAR_NO_NAVEGADOR.test(texto) || PULAR_NO_NAVEGADOR.test(rel)) {
+      pulados++;
+      continue;
+    }
+    const entrada = ler(p.replace(/\.gandr$/, '.entrada')) || '';
+    const esperado = ler(p.replace(/\.gandr$/, '.saida')) || '';
+    const errosEsperados = ler(p.replace(/\.gandr$/, '.erros')) || '';
+    const passos = Number((texto.split('\n')[0].match(/^\/\/ passos:\s*(\d+)/) || [])[1]) || 200000000;
+    const r = g.executar(texto, entrada, passos);
+    const codigosEsperados = [...errosEsperados.matchAll(/^erro\[(\w+)\]/gm)].map((m) => m[1]);
+    const codigos = r.diagnosticos.filter((d) => d.severidade === 'erro').map((d) => d.codigo);
+    if (r.saida === esperado && JSON.stringify(codigos) === JSON.stringify(codigosEsperados)) iguais++;
+    else diferentes.push(`${rel}: saída ${r.saida === esperado ? 'igual' : 'diferente'}, erros ${JSON.stringify(codigos)} (esperado ${JSON.stringify(codigosEsperados)})`);
+  }
+  console.log(`conformidade pelo .wasm: ${iguais} iguais, ${diferentes.length} diferentes, ${pulados} pulados (de ${lista.length}) em ${Date.now() - inicio} ms`);
+  confere(diferentes.length === 0, 'toda a conformidade roda igual no .wasm', diferentes.join('\n'));
+  confere(iguais >= 300, `pelo menos 300 programas de conformidade conferidos (${iguais})`);
+}
+
+// ----- desempenho ----------------------------------------------------------------------------
+
+{
+  const t0 = Date.now();
+  const r = g.executar('var s = 0\npara i de 1 até 2000000 {\n    s += i % 7\n}\nescreva(s)\n', '');
+  const ms = Date.now() - t0;
+  console.log(`laço de 2 milhões de voltas no .wasm: ${ms} ms (saída ${r.saida.trim()})`);
+  confere(r.erro === null, 'laço longo sem erro', r);
+}
+
+console.log(`${total - falhas} de ${total} verificações passaram`);
+process.exit(falhas ? 1 : 0);
