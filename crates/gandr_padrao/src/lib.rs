@@ -9,9 +9,11 @@ mod colecoes;
 mod ensino;
 mod exatos;
 mod formatos;
+mod imagens;
 mod matematica;
 mod modulos;
 mod nativos;
+mod png;
 /// O motor de expressões regulares (fica em `gandr_diagnosticos`, onde o
 /// lexador também o usa para conferir o literal `r/.../`).
 pub use gandr_diagnosticos::regex;
@@ -74,6 +76,7 @@ fn nativa_nova(nome: &str) -> Option<FnNativa> {
         .or_else(|| tempo::nativa(nome))
         .or_else(|| formatos::nativa(nome))
         .or_else(|| arquivos::nativa(nome))
+        .or_else(|| imagens::nativa(nome))
 }
 
 fn metodo_novo(rec: Receptor, nome: &str) -> Option<FnNativa> {
@@ -82,6 +85,7 @@ fn metodo_novo(rec: Receptor, nome: &str) -> Option<FnNativa> {
         .or_else(|| matematica::metodo(rec, nome))
         .or_else(|| tempo::metodo(rec, nome))
         .or_else(|| arquivos::metodo(rec, nome))
+        .or_else(|| imagens::metodo(rec, nome))
 }
 
 // ----- utilidades ------------------------------------------------------------------

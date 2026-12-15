@@ -1,0 +1,7 @@
+<imagem 5x4> png verdadeiro
+rgba(255, 200, 0, 128) rgba(0, 0, 0, 0)
+ppm ppm 5 4 verdadeiro rgb(255, 200, 0)
+pgm pgm 5 4 verdadeiro rgb(194, 194, 194)
+pbm pbm 5 4 verdadeiro rgb(255, 255, 255)
+[[29, 29, 29, 29, 29], [29, 194, 194, 194, 29], [29, 194, 194, 194, 29], [0, 29, 29, 29, 29]]
+[38;2;255;0;0m[48;2;255;0;0m▀▀[0m

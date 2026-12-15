@@ -26,6 +26,9 @@ pub enum Receptor {
     Duracao,
     Cronometro,
     Fracao,
+    // Módulos dados, imagens e gráfico.
+    Imagem,
+    Cor,
 }
 
 impl Receptor {
@@ -47,11 +50,13 @@ impl Receptor {
             Receptor::Duracao => "duração",
             Receptor::Cronometro => "cronômetro",
             Receptor::Fracao => "fração",
+            Receptor::Imagem => "imagem",
+            Receptor::Cor => "cor",
         }
     }
 
     /// Todos os receptores, na ordem dos códigos usados pela máquina virtual.
-    pub const TODOS: [Receptor; 16] = [
+    pub const TODOS: [Receptor; 18] = [
         Receptor::Texto,
         Receptor::Caractere,
         Receptor::Inteiro,
@@ -68,6 +73,8 @@ impl Receptor {
         Receptor::Duracao,
         Receptor::Cronometro,
         Receptor::Fracao,
+        Receptor::Imagem,
+        Receptor::Cor,
     ];
 }
 
@@ -119,6 +126,7 @@ pub static ESPACOS: &[&str] = &[
     "arquivos",
     "sistema",
     "formatos",
+    "imagens",
     // módulo `testes` (seção 13): `teste.pular`, `afirmar.igual`...
     "testes",
     "teste",
@@ -134,6 +142,7 @@ pub static MODULOS_PADRAO: &[&str] = &[
     "formatos",
     "aleatório",
     "testes",
+    "imagens",
 ];
 
 nativas! {
@@ -354,6 +363,21 @@ nativas! {
         "Lê YAML simples: dicionários e listas por recuo, valores em linha [a, b] e {a: 1}, textos com ou sem aspas, comentários #.";
     "formatos.toml" => "(valor: qualquer): texto", "O dicionário em TOML (dicionários dentro viram [tabelas]).";
     "formatos.lerToml" => "(texto_toml: texto): qualquer", "Lê TOML: chaves, [tabelas], [[listas de tabelas]], textos, números, lógicos, listas e tabelas em linha.";
+
+    // ----- imagens: pixels, Netpbm e PNG -----
+    "imagens.Imagem" => "(largura: inteiro, altura: inteiro, cor: qualquer = nulo): qualquer",
+        "Imagem nova, toda da cor dada (preto se omitida). A cor é um nome (\"azul\"), um texto \"#rrggbb\", uma tupla (r, g, b) ou (r, g, b, a), um inteiro de 0 a 255 (cinza) ou uma cor de imagens.cor.";
+    "imagens.ler" => "(caminho: texto): qualquer",
+        "Lê uma imagem PNG ou Netpbm (PBM, PGM, PPM, em texto ou binário), reconhecida pelo conteúdo. Arquivo inválido dá E3086.";
+    "imagens.deTexto" => "(texto_netpbm: texto): qualquer",
+        "A imagem descrita num texto Netpbm (P1, P2 ou P3): imagens.deTexto(\"P1 2 1 1 0\") é uma imagem 2x1 preta e branca.";
+    "imagens.deMatriz" => "(matriz: qualquer[]): qualquer",
+        "Imagem a partir de uma matriz (vetor de linhas). Cada elemento é um tom de cinza (0 a 255) ou uma cor.";
+    "imagens.cor" => "(r: qualquer, g: inteiro = nulo, b: inteiro = nulo, a: inteiro = nulo): qualquer",
+        "Uma cor: imagens.cor(255, 128, 0), imagens.cor(255, 0, 0, 128) com transparência, imagens.cor(\"laranja\") ou imagens.cor(\"#ff8000\").";
+    "imagens.cores" => "(): texto[]", "Os nomes de cores conhecidos (preto, branco, vermelho, verde, azul, amarelo, laranja, roxo...).";
+    "imagens.núcleo" => "(nome: texto): real[][]",
+        "Um núcleo de convolução pronto: \"desfoque\", \"gaussiano\", \"nitidez\", \"bordas\", \"sobelX\", \"sobelY\" ou \"relevo\".";
 
     "inteiroGrande" => "(valor: qualquer): inteiroGrande",
         "Converte para inteiroGrande, o inteiro sem limite de tamanho: de inteiro, sem perda; de real e decimal, trunca; de texto, lê os dígitos. O literal 10g já é um inteiroGrande.";
@@ -601,6 +625,54 @@ metodos! {
 
     Tupla."paraVetor" => "(): qualquer[]", "Vetor com os elementos da tupla.";
     Tupla."paraTexto" => "(): texto", "A tupla em texto: (1, \"a\").";
+
+    // ----- imagens: imagem -----
+    Imagem."largura" => "(): inteiro", "A largura em pixels.";
+    Imagem."altura" => "(): inteiro", "A altura em pixels.";
+    Imagem."formato" => "(): texto", "De onde a imagem veio: \"pbm\", \"pgm\", \"ppm\", \"png\" ou \"nova\".";
+    Imagem."valorMáximo" => "(): inteiro", "O maior valor de um canal no arquivo Netpbm lido (255 nas outras).";
+    Imagem."obter" => "(x: inteiro, y: inteiro): qualquer", "A cor do pixel na coluna x e na linha y (0, 0 é o canto de cima à esquerda).";
+    Imagem."definir" => "(x: inteiro, y: inteiro, cor: qualquer): vazio", "Pinta o pixel da coluna x e da linha y.";
+    Imagem."pixels" => "(): qualquer[][]", "A matriz de cores: pixels()[y][x] é o pixel da linha y e coluna x.";
+    Imagem."cinzas" => "(): inteiro[][]", "A matriz de tons de cinza (0 a 255, pela luminância), boa para exercícios de matrizes.";
+    Imagem."copiar" => "(): qualquer", "Uma cópia da imagem.";
+    Imagem."tonsDeCinza" => "(): qualquer", "Imagem nova em tons de cinza (luminância 0,299 R + 0,587 G + 0,114 B).";
+    Imagem."negativo" => "(): qualquer", "Imagem nova com as cores invertidas (255 menos cada canal).";
+    Imagem."brilho" => "(quanto: inteiro): qualquer", "Imagem nova com quanto somado a cada canal (negativo escurece), limitado a 0..255.";
+    Imagem."contraste" => "(fator: real): qualquer", "Imagem nova com o contraste multiplicado pelo fator em volta do cinza médio (128).";
+    Imagem."limiarizar" => "(limite: inteiro = nulo): qualquer", "Imagem preto e branco: branco onde a luminância passa do limite (128 se omitido), preto no resto.";
+    Imagem."espelharHorizontal" => "(): qualquer", "Imagem nova espelhada da esquerda para a direita.";
+    Imagem."espelharVertical" => "(): qualquer", "Imagem nova de cabeça para baixo.";
+    Imagem."girar90" => "(vezes: inteiro = nulo): qualquer", "Imagem nova girada 90 graus no sentido horário (vezes negativo gira no anti-horário).";
+    Imagem."recortar" => "(x: inteiro, y: inteiro, largura: inteiro, altura: inteiro): qualquer", "O pedaço da imagem que começa em (x, y).";
+    Imagem."redimensionar" => "(largura: inteiro, altura: inteiro, modo: texto = nulo): qualquer", "Imagem nova no tamanho pedido. `modo` é \"vizinho\" (padrão, o pixel mais próximo) ou \"bilinear\" (média ponderada dos quatro vizinhos).";
+    Imagem."convoluir" => "(núcleo: real[][]): qualquer", "Imagem nova com a convolução pelo núcleo (matriz de lado ímpar); as bordas repetem o pixel da beira.";
+    Imagem."desfocar" => "(): qualquer", "Imagem nova desfocada (núcleo gaussiano 3 x 3).";
+    Imagem."nitidez" => "(): qualquer", "Imagem nova com mais nitidez.";
+    Imagem."bordas" => "(): qualquer", "Imagem nova em tons de cinza com as bordas pelo filtro de Sobel (claro onde a cor muda muito).";
+    Imagem."histograma" => "(canal: texto = nulo): inteiro[]", "Quantos pixels há de cada tom de 0 a 255 (vetor de 256). `canal` é \"cinza\" (padrão), \"vermelho\", \"verde\" ou \"azul\".";
+    Imagem."linha" => "(x0: inteiro, y0: inteiro, x1: inteiro, y1: inteiro, cor: qualquer, espessura: inteiro = nulo): vazio", "Desenha um segmento de reta (algoritmo de Bresenham; com espessura maior que 1, um traço dessa largura).";
+    Imagem."polígono" => "(pontos: qualquer, cor: qualquer, preenchido: lógico = nulo): vazio", "Desenha o polígono de vértices dados, um vetor de pares (x, y), fechando o último no primeiro. Com preenchido = verdadeiro, pinta o interior (compondo cores com transparência).";
+    Imagem."retângulo" => "(x: inteiro, y: inteiro, largura: inteiro, altura: inteiro, cor: qualquer, preenchido: lógico = nulo): vazio", "Desenha o contorno de um retângulo, ou ele cheio com `preenchido: verdadeiro`.";
+    Imagem."círculo" => "(cx: inteiro, cy: inteiro, raio: inteiro, cor: qualquer, preenchido: lógico = nulo): vazio", "Desenha um círculo (algoritmo do ponto médio), cheio com `preenchido: verdadeiro`.";
+    Imagem."preencher" => "(x: inteiro, y: inteiro, cor: qualquer): vazio", "Pinta a região da mesma cor em volta de (x, y), como o balde de tinta (busca em largura).";
+    Imagem."salvar" => "(caminho: texto, binário: lógico = nulo): vazio", "Grava a imagem. O formato vem da extensão: .png, .ppm, .pgm ou .pbm (Netpbm em texto, ou binário com `binário: verdadeiro`).";
+    Imagem."paraTexto" => "(formato: texto = nulo): texto", "A imagem como texto Netpbm: \"ppm\" (padrão), \"pgm\" ou \"pbm\".";
+    Imagem."paraSvg" => "(): texto", "Uma figura SVG com a imagem dentro (em PNG).";
+    Imagem."mostrar" => "(largura: inteiro = nulo): vazio", "Mostra a imagem: no terminal, em blocos coloridos, reduzida para caber em `largura` colunas (64 se omitida); no editor web, como figura.";
+
+    // ----- imagens: cor -----
+    Cor."vermelho" => "(): inteiro", "O canal vermelho, de 0 a 255.";
+    Cor."verde" => "(): inteiro", "O canal verde, de 0 a 255.";
+    Cor."azul" => "(): inteiro", "O canal azul, de 0 a 255.";
+    Cor."alfa" => "(): inteiro", "A opacidade, de 0 (transparente) a 255 (opaca).";
+    Cor."cinza" => "(): inteiro", "O tom de cinza da cor (luminância), de 0 a 255.";
+    Cor."paraHex" => "(): texto", "A cor no formato \"#rrggbb\" (ou \"#rrggbbaa\" se não for opaca).";
+    Cor."paraTupla" => "(): (inteiro, inteiro, inteiro, inteiro)", "Os canais (r, g, b, a).";
+    Cor."nome" => "(): texto?", "O nome da cor, se ela for uma das conhecidas, ou nulo.";
+    Cor."misturar" => "(outra: qualquer, proporção: real = nulo): qualquer", "A mistura com outra cor: proporção 0 é esta, 1 é a outra (0,5 se omitida).";
+    Cor."clarear" => "(fator: real = nulo): qualquer", "A cor mais clara (mistura com branco, 0,2 se omitido).";
+    Cor."escurecer" => "(fator: real = nulo): qualquer", "A cor mais escura (mistura com preto, 0,2 se omitido).";
 
     Regex."corresponde" => "(alvo: texto): lógico", "Verdadeiro se o texto inteiro corresponde à expressão.";
     Regex."buscar" => "(alvo: texto): qualquer", "A primeira correspondência no texto, ou nulo.";
