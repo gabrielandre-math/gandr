@@ -4,11 +4,17 @@
 //! usam a pilha do Rust (os quadros ficam num vetor), então recursão profunda
 //! só para no limite configurado, com o erro E3020.
 
+pub mod ambiente;
+pub mod coletor;
+pub mod dispersao;
+pub mod memoria;
 pub mod observar;
 pub mod poo;
 pub mod relogio;
 pub mod valor;
 
+pub use ambiente::{Arquivos, Isolado};
+pub use coletor::Coleta;
 use gandr_bytecode::{Constante, Op, Proto};
 use gandr_diagnosticos::{sem_acentos, Diagnostico, Quadro as QuadroDiag, Span};
 pub use observar::{
@@ -107,6 +113,43 @@ pub trait Ambiente {
     /// Há uma pessoa no terminal (para `pausar()` esperar o Enter)?
     fn interativo(&self) -> bool {
         false
+    }
+    /// Espera `ms` milissegundos (`tempo.dormir`).
+    fn dormir(&mut self, ms: u64) {
+        relogio::dormir(ms);
+    }
+    /// Segundos desde 1970-01-01 (UTC): `tempo.agora`, `tempo.data`, `tempo.hora`.
+    fn agora_segundos(&self) -> f64 {
+        relogio::agora_segundos()
+    }
+    /// Semente inicial do sorteio (`aleatório`).
+    fn semente(&mut self) -> u64 {
+        relogio::semente()
+    }
+    /// Conteúdo de um arquivo (`arquivos.ler`, `arquivos.linhas`).
+    fn ler_arquivo(&mut self, caminho: &str) -> Resultado<String> {
+        ambiente::ler_do_disco(caminho)
+    }
+    /// Grava (ou acrescenta ao fim de) um arquivo.
+    fn gravar_arquivo(&mut self, caminho: &str, texto: &str, acrescentar: bool) -> Resultado<()> {
+        ambiente::gravar_no_disco(caminho, texto, acrescentar)
+    }
+    /// O arquivo existe?
+    fn existe_arquivo(&mut self, caminho: &str) -> Resultado<bool> {
+        Ok(ambiente::existe_no_disco(caminho))
+    }
+    /// Apaga um arquivo.
+    fn remover_arquivo(&mut self, caminho: &str) -> Resultado<()> {
+        ambiente::remover_do_disco(caminho)
+    }
+    /// Variável do sistema operacional (`sistema.variável`).
+    fn variavel(&self, nome: &str) -> Option<String> {
+        std::env::var(nome).ok()
+    }
+    /// O programa pode usar a rede? Nenhum módulo da biblioteca usa a rede
+    /// ainda; quando houver, ele pergunta aqui antes, e o corretor recusa.
+    fn rede_permitida(&self) -> bool {
+        true
     }
 }
 
@@ -248,6 +291,23 @@ pub struct Vm {
     pub contadores: Contadores,
     /// Nome de cada global que o aluno declarou (para os retratos da memória).
     pub nomes_globais: Vec<Option<Rc<str>>>,
+    /// Máximo de bytes que o programa pode ocupar além do que já estava em uso
+    /// quando a execução começou (None: sem limite). Erro E3023.
+    pub limite_memoria: Option<usize>,
+    /// Tempo máximo de parede da execução (None: sem limite). Erro E3024.
+    pub limite_tempo: Option<std::time::Duration>,
+    /// Quanto da pilha do Rust as chamadas de volta (funções da biblioteca
+    /// que chamam funções do programa) podem usar antes do E3020.
+    pub limite_pilha_rust: usize,
+    /// Maior uso de memória visto pelos limites (bytes acima do início).
+    pub pico_memoria: usize,
+    /// Valores liberados pelo coletor de ciclos desde a criação da máquina.
+    pub ciclos_liberados: u64,
+    memoria_base: isize,
+    inicio_limites: relogio::Instante,
+    /// Esperas de `tempo.dormir` que o ambiente não esperou de verdade (o
+    /// corretor só adianta o relógio): contam para o limite de tempo.
+    dormido: std::time::Duration,
 }
 
 impl Vm {
@@ -262,7 +322,8 @@ impl Vm {
                 .entry((m.receptor, sem_acentos(m.nome)))
                 .or_insert(i);
         }
-        let semente = relogio::semente();
+        let mut ambiente = ambiente;
+        let semente = ambiente.semente();
         Vm {
             pilha: Vec::with_capacity(1024),
             quadros: Vec::new(),
@@ -286,6 +347,103 @@ impl Vm {
             observador: None,
             contadores: Contadores::default(),
             nomes_globais: Vec::new(),
+            limite_memoria: None,
+            limite_tempo: None,
+            limite_pilha_rust: memoria::orcamento_pilha(),
+            pico_memoria: 0,
+            ciclos_liberados: 0,
+            memoria_base: memoria::bytes_em_uso(),
+            inicio_limites: relogio::Instante::now(),
+            dormido: std::time::Duration::ZERO,
+        }
+    }
+
+    /// Roda o coletor de ciclos agora (também roda sozinho quando a lista de
+    /// candidatos passa do limite) e avisa o observador do que foi liberado.
+    pub fn coletar_ciclos(&mut self) -> Coleta {
+        let c = coletor::coletar();
+        self.ciclos_liberados += c.liberados as u64;
+        if c.liberados > 0 {
+            if let Some(mut obs) = self.observador.take() {
+                obs.coleta(self, &c);
+                self.observador = Some(obs);
+            }
+        }
+        c
+    }
+
+    /// Começa a contar o tempo e a memória para os limites (a execução do
+    /// programa principal chama sozinha; quem chama funções do programa
+    /// depois, como o testador, pode chamar de novo).
+    pub fn iniciar_limites(&mut self) {
+        self.memoria_base = memoria::bytes_em_uso();
+        self.inicio_limites = relogio::Instante::now();
+        self.dormido = std::time::Duration::ZERO;
+        self.pico_memoria = 0;
+    }
+
+    /// Tempo de parede desde `iniciar_limites`, contando as esperas de `tempo.dormir`.
+    pub fn tempo_decorrido(&self) -> std::time::Duration {
+        self.inicio_limites.elapsed() + self.dormido
+    }
+
+    /// Bytes em uso acima do que havia quando os limites começaram.
+    pub fn memoria_usada(&self) -> usize {
+        (memoria::bytes_em_uso() - self.memoria_base).max(0) as usize
+    }
+
+    /// Confere os limites de memória e de tempo.
+    pub fn vigiar_limites(&mut self) -> Resultado<()> {
+        if let Some(limite) = self.limite_memoria {
+            let usada = self.memoria_usada();
+            self.pico_memoria = self.pico_memoria.max(usada);
+            if usada > limite {
+                return Err(erro_memoria(limite, usada));
+            }
+        }
+        if let Some(limite) = self.limite_tempo {
+            if self.tempo_decorrido() > limite {
+                return Err(erro_tempo(limite));
+            }
+        }
+        Ok(())
+    }
+
+    /// Avisa que o programa vai reservar `bytes` de uma vez (um vetor grande,
+    /// um texto repetido): com limite de memória, recusa antes de alocar.
+    pub fn reservar(&mut self, bytes: usize) -> Resultado<()> {
+        if let Some(limite) = self.limite_memoria {
+            let depois = self.memoria_usada().saturating_add(bytes);
+            if depois > limite {
+                return Err(erro_memoria(limite, depois));
+            }
+        }
+        Ok(())
+    }
+
+    /// `tempo.dormir(ms)`: espera pelo ambiente. Com limite de tempo, uma
+    /// espera que passaria do limite para no limite com E3024 (sem esperar
+    /// além dele).
+    pub fn dormir(&mut self, ms: u64) -> Resultado<()> {
+        let mut pedido = std::time::Duration::from_millis(ms);
+        let mut estourou = None;
+        if let Some(limite) = self.limite_tempo {
+            let decorrido = self.tempo_decorrido();
+            if decorrido + pedido > limite {
+                pedido = limite.saturating_sub(decorrido);
+                estourou = Some(limite);
+            }
+        }
+        let antes = self.inicio_limites.elapsed();
+        self.ambiente.dormir(pedido.as_millis() as u64);
+        let passou = self.inicio_limites.elapsed().saturating_sub(antes);
+        self.dormido += pedido.saturating_sub(passou);
+        match estourou {
+            Some(limite) => {
+                self.dormido += std::time::Duration::from_millis(1);
+                Err(erro_tempo(limite))
+            }
+            None => Ok(()),
         }
     }
 
@@ -320,6 +478,8 @@ impl Vm {
         self.pilha.clear();
         self.quadros.clear();
         self.tratadores.clear();
+        self.iniciar_limites();
+        let _marca = memoria::MarcaPilha::nova();
         let closure = Rc::new(Closure {
             proto: principal,
             capturas: Vec::new(),
@@ -336,12 +496,16 @@ impl Vm {
         let r = self.laco(0);
         self.quadros.clear();
         let v = self.pilha.pop().unwrap_or(Valor::Nulo);
-        self.pilha.clear();
+        memoria::soltar_todos(std::mem::take(&mut self.pilha));
         r.map(|_| v)
     }
 
     /// Chama uma função (usado pelas nativas de ordem superior).
     pub fn chamar(&mut self, f: &Valor, args: &[Valor]) -> Resultado<Valor> {
+        let _marca = memoria::MarcaPilha::nova();
+        if memoria::pilha_usada() > self.limite_pilha_rust {
+            return Err(self.erro_pilha_rust());
+        }
         match f {
             Valor::Nativa(i) => {
                 let g = self.nativas[*i as usize];
@@ -381,6 +545,12 @@ impl Vm {
                 v.nome_tipo()
             ))),
         }
+    }
+
+    fn erro_pilha_rust(&self) -> ErroExec {
+        ErroExec::novo("E3020", "estouro de pilha: chamadas demais, uma dentro da outra, através de funções da biblioteca (como `mapear`, `ordenar` ou `paraTexto`)")
+            .explicando("uma função do programa chamada por uma função da biblioteca que chama de novo a função do programa, sem parar, ocupa a pilha até este limite")
+            .sugerindo("confira se a recursão tem caso base; se a profundidade é mesmo necessária, troque a chamada pela biblioteca por um laço")
     }
 
     fn entrar(&mut self, c: Rc<Closure>, nargs: usize) -> Resultado<()> {
@@ -450,8 +620,7 @@ impl Vm {
                         e.pilha = self.pilha_de_chamadas();
                     }
                     // um `tente` desta execução trata o erro? (o limite de passos não se trata)
-                    let pode = e.codigo != "E3021"
-                        && e.codigo != "E0000"
+                    let pode = !erro_de_limite(e.codigo)
                         && self.tratadores.last().is_some_and(|t| {
                             t.quadro >= profundidade && t.quadro < self.quadros.len()
                         });
@@ -524,6 +693,18 @@ impl Vm {
         }
         loop {
             self.contadores.passos += 1;
+            if self.contadores.passos & 0x3FF == 0 {
+                if coletor::hora_de_coletar() {
+                    salvar!();
+                    self.coletar_ciclos();
+                }
+                if self.limite_memoria.is_some() || self.limite_tempo.is_some() {
+                    if let Err(e) = self.vigiar_limites() {
+                        ip += 1;
+                        erro!(e);
+                    }
+                }
+            }
             if self.observador.is_some() {
                 if let Some(Some(trecho)) = proto.marcas.get(ip).copied() {
                     salvar!();
@@ -573,7 +754,8 @@ impl Vm {
                 Op::GuardaLocal(i) => {
                     self.contadores.atribuicoes += 1;
                     let v = self.pop();
-                    self.pilha[base + i as usize] = v;
+                    let velho = std::mem::replace(&mut self.pilha[base + i as usize], v);
+                    memoria::soltar(velho);
                 }
                 Op::CarregaGlobal(i) => {
                     let v = self.globais[i as usize].clone();
@@ -586,7 +768,8 @@ impl Vm {
                     if i >= self.globais.len() {
                         self.globais.resize(i + 1, Valor::Nulo);
                     }
-                    self.globais[i] = v;
+                    let velho = std::mem::replace(&mut self.globais[i], v);
+                    memoria::soltar(velho);
                 }
                 Op::NovaCelula(i) => {
                     self.pilha[base + i as usize] =
@@ -608,7 +791,10 @@ impl Vm {
                     self.contadores.atribuicoes += 1;
                     let v = self.pop();
                     match &self.pilha[base + i as usize] {
-                        Valor::Celula(c) => *c.borrow_mut() = v,
+                        Valor::Celula(c) => {
+                            let velho = std::mem::replace(&mut *c.borrow_mut(), v);
+                            memoria::soltar(velho);
+                        }
                         _ => {
                             self.pilha[base + i as usize] = Valor::Celula(Rc::new(RefCell::new(v)))
                         }
@@ -621,11 +807,15 @@ impl Vm {
                 Op::GuardaCaptura(i) => {
                     self.contadores.atribuicoes += 1;
                     let v = self.pop();
-                    *closure.capturas[i as usize].borrow_mut() = v;
+                    let velho =
+                        std::mem::replace(&mut *closure.capturas[i as usize].borrow_mut(), v);
+                    memoria::soltar(velho);
                 }
                 Op::Nativa(i) => self.pilha.push(Valor::Nativa(i)),
                 Op::Pop => {
-                    self.pilha.pop();
+                    if let Some(v) = self.pilha.pop() {
+                        memoria::soltar(v);
+                    }
                 }
                 Op::Dup => {
                     let v = self.pilha.last().unwrap().clone();
@@ -795,13 +985,15 @@ impl Vm {
                 Op::Em => {
                     let colecao = self.pop();
                     let item = self.pop();
-                    let r = tentar!(contem(&colecao, &item));
+                    salvar!();
+                    let r = tentar!(self.contem_valor(&colecao, &item));
                     self.pilha.push(Valor::Logico(r));
                 }
                 Op::Contem => {
                     let item = self.pop();
                     let colecao = self.pop();
-                    let r = tentar!(contem(&colecao, &item));
+                    salvar!();
+                    let r = tentar!(self.contem_valor(&colecao, &item));
                     self.pilha.push(Valor::Logico(r));
                 }
                 Op::EntreInclusivo | Op::EntreExclusivo => {
@@ -863,15 +1055,14 @@ impl Vm {
                 }
                 Op::NovoDicionario(n) => {
                     let v = self.pilha.split_off(self.pilha.len() - 2 * n as usize);
-                    let mut d = Dic::default();
+                    let mut pares = Vec::with_capacity(n as usize);
                     let mut it = v.into_iter();
                     while let (Some(k), Some(x)) = (it.next(), it.next()) {
-                        let Some(c) = Chave::de(&k) else {
-                            erro!(chave_invalida(&k));
-                        };
-                        d.inserir(c, k, x);
+                        pares.push((k, x));
                     }
-                    self.pilha.push(Valor::Dicionario(Rc::new(RefCell::new(d))));
+                    salvar!();
+                    let d = tentar!(self.dic_de_pares(pares));
+                    self.pilha.push(Valor::Dicionario(d));
                 }
                 Op::NovoIntervalo(inc) => {
                     let b = self.pop();
@@ -900,6 +1091,14 @@ impl Vm {
                         restaurar!();
                         continue;
                     }
+                    if let (Valor::Dicionario(d), true) = (&c, dispersao::usa_dispersao(&i)) {
+                        salvar!();
+                        match tentar!(self.dic_obter(d, &i)) {
+                            Some(r) => self.pilha.push(r),
+                            None => erro!(chave_ausente(&i)),
+                        }
+                        continue;
+                    }
                     let r = tentar!(indexar(&c, &i));
                     self.pilha.push(r);
                 }
@@ -912,6 +1111,11 @@ impl Vm {
                     if let Some(f) = self.operador(&c, "operador []=") {
                         salvar!();
                         tentar!(self.chamar(&f, &[c, i, v]));
+                        continue;
+                    }
+                    if let (Valor::Dicionario(d), true) = (&c, dispersao::usa_dispersao(&i)) {
+                        salvar!();
+                        tentar!(self.dic_inserir(d, i, v));
                         continue;
                     }
                     tentar!(guardar_indice(&c, &i, v));
@@ -952,6 +1156,9 @@ impl Vm {
                             let g = self.nativas[i as usize];
                             let r = tentar!(g(self, &args));
                             self.pilha.push(r);
+                            for a in args {
+                                memoria::soltar(a);
+                            }
                         }
                         Valor::Classe(c) => {
                             salvar!();
@@ -1015,6 +1222,9 @@ impl Vm {
                     let g = self.metodos[idx].f;
                     let r = tentar!(g(self, &args));
                     self.pilha.push(r);
+                    for a in args {
+                        memoria::soltar(a);
+                    }
                 }
                 Op::Closure(p) => {
                     let filho = proto.protos[p as usize].clone();
@@ -1045,7 +1255,13 @@ impl Vm {
                     } else {
                         Valor::Nulo
                     };
-                    self.pilha.truncate(base - 1);
+                    if self.pilha[base - 1..].iter().any(Valor::pode_ter_ciclo) {
+                        for v in self.pilha.drain(base - 1..) {
+                            memoria::soltar(v);
+                        }
+                    } else {
+                        self.pilha.truncate(base - 1);
+                    }
                     let q = self.quadros.pop().unwrap();
                     let r = q.construcao.unwrap_or(r);
                     if self.observador.is_some() {
@@ -1234,6 +1450,10 @@ impl Vm {
                     let nome = texto_constante(&proto, c);
                     salvar!();
                     self.span_atual = proto.spans[ip - 1];
+                    if dinamico(&proto, ip) {
+                        let alvo = self.pilha.last().unwrap_or(&Valor::Nulo);
+                        tentar!(self.conferir_visibilidade(alvo, &nome, proto.classe));
+                    }
                     tentar!(self.obter_membro(&nome));
                     restaurar!();
                 }
@@ -1242,12 +1462,20 @@ impl Vm {
                     let nome = texto_constante(&proto, c);
                     salvar!();
                     self.span_atual = proto.spans[ip - 1];
+                    if dinamico(&proto, ip) {
+                        let alvo = &self.pilha[self.pilha.len() - 2];
+                        tentar!(self.conferir_visibilidade(alvo, &nome, proto.classe));
+                    }
                     tentar!(self.guardar_membro(&nome));
                 }
                 Op::ChamaMetodoNome(c, n) => {
                     let nome = texto_constante(&proto, c);
                     salvar!();
                     self.span_atual = proto.spans[ip - 1];
+                    if dinamico(&proto, ip) {
+                        let alvo = &self.pilha[self.pilha.len() - n as usize - 1];
+                        tentar!(self.conferir_visibilidade(alvo, &nome, proto.classe));
+                    }
                     tentar!(self.chamar_metodo_nome(&nome, n as usize));
                     restaurar!();
                 }
@@ -1312,14 +1540,10 @@ impl Vm {
                 }
                 Op::NovoConjunto(n) => {
                     let itens = self.pilha.split_off(self.pilha.len() - n as usize);
-                    let mut d = Dic::default();
-                    for k in itens {
-                        let Some(c) = Chave::de(&k) else {
-                            erro!(chave_invalida(&k));
-                        };
-                        d.inserir(c, k, Valor::Nulo);
-                    }
-                    self.pilha.push(Valor::Conjunto(Rc::new(RefCell::new(d))));
+                    let pares = itens.into_iter().map(|k| (k, Valor::Nulo)).collect();
+                    salvar!();
+                    let d = tentar!(self.dic_de_pares(pares));
+                    self.pilha.push(Valor::Conjunto(d));
                 }
                 Op::ContaTroca => self.contadores.trocas += 1,
                 Op::Memorizar => {
@@ -1327,6 +1551,20 @@ impl Vm {
                     self.pilha.push(poo::memorizar(f));
                 }
             }
+        }
+    }
+}
+
+/// As globais e a pilha saem pela fila de liberação: estruturas longas
+/// guardadas em variáveis não estouram a pilha do Rust no fim do programa.
+/// Os ciclos que o programa deixou são coletados na hora, para não ficarem
+/// para a próxima execução na mesma linha (editor, servidor de linguagem).
+impl Drop for Vm {
+    fn drop(&mut self) {
+        memoria::soltar_todos(std::mem::take(&mut self.globais));
+        memoria::soltar_todos(std::mem::take(&mut self.pilha));
+        if coletor::candidatos_pendentes() > 0 {
+            coletor::coletar();
         }
     }
 }
@@ -1350,7 +1588,59 @@ pub fn estouro() -> ErroExec {
         .sugerindo("se precisa de números maiores, use real (perde precisão)")
 }
 
-fn chave_invalida(k: &Valor) -> ErroExec {
+fn mib(bytes: usize) -> String {
+    let m = bytes as f64 / (1024.0 * 1024.0);
+    if m >= 10.0 {
+        format!("{m:.0} MiB")
+    } else {
+        format!("{} MiB", formatar_numero(m, 1))
+    }
+}
+
+/// O programa passou do limite de memória.
+pub fn erro_memoria(limite: usize, usada: usize) -> ErroExec {
+    ErroExec::novo(
+        "E3023",
+        format!(
+            "o programa passou do limite de memória ({}; chegou a {}) e foi interrompido",
+            mib(limite),
+            mib(usada)
+        ),
+    )
+    .explicando("costuma ser um laço que acrescenta elementos sem parar, ou uma estrutura muito maior do que o problema precisa")
+    .sugerindo("confira a condição de parada dos laços e se os vetores crescem só o necessário")
+}
+
+/// O programa passou do limite de tempo.
+pub fn erro_tempo(limite: std::time::Duration) -> ErroExec {
+    let ms = limite.as_millis();
+    let texto = if ms.is_multiple_of(1000) {
+        let s = ms / 1000;
+        format!("{s} segundo{}", if s == 1 { "" } else { "s" })
+    } else {
+        format!("{ms} ms")
+    };
+    ErroExec::novo(
+        "E3024",
+        format!("o programa passou do limite de tempo ({texto}) e foi interrompido"),
+    )
+    .explicando("pode ser um laço que nunca termina, um algoritmo lento demais para a entrada ou uma espera longa com `tempo.dormir`")
+    .sugerindo("confira a condição de parada dos laços e tire as esperas que o exercício não pede")
+}
+
+/// Os limites da execução (passos, memória, tempo) param o programa: um
+/// `tente` não os trata.
+/// A instrução que acabou de ser lida (em `ip - 1`) acessa um membro de um
+/// valor `qualquer`?
+fn dinamico(proto: &Proto, ip: usize) -> bool {
+    !proto.dinamicos.is_empty() && proto.dinamicos.binary_search(&(ip as u32 - 1)).is_ok()
+}
+
+pub fn erro_de_limite(codigo: &str) -> bool {
+    matches!(codigo, "E3021" | "E3022" | "E3023" | "E3024" | "E0000")
+}
+
+pub(crate) fn chave_invalida(k: &Valor) -> ErroExec {
     ErroExec::novo(
         "E3011",
         format!("{} não pode ser chave de dicionário", k.nome_tipo()),
@@ -1521,6 +1811,14 @@ pub fn indice_fora(i: i64, n: usize, o_que: &str) -> ErroExec {
     e
 }
 
+fn chave_ausente(k: &Valor) -> ErroExec {
+    ErroExec::novo(
+        "E3008",
+        format!("a chave {} não existe no dicionário", k.exibir_literal(&[])),
+    )
+    .sugerindo("confira antes com `chave em d`, ou use `d.obter(chave, padrão)`")
+}
+
 pub fn indexar(c: &Valor, i: &Valor) -> Resultado<Valor> {
     match (c, i) {
         (Valor::Vetor(v), Valor::Inteiro(n)) => {
@@ -1544,11 +1842,7 @@ pub fn indexar(c: &Valor, i: &Valor) -> Resultado<Valor> {
             };
             match d.borrow().obter(&chave) {
                 Some(v) => Ok(v.clone()),
-                None => Err(ErroExec::novo(
-                    "E3008",
-                    format!("a chave {} não existe no dicionário", k.exibir_literal(&[])),
-                )
-                .sugerindo("confira antes com `chave em d`, ou use `d.obter(chave, padrão)`")),
+                None => Err(chave_ausente(k)),
             }
         }
         (Valor::Nulo, _) => Err(ErroExec::novo("E3010", "acesso com [ ] num valor nulo")),

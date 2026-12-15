@@ -1,0 +1,10 @@
+// aluno: Alice Nogueira
+var n = leia.inteiro()
+var maior = leia.inteiro()
+para i de 2 até n {
+    var x = leia.inteiro()
+    se x > maior {
+        maior = x
+    }
+}
+escreva(maior)

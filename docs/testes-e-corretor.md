@@ -75,7 +75,9 @@ de passos e `sistema.sair` param tudo quando o arquivo roda direto com `gandr`.
   `afirmar.saída` falha avisando que só funciona em `gandr testar`.
 - `gandr testar`: os testes são coletados e rodam depois do arquivo inteiro,
   cada um com o seu limite de passos; as funções com `@teste` do arquivo também
-  rodam.
+  rodam. Os testes rodam isolados: `arquivos` grava e lê só na memória (nada
+  chega ao disco), `sistema.variável` dá `nulo`, `tempo.dormir` só adianta o
+  relógio, sem esperar, e o sorteio começa sempre da mesma semente.
 
 ## `gandr testar`
 
@@ -109,8 +111,13 @@ arquivo_inicial = """..."""              # ou arquivo_inicial_arquivo = "inicial
 funcoes_proibidas = ["somar"]            # opcional
 desconto_funcao_proibida = 3             # opcional; sem ele, a nota é zero
 limite_passos = 100000                   # opcional; padrão 10 milhões
+limite_tempo_ms = 2000                   # opcional; tempo de cada teste (padrão 2000 ms)
+limite_memoria_mb = 256                  # opcional; memória de cada teste (padrão 256 MiB)
 testes_gandr = "testes_resposta.gandr"   # opcional
 peso_testes_gandr = 1                    # opcional; peso de cada teste em Gandr
+modo_prova = false                       # opcional; veja "Modo prova"
+modulos_permitidos = ["matemática"]      # opcional; só estes módulos podem ser importados
+# [[criterio]] (opcional): rubrica, veja "Rubrica"
 
 [[teste]]
 nome = "dois números"
@@ -146,6 +153,7 @@ Campos opcionais ausentes viram `null` (ou lista vazia).
 ```
 gandr corrigir exercicio.toml respostas/
 gandr corrigir exercicio.toml respostas/ --saida notas-turma-a --formato junit
+gandr corrigir exercicio.toml respostas/ --similaridade=0.85
 ```
 
 Cada arquivo `.gandr` da pasta (e `.alg`, `.por`, `.delegua` e `.egua`,
@@ -159,8 +167,15 @@ A resposta roda isolada:
   dialeto usam sempre o nível do exercício;
 - `importar ... de arquivos`, `de sistema` e importar outros arquivos são
   recusados (E2131): a entrada vem de `leia()` e a saída fica na memória;
-- cada execução tem o limite de passos do exercício: um laço infinito vira um
-  teste falho por limite;
+- cada execução tem os limites de passos, de tempo e de memória do exercício:
+  um laço infinito, uma espera longa (`tempo.dormir(100000)`) ou uma estrutura
+  que só cresce vira um teste falho por limite, e a turma não trava. Os testes
+  em Gandr rodam juntos, com dez vezes o limite de um teste;
+- a resposta roda num ambiente isolado: nada de disco (E3064), rede ou
+  variáveis do sistema; `tempo.dormir` só adianta o relógio, sem esperar, e o
+  sorteio começa sempre da mesma semente (a mesma resposta tem sempre a mesma
+  nota). Módulos de rede, como qualquer módulo que não é da biblioteca padrão,
+  são recusados (E2131);
 - funções proibidas (E2130) são achadas na árvore sintática: chamadas e métodos
   com aquele nome. Uma função que a própria resposta declara com aquele nome não
   conta, e um nome dentro de comentário ou texto também não;
@@ -178,6 +193,80 @@ Na pasta de saída (padrão: `correcao/`, ao lado da pasta de respostas):
 - `relatorios/<arquivo>.md`: testes que passaram, os que falharam com entrada,
   saída esperada e saída obtida (só o nome nos ocultos), e os diagnósticos;
 - `correcao.xml` (JUnit) ou `correcao.tap` (TAP), com `--formato`.
+
+### Rubrica
+
+Com uma ou mais tabelas `[[criterio]]`, a nota vem da rubrica: cada critério
+tem um `nome`, um `peso` (padrão 1) e uma forma de avaliar:
+
+```toml
+[[criterio]]
+nome = "Casos comuns"
+peso = 4
+testes = ["três positivos", "um número só"]   # fração (pelo peso) destes testes; [] = todos
+
+[[criterio]]
+nome = "Sem a função máximo"
+peso = 2
+sem_funcoes_proibidas = true                   # tudo ou nada
+
+[[criterio]]
+nome = "Compila"
+compila = true                                 # tudo ou nada
+
+[[criterio]]
+nome = "Legibilidade e nomes"
+peso = 2
+manual = true                                  # o professor avalia
+```
+
+A nota é 10 vezes a soma de peso vezes resultado, dividida pela soma dos
+pesos. Um critério manual entra na soma dos pesos e vale zero até o professor
+avaliar: o relatório mostra quantos pontos ele vale ("a avaliar (até 2,0)") e
+a planilha avisa "falta avaliar à mão". O relatório de cada aluno ganha a
+tabela da rubrica (critério, peso, resultado e pontos). Com o critério
+`sem_funcoes_proibidas`, usar uma função proibida tira só os pontos dele (sem
+o zero nem o desconto de `desconto_funcao_proibida`). Uma resposta recusada
+continua com zero.
+
+### Modo prova
+
+Com `modo_prova = true` (e o `nivel`, que passa a ser obrigatório):
+
+- o nível é travado: uma resposta que declara qualquer outro `#nível`, acima
+  ou abaixo, é recusada (E2132);
+- `modulos_permitidos` (também fora da prova) limita os módulos que a resposta
+  pode importar; um módulo fora da lista é recusado (E2131). Lista vazia: nenhum
+  módulo;
+- cada correção acrescenta uma linha por resposta a `prova.log`, na pasta de
+  saída: horário (UTC), aluno, arquivo, SHA-256 do arquivo entregue, nota e
+  testes que passaram, separados por tabulação. O relatório de cada aluno
+  mostra o mesmo SHA-256, para conferir depois que a resposta corrigida é a que
+  foi entregue (`sha256sum resposta.gandr`).
+
+`exemplos/exercicios/prova_maior/` é uma prova de exemplo com oito respostas
+e rubrica.
+
+### Similaridade
+
+`--similaridade` (limiar padrão 0.8; `--similaridade=0.9` ou `=90`) compara as
+respostas duas a duas pela árvore sintática normalizada: as posições no código,
+os comentários e os espaços somem, e cada nome vira um número na ordem em que
+aparece, então renomear variáveis ou reescrever comentários não esconde nada.
+A árvore vira uma sequência de símbolos, e a semelhança é o índice de Jaccard
+das sequências de 10 símbolos seguidos que as duas respostas têm em comum. O
+que vem do `arquivo_inicial` do exercício é descontado. Respostas que não
+compilam ficam de fora.
+
+- `similaridade.csv`: um par por linha, do mais parecido ao menos
+  (`similaridade,aluno_a,arquivo_a,aluno_b,arquivo_b,revisao`). A coluna
+  `revisao` é do professor: o que ele escreve nela é mantido quando a correção
+  roda de novo na mesma pasta;
+- `similaridade.md`: os dois códigos de cada par, um depois do outro, para ler.
+
+Semelhança não é prova de cópia: em exercícios curtos, soluções escritas
+separadamente costumam ficar parecidas. A lista é um ponto de partida para a
+revisão humana, nunca uma conclusão.
 
 As respostas são corrigidas em paralelo. As 40 respostas de
 `exemplos/exercicios/soma/` (240 execuções) levam entre 30 e 70 ms numa máquina de 4 núcleos.

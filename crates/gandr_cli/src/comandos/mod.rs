@@ -67,7 +67,10 @@ pub fn cmd_traduzir(args: &[String]) -> ExitCode {
                 return ExitCode::from(64);
             };
             if let Err(e) = std::fs::write(destino, &codigo) {
-                eprintln!("erro: não consegui gravar {destino:?}: {e}");
+                eprintln!(
+                    "erro: não consegui gravar {destino:?}: {}",
+                    gandr_diagnosticos::erro_sistema(&e)
+                );
                 return ExitCode::from(73);
             }
             eprintln!("traduzido para {destino}");
@@ -136,7 +139,10 @@ pub fn cmd_formatar(args: &[String]) -> ExitCode {
                     if verificar {
                         println!("precisa formatar: {nome}");
                     } else if let Err(e) = std::fs::write(caminho, &novo) {
-                        eprintln!("erro: não consegui gravar {nome:?}: {e}");
+                        eprintln!(
+                            "erro: não consegui gravar {nome:?}: {}",
+                            gandr_diagnosticos::erro_sistema(&e)
+                        );
                         return ExitCode::from(73);
                     } else {
                         println!("formatado: {nome}");
@@ -280,7 +286,10 @@ pub fn cmd_diagrama(args: &[String]) -> ExitCode {
     match valor_de(args, &["--saida", "--saída"]) {
         Some(destino) => {
             if let Err(e) = std::fs::write(&destino, saida) {
-                eprintln!("erro: não consegui gravar {destino:?}: {e}");
+                eprintln!(
+                    "erro: não consegui gravar {destino:?}: {}",
+                    gandr_diagnosticos::erro_sistema(&e)
+                );
                 return ExitCode::from(73);
             }
             eprintln!("diagrama gravado em {destino}");
@@ -369,6 +378,9 @@ pub fn cmd_rastrear(args: &[String]) -> ExitCode {
     }
     // Modo acessível: um passo por linha, em texto.
     for k in 0..r.passos.len() {
+        for c in r.coletas.iter().filter(|c| c.passo == k) {
+            println!("   {}", gandr_cli::rastreio::explicar_coleta(c));
+        }
         println!("{}. {}", k + 1, explicar(&p, &r, k));
     }
     final_do_rastro(&p, &r);

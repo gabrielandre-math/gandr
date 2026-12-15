@@ -58,6 +58,8 @@ pub struct Compilador<'a> {
     devolver_ultima: bool,
     /// Declaração do `isto` de cada método sendo compilado.
     isto: Vec<Option<Id>>,
+    /// Global da classe cujo corpo está sendo compilado.
+    classe_atual: Option<u32>,
     /// Posição local que guarda o objeto de cada `?.` aberto.
     alvos: Vec<u16>,
 }
@@ -70,6 +72,7 @@ pub fn compilar(programa: &Programa, analise: &Analise, devolver_ultima: bool) -
         funcs: vec![EstadoFuncao::novo("principal")],
         devolver_ultima,
         isto: Vec::new(),
+        classe_atual: None,
         alvos: Vec::new(),
     };
     c.topo(&programa.instrucoes);
@@ -156,6 +159,7 @@ impl<'a> Compilador<'a> {
         }
         f.proto.proxima_marca = None;
         f.proto.capturas = f.capturas.iter().map(|(_, c)| *c).collect();
+        f.proto.classe = self.classe_atual;
         f.proto
     }
 

@@ -1,0 +1,10 @@
+erro[E3013]: o vetor contém a si mesmo (um ciclo) e não pode virar JSON
+ --> ciclos_json.gandr:6:9
+  |
+6 | escreva(formatos.json(a))
+  |         ^^^^^^^^^^^^^^^^ o erro aconteceu aqui
+  |
+  = explicação: JSON só representa árvores: um vetor, dicionário ou objeto que aparece dentro de si mesmo nunca terminaria de ser escrito
+  = sugestão: guarde um identificador (um número ou um nome) no lugar da referência que fecha o ciclo
+  = saiba mais: gandr explicar E3013
+

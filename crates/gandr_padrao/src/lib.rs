@@ -174,22 +174,10 @@ fn ler_texto_real(t: &str) -> Option<f64> {
     t.parse::<f64>().ok()
 }
 
-/// Cópia profunda (vetores, dicionários e tuplas novos em todos os níveis).
+/// Cópia profunda (vetores, dicionários, conjuntos e tuplas novos em todos
+/// os níveis; ciclos continuam ciclos na cópia).
 fn clonar_profundo(v: &Valor) -> Valor {
-    match v {
-        Valor::Vetor(x) => Valor::vetor(x.borrow().iter().map(clonar_profundo).collect()),
-        Valor::Tupla(x) => Valor::tupla(x.iter().map(clonar_profundo).collect()),
-        Valor::Dicionario(d) => {
-            let mut n = Dic::default();
-            for (k, x) in &d.borrow().entradas {
-                if let Some(c) = Chave::de(k) {
-                    n.inserir(c, k.clone(), clonar_profundo(x));
-                }
-            }
-            Valor::Dicionario(Rc::new(RefCell::new(n)))
-        }
-        v => v.clone(),
-    }
+    v.clonar_profundo()
 }
 
 /// Ordenação estável (merge sort) com comparação que pode falhar.
@@ -514,7 +502,7 @@ fn nativa(nome: &str) -> Option<FnNativa> {
             Ok(Valor::Real(x.sqrt()))
         },
         "potência" => |_, args| Ok(Valor::Real(real(args, 0)?.powf(real(args, 1)?))),
-        "vetor" => |_, args| {
+        "vetor" => |vm, args| {
             let n = int(args, 0)?;
             if n < 0 {
                 return Err(invalida(format!("tamanho negativo para vetor: {n}")));
@@ -522,6 +510,7 @@ fn nativa(nome: &str) -> Option<FnNativa> {
             if n > 100_000_000 {
                 return Err(invalida(format!("vetor grande demais: {n} elementos")));
             }
+            vm.reservar(n as usize * std::mem::size_of::<Valor>())?;
             let v = args.get(1).cloned().unwrap_or(Valor::Nulo);
             Ok(Valor::vetor((0..n).map(|_| clonar_profundo(&v)).collect()))
         },
@@ -1058,22 +1047,29 @@ fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
                     .collect(),
             ))
         },
-        (Dicionario, "contém") => |_, a| {
-            let k = a.get(1).cloned().unwrap_or(Valor::Nulo);
-            Ok(Valor::Logico(Chave::de(&k).is_some_and(|c| {
-                dic(a, 0).map(|d| d.borrow().contem(&c)).unwrap_or(false)
-            })))
-        },
-        (Dicionario, "obter") => |_, a| {
+        (Dicionario, "contém") => |vm, a| {
             let k = a.get(1).cloned().unwrap_or(Valor::Nulo);
             let d = dic(a, 0)?;
-            let r = Chave::de(&k).and_then(|c| d.borrow().obter(&c).cloned());
+            Ok(Valor::Logico(vm.dic_contem(&d, &k)?))
+        },
+        (Dicionario, "obter") => |vm, a| {
+            let k = a.get(1).cloned().unwrap_or(Valor::Nulo);
+            let d = dic(a, 0)?;
+            let r = if gandr_vm::dispersao::usa_dispersao(&k) {
+                vm.dic_obter(&d, &k)?
+            } else {
+                Chave::de(&k).and_then(|c| d.borrow().obter(&c).cloned())
+            };
             Ok(r.unwrap_or_else(|| a.get(2).cloned().unwrap_or(Valor::Nulo)))
         },
-        (Dicionario, "remover") => |_, a| {
+        (Dicionario, "remover") => |vm, a| {
             let k = a.get(1).cloned().unwrap_or(Valor::Nulo);
             let d = dic(a, 0)?;
-            let r = Chave::de(&k).and_then(|c| d.borrow_mut().remover(&c));
+            let r = if gandr_vm::dispersao::usa_dispersao(&k) {
+                vm.dic_remover(&d, &k)?
+            } else {
+                Chave::de(&k).and_then(|c| d.borrow_mut().remover(&c))
+            };
             Ok(Valor::Logico(r.is_some()))
         },
         (Dicionario, "limpar") => |_, a| {

@@ -1,0 +1,367 @@
+//! Coletor de ciclos sobre a contagem de referências.
+//!
+//! Os valores do Gandr são contados (`Rc`): um vetor, objeto ou dicionário é
+//! liberado quando a última referência some. Um ciclo (`a.outro = b`,
+//! `b.outro = a`, ou `v.adicionar(v)`) nunca chega a zero, e sem coletor o
+//! programa que cria muitos ciclos só cresce.
+//!
+//! O coletor segue o algoritmo síncrono de Bacon e Rajan:
+//!
+//! 1. **Candidatos.** Quando uma referência a uma coleção some e a contagem
+//!    dela cai para um valor maior que zero, a coleção pode ter virado lixo
+//!    preso num ciclo; ela entra na lista de candidatos (guardada como
+//!    referência fraca, que não segura o valor). A máquina avisa nos pontos
+//!    em que solta valores: variáveis sobrescritas, quadros que retornam,
+//!    resultados descartados, argumentos de funções da biblioteca e os campos
+//!    de objetos e coleções liberados.
+//! 2. **Coleta.** Quando a lista passa de um limite, o coletor percorre o que
+//!    os candidatos alcançam e conta, para cada valor, quantas referências vêm
+//!    de dentro desse pedaço (a "exclusão de teste": como se as referências
+//!    internas fossem apagadas). Um valor com mais referências do que as
+//!    internas é segurado de fora (uma variável, a pilha, uma classe) e está
+//!    vivo, assim como tudo o que ele alcança. O resto só é segurado por si
+//!    mesmo: é lixo.
+//! 3. **Liberação.** O conteúdo do lixo é esvaziado, o que quebra os ciclos,
+//!    e a contagem de referências libera o resto.
+//!
+//! O limite cresce com o tamanho do que a última coleta percorreu, então o
+//! custo total fica proporcional ao trabalho do programa.
+
+use crate::valor::{Closure, Dic, Iterador, Memo, Objeto, Valor};
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+use std::rc::{Rc, Weak};
+
+/// Referência fraca a um valor que pode estar num ciclo.
+enum Fraca {
+    Vetor(Weak<RefCell<Vec<Valor>>>),
+    Dicionario(Weak<RefCell<Dic>>),
+    Conjunto(Weak<RefCell<Dic>>),
+    Objeto(Weak<Objeto>),
+    Celula(Weak<RefCell<Valor>>),
+    Funcao(Weak<Closure>),
+    Iter(Weak<RefCell<Iterador>>),
+    Memo(Weak<Memo>),
+}
+
+impl Fraca {
+    fn de(v: &Valor) -> Option<Fraca> {
+        Some(match v {
+            Valor::Vetor(x) => Fraca::Vetor(Rc::downgrade(x)),
+            Valor::Dicionario(x) => Fraca::Dicionario(Rc::downgrade(x)),
+            Valor::Conjunto(x) => Fraca::Conjunto(Rc::downgrade(x)),
+            Valor::Objeto(x) => Fraca::Objeto(Rc::downgrade(x)),
+            Valor::Celula(x) => Fraca::Celula(Rc::downgrade(x)),
+            Valor::Funcao(x) if !x.capturas.is_empty() => Fraca::Funcao(Rc::downgrade(x)),
+            Valor::Iter(x) => Fraca::Iter(Rc::downgrade(x)),
+            Valor::Memo(x) => Fraca::Memo(Rc::downgrade(x)),
+            _ => return None,
+        })
+    }
+
+    fn subir(&self) -> Option<Valor> {
+        Some(match self {
+            Fraca::Vetor(x) => Valor::Vetor(x.upgrade()?),
+            Fraca::Dicionario(x) => Valor::Dicionario(x.upgrade()?),
+            Fraca::Conjunto(x) => Valor::Conjunto(x.upgrade()?),
+            Fraca::Objeto(x) => Valor::Objeto(x.upgrade()?),
+            Fraca::Celula(x) => Valor::Celula(x.upgrade()?),
+            Fraca::Funcao(x) => Valor::Funcao(x.upgrade()?),
+            Fraca::Iter(x) => Valor::Iter(x.upgrade()?),
+            Fraca::Memo(x) => Valor::Memo(x.upgrade()?),
+        })
+    }
+}
+
+/// Tamanho da lista de candidatos que dispara a primeira coleta.
+pub const LIMITE_INICIAL: usize = 10_000;
+
+thread_local! {
+    static CANDIDATOS: RefCell<Vec<Fraca>> = const { RefCell::new(Vec::new()) };
+    static LIMITE: Cell<usize> = const { Cell::new(LIMITE_INICIAL) };
+    /// Ligado enquanto o coletor solta o lixo: o que sai dali já é lixo e não
+    /// precisa voltar para a lista.
+    static SOLTANDO: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Uma referência a `v` acabou de sumir e a contagem dele continua maior que
+/// zero: `v` vira candidato a raiz de um ciclo.
+#[inline]
+pub(crate) fn candidato(v: &Valor) {
+    let Some(f) = Fraca::de(v) else {
+        return;
+    };
+    if SOLTANDO.with(|s| s.get()) {
+        return;
+    }
+    let _ = CANDIDATOS.try_with(|c| {
+        if let Ok(mut c) = c.try_borrow_mut() {
+            c.push(f);
+        }
+    });
+}
+
+/// A lista de candidatos passou do limite?
+#[inline]
+pub(crate) fn hora_de_coletar() -> bool {
+    let n = CANDIDATOS.try_with(|c| c.try_borrow().map(|c| c.len()).unwrap_or(0));
+    n.unwrap_or(0) > LIMITE.with(|l| l.get())
+}
+
+/// Quantos candidatos esperam a próxima coleta.
+pub fn candidatos_pendentes() -> usize {
+    CANDIDATOS
+        .try_with(|c| c.try_borrow().map(|c| c.len()).unwrap_or(0))
+        .unwrap_or(0)
+}
+
+/// O que uma coleta fez.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Coleta {
+    /// Valores percorridos (alcançados pelos candidatos).
+    pub examinados: usize,
+    /// Valores liberados (vetores, dicionários, objetos, funções...).
+    pub liberados: usize,
+    /// Valores que o aluno enxerga (objetos e coleções) liberados: o nome
+    /// (a classe, ou "vetor", "dicionário", "conjunto") e o endereço, que o
+    /// painel de memória usa para achar o número que tinha dado ao valor.
+    pub valores: Vec<(Rc<str>, usize)>,
+}
+
+fn endereco(v: &Valor) -> usize {
+    v.endereco().unwrap_or(0)
+}
+
+/// Os filhos de `v` que podem estar em ciclos. `None`: não deu para olhar
+/// dentro agora (alguém está mudando o valor); ele conta como vivo.
+fn filhos(v: &Valor, saida: &mut Vec<Valor>) -> bool {
+    fn no(x: &Valor) -> bool {
+        matches!(
+            x,
+            Valor::Vetor(_)
+                | Valor::Dicionario(_)
+                | Valor::Conjunto(_)
+                | Valor::Objeto(_)
+                | Valor::Celula(_)
+                | Valor::Funcao(_)
+                | Valor::Tupla(_)
+                | Valor::Iter(_)
+                | Valor::Memo(_)
+        )
+    }
+    let mut por = |x: &Valor| {
+        if no(x) {
+            saida.push(x.clone());
+        }
+    };
+    match v {
+        Valor::Vetor(x) => match x.try_borrow() {
+            Ok(b) => b.iter().for_each(&mut por),
+            Err(_) => return false,
+        },
+        Valor::Dicionario(x) | Valor::Conjunto(x) => match x.try_borrow() {
+            Ok(b) => b.entradas.iter().for_each(|(k, v)| {
+                por(k);
+                por(v);
+            }),
+            Err(_) => return false,
+        },
+        Valor::Objeto(o) => match o.campos.try_borrow() {
+            Ok(b) => b.iter().for_each(&mut por),
+            Err(_) => return false,
+        },
+        Valor::Celula(c) => match c.try_borrow() {
+            Ok(b) => por(&b),
+            Err(_) => return false,
+        },
+        Valor::Funcao(f) => {
+            for c in &f.capturas {
+                por(&Valor::Celula(c.clone()));
+            }
+        }
+        Valor::Tupla(t) => t.iter().for_each(&mut por),
+        Valor::Iter(it) => match it.try_borrow() {
+            Ok(b) => match &*b {
+                Iterador::Vetor(x, _) => por(&Valor::Vetor(x.clone())),
+                Iterador::Lista(xs, _) => xs.iter().for_each(&mut por),
+                Iterador::Objeto(x) => por(x),
+                Iterador::Intervalo(..) => {}
+            },
+            Err(_) => return false,
+        },
+        Valor::Memo(m) => {
+            por(&m.funcao);
+            match m.cache.try_borrow() {
+                Ok(b) => b.values().for_each(&mut por),
+                Err(_) => return false,
+            }
+        }
+        _ => {}
+    }
+    true
+}
+
+/// Referências fortes ao valor (todas: de dentro e de fora do pedaço).
+fn contagem(v: &Valor) -> usize {
+    match v {
+        Valor::Vetor(x) => Rc::strong_count(x),
+        Valor::Dicionario(x) | Valor::Conjunto(x) => Rc::strong_count(x),
+        Valor::Objeto(x) => Rc::strong_count(x),
+        Valor::Celula(x) => Rc::strong_count(x),
+        Valor::Funcao(x) => Rc::strong_count(x),
+        Valor::Tupla(x) => Rc::strong_count(x),
+        Valor::Iter(x) => Rc::strong_count(x),
+        Valor::Memo(x) => Rc::strong_count(x),
+        _ => usize::MAX,
+    }
+}
+
+/// Esvazia um valor que é lixo, guardando o conteúdo em `sacola` (que será
+/// solta depois, quando nenhum valor do pedaço estiver mais emprestado).
+fn esvaziar(v: &Valor, sacola: &mut Vec<Valor>) {
+    match v {
+        Valor::Vetor(x) => {
+            if let Ok(mut b) = x.try_borrow_mut() {
+                sacola.append(&mut b);
+            }
+        }
+        Valor::Dicionario(x) | Valor::Conjunto(x) => {
+            if let Ok(mut b) = x.try_borrow_mut() {
+                let d = std::mem::take(&mut *b);
+                sacola.extend(d.entradas.into_iter().flat_map(|(k, v)| [k, v]));
+            }
+        }
+        Valor::Objeto(o) => {
+            if let Ok(mut b) = o.campos.try_borrow_mut() {
+                for c in b.iter_mut() {
+                    sacola.push(std::mem::replace(c, Valor::Nulo));
+                }
+            }
+        }
+        Valor::Celula(c) => {
+            if let Ok(mut b) = c.try_borrow_mut() {
+                sacola.push(std::mem::replace(&mut *b, Valor::Nulo));
+            }
+        }
+        Valor::Iter(it) => {
+            if let Ok(mut b) = it.try_borrow_mut() {
+                let velho = std::mem::replace(&mut *b, Iterador::Lista(Vec::new(), 0));
+                match velho {
+                    Iterador::Vetor(x, _) => sacola.push(Valor::Vetor(x)),
+                    Iterador::Lista(xs, _) => sacola.extend(xs),
+                    Iterador::Objeto(x) => sacola.push(x),
+                    Iterador::Intervalo(..) => {}
+                }
+            }
+        }
+        Valor::Memo(m) => {
+            if let Ok(mut b) = m.cache.try_borrow_mut() {
+                sacola.extend(b.drain().map(|(_, v)| v));
+            }
+        }
+        // Funções e tuplas não mudam: um ciclo por elas passa sempre por uma
+        // célula, vetor ou objeto, que é esvaziado.
+        _ => {}
+    }
+}
+
+/// Coleta os ciclos que os candidatos alcançam. Devolve o que foi feito.
+pub(crate) fn coletar() -> Coleta {
+    let fracas: Vec<Fraca> = CANDIDATOS
+        .try_with(|c| {
+            c.try_borrow_mut()
+                .map(|mut c| std::mem::take(&mut *c))
+                .unwrap_or_default()
+        })
+        .unwrap_or_default();
+    // Os nós: uma referência forte a cada valor alcançado, sem repetição.
+    let mut nos: Vec<Valor> = Vec::new();
+    let mut indice: HashMap<usize, usize> = HashMap::new();
+    let mut opacos: Vec<bool> = Vec::new();
+    let mut fila: Vec<Valor> = Vec::new();
+    for f in fracas {
+        if let Some(v) = f.subir() {
+            fila.push(v);
+        }
+        while let Some(v) = fila.pop() {
+            let e = endereco(&v);
+            if indice.contains_key(&e) {
+                continue;
+            }
+            indice.insert(e, nos.len());
+            let mut fs = Vec::new();
+            opacos.push(!filhos(&v, &mut fs));
+            nos.push(v);
+            fila.extend(fs);
+        }
+    }
+    let n = nos.len();
+    if n == 0 {
+        return Coleta::default();
+    }
+    // Referências internas: quantas setas de dentro do pedaço chegam em cada nó.
+    let mut internas = vec![0usize; n];
+    let mut arestas: Vec<Vec<usize>> = Vec::with_capacity(n);
+    let mut fs = Vec::new();
+    for v in &nos {
+        fs.clear();
+        filhos(v, &mut fs);
+        let alvos: Vec<usize> = fs
+            .iter()
+            .filter_map(|x| indice.get(&endereco(x)).copied())
+            .collect();
+        for &a in &alvos {
+            internas[a] += 1;
+        }
+        arestas.push(alvos);
+    }
+    drop(fs);
+    // Vivos: segurados de fora (a lista `nos` segura uma referência a cada um)
+    // e tudo o que eles alcançam.
+    let mut vivo = vec![false; n];
+    let mut pendentes: Vec<usize> = Vec::new();
+    for i in 0..n {
+        let de_fora = contagem(&nos[i]).saturating_sub(1) > internas[i];
+        if de_fora || opacos[i] {
+            vivo[i] = true;
+            pendentes.push(i);
+        }
+    }
+    while let Some(i) = pendentes.pop() {
+        for &a in &arestas[i] {
+            if !vivo[a] {
+                vivo[a] = true;
+                pendentes.push(a);
+            }
+        }
+    }
+    let mut coleta = Coleta {
+        examinados: n,
+        ..Coleta::default()
+    };
+    let mut sacola = Vec::new();
+    for (i, v) in nos.iter().enumerate() {
+        if vivo[i] {
+            continue;
+        }
+        coleta.liberados += 1;
+        let nome: Option<Rc<str>> = match v {
+            Valor::Objeto(o) => Some(o.classe.nome.clone()),
+            Valor::Vetor(_) => Some("vetor".into()),
+            Valor::Dicionario(_) => Some("dicionário".into()),
+            Valor::Conjunto(_) => Some("conjunto".into()),
+            _ => None,
+        };
+        if let Some(nome) = nome {
+            coleta.valores.push((nome, endereco(v)));
+        }
+        esvaziar(v, &mut sacola);
+    }
+    // O próximo limite acompanha o tamanho do que foi percorrido.
+    LIMITE.with(|l| l.set(LIMITE_INICIAL.max(n)));
+    SOLTANDO.with(|s| s.set(true));
+    drop(nos);
+    crate::memoria::soltar_todos(sacola);
+    SOLTANDO.with(|s| s.set(false));
+    coleta
+}

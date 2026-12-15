@@ -20,7 +20,11 @@ fn gravar(destino: &Path, texto: &str) -> Result<(), ExitCode> {
         }
     }
     std::fs::write(destino, texto).map_err(|e| {
-        eprintln!("erro: não consegui gravar {}: {e}", destino.display());
+        eprintln!(
+            "erro: não consegui gravar {}: {}",
+            destino.display(),
+            gandr_diagnosticos::erro_sistema(&e)
+        );
         ExitCode::from(73)
     })
 }
@@ -289,7 +293,42 @@ notas.csv e um relatório por aluno em relatorios/.
 
   --saida <pasta>        onde gravar (padrão: correcao/ ao lado da pasta de respostas)
   --formato <f>          também grava junit (correcao.xml) ou tap (correcao.tap)
+  --similaridade[=<x>]   compara as respostas pela árvore sintática e grava
+                         similaridade.csv e similaridade.md com os pares de
+                         semelhança acima de x (padrão 0.8; aceita 0.8 ou 80)
 ";
+
+/// Acrescenta uma linha por correção ao registro da prova (cria o arquivo,
+/// com o cabeçalho, na primeira vez).
+fn registrar_prova(registro: &Path, correcoes: &[corretor::Correcao]) -> Result<(), ExitCode> {
+    use gandr_cli::prova;
+    use std::io::Write;
+    if let Some(pai) = registro.parent() {
+        let _ = std::fs::create_dir_all(pai);
+    }
+    let novo = !registro.exists();
+    let quando = prova::agora();
+    let mut texto = String::new();
+    if novo {
+        texto.push_str(prova::CABECALHO);
+    }
+    for c in correcoes {
+        texto.push_str(&prova::linha_de_registro(c, quando));
+    }
+    std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(registro)
+        .and_then(|mut f| f.write_all(texto.as_bytes()))
+        .map_err(|e| {
+            eprintln!(
+                "erro: não consegui gravar {}: {}",
+                registro.display(),
+                gandr_diagnosticos::erro_sistema(&e)
+            );
+            ExitCode::from(73)
+        })
+}
 
 /// `gandr corrigir exercicio.toml respostas/`.
 pub fn cmd_corrigir(args: &[String]) -> ExitCode {
@@ -341,6 +380,24 @@ pub fn cmd_corrigir(args: &[String]) -> ExitCode {
                 .map(|p| p.join("correcao"))
                 .unwrap_or_else(|| PathBuf::from("correcao"))
         });
+    let similaridade = match args.iter().find(|a| a.starts_with("--similaridade")) {
+        None => None,
+        Some(a) => {
+            match a.strip_prefix("--similaridade").unwrap_or("") {
+                "" => Some(gandr_cli::similaridade::LIMIAR_PADRAO),
+                resto => match resto
+                    .strip_prefix('=')
+                    .and_then(gandr_cli::similaridade::limiar_de)
+                {
+                    Some(x) => Some(x),
+                    None => {
+                        eprintln!("erro: --similaridade=<x> precisa de um número de 0 a 1 (ou de 0 a 100)");
+                        return ExitCode::from(64);
+                    }
+                },
+            }
+        }
+    };
     let inicio = Instant::now();
     let correcoes = corretor::corrigir_todas(&ex, &respostas);
     let duracao = inicio.elapsed();
@@ -375,6 +432,37 @@ pub fn cmd_corrigir(args: &[String]) -> ExitCode {
             }
         }
         _ => {}
+    }
+    if let Some(limiar) = similaridade {
+        let planilha = destino.join("similaridade.csv");
+        let anterior = std::fs::read_to_string(&planilha).ok();
+        let (n, csv, md) = corretor::similaridade(&ex, &correcoes, limiar, anterior.as_deref());
+        if let Err(c) = gravar(&planilha, &csv) {
+            return c;
+        }
+        if let Err(c) = gravar(&destino.join("similaridade.md"), &md) {
+            return c;
+        }
+        println!(
+            "similaridade: {} acima de {:.0}% em {} (revise antes de concluir qualquer coisa)",
+            match n {
+                0 => "nenhum par".to_string(),
+                1 => "1 par".to_string(),
+                n => format!("{n} pares"),
+            },
+            limiar * 100.0,
+            corretor::mostrar_caminho(&planilha)
+        );
+    }
+    if ex.modo_prova {
+        let registro = destino.join("prova.log");
+        if let Err(c) = registrar_prova(&registro, &correcoes) {
+            return c;
+        }
+        println!(
+            "modo prova: execuções registradas em {}",
+            corretor::mostrar_caminho(&registro)
+        );
     }
     print!("{}", corretor::tabela(&correcoes));
     let media = correcoes.iter().map(|c| c.nota).sum::<f64>() / correcoes.len() as f64;

@@ -17,7 +17,7 @@
 //! no fim das linhas e a quebra de linha final são ignorados
 //! (`gandr_padrao::testador::comparar_saidas`).
 
-use crate::exercicio::Exercicio;
+use crate::exercicio::{Avaliacao, Exercicio};
 use crate::testes::{caminho_visivel, funcoes_com_teste, CasoCi, SuiteCi};
 use crate::{
     compilar_projeto, executar_projeto, ler_do_disco, nomes_globais, nova_vm,
@@ -29,7 +29,7 @@ use gandr_diagnosticos::{
 use gandr_padrao::testador::{self as modulo, comparar_saidas, Comparacao, Configuracao, Situacao};
 use gandr_semantica::Contexto;
 use gandr_sintaxe::ast::*;
-use gandr_vm::{Captura, ErroExec, Valor};
+use gandr_vm::{Captura, ErroExec, Isolado, Valor};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -37,6 +37,50 @@ const NAO_RODOU: &str = "a resposta não rodou (veja os diagnósticos)";
 
 /// Limite de passos quando o exercício não diz outro.
 pub const LIMITE_PADRAO: u64 = 10_000_000;
+
+/// Tempo de cada teste quando o exercício não diz outro (milissegundos).
+pub const LIMITE_TEMPO_PADRAO_MS: u64 = 2_000;
+
+/// Memória de cada teste quando o exercício não diz outro (MiB).
+pub const LIMITE_MEMORIA_PADRAO_MB: u64 = 256;
+
+/// Os testes em Gandr rodam juntos, numa execução só: o limite de tempo e o
+/// de passos deles é este múltiplo do limite de um teste.
+const MULTIPLO_TESTES_GANDR: u64 = 10;
+
+/// Limites de uma execução da resposta.
+#[derive(Debug, Clone, Copy)]
+pub struct Limites {
+    pub passos: u64,
+    pub tempo: Duration,
+    pub memoria: usize,
+}
+
+impl Limites {
+    pub fn do_exercicio(ex: &Exercicio) -> Limites {
+        Limites {
+            passos: ex.limite_passos.unwrap_or(LIMITE_PADRAO),
+            tempo: Duration::from_millis(ex.limite_tempo_ms.unwrap_or(LIMITE_TEMPO_PADRAO_MS)),
+            memoria: ex.limite_memoria_mb.unwrap_or(LIMITE_MEMORIA_PADRAO_MB) as usize
+                * 1024
+                * 1024,
+        }
+    }
+
+    fn aplicar(&self, vm: &mut gandr_vm::Vm) {
+        vm.limite_passos = Some(self.passos);
+        vm.limite_tempo = Some(self.tempo);
+        vm.limite_memoria = Some(self.memoria);
+    }
+
+    fn vezes(&self, n: u64) -> Limites {
+        Limites {
+            passos: self.passos.saturating_mul(n),
+            tempo: self.tempo.saturating_mul(n as u32),
+            memoria: self.memoria,
+        }
+    }
+}
 
 /// Extensões que o corretor aceita.
 pub const EXTENSOES: &[&str] = &["gandr", "alg", "por", "delegua", "egua"];
@@ -68,6 +112,17 @@ pub struct ResultadoCaso {
     pub duracao: Duration,
 }
 
+/// O resultado de um critério da rubrica para uma resposta.
+#[derive(Debug, Clone)]
+pub struct ResultadoCriterio {
+    pub nome: String,
+    pub peso: f64,
+    /// De 0 a 1; `None` num critério manual (o professor avalia).
+    pub fracao: Option<f64>,
+    /// Como o resultado saiu ("2 de 3 testes", "usa função proibida").
+    pub detalhe: String,
+}
+
 /// A correção de uma resposta.
 #[derive(Debug, Clone)]
 pub struct Correcao {
@@ -83,6 +138,10 @@ pub struct Correcao {
     /// Observações curtas para a planilha e o relatório.
     pub observacoes: Vec<String>,
     pub duracao: Duration,
+    /// SHA-256 do arquivo entregue (o modo prova registra e mostra).
+    pub hash: Option<String>,
+    /// Critérios da rubrica (vazio sem rubrica).
+    pub criterios: Vec<ResultadoCriterio>,
 }
 
 impl Correcao {
@@ -522,6 +581,29 @@ fn preparar(ex: &Exercicio, caminho: &Path, original: &str) -> Preparo {
                     .explicando("a resposta é corrigida sozinha, sem outros arquivos")
                     .sugerindo("escreva tudo no próprio arquivo da resposta"),
                 );
+            } else if let Some(lista) = ex
+                .modulos_permitidos
+                .as_ref()
+                .filter(|l| !l.iter().any(|x| sem_acentos(x) == m))
+            {
+                let permitidos = if lista.is_empty() {
+                    "nenhum módulo".to_string()
+                } else {
+                    lista
+                        .iter()
+                        .map(|x| format!("`{x}`"))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                };
+                caixa.push(
+                    Diagnostico::erro(
+                        "E2131",
+                        format!("o exercício não deixa usar o módulo `{}`", imp.modulo),
+                    )
+                    .em(imp.span_modulo, "módulo fora da lista")
+                    .explicando(format!("o professor liberou só: {permitidos}"))
+                    .sugerindo("resolva sem este módulo"),
+                );
             } else if MODULOS_RECUSADOS.contains(&m.as_str()) {
                 caixa.push(
                     Diagnostico::erro("E2131", format!("o corretor não deixa usar o módulo `{}`", imp.modulo))
@@ -539,7 +621,7 @@ fn preparar(ex: &Exercicio, caminho: &Path, original: &str) -> Preparo {
             programa.nivel = None;
         }
         match programa.nivel {
-            Some((n, s)) if n > nivel_ex => {
+            Some((n, s)) if n > nivel_ex && !ex.modo_prova => {
                 caixa.push(
                     Diagnostico::erro(
                         "E2132",
@@ -561,6 +643,28 @@ fn preparar(ex: &Exercicio, caminho: &Path, original: &str) -> Preparo {
                     )),
                 );
             }
+            Some((n, s)) if ex.modo_prova && n != nivel_ex => {
+                caixa.push(
+                    Diagnostico::erro(
+                        "E2132",
+                        format!(
+                            "na prova o nível é travado em {}, mas a resposta declara #nível {}",
+                            nivel_ex.nome(),
+                            n.nome()
+                        ),
+                    )
+                    .em(s, "nível diferente do da prova")
+                    .explicando(format!(
+                        "no modo prova vale só o nível {} ({})",
+                        nivel_ex.nome(),
+                        nivel_ex.disciplina()
+                    ))
+                    .sugerindo(format!(
+                        "apague esta linha ou escreva `#nível {}`",
+                        nivel_ex.nome()
+                    )),
+                );
+            }
             Some(_) => {}
             None => programa.nivel = Some((nivel_ex, Span::default())),
         }
@@ -568,6 +672,7 @@ fn preparar(ex: &Exercicio, caminho: &Path, original: &str) -> Preparo {
     if !caixa.is_empty() {
         for d in &caixa {
             prep.observacoes.push(match d.codigo {
+                "E2132" if ex.modo_prova => "recusada: nível diferente do da prova".to_string(),
                 "E2132" => "recusada: nível acima do exercício".to_string(),
                 _ => format!("recusada: {}", d.mensagem),
             });
@@ -636,7 +741,8 @@ fn preparar(ex: &Exercicio, caminho: &Path, original: &str) -> Preparo {
     prep
 }
 
-fn motivo_do_erro(e: &ErroExec, fonte: &Fonte, limite: u64) -> String {
+fn motivo_do_erro(e: &ErroExec, fonte: &Fonte, limites: &Limites) -> String {
+    let limite = limites.passos;
     let linha = e
         .span
         .map(|s| format!(" na linha {}", fonte.posicao(s.inicio).linha))
@@ -646,18 +752,31 @@ fn motivo_do_erro(e: &ErroExec, fonte: &Fonte, limite: u64) -> String {
             "passou do limite de {} passos e foi interrompido{linha} (laço infinito?)",
             milhares(limite)
         ),
+        "E3024" => format!(
+            "passou do limite de tempo de {} ms e foi interrompido{linha} (laço infinito ou espera longa?)",
+            milhares(limites.tempo.as_millis() as u64)
+        ),
+        "E3023" => format!(
+            "passou do limite de memória de {} MiB e foi interrompido{linha}",
+            milhares((limites.memoria / (1024 * 1024)) as u64)
+        ),
+        "E3020" => format!("passou do limite de chamadas aninhadas e foi interrompido{linha} (recursão sem caso base?)"),
         "E3030" => format!("pediu mais entradas com leia() do que o teste fornece{linha}"),
         c => format!("parou com o erro {c}{linha}: {}", e.mensagem),
     }
 }
 
-fn rodar_caso(c: &Compilado, entrada: &str, limite: u64) -> (String, Option<ErroExec>, Duration) {
+fn rodar_caso(
+    c: &Compilado,
+    entrada: &str,
+    limites: &Limites,
+) -> (String, Option<ErroExec>, Duration) {
     modulo::reiniciar();
     let inicio = Instant::now();
     let cap = Captura::com_entrada(entrada);
     let saida = cap.saida.clone();
-    let mut vm = nova_vm(Box::new(cap));
-    vm.limite_passos = Some(limite);
+    let mut vm = nova_vm(Box::new(Isolado::sem_arquivos(cap)));
+    limites.aplicar(&mut vm);
     let r = vm.executar(c.principal.clone(), c.nglobais);
     drop(vm);
     let s = saida.borrow().clone();
@@ -668,8 +787,9 @@ fn rodar_caso(c: &Compilado, entrada: &str, limite: u64) -> (String, Option<Erro
 fn rodar_testes_gandr(
     ex: &Exercicio,
     codigo: &str,
-    limite: u64,
+    limites: &Limites,
 ) -> Result<Vec<ResultadoCaso>, String> {
+    let limite = limites.passos;
     let Some((caminho, texto)) = &ex.testes_gandr else {
         return Ok(Vec::new());
     };
@@ -709,8 +829,8 @@ fn rodar_testes_gandr(
     let entrada = ex.testes.first().map(|t| t.entrada.as_str()).unwrap_or("");
     let captura = Captura::com_entrada(entrada);
     let saida = captura.saida.clone();
-    let mut vm = nova_vm(Box::new(captura));
-    vm.limite_passos = Some(limite);
+    let mut vm = nova_vm(Box::new(Isolado::sem_arquivos(captura)));
+    limites.vezes(MULTIPLO_TESTES_GANDR).aplicar(&mut vm);
     modulo::configurar(Configuracao {
         coletar: true,
         filtro: None,
@@ -826,8 +946,14 @@ pub fn corrigir_resposta(ex: &Exercicio, caminho: &Path) -> Correcao {
         .file_name()
         .map(|n| n.to_string_lossy().to_string())
         .unwrap_or_default();
-    let original = match std::fs::read_to_string(caminho) {
-        Ok(t) => t.replace("\r\n", "\n"),
+    let lido = std::fs::read(caminho).and_then(|b| {
+        let hash = crate::prova::sha256(&b);
+        String::from_utf8(b)
+            .map(|t| (t, hash))
+            .map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidData))
+    });
+    let (original, hash) = match lido {
+        Ok((t, h)) => (t.replace("\r\n", "\n"), h),
         Err(e) => {
             return Correcao {
                 aluno: nome_do_aluno("", caminho),
@@ -836,13 +962,18 @@ pub fn corrigir_resposta(ex: &Exercicio, caminho: &Path) -> Correcao {
                 nota: 0.0,
                 casos: Vec::new(),
                 diagnosticos: Vec::new(),
-                observacoes: vec![format!("não consegui ler o arquivo: {e}")],
+                observacoes: vec![format!(
+                    "não consegui ler o arquivo: {}",
+                    gandr_diagnosticos::erro_sistema(&e)
+                )],
                 duracao: inicio.elapsed(),
+                hash: None,
+                criterios: Vec::new(),
             }
         }
     };
     let aluno = nome_do_aluno(&original, caminho);
-    let limite = ex.limite_passos.unwrap_or(LIMITE_PADRAO);
+    let limites = Limites::do_exercicio(ex);
     let prep = preparar(ex, caminho, &original);
     let mut casos = Vec::new();
     let mut observacoes = prep.observacoes.clone();
@@ -850,11 +981,11 @@ pub fn corrigir_resposta(ex: &Exercicio, caminho: &Path) -> Correcao {
     match &prep.compilado {
         Some(c) => {
             for t in &ex.testes {
-                let (obtido, erro, duracao) = rodar_caso(c, &t.entrada, limite);
+                let (obtido, erro, duracao) = rodar_caso(c, &t.entrada, &limites);
                 let comparacao = comparar_saidas(&obtido, &t.saida);
                 let (passou, motivo) = match &erro {
                     Some(e) if e.codigo != "E0000" => {
-                        (false, Some(motivo_do_erro(e, &prep.fonte, limite)))
+                        (false, Some(motivo_do_erro(e, &prep.fonte, &limites)))
                     }
                     _ => match &comparacao {
                         // num teste oculto, a diferença entregaria a saída esperada
@@ -885,7 +1016,7 @@ pub fn corrigir_resposta(ex: &Exercicio, caminho: &Path) -> Correcao {
                     duracao,
                 });
             }
-            match rodar_testes_gandr(ex, &prep.codigo, limite) {
+            match rodar_testes_gandr(ex, &prep.codigo, &limites) {
                 Ok(v) => casos.extend(v),
                 Err(d) => {
                     observacoes.push("os testes em Gandr não rodaram com esta resposta".into());
@@ -940,10 +1071,31 @@ pub fn corrigir_resposta(ex: &Exercicio, caminho: &Path) -> Correcao {
     } else {
         0.0
     };
+    let criterios = avaliar_rubrica(ex, &casos, &prep);
+    if !criterios.is_empty() {
+        nota = nota_da_rubrica(&criterios);
+        let manuais: Vec<&ResultadoCriterio> =
+            criterios.iter().filter(|c| c.fracao.is_none()).collect();
+        if !manuais.is_empty() {
+            observacoes.push(format!(
+                "falta avaliar à mão: {}",
+                manuais
+                    .iter()
+                    .map(|c| c.nome.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
+        }
+    }
     if prep.recusada {
         nota = 0.0;
     }
-    if prep.proibida {
+    // com o critério `sem_funcoes_proibidas`, a função proibida só perde ele
+    let proibida_na_rubrica = ex
+        .criterios
+        .iter()
+        .any(|c| c.avaliacao == Avaliacao::SemProibidas);
+    if prep.proibida && !proibida_na_rubrica {
         nota = match ex.desconto_funcao_proibida {
             Some(d) => (nota - d).max(0.0),
             None => 0.0,
@@ -959,13 +1111,143 @@ pub fn corrigir_resposta(ex: &Exercicio, caminho: &Path) -> Correcao {
         diagnosticos,
         observacoes,
         duracao: inicio.elapsed(),
+        hash: Some(hash),
+        criterios,
     }
+}
+
+/// Avalia cada critério da rubrica com os casos já rodados.
+fn avaliar_rubrica(
+    ex: &Exercicio,
+    casos: &[ResultadoCaso],
+    prep: &Preparo,
+) -> Vec<ResultadoCriterio> {
+    ex.criterios
+        .iter()
+        .map(|c| {
+            let (fracao, detalhe) = match &c.avaliacao {
+                Avaliacao::Testes(nomes) => {
+                    let escolhidos: Vec<&ResultadoCaso> = casos
+                        .iter()
+                        .filter(|x| nomes.is_empty() || nomes.contains(&x.nome))
+                        .collect();
+                    let total: f64 = escolhidos.iter().map(|x| x.peso).fold(0.0, |a, b| a + b);
+                    let ok: f64 = escolhidos
+                        .iter()
+                        .filter(|x| x.passou)
+                        .map(|x| x.peso)
+                        .fold(0.0, |a, b| a + b);
+                    let passaram = escolhidos.iter().filter(|x| x.passou).count();
+                    let fr = if total > 0.0 { ok / total } else { 0.0 };
+                    (
+                        Some(fr),
+                        format!(
+                            "{passaram} de {}",
+                            plural(escolhidos.len(), "teste", "testes")
+                        ),
+                    )
+                }
+                Avaliacao::SemProibidas => {
+                    if prep.proibida {
+                        (Some(0.0), "usa função proibida".to_string())
+                    } else {
+                        (Some(1.0), "não usa função proibida".to_string())
+                    }
+                }
+                Avaliacao::Compila => {
+                    if prep.compilado.is_some() {
+                        (Some(1.0), "compila".to_string())
+                    } else {
+                        (Some(0.0), "não compilou ou foi recusada".to_string())
+                    }
+                }
+                Avaliacao::Manual => (None, "a avaliar pelo professor".to_string()),
+            };
+            ResultadoCriterio {
+                nome: c.nome.clone(),
+                peso: c.peso,
+                fracao,
+                detalhe,
+            }
+        })
+        .collect()
+}
+
+/// Nota de 0 a 10 pela rubrica: os critérios manuais contam no total dos
+/// pesos, mas valem zero até o professor avaliar.
+fn nota_da_rubrica(criterios: &[ResultadoCriterio]) -> f64 {
+    let total: f64 = criterios.iter().map(|c| c.peso).fold(0.0, |a, b| a + b);
+    if total <= 0.0 {
+        return 0.0;
+    }
+    let ganho: f64 = criterios
+        .iter()
+        .map(|c| c.peso * c.fracao.unwrap_or(0.0))
+        .fold(0.0, |a, b| a + b);
+    10.0 * ganho / total
+}
+
+/// O código Gandr de uma resposta (traduzido, se veio de um dialeto), para a
+/// comparação de similaridade.
+pub fn codigo_gandr(caminho: &Path) -> Option<String> {
+    let texto = std::fs::read_to_string(caminho).ok()?.replace("\r\n", "\n");
+    let nome = caminho.file_name()?.to_string_lossy().to_string();
+    match gandr_dialetos::dialeto_da_extensao(&nome) {
+        Some(d) => {
+            let t = gandr_dialetos::traduzir(d, &nome, &texto);
+            (!t.tem_erros()).then_some(t.codigo)
+        }
+        None => Some(texto),
+    }
+}
+
+/// Os pares de respostas parecidas, as planilhas e o relatório de
+/// similaridade (`similaridade.csv` e `similaridade.md`). `anterior` é a
+/// planilha de uma correção anterior, para manter a coluna `revisao`.
+pub fn similaridade(
+    ex: &Exercicio,
+    correcoes: &[Correcao],
+    limiar: f64,
+    anterior: Option<&str>,
+) -> (usize, String, String) {
+    use crate::similaridade as sim;
+    let base = sim::assinatura(&ex.arquivo_inicial);
+    let codigos: Vec<String> = correcoes
+        .iter()
+        .map(|c| codigo_gandr(&c.caminho).unwrap_or_default())
+        .collect();
+    let assinaturas: Vec<sim::Assinatura> = codigos
+        .iter()
+        .map(|t| {
+            let mut a = sim::assinatura(t);
+            a.sem(&base);
+            a
+        })
+        .collect();
+    let pares = sim::pares_parecidos(&assinaturas, limiar);
+    let quem: Vec<sim::Identificacao<'_>> = correcoes
+        .iter()
+        .map(|c| sim::Identificacao {
+            aluno: &c.aluno,
+            arquivo: &c.arquivo,
+        })
+        .collect();
+    (
+        pares.len(),
+        sim::csv(&pares, &quem, anterior),
+        sim::relatorio(&pares, &quem, &codigos, limiar),
+    )
 }
 
 /// Arquivos de resposta de uma pasta (`.gandr` e dialetos), em ordem alfabética.
 pub fn respostas_da_pasta(pasta: &Path) -> Result<Vec<PathBuf>, String> {
-    let ler = std::fs::read_dir(pasta)
-        .map_err(|e| format!("não consegui abrir a pasta {}: {e}", pasta.display()))?;
+    let ler = std::fs::read_dir(pasta).map_err(|e| {
+        format!(
+            "não consegui abrir a pasta {}: {}",
+            pasta.display(),
+            gandr_diagnosticos::erro_sistema(&e)
+        )
+    })?;
     let mut v: Vec<PathBuf> = ler
         .flatten()
         .map(|e| e.path())
@@ -1034,6 +1316,8 @@ pub fn corrigir_todas(ex: &Exercicio, arquivos: &[PathBuf]) -> Vec<Correcao> {
                 diagnosticos: Vec::new(),
                 observacoes: vec!["erro interno ao corrigir esta resposta".into()],
                 duracao: Duration::ZERO,
+                hash: None,
+                criterios: Vec::new(),
             })
         })
         .collect()
@@ -1128,7 +1412,36 @@ pub fn relatorio(ex: &Exercicio, c: &Correcao) -> String {
     if let Some(n) = ex.nivel {
         s.push_str(&format!("- Nível do exercício: {}\n", n.nome()));
     }
+    if ex.modo_prova {
+        if let Some(h) = &c.hash {
+            s.push_str(&format!("- Modo prova, SHA-256 da resposta: `{h}`\n"));
+        }
+    }
     s.push('\n');
+    if !c.criterios.is_empty() {
+        let total: f64 = c.criterios.iter().map(|x| x.peso).fold(0.0, |a, b| a + b);
+        s.push_str("## Rubrica\n\n");
+        s.push_str("| Critério | Peso | Resultado | Pontos |\n|---|---|---|---|\n");
+        for x in &c.criterios {
+            let maximo = if total > 0.0 {
+                10.0 * x.peso / total
+            } else {
+                0.0
+            };
+            let pontos = match x.fracao {
+                Some(f) => format!("{} de {}", nota_br(maximo * f + 0.0), nota_br(maximo)),
+                None => format!("a avaliar (até {})", nota_br(maximo)),
+            };
+            s.push_str(&format!(
+                "| {} | {} | {} | {} |\n",
+                x.nome.replace('|', "/"),
+                numero_br(x.peso),
+                x.detalhe,
+                pontos
+            ));
+        }
+        s.push('\n');
+    }
     if !c.observacoes.is_empty() {
         s.push_str("## Observações\n\n");
         for o in &c.observacoes {

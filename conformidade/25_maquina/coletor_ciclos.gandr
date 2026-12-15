@@ -1,0 +1,61 @@
+// O coletor de ciclos libera o que só segura a si mesmo
+// e nunca toca no que uma variável ainda alcança.
+classe No {
+    nome: texto
+    outro: No? = nulo
+    construtor(nome: texto) { isto.nome = nome }
+}
+
+função par() {
+    var a = novo No("a")
+    var b = novo No("b")
+    a.outro = b
+    b.outro = a
+}
+
+função vetor_que_contem_a_si() {
+    var v: qualquer[] = [1, 2]
+    v.adicionar(v)
+}
+
+função dicionario_ciclico() {
+    var d: dicionário<texto, qualquer> = {"x": 1}
+    d["eu"] = d
+}
+
+função contador(): função(): inteiro {
+    var n = 0
+    função passo(): inteiro {
+        n += 1
+        retorna n
+    }
+    retorna passo
+}
+
+par()
+escreva(coletarCiclos())
+vetor_que_contem_a_si()
+escreva(coletarCiclos())
+dicionario_ciclico()
+escreva(coletarCiclos())
+
+// Um ciclo ainda alcançado por uma variável continua vivo.
+var vivo = novo No("vivo")
+var parceiro = novo No("parceiro")
+vivo.outro = parceiro
+parceiro.outro = vivo
+parceiro = novo No("outro")
+escreva(coletarCiclos())
+escreva(vivo.outro!.outro!.nome)
+
+// Muitos ciclos: a memória não cresce, e o coletor roda sozinho.
+para i em 1..20000 {
+    par()
+}
+escreva(coletarCiclos() < 40000)
+
+// Uma função guardada continua funcionando depois da coleta.
+var c = contador()
+c()
+coletarCiclos()
+escreva(c())

@@ -1,0 +1,27 @@
+// clonar copia a estrutura inteira e preserva os ciclos entre as cópias.
+var a: qualquer[] = [1, 2]
+a.adicionar(a)
+var c = clonar(a)
+escreva(c)
+escreva(c == a)
+c[0] = 99
+escreva(a[0], c[0])
+// o ciclo da cópia aponta para a cópia, não para o original
+var dentro: qualquer = c[2]
+dentro[1] = 42
+escreva(c[1], a[1])
+
+// partes compartilhadas continuam compartilhadas na cópia
+var x = [1]
+var par: qualquer[] = [x, x]
+var copia: qualquer[] = clonar(par)
+var primeiro: qualquer = copia[0]
+primeiro.adicionar(2)
+escreva(copia)
+escreva(par)
+
+// dicionário que contém a si mesmo
+var d: dicionário<texto, qualquer> = {"n": 1}
+d["eu"] = d
+var copiaD = clonar(d)
+escreva(copiaD)

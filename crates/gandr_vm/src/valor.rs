@@ -3,7 +3,7 @@
 use gandr_bytecode::Proto;
 use std::cell::RefCell;
 use std::cmp::Ordering;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 use std::rc::Rc;
 
@@ -40,6 +40,9 @@ pub struct ClasseRt {
     /// Nomes dos métodos declarados na própria classe (para `refletir`).
     pub nomes_metodos: Vec<Rc<str>>,
     pub nomes_estaticos: Vec<Rc<str>>,
+    /// Membros que não são públicos, inclusive os herdados: nome ->
+    /// (global da classe dona, 1 protegido ou 2 privado).
+    pub restritos: HashMap<Rc<str>, (u32, u8)>,
 }
 
 impl std::fmt::Debug for ClasseRt {
@@ -98,6 +101,17 @@ pub struct Objeto {
 impl std::fmt::Debug for Objeto {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "<{} #{}>", self.classe.nome, self.id)
+    }
+}
+
+/// Os campos saem por uma fila em vez de descer pela estrutura: uma lista
+/// ligada longa não estoura a pilha do Rust ao ser liberada.
+impl Drop for Objeto {
+    fn drop(&mut self) {
+        let campos = std::mem::take(self.campos.get_mut());
+        if campos.iter().any(|c| c.endereco().is_some()) {
+            crate::memoria::soltar_todos(campos);
+        }
     }
 }
 
@@ -219,24 +233,44 @@ pub enum Chave {
     Valor(usize, Option<u16>, Vec<Chave>),
     /// Objeto comum: igualdade pela identidade.
     Identidade(usize),
+    /// Objeto de classe com `==` e `dispersão()`: o valor da dispersão e a
+    /// vaga entre os objetos diferentes com a mesma dispersão. Só a máquina
+    /// cria esta chave (`Vm::chave_em`), porque precisa chamar o `==`.
+    Dispersao(i64, u32),
 }
+
+/// Registros aninhados mais fundo do que isto não viram chave (um registro
+/// que contém a si mesmo não trava o programa).
+const CHAVE_PROFUNDIDADE: usize = 64;
 
 impl Chave {
     pub fn de(v: &Valor) -> Option<Chave> {
+        Chave::de_em(v, 0)
+    }
+
+    fn de_em(v: &Valor, nivel: usize) -> Option<Chave> {
+        if nivel > CHAVE_PROFUNDIDADE {
+            return None;
+        }
         Some(match v {
             Valor::Nulo => Chave::Nulo,
             Valor::Logico(b) => Chave::Logico(*b),
             Valor::Inteiro(n) => Chave::Inteiro(*n),
             Valor::Caractere(c) => Chave::Caractere(*c),
             Valor::Texto(t) => Chave::Texto(t.clone()),
-            Valor::Tupla(t) => Chave::Tupla(t.iter().map(Chave::de).collect::<Option<_>>()?),
+            Valor::Tupla(t) => Chave::Tupla(
+                t.iter()
+                    .map(|x| Chave::de_em(x, nivel + 1))
+                    .collect::<Option<_>>()?,
+            ),
             Valor::Objeto(o) if matches!(o.classe.tipo, 2 | 3) => Chave::Valor(
                 Rc::as_ptr(&o.classe) as usize,
                 o.variante,
                 o.campos
-                    .borrow()
+                    .try_borrow()
+                    .ok()?
                     .iter()
-                    .map(Chave::de)
+                    .map(|x| Chave::de_em(x, nivel + 1))
                     .collect::<Option<_>>()?,
             ),
             Valor::Objeto(o) => Chave::Identidade(Rc::as_ptr(o) as usize),
@@ -271,8 +305,25 @@ impl Dic {
         }
     }
 
+    /// O valor guardado como chave em `k` (o objeto original, por exemplo).
+    pub fn chave_guardada(&self, k: &Chave) -> Option<&Valor> {
+        self.indice.get(k).map(|i| &self.entradas[*i].0)
+    }
+
     pub fn remover(&mut self, k: &Chave) -> Option<Valor> {
         let i = self.indice.remove(k)?;
+        // as vagas de uma dispersão ficam seguidas: a última ocupa a que saiu
+        if let Chave::Dispersao(h, vaga) = k {
+            let mut ultima = *vaga;
+            while self.indice.contains_key(&Chave::Dispersao(*h, ultima + 1)) {
+                ultima += 1;
+            }
+            if ultima > *vaga {
+                if let Some(pos) = self.indice.remove(&Chave::Dispersao(*h, ultima)) {
+                    self.indice.insert(Chave::Dispersao(*h, *vaga), pos);
+                }
+            }
+        }
         let (_, v) = self.entradas.remove(i);
         for pos in self.indice.values_mut() {
             if *pos > i {
@@ -347,63 +398,61 @@ impl Valor {
         }
     }
 
-    /// Igualdade de valor (estrutural para coleções).
+    /// Igualdade de valor (estrutural para coleções). Estruturas cíclicas e
+    /// muito aninhadas não usam a pilha do Rust: a comparação percorre uma
+    /// lista de pares pendentes e lembra os pares de coleções já comparados
+    /// (um par que reaparece num ciclo conta como igual).
     pub fn igual(&self, outro: &Valor) -> bool {
-        match (self, outro) {
-            (Valor::Nulo | Valor::Ausente, Valor::Nulo | Valor::Ausente) => true,
-            (Valor::Logico(a), Valor::Logico(b)) => a == b,
-            (Valor::Inteiro(a), Valor::Inteiro(b)) => a == b,
-            (Valor::Inteiro(_) | Valor::Real(_), Valor::Inteiro(_) | Valor::Real(_)) => {
-                self.como_real() == outro.como_real()
-            }
-            (Valor::Caractere(a), Valor::Caractere(b)) => a == b,
-            (Valor::Texto(a), Valor::Texto(b)) => a == b,
-            (Valor::Vetor(a), Valor::Vetor(b)) => {
-                Rc::ptr_eq(a, b) || {
-                    let (a, b) = (a.borrow(), b.borrow());
-                    a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| x.igual(y))
-                }
-            }
-            (Valor::Tupla(a), Valor::Tupla(b)) => {
-                a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| x.igual(y))
-            }
-            (Valor::Dicionario(a), Valor::Dicionario(b)) => {
-                Rc::ptr_eq(a, b) || {
-                    let (a, b) = (a.borrow(), b.borrow());
-                    a.len() == b.len()
-                        && a.entradas.iter().all(|(k, v)| {
-                            Chave::de(k)
-                                .and_then(|k| b.obter(&k))
-                                .is_some_and(|w| v.igual(w))
-                        })
-                }
-            }
-            (Valor::Funcao(a), Valor::Funcao(b)) => Rc::ptr_eq(a, b),
-            (Valor::Nativa(a), Valor::Nativa(b)) => a == b,
-            (Valor::Intervalo(a, b, c), Valor::Intervalo(d, e, f)) => (a, b, c) == (d, e, f),
-            (Valor::Objeto(a), Valor::Objeto(b)) => {
-                Rc::ptr_eq(a, b)
-                    || (Rc::ptr_eq(&a.classe, &b.classe)
-                        && matches!(a.classe.tipo, 2 | 3)
-                        && a.variante == b.variante
-                        && {
-                            let (x, y) = (a.campos.borrow(), b.campos.borrow());
-                            x.len() == y.len() && x.iter().zip(y.iter()).all(|(p, q)| p.igual(q))
-                        })
-            }
-            (Valor::Classe(a), Valor::Classe(b)) => Rc::ptr_eq(a, b),
-            (Valor::Conjunto(a), Valor::Conjunto(b)) => {
-                Rc::ptr_eq(a, b) || {
-                    let (a, b) = (a.borrow(), b.borrow());
-                    a.len() == b.len()
-                        && a.entradas
-                            .iter()
-                            .all(|(k, _)| Chave::de(k).is_some_and(|k| b.contem(&k)))
-                }
-            }
-            (Valor::Memo(a), Valor::Memo(b)) => Rc::ptr_eq(a, b),
+        match igual_raso(self, outro) {
+            Raso::Sim => true,
+            Raso::Nao => false,
+            Raso::Fundo => igual_fundo(self, outro),
+        }
+    }
+
+    /// Endereço do conteúdo compartilhado de uma coleção, objeto ou função
+    /// (identifica o valor no montão, para detectar ciclos).
+    /// Pode participar de um ciclo (coleção, objeto, célula ou função com
+    /// capturas)? Funções sem capturas e valores simples não podem.
+    #[inline]
+    pub fn pode_ter_ciclo(&self) -> bool {
+        match self {
+            Valor::Funcao(f) => !f.capturas.is_empty(),
+            Valor::Vetor(_)
+            | Valor::Dicionario(_)
+            | Valor::Conjunto(_)
+            | Valor::Objeto(_)
+            | Valor::Celula(_)
+            | Valor::Tupla(_)
+            | Valor::Iter(_)
+            | Valor::Memo(_) => true,
             _ => false,
         }
+    }
+
+    pub fn endereco(&self) -> Option<usize> {
+        fn e<T: ?Sized>(r: &Rc<T>) -> usize {
+            Rc::as_ptr(r) as *const u8 as usize
+        }
+        Some(match self {
+            Valor::Vetor(x) => e(x),
+            Valor::Dicionario(x) | Valor::Conjunto(x) => e(x),
+            Valor::Tupla(x) => e(x),
+            Valor::Objeto(x) => e(x),
+            Valor::Funcao(x) => e(x),
+            Valor::Celula(x) => e(x),
+            Valor::Iter(x) => e(x),
+            Valor::Memo(x) => e(x),
+            _ => return None,
+        })
+    }
+
+    /// Cópia profunda: vetores, dicionários, conjuntos e tuplas novos em todos
+    /// os níveis (objetos e funções continuam compartilhados). Uma coleção
+    /// que aparece duas vezes, ou num ciclo, é copiada uma vez só, e a cópia
+    /// tem o mesmo desenho (o ciclo continua ciclo, entre as cópias).
+    pub fn clonar_profundo(&self) -> Valor {
+        clonar_profundo(self)
     }
 
     /// Ordem entre números, textos e caracteres.
@@ -432,7 +481,14 @@ impl Valor {
     /// Texto que `escreva` e `texto()` mostram.
     pub fn exibir(&self, nomes_nativas: &[&str]) -> String {
         let mut s = String::new();
-        exibir_em(&mut s, self, false, nomes_nativas, 0, &mut |_| None);
+        exibir_em(
+            &mut s,
+            self,
+            false,
+            nomes_nativas,
+            &mut Vec::new(),
+            &mut |_| None,
+        );
         s
     }
 
@@ -444,16 +500,245 @@ impl Valor {
         objeto: &mut dyn FnMut(&Valor) -> Option<String>,
     ) -> String {
         let mut s = String::new();
-        exibir_em(&mut s, self, literal, nomes_nativas, 0, objeto);
+        exibir_em(
+            &mut s,
+            self,
+            literal,
+            nomes_nativas,
+            &mut Vec::new(),
+            objeto,
+        );
         s
     }
 
     /// Como o valor aparece dentro de uma coleção: textos com aspas, caracteres com crase.
     pub fn exibir_literal(&self, nomes_nativas: &[&str]) -> String {
         let mut s = String::new();
-        exibir_em(&mut s, self, true, nomes_nativas, 0, &mut |_| None);
+        exibir_em(
+            &mut s,
+            self,
+            true,
+            nomes_nativas,
+            &mut Vec::new(),
+            &mut |_| None,
+        );
         s
     }
+}
+
+/// Resultado da comparação que não precisa olhar dentro das coleções.
+enum Raso {
+    Sim,
+    Nao,
+    /// São coleções (ou registros) diferentes: comparar o conteúdo.
+    Fundo,
+}
+
+fn igual_raso(a: &Valor, b: &Valor) -> Raso {
+    let r = |x: bool| if x { Raso::Sim } else { Raso::Nao };
+    match (a, b) {
+        (Valor::Nulo | Valor::Ausente, Valor::Nulo | Valor::Ausente) => Raso::Sim,
+        (Valor::Logico(x), Valor::Logico(y)) => r(x == y),
+        (Valor::Inteiro(x), Valor::Inteiro(y)) => r(x == y),
+        (Valor::Inteiro(_) | Valor::Real(_), Valor::Inteiro(_) | Valor::Real(_)) => {
+            r(a.como_real() == b.como_real())
+        }
+        (Valor::Caractere(x), Valor::Caractere(y)) => r(x == y),
+        (Valor::Texto(x), Valor::Texto(y)) => r(x == y),
+        (Valor::Vetor(x), Valor::Vetor(y)) => {
+            if Rc::ptr_eq(x, y) {
+                Raso::Sim
+            } else {
+                Raso::Fundo
+            }
+        }
+        (Valor::Tupla(x), Valor::Tupla(y)) => {
+            if Rc::ptr_eq(x, y) {
+                Raso::Sim
+            } else if x.len() != y.len() {
+                Raso::Nao
+            } else {
+                Raso::Fundo
+            }
+        }
+        (Valor::Dicionario(x), Valor::Dicionario(y)) | (Valor::Conjunto(x), Valor::Conjunto(y)) => {
+            if Rc::ptr_eq(x, y) {
+                Raso::Sim
+            } else {
+                Raso::Fundo
+            }
+        }
+        (Valor::Funcao(x), Valor::Funcao(y)) => r(Rc::ptr_eq(x, y)),
+        (Valor::Nativa(x), Valor::Nativa(y)) => r(x == y),
+        (Valor::Intervalo(x, y, z), Valor::Intervalo(u, v, w)) => r((x, y, z) == (u, v, w)),
+        (Valor::Objeto(x), Valor::Objeto(y)) => {
+            if Rc::ptr_eq(x, y) {
+                Raso::Sim
+            } else if Rc::ptr_eq(&x.classe, &y.classe)
+                && matches!(x.classe.tipo, 2 | 3)
+                && x.variante == y.variante
+            {
+                Raso::Fundo
+            } else {
+                Raso::Nao
+            }
+        }
+        (Valor::Classe(x), Valor::Classe(y)) => r(Rc::ptr_eq(x, y)),
+        (Valor::Memo(x), Valor::Memo(y)) => r(Rc::ptr_eq(x, y)),
+        _ => Raso::Nao,
+    }
+}
+
+fn igual_fundo(a: &Valor, b: &Valor) -> bool {
+    let mut pendentes: Vec<(Valor, Valor)> = vec![(a.clone(), b.clone())];
+    let mut vistos: HashSet<(usize, usize)> = HashSet::new();
+    while let Some((x, y)) = pendentes.pop() {
+        match igual_raso(&x, &y) {
+            Raso::Sim => continue,
+            Raso::Nao => return false,
+            Raso::Fundo => {}
+        }
+        let par = (x.endereco().unwrap_or(0), y.endereco().unwrap_or(0));
+        if !vistos.insert(par) {
+            continue;
+        }
+        match (&x, &y) {
+            (Valor::Vetor(p), Valor::Vetor(q)) => {
+                let (p, q) = (p.borrow(), q.borrow());
+                if p.len() != q.len() {
+                    return false;
+                }
+                pendentes.extend(p.iter().cloned().zip(q.iter().cloned()));
+            }
+            (Valor::Tupla(p), Valor::Tupla(q)) => {
+                pendentes.extend(p.iter().cloned().zip(q.iter().cloned()));
+            }
+            (Valor::Dicionario(p), Valor::Dicionario(q)) => {
+                let (p, q) = (p.borrow(), q.borrow());
+                if p.len() != q.len() {
+                    return false;
+                }
+                for (k, v) in &p.entradas {
+                    match Chave::de(k).and_then(|k| q.obter(&k)) {
+                        Some(w) => pendentes.push((v.clone(), w.clone())),
+                        None => return false,
+                    }
+                }
+            }
+            (Valor::Conjunto(p), Valor::Conjunto(q)) => {
+                let (p, q) = (p.borrow(), q.borrow());
+                if p.len() != q.len()
+                    || !p
+                        .entradas
+                        .iter()
+                        .all(|(k, _)| Chave::de(k).is_some_and(|k| q.contem(&k)))
+                {
+                    return false;
+                }
+            }
+            (Valor::Objeto(p), Valor::Objeto(q)) => {
+                let (p, q) = (p.campos.borrow(), q.campos.borrow());
+                if p.len() != q.len() {
+                    return false;
+                }
+                pendentes.extend(p.iter().cloned().zip(q.iter().cloned()));
+            }
+            _ => return false,
+        }
+    }
+    true
+}
+
+/// Endereço das coleções que a cópia profunda refaz.
+fn copiavel(v: &Valor) -> Option<usize> {
+    match v {
+        Valor::Vetor(_) | Valor::Dicionario(_) | Valor::Conjunto(_) | Valor::Tupla(_) => {
+            v.endereco()
+        }
+        _ => None,
+    }
+}
+
+fn clonar_profundo(v: &Valor) -> Valor {
+    let Some(raiz) = copiavel(v) else {
+        return v.clone();
+    };
+    enum Tarefa {
+        Visitar(Valor),
+        Montar(Valor),
+    }
+    // Vetores, dicionários e conjuntos ganham a cópia (vazia) ao serem
+    // visitados, então um ciclo já encontra a cópia pronta. Tuplas são
+    // imutáveis: a cópia nasce depois dos filhos.
+    let mut copias: HashMap<usize, Valor> = HashMap::new();
+    let mut em_andamento: HashSet<usize> = HashSet::new();
+    let mut tarefas = vec![Tarefa::Visitar(v.clone())];
+    while let Some(t) = tarefas.pop() {
+        match t {
+            Tarefa::Visitar(x) => {
+                let Some(e) = copiavel(&x) else { continue };
+                if copias.contains_key(&e) || !em_andamento.insert(e) {
+                    continue;
+                }
+                let filhos: Vec<Valor> = match &x {
+                    Valor::Vetor(a) => {
+                        copias.insert(e, Valor::vetor(Vec::new()));
+                        a.borrow().clone()
+                    }
+                    Valor::Dicionario(d) => {
+                        copias.insert(e, Valor::Dicionario(Rc::default()));
+                        d.borrow().entradas.iter().map(|(_, x)| x.clone()).collect()
+                    }
+                    Valor::Conjunto(_) => {
+                        copias.insert(e, Valor::Conjunto(Rc::default()));
+                        Vec::new()
+                    }
+                    Valor::Tupla(t) => t.to_vec(),
+                    _ => Vec::new(),
+                };
+                tarefas.push(Tarefa::Montar(x));
+                tarefas.extend(filhos.into_iter().map(Tarefa::Visitar));
+            }
+            Tarefa::Montar(x) => {
+                let Some(e) = copiavel(&x) else { continue };
+                let mapear = |f: &Valor| match copiavel(f).and_then(|ef| copias.get(&ef)) {
+                    Some(c) => c.clone(),
+                    None => f.clone(),
+                };
+                match &x {
+                    Valor::Vetor(a) => {
+                        let itens: Vec<Valor> = a.borrow().iter().map(mapear).collect();
+                        if let Some(Valor::Vetor(n)) = copias.get(&e) {
+                            *n.borrow_mut() = itens;
+                        }
+                    }
+                    Valor::Dicionario(d) => {
+                        let mut n = Dic::default();
+                        for (k, x) in &d.borrow().entradas {
+                            if let Some(c) = Chave::de(k) {
+                                n.inserir(c, k.clone(), mapear(x));
+                            }
+                        }
+                        if let Some(Valor::Dicionario(alvo)) = copias.get(&e) {
+                            *alvo.borrow_mut() = n;
+                        }
+                    }
+                    Valor::Conjunto(d) => {
+                        let n = d.borrow().clone();
+                        if let Some(Valor::Conjunto(alvo)) = copias.get(&e) {
+                            *alvo.borrow_mut() = n;
+                        }
+                    }
+                    Valor::Tupla(t) => {
+                        let n = Valor::tupla(t.iter().map(mapear).collect());
+                        copias.insert(e, n);
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+    copias.remove(&raiz).unwrap_or_else(|| v.clone())
 }
 
 pub fn exibir_real(r: f64) -> String {
@@ -485,18 +770,68 @@ pub fn exibir_real(r: f64) -> String {
 
 type Objetos<'a> = &'a mut dyn FnMut(&Valor) -> Option<String>;
 
+/// Escreve `v` em `s`. `caminho` guarda as coleções que estão sendo
+/// escritas agora (da mais externa à atual): uma coleção que contém a si
+/// mesma aparece como `[...]`, `{...}`, `#{...}`, `(...)` ou `Nome(...)`.
 fn exibir_em(
     s: &mut String,
     v: &Valor,
     dentro: bool,
     nn: &[&str],
-    profundidade: usize,
+    caminho: &mut Vec<usize>,
     ob: Objetos,
 ) {
-    if profundidade > 64 {
+    if caminho.len() > 64 {
         s.push_str("...");
         return;
     }
+    let ciclo = v.endereco().is_some_and(|e| caminho.contains(&e));
+    if ciclo {
+        match v {
+            Valor::Vetor(_) => return s.push_str("[...]"),
+            Valor::Dicionario(_) => return s.push_str("{...}"),
+            Valor::Conjunto(_) => return s.push_str("#{...}"),
+            Valor::Tupla(_) => return s.push_str("(...)"),
+            Valor::Objeto(o) => {
+                if let Some(t) = ob(v) {
+                    s.push_str(&t);
+                    return;
+                }
+                let nome = match o.variante {
+                    Some(i) => o.classe.variantes[i as usize].0.clone(),
+                    None => o.classe.nome.clone(),
+                };
+                let _ = write!(s, "{nome}(...)");
+                return;
+            }
+            _ => {}
+        }
+    }
+    let empilhou = match v {
+        Valor::Vetor(_)
+        | Valor::Dicionario(_)
+        | Valor::Conjunto(_)
+        | Valor::Tupla(_)
+        | Valor::Objeto(_) => {
+            caminho.push(v.endereco().unwrap_or(0));
+            true
+        }
+        _ => false,
+    };
+    exibir_dentro(s, v, dentro, nn, caminho, ob);
+    if empilhou {
+        caminho.pop();
+    }
+}
+
+fn exibir_dentro(
+    s: &mut String,
+    v: &Valor,
+    dentro: bool,
+    nn: &[&str],
+    caminho: &mut Vec<usize>,
+    ob: Objetos,
+) {
     match v {
         Valor::Nulo | Valor::Ausente => s.push_str("nulo"),
         Valor::Logico(b) => s.push_str(if *b { "verdadeiro" } else { "falso" }),
@@ -524,7 +859,7 @@ fn exibir_em(
                 if i > 0 {
                     s.push_str(", ");
                 }
-                exibir_em(s, x, true, nn, profundidade + 1, ob);
+                exibir_em(s, x, true, nn, caminho, ob);
             }
             s.push(']');
         }
@@ -534,7 +869,7 @@ fn exibir_em(
                 if i > 0 {
                     s.push_str(", ");
                 }
-                exibir_em(s, x, true, nn, profundidade + 1, ob);
+                exibir_em(s, x, true, nn, caminho, ob);
             }
             if t.len() == 1 {
                 s.push(',');
@@ -552,9 +887,9 @@ fn exibir_em(
                 if i > 0 {
                     s.push_str(", ");
                 }
-                exibir_em(s, k, true, nn, profundidade + 1, ob);
+                exibir_em(s, k, true, nn, caminho, ob);
                 s.push_str(": ");
-                exibir_em(s, x, true, nn, profundidade + 1, ob);
+                exibir_em(s, x, true, nn, caminho, ob);
             }
             s.push('}');
         }
@@ -571,7 +906,7 @@ fn exibir_em(
         Valor::Intervalo(a, b, inc) => {
             let _ = write!(s, "{a}..{}{b}", if *inc { "=" } else { "" });
         }
-        Valor::Celula(c) => exibir_em(s, &c.borrow(), dentro, nn, profundidade + 1, ob),
+        Valor::Celula(c) => exibir_em(s, &c.borrow(), dentro, nn, caminho, ob),
         Valor::Iter(_) => s.push_str("<iterador>"),
         Valor::Objeto(o) => {
             if let Some(t) = ob(v) {
@@ -615,7 +950,7 @@ fn exibir_em(
                     s.push_str(", ");
                 }
                 let _ = write!(s, "{n}: ");
-                exibir_em(s, x, true, nn, profundidade + 1, ob);
+                exibir_em(s, x, true, nn, caminho, ob);
             }
             s.push(')');
         }
@@ -629,11 +964,11 @@ fn exibir_em(
                 if i > 0 {
                     s.push_str(", ");
                 }
-                exibir_em(s, x, true, nn, profundidade + 1, ob);
+                exibir_em(s, x, true, nn, caminho, ob);
             }
             s.push('}');
         }
-        Valor::Memo(m) => exibir_em(s, &m.funcao, dentro, nn, profundidade + 1, ob),
+        Valor::Memo(m) => exibir_em(s, &m.funcao, dentro, nn, caminho, ob),
     }
 }
 

@@ -32,6 +32,18 @@ pub struct Rastro {
     /// Passou do máximo de passos gravados (o programa continuou sem gravar).
     pub truncado: bool,
     pub contadores: Contadores,
+    /// Coletas de ciclos que liberaram algo.
+    pub coletas: Vec<ColetaGravada>,
+}
+
+/// O coletor de ciclos liberou valores antes do passo `passo`.
+#[derive(Debug, Clone)]
+pub struct ColetaGravada {
+    /// Índice do próximo passo gravado.
+    pub passo: usize,
+    pub liberados: usize,
+    /// Os valores visíveis liberados, como o painel os mostrava ("No #2").
+    pub valores: Vec<String>,
 }
 
 #[derive(Default)]
@@ -39,6 +51,7 @@ struct Gravacao {
     passos: Vec<Passo>,
     numeracao: Numeracao,
     truncado: bool,
+    coletas: Vec<ColetaGravada>,
 }
 
 struct Gravador {
@@ -62,6 +75,24 @@ impl Observador for Gravador {
             saida,
         });
         Controle::Continuar
+    }
+
+    fn coleta(&mut self, _vm: &Vm, c: &gandr_vm::Coleta) {
+        let mut d = self.dados.borrow_mut();
+        let valores = c
+            .valores
+            .iter()
+            .map(|(nome, e)| match d.numeracao.numero(*e) {
+                Some(n) => format!("{nome} #{n}"),
+                None => nome.to_string(),
+            })
+            .collect();
+        let passo = d.passos.len();
+        d.coletas.push(ColetaGravada {
+            passo,
+            liberados: c.liberados,
+            valores,
+        });
     }
 }
 
@@ -108,6 +139,7 @@ pub fn rastrear(p: &Projeto, entrada: &str, opcoes: &OpcoesRastreio) -> Rastro {
                 passos: std::mem::take(&mut b.passos),
                 numeracao: Numeracao::default(),
                 truncado: b.truncado,
+                coletas: std::mem::take(&mut b.coletas),
             }
         });
     let saida = saida.borrow().clone();
@@ -117,6 +149,7 @@ pub fn rastrear(p: &Projeto, entrada: &str, opcoes: &OpcoesRastreio) -> Rastro {
         erro: r.err().filter(|e| e.codigo != "E0000"),
         truncado: g.truncado,
         contadores,
+        coletas: g.coletas,
     }
 }
 
@@ -391,4 +424,38 @@ pub fn rastro_json(p: &Projeto, rastro: &Rastro) -> Json {
                 .com("alocacoes", c.alocacoes),
         )
         .com("passos", Json::Lista(passos))
+        .com(
+            "coletas",
+            Json::Lista(
+                rastro
+                    .coletas
+                    .iter()
+                    .map(|c| {
+                        Json::objeto()
+                            .com("passo", c.passo)
+                            .com("liberados", c.liberados)
+                            .com(
+                                "valores",
+                                Json::Lista(
+                                    c.valores.iter().map(|v| Json::from(v.clone())).collect(),
+                                ),
+                            )
+                    })
+                    .collect(),
+            ),
+        )
+}
+
+/// Uma linha que conta ao aluno o que o coletor de ciclos liberou.
+pub fn explicar_coleta(c: &ColetaGravada) -> String {
+    let lista = if c.valores.is_empty() {
+        String::new()
+    } else {
+        format!(": {}", c.valores.join(", "))
+    };
+    let plural = if c.liberados == 1 { "valor" } else { "valores" };
+    format!(
+        "(o coletor de ciclos liberou {} {plural} que só seguravam uns aos outros{lista})",
+        c.liberados
+    )
 }

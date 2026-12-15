@@ -29,7 +29,10 @@ pub fn cmd_ajuda(args: &[String]) -> ExitCode {
         Some(a) => match std::fs::read_to_string(a) {
             Ok(t) => Some(t.replace("\r\n", "\n")),
             Err(e) => {
-                eprintln!("erro: não consegui abrir {a:?}: {e}");
+                eprintln!(
+                    "erro: não consegui abrir {a:?}: {}",
+                    gandr_diagnosticos::erro_sistema(&e)
+                );
                 return ExitCode::from(66);
             }
         },

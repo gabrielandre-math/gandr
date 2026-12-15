@@ -1,0 +1,10 @@
+erro[E3031]: `saldo` é privado em `Conta`
+ --> visibilidade_qualquer.gandr:8:9
+  |
+8 | escreva(c.saldo)
+  |         ^^^^^^^ o erro aconteceu aqui
+  |
+  = explicação: só os métodos de `Conta` podem usá-lo; o valor tem tipo `qualquer`, então a regra foi conferida durante a execução
+  = sugestão: use um método público da classe, ou um `obter`
+  = saiba mais: gandr explicar E3031
+

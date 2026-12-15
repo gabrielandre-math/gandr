@@ -3,25 +3,11 @@
 
 use crate::{arg, int, real, texto, v_texto, vetor};
 use gandr_semantica::Receptor;
+use gandr_vm::dispersao::usa_dispersao;
 use gandr_vm::{exibir_real, Chave, Dic, ErroExec, FnNativa, Resultado, Valor, Vm};
 use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::rc::Rc;
-
-fn erro_arquivo(caminho: &str, e: std::io::Error) -> ErroExec {
-    let motivo = match e.kind() {
-        std::io::ErrorKind::NotFound => "o arquivo não existe".to_string(),
-        std::io::ErrorKind::PermissionDenied => "sem permissão".to_string(),
-        _ => e.to_string(),
-    };
-    ErroExec::novo(
-        "E3060",
-        format!("não consegui usar o arquivo \"{caminho}\": {motivo}"),
-    )
-    .sugerindo(
-        "confira o caminho; caminhos relativos partem da pasta onde o programa foi executado",
-    )
-}
 
 fn conjunto_arg(a: &[Valor], i: usize) -> Resultado<Rc<RefCell<Dic>>> {
     match a.get(i) {
@@ -50,6 +36,35 @@ fn novo_conjunto(itens: impl IntoIterator<Item = Valor>) -> Resultado<Valor> {
         d.inserir(k, x, Valor::Nulo);
     }
     Ok(Valor::Conjunto(Rc::new(RefCell::new(d))))
+}
+
+/// Conjunto novo que respeita a `dispersão()` dos objetos.
+fn conjunto_com(vm: &mut Vm, itens: Vec<Valor>) -> Resultado<Valor> {
+    if !itens.iter().any(usa_dispersao) {
+        return novo_conjunto(itens);
+    }
+    let pares = itens.into_iter().map(|x| (x, Valor::Nulo)).collect();
+    Ok(Valor::Conjunto(vm.dic_de_pares(pares)?))
+}
+
+fn itens_de(d: &Rc<RefCell<Dic>>) -> Vec<Valor> {
+    d.borrow().entradas.iter().map(|(k, _)| k.clone()).collect()
+}
+
+/// Os itens de `de` que estão (ou não, com `dentro` falso) em `outro`.
+fn filtrar(
+    vm: &mut Vm,
+    de: &Rc<RefCell<Dic>>,
+    outro: &Rc<RefCell<Dic>>,
+    dentro: bool,
+) -> Resultado<Vec<Valor>> {
+    let mut r = Vec::new();
+    for k in itens_de(de) {
+        if vm.dic_contem(outro, &k)? == dentro {
+            r.push(k);
+        }
+    }
+    Ok(r)
 }
 
 fn ordem(o: Ordering) -> Valor {
@@ -84,7 +99,57 @@ fn milhares(n: i64) -> String {
     }
 }
 
-fn json(v: &Valor, s: &mut String) {
+/// Até que profundidade `formatos.json` desce (mais que isso é quase sempre
+/// um defeito, e cada nível usa a pilha do Rust).
+const JSON_PROFUNDIDADE: usize = 500;
+
+/// O valor em JSON. `caminho` guarda as coleções abertas agora: uma coleção
+/// que contém a si mesma não tem representação em JSON e vira erro.
+fn json(v: &Valor, s: &mut String) -> Resultado<()> {
+    json_em(v, s, &mut Vec::new())
+}
+
+fn erro_json_ciclo(v: &Valor) -> ErroExec {
+    ErroExec::novo(
+        "E3013",
+        format!(
+            "o {} contém a si mesmo (um ciclo) e não pode virar JSON",
+            v.nome_tipo()
+        ),
+    )
+    .explicando("JSON só representa árvores: um vetor, dicionário ou objeto que aparece dentro de si mesmo nunca terminaria de ser escrito")
+    .sugerindo("guarde um identificador (um número ou um nome) no lugar da referência que fecha o ciclo")
+}
+
+fn json_em(v: &Valor, s: &mut String, caminho: &mut Vec<usize>) -> Resultado<()> {
+    let e = match v {
+        Valor::Vetor(_)
+        | Valor::Tupla(_)
+        | Valor::Conjunto(_)
+        | Valor::Dicionario(_)
+        | Valor::Objeto(_) => v.endereco(),
+        _ => None,
+    };
+    if let Some(e) = e {
+        if caminho.contains(&e) {
+            return Err(erro_json_ciclo(v));
+        }
+        if caminho.len() >= JSON_PROFUNDIDADE {
+            return Err(ErroExec::novo(
+                "E3013",
+                format!("o valor tem mais de {JSON_PROFUNDIDADE} níveis, um dentro do outro, e não pode virar JSON"),
+            ));
+        }
+        caminho.push(e);
+    }
+    json_dentro(v, s, caminho)?;
+    if e.is_some() {
+        caminho.pop();
+    }
+    Ok(())
+}
+
+fn json_dentro(v: &Valor, s: &mut String, caminho: &mut Vec<usize>) -> Resultado<()> {
     match v {
         Valor::Nulo | Valor::Ausente => s.push_str("null"),
         Valor::Logico(b) => s.push_str(if *b { "true" } else { "false" }),
@@ -98,15 +163,19 @@ fn json(v: &Valor, s: &mut String) {
         }
         Valor::Texto(t) => texto_json(t, s),
         Valor::Caractere(c) => texto_json(&c.to_string(), s),
-        Valor::Vetor(x) => lista_json(&x.borrow(), s),
-        Valor::Tupla(t) => lista_json(t, s),
+        Valor::Vetor(x) => {
+            let itens = x.borrow().clone();
+            lista_json(&itens, s, caminho)?
+        }
+        Valor::Tupla(t) => lista_json(t, s, caminho)?,
         Valor::Conjunto(d) => {
             let itens: Vec<Valor> = d.borrow().entradas.iter().map(|(k, _)| k.clone()).collect();
-            lista_json(&itens, s)
+            lista_json(&itens, s, caminho)?
         }
         Valor::Dicionario(d) => {
+            let entradas = d.borrow().entradas.clone();
             s.push('{');
-            for (i, (k, x)) in d.borrow().entradas.iter().enumerate() {
+            for (i, (k, x)) in entradas.iter().enumerate() {
                 if i > 0 {
                     s.push_str(", ");
                 }
@@ -115,7 +184,7 @@ fn json(v: &Valor, s: &mut String) {
                     k => texto_json(&k.exibir(&[]), s),
                 }
                 s.push_str(": ");
-                json(x, s);
+                json_em(x, s, caminho)?;
             }
             s.push('}');
         }
@@ -125,7 +194,7 @@ fn json(v: &Valor, s: &mut String) {
             if o.classe.tipo == 3 && nomes.is_empty() {
                 if let Some(i) = o.variante {
                     texto_json(&o.classe.variantes[i as usize].0, s);
-                    return;
+                    return Ok(());
                 }
             }
             s.push('{');
@@ -135,24 +204,29 @@ fn json(v: &Valor, s: &mut String) {
                 }
                 texto_json(n, s);
                 s.push_str(": ");
-                json(x, s);
+                json_em(x, s, caminho)?;
             }
             s.push('}');
         }
-        Valor::Celula(c) => json(&c.borrow(), s),
+        Valor::Celula(c) => {
+            let x = c.borrow().clone();
+            json_em(&x, s, caminho)?
+        }
         v => texto_json(&v.exibir(&[]), s),
     }
+    Ok(())
 }
 
-fn lista_json(itens: &[Valor], s: &mut String) {
+fn lista_json(itens: &[Valor], s: &mut String, caminho: &mut Vec<usize>) -> Resultado<()> {
     s.push('[');
     for (i, x) in itens.iter().enumerate() {
         if i > 0 {
             s.push_str(", ");
         }
-        json(x, s);
+        json_em(x, s, caminho)?;
     }
     s.push(']');
+    Ok(())
 }
 
 fn texto_json(t: &str, s: &mut String) {
@@ -189,8 +263,8 @@ fn reais_br(x: f64, casas: usize) -> String {
     r
 }
 
-fn data_hora() -> (i64, i64, i64, i64, i64, i64) {
-    let seg = gandr_vm::relogio::agora_segundos() as i64;
+fn data_hora(vm: &Vm) -> (i64, i64, i64, i64, i64, i64) {
+    let seg = vm.ambiente.agora_segundos() as i64;
     let dias = seg.div_euclid(86_400);
     let resto = seg.rem_euclid(86_400);
     // algoritmo de Howard Hinnant para converter dias em data civil
@@ -221,7 +295,10 @@ fn real_ou_erro(x: f64, o_que: &str) -> Resultado<Valor> {
 pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
     Some(match nome {
         "refletir" => |vm, a| Ok(vm.refletir(a.first().unwrap_or(&Valor::Nulo))),
-        "conjunto" => |_, a| novo_conjunto(vetor(a, 0)?.borrow().iter().cloned()),
+        "conjunto" => |vm, a| {
+            let itens = vetor(a, 0)?.borrow().clone();
+            conjunto_com(vm, itens)
+        },
         "aleatório.embaralhar" => |vm, a| {
             let v = vetor(a, 0)?;
             let n = v.borrow().len();
@@ -303,55 +380,44 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             }
             Ok(Valor::Inteiro(r))
         },
-        "tempo.agora" => |_, _| Ok(Valor::Real(gandr_vm::relogio::agora_segundos())),
+        "tempo.agora" => |vm, _| Ok(Valor::Real(vm.ambiente.agora_segundos())),
         "tempo.milissegundos" => |vm, _| Ok(Valor::Inteiro(vm.inicio.elapsed().as_millis() as i64)),
-        "tempo.dormir" => |_, a| {
+        "tempo.dormir" => |vm, a| {
             let ms = int(a, 0)?.max(0) as u64;
-            gandr_vm::relogio::dormir(ms);
+            vm.dormir(ms)?;
             Ok(Valor::Nulo)
         },
-        "tempo.data" => |_, _| {
-            let (y, m, d, ..) = data_hora();
+        "tempo.data" => |vm, _| {
+            let (y, m, d, ..) = data_hora(vm);
             Ok(v_texto(format!("{d:02}/{m:02}/{y:04}")))
         },
-        "tempo.hora" => |_, _| {
-            let (.., h, mi, s) = data_hora();
+        "tempo.hora" => |vm, _| {
+            let (.., h, mi, s) = data_hora(vm);
             Ok(v_texto(format!("{h:02}:{mi:02}:{s:02}")))
         },
-        "arquivos.ler" => |_, a| {
+        "arquivos.ler" => |vm, a| {
             let c = texto(a, 0)?;
-            std::fs::read_to_string(&*c)
-                .map(v_texto)
-                .map_err(|e| erro_arquivo(&c, e))
+            vm.ambiente.ler_arquivo(&c).map(v_texto)
         },
-        "arquivos.linhas" => |_, a| {
+        "arquivos.linhas" => |vm, a| {
             let c = texto(a, 0)?;
-            let t = std::fs::read_to_string(&*c).map_err(|e| erro_arquivo(&c, e))?;
+            let t = vm.ambiente.ler_arquivo(&c)?;
             Ok(Valor::vetor(t.lines().map(v_texto).collect()))
         },
-        "arquivos.escrever" => |_, a| {
+        "arquivos.escrever" => |vm, a| {
             let c = texto(a, 0)?;
-            std::fs::write(&*c, texto(a, 1)?.as_bytes()).map_err(|e| erro_arquivo(&c, e))?;
+            vm.ambiente.gravar_arquivo(&c, &texto(a, 1)?, false)?;
             Ok(Valor::Nulo)
         },
-        "arquivos.acrescentar" => |_, a| {
-            use std::io::Write;
+        "arquivos.acrescentar" => |vm, a| {
             let c = texto(a, 0)?;
-            let mut f = std::fs::OpenOptions::new()
-                .create(true)
-                .append(true)
-                .open(&*c)
-                .map_err(|e| erro_arquivo(&c, e))?;
-            f.write_all(texto(a, 1)?.as_bytes())
-                .map_err(|e| erro_arquivo(&c, e))?;
+            vm.ambiente.gravar_arquivo(&c, &texto(a, 1)?, true)?;
             Ok(Valor::Nulo)
         },
-        "arquivos.existe" => {
-            |_, a| Ok(Valor::Logico(std::path::Path::new(&*texto(a, 0)?).exists()))
-        }
-        "arquivos.remover" => |_, a| {
+        "arquivos.existe" => |vm, a| Ok(Valor::Logico(vm.ambiente.existe_arquivo(&texto(a, 0)?)?)),
+        "arquivos.remover" => |vm, a| {
             let c = texto(a, 0)?;
-            std::fs::remove_file(&*c).map_err(|e| erro_arquivo(&c, e))?;
+            vm.ambiente.remover_arquivo(&c)?;
             Ok(Valor::Nulo)
         },
         "sistema.argumentos" => {
@@ -361,8 +427,10 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             let c = arg(a, 0).map(|_| int(a, 0)).transpose()?.unwrap_or(0);
             Err(ErroExec::novo("E0000", c.to_string()))
         },
-        "sistema.variável" => |_, a| {
-            Ok(std::env::var(&*texto(a, 0)?)
+        "sistema.variável" => |vm, a| {
+            Ok(vm
+                .ambiente
+                .variavel(&texto(a, 0)?)
                 .map(v_texto)
                 .unwrap_or(Valor::Nulo))
         },
@@ -375,7 +443,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
         },
         "formatos.json" => |_, a| {
             let mut s = String::new();
-            json(a.first().unwrap_or(&Valor::Nulo), &mut s);
+            json(a.first().unwrap_or(&Valor::Nulo), &mut s)?;
             Ok(v_texto(s))
         },
         "formatos.moeda" => |_, a| Ok(v_texto(format!("R$ {}", reais_br(real(a, 0)?, 2)))),
@@ -412,83 +480,59 @@ pub(crate) fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             |_, a| Ok(Valor::Inteiro(conjunto_arg(a, 0)?.borrow().len() as i64))
         }
         (Conjunto, "vazio") => |_, a| Ok(Valor::Logico(conjunto_arg(a, 0)?.borrow().is_empty())),
-        (Conjunto, "adicionar") => |_, a| {
+        (Conjunto, "adicionar") => |vm, a| {
             let d = conjunto_arg(a, 0)?;
             let x = a.get(1).cloned().unwrap_or(Valor::Nulo);
+            if usa_dispersao(&x) {
+                vm.dic_inserir(&d, x, Valor::Nulo)?;
+                return Ok(Valor::Nulo);
+            }
             let k = chave(&x)?;
             d.borrow_mut().inserir(k, x, Valor::Nulo);
             Ok(Valor::Nulo)
         },
-        (Conjunto, "remover") => |_, a| {
+        (Conjunto, "remover") => |vm, a| {
             let d = conjunto_arg(a, 0)?;
-            let k = chave(a.get(1).unwrap_or(&Valor::Nulo))?;
+            let x = a.get(1).unwrap_or(&Valor::Nulo);
+            if usa_dispersao(x) {
+                return Ok(Valor::Logico(vm.dic_remover(&d, x)?.is_some()));
+            }
+            let k = chave(x)?;
             let r = d.borrow_mut().remover(&k).is_some();
             Ok(Valor::Logico(r))
         },
-        (Conjunto, "contém") => |_, a| {
+        (Conjunto, "contém") => |vm, a| {
             let d = conjunto_arg(a, 0)?;
-            let r =
-                Chave::de(a.get(1).unwrap_or(&Valor::Nulo)).is_some_and(|k| d.borrow().contem(&k));
-            Ok(Valor::Logico(r))
+            Ok(Valor::Logico(
+                vm.dic_contem(&d, a.get(1).unwrap_or(&Valor::Nulo))?,
+            ))
         },
-        (Conjunto, "união") => |_, a| {
+        (Conjunto, "união") => |vm, a| {
             let (x, y) = (conjunto_arg(a, 0)?, conjunto_arg(a, 1)?);
-            let itens: Vec<Valor> = x
-                .borrow()
-                .entradas
-                .iter()
-                .chain(y.borrow().entradas.iter())
-                .map(|(k, _)| k.clone())
-                .collect();
-            novo_conjunto(itens)
+            let mut itens = itens_de(&x);
+            itens.extend(itens_de(&y));
+            conjunto_com(vm, itens)
         },
-        (Conjunto, "interseção") => |_, a| {
+        (Conjunto, "interseção") => |vm, a| {
             let (x, y) = (conjunto_arg(a, 0)?, conjunto_arg(a, 1)?);
-            let y = y.borrow();
-            let itens: Vec<Valor> = x
-                .borrow()
-                .entradas
-                .iter()
-                .filter(|(k, _)| Chave::de(k).is_some_and(|c| y.contem(&c)))
-                .map(|(k, _)| k.clone())
-                .collect();
-            novo_conjunto(itens)
+            let itens = filtrar(vm, &x, &y, true)?;
+            conjunto_com(vm, itens)
         },
-        (Conjunto, "diferença") => |_, a| {
+        (Conjunto, "diferença") => |vm, a| {
             let (x, y) = (conjunto_arg(a, 0)?, conjunto_arg(a, 1)?);
-            let y = y.borrow();
-            let itens: Vec<Valor> = x
-                .borrow()
-                .entradas
-                .iter()
-                .filter(|(k, _)| !Chave::de(k).is_some_and(|c| y.contem(&c)))
-                .map(|(k, _)| k.clone())
-                .collect();
-            novo_conjunto(itens)
+            let itens = filtrar(vm, &x, &y, false)?;
+            conjunto_com(vm, itens)
         },
-        (Conjunto, "diferençaSimétrica") => |_, a| {
+        (Conjunto, "diferençaSimétrica") => |vm, a| {
             let (x, y) = (conjunto_arg(a, 0)?, conjunto_arg(a, 1)?);
-            let (x, y) = (x.borrow(), y.borrow());
-            let so_em = |a: &Dic, b: &Dic| -> Vec<Valor> {
-                a.entradas
-                    .iter()
-                    .filter(|(k, _)| !Chave::de(k).is_some_and(|c| b.contem(&c)))
-                    .map(|(k, _)| k.clone())
-                    .collect()
-            };
-            let mut itens = so_em(&x, &y);
-            itens.extend(so_em(&y, &x));
-            novo_conjunto(itens)
+            let mut itens = filtrar(vm, &x, &y, false)?;
+            itens.extend(filtrar(vm, &y, &x, false)?);
+            conjunto_com(vm, itens)
         },
-        (Conjunto, "éSubconjunto") => |_, a| {
+        (Conjunto, "éSubconjunto") => |vm, a| {
             let (x, y) = (conjunto_arg(a, 0)?, conjunto_arg(a, 1)?);
-            let y = y.borrow();
-            let r = x
-                .borrow()
-                .entradas
-                .iter()
-                .all(|(k, _)| Chave::de(k).is_some_and(|c| y.contem(&c)));
-            Ok(Valor::Logico(r))
+            let fora = filtrar(vm, &x, &y, false)?;
+            Ok(Valor::Logico(fora.is_empty()))
         },
         (Conjunto, "paraVetor") => |_, a| {
             Ok(Valor::vetor(
