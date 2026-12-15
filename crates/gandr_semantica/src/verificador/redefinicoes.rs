@@ -106,3 +106,21 @@ impl Verificador<'_> {
         );
     }
 }
+
+impl Verificador<'_> {
+    /// A partir do nível poo, propriedades de classe têm o tipo escrito (o
+    /// tipo inferido do valor inicial vale nos níveis de algoritmos).
+    pub(super) fn campo_sem_tipo(&mut self, decl: &Decl, inferido: &Tipo) {
+        if !matches!(self.nivel, Some(n) if n >= Nivel::Poo) {
+            return;
+        }
+        let d = Diagnostico::erro(
+            "E2013",
+            format!("a propriedade `{}` precisa de tipo", decl.nome),
+        )
+        .em(decl.span, "sem tipo")
+        .explicando("a partir do nível poo, propriedades de classe sempre têm o tipo escrito")
+        .sugerindo(format!("escreva `{}: {inferido} = ...`", decl.nome));
+        self.erro(d);
+    }
+}

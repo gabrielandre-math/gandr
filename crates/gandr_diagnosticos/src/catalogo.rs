@@ -144,7 +144,7 @@ catalogo! {
     "Vetores e textos são indexados por inteiro, começando em 0. Dicionários são indexados pelo tipo da chave.\n\nErrado:\n    v[1.5]\n    v[\"0\"]\n\nCerto:\n    v[1]";
 
     "E2013", "tipo desconhecido",
-    "O nome usado como tipo não existe. Tipos disponíveis: inteiro, real, lógico, texto, caractere, qualquer, vazio, T[] (vetor), dicionário<K, V>, (A, B) (tupla), T? (opcional) e função(A): R.";
+    "O nome usado como tipo não existe. Tipos disponíveis: inteiro, real, lógico, texto, caractere, qualquer, vazio, T[] (vetor), dicionário<K, V>, (A, B) (tupla), T? (opcional) e função(A): R. O mesmo código aparece quando falta o tipo onde ele é obrigatório: parâmetros e propriedades de classe a partir do nível poo, e campos iniciados só com `nulo`.";
 
     "E2014", "valor não pode ser percorrido",
     "`para cada` percorre vetores, textos (caractere por caractere), dicionários (pares chave e valor) e intervalos (1..10). Números não podem ser percorridos; use um intervalo.\n\nErrado:\n    para cada i em 10 { ... }\n\nCerto:\n    para cada i em 0..10 { ... }\n    para i de 0 até 9 { ... }";
