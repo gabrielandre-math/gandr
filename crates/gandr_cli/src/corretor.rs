@@ -211,6 +211,23 @@ impl Achador {
                     self.instr(s);
                 }
             }
+            InstrK::SeVar {
+                valor,
+                entao,
+                senao,
+                ..
+            } => {
+                self.expr(valor);
+                self.bloco(entao);
+                if let Some(s) = senao {
+                    self.instr(s);
+                }
+            }
+            InstrK::EnquantoVar { valor, corpo, .. } => {
+                self.expr(valor);
+                self.bloco(corpo);
+            }
+            InstrK::Modulo(_) => {}
             InstrK::Enquanto { cond, corpo, .. }
             | InstrK::Fazer { corpo, cond, .. }
             | InstrK::Repita { corpo, cond, .. } => {
@@ -270,7 +287,17 @@ impl Achador {
                                 self.expr(fim);
                             }
                             PadraoCaso::Variante { .. } => {}
+                            PadraoCaso::Completo(p) => {
+                                let mut es = Vec::new();
+                                p.expressoes(&mut es);
+                                for e in es {
+                                    self.expr(e);
+                                }
+                            }
                         }
+                    }
+                    if let Some(g) = &c.guarda {
+                        self.expr(g);
                     }
                     self.bloco(&c.corpo);
                 }
@@ -368,6 +395,7 @@ impl Achador {
             | ExprK::CampoTupla(x, _)
             | ExprK::Desembrulhar(x)
             | ExprK::TipoDe(x)
+            | ExprK::ImportarDinamico(x)
             | ExprK::Eh { valor: x, .. } => self.expr(x),
             ExprK::Binaria(_, a, b)
             | ExprK::Logica(_, a, b)

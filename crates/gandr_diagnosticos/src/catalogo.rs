@@ -192,7 +192,7 @@ catalogo! {
     "`super` só existe dentro de métodos de uma classe que herda de outra. Se o construtor da classe mãe recebe argumentos, o construtor da filha precisa chamar `super.construtor(...)` com eles.\n\nErrado:\n    classe Aluno herda Pessoa {\n        construtor(nome: texto, curso: texto) { isto.curso = curso }\n    }\n\nCerto:\n    classe Aluno herda Pessoa {\n        construtor(nome: texto, curso: texto) {\n            super.construtor(nome)\n            isto.curso = curso\n        }\n    }";
 
     "E2037", "variante ou padrão inválido",
-    "Num `escolha` sobre uma enumeração, cada `caso` usa uma variante da enumeração, com o mesmo número de nomes que a variante tem de campos.\n\nErrado:\n    enumeração Forma { Círculo(raio: real), Quadrado(lado: real) }\n    escolha f { caso Círculo(r, x): escreva(r) }\n\nCerto:\n    escolha f {\n        caso Círculo(r): escreva(r)\n        caso Quadrado(l): escreva(l)\n    }";
+    "O padrão do `caso` (ou do `se var` e do `enquanto var`) não combina com o valor. Cada forma de padrão casa com um tipo de valor:\n\n    caso 1 | 2 | 3:            alternativas (sem dar nomes)\n    caso 4..=9:                intervalo\n    caso x se x < 0:           nome com guarda\n    caso _:                    qualquer valor\n    caso texto t:              tipo (t é o valor já como texto)\n    caso (0, y):               tupla com o mesmo número de elementos\n    caso [primeiro, ...resto]: vetor (um `...` no máximo)\n    caso Círculo(r):           variante, com um nome ou padrão por campo\n    caso Ponto(x: 0):          registro ou variante pelos nomes dos campos\n\nErrado:\n    enumeração Forma { Círculo(raio: real), Quadrado(lado: real) }\n    escolha f { caso Círculo(r, x): escreva(r) }\n\nCerto:\n    escolha f {\n        caso Círculo(r) se r > 10.0: escreva(\"grande\")\n        caso Círculo(r): escreva(r)\n        caso Quadrado(lado: l): escreva(l)\n    }\n\nNomes não podem aparecer em padrões alternativos (`caso 1 | x`), nem num caso com vários padrões separados por vírgula: quando outro padrão casa, o nome ficaria sem valor.";
 
     "E2038", "erro inválido em falhar ou pegue",
     "`falhar` recebe um objeto de erro (como `ErroDeValor(\"mensagem\")`) ou um texto. `pegue (e: Tipo)` só aceita classes que herdam de `Erro`.\n\nErrado:\n    falhar 42\n\nCerto:\n    falhar ErroDeValor(\"o valor precisa ser positivo\")";
@@ -303,16 +303,19 @@ catalogo! {
     "No `para i de A até B`, o passo padrão é 1. Se A é maior que B, o laço não executa. Para contar para baixo, escreva o passo:\n\n    para i de 10 até 1 passo -1 { escreva(i) }";
 
     "W0104", "código inalcançável",
-    "As instruções depois de `retorna`, `sustar` ou `continua` no mesmo bloco nunca executam.";
+    "As instruções depois de `retorna`, `sustar` ou `continua` no mesmo bloco nunca executam. Num `escolha`, um `caso` que vem depois de outro que já casa com qualquer valor (como `caso _:` ou `caso n:`), ou depois de casos que já cobrem todos os valores, também nunca executa.\n\nErrado:\n    escolha n {\n        caso _: escreva(\"outro\")\n        caso 0: escreva(\"zero\")\n    }\n\nCerto:\n    escolha n {\n        caso 0: escreva(\"zero\")\n        caso _: escreva(\"outro\")\n    }";
 
     "W0105", "escolha não cobre todas as variantes",
-    "O `escolha` sobre uma enumeração não tem `caso` para todas as variantes nem um `padrão`. Se o valor for uma variante esquecida, nenhum caso executa.\n\nAcrescente os casos que faltam ou um `padrão { }`.";
+    "O `escolha` sobre uma enumeração não tem `caso` para todas as variantes nem um `padrão`. Se o valor for uma variante esquecida, nenhum caso executa. O mesmo vale para lógicos (faltou `verdadeiro` ou `falso`), opcionais (faltou `nulo`) e vetores (faltou algum tamanho, como o vetor vazio). Casos com guarda (`caso x se ...`) não contam, porque a guarda pode ser falsa.\n\nAcrescente os casos que faltam, um `caso _:` ou um `padrão { }`.";
 
     "W0106", "pegue inalcançável",
     "Um `pegue` anterior já trata esse tipo de erro (ou uma classe mãe dele), então este nunca executa. Coloque os `pegue` mais específicos primeiro.\n\nErrado:\n    tente { ... } pegue (e: Erro) { ... } pegue (e: ErroDeValor) { ... }\n\nCerto:\n    tente { ... } pegue (e: ErroDeValor) { ... } pegue (e: Erro) { ... }";
 
     "W0107", "uso de algo obsoleto",
     "A função ou método foi marcado com `@obsoleto` por quem o escreveu: ele ainda funciona, mas deve ser trocado. A mensagem do aviso diz o que usar no lugar.";
+
+    "W0110", "padrão que sempre casa",
+    "`se var` e `enquanto var` servem para valores que podem não casar com o padrão: opcionais (`T?`), que podem ser nulos, e padrões que testam variantes, tamanhos ou valores. Quando o padrão casa com qualquer valor, o `senão` nunca executa e o `enquanto var` nunca para.\n\nErrado:\n    var n = 3\n    se var x = n { escreva(x) }\n\nCerto:\n    var nome: texto? = procurar(\"ana\")\n    se var x = nome { escreva(x) } senão { escreva(\"não achei\") }";
 
     "W0150", "divisão da Delégua",
     "Na Delégua, `/` divide e dá um número que pode não ter casas decimais (10 / 2 escreve 5). No Gandr, `/` sempre dá um real (10 / 2 é 5.0), e `\\` é a divisão inteira.\n\nDelégua:\n    escreva(10 / 2)\n\nGandr:\n    escreva(10 \\ 2)";

@@ -356,6 +356,31 @@ impl Marcador<'_> {
                 self.expr(cond);
                 self.bloco(corpo);
             }
+            InstrK::SeVar {
+                padrao,
+                valor,
+                entao,
+                senao,
+            } => {
+                self.padrao(padrao);
+                self.expr(valor);
+                self.bloco(entao);
+                if let Some(s) = senao {
+                    self.juntar_depois(entao, &["senao"]);
+                    self.instr(s);
+                }
+            }
+            InstrK::EnquantoVar {
+                padrao,
+                valor,
+                corpo,
+                ..
+            } => {
+                self.padrao(padrao);
+                self.expr(valor);
+                self.bloco(corpo);
+            }
+            InstrK::Modulo(_) => {}
             InstrK::Fazer { corpo, cond, .. } => {
                 self.bloco(corpo);
                 self.juntar_depois(corpo, &["enquanto"]);
@@ -422,7 +447,11 @@ impl Marcador<'_> {
                                 self.expr(fim);
                             }
                             PadraoCaso::Variante { .. } => {}
+                            PadraoCaso::Completo(p) => self.padrao(p),
                         }
+                    }
+                    if let Some(g) = &c.guarda {
+                        self.expr(g);
                     }
                     self.bloco(&c.corpo);
                 }
@@ -457,6 +486,9 @@ impl Marcador<'_> {
                     if let Some(t) = &p.tipo {
                         self.tipo(t);
                     }
+                    for t in &p.outros_tipos {
+                        self.tipo(t);
+                    }
                     self.bloco(&p.corpo);
                     self.juntar_depois(&p.corpo, &seguintes);
                 }
@@ -473,6 +505,43 @@ impl Marcador<'_> {
                 self.bloco(corpo);
             }
             InstrK::Exportar(x) => self.instr(x),
+        }
+    }
+
+    /// Padrão de `caso`, `se var` ou `enquanto var`.
+    fn padrao(&mut self, p: &Padrao) {
+        match p {
+            Padrao::Curinga(_) | Padrao::Nome(_) => {}
+            Padrao::Valor(e) => self.expr(e),
+            Padrao::Intervalo { inicio, fim, .. } => {
+                self.expr(inicio);
+                self.expr(fim);
+            }
+            Padrao::Tipo { tipo, .. } => self.tipo(tipo),
+            Padrao::Construtor {
+                span_nome, campos, ..
+            } => {
+                self.abertura_depois(span_nome.fim);
+                for c in campos {
+                    self.padrao(&c.padrao);
+                }
+            }
+            Padrao::Vetor { itens, resto, .. } => {
+                for x in itens {
+                    self.padrao(x);
+                }
+                // `...resto`: sem espaço depois dos pontos
+                if let Some(r) = resto {
+                    if let Some(i) = self.primeiro_da_expr(r.span.inicio) {
+                        self.marcas.unario[i] = true;
+                    }
+                }
+            }
+            Padrao::Tupla(itens, _) | Padrao::Alternativas(itens, _) => {
+                for x in itens {
+                    self.padrao(x);
+                }
+            }
         }
     }
 
@@ -506,6 +575,10 @@ impl Marcador<'_> {
             | ExprK::Alvo
             | ExprK::Super { .. }
             | ExprK::Invalida => {}
+            ExprK::ImportarDinamico(arg) => {
+                self.abertura_depois(e.span.inicio + "importar".len() as u32);
+                self.expr(arg);
+            }
             ExprK::Vetor(v) | ExprK::Tupla(v) => {
                 for x in v {
                     self.expr(x);

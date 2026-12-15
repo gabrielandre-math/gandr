@@ -1322,6 +1322,46 @@ impl Vm {
                     self.pilha.push(Valor::Conjunto(Rc::new(RefCell::new(d))));
                 }
                 Op::ContaTroca => self.contadores.trocas += 1,
+                Op::TestaTamanho(n, t) => {
+                    let v = self.pop();
+                    let r = match (&v, t) {
+                        (Valor::Vetor(x), 0) => x.borrow().len() == n as usize,
+                        (Valor::Vetor(x), 1) => x.borrow().len() >= n as usize,
+                        (Valor::Tupla(x), 2) => x.len() == n as usize,
+                        _ => false,
+                    };
+                    self.pilha.push(Valor::Logico(r));
+                }
+                Op::ElementoSeq(i) => {
+                    self.contadores.acessos += 1;
+                    let v = self.pop();
+                    let x = match &v {
+                        Valor::Vetor(x) => {
+                            let x = x.borrow();
+                            let k = if i < 0 {
+                                x.len() as i64 + i as i64
+                            } else {
+                                i as i64
+                            };
+                            usize::try_from(k).ok().and_then(|k| x.get(k).cloned())
+                        }
+                        _ => None,
+                    };
+                    self.pilha.push(x.unwrap_or(Valor::Nulo));
+                }
+                Op::RestoVetor(a, b) => {
+                    let v = self.pop();
+                    let r = match &v {
+                        Valor::Vetor(x) => {
+                            let x = x.borrow();
+                            let fim = x.len().saturating_sub(b as usize);
+                            let ini = (a as usize).min(fim);
+                            x[ini..fim].to_vec()
+                        }
+                        _ => Vec::new(),
+                    };
+                    self.pilha.push(Valor::vetor(r));
+                }
                 Op::Memorizar => {
                     let f = self.pop();
                     self.pilha.push(poo::memorizar(f));

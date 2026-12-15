@@ -48,8 +48,10 @@ impl<'a> Parser<'a> {
                 })
             }
             "tendo" => self.tendo(),
+            "importar" if *self.olhar_adiante(1) == Tk::AbreParen => self.instrucao_expressao(true),
             "importar" => self.importar(),
             "exportar" => self.exportar(),
+            "modulo" => self.declaracao_modulo(),
             _ => {
                 let s = self.avancar().span;
                 let palavra = p.to_string();
@@ -150,16 +152,7 @@ impl<'a> Parser<'a> {
     fn exportar(&mut self) -> R<Instr> {
         let inicio = self.avancar().span;
         if self.eh(&Tk::AbreChave) {
-            let s = self.olhar_span();
-            self.diags.push(
-                Diagnostico::erro(
-                    "E1008",
-                    "reexportação com `exportar { ... }` ainda não está implementada",
-                )
-                .em(s, "chega na fase 4")
-                .sugerindo("escreva `exportar` antes de cada declaração"),
-            );
-            return Err(());
+            return self.reexportar(inicio);
         }
         let ok = matches!(self.olhar(), Tk::Var | Tk::Const | Tk::Arroba)
             || (self.eh(&Tk::Funcao) && matches!(self.olhar_adiante(1), Tk::Nome(_)))
@@ -185,33 +178,7 @@ impl<'a> Parser<'a> {
         let forma;
         let modulo;
         if self.eh(&Tk::AbreChave) {
-            let abre = self.avancar().span;
-            self.ignora_nl += 1;
-            let mut nomes = Vec::new();
-            while !self.eh(&Tk::FechaChave) {
-                let (n, s) = self.esperar_nome("o nome a importar")?;
-                let (apelido, sa) = if self.eh_palavra("como") {
-                    self.avancar();
-                    self.esperar_nome("o novo nome")?
-                } else {
-                    (n.clone(), s)
-                };
-                let id = self.novo_id();
-                nomes.push((
-                    n,
-                    s,
-                    Decl {
-                        id,
-                        nome: apelido,
-                        span: sa,
-                    },
-                ));
-                if !self.veio(&Tk::Virgula) {
-                    break;
-                }
-            }
-            self.esperar_fecha(Tk::FechaChave, abre)?;
-            self.ignora_nl -= 1;
+            let nomes = self.nomes_importados("o nome a importar")?;
             if !self.eh_palavra("de") {
                 self.erro_esperava("`de` e o nome do módulo");
                 return Err(());
@@ -272,7 +239,7 @@ impl<'a> Parser<'a> {
         })
     }
 
-    fn nome_modulo(&mut self) -> R<(String, bool, Span)> {
+    pub(super) fn nome_modulo(&mut self) -> R<(String, bool, Span)> {
         match self.olhar().clone() {
             Tk::Texto(t) => {
                 let s = self.avancar().span;
@@ -300,7 +267,7 @@ impl<'a> Parser<'a> {
             self.pular_quebras();
             if self.eh_res("pegue") || self.eh_res("pegar") {
                 let ini = self.avancar().span;
-                let (decl, tipo) = if self.eh(&Tk::AbreParen) {
+                let (decl, tipo, outros_tipos) = if self.eh(&Tk::AbreParen) {
                     let abre = self.avancar().span;
                     let (n, s) = self.esperar_nome("o nome do erro capturado")?;
                     let decl = Decl {
@@ -308,20 +275,26 @@ impl<'a> Parser<'a> {
                         nome: n,
                         span: s,
                     };
+                    let mut outros_tipos = Vec::new();
                     let tipo = if self.veio(&Tk::DoisPontos) {
-                        Some(self.tipo()?)
+                        let t = self.tipo()?;
+                        while self.veio(&Tk::Barrinha) {
+                            outros_tipos.push(self.tipo()?);
+                        }
+                        Some(t)
                     } else {
                         None
                     };
                     self.esperar_fecha(Tk::FechaParen, abre)?;
-                    (Some(decl), tipo)
+                    (Some(decl), tipo, outros_tipos)
                 } else {
-                    (None, None)
+                    (None, None, Vec::new())
                 };
                 let corpo = self.bloco()?;
                 pegues.push(Pegue {
                     decl,
                     tipo,
+                    outros_tipos,
                     corpo,
                     span: self.desde(ini),
                 });
@@ -358,6 +331,9 @@ impl<'a> Parser<'a> {
 
     fn tendo(&mut self) -> R<Instr> {
         let inicio = self.avancar().span;
+        if matches!(self.olhar(), Tk::Nome(_)) && *self.olhar_adiante(1) == Tk::Atribui {
+            return self.tendo_com_nome(inicio);
+        }
         let valor = self.expressao()?;
         if !self.eh_palavra("como") {
             self.erro_esperava("`como` e um nome (tendo valor como f { ... })");
@@ -709,6 +685,18 @@ impl<'a> Parser<'a> {
             let abre = self.avancar().span;
             return self.membros(tipo, v, membros, abre);
         }
+        // bloco estático { ... } ou abstrato { ... }
+        if (estatico || abstrato) && self.eh(&Tk::AbreChave) && decoradores.is_empty() {
+            return self.bloco_modificador(
+                tipo,
+                vis.unwrap_or(vis_bloco),
+                estatico,
+                abstrato,
+                membros,
+            );
+        }
+        estatico |= self.bloco_membros.0;
+        abstrato |= self.bloco_membros.1;
         let visibilidade = vis.unwrap_or(vis_bloco);
         let mut constante = false;
         if self.eh(&Tk::Var) {
@@ -896,70 +884,6 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
-    /// `caso Círculo(r):` ou `caso Forma.Círculo(r, _):`. Devolve `None` (sem
-    /// consumir nada) se o que vem não tem essa forma.
-    pub(super) fn padrao_variante(&mut self) -> Option<PadraoCaso> {
-        let i = self.pos;
-        let (qual, nome, span) = match (
-            self.tokens[i].tk.clone(),
-            self.tokens.get(i + 1).map(|t| t.tk.clone()),
-            self.tokens.get(i + 2).map(|t| t.tk.clone()),
-        ) {
-            (Tk::Nome(n), Some(Tk::AbreParen), _) => (None, n, self.tokens[i].span),
-            (Tk::Nome(q), Some(Tk::Ponto), Some(Tk::Nome(n)))
-                if self.tokens.get(i + 3).map(|t| &t.tk) == Some(&Tk::AbreParen) =>
-            {
-                (
-                    Some(q),
-                    n,
-                    self.tokens[i].span.juntar(self.tokens[i + 2].span),
-                )
-            }
-            _ => return None,
-        };
-        let mut j = if qual.is_some() { i + 4 } else { i + 2 };
-        let mut ligacoes = Vec::new();
-        loop {
-            match self.tokens.get(j).map(|t| t.tk.clone()) {
-                Some(Tk::FechaParen) => {
-                    j += 1;
-                    break;
-                }
-                Some(Tk::Nome(n)) => {
-                    ligacoes.push((n, self.tokens[j].span));
-                    j += 1;
-                    match self.tokens.get(j).map(|t| &t.tk) {
-                        Some(Tk::Virgula) => j += 1,
-                        Some(Tk::FechaParen) => {}
-                        _ => return None,
-                    }
-                }
-                _ => return None,
-            }
-        }
-        if !matches!(
-            self.tokens.get(j).map(|t| &t.tk),
-            Some(Tk::DoisPontos) | Some(Tk::Virgula)
-        ) {
-            return None;
-        }
-        self.pos = j;
-        let ligacoes = ligacoes
-            .into_iter()
-            .map(|(n, s)| Decl {
-                id: self.novo_id(),
-                nome: n,
-                span: s,
-            })
-            .collect();
-        Some(PadraoCaso::Variante {
-            qualificador: qual,
-            nome,
-            span,
-            ligacoes,
-        })
-    }
-
     pub(super) fn conjunto(&mut self) -> R<Expr> {
         let inicio = self.avancar().span; // #
         let abre = self.esperar(Tk::AbreChave, "`{` depois de `#`")?;
@@ -1078,5 +1002,80 @@ impl<'a> Parser<'a> {
             },
             span,
         ))
+    }
+
+    /// `tendo x = valor como f { ... }`: `x` fica declarada no bloco de fora
+    /// (como um `var`) e `f` vale o mesmo objeto dentro do bloco.
+    fn tendo_com_nome(&mut self, inicio: Span) -> R<Instr> {
+        let (n, s) = self.esperar_nome("um nome")?;
+        self.avancar(); // =
+        let valor = self.expressao()?;
+        let x = Decl {
+            id: self.novo_id(),
+            nome: n.clone(),
+            span: s,
+        };
+        if !self.eh_palavra("como") {
+            self.erro_esperava("`como` e um nome (tendo x = valor como f { ... })");
+            return Err(());
+        }
+        self.avancar();
+        let (nf, sf) = self.esperar_nome("um nome")?;
+        let f = Decl {
+            id: self.novo_id(),
+            nome: nf,
+            span: sf,
+        };
+        let span_valor = valor.span;
+        let decl_var = Instr {
+            tipo: InstrK::Var {
+                alvo: Alvo::Nome(x),
+                anotacao: None,
+                valor: Some(valor),
+                constante: true,
+            },
+            span: self.desde(inicio),
+        };
+        let corpo = self.bloco()?;
+        let id = self.novo_id();
+        let tendo = Instr {
+            tipo: InstrK::Tendo {
+                valor: Expr {
+                    id,
+                    tipo: ExprK::Nome(n),
+                    span: span_valor,
+                },
+                decl: f,
+                corpo,
+            },
+            span: self.desde(inicio),
+        };
+        self.pular_nls();
+        // bloco sem trecho próprio: as duas instruções ficam no escopo de fora
+        Ok(Instr {
+            tipo: InstrK::Bloco(Bloco {
+                instrucoes: vec![decl_var, tendo],
+                span: Span::new(0, 0),
+            }),
+            span: self.desde(inicio),
+        })
+    }
+
+    /// `estático { ... }` e `abstrato { ... }` dentro de uma classe: todos os
+    /// membros do bloco recebem o modificador.
+    fn bloco_modificador(
+        &mut self,
+        tipo: TipoClasse,
+        vis: Visibilidade,
+        estatico: bool,
+        abstrato: bool,
+        membros: &mut Vec<Membro>,
+    ) -> R<()> {
+        let abre = self.avancar().span;
+        let salvo = self.bloco_membros;
+        self.bloco_membros = (salvo.0 || estatico, salvo.1 || abstrato);
+        let r = self.membros(tipo, vis, membros, abre);
+        self.bloco_membros = salvo;
+        r
     }
 }

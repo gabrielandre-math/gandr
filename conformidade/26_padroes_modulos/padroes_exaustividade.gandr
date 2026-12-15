@@ -1,0 +1,58 @@
+// exaustividade: casos que faltam e casos que nunca são alcançados
+enumeração Sinal {
+    Verde
+    Amarelo
+    Vermelho(segundos: inteiro)
+}
+
+função acao(s: Sinal): texto {
+    escolha s {
+        caso Verde:
+            retorna "siga"
+        caso Vermelho(t) se t > 30:
+            retorna "desligue o motor"
+        caso Vermelho(_):
+            retorna "pare"
+        caso Amarelo:
+            retorna "atenção"
+    }
+}
+escreva(acao(Sinal.Vermelho(60)))
+
+var v = [1, 2]
+escolha v {
+    caso []:
+        escreva("vazio")
+    caso [x]:
+        escreva("um")
+}
+
+escolha v {
+    caso []:
+        escreva("vazio")
+    caso [x, ..._]:
+        escreva("começa com ${x}")
+    caso [_, _]:
+        escreva("dois")
+}
+
+var talvez: texto? = nulo
+escolha talvez {
+    caso texto t:
+        escreva(t)
+}
+
+escolha 5 {
+    caso _:
+        escreva("qualquer")
+    caso 1:
+        escreva("um")
+}
+
+var ligado = falso
+escolha ligado {
+    caso verdadeiro se 1 > 0:
+        escreva("sim")
+    caso falso:
+        escreva("não")
+}

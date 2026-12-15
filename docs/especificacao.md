@@ -209,7 +209,14 @@ asserção x > 0, "x deve ser positivo"
 ```
 
 - `sustar` e `continua` aceitam rótulo: `sustar externo` com `externo: para i ...` (a Delégua não tem rótulos).
-- `escolha` com casamento de padrões (seção 8.3). Sem queda para o próximo caso; vários valores separados por vírgula.
+- `escolha` com casamento de padrões. Sem queda para o próximo caso; vários valores separados por vírgula.
+
+Estado da implementação do casamento de padrões (`conformidade/26_padroes_modulos`), a partir do nível Algoritmos 2 (`E2050` em Algoritmos 1):
+
+- Formas de padrão: literal (`caso 0:`, `caso "sair":`, `caso nulo:`), alternativas (`caso 1 | 2 | 3:`), intervalo (`caso 4..=9:`), curinga (`caso _:`), nome que recebe o valor (`caso n:`), tipo com ou sem nome (`caso texto t:`, `caso Gato g:`, `caso inteiro:`), tupla (`caso (0, y):`), vetor com no máximo um resto (`caso []:`, `caso [x, ...resto]:`, `caso [a, ..._, b]:`), variante com padrões nos campos (`caso Círculo(0):`, `caso Nó(Folha(0), d):`) e registro ou variante pelos nomes dos campos (`caso Ponto(x: 0):`, `caso Retângulo(largura: l, altura: a):`). Os padrões se aninham.
+- Guarda depois do padrão: `caso x se x < 0:`. Nomes não podem aparecer em alternativas nem num caso com vários padrões separados por vírgula (`E2037`).
+- Exaustividade: `W0105` lista o que falta em enumerações, lógicos, opcionais (`nulo`) e vetores (por tamanho); casos com guarda não contam. Um caso depois de outros que já cobrem tudo dá `W0104`. Um `escolha` exaustivo conta como retorno em todos os caminhos.
+- Padrão que não combina com o valor (tupla contra inteiro, campo inexistente, quantidade de campos errada, variante desconhecida com sugestão) é `E2037`.
 - **Laços e `se` como expressão** (cobre o "laço como construto" da Delégua de forma mais clara): `var m = se a > b { a } senão { b }`. Para laços, o valor é dado por `sustar valor`: `var achou = para cada x em v { se x > 10 { sustar x } } senão { -1 }`.
 - **Compreensão de lista** (como na Delégua): `[x * x para cada x em 0..10 se x % 2 == 0]`, e também de dicionário e conjunto.
 
@@ -685,9 +692,11 @@ tendo           = "tendo" expressao "como" IDENT bloco ;
 rotulado        = IDENT ":" ( enquanto | para | repita | fazer ) ;
 bloco           = "{" { declaracao } "}" ;
 
-padrao          = "_" | literal | IDENT | tipo IDENT | nome_pontuado "(" [ padrao { "," padrao } ] ")"
-                | "(" padrao { "," padrao } ")" | "[" [ padrao { "," padrao } ] [ "," "..." IDENT ] "]"
-                | expressao ".." expressao | padrao "|" padrao ;
+padrao          = "_" | literal | IDENT | tipo [ IDENT ] | nome_pontuado "(" [ campo_padrao { "," campo_padrao } ] ")"
+                | "(" padrao { "," padrao } ")" | "[" [ item_vetor { "," item_vetor } ] "]"
+                | expressao ( ".." | "..=" ) expressao | padrao "|" padrao ;
+campo_padrao    = [ IDENT ":" ] padrao ;
+item_vetor      = padrao | "..." ( IDENT | "_" ) ;      (* no máximo um "..." por vetor *)
 
 tipo            = tipo_base { "[]" } [ "?" ] | "(" tipo { "," tipo } ")" | "função" "(" [ tipo { "," tipo } ] ")" ":" tipo ;
 tipo_base       = nome_pontuado [ "<" tipo { "," tipo } ">" ] ;

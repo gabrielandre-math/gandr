@@ -365,7 +365,7 @@ impl<'a> Compilador<'a> {
         match p {
             PadraoCaso::Variante { span, .. } => self.a.padroes.get(&span.inicio).copied(),
             PadraoCaso::Valor(e) => self.a.padroes.get(&e.span.inicio).copied(),
-            PadraoCaso::Intervalo { .. } => None,
+            PadraoCaso::Intervalo { .. } | PadraoCaso::Completo(_) => None,
         }
     }
 

@@ -159,6 +159,13 @@ pub enum Op {
     /// Conta uma troca de dois elementos de um vetor (`v[i], v[j] = v[j], v[i]`),
     /// para `medir` e `contar operações`. Não mexe na pilha.
     ContaTroca,
+    /// valor -> lógico: tem o tamanho pedido? Tipo 0: vetor com exatamente
+    /// `n` elementos; 1: vetor com pelo menos `n`; 2: tupla com `n` elementos.
+    TestaTamanho(u32, u8),
+    /// vetor -> elemento na posição (negativa: contada do fim; -1 é o último).
+    ElementoSeq(i32),
+    /// vetor -> novo vetor sem os `a` primeiros e os `b` últimos elementos.
+    RestoVetor(u32, u32),
 }
 
 /// Descrição de uma classe para `DefineClasse`.
@@ -358,6 +365,9 @@ fn nome_op(op: &Op) -> (&'static str, String) {
         NovoConjunto(n) => ("NOVO_CONJUNTO", format!("{n}")),
         Memorizar => ("MEMORIZA", s("")),
         ContaTroca => ("CONTA_TROCA", s("")),
+        TestaTamanho(n, t) => ("TESTA_TAMANHO", format!("{n} {t}")),
+        ElementoSeq(i) => ("ELEMENTO_SEQ", format!("{i}")),
+        RestoVetor(a, b) => ("RESTO_VETOR", format!("{a} {b}")),
     }
 }
 

@@ -1,0 +1,50 @@
+// padrões que não combinam com o valor
+enumeração Forma {
+    Círculo(raio: real)
+    Retângulo(largura: real, altura: real)
+}
+registro Par { a: inteiro, b: inteiro }
+
+var f = Forma.Círculo(1.0)
+escolha f {
+    caso Retângulo(l):
+        escreva(l)
+    caso Triangulo(x):
+        escreva(x)
+    caso _:
+        escreva("outro")
+}
+
+var n = 3
+escolha n {
+    caso 1 | x:
+        escreva("um")
+    caso (a, b):
+        escreva(a)
+    caso [a]:
+        escreva(a)
+    caso _:
+        escreva("outro")
+}
+
+var p = Par(a: 1, b: 2)
+escolha p {
+    caso Par(c: 1):
+        escreva(1)
+    caso Par(a: 1, 2):
+        escreva(2)
+    caso Par(a: x, a: y):
+        escreva(x)
+    caso _:
+        escreva(3)
+}
+
+var t = (1, 2)
+escolha t {
+    caso (a, b, c):
+        escreva(a)
+    caso 1, (x, _):
+        escreva("par")
+    caso _:
+        escreva(0)
+}
