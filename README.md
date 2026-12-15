@@ -101,7 +101,7 @@ Ensino e editores (fase 3):
 - **Editor no navegador.** O Gandr inteiro compila para WebAssembly e roda num site estático, sem servidor: editor com realce e erros enquanto se digita, execução num Web Worker (o botão Parar resolve o laço infinito), painel de memória com linha do tempo, diagramas (classes, fluxograma e árvore de chamadas), exercícios com testes públicos e entrega da resposta num arquivo pronto para o corretor. Projetos com vários arquivos em abas (guardados no navegador, exportáveis como `.zip` ou `.json`), compartilhamento por link com o código comprimido na URL, exemplos por nível, aba Testes para os `*.teste.gandr`, terminal interativo, `leia` que pergunta na própria saída e preferências guardadas. Veja [`web/LEIA-ME.md`](web/LEIA-ME.md).
 - **Moodle, Canvas e Blackboard (LTI 1.3).** `gandr lti servir --config lti.toml` abre o editor web dentro de uma atividade da plataforma, já com o exercício; o aluno clica em Entregar, o corretor dá a nota e ela vai para o livro de notas (Assignment and Grade Services). O professor escolhe o exercício numa lista (Deep Linking). RSA, JWT e o fluxo OIDC são escritos à mão, sem bibliotecas; o guia passo a passo está em [`docs/lti.md`](docs/lti.md).
 - **Gandr em qualquer página.** Com o [`gandr-script.js`](web/gandr-script.js), um `<script type="text/gandr">` numa página HTML roda no navegador e mostra a saída no lugar, com entrada, botão Executar e erros didáticos ([exemplo](web/exemplos/script.html)).
-- **Servidor de linguagem e depurador.** `gandr lsp` e `gandr dap` atendem VS Code, Neovim, Helix, Zed e outros editores: diagnósticos, informações ao passar o mouse, ir para a definição, renomear, autocompletar, formatação, pontos de parada com condição, pilha e variáveis. A extensão do VS Code fica em [`editores/vscode`](editores/vscode), com a gramática tree-sitter em [`editores/tree-sitter-gandr`](editores/tree-sitter-gandr).
+- **Servidor de linguagem e depurador.** `gandr lsp` e `gandr dap` atendem VS Code, Neovim, Helix, Zed, as IDEs da JetBrains, Sublime Text, Emacs e outros editores: diagnósticos, informações ao passar o mouse, ir para a definição, renomear, autocompletar, formatação, pontos de parada com condição, pilha e variáveis. Os pacotes de cada editor ficam em [`editores/`](editores/LEIA-ME.md) (extensão do VS Code, plugins do Neovim e da JetBrains, extensão do Zed, configuração do Helix, pacote do Sublime Text e `gandr-mode` do Emacs), com a gramática tree-sitter em [`editores/tree-sitter-gandr`](editores/tree-sitter-gandr); nenhum foi publicado ainda.
 - **Máquina que não cai.** Estruturas com ciclo não derrubam `escreva`, `==`, `clonar` nem o visualizador; um coletor de ciclos sobre a contagem de referências libera objetos que apontam uns para os outros (`coletarCiclos()` força uma coleta); limites de memória e de tempo param o programa com erro codificado, recursão funda nunca estoura a pilha do Rust e um defeito interno aparece como E3099, em português.
 - **Formatador.** `gandr formatar` deixa o código no estilo único da linguagem (`--verificar` para o CI).
 - **Ajuda e dicas.** `ajuda("vetor.ordenar")` ou `gandr ajuda texto.dividir` explicam palavras-chave, tipos, funções, métodos, módulos e as classes do próprio programa. Dicas pedagógicas (`D0002` a `D0011`) apontam troca sem variável auxiliar, laço que não muda a condição, recursão sem caso base e outros vícios comuns, sem impedir a execução; `#dicas desligar D0003` desliga uma delas.
@@ -399,7 +399,7 @@ Onde a implementação ainda difere da especificação:
 - [Livro-texto](docs/livro/LEIA-ME.md): Algoritmos 1 e 2, POO e Estruturas de Dados, com exercícios resolvidos e propostos.
 - [Banco de exercícios](exercicios/LEIA-ME.md): 120 exercícios para o corretor, por disciplina e assunto.
 - [Editor web](web/LEIA-ME.md): como montar o site, servir localmente e distribuir um exercício.
-- [Editores](editores/LEIA-ME.md): extensão do VS Code, servidor de linguagem, depurador e configuração para Neovim, Helix e Zed.
+- [Editores](editores/LEIA-ME.md): VS Code, Neovim, Helix, Zed, JetBrains, Sublime Text e Emacs, com instalação e os comandos de publicação de cada pacote; [Linguist](docs/linguist.md): o que seria enviado para o GitHub reconhecer o Gandr.
 - [Conformidade](conformidade): 626 programas com a saída e as mensagens esperadas, que funcionam como referência do comportamento da linguagem.
 - `gandr explicar --todos`: o catálogo de erros, direto no terminal.
 
@@ -423,7 +423,7 @@ gandr/
 │  ├─ gandr_cli/            o comando `gandr`: rastreio, testes, corretor, LSP e DAP
 │  └─ gandr_web/            o núcleo em WebAssembly do editor web
 ├─ web/                     o editor web (site estático)
-├─ editores/                extensão do VS Code e gramática tree-sitter
+├─ editores/                gramática tree-sitter e pacotes para VS Code, Neovim, Helix, Zed, JetBrains, Sublime Text e Emacs
 ├─ terceiros/delegua/       testes da Delégua e dos seus dialetos, com a licença MIT original
 ├─ conformidade/            programas com a saída e as mensagens esperadas
 ├─ exemplos/                programas de exemplo, testados

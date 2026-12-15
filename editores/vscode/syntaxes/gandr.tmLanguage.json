@@ -29,6 +29,9 @@
           "include": "#numeros"
         },
         {
+          "include": "#apelido_tipo"
+        },
+        {
           "include": "#declaracao_tipo"
         },
         {
@@ -58,7 +61,7 @@
       ]
     },
     "diretiva": {
-      "match": "^\\s*(#)\\s*(nível|nivel|paradigma)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)",
+      "match": "^\\s*(#)\\s*(nível|nivel|paradigma|dicas|formas)(?![\\p{L}\\p{M}\\p{N}_])(?:\\s+([\\p{L}_][\\p{L}\\p{M}\\p{N}_]*(?:-[\\p{L}\\p{M}\\p{N}_]+)*))?((?:[\\s,]+[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)*)",
       "captures": {
         "1": {
           "name": "punctuation.definition.directive.gandr"
@@ -68,6 +71,9 @@
         },
         "3": {
           "name": "constant.language.level.gandr"
+        },
+        "4": {
+          "name": "constant.other.code.gandr"
         }
       }
     },
@@ -84,7 +90,7 @@
           },
           "patterns": [
             {
-              "match": "(?<=\\s|\\*)@[\\p{L}_][\\p{L}\\p{N}_]*",
+              "match": "(?<=\\s|\\*)@[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*",
               "name": "storage.type.class.doc.gandr"
             },
             {
@@ -123,7 +129,7 @@
       ]
     },
     "decorador": {
-      "match": "(@)([\\p{L}_][\\p{L}\\p{N}_]*(?:\\.[\\p{L}_][\\p{L}\\p{N}_]*)*)",
+      "match": "(@)([\\p{L}_][\\p{L}\\p{M}\\p{N}_]*(?:\\.[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)*)",
       "captures": {
         "1": {
           "name": "punctuation.definition.decorator.gandr"
@@ -136,6 +142,32 @@
     "textos": {
       "patterns": [
         {
+          "name": "string.regexp.gandr",
+          "begin": "(?<![\\p{L}\\p{M}\\p{N}_)\\]}])(r)(/)(?![/*])(?=(?:\\\\.|\\[(?:\\\\.|[^\\]\\\\\\n])*\\]|[^/\\\\\\n\\[])+/)",
+          "beginCaptures": {
+            "1": {
+              "name": "storage.type.string.regexp.gandr"
+            },
+            "2": {
+              "name": "punctuation.definition.string.begin.regexp.gandr"
+            }
+          },
+          "end": "(/)([\\p{L}_]*)",
+          "endCaptures": {
+            "1": {
+              "name": "punctuation.definition.string.end.regexp.gandr"
+            },
+            "2": {
+              "name": "storage.modifier.regexp.flags.gandr"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#regex_conteudo"
+            }
+          ]
+        },
+        {
           "name": "string.quoted.triple.gandr",
           "begin": "\"\"\"",
           "end": "\"\"\"",
@@ -143,7 +175,12 @@
             "0": {
               "name": "punctuation.definition.string.gandr"
             }
-          }
+          },
+          "patterns": [
+            {
+              "include": "#escape"
+            }
+          ]
         },
         {
           "name": "string.quoted.triple.gandr",
@@ -153,7 +190,12 @@
             "0": {
               "name": "punctuation.definition.string.gandr"
             }
-          }
+          },
+          "patterns": [
+            {
+              "include": "#escape"
+            }
+          ]
         },
         {
           "name": "string.quoted.other.raw.gandr",
@@ -237,7 +279,7 @@
           "name": "punctuation.section.interpolation.begin.gandr"
         }
       },
-      "end": "(:\\.[0-9]+)?(\\})",
+      "end": "(:\\.\\s*[0-9]+\\s*)?(\\})",
       "endCaptures": {
         "1": {
           "name": "constant.other.format.gandr"
@@ -273,24 +315,28 @@
       "patterns": [
         {
           "name": "constant.numeric.hex.gandr",
-          "match": "(?<![\\p{L}\\p{N}_])0[xX][0-9A-Fa-f_]+(?![\\p{L}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])0[xX][0-9A-Fa-f_]+(?![\\p{L}\\p{M}\\p{N}_])"
         },
         {
           "name": "constant.numeric.binary.gandr",
-          "match": "(?<![\\p{L}\\p{N}_])0[bB][01_]+(?![\\p{L}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])0[bB][01_]+(?![\\p{L}\\p{M}\\p{N}_])"
         },
         {
           "name": "constant.numeric.octal.gandr",
-          "match": "(?<![\\p{L}\\p{N}_])0[oO][0-7_]+(?![\\p{L}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])0[oO][0-7_]+(?![\\p{L}\\p{M}\\p{N}_])"
+        },
+        {
+          "name": "constant.numeric.integer.big.gandr",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])[0-9][0-9_]*g(?![\\p{L}\\p{M}\\p{N}_])"
         },
         {
           "name": "constant.numeric.decimal.gandr",
-          "match": "(?<![\\p{L}\\p{N}_])[0-9][0-9_]*(?:\\.(?!\\.)[0-9][0-9_]*)?(?:[eE][+-]?[0-9][0-9_]*)?(?![\\p{L}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])[0-9][0-9_]*(?:\\.(?!\\.)[0-9][0-9_]*)?(?:[eE][+-]?[0-9][0-9_]*)?(?![\\p{L}\\p{M}\\p{N}_])"
         }
       ]
     },
     "declaracao_tipo": {
-      "match": "((?<![\\p{L}\\p{N}_])(?:classe|interface|enumeração|enumeracao|registro|extensão|extensao|mescla)(?![\\p{L}\\p{N}_]))((?:\\s+(?<![\\p{L}\\p{N}_])(?:abstrata|abstrato|estrangeira|final)(?![\\p{L}\\p{N}_]))*)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)",
+      "match": "((?<![\\p{L}\\p{M}\\p{N}_])(?:classe|interface|enumeração|enumeracao|registro|extensão|extensao|mescla)(?![\\p{L}\\p{M}\\p{N}_]))((?:\\s+(?<![\\p{L}\\p{M}\\p{N}_])(?:abstrata|abstrato|estrangeira|final)(?![\\p{L}\\p{M}\\p{N}_]))*)\\s+([\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)(?:\\s*(<)([^<>(){}]*)(>))?",
       "captures": {
         "1": {
           "name": "storage.type.class.gandr"
@@ -300,22 +346,48 @@
         },
         "3": {
           "name": "entity.name.type.gandr"
+        },
+        "4": {
+          "name": "punctuation.definition.typeparameters.begin.gandr"
+        },
+        "5": {
+          "patterns": [
+            {
+              "include": "#parametros_tipo"
+            }
+          ]
+        },
+        "6": {
+          "name": "punctuation.definition.typeparameters.end.gandr"
         }
       }
     },
     "declaracao_funcao": {
-      "match": "((?<![\\p{L}\\p{N}_])(?:função|funcao)(?![\\p{L}\\p{N}_]))\\s+([\\p{L}_][\\p{L}\\p{N}_]*)",
+      "match": "((?<![\\p{L}\\p{M}\\p{N}_])(?:função|funcao)(?![\\p{L}\\p{M}\\p{N}_]))\\s+([\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)(?:\\s*(<)([^<>(){}]*)(>))?",
       "captures": {
         "1": {
           "name": "storage.type.function.gandr"
         },
         "2": {
           "name": "entity.name.function.gandr"
+        },
+        "3": {
+          "name": "punctuation.definition.typeparameters.begin.gandr"
+        },
+        "4": {
+          "patterns": [
+            {
+              "include": "#parametros_tipo"
+            }
+          ]
+        },
+        "5": {
+          "name": "punctuation.definition.typeparameters.end.gandr"
         }
       }
     },
     "declaracao_variavel": {
-      "match": "((?<![\\p{L}\\p{N}_])(?:var|variável|variavel|const|constante|fixo)(?![\\p{L}\\p{N}_]))\\s+([\\p{L}_][\\p{L}\\p{N}_]*)",
+      "match": "((?<![\\p{L}\\p{M}\\p{N}_])(?:var|variável|variavel|const|constante|fixo)(?![\\p{L}\\p{M}\\p{N}_]))\\s+([\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)",
       "captures": {
         "1": {
           "name": "storage.type.gandr"
@@ -328,55 +400,78 @@
     "palavras": {
       "patterns": [
         {
+          "name": "keyword.control.import.gandr",
+          "match": "(?<=\\}\\s|\\}|tudo\\s|\\*\\s)de(?![\\p{L}\\p{M}\\p{N}_])"
+        },
+        {
+          "name": "support.function.builtin.gandr",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])medir(?=\\s*\\{)"
+        },
+        {
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(contar)\\s+(operações|operacoes)(?![\\p{L}\\p{M}\\p{N}_])",
+          "captures": {
+            "1": {
+              "name": "keyword.control.gandr"
+            },
+            "2": {
+              "name": "keyword.control.gandr"
+            }
+          }
+        },
+        {
           "name": "keyword.control.gandr",
-          "match": "(?<![\\p{L}\\p{N}_])(?:se|senão|senao|enquanto|fazer|faça|faca|repita|repetir|até|ate|para|cada|passo|escolha|escolher|caso|padrão|padrao|sustar|continua|continuar|retorna|retornar|tente|tentar|pegue|pegar|finalmente|falhar|tendo|asserção|assercao)(?![\\p{L}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:se|senão|senao|enquanto|fazer|faça|faca|repita|repetir|até|ate|para|cada|passo|escolha|escolher|caso|padrão|padrao|sustar|continua|continuar|retorna|retornar|tente|tentar|pegue|pegar|finalmente|falhar|tendo|asserção|assercao|aguardar|produzir)(?![\\p{L}\\p{M}\\p{N}_])"
         },
         {
           "name": "keyword.control.import.gandr",
-          "match": "(?<![\\p{L}\\p{N}_])(?:importar|exportar|como|tudo)(?![\\p{L}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:importar|exportar|como|tudo)(?![\\p{L}\\p{M}\\p{N}_])"
         },
         {
           "name": "storage.type.gandr",
-          "match": "(?<![\\p{L}\\p{N}_])(?:var|variável|variavel|const|constante|fixo)(?![\\p{L}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:var|variável|variavel|const|constante|fixo)(?![\\p{L}\\p{M}\\p{N}_])"
         },
         {
           "name": "storage.type.function.gandr",
-          "match": "(?<![\\p{L}\\p{N}_])(?:função|funcao|construtor|operador|obter|definir)(?![\\p{L}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:função|funcao|construtor|operador|obter|definir)(?![\\p{L}\\p{M}\\p{N}_])"
         },
         {
           "name": "storage.type.class.gandr",
-          "match": "(?<![\\p{L}\\p{N}_])(?:classe|interface|enumeração|enumeracao|registro|extensão|extensao|mescla)(?![\\p{L}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:classe|interface|enumeração|enumeracao|registro|extensão|extensao|mescla|módulo|modulo)(?![\\p{L}\\p{M}\\p{N}_])"
         },
         {
           "name": "storage.modifier.gandr",
-          "match": "(?<![\\p{L}\\p{N}_])(?:público|publico|privado|protegido|estático|estatico|abstrata|abstrato|final|estrangeira|herda|implementa)(?![\\p{L}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:público|publico|privado|protegido|estático|estatico|abstrata|abstrato|final|estrangeira|herda|implementa|assíncrona|assincrona|substituir|padrão|padrao)(?![\\p{L}\\p{M}\\p{N}_])"
         },
         {
           "name": "keyword.operator.word.gandr",
-          "match": "(?<![\\p{L}\\p{N}_])(?:e|ou|não|nao|em|contém|contem|é|novo|tipo\\s+de)(?![\\p{L}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:e|ou|não|nao|em|contém|contem|é|novo|tipo\\s+de)(?![\\p{L}\\p{M}\\p{N}_])"
         },
         {
           "name": "constant.language.boolean.gandr",
-          "match": "(?<![\\p{L}\\p{N}_])(?:verdadeiro|falso)(?![\\p{L}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:verdadeiro|falso)(?![\\p{L}\\p{M}\\p{N}_])"
         },
         {
           "name": "constant.language.null.gandr",
-          "match": "(?<![\\p{L}\\p{N}_])(?:nulo)(?![\\p{L}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:nulo)(?![\\p{L}\\p{M}\\p{N}_])"
         },
         {
           "name": "variable.language.gandr",
-          "match": "(?<![\\p{L}\\p{N}_])(?:isto|super)(?![\\p{L}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:isto|super)(?![\\p{L}\\p{M}\\p{N}_])"
         },
         {
           "name": "support.type.primitive.gandr",
-          "match": "(?<![\\p{L}\\p{N}_])(?:inteiro|inteiroGrande|longo|real|número|numero|decimal|lógico|logico|caractere|texto|vetor|dicionário|dicionario|conjunto|intervalo|qualquer|vazio|nunca)(?![\\p{L}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:inteiro|inteiroGrande|longo|real|número|numero|decimal|lógico|logico|caractere|texto|vetor|dicionário|dicionario|conjunto|intervalo|qualquer|vazio|nunca)(?![\\p{L}\\p{M}\\p{N}_])"
+        },
+        {
+          "name": "keyword.other.reserved.gandr",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])tarefa(?![\\p{L}\\p{M}\\p{N}_])"
         }
       ]
     },
     "chamada": {
       "patterns": [
         {
-          "match": "((?<![\\p{L}\\p{N}_])(?:escreva|escrever|leia|ler|ajuda|tamanho|clonar|mesmo|máximo|mínimo|somar|ordenar|ordenado|mapear|filtrar|reduzir|algum|todos|encontrar|enumerar|zipar|inverter|arredondar|absoluto|formatar|refletir|tupla)(?![\\p{L}\\p{N}_]))(?=\\s*\\()",
+          "match": "((?<![\\p{L}\\p{M}\\p{N}_])(?:escreva|escrever|leia|ler|ajuda|tamanho|clonar|mesmo|máximo|mínimo|somar|ordenar|ordenado|mapear|filtrar|reduzir|algum|todos|encontrar|enumerar|zipar|inverter|arredondar|absoluto|formatar|refletir|tupla)(?![\\p{L}\\p{M}\\p{N}_]))(?=\\s*\\()",
           "captures": {
             "1": {
               "name": "support.function.builtin.gandr"
@@ -384,7 +479,7 @@
           }
         },
         {
-          "match": "(?<!\\.)([\\p{L}_][\\p{L}\\p{N}_]*)(?=\\s*(?:<[^<>()]*>)?\\s*\\()",
+          "match": "(?<!\\.)([\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)(?=\\s*(?:<[^<>()]*>)?\\s*\\()",
           "captures": {
             "1": {
               "name": "entity.name.function.call.gandr"
@@ -396,7 +491,7 @@
     "membro": {
       "patterns": [
         {
-          "match": "(\\??\\.)([\\p{L}_][\\p{L}\\p{N}_]*)(?=\\s*\\()",
+          "match": "(\\??\\.)([\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)(?=\\s*\\()",
           "captures": {
             "1": {
               "name": "punctuation.accessor.gandr"
@@ -407,7 +502,7 @@
           }
         },
         {
-          "match": "(\\??\\.)([\\p{L}_][\\p{L}\\p{N}_]*|[0-9]+)",
+          "match": "(\\??\\.)([\\p{L}_][\\p{L}\\p{M}\\p{N}_]*|[0-9]+)",
           "captures": {
             "1": {
               "name": "punctuation.accessor.gandr"
@@ -432,6 +527,10 @@
         {
           "name": "keyword.operator.comparison.gandr",
           "match": "==|!=|<=|>=|<|>"
+        },
+        {
+          "name": "keyword.operator.spread.gandr",
+          "match": "\\.\\.\\.(?!\\.)"
         },
         {
           "name": "keyword.operator.range.gandr",
@@ -490,18 +589,110 @@
     "identificadores": {
       "patterns": [
         {
+          "name": "variable.language.wildcard.gandr",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])_(?![\\p{L}\\p{M}\\p{N}_])"
+        },
+        {
           "name": "variable.other.constant.gandr",
-          "match": "(?<![\\p{L}\\p{N}_])[\\p{Lu}_][\\p{Lu}\\p{N}_]+(?![\\p{L}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])[\\p{Lu}_][\\p{Lu}\\p{N}_]+(?![\\p{L}\\p{M}\\p{N}_])"
         },
         {
           "name": "entity.name.type.gandr",
-          "match": "(?<![\\p{L}\\p{N}_])\\p{Lu}[\\p{L}\\p{N}_]*(?![\\p{L}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])\\p{Lu}[\\p{L}\\p{M}\\p{N}_]*(?![\\p{L}\\p{M}\\p{N}_])"
         },
         {
           "name": "variable.other.gandr",
-          "match": "[\\p{L}_][\\p{L}\\p{N}_]*"
+          "match": "[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*"
         }
       ]
+    },
+    "regex_conteudo": {
+      "patterns": [
+        {
+          "name": "constant.character.escape.regexp.gandr",
+          "match": "\\\\."
+        },
+        {
+          "name": "constant.other.character-class.set.regexp.gandr",
+          "begin": "\\[\\^?",
+          "end": "\\]",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.character-class.regexp.gandr"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.character-class.regexp.gandr"
+            }
+          },
+          "patterns": [
+            {
+              "name": "constant.character.escape.regexp.gandr",
+              "match": "\\\\."
+            }
+          ]
+        },
+        {
+          "name": "keyword.operator.quantifier.regexp.gandr",
+          "match": "[*+?]\\??|\\{[0-9]+(?:,[0-9]*)?\\}\\??"
+        },
+        {
+          "name": "keyword.control.anchor.regexp.gandr",
+          "match": "[\\^$]"
+        },
+        {
+          "name": "punctuation.definition.group.regexp.gandr",
+          "match": "\\((?:\\?(?::|=|!|<?[=!]|<[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*>))?|\\)"
+        },
+        {
+          "name": "keyword.operator.or.regexp.gandr",
+          "match": "\\|"
+        }
+      ]
+    },
+    "parametros_tipo": {
+      "patterns": [
+        {
+          "include": "#palavras"
+        },
+        {
+          "name": "punctuation.separator.comma.gandr",
+          "match": ","
+        },
+        {
+          "name": "punctuation.separator.type.gandr",
+          "match": ":"
+        },
+        {
+          "name": "entity.name.type.parameter.gandr",
+          "match": "[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*"
+        }
+      ]
+    },
+    "apelido_tipo": {
+      "match": "(?<![\\p{L}\\p{M}\\p{N}_])(tipo)\\s+(\\p{Lu}[\\p{L}\\p{M}\\p{N}_]*)(?:\\s*(<)([^<>(){}]*)(>))?(?=\\s*=(?!=))",
+      "captures": {
+        "1": {
+          "name": "storage.type.gandr"
+        },
+        "2": {
+          "name": "entity.name.type.gandr"
+        },
+        "3": {
+          "name": "punctuation.definition.typeparameters.begin.gandr"
+        },
+        "4": {
+          "patterns": [
+            {
+              "include": "#parametros_tipo"
+            }
+          ]
+        },
+        "5": {
+          "name": "punctuation.definition.typeparameters.end.gandr"
+        }
+      }
     }
   }
 }

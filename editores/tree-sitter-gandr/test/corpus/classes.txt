@@ -360,7 +360,7 @@ classe Aluno {
           (conteudo_texto))))
     (identificador)
     (corpo_classe
-      (bloco_visibilidade
+      (bloco_membros
         (visibilidade)
         (campo
           (identificador)
