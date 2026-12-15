@@ -1,0 +1,40 @@
+#nível algoritmos1
+// aluno: Carla Dias
+
+função contarAcima(xs: real[], lim: real): inteiro {
+    var c = 0
+    para p de 0 até tamanho(xs) - 1 {
+        se xs[p] > lim {
+            c += 1
+        }
+    }
+    retorna c
+}
+
+função maiorNota(xs: real[]): real {
+    var mx = xs[0]
+    para p de 1 até tamanho(xs) - 1 {
+        se xs[p] > mx {
+            mx = xs[p]
+        }
+    }
+    retorna mx
+}
+
+função mediaDe(xs: real[]): real {
+    var s = 0.0
+    para p de 0 até tamanho(xs) - 1 {
+        s += xs[p]
+    }
+    retorna s / tamanho(xs)
+}
+
+var total = leia.inteiro()
+var ns: real[] = []
+para q de 1 até total {
+    ns.adicionar(leia.real())
+}
+var media = mediaDe(ns)
+escreva("média: ${media}")
+escreva("maior: ${maiorNota(ns)}")
+escreva("acima da média: ${contarAcima(ns, media)}")

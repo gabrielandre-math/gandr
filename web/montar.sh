@@ -29,6 +29,9 @@ cp "$aqui/index.html" "$aqui/estilo.css" "$aqui/app.js" "$aqui/memoria.js" "$aqu
    "$aqui/markdown.js" "$aqui/realce.js" "$aqui/nucleo.js" "$aqui/trabalhador.js" \
    "$aqui/projeto.js" "$aqui/compartilhar.js" "$aqui/exemplos.js" "$dist/"
 cp "$aqui/exemplos/"*.json "$dist/exemplos/"
+# Gandr em <script type="text/gandr"> numa página qualquer, e a página de exemplo
+cp "$aqui/gandr-script.js" "$dist/"
+cp "$aqui/exemplos/script.html" "$dist/exemplos/"
 # programas de exemplos/ (menos os exercícios e os pacotes, que o editor ainda
 # não resolve) para o menu Exemplos, com as subpastas, e um índice
 # "caminho<TAB>nível" que o editor usa para agrupar os que não estão no

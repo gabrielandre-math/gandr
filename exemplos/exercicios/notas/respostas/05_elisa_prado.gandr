@@ -1,0 +1,21 @@
+#nível algoritmos1
+// aluno: Elisa Prado
+
+var quantos = leia.inteiro()
+var notas: real[] = []
+var soma = 0.0
+var maior = -1.0
+repita {
+    var nota = leia.real()
+    notas.adicionar(nota)
+    soma += nota
+    se nota > maior { maior = nota }
+} até tamanho(notas) == quantos
+var media = soma / quantos
+var acima = 0
+para cada nota em notas {
+    se nota > media { acima += 1 }
+}
+escreva("média: ${media}")
+escreva("maior: ${maior}")
+escreva("acima da média: ${acima}")

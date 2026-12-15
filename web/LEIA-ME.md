@@ -84,6 +84,7 @@ e `Cross-Origin-Embedder-Policy: require-corp`. Sem eles tudo funciona, só o
 cargo test -p gandr_web
 node web/testes/testar.mjs                         # usa web/dist/gandr.wasm
 node web/testes/testar.mjs --url http://localhost:8000/   # baixa do site servido
+node web/testes/script.mjs                         # o gandr-script.js numa página falsa
 ```
 
 O teste em Node (versão 22 ou mais nova) carrega o `.wasm`, chama as funções
@@ -392,6 +393,50 @@ que o aluno não conhece, rode a resposta recebida com os seus próprios testes.
 
 5. Entregue esse arquivo ao professor pelo canal combinado (e-mail, ambiente da
    turma etc.).
+
+Quando o editor é aberto por uma atividade do Moodle, do Canvas ou do
+Blackboard (`gandr lti servir`, guia em [`docs/lti.md`](../docs/lti.md)), o
+endereço traz `?lti=<sessão>` e o botão "Baixar resposta" vira **Entregar**: a
+resposta vai direto para o servidor, que corrige, mostra a nota e o resumo na
+aba Exercício e manda a nota para o livro de notas da plataforma.
+
+## Gandr numa página HTML qualquer (`<script type="text/gandr">`)
+
+`gandr-script.js` leva o Gandr para qualquer página, sem o editor: inclua o
+arquivo e escreva os programas em `<script type="text/gandr">`. Cada um roda
+no `gandr.wasm`, no navegador, e a saída aparece logo depois dele.
+
+```html
+<script src="gandr-script.js"></script>
+
+<script type="text/gandr" data-entrada="Ana">
+  var nome = leia()
+  escreva("Olá, " + nome + "!")
+</script>
+```
+
+| Atributo do script Gandr | O que faz |
+|---|---|
+| `data-entrada="2\n3"` | entrada do programa, uma linha por `leia` (`\n` separa as linhas) |
+| `data-saida="#id"` | escreve a saída nesse elemento em vez de criar um `<pre>` |
+| `data-botao="Executar"` | só executa no clique do botão (o valor é o texto do botão) |
+| `data-mostrar-codigo` | mostra o código antes da saída |
+| `data-limite="100000"` | limite de instruções |
+
+O recuo comum do HTML em volta é tirado do código. Erros aparecem como no
+terminal: `erro[E2101]`, a linha e a coluna, o trecho com `^^^`, a sugestão e
+o `gandr explicar` do código. Figuras (`desenhar`, gráficos) viram imagens SVG.
+
+O `gandr.wasm` é procurado ao lado do `gandr-script.js`; `data-wasm="caminho"`
+no `<script src>` aponta outro lugar, e `data-manual` desliga a busca
+automática (chame `Gandr.rodarScripts()` quando quiser). `Gandr.executar(codigo,
+entrada)` devolve uma promessa com `{saida, erro, compilou, diagnosticos}` para
+quem quiser usar no próprio JavaScript. A página
+[`exemplos/script.html`](exemplos/script.html) mostra os quatro jeitos; depois
+de `sh web/montar.sh`, ela fica em `dist/exemplos/script.html`. Para usar em
+outro site, copie `dist/gandr-script.js` e `dist/gandr.wasm` para a mesma
+pasta (o servidor precisa entregar o `.wasm` como `application/wasm`, o que
+os servidores comuns já fazem).
 
 ## O editor de código
 

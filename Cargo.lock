@@ -29,6 +29,7 @@ dependencies = [
  "gandr_diagramas",
  "gandr_dialetos",
  "gandr_formatador",
+ "gandr_lti",
  "gandr_pacotes",
  "gandr_padrao",
  "gandr_padrao_gandr",
@@ -77,6 +78,14 @@ dependencies = [
  "gandr_cli",
  "gandr_diagnosticos",
  "gandr_sintaxe",
+]
+
+[[package]]
+name = "gandr_lti"
+version = "0.2.0"
+dependencies = [
+ "gandr_diagnosticos",
+ "gandr_pacotes",
 ]
 
 [[package]]
