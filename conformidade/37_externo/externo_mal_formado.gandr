@@ -1,0 +1,14 @@
+externo "" {
+    função f(x: inteiro): inteiro
+}
+
+externo "c" {
+    função muitos(a: inteiro, b: inteiro, c: inteiro, d: inteiro, e2: inteiro, f2: inteiro, g: inteiro): inteiro
+    função comPadrao(x: inteiro = 1): inteiro
+}
+
+função dentro() {
+    externo "m" {
+        função cos(x: real): real
+    }
+}

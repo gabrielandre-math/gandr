@@ -18,6 +18,7 @@ mod controle;
 mod desestruturacao;
 mod ensino;
 mod exatos;
+mod externo;
 mod laco_valor;
 mod modulos;
 mod padroes;
@@ -1059,6 +1060,10 @@ impl<'c> Verificador<'c> {
         for i in instrs {
             let f = match &i.tipo {
                 InstrK::Funcao(f) => f,
+                InstrK::Externo(e) => {
+                    self.declarar_externo(e);
+                    continue;
+                }
                 InstrK::Exportar(d) => match &d.tipo {
                     InstrK::Funcao(f) => f,
                     _ => continue,
@@ -1152,6 +1157,7 @@ impl<'c> Verificador<'c> {
             }
             InstrK::Expr(e) => self.instrucao_expr(e),
             InstrK::ApelidoTipo { .. } => self.instr_apelido(i.span),
+            InstrK::Externo(e) => self.instr_externo(e, i.span),
             InstrK::Atribuicao {
                 alvo,
                 op,

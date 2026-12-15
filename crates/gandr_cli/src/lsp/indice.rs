@@ -557,6 +557,19 @@ impl Coletor<'_> {
             }
             InstrK::Sustar(_) | InstrK::Continua(_) | InstrK::Invalida => {}
             InstrK::ApelidoTipo { .. } => {}
+            InstrK::Externo(e) => {
+                for f in &e.funcoes {
+                    if let Some(d) = &f.nome {
+                        let escopo = Span {
+                            inicio: i.span.inicio,
+                            fim: self.fim(),
+                        };
+                        let t = self.assinatura_global(d);
+                        self.declarar(d, Especie::Funcao, t, f.span, escopo, None, false);
+                    }
+                    self.funcao(f, false);
+                }
+            }
             InstrK::SustarValor { valor, .. } => self.expr(valor),
             InstrK::Assercao { cond, mensagem } => {
                 self.expr(cond);

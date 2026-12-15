@@ -647,7 +647,10 @@ impl Escopos<'_> {
                 self.bloco(corpo);
                 self.sair_bloco();
             }
-            InstrK::Modulo(_) | InstrK::ApelidoTipo { .. } | InstrK::Invalida => {}
+            InstrK::Modulo(_)
+            | InstrK::ApelidoTipo { .. }
+            | InstrK::Externo(_)
+            | InstrK::Invalida => {}
         }
     }
 

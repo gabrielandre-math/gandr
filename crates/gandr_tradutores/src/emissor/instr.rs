@@ -150,6 +150,14 @@ impl Emissor<'_> {
             InstrK::Importar(imp) => self.importar(imp, false),
             InstrK::Exportar(dentro) => self.exportar(dentro),
             InstrK::ApelidoTipo { .. } | InstrK::Modulo(_) | InstrK::Invalida => {}
+            InstrK::Externo(_) => {
+                let c = self.sem_traducao(
+                    "externo",
+                    "chama uma biblioteca nativa pela FFI da máquina do Gandr",
+                    i.span,
+                );
+                self.comentario(c);
+            }
             InstrK::SeVar {
                 padrao,
                 valor,

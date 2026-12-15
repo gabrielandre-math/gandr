@@ -62,6 +62,10 @@ pub fn impressao_runtime() -> [u8; 32] {
         s.push_str(n.nome);
         s.push('\n');
     }
+    for n in gandr_semantica::externo::NATIVAS_OCULTAS {
+        s.push_str(n);
+        s.push('\n');
+    }
     for m in gandr_semantica::METODOS {
         s.push_str(&format!("{}.{}\n", m.receptor as u8, m.nome));
     }
