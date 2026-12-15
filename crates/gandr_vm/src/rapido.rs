@@ -6,6 +6,7 @@
 //! mesmo resultado (inclusive as mesmas mensagens de erro).
 
 use crate::valor::Valor;
+use gandr_bytecode::rapido::Bin;
 use gandr_bytecode::Op;
 
 /// Cópia de um valor: os simples saem sem passar pelo `clone` geral.
@@ -87,6 +88,46 @@ pub(crate) fn conta_reais(op: Op, x: f64, y: f64) -> Option<f64> {
         Op::Div if y != 0.0 => Some(x / y),
         _ => None,
     }
+}
+
+/// Conta de uma superinstrução entre dois valores, quando é o caso simples
+/// (inteiros sem estouro nem divisão por zero, ou reais).
+#[inline(always)]
+pub(crate) fn conta_bin(o: Bin, a: &Valor, b: &Valor) -> Option<Valor> {
+    match (a, b) {
+        (Valor::Inteiro(x), Valor::Inteiro(y)) => {
+            let (x, y) = (*x, *y);
+            match o {
+                Bin::Soma => x.checked_add(y),
+                Bin::Sub => x.checked_sub(y),
+                Bin::Mul => x.checked_mul(y),
+                Bin::Resto if y != 0 => Some(x.checked_rem(y).unwrap_or(0)),
+                Bin::DivInt if y != 0 => x.checked_div(y),
+                Bin::BitE => Some(x & y),
+                Bin::BitOu => Some(x | y),
+                Bin::BitXou => Some(x ^ y),
+                _ => None,
+            }
+            .map(Valor::Inteiro)
+        }
+        _ => {
+            let (x, y) = reais(a, b)?;
+            match o {
+                Bin::Soma => Some(x + y),
+                Bin::Sub => Some(x - y),
+                Bin::Mul => Some(x * y),
+                Bin::Div if y != 0.0 => Some(x / y),
+                _ => None,
+            }
+            .map(Valor::Real)
+        }
+    }
+}
+
+/// Conta de uma superinstrução com uma constante inteira à direita.
+#[inline(always)]
+pub(crate) fn conta_bin_k(o: Bin, a: &Valor, y: i64) -> Option<Valor> {
+    conta_bin(o, a, &Valor::Inteiro(y))
 }
 
 /// Os dois números como reais, se ao menos um for real (a conta entre dois
