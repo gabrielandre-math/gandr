@@ -703,6 +703,8 @@ fim             = ";" | NOVA_LINHA ;
 
 A gramática completa (com todos os níveis de expressão e as regras de continuação de linha) mora no repositório como `gramatica/gandr.ebnf`; o parser é testado contra o corpus de programas em `conformidade/`.
 
+Estado da implementação (fase 3): por baixo da AST há uma árvore sintática concreta sem perdas (módulo `cst` de `gandr_sintaxe`, no estilo do rowan), com nós tipados para declarações, classes, membros, funções, parâmetros, tipos, blocos, comandos e expressões, e com toda a trivia (espaços, quebras de linha e comentários). O texto da árvore é sempre igual à fonte, mesmo com erros de sintaxe; os testes conferem a ida e volta em todos os programas de `conformidade/` e `exemplos/`. O formatador lê dela os comentários, o servidor de linguagem as dobras e a seleção por intervalo, e `gandr cst programa.gandr` mostra a árvore.
+
 ## 16. Exemplos completos
 
 ### 16.1 Algoritmos 1
