@@ -1,0 +1,11 @@
+// aluno: Camila Araújo
+var n = leia.inteiro()
+var soma = 0
+se n > 0 {
+    var i = 0
+    fazer {
+        soma += leia.inteiro()
+        i++
+    } enquanto i < n
+}
+escreva(soma)

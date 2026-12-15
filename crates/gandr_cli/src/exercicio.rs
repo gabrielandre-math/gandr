@@ -1,0 +1,496 @@
+//! Formato de exercício (`exercicio.toml`, seção 12.5): leitura, o JSON
+//! público para o editor web (`gandr exercicio empacotar`) e o exercício de
+//! exemplo (`gandr exercicio novo`).
+//!
+//! ```toml
+//! titulo = "Soma de dois números"
+//! nivel = "algoritmos1"                 # opcional
+//! enunciado = """..."""                 # ou enunciado_arquivo = "enunciado.md"
+//! arquivo_inicial = """..."""           # ou arquivo_inicial_arquivo = "inicial.gandr"
+//! funcoes_proibidas = ["ordenar"]       # opcional
+//! desconto_funcao_proibida = 5          # opcional: sem ele, função proibida dá nota zero
+//! limite_passos = 1000000               # opcional (padrão do corretor: 10 milhões)
+//! testes_gandr = "testes_resposta.gandr"   # opcional
+//! peso_testes_gandr = 1                 # opcional: peso de cada teste do arquivo acima
+//!
+//! [[teste]]
+//! nome = "positivos"
+//! entrada = "2\n3\n"
+//! saida = "5\n"
+//! peso = 1          # opcional (1)
+//! oculto = false    # opcional (falso)
+//! ```
+
+use crate::json::Json;
+use crate::toml::{self, Toml};
+use gandr_sintaxe::ast::Nivel;
+use std::path::{Path, PathBuf};
+
+/// Um teste de entrada e saída.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CasoDeTeste {
+    pub nome: String,
+    pub entrada: String,
+    pub saida: String,
+    pub peso: f64,
+    pub oculto: bool,
+}
+
+/// Um exercício lido de `exercicio.toml`.
+#[derive(Debug, Clone)]
+pub struct Exercicio {
+    pub titulo: String,
+    pub nivel: Option<Nivel>,
+    pub enunciado: String,
+    pub arquivo_inicial: String,
+    pub funcoes_proibidas: Vec<String>,
+    /// Pontos (de 10) descontados por usar função proibida; `None` dá nota zero.
+    pub desconto_funcao_proibida: Option<f64>,
+    pub limite_passos: Option<u64>,
+    /// Arquivo de testes em Gandr (caminho completo) e o texto dele.
+    pub testes_gandr: Option<(PathBuf, String)>,
+    pub peso_testes_gandr: f64,
+    pub testes: Vec<CasoDeTeste>,
+    /// Pasta do `exercicio.toml`.
+    pub pasta: PathBuf,
+}
+
+const CHAVES: &[&str] = &[
+    "titulo",
+    "nivel",
+    "enunciado",
+    "enunciado_arquivo",
+    "arquivo_inicial",
+    "arquivo_inicial_arquivo",
+    "funcoes_proibidas",
+    "desconto_funcao_proibida",
+    "limite_passos",
+    "testes_gandr",
+    "peso_testes_gandr",
+    "teste",
+];
+
+const CHAVES_TESTE: &[&str] = &["nome", "entrada", "saida", "peso", "oculto"];
+
+fn texto_opcional(t: &Toml, chave: &str) -> Result<Option<String>, String> {
+    match t.obter(chave) {
+        None => Ok(None),
+        Some(Toml::Texto(s)) => Ok(Some(s.clone())),
+        Some(v) => Err(format!(
+            "`{chave}` precisa ser um texto (entre aspas), mas é {}",
+            v.nome_tipo()
+        )),
+    }
+}
+
+impl Exercicio {
+    /// Lê `exercicio.toml` do disco (os arquivos citados nele são relativos à pasta dele).
+    pub fn ler(caminho: &Path) -> Result<Exercicio, String> {
+        let texto = std::fs::read_to_string(caminho)
+            .map_err(|e| format!("não consegui ler {}: {e}", caminho.display()))?;
+        let pasta = caminho.parent().map(Path::to_path_buf).unwrap_or_default();
+        let pasta = if pasta.as_os_str().is_empty() {
+            PathBuf::from(".")
+        } else {
+            pasta
+        };
+        Exercicio::de_texto(&texto, &pasta).map_err(|e| format!("{}: {e}", caminho.display()))
+    }
+
+    /// Lê o exercício de um texto TOML; `pasta` resolve os arquivos citados.
+    pub fn de_texto(texto: &str, pasta: &Path) -> Result<Exercicio, String> {
+        let t = toml::ler(&texto.replace("\r\n", "\n")).map_err(|e| e.to_string())?;
+        for (k, _) in t.pares().unwrap_or(&[]) {
+            if !CHAVES.contains(&k.as_str()) {
+                let mut m = format!("chave desconhecida `{k}`");
+                if k == "testes" || k == "tests" {
+                    m.push_str(" (os testes são escritos como [[teste]])");
+                }
+                return Err(m);
+            }
+        }
+        let ler_arquivo = |nome: &str| -> Result<String, String> {
+            std::fs::read_to_string(pasta.join(nome))
+                .map(|s| s.replace("\r\n", "\n"))
+                .map_err(|e| format!("não consegui ler {nome}: {e}"))
+        };
+        let titulo = texto_opcional(&t, "titulo")?.ok_or("falta o `titulo` do exercício")?;
+        let nivel = match texto_opcional(&t, "nivel")? {
+            None => None,
+            Some(n) => Some(Nivel::de_nome(&n).ok_or_else(|| {
+                format!("nível desconhecido `{n}` (use algoritmos1, algoritmos2, poo, estruturas ou completo)")
+            })?),
+        };
+        let enunciado = match (
+            texto_opcional(&t, "enunciado")?,
+            texto_opcional(&t, "enunciado_arquivo")?,
+        ) {
+            (Some(_), Some(_)) => {
+                return Err("use `enunciado` ou `enunciado_arquivo`, não os dois".into())
+            }
+            (Some(e), None) => e,
+            (None, Some(a)) => ler_arquivo(&a)?,
+            (None, None) => return Err("falta o `enunciado` (ou `enunciado_arquivo`)".into()),
+        };
+        let arquivo_inicial = match (
+            texto_opcional(&t, "arquivo_inicial")?,
+            texto_opcional(&t, "arquivo_inicial_arquivo")?,
+        ) {
+            (Some(_), Some(_)) => {
+                return Err(
+                    "use `arquivo_inicial` ou `arquivo_inicial_arquivo`, não os dois".into(),
+                )
+            }
+            (Some(e), None) => e,
+            (None, Some(a)) => ler_arquivo(&a)?,
+            (None, None) => String::new(),
+        };
+        let funcoes_proibidas = match t.obter("funcoes_proibidas") {
+            None => Vec::new(),
+            Some(Toml::Lista(v)) => v
+                .iter()
+                .map(|x| {
+                    x.texto()
+                        .map(str::to_string)
+                        .ok_or("`funcoes_proibidas` precisa ser uma lista de textos".to_string())
+                })
+                .collect::<Result<_, _>>()?,
+            Some(_) => return Err("`funcoes_proibidas` precisa ser uma lista de textos".into()),
+        };
+        let desconto_funcao_proibida = match t.obter("desconto_funcao_proibida") {
+            None => None,
+            Some(v) => Some(
+                v.real()
+                    .filter(|x| (0.0..=10.0).contains(x))
+                    .ok_or("`desconto_funcao_proibida` precisa ser um número de 0 a 10")?,
+            ),
+        };
+        let limite_passos = match t.obter("limite_passos") {
+            None => None,
+            Some(v) => Some(
+                v.inteiro()
+                    .filter(|n| *n > 0)
+                    .ok_or("`limite_passos` precisa ser um inteiro positivo")?
+                    as u64,
+            ),
+        };
+        let testes_gandr = match texto_opcional(&t, "testes_gandr")? {
+            None => None,
+            Some(a) => {
+                let texto = ler_arquivo(&a)?;
+                Some((pasta.join(&a), texto))
+            }
+        };
+        let peso_testes_gandr = match t.obter("peso_testes_gandr") {
+            None => 1.0,
+            Some(v) => v
+                .real()
+                .filter(|x| *x >= 0.0)
+                .ok_or("`peso_testes_gandr` precisa ser um número maior ou igual a zero")?,
+        };
+        let mut testes = Vec::new();
+        match t.obter("teste") {
+            None => {}
+            Some(Toml::Lista(v)) => {
+                for (i, x) in v.iter().enumerate() {
+                    let n = i + 1;
+                    let Some(pares) = x.pares() else {
+                        return Err("os testes são escritos como [[teste]]".into());
+                    };
+                    for (k, _) in pares {
+                        if !CHAVES_TESTE.contains(&k.as_str()) {
+                            return Err(format!("chave desconhecida `{k}` no teste {n}"));
+                        }
+                    }
+                    let nome = texto_opcional(x, "nome")
+                        .map_err(|e| format!("teste {n}: {e}"))?
+                        .unwrap_or_else(|| format!("teste {n}"));
+                    let entrada = texto_opcional(x, "entrada")
+                        .map_err(|e| format!("teste {n}: {e}"))?
+                        .unwrap_or_default();
+                    let saida = texto_opcional(x, "saida")
+                        .map_err(|e| format!("teste {n}: {e}"))?
+                        .ok_or_else(|| format!("teste {n} (`{nome}`): falta a `saida` esperada"))?;
+                    let peso = match x.obter("peso") {
+                        None => 1.0,
+                        Some(p) => p.real().filter(|p| *p >= 0.0).ok_or_else(|| {
+                            format!("teste {n}: `peso` precisa ser um número maior ou igual a zero")
+                        })?,
+                    };
+                    let oculto = match x.obter("oculto") {
+                        None => false,
+                        Some(o) => o
+                            .logico()
+                            .ok_or_else(|| format!("teste {n}: `oculto` é true ou false"))?,
+                    };
+                    testes.push(CasoDeTeste {
+                        nome,
+                        entrada,
+                        saida,
+                        peso,
+                        oculto,
+                    });
+                }
+            }
+            Some(_) => return Err("os testes são escritos como [[teste]]".into()),
+        }
+        if testes.is_empty() && testes_gandr.is_none() {
+            return Err(
+                "o exercício não tem testes: escreva pelo menos um [[teste]] ou `testes_gandr`"
+                    .into(),
+            );
+        }
+        Ok(Exercicio {
+            titulo,
+            nivel,
+            enunciado,
+            arquivo_inicial,
+            funcoes_proibidas,
+            desconto_funcao_proibida,
+            limite_passos,
+            testes_gandr,
+            peso_testes_gandr,
+            testes,
+            pasta: pasta.to_path_buf(),
+        })
+    }
+
+    /// O JSON público (formato `gandr-exercicio-1`), sem os testes ocultos.
+    pub fn json_publico(&self) -> Json {
+        let testes: Vec<Json> = self
+            .testes
+            .iter()
+            .filter(|t| !t.oculto)
+            .map(|t| {
+                Json::objeto()
+                    .com("nome", t.nome.as_str())
+                    .com("entrada", t.entrada.as_str())
+                    .com("saida", t.saida.as_str())
+                    .com("peso", t.peso)
+            })
+            .collect();
+        Json::objeto()
+            .com("formato", "gandr-exercicio-1")
+            .com("titulo", self.titulo.as_str())
+            .com("nivel", self.nivel.map(|n| n.nome()))
+            .com("enunciado", self.enunciado.as_str())
+            .com("arquivo_inicial", self.arquivo_inicial.as_str())
+            .com(
+                "funcoes_proibidas",
+                Json::Lista(
+                    self.funcoes_proibidas
+                        .iter()
+                        .map(|f| Json::from(f.as_str()))
+                        .collect(),
+                ),
+            )
+            .com("limite_passos", self.limite_passos)
+            .com("testes", Json::Lista(testes))
+    }
+}
+
+/// JSON com recuo de dois espaços (mais fácil de ler e de revisar no git).
+pub fn json_bonito(j: &Json) -> String {
+    let mut s = String::new();
+    escrever_bonito(j, 0, &mut s);
+    s.push('\n');
+    s
+}
+
+fn escrever_bonito(j: &Json, nivel: usize, s: &mut String) {
+    let recuo = "  ".repeat(nivel + 1);
+    let fim = "  ".repeat(nivel);
+    match j {
+        Json::Lista(v) if !v.is_empty() => {
+            s.push_str("[\n");
+            for (i, x) in v.iter().enumerate() {
+                s.push_str(&recuo);
+                escrever_bonito(x, nivel + 1, s);
+                if i + 1 < v.len() {
+                    s.push(',');
+                }
+                s.push('\n');
+            }
+            s.push_str(&fim);
+            s.push(']');
+        }
+        Json::Objeto(v) if !v.is_empty() => {
+            s.push_str("{\n");
+            for (i, (k, x)) in v.iter().enumerate() {
+                s.push_str(&recuo);
+                s.push_str(&Json::Texto(k.clone()).escrever());
+                s.push_str(": ");
+                escrever_bonito(x, nivel + 1, s);
+                if i + 1 < v.len() {
+                    s.push(',');
+                }
+                s.push('\n');
+            }
+            s.push_str(&fim);
+            s.push('}');
+        }
+        outro => s.push_str(&outro.escrever()),
+    }
+}
+
+/// Arquivos do exercício de exemplo (`gandr exercicio novo`): caminho relativo e conteúdo.
+pub fn arquivos_de_exemplo() -> Vec<(&'static str, &'static str)> {
+    vec![
+        ("exercicio.toml", EXEMPLO_TOML),
+        ("testes_resposta.gandr", EXEMPLO_TESTES),
+        ("respostas/exemplo.gandr", EXEMPLO_RESPOSTA),
+    ]
+}
+
+const EXEMPLO_TOML: &str = r#"# Exercício do Gandr. Comandos úteis:
+#   gandr corrigir exercicio.toml respostas/        corrige as respostas da pasta
+#   gandr exercicio empacotar exercicio.toml        gera exercicio.json para o editor web
+
+titulo = "Maior de dois números"
+nivel = "algoritmos1"
+
+enunciado = """
+# Maior de dois números
+
+Leia dois números inteiros, um por linha, e escreva o maior deles.
+
+Exemplo:
+
+| Entrada | Saída |
+|---------|-------|
+| 4 e 9   | 9     |
+"""
+
+arquivo_inicial = """
+var a = leia.inteiro()
+var b = leia.inteiro()
+// escreva o maior aqui
+"""
+
+# Funções que a resposta não pode usar (chamada ou método com este nome).
+funcoes_proibidas = ["máximo"]
+
+# Instruções que cada execução pode usar antes de ser interrompida (laço infinito).
+limite_passos = 1000000
+
+# Testes em Gandr (módulo testes) que rodam junto com a resposta; o arquivo de
+# testes importa a resposta como "resposta.gandr".
+# testes_gandr = "testes_resposta.gandr"
+
+[[teste]]
+nome = "o segundo é maior"
+entrada = "4\n9\n"
+saida = "9\n"
+
+[[teste]]
+nome = "o primeiro é maior"
+entrada = "12\n7\n"
+saida = "12\n"
+
+[[teste]]
+nome = "números negativos"
+entrada = "-3\n-8\n"
+saida = "-3\n"
+peso = 2
+
+[[teste]]
+nome = "iguais"
+entrada = "5\n5\n"
+saida = "5\n"
+oculto = true
+"#;
+
+const EXEMPLO_TESTES: &str = r#"// Testes em Gandr para exercícios em que o aluno escreve funções.
+// Para usar, escreva `testes_gandr = "testes_resposta.gandr"` no exercicio.toml e
+// peça no enunciado uma função `maior(a, b)`.
+importar { teste, afirmar } de testes
+importar { maior } de "resposta.gandr"
+
+teste("maior de dois positivos", função() {
+    afirmar.igual(maior(4, 9), 9)
+})
+
+teste("maior com negativos", função() {
+    afirmar.igual(maior(-3, -8), -3)
+})
+"#;
+
+const EXEMPLO_RESPOSTA: &str = r#"// aluno: Exemplo de Resposta
+var a = leia.inteiro()
+var b = leia.inteiro()
+se a > b {
+    escreva(a)
+} senão {
+    escreva(b)
+}
+"#;
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn le_o_exemplo() {
+        let e = Exercicio::de_texto(EXEMPLO_TOML, Path::new(".")).unwrap();
+        assert_eq!(e.titulo, "Maior de dois números");
+        assert_eq!(e.nivel, Some(Nivel::Algoritmos1));
+        assert_eq!(e.testes.len(), 4);
+        assert_eq!(e.testes[2].peso, 2.0);
+        assert!(e.testes[3].oculto);
+        assert_eq!(e.funcoes_proibidas, vec!["máximo".to_string()]);
+        assert_eq!(e.limite_passos, Some(1_000_000));
+        assert!(e.enunciado.starts_with("# Maior"));
+    }
+
+    #[test]
+    fn json_publico_sem_ocultos() {
+        let e = Exercicio::de_texto(EXEMPLO_TOML, Path::new(".")).unwrap();
+        let j = e.json_publico();
+        assert_eq!(
+            j.obter("formato").unwrap().texto(),
+            Some("gandr-exercicio-1")
+        );
+        assert_eq!(j.obter("nivel").unwrap().texto(), Some("algoritmos1"));
+        assert_eq!(j.obter("testes").unwrap().lista().unwrap().len(), 3);
+        let t = &j.obter("testes").unwrap().lista().unwrap()[0];
+        assert_eq!(t.obter("entrada").unwrap().texto(), Some("4\n9\n"));
+        assert_eq!(t.obter("peso").unwrap().numero(), Some(1.0));
+        let texto = json_bonito(&j);
+        assert_eq!(Json::ler(&texto).unwrap(), j);
+        assert!(texto.contains("\"peso\": 1"));
+    }
+
+    #[test]
+    fn campos_opcionais_viram_nulo() {
+        let e = Exercicio::de_texto(
+            "titulo = \"T\"\nenunciado = \"E\"\n[[teste]]\nsaida = \"1\\n\"\n",
+            Path::new("."),
+        )
+        .unwrap();
+        let j = e.json_publico();
+        assert!(j.obter("nivel").unwrap().eh_nulo());
+        assert!(j.obter("limite_passos").unwrap().eh_nulo());
+        assert_eq!(
+            j.obter("funcoes_proibidas").unwrap().lista().unwrap().len(),
+            0
+        );
+        assert_eq!(j.obter("arquivo_inicial").unwrap().texto(), Some(""));
+        assert_eq!(e.testes[0].nome, "teste 1");
+    }
+
+    #[test]
+    fn erros_claros() {
+        let erro = |t: &str| Exercicio::de_texto(t, Path::new(".")).unwrap_err();
+        assert!(erro("enunciado = \"x\"\n[[teste]]\nsaida=\"1\"\n").contains("titulo"));
+        assert!(erro("titulo = \"x\"\nenunciado = \"x\"\n").contains("não tem testes"));
+        assert!(erro(
+            "titulo = \"x\"\nenunciado = \"x\"\nnivel = \"facil\"\n[[teste]]\nsaida=\"1\"\n"
+        )
+        .contains("nível desconhecido"));
+        assert!(
+            erro("titulo = \"x\"\nenunciado = \"x\"\n[[teste]]\nentrada=\"1\"\n").contains("saida")
+        );
+        assert!(erro("titulo = \"x\"\nenunciado = \"x\"\ntestes = 1\n").contains("[[teste]]"));
+        assert!(erro("titulo = 3\n").contains("texto"));
+    }
+}

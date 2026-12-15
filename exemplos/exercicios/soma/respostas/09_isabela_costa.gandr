@@ -1,0 +1,12 @@
+// aluno: Isabela Costa
+var n = leia.inteiro()
+var v: inteiro[] = []
+para k de 1 até n {
+    v.adicionar(leia.inteiro())
+}
+var soma = 0
+var i = 0
+enquanto i < n {
+    soma += v[i]
+}
+escreva(soma)

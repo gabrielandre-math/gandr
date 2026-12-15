@@ -1,0 +1,14 @@
+Contador
+[antes de todos]
+[antes de cada]
+[depois de cada]
+  ✓ começa em 10
+[antes de cada]
+[depois de cada]
+  ✓ soma um
+  dentro
+[antes de cada]
+[depois de cada]
+    ✓ os ganchos de fora rodam antes
+[depois de todos]
+✓ fora do grupo

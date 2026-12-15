@@ -1,6 +1,8 @@
 //! Todo programa de `exemplos/` (subpastas incluídas) precisa rodar, ou falhar de
 //! propósito se o nome começar com `erro_`. Assim o README nunca mostra código quebrado.
 //! Os módulos de um projeto (como `exemplos/poo/escola/`) também rodam sozinhos.
+//! As pastas `respostas/` dos exercícios ficam de fora: são respostas de alunos
+//! fictícios, várias erradas de propósito, para o corretor (`tests/corretor.rs`).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -9,6 +11,9 @@ fn programas(dir: &Path, saida: &mut Vec<PathBuf>) {
     for entrada in fs::read_dir(dir).expect("a pasta existe") {
         let p = entrada.unwrap().path();
         if p.is_dir() {
+            if p.file_name().is_some_and(|n| n == "respostas") {
+                continue;
+            }
             programas(&p, saida);
         } else if p.extension().and_then(|e| e.to_str()) == Some("gandr") {
             saida.push(p);

@@ -1,0 +1,8 @@
+#nível algoritmos1
+// aluno: Olívia Ramos
+var n = leia.inteiro()
+var soma = 0
+para i de 1 até n {
+    soma = soma + leia.inteiro()
+}
+escreva(soma)
