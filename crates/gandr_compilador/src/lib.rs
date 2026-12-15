@@ -30,6 +30,8 @@ struct EstadoFuncao {
     lacos: Vec<Laco>,
     pre_criadas: HashSet<Id>,
     protecoes: Vec<Fin>,
+    /// Posições locais declaradas e ainda no escopo (para `Proto::vida`).
+    abertos: Vec<u16>,
 }
 
 impl EstadoFuncao {
@@ -44,6 +46,7 @@ impl EstadoFuncao {
             lacos: Vec::new(),
             pre_criadas: HashSet::new(),
             protecoes: Vec::new(),
+            abertos: Vec::new(),
         }
     }
 }
@@ -102,7 +105,37 @@ impl<'a> Compilador<'a> {
         let s = p.nlocais;
         p.nlocais += 1;
         p.nomes_locais.push(Rc::from(nome));
+        p.vida.push((u32::MAX, u32::MAX));
         s
+    }
+
+    /// A próxima instrução emitida começa uma linha do programa (rastreio,
+    /// depurador e cobertura param nela).
+    fn marcar(&mut self, span: Span) {
+        self.f().proto.proxima_marca = Some(span);
+    }
+
+    /// A variável da posição passa a existir a partir daqui.
+    fn nascer(&mut self, s: u16) {
+        let aqui = self.aqui() as u32;
+        let f = self.f();
+        if let Some(v) = f.proto.vida.get_mut(s as usize) {
+            if v.0 == u32::MAX {
+                v.0 = aqui;
+                f.abertos.push(s);
+            }
+        }
+    }
+
+    /// Fecha o escopo das variáveis declaradas depois de `marca`.
+    fn morrer_desde(&mut self, marca: usize) {
+        let aqui = self.aqui() as u32;
+        let f = self.f();
+        for s in f.abertos.split_off(marca.min(f.abertos.len())) {
+            if let Some(v) = f.proto.vida.get_mut(s as usize) {
+                v.1 = aqui;
+            }
+        }
     }
 
     fn slot_de(&mut self, d: &Decl) -> u16 {
@@ -115,6 +148,13 @@ impl<'a> Compilador<'a> {
     }
 
     fn fechar(&mut self, mut f: EstadoFuncao) -> Proto {
+        let fim = f.proto.codigo.len() as u32;
+        for s in f.abertos.drain(..) {
+            if let Some(v) = f.proto.vida.get_mut(s as usize) {
+                v.1 = fim;
+            }
+        }
+        f.proto.proxima_marca = None;
         f.proto.capturas = f.capturas.iter().map(|(_, c)| *c).collect();
         f.proto
     }
@@ -208,6 +248,7 @@ impl<'a> Compilador<'a> {
         } else {
             self.emitir(Op::GuardaLocal(s), d.span);
         }
+        self.nascer(s);
     }
 
     fn declarar_alvo(&mut self, alvo: &Alvo, nova_celula: bool) {
@@ -273,10 +314,12 @@ impl<'a> Compilador<'a> {
     }
 
     fn bloco(&mut self, b: &Bloco) {
+        let marca = self.f().abertos.len();
         self.preparar_bloco(&b.instrucoes);
         for i in &b.instrucoes {
             self.instrucao(i);
         }
+        self.morrer_desde(marca);
     }
 
     fn valor_inicial(&mut self, t: &Tipo, span: Span) {
@@ -307,6 +350,29 @@ impl<'a> Compilador<'a> {
     }
 
     fn instrucao(&mut self, i: &Instr) {
+        let declara = matches!(
+            i.tipo,
+            InstrK::Var { .. } | InstrK::Importar(_) | InstrK::Exportar(_)
+        );
+        if !matches!(
+            i.tipo,
+            InstrK::Funcao(_)
+                | InstrK::Classe(_)
+                | InstrK::Importar(_)
+                | InstrK::Exportar(_)
+                | InstrK::Bloco(_)
+                | InstrK::Invalida
+        ) {
+            self.marcar(i.span);
+        }
+        let marca = self.f().abertos.len();
+        self.instrucao_interna(i);
+        if !declara {
+            self.morrer_desde(marca);
+        }
+    }
+
+    fn instrucao_interna(&mut self, i: &Instr) {
         let span = i.span;
         match &i.tipo {
             InstrK::Var { alvo, valor, .. } => {
@@ -381,6 +447,7 @@ impl<'a> Compilador<'a> {
                 self.abrir_laco(rotulo);
                 self.bloco(corpo);
                 let teste = self.aqui();
+                self.marcar(cond.span);
                 self.expr(cond);
                 self.emitir(Op::PuloSeVerdadeiro(inicio as u32), cond.span);
                 self.fechar_laco(teste);
@@ -394,6 +461,7 @@ impl<'a> Compilador<'a> {
                 self.abrir_laco(rotulo);
                 self.bloco(corpo);
                 let teste = self.aqui();
+                self.marcar(cond.span);
                 self.expr(cond);
                 self.emitir(Op::PuloSeFalso(inicio as u32), cond.span);
                 self.fechar_laco(teste);
@@ -420,6 +488,7 @@ impl<'a> Compilador<'a> {
                 self.emitir(Op::GuardaLocal(c + 2), span);
                 self.emitir(Op::ParaInicio(c, 0), span);
                 let laco = self.aqui();
+                self.marcar(span);
                 let pfim = self.emitir(Op::ParaTesta(c, 0), span);
                 self.emitir(Op::CarregaLocal(c), var.span);
                 self.declarar(var, true);
@@ -449,6 +518,7 @@ impl<'a> Compilador<'a> {
                 }
                 self.emitir(Op::IterInicio(it), iteravel.span);
                 let laco = self.aqui();
+                self.marcar(span);
                 let pfim = self.emitir(Op::IterProximo(it, 0), span);
                 self.declarar_alvo(alvo, true);
                 self.abrir_laco(rotulo);
@@ -469,6 +539,7 @@ impl<'a> Compilador<'a> {
                 }
                 let laco = self.aqui();
                 let pf = cond.as_ref().map(|c| {
+                    self.marcar(c.span);
                     self.expr(c);
                     self.emitir(Op::PuloSeFalso(0), c.span)
                 });
@@ -750,7 +821,8 @@ impl<'a> Compilador<'a> {
         est.proto.obrigatorios = f.params.iter().take_while(|p| p.padrao.is_none()).count() as u16;
         self.funcs.push(est);
         for p in &f.params {
-            self.slot_de(&p.decl);
+            let s = self.slot_de(&p.decl);
+            self.nascer(s);
         }
         for p in &f.params {
             if let Some(padrao) = &p.padrao {
@@ -782,6 +854,7 @@ impl<'a> Compilador<'a> {
                 self.emitir(Op::RetornaNulo, fim);
             }
             CorpoFuncao::Expr(e) => {
+                self.marcar(e.span);
                 self.expr(e);
                 self.emitir(Op::Retorna, e.span);
             }

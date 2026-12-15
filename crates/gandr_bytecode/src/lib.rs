@@ -205,12 +205,21 @@ pub struct Proto {
     pub nomes_locais: Vec<Rc<str>>,
     /// Classes criadas por `DefineClasse`.
     pub classes: Vec<Rc<ClasseDesc>>,
+    /// Para cada instrução: o trecho da instrução do programa que começa nela
+    /// (uma linha do código, para o rastreio, o depurador e a cobertura).
+    pub marcas: Vec<Option<Span>>,
+    /// A próxima instrução emitida recebe esta marca.
+    pub proxima_marca: Option<Span>,
+    /// Para cada posição local: de que instrução a que instrução a variável
+    /// existe para quem lê o programa (`u32::MAX` no início: nunca aparece).
+    pub vida: Vec<(u32, u32)>,
 }
 
 impl Proto {
     pub fn emitir(&mut self, op: Op, span: Span) -> usize {
         self.codigo.push(op);
         self.spans.push(span);
+        self.marcas.push(self.proxima_marca.take());
         self.codigo.len() - 1
     }
 
