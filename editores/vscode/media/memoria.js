@@ -2,20 +2,33 @@
 //
 // Recebe o JSON de `gandr rastrear --json` e desenha, para cada passo, os
 // quadros da pilha com suas variáveis e os objetos do montão, com setas das
-// referências até os objetos. O formato esperado (ainda provisório) é:
+// referências até os objetos. O formato é:
 //
-//   { "passos": [ {
-//       "linha": 3,
-//       "quadros": [ { "funcao": "principal", "linha": 3,
-//                      "variaveis": [ { "nome": "v", "valor": { "ref": "1" } } ] } ],
-//       "globais": [ { "nome": "x", "valor": 10 } ],
-//       "montao": { "1": { "tipo": "vetor", "elementos": [1, 2, 3] } },
-//       "saida": "texto escrito até aqui"
+//   { "arquivo": "programa.gandr", "saida": "texto completo",
+//     "erro": null | { "codigo", "mensagem", "linha", "coluna" },
+//     "truncado": false, "contadores": { ... },
+//     "passos": [ {
+//       "linha": 5, "coluna": 1, "arquivo": "programa.gandr",
+//       "explicacao": "linha 4: a variável `i` passou de 2 para 3",
+//       "saida": "saída até este passo",
+//       "quadros": [ { "funcao": "programa principal", "linha": 5,
+//                      "variaveis": [ { "nome": "i", "valor": { "tipo": "inteiro", "texto": "3" } },
+//                                     { "nome": "v", "valor": { "ref": 1 } } ] } ],
+//       "globais": [ ...mesmo formato das variáveis... ],
+//       "montao": { "1": { "tipo": "vetor", "itens": [valores] },
+//                   "2": { "tipo": "dicionário", "entradas": [[chave, valor]] },
+//                   "3": { "tipo": "Conta", "classe": "Conta", "campos": { "saldo": valor } },
+//                   "4": { "tipo": "função", "nome": "f" } }
 //   } ] }
 //
-// O desenho é tolerante: aceita variáveis como lista ou como objeto, nomes de
-// campo com ou sem acento e referências escritas como { "ref": id },
-// { "referencia": id }, { "$ref": id } ou { "id": id }.
+// Um valor simples vem já em texto, como aparece no código (`"oi"`, `3`,
+// `verdadeiro`), e é desenhado assim, sem aspas a mais. O passo k mostra a
+// memória antes de executar a linha dele; a explicação conta o que a linha do
+// passo anterior fez.
+//
+// O desenho é tolerante a variações: aceita variáveis como lista ou como
+// objeto, nomes de campo com ou sem acento e referências escritas como
+// { "ref": id }, { "referencia": id }, { "$ref": id } ou { "id": id }.
 
 (function () {
   'use strict';
@@ -41,6 +54,7 @@
     montao: el('montao'),
     setas: el('setas'),
     saida: el('saida'),
+    explicacao: el('explicacao'),
   };
 
   const estadoSalvo = vscode.getState() || {};
@@ -87,9 +101,12 @@
       montao = m;
     }
     const saida = campo(p, 'saida', 'saída');
+    const explicacao = campo(p, 'explicacao', 'explicação');
     return {
       numero: i + 1,
       linha: campo(p, 'linha'),
+      arquivo: campo(p, 'arquivo'),
+      explicacao: typeof explicacao === 'string' ? explicacao : undefined,
       evento: campo(p, 'evento', 'tipo'),
       quadros,
       globais: listaDeVariaveis(campo(p, 'globais', 'global')),
@@ -103,14 +120,42 @@
     erroGeral = '';
     let lista = Array.isArray(rastro) ? rastro : campo(rastro, 'passos', 'steps');
     if (!Array.isArray(lista)) lista = [];
-    if (rastro && !Array.isArray(rastro) && rastro.erro) {
-      erroGeral = typeof rastro.erro === 'string' ? rastro.erro : JSON.stringify(rastro.erro);
+    if (rastro && !Array.isArray(rastro) && rastro.erro) erroGeral = textoDoErro(rastro.erro);
+    if (rastro && !Array.isArray(rastro) && rastro.truncado) {
+      erroGeral = erroGeral
+        ? `${erroGeral}\n(o rastro foi cortado: o programa é longo demais para mostrar todos os passos)`
+        : 'O rastro foi cortado: o programa é longo demais para mostrar todos os passos.';
     }
     return lista.map(normalizarPasso);
   }
 
+  /** `{ codigo, mensagem, linha }` vira "erro E3007 na linha 4: mensagem". */
+  function textoDoErro(erro) {
+    if (typeof erro === 'string') return erro;
+    if (!erro || typeof erro !== 'object') return String(erro);
+    const mensagem = campo(erro, 'mensagem', 'message');
+    if (mensagem === undefined) return JSON.stringify(erro);
+    const codigo = campo(erro, 'codigo', 'código');
+    const linha = campo(erro, 'linha');
+    let s = codigo ? `erro ${codigo}` : 'erro';
+    if (linha !== undefined && linha !== null) s += ` na linha ${linha}`;
+    return `${s}: ${mensagem}`;
+  }
+
   // -------------------------------------------------------------------------
   // Valores
+
+  /** Classe de estilo de um valor simples pelo tipo dele. */
+  function classeDoTipo(tipo) {
+    const t = String(tipo || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+    if (t === 'inteiro' || t === 'real') return 'numero';
+    if (t === 'texto' || t === 'caractere') return 'texto';
+    if (t === 'logico') return 'logico';
+    if (t === 'nulo') return 'nulo';
+    return 'simples';
+  }
 
   function referenciaDe(valor, montao) {
     if (!valor || typeof valor !== 'object' || Array.isArray(valor)) return undefined;
@@ -152,6 +197,12 @@
       });
       if (valor.length === 0) lista.appendChild(criar('span', 'vazio', 'vazio'));
       return lista;
+    }
+    // { "tipo": "inteiro", "texto": "3" }: valor simples já escrito como no código.
+    if ('texto' in valor && Object.keys(valor).every((k) => k === 'texto' || k === 'tipo')) {
+      const e = criar('span', `valor ${classeDoTipo(valor.tipo)}`, String(valor.texto));
+      if (valor.tipo) e.title = String(valor.tipo);
+      return e;
     }
     // { "tipo": "real", "valor": 2.5 }: valor com tipo explícito.
     if ('valor' in valor && Object.keys(valor).every((k) => k === 'valor' || k === 'tipo')) {
@@ -259,8 +310,17 @@
 
     const tabela = criar('table', 'campos');
     for (const k of Object.keys(objeto)) {
-      if (k === 'tipo' || k === 'id' || (k === 'classe' && !('tipo' in objeto))) continue;
+      if (k === 'tipo' || k === 'id' || (k === 'classe' && (!('tipo' in objeto) || objeto.tipo === objeto.classe))) {
+        continue;
+      }
       const v = objeto[k];
+      // a caixa de uma função mostra só o nome dela
+      if (k === 'nome' && typeof v === 'string') {
+        const corpo = criar('div', 'corpo');
+        corpo.appendChild(criar('span', 'valor simples', v));
+        caixa.appendChild(corpo);
+        continue;
+      }
       if (CAMPOS_SEQUENCIA.includes(k) && Array.isArray(v)) {
         const seq = criar('div', 'sequencia');
         v.forEach((item, i) => {
@@ -433,10 +493,21 @@
     if (ids.length === 0) elementos.montao.appendChild(criar('div', 'sem-variaveis', 'nenhum objeto'));
     for (const id of ids) elementos.montao.appendChild(desenharObjeto(id, p.montao[id], p.montao, anterior));
 
-    const erro = p.erro || (indice === passos.length - 1 ? erroGeral : '');
+    const erro = p.erro ? textoDoErro(p.erro) : indice === passos.length - 1 ? erroGeral : '';
     if (erro) {
-      const caixa = criar('div', 'mensagem erro', typeof erro === 'string' ? erro : JSON.stringify(erro));
+      const caixa = criar('div', 'mensagem erro');
+      for (const linha of erro.split('\n')) caixa.appendChild(criar('div', '', linha || ' '));
       elementos.pilha.appendChild(caixa);
+    }
+
+    if (elementos.explicacao) {
+      limpar(elementos.explicacao);
+      if (p.explicacao) {
+        elementos.explicacao.hidden = false;
+        elementos.explicacao.appendChild(desenharExplicacao(p.explicacao));
+      } else {
+        elementos.explicacao.hidden = true;
+      }
     }
 
     if (p.saida !== undefined && p.saida !== '') {
@@ -457,8 +528,20 @@
     elementos.fim.disabled = elementos.proximo.disabled = indice === passos.length - 1;
 
     vscode.setState({ arquivo, indice });
-    vscode.postMessage({ tipo: 'passo', linha: Number(p.linha) || 0 });
+    vscode.postMessage({ tipo: 'passo', linha: Number(p.linha) || 0, arquivo: p.arquivo });
     agendarSetas();
+  }
+
+  /** A explicação do passo, com os trechos entre crases em fonte de código. */
+  function desenharExplicacao(texto) {
+    const e = criar('span', 'texto-explicacao');
+    String(texto)
+      .split('`')
+      .forEach((parte, i) => {
+        if (parte === '') return;
+        e.appendChild(i % 2 === 1 ? criar('code', '', parte) : document.createTextNode(parte));
+      });
+    return e;
   }
 
   function irPara(i) {
@@ -527,6 +610,7 @@
     }
     if (m.tipo !== 'dados') return;
     pararDeTocar();
+    if (elementos.explicacao) elementos.explicacao.hidden = true;
     elementos.atualizar.disabled = false;
     elementos.situacao.textContent = m.aviso ? 'o programa terminou com erro' : '';
     elementos.situacao.title = m.aviso || '';

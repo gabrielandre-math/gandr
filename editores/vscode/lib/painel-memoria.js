@@ -100,6 +100,13 @@ class PainelMemoria {
     switch (mensagem.tipo) {
       case 'passo':
         this.linha = Number.isInteger(mensagem.linha) && mensagem.linha > 0 ? mensagem.linha : undefined;
+        // num passo dentro de um módulo importado, a linha é de outro arquivo
+        if (
+          typeof mensagem.arquivo === 'string' &&
+          path.basename(mensagem.arquivo) !== path.basename(this.arquivo.fsPath)
+        ) {
+          this.linha = undefined;
+        }
         this.destacar(true);
         break;
       case 'atualizar':
@@ -157,6 +164,7 @@ class PainelMemoria {
     <input id="linhaDoTempo" type="range" min="0" max="0" value="0" aria-label="Linha do tempo">
     <span id="rotuloPasso"></span>
   </div>
+  <div id="explicacao" aria-live="polite" hidden></div>
 </header>
 <main id="conteudo">
   <section id="pilha" aria-label="Pilha de chamadas"></section>

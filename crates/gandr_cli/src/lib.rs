@@ -14,7 +14,9 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 pub mod chamadas;
+pub mod dap;
 pub mod json;
+pub mod lsp;
 pub mod rastreio;
 
 pub use gandr_bytecode::Proto;

@@ -13,6 +13,6 @@ Primeira versão.
 - Cliente do servidor de linguagem (`gandr lsp`), com as configurações `gandr.caminho`, `gandr.nivel` e `gandr.dicas.ativas`.
 - Comandos: Executar arquivo, Executar passo a passo, Testar, Explicar erro, Formatar, Mostrar memória e Reiniciar servidor de linguagem.
 - Ação rápida "Explicar CÓDIGO" nos diagnósticos do Gandr.
-- Depurador do tipo `gandr` (`gandr dap`), com configuração `launch` (`program`, `entrada`, `stopOnEntry`, `args`, `cwd`).
-- Painel de memória com pilha, montão, setas de referência e linha do tempo, a partir de `gandr rastrear --json`.
+- Depurador do tipo `gandr` (`gandr dap`), com configuração `launch` (`program`, `entrada` como texto, `arquivoEntrada`, `stopOnEntry`, `nivel`, `args`, `cwd`), também para arquivos de VisuAlg, Portugol e Delégua.
+- Painel de memória com pilha, montão, setas de referência, linha do tempo e a explicação de cada passo, a partir de `gandr rastrear --json`.
 - Tarefas do tipo `gandr` (`executar` e `testar`) para o `tasks.json`.

@@ -324,7 +324,10 @@
         "type": "gandr",
         "label": "Gandr",
         "languages": [
-          "gandr"
+          "gandr",
+          "visualg",
+          "portugol",
+          "delegua"
         ],
         "configurationAttributes": {
           "launch": {
@@ -335,16 +338,32 @@
               "program": {
                 "type": "string",
                 "default": "${file}",
-                "description": "Arquivo .gandr que será executado."
+                "description": "Arquivo que será depurado (.gandr, ou um dialeto: .alg, .por, .delegua)."
               },
               "entrada": {
                 "type": "string",
-                "description": "Arquivo opcional lido como entrada do programa (no lugar do teclado)."
+                "default": "",
+                "description": "Texto que o programa lê com leia(), uma linha por leitura (use \\n para separar as linhas). Por exemplo: \"5\\n7\"."
+              },
+              "arquivoEntrada": {
+                "type": "string",
+                "description": "Arquivo cujas linhas o programa lê com leia() (vem depois do texto de \"entrada\", se houver os dois)."
               },
               "stopOnEntry": {
                 "type": "boolean",
                 "default": false,
-                "description": "Para na primeira linha do programa."
+                "description": "Para na primeira instrução do programa."
+              },
+              "nivel": {
+                "type": "string",
+                "enum": [
+                  "algoritmos1",
+                  "algoritmos2",
+                  "poo",
+                  "estruturas",
+                  "completo"
+                ],
+                "description": "Nível da linguagem, quando o arquivo não tem a diretiva #nível. Sem este campo, vale a configuração gandr.nivel."
               },
               "args": {
                 "type": "array",
@@ -384,15 +403,27 @@
             }
           },
           {
-            "label": "Gandr: executar com entrada",
-            "description": "Executa lendo a entrada de um arquivo",
+            "label": "Gandr: executar com entrada de um arquivo",
+            "description": "Executa lendo as linhas de leia() de um arquivo",
             "body": {
               "type": "gandr",
               "request": "launch",
               "name": "Gandr: executar com entrada",
               "program": "^\"\\${file}\"",
-              "entrada": "^\"\\${workspaceFolder}/${1:entrada.txt}\"",
+              "arquivoEntrada": "^\"\\${workspaceFolder}/${1:entrada.txt}\"",
               "stopOnEntry": true
+            }
+          },
+          {
+            "label": "Gandr: executar com entrada digitada",
+            "description": "Executa com as linhas que leia() vai ler escritas no próprio launch.json",
+            "body": {
+              "type": "gandr",
+              "request": "launch",
+              "name": "Gandr: executar com entrada",
+              "program": "^\"\\${file}\"",
+              "entrada": "${1:5\\\\n7}",
+              "stopOnEntry": false
             }
           }
         ]

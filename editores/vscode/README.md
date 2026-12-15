@@ -49,6 +49,19 @@ Se a sua versão do `gandr` ainda não tiver algum desses comandos, só o recurs
 
 Com `gandr lsp` rodando, o editor mostra erros, avisos e dicas enquanto você digita, e a formatação (**Gandr: Formatar** ou **Formatar documento**) usa o formatador do Gandr. Em cada diagnóstico com código aparece a ação rápida **Explicar E2001**, que abre a explicação longa ao lado.
 
+O servidor também oferece:
+
+- **informações ao passar o mouse**: o tipo de uma variável, a assinatura e a descrição de uma função ou método da biblioteca padrão e, para os nomes do seu programa, a declaração com o comentário de documentação logo acima dela (`/** ... */` ou linhas `//`);
+- **ir para a definição** (F12) de variáveis, funções, classes, métodos e campos, inclusive em outros arquivos importados;
+- **encontrar referências** (Shift+F12) e **renomear** (F2);
+- **autocompletar**: palavras reservadas, funções da biblioteca com assinatura, nomes visíveis, métodos e campos depois do ponto conforme o tipo (`texto.`, `vetor.`, um objeto de classe sua), funções de um módulo (`matemática.`) e módulos depois de `importar ... de`;
+- **ajuda de assinatura** ao digitar `(` e `,`;
+- **estrutura do arquivo** (Ctrl+Shift+O): funções, classes com métodos e campos, variáveis globais;
+- **dobras** de blocos, comentários, importações e regiões (`// região` ... `// fim região`);
+- **realce semântico** (funções, métodos, parâmetros, campos, constantes e nomes da biblioteca padrão).
+
+Arquivos de VisuAlg, Portugol Studio e Delégua também recebem diagnósticos: o servidor traduz o arquivo e aponta os erros na linha original.
+
 ### Comandos
 
 Todos ficam na paleta de comandos (Ctrl+Shift+P), na categoria **Gandr**:
@@ -77,7 +90,7 @@ Os comandos de execução viram tarefas do VS Code, então também podem ser usa
 
 ### Depurador
 
-Abra um arquivo `.gandr` e aperte F5: sem `launch.json`, a extensão depura o arquivo aberto. Para configurar, crie um `launch.json`:
+Abra um arquivo `.gandr` (ou `.alg`, `.por`, `.delegua`) e aperte F5: sem `launch.json`, a extensão depura o arquivo aberto. Para configurar, crie um `launch.json`:
 
 ```json
 {
@@ -86,9 +99,9 @@ Abra um arquivo `.gandr` e aperte F5: sem `launch.json`, a extensão depura o ar
     {
       "type": "gandr",
       "request": "launch",
-      "name": "Gandr: executar arquivo atual",
+      "name": "Gandr: depurar arquivo atual",
       "program": "${file}",
-      "entrada": "${workspaceFolder}/entrada.txt",
+      "entrada": "5\n7",
       "stopOnEntry": true
     }
   ]
@@ -97,13 +110,26 @@ Abra um arquivo `.gandr` e aperte F5: sem `launch.json`, a extensão depura o ar
 
 | Atributo | Significado |
 |---|---|
-| `program` | arquivo `.gandr` que será executado (obrigatório) |
-| `entrada` | arquivo lido como entrada do programa, no lugar do teclado (opcional) |
-| `stopOnEntry` | para na primeira linha |
+| `program` | arquivo que será depurado (obrigatório) |
+| `entrada` | texto que o programa lê com `leia()`, uma linha por leitura (`"5\n7"` dá duas linhas) |
+| `arquivoEntrada` | arquivo cujas linhas o programa lê com `leia()` (vem depois de `entrada`, se houver os dois) |
+| `stopOnEntry` | para na primeira instrução |
+| `nivel` | nível da linguagem quando o arquivo não tem `#nível` (sem ele, vale `gandr.nivel`) |
 | `args` | argumentos do programa (`sistema.argumentos()`) |
 | `cwd` | pasta de trabalho |
 
-O adaptador é o próprio `gandr dap`, falando o protocolo de depuração pela entrada e saída padrão.
+O que dá para fazer:
+
+- **pontos de parada** por linha (um ponto numa linha sem instrução vai para a próxima linha que tem uma), com **condição** (`i == 3`, `v[i] > max e não achou`), **contagem de passagens** (`3`, `>= 3`, `== 3`, `% 2`) e **pontos de registro** que só escrevem uma mensagem (`i vale {i}`) sem parar;
+- **continuar**, **passar por cima** (F10), **entrar** (F11), **sair** (Shift+F11) e **pausar** um programa que está rodando;
+- a **pilha de chamadas**, com a função, o arquivo e a linha de cada quadro;
+- as **variáveis** locais e globais; vetores, dicionários, conjuntos, tuplas e objetos se abrem para mostrar o que têm dentro;
+- **avaliar** no console de depuração e ao passar o mouse: nomes de variáveis visíveis, `v[i]`, `p.x`, `v.tamanho`, aritmética e comparações (sem chamar funções, para nunca mudar o programa);
+- a **saída** do programa no console de depuração; um **erro de execução** aparece com a mensagem completa e o depurador para na linha do erro (motivo "exceção"), com a pilha e as variáveis daquele momento.
+
+O depurador já atende ao aviso de pausa da máquina virtual (motivo "pausa"): quando a função `pausar()` estiver ligada à máquina, o programa vai parar ali, como num ponto de parada.
+
+O adaptador é o próprio `gandr dap`, falando o protocolo de depuração pela entrada e saída padrão. Ele lê a entrada do programa só de `entrada` e `arquivoEntrada`: quando ela acaba, `leia()` dá o erro E3030 e o console explica como passar mais linhas.
 
 ### Painel de memória
 
@@ -115,26 +141,37 @@ O adaptador é o próprio `gandr dap`, falando o protocolo de depuração pela e
 
 A linha do tempo na parte de cima avança e volta entre os passos (também pelas setas do teclado, Home, End e espaço para tocar). A linha do passo atual fica destacada no editor, e valores que mudaram em relação ao passo anterior ficam realçados. **Atualizar** roda o rastreamento de novo depois de editar o arquivo.
 
-O formato do JSON ainda é provisório; o painel aceita este formato e pequenas variações:
+A explicação de cada passo ("linha 4: a variável `i` passou de 2 para 3") aparece logo abaixo da linha do tempo. O formato do JSON é o de `gandr rastrear --json`:
 
 ```json
 {
+  "arquivo": "soma.gandr",
+  "saida": "texto completo",
+  "erro": null,
+  "truncado": false,
   "passos": [
     {
-      "linha": 4,
+      "linha": 5, "coluna": 1, "arquivo": "soma.gandr",
+      "explicacao": "linha 4: a variável `i` passou de 2 para 3",
+      "saida": "texto escrito até aqui",
       "quadros": [
-        { "funcao": "somar", "linha": 4,
-          "variaveis": [ { "nome": "v", "valor": { "ref": "1" } }, { "nome": "i", "valor": 2 } ] }
+        { "funcao": "programa principal", "linha": 5,
+          "variaveis": [ { "nome": "i", "valor": { "tipo": "inteiro", "texto": "3" } },
+                         { "nome": "v", "valor": { "ref": 1 } } ] }
       ],
-      "globais": [ { "nome": "total", "valor": 10 } ],
-      "montao": { "1": { "tipo": "vetor", "elementos": [1, 2, 3] } },
-      "saida": "texto escrito até aqui"
+      "globais": [],
+      "montao": {
+        "1": { "tipo": "vetor", "itens": [ { "tipo": "inteiro", "texto": "1" } ] },
+        "2": { "tipo": "dicionário", "entradas": [ [chave, valor] ] },
+        "3": { "tipo": "Conta", "classe": "Conta", "campos": { "saldo": valor } },
+        "4": { "tipo": "função", "nome": "f" }
+      }
     }
   ]
 }
 ```
 
-Os quadros vêm do mais externo para o mais interno (o último é o atual). Uma referência a um objeto do montão é escrita como `{ "ref": id }` (também valem `referencia`, `$ref` e `id`). Objetos com `elementos`, `itens` ou `valores` são desenhados como células indexadas; `campos` ou `atributos` viram linhas nome e valor; `pares` (lista de `[chave, valor]`) é usado para dicionários; os demais campos aparecem como linhas.
+O passo mostra a memória antes de executar a linha dele. Os quadros vêm do mais externo para o mais interno (o último é o atual). Um valor simples vem já escrito como no código (`{ "tipo": "texto", "texto": "\"oi\"" }`) e é desenhado assim; uma referência a um objeto do montão é `{ "ref": id }`. Quando o programa termina com erro, `erro` traz `codigo`, `mensagem`, `linha` e `coluna`, mostrados no último passo.
 
 ## Configurações
 

@@ -48,6 +48,10 @@ Uso:
   gandr explicar <código>            explica um erro, por exemplo: gandr explicar E2001
   gandr explicar --todos             lista todos os códigos de erro
   gandr repl                         modo interativo (também: gandr sem argumentos)
+  gandr lsp                          servidor de linguagem (LSP) para editores, pela
+                                     entrada e saída padrão
+  gandr dap                          depurador (DAP) para editores, pela entrada e
+                                     saída padrão
   gandr --versão                     mostra a versão
 ";
 
@@ -404,6 +408,8 @@ fn main() -> ExitCode {
         Some("formatar") => comandos::cmd_formatar(&args[1..]),
         Some("diagrama") => comandos::cmd_diagrama(&args[1..]),
         Some("rastrear") => comandos::cmd_rastrear(&args[1..]),
+        Some("lsp") => comandos::lsp::cmd_lsp(&args[1..]),
+        Some("dap") => comandos::dap::cmd_dap(&args[1..]),
         Some("--versão") | Some("--versao") | Some("-V") => {
             println!("gandr {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS

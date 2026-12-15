@@ -135,7 +135,7 @@ Para testar sem empacotar, abra `vscode/` no VS Code e aperte F5 (configuração
 | Recurso | Comando |
 |---|---|
 | Servidor de linguagem | `gandr lsp` falando LSP pela entrada e saída padrão; recebe `{ "nivel": ..., "dicas": { "ativas": ... } }` em `initializationOptions` |
-| Depurador | `gandr dap` falando DAP pela entrada e saída padrão; configuração `launch` com `program`, `entrada`, `stopOnEntry`, `args` e `cwd` |
+| Depurador | `gandr dap` falando DAP pela entrada e saída padrão; configuração `launch` com `program`, `entrada` (texto), `arquivoEntrada`, `stopOnEntry`, `nivel`, `args` e `cwd` |
 | Executar | `gandr executar ARQUIVO` (também para `.alg`, `.por` e `.delegua`) |
 | Passo a passo | `gandr executar --passo-a-passo ARQUIVO` |
 | Testes | `gandr testar` na pasta do projeto, ou `gandr testar CAMINHO` |
@@ -143,7 +143,171 @@ Para testar sem empacotar, abra `vscode/` no VS Code e aperte F5 (configuração
 | Painel de memória | `gandr rastrear --json ARQUIVO`, imprimindo o rastro na saída padrão |
 | Verificação do executável | `gandr --versão` |
 
-O formato do JSON do rastro está documentado no `vscode/README.md` e no começo de `vscode/media/memoria.js`; o painel é tolerante a pequenas variações enquanto o formato definitivo não é fechado.
+O formato do JSON do rastro está documentado no `vscode/README.md` e no começo de `vscode/media/memoria.js`; o painel também aceita pequenas variações.
+
+## Servidor de linguagem e depurador (outros editores)
+
+O servidor de linguagem (`gandr lsp`) e o depurador (`gandr dap`) são comandos do próprio executável `gandr`, escritos em Rust só com a biblioteca padrão (`crates/gandr_cli/src/lsp.rs`, `crates/gandr_cli/src/lsp/` e `crates/gandr_cli/src/dap.rs`). Os dois falam pela entrada e saída padrão, com mensagens no formato `Content-Length`, e servem a qualquer editor que fale LSP e DAP, não só ao VS Code.
+
+### O que o servidor de linguagem faz
+
+| Recurso | Método LSP |
+|---|---|
+| Diagnósticos (erros, avisos e dicas D0xxx) com código, explicação, sugestão e link; posições em UTF-16, certas com acentos | `textDocument/publishDiagnostics` |
+| Erros dentro de um arquivo importado aparecem no `importar` que o traz, com a localização exata ao lado | `relatedInformation` |
+| Arquivos `.alg`, `.por` e `.delegua`: diagnósticos da tradução e do código traduzido, na linha original | idem |
+| Tipo de uma variável, assinatura e descrição de funções e métodos da biblioteca, declaração e comentário de documentação dos nomes do programa | `textDocument/hover` |
+| Ir para a definição (variáveis, funções, classes, métodos, campos, variantes), inclusive em outro arquivo do projeto | `textDocument/definition` |
+| Referências e renomear | `textDocument/references`, `textDocument/prepareRename`, `textDocument/rename` |
+| Autocompletar: palavras reservadas, biblioteca com assinatura, nomes visíveis, membros depois do ponto pelo tipo do receptor, funções de módulos, módulos e arquivos depois de `importar ... de` | `textDocument/completion` |
+| Ajuda de assinatura | `textDocument/signatureHelp` |
+| Estrutura: funções, classes com métodos e campos, globais | `textDocument/documentSymbol` |
+| Formatação com o formatador do Gandr | `textDocument/formatting` |
+| Dobras | `textDocument/foldingRange` |
+| Realce semântico | `textDocument/semanticTokens/full` |
+
+Sincronização: documento inteiro (`didOpen`, `didChange`, `didClose`, `didSave`). Opções em `initializationOptions` (ou na seção `gandr` de `workspace/didChangeConfiguration`):
+
+```json
+{ "nivel": "algoritmos1", "dicas": { "ativas": true }, "linkExplicacao": "https://exemplo/erros#{codigo}" }
+```
+
+`nivel` vale para arquivos sem a diretiva `#nível`; `dicas.ativas` falso esconde as dicas; `linkExplicacao` troca o endereço do link de cada diagnóstico (`{codigo}` vira o código em minúsculas, `{CODIGO}` em maiúsculas).
+
+### O que o depurador faz
+
+`launch` com `program` (obrigatório), `entrada` (o texto que `leia()` lê, uma linha por leitura), `arquivoEntrada` (um arquivo com essas linhas), `stopOnEntry`, `nivel`, `args`, `cwd` e `noDebug`. Pontos de parada por linha com condição, contagem de passagens e mensagens de registro; `continue`, `next`, `stepIn`, `stepOut`, `pause`; pilha de chamadas com função, arquivo e linha; escopos Locais e Globais; vetores, dicionários, conjuntos, tuplas e objetos expansíveis; `evaluate` de nomes visíveis e expressões simples sem chamadas de função; saída do programa em eventos `output`; erro de execução com a mensagem completa e parada com motivo `exception` (com `exceptionInfo`); o aviso de pausa da máquina virtual (o de `pausar()`) para com motivo `pause`; `terminated` e `exited` no fim.
+
+### Neovim
+
+Servidor de linguagem (Neovim 0.11 ou mais novo, sem plugins):
+
+```lua
+vim.filetype.add({ extension = { gandr = 'gandr', alg = 'visualg', por = 'portugol', delegua = 'delegua' } })
+
+vim.lsp.config('gandr', {
+  cmd = { 'gandr', 'lsp' },
+  filetypes = { 'gandr', 'visualg', 'portugol', 'delegua' },
+  root_markers = { 'gandr.toml', '.git' },
+  init_options = { nivel = '', dicas = { ativas = true } },
+})
+vim.lsp.enable('gandr')
+```
+
+Em versões anteriores, o mesmo com `vim.lsp.start({ name = 'gandr', cmd = { 'gandr', 'lsp' }, root_dir = vim.fs.root(0, { '.git' }) })` num `autocmd` de `FileType gandr`.
+
+Depurador, com o nvim-dap:
+
+```lua
+local dap = require('dap')
+dap.adapters.gandr = { type = 'executable', command = 'gandr', args = { 'dap' } }
+dap.configurations.gandr = {
+  {
+    type = 'gandr',
+    request = 'launch',
+    name = 'Depurar arquivo atual',
+    program = '${file}',
+    entrada = '',           -- por exemplo '5\n7'
+    stopOnEntry = false,
+  },
+}
+```
+
+### Helix
+
+No `languages.toml` (em `~/.config/helix/` ou na pasta `.helix/` do projeto):
+
+```toml
+[language-server.gandr]
+command = "gandr"
+args = ["lsp"]
+config = { nivel = "", dicas = { ativas = true } }
+
+[[language]]
+name = "gandr"
+scope = "source.gandr"
+file-types = ["gandr"]
+roots = ["gandr.toml", ".git"]
+comment-token = "//"
+block-comment-tokens = { start = "/*", end = "*/" }
+indent = { tab-width = 4, unit = "    " }
+language-servers = ["gandr"]
+
+[language.debugger]
+name = "gandr"
+transport = "stdio"
+command = "gandr"
+args = ["dap"]
+
+[[language.debugger.templates]]
+name = "depurar"
+request = "launch"
+completion = [{ name = "arquivo", completion = "filename", default = "." }]
+args = { program = "{0}", entrada = "" }
+```
+
+O realce vem da gramática tree-sitter (veja a seção acima). No Helix, `config` vai para o servidor como `initializationOptions`.
+
+### Zed
+
+No `settings.json` do Zed, depois de instalar uma extensão que registre a linguagem Gandr (com a gramática tree-sitter desta pasta), aponte o servidor para o executável:
+
+```json
+{
+  "lsp": {
+    "gandr": {
+      "binary": { "path": "gandr", "arguments": ["lsp"] },
+      "initialization_options": { "nivel": "", "dicas": { "ativas": true } }
+    }
+  },
+  "languages": {
+    "Gandr": { "language_servers": ["gandr"], "tab_size": 4 }
+  }
+}
+```
+
+Para depurar no Zed, um `.zed/debug.json` no projeto:
+
+```json
+[
+  {
+    "label": "Gandr: depurar arquivo atual",
+    "adapter": "gandr",
+    "request": "launch",
+    "program": "$ZED_FILE",
+    "entrada": "",
+    "stopOnEntry": false
+  }
+]
+```
+
+O Zed só conhece adaptadores registrados por extensões; a extensão da linguagem precisa declarar o adaptador `gandr` com o comando `gandr dap`.
+
+### Testar à mão
+
+Os dois comandos podem ser exercitados sem editor, mandando mensagens pela entrada padrão. Por exemplo, com Python:
+
+```python
+import json, subprocess
+p = subprocess.Popen(["gandr", "lsp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+def enviar(m):
+    b = json.dumps(m).encode()
+    p.stdin.write(b"Content-Length: %d\r\n\r\n" % len(b) + b); p.stdin.flush()
+enviar({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}}})
+print(p.stdout.readline(), p.stdout.readline(), p.stdout.read(800))
+```
+
+Os testes automáticos estão em `crates/gandr_cli/tests/lsp.rs` (o servidor no mesmo processo, conversando por mensagens) e `crates/gandr_cli/tests/dap.rs` (o executável `gandr dap` num processo filho, como um editor faria).
+
+### Limitações conhecidas
+
+- Referências e renomear valem para os arquivos alcançados pelos `importar` do arquivo aberto; um arquivo que importa o atual, mas não é importado por ele, não entra. Apelidos (`importar { a como b }`), argumentos nomeados e métodos sobrescritos em subclasses não são renomeados juntos.
+- O autocompletar depois do ponto depende de o restante do arquivo ser analisável; num arquivo com erro de sintaxe grave ele usa o tipo declarado da variável.
+- O depurador não lê a entrada pelo console de depuração: as linhas de `leia()` vêm de `entrada` e `arquivoEntrada`.
+- Num ponto de parada numa linha que é um laço inteiro (`enquanto x < 3 { x += 1 }`), o depurador para uma vez por entrada na linha, não a cada volta.
+- Num programa muito longo, os retratos da memória são espaçados para não deixar a execução lenta; se um erro acontecer nessa fase, as variáveis mostradas podem ser de alguns passos antes (o console avisa).
+- A função `pausar()` ainda não está ligada à máquina virtual nesta versão; o depurador já trata o aviso dela (`Observador::pausa`) e vai parar ali quando ela estiver.
+- Num arquivo de dialeto, o depurador roda o código traduzido; linhas geradas pelo tradutor aparecem na linha 1 do arquivo original.
 
 ## Licença
 

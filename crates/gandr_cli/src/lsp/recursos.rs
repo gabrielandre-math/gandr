@@ -1,0 +1,1846 @@
+//! Os recursos do servidor de linguagem: diagnósticos, hover, definição,
+//! referências, renomeação, autocompletar, assinatura, símbolos, formatação,
+//! dobras e tokens semânticos.
+
+use std::collections::HashSet;
+use std::path::Path;
+
+use gandr_diagnosticos::{sem_acentos, Diagnostico, Severidade, Span};
+use gandr_dialetos::{traduzir, Dialeto};
+use gandr_semantica::nativas::{metodos_de, MODULOS_PADRAO};
+use gandr_semantica::{Tipo, METODOS, NATIVAS};
+use gandr_sintaxe::ast::*;
+use gandr_sintaxe::token::Tk;
+
+use super::indice::{classe_por_nome, membro_do_tipo, modulo_padrao, receptor_de, Alvo, Especie};
+use super::texto::{byte_de, uri_do_caminho, Linhas};
+use super::{Documento, Estado, Opcoes, Resposta, Servidor, PARAMETROS_INVALIDOS};
+use crate::json::Json;
+
+// ----- utilidades ------------------------------------------------------------------------
+
+fn posicao(doc: &Documento, p: &Json) -> usize {
+    byte_de(&doc.texto, &doc.linhas, p.obter("position"))
+}
+
+fn estado(doc: &Documento) -> Option<&Estado> {
+    doc.estado.as_deref()
+}
+
+/// Endereço do arquivo de um módulo.
+fn uri_do_modulo(est: &Estado, doc: &Documento, i: usize) -> String {
+    if i == est.an.principal() {
+        doc.uri.clone()
+    } else {
+        uri_do_caminho(&est.an.caminho(i))
+    }
+}
+
+/// `{"uri", "range"}` de um trecho do projeto.
+fn localizacao(est: &Estado, doc: &Documento, s: Span) -> Option<Json> {
+    let i = est.an.indice_do_modulo(s.inicio)?;
+    let m = &est.an.modulos[i];
+    let texto = &m.fonte.texto;
+    let linhas = Linhas::new(texto);
+    let ini = s.inicio.saturating_sub(m.base) as usize;
+    let fim = s.fim.saturating_sub(m.base) as usize;
+    Some(
+        Json::objeto()
+            .com("uri", uri_do_modulo(est, doc, i))
+            .com("range", linhas.json_intervalo(texto, ini, fim)),
+    )
+}
+
+fn eh_letra(c: char) -> bool {
+    c.is_alphanumeric() || c == '_'
+}
+
+/// Junta espaços repetidos (para mostrar um cabeçalho de declaração numa linha).
+fn numa_linha(s: &str) -> String {
+    s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Texto de uma declaração até o corpo (`{` ou `=>` fora de parênteses).
+fn cabecalho(texto: &str) -> String {
+    let mut nivel = 0i32;
+    let mut aspas = false;
+    let b = texto.as_bytes();
+    for (i, c) in texto.char_indices() {
+        match c {
+            '"' => aspas = !aspas,
+            _ if aspas => {}
+            '(' | '[' | '<' => nivel += 1,
+            ')' | ']' | '>' if !(c == '>' && i > 0 && b[i - 1] == b'=') => nivel -= 1,
+            '{' if nivel <= 0 => return numa_linha(&texto[..i]),
+            '=' if nivel <= 0 && b.get(i + 1) == Some(&b'>') => {
+                return numa_linha(&texto[..i]);
+            }
+            '\n' if nivel <= 0 && i > 0 => {
+                // sem chave na primeira linha: uma declaração sem corpo
+                let resto = texto[i..].trim_start();
+                if !resto.starts_with('{') {
+                    return numa_linha(&texto[..i]);
+                }
+            }
+            _ => {}
+        }
+    }
+    numa_linha(texto)
+}
+
+/// Comentário de documentação logo acima da linha de `ini` (`/** */` ou linhas `//`).
+pub fn comentario_doc(texto: &str, ini: usize) -> Option<String> {
+    let antes = texto.get(..ini.min(texto.len()))?;
+    let inicio_linha = antes.rfind('\n').map(|i| i + 1).unwrap_or(0);
+    let linhas: Vec<&str> = texto[..inicio_linha].lines().collect();
+    let mut k = linhas.len();
+    // pula decoradores (`@teste`)
+    while k > 0 && linhas[k - 1].trim_start().starts_with('@') {
+        k -= 1;
+    }
+    if k == 0 {
+        return None;
+    }
+    let ultima = linhas[k - 1].trim();
+    let mut corpo: Vec<String> = Vec::new();
+    if ultima.ends_with("*/") {
+        let mut j = k;
+        while j > 0 {
+            j -= 1;
+            let l = linhas[j].trim();
+            corpo.push(l.to_string());
+            if l.starts_with("/*") {
+                break;
+            }
+        }
+        corpo.reverse();
+        let limpo: Vec<String> = corpo
+            .iter()
+            .map(|l| {
+                let l = l.trim_start_matches("/**").trim_start_matches("/*");
+                let l = l.strip_suffix("*/").unwrap_or(l).trim();
+                let l = l.strip_prefix('*').unwrap_or(l);
+                l.strip_prefix(' ').unwrap_or(l).trim_end().to_string()
+            })
+            .collect();
+        let t = limpo.join("\n").trim().to_string();
+        return (!t.is_empty()).then_some(t);
+    }
+    if ultima.starts_with("//") {
+        let mut j = k;
+        while j > 0 && linhas[j - 1].trim_start().starts_with("//") {
+            j -= 1;
+            let l = linhas[j].trim_start().trim_start_matches('/');
+            corpo.push(l.strip_prefix(' ').unwrap_or(l).trim_end().to_string());
+        }
+        corpo.reverse();
+        let t = corpo.join("\n").trim().to_string();
+        return (!t.is_empty()).then_some(t);
+    }
+    None
+}
+
+fn tipo_util(t: &Option<Tipo>) -> Option<String> {
+    match t {
+        Some(Tipo::Erro) | None => None,
+        Some(t) => Some(t.to_string()),
+    }
+}
+
+fn bloco_codigo(s: &str) -> String {
+    format!("```gandr\n{s}\n```")
+}
+
+fn assinatura_nativa(nome: &str, assinatura: &str) -> String {
+    if let Some(t) = assinatura.strip_prefix(':') {
+        format!("const {nome}: {}", t.trim())
+    } else {
+        format!("função {nome}{assinatura}")
+    }
+}
+
+/// Texto em Markdown que descreve o alvo de um nome.
+fn descrever(est: &Estado, alvo: &Alvo) -> Option<String> {
+    match alvo {
+        Alvo::Decl(p) => {
+            let d = est.indice.decls.get(p)?;
+            let m = &est.an.modulos[d.modulo];
+            let texto = &m.fonte.texto;
+            let ini = d.inteiro.inicio.saturating_sub(m.base) as usize;
+            let fim = (d.inteiro.fim.saturating_sub(m.base) as usize).min(texto.len());
+            let trecho = texto.get(ini..fim).unwrap_or("");
+            let tipo = tipo_util(&d.tipo);
+            let cab = match d.especie {
+                Especie::Variavel | Especie::Constante | Especie::Parametro => {
+                    let palavra = match d.especie {
+                        Especie::Variavel => "var",
+                        Especie::Constante => "const",
+                        _ => "parâmetro",
+                    };
+                    match &tipo {
+                        Some(t) => format!("{palavra} {}: {t}", d.nome),
+                        None => format!("{palavra} {}", d.nome),
+                    }
+                }
+                Especie::Funcao | Especie::Metodo | Especie::Construtor => {
+                    let mut c = cabecalho(trecho);
+                    let sem_retorno = !c.contains("):") && !c.contains(") :");
+                    if let (true, Some(Tipo::Funcao(_, r))) = (sem_retorno, &d.tipo) {
+                        if !matches!(**r, Tipo::Vazio | Tipo::Erro | Tipo::Var(_)) {
+                            c.push_str(&format!(": {r}"));
+                        }
+                    }
+                    match &d.classe {
+                        Some(k) => format!("// {} de {k}\n{c}", d.especie.nome()),
+                        None => c,
+                    }
+                }
+                Especie::Classe(_) => cabecalho(trecho),
+                Especie::Campo => {
+                    let dono = d.classe.as_deref().unwrap_or("?");
+                    let est = if d.estatico { "estático " } else { "" };
+                    match &tipo {
+                        Some(t) => format!("// campo {est}de {dono}\n{}: {t}", d.nome),
+                        None => format!("// campo {est}de {dono}\n{}", d.nome),
+                    }
+                }
+                Especie::Variante => {
+                    format!("{}.{}", d.classe.as_deref().unwrap_or("?"), d.nome)
+                }
+                Especie::Modulo => format!("módulo {}", d.nome),
+            };
+            let mut s = bloco_codigo(&cab);
+            if let Some(doc) = comentario_doc(texto, ini) {
+                s.push_str("\n\n");
+                s.push_str(&doc);
+            }
+            if d.modulo != est.an.principal() {
+                s.push_str(&format!("\n\n*declarado em {}*", m.fonte.nome));
+            }
+            Some(s)
+        }
+        Alvo::Nativa(i) => {
+            let n = NATIVAS.get(*i)?;
+            Some(format!(
+                "{}\n\n{}\n\n*biblioteca padrão*",
+                bloco_codigo(&assinatura_nativa(n.nome, n.assinatura)),
+                n.descricao
+            ))
+        }
+        Alvo::MetodoNativo(i) => {
+            let m = METODOS.get(*i)?;
+            Some(format!(
+                "{}\n\n{}",
+                bloco_codigo(&format!(
+                    "// método de {}\n{}{}",
+                    m.receptor.nome(),
+                    m.nome,
+                    m.assinatura
+                )),
+                m.descricao
+            ))
+        }
+        Alvo::Modulo(m) => {
+            let n = NATIVAS
+                .iter()
+                .filter(|x| x.nome.starts_with(&format!("{m}.")))
+                .count();
+            let espécie = if MODULOS_PADRAO.contains(m) {
+                "módulo da biblioteca padrão"
+            } else {
+                "espaço de nomes embutido"
+            };
+            Some(format!(
+                "{}\n\n{espécie} com {n} funções e constantes",
+                bloco_codigo(&format!("módulo {m}"))
+            ))
+        }
+        Alvo::SoTipo(t) => Some(bloco_codigo(&format!("isto: {t}"))),
+    }
+}
+
+// ----- diagnósticos ----------------------------------------------------------------------
+
+fn severidade(s: Severidade) -> i64 {
+    match s {
+        Severidade::Erro => 1,
+        Severidade::Aviso => 2,
+        // as dicas são para ler, então aparecem como informação (e não como "hint",
+        // que o VS Code quase esconde)
+        Severidade::Dica => 3,
+    }
+}
+
+fn mensagem_completa(d: &Diagnostico) -> String {
+    let mut m = d.mensagem.clone();
+    if let Some(r) = d.rotulos.iter().find(|r| r.principal) {
+        if !r.mensagem.is_empty() && r.mensagem != "aqui" {
+            m.push_str(&format!(" ({})", r.mensagem));
+        }
+    }
+    if let Some(e) = &d.explicacao {
+        m.push('\n');
+        m.push_str(e);
+    }
+    if let Some(s) = &d.sugestao {
+        m.push_str("\nsugestão: ");
+        m.push_str(s);
+    }
+    for n in &d.notas {
+        m.push_str("\nnota: ");
+        m.push_str(n);
+    }
+    if !d.codigo.is_empty() {
+        m.push_str(&format!("\nsaiba mais: gandr explicar {}", d.codigo));
+    }
+    m
+}
+
+fn link(opcoes: &Opcoes, codigo: &str) -> String {
+    opcoes
+        .link
+        .replace("{codigo}", &codigo.to_lowercase())
+        .replace("{CODIGO}", codigo)
+}
+
+fn diag_base(d: &Diagnostico, intervalo: Json, opcoes: &Opcoes) -> Json {
+    let mut j = Json::objeto()
+        .com("range", intervalo)
+        .com("severity", severidade(d.severidade))
+        .com("source", "gandr");
+    if !d.codigo.is_empty() {
+        j = j.com("code", d.codigo).com(
+            "codeDescription",
+            Json::objeto().com("href", link(opcoes, d.codigo)),
+        );
+    }
+    // variável nunca usada: o editor mostra o nome apagado
+    if d.codigo == "W0101" {
+        j = j.com("tags", Json::Lista(vec![Json::from(1)]));
+    }
+    j
+}
+
+/// Diagnósticos de um documento Gandr, com posições em UTF-16.
+pub fn diagnosticos(doc: &Documento, est: &Estado, opcoes: &Opcoes) -> Vec<Json> {
+    let principal = est.an.principal();
+    let mut v = Vec::new();
+    for d in &est.an.diagnosticos {
+        if !opcoes.dicas && d.severidade == Severidade::Dica {
+            continue;
+        }
+        let span = d.span_principal().unwrap_or_default();
+        let modulo = est.an.indice_do_modulo(span.inicio).unwrap_or(principal);
+        let mut relacionados = Vec::new();
+        for r in d.rotulos.iter().filter(|r| !r.principal) {
+            if let Some(l) = localizacao(est, doc, r.span) {
+                let msg = if r.mensagem.is_empty() {
+                    "veja também".to_string()
+                } else {
+                    r.mensagem.clone()
+                };
+                relacionados.push(Json::objeto().com("location", l).com("message", msg));
+            }
+        }
+        let (intervalo, mensagem) = if modulo == principal {
+            (
+                doc.linhas
+                    .json_intervalo(&doc.texto, span.inicio as usize, span.fim as usize),
+                mensagem_completa(d),
+            )
+        } else {
+            // erro dentro de um módulo importado: aparece no `importar`
+            let m = &est.an.modulos[modulo];
+            let pos = m.fonte.posicao(span.inicio.saturating_sub(m.base));
+            if let Some(l) = localizacao(est, doc, span) {
+                relacionados.push(
+                    Json::objeto()
+                        .com("location", l)
+                        .com("message", "o erro está aqui"),
+                );
+            }
+            let alvo = importacao_de(est, modulo).unwrap_or_default();
+            (
+                doc.linhas
+                    .json_intervalo(&doc.texto, alvo.inicio as usize, alvo.fim as usize),
+                format!(
+                    "em {}, linha {}: {}",
+                    m.fonte.nome,
+                    pos.linha,
+                    mensagem_completa(d)
+                ),
+            )
+        };
+        let mut j = diag_base(d, intervalo, opcoes).com("message", mensagem);
+        if !relacionados.is_empty() {
+            j = j.com("relatedInformation", Json::Lista(relacionados));
+        }
+        v.push(j);
+    }
+    v
+}
+
+/// O `importar` do arquivo principal que leva ao módulo (ou o primeiro `importar`).
+fn importacao_de(est: &Estado, modulo: usize) -> Option<Span> {
+    let p = &est.an.modulos[est.an.principal()];
+    let chave = &est.an.modulos[modulo].chave;
+    let mut primeiro = None;
+    for i in &p.arvore.instrucoes {
+        if let InstrK::Importar(imp) = &i.tipo {
+            primeiro.get_or_insert(imp.span_modulo);
+            if p.resolucao.get(&imp.modulo) == Some(chave) {
+                return Some(imp.span_modulo);
+            }
+        }
+    }
+    primeiro
+}
+
+/// Diagnósticos de um arquivo de dialeto: os da tradução e, se ela deu certo,
+/// os erros do código Gandr traduzido levados à linha original.
+pub fn diagnosticos_dialeto(doc: &Documento, dialeto: Dialeto, opcoes: &Opcoes) -> Vec<Json> {
+    let t = traduzir(dialeto, &doc.nome(), &doc.texto);
+    let mut v = Vec::new();
+    for d in &t.diagnosticos {
+        if !opcoes.dicas && d.severidade == Severidade::Dica {
+            continue;
+        }
+        let s = d.span_principal().unwrap_or_default();
+        let intervalo = doc
+            .linhas
+            .json_intervalo(&doc.texto, s.inicio as usize, s.fim as usize);
+        v.push(diag_base(d, intervalo, opcoes).com("message", mensagem_completa(d)));
+    }
+    if t.tem_erros() || t.codigo.is_empty() {
+        return v;
+    }
+    if let Err(erros) = crate::compilar(&t.codigo) {
+        let fonte = gandr_diagnosticos::Fonte::new("", t.codigo.as_str());
+        for d in erros.iter().filter(|d| d.eh_erro()) {
+            let s = d.span_principal().unwrap_or_default();
+            let linha_gandr = fonte.posicao(s.inicio).linha - 1;
+            let original = t.linha_original(linha_gandr).unwrap_or(1).max(1) as usize - 1;
+            let ini = doc.linhas.inicio_da_linha(original);
+            let fim = doc.linhas.fim_da_linha(&doc.texto, original);
+            let intervalo = doc.linhas.json_intervalo(&doc.texto, ini, fim);
+            v.push(diag_base(d, intervalo, opcoes).com(
+                "message",
+                format!(
+                    "no código Gandr traduzido: {}\n(use `gandr traduzir` para ver a tradução)",
+                    mensagem_completa(d)
+                ),
+            ));
+        }
+    }
+    v
+}
+
+// ----- hover, definição, referências, renomear -------------------------------------------
+
+pub fn hover(_s: &Servidor, doc: &Documento, p: &Json) -> Resposta {
+    let Some(est) = estado(doc) else {
+        return Ok(Json::Nulo);
+    };
+    let pos = posicao(doc, p) as u32;
+    let Some(o) = est.indice.no_ponto(pos) else {
+        return Ok(Json::Nulo);
+    };
+    let Some(texto) = descrever(est, &o.alvo) else {
+        return Ok(Json::Nulo);
+    };
+    Ok(Json::objeto()
+        .com(
+            "contents",
+            Json::objeto().com("kind", "markdown").com("value", texto),
+        )
+        .com(
+            "range",
+            doc.linhas
+                .json_intervalo(&doc.texto, o.span.inicio as usize, o.span.fim as usize),
+        ))
+}
+
+pub fn definicao(_s: &Servidor, doc: &Documento, p: &Json) -> Resposta {
+    let Some(est) = estado(doc) else {
+        return Ok(Json::Nulo);
+    };
+    let pos = posicao(doc, p) as u32;
+    let Some(o) = est.indice.no_ponto(pos) else {
+        return Ok(Json::Nulo);
+    };
+    let Alvo::Decl(d) = o.alvo else {
+        return Ok(Json::Nulo);
+    };
+    let Some(info) = est.indice.decls.get(&d) else {
+        return Ok(Json::Nulo);
+    };
+    Ok(localizacao(est, doc, info.span).unwrap_or(Json::Nulo))
+}
+
+pub fn referencias(_s: &Servidor, doc: &Documento, p: &Json) -> Resposta {
+    let Some(est) = estado(doc) else {
+        return Ok(Json::Nulo);
+    };
+    let pos = posicao(doc, p) as u32;
+    let Some(o) = est.indice.no_ponto(pos) else {
+        return Ok(Json::Lista(Vec::new()));
+    };
+    let com_decl = p
+        .obter("context")
+        .and_then(|c| c.obter("includeDeclaration"))
+        .and_then(Json::logico)
+        .unwrap_or(true);
+    let alvo = o.alvo.clone();
+    if matches!(alvo, Alvo::SoTipo(_)) {
+        return Ok(Json::Lista(Vec::new()));
+    }
+    let v: Vec<Json> = est
+        .indice
+        .do_alvo(&alvo)
+        .filter(|o| com_decl || !o.eh_decl)
+        .filter_map(|o| localizacao(est, doc, o.span))
+        .collect();
+    Ok(Json::Lista(v))
+}
+
+fn alvo_renomeavel<'a>(
+    est: &'a Estado,
+    doc: &Documento,
+    p: &Json,
+) -> Result<(&'a super::indice::Ocorrencia, u32), (i64, String)> {
+    let pos = posicao(doc, p) as u32;
+    let Some(o) = est.indice.no_ponto(pos) else {
+        return Err((
+            PARAMETROS_INVALIDOS,
+            "não há um nome para renomear aqui".into(),
+        ));
+    };
+    match o.alvo {
+        Alvo::Decl(d) => Ok((o, d)),
+        Alvo::Nativa(_) | Alvo::MetodoNativo(_) | Alvo::Modulo(_) => Err((
+            PARAMETROS_INVALIDOS,
+            "nomes da biblioteca padrão não podem ser renomeados".into(),
+        )),
+        Alvo::SoTipo(_) => Err((PARAMETROS_INVALIDOS, "`isto` não pode ser renomeado".into())),
+    }
+}
+
+pub fn preparar_renomear(_s: &Servidor, doc: &Documento, p: &Json) -> Resposta {
+    let Some(est) = estado(doc) else {
+        return Ok(Json::Nulo);
+    };
+    let (o, _) = alvo_renomeavel(est, doc, p)?;
+    let nome = doc
+        .texto
+        .get(o.span.inicio as usize..o.span.fim as usize)
+        .unwrap_or("");
+    Ok(Json::objeto()
+        .com(
+            "range",
+            doc.linhas
+                .json_intervalo(&doc.texto, o.span.inicio as usize, o.span.fim as usize),
+        )
+        .com("placeholder", nome))
+}
+
+/// Um nome válido do Gandr (letras, dígitos e `_`, sem começar com dígito,
+/// e que não seja palavra reservada).
+fn nome_valido(n: &str) -> bool {
+    let mut cs = n.chars();
+    match cs.next() {
+        Some(c) if c.is_alphabetic() || c == '_' => {}
+        _ => return false,
+    }
+    cs.all(eh_letra) && gandr_sintaxe::token::palavra_reservada(n).is_none()
+}
+
+pub fn renomear(_s: &Servidor, doc: &Documento, p: &Json) -> Resposta {
+    let Some(est) = estado(doc) else {
+        return Ok(Json::Nulo);
+    };
+    let novo = p.obter("newName").and_then(Json::texto).unwrap_or("");
+    if !nome_valido(novo) {
+        return Err((
+            PARAMETROS_INVALIDOS,
+            format!("`{novo}` não é um nome válido no Gandr"),
+        ));
+    }
+    let (o, _) = alvo_renomeavel(est, doc, p)?;
+    let alvo = o.alvo.clone();
+    let mut mudancas = Json::objeto();
+    let mut por_uri: Vec<(String, Vec<Json>)> = Vec::new();
+    for oc in est.indice.do_alvo(&alvo) {
+        let Some(l) = localizacao(est, doc, oc.span) else {
+            continue;
+        };
+        let uri = l
+            .obter("uri")
+            .and_then(Json::texto)
+            .unwrap_or("")
+            .to_string();
+        let edicao = Json::objeto()
+            .com("range", l.obter("range").cloned().unwrap_or(Json::Nulo))
+            .com("newText", novo);
+        match por_uri.iter_mut().find(|(u, _)| *u == uri) {
+            Some((_, v)) => v.push(edicao),
+            None => por_uri.push((uri, vec![edicao])),
+        }
+    }
+    for (u, v) in por_uri {
+        mudancas.inserir(&u, Json::Lista(v));
+    }
+    Ok(Json::objeto().com("changes", mudancas))
+}
+
+// ----- autocompletar ---------------------------------------------------------------------
+
+const PALAVRAS: &[&str] = &[
+    "var",
+    "const",
+    "função",
+    "retorna",
+    "se",
+    "senão",
+    "enquanto",
+    "fazer",
+    "repita",
+    "até",
+    "para",
+    "cada",
+    "de",
+    "em",
+    "passo",
+    "escolha",
+    "caso",
+    "padrão",
+    "sustar",
+    "continua",
+    "verdadeiro",
+    "falso",
+    "nulo",
+    "e",
+    "ou",
+    "não",
+    "contém",
+    "asserção",
+    "classe",
+    "interface",
+    "enumeração",
+    "registro",
+    "mescla",
+    "extensão",
+    "novo",
+    "isto",
+    "super",
+    "herda",
+    "implementa",
+    "construtor",
+    "público",
+    "privado",
+    "protegido",
+    "estático",
+    "abstrata",
+    "abstrato",
+    "final",
+    "operador",
+    "obter",
+    "definir",
+    "tente",
+    "pegue",
+    "finalmente",
+    "falhar",
+    "tendo",
+    "como",
+    "importar",
+    "exportar",
+    "tudo",
+    "é",
+    "tipo",
+];
+
+const TIPOS_BASICOS: &[&str] = &[
+    "inteiro",
+    "real",
+    "lógico",
+    "caractere",
+    "texto",
+    "vazio",
+    "dicionário",
+    "conjunto",
+    "qualquer",
+];
+
+fn item(rotulo: &str, tipo: i64, detalhe: Option<String>, doc: Option<String>) -> Json {
+    let mut j = Json::objeto().com("label", rotulo).com("kind", tipo);
+    if let Some(d) = detalhe {
+        j = j.com("detail", d);
+    }
+    if let Some(d) = doc {
+        j = j.com(
+            "documentation",
+            Json::objeto().com("kind", "markdown").com("value", d),
+        );
+    }
+    j
+}
+
+fn tipo_item(e: Especie) -> i64 {
+    match e {
+        Especie::Variavel | Especie::Parametro => 6,
+        Especie::Constante => 21,
+        Especie::Funcao => 3,
+        Especie::Classe(TipoClasse::Interface) => 8,
+        Especie::Classe(TipoClasse::Enumeracao) => 13,
+        Especie::Classe(TipoClasse::Registro) => 22,
+        Especie::Classe(_) => 7,
+        Especie::Campo => 5,
+        Especie::Metodo => 2,
+        Especie::Construtor => 4,
+        Especie::Variante => 20,
+        Especie::Modulo => 9,
+    }
+}
+
+/// Itens para `objeto.` conforme o tipo do objeto.
+fn membros_do_tipo(est: &Estado, t: &Tipo) -> Vec<Json> {
+    let ctx = &est.an.ctx;
+    let mut v = Vec::new();
+    let mut vistos = HashSet::new();
+    match t {
+        Tipo::Objeto(rc) => {
+            if let Some(info) = ctx.classes.get(rc.id as usize) {
+                for c in &info.campos {
+                    if vistos.insert(c.nome.clone()) {
+                        v.push(item(
+                            &c.nome,
+                            5,
+                            Some(ctx.resolver(&c.tipo).to_string()),
+                            None,
+                        ));
+                    }
+                }
+                for m in info.metodos.iter().chain(&info.obter) {
+                    if vistos.insert(m.nome.clone()) {
+                        v.push(item(
+                            &m.nome,
+                            2,
+                            Some(ctx.resolver(&m.sig.tipo()).to_string()),
+                            None,
+                        ));
+                    }
+                }
+            }
+        }
+        Tipo::Classe(rc) => {
+            if let Some(info) = ctx.classes.get(rc.id as usize) {
+                for c in &info.estaticos {
+                    if vistos.insert(c.nome.clone()) {
+                        v.push(item(
+                            &c.nome,
+                            5,
+                            Some(ctx.resolver(&c.tipo).to_string()),
+                            None,
+                        ));
+                    }
+                }
+                for m in &info.metodos_estaticos {
+                    if vistos.insert(m.nome.clone()) {
+                        v.push(item(
+                            &m.nome,
+                            2,
+                            Some(ctx.resolver(&m.sig.tipo()).to_string()),
+                            None,
+                        ));
+                    }
+                }
+                for va in &info.variantes {
+                    v.push(item(&va.nome, 20, None, None));
+                }
+            }
+        }
+        Tipo::Opcional(t) => return membros_do_tipo(est, t),
+        _ => {}
+    }
+    if let Some(r) = receptor_de(t) {
+        for m in metodos_de(r) {
+            if vistos.insert(m.nome.to_string()) {
+                v.push(item(
+                    m.nome,
+                    2,
+                    Some(format!("{}{}", m.nome, m.assinatura)),
+                    Some(m.descricao.to_string()),
+                ));
+            }
+        }
+    }
+    v
+}
+
+/// Funções e constantes de um módulo ou espaço da biblioteca padrão.
+fn nativas_do_espaco(m: &str) -> Vec<Json> {
+    let prefixo = format!("{m}.");
+    NATIVAS
+        .iter()
+        .filter_map(|n| {
+            let resto = n.nome.strip_prefix(&prefixo)?;
+            let (tipo, det) = if n.assinatura.starts_with(':') {
+                (21, format!("{resto}{}", n.assinatura))
+            } else {
+                (3, format!("{resto}{}", n.assinatura))
+            };
+            Some(item(resto, tipo, Some(det), Some(n.descricao.to_string())))
+        })
+        .collect()
+}
+
+/// Nomes exportados por um módulo do usuário.
+fn exportados(est: &Estado, chave: &str) -> Vec<Json> {
+    let ctx = &est.an.ctx;
+    ctx.modulos
+        .get(chave)
+        .map(|v| {
+            v.iter()
+                .map(|(n, g)| {
+                    let t = ctx.globais.get(*g as usize).map(|i| ctx.resolver(&i.tipo));
+                    let k = match &t {
+                        Some(Tipo::Funcao(..)) => 3,
+                        Some(Tipo::Classe(_)) => 7,
+                        _ => 6,
+                    };
+                    item(n, k, t.map(|t| t.to_string()), None)
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Início da palavra que termina em `pos`.
+fn inicio_da_palavra(texto: &str, pos: usize) -> usize {
+    let mut i = pos.min(texto.len());
+    while i > 0 && !texto.is_char_boundary(i) {
+        i -= 1;
+    }
+    let antes = &texto[..i];
+    for (j, c) in antes.char_indices().rev() {
+        if !eh_letra(c) {
+            return j + c.len_utf8();
+        }
+    }
+    0
+}
+
+fn resposta_lista(itens: Vec<Json>) -> Json {
+    Json::objeto()
+        .com("isIncomplete", false)
+        .com("items", Json::Lista(itens))
+}
+
+/// Arquivos `.gandr` da pasta do documento (para `importar ... de`).
+fn arquivos_vizinhos(doc: &Documento) -> Vec<String> {
+    let caminho = doc.caminho();
+    let Some(pasta) = caminho.parent() else {
+        return Vec::new();
+    };
+    let mut v = Vec::new();
+    let mut ver = |dir: &Path, prefixo: &str| {
+        if let Ok(ls) = std::fs::read_dir(dir) {
+            for e in ls.flatten() {
+                let p = e.path();
+                if p.extension().is_some_and(|x| x == "gandr") && p != caminho {
+                    if let Some(s) = p.file_stem() {
+                        v.push(format!("{prefixo}{}", s.to_string_lossy()));
+                    }
+                }
+            }
+        }
+    };
+    ver(pasta, "");
+    if let Ok(ls) = std::fs::read_dir(pasta) {
+        for e in ls.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                let nome = e.file_name().to_string_lossy().to_string();
+                if !nome.starts_with('.') && nome != "target" && nome != "node_modules" {
+                    ver(&p, &format!("{nome}/"));
+                }
+            }
+        }
+    }
+    v.sort();
+    v
+}
+
+pub fn completar(s: &Servidor, doc: &Documento, p: &Json, _opcoes: &Opcoes) -> Json {
+    if doc.idioma != super::Idioma::Gandr {
+        return Json::Nulo;
+    }
+    let pos = posicao(doc, p);
+    let texto = &doc.texto;
+    let palavra = inicio_da_palavra(texto, pos);
+    let ini_linha = texto[..palavra].rfind('\n').map(|i| i + 1).unwrap_or(0);
+    let linha = &texto[ini_linha..pos];
+    let antes_palavra = &texto[ini_linha..palavra];
+
+    // importar ... de |
+    let t = linha.trim_start();
+    if t.starts_with("importar") {
+        let semi = antes_palavra.trim_end();
+        let aspas = antes_palavra.ends_with('"');
+        let apos_de = semi
+            .strip_suffix('"')
+            .unwrap_or(semi)
+            .trim_end()
+            .ends_with(" de");
+        let so_importar = semi.trim_start() == "importar";
+        if apos_de || so_importar {
+            let mut v = Vec::new();
+            if !aspas {
+                for m in MODULOS_PADRAO {
+                    v.push(item(m, 9, Some("biblioteca padrão".into()), None));
+                }
+            }
+            if apos_de {
+                for a in arquivos_vizinhos(doc) {
+                    let mut it = item(&a, 17, Some(format!("{a}.gandr")), None);
+                    if !aspas {
+                        it = it.com("insertText", format!("\"{a}\""));
+                    }
+                    v.push(it);
+                }
+            } else {
+                v.push(item(
+                    "tudo",
+                    14,
+                    Some("importar tudo como nome de módulo".into()),
+                    None,
+                ));
+            }
+            return resposta_lista(v);
+        }
+        // importar { | } de módulo
+        if let (Some(a), None) = (linha.find('{'), linha.find('}')) {
+            let resto_linha = &texto[pos..];
+            let fim = resto_linha.find('\n').unwrap_or(resto_linha.len());
+            let depois = &resto_linha[..fim];
+            if a < linha.len() {
+                if let Some(i) = depois.find(" de ") {
+                    let m = depois[i + 4..].trim().trim_matches('"');
+                    if let Some(canon) = modulo_padrao(m) {
+                        return resposta_lista(nativas_do_espaco(canon));
+                    }
+                    if let Some(est) = estado(doc) {
+                        let alvo = format!("{}.gandr", m.trim_end_matches(".gandr"));
+                        if let Some(md) = est
+                            .an
+                            .modulos
+                            .iter()
+                            .find(|x| x.chave.replace('\\', "/").ends_with(&alvo))
+                        {
+                            return resposta_lista(exportados(est, &md.chave.clone()));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // objeto.|
+    if antes_palavra.ends_with('.') && !antes_palavra.ends_with("..") {
+        return resposta_lista(completar_membro(s, doc, palavra, pos));
+    }
+
+    // nomes
+    let mut v = Vec::new();
+    let mut vistos = HashSet::new();
+    let depois_de_novo = antes_palavra.trim_end().ends_with("novo");
+    let depois_de_dois_pontos = antes_palavra.trim_end().ends_with(':');
+    if let Some(est) = estado(doc) {
+        let principal = est.an.principal();
+        for d in est.indice.visiveis(principal, palavra as u32) {
+            if d.span.inicio as usize >= palavra && d.span.inicio as usize <= pos {
+                continue; // a própria palavra sendo digitada
+            }
+            if depois_de_novo && !matches!(d.especie, Especie::Classe(_)) {
+                continue;
+            }
+            if vistos.insert(d.nome.clone()) {
+                v.push(item(
+                    &d.nome,
+                    tipo_item(d.especie),
+                    tipo_util(&d.tipo),
+                    None,
+                ));
+            }
+        }
+        for c in &est.an.ctx.classes {
+            if !c.eh_erro && c.embutida && vistos.insert(c.nome.clone()) {
+                v.push(item(&c.nome, 7, Some("classe embutida".into()), None));
+            }
+        }
+    }
+    if depois_de_novo {
+        return resposta_lista(v);
+    }
+    if depois_de_dois_pontos {
+        for t in TIPOS_BASICOS {
+            if vistos.insert(t.to_string()) {
+                v.push(item(t, 25, Some("tipo".into()), None));
+            }
+        }
+    }
+    for n in NATIVAS.iter().filter(|n| !n.nome.contains('.')) {
+        if vistos.insert(n.nome.to_string()) {
+            let (k, det) = if n.assinatura.starts_with(':') {
+                (21, format!("{}{}", n.nome, n.assinatura))
+            } else {
+                (3, format!("{}{}", n.nome, n.assinatura))
+            };
+            v.push(item(n.nome, k, Some(det), Some(n.descricao.to_string())));
+        }
+    }
+    for e in gandr_semantica::nativas::ESPACOS {
+        if vistos.insert(e.to_string()) {
+            v.push(item(e, 9, Some("espaço de nomes".into()), None));
+        }
+    }
+    for pl in PALAVRAS {
+        if vistos.insert(pl.to_string()) {
+            v.push(item(pl, 14, None, None));
+        }
+    }
+    resposta_lista(v)
+}
+
+fn completar_membro(s: &Servidor, doc: &Documento, palavra: usize, pos: usize) -> Vec<Json> {
+    let texto = &doc.texto;
+    let ponto = palavra - 1;
+    // nome simples antes do ponto
+    let ini_nome = inicio_da_palavra(texto, ponto);
+    let nome = &texto[ini_nome..ponto];
+    let encadeado = texto[..ini_nome].ends_with('.');
+    if !encadeado {
+        if let Some(m) = modulo_padrao(nome) {
+            let eh_variavel = estado(doc).is_some_and(|e| {
+                e.indice
+                    .visiveis(e.an.principal(), palavra as u32)
+                    .iter()
+                    .any(|d| d.nome == nome)
+            });
+            if !eh_variavel {
+                return nativas_do_espaco(m);
+            }
+        }
+    }
+    // análise com um nome de mentira no lugar da palavra: dá o tipo exato do objeto
+    let mut t2 = String::with_capacity(texto.len() + 20);
+    t2.push_str(&texto[..palavra]);
+    t2.push_str("__completar");
+    t2.push_str(&texto[pos..]);
+    let est2 = s.analisar_texto(doc, &t2);
+    if let Some(t) = est2.indice.receptores.get(&(palavra as u32)) {
+        if !matches!(t, Tipo::Erro) {
+            let v = membros_do_tipo(&est2, t);
+            if !v.is_empty() {
+                return v;
+            }
+        }
+    }
+    // módulo do usuário importado inteiro
+    for est in [Some(&est2), estado(doc)].into_iter().flatten() {
+        let principal = est.an.principal();
+        if let Some(d) = est
+            .indice
+            .visiveis(principal, palavra as u32)
+            .into_iter()
+            .find(|d| d.nome == nome)
+        {
+            if d.especie == Especie::Modulo {
+                if let Some(chave) = est.indice.apelidos.get(&d.span.inicio) {
+                    return exportados(est, chave);
+                }
+            }
+            if let Some(t) = &d.tipo {
+                let v = membros_do_tipo(est, t);
+                if !v.is_empty() {
+                    return v;
+                }
+            }
+        }
+    }
+    Vec::new()
+}
+
+// ----- ajuda de assinatura ---------------------------------------------------------------
+
+/// Chamada aberta na posição: (posição do `(`, número de vírgulas antes do cursor).
+fn chamada_aberta(texto: &str, pos: usize) -> Option<(usize, usize)> {
+    let b = texto.as_bytes();
+    let pos = pos.min(b.len());
+    let mut pilha: Vec<(u8, usize, usize)> = Vec::new();
+    let mut i = 0;
+    while i < pos {
+        let c = b[i];
+        match c {
+            b'/' if b.get(i + 1) == Some(&b'/') => {
+                while i < pos && b[i] != b'\n' {
+                    i += 1;
+                }
+                continue;
+            }
+            b'/' if b.get(i + 1) == Some(&b'*') => {
+                let mut nivel = 0;
+                while i < pos {
+                    if b[i] == b'/' && b.get(i + 1) == Some(&b'*') {
+                        nivel += 1;
+                        i += 2;
+                        continue;
+                    }
+                    if b[i] == b'*' && b.get(i + 1) == Some(&b'/') {
+                        nivel -= 1;
+                        i += 2;
+                        if nivel == 0 {
+                            break;
+                        }
+                        continue;
+                    }
+                    i += 1;
+                }
+                continue;
+            }
+            b'"' => {
+                i += 1;
+                while i < pos && b[i] != b'"' && b[i] != b'\n' {
+                    if b[i] == b'\\' {
+                        i += 1;
+                    }
+                    i += 1;
+                }
+            }
+            b'`' => {
+                i += 1;
+                while i < pos && b[i] != b'`' && b[i] != b'\n' {
+                    i += 1;
+                }
+            }
+            b'(' | b'[' | b'{' => pilha.push((c, i, 0)),
+            b')' | b']' | b'}' => {
+                pilha.pop();
+            }
+            b',' => {
+                if let Some(t) = pilha.last_mut() {
+                    t.2 += 1;
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    let (c, p, virgulas) = *pilha.last()?;
+    (c == b'(').then_some((p, virgulas))
+}
+
+/// Divide `(a: T, b: U = nulo): R` em parâmetros e retorno.
+fn partes_da_assinatura(a: &str) -> (Vec<String>, String) {
+    let a = a.trim();
+    let Some(corpo) = a.strip_prefix('(') else {
+        return (Vec::new(), String::new());
+    };
+    let mut nivel = 0i32;
+    let mut atual = String::new();
+    let mut params = Vec::new();
+    let mut resto = "";
+    for (i, c) in corpo.char_indices() {
+        match c {
+            '(' | '[' | '<' => nivel += 1,
+            ']' | '>' => nivel -= 1,
+            ')' if nivel == 0 => {
+                resto = &corpo[i + 1..];
+                break;
+            }
+            ')' => nivel -= 1,
+            ',' if nivel == 0 => {
+                params.push(atual.trim().to_string());
+                atual.clear();
+                continue;
+            }
+            _ => {}
+        }
+        atual.push(c);
+    }
+    if !atual.trim().is_empty() {
+        params.push(atual.trim().to_string());
+    }
+    let retorno = resto.trim().trim_start_matches(':').trim().to_string();
+    (params, retorno)
+}
+
+fn assinatura_json(
+    nome: &str,
+    assin: &str,
+    doc: Option<&str>,
+    ativo: usize,
+    variadico: bool,
+) -> Json {
+    let (params, retorno) = partes_da_assinatura(assin);
+    let rotulo = if retorno.is_empty() {
+        format!("{nome}({})", params.join(", "))
+    } else {
+        format!("{nome}({}): {retorno}", params.join(", "))
+    };
+    let ativo = if variadico && !params.is_empty() {
+        ativo.min(params.len() - 1)
+    } else {
+        ativo
+    };
+    let mut j = Json::objeto().com("label", rotulo).com(
+        "parameters",
+        Json::Lista(
+            params
+                .iter()
+                .map(|p| Json::objeto().com("label", p.as_str()))
+                .collect(),
+        ),
+    );
+    if let Some(d) = doc {
+        j = j.com(
+            "documentation",
+            Json::objeto().com("kind", "markdown").com("value", d),
+        );
+    }
+    Json::objeto()
+        .com("signatures", Json::Lista(vec![j]))
+        .com("activeSignature", 0)
+        .com("activeParameter", ativo)
+}
+
+pub fn assinatura(_s: &Servidor, doc: &Documento, p: &Json) -> Resposta {
+    let pos = posicao(doc, p);
+    let texto = &doc.texto;
+    let Some((paren, ativo)) = chamada_aberta(texto, pos) else {
+        return Ok(Json::Nulo);
+    };
+    let fim_nome = texto[..paren].trim_end().len();
+    let ini_nome = inicio_da_palavra(texto, fim_nome);
+    let nome = &texto[ini_nome..fim_nome];
+    if nome.is_empty() {
+        return Ok(Json::Nulo);
+    }
+    let antes = texto[..ini_nome].trim_end();
+    let est = estado(doc);
+    // o nome já analisado: a ocorrência diz exatamente o que é chamado
+    if let Some(est) = est {
+        if let Some(o) = est.indice.no_ponto(ini_nome as u32) {
+            if let Some(r) = assinatura_do_alvo(est, &o.alvo, nome, ativo) {
+                return Ok(r);
+            }
+        }
+    }
+    // novo Classe(
+    if antes.ends_with("novo") {
+        if let Some(est) = est {
+            if let Some(c) = classe_por_nome(&est.an.ctx, nome) {
+                let info = &est.an.ctx.classes[c as usize];
+                let assin = match &info.construtor {
+                    Some(m) => assinatura_de(&m.sig),
+                    None => "()".into(),
+                };
+                return Ok(assinatura_json(nome, &assin, None, ativo, false));
+            }
+        }
+        return Ok(Json::Nulo);
+    }
+    // objeto.metodo(
+    if texto[..ini_nome].ends_with('.') {
+        let fim_obj = ini_nome - 1;
+        let ini_obj = inicio_da_palavra(texto, fim_obj);
+        let obj = &texto[ini_obj..fim_obj];
+        if let Some(m) = modulo_padrao(obj) {
+            let alvo = sem_acentos(&format!("{m}.{nome}"));
+            if let Some(n) = NATIVAS.iter().find(|n| sem_acentos(n.nome) == alvo) {
+                return Ok(assinatura_json(
+                    nome,
+                    n.assinatura,
+                    Some(n.descricao),
+                    ativo,
+                    n.variadico.is_some(),
+                ));
+            }
+        }
+        let Some(est) = est else {
+            return Ok(Json::Nulo);
+        };
+        // tipo do objeto: pela análise (se a chamada já estava lá) ou pela variável
+        let mut tipo = est.indice.receptores.get(&(ini_nome as u32)).cloned();
+        if tipo.is_none() {
+            tipo = est
+                .indice
+                .visiveis(est.an.principal(), ini_nome as u32)
+                .into_iter()
+                .find(|d| d.nome == obj)
+                .and_then(|d| d.tipo.clone());
+            if obj == "isto" {
+                tipo = tipo_de_isto(est, ini_nome as u32);
+            }
+        }
+        let Some(t) = tipo else { return Ok(Json::Nulo) };
+        if let Some((span, _, tm, _, _)) = membro_do_tipo(&est.an.ctx, &t, nome) {
+            let doc_m = est.indice.decls.get(&span.inicio).and_then(|d| {
+                let m = &est.an.modulos[d.modulo];
+                comentario_doc(
+                    &m.fonte.texto,
+                    d.inteiro.inicio.saturating_sub(m.base) as usize,
+                )
+            });
+            if let Some(info) = metodo_info(&est.an.ctx, &t, nome) {
+                return Ok(assinatura_json(
+                    nome,
+                    &assinatura_de(&info),
+                    doc_m.as_deref(),
+                    ativo,
+                    false,
+                ));
+            }
+            let _ = tm;
+            return Ok(Json::Nulo);
+        }
+        if let Some(r) = receptor_de(&t) {
+            if let Some(i) = gandr_semantica::metodo_por_nome(r, nome) {
+                let m = &METODOS[i];
+                return Ok(assinatura_json(
+                    nome,
+                    m.assinatura,
+                    Some(m.descricao),
+                    ativo,
+                    m.variadico.is_some(),
+                ));
+            }
+        }
+        return Ok(Json::Nulo);
+    }
+    // função do usuário
+    if let Some(est) = est {
+        if let Some(d) = est
+            .indice
+            .visiveis(est.an.principal(), ini_nome as u32)
+            .into_iter()
+            .find(|d| d.nome == nome && d.especie == Especie::Funcao)
+        {
+            let m = &est.an.modulos[d.modulo];
+            let ini = d.inteiro.inicio.saturating_sub(m.base) as usize;
+            let fim = (d.inteiro.fim.saturating_sub(m.base) as usize).min(m.fonte.texto.len());
+            let cab = cabecalho(&m.fonte.texto[ini..fim]);
+            if let Some(a) = cab.find('(') {
+                let doc_f = comentario_doc(&m.fonte.texto, ini);
+                return Ok(assinatura_json(
+                    nome,
+                    &cab[a..],
+                    doc_f.as_deref(),
+                    ativo,
+                    false,
+                ));
+            }
+        }
+        if let Some(c) = classe_por_nome(&est.an.ctx, nome) {
+            let info = &est.an.ctx.classes[c as usize];
+            if let Some(m) = &info.construtor {
+                return Ok(assinatura_json(
+                    nome,
+                    &assinatura_de(&m.sig),
+                    None,
+                    ativo,
+                    false,
+                ));
+            }
+        }
+    }
+    // o mesmo nome noutro ponto do arquivo (num `importar`, por exemplo)
+    if let Some(est) = est {
+        let achado = est
+            .indice
+            .ocorrencias
+            .iter()
+            .filter(|o| (o.span.fim as usize) <= texto.len() && matches!(o.alvo, Alvo::Decl(_)))
+            .filter(|o| texto.get(o.span.inicio as usize..o.span.fim as usize) == Some(nome))
+            .min_by_key(|o| (o.span.inicio as i64 - ini_nome as i64).abs());
+        if let Some(o) = achado {
+            if let Some(r) = assinatura_do_alvo(est, &o.alvo, nome, ativo) {
+                return Ok(r);
+            }
+        }
+    }
+    if let Some(i) = gandr_semantica::nativa_por_nome(nome) {
+        let n = &NATIVAS[i];
+        if !n.assinatura.starts_with(':') {
+            return Ok(assinatura_json(
+                n.nome,
+                n.assinatura,
+                Some(n.descricao),
+                ativo,
+                n.variadico.is_some(),
+            ));
+        }
+    }
+    Ok(Json::Nulo)
+}
+
+fn assinatura_do_alvo(est: &Estado, alvo: &Alvo, nome: &str, ativo: usize) -> Option<Json> {
+    match alvo {
+        Alvo::Nativa(i) => {
+            let n = NATIVAS.get(*i)?;
+            if n.assinatura.starts_with(':') {
+                return None;
+            }
+            Some(assinatura_json(
+                nome,
+                n.assinatura,
+                Some(n.descricao),
+                ativo,
+                n.variadico.is_some(),
+            ))
+        }
+        Alvo::MetodoNativo(i) => {
+            let m = METODOS.get(*i)?;
+            Some(assinatura_json(
+                nome,
+                m.assinatura,
+                Some(m.descricao),
+                ativo,
+                m.variadico.is_some(),
+            ))
+        }
+        Alvo::Decl(p) => {
+            let d = est.indice.decls.get(p)?;
+            let m = &est.an.modulos[d.modulo];
+            let texto = &m.fonte.texto;
+            let ini = d.inteiro.inicio.saturating_sub(m.base) as usize;
+            let fim = (d.inteiro.fim.saturating_sub(m.base) as usize).min(texto.len());
+            let doc = comentario_doc(texto, ini);
+            match d.especie {
+                Especie::Funcao | Especie::Metodo | Especie::Construtor => {
+                    let cab = cabecalho(texto.get(ini..fim)?);
+                    let a = cab.find('(')?;
+                    Some(assinatura_json(
+                        nome,
+                        &cab[a..],
+                        doc.as_deref(),
+                        ativo,
+                        false,
+                    ))
+                }
+                Especie::Classe(_) => {
+                    let c = classe_por_nome(&est.an.ctx, &d.nome)?;
+                    let info = &est.an.ctx.classes[c as usize];
+                    let assin = match &info.construtor {
+                        Some(m) => assinatura_de(&m.sig),
+                        None => "()".into(),
+                    };
+                    Some(assinatura_json(nome, &assin, doc.as_deref(), ativo, false))
+                }
+                _ => match &d.tipo {
+                    // variável que guarda uma função
+                    Some(Tipo::Funcao(ps, r)) => {
+                        let ps: Vec<String> = ps.iter().map(|t| t.to_string()).collect();
+                        let a = format!("({}): {r}", ps.join(", "));
+                        Some(assinatura_json(nome, &a, None, ativo, false))
+                    }
+                    _ => None,
+                },
+            }
+        }
+        _ => None,
+    }
+}
+
+fn tipo_de_isto(est: &Estado, pos: u32) -> Option<Tipo> {
+    // a classe cujo corpo contém a posição
+    est.indice
+        .decls
+        .values()
+        .filter(|d| {
+            matches!(d.especie, Especie::Classe(_))
+                && d.inteiro.inicio <= pos
+                && pos <= d.inteiro.fim
+        })
+        .max_by_key(|d| d.inteiro.inicio)
+        .and_then(|d| classe_por_nome(&est.an.ctx, &d.nome))
+        .map(|c| est.an.ctx.tipo_objeto(c))
+}
+
+fn metodo_info(
+    ctx: &gandr_semantica::Contexto,
+    t: &Tipo,
+    nome: &str,
+) -> Option<gandr_semantica::Assinatura> {
+    let (lista, estatico) = match t {
+        Tipo::Objeto(rc) => (ctx.classes.get(rc.id as usize)?, false),
+        Tipo::Classe(rc) => (ctx.classes.get(rc.id as usize)?, true),
+        _ => return None,
+    };
+    let ms = if estatico {
+        &lista.metodos_estaticos
+    } else {
+        &lista.metodos
+    };
+    ms.iter()
+        .find(|m| m.nome == nome || sem_acentos(&m.nome) == sem_acentos(nome))
+        .map(|m| (*m.sig).clone())
+}
+
+fn assinatura_de(a: &gandr_semantica::Assinatura) -> String {
+    let ps: Vec<String> = a
+        .params
+        .iter()
+        .map(|p| {
+            if p.opcional {
+                format!("{}: {} = …", p.nome, p.tipo)
+            } else {
+                format!("{}: {}", p.nome, p.tipo)
+            }
+        })
+        .collect();
+    if matches!(a.retorno, Tipo::Vazio) {
+        format!("({})", ps.join(", "))
+    } else {
+        format!("({}): {}", ps.join(", "), a.retorno)
+    }
+}
+
+// ----- símbolos do documento -------------------------------------------------------------
+
+fn simbolo(
+    doc: &Documento,
+    nome: &str,
+    detalhe: Option<String>,
+    tipo: i64,
+    todo: Span,
+    sel: Span,
+    filhos: Vec<Json>,
+) -> Json {
+    let todo = todo.juntar(sel);
+    let mut j = Json::objeto()
+        .com("name", nome)
+        .com("kind", tipo)
+        .com(
+            "range",
+            doc.linhas
+                .json_intervalo(&doc.texto, todo.inicio as usize, todo.fim as usize),
+        )
+        .com(
+            "selectionRange",
+            doc.linhas
+                .json_intervalo(&doc.texto, sel.inicio as usize, sel.fim as usize),
+        );
+    if let Some(d) = detalhe {
+        j = j.com("detail", d);
+    }
+    if !filhos.is_empty() {
+        j = j.com("children", Json::Lista(filhos));
+    }
+    j
+}
+
+pub fn simbolos(_s: &Servidor, doc: &Documento, _p: &Json) -> Resposta {
+    let Some(est) = estado(doc) else {
+        return Ok(Json::Lista(Vec::new()));
+    };
+    let m = &est.an.modulos[est.an.principal()];
+    let tipo_de = |id: Id| est.indice_tipo(id);
+    let mut v = Vec::new();
+    for i in &m.arvore.instrucoes {
+        let mut i = i;
+        while let InstrK::Exportar(d) = &i.tipo {
+            i = d;
+        }
+        match &i.tipo {
+            InstrK::Funcao(f) => {
+                if let Some(n) = &f.nome {
+                    let det = doc
+                        .texto
+                        .get(f.span.inicio as usize..f.span.fim as usize)
+                        .map(cabecalho);
+                    v.push(simbolo(doc, &n.nome, det, 12, i.span, n.span, Vec::new()));
+                }
+            }
+            InstrK::Var {
+                alvo, constante, ..
+            } => {
+                for d in alvo.nomes() {
+                    let k = if *constante { 14 } else { 13 };
+                    v.push(simbolo(
+                        doc,
+                        &d.nome,
+                        tipo_de(d.id),
+                        k,
+                        i.span,
+                        d.span,
+                        Vec::new(),
+                    ));
+                }
+            }
+            InstrK::Classe(c) => {
+                let mut filhos = Vec::new();
+                for va in &c.variantes {
+                    filhos.push(simbolo(
+                        doc,
+                        &va.nome.nome,
+                        None,
+                        22,
+                        va.nome.span,
+                        va.nome.span,
+                        Vec::new(),
+                    ));
+                }
+                for mb in &c.membros {
+                    match &mb.k {
+                        MembroK::Campo { decl, .. } => {
+                            filhos.push(simbolo(
+                                doc,
+                                &decl.nome,
+                                tipo_de(decl.id),
+                                8,
+                                mb.span,
+                                decl.span,
+                                Vec::new(),
+                            ));
+                        }
+                        MembroK::Metodo { tipo, funcao, .. } => {
+                            if let Some(n) = &funcao.nome {
+                                let k = if *tipo == TipoMetodo::Construtor {
+                                    9
+                                } else {
+                                    6
+                                };
+                                let det = doc
+                                    .texto
+                                    .get(funcao.span.inicio as usize..funcao.span.fim as usize)
+                                    .map(cabecalho);
+                                filhos.push(simbolo(
+                                    doc,
+                                    &n.nome,
+                                    det,
+                                    k,
+                                    mb.span,
+                                    n.span,
+                                    Vec::new(),
+                                ));
+                            }
+                        }
+                    }
+                }
+                let k = match c.tipo {
+                    TipoClasse::Interface => 11,
+                    TipoClasse::Enumeracao => 10,
+                    TipoClasse::Registro => 23,
+                    _ => 5,
+                };
+                v.push(simbolo(
+                    doc,
+                    &c.nome.nome,
+                    Some(c.tipo.nome().to_string()),
+                    k,
+                    i.span,
+                    c.nome.span,
+                    filhos,
+                ));
+            }
+            _ => {}
+        }
+    }
+    Ok(Json::Lista(v))
+}
+
+impl Estado {
+    fn indice_tipo(&self, id: Id) -> Option<String> {
+        let a = self.an.analises.get(self.an.principal())?.as_ref()?;
+        tipo_util(&a.tipos_decl.get(&id).map(|t| self.an.ctx.resolver(t)))
+    }
+}
+
+// ----- formatação e dobras ---------------------------------------------------------------
+
+pub fn formatar(_s: &Servidor, doc: &Documento, p: &Json) -> Resposta {
+    if doc.idioma != super::Idioma::Gandr {
+        return Ok(Json::Nulo);
+    }
+    let tab = p
+        .obter("options")
+        .and_then(|o| o.obter("tabSize"))
+        .and_then(Json::inteiro)
+        .filter(|n| (1..=16).contains(n))
+        .unwrap_or(4) as usize;
+    let opcoes = gandr_formatador::Opcoes {
+        indentacao: tab,
+        ..Default::default()
+    };
+    match gandr_formatador::formatar_com(&doc.texto, &opcoes) {
+        Ok(novo) if novo != doc.texto => Ok(Json::Lista(vec![Json::objeto()
+            .com(
+                "range",
+                doc.linhas.json_intervalo(&doc.texto, 0, doc.texto.len()),
+            )
+            .com("newText", novo)])),
+        Ok(_) => Ok(Json::Lista(Vec::new())),
+        // com erro de sintaxe não há o que formatar (os erros já aparecem nos diagnósticos)
+        Err(_) => Ok(Json::Lista(Vec::new())),
+    }
+}
+
+fn dobra(ini: usize, fim: usize, tipo: Option<&str>) -> Json {
+    let mut j = Json::objeto().com("startLine", ini).com("endLine", fim);
+    if let Some(t) = tipo {
+        j = j.com("kind", t);
+    }
+    j
+}
+
+pub fn dobras(_s: &Servidor, doc: &Documento, _p: &Json) -> Resposta {
+    let texto = &doc.texto;
+    let l = &doc.linhas;
+    let mut v = Vec::new();
+    let (tokens, _) = gandr_sintaxe::tokenizar(texto, 0);
+    let mut pilha: Vec<usize> = Vec::new();
+    for t in &tokens {
+        match t.tk {
+            Tk::AbreChave | Tk::AbreColchete | Tk::AbreParen => pilha.push(t.span.inicio as usize),
+            Tk::FechaChave | Tk::FechaColchete | Tk::FechaParen => {
+                if let Some(a) = pilha.pop() {
+                    let la = l.linha_de(a);
+                    let lb = l.linha_de(t.span.inicio as usize);
+                    if lb > la + 1 || (lb == la + 1 && t.tk != Tk::FechaChave) {
+                        v.push(dobra(la, lb - 1, None));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    // comentários de várias linhas, linhas de `//` seguidas, regiões e importações
+    let linhas: Vec<&str> = texto.lines().collect();
+    let mut k = 0;
+    let mut regioes: Vec<usize> = Vec::new();
+    while k < linhas.len() {
+        let t = linhas[k].trim_start();
+        let sa = sem_acentos(t);
+        if sa.starts_with("// regiao") || sa.starts_with("//regiao") {
+            regioes.push(k);
+        } else if sa.starts_with("// fim regiao") || sa.starts_with("//fim regiao") {
+            if let Some(a) = regioes.pop() {
+                v.push(dobra(a, k, Some("region")));
+            }
+        }
+        if t.starts_with("/*") && !t.contains("*/") {
+            let ini = k;
+            while k + 1 < linhas.len() && !linhas[k].contains("*/") {
+                k += 1;
+            }
+            if k > ini {
+                v.push(dobra(ini, k, Some("comment")));
+            }
+        } else if t.starts_with("//") && !sa.contains("regiao") {
+            let ini = k;
+            while k + 1 < linhas.len() && {
+                let p = linhas[k + 1].trim_start();
+                p.starts_with("//") && !sem_acentos(p).contains("regiao")
+            } {
+                k += 1;
+            }
+            if k > ini {
+                v.push(dobra(ini, k, Some("comment")));
+            }
+        } else if t.starts_with("importar") {
+            let ini = k;
+            while k + 1 < linhas.len() && linhas[k + 1].trim_start().starts_with("importar") {
+                k += 1;
+            }
+            if k > ini {
+                v.push(dobra(ini, k, Some("imports")));
+            }
+        }
+        k += 1;
+    }
+    Ok(Json::Lista(v))
+}
+
+// ----- tokens semânticos -----------------------------------------------------------------
+
+pub const TIPOS_DE_TOKEN: &[&str] = &[
+    "namespace",
+    "class",
+    "enum",
+    "interface",
+    "struct",
+    "parameter",
+    "variable",
+    "property",
+    "enumMember",
+    "function",
+    "method",
+];
+
+pub const MODIFICADORES_DE_TOKEN: &[&str] = &["declaration", "readonly", "defaultLibrary"];
+
+pub fn tokens_semanticos(_s: &Servidor, doc: &Documento, _p: &Json) -> Resposta {
+    let Some(est) = estado(doc) else {
+        return Ok(Json::objeto().com("data", Json::Lista(Vec::new())));
+    };
+    let fim_principal = doc.texto.len() as u32;
+    let mut dados: Vec<Json> = Vec::new();
+    let (mut linha_ant, mut col_ant) = (0usize, 0usize);
+    let mut ultimo_fim = 0u32;
+    for o in &est.indice.ocorrencias {
+        if o.span.fim > fim_principal || o.span.inicio < ultimo_fim {
+            continue;
+        }
+        let (tipo, mut mods) = match &o.alvo {
+            Alvo::Decl(p) => match est.indice.decls.get(p).map(|d| d.especie) {
+                Some(Especie::Variavel) => (6, 0),
+                Some(Especie::Constante) => (6, 2),
+                Some(Especie::Parametro) => (5, 0),
+                Some(Especie::Funcao) => (9, 0),
+                Some(Especie::Classe(TipoClasse::Interface)) => (3, 0),
+                Some(Especie::Classe(TipoClasse::Enumeracao)) => (2, 0),
+                Some(Especie::Classe(TipoClasse::Registro)) => (4, 0),
+                Some(Especie::Classe(_)) => (1, 0),
+                Some(Especie::Campo) => (7, 0),
+                Some(Especie::Metodo) | Some(Especie::Construtor) => (10, 0),
+                Some(Especie::Variante) => (8, 0),
+                Some(Especie::Modulo) => (0, 0),
+                None => continue,
+            },
+            Alvo::Nativa(i) => {
+                if NATIVAS
+                    .get(*i)
+                    .is_some_and(|n| n.assinatura.starts_with(':'))
+                {
+                    (6, 2 | 4)
+                } else {
+                    (9, 4)
+                }
+            }
+            Alvo::MetodoNativo(_) => (10, 4),
+            Alvo::Modulo(_) => (0, 4),
+            Alvo::SoTipo(_) => continue,
+        };
+        if o.eh_decl {
+            mods |= 1;
+        }
+        let (ini, fim) = (o.span.inicio as usize, o.span.fim as usize);
+        let Some(trecho) = doc.texto.get(ini..fim) else {
+            continue;
+        };
+        if trecho.contains('\n') {
+            continue;
+        }
+        let (linha, col) = doc.linhas.posicao(&doc.texto, ini);
+        let tamanho: usize = trecho.chars().map(char::len_utf16).sum();
+        let dl = linha - linha_ant;
+        let dc = if dl == 0 { col - col_ant } else { col };
+        for n in [dl, dc, tamanho, tipo, mods] {
+            dados.push(Json::from(n));
+        }
+        linha_ant = linha;
+        col_ant = col;
+        ultimo_fim = o.span.fim;
+    }
+    Ok(Json::objeto().com("data", Json::Lista(dados)))
+}
