@@ -64,6 +64,19 @@ Uso:
                                      padrão e níveis próprios (recursos permitidos e
                                      proibidos, como proibir `ordenar`), exemplos e
                                      um exercício para o corretor
+  gandr pacote novo <nome>           cria um pacote (biblioteca) para publicar
+  gandr pacote adicionar <nome>[@versão]  põe uma dependência no pacote.toml e instala
+        --git <url> [--etiqueta e]   do GitHub (ou --commit, --ramo)
+        --caminho <pasta>            de uma pasta local
+        --dev                        só para os testes
+  gandr pacote remover <nome>        tira uma dependência
+  gandr pacote instalar              resolve as versões, baixa e grava a pacote.trava
+  gandr pacote atualizar [nomes]     versões mais novas dentro do que o pacote.toml permite
+  gandr pacote árvore                mostra as dependências
+  gandr pacote buscar <termo>        procura no registro (GANDR_REGISTRO troca o registro)
+  gandr pacote empacotar             gera o arquivo do pacote e a entrada do índice
+  gandr pacote publicar              publica no registro (num registro remoto, só prepara
+                                     o pedido de junção; nada é enviado)
   gandr exercicio novo <pasta>       cria um exercício de exemplo
   gandr exercicio empacotar <exercicio.toml>  gera o JSON do exercício (sem os
                                      testes ocultos) para o editor web
@@ -556,6 +569,7 @@ fn principal() -> ExitCode {
         Some("lsp") => comandos::lsp::cmd_lsp(&args[1..]),
         Some("dap") => comandos::dap::cmd_dap(&args[1..]),
         Some("novo") => comandos::novo::cmd_novo(&args[1..]),
+        Some("pacote") | Some("pacotes") => comandos::pacotes::cmd_pacote(&args[1..]),
         Some("depurar") => comandos::depurar::cmd_depurar(&args[1..]),
         Some("--versão") | Some("--versao") | Some("-V") => {
             println!("gandr {}", env!("CARGO_PKG_VERSION"));

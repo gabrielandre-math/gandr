@@ -1,0 +1,12 @@
+# Projeto de teste dos pacotes. As dependências de caminho ficam em _pacotes
+# (pastas com `_` não rodam sozinhas); `perdido` e `velho` vêm do registro e
+# servem para os erros de pacote não instalado e de versão incompatível.
+[pacote]
+nome = "conformidade-pacotes"
+versao = "0.1.0"
+
+[dependencias]
+cores = { caminho = "_pacotes/cores" }
+formas = { caminho = "_pacotes/formas" }
+perdido = "^1.0"
+velho = "^2.0"

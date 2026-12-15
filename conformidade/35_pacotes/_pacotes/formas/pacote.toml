@@ -1,0 +1,5 @@
+[pacote]
+nome = "formas"
+versao = "2.0.0"
+# os arquivos do pacote são verificados neste nível, não no de quem importa
+nivel = "poo"

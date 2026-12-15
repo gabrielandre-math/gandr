@@ -19,6 +19,7 @@ dependencies = [
  "gandr_diagramas",
  "gandr_dialetos",
  "gandr_formatador",
+ "gandr_pacotes",
  "gandr_padrao",
  "gandr_semantica",
  "gandr_sintaxe",
@@ -65,6 +66,10 @@ dependencies = [
  "gandr_diagnosticos",
  "gandr_sintaxe",
 ]
+
+[[package]]
+name = "gandr_pacotes"
+version = "0.2.0"
 
 [[package]]
 name = "gandr_padrao"

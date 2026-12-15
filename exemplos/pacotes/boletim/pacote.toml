@@ -1,0 +1,12 @@
+# Um pacote Gandr: `gandr pacote empacotar` confere e gera o .tar.gz,
+# `gandr pacote publicar` põe a versão no registro.
+[pacote]
+nome = "boletim"
+versao = "1.0.0"
+descricao = "Média, situação e conceito de um aluno"
+autores = ["Turma de Algoritmos"]
+licenca = "MIT"
+entrada = "principal.gandr"
+
+[testes]
+pastas = ["testes"]

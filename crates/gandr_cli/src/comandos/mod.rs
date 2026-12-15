@@ -4,6 +4,7 @@ pub mod dap;
 pub mod depurar;
 pub mod lsp;
 pub mod novo;
+pub mod pacotes;
 
 use std::io::{BufRead, IsTerminal, Write};
 use std::path::Path;

@@ -786,3 +786,51 @@ fn renomear_arquivo_atualiza_os_imports() {
         "tudo como util de \"lib/util\""
     );
 }
+
+#[test]
+fn definicao_dentro_de_um_pacote_e_erro_de_pacote_nao_declarado() {
+    let dir = pasta(
+        "pacote",
+        &[(
+            "pacote.toml",
+            "[pacote]\nnome = \"app\"\n\n[dependencias]\ncores = { caminho = \"cores\" }\n",
+        )],
+    );
+    std::fs::create_dir_all(dir.join("cores")).unwrap();
+    std::fs::write(
+        dir.join("cores/pacote.toml"),
+        "[pacote]\nnome = \"cores\"\nversao = \"1.0.0\"\n\n[dependencias]\nbase = { caminho = \"../base\" }\n",
+    )
+    .unwrap();
+    std::fs::create_dir_all(dir.join("base")).unwrap();
+    std::fs::write(dir.join("base/pacote.toml"), "[pacote]\nnome = \"base\"\n").unwrap();
+    std::fs::write(dir.join("base/principal.gandr"), "exportar const x = 1\n").unwrap();
+    std::fs::write(
+        dir.join("cores/principal.gandr"),
+        "// Cores.\n\nexportar função vermelho(): texto {\n    retorna \"vermelho\"\n}\n",
+    )
+    .unwrap();
+    let uri = uri_de(&dir.join("principal.gandr"));
+    let uri_cores = uri_de(&dir.join("cores/principal.gandr"));
+    let uri_ruim = uri_de(&dir.join("ruim.gandr"));
+    let mut c = conversa_na_pasta(&dir);
+    c.abrir(
+        &uri,
+        "importar { vermelho } de \"cores\"\nescreva(vermelho())\n",
+    );
+    // `base` é dependência de `cores`, não do projeto
+    c.abrir(&uri_ruim, "importar { x } de \"base\"\nescreva(x)\n");
+    let def = c.em("textDocument/definition", &uri, 1, 10);
+    let (_, r) = c.terminar();
+    assert!(
+        r.diagnosticos(&uri).is_empty(),
+        "{:?}",
+        r.diagnosticos(&uri)
+    );
+    let d = r.resultado(def);
+    assert_eq!(texto_de(d, &["uri"]), uri_cores);
+    assert_eq!(faixa(d.obter("range").unwrap()).0, 2);
+    let ruim = r.diagnosticos(&uri_ruim);
+    assert_eq!(texto_de(&ruim[0], &["code"]), "E2160", "{ruim:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

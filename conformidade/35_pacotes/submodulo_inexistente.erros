@@ -1,0 +1,10 @@
+erro[E2039]: módulo `cores/nada` não encontrado
+ --> submodulo_inexistente.gandr:1:19
+  |
+1 | importar { x } de "cores/nada"
+  |                   ^^^^^^^^^^^^ arquivo não encontrado
+  |
+  = explicação: procurei o arquivo cores/nada.gandr
+  = sugestão: o pacote `cores` não tem este arquivo; os submódulos ficam na pasta do ponto de entrada (cores.gandr)
+  = saiba mais: gandr explicar E2039
+

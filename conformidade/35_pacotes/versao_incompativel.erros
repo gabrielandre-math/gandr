@@ -1,0 +1,10 @@
+erro[E2162]: o pacote.toml pede `velho` ^2.0, mas o instalado é 1.4.0
+ --> versao_incompativel.gandr:1:24
+  |
+1 | importar { antigo } de "velho"
+  |                        ^^^^^^^ versão incompatível
+  |
+  = explicação: o pacote.toml mudou depois da última instalação, e a versão da pacote.trava não atende mais ao que ele pede
+  = sugestão: rode `gandr pacote instalar` para escolher uma versão compatível
+  = saiba mais: gandr explicar E2162
+
