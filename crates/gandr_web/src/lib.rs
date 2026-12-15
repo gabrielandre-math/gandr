@@ -219,12 +219,21 @@ pub(crate) fn contadores_json(c: &gandr_vm::Contadores) -> Json {
 /// Devolve `{"saida", "erro": null | {"codigo", "mensagem", "arquivo", "linha",
 /// "coluna"}, "compilou", "diagnosticos", "contadores"}`. O erro de execução
 /// também aparece em `diagnosticos`, com explicação, sugestão e pilha.
+///
+/// Aqui `mostrar()` de gráficos e imagens escreve a versão em texto (como no
+/// terminal), porque é o que os testes de exercício e a conformidade comparam.
 pub fn executar(codigo: &str, entrada: &str, limite: Option<u64>) -> Json {
-    executar_projeto(&ProjetoWeb::de_um(codigo), entrada, limite)
+    executar_projeto_com(&ProjetoWeb::de_um(codigo), entrada, limite, false)
 }
 
-/// Como [`executar`], rodando o arquivo principal de um projeto.
+/// Como [`executar`], rodando o arquivo principal de um projeto. Este é o
+/// botão Executar do editor: `mostrar()` emite a figura SVG na saída, entre as
+/// marcas de `gandr_vm::marca_figura`, e `web/figuras.js` a desenha.
 pub fn executar_projeto(p: &ProjetoWeb, entrada: &str, limite: Option<u64>) -> Json {
+    executar_projeto_com(p, entrada, limite, true)
+}
+
+fn executar_projeto_com(p: &ProjetoWeb, entrada: &str, limite: Option<u64>, figuras: bool) -> Json {
     let proj = match compilar_web(p) {
         Ok(proj) => proj,
         Err((mapa, ds)) => {
@@ -237,7 +246,8 @@ pub fn executar_projeto(p: &ProjetoWeb, entrada: &str, limite: Option<u64>) -> J
         }
     };
     let mapa = Mapa::de_modulos(&proj.modulos);
-    let captura = Captura::com_entrada(entrada);
+    let mut captura = Captura::com_entrada(entrada);
+    captura.figuras = figuras;
     let saida = captura.saida.clone();
     let mut vm = gandr_cli::nova_vm(Box::new(captura));
     vm.limite_passos = Some(limite.unwrap_or(LIMITE_PADRAO));

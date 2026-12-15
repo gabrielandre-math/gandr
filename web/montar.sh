@@ -27,7 +27,7 @@ mkdir -p "$dist/fontes" "$dist/exemplos" "$dist/imagens"
 cp "$wasm" "$dist/gandr.wasm"
 cp "$aqui/index.html" "$aqui/estilo.css" "$aqui/app.js" "$aqui/memoria.js" \
    "$aqui/markdown.js" "$aqui/realce.js" "$aqui/nucleo.js" "$aqui/trabalhador.js" \
-   "$aqui/projeto.js" "$aqui/compartilhar.js" "$aqui/exemplos.js" "$dist/"
+   "$aqui/projeto.js" "$aqui/compartilhar.js" "$aqui/exemplos.js" "$aqui/figuras.js" "$dist/"
 cp "$aqui/exemplos/"*.json "$dist/exemplos/"
 # programas de exemplos/ (menos os exercícios) para o menu Exemplos, com as
 # subpastas, e um índice "caminho<TAB>nível" que o editor usa para agrupar

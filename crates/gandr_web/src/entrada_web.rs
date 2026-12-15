@@ -125,6 +125,13 @@ impl Ambiente for AmbienteWeb {
         e.acrescentar(false, texto);
     }
 
+    /// A figura vai no meio da saída, dentro da marca que a página troca
+    /// pelo desenho (`web/figuras.js`).
+    fn mostrar_figura(&mut self, tipo: &str, conteudo: &str) -> bool {
+        self.escrever(&gandr_vm::marca_figura(tipo, conteudo));
+        true
+    }
+
     fn ler_linha(&mut self) -> Option<String> {
         let mut e = self.0.borrow_mut();
         if e.faltou.is_some() {

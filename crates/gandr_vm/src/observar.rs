@@ -39,6 +39,12 @@ pub trait Observador {
     /// Aconteceu um erro de execução. `tratado` diz se um `tente` vai pegá-lo;
     /// os quadros de quem falhou ainda estão na pilha.
     fn erro(&mut self, _vm: &Vm, _erro: &ErroExec, _tratado: bool) {}
+    /// O programa mostrou uma figura (`tipo` é "svg") e o ambiente não sabe
+    /// desenhar. Devolve verdadeiro se o observador cuidou dela (senão quem
+    /// pediu escreve uma versão em texto).
+    fn figura(&mut self, _vm: &Vm, _tipo: &str, _conteudo: &str) -> bool {
+        false
+    }
     /// Mudanças de variáveis a aplicar antes da instrução que vai começar. A
     /// máquina pergunta logo depois de cada [`Observador::passo`].
     fn alteracoes(&mut self) -> Vec<Alteracao> {

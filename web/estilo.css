@@ -742,6 +742,9 @@ tr.nova > * { background: var(--verde-suave); }
 /* ----- leia interativo ------------------------------------------------------------------ */
 
 .eco-entrada { color: var(--verde); font-weight: 600; }
+/* figuras (SVG) que o programa mostra na saída: web/figuras.js */
+.saida .figura { display: block; margin: 6px 0; white-space: normal; }
+.saida .figura svg { max-width: 100%; height: auto; background: #fff; border-radius: 4px; }
 .campo-leia { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--texto-2); }
 .linha-leia { display: flex; gap: 6px; }
 .linha-leia input { flex: 1; font-family: var(--mono); font-size: calc(var(--tam-codigo) - 0.5px); padding: 5px 8px; }

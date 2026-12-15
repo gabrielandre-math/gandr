@@ -1230,7 +1230,7 @@
     pre.textContent = '';
     for (const t of trechos || []) {
       if (t.tipo === 'entrada') pre.appendChild(criar('span', 'eco-entrada', `${t.texto}\n`));
-      else pre.appendChild(document.createTextNode(t.texto));
+      else GandrFiguras.acrescentar(pre, t.texto);
     }
   }
 
@@ -1269,7 +1269,7 @@
     const opcoes = { semente: Math.floor(Math.random() * 2 ** 52), relogio: Date.now(), respostas: [] };
     if (ENTRADA_BLOQUEANTE) {
       execucao.aoPedirEntrada = async (m) => {
-        $('saida').appendChild(document.createTextNode(m.saida));
+        GandrFiguras.acrescentar($('saida'), m.saida);
         const linha = await pedirRespostaAoAluno();
         if (linha === PAROU) return;
         if (linha !== null) $('saida').appendChild(criar('span', 'eco-entrada', `${linha}\n`));
@@ -1316,7 +1316,10 @@
         : await execucao.chamar('executarProjeto', GandrProjeto.paraVm(p), entrada, LIMITE_EXECUCAO);
       const ms = Math.round(performance.now() - inicio);
       if (r.trechos && r.trechos.some((t) => t.tipo === 'entrada')) desenharTrechos(r.trechos);
-      else $('saida').textContent = r.saida;
+      else {
+        $('saida').textContent = '';
+        GandrFiguras.acrescentar($('saida'), r.saida);
+      }
       const s = $('situacaoExecucao');
       if (!r.compilou) {
         mostrarErrosDeCompilacao($('erroExecucao'), r.diagnosticos);

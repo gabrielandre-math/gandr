@@ -2157,6 +2157,9 @@ impl<'c> Verificador<'c> {
             ExprK::Vetor(itens) => {
                 let elem_esperado = match esperado.map(|t| self.res(t)) {
                     Some(Tipo::Vetor(t)) => Some(*t),
+                    // onde se espera `qualquer` (dados.tabela, por exemplo), o
+                    // vetor pode misturar tipos: [8.5, "oi"] vira qualquer[]
+                    Some(Tipo::Qualquer) => Some(Tipo::Qualquer),
                     _ => None,
                 };
                 if itens.is_empty() {
@@ -2199,6 +2202,9 @@ impl<'c> Verificador<'c> {
                 self.exigir_nivel(Nivel::Algoritmos2, e.span, "dicionário");
                 let (ke, ve) = match esperado.map(|t| self.res(t)) {
                     Some(Tipo::Dicionario(k, v)) => (Some(*k), Some(*v)),
+                    // onde se espera `qualquer`, os valores podem ter tipos
+                    // diferentes (as colunas de dados.tabela, por exemplo)
+                    Some(Tipo::Qualquer) => (None, Some(Tipo::Qualquer)),
                     _ => (None, None),
                 };
                 let k = ke.clone().unwrap_or_else(|| self.nova_var());
@@ -3431,7 +3437,9 @@ impl<'c> Verificador<'c> {
                 .args
                 .insert(e.id, (0..args.len()).map(FonteArg::Arg).collect());
             for a in args {
-                self.valor(&a.valor, None);
+                // o tipo do parâmetro só se sabe ao rodar: vetores e
+                // dicionários literais podem misturar tipos aqui
+                self.valor(&a.valor, Some(&Tipo::Qualquer));
             }
             return Tipo::Qualquer;
         }

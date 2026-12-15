@@ -128,6 +128,27 @@ fn pasta_em_memoria(pasta: &str) -> String {
     }
 }
 
+/// Os arquivos em memória guardam texto. Um arquivo binário que não é UTF-8
+/// válido (uma imagem PNG) é guardado com esta marca na frente e um
+/// caractere de U+0000 a U+00FF por byte.
+const MARCA_BINARIO: char = '\u{10FFFE}';
+
+fn bytes_para_memoria(bytes: &[u8]) -> String {
+    match std::str::from_utf8(bytes) {
+        Ok(t) if !t.starts_with(MARCA_BINARIO) => t.to_string(),
+        _ => std::iter::once(MARCA_BINARIO)
+            .chain(bytes.iter().map(|&b| b as char))
+            .collect(),
+    }
+}
+
+fn bytes_de_memoria(t: &str) -> Vec<u8> {
+    match t.strip_prefix(MARCA_BINARIO) {
+        Some(resto) => resto.chars().map(|c| c as u32 as u8).collect(),
+        None => t.as_bytes().to_vec(),
+    }
+}
+
 /// O que um ambiente isolado faz com os arquivos.
 #[derive(Debug, Clone)]
 pub enum Arquivos {
@@ -215,6 +236,10 @@ impl<A: Ambiente> Ambiente for Isolado<A> {
         self.interno.interativo()
     }
 
+    fn mostrar_figura(&mut self, tipo: &str, conteudo: &str) -> bool {
+        self.interno.mostrar_figura(tipo, conteudo)
+    }
+
     fn dormir(&mut self, ms: u64) {
         self.dormido_ms = self.dormido_ms.saturating_add(ms);
     }
@@ -241,6 +266,17 @@ impl<A: Ambiente> Ambiente for Isolado<A> {
             atual.clear();
         }
         atual.push_str(texto);
+        Ok(())
+    }
+
+    fn ler_bytes(&mut self, caminho: &str) -> Resultado<Vec<u8>> {
+        let t = self.ler_arquivo(caminho)?;
+        Ok(bytes_de_memoria(&t))
+    }
+
+    fn gravar_bytes(&mut self, caminho: &str, bytes: &[u8]) -> Resultado<()> {
+        let m = self.memoria()?;
+        m.insert(caminho.to_string(), bytes_para_memoria(bytes));
         Ok(())
     }
 
@@ -340,7 +376,8 @@ impl<A: Ambiente> Ambiente for Isolado<A> {
     }
 
     fn tamanho_arquivo(&mut self, caminho: &str) -> Resultado<u64> {
-        self.ler_arquivo(caminho).map(|t| t.len() as u64)
+        self.ler_arquivo(caminho)
+            .map(|t| bytes_de_memoria(&t).len() as u64)
     }
 
     fn copiar_arquivo(&mut self, de: &str, para: &str) -> Resultado<()> {
