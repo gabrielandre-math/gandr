@@ -470,26 +470,29 @@ impl Carregador<'_> {
                 }
                 None => {
                     resolucao.remove(modulo);
+                    let do_pacote = self
+                        .opcoes
+                        .pacotes
+                        .dono(&alvo)
+                        .filter(|_| !modulo.starts_with('.') && modulo.contains('/'));
                     let mut d =
                         Diagnostico::erro("E2039", format!("módulo `{}` não encontrado", modulo))
                             .em(span_modulo, "arquivo não encontrado")
-                            .explicando(format!("procurei o arquivo {}", self.nome_relativo(&alvo)))
-                            .sugerindo("o caminho é relativo à pasta do arquivo que importa");
+                            .explicando(format!(
+                                "procurei o arquivo {}",
+                                self.nome_relativo(&alvo)
+                            ));
+                    d = match do_pacote {
+                        Some(p) => d.sugerindo(format!(
+                            "o pacote `{}` não tem este arquivo; os submódulos ficam na pasta do ponto de entrada ({})",
+                            p.nome, p.entrada
+                        )),
+                        None => d.sugerindo("o caminho é relativo à pasta do arquivo que importa"),
+                    };
                     if !eh_caminho {
                         d = d.com_nota(format!(
                             "módulos da biblioteca padrão: {}",
                             gandr_semantica::nativas::MODULOS_PADRAO.join(", ")
-                        ));
-                    }
-                    if let Some(p) = self
-                        .opcoes
-                        .pacotes
-                        .dono(&alvo)
-                        .filter(|_| !modulo.starts_with('.') && modulo.contains('/'))
-                    {
-                        d = d.com_nota(format!(
-                            "o pacote `{}` não tem este arquivo; os submódulos ficam na pasta do ponto de entrada ({})",
-                            p.nome, p.entrada
                         ));
                     }
                     self.diags.push(d);
