@@ -56,6 +56,7 @@ Uso:
                                      notas.csv e um relatório por aluno
         --saida <pasta>              onde gravar (padrão: correcao/ ao lado)
         --formato <f>                também grava junit ou tap
+        --similaridade[=<x>]         pares de respostas parecidas (similaridade.csv)
   gandr verificar <arquivo.gandr>    só verifica (sintaxe e tipos), sem executar
         --json                       diagnósticos em JSON, para editores
   gandr bytecode <arquivo.gandr>     mostra o bytecode que a máquina virtual executa
@@ -103,7 +104,10 @@ fn resumo(diags: &[Diagnostico]) {
 
 fn ler_arquivo(caminho: &str) -> Result<String, ExitCode> {
     std::fs::read_to_string(caminho).map_err(|e| {
-        eprintln!("erro: não consegui abrir {caminho:?}: {e}");
+        eprintln!(
+            "erro: não consegui abrir {caminho:?}: {}",
+            gandr_diagnosticos::erro_sistema(&e)
+        );
         ExitCode::from(66)
     })
 }
@@ -433,11 +437,36 @@ fn cmd_repl() -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// Pilha da linha que executa os comandos: grande para que funções da
+/// biblioteca que chamam de volta funções do programa (`mapear`, `ordenar`,
+/// `paraTexto`) possam se aninhar até o limite de chamadas da linguagem. O
+/// sistema só reserva de verdade a parte usada.
+const PILHA_PRINCIPAL: usize = 512 * 1024 * 1024;
+
 fn main() -> ExitCode {
+    gandr_cli::panico::instalar();
+    let linha = std::thread::Builder::new()
+        .name("gandr".into())
+        .stack_size(PILHA_PRINCIPAL)
+        .spawn(|| {
+            gandr_vm::memoria::definir_orcamento_pilha(PILHA_PRINCIPAL - 16 * 1024 * 1024);
+            principal()
+        });
+    match linha {
+        Ok(l) => l.join().unwrap_or(ExitCode::from(70)),
+        // Sem memória para a linha grande: segue na principal, com o orçamento padrão.
+        Err(_) => principal(),
+    }
+}
+
+fn principal() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         None | Some("repl") => cmd_repl(),
         Some("executar") => cmd_executar(&args[1..]),
+        // Comando interno, sem documentação: provoca um defeito para os testes
+        // conferirem a mensagem do E3099 e o código de saída.
+        Some("--interno-defeito") => panic!("defeito provocado de propósito"),
         Some("verificar") => cmd_verificar(&args[1..]),
         Some("bytecode") | Some("ver-bytecode") => cmd_bytecode(&args[1..]),
         Some("cst") => cmd_cst(&args[1..]),

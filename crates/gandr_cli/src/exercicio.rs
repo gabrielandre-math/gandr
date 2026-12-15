@@ -10,8 +10,17 @@
 //! funcoes_proibidas = ["ordenar"]       # opcional
 //! desconto_funcao_proibida = 5          # opcional: sem ele, função proibida dá nota zero
 //! limite_passos = 1000000               # opcional (padrão do corretor: 10 milhões)
+//! limite_tempo_ms = 2000                # opcional: tempo de cada teste (padrão 2000 ms)
+//! limite_memoria_mb = 256               # opcional: memória de cada teste (padrão 256 MiB)
 //! testes_gandr = "testes_resposta.gandr"   # opcional
+//! modo_prova = false                    # opcional: nível travado e registro em prova.log
+//! modulos_permitidos = ["matemática"]   # opcional: só estes módulos podem ser importados
 //! peso_testes_gandr = 1                 # opcional: peso de cada teste do arquivo acima
+//!
+//! [[criterio]]                         # opcional: rubrica (a nota vem dos critérios)
+//! nome = "Casos comuns"
+//! peso = 3
+//! testes = ["positivos"]                # ou sem_funcoes_proibidas, compila ou manual = true
 //!
 //! [[teste]]
 //! nome = "positivos"
@@ -25,6 +34,28 @@ use crate::json::Json;
 use crate::toml::{self, Toml};
 use gandr_sintaxe::ast::Nivel;
 use std::path::{Path, PathBuf};
+
+/// Como um critério da rubrica é avaliado.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Avaliacao {
+    /// Fração (pelo peso) dos testes com estes nomes que passaram; lista
+    /// vazia: todos os testes.
+    Testes(Vec<String>),
+    /// Tudo ou nada: a resposta não usa nenhuma função proibida.
+    SemProibidas,
+    /// Tudo ou nada: a resposta compila (e não foi recusada).
+    Compila,
+    /// O professor avalia à mão; a nota automática deixa o peso de fora.
+    Manual,
+}
+
+/// Um critério da rubrica (`[[criterio]]`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Criterio {
+    pub nome: String,
+    pub peso: f64,
+    pub avaliacao: Avaliacao,
+}
 
 /// Um teste de entrada e saída.
 #[derive(Debug, Clone, PartialEq)]
@@ -47,9 +78,21 @@ pub struct Exercicio {
     /// Pontos (de 10) descontados por usar função proibida; `None` dá nota zero.
     pub desconto_funcao_proibida: Option<f64>,
     pub limite_passos: Option<u64>,
+    /// Tempo de parede de cada teste, em milissegundos.
+    pub limite_tempo_ms: Option<u64>,
+    /// Memória de cada teste, em MiB.
+    pub limite_memoria_mb: Option<u64>,
     /// Arquivo de testes em Gandr (caminho completo) e o texto dele.
     pub testes_gandr: Option<(PathBuf, String)>,
     pub peso_testes_gandr: f64,
+    /// Modo prova: o nível é travado (exatamente o do exercício) e cada
+    /// correção é registrada em `prova.log` com horário e SHA-256.
+    pub modo_prova: bool,
+    /// Módulos que a resposta pode importar (`None`: os da biblioteca padrão,
+    /// menos os recusados pelo corretor).
+    pub modulos_permitidos: Option<Vec<String>>,
+    /// Rubrica: com critérios, a nota é a soma ponderada deles.
+    pub criterios: Vec<Criterio>,
     pub testes: Vec<CasoDeTeste>,
     /// Pasta do `exercicio.toml`.
     pub pasta: PathBuf,
@@ -65,9 +108,23 @@ const CHAVES: &[&str] = &[
     "funcoes_proibidas",
     "desconto_funcao_proibida",
     "limite_passos",
+    "limite_tempo_ms",
+    "limite_memoria_mb",
     "testes_gandr",
     "peso_testes_gandr",
+    "modo_prova",
+    "modulos_permitidos",
+    "criterio",
     "teste",
+];
+
+const CHAVES_CRITERIO: &[&str] = &[
+    "nome",
+    "peso",
+    "testes",
+    "sem_funcoes_proibidas",
+    "compila",
+    "manual",
 ];
 
 const CHAVES_TESTE: &[&str] = &["nome", "entrada", "saida", "peso", "oculto"];
@@ -83,11 +140,99 @@ fn texto_opcional(t: &Toml, chave: &str) -> Result<Option<String>, String> {
     }
 }
 
+/// A tabela `[[criterio]]` (rubrica).
+fn ler_criterios(
+    t: &Toml,
+    testes: &[CasoDeTeste],
+    tem_testes_gandr: bool,
+) -> Result<Vec<Criterio>, String> {
+    let lista = match t.obter("criterio") {
+        None => return Ok(Vec::new()),
+        Some(Toml::Lista(v)) => v,
+        Some(_) => return Err("os critérios da rubrica são escritos como [[criterio]]".into()),
+    };
+    let mut criterios = Vec::new();
+    for (i, x) in lista.iter().enumerate() {
+        let n = i + 1;
+        let Some(pares) = x.pares() else {
+            return Err("os critérios da rubrica são escritos como [[criterio]]".into());
+        };
+        for (k, _) in pares {
+            if !CHAVES_CRITERIO.contains(&k.as_str()) {
+                return Err(format!("chave desconhecida `{k}` no critério {n}"));
+            }
+        }
+        let nome = texto_opcional(x, "nome")
+            .map_err(|e| format!("critério {n}: {e}"))?
+            .ok_or_else(|| format!("critério {n}: falta o `nome`"))?;
+        let peso = match x.obter("peso") {
+            None => 1.0,
+            Some(p) => p.real().filter(|p| *p >= 0.0).ok_or_else(|| {
+                format!("critério {n}: `peso` precisa ser um número maior ou igual a zero")
+            })?,
+        };
+        let ligado = |chave: &str| -> Result<bool, String> {
+            match x.obter(chave) {
+                None => Ok(false),
+                Some(v) => v
+                    .logico()
+                    .ok_or_else(|| format!("critério {n}: `{chave}` é true ou false")),
+            }
+        };
+        let mut formas = Vec::new();
+        if let Some(v) = x.obter("testes") {
+            let nomes: Vec<String> = v
+                .lista()
+                .and_then(|l| l.iter().map(|y| y.texto().map(str::to_string)).collect())
+                .ok_or_else(|| format!("critério {n}: `testes` precisa ser uma lista de textos"))?;
+            if !tem_testes_gandr {
+                for nt in &nomes {
+                    if !testes.iter().any(|c| &c.nome == nt) {
+                        return Err(format!(
+                            "critério {n} (`{nome}`): não há teste chamado `{nt}`"
+                        ));
+                    }
+                }
+            }
+            formas.push(Avaliacao::Testes(nomes));
+        }
+        if ligado("sem_funcoes_proibidas")? {
+            formas.push(Avaliacao::SemProibidas);
+        }
+        if ligado("compila")? {
+            formas.push(Avaliacao::Compila);
+        }
+        if ligado("manual")? {
+            formas.push(Avaliacao::Manual);
+        }
+        let avaliacao = match formas.len() {
+            1 => formas.pop().unwrap(),
+            0 => return Err(format!(
+                "critério {n} (`{nome}`): diga como avaliar: `testes = [...]`, `sem_funcoes_proibidas = true`, `compila = true` ou `manual = true`"
+            )),
+            _ => return Err(format!(
+                "critério {n} (`{nome}`): use uma forma de avaliar só (testes, sem_funcoes_proibidas, compila ou manual)"
+            )),
+        };
+        criterios.push(Criterio {
+            nome,
+            peso,
+            avaliacao,
+        });
+    }
+    Ok(criterios)
+}
+
 impl Exercicio {
     /// Lê `exercicio.toml` do disco (os arquivos citados nele são relativos à pasta dele).
     pub fn ler(caminho: &Path) -> Result<Exercicio, String> {
-        let texto = std::fs::read_to_string(caminho)
-            .map_err(|e| format!("não consegui ler {}: {e}", caminho.display()))?;
+        let texto = std::fs::read_to_string(caminho).map_err(|e| {
+            format!(
+                "não consegui ler {}: {}",
+                caminho.display(),
+                gandr_diagnosticos::erro_sistema(&e)
+            )
+        })?;
         let pasta = caminho.parent().map(Path::to_path_buf).unwrap_or_default();
         let pasta = if pasta.as_os_str().is_empty() {
             PathBuf::from(".")
@@ -112,7 +257,12 @@ impl Exercicio {
         let ler_arquivo = |nome: &str| -> Result<String, String> {
             std::fs::read_to_string(pasta.join(nome))
                 .map(|s| s.replace("\r\n", "\n"))
-                .map_err(|e| format!("não consegui ler {nome}: {e}"))
+                .map_err(|e| {
+                    format!(
+                        "não consegui ler {nome}: {}",
+                        gandr_diagnosticos::erro_sistema(&e)
+                    )
+                })
         };
         let titulo = texto_opcional(&t, "titulo")?.ok_or("falta o `titulo` do exercício")?;
         let nivel = match texto_opcional(&t, "nivel")? {
@@ -174,6 +324,19 @@ impl Exercicio {
                     as u64,
             ),
         };
+        let inteiro_positivo = |chave: &str| -> Result<Option<u64>, String> {
+            match t.obter(chave) {
+                None => Ok(None),
+                Some(v) => Ok(Some(
+                    v.inteiro()
+                        .filter(|n| *n > 0)
+                        .ok_or(format!("`{chave}` precisa ser um inteiro positivo"))?
+                        as u64,
+                )),
+            }
+        };
+        let limite_tempo_ms = inteiro_positivo("limite_tempo_ms")?;
+        let limite_memoria_mb = inteiro_positivo("limite_memoria_mb")?;
         let testes_gandr = match texto_opcional(&t, "testes_gandr")? {
             None => None,
             Some(a) => {
@@ -188,6 +351,39 @@ impl Exercicio {
                 .filter(|x| *x >= 0.0)
                 .ok_or("`peso_testes_gandr` precisa ser um número maior ou igual a zero")?,
         };
+        let modo_prova = match t.obter("modo_prova") {
+            None => false,
+            Some(v) => v.logico().ok_or("`modo_prova` é true ou false")?,
+        };
+        if modo_prova && nivel.is_none() {
+            return Err("no modo prova o nível é travado: escreva o `nivel` do exercício".into());
+        }
+        let modulos_permitidos = match t.obter("modulos_permitidos") {
+            None => None,
+            Some(Toml::Lista(v)) => Some(
+                v.iter()
+                    .map(|x| {
+                        x.texto().map(str::to_string).ok_or(
+                            "`modulos_permitidos` precisa ser uma lista de textos".to_string(),
+                        )
+                    })
+                    .collect::<Result<Vec<_>, _>>()?,
+            ),
+            Some(_) => return Err("`modulos_permitidos` precisa ser uma lista de textos".into()),
+        };
+        if let Some(lista) = &modulos_permitidos {
+            for m in lista {
+                let sm = gandr_diagnosticos::sem_acentos(m);
+                if !gandr_semantica::nativas::MODULOS_PADRAO
+                    .iter()
+                    .any(|x| gandr_diagnosticos::sem_acentos(x) == sm)
+                {
+                    return Err(format!(
+                        "`modulos_permitidos`: `{m}` não é um módulo da biblioteca padrão"
+                    ));
+                }
+            }
+        }
         let mut testes = Vec::new();
         match t.obter("teste") {
             None => {}
@@ -234,6 +430,7 @@ impl Exercicio {
             }
             Some(_) => return Err("os testes são escritos como [[teste]]".into()),
         }
+        let criterios = ler_criterios(&t, &testes, testes_gandr.is_some())?;
         if testes.is_empty() && testes_gandr.is_none() {
             return Err(
                 "o exercício não tem testes: escreva pelo menos um [[teste]] ou `testes_gandr`"
@@ -248,8 +445,13 @@ impl Exercicio {
             funcoes_proibidas,
             desconto_funcao_proibida,
             limite_passos,
+            limite_tempo_ms,
+            limite_memoria_mb,
             testes_gandr,
             peso_testes_gandr,
+            modo_prova,
+            modulos_permitidos,
+            criterios,
             testes,
             pasta: pasta.to_path_buf(),
         })

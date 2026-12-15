@@ -30,6 +30,8 @@ pub trait Observador {
     fn chamada(&mut self, _vm: &Vm, _funcao: &Proto, _argumentos: &[Valor]) {}
     /// A função do quadro mais alto devolveu `valor` (o quadro já saiu da pilha).
     fn retorno(&mut self, _vm: &Vm, _valor: &Valor) {}
+    /// O coletor de ciclos liberou valores que só seguravam uns aos outros.
+    fn coleta(&mut self, _vm: &Vm, _coleta: &crate::Coleta) {}
     /// O programa chamou `pausar()`.
     fn pausa(&mut self, _vm: &Vm, _trecho: Span) -> Controle {
         Controle::Continuar
@@ -134,6 +136,11 @@ pub struct Numeracao {
 }
 
 impl Numeracao {
+    /// O número já dado ao valor neste endereço, se algum retrato o mostrou.
+    pub fn numero(&self, endereco: usize) -> Option<u64> {
+        self.ids.get(&endereco).copied()
+    }
+
     fn id(&mut self, endereco: usize) -> u64 {
         let proximo = &mut self.proximo;
         *self.ids.entry(endereco).or_insert_with(|| {

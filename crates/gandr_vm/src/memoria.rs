@@ -1,0 +1,287 @@
+//! Memória da máquina: quanto o programa ocupa, liberação sem recursão e o
+//! orçamento da pilha do Rust.
+//!
+//! - **Contagem de bytes.** Esta crate instala um alocador global que só
+//!   conta os bytes em uso por linha de execução (um `Cell` local à linha,
+//!   sem trava) e repassa o trabalho ao alocador do sistema. A máquina lê a
+//!   contagem para aplicar o limite de memória (`Vm::limite_memoria`). Como os
+//!   valores do Gandr usam `Rc` e nunca mudam de linha, a conta de uma linha é
+//!   a memória dos programas que ela executa.
+//! - **Liberação sem recursão.** Uma lista ligada de um milhão de objetos,
+//!   liberada de uma vez, faria o `Drop` do Rust descer um milhão de níveis e
+//!   estourar a pilha. Objetos (e as coleções que a máquina solta) passam os
+//!   filhos para uma fila e são desmontados num laço.
+//! - **Pilha do Rust.** Chamadas entre funções Gandr não usam a pilha do Rust,
+//!   mas uma função da biblioteca que chama de volta uma função do programa
+//!   (`mapear`, `ordenar`, `paraTexto`...) usa. A máquina mede quanto da pilha
+//!   já usou e para com E3020 antes de estourar.
+
+use crate::valor::Valor;
+use std::alloc::{GlobalAlloc, Layout, System};
+use std::cell::{Cell, RefCell};
+
+/// Alocador global que conta os bytes em uso em cada linha de execução.
+pub struct Contador;
+
+thread_local! {
+    static EM_USO: Cell<isize> = const { Cell::new(0) };
+}
+
+#[inline]
+fn somar(n: isize) {
+    // `Cell<isize>` não tem destrutor: o acesso funciona até o fim da linha.
+    let _ = EM_USO.try_with(|c| c.set(c.get().wrapping_add(n)));
+}
+
+unsafe impl GlobalAlloc for Contador {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        let p = System.alloc(layout);
+        if !p.is_null() {
+            somar(layout.size() as isize);
+        }
+        p
+    }
+
+    unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
+        let p = System.alloc_zeroed(layout);
+        if !p.is_null() {
+            somar(layout.size() as isize);
+        }
+        p
+    }
+
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+        System.dealloc(ptr, layout);
+        somar(-(layout.size() as isize));
+    }
+
+    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, novo: usize) -> *mut u8 {
+        let p = System.realloc(ptr, layout, novo);
+        if !p.is_null() {
+            somar(novo as isize - layout.size() as isize);
+        }
+        p
+    }
+}
+
+#[global_allocator]
+static CONTADOR: Contador = Contador;
+
+/// Bytes alocados e ainda não liberados por esta linha de execução (pode ser
+/// negativo quando a linha libera memória que outra alocou).
+pub fn bytes_em_uso() -> isize {
+    EM_USO.try_with(|c| c.get()).unwrap_or(0)
+}
+
+// ----- liberação sem recursão --------------------------------------------------
+
+thread_local! {
+    static FILA: RefCell<Vec<Valor>> = const { RefCell::new(Vec::new()) };
+    static LIBERANDO: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Solta valores sem recursão: se já há um laço de liberação nesta linha, os
+/// valores entram na fila dele; senão, este passa a ser o laço.
+pub(crate) fn soltar_todos(valores: Vec<Valor>) {
+    if valores.is_empty() {
+        return;
+    }
+    let ativo = LIBERANDO.try_with(|l| l.get()).unwrap_or(true);
+    if ativo {
+        let mut sobra = Some(valores);
+        let _ = FILA.try_with(|f| {
+            if let Ok(mut f) = f.try_borrow_mut() {
+                f.extend(sobra.take().unwrap_or_default());
+            }
+        });
+        // Fim da linha de execução (a fila já foi destruída): libera direto.
+        drop(sobra);
+        return;
+    }
+    LIBERANDO.with(|l| l.set(true));
+    let mut atual = valores;
+    loop {
+        for v in atual.drain(..) {
+            desmontar(v);
+        }
+        atual = FILA.with(|f| std::mem::take(&mut *f.borrow_mut()));
+        if atual.is_empty() {
+            break;
+        }
+    }
+    LIBERANDO.with(|l| l.set(false));
+}
+
+/// Solta um valor que a máquina deixou de usar (uma variável sobrescrita, a
+/// pilha no fim da execução) sem recursão. Valores simples saem direto.
+/// Uma coleção que continua com outras referências vira candidata do
+/// coletor de ciclos (a contagem caiu para um valor maior que zero).
+#[inline]
+pub(crate) fn soltar(v: Valor) {
+    use std::rc::Rc;
+    match &v {
+        Valor::Vetor(x) if Rc::strong_count(x) == 1 => soltar_todos(vec![v]),
+        Valor::Dicionario(x) | Valor::Conjunto(x) if Rc::strong_count(x) == 1 => {
+            soltar_todos(vec![v])
+        }
+        Valor::Tupla(x) if Rc::strong_count(x) == 1 => soltar_todos(vec![v]),
+        Valor::Celula(x) if Rc::strong_count(x) == 1 => soltar_todos(vec![v]),
+        Valor::Vetor(_)
+        | Valor::Dicionario(_)
+        | Valor::Conjunto(_)
+        | Valor::Objeto(_)
+        | Valor::Celula(_)
+        | Valor::Funcao(_)
+        | Valor::Memo(_)
+            if !unico(&v) =>
+        {
+            crate::coletor::candidato(&v);
+        }
+        _ => {}
+    }
+}
+
+/// Só esta referência segura o valor?
+fn unico(v: &Valor) -> bool {
+    use std::rc::Rc;
+    match v {
+        Valor::Vetor(x) => Rc::strong_count(x) == 1,
+        Valor::Dicionario(x) | Valor::Conjunto(x) => Rc::strong_count(x) == 1,
+        Valor::Objeto(x) => Rc::strong_count(x) == 1,
+        Valor::Celula(x) => Rc::strong_count(x) == 1,
+        Valor::Funcao(x) => Rc::strong_count(x) == 1,
+        Valor::Memo(x) => Rc::strong_count(x) == 1,
+        Valor::Tupla(x) => Rc::strong_count(x) == 1,
+        Valor::Iter(x) => Rc::strong_count(x) == 1,
+        _ => true,
+    }
+}
+
+/// Tira os filhos de um valor que só esta referência segura e os põe na
+/// fila; o valor em si sai vazio, sem descer pela estrutura.
+fn desmontar(v: Valor) {
+    use std::rc::Rc;
+    if !unico(&v) {
+        // Outra referência continua: a contagem cai para mais que zero.
+        crate::coletor::candidato(&v);
+        return;
+    }
+    let filhos: Vec<Valor> = match &v {
+        Valor::Vetor(x) if Rc::strong_count(x) == 1 => match x.try_borrow_mut() {
+            Ok(mut b) => std::mem::take(&mut *b),
+            Err(_) => Vec::new(),
+        },
+        Valor::Dicionario(x) | Valor::Conjunto(x) if Rc::strong_count(x) == 1 => {
+            match x.try_borrow_mut() {
+                Ok(mut b) => {
+                    let d = std::mem::take(&mut *b);
+                    d.entradas.into_iter().flat_map(|(k, v)| [k, v]).collect()
+                }
+                Err(_) => Vec::new(),
+            }
+        }
+        Valor::Celula(x) if Rc::strong_count(x) == 1 => match x.try_borrow_mut() {
+            Ok(mut b) => vec![std::mem::replace(&mut *b, Valor::Nulo)],
+            Err(_) => Vec::new(),
+        },
+        _ => Vec::new(),
+    };
+    let mut v = v;
+    let mais: Vec<Valor> = match &mut v {
+        Valor::Tupla(t) => match Rc::get_mut(t) {
+            Some(itens) => itens
+                .iter_mut()
+                .map(|x| std::mem::replace(x, Valor::Nulo))
+                .collect(),
+            None => Vec::new(),
+        },
+        Valor::Funcao(c) => match Rc::get_mut(c) {
+            Some(c) => c.capturas.drain(..).map(Valor::Celula).collect(),
+            None => Vec::new(),
+        },
+        _ => Vec::new(),
+    };
+    // Um objeto único, ao cair aqui, chama o `Drop` dele, que põe os campos
+    // na fila (o laço já está ativo).
+    drop(v);
+    if !filhos.is_empty() || !mais.is_empty() {
+        let _ = FILA.try_with(|f| {
+            let mut f = f.borrow_mut();
+            f.extend(filhos);
+            f.extend(mais);
+        });
+    }
+}
+
+// ----- pilha do Rust ---------------------------------------------------------
+
+/// Orçamento padrão da pilha do Rust para a máquina, por linha de execução.
+/// Linhas criadas pelo Rust têm 2 MiB (a principal, 8 MiB no Linux e 1 MiB no
+/// Windows, por isso a CLI executa numa linha própria); no navegador a
+/// pilha inteira tem 1 MiB.
+#[cfg(not(target_arch = "wasm32"))]
+const ORCAMENTO_PADRAO: usize = 1536 * 1024;
+#[cfg(target_arch = "wasm32")]
+const ORCAMENTO_PADRAO: usize = 384 * 1024;
+
+thread_local! {
+    static ORCAMENTO: Cell<usize> = const { Cell::new(ORCAMENTO_PADRAO) };
+}
+
+/// Quanto da pilha do Rust as máquinas criadas nesta linha podem usar. Quem
+/// cria uma linha com pilha grande (a CLI usa uma) aumenta o orçamento.
+pub fn definir_orcamento_pilha(bytes: usize) {
+    ORCAMENTO.with(|o| o.set(bytes));
+}
+
+pub(crate) fn orcamento_pilha() -> usize {
+    ORCAMENTO.with(|o| o.get())
+}
+
+/// Endereço aproximado do topo da pilha do Rust agora.
+#[inline(never)]
+pub(crate) fn topo_pilha() -> usize {
+    let marca = 0u8;
+    std::hint::black_box(&marca) as *const u8 as usize
+}
+
+thread_local! {
+    static BASE: Cell<usize> = const { Cell::new(0) };
+}
+
+/// Marca a base da pilha do Rust enquanto existir (só a primeira marca da
+/// linha conta: execuções aninhadas medem a partir da mais externa).
+pub(crate) struct MarcaPilha {
+    dono: bool,
+}
+
+impl MarcaPilha {
+    pub(crate) fn nova() -> MarcaPilha {
+        let dono = BASE.with(|b| {
+            if b.get() == 0 {
+                b.set(topo_pilha());
+                true
+            } else {
+                false
+            }
+        });
+        MarcaPilha { dono }
+    }
+}
+
+impl Drop for MarcaPilha {
+    fn drop(&mut self) {
+        if self.dono {
+            BASE.with(|b| b.set(0));
+        }
+    }
+}
+
+/// Bytes da pilha do Rust usados desde a marca mais externa.
+pub(crate) fn pilha_usada() -> usize {
+    let base = BASE.with(|b| b.get());
+    if base == 0 {
+        return 0;
+    }
+    base.saturating_sub(topo_pilha())
+}

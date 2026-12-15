@@ -266,11 +266,23 @@ catalogo! {
     "E3012", "operação matemática inválida",
     "A operação não tem resultado para esses valores, como raiz de número negativo ou sorteio entre um mínimo maior que o máximo. A mensagem diz qual valor causou o problema.";
 
+    "E3013", "estrutura com ciclo ou funda demais",
+    "O valor não pode ser escrito no formato pedido. Um vetor, dicionário ou objeto que aparece dentro de si mesmo (um ciclo) nunca terminaria de ser escrito em JSON, e valores com centenas de níveis, um dentro do outro, também são recusados.\n\nErrado:\n    var a: qualquer[] = [1, 2]\n    a.adicionar(a)\n    escreva(formatos.json(a))\n\nCerto: guarde um identificador no lugar da referência que fecha o ciclo.\n    var pessoas = {1: {\"nome\": \"Ana\", \"amigo\": 2}, 2: {\"nome\": \"Bia\", \"amigo\": 1}}\n\n`escreva` aceita ciclos: mostra `[...]` no lugar da repetição.";
+
+    "E3014", "dispersão inválida",
+    "A classe define `dispersão()` para ser usada em conjuntos e como chave de dicionário, mas o método não devolveu um inteiro. `dispersão()` deve devolver um inteiro que só depende dos campos que o `operador ==` compara: objetos iguais precisam ter a mesma dispersão.\n\nCerto:\n    classe Ponto {\n        x: inteiro\n        y: inteiro\n        construtor(x: inteiro, y: inteiro) { isto.x = x; isto.y = y }\n        operador ==(o: Ponto): lógico { retorna isto.x == o.x e isto.y == o.y }\n        dispersão(): inteiro { retorna isto.x * 31 + isto.y }\n    }";
+
     "E3020", "estouro de pilha",
     "Chamadas demais, uma dentro da outra, quase sempre por recursão sem caso base (ou com caso base que nunca é alcançado). Confira se a função para em algum momento e se cada chamada se aproxima do caso base.\n\n    função fatorial(n: inteiro): inteiro {\n        se n <= 1 { retorna 1 }          // caso base\n        retorna n * fatorial(n - 1)      // aproxima do caso base\n    }";
 
     "E3021", "limite de passos atingido",
     "O programa executou mais instruções do que o limite configurado (usado pelo corretor e pelo editor web). Provavelmente há um laço que nunca termina: confira se a condição muda dentro do laço.";
+
+    "E3023", "limite de memória atingido",
+    "O programa passou do limite de memória configurado (no corretor, `limite_memoria_mb` do exercicio.toml). Costuma ser um laço que acrescenta elementos sem parar, uma recursão que cria vetores a cada chamada ou um vetor muito maior do que o problema precisa.\n\nErrado:\n    var v: inteiro[] = []\n    enquanto verdadeiro { v.adicionar(1) }\n\nConfira a condição de parada dos laços e se as estruturas crescem só o necessário.";
+
+    "E3024", "limite de tempo atingido",
+    "O programa rodou por mais tempo do que o limite configurado (no corretor, `limite_tempo_ms` do exercicio.toml). Pode ser um laço que nunca termina, um algoritmo lento demais para o tamanho da entrada ou uma espera longa com `tempo.dormir`.\n\nConfira a condição de parada dos laços, troque o algoritmo por um mais eficiente (por exemplo, busca binária no lugar de busca linear) e tire as esperas que o exercício não pede.";
 
     "E3030", "a entrada acabou",
     "O programa pediu mais dados com leia() do que foram digitados ou fornecidos no arquivo de entrada.";
@@ -289,6 +301,12 @@ catalogo! {
 
     "E3061", "objeto sem o membro pedido",
     "Durante a execução, o objeto não tinha o campo ou método usado. Isso acontece quando o valor é de outro tipo do que o esperado (por exemplo, `qualquer`).";
+
+    "E3031", "membro não visível durante a execução",
+    "O campo é `privado` (só a própria classe usa) ou `protegido` (a classe e as subclasses usam), e foi lido ou alterado de fora, por meio de um valor do tipo `qualquer`. O verificador não sabe a classe de um valor `qualquer`, então a regra é conferida quando o programa roda.\n\nErrado:\n    classe Conta { privado saldo: real = 0 }\n    var c: qualquer = novo Conta()\n    escreva(c.saldo)\n\nCerto: use um método ou acessor público da classe.\n    classe Conta {\n        privado saldo: real = 0\n        obter saldoAtual: real { retorna isto.saldo }\n    }";
+
+    "E3064", "recurso bloqueado neste ambiente",
+    "O programa tentou usar arquivos ou a rede num ambiente que não permite: o corretor automático, os testes e o editor web rodam a resposta isolada, sem acesso ao disco nem à rede.\n\nNa correção automática, a entrada vem de `leia()` e a saída vai para `escreva()`. Tire o uso de `arquivos` (ou da rede) da resposta.";
 
     "E3099", "erro interno do Gandr",
     "Isto é um defeito do Gandr, não do seu programa. Por favor, relate em github.com/gabrielandre-math/gandr com o código que causou o erro.";

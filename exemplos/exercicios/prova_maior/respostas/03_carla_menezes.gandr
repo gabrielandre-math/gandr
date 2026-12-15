@@ -1,0 +1,11 @@
+// aluno: Carla Menezes
+var n = leia.inteiro()
+var valores: inteiro[] = []
+enquanto valores.tamanho() < n {
+    valores.adicionar(leia.inteiro())
+}
+var maior = valores[0]
+para v em valores {
+    se v > maior { maior = v }
+}
+escreva(maior)
