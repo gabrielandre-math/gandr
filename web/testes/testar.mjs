@@ -69,7 +69,7 @@ const modulo = await WebAssembly.compile(wasm.bytes);
 const nomesExportados = WebAssembly.Module.exports(modulo).map((e) => e.name);
 for (const n of ['memory', 'alocar', 'liberar', 'verificar', 'executar', 'rastrear', 'formatar', 'diagrama_classes',
   'fluxograma', 'funcoes', 'traduzir', 'explicar', 'usos_proibidos', 'versao', 'definir_relogio', 'definir_semente',
-  'verificar_projeto', 'executar_projeto', 'rastrear_projeto', 'testar_projeto', 'repl_avaliar', 'repl_reiniciar', 'executar_interativo', 'arvore_chamadas']) {
+  'verificar_projeto', 'executar_projeto', 'rastrear_projeto', 'testar_projeto', 'repl_avaliar', 'repl_reiniciar', 'executar_interativo', 'arvore_chamadas', 'traduzir_projeto']) {
   confere(nomesExportados.includes(n), `o .wasm exporta ${n}`);
 }
 {
@@ -223,6 +223,13 @@ confere(/^\d+\.\d+\.\d+/.test(g.versao()), `versão: ${g.versao()}`);
   const por = g.traduzir('portugol', 'programa {\n  funcao inicio() {\n    escreva("oi")\n  }\n}\n');
   confere(por.codigo && g.executar(por.codigo, '').saida.includes('oi'), 'Portugol Studio traduzido roda', por);
   confere(g.traduzir('cobol', 'x').codigo === null, 'dialeto desconhecido');
+  const projPy = { principal: 'programa.gandr', arquivos: { 'programa.gandr': 'escreva(7 \\ 2)\n' } };
+  for (const alvo of ['python', 'javascript']) {
+    const tr = g.traduzirProjeto(projPy, alvo);
+    confere(tr.erro === null && tr.arquivos.length >= 2 && tr.arquivos[0].conteudo.includes('gandr.escreva'), `tradução para ${alvo}`, tr);
+  }
+  const recusada = g.traduzirProjeto({ principal: 'programa.gandr', arquivos: { 'programa.gandr': 'pausar()\n' } }, 'python');
+  confere(recusada.erro && recusada.arquivos.length === 0, 'tradução recusada com diagnóstico', recusada);
 
   const ex = g.explicar('e3002');
   confere(ex.codigo === 'E3002' && ex.titulo && ex.explicacao, 'explicar E3002', ex);

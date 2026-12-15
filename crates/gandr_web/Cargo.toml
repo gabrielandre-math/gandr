@@ -19,6 +19,7 @@ gandr_semantica = { path = "../gandr_semantica" }
 gandr_formatador = { path = "../gandr_formatador" }
 gandr_diagramas = { path = "../gandr_diagramas" }
 gandr_dialetos = { path = "../gandr_dialetos" }
+gandr_tradutores = { path = "../gandr_tradutores" }
 
 [lints]
 workspace = true

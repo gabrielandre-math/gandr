@@ -1,7 +1,8 @@
 //! Catálogo de códigos de diagnóstico.
 //!
 //! Faixas: `E0xxx` léxicos, `E1xxx` sintáticos, `E2xxx` de nomes e tipos,
-//! `E3xxx` de execução, `W0xxx` avisos e `D0xxx` dicas pedagógicas.
+//! `E3xxx` de execução, `E4xxx` de tradução para outras linguagens, `W0xxx`
+//! avisos e `D0xxx` dicas pedagógicas.
 //! `gandr explicar CÓDIGO` mostra a explicação longa, com exemplo errado e
 //! corrigido.
 
@@ -443,6 +444,12 @@ catalogo! {
     "E3099", "erro interno do Gandr",
     "Isto é um defeito do Gandr, não do seu programa. Por favor, relate em github.com/gabrielandre-math/gandr com o código que causou o erro.";
 
+    "E4001", "construção sem tradução fiel",
+    "`gandr traduzir --para python` e `--para javascript` transformam o programa em código da outra linguagem, mas alguns recursos só existem dentro do Gandr: `medir`, `contarOperações`, `complexidade`, `memória()`, `coletarCiclos()`, `pausar()`, `ajuda()`, `refletir()`, os módulos `testes`, `teste` e `afirmar`, os desenhos e as importações calculadas durante a execução. Eles dependem do contador de operações, do depurador ou da própria máquina do Gandr, e a outra linguagem não tem nada igual.\n\nO tradutor recusa o programa e aponta cada uso. Para traduzir mesmo assim, use `--forçar`: a construção vira um comentário (como instrução) ou uma chamada que lança `ErroNãoImplementado` (como valor), e o resto do programa é traduzido normalmente.\n\nExemplo:\n    medir(função() { ordenar(v) })      // sem tradução\n\nNa tradução, meça o tempo com `tempo.milissegundos()`, que existe nos dois módulos de apoio.";
+
+    "E4002", "função da biblioteca sem tradução",
+    "A função ou o método da biblioteca do Gandr ainda não tem versão no módulo de apoio da outra linguagem (`gandr_apoio.py` ou `gandr_apoio.js`), ou um nome do programa não pode virar um nome válido no destino (como um caminho de módulo com caracteres especiais).\n\nO tradutor recusa o programa e aponta cada uso. Com `--forçar`, a chamada é traduzida assim mesmo e falha ao rodar, se chegar a ser executada. A lista do que é traduzido está em docs/traducao.md; para seguir, troque a chamada por um código equivalente com as funções que já têm tradução.";
+
     "W0101", "variável nunca usada",
     "A variável recebe valor mas nunca é lida. Pode ser um resto de código ou um erro de digitação em outro lugar. Se for proposital, comece o nome com _.";
 
@@ -499,6 +506,9 @@ catalogo! {
 
     "W0159", "finalmente ainda não existe no Gandr",
     "O Gandr ainda não tem o bloco `finalmente`. O tradutor colocou o conteúdo dele logo depois do `tente`, o que dá o mesmo resultado quando nenhum `retorna` ou erro novo sai do meio do `tente` ou do `pegue`.";
+
+    "W0401", "nível ignorado na tradução",
+    "A diretiva `#nível` limita os recursos que o aluno pode usar no Gandr, mas Python e JavaScript não têm nada parecido. A tradução sai com todos os recursos liberados, e a diretiva vira só um comentário no topo do arquivo traduzido.";
 
     "D0001", "comparação exata de reais",
     "Reais são aproximados: 0.1 + 0.2 == 0.3 dá falso. Compare com uma tolerância:\n\n    se absoluto(a - b) < 0.000001 { ... }";
