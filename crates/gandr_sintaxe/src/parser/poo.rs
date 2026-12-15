@@ -3,6 +3,7 @@
 
 use super::{Parser, R};
 use crate::ast::*;
+use crate::cst::TipoSintaxe;
 use crate::token::{fase_da_reservada, Tk};
 use gandr_diagnosticos::{sem_acentos, Diagnostico, Span};
 use std::rc::Rc;
@@ -655,15 +656,25 @@ impl<'a> Parser<'a> {
                 _ => {}
             }
             let pos = self.pos;
-            match self.membro(tipo, vis, membros) {
-                Ok(()) => {}
+            let marca = self.abrir();
+            let antes = membros.len();
+            let no = match self.membro(tipo, vis, membros) {
+                Ok(()) => match &membros[antes..] {
+                    [m] => match m.k {
+                        MembroK::Campo { .. } => TipoSintaxe::Campo,
+                        MembroK::Metodo { .. } => TipoSintaxe::Metodo,
+                    },
+                    _ => TipoSintaxe::Membro,
+                },
                 Err(()) => {
                     if self.pos == pos {
                         self.pos += 1;
                     }
                     self.sincronizar();
+                    TipoSintaxe::Erro
                 }
-            }
+            };
+            self.fechar(marca, no);
             self.veio(&Tk::Virgula);
             self.pular_nls();
         }
