@@ -137,7 +137,8 @@ pub fn cmd_livro(args: &[String]) -> ExitCode {
                 let n = sem_acentos(t).matches(&alvo).count();
                 if n > 0 {
                     achou = true;
-                    println!("  {:>2}  {} ({n} vezes)", identificador(a), titulo(t));
+                    let vezes = if n == 1 { "vez" } else { "vezes" };
+                    println!("  {:>2}  {} ({n} {vezes})", identificador(a), titulo(t));
                 }
             }
             if !achou {
