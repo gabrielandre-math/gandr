@@ -281,7 +281,7 @@ escreva(c.saldoAtual)
 ```
 
 - **`novo` obrigatório** para criar objeto. A Delégua cria objeto chamando a classe como função, o que esconde do aluno a diferença entre chamar função e instanciar. O dialeto de compatibilidade Delégua aceita sem `novo`.
-- Visibilidade por membro (`público` é o padrão) e também em bloco, para compatibilidade: `privado { ... }` (a Delégua só aceita bloco).
+- Visibilidade por membro (`público` é o padrão) e também em bloco, para compatibilidade: `privado { ... }` (a Delégua só aceita bloco). Do mesmo jeito, `estático { ... }` e `abstrato { ... }` dão o modificador a todos os membros de dentro, e se combinam com a visibilidade (`privado estático { ... }`).
 - `protegido`: visível na classe e nas subclasses, verificado na compilação e na execução.
 - Propriedades declaradas são as únicas que existem: atribuir propriedade não declarada é erro (evita o erro de digitação `isto.sado = 10` criar campo novo).
 - `isto` dentro de método; método que não usa `isto` recebe dica "poderia ser estático".

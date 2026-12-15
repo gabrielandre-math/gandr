@@ -681,7 +681,7 @@ impl<'a> Parser<'a> {
             self.avancar();
         }
         // bloco de visibilidade: privado { ... }
-        if let (Some(v), true) = (vis, self.eh(&Tk::AbreChave)) {
+        if let (Some(v), true, false, false) = (vis, self.eh(&Tk::AbreChave), estatico, abstrato) {
             let abre = self.avancar().span;
             return self.membros(tipo, v, membros, abre);
         }
