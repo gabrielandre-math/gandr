@@ -1,0 +1,13 @@
+erro[E3008]: ErroDeEstrutura: o grafo não tem a aresta escola -> casa
+ --> grafo_aresta_ausente.gandr:8:9
+  |
+8 | escreva(g.peso("escola", "casa"))
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
+  |
+  = pilha de chamadas (a mais recente primeiro):
+      em peso (biblioteca/estruturas.gandr:2688:9)
+      em principal (grafo_aresta_ausente.gandr:8:9)
+  = explicação: a lista de adjacência de `escola` não tem `casa`
+  = sugestão: teste antes com `temAresta(u, v)`
+  = saiba mais: gandr explicar E3008
+

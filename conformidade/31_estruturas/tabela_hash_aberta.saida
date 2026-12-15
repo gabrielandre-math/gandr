@@ -1,0 +1,7 @@
+TabelaHashAberta[0: -, 1: 1=v1, 2: 9=v9, 3: -, 4: 4=v4, 5: -, 6: 17=v17, 7: -]
+1 4 0.5
+verdadeiro TabelaHashAberta[0: -, 1: 1=v1, 2: x, 3: -, 4: 4=v4, 5: -, 6: 17=v17, 7: -]
+verdadeiro v17 falso nada
+TabelaHashAberta[0: -, 1: 1=um, 2: x, 3: 25=v25, 4: 4=v4, 5: -, 6: 17=v17, 7: -] [1, 25, 4, 17] ["um", "v25", "v4", "v17"]
+16 5
+TabelaHashAberta[0: -, 1: 1=um, 2: 2=v2, 3: 25=v25, 4: 4=v4, 5: -, 6: 17=v17, 7: -, 8: -, 9: -, 10: -, 11: -, 12: -, 13: -, 14: -, 15: -]

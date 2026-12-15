@@ -1,0 +1,9 @@
+#nível estruturas
+// Posição fora da lista é o erro E3007.
+importar { ListaLigada } de estruturas
+
+var l = novo ListaLigada<texto>()
+l.adicionar("a")
+l.adicionar("b")
+escreva(l[1])
+escreva(l[2])

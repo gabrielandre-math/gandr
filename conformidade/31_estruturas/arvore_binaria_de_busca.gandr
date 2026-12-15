@@ -1,0 +1,23 @@
+#nível estruturas
+// ABB: menores à esquerda, maiores à direita; em ordem sai ordenado.
+importar { ÁrvoreBináriaDeBusca } de estruturas
+
+var abb = novo ÁrvoreBináriaDeBusca<inteiro>()
+para x em [50, 30, 70, 20, 40, 60, 80, 30] { abb.inserir(x) }
+escreva(abb, abb.tamanho(), abb.altura())
+escreva(abb.emOrdem(), abb.mínimo(), abb.máximo())
+escreva(abb.contém(60), abb.contém(65), abb.buscar(40)!.valor, abb.buscar(45))
+// remover uma folha, um nó com um filho e um nó com dois filhos
+escreva(abb.remover(20), abb)
+escreva(abb.remover(30), abb)
+escreva(abb.remover(50), abb)
+escreva(abb.remover(99), abb.tamanho())
+
+// inserir em ordem degenera a árvore numa lista
+var torta = novo ÁrvoreBináriaDeBusca<inteiro>()
+para x em 1..6 { torta.inserir(x) }
+escreva(torta, torta.altura())
+
+var palavras = novo ÁrvoreBináriaDeBusca<texto>()
+para p em ["mar", "casa", "sol", "ave", "luz"] { palavras.inserir(p) }
+escreva(palavras.emOrdem(), palavras.mínimo())

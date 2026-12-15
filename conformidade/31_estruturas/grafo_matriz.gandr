@@ -1,0 +1,18 @@
+#nível estruturas
+// Grafo por matriz de adjacência: dados[i][j] é o peso (0 = sem aresta).
+importar { GrafoMatriz } de estruturas
+
+var m = novo GrafoMatriz(["A", "B", "C", "D"])
+m.adicionarAresta("A", "B", 3)
+m.adicionarAresta("B", "C")
+m.adicionarAresta("C", "D", 2.5)
+escreva(m)
+escreva(m.dados[0], m.rótulos, m.índiceDe("C"))
+escreva(m.vizinhos("B"), m.grau("B"), m.temAresta("C", "B"), m.peso("A", "B"), m.peso("A", "D"))
+escreva(m.númeroDeArestas(), m.tamanho(), m.vértices())
+escreva(m.removerAresta("B", "C"), m.removerAresta("B", "C"), m.númeroDeArestas())
+escreva(m.paraGrafo())
+var d = novo GrafoMatriz(["x", "y"], dirigido: verdadeiro)
+d.adicionarAresta("x", "y", 10)
+escreva(d)
+escreva(d.númeroDeArestas(), d.temAresta("y", "x"))

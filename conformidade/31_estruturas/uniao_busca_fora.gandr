@@ -1,0 +1,7 @@
+#nível estruturas
+// Elemento fora de 0 a n - 1 é o erro E3007.
+importar { UniãoBusca } de estruturas
+
+var u = novo UniãoBusca(3)
+u.unir(0, 2)
+u.unir(1, 3)

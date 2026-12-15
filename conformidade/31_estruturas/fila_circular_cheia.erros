@@ -1,0 +1,13 @@
+erro[E3080]: ErroDeEstrutura: enfileirar numa fila circular cheia (capacidade 2)
+ --> fila_circular_cheia.gandr:8:1
+  |
+8 | c.enfileirar("c")
+  | ^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
+  |
+  = pilha de chamadas (a mais recente primeiro):
+      em enfileirar (biblioteca/estruturas.gandr:315:13)
+      em principal (fila_circular_cheia.gandr:8:1)
+  = explicação: todos os 2 lugares do vetor estão ocupados; a fila circular não cresce
+  = sugestão: confira com `cheia()` antes, ou use `Fila`, que cresce
+  = saiba mais: gandr explicar E3080
+

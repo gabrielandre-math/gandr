@@ -1,0 +1,13 @@
+erro[E3050]: ErroDeValor: o tipo do heap é "mínimo" ou "máximo", mas veio "maior"
+ --> heap_tipo_invalido.gandr:5:9
+  |
+5 | escreva(novo Heap<inteiro>("maior"))
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
+  |
+  = pilha de chamadas (a mais recente primeiro):
+      em construtor (biblioteca/estruturas.gandr:1012:13)
+      em principal (heap_tipo_invalido.gandr:5:9)
+  = explicação: o erro foi lançado com `falhar` e nenhum `tente ... pegue` o tratou
+  = sugestão: envolva a chamada num `tente` e trate o erro num `pegue`
+  = saiba mais: gandr explicar E3050
+

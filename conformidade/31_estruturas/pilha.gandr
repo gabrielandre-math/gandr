@@ -1,0 +1,29 @@
+#nível estruturas
+// Pilha: o topo é o último de `itens`; percorrer vai da base ao topo.
+importar { Pilha } de estruturas
+
+var p = novo Pilha<inteiro>()
+escreva(p, p.vazio(), p.tamanho())
+para i de 1 até 4 { p.empilhar(i * 10) }
+escreva(p, p.topo(), p.tamanho(), p.contém(20), p.contém(25))
+escreva(p.desempilhar(), p.desempilhar(), p)
+para x em p { escreva(x) }
+escreva(p.paraVetor(), p.itens)
+p.limpar()
+escreva(p.vazio())
+
+// parênteses balanceados, o exercício clássico de pilha
+função balanceado(s: texto): lógico {
+    var pilha = novo Pilha<texto>()
+    para c em s {
+        var t = texto(c)
+        se t == "(" ou t == "[" { pilha.empilhar(t) }
+        se t == ")" ou t == "]" {
+            se pilha.vazio() { retorna falso }
+            var abre = pilha.desempilhar()
+            se (t == ")" e abre != "(") ou (t == "]" e abre != "[") { retorna falso }
+        }
+    }
+    retorna pilha.vazio()
+}
+escreva(balanceado("([a + b] * c)"), balanceado("([)]"), balanceado("(("))
