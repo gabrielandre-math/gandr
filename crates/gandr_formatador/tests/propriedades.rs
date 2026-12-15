@@ -205,8 +205,10 @@ fn arquivos_bem_formatados_quase_nao_mudam() {
         }
     }
     println!("{} de {total} arquivos mudam: {mudaram:?}", mudaram.len());
-    // hoje mudam 3: dois blocos de uma linha que passam de 100 colunas e um bloco
+    // hoje mudam 5: dois blocos de uma linha que passam de 100 colunas e um bloco
     // com código na linha da `{` e da `}` (exemplos/poo/banco.gandr e a cópia dele
-    // na conformidade, e conformidade/13_interfaces/agregacao.gandr)
+    // na conformidade, e conformidade/13_interfaces/agregacao.gandr), um arquivo
+    // com quebras de linha CRLF (31_felipe_rezende.gandr) e o `q/2/5` sem espaços
+    // de conformidade/25_expressoes/regex_literal.gandr, que testa o lexador
     assert!(mudaram.len() <= 5, "{mudaram:?}");
 }
