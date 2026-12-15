@@ -488,8 +488,12 @@ pub fn verificar(programa: &Programa, ctx: &mut Contexto) -> Analise {
         // uso antes da atribuição (erro) só depois de os tipos estarem certos
         let erros = crate::dicas::fluxo::antes_de_atribuir(programa, &a);
         a.diagnosticos.extend(erros);
-        let novas = crate::dicas::procurar(programa, &a);
-        a.diagnosticos.extend(novas);
+        let impuras = crate::dicas::pura::efeitos(programa, &a);
+        if impuras.is_empty() {
+            let novas = crate::dicas::procurar(programa, &a);
+            a.diagnosticos.extend(novas);
+        }
+        a.diagnosticos.extend(impuras);
     }
     // `#dicas desligar CÓDIGO` esconde avisos e dicas.
     a.diagnosticos.retain(|d| {
