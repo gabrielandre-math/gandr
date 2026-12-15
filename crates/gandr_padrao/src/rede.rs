@@ -847,6 +847,21 @@ fn requisicao(vm: &mut Vm, metodo: &str, a: &[Valor], com_corpo: bool) -> Result
     executar(vm, p)
 }
 
+/// Texto de uma URL, para outros módulos (o `brasil` consulta o ViaCEP).
+pub(crate) fn obter_texto(vm: &mut Vm, url: &str) -> Resultado<(i64, String)> {
+    let p = Pedido {
+        metodo: "GET".into(),
+        url: url.into(),
+        corpo: None,
+        cabecalhos: vec![("Accept".into(), "application/json".into())],
+        tempo_ms: TEMPO_PADRAO,
+        redirecionamentos: REDIRECIONAMENTOS_PADRAO,
+    };
+    let v = executar(vm, p)?;
+    let r = crate::nativos::como::<RespostaV>(&v).expect("a requisição devolve uma resposta");
+    Ok((r.estado, r.texto()))
+}
+
 fn curl_existe(vm: &mut Vm) -> bool {
     vm.ambiente.rede_permitida()
         && matches!(

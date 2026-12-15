@@ -2662,6 +2662,7 @@ impl<'c> Verificador<'c> {
                 | "rede"
                 | "estatística"
                 | "cripto"
+                | "brasil"
         ) && !self.espacos_importados.contains(canon)
         {
             self.espacos_importados.insert(canon.to_string());

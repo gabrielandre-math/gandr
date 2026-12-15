@@ -135,6 +135,7 @@ pub static ESPACOS: &[&str] = &[
     "rede",
     "estatística",
     "cripto",
+    "brasil",
     // módulo `testes` (seção 13): `teste.pular`, `afirmar.igual`...
     "testes",
     "teste",
@@ -153,6 +154,7 @@ pub static MODULOS_PADRAO: &[&str] = &[
     "rede",
     "estatística",
     "cripto",
+    "brasil",
 ];
 
 nativas! {
@@ -512,6 +514,82 @@ nativas! {
     "cripto.uuid" => "(): texto", "Um identificador único aleatório (UUID versão 4): \"f47ac10b-58cc-4372-a567-0e02b2c3d479\".";
     "cripto.sal" => "(bytes: inteiro = nulo): texto", "Um sal aleatório em hexadecimal (16 bytes se omitido), para guardar junto do hash de uma senha.";
     "cripto.iguais" => "(a: texto, b: texto): lógico", "Compara em tempo constante (o tempo não depende de onde está a diferença), como se deve comparar hashes e códigos.";
+
+    // ----- módulo `brasil` -----
+    "brasil.cpfVálido" => "(cpf: texto): lógico", "Verdadeiro se o CPF tem 11 dígitos, os dois dígitos verificadores certos e não é uma repetição (111.111.111-11). Aceita com ou sem pontuação.";
+    "brasil.formatarCpf" => "(cpf: texto): texto", "O CPF como 123.456.789-09. Falha com E3087 se não tiver 11 dígitos.";
+    "brasil.limparCpf" => "(cpf: texto): texto", "Só os dígitos do CPF.";
+    "brasil.gerarCpf" => "(formatado: lógico = nulo): texto", "Um CPF válido sorteado, para testes (com pontuação se formatado: verdadeiro).";
+    "brasil.cpfRegião" => "(cpf: texto): texto", "Os estados da região fiscal do CPF, pelo nono dígito: 7 dá \"ES, RJ\".";
+    "brasil.cnpjVálido" => "(cnpj: texto): lógico", "Verdadeiro se o CNPJ tem os dígitos verificadores certos. Aceita o CNPJ alfanumérico (letras nas 12 primeiras posições, valendo o código ASCII menos 48), em uso a partir de julho de 2026.";
+    "brasil.formatarCnpj" => "(cnpj: texto): texto", "O CNPJ como 12.345.678/0001-95 (letras do alfanumérico ficam maiúsculas).";
+    "brasil.limparCnpj" => "(cnpj: texto): texto", "Só os dígitos e as letras do CNPJ, em maiúsculas.";
+    "brasil.gerarCnpj" => "(formatado: lógico = nulo, alfanumérico: lógico = nulo): texto", "Um CNPJ válido sorteado, para testes; com alfanumérico: verdadeiro, com letras na raiz e na ordem.";
+    "brasil.cnhVálida" => "(cnh: texto): lógico", "Verdadeiro se o número da CNH (11 dígitos) tem os dígitos verificadores certos.";
+    "brasil.gerarCnh" => "(): texto", "Um número de CNH válido sorteado, para testes.";
+    "brasil.pisVálido" => "(pis: texto): lógico", "Verdadeiro se o PIS/PASEP/NIT (11 dígitos) tem o dígito verificador certo.";
+    "brasil.formatarPis" => "(pis: texto): texto", "O PIS como 123.45678.90-0.";
+    "brasil.gerarPis" => "(formatado: lógico = nulo): texto", "Um PIS válido sorteado, para testes.";
+    "brasil.tituloVálido" => "(título: texto): lógico", "Verdadeiro se o título de eleitor (12 dígitos) tem o estado (01 a 28) e os dígitos verificadores certos.";
+    "brasil.formatarTítulo" => "(título: texto): texto", "O título de eleitor como 1234 5678 9012.";
+    "brasil.gerarTítulo" => "(uf: texto = nulo): texto", "Um título de eleitor válido sorteado, para testes (do estado pedido, se informado).";
+    "brasil.renavamVálido" => "(renavam: texto): lógico", "Verdadeiro se o RENAVAM (11 dígitos; os de 9 ganham zeros à esquerda) tem o dígito verificador certo.";
+    "brasil.gerarRenavam" => "(): texto", "Um RENAVAM válido sorteado, para testes.";
+    "brasil.passaporteVálido" => "(passaporte: texto): lógico", "Verdadeiro se o passaporte brasileiro tem duas letras e seis dígitos (AB123456).";
+    "brasil.processoVálido" => "(número: texto): lógico", "Verdadeiro se o número de processo judicial (padrão CNJ, 20 dígitos) tem o dígito verificador certo (módulo 97).";
+    "brasil.formatarProcesso" => "(número: texto): texto", "O processo no padrão CNJ: 0000000-00.0000.0.00.0000.";
+    "brasil.gerarProcesso" => "(ano: inteiro = nulo, justiça: inteiro = nulo, tribunal: inteiro = nulo, origem: inteiro = nulo): texto", "Um número de processo CNJ válido sorteado, para testes.";
+    "brasil.cepVálido" => "(cep: texto): lógico", "Verdadeiro se o CEP tem 8 dígitos (com ou sem o hífen) e cai numa faixa de algum estado.";
+    "brasil.formatarCep" => "(cep: texto): texto", "O CEP como 01310-100.";
+    "brasil.limparCep" => "(cep: texto): texto", "Só os dígitos do CEP.";
+    "brasil.gerarCep" => "(uf: texto = nulo): texto", "Um CEP sorteado dentro da faixa do estado (ou de qualquer um), para testes.";
+    "brasil.estadoDoCep" => "(cep: texto): texto?", "A sigla do estado pela faixa do CEP (01000-000 a 19999-999 é SP), ou nulo.";
+    "brasil.faixasDeCep" => "(uf: texto): texto[]", "As faixas de CEP do estado, como \"01000-000 a 19999-999\".";
+    "brasil.consultarCep" => "(cep: texto): dicionário<texto, qualquer>?",
+        "Consulta o endereço no ViaCEP (precisa de rede e do curl, pois o serviço é https): dicionário com cep, logradouro, bairro, localidade e uf, ou nulo se o CEP não existir.";
+    "brasil.telefoneVálido" => "(telefone: texto): lógico", "Verdadeiro se é um fixo (10 dígitos com DDD) ou celular (11, começando com 9) com DDD que existe. Aceita +55 e pontuação.";
+    "brasil.celularVálido" => "(telefone: texto): lógico", "Verdadeiro se é um celular: DDD que existe e 9 dígitos começando com 9.";
+    "brasil.fixoVálido" => "(telefone: texto): lógico", "Verdadeiro se é um telefone fixo: DDD que existe e 8 dígitos começando de 2 a 5.";
+    "brasil.formatarTelefone" => "(telefone: texto): texto", "O telefone como (21) 98765-4321 ou (21) 3456-7890.";
+    "brasil.limparTelefone" => "(telefone: texto): texto", "Só os dígitos do telefone (sem o +55).";
+    "brasil.gerarTelefone" => "(celular: lógico = nulo, uf: texto = nulo): texto", "Um telefone sorteado com DDD que existe (celular, se pedido), para testes.";
+    "brasil.dddVálido" => "(ddd: inteiro): lógico", "Verdadeiro se o DDD existe.";
+    "brasil.estadoDoDdd" => "(ddd: inteiro): texto?", "A sigla do estado do DDD (21 dá \"RJ\"), ou nulo.";
+    "brasil.ddds" => "(uf: texto): inteiro[]", "Os DDDs do estado.";
+    "brasil.placaVálida" => "(placa: texto): lógico", "Verdadeiro para placa antiga (ABC-1234) ou Mercosul (ABC1D23).";
+    "brasil.tipoDaPlaca" => "(placa: texto): texto?", "\"antiga\", \"mercosul\" ou nulo se não for placa.";
+    "brasil.formatarPlaca" => "(placa: texto): texto", "A placa em maiúsculas: antiga com hífen (ABC-1234), Mercosul sem (ABC1D23).";
+    "brasil.placaParaMercosul" => "(placa: texto): texto", "Converte a placa antiga: o segundo número vira letra (0 vira A, 1 vira B...), ABC-1234 dá ABC1C34.";
+    "brasil.gerarPlaca" => "(mercosul: lógico = nulo): texto", "Uma placa sorteada (Mercosul, se pedido), para testes.";
+    "brasil.boletoVálido" => "(linha: texto): lógico", "Verdadeiro se a linha digitável do boleto bancário (47 dígitos) tem os três dígitos dos campos e o dígito geral certos.";
+    "brasil.formatarBoleto" => "(linha: texto): texto", "A linha digitável com pontos e espaços: 00190.00009 01234.567898 ...";
+    "brasil.infoBoleto" => "(linha: texto): dicionário<texto, qualquer>",
+        "Banco, moeda, valor e vencimento da linha digitável. O vencimento vem do fator (dias desde 7/10/1997, que recomeçou em 1000 em 22/2/2025) e é nulo quando o fator é zero. Como o fator se repete a cada ciclo, vale a data mais perto de hoje.";
+    "brasil.gerarBoleto" => "(valor: real = nulo, banco: inteiro = nulo, vencimento: qualquer = nulo): texto", "Uma linha digitável válida, para testes.";
+    "brasil.emailVálido" => "(email: texto): lógico", "Verdadeiro se o e-mail tem o formato nome@domínio.extensão.";
+    "brasil.moeda" => "(valor: real): texto", "O valor em reais: 1234.56 dá \"R$ 1.234,56\" e -5 dá \"-R$ 5,00\".";
+    "brasil.lerMoeda" => "(t: texto): real", "Lê um valor em reais: \"R$ 1.234,56\" dá 1234.56.";
+    "brasil.porExtenso" => "(número: qualquer, gênero: texto = nulo): texto",
+        "O número por extenso em português: 1234 dá \"mil duzentos e trinta e quatro\". Aceita até quatrilhões e negativos; gênero \"f\" dá \"duas\", \"duzentas\".";
+    "brasil.moedaPorExtenso" => "(valor: real): texto", "O valor em reais por extenso: 1234.5 dá \"mil duzentos e trinta e quatro reais e cinquenta centavos\".";
+    "brasil.ordinal" => "(número: inteiro, gênero: texto = nulo): texto", "O ordinal por extenso: 23 dá \"vigésimo terceiro\" (gênero \"f\": \"vigésima terceira\").";
+    "brasil.capitalizar" => "(t: texto): texto", "Primeira letra de cada palavra maiúscula, menos as partículas de, da, do, das, dos e e: \"maria da silva\" dá \"Maria da Silva\".";
+    "brasil.estados" => "(): dicionário<texto, qualquer>[]", "Os 27 estados (com o DF), em ordem de sigla: dicionários com sigla, nome, capital, região e código IBGE.";
+    "brasil.estado" => "(sigla: texto): dicionário<texto, qualquer>?", "O estado pela sigla (\"rj\" ou \"RJ\") ou pelo nome (\"Rio de Janeiro\"), ou nulo.";
+    "brasil.siglas" => "(): texto[]", "As 27 siglas, em ordem alfabética.";
+    "brasil.regiões" => "(): texto[]", "As cinco regiões: Norte, Nordeste, Centro-Oeste, Sudeste e Sul.";
+    "brasil.estadosDaRegião" => "(região: texto): texto[]", "As siglas dos estados da região.";
+    "brasil.capital" => "(uf: texto): texto", "A capital do estado.";
+    "brasil.municípios" => "(uf: texto): texto[]", "Os nomes dos municípios do estado, consultados no serviço do IBGE (precisa de rede e do curl).";
+    "brasil.páscoa" => "(ano: inteiro): qualquer", "A data do domingo de Páscoa no ano (algoritmo de Meeus/Jones/Butcher, calendário gregoriano).";
+    "brasil.feriados" => "(ano: inteiro, facultativos: lógico = nulo): dicionário<texto, qualquer>[]",
+        "Os feriados nacionais do ano em ordem: dicionários com data, nome e tipo (\"feriado\" ou \"facultativo\"). Carnaval (47 dias antes da Páscoa), Sexta-feira Santa (2 antes) e Corpus Christi (60 depois) são calculados a partir da Páscoa. Carnaval (segunda e terça) e Corpus Christi vêm com o tipo \"facultativo\", por serem pontos facultativos na lei federal; com facultativos: falso, ficam de fora.";
+    "brasil.éFeriado" => "(data: qualquer): lógico", "Verdadeiro se a data (uma data do módulo tempo ou um texto \"25/12/2026\") é feriado nacional ou ponto facultativo nacional (Carnaval, Corpus Christi).";
+    "brasil.nomeDoFeriado" => "(data: qualquer): texto?", "O nome do feriado nacional na data, ou nulo.";
+    "brasil.éDiaÚtil" => "(data: qualquer): lógico", "Verdadeiro se não é sábado, domingo, feriado nacional nem ponto facultativo nacional (os feriados estaduais e municipais não entram).";
+    "brasil.diasÚteis" => "(início: qualquer, fim: qualquer): inteiro", "Quantos dias úteis há de início a fim, os dois incluídos (negativo se fim vier antes).";
+    "brasil.somarDiasÚteis" => "(data: qualquer, dias: inteiro): qualquer", "A data depois de tantos dias úteis (ou antes, com número negativo).";
+    "brasil.próximoDiaÚtil" => "(data: qualquer): qualquer", "A própria data, se for dia útil, ou o próximo dia útil.";
 
     "inteiroGrande" => "(valor: qualquer): inteiroGrande",
         "Converte para inteiroGrande, o inteiro sem limite de tamanho: de inteiro, sem perda; de real e decimal, trunca; de texto, lê os dígitos. O literal 10g já é um inteiroGrande.";
