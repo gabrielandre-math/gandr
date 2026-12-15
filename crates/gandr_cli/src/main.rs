@@ -77,6 +77,11 @@ Uso:
                                      entrada e saída padrão
   gandr dap                          depurador (DAP) para editores, pela entrada e
                                      saída padrão
+  gandr depurar --texto <arquivo>    depurador em texto, com comandos em português
+                                     (passo, continuar, pilha, variáveis, parar em
+                                     <linha>, voltar); digite ajuda para a lista
+        --porta <n>                  atende por TCP em 127.0.0.1:n em vez do teclado
+        --entrada <arquivo>          entrada do programa
   gandr --versão                     mostra a versão
 ";
 
@@ -453,6 +458,7 @@ fn main() -> ExitCode {
         Some("corrigir") => comandos::cmd_corrigir(&args[1..]),
         Some("lsp") => comandos::lsp::cmd_lsp(&args[1..]),
         Some("dap") => comandos::dap::cmd_dap(&args[1..]),
+        Some("depurar") => comandos::depurar::cmd_depurar(&args[1..]),
         Some("--versão") | Some("--versao") | Some("-V") => {
             println!("gandr {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS

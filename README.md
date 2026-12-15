@@ -308,6 +308,7 @@ gandr exemplos/notas.gandr
 | `gandr corrigir exercicio.toml respostas/` | corrige as respostas da turma: notas, CSV e relatórios |
 | `gandr ajuda texto.dividir` | explica uma palavra-chave, tipo, função, método ou módulo |
 | `gandr lsp` e `gandr dap` | servidor de linguagem e depurador para editores |
+| `gandr depurar --texto programa.gandr [--porta 4711]` | depurador em texto com comandos em português (`passo`, `continuar`, `pilha`, `variáveis`, `parar em 5`, `voltar`), pelo teclado ou por TCP local |
 | `gandr repl` ou só `gandr` | modo interativo |
 
 O modo interativo aceita blocos de várias linhas e mostra o valor das expressões:
