@@ -4,6 +4,6 @@ erro[E2009]: `matemática` não tem `raizCubica`
 2 | escreva(matemática.raizCubica(27))
   |                    ^^^^^^^^^^ nome desconhecido
   |
-  = nota: `matemática` tem: pi, e, infinito, raiz, potência, seno, cosseno, tangente, arcoSeno, arcoCosseno, arcoTangente, arcoTangente2, log, log10, log2, exp, piso, teto, arredondar, absoluto, radianos, graus, mdc, mmc, fatorial
+  = nota: `matemática` tem: pi, e, infinito, raiz, potência, seno, cosseno, tangente, arcoSeno, arcoCosseno, arcoTangente, arcoTangente2, log, log10, log2, exp, piso, teto, arredondar, absoluto, radianos, graus, mdc, mmc, fatorial, combinação, arranjo, permutação, combinações, permutações, fibonacci, éPrimo, primos, bhaskara, hipotenusa, distância, pontoMédio, inclinação, áreaPolígono, produtoEscalar, produtoVetorial, norma, normalizar, somarVetores, subtrairVetores, multiplicarVetor, ânguloEntre, identidade, transposta, somarMatrizes, multiplicarMatrizes, determinante, inversa, fração
   = saiba mais: gandr explicar E2009
 

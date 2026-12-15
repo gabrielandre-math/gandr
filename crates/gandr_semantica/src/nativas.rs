@@ -18,6 +18,14 @@ pub enum Receptor {
     Tupla,
     Intervalo,
     Conjunto,
+    // Valores opacos da biblioteca padrão (`gandr_vm::ValorNativo`).
+    Regex,
+    Correspondencia,
+    Arquivo,
+    Data,
+    Duracao,
+    Cronometro,
+    Fracao,
 }
 
 impl Receptor {
@@ -32,8 +40,35 @@ impl Receptor {
             Receptor::Tupla => "tupla",
             Receptor::Intervalo => "intervalo",
             Receptor::Conjunto => "conjunto",
+            Receptor::Regex => "regex",
+            Receptor::Correspondencia => "correspondência",
+            Receptor::Arquivo => "arquivo",
+            Receptor::Data => "data",
+            Receptor::Duracao => "duração",
+            Receptor::Cronometro => "cronômetro",
+            Receptor::Fracao => "fração",
         }
     }
+
+    /// Todos os receptores, na ordem dos códigos usados pela máquina virtual.
+    pub const TODOS: [Receptor; 16] = [
+        Receptor::Texto,
+        Receptor::Caractere,
+        Receptor::Inteiro,
+        Receptor::Real,
+        Receptor::Vetor,
+        Receptor::Dicionario,
+        Receptor::Tupla,
+        Receptor::Intervalo,
+        Receptor::Conjunto,
+        Receptor::Regex,
+        Receptor::Correspondencia,
+        Receptor::Arquivo,
+        Receptor::Data,
+        Receptor::Duracao,
+        Receptor::Cronometro,
+        Receptor::Fracao,
+    ];
 }
 
 pub struct DefNativa {
@@ -115,7 +150,7 @@ nativas! {
     "leia.reais" => "(mensagem: texto = nulo): real[]",
         "Lê vários reais numa linha, separados por espaço.";
     "tamanho" => "(valor: qualquer): inteiro",
-        "Quantidade de elementos de um texto, vetor, dicionário, tupla ou intervalo.";
+        "Quantidade de elementos de um texto, vetor, dicionário, conjunto, tupla ou intervalo. Num texto, conta grafemas (o que a pessoa vê como uma letra): tamanho(\"👍🏽\") é 1.";
     "texto" => "(valor: qualquer): texto",
         "Representação em texto de qualquer valor, em português: verdadeiro, [1, 2], {\"a\": 1}.";
     "inteiro" => "(valor: qualquer): inteiro",
@@ -133,9 +168,9 @@ nativas! {
     "formatar" => "(valor: real, casas: inteiro = nulo, largura: inteiro = nulo): texto",
         "Número em texto no formato brasileiro, com vírgula: formatar(3.14159, casas: 2) dá \"3,14\".";
     "máximo", variadico 0 => "(valores: T): T",
-        "Maior entre os valores, ou maior elemento de um vetor.";
+        "Maior entre os valores, ou maior elemento de um vetor. Com `chave:`, compara pelo resultado da função: máximo(nomes, chave: n => n.tamanho()).";
     "mínimo", variadico 0 => "(valores: T): T",
-        "Menor entre os valores, ou menor elemento de um vetor.";
+        "Menor entre os valores, ou menor elemento de um vetor. Com `chave:`, compara pelo resultado da função: mínimo(nomes, chave: n => n.tamanho()).";
     "somar" => "(valores: T[]): T", "Soma dos elementos de um vetor de números.";
     "absoluto" => "(x: T): T", "Valor absoluto de um número.";
     "arredondar" => "(x: real, casas: inteiro = nulo): real",
@@ -144,7 +179,8 @@ nativas! {
     "potência" => "(base: real, expoente: real): real", "base elevada ao expoente, como real.";
     "vetor" => "(tamanho: inteiro, valor: T): T[]", "Vetor com `tamanho` cópias de `valor`: vetor(3, 0) dá [0, 0, 0].";
     "intervalo" => "(início: inteiro, fim: inteiro): intervalo", "O mesmo que início..fim (sem incluir o fim).";
-    "ordenado" => "(valores: T[]): T[]", "Cópia ordenada do vetor, sem alterar o original.";
+    "ordenado" => "(valores: T[], chave: função(T): U = nulo): T[]",
+        "Cópia ordenada do vetor, sem alterar o original. Com `chave:`, ordena pelo resultado da função (estável).";
     "mapear" => "(valores: T[], f: função(T): U): U[]", "Vetor com f aplicada a cada elemento.";
     "filtrar" => "(valores: T[], f: função(T): lógico): T[]", "Elementos para os quais f devolve verdadeiro.";
     "reduzir" => "(valores: T[], f: função(U, T): U, inicial: U): U",
@@ -163,6 +199,30 @@ nativas! {
         "Fixa a semente do sorteio, para que o programa sorteie sempre a mesma sequência (útil na correção automática).";
     "aleatório.embaralhar" => "(valores: T[]): vazio", "Embaralha o próprio vetor (Fisher-Yates).";
     "conjunto" => "(valores: T[]): conjunto<T>", "Conjunto com os elementos do vetor, sem repetições.";
+    "lógico" => "(valor: qualquer): lógico",
+        "Converte para lógico: de inteiro, zero é falso; de texto, aceita \"verdadeiro\", \"falso\", \"sim\" e \"não\".";
+    "tupla" => "(valores: T[] = nulo): qualquer", "Tupla com os elementos do vetor: tupla([1, 2]) dá (1, 2).";
+    "dicionário" => "(pares: (K, V)[] = nulo): dicionário<K, V>",
+        "Dicionário com os pares (chave, valor) do vetor, ou vazio: dicionário([(\"a\", 1)]).";
+    "ordenar" => "(valores: T[], comparador: função(T, T): inteiro = nulo): T[]",
+        "Ordena o próprio vetor (merge sort, estável) e o devolve. O comparador devolve negativo, zero ou positivo.";
+    "encontrar" => "(valores: T[], f: função(T): lógico): T?", "O primeiro elemento para o qual f devolve verdadeiro, ou nulo.";
+    "encontrarÍndice" => "(valores: T[], f: função(T): lógico): inteiro?", "A posição do primeiro elemento para o qual f devolve verdadeiro, ou nulo.";
+    "encontrarÚltimo" => "(valores: T[], f: função(T): lógico): T?", "O último elemento para o qual f devolve verdadeiro, ou nulo.";
+    "encontrarÚltimoÍndice" => "(valores: T[], f: função(T): lógico): inteiro?", "A posição do último elemento para o qual f devolve verdadeiro, ou nulo.";
+    "paraCada" => "(valores: T[], f: função(T): U): vazio", "Chama f com cada elemento, em ordem.";
+    "inverter" => "(valores: T): T", "Cópia de trás para frente de um vetor, texto (por grafemas) ou tupla.";
+    "filtrarPor" => "(valores: T[], f: função(T): lógico): T[]", "O mesmo que filtrar (nome da Delégua).";
+    "incluído" => "(valores: T[], item: T): lógico", "Verdadeiro se o vetor tem o elemento (nome da Delégua).";
+    "primeiroEmCondição" => "(valores: T[], f: função(T): lógico): T?", "O mesmo que encontrar (nome da Delégua).";
+    "todosEmCondição" => "(valores: T[], f: função(T): lógico): lógico", "O mesmo que todos (nome da Delégua).";
+    "aleatórioEntre" => "(mínimo: inteiro, máximo: inteiro): inteiro",
+        "Inteiro sorteado entre mínimo e máximo, incluindo os dois (nome da Delégua para aleatório.inteiro).";
+    "longo" => "(valor: qualquer): inteiro", "O mesmo que inteiro (nome da Delégua).";
+    "número" => "(valor: qualquer): real", "O mesmo que real (nome da Delégua).";
+    "regex" => "(expressão: texto, opções: texto = nulo): qualquer",
+        "Expressão regular. Opções: i (ignora maiúsculas), m (^ e $ em cada linha), s (o ponto pega quebra de linha). Aceita classes [a-z], \\d \\w \\s \\b, quantificadores gulosos e preguiçosos (*?), grupos (...), grupos nomeados (?<nome>...) e alternativas a|b.";
+    "aleatório.amostra" => "(valores: T[], quantidade: inteiro): T[]", "Sorteia `quantidade` elementos diferentes do vetor (sem repetir posições).";
 
     "matemática.pi" => ": real", "A razão entre o perímetro e o diâmetro de um círculo: 3.141592653589793.";
     "matemática.e" => ": real", "A base dos logaritmos naturais: 2.718281828459045.";
@@ -189,12 +249,58 @@ nativas! {
     "matemática.mdc" => "(a: inteiro, b: inteiro): inteiro", "Máximo divisor comum.";
     "matemática.mmc" => "(a: inteiro, b: inteiro): inteiro", "Mínimo múltiplo comum.";
     "matemática.fatorial" => "(n: inteiro): inteiro", "n! (falha com E3001 se não couber num inteiro).";
+    "matemática.combinação" => "(n: inteiro, k: inteiro): inteiro", "Quantas escolhas de k entre n, sem importar a ordem: C(n, k).";
+    "matemática.arranjo" => "(n: inteiro, k: inteiro): inteiro", "Quantas filas de k entre n, importando a ordem: A(n, k).";
+    "matemática.permutação" => "(n: inteiro): inteiro", "Quantas ordens possíveis para n elementos: n!.";
+    "matemática.combinações" => "(valores: T[], k: inteiro): T[][]", "Todas as combinações de k elementos do vetor, em ordem.";
+    "matemática.permutações" => "(valores: T[]): T[][]", "Todas as ordens dos elementos do vetor (até 9 elementos).";
+    "matemática.fibonacci" => "(n: inteiro): inteiro", "O n-ésimo número de Fibonacci (fibonacci(0) é 0, fibonacci(1) é 1).";
+    "matemática.éPrimo" => "(n: inteiro): lógico", "Verdadeiro se n é primo.";
+    "matemática.primos" => "(limite: inteiro): inteiro[]", "Os primos até o número, pelo crivo de Eratóstenes.";
+    "matemática.bhaskara" => "(a: real, b: real, c: real): real[]", "As raízes reais de ax² + bx + c = 0, em ordem crescente (vazio se não houver).";
+    "matemática.hipotenusa" => "(a: real, b: real): real", "A hipotenusa do triângulo retângulo de catetos a e b.";
+    "matemática.distância" => "(p: T[], q: U[]): real", "Distância entre dois pontos dados por coordenadas: distância([0, 0], [3, 4]) dá 5.";
+    "matemática.pontoMédio" => "(p: T[], q: U[]): real[]", "O ponto no meio do segmento pq.";
+    "matemática.inclinação" => "(p: T[], q: U[]): real", "A inclinação (coeficiente angular) da reta que passa por p e q.";
+    "matemática.áreaPolígono" => "(vértices: T[][]): real", "Área do polígono pelos vértices em ordem (fórmula do cadarço).";
+    "matemática.produtoEscalar" => "(u: T[], v: U[]): real", "Produto escalar de dois vetores.";
+    "matemática.produtoVetorial" => "(u: T[], v: U[]): real[]", "Produto vetorial de dois vetores de 3 coordenadas.";
+    "matemática.norma" => "(v: T[]): real", "O comprimento do vetor.";
+    "matemática.normalizar" => "(v: T[]): real[]", "O vetor com a mesma direção e comprimento 1.";
+    "matemática.somarVetores" => "(u: T[], v: U[]): real[]", "Soma coordenada a coordenada.";
+    "matemática.subtrairVetores" => "(u: T[], v: U[]): real[]", "Diferença coordenada a coordenada.";
+    "matemática.multiplicarVetor" => "(v: T[], k: real): real[]", "O vetor multiplicado pelo número k.";
+    "matemática.ânguloEntre" => "(u: T[], v: U[]): real", "O ângulo entre dois vetores, em radianos.";
+    "matemática.identidade" => "(n: inteiro): real[][]", "A matriz identidade n x n.";
+    "matemática.transposta" => "(m: T[][]): real[][]", "A matriz com linhas e colunas trocadas.";
+    "matemática.somarMatrizes" => "(a: T[][], b: U[][]): real[][]", "Soma de duas matrizes do mesmo tamanho.";
+    "matemática.multiplicarMatrizes" => "(a: T[][], b: U[][]): real[][]", "Produto de matrizes (colunas de a = linhas de b).";
+    "matemática.determinante" => "(m: T[][]): real", "Determinante de uma matriz quadrada (eliminação de Gauss).";
+    "matemática.inversa" => "(m: T[][]): real[][]", "A matriz inversa (falha se o determinante for zero).";
+    "matemática.fração" => "(numerador: qualquer, denominador: inteiro = nulo): qualquer",
+        "Fração exata, sempre simplificada: fração(6, 8) é 3/4. Também aceita um real (fração(0.75)) ou um texto (fração(\"3/4\")).";
 
     "tempo.agora" => "(): real", "Segundos desde 1/1/1970, com fração.";
     "tempo.milissegundos" => "(): inteiro", "Milissegundos desde que o programa começou (para medir duração).";
     "tempo.dormir" => "(milissegundos: inteiro): vazio", "Espera o tempo pedido antes de continuar.";
     "tempo.data" => "(): texto", "A data de hoje no formato dd/mm/aaaa (horário UTC).";
     "tempo.hora" => "(): texto", "A hora atual no formato hh:mm:ss (horário UTC).";
+    "tempo.dataHora" => "(fuso: qualquer = nulo): qualquer",
+        "A data e a hora de agora, no fuso pedido (Brasília, UTC-3, se omitido). O fuso pode ser horas (-4), um texto (\"UTC+1\") ou uma capital (\"Manaus\").";
+    "tempo.criarData" => "(ano: inteiro, mês: inteiro, dia: inteiro, hora: inteiro = nulo, minuto: inteiro = nulo, segundo: inteiro = nulo, fuso: qualquer = nulo): qualquer",
+        "Uma data do calendário (horário de Brasília se o fuso for omitido). Falha com E3012 para datas que não existem, como 30/02.";
+    "tempo.lerData" => "(texto_data: texto, fuso: qualquer = nulo): qualquer",
+        "Lê uma data escrita como \"15/12/2026\", \"15/12/2026 14:30\" ou \"2026-12-15T14:30:00-03:00\".";
+    "tempo.duração" => "(dias: real = nulo, horas: real = nulo, minutos: real = nulo, segundos: real = nulo, milissegundos: real = nulo): qualquer",
+        "Uma duração: tempo.duração(horas: 1, minutos: 30). Some a uma data com data.somar(d).";
+    "tempo.cronômetro" => "(): qualquer", "Um cronômetro já rodando; use parar(), continuar(), zerar() e decorrido().";
+    "tempo.fusos" => "(): texto[]", "Os nomes de fuso horário conhecidos (capitais brasileiras e UTC).";
+    "tempo.nomeDoMês" => "(mês: inteiro): texto", "O nome do mês em português: 1 é janeiro.";
+    "tempo.nomeDoDia" => "(dia: inteiro): texto", "O nome do dia da semana: 0 é domingo, 6 é sábado.";
+    "tempo.meses" => "(): texto[]", "Os nomes dos meses, de janeiro a dezembro.";
+    "tempo.diasDaSemana" => "(): texto[]", "Os nomes dos dias da semana, de domingo a sábado.";
+    "tempo.éBissexto" => "(ano: inteiro): lógico", "Verdadeiro se o ano tem 29 de fevereiro.";
+    "tempo.diasNoMês" => "(ano: inteiro, mês: inteiro): inteiro", "Quantos dias tem o mês naquele ano.";
 
     "arquivos.ler" => "(caminho: texto): texto", "Todo o conteúdo do arquivo. Falha com ErroDeArquivo se não conseguir ler.";
     "arquivos.linhas" => "(caminho: texto): texto[]", "As linhas do arquivo.";
@@ -202,16 +308,52 @@ nativas! {
     "arquivos.acrescentar" => "(caminho: texto, conteúdo: texto): vazio", "Acrescenta o conteúdo ao fim do arquivo.";
     "arquivos.existe" => "(caminho: texto): lógico", "Verdadeiro se o arquivo existe.";
     "arquivos.remover" => "(caminho: texto): vazio", "Apaga o arquivo.";
+    "arquivos.apagar" => "(caminho: texto): vazio", "Apaga o arquivo ou a pasta vazia.";
+    "arquivos.listar" => "(pasta: texto = nulo): texto[]", "Os nomes dentro da pasta (a atual se omitida), em ordem alfabética.";
+    "arquivos.abrir" => "(caminho: texto, modo: texto = nulo): qualquer",
+        "Abre o arquivo para ler (\"l\", o padrão), escrever do zero (\"e\") ou acrescentar (\"a\"). Use com `tendo arquivos.abrir(c) como arq { ... }` para fechar sozinho.";
+    "arquivos.caminho", variadico 0 => "(partes: qualquer): texto", "Junta as partes de um caminho com a barra do sistema: arquivos.caminho(\"dados\", \"notas.csv\").";
+    "arquivos.nome" => "(caminho: texto): texto", "O nome do arquivo, sem as pastas: \"notas.csv\".";
+    "arquivos.extensão" => "(caminho: texto): texto", "A extensão, sem o ponto: \"csv\" (vazio se não houver).";
+    "arquivos.semExtensão" => "(caminho: texto): texto", "O nome do arquivo sem a extensão: \"notas\".";
+    "arquivos.pasta" => "(caminho: texto): texto", "A pasta onde o arquivo está.";
+    "arquivos.absoluto" => "(caminho: texto): texto", "O caminho completo, a partir da raiz.";
+    "arquivos.éPasta" => "(caminho: texto): lógico", "Verdadeiro se o caminho é uma pasta.";
+    "arquivos.éArquivo" => "(caminho: texto): lógico", "Verdadeiro se o caminho é um arquivo comum.";
+    "arquivos.criarPasta" => "(caminho: texto): vazio", "Cria a pasta (e as que faltarem no caminho).";
+    "arquivos.tamanho" => "(caminho: texto): inteiro", "Tamanho do arquivo em bytes.";
+    "arquivos.copiar" => "(origem: texto, destino: texto): vazio", "Copia o arquivo.";
+    "arquivos.mover" => "(origem: texto, destino: texto): vazio", "Move ou renomeia o arquivo.";
+    "arquivos.pastaAtual" => "(): texto", "A pasta de onde o programa foi executado.";
 
     "sistema.argumentos" => "(): texto[]", "Os argumentos passados ao programa na linha de comando.";
     "sistema.sair" => "(código: inteiro = nulo): vazio", "Termina o programa com o código de saída (0 se omitido).";
     "sistema.variável" => "(nome: texto): texto?", "Valor de uma variável de ambiente, ou nulo.";
     "sistema.plataforma" => "(): texto", "O sistema operacional: linux, macos ou windows.";
+    "sistema.executar" => "(comando: texto, argumentos: texto[] = nulo): dicionário<texto, qualquer>",
+        "Roda outro programa e espera ele terminar. Devolve {\"código\": ..., \"saída\": ..., \"erro\": ...}. Falha com E3073 se o programa não existir.";
+    "sistema.escreverErro", variadico 0 => "(valores: qualquer): vazio", "Escreve na saída de erro (stderr), não na saída normal.";
+    "sistema.arquitetura" => "(): texto", "A arquitetura do processador: x86_64, aarch64...";
+    "sistema.argumentosNomeados" => "(): dicionário<texto, texto>",
+        "Os argumentos no formato --nome=valor, --nome valor ou --opção (que vale \"verdadeiro\").";
+    "sistema.argumento" => "(nome: texto, se_ausente: texto = nulo): texto?", "O valor do argumento --nome, ou `se_ausente` (nulo se omitido).";
+    "sistema.variáveis" => "(): dicionário<texto, texto>", "Todas as variáveis de ambiente, em ordem alfabética.";
 
-    "formatos.json" => "(valor: qualquer): texto", "O valor em JSON (vetores, dicionários, registros e objetos viram listas e objetos JSON).";
+    "formatos.json" => "(valor: qualquer, recuo: inteiro = nulo): texto", "O valor em JSON (vetores, dicionários, registros e objetos viram listas e objetos JSON). Com `recuo`, uma entrada por linha.";
     "formatos.moeda" => "(valor: real): texto", "O valor em reais: formatos.moeda(1234.5) dá \"R$ 1.234,50\".";
     "formatos.porcentagem" => "(valor: real, casas: inteiro = nulo): texto", "A fração como porcentagem: formatos.porcentagem(0.256) dá \"25,6%\".";
     "formatos.milhares" => "(valor: inteiro): texto", "O número com ponto separando os milhares: 1.234.567.";
+    "formatos.lerJson" => "(texto_json: texto): qualquer",
+        "Lê JSON: objetos viram dicionários, listas viram vetores. Falha com E3072 (e a linha) se o texto estiver mal formatado.";
+    "formatos.csv" => "(linhas: qualquer, separador: texto = nulo): texto",
+        "Texto CSV a partir de um vetor de vetores, ou de dicionários (as chaves viram o cabeçalho). Células com vírgula ou aspas ficam entre aspas.";
+    "formatos.lerCsv" => "(texto_csv: texto, separador: texto = nulo, cabeçalho: lógico = nulo, números: lógico = nulo): qualquer",
+        "Lê CSV: um vetor de linhas (vetores de textos). Com `cabeçalho: verdadeiro`, cada linha vira um dicionário; com `números: verdadeiro`, células numéricas viram números.";
+    "formatos.yaml" => "(valor: qualquer): texto", "O valor em YAML.";
+    "formatos.lerYaml" => "(texto_yaml: texto): qualquer",
+        "Lê YAML simples: dicionários e listas por recuo, valores em linha [a, b] e {a: 1}, textos com ou sem aspas, comentários #.";
+    "formatos.toml" => "(valor: qualquer): texto", "O dicionário em TOML (dicionários dentro viram [tabelas]).";
+    "formatos.lerToml" => "(texto_toml: texto): qualquer", "Lê TOML: chaves, [tabelas], [[listas de tabelas]], textos, números, lógicos, listas e tabelas em linha.";
 
     // Recursos de ensino (seções 12.2, 12.3 e 12.6 da especificação).
     "medir" => "(bloco: função(): T): Medição",
@@ -271,22 +413,22 @@ nativas! {
 }
 
 metodos! {
-    Texto."tamanho" => "(): inteiro", "Quantidade de caracteres (acentos combinados contam junto com a letra).";
+    Texto."tamanho" => "(): inteiro", "Quantidade de grafemas, o que a pessoa vê como uma letra: \"é\" com acento combinado, \"👍🏽\" e \"🇧🇷\" contam 1.";
     Texto."vazio" => "(): lógico", "Verdadeiro se o texto não tem caracteres.";
     Texto."maiúsculo" => "(): texto", "O texto em letras maiúsculas.";
     Texto."minúsculo" => "(): texto", "O texto em letras minúsculas.";
     Texto."aparar" => "(): texto", "O texto sem espaços no começo e no fim.";
-    Texto."dividir" => "(separador: texto = nulo): texto[]", "Partes do texto. Sem separador, divide nos espaços.";
+    Texto."dividir" => "(separador: qualquer = nulo): texto[]", "Partes do texto. Sem separador, divide nos espaços; com separador vazio, em grafemas; com uma regex, onde ela corresponder.";
     Texto."inclui" => "(parte: texto): lógico", "Verdadeiro se o texto contém a parte.";
     Texto."contém" => "(parte: texto): lógico", "Verdadeiro se o texto contém a parte.";
     Texto."começaCom" => "(prefixo: texto): lógico", "Verdadeiro se o texto começa com o prefixo.";
     Texto."terminaCom" => "(sufixo: texto): lógico", "Verdadeiro se o texto termina com o sufixo.";
     Texto."substituir" => "(antigo: texto, novo_texto: texto): texto", "Troca todas as ocorrências de `antigo` por `novo_texto`.";
-    Texto."fatiar" => "(início: inteiro, fim: inteiro = nulo): texto", "Pedaço do texto do início até antes do fim. Posições negativas contam do fim.";
-    Texto."caracteres" => "(): caractere[]", "Vetor com os caracteres do texto.";
+    Texto."fatiar" => "(início: inteiro, fim: inteiro = nulo): texto", "Pedaço do texto do início até antes do fim, contando grafemas. Posições negativas contam do fim.";
+    Texto."caracteres" => "(): caractere[]", "Vetor com os grafemas do texto (um emoji composto é um elemento só).";
     Texto."repetir" => "(vezes: inteiro): texto", "O texto repetido.";
-    Texto."inverter" => "(): texto", "O texto de trás para frente.";
-    Texto."encontrar" => "(parte: texto): inteiro?", "Posição da primeira ocorrência, ou nulo.";
+    Texto."inverter" => "(): texto", "O texto de trás para frente, por grafemas (os acentos e emojis compostos continuam inteiros).";
+    Texto."encontrar" => "(parte: texto): inteiro?", "Posição (em grafemas) da primeira ocorrência, ou nulo.";
     Texto."contar" => "(parte: texto): inteiro", "Quantas vezes a parte aparece, sem sobreposição.";
     Texto."linhas" => "(): texto[]", "Vetor com as linhas do texto.";
     Texto."éNúmero" => "(): lógico", "Verdadeiro se o texto é um número inteiro ou real.";
@@ -319,7 +461,7 @@ metodos! {
 
     Vetor."tamanho" => "(): inteiro", "Quantidade de elementos.";
     Vetor."vazio" => "(): lógico", "Verdadeiro se o vetor não tem elementos.";
-    Vetor."adicionar", variadico 0 => "(itens: T): vazio", "Acrescenta um ou mais elementos ao final.";
+    Vetor."adicionar", variadico 0 => "(itens: T): T[]", "Acrescenta um ou mais elementos ao final e devolve o próprio vetor, para encadear: v.adicionar(1).adicionar(2).";
     Vetor."inserir" => "(posição: inteiro, item: T): vazio", "Insere o elemento na posição, empurrando os seguintes.";
     Vetor."remover" => "(posição: inteiro): T", "Tira o elemento da posição e o devolve.";
     Vetor."removerÚltimo" => "(): T", "Tira o último elemento e o devolve.";
@@ -354,7 +496,7 @@ metodos! {
     Dicionario."valores" => "(): V[]", "Os valores, na ordem em que foram inseridos.";
     Dicionario."itens" => "(): (K, V)[]", "Os pares (chave, valor), na ordem em que foram inseridos.";
     Dicionario."contém" => "(chave: K): lógico", "Verdadeiro se a chave existe.";
-    Dicionario."obter" => "(chave: K, se_ausente: V): V", "O valor da chave, ou `se_ausente` se ela não existir.";
+    Dicionario."obter" => "(chave: K, se_ausente: V = nulo): V?", "O valor da chave, ou `se_ausente` se ela não existir (nulo se omitido; com `se_ausente`, o resultado não é opcional).";
     Dicionario."remover" => "(chave: K): lógico", "Remove a chave e diz se ela existia.";
     Dicionario."limpar" => "(): vazio", "Remove todos os pares.";
 
@@ -378,6 +520,164 @@ metodos! {
 
     Vetor."trocar" => "(i: inteiro, j: inteiro): vazio",
         "Troca os elementos das posições i e j. Conta como uma troca em `medir` (e como 4 acessos e 2 atribuições).";
+
+    Texto."apararInício" => "(): texto", "O texto sem espaços no começo.";
+    Texto."apararFim" => "(): texto", "O texto sem espaços no fim.";
+    Texto."concatenar", variadico 0 => "(partes: qualquer): texto", "O texto seguido das partes (convertidas em texto).";
+    Texto."encontrarÚltimo" => "(parte: texto): inteiro?", "Posição (em grafemas) da última ocorrência, ou nulo.";
+    Texto."subtexto" => "(início: inteiro, fim: inteiro = nulo): texto", "O mesmo que fatiar (nome da Delégua).";
+    Texto."tudoMaiúsculo" => "(): texto", "O mesmo que maiúsculo (nome da Delégua).";
+    Texto."tudoMinúsculo" => "(): texto", "O mesmo que minúsculo (nome da Delégua).";
+    Texto."partição" => "(separador: texto): (texto, texto, texto)", "Tupla (antes, separador, depois) na primeira ocorrência; sem ela, (texto, \"\", \"\").";
+    Texto."substituirTodos" => "(expressão: qualquer, novo_texto: qualquer): texto",
+        "Troca todas as ocorrências. A expressão é um texto ou uma regex; o novo texto aceita $1 e $<nome> com regex, ou uma função que recebe o trecho encontrado.";
+    Texto."centralizar" => "(largura: inteiro, preenchimento: texto = nulo): texto", "O texto no meio de uma faixa da largura dada.";
+    Texto."preencherEsquerda" => "(largura: inteiro, preenchimento: texto = nulo): texto", "Completa à esquerda até a largura: \"7\".preencherEsquerda(3, \"0\") dá \"007\".";
+    Texto."preencherDireita" => "(largura: inteiro, preenchimento: texto = nulo): texto", "Completa à direita até a largura.";
+    Texto."éLetra" => "(): lógico", "Verdadeiro se o texto não está vazio e só tem letras.";
+    Texto."éDígito" => "(): lógico", "Verdadeiro se o texto não está vazio e só tem dígitos de 0 a 9.";
+    Texto."éEspaço" => "(): lógico", "Verdadeiro se o texto não está vazio e só tem espaços.";
+    Texto."bytes" => "(): inteiro[]", "Os bytes do texto em UTF-8.";
+    Texto."escalares" => "(): caractere[]", "Os escalares Unicode do texto, um por um (um acento combinado é separado da letra).";
+    Texto."grafemas" => "(): texto[]", "Os grafemas do texto como textos.";
+    Texto."corresponde" => "(expressão: qualquer): lógico", "Verdadeiro se o texto inteiro corresponde ao padrão (texto da regex ou regex).";
+    Texto."buscar" => "(expressão: qualquer): qualquer", "A primeira correspondência do padrão (com início, fim e grupos), ou nulo.";
+    Texto."buscarTodos" => "(expressão: qualquer): texto[]", "Todos os trechos que correspondem ao padrão.";
+    Texto."formatar", variadico 0 => "(valores: qualquer): texto",
+        "Preenche o modelo: {} pega o próximo valor, {0} pela posição, {:.2} fixa as casas, {:>8} alinha numa largura.";
+
+    Inteiro."arredondar" => "(casas: inteiro = nulo): inteiro", "O próprio número; com casas negativas, arredonda para dezenas (-1), centenas (-2)...";
+    Inteiro."arredondarParaBaixo" => "(): inteiro", "O próprio número (já é inteiro).";
+    Inteiro."arredondarParaCima" => "(): inteiro", "O próprio número (já é inteiro).";
+    Inteiro."truncar" => "(): inteiro", "O próprio número (já é inteiro).";
+    Inteiro."formatar" => "(casas: inteiro = nulo): texto", "O número em texto; com casas, no formato brasileiro com vírgula.";
+    Inteiro."raiz" => "(): real", "Raiz quadrada.";
+    Inteiro."potência" => "(expoente: inteiro): inteiro", "O número elevado ao expoente (falha se não couber num inteiro).";
+    Inteiro."mdc" => "(outro: inteiro): inteiro", "Máximo divisor comum.";
+    Inteiro."mmc" => "(outro: inteiro): inteiro", "Mínimo múltiplo comum.";
+    Inteiro."éFinito" => "(): lógico", "Sempre verdadeiro para inteiros.";
+    Inteiro."éNaN" => "(): lógico", "Sempre falso para inteiros.";
+    Inteiro."limitar" => "(mínimo: inteiro, máximo: inteiro): inteiro", "O número trazido para dentro da faixa: 15.limitar(0, 10) dá 10.";
+    Real."raiz" => "(): real", "Raiz quadrada.";
+    Real."potência" => "(expoente: real): real", "O número elevado ao expoente.";
+    Real."éFinito" => "(): lógico", "Falso para infinito e NaN.";
+    Real."éNaN" => "(): lógico", "Verdadeiro se o valor não é um número (NaN).";
+    Real."limitar" => "(mínimo: real, máximo: real): real", "O número trazido para dentro da faixa.";
+    Real."paraBinário" => "(): texto", "Representação em base 2, com a parte fracionária: 2.5 dá \"10.1\".";
+    Real."paraHexadecimal" => "(): texto", "Representação em base 16, com a parte fracionária.";
+
+    Vetor."empilhar", variadico 0 => "(itens: T): T[]", "O mesmo que adicionar (nome da Delégua).";
+    Vetor."concatenar", variadico 0 => "(outros: T[]): T[]", "Novo vetor com este seguido dos outros.";
+    Vetor."encaixar", variadico 2 => "(início: inteiro, quantidade: inteiro, novos: T): T[]",
+        "Remove `quantidade` elementos a partir de `início`, põe os novos no lugar e devolve os removidos.";
+    Vetor."filtrarPor" => "(f: função(T): lógico): T[]", "O mesmo que filtrar (nome da Delégua).";
+    Vetor."paraTupla" => "(): qualquer", "Tupla com os elementos do vetor.";
+    Vetor."ordenarPor" => "(chave: função(T): U): vazio",
+        "Ordena o próprio vetor pelo resultado da função (estável): pessoas.ordenarPor(p => p.idade).";
+    Vetor."embaralhar" => "(semente: inteiro = nulo): vazio", "Embaralha o próprio vetor; com semente, sempre do mesmo jeito.";
+    Vetor."buscaBinária" => "(item: T): inteiro?", "Posição do elemento num vetor já ordenado, em O(log n), ou nulo.";
+    Vetor."únicos" => "(): T[]", "Os elementos sem repetição, na ordem em que aparecem.";
+    Vetor."agrupar" => "(chave: função(T): K): dicionário<K, T[]>", "Dicionário da chave para os elementos que a têm.";
+    Vetor."janelas" => "(tamanho: inteiro): T[][]", "Todos os trechos seguidos de `tamanho` elementos: [1, 2, 3].janelas(2) dá [[1, 2], [2, 3]].";
+    Vetor."pedaços" => "(tamanho: inteiro): T[][]", "O vetor cortado em pedaços de `tamanho` (o último pode ser menor).";
+    Vetor."zipar" => "(outro: U[]): (T, U)[]", "Pares formados pelos elementos de mesma posição.";
+    Vetor."encontrar" => "(f: função(T): lógico): T?", "O primeiro elemento para o qual f devolve verdadeiro, ou nulo.";
+    Vetor."encontrarÍndice" => "(f: função(T): lógico): inteiro?", "A posição do primeiro elemento para o qual f devolve verdadeiro, ou nulo.";
+    Vetor."encontrarÚltimo" => "(f: função(T): lógico): T?", "O último elemento para o qual f devolve verdadeiro, ou nulo.";
+    Vetor."encontrarÚltimoÍndice" => "(f: função(T): lógico): inteiro?", "A posição do último elemento para o qual f devolve verdadeiro, ou nulo.";
+    Vetor."paraCada" => "(f: função(T): U): vazio", "Chama f com cada elemento, em ordem.";
+
+    Dicionario."mesclar" => "(outro: dicionário<K, V>): dicionário<K, V>", "Novo dicionário com os pares dos dois (os do outro vencem).";
+    Dicionario."concatenar" => "(outro: dicionário<K, V>): dicionário<K, V>", "O mesmo que mesclar (nome da Delégua).";
+    Dicionario."definirSeAusente" => "(chave: K, valor: V): V", "Guarda o valor se a chave não existir e devolve o valor que ficou.";
+    Dicionario."contar" => "(valor: V): inteiro", "Quantas chaves têm esse valor.";
+
+    Tupla."paraVetor" => "(): qualquer[]", "Vetor com os elementos da tupla.";
+    Tupla."paraTexto" => "(): texto", "A tupla em texto: (1, \"a\").";
+
+    Regex."corresponde" => "(alvo: texto): lógico", "Verdadeiro se o texto inteiro corresponde à expressão.";
+    Regex."buscar" => "(alvo: texto): qualquer", "A primeira correspondência no texto, ou nulo.";
+    Regex."buscarTodos" => "(alvo: texto): qualquer[]", "Todas as correspondências no texto (com posições e grupos).";
+    Regex."substituirTodos" => "(alvo: texto, novo_texto: qualquer): texto", "O texto com cada correspondência trocada ($1 e $<nome> no novo texto, ou uma função).";
+    Regex."dividir" => "(alvo: texto): texto[]", "O texto dividido onde a expressão corresponde.";
+    Regex."padrão" => "(): texto", "O texto do padrão.";
+    Regex."opções" => "(): texto", "As opções (i, m, s).";
+    Regex."nomes" => "(): texto[]", "Os nomes dos grupos nomeados.";
+
+    Correspondencia."texto" => "(): texto", "O trecho encontrado.";
+    Correspondencia."início" => "(): inteiro", "Onde o trecho começa (em grafemas).";
+    Correspondencia."fim" => "(): inteiro", "Onde o trecho termina (exclusive).";
+    Correspondencia."grupo" => "(qual: qualquer = nulo): texto?", "O grupo pelo número (0 é o trecho todo) ou pelo nome; nulo se não participou.";
+    Correspondencia."grupos" => "(): qualquer[]", "Os grupos 1, 2, ... (nulo para os que não participaram).";
+    Correspondencia."nomeados" => "(): dicionário<texto, qualquer>", "Dicionário com os grupos nomeados.";
+
+    Arquivo."lerTudo" => "(): texto", "O resto do conteúdo do arquivo.";
+    Arquivo."lerLinha" => "(): texto?", "A próxima linha (sem a quebra), ou nulo no fim do arquivo.";
+    Arquivo."linhas" => "(): texto[]", "As linhas que faltam ler.";
+    Arquivo."terminou" => "(): lógico", "Verdadeiro se já leu tudo.";
+    Arquivo."escrever" => "(conteúdo: qualquer): vazio", "Escreve no arquivo, sem quebra de linha.";
+    Arquivo."escreverLinha" => "(conteúdo: qualquer = nulo): vazio", "Escreve no arquivo e quebra a linha.";
+    Arquivo."finalizar" => "(): vazio", "Fecha o arquivo (o `tendo` chama sozinho no fim do bloco).";
+    Arquivo."fechar" => "(): vazio", "O mesmo que finalizar.";
+    Arquivo."fechado" => "(): lógico", "Verdadeiro se o arquivo já foi fechado.";
+    Arquivo."caminho" => "(): texto", "O caminho do arquivo.";
+
+    Data."ano" => "(): inteiro", "O ano.";
+    Data."mês" => "(): inteiro", "O mês, de 1 a 12.";
+    Data."dia" => "(): inteiro", "O dia do mês.";
+    Data."hora" => "(): inteiro", "A hora, de 0 a 23.";
+    Data."minuto" => "(): inteiro", "O minuto.";
+    Data."segundo" => "(): inteiro", "O segundo.";
+    Data."milissegundo" => "(): inteiro", "O milissegundo.";
+    Data."diaDaSemana" => "(): inteiro", "O dia da semana: 0 é domingo, 6 é sábado.";
+    Data."diaDoAno" => "(): inteiro", "O dia do ano: 1 é 1º de janeiro.";
+    Data."nomeDoDia" => "(): texto", "O nome do dia da semana: \"segunda-feira\".";
+    Data."nomeDoMês" => "(): texto", "O nome do mês: \"dezembro\".";
+    Data."fuso" => "(): texto", "O fuso da data: \"UTC-3\".";
+    Data."noFuso" => "(fuso: qualquer): qualquer", "O mesmo instante visto em outro fuso.";
+    Data."formatar" => "(modelo: texto = nulo): texto",
+        "A data no modelo: dd, mm, aaaa, aa, hh, mi, ss, mmmm (nome do mês), mmm, dddd (nome do dia), ddd. Padrão \"dd/mm/aaaa hh:mi:ss\".";
+    Data."porExtenso" => "(): texto", "A data por extenso: \"terça-feira, 15 de dezembro de 2026\".";
+    Data."paraISO" => "(): texto", "A data no formato ISO 8601: \"2026-12-15T09:30:00-03:00\".";
+    Data."paraTexto" => "(): texto", "A data como dd/mm/aaaa hh:mi:ss.";
+    Data."timestamp" => "(): inteiro", "Segundos desde 1/1/1970 (UTC).";
+    Data."somar" => "(d: qualquer): qualquer", "A data depois da duração.";
+    Data."somarDias" => "(dias: inteiro): qualquer", "A data alguns dias depois (ou antes, com número negativo).";
+    Data."somarMeses" => "(meses: inteiro): qualquer", "A data alguns meses depois; 31/01 mais um mês dá o último dia de fevereiro.";
+    Data."subtrair" => "(outro: qualquer): qualquer", "Com uma data, a duração entre as duas; com uma duração, a data antes dela.";
+    Data."comparar" => "(outra: qualquer): inteiro", "Negativo se for antes da outra, zero se for o mesmo instante, positivo se depois.";
+    Data."éBissexto" => "(): lógico", "Verdadeiro se o ano da data é bissexto.";
+
+    Duracao."emDias" => "(): real", "A duração em dias.";
+    Duracao."emHoras" => "(): real", "A duração em horas.";
+    Duracao."emMinutos" => "(): real", "A duração em minutos.";
+    Duracao."emSegundos" => "(): real", "A duração em segundos.";
+    Duracao."emMilissegundos" => "(): inteiro", "A duração em milissegundos.";
+    Duracao."somar" => "(outra: qualquer): qualquer", "A soma de duas durações.";
+    Duracao."subtrair" => "(outra: qualquer): qualquer", "A diferença entre duas durações.";
+    Duracao."multiplicar" => "(fator: real): qualquer", "A duração multiplicada pelo número.";
+    Duracao."formatar" => "(): texto", "A duração como relógio: \"01:30:00\" (com dias: \"2d 01:30:00\").";
+    Duracao."paraTexto" => "(): texto", "A duração por extenso: \"1 hora e 30 minutos\".";
+
+    Cronometro."parar" => "(): vazio", "Pausa o cronômetro.";
+    Cronometro."continuar" => "(): vazio", "Volta a contar depois de parar.";
+    Cronometro."zerar" => "(): vazio", "Volta o tempo para zero.";
+    Cronometro."decorrido" => "(): qualquer", "O tempo contado, como duração.";
+    Cronometro."milissegundos" => "(): inteiro", "O tempo contado em milissegundos.";
+    Cronometro."segundos" => "(): real", "O tempo contado em segundos.";
+    Cronometro."rodando" => "(): lógico", "Verdadeiro se está contando.";
+
+    Fracao."numerador" => "(): inteiro", "O numerador (com o sinal da fração).";
+    Fracao."denominador" => "(): inteiro", "O denominador (sempre positivo).";
+    Fracao."somar" => "(outra: qualquer): qualquer", "A soma com outra fração ou inteiro, simplificada.";
+    Fracao."subtrair" => "(outra: qualquer): qualquer", "A diferença com outra fração ou inteiro.";
+    Fracao."multiplicar" => "(outra: qualquer): qualquer", "O produto com outra fração ou inteiro.";
+    Fracao."dividir" => "(outra: qualquer): qualquer", "O quociente por outra fração ou inteiro.";
+    Fracao."inverso" => "(): qualquer", "A fração de cabeça para baixo.";
+    Fracao."paraReal" => "(): real", "O valor como real: 3/4 dá 0.75.";
+    Fracao."paraTexto" => "(): texto", "A fração em texto: \"3/4\".";
+    Fracao."misto" => "(): texto", "Como número misto: 7/4 dá \"1 3/4\".";
+    Fracao."comparar" => "(outra: qualquer): inteiro", "Negativo se for menor que a outra, zero se igual, positivo se maior.";
 }
 
 /// Procura uma função nativa pelo nome, ignorando acentos.

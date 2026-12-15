@@ -176,6 +176,8 @@ pub enum Valor {
     /// Conjunto: um dicionário só com chaves (lembra a ordem de inserção).
     Conjunto(Rc<RefCell<Dic>>),
     Memo(Rc<Memo>),
+    /// Valor opaco da biblioteca padrão (regex, arquivo aberto, data...).
+    Nativo(Rc<dyn crate::nativo::ValorNativo>),
 }
 
 #[derive(Debug)]
@@ -378,6 +380,7 @@ impl Valor {
             Valor::Classe(_) => "classe",
             Valor::Conjunto(_) => "conjunto",
             Valor::Memo(_) => "função",
+            Valor::Nativo(n) => n.nome_tipo(),
         }
     }
 
@@ -474,6 +477,7 @@ impl Valor {
                 }
                 Some(a.len().cmp(&b.len()))
             }
+            (Valor::Nativo(a), Valor::Nativo(b)) => a.comparar(&**b),
             _ => None,
         }
     }
@@ -585,6 +589,7 @@ fn igual_raso(a: &Valor, b: &Valor) -> Raso {
         }
         (Valor::Classe(x), Valor::Classe(y)) => r(Rc::ptr_eq(x, y)),
         (Valor::Memo(x), Valor::Memo(y)) => r(Rc::ptr_eq(x, y)),
+        (Valor::Nativo(x), Valor::Nativo(y)) => r(Rc::ptr_eq(x, y) || x.igual(&**y)),
         _ => Raso::Nao,
     }
 }
@@ -969,6 +974,7 @@ fn exibir_dentro(
             s.push('}');
         }
         Valor::Memo(m) => exibir_em(s, &m.funcao, dentro, nn, caminho, ob),
+        Valor::Nativo(n) => s.push_str(&n.exibir()),
     }
 }
 

@@ -442,6 +442,9 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             }))
         },
         "formatos.json" => |_, a| {
+            if arg(a, 1).is_some() {
+                return crate::formatos::json_com_recuo(a);
+            }
             let mut s = String::new();
             json(a.first().unwrap_or(&Valor::Nulo), &mut s)?;
             Ok(v_texto(s))

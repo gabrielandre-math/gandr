@@ -1,0 +1,16 @@
+// JSON: escrever (com recuo opcional) e ler de volta.
+importar formatos
+registro Aluno { nome: texto, notas: real[], ativo: lógico }
+var a = Aluno("Ana \"Bia\"", [7.5, 9.0], verdadeiro)
+escreva(formatos.json(a))
+escreva(formatos.json([1, 2], recuo: 2))
+escreva(formatos.json(a, recuo: 4))
+var lido = formatos.lerJson("{\"nome\": \"Caio\", \"idade\": 20, \"altura\": 1.75, \"tags\": [\"a\", \"\\u00e9\"], \"pai\": null, \"ok\": false}")
+escreva(lido)
+escreva(lido["nome"], lido["idade"] + 1, lido["tags"], lido["pai"] == nulo)
+escreva(formatos.lerJson("[1, [2, [3]], {}]"), formatos.lerJson("  \"só texto\" "))
+tente {
+    formatos.lerJson("{\"a\": 1,\n \"b\": }")
+} pegue (erro: Erro) {
+    escreva(erro.mensagem)
+}

@@ -1,0 +1,3 @@
+// A tupla tem dois elementos: não existe o terceiro.
+var t = (1, 2)
+escreva(t.terceiro)

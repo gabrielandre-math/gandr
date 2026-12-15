@@ -10,7 +10,7 @@
 //! só adiantar o relógio, sem esperar de verdade.
 
 use crate::{relogio, Ambiente, ErroExec, Resultado};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// Erro E3060 de um arquivo que não pôde ser usado.
 pub fn erro_arquivo(caminho: &str, e: &std::io::Error) -> ErroExec {
@@ -33,7 +33,7 @@ pub fn erro_bloqueado(recurso: &str) -> ErroExec {
         "E3064",
         format!("este ambiente não deixa usar {recurso}"),
     )
-    .explicando("a correção automática, os testes e o editor web rodam o programa isolado, sem acesso ao disco nem à rede")
+    .explicando("a correção automática, os testes e o editor web rodam o programa isolado, sem acesso ao disco, a outros programas nem à rede")
     .sugerindo("a entrada vem de `leia()` e a resposta sai por `escreva()`")
 }
 
@@ -64,6 +64,70 @@ pub(crate) fn remover_do_disco(caminho: &str) -> Resultado<()> {
     std::fs::remove_file(caminho).map_err(|e| erro_arquivo(caminho, &e))
 }
 
+pub(crate) fn listar_no_disco(pasta: &str) -> Resultado<Vec<String>> {
+    let mut nomes: Vec<String> = std::fs::read_dir(pasta)
+        .map_err(|e| erro_arquivo(pasta, &e))?
+        .filter_map(|e| e.ok())
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    nomes.sort();
+    Ok(nomes)
+}
+
+pub(crate) fn apagar_do_disco(caminho: &str) -> Resultado<()> {
+    let p = std::path::Path::new(caminho);
+    let r = if p.is_dir() {
+        std::fs::remove_dir(p)
+    } else {
+        std::fs::remove_file(p)
+    };
+    r.map_err(|e| erro_arquivo(caminho, &e))
+}
+
+/// Erro E3073 de um programa externo que não pôde rodar.
+pub fn erro_processo(programa: &str, motivo: &str) -> ErroExec {
+    ErroExec::novo(
+        "E3073",
+        format!("não consegui executar \"{programa}\": {motivo}"),
+    )
+    .sugerindo(
+        "confira o nome do programa; os argumentos vão no segundo parâmetro, como vetor de textos",
+    )
+}
+
+pub(crate) fn executar_no_sistema(
+    programa: &str,
+    args: &[String],
+) -> Resultado<(i64, String, String)> {
+    let saida = std::process::Command::new(programa)
+        .args(args)
+        .output()
+        .map_err(|e| {
+            let motivo = match e.kind() {
+                std::io::ErrorKind::NotFound => "o programa não foi encontrado".to_string(),
+                _ => gandr_diagnosticos::erro_sistema(&e),
+            };
+            erro_processo(programa, &motivo)
+        })?;
+    Ok((
+        saida.status.code().unwrap_or(-1) as i64,
+        String::from_utf8_lossy(&saida.stdout).into_owned(),
+        String::from_utf8_lossy(&saida.stderr).into_owned(),
+    ))
+}
+
+/// Caminho de pasta normalizado para os arquivos em memória: sem "./" no
+/// começo nem "/" no fim; a pasta atual vira o texto vazio.
+fn pasta_em_memoria(pasta: &str) -> String {
+    let p = pasta.trim_end_matches('/');
+    let p = p.strip_prefix("./").unwrap_or(p);
+    if p == "." {
+        String::new()
+    } else {
+        p.to_string()
+    }
+}
+
 /// O que um ambiente isolado faz com os arquivos.
 #[derive(Debug, Clone)]
 pub enum Arquivos {
@@ -82,6 +146,9 @@ pub struct Isolado<A: Ambiente> {
     pub semente: u64,
     /// Milissegundos "dormidos": adiantam o relógio sem esperar.
     dormido_ms: u64,
+    /// Pastas criadas com `arquivos.criarPasta` nos arquivos em memória
+    /// (as que só aparecem como parte do caminho de um arquivo não entram).
+    pastas: HashSet<String>,
 }
 
 /// Semente padrão do ambiente isolado.
@@ -95,6 +162,7 @@ impl<A: Ambiente> Isolado<A> {
             arquivos: Arquivos::EmMemoria(HashMap::new()),
             semente: SEMENTE_ISOLADA,
             dormido_ms: 0,
+            pastas: HashSet::new(),
         }
     }
 
@@ -109,6 +177,13 @@ impl<A: Ambiente> Isolado<A> {
     pub fn com_semente(mut self, semente: u64) -> Self {
         self.semente = semente;
         self
+    }
+
+    fn mapa(&self) -> Resultado<&HashMap<String, String>> {
+        match &self.arquivos {
+            Arquivos::Recusados => Err(erro_bloqueado("arquivos")),
+            Arquivos::EmMemoria(m) => Ok(m),
+        }
     }
 
     fn memoria(&mut self) -> Resultado<&mut HashMap<String, String>> {
@@ -130,6 +205,14 @@ impl<A: Ambiente> Ambiente for Isolado<A> {
 
     fn descarregar(&mut self) {
         self.interno.descarregar()
+    }
+
+    fn escrever_erro(&mut self, texto: &str) {
+        self.interno.escrever_erro(texto)
+    }
+
+    fn interativo(&self) -> bool {
+        self.interno.interativo()
     }
 
     fn dormir(&mut self, ms: u64) {
@@ -175,8 +258,121 @@ impl<A: Ambiente> Ambiente for Isolado<A> {
         }
     }
 
+    fn listar_pasta(&mut self, pasta: &str) -> Resultado<Vec<String>> {
+        let base = pasta_em_memoria(pasta);
+        let existe = base.is_empty() || self.pastas.contains(&base);
+        let m = self.mapa()?;
+        let mut nomes: Vec<String> = Vec::new();
+        for caminho in m.keys().chain(self.pastas.iter()) {
+            let c = caminho.strip_prefix("./").unwrap_or(caminho);
+            let resto = if base.is_empty() {
+                Some(c)
+            } else {
+                c.strip_prefix(base.as_str())
+                    .and_then(|r| r.strip_prefix('/'))
+            };
+            if let Some(r) = resto {
+                let nome = r.split('/').next().unwrap_or(r).to_string();
+                if !nome.is_empty() && !nomes.contains(&nome) {
+                    nomes.push(nome);
+                }
+            }
+        }
+        if nomes.is_empty() && !existe {
+            return Err(erro_arquivo(
+                pasta,
+                &std::io::Error::from(std::io::ErrorKind::NotFound),
+            ));
+        }
+        nomes.sort();
+        Ok(nomes)
+    }
+
+    fn apagar_caminho(&mut self, caminho: &str) -> Resultado<()> {
+        if self.memoria()?.contains_key(caminho) {
+            return self.remover_arquivo(caminho);
+        }
+        let base = pasta_em_memoria(caminho);
+        let prefixo = format!("{base}/");
+        let m = self.mapa()?;
+        if m.keys()
+            .chain(self.pastas.iter())
+            .any(|k| k.starts_with(&prefixo))
+        {
+            return Err(erro_arquivo(
+                caminho,
+                &std::io::Error::other("a pasta não está vazia"),
+            ));
+        }
+        if self.pastas.remove(&base) {
+            return Ok(());
+        }
+        self.remover_arquivo(caminho)
+    }
+
+    fn e_pasta(&mut self, caminho: &str) -> Resultado<bool> {
+        let base = pasta_em_memoria(caminho);
+        if base.is_empty() {
+            return Ok(true);
+        }
+        let prefixo = format!("{base}/");
+        let m = self.mapa()?;
+        Ok(self.pastas.contains(&base) || m.keys().any(|k| k.starts_with(&prefixo)))
+    }
+
+    fn e_arquivo(&mut self, caminho: &str) -> Resultado<bool> {
+        self.existe_arquivo(caminho)
+    }
+
+    fn criar_pasta(&mut self, caminho: &str) -> Resultado<()> {
+        self.memoria()?;
+        // a pasta e as que faltarem no caminho, como `create_dir_all`
+        let base = pasta_em_memoria(caminho);
+        let mut atual = String::new();
+        for parte in base.split('/').filter(|p| !p.is_empty()) {
+            if !atual.is_empty() {
+                atual.push('/');
+            }
+            atual.push_str(parte);
+            self.pastas.insert(atual.clone());
+        }
+        Ok(())
+    }
+
+    fn tamanho_arquivo(&mut self, caminho: &str) -> Resultado<u64> {
+        self.ler_arquivo(caminho).map(|t| t.len() as u64)
+    }
+
+    fn copiar_arquivo(&mut self, de: &str, para: &str) -> Resultado<()> {
+        let t = self.ler_arquivo(de)?;
+        self.gravar_arquivo(para, &t, false)
+    }
+
+    fn mover_arquivo(&mut self, de: &str, para: &str) -> Resultado<()> {
+        let t = self.ler_arquivo(de)?;
+        self.remover_arquivo(de)?;
+        self.gravar_arquivo(para, &t, false)
+    }
+
+    fn pasta_atual(&mut self) -> Resultado<String> {
+        self.memoria()?;
+        Ok("/".to_string())
+    }
+
+    fn executar_processo(
+        &mut self,
+        _programa: &str,
+        _args: &[String],
+    ) -> Resultado<(i64, String, String)> {
+        Err(erro_bloqueado("programas externos"))
+    }
+
     fn variavel(&self, _nome: &str) -> Option<String> {
         None
+    }
+
+    fn variaveis(&self) -> Vec<(String, String)> {
+        Vec::new()
     }
 
     fn rede_permitida(&self) -> bool {

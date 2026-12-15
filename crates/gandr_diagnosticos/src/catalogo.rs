@@ -306,7 +306,19 @@ catalogo! {
     "O campo é `privado` (só a própria classe usa) ou `protegido` (a classe e as subclasses usam), e foi lido ou alterado de fora, por meio de um valor do tipo `qualquer`. O verificador não sabe a classe de um valor `qualquer`, então a regra é conferida quando o programa roda.\n\nErrado:\n    classe Conta { privado saldo: real = 0 }\n    var c: qualquer = novo Conta()\n    escreva(c.saldo)\n\nCerto: use um método ou acessor público da classe.\n    classe Conta {\n        privado saldo: real = 0\n        obter saldoAtual: real { retorna isto.saldo }\n    }";
 
     "E3064", "recurso bloqueado neste ambiente",
-    "O programa tentou usar arquivos ou a rede num ambiente que não permite: o corretor automático, os testes e o editor web rodam a resposta isolada, sem acesso ao disco nem à rede.\n\nNa correção automática, a entrada vem de `leia()` e a saída vai para `escreva()`. Tire o uso de `arquivos` (ou da rede) da resposta.";
+    "O programa tentou usar arquivos, programas externos ou a rede num ambiente que não permite: o corretor automático, os testes e o editor web rodam a resposta isolada, sem acesso ao disco, a outros programas nem à rede.\n\nNa correção automática, a entrada vem de `leia()` e a saída vai para `escreva()`. Tire o uso de `arquivos`, de `sistema.executar` (ou da rede) da resposta.";
+
+    "E3070", "expressão regular inválida",
+    "O padrão da expressão regular está mal escrito: um parêntese ou colchete sem par, um quantificador sem nada antes, uma opção desconhecida ou um escape que não existe.\n\nErrado:\n    regex(\"[0-9\", \"\")\n    regex(\"a{2,1}\", \"\")\n\nCerto:\n    regex(\"[0-9]+\", \"\")\n    regex(\"a{1,2}\", \"i\")\n\nOpções: i (ignora maiúsculas e minúsculas), m (^ e $ valem em cada linha), s (o ponto também casa com a quebra de linha). Para procurar um símbolo especial ao pé da letra, escape-o com barra invertida: \\. \\( \\[.";
+
+    "E3071", "expressão regular trabalhou demais",
+    "A busca testou caminhos demais e foi interrompida para o programa não travar. Isso acontece com quantificadores aninhados que podem dividir o mesmo texto de muitas formas, como (a+)+ ou (a|a)*.\n\nErrado:\n    \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaab\".corresponde(\"(a+)+c\")\n\nCerto:\n    \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaab\".corresponde(\"a+c\")";
+
+    "E3072", "dados mal formatados",
+    "O texto não está no formato pedido (JSON, CSV, YAML ou TOML). A mensagem mostra a linha e a coluna onde a leitura parou.\n\nErrado:\n    formatos.lerJson(\"{nome: 1}\")      // em JSON as chaves têm aspas\n\nCerto:\n    formatos.lerJson(\"{\\\"nome\\\": 1}\")";
+
+    "E3073", "processo não pôde rodar",
+    "`sistema.executar` não conseguiu iniciar o programa pedido: ele não existe, não está no caminho (PATH) ou o ambiente não permite criar processos (como no editor do navegador).\n\nConfira o nome do programa e teste no terminal antes.";
 
     "E3099", "erro interno do Gandr",
     "Isto é um defeito do Gandr, não do seu programa. Por favor, relate em github.com/gabrielandre-math/gandr com o código que causou o erro.";

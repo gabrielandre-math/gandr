@@ -17,6 +17,7 @@ pub mod chamadas;
 pub mod cobertura;
 pub mod corretor;
 pub mod dap;
+pub mod doctest;
 pub mod exercicio;
 pub mod json;
 pub mod lsp;
