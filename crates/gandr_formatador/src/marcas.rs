@@ -291,6 +291,13 @@ impl Marcador<'_> {
     }
 
     fn funcao(&mut self, f: &Funcao) {
+        // `função passo()`: o nome pode ser uma palavra de contexto (`passo`,
+        // `de`, `como`), que leva espaço antes de `(`; na declaração não leva.
+        if let Some(i) = f.nome.as_ref().and_then(|d| self.comeca_em(d.span.inicio)) {
+            if matches!(self.tokens.get(i + 1).map(|t| &t.tk), Some(Tk::AbreParen)) {
+                self.marcas.chamada[i + 1] = true;
+            }
+        }
         for d in &f.decoradores {
             self.decorador(d);
         }

@@ -295,3 +295,9 @@ fn erro_de_sintaxe_devolve_diagnosticos() {
     let erros = formatar("var = 3\nse x {").unwrap_err();
     assert!(erros.iter().any(|d| d.eh_erro()));
 }
+
+#[test]
+fn funcao_com_nome_de_palavra_de_contexto() {
+    let t = "função fora() {\n    função passo(): inteiro {\n        retorna 1\n    }\n    escreva(passo())\n}\n";
+    assert_eq!(f(t), t);
+}
