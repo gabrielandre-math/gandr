@@ -103,3 +103,49 @@ impl Parser<'_> {
         self.diags.extend(erros);
     }
 }
+
+impl Parser<'_> {
+    /// `#dicas erro D0003, W0101` e `#dicas aviso D0005`: muda a gravidade dos
+    /// códigos (e os liga, se estavam desligados por padrão). Sem códigos,
+    /// vale para todas as dicas D, que ficam todas ligadas.
+    pub(super) fn dicas_gravidade(&mut self) {
+        let erro = self.eh_palavra("erro");
+        self.avancar();
+        let mut codigos = Vec::new();
+        loop {
+            match self.tokens[self.pos].tk.clone() {
+                Tk::Nome(c) => {
+                    let s = self.avancar().span;
+                    let c = c.to_uppercase();
+                    let conhecido = (c.starts_with('D') || c.starts_with('W'))
+                        && gandr_diagnosticos::titulo_do_codigo(&c).is_some();
+                    if conhecido {
+                        codigos.push(c);
+                    } else {
+                        self.diags.push(
+                            Diagnostico::erro("E1007", format!("código de dica desconhecido `{c}`"))
+                                .em(s, "não é uma dica (D) nem um aviso (W)")
+                                .sugerindo("só dicas e avisos mudam de gravidade; veja os códigos com `gandr explicar D0003`"),
+                        );
+                    }
+                }
+                Tk::Virgula => {
+                    self.avancar();
+                }
+                _ => break,
+            }
+        }
+        if codigos.is_empty() {
+            codigos.push("D".to_string());
+            self.dicas.ligar_todas = true;
+        } else {
+            self.dicas.ligadas.extend(codigos.iter().cloned());
+        }
+        let alvo = if erro {
+            &mut self.dicas.como_erro
+        } else {
+            &mut self.dicas.como_aviso
+        };
+        alvo.extend(codigos);
+    }
+}

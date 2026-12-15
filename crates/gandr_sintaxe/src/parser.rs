@@ -353,12 +353,16 @@ impl<'a> Parser<'a> {
 
     /// `#dicas desligar D0003, D0005`, `#dicas ligar D0009`, `#dicas desligar`.
     fn diretiva_dicas(&mut self) {
+        if self.eh_palavra("erro") || self.eh_palavra("aviso") {
+            self.dicas_gravidade();
+            return;
+        }
         let ligar = if self.eh_palavra("ligar") {
             true
         } else if self.eh_palavra("desligar") {
             false
         } else {
-            self.erro_esperava("`ligar` ou `desligar` depois de #dicas");
+            self.erro_esperava("`ligar`, `desligar`, `erro` ou `aviso` depois de #dicas");
             self.sincronizar();
             return;
         };

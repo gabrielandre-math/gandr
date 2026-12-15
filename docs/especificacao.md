@@ -469,6 +469,8 @@ Dicas e avisos não impedem a execução, e as dicas só são procuradas em prog
 
 Um código que não existe no catálogo é erro (E1007). Em caso de dúvida a dica fica quieta: o objetivo é que um programa correto não receba dica falsa.
 
+*Estado:* a gravidade também é ajustável: `#dicas erro D0003, W0101` faz desses códigos erros (o programa não roda) e `#dicas aviso D0005` faz deles avisos; os dois ligam o código se ele estava desligado por padrão, e sem códigos valem para todas as dicas D. Os erros de verdade (códigos E) não mudam.
+
 ## 11. Biblioteca padrão
 
 Mesma API em todos os modos (interpretador, navegador, binário), diferente da Delégua, onde Node, LLVM e deldel expõem conjuntos diferentes. Escrita em Rust (funções nativas) e no próprio Gandr (estruturas de dados), para o aluno poder ler o código.
