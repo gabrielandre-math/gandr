@@ -174,22 +174,10 @@ fn ler_texto_real(t: &str) -> Option<f64> {
     t.parse::<f64>().ok()
 }
 
-/// Cópia profunda (vetores, dicionários e tuplas novos em todos os níveis).
+/// Cópia profunda (vetores, dicionários, conjuntos e tuplas novos em todos
+/// os níveis; ciclos continuam ciclos na cópia).
 fn clonar_profundo(v: &Valor) -> Valor {
-    match v {
-        Valor::Vetor(x) => Valor::vetor(x.borrow().iter().map(clonar_profundo).collect()),
-        Valor::Tupla(x) => Valor::tupla(x.iter().map(clonar_profundo).collect()),
-        Valor::Dicionario(d) => {
-            let mut n = Dic::default();
-            for (k, x) in &d.borrow().entradas {
-                if let Some(c) = Chave::de(k) {
-                    n.inserir(c, k.clone(), clonar_profundo(x));
-                }
-            }
-            Valor::Dicionario(Rc::new(RefCell::new(n)))
-        }
-        v => v.clone(),
-    }
+    v.clonar_profundo()
 }
 
 /// Ordenação estável (merge sort) com comparação que pode falhar.

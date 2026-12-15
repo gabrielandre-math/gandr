@@ -84,7 +84,57 @@ fn milhares(n: i64) -> String {
     }
 }
 
-fn json(v: &Valor, s: &mut String) {
+/// Até que profundidade `formatos.json` desce (mais que isso é quase sempre
+/// um defeito, e cada nível usa a pilha do Rust).
+const JSON_PROFUNDIDADE: usize = 500;
+
+/// O valor em JSON. `caminho` guarda as coleções abertas agora: uma coleção
+/// que contém a si mesma não tem representação em JSON e vira erro.
+fn json(v: &Valor, s: &mut String) -> Resultado<()> {
+    json_em(v, s, &mut Vec::new())
+}
+
+fn erro_json_ciclo(v: &Valor) -> ErroExec {
+    ErroExec::novo(
+        "E3013",
+        format!(
+            "o {} contém a si mesmo (um ciclo) e não pode virar JSON",
+            v.nome_tipo()
+        ),
+    )
+    .explicando("JSON só representa árvores: um vetor, dicionário ou objeto que aparece dentro de si mesmo nunca terminaria de ser escrito")
+    .sugerindo("guarde um identificador (um número ou um nome) no lugar da referência que fecha o ciclo")
+}
+
+fn json_em(v: &Valor, s: &mut String, caminho: &mut Vec<usize>) -> Resultado<()> {
+    let e = match v {
+        Valor::Vetor(_)
+        | Valor::Tupla(_)
+        | Valor::Conjunto(_)
+        | Valor::Dicionario(_)
+        | Valor::Objeto(_) => v.endereco(),
+        _ => None,
+    };
+    if let Some(e) = e {
+        if caminho.contains(&e) {
+            return Err(erro_json_ciclo(v));
+        }
+        if caminho.len() >= JSON_PROFUNDIDADE {
+            return Err(ErroExec::novo(
+                "E3013",
+                format!("o valor tem mais de {JSON_PROFUNDIDADE} níveis, um dentro do outro, e não pode virar JSON"),
+            ));
+        }
+        caminho.push(e);
+    }
+    json_dentro(v, s, caminho)?;
+    if e.is_some() {
+        caminho.pop();
+    }
+    Ok(())
+}
+
+fn json_dentro(v: &Valor, s: &mut String, caminho: &mut Vec<usize>) -> Resultado<()> {
     match v {
         Valor::Nulo | Valor::Ausente => s.push_str("null"),
         Valor::Logico(b) => s.push_str(if *b { "true" } else { "false" }),
@@ -98,15 +148,19 @@ fn json(v: &Valor, s: &mut String) {
         }
         Valor::Texto(t) => texto_json(t, s),
         Valor::Caractere(c) => texto_json(&c.to_string(), s),
-        Valor::Vetor(x) => lista_json(&x.borrow(), s),
-        Valor::Tupla(t) => lista_json(t, s),
+        Valor::Vetor(x) => {
+            let itens = x.borrow().clone();
+            lista_json(&itens, s, caminho)?
+        }
+        Valor::Tupla(t) => lista_json(t, s, caminho)?,
         Valor::Conjunto(d) => {
             let itens: Vec<Valor> = d.borrow().entradas.iter().map(|(k, _)| k.clone()).collect();
-            lista_json(&itens, s)
+            lista_json(&itens, s, caminho)?
         }
         Valor::Dicionario(d) => {
+            let entradas = d.borrow().entradas.clone();
             s.push('{');
-            for (i, (k, x)) in d.borrow().entradas.iter().enumerate() {
+            for (i, (k, x)) in entradas.iter().enumerate() {
                 if i > 0 {
                     s.push_str(", ");
                 }
@@ -115,7 +169,7 @@ fn json(v: &Valor, s: &mut String) {
                     k => texto_json(&k.exibir(&[]), s),
                 }
                 s.push_str(": ");
-                json(x, s);
+                json_em(x, s, caminho)?;
             }
             s.push('}');
         }
@@ -125,7 +179,7 @@ fn json(v: &Valor, s: &mut String) {
             if o.classe.tipo == 3 && nomes.is_empty() {
                 if let Some(i) = o.variante {
                     texto_json(&o.classe.variantes[i as usize].0, s);
-                    return;
+                    return Ok(());
                 }
             }
             s.push('{');
@@ -135,24 +189,29 @@ fn json(v: &Valor, s: &mut String) {
                 }
                 texto_json(n, s);
                 s.push_str(": ");
-                json(x, s);
+                json_em(x, s, caminho)?;
             }
             s.push('}');
         }
-        Valor::Celula(c) => json(&c.borrow(), s),
+        Valor::Celula(c) => {
+            let x = c.borrow().clone();
+            json_em(&x, s, caminho)?
+        }
         v => texto_json(&v.exibir(&[]), s),
     }
+    Ok(())
 }
 
-fn lista_json(itens: &[Valor], s: &mut String) {
+fn lista_json(itens: &[Valor], s: &mut String, caminho: &mut Vec<usize>) -> Resultado<()> {
     s.push('[');
     for (i, x) in itens.iter().enumerate() {
         if i > 0 {
             s.push_str(", ");
         }
-        json(x, s);
+        json_em(x, s, caminho)?;
     }
     s.push(']');
+    Ok(())
 }
 
 fn texto_json(t: &str, s: &mut String) {
@@ -375,7 +434,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
         },
         "formatos.json" => |_, a| {
             let mut s = String::new();
-            json(a.first().unwrap_or(&Valor::Nulo), &mut s);
+            json(a.first().unwrap_or(&Valor::Nulo), &mut s)?;
             Ok(v_texto(s))
         },
         "formatos.moeda" => |_, a| Ok(v_texto(format!("R$ {}", reais_br(real(a, 0)?, 2)))),
