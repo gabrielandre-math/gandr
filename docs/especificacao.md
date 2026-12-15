@@ -140,6 +140,7 @@ Notas:
 ### 3.4 Estado da implementação (léxico, expressões e tipos)
 - Escapes em textos e caracteres: `\n`, `\t`, `\r`, `\0`, `\\`, `\"`, `\'`, `` \` ``, `\$`, `\e` (escape, U+001B, para cores do terminal), `\xNN` (exatamente dois dígitos hexadecimais, de `\x00` a `\xFF`, o caractere U+00NN) e `\u{código}`. Escape incompleto ou desconhecido dá E0006.
 - Identificadores aceitam marcas combinantes depois de uma letra e são normalizados para NFC pelo lexador: `me\u{301}dia` (e + acento agudo combinante) e `média` são o mesmo nome, inclusive nas palavras reservadas. A composição é feita à mão com a tabela das letras latinas acentuadas (Latin-1, Latin Extended-A, B e Additional), que cobre todo o português; marcas sem forma composta ficam como estão. Um acento combinante solto dá E0001 com sugestão.
+- Operadores compostos: além de `+= -= *= /= \= %= **=`, existem `&=`, `|=`, `^=`, `<<=`, `>>=` (bits, só entre inteiros) e `??=`. `x ??= v` guarda `v` só se `x` for nulo (o alvo é avaliado uma vez e `v` só é calculado quando precisa); o alvo precisa ser opcional (E2068).
 
 ## 4. Declarações e escopo
 

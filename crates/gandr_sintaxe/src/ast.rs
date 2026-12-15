@@ -515,6 +515,8 @@ pub enum OpBin {
     BitXou,
     DeslEsq,
     DeslDir,
+    /// Só aparece em `x ??= valor` (atribui se `x` for nulo); nunca numa `Binaria`.
+    Coalescencia,
 }
 
 impl OpBin {
@@ -532,6 +534,7 @@ impl OpBin {
             OpBin::BitXou => "^",
             OpBin::DeslEsq => "<<",
             OpBin::DeslDir => ">>",
+            OpBin::Coalescencia => "??",
         }
     }
 }

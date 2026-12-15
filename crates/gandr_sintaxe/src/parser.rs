@@ -592,6 +592,12 @@ impl<'a> Parser<'a> {
             Tk::DivIntIgual => Some(Some(OpBin::DivInt)),
             Tk::ModIgual => Some(Some(OpBin::Resto)),
             Tk::PotIgual => Some(Some(OpBin::Pot)),
+            Tk::EIgual => Some(Some(OpBin::BitE)),
+            Tk::OuBitIgual => Some(Some(OpBin::BitOu)),
+            Tk::XouIgual => Some(Some(OpBin::BitXou)),
+            Tk::DeslocaEsqIgual => Some(Some(OpBin::DeslEsq)),
+            Tk::DeslocaDirIgual => Some(Some(OpBin::DeslDir)),
+            Tk::CoalescenciaIgual => Some(Some(OpBin::Coalescencia)),
             _ => None,
         };
         let tipo = if let Some(op) = op {
@@ -1590,6 +1596,22 @@ impl<'a> Parser<'a> {
                 let span = self.tokens[self.pos].span;
                 self.tokens[self.pos] = Token {
                     tk: Tk::Maior,
+                    span: Span {
+                        inicio: span.inicio + 1,
+                        fim: span.fim,
+                    },
+                };
+                self.anterior = Span {
+                    inicio: span.inicio,
+                    fim: span.inicio + 1,
+                };
+                Ok(())
+            }
+            Tk::DeslocaDirIgual => {
+                // `>>=` depois de dois genéricos: o primeiro `>` fecha, sobra `>=`.
+                let span = self.tokens[self.pos].span;
+                self.tokens[self.pos] = Token {
+                    tk: Tk::MaiorIgual,
                     span: Span {
                         inicio: span.inicio + 1,
                         fim: span.fim,

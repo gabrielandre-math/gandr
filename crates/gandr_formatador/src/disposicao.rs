@@ -261,6 +261,12 @@ impl Disposicao<'_> {
             | Tk::DivIntIgual
             | Tk::ModIgual
             | Tk::PotIgual
+            | Tk::EIgual
+            | Tk::OuBitIgual
+            | Tk::XouIgual
+            | Tk::DeslocaEsqIgual
+            | Tk::DeslocaDirIgual
+            | Tk::CoalescenciaIgual
             | Tk::IgualIgual
             | Tk::Diferente
             | Tk::MenorIgual
