@@ -252,7 +252,7 @@ catalogo! {
     "A variável foi declarada sem valor inicial e lida antes de receber um. Dê um valor na declaração (var x = 0) ou atribua antes de usar.";
 
     "E3006", "passo zero",
-    "Um laço `para` com passo 0 nunca terminaria, e uma fatia com passo 0 (`v[::0]`) nunca andaria. Use um passo positivo para contar para cima ou negativo para contar para baixo.";
+    "Um laço `para` com passo 0 nunca terminaria, e um intervalo ou uma fatia com passo 0 (`1..10 passo 0`, `v[::0]`) nunca andariam. Use um passo positivo para contar para cima ou negativo para contar para baixo.";
 
     "E3007", "índice fora dos limites",
     "Vetores e textos começam no índice 0 e vão até tamanho - 1. Um vetor de 3 elementos tem os índices 0, 1 e 2.\n\nErrado:\n    para i de 0 até v.tamanho() { escreva(v[i]) }\n\nCerto:\n    para i de 0 até v.tamanho() - 1 { escreva(v[i]) }\n    para cada x em v { escreva(x) }";

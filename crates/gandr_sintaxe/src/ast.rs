@@ -656,6 +656,8 @@ pub enum ExprK {
         inicio: Box<Expr>,
         fim: Box<Expr>,
         inclusivo: bool,
+        /// `1..10 passo 2`
+        passo: Option<Box<Expr>>,
     },
     /// `#{1, 2, 3}`
     Conjunto(Vec<Expr>),

@@ -89,6 +89,8 @@ pub enum Op {
     NovoDicionario(u32),
     NovaTupla(u32),
     NovoIntervalo(bool),
+    /// início, fim, passo -> intervalo com passo (`1..10 passo 2`); o bool diz se é `..=`.
+    NovoIntervaloPasso(bool),
     Indice,
     /// coleção, índice, valor -> (nada)
     GuardaIndice,
@@ -318,6 +320,10 @@ fn nome_op(op: &Op) -> (&'static str, String) {
         NovoVetor(n) => ("NOVO_VETOR", format!("{n}")),
         NovoDicionario(n) => ("NOVO_DICIONARIO", format!("{n}")),
         NovaTupla(n) => ("NOVA_TUPLA", format!("{n}")),
+        NovoIntervaloPasso(inc) => (
+            "NOVO_INTERVALO_PASSO",
+            s(if inc { "inclusivo" } else { "exclusivo" }),
+        ),
         NovoIntervalo(inc) => (
             "NOVO_INTERVALO",
             s(if inc { "inclusivo" } else { "exclusivo" }),

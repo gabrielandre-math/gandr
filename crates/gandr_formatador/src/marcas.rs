@@ -578,14 +578,18 @@ impl Marcador<'_> {
                 }
                 self.expr(dentro);
             }
-            ExprK::Binaria(_, a, b)
-            | ExprK::Logica(_, a, b)
-            | ExprK::Coalescencia(a, b)
-            | ExprK::Intervalo {
-                inicio: a, fim: b, ..
-            } => {
+            ExprK::Binaria(_, a, b) | ExprK::Logica(_, a, b) | ExprK::Coalescencia(a, b) => {
                 self.expr(a);
                 self.expr(b);
+            }
+            ExprK::Intervalo {
+                inicio, fim, passo, ..
+            } => {
+                self.expr(inicio);
+                self.expr(fim);
+                if let Some(k) = passo {
+                    self.expr(k);
+                }
             }
             ExprK::Comparacao(a, cadeia) => {
                 self.expr(a);

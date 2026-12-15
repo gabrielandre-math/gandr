@@ -1184,10 +1184,19 @@ impl<'a> Compilador<'a> {
                 inicio,
                 fim,
                 inclusivo,
+                passo,
             } => {
                 self.expr(inicio);
                 self.expr(fim);
-                self.emitir(Op::NovoIntervalo(*inclusivo), span);
+                match passo {
+                    Some(k) => {
+                        self.expr(k);
+                        self.emitir(Op::NovoIntervaloPasso(*inclusivo), span);
+                    }
+                    None => {
+                        self.emitir(Op::NovoIntervalo(*inclusivo), span);
+                    }
+                }
             }
             ExprK::Invalida => {
                 self.emitir(Op::Nulo, span);
