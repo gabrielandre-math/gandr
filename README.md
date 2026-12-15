@@ -106,6 +106,7 @@ Ensino e editores (fase 3):
 - **Formatador.** `gandr formatar` deixa o código no estilo único da linguagem (`--verificar` para o CI).
 - **Ajuda e dicas.** `ajuda("vetor.ordenar")` ou `gandr ajuda texto.dividir` explicam palavras-chave, tipos, funções, métodos, módulos e as classes do próprio programa. Dicas pedagógicas (`D0002` a `D0011`) apontam troca sem variável auxiliar, laço que não muda a condição, recursão sem caso base e outros vícios comuns, sem impedir a execução; `#dicas desligar D0003` desliga uma delas.
 - **Dialetos.** Programas de VisuAlg (`.alg`), Portugol Studio (`.por`) e Delégua (`.delegua`) rodam direto com `gandr programa.alg` e herdam as mensagens, o depurador, o visualizador e o corretor; `gandr traduzir` converte o arquivo para Gandr.
+- **Tradução para Python e JavaScript.** `gandr traduzir programa.gandr --para python` (ou `javascript`) gera código equivalente, com um módulo de apoio que tem a biblioteca do Gandr com os mesmos nomes; 301 dos 302 programas de conformidade traduzidos dão a mesma saída nas duas linguagens. O editor web mostra a tradução no botão Ver em Python/JS.
 
 ## Exemplos
 
@@ -310,6 +311,7 @@ gandr exemplos/notas.gandr
 | `gandr diagrama classes\|fluxo\|chamadas programa.gandr` | gera diagramas (`--formato mermaid\|plantuml\|svg`) |
 | `gandr formatar arquivos ou pastas` | formata o código (`--verificar` só confere) |
 | `gandr traduzir programa.alg` | traduz VisuAlg, Portugol Studio ou Delégua para Gandr |
+| `gandr traduzir programa.gandr --para python\|javascript` | traduz o programa e os módulos dele para Python 3 ou JavaScript (`--saida pasta`, `--forçar`) |
 | `gandr testar [arquivos ou pastas]` | roda os testes `*.teste.gandr` e os blocos `@exemplo` da documentação (`--cobertura`, `--formato tap\|junit\|json`, `--limite-tempo ms`, `--observar`) |
 | `gandr novo projeto pasta` | cria um projeto com `pacote.toml`, programa, módulo e teste |
 | `gandr novo turma pasta` | cria a pasta da turma: `pacote.toml` com nível padrão e níveis próprios (recursos permitidos e proibidos, como proibir `ordenar`), exemplos e um exercício |
@@ -374,6 +376,7 @@ Onde a implementação ainda difere da especificação:
 - [Exemplos](exemplos): programas completos, executados pelos testes.
 - [Testes e corretor](docs/testes-e-corretor.md): módulo `testes`, `gandr testar`, cobertura, formato de exercício e `gandr corrigir`.
 - [Pacotes](docs/pacotes.md): `pacote.toml`, requisitos de versão, `pacote.trava`, comandos `gandr pacote` e o formato do registro.
+- [Tradução para Python e JavaScript](docs/traducao.md): o que é traduzido, diferenças de comportamento e exemplos lado a lado.
 - [Editor web](web/LEIA-ME.md): como montar o site, servir localmente e distribuir um exercício.
 - [Editores](editores/LEIA-ME.md): extensão do VS Code, servidor de linguagem, depurador e configuração para Neovim, Helix e Zed.
 - [Conformidade](conformidade): 517 programas com a saída e as mensagens esperadas, que funcionam como referência do comportamento da linguagem.
@@ -392,6 +395,7 @@ gandr/
 │  ├─ gandr_vm/             máquina virtual de pilha
 │  ├─ gandr_padrao/         funções e métodos embutidos, módulos padrão e o módulo testes
 │  ├─ gandr_dialetos/       tradução de VisuAlg, Portugol Studio e Delégua
+│  ├─ gandr_tradutores/     tradução do Gandr para Python e JavaScript
 │  ├─ gandr_formatador/     o formatador
 │  ├─ gandr_diagramas/      diagramas de classes e fluxogramas
 │  ├─ gandr_pacotes/        manifesto, versões, resolução, trava, registro e tar.gz dos pacotes

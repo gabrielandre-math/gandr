@@ -31,6 +31,8 @@ O que o editor faz:
   e a árvore de chamadas (recursão) de uma execução;
 - abre arquivos `.gandr` no projeto, baixa o arquivo aberto e traduz arquivos
   de VisuAlg (`.alg`), Portugol Studio (`.por`) e Delégua (`.delegua`, `.egua`);
+- mostra o arquivo aberto traduzido para Python 3 ou JavaScript (botão
+  **Ver em Python/JS**), com a mesma tradução de `gandr traduzir --para`;
 - abre exercícios, roda os testes públicos e gera o arquivo de resposta do aluno;
 - guarda as preferências no navegador: tamanho da letra, nível dos arquivos
   novos, painel aberto, campo de entrada visível, `leia` interativo e o último
