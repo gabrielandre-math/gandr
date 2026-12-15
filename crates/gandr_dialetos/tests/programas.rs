@@ -810,3 +810,64 @@ fn birl_printf_e_chamada_em_valor() {
         "[  9] 2.3 ok\n",
     );
 }
+
+#[test]
+fn prisma_concatenacao_tamanho_e_divisao_inteira() {
+    confere(
+        Dialeto::Prisma,
+        "-- comentário\nlocal t = \"ab\" .. 1 .. 2\nimprima(t, #t, 7 /. 2)\n",
+        "",
+        "ab12 4 3\n",
+    );
+}
+
+#[test]
+fn prisma_ternario_e_para_numerico() {
+    confere(
+        Dialeto::Prisma,
+        "para i = 1, 3 faca\n    imprima(i % 2 == 0 ? \"par\" ou \"ímpar\")\nfim\n",
+        "",
+        "ímpar\npar\nímpar\n",
+    );
+}
+
+#[test]
+fn prisma_global_vista_na_funcao() {
+    confere(
+        Dialeto::Prisma,
+        "contador = 0\nfuncao conta()\n    contador = contador + 1\nfim\nconta()\nconta()\nimprima(contador)\n",
+        "",
+        "2\n",
+    );
+}
+
+#[test]
+fn tenda_e_e_nao_e() {
+    confere(
+        Dialeto::Tenda,
+        "seja x = 2\nexiba(x é 2, x não é 2, x é 2 e x não é 3)\n",
+        "",
+        "verdadeiro falso verdadeiro\n",
+    );
+}
+
+#[test]
+fn tenda_se_com_e_sem_faca() {
+    confere(
+        Dialeto::Tenda,
+        "seja n = 5\nse n > 3 então faça exiba(\"a\") fim senão faça exiba(\"b\") fim\nse n < 3 então\n    exiba(\"c\")\nsenão\n    exiba(\"d\")\nfim\n",
+        "",
+        "a\nd\n",
+    );
+}
+
+#[test]
+fn tenda_ate_fora_do_para() {
+    let t = traduzir(Dialeto::Tenda, "a", "seja l = 1 até 3\n");
+    assert_eq!(t.diagnosticos[0].codigo, "E1506");
+}
+
+#[test]
+fn guarani_hai() {
+    confere(Dialeto::Guarani, "hai(\"Mba'e\", 1 + 1)\n", "", "Mba'e 2\n");
+}

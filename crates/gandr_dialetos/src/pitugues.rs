@@ -62,10 +62,7 @@ pub fn traduzir(nome: &str, texto: &str) -> Traducao {
     };
     p.a.c.diags = diags;
     let mut programa = p.instrucoes(true);
-    let mut globais = HashSet::new();
-    nomes_do_topo(&programa, &mut globais);
-    let mut conhecidos = HashSet::new();
-    declarar_corpo(&mut programa, &mut conhecidos, &HashSet::new(), &globais);
+    declarar_implicitas(&mut programa);
     let mut diags = p.a.c.diags;
     ordenar(&mut diags);
     emitir(Dialeto::Pitugues, nome, &programa, diags)
@@ -665,6 +662,15 @@ impl Pit {
 // ----------------------------------------------------------------------
 // Declarações implícitas (`x = 1` declara `x`)
 // ----------------------------------------------------------------------
+
+/// Transforma a primeira atribuição de cada nome novo do programa num
+/// `var` (os dialetos sem declaração: Pituguês, Prisma e Tenda).
+pub(crate) fn declarar_implicitas(programa: &mut Vec<St>) {
+    let mut globais = HashSet::new();
+    nomes_do_topo(programa, &mut globais);
+    let mut conhecidos = HashSet::new();
+    declarar_corpo(programa, &mut conhecidos, &HashSet::new(), &globais);
+}
 
 /// Nomes atribuídos no programa fora de funções e classes, mais os nomes
 /// das funções e das classes: são as variáveis globais.

@@ -1,0 +1,3 @@
+hai("antes")
+x = 1
+hai("depois")

@@ -1,0 +1,7 @@
+erro[E1506]: o Guarani só oferece `hai` (escreva)
+ --> erro_so_hai.guarani:2:1
+  |
+2 | x = 1
+  | ^ recurso que o dialeto não oferece
+  |
+  = saiba mais: gandr explicar E1506

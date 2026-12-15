@@ -1,0 +1,11 @@
+seja dobro(n) = n * 2
+seja fatorial(n) = faça
+    se n é 0 então
+        retorna 1
+    fim
+    retorna n * fatorial(n - 1)
+fim
+seja hipotenusa(a, b) = Matemática.raiz(a * a + b * b)
+exiba(dobro(21))
+exiba(fatorial(6))
+exiba(hipotenusa(3, 4))

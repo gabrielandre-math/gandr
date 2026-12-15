@@ -28,15 +28,19 @@ mod calango;
 mod classico;
 mod cursor;
 mod delegua;
+mod dinamica;
 mod emissor;
+mod guarani;
 mod ipt;
 mod lexico;
 mod mapler;
 mod pitugues;
 mod portugol;
 mod potigol;
+mod prisma;
 mod recuo;
 mod saida;
+mod tenda;
 mod visualg;
 
 use emissor::{Emissor, Sabor};
@@ -322,6 +326,9 @@ pub fn traduzir(d: Dialeto, nome: &str, texto: &str) -> Traducao {
         Dialeto::Delegua => delegua::traduzir(nome, texto),
         Dialeto::Pitugues => pitugues::traduzir(nome, texto),
         Dialeto::Potigol => potigol::traduzir(nome, texto),
+        Dialeto::Prisma => prisma::traduzir(nome, texto),
+        Dialeto::Tenda => tenda::traduzir(nome, texto),
+        Dialeto::Guarani => guarani::traduzir(nome, texto),
         Dialeto::Calango => {
             let (p, diags) = calango::analisar(texto);
             emitir(Sabor::Calango, d, nome, &p, diags)
@@ -338,14 +345,6 @@ pub fn traduzir(d: Dialeto, nome: &str, texto: &str) -> Traducao {
             let (p, diags) = birl::analisar(texto);
             emitir(Sabor::Birl, d, nome, &p, diags)
         }
-        _ => Traducao {
-            codigo: String::new(),
-            diagnosticos: vec![Diagnostico::erro(
-                "E1506",
-                format!("o dialeto {} ainda não é traduzido", d.nome()),
-            )],
-            mapa_linhas: Vec::new(),
-        },
     }
 }
 
