@@ -1,0 +1,2 @@
+importar { oi } de "_modulos/nome_errado"
+escreva(oi())
