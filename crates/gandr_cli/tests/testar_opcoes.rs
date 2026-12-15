@@ -111,7 +111,7 @@ fn secao_testes_do_pacote() {
     let dir = pasta("pacote");
     std::fs::write(
         dir.join("pacote.toml"),
-        "[pacote]\nnome = \"t\"\n\n[testes]\npastas = [\"testes\"]\nlimite_tempo_ms = 150\n",
+        "[pacote]\nnome = \"t\"\n\n[testes]\npastas = [\"testes\"]\nlimite_tempo_ms = 150\npassos = 1000000000\n",
     )
     .unwrap();
     std::fs::create_dir_all(dir.join("testes")).unwrap();
