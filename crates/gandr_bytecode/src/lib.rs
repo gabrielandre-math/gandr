@@ -11,6 +11,8 @@ use gandr_diagnosticos::Span;
 use std::fmt::Write as _;
 use std::rc::Rc;
 
+pub mod serial;
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Constante {
     Inteiro(i64),
