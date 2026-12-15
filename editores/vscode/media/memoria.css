@@ -1,0 +1,421 @@
+/* Painel de memória do Gandr. Cores da identidade: tinta #161614 e verde
+   #1f9e66 no tema claro; #f4f2ee e #34c27f no tema escuro. */
+
+body {
+  --gandr-tinta: #161614;
+  --gandr-verde: #1f9e66;
+  --gandr-verde-suave: rgba(31, 158, 102, 0.14);
+  --gandr-erro: #c2412d;
+  --gandr-borda: rgba(22, 22, 20, 0.18);
+  --gandr-caixa: rgba(22, 22, 20, 0.035);
+  --gandr-mudou: rgba(230, 170, 30, 0.28);
+  margin: 0;
+  padding: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  color: var(--vscode-foreground);
+  background: var(--vscode-editor-background);
+  font-family: "Onest", var(--vscode-font-family), system-ui, sans-serif;
+  font-size: 13px;
+}
+
+body.vscode-dark,
+body.vscode-high-contrast {
+  --gandr-tinta: #f4f2ee;
+  --gandr-verde: #34c27f;
+  --gandr-verde-suave: rgba(52, 194, 127, 0.16);
+  --gandr-erro: #ef7a63;
+  --gandr-borda: rgba(244, 242, 238, 0.2);
+  --gandr-caixa: rgba(244, 242, 238, 0.04);
+  --gandr-mudou: rgba(230, 180, 60, 0.25);
+}
+
+/* Barra superior ---------------------------------------------------------- */
+
+#barra {
+  flex: none;
+  padding: 10px 14px 8px;
+  border-bottom: 1px solid var(--gandr-borda);
+  background: var(--vscode-editor-background);
+}
+
+.linha-titulo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+#titulo {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--gandr-tinta);
+}
+
+#titulo::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--gandr-verde);
+  vertical-align: middle;
+}
+
+#situacao {
+  flex: 1;
+  opacity: 0.7;
+}
+
+button {
+  font: inherit;
+  color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
+  background: var(--vscode-button-secondaryBackground, transparent);
+  border: 1px solid var(--gandr-borda);
+  border-radius: 4px;
+  padding: 3px 9px;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--gandr-verde);
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+}
+
+#atualizar {
+  color: #fff;
+  background: var(--gandr-verde);
+  border-color: var(--gandr-verde);
+}
+
+body.vscode-dark #atualizar {
+  color: #161614;
+}
+
+.controles {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.controles button {
+  min-width: 30px;
+  padding: 2px 6px;
+}
+
+#linhaDoTempo {
+  flex: 1;
+  min-width: 80px;
+  accent-color: var(--gandr-verde);
+}
+
+#rotuloPasso {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+
+/* Área principal ---------------------------------------------------------- */
+
+#conteudo {
+  flex: 1;
+  position: relative;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(240px, 1.4fr);
+  gap: 56px;
+  align-items: start;
+  padding: 14px 18px 32px;
+}
+
+#setas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+h2 {
+  margin: 0 0 10px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.65;
+}
+
+/* Quadros da pilha -------------------------------------------------------- */
+
+.quadro,
+.objeto {
+  position: relative;
+  border: 1px solid var(--gandr-borda);
+  border-radius: 6px;
+  background: var(--gandr-caixa);
+  margin-bottom: 12px;
+}
+
+.quadro.atual {
+  border-color: var(--gandr-verde);
+  box-shadow: inset 3px 0 0 var(--gandr-verde);
+}
+
+.quadro.global .nome-funcao {
+  font-style: italic;
+}
+
+.cabecalho {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--gandr-borda);
+}
+
+.nome-funcao,
+.tipo-objeto {
+  font-weight: 600;
+  color: var(--gandr-tinta);
+}
+
+.quadro.atual .nome-funcao {
+  color: var(--gandr-verde);
+}
+
+.linha-quadro,
+.id-objeto {
+  opacity: 0.6;
+  font-variant-numeric: tabular-nums;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+td {
+  padding: 4px 10px;
+  vertical-align: middle;
+  border-top: 1px solid transparent;
+}
+
+tr + tr td {
+  border-top-color: var(--gandr-borda);
+}
+
+td.nome {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+  font-family: var(--vscode-editor-font-family), monospace;
+  opacity: 0.85;
+}
+
+tr.mudou td,
+tr.nova td {
+  background: var(--gandr-mudou);
+  transition: background 0.4s;
+}
+
+.sem-variaveis,
+.vazio {
+  padding: 6px 10px;
+  opacity: 0.55;
+  font-style: italic;
+}
+
+/* Valores ----------------------------------------------------------------- */
+
+.valor {
+  font-family: var(--vscode-editor-font-family), monospace;
+}
+
+.valor.texto {
+  color: var(--vscode-debugTokenExpression-string, #a8552e);
+}
+
+.valor.numero {
+  color: var(--vscode-debugTokenExpression-number, #2b7a9e);
+}
+
+.valor.logico,
+.valor.nulo {
+  color: var(--vscode-debugTokenExpression-boolean, var(--gandr-verde));
+}
+
+.valor.lista {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0;
+  border: 1px solid var(--gandr-borda);
+  border-radius: 3px;
+}
+
+.valor.lista .celula {
+  padding: 1px 6px;
+}
+
+.valor.lista .celula + .celula {
+  border-left: 1px solid var(--gandr-borda);
+}
+
+.valor.objeto {
+  display: inline-flex;
+  flex-direction: column;
+}
+
+.par .chave {
+  opacity: 0.7;
+  margin-right: 6px;
+}
+
+.par .chave::after {
+  content: ":";
+}
+
+.valor.referencia {
+  display: inline-block;
+  width: 18px;
+  height: 14px;
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+.ponteiro {
+  display: block;
+  width: 9px;
+  height: 9px;
+  margin: 2px auto;
+  border-radius: 50%;
+  background: var(--gandr-verde);
+}
+
+/* Objetos do montão ------------------------------------------------------- */
+
+.objeto {
+  display: inline-block;
+  min-width: 140px;
+  max-width: 100%;
+  margin-right: 14px;
+  vertical-align: top;
+}
+
+.objeto.novo {
+  box-shadow: 0 0 0 2px var(--gandr-verde-suave);
+}
+
+.objeto.mudou {
+  box-shadow: 0 0 0 2px var(--gandr-mudou);
+}
+
+.objeto.realce {
+  border-color: var(--gandr-verde);
+  box-shadow: 0 0 0 3px var(--gandr-verde-suave);
+}
+
+.objeto .corpo {
+  padding: 6px 10px;
+}
+
+td.linha-sequencia {
+  padding: 8px 10px;
+}
+
+.sequencia {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.celula-indexada {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 34px;
+  border: 1px solid var(--gandr-borda);
+  margin: 0 -1px -1px 0;
+  text-align: center;
+}
+
+.celula-indexada .indice {
+  font-size: 10px;
+  opacity: 0.55;
+  padding: 1px 4px 0;
+}
+
+.celula-indexada .celula-valor {
+  padding: 2px 6px 4px;
+}
+
+/* Setas ------------------------------------------------------------------- */
+
+.seta {
+  fill: none;
+  stroke: var(--gandr-verde);
+  stroke-width: 1.6;
+  opacity: 0.85;
+}
+
+.seta.realce {
+  stroke-width: 2.6;
+  opacity: 1;
+}
+
+.ponta {
+  fill: var(--gandr-verde);
+}
+
+/* Mensagens e saída ------------------------------------------------------- */
+
+.mensagem {
+  grid-column: 1 / -1;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--gandr-borda);
+  font-family: var(--vscode-editor-font-family), monospace;
+  white-space: pre-wrap;
+  line-height: 1.5;
+}
+
+.mensagem.erro {
+  border-color: var(--gandr-erro);
+  color: var(--gandr-erro);
+}
+
+#conteudo.so-mensagem #pilha {
+  grid-column: 1 / -1;
+}
+
+#pilha .mensagem {
+  margin-top: 4px;
+}
+
+#saida {
+  flex: none;
+  max-height: 30vh;
+  overflow: auto;
+  padding: 8px 18px 12px;
+  border-top: 1px solid var(--gandr-borda);
+}
+
+#saida pre {
+  margin: 0;
+  font-family: var(--vscode-editor-font-family), monospace;
+  white-space: pre-wrap;
+}
+
+[hidden] {
+  display: none !important;
+}

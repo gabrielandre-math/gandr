@@ -1,0 +1,115 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "VisuAlg",
+  "scopeName": "source.visualg",
+  "fileTypes": [
+    "alg"
+  ],
+  "patterns": [
+    {
+      "include": "#comentarios"
+    },
+    {
+      "include": "#textos"
+    },
+    {
+      "include": "#numeros"
+    },
+    {
+      "include": "#palavras"
+    },
+    {
+      "include": "#chamada"
+    },
+    {
+      "include": "#operadores"
+    }
+  ],
+  "repository": {
+    "comentarios": {
+      "patterns": [
+        {
+          "name": "comment.line.double-slash.visualg",
+          "begin": "//",
+          "end": "$",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.comment.visualg"
+            }
+          }
+        }
+      ]
+    },
+    "textos": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.visualg",
+          "begin": "\"",
+          "end": "\"|(?=$)",
+          "patterns": [
+            {
+              "name": "constant.character.escape.visualg",
+              "match": "\\\\."
+            }
+          ]
+        }
+      ]
+    },
+    "numeros": {
+      "name": "constant.numeric.visualg",
+      "match": "(?<![\\p{L}\\p{N}_])(?:0[xX][0-9A-Fa-f]+|[0-9]+(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)(?![\\p{L}\\p{N}_])"
+    },
+    "palavras": {
+      "patterns": [
+        {
+          "name": "keyword.control.visualg",
+          "match": "(?i)(?<![\\p{L}\\p{N}_])(?:algoritmo|fimalgoritmo|inicio|início|se|entao|então|senao|senão|fimse|para|de|ate|até|passo|faca|faça|fimpara|enquanto|fimenquanto|repita|escolha|caso|outrocaso|fimescolha|retorne|interrompa|pausa|timer|aleatorio|eco|cronometro|debug|arquivo)(?![\\p{L}\\p{N}_])"
+        },
+        {
+          "name": "storage.type.visualg",
+          "match": "(?i)(?<![\\p{L}\\p{N}_])(?:var|const|funcao|função|fimfuncao|fimfunção|procedimento|fimprocedimento|vetor|tipo|registro|fimregistro)(?![\\p{L}\\p{N}_])"
+        },
+        {
+          "name": "support.type.primitive.visualg",
+          "match": "(?i)(?<![\\p{L}\\p{N}_])(?:inteiro|real|numerico|numérico|caractere|caracter|literal|logico|lógico)(?![\\p{L}\\p{N}_])"
+        },
+        {
+          "name": "keyword.operator.word.visualg",
+          "match": "(?i)(?<![\\p{L}\\p{N}_])(?:e|ou|nao|não|xou|mod|div)(?![\\p{L}\\p{N}_])"
+        },
+        {
+          "name": "constant.language.visualg",
+          "match": "(?i)(?<![\\p{L}\\p{N}_])(?:verdadeiro|falso)(?![\\p{L}\\p{N}_])"
+        },
+        {
+          "name": "support.function.builtin.visualg",
+          "match": "(?i)(?<![\\p{L}\\p{N}_])(?:leia|escreva|escreval|limpatela|abs|arccos|arcsen|arctan|cos|cotan|exp|grauprad|int|log|logn|pi|quad|radpgrau|raizq|rand|randi|sen|tan|asc|carac|caracpnum|compr|copia|maiusc|minusc|numpcarac|pos)(?![\\p{L}\\p{N}_])"
+        }
+      ]
+    },
+    "chamada": {
+      "match": "([\\p{L}_][\\p{L}\\p{N}_]*)(?=\\s*\\()",
+      "captures": {
+        "1": {
+          "name": "entity.name.function.visualg"
+        }
+      }
+    },
+    "operadores": {
+      "patterns": [
+        {
+          "name": "keyword.operator.assignment.visualg",
+          "match": "<-|:="
+        },
+        {
+          "name": "keyword.operator.comparison.visualg",
+          "match": "==|!=|<>|<=|>=|<|>|="
+        },
+        {
+          "name": "keyword.operator.arithmetic.visualg",
+          "match": "\\+\\+|--|[-+*/%^\\\\]"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,138 @@
+======================================================================
+Função com parâmetros padrão e retorno
+======================================================================
+
+função somar(a: inteiro, b: inteiro = 0): inteiro {
+    retorna a + b
+}
+
+----------------------------------------------------------------------
+
+(programa
+  (declaracao_funcao
+    (identificador)
+    (parametros
+      (parametro
+        (identificador)
+        (tipo_simples
+          (identificador)))
+      (parametro
+        (identificador)
+        (tipo_simples
+          (identificador))
+        (inteiro)))
+    (tipo_simples
+      (identificador))
+    (bloco
+      (instrucao_retorna
+        (expressao_binaria
+          (identificador)
+          (identificador))))))
+
+======================================================================
+Função genérica com restrição e decorador
+======================================================================
+
+@memorizar
+função maior<T: Comparável<T>>(a: T, b: T): T {
+    retorna a
+}
+
+----------------------------------------------------------------------
+
+(programa
+  (declaracao_funcao
+    (decorador
+      (identificador))
+    (identificador)
+    (parametros_genericos
+      (parametro_generico
+        (identificador)
+        (tipo_simples
+          (identificador)
+          (argumentos_tipo
+            (tipo_simples
+              (identificador))))))
+    (parametros
+      (parametro
+        (identificador)
+        (tipo_simples
+          (identificador)))
+      (parametro
+        (identificador)
+        (tipo_simples
+          (identificador))))
+    (tipo_simples
+      (identificador))
+    (bloco
+      (instrucao_retorna
+        (identificador)))))
+
+======================================================================
+Tipos compostos
+======================================================================
+
+var a: inteiro[] = []
+var b: texto? = nulo
+var c: (inteiro, texto) = (1, "a")
+var d: (inteiro) => inteiro = x => x
+var e: função(real): real = f
+var g: dicionário<texto, vetor<inteiro>> = {:}
+
+----------------------------------------------------------------------
+
+(programa
+  (declaracao_variavel
+    (identificador)
+    (tipo_vetor
+      (tipo_simples
+        (identificador)))
+    (vetor))
+  (declaracao_variavel
+    (identificador)
+    (tipo_opcional
+      (tipo_simples
+        (identificador)))
+    (nulo))
+  (declaracao_variavel
+    (identificador)
+    (tipo_tupla
+      (tipo_simples
+        (identificador))
+      (tipo_simples
+        (identificador)))
+    (tupla
+      (inteiro)
+      (texto
+        (conteudo_texto))))
+  (declaracao_variavel
+    (identificador)
+    (tipo_funcao
+      (tipo_simples
+        (identificador))
+      (tipo_simples
+        (identificador)))
+    (funcao_seta
+      (identificador)
+      (identificador)))
+  (declaracao_variavel
+    (identificador)
+    (tipo_funcao
+      (tipo_simples
+        (identificador))
+      (tipo_simples
+        (identificador)))
+    (identificador))
+  (declaracao_variavel
+    (identificador)
+    (tipo_simples
+      (identificador)
+      (argumentos_tipo
+        (tipo_simples
+          (identificador))
+        (tipo_simples
+          (identificador)
+          (argumentos_tipo
+            (tipo_simples
+              (identificador))))))
+    (dicionario)))

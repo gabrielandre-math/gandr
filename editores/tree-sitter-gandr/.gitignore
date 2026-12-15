@@ -1,0 +1,12 @@
+# Dependências e artefatos de compilação
+node_modules/
+build/
+*.so
+*.dylib
+*.dll
+*.wasm
+*.o
+*.obj
+*.a
+log.html
+package-lock.json

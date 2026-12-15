@@ -1,0 +1,154 @@
+======================================================================
+Números inteiros e reais
+======================================================================
+
+var a = 42
+var b = 1_000_000
+var c = 0xFF + 0b1010 + 0o17
+var d = 3.14 + 1e3 + 2.5e-3
+
+----------------------------------------------------------------------
+
+(programa
+  (declaracao_variavel
+    (identificador)
+    (inteiro))
+  (declaracao_variavel
+    (identificador)
+    (inteiro))
+  (declaracao_variavel
+    (identificador)
+    (expressao_binaria
+      (expressao_binaria
+        (inteiro)
+        (inteiro))
+      (inteiro)))
+  (declaracao_variavel
+    (identificador)
+    (expressao_binaria
+      (expressao_binaria
+        (real)
+        (real))
+      (real))))
+
+======================================================================
+Textos, escapes e interpolação
+======================================================================
+
+escreva("Olá, ${nome}! Você tem ${idade + 1} anos.")
+escreva('aspas simples', "\$ \n \u{41}")
+escreva("Preço: ${preço:.2}")
+
+----------------------------------------------------------------------
+
+(programa
+  (instrucao_expressao
+    (chamada
+      (identificador)
+      (argumentos
+        (texto
+          (conteudo_texto)
+          (interpolacao
+            (identificador))
+          (conteudo_texto)
+          (interpolacao
+            (expressao_binaria
+              (identificador)
+              (inteiro)))
+          (conteudo_texto)))))
+  (instrucao_expressao
+    (chamada
+      (identificador)
+      (argumentos
+        (texto
+          (conteudo_texto))
+        (texto
+          (sequencia_escape)
+          (conteudo_texto)
+          (sequencia_escape)
+          (conteudo_texto)
+          (sequencia_escape)))))
+  (instrucao_expressao
+    (chamada
+      (identificador)
+      (argumentos
+        (texto
+          (conteudo_texto)
+          (interpolacao
+            (identificador)
+            (formato)))))))
+
+======================================================================
+Texto cru, caractere e texto de várias linhas
+======================================================================
+
+var caminho = c"C:\pasta\arquivo"
+var letra = `a`
+var poema = """
+    linha um
+    linha "dois"
+    """
+
+----------------------------------------------------------------------
+
+(programa
+  (declaracao_variavel
+    (identificador)
+    (texto_cru))
+  (declaracao_variavel
+    (identificador)
+    (caractere))
+  (declaracao_variavel
+    (identificador)
+    (texto_multilinha)))
+
+======================================================================
+Lógicos, nulo, vetores, dicionários, conjuntos e tuplas
+======================================================================
+
+var v = [verdadeiro, falso, nulo]
+var d = {"a": 1, "b": 2}
+var vazio = {:}
+var c = #{1, 2, 3}
+var t = (1, "a")
+var u = (1,)
+
+----------------------------------------------------------------------
+
+(programa
+  (declaracao_variavel
+    (identificador)
+    (vetor
+      (verdadeiro)
+      (falso)
+      (nulo)))
+  (declaracao_variavel
+    (identificador)
+    (dicionario
+      (par
+        (texto
+          (conteudo_texto))
+        (inteiro))
+      (par
+        (texto
+          (conteudo_texto))
+        (inteiro))))
+  (declaracao_variavel
+    (identificador)
+    (dicionario))
+  (declaracao_variavel
+    (identificador)
+    (conjunto
+      (inteiro)
+      (inteiro)
+      (inteiro)))
+  (declaracao_variavel
+    (identificador)
+    (tupla
+      (inteiro)
+      (texto
+        (conteudo_texto))))
+  (declaracao_variavel
+    (identificador)
+    (tupla
+      (inteiro))))

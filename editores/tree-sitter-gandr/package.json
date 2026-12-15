@@ -1,0 +1,34 @@
+{
+  "name": "tree-sitter-gandr",
+  "version": "0.1.0",
+  "description": "Gramática tree-sitter da linguagem Gandr, linguagem de programação em português para o ensino de Algoritmos e Orientação a Objetos",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/gabrielandre-math/gandr",
+    "directory": "editores/tree-sitter-gandr"
+  },
+  "keywords": [
+    "tree-sitter",
+    "gandr",
+    "parser",
+    "lexer",
+    "português"
+  ],
+  "files": [
+    "grammar.js",
+    "tree-sitter.json",
+    "queries/*",
+    "src/**"
+  ],
+  "scripts": {
+    "gerar": "tree-sitter generate",
+    "testar": "tree-sitter test",
+    "analisar": "tree-sitter parse",
+    "analisar-tudo": "tree-sitter parse -q -s '../../conformidade/**/*.gandr' '../../exemplos/**/*.gandr'",
+    "compilar": "tree-sitter build"
+  },
+  "devDependencies": {
+    "tree-sitter-cli": "^0.27.3"
+  }
+}

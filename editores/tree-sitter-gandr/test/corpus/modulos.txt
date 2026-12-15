@@ -1,0 +1,74 @@
+======================================================================
+Importações
+======================================================================
+
+importar matemática
+importar { área, Círculo como C } de geometria
+importar tudo como g de "pasta/geometria.gandr"
+
+----------------------------------------------------------------------
+
+(programa
+  (importacao
+    (identificador))
+  (importacao
+    (item_importacao
+      (identificador))
+    (item_importacao
+      (identificador)
+      (identificador))
+    (identificador))
+  (importacao
+    (identificador)
+    (texto
+      (conteudo_texto))))
+
+======================================================================
+Exportações
+======================================================================
+
+exportar função área(r: real): real { retorna r }
+exportar classe abstrata Pessoa { }
+exportar const PI = 3.14
+
+----------------------------------------------------------------------
+
+(programa
+  (exportacao
+    (declaracao_funcao
+      (identificador)
+      (parametros
+        (parametro
+          (identificador)
+          (tipo_simples
+            (identificador))))
+      (tipo_simples
+        (identificador))
+      (bloco
+        (instrucao_retorna
+          (identificador)))))
+  (exportacao
+    (declaracao_classe
+      (modificador)
+      (identificador)
+      (corpo_classe)))
+  (exportacao
+    (declaracao_variavel
+      (identificador)
+      (real))))
+
+======================================================================
+Diretiva de paradigma
+======================================================================
+
+#paradigma funcional
+var paradigma = 1
+
+----------------------------------------------------------------------
+
+(programa
+  (diretiva
+    (identificador))
+  (declaracao_variavel
+    (identificador)
+    (inteiro)))

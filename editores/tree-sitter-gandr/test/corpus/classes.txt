@@ -1,0 +1,377 @@
+======================================================================
+Classe com campos, construtor, métodos e acessores
+======================================================================
+
+classe Conta {
+    privado saldo: real = 0
+    público titular: texto
+    estático total: inteiro = 0
+
+    construtor(titular: texto) {
+        isto.titular = titular
+    }
+
+    obter saldoAtual: real { retorna isto.saldo }
+    definir limite(v: real) { }
+    paraTexto(): texto { retorna "Conta" }
+}
+
+----------------------------------------------------------------------
+
+(programa
+  (declaracao_classe
+    (identificador)
+    (corpo_classe
+      (campo
+        (visibilidade)
+        (identificador)
+        (tipo_simples
+          (identificador))
+        (inteiro))
+      (campo
+        (visibilidade)
+        (identificador)
+        (tipo_simples
+          (identificador)))
+      (campo
+        (modificador)
+        (identificador)
+        (tipo_simples
+          (identificador))
+        (inteiro))
+      (construtor
+        (parametros
+          (parametro
+            (identificador)
+            (tipo_simples
+              (identificador))))
+        (bloco
+          (atribuicao
+            (acesso_membro
+              (isto)
+              (identificador))
+            (identificador))))
+      (acessor
+        (identificador)
+        (tipo_simples
+          (identificador))
+        (bloco
+          (instrucao_retorna
+            (acesso_membro
+              (isto)
+              (identificador)))))
+      (acessor
+        (identificador)
+        (parametros
+          (parametro
+            (identificador)
+            (tipo_simples
+              (identificador))))
+        (bloco))
+      (metodo
+        (identificador)
+        (parametros)
+        (tipo_simples
+          (identificador))
+        (bloco
+          (instrucao_retorna
+            (texto
+              (conteudo_texto))))))))
+
+======================================================================
+Herança, interfaces, mesclas e abstração
+======================================================================
+
+classe abstrata Forma {
+    abstrato área(): real
+}
+classe Círculo herda Forma implementa Desenhável, Comparável<Círculo> mescla Registrável {
+    @sobrescreve
+    área(): real { retorna 3.14 }
+}
+
+----------------------------------------------------------------------
+
+(programa
+  (declaracao_classe
+    (modificador)
+    (identificador)
+    (corpo_classe
+      (metodo
+        (modificador)
+        (identificador)
+        (parametros)
+        (tipo_simples
+          (identificador)))))
+  (declaracao_classe
+    (identificador)
+    (clausula_herda
+      (tipo_simples
+        (identificador)))
+    (clausula_implementa
+      (tipo_simples
+        (identificador))
+      (tipo_simples
+        (identificador)
+        (argumentos_tipo
+          (tipo_simples
+            (identificador)))))
+    (clausula_mescla
+      (tipo_simples
+        (identificador)))
+    (corpo_classe
+      (metodo
+        (decorador
+          (identificador))
+        (identificador)
+        (parametros)
+        (tipo_simples
+          (identificador))
+        (bloco
+          (instrucao_retorna
+            (real)))))))
+
+======================================================================
+Interface com método padrão
+======================================================================
+
+interface Desenhável {
+    desenhar(t: Tela)
+    padrão contorno(): texto { retorna "linha" }
+}
+
+----------------------------------------------------------------------
+
+(programa
+  (declaracao_interface
+    (identificador)
+    (corpo_classe
+      (metodo
+        (identificador)
+        (parametros
+          (parametro
+            (identificador)
+            (tipo_simples
+              (identificador)))))
+      (metodo
+        (modificador)
+        (identificador)
+        (parametros)
+        (tipo_simples
+          (identificador))
+        (bloco
+          (instrucao_retorna
+            (texto
+              (conteudo_texto))))))))
+
+======================================================================
+Mescla, registro e extensão
+======================================================================
+
+mescla Registrável {
+    log: texto[] = []
+}
+registro Ponto { x: real, y: real }
+extensão texto {
+    gritar(): texto { retorna isto.maiúsculo() + "!" }
+}
+
+----------------------------------------------------------------------
+
+(programa
+  (declaracao_mescla
+    (identificador)
+    (corpo_classe
+      (campo
+        (identificador)
+        (tipo_vetor
+          (tipo_simples
+            (identificador)))
+        (vetor))))
+  (declaracao_registro
+    (identificador)
+    (corpo_classe
+      (campo
+        (identificador)
+        (tipo_simples
+          (identificador)))
+      (campo
+        (identificador)
+        (tipo_simples
+          (identificador)))))
+  (declaracao_extensao
+    (tipo_simples
+      (identificador))
+    (corpo_classe
+      (metodo
+        (identificador)
+        (parametros)
+        (tipo_simples
+          (identificador))
+        (bloco
+          (instrucao_retorna
+            (expressao_binaria
+              (chamada
+                (acesso_membro
+                  (isto)
+                  (identificador))
+                (argumentos))
+              (texto
+                (conteudo_texto)))))))))
+
+======================================================================
+Enumerações com dados e métodos
+======================================================================
+
+enumeração Cor { Vermelho, Verde, Azul }
+enumeração Forma {
+    Círculo(raio: real),
+    Ponto
+}
+enumeração Moeda {
+    Real, Dólar
+    símbolo(): texto { retorna "R$" }
+}
+
+----------------------------------------------------------------------
+
+(programa
+  (declaracao_enumeracao
+    (identificador)
+    (corpo_enumeracao
+      (variante
+        (identificador))
+      (variante
+        (identificador))
+      (variante
+        (identificador))))
+  (declaracao_enumeracao
+    (identificador)
+    (corpo_enumeracao
+      (variante
+        (identificador)
+        (parametros
+          (parametro
+            (identificador)
+            (tipo_simples
+              (identificador)))))
+      (variante
+        (identificador))))
+  (declaracao_enumeracao
+    (identificador)
+    (corpo_enumeracao
+      (variante
+        (identificador))
+      (variante
+        (identificador))
+      (metodo
+        (identificador)
+        (parametros)
+        (tipo_simples
+          (identificador))
+        (bloco
+          (instrucao_retorna
+            (texto
+              (conteudo_texto))))))))
+
+======================================================================
+Operadores redefinidos
+======================================================================
+
+classe V {
+    operador +(o: V): V { retorna o }
+    operador [](i: inteiro): inteiro { retorna i }
+    operador []=(i: inteiro, v: inteiro) { }
+    operador chamar(x: inteiro): inteiro { retorna x }
+}
+
+----------------------------------------------------------------------
+
+(programa
+  (declaracao_classe
+    (identificador)
+    (corpo_classe
+      (definicao_operador
+        (parametros
+          (parametro
+            (identificador)
+            (tipo_simples
+              (identificador))))
+        (tipo_simples
+          (identificador))
+        (bloco
+          (instrucao_retorna
+            (identificador))))
+      (definicao_operador
+        (parametros
+          (parametro
+            (identificador)
+            (tipo_simples
+              (identificador))))
+        (tipo_simples
+          (identificador))
+        (bloco
+          (instrucao_retorna
+            (identificador))))
+      (definicao_operador
+        (parametros
+          (parametro
+            (identificador)
+            (tipo_simples
+              (identificador)))
+          (parametro
+            (identificador)
+            (tipo_simples
+              (identificador))))
+        (bloco))
+      (definicao_operador
+        (parametros
+          (parametro
+            (identificador)
+            (tipo_simples
+              (identificador))))
+        (tipo_simples
+          (identificador))
+        (bloco
+          (instrucao_retorna
+            (identificador)))))))
+
+======================================================================
+Bloco de visibilidade e decorador com argumentos
+======================================================================
+
+@tabela("alunos")
+classe Aluno {
+    privado {
+        nota: real
+    }
+    @obsoleto("use outro")
+    velho() { }
+}
+
+----------------------------------------------------------------------
+
+(programa
+  (declaracao_classe
+    (decorador
+      (identificador)
+      (argumentos_decorador
+        (texto
+          (conteudo_texto))))
+    (identificador)
+    (corpo_classe
+      (bloco_visibilidade
+        (visibilidade)
+        (campo
+          (identificador)
+          (tipo_simples
+            (identificador))))
+      (metodo
+        (decorador
+          (identificador)
+          (argumentos_decorador
+            (texto
+              (conteudo_texto))))
+        (identificador)
+        (parametros)
+        (bloco)))))

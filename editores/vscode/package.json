@@ -1,0 +1,412 @@
+{
+  "name": "gandr",
+  "displayName": "Gandr",
+  "description": "Suporte à linguagem Gandr: realce, servidor de linguagem, depurador, testes e painel de memória.",
+  "version": "0.1.0",
+  "publisher": "gabrielandre-math",
+  "private": true,
+  "icon": "media/icone.png",
+  "galleryBanner": {
+    "color": "#161614",
+    "theme": "dark"
+  },
+  "homepage": "https://github.com/gabrielandre-math/gandr",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/gabrielandre-math/gandr.git",
+    "directory": "editores/vscode"
+  },
+  "bugs": {
+    "url": "https://github.com/gabrielandre-math/gandr/issues"
+  },
+  "keywords": [
+    "gandr",
+    "português",
+    "ensino",
+    "visualg",
+    "portugol",
+    "delégua"
+  ],
+  "engines": {
+    "vscode": "^1.82.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Debuggers",
+    "Formatters"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onLanguage:gandr",
+    "onLanguage:visualg",
+    "onLanguage:portugol",
+    "onLanguage:delegua",
+    "onDebugResolve:gandr",
+    "onDebugDynamicConfigurations:gandr"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "gandr",
+        "aliases": [
+          "Gandr",
+          "gandr"
+        ],
+        "extensions": [
+          ".gandr"
+        ],
+        "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./media/arquivo-claro.png",
+          "dark": "./media/arquivo-escuro.png"
+        }
+      },
+      {
+        "id": "visualg",
+        "aliases": [
+          "VisuAlg",
+          "visualg"
+        ],
+        "extensions": [
+          ".alg"
+        ],
+        "configuration": "./language-configuration-visualg.json"
+      },
+      {
+        "id": "portugol",
+        "aliases": [
+          "Portugol",
+          "portugol"
+        ],
+        "extensions": [
+          ".por"
+        ],
+        "configuration": "./language-configuration-chaves.json"
+      },
+      {
+        "id": "delegua",
+        "aliases": [
+          "Delégua",
+          "delegua"
+        ],
+        "extensions": [
+          ".delegua"
+        ],
+        "configuration": "./language-configuration-chaves.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "gandr",
+        "scopeName": "source.gandr",
+        "path": "./syntaxes/gandr.tmLanguage.json"
+      },
+      {
+        "language": "visualg",
+        "scopeName": "source.visualg",
+        "path": "./syntaxes/visualg.tmLanguage.json"
+      },
+      {
+        "language": "portugol",
+        "scopeName": "source.portugol",
+        "path": "./syntaxes/portugol.tmLanguage.json"
+      },
+      {
+        "language": "delegua",
+        "scopeName": "source.delegua",
+        "path": "./syntaxes/delegua.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "gandr",
+        "path": "./snippets/gandr.json"
+      }
+    ],
+    "taskDefinitions": [
+      {
+        "type": "gandr",
+        "required": [
+          "comando"
+        ],
+        "properties": {
+          "comando": {
+            "type": "string",
+            "enum": [
+              "executar",
+              "testar"
+            ],
+            "description": "Subcomando do gandr que a tarefa roda."
+          },
+          "arquivo": {
+            "type": "string",
+            "description": "Arquivo (ou pasta, no caso de testar) passado ao gandr."
+          },
+          "passoAPasso": {
+            "type": "boolean",
+            "default": false,
+            "description": "Executa com --passo-a-passo."
+          }
+        }
+      }
+    ],
+    "configuration": {
+      "title": "Gandr",
+      "properties": {
+        "gandr.caminho": {
+          "type": "string",
+          "default": "gandr",
+          "scope": "machine-overridable",
+          "order": 0,
+          "markdownDescription": "Caminho do executável `gandr`. Use só `gandr` se ele estiver no `PATH`."
+        },
+        "gandr.nivel": {
+          "type": "string",
+          "default": "",
+          "order": 1,
+          "examples": [
+            "algoritmos1",
+            "algoritmos2",
+            "poo",
+            "estruturas",
+            "completo"
+          ],
+          "markdownDescription": "Nível da linguagem enviado ao servidor de linguagem (por exemplo `algoritmos1`, `poo`, `completo`). Vazio usa a diretiva `#nível` do arquivo ou a configuração da turma."
+        },
+        "gandr.dicas.ativas": {
+          "type": "boolean",
+          "default": true,
+          "order": 2,
+          "markdownDescription": "Mostra as dicas didáticas (avisos de estilo e de lógica) além dos erros."
+        },
+        "gandr.trace.server": {
+          "type": "string",
+          "enum": [
+            "off",
+            "messages",
+            "verbose"
+          ],
+          "default": "off",
+          "order": 3,
+          "enumDescriptions": [
+            "Não registra nada.",
+            "Registra as mensagens trocadas.",
+            "Registra as mensagens com o conteúdo completo."
+          ],
+          "markdownDescription": "Registra a conversa com o servidor de linguagem no canal de saída **Gandr** (útil para achar defeitos)."
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "gandr.executar",
+        "title": "Executar arquivo",
+        "category": "Gandr",
+        "icon": "$(play)"
+      },
+      {
+        "command": "gandr.executarPassoAPasso",
+        "title": "Executar passo a passo",
+        "category": "Gandr",
+        "icon": "$(debug-step-over)"
+      },
+      {
+        "command": "gandr.testar",
+        "title": "Testar",
+        "category": "Gandr",
+        "icon": "$(beaker)"
+      },
+      {
+        "command": "gandr.explicarErro",
+        "title": "Explicar erro",
+        "category": "Gandr",
+        "icon": "$(question)"
+      },
+      {
+        "command": "gandr.formatar",
+        "title": "Formatar",
+        "category": "Gandr"
+      },
+      {
+        "command": "gandr.mostrarMemoria",
+        "title": "Mostrar memória",
+        "category": "Gandr",
+        "icon": "$(type-hierarchy)"
+      },
+      {
+        "command": "gandr.reiniciarServidor",
+        "title": "Reiniciar servidor de linguagem",
+        "category": "Gandr",
+        "icon": "$(refresh)"
+      }
+    ],
+    "menus": {
+      "editor/title/run": [
+        {
+          "command": "gandr.executar",
+          "when": "resourceLangId =~ /^(gandr|visualg|portugol|delegua)$/",
+          "group": "navigation@1"
+        },
+        {
+          "command": "gandr.executarPassoAPasso",
+          "when": "resourceLangId == gandr",
+          "group": "navigation@2"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "gandr.executar",
+          "when": "editorLangId =~ /^(gandr|visualg|portugol|delegua)$/",
+          "group": "gandr@1"
+        },
+        {
+          "command": "gandr.executarPassoAPasso",
+          "when": "editorLangId == gandr",
+          "group": "gandr@2"
+        },
+        {
+          "command": "gandr.mostrarMemoria",
+          "when": "editorLangId == gandr",
+          "group": "gandr@3"
+        },
+        {
+          "command": "gandr.explicarErro",
+          "when": "editorLangId == gandr",
+          "group": "gandr@4"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "gandr.executar",
+          "when": "resourceLangId =~ /^(gandr|visualg|portugol|delegua)$/",
+          "group": "gandr@1"
+        },
+        {
+          "command": "gandr.testar",
+          "when": "explorerResourceIsFolder || resourceLangId == gandr",
+          "group": "gandr@2"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "gandr.executar",
+          "when": "editorLangId =~ /^(gandr|visualg|portugol|delegua)$/"
+        },
+        {
+          "command": "gandr.executarPassoAPasso",
+          "when": "editorLangId == gandr"
+        },
+        {
+          "command": "gandr.formatar",
+          "when": "editorLangId == gandr"
+        },
+        {
+          "command": "gandr.mostrarMemoria",
+          "when": "editorLangId == gandr"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "gandr.executar",
+        "key": "ctrl+alt+r",
+        "mac": "cmd+alt+r",
+        "when": "editorTextFocus && editorLangId =~ /^(gandr|visualg|portugol|delegua)$/"
+      }
+    ],
+    "breakpoints": [
+      {
+        "language": "gandr"
+      }
+    ],
+    "debuggers": [
+      {
+        "type": "gandr",
+        "label": "Gandr",
+        "languages": [
+          "gandr"
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "required": [
+              "program"
+            ],
+            "properties": {
+              "program": {
+                "type": "string",
+                "default": "${file}",
+                "description": "Arquivo .gandr que será executado."
+              },
+              "entrada": {
+                "type": "string",
+                "description": "Arquivo opcional lido como entrada do programa (no lugar do teclado)."
+              },
+              "stopOnEntry": {
+                "type": "boolean",
+                "default": false,
+                "description": "Para na primeira linha do programa."
+              },
+              "args": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "default": [],
+                "description": "Argumentos passados ao programa (sistema.argumentos())."
+              },
+              "cwd": {
+                "type": "string",
+                "default": "${workspaceFolder}",
+                "description": "Pasta de trabalho do programa."
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "type": "gandr",
+            "request": "launch",
+            "name": "Gandr: executar arquivo atual",
+            "program": "${file}",
+            "stopOnEntry": false
+          }
+        ],
+        "configurationSnippets": [
+          {
+            "label": "Gandr: executar arquivo",
+            "description": "Executa um arquivo .gandr no depurador",
+            "body": {
+              "type": "gandr",
+              "request": "launch",
+              "name": "Gandr: executar ${1:arquivo}",
+              "program": "^\"\\${workspaceFolder}/${1:principal.gandr}\"",
+              "stopOnEntry": false
+            }
+          },
+          {
+            "label": "Gandr: executar com entrada",
+            "description": "Executa lendo a entrada de um arquivo",
+            "body": {
+              "type": "gandr",
+              "request": "launch",
+              "name": "Gandr: executar com entrada",
+              "program": "^\"\\${file}\"",
+              "entrada": "^\"\\${workspaceFolder}/${1:entrada.txt}\"",
+              "stopOnEntry": true
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "scripts": {
+    "verificar": "node --check extension.js && node --check lib/painel-memoria.js && node --check lib/painel-explicacao.js && node --check media/memoria.js",
+    "empacotar": "vsce package --skip-license"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "^3.9.2"
+  }
+}
