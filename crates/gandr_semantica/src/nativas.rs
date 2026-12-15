@@ -31,6 +31,15 @@ pub enum Receptor {
     Conexao,
     Servidor,
     ClienteHttp,
+    // Módulos dados, imagens e gráfico.
+    Tabela,
+    Serie,
+    Agrupamento,
+    Imagem,
+    Cor,
+    Tartaruga,
+    Tela,
+    Figura,
 }
 
 impl Receptor {
@@ -56,11 +65,19 @@ impl Receptor {
             Receptor::Conexao => "conexão",
             Receptor::Servidor => "servidor",
             Receptor::ClienteHttp => "clienteHttp",
+            Receptor::Tabela => "tabela",
+            Receptor::Serie => "série",
+            Receptor::Agrupamento => "agrupamento",
+            Receptor::Imagem => "imagem",
+            Receptor::Cor => "cor",
+            Receptor::Tartaruga => "tartaruga",
+            Receptor::Tela => "tela",
+            Receptor::Figura => "figura",
         }
     }
 
     /// Todos os receptores, na ordem dos códigos usados pela máquina virtual.
-    pub const TODOS: [Receptor; 20] = [
+    pub const TODOS: [Receptor; 28] = [
         Receptor::Texto,
         Receptor::Caractere,
         Receptor::Inteiro,
@@ -81,6 +98,14 @@ impl Receptor {
         Receptor::Conexao,
         Receptor::Servidor,
         Receptor::ClienteHttp,
+        Receptor::Tabela,
+        Receptor::Serie,
+        Receptor::Agrupamento,
+        Receptor::Imagem,
+        Receptor::Cor,
+        Receptor::Tartaruga,
+        Receptor::Tela,
+        Receptor::Figura,
     ];
 }
 
@@ -136,6 +161,9 @@ pub static ESPACOS: &[&str] = &[
     "estatística",
     "cripto",
     "brasil",
+    "dados",
+    "imagens",
+    "gráfico",
     // módulo `testes` (seção 13): `teste.pular`, `afirmar.igual`...
     "testes",
     "teste",
@@ -155,6 +183,9 @@ pub static MODULOS_PADRAO: &[&str] = &[
     "estatística",
     "cripto",
     "brasil",
+    "dados",
+    "imagens",
+    "gráfico",
 ];
 
 nativas! {
@@ -591,6 +622,53 @@ nativas! {
     "brasil.somarDiasÚteis" => "(data: qualquer, dias: inteiro): qualquer", "A data depois de tantos dias úteis (ou antes, com número negativo).";
     "brasil.próximoDiaÚtil" => "(data: qualquer): qualquer", "A própria data, se for dia útil, ou o próximo dia útil.";
 
+    // ----- dados: tabela de dados no estilo pandas -----
+    "dados.tabela" => "(origem: qualquer = nulo, colunas: texto[] = nulo): qualquer",
+        "Tabela de dados com colunas tipadas. A origem é um dicionário de colunas ({\"nome\": [\"Ana\", \"Bia\"], \"nota\": [8.5, 7]}), um vetor de registros (dicionários, registros ou objetos) ou um vetor de linhas (vetores) com `colunas`. Sem origem, uma tabela vazia.";
+    "dados.série" => "(valores: qualquer, nome: texto = nulo): qualquer",
+        "Uma série: uma coluna solta, com nome e tipo, e as estatísticas soma, média, mediana, mínimo, máximo e desvioPadrão.";
+    "dados.lerCsv" => "(caminho: texto, separador: texto = nulo): qualquer",
+        "Lê um arquivo CSV com cabeçalho e devolve a tabela. Números viram inteiros ou reais, verdadeiro e falso viram lógicos e células vazias ficam ausentes (nulo).";
+    "dados.deCsv" => "(texto_csv: texto, separador: texto = nulo): qualquer",
+        "Como dados.lerCsv, a partir do texto CSV.";
+    "dados.lerJson" => "(caminho: texto): qualquer",
+        "Lê um arquivo JSON com uma lista de objetos (uma linha cada) ou um objeto de colunas e devolve a tabela.";
+    "dados.deJson" => "(texto_json: texto): qualquer",
+        "Como dados.lerJson, a partir do texto JSON.";
+    "dados.concatenar" => "(tabelas: qualquer[]): qualquer",
+        "Uma tabela com as linhas de todas, uma embaixo da outra. Colunas que faltam numa delas ficam ausentes.";
+
+    // ----- imagens: pixels, Netpbm e PNG -----
+    "imagens.Imagem" => "(largura: inteiro, altura: inteiro, cor: qualquer = nulo): qualquer",
+        "Imagem nova, toda da cor dada (preto se omitida). A cor é um nome (\"azul\"), um texto \"#rrggbb\", uma tupla (r, g, b) ou (r, g, b, a), um inteiro de 0 a 255 (cinza) ou uma cor de imagens.cor.";
+    "imagens.ler" => "(caminho: texto): qualquer",
+        "Lê uma imagem PNG ou Netpbm (PBM, PGM, PPM, em texto ou binário), reconhecida pelo conteúdo. Arquivo inválido dá E3088.";
+    "imagens.deTexto" => "(texto_netpbm: texto): qualquer",
+        "A imagem descrita num texto Netpbm (P1, P2 ou P3): imagens.deTexto(\"P1 2 1 1 0\") é uma imagem 2x1 preta e branca.";
+    "imagens.deMatriz" => "(matriz: qualquer[]): qualquer",
+        "Imagem a partir de uma matriz (vetor de linhas). Cada elemento é um tom de cinza (0 a 255) ou uma cor.";
+    "imagens.cor" => "(r: qualquer, g: inteiro = nulo, b: inteiro = nulo, a: inteiro = nulo): qualquer",
+        "Uma cor: imagens.cor(255, 128, 0), imagens.cor(255, 0, 0, 128) com transparência, imagens.cor(\"laranja\") ou imagens.cor(\"#ff8000\").";
+    "imagens.cores" => "(): texto[]", "Os nomes de cores conhecidos (preto, branco, vermelho, verde, azul, amarelo, laranja, roxo...).";
+    "imagens.núcleo" => "(nome: texto): real[][]",
+        "Um núcleo de convolução pronto: \"desfoque\", \"gaussiano\", \"nitidez\", \"bordas\", \"sobelX\", \"sobelY\" ou \"relevo\".";
+
+    // ----- gráfico: tartaruga, desenho 2D e gráficos de dados -----
+    "gráfico.Tartaruga" => "(largura: inteiro = nulo, altura: inteiro = nulo): qualquer",
+        "Uma tartaruga no meio de uma tela (400 x 400 se omitida), virada para a direita e com a caneta abaixada. Ela anda com frente(passos), vira com esquerda(graus) e direita(graus) e desenha por onde passa.";
+    "gráfico.Tela" => "(largura: inteiro = nulo, altura: inteiro = nulo, fundo: qualquer = nulo): qualquer",
+        "Uma tela de desenho (400 x 300 se omitida) com origem no canto de cima à esquerda e y crescendo para baixo: linha, retângulo, círculo, elipse, polígono e texto.";
+    "gráfico.barras" => "(rótulos: qualquer, valores: qualquer = nulo): qualquer",
+        "Gráfico de barras: gráfico.barras([\"jan\", \"fev\"], [10, 12]) ou gráfico.barras({\"jan\": 10, \"fev\": 12}). Mais séries com série(nome, valores).";
+    "gráfico.linhas" => "(x: qualquer, y: qualquer = nulo): qualquer",
+        "Gráfico de linhas: gráfico.linhas([1, 2, 3], [2, 4, 3]), ou só os valores (x vira 0, 1, 2...). Mais séries com série(nome, y).";
+    "gráfico.dispersão" => "(x: qualquer, y: qualquer): qualquer",
+        "Gráfico de dispersão (pontos soltos) dos pares (x, y). Mais séries com série(nome, x, y).";
+    "gráfico.pizza" => "(rótulos: qualquer, valores: qualquer = nulo): qualquer",
+        "Gráfico de pizza: cada fatia é proporcional ao valor, com a porcentagem na legenda.";
+    "gráfico.histograma" => "(valores: qualquer, faixas: inteiro = nulo): qualquer",
+        "Histograma: conta quantos valores caem em cada faixa (10 se omitido) de mesma largura.";
+
     "inteiroGrande" => "(valor: qualquer): inteiroGrande",
         "Converte para inteiroGrande, o inteiro sem limite de tamanho: de inteiro, sem perda; de real e decimal, trunca; de texto, lê os dígitos. O literal 10g já é um inteiroGrande.";
     "longo" => "(valor: qualquer): inteiroGrande",
@@ -841,6 +919,193 @@ metodos! {
 
     Tupla."paraVetor" => "(): qualquer[]", "Vetor com os elementos da tupla.";
     Tupla."paraTexto" => "(): texto", "A tupla em texto: (1, \"a\").";
+
+    // ----- dados: tabela -----
+    Tabela."formato" => "(): (inteiro, inteiro)", "Quantas linhas e quantas colunas: (3, 2).";
+    Tabela."forma" => "(): (inteiro, inteiro)", "O mesmo que formato() (nome da Delégua).";
+    Tabela."tamanho" => "(): inteiro", "Quantas linhas a tabela tem.";
+    Tabela."colunas" => "(): texto[]", "Os nomes das colunas, na ordem.";
+    Tabela."tipos" => "(): dicionário<texto, texto>", "O tipo de cada coluna: inteiro, real, texto, lógico ou qualquer (misturada).";
+    Tabela."info" => "(): texto", "Resumo da tabela: linhas, colunas, tipo de cada coluna e quantos valores não ausentes ela tem.";
+    Tabela."cabeça" => "(n: inteiro = nulo): qualquer", "As n primeiras linhas (5 se omitido), numa tabela nova.";
+    Tabela."cauda" => "(n: inteiro = nulo): qualquer", "As n últimas linhas (5 se omitido), numa tabela nova.";
+    Tabela."coluna" => "(nome: texto): qualquer", "A coluna como série. O mesmo que tabela[\"nome\"].";
+    Tabela."obter" => "(nome: texto): qualquer", "O mesmo que coluna(nome) (nome da Delégua).";
+    Tabela."linha" => "(posição: inteiro): dicionário<texto, qualquer>", "A linha como dicionário coluna: valor. O mesmo que tabela[posição].";
+    Tabela."obterLinha" => "(posição: inteiro): dicionário<texto, qualquer>", "O mesmo que linha(posição) (nome da Delégua).";
+    Tabela."registros" => "(): dicionário<texto, qualquer>[]", "Todas as linhas, cada uma como dicionário.";
+    Tabela."paraDicionário" => "(): dicionário<texto, qualquer[]>", "Um dicionário de colunas: nome da coluna para o vetor de valores.";
+    Tabela."selecionar" => "(colunas: qualquer): qualquer", "Tabela só com as colunas pedidas (um nome ou um vetor de nomes), na ordem pedida.";
+    Tabela."fatiar" => "(início: inteiro, fim: inteiro = nulo): qualquer", "As linhas de início até fim (sem incluir o fim), numa tabela nova.";
+    Tabela."filtrar" => "(condição: qualquer): qualquer", "As linhas para as quais a função devolve verdadeiro. A função recebe a linha como dicionário: t.filtrar(l => l[\"nota\"] >= 7).";
+    Tabela."ordenar" => "(colunas: qualquer, decrescente: qualquer = nulo): qualquer", "Tabela ordenada por uma coluna ou por várias (vetor de nomes), em ordem estável. `decrescente` é um lógico ou um vetor de lógicos, um por coluna. Ausentes vão para o fim.";
+    Tabela."agrupar" => "(colunas: qualquer): qualquer", "Agrupa as linhas pelo valor de uma coluna (ou de várias). Depois use soma(), média(), contagem(), mínimo(), máximo(), mediana() ou agregar(regras).";
+    Tabela."juntar" => "(outra: qualquer, chave: qualquer, como: texto = nulo): qualquer", "Junta duas tabelas pelas linhas com o mesmo valor na coluna chave (ou colunas). `como` é \"interna\" (padrão, só as linhas que casam), \"esquerda\" (todas as linhas desta, com ausentes onde a outra não tem par), \"direita\" ou \"externa\" (todas as linhas das duas). Colunas repetidas ganham _x e _y.";
+    Tabela."novaColuna" => "(nome: texto, valores: qualquer): qualquer", "Tabela nova com mais uma coluna (ou a coluna trocada). Os valores são um vetor, uma série, um valor só (repetido) ou uma função que recebe a linha: t.novaColuna(\"dobro\", l => l[\"nota\"] * 2).";
+    Tabela."removerColunas" => "(colunas: qualquer): qualquer", "Tabela nova sem as colunas pedidas.";
+    Tabela."renomear" => "(nomes: dicionário<texto, texto>): qualquer", "Tabela nova com as colunas renomeadas: t.renomear({\"nota\": \"média\"}).";
+    Tabela."contarAusentes" => "(): dicionário<texto, inteiro>", "Quantos valores ausentes (nulo) há em cada coluna.";
+    Tabela."removerAusentes" => "(colunas: qualquer = nulo): qualquer", "Tabela sem as linhas que têm algum valor ausente (só nas colunas pedidas, se dadas).";
+    Tabela."preencherAusentes" => "(valor: qualquer): qualquer", "Tabela com os ausentes trocados pelo valor, ou por coluna com um dicionário: {\"nota\": 0, \"nome\": \"?\"}.";
+    Tabela."descrever" => "(): qualquer", "Estatísticas de cada coluna numérica numa tabela: contagem, média, desvio padrão, mínimo, quartis (25%, 50%, 75%) e máximo.";
+    Tabela."dinâmica" => "(índice: texto, colunas: texto, valores: texto, agregação: texto = nulo): qualquer", "Tabela dinâmica: uma linha por valor de `índice`, uma coluna por valor de `colunas`, e nas células a agregação (\"soma\" se omitida; também média, contagem, mínimo, máximo, mediana) da coluna `valores`.";
+    Tabela."amostra" => "(n: inteiro): qualquer", "n linhas sorteadas, sem repetição (respeita aleatório.semente).";
+    Tabela."copiar" => "(): qualquer", "Uma cópia da tabela.";
+    Tabela."paraTexto" => "(): texto", "A tabela inteira em texto, com as colunas alinhadas.";
+    Tabela."mostrar" => "(): vazio", "Escreve a tabela inteira com as colunas alinhadas (escreva mostra só o começo e o fim de tabelas grandes).";
+    Tabela."paraCsv" => "(separador: texto = nulo): texto", "A tabela em CSV, com cabeçalho.";
+    Tabela."salvarCsv" => "(caminho: texto, separador: texto = nulo): vazio", "Grava a tabela num arquivo CSV.";
+    Tabela."paraJson" => "(): texto", "A tabela em JSON: uma lista de objetos, um por linha.";
+    Tabela."salvarJson" => "(caminho: texto): vazio", "Grava a tabela num arquivo JSON.";
+
+    // ----- dados: série -----
+    Serie."nome" => "(): texto", "O nome da série (o da coluna).";
+    Serie."tipo" => "(): texto", "O tipo dos valores: inteiro, real, texto, lógico ou qualquer.";
+    Serie."tamanho" => "(): inteiro", "Quantos valores a série tem (contando os ausentes).";
+    Serie."valores" => "(): qualquer[]", "Os valores num vetor.";
+    Serie."paraVetor" => "(): qualquer[]", "Os valores num vetor.";
+    Serie."obter" => "(posição: inteiro): qualquer", "O valor na posição. O mesmo que série[posição].";
+    Serie."contagem" => "(): inteiro", "Quantos valores não ausentes.";
+    Serie."soma" => "(): real", "A soma dos valores (ausentes ficam de fora). Inteira se todos forem inteiros.";
+    Serie."média" => "(): real", "A média dos valores não ausentes.";
+    Serie."mediana" => "(): real", "O valor do meio dos valores ordenados (a média dos dois do meio, se forem pares).";
+    Serie."mínimo" => "(): qualquer", "O menor valor.";
+    Serie."máximo" => "(): qualquer", "O maior valor.";
+    Serie."variância" => "(): real", "A variância amostral (divide por n - 1).";
+    Serie."desvioPadrão" => "(): real", "O desvio padrão amostral (raiz da variância).";
+    Serie."quantil" => "(q: real): real", "O quantil q, entre 0 e 1, com interpolação linear: quantil(0.5) é a mediana.";
+    Serie."únicos" => "(): qualquer[]", "Os valores sem repetição, na ordem em que aparecem.";
+    Serie."contarValores" => "(): (qualquer, inteiro)[]", "Pares (valor, quantas vezes ele aparece), do mais frequente para o menos.";
+    Serie."contarAusentes" => "(): inteiro", "Quantos valores ausentes (nulo).";
+    Serie."removerAusentes" => "(): qualquer", "A série sem os ausentes.";
+    Serie."preencherAusentes" => "(valor: qualquer): qualquer", "A série com os ausentes trocados pelo valor.";
+    Serie."mapear" => "(f: qualquer): qualquer", "Série nova com a função aplicada a cada valor.";
+    Serie."filtrar" => "(condição: qualquer): qualquer", "Série só com os valores para os quais a função devolve verdadeiro.";
+    Serie."ordenar" => "(decrescente: lógico = nulo): qualquer", "Série ordenada (ausentes no fim).";
+    Serie."cabeça" => "(n: inteiro = nulo): qualquer", "Os n primeiros valores (5 se omitido).";
+    Serie."cauda" => "(n: inteiro = nulo): qualquer", "Os n últimos valores (5 se omitido).";
+    Serie."descrever" => "(): dicionário<texto, qualquer>", "Contagem, média, desvio padrão, mínimo, quartis e máximo num dicionário.";
+    Serie."paraTexto" => "(): texto", "A série em texto, um valor por linha com a posição.";
+
+    // ----- dados: agrupamento -----
+    Agrupamento."soma" => "(): qualquer", "Tabela com uma linha por grupo e a soma de cada coluna numérica.";
+    Agrupamento."média" => "(): qualquer", "Tabela com uma linha por grupo e a média de cada coluna numérica.";
+    Agrupamento."mediana" => "(): qualquer", "Tabela com uma linha por grupo e a mediana de cada coluna numérica.";
+    Agrupamento."mínimo" => "(): qualquer", "Tabela com uma linha por grupo e o mínimo de cada coluna.";
+    Agrupamento."máximo" => "(): qualquer", "Tabela com uma linha por grupo e o máximo de cada coluna.";
+    Agrupamento."contagem" => "(): qualquer", "Tabela com uma linha por grupo e quantas linhas ele tem (coluna contagem).";
+    Agrupamento."agregar" => "(regras: dicionário<texto, qualquer>): qualquer", "Tabela com uma linha por grupo e as agregações pedidas por coluna: agregar({\"nota\": \"média\", \"idade\": [\"mínimo\", \"máximo\"]}). Com mais de uma por coluna, o nome vira coluna_agregação.";
+    Agrupamento."tamanho" => "(): inteiro", "Quantos grupos há.";
+    Agrupamento."chaves" => "(): qualquer[]", "O valor de cada grupo (tupla, se agrupou por várias colunas), na ordem em que aparecem.";
+    Agrupamento."grupo" => "(chave: qualquer): qualquer", "As linhas de um grupo, numa tabela.";
+
+    // ----- imagens: imagem -----
+    Imagem."largura" => "(): inteiro", "A largura em pixels.";
+    Imagem."altura" => "(): inteiro", "A altura em pixels.";
+    Imagem."formato" => "(): texto", "De onde a imagem veio: \"pbm\", \"pgm\", \"ppm\", \"png\" ou \"nova\".";
+    Imagem."valorMáximo" => "(): inteiro", "O maior valor de um canal no arquivo Netpbm lido (255 nas outras).";
+    Imagem."obter" => "(x: inteiro, y: inteiro): qualquer", "A cor do pixel na coluna x e na linha y (0, 0 é o canto de cima à esquerda).";
+    Imagem."definir" => "(x: inteiro, y: inteiro, cor: qualquer): vazio", "Pinta o pixel da coluna x e da linha y.";
+    Imagem."pixels" => "(): qualquer[][]", "A matriz de cores: pixels()[y][x] é o pixel da linha y e coluna x.";
+    Imagem."cinzas" => "(): inteiro[][]", "A matriz de tons de cinza (0 a 255, pela luminância), boa para exercícios de matrizes.";
+    Imagem."copiar" => "(): qualquer", "Uma cópia da imagem.";
+    Imagem."tonsDeCinza" => "(): qualquer", "Imagem nova em tons de cinza (luminância 0,299 R + 0,587 G + 0,114 B).";
+    Imagem."negativo" => "(): qualquer", "Imagem nova com as cores invertidas (255 menos cada canal).";
+    Imagem."brilho" => "(quanto: inteiro): qualquer", "Imagem nova com quanto somado a cada canal (negativo escurece), limitado a 0..255.";
+    Imagem."contraste" => "(fator: real): qualquer", "Imagem nova com o contraste multiplicado pelo fator em volta do cinza médio (128).";
+    Imagem."limiarizar" => "(limite: inteiro = nulo): qualquer", "Imagem preto e branco: branco onde a luminância passa do limite (128 se omitido), preto no resto.";
+    Imagem."espelharHorizontal" => "(): qualquer", "Imagem nova espelhada da esquerda para a direita.";
+    Imagem."espelharVertical" => "(): qualquer", "Imagem nova de cabeça para baixo.";
+    Imagem."girar90" => "(vezes: inteiro = nulo): qualquer", "Imagem nova girada 90 graus no sentido horário (vezes negativo gira no anti-horário).";
+    Imagem."recortar" => "(x: inteiro, y: inteiro, largura: inteiro, altura: inteiro): qualquer", "O pedaço da imagem que começa em (x, y).";
+    Imagem."redimensionar" => "(largura: inteiro, altura: inteiro, modo: texto = nulo): qualquer", "Imagem nova no tamanho pedido. `modo` é \"vizinho\" (padrão, o pixel mais próximo) ou \"bilinear\" (média ponderada dos quatro vizinhos).";
+    Imagem."convoluir" => "(núcleo: real[][]): qualquer", "Imagem nova com a convolução pelo núcleo (matriz de lado ímpar); as bordas repetem o pixel da beira.";
+    Imagem."desfocar" => "(): qualquer", "Imagem nova desfocada (núcleo gaussiano 3 x 3).";
+    Imagem."nitidez" => "(): qualquer", "Imagem nova com mais nitidez.";
+    Imagem."bordas" => "(): qualquer", "Imagem nova em tons de cinza com as bordas pelo filtro de Sobel (claro onde a cor muda muito).";
+    Imagem."histograma" => "(canal: texto = nulo): inteiro[]", "Quantos pixels há de cada tom de 0 a 255 (vetor de 256). `canal` é \"cinza\" (padrão), \"vermelho\", \"verde\" ou \"azul\".";
+    Imagem."linha" => "(x0: inteiro, y0: inteiro, x1: inteiro, y1: inteiro, cor: qualquer, espessura: inteiro = nulo): vazio", "Desenha um segmento de reta (algoritmo de Bresenham; com espessura maior que 1, um traço dessa largura).";
+    Imagem."polígono" => "(pontos: qualquer, cor: qualquer, preenchido: lógico = nulo): vazio", "Desenha o polígono de vértices dados, um vetor de pares (x, y), fechando o último no primeiro. Com preenchido = verdadeiro, pinta o interior (compondo cores com transparência).";
+    Imagem."retângulo" => "(x: inteiro, y: inteiro, largura: inteiro, altura: inteiro, cor: qualquer, preenchido: lógico = nulo): vazio", "Desenha o contorno de um retângulo, ou ele cheio com `preenchido: verdadeiro`.";
+    Imagem."círculo" => "(cx: inteiro, cy: inteiro, raio: inteiro, cor: qualquer, preenchido: lógico = nulo): vazio", "Desenha um círculo (algoritmo do ponto médio), cheio com `preenchido: verdadeiro`.";
+    Imagem."preencher" => "(x: inteiro, y: inteiro, cor: qualquer): vazio", "Pinta a região da mesma cor em volta de (x, y), como o balde de tinta (busca em largura).";
+    Imagem."salvar" => "(caminho: texto, binário: lógico = nulo): vazio", "Grava a imagem. O formato vem da extensão: .png, .ppm, .pgm ou .pbm (Netpbm em texto, ou binário com `binário: verdadeiro`).";
+    Imagem."paraTexto" => "(formato: texto = nulo): texto", "A imagem como texto Netpbm: \"ppm\" (padrão), \"pgm\" ou \"pbm\".";
+    Imagem."paraSvg" => "(): texto", "Uma figura SVG com a imagem dentro (em PNG).";
+    Imagem."mostrar" => "(largura: inteiro = nulo): vazio", "Mostra a imagem: no terminal, em blocos coloridos, reduzida para caber em `largura` colunas (64 se omitida); no editor web, como figura.";
+
+    // ----- imagens: cor -----
+    Cor."vermelho" => "(): inteiro", "O canal vermelho, de 0 a 255.";
+    Cor."verde" => "(): inteiro", "O canal verde, de 0 a 255.";
+    Cor."azul" => "(): inteiro", "O canal azul, de 0 a 255.";
+    Cor."alfa" => "(): inteiro", "A opacidade, de 0 (transparente) a 255 (opaca).";
+    Cor."cinza" => "(): inteiro", "O tom de cinza da cor (luminância), de 0 a 255.";
+    Cor."paraHex" => "(): texto", "A cor no formato \"#rrggbb\" (ou \"#rrggbbaa\" se não for opaca).";
+    Cor."paraTupla" => "(): (inteiro, inteiro, inteiro, inteiro)", "Os canais (r, g, b, a).";
+    Cor."nome" => "(): texto?", "O nome da cor, se ela for uma das conhecidas, ou nulo.";
+    Cor."misturar" => "(outra: qualquer, proporção: real = nulo): qualquer", "A mistura com outra cor: proporção 0 é esta, 1 é a outra (0,5 se omitida).";
+    Cor."clarear" => "(fator: real = nulo): qualquer", "A cor mais clara (mistura com branco, 0,2 se omitido).";
+    Cor."escurecer" => "(fator: real = nulo): qualquer", "A cor mais escura (mistura com preto, 0,2 se omitido).";
+
+    // ----- gráfico: tartaruga -----
+    Tartaruga."frente" => "(passos: real): vazio", "Anda para a frente, desenhando se a caneta estiver abaixada.";
+    Tartaruga."trás" => "(passos: real): vazio", "Anda para trás, sem virar.";
+    Tartaruga."esquerda" => "(graus: real): vazio", "Vira para a esquerda (sentido anti-horário).";
+    Tartaruga."direita" => "(graus: real): vazio", "Vira para a direita (sentido horário).";
+    Tartaruga."levantar" => "(): vazio", "Levanta a caneta: anda sem desenhar.";
+    Tartaruga."abaixar" => "(): vazio", "Abaixa a caneta: volta a desenhar.";
+    Tartaruga."cor" => "(cor: qualquer): vazio", "A cor da caneta (nome, \"#rrggbb\", tupla ou cor).";
+    Tartaruga."espessura" => "(largura: real): vazio", "A largura do traço.";
+    Tartaruga."irPara" => "(x: real, y: real): vazio", "Vai direto ao ponto (x, y), desenhando se a caneta estiver abaixada. O centro da tela é (0, 0) e y cresce para cima.";
+    Tartaruga."apontar" => "(graus: real): vazio", "Vira para a direção dada: 0 é a direita, 90 é para cima.";
+    Tartaruga."casa" => "(): vazio", "Volta ao centro, virada para a direita.";
+    Tartaruga."círculo" => "(raio: real, graus: real = nulo): vazio", "Desenha um círculo (ou um arco de `graus` graus) com o centro à esquerda da tartaruga (raio negativo: à direita).";
+    Tartaruga."começarPreenchimento" => "(cor: qualquer = nulo): vazio", "Começa a guardar o caminho a preencher (com a cor dada ou a da caneta).";
+    Tartaruga."terminarPreenchimento" => "(): vazio", "Preenche o caminho andado desde começarPreenchimento.";
+    Tartaruga."preencher" => "(cor: qualquer, desenho: qualquer): vazio", "Executa a função `desenho` e preenche com a cor o caminho que ela fez: t.preencher(\"amarelo\", () => { t.círculo(50) }).";
+    Tartaruga."escrever" => "(texto_escrito: texto, tamanho: inteiro = nulo): vazio", "Escreve um texto onde a tartaruga está.";
+    Tartaruga."ponto" => "(diâmetro: real = nulo, cor: qualquer = nulo): vazio", "Desenha um ponto redondo onde a tartaruga está.";
+    Tartaruga."posição" => "(): (real, real)", "A posição (x, y) da tartaruga.";
+    Tartaruga."direção" => "(): real", "Para onde a tartaruga aponta, em graus (0 é a direita, 90 é para cima).";
+    Tartaruga."velocidade" => "(v: inteiro): vazio", "Aceita e ignora a velocidade (o desenho sai pronto), para programas de outras tartarugas.";
+    Tartaruga."fundo" => "(cor: qualquer): vazio", "A cor do fundo da tela.";
+    Tartaruga."limpar" => "(): vazio", "Apaga os desenhos (a tartaruga fica onde está).";
+    Tartaruga."paraSvg" => "(): texto", "O desenho em SVG.";
+    Tartaruga."paraTexto" => "(): texto", "O desenho em texto, com pontos braille.";
+    Tartaruga."paraImagem" => "(): qualquer", "O desenho como imagem do módulo imagens.";
+    Tartaruga."salvar" => "(caminho: texto): vazio", "Grava o desenho em .svg ou .png.";
+    Tartaruga."mostrar" => "(): vazio", "Mostra o desenho: no terminal, em pontos braille; no editor web, como figura.";
+
+    // ----- gráfico: tela -----
+    Tela."linha" => "(x1: real, y1: real, x2: real, y2: real, cor: qualquer = nulo, espessura: real = nulo): vazio", "Um segmento de reta de (x1, y1) a (x2, y2).";
+    Tela."retângulo" => "(x: real, y: real, largura: real, altura: real, cor: qualquer = nulo, preenchimento: qualquer = nulo): vazio", "Um retângulo com o canto de cima à esquerda em (x, y); `preenchimento` é a cor de dentro (vazio se omitido).";
+    Tela."círculo" => "(cx: real, cy: real, raio: real, cor: qualquer = nulo, preenchimento: qualquer = nulo): vazio", "Um círculo com centro em (cx, cy).";
+    Tela."elipse" => "(cx: real, cy: real, rx: real, ry: real, cor: qualquer = nulo, preenchimento: qualquer = nulo): vazio", "Uma elipse com centro em (cx, cy) e raios rx e ry.";
+    Tela."polígono" => "(pontos: qualquer, cor: qualquer = nulo, preenchimento: qualquer = nulo): vazio", "Um polígono fechado pelos pontos, um vetor de tuplas (x, y).";
+    Tela."texto" => "(x: real, y: real, conteúdo: texto, cor: qualquer = nulo, tamanho: real = nulo): vazio", "Um texto com o começo da linha de base em (x, y).";
+    Tela."ponto" => "(x: real, y: real, cor: qualquer = nulo): vazio", "Um ponto pequeno.";
+    Tela."fundo" => "(cor: qualquer): vazio", "A cor do fundo.";
+    Tela."limpar" => "(): vazio", "Apaga os desenhos.";
+    Tela."largura" => "(): inteiro", "A largura da tela.";
+    Tela."altura" => "(): inteiro", "A altura da tela.";
+    Tela."paraSvg" => "(): texto", "O desenho em SVG.";
+    Tela."paraTexto" => "(): texto", "O desenho em texto, com pontos braille.";
+    Tela."paraImagem" => "(): qualquer", "O desenho como imagem do módulo imagens.";
+    Tela."salvar" => "(caminho: texto): vazio", "Grava o desenho em .svg ou .png.";
+    Tela."mostrar" => "(): vazio", "Mostra o desenho: no terminal, em pontos braille; no editor web, como figura.";
+
+    // ----- gráfico: gráficos de dados -----
+    Figura."título" => "(t: texto): qualquer", "Põe o título e devolve o próprio gráfico (para encadear).";
+    Figura."eixos" => "(x: texto, y: texto = nulo): qualquer", "Os nomes dos eixos x e y.";
+    Figura."legenda" => "(mostrar: qualquer = nulo): qualquer", "Liga (padrão) ou desliga a legenda, ou dá os nomes das séries num vetor.";
+    Figura."série" => "(nome: texto, a: qualquer, b: qualquer = nulo): qualquer", "Mais uma série: série(nome, valores) nas barras e linhas, série(nome, x, y) nas linhas e na dispersão.";
+    Figura."cores" => "(cores: qualquer): qualquer", "As cores das séries (ou das fatias da pizza), em ordem.";
+    Figura."tamanho" => "(largura: inteiro, altura: inteiro): qualquer", "O tamanho da figura SVG e PNG (640 x 400 se omitido).";
+    Figura."paraSvg" => "(): texto", "O gráfico em SVG, com título, eixos, marcas e legenda.";
+    Figura."paraTexto" => "(): texto", "O gráfico em texto: barras com blocos e linhas e pontos em braille.";
+    Figura."paraImagem" => "(): qualquer", "O gráfico como imagem do módulo imagens (os textos ficam de fora).";
+    Figura."salvar" => "(caminho: texto): vazio", "Grava o gráfico em .svg ou .png.";
+    Figura."mostrar" => "(): vazio", "Mostra o gráfico: no terminal, em texto; no editor web, como figura SVG.";
 
     Regex."corresponde" => "(alvo: texto): lógico", "Verdadeiro se o texto inteiro corresponde à expressão.";
     Regex."buscar" => "(alvo: texto): qualquer", "A primeira correspondência no texto, ou nulo.";

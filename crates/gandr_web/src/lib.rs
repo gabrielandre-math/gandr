@@ -219,13 +219,16 @@ pub(crate) fn contadores_json(c: &gandr_vm::Contadores) -> Json {
 
 /// Compila e roda o programa com a entrada dada (uma linha por `leia`).
 /// Devolve `{"saida", "erro": null | {"codigo", "mensagem", "arquivo", "linha",
-/// "coluna"}, "compilou", "diagnosticos", "contadores"}`. O erro de execução
-/// também aparece em `diagnosticos`, com explicação, sugestão e pilha.
+/// "coluna"}, "compilou", "diagnosticos", "contadores", "figuras"}`. O erro de
+/// execução também aparece em `diagnosticos`, com explicação, sugestão e pilha.
 pub fn executar(codigo: &str, entrada: &str, limite: Option<u64>) -> Json {
     executar_projeto(&ProjetoWeb::de_um(codigo), entrada, limite)
 }
 
-/// Como [`executar`], rodando o arquivo principal de um projeto.
+/// Como [`executar`], rodando o arquivo principal de um projeto. A `saida` é
+/// sempre o texto, como no terminal; `figuras` diz quais trechos dela também
+/// são figuras SVG (o desenho de `desenhar` e o `mostrar()` de gráficos e
+/// imagens), e `web/desenhos.js` troca cada trecho pela figura.
 pub fn executar_projeto(p: &ProjetoWeb, entrada: &str, limite: Option<u64>) -> Json {
     let proj = match compilar_web(p) {
         Ok(proj) => proj,
@@ -265,7 +268,7 @@ pub fn executar_projeto(p: &ProjetoWeb, entrada: &str, limite: Option<u64>) -> J
         .com("figuras", figuras)
 }
 
-/// As figuras da saída (o desenho de `desenhar`), cada uma no lugar do seu
+/// As figuras da saída (o desenho de `desenhar`, gráficos e imagens), cada uma no lugar do seu
 /// texto: `[{inicio, fim, formato, conteudo}]`, com `inicio` e `fim` contados
 /// em unidades UTF-16 da `saida` (os índices de texto do JavaScript).
 pub(crate) fn figuras_json(saida: &str, figuras: &[gandr_vm::Figura]) -> Json {

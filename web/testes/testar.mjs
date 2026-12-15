@@ -715,6 +715,25 @@ const exercicio = JSON.parse(readFileSync(join(web, 'exemplos', 'soma.json'), 'u
   confere(!renderizarMarkdown('soma_total e nome_completo').includes('<em>'), 'markdown: sublinhado dentro de nome não vira itálico');
 }
 
+// ----- figuras na saída de gráficos e imagens (web/desenhos.js) -------------------------------
+
+{
+  const D = require(join(web, 'desenhos.js'));
+  // mostrar() segue o caminho do desenhar: a saída é o texto, e a figura diz qual trecho ela troca
+  const prog = 'importar gráfico\ngráfico.barras(["a", "b"], [1, 2]).mostrar()\nescreva("fim")\n';
+  for (const [nome, r] of [
+    ['executarProjeto', g.executarProjeto({ principal: 'p.gandr', arquivos: { 'p.gandr': prog } }, '', 0)],
+    ['executar', g.executar(prog, '', 0)],
+  ]) {
+    confere(!r.saida.includes('\x1b') && r.saida.includes('│') && r.saida.endsWith('fim\n'), `figuras: ${nome} deixa o gráfico em texto na saída`, r.saida);
+    const fig = r.figuras || [];
+    confere(fig.length === 1 && fig[0].formato === 'svg' && fig[0].conteudo.startsWith('<svg') && fig[0].conteudo.endsWith('</svg>'), `figuras: ${nome} devolve o SVG do gráfico`, fig);
+    igual(D.pedacosDaSaida(r.saida, fig).map((x) => x.tipo).join(), 'figura,saida', `figuras: ${nome} troca o trecho do gráfico pela figura`);
+  }
+  const it = g.executarInterativo({ principal: 'p.gandr', arquivos: { 'p.gandr': prog } }, '', 0, {});
+  igual((it.trechos || []).map((t) => t.tipo).join(), 'figura,saida', 'figuras: a transcrição interativa traz o gráfico como figura');
+}
+
 // ----- conformidade pelo .wasm ------------------------------------------------------------------
 
 function programas(dir, lista) {
@@ -732,8 +751,8 @@ const ler = (p) => (existsSync(p) ? readFileSync(p, 'utf8').replace(/\r\n/g, '\n
 // externos, níveis da turma (vêm do pacote.toml no disco) e relógio de
 // verdade. Programas que importam outros arquivos (também com
 // `importar("nome")`) rodam como projetos com todos os .gandr da mesma pasta
-// (e subpastas).
-const PULAR_NO_NAVEGADOR = /arquivos\.|sistema\.plataforma|sistema\.ambiente|sistema\.executar|tempo_medicao|niveis_da_turma/;
+// (e subpastas). Gravar e ler imagens, gráficos e tabelas também usa o disco.
+const PULAR_NO_NAVEGADOR = /arquivos\.|\.salvar\("[^"]*\.(png|svg)"|imagens\.ler\(|dados\.ler(Csv|Json)\(|sistema\.plataforma|sistema\.ambiente|sistema\.executar|tempo_medicao|niveis_da_turma/;
 const IMPORTA_ARQUIVO = /importar[^\n]*de\s+"|importar\("/;
 
 function projetoDaPasta(principal) {

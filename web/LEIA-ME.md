@@ -155,7 +155,7 @@ roda o arquivo principal do projeto no trabalhador de execução (o botão Parar
 funciona), lendo só o campo de entrada. Até 400 chamadas são desenhadas; as
 outras são contadas na nota acima do desenho.
 
-## Desenhos das estruturas
+## Desenhos das estruturas e figuras na saída
 
 As classes marcadas com `@visualizar(como: "...")` (pilha, fila, lista,
 árvore, heap, tabela hash, grafo e as outras formas da especificação, seção
@@ -166,9 +166,10 @@ desenho na página (`desenhos.js`).
 **Figura na saída.** A Saída aceita um tipo de saída genérico, a *figura*:
 um trecho da saída que também existe como imagem. O texto continua na saída
 (para copiar, para leitores de tela e para os testes de exercício, que
-comparam só o texto), e a página mostra a imagem no lugar dele. Hoje só
-`desenhar` produz figuras, mas qualquer saída gráfica nova (um gráfico, por
-exemplo) pode usar o mesmo formato:
+comparam só o texto), e a página mostra a imagem no lugar dele. Produzem
+figuras o `desenhar` e o `mostrar()` dos módulos `gráfico` (tartaruga, tela e
+gráficos de dados) e `imagens`; qualquer saída gráfica nova usa o mesmo
+formato:
 
 - `executar` e `executarProjeto` devolvem `figuras: [{inicio, fim, formato,
   conteudo}]`, com `inicio` e `fim` em unidades UTF-16 de `saida` (os índices
@@ -179,8 +180,14 @@ exemplo) pode usar o mesmo formato:
 
 `formato` diz como ler `conteudo`; só `"svg"` (um documento SVG) é desenhado,
 e um formato desconhecido aparece como o texto. No Rust, quem produz a figura
-chama `Ambiente::figura(tipo, conteudo, texto)` antes de escrever o texto;
-`Captura` guarda as figuras quando o campo `figuras` existe.
+chama `Ambiente::figura(tipo, conteudo, texto)` antes de escrever o texto
+(nos módulos, `imagens::mostrar_figura` faz as duas coisas); `Captura` guarda
+as figuras quando o campo `figuras` existe. O SVG leva textos e imagens do
+programa do aluno, e links de compartilhar carregam programas de outras
+pessoas, então `desenhos.js` não o põe direto no `innerHTML`: ele passa por
+`DOMParser` e só ficam os elementos e atributos de desenho de uma lista
+(sem `script`, sem `on*`, sem `foreignObject`, `href` só para imagens
+`data:image/png;base64`, `marker-end` só apontando para um `#id`).
 
 **Painel Memória.** Cada passo do rastro pode trazer `desenhos`: `[{id,
 titulo, forma, texto, cena}]`, com a `cena` já disposta em pixels (`largura`,
@@ -399,7 +406,9 @@ de graça: autocompletar, várias seleções, minimapa e busca com substituiçã
 - O projeto mora no navegador: limpar os dados do site apaga os projetos.
   Exporte como `.zip` ou `.json` para guardar uma cópia.
 - O módulo `arquivos` sempre falha com `ErroDeArquivo` (não há disco), e
-  `sistema` informa a plataforma do WebAssembly.
+  `sistema` informa a plataforma do WebAssembly. Pelo mesmo motivo, `salvar` e
+  `ler` dos módulos `imagens`, `gráfico` e `dados` falham; use `mostrar()` ou
+  `paraSvg()` para ver os desenhos.
 - O relógio vem do navegador no momento em que o programa começa e `tempo.dormir`
   não espera de verdade: só avança o relógio do programa.
 - O passo a passo guarda até 5.000 passos; programas mais longos mostram um aviso

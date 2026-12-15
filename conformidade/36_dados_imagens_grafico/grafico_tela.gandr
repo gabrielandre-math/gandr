@@ -1,0 +1,25 @@
+// Tela de desenho 2D: formas com coordenadas em pixels (y cresce para baixo).
+importar gráfico
+
+var tela = gráfico.Tela(120, 80, "branco")
+tela.retângulo(10, 10, 50, 30, "preto", "azulClaro")
+tela.círculo(90, 40, 25, "vermelho")
+tela.linha(0, 79, 119, 0, "verde", 3)
+tela.polígono([(60, 70), (80, 50), (100, 70)], "preto", "laranja")
+tela.elipse(30, 60, 20, 8, "roxo")
+tela.texto(5, 75, "Gandr", "cinza", 10)
+tela.ponto(115, 5)
+escreva(tela.largura(), tela.altura())
+
+escreva(tela.paraTexto())
+
+var svg = tela.paraSvg()
+para cada parte em ["<rect", "<polyline", "<polygon", "<ellipse", "<text"] {
+    escreva(parte, svg.contém(parte))
+}
+
+var img = tela.paraImagem()
+escreva(img, img.obter(20, 20), img.obter(90, 40), img.obter(2, 2))
+
+tela.limpar()
+escreva(tela.paraSvg().contém("<rect x=\"10\""))

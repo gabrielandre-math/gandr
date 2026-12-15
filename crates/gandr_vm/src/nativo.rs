@@ -30,4 +30,18 @@ pub trait ValorNativo: Debug {
         None
     }
     fn como_any(&self) -> &dyn Any;
+    /// Os itens que `para cada` percorre (as linhas de uma tabela, por
+    /// exemplo), ou `None` se o valor não pode ser percorrido.
+    fn itens(&self) -> Option<Vec<crate::Valor>> {
+        None
+    }
+    /// Acesso com `[ ]` (`tabela["coluna"]`), ou `None` se o valor não tem.
+    fn indice(&self, _i: &crate::Valor) -> Option<crate::Resultado<crate::Valor>> {
+        None
+    }
+    /// Atribuição com `[ ]` (`tabela["nova"] = valores`), ou `None` se o
+    /// valor não aceita.
+    fn guardar(&self, _i: &crate::Valor, _v: crate::Valor) -> Option<crate::Resultado<()>> {
+        None
+    }
 }

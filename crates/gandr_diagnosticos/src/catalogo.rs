@@ -431,6 +431,15 @@ catalogo! {
     "E3087", "documento brasileiro inválido",
     "A função do módulo `brasil` precisa de um documento ou código bem formado (CPF, CNPJ, CEP, placa, telefone, data) e recebeu outro. As funções de validação (`cpfVálido`, `cnpjVálido`...) nunca dão este erro: elas respondem falso. Ele aparece nas que transformam o valor, como `formatarCpf`, e na consulta de CEP.\n\nErrado:\n    brasil.formatarCpf(\"123\")\n\nCerto:\n    se brasil.cpfVálido(cpf) {\n        escreva(brasil.formatarCpf(cpf))\n    }";
 
+    "E3088", "imagem inválida",
+    "O arquivo ou texto não é uma imagem que o módulo `imagens` saiba ler, ou está corrompido. São aceitos PNG (todos os tipos de cor, com ou sem entrelaçamento) e Netpbm: P1 e P4 (PBM, preto e branco), P2 e P5 (PGM, tons de cinza) e P3 e P6 (PPM, colorido). A mensagem diz o que estava errado: assinatura, cabeçalho, CRC de um pedaço do PNG, soma Adler-32 dos dados comprimidos ou pixels faltando. Também aparece com um núcleo de convolução que não é uma matriz quadrada de lado ímpar ou com um tamanho de imagem impossível.\n\nErrado:\n    imagens.deTexto(\"P3 2 2 255 1 2 3\")   // faltam pixels\n\nCerto:\n    imagens.deTexto(\"P2 2 1 255 0 255\")   // 2 x 1, preto e branco";
+
+    "E3089", "tabela com dados incompatíveis",
+    "A operação do módulo `dados` recebeu dados que não combinam com a tabela: colunas de tamanhos diferentes, uma coluna nova com mais ou menos valores do que a tabela tem linhas, uma agregação desconhecida, uma estatística numa coluna de textos ou uma origem que não vira tabela.\n\nErrado:\n    dados.tabela({\"nome\": [\"Ana\", \"Bia\"], \"nota\": [8]})\n\nCerto:\n    dados.tabela({\"nome\": [\"Ana\", \"Bia\"], \"nota\": [8, nulo]})   // nulo marca o valor ausente\n\nAgregações aceitas: soma, média, mediana, mínimo, máximo, contagem.";
+
+    "E3090", "gráfico com dados inválidos",
+    "O gráfico recebeu dados que não dá para desenhar: rótulos e valores de tamanhos diferentes, valores que não são números, uma pizza com valor negativo ou sem nenhum valor positivo, ou uma série de outro tipo de gráfico.\n\nErrado:\n    gráfico.barras([\"jan\", \"fev\"], [10])\n\nCerto:\n    gráfico.barras([\"jan\", \"fev\"], [10, 12])";
+
     "E3099", "erro interno do Gandr",
     "Isto é um defeito do Gandr, não do seu programa. Por favor, relate em github.com/gabrielandre-math/gandr com o código que causou o erro.";
 

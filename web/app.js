@@ -1235,7 +1235,7 @@
     }
   }
 
-  /** Mostra a saída de uma execução, com as figuras (desenhar) no lugar do texto delas. */
+  /** Mostra a saída de uma execução, com as figuras (desenhar, gráficos e imagens) no lugar do texto delas. */
   function mostrarSaida(r) {
     if (r.trechos && r.trechos.some((t) => t.tipo === 'entrada' || t.tipo === 'figura')) desenharTrechos(r.trechos);
     else if (r.figuras && r.figuras.length) desenharTrechos(GandrDesenhos.pedacosDaSaida(r.saida, r.figuras));

@@ -155,6 +155,14 @@ pub trait Ambiente {
     fn gravar_arquivo(&mut self, caminho: &str, texto: &str, acrescentar: bool) -> Resultado<()> {
         ambiente::gravar_no_disco(caminho, texto, acrescentar)
     }
+    /// Bytes de um arquivo binário (imagens PNG e Netpbm binárias).
+    fn ler_bytes(&mut self, caminho: &str) -> Resultado<Vec<u8>> {
+        std::fs::read(caminho).map_err(|e| ambiente::erro_arquivo(caminho, &e))
+    }
+    /// Grava os bytes de um arquivo binário (substitui o conteúdo).
+    fn gravar_bytes(&mut self, caminho: &str, bytes: &[u8]) -> Resultado<()> {
+        std::fs::write(caminho, bytes).map_err(|e| ambiente::erro_arquivo(caminho, &e))
+    }
     /// O arquivo existe?
     fn existe_arquivo(&mut self, caminho: &str) -> Resultado<bool> {
         Ok(ambiente::existe_no_disco(caminho))
@@ -1522,6 +1530,13 @@ impl Vm {
                             salvar!();
                             tentar!(self.iterador_objeto(v))
                         }
+                        Valor::Nativo(ref n) => match n.itens() {
+                            Some(itens) => Iterador::Lista(itens, 0),
+                            None => erro!(ErroExec::new_tipo(format!(
+                                "não dá para percorrer {} com `para cada`",
+                                n.nome_tipo()
+                            ))),
+                        },
                         v => erro!(ErroExec::new_tipo(format!(
                             "não dá para percorrer {} com `para cada`",
                             v.nome_tipo()
@@ -2145,6 +2160,13 @@ pub fn indexar(c: &Valor, i: &Valor) -> Resultado<Valor> {
             }
         }
         (Valor::Nulo, _) => Err(ErroExec::novo("E3010", "acesso com [ ] num valor nulo")),
+        (Valor::Nativo(n), i) => n.indice(i).unwrap_or_else(|| {
+            Err(ErroExec::new_tipo(format!(
+                "não dá para acessar {} com um índice {}",
+                n.nome_tipo(),
+                i.nome_tipo()
+            )))
+        }),
         (c, i) => Err(ErroExec::new_tipo(format!(
             "não dá para acessar {} com um índice {}",
             c.nome_tipo(),
@@ -2177,6 +2199,13 @@ pub fn guardar_indice(c: &Valor, i: &Valor, v: Valor) -> Resultado<()> {
         (Valor::Texto(_), _) => Err(ErroExec::new_tipo(
             "textos não podem ser alterados por posição",
         )),
+        (Valor::Nativo(n), i) => match n.guardar(i, v) {
+            Some(r) => r,
+            None => Err(ErroExec::new_tipo(format!(
+                "não dá para guardar com [ ] em {}",
+                n.nome_tipo()
+            ))),
+        },
         (c, _) => Err(ErroExec::new_tipo(format!(
             "não dá para guardar com [ ] em {}",
             c.nome_tipo()

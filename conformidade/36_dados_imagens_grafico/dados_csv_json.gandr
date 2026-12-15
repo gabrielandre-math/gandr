@@ -1,0 +1,24 @@
+// Tabela de dados: CSV e JSON, em texto e em arquivo.
+importar dados
+importar arquivos
+
+var csv = "produto;preço;estoque;ativo\nCaneta;2.5;100;verdadeiro\n\"Lápis; preto\";1;;falso\nCaderno;15.9;30;verdadeiro\n"
+var t = dados.deCsv(csv, ";")
+escreva(t)
+escreva(t.tipos())
+escreva(t.paraCsv())
+
+t.salvarCsv("produtos.csv")
+var lida = dados.lerCsv("produtos.csv")
+escreva(lida.formato(), lida["estoque"].contarAusentes())
+
+escreva(t.cabeça(1).paraJson())
+t.salvarJson("produtos.json")
+escreva(dados.lerJson("produtos.json")["produto"].valores())
+arquivos.remover("produtos.csv")
+arquivos.remover("produtos.json")
+
+// JSON também pode ser um objeto de colunas
+var colunas = dados.deJson("{\"a\": [1, 2, 3], \"b\": [\"x\", null, \"z\"]}")
+escreva(colunas)
+escreva(colunas.contarAusentes())
