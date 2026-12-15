@@ -401,6 +401,9 @@ catalogo! {
     "E3087", "tabela com dados incompatíveis",
     "A operação do módulo `dados` recebeu dados que não combinam com a tabela: colunas de tamanhos diferentes, uma coluna nova com mais ou menos valores do que a tabela tem linhas, uma agregação desconhecida, uma estatística numa coluna de textos ou uma origem que não vira tabela.\n\nErrado:\n    dados.tabela({\"nome\": [\"Ana\", \"Bia\"], \"nota\": [8]})\n\nCerto:\n    dados.tabela({\"nome\": [\"Ana\", \"Bia\"], \"nota\": [8, nulo]})   // nulo marca o valor ausente\n\nAgregações aceitas: soma, média, mediana, mínimo, máximo, contagem.";
 
+    "E3088", "gráfico com dados inválidos",
+    "O gráfico recebeu dados que não dá para desenhar: rótulos e valores de tamanhos diferentes, valores que não são números, uma pizza com valor negativo ou sem nenhum valor positivo, ou uma série de outro tipo de gráfico.\n\nErrado:\n    gráfico.barras([\"jan\", \"fev\"], [10])\n\nCerto:\n    gráfico.barras([\"jan\", \"fev\"], [10, 12])";
+
     "E3099", "erro interno do Gandr",
     "Isto é um defeito do Gandr, não do seu programa. Por favor, relate em github.com/gabrielandre-math/gandr com o código que causou o erro.";
 

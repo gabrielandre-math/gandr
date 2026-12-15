@@ -726,6 +726,13 @@ const exercicio = JSON.parse(readFileSync(join(web, 'exemplos', 'soma.json'), 'u
   igual(ps[1].tipo === 'figura' && ps[1].formato, 'svg', 'figuras: o formato da figura');
   igual(soTexto(saida), 'antes\ndepois\n', 'figuras: o texto sem as figuras');
   confere(temFigura(saida) && !temFigura('sem figura'), 'figuras: temFigura');
+  // o botão Executar (executarProjeto) emite a figura; executar (testes) escreve o texto
+  const prog = 'importar gráfico\ngráfico.barras(["a", "b"], [1, 2]).mostrar()\n';
+  const comFigura = g.executarProjeto({ principal: 'p.gandr', arquivos: { 'p.gandr': prog } }, '', 0);
+  const fig = partes(comFigura.saida).filter((p) => p.tipo === 'figura');
+  confere(fig.length === 1 && fig[0].conteudo.startsWith('<svg') && fig[0].conteudo.endsWith('</svg>'), 'figuras: mostrar() emite um SVG no editor', comFigura);
+  const semFigura = g.executar(prog, '', 0);
+  confere(!temFigura(semFigura.saida) && semFigura.saida.includes('│'), 'figuras: executar escreve o gráfico em texto', semFigura);
 }
 
 // ----- conformidade pelo .wasm ------------------------------------------------------------------
@@ -745,8 +752,8 @@ const ler = (p) => (existsSync(p) ? readFileSync(p, 'utf8').replace(/\r\n/g, '\n
 // externos, níveis da turma (vêm do pacote.toml no disco) e relógio de
 // verdade. Programas que importam outros arquivos (também com
 // `importar("nome")`) rodam como projetos com todos os .gandr da mesma pasta
-// (e subpastas).
-const PULAR_NO_NAVEGADOR = /arquivos\.|sistema\.plataforma|sistema\.ambiente|sistema\.executar|tempo_medicao|niveis_da_turma/;
+// (e subpastas). Gravar e ler imagens, gráficos e tabelas também usa o disco.
+const PULAR_NO_NAVEGADOR = /arquivos\.|\.salvar\("[^"]*\.(png|svg)"|imagens\.ler\(|dados\.ler(Csv|Json)\(|sistema\.plataforma|sistema\.ambiente|sistema\.executar|tempo_medicao|niveis_da_turma/;
 const IMPORTA_ARQUIVO = /importar[^\n]*de\s+"|importar\("/;
 
 function projetoDaPasta(principal) {
