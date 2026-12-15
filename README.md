@@ -14,7 +14,7 @@
   <a href="https://github.com/gabrielandre-math/gandr/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/gabrielandre-math/gandr/ci.yml?branch=main&label=CI" alt="CI"></a>
   <img src="https://img.shields.io/badge/vers%C3%A3o-0.2.0-1f5a43" alt="versão 0.2.0">
   <img src="https://img.shields.io/badge/fase-2%20de%206%20conclu%C3%ADda-1f5a43" alt="fase 2 de 6 concluída">
-  <img src="https://img.shields.io/badge/conformidade-348%20programas-1f5a43" alt="348 programas de conformidade">
+  <img src="https://img.shields.io/badge/conformidade-517%20programas-1f5a43" alt="517 programas de conformidade">
   <img src="https://img.shields.io/badge/Rust-est%C3%A1vel-1f5a43?logo=rust&logoColor=white" alt="Rust estável">
   <img src="https://img.shields.io/badge/licen%C3%A7a-a%20definir-lightgrey" alt="licença a definir">
 </p>
@@ -58,7 +58,7 @@ Para isso, três ideias guiam o projeto:
 
 O que já funciona na versão atual:
 
-- **Mensagens de erro com código, trecho, explicação e sugestão.** Cada erro tem um código fixo (`E2001`, `E3007`...) e `gandr explicar E2001` mostra a explicação longa, com exemplo do erro e da correção. São 118 códigos catalogados, entre erros, avisos e dicas.
+- **Mensagens de erro com código, trecho, explicação e sugestão.** Cada erro tem um código fixo (`E2001`, `E3007`...) e `gandr explicar E2001` mostra a explicação longa, com exemplo do erro e da correção. São 156 códigos catalogados, entre erros, avisos e dicas.
 - **Níveis por disciplina.** Um arquivo com `#nível algoritmos1` recusa recursão, dicionários e funções anônimas, e diz em que disciplina cada um deles entra.
 - **Tipos com inferência local.** O aluno pode omitir os tipos no começo (`var x = 3`), e o compilador ainda encontra `"Idade: " + idade` antes de rodar. Há apelidos de tipo (`tipo Matriz = real[][]`), o tipo `nunca` para funções que não voltam e o literal de regex `r/[0-9]+/i`.
 - **Todos os erros de uma vez.** O parser se recupera de erros de sintaxe, e o verificador mostra todos os problemas do programa numa só execução.
@@ -347,7 +347,7 @@ A fase 1 atingiu o critério de pronto do plano: os programas de conformidade pa
 
 A fase 2 trouxe a orientação a objetos inteira, que antes estava dividida com a fase 4: genéricos, mesclas, extensões, sobrecarga de operadores e reflexão já fazem parte do nível `poo`. São 348 programas de conformidade, cada um com a saída ou as mensagens de erro exatas. Os binários prontos são gerados pelo fluxo de lançamento quando uma versão recebe uma etiqueta `v*`.
 
-A fase 3 traz as ferramentas de ensino e os editores, com 391 programas de conformidade. O critério de pronto do plano é um professor criar um exercício, distribuí-lo pelo editor web e corrigir 40 respostas com um comando: o exemplo em [`exemplos/exercicios/soma`](exemplos/exercicios/soma) faz exatamente isso, e o guia [`docs/testes-e-corretor.md`](docs/testes-e-corretor.md) mostra o caminho.
+A fase 3 traz as ferramentas de ensino e os editores. Hoje a suíte tem 517 programas de conformidade, e `cargo test --workspace` roda 373 testes em Rust (a suíte de conformidade inteira conta como um deles). O critério de pronto do plano é um professor criar um exercício, distribuí-lo pelo editor web e corrigir 40 respostas com um comando: o exemplo em [`exemplos/exercicios/soma`](exemplos/exercicios/soma) faz exatamente isso, e o guia [`docs/testes-e-corretor.md`](docs/testes-e-corretor.md) mostra o caminho.
 
 Onde a implementação ainda difere da especificação:
 
@@ -366,7 +366,7 @@ Onde a implementação ainda difere da especificação:
 - [Testes e corretor](docs/testes-e-corretor.md): módulo `testes`, `gandr testar`, cobertura, formato de exercício e `gandr corrigir`.
 - [Editor web](web/LEIA-ME.md): como montar o site, servir localmente e distribuir um exercício.
 - [Editores](editores/LEIA-ME.md): extensão do VS Code, servidor de linguagem, depurador e configuração para Neovim, Helix e Zed.
-- [Conformidade](conformidade): 391 programas com a saída e as mensagens esperadas, que funcionam como referência do comportamento da linguagem.
+- [Conformidade](conformidade): 517 programas com a saída e as mensagens esperadas, que funcionam como referência do comportamento da linguagem.
 - `gandr explicar --todos`: o catálogo de erros, direto no terminal.
 
 ### Como o projeto é organizado
