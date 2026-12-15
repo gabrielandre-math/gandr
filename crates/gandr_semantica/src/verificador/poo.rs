@@ -2213,24 +2213,19 @@ impl<'c> Verificador<'c> {
         for p in pegues {
             let classe = match &p.tipo {
                 None => ERRO,
-                Some(t) => {
-                    let tt = self.tipo_de_ast(t);
-                    match tt {
-                        Tipo::Objeto(r) if self.ctx.classes[r.id as usize].eh_erro => r.id,
-                        Tipo::Erro => ERRO,
-                        outro => {
-                            let d = Diagnostico::erro(
-                                "E2038",
-                                format!("`pegue` recebe classes de erro, mas {outro} não é erro"),
-                            )
-                            .em(t.span(), "não herda de Erro")
-                            .sugerindo("declare `classe MeuErro herda Erro { }`");
-                            self.erro(d);
-                            ERRO
-                        }
-                    }
-                }
+                Some(t) => self.classe_do_pegue(t),
             };
+            if !p.outros_tipos.is_empty() {
+                let classe = self.pegue_varios_tipos(p, classe, &mut vistos);
+                self.abrir_escopo();
+                if let Some(d) = &p.decl {
+                    let t = self.ctx.tipo_objeto(classe);
+                    self.declarar(d, t, false, true, false, None);
+                }
+                self.bloco(&p.corpo);
+                self.fechar_escopo();
+                continue;
+            }
             if let Some((_, antes)) = vistos.iter().find(|(c, _)| self.ctx.eh_subtipo(classe, *c)) {
                 let d = Diagnostico::aviso("W0106", "este `pegue` nunca é alcançado")
                     .em(p.span, "erro já tratado acima")

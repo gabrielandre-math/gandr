@@ -12,6 +12,7 @@ use gandr_sintaxe::ast::*;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
+mod controle;
 mod modulos;
 mod padroes;
 mod poo;

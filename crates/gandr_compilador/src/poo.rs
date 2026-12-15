@@ -308,6 +308,7 @@ impl<'a> Compilador<'a> {
             let g = self.a.pegues.get(&p.span.inicio).copied().unwrap_or(0);
             self.emitir(Op::CarregaLocal(tmp), p.span);
             self.emitir(Op::EClasse(g), p.span);
+            self.pegue_outras_classes(p, tmp);
             let prox = self.emitir(Op::PuloSeFalso(0), p.span);
             if let Some(d) = &p.decl {
                 self.emitir(Op::CarregaLocal(tmp), d.span);

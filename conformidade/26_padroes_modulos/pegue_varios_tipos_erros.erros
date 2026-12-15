@@ -1,0 +1,44 @@
+aviso[W0106]: `ErroDeFormato` já está neste `pegue`
+ --> pegue_varios_tipos_erros.gandr:7:32
+  |
+7 | } pegue (erro: ErroDeEntrada | ErroDeFormato) {
+  |                -------------   ^^^^^^^^^^^^^ erro repetido
+  |                |
+  |                esta classe já cobre esse erro
+  |
+  = sugestão: tire o tipo repetido
+  = saiba mais: gandr explicar W0106
+
+aviso[W0106]: `ErroDeFormato` nunca chega a este `pegue`
+ --> pegue_varios_tipos_erros.gandr:9:30
+  |
+7 | } pegue (erro: ErroDeEntrada | ErroDeFormato) {
+  |   --------------------------------------------- este `pegue` já trata esse erro
+...
+9 | } pegue (erro: ErroDeValor | ErroDeFormato) {
+  |                              ^^^^^^^^^^^^^ erro já tratado acima
+  |
+  = sugestão: coloque os `pegue` mais específicos primeiro
+  = saiba mais: gandr explicar W0106
+
+aviso[W0106]: `ErroDeValor` nunca chega a este `pegue`
+  --> pegue_varios_tipos_erros.gandr:11:16
+   |
+ 9 | } pegue (erro: ErroDeValor | ErroDeFormato) {
+   |   ------------------------------------------- este `pegue` já trata esse erro
+...
+11 | } pegue (erro: ErroDeValor | inteiro) {
+   |                ^^^^^^^^^^^ erro já tratado acima
+   |
+   = sugestão: coloque os `pegue` mais específicos primeiro
+   = saiba mais: gandr explicar W0106
+
+erro[E2038]: `pegue` recebe classes de erro, mas inteiro não é erro
+  --> pegue_varios_tipos_erros.gandr:11:30
+   |
+11 | } pegue (erro: ErroDeValor | inteiro) {
+   |                              ^^^^^^^ não herda de Erro
+   |
+   = sugestão: declare `classe MeuErro herda Erro { }`
+   = saiba mais: gandr explicar E2038
+
