@@ -25,7 +25,7 @@ dist="$aqui/dist"
 rm -rf "$dist"
 mkdir -p "$dist/fontes" "$dist/exemplos" "$dist/imagens"
 cp "$wasm" "$dist/gandr.wasm"
-cp "$aqui/index.html" "$aqui/estilo.css" "$aqui/app.js" "$aqui/memoria.js" \
+cp "$aqui/index.html" "$aqui/estilo.css" "$aqui/app.js" "$aqui/memoria.js" "$aqui/desenhos.js" \
    "$aqui/markdown.js" "$aqui/realce.js" "$aqui/nucleo.js" "$aqui/trabalhador.js" \
    "$aqui/projeto.js" "$aqui/compartilhar.js" "$aqui/exemplos.js" "$dist/"
 cp "$aqui/exemplos/"*.json "$dist/exemplos/"

@@ -900,3 +900,42 @@ dialog .escolhas label { font-weight: 400; display: flex; gap: 8px; align-items:
   width: min(560px, 80vw); font-family: var(--mono); font-size: 12px; word-break: break-all;
   background: var(--superficie-2); color: var(--texto); border: 1px solid var(--borda); border-radius: 8px; padding: 8px;
 }
+
+/* ----- desenhos das estruturas (@visualizar, desenhar) ------------------------------ */
+
+/* Figura na saída (formato genérico; hoje, o SVG de desenhar). O texto da
+   figura fica escondido para copiar e para leitores de tela. */
+.figura-saida { display: block; margin: 4px 0; }
+.figura-imagem { display: inline-block; max-width: 100%; overflow-x: auto; border-radius: 4px; }
+.figura-imagem svg { display: block; max-width: none; }
+.figura-texto {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: pre;
+}
+
+/* Estruturas no painel Memória: a cena vem em pixels e as cores seguem o tema. */
+.estrutura {
+  margin: 0 0 12px;
+  border: 1px solid var(--borda-forte);
+  border-radius: 4px;
+  background: var(--superficie);
+  width: max-content;
+  max-width: 100%;
+  cursor: pointer;
+}
+.estrutura.nova { box-shadow: 0 0 0 2px var(--verde-suave); border-color: var(--verde); }
+.estrutura.mudou { border-color: var(--aviso); }
+.estrutura .cabecalho { padding: 4px 8px; font-size: 12.5px; font-weight: 600; color: var(--texto-2); border-bottom: 1px solid var(--borda); }
+.estrutura-imagem { overflow-x: auto; }
+.estrutura-texto { margin: 0; padding: 8px; font-family: var(--mono); font-size: 12.5px; line-height: 1.25; overflow-x: auto; }
+.desenho-svg { display: block; font-family: var(--fonte); font-size: 13px; }
+.desenho-svg .d-caixa { fill: var(--superficie); stroke: var(--texto); stroke-width: 1.2; }
+.desenho-svg .d-etiqueta { fill: var(--superficie); }
+.desenho-svg .d-ponto, .desenho-svg .d-ponta { fill: var(--texto); }
+.desenho-svg .d-linha { fill: none; stroke: var(--texto); stroke-width: 1.3; }
+.desenho-svg .d-texto { fill: var(--texto); }
+.desenho-svg .d-pequeno { font-size: 11px; fill: var(--texto-2); }
+.desenho-svg .d-sobre-destaque { fill: #161614; }
+.desenho-svg .d-no-vermelho { fill: #c0392b; stroke: var(--texto); stroke-width: 1.2; }
+.desenho-svg .d-no-preto { fill: #222222; stroke: var(--texto); stroke-width: 1.2; }
+.desenho-svg .d-claro { fill: #ffffff; }
