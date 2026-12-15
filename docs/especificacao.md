@@ -352,7 +352,7 @@ Tudo o que está nesta seção roda na versão atual e está coberto pela suíte
 - Restrições de genéricos usam dois pontos: `classe Recinto<T: Animal>`, `função maior<T: Comparável<T>>(a: T, b: T): T`.
 - Os métodos padrão de interface podem ser escritos com ou sem a palavra `padrão`: o que tem corpo é padrão.
 - Erros podem ser criados com ou sem `novo` (`falhar novo ErroDeValor("x")` ou `falhar ErroDeValor("x")`); um texto em `falhar` vira `Erro`.
-- `dispersão()` ainda não faz parte do protocolo: objetos em conjuntos e como chaves de dicionário usam identidade, e registros usam os campos.
+- `dispersão()` faz parte do protocolo: um objeto cuja classe define `operador ==` e `dispersão(): inteiro` entra em conjuntos e vira chave de dicionário pela igualdade de valor (`conformidade/25_maquina/dispersao.gandr`). A máquina usa o inteiro para achar o lugar e o `==` para separar objetos diferentes que deram a mesma dispersão, então uma dispersão ruim fica lenta, mas nunca errada. Objetos iguais pelo `==` precisam ter a mesma dispersão; `dispersão()` que não devolve inteiro é o erro E3014. Mudar um campo de um objeto que já está num conjunto não o move de lugar (como em Python e Java): use objetos que não mudam como chave. Classes sem `dispersão()` (mesmo com `==`) continuam pela identidade, e registros usam os campos. Com `==` definido, `em` num vetor ou tupla também compara pelo `==`.
 
 ## 8. Módulos e pacotes
 

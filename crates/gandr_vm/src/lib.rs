@@ -6,6 +6,7 @@
 
 pub mod ambiente;
 pub mod coletor;
+pub mod dispersao;
 pub mod memoria;
 pub mod observar;
 pub mod poo;
@@ -984,13 +985,15 @@ impl Vm {
                 Op::Em => {
                     let colecao = self.pop();
                     let item = self.pop();
-                    let r = tentar!(contem(&colecao, &item));
+                    salvar!();
+                    let r = tentar!(self.contem_valor(&colecao, &item));
                     self.pilha.push(Valor::Logico(r));
                 }
                 Op::Contem => {
                     let item = self.pop();
                     let colecao = self.pop();
-                    let r = tentar!(contem(&colecao, &item));
+                    salvar!();
+                    let r = tentar!(self.contem_valor(&colecao, &item));
                     self.pilha.push(Valor::Logico(r));
                 }
                 Op::EntreInclusivo | Op::EntreExclusivo => {
@@ -1052,15 +1055,14 @@ impl Vm {
                 }
                 Op::NovoDicionario(n) => {
                     let v = self.pilha.split_off(self.pilha.len() - 2 * n as usize);
-                    let mut d = Dic::default();
+                    let mut pares = Vec::with_capacity(n as usize);
                     let mut it = v.into_iter();
                     while let (Some(k), Some(x)) = (it.next(), it.next()) {
-                        let Some(c) = Chave::de(&k) else {
-                            erro!(chave_invalida(&k));
-                        };
-                        d.inserir(c, k, x);
+                        pares.push((k, x));
                     }
-                    self.pilha.push(Valor::Dicionario(Rc::new(RefCell::new(d))));
+                    salvar!();
+                    let d = tentar!(self.dic_de_pares(pares));
+                    self.pilha.push(Valor::Dicionario(d));
                 }
                 Op::NovoIntervalo(inc) => {
                     let b = self.pop();
@@ -1089,6 +1091,14 @@ impl Vm {
                         restaurar!();
                         continue;
                     }
+                    if let (Valor::Dicionario(d), true) = (&c, dispersao::usa_dispersao(&i)) {
+                        salvar!();
+                        match tentar!(self.dic_obter(d, &i)) {
+                            Some(r) => self.pilha.push(r),
+                            None => erro!(chave_ausente(&i)),
+                        }
+                        continue;
+                    }
                     let r = tentar!(indexar(&c, &i));
                     self.pilha.push(r);
                 }
@@ -1101,6 +1111,11 @@ impl Vm {
                     if let Some(f) = self.operador(&c, "operador []=") {
                         salvar!();
                         tentar!(self.chamar(&f, &[c, i, v]));
+                        continue;
+                    }
+                    if let (Valor::Dicionario(d), true) = (&c, dispersao::usa_dispersao(&i)) {
+                        salvar!();
+                        tentar!(self.dic_inserir(d, i, v));
                         continue;
                     }
                     tentar!(guardar_indice(&c, &i, v));
@@ -1513,14 +1528,10 @@ impl Vm {
                 }
                 Op::NovoConjunto(n) => {
                     let itens = self.pilha.split_off(self.pilha.len() - n as usize);
-                    let mut d = Dic::default();
-                    for k in itens {
-                        let Some(c) = Chave::de(&k) else {
-                            erro!(chave_invalida(&k));
-                        };
-                        d.inserir(c, k, Valor::Nulo);
-                    }
-                    self.pilha.push(Valor::Conjunto(Rc::new(RefCell::new(d))));
+                    let pares = itens.into_iter().map(|k| (k, Valor::Nulo)).collect();
+                    salvar!();
+                    let d = tentar!(self.dic_de_pares(pares));
+                    self.pilha.push(Valor::Conjunto(d));
                 }
                 Op::ContaTroca => self.contadores.trocas += 1,
                 Op::Memorizar => {
@@ -1611,7 +1622,7 @@ pub fn erro_de_limite(codigo: &str) -> bool {
     matches!(codigo, "E3021" | "E3022" | "E3023" | "E3024" | "E0000")
 }
 
-fn chave_invalida(k: &Valor) -> ErroExec {
+pub(crate) fn chave_invalida(k: &Valor) -> ErroExec {
     ErroExec::novo(
         "E3011",
         format!("{} não pode ser chave de dicionário", k.nome_tipo()),
@@ -1782,6 +1793,14 @@ pub fn indice_fora(i: i64, n: usize, o_que: &str) -> ErroExec {
     e
 }
 
+fn chave_ausente(k: &Valor) -> ErroExec {
+    ErroExec::novo(
+        "E3008",
+        format!("a chave {} não existe no dicionário", k.exibir_literal(&[])),
+    )
+    .sugerindo("confira antes com `chave em d`, ou use `d.obter(chave, padrão)`")
+}
+
 pub fn indexar(c: &Valor, i: &Valor) -> Resultado<Valor> {
     match (c, i) {
         (Valor::Vetor(v), Valor::Inteiro(n)) => {
@@ -1805,11 +1824,7 @@ pub fn indexar(c: &Valor, i: &Valor) -> Resultado<Valor> {
             };
             match d.borrow().obter(&chave) {
                 Some(v) => Ok(v.clone()),
-                None => Err(ErroExec::novo(
-                    "E3008",
-                    format!("a chave {} não existe no dicionário", k.exibir_literal(&[])),
-                )
-                .sugerindo("confira antes com `chave em d`, ou use `d.obter(chave, padrão)`")),
+                None => Err(chave_ausente(k)),
             }
         }
         (Valor::Nulo, _) => Err(ErroExec::novo("E3010", "acesso com [ ] num valor nulo")),

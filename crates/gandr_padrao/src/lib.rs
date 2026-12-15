@@ -1047,22 +1047,29 @@ fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
                     .collect(),
             ))
         },
-        (Dicionario, "contém") => |_, a| {
-            let k = a.get(1).cloned().unwrap_or(Valor::Nulo);
-            Ok(Valor::Logico(Chave::de(&k).is_some_and(|c| {
-                dic(a, 0).map(|d| d.borrow().contem(&c)).unwrap_or(false)
-            })))
-        },
-        (Dicionario, "obter") => |_, a| {
+        (Dicionario, "contém") => |vm, a| {
             let k = a.get(1).cloned().unwrap_or(Valor::Nulo);
             let d = dic(a, 0)?;
-            let r = Chave::de(&k).and_then(|c| d.borrow().obter(&c).cloned());
+            Ok(Valor::Logico(vm.dic_contem(&d, &k)?))
+        },
+        (Dicionario, "obter") => |vm, a| {
+            let k = a.get(1).cloned().unwrap_or(Valor::Nulo);
+            let d = dic(a, 0)?;
+            let r = if gandr_vm::dispersao::usa_dispersao(&k) {
+                vm.dic_obter(&d, &k)?
+            } else {
+                Chave::de(&k).and_then(|c| d.borrow().obter(&c).cloned())
+            };
             Ok(r.unwrap_or_else(|| a.get(2).cloned().unwrap_or(Valor::Nulo)))
         },
-        (Dicionario, "remover") => |_, a| {
+        (Dicionario, "remover") => |vm, a| {
             let k = a.get(1).cloned().unwrap_or(Valor::Nulo);
             let d = dic(a, 0)?;
-            let r = Chave::de(&k).and_then(|c| d.borrow_mut().remover(&c));
+            let r = if gandr_vm::dispersao::usa_dispersao(&k) {
+                vm.dic_remover(&d, &k)?
+            } else {
+                Chave::de(&k).and_then(|c| d.borrow_mut().remover(&c))
+            };
             Ok(Valor::Logico(r.is_some()))
         },
         (Dicionario, "limpar") => |_, a| {
