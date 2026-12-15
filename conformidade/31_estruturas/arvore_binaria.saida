@@ -1,0 +1,14 @@
+ÁrvoreBinária() 0 verdadeiro
+ÁrvoreBinária(A(B(D, E), C(F, -)))
+pré: ["A", "B", "D", "E", "C", "F"]
+em: ["D", "B", "E", "A", "F", "C"]
+pós: ["D", "E", "B", "F", "C", "A"]
+largura: ["A", "B", "C", "D", "E", "F"]
+3 ["D", "E", "F"] 6 verdadeiro falso
+A E
+D
+B
+E
+A
+F
+C

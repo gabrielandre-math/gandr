@@ -1,0 +1,46 @@
+#nível estruturas
+// Aula 3: pilhas e filas.
+// Pilha: o último a entrar é o primeiro a sair (desfazer, chamadas de função,
+// parênteses). Fila: o primeiro a entrar é o primeiro a sair (atendimento,
+// impressão, busca em largura).
+importar { Pilha, Fila, FilaCircular } de estruturas
+
+// avaliar uma expressão em notação polonesa reversa com uma pilha
+função avaliar(expressão: texto): inteiro {
+    var pilha = novo Pilha<inteiro>()
+    para parte em expressão.dividir(" ") {
+        se parte == "+" ou parte == "-" ou parte == "*" {
+            var b = pilha.desempilhar()
+            var a = pilha.desempilhar()
+            se parte == "+" { pilha.empilhar(a + b) }
+            se parte == "-" { pilha.empilhar(a - b) }
+            se parte == "*" { pilha.empilhar(a * b) }
+        } senão {
+            pilha.empilhar(inteiro(parte))
+        }
+    }
+    retorna pilha.desempilhar()
+}
+escreva("3 4 + 2 * =", avaliar("3 4 + 2 *"))
+
+// fila de atendimento
+var fila = novo Fila<texto>()
+para nome em ["Ana", "Bia", "Caio"] { fila.enfileirar(nome) }
+enquanto não fila.vazio() {
+    escreva("atendendo", fila.desenfileirar(), "| esperando:", fila)
+}
+
+// a fila circular reaproveita as posições do vetor
+var buffer = novo FilaCircular<inteiro>(3)
+para i de 1 até 3 { buffer.enfileirar(i) }
+buffer.desenfileirar()
+buffer.enfileirar(4)
+escreva(buffer, "vetor por dentro:", buffer.itens, "início:", buffer.início)
+
+// erro didático: desempilhar de uma pilha vazia
+var p = novo Pilha<inteiro>()
+tente {
+    p.desempilhar()
+} pegue (erro) {
+    escreva("erro:", erro.mensagem)
+}

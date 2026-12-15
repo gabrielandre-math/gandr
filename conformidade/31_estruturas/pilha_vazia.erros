@@ -1,0 +1,13 @@
+erro[E3009]: ErroDeEstrutura: desempilhar de uma pilha vazia
+ --> pilha_vazia.gandr:8:9
+  |
+8 | escreva(p.desempilhar())
+  |         ^^^^^^^^^^^^^^^ o erro aconteceu aqui
+  |
+  = pilha de chamadas (a mais recente primeiro):
+      em desempilhar (biblioteca/estruturas.gandr:106:13)
+      em principal (pilha_vazia.gandr:8:9)
+  = explicação: a pilha não tem nenhum elemento agora; tirar ou consultar um elemento de uma estrutura vazia é o erro de subfluxo (underflow)
+  = sugestão: confira com `vazio()` antes de desempilhar
+  = saiba mais: gandr explicar E3009
+

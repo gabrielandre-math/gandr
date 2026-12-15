@@ -1,0 +1,13 @@
+erro[E3081]: ErroDeEstrutura: a ordenação radix recebeu o número negativo -1
+ --> radix_negativo.gandr:6:1
+  |
+6 | ordenarPorRadix(v)
+  | ^^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
+  |
+  = pilha de chamadas (a mais recente primeiro):
+      em ordenarPorRadix (biblioteca/algoritmos.gandr:301:13)
+      em principal (radix_negativo.gandr:6:1)
+  = explicação: esta ordenação radix separa os números pelos dígitos em base 10 e só trata inteiros não negativos
+  = sugestão: use `ordenarPorContagem` ou some uma constante aos valores antes
+  = saiba mais: gandr explicar E3081
+

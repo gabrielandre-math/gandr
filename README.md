@@ -260,7 +260,7 @@ erro[E2050]: recursão não faz parte de Algoritmos 1
 | `algoritmos1` | variáveis, tipos básicos, operadores, `se`, `escolha`, laços, `escreva` e `leia`, vetores, funções simples; tipos podem ser omitidos | pronto |
 | `algoritmos2` | matrizes, dicionários, tuplas, recursão, funções anônimas e de ordem superior, texto avançado | pronto |
 | `poo` | classes, herança, interfaces, mesclas, extensões, genéricos, operadores, exceções, registros, enumerações, decoradores, reflexão; tipos obrigatórios nos parâmetros | pronto |
-| `estruturas` | módulos `estruturas` e `algoritmos`, visualização | fase 4 |
+| `estruturas` | módulos `estruturas` e `algoritmos` (escritos em Gandr, legíveis com `gandr fonte`), visualização | módulos prontos; desenhos na fase 4 |
 | `completo` | tudo, sem restrições | aceito |
 
 Sem a diretiva, o arquivo não tem restrição de nível.
@@ -318,6 +318,7 @@ gandr exemplos/notas.gandr
 | `gandr corrigir exercicio.toml respostas/` | corrige as respostas da turma: notas, CSV e relatórios |
 | `gandr ajuda texto.dividir` | explica uma palavra-chave, tipo, função, método ou módulo |
 | `gandr ajuda E3007` | explica um código de erro (como `ajuda("E3007")`; `ajuda(erro)` num `pegue` explica aquele erro) |
+| `gandr ajuda estruturas.Pilha` e `gandr fonte estruturas.Pilha` | documentação e código de uma classe ou função dos módulos `estruturas` e `algoritmos` |
 | `gandr lsp` e `gandr dap` | servidor de linguagem e depurador para editores |
 | `gandr depurar --texto programa.gandr [--porta 4711]` | depurador em texto com comandos em português (`passo`, `continuar`, `pilha`, `variáveis`, `parar em 5`, `voltar`), pelo teclado ou por TCP local |
 | `gandr repl` ou só `gandr` | modo interativo |
@@ -359,7 +360,7 @@ Onde a implementação ainda difere da especificação:
 - Métodos de classe não podem ser `@memorizar`, porque o resultado pode depender do estado do objeto; o decorador vale para funções.
 - A sobrecarga de métodos pelo número ou tipo dos parâmetros não existe; parâmetros padrão e nomeados cobrem os mesmos casos.
 - No editor web, `importar` funciona entre os arquivos do projeto aberto, mas o módulo `arquivos` não lê o disco no navegador.
-- Os desenhos próprios para estruturas da biblioteca (lista ligada, árvore, grafo) chegam com o módulo `estruturas`, na fase 4.
+- Os módulos `estruturas` e `algoritmos` já existem, com um curso de exemplo em [`exemplos/estruturas`](exemplos/estruturas); os desenhos próprios das estruturas (lista ligada, árvore, grafo) e o passo a passo de `algoritmos.mostrarPassos` ainda dependem da função `desenhar`, que chega na fase 4.
 - A integração do corretor com Moodle e Canvas fica para a fase 5.
 - O registro padrão de pacotes (um repositório GitHub de índice) ainda não foi criado: por enquanto valem registros locais (`GANDR_REGISTRO`), dependências de caminho e Git. Registros remotos são lidos com o `git` do sistema, e o editor web ainda não resolve pacotes.
 

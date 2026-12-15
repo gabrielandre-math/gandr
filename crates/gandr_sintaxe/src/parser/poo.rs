@@ -767,6 +767,10 @@ impl<'a> Parser<'a> {
             };
             self.avancar();
             self.esperar_nome("o nome do acessor")?
+        } else if self.eh(&Tk::Contem) && matches!(self.olhar_adiante(1), Tk::AbreParen) {
+            // `contém(x)` como nome de método, como em `vetor.contém(x)`
+            let s = self.avancar().span;
+            ("contém".to_string(), s)
         } else {
             self.esperar_nome("o nome de um campo ou método")?
         };

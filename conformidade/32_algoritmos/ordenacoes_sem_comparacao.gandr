@@ -1,0 +1,16 @@
+#nível estruturas
+// Contagem, radix e baldes não comparam pares de elementos para decidir a ordem.
+importar tudo como alg de algoritmos
+
+var v = [4, -2, 7, 0, 4, -2, 3]
+alg.ordenarPorContagem(v)
+escreva(v)
+var r = [170, 45, 75, 90, 802, 24, 2, 66]
+var m = medir { alg.ordenarPorRadix(r) }
+escreva(r, m.trocas)
+var b = [0.42, 0.32, 0.23, 0.52, 0.25, 0.47, 0.51]
+alg.ordenarPorBaldes(b)
+escreva(b)
+var iguais = [2.5, 2.5, 2.5]
+alg.ordenarPorBaldes(iguais)
+escreva(iguais)

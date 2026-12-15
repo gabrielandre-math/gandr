@@ -1,0 +1,13 @@
+erro[E3081]: ErroDeEstrutura: o grafo tem um ciclo de peso negativo alcançável a partir de 1
+  --> ciclo_negativo.gandr:10:9
+   |
+10 | escreva(bellmanFord(g, 1))
+   |         ^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
+   |
+   = pilha de chamadas (a mais recente primeiro):
+       em bellmanFord (biblioteca/algoritmos.gandr:751:13)
+       em principal (ciclo_negativo.gandr:10:9)
+   = explicação: dar mais uma volta num ciclo negativo sempre diminui a distância, então não existe caminho mínimo
+   = sugestão: confira os pesos negativos; num grafo não dirigido, uma aresta negativa sozinha já forma um ciclo negativo
+   = saiba mais: gandr explicar E3081
+

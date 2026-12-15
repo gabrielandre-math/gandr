@@ -1,0 +1,8 @@
+#nível estruturas
+// O peso de uma aresta que não existe é o erro E3008.
+importar { Grafo } de estruturas
+
+var g = novo Grafo<texto>(dirigido: verdadeiro)
+g.adicionarAresta("casa", "escola", 2.5)
+escreva(g.peso("casa", "escola"))
+escreva(g.peso("escola", "casa"))

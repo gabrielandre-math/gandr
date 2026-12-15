@@ -1,0 +1,3 @@
+["cueca", "meia", "camisa", "calça", "gravata", "sapato", "cinto"] falso
+verdadeiro
+o grafo tem um ciclo, então não tem ordem topológica
