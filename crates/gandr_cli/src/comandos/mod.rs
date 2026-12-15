@@ -6,6 +6,7 @@ pub mod desenhar;
 pub mod lsp;
 pub mod novo;
 pub mod pacotes;
+pub mod similaridade;
 mod traduzir;
 
 use std::io::{BufRead, IsTerminal, Write};

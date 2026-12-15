@@ -476,9 +476,13 @@ notas.csv e um relatório por aluno em relatorios/.
 
   --saida <pasta>        onde gravar (padrão: correcao/ ao lado da pasta de respostas)
   --formato <f>          também grava junit (correcao.xml) ou tap (correcao.tap)
-  --similaridade[=<x>]   compara as respostas pela árvore sintática e grava
+  --similaridade[=<x>]   compara as respostas duas a duas (tokens normalizados,
+                         winnowing e estrutura da árvore) e grava
+                         similaridade.html (trechos coincidentes lado a lado),
                          similaridade.csv e similaridade.md com os pares de
                          semelhança acima de x (padrão 0.8; aceita 0.8 ou 80)
+  --base <arquivo>       código dado pelo professor, descontado na
+                         similaridade (padrão: o arquivo inicial do exercício)
 ";
 
 /// Acrescenta uma linha por correção ao registro da prova (cria o arquivo,
@@ -519,7 +523,7 @@ pub fn cmd_corrigir(args: &[String]) -> ExitCode {
         print!("{AJUDA_CORRIGIR}");
         return ExitCode::SUCCESS;
     }
-    let com_valor = ["--saida", "--saída", "--formato"];
+    let com_valor = ["--saida", "--saída", "--formato", "--base"];
     let pos = posicionais(args, &com_valor);
     let (Some(arquivo), Some(pasta)) = (pos.first(), pos.get(1)) else {
         eprint!("{AJUDA_CORRIGIR}");
@@ -619,22 +623,45 @@ pub fn cmd_corrigir(args: &[String]) -> ExitCode {
     if let Some(limiar) = similaridade {
         let planilha = destino.join("similaridade.csv");
         let anterior = std::fs::read_to_string(&planilha).ok();
-        let (n, csv, md) = corretor::similaridade(&ex, &correcoes, limiar, anterior.as_deref());
-        if let Err(c) = gravar(&planilha, &csv) {
-            return c;
-        }
-        if let Err(c) = gravar(&destino.join("similaridade.md"), &md) {
-            return c;
+        let base = match valor_de(args, &["--base"]) {
+            Some(b) => match std::fs::read_to_string(&b) {
+                Ok(t) => Some(t.replace("\r\n", "\n")),
+                Err(e) => {
+                    eprintln!(
+                        "erro: não consegui ler {}: {}",
+                        b,
+                        gandr_diagnosticos::erro_sistema(&e)
+                    );
+                    return ExitCode::from(66);
+                }
+            },
+            None => None,
+        };
+        let r = corretor::similaridade(
+            &ex,
+            &correcoes,
+            limiar,
+            anterior.as_deref(),
+            base.as_deref(),
+        );
+        for (nome, texto) in [
+            ("similaridade.csv", &r.csv),
+            ("similaridade.md", &r.md),
+            ("similaridade.html", &r.html),
+        ] {
+            if let Err(c) = gravar(&destino.join(nome), texto) {
+                return c;
+            }
         }
         println!(
             "similaridade: {} acima de {:.0}% em {} (revise antes de concluir qualquer coisa)",
-            match n {
+            match r.pares {
                 0 => "nenhum par".to_string(),
                 1 => "1 par".to_string(),
                 n => format!("{n} pares"),
             },
             limiar * 100.0,
-            corretor::mostrar_caminho(&planilha)
+            corretor::mostrar_caminho(&destino.join("similaridade.html"))
         );
     }
     if ex.modo_prova {
