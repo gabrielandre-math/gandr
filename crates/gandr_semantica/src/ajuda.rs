@@ -152,8 +152,8 @@ palavras! {
         "contar operações(n) para n em [100, 1000, 10000] {\n    buscaLinear(gerarVetor(n), -1)\n}";
     "#nível" ["nivel", "nível"] => "Diretiva do topo do arquivo: escolhe o nível da disciplina (algoritmos1, algoritmos2, poo, estruturas, completo).",
         "#nível algoritmos1";
-    "#dicas" ["dicas"] => "Diretiva do topo do arquivo: liga ou desliga dicas pedagógicas pelo código.",
-        "#dicas desligar D0003, D0009\n#dicas ligar D0009";
+    "#dicas" ["dicas"] => "Diretiva do topo do arquivo: liga ou desliga dicas pedagógicas pelo código, ou muda a gravidade delas (erro ou aviso).",
+        "#dicas desligar D0003, D0009\n#dicas ligar D0009\n#dicas erro W0101";
     "#formas" ["formas"] => "Diretiva do topo do arquivo: aceita só a forma imperativa das palavras (retorna, escolha, tente), só a infinitiva (retornar, escolher, tentar) ou as duas (ambas, o padrão).",
         "#formas imperativa";
 }

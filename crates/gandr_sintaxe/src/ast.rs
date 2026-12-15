@@ -102,9 +102,27 @@ pub struct ConfigDicas {
     pub ligar_todas: bool,
     pub desligadas: Vec<String>,
     pub ligadas: Vec<String>,
+    /// `#dicas erro D0003`: códigos que passam a ser erros (o programa não roda).
+    /// `"D"` sozinho vale para todas as dicas.
+    pub como_erro: Vec<String>,
+    /// `#dicas aviso D0003`: códigos que passam a ser avisos.
+    pub como_aviso: Vec<String>,
 }
 
 impl ConfigDicas {
+    /// Gravidade pedida para o código (`Some(true)`: erro; `Some(false)`: aviso).
+    pub fn gravidade(&self, codigo: &str) -> Option<bool> {
+        let casa =
+            |c: &String| c.eq_ignore_ascii_case(codigo) || (c == "D" && codigo.starts_with('D'));
+        if self.como_erro.iter().any(casa) {
+            Some(true)
+        } else if self.como_aviso.iter().any(casa) {
+            Some(false)
+        } else {
+            None
+        }
+    }
+
     /// O diagnóstico de código `codigo` deve aparecer? `padrao` diz se ele
     /// aparece quando nada foi configurado.
     pub fn ativa(&self, codigo: &str, padrao: bool) -> bool {

@@ -496,6 +496,17 @@ pub fn verificar(programa: &Programa, ctx: &mut Contexto) -> Analise {
         d.severidade == gandr_diagnosticos::Severidade::Erro
             || crate::dicas::ativa(&programa.dicas, d.codigo)
     });
+    // `#dicas erro CÓDIGO` e `#dicas aviso CÓDIGO` mudam a gravidade.
+    for d in &mut a.diagnosticos {
+        if d.severidade == gandr_diagnosticos::Severidade::Erro {
+            continue;
+        }
+        match programa.dicas.gravidade(d.codigo) {
+            Some(true) => d.severidade = gandr_diagnosticos::Severidade::Erro,
+            Some(false) => d.severidade = gandr_diagnosticos::Severidade::Aviso,
+            None => {}
+        }
+    }
     a
 }
 

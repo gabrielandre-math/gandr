@@ -1,0 +1,21 @@
+erro[W0101]: a variável `sobra` nunca é usada
+ --> dicas_gravidade_erros.gandr:5:5
+  |
+5 | var sobra = 0
+  |     ^^^^^ declarada aqui
+  |
+  = sugestão: se for proposital, comece o nome com _
+  = saiba mais: gandr explicar W0101
+
+erro[D0003]: troca sem variável auxiliar
+ --> dicas_gravidade_erros.gandr:7:1
+  |
+6 | a = b
+  | ----- o valor antigo de `a` se perde aqui
+7 | b = a
+  | ^^^^^ aqui `a` já tem o valor de `b`
+  |
+  = explicação: depois da primeira atribuição, `a` e `b` têm o mesmo valor; a segunda não desfaz isso
+  = sugestão: use uma variável auxiliar (var aux = a; a = b; b = aux) ou a troca em tupla: a, b = b, a
+  = saiba mais: gandr explicar D0003
+

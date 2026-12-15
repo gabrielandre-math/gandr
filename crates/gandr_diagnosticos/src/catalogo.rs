@@ -60,7 +60,7 @@ catalogo! {
     "`sustar` e `continua` só existem dentro de um laço, e `retorna` só existe dentro de uma função. Fora deles não há para onde sair.";
 
     "E1007", "diretiva desconhecida",
-    "Diretivas começam com # no topo do arquivo. Há três: #nível, com os níveis algoritmos1, algoritmos2, poo, estruturas e completo; #dicas, que liga ou desliga avisos e dicas pelo código (sem códigos, vale para todas as dicas D); e #formas, que aceita só as palavras no imperativo (imperativa), só no infinitivo (infinitiva) ou as duas (ambas).\n\nExemplo:\n    #nível algoritmos1\n    #dicas desligar D0003, D0010\n    #dicas ligar D0009\n    #formas imperativa";
+    "Diretivas começam com # no topo do arquivo. Há três: #nível, com os níveis algoritmos1, algoritmos2, poo, estruturas e completo; #dicas, que liga ou desliga avisos e dicas pelo código (sem códigos, vale para todas as dicas D) ou muda a gravidade deles (`#dicas erro D0003`, `#dicas aviso D0005`); e #formas, que aceita só as palavras no imperativo (imperativa), só no infinitivo (infinitiva) ou as duas (ambas).\n\nExemplo:\n    #nível algoritmos1\n    #dicas desligar D0003, D0010\n    #dicas ligar D0009\n    #dicas erro W0101\n    #formas imperativa";
 
     "E1008", "recurso ainda não implementado",
     "Este recurso faz parte da especificação do Gandr, mas ainda não chegou nesta versão. O roteiro do projeto diz em qual fase ele entra (classes, exceções e módulos estão na fase 2).";
