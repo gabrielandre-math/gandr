@@ -32,11 +32,12 @@ cp "$aqui/exemplos/"*.json "$dist/exemplos/"
 # Gandr em <script type="text/gandr"> numa página qualquer, e a página de exemplo
 cp "$aqui/gandr-script.js" "$dist/"
 cp "$aqui/exemplos/script.html" "$dist/exemplos/"
-# programas de exemplos/ (menos os exercícios e os pacotes, que o editor ainda
-# não resolve) para o menu Exemplos, com as subpastas, e um índice
+# programas de exemplos/ (menos os exercícios e os que usam pacotes, em
+# pacotes/ e web/, que o editor ainda não resolve) para o menu Exemplos, com
+# as subpastas, e um índice
 # "caminho<TAB>nível" que o editor usa para agrupar os que não estão no
 # catálogo de exemplos.js
-(cd "$raiz/exemplos" && find . -name '*.gandr' -not -path './exercicios/*' -not -path './pacotes/*' | sed 's|^\./||' | LC_ALL=C sort) |
+(cd "$raiz/exemplos" && find . -name '*.gandr' -not -path './exercicios/*' -not -path './pacotes/*' -not -path './web/*' | sed 's|^\./||' | LC_ALL=C sort) |
 while IFS= read -r ex; do
     mkdir -p "$dist/exemplos/$(dirname "$ex")"
     cp "$raiz/exemplos/$ex" "$dist/exemplos/$ex"
