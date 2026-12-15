@@ -487,6 +487,30 @@ escreva(p + q)
 }
 
 #[test]
+fn delegua_aleatorio_entre() {
+    // o maior limite fica de fora; com limites iguais o sorteio dá o limite
+    confere(
+        Dialeto::Delegua,
+        r#"escreva(aleatorioEntre(1, 1))
+var n = 3
+escreva(aleatorioEntre(n, n))
+escreva(aleatorioEntre(n, n + 1))
+escreva(aleatorioEntre(1))
+var ok = verdadeiro
+para (var i = 0; i < 200; i++) {
+    var a = aleatorioEntre(2, 5)
+    var b = aleatorioEntre(5, 2)
+    var c = aleatorioEntre(n, 0)
+    se (a < 2 ou a > 4 ou b < 2 ou b > 4 ou c < 0 ou c > 2) { ok = falso }
+}
+escreva(ok)
+"#,
+        "",
+        "1\n3\n3\n0\nverdadeiro\n",
+    );
+}
+
+#[test]
 fn delegua_leia() {
     confere(
         Dialeto::Delegua,

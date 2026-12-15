@@ -1484,16 +1484,36 @@ impl Emissor {
                 ("aleatório.real()".into(), Tipo::Real)
             }
             "aleatorioEntre" => {
-                self.s.importar("aleatório");
                 self.renomeada("aleatorioEntre", "aleatório.inteiro", span);
-                let sa: Vec<String> = args.iter().map(|x| self.expr(x).0).collect();
-                if sa.len() == 2 {
-                    (
-                        format!("aleatório.inteiro({}, {} - 1)", sa[0], sa[1]),
-                        Tipo::Inteiro,
-                    )
-                } else {
-                    (format!("aleatório.inteiro({a})"), Tipo::Inteiro)
+                // Na Delégua o sorteio vai do menor ao maior dos dois limites,
+                // sem incluir o maior; com limites iguais, dá o próprio limite.
+                // Com um só argumento n, o outro limite é 0.
+                let mut sa: Vec<String> = args.iter().map(|x| self.expr(x).0).collect();
+                if sa.len() == 1 {
+                    sa.push("0".into());
+                }
+                let lit = |t: &str| t.trim_matches(|c| c == '(' || c == ')').parse::<i64>().ok();
+                match (
+                    sa.as_slice(),
+                    sa.first().and_then(|t| lit(t)),
+                    sa.get(1).and_then(|t| lit(t)),
+                ) {
+                    (_, Some(x), Some(y)) if x == y => (x.to_string(), Tipo::Inteiro),
+                    (_, Some(x), Some(y)) => {
+                        self.s.importar("aleatório");
+                        (
+                            format!("aleatório.inteiro({}, {})", x.min(y), x.max(y) - 1),
+                            Tipo::Inteiro,
+                        )
+                    }
+                    ([x, y], _, _) => {
+                        self.s.usar("_g_dl_aleatorio_entre");
+                        (format!("_g_dl_aleatorio_entre({x}, {y})"), Tipo::Inteiro)
+                    }
+                    _ => {
+                        self.s.importar("aleatório");
+                        (format!("aleatório.inteiro({a})"), Tipo::Inteiro)
+                    }
                 }
             }
             "mapear" => (format!("mapear({a})"), Tipo::Vetor),
