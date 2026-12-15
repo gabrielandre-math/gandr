@@ -1,5 +1,5 @@
 erro[E2004]: a função `quebrada` devolve inteiro, mas este valor é texto
- --> /home/user/gandr/conformidade/18_modulos/_modulos/com_erro.gandr:3:13
+ --> _modulos/com_erro.gandr:3:13
   |
 3 |     retorna "texto"
   |             ^^^^^^^ isto é texto

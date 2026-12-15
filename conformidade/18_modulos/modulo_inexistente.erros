@@ -4,7 +4,7 @@ erro[E2039]: módulo `_modulos/nao_existe` não encontrado
 2 | importar { x } de "_modulos/nao_existe"
   |                   ^^^^^^^^^^^^^^^^^^^^^ arquivo não encontrado
   |
-  = explicação: procurei o arquivo /home/user/gandr/conformidade/18_modulos/_modulos/nao_existe.gandr
+  = explicação: procurei o arquivo _modulos/nao_existe.gandr
   = sugestão: o caminho é relativo à pasta do arquivo que importa
   = saiba mais: gandr explicar E2039
 
