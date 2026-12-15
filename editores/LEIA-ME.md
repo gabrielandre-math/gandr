@@ -1,13 +1,46 @@
 # Integrações com editores
 
-Esta pasta reúne o suporte do Gandr fora do compilador:
+Esta pasta reúne o suporte do Gandr fora do compilador. O servidor de
+linguagem, o adaptador de depuração e o rastreamento (`gandr lsp`, `gandr dap`,
+`gandr rastrear`) ficam no executável `gandr`, escrito em Rust nos `crates/` do
+repositório; os pacotes daqui só ligam cada editor a ele e trazem o realce.
 
-| Pasta | O que é |
-|---|---|
-| [`tree-sitter-gandr/`](tree-sitter-gandr/) | Gramática tree-sitter do Gandr, com consultas de realce, escopos, recuo, dobras e injeções. Serve ao Neovim, Helix, Zed, Emacs, GitHub e qualquer ferramenta que use tree-sitter. |
-| [`vscode/`](vscode/) | Extensão do VS Code: realce TextMate, cliente do servidor de linguagem (`gandr lsp`), depurador (`gandr dap`), comandos de execução e testes, explicação de erros e painel de memória. |
+## Editores
 
-As duas partes só leem código Gandr; o servidor de linguagem, o adaptador de depuração e o rastreamento (`gandr lsp`, `gandr dap`, `gandr rastrear`) ficam no executável `gandr`, escrito em Rust nos `crates/` do repositório.
+| Editor | Pasta | Realce | Servidor de linguagem | Depurador | Executar e testar | Instalação |
+|---|---|---|---|---|---|---|
+| VS Code (e VSCodium, Cursor) | [`vscode/`](vscode/) | TextMate | sim | sim | comandos, lentes, tarefas | [abaixo](#vscode) |
+| Neovim 0.10+ | [`neovim/`](neovim/) | tree-sitter | `vim.lsp.config` ou nvim-lspconfig | nvim-dap | `:GandrExecutar`, `:GandrTestar` | [`neovim/doc/gandr.txt`](neovim/doc/gandr.txt) |
+| Helix | [`helix/`](helix/) | tree-sitter | sim | sim (modelos) | (terminal) | [`helix/LEIA-ME.md`](helix/LEIA-ME.md) |
+| Zed | [`zed/`](zed/) | tree-sitter | sim (extensão em Rust) | sim | botões na margem e tarefas | [`zed/LEIA-ME.md`](zed/LEIA-ME.md) |
+| IntelliJ IDEA, PyCharm e demais IDEs da JetBrains | [`jetbrains/`](jetbrains/) | TextMate (a gramática do VS Code) | LSP4IJ | LSP4IJ (configuração genérica de DAP) | configuração de execução | [`jetbrains/LEIA-ME.md`](jetbrains/LEIA-ME.md) |
+| Sublime Text | [`sublime/`](sublime/) | TextMate (a gramática do VS Code) | pacote LSP | não | sistema de construção | [`sublime/LEIA-ME.md`](sublime/LEIA-ME.md) |
+| Emacs 27+ | [`emacs/`](emacs/) | expressões regulares ou tree-sitter (29+) | eglot | dape | `C-c C-c`, `C-c C-t` | [`emacs/LEIA-ME.md`](emacs/LEIA-ME.md) |
+| GitHub | [`../docs/linguist.md`](../docs/linguist.md) | (Linguist) | | | | o que seria enviado ao Linguist |
+
+Todos precisam do executável `gandr` no `PATH` (ou do caminho nas opções de
+cada pacote) para o servidor de linguagem, o depurador e os comandos. Os
+arquivos de dialetos (`.alg`, `.por`, `.delegua`) também vão para o servidor de
+linguagem no VS Code, Neovim, Helix, JetBrains e Emacs (com realce no VS Code,
+JetBrains e Sublime Text).
+
+### Fontes únicas
+
+Para não haver cópias que se desencontram:
+
+- A gramática tree-sitter e as consultas ficam em `tree-sitter-gandr/`. As
+  cópias por editor (Neovim, Helix, Zed), que diferem na ordem dos padrões e
+  nos nomes das capturas, e a gramática do Sublime Text são geradas por:
+
+  ```sh
+  node editores/gerar-consultas.js             # escreve as cópias
+  node editores/gerar-consultas.js --conferir  # falha se alguma estiver velha
+  ```
+
+  Rode depois de mudar `tree-sitter-gandr/queries/` ou
+  `vscode/syntaxes/gandr.tmLanguage.json`, e inclua as cópias no commit.
+- A gramática TextMate fica em `vscode/syntaxes/`. O plugin da JetBrains a
+  copia na hora de construir; o Sublime Text usa a cópia gerada acima.
 
 ## tree-sitter-gandr
 
@@ -22,13 +55,14 @@ tree-sitter-gandr/
 ├── src/grammar.json    gerado
 ├── src/node-types.json gerado
 ├── src/tree_sitter/    cabeçalhos gerados
-├── queries/            highlights, locals, indents, folds e injections (.scm)
+├── queries/            highlights, locals, indents, folds, injections, textobjects e tags (.scm)
 ├── test/corpus/        testes da gramática (entrada e árvore esperada)
+├── test/conformidade.js  analisa conformidade/ e exemplos/ e confere os erros esperados
 ├── tree-sitter.json    configuração no formato atual do tree-sitter
 └── package.json
 ```
 
-A gramática cobre a linguagem inteira da especificação (`docs/especificacao.md`) e do parser em `crates/gandr_sintaxe`: diretivas `#nível` e `#paradigma`, declarações de variáveis e constantes (inclusive múltiplas e com desestruturação), funções, funções de seta (`x => x * 2`, `(a: inteiro, b) => a + b`), funções anônimas, classes, interfaces, mesclas, registros, enumerações com variantes e métodos, extensões, genéricos, decoradores, acessores `obter`/`definir`, sobrecarga de operadores (incluindo `[]`, `[]=` e `chamar`), blocos `privado { }`, importação e exportação, todas as instruções (`se`, `enquanto`, `fazer`, `repita`, `para`, `para cada`, `para` no estilo C, `escolha`, `tente`, `tendo`, laços rotulados, `sustar`, `continua`, `asserção`, `falhar`) e as expressões com a precedência da seção 2.5 (comparações encadeadas, `em`, `não em`, `contém`, `é`, `tipo de`, `??`, `?:`, `?.`, `!`, intervalos, ternário e `se` como valor). Textos aceitam interpolação `${expressão}` com formato (`${x:.2}`), sequências de escape, textos de três aspas, texto cru `c"..."` e caracteres entre crases. Comentários `//` e `/* */` aninhados.
+A gramática cobre a linguagem inteira da especificação (`docs/especificacao.md`) e do parser em `crates/gandr_sintaxe`: diretivas `#nível` (inclusive níveis do professor com hífen), `#paradigma`, `#dicas` e `#formas`, declarações de variáveis e constantes (inclusive múltiplas e com desestruturação), funções, funções de seta (`x => x * 2`, `(a: inteiro, b) => a + b`), funções anônimas, classes, interfaces, mesclas, registros, enumerações com variantes e métodos, extensões, genéricos, decoradores, acessores `obter`/`definir`, sobrecarga de operadores (incluindo `[]`, `[]=` e `chamar`), blocos `privado { }`, importação e exportação, módulos (`módulo nome`, `importar(...)` dinâmico), apelidos de tipo (`tipo Par = (inteiro, inteiro)`), `substituir`, todas as instruções (`se`, `enquanto`, `fazer`, `repita`, `para`, `para cada`, `para` no estilo C, `escolha` com casamento de padrões, `se var` e `enquanto var` com padrão, `tente`, `tendo`, laços rotulados, laço como valor com `senão`, `sustar`, `continua`, `asserção`, `falhar`, `contar operações`) e as expressões com a precedência da seção 2.5 (comparações encadeadas, `em`, `não em`, `contém`, `é`, `tipo de`, `??`, `?:`, `?.`, `!`, intervalos com `passo`, fatias `v[1:3]`, compreensões de vetor, dicionário e conjunto, `medir { }`, ternário e `se` como valor). Padrões de desestruturação e de `caso`: tuplas, vetores com `...resto`, registros, construtores (`Círculo(r)`), tipos (`inteiro n`), intervalos, alternativas com `|` e guardas `se`. Regex literal `r/.../i`, com o padrão injetado como `regex`. Textos aceitam interpolação `${expressão}` com formato (`${x:.2}`), sequências de escape, textos de três aspas, texto cru `c"..."` e caracteres entre crases. Comentários `//` e `/* */` aninhados.
 
 Palavras reservadas com variantes sem acento ou no infinitivo (`função`/`funcao`, `senão`/`senao`, `retorna`/`retornar`, `faça`/`faca`/`fazer`...) viram o mesmo nó, com o nome da forma canônica, e palavras contextuais (`de`, `cada`, `passo`, `tipo`, `obter`, `definir`, `final`...) continuam valendo como nomes fora do seu contexto, como no compilador.
 
@@ -45,7 +79,7 @@ npx tree-sitter generate
 
 ou, com os atalhos do `package.json`: `npm run gerar`.
 
-O `src/parser.c` gerado fica no repositório, como é costume entre gramáticas tree-sitter: assim editores e ferramentas usam a gramática sem precisar do `tree-sitter-cli`. Ele é grande (cerca de 4,7 MB, 160 mil linhas) porque a linguagem tem muitas palavras reservadas e variantes; o `.gitattributes` o marca como gerado para não poluir diferenças e estatísticas. Sempre que mudar o `grammar.js` ou o `src/scanner.c`, gere de novo e inclua os arquivos de `src/` no mesmo commit.
+O `src/parser.c` gerado fica no repositório, como é costume entre gramáticas tree-sitter: assim editores e ferramentas usam a gramática sem precisar do `tree-sitter-cli`. Ele é grande (cerca de 10,5 MB, 340 mil linhas) porque a linguagem tem muitas palavras reservadas e variantes; o `.gitattributes` o marca como gerado para não poluir diferenças e estatísticas. Sempre que mudar o `grammar.js` ou o `src/scanner.c`, gere de novo e inclua os arquivos de `src/` no mesmo commit.
 
 ### Testar
 
@@ -57,44 +91,38 @@ npx tree-sitter parse -q -s '../../conformidade/**/*.gandr' '../../exemplos/**/*
 
 O último comando (`npm run analisar-tudo`, em shells com aspas simples) analisa todos os programas de `conformidade/` e `exemplos/` e mostra quantos saem sem nós `ERROR`.
 
+Para conferir todos os programas de uma vez, com a lista dos que têm erro de sintaxe proposital:
+
+```sh
+node test/conformidade.js             # npm run conformidade
+node test/conformidade.js --gramatica # sem o tree-sitter-cli: só confere o grammar.js
+```
+
 Situação atual:
 
-- `tree-sitter test`: 42 de 42 casos passam.
-- `exemplos/`: 26 de 26 arquivos sem erro.
-- `conformidade/`: 355 de 359 arquivos sem erro. Os 4 restantes são programas com erro de sintaxe proposital, que o próprio compilador também rejeita: `08_erros_compilacao/078_atribuicao_em_condicao.gandr` (`se x = 1`), `079_bloco_nao_fechado.gandr`, `080_texto_nao_fechado.gandr` e `16_operadores_iteradores/operador_invalido.gandr` (`operador e(...)`).
+- `tree-sitter test`: 61 de 61 casos passam.
+- `test/conformidade.js`: 727 de 737 programas de `conformidade/` e `exemplos/` sem erro. Os 10 restantes são programas com erro de sintaxe proposital, que o próprio compilador também rejeita (`078_atribuicao_em_condicao`, `079_bloco_nao_fechado`, `080_texto_nao_fechado`, `operador_invalido`, `palavras_estrangeiras_sintaxe`, `tendo_sem_como`, `acento_solto`, `desestruturacao_resto`, `inteiro_grande_fracao` e `regex_mal_escrito`); o script falha se um deles passar a ser aceito ou se outro programa ganhar erro.
+- Limitação conhecida: depois de `sustar`, um nome sozinho é lido como o valor do laço (`sustar total`), não como rótulo; `sustar externo (a, b)` vira chamada. O compilador decide pelo contexto, a gramática não tem como.
 
-Ao mudar a gramática, rode as três verificações. Para atualizar as árvores esperadas do corpus depois de conferir que estão certas, use `npx tree-sitter test --update`.
+Ao mudar a gramática, rode as verificações. Para atualizar as árvores esperadas do corpus depois de conferir que estão certas, use `npx tree-sitter test --update`.
 
 ### Consultas
 
 | Arquivo | Uso |
 |---|---|
-| `queries/highlights.scm` | realce; padrões específicos primeiro, nomes genéricos por último |
+| `queries/highlights.scm` | realce; padrões específicos primeiro (vale o primeiro que casa, como no tree-sitter e no Helix) |
 | `queries/locals.scm` | escopos, definições e referências |
 | `queries/indents.scm` | recuo (capturas `@indent.begin`, `@indent.end`, `@indent.branch`) |
 | `queries/folds.scm` | dobras |
-| `queries/injections.scm` | comentários (`jsdoc` para `/** */`, `comment` para os demais) |
+| `queries/injections.scm` | comentários (`jsdoc` para `/** */`, `comment` para os demais) e o padrão das regex literais (`regex`) |
+| `queries/textobjects.scm` | objetos de texto: função, classe, parâmetro, laço, condição, chamada, bloco, atribuição, retorno, comentário e teste (`.outer`/`.inner`) |
+| `queries/tags.scm` | definições e referências no formato do `tree-sitter tags` (navegação por símbolos) |
 
 Para conferir uma consulta contra um arquivo: `npx tree-sitter query queries/highlights.scm ../../exemplos/ola.gandr`.
 
-### Usar no Neovim
+### Usar nos editores
 
-Com o nvim-treesitter, registre o analisador apontando para esta pasta e copie (ou ligue) `queries/` para `queries/gandr/` no seu `runtimepath`:
-
-```lua
-vim.filetype.add({ extension = { gandr = 'gandr' } })
-require('nvim-treesitter.parsers').get_parser_configs().gandr = {
-  install_info = {
-    url = 'https://github.com/gabrielandre-math/gandr',
-    location = 'editores/tree-sitter-gandr',
-    files = { 'src/parser.c', 'src/scanner.c' },
-    branch = 'main',
-  },
-  filetype = 'gandr',
-}
-```
-
-No Helix, a configuração equivalente vai no `languages.toml` (`[[grammar]]` com `source = { git = "...", subpath = "editores/tree-sitter-gandr" }`) e as consultas em `runtime/queries/gandr/`.
+O Neovim, o Helix e o Zed usam esta gramática pelos pacotes de `neovim/`, `helix/` e `zed/`, que já trazem as consultas no formato de cada um. O Emacs 29 a usa pelo `gandr-ts-mode` (`emacs/`).
 
 ## vscode
 
@@ -190,110 +218,9 @@ Mudar variáveis (`setVariable`): locais e globais, com um valor simples (númer
 
 Voltar no tempo (`stepBack` e `reverseContinue`): o depurador grava a linha de cada passo e, para mostrar um passo antigo, reexecuta o programa do início com a mesma entrada, a mesma semente de números aleatórios (`semente` no `launch`, ou uma sorteada), os mesmos argumentos e as mesmas variáveis mudadas, guardando os retratos de uma janela de passos em volta. `reverseContinue` volta até o ponto de parada anterior (sem olhar condição nem contagem) ou até o começo. Vendo o passado, `next`, `stepIn`, `stepOut` e `continue` andam pelos passos gravados; ao chegar no presente o programa segue de verdade. No passado as variáveis só podem ser vistas, não mudadas. O relógio (`tempo.milissegundos`) não é repetido.
 
-### Neovim
+### Outros editores
 
-Servidor de linguagem (Neovim 0.11 ou mais novo, sem plugins):
-
-```lua
-vim.filetype.add({ extension = { gandr = 'gandr', alg = 'visualg', por = 'portugol', delegua = 'delegua' } })
-
-vim.lsp.config('gandr', {
-  cmd = { 'gandr', 'lsp' },
-  filetypes = { 'gandr', 'visualg', 'portugol', 'delegua' },
-  root_markers = { 'gandr.toml', '.git' },
-  init_options = { nivel = '', dicas = { ativas = true } },
-})
-vim.lsp.enable('gandr')
-```
-
-Em versões anteriores, o mesmo com `vim.lsp.start({ name = 'gandr', cmd = { 'gandr', 'lsp' }, root_dir = vim.fs.root(0, { '.git' }) })` num `autocmd` de `FileType gandr`.
-
-Depurador, com o nvim-dap:
-
-```lua
-local dap = require('dap')
-dap.adapters.gandr = { type = 'executable', command = 'gandr', args = { 'dap' } }
-dap.configurations.gandr = {
-  {
-    type = 'gandr',
-    request = 'launch',
-    name = 'Depurar arquivo atual',
-    program = '${file}',
-    entrada = '',           -- por exemplo '5\n7'
-    stopOnEntry = false,
-  },
-}
-```
-
-### Helix
-
-No `languages.toml` (em `~/.config/helix/` ou na pasta `.helix/` do projeto):
-
-```toml
-[language-server.gandr]
-command = "gandr"
-args = ["lsp"]
-config = { nivel = "", dicas = { ativas = true } }
-
-[[language]]
-name = "gandr"
-scope = "source.gandr"
-file-types = ["gandr"]
-roots = ["gandr.toml", ".git"]
-comment-token = "//"
-block-comment-tokens = { start = "/*", end = "*/" }
-indent = { tab-width = 4, unit = "    " }
-language-servers = ["gandr"]
-
-[language.debugger]
-name = "gandr"
-transport = "stdio"
-command = "gandr"
-args = ["dap"]
-
-[[language.debugger.templates]]
-name = "depurar"
-request = "launch"
-completion = [{ name = "arquivo", completion = "filename", default = "." }]
-args = { program = "{0}", entrada = "" }
-```
-
-O realce vem da gramática tree-sitter (veja a seção acima). No Helix, `config` vai para o servidor como `initializationOptions`.
-
-### Zed
-
-No `settings.json` do Zed, depois de instalar uma extensão que registre a linguagem Gandr (com a gramática tree-sitter desta pasta), aponte o servidor para o executável:
-
-```json
-{
-  "lsp": {
-    "gandr": {
-      "binary": { "path": "gandr", "arguments": ["lsp"] },
-      "initialization_options": { "nivel": "", "dicas": { "ativas": true } }
-    }
-  },
-  "languages": {
-    "Gandr": { "language_servers": ["gandr"], "tab_size": 4 }
-  }
-}
-```
-
-Para depurar no Zed, um `.zed/debug.json` no projeto:
-
-```json
-[
-  {
-    "label": "Gandr: depurar arquivo atual",
-    "adapter": "gandr",
-    "request": "launch",
-    "program": "$ZED_FILE",
-    "entrada": "",
-    "stopOnEntry": false
-  }
-]
-```
-
-O Zed só conhece adaptadores registrados por extensões; a extensão da linguagem precisa declarar o adaptador `gandr` com o comando `gandr dap`.
+Os pacotes de `neovim/`, `helix/`, `zed/`, `jetbrains/`, `sublime/` e `emacs/` já ligam o servidor de linguagem e, onde o editor tem cliente de DAP, o depurador; veja a [tabela no começo](#editores). Para um editor sem pacote, basta configurar o comando `gandr lsp` (e `gandr dap`) com as opções acima; a raiz do projeto é a pasta com `pacote.toml`.
 
 ### Testar à mão
 
@@ -321,6 +248,24 @@ Os testes automáticos estão em `crates/gandr_cli/tests/lsp.rs` (o servidor no 
 - A função `pausar()` ainda não está ligada à máquina virtual nesta versão; o depurador já trata o aviso dela (`Observador::pausa`) e vai parar ali quando ela estiver.
 - Num arquivo de dialeto, o depurador roda o código traduzido; linhas geradas pelo tradutor aparecem na linha 1 do arquivo original. Os erros mostram a linha e o texto do arquivo original, com a linha traduzida numa nota quando ela difere.
 
+## Publicação
+
+Nada destes pacotes foi publicado. A licença do Gandr ainda não foi escolhida, e todos os registros abaixo exigem uma; cada pacote também está marcado para não ser publicado por engano (`"private": true` no VS Code e no tree-sitter-gandr, `publish = false` na extensão do Zed). Quando o dono do projeto decidir publicar, os comandos são:
+
+| Pacote | Onde | Comando (não rodado) |
+|---|---|---|
+| VS Code | Marketplace do VS Code | em `vscode/`, tirar `"private": true` e o `--skip-license` e rodar `npx @vscode/vsce publish` (com um token do Azure DevOps em `VSCE_PAT`) |
+| VS Code | Open VSX (VSCodium, Cursor) | em `vscode/`, `npx ovsx publish gandr-0.1.0.vsix -p <token>` |
+| tree-sitter-gandr | npm | em `tree-sitter-gandr/`, tirar `"private": true` e rodar `npm publish` (o campo `files` do `package.json` já limita o que vai) |
+| tree-sitter-gandr | crates.io | exigiria um `Cargo.toml` com as ligações em Rust (`tree-sitter init` gera); fora do workspace do Gandr |
+| Zed | registro de extensões do Zed | pull request ao `zed-industries/extensions` com o submódulo e a entrada em `extensions.toml` ([`zed/LEIA-ME.md`](zed/LEIA-ME.md#publicar-não-feito)) |
+| JetBrains | Marketplace da JetBrains | em `jetbrains/`, `GANDR_JETBRAINS_TOKEN=<token> gradle publishPlugin` (a primeira versão pelo site) |
+| Neovim | (sem registro central) | os gerenciadores instalam do GitHub; nada a enviar |
+| Helix | repositório do Helix | pull request com a entrada de `languages.toml` e as consultas ([`helix/LEIA-ME.md`](helix/LEIA-ME.md)) |
+| Sublime Text | Package Control | repositório próprio com tags e pull request ao `wbond/package_control_channel` ([`sublime/LEIA-ME.md`](sublime/LEIA-ME.md)) |
+| Emacs | MELPA | pull request ao `melpa/melpa` com a receita `gandr-mode` ([`emacs/LEIA-ME.md`](emacs/LEIA-ME.md)) |
+| GitHub | Linguist | pull request ao `github-linguist/linguist` ([`../docs/linguist.md`](../docs/linguist.md)) |
+
 ## Licença
 
-A licença do Gandr ainda não foi escolhida. Até lá, nenhuma das duas partes deve ser publicada em registros públicos (npm, crates.io, Marketplace do VS Code ou Open VSX).
+A licença do Gandr ainda não foi escolhida. Até lá, nenhum destes pacotes deve ser publicado em registros públicos.
