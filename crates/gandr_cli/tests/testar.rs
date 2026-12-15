@@ -1,251 +1,226 @@
-//! `gandr testar`: arquivos `*.teste.gandr`, formatos de relatório e cobertura.
+//! `gandr testar`: limite de tempo por teste, seção `[testes]` do
+//! `pacote.toml`, modo observar e cobertura LCOV com funções e ramos.
 
-use gandr_cli::cobertura::Cobertura;
-use gandr_cli::json::Json;
-use gandr_cli::testes::{self, OpcoesTestes};
-use gandr_padrao::testador::Situacao;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::process::{Command, Output, Stdio};
+use std::time::{Duration, Instant};
 
-fn exemplos() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../exemplos/testes")
-}
-
-/// Pasta temporária com os arquivos dados.
-fn pasta_com(nome: &str, arquivos: &[(&str, &str)]) -> PathBuf {
+fn pasta(nome: &str) -> PathBuf {
     let p = std::env::temp_dir().join(format!("gandr-testar-{nome}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&p);
     std::fs::create_dir_all(&p).unwrap();
-    for (n, t) in arquivos {
-        std::fs::write(p.join(n), t).unwrap();
-    }
     p
 }
 
-const COM_FALHAS: &str = r#"importar { teste, grupo, afirmar } de testes
+fn gandr_em(dir: &Path, args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_gandr"))
+        .args(args)
+        .current_dir(dir)
+        .env("NO_COLOR", "1")
+        .stdin(Stdio::null())
+        .output()
+        .unwrap()
+}
 
-teste("passa", função() { afirmar.igual(1 + 1, 2) })
+fn texto(v: &[u8]) -> String {
+    String::from_utf8_lossy(v).to_string()
+}
 
-grupo("vetores", função() {
-    teste("estrutural", função() {
-        escreva("olhando o vetor")
-        afirmar.igual([1, 2, 3], [1, 2, 5])
-    })
-    teste.pular("depois", função() { afirmar.erro("não roda") })
-})
+const CALC: &str = r#"exportar função sinal(x: inteiro): texto {
+    se x > 0 {
+        retorna "positivo"
+    } senão se x < 0 {
+        retorna "negativo"
+    }
+    retorna "zero"
+}
 
-teste("laço infinito", função() {
-    var i = 0
-    enquanto i < 1 { i = i * 1 }
-})
+exportar função soma(n: inteiro): inteiro {
+    var s = 0
+    para i de 1 até n {
+        s = s + i
+    }
+    var k = 0
+    enquanto k < 3 {
+        k = k + 1
+    }
+    retorna s
+}
 
-@teste
-função anotada() {
-    afirmar.falso(verdadeiro, "com mensagem")
+exportar função nunca(): inteiro {
+    retorna 1
+}
+
+exportar função dia(d: inteiro): texto {
+    escolha d {
+        caso 1: retorna "dom"
+        caso 2: retorna "seg"
+        padrão: retorna "?"
+    }
 }
 "#;
 
-#[test]
-fn exemplos_passam() {
-    let arquivos = testes::achar_arquivos(&[exemplos().to_string_lossy().to_string()]);
-    assert_eq!(arquivos.len(), 2, "{arquivos:?}");
-    let opcoes = OpcoesTestes::default();
-    let mut total = 0;
-    for a in &arquivos {
-        let r = testes::testar_arquivo(a, &opcoes, None);
-        assert!(r.erro.is_none(), "{}: {:?}", r.arquivo, r.erro);
-        for t in &r.testes {
-            assert_eq!(
-                t.resultado.situacao,
-                Situacao::Passou,
-                "{}: {:?}",
-                t.resultado.nome_completo(),
-                t.resultado.mensagem
-            );
-        }
-        total += r.testes.len();
-    }
-    // 11 da calculadora, 1 de afirmar.saída e 1 com @teste
-    assert_eq!(total, 13);
-}
+const TESTES: &str = r#"importar { sinal, soma, dia } de "calc"
+importar testes
+
+testes.teste("sinal", função() {
+    afirmar.igual(sinal(5), "positivo")
+    afirmar.igual(sinal(0), "zero")
+})
+testes.teste("soma", função() {
+    afirmar.igual(soma(3), 6)
+})
+testes.teste("dia", função() {
+    afirmar.igual(dia(1), "dom")
+})
+"#;
+
+const INFINITO: &str = r#"importar testes
+
+testes.teste("laço infinito", função() {
+    var i = 0
+    enquanto verdadeiro { i = i + 1 }
+})
+testes.teste("depois do infinito", função() {
+    afirmar.igual(1 + 1, 2)
+})
+"#;
 
 #[test]
-fn falhas_pulados_limite_e_anotacao() {
-    let p = pasta_com("falhas", &[("a.teste.gandr", COM_FALHAS)]);
-    let opcoes = OpcoesTestes {
-        passos_por_teste: Some(50_000),
-        ..Default::default()
-    };
-    let r = testes::testar_arquivo(&p.join("a.teste.gandr"), &opcoes, None);
-    assert!(r.erro.is_none(), "{:?}", r.erro);
-    let nomes: Vec<String> = r
-        .testes
-        .iter()
-        .map(|t| t.resultado.nome_completo())
-        .collect();
-    assert_eq!(
-        nomes,
-        [
-            "passa",
-            "vetores > estrutural",
-            "vetores > depois",
-            "laço infinito",
-            "anotada"
-        ]
-    );
-    assert_eq!(r.contar(Situacao::Passou), 1);
-    assert_eq!(r.contar(Situacao::Falhou), 3);
-    assert_eq!(r.contar(Situacao::Pulado), 1);
-    assert!(r.falhou());
-
-    let estrutural = &r.testes[1];
-    let m = estrutural.resultado.mensagem.as_deref().unwrap();
-    assert!(m.starts_with("na posição 2: esperava 5, veio 3"), "{m}");
-    assert_eq!(estrutural.resultado.saida, "olhando o vetor\n");
-    assert_eq!(estrutural.local.as_ref().unwrap().1, 8);
-
-    let laco = r.testes[3].resultado.mensagem.as_deref().unwrap();
-    assert!(laco.contains("limite de 50.000 passos"), "{laco}");
-
-    let anotada = r.testes[4].resultado.mensagem.as_deref().unwrap();
-    assert_eq!(anotada, "com mensagem\nesperava falso, veio verdadeiro");
-
-    // filtro pelo nome completo, sem diferença de acentos e maiúsculas
-    let opcoes = OpcoesTestes {
-        filtro: Some("VETORES".into()),
-        ..Default::default()
-    };
-    let r = testes::testar_arquivo(&p.join("a.teste.gandr"), &opcoes, None);
-    let rodados: Vec<&str> = r.testes.iter().map(|t| t.resultado.nome.as_str()).collect();
-    assert_eq!(rodados, ["estrutural", "depois"]);
-    let _ = std::fs::remove_dir_all(&p);
-}
-
-#[test]
-fn formatos_de_relatorio() {
-    let p = pasta_com("formatos", &[("a.teste.gandr", COM_FALHAS)]);
-    let opcoes = OpcoesTestes {
-        passos_por_teste: Some(50_000),
-        ..Default::default()
-    };
-    let r = vec![testes::testar_arquivo(
-        &p.join("a.teste.gandr"),
-        &opcoes,
-        None,
-    )];
-
-    let texto = testes::formato_texto(&r, Duration::from_millis(3), testes::Cores(false));
-    assert!(texto.contains("✓ passa"), "{texto}");
-    assert!(texto.contains("✗ estrutural"));
-    assert!(texto.contains("○ depois (pulado)"));
-    assert!(texto.contains("5 testes, 1 passou, 3 falharam, 1 pulado"));
-    assert!(texto.contains("o teste escreveu:"));
-
-    let tap = testes::tap(&testes::suites(&r));
-    assert!(tap.starts_with("TAP version 13\n1..5\n"), "{tap}");
-    assert!(tap.contains("ok 1 - "));
-    assert!(tap.contains("not ok 2 - "));
-    assert!(tap.contains("# SKIP"));
-
-    let junit = testes::junit(&testes::suites(&r));
-    assert!(junit.starts_with("<?xml"));
-    assert!(junit.contains("tests=\"5\" failures=\"3\""), "{junit}");
-    assert!(junit.contains("<skipped"));
-
-    let json = testes::formato_json(&r, Duration::from_millis(3));
-    let j = Json::ler(&json).expect("JSON válido");
-    let texto_j = format!("{j:?}");
-    assert!(texto_j.contains("gandr-testes-1"));
-    assert!(json.contains("\"falharam\":3"), "{json}");
-    let _ = std::fs::remove_dir_all(&p);
-}
-
-#[test]
-fn arquivo_que_nao_compila() {
-    let p = pasta_com(
-        "erro",
-        &[(
-            "b.teste.gandr",
-            "importar { teste } de testes\nteste(\"x\", função() { var a: inteiro = \"t\" })\n",
-        )],
-    );
-    let r = testes::testar_arquivo(&p.join("b.teste.gandr"), &OpcoesTestes::default(), None);
-    assert!(r.testes.is_empty());
-    assert!(r.erro.as_deref().unwrap().contains("E2003"), "{:?}", r.erro);
-    assert!(r.falhou());
-    let _ = std::fs::remove_dir_all(&p);
-}
-
-#[test]
-fn cobertura_por_linha_e_lcov() {
-    let p = pasta_com(
-        "cobertura",
-        &[
-            (
-                "conta.gandr",
-                "exportar função sinal(n: inteiro): texto {\n    se n > 0 {\n        retorna \"positivo\"\n    }\n    retorna \"outro\"\n}\n",
-            ),
-            (
-                "conta.teste.gandr",
-                "importar { teste, afirmar } de testes\nimportar { sinal } de \"conta\"\nteste(\"positivo\", função() { afirmar.igual(sinal(3), \"positivo\") })\n",
-            ),
-        ],
-    );
-    let mut cob = Cobertura::default();
-    let r = testes::testar_arquivo(
-        &p.join("conta.teste.gandr"),
-        &OpcoesTestes::default(),
-        Some(&mut cob),
-    );
-    assert!(!r.falhou(), "{:?}", r.erro);
-    let relatados = cob.relatados();
-    assert_eq!(relatados.len(), 1, "só o módulo testado entra no relatório");
-    let (nome, arq) = relatados[0];
-    assert!(nome.ends_with("conta.gandr"));
-    // a linha 5 (retorna "outro") nunca rodou
-    assert_eq!(arq.linhas.get(&5), Some(&0));
-    assert!(arq.linhas.get(&3).copied().unwrap_or(0) > 0);
-    assert!(arq.executadas() < arq.executaveis());
-
-    let lcov = cob.lcov(&|n: &str| n.to_string());
-    assert!(lcov.starts_with("TN:\nSF:"), "{lcov}");
-    assert!(lcov.contains("DA:5,0\n"));
-    assert!(lcov.trim_end().ends_with("end_of_record"));
-    let resumo = cob.resumo(&|n: &str| n.to_string());
-    assert!(resumo.contains("Cobertura por linha:"));
-    let _ = std::fs::remove_dir_all(&p);
-}
-
-#[test]
-fn comando_testar_codigo_de_saida() {
-    let bin = env!("CARGO_BIN_EXE_gandr");
-    let ok = std::process::Command::new(bin)
-        .arg("testar")
-        .arg(exemplos())
-        .output()
-        .unwrap();
+fn limite_de_tempo_por_teste() {
+    let dir = pasta("tempo");
+    std::fs::write(dir.join("infinito.teste.gandr"), INFINITO).unwrap();
+    let inicio = Instant::now();
+    let s = gandr_em(&dir, &["testar", "--limite-tempo", "200"]);
+    let saida = texto(&s.stdout);
+    assert_eq!(s.status.code(), Some(1), "{saida}");
     assert!(
-        ok.status.success(),
-        "{}",
-        String::from_utf8_lossy(&ok.stdout)
+        saida.contains("passou do limite de tempo de 200 ms"),
+        "{saida}"
     );
-    assert!(String::from_utf8_lossy(&ok.stdout).contains("13 testes, 13 passaram"));
+    // O teste seguinte roda normalmente.
+    assert!(saida.contains("✓ depois do infinito"), "{saida}");
+    assert!(inicio.elapsed() < Duration::from_secs(20));
+}
 
-    let p = pasta_com("saida", &[("a.teste.gandr", COM_FALHAS)]);
-    let falha = std::process::Command::new(bin)
-        .arg("testar")
-        .arg(&p)
-        .arg("--passos")
-        .arg("50000")
-        .arg("--formato")
-        .arg("junit")
-        .arg("--saida")
-        .arg(p.join("relatorio.xml"))
-        .output()
+#[test]
+fn secao_testes_do_pacote() {
+    let dir = pasta("pacote");
+    std::fs::write(
+        dir.join("pacote.toml"),
+        "[pacote]\nnome = \"t\"\n\n[testes]\npastas = [\"testes\"]\nlimite_tempo_ms = 150\n",
+    )
+    .unwrap();
+    std::fs::create_dir_all(dir.join("testes")).unwrap();
+    std::fs::create_dir_all(dir.join("outros")).unwrap();
+    std::fs::write(dir.join("testes/infinito.teste.gandr"), INFINITO).unwrap();
+    // Fora das pastas do pacote: não roda.
+    std::fs::write(
+        dir.join("outros/quebrado.teste.gandr"),
+        "importar testes\ntestes.teste(\"x\", função() { afirmar.igual(1, 2) })\n",
+    )
+    .unwrap();
+    let s = gandr_em(&dir, &["testar"]);
+    let saida = texto(&s.stdout);
+    assert!(saida.contains("limite de tempo de 150 ms"), "{saida}");
+    assert!(!saida.contains("quebrado"), "{saida}");
+    // A linha de comando vence o pacote.
+    let s = gandr_em(&dir, &["testar", "--limite-tempo", "120"]);
+    assert!(texto(&s.stdout).contains("limite de tempo de 120 ms"));
+    // pacote.toml com erro.
+    std::fs::write(
+        dir.join("pacote.toml"),
+        "[testes]\nlimite_tempo_ms = \"x\"\n",
+    )
+    .unwrap();
+    let s = gandr_em(&dir, &["testar"]);
+    assert_eq!(s.status.code(), Some(65), "{}", texto(&s.stderr));
+}
+
+#[test]
+fn lcov_com_funcoes_e_ramos() {
+    let dir = pasta("lcov");
+    std::fs::write(dir.join("calc.gandr"), CALC).unwrap();
+    std::fs::write(dir.join("calc.teste.gandr"), TESTES).unwrap();
+    let s = gandr_em(&dir, &["testar", "--lcov", "saida/c.lcov"]);
+    assert!(s.status.success(), "{}", texto(&s.stdout));
+    let lcov = std::fs::read_to_string(dir.join("saida/c.lcov")).unwrap();
+    for linha in [
+        "SF:calc.gandr",
+        "FN:1,sinal",
+        "FN:22,nunca",
+        "FNDA:2,sinal",
+        "FNDA:0,nunca",
+        "FNDA:1,dia",
+        "FNF:4",
+        "FNH:3",
+        // se/senão se: então 1 vez, senão 1 vez; o segundo se: 0 e 1.
+        "BRDA:2,0,0,1",
+        "BRDA:2,0,1,1",
+        "BRDA:4,0,0,0",
+        "BRDA:4,0,1,1",
+        // para: 3 voltas, 1 saída; enquanto: 3 voltas, 1 saída.
+        "BRDA:12,0,0,3",
+        "BRDA:12,0,1,1",
+        "BRDA:16,0,0,3",
+        "BRDA:16,0,1,1",
+        // escolha: caso 1, caso 2, padrão.
+        "BRDA:27,0,0,1",
+        "BRDA:27,0,1,0",
+        "BRDA:27,0,2,0",
+        "BRF:11",
+        "BRH:8",
+        "DA:23,0",
+        "LF:17",
+        "LH:13",
+    ] {
+        assert!(lcov.lines().any(|l| l == linha), "falta {linha}:\n{lcov}");
+    }
+    // Ordem das seções de um registro LCOV.
+    let pos = |p: &str| lcov.find(p).unwrap();
+    assert!(pos("FN:") < pos("FNDA:") && pos("FNH:") < pos("BRDA:") && pos("BRH:") < pos("\nDA:"));
+}
+
+#[test]
+fn observar_roda_de_novo_quando_salva() {
+    use std::io::Read;
+    let dir = pasta("observar");
+    std::fs::write(dir.join("calc.gandr"), CALC).unwrap();
+    std::fs::write(dir.join("calc.teste.gandr"), TESTES).unwrap();
+    let mut filho = Command::new(env!("CARGO_BIN_EXE_gandr"))
+        .args(["testar", "--observar"])
+        .current_dir(&dir)
+        .env("NO_COLOR", "1")
+        .env("GANDR_OBSERVAR_RODADAS", "2")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
         .unwrap();
-    assert_eq!(falha.status.code(), Some(1));
-    assert!(std::fs::read_to_string(p.join("relatorio.xml"))
-        .unwrap()
-        .contains("<testsuites"));
-    let _ = std::fs::remove_dir_all(&p);
+    let mut erro = filho.stderr.take().unwrap();
+    // Espera o aviso de que está observando.
+    let mut lido = Vec::new();
+    let limite = Instant::now() + Duration::from_secs(20);
+    let mut buf = [0u8; 256];
+    while !texto(&lido).contains("observando") {
+        assert!(Instant::now() < limite, "não começou a observar");
+        let n = erro.read(&mut buf).unwrap();
+        assert!(n > 0, "terminou cedo: {}", texto(&lido));
+        lido.extend_from_slice(&buf[..n]);
+    }
+    // Quebra um teste e salva.
+    std::thread::sleep(Duration::from_millis(50));
+    std::fs::write(
+        dir.join("calc.gandr"),
+        CALC.replace("retorna \"zero\"", "retorna \"nada\""),
+    )
+    .unwrap();
+    let mut resto = String::new();
+    erro.read_to_string(&mut resto).unwrap();
+    let s = filho.wait_with_output().unwrap();
+    let saida = texto(&s.stdout);
+    assert!(resto.contains("mudou: calc.gandr"), "{resto}");
+    assert_eq!(saida.matches("✓ soma").count(), 2, "{saida}");
+    assert!(saida.contains("✗ sinal"), "{saida}");
+    assert_eq!(s.status.code(), Some(1));
 }

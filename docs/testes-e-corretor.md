@@ -88,12 +88,32 @@ gandr testar --formato tap                 # também: json
 gandr testar --cobertura                   # resumo por arquivo e cobertura.lcov
 gandr testar --lcov cobertura/lcov.info    # caminho do LCOV (liga a cobertura)
 gandr testar --passos 1000000              # limite de passos de cada teste
+gandr testar --limite-tempo 2000           # tempo máximo de cada teste, em ms
+gandr testar --observar                    # roda de novo a cada .gandr salvo
 ```
+
+Sem arquivos na linha de comando, a seção `[testes]` do `pacote.toml` mais
+próximo diz onde procurar, e dá os limites padrão (a linha de comando vence):
+
+```toml
+[testes]
+pastas = ["testes"]
+limite_tempo_ms = 2000
+passos = 1000000
+```
+
+O teste que passa do tempo falha com "o teste passou do limite de tempo de
+2000 ms" e os seguintes continuam. O modo observar confere a data dos
+arquivos `.gandr` e do `pacote.toml` das pastas a cada 300 ms.
 
 O código de saída é 1 quando algum teste falha, algum arquivo não compila ou
 nenhum arquivo de teste é encontrado. A cobertura conta as linhas executadas
 pelos testes nos arquivos importados (os próprios `*.teste.gandr` ficam de
-fora do relatório quando há outros arquivos). `afirmar.saída` roda o programa
+fora do relatório quando há outros arquivos). O LCOV traz as linhas (`DA`),
+as funções com o número de chamadas (`FN`/`FNDA`) e os ramos (`BRDA`) de
+`se`/`senão`, `enquanto`, `para` e `escolha`, deduzidos das contagens das
+linhas (o ramo de um bloco vazio sai como `-` quando não dá para deduzir).
+`fazer`/`repita` ainda não entram nos ramos. `afirmar.saída` roda o programa
 numa máquina virtual separada, e as linhas dele não entram na cobertura.
 
 ## Exercícios
