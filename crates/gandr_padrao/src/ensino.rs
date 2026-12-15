@@ -3,10 +3,10 @@
 
 use gandr_semantica::ajuda;
 use gandr_semantica::Receptor;
+use gandr_vm::relogio::Instante as Instant;
 use gandr_vm::{
     indice_fora, Contadores, Controle, ErroExec, FnNativa, Numeracao, Resultado, Valor, Vm,
 };
-use std::time::Instant;
 
 /// Passos que a própria função anônima de `medir { }` gasta além do bloco
 /// (o retorno implícito no fim).

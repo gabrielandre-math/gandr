@@ -539,12 +539,20 @@ Contadores de comparações, atribuições, acessos a vetor, chamadas e alocaç�
 - `gandr diagrama fluxo função` gera fluxograma (Mermaid e SVG) cobrindo todos os construtos (o da Delégua deixa 11 construtos como "não implementado").
 - `gandr diagrama chamadas` gera a árvore de recursão de uma execução (ótimo para Fibonacci e merge sort).
 
+Estado da implementação (fase 3): os diagramas saem em `--formato mermaid|plantuml|svg` (o fluxograma em Mermaid ou SVG; a árvore de chamadas também em `texto`) e `--saida arquivo`; `chamadas` aceita `--entrada` para programas que usam `leia`. O editor web desenha o diagrama de classes e o fluxograma em SVG.
+
 ### 12.5 Para o professor
 - **Formato de exercício** (`exercicio.toml`): enunciado em Markdown, nível, arquivos iniciais, testes públicos e ocultos (entrada e saída esperada, ou testes em Gandr), limites de tempo e memória, funções proibidas, pesos e rubrica.
 - `gandr corrigir exercicio.toml respostas/` roda cada resposta em sandbox (sem arquivos, rede ou FFI, com limite de passos e memória), gera nota, relatório por aluno e planilha CSV, e saída JUnit e TAP para integração contínua.
 - Integração LTI 1.3 (Moodle, Canvas) e exportação para Google Classroom em fase posterior.
 - Detecção de similaridade entre respostas por comparação de árvores (para apoiar a verificação de plágio, sempre com revisão humana).
 - Modo prova: nível travado, bibliotecas restritas e registro de execuções.
+
+Estado da implementação (fase 3), com o guia completo em [`docs/testes-e-corretor.md`](testes-e-corretor.md):
+- `exercicio.toml` aceita `titulo`, `nivel`, `enunciado` (ou `enunciado_arquivo`), `arquivo_inicial` (ou `arquivo_inicial_arquivo`), `funcoes_proibidas`, `limite_passos`, `testes_gandr`, `peso_testes_gandr`, `desconto_funcao_proibida` e uma tabela `[[teste]]` por caso, com `nome`, `entrada`, `saida`, `peso` e `oculto`. `gandr exercicio novo` cria um modelo, `gandr exercicio verificar` confere o arquivo e `gandr exercicio empacotar` gera o `exercicio.json` (formato `gandr-exercicio-1`, só com os testes públicos) que o editor web abre por `?exercicio=endereço` ou pelo botão Abrir exercício.
+- O editor web baixa a resposta como `nome-do-aluno.gandr`, começando com `// exercício: <título>` e `// aluno: <nome>`; o corretor lê o nome do aluno dessa linha ou, sem ela, do nome do arquivo. Respostas em `.alg` e `.por` também são corrigidas.
+- A caixa de areia impõe o nível do exercício, recusa `importar` de `arquivos` e `sistema` (E2131), detecta funções proibidas pela árvore sintática, em chamadas e métodos (E2130, nota zero ou o desconto configurado), e para laços infinitos pelo limite de passos (10 milhões se omitido). Limite de tempo e de memória, similaridade, modo prova e LTI ficam para depois.
+- A saída é comparada primeiro exatamente; se diferir, são tolerados espaços e tabulações no fim das linhas e a falta da quebra de linha final.
 
 ### 12.6 Ajuda embutida
 `ajuda` (como na Delégua) para palavra-chave, tipo, função, método, módulo e classe do usuário, gerada da mesma documentação que o editor usa. `ajuda(erro)` explica a última mensagem de erro.
@@ -585,6 +593,11 @@ função testeRaiz() {
 ```
 Cobre tudo da Delégua (`teste`, `grupo`, `pular`, `apenas`, quatro ganchos, `igual`, `diferente`, `verdadeiro`, `falso`, `nulo`, `erro`, arquivos `*.teste.gandr`, cobertura LCOV) e acrescenta igualdade estrutural com diferença destacada, `aproximado`, `contém`, `tipo`, `maiorQue`, `menorQue`, `lança(TipoDeErro)`, mensagem personalizada, testes parametrizados, limite de tempo por teste, testes de entrada e saída (`afirmar.saída(programa, entrada, esperado)`), modo observação, relatórios JUnit, TAP e JSON.
 
+Estado da implementação (fase 3):
+- `teste`, `grupo`, os quatro ganchos e `resumo` são importados de `testes`; `afirmar` está sempre disponível. `teste.pular`, `teste.apenas` e `teste.parametrizado` também existem com os nomes `pularTeste`, `apenasTeste` e `testeParametrizado`, para importar pelo nome.
+- `gandr testar [arquivos ou pastas]` acha os `*.teste.gandr`, roda cada teste com seu próprio limite de passos (`--passos`), aceita `--filtro`, `--formato texto|tap|junit|json`, `--saida`, `--cobertura` e `--lcov caminho`. Funções com `@teste` e `afirmar.saída` só rodam em `gandr testar`.
+- Ainda não existem o limite de tempo por teste nem o modo observação.
+
 ## 14. Dialetos e compatibilidade
 O Gandr tem uma árvore sintática central; dialetos são front-ends que produzem essa árvore e herdam verificador, VM, depurador, visualizador, LSP e corretor.
 
@@ -599,6 +612,8 @@ O Gandr tem uma árvore sintática central; dialetos são front-ends que produze
 | BIRL, Égua clássico, Prisma, Tenda | | opcionais (curiosidade) |
 
 O modo de compatibilidade Delégua é estratégico: permite que turmas que já usam Delégua migrem trazendo o código.
+
+Estado da implementação (fase 3): VisuAlg, Portugol Studio e Delégua são traduzidos para a árvore do Gandr pela crate `gandr_dialetos`. `gandr programa.alg` roda direto, os erros apontam para a linha do arquivo original, e `gandr traduzir programa.alg [--saida programa.gandr]` grava a tradução. O servidor de linguagem, o depurador e o corretor aceitam os três. Os programas de teste dos dialetos VisuAlg e Portugol Studio vêm da Delégua e ficam em `terceiros/delegua/`, com a licença MIT original.
 
 ## 15. Gramática formal (núcleo, EBNF)
 

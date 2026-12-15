@@ -58,7 +58,7 @@ Para isso, três ideias guiam o projeto:
 
 O que já funciona na versão atual:
 
-- **Mensagens de erro com código, trecho, explicação e sugestão.** Cada erro tem um código fixo (`E2001`, `E3007`...) e `gandr explicar E2001` mostra a explicação longa, com exemplo do erro e da correção. São 84 códigos catalogados.
+- **Mensagens de erro com código, trecho, explicação e sugestão.** Cada erro tem um código fixo (`E2001`, `E3007`...) e `gandr explicar E2001` mostra a explicação longa, com exemplo do erro e da correção. São 118 códigos catalogados, entre erros, avisos e dicas.
 - **Níveis por disciplina.** Um arquivo com `#nível algoritmos1` recusa recursão, dicionários e funções anônimas, e diz em que disciplina cada um deles entra.
 - **Tipos com inferência local.** O aluno pode omitir os tipos no começo (`var x = 3`), e o compilador ainda encontra `"Idade: " + idade` antes de rodar.
 - **Todos os erros de uma vez.** O parser se recupera de erros de sintaxe, e o verificador mostra todos os problemas do programa numa só execução.
@@ -89,7 +89,18 @@ Orientação a objetos completa, no nível `poo`:
 
 A pasta [`exemplos/poo`](exemplos/poo) tem projetos completos (biblioteca, banco, zoológico e uma escola dividida em módulos), oito padrões de projeto (estratégia, observador, fábrica, decorador, singleton, adaptador, comando e método template) e um exemplo para cada princípio SOLID.
 
-O visualizador de memória, os diagramas gerados a partir do código, o editor no navegador e o corretor de exercícios chegam nas próximas fases. O [roteiro](#roteiro) diz em que ordem.
+Ensino e editores (fase 3):
+
+- **Memória visível e volta no tempo.** `gandr executar --passo-a-passo` mostra, a cada linha, a pilha com as variáveis, as globais e os objetos do montão com setas, e deixa voltar e avançar. `gandr rastrear` escreve a explicação de cada passo em texto ("linha 5: a variável `i` passou de 2 para 3"), ou o rastro inteiro em JSON para editores. Dentro do programa, `memória()` escreve o estado atual e `pausar()` é um ponto de parada.
+- **Medição de complexidade.** `medir { ... }` devolve comparações, trocas, atribuições, acessos, chamadas, alocações, passos e tempo do bloco; `contar operações(n) para n em [100, 1000, 10000] { ... }` escreve a tabela, um gráfico em texto e a ordem de crescimento estimada; `complexidade(f)` devolve só a estimativa.
+- **Diagramas a partir do código.** `gandr diagrama classes`, `fluxo` e `chamadas` geram diagrama de classes, fluxograma e árvore de recursão em Mermaid, SVG e, conforme o diagrama, PlantUML ou texto.
+- **Testes embutidos.** O módulo `testes` traz `teste`, `grupo`, ganchos, testes parametrizados e afirmações com a diferença destacada ("na posição 2: esperava 5, veio 3"). `gandr testar` roda os arquivos `*.teste.gandr`, mede a cobertura por linha (LCOV) e gera TAP, JUnit e JSON.
+- **Corretor automático.** O professor descreve o exercício num `exercicio.toml` (enunciado, nível, código inicial, testes públicos e ocultos, pesos, funções proibidas) e `gandr corrigir exercicio.toml respostas/` corrige a turma inteira numa caixa de areia: nota de 0 a 10, `notas.csv`, um relatório por aluno e saída JUnit ou TAP. As 40 respostas de demonstração em [`exemplos/exercicios/soma`](exemplos/exercicios/soma) são corrigidas em poucos milissegundos.
+- **Editor no navegador.** O Gandr inteiro compila para WebAssembly e roda num site estático, sem servidor: editor com realce e erros enquanto se digita, execução num Web Worker (o botão Parar resolve o laço infinito), painel de memória com linha do tempo, diagramas, exercícios com testes públicos e entrega da resposta num arquivo pronto para o corretor. Veja [`web/LEIA-ME.md`](web/LEIA-ME.md).
+- **Servidor de linguagem e depurador.** `gandr lsp` e `gandr dap` atendem VS Code, Neovim, Helix, Zed e outros editores: diagnósticos, informações ao passar o mouse, ir para a definição, renomear, autocompletar, formatação, pontos de parada com condição, pilha e variáveis. A extensão do VS Code fica em [`editores/vscode`](editores/vscode), com a gramática tree-sitter em [`editores/tree-sitter-gandr`](editores/tree-sitter-gandr).
+- **Formatador.** `gandr formatar` deixa o código no estilo único da linguagem (`--verificar` para o CI).
+- **Ajuda e dicas.** `ajuda("vetor.ordenar")` ou `gandr ajuda texto.dividir` explicam palavras-chave, tipos, funções, métodos, módulos e as classes do próprio programa. Dicas pedagógicas (`D0002` a `D0011`) apontam troca sem variável auxiliar, laço que não muda a condição, recursão sem caso base e outros vícios comuns, sem impedir a execução; `#dicas desligar D0003` desliga uma delas.
+- **Dialetos.** Programas de VisuAlg (`.alg`), Portugol Studio (`.por`) e Delégua (`.delegua`) rodam direto com `gandr programa.alg` e herdam as mensagens, o depurador, o visualizador e o corretor; `gandr traduzir` converte o arquivo para Gandr.
 
 ## Exemplos
 
@@ -281,6 +292,17 @@ gandr exemplos/notas.gandr
 | `gandr bytecode programa.gandr` | mostra o bytecode que a máquina virtual executa, em português |
 | `gandr explicar E2001` | explica um código de erro, com exemplo e correção |
 | `gandr explicar --todos` | lista todos os códigos |
+| `gandr executar programa.gandr --passo-a-passo` | executa linha por linha, mostrando a memória, com volta no tempo |
+| `gandr rastrear programa.gandr [--json]` | explica cada passo da execução em texto, ou entrega o rastro em JSON |
+| `gandr diagrama classes\|fluxo\|chamadas programa.gandr` | gera diagramas (`--formato mermaid\|plantuml\|svg`) |
+| `gandr formatar arquivos ou pastas` | formata o código (`--verificar` só confere) |
+| `gandr traduzir programa.alg` | traduz VisuAlg, Portugol Studio ou Delégua para Gandr |
+| `gandr testar [arquivos ou pastas]` | roda os testes `*.teste.gandr` (`--cobertura`, `--formato tap\|junit\|json`) |
+| `gandr exercicio novo pasta` | cria um exercício de exemplo para o professor |
+| `gandr exercicio empacotar exercicio.toml` | gera o `exercicio.json` que o editor web abre |
+| `gandr corrigir exercicio.toml respostas/` | corrige as respostas da turma: notas, CSV e relatórios |
+| `gandr ajuda texto.dividir` | explica uma palavra-chave, tipo, função, método ou módulo |
+| `gandr lsp` e `gandr dap` | servidor de linguagem e depurador para editores |
 | `gandr repl` ou só `gandr` | modo interativo |
 
 O modo interativo aceita blocos de várias linhas e mostra o valor das expressões:
@@ -302,7 +324,7 @@ Os códigos de saída seguem a convenção usual: `0` para sucesso, `1` para err
 | 0. Fundação | repositório, workspace, CI, gramática inicial, suíte de conformidade, catálogo de diagnósticos | concluída |
 | 1. Algoritmos 1 e 2 | linguagem básica, tipos, funções, coleções, máquina virtual, CLI | concluída |
 | 2. POO e módulos | orientação a objetos completa (classes, herança, interfaces, mesclas, extensões, genéricos, operadores, iteradores, decoradores, reflexão), registros, enumerações, casamento de padrões, exceções, módulos e biblioteca padrão, nível `poo`, binários para Linux, macOS e Windows | concluída |
-| 3. Ensino e editores | visualizador de memória com volta no tempo, medição de complexidade, diagramas, testes embutidos, corretor automático, LSP, VS Code, editor web em WebAssembly, dialetos VisuAlg e Portugol | planejada, marca a versão 1.0 |
+| 3. Ensino e editores | visualizador de memória com volta no tempo, medição de complexidade, diagramas, testes embutidos, corretor automático, LSP, depurador, VS Code, editor web em WebAssembly, formatador, ajuda, dicas pedagógicas, dialetos VisuAlg, Portugol Studio e Delégua | implementada, em revisão; marca a versão 1.0 |
 | 4. Estruturas de Dados | módulos `estruturas` e `algoritmos` com desenhos, pacotes, tradução para Python e JavaScript | planejada |
 | 5. Alcance | compilação nativa, integração com Moodle e Canvas, mais editores, livro-texto e banco de exercícios | contínua |
 
@@ -310,19 +332,27 @@ A fase 1 atingiu o critério de pronto do plano: os programas de conformidade pa
 
 A fase 2 trouxe a orientação a objetos inteira, que antes estava dividida com a fase 4: genéricos, mesclas, extensões, sobrecarga de operadores e reflexão já fazem parte do nível `poo`. São 348 programas de conformidade, cada um com a saída ou as mensagens de erro exatas. Os binários prontos são gerados pelo fluxo de lançamento quando uma versão recebe uma etiqueta `v*`.
 
+A fase 3 traz as ferramentas de ensino e os editores, com 391 programas de conformidade. O critério de pronto do plano é um professor criar um exercício, distribuí-lo pelo editor web e corrigir 40 respostas com um comando: o exemplo em [`exemplos/exercicios/soma`](exemplos/exercicios/soma) faz exatamente isso, e o guia [`docs/testes-e-corretor.md`](docs/testes-e-corretor.md) mostra o caminho.
+
 Onde a implementação ainda difere da especificação:
 
 - `tamanho()` e o acesso por posição em textos contam pontos de código Unicode. A especificação pede grafemas, para que um emoji composto conte como um, o que entra junto com o módulo de texto completo.
 - Parâmetros sem tipo são aceitos como `qualquer` nos níveis de Algoritmos; a partir de `poo` o tipo passa a ser obrigatório, como a especificação manda.
 - Métodos de classe não podem ser `@memorizar`, porque o resultado pode depender do estado do objeto; o decorador vale para funções.
 - A sobrecarga de métodos pelo número ou tipo dos parâmetros não existe; parâmetros padrão e nomeados cobrem os mesmos casos.
+- O editor web trabalha com um arquivo só: importar outros arquivos `.gandr` e o módulo `arquivos` não funcionam no navegador.
+- Os desenhos próprios para estruturas da biblioteca (lista ligada, árvore, grafo) chegam com o módulo `estruturas`, na fase 4.
+- O corretor limita passos, não tempo nem memória; similaridade entre respostas, modo prova e integração com Moodle e Canvas ficam para a fase 5.
 
 ## Documentação
 
 - [Especificação da linguagem](docs/especificacao.md): sintaxe, tipos, biblioteca, níveis, mensagens e o que cada fase entrega.
 - [Gramática](gramatica/gandr.ebnf): o que o parser aceita hoje, em EBNF.
 - [Exemplos](exemplos): programas completos, executados pelos testes.
-- [Conformidade](conformidade): 107 programas com a saída e as mensagens esperadas, que funcionam como referência do comportamento da linguagem.
+- [Testes e corretor](docs/testes-e-corretor.md): módulo `testes`, `gandr testar`, cobertura, formato de exercício e `gandr corrigir`.
+- [Editor web](web/LEIA-ME.md): como montar o site, servir localmente e distribuir um exercício.
+- [Editores](editores/LEIA-ME.md): extensão do VS Code, servidor de linguagem, depurador e configuração para Neovim, Helix e Zed.
+- [Conformidade](conformidade): 391 programas com a saída e as mensagens esperadas, que funcionam como referência do comportamento da linguagem.
 - `gandr explicar --todos`: o catálogo de erros, direto no terminal.
 
 ### Como o projeto é organizado
@@ -336,8 +366,15 @@ gandr/
 │  ├─ gandr_bytecode/       instruções da máquina virtual e o desmontador
 │  ├─ gandr_compilador/     árvore verificada para bytecode
 │  ├─ gandr_vm/             máquina virtual de pilha
-│  ├─ gandr_padrao/         funções e métodos embutidos
-│  └─ gandr_cli/            o comando `gandr`
+│  ├─ gandr_padrao/         funções e métodos embutidos, módulos padrão e o módulo testes
+│  ├─ gandr_dialetos/       tradução de VisuAlg, Portugol Studio e Delégua
+│  ├─ gandr_formatador/     o formatador
+│  ├─ gandr_diagramas/      diagramas de classes e fluxogramas
+│  ├─ gandr_cli/            o comando `gandr`: rastreio, testes, corretor, LSP e DAP
+│  └─ gandr_web/            o núcleo em WebAssembly do editor web
+├─ web/                     o editor web (site estático)
+├─ editores/                extensão do VS Code e gramática tree-sitter
+├─ terceiros/delegua/       testes de dialetos vindos da Delégua, com a licença MIT original
 ├─ conformidade/            programas com a saída e as mensagens esperadas
 ├─ exemplos/                programas de exemplo, testados
 ├─ gramatica/gandr.ebnf     gramática do que o parser aceita hoje
@@ -345,7 +382,7 @@ gandr/
 └─ assets/                  logo e o script que a gera
 ```
 
-Um programa passa por texto, tokens, árvore sintática, árvore verificada (com tipos e escopos resolvidos), bytecode e execução na máquina virtual. Cada etapa produz diagnósticos no mesmo formato, e a execução só começa quando não há erros. Como o projeto não usa bibliotecas externas, a compilação é rápida e o caminho fica aberto para rodar no navegador via WebAssembly na fase 3.
+Um programa passa por texto, tokens, árvore sintática, árvore verificada (com tipos e escopos resolvidos), bytecode e execução na máquina virtual. Cada etapa produz diagnósticos no mesmo formato, e a execução só começa quando não há erros. Como o projeto não usa bibliotecas externas, a compilação é rápida e o mesmo código roda no navegador via WebAssembly.
 
 ## Como contribuir
 
@@ -375,7 +412,7 @@ Mensagens, comentários e documentação são escritos em português do Brasil.
 
 A [Delégua](https://github.com/DesignLiquido/delegua) mostrou que existe espaço para uma linguagem de programação em português levada a sério, e o Gandr se propõe a cobrir tudo o que ela oferece. A análise que orientou a especificação comparou os dois recurso por recurso.
 
-O Gandr é uma implementação nova, em Rust, com outra arquitetura: verificação de tipos antes da execução e máquina virtual de bytecode, em vez de interpretação da árvore. Nenhum código da Delégua foi copiado para este repositório. Se algum trecho for aproveitado no futuro, por exemplo os testes dela como casos de conformidade do dialeto de compatibilidade, ele virá com o aviso de direitos autorais da licença MIT da Design Líquido.
+O Gandr é uma implementação nova, em Rust, com outra arquitetura: verificação de tipos antes da execução e máquina virtual de bytecode, em vez de interpretação da árvore. O código do Gandr foi escrito do zero. A única coisa aproveitada da Delégua são os programas de teste dos dialetos VisuAlg e Portugol Studio, usados para conferir os tradutores: eles ficam em [`terceiros/delegua`](terceiros/delegua) com a licença MIT original e o aviso de direitos autorais da Design Líquido, registrados em [`NOTICE`](NOTICE).
 
 ## Licença
 
