@@ -1,0 +1,138 @@
+# Desempenho da máquina virtual
+
+Medido com `gandr medir-desempenho --rodadas 5` (compilação em modo
+`release`: `cargo build --release -p gandr_cli`). Cada programa de
+`benchmarks/` é compilado uma vez e executado 5 vezes, cada vez numa
+máquina nova com a saída em memória; vale o menor tempo. A coluna de passos
+é a contagem de instruções da máquina (a mesma de `--medir` e de
+`contar operações`): as otimizações não podem mudá-la, nem a saída.
+
+Máquina: Intel Xeon 2,30 GHz (4 núcleos virtuais), Linux 6.18.44,
+rustc 1.100.1. Os tempos variam alguns por cento de uma
+medição para outra, porque a máquina é compartilhada com outros processos.
+
+## Linha de base (15/12/2026, antes das otimizações)
+
+| programa | mínimo (ms) | mediana (ms) | passos da máquina | saída |
+|---|---:|---:|---:|---|
+| coletor | 707.0 | 718.5 | 22322052 | confere |
+| dicionarios | 704.4 | 711.0 | 46000059 | confere |
+| estruturas | 605.8 | 625.7 | 29226618 | confere |
+| fibonacci | 313.8 | 317.1 | 29617913 | confere |
+| funcoes | 356.3 | 363.2 | 15200145 | confere |
+| laco_enquanto | 1523.0 | 1544.3 | 193333355 | confere |
+| laco_numerico | 710.8 | 724.8 | 110000017 | confere |
+| ordenacao | 1148.0 | 1175.9 | 124211362 | confere |
+| poo_campos | 620.1 | 625.7 | 29090738 | confere |
+| poo_metodos | 467.3 | 473.4 | 22000151 | confere |
+| textos | 203.3 | 208.6 | 10524501 | confere |
+
+## Depois das otimizações (15/12/2026)
+
+Antes e depois medidos na mesma sessão, um programa por vez, alternando o
+binário da linha de base e o atual, com 7 rodadas cada (`--rodadas 7`).
+Passos e saídas são os mesmos nas duas colunas.
+
+| programa | antes, mínimo (ms) | depois, mínimo (ms) | depois, mediana (ms) | ganho |
+|---|---:|---:|---:|---:|
+| coletor | 705.6 | 592.3 | 599.2 | 1,19x |
+| dicionarios | 689.3 | 521.2 | 533.3 | 1,32x |
+| estruturas | 594.8 | 483.0 | 502.1 | 1,23x |
+| fibonacci | 309.3 | 173.1 | 177.4 | 1,79x |
+| funcoes | 331.1 | 273.8 | 278.0 | 1,21x |
+| laco_enquanto | 1513.0 | 408.4 | 417.4 | 3,70x |
+| laco_numerico | 700.8 | 295.0 | 297.4 | 2,38x |
+| ordenacao | 1116.3 | 561.3 | 572.9 | 1,99x |
+| poo_campos | 603.3 | 315.0 | 317.3 | 1,92x |
+| poo_metodos | 443.8 | 300.8 | 307.8 | 1,48x |
+| textos | 198.3 | 170.9 | 174.6 | 1,16x |
+
+O laço de 10^7 iterações (`laco_numerico`, critério da primeira fase: menos
+de 1 segundo) roda em 0,3 s.
+
+### O que foi feito, passo a passo
+
+Cada passo é um commit; o ganho de cada um foi medido logo depois dele
+(mínimo de 5 rodadas, em ms; 3 rodadas no primeiro).
+
+1. **Caminhos rápidos para valores simples.** Carregar, guardar e
+   descartar inteiros, reais, lógicos e nulo sem passar pelo `clone` e pelo
+   destrutor gerais; contas e comparações de inteiros e reais direto.
+   laco_enquanto 1523 -> 1383, laco_numerico 711 -> 653,
+   fibonacci 314 -> 293, poo_metodos 467 -> 434.
+2. **Superinstruções.** Cada função ganha, na primeira execução, um
+   "código rápido" paralelo ao bytecode (`gandr_bytecode::rapido`), com
+   padrões comuns do compilador numa instrução só: local/constante + conta
+   (+ guarda), comparação + salto, índice de vetor por locais, teste e
+   incremento do laço `para`. laco_enquanto 1383 -> 400,
+   laco_numerico 653 -> 300, fibonacci 293 -> 184, ordenacao 1131 -> 605,
+   dicionarios 699 -> 550.
+3. **Caches inline de membros.** Leitura e escrita de campo e chamada de
+   método por nome guardam, em cada ponto do código, a posição do campo ou
+   do método para as duas últimas classes vistas. poo_campos 593 -> 373,
+   poo_metodos 426 -> 338, coletor 705 -> 607, estruturas 585 -> 523.
+4. **Chamadas.** A chamada de uma função Gandr não clona o valor chamado e
+   prepara os locais sem `Vec::resize`. fibonacci 184 -> 170,
+   poo_metodos 338 -> 311.
+5. **Vetores por posição.** Ler e guardar `v[i]` com vetor e posição válida
+   sem a busca de operador de objeto. ordenacao 600 -> 575,
+   estruturas 523 -> 495.
+6. **Coletor de ciclos.** O índice por endereço usa uma dispersão barata
+   e os filhos de cada nó passam por um vetor reaproveitado.
+   coletor 590 -> 565.
+7. **Grafemas.** Escalares abaixo de U+00A9 não passam pelas tabelas de
+   categorias. textos 185 -> 170.
+
+### Como o comportamento fica igual
+
+- A superinstrução só toma o caminho rápido quando nenhuma instrução do
+  grupo cruzaria um evento: o limite de passos, a coleta de ciclos e a
+  conferência de memória e tempo (a cada 1024 instruções) ou um observador
+  (rastreio, depurador, `medir`). A máquina calcula até onde dá para
+  pular sem conferir nada (`proximo_evento`); fora disso, ou quando o caso
+  não é o simples (outro tipo, estouro, divisão por zero), executa só a
+  primeira instrução original do grupo, pelo caminho de sempre.
+- Os contadores de `--medir` e `contar operações` andam exatamente como
+  andariam instrução por instrução, e os passos continuam sendo os do
+  bytecode original.
+- `Vm::modo_referencia` desliga o código rápido. O teste
+  `crates/gandr_cli/tests/maquina_rapida.rs` roda programas que exercitam
+  cada superinstrução e cada cache (inclusive estouro, divisão por zero,
+  erros dentro do grupo, `tente`, posições fora do vetor, mais classes que
+  entradas no cache, herança, mesclas com campos em posições diferentes,
+  filha que troca o campo por acessores, variantes e classes criadas de
+  novo) e toda a suíte de conformidade nos dois modos, e compara saída,
+  erro (código, mensagem, trecho e pilha), contadores e passos, também com
+  o limite de passos em cada ponto (ou numa amostra, nos programas longos).
+- Os caches usam como chave o número de série da classe, que nunca se
+  repete; variantes, acessores `obter`/`definir`, métodos que não são
+  funções Gandr e pontos de tipo `qualquer` (que conferem a visibilidade)
+  seguem pelo caminho geral.
+
+### O que foi medido e ficou de fora
+
+- **Dobra de constantes no compilador.** `2 * 3` virar `6` antes da
+  execução muda a contagem de passos que `--medir`, `contar operações`, o
+  rastreio e o limite de passos mostram ao aluno. As superinstruções dão o
+  ganho sem mudar a contagem.
+- **Valor menor (16 bytes) ou NaN-boxing.** `Valor` tem 24 bytes porque
+  `Texto(Rc<str>)`, `Tupla(Rc<[Valor]>)` e `Nativo(Rc<dyn ...>)` são
+  ponteiros largos (16 bytes) e `Intervalo` guarda dois inteiros. Chegar a
+  16 bytes pede uma indireção a mais em todo texto e tupla (uma alocação a
+  mais por texto criado); NaN-boxing pede `unsafe` espalhado pela máquina e
+  pela biblioteca, que casa `Valor` diretamente em cerca de 1600 lugares.
+  Nos perfis (callgrind) dos programas acima, copiar valores (`memcpy`)
+  fica entre 1 e 2% das instruções, fora `textos` e `estruturas`, onde o
+  `memcpy` vem de concatenar textos e de `removerPrimeiro` (O(n), como a
+  documentação da `Fila` diz). O ganho esperado não paga o risco.
+- **Dispersão barata nos dicionários.** Trocar a SipHash do índice dos
+  dicionários por uma dispersão do tipo FxHash cortou 13% das instruções de
+  `dicionarios`, mas o tempo não mudou além do ruído (o custo ali é a
+  memória de 400 mil entradas); ficou a SipHash, que resiste a chaves
+  escolhidas de propósito.
+- **Código rápido num `Rc<[Ins]>` local**, para buscar a instrução sem
+  passar pelo `OnceCell`: sem ganho medível (fibonacci ficou igual ou pior).
+- **Quadros de chamada** já ficam num vetor reaproveitado (`Vec<Quadro>`),
+  sem alocação por chamada; o custo restante de `funcoes` é o de cada
+  função da biblioteca (`mapear`, `filtrar`, `reduzir`) chamar de volta o
+  programa, que entra num laço novo da máquina a cada elemento.
