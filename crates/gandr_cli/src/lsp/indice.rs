@@ -735,6 +735,7 @@ impl Coletor<'_> {
             | ExprK::Real(_)
             | ExprK::Texto(_)
             | ExprK::Caractere(_)
+            | ExprK::Regex { .. }
             | ExprK::Logico(_)
             | ExprK::Nulo
             | ExprK::Alvo

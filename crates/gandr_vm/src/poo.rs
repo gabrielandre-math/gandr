@@ -62,6 +62,14 @@ impl Vm {
                     (2, CAMPOS_REFLEXAO.iter().map(|c| Rc::from(*c)).collect())
                 } else if *nome == "Medição" {
                     (2, CAMPOS_MEDICAO.iter().map(|c| Rc::from(*c)).collect())
+                } else if *nome == "Regex" {
+                    (
+                        2,
+                        gandr_diagnosticos::regex::CAMPOS_REGEX
+                            .iter()
+                            .map(|c| Rc::from(*c))
+                            .collect(),
+                    )
                 } else {
                     (1, Vec::new())
                 };
@@ -846,6 +854,12 @@ impl Vm {
         ];
         let r = self.embutida("Medição");
         self.novo_objeto(&r, None, campos)
+    }
+
+    /// Registro `Regex` com o padrão e as opções (já conferidos).
+    pub fn nova_regex(&mut self, padrao: Rc<str>, opcoes: Rc<str>) -> Valor {
+        let r = self.embutida("Regex");
+        self.novo_objeto(&r, None, vec![Valor::Texto(padrao), Valor::Texto(opcoes)])
     }
 
     /// Registro `Reflexão` com o que se sabe de uma classe (ou da classe de um objeto).

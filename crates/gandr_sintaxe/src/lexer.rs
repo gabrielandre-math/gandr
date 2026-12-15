@@ -94,6 +94,7 @@ impl<'a> Lexer<'a> {
                     self.texto('"', true);
                 }
                 '`' => self.caractere(),
+                'r' if self.espiar(1) == Some('/') && self.regex() => {}
                 c if c.is_ascii_digit() => self.numero(),
                 c if c.is_alphabetic() || c == '_' => self.nome(),
                 _ => self.simbolo(),
@@ -143,6 +144,96 @@ impl<'a> Lexer<'a> {
                 _ => self.pos += 1,
             }
         }
+    }
+
+    /// `r/padrão/opções`. Só vale onde um valor pode começar (depois de um
+    /// valor, `r/2/3` é divisão) e quando a `/` que fecha está na mesma linha,
+    /// seguida só de opções conhecidas. Fora disso devolve falso e nada é lido.
+    fn regex(&mut self) -> bool {
+        let depois_de_valor = matches!(
+            self.tokens.last().map(|t| &t.tk),
+            Some(
+                Tk::Inteiro(_)
+                    | Tk::Real(_)
+                    | Tk::Texto(_)
+                    | Tk::TextoInterpolado(_)
+                    | Tk::Caractere(_)
+                    | Tk::Regex(..)
+                    | Tk::Nome(_)
+                    | Tk::Verdadeiro
+                    | Tk::Falso
+                    | Tk::Nulo
+                    | Tk::FechaParen
+                    | Tk::FechaColchete
+                    | Tk::FechaChave
+            )
+        );
+        // `r//` é `r` seguido de comentário; `r/*` também
+        if depois_de_valor || matches!(self.espiar(2), Some('/' | '*') | None) {
+            return false;
+        }
+        let inicio = self.byte();
+        // primeiro com `/` livre dentro de `[ ]`; se a linha acabar sem fechar
+        // (um `[` sem `]`), a primeira `/` fecha e o erro aponta o colchete
+        let Some((padrao, mut i)) = self.corpo_regex(true).or_else(|| self.corpo_regex(false))
+        else {
+            return false;
+        };
+        let mut opcoes = String::new();
+        while let Some(c) = self.espiar(i).filter(|c| c.is_alphanumeric() || *c == '_') {
+            opcoes.push(c);
+            i += 1;
+        }
+        if gandr_diagnosticos::regex::validar_opcoes(&opcoes).is_err() {
+            return false;
+        }
+        self.pos += i;
+        if let Err(msg) = gandr_diagnosticos::regex::validar_padrao(&padrao) {
+            let s = self.span(inicio);
+            self.erro(
+                Diagnostico::erro("E0008", "regex mal escrito")
+                    .em(s, msg)
+                    .sugerindo("para usar um destes símbolos como caractere comum, ponha `\\` antes: `\\(`, `\\[`, `\\*`"),
+            );
+        }
+        self.empurrar(Tk::Regex(padrao, opcoes), inicio);
+        true
+    }
+
+    /// Padrão de `r/.../` (com `\/` trocado por `/`) e a posição logo depois
+    /// da `/` que fecha, ou `None` se a linha acaba antes.
+    fn corpo_regex(&self, classes: bool) -> Option<(String, usize)> {
+        let mut i = 2;
+        let mut padrao = String::new();
+        let mut em_classe = false;
+        loop {
+            match self.espiar(i) {
+                None | Some('\n') => return None,
+                Some('\\') => match self.espiar(i + 1) {
+                    None | Some('\n') => return None,
+                    Some('/') => {
+                        padrao.push('/');
+                        i += 2;
+                    }
+                    Some(c) => {
+                        padrao.push('\\');
+                        padrao.push(c);
+                        i += 2;
+                    }
+                },
+                Some('/') if !em_classe => break,
+                Some(c) => {
+                    if c == '[' && classes {
+                        em_classe = true;
+                    } else if c == ']' {
+                        em_classe = false;
+                    }
+                    padrao.push(c);
+                    i += 1;
+                }
+            }
+        }
+        Some((padrao, i + 1))
     }
 
     fn nome(&mut self) {
@@ -757,6 +848,21 @@ mod testes {
     fn texto_nao_fechado_da_e0002() {
         let (_, d) = tokenizar("escreva(\"oi)\n", 0);
         assert_eq!(d[0].codigo, "E0002");
+    }
+
+    #[test]
+    fn literal_regex_e_divisao() {
+        let r = |p: &str, o: &str| Tk::Regex(p.into(), o.into());
+        assert_eq!(tks("x = r/a+b/i")[2], r("a+b", "i"));
+        assert_eq!(tks("r/\\d\\/x[/]/")[0], r("\\d/x[/]", ""));
+        // depois de um valor, ou com algo que não é opção, é divisão
+        assert_eq!(tks("10 r/2/3")[1], Tk::Nome("r".into()));
+        assert_eq!(tks("y = r/2/3")[2], Tk::Nome("r".into()));
+        assert_eq!(tks("y = r/2")[2], Tk::Nome("r".into()));
+        // `r//` é comentário
+        assert_eq!(tks("r// nada")[0], Tk::Nome("r".into()));
+        let (_, d) = tokenizar("r/(a/", 0);
+        assert_eq!(d[0].codigo, "E0008");
     }
 
     #[test]

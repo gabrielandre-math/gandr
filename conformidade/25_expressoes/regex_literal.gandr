@@ -1,0 +1,30 @@
+// Literal regex `r/padrão/opções` e a função `regex`, que dá o mesmo valor.
+var cep = r/\d{5}-\d{3}/
+escreva(cep)
+escreva(cep.padrão)
+escreva(cep.opções == "")
+
+var nome = r/^ana( maria)?$/i
+escreva(nome, nome.opções)
+
+// a `/` dentro do padrão é escrita `\/`; num colchete ela pode ficar sozinha
+var data = r/\d{2}\/\d{2}\/[0-9\/]+/
+escreva(data.padrão)
+
+// regex(fonte, opções): num texto comum a barra invertida é escape
+var palavra = regex("[a-z]+", "im")
+escreva(palavra)
+escreva(regex(c"\d+"))
+escreva(regex("\\s*").padrão)
+
+// o tipo é Regex, um registro embutido
+var r: Regex = r/a|b/
+escreva(tipo de r)
+função descreva(x: Regex): texto {
+    retorna "padrão ${x.padrão} com opções [${x.opções}]"
+}
+escreva(descreva(r/x+/s))
+
+// depois de um valor, `r/2/5` é divisão
+var q = 20
+escreva(q/2/5)

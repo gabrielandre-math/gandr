@@ -2464,6 +2464,10 @@ impl<'a> Parser<'a> {
             Tk::Real(n) => ExprK::Real(n),
             Tk::Texto(t) => ExprK::Texto(Rc::from(t.as_str())),
             Tk::Caractere(c) => ExprK::Caractere(c),
+            Tk::Regex(p, o) => ExprK::Regex {
+                padrao: Rc::from(p.as_str()),
+                opcoes: Rc::from(o.as_str()),
+            },
             Tk::Verdadeiro => ExprK::Logico(true),
             Tk::Falso => ExprK::Logico(false),
             Tk::Nulo => ExprK::Nulo,

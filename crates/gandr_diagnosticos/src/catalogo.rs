@@ -41,6 +41,9 @@ catalogo! {
     "E0007", "interpolação mal formada",
     "Dentro de um texto, ${expressão} insere o valor da expressão. A interpolação precisa fechar com } e não pode ser vazia.\n\nErrado:\n    escreva(\"Olá, ${nome\")\n\nCerto:\n    escreva(\"Olá, ${nome}\")";
 
+    "E0008", "regex mal escrito",
+    "O literal `r/padrão/opções` cria um regex, um padrão para buscar em textos. O padrão é conferido ao ler o programa: cada `(` precisa de `)`, cada `[` precisa de `]`, `*`, `+` e `?` precisam de algo antes para repetir e a `\\` não pode ficar sozinha no fim. Para usar um desses símbolos como caractere comum, ponha `\\` antes; a `/` dentro do padrão é escrita `\\/`. As opções, logo depois da `/` final, são i (ignora maiúsculas e minúsculas), m (`^` e `$` em cada linha) e s (o ponto pega a quebra de linha).\n\nErrado:\n    var preço = r/R$ (\\d+/\n\nCerto:\n    var preço = r/R\\$ (\\d+)/\n    var data = r/\\d{2}\\/\\d{2}\\/\\d{4}/";
+
     "E1001", "símbolo inesperado",
     "O parser esperava outra coisa neste ponto. A mensagem diz o que era esperado. Muitas vezes o problema está um pouco antes: um parêntese que não fechou, uma vírgula a mais, uma palavra digitada errado.";
 
@@ -316,6 +319,9 @@ catalogo! {
 
     "E3070", "vetor com tamanho diferente na desestruturação",
     "Sem resto, `var [a, b] = v` precisa de um vetor com exatamente um elemento para cada nome; com resto, `var [a, b, ...resto] = v` precisa de pelo menos um elemento para cada nome antes do resto (o resto pode ficar vazio). Como o tamanho de um vetor só é conhecido durante a execução, a conferência acontece nesse momento.\n\nErrado:\n    var [a, b] = [1, 2, 3]\n\nCerto:\n    var [a, b, ...resto] = [1, 2, 3]   // resto é [3]";
+
+    "E3071", "regex inválido",
+    "`regex(fonte, opções)` cria durante a execução o mesmo valor que o literal `r/fonte/opções`, então confere as mesmas regras: parênteses e colchetes fechados, quantificador (`*`, `+`, `?`) com algo antes, nenhuma `\\` sozinha no fim e só as opções i, m e s. Num texto Gandr a barra invertida também é escape, por isso `\\d` no padrão se escreve `\"\\\\d\"` (ou use um texto cru, `c\"\\d\"`).\n\nErrado:\n    var r = regex(\"(ab\")\n    var s = regex(\"a+\", \"g\")\n\nCerto:\n    var r = regex(\"(ab)\")\n    var s = regex(\"a+\", \"i\")";
 
     "E3099", "erro interno do Gandr",
     "Isto é um defeito do Gandr, não do seu programa. Por favor, relate em github.com/gabrielandre-math/gandr com o código que causou o erro.";
