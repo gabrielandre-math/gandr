@@ -2,6 +2,7 @@
 
 pub mod ast;
 pub mod cst;
+pub mod estrangeiras;
 pub mod lexer;
 pub mod nfc;
 pub mod parser;

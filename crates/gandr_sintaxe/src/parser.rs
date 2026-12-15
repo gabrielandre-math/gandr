@@ -12,7 +12,11 @@ use crate::token::{fase_da_reservada, ParteTexto, Tk, Token};
 use gandr_diagnosticos::{Diagnostico, Span};
 use std::rc::Rc;
 
+mod estrangeiras;
+mod formas;
 mod marcas;
+mod modulos;
+mod padroes;
 mod poo;
 
 type R<T> = Result<T, ()>;
@@ -80,6 +84,7 @@ fn analisar_tokens(
         rotulos_ativos: Vec::new(),
         laco_como_valor: false,
         aninhamento_estourou: false,
+        bloco_membros: (false, false),
     };
     let mut programa = p.programa();
     programa.dicas = std::mem::take(&mut p.dicas);
@@ -122,6 +127,8 @@ struct Parser<'a> {
     laco_como_valor: bool,
     /// O erro de aninhamento já foi dado (só sai uma vez por arquivo).
     aninhamento_estourou: bool,
+    /// Dentro de um bloco `estático { }` ou `abstrato { }` de uma classe.
+    bloco_membros: (bool, bool),
 }
 
 /// Quantos níveis a árvore do programa pode ter. Cada parêntese, bloco, tipo
@@ -317,6 +324,7 @@ impl<'a> Parser<'a> {
         self.pular_nls();
         let mut nivel = None;
         let mut instrucoes = Vec::new();
+        let mut substituidos = Vec::new();
         while self.tokens[self.pos].tk == Tk::Cerquilha {
             let m = self.abrir();
             if let Some(n) = self.diretiva() {
@@ -336,6 +344,11 @@ impl<'a> Parser<'a> {
                 self.pular_nls();
                 continue;
             }
+            if let Some(id) = self.substituir(&mut instrucoes) {
+                substituidos.extend(id);
+                self.pular_nls();
+                continue;
+            }
             let i = self.declaracao();
             instrucoes.push(i);
             self.pular_nls();
@@ -345,6 +358,7 @@ impl<'a> Parser<'a> {
             instrucoes,
             documentacao: Vec::new(),
             dicas: ConfigDicas::default(),
+            substituidos,
         }
     }
 
@@ -355,9 +369,14 @@ impl<'a> Parser<'a> {
             self.diretiva_dicas();
             return None;
         }
+        if self.eh_palavra("formas") {
+            self.avancar();
+            self.diretiva_formas();
+            return None;
+        }
         let ok = self.eh_palavra("nivel");
         if !ok {
-            self.erro_esperava("`nível` ou `dicas` depois de #");
+            self.erro_esperava("`nível`, `dicas` ou `formas` depois de #");
             self.sincronizar();
             return None;
         }
@@ -389,12 +408,16 @@ impl<'a> Parser<'a> {
 
     /// `#dicas desligar D0003, D0005`, `#dicas ligar D0009`, `#dicas desligar`.
     fn diretiva_dicas(&mut self) {
+        if self.eh_palavra("erro") || self.eh_palavra("aviso") {
+            self.dicas_gravidade();
+            return;
+        }
         let ligar = if self.eh_palavra("ligar") {
             true
         } else if self.eh_palavra("desligar") {
             false
         } else {
-            self.erro_esperava("`ligar` ou `desligar` depois de #dicas");
+            self.erro_esperava("`ligar`, `desligar`, `erro` ou `aviso` depois de #dicas");
             self.sincronizar();
             return;
         };
@@ -500,9 +523,11 @@ impl<'a> Parser<'a> {
         let marca = self.abrir();
         let salvo_nl = self.ignora_nl;
         let inicio = self.tokens[self.pos].span;
+        let (primeiro, ndiags) = (self.pos, self.diags.len());
         let i = match self.instrucao() {
             Ok(i) => i,
             Err(()) => {
+                self.palavra_de_outra_linguagem(primeiro, ndiags);
                 self.ignora_nl = salvo_nl;
                 self.seta_e_atribuicao = false;
                 self.sincronizar();
@@ -1059,6 +1084,9 @@ impl<'a> Parser<'a> {
 
     fn se(&mut self) -> R<Instr> {
         let inicio = self.avancar().span;
+        if self.eh(&Tk::Var) {
+            return self.se_var(inicio);
+        }
         let cond = self.condicao()?;
         let entao = self.bloco()?;
         let salvo = self.pos;
@@ -1247,6 +1275,9 @@ impl<'a> Parser<'a> {
             .map(|r| r.span)
             .unwrap_or_else(|| self.olhar_span());
         self.avancar();
+        if self.eh(&Tk::Var) {
+            return self.enquanto_var(inicio, rotulo);
+        }
         let cond = self.condicao()?;
         let corpo = self.corpo_laco()?;
         self.pular_nls();
@@ -1486,38 +1517,13 @@ impl<'a> Parser<'a> {
                 Tk::Caso => {
                     let m = self.abrir();
                     let ini_caso = self.avancar().span;
-                    let mut padroes = Vec::new();
-                    loop {
-                        if let Some(pv) = self.padrao_variante() {
-                            padroes.push(pv);
-                            if !self.veio(&Tk::Virgula) {
-                                break;
-                            }
-                            continue;
-                        }
-                        let e = self.expressao()?;
-                        padroes.push(match e.tipo {
-                            ExprK::Intervalo {
-                                inicio,
-                                fim,
-                                inclusivo,
-                                passo: None,
-                            } => PadraoCaso::Intervalo {
-                                inicio: *inicio,
-                                fim: *fim,
-                                inclusivo,
-                            },
-                            _ => PadraoCaso::Valor(e),
-                        });
-                        if !self.veio(&Tk::Virgula) {
-                            break;
-                        }
-                    }
+                    let (padroes, guarda) = self.padroes_do_caso()?;
                     self.esperar(Tk::DoisPontos, "`:` depois dos valores do `caso`")?;
                     let corpo = self.corpo_caso();
                     self.fechar(m, TipoSintaxe::CasoEscolha);
                     casos.push(Caso {
                         padroes,
+                        guarda,
                         corpo,
                         span: self.desde(ini_caso),
                     });
@@ -2688,6 +2694,9 @@ impl<'a> Parser<'a> {
             }
             Tk::Reservada(_) if poo::reservada(&tk).as_deref() == Some("novo") => {
                 return self.novo();
+            }
+            Tk::Reservada(_) if poo::reservada(&tk).as_deref() == Some("importar") => {
+                return self.importar_dinamico();
             }
             Tk::Reservada(p) => {
                 let n = gandr_diagnosticos::sem_acentos(&p);

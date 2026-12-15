@@ -1,0 +1,9 @@
+aviso[W0112]: `@limiteTempo` só vale para funções de teste
+ --> limite_fora_de_teste.gandr:2:1
+  |
+2 | @limiteTempo("1s")
+  | ^^^^^^^^^^^^^^^^^^ sem `@teste`, o limite não é aplicado
+  |
+  = sugestão: marque a função com `@teste` e rode `gandr testar`
+  = saiba mais: gandr explicar W0112
+

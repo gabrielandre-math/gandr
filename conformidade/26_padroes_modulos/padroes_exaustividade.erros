@@ -1,0 +1,45 @@
+aviso[W0105]: o `escolha` não cobre: vetores com 2 ou mais elementos
+  --> padroes_exaustividade.gandr:23:1
+   |
+23 | escolha v {
+   | ^^^^^^^^^^^ valores sem caso
+   |
+   = sugestão: acrescente os casos que faltam, um `caso _:` ou um `padrão { }`
+   = saiba mais: gandr explicar W0105
+
+aviso[W0104]: este caso nunca é alcançado
+  --> padroes_exaustividade.gandr:35:5
+   |
+35 |     caso [_, _]:
+   |     ^^^^^^^^^^^^ os casos anteriores já cobrem todos os valores
+   |
+   = sugestão: tire este caso ou mova-o para antes do caso que casa com tudo
+   = saiba mais: gandr explicar W0104
+
+aviso[W0105]: o `escolha` não cobre: nulo
+  --> padroes_exaustividade.gandr:40:1
+   |
+40 | escolha talvez {
+   | ^^^^^^^^^^^^^^^^ valores sem caso
+   |
+   = sugestão: acrescente os casos que faltam, um `caso _:` ou um `padrão { }`
+   = saiba mais: gandr explicar W0105
+
+aviso[W0104]: este caso nunca é alcançado
+  --> padroes_exaustividade.gandr:48:5
+   |
+48 |     caso 1:
+   |     ^^^^^^^ os casos anteriores já cobrem todos os valores
+   |
+   = sugestão: tire este caso ou mova-o para antes do caso que casa com tudo
+   = saiba mais: gandr explicar W0104
+
+aviso[W0105]: o `escolha` não cobre: verdadeiro
+  --> padroes_exaustividade.gandr:53:1
+   |
+53 | escolha ligado {
+   | ^^^^^^^^^^^^^^^^ valores sem caso
+   |
+   = sugestão: acrescente os casos que faltam, um `caso _:` ou um `padrão { }`
+   = saiba mais: gandr explicar W0105
+

@@ -1,0 +1,9 @@
+erro[E2009]: `tendo` precisa de um objeto com `finalizar()`, mas isto é inteiro
+ --> tendo_com_nome_erros.gandr:1:16
+  |
+1 | tendo numero = 3 como f {
+  |                ^ isto é inteiro
+  |
+  = explicação: ao sair do bloco, o Gandr chama `finalizar()` do objeto, mesmo se houver erro
+  = saiba mais: gandr explicar E2009
+

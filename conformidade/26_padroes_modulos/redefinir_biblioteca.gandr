@@ -1,0 +1,16 @@
+// `substituir` redefine de propósito uma função global da biblioteca
+substituir função somar(n: inteiro): inteiro {
+    var total = 0
+    para i de 1 até n {
+        total += i
+    }
+    retorna total
+}
+escreva(somar(4))
+
+substituir var máximo = 10
+escreva(máximo)
+
+// sem função da biblioteca com esse nome, o `substituir` sobra
+substituir var limite = 3
+escreva(limite)

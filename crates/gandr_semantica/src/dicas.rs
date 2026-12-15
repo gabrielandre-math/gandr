@@ -11,6 +11,10 @@ use crate::verificador::{Analise, Ref};
 use gandr_diagnosticos::{Diagnostico, Span};
 use gandr_sintaxe::ast::*;
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
+
+pub(crate) mod fluxo;
+pub(crate) mod pura;
 
 /// Dicas que só aparecem quando ligadas com `#dicas ligar CÓDIGO`.
 pub const DESLIGADAS_POR_PADRAO: &[&str] = &["D0009"];
@@ -124,6 +128,30 @@ fn partes(i: &Instr) -> (Vec<&Expr>, Vec<&[Instr]>) {
             }
             (vec![cond], bs)
         }
+        InstrK::SeVar {
+            padrao,
+            valor,
+            entao,
+            senao,
+        } => {
+            let mut es = vec![valor];
+            padrao.expressoes(&mut es);
+            let mut bs = vec![b(entao)];
+            if let Some(s) = senao {
+                bs.push(std::slice::from_ref(&**s));
+            }
+            (es, bs)
+        }
+        InstrK::EnquantoVar {
+            padrao,
+            valor,
+            corpo,
+            ..
+        } => {
+            let mut es = vec![valor];
+            padrao.expressoes(&mut es);
+            (es, vec![b(corpo)])
+        }
         InstrK::Enquanto { cond, corpo, .. }
         | InstrK::Fazer { corpo, cond, .. }
         | InstrK::Repita { corpo, cond, .. } => (vec![cond], vec![b(corpo)]),
@@ -173,8 +201,10 @@ fn partes(i: &Instr) -> (Vec<&Expr>, Vec<&[Instr]>) {
                             es.push(fim);
                         }
                         PadraoCaso::Variante { .. } => {}
+                        PadraoCaso::Completo(p) => p.expressoes(&mut es),
                     }
                 }
+                es.extend(c.guarda.iter());
             }
             let mut bs: Vec<&[Instr]> = casos.iter().map(|c| b(&c.corpo)).collect();
             bs.extend(padrao.iter().map(b));
@@ -487,7 +517,7 @@ impl Dicas<'_> {
                     valor,
                     casos,
                     padrao: None,
-                } if !casos.is_empty() => self.escolha(valor),
+                } if !casos.is_empty() => self.escolha(valor, casos),
                 _ => {}
             }
             let (es, bs) = partes(i);
@@ -1027,7 +1057,21 @@ impl Dicas<'_> {
     }
 
     // D0010: `escolha` sem `padrão` sobre inteiro, real, texto ou caractere.
-    fn escolha(&mut self, valor: &Expr) {
+    fn escolha(&mut self, valor: &Expr, casos: &[Caso]) {
+        // um caso sem guarda que casa com tudo (`caso _:`, `caso n:`) já cobre o resto
+        let cobre_tudo = casos.iter().any(|c| {
+            c.guarda.is_none()
+                && c.padroes.iter().any(|p| {
+                    let p = crate::verificador::padrao_de_caso(p);
+                    self.a
+                        .padroes_completos
+                        .get(&crate::verificador::chave_padrao(&p))
+                        == Some(&crate::verificador::InfoPadrao::Sempre)
+                })
+        });
+        if cobre_tudo {
+            return;
+        }
         let tipo = match self.a.tipos.get(&valor.id) {
             Some(Tipo::Inteiro) => "inteiro",
             Some(Tipo::Real) => "real",

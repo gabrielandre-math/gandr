@@ -1,0 +1,40 @@
+erro[E1023]: `retornar` está no infinitivo, mas o arquivo pede a forma imperativa
+ --> formas_imperativa_erros.gandr:3:5
+  |
+3 |     retornar x * 2
+  |     ^^^^^^^^ escreva `retorna`
+  |
+  = explicação: a diretiva `#formas imperativa` no topo do arquivo aceita só uma das formas de cada palavra
+  = sugestão: troque por `retorna`, ou apague a diretiva para aceitar as duas formas
+  = saiba mais: gandr explicar E1023
+
+erro[E1023]: `tentar` está no infinitivo, mas o arquivo pede a forma imperativa
+ --> formas_imperativa_erros.gandr:6:1
+  |
+6 | tentar {
+  | ^^^^^^ escreva `tente`
+  |
+  = explicação: a diretiva `#formas imperativa` no topo do arquivo aceita só uma das formas de cada palavra
+  = sugestão: troque por `tente`, ou apague a diretiva para aceitar as duas formas
+  = saiba mais: gandr explicar E1023
+
+erro[E1023]: `pegar` está no infinitivo, mas o arquivo pede a forma imperativa
+ --> formas_imperativa_erros.gandr:8:3
+  |
+8 | } pegar (falha: Erro) {
+  |   ^^^^^ escreva `pegue`
+  |
+  = explicação: a diretiva `#formas imperativa` no topo do arquivo aceita só uma das formas de cada palavra
+  = sugestão: troque por `pegue`, ou apague a diretiva para aceitar as duas formas
+  = saiba mais: gandr explicar E1023
+
+erro[E1023]: `repetir` está no infinitivo, mas o arquivo pede a forma imperativa
+  --> formas_imperativa_erros.gandr:13:1
+   |
+13 | repetir {
+   | ^^^^^^^ escreva `repita`
+   |
+   = explicação: a diretiva `#formas imperativa` no topo do arquivo aceita só uma das formas de cada palavra
+   = sugestão: troque por `repita`, ou apague a diretiva para aceitar as duas formas
+   = saiba mais: gandr explicar E1023
+

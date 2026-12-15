@@ -152,8 +152,16 @@ palavras! {
         "contar operações(n) para n em [100, 1000, 10000] {\n    buscaLinear(gerarVetor(n), -1)\n}";
     "#nível" ["nivel", "nível"] => "Diretiva do topo do arquivo: escolhe o nível da disciplina (algoritmos1, algoritmos2, poo, estruturas, completo).",
         "#nível algoritmos1";
-    "#dicas" ["dicas"] => "Diretiva do topo do arquivo: liga ou desliga dicas pedagógicas pelo código.",
-        "#dicas desligar D0003, D0009\n#dicas ligar D0009";
+    "#dicas" ["dicas"] => "Diretiva do topo do arquivo: liga ou desliga dicas pedagógicas pelo código, ou muda a gravidade delas (erro ou aviso).",
+        "#dicas desligar D0003, D0009\n#dicas ligar D0009\n#dicas erro W0101";
+    "#formas" ["formas"] => "Diretiva do topo do arquivo: aceita só a forma imperativa das palavras (retorna, escolha, tente), só a infinitiva (retornar, escolher, tentar) ou as duas (ambas, o padrão).",
+        "#formas imperativa";
+    "@pura" ["pura"] => "Decorador de função ou método: o verificador recusa mudar variáveis de fora, alterar o conteúdo dos parâmetros, escrever, ler e depender do relógio ou de sorteio.",
+        "@pura\nfunção dobro(x: inteiro): inteiro { retorna x * 2 }";
+    "@complexidade" => "Decorador de função ou método: anota a complexidade (notação O entre aspas), que aparece na `ajuda` da função.",
+        "@complexidade(\"O(n)\")\nfunção soma(v: inteiro[]): inteiro { retorna v.somar() }";
+    "@limiteTempo" ["limiteTempo"] => "Decorador de teste: no `gandr testar`, o teste falha se o corpo levar mais do que o limite (\"2s\", \"500ms\" ou um número de segundos).",
+        "@teste\n@limiteTempo(\"1s\")\nfunção ordena() { afirmar.igual(ordenado([2, 1]), [1, 2]) }";
 }
 
 /// Tipos embutidos: explicação e exemplo. O receptor (se houver) lista os métodos.
@@ -637,15 +645,24 @@ pub fn do_programa(nome: &str, ctx: &Contexto, docs: &[Documentacao]) -> Option<
                     s.push_str(&d);
                     s.push('\n');
                 }
+                for a in ctx
+                    .anotacoes
+                    .get(&(m.dona, m.nome.clone()))
+                    .into_iter()
+                    .flatten()
+                {
+                    s.push_str(&format!("      {a}\n"));
+                }
             }
         }
         return Some(s.trim_end().to_string());
     }
-    let g = ctx
+    let (indice, g) = ctx
         .globais
         .iter()
+        .enumerate()
         .rev()
-        .find(|g| g.nome == nome && g.assinatura.is_some())?;
+        .find(|(_, g)| g.nome == nome && g.assinatura.is_some())?;
     let sig = g.assinatura.as_ref()?;
     let ps: Vec<String> = sig
         .params
@@ -661,6 +678,14 @@ pub fn do_programa(nome: &str, ctx: &Contexto, docs: &[Documentacao]) -> Option<
     if let Some(d) = doc_recuado(docs, g.span.inicio, 2) {
         s.push('\n');
         s.push_str(&d);
+    }
+    for a in ctx
+        .anotacoes
+        .get(&(indice as u32, String::new()))
+        .into_iter()
+        .flatten()
+    {
+        s.push_str(&format!("\n  {a}"));
     }
     Some(s)
 }

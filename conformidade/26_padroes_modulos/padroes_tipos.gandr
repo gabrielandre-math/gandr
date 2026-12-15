@@ -1,0 +1,51 @@
+// padrões de tipo: com nome (o valor já com o tipo testado) e sem nome
+classe Animal {
+    nome: texto
+    construtor(n: texto) { isto.nome = n }
+}
+classe Gato herda Animal {
+    construtor(n: texto) { super.construtor(n) }
+    miar(): texto { retorna "${isto.nome}: miau" }
+}
+classe Cão herda Animal {
+    construtor(n: texto) { super.construtor(n) }
+}
+
+função som(a: Animal): texto {
+    escolha a {
+        caso Gato g:
+            retorna g.miar()
+        caso Cão:
+            retorna "${a.nome}: au"
+        caso _:
+            retorna "${a.nome}: ..."
+    }
+}
+
+escreva(som(novo Gato("Mimi")))
+escreva(som(novo Cão("Rex")))
+escreva(som(novo Animal("Bicho")))
+
+função descreva(x: qualquer): texto {
+    escolha x {
+        caso texto t:
+            retorna "texto com ${t.tamanho()} letras"
+        caso inteiro n se n > 0:
+            retorna "inteiro positivo"
+        caso inteiro:
+            retorna "inteiro"
+        caso real r:
+            retorna "real ${r}"
+        caso nulo:
+            retorna "nulo"
+        caso _:
+            retorna "outra coisa"
+    }
+}
+
+escreva(descreva("abc"))
+escreva(descreva(5))
+escreva(descreva(-5))
+escreva(descreva(2.5))
+escreva(descreva(nulo))
+escreva(descreva(verdadeiro))

@@ -415,6 +415,30 @@ impl Coletor<'_> {
                 }
                 self.funcao(f, false);
             }
+            InstrK::SeVar {
+                padrao,
+                valor,
+                entao,
+                senao,
+            } => {
+                self.expr(valor);
+                self.padrao(padrao, entao.span);
+                self.bloco(entao);
+                if let Some(s) = senao {
+                    self.instr(s);
+                }
+            }
+            InstrK::EnquantoVar {
+                padrao,
+                valor,
+                corpo,
+                ..
+            } => {
+                self.expr(valor);
+                self.padrao(padrao, corpo.span);
+                self.bloco(corpo);
+            }
+            InstrK::Modulo(_) => {}
             InstrK::Expr(e) => self.expr(e),
             InstrK::Atribuicao { alvo, valor, .. } => {
                 self.expr(alvo);
@@ -514,7 +538,11 @@ impl Coletor<'_> {
                                     );
                                 }
                             }
+                            PadraoCaso::Completo(p) => self.padrao(p, c.span),
                         }
+                    }
+                    if let Some(g) = &c.guarda {
+                        self.expr(g);
                     }
                     self.bloco(&c.corpo);
                 }
@@ -730,6 +758,22 @@ impl Coletor<'_> {
         }
     }
 
+    /// Expressões e nomes de um padrão; os nomes valem no trecho `escopo`.
+    fn padrao(&mut self, p: &Padrao, escopo: Span) {
+        let mut es = Vec::new();
+        p.expressoes(&mut es);
+        for e in es {
+            self.expr(e);
+        }
+        let mut nomes = Vec::new();
+        p.nomes(&mut nomes);
+        for d in nomes {
+            if let Some(t) = self.tipo_decl(d.id) {
+                self.declarar(d, Especie::Variavel, Some(t), d.span, escopo, None, false);
+            }
+        }
+    }
+
     fn expr(&mut self, e: &Expr) {
         match &e.tipo {
             ExprK::Inteiro(_)
@@ -787,6 +831,7 @@ impl Coletor<'_> {
             ExprK::Unaria(_, x)
             | ExprK::CampoTupla(x, _)
             | ExprK::Desembrulhar(x)
+            | ExprK::ImportarDinamico(x)
             | ExprK::TipoDe(x) => self.expr(x),
             ExprK::Binaria(_, a, b)
             | ExprK::Logica(_, a, b)

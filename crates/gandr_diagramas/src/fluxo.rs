@@ -156,6 +156,70 @@ fn padrao_texto(p: &PadraoCaso) -> String {
             if *inclusivo { "..=" } else { ".." },
             expr(fim)
         ),
+        PadraoCaso::Completo(p) => padrao_completo(p),
+    }
+}
+
+/// Texto de um padrão completo, para o rótulo do caso.
+fn padrao_completo(p: &Padrao) -> String {
+    let lista = |v: &[Padrao]| v.iter().map(padrao_completo).collect::<Vec<_>>().join(", ");
+    match p {
+        Padrao::Curinga(_) => "_".into(),
+        Padrao::Valor(e) => expr(e),
+        Padrao::Nome(d) => d.nome.clone(),
+        Padrao::Tipo { tipo, decl, .. } => {
+            let t = match tipo {
+                TipoAst::Nome { nome, .. } => nome.clone(),
+                _ => "?".into(),
+            };
+            match decl {
+                Some(d) => format!("{t} {}", d.nome),
+                None => format!("{t} _"),
+            }
+        }
+        Padrao::Construtor {
+            qualificador,
+            nome,
+            campos,
+            ..
+        } => {
+            let v: Vec<String> = campos
+                .iter()
+                .map(|c| match &c.nome {
+                    Some((n, _)) => format!("{n}: {}", padrao_completo(&c.padrao)),
+                    None => padrao_completo(&c.padrao),
+                })
+                .collect();
+            match qualificador {
+                Some(q) => format!("{q}.{nome}({})", v.join(", ")),
+                None => format!("{nome}({})", v.join(", ")),
+            }
+        }
+        Padrao::Tupla(v, _) => format!("({})", lista(v)),
+        Padrao::Vetor { itens, resto, .. } => {
+            let mut v: Vec<String> = itens.iter().map(padrao_completo).collect();
+            if let Some(r) = resto {
+                let n = r.decl.as_ref().map(|d| d.nome.as_str()).unwrap_or("_");
+                v.insert(r.posicao.min(v.len()), format!("...{n}"));
+            }
+            format!("[{}]", v.join(", "))
+        }
+        Padrao::Intervalo {
+            inicio,
+            fim,
+            inclusivo,
+            ..
+        } => format!(
+            "{}{}{}",
+            expr(inicio),
+            if *inclusivo { "..=" } else { ".." },
+            expr(fim)
+        ),
+        Padrao::Alternativas(v, _) => v
+            .iter()
+            .map(padrao_completo)
+            .collect::<Vec<_>>()
+            .join(" | "),
     }
 }
 
@@ -286,6 +350,38 @@ impl Construtor {
                 }
                 saidas
             }
+            InstrK::SeVar {
+                padrao,
+                valor,
+                entao,
+                senao,
+            } => {
+                let rotulo = format!("{} casa {}?", expr(valor), padrao_completo(padrao));
+                let d = self.no(Forma::Decisao, vec![rotulo], entrada);
+                let mut saidas = self.bloco(&entao.instrucoes, vec![(d, sim())]);
+                match senao {
+                    Some(s) => saidas.extend(self.instrucao(s, vec![(d, nao())])),
+                    None => saidas.push((d, nao())),
+                }
+                saidas
+            }
+            InstrK::EnquantoVar {
+                padrao,
+                valor,
+                corpo,
+                rotulo,
+            } => {
+                let texto = format!("{} casa {}?", expr(valor), padrao_completo(padrao));
+                let d = self.no(Forma::Decisao, vec![texto], entrada);
+                self.laco_aberto(rotulo);
+                let fim = self.bloco(&corpo.instrucoes, vec![(d, sim())]);
+                let laco = self.lacos.pop().expect("laço aberto");
+                self.ligar(fim, d);
+                self.ligar(laco.continuar, d);
+                let mut saidas = vec![(d, nao())];
+                saidas.extend(laco.sustar);
+                saidas
+            }
             InstrK::Bloco(b) => self.bloco(&b.instrucoes, entrada),
             InstrK::Escolha {
                 valor,
@@ -300,7 +396,11 @@ impl Construtor {
                 let mut saidas = Vec::new();
                 for c in casos {
                     let v: Vec<String> = c.padroes.iter().map(padrao_texto).collect();
-                    let rotulo = encurtar(&v.join(", "), 30);
+                    let mut rotulo = v.join(", ");
+                    if let Some(g) = &c.guarda {
+                        rotulo = format!("{rotulo} se {}", expr(g));
+                    }
+                    let rotulo = encurtar(&rotulo, 30);
                     saidas.extend(self.bloco(&c.corpo.instrucoes, vec![(d, Some(rotulo))]));
                 }
                 match padrao {
@@ -583,6 +683,7 @@ impl Construtor {
             | InstrK::Classe(_)
             | InstrK::Importar(_)
             | InstrK::ApelidoTipo { .. }
+            | InstrK::Modulo(_)
             | InstrK::Invalida => entrada,
             InstrK::Var { .. }
             | InstrK::Expr(_)

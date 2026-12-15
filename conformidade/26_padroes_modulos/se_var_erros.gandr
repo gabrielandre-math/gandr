@@ -1,0 +1,20 @@
+// erros e avisos de se var, enquanto var e x é Variante
+enumeração Forma {
+    Círculo(raio: real)
+    Ponto
+}
+var n = 3
+se var x = n {
+    escreva(x)
+}
+var f = Forma.Ponto
+se var Círculo(r, s) = f {
+    escreva(r)
+}
+se var [a] = n {
+    escreva(a)
+}
+se f é Círculo {
+    escreva(f.lado)
+}
+escreva(f.raio)

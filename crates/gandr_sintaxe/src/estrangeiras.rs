@@ -1,0 +1,77 @@
+//! Palavras de outras linguagens (e formas que o Gandr não usa) com a
+//! palavra do Gandr que faz o mesmo papel. O parser usa a tabela quando uma
+//! instrução começa com uma delas e não pôde ser lida; a verificação, quando
+//! um nome não definido é uma delas.
+
+/// Uma palavra conhecida de outra linguagem.
+pub struct Estrangeira {
+    /// A palavra do Gandr que faz o mesmo papel, quando é uma palavra só.
+    pub gandr: Option<&'static str>,
+    /// Sugestão completa, com exemplo.
+    pub sugestao: &'static str,
+    /// Começa uma instrução de controle (`while`, `return`...).
+    pub controle: bool,
+}
+
+const fn c(gandr: &'static str, sugestao: &'static str) -> Estrangeira {
+    Estrangeira {
+        gandr: Some(gandr),
+        sugestao,
+        controle: true,
+    }
+}
+
+const fn v(sugestao: &'static str) -> Estrangeira {
+    Estrangeira {
+        gandr: None,
+        sugestao,
+        controle: false,
+    }
+}
+
+/// Procura a palavra (sem acentos, em minúsculas) na tabela.
+pub fn estrangeira(palavra: &str) -> Option<Estrangeira> {
+    let p = gandr_diagnosticos::sem_acentos(palavra).to_lowercase();
+    Some(match p.as_str() {
+        "while" => c("enquanto", "em Gandr o laço com condição é `enquanto`: `enquanto x < 10 { ... }`"),
+        "for" | "foreach" => c("para", "em Gandr o laço contado é `para`: `para i de 1 até 10 { ... }` ou `para cada x em v { ... }`"),
+        "if" => c("se", "em Gandr a condição é `se`: `se x > 0 { ... } senão { ... }`"),
+        "else" => c("senão", "em Gandr é `senão`: `se x > 0 { ... } senão { ... }`"),
+        "elif" | "elseif" | "elsif" => c("senão se", "em Gandr é `senão se`: `se x > 0 { ... } senão se x < 0 { ... }`"),
+        "return" => c("retorna", "em Gandr a função devolve o valor com `retorna`: `retorna x * 2`"),
+        "break" | "quebrar" | "quebra" | "pare" | "parar" | "interromper" | "interrompa" => {
+            c("sustar", "em Gandr o laço é interrompido com `sustar`")
+        }
+        "continue" => c("continua", "em Gandr a próxima volta do laço começa com `continua`"),
+        "function" | "func" | "def" | "fn" | "fun" => {
+            c("função", "em Gandr a função é declarada com `função`: `função dobro(x: inteiro): inteiro { retorna x * 2 }`")
+        }
+        "switch" | "match" | "when" => c("escolha", "em Gandr é `escolha`: `escolha x { caso 1: ... padrão: ... }`"),
+        "case" => c("caso", "em Gandr cada opção do `escolha` é um `caso`"),
+        "default" => c("padrão", "em Gandr a opção que sobra no `escolha` é `padrão`"),
+        "do" => c("faça", "em Gandr é `faça { ... } enquanto condição`"),
+        "try" => c("tente", "em Gandr é `tente { ... } pegue (erro: Erro) { ... }`"),
+        "catch" | "except" | "rescue" => c("pegue", "em Gandr o erro é tratado em `pegue (erro: Erro) { ... }`"),
+        "finally" | "ensure" => c("finalmente", "em Gandr é `finalmente { ... }`"),
+        "throw" | "raise" => c("falhar", "em Gandr o erro é lançado com `falhar`: `falhar ErroDeValor(\"mensagem\")`"),
+        "class" => c("classe", "em Gandr é `classe`: `classe Ponto { x: real }`"),
+        "new" => c("novo", "em Gandr o objeto é criado com `novo`: `novo Ponto(1, 2)`"),
+        "import" | "require" | "include" | "using" => c("importar", "em Gandr é `importar`: `importar matemática`"),
+        "export" => c("exportar", "em Gandr é `exportar`: `exportar função área(...) { ... }`"),
+        "let" | "dim" => c("var", "em Gandr a variável é declarada com `var`: `var x = 0`"),
+        "print" | "println" | "printf" | "console" | "escrevamesmalinha" | "imprima" | "imprimir" => {
+            v("para mostrar algo na tela use escreva(...); sem quebrar linha: escreva(..., fim: \"\")")
+        }
+        "input" | "scanf" | "ler" => v("para ler do teclado use leia(), leia.inteiro() ou leia.real()"),
+        "len" | "length" | "size" => v("para o tamanho use tamanho(x) ou x.tamanho()"),
+        "true" => v("em Gandr é `verdadeiro`"),
+        "false" => v("em Gandr é `falso`"),
+        "null" | "none" | "nil" | "undefined" => v("em Gandr é `nulo`"),
+        "pi" => v("a constante está no módulo matemática: `importar matemática` e use `matemática.pi`"),
+        "this" | "self" => v("em Gandr o objeto atual se chama `isto`"),
+        "and" => v("em Gandr o \"e\" lógico é a palavra `e`: `x > 0 e x < 10`"),
+        "or" => v("em Gandr o \"ou\" lógico é a palavra `ou`: `x < 0 ou x > 10`"),
+        "not" => v("em Gandr a negação é a palavra `não`: `não achou`"),
+        _ => return None,
+    })
+}

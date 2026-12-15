@@ -1587,6 +1587,7 @@ impl<'c> Verificador<'c> {
                     self.erro(d);
                     Tipo::Erro
                 } else {
+                    self.campo_sem_tipo(decl, &tv);
                     tv
                 }
             }
@@ -1695,6 +1696,9 @@ impl<'c> Verificador<'c> {
                                 "o resultado de um método pode depender do estado do objeto",
                             );
                     self.erro(dd);
+                }
+                "pura" | "complexidade" | "limiteTempo" => {
+                    self.decorador_de_ensino(d, Some((idx, nome.clone())), &mb.decoradores);
                 }
                 outro => self.decorador_desconhecido(outro, d.span),
             }
@@ -1949,7 +1953,7 @@ impl<'c> Verificador<'c> {
 
     fn decorador_de_classe(&mut self, d: &Decorador) {
         match d.nome.as_str() {
-            "sobrescreve" | "memorizar" | "obsoleto" => {
+            "sobrescreve" | "memorizar" | "obsoleto" | "pura" | "complexidade" | "limiteTempo" => {
                 let dd =
                     Diagnostico::erro("E2040", format!("`@{}` não se aplica a classes", d.nome))
                         .em(d.span, "aqui");
@@ -1976,6 +1980,11 @@ impl<'c> Verificador<'c> {
                     let dd = Diagnostico::erro("E2040", "`@sobrescreve` é para métodos de classe")
                         .em(d.span, "aqui");
                     self.erro(dd);
+                }
+                "pura" | "complexidade" | "limiteTempo" => {
+                    let g = f.nome.as_ref().and_then(|n| self.a.globais_decl.get(&n.id));
+                    let dono = g.map(|g| (*g, String::new()));
+                    self.decorador_de_ensino(d, dono, &f.decoradores);
                 }
                 outro => self.decorador_desconhecido(outro, d.span),
             }
@@ -2217,24 +2226,19 @@ impl<'c> Verificador<'c> {
         for p in pegues {
             let classe = match &p.tipo {
                 None => ERRO,
-                Some(t) => {
-                    let tt = self.tipo_de_ast(t);
-                    match tt {
-                        Tipo::Objeto(r) if self.ctx.classes[r.id as usize].eh_erro => r.id,
-                        Tipo::Erro => ERRO,
-                        outro => {
-                            let d = Diagnostico::erro(
-                                "E2038",
-                                format!("`pegue` recebe classes de erro, mas {outro} não é erro"),
-                            )
-                            .em(t.span(), "não herda de Erro")
-                            .sugerindo("declare `classe MeuErro herda Erro { }`");
-                            self.erro(d);
-                            ERRO
-                        }
-                    }
-                }
+                Some(t) => self.classe_do_pegue(t),
             };
+            if !p.outros_tipos.is_empty() {
+                let classe = self.pegue_varios_tipos(p, classe, &mut vistos);
+                self.abrir_escopo();
+                if let Some(d) = &p.decl {
+                    let t = self.ctx.tipo_objeto(classe);
+                    self.declarar(d, t, false, true, false, None);
+                }
+                self.bloco(&p.corpo);
+                self.fechar_escopo();
+                continue;
+            }
             if let Some((_, antes)) = vistos.iter().find(|(c, _)| self.ctx.eh_subtipo(classe, *c)) {
                 let d = Diagnostico::aviso("W0106", "este `pegue` nunca é alcançado")
                     .em(p.span, "erro já tratado acima")
@@ -2312,6 +2316,10 @@ impl<'c> Verificador<'c> {
                 .em(span, "dentro de um bloco");
             self.erro(d);
         }
+        if let InstrK::Importar(imp) = &dentro.tipo {
+            self.reexportar(imp);
+            return;
+        }
         self.instrucao(dentro);
         let decls: Vec<Decl> = match &dentro.tipo {
             InstrK::Funcao(f) => f.nome.iter().cloned().collect(),
@@ -2385,6 +2393,7 @@ impl<'c> Verificador<'c> {
                         self.erro(d);
                         continue;
                     }
+                    PadraoCaso::Completo(_) => continue,
                 };
                 if let Some(q) = qual {
                     if q != info.nome {

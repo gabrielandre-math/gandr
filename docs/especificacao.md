@@ -46,7 +46,11 @@ Todas aceitam a forma sem acento. O lexador normaliza para um único token por c
 
 Formas infinitivas aceitas: `escrever`, `ler`, `retornar`, `escolher`, `tentar`, `pegar`, `continuar`, `importar`, `repetir`. A configuração do projeto escolhe `ambas` (padrão), `imperativa` ou `infinitiva` (a Delégua tem esse filtro só pela metade).
 
+*Estado:* a diretiva `#formas imperativa`, `#formas infinitiva` ou `#formas ambas` (padrão), no topo do arquivo, faz o filtro nos pares de palavras reservadas `retorna`/`retornar`, `escolha`/`escolher`, `repita`/`repetir`, `continua`/`continuar`, `tente`/`tentar`, `pegue`/`pegar` e `faça`/`fazer`; a forma recusada dá E1023 com a outra como sugestão. `importar` só tem uma forma. `escrever` e `ler` ainda não são sinônimos de `escreva` e `leia`, e por isso ficam fora do filtro.
+
 `quebrar` não existe (na Delégua é reservada e morta). O laço é interrompido com `sustar`.
+
+*Estado:* palavras de outras linguagens e formas que o Gandr não usa têm sugestão da palavra certa: uma instrução que começa com `while`, `for`, `if`, `else`, `return`, `break`, `quebrar`, `continue`, `function`, `def`, `switch`, `try`, `catch`, `throw`, `class`, `import`, `let` e outras dá E1024 ("`while` não é palavra do Gandr", com `enquanto` como sugestão); como nome solto (`quebrar`, `continue`, `print`, `true`, `len`), o E2101 de nome não definido traz a mesma sugestão.
 
 ### 2.4 Literais
 | Literal | Exemplos | Observações |
@@ -130,6 +134,7 @@ Notas:
 - **Veracidade:** condições de `se`, `enquanto`, `?:` e operandos de `e`/`ou`/`não` exigem `lógico`. `se lista { }` é erro E2010 com sugestão `se não lista.vazio() { }`. (Na Delégua texto vazio e vetor vazio contam como verdadeiro.)
 - **Igualdade:** `==` é estrutural para texto, números, tuplas, vetores, dicionários, conjuntos, registros e enumerações; para objetos de classe é identidade, a menos que a classe defina `operador ==`. `mesmo(a, b)` testa identidade sempre. As asserções de teste usam essa mesma igualdade (na Delégua `afirmar.igual([1,2],[1,2])` falha).
 - **Nulo:** só em `T?`. Acesso seguro `a?.b`, coalescência `a ?? b`, desembrulhar `a!` (falha com E3010 se nulo), `se var x = opcional { ... }` (vincula se não nulo), e casamento de padrões. Variável `T?` não pode ser usada como `T` sem verificação (análise de fluxo estreita o tipo após `se x != nulo`).
+- *Estado:* variável declarada sem valor cujo tipo não tem padrão (objeto de classe, registro ou enumeração, função, conjunto) e usada num caminho em que ainda não recebeu valor é erro E2069, por análise de fluxo: `se` sem `senão`, laço que pode não rodar e `tente` que pode falhar antes da atribuição não contam como atribuição certa; `enquanto verdadeiro` vale pelo estado nos seus `sustar`, e `faça`/`repita` rodam o corpo ao menos uma vez. Leituras dentro de funções internas não contam. Tipos com padrão (`inteiro`, `texto`, vetores...) continuam só com a dica D0002.
 - **Genéricos** em funções, classes, interfaces e registros: `classe Pilha<T>`, `função maior<T: Comparável>(a: T, b: T): T`. Restrições por interface. Monomorfização na compilação para bytecode não é necessária; a VM trabalha com valores etiquetados e os genéricos são verificados estaticamente.
 - **Apelidos de tipo:** `tipo Matriz = real[][]`.
 - **Variância:** vetores são invariantes (evita o problema clássico de covariância de arrays do Java, explicado na mensagem de erro).
@@ -171,6 +176,7 @@ var {nome, idade} = pessoa  // desestruturação de registro ou objeto, cada nom
 - Usar variável antes de atribuir é erro de compilação (análise de atribuição definida).
 - Sombreamento em bloco interno gera aviso didático W0102.
 - Funções globais da biblioteca não podem ser redefinidas sem `substituir` explícito (na Delégua `var tamanho = 3` apaga a função sem aviso).
+- *Estado:* usar variável antes de atribuir é E2069 para tipos sem valor padrão (ver 3.2); os tipos com padrão ficam com a dica D0002. W0102 vale também para a variável de um bloco (do topo do arquivo ou de uma função) que esconde uma variável global; parâmetros e variáveis de laço ficam de fora. Declarar no topo uma variável ou função não exportada com o nome de uma função global da biblioteca dá E2070; `substituir var tamanho = 3` ou `substituir função somar(...)` faz a troca de propósito, e `substituir` sem função da biblioteca com aquele nome dá o aviso W0111.
 - Constantes são imutáveis em profundidade para tipos de valor; para objetos, `const` fixa a referência e a mensagem explica a diferença (tópico de POO).
 
 ## 5. Estruturas de controle
@@ -226,7 +232,18 @@ asserção x > 0, "x deve ser positivo"
 ```
 
 - `sustar` e `continua` aceitam rótulo: `sustar externo` com `externo: para i ...` (a Delégua não tem rótulos).
-- `escolha` com casamento de padrões (seção 8.3). Sem queda para o próximo caso; vários valores separados por vírgula.
+- `escolha` com casamento de padrões. Sem queda para o próximo caso; vários valores separados por vírgula.
+
+Estado da implementação do casamento de padrões (`conformidade/26_padroes_modulos`), a partir do nível Algoritmos 2 (`E2050` em Algoritmos 1):
+
+- Formas de padrão: literal (`caso 0:`, `caso "sair":`, `caso nulo:`), alternativas (`caso 1 | 2 | 3:`), intervalo (`caso 4..=9:`), curinga (`caso _:`), nome que recebe o valor (`caso n:`), tipo com ou sem nome (`caso texto t:`, `caso Gato g:`, `caso inteiro:`), tupla (`caso (0, y):`), vetor com no máximo um resto (`caso []:`, `caso [x, ...resto]:`, `caso [a, ..._, b]:`), variante com padrões nos campos (`caso Círculo(0):`, `caso Nó(Folha(0), d):`) e registro ou variante pelos nomes dos campos (`caso Ponto(x: 0):`, `caso Retângulo(largura: l, altura: a):`). Os padrões se aninham.
+- Guarda depois do padrão: `caso x se x < 0:`. Nomes não podem aparecer em alternativas nem num caso com vários padrões separados por vírgula (`E2037`).
+- Exaustividade: `W0105` lista o que falta em enumerações, lógicos, opcionais (`nulo`) e vetores (por tamanho); casos com guarda não contam. Um caso depois de outros que já cobrem tudo dá `W0104`. Um `escolha` exaustivo conta como retorno em todos os caminhos.
+- Padrão que não combina com o valor (tupla contra inteiro, campo inexistente, quantidade de campos errada, variante desconhecida com sugestão) é `E2037`.
+- `se var padrão = valor { } senão { }` e `enquanto var padrão = valor { }` aceitam os mesmos padrões (sem guarda). Um nome sozinho casa com qualquer valor não nulo e desembrulha o opcional: `se var nome = procurar(x) { ... }`. Quando o padrão sempre casa, o aviso é `W0110`.
+- `pegue (erro: A | B)` trata vários tipos de erro no mesmo bloco; `erro` tem o tipo da classe de erro ancestral comum mais próxima (`Erro`, se não houver outra). Um tipo repetido ou já tratado num `pegue` anterior dá `W0106`.
+- `tendo` aceita as duas formas: `tendo valor como f { }` e `tendo nome = valor como f { }`. Na segunda, `nome` e `f` são o mesmo objeto e valem só dentro do bloco.
+- `x é Variante` (ou `x é Forma.Círculo`) testa a variante de uma enumeração; dentro do `se`, os campos da variante podem ser lidos direto (`x.raio`). Fora dele, ler um campo de variante continua sendo `E2009`.
 - **Laços e `se` como expressão** (cobre o "laço como construto" da Delégua de forma mais clara): `var m = se a > b { a } senão { b }`. Para laços, o valor é dado por `sustar valor`: `var achou = para cada x em v { se x > 10 { sustar x } } senão { -1 }`.
 - **Compreensão de lista** (como na Delégua): `[x * x para cada x em 0..10 se x % 2 == 0]`, e também de dicionário e conjunto.
 
@@ -255,6 +272,7 @@ escreva(somar(b: 3, a: 2))          // argumentos nomeados
 - Funções são valores de primeira classe; `função` pode ser aninhada.
 - Retorno estruturado da Delégua (retornar `{campo: valor}` que vira construtor) é coberto por registros: `retorna Ponto(x: 1, y: 2)`.
 - Anotação `@pura` (opcional) pede ao verificador que proíba efeitos colaterais; útil em aulas de programação funcional.
+  - Estado: o verificador recusa (E2065), numa função ou método `@pura`, mudar variável de fora dela, alterar o conteúdo de um parâmetro (`v[0] = 1`, `v.adicionar(x)`, `isto.campo = x`), chamar `escreva`, `leia`, `aleatório`, `tempo`, `arquivos`, `sistema`, `memória` ou `pausar`, e chamar uma função do arquivo que faça uma dessas coisas (as funções sem `@pura` são analisadas também, então um auxiliar sem efeitos pode ser chamado). Variáveis criadas dentro da função e o próprio parâmetro (`n -= 1`) podem mudar. Métodos de objetos de classes do usuário recebidos como parâmetro não são analisados.
 
 ## 7. Orientação a objetos
 
@@ -287,7 +305,7 @@ escreva(c.saldoAtual)
 ```
 
 - **`novo` obrigatório** para criar objeto. A Delégua cria objeto chamando a classe como função, o que esconde do aluno a diferença entre chamar função e instanciar. O dialeto de compatibilidade Delégua aceita sem `novo`.
-- Visibilidade por membro (`público` é o padrão) e também em bloco, para compatibilidade: `privado { ... }` (a Delégua só aceita bloco).
+- Visibilidade por membro (`público` é o padrão) e também em bloco, para compatibilidade: `privado { ... }` (a Delégua só aceita bloco). Do mesmo jeito, `estático { ... }` e `abstrato { ... }` dão o modificador a todos os membros de dentro, e se combinam com a visibilidade (`privado estático { ... }`).
 - `protegido`: visível na classe e nas subclasses, verificado na compilação e na execução.
 - Propriedades declaradas são as únicas que existem: atribuir propriedade não declarada é erro (evita o erro de digitação `isto.sado = 10` criar campo novo).
 - `isto` dentro de método; método que não usa `isto` recebe dica "poderia ser estático".
@@ -362,6 +380,8 @@ Sintaxe igual à da Delégua, `@nome.pontuado(chave = valor)`, aplicável a clas
 
 `refletir(valor)` devolve um registro `Reflexão` com `nome`, `tipo` (`classe`, `registro`, `enumeração`...), `pai`, `campos`, `métodos`, `decoradores` e `decoradoresDe` (decoradores de cada método). `@memorizar` vale para funções (o resultado de um método pode depender do estado do objeto) e `@obsoleto` para funções e métodos; decoradores com outros nomes são aceitos como anotações, e um nome parecido com um decorador do Gandr (`@memoriza`) dá erro com sugestão.
 
+Estado dos decoradores de ensino: `@pura` é conferido pelo verificador (E2065, ver seção 6). `@complexidade("O(n log n)")` aceita a notação O, Θ ou Ω entre aspas e aparece na `ajuda` da função ou da classe; não há medição automática (para medir, use `complexidade(f)` e `contar operações`). `@limiteTempo` recebe um texto com unidade (`"2s"`, `"1,5s"`, `"500ms"`) ou um número de segundos, já que `2s` sem aspas não é um literal do Gandr; no `gandr testar` (e no corretor), o teste cujo corpo passar do limite falha com E3070, sem contar os ganchos `antesDeCada` e `depoisDeCada`. Fora de uma função `@teste` ele dá o aviso W0112. Argumentos inválidos nos três dão E2066, e nenhum deles se aplica a classes (E2040).
+
 ### 7.5 Estado da implementação (fase 2)
 Tudo o que está nesta seção roda na versão atual e está coberto pela suíte de conformidade (`conformidade/11_classes` a `conformidade/22_pilares`), com a saída ou as mensagens de erro exatas. Diferenças em relação ao texto acima:
 
@@ -393,6 +413,7 @@ exportar { área } de geometria             // reexportação (cobre "para reexp
 - Tipos de outros módulos podem ser usados em anotações: `var c: geometria.Círculo`.
 - Importar nome inexistente é erro com sugestão (na Delégua é ignorado em silêncio).
 - Importação dinâmica `importar("nome")` como expressão, no nível Completo.
+- *Estado:* `exportar { x } de m` e `exportar { x como y } de m` reexportam nomes de outro módulo do projeto (os da biblioteca padrão não podem ser reexportados, E2039); `exportar { a, b como c }` sem `de` exporta nomes já declarados no arquivo. `módulo nome` no topo declara o nome do módulo, que precisa ser o do arquivo sem `.gandr` (E2039 se diferir). `importar("nome")` exige o nome entre aspas, para que o módulo seja achado e verificado antes da execução; o código do topo dele só roda na primeira vez que a expressão é avaliada (se nenhum import estático pedir o mesmo arquivo), e o valor é um objeto `qualquer` com os nomes exportados (`m.função()`, `m.CONSTANTE`). Nome calculado e módulo da biblioteca padrão dão E2039.
 - Pacotes: manifesto `pacote.toml`, trava `pacote.trava`, registro próprio e dependências do GitHub (cobre a Pacoteca).
 
 ## 9. Entrada e saída
@@ -469,6 +490,8 @@ Dicas e avisos não impedem a execução, e as dicas só são procuradas em prog
 
 Um código que não existe no catálogo é erro (E1007). Em caso de dúvida a dica fica quieta: o objetivo é que um programa correto não receba dica falsa.
 
+*Estado:* a gravidade também é ajustável: `#dicas erro D0003, W0101` faz desses códigos erros (o programa não roda) e `#dicas aviso D0005` faz deles avisos; os dois ligam o código se ele estava desligado por padrão, e sem códigos valem para todas as dicas D. Os erros de verdade (códigos E) não mudam.
+
 ### 10.4 Robustez da máquina (estado da implementação)
 Nenhum programa do aluno derruba o processo com um erro do Rust. O que a máquina garante hoje, coberto por `conformidade/25_maquina` e por `crates/gandr_cli/tests/maquina.rs`:
 
@@ -540,6 +563,10 @@ Declarados no topo do arquivo (`#nível algoritmos1`) ou no `pacote.toml` da tur
 | `poo` | a orientação a objetos inteira: classes, `novo`, visibilidade, herança, interfaces, abstratas, polimorfismo, mesclas, extensões, genéricos, sobrecarga de operadores, iteradores próprios, decoradores com reflexão, exceções, registros, enumerações, módulos; anotações obrigatórias em parâmetros e propriedades |
 | `estruturas` | módulos `estruturas` e `algoritmos`, opcionais avançados |
 | `completo` | tudo: FFI, importação dinâmica, `qualquer` |
+
+*Estado:* a partir de `poo`, propriedade de classe sem tipo escrito (`saldo = 0`) dá E2013 com o tipo inferido na sugestão (`saldo: inteiro = ...`), como já acontecia com parâmetros.
+
+*Estado:* em `algoritmos1` os métodos de texto são só os básicos (`tamanho`, `vazio`, `maiúsculo`, `minúsculo`, `aparar`, `contém`/`inclui`, `começaCom`, `terminaCom`, `éNúmero`, `comparar`); os demais (`dividir`, `substituir`, `fatiar`, `encontrar`, `inverter`, `contar`, `linhas`, `caracteres`, `repetir`, `semAcentos`) são texto avançado e dão E2050 até `algoritmos2`.
 
 O professor pode criar níveis próprios (lista de recursos permitidos e proibidos), por exemplo proibir `ordenar()` numa lista em que o aluno deve implementar a ordenação.
 
@@ -710,7 +737,7 @@ instrucao       = se | enquanto | fazer | repita | para | escolha | tente | tend
                 | "continua" [ IDENT ] fim | "falhar" expressao fim
                 | "asserção" expressao [ "," expressao ] fim | expressao fim | bloco ;
 se              = "se" ( expressao | "var" padrao "=" expressao ) bloco [ "senão" ( se | bloco ) ] ;
-enquanto        = "enquanto" expressao bloco ;
+enquanto        = "enquanto" ( expressao | "var" padrao "=" expressao ) bloco ;
 fazer           = ( "fazer" | "faça" ) bloco "enquanto" expressao fim ;
 repita          = "repita" bloco "até" expressao fim ;
 para            = "para" IDENT "de" expressao "até" expressao [ "passo" expressao ] bloco
@@ -721,13 +748,15 @@ escolha         = "escolha" expressao "{" { "caso" padrao { "," padrao } [ "se" 
                   [ "padrão" ":" corpo_caso ] "}" ;
 tente           = "tente" bloco { "pegue" [ "(" IDENT [ ":" tipo { "|" tipo } ] ")" ] bloco }
                   [ "senão" bloco ] [ "finalmente" bloco ] ;
-tendo           = "tendo" expressao "como" IDENT bloco ;
+tendo           = "tendo" [ IDENT "=" ] expressao "como" IDENT bloco ;
 rotulado        = IDENT ":" ( enquanto | para | repita | fazer ) ;
 bloco           = "{" { declaracao } "}" ;
 
-padrao          = "_" | literal | IDENT | tipo IDENT | nome_pontuado "(" [ padrao { "," padrao } ] ")"
-                | "(" padrao { "," padrao } ")" | "[" [ padrao { "," padrao } ] [ "," "..." IDENT ] "]"
-                | expressao ".." expressao | padrao "|" padrao ;
+padrao          = "_" | literal | IDENT | tipo [ IDENT ] | nome_pontuado "(" [ campo_padrao { "," campo_padrao } ] ")"
+                | "(" padrao { "," padrao } ")" | "[" [ item_vetor { "," item_vetor } ] "]"
+                | expressao ( ".." | "..=" ) expressao | padrao "|" padrao ;
+campo_padrao    = [ IDENT ":" ] padrao ;
+item_vetor      = padrao | "..." ( IDENT | "_" ) ;      (* no máximo um "..." por vetor *)
 
 tipo            = tipo_base { "[]" } [ "?" ] | "(" tipo { "," tipo } ")" | "função" "(" [ tipo { "," tipo } ] ")" ":" tipo ;
 tipo_base       = nome_pontuado [ "<" tipo { "," tipo } ">" ] ;

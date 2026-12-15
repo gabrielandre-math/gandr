@@ -1,0 +1,29 @@
+// tendo nome = valor como f: o valor ganha um nome, e finalizar() roda no fim
+classe Arquivo {
+    nome: texto
+    construtor(n: texto) {
+        isto.nome = n
+        escreva("abrindo", n)
+    }
+    ler(): texto { retorna "conteúdo de ${isto.nome}" }
+    finalizar() { escreva("fechando", isto.nome) }
+}
+
+tendo arquivo = novo Arquivo("dados.txt") como f {
+    escreva(f.ler())
+    escreva(arquivo.nome == f.nome)
+}
+
+// o nome só vale dentro do tendo, então pode ser usado de novo
+tendo arquivo = novo Arquivo("notas.txt") como f {
+    escreva(f.ler())
+}
+
+// finalizar() roda mesmo com erro
+tente {
+    tendo arquivo = novo Arquivo("ruim.txt") como f {
+        falhar ErroDeValor("falhou no meio")
+    }
+} pegue (erro) {
+    escreva("erro:", erro.mensagem)
+}

@@ -1,0 +1,8 @@
+#nível algoritmos1
+var n = 3
+escolha n {
+    caso x se x > 2:
+        escreva("grande")
+    caso _:
+        escreva("pequeno")
+}

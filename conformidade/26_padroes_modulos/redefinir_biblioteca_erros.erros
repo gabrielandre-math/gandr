@@ -1,0 +1,20 @@
+erro[E2070]: `tamanho` é uma função da biblioteca
+ --> redefinir_biblioteca_erros.gandr:1:5
+  |
+1 | var tamanho = 3
+  |     ^^^^^^^ redefine a função da biblioteca
+  |
+  = explicação: depois desta declaração, `tamanho(...)` deixaria de chamar a função da biblioteca em todo o arquivo
+  = sugestão: use outro nome; se a troca é de propósito, escreva `substituir var tamanho = ...`
+  = saiba mais: gandr explicar E2070
+
+erro[E2070]: `raiz` é uma função da biblioteca
+ --> redefinir_biblioteca_erros.gandr:2:8
+  |
+2 | função raiz(x: real): real {
+  |        ^^^^ redefine a função da biblioteca
+  |
+  = explicação: depois desta declaração, `raiz(...)` deixaria de chamar a função da biblioteca em todo o arquivo
+  = sugestão: use outro nome; se a troca é de propósito, escreva `substituir função raiz(...)`
+  = saiba mais: gandr explicar E2070
+

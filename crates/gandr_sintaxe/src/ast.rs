@@ -65,6 +65,9 @@ pub struct Programa {
     pub documentacao: Vec<Documentacao>,
     /// Dicas pedagógicas ligadas ou desligadas por `#dicas` no topo do arquivo.
     pub dicas: ConfigDicas,
+    /// Declarações do topo escritas com `substituir` (redefinem uma função
+    /// da biblioteca), pelo id do nome declarado.
+    pub substituidos: Vec<Id>,
 }
 
 /// Um comentário de documentação. Vale para a declaração que começa entre
@@ -99,9 +102,27 @@ pub struct ConfigDicas {
     pub ligar_todas: bool,
     pub desligadas: Vec<String>,
     pub ligadas: Vec<String>,
+    /// `#dicas erro D0003`: códigos que passam a ser erros (o programa não roda).
+    /// `"D"` sozinho vale para todas as dicas.
+    pub como_erro: Vec<String>,
+    /// `#dicas aviso D0003`: códigos que passam a ser avisos.
+    pub como_aviso: Vec<String>,
 }
 
 impl ConfigDicas {
+    /// Gravidade pedida para o código (`Some(true)`: erro; `Some(false)`: aviso).
+    pub fn gravidade(&self, codigo: &str) -> Option<bool> {
+        let casa =
+            |c: &String| c.eq_ignore_ascii_case(codigo) || (c == "D" && codigo.starts_with('D'));
+        if self.como_erro.iter().any(casa) {
+            Some(true)
+        } else if self.como_aviso.iter().any(casa) {
+            Some(false)
+        } else {
+            None
+        }
+    }
+
     /// O diagnóstico de código `codigo` deve aparecer? `padrao` diz se ele
     /// aparece quando nada foi configurado.
     pub fn ativa(&self, codigo: &str, padrao: bool) -> bool {
@@ -273,13 +294,144 @@ pub enum PadraoCaso {
         fim: Expr,
         inclusivo: bool,
     },
+    /// Padrão com formas além das simples (curinga, tipo, tupla, vetor,
+    /// alternativas, campos por nome, padrões aninhados).
+    Completo(Padrao),
 }
 
 #[derive(Debug, Clone)]
 pub struct Caso {
     pub padroes: Vec<PadraoCaso>,
+    /// Guarda do caso: `caso texto t se t.vazio():`.
+    pub guarda: Option<Expr>,
     pub corpo: Bloco,
     pub span: Span,
+}
+
+/// Padrão do casamento de padrões (`escolha`, `se var`, `enquanto var`).
+#[derive(Debug, Clone)]
+pub enum Padrao {
+    /// `_`: casa qualquer valor sem dar nome a ele.
+    Curinga(Span),
+    /// Literal (`1`, `-2.5`, `"sim"`, `'a'`, `verdadeiro`, `nulo`) ou
+    /// constante qualificada (`Cor.Azul`).
+    Valor(Expr),
+    /// Um nome sozinho: variante sem campos da enumeração do valor, ou um
+    /// nome novo que recebe o valor.
+    Nome(Decl),
+    /// `texto t`, `Gato g`, `Gato _`: testa o tipo e dá um nome ao valor.
+    Tipo {
+        tipo: TipoAst,
+        decl: Option<Decl>,
+        span: Span,
+    },
+    /// `Círculo(r)`, `Forma.Círculo(0.0)`, `Ponto(x: 0, y: b)`: variante de
+    /// enumeração, registro ou objeto de classe, com padrões para os campos.
+    Construtor {
+        qualificador: Option<String>,
+        nome: String,
+        span_nome: Span,
+        campos: Vec<CampoPadrao>,
+        span: Span,
+    },
+    /// `(a, b)`
+    Tupla(Vec<Padrao>, Span),
+    /// `[a, b, ...resto]`: `resto` guarda a posição do `...` e o nome.
+    Vetor {
+        itens: Vec<Padrao>,
+        resto: Option<RestoPadrao>,
+        span: Span,
+    },
+    /// `1..10`, `'a'..='z'`
+    Intervalo {
+        inicio: Expr,
+        fim: Expr,
+        inclusivo: bool,
+        span: Span,
+    },
+    /// `1 | 2 | 3`
+    Alternativas(Vec<Padrao>, Span),
+}
+
+/// Um campo num padrão de construtor: `x: 0` (por nome) ou `0` (pela posição).
+#[derive(Debug, Clone)]
+pub struct CampoPadrao {
+    pub nome: Option<(String, Span)>,
+    pub padrao: Padrao,
+}
+
+/// `...resto` dentro de um padrão de vetor.
+#[derive(Debug, Clone)]
+pub struct RestoPadrao {
+    /// Quantos padrões vêm antes do `...`.
+    pub posicao: usize,
+    pub decl: Option<Decl>,
+    pub span: Span,
+}
+
+impl Padrao {
+    pub fn span(&self) -> Span {
+        match self {
+            Padrao::Curinga(s) | Padrao::Tupla(_, s) | Padrao::Alternativas(_, s) => *s,
+            Padrao::Valor(e) => e.span,
+            Padrao::Nome(d) => d.span,
+            Padrao::Tipo { span, .. }
+            | Padrao::Construtor { span, .. }
+            | Padrao::Vetor { span, .. }
+            | Padrao::Intervalo { span, .. } => *span,
+        }
+    }
+
+    /// Visita as expressões de dentro do padrão (literais, limites de intervalo).
+    pub fn expressoes<'a>(&'a self, v: &mut Vec<&'a Expr>) {
+        match self {
+            Padrao::Valor(e) => v.push(e),
+            Padrao::Intervalo { inicio, fim, .. } => {
+                v.push(inicio);
+                v.push(fim);
+            }
+            Padrao::Construtor { campos, .. } => {
+                for c in campos {
+                    c.padrao.expressoes(v);
+                }
+            }
+            Padrao::Tupla(itens, _)
+            | Padrao::Alternativas(itens, _)
+            | Padrao::Vetor { itens, .. } => {
+                for p in itens {
+                    p.expressoes(v);
+                }
+            }
+            Padrao::Curinga(_) | Padrao::Nome(_) | Padrao::Tipo { .. } => {}
+        }
+    }
+
+    /// Nomes que o padrão pode declarar (um nome solto pode ser variante).
+    pub fn nomes<'a>(&'a self, v: &mut Vec<&'a Decl>) {
+        match self {
+            Padrao::Nome(d) => v.push(d),
+            Padrao::Tipo { decl: Some(d), .. } => v.push(d),
+            Padrao::Construtor { campos, .. } => {
+                for c in campos {
+                    c.padrao.nomes(v);
+                }
+            }
+            Padrao::Vetor { itens, resto, .. } => {
+                for p in itens {
+                    p.nomes(v);
+                }
+                if let Some(RestoPadrao { decl: Some(d), .. }) = resto {
+                    v.push(d);
+                }
+            }
+            Padrao::Tupla(itens, _) | Padrao::Alternativas(itens, _) => {
+                for p in itens {
+                    p.nomes(v);
+                }
+            }
+            _ => {}
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -386,7 +538,8 @@ pub enum InstrK {
         corpo: Bloco,
     },
     Importar(Importacao),
-    /// `exportar` antes de uma declaração.
+    /// `exportar` antes de uma declaração; `exportar { a, b como c } de m`
+    /// (reexportação) guarda um `Importar` dentro.
     Exportar(Box<Instr>),
     /// `tipo Matriz = real[][]`: outro nome para um tipo.
     ApelidoTipo {
@@ -394,6 +547,23 @@ pub enum InstrK {
         span_nome: Span,
         tipo: TipoAst,
     },
+    /// `se var padrão = valor { } senão { }`: o bloco roda se o valor casar
+    /// com o padrão (um nome sozinho casa com qualquer valor que não seja nulo).
+    SeVar {
+        padrao: Padrao,
+        valor: Expr,
+        entao: Bloco,
+        senao: Option<Box<Instr>>,
+    },
+    /// `enquanto var padrão = valor { }`: repete enquanto o valor casar.
+    EnquantoVar {
+        padrao: Padrao,
+        valor: Expr,
+        corpo: Bloco,
+        rotulo: Option<Rotulo>,
+    },
+    /// `módulo nome` no topo do arquivo: diz o nome do módulo.
+    Modulo(Decl),
     /// Instrução que não pôde ser analisada (o erro já foi registrado).
     Invalida,
 }
@@ -402,6 +572,8 @@ pub enum InstrK {
 pub struct Pegue {
     pub decl: Option<Decl>,
     pub tipo: Option<TipoAst>,
+    /// Os outros tipos de `pegue (erro: A | B | C)` (depois do primeiro).
+    pub outros_tipos: Vec<TipoAst>,
     pub corpo: Bloco,
     pub span: Span,
 }
@@ -732,6 +904,8 @@ pub enum ExprK {
         nome: String,
         span_nome: Span,
     },
+    /// `importar("nome")` usado como valor (importação dinâmica).
+    ImportarDinamico(Box<Expr>),
     /// `x é Tipo` e `x não é Tipo`.
     Eh {
         valor: Box<Expr>,

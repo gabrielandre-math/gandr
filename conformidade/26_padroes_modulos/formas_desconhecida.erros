@@ -1,0 +1,9 @@
+erro[E1007]: `#formas` espera `imperativa`, `infinitiva` ou `ambas`
+ --> formas_desconhecida.gandr:1:9
+  |
+1 | #formas gerundio
+  |         ^^^^^^^^ forma desconhecida
+  |
+  = sugestão: escreva `#formas imperativa` para `retorna`, `escolha`, `tente`... ou `#formas infinitiva` para `retornar`, `escolher`, `tentar`...
+  = saiba mais: gandr explicar E1007
+

@@ -1,4 +1,4 @@
-função somar(a: inteiro, b: inteiro): inteiro { retorna a + b }
+substituir função somar(a: inteiro, b: inteiro): inteiro { retorna a + b }
 função multiplicar(a: inteiro, b: inteiro): inteiro { retorna a * b }
 var operações = {"+": somar, "*": multiplicar}
 para cada (símbolo, op) em operações {

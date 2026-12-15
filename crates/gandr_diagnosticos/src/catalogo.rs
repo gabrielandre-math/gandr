@@ -63,7 +63,7 @@ catalogo! {
     "`sustar` e `continua` só existem dentro de um laço, e `retorna` só existe dentro de uma função. Fora deles não há para onde sair.";
 
     "E1007", "diretiva desconhecida",
-    "Diretivas começam com # no topo do arquivo. Há duas: #nível, com os níveis algoritmos1, algoritmos2, poo, estruturas e completo, e #dicas, que liga ou desliga avisos e dicas pelo código (sem códigos, vale para todas as dicas D).\n\nExemplo:\n    #nível algoritmos1\n    #dicas desligar D0003, D0010\n    #dicas ligar D0009";
+    "Diretivas começam com # no topo do arquivo. Há três: #nível, com os níveis algoritmos1, algoritmos2, poo, estruturas e completo; #dicas, que liga ou desliga avisos e dicas pelo código (sem códigos, vale para todas as dicas D) ou muda a gravidade deles (`#dicas erro D0003`, `#dicas aviso D0005`); e #formas, que aceita só as palavras no imperativo (imperativa), só no infinitivo (infinitiva) ou as duas (ambas).\n\nExemplo:\n    #nível algoritmos1\n    #dicas desligar D0003, D0010\n    #dicas ligar D0009\n    #dicas erro W0101\n    #formas imperativa";
 
     "E1008", "recurso ainda não implementado",
     "Este recurso faz parte da especificação do Gandr, mas ainda não chegou nesta versão. A mensagem diz o que fazer enquanto isso, quando há uma alternativa.";
@@ -82,6 +82,12 @@ catalogo! {
 
     "E1022", "desestruturação mal escrita",
     "`var [a, b, ...resto] = v` separa um vetor e `var {nome, idade} = r` separa campos. O resto (`...nome`) só existe na forma com colchetes e fica por último, porque recebe todos os elementos que sobram. Como os nomes recebem partes de um valor, a desestruturação sempre precisa de `=` e do valor.\n\nErrado:\n    var [primeiro, ...meio, último] = v\n    var {nome, ...outros} = pessoa\n    var [a, b]: inteiro[]\n\nCerto:\n    var [primeiro, ...resto] = v\n    var {nome, idade} = pessoa\n    var [a, b] = [1, 2]";
+
+    "E1023", "forma da palavra fora da escolhida em #formas",
+    "Várias palavras reservadas têm duas formas, imperativa e infinitiva: retorna/retornar, escolha/escolher, repita/repetir, continua/continuar, tente/tentar, pegue/pegar e faça/fazer. Sem diretiva, as duas valem. Com `#formas imperativa` no topo do arquivo, só a imperativa vale; com `#formas infinitiva`, só a infinitiva. Isso ajuda a turma a escrever do mesmo jeito.\n\nErrado:\n    #formas imperativa\n    função dobro(x: inteiro): inteiro { retornar x * 2 }\n\nCerto:\n    #formas imperativa\n    função dobro(x: inteiro): inteiro { retorna x * 2 }";
+
+    "E1024", "palavra de outra linguagem",
+    "A instrução começa com uma palavra de outra linguagem de programação (`while`, `for`, `if`, `return`, `break`, `function`...) ou com uma forma em português que o Gandr não usa (`quebrar`, `parar`). O Gandr tem palavras próprias para cada uma delas, e a mensagem diz qual usar.\n\nErrado:\n    while x < 10 {\n        x += 1\n    }\n\nCerto:\n    enquanto x < 10 {\n        x += 1\n    }\n\nAlgumas trocas: while -> enquanto, for -> para, if -> se, else -> senão, return -> retorna, break e quebrar -> sustar, continue -> continua, function e def -> função, switch -> escolha, try -> tente, catch -> pegue, throw -> falhar.";
 
     "E1501", "caractere inesperado no dialeto",
     "O tradutor de dialetos (VisuAlg, Portugol Studio ou Delégua) encontrou um caractere que não faz parte da linguagem do arquivo. A posição indicada é a do arquivo original.\n\nErrado (VisuAlg):\n    x <- 10 $\n\nCerto:\n    x <- 10";
@@ -150,7 +156,7 @@ catalogo! {
     "Vetores e textos são indexados por inteiro, começando em 0. Dicionários são indexados pelo tipo da chave.\n\nErrado:\n    v[1.5]\n    v[\"0\"]\n\nCerto:\n    v[1]";
 
     "E2013", "tipo desconhecido",
-    "O nome usado como tipo não existe. Tipos disponíveis: inteiro, real, lógico, texto, caractere, qualquer, vazio, T[] (vetor), dicionário<K, V>, (A, B) (tupla), T? (opcional) e função(A): R.";
+    "O nome usado como tipo não existe. Tipos disponíveis: inteiro, real, lógico, texto, caractere, qualquer, vazio, T[] (vetor), dicionário<K, V>, (A, B) (tupla), T? (opcional) e função(A): R. O mesmo código aparece quando falta o tipo onde ele é obrigatório: parâmetros e propriedades de classe a partir do nível poo, e campos iniciados só com `nulo`.";
 
     "E2014", "valor não pode ser percorrido",
     "`para cada` percorre vetores, textos (caractere por caractere), dicionários (pares chave e valor) e intervalos (1..10). Números não podem ser percorridos; use um intervalo.\n\nErrado:\n    para cada i em 10 { ... }\n\nCerto:\n    para cada i em 0..10 { ... }\n    para i de 0 até 9 { ... }";
@@ -204,7 +210,7 @@ catalogo! {
     "`super` só existe dentro de métodos de uma classe que herda de outra. Se o construtor da classe mãe recebe argumentos, o construtor da filha precisa chamar `super.construtor(...)` com eles.\n\nErrado:\n    classe Aluno herda Pessoa {\n        construtor(nome: texto, curso: texto) { isto.curso = curso }\n    }\n\nCerto:\n    classe Aluno herda Pessoa {\n        construtor(nome: texto, curso: texto) {\n            super.construtor(nome)\n            isto.curso = curso\n        }\n    }";
 
     "E2037", "variante ou padrão inválido",
-    "Num `escolha` sobre uma enumeração, cada `caso` usa uma variante da enumeração, com o mesmo número de nomes que a variante tem de campos.\n\nErrado:\n    enumeração Forma { Círculo(raio: real), Quadrado(lado: real) }\n    escolha f { caso Círculo(r, x): escreva(r) }\n\nCerto:\n    escolha f {\n        caso Círculo(r): escreva(r)\n        caso Quadrado(l): escreva(l)\n    }";
+    "O padrão do `caso` (ou do `se var` e do `enquanto var`) não combina com o valor. Cada forma de padrão casa com um tipo de valor:\n\n    caso 1 | 2 | 3:            alternativas (sem dar nomes)\n    caso 4..=9:                intervalo\n    caso x se x < 0:           nome com guarda\n    caso _:                    qualquer valor\n    caso texto t:              tipo (t é o valor já como texto)\n    caso (0, y):               tupla com o mesmo número de elementos\n    caso [primeiro, ...resto]: vetor (um `...` no máximo)\n    caso Círculo(r):           variante, com um nome ou padrão por campo\n    caso Ponto(x: 0):          registro ou variante pelos nomes dos campos\n\nErrado:\n    enumeração Forma { Círculo(raio: real), Quadrado(lado: real) }\n    escolha f { caso Círculo(r, x): escreva(r) }\n\nCerto:\n    escolha f {\n        caso Círculo(r) se r > 10.0: escreva(\"grande\")\n        caso Círculo(r): escreva(r)\n        caso Quadrado(lado: l): escreva(l)\n    }\n\nNomes não podem aparecer em padrões alternativos (`caso 1 | x`), nem num caso com vários padrões separados por vírgula: quando outro padrão casa, o nome ficaria sem valor.";
 
     "E2038", "erro inválido em falhar ou pegue",
     "`falhar` recebe um objeto de erro (como `ErroDeValor(\"mensagem\")`) ou um texto. `pegue (e: Tipo)` só aceita classes que herdam de `Erro`.\n\nErrado:\n    falhar 42\n\nCerto:\n    falhar ErroDeValor(\"o valor precisa ser positivo\")";
@@ -239,11 +245,23 @@ catalogo! {
     "E2064", "`nunca` usado do jeito errado",
     "`nunca` é o tipo de retorno de uma função que não volta para quem a chamou: ela sempre falha ou fica num laço sem fim. Por isso o corpo não pode chegar ao fim nem ter `retorna`, e nenhuma variável ou parâmetro tem esse tipo. Em troca, depois de chamar uma função `nunca` o verificador sabe que o resto do bloco não roda, e uma função que precisa devolver valor pode terminar com essa chamada.\n\nErrado:\n    função erro(msg: texto): nunca {\n        escreva(msg)\n    }\n\nCerto:\n    função erro(msg: texto): nunca {\n        falhar Erro(msg)\n    }\n    função sinal(n: inteiro): texto {\n        se n > 0 { retorna \"positivo\" }\n        se n < 0 { retorna \"negativo\" }\n        erro(\"zero não tem sinal\")\n    }";
 
+    "E2065", "efeito numa função @pura",
+    "A função (ou método) está marcada com `@pura`, que promete calcular o resultado só a partir dos parâmetros. Dentro dela não vale mudar uma variável de fora, alterar o conteúdo de um vetor, dicionário ou objeto recebido (`v[0] = 1`, `v.adicionar(x)`, `isto.campo = x`), escrever, ler, mexer com arquivos nem depender do relógio ou de sorteio. Também não vale chamar outra função que faça uma dessas coisas. Variáveis criadas dentro da própria função podem mudar à vontade.\n\nErrado:\n    var total = 0\n    @pura\n    função somar(v: inteiro[]): inteiro {\n        para cada x em v { total += x }\n        retorna total\n    }\n\nCerto:\n    @pura\n    função somar(v: inteiro[]): inteiro {\n        var total = 0\n        para cada x em v { total += x }\n        retorna total\n    }";
+
+    "E2066", "argumento inválido em decorador de ensino",
+    "Os decoradores de ensino têm argumentos fixos. `@pura` não recebe nenhum. `@complexidade` recebe a notação O entre aspas, com os parênteses fechados: `@complexidade(\"O(n log n)\")` (valem também `Θ(...)` e `Ω(...)`); ela aparece na `ajuda` da função. `@limiteTempo` recebe um tempo positivo, como texto com a unidade (`\"2s\"`, `\"1,5s\"`, `\"500ms\"`) ou como número de segundos (`2`, `0.5`); no `gandr testar`, o teste que passar do limite falha.\n\nErrado:\n    @complexidade(n)\n    @limiteTempo(\"duas horas\")\n\nCerto:\n    @complexidade(\"O(n)\")\n    @limiteTempo(\"2s\")";
+
     "E2067", "parâmetro variádico que não é vetor",
     "Os argumentos que sobram chegam ao parâmetro variádico juntos num vetor, então o tipo dele é sempre um vetor: `...valores: real[]` recebe cada argumento como real e, dentro da função, `valores` é um real[]. Sem tipo, cada argumento pode ser de qualquer tipo.\n\nErrado:\n    função média(...valores: real): real { }\n\nCerto:\n    função média(...valores: real[]): real {\n        se valores.tamanho() == 0 { retorna 0.0 }\n        retorna valores.somar() / valores.tamanho()\n    }\n    escreva(média(7.5, 8.0, 9.5))";
 
     "E2068", "`??=` em valor que não é opcional",
     "`x ??= v` guarda `v` em `x` só quando `x` é nulo; é o mesmo que `se x == nulo { x = v }`. Por isso o lado esquerdo precisa ser opcional (`T?`): um valor que não é opcional nunca é nulo e a atribuição nunca aconteceria.\n\nErrado:\n    var total = 10\n    total ??= 5\n\nCerto:\n    var total: inteiro? = nulo\n    total ??= 5      // total agora é 5\n    total ??= 8      // continua 5";
+
+    "E2069", "variável usada antes de receber valor",
+    "A variável foi declarada sem valor e o seu tipo não tem valor padrão (objetos de classes, registros e enumerações, funções e conjuntos). Num dos caminhos até o uso ela ainda não recebeu nada, então valeria nulo e o programa pararia ali. A verificação segue os caminhos do programa: um `se` sem `senão`, um laço que pode não rodar e um `tente` que pode falhar antes da atribuição não contam como atribuição certa.\n\nErrado:\n    var p: Ponto\n    se lido { p = novo Ponto() }\n    escreva(p.x)\n\nCerto:\n    var p: Ponto\n    se lido { p = novo Ponto() } senão { p = novo Ponto(0, 0) }\n    escreva(p.x)\n\nTipos com valor padrão (inteiro, real, texto, lógico, caractere, vetores, dicionários) recebem só a dica D0002.";
+
+    "E2070", "redefinição de função da biblioteca",
+    "A declaração no topo do arquivo usa o nome de uma função global da biblioteca (`tamanho`, `somar`, `texto`, `raiz`...). Depois dela, o nome passaria a ser a sua variável ou função em todo o arquivo, e a da biblioteca sumiria sem aviso. Se a troca é de propósito, escreva `substituir` na frente da declaração.\n\nErrado:\n    var tamanho = 3\n    escreva(tamanho([1, 2]))   // tamanho já não é a função\n\nCerto:\n    var largura = 3\n\nOu, de propósito:\n    substituir função somar(n: inteiro): inteiro { ... }";
 
     "E2101", "nome não definido",
     "O nome não foi declarado antes de ser usado, ou foi declarado num bloco que já fechou. Confira a grafia: o Gandr diferencia `media` de `média` e sugere o nome mais parecido.";
@@ -362,6 +380,8 @@ catalogo! {
     "E3073", "processo não pôde rodar",
     "`sistema.executar` não conseguiu iniciar o programa pedido: ele não existe, não está no caminho (PATH) ou o ambiente não permite criar processos (como no editor do navegador).\n\nConfira o nome do programa e teste no terminal antes.";
 
+    "E3074", "teste passou do limite de tempo",
+    "A função de teste está marcada com `@limiteTempo` e o corpo dela levou mais do que o limite para terminar. O teste falha mesmo que as afirmações tenham passado: o limite serve para cobrar uma solução eficiente (por exemplo, ordenar 100.000 números em menos de um segundo). Os ganchos `antesDeCada` e `depoisDeCada` não entram na conta.\n\nConfira se o algoritmo tem a complexidade esperada (um laço dentro de outro sobre os mesmos dados costuma ser O(n²)) ou, se o limite estava apertado demais, aumente-o: `@limiteTempo(\"2s\")`.";
 
     "E3099", "erro interno do Gandr",
     "Isto é um defeito do Gandr, não do seu programa. Por favor, relate em github.com/gabrielandre-math/gandr com o código que causou o erro.";
@@ -370,22 +390,31 @@ catalogo! {
     "A variável recebe valor mas nunca é lida. Pode ser um resto de código ou um erro de digitação em outro lugar. Se for proposital, comece o nome com _.";
 
     "W0102", "nome esconde outro",
-    "Uma variável num bloco interno tem o mesmo nome de outra de fora. Dentro do bloco, o nome se refere só à de dentro, o que costuma confundir.";
+    "Uma variável num bloco interno tem o mesmo nome de outra de fora (da mesma função ou uma variável global do arquivo). Dentro do bloco, o nome se refere só à de dentro, o que costuma confundir.";
 
     "W0103", "o laço não executa nenhuma vez",
     "No `para i de A até B`, o passo padrão é 1. Se A é maior que B, o laço não executa. Para contar para baixo, escreva o passo:\n\n    para i de 10 até 1 passo -1 { escreva(i) }";
 
     "W0104", "código inalcançável",
-    "As instruções depois de `retorna`, `sustar` ou `continua` no mesmo bloco nunca executam.";
+    "As instruções depois de `retorna`, `sustar` ou `continua` no mesmo bloco nunca executam. Num `escolha`, um `caso` que vem depois de outro que já casa com qualquer valor (como `caso _:` ou `caso n:`), ou depois de casos que já cobrem todos os valores, também nunca executa.\n\nErrado:\n    escolha n {\n        caso _: escreva(\"outro\")\n        caso 0: escreva(\"zero\")\n    }\n\nCerto:\n    escolha n {\n        caso 0: escreva(\"zero\")\n        caso _: escreva(\"outro\")\n    }";
 
     "W0105", "escolha não cobre todas as variantes",
-    "O `escolha` sobre uma enumeração não tem `caso` para todas as variantes nem um `padrão`. Se o valor for uma variante esquecida, nenhum caso executa.\n\nAcrescente os casos que faltam ou um `padrão { }`.";
+    "O `escolha` sobre uma enumeração não tem `caso` para todas as variantes nem um `padrão`. Se o valor for uma variante esquecida, nenhum caso executa. O mesmo vale para lógicos (faltou `verdadeiro` ou `falso`), opcionais (faltou `nulo`) e vetores (faltou algum tamanho, como o vetor vazio). Casos com guarda (`caso x se ...`) não contam, porque a guarda pode ser falsa.\n\nAcrescente os casos que faltam, um `caso _:` ou um `padrão { }`.";
 
     "W0106", "pegue inalcançável",
     "Um `pegue` anterior já trata esse tipo de erro (ou uma classe mãe dele), então este nunca executa. Coloque os `pegue` mais específicos primeiro.\n\nErrado:\n    tente { ... } pegue (e: Erro) { ... } pegue (e: ErroDeValor) { ... }\n\nCerto:\n    tente { ... } pegue (e: ErroDeValor) { ... } pegue (e: Erro) { ... }";
 
     "W0107", "uso de algo obsoleto",
     "A função ou método foi marcado com `@obsoleto` por quem o escreveu: ele ainda funciona, mas deve ser trocado. A mensagem do aviso diz o que usar no lugar.";
+
+    "W0110", "padrão que sempre casa",
+    "`se var` e `enquanto var` servem para valores que podem não casar com o padrão: opcionais (`T?`), que podem ser nulos, e padrões que testam variantes, tamanhos ou valores. Quando o padrão casa com qualquer valor, o `senão` nunca executa e o `enquanto var` nunca para.\n\nErrado:\n    var n = 3\n    se var x = n { escreva(x) }\n\nCerto:\n    var nome: texto? = procurar(\"ana\")\n    se var x = nome { escreva(x) } senão { escreva(\"não achei\") }";
+
+    "W0111", "`substituir` sem nada a substituir",
+    "`substituir` na frente de uma declaração diz que ela redefine de propósito uma função global da biblioteca. Não há função da biblioteca com esse nome, então o `substituir` não faz nada e pode ser tirado.";
+
+    "W0112", "limite de tempo fora de teste",
+    "`@limiteTempo` só é aplicado pelo `gandr testar`, nas funções marcadas com `@teste`. Numa função comum ele não muda nada: a função roda sem limite. Marque a função com `@teste` ou tire o decorador.\n\nCerto:\n    @teste\n    @limiteTempo(\"1s\")\n    função ordena_rapido() {\n        afirmar.igual(ordenado([3, 1, 2]), [1, 2, 3])\n    }";
 
     "W0150", "divisão da Delégua",
     "Na Delégua, `/` divide e dá um número que pode não ter casas decimais (10 / 2 escreve 5). No Gandr, `/` sempre dá um real (10 / 2 é 5.0), e `\\` é a divisão inteira.\n\nDelégua:\n    escreva(10 / 2)\n\nGandr:\n    escreva(10 \\ 2)";
