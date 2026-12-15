@@ -108,6 +108,12 @@
         prepararExecucao(semente);
         return chamar('rastrear_projeto', [textoDoProjeto(projeto), entrada], [maxPassos || 0]);
       },
+      // terminal: a sessão fica viva enquanto esta instância do .wasm existir
+      replAvaliar: (texto, limite) => {
+        prepararExecucao();
+        return chamar('repl_avaliar', [texto], [limite || 0]);
+      },
+      replReiniciar: () => chamar('repl_reiniciar', []),
       // `arquivo` vazio roda todos os *.teste.gandr do projeto
       testarProjeto: (projeto, arquivo, filtro, limite, semente) => {
         prepararExecucao(semente);

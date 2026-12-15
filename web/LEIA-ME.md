@@ -12,6 +12,7 @@ O que o editor faz:
   navegador, exportar e importar o projeto como `.zip` ou `.json`;
 - compartilha o arquivo aberto ou o projeto inteiro por um link com o código
   comprimido dentro da URL;
+- terminal interativo (REPL) na aba Terminal, como `gandr repl`;
 - aba Testes: roda os arquivos `*.teste.gandr` do projeto com o módulo
   `testes` e mostra o que passou e o que falhou, com link para a linha;
 - exemplos separados por nível (Algoritmos 1, Algoritmos 2, POO, padrões de
@@ -136,6 +137,25 @@ sem erro com a sua entrada.
 
 Um exemplo aberto é um projeto temporário: só é guardado no navegador quando
 você muda alguma coisa nele.
+
+## Terminal
+
+A aba **Terminal** é o `gandr repl` no navegador: cada trecho digitado é
+compilado no mesmo contexto e roda na mesma máquina virtual, então variáveis,
+funções e classes declaradas continuam valendo; o valor de uma expressão
+aparece logo abaixo (textos entre aspas). Enter avalia, Shift+Enter quebra a
+linha e um bloco com `{`, `(` ou `[` aberto continua na linha seguinte. As
+setas trazem os comandos anteriores. Comandos: `:ajuda`, `:limpar` (esquece as
+declarações) e `:tela` (limpa a tela).
+
+- O terminal tem um trabalhador só dele, criado quando a aba abre pela primeira
+  vez. A sessão fica guardada na instância do `.wasm` desse trabalhador
+  (`gandr_web::terminal`, exportações `repl_avaliar` e `repl_reiniciar`).
+- Cada trecho tem o mesmo limite de instruções do Executar. O botão Parar
+  encerra o trabalhador, e com ele a sessão.
+- O terminal não usa o campo de entrada: `leia()` avisa que a entrada acabou.
+- Não há `importar` de arquivos do projeto no terminal (só módulos da
+  biblioteca padrão).
 
 ## Aba Testes
 

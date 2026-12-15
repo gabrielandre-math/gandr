@@ -108,6 +108,7 @@ dependencies = [
  "gandr_dialetos",
  "gandr_formatador",
  "gandr_padrao",
+ "gandr_semantica",
  "gandr_sintaxe",
  "gandr_vm",
 ]
