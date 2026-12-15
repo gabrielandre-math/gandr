@@ -1051,13 +1051,14 @@ impl<'a> Parser<'a> {
             span: self.desde(inicio),
         };
         self.pular_nls();
-        // bloco sem trecho próprio: as duas instruções ficam no escopo de fora
+        // bloco próprio: o nome do valor só vale dentro do `tendo`
+        let span = self.desde(inicio);
         Ok(Instr {
             tipo: InstrK::Bloco(Bloco {
                 instrucoes: vec![decl_var, tendo],
-                span: Span::new(0, 0),
+                span,
             }),
-            span: self.desde(inicio),
+            span,
         })
     }
 

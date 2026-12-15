@@ -1,0 +1,3 @@
+tendo outro = 4 {
+    escreva(outro)
+}

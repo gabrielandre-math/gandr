@@ -1,0 +1,3 @@
+tendo numero = 3 como f {
+    escreva(f)
+}
