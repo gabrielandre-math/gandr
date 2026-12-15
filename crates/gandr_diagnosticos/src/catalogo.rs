@@ -309,6 +309,12 @@ catalogo! {
     "E2162", "campo do desenho com tipo incompatível",
     "O campo existe, mas não tem o tipo que a forma de `@visualizar` desenha: `itens` e `baldes` precisam ser vetores, `cabeça` e `raiz` precisam guardar um nó (objeto) ou nulo, `adjacência` precisa ser um dicionário, `pai` um vetor de inteiros e `dados` um vetor de vetores.\n\nErrado:\n    @visualizar(como: \"pilha\")\n    classe Pilha {\n        itens: texto = \"\"\n    }\n\nCerto:\n    @visualizar(como: \"pilha\")\n    classe Pilha {\n        itens: texto[] = []\n    }";
 
+    "E2190", "tipo que não passa para o C",
+    "Cada parâmetro de uma função `externo` precisa de um tipo, e o tipo precisa ser um dos que a máquina sabe passar para uma biblioteca em C. São eles: `inteiro` (o `long long` do C, 64 bits), `inteiro32` (o `int`), `real` (o `double`), `texto` (um `const char *` terminado em zero) e `lógico` (um `int` que vale 0 ou 1). No retorno também vale `vazio` (o `void`), ou nenhum tipo.\n\nErrado:\n    externo \"m\" {\n        função cos(x): real              // falta o tipo\n        função soma(v: real[]): real     // vetor não passa\n    }\n\nCerto:\n    externo \"m\" {\n        função cos(x: real): real\n    }\n\nPara passar estruturas, vetores ou ponteiros, escreva em C uma função de apoio que receba só esses tipos.";
+
+    "E2191", "bloco externo mal formado",
+    "O bloco `externo \"biblioteca\" { ... }` declara funções de uma biblioteca nativa (escrita em C) para o programa chamar. Ele tem regras próprias: fica no topo do arquivo (fora de funções e blocos), tem o nome da biblioteca, e cada função tem no máximo 6 parâmetros, sem valor padrão e sem `...`. O limite de 6 vem da tabela fixa de formas de chamada que a máquina usa no lugar da libffi.\n\nErrado:\n    função f() {\n        externo \"m\" { função cos(x: real): real }\n    }\n\nCerto:\n    externo \"m\" {\n        função cos(x: real): real\n    }\n\n    função f() { escreva(cos(0.0)) }\n\nO bloco exige o nível completo e só funciona com permissão para a FFI (veja E3120).";
+
     "E3001", "estouro de inteiro",
     "O resultado não cabe num `inteiro` de 64 bits (o maior é 9223372036854775807). Em vez de dar um número errado em silêncio, o Gandr para e avisa. Fatoriais passam do limite a partir de 21!.\n\nPara números maiores, use `inteiroGrande`, que não tem limite (literal com sufixo g, como `1g`, ou a conversão `inteiroGrande(n)`), ou `real` (aproximado).";
 
@@ -441,6 +447,15 @@ catalogo! {
     "E3090", "gráfico com dados inválidos",
     "O gráfico recebeu dados que não dá para desenhar: rótulos e valores de tamanhos diferentes, valores que não são números, uma pizza com valor negativo ou sem nenhum valor positivo, ou uma série de outro tipo de gráfico.\n\nErrado:\n    gráfico.barras([\"jan\", \"fev\"], [10])\n\nCerto:\n    gráfico.barras([\"jan\", \"fev\"], [10, 12])";
 
+    "E3120", "biblioteca nativa sem permissão",
+    "O programa usa um bloco `externo`, que chama funções de uma biblioteca em C. Uma função em C roda fora das proteções do Gandr: pode ler e apagar arquivos, travar o programa ou corromper a memória se for declarada com os tipos errados. Por isso essa porta vem fechada.\n\nNo terminal, quem roda o programa abre a porta:\n    gandr executar --permitir-ffi programa.gandr\n    gandr compilar --permitir-ffi programa.gandr -o programa\n\nNum projeto com pacote.toml, a permissão pode ficar no arquivo:\n    [permissões]\n    ffi = true\n\nO corretor automático, os testes, o modo isolado e o editor web recusam sempre, mesmo com permissão.";
+
+    "E3121", "biblioteca ou função nativa não encontrada",
+    "A máquina não achou a biblioteca do bloco `externo` ou não achou nela a função declarada. O nome da biblioteca pode ser curto ou um caminho: \"c\" e \"m\" são a libc e a libm do sistema; um nome como \"contas\" vira libcontas.so (Linux), libcontas.dylib (macOS) ou contas.dll (Windows), procurados nos lugares de costume do sistema; um caminho como \"./libcontas.so\" é usado como está. O nome da função tem de ser o do C, exatamente (maiúsculas contam).\n\nExemplo:\n    externo \"m\" {\n        função cos(x: real): real\n    }\n\nA mensagem traz a resposta do sistema, que costuma dizer o que faltou.";
+
+    "E3122", "argumento que não cabe no tipo do C",
+    "O valor passado para uma função `externo` não cabe no tipo de C declarado: um inteiro grande demais para um `inteiro32` (que vai de -2147483648 a 2147483647) ou um texto com o caractere nulo (\\0) no meio, que em C marcaria o fim do texto.\n\nErrado:\n    externo \"c\" { função abs(x: inteiro32): inteiro32 }\n    escreva(abs(5000000000))\n\nCerto: declare o parâmetro como `inteiro` (o `long long` do C) se a função aceitar, ou confira o valor antes de chamar.";
+
     "E3099", "erro interno do Gandr",
     "Isto é um defeito do Gandr, não do seu programa. Por favor, relate em github.com/gabrielandre-math/gandr com o código que causou o erro.";
 
@@ -449,6 +464,18 @@ catalogo! {
 
     "E4002", "função da biblioteca sem tradução",
     "A função ou o método da biblioteca do Gandr ainda não tem versão no módulo de apoio da outra linguagem (`gandr_apoio.py` ou `gandr_apoio.js`), ou um nome do programa não pode virar um nome válido no destino (como um caminho de módulo com caracteres especiais).\n\nO tradutor recusa o programa e aponta cada uso. Com `--forçar`, a chamada é traduzida assim mesmo e falha ao rodar, se chegar a ser executada. A lista do que é traduzido está em docs/traducao.md; para seguir, troque a chamada por um código equivalente com as funções que já têm tradução.";
+
+    "E4101", "construção fora do subconjunto do back-end C",
+    "`gandr compilar --para c` traduz o programa para C legível, uma função de C para cada função do Gandr, mas só para um subconjunto da linguagem: inteiros, reais, lógicos, caracteres e textos; `se`, `escolha`, os laços, `sustar` e `continua` (com rótulos); funções com recursão, valores padrão e argumentos nomeados; vetores desses tipos (também vetores de vetores); `escreva`, `leia` e as funções de matemática mais comuns.\n\nClasses, registros, dicionários, tuplas, opcionais, funções anônimas, exceções, módulos do programa e genéricos ficam de fora. O tradutor recusa o programa e aponta cada uso, para que o C gerado nunca se comporte diferente da máquina do Gandr.\n\nPara um executável com o programa inteiro, use o compilador de sempre, que leva a máquina do Gandr junto:\n    gandr compilar programa.gandr -o programa\n\nA lista completa do subconjunto está em docs/compilacao.md.";
+
+    "E4102", "tipo fora do subconjunto do back-end C",
+    "O back-end C (`gandr compilar --para c`) só sabe representar os tipos básicos (`inteiro`, `real`, `lógico`, `caractere`, `texto`) e vetores deles, inclusive vetores de vetores. Uma variável, um parâmetro ou um retorno de outro tipo, como `qualquer`, `inteiro?`, `dicionário<texto, inteiro>`, uma tupla, uma função guardada em variável ou um objeto de classe, não tem tradução.\n\nUm tipo `qualquer` costuma aparecer quando a variável não tem anotação e o valor inicial não diz o tipo; anotar ajuda:\n    var total: inteiro = 0\n\nSe o programa precisa desses tipos, gere o executável com `gandr compilar programa.gandr`, que aceita a linguagem inteira.";
+
+    "E4103", "função da biblioteca sem versão no back-end C",
+    "A função ou o método da biblioteca padrão ainda não tem versão no apoio em C que vai junto do arquivo gerado por `gandr compilar --para c`. Já têm: `escreva`, `leia` (com `leia.inteiro` e `leia.real`), `tamanho`, `texto`, `inteiro`, `real`, `absoluto`, `raiz`, `potência`, `máximo`, `mínimo`, `caractere`, `vetor(n, valor)`, as funções trigonométricas, logaritmos, `piso` e `teto` de `matemática`, e os métodos mais simples de vetor e texto (veja docs/compilacao.md).\n\nTroque a chamada por um laço ou uma conta equivalente, ou gere o executável com `gandr compilar programa.gandr`, que leva a biblioteca inteira.";
+
+    "E4110", "executável com programa estragado",
+    "Um executável gerado por `gandr compilar` leva o programa anexado no fim do próprio arquivo, com uma soma de verificação. Ao iniciar, ele confere a soma, a versão do formato e a biblioteca padrão com que o programa foi compilado. Este erro aparece quando o arquivo foi alterado ou cortado depois de gerado (uma cópia incompleta, um antivírus, uma ferramenta que mexeu no binário) ou quando o runtime usado em `--runtime` é de outra versão do Gandr.\n\nGere o executável de novo:\n    gandr compilar programa.gandr -o programa\n\nNo macOS, assine depois de gerar (`codesign -s - programa`); outras ferramentas de assinatura podem mexer no arquivo de um jeito que o runtime não reconhece.";
 
     "W0101", "variável nunca usada",
     "A variável recebe valor mas nunca é lida. Pode ser um resto de código ou um erro de digitação em outro lugar. Se for proposital, comece o nome com _.";

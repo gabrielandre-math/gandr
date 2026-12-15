@@ -420,6 +420,10 @@ impl<A: Ambiente> Ambiente for Isolado<A> {
         false
     }
 
+    fn ffi_permitida(&self) -> bool {
+        false
+    }
+
     /// Bytes tirados da semente fixa: `cripto.uuid()` e companhia dão o mesmo
     /// resultado a cada execução, como o `aleatório` daqui.
     fn bytes_aleatorios(&mut self, n: usize) -> Vec<u8> {

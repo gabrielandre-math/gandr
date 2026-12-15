@@ -1,0 +1,40 @@
+erro[E2190]: o parâmetro `x` precisa de tipo
+ --> externo_tipos_invalidos.gandr:2:16
+  |
+2 |     função cos(x): real
+  |                ^ sem tipo
+  |
+  = explicação: a máquina precisa saber como passar cada argumento para o C; os tipos aceitos são inteiro, inteiro32, real, texto e lógico (e vazio no retorno)
+  = sugestão: escreva por exemplo `x: inteiro`
+  = saiba mais: gandr explicar E2190
+
+erro[E2190]: tipo não suportado no parâmetro de uma função externa
+ --> externo_tipos_invalidos.gandr:3:20
+  |
+3 |     função soma(v: real[]): real
+  |                    ^^^^^^ este tipo não passa para o C
+  |
+  = explicação: na fronteira com a biblioteca nativa só passam inteiro, inteiro32, real, texto e lógico (e vazio no retorno): inteiro é o long long do C, inteiro32 é o int, real é o double, texto é um const char * terminado em zero e lógico é um int
+  = sugestão: converta antes e depois da chamada, ou escreva em C uma função de apoio com esses tipos
+  = saiba mais: gandr explicar E2190
+
+erro[E2190]: tipo não suportado no parâmetro de uma função externa
+ --> externo_tipos_invalidos.gandr:4:20
+  |
+4 |     função nada(x: vazio)
+  |                    ^^^^^ este tipo não passa para o C
+  |
+  = explicação: na fronteira com a biblioteca nativa só passam inteiro, inteiro32, real, texto e lógico (e vazio no retorno): inteiro é o long long do C, inteiro32 é o int, real é o double, texto é um const char * terminado em zero e lógico é um int
+  = sugestão: converta antes e depois da chamada, ou escreva em C uma função de apoio com esses tipos
+  = saiba mais: gandr explicar E2190
+
+erro[E2190]: tipo não suportado no retorno de uma função externa
+ --> externo_tipos_invalidos.gandr:5:31
+  |
+5 |     função lista(x: inteiro): inteiro[]
+  |                               ^^^^^^^^^ este tipo não passa para o C
+  |
+  = explicação: na fronteira com a biblioteca nativa só passam inteiro, inteiro32, real, texto e lógico (e vazio no retorno): inteiro é o long long do C, inteiro32 é o int, real é o double, texto é um const char * terminado em zero e lógico é um int
+  = sugestão: converta antes e depois da chamada, ou escreva em C uma função de apoio com esses tipos
+  = saiba mais: gandr explicar E2190
+

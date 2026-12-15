@@ -1,0 +1,6 @@
+externo "m" {
+    função cos(x): real
+    função soma(v: real[]): real
+    função nada(x: vazio)
+    função lista(x: inteiro): inteiro[]
+}

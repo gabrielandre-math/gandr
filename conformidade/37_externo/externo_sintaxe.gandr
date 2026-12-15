@@ -1,0 +1,4 @@
+externo "m" {
+    função cos(x: real): real { retorna 1.0 }
+    var y = 2
+}

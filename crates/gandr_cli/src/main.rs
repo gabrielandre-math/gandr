@@ -34,6 +34,8 @@ Uso:
         --semente <n>                números aleatórios repetíveis (mesma semente,
                                      mesma sequência)
         --grafico <arquivo.svg>      grava o gráfico de cada `contar operações` em SVG
+        --permitir-ffi               deixa o programa chamar bibliotecas nativas
+                                     (blocos `externo`; veja docs/compilacao.md)
         --passo-a-passo              anda pela execução para frente e para trás,
                                      vendo a linha, as variáveis e a memória
         --                           o que vem depois vai inteiro para o programa
@@ -96,6 +98,13 @@ Uso:
         --saida <pasta>              onde gravar (padrão: correcao/ ao lado)
         --formato <f>                também grava junit ou tap
         --similaridade[=<x>]         pares de respostas parecidas (similaridade.csv)
+  gandr compilar <arquivo.gandr>     gera um executável que roda sem o gandr instalado
+        -o <arquivo>                 nome do executável (padrão: o do programa)
+        --alvo atual                 o sistema deste gandr (o único alvo)
+        --runtime <gandr>            usa o gandr de outro sistema como runtime
+        --permitir-ffi               deixa o programa chamar bibliotecas nativas
+        --para c                     gera C legível em vez do executável
+        --construir                  com --para c, compila o C com o cc do sistema
   gandr verificar <arquivo.gandr>    só verifica (sintaxe e tipos), sem executar
         --json                       diagnósticos em JSON, para editores
   gandr bytecode <arquivo.gandr>     mostra o bytecode que a máquina virtual executa
@@ -207,6 +216,7 @@ struct OpcoesExecutar {
     medir: bool,
     semente: Option<u64>,
     grafico: Option<String>,
+    permitir_ffi: bool,
     argumentos: Vec<String>,
 }
 
@@ -243,6 +253,7 @@ fn ler_opcoes_executar(args: &[String]) -> Result<OpcoesExecutar, String> {
             }
             "--passo-a-passo" if pode_opcao => o.passo_a_passo = true,
             "--medir" if pode_opcao => o.medir = true,
+            "--permitir-ffi" if pode_opcao => o.permitir_ffi = true,
             "--grafico" | "--gráfico" if pode_opcao => o.grafico = Some(valor("--grafico")?),
             "--semente" if pode_opcao => {
                 let v = valor("--semente")?;
@@ -374,6 +385,7 @@ fn cmd_executar(args: &[String]) -> ExitCode {
     let mut vm = nova_vm(ambiente);
     vm.limite_passos = o.passos;
     vm.argumentos = o.argumentos.clone();
+    vm.permitir_ffi = o.permitir_ffi || opcoes.pacote.as_ref().is_some_and(|p| p.permite_ffi());
     if let Some(s) = o.semente {
         // o mesmo embaralhamento de aleatório.semente(n)
         vm.aleatorio = s.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
@@ -564,6 +576,11 @@ fn main() -> ExitCode {
 }
 
 fn principal() -> ExitCode {
+    // um executável gerado por `gandr compilar` roda o programa que leva
+    // dentro, com todos os argumentos para ele
+    if let Some(programa) = gandr_cli::executavel::programa_embutido() {
+        return comandos::compilar::executar_embutido(programa);
+    }
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         None | Some("repl") => repl::cmd_repl(),
@@ -572,6 +589,7 @@ fn principal() -> ExitCode {
         // conferirem a mensagem do E3099 e o código de saída.
         Some("--interno-defeito") => panic!("defeito provocado de propósito"),
         Some("verificar") => cmd_verificar(&args[1..]),
+        Some("compilar") => comandos::compilar::cmd_compilar(&args[1..]),
         Some("bytecode") | Some("ver-bytecode") => cmd_bytecode(&args[1..]),
         Some("cst") => cmd_cst(&args[1..]),
         Some("explicar") => cmd_explicar(&args[1..]),
@@ -601,7 +619,7 @@ fn principal() -> ExitCode {
         }
         Some(
             "-c" | "-" | "--" | "--entrada" | "--passos" | "--passo-a-passo" | "--medir"
-            | "--semente" | "--nível" | "--nivel" | "--grafico" | "--gráfico",
+            | "--semente" | "--nível" | "--nivel" | "--grafico" | "--gráfico" | "--permitir-ffi",
         ) => cmd_executar(&args),
         Some(a) if a.starts_with('-') => {
             eprintln!("erro: opção desconhecida {a:?}\n");

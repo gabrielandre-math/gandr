@@ -245,6 +245,11 @@ pub trait Ambiente {
     fn rede_permitida(&self) -> bool {
         cfg!(not(target_arch = "wasm32"))
     }
+    /// O ambiente deixa o programa carregar bibliotecas nativas (`externo`)?
+    /// O ambiente isolado (corretor, testes, editor web) recusa sempre.
+    fn ffi_permitida(&self) -> bool {
+        cfg!(not(target_arch = "wasm32"))
+    }
     /// Conecta a `host:porta` (`rede.conectar` e o cliente HTTP).
     fn conectar_tcp(
         &mut self,
@@ -432,6 +437,10 @@ pub struct Vm {
     tratadores: Vec<Tratador>,
     /// Argumentos da linha de comando (para `sistema.argumentos`).
     pub argumentos: Vec<String>,
+    /// O programa pode chamar funções de bibliotecas nativas (`externo`):
+    /// só com `--permitir-ffi` ou no `pacote.toml`, e nunca num ambiente que
+    /// recusa ([`Ambiente::ffi_permitida`]).
+    pub permitir_ffi: bool,
     /// Quando a máquina foi criada (para `tempo.milissegundos`).
     pub inicio: relogio::Instante,
     embutidas: Vec<Rc<ClasseRt>>,
@@ -509,6 +518,7 @@ impl Vm {
             span_atual: Span::default(),
             tratadores: Vec::new(),
             argumentos: Vec::new(),
+            permitir_ffi: false,
             inicio: relogio::Instante::now(),
             embutidas: Vec::new(),
             proximo_id: 0,
