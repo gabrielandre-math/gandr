@@ -1,0 +1,5 @@
+o pixel (3, 0) está fora da imagem de 3 x 2 (x de 0 a 2, y de 0 a 1)
+Netpbm inválido: valor 300 passa do máximo 255
+a largura precisa ser maior que zero (recebeu 0)
+"azul piscina" não é uma cor
+o conteúdo não é uma imagem PNG nem Netpbm (PBM, PGM ou PPM)

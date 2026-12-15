@@ -395,6 +395,9 @@ catalogo! {
     "E3074", "teste passou do limite de tempo",
     "A função de teste está marcada com `@limiteTempo` e o corpo dela levou mais do que o limite para terminar. O teste falha mesmo que as afirmações tenham passado: o limite serve para cobrar uma solução eficiente (por exemplo, ordenar 100.000 números em menos de um segundo). Os ganchos `antesDeCada` e `depoisDeCada` não entram na conta.\n\nConfira se o algoritmo tem a complexidade esperada (um laço dentro de outro sobre os mesmos dados costuma ser O(n²)) ou, se o limite estava apertado demais, aumente-o: `@limiteTempo(\"2s\")`.";
 
+    "E3086", "imagem inválida",
+    "O arquivo ou texto não é uma imagem que o módulo `imagens` saiba ler, ou está corrompido. São aceitos PNG (todos os tipos de cor, com ou sem entrelaçamento) e Netpbm: P1 e P4 (PBM, preto e branco), P2 e P5 (PGM, tons de cinza) e P3 e P6 (PPM, colorido). A mensagem diz o que estava errado: assinatura, cabeçalho, CRC de um pedaço do PNG, soma Adler-32 dos dados comprimidos ou pixels faltando. Também aparece com um núcleo de convolução que não é uma matriz quadrada de lado ímpar ou com um tamanho de imagem impossível.\n\nErrado:\n    imagens.deTexto(\"P3 2 2 255 1 2 3\")   // faltam pixels\n\nCerto:\n    imagens.deTexto(\"P2 2 1 255 0 255\")   // 2 x 1, preto e branco";
+
     "E3099", "erro interno do Gandr",
     "Isto é um defeito do Gandr, não do seu programa. Por favor, relate em github.com/gabrielandre-math/gandr com o código que causou o erro.";
 
