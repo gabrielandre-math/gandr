@@ -1,0 +1,2 @@
+importar { círculo } de "geometria"
+escreva(círculo(1))

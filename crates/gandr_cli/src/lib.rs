@@ -489,6 +489,16 @@ impl Carregador<'_> {
                         )),
                         None => d.sugerindo("o caminho é relativo à pasta do arquivo que importa"),
                     };
+                    let talvez_pacote = modulo.split('/').next().filter(|n| {
+                        eh_caminho
+                            && self.opcoes.pacote.is_some()
+                            && gandr_pacotes::manifesto::validar_nome(n).is_ok()
+                    });
+                    if let (None, Some(n)) = (do_pacote, talvez_pacote) {
+                        d = d.com_nota(format!(
+                            "se `{n}` é um pacote, declare-o no pacote.toml com `gandr pacote adicionar {n}`"
+                        ));
+                    }
                     if !eh_caminho {
                         d = d.com_nota(format!(
                             "módulos da biblioteca padrão: {}",

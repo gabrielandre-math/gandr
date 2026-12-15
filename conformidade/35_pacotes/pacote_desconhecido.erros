@@ -1,0 +1,11 @@
+erro[E2039]: módulo `geometria` não encontrado
+ --> pacote_desconhecido.gandr:1:25
+  |
+1 | importar { círculo } de "geometria"
+  |                         ^^^^^^^^^^^ arquivo não encontrado
+  |
+  = explicação: procurei o arquivo geometria.gandr
+  = nota: se `geometria` é um pacote, declare-o no pacote.toml com `gandr pacote adicionar geometria`
+  = sugestão: o caminho é relativo à pasta do arquivo que importa
+  = saiba mais: gandr explicar E2039
+
