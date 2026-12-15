@@ -290,6 +290,7 @@ gandr exemplos/notas.gandr
 | `gandr verificar programa.gandr` | só verifica sintaxe e tipos, sem executar |
 | `gandr verificar programa.gandr --json` | diagnósticos em JSON, para editores e corretores |
 | `gandr bytecode programa.gandr` | mostra o bytecode que a máquina virtual executa, em português |
+| `gandr cst programa.gandr` | mostra a árvore sintática concreta, com espaços e comentários, para depuração |
 | `gandr explicar E2001` | explica um código de erro, com exemplo e correção |
 | `gandr explicar --todos` | lista todos os códigos |
 | `gandr executar programa.gandr --passo-a-passo` | executa linha por linha, mostrando a memória, com volta no tempo |
@@ -328,7 +329,7 @@ Os códigos de saída seguem a convenção usual: `0` para sucesso, `1` para err
 | 4. Estruturas de Dados | módulos `estruturas` e `algoritmos` com desenhos, pacotes, tradução para Python e JavaScript | planejada |
 | 5. Alcance | compilação nativa, integração com Moodle e Canvas, mais editores, livro-texto e banco de exercícios | contínua |
 
-A fase 1 atingiu o critério de pronto do plano: os programas de conformidade passam, inclusive os que comparam as mensagens de erro, e o laço de 10^7 iterações roda em 0,53 s. Ficou pendente dela a árvore sintática concreta, que o formatador e o editor vão usar.
+A fase 1 atingiu o critério de pronto do plano: os programas de conformidade passam, inclusive os que comparam as mensagens de erro, e o laço de 10^7 iterações roda em 0,53 s. A árvore sintática concreta, que tinha ficado pendente, já existe: guarda o texto inteiro, com espaços e comentários, e é dela que o formatador tira os comentários e o servidor de linguagem tira as dobras e a seleção por intervalo (`gandr cst programa.gandr` mostra a árvore).
 
 A fase 2 trouxe a orientação a objetos inteira, que antes estava dividida com a fase 4: genéricos, mesclas, extensões, sobrecarga de operadores e reflexão já fazem parte do nível `poo`. São 348 programas de conformidade, cada um com a saída ou as mensagens de erro exatas. Os binários prontos são gerados pelo fluxo de lançamento quando uma versão recebe uma etiqueta `v*`.
 
