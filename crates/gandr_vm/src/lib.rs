@@ -19,6 +19,7 @@ pub mod grande;
 pub mod modulos;
 pub mod observar;
 pub mod poo;
+mod rapido;
 pub mod rede;
 pub mod relogio;
 pub mod valor;
@@ -947,17 +948,17 @@ impl Vm {
                 Op::Falso => self.pilha.push(Valor::Logico(false)),
                 Op::Ausente => self.pilha.push(Valor::Ausente),
                 Op::CarregaLocal(i) => {
-                    let v = self.pilha[base + i as usize].clone();
+                    let v = rapido::copia(&self.pilha[base + i as usize]);
                     self.pilha.push(v);
                 }
                 Op::GuardaLocal(i) => {
                     self.contadores.atribuicoes += 1;
                     let v = self.pop();
                     let velho = std::mem::replace(&mut self.pilha[base + i as usize], v);
-                    memoria::soltar(velho);
+                    rapido::largar(velho);
                 }
                 Op::CarregaGlobal(i) => {
-                    let v = self.globais[i as usize].clone();
+                    let v = rapido::copia(&self.globais[i as usize]);
                     self.pilha.push(v);
                 }
                 Op::GuardaGlobal(i) => {
@@ -968,7 +969,7 @@ impl Vm {
                         self.globais.resize(i + 1, Valor::Nulo);
                     }
                     let velho = std::mem::replace(&mut self.globais[i], v);
-                    memoria::soltar(velho);
+                    rapido::largar(velho);
                 }
                 Op::NovaCelula(i) => {
                     self.pilha[base + i as usize] =
@@ -1013,11 +1014,11 @@ impl Vm {
                 Op::Nativa(i) => self.pilha.push(Valor::Nativa(i)),
                 Op::Pop => {
                     if let Some(v) = self.pilha.pop() {
-                        memoria::soltar(v);
+                        rapido::largar(v);
                     }
                 }
                 Op::Dup => {
-                    let v = self.pilha.last().unwrap().clone();
+                    let v = rapido::copia(self.pilha.last().unwrap());
                     self.pilha.push(v);
                 }
                 Op::Dup2 => {
@@ -1041,16 +1042,19 @@ impl Vm {
                 | Op::DeslDir => {
                     let b = self.pop();
                     let a = self.pop();
-                    // caminho rápido para inteiros
+                    // caminhos rápidos para inteiros e reais
                     if let (Valor::Inteiro(x), Valor::Inteiro(y)) = (&a, &b) {
-                        let r = match op {
-                            Op::Soma => x.checked_add(*y),
-                            Op::Sub => x.checked_sub(*y),
-                            Op::Mul => x.checked_mul(*y),
-                            _ => None,
-                        };
-                        if let Some(r) = r {
+                        if let Some(r) = rapido::conta_inteiros(op, *x, *y) {
+                            std::mem::forget(a);
+                            std::mem::forget(b);
                             self.pilha.push(Valor::Inteiro(r));
+                            continue;
+                        }
+                    } else if let Some((x, y)) = rapido::reais(&a, &b) {
+                        if let Some(r) = rapido::conta_reais(op, x, y) {
+                            std::mem::forget(a);
+                            std::mem::forget(b);
+                            self.pilha.push(Valor::Real(r));
                             continue;
                         }
                     }
@@ -1135,12 +1139,16 @@ impl Vm {
                     self.contadores.comparacoes += 1;
                     let b = self.pop();
                     let a = self.pop();
-                    let r = if matches!(a, Valor::Objeto(_)) {
-                        salvar!();
-                        tentar!(self.igual_valores(&a, &b))
-                    } else {
-                        a.igual(&b)
+                    let r = match (&a, &b) {
+                        (Valor::Inteiro(x), Valor::Inteiro(y)) => x == y,
+                        (Valor::Objeto(_), _) => {
+                            salvar!();
+                            tentar!(self.igual_valores(&a, &b))
+                        }
+                        _ => a.igual(&b),
                     };
+                    rapido::descartar(a);
+                    rapido::descartar(b);
                     self.pilha
                         .push(Valor::Logico(if op == Op::Igual { r } else { !r }));
                 }
@@ -1149,12 +1157,7 @@ impl Vm {
                     let b = self.pop();
                     let a = self.pop();
                     let r = if let (Valor::Inteiro(x), Valor::Inteiro(y)) = (&a, &b) {
-                        match op {
-                            Op::Menor => x < y,
-                            Op::MenorIgual => x <= y,
-                            Op::Maior => x > y,
-                            _ => x >= y,
-                        }
+                        rapido::ordem_inteiros(op, *x, *y)
                     } else {
                         let ordem = if matches!(a, Valor::Objeto(_)) {
                             salvar!();
@@ -1182,6 +1185,8 @@ impl Vm {
                             }
                         }
                     };
+                    rapido::descartar(a);
+                    rapido::descartar(b);
                     self.pilha.push(Valor::Logico(r));
                 }
                 Op::Em => {
@@ -1214,14 +1219,18 @@ impl Vm {
                 }
                 Op::Pulo(d) => ip = d as usize,
                 Op::PuloSeFalso(d) => {
-                    if let Valor::Logico(false) = self.pop() {
+                    let v = self.pop();
+                    if let Valor::Logico(false) = v {
                         ip = d as usize;
                     }
+                    rapido::descartar(v);
                 }
                 Op::PuloSeVerdadeiro(d) => {
-                    if let Valor::Logico(true) = self.pop() {
+                    let v = self.pop();
+                    if let Valor::Logico(true) = v {
                         ip = d as usize;
                     }
+                    rapido::descartar(v);
                 }
                 Op::PuloSeFalsoMantem(d) => {
                     if let Some(Valor::Logico(false)) = self.pilha.last() {
