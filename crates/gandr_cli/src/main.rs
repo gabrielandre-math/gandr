@@ -53,6 +53,11 @@ Uso:
   gandr traduzir <arquivo>           traduz VisuAlg (.alg), Portugol Studio (.por)
                                      ou Delégua (.delegua) para Gandr
                                      (esses arquivos também rodam direto com gandr)
+  gandr traduzir <arquivo.gandr> --para python|javascript
+                                     traduz um programa Gandr (e os módulos que ele
+                                     importa) para Python 3 ou JavaScript
+        --saida <pasta>              grava os arquivos e o módulo de apoio na pasta
+        --forçar                     traduz mesmo o que não tem tradução fiel
   gandr testar [arquivos ou pastas]  roda os testes (arquivos *.teste.gandr)
         --filtro <texto>             só os testes cujo nome contém o texto
         --formato <f>                texto (padrão), tap, junit ou json
