@@ -1,27 +1,44 @@
-//! Todo programa de `exemplos/` precisa rodar (ou falhar de propósito, se o
-//! nome começar com `erro_`). Assim o README nunca mostra código quebrado.
+//! Todo programa de `exemplos/` (subpastas incluídas) precisa rodar, ou falhar de
+//! propósito se o nome começar com `erro_`. Assim o README nunca mostra código quebrado.
+//! Os módulos de um projeto (como `exemplos/poo/escola/`) também rodam sozinhos.
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+fn programas(dir: &Path, saida: &mut Vec<PathBuf>) {
+    for entrada in fs::read_dir(dir).expect("a pasta existe") {
+        let p = entrada.unwrap().path();
+        if p.is_dir() {
+            programas(&p, saida);
+        } else if p.extension().and_then(|e| e.to_str()) == Some("gandr") {
+            saida.push(p);
+        }
+    }
+}
 
 #[test]
 fn exemplos_rodam() {
     let pasta = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../exemplos");
-    let mut vistos = 0;
-    for entrada in fs::read_dir(&pasta).expect("a pasta exemplos/ existe") {
-        let caminho = entrada.unwrap().path();
-        if caminho.extension().and_then(|e| e.to_str()) != Some("gandr") {
-            continue;
-        }
-        vistos += 1;
+    let mut lista = Vec::new();
+    programas(&pasta, &mut lista);
+    lista.sort();
+    for caminho in &lista {
         let nome = caminho.file_name().unwrap().to_string_lossy().to_string();
-        let texto = fs::read_to_string(&caminho).unwrap();
-        let rodada = gandr_cli::rodar(&nome, &texto, "3\n7\n8\n9\n", Some(50_000_000));
+        let rodada = gandr_cli::rodar_arquivo(caminho, "3\n7\n8\n9\n", Some(50_000_000));
         if nome.starts_with("erro_") {
             assert!(!rodada.ok(), "{nome} deveria mostrar um erro");
         } else {
-            assert!(rodada.ok(), "{nome} falhou: {:?}", rodada.codigos());
+            assert!(
+                rodada.ok(),
+                "{} falhou:\n{}",
+                caminho.display(),
+                rodada.renderizar(gandr_diagnosticos::Estilo::Simples)
+            );
         }
     }
-    assert!(vistos >= 5, "esperava ao menos 5 exemplos, achei {vistos}");
+    assert!(
+        lista.len() >= 20,
+        "esperava ao menos 20 exemplos, achei {}",
+        lista.len()
+    );
 }

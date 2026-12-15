@@ -176,6 +176,9 @@ catalogo! {
     "E2041", "isto fora de método",
     "`isto` é o objeto que recebeu a chamada do método. Ele só existe dentro de métodos (não estáticos) de uma classe.\n\nErrado:\n    função mostrar() { escreva(isto.nome) }\n\nCerto:\n    classe Pessoa {\n        nome: texto = \"\"\n        mostrar() { escreva(isto.nome) }\n    }";
 
+    "E2043", "métodos padrão em conflito",
+    "Quando uma classe implementa duas interfaces que trazem o mesmo método já pronto (com corpo), o Gandr não escolhe um deles por conta própria: a classe escreve a sua versão, que pode combinar as duas.\n\nErrado:\n    interface Saudação { saudar(): texto { retorna \"olá\" } }\n    interface Cumprimento { saudar(): texto { retorna \"bom dia\" } }\n    classe Pessoa implementa Saudação, Cumprimento { }\n\nCerto:\n    classe Pessoa implementa Saudação, Cumprimento {\n        saudar(): texto { retorna \"olá, bom dia\" }\n    }";
+
     "E2050", "recurso acima do nível da disciplina",
     "O arquivo declara um nível (#nível) e usa um recurso que só é visto numa disciplina mais adiante. O recurso existe no Gandr; ele só está travado neste nível para que a turma siga a ordem do curso.\n\nNíveis: algoritmos1 (variáveis, se, laços, vetores, funções simples), algoritmos2 (matrizes, dicionários, tuplas, recursão, funções como valores), poo, estruturas e completo.";
 

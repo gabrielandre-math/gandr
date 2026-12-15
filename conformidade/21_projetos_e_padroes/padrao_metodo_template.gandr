@@ -1,0 +1,27 @@
+// Padrão Método Template: a classe mãe fixa os passos, as filhas preenchem os detalhes.
+#nível poo
+
+classe abstrata Relatório {
+    final gerar(): texto {
+        var partes = [isto.cabeçalho(), isto.corpo(), isto.rodapé()]
+        retorna partes.juntar("\n")
+    }
+    protegido cabeçalho(): texto { retorna "=== Relatório ===" }
+    protegido abstrato corpo(): texto
+    protegido rodapé(): texto { retorna "=== fim ===" }
+}
+
+classe RelatórioDeVendas herda Relatório {
+    @sobrescreve
+    protegido corpo(): texto { retorna "Vendas: 42 pedidos" }
+}
+
+classe RelatórioDeEstoque herda Relatório {
+    @sobrescreve
+    protegido corpo(): texto { retorna "Estoque: 7 itens acabando" }
+    @sobrescreve
+    protegido rodapé(): texto { retorna "(confira com o almoxarifado)" }
+}
+
+var relatórios: Relatório[] = [novo RelatórioDeVendas(), novo RelatórioDeEstoque()]
+para r em relatórios { escreva(r.gerar()) }

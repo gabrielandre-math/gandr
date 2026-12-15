@@ -1,0 +1,5 @@
+#nível poo
+classe Calculadora {
+    @memorizar
+    dobro(n: inteiro): inteiro { retorna n * 2 }
+}

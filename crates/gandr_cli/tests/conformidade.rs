@@ -48,7 +48,7 @@ fn conformidade() {
     let mut lista = Vec::new();
     programas(&raiz, &mut lista);
     assert!(
-        lista.len() >= 100,
+        lista.len() >= 300,
         "a fase 2 pede pelo menos 300 programas de conformidade, há {}",
         lista.len()
     );

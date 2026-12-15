@@ -1,0 +1,10 @@
+erro[E2040]: decorador desconhecido `@memoriza`
+ --> decorador_sugere_nome.gandr:2:1
+  |
+2 | @memoriza
+  | ^^^^^^^^^ nome parecido com um decorador do Gandr
+  |
+  = explicação: decoradores com outros nomes são aceitos como anotações lidas por `refletir`
+  = sugestão: você quis dizer `@memorizar`?
+  = saiba mais: gandr explicar E2040
+

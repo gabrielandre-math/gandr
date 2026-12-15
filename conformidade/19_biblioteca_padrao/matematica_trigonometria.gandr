@@ -1,0 +1,5 @@
+importar matemática
+escreva(matemática.arredondar(matemática.seno(matemática.pi / 2), 4))
+escreva(matemática.arredondar(matemática.cosseno(0), 4))
+escreva(matemática.arredondar(matemática.graus(matemática.pi), 2))
+escreva(matemática.arredondar(matemática.radianos(180), 5))

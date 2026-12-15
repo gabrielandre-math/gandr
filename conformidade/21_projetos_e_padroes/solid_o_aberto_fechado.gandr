@@ -1,0 +1,43 @@
+// O (Aberto/Fechado): para um desconto novo criamos uma classe nova,
+// sem mexer no caixa que já funciona.
+#nível poo
+
+interface Desconto {
+    aplicar(valor: real): real
+}
+
+classe SemDesconto implementa Desconto {
+    aplicar(valor: real): real { retorna valor }
+}
+
+classe DescontoPercentual implementa Desconto {
+    privado taxa: real
+    construtor(taxa: real) { isto.taxa = taxa }
+    aplicar(valor: real): real { retorna valor * (1 - isto.taxa) }
+}
+
+classe DescontoFixo implementa Desconto {
+    privado valor: real
+    construtor(valor: real) { isto.valor = valor }
+    aplicar(v: real): real { retorna se v > isto.valor { v - isto.valor } senão { 0.0 } }
+}
+
+// Classe nova, acrescentada depois: o Caixa não muda.
+classe DescontoProgressivo implementa Desconto {
+    aplicar(valor: real): real { retorna se valor > 100 { valor * 0.8 } senão { valor * 0.95 } }
+}
+
+classe Caixa {
+    total(itens: real[], d: Desconto): real {
+        var s = 0.0
+        para i em itens { s += i }
+        retorna d.aplicar(s)
+    }
+}
+
+var caixa = novo Caixa()
+var compra = [40.0, 60.0, 20.0]
+var descontos: Desconto[] = [novo SemDesconto(), novo DescontoPercentual(0.1), novo DescontoFixo(15), novo DescontoProgressivo()]
+para d em descontos {
+    escreva("${refletir(d).nome}: ${caixa.total(compra, d)}")
+}

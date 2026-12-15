@@ -1,0 +1,3 @@
+#nível poo
+@memoriza
+função f(): inteiro { retorna 1 }

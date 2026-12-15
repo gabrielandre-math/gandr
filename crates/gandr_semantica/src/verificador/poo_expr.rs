@@ -932,6 +932,29 @@ impl<'c> Verificador<'c> {
                 "`{nome}` é estático: chame `{}.{nome}(...)`",
                 info.nome
             ));
+        } else {
+            // o método existe numa classe filha: o tipo declarado é que não o tem
+            let filhas: Vec<String> = (0..self.ctx.classes.len() as u32)
+                .filter(|&c| c != r.id && self.ctx.ancestrais(c).contains(&r.id))
+                .filter(|&c| {
+                    self.ctx.classes[c as usize]
+                        .metodos
+                        .iter()
+                        .any(|m| m.nome == nome)
+                })
+                .map(|c| self.ctx.classes[c as usize].nome.clone())
+                .collect();
+            if let Some(f) = filhas.first() {
+                d = d
+                    .explicando(format!(
+                        "a variável é do tipo `{}`; mesmo que o objeto seja um `{f}`, só os métodos de `{}` podem ser chamados por ela",
+                        info.nome, info.nome
+                    ))
+                    .sugerindo(format!(
+                        "teste o tipo antes: `se {o} é {f} {{ {o}.{nome}(...) }}`",
+                        o = objeto_nome(objeto)
+                    ));
+            }
         }
         self.erro(d);
         for a in args {
