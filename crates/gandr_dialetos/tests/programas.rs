@@ -699,3 +699,47 @@ fn traducao_enxuta() {
     );
     assert!(!t.codigo.contains("\n\n\n"), "{}", t.codigo);
 }
+
+// ----------------------------------------------------------------------
+// Potigol
+// ----------------------------------------------------------------------
+
+#[test]
+fn potigol_indices_comecam_em_1() {
+    confere(
+        Dialeto::Potigol,
+        "v = [7, 8, 9]\ni = 2\nescreva v[1], v[i], v[i + 1]\n",
+        "",
+        "7 8 9\n",
+    );
+}
+
+#[test]
+fn potigol_ultimo_valor_e_o_resultado() {
+    confere(
+        Dialeto::Potigol,
+        "sinal(n: Inteiro): Texto\n  se n < 0 então\n    \"negativo\"\n  senãose n == 0 então\n    \"zero\"\n  senão\n    \"positivo\"\n  fim\nfim\nescreva sinal(-3), sinal(0), sinal(5)\n",
+        "",
+        "negativo zero positivo\n",
+    );
+}
+
+#[test]
+fn potigol_troca_paralela() {
+    confere(
+        Dialeto::Potigol,
+        "var a := 1\nvar b := 2\na, b := b, a\nescreva a, b\n",
+        "",
+        "2 1\n",
+    );
+}
+
+#[test]
+fn potigol_leitura() {
+    confere(
+        Dialeto::Potigol,
+        "n = leia_inteiro\nx = leia_real\nescreva n * 2, x + 1\n",
+        "21\n0.5\n",
+        "42 1.5\n",
+    );
+}

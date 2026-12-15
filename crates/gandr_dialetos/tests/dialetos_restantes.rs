@@ -146,4 +146,4 @@ fn dialetos_restantes() {
 }
 
 /// Dialetos que já têm tradutor (os outros ainda não têm programas).
-const IMPLEMENTADOS: &[Dialeto] = &[Dialeto::Pitugues];
+const IMPLEMENTADOS: &[Dialeto] = &[Dialeto::Pitugues, Dialeto::Potigol];

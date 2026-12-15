@@ -1,0 +1,17 @@
+# valores não mudam; variáveis (var) mudam com :=
+nome = "Potigol"
+ano = 2005
+var contador := 0
+contador := contador + 1
+contador := contador * 10
+escreva "Olá, {nome}!"
+escreva "{nome} nasceu em {ano} e o contador vale {contador}"
+pi: Real = 3.14
+escreva pi * 2
+escreva 17 div 5, 17 mod 5, 2 ^ 8, 9 / 2
+escreva verdadeiro e não falso, 3 <> 4
+a, b = 1, 2
+var c := 10
+var d := 20
+c, d := d, c
+escreva a, b, c, d
