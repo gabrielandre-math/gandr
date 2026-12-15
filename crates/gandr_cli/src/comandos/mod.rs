@@ -2,6 +2,7 @@
 
 pub mod dap;
 pub mod depurar;
+pub mod desenhar;
 pub mod lsp;
 pub mod novo;
 pub mod pacotes;
@@ -599,6 +600,32 @@ fn mostrar_passo(p: &Projeto, v: &Viagem, k: usize) {
                     .map(|(n, x)| format!("{n} = {}{global}", visto_curto(&retrato, x))),
             );
             println!("   {onde}: {}", todas.join(", "));
+        }
+    }
+    mostrar_desenhos(v, k, &retrato);
+}
+
+/// Desenha as estruturas marcadas com `@visualizar` que mudaram neste passo
+/// (no primeiro passo, todas).
+fn mostrar_desenhos(v: &Viagem, k: usize, retrato: &gandr_vm::Retrato) {
+    use gandr_vm::desenho::desenhos_do_retrato;
+    let atuais = desenhos_do_retrato(retrato);
+    if atuais.is_empty() {
+        return;
+    }
+    let antes = match k.checked_sub(1) {
+        Some(a) => desenhos_do_retrato(&v.retrato(a).unwrap_or_default()),
+        None => Vec::new(),
+    };
+    for d in atuais {
+        let texto = d.em_texto();
+        let igual = antes.iter().any(|a| a.id == d.id && a.em_texto() == texto);
+        if igual {
+            continue;
+        }
+        println!("   {}:", d.titulo);
+        for linha in texto.lines() {
+            println!("     {linha}");
         }
     }
 }

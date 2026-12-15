@@ -17,7 +17,9 @@ pub mod projeto;
 pub mod terminal;
 pub mod testador_web;
 
+use std::cell::RefCell;
 use std::path::Path;
+use std::rc::Rc;
 
 use gandr_cli::json::Json;
 use gandr_cli::rastreio::{self, OpcoesRastreio};
@@ -237,8 +239,10 @@ pub fn executar_projeto(p: &ProjetoWeb, entrada: &str, limite: Option<u64>) -> J
         }
     };
     let mapa = Mapa::de_modulos(&proj.modulos);
-    let captura = Captura::com_entrada(entrada);
+    let mut captura = Captura::com_entrada(entrada);
     let saida = captura.saida.clone();
+    let figuras = Rc::new(RefCell::new(Vec::new()));
+    captura.figuras = Some(figuras.clone());
     let mut vm = gandr_cli::nova_vm(Box::new(captura));
     vm.limite_passos = Some(limite.unwrap_or(LIMITE_PADRAO));
     let mut ds = proj.avisos.clone();
@@ -251,12 +255,33 @@ pub fn executar_projeto(p: &ProjetoWeb, entrada: &str, limite: Option<u64>) -> J
         ds.push(e.para_diagnostico());
     }
     let saida = saida.borrow().clone();
+    let figuras = figuras_json(&saida, &figuras.borrow());
     Json::objeto()
         .com("saida", saida)
         .com("erro", erro.as_ref().map(|e| erro_json(&mapa, e)))
         .com("compilou", true)
         .com("diagnosticos", diagnosticos_no_mapa(&ds, &mapa))
         .com("contadores", contadores_json(&contadores))
+        .com("figuras", figuras)
+}
+
+/// As figuras da saída (o desenho de `desenhar`), cada uma no lugar do seu
+/// texto: `[{inicio, fim, formato, conteudo}]`, com `inicio` e `fim` contados
+/// em unidades UTF-16 da `saida` (os índices de texto do JavaScript).
+pub(crate) fn figuras_json(saida: &str, figuras: &[gandr_vm::Figura]) -> Json {
+    let utf16 = |bytes: usize| saida.get(..bytes).map_or(0, |s| s.encode_utf16().count());
+    Json::Lista(
+        figuras
+            .iter()
+            .map(|f| {
+                Json::objeto()
+                    .com("inicio", utf16(f.posicao))
+                    .com("fim", utf16(f.posicao + f.tamanho))
+                    .com("formato", f.tipo.as_str())
+                    .com("conteudo", f.conteudo.as_str())
+            })
+            .collect(),
+    )
 }
 
 /// Roda o programa gravando cada passo (até `max_passos` passos; `0` usa
@@ -556,6 +581,8 @@ pub fn versao() -> &'static str {
 
 #[cfg(test)]
 mod testes;
+#[cfg(test)]
+mod testes_desenhos;
 #[cfg(test)]
 mod testes_entrada;
 #[cfg(test)]

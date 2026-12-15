@@ -13,6 +13,7 @@ use gandr_diagnosticos::Span;
 
 use crate::valor::Valor;
 use crate::{ErroExec, Vm};
+use gandr_diagnosticos::visualizar::Visualizar;
 
 /// O que a máquina faz depois de avisar o observador.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,6 +33,8 @@ pub trait Observador {
     fn retorno(&mut self, _vm: &Vm, _valor: &Valor) {}
     /// O coletor de ciclos liberou valores que só seguravam uns aos outros.
     fn coleta(&mut self, _vm: &Vm, _coleta: &crate::Coleta) {}
+    /// O programa chamou `desenhar(valor)` (o desenho em texto já foi escrito).
+    fn desenho(&mut self, _vm: &Vm, _desenho: &crate::desenho::Desenho) {}
     /// O programa chamou `pausar()`.
     fn pausa(&mut self, _vm: &Vm, _trecho: Span) -> Controle {
         Controle::Continuar
@@ -145,6 +148,11 @@ pub struct Retrato {
     pub globais: Vec<(Rc<str>, Visto)>,
     /// Objetos alcançáveis pelas variáveis, em ordem de identificador.
     pub montao: Vec<(u64, Caixa)>,
+    /// Classes do montão marcadas com `@visualizar`, com a forma e os campos.
+    pub visualizar: Vec<(Rc<str>, Rc<Visualizar>)>,
+    /// Destaques guardados por `destacar`: o objeto da estrutura, o rótulo e
+    /// o valor destacado.
+    pub destaques: Vec<(u64, Rc<str>, Visto)>,
 }
 
 /// Dá números pequenos e estáveis aos objetos entre um retrato e outro.
@@ -296,6 +304,21 @@ impl Vm {
             let visto = self.ver(&v, numeracao, &mut pendentes);
             r.globais.push((nome.clone(), visto));
         }
+        r.montao = self.caixas(pendentes, numeracao, &mut r.visualizar);
+        r.destaques = self.destaques_vistos(numeracao);
+        r
+    }
+
+    /// As caixas do montão alcançáveis a partir dos `pendentes`, em ordem de
+    /// identificador. Guarda em `visualizar` a forma de cada classe marcada
+    /// com `@visualizar` que aparecer.
+    pub(crate) fn caixas(
+        &self,
+        mut pendentes: Vec<(u64, Valor)>,
+        numeracao: &mut Numeracao,
+        visualizar: &mut Vec<(Rc<str>, Rc<Visualizar>)>,
+    ) -> Vec<(u64, Caixa)> {
+        let mut montao = Vec::new();
         let mut vistos: HashMap<u64, ()> = HashMap::new();
         while let Some((id, v)) = pendentes.pop() {
             if vistos.insert(id, ()).is_some() {
@@ -333,6 +356,7 @@ impl Vm {
                         .collect(),
                 ),
                 Valor::Objeto(o) => {
+                    crate::desenho::anotar_forma(&o.classe, visualizar);
                     let campos = o.campos.borrow();
                     let nomes: Vec<Rc<str>> = match o.variante {
                         Some(i) => o
@@ -372,13 +396,38 @@ impl Vm {
                 },
                 _ => continue,
             };
-            r.montao.push((id, caixa));
+            montao.push((id, caixa));
         }
-        r.montao.sort_by_key(|(id, _)| *id);
+        montao.sort_by_key(|(id, _)| *id);
+        montao
+    }
+
+    /// Os destaques de `destacar` cujas estruturas aparecem no retrato.
+    fn destaques_vistos(&self, numeracao: &Numeracao) -> Vec<(u64, Rc<str>, Visto)> {
+        let mut r = Vec::new();
+        for (estrutura, rotulo, valor) in &self.destaques {
+            let Some(id) = numero_de(estrutura, numeracao) else {
+                continue;
+            };
+            r.push((id, rotulo.clone(), self.visto_sem_seguir(valor, numeracao)));
+        }
         r
     }
 
-    fn ver(
+    /// O valor como o retrato o mostraria, sem acrescentar caixas: uma seta
+    /// se ele já tem número, senão o texto.
+    pub(crate) fn visto_sem_seguir(&self, v: &Valor, numeracao: &Numeracao) -> Visto {
+        let v = desembrulhar(v);
+        match numero_de(&v, numeracao) {
+            Some(id) => Visto::Ref(id),
+            None => Visto::Simples {
+                texto: v.exibir_literal(&self.nomes_nativas),
+                tipo: v.nome_tipo(),
+            },
+        }
+    }
+
+    pub(crate) fn ver(
         &self,
         v: &Valor,
         numeracao: &mut Numeracao,
@@ -412,7 +461,25 @@ impl Vm {
     }
 }
 
-fn desembrulhar(v: &Valor) -> Valor {
+/// O endereço de um valor do montão (vetor, objeto...), se for um.
+pub(crate) fn endereco_de(v: &Valor) -> Option<usize> {
+    match v {
+        Valor::Vetor(x) => Some(endereco(x)),
+        Valor::Tupla(x) => Some(endereco(x)),
+        Valor::Conjunto(x) => Some(endereco(x)),
+        Valor::Dicionario(x) => Some(endereco(x)),
+        Valor::Objeto(x) => Some(endereco(x)),
+        Valor::Funcao(x) => Some(endereco(x)),
+        Valor::Memo(x) => Some(endereco(x)),
+        _ => None,
+    }
+}
+
+fn numero_de(v: &Valor, numeracao: &Numeracao) -> Option<u64> {
+    numeracao.numero(endereco_de(&desembrulhar(v))?)
+}
+
+pub(crate) fn desembrulhar(v: &Valor) -> Valor {
     match v {
         Valor::Celula(c) => c.borrow().clone(),
         v => v.clone(),
@@ -482,6 +549,20 @@ impl Retrato {
                     Caixa::Funcao(n) => format!("função {n}"),
                 };
                 s.push_str(&format!("  #{id} {corpo}\n"));
+            }
+        }
+        let desenhos = crate::desenho::desenhos_do_retrato(self);
+        if !desenhos.is_empty() {
+            s.push_str("Desenhos\n");
+            for d in desenhos {
+                s.push_str(&format!("  {}\n", d.titulo));
+                for linha in d.em_texto().lines() {
+                    if linha.is_empty() {
+                        s.push('\n');
+                    } else {
+                        s.push_str(&format!("    {linha}\n"));
+                    }
+                }
             }
         }
         s

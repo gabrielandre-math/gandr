@@ -5,7 +5,7 @@
 // linha, recuo automático), verificação enquanto digita, execução e passo a
 // passo, painel de memória, diagramas, exemplos, arquivos e exercícios.
 
-/* global GandrRealce, GandrMarkdown, GandrMemoria, GandrProjeto, GandrCompartilhar, GandrExemplos */
+/* global GandrRealce, GandrMarkdown, GandrMemoria, GandrProjeto, GandrCompartilhar, GandrExemplos, GandrDesenhos */
 (function () {
   'use strict';
 
@@ -1230,8 +1230,16 @@
     pre.textContent = '';
     for (const t of trechos || []) {
       if (t.tipo === 'entrada') pre.appendChild(criar('span', 'eco-entrada', `${t.texto}\n`));
+      else if (t.tipo === 'figura') pre.appendChild(GandrDesenhos.elementoDaFigura(document, t));
       else pre.appendChild(document.createTextNode(t.texto));
     }
+  }
+
+  /** Mostra a saída de uma execução, com as figuras (desenhar) no lugar do texto delas. */
+  function mostrarSaida(r) {
+    if (r.trechos && r.trechos.some((t) => t.tipo === 'entrada' || t.tipo === 'figura')) desenharTrechos(r.trechos);
+    else if (r.figuras && r.figuras.length) desenharTrechos(GandrDesenhos.pedacosDaSaida(r.saida, r.figuras));
+    else $('saida').textContent = r.saida;
   }
 
   /** Abre o campo de resposta e espera: devolve a linha, null (fim) ou PAROU. */
@@ -1315,8 +1323,7 @@
         ? await executarComPerguntas(p, entrada)
         : await execucao.chamar('executarProjeto', GandrProjeto.paraVm(p), entrada, LIMITE_EXECUCAO);
       const ms = Math.round(performance.now() - inicio);
-      if (r.trechos && r.trechos.some((t) => t.tipo === 'entrada')) desenharTrechos(r.trechos);
-      else $('saida').textContent = r.saida;
+      mostrarSaida(r);
       const s = $('situacaoExecucao');
       if (!r.compilou) {
         mostrarErrosDeCompilacao($('erroExecucao'), r.diagnosticos);

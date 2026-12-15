@@ -421,7 +421,7 @@ pub fn rastro_json(p: &Projeto, rastro: &Rastro) -> Json {
         .map(|(k, passo)| {
             let (m, linha, coluna) = localizar(p, passo.trecho);
             let (quadros, globais, montao) = retrato_json(p, &passo.retrato);
-            Json::objeto()
+            let mut j = Json::objeto()
                 .com("linha", linha)
                 .com("coluna", coluna)
                 .com(
@@ -435,7 +435,12 @@ pub fn rastro_json(p: &Projeto, rastro: &Rastro) -> Json {
                 .com("saida", rastro.saida.get(..passo.saida).unwrap_or(""))
                 .com("quadros", quadros)
                 .com("globais", globais)
-                .com("montao", montao)
+                .com("montao", montao);
+            // Estruturas marcadas com `@visualizar`, já desenhadas.
+            if let Some(ds) = crate::desenhos::desenhos_json(&passo.retrato) {
+                j.inserir("desenhos", ds);
+            }
+            j
         })
         .collect();
     let erro = rastro.erro.as_ref().map(|e| {

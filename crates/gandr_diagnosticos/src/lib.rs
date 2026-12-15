@@ -12,6 +12,7 @@ pub mod grafemas;
 pub mod regex;
 mod render;
 mod sistema;
+pub mod visualizar;
 
 pub use catalogo::{explicacao_longa, titulo_do_codigo, CODIGOS};
 pub use fonte::{Fonte, Posicao, Span};

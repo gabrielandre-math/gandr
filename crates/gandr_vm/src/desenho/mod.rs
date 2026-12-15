@@ -1,0 +1,462 @@
+//! Desenhos de estruturas de dados (seção 12.2 da especificação): a pilha em
+//! pé, a lista como caixas e setas, a árvore como árvore, o grafo como grafo,
+//! o heap como árvore e vetor, a tabela hash com os baldes.
+//!
+//! O desenho sai de um [`Retrato`] da memória (o mesmo do passo a passo, do
+//! `memória()` e do painel do editor), então funciona em qualquer passo da
+//! linha do tempo sem rodar código do programa. O caminho é:
+//!
+//! 1. [`extrair`]: as caixas do montão viram um [`Desenho`] (o que desenhar:
+//!    elementos, ligações, destaques), conforme a forma do `@visualizar`.
+//! 2. [`texto`]: o desenho em caracteres Unicode para o terminal.
+//! 3. [`cena`]: o desenho disposto em pixels, como uma lista de peças
+//!    (caixas, círculos, linhas, textos) que vira SVG aqui e que o editor web
+//!    desenha com as cores dele.
+
+pub mod cena;
+mod disposicao;
+mod extrair;
+pub mod texto;
+
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use gandr_diagnosticos::visualizar::Visualizar;
+
+use crate::observar::{desembrulhar, endereco_de};
+use crate::valor::{ClasseRt, Valor};
+use crate::{Caixa, ErroExec, Numeracao, Resultado, Retrato, Visto, Vm};
+
+pub use extrair::desenhos_do_retrato;
+
+/// Marcas dos rótulos de destaque no desenho em texto, na ordem da legenda.
+pub const MARCAS: &[char] = &['●', '◆', '■', '▲', '★', '◉', '✚', '✦'];
+
+/// Cores dos rótulos de destaque no SVG, na ordem da legenda.
+pub const CORES: &[&str] = &[
+    "#e8a33d", "#3d8be8", "#d6457a", "#8a5cd6", "#2aa198", "#b58900", "#6c71c4", "#cb4b16",
+];
+
+/// A marca de texto do rótulo `i`.
+pub fn marca(i: usize) -> char {
+    MARCAS[i % MARCAS.len()]
+}
+
+/// A cor do rótulo `i`.
+pub fn cor(i: usize) -> &'static str {
+    CORES[i % CORES.len()]
+}
+
+/// Um elemento desenhado: um item de vetor, um nó, um vértice.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Elemento {
+    /// O valor como aparece no desenho (`3`, `"ana"`, `[1, 2]`).
+    pub texto: String,
+    /// Texto extra do nó (o `rotulo` da árvore, como a altura na AVL).
+    pub rotulo: Option<String>,
+    /// Cor própria do nó: o rótulo `cor` da rubro-negra (`"vermelho"`, `"preto"`).
+    pub cor: Option<CorNo>,
+    /// Índices dos rótulos de destaque que pintam o elemento.
+    pub marcas: Vec<usize>,
+    /// Número do objeto do montão, quando o elemento é um nó.
+    pub id: Option<u64>,
+    /// Elemento de reticências (o que não coube).
+    pub resto: bool,
+}
+
+impl Elemento {
+    pub fn novo(texto: impl Into<String>) -> Elemento {
+        Elemento {
+            texto: texto.into(),
+            ..Default::default()
+        }
+    }
+
+    /// O texto com as marcas de destaque na frente e o rótulo depois.
+    pub fn texto_marcado(&self) -> String {
+        let mut s: String = self.marcas.iter().map(|&i| marca(i)).collect();
+        s.push_str(&self.texto);
+        if let Some(c) = self.cor {
+            s.push_str(match c {
+                CorNo::Vermelho => " (V)",
+                CorNo::Preto => " (P)",
+            });
+        } else if let Some(r) = &self.rotulo {
+            s.push_str(&format!(" ({r})"));
+        }
+        s
+    }
+}
+
+/// Cor de um nó de árvore rubro-negra.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CorNo {
+    Vermelho,
+    Preto,
+}
+
+/// Uma árvore (ou floresta) já lida: nós e, para cada nó, os filhos.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Arvore {
+    pub nos: Vec<No>,
+    pub raizes: Vec<usize>,
+    /// Árvore binária: cada nó tem dois lugares (esquerda e direita), mesmo vazios.
+    pub binaria: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct No {
+    pub el: Elemento,
+    /// Os filhos (na binária, `[esquerda, direita]`, com `None` no lugar vazio).
+    pub filhos: Vec<Option<usize>>,
+}
+
+impl Arvore {
+    /// A árvore implícita de um heap: os filhos de `i` estão em `2i+1` e `2i+2`.
+    pub fn de_heap(itens: &[Elemento]) -> Arvore {
+        let n = itens.iter().take_while(|e| !e.resto).count();
+        let nos = (0..n)
+            .map(|i| No {
+                el: itens[i].clone(),
+                filhos: [2 * i + 1, 2 * i + 2]
+                    .iter()
+                    .map(|&f| (f < n).then_some(f))
+                    .collect(),
+            })
+            .collect();
+        Arvore {
+            nos,
+            raizes: if n > 0 { vec![0] } else { Vec::new() },
+            binaria: true,
+        }
+    }
+
+    /// A floresta de uma união e busca: `pai[i] == i` (ou negativo) é raiz.
+    pub fn de_pais(pai: &[i64], elementos: &[Elemento]) -> Arvore {
+        let n = pai.len();
+        let raiz = |i: usize| pai[i] < 0 || pai[i] as usize == i || pai[i] as usize >= n;
+        let mut nos: Vec<No> = (0..n)
+            .map(|i| No {
+                el: elementos
+                    .get(i)
+                    .cloned()
+                    .unwrap_or_else(|| Elemento::novo(i.to_string())),
+                filhos: Vec::new(),
+            })
+            .collect();
+        let mut raizes = Vec::new();
+        for i in 0..n {
+            if raiz(i) {
+                raizes.push(i);
+            } else {
+                nos[pai[i] as usize].filhos.push(Some(i));
+            }
+        }
+        // Um ciclo nos pais (sem raiz) não deixa nó de fora: o menor de cada
+        // ciclo vira raiz.
+        let mut alcancado = vec![false; n];
+        let mut pilha: Vec<usize> = raizes.clone();
+        while let Some(i) = pilha.pop() {
+            if std::mem::replace(&mut alcancado[i], true) {
+                continue;
+            }
+            pilha.extend(nos[i].filhos.iter().flatten().copied());
+        }
+        for i in 0..n {
+            if !alcancado[i] {
+                raizes.push(i);
+                for (p, no) in nos.iter_mut().enumerate() {
+                    if p != i {
+                        no.filhos.retain(|f| *f != Some(i));
+                    }
+                }
+                let mut pilha = vec![i];
+                while let Some(j) = pilha.pop() {
+                    if std::mem::replace(&mut alcancado[j], true) {
+                        continue;
+                    }
+                    pilha.extend(nos[j].filhos.iter().flatten().copied());
+                }
+            }
+        }
+        Arvore {
+            nos,
+            raizes,
+            binaria: false,
+        }
+    }
+}
+
+/// Uma aresta de grafo, entre os vértices `de` e `para` (índices).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Aresta {
+    pub de: usize,
+    pub para: usize,
+    pub peso: Option<String>,
+    pub marcas: Vec<usize>,
+    /// Num grafo não dirigido, a aresta apareceu nos dois sentidos.
+    pub dupla: bool,
+}
+
+/// O que um desenho mostra, conforme a forma.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Corpo {
+    /// Vetor (com índices), tupla ou conjunto (sem índices).
+    Vetor {
+        itens: Vec<Elemento>,
+        indices: bool,
+    },
+    /// Pilha: o topo é o último item.
+    Pilha(Vec<Elemento>),
+    /// Fila (frente é o primeiro) ou deque (início e fim).
+    Fila {
+        itens: Vec<Elemento>,
+        deque: bool,
+    },
+    /// Lista ligada. `volta`: o último nó aponta de volta para este (ciclo).
+    Lista {
+        nos: Vec<Elemento>,
+        dupla: bool,
+        volta: Option<usize>,
+        /// Nome do campo do começo (`cabeça`) e do fim (`cauda`), se houver.
+        inicio: String,
+        fim: Option<(String, Option<usize>)>,
+    },
+    Arvore(Arvore),
+    /// Heap: desenhado como árvore e como vetor.
+    Heap(Vec<Elemento>),
+    /// Tabela hash: cada balde (o índice) com o que guarda (vazio: balde vazio).
+    Hash(Vec<(Elemento, Vec<Elemento>)>),
+    Grafo {
+        vertices: Vec<Elemento>,
+        arestas: Vec<Aresta>,
+        dirigido: bool,
+    },
+    /// União e busca: o vetor `pai` e a floresta que ele forma.
+    UniaoBusca {
+        pai: Vec<i64>,
+        itens: Vec<Elemento>,
+    },
+    Matriz(Vec<Vec<Elemento>>),
+    /// Dicionário: pares chave e valor.
+    Tabela(Vec<(Elemento, Elemento)>),
+}
+
+/// Um desenho pronto para virar texto, SVG ou JSON.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Desenho {
+    /// Nome da forma (`"pilha"`, `"árvore"`, `"vetor"`).
+    pub forma: &'static str,
+    /// Título curto: a classe e o número do objeto (`Pilha #3`).
+    pub titulo: String,
+    /// Número do objeto desenhado no retrato.
+    pub id: Option<u64>,
+    pub corpo: Corpo,
+    /// Rótulos de destaque, na ordem das marcas e cores.
+    pub legenda: Vec<Rc<str>>,
+}
+
+impl Desenho {
+    /// O desenho em texto Unicode (caixas e setas).
+    pub fn em_texto(&self) -> String {
+        texto::desenhar(self)
+    }
+
+    /// O desenho em SVG.
+    pub fn em_svg(&self) -> String {
+        cena::montar(self).em_svg()
+    }
+}
+
+/// Guarda em `lista` a forma de `@visualizar` da classe (ou de uma mãe), se
+/// ainda não estiver lá.
+pub(crate) fn anotar_forma(classe: &Rc<ClasseRt>, lista: &mut Vec<(Rc<str>, Rc<Visualizar>)>) {
+    if lista.iter().any(|(n, _)| *n == classe.nome) {
+        return;
+    }
+    if let Some(v) = forma_da_classe(classe) {
+        lista.push((classe.nome.clone(), Rc::new(v)));
+    }
+}
+
+/// A forma de `@visualizar` de uma classe; sem decorador próprio, a da mãe.
+pub fn forma_da_classe(classe: &ClasseRt) -> Option<Visualizar> {
+    for d in &classe.decoradores {
+        if d.starts_with("@visualizar") {
+            return Visualizar::de_texto(d);
+        }
+    }
+    classe.pai.as_deref().and_then(forma_da_classe)
+}
+
+/// Pode desenhar este valor? Vetores, tuplas, conjuntos, dicionários e
+/// objetos de classes marcadas com `@visualizar` (menos `"nó"`).
+pub fn desenhavel(v: &Valor) -> bool {
+    match desembrulhar(v) {
+        Valor::Vetor(_) | Valor::Tupla(_) | Valor::Conjunto(_) | Valor::Dicionario(_) => true,
+        Valor::Objeto(o) => forma_da_classe(&o.classe).is_some_and(|f| f.forma.nome != "nó"),
+        _ => false,
+    }
+}
+
+impl Vm {
+    /// Desenha um valor (`desenhar(valor)`): monta um retrato só com o que o
+    /// valor alcança, junta os destaques (`destaques()` da estrutura, se
+    /// houver, e os guardados por `destacar`, que são gastos aqui) e extrai o
+    /// desenho.
+    pub fn desenho_de_valor(&mut self, valor: &Valor) -> Resultado<Desenho> {
+        let valor = desembrulhar(valor);
+        if !desenhavel(&valor) {
+            return Err(erro_nao_desenhavel(&valor));
+        }
+        let mut extras: Vec<(Rc<str>, Valor)> = Vec::new();
+        if let Valor::Objeto(o) = &valor {
+            if let Some(f) = o.classe.metodos.get("destaques").cloned() {
+                let r = self.chamar(&f, std::slice::from_ref(&valor))?;
+                if let Valor::Dicionario(d) = desembrulhar(&r) {
+                    for (k, v) in d.borrow().entradas.iter() {
+                        let rotulo: Rc<str> = match k {
+                            Valor::Texto(t) => t.clone(),
+                            outro => Rc::from(outro.exibir(&self.nomes_nativas)),
+                        };
+                        extras.push((rotulo, v.clone()));
+                    }
+                }
+            }
+        }
+        let alvo = endereco_de(&valor);
+        let mut restantes = Vec::new();
+        for (e, rotulo, v) in std::mem::take(&mut self.destaques) {
+            if endereco_de(&desembrulhar(&e)) == alvo {
+                extras.push((rotulo, v));
+            } else {
+                restantes.push((e, rotulo, v));
+            }
+        }
+        self.destaques = restantes;
+        let mut numeracao = Numeracao::default();
+        let mut pendentes = Vec::new();
+        let raiz = self.ver(&valor, &mut numeracao, &mut pendentes);
+        // Os valores destacados entram no retrato também (um nó fora da
+        // estrutura não é pintado, mas um vetor de nós precisa das caixas).
+        let mut vistos_extras = Vec::new();
+        for (rotulo, v) in &extras {
+            let visto = self.ver(v, &mut numeracao, &mut pendentes);
+            vistos_extras.push((rotulo.clone(), visto));
+        }
+        let mut r = Retrato::default();
+        r.montao = self.caixas(pendentes, &mut numeracao, &mut r.visualizar);
+        let Visto::Ref(id) = raiz else {
+            return Err(erro_nao_desenhavel(&valor));
+        };
+        for (rotulo, visto) in vistos_extras {
+            r.destaques.push((id, rotulo, visto));
+        }
+        extrair::desenho_do_objeto(&r, id).ok_or_else(|| erro_nao_desenhavel(&valor))
+    }
+
+    /// O retrato de `memória()`: o de sempre, com os destaques que o método
+    /// `destaques()` de cada estrutura marcada devolve agora.
+    pub fn retrato_com_destaques(&mut self, numeracao: &mut Numeracao) -> Resultado<Retrato> {
+        let mut r = self.retrato(numeracao);
+        if r.visualizar.is_empty() {
+            return Ok(r);
+        }
+        for e in self.estruturas_com_destaques() {
+            let Some(id) = endereco_de(&e).and_then(|a| numeracao.numero(a)) else {
+                continue;
+            };
+            let Valor::Objeto(o) = &e else { continue };
+            let Some(f) = o.classe.metodos.get("destaques").cloned() else {
+                continue;
+            };
+            let d = self.chamar(&f, std::slice::from_ref(&e))?;
+            if let Valor::Dicionario(d) = desembrulhar(&d) {
+                for (k, v) in d.borrow().entradas.iter() {
+                    let rotulo: Rc<str> = match k {
+                        Valor::Texto(t) => t.clone(),
+                        outro => Rc::from(outro.exibir(&self.nomes_nativas)),
+                    };
+                    r.destaques
+                        .push((id, rotulo, self.visto_sem_seguir(v, numeracao)));
+                }
+            }
+        }
+        Ok(r)
+    }
+
+    /// Objetos alcançáveis pelas variáveis de classes marcadas com
+    /// `@visualizar` que têm o método `destaques()`.
+    fn estruturas_com_destaques(&self) -> Vec<Valor> {
+        let mut vistos = std::collections::HashSet::new();
+        let mut pilha: Vec<Valor> = self
+            .pilha
+            .iter()
+            .chain(self.globais.iter())
+            .cloned()
+            .collect();
+        let mut achados = Vec::new();
+        while let Some(v) = pilha.pop() {
+            let v = desembrulhar(&v);
+            let Some(e) = endereco_de(&v) else { continue };
+            if !vistos.insert(e) {
+                continue;
+            }
+            match &v {
+                Valor::Vetor(x) => pilha.extend(x.borrow().iter().cloned()),
+                Valor::Tupla(x) => pilha.extend(x.iter().cloned()),
+                Valor::Conjunto(d) | Valor::Dicionario(d) => {
+                    for (k, w) in d.borrow().entradas.iter() {
+                        pilha.push(k.clone());
+                        pilha.push(w.clone());
+                    }
+                }
+                Valor::Objeto(o) => {
+                    pilha.extend(o.campos.borrow().iter().cloned());
+                    if o.classe.metodos.contains_key("destaques") && desenhavel(&v) {
+                        achados.push(v.clone());
+                    }
+                }
+                _ => {}
+            }
+        }
+        achados
+    }
+
+    /// Guarda um destaque para o próximo desenho de `estrutura`
+    /// (`destacar(estrutura, rótulo, valor)`); valor nulo apaga o rótulo.
+    pub fn destacar(&mut self, estrutura: Valor, rotulo: Rc<str>, valor: Valor) {
+        let alvo = endereco_de(&desembrulhar(&estrutura));
+        self.destaques
+            .retain(|(e, r, _)| !(endereco_de(&desembrulhar(e)) == alvo && *r == rotulo));
+        if !matches!(valor, Valor::Nulo) {
+            self.destaques.push((estrutura, rotulo, valor));
+        }
+    }
+}
+
+/// Erro E3082: o valor não tem desenho.
+pub fn erro_nao_desenhavel(v: &Valor) -> ErroExec {
+    let (msg, sugestao) = match v {
+        Valor::Objeto(o) => (
+            format!(
+                "desenhar: a classe `{}` não tem um desenho (falta o decorador @visualizar)",
+                o.classe.nome
+            ),
+            format!(
+                "marque a classe com a forma dela, por exemplo `@visualizar(como: \"lista\")` antes de `classe {}`",
+                o.classe.nome
+            ),
+        ),
+        outro => (
+            format!("desenhar: não há desenho para {}", outro.nome_tipo()),
+            "desenhe um vetor, uma tupla, um conjunto, um dicionário ou um objeto de classe marcada com @visualizar".to_string(),
+        ),
+    };
+    ErroExec::novo("E3082", msg).sugerindo(sugestao)
+}
+
+/// Mapa do montão de um retrato pelo número de cada caixa.
+pub(crate) fn mapa_montao(r: &Retrato) -> HashMap<u64, &Caixa> {
+    r.montao.iter().map(|(id, c)| (*id, c)).collect()
+}

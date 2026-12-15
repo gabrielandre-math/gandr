@@ -54,7 +54,7 @@ const igual = (a, b, mensagem) => confere(a === b, `${mensagem}\n  esperado: ${J
 
 const wasm = await arquivoDoSite('gandr.wasm');
 if (base) confere(/application\/wasm/.test(wasm.tipo), `o servidor manda gandr.wasm como application/wasm (veio ${wasm.tipo})`);
-for (const f of ['index.html', 'estilo.css', 'app.js', 'memoria.js', 'markdown.js', 'realce.js', 'nucleo.js', 'trabalhador.js', 'projeto.js', 'compartilhar.js', 'exemplos.js',
+for (const f of ['index.html', 'estilo.css', 'app.js', 'memoria.js', 'desenhos.js', 'markdown.js', 'realce.js', 'nucleo.js', 'trabalhador.js', 'projeto.js', 'compartilhar.js', 'exemplos.js',
   'exemplos/indice.txt', 'exemplos/poo/escola/modelos/pessoa.gandr',
   'fontes/Onest-wght.ttf', 'fontes/OFL.txt', 'imagens/marca.png', 'exemplos/soma.json', 'exemplos/ola.gandr']) {
   try {
@@ -781,6 +781,41 @@ function projetoDaPasta(principal) {
   confere(comoProjeto >= 10, `programas com módulos rodaram como projeto (${comoProjeto})`);
   confere(diferentes.length === 0, 'toda a conformidade roda igual no .wasm', diferentes.join('\n'));
   confere(iguais >= 300, `pelo menos 300 programas de conformidade conferidos (${iguais})`);
+}
+
+// ----- desenhos (@visualizar, desenhar) ------------------------------------------------------
+
+{
+  const D = require(join(web, 'desenhos.js'));
+  const pilha = '@visualizar(como: "pilha")\nclasse Pilha {\n    itens: inteiro[] = []\n}\nvar p = novo Pilha()\np.itens.adicionar(4)\ndestacar(p, "topo", 0)\nescreva("é")\ndesenhar(p)\nescreva("fim")\n';
+  const r = g.executar(pilha, '');
+  igual(r.erro, null, 'desenhar roda sem erro');
+  confere(r.saida.includes('│ ●4 │ ← topo'), 'a saída em texto traz o desenho com o destaque', r.saida);
+  igual((r.figuras || []).length, 1, 'executar devolve uma figura');
+  const f = r.figuras[0];
+  igual(f.formato, 'svg', 'a figura é SVG');
+  confere(f.conteudo.startsWith('<svg'), 'conteúdo da figura', f.conteudo.slice(0, 80));
+  igual(r.saida.slice(0, f.inicio), 'é\n', 'início da figura em unidades UTF-16');
+  igual(r.saida.slice(f.fim), 'fim\n', 'fim da figura em unidades UTF-16');
+  const pedacos = D.pedacosDaSaida(r.saida, r.figuras);
+  igual(pedacos.map((x) => x.tipo).join(), 'saida,figura,saida', 'a saída vira texto, figura, texto');
+  confere(pedacos[1].texto.includes('← topo'), 'a figura guarda o texto dela', pedacos[1]);
+  igual(D.pedacosDaSaida('abc', [{ inicio: 5, fim: 9, formato: 'svg', conteudo: '' }]).length, 1, 'figura fora da saída é ignorada');
+
+  const it = g.executarInterativo({ principal: 'principal.gandr', arquivos: { 'principal.gandr': pilha } }, '', 0, {});
+  igual((it.trechos || []).map((t) => t.tipo).join(), 'saida,figura,saida', 'a transcrição traz a figura no meio');
+
+  const rastro = g.rastrear(pilha, '', 0);
+  const comDesenho = rastro.passos.filter((p) => Array.isArray(p.desenhos));
+  confere(comDesenho.length > 0, 'passos do rastro trazem desenhos');
+  const d = comDesenho.at(-1).desenhos[0];
+  igual(d.forma, 'pilha', 'forma do desenho no rastro');
+  igual(d.titulo, 'Pilha #1', 'título do desenho no rastro');
+  for (const k of ['id', 'titulo', 'forma', 'texto', 'cena']) confere(k in d, `desenho tem o campo ${k}`);
+  confere(d.cena.largura > 0 && d.cena.pecas.some((x) => x.tipo === 'caixa' && x.texto.includes('4')), 'a cena tem a caixa do item', d.cena);
+  const svg = D.cenaParaSvg(d.cena, d.titulo);
+  confere(svg.startsWith('<svg') && svg.includes('class="d-caixa') && svg.includes('>4<'), 'a cena vira SVG com classes do tema', svg.slice(0, 300));
+  confere(D.cenaParaSvg({ largura: 10, altura: 10, pecas: [{ tipo: 'texto', x: 0, y: 0, texto: '<b>', ancora: 'x' }] }).includes('&lt;b&gt;'), 'o texto da cena é escapado');
 }
 
 // ----- desempenho ----------------------------------------------------------------------------
