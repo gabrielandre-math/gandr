@@ -13,8 +13,8 @@
 <p align="center">
   <a href="https://github.com/gabrielandre-math/gandr/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/gabrielandre-math/gandr/ci.yml?branch=main&label=CI" alt="CI"></a>
   <img src="https://img.shields.io/badge/vers%C3%A3o-0.1.0-1f5a43" alt="versão 0.1.0">
-  <img src="https://img.shields.io/badge/fase-1%20de%206%20conclu%C3%ADda-1f5a43" alt="fase 1 de 6 concluída">
-  <img src="https://img.shields.io/badge/conformidade-107%20programas-1f5a43" alt="107 programas de conformidade">
+  <img src="https://img.shields.io/badge/fase-2%20de%206%20conclu%C3%ADda-1f5a43" alt="fase 2 de 6 concluída">
+  <img src="https://img.shields.io/badge/conformidade-348%20programas-1f5a43" alt="348 programas de conformidade">
   <img src="https://img.shields.io/badge/Rust-est%C3%A1vel-1f5a43?logo=rust&logoColor=white" alt="Rust estável">
   <img src="https://img.shields.io/badge/licen%C3%A7a-a%20definir-lightgrey" alt="licença a definir">
 </p>
@@ -58,7 +58,7 @@ Para isso, três ideias guiam o projeto:
 
 O que já funciona na versão atual:
 
-- **Mensagens de erro com código, trecho, explicação e sugestão.** Cada erro tem um código fixo (`E2001`, `E3007`...) e `gandr explicar E2001` mostra a explicação longa, com exemplo do erro e da correção. São 65 códigos catalogados.
+- **Mensagens de erro com código, trecho, explicação e sugestão.** Cada erro tem um código fixo (`E2001`, `E3007`...) e `gandr explicar E2001` mostra a explicação longa, com exemplo do erro e da correção. São 84 códigos catalogados.
 - **Níveis por disciplina.** Um arquivo com `#nível algoritmos1` recusa recursão, dicionários e funções anônimas, e diz em que disciplina cada um deles entra.
 - **Tipos com inferência local.** O aluno pode omitir os tipos no começo (`var x = 3`), e o compilador ainda encontra `"Idade: " + idade` antes de rodar.
 - **Todos os erros de uma vez.** O parser se recupera de erros de sintaxe, e o verificador mostra todos os problemas do programa numa só execução.
@@ -71,7 +71,25 @@ O que já funciona na versão atual:
 - **Máquina virtual de bytecode** sem dependências externas: um laço de 10 milhões de iterações roda em cerca de meio segundo (build de release, Linux x86-64).
 - **Saída para ferramentas.** `gandr verificar --json` entrega os diagnósticos em JSON para editores e corretores automáticos.
 
-Orientação a objetos, módulos, o visualizador de memória, os diagramas gerados a partir do código, o editor no navegador e o corretor de exercícios chegam nas próximas fases. O [roteiro](#roteiro) diz em que ordem.
+Orientação a objetos completa, no nível `poo`:
+
+- **Classes** com `novo`, construtores, `isto`, campos com valor inicial, membros `estático`, visibilidade `público`, `privado` e `protegido`, e propriedades com `obter` e `definir`.
+- **Herança** simples com `herda`, `super.construtor(...)` e `super.método(...)`, classes e métodos `abstrato` e `final`, e `@sobrescreve` obrigatório ao redefinir um método.
+- **Interfaces** com métodos padrão, várias por classe e herança entre elas; o conflito entre dois métodos padrão com o mesmo nome é apontado e a classe decide.
+- **Mesclas** (`mescla`) para reaproveitar comportamento sem herança, e **extensões** (`extensão texto { ... }`) para acrescentar métodos a tipos que já existem.
+- **Genéricos** em classes, interfaces e funções, com restrições (`<T: Comparável<T>>`) e inferência dos argumentos de tipo.
+- **Polimorfismo** com teste de tipo (`x é Gato`) que estreita a variável, e uma dica quando o método só existe numa classe filha.
+- **Operadores redefiníveis** (`+ - * / \ % ** == <`, `[]`, `[]=` e `chamar`), `paraTexto()` para a exibição e `Comparável<T>` para ordenar.
+- **Iteradores**: uma classe que implementa `Iterável<T>` ou `Iterador<T>` funciona em `para x em objeto`.
+- **Registros** imutáveis com `.com(...)`, **enumerações** com dados e métodos, e `escolha` que avisa quando falta uma variante.
+- **Opcionais** (`T?`) com `?.`, `??` e `!`, e estreitamento depois de `se x != nulo`.
+- **Exceções** com `tente`, `pegue` por tipo, `senão`, `finalmente` e `falhar`, a hierarquia `Erro`, `ErroDeValor`, `ErroDeÍndice` e outras com `mensagem`, `causa` e `pilha`, erros próprios por herança, e `tendo objeto como x { }`, que sempre chama `finalizar()`.
+- **Módulos**: `exportar`, `importar { a, b como c } de "arquivo"`, `importar tudo como m de "arquivo"`, com aviso de importação circular e de nome não exportado; biblioteca padrão com `matemática`, `aleatório`, `tempo`, `arquivos`, `sistema` e `formatos`.
+- **Decoradores** `@obsoleto`, `@memorizar` e anotações próprias, e **reflexão** com `refletir(objeto)`, que mostra classe, mãe, campos, métodos e decoradores.
+
+A pasta [`exemplos/poo`](exemplos/poo) tem projetos completos (biblioteca, banco, zoológico e uma escola dividida em módulos), oito padrões de projeto (estratégia, observador, fábrica, decorador, singleton, adaptador, comando e método template) e um exemplo para cada princípio SOLID.
+
+O visualizador de memória, os diagramas gerados a partir do código, o editor no navegador e o corretor de exercícios chegam nas próximas fases. O [roteiro](#roteiro) diz em que ordem.
 
 ## Exemplos
 
@@ -227,8 +245,8 @@ erro[E2050]: recursão não faz parte de Algoritmos 1
 |---|---|---|
 | `algoritmos1` | variáveis, tipos básicos, operadores, `se`, `escolha`, laços, `escreva` e `leia`, vetores, funções simples; tipos podem ser omitidos | pronto |
 | `algoritmos2` | matrizes, dicionários, tuplas, recursão, funções anônimas e de ordem superior, texto avançado | pronto |
-| `poo` | classes, herança, interfaces, exceções, registros, enumerações; tipos obrigatórios nos parâmetros | a regra dos tipos já vale; o resto chega na fase 2 |
-| `estruturas` | genéricos, módulos `estruturas` e `algoritmos`, visualização | fase 4 |
+| `poo` | classes, herança, interfaces, mesclas, extensões, genéricos, operadores, exceções, registros, enumerações, decoradores, reflexão; tipos obrigatórios nos parâmetros | pronto |
+| `estruturas` | módulos `estruturas` e `algoritmos`, visualização | fase 4 |
 | `completo` | tudo, sem restrições | aceito |
 
 Sem a diretiva, o arquivo não tem restrição de nível.
@@ -283,18 +301,21 @@ Os códigos de saída seguem a convenção usual: `0` para sucesso, `1` para err
 |---|---|---|
 | 0. Fundação | repositório, workspace, CI, gramática inicial, suíte de conformidade, catálogo de diagnósticos | concluída |
 | 1. Algoritmos 1 e 2 | linguagem básica, tipos, funções, coleções, máquina virtual, CLI | concluída |
-| **2. POO e módulos** | classes, herança, interfaces, registros, enumerações, casamento de padrões, exceções, módulos, nível `poo`, binários prontos para Linux, macOS e Windows | **em andamento** |
+| 2. POO e módulos | orientação a objetos completa (classes, herança, interfaces, mesclas, extensões, genéricos, operadores, iteradores, decoradores, reflexão), registros, enumerações, casamento de padrões, exceções, módulos e biblioteca padrão, nível `poo`, binários para Linux, macOS e Windows | concluída |
 | 3. Ensino e editores | visualizador de memória com volta no tempo, medição de complexidade, diagramas, testes embutidos, corretor automático, LSP, VS Code, editor web em WebAssembly, dialetos VisuAlg e Portugol | planejada, marca a versão 1.0 |
-| 4. Estruturas de Dados | genéricos, módulos `estruturas` e `algoritmos` com desenhos, pacotes, tradução para Python e JavaScript | planejada |
+| 4. Estruturas de Dados | módulos `estruturas` e `algoritmos` com desenhos, pacotes, tradução para Python e JavaScript | planejada |
 | 5. Alcance | compilação nativa, integração com Moodle e Canvas, mais editores, livro-texto e banco de exercícios | contínua |
 
 A fase 1 atingiu o critério de pronto do plano: os programas de conformidade passam, inclusive os que comparam as mensagens de erro, e o laço de 10^7 iterações roda em 0,53 s. Ficou pendente dela a árvore sintática concreta, que o formatador e o editor vão usar.
+
+A fase 2 trouxe a orientação a objetos inteira, que antes estava dividida com a fase 4: genéricos, mesclas, extensões, sobrecarga de operadores e reflexão já fazem parte do nível `poo`. São 348 programas de conformidade, cada um com a saída ou as mensagens de erro exatas. Os binários prontos são gerados pelo fluxo de lançamento quando uma versão recebe uma etiqueta `v*`.
 
 Onde a implementação ainda difere da especificação:
 
 - `tamanho()` e o acesso por posição em textos contam pontos de código Unicode. A especificação pede grafemas, para que um emoji composto conte como um, o que entra junto com o módulo de texto completo.
 - Parâmetros sem tipo são aceitos como `qualquer` nos níveis de Algoritmos; a partir de `poo` o tipo passa a ser obrigatório, como a especificação manda.
-- Recursos das fases seguintes (classes, módulos, exceções, decoradores) já são palavras reservadas: usá-los dá o erro `E1008`, que diz em que fase o recurso chega.
+- Métodos de classe não podem ser `@memorizar`, porque o resultado pode depender do estado do objeto; o decorador vale para funções.
+- A sobrecarga de métodos pelo número ou tipo dos parâmetros não existe; parâmetros padrão e nomeados cobrem os mesmos casos.
 
 ## Documentação
 
