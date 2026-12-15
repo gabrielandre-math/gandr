@@ -395,6 +395,15 @@ catalogo! {
     "E3074", "teste passou do limite de tempo",
     "A função de teste está marcada com `@limiteTempo` e o corpo dela levou mais do que o limite para terminar. O teste falha mesmo que as afirmações tenham passado: o limite serve para cobrar uma solução eficiente (por exemplo, ordenar 100.000 números em menos de um segundo). Os ganchos `antesDeCada` e `depoisDeCada` não entram na conta.\n\nConfira se o algoritmo tem a complexidade esperada (um laço dentro de outro sobre os mesmos dados costuma ser O(n²)) ou, se o limite estava apertado demais, aumente-o: `@limiteTempo(\"2s\")`.";
 
+    "E3085", "falha de rede",
+    "Uma operação do módulo `rede` não deu certo: o servidor não existe, recusou a conexão, demorou mais que o tempo limite, fechou a conexão no meio ou respondeu algo que não é HTTP. A mensagem diz o endereço e o motivo.\n\nEndereços com https precisam do programa `curl` instalado (o Gandr não tem TLS próprio); sem ele, use http ou instale o curl.\n\nExemplo:\n    importar rede\n    tente {\n        var r = rede.obter(\"http://localhost:8080/\", tempoLimite: 2000)\n        escreva(r.estado)\n    } pegue (e) {\n        escreva(\"sem resposta: \" + e.mensagem)\n    }\n\nNa correção automática e nos testes a rede é sempre recusada (E3064).";
+
+    "E3086", "entrada inválida para o módulo cripto",
+    "A função do módulo `cripto` recebeu um valor que não serve: um texto que não é hexadecimal ou Base64 válido, uma chave vazia, um algoritmo desconhecido, um número fora da faixa do RSA de brinquedo ou um módulo que não tem inverso. A mensagem diz o que faltou.\n\nErrado:\n    cripto.deHex(\"xyz\")\n    cripto.vigenère(\"texto\", \"\")\n\nCerto:\n    cripto.deHex(\"6f69\")          // \"oi\"\n    cripto.vigenère(\"texto\", \"chave\")\n\nAs cifras do módulo (César, Vigenère, XOR, RSA de brinquedo) são para aprender: nunca proteja dados reais com elas.";
+
+    "E3087", "documento brasileiro inválido",
+    "A função do módulo `brasil` precisa de um documento ou código bem formado (CPF, CNPJ, CEP, placa, telefone, data) e recebeu outro. As funções de validação (`cpfVálido`, `cnpjVálido`...) nunca dão este erro: elas respondem falso. Ele aparece nas que transformam o valor, como `formatarCpf`, e na consulta de CEP.\n\nErrado:\n    brasil.formatarCpf(\"123\")\n\nCerto:\n    se brasil.cpfVálido(cpf) {\n        escreva(brasil.formatarCpf(cpf))\n    }";
+
     "E3099", "erro interno do Gandr",
     "Isto é um defeito do Gandr, não do seu programa. Por favor, relate em github.com/gabrielandre-math/gandr com o código que causou o erro.";
 

@@ -18,6 +18,7 @@ pub mod grande;
 pub mod modulos;
 pub mod observar;
 pub mod poo;
+pub mod rede;
 pub mod relogio;
 pub mod valor;
 
@@ -220,10 +221,34 @@ pub trait Ambiente {
         vs.sort();
         vs
     }
-    /// O programa pode usar a rede? Nenhum módulo da biblioteca usa a rede
-    /// ainda; quando houver, ele pergunta aqui antes, e o corretor recusa.
+    /// O programa pode usar a rede? O módulo `rede` pergunta aqui antes de
+    /// cada conexão (e antes de chamar o `curl` para HTTPS); o corretor, os
+    /// testes e o editor web recusam.
     fn rede_permitida(&self) -> bool {
         true
+    }
+    /// Conecta a `host:porta` (`rede.conectar` e o cliente HTTP).
+    fn conectar_tcp(
+        &mut self,
+        host: &str,
+        porta: u16,
+        tempo_ms: Option<u64>,
+    ) -> Resultado<Box<dyn rede::ConexaoTcp>> {
+        if !self.rede_permitida() {
+            return Err(ambiente::erro_bloqueado("a rede"));
+        }
+        rede::conectar_no_sistema(host, porta, tempo_ms)
+    }
+    /// Ouve uma porta (`rede.ouvir` e `rede.servirHttp`).
+    fn ouvir_tcp(&mut self, endereco: &str, porta: u16) -> Resultado<Box<dyn rede::ServidorTcp>> {
+        if !self.rede_permitida() {
+            return Err(ambiente::erro_bloqueado("a rede"));
+        }
+        rede::ouvir_no_sistema(endereco, porta)
+    }
+    /// `n` bytes aleatórios seguros (módulo `cripto`).
+    fn bytes_aleatorios(&mut self, n: usize) -> Vec<u8> {
+        rede::bytes_do_sistema(n)
     }
 }
 
