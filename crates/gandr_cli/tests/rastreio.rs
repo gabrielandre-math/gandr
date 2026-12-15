@@ -139,3 +139,147 @@ fn locais_so_no_escopo_e_chamadas() {
         .collect();
     assert_eq!(vars, vec!["n"]);
 }
+
+/// A viagem no tempo (retratos de N em N passos e reexecução) conta a mesma
+/// história que o rastreio com retrato a cada passo.
+#[test]
+fn viagem_no_tempo_igual_ao_rastreio() {
+    use gandr_cli::viagem::{gravar, OpcoesViagem};
+    let raiz = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformidade");
+    let mut lista = Vec::new();
+    programas(&raiz, &mut lista);
+    let mut comparados = 0;
+    for p in &lista {
+        let texto = std::fs::read_to_string(p).unwrap().replace("\r\n", "\n");
+        // Números aleatórios e relógio mudam de uma execução para outra.
+        if texto.starts_with("// passos:")
+            || texto.contains("aleat")
+            || texto.contains("tempo.")
+            || texto.contains("embaralh")
+        {
+            continue;
+        }
+        let entrada = std::fs::read_to_string(p.with_extension("entrada")).unwrap_or_default();
+        let nome = p.to_string_lossy().to_string();
+        let Ok(proj) = compilar_projeto(p, &nome, &texto, &ler_do_disco) else {
+            continue;
+        };
+        let r = rastrear(
+            &proj,
+            &entrada,
+            &OpcoesRastreio {
+                maximo_passos: 400,
+                ..Default::default()
+            },
+        );
+        if r.truncado {
+            continue;
+        }
+        let v = gravar(
+            &proj,
+            &entrada,
+            &OpcoesViagem {
+                retrato_cada: 7,
+                maximo_retratos: 8,
+                janela: 10,
+                ..Default::default()
+            },
+        );
+        assert_eq!(v.total(), r.passos.len(), "{nome}");
+        assert_eq!(v.saida, r.saida, "{nome}");
+        let todos = v.explicar_todos();
+        assert_eq!(todos.len(), r.passos.len(), "{nome}");
+        for (k, frase) in todos.iter().enumerate() {
+            assert_eq!(v.marcos[k].trecho, r.passos[k].trecho, "{nome} passo {k}");
+            // Os números `#n` vêm do endereço dos objetos, que muda de uma
+            // execução para outra.
+            let esperado = sem_numeros(&explicar(&proj, &r, k));
+            assert_eq!(sem_numeros(frase), esperado, "{nome} passo {k}");
+        }
+        // Para trás, um passo de cada vez, como o depurador faz.
+        for k in (0..r.passos.len()).rev().step_by(3) {
+            assert_eq!(
+                sem_numeros(&v.explicar(k)),
+                sem_numeros(&explicar(&proj, &r, k)),
+                "{nome} passo {k}"
+            );
+            let a = v.retrato(k).unwrap();
+            let b = &r.passos[k].retrato;
+            assert_eq!(a.quadros.len(), b.quadros.len(), "{nome} passo {k}");
+            assert_eq!(a.montao.len(), b.montao.len(), "{nome} passo {k}");
+        }
+        comparados += 1;
+    }
+    assert!(comparados > 100, "só {comparados} programas comparados");
+}
+
+fn sem_numeros(t: &str) -> String {
+    let mut s = String::new();
+    let mut cs = t.chars().peekable();
+    while let Some(c) = cs.next() {
+        s.push(c);
+        if c == '#' {
+            while cs.peek().is_some_and(|d| d.is_ascii_digit()) {
+                cs.next();
+            }
+        }
+    }
+    s
+}
+
+/// Sem teto de 10000 passos: um laço longo é gravado inteiro, com poucos
+/// retratos guardados, e qualquer passo pode ser visto.
+#[test]
+fn viagem_sem_teto_de_passos() {
+    use gandr_cli::viagem::{gravar, OpcoesViagem};
+    let codigo = "var s = 0\npara i de 1 até 30000 {\n    s = s + i\n}\nescreva(s)\n";
+    let proj = compilar_projeto(
+        Path::new("longo.gandr"),
+        "longo.gandr",
+        codigo,
+        &ler_do_disco,
+    )
+    .ok()
+    .unwrap();
+    let v = gravar(&proj, "", &OpcoesViagem::default());
+    assert!(!v.truncado);
+    assert!(v.total() > 60_000, "{}", v.total());
+    assert!(v.retratos_guardados() <= 512);
+    assert_eq!(v.saida, "450015000\n");
+    let k = v.total() - 2;
+    let antes = v.reexecucoes.get();
+    let r = v.retrato(k).unwrap();
+    assert!(r.em_texto().contains("s = "));
+    // Voltando um passo, a janela já tem o retrato: não reexecuta.
+    let _ = v.retrato(k - 1).unwrap();
+    let _ = v.retrato(k - 2).unwrap();
+    assert!(v.reexecucoes.get() <= antes + 1);
+    assert!(v.explicar(k).contains("linha"));
+}
+
+/// A mesma semente dá a mesma execução, e a reexecução respeita a semente.
+#[test]
+fn viagem_repete_os_numeros_aleatorios() {
+    use gandr_cli::viagem::{gravar, OpcoesViagem};
+    let codigo =
+        "var x = 0\npara i de 1 até 50 {\n    x = aleatório.inteiro(1, 1000)\n}\nescreva(x)\n";
+    let proj = compilar_projeto(Path::new("a.gandr"), "a.gandr", codigo, &ler_do_disco)
+        .ok()
+        .unwrap();
+    let opcoes = OpcoesViagem {
+        retrato_cada: 1000,
+        semente: Some(7),
+        ..Default::default()
+    };
+    let v = gravar(&proj, "", &opcoes);
+    let ultimo = v.total() - 1;
+    let r = v.retrato(ultimo).unwrap();
+    let x = r
+        .globais
+        .iter()
+        .find(|(n, _)| &**n == "x")
+        .map(|(_, v)| format!("{v:?}"))
+        .unwrap();
+    assert!(x.contains(v.saida.trim()), "{x} / {}", v.saida);
+    assert_eq!(gravar(&proj, "", &opcoes).saida, v.saida);
+}

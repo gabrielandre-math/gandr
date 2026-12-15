@@ -26,6 +26,7 @@ pub mod pacote;
 pub mod rastreio;
 pub mod testes;
 pub mod toml;
+pub mod viagem;
 
 pub use gandr_bytecode::Proto;
 
