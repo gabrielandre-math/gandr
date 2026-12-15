@@ -4,6 +4,7 @@ pub mod dap;
 pub mod depurar;
 pub mod lsp;
 pub mod novo;
+mod traduzir;
 
 use std::io::{BufRead, IsTerminal, Write};
 use std::path::Path;
@@ -77,6 +78,9 @@ pub fn texto_gandr(arquivo: &str, texto: String) -> Result<String, ExitCode> {
 }
 
 pub fn cmd_traduzir(args: &[String]) -> ExitCode {
+    if args.iter().any(|a| a == "--para") {
+        return traduzir::cmd_traduzir_para(args);
+    }
     let Some(arquivo) = args.iter().find(|a| !a.starts_with("--")) else {
         eprintln!("erro: diga qual arquivo traduzir, por exemplo: gandr traduzir programa.alg");
         return ExitCode::from(64);
