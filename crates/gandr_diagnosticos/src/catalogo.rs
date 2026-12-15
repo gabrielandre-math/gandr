@@ -71,6 +71,36 @@ catalogo! {
     "E1010", "declaração de classe mal formada",
     "A declaração de classe tem uma combinação que o Gandr não aceita: herdar de duas classes, marcar como abstrata algo que não é classe, ou repetir um modificador.\n\nO Gandr tem herança simples: uma classe herda de uma só classe mãe. Para reunir comportamentos de várias fontes, use interfaces.\n\nErrado:\n    classe Pato herda Ave herda Nadador { }\n\nCerto:\n    interface Nadador { nadar() }\n    classe Pato herda Ave implementa Nadador { nadar() { escreva(\"nadando\") } }";
 
+    "E1501", "caractere inesperado no dialeto",
+    "O tradutor de dialetos (VisuAlg, Portugol Studio ou Delégua) encontrou um caractere que não faz parte da linguagem do arquivo. A posição indicada é a do arquivo original.\n\nErrado (VisuAlg):\n    x <- 10 $\n\nCerto:\n    x <- 10";
+
+    "E1502", "texto não fechado no dialeto",
+    "Um texto do programa original abre aspas e não fecha na mesma linha.\n\nErrado (Portugol Studio):\n    escreva(\"Olá)\n\nCerto:\n    escreva(\"Olá\")";
+
+    "E1503", "comentário não fechado no dialeto",
+    "Um comentário de várias linhas do programa original não foi fechado: `{` sem `}` no VisuAlg, ou `/*` sem `*/` no Portugol Studio e na Delégua.";
+
+    "E1504", "sintaxe inválida no dialeto",
+    "O programa original tem uma construção que a linguagem do dialeto não aceita naquele ponto. A mensagem diz o que era esperado e o que foi encontrado.\n\nErrado (VisuAlg):\n    se x > 10\n        escreval(\"grande\")\n    fimse\n\nCerto:\n    se x > 10 entao\n        escreval(\"grande\")\n    fimse";
+
+    "E1505", "bloco não fechado no dialeto",
+    "Um bloco do programa original foi aberto e não foi fechado, ou falta uma parte obrigatória (como o `inicio` de um algoritmo do VisuAlg ou a `funcao inicio()` do Portugol Studio).\n\nErrado (VisuAlg):\n    enquanto i < 10 faca\n        i <- i + 1\n    fimalgoritmo\n\nCerto:\n    enquanto i < 10 faca\n        i <- i + 1\n    fimenquanto\n    fimalgoritmo";
+
+    "E1506", "recurso do dialeto não suportado",
+    "O programa usa um recurso do dialeto que o tradutor ainda não converte para Gandr, como interfaces e classes abstratas da Delégua, herança de várias classes ou um `pare` no meio de um `caso` do Portugol Studio. Reescreva esse trecho de outro jeito ou escreva o programa direto em Gandr.";
+
+    "E1507", "nome não declarado no dialeto",
+    "O programa usa uma variável ou função que não foi declarada. No VisuAlg as variáveis ficam na seção `var`; no Portugol Studio, cada variável é declarada com seu tipo antes de ser usada.\n\nErrado (VisuAlg):\n    var\n        x: inteiro\n    inicio\n        y <- 2\n\nCerto:\n    var\n        x, y: inteiro\n    inicio\n        y <- 2";
+
+    "E1508", "biblioteca do dialeto não suportada",
+    "O programa inclui uma biblioteca do Portugol Studio que não tem equivalente no Gandr, ou usa uma biblioteca que não foi incluída. As bibliotecas traduzidas são Matematica, Util, Texto, Tipos e Calendario.\n\nErrado:\n    inclua biblioteca Graficos --> g\n\nCerto:\n    inclua biblioteca Matematica --> mat";
+
+    "E1509", "argumento inválido para leia",
+    "O comando `leia` do programa original recebeu algo que não é uma variável, como um número ou uma conta. O `leia` só guarda o valor lido numa variável (ou posição de vetor).\n\nErrado:\n    leia(x + 1)\n\nCerto:\n    leia(x)";
+
+    "E1510", "número inválido no dialeto",
+    "Um número do programa original está escrito de um jeito que o dialeto não aceita ou não cabe num inteiro de 64 bits.";
+
     "E2001", "operação com tipos que não combinam",
     "Cada operador aceita certos tipos. `+` soma números, junta textos e junta vetores, mas não mistura texto com número. O Gandr não converte valores escondido; a conversão é sempre explícita. A única exceção é inteiro com real, em que o inteiro vira real (1 + 2.5 dá 3.5).\n\nErrado:\n    escreva(\"Total: \" + total)\n\nCerto:\n    escreva(\"Total: ${total}\")\n    escreva(\"Total: \" + texto(total))";
 
@@ -271,6 +301,33 @@ catalogo! {
 
     "W0107", "uso de algo obsoleto",
     "A função ou método foi marcado com `@obsoleto` por quem o escreveu: ele ainda funciona, mas deve ser trocado. A mensagem do aviso diz o que usar no lugar.";
+
+    "W0150", "divisão da Delégua",
+    "Na Delégua, `/` divide e dá um número que pode não ter casas decimais (10 / 2 escreve 5). No Gandr, `/` sempre dá um real (10 / 2 é 5.0), e `\\` é a divisão inteira.\n\nDelégua:\n    escreva(10 / 2)\n\nGandr:\n    escreva(10 \\ 2)";
+
+    "W0151", "objeto criado sem novo",
+    "Na Delégua, um objeto é criado chamando a classe como função: `Pessoa(\"Ana\")`. No Gandr, a criação é sempre com `novo`.\n\nDelégua:\n    var p = Pessoa(\"Ana\")\n\nGandr:\n    var p = novo Pessoa(\"Ana\")";
+
+    "W0152", "campos de classe declarados automaticamente",
+    "Na Delégua, um campo passa a existir quando o construtor faz `isto.nome = ...`. No Gandr, os campos são declarados no começo da classe, com tipo e valor inicial. O tradutor declarou os campos como `qualquer`.\n\nGandr:\n    classe Pessoa {\n        nome: texto = \"\"\n        construtor(nome: texto) { isto.nome = nome }\n    }";
+
+    "W0154", "texto somado com outro valor",
+    "Na Delégua, `\"Total: \" + 10` junta o número ao texto. No Gandr, a conversão é sempre explícita: use `texto(...)` ou a interpolação `${...}`.\n\nGandr:\n    escreva(\"Total: \" + texto(total))\n    escreva(\"Total: ${total}\")";
+
+    "W0155", "função com outro nome no Gandr",
+    "A função ou método da Delégua existe no Gandr com outro nome (por exemplo, `ordenar` é `ordenado`, `filtrarPor` é `filtrar` e `empilhar` é `adicionar`). O tradutor trocou o nome; ao migrar o programa, use o nome do Gandr. O mesmo aviso aparece para `tipo de`, que no Gandr dá `inteiro` ou `real` em vez de `número`.";
+
+    "W0156", "variáveis sem tipo",
+    "A Delégua deixa uma variável guardar valores de qualquer tipo. O tradutor declarou as variáveis como `qualquer`, o que funciona, mas tira do Gandr a chance de achar erros antes de rodar. Ao migrar, declare o tipo de cada variável.\n\nGandr:\n    var idade: inteiro = 0\n    var nome: texto = \"\"";
+
+    "W0157", "erro capturado é um objeto",
+    "No `pegue (erro)`, o erro é um objeto. Para ler a mensagem, use `erro.mensagem`.\n\nGandr:\n    tente { ... } pegue (erro) { escreva(erro.mensagem) }";
+
+    "W0158", "comando do dialeto ignorado",
+    "O programa usa um comando que não muda o resultado no Gandr (como `pausa`, `timer` ou `arquivo` do VisuAlg) e o tradutor o deixou de fora. Se o programa dependia dele, a saída pode ser diferente.";
+
+    "W0159", "finalmente ainda não existe no Gandr",
+    "O Gandr ainda não tem o bloco `finalmente`. O tradutor colocou o conteúdo dele logo depois do `tente`, o que dá o mesmo resultado quando nenhum `retorna` ou erro novo sai do meio do `tente` ou do `pegue`.";
 
     "D0001", "comparação exata de reais",
     "Reais são aproximados: 0.1 + 0.2 == 0.3 dá falso. Compare com uma tolerância:\n\n    se absoluto(a - b) < 0.000001 { ... }";

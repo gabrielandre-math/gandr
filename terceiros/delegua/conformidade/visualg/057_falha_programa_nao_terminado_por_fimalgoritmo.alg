@@ -1,0 +1,2 @@
+algoritmo "Falha"
+inicio

@@ -1,0 +1,21 @@
+---------------------------
+Digite o1º numero: 
+Você deseja inserir mais um número? (S/N)
+---------------------------
+Digite o2º numero: 
+Você deseja inserir mais um número? (S/N)
+---------------------------
+Digite o3º numero: 
+Você deseja inserir mais um número? (S/N)
+---------------------------
+Digite o4º numero: 
+Valores repetidos não serão computados.
+Você deseja inserir mais um número? (S/N)
+---------------------------
+Digite o4º numero: 
+Você deseja inserir mais um número? (S/N)
+---------------------------
+Digite o5º numero: 
+Valores repetidos não serão computados.
+Você deseja inserir mais um número? (S/N)
+2 5 6 3 

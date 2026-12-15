@@ -1,0 +1,12 @@
+# Programas portados da Delégua que ainda não passam no Gandr.
+# Formato: caminho | motivo. A suíte de conformidade pula estes arquivos.
+visualg/045_registro.alg | E1507 na tradução: a variável `i` não foi declarada
+visualg/107_sucesso_codigo_vazio.alg | teste só do lexador; o texto está vazio
+visualg/108_sucesso_ponto_e_virgula_opcional.alg | teste só do lexador; o texto tem apenas ponto e vírgula
+visualg/110_sucesso_ola_mundo.alg | teste só do lexador; o programa está incompleto (sem fimalgoritmo)
+visualg/112_traduz_declaracoes_e_construtos_despachados_pela.alg | teste do tradutor reverso; o texto está na sintaxe da Delégua
+portugol-studio/131_arquivo_vazio.por | teste só do lexador; o texto está vazio
+portugol-studio/133_operacao_matematica_adicao.por | teste só do lexador; o programa chama `esreva` (erro de digitação no original)
+portugol-studio/134_operacao_matematica_subtracao.por | teste só do lexador; o programa chama `esreva` (erro de digitação no original)
+portugol-studio/135_operacao_matematica_multiplicacao.por | teste só do lexador; o programa chama `esreva` (erro de digitação no original)
+portugol-studio/136_operacao_matematica_divisao.por | teste só do lexador; o programa chama `esreva` (erro de digitação no original)

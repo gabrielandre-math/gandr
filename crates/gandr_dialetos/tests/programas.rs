@@ -1,0 +1,531 @@
+//! Programas completos de cada dialeto: traduz, roda no Gandr e compara a saída.
+
+use gandr_dialetos::{dialeto_da_extensao, traduzir, Dialeto, Traducao};
+
+fn rodar(d: Dialeto, texto: &str, entrada: &str) -> (Traducao, String) {
+    let t = traduzir(d, "teste", texto);
+    assert!(
+        !t.tem_erros(),
+        "a tradução falhou: {:#?}",
+        t.diagnosticos
+            .iter()
+            .map(|d| format!("{} {}", d.codigo, d.mensagem))
+            .collect::<Vec<_>>()
+    );
+    let r = gandr_cli::rodar("teste.gandr", &t.codigo, entrada, Some(1_000_000));
+    assert!(
+        r.ok(),
+        "o programa traduzido falhou:\n{}\n{:#?}",
+        t.codigo,
+        r.diagnosticos
+            .iter()
+            .map(|d| format!("{} {}", d.codigo, d.mensagem))
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(t.mapa_linhas.len(), t.codigo.lines().count());
+    (t, r.saida)
+}
+
+fn confere(d: Dialeto, texto: &str, entrada: &str, esperado: &str) {
+    let (t, saida) = rodar(d, texto, entrada);
+    assert_eq!(saida, esperado, "código traduzido:\n{}", t.codigo);
+}
+
+#[test]
+fn extensoes() {
+    assert_eq!(dialeto_da_extensao("a.alg"), Some(Dialeto::VisuAlg));
+    assert_eq!(dialeto_da_extensao("dir/B.ALG"), Some(Dialeto::VisuAlg));
+    assert_eq!(dialeto_da_extensao("x.por"), Some(Dialeto::PortugolStudio));
+    assert_eq!(dialeto_da_extensao("x.delegua"), Some(Dialeto::Delegua));
+    assert_eq!(dialeto_da_extensao("x.egua"), Some(Dialeto::Delegua));
+    assert_eq!(dialeto_da_extensao("x.gandr"), None);
+    assert_eq!(dialeto_da_extensao("semextensao"), None);
+}
+
+// ----------------------------------------------------------------------
+// VisuAlg
+// ----------------------------------------------------------------------
+
+#[test]
+fn visualg_media_e_condicionais() {
+    confere(
+        Dialeto::VisuAlg,
+        r#"Algoritmo "Media"
+// calcula a média de duas notas
+Var
+   n1, n2, media: Real
+   nome: Caractere
+Inicio
+   Escreva("Nome: ")
+   Leia(nome)
+   Leia(n1, n2)
+   media <- (n1 + n2) / 2
+   EscrevaL(nome, ", sua média é ", media:5:2)
+   Se media >= 7 Entao
+      EscrevaL("Aprovado")
+   Senao
+      Se media >= 5 entao
+         escreval("Recuperação")
+      senao
+         escreval("Reprovado")
+      fimse
+   FimSe
+FimAlgoritmo
+"#,
+        "Ana\n6\n5\n",
+        "Nome: Ana, sua média é  5,50\nRecuperação\n",
+    );
+}
+
+#[test]
+fn visualg_lacos_vetores_e_matrizes() {
+    confere(
+        Dialeto::VisuAlg,
+        r#"algoritmo "lacos"
+var
+   v: vetor[1..5] de inteiro
+   m: vetor[1..2, 1..3] de inteiro
+   i, j, soma: inteiro
+inicio
+   para i de 1 ate 5 faca
+      v[i] <- i * i
+   fimpara
+   soma <- 0
+   i <- 1
+   enquanto i <= 5 faca
+      soma <- soma + v[i]
+      i <- i + 1
+   fimenquanto
+   escreval("soma = ", soma)
+   para i de 1 ate 2 faca
+      para j de 1 ate 3 faca
+         m[i, j] <- i * 10 + j
+      fimpara
+   fimpara
+   escreval(m[2, 3])
+   i <- 10
+   repita
+      i <- i - 3
+   ate i < 0
+   escreval(i)
+   para i de 10 ate 1 passo -4 faca
+      escreva(i, " ")
+   fimpara
+   escreval()
+fimalgoritmo
+"#,
+        "",
+        "soma = 55\n23\n-2\n10 6 2 \n",
+    );
+}
+
+#[test]
+fn visualg_funcoes_procedimentos_e_referencia() {
+    confere(
+        Dialeto::VisuAlg,
+        r#"algoritmo "funcoes"
+var
+   a, b: inteiro
+funcao fat(n: inteiro): inteiro
+var r: inteiro
+inicio
+   se n <= 1 entao
+      retorne 1
+   fimse
+   r <- n * fat(n - 1)
+   retorne r
+fimfuncao
+procedimento troca(var x, y: inteiro)
+var t: inteiro
+inicio
+   t <- x
+   x <- y
+   y <- t
+fimprocedimento
+inicio
+   a <- 3
+   b <- 8
+   troca(a, b)
+   escreval(a, " ", b)
+   escreval(fat(5))
+   escreval(10 div 3, " ", 10 mod 3, " ", 2 ^ 10)
+   escreval(nao (a > b) e verdadeiro, " ", (a = 8) xou (b = 3))
+fimalgoritmo
+"#,
+        "",
+        "8 3\n120\n3 1 1024\nfalso falso\n",
+    );
+}
+
+#[test]
+fn visualg_escolha_e_funcoes_de_texto() {
+    confere(
+        Dialeto::VisuAlg,
+        r#"algoritmo "texto"
+var
+   s: caractere
+   k: inteiro
+inicio
+   s <- "Gandr"
+   escreval(compr(s), " ", maiusc(s), " ", minusc(s))
+   escreval(copia(s, 2, 3), " ", pos("nd", s), " ", asc("A"), " ", carac(66))
+   escreval(caracpnum("42") + 1, " ", numpcarac(7) + "!")
+   escreval(abs(-3), " ", int(7.9), " ", raizq(16), " ", quad(3))
+   para k de 1 ate 4 faca
+      escolha k
+      caso 1
+         escreval("um")
+      caso 2, 3
+         escreval("dois ou três")
+      outrocaso
+         escreval("outro")
+      fimescolha
+   fimpara
+fimalgoritmo
+"#,
+        "",
+        "5 GANDR gandr\nand 3 65 B\n43 7!\n3 7 4 9\num\ndois ou três\ndois ou três\noutro\n",
+    );
+}
+
+#[test]
+fn visualg_erro_de_sintaxe_aponta_o_original() {
+    let texto = "algoritmo \"x\"\nvar\n   a: inteiro\ninicio\n   se a > 1\n      a <- 2\n   fimse\nfimalgoritmo\n";
+    let t = traduzir(Dialeto::VisuAlg, "x.alg", texto);
+    assert!(t.tem_erros());
+    assert!(t.codigo.is_empty());
+    let d = t.diagnosticos.iter().find(|d| d.eh_erro()).unwrap();
+    assert!(d.codigo.starts_with("E15"), "{}", d.codigo);
+    let span = d.span_principal().unwrap();
+    assert!((span.inicio as usize) < texto.len());
+}
+
+#[test]
+fn visualg_nao_declarada() {
+    let t = traduzir(
+        Dialeto::VisuAlg,
+        "x.alg",
+        "algoritmo \"x\"\ninicio\n   y <- 2\nfimalgoritmo\n",
+    );
+    assert!(t.diagnosticos.iter().any(|d| d.codigo == "E1507"));
+}
+
+#[test]
+fn visualg_mapa_de_linhas() {
+    let t = traduzir(
+        Dialeto::VisuAlg,
+        "x.alg",
+        "algoritmo \"x\"\nvar a: inteiro\ninicio\na <- 1\nescreval(a)\nfimalgoritmo\n",
+    );
+    assert!(!t.tem_erros());
+    let linha = t
+        .codigo
+        .lines()
+        .position(|l| l.contains("escreva("))
+        .unwrap();
+    assert_eq!(t.linha_original(linha), Some(5));
+}
+
+// ----------------------------------------------------------------------
+// Portugol Studio
+// ----------------------------------------------------------------------
+
+#[test]
+fn portugol_bibliotecas_e_vetores() {
+    confere(
+        Dialeto::PortugolStudio,
+        r#"programa
+{
+    inclua biblioteca Matematica --> mat
+    inclua biblioteca Texto --> tx
+    inclua biblioteca Util --> u
+
+    const inteiro TAM = 5
+
+    funcao inicio()
+    {
+        inteiro v[TAM] = {5, 3, 9, 1, 7}
+        inteiro maior = v[0]
+        para (inteiro i = 1; i < TAM; i++)
+        {
+            se (v[i] > maior)
+            {
+                maior = v[i]
+            }
+        }
+        escreva("maior: ", maior, "\n")
+        escreva(mat.potencia(2.0, 3.0), " ", mat.raiz(27.0, 3.0), "\n")
+        escreva(tx.caixa_alta("abc"), " ", tx.numero_caracteres("gandr"), "\n")
+        escreva(u.numero_elementos(v), "\n")
+        cadeia nome = "Portugol"
+        escreva(tx.extrair_subtexto(nome, 0, 4), "\n")
+    }
+}
+"#,
+        "",
+        "maior: 9\n8.0 3.0\nABC 5\n5\nPort\n",
+    );
+}
+
+#[test]
+fn portugol_funcoes_referencia_e_matriz() {
+    confere(
+        Dialeto::PortugolStudio,
+        r#"programa
+{
+    funcao trocar(inteiro &a, inteiro &b)
+    {
+        inteiro t = a
+        a = b
+        b = t
+    }
+
+    funcao inteiro somar_matriz(inteiro m[][])
+    {
+        inteiro s = 0
+        para (inteiro i = 0; i < 2; i++)
+            para (inteiro j = 0; j < 3; j++)
+                s += m[i][j]
+        retorne s
+    }
+
+    funcao inicio()
+    {
+        inteiro x = 1, y = 2
+        trocar(x, y)
+        escreva(x, " ", y, "\n")
+        inteiro m[2][3] = {{1, 2, 3}, {4, 5, 6}}
+        escreva(somar_matriz(m), "\n")
+        escreva(7 / 2, " ", 7.0 / 2, " ", 7 % 3, "\n")
+        logico ok = verdadeiro e nao falso
+        escreva(ok, "\n")
+    }
+}
+"#,
+        "",
+        "2 1\n21\n3 3.5 1\nverdadeiro\n",
+    );
+}
+
+#[test]
+fn portugol_escolha_lacos_e_leia() {
+    confere(
+        Dialeto::PortugolStudio,
+        r#"programa
+{
+    funcao inicio()
+    {
+        inteiro op, n
+        real r
+        cadeia s
+        leia(op, r)
+        leia(s)
+        escolha (op)
+        {
+            caso 1:
+                escreva("um\n")
+                pare
+            caso 2:
+            caso 3:
+                escreva("dois ou três\n")
+                pare
+            caso contrario:
+                escreva("outro\n")
+        }
+        n = 3
+        faca
+        {
+            escreva(n, " ")
+            n--
+        }
+        enquanto (n > 0)
+        escreva("\n", r * 2, " ", s, "\n")
+    }
+}
+"#,
+        "3\n1.5\nolá\n",
+        "dois ou três\n3 2 1 \n3.0 olá\n",
+    );
+}
+
+#[test]
+fn portugol_biblioteca_nao_suportada() {
+    let t = traduzir(
+        Dialeto::PortugolStudio,
+        "x.por",
+        "programa {\n inclua biblioteca Graficos --> g\n funcao inicio() { }\n}\n",
+    );
+    assert!(t.diagnosticos.iter().any(|d| d.codigo == "E1508"));
+}
+
+// ----------------------------------------------------------------------
+// Delégua
+// ----------------------------------------------------------------------
+
+#[test]
+fn delegua_basico() {
+    confere(
+        Dialeto::Delegua,
+        r#"// teste básico
+var nome = "Mundo"
+escreva("Olá, " + nome + "!")
+var a, b = 10, 4
+escreva(a + b, a - b, a * b, a / b, a % b)
+var v = [1, 2, 3]
+v.empilhar(4)
+escreva(v, tamanho(v))
+para (var i = 0; i < 3; i++) {
+    escrevaMesmaLinha(i)
+}
+escreva("")
+para cada x em v {
+    se (x % 2 == 0) {
+        escreva(x, "par")
+    } senao se (x == 3) {
+        escreva("três")
+    } senão {
+        escreva(x, "ímpar")
+    }
+}
+funcao fat(n) {
+    se (n <= 1) retorna 1
+    retorna n * fat(n - 1)
+}
+escreva(fat(5))
+var d = {"um": 1, "dois": 2}
+escreva(d["dois"], d)
+var k = 0
+enquanto (k < 3) { k = k + 1 }
+fazer { k-- } enquanto (k > 0)
+escolha (k) {
+    caso 0:
+        escreva("zero")
+    padrao:
+        escreva("outro")
+}
+escreva("interpolado ${k + 1} fim")
+var misto = [1, "dois", 3.5, verdadeiro, nulo]
+escreva(misto)
+"#,
+        "",
+        "Olá, Mundo!\n14 6 40 2.5 2\n[1, 2, 3, 4] 4\n012\n1 ímpar\n2 par\ntrês\n4 par\n120\n2 {\"um\": 1, \"dois\": 2}\nzero\ninterpolado 1 fim\n[1, \"dois\", 3.5, verdadeiro, nulo]\n",
+    );
+}
+
+#[test]
+fn delegua_classes_e_erros() {
+    let texto = r#"classe Animal {
+    construtor(nome) {
+        isto.nome = nome
+    }
+    falar() {
+        retorna isto.nome + " faz algum som"
+    }
+}
+classe Cachorro herda Animal {
+    construtor(nome, raca) {
+        super(nome)
+        isto.raca = raca
+    }
+    falar() {
+        retorna isto.nome + " late"
+    }
+}
+var a = Animal("Bicho")
+var c = novo Cachorro("Rex", "vira-lata")
+escreva(a.falar())
+escreva(c.falar(), c.raca)
+tente {
+    falhar "deu ruim"
+} pegue (erro) {
+    escreva("capturado: " + erro.mensagem)
+} finalmente {
+    escreva("fim")
+}
+"#;
+    let (t, saida) = rodar(Dialeto::Delegua, texto, "");
+    assert_eq!(
+        saida,
+        "Bicho faz algum som\nRex late vira-lata\ncapturado: deu ruim\nfim\n"
+    );
+    for codigo in ["W0151", "W0152", "W0159", "W0157", "W0156"] {
+        assert!(
+            t.diagnosticos.iter().any(|d| d.codigo == codigo),
+            "faltou o aviso {codigo}"
+        );
+    }
+    assert!(t.diagnosticos.iter().all(|d| !d.eh_erro()));
+}
+
+#[test]
+fn delegua_funcoes_globais_e_anonimas() {
+    confere(
+        Dialeto::Delegua,
+        r#"var nums = [5, 3, 8, 1]
+escreva(ordenar(nums))
+escreva(mapear(nums, funcao(x) { retorna x * 10 }))
+escreva(filtrarPor(nums, funcao(x) { retorna x > 2 }))
+escreva(somar(nums))
+var dobro = funcao(x) {
+    retorna x * 2
+}
+escreva(dobro(21))
+var t = "abc"
+escreva(t.maiusculo(), tamanho(t), texto(42) + "!", inteiro("7") + 1)
+var x = 5
+x += 2
+x *= 3
+escreva(x)
+escreva(2 ** 10, 7 \ 2, nao verdadeiro, 3 em [1, 2, 3])
+var p, q = 0, 0
+p = q = 7
+escreva(p + q)
+"#,
+        "",
+        "[1, 3, 5, 8]\n[50, 30, 80, 10]\n[5, 3, 8]\n17\n42\nABC 3 42! 8\n21\n1024 3 falso verdadeiro\n14\n",
+    );
+}
+
+#[test]
+fn delegua_leia() {
+    confere(
+        Dialeto::Delegua,
+        "var nome = leia()\nvar idade = inteiro(leia())\nescreva(nome + \" tem \" + texto(idade + 1))\n",
+        "Ana\n20\n",
+        "Ana tem 21\n",
+    );
+}
+
+#[test]
+fn delegua_recurso_nao_suportado() {
+    let t = traduzir(
+        Dialeto::Delegua,
+        "x.delegua",
+        "interface Forma {\n    area()\n}\n",
+    );
+    assert!(t.diagnosticos.iter().any(|d| d.codigo == "E1506"));
+}
+
+#[test]
+fn delegua_erro_de_sintaxe() {
+    let t = traduzir(Dialeto::Delegua, "x.delegua", "var x = (1 + \n");
+    assert!(t.tem_erros());
+    assert!(t
+        .diagnosticos
+        .iter()
+        .filter(|d| d.eh_erro())
+        .all(|d| d.codigo.starts_with("E15")));
+}
+
+#[test]
+fn auxiliares_compilam() {
+    let codigo = gandr_dialetos::codigo_das_auxiliares();
+    let r = gandr_cli::rodar("auxiliares.gandr", &codigo, "", Some(1_000));
+    let erros: Vec<String> = r
+        .diagnosticos
+        .iter()
+        .filter(|d| d.eh_erro())
+        .map(|d| format!("{} {} {:?}", d.codigo, d.mensagem, d.span_principal()))
+        .collect();
+    assert!(erros.is_empty(), "{erros:#?}");
+}

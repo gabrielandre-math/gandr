@@ -1,0 +1,18 @@
+[package]
+name = "gandr_dialetos"
+description = "Dialetos do Gandr: traduz programas VisuAlg, Portugol Studio e Delégua para código Gandr equivalente"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+gandr_diagnosticos = { path = "../gandr_diagnosticos" }
+gandr_sintaxe = { path = "../gandr_sintaxe" }
+gandr_semantica = { path = "../gandr_semantica" }
+
+[dev-dependencies]
+gandr_cli = { path = "../gandr_cli" }
+
+[lints]
+workspace = true
