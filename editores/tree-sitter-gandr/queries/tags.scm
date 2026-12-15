@@ -4,6 +4,9 @@
 (declaracao_funcao
   nome: (identificador) @name) @definition.function
 
+(assinatura_externa
+  nome: (identificador) @name) @definition.function
+
 (metodo
   nome: (identificador) @name) @definition.method
 

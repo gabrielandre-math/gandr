@@ -9,6 +9,9 @@
 (declaracao_funcao
   nome: (identificador) @function)
 
+(assinatura_externa
+  nome: (identificador) @function)
+
 (metodo
   nome: (identificador) @function.method)
 
@@ -252,6 +255,9 @@
 
 (declaracao_modulo
   "módulo" @keyword.import)
+
+(declaracao_externa
+  "externo" @keyword.import)
 
 (importacao_dinamica
   "importar" @keyword.import)

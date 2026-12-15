@@ -5,6 +5,7 @@
   (corpo_classe)
   (corpo_enumeracao)
   (bloco_membros)
+  (declaracao_externa)
   (instrucao_escolha)
   (caso)
   (caso_padrao)

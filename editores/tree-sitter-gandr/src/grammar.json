@@ -275,6 +275,10 @@
           "name": "declaracao_extensao"
         },
         {
+          "type": "SYMBOL",
+          "name": "declaracao_externa"
+        },
+        {
           "type": "ALIAS",
           "content": {
             "type": "SYMBOL",
@@ -3720,6 +3724,123 @@
             "type": "SYMBOL",
             "name": "bloco"
           }
+        }
+      ]
+    },
+    "declaracao_externa": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "STRING",
+          "value": "externo"
+        },
+        {
+          "type": "FIELD",
+          "name": "biblioteca",
+          "content": {
+            "type": "SYMBOL",
+            "name": "texto"
+          }
+        },
+        {
+          "type": "STRING",
+          "value": "{"
+        },
+        {
+          "type": "REPEAT",
+          "content": {
+            "type": "SEQ",
+            "members": [
+              {
+                "type": "SYMBOL",
+                "name": "assinatura_externa"
+              },
+              {
+                "type": "CHOICE",
+                "members": [
+                  {
+                    "type": "SYMBOL",
+                    "name": "_separador_membro"
+                  },
+                  {
+                    "type": "BLANK"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "type": "STRING",
+          "value": "}"
+        }
+      ]
+    },
+    "assinatura_externa": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "ALIAS",
+          "content": {
+            "type": "CHOICE",
+            "members": [
+              {
+                "type": "STRING",
+                "value": "função"
+              },
+              {
+                "type": "STRING",
+                "value": "função"
+              },
+              {
+                "type": "STRING",
+                "value": "funcao"
+              }
+            ]
+          },
+          "named": false,
+          "value": "função"
+        },
+        {
+          "type": "FIELD",
+          "name": "nome",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_nome"
+          }
+        },
+        {
+          "type": "FIELD",
+          "name": "parametros",
+          "content": {
+            "type": "SYMBOL",
+            "name": "parametros"
+          }
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "STRING",
+                  "value": ":"
+                },
+                {
+                  "type": "FIELD",
+                  "name": "retorno",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_tipo"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
         }
       ]
     },
@@ -9087,6 +9208,10 @@
               {
                 "type": "STRING",
                 "value": "paradigma"
+              },
+              {
+                "type": "STRING",
+                "value": "externo"
               }
             ]
           },

@@ -72,3 +72,48 @@ var paradigma = 1
   (declaracao_variavel
     (identificador)
     (inteiro)))
+
+======================================================================
+Bloco externo
+======================================================================
+
+externo "m" {
+    função cos(x: real): real
+    função pausa(ms: inteiro32)
+}
+var externo = 2
+escreva(cos(externo))
+
+----------------------------------------------------------------------
+
+(programa
+  (declaracao_externa
+    (texto
+      (conteudo_texto))
+    (assinatura_externa
+      (identificador)
+      (parametros
+        (parametro
+          (identificador)
+          (tipo_simples
+            (identificador))))
+      (tipo_simples
+        (identificador)))
+    (assinatura_externa
+      (identificador)
+      (parametros
+        (parametro
+          (identificador)
+          (tipo_simples
+            (identificador))))))
+  (declaracao_variavel
+    (identificador)
+    (inteiro))
+  (instrucao_expressao
+    (chamada
+      (identificador)
+      (argumentos
+        (chamada
+          (identificador)
+          (argumentos
+            (identificador)))))))

@@ -427,6 +427,10 @@
           "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:importar|exportar|como|tudo)(?![\\p{L}\\p{M}\\p{N}_])"
         },
         {
+          "name": "keyword.control.import.gandr",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])externo(?=\\s*[\"'])"
+        },
+        {
           "name": "storage.type.gandr",
           "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:var|variável|variavel|const|constante|fixo)(?![\\p{L}\\p{M}\\p{N}_])"
         },
