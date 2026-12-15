@@ -1,0 +1,13 @@
+contar operações (comparações + atribuições + acessos)
+     n  operações
+   100        204  ███
+   400        804  ██████████
+  1600       3204  ████████████████████████████████████████
+ordem de crescimento estimada: O(n), linear
+5
+5
+contar operações (passos)
+  n  operações
+  5          5  ████████████████████████████████████████
+  5          5  ████████████████████████████████████████
+ordem de crescimento: são precisos pelo menos dois tamanhos diferentes

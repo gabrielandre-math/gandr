@@ -232,7 +232,7 @@ pub const CAMPOS_ERRO: &[&str] = &["mensagem", "causa", "pilha"];
 
 /// Interfaces e registros embutidos, que vêm logo depois das classes de erro
 /// entre as globais (a mesma ordem no verificador e na máquina virtual).
-pub const CLASSES_EXTRAS: &[&str] = &["Comparável", "Iterador", "Iterável", "Reflexão"];
+pub const CLASSES_EXTRAS: &[&str] = &["Comparável", "Iterador", "Iterável", "Reflexão", "Medição"];
 
 /// Campos do registro `Reflexão` devolvido por `refletir`, nesta ordem.
 pub const CAMPOS_REFLEXAO: &[&str] = &[
@@ -243,6 +243,19 @@ pub const CAMPOS_REFLEXAO: &[&str] = &[
     "métodos",
     "decoradores",
     "decoradoresDe",
+];
+
+/// Campos do registro `Medição` devolvido por `medir { }`, nesta ordem.
+/// Todos são inteiros, menos `tempo` (milissegundos, real).
+pub const CAMPOS_MEDICAO: &[&str] = &[
+    "comparações",
+    "trocas",
+    "atribuições",
+    "acessos",
+    "chamadas",
+    "alocações",
+    "passos",
+    "tempo",
 ];
 
 #[cfg(test)]

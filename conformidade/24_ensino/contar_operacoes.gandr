@@ -1,0 +1,30 @@
+função buscaLinear(v: inteiro[], alvo: inteiro): inteiro {
+    para i de 0 até v.tamanho() - 1 {
+        se v[i] == alvo { retorna i }
+    }
+    retorna -1
+}
+função buscaBinária(v: inteiro[], alvo: inteiro): inteiro {
+    var início = 0
+    var fim = v.tamanho() - 1
+    enquanto início <= fim {
+        var meio = (início + fim) \ 2
+        se v[meio] == alvo { retorna meio }
+        se v[meio] < alvo { início = meio + 1 } senão { fim = meio - 1 }
+    }
+    retorna -1
+}
+contar operações(n) para n em [100, 1000, 10000] {
+    buscaLinear(vetor(n, 0), 1)
+}
+contar operações(n) para n em [100, 1000, 10000, 100000] {
+    buscaBinária(vetor(n, 0), 1)
+}
+contar operações para n em [10, 20, 40, 80] {
+    var v = vetor(n, 0)
+    para i de 0 até n - 1 {
+        para j de 0 até n - 1 {
+            v[i] = v[j]
+        }
+    }
+}

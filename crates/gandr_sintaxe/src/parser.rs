@@ -47,8 +47,12 @@ pub fn analisar_modulo(fonte: &str, primeiro_id: Id, base: u32) -> Resultado {
         em_laco: 0,
         anterior: Span::default(),
         seta_e_atribuicao: false,
+        em_medir: 0,
+        dicas: ConfigDicas::default(),
     };
-    let programa = p.programa();
+    let mut programa = p.programa();
+    programa.dicas = std::mem::take(&mut p.dicas);
+    programa.documentacao = documentacao(fonte, base);
     diagnosticos.append(&mut p.diags);
     Resultado {
         programa,
@@ -69,6 +73,9 @@ struct Parser<'a> {
     em_laco: u32,
     anterior: Span,
     seta_e_atribuicao: bool,
+    /// Dentro de um `medir { }` ou `contar operações { }` (onde `retorna` não vale).
+    em_medir: u32,
+    dicas: ConfigDicas,
 }
 
 impl<'a> Parser<'a> {
@@ -278,14 +285,24 @@ impl<'a> Parser<'a> {
             instrucoes.push(i);
             self.pular_nls();
         }
-        Programa { nivel, instrucoes }
+        Programa {
+            nivel,
+            instrucoes,
+            documentacao: Vec::new(),
+            dicas: ConfigDicas::default(),
+        }
     }
 
     fn diretiva(&mut self) -> Option<(Nivel, Span)> {
         let inicio = self.avancar().span;
+        if self.eh_palavra("dicas") {
+            self.avancar();
+            self.diretiva_dicas();
+            return None;
+        }
         let ok = self.eh_palavra("nivel");
         if !ok {
-            self.erro_esperava("`nível` depois de #");
+            self.erro_esperava("`nível` ou `dicas` depois de #");
             self.sincronizar();
             return None;
         }
@@ -312,6 +329,51 @@ impl<'a> Parser<'a> {
                 self.sincronizar();
                 None
             }
+        }
+    }
+
+    /// `#dicas desligar D0003, D0005`, `#dicas ligar D0009`, `#dicas desligar`.
+    fn diretiva_dicas(&mut self) {
+        let ligar = if self.eh_palavra("ligar") {
+            true
+        } else if self.eh_palavra("desligar") {
+            false
+        } else {
+            self.erro_esperava("`ligar` ou `desligar` depois de #dicas");
+            self.sincronizar();
+            return;
+        };
+        self.avancar();
+        let mut codigos = Vec::new();
+        loop {
+            match self.tokens[self.pos].tk.clone() {
+                Tk::Nome(c) => {
+                    let s = self.avancar().span;
+                    let c = c.to_uppercase();
+                    let conhecido = (c.starts_with('D') || c.starts_with('W'))
+                        && gandr_diagnosticos::titulo_do_codigo(&c).is_some();
+                    if conhecido {
+                        codigos.push(c);
+                    } else {
+                        self.diags.push(
+                            Diagnostico::erro("E1007", format!("código de dica desconhecido `{c}`"))
+                                .em(s, "não é uma dica (D) nem um aviso (W)")
+                                .sugerindo("veja os códigos com `gandr explicar D0002`, `gandr explicar W0101`..."),
+                        );
+                    }
+                }
+                Tk::Virgula => {
+                    self.avancar();
+                }
+                _ => break,
+            }
+        }
+        let cfg = &mut self.dicas;
+        match (ligar, codigos.is_empty()) {
+            (true, true) => cfg.ligar_todas = true,
+            (false, true) => cfg.desligar_todas = true,
+            (true, false) => cfg.ligadas.extend(codigos),
+            (false, false) => cfg.desligadas.extend(codigos),
         }
     }
 
@@ -354,7 +416,14 @@ impl<'a> Parser<'a> {
             Tk::AbreChave => InstrK::Bloco(self.bloco()?),
             Tk::Retorna => {
                 let s = self.avancar().span;
-                if self.em_funcao == 0 {
+                if self.em_medir > 0 {
+                    self.diags.push(
+                        Diagnostico::erro("E1006", "`retorna` dentro de um bloco medido")
+                            .em(s, "o bloco de `medir` ou `contar operações` não é uma função")
+                            .explicando("o bloco roda como parte do código em volta; `retorna` aqui não teria para onde voltar")
+                            .sugerindo("guarde o resultado numa variável declarada fora do bloco"),
+                    );
+                } else if self.em_funcao == 0 {
                     self.diags.push(
                         Diagnostico::erro("E1006", "`retorna` fora de uma função")
                             .em(s, "não há função para retornar")
@@ -419,6 +488,13 @@ impl<'a> Parser<'a> {
                     tipo: InstrK::Assercao { cond, mensagem },
                     span: self.desde(inicio),
                 });
+            }
+            Tk::Nome(ref n)
+                if n == "contar"
+                    && matches!(self.olhar_adiante(1), Tk::Nome(m)
+                        if gandr_diagnosticos::sem_acentos(m) == "operacoes") =>
+            {
+                return self.contar_operacoes();
             }
             Tk::Nome(_)
                 if *self.olhar_adiante(1) == Tk::DoisPontos
@@ -1199,12 +1275,132 @@ impl<'a> Parser<'a> {
 
     fn corpo_funcao(&mut self) -> R<Bloco> {
         let salvo_laco = self.em_laco;
+        let salvo_medir = self.em_medir;
         self.em_laco = 0;
+        self.em_medir = 0;
         self.em_funcao += 1;
         let b = self.bloco();
         self.em_funcao -= 1;
         self.em_laco = salvo_laco;
+        self.em_medir = salvo_medir;
         b
+    }
+
+    /// Bloco de `medir` ou de `contar operações`: roda como uma função sem
+    /// parâmetros (ou com o parâmetro `n`), mas para o aluno é só um bloco.
+    fn bloco_medido(&mut self) -> R<Bloco> {
+        let salvo_laco = self.em_laco;
+        self.em_laco = 0;
+        self.em_medir += 1;
+        let b = self.bloco();
+        self.em_medir -= 1;
+        self.em_laco = salvo_laco;
+        b
+    }
+
+    fn lambda(&mut self, params: Vec<Param>, corpo: CorpoFuncao, span: Span) -> Expr {
+        let f = Funcao {
+            id: self.novo_id(),
+            nome: None,
+            params,
+            retorno: None,
+            corpo,
+            span,
+            decoradores: Vec::new(),
+            genericos: Vec::new(),
+        };
+        self.expr(ExprK::Lambda(Rc::new(f)), span)
+    }
+
+    /// `medir { ... }` vira `medir(função() { ... })`.
+    fn medir(&mut self) -> R<Expr> {
+        let span_nome = self.avancar().span;
+        let corpo = self.bloco_medido()?;
+        let span_bloco = corpo.span;
+        let span = span_nome.juntar(span_bloco);
+        let lambda = self.lambda(Vec::new(), CorpoFuncao::Bloco(corpo), span_bloco);
+        let nome = self.expr(ExprK::Nome("medir".into()), span_nome);
+        Ok(self.expr(
+            ExprK::Chamada {
+                funcao: Box::new(nome),
+                args: vec![Arg {
+                    nome: None,
+                    valor: lambda,
+                }],
+            },
+            span,
+        ))
+    }
+
+    /// `contar operações(tamanho) para n em [10, 100] { ... }` vira
+    /// `contarOperações([10, 100], função(n) { ... }, (n) => tamanho)`.
+    fn contar_operacoes(&mut self) -> R<Instr> {
+        let inicio = self.avancar().span; // contar
+        let span_nome = inicio.juntar(self.avancar().span); // operações
+        let tamanho = if self.eh(&Tk::AbreParen) {
+            let abre = self.avancar().span;
+            self.ignora_nl += 1;
+            let e = self.expressao();
+            self.ignora_nl -= 1;
+            let e = e?;
+            self.esperar_fecha(Tk::FechaParen, abre)?;
+            Some(e)
+        } else {
+            None
+        };
+        self.esperar(
+            Tk::Para,
+            "`para` (contar operações(n) para n em [100, 1000] { ... })",
+        )?;
+        let (nome, span_n) = self.esperar_nome("o nome da variável do tamanho")?;
+        self.esperar(Tk::Em, "`em` e a lista de tamanhos")?;
+        let lista = self.expressao()?;
+        let corpo = self.bloco_medido()?;
+        let span_bloco = corpo.span;
+        let param = |p: &mut Self| Param {
+            decl: Decl {
+                id: p.novo_id(),
+                nome: nome.clone(),
+                span: span_n,
+            },
+            tipo: None,
+            padrao: None,
+        };
+        let p1 = param(self);
+        let bloco = self.lambda(vec![p1], CorpoFuncao::Bloco(corpo), span_bloco);
+        let mut args = vec![
+            Arg {
+                nome: None,
+                valor: lista,
+            },
+            Arg {
+                nome: None,
+                valor: bloco,
+            },
+        ];
+        if let Some(t) = tamanho {
+            let p2 = param(self);
+            let st = t.span;
+            let f = self.lambda(vec![p2], CorpoFuncao::Expr(Box::new(t)), st);
+            args.push(Arg {
+                nome: None,
+                valor: f,
+            });
+        }
+        let funcao = self.expr(ExprK::Nome("contarOperações".into()), span_nome);
+        let span = self.desde(inicio);
+        let chamada = self.expr(
+            ExprK::Chamada {
+                funcao: Box::new(funcao),
+                args,
+            },
+            span,
+        );
+        self.pular_nls();
+        Ok(Instr {
+            tipo: InstrK::Expr(chamada),
+            span,
+        })
     }
 
     fn funcao(&mut self, com_nome: bool) -> R<Funcao> {
@@ -1855,6 +2051,9 @@ impl<'a> Parser<'a> {
                 if *self.olhar_adiante(1) == Tk::SetaDupla {
                     return self.funcao_seta();
                 }
+                if n == "medir" && *self.olhar_adiante(1) == Tk::AbreChave {
+                    return self.medir();
+                }
                 if n == "tipo" && matches!(self.olhar_adiante(1), Tk::Nome(d) if d == "de") {
                     self.avancar();
                     self.avancar();
@@ -2060,6 +2259,86 @@ impl<'a> Parser<'a> {
             r
         }
     }
+}
+
+/// Acha os comentários de documentação (`///` e `/** */`) e a linha que cada
+/// um documenta (pulando as linhas de decoradores).
+fn documentacao(fonte: &str, base: u32) -> Vec<Documentacao> {
+    let mut linhas: Vec<(usize, &str)> = Vec::new();
+    let mut pos = 0;
+    for l in fonte.split('\n') {
+        linhas.push((pos, l));
+        pos += l.len() + 1;
+    }
+    let mut docs = Vec::new();
+    let mut i = 0;
+    while i < linhas.len() {
+        let t = linhas[i].1.trim();
+        let mut texto: Vec<String> = Vec::new();
+        if t.starts_with("///") && !t.starts_with("////") {
+            while i < linhas.len() {
+                let t = linhas[i].1.trim();
+                if !(t.starts_with("///") && !t.starts_with("////")) {
+                    break;
+                }
+                let r = &t[3..];
+                texto.push(r.strip_prefix(' ').unwrap_or(r).trim_end().to_string());
+                i += 1;
+            }
+        } else if t.starts_with("/**") && !t.starts_with("/***") {
+            let mut primeira = true;
+            while i < linhas.len() {
+                let mut t = linhas[i].1.trim();
+                if primeira {
+                    t = &t[3..];
+                    primeira = false;
+                }
+                let fim = t.find("*/");
+                let parte = match fim {
+                    Some(f) => &t[..f],
+                    None => t,
+                };
+                let parte = parte
+                    .trim()
+                    .strip_prefix('*')
+                    .unwrap_or(parte.trim())
+                    .trim();
+                if !parte.is_empty() || !texto.is_empty() {
+                    texto.push(parte.to_string());
+                }
+                i += 1;
+                if fim.is_some() {
+                    break;
+                }
+            }
+            while texto.last().is_some_and(|l| l.is_empty()) {
+                texto.pop();
+            }
+        } else {
+            i += 1;
+            continue;
+        }
+        // a declaração documentada: a próxima linha, depois dos decoradores
+        let inicio = match linhas.get(i) {
+            Some((p, l)) if !l.trim().is_empty() && !l.trim().starts_with("//") => *p,
+            _ => continue,
+        };
+        while linhas
+            .get(i)
+            .is_some_and(|(_, l)| l.trim().starts_with('@'))
+        {
+            i += 1;
+        }
+        let Some((p, l)) = linhas.get(i) else {
+            continue;
+        };
+        docs.push(Documentacao {
+            inicio: base + inicio as u32,
+            fim: base + (p + l.len()) as u32 + 1,
+            texto: texto.join("\n").trim().to_string(),
+        });
+    }
+    docs
 }
 
 #[cfg(test)]

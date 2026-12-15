@@ -1,0 +1,21 @@
+classe Ponto {
+    x: inteiro
+    y: inteiro
+    construtor(x: inteiro, y: inteiro) {
+        isto.x = x
+        isto.y = y
+    }
+}
+var v = [1, 2, 3]
+var p = novo Ponto(1, 2)
+var q = p
+função dobrar(n: inteiro): inteiro {
+    var r = n * 2
+    memória()
+    retorna r
+}
+escreva(dobrar(4), v, q.x)
+var depois = "declarada depois"
+escreva(depois)
+pausar()
+escreva("pausar sem terminal não espera")

@@ -1,0 +1,10 @@
+dica[D0008]: o campo `valor` poderia ser privado
+ --> dica_atributo_publico.gandr:3:5
+  |
+3 |     valor: inteiro = 0
+  |     ^^^^^ público, muda nos métodos e só é usado dentro da classe
+  |
+  = explicação: campos públicos podem ser mudados de qualquer lugar; deixar privado o que só a classe usa protege o objeto (encapsulamento)
+  = sugestão: escreva `privado valor`
+  = saiba mais: gandr explicar D0008
+

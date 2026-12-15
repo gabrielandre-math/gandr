@@ -60,7 +60,7 @@ catalogo! {
     "`sustar` e `continua` só existem dentro de um laço, e `retorna` só existe dentro de uma função. Fora deles não há para onde sair.";
 
     "E1007", "diretiva desconhecida",
-    "Diretivas começam com # no topo do arquivo. A diretiva disponível é #nível, com os níveis algoritmos1, algoritmos2, poo, estruturas e completo.\n\nExemplo:\n    #nível algoritmos1";
+    "Diretivas começam com # no topo do arquivo. Há duas: #nível, com os níveis algoritmos1, algoritmos2, poo, estruturas e completo, e #dicas, que liga ou desliga avisos e dicas pelo código (sem códigos, vale para todas as dicas D).\n\nExemplo:\n    #nível algoritmos1\n    #dicas desligar D0003, D0010\n    #dicas ligar D0009";
 
     "E1008", "recurso ainda não implementado",
     "Este recurso faz parte da especificação do Gandr, mas ainda não chegou nesta versão. O roteiro do projeto diz em qual fase ele entra (classes, exceções e módulos estão na fase 2).";
@@ -331,6 +331,36 @@ catalogo! {
 
     "D0001", "comparação exata de reais",
     "Reais são aproximados: 0.1 + 0.2 == 0.3 dá falso. Compare com uma tolerância:\n\n    se absoluto(a - b) < 0.000001 { ... }";
+
+    "D0002", "variável lida antes de receber valor",
+    "A variável foi declarada sem valor (`var x: inteiro`) e é lida antes de qualquer atribuição. Ela vale o padrão do tipo (0, 0.0, \"\", falso), mas quem lê o programa não sabe se isso foi intencional: quase sempre é um esquecimento.\n\nErrado:\n    var soma: inteiro\n    para i de 1 até 10 { soma = soma + i }\n\nCerto:\n    var soma = 0\n    para i de 1 até 10 { soma = soma + i }\n\nPara desligar: #dicas desligar D0002";
+
+    "D0003", "troca sem variável auxiliar",
+    "Para trocar os valores de duas variáveis, `a = b` seguido de `b = a` não funciona: depois da primeira linha as duas já valem b, e o valor antigo de a se perdeu.\n\nErrado:\n    a = b\n    b = a\n\nCerto:\n    var aux = a\n    a = b\n    b = aux\n\nOu, com tupla:\n    a, b = b, a\n\nNum vetor, `v[i], v[j] = v[j], v[i]` ou `v.trocar(i, j)` (os dois contam como troca no `medir`).";
+
+    "D0004", "condição constante em laço",
+    "A condição do laço é um valor fixo. Com `enquanto verdadeiro` (ou `repita ... até falso`) sem `sustar`, `retorna` ou `falhar` dentro, o laço nunca termina. Com `enquanto falso`, o corpo nunca executa.\n\nErrado:\n    enquanto verdadeiro {\n        escreva(\"de novo\")\n    }\n\nCerto:\n    var vezes = 0\n    enquanto vezes < 3 {\n        escreva(\"de novo\")\n        vezes += 1\n    }\n\n`enquanto verdadeiro` com um `sustar` dentro é um padrão comum e não recebe esta dica.";
+
+    "D0005", "laço que não altera a variável da condição",
+    "A condição do laço depende só de variáveis que o corpo não muda. Se ela for verdadeira na primeira volta, será verdadeira para sempre: o laço não termina.\n\nErrado:\n    var i = 0\n    enquanto i < 10 {\n        escreva(i)\n    }\n\nCerto:\n    var i = 0\n    enquanto i < 10 {\n        escreva(i)\n        i += 1\n    }";
+
+    "D0006", "recursão sem caso base",
+    "A função chama a si mesma em todo caminho, sem nenhum `se` (ou outro desvio) que pare a recursão. Cada chamada faz outra, até a pilha estourar (E3020).\n\nErrado:\n    função fatorial(n: inteiro): inteiro {\n        retorna n * fatorial(n - 1)\n    }\n\nCerto:\n    função fatorial(n: inteiro): inteiro {\n        se n <= 1 { retorna 1 }\n        retorna n * fatorial(n - 1)\n    }";
+
+    "D0007", "método que não usa isto",
+    "O método não lê nem muda nenhum campo do objeto e não chama outros métodos dele. Ele não precisa de um objeto: pode ser `estático` (chamado pela classe) ou uma função fora da classe.\n\nErrado:\n    classe Conversor {\n        paraFahrenheit(c: real): real { retorna c * 9 / 5 + 32 }\n    }\n    var f = novo Conversor().paraFahrenheit(25)\n\nCerto:\n    classe Conversor {\n        estático paraFahrenheit(c: real): real { retorna c * 9 / 5 + 32 }\n    }\n    var f = Conversor.paraFahrenheit(25)\n\nMétodos de classes com herança, interfaces ou mesclas não recebem esta dica, porque podem estar redefinindo um método da mãe.";
+
+    "D0008", "atributo público que poderia ser privado",
+    "O campo é público e pode mudar, mas nenhum código fora da classe o usa. Deixá-lo privado garante que só os métodos da classe mudem o estado do objeto (encapsulamento), e você pode trocar a forma de guardar o dado sem quebrar quem usa a classe.\n\nErrado:\n    classe Contador {\n        valor: inteiro = 0\n        incrementar() { isto.valor += 1 }\n        atual(): inteiro { retorna isto.valor }\n    }\n\nCerto:\n    classe Contador {\n        privado valor: inteiro = 0\n        incrementar() { isto.valor += 1 }\n        atual(): inteiro { retorna isto.valor }\n    }\n\nClasses exportadas, com herança ou com filhas não recebem esta dica.";
+
+    "D0009", "variável de uma letra fora de laço",
+    "Nomes de uma letra são normais para contadores de laço (i, j, k), mas fora disso não dizem o que a variável guarda. Esta dica vem desligada; o professor liga com #dicas ligar D0009.\n\nErrado:\n    var x = leia.real(\"salário: \")\n\nCerto:\n    var salário = leia.real(\"salário: \")";
+
+    "D0010", "escolha sem padrão em tipo não exaustivo",
+    "O `escolha` compara um inteiro, real, texto ou caractere, que podem ter infinitos valores, e não tem `padrão`. Para um valor que nenhum caso cobre, nada acontece, sem aviso.\n\nErrado:\n    escolha opção {\n        caso 1: escreva(\"novo jogo\")\n        caso 2: escreva(\"sair\")\n    }\n\nCerto:\n    escolha opção {\n        caso 1: escreva(\"novo jogo\")\n        caso 2: escreva(\"sair\")\n        padrão: escreva(\"opção inválida\")\n    }\n\nPara enumerações o Gandr confere se todas as variantes têm caso (W0105).";
+
+    "D0011", "classe com muitos métodos estáticos",
+    "A classe só tem métodos estáticos e nada de cada objeto (nem campos, nem métodos comuns). Ela funciona como uma caixa de funções; criar objetos dela não serve para nada. Em Gandr, funções soltas num arquivo próprio, importadas com `importar`, fazem o mesmo papel com menos cerimônia.\n\nErrado:\n    classe Util {\n        estático dobro(n: inteiro): inteiro { retorna n * 2 }\n        estático triplo(n: inteiro): inteiro { retorna n * 3 }\n        estático metade(n: inteiro): inteiro { retorna n \\ 2 }\n    }\n\nCerto (arquivo util.gandr):\n    exportar função dobro(n: inteiro): inteiro { retorna n * 2 }\n    exportar função triplo(n: inteiro): inteiro { retorna n * 3 }\n    exportar função metade(n: inteiro): inteiro { retorna n \\ 2 }";
 }
 
 pub fn titulo_do_codigo(codigo: &str) -> Option<&'static str> {

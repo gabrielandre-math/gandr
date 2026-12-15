@@ -1,0 +1,10 @@
+dica[D0011]: a classe `Util` só tem métodos estáticos
+ --> dica_muitos_estaticos.gandr:2:8
+  |
+2 | classe Util {
+  |        ^^^^ 3 métodos estáticos e nada de cada objeto
+  |
+  = explicação: uma classe sem estado de objeto é só um agrupamento de funções; objetos dela não servem para nada
+  = sugestão: use funções soltas num arquivo próprio e importe-as (`importar { f } de "util.gandr"`)
+  = saiba mais: gandr explicar D0011
+

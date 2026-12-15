@@ -1,0 +1,13 @@
+dica[D0002]: `soma` é lida antes de receber um valor
+ --> dica_leitura_antes.gandr:3:12
+  |
+1 | var soma: inteiro
+  |     ---- declarada sem valor
+...
+3 |     soma = soma + i
+  |            ^^^^ lida aqui
+  |
+  = explicação: `soma` começa com o valor padrão do tipo, mas o programa não diz qual valor espera; isso costuma esconder um esquecimento
+  = sugestão: dê um valor inicial na declaração: var soma = ...
+  = saiba mais: gandr explicar D0002
+

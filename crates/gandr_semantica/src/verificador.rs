@@ -141,6 +141,8 @@ pub struct Analise {
     pub extensoes: HashMap<Id, u32>,
     /// Chamadas de métodos de extensão: global da função, pelo id da chamada.
     pub chamadas_extensao: HashMap<Id, u32>,
+    /// `ajuda(Classe)` ou `ajuda(função)` do programa: o texto já pronto, pelo id da chamada.
+    pub ajudas: HashMap<Id, String>,
     pub diagnosticos: Vec<Diagnostico>,
     pub nivel: Option<Nivel>,
 }
@@ -251,6 +253,11 @@ fn tipo_fixo(t: &TipoAst) -> Tipo {
                     Box::new(tipo_fixo(&argumentos[1])),
                 ),
                 None if nome == "conjunto" => Tipo::Conjunto(Box::new(tipo_fixo(&argumentos[0]))),
+                None if nome == "Medição" => Tipo::Objeto(crate::tipos::RefClasse {
+                    id: poo::MEDICAO,
+                    nome: nome.as_str().into(),
+                    args: Vec::new(),
+                }),
                 None => panic!("tipo desconhecido na assinatura: {nome}"),
             }
         }
@@ -384,6 +391,8 @@ struct Verificador<'c> {
     modulos_importados: HashSet<String>,
     /// Tipo de `isto` nos métodos de uma extensão.
     alvo_extensao: Option<Tipo>,
+    /// Comentários de documentação (`///`) do programa, para a `ajuda`.
+    docs: Vec<gandr_sintaxe::ast::Documentacao>,
 }
 
 /// Verifica um programa inteiro.
@@ -412,6 +421,7 @@ pub fn verificar(programa: &Programa, ctx: &mut Contexto) -> Analise {
         genericos_de: HashMap::new(),
         modulos_importados: HashSet::new(),
         alvo_extensao: None,
+        docs: programa.documentacao.clone(),
     };
     v.a.nivel = v.nivel;
     v.importacoes(&programa.instrucoes);
@@ -447,7 +457,23 @@ pub fn verificar(programa: &Programa, ctx: &mut Contexto) -> Analise {
     for t in v.a.tipos_decl.values_mut() {
         *t = resolver_com(subst, t);
     }
-    v.a
+    let modo_repl = v.ctx.modo_repl;
+    let mut a = v.a;
+    // Dicas pedagógicas: só em programas sem erros, e nunca no REPL.
+    let sem_erros = !a
+        .diagnosticos
+        .iter()
+        .any(|d| d.severidade == gandr_diagnosticos::Severidade::Erro);
+    if sem_erros && !modo_repl {
+        let novas = crate::dicas::procurar(programa, &a);
+        a.diagnosticos.extend(novas);
+    }
+    // `#dicas desligar CÓDIGO` esconde avisos e dicas.
+    a.diagnosticos.retain(|d| {
+        d.severidade == gandr_diagnosticos::Severidade::Erro
+            || crate::dicas::ativa(&programa.dicas, d.codigo)
+    });
+    a
 }
 
 impl<'c> Verificador<'c> {
@@ -2865,6 +2891,33 @@ impl<'c> Verificador<'c> {
         let mut ligados = HashMap::new();
         let inst = self.instanciar_sig(&sig, &mut ligados);
         match nome {
+            "ajuda" => {
+                let r = self.verificar_args(e, &inst, args, nome);
+                if let [a] = args {
+                    let alvo = match &a.valor.tipo {
+                        ExprK::Nome(n)
+                            if !matches!(self.a.refs.get(&a.valor.id), Some(Ref::Local(_))) =>
+                        {
+                            Some(n.clone())
+                        }
+                        ExprK::Texto(t) => Some(t.to_string()),
+                        _ => None,
+                    };
+                    let classe = match self.a.tipos.get(&a.valor.id).map(|t| self.res(t)) {
+                        Some(Tipo::Objeto(r)) => Some(r.nome.to_string()),
+                        _ => None,
+                    };
+                    let texto = alvo
+                        .and_then(|n| crate::ajuda::do_programa(&n, self.ctx, &self.docs))
+                        .or_else(|| {
+                            classe.and_then(|n| crate::ajuda::do_programa(&n, self.ctx, &self.docs))
+                        });
+                    if let Some(t) = texto {
+                        self.a.ajudas.insert(e.id, t);
+                    }
+                }
+                return r;
+            }
             "refletir" => {
                 self.exigir_nivel(Nivel::Poo, span, "`refletir`");
                 self.verificar_args(e, &inst, args, nome);

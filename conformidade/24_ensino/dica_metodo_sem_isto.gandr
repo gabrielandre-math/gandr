@@ -1,0 +1,10 @@
+#nível poo
+classe Termômetro {
+    privado celsius: real = 0
+    definirCelsius(c: real) { isto.celsius = c }
+    paraFahrenheit(c: real): real { retorna c * 9 / 5 + 32 }
+    fahrenheit(): real { retorna isto.paraFahrenheit(isto.celsius) }
+}
+var t = novo Termômetro()
+t.definirCelsius(100)
+escreva(t.fahrenheit())

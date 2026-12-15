@@ -61,6 +61,65 @@ impl Nivel {
 pub struct Programa {
     pub nivel: Option<(Nivel, Span)>,
     pub instrucoes: Vec<Instr>,
+    /// Comentários de documentação (`///` e `/** */`) e o trecho que cada um documenta.
+    pub documentacao: Vec<Documentacao>,
+    /// Dicas pedagógicas ligadas ou desligadas por `#dicas` no topo do arquivo.
+    pub dicas: ConfigDicas,
+}
+
+/// Um comentário de documentação. Vale para a declaração que começa entre
+/// `inicio` e `fim` (a linha logo abaixo do comentário, depois dos decoradores).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Documentacao {
+    pub inicio: u32,
+    pub fim: u32,
+    pub texto: String,
+}
+
+impl Programa {
+    /// Documentação da declaração que começa em `pos`, se houver.
+    pub fn documentacao_em(&self, pos: u32) -> Option<&str> {
+        documentacao_em(&self.documentacao, pos)
+    }
+}
+
+/// Documentação da declaração que começa em `pos`, se houver.
+pub fn documentacao_em(docs: &[Documentacao], pos: u32) -> Option<&str> {
+    docs.iter()
+        .find(|d| d.inicio <= pos && pos < d.fim)
+        .map(|d| d.texto.as_str())
+}
+
+/// O que `#dicas ligar` e `#dicas desligar` escolheram.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ConfigDicas {
+    /// `#dicas desligar` sem códigos: nenhuma dica (D) aparece.
+    pub desligar_todas: bool,
+    /// `#dicas ligar` sem códigos: todas as dicas, inclusive as desligadas por padrão.
+    pub ligar_todas: bool,
+    pub desligadas: Vec<String>,
+    pub ligadas: Vec<String>,
+}
+
+impl ConfigDicas {
+    /// O diagnóstico de código `codigo` deve aparecer? `padrao` diz se ele
+    /// aparece quando nada foi configurado.
+    pub fn ativa(&self, codigo: &str, padrao: bool) -> bool {
+        let igual = |c: &String| c.eq_ignore_ascii_case(codigo);
+        if self.desligadas.iter().any(igual) {
+            return false;
+        }
+        if self.ligadas.iter().any(igual) {
+            return true;
+        }
+        if self.desligar_todas && codigo.starts_with('D') {
+            return false;
+        }
+        if self.ligar_todas && codigo.starts_with('D') {
+            return true;
+        }
+        padrao
+    }
 }
 
 /// Um nome sendo declarado (variável, parâmetro, função).
@@ -613,6 +672,34 @@ pub enum ExprK {
 }
 
 impl Expr {
+    /// As duas expressões são escritas do mesmo jeito (sem contar posições)?
+    /// Só considera nomes, literais simples, índices, membros e contas; o
+    /// resto nunca é igual. Usado para reconhecer trocas (`v[i], v[j] = v[j], v[i]`).
+    pub fn mesma_forma(&self, outra: &Expr) -> bool {
+        match (&self.tipo, &outra.tipo) {
+            (ExprK::Nome(a), ExprK::Nome(b)) => a == b,
+            (ExprK::Inteiro(a), ExprK::Inteiro(b)) => a == b,
+            (ExprK::Texto(a), ExprK::Texto(b)) => a == b,
+            (ExprK::Caractere(a), ExprK::Caractere(b)) => a == b,
+            (ExprK::Logico(a), ExprK::Logico(b)) => a == b,
+            (ExprK::Indice(a, i), ExprK::Indice(b, j)) => a.mesma_forma(b) && i.mesma_forma(j),
+            (
+                ExprK::Membro {
+                    objeto: a, nome: n, ..
+                },
+                ExprK::Membro {
+                    objeto: b, nome: m, ..
+                },
+            ) => n == m && a.mesma_forma(b),
+            (ExprK::CampoTupla(a, i), ExprK::CampoTupla(b, j)) => i == j && a.mesma_forma(b),
+            (ExprK::Unaria(o, a), ExprK::Unaria(p, b)) => o == p && a.mesma_forma(b),
+            (ExprK::Binaria(o, a1, a2), ExprK::Binaria(p, b1, b2)) => {
+                o == p && a1.mesma_forma(b1) && a2.mesma_forma(b2)
+            }
+            _ => false,
+        }
+    }
+
     /// Literal constante (usado para valores padrão de parâmetros).
     pub fn eh_literal(&self) -> bool {
         match &self.tipo {

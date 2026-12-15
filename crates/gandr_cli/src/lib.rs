@@ -92,6 +92,9 @@ pub fn nova_vm(ambiente: Box<dyn Ambiente>) -> Vm {
 
 /// Executa um programa já compilado.
 pub fn executar(vm: &mut Vm, c: &Compilado) -> Result<Valor, ErroExec> {
+    if vm.nomes_globais.len() < c.nomes_globais.len() {
+        vm.nomes_globais = c.nomes_globais.clone();
+    }
     vm.executar(c.principal.clone(), c.nglobais)
 }
 
@@ -394,6 +397,9 @@ pub fn compilar_projeto(
 
 /// Executa os arquivos do projeto, cada um uma vez, dependências primeiro.
 pub fn executar_projeto(vm: &mut Vm, p: &Projeto) -> Result<(), ErroExec> {
+    if vm.nomes_globais.len() < p.nomes_globais.len() {
+        vm.nomes_globais = p.nomes_globais.clone();
+    }
     for proto in &p.protos {
         vm.executar(proto.clone(), p.nglobais)?;
     }

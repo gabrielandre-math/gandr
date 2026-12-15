@@ -1,0 +1,16 @@
+#nível poo
+classe Contador {
+    valor: inteiro = 0
+    incrementar() { isto.valor += 1 }
+    atual(): inteiro { retorna isto.valor }
+}
+classe Placar {
+    pontos: inteiro = 0
+    marcar() { isto.pontos += 1 }
+}
+var c = novo Contador()
+c.incrementar()
+escreva(c.atual())
+var p = novo Placar()
+p.marcar()
+escreva(p.pontos)

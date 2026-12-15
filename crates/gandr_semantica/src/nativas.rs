@@ -207,6 +207,20 @@ nativas! {
     "formatos.moeda" => "(valor: real): texto", "O valor em reais: formatos.moeda(1234.5) dá \"R$ 1.234,50\".";
     "formatos.porcentagem" => "(valor: real, casas: inteiro = nulo): texto", "A fração como porcentagem: formatos.porcentagem(0.256) dá \"25,6%\".";
     "formatos.milhares" => "(valor: inteiro): texto", "O número com ponto separando os milhares: 1.234.567.";
+
+    // Recursos de ensino (seções 12.2, 12.3 e 12.6 da especificação).
+    "medir" => "(bloco: função(): T): Medição",
+        "Roda o bloco e conta o que ele fez: comparações, trocas, atribuições, acessos, chamadas, alocações, passos e tempo (ms). A forma `medir { ... }` é o mesmo que medir(função() { ... }).";
+    "complexidade" => "(f: função(inteiro): T, tamanhos: inteiro[] = nulo): texto",
+        "Roda f(n) para cada tamanho (10, 100 e 1000 se omitidos), conta as operações e devolve a ordem de crescimento estimada: O(1), O(log n), O(n), O(n log n), O(n²), O(n³) ou O(2ⁿ).";
+    "contarOperações" => "(tamanhos: inteiro[], bloco: função(inteiro): T, tamanho: função(inteiro): inteiro = nulo): vazio",
+        "Roda o bloco para cada tamanho e escreve a tabela n x operações, um gráfico de barras e a ordem de crescimento estimada. É o que a instrução `contar operações(n) para n em [...] { ... }` faz.";
+    "memória" => "(): vazio",
+        "Escreve o estado atual da memória: a pilha de chamadas com as variáveis de cada função, as globais e os objetos do montão.";
+    "pausar" => "(): vazio",
+        "Ponto de parada: no depurador e no editor a execução para aqui; no terminal, mostra a memória e espera Enter; sem terminal, não faz nada.";
+    "ajuda" => "(assunto: qualquer = nulo): vazio",
+        "Explica uma palavra-chave, tipo, função, método (\"vetor.ordenar\"), módulo ou classe: ajuda(\"para\"), ajuda(escreva), ajuda(MinhaClasse).";
 }
 
 metodos! {
@@ -314,6 +328,9 @@ metodos! {
     Conjunto."éSubconjunto" => "(outro: conjunto<T>): lógico", "Verdadeiro se todos os elementos estão no outro.";
     Conjunto."paraVetor" => "(): T[]", "Vetor com os elementos, na ordem em que entraram.";
     Conjunto."limpar" => "(): vazio", "Remove todos os elementos.";
+
+    Vetor."trocar" => "(i: inteiro, j: inteiro): vazio",
+        "Troca os elementos das posições i e j. Conta como uma troca em `medir` (e como 4 acessos e 2 atribuições).";
 }
 
 /// Procura uma função nativa pelo nome, ignorando acentos.

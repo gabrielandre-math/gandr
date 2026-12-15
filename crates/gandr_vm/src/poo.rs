@@ -4,7 +4,9 @@ use crate::valor::{ClasseRt, Memo, Objeto};
 use crate::{Chave, Dic, Iterador, Valor};
 use crate::{ErroExec, Resultado, Tratador, Vm};
 use gandr_bytecode::ClasseDesc;
-use gandr_diagnosticos::{sem_acentos, CAMPOS_ERRO, CAMPOS_REFLEXAO, CLASSES_ERRO, CLASSES_EXTRAS};
+use gandr_diagnosticos::{
+    sem_acentos, CAMPOS_ERRO, CAMPOS_MEDICAO, CAMPOS_REFLEXAO, CLASSES_ERRO, CLASSES_EXTRAS,
+};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -58,6 +60,8 @@ impl Vm {
                 let g = (CLASSES_ERRO.len() + k) as u32;
                 let (tipo, campos) = if *nome == "Reflexão" {
                     (2, CAMPOS_REFLEXAO.iter().map(|c| Rc::from(*c)).collect())
+                } else if *nome == "Medição" {
+                    (2, CAMPOS_MEDICAO.iter().map(|c| Rc::from(*c)).collect())
                 } else {
                     (1, Vec::new())
                 };
@@ -825,6 +829,23 @@ impl Vm {
             pilha: self.pilha.len(),
             ip,
         });
+    }
+
+    /// Registro `Medição` com os contadores de um trecho e o tempo em milissegundos.
+    pub fn nova_medicao(&mut self, c: &crate::Contadores, tempo_ms: f64) -> Valor {
+        let n = |x: u64| Valor::Inteiro(x.min(i64::MAX as u64) as i64);
+        let campos = vec![
+            n(c.comparacoes),
+            n(c.trocas),
+            n(c.atribuicoes),
+            n(c.acessos),
+            n(c.chamadas),
+            n(c.alocacoes),
+            n(c.passos),
+            Valor::Real(tempo_ms),
+        ];
+        let r = self.embutida("Medição");
+        self.novo_objeto(&r, None, campos)
     }
 
     /// Registro `Reflexão` com o que se sabe de uma classe (ou da classe de um objeto).

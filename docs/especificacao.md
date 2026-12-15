@@ -26,8 +26,9 @@ Objetivo: uma linguagem em português para ensinar Algoritmos, Programação Ori
 // comentário de linha
 /* comentário de bloco /* aninhável */ */
 /** comentário de documentação: @parametro, @retorna, @exemplo, @lança, @obsoleto, @veja, @complexidade */
+/// comentário de documentação de uma linha (várias linhas `///` seguidas formam um só texto)
 ```
-Comentários de documentação alimentam `ajuda()`, o passar o mouse do editor e o gerador de documentação; blocos `@exemplo` viram testes executáveis (como os doctests do Rust).
+Comentários de documentação alimentam `ajuda()`, o passar o mouse do editor e o gerador de documentação; blocos `@exemplo` viram testes executáveis (como os doctests do Rust). Um comentário de documentação vale para a declaração da linha seguinte (classe, campo, método ou função; linhas de decorador `@...` no meio são puladas). Se a linha seguinte estiver em branco, o comentário não documenta nada.
 
 ### 2.3 Palavras reservadas
 Todas aceitam a forma sem acento. O lexador normaliza para um único token por conceito (a Delégua tem tokens duplicados como `FUNCAO` e `FUNÇÃO`, o que espalha `ou` pelo parser).
@@ -420,7 +421,35 @@ erro[E2003]: tipo incompatível na atribuição
 - Erros de execução nunca mostram detalhes do Rust; um defeito interno vira "erro interno do Gandr, por favor relate", com identificador para o relatório.
 
 ### 10.3 Dicas pedagógicas (lints)
-Inclui as regras do Portugol Studio (variável não usada, leitura depois do uso, troca sem variável auxiliar) e acrescenta: condição constante em laço, laço que não altera a variável da condição, comparação de `real` com `==`, recursão sem caso base detectável, atributo público mutável que poderia ser privado, método que não usa `isto`, classe com muitos métodos estáticos, `escolha` sem `padrão` em tipo não exaustivo, variável com nome de uma letra fora de laço, código inalcançável, retorno ausente em algum caminho. Cada dica tem nível de severidade ajustável pelo professor.
+Inclui as regras do Portugol Studio (variável não usada, leitura depois do uso, troca sem variável auxiliar) e acrescenta: condição constante em laço, laço que não altera a variável da condição, comparação de `real` com `==`, recursão sem caso base detectável, atributo público mutável que poderia ser privado, método que não usa `isto`, classe com muitos métodos estáticos, `escolha` sem `padrão` em tipo não exaustivo, variável com nome de uma letra fora de laço, código inalcançável, retorno ausente em algum caminho.
+
+| Código | Dica | Observação |
+|---|---|---|
+| W0101 | variável nunca usada | aviso |
+| D0001 | comparação de `real` com `==` | |
+| D0002 | variável declarada sem valor (`var x: inteiro`) lida antes de qualquer atribuição | leituras no lado direito de `e`/`ou` e em funções internas não contam |
+| D0003 | troca sem variável auxiliar: `a = b` logo seguido de `b = a` | |
+| D0004 | condição constante em laço: `enquanto falso`, ou `enquanto verdadeiro` (e `repita ... até falso`) sem `sustar`, `retorna` ou `falhar` | `fazer { } enquanto falso` não recebe a dica |
+| D0005 | laço cuja condição só usa variáveis que o corpo não muda (nem por atribuição nem por método) | condições com chamadas não são analisadas |
+| D0006 | função ou método que chama a si mesmo sem nenhum desvio (`se`, `escolha`, laço, `e`/`ou`, ternário) | |
+| D0007 | método de uma classe com campos que não usa `isto` nem `super` | classes com herança, interfaces, mesclas ou filhas ficam de fora |
+| D0008 | campo público, não constante, mudado por um método e nunca usado fora da classe | classes exportadas, com herança ou com filhas ficam de fora |
+| D0009 | variável de uma letra fora de laço | **desligada por padrão** |
+| D0010 | `escolha` sem `padrão` sobre `inteiro`, `real`, `texto` ou `caractere` | enumerações usam W0105 |
+| D0011 | classe com três ou mais métodos estáticos e nada de cada objeto | |
+| W0104 | código inalcançável | aviso |
+| E2017 | retorno ausente em algum caminho | erro |
+
+Dicas e avisos não impedem a execução, e as dicas só são procuradas em programas sem erros. Cada código tem explicação longa, com exemplo errado e corrigido, em `gandr explicar D0003`. O professor (ou o aluno) liga e desliga dicas pelo código com a diretiva `#dicas`, no topo do arquivo, junto do `#nível`:
+
+```gandr
+#nível algoritmos1
+#dicas desligar D0003, W0101   // esconde esses códigos
+#dicas ligar D0009             // liga uma dica desligada por padrão
+#dicas desligar                // sem códigos: desliga todas as dicas D (os avisos W continuam)
+```
+
+Um código que não existe no catálogo é erro (E1007). Em caso de dúvida a dica fica quieta: o objetivo é que um programa correto não receba dica falsa.
 
 ## 11. Biblioteca padrão
 
@@ -480,6 +509,8 @@ O professor pode criar níveis próprios (lista de recursos permitidos e proibid
 - **Voltar no tempo**: a VM grava um registro de eventos e instantâneos periódicos; o aluno arrasta uma linha do tempo para frente e para trás.
 - Desenhos específicos para estruturas da biblioteca (lista ligada como caixas e setas, árvore como árvore, grafo como grafo, heap como árvore e vetor), e para classes do aluno marcadas com `@visualizar(como: "lista")`.
 - Funções embutidas `memória()` (imprime o estado atual como texto) e `pausar()` (ponto de parada no código).
+  - `memória()` escreve a pilha (cada quadro com suas variáveis, do mais recente ao programa principal), as globais já declaradas e o montão, com os objetos numerados na ordem em que aparecem (`#1`, `#2`...). A saída é estável e pode ser comparada em testes.
+  - `pausar()` avisa o observador da execução (depurador, `--passo-a-passo`); sem observador, num terminal interativo, mostra a memória e espera Enter; sem terminal (entrada redirecionada, testes) não faz nada.
 - Explicação em texto de cada passo (modo acessível e para leitor de tela): "linha 5: a variável `i` passou de 2 para 3".
 
 ### 12.3 Complexidade e medição
@@ -489,11 +520,19 @@ var r = medir {
 }
 escreva(r.comparações, r.trocas, r.passos, r.tempo)
 
-contar operações(v.tamanho()) para n em [100, 1000, 10000] {
+contar operações(n) para n em [100, 1000, 10000] {
     buscaLinear(gerarVetor(n), -1)
-}   // desenha o gráfico n x operações e estima a ordem de crescimento
+}   // escreve a tabela n x operações, um gráfico de barras e a ordem de crescimento estimada
+
+escreva(complexidade(função(n) { buscaLinear(gerarVetor(n), -1) }, [100, 1000, 10000]))   // O(n)
 ```
 Contadores de comparações, atribuições, acessos a vetor, chamadas e alocações, além de tempo. Gráfico gerado no editor web e em SVG pela CLI.
+
+- `medir { bloco }` é uma expressão: roda o bloco e devolve um registro `Medição` com os campos `comparações`, `trocas`, `atribuições`, `acessos`, `chamadas`, `alocações`, `passos` (inteiros) e `tempo` (real, em milissegundos). O bloco lê e muda as variáveis de fora; `retorna` dentro dele é erro (E1006). `escreva(r)` mostra `Medição: 6 comparações, 4 trocas, ...`. Só o bloco é contado: `medir { }` dá zero em tudo.
+- O que conta como **troca**: a atribuição em tupla que troca duas posições do mesmo vetor (`v[i], v[j] = v[j], v[i]`) e o método `v.trocar(i, j)` (que também conta 4 acessos e 2 atribuições). Trocar duas variáveis simples (`a, b = b, a`) não é troca de vetor e não conta.
+- `contar operações(TAMANHO) para n em LISTA { bloco }`: para cada valor de `n` da lista, roda o bloco e conta **comparações + atribuições + acessos** (se as três derem zero, conta os passos da máquina). `TAMANHO` é o valor de n mostrado na tabela (uma expressão em `n`; os parênteses podem ser omitidos e então vale o próprio `n`). A tabela é escrita depois de todas as rodadas.
+- A ordem de crescimento é escolhida entre O(1), O(log n), O(n), O(n log n), O(n²), O(n³) e O(2ⁿ): vence a candidata f(n) para a qual operações / f(n) varia menos (em escala logarítmica). São precisos pelo menos dois tamanhos diferentes; tamanhos que crescem bastante (10 vezes) dão estimativas melhores. Operações feitas dentro de funções da biblioteca (como `vetor(n, 0)` ou `ordenar()`) não são contadas como comparações ou acessos.
+- `complexidade(f, tamanhos)` faz a mesma estimativa sem escrever a tabela e devolve o texto, por exemplo `"O(n²)"` (tamanhos padrão: 10, 100 e 1000).
 
 ### 12.4 Diagramas a partir do código
 - `gandr diagrama classes` gera diagrama de classes UML (Mermaid `classDiagram`, PlantUML e SVG) com herança, interfaces, composição, visibilidade e multiplicidade inferida dos tipos. A Delégua não gera diagrama de classes.
@@ -509,6 +548,17 @@ Contadores de comparações, atribuições, acessos a vetor, chamadas e alocaç�
 
 ### 12.6 Ajuda embutida
 `ajuda` (como na Delégua) para palavra-chave, tipo, função, método, módulo e classe do usuário, gerada da mesma documentação que o editor usa. `ajuda(erro)` explica a última mensagem de erro.
+
+```gandr
+ajuda()                  // lista os assuntos
+ajuda("para")            // palavra-chave, com exemplo
+ajuda("vetor.ordenar")   // método de um tipo
+ajuda(tamanho)           // função da biblioteca (pelo valor ou pelo nome)
+ajuda("matemática")      // módulo padrão
+ajuda(Conta)             // classe do programa: campos, métodos, tipos e comentários ///
+```
+
+Na linha de comando: `gandr ajuda texto.dividir`, `gandr ajuda "contar operações"` ou `gandr ajuda Conta programa.gandr` (classes e funções do arquivo); `gandr ajuda` sem nome mostra a ajuda da linha de comando. Para um nome desconhecido a ajuda sugere o mais parecido ("Você quis dizer `enquanto`?"). O texto vem das descrições da biblioteca padrão e de um catálogo curto de palavras-chave, com um exemplo cada.
 
 ## 13. Testes embutidos
 ```gandr

@@ -1,0 +1,9 @@
+var opção = 3
+escolha opção {
+    caso 1: escreva("novo jogo")
+    caso 2: escreva("sair")
+}
+escolha opção {
+    caso 1: escreva("novo jogo")
+    padrão: escreva("opção inválida")
+}

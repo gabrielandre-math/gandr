@@ -1,6 +1,8 @@
 //! Análise semântica do Gandr: tipos, resolução de nomes, níveis por
 //! disciplina e a assinatura de toda a biblioteca padrão.
 
+pub mod ajuda;
+pub mod dicas;
 pub mod nativas;
 pub mod tipos;
 pub mod verificador;
