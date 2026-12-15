@@ -3,6 +3,7 @@
 pub mod dap;
 pub mod depurar;
 pub mod desenhar;
+pub mod livro;
 pub mod lsp;
 pub mod novo;
 pub mod pacotes;

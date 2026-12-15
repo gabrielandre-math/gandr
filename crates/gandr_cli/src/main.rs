@@ -103,6 +103,7 @@ Uso:
                                      e comentários), para depuração
   gandr explicar <código>            explica um erro, por exemplo: gandr explicar E2001
   gandr explicar --todos             lista todos os códigos de erro
+  gandr livro [capítulo]             lista os capítulos do livro-texto ou mostra um (gandr livro 7)
   gandr ajuda <nome> [arquivo]       explica uma palavra-chave, tipo, função, método
                                      (texto.dividir), módulo ou classe do arquivo
                                      (também estruturas.Pilha, algoritmos)
@@ -592,6 +593,7 @@ fn principal() -> ExitCode {
         }
         Some("ajuda") if args.len() > 1 => ajuda::cmd_ajuda(&args[1..]),
         Some("fonte") => ajuda::cmd_fonte(&args[1..]),
+        Some("livro") => comandos::livro::cmd_livro(&args[1..]),
         Some("ajuda") | Some("--ajuda") | Some("-h") | Some("--help") => {
             print!("{AJUDA}");
             ExitCode::SUCCESS

@@ -1,0 +1,117 @@
+# Apêndice A. Instalação e primeiros comandos
+
+> **Objetivos.** Instalar o Gandr, rodar o primeiro programa e conhecer os
+> comandos que você vai usar durante o curso.
+
+## A.1 Instalar
+
+Ainda não há instaladores prontos para todas as plataformas, então o Gandr é
+compilado a partir do código-fonte. Você precisa do Rust estável (instalado
+com o `rustup`, a partir do site oficial da linguagem Rust); o projeto não tem
+nenhuma outra dependência.
+
+```sh
+git clone https://github.com/gabrielandre-math/gandr.git
+cd gandr
+cargo build --release
+./target/release/gandr exemplos/ola.gandr
+```
+
+Para ter o comando `gandr` disponível em qualquer pasta:
+
+```sh
+cargo install --path crates/gandr_cli
+gandr --versão
+```
+
+Se não puder instalar nada no computador (num laboratório, por exemplo), use o
+editor web do apêndice B: ele roda inteiro no navegador.
+
+## A.2 O primeiro programa
+
+Crie um arquivo `ola.gandr` com qualquer editor de texto:
+
+```gandr
+escreva("Olá, mundo!")
+```
+
+```saida
+Olá, mundo!
+```
+
+e rode com `gandr ola.gandr`. O nome do arquivo pode ter acentos; o código
+precisa estar em UTF-8, que é o padrão de todos os editores modernos.
+
+Um programa que lê dados do teclado funciona do mesmo jeito. Para não digitar
+a entrada toda vez, guarde-a num arquivo e use `--entrada`:
+
+```gandr
+var nome = leia("Seu nome: ")
+var idade = leia.inteiro("Sua idade: ")
+escreva("${nome} fará ${idade + 1} anos no próximo aniversário.")
+```
+
+```entrada
+Marina
+19
+```
+
+```saida
+Seu nome: Sua idade: Marina fará 20 anos no próximo aniversário.
+```
+
+```sh
+gandr executar aniversario.gandr --entrada dados.txt
+```
+
+## A.3 Os comandos do dia a dia
+
+| Comando | Para quê |
+|---|---|
+| `gandr programa.gandr` | executar |
+| `gandr executar programa.gandr --entrada dados.txt` | executar lendo a entrada de um arquivo |
+| `gandr verificar programa.gandr` | só procurar erros, sem executar |
+| `gandr executar programa.gandr --passo-a-passo` | andar pela execução, vendo variáveis e memória |
+| `gandr rastrear programa.gandr` | ver cada passo explicado em texto |
+| `gandr formatar programa.gandr` | arrumar o recuo e os espaços no estilo padrão |
+| `gandr explicar E2001` | explicação longa de um código de erro (apêndice D) |
+| `gandr ajuda texto.dividir` | documentação de uma função, método ou palavra-chave |
+| `gandr testar` | rodar os arquivos `*.teste.gandr` da pasta |
+| `gandr livro` | este livro, no terminal |
+| `gandr` ou `gandr repl` | modo interativo |
+
+## A.4 O modo interativo
+
+Sem argumentos, `gandr` abre o modo interativo: cada linha é executada na hora
+e o valor das expressões aparece em seguida. É o lugar para testar uma ideia
+rápida.
+
+```texto
+>> var x = 3
+>> x * 14
+42
+>> "banana".maiúsculo()
+"BANANA"
+>> :tipo [1, 2, 3]
+inteiro[]
+>> :sair
+```
+
+Os comandos começados por dois-pontos são do próprio modo interativo:
+`:tipo`, `:memória`, `:erro` (explica o último erro), `:ajuda nome`,
+`:limpar` e `:sair`.
+
+## A.5 O livro no terminal
+
+`gandr livro` lista os capítulos; `gandr livro 7` (ou `gandr livro vetores`)
+mostra um capítulo; `gandr livro buscar recursão` diz em que capítulos um termo
+aparece. Todo o código deste livro é executado pelos testes automáticos do
+projeto, então as saídas mostradas são exatamente as que o Gandr produz.
+
+## Resumo
+
+- Compile com `cargo build --release` ou instale com `cargo install --path
+  crates/gandr_cli`.
+- `gandr arquivo.gandr` executa; `--entrada` lê de um arquivo.
+- `verificar`, `explicar`, `ajuda` e o modo interativo ajudam a entender o que
+  está acontecendo.
