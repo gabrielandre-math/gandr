@@ -11,6 +11,7 @@
 pub mod arquivo;
 pub mod git;
 pub mod manifesto;
+pub mod projeto;
 pub mod registro;
 pub mod resolver;
 pub mod soma;
