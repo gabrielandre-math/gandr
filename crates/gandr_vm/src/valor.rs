@@ -43,6 +43,36 @@ pub struct ClasseRt {
     /// Membros que não são públicos, inclusive os herdados: nome ->
     /// (global da classe dona, 1 protegido ou 2 privado).
     pub restritos: HashMap<Rc<str>, (u32, u8)>,
+    /// Número de série desta classe, único na execução e nunca repetido:
+    /// é a chave dos caches inline da máquina (o endereço da classe poderia
+    /// voltar a ser usado por outra depois de liberado).
+    pub serial: u64,
+    /// Os mesmos métodos de `metodos`, por posição, para os caches inline;
+    /// `posicao_metodo` dá a posição pelo nome.
+    pub vtabela: Vec<Valor>,
+    pub posicao_metodo: HashMap<Rc<str>, u32>,
+}
+
+static SERIAL_CLASSE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+impl ClasseRt {
+    /// Um número de série novo para uma classe que acaba de ser criada.
+    pub fn novo_serial() -> u64 {
+        SERIAL_CLASSE.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    }
+
+    /// A tabela de métodos por posição, montada a partir de `metodos`.
+    pub fn montar_vtabela(
+        metodos: &HashMap<Rc<str>, Valor>,
+    ) -> (Vec<Valor>, HashMap<Rc<str>, u32>) {
+        let mut tabela = Vec::with_capacity(metodos.len());
+        let mut posicao = HashMap::with_capacity(metodos.len());
+        for (nome, f) in metodos {
+            posicao.insert(nome.clone(), tabela.len() as u32);
+            tabela.push(f.clone());
+        }
+        (tabela, posicao)
+    }
 }
 
 impl std::fmt::Debug for ClasseRt {

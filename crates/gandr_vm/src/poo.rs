@@ -329,6 +329,7 @@ impl Vm {
             .map(|s| (s.clone(), Valor::Nulo))
             .collect();
         let eh_erro = d.eh_erro || pai.as_ref().is_some_and(|p| p.eh_erro);
+        let (vtabela, posicao_metodo) = ClasseRt::montar_vtabela(&metodos);
         let classe = ClasseRt {
             nome: d.nome.clone(),
             global: d.global,
@@ -352,6 +353,9 @@ impl Vm {
             nomes_metodos,
             nomes_estaticos,
             restritos,
+            serial: ClasseRt::novo_serial(),
+            vtabela,
+            posicao_metodo,
         };
         Ok(Valor::Classe(Rc::new(classe)))
     }
@@ -1113,6 +1117,9 @@ pub(crate) fn classe_vazia(
         nomes_metodos: Vec::new(),
         nomes_estaticos: Vec::new(),
         restritos: HashMap::new(),
+        serial: ClasseRt::novo_serial(),
+        vtabela: Vec::new(),
+        posicao_metodo: HashMap::new(),
     }
 }
 

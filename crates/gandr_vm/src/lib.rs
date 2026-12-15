@@ -1172,7 +1172,91 @@ impl Vm {
                 self.contar_passos(1);
                 Some(d as usize)
             }
-            Ins::Op(_) | Ins::ObtemCache(..) | Ins::GuardaCache(..) | Ins::ChamaCache(..) => None,
+            Ins::ObtemCache(k, slot) => {
+                if self.modo_referencia {
+                    return None;
+                }
+                let Some(Valor::Objeto(o)) = self.pilha.last() else {
+                    return None;
+                };
+                let i = self.posicao_campo(o, proto, k, slot)?;
+                let x = o.campos.borrow().get(i)?.clone();
+                let velho = std::mem::replace(self.pilha.last_mut()?, x);
+                drop(velho);
+                Some(ip)
+            }
+            Ins::GuardaCache(k, slot) => {
+                if self.modo_referencia {
+                    return None;
+                }
+                let n = self.pilha.len();
+                let Some(Valor::Objeto(o)) = n.checked_sub(2).map(|i| &self.pilha[i]) else {
+                    return None;
+                };
+                let i = self.posicao_campo(o, proto, k, slot)?;
+                if i >= o.campos.borrow().len() {
+                    return None;
+                }
+                self.contadores.atribuicoes += 1;
+                let val = self.pop();
+                let alvo = self.pop();
+                if let Valor::Objeto(o) = &alvo {
+                    o.campos.borrow_mut()[i] = val;
+                }
+                drop(alvo);
+                Some(ip)
+            }
+            Ins::Op(_) | Ins::ChamaCache(..) => None,
+        }
+    }
+
+    /// Posição do campo `k` (constante com o nome) num objeto comum, pelo
+    /// cache inline `slot` do código rápido. Só vale para objetos que não
+    /// são variantes e para campos sem acessor `obter`/`definir`: nesses
+    /// casos o caminho geral decide. A classe não muda depois de criada,
+    /// então a posição guardada para o seu número de série não envelhece.
+    #[inline(always)]
+    fn posicao_campo(&self, o: &Objeto, proto: &Proto, k: u32, slot: u32) -> Option<usize> {
+        if o.variante.is_some() {
+            return None;
+        }
+        let classe = &o.classe;
+        let cache = &proto.rapido().caches[slot as usize];
+        if let Some(i) = cache.buscar(classe.serial) {
+            return Some(i as usize);
+        }
+        let nome = Rapido::texto(proto, k);
+        if classe.obter.contains_key(nome) || classe.definir.contains_key(nome) {
+            return None;
+        }
+        let i = *classe.indice.get(nome)?;
+        cache.guardar(classe.serial, i as u32);
+        Some(i)
+    }
+
+    /// O método `k` (constante com o nome) do receptor de uma chamada com
+    /// `n` argumentos, pelo cache inline `slot`, quando é uma função
+    /// Gandr da classe do objeto (o caso que o caminho geral resolve
+    /// entrando direto na função).
+    #[inline(always)]
+    fn metodo_em_cache(&self, proto: &Proto, k: u32, n: u8, slot: u32) -> Option<Rc<Closure>> {
+        let inicio = self.pilha.len().checked_sub(n as usize + 1)?;
+        let Valor::Objeto(o) = &self.pilha[inicio] else {
+            return None;
+        };
+        let classe = &o.classe;
+        let cache = &proto.rapido().caches[slot as usize];
+        let i = match cache.buscar(classe.serial) {
+            Some(i) => i as usize,
+            None => {
+                let i = *classe.posicao_metodo.get(Rapido::texto(proto, k))? as usize;
+                cache.guardar(classe.serial, i as u32);
+                i
+            }
+        };
+        match classe.vtabela.get(i) {
+            Some(Valor::Funcao(f)) => Some(f.clone()),
+            _ => None,
         }
     }
 
@@ -1271,6 +1355,27 @@ impl Vm {
             ip += 1;
             let op = match ins {
                 Ins::Op(op) => op,
+                Ins::ChamaCache(k, n, slot) => {
+                    let f = if self.modo_referencia {
+                        None
+                    } else {
+                        self.metodo_em_cache(&proto, k, n, slot)
+                    };
+                    match f {
+                        Some(f) => {
+                            // como `chamar_metodo_nome` faria: a função entra
+                            // abaixo do receptor e a chamada começa
+                            let inicio = self.pilha.len() - n as usize - 1;
+                            self.pilha.insert(inicio, Valor::Funcao(f.clone()));
+                            salvar!();
+                            self.span_atual = proto.spans[ip - 1];
+                            tentar!(self.entrar(f, n as usize + 1));
+                            restaurar!();
+                            continue;
+                        }
+                        None => proto.codigo[ip - 1],
+                    }
+                }
                 outra => {
                     if let Some(d) = self.superinstrucao(outra, &proto, base, ip) {
                         ip = d;
