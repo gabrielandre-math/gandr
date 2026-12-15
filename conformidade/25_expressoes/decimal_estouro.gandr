@@ -1,0 +1,3 @@
+var maior = decimal("9999999999999999999999999999")
+escreva(maior - 1)
+escreva(maior + 1)

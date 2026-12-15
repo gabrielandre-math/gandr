@@ -658,6 +658,8 @@ pub enum ExprK {
         padrao: Rc<str>,
         opcoes: Rc<str>,
     },
+    /// `123g`: inteiro grande, com os dígitos em base 10.
+    Grande(Rc<str>),
     Logico(bool),
     Nulo,
     Nome(String),

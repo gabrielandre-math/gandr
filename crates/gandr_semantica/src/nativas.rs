@@ -216,6 +216,13 @@ nativas! {
     "regex" => "(fonte: texto, opções: texto = nulo): Regex",
         "Um regex com o padrão escrito em fonte e as opções (i: ignora maiúsculas e minúsculas, m: ^ e $ em cada linha, s: o ponto pega a quebra de linha). regex(\"a+\", \"i\") é o mesmo que o literal r/a+/i.";
 
+    "inteiroGrande" => "(valor: qualquer): inteiroGrande",
+        "Converte para inteiroGrande, o inteiro sem limite de tamanho: de inteiro, sem perda; de real e decimal, trunca; de texto, lê os dígitos. O literal 10g já é um inteiroGrande.";
+    "longo" => "(valor: qualquer): inteiroGrande",
+        "O mesmo que inteiroGrande(valor), com o nome usado na Delégua.";
+    "decimal" => "(valor: qualquer): decimal",
+        "Converte para decimal, o número exato de até 28 dígitos (bom para dinheiro): decimal(\"19.90\"), decimal(5), decimal(0.1). De real, usa o texto mais curto do número, então decimal(0.1) é exatamente 0.1.";
+
     // Recursos de ensino (seções 12.2, 12.3 e 12.6 da especificação).
     "medir" => "(bloco: função(): T): Medição",
         "Roda o bloco e conta o que ele fez: comparações, trocas, atribuições, acessos, chamadas, alocações, passos e tempo (ms). A forma `medir { ... }` é o mesmo que medir(função() { ... }).";

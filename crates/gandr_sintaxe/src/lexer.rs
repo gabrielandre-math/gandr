@@ -159,6 +159,7 @@ impl<'a> Lexer<'a> {
                     | Tk::TextoInterpolado(_)
                     | Tk::Caractere(_)
                     | Tk::Regex(..)
+                    | Tk::Grande(_)
                     | Tk::Nome(_)
                     | Tk::Verdadeiro
                     | Tk::Falso
@@ -324,11 +325,17 @@ impl<'a> Lexer<'a> {
                 self.pos += 1;
             }
             let sufixo = self.fonte[ini_sufixo..self.byte()].to_string();
+            if sufixo == "g" && !real {
+                self.empurrar(Tk::Grande(bruto), inicio);
+                return;
+            }
             let span = self.span(inicio);
             let mut d =
                 Diagnostico::erro("E0003", "número inválido").em(span, "letras grudadas no número");
             if sufixo == "g" {
-                d = d.explicando("o sufixo `g` (inteiroGrande, precisão ilimitada) faz parte da especificação, mas chega na fase 2");
+                d = d
+                    .explicando("o sufixo `g` faz um inteiroGrande, que não tem parte fracionária nem expoente")
+                    .sugerindo(format!("para um número exato com casas use decimal(\"{bruto}\")"));
             } else {
                 d = d.sugerindo("separe o número do nome com um espaço ou um operador");
             }
@@ -348,7 +355,7 @@ impl<'a> Lexer<'a> {
                         Diagnostico::erro("E0003", "número grande demais para um `inteiro`")
                             .em(span, "não cabe em 64 bits")
                             .explicando("o maior inteiro é 9223372036854775807")
-                            .sugerindo(format!("use um real: {bruto}.0")),
+                            .sugerindo(format!("para um inteiro sem limite use o sufixo g: {bruto}g; para um valor aproximado use um real: {bruto}.0")),
                     );
                     self.empurrar(Tk::Inteiro(0), inicio);
                 }

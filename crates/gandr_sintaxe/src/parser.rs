@@ -2492,6 +2492,7 @@ impl<'a> Parser<'a> {
                 padrao: Rc::from(p.as_str()),
                 opcoes: Rc::from(o.as_str()),
             },
+            Tk::Grande(n) => ExprK::Grande(Rc::from(n.as_str())),
             Tk::Verdadeiro => ExprK::Logico(true),
             Tk::Falso => ExprK::Logico(false),
             Tk::Nulo => ExprK::Nulo,

@@ -15,6 +15,7 @@ use std::rc::Rc;
 mod apelidos;
 mod compreensao;
 mod desestruturacao;
+mod exatos;
 mod laco_valor;
 mod poo;
 mod poo_expr;
@@ -117,6 +118,10 @@ pub struct Analise {
     pub metodos: HashMap<Id, u32>,
     /// Expressões inteiras que devem virar real (atribuídas a algo real).
     pub para_real: HashSet<Id>,
+    /// Expressões inteiras que devem virar `inteiroGrande`.
+    pub para_grande: HashSet<Id>,
+    /// Expressões inteiras que devem virar `decimal`.
+    pub para_decimal: HashSet<Id>,
     /// Declarações do topo que viraram globais, pelo id da declaração.
     pub globais_decl: HashMap<Id, u32>,
     /// `para cada x em dicionário` com um só nome percorre as chaves (pelo id do iterável).
@@ -290,6 +295,8 @@ fn tipo_primitivo(nome: &str) -> Option<Tipo> {
         "qualquer" => Tipo::Qualquer,
         "intervalo" => Tipo::Intervalo,
         "nunca" => Tipo::Nunca,
+        "inteiroGrande" | "longo" => Tipo::Grande,
+        "decimal" => Tipo::Decimal,
         _ => return None,
     })
 }
@@ -563,7 +570,7 @@ impl<'c> Verificador<'c> {
                 true
             }
             (Tipo::Var(_), _) | (_, Tipo::Var(_)) => self.unificar(&de, &para),
-            (Tipo::Inteiro, Tipo::Real) => true,
+            (Tipo::Inteiro, Tipo::Real | Tipo::Grande | Tipo::Decimal) => true,
             (Tipo::Nulo, Tipo::Opcional(_)) => true,
             (Tipo::Opcional(a), Tipo::Opcional(b)) => self.atribuivel(a, b),
             (_, Tipo::Opcional(b)) => self.atribuivel(&de, b),
@@ -657,8 +664,19 @@ impl<'c> Verificador<'c> {
     }
 
     fn coagir(&mut self, e: &Expr, de: &Tipo, para: &Tipo) {
-        if self.res(de) == Tipo::Inteiro && self.res(para) == Tipo::Real {
-            self.a.para_real.insert(e.id);
+        if self.res(de) == Tipo::Inteiro {
+            match self.res(para) {
+                Tipo::Real => {
+                    self.a.para_real.insert(e.id);
+                }
+                Tipo::Grande => {
+                    self.a.para_grande.insert(e.id);
+                }
+                Tipo::Decimal => {
+                    self.a.para_decimal.insert(e.id);
+                }
+                _ => {}
+            }
         }
     }
 
@@ -923,6 +941,8 @@ impl<'c> Verificador<'c> {
                             "qualquer",
                             "intervalo",
                             "dicionário",
+                            "inteiroGrande",
+                            "decimal",
                         ];
                         let mut d =
                             Diagnostico::erro("E2013", format!("tipo desconhecido `{nome}`"))
@@ -941,8 +961,6 @@ impl<'c> Verificador<'c> {
                                 | "char"
                         ) {
                             d = d.explicando("os tipos do Gandr têm nomes em português: inteiro, real, texto, lógico, caractere");
-                        } else if matches!(base.as_str(), "longo" | "inteirogrande" | "decimal") {
-                            d = d.explicando(format!("o tipo `{nome}` faz parte da especificação e chega numa fase seguinte"));
                         }
                         self.erro(d);
                         Tipo::Erro
@@ -1087,7 +1105,7 @@ impl<'c> Verificador<'c> {
             InstrK::Incremento { alvo, .. } => {
                 let t = self.alvo_atribuicao(alvo);
                 let t = self.res(&t);
-                if !t.eh_numerico() && !t.eh_aberto() {
+                if !t.eh_numerico() && !t.eh_aberto() && !exatos::eh_exato(&t) {
                     let d = Diagnostico::erro(
                         "E2001",
                         format!("`++` e `--` funcionam com números, mas isto é {t}"),
@@ -1493,6 +1511,17 @@ impl<'c> Verificador<'c> {
                 .sugerindo("para descartar a fração use inteiro(valor); para arredondar use inteiro(arredondar(valor))"),
             (Tipo::Texto, Tipo::Inteiro) => d.sugerindo("para converter texto em número use inteiro(valor)"),
             (Tipo::Texto, Tipo::Real) => d.sugerindo("para converter texto em número use real(valor)"),
+            (Tipo::Real | Tipo::Texto, Tipo::Decimal) => d
+                .explicando("real e texto não viram decimal sozinhos; a conversão precisa ficar à vista")
+                .sugerindo("converta com decimal(valor), por exemplo decimal(\"19.90\")"),
+            (Tipo::Real | Tipo::Texto | Tipo::Decimal, Tipo::Grande) => d.sugerindo("converta com inteiroGrande(valor)"),
+            (Tipo::Grande, Tipo::Inteiro) => d
+                .explicando("inteiroGrande não vira inteiro sozinho, porque o valor pode não caber em 64 bits")
+                .sugerindo("converta com inteiro(valor), que para com E3001 se não couber"),
+            (Tipo::Decimal, Tipo::Inteiro) => d
+                .explicando("decimal não vira inteiro sozinho, porque perderia as casas depois da vírgula")
+                .sugerindo("converta com inteiro(valor), que descarta as casas"),
+            (Tipo::Grande | Tipo::Decimal, Tipo::Real) => d.sugerindo("converta com real(valor), que dá o real mais próximo"),
             (Tipo::Inteiro | Tipo::Real | Tipo::Logico | Tipo::Caractere, Tipo::Texto) => d.sugerindo("para converter em texto use texto(valor)"),
             (Tipo::Vetor(a), Tipo::Vetor(b)) if **a == Tipo::Inteiro && **b == Tipo::Real => d.explicando(
                 "vetores não trocam de tipo: se um inteiro[] pudesse ser usado como real[], alguém poderia guardar 2.5 num vetor que deveria ter só inteiros",
@@ -2019,6 +2048,7 @@ impl<'c> Verificador<'c> {
             ExprK::Texto(_) => Tipo::Texto,
             ExprK::Caractere(_) => Tipo::Caractere,
             ExprK::Regex { .. } => self.ctx.tipo_objeto(poo::REGEX),
+            ExprK::Grande(_) => Tipo::Grande,
             ExprK::Logico(_) => Tipo::Logico,
             ExprK::Nulo => Tipo::Nulo,
             ExprK::Interpolacao(partes) => {
@@ -2170,7 +2200,7 @@ impl<'c> Verificador<'c> {
                 let tr = self.res(&t);
                 match op {
                     OpUn::Neg | OpUn::Pos => {
-                        if tr.eh_numerico() || tr.eh_aberto() {
+                        if tr.eh_numerico() || tr.eh_aberto() || exatos::eh_exato(&tr) {
                             tr
                         } else if let (OpUn::Neg, Tipo::Objeto(r)) = (op, &tr) {
                             self.negar_objeto(r, x.span)
@@ -2773,6 +2803,9 @@ impl<'c> Verificador<'c> {
         let aberto = a.eh_aberto() || b.eh_aberto();
         let numeros = |x: &Tipo| x.eh_numerico() || x.eh_aberto();
         let resultado = match op {
+            _ if exatos::tipo_conta(op, &a, &b).is_some() => {
+                exatos::tipo_conta(op, &a, &b).flatten()
+            }
             OpBin::Soma => match (&a, &b) {
                 (Tipo::Texto, Tipo::Texto) => Some(Tipo::Texto),
                 (Tipo::Texto, t) | (t, Tipo::Texto) if t.eh_aberto() => Some(Tipo::Texto),
@@ -2839,6 +2872,7 @@ impl<'c> Verificador<'c> {
                     }
                     _ => {}
                 }
+                let d = self.explicar_conta_exata(d, op, &a, &b);
                 self.erro(d);
                 Tipo::Erro
             }
@@ -2858,6 +2892,7 @@ impl<'c> Verificador<'c> {
                     return;
                 }
                 let ok = (a.eh_numerico() && b.eh_numerico())
+                    || exatos::comparaveis(&a, &b)
                     || matches!(
                         (&a, &b),
                         (Tipo::Nulo, Tipo::Opcional(_))
@@ -2888,6 +2923,7 @@ impl<'c> Verificador<'c> {
                     ) {
                         d = d.sugerindo("caracteres usam crase: `a`; textos usam aspas: \"a\"");
                     }
+                    let d = exatos::explicar_comparacao(d, &a, &b);
                     self.erro(d);
                 } else if a == Tipo::Real || b == Tipo::Real {
                     let d = Diagnostico::dica("D0001", "comparação exata de reais")
@@ -2906,6 +2942,7 @@ impl<'c> Verificador<'c> {
                         .em(sa, format!("isto é {a}"))
                         .tambem(sb, format!("isto é {b}"))
                         .explicando("<, <=, > e >= comparam números entre si, textos entre si, caracteres entre si e tuplas elemento a elemento");
+                    let d = exatos::explicar_comparacao(d, &a, &b);
                     self.erro(d);
                 }
             }
@@ -3207,7 +3244,8 @@ impl<'c> Verificador<'c> {
             "absoluto" | "somar" => {
                 let r = self.verificar_args(e, &inst, args, nome);
                 let r = self.res(&r);
-                if !r.eh_numerico() && !r.eh_aberto() {
+                let exato = exatos::eh_exato(&r);
+                if !r.eh_numerico() && !r.eh_aberto() && !exato {
                     if let Some(a) = args.first() {
                         let d = Diagnostico::erro(
                             "E2002",
@@ -3220,7 +3258,7 @@ impl<'c> Verificador<'c> {
                 }
                 return r;
             }
-            "inteiro" | "real" | "texto" => {
+            "inteiro" | "real" | "texto" | "inteiroGrande" | "longo" | "decimal" => {
                 let r = self.verificar_args(e, &inst, args, nome);
                 if let Some(a) = args.first() {
                     let t = self.a.tipos.get(&a.valor.id).cloned().unwrap_or(Tipo::Erro);
@@ -3236,7 +3274,7 @@ impl<'c> Verificador<'c> {
                                 | Tipo::Logico
                         ),
                         _ => matches!(t, Tipo::Inteiro | Tipo::Real | Tipo::Texto),
-                    };
+                    } || exatos::eh_exato(&t);
                     if !aceita && !t.eh_aberto() {
                         let d = Diagnostico::erro(
                             "E2002",
@@ -3259,7 +3297,11 @@ impl<'c> Verificador<'c> {
             self.ordenaveis_poo(&t, &t, span);
             return;
         }
-        if !(t.eh_numerico() || matches!(t, Tipo::Texto | Tipo::Caractere) || t.eh_aberto()) {
+        if !(t.eh_numerico()
+            || exatos::eh_exato(&t)
+            || matches!(t, Tipo::Texto | Tipo::Caractere)
+            || t.eh_aberto())
+        {
             let d = Diagnostico::erro(
                 "E2002",
                 format!("{t} não tem ordem para achar máximo ou mínimo"),
@@ -3714,6 +3756,7 @@ fn tem_sustar_rotulado(instrs: &[Instr]) -> bool {
 fn ordenaveis(a: &Tipo, b: &Tipo) -> bool {
     match (a, b) {
         (a, b) if a.eh_numerico() && b.eh_numerico() => true,
+        (a, b) if exatos::comparaveis(a, b) => true,
         (Tipo::Texto, Tipo::Texto)
         | (Tipo::Caractere, Tipo::Caractere)
         | (Tipo::Logico, Tipo::Logico) => true,

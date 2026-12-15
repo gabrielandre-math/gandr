@@ -336,6 +336,8 @@ impl Valor {
             Valor::Intervalo(..) => "intervalo",
             Valor::Extra(e) => match &**e {
                 crate::extra::Extra::Passo(_) => "intervalo",
+                crate::extra::Extra::Grande(_) => "inteiroGrande",
+                crate::extra::Extra::Decimal(_) => "decimal",
             },
             Valor::Celula(_) | Valor::Iter(_) => "interno",
             Valor::Objeto(_) => "objeto",
@@ -396,9 +398,20 @@ impl Valor {
             (Valor::Funcao(a), Valor::Funcao(b)) => Rc::ptr_eq(a, b),
             (Valor::Nativa(a), Valor::Nativa(b)) => a == b,
             (Valor::Intervalo(a, b, c), Valor::Intervalo(d, e, f)) => (a, b, c) == (d, e, f),
-            (Valor::Extra(a), Valor::Extra(b)) => match (&**a, &**b) {
-                (crate::extra::Extra::Passo(x), crate::extra::Extra::Passo(y)) => x == y,
-            },
+            (Valor::Extra(a), Valor::Extra(b))
+                if matches!(
+                    (&**a, &**b),
+                    (crate::extra::Extra::Passo(_), crate::extra::Extra::Passo(_))
+                ) =>
+            {
+                match (&**a, &**b) {
+                    (crate::extra::Extra::Passo(x), crate::extra::Extra::Passo(y)) => x == y,
+                    _ => false,
+                }
+            }
+            (Valor::Extra(_), _) | (_, Valor::Extra(_)) => {
+                crate::exatos::comparar(self, outro) == Some(Ordering::Equal)
+            }
             (Valor::Objeto(a), Valor::Objeto(b)) => {
                 Rc::ptr_eq(a, b)
                     || (Rc::ptr_eq(&a.classe, &b.classe)
@@ -434,6 +447,7 @@ impl Valor {
             (Valor::Texto(a), Valor::Texto(b)) => Some(a.cmp(b)),
             (Valor::Caractere(a), Valor::Caractere(b)) => Some(a.cmp(b)),
             (Valor::Logico(a), Valor::Logico(b)) => Some(a.cmp(b)),
+            (Valor::Extra(_), _) | (_, Valor::Extra(_)) => crate::exatos::comparar(self, outro),
             (Valor::Tupla(a), Valor::Tupla(b)) => {
                 for (x, y) in a.iter().zip(b.iter()) {
                     match x.comparar(y)? {
@@ -591,6 +605,12 @@ fn exibir_em(
         }
         Valor::Extra(e) => match &**e {
             crate::extra::Extra::Passo(p) => s.push_str(&p.exibir()),
+            crate::extra::Extra::Grande(g) => {
+                let _ = write!(s, "{g}");
+            }
+            crate::extra::Extra::Decimal(d) => {
+                let _ = write!(s, "{d}");
+            }
         },
         Valor::Celula(c) => exibir_em(s, &c.borrow(), dentro, nn, profundidade + 1, ob),
         Valor::Iter(_) => s.push_str("<iterador>"),

@@ -1,0 +1,10 @@
+erro[E0003]: número inválido
+ --> inteiro_grande_fracao.gandr:1:14
+  |
+1 | var metade = 1.5g
+  |              ^^^^ letras grudadas no número
+  |
+  = explicação: o sufixo `g` faz um inteiroGrande, que não tem parte fracionária nem expoente
+  = sugestão: para um número exato com casas use decimal("1.5")
+  = saiba mais: gandr explicar E0003
+

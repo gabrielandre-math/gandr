@@ -24,6 +24,8 @@ pub enum Tk {
     Caractere(char),
     /// `r/padrão/opções`
     Regex(String, String),
+    /// `123g`: inteiro grande, com os dígitos em base 10 (sem `_`).
+    Grande(String),
     Nome(String),
 
     // Palavras reservadas (cada conceito tem um único token, com ou sem acento)
@@ -128,6 +130,7 @@ impl Tk {
             Tk::Texto(_) | Tk::TextoInterpolado(_) => "um texto".into(),
             Tk::Caractere(_) => "um caractere".into(),
             Tk::Regex(..) => "um regex".into(),
+            Tk::Grande(n) => format!("o número `{n}g`"),
             Tk::Nome(n) => format!("o nome `{n}`"),
             Tk::Reservada(p) => format!("a palavra reservada `{p}`"),
             Tk::NovaLinha => "o fim da linha".into(),

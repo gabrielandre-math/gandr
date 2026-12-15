@@ -134,6 +134,7 @@ impl Impressor {
             ExprK::Real(x) => real(*x),
             ExprK::Texto(t) => literal_texto(t),
             ExprK::Regex { padrao, opcoes } => format!("r/{}/{opcoes}", padrao.replace('/', "\\/")),
+            ExprK::Grande(n) => format!("{n}g"),
             ExprK::Interpolacao(partes) => {
                 let mut s = String::from("\"");
                 for parte in partes {

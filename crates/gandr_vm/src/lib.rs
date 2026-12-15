@@ -5,8 +5,10 @@
 //! só para no limite configurado, com o erro E3020.
 
 pub mod desestruturar;
+pub mod exatos;
 pub mod extra;
 pub mod fatia;
+pub mod grande;
 pub mod observar;
 pub mod poo;
 pub mod relogio;
@@ -216,6 +218,7 @@ pub fn receptor_de(v: &Valor) -> Option<u8> {
         Valor::Intervalo(..) => 7,
         Valor::Extra(e) => match &**e {
             extra::Extra::Passo(_) => 7,
+            _ => return None,
         },
         Valor::Conjunto(_) => 8,
         _ => return None,
@@ -730,6 +733,9 @@ impl Vm {
                             None => erro!(estouro()),
                         },
                         Valor::Real(r) => Valor::Real(-r),
+                        ref v @ Valor::Extra(_) if exatos::negar(v).is_some() => {
+                            exatos::negar(v).unwrap()
+                        }
                         v @ Valor::Objeto(_) => {
                             let Some(f) = self.operador(&v, "operador neg") else {
                                 erro!(ErroExec::new_tipo(format!(
@@ -1126,9 +1132,12 @@ impl Vm {
                             0,
                         ),
                         Valor::Intervalo(a, b, inc) => Iterador::Intervalo(a, b, inc),
-                        Valor::Extra(ref e) => match &**e {
-                            extra::Extra::Passo(p) => Iterador::Passo(*p, 0),
-                        },
+                        Valor::Extra(ref e) if matches!(**e, extra::Extra::Passo(_)) => {
+                            match &**e {
+                                extra::Extra::Passo(p) => Iterador::Passo(*p, 0),
+                                _ => unreachable!(),
+                            }
+                        }
                         Valor::Tupla(t) => Iterador::Lista(t.to_vec(), 0),
                         Valor::Conjunto(d) => Iterador::Lista(
                             d.borrow().entradas.iter().map(|(k, _)| k.clone()).collect(),
@@ -1404,7 +1413,7 @@ impl ErroExec {
 pub fn estouro() -> ErroExec {
     ErroExec::novo("E3001", "estouro de inteiro: o resultado não cabe em 64 bits")
         .explicando("inteiros do Gandr vão de -9223372036854775808 a 9223372036854775807; o Gandr para em vez de dar um resultado errado")
-        .sugerindo("se precisa de números maiores, use real (perde precisão)")
+        .sugerindo("se precisa de números maiores, use inteiroGrande (literal com sufixo g, como 10g) ou real (perde precisão)")
 }
 
 fn chave_invalida(k: &Valor) -> ErroExec {
@@ -1415,7 +1424,7 @@ fn chave_invalida(k: &Valor) -> ErroExec {
     .sugerindo("use inteiro, texto, caractere, lógico ou tupla desses como chave")
 }
 
-fn divisao_por_zero() -> ErroExec {
+pub(crate) fn divisao_por_zero() -> ErroExec {
     ErroExec::novo("E3002", "divisão por zero")
         .sugerindo("confira se o divisor é diferente de zero antes de dividir")
 }
@@ -1443,6 +1452,9 @@ pub fn aritmetica(op: Op, a: &Valor, b: &Valor) -> Resultado<Valor> {
             nomes()
         ))
     };
+    if let Some(r) = exatos::aritmetica(op, a, b) {
+        return r;
+    }
     Ok(match (op, a, b) {
         (Op::Soma, Inteiro(x), Inteiro(y)) => Inteiro(x.checked_add(*y).ok_or_else(estouro)?),
         (Op::Sub, Inteiro(x), Inteiro(y)) => Inteiro(x.checked_sub(*y).ok_or_else(estouro)?),
@@ -1550,6 +1562,12 @@ pub fn contem(colecao: &Valor, item: &Valor) -> Resultado<bool> {
         Valor::Extra(e) => match (&**e, item) {
             (extra::Extra::Passo(p), Valor::Inteiro(n)) => p.contem(*n),
             (extra::Extra::Passo(_), _) => false,
+            _ => {
+                return Err(ErroExec::new_tipo(format!(
+                    "`em` não procura dentro de {}",
+                    colecao.nome_tipo()
+                )))
+            }
         },
         v => {
             return Err(ErroExec::new_tipo(format!(

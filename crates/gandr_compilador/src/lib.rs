@@ -941,7 +941,21 @@ impl<'a> Compilador<'a> {
     // ----- expressões ------------------------------------------------------------
 
     fn expr(&mut self, e: &Expr) {
+        // inteiro guardado onde se espera inteiroGrande ou decimal
+        let exato = if self.a.para_grande.contains(&e.id) {
+            Some("inteiroGrande")
+        } else if self.a.para_decimal.contains(&e.id) {
+            Some("decimal")
+        } else {
+            None
+        };
+        if let Some(nome) = exato {
+            self.emitir(Op::Nativa(indice_nativa(nome)), e.span);
+        }
         self.expr_k(e);
+        if exato.is_some() {
+            self.emitir(Op::Chama(1), e.span);
+        }
         if self.a.para_real.contains(&e.id) {
             self.emitir(Op::ParaReal, e.span);
         }
@@ -977,6 +991,12 @@ impl<'a> Compilador<'a> {
                 self.constante(Constante::Texto(padrao.clone()), span);
                 self.constante(Constante::Texto(opcoes.clone()), span);
                 self.emitir(Op::Chama(2), span);
+            }
+            ExprK::Grande(n) => {
+                // o mesmo que `inteiroGrande("123")`
+                self.emitir(Op::Nativa(indice_nativa("inteiroGrande")), span);
+                self.constante(Constante::Texto(n.clone()), span);
+                self.emitir(Op::Chama(1), span);
             }
             ExprK::Logico(b) => {
                 self.emitir(if *b { Op::Verdadeiro } else { Op::Falso }, span);
@@ -1292,4 +1312,12 @@ fn coletar_decls<'b>(instrs: &'b [Instr], saida: &mut Vec<&'b Decl>) {
             _ => {}
         }
     }
+}
+
+/// Posição de uma função nativa em `NATIVAS`, pelo nome.
+fn indice_nativa(nome: &str) -> u32 {
+    NATIVAS
+        .iter()
+        .position(|n| n.nome == nome)
+        .unwrap_or_else(|| panic!("nativa {nome}")) as u32
 }
