@@ -81,3 +81,21 @@ para x em [5, 6, 7] {
     ld.inserirNoFim(x)
 }
 desenhar(ld)
+
+// A classe do nó também pode dizer os nomes dos seus campos.
+@visualizar(como: "nó", valor: "dado", proximo: "prox")
+classe Célula {
+    dado: inteiro = 0
+    prox: Célula? = nulo
+}
+
+@visualizar(como: "lista")
+classe ListaDeCélulas {
+    cabeça: Célula? = nulo
+}
+
+var lc = novo ListaDeCélulas()
+lc.cabeça = novo Célula()
+lc.cabeça!.prox = novo Célula()
+lc.cabeça!.prox!.dado = 9
+desenhar(lc)
