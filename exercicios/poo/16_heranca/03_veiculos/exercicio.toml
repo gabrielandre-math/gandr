@@ -1,0 +1,52 @@
+titulo = "Veículos e pedágio"
+nivel = "poo"
+
+enunciado = '''
+# Veículos e pedágio
+
+Escreva a classe `Veículo` (placa e número de eixos, método `tarifa(): real` = R$ 5,00 por eixo) e as filhas `Moto` (tarifa fixa de R$ 2,50, com 2 eixos) e `Caminhão` (tarifa por eixo mais R$ 10,00). O programa lê `n` linhas `tipo placa eixos` (tipo `carro`, `moto` ou `caminhão`; a moto ignora o número de eixos lido) e escreve `placa: tarifa` com duas casas e o total arrecadado.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+3
+carro ABC1D23 2
+moto XYZ9K87 2
+caminhão QWE4R56 5
+```
+
+Saída:
+
+```
+ABC1D23: 10,00
+XYZ9K87: 2,50
+QWE4R56: 35,00
+total: 47,50
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "3\ncarro ABC1D23 2\nmoto XYZ9K87 2\ncaminhão QWE4R56 5\n"
+saida = "ABC1D23: 10,00\nXYZ9K87: 2,50\nQWE4R56: 35,00\ntotal: 47,50\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "1\nmoto M 9\n"
+saida = "M: 2,50\ntotal: 2,50\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "2\ncaminhão C 3\ncarro D 3\n"
+saida = "C: 25,00\nD: 15,00\ntotal: 40,00\n"
+oculto = true

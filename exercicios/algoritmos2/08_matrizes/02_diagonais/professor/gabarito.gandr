@@ -1,0 +1,12 @@
+var linhas = leia.inteiro()
+var m: inteiro[][] = []
+para i de 1 até linhas {
+    m.adicionar(leia().dividir(" ").mapear(x => inteiro(x)))
+}
+var principal = 0
+var secundaria = 0
+para i em 0..linhas {
+    principal += m[i][i]
+    secundaria += m[i][linhas - 1 - i]
+}
+escreva(principal, secundaria)

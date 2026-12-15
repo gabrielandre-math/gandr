@@ -1,0 +1,63 @@
+// espera: saída diferente da esperada, na linha 1: esperava "1 -> 2 -> 3 -> 4 -> 6 -> 7 -> 8 -> nulo", veio "1 -> 2 -> 3 -> 4 -> 6 -> nulo"
+classe Nó {
+    valor: inteiro
+    próximo: Nó? = nulo
+
+    construtor(valor: inteiro) {
+        isto.valor = valor
+    }
+}
+
+função daLinha(v: inteiro[]): Nó? {
+    var cabeça: Nó? = nulo
+    var i = tamanho(v) - 1
+    enquanto i >= 0 {
+        var n = novo Nó(v[i])
+        n.próximo = cabeça
+        cabeça = n
+        i -= 1
+    }
+    retorna cabeça
+}
+
+função mostrar(cabeça: Nó?) {
+    var partes: texto[] = []
+    var atual = cabeça
+    enquanto var nó = atual {
+        partes.adicionar(texto(nó.valor))
+        atual = nó.próximo
+    }
+    partes.adicionar("nulo")
+    escreva(partes.juntar(" -> "))
+}
+
+função intercalar(a: Nó?, b: Nó?): Nó? {
+    var guarda = novo Nó(0)
+    var fim = guarda
+    var x = a
+    var y = b
+    enquanto x != nulo e y != nulo {
+        se x!.valor <= y!.valor {
+            fim.próximo = x
+            fim = x!
+            x = x!.próximo
+        } senão {
+            fim.próximo = y
+            fim = y!
+            y = y!.próximo
+        }
+    }
+    retorna guarda.próximo
+}
+
+função lerLista(): Nó? {
+    var linha = leia()
+    se linha == "-" {
+        retorna nulo
+    }
+    retorna daLinha(linha.dividir(" ").mapear(x => inteiro(x)))
+}
+
+var a = lerLista()
+var b = lerLista()
+mostrar(intercalar(a, b))

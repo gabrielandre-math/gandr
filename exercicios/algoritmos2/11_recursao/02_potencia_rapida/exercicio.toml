@@ -1,0 +1,59 @@
+titulo = "Potência rápida"
+nivel = "algoritmos2"
+
+enunciado = '''
+# Potência rápida
+
+Escreva a função recursiva `potênciaRápida(b: inteiro, e: inteiro): inteiro` que usa b^e = (b^(e/2))² quando `e` é par, e b × b^(e-1) quando é ímpar. Leia `b` e `e` e escreva o resultado. O limite de passos impede a versão que multiplica `e` vezes.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+2
+10
+```
+
+Saída:
+
+```
+1024
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+funcoes_proibidas = ["potência"]
+limite_passos = 20000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "2\n10\n"
+saida = "1024\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "3\n0\n"
+saida = "1\n"
+
+[[teste]]
+nome = "exemplo 3"
+entrada = "1\n1000000\n"
+saida = "1\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "-1\n999999\n"
+saida = "-1\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 2"
+entrada = "2\n62\n"
+saida = "4611686018427387904\n"
+oculto = true

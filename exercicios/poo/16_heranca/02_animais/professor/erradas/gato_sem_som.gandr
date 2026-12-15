@@ -1,0 +1,54 @@
+// espera: não compilou (E2033 na linha 27: a classe `Gato` não implementa: `som` (de Animal))
+classe abstrata Animal {
+    nome: texto
+
+    construtor(nome: texto) {
+        isto.nome = nome
+    }
+
+    abstrato som(): texto
+
+    falar(): texto {
+        retorna "${isto.nome} faz ${isto.som()}"
+    }
+}
+
+classe Cachorro herda Animal {
+    construtor(nome: texto) {
+        super.construtor(nome)
+    }
+
+    @sobrescreve
+    som(): texto {
+        retorna "au au"
+    }
+}
+
+classe Gato herda Animal {
+    construtor(nome: texto) {
+        super.construtor(nome)
+    }
+}
+
+classe Vaca herda Animal {
+    construtor(nome: texto) {
+        super.construtor(nome)
+    }
+
+    @sobrescreve
+    som(): texto {
+        retorna "muu"
+    }
+}
+
+var n = leia.inteiro()
+para i de 1 até n {
+    var p = leia().dividir(" ")
+    var a: Animal = novo Cachorro(p[1])
+    se p[0] == "gato" {
+        a = novo Gato(p[1])
+    } senão se p[0] == "vaca" {
+        a = novo Vaca(p[1])
+    }
+    escreva(a.falar())
+}

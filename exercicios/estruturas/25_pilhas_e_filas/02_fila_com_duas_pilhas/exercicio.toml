@@ -1,0 +1,59 @@
+titulo = "Fila com duas pilhas"
+nivel = "estruturas"
+
+enunciado = '''
+# Fila com duas pilhas
+
+Implemente a classe `FilaDuasPilhas` usando **duas pilhas** (vetores usados só com `adicionar` e `removerÚltimo`): os elementos entram numa e saem da outra, que só é reabastecida quando fica vazia. A entrada tem comandos até `fim`: `entra x`, `sai` (escreva o elemento que saiu, ou `vazia`) e `frente` (escreva o primeiro, ou `vazia`). Escreva a estrutura à mão: o exercício não deixa importar módulos.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+entra 1
+entra 2
+sai
+entra 3
+frente
+sai
+sai
+sai
+fim
+```
+
+Saída:
+
+```
+1
+2
+2
+3
+vazia
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+modulos_permitidos = []
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "entra 1\nentra 2\nsai\nentra 3\nfrente\nsai\nsai\nsai\nfim\n"
+saida = "1\n2\n2\n3\nvazia\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "sai\nfrente\nfim\n"
+saida = "vazia\nvazia\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "entra 5\nentra 6\nentra 7\nsai\nentra 8\nsai\nsai\nsai\nfim\n"
+saida = "5\n6\n7\n8\n"
+oculto = true

@@ -1,0 +1,59 @@
+titulo = "Desfazer e refazer"
+nivel = "estruturas"
+
+enunciado = '''
+# Desfazer e refazer
+
+Um editor guarda um texto que começa vazio. Os comandos (até `fim`) são: `escreve PALAVRA` (acrescenta a palavra ao fim do texto, separada por um espaço se o texto não estiver vazio), `apaga` (tira a última palavra; não faz nada com o texto vazio), `desfaz`, `refaz` e `mostra` (escreve o texto entre colchetes, como `[olá mundo]`). Use duas pilhas de estados: `desfaz` volta ao estado anterior à última edição e `refaz` reaplica a última edição desfeita; uma edição nova apaga o que podia ser refeito. `desfaz` e `refaz` sem nada para fazer são ignorados. Escreva a estrutura à mão: o exercício não deixa importar módulos.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+escreve olá
+escreve mundo
+mostra
+desfaz
+mostra
+refaz
+mostra
+apaga
+mostra
+fim
+```
+
+Saída:
+
+```
+[olá mundo]
+[olá]
+[olá mundo]
+[olá]
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+modulos_permitidos = []
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "escreve olá\nescreve mundo\nmostra\ndesfaz\nmostra\nrefaz\nmostra\napaga\nmostra\nfim\n"
+saida = "[olá mundo]\n[olá]\n[olá mundo]\n[olá]\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "desfaz\nrefaz\nmostra\napaga\nmostra\nfim\n"
+saida = "[]\n[]\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "escreve a\nescreve b\ndesfaz\nescreve c\nrefaz\nmostra\ndesfaz\ndesfaz\nmostra\nrefaz\nrefaz\nmostra\nfim\n"
+saida = "[a c]\n[]\n[a c]\n"
+oculto = true

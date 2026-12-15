@@ -1,0 +1,50 @@
+titulo = "Funcionários e gerentes"
+nivel = "poo"
+
+enunciado = '''
+# Funcionários e gerentes
+
+Escreva a classe `Funcionário` (nome e salário, método `pagamento(): real` que devolve o salário) e a filha `Gerente`, cujo pagamento é o salário mais um bônus de 20%. O programa lê `n` linhas `tipo nome salário` (tipo `F` ou `G`) e escreve o pagamento de cada um (`nome: valor`, duas casas) e, no fim, `total: valor`.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+2
+F ana 1000
+G bia 1000
+```
+
+Saída:
+
+```
+ana: 1000,00
+bia: 1200,00
+total: 2200,00
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "2\nF ana 1000\nG bia 1000\n"
+saida = "ana: 1000,00\nbia: 1200,00\ntotal: 2200,00\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "1\nF caio 2500.5\n"
+saida = "caio: 2500,50\ntotal: 2500,50\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "3\nG d 3000\nG e 100\nF f 0\n"
+saida = "d: 3600,00\ne: 120,00\nf: 0,00\ntotal: 3720,00\n"
+oculto = true

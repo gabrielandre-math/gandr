@@ -1,0 +1,57 @@
+titulo = "Campo minado"
+nivel = "algoritmos2"
+
+enunciado = '''
+# Campo minado
+
+Leia o número de linhas e depois as linhas de um tabuleiro com `*` (mina) e `.` (livre). Escreva o tabuleiro com cada `.` trocado pelo número de minas nas oito casas vizinhas.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+3
+*..
+...
+.*.
+```
+
+Saída:
+
+```
+*10
+221
+1*1
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "3\n*..\n...\n.*.\n"
+saida = "*10\n221\n1*1\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "1\n.\n"
+saida = "0\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "2\n**\n**\n"
+saida = "**\n**\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 2"
+entrada = "3\n...\n.*.\n...\n"
+saida = "111\n1*1\n111\n"
+oculto = true

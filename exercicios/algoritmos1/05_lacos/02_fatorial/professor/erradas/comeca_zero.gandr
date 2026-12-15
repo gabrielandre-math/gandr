@@ -1,0 +1,7 @@
+// espera: saída diferente da esperada, na linha 1: esperava "120", veio "0"
+var n = leia.inteiro()
+var f = 0
+para i de 2 até n {
+    f *= i
+}
+escreva(f)

@@ -1,0 +1,11 @@
+função elevar(base: inteiro, expoente: inteiro): inteiro {
+    var r = 1
+    para i de 1 até expoente {
+        r *= base
+    }
+    retorna r
+}
+
+var b = leia.inteiro()
+var e2 = leia.inteiro()
+escreva(elevar(b, e2))

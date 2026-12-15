@@ -1,0 +1,6 @@
+// espera: saída diferente da esperada, na linha 1: esperava "1:2:5", veio "1.0347222222222223:2:5"
+var total = leia.inteiro()
+var h = total / 3600
+var m = total % 3600 \ 60
+var s = total % 60
+escreva("${h}:${m}:${s}")

@@ -1,0 +1,59 @@
+titulo = "Tabela hash com encadeamento"
+nivel = "estruturas"
+
+enunciado = '''
+# Tabela hash com encadeamento
+
+Implemente uma tabela hash de textos com encadeamento: `m` baldes, cada um um vetor de textos, e a função de espalhamento `h(s) = (s[0]·31^(k-1) + s[1]·31^(k-2) + ... + s[k-1]) % m`, calculada pelo método de Horner (`h = (h * 31 + código) % m` a cada caractere, com o código de `c.código()`). A primeira linha tem `m`; a segunda, palavras separadas por espaço, que são inseridas na ordem (uma palavra repetida não entra de novo). Escreva cada balde numa linha, `i: palavras` (separadas por espaço), e por fim `colisões: C`, o número de palavras que entraram num balde já ocupado. Escreva a estrutura à mão: o exercício não deixa importar módulos.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+5
+ana bia caio davi eva
+```
+
+Saída:
+
+```
+0: bia davi
+1: eva
+2: caio
+3: 
+4: ana
+colisões: 1
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+modulos_permitidos = []
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "5\nana bia caio davi eva\n"
+saida = "0: bia davi\n1: eva\n2: caio\n3: \n4: ana\ncolisões: 1\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "1\nx y x\n"
+saida = "0: x y\ncolisões: 1\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "7\nroma amor mora ramo omar\n"
+saida = "0: roma ramo\n1: amor omar\n2: \n3: \n4: \n5: \n6: mora\ncolisões: 2\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 2"
+entrada = "3\nsol lua sol mar\n"
+saida = "0: \n1: sol lua\n2: mar\ncolisões: 1\n"
+oculto = true

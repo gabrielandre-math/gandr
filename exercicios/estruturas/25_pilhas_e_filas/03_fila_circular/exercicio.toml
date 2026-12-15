@@ -1,0 +1,57 @@
+titulo = "Fila circular de capacidade fixa"
+nivel = "estruturas"
+
+enunciado = '''
+# Fila circular de capacidade fixa
+
+Implemente uma fila circular num vetor de tamanho fixo `capacidade` (criado com `vetor(capacidade, 0)`), com os índices `início` e `quantidade`, sem nunca deslocar elementos. A primeira linha tem a capacidade; depois vêm comandos até `fim`: `entra x` (escreva `cheia` se não couber), `sai` (escreva o elemento ou `vazia`) e `mostra` (escreva os elementos do primeiro ao último separados por espaço, ou `vazia`). Escreva a estrutura à mão: o exercício não deixa importar módulos.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+3
+entra 1
+entra 2
+entra 3
+entra 4
+sai
+entra 5
+mostra
+fim
+```
+
+Saída:
+
+```
+cheia
+1
+2 3 5
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+modulos_permitidos = []
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "3\nentra 1\nentra 2\nentra 3\nentra 4\nsai\nentra 5\nmostra\nfim\n"
+saida = "cheia\n1\n2 3 5\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "1\nsai\nmostra\nentra 9\nmostra\nfim\n"
+saida = "vazia\nvazia\n9\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "2\nentra 1\nsai\nentra 2\nentra 3\nsai\nentra 4\nmostra\nsai\nsai\nsai\nfim\n"
+saida = "1\n2\n3 4\n3\n4\nvazia\n"
+oculto = true

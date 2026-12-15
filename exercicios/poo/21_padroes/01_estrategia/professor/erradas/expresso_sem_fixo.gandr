@@ -1,0 +1,46 @@
+// espera: saída diferente da esperada, na linha 2: esperava "116,00", veio "106,00"
+interface Frete {
+    custo(peso: real): real
+}
+
+classe Econômico implementa Frete {
+    custo(peso: real): real {
+        retorna 2 * peso
+    }
+}
+
+classe Expresso implementa Frete {
+    custo(peso: real): real {
+        retorna 3 * peso
+    }
+}
+
+classe Retirada implementa Frete {
+    custo(peso: real): real {
+        retorna 0.0
+    }
+}
+
+classe Pedido {
+    frete: Frete
+
+    construtor(frete: Frete) {
+        isto.frete = frete
+    }
+
+    total(valor: real, peso: real): real {
+        retorna valor + isto.frete.custo(peso)
+    }
+}
+
+var n = leia.inteiro()
+para i de 1 até n {
+    var p = leia().dividir(" ")
+    var f: Frete = novo Retirada()
+    se p[0] == "econômico" {
+        f = novo Econômico()
+    } senão se p[0] == "expresso" {
+        f = novo Expresso()
+    }
+    escreva("${novo Pedido(f).total(real(p[1]), real(p[2])):.2}")
+}

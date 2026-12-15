@@ -1,0 +1,14 @@
+função potênciaRápida(b: inteiro, ex: inteiro): inteiro {
+    se ex == 0 {
+        retorna 1
+    }
+    se ex % 2 == 0 {
+        var meio = potênciaRápida(b, ex \ 2)
+        retorna meio * meio
+    }
+    retorna b * potênciaRápida(b, ex - 1)
+}
+
+var b = leia.inteiro()
+var ex = leia.inteiro()
+escreva(potênciaRápida(b, ex))

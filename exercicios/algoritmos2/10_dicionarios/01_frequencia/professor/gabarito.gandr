@@ -1,0 +1,7 @@
+var freq: dicionário<texto, inteiro> = {}
+para cada p em leia().dividir(" ") {
+    freq[p] = freq.obter(p, 0) + 1
+}
+para cada (p, n) em freq {
+    escreva("${p}: ${n}")
+}

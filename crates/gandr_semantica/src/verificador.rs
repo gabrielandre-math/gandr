@@ -1991,6 +1991,10 @@ impl<'c> Verificador<'c> {
             Some(t) => self.tipo_de_ast(t),
             None => match ret_esperado {
                 Some(r) if !matches!(r, Tipo::Vazio) => r,
+                // sem nenhum `retorna valor` no corpo, a função não devolve
+                // nada: assim uma chamada recursiva antes do fim do corpo já
+                // sabe o tipo (não precisa de E2023)
+                _ if crate::dicas::sem_retorno_com_valor(f) => Tipo::Vazio,
                 _ => self.nova_var(),
             },
         };

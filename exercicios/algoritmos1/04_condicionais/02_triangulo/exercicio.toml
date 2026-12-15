@@ -1,0 +1,70 @@
+titulo = "Tipo de triângulo"
+nivel = "algoritmos1"
+
+enunciado = '''
+# Tipo de triângulo
+
+Leia três lados inteiros. Se não formam triângulo (algum lado maior ou igual à soma dos outros dois), escreva `não é triângulo`. Senão escreva `equilátero`, `isósceles` ou `escaleno`.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+3
+3
+3
+```
+
+Saída:
+
+```
+equilátero
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "3\n3\n3\n"
+saida = "equilátero\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "3\n4\n5\n"
+saida = "escaleno\n"
+
+[[teste]]
+nome = "exemplo 3"
+entrada = "5\n8\n5\n"
+saida = "isósceles\n"
+
+[[teste]]
+nome = "exemplo 4"
+entrada = "1\n2\n3\n"
+saida = "não é triângulo\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "8\n5\n5\n"
+saida = "isósceles\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 2"
+entrada = "10\n1\n1\n"
+saida = "não é triângulo\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 3"
+entrada = "5\n5\n8\n"
+saida = "isósceles\n"
+oculto = true

@@ -1,0 +1,53 @@
+titulo = "Palavra mais longa"
+nivel = "algoritmos2"
+
+enunciado = '''
+# Palavra mais longa
+
+Leia uma frase e escreva a quantidade de palavras e, na linha seguinte, a palavra mais longa (a primeira, em caso de empate). As palavras são separadas por um espaço.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+o rato roeu a roupa
+```
+
+Saída:
+
+```
+5
+roupa
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "o rato roeu a roupa\n"
+saida = "5\nroupa\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "palavra\n"
+saida = "1\npalavra\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "um dois tres\n"
+saida = "3\ndois\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 2"
+entrada = "aa bb cc\n"
+saida = "3\naa\n"
+oculto = true

@@ -1,0 +1,14 @@
+var n = leia.inteiro()
+var primeiro = leia.inteiro()
+var maior = primeiro
+var menor = primeiro
+para i de 2 até n {
+    var x = leia.inteiro()
+    se x > maior {
+        maior = x
+    }
+    se x < menor {
+        menor = x
+    }
+}
+escreva(maior, menor)

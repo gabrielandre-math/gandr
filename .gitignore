@@ -1,3 +1,4 @@
 /target
 **/*.rs.bk
 /web/dist
+/pacotes/*/alvo

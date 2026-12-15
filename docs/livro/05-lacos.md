@@ -1,0 +1,443 @@
+# Capítulo 5. Laços de repetição
+
+> **Objetivos.** Repetir instruções com `enquanto`, `fazer ... enquanto`,
+> `repita ... até` e `para`; usar contadores, acumuladores e sentinelas;
+> interromper laços com `sustar` e `continua`; e evitar laços infinitos.
+
+## 5.1 `enquanto`
+
+O `enquanto` repete um bloco enquanto a condição for verdadeira. A condição é
+testada **antes** de cada volta; se for falsa logo de início, o bloco não roda
+nenhuma vez.
+
+```gandr
+var i = 1
+enquanto i <= 5 {
+    escreva("volta", i)
+    i += 1
+}
+escreva("depois do laço, i vale", i)
+```
+
+```saida
+volta 1
+volta 2
+volta 3
+volta 4
+volta 5
+depois do laço, i vale 6
+```
+
+Três coisas fazem um laço funcionar: a variável de controle começa com um
+valor (`i = 1`), a condição é testada (`i <= 5`) e o corpo muda a variável
+(`i += 1`). Esquecer a última dá um **laço infinito**. O Gandr limita o número
+de passos de um programa no corretor e no editor web, e explica quando o
+limite estoura, mas o melhor é conferir as três partes sempre.
+
+### Contadores e acumuladores
+
+Um **contador** soma 1 a cada vez que algo acontece; um **acumulador** soma
+valores. Os dois começam em zero, fora do laço.
+
+```gandr
+var n = 1
+var soma = 0
+var pares = 0
+enquanto n <= 10 {
+    soma += n
+    se n % 2 == 0 {
+        pares += 1
+    }
+    n += 1
+}
+escreva("soma:", soma, "pares:", pares)
+```
+
+```saida
+soma: 55 pares: 5
+```
+
+### Sentinela
+
+Quando não se sabe quantos valores virão, combina-se um valor especial, a
+**sentinela**, que marca o fim. Aqui, as notas terminam com um número
+negativo:
+
+```gandr
+var soma = 0.0
+var quantidade = 0
+var nota = leia.real()
+enquanto nota >= 0 {
+    soma += nota
+    quantidade += 1
+    nota = leia.real()
+}
+se quantidade > 0 {
+    escreva("média de", quantidade, "notas:", formatar(soma / quantidade, casas: 2))
+} senão {
+    escreva("nenhuma nota")
+}
+```
+
+```entrada
+8
+6,5
+9
+-1
+```
+
+```saida
+média de 3 notas: 7,83
+```
+
+Repare na leitura antes do laço e no fim do corpo: assim a sentinela nunca
+entra na soma.
+
+## 5.2 `fazer ... enquanto` e `repita ... até`
+
+Às vezes o bloco precisa rodar pelo menos uma vez, como ao pedir um valor até
+ele ser válido. `fazer { } enquanto condição` testa a condição **depois** do
+bloco:
+
+```gandr
+var idade = 0
+fazer {
+    idade = leia.inteiro("Idade (0 a 120): ")
+    escreva()
+} enquanto idade < 0 ou idade > 120
+escreva("Idade aceita:", idade)
+```
+
+```entrada
+150
+-3
+42
+```
+
+```saida
+Idade (0 a 120):
+Idade (0 a 120):
+Idade (0 a 120):
+Idade aceita: 42
+```
+
+`repita { } até condição` é a forma do VisuAlg e do Portugol: repete **até**
+a condição ficar verdadeira (é o contrário do `enquanto`).
+
+```gandr
+var tentativas = 0
+var segredo = 7
+var palpite = 0
+repita {
+    palpite = leia.inteiro()
+    tentativas += 1
+} até palpite == segredo
+escreva("Acertou em", tentativas, "tentativas")
+```
+
+```entrada
+3
+9
+7
+```
+
+```saida
+Acertou em 3 tentativas
+```
+
+## 5.3 `para`
+
+Quando o número de voltas é conhecido, o `para` junta as três partes do laço
+numa linha só. `para i de 1 até 5` conta de 1 a 5, **incluindo** o 5, como no
+pseudocódigo:
+
+```gandr
+para i de 1 até 5 {
+    escreva(i, "ao quadrado é", i * i)
+}
+```
+
+```saida
+1 ao quadrado é 1
+2 ao quadrado é 4
+3 ao quadrado é 9
+4 ao quadrado é 16
+5 ao quadrado é 25
+```
+
+`passo` muda o incremento, inclusive para contar de trás para frente. O
+`para ... de ... até` conta com inteiros; para avançar de 0,25 em 0,25, use
+um `enquanto`.
+
+```gandr
+para i de 10 até 0 passo -2 {
+    escreva(i, fim: " ")
+}
+escreva()
+```
+
+```saida
+10 8 6 4 2 0
+```
+
+Outra forma usa um **intervalo**: `0..5` vai de 0 a 4 (o fim fica de fora),
+e `0..=5` inclui o 5. Essa forma combina com as posições de vetores, que
+começam em 0 (capítulo 7).
+
+```gandr
+para i em 0..5 {
+    escreva(i, fim: " ")
+}
+escreva()
+para i em 1..=3 {
+    escreva(i, fim: " ")
+}
+escreva()
+```
+
+```saida
+0 1 2 3 4
+1 2 3
+```
+
+A variável do `para` só existe dentro do laço. Depois dele, o nome está livre
+de novo (em muitas linguagens a variável "vaza" e causa confusão).
+
+Quem vem de C ou Java pode usar a forma clássica, com as três partes entre
+parênteses:
+
+```gandr
+para (var i = 0; i < 3; i++) {
+    escreva("i =", i)
+}
+```
+
+```saida
+i = 0
+i = 1
+i = 2
+```
+
+### Percorrendo um texto
+
+`para cada` percorre os elementos de uma coleção, um por vez. Num texto, os
+elementos são os caracteres:
+
+```gandr
+var vogais = 0
+para cada letra em "programação" {
+    se letra == `a` ou letra == `e` ou letra == `i` ou letra == `o` ou letra == `u` ou letra == `ã` {
+        vogais += 1
+    }
+}
+escreva("vogais:", vogais)
+```
+
+```saida
+vogais: 5
+```
+
+## 5.4 `sustar` e `continua`
+
+`sustar` sai do laço na hora; `continua` pula para a próxima volta.
+
+```gandr
+// o primeiro múltiplo de 7 maior que 50
+var n = 51
+enquanto verdadeiro {
+    se n % 7 == 0 {
+        sustar
+    }
+    n += 1
+}
+escreva(n)
+
+// os números de 1 a 10 que não são múltiplos de 3
+para i de 1 até 10 {
+    se i % 3 == 0 {
+        continua
+    }
+    escreva(i, fim: " ")
+}
+escreva()
+```
+
+```saida
+56
+1 2 4 5 7 8 10
+```
+
+## 5.5 Laços aninhados
+
+Um laço dentro de outro roda o de dentro inteiro a cada volta do de fora.
+A tabuada é o exemplo clássico:
+
+```gandr
+para i de 1 até 4 {
+    para j de 1 até 4 {
+        escreva("{:>4}".formatar(i * j), fim: "")
+    }
+    escreva()
+}
+```
+
+```saida
+   1   2   3   4
+   2   4   6   8
+   3   6   9  12
+   4   8  12  16
+```
+
+Com laços aninhados, `sustar` sai só do laço mais interno. Para sair dos dois
+de uma vez, dê um **rótulo** ao laço de fora:
+
+```gandr
+externo: para i de 1 até 9 {
+    para j de 1 até 9 {
+        se i * j == 42 {
+            escreva("achei:", i, "x", j)
+            sustar externo
+        }
+    }
+}
+```
+
+```saida
+achei: 6 x 7
+```
+
+## 5.6 Quando o laço não termina
+
+Este programa esquece de mudar `i` dentro do laço:
+
+```gandr
+var i = 0
+var voltas = 0
+enquanto i < 10 {
+    voltas += 1
+    se voltas == 1000 {
+        escreva("passou de mil voltas: falta mudar i")
+        sustar
+    }
+}
+```
+
+```saida
+passou de mil voltas: falta mudar i
+```
+
+Aqui o próprio programa se protegeu com um contador. Sem ele, o Gandr já
+avisa antes de rodar, com a dica D0005 ("o laço não altera a variável da
+condição"), e, no corretor automático ou com `gandr executar --passos 100000`,
+a execução para com o erro E3021 ("o programa passou de 100000 passos e foi
+interrompido"), apontando a linha em que estava.
+
+## Exercícios resolvidos
+
+**R5.1** Leia um número inteiro positivo e diga se ele é primo.
+
+```gandr
+var n = leia.inteiro()
+var primo = n >= 2
+var d = 2
+enquanto primo e d * d <= n {
+    se n % d == 0 {
+        primo = falso
+    }
+    d += 1
+}
+se primo {
+    escreva(n, "é primo")
+} senão {
+    escreva(n, "não é primo")
+}
+```
+
+```entrada
+221
+```
+
+```saida
+221 não é primo
+```
+
+Basta testar divisores até a raiz de `n`: se `n = a × b` com `a <= b`, então
+`a × a <= n`.
+
+**R5.2** Mostre os 10 primeiros termos da sequência de Fibonacci.
+
+```gandr
+var a, b = 0, 1
+para i de 1 até 10 {
+    escreva(a, fim: " ")
+    a, b = b, a + b
+}
+escreva()
+```
+
+```saida
+0 1 1 2 3 5 8 13 21 34
+```
+
+**R5.3** Leia um número e mostre-o com os algarismos invertidos.
+
+```gandr
+var n = leia.inteiro()
+var invertido = 0
+enquanto n > 0 {
+    invertido = invertido * 10 + n % 10
+    n = n \ 10
+}
+escreva(invertido)
+```
+
+```entrada
+12345
+```
+
+```saida
+54321
+```
+
+**R5.4** Desenhe um triângulo de asteriscos com a altura lida.
+
+```gandr
+var altura = leia.inteiro()
+para linha de 1 até altura {
+    escreva("*".repetir(linha))
+}
+```
+
+```entrada
+4
+```
+
+```saida
+*
+**
+***
+****
+```
+
+## Exercícios propostos
+
+1. Mostre a tabuada de um número lido, de 1 a 10.
+2. Leia números até aparecer o zero e mostre o maior e o menor.
+3. Calcule o fatorial de um número lido.
+4. Leia um número e mostre a soma dos seus algarismos.
+5. Mostre todos os números primos entre 1 e 100.
+6. Simule o jogo de adivinhação: o programa sabe um número e diz "maior" ou
+   "menor" a cada palpite, até o acerto.
+
+Exercícios com correção automática: `exercicios/algoritmos1/05_lacos`.
+
+## Resumo
+
+- `enquanto c { }` testa antes; `fazer { } enquanto c` e `repita { } até c`
+  testam depois e rodam pelo menos uma vez.
+- `para i de 1 até n` inclui o `n`; `para i em 0..n` não inclui; `passo`
+  muda o incremento.
+- `para cada x em coleção` percorre os elementos.
+- `sustar` sai do laço, `continua` pula para a próxima volta; rótulos
+  permitem sair de laços aninhados.
+- Contador, acumulador e sentinela são os padrões mais usados.

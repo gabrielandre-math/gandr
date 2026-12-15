@@ -1,0 +1,55 @@
+titulo = "Altura e folhas"
+nivel = "estruturas"
+
+enunciado = '''
+# Altura e folhas
+
+Monte uma árvore binária de busca com os inteiros da linha (repetidos são ignorados) e escreva a altura (uma árvore com um nó tem altura 0), o número de folhas e o número de nós com exatamente um filho, um por linha. Escreva a estrutura à mão: o exercício não deixa importar módulos.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+8 3 10 1 6 14 4 7 13
+```
+
+Saída:
+
+```
+3
+4
+2
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+modulos_permitidos = []
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "8 3 10 1 6 14 4 7 13\n"
+saida = "3\n4\n2\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "1\n"
+saida = "0\n1\n0\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "1 2 3 4 5\n"
+saida = "4\n1\n4\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 2"
+entrada = "5 3 8 5\n"
+saida = "1\n2\n0\n"
+oculto = true

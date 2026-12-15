@@ -1,0 +1,49 @@
+titulo = "Par genérico"
+nivel = "poo"
+
+enunciado = '''
+# Par genérico
+
+Escreva a classe genérica `Par<A, B>` com `primeiro` e `segundo`, o método `trocado(): Par<B, A>` e `paraTexto()` no formato `(primeiro, segundo)`. O programa lê `n` linhas `nome idade`, guarda num vetor de `Par<texto, inteiro>` e escreve cada par e o par trocado, separados por espaço.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+2
+ana 20
+bia 31
+```
+
+Saída:
+
+```
+(ana, 20) (20, ana)
+(bia, 31) (31, bia)
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "2\nana 20\nbia 31\n"
+saida = "(ana, 20) (20, ana)\n(bia, 31) (31, bia)\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "1\nzé 0\n"
+saida = "(zé, 0) (0, zé)\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "3\na 1\nb 2\nc 3\n"
+saida = "(a, 1) (1, a)\n(b, 2) (2, b)\n(c, 3) (3, c)\n"
+oculto = true

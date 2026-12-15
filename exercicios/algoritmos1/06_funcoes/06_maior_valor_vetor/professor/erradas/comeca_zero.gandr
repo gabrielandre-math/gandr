@@ -1,0 +1,17 @@
+// espera: saída diferente da esperada, na linha 1: esperava "-7", veio "0"
+função maiorDe(v: inteiro[]): inteiro {
+    var m = 0
+    para cada x em v {
+        se x > m {
+            m = x
+        }
+    }
+    retorna m
+}
+
+var n = leia.inteiro()
+var v: inteiro[] = []
+para i de 1 até n {
+    v.adicionar(leia.inteiro())
+}
+escreva(maiorDe(v))

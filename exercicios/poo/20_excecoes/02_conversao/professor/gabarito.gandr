@@ -1,0 +1,11 @@
+var soma = 0
+var linha = leia()
+enquanto linha != "fim" {
+    tente {
+        soma += inteiro(linha)
+    } pegue (erro: ErroDeConversão) {
+        escreva("ignorado: ${linha}")
+    }
+    linha = leia()
+}
+escreva("soma: ${soma}")

@@ -1,0 +1,45 @@
+classe Nó {
+    valor: inteiro
+    próximo: Nó? = nulo
+
+    construtor(valor: inteiro) {
+        isto.valor = valor
+    }
+}
+
+função daLinha(v: inteiro[]): Nó? {
+    var cabeça: Nó? = nulo
+    var i = tamanho(v) - 1
+    enquanto i >= 0 {
+        var n = novo Nó(v[i])
+        n.próximo = cabeça
+        cabeça = n
+        i -= 1
+    }
+    retorna cabeça
+}
+
+função mostrar(cabeça: Nó?) {
+    var partes: texto[] = []
+    var atual = cabeça
+    enquanto var nó = atual {
+        partes.adicionar(texto(nó.valor))
+        atual = nó.próximo
+    }
+    partes.adicionar("nulo")
+    escreva(partes.juntar(" -> "))
+}
+
+função inverterLista(cabeça: Nó?): Nó? {
+    var anterior: Nó? = nulo
+    var atual = cabeça
+    enquanto var nó = atual {
+        atual = nó.próximo
+        nó.próximo = anterior
+        anterior = nó
+    }
+    retorna anterior
+}
+
+var v = leia().dividir(" ").mapear(x => inteiro(x))
+mostrar(inverterLista(daLinha(v)))

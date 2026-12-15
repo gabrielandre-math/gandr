@@ -1,0 +1,52 @@
+titulo = "Iniciais do nome"
+nivel = "algoritmos2"
+
+enunciado = '''
+# Iniciais do nome
+
+Leia um nome completo e escreva as iniciais em maiúsculas, seguidas de ponto, sem espaços (`maria da silva` vira `M.D.S.`). Pode haver mais de um espaço entre as palavras.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+maria da silva
+```
+
+Saída:
+
+```
+M.D.S.
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "maria da silva\n"
+saida = "M.D.S.\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "Ana\n"
+saida = "A.\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "joão  pedro\n"
+saida = "J.P.\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 2"
+entrada = "Carlos Eduardo Nunes\n"
+saida = "C.E.N.\n"
+oculto = true

@@ -1,0 +1,55 @@
+// espera: saída diferente da esperada, na linha 1: esperava "3", veio "4"
+classe Nó {
+    valor: inteiro
+    esquerda: Nó? = nulo
+    direita: Nó? = nulo
+
+    construtor(valor: inteiro) {
+        isto.valor = valor
+    }
+}
+
+função inserir(n: Nó?, x: inteiro): Nó {
+    se var nó = n {
+        se x < nó.valor {
+            nó.esquerda = inserir(nó.esquerda, x)
+        } senão se x > nó.valor {
+            nó.direita = inserir(nó.direita, x)
+        }
+        retorna nó
+    }
+    retorna novo Nó(x)
+}
+
+função altura(n: Nó?): inteiro {
+    se var nó = n {
+        retorna 1 + máximo(altura(nó.esquerda), altura(nó.direita))
+    }
+    retorna 0
+}
+
+função folhas(n: Nó?): inteiro {
+    se var nó = n {
+        se nó.esquerda == nulo e nó.direita == nulo {
+            retorna 1
+        }
+        retorna folhas(nó.esquerda) + folhas(nó.direita)
+    }
+    retorna 0
+}
+
+função umFilho(n: Nó?): inteiro {
+    se var nó = n {
+        var aqui = se (nó.esquerda == nulo) != (nó.direita == nulo) { 1 } senão { 0 }
+        retorna aqui + umFilho(nó.esquerda) + umFilho(nó.direita)
+    }
+    retorna 0
+}
+
+var árvore: Nó? = nulo
+para cada x em leia().dividir(" ").mapear(s => inteiro(s)) {
+    árvore = inserir(árvore, x)
+}
+escreva(altura(árvore))
+escreva(folhas(árvore))
+escreva(umFilho(árvore))

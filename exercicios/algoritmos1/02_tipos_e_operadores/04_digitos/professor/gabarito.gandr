@@ -1,0 +1,5 @@
+var n = leia.inteiro()
+var centena = n \ 100
+var dezena = n \ 10 % 10
+var unidade = n % 10
+escreva(centena + dezena + unidade)

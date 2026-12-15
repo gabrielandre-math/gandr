@@ -1,0 +1,56 @@
+titulo = "Formas de pagamento"
+nivel = "poo"
+
+enunciado = '''
+# Formas de pagamento
+
+Escreva a classe abstrata `Pagamento` com o valor e o método abstrato `total(): real`, e as filhas `Pix` (5% de desconto), `Cartão` (parcelado: até 3 parcelas sem juros, acima disso 2% de juros por parcela sobre o valor) e `Boleto` (taxa fixa de R$ 3,00). O programa lê `n` linhas (`pix valor`, `cartão valor parcelas`, `boleto valor`) e escreve o total de cada uma com duas casas.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+3
+pix 100
+cartão 100 3
+boleto 100
+```
+
+Saída:
+
+```
+95,00
+100,00
+103,00
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "3\npix 100\ncartão 100 3\nboleto 100\n"
+saida = "95,00\n100,00\n103,00\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "1\ncartão 200 10\n"
+saida = "240,00\n"
+
+[[teste]]
+nome = "exemplo 3"
+entrada = "2\ncartão 50 4\npix 0\n"
+saida = "54,00\n0,00\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "3\nboleto 0\ncartão 99.9 1\npix 20\n"
+saida = "3,00\n99,90\n19,00\n"
+oculto = true

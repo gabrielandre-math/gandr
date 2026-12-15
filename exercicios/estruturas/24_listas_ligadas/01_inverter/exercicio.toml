@@ -1,0 +1,91 @@
+titulo = "Inverter uma lista ligada"
+nivel = "estruturas"
+
+enunciado = '''
+# Inverter uma lista ligada
+
+Leia uma linha de inteiros, monte uma lista ligada com eles (na mesma ordem) e inverta a lista **mudando os ponteiros** `próximo`, sem criar nós novos nem usar vetores na inversão. Escreva a lista invertida no formato `3 -> 2 -> 1 -> nulo`. Escreva a estrutura à mão: o exercício não deixa importar módulos.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+1 2 3
+```
+
+Saída:
+
+```
+3 -> 2 -> 1 -> nulo
+```
+'''
+
+arquivo_inicial = '''
+classe Nó {
+    valor: inteiro
+    próximo: Nó? = nulo
+
+    construtor(valor: inteiro) {
+        isto.valor = valor
+    }
+}
+
+função daLinha(v: inteiro[]): Nó? {
+    var cabeça: Nó? = nulo
+    var i = tamanho(v) - 1
+    enquanto i >= 0 {
+        var n = novo Nó(v[i])
+        n.próximo = cabeça
+        cabeça = n
+        i -= 1
+    }
+    retorna cabeça
+}
+
+função mostrar(cabeça: Nó?) {
+    var partes: texto[] = []
+    var atual = cabeça
+    enquanto var nó = atual {
+        partes.adicionar(texto(nó.valor))
+        atual = nó.próximo
+    }
+    partes.adicionar("nulo")
+    escreva(partes.juntar(" -> "))
+}
+
+função inverterLista(cabeça: Nó?): Nó? {
+    // mude os ponteiros próximo e devolva a nova cabeça
+    retorna cabeça
+}
+
+var v = leia().dividir(" ").mapear(x => inteiro(x))
+mostrar(inverterLista(daLinha(v)))
+'''
+
+limite_passos = 1000000
+modulos_permitidos = []
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "1 2 3\n"
+saida = "3 -> 2 -> 1 -> nulo\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "7\n"
+saida = "7 -> nulo\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "5 4 3 2 1 0\n"
+saida = "0 -> 1 -> 2 -> 3 -> 4 -> 5 -> nulo\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 2"
+entrada = "10 -1 10\n"
+saida = "10 -> -1 -> 10 -> nulo\n"
+oculto = true

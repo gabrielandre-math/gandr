@@ -1,0 +1,9 @@
+var n = leia.inteiro()
+var contador = 0
+para i de 1 até n {
+    para j de i até n {
+        contador += 1
+    }
+}
+escreva(contador)
+escreva("O(n²)")

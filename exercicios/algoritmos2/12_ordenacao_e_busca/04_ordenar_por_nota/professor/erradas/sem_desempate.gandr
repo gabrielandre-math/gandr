@@ -1,0 +1,11 @@
+// espera: saída diferente da esperada em 1 teste
+var alunos: (texto, inteiro)[] = []
+var n = leia.inteiro()
+para i de 1 até n {
+    var p = leia().dividir(" ")
+    alunos.adicionar((p[0], inteiro(p[1])))
+}
+alunos.ordenar((a, b) => b.1 - a.1)
+para cada a em alunos {
+    escreva(a.0, a.1)
+}

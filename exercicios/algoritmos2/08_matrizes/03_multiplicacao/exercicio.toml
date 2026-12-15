@@ -1,0 +1,53 @@
+titulo = "Produto de matrizes"
+nivel = "algoritmos2"
+
+enunciado = '''
+# Produto de matrizes
+
+Leia duas matrizes `A` e `B` (cada uma no formato: número de linhas e depois as linhas) e escreva o produto `A × B`, uma linha por linha. O número de colunas de `A` é igual ao de linhas de `B`.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+2
+1 2
+3 4
+2
+5 6
+7 8
+```
+
+Saída:
+
+```
+19 22
+43 50
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+funcoes_proibidas = ["multiplicarMatrizes"]
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "2\n1 2\n3 4\n2\n5 6\n7 8\n"
+saida = "19 22\n43 50\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "1\n2\n1\n3\n"
+saida = "6\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "2\n1 0 2\n0 1 0\n3\n1 1\n2 2\n3 3\n"
+saida = "7 7\n2 2\n"
+oculto = true
