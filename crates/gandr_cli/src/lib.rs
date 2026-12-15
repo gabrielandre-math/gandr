@@ -186,8 +186,11 @@ fn caminho_do_import(modulo: &str, dir: &Path) -> PathBuf {
     if !nome.ends_with(".gandr") {
         nome.push_str(".gandr");
     }
-    let p = dir.join(nome);
-    // normaliza `a/./b` e `a/x/../b` sem tocar no disco
+    normalizar(&dir.join(nome))
+}
+
+/// Normaliza `a/./b` e `a/x/../b` sem tocar no disco.
+fn normalizar(p: &Path) -> PathBuf {
     let mut r = PathBuf::new();
     for c in p.components() {
         match c {
@@ -309,6 +312,7 @@ pub fn compilar_projeto(
     texto: &str,
     ler: &dyn Fn(&Path) -> Option<String>,
 ) -> Result<Projeto, (Vec<Modulo>, Vec<Diagnostico>)> {
+    let caminho = &normalizar(caminho);
     let raiz = caminho.parent().map(Path::to_path_buf).unwrap_or_default();
     let mut c = Carregador {
         ler,
