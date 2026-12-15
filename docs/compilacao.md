@@ -23,7 +23,7 @@ O executável é uma cópia do próprio `gandr` com o programa anexado no fim do
 
 Ao iniciar, o runtime procura o trailer no fim do próprio arquivo. Se achar, confere a soma, a versão do formato e a impressão digital da biblioteca padrão (a ordem das funções nativas que o bytecode usa) e executa a carga direto. Um arquivo alterado ou cortado, ou uma carga de outra versão do Gandr, dá o erro E4110 em vez de executar algo errado. Sem trailer, o binário é o `gandr` normal.
 
-O formato do bytecode é versionado (`gandr_bytecode::serial`, constante `VERSAO_FORMATO`) e o teste `ida_e_volta_em_toda_a_conformidade` grava e lê de volta todos os programas da conformidade, executando o que foi lido.
+O formato do bytecode é versionado (`gandr_bytecode::serial`, constante `VERSAO_FORMATO`) e o teste `ida_e_volta_em_toda_a_conformidade` grava e lê de volta todos os programas da conformidade, executando o que foi lido. O código rápido da máquina (superinstruções e caches inline) não vai no arquivo: ele é derivado do bytecode na primeira execução de cada função, então o executável roda tão rápido quanto `gandr programa.gandr` (o laço de `benchmarks/laco_enquanto.gandr` leva cerca de 0,4 s nos dois).
 
 ### Outros sistemas
 

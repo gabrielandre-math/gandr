@@ -98,6 +98,9 @@ rodam no nível do grupo), a aba Testes, o terminal, a árvore de chamadas, o
 `leia` interativo nos dois modos (o de espera roda num `worker_threads` de
 verdade, com `Atomics`) e os campos das preferências.
 
+Hoje são 453 verificações no `testar.mjs`, com 609 programas de conformidade
+iguais pelo `.wasm` (30 pulados pelos motivos acima), e 26 no `script.mjs`.
+
 O CI monta o site e guarda `web/dist` como o artefato `editor-web` de cada
 execução. Nada é publicado automaticamente.
 
@@ -209,7 +212,8 @@ O menu **Exemplos** mostra os programas da pasta `exemplos/` do repositório
 agrupados por nível. O catálogo, com títulos, entrada pronta e exemplos de
 vários arquivos (que abrem como projeto), fica em `web/exemplos.js`. O
 `montar.sh` copia todos os `.gandr` de `exemplos/` (menos os exercícios e os
-pacotes, que o editor ainda não resolve) com as subpastas e gera `dist/exemplos/indice.txt`, uma linha `caminho<TAB>nível` por
+que usam pacotes, em `exemplos/pacotes` e `exemplos/web`, que o editor ainda
+não resolve) com as subpastas e gera `dist/exemplos/indice.txt`, uma linha `caminho<TAB>nível` por
 programa, lida da diretiva `#nível`. Um programa novo que o catálogo não cita
 entra no grupo do seu nível com o nome do arquivo como título (é assim que
 as doze aulas de `exemplos/estruturas` formam o grupo Estruturas de dados);
@@ -460,7 +464,10 @@ de graça: autocompletar, várias seleções, minimapa e busca com substituiçã
   `paraSvg()` para ver os desenhos.
 - O módulo `rede` é recusado com E3064, como no ambiente isolado do corretor, e
   `importar` de um pacote (`importar { x } de "pacote"`) ainda não funciona no
-  navegador.
+  navegador; por isso o framework `web` e o exemplo `exemplos/web` não rodam
+  no editor.
+- Blocos `externo` (bibliotecas nativas) são recusados com E3120, como no
+  corretor: o navegador não carrega bibliotecas em C.
 - O relógio vem do navegador no momento em que o programa começa e `tempo.dormir`
   não espera de verdade: só avança o relógio do programa.
 - O passo a passo guarda até 5.000 passos; programas mais longos mostram um aviso

@@ -22,7 +22,10 @@ Todos precisam do executável `gandr` no `PATH` (ou do caminho nas opções de
 cada pacote) para o servidor de linguagem, o depurador e os comandos. Os
 arquivos de dialetos (`.alg`, `.por`, `.delegua`) também vão para o servidor de
 linguagem no VS Code, Neovim, Helix, JetBrains e Emacs (com realce no VS Code,
-JetBrains e Sublime Text).
+JetBrains e Sublime Text). Os dialetos novos (`.pitu`, `.poti`, `.calango`,
+`.mapler`, `.ipt`, `.birl`, `.prisma`, `.tenda`, `.guarani`) rodam e se
+traduzem pelo `gandr`, mas nenhum pacote os associa ao Gandr: o editor os trata
+como texto.
 
 ### Fontes únicas
 
@@ -100,8 +103,9 @@ node test/conformidade.js --gramatica # sem o tree-sitter-cli: só confere o gra
 
 Situação atual:
 
-- `tree-sitter test`: 61 de 61 casos passam.
-- `test/conformidade.js`: 727 de 737 programas de `conformidade/` e `exemplos/` sem erro. Os 10 restantes são programas com erro de sintaxe proposital, que o próprio compilador também rejeita (`078_atribuicao_em_condicao`, `079_bloco_nao_fechado`, `080_texto_nao_fechado`, `operador_invalido`, `palavras_estrangeiras_sintaxe`, `tendo_sem_como`, `acento_solto`, `desestruturacao_resto`, `inteiro_grande_fracao` e `regex_mal_escrito`); o script falha se um deles passar a ser aceito ou se outro programa ganhar erro.
+- `tree-sitter test`: 62 de 62 casos passam (o 62º é o bloco `externo`).
+- `test/conformidade.js`: 749 de 760 programas de `conformidade/` e `exemplos/` sem erro. Os 11 restantes são programas com erro de sintaxe proposital, que o próprio compilador também rejeita (`078_atribuicao_em_condicao`, `079_bloco_nao_fechado`, `080_texto_nao_fechado`, `operador_invalido`, `palavras_estrangeiras_sintaxe`, `tendo_sem_como`, `acento_solto`, `desestruturacao_resto`, `inteiro_grande_fracao`, `regex_mal_escrito` e `externo_sintaxe`); os programas dos dialetos não são `.gandr` e ficam de fora; o script falha se um deles passar a ser aceito ou se outro programa ganhar erro.
+- `externo` é palavra reservada só antes de um texto (`externo "m" { ... }`); como nome de variável ou rótulo continua valendo, igual no compilador.
 - Limitação conhecida: depois de `sustar`, um nome sozinho é lido como o valor do laço (`sustar total`), não como rótulo; `sustar externo (a, b)` vira chamada. O compilador decide pelo contexto, a gramática não tem como.
 
 Ao mudar a gramática, rode as verificações. Para atualizar as árvores esperadas do corpus depois de conferir que estão certas, use `npx tree-sitter test --update`.
@@ -250,7 +254,7 @@ Os testes automáticos estão em `crates/gandr_cli/tests/lsp.rs` (o servidor no 
 
 ## Publicação
 
-Nada destes pacotes foi publicado. A licença do Gandr ainda não foi escolhida, e todos os registros abaixo exigem uma; cada pacote também está marcado para não ser publicado por engano (`"private": true` no VS Code e no tree-sitter-gandr, `publish = false` na extensão do Zed). Quando o dono do projeto decidir publicar, os comandos são:
+Nada destes pacotes foi publicado. A extensão do Zed (`zed/extension.toml`) e o `helix/languages.toml` apontam a gramática por um commit (`rev`): antes de instalar ou publicar, troque pelo commit do ramo principal que tem a gramática atual (com o bloco `externo`). A licença do Gandr ainda não foi escolhida, e todos os registros abaixo exigem uma; cada pacote também está marcado para não ser publicado por engano (`"private": true` no VS Code e no tree-sitter-gandr, `publish = false` na extensão do Zed). Quando o dono do projeto decidir publicar, os comandos são:
 
 | Pacote | Onde | Comando (não rodado) |
 |---|---|---|
