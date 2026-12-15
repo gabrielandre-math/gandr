@@ -5,7 +5,7 @@
 // linha, recuo automático), verificação enquanto digita, execução e passo a
 // passo, painel de memória, diagramas, exemplos, arquivos e exercícios.
 
-/* global GandrRealce, GandrMarkdown, GandrMemoria, GandrProjeto, GandrCompartilhar */
+/* global GandrRealce, GandrMarkdown, GandrMemoria, GandrProjeto, GandrCompartilhar, GandrExemplos */
 (function () {
   'use strict';
 
@@ -1345,38 +1345,54 @@
 
   // ===== exemplos ======================================================================
 
-  const EXEMPLOS = [
-    { arquivo: 'ola.gandr', titulo: 'Olá, mundo' },
-    { arquivo: 'media.gandr', titulo: 'Média de números lidos', entrada: '3\n7\n8\n10\n' },
-    { arquivo: 'tabuada.gandr', titulo: 'Tabuada', entrada: '7\n' },
-    { arquivo: 'notas.gandr', titulo: 'Notas e situação dos alunos' },
-    { arquivo: 'frequencia.gandr', titulo: 'Frequência de palavras' },
-    { arquivo: 'algoritmos.gandr', titulo: 'Ordenação, busca binária e mdc' },
-    { arquivo: 'erro_didatico.gandr', titulo: 'Um erro de propósito' },
-    { arquivo: 'banco.gandr', titulo: 'POO: banco' },
-    { arquivo: 'zoologico.gandr', titulo: 'POO: zoológico' },
-  ];
+  let gruposDeExemplos = GandrExemplos.grupos(null);
+
+  function desenharExemplos() {
+    const sel = $('selExemplos');
+    while (sel.options.length > 1) sel.remove(1);
+    for (const g of sel.querySelectorAll('optgroup')) g.remove();
+    for (const g of gruposDeExemplos) {
+      const grupo = document.createElement('optgroup');
+      grupo.label = g.titulo;
+      for (const ex of g.exemplos) grupo.appendChild(new Option(ex.titulo, ex.id));
+      sel.appendChild(grupo);
+    }
+  }
+
+  async function abrirExemplo(ex) {
+    if (exercicio && !confirm('Abrir um exemplo fecha o exercício (sua resposta fica guardada neste navegador). Continuar?')) return;
+    try {
+      const arquivos = [];
+      for (const { caminho, nome } of GandrExemplos.nomesNoProjeto(ex)) {
+        const r = await fetch(`exemplos/${caminho}`);
+        if (!r.ok) throw new Error(`${caminho}: HTTP ${r.status}`);
+        arquivos.push({ nome, texto: (await r.text()).replace(/\r\n?/g, '\n') });
+      }
+      const p = GandrProjeto.novoProjeto(`Exemplo: ${ex.titulo}`, arquivos);
+      p.temporario = true;
+      p.entrada = ex.entrada || '';
+      trocarProjeto(p);
+      aviso(`Exemplo aberto: ${ex.titulo}. Ele vira um projeto guardado quando você mudar algo.`);
+    } catch (e) {
+      aviso(`não consegui abrir o exemplo: ${e.message}`);
+    }
+  }
 
   function prepararExemplos() {
     const sel = $('selExemplos');
-    for (const ex of EXEMPLOS) sel.appendChild(new Option(ex.titulo, ex.arquivo));
-    sel.addEventListener('change', async () => {
-      const ex = EXEMPLOS.find((x) => x.arquivo === sel.value);
+    desenharExemplos();
+    // O índice gerado pelo montar.sh traz exemplos novos que o catálogo não cita.
+    fetch('exemplos/indice.txt')
+      .then((r) => (r.ok ? r.text() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then((texto) => {
+        gruposDeExemplos = GandrExemplos.grupos(GandrExemplos.lerIndice(texto));
+        desenharExemplos();
+      })
+      .catch(() => {});
+    sel.addEventListener('change', () => {
+      const ex = GandrExemplos.acharExemplo(gruposDeExemplos, sel.value);
       sel.value = '';
-      if (!ex) return;
-      if (exercicio && !confirm('Abrir um exemplo fecha o exercício (sua resposta fica guardada neste navegador). Continuar?')) return;
-      try {
-        const r = await fetch(`exemplos/${ex.arquivo}`);
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        const texto = (await r.text()).replace(/\r\n?/g, '\n');
-        const p = GandrProjeto.novoProjeto(`Exemplo: ${ex.titulo}`, [{ nome: ex.arquivo, texto }]);
-        p.temporario = true;
-        p.entrada = ex.entrada || '';
-        trocarProjeto(p);
-        aviso(`Exemplo aberto: ${ex.titulo}. Ele vira um projeto guardado quando você mudar algo.`);
-      } catch (e) {
-        aviso(`não consegui abrir o exemplo: ${e.message}`);
-      }
+      if (ex) abrirExemplo(ex);
     });
   }
 

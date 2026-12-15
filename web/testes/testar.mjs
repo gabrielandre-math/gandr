@@ -11,7 +11,7 @@
 // conformidade inteira pelo .wasm, comparando com as saídas esperadas (os
 // programas com módulos rodam como projetos de vários arquivos). Também
 // testa os projetos (projeto.js): nomes, exportar e importar em .json e .zip,
-// e a guarda no navegador.
+// e a guarda no navegador, o link compartilhado e os exemplos por nível.
 
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { deflateRawSync } from 'node:zlib';
@@ -53,7 +53,8 @@ const igual = (a, b, mensagem) => confere(a === b, `${mensagem}\n  esperado: ${J
 
 const wasm = await arquivoDoSite('gandr.wasm');
 if (base) confere(/application\/wasm/.test(wasm.tipo), `o servidor manda gandr.wasm como application/wasm (veio ${wasm.tipo})`);
-for (const f of ['index.html', 'estilo.css', 'app.js', 'memoria.js', 'markdown.js', 'realce.js', 'nucleo.js', 'trabalhador.js', 'projeto.js', 'compartilhar.js',
+for (const f of ['index.html', 'estilo.css', 'app.js', 'memoria.js', 'markdown.js', 'realce.js', 'nucleo.js', 'trabalhador.js', 'projeto.js', 'compartilhar.js', 'exemplos.js',
+  'exemplos/indice.txt', 'exemplos/poo/escola/modelos/pessoa.gandr',
   'fontes/Onest-wght.ttf', 'fontes/OFL.txt', 'imagens/marca.png', 'exemplos/soma.json', 'exemplos/ola.gandr']) {
   try {
     const a = await arquivoDoSite(f);
@@ -436,6 +437,53 @@ confere(/^\d+\.\d+\.\d+/.test(g.versao()), `versão: ${g.versao()}`);
   const grande = 'var x = 1\n'.repeat(5000);
   const fg = await C.fragmentoDoProjeto(P.novoProjeto('g', [{ nome: 'a.gandr', texto: grande }]));
   confere(fg.length < grande.length / 20, `link de código repetitivo fica curto (${grande.length} -> ${fg.length})`);
+}
+
+// ----- exemplos por nível ------------------------------------------------------------------
+
+{
+  const X = require(join(web, 'exemplos.js'));
+  const P = require(join(web, 'projeto.js'));
+  const indice = X.lerIndice(new TextDecoder().decode((await arquivoDoSite('exemplos/indice.txt')).bytes));
+  confere(indice.some((i) => i.caminho === 'media.gandr' && i.nivel === 'algoritmos1'), 'o índice dos exemplos traz o nível', indice.slice(0, 3));
+  const grupos = X.grupos(indice);
+  const titulos = grupos.map((gr) => gr.titulo);
+  confere(['Algoritmos 1', 'Algoritmos 2', 'POO', 'Testes'].every((t) => titulos.includes(t)), 'menu de exemplos agrupado por nível', titulos);
+  confere(!titulos.includes('Estruturas de dados') && !titulos.includes('Outros'), 'grupos vazios não aparecem', titulos);
+  const citados = new Set(grupos.flatMap((gr) => gr.exemplos.flatMap((ex) => ex.arquivos)));
+  const soltos = indice.filter((i) => !citados.has(i.caminho) && !/\.teste\.gandr$/.test(i.caminho));
+  igual(soltos.length, 0, 'todo programa de exemplos/ aparece no menu');
+  // um exemplo novo de estruturas aparece sem mexer no catálogo
+  const comNovo = X.grupos([...indice, { caminho: 'estruturas/pilha_de_pratos.gandr', nivel: 'estruturas' }]);
+  const est = comNovo.find((gr) => gr.id === 'estruturas');
+  confere(est && est.exemplos[0].titulo === 'Pilha de pratos', 'exemplo novo entra no grupo do seu nível', est);
+  confere(X.grupos(indice.filter((i) => i.caminho !== 'poo/escola/turma.gandr')).every((gr) => gr.exemplos.every((ex) => !/Escola/.test(ex.titulo))),
+    'exemplo com arquivo faltando sai do menu');
+  const ids = new Set();
+  for (const gr of grupos) {
+    for (const ex of gr.exemplos) {
+      confere(!ids.has(ex.id), `id único: ${ex.id}`);
+      ids.add(ex.id);
+      const arquivos = X.nomesNoProjeto(ex).map(({ caminho, nome }) => ({ nome, texto: readFileSync(join(raiz, 'exemplos', caminho), 'utf8') }));
+      const p = P.novoProjeto(ex.titulo, arquivos);
+      const ds = g.verificarProjeto(P.paraVm(p));
+      const erros = ds.filter((d) => d.severidade === 'erro');
+      if (ex.comErro) confere(erros.length > 0, `o exemplo "${ex.titulo}" tem o erro de propósito`);
+      else igual(erros.length, 0, `o exemplo "${ex.titulo}" compila sem erros (${erros.map((d) => d.codigo).join(', ')})`);
+      // a diretiva do arquivo (ou a falta dela) cabe no nível do grupo
+      if (!ex.comErro && gr.nivel !== 'completo') {
+        const comNivel = P.novoProjeto(ex.titulo, arquivos.map((a) => ({ nome: a.nome, texto: /^#n[ií]vel/m.test(a.texto) ? a.texto : `#nível ${gr.nivel}\n${a.texto}` })));
+        const dsNivel = g.verificarProjeto(P.paraVm(comNivel)).filter((d) => d.severidade === 'erro');
+        igual(dsNivel.length, 0, `o exemplo "${ex.titulo}" cabe no nível ${gr.nivel} (${dsNivel.map((d) => d.codigo).join(', ')})`);
+      }
+      if (!ex.comErro) {
+        const r = g.executarProjeto(P.paraVm(p), ex.entrada || '');
+        confere(!r.erro, `o exemplo "${ex.titulo}" roda sem erro`, r.erro);
+      }
+    }
+  }
+  const escola = X.nomesNoProjeto(grupos.flatMap((gr) => gr.exemplos).find((ex) => /Escola/.test(ex.titulo))).map((a) => a.nome);
+  igual(escola.join(), 'principal.gandr,turma.gandr,modelos/pessoa.gandr', 'o exemplo de vários arquivos tira a pasta do começo dos nomes');
 }
 
 // ----- trabalhador.js num contexto simulado -----------------------------------------------

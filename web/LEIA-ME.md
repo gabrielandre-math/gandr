@@ -10,6 +10,10 @@ O que o editor faz:
 - projetos com vários arquivos em abas: criar, renomear e apagar arquivos,
   `importar { x } de "outro"` entre eles, vários projetos guardados no
   navegador, exportar e importar o projeto como `.zip` ou `.json`;
+- compartilha o arquivo aberto ou o projeto inteiro por um link com o código
+  comprimido dentro da URL;
+- exemplos separados por nível (Algoritmos 1, Algoritmos 2, POO, padrões de
+  projeto, SOLID, testes), alguns com vários arquivos;
 - verifica o código enquanto você digita, sublinha os erros e lista os problemas
   (clique para ir à linha, "Explicar" mostra a explicação do código do erro);
 - executa o programa, com um campo de entrada (cada linha é lida por um `leia()`);
@@ -113,6 +117,23 @@ O formato `.json` de um projeto:
   }
 }
 ```
+
+## Exemplos
+
+O menu **Exemplos** mostra os programas da pasta `exemplos/` do repositório
+agrupados por nível. O catálogo, com títulos, entrada pronta e exemplos de
+vários arquivos (que abrem como projeto), fica em `web/exemplos.js`. O
+`montar.sh` copia todos os `.gandr` de `exemplos/` (menos os exercícios) com as
+subpastas e gera `dist/exemplos/indice.txt`, uma linha `caminho<TAB>nível` por
+programa, lida da diretiva `#nível`. Um programa novo que o catálogo não cita
+entra no grupo do seu nível com o nome do arquivo como título (o grupo
+Estruturas de dados aparece assim que houver exemplos com `#nível
+estruturas`); sem diretiva, vai para Outros. Os testes em `web/testes`
+conferem que cada exemplo do catálogo compila, cabe no nível do grupo e roda
+sem erro com a sua entrada.
+
+Um exemplo aberto é um projeto temporário: só é guardado no navegador quando
+você muda alguma coisa nele.
 
 ## Compartilhar por link
 
