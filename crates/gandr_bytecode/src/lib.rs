@@ -11,6 +11,8 @@ use gandr_diagnosticos::Span;
 use std::fmt::Write as _;
 use std::rc::Rc;
 
+pub mod rapido;
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Constante {
     Inteiro(i64),
@@ -245,6 +247,9 @@ pub struct Proto {
     /// Instruções de acesso a membro (em ordem) cujo objeto tem tipo
     /// `qualquer`: só nelas a máquina confere a visibilidade.
     pub dinamicos: Vec<u32>,
+    /// Código rápido derivado de `codigo` na primeira execução (veja
+    /// [`rapido`]); não faz parte do bytecode serializado.
+    pub rapido: std::cell::OnceCell<rapido::Rapido>,
 }
 
 impl Proto {
@@ -287,6 +292,12 @@ impl Proto {
 
     pub fn aqui(&self) -> usize {
         self.codigo.len()
+    }
+
+    /// O código rápido da função (derivado na primeira chamada).
+    #[inline]
+    pub fn rapido(&self) -> &rapido::Rapido {
+        self.rapido.get_or_init(|| rapido::traduzir(self))
     }
 }
 

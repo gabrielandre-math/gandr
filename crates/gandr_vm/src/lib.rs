@@ -19,12 +19,14 @@ pub mod grande;
 pub mod modulos;
 pub mod observar;
 pub mod poo;
+mod rapido;
 pub mod rede;
 pub mod relogio;
 pub mod valor;
 
 pub use ambiente::{Arquivos, Isolado};
 pub use coletor::Coleta;
+use gandr_bytecode::rapido::{Ins, Rapido};
 use gandr_bytecode::{Constante, Op, Proto};
 use gandr_diagnosticos::{sem_acentos, Diagnostico, Quadro as QuadroDiag, Span};
 pub use observar::{
@@ -464,6 +466,17 @@ pub struct Vm {
     /// Destaques guardados por `destacar(estrutura, rótulo, valor)` para o
     /// próximo desenho da estrutura.
     pub destaques: Vec<(Valor, Rc<str>, Valor)>,
+    /// Valor de `contadores.passos` em que a próxima instrução precisa do
+    /// caminho lento (coletor, limites, observador, limite de passos). Zero
+    /// obriga a próxima instrução a passar por ele e a recalcular.
+    proximo_evento: u64,
+    /// Executa só o bytecode original, instrução por instrução, sem
+    /// superinstruções nem caches inline: os testes comparam as duas formas
+    /// para conferir que o código rápido dá exatamente o mesmo resultado.
+    pub modo_referencia: bool,
+    /// Quanto `passos` (o contador do limite) anda por instrução no caminho
+    /// rápido: 1 com limite de passos, 0 sem.
+    incremento_passos: u64,
 }
 
 impl Vm {
@@ -513,7 +526,44 @@ impl Vm {
             memoria_base: memoria::bytes_em_uso(),
             inicio_limites: relogio::Instante::now(),
             dormido: std::time::Duration::ZERO,
+            proximo_evento: 0,
+            modo_referencia: false,
+            incremento_passos: 0,
         }
+    }
+
+    /// Depois do caminho lento de uma instrução: até que valor de
+    /// `contadores.passos` as instruções podem pular as conferências (o
+    /// próximo múltiplo de 1024, quando o coletor e os limites de memória e
+    /// tempo são conferidos, ou a instrução que passaria do limite de passos).
+    /// Com observador, toda instrução passa pelo caminho lento.
+    #[inline]
+    fn recalcular_eventos(&mut self) {
+        let n = self.contadores.passos;
+        if self.observador.is_some() || self.modo_referencia {
+            self.proximo_evento = 0;
+            return;
+        }
+        let coletor = (n | 0x3FF) + 1;
+        match self.limite_passos {
+            Some(limite) => {
+                self.incremento_passos = 1;
+                let resta = limite.saturating_sub(self.passos);
+                self.proximo_evento = coletor.min(n.saturating_add(resta).saturating_add(1));
+            }
+            None => {
+                self.incremento_passos = 0;
+                self.proximo_evento = coletor;
+            }
+        }
+    }
+
+    /// Uma função da biblioteca acabou de rodar: ela pode ter mudado o
+    /// limite de passos, o contador dele ou o observador (o testador muda o
+    /// limite a cada teste), então a próxima instrução recalcula.
+    #[inline]
+    fn invalidar_eventos(&mut self) {
+        self.proximo_evento = 0;
     }
 
     /// Roda o coletor de ciclos agora (também roda sozinho quando a lista de
@@ -667,7 +717,9 @@ impl Vm {
         match f {
             Valor::Nativa(i) => {
                 let g = self.nativas[*i as usize];
-                g(self, args)
+                let r = g(self, args);
+                self.invalidar_eventos();
+                r
             }
             Valor::Funcao(c) => {
                 let c = c.clone();
@@ -740,12 +792,16 @@ impl Vm {
                 .sugerindo("confira se a função recursiva sempre se aproxima do caso base"));
         }
         let base = self.pilha.len() - nargs;
-        for _ in nargs..p.aridade as usize {
+        let aridade = p.aridade as usize;
+        let nlocais = (p.nlocais as usize).max(aridade);
+        self.pilha.reserve(nlocais - nargs);
+        for _ in nargs..aridade {
             self.pilha.push(Valor::Ausente);
         }
-        self.pilha.resize(base + p.nlocais as usize, Valor::Nulo);
+        for _ in aridade..nlocais {
+            self.pilha.push(Valor::Nulo);
+        }
         self.contadores.chamadas += 1;
-        let aridade = p.aridade as usize;
         self.quadros.push(Quadro {
             closure: c,
             ip: 0,
@@ -851,6 +907,363 @@ impl Vm {
         self.pilha.pop().unwrap_or(Valor::Nulo)
     }
 
+    /// Cabem mais `k` instruções no caminho rápido (nenhuma conferência
+    /// do caminho lento cairia nelas)?
+    #[inline(always)]
+    fn cabe(&self, k: u64) -> bool {
+        self.contadores.passos + k < self.proximo_evento
+    }
+
+    /// Conta `k` instruções a mais, como o caminho rápido do laço contaria.
+    #[inline(always)]
+    fn contar_passos(&mut self, k: u64) {
+        self.contadores.passos += k;
+        self.passos += k * self.incremento_passos;
+    }
+
+    /// Executa uma superinstrução do código rápido, se for o caso simples e
+    /// se todas as instruções do grupo cabem no caminho rápido. Devolve a
+    /// posição da próxima instrução; `None` quando a máquina deve executar só
+    /// a primeira instrução original do grupo. Nada muda antes de a decisão
+    /// estar tomada, então a volta para o caminho geral é exata.
+    #[inline(always)]
+    fn superinstrucao(&mut self, ins: Ins, proto: &Proto, base: usize, ip: usize) -> Option<usize> {
+        // `ip` já aponta para a instrução seguinte à primeira do grupo
+        match ins {
+            Ins::BinLL(o, a, b) => {
+                if !self.cabe(2) {
+                    return None;
+                }
+                let r = rapido::conta_bin(
+                    o,
+                    &self.pilha[base + a as usize],
+                    &self.pilha[base + b as usize],
+                )?;
+                self.contar_passos(2);
+                self.pilha.push(r);
+                Some(ip + 2)
+            }
+            Ins::BinLK(o, a, k) => {
+                if !self.cabe(2) {
+                    return None;
+                }
+                let r = rapido::conta_bin_k(
+                    o,
+                    &self.pilha[base + a as usize],
+                    Rapido::inteiro(proto, k),
+                )?;
+                self.contar_passos(2);
+                self.pilha.push(r);
+                Some(ip + 2)
+            }
+            Ins::BinLLG(o, a, b, d) => {
+                if !self.cabe(3) {
+                    return None;
+                }
+                let r = rapido::conta_bin(
+                    o,
+                    &self.pilha[base + a as usize],
+                    &self.pilha[base + b as usize],
+                )?;
+                self.contar_passos(3);
+                self.contadores.atribuicoes += 1;
+                let velho = std::mem::replace(&mut self.pilha[base + d as usize], r);
+                rapido::largar(velho);
+                Some(ip + 3)
+            }
+            Ins::BinLKG(o, a, k, d) => {
+                if !self.cabe(3) {
+                    return None;
+                }
+                let r = rapido::conta_bin_k(
+                    o,
+                    &self.pilha[base + a as usize],
+                    Rapido::inteiro(proto, k),
+                )?;
+                self.contar_passos(3);
+                self.contadores.atribuicoes += 1;
+                let velho = std::mem::replace(&mut self.pilha[base + d as usize], r);
+                rapido::largar(velho);
+                Some(ip + 3)
+            }
+            Ins::BinK(o, k) => {
+                if !self.cabe(1) {
+                    return None;
+                }
+                let topo = self.pilha.last_mut()?;
+                let r = rapido::conta_bin_k(o, topo, Rapido::inteiro(proto, k))?;
+                // o topo era um número: nada a liberar
+                std::mem::forget(std::mem::replace(topo, r));
+                self.contar_passos(1);
+                Some(ip + 1)
+            }
+            Ins::BinG(o, d) => {
+                if !self.cabe(1) {
+                    return None;
+                }
+                let n = self.pilha.len();
+                if n < 2 + base {
+                    return None;
+                }
+                let r = rapido::conta_bin(o, &self.pilha[n - 2], &self.pilha[n - 1])?;
+                // os dois operandos eram números: nada a liberar
+                std::mem::forget(self.pilha.pop());
+                std::mem::forget(self.pilha.pop());
+                self.contar_passos(1);
+                self.contadores.atribuicoes += 1;
+                let velho = std::mem::replace(&mut self.pilha[base + d as usize], r);
+                rapido::largar(velho);
+                Some(ip + 1)
+            }
+            Ins::BinGG(o, g) => {
+                if !self.cabe(1) {
+                    return None;
+                }
+                let n = self.pilha.len();
+                if n < 2 + base {
+                    return None;
+                }
+                let r = rapido::conta_bin(o, &self.pilha[n - 2], &self.pilha[n - 1])?;
+                std::mem::forget(self.pilha.pop());
+                std::mem::forget(self.pilha.pop());
+                self.contar_passos(1);
+                self.contadores.atribuicoes += 1;
+                let g = g as usize;
+                if g >= self.globais.len() {
+                    self.globais.resize(g + 1, Valor::Nulo);
+                }
+                let velho = std::mem::replace(&mut self.globais[g], r);
+                rapido::largar(velho);
+                Some(ip + 1)
+            }
+            Ins::CmpLLSalto(c, a, b, d) => {
+                if !self.cabe(3) {
+                    return None;
+                }
+                let (Valor::Inteiro(x), Valor::Inteiro(y)) = (
+                    &self.pilha[base + a as usize],
+                    &self.pilha[base + b as usize],
+                ) else {
+                    return None;
+                };
+                let r = c.inteiros(*x, *y);
+                self.contar_passos(3);
+                self.contadores.comparacoes += 1;
+                Some(if r { ip + 3 } else { d as usize })
+            }
+            Ins::CmpLKSalto(c, a, k, d) => {
+                if !self.cabe(3) {
+                    return None;
+                }
+                let Valor::Inteiro(x) = &self.pilha[base + a as usize] else {
+                    return None;
+                };
+                let r = c.inteiros(*x, Rapido::inteiro(proto, k));
+                self.contar_passos(3);
+                self.contadores.comparacoes += 1;
+                Some(if r { ip + 3 } else { d as usize })
+            }
+            Ins::CmpLSalto(c, b, d) => {
+                if !self.cabe(2) {
+                    return None;
+                }
+                let n = self.pilha.len();
+                if n < 1 + base {
+                    return None;
+                }
+                let (Valor::Inteiro(x), Valor::Inteiro(y)) =
+                    (&self.pilha[n - 1], &self.pilha[base + b as usize])
+                else {
+                    return None;
+                };
+                let r = c.inteiros(*x, *y);
+                std::mem::forget(self.pilha.pop());
+                self.contar_passos(2);
+                self.contadores.comparacoes += 1;
+                Some(if r { ip + 2 } else { d as usize })
+            }
+            Ins::CmpKSalto(c, k, d) => {
+                if !self.cabe(2) {
+                    return None;
+                }
+                let Some(Valor::Inteiro(x)) = self.pilha.last() else {
+                    return None;
+                };
+                if self.pilha.len() <= base {
+                    return None;
+                }
+                let r = c.inteiros(*x, Rapido::inteiro(proto, k));
+                std::mem::forget(self.pilha.pop());
+                self.contar_passos(2);
+                self.contadores.comparacoes += 1;
+                Some(if r { ip + 2 } else { d as usize })
+            }
+            Ins::CmpSalto(c, d) => {
+                if !self.cabe(1) {
+                    return None;
+                }
+                let n = self.pilha.len();
+                if n < 2 + base {
+                    return None;
+                }
+                let (Valor::Inteiro(x), Valor::Inteiro(y)) =
+                    (&self.pilha[n - 2], &self.pilha[n - 1])
+                else {
+                    return None;
+                };
+                let r = c.inteiros(*x, *y);
+                std::mem::forget(self.pilha.pop());
+                std::mem::forget(self.pilha.pop());
+                self.contar_passos(1);
+                self.contadores.comparacoes += 1;
+                Some(if r { ip + 1 } else { d as usize })
+            }
+            Ins::IndiceLL(v, x) => {
+                if !self.cabe(2) {
+                    return None;
+                }
+                let (Valor::Vetor(vet), Valor::Inteiro(i)) = (
+                    &self.pilha[base + v as usize],
+                    &self.pilha[base + x as usize],
+                ) else {
+                    return None;
+                };
+                let e = {
+                    let vet = vet.borrow();
+                    let i = usize::try_from(*i).ok()?;
+                    rapido::copia(vet.get(i)?)
+                };
+                self.contar_passos(2);
+                self.contadores.acessos += 1;
+                self.pilha.push(e);
+                Some(ip + 2)
+            }
+            Ins::ParaTestaCopia(s, d, v) => {
+                if !self.cabe(2) {
+                    return None;
+                }
+                let p = base + s as usize;
+                let (Valor::Inteiro(c), Valor::Inteiro(f), Valor::Inteiro(passo)) =
+                    (&self.pilha[p], &self.pilha[p + 1], &self.pilha[p + 2])
+                else {
+                    return None;
+                };
+                let acabou = if *passo > 0 { c > f } else { c < f };
+                if acabou {
+                    // só o teste do laço roda, como no código original
+                    return Some(d as usize);
+                }
+                let c = *c;
+                self.contar_passos(2);
+                self.contadores.atribuicoes += 1;
+                let velho =
+                    std::mem::replace(&mut self.pilha[base + v as usize], Valor::Inteiro(c));
+                rapido::largar(velho);
+                Some(ip + 2)
+            }
+            Ins::ParaIncrPula(s, d) => {
+                if !self.cabe(1) {
+                    return None;
+                }
+                let p = base + s as usize;
+                let (Valor::Inteiro(c), Valor::Inteiro(passo)) =
+                    (&self.pilha[p], &self.pilha[p + 2])
+                else {
+                    return None;
+                };
+                let novo = c.checked_add(*passo)?;
+                self.pilha[p] = Valor::Inteiro(novo);
+                self.contar_passos(1);
+                Some(d as usize)
+            }
+            Ins::ObtemCache(k, slot) => {
+                if self.modo_referencia {
+                    return None;
+                }
+                let Some(Valor::Objeto(o)) = self.pilha.last() else {
+                    return None;
+                };
+                let i = self.posicao_campo(o, proto, k, slot)?;
+                let x = o.campos.borrow().get(i)?.clone();
+                let velho = std::mem::replace(self.pilha.last_mut()?, x);
+                drop(velho);
+                Some(ip)
+            }
+            Ins::GuardaCache(k, slot) => {
+                if self.modo_referencia {
+                    return None;
+                }
+                let n = self.pilha.len();
+                let Some(Valor::Objeto(o)) = n.checked_sub(2).map(|i| &self.pilha[i]) else {
+                    return None;
+                };
+                let i = self.posicao_campo(o, proto, k, slot)?;
+                if i >= o.campos.borrow().len() {
+                    return None;
+                }
+                self.contadores.atribuicoes += 1;
+                let val = self.pop();
+                let alvo = self.pop();
+                if let Valor::Objeto(o) = &alvo {
+                    o.campos.borrow_mut()[i] = val;
+                }
+                drop(alvo);
+                Some(ip)
+            }
+            Ins::Op(_) | Ins::ChamaCache(..) => None,
+        }
+    }
+
+    /// Posição do campo `k` (constante com o nome) num objeto comum, pelo
+    /// cache inline `slot` do código rápido. Só vale para objetos que não
+    /// são variantes e para campos sem acessor `obter`/`definir`: nesses
+    /// casos o caminho geral decide. A classe não muda depois de criada,
+    /// então a posição guardada para o seu número de série não envelhece.
+    #[inline(always)]
+    fn posicao_campo(&self, o: &Objeto, proto: &Proto, k: u32, slot: u32) -> Option<usize> {
+        if o.variante.is_some() {
+            return None;
+        }
+        let classe = &o.classe;
+        let cache = &proto.rapido().caches[slot as usize];
+        if let Some(i) = cache.buscar(classe.serial) {
+            return Some(i as usize);
+        }
+        let nome = Rapido::texto(proto, k);
+        if classe.obter.contains_key(nome) || classe.definir.contains_key(nome) {
+            return None;
+        }
+        let i = *classe.indice.get(nome)?;
+        cache.guardar(classe.serial, i as u32);
+        Some(i)
+    }
+
+    /// O método `k` (constante com o nome) do receptor de uma chamada com
+    /// `n` argumentos, pelo cache inline `slot`, quando é uma função
+    /// Gandr da classe do objeto (o caso que o caminho geral resolve
+    /// entrando direto na função).
+    #[inline(always)]
+    fn metodo_em_cache(&self, proto: &Proto, k: u32, n: u8, slot: u32) -> Option<Rc<Closure>> {
+        let inicio = self.pilha.len().checked_sub(n as usize + 1)?;
+        let Valor::Objeto(o) = &self.pilha[inicio] else {
+            return None;
+        };
+        let classe = &o.classe;
+        let cache = &proto.rapido().caches[slot as usize];
+        let i = match cache.buscar(classe.serial) {
+            Some(i) => i as usize,
+            None => {
+                let i = *classe.posicao_metodo.get(Rapido::texto(proto, k))? as usize;
+                cache.guardar(classe.serial, i as u32);
+                i
+            }
+        };
+        match classe.vtabela.get(i) {
+            Some(Valor::Funcao(f)) => Some(f.clone()),
+            _ => None,
+        }
+    }
+
     fn laco_interno(&mut self, profundidade: usize) -> Resultado<()> {
         let mut closure = self.quadros.last().unwrap().closure.clone();
         let mut proto = closure.proto.clone();
@@ -886,52 +1299,96 @@ impl Vm {
                 }
             };
         }
+        // as funções da biblioteca e o código de fora podem ter mudado os
+        // limites e o observador desde a última vez
+        self.invalidar_eventos();
         loop {
-            self.contadores.passos += 1;
-            if self.contadores.passos & 0x3FF == 0 {
-                if coletor::hora_de_coletar() {
-                    salvar!();
-                    self.coletar_ciclos();
+            let n = self.contadores.passos + 1;
+            if n < self.proximo_evento {
+                // caminho rápido: nenhuma conferência cai nesta instrução
+                self.contadores.passos = n;
+                self.passos += self.incremento_passos;
+            } else {
+                // caminho lento: conferências, depois recalcula até onde dá para pular
+                self.contadores.passos = n;
+                if self.contadores.passos & 0x3FF == 0 {
+                    if coletor::hora_de_coletar() {
+                        salvar!();
+                        self.coletar_ciclos();
+                    }
+                    if self.limite_memoria.is_some() || self.limite_tempo.is_some() {
+                        if let Err(e) = self.vigiar_limites() {
+                            ip += 1;
+                            erro!(e);
+                        }
+                    }
                 }
-                if self.limite_memoria.is_some() || self.limite_tempo.is_some() {
-                    if let Err(e) = self.vigiar_limites() {
+                if self.observador.is_some() {
+                    if let Some(Some(trecho)) = proto.marcas.get(ip).copied() {
+                        salvar!();
+                        let mut obs = self.observador.take().unwrap();
+                        let c = obs.passo(self, trecho);
+                        let mudancas = obs.alteracoes();
+                        self.observador = Some(obs);
+                        for a in &mudancas {
+                            let _ = self.alterar(a);
+                        }
+                        if c == Controle::Parar {
+                            ip += 1;
+                            erro!(ErroExec::novo("E3022", "a execução foi interrompida"));
+                        }
+                    }
+                }
+                if let Some(limite) = self.limite_passos {
+                    self.passos += 1;
+                    if self.passos > limite {
                         ip += 1;
-                        erro!(e);
+                        erro!(ErroExec::novo(
+                            "E3021",
+                            format!("o programa passou de {limite} passos e foi interrompido")
+                        )
+                        .explicando(
+                            "isto costuma ser um laço infinito: a condição de parada nunca fica falsa"
+                        )
+                        .sugerindo("confira se a variável da condição muda dentro do laço"));
                     }
                 }
+                self.recalcular_eventos();
             }
-            if self.observador.is_some() {
-                if let Some(Some(trecho)) = proto.marcas.get(ip).copied() {
-                    salvar!();
-                    let mut obs = self.observador.take().unwrap();
-                    let c = obs.passo(self, trecho);
-                    let mudancas = obs.alteracoes();
-                    self.observador = Some(obs);
-                    for a in &mudancas {
-                        let _ = self.alterar(a);
-                    }
-                    if c == Controle::Parar {
-                        ip += 1;
-                        erro!(ErroExec::novo("E3022", "a execução foi interrompida"));
-                    }
-                }
-            }
-            if let Some(limite) = self.limite_passos {
-                self.passos += 1;
-                if self.passos > limite {
-                    ip += 1;
-                    erro!(ErroExec::novo(
-                        "E3021",
-                        format!("o programa passou de {limite} passos e foi interrompido")
-                    )
-                    .explicando(
-                        "isto costuma ser um laço infinito: a condição de parada nunca fica falsa"
-                    )
-                    .sugerindo("confira se a variável da condição muda dentro do laço"));
-                }
-            }
-            let op = proto.codigo[ip];
+            let ins = proto.rapido().ins[ip];
             ip += 1;
+            let op = match ins {
+                Ins::Op(op) => op,
+                Ins::ChamaCache(k, n, slot) => {
+                    let f = if self.modo_referencia {
+                        None
+                    } else {
+                        self.metodo_em_cache(&proto, k, n, slot)
+                    };
+                    match f {
+                        Some(f) => {
+                            // como `chamar_metodo_nome` faria: a função entra
+                            // abaixo do receptor e a chamada começa
+                            let inicio = self.pilha.len() - n as usize - 1;
+                            self.pilha.insert(inicio, Valor::Funcao(f.clone()));
+                            salvar!();
+                            self.span_atual = proto.spans[ip - 1];
+                            tentar!(self.entrar(f, n as usize + 1));
+                            restaurar!();
+                            continue;
+                        }
+                        None => proto.codigo[ip - 1],
+                    }
+                }
+                outra => {
+                    if let Some(d) = self.superinstrucao(outra, &proto, base, ip) {
+                        ip = d;
+                        continue;
+                    }
+                    // caso que não é o simples: só a primeira instrução original
+                    proto.codigo[ip - 1]
+                }
+            };
             match op {
                 Op::Const(i) => {
                     let v = match &proto.constantes[i as usize] {
@@ -947,17 +1404,17 @@ impl Vm {
                 Op::Falso => self.pilha.push(Valor::Logico(false)),
                 Op::Ausente => self.pilha.push(Valor::Ausente),
                 Op::CarregaLocal(i) => {
-                    let v = self.pilha[base + i as usize].clone();
+                    let v = rapido::copia(&self.pilha[base + i as usize]);
                     self.pilha.push(v);
                 }
                 Op::GuardaLocal(i) => {
                     self.contadores.atribuicoes += 1;
                     let v = self.pop();
                     let velho = std::mem::replace(&mut self.pilha[base + i as usize], v);
-                    memoria::soltar(velho);
+                    rapido::largar(velho);
                 }
                 Op::CarregaGlobal(i) => {
-                    let v = self.globais[i as usize].clone();
+                    let v = rapido::copia(&self.globais[i as usize]);
                     self.pilha.push(v);
                 }
                 Op::GuardaGlobal(i) => {
@@ -968,7 +1425,7 @@ impl Vm {
                         self.globais.resize(i + 1, Valor::Nulo);
                     }
                     let velho = std::mem::replace(&mut self.globais[i], v);
-                    memoria::soltar(velho);
+                    rapido::largar(velho);
                 }
                 Op::NovaCelula(i) => {
                     self.pilha[base + i as usize] =
@@ -1013,11 +1470,11 @@ impl Vm {
                 Op::Nativa(i) => self.pilha.push(Valor::Nativa(i)),
                 Op::Pop => {
                     if let Some(v) = self.pilha.pop() {
-                        memoria::soltar(v);
+                        rapido::largar(v);
                     }
                 }
                 Op::Dup => {
-                    let v = self.pilha.last().unwrap().clone();
+                    let v = rapido::copia(self.pilha.last().unwrap());
                     self.pilha.push(v);
                 }
                 Op::Dup2 => {
@@ -1041,16 +1498,19 @@ impl Vm {
                 | Op::DeslDir => {
                     let b = self.pop();
                     let a = self.pop();
-                    // caminho rápido para inteiros
+                    // caminhos rápidos para inteiros e reais
                     if let (Valor::Inteiro(x), Valor::Inteiro(y)) = (&a, &b) {
-                        let r = match op {
-                            Op::Soma => x.checked_add(*y),
-                            Op::Sub => x.checked_sub(*y),
-                            Op::Mul => x.checked_mul(*y),
-                            _ => None,
-                        };
-                        if let Some(r) = r {
+                        if let Some(r) = rapido::conta_inteiros(op, *x, *y) {
+                            std::mem::forget(a);
+                            std::mem::forget(b);
                             self.pilha.push(Valor::Inteiro(r));
+                            continue;
+                        }
+                    } else if let Some((x, y)) = rapido::reais(&a, &b) {
+                        if let Some(r) = rapido::conta_reais(op, x, y) {
+                            std::mem::forget(a);
+                            std::mem::forget(b);
+                            self.pilha.push(Valor::Real(r));
                             continue;
                         }
                     }
@@ -1135,12 +1595,16 @@ impl Vm {
                     self.contadores.comparacoes += 1;
                     let b = self.pop();
                     let a = self.pop();
-                    let r = if matches!(a, Valor::Objeto(_)) {
-                        salvar!();
-                        tentar!(self.igual_valores(&a, &b))
-                    } else {
-                        a.igual(&b)
+                    let r = match (&a, &b) {
+                        (Valor::Inteiro(x), Valor::Inteiro(y)) => x == y,
+                        (Valor::Objeto(_), _) => {
+                            salvar!();
+                            tentar!(self.igual_valores(&a, &b))
+                        }
+                        _ => a.igual(&b),
                     };
+                    rapido::descartar(a);
+                    rapido::descartar(b);
                     self.pilha
                         .push(Valor::Logico(if op == Op::Igual { r } else { !r }));
                 }
@@ -1149,12 +1613,7 @@ impl Vm {
                     let b = self.pop();
                     let a = self.pop();
                     let r = if let (Valor::Inteiro(x), Valor::Inteiro(y)) = (&a, &b) {
-                        match op {
-                            Op::Menor => x < y,
-                            Op::MenorIgual => x <= y,
-                            Op::Maior => x > y,
-                            _ => x >= y,
-                        }
+                        rapido::ordem_inteiros(op, *x, *y)
                     } else {
                         let ordem = if matches!(a, Valor::Objeto(_)) {
                             salvar!();
@@ -1182,6 +1641,8 @@ impl Vm {
                             }
                         }
                     };
+                    rapido::descartar(a);
+                    rapido::descartar(b);
                     self.pilha.push(Valor::Logico(r));
                 }
                 Op::Em => {
@@ -1214,14 +1675,18 @@ impl Vm {
                 }
                 Op::Pulo(d) => ip = d as usize,
                 Op::PuloSeFalso(d) => {
-                    if let Valor::Logico(false) = self.pop() {
+                    let v = self.pop();
+                    if let Valor::Logico(false) = v {
                         ip = d as usize;
                     }
+                    rapido::descartar(v);
                 }
                 Op::PuloSeVerdadeiro(d) => {
-                    if let Valor::Logico(true) = self.pop() {
+                    let v = self.pop();
+                    if let Valor::Logico(true) = v {
                         ip = d as usize;
                     }
+                    rapido::descartar(v);
                 }
                 Op::PuloSeFalsoMantem(d) => {
                     if let Some(Valor::Logico(false)) = self.pilha.last() {
@@ -1291,6 +1756,17 @@ impl Vm {
                     self.contadores.acessos += 1;
                     let i = self.pop();
                     let c = self.pop();
+                    // caso comum: vetor e posição válida
+                    if let (Valor::Vetor(vet), Valor::Inteiro(k)) = (&c, &i) {
+                        let e = usize::try_from(*k)
+                            .ok()
+                            .and_then(|k| vet.borrow().get(k).map(rapido::copia));
+                        if let Some(e) = e {
+                            self.pilha.push(e);
+                            drop(c);
+                            continue;
+                        }
+                    }
                     if let Some(f) = self.operador(&c, "operador []") {
                         self.pilha.push(f.clone());
                         self.pilha.push(c);
@@ -1317,6 +1793,16 @@ impl Vm {
                     let v = self.pop();
                     let i = self.pop();
                     let c = self.pop();
+                    // caso comum: vetor e posição válida
+                    if let (Valor::Vetor(vet), Valor::Inteiro(k)) = (&c, &i) {
+                        let mut vet = vet.borrow_mut();
+                        if let Some(lugar) = usize::try_from(*k).ok().and_then(|k| vet.get_mut(k)) {
+                            *lugar = v;
+                            drop(vet);
+                            drop(c);
+                            continue;
+                        }
+                    }
                     if let Some(f) = self.operador(&c, "operador []=") {
                         salvar!();
                         tentar!(self.chamar(&f, &[c, i, v]));
@@ -1350,6 +1836,14 @@ impl Vm {
                 }
                 Op::Chama(n) => {
                     let n = n as usize;
+                    // o caso comum, uma função Gandr, sem clonar o valor inteiro
+                    if let Valor::Funcao(c) = &self.pilha[self.pilha.len() - n - 1] {
+                        let c = c.clone();
+                        salvar!();
+                        tentar!(self.entrar(c, n));
+                        restaurar!();
+                        continue;
+                    }
                     let f = self.pilha[self.pilha.len() - n - 1].clone();
                     match f {
                         Valor::Funcao(c) => {
@@ -1363,7 +1857,9 @@ impl Vm {
                             salvar!();
                             self.span_atual = proto.spans[ip - 1];
                             let g = self.nativas[i as usize];
-                            let r = tentar!(g(self, &args));
+                            let r = g(self, &args);
+                            self.invalidar_eventos();
+                            let r = tentar!(r);
                             self.pilha.push(r);
                             for a in args {
                                 memoria::soltar(a);
@@ -1429,7 +1925,9 @@ impl Vm {
                     salvar!();
                     self.span_atual = proto.spans[ip - 1];
                     let g = self.metodos[idx].f;
-                    let r = tentar!(g(self, &args));
+                    let r = g(self, &args);
+                    self.invalidar_eventos();
+                    let r = tentar!(r);
                     self.pilha.push(r);
                     for a in args {
                         memoria::soltar(a);
@@ -1459,7 +1957,7 @@ impl Vm {
                     })));
                 }
                 Op::Retorna | Op::RetornaNulo => {
-                    let r = if op == Op::Retorna {
+                    let r = if matches!(op, Op::Retorna) {
                         self.pop()
                     } else {
                         Valor::Nulo

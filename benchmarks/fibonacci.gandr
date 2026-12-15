@@ -1,0 +1,6 @@
+// Fibonacci recursivo de 30: mede o custo das chamadas de função.
+função fib(n: inteiro): inteiro {
+    se n < 2 { retorna n }
+    retorna fib(n - 1) + fib(n - 2)
+}
+escreva(fib(30))

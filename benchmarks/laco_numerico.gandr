@@ -1,0 +1,6 @@
+// Laço numérico de 10^7 iterações (critério da primeira fase: menos de 1 segundo).
+var soma = 0
+para i de 1 até 10000000 {
+    soma = soma + i % 7
+}
+escreva(soma)

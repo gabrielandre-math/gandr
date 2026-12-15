@@ -69,7 +69,7 @@ O que já funciona na versão atual:
 - **Controle de fluxo completo.** `se` como valor, `escolha`, `enquanto`, `fazer ... enquanto`, `repita ... até`, `para de ... até ... passo`, `para cada`, `para` no estilo C, rótulos, `sustar` e `continua`, intervalos com passo (`10..1 passo -1`) e laços como valor (`sustar valor` com `senão`).
 - **Coleções de verdade.** Vetores, matrizes, dicionários, tuplas e intervalos, com fatias (`v[i:j:k]`), compreensões (`[x * x para cada x em v se x > 0]`), desestruturação de tupla, vetor (`var [a, ...resto] = v`) e registro (`var {nome} = p`) e atribuição múltipla.
 - **Funções** com parâmetros padrão, nomeados e variádicos (`...valores: real[]`), funções anônimas, fechamentos e recursão.
-- **Máquina virtual de bytecode** sem dependências externas: um laço de 10 milhões de iterações roda em cerca de meio segundo (build de release, Linux x86-64).
+- **Máquina virtual de bytecode** sem dependências externas, com superinstruções e caches inline que não mudam a contagem de passos: um laço de 10 milhões de iterações roda em cerca de 0,3 segundo (build de release, Linux x86-64); `gandr medir-desempenho` mede os programas de [`benchmarks/`](benchmarks/RESULTADOS.md).
 - **Saída para ferramentas.** `gandr verificar --json` entrega os diagnósticos em JSON para editores e corretores automáticos.
 
 Orientação a objetos completa, no nível `poo`:
@@ -306,6 +306,7 @@ gandr exemplos/notas.gandr
 | `gandr verificar programa.gandr` | só verifica sintaxe e tipos, sem executar |
 | `gandr verificar programa.gandr --json` | diagnósticos em JSON, para editores e corretores |
 | `gandr bytecode programa.gandr` | mostra o bytecode que a máquina virtual executa, em português |
+| `gandr medir-desempenho [pasta]` | mede o tempo da máquina virtual nos programas de `benchmarks/` (`--rodadas n`, `--só nome`) e confere as saídas |
 | `gandr cst programa.gandr` | mostra a árvore sintática concreta, com espaços e comentários, para depuração |
 | `gandr explicar E2001` | explica um código de erro, com exemplo e correção |
 | `gandr explicar --todos` | lista todos os códigos |

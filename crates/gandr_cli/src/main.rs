@@ -99,6 +99,8 @@ Uso:
   gandr verificar <arquivo.gandr>    só verifica (sintaxe e tipos), sem executar
         --json                       diagnósticos em JSON, para editores
   gandr bytecode <arquivo.gandr>     mostra o bytecode que a máquina virtual executa
+  gandr medir-desempenho [pasta]     mede o tempo da máquina virtual nos programas
+                                     de benchmarks/ (--rodadas <n>, --só <nome>)
   gandr cst <arquivo.gandr>          mostra a árvore sintática concreta (com espaços
                                      e comentários), para depuração
   gandr explicar <código>            explica um erro, por exemplo: gandr explicar E2001
@@ -586,6 +588,7 @@ fn principal() -> ExitCode {
         Some("novo") => comandos::novo::cmd_novo(&args[1..]),
         Some("pacote") | Some("pacotes") => comandos::pacotes::cmd_pacote(&args[1..]),
         Some("depurar") => comandos::depurar::cmd_depurar(&args[1..]),
+        Some("medir-desempenho") => ExitCode::from(gandr_cli::desempenho::cmd(&args[1..])),
         Some("--versão") | Some("--versao") | Some("-V") => {
             println!("gandr {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
