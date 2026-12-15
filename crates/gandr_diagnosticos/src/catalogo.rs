@@ -71,6 +71,9 @@ catalogo! {
     "E1010", "declaração de classe mal formada",
     "A declaração de classe tem uma combinação que o Gandr não aceita: herdar de duas classes, marcar como abstrata algo que não é classe, ou repetir um modificador.\n\nO Gandr tem herança simples: uma classe herda de uma só classe mãe. Para reunir comportamentos de várias fontes, use interfaces.\n\nErrado:\n    classe Pato herda Ave herda Nadador { }\n\nCerto:\n    interface Nadador { nadar() }\n    classe Pato herda Ave implementa Nadador { nadar() { escreva(\"nadando\") } }";
 
+    "E1020", "programa aninhado demais",
+    "A árvore do programa pode ter até 256 níveis. Cada parêntese, bloco, tipo dentro de tipo, operador unário e cada operador de uma cadeia (`a + b + c + ...`) conta um nível dentro do anterior. O limite existe para que um programa fundo demais dê este erro, em vez de fazer o Gandr parar sem explicação. Programas escritos à mão quase nunca chegam perto; quando chegam, normalmente é uma expressão gigante ou código gerado.\n\nErrado:\n    var total = v[0] + v[1] + v[2] + ... + v[299]\n\nCerto:\n    var total = 0\n    para cada x em v { total += x }";
+
     "E1021", "parâmetro variádico mal declarado",
     "Um parâmetro variádico (`...nome`) recebe num vetor todos os argumentos que sobram depois dos outros parâmetros. Por isso ele fica sempre por último e não tem valor padrão: sem argumentos a mais, ele já recebe um vetor vazio.\n\nErrado:\n    função juntar(...partes: texto[], separador: texto) { }\n    função somar(...ns: inteiro[] = []) { }\n\nCerto:\n    função juntar(separador: texto, ...partes: texto[]) { }\n    função somar(...ns: inteiro[]) { }";
 

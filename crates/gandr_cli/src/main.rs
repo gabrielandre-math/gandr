@@ -413,6 +413,10 @@ fn cmd_repl() -> ExitCode {
 }
 
 fn main() -> ExitCode {
+    gandr_cli::com_pilha_grande(principal)
+}
+
+fn principal() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         None | Some("repl") => cmd_repl(),
