@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // Gera as consultas tree-sitter de cada editor a partir das consultas de
-// editores/tree-sitter-gandr/queries/ (a fonte de verdade).
+// editores/tree-sitter-gandr/queries/ (a fonte de verdade), e a gramática
+// do Sublime Text (Gandr.tmLanguage, em plist) a partir da gramática TextMate
+// da extensão do VS Code (editores/vscode/syntaxes/gandr.tmLanguage.json).
 //
 // Os editores discordam em duas coisas:
 //   - a ordem: no tree-sitter, no Helix e no GitHub vale o primeiro padrão
@@ -252,7 +254,45 @@ function saidas() {
   s[path.join(zed, 'injections.scm')] = com('injections.scm', semCabecalho(ler('injections.scm')));
   s[path.join(zed, 'textobjects.scm')] = com('textobjects.scm',
     trocarCapturas(semCabecalho(ler('textobjects.scm')), objetosHelixZed));
+
+  // Sublime Text: a gramática TextMate do VS Code, em plist.
+  const tm = JSON.parse(fs.readFileSync(path.join(PASTA, 'vscode', 'syntaxes', 'gandr.tmLanguage.json'), 'utf8'));
+  delete tm.$schema;
+  s[path.join('sublime', 'Gandr.tmLanguage')] = plist(tm,
+    'Gerado por editores/gerar-consultas.js a partir de editores/vscode/syntaxes/gandr.tmLanguage.json. Não edite aqui.');
   return s;
+}
+
+// Plist XML (o formato .tmLanguage do TextMate e do Sublime Text).
+function plist(valor, aviso) {
+  const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const linhas = [];
+  const escrever = (v, recuo) => {
+    const r = '\t'.repeat(recuo);
+    if (Array.isArray(v)) {
+      linhas.push(r + '<array>');
+      for (const x of v) escrever(x, recuo + 1);
+      linhas.push(r + '</array>');
+    } else if (v && typeof v === 'object') {
+      linhas.push(r + '<dict>');
+      for (const [k, x] of Object.entries(v)) {
+        linhas.push(r + '\t<key>' + esc(k) + '</key>');
+        escrever(x, recuo + 1);
+      }
+      linhas.push(r + '</dict>');
+    } else if (typeof v === 'boolean') {
+      linhas.push(r + (v ? '<true/>' : '<false/>'));
+    } else if (typeof v === 'number') {
+      linhas.push(r + '<integer>' + v + '</integer>');
+    } else {
+      linhas.push(r + '<string>' + esc(String(v)) + '</string>');
+    }
+  };
+  escrever(valor, 0);
+  return '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n' +
+    '<!-- ' + aviso + ' -->\n' +
+    '<plist version="1.0">\n' + linhas.join('\n') + '\n</plist>\n';
 }
 
 function principal() {
