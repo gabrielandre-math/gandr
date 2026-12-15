@@ -290,6 +290,15 @@ catalogo! {
     "E2151", "pacote.toml inválido",
     "O pacote.toml mais próximo do programa (na pasta dele ou numa pasta acima) tem um erro: TOML inválido, um nível próprio sem `base` ou com uma base desconhecida, um nível com o nome de um nível da linguagem, `turma.nivel` que não existe, ou listas que não são de textos. A mensagem diz o campo.\n\nExemplo de nível próprio:\n    [niveis.sem-ordenar]\n    base = \"algoritmos1\"\n    proibidos = [\"ordenar\"]\n    permitidos = [\"recursão\"]\n\nRode `gandr novo turma pasta` para ver um pacote.toml completo.";
 
+    "E2160", "forma de desenho inválida em @visualizar",
+    "O decorador `@visualizar` diz como desenhar os objetos da classe no passo a passo, no `memória()`, no painel Memória do editor e em `desenhar(valor)`. Ele precisa de uma forma conhecida (`como:`) e só aceita as opções daquela forma, sempre com textos.\n\nFormas: \"pilha\", \"fila\", \"deque\", \"lista\", \"lista_dupla\", \"árvore\", \"heap\", \"tabela_hash\", \"grafo\", \"união_busca\", \"matriz\" e \"nó\" (marca a classe do nó).\n\nErrado:\n    @visualizar(como: \"listinha\")\n    classe Lista { ... }\n\nCerto:\n    @visualizar(como: \"lista\")\n    classe Lista {\n        cabeça: Nó? = nulo\n    }\n\nAs opções trocam o nome de um campo: `@visualizar(como: \"lista\", inicio: \"primeiro\", proximo: \"seguinte\")`.";
+
+    "E2161", "campo do desenho não existe",
+    "Cada forma de `@visualizar` lê campos com nomes combinados: a pilha, a fila e o heap leem `itens`; a lista lê `cabeça` e, em cada nó, `valor` e `próximo`; a árvore lê `raiz` e, em cada nó, `valor` e `esquerda`/`direita` (ou `filhos`); a tabela hash lê `baldes`; o grafo lê `adjacência`; a união e busca lê `pai`; a matriz lê `dados`. Se o seu campo tem outro nome, diga o nome com a opção da forma.\n\nErrado:\n    @visualizar(como: \"pilha\")\n    classe Pilha {\n        elementos: inteiro[] = []\n    }\n\nCerto:\n    @visualizar(como: \"pilha\", itens: \"elementos\")\n    classe Pilha {\n        elementos: inteiro[] = []\n    }";
+
+    "E2162", "campo do desenho com tipo incompatível",
+    "O campo existe, mas não tem o tipo que a forma de `@visualizar` desenha: `itens` e `baldes` precisam ser vetores, `cabeça` e `raiz` precisam guardar um nó (objeto) ou nulo, `adjacência` precisa ser um dicionário, `pai` um vetor de inteiros e `dados` um vetor de vetores.\n\nErrado:\n    @visualizar(como: \"pilha\")\n    classe Pilha {\n        itens: texto = \"\"\n    }\n\nCerto:\n    @visualizar(como: \"pilha\")\n    classe Pilha {\n        itens: texto[] = []\n    }";
+
     "E3001", "estouro de inteiro",
     "O resultado não cabe num `inteiro` de 64 bits (o maior é 9223372036854775807). Em vez de dar um número errado em silêncio, o Gandr para e avisa. Fatoriais passam do limite a partir de 21!.\n\nPara números maiores, use `inteiroGrande`, que não tem limite (literal com sufixo g, como `1g`, ou a conversão `inteiroGrande(n)`), ou `real` (aproximado).";
 
@@ -394,6 +403,9 @@ catalogo! {
 
     "E3074", "teste passou do limite de tempo",
     "A função de teste está marcada com `@limiteTempo` e o corpo dela levou mais do que o limite para terminar. O teste falha mesmo que as afirmações tenham passado: o limite serve para cobrar uma solução eficiente (por exemplo, ordenar 100.000 números em menos de um segundo). Os ganchos `antesDeCada` e `depoisDeCada` não entram na conta.\n\nConfira se o algoritmo tem a complexidade esperada (um laço dentro de outro sobre os mesmos dados costuma ser O(n²)) ou, se o limite estava apertado demais, aumente-o: `@limiteTempo(\"2s\")`.";
+
+    "E3080", "não foi possível desenhar",
+    "`desenhar(valor)` desenha vetores (com os índices), tuplas, conjuntos, dicionários e objetos de classes marcadas com `@visualizar`. Um número, um texto ou um objeto de classe sem `@visualizar` não tem desenho, e o formato precisa ser \"texto\" ou \"svg\".\n\nErrado:\n    classe Pilha { itens: inteiro[] = [] }\n    desenhar(Pilha())\n\nCerto:\n    @visualizar(como: \"pilha\")\n    classe Pilha { itens: inteiro[] = [] }\n    desenhar(Pilha())";
 
     "E3099", "erro interno do Gandr",
     "Isto é um defeito do Gandr, não do seu programa. Por favor, relate em github.com/gabrielandre-math/gandr com o código que causou o erro.";
