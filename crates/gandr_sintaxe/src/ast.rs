@@ -633,6 +633,13 @@ pub enum ExprK {
         span_nome: Span,
     },
     Indice(Box<Expr>, Box<Expr>),
+    /// `v[i:j:k]`: cada limite pode ser omitido (`v[:j]`, `v[i:]`, `v[::-1]`).
+    Fatia {
+        objeto: Box<Expr>,
+        inicio: Option<Box<Expr>>,
+        fim: Option<Box<Expr>>,
+        passo: Option<Box<Expr>>,
+    },
     CampoTupla(Box<Expr>, usize),
     Desembrulhar(Box<Expr>),
     /// `objeto?.resto`: se `objeto` for nulo, o resultado é nulo; senão `corpo` é

@@ -220,6 +220,18 @@ impl Impressor {
             }
             ExprK::Membro { objeto, nome, .. } => format!("{}.{nome}", self.sub(objeto, 16)),
             ExprK::Indice(o, i) => format!("{}[{}]", self.sub(o, 16), self.expr(i)),
+            ExprK::Fatia {
+                objeto,
+                inicio,
+                fim,
+                passo,
+            } => {
+                let mut l =
+                    |x: &Option<Box<Expr>>| x.as_ref().map_or(String::new(), |e| self.expr(e));
+                let (i, f) = (l(inicio), l(fim));
+                let k = passo.as_ref().map(|e| format!(":{}", self.expr(e)));
+                format!("{}[{i}:{f}{}]", self.sub(objeto, 16), k.unwrap_or_default())
+            }
             ExprK::CampoTupla(o, n) => format!("{}.{n}", self.sub(o, 16)),
             ExprK::Desembrulhar(o) => format!("{}!", self.sub(o, 16)),
             ExprK::Seguro { objeto, corpo } => {

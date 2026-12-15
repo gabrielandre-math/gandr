@@ -159,6 +159,8 @@ pub enum Op {
     /// Conta uma troca de dois elementos de um vetor (`v[i], v[j] = v[j], v[i]`),
     /// para `medir` e `contar operações`. Não mexe na pilha.
     ContaTroca,
+    /// coleção, início, fim, passo -> fatia (`v[i:j:k]`; nulo onde o limite foi omitido).
+    Fatia,
 }
 
 /// Descrição de uma classe para `DefineClasse`.
@@ -358,6 +360,7 @@ fn nome_op(op: &Op) -> (&'static str, String) {
         NovoConjunto(n) => ("NOVO_CONJUNTO", format!("{n}")),
         Memorizar => ("MEMORIZA", s("")),
         ContaTroca => ("CONTA_TROCA", s("")),
+        Fatia => ("FATIA", s("")),
     }
 }
 

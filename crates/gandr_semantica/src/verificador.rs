@@ -2255,6 +2255,12 @@ impl<'c> Verificador<'c> {
                 let to = self.res(&to);
                 self.tipo_indice(&to, idx, obj.span)
             }
+            ExprK::Fatia {
+                objeto,
+                inicio,
+                fim,
+                passo,
+            } => self.tipo_fatia(objeto, [inicio, fim, passo]),
             ExprK::CampoTupla(obj, i) => {
                 let to = self.valor(obj, None);
                 match self.res(&to) {
@@ -2557,6 +2563,46 @@ impl<'c> Verificador<'c> {
                 let d = Diagnostico::erro("E2012", format!("{t} não pode ser acessado com [ ]"))
                     .em(span_obj, format!("isto é {t}"))
                     .explicando("[ ] acessa posições de vetores e textos e chaves de dicionários");
+                self.erro(d);
+                Tipo::Erro
+            }
+        }
+    }
+
+    /// Tipo de `objeto[inicio:fim:passo]`: vetor dá vetor, texto dá texto e
+    /// tupla dá tupla (com os tipos exatos quando os limites são literais).
+    fn tipo_fatia(&mut self, objeto: &Expr, limites: [&Option<Box<Expr>>; 3]) -> Tipo {
+        let to = self.valor(objeto, None);
+        let to = self.res(&to);
+        for l in limites.iter().copied().flatten() {
+            self.indice_inteiro(l);
+        }
+        match to {
+            Tipo::Vetor(_) | Tipo::Texto => to,
+            Tipo::Tupla(ref itens) => {
+                let literal = |l: &Option<Box<Expr>>| -> Option<Option<i64>> {
+                    match l.as_deref() {
+                        None => Some(None),
+                        Some(e) => inteiro_literal(e).map(Some),
+                    }
+                };
+                match (
+                    literal(limites[0]),
+                    literal(limites[1]),
+                    literal(limites[2]),
+                ) {
+                    (Some(i), Some(j), Some(k)) if k != Some(0) => {
+                        let pos = posicoes_fatia(itens.len() as i64, i, j, k.unwrap_or(1));
+                        Tipo::Tupla(pos.into_iter().map(|p| itens[p].clone()).collect())
+                    }
+                    _ => Tipo::Qualquer,
+                }
+            }
+            t if t.eh_aberto() => Tipo::Qualquer,
+            t => {
+                let d = Diagnostico::erro("E2060", format!("{t} não pode ser fatiado com [i:j]"))
+                    .em(objeto.span, format!("isto é {t}"))
+                    .com_nota("fatias funcionam com vetores, textos e tuplas");
                 self.erro(d);
                 Tipo::Erro
             }
@@ -3552,4 +3598,40 @@ fn ordenaveis(a: &Tipo, b: &Tipo) -> bool {
         }
         _ => false,
     }
+}
+
+/// Valor de um literal inteiro, aceitando o menos unário (`-1`).
+fn inteiro_literal(e: &Expr) -> Option<i64> {
+    match &e.tipo {
+        ExprK::Inteiro(n) => Some(*n),
+        ExprK::Unaria(OpUn::Neg, x) => inteiro_literal(x).and_then(i64::checked_neg),
+        _ => None,
+    }
+}
+
+/// Posições de uma fatia com limites conhecidos, nas mesmas regras da VM.
+fn posicoes_fatia(n: i64, inicio: Option<i64>, fim: Option<i64>, passo: i64) -> Vec<usize> {
+    let ajustar = |p: i64, baixo: i64, alto: i64| {
+        let p = if p < 0 { p.saturating_add(n) } else { p };
+        p.clamp(baixo, alto)
+    };
+    let mut saida = Vec::new();
+    if passo > 0 {
+        let (mut k, j) = (
+            inicio.map_or(0, |p| ajustar(p, 0, n)),
+            fim.map_or(n, |p| ajustar(p, 0, n)),
+        );
+        while k < j {
+            saida.push(k as usize);
+            k = k.saturating_add(passo);
+        }
+    } else {
+        let mut k = inicio.map_or(n - 1, |p| ajustar(p, -1, n - 1));
+        let j = fim.map_or(-1, |p| ajustar(p, -1, n - 1));
+        while k > j {
+            saida.push(k as usize);
+            k = k.saturating_add(passo);
+        }
+    }
+    saida
 }

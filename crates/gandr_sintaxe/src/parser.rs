@@ -1976,18 +1976,14 @@ impl<'a> Parser<'a> {
                 Tk::AbreColchete => {
                     let abre = self.avancar().span;
                     self.ignora_nl += 1;
+                    if self.eh(&Tk::DoisPontos) {
+                        e = self.fatia(e, None, abre)?;
+                        continue;
+                    }
                     let i = self.expressao()?;
                     if self.eh(&Tk::DoisPontos) {
-                        let s = self.olhar_span();
-                        self.diags.push(
-                            Diagnostico::erro(
-                                "E1008",
-                                "fatias com [i:j] ainda não estão implementadas",
-                            )
-                            .em(s, "chega na fase 2")
-                            .sugerindo("use o método fatiar(i, j)"),
-                        );
-                        return Err(());
+                        e = self.fatia(e, Some(i), abre)?;
+                        continue;
                     }
                     self.esperar_fecha(Tk::FechaColchete, abre)?;
                     self.ignora_nl -= 1;
@@ -2013,6 +2009,36 @@ impl<'a> Parser<'a> {
             );
         }
         Ok(e)
+    }
+
+    /// Resto de `objeto[inicio:fim:passo]`, com o cursor no primeiro `:`.
+    fn fatia(&mut self, objeto: Expr, inicio: Option<Expr>, abre: Span) -> R<Expr> {
+        self.avancar(); // `:`
+        let limite = |p: &mut Self| -> R<Option<Box<Expr>>> {
+            if p.eh(&Tk::DoisPontos) || p.eh(&Tk::FechaColchete) {
+                Ok(None)
+            } else {
+                Ok(Some(Box::new(p.expressao()?)))
+            }
+        };
+        let fim = limite(self)?;
+        let passo = if self.veio(&Tk::DoisPontos) {
+            limite(self)?
+        } else {
+            None
+        };
+        self.esperar_fecha(Tk::FechaColchete, abre)?;
+        self.ignora_nl -= 1;
+        let span = objeto.span.juntar(self.anterior);
+        Ok(self.expr(
+            ExprK::Fatia {
+                objeto: Box::new(objeto),
+                inicio: inicio.map(Box::new),
+                fim,
+                passo,
+            },
+            span,
+        ))
     }
 
     fn argumentos(&mut self) -> R<Vec<Arg>> {

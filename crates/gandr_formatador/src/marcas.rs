@@ -31,6 +31,8 @@ pub(crate) struct Marcas {
     pub juntar: Vec<bool>,
     /// Símbolo de `operador +(...)`: sem espaço antes do `(`.
     pub operador_decl: Vec<bool>,
+    /// `:` de uma fatia (`v[1:3]`): sem espaço em volta.
+    pub fatia: Vec<bool>,
     /// Índice do par de cada `(`, `[`, `{` e do seu fechamento.
     pub par: Vec<Option<usize>>,
 }
@@ -51,6 +53,7 @@ pub(crate) fn marcar(tokens: &[Token], programa: &Programa) -> Marcas {
             seta_comparacao: vec![false; n],
             juntar: vec![false; n],
             operador_decl: vec![false; n],
+            fatia: vec![false; n],
             par: pares(tokens),
         },
     };
@@ -483,6 +486,33 @@ impl Marcador<'_> {
     }
 
     /// Marca o `(` ou `[` que vem logo depois de `fim` como chamada ou índice.
+    /// Marca os `:` de `objeto[i:j:k]` que estão no nível do próprio colchete.
+    fn marcar_fatia(&mut self, fim_objeto: u32) {
+        let Some(o) = self.termina_em(fim_objeto) else {
+            return;
+        };
+        let abre = o + 1;
+        if !matches!(self.tokens.get(abre).map(|t| &t.tk), Some(Tk::AbreColchete)) {
+            return;
+        }
+        let Some(fecha) = self.marcas.par[abre] else {
+            return;
+        };
+        let mut i = abre + 1;
+        while i < fecha {
+            match self.tk(i) {
+                Tk::DoisPontos => self.marcas.fatia[i] = true,
+                Tk::AbreParen | Tk::AbreColchete | Tk::AbreChave => {
+                    if let Some(f) = self.marcas.par[i] {
+                        i = f;
+                    }
+                }
+                _ => {}
+            }
+            i += 1;
+        }
+    }
+
     fn abertura_depois(&mut self, fim: u32) {
         if let Some(i) = self.termina_em(fim) {
             if let Some(t) = self.tokens.get(i + 1) {
@@ -596,6 +626,19 @@ impl Marcador<'_> {
                 self.expr(o);
                 self.abertura_depois(o.span.fim);
                 self.expr(i);
+            }
+            ExprK::Fatia {
+                objeto,
+                inicio,
+                fim,
+                passo,
+            } => {
+                self.expr(objeto);
+                self.abertura_depois(objeto.span.fim);
+                self.marcar_fatia(objeto.span.fim);
+                for l in [inicio, fim, passo].into_iter().flatten() {
+                    self.expr(l);
+                }
             }
             ExprK::Seguro { objeto, corpo } => {
                 self.expr(objeto);

@@ -60,6 +60,16 @@ fn filhas(e: &Expr) -> Vec<&Expr> {
         | ExprK::Coalescencia(x, y)
         | ExprK::Indice(x, y) => vec![x, y],
         ExprK::Intervalo { inicio, fim, .. } => vec![inicio, fim],
+        ExprK::Fatia {
+            objeto,
+            inicio,
+            fim,
+            passo,
+        } => {
+            let mut v = vec![&**objeto];
+            v.extend([inicio, fim, passo].into_iter().flatten().map(|b| &**b));
+            v
+        }
         ExprK::Comparacao(x, resto) => {
             let mut v = vec![&**x];
             v.extend(resto.iter().map(|(_, e, _)| e));

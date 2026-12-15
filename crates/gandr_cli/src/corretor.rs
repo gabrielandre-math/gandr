@@ -369,6 +369,17 @@ impl Achador {
             | ExprK::Desembrulhar(x)
             | ExprK::TipoDe(x)
             | ExprK::Eh { valor: x, .. } => self.expr(x),
+            ExprK::Fatia {
+                objeto,
+                inicio,
+                fim,
+                passo,
+            } => {
+                self.expr(objeto);
+                for l in [inicio, fim, passo].into_iter().flatten() {
+                    self.expr(l);
+                }
+            }
             ExprK::Binaria(_, a, b)
             | ExprK::Logica(_, a, b)
             | ExprK::Coalescencia(a, b)

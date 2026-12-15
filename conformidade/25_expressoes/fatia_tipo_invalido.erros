@@ -1,0 +1,18 @@
+erro[E2060]: inteiro não pode ser fatiado com [i:j]
+ --> fatia_tipo_invalido.gandr:3:9
+  |
+3 | escreva(n[0:2])
+  |         ^ isto é inteiro
+  |
+  = nota: fatias funcionam com vetores, textos e tuplas
+  = saiba mais: gandr explicar E2060
+
+erro[E2012]: a posição precisa ser inteiro, mas é real
+ --> fatia_tipo_invalido.gandr:5:11
+  |
+5 | escreva(v[0.5:])
+  |           ^^^ isto é real
+  |
+  = sugestão: converta com inteiro(x)
+  = saiba mais: gandr explicar E2012
+
