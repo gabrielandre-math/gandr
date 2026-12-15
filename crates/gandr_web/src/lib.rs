@@ -12,6 +12,7 @@
 //! certo mesmo com acentos e emojis.
 
 pub mod abi;
+pub mod projeto;
 
 use std::path::Path;
 
@@ -22,6 +23,8 @@ use gandr_diagnosticos::{sem_acentos, Diagnostico, Span};
 use gandr_sintaxe::ast::{InstrK, MembroK, Programa};
 use gandr_sintaxe::token::{ParteTexto, Tk};
 use gandr_vm::Captura;
+
+pub use projeto::{Mapa, ProjetoWeb};
 
 /// Nome do arquivo do editor (aparece nas mensagens e no rastro).
 pub const NOME_ARQUIVO: &str = "programa.gandr";
@@ -56,11 +59,17 @@ fn posicao_json(texto: &str, byte: u32) -> Json {
 // ----- diagnósticos ----------------------------------------------------------------------
 
 /// Um diagnóstico em JSON, com as posições no texto do editor:
-/// `{"codigo", "severidade", "mensagem", "titulo", "linha", "coluna",
+/// `{"codigo", "severidade", "mensagem", "titulo", "arquivo", "linha", "coluna",
 ///   "fim": {"linha", "coluna"}, "explicacao", "sugestao", "notas",
-///   "rotulos": [...], "pilha": [{"funcao", "linha", "coluna"}]}`.
-/// Sem trecho no código, `linha`, `coluna` e `fim` são `null`.
+///   "rotulos": [...], "pilha": [{"funcao", "arquivo", "linha", "coluna"}]}`.
+/// Sem trecho no código, `arquivo`, `linha`, `coluna` e `fim` são `null`.
 pub fn diagnostico_json(d: &Diagnostico, texto: &str) -> Json {
+    diagnostico_no_mapa(d, &Mapa::unico(NOME_ARQUIVO, texto))
+}
+
+/// Como [`diagnostico_json`], para um projeto de vários arquivos: `arquivo`
+/// diz em qual arquivo do projeto está cada posição.
+pub fn diagnostico_no_mapa(d: &Diagnostico, mapa: &Mapa) -> Json {
     let mut j = Json::objeto()
         .com("codigo", d.codigo)
         .com("severidade", d.severidade.nome())
@@ -68,12 +77,15 @@ pub fn diagnostico_json(d: &Diagnostico, texto: &str) -> Json {
         .com("titulo", gandr_diagnosticos::titulo_do_codigo(d.codigo));
     match d.span_principal() {
         Some(s) => {
-            let (l, c) = posicao(texto, s.inicio);
+            let (a, l, c) = mapa.local(s.inicio);
+            j.inserir("arquivo", a);
             j.inserir("linha", l);
             j.inserir("coluna", c);
-            j.inserir("fim", posicao_json(texto, s.fim.max(s.inicio)));
+            let (_, fl, fc) = mapa.local(s.fim.max(s.inicio));
+            j.inserir("fim", Json::objeto().com("linha", fl).com("coluna", fc));
         }
         None => {
+            j.inserir("arquivo", Json::Nulo);
             j.inserir("linha", Json::Nulo);
             j.inserir("coluna", Json::Nulo);
             j.inserir("fim", Json::Nulo);
@@ -83,11 +95,13 @@ pub fn diagnostico_json(d: &Diagnostico, texto: &str) -> Json {
         .rotulos
         .iter()
         .map(|r| {
-            let (l, c) = posicao(texto, r.span.inicio);
+            let (a, l, c) = mapa.local(r.span.inicio);
+            let (_, fl, fc) = mapa.local(r.span.fim.max(r.span.inicio));
             Json::objeto()
+                .com("arquivo", a)
                 .com("linha", l)
                 .com("coluna", c)
-                .com("fim", posicao_json(texto, r.span.fim.max(r.span.inicio)))
+                .com("fim", Json::objeto().com("linha", fl).com("coluna", fc))
                 .com("mensagem", r.mensagem.clone())
                 .com("principal", r.principal)
         })
@@ -96,9 +110,10 @@ pub fn diagnostico_json(d: &Diagnostico, texto: &str) -> Json {
         .pilha
         .iter()
         .map(|q| {
-            let (l, c) = posicao(texto, q.span.inicio);
+            let (a, l, c) = mapa.local(q.span.inicio);
             Json::objeto()
                 .com("funcao", q.funcao.clone())
+                .com("arquivo", a)
                 .com("linha", l)
                 .com("coluna", c)
         })
@@ -114,47 +129,73 @@ pub fn diagnostico_json(d: &Diagnostico, texto: &str) -> Json {
 }
 
 fn diagnosticos_json(ds: &[Diagnostico], texto: &str) -> Json {
-    Json::Lista(ds.iter().map(|d| diagnostico_json(d, texto)).collect())
+    diagnosticos_no_mapa(ds, &Mapa::unico(NOME_ARQUIVO, texto))
+}
+
+fn diagnosticos_no_mapa(ds: &[Diagnostico], mapa: &Mapa) -> Json {
+    Json::Lista(ds.iter().map(|d| diagnostico_no_mapa(d, mapa)).collect())
 }
 
 // ----- compilação ------------------------------------------------------------------------
 
-/// Compila o texto do editor. Não há outros arquivos: um `importar` de um
-/// arquivo dá o erro de módulo não encontrado (a biblioteca padrão funciona).
+/// Compila o texto do editor como um projeto de um arquivo só.
 pub fn compilar(codigo: &str) -> Result<Projeto, Vec<Diagnostico>> {
-    let ler = |caminho: &Path| {
-        if caminho == Path::new(NOME_ARQUIVO) {
-            Some(codigo.to_string())
+    compilar_web(&ProjetoWeb::de_um(codigo)).map_err(|(_, d)| d)
+}
+
+/// Compila o programa principal de um projeto; os `importar ... de "arquivo"`
+/// leem os outros arquivos do projeto (a biblioteca padrão funciona como
+/// sempre). No erro, devolve também o mapa de posições dos arquivos lidos.
+pub fn compilar_web(p: &ProjetoWeb) -> Result<Projeto, (Mapa, Vec<Diagnostico>)> {
+    let ler = |caminho: &Path| p.ler_arquivo(caminho);
+    gandr_cli::compilar_projeto(
+        Path::new(&p.principal),
+        &p.principal,
+        p.texto_principal(),
+        &ler,
+    )
+    .map_err(|(modulos, d)| {
+        let mapa = if modulos.is_empty() {
+            Mapa::unico(&p.principal, p.texto_principal())
         } else {
-            None
-        }
-    };
-    gandr_cli::compilar_projeto(Path::new(NOME_ARQUIVO), NOME_ARQUIVO, codigo, &ler)
-        .map_err(|(_, d)| d)
+            Mapa::de_modulos(&modulos)
+        };
+        (mapa, d)
+    })
 }
 
 /// Erros, avisos e dicas do código (lista JSON de [`diagnostico_json`]).
 pub fn verificar(codigo: &str) -> Json {
-    let ds = match compilar(codigo) {
-        Ok(p) => p.avisos,
-        Err(ds) => ds,
-    };
-    diagnosticos_json(&ds, codigo)
+    verificar_projeto(&ProjetoWeb::de_um(codigo))
 }
 
-fn erro_json(codigo: &str, e: &gandr_vm::ErroExec) -> Json {
-    let (linha, coluna) = match e.span {
+/// Erros, avisos e dicas do arquivo principal do projeto e dos arquivos que
+/// ele importa (cada diagnóstico diz o `arquivo`).
+pub fn verificar_projeto(p: &ProjetoWeb) -> Json {
+    match compilar_web(p) {
+        Ok(proj) => diagnosticos_no_mapa(&proj.avisos, &Mapa::de_modulos(&proj.modulos)),
+        Err((mapa, ds)) => diagnosticos_no_mapa(&ds, &mapa),
+    }
+}
+
+fn erro_json(mapa: &Mapa, e: &gandr_vm::ErroExec) -> Json {
+    match e.span {
         Some(s) => {
-            let (l, c) = posicao(codigo, s.inicio);
-            (Json::from(l), Json::from(c))
+            let (a, l, c) = mapa.local(s.inicio);
+            Json::objeto()
+                .com("codigo", e.codigo)
+                .com("mensagem", e.mensagem.clone())
+                .com("arquivo", a)
+                .com("linha", l)
+                .com("coluna", c)
         }
-        None => (Json::Nulo, Json::Nulo),
-    };
-    Json::objeto()
-        .com("codigo", e.codigo)
-        .com("mensagem", e.mensagem.clone())
-        .com("linha", linha)
-        .com("coluna", coluna)
+        None => Json::objeto()
+            .com("codigo", e.codigo)
+            .com("mensagem", e.mensagem.clone())
+            .com("arquivo", Json::Nulo)
+            .com("linha", Json::Nulo)
+            .com("coluna", Json::Nulo),
+    }
 }
 
 fn contadores_json(c: &gandr_vm::Contadores) -> Json {
@@ -169,27 +210,33 @@ fn contadores_json(c: &gandr_vm::Contadores) -> Json {
 }
 
 /// Compila e roda o programa com a entrada dada (uma linha por `leia`).
-/// Devolve `{"saida", "erro": null | {"codigo", "mensagem", "linha", "coluna"},
-/// "compilou", "diagnosticos", "contadores"}`. O erro de execução também
-/// aparece em `diagnosticos`, com explicação, sugestão e pilha.
+/// Devolve `{"saida", "erro": null | {"codigo", "mensagem", "arquivo", "linha",
+/// "coluna"}, "compilou", "diagnosticos", "contadores"}`. O erro de execução
+/// também aparece em `diagnosticos`, com explicação, sugestão e pilha.
 pub fn executar(codigo: &str, entrada: &str, limite: Option<u64>) -> Json {
-    let p = match compilar(codigo) {
-        Ok(p) => p,
-        Err(ds) => {
+    executar_projeto(&ProjetoWeb::de_um(codigo), entrada, limite)
+}
+
+/// Como [`executar`], rodando o arquivo principal de um projeto.
+pub fn executar_projeto(p: &ProjetoWeb, entrada: &str, limite: Option<u64>) -> Json {
+    let proj = match compilar_web(p) {
+        Ok(proj) => proj,
+        Err((mapa, ds)) => {
             return Json::objeto()
                 .com("saida", "")
                 .com("erro", Json::Nulo)
                 .com("compilou", false)
-                .com("diagnosticos", diagnosticos_json(&ds, codigo))
+                .com("diagnosticos", diagnosticos_no_mapa(&ds, &mapa))
                 .com("contadores", Json::Nulo)
         }
     };
+    let mapa = Mapa::de_modulos(&proj.modulos);
     let captura = Captura::com_entrada(entrada);
     let saida = captura.saida.clone();
     let mut vm = gandr_cli::nova_vm(Box::new(captura));
     vm.limite_passos = Some(limite.unwrap_or(LIMITE_PADRAO));
-    let mut ds = p.avisos.clone();
-    let r = gandr_cli::executar_projeto(&mut vm, &p);
+    let mut ds = proj.avisos.clone();
+    let r = gandr_cli::executar_projeto(&mut vm, &proj);
     let contadores = vm.contadores;
     drop(vm);
     // E0000 é o fim pedido pelo próprio programa (sistema.sair), não um erro.
@@ -200,9 +247,9 @@ pub fn executar(codigo: &str, entrada: &str, limite: Option<u64>) -> Json {
     let saida = saida.borrow().clone();
     Json::objeto()
         .com("saida", saida)
-        .com("erro", erro.as_ref().map(|e| erro_json(codigo, e)))
+        .com("erro", erro.as_ref().map(|e| erro_json(&mapa, e)))
         .com("compilou", true)
-        .com("diagnosticos", diagnosticos_json(&ds, codigo))
+        .com("diagnosticos", diagnosticos_no_mapa(&ds, &mapa))
         .com("contadores", contadores_json(&contadores))
 }
 
@@ -211,19 +258,26 @@ pub fn executar(codigo: &str, entrada: &str, limite: Option<u64>) -> Json {
 /// (`rastreio::rastro_json`) com mais dois campos: `compilou` e
 /// `diagnosticos` (erros de compilação, avisos e o erro de execução).
 pub fn rastrear(codigo: &str, entrada: &str, max_passos: usize) -> Json {
-    let p = match compilar(codigo) {
-        Ok(p) => p,
-        Err(ds) => {
+    rastrear_projeto(&ProjetoWeb::de_um(codigo), entrada, max_passos)
+}
+
+/// Como [`rastrear`], para o arquivo principal de um projeto. Cada passo diz
+/// em que `arquivo` está.
+pub fn rastrear_projeto(p: &ProjetoWeb, entrada: &str, max_passos: usize) -> Json {
+    let proj = match compilar_web(p) {
+        Ok(proj) => proj,
+        Err((mapa, ds)) => {
             return Json::objeto()
-                .com("arquivo", NOME_ARQUIVO)
+                .com("arquivo", p.principal.as_str())
                 .com("saida", "")
                 .com("erro", Json::Nulo)
                 .com("truncado", false)
                 .com("passos", Json::Lista(Vec::new()))
                 .com("compilou", false)
-                .com("diagnosticos", diagnosticos_json(&ds, codigo))
+                .com("diagnosticos", diagnosticos_no_mapa(&ds, &mapa))
         }
     };
+    let mapa = Mapa::de_modulos(&proj.modulos);
     let opcoes = OpcoesRastreio {
         maximo_passos: if max_passos == 0 {
             PASSOS_PADRAO
@@ -232,14 +286,15 @@ pub fn rastrear(codigo: &str, entrada: &str, max_passos: usize) -> Json {
         },
         ..Default::default()
     };
-    let r = rastreio::rastrear(&p, entrada, &opcoes);
-    let mut ds = p.avisos.clone();
+    let r = rastreio::rastrear(&proj, entrada, &opcoes);
+    let mut ds = proj.avisos.clone();
     if let Some(e) = &r.erro {
         ds.push(e.para_diagnostico());
     }
-    let mut j = rastreio::rastro_json(&p, &r);
+    let mut j = rastreio::rastro_json(&proj, &r);
+    j.inserir("erro", r.erro.as_ref().map(|e| erro_json(&mapa, e)));
     j.inserir("compilou", true);
-    j.inserir("diagnosticos", diagnosticos_json(&ds, codigo));
+    j.inserir("diagnosticos", diagnosticos_no_mapa(&ds, &mapa));
     j
 }
 
@@ -458,3 +513,5 @@ pub fn versao() -> &'static str {
 
 #[cfg(test)]
 mod testes;
+#[cfg(test)]
+mod testes_projeto;

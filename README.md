@@ -340,7 +340,7 @@ Onde a implementação ainda difere da especificação:
 - Parâmetros sem tipo são aceitos como `qualquer` nos níveis de Algoritmos; a partir de `poo` o tipo passa a ser obrigatório, como a especificação manda.
 - Métodos de classe não podem ser `@memorizar`, porque o resultado pode depender do estado do objeto; o decorador vale para funções.
 - A sobrecarga de métodos pelo número ou tipo dos parâmetros não existe; parâmetros padrão e nomeados cobrem os mesmos casos.
-- O editor web trabalha com um arquivo só: importar outros arquivos `.gandr` e o módulo `arquivos` não funcionam no navegador.
+- No editor web, `importar` funciona entre os arquivos do projeto aberto, mas o módulo `arquivos` não lê o disco no navegador.
 - Os desenhos próprios para estruturas da biblioteca (lista ligada, árvore, grafo) chegam com o módulo `estruturas`, na fase 4.
 - O corretor limita passos, não tempo nem memória; similaridade entre respostas, modo prova e integração com Moodle e Canvas ficam para a fase 5.
 

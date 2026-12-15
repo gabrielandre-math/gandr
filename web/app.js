@@ -1,11 +1,11 @@
 // Editor web do Gandr: tudo roda no navegador (gandr.wasm num Web Worker).
 //
-// Partes: trabalhadores (execução e auxiliar), editor (textarea com camadas de
-// realce e sublinhado, números de linha, recuo automático), verificação
-// enquanto digita, execução e passo a passo, painel de memória, diagramas,
-// exemplos, arquivos e exercícios.
+// Partes: trabalhadores (execução e auxiliar), projetos com vários arquivos
+// (abas), editor (textarea com camadas de realce e sublinhado, números de
+// linha, recuo automático), verificação enquanto digita, execução e passo a
+// passo, painel de memória, diagramas, exemplos, arquivos e exercícios.
 
-/* global GandrRealce, GandrMarkdown, GandrMemoria */
+/* global GandrRealce, GandrMarkdown, GandrMemoria, GandrProjeto */
 (function () {
   'use strict';
 
@@ -83,6 +83,82 @@
     if (classe) e.className = classe;
     if (texto !== undefined) e.textContent = texto;
     return e;
+  }
+
+  /** Parte final de um caminho: "util/listas.gandr" -> "listas.gandr". */
+  function nomeBase(caminho) {
+    return String(caminho).split('/').pop();
+  }
+
+  // ===== preferências ==================================================================
+
+  const PREFERENCIAS_PADRAO = { ultimoProjeto: null, nivelPadrao: 'completo' };
+
+  function lerPreferencias() {
+    try {
+      const p = JSON.parse(recordar('gandr.preferencias') || '{}');
+      return Object.assign({}, PREFERENCIAS_PADRAO, p && typeof p === 'object' ? p : {});
+    } catch (_) {
+      return Object.assign({}, PREFERENCIAS_PADRAO);
+    }
+  }
+
+  const preferencias = lerPreferencias();
+
+  function guardarPreferencias() {
+    lembrar('gandr.preferencias', JSON.stringify(preferencias));
+  }
+
+  // ===== diálogos ======================================================================
+
+  /**
+   * Pede um texto num diálogo. `validar(texto)` devolve { nome } ou { erro }.
+   * Resolve com o texto validado ou null (cancelado).
+   */
+  function pedirTexto({ titulo, rotulo, valor, validar, botao }) {
+    const d = $('dialogoNome');
+    const campo = $('campoNome');
+    const erro = $('erroNome');
+    $('tituloDialogoNome').textContent = titulo;
+    $('rotuloNome').textContent = rotulo;
+    $('okNome').textContent = botao || 'Confirmar';
+    campo.value = valor || '';
+    erro.textContent = '';
+    if (typeof d.showModal !== 'function') {
+      const t = prompt(`${titulo}\n${rotulo}`, valor || '');
+      if (t === null) return Promise.resolve(null);
+      const v = validar ? validar(t) : { nome: t.trim() };
+      if (v.erro) {
+        aviso(v.erro, 5000);
+        return Promise.resolve(null);
+      }
+      return Promise.resolve(v.nome);
+    }
+    return new Promise((resolver) => {
+      const aoEnviar = (e) => {
+        if (e.submitter && e.submitter.value === 'cancelar') return;
+        const v = validar ? validar(campo.value) : { nome: campo.value.trim() };
+        if (v.erro || !v.nome) {
+          e.preventDefault();
+          erro.textContent = v.erro || 'Digite um nome.';
+          campo.focus();
+        }
+      };
+      const aoFechar = () => {
+        $('formNome').removeEventListener('submit', aoEnviar);
+        d.removeEventListener('close', aoFechar);
+        if (d.returnValue !== 'ok') return resolver(null);
+        const v = validar ? validar(campo.value) : { nome: campo.value.trim() };
+        resolver(v.erro ? null : v.nome);
+      };
+      $('formNome').addEventListener('submit', aoEnviar);
+      d.addEventListener('close', aoFechar);
+      d.returnValue = '';
+      d.showModal();
+      campo.focus();
+      const ponto = campo.value.lastIndexOf('.');
+      campo.setSelectionRange(0, ponto > 0 ? ponto : campo.value.length);
+    });
   }
 
   // ===== trabalhadores =================================================================
@@ -241,7 +317,7 @@
   function desenharSublinhados(t) {
     const sev = new Uint8Array(t.length + 1);
     for (const d of todosDiagnosticos()) {
-      if (!d.linha) continue;
+      if (!d.linha || !doAtivo(d)) continue;
       const ini = indiceDe(d.linha, d.coluna);
       let fim = d.fim ? indiceDe(d.fim.linha, d.fim.coluna) : ini + 1;
       if (fim <= ini) fim = ini + 1;
@@ -283,7 +359,7 @@
   function desenharCalha() {
     const porLinha = new Map();
     for (const d of todosDiagnosticos()) {
-      if (!d.linha) continue;
+      if (!d.linha || !doAtivo(d)) continue;
       porLinha.set(d.linha, Math.max(porLinha.get(d.linha) || 0, PESO[d.severidade] || 1));
     }
     const partes = [];
@@ -343,7 +419,8 @@
   }
 
   /** Leva o cursor para (linha, coluna) e seleciona até `fim`, se houver. */
-  function irPara(linha, coluna, fim) {
+  function irPara(linha, coluna, fim, arquivo) {
+    if (arquivo && atual() && arquivo !== atual().ativo) abrirAba(arquivo);
     calcularInicios(ta.value);
     const ini = indiceDe(linha, coluna || 1);
     const ate = fim ? Math.max(ini, indiceDe(fim.linha, fim.coluna)) : ini;
@@ -353,14 +430,361 @@
     mostrarProblemaDaLinha();
   }
 
-  function definirCodigo(texto, nome) {
-    ta.value = texto;
-    ta.setSelectionRange(0, 0);
-    ta.scrollTop = 0;
-    ta.scrollLeft = 0;
-    if (nome) $('nomeArquivo').textContent = nome;
+  // ===== projeto e abas de arquivos ====================================================
+
+  function armazenamento() {
+    try {
+      if (window.localStorage) return window.localStorage;
+    } catch (_) { /* bloqueado */ }
+    const m = new Map();
+    return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
+  }
+
+  const armazem = GandrProjeto.criarArmazem(armazenamento());
+  let projeto = null; // projeto do aluno, guardado no navegador
+  let projetoExercicio = null; // um arquivo só, enquanto um exercício está aberto
+  const estadoAbas = new Map(); // arquivo -> seleção e rolagem
+  let arquivoDestacado = null; // arquivo da linha destacada pelo passo a passo
+
+  /** O projeto que está no editor (o do exercício, se houver um aberto). */
+  function atual() {
+    return projetoExercicio || projeto;
+  }
+
+  function arquivoAtivo() {
+    const p = atual();
+    return p ? GandrProjeto.acharArquivo(p, p.ativo) : null;
+  }
+
+  /** O diagnóstico é do arquivo aberto no editor? */
+  function doAtivo(d) {
+    return !d.arquivo || d.arquivo === atual().ativo;
+  }
+
+  function guardarEstadoAba() {
+    const a = arquivoAtivo();
+    if (!a) return;
+    a.texto = ta.value;
+    estadoAbas.set(a.nome, { ini: ta.selectionStart, fim: ta.selectionEnd, topo: ta.scrollTop, esquerda: ta.scrollLeft });
+  }
+
+  /** Mostra no editor o arquivo ativo do projeto atual. */
+  function carregarAtivo(opcoes = {}) {
+    const a = arquivoAtivo();
+    if (!a) return;
+    ta.value = a.texto;
+    const e = estadoAbas.get(a.nome);
+    if (e) {
+      ta.setSelectionRange(Math.min(e.ini, ta.value.length), Math.min(e.fim, ta.value.length));
+      ta.scrollTop = e.topo;
+      ta.scrollLeft = e.esquerda;
+    } else {
+      ta.setSelectionRange(0, 0);
+      ta.scrollTop = 0;
+      ta.scrollLeft = 0;
+    }
+    diagnosticos = [];
+    if (linhaDestacada && arquivoDestacado !== a.nome) destacarLinha(null);
+    desenharAbas();
+    aoMudarCodigo({ troca: !opcoes.mudou });
+  }
+
+  /** Abre a aba de um arquivo do projeto atual. */
+  function abrirAba(nome) {
+    const p = atual();
+    if (!nome || !GandrProjeto.acharArquivo(p, nome)) return false;
+    if (p.ativo === nome) return true;
+    guardarEstadoAba();
+    p.ativo = nome;
+    carregarAtivo();
+    salvarDepois();
+    return true;
+  }
+
+  function desenharAbas() {
+    const p = atual();
+    const caixa = $('abasArquivos');
+    caixa.textContent = '';
+    for (const a of p.arquivos) {
+      const ativa = a.nome === p.ativo;
+      const aba = criar('div', 'aba-arquivo');
+      aba.dataset.ativa = ativa ? 'sim' : 'nao';
+      const b = criar('button', 'nome-aba');
+      b.type = 'button';
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', String(ativa));
+      b.tabIndex = ativa ? 0 : -1;
+      if (a.nome === p.principal && p.arquivos.length > 1) {
+        const m = criar('span', 'marca-principal', '★');
+        m.title = 'Arquivo principal (o que Executar roda)';
+        b.appendChild(m);
+      }
+      b.appendChild(document.createTextNode(a.nome));
+      b.title = a.nome === p.principal ? `${a.nome} (principal)` : a.nome;
+      b.addEventListener('click', () => abrirAba(a.nome));
+      b.addEventListener('dblclick', () => renomearArquivo(a.nome));
+      b.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        const i = p.arquivos.findIndex((x) => x.nome === a.nome);
+        const prox = p.arquivos[(i + (e.key === 'ArrowRight' ? 1 : p.arquivos.length - 1)) % p.arquivos.length];
+        abrirAba(prox.nome);
+        const alvo = [...caixa.querySelectorAll('.nome-aba')][p.arquivos.indexOf(prox)];
+        if (alvo) alvo.focus();
+        e.preventDefault();
+      });
+      aba.appendChild(b);
+      if (!projetoExercicio) {
+        const mais = criar('button', 'acoes-aba', '⋯');
+        mais.type = 'button';
+        mais.setAttribute('aria-label', `Ações do arquivo ${a.nome}`);
+        mais.setAttribute('aria-haspopup', 'menu');
+        mais.addEventListener('click', (e) => abrirMenuArquivo(a.nome, e.currentTarget));
+        aba.appendChild(mais);
+      }
+      caixa.appendChild(aba);
+    }
+    $('btNovoArquivo').hidden = !!projetoExercicio;
+    $('nomeProjeto').textContent = projetoExercicio ? 'exercício' : projeto.nome;
+    const ativa = caixa.querySelector('[data-ativa="sim"]');
+    if (ativa && ativa.scrollIntoView) ativa.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+
+  let temporizadorProjeto = null;
+  function salvarDepois() {
+    clearTimeout(temporizadorProjeto);
+    temporizadorProjeto = setTimeout(salvarAgora, 500);
+  }
+
+  /** Guarda o projeto (ou a resposta do exercício) no navegador. */
+  function salvarAgora() {
+    clearTimeout(temporizadorProjeto);
+    const a = arquivoAtivo();
+    if (a) a.texto = ta.value;
+    if (projetoExercicio) {
+      if (exercicio) lembrar(exercicio.chave, projetoExercicio.arquivos[0].texto);
+      return;
+    }
+    if (!projeto || projeto.temporario) return;
+    projeto.alterado = Date.now();
+    armazem.salvar(projeto);
+    if (preferencias.ultimoProjeto !== projeto.id) {
+      preferencias.ultimoProjeto = projeto.id;
+      guardarPreferencias();
+    }
+  }
+
+  /**
+   * Troca o projeto do editor. Um projeto `temporario` (exemplo, link
+   * compartilhado) só é guardado quando o aluno muda alguma coisa nele.
+   */
+  function trocarProjeto(novo) {
+    salvarAgora();
+    if (exercicio) fecharExercicio(true);
+    projeto = GandrProjeto.arrumar(novo);
+    estadoAbas.clear();
     diagnosticosExtras = [];
-    aoMudarCodigo();
+    $('entrada').value = projeto.entrada || '';
+    painelMemoria.limpar();
+    carregarAtivo({ mudou: true });
+    if (!projeto.temporario) salvarAgora();
+  }
+
+  function nivelInicial() {
+    return GandrProjeto.textoInicial(preferencias.nivelPadrao);
+  }
+
+  async function novoProjeto() {
+    const nome = await pedirTexto({
+      titulo: 'Novo projeto',
+      rotulo: 'Nome do projeto',
+      valor: `Projeto ${armazem.listar().length + 1}`,
+      botao: 'Criar',
+    });
+    if (!nome) return;
+    trocarProjeto(GandrProjeto.novoProjeto(nome, [{ nome: 'programa.gandr', texto: nivelInicial() }]));
+    aviso(`Projeto criado: ${nome}`);
+  }
+
+  function abrirListaDeProjetos() {
+    salvarAgora();
+    const lista = $('listaProjetos');
+    lista.textContent = '';
+    const projetos = armazem.listar();
+    if (!projetos.length) lista.appendChild(criar('li', 'vazio', 'Nenhum projeto guardado ainda.'));
+    for (const item of projetos) {
+      const li = criar('li', projeto && item.id === projeto.id && !projetoExercicio ? 'atual' : '');
+      const info = criar('div', 'info');
+      info.appendChild(criar('strong', '', item.nome));
+      info.appendChild(criar('span', '', `alterado em ${new Date(item.alterado || Date.now()).toLocaleString('pt-BR')}`));
+      li.appendChild(info);
+      const abrir = criar('button', '', 'Abrir');
+      abrir.type = 'button';
+      abrir.addEventListener('click', () => {
+        const p = armazem.carregar(item.id);
+        $('dialogoProjetos').close();
+        if (!p) {
+          aviso('Não consegui ler esse projeto.');
+          return;
+        }
+        trocarProjeto(p);
+        aviso(`Projeto aberto: ${p.nome}`);
+      });
+      li.appendChild(abrir);
+      const apagar = criar('button', 'discreto perigo', 'Apagar');
+      apagar.type = 'button';
+      apagar.addEventListener('click', () => {
+        if (!confirm(`Apagar o projeto "${item.nome}" deste navegador? Isso não pode ser desfeito.`)) return;
+        apagarProjeto(item.id);
+        abrirListaDeProjetos();
+      });
+      li.appendChild(apagar);
+      lista.appendChild(li);
+    }
+    const d = $('dialogoProjetos');
+    if (!d.open) {
+      if (typeof d.showModal === 'function') d.showModal();
+      else d.setAttribute('open', '');
+    }
+  }
+
+  async function renomearProjeto() {
+    if (projetoExercicio) return aviso('Feche o exercício para mexer nos projetos.');
+    const nome = await pedirTexto({ titulo: 'Renomear projeto', rotulo: 'Novo nome do projeto', valor: projeto.nome, botao: 'Renomear' });
+    if (!nome) return;
+    projeto.nome = nome;
+    delete projeto.temporario;
+    salvarAgora();
+    desenharAbas();
+  }
+
+  function apagarProjeto(id) {
+    armazem.apagar(id);
+    if (projeto && projeto.id === id && !projetoExercicio) {
+      const outro = armazem.listar()[0];
+      const p = (outro && armazem.carregar(outro.id)) || GandrProjeto.novoProjeto('Meu projeto', [{ nome: 'programa.gandr', texto: nivelInicial() }]);
+      projeto = null;
+      trocarProjeto(p);
+    }
+  }
+
+  function apagarProjetoAtual() {
+    if (projetoExercicio) return aviso('Feche o exercício para mexer nos projetos.');
+    if (!confirm(`Apagar o projeto "${projeto.nome}" deste navegador? Isso não pode ser desfeito. Exporte antes se quiser guardar uma cópia.`)) return;
+    const nome = projeto.nome;
+    apagarProjeto(projeto.id);
+    aviso(`Projeto apagado: ${nome}`);
+  }
+
+  async function novoArquivo() {
+    if (projetoExercicio) return aviso('O exercício tem um arquivo só.');
+    const nomes = projeto.arquivos.map((a) => a.nome);
+    const nome = await pedirTexto({
+      titulo: 'Novo arquivo',
+      rotulo: 'Nome do arquivo (por exemplo util.gandr ou modelos/pessoa.gandr)',
+      valor: 'novo.gandr',
+      validar: (t) => GandrProjeto.validarNomeArquivo(t, nomes),
+      botao: 'Criar',
+    });
+    if (!nome) return;
+    guardarEstadoAba();
+    GandrProjeto.criarArquivo(projeto, nome, nivelInicial());
+    delete projeto.temporario;
+    carregarAtivo();
+    salvarAgora();
+    ta.focus();
+  }
+
+  async function renomearArquivo(antigo) {
+    if (projetoExercicio) return;
+    const nomes = projeto.arquivos.map((a) => a.nome);
+    const nome = await pedirTexto({
+      titulo: 'Renomear arquivo',
+      rotulo: 'Novo nome (os importar que usam o nome antigo não mudam sozinhos)',
+      valor: antigo,
+      validar: (t) => GandrProjeto.validarNomeArquivo(t, nomes, antigo),
+      botao: 'Renomear',
+    });
+    if (!nome || nome === antigo) return;
+    guardarEstadoAba();
+    GandrProjeto.renomearArquivo(projeto, antigo, nome);
+    if (estadoAbas.has(antigo)) {
+      estadoAbas.set(nome, estadoAbas.get(antigo));
+      estadoAbas.delete(antigo);
+    }
+    for (const d of diagnosticosExtras) if (d.arquivo === antigo) d.arquivo = nome;
+    delete projeto.temporario;
+    desenharAbas();
+    salvarAgora();
+    agendarVerificacao(0);
+  }
+
+  function apagarArquivo(nome) {
+    if (projetoExercicio) return;
+    if (projeto.arquivos.length <= 1) return aviso('O projeto precisa ter pelo menos um arquivo.');
+    if (!confirm(`Apagar o arquivo ${nome} do projeto? Isso não pode ser desfeito.`)) return;
+    guardarEstadoAba();
+    GandrProjeto.apagarArquivo(projeto, nome);
+    estadoAbas.delete(nome);
+    diagnosticosExtras = diagnosticosExtras.filter((d) => d.arquivo !== nome);
+    delete projeto.temporario;
+    carregarAtivo();
+    salvarAgora();
+    aviso(`Arquivo apagado: ${nome}`);
+  }
+
+  function definirPrincipal(nome) {
+    if (projetoExercicio) return;
+    projeto.principal = nome;
+    delete projeto.temporario;
+    desenharAbas();
+    salvarAgora();
+    aviso(`${nome} agora é o arquivo principal: é ele que Executar e Passo a passo rodam.`);
+  }
+
+  // menu de cada aba
+  let arquivoDoMenu = null;
+  function abrirMenuArquivo(nome, botao) {
+    const m = $('menuArquivo');
+    arquivoDoMenu = nome;
+    $('btPrincipalArquivo').disabled = nome === projeto.principal;
+    $('btApagarArquivo').disabled = projeto.arquivos.length <= 1;
+    m.hidden = false;
+    const r = botao.getBoundingClientRect();
+    m.style.left = `${Math.min(r.left, window.innerWidth - m.offsetWidth - 8)}px`;
+    m.style.top = `${r.bottom + 4}px`;
+    m.querySelector('button:not(:disabled)').focus();
+  }
+
+  function fecharMenus(excetoAlvo) {
+    const menuP = $('menuProjeto');
+    if (!menuP.hidden && !(excetoAlvo && $('menuProjetoCaixa').contains(excetoAlvo))) {
+      menuP.hidden = true;
+      $('btMenuProjeto').setAttribute('aria-expanded', 'false');
+    }
+    const menuA = $('menuArquivo');
+    if (!menuA.hidden && !(excetoAlvo && (menuA.contains(excetoAlvo) || (excetoAlvo.classList && excetoAlvo.classList.contains('acoes-aba'))))) {
+      menuA.hidden = true;
+    }
+  }
+
+  // ===== exportar e importar ===========================================================
+
+  function exportarProjeto(tipo) {
+    salvarAgora();
+    const p = atual();
+    const base = nomeDeArquivo(p.nome || 'projeto');
+    if (tipo === 'zip') baixar(`${base}.zip`, GandrProjeto.criarZip(p), 'application/zip');
+    else baixar(`${base}.json`, GandrProjeto.exportarJson(p), 'application/json;charset=utf-8');
+    aviso(`Projeto exportado como ${base}.${tipo}`);
+  }
+
+  async function importarProjeto(arquivo) {
+    const bytes = new Uint8Array(await arquivo.arrayBuffer());
+    let p;
+    if (bytes[0] === 0x50 && bytes[1] === 0x4b) p = await GandrProjeto.importarZip(bytes);
+    else p = GandrProjeto.importarJson(new TextDecoder().decode(bytes));
+    trocarProjeto(p);
+    aviso(`Projeto importado: ${p.nome} (${p.arquivos.length} ${p.arquivos.length === 1 ? 'arquivo' : 'arquivos'})`);
   }
 
   /** Insere texto no lugar da seleção, mantendo o desfazer do navegador. */
@@ -462,8 +886,11 @@
 
   ta.addEventListener('scroll', sincronizarRolagem);
   ta.addEventListener('input', () => {
-    diagnosticosExtras = diagnosticosExtras.filter((d) => d.proibida);
-    aoMudarCodigo();
+    const a = arquivoAtivo();
+    if (a) a.texto = ta.value;
+    if (projeto && projeto.temporario && !projetoExercicio) delete projeto.temporario;
+    diagnosticosExtras = diagnosticosExtras.filter((d) => d.proibida || !doAtivo(d));
+    aoMudarCodigo({ mudou: true });
   });
   for (const ev of ['keyup', 'click', 'select']) ta.addEventListener(ev, mostrarProblemaDaLinha);
 
@@ -472,7 +899,7 @@
     calcularInicios(ta.value);
     const linha = linhaDoIndice(ta.selectionStart);
     const daLinha = todosDiagnosticos()
-      .filter((d) => d.linha && d.linha <= linha && (d.fim ? d.fim.linha : d.linha) >= linha)
+      .filter((d) => d.linha && doAtivo(d) && d.linha <= linha && (d.fim ? d.fim.linha : d.linha) >= linha)
       .sort((a, b) => (PESO[b.severidade] || 0) - (PESO[a.severidade] || 0));
     caixa.textContent = '';
     if (!daLinha.length) return;
@@ -484,16 +911,14 @@
   // ===== verificação enquanto digita ===================================================
 
   let temporizadorVerificacao = null;
-  let temporizadorSalvar = null;
   let versaoCodigo = 0;
 
-  function aoMudarCodigo() {
+  function aoMudarCodigo(opcoes = {}) {
     versaoCodigo++;
     desenharEditor();
-    agendarVerificacao();
-    clearTimeout(temporizadorSalvar);
-    temporizadorSalvar = setTimeout(salvarCodigo, 500);
-    if (painelMemoria.ativo()) {
+    agendarVerificacao(opcoes.troca ? 0 : undefined);
+    salvarDepois();
+    if (opcoes.mudou && painelMemoria.ativo()) {
       if (linhaDestacada) destacarLinha(null);
       $('mAviso').hidden = false;
       $('mAviso').textContent = 'O código mudou depois desta gravação. Clique em Passo a passo de novo para ver o programa atual.';
@@ -509,8 +934,12 @@
     const versao = versaoCodigo;
     const codigo = ta.value;
     const situacao = $('situacaoVerificacao');
+    const p = atual();
+    if (!p) return;
+    const a = arquivoAtivo();
+    if (a) a.texto = codigo;
     try {
-      const ds = await auxiliar.chamar('verificar', codigo);
+      const ds = await auxiliar.chamar('verificarProjeto', GandrProjeto.paraVm(p, p.ativo));
       let proibidas = [];
       if (exercicio && exercicio.dados.funcoes_proibidas && exercicio.dados.funcoes_proibidas.length) {
         proibidas = await auxiliar.chamar('usosProibidos', codigo, exercicio.dados.funcoes_proibidas);
@@ -534,10 +963,13 @@
       mostrarProibidas(proibidas);
       redesenharMarcas();
       desenharProblemas();
-      const erros = ds.filter((d) => d.severidade === 'erro').length;
-      situacao.classList.toggle('ruim', erros > 0);
+      const erros = ds.filter((d) => d.severidade === 'erro' && doAtivo(d)).length;
+      const deOutros = ds.filter((d) => d.severidade === 'erro' && !doAtivo(d)).length;
+      situacao.classList.toggle('ruim', erros + deOutros > 0);
       situacao.classList.toggle('bom', erros === 0);
-      situacao.textContent = erros === 0 ? 'sem erros' : erros === 1 ? '1 erro' : `${erros} erros`;
+      situacao.classList.toggle('bom', erros + deOutros === 0);
+      situacao.textContent = (erros === 0 ? 'sem erros' : erros === 1 ? '1 erro' : `${erros} erros`)
+        + (deOutros ? ` (e ${deOutros} em arquivos importados)` : '');
     } catch (e) {
       situacao.textContent = `não consegui verificar: ${e.message}`;
       situacao.classList.add('ruim');
@@ -547,9 +979,12 @@
   function desenharProblemas() {
     const lista = $('listaProblemas');
     lista.textContent = '';
+    const ativo = atual() ? atual().ativo : '';
     const todos = todosDiagnosticos()
       .slice()
-      .sort((a, b) => (a.linha || 1e9) - (b.linha || 1e9) || (a.coluna || 0) - (b.coluna || 0));
+      .sort((a, b) => Number(!doAtivo(a)) - Number(!doAtivo(b))
+        || String(a.arquivo || '').localeCompare(String(b.arquivo || ''))
+        || (a.linha || 1e9) - (b.linha || 1e9) || (a.coluna || 0) - (b.coluna || 0));
     for (const d of todos) {
       const li = criar('li');
       const b = criar('button', 'problema');
@@ -558,12 +993,13 @@
       const corpo = criar('span');
       corpo.appendChild(criar('span', 'msg', d.mensagem));
       corpo.appendChild(document.createTextNode(' '));
-      const lugar = d.linha ? `linha ${d.linha}, coluna ${d.coluna}` : 'sem posição';
+      const outro = d.arquivo && d.arquivo !== ativo ? `${d.arquivo}, ` : '';
+      const lugar = d.linha ? `${outro}linha ${d.linha}, coluna ${d.coluna}` : 'sem posição';
       corpo.appendChild(criar('span', 'lugar', `${lugar} · ${d.codigo}`));
       b.appendChild(corpo);
       if (d.sugestao) b.appendChild(criar('span', 'sug', `sugestão: ${d.sugestao}`));
       else if (d.explicacao) b.appendChild(criar('span', 'sug', d.explicacao));
-      if (d.linha) b.addEventListener('click', () => irPara(d.linha, d.coluna, d.fim));
+      if (d.linha) b.addEventListener('click', () => irPara(d.linha, d.coluna, d.fim, d.arquivo));
       b.setAttribute('aria-label', `${d.severidade} na ${lugar}: ${d.mensagem}`);
       li.appendChild(b);
       if (/^[EWD]\d{4}$/.test(d.codigo)) {
@@ -644,10 +1080,16 @@
     }
   }
 
-  function linkDeLinha(linha, coluna, rotulo) {
-    const b = criar('button', 'link-linha', rotulo || `linha ${linha}`);
+  /** "linha 3" ou, num projeto com vários arquivos, "util.gandr, linha 3". */
+  function textoDoLugar(linha, arquivo) {
+    const p = atual();
+    return arquivo && p && p.arquivos.length > 1 ? `${arquivo}, linha ${linha}` : `linha ${linha}`;
+  }
+
+  function linkDeLinha(linha, coluna, rotulo, arquivo) {
+    const b = criar('button', 'link-linha', rotulo || textoDoLugar(linha, arquivo));
     b.type = 'button';
-    b.addEventListener('click', () => irPara(linha, coluna || 1));
+    b.addEventListener('click', () => irPara(linha, coluna || 1, null, arquivo));
     return b;
   }
 
@@ -662,7 +1104,7 @@
     if (e.linha) {
       const p = criar('p');
       p.appendChild(document.createTextNode('O programa parou na '));
-      p.appendChild(linkDeLinha(e.linha, e.coluna));
+      p.appendChild(linkDeLinha(e.linha, e.coluna, null, e.arquivo));
       p.appendChild(document.createTextNode('.'));
       caixa.appendChild(p);
     }
@@ -673,7 +1115,7 @@
       p.appendChild(document.createTextNode('Chamadas: '));
       d.pilha.forEach((q, i) => {
         if (i) p.appendChild(document.createTextNode(' ← '));
-        p.appendChild(linkDeLinha(q.linha, q.coluna, `${q.funcao} (linha ${q.linha})`));
+        p.appendChild(linkDeLinha(q.linha, q.coluna, `${q.funcao} (${textoDoLugar(q.linha, q.arquivo)})`, q.arquivo));
       });
       caixa.appendChild(p);
     }
@@ -695,7 +1137,7 @@
     for (const d of erros.slice(0, 5)) {
       const p = criar('p');
       if (d.linha) {
-        p.appendChild(linkDeLinha(d.linha, d.coluna));
+        p.appendChild(linkDeLinha(d.linha, d.coluna, null, d.arquivo));
         p.appendChild(document.createTextNode(': '));
       }
       p.appendChild(document.createTextNode(`${d.mensagem} (${d.codigo})`));
@@ -716,7 +1158,8 @@
 
   async function executar() {
     if (rodando) return;
-    const codigo = ta.value;
+    salvarAgora();
+    const p = atual();
     const entrada = $('entrada').value;
     mostrarAba('Saida');
     $('saida').textContent = '';
@@ -724,7 +1167,7 @@
     definirRodando(true, 'Executando...');
     const inicio = performance.now();
     try {
-      const r = await execucao.chamar('executar', codigo, entrada, LIMITE_EXECUCAO);
+      const r = await execucao.chamar('executarProjeto', GandrProjeto.paraVm(p), entrada, LIMITE_EXECUCAO);
       const ms = Math.round(performance.now() - inicio);
       $('saida').textContent = r.saida;
       const s = $('situacaoExecucao');
@@ -750,12 +1193,13 @@
 
   async function passoAPasso() {
     if (rodando) return;
-    const codigo = ta.value;
+    salvarAgora();
+    const p = atual();
     const entrada = $('entrada').value;
     definirRodando(true, 'Gravando os passos...');
     $('mAviso').hidden = true;
     try {
-      const r = await execucao.chamar('rastrear', codigo, entrada, MAX_PASSOS_RASTRO);
+      const r = await execucao.chamar('rastrearProjeto', GandrProjeto.paraVm(p), entrada, MAX_PASSOS_RASTRO);
       if (!r.compilou) {
         mostrarAba('Saida');
         $('saida').textContent = '';
@@ -803,7 +1247,15 @@
       setas: $('mSetas'),
       saida: $('mSaida'),
     },
-    (passo) => destacarLinha(passo ? passo.linha : null),
+    (passo) => {
+      if (!passo) {
+        destacarLinha(null);
+        return;
+      }
+      if (passo.arquivo && atual() && passo.arquivo !== atual().ativo) abrirAba(passo.arquivo);
+      arquivoDestacado = passo.arquivo || (atual() && atual().ativo);
+      destacarLinha(passo.linha);
+    },
   );
 
   // ===== formatar ======================================================================
@@ -911,10 +1363,12 @@
       try {
         const r = await fetch(`exemplos/${ex.arquivo}`);
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        fecharExercicio(true);
-        definirCodigo((await r.text()).replace(/\r\n?/g, '\n'), ex.arquivo);
-        $('entrada').value = ex.entrada || '';
-        aviso(`Exemplo aberto: ${ex.titulo}`);
+        const texto = (await r.text()).replace(/\r\n?/g, '\n');
+        const p = GandrProjeto.novoProjeto(`Exemplo: ${ex.titulo}`, [{ nome: ex.arquivo, texto }]);
+        p.temporario = true;
+        p.entrada = ex.entrada || '';
+        trocarProjeto(p);
+        aviso(`Exemplo aberto: ${ex.titulo}. Ele vira um projeto guardado quando você mudar algo.`);
       } catch (e) {
         aviso(`não consegui abrir o exemplo: ${e.message}`);
       }
@@ -930,8 +1384,8 @@
     const ext = (arquivo.name.split('.').pop() || '').toLowerCase();
     const dialeto = DIALETOS[ext];
     if (!dialeto) {
-      definirCodigo(texto, arquivo.name);
-      aviso(`Arquivo aberto: ${arquivo.name}`);
+      adicionarAoProjeto(arquivo.name, texto);
+      aviso(`Arquivo aberto no projeto: ${arquivo.name}`);
       return;
     }
     const r = await auxiliar.chamar('traduzir', dialeto, texto);
@@ -942,13 +1396,31 @@
       return;
     }
     const nome = arquivo.name.replace(/\.[^.]+$/, '') + '.gandr';
-    definirCodigo(r.codigo, nome);
+    adicionarAoProjeto(nome, r.codigo);
     const avisos = (r.diagnosticos || []).length;
     aviso(`${arquivo.name} (${r.dialeto}) traduzido para Gandr${avisos ? `, com ${avisos} observação(ões)` : ''}.`, 5000);
   }
 
+  /** Põe um arquivo aberto do computador no projeto (substitui, se já houver um com o mesmo nome). */
+  function adicionarAoProjeto(nome, texto) {
+    const v = GandrProjeto.validarNomeArquivo(nome.replace(/\.txt$/i, ''), []);
+    const n = v.nome || 'aberto.gandr';
+    guardarEstadoAba();
+    const existente = GandrProjeto.acharArquivo(projeto, n);
+    if (existente) {
+      if (!confirm(`O projeto já tem um arquivo ${n}. Substituir o conteúdo dele?`)) return;
+      existente.texto = texto;
+      projeto.ativo = n;
+    } else GandrProjeto.criarArquivo(projeto, n, texto);
+    delete projeto.temporario;
+    estadoAbas.delete(n);
+    carregarAtivo({ mudou: true });
+    salvarAgora();
+  }
+
   function baixarCodigo() {
-    let nome = $('nomeArquivo').textContent.trim() || 'programa.gandr';
+    const a = arquivoAtivo();
+    let nome = a ? nomeBase(a.nome) : 'programa.gandr';
     if (!nome.endsWith('.gandr')) nome += '.gandr';
     baixar(nome, ta.value);
   }
@@ -975,7 +1447,8 @@
 
   function abrirExercicio(dados, origem) {
     dados = validarExercicio(dados);
-    salvarCodigo();
+    salvarAgora();
+    guardarEstadoAba();
     exercicio = { dados, chave: chaveDoExercicio(dados), origem };
     $('abaExercicio').hidden = false;
     $('exTitulo').textContent = dados.titulo;
@@ -988,7 +1461,9 @@
     mostrarProibidas([]);
     const guardado = recordar(exercicio.chave);
     const nome = `${nomeDeArquivo(dados.titulo)}.gandr`;
-    definirCodigo(guardado !== null ? guardado : String(dados.arquivo_inicial || ''), nome);
+    projetoExercicio = GandrProjeto.novoProjeto(dados.titulo, [{ nome, texto: guardado !== null ? guardado : String(dados.arquivo_inicial || '') }]);
+    diagnosticosExtras = [];
+    carregarAtivo({ mudou: true });
     $('entrada').value = dados.testes[0] ? dados.testes[0].entrada || '' : '';
     mostrarAba('Exercicio');
     if (guardado !== null) aviso('Sua resposta guardada neste navegador foi recuperada.');
@@ -996,8 +1471,9 @@
 
   function fecharExercicio(silencioso) {
     if (!exercicio) return;
-    salvarCodigo();
+    salvarAgora();
     exercicio = null;
+    projetoExercicio = null;
     $('abaExercicio').hidden = true;
     diagnosticosExtras = diagnosticosExtras.filter((d) => !d.proibida);
     redesenharMarcas();
@@ -1009,14 +1485,10 @@
       history.replaceState(null, '', url);
     }
     if (!silencioso) {
-      definirCodigo(recordar('gandr.codigo') || '', 'programa.gandr');
+      $('entrada').value = projeto.entrada || '';
+      carregarAtivo({ mudou: true });
       aviso('Exercício fechado. Sua resposta continua guardada neste navegador.');
     }
-  }
-
-  function salvarCodigo() {
-    if (exercicio) lembrar(exercicio.chave, ta.value);
-    else lembrar('gandr.codigo', ta.value);
   }
 
   function mostrarProibidas(usos) {
@@ -1190,7 +1662,7 @@
 
   function entregar(nome) {
     lembrar('gandr.aluno', nome);
-    salvarCodigo();
+    salvarAgora();
     baixar(`${nomeDeArquivo(nome)}.gandr`, textoDaResposta(nome));
     aviso(`Resposta baixada: ${nomeDeArquivo(nome)}.gandr`);
   }
@@ -1275,6 +1747,55 @@
     }
   });
   $('btBaixar').addEventListener('click', baixarCodigo);
+  $('btMenuProjeto').addEventListener('click', () => {
+    const m = $('menuProjeto');
+    m.hidden = !m.hidden;
+    $('btMenuProjeto').setAttribute('aria-expanded', String(!m.hidden));
+    if (!m.hidden) m.querySelector('button').focus();
+  });
+  for (const id of ['menuProjeto', 'menuArquivo']) {
+    $(id).addEventListener('click', (e) => {
+      if (e.target.closest('button')) fecharMenus();
+    });
+    $(id).addEventListener('keydown', (e) => {
+      const itens = [...$(id).querySelectorAll('button:not(:disabled)')];
+      const i = itens.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        itens[(i + (e.key === 'ArrowDown' ? 1 : itens.length - 1)) % itens.length].focus();
+      } else if (e.key === 'Escape') {
+        fecharMenus();
+        (id === 'menuProjeto' ? $('btMenuProjeto') : ta).focus();
+      }
+    });
+  }
+  document.addEventListener('click', (e) => fecharMenus(e.target), true);
+  $('btNovoProjeto').addEventListener('click', novoProjeto);
+  $('btAbrirProjeto').addEventListener('click', abrirListaDeProjetos);
+  $('btRenomearProjeto').addEventListener('click', renomearProjeto);
+  $('btApagarProjeto').addEventListener('click', apagarProjetoAtual);
+  $('btExportarZip').addEventListener('click', () => exportarProjeto('zip'));
+  $('btExportarJson').addEventListener('click', () => exportarProjeto('json'));
+  $('btImportarProjeto').addEventListener('click', () => $('arquivoProjeto').click());
+  $('arquivoProjeto').addEventListener('change', async (e) => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    try {
+      await importarProjeto(f);
+    } catch (erro) {
+      aviso(`Não consegui importar o projeto: ${erro.message}`, 7000);
+    }
+  });
+  $('btNovoArquivo').addEventListener('click', novoArquivo);
+  $('btRenomearArquivo').addEventListener('click', () => renomearArquivo(arquivoDoMenu));
+  $('btPrincipalArquivo').addEventListener('click', () => definirPrincipal(arquivoDoMenu));
+  $('btApagarArquivo').addEventListener('click', () => apagarArquivo(arquivoDoMenu));
+  $('entrada').addEventListener('input', () => {
+    if (projetoExercicio || !projeto) return;
+    projeto.entrada = $('entrada').value;
+    salvarDepois();
+  });
   $('btAbrirExercicio').addEventListener('click', () => $('arquivoExercicio').click());
   $('arquivoExercicio').addEventListener('change', async (e) => {
     const f = e.target.files && e.target.files[0];
@@ -1325,7 +1846,7 @@
     e.preventDefault();
   });
 
-  window.addEventListener('beforeunload', salvarCodigo);
+  window.addEventListener('beforeunload', salvarAgora);
 
   // ===== começo ========================================================================
 
@@ -1348,12 +1869,26 @@ escreva("Soma das notas: \${soma}")
 escreva("5! = \${fatorial(5)}")
 `;
 
+  /** Último projeto aberto, o código do editor antigo ou um projeto novo de boas-vindas. */
+  function projetoInicial() {
+    const ultimo = preferencias.ultimoProjeto && armazem.carregar(preferencias.ultimoProjeto);
+    if (ultimo) return ultimo;
+    const primeiro = armazem.listar()[0];
+    const guardado = primeiro && armazem.carregar(primeiro.id);
+    if (guardado) return guardado;
+    const migrado = armazem.migrarAntigo();
+    if (migrado && migrado.arquivos[0].texto.trim()) return migrado;
+    return GandrProjeto.novoProjeto('Meu projeto', [{ nome: 'programa.gandr', texto: BOAS_VINDAS }]);
+  }
+
   async function comecar() {
     prepararExemplos();
+    projeto = projetoInicial();
+    $('entrada').value = projeto.entrada || '';
     const veioDaUrl = await exercicioDaUrl();
     if (!veioDaUrl) {
-      const guardado = recordar('gandr.codigo');
-      definirCodigo(guardado !== null && guardado.trim() ? guardado : BOAS_VINDAS, 'programa.gandr');
+      carregarAtivo();
+      salvarAgora();
     }
     desenharProblemas();
   }

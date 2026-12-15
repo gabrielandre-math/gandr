@@ -31,6 +31,13 @@
 //! | `explicar` | código do erro |
 //! | `usos_proibidos` | código, lista JSON de nomes |
 //! | `versao` | (nada) |
+//! | `verificar_projeto` | projeto |
+//! | `executar_projeto` | projeto, entrada, limite (`f64`) |
+//! | `rastrear_projeto` | projeto, entrada, máximo de passos (`f64`) |
+//!
+//! Um "projeto" é o JSON `{"principal": caminho, "arquivos": {caminho: texto}}`
+//! descrito em [`crate::projeto`]. Se ele não puder ser lido, a resposta é
+//! `{"erro_interno": mensagem}`.
 //!
 //! Antes de executar ou rastrear, a página informa a hora e a semente do
 //! aleatório com `definir_relogio(ms)` e `definir_semente(s)` (no navegador
@@ -239,4 +246,58 @@ pub extern "C" fn definir_semente(s: f64) {
     gandr_vm::relogio::definir_semente(misturar(s.abs() as u64));
     #[cfg(not(target_arch = "wasm32"))]
     let _ = s;
+}
+
+/// Lê o projeto mandado pelo JavaScript ou responde `{"erro_interno"}`.
+///
+/// # Safety
+/// `(p, n)` precisa apontar para `n` bytes válidos.
+unsafe fn projeto(p: *const u8, n: usize) -> Result<crate::ProjetoWeb, *mut u8> {
+    crate::ProjetoWeb::ler(&texto(p, n))
+        .map_err(|e| responder_json(Json::objeto().com("erro_interno", e)))
+}
+
+/// # Safety
+/// `(p, pn)` precisa apontar para `pn` bytes válidos.
+#[no_mangle]
+pub unsafe extern "C" fn verificar_projeto(p: *const u8, pn: usize) -> *mut u8 {
+    match projeto(p, pn) {
+        Ok(pr) => responder_json(crate::verificar_projeto(&pr)),
+        Err(r) => r,
+    }
+}
+
+/// # Safety
+/// Cada par `(ptr, n)` precisa apontar para `n` bytes válidos.
+#[no_mangle]
+pub unsafe extern "C" fn executar_projeto(
+    p: *const u8,
+    pn: usize,
+    e: *const u8,
+    en: usize,
+    limite: f64,
+) -> *mut u8 {
+    match projeto(p, pn) {
+        Ok(pr) => responder_json(crate::executar_projeto(&pr, &texto(e, en), numero(limite))),
+        Err(r) => r,
+    }
+}
+
+/// # Safety
+/// Cada par `(ptr, n)` precisa apontar para `n` bytes válidos.
+#[no_mangle]
+pub unsafe extern "C" fn rastrear_projeto(
+    p: *const u8,
+    pn: usize,
+    e: *const u8,
+    en: usize,
+    max_passos: f64,
+) -> *mut u8 {
+    match projeto(p, pn) {
+        Ok(pr) => {
+            let max = numero(max_passos).unwrap_or(0) as usize;
+            responder_json(crate::rastrear_projeto(&pr, &texto(e, en), max))
+        }
+        Err(r) => r,
+    }
 }
