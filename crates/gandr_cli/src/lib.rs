@@ -19,6 +19,7 @@ pub mod corretor;
 pub mod dap;
 pub mod dependencias;
 pub mod depurar;
+pub mod desempenho;
 pub mod desenhos;
 pub mod dialeto;
 pub mod doctest;

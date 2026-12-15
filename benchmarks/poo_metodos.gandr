@@ -1,0 +1,37 @@
+#nível poo
+// Chamadas de método em POO: métodos próprios, herdados e sobrescritos,
+// chamados um milhão de vezes.
+classe Forma {
+    nome: texto
+    construtor(nome: texto) { isto.nome = nome }
+    área(): real { retorna 0.0 }
+    dobro(): real { retorna 2 * isto.área() }
+}
+classe Retângulo herda Forma {
+    largura: real
+    altura: real
+    construtor(l: real, a: real) {
+        super.construtor("retângulo")
+        isto.largura = l
+        isto.altura = a
+    }
+    @sobrescreve
+    área(): real { retorna isto.largura * isto.altura }
+}
+classe Círculo herda Forma {
+    raio: real
+    construtor(r: real) {
+        super.construtor("círculo")
+        isto.raio = r
+    }
+    @sobrescreve
+    área(): real { retorna 3.0 * isto.raio * isto.raio }
+}
+var formas: Forma[] = [novo Retângulo(2, 3), novo Círculo(1), novo Retângulo(1, 1), novo Círculo(2)]
+var total = 0.0
+para i de 1 até 250000 {
+    para cada f em formas {
+        total = total + f.dobro()
+    }
+}
+escreva(total)
