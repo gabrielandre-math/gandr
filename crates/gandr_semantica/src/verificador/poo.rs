@@ -1587,6 +1587,7 @@ impl<'c> Verificador<'c> {
                     self.erro(d);
                     Tipo::Erro
                 } else {
+                    self.campo_sem_tipo(decl, &tv);
                     tv
                 }
             }

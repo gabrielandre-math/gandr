@@ -520,6 +520,8 @@ Declarados no topo do arquivo (`#nível algoritmos1`) ou no `pacote.toml` da tur
 | `estruturas` | módulos `estruturas` e `algoritmos`, opcionais avançados |
 | `completo` | tudo: FFI, importação dinâmica, `qualquer` |
 
+*Estado:* a partir de `poo`, propriedade de classe sem tipo escrito (`saldo = 0`) dá E2013 com o tipo inferido na sugestão (`saldo: inteiro = ...`), como já acontecia com parâmetros.
+
 *Estado:* em `algoritmos1` os métodos de texto são só os básicos (`tamanho`, `vazio`, `maiúsculo`, `minúsculo`, `aparar`, `contém`/`inclui`, `começaCom`, `terminaCom`, `éNúmero`, `comparar`); os demais (`dividir`, `substituir`, `fatiar`, `encontrar`, `inverter`, `contar`, `linhas`, `caracteres`, `repetir`, `semAcentos`) são texto avançado e dão E2050 até `algoritmos2`.
 
 O professor pode criar níveis próprios (lista de recursos permitidos e proibidos), por exemplo proibir `ordenar()` numa lista em que o aluno deve implementar a ordenação.
