@@ -2513,28 +2513,13 @@ impl<'c> Verificador<'c> {
                     "caractere" => "letra",
                     _ => "x",
                 }));
+        } else if let Some(e) = gandr_sintaxe::estrangeiras::estrangeira(nome) {
+            // palavra de outra linguagem: a do Gandr vale mais que um nome parecido
+            d = d.sugerindo(e.sugestao);
         } else if let Some(s) = mais_parecido(nome, visiveis.iter().map(String::as_str)) {
             d = d.sugerindo(format!("você quis dizer `{s}`?"));
         } else if atribuicao {
             d = d.sugerindo(format!("para criar a variável, escreva `var {nome} = ...`"));
-        } else {
-            let base = sem_acentos(nome).to_lowercase();
-            let dica = match base.as_str() {
-                "print" | "println" | "printf" | "console" | "escrevamesmalinha" | "imprima" | "imprimir" => {
-                    Some("para mostrar algo na tela use escreva(...); sem quebrar linha: escreva(..., fim: \"\")")
-                }
-                "input" | "scanf" | "ler" => Some("para ler do teclado use leia(), leia.inteiro() ou leia.real()"),
-                "len" | "length" | "size" => Some("para o tamanho use tamanho(x) ou x.tamanho()"),
-                "true" => Some("em Gandr é `verdadeiro`"),
-                "false" => Some("em Gandr é `falso`"),
-                "null" | "none" | "nil" => Some("em Gandr é `nulo`"),
-                "pi" => Some("a constante está no módulo matemática: `importar matemática` e use `matemática.pi`"),
-                "this" | "self" => Some("em Gandr o objeto atual se chama `isto`"),
-                _ => None,
-            };
-            if let Some(t) = dica {
-                d = d.sugerindo(t);
-            }
         }
         self.erro(d);
     }

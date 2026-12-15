@@ -74,6 +74,9 @@ catalogo! {
     "E1020", "forma da palavra fora da escolhida em #formas",
     "Várias palavras reservadas têm duas formas, imperativa e infinitiva: retorna/retornar, escolha/escolher, repita/repetir, continua/continuar, tente/tentar, pegue/pegar e faça/fazer. Sem diretiva, as duas valem. Com `#formas imperativa` no topo do arquivo, só a imperativa vale; com `#formas infinitiva`, só a infinitiva. Isso ajuda a turma a escrever do mesmo jeito.\n\nErrado:\n    #formas imperativa\n    função dobro(x: inteiro): inteiro { retornar x * 2 }\n\nCerto:\n    #formas imperativa\n    função dobro(x: inteiro): inteiro { retorna x * 2 }";
 
+    "E1021", "palavra de outra linguagem",
+    "A instrução começa com uma palavra de outra linguagem de programação (`while`, `for`, `if`, `return`, `break`, `function`...) ou com uma forma em português que o Gandr não usa (`quebrar`, `parar`). O Gandr tem palavras próprias para cada uma delas, e a mensagem diz qual usar.\n\nErrado:\n    while x < 10 {\n        x += 1\n    }\n\nCerto:\n    enquanto x < 10 {\n        x += 1\n    }\n\nAlgumas trocas: while -> enquanto, for -> para, if -> se, else -> senão, return -> retorna, break e quebrar -> sustar, continue -> continua, function e def -> função, switch -> escolha, try -> tente, catch -> pegue, throw -> falhar.";
+
     "E1501", "caractere inesperado no dialeto",
     "O tradutor de dialetos (VisuAlg, Portugol Studio ou Delégua) encontrou um caractere que não faz parte da linguagem do arquivo. A posição indicada é a do arquivo original.\n\nErrado (VisuAlg):\n    x <- 10 $\n\nCerto:\n    x <- 10";
 

@@ -10,6 +10,7 @@ use crate::token::{fase_da_reservada, ParteTexto, Tk, Token};
 use gandr_diagnosticos::{Diagnostico, Span};
 use std::rc::Rc;
 
+mod estrangeiras;
 mod formas;
 mod modulos;
 mod padroes;
@@ -391,9 +392,11 @@ impl<'a> Parser<'a> {
     fn declaracao(&mut self) -> Instr {
         let salvo_nl = self.ignora_nl;
         let inicio = self.tokens[self.pos].span;
+        let (primeiro, ndiags) = (self.pos, self.diags.len());
         match self.instrucao() {
             Ok(i) => i,
             Err(()) => {
+                self.palavra_de_outra_linguagem(primeiro, ndiags);
                 self.ignora_nl = salvo_nl;
                 self.seta_e_atribuicao = false;
                 self.sincronizar();

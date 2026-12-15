@@ -50,6 +50,8 @@ Formas infinitivas aceitas: `escrever`, `ler`, `retornar`, `escolher`, `tentar`,
 
 `quebrar` não existe (na Delégua é reservada e morta). O laço é interrompido com `sustar`.
 
+*Estado:* palavras de outras linguagens e formas que o Gandr não usa têm sugestão da palavra certa: uma instrução que começa com `while`, `for`, `if`, `else`, `return`, `break`, `quebrar`, `continue`, `function`, `def`, `switch`, `try`, `catch`, `throw`, `class`, `import`, `let` e outras dá E1021 ("`while` não é palavra do Gandr", com `enquanto` como sugestão); como nome solto (`quebrar`, `continue`, `print`, `true`, `len`), o E2101 de nome não definido traz a mesma sugestão.
+
 ### 2.4 Literais
 | Literal | Exemplos | Observações |
 |---|---|---|

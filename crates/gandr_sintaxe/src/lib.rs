@@ -1,6 +1,7 @@
 //! Sintaxe do Gandr: tokens, analisador léxico, árvore sintática e parser.
 
 pub mod ast;
+pub mod estrangeiras;
 pub mod lexer;
 pub mod parser;
 pub mod token;
