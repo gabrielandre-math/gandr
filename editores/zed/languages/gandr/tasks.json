@@ -1,0 +1,42 @@
+[
+  {
+    "label": "gandr executar $ZED_FILENAME",
+    "command": "gandr",
+    "args": ["executar", "$ZED_FILE"],
+    "cwd": "$ZED_DIRNAME",
+    "use_new_terminal": false,
+    "reveal": "always",
+    "tags": ["gandr-programa"]
+  },
+  {
+    "label": "gandr executar --passo-a-passo $ZED_FILENAME",
+    "command": "gandr",
+    "args": ["executar", "--passo-a-passo", "$ZED_FILE"],
+    "cwd": "$ZED_DIRNAME",
+    "reveal": "always",
+    "tags": ["gandr-programa"]
+  },
+  {
+    "label": "gandr testar $ZED_FILENAME --filtro $ZED_CUSTOM_nome_teste",
+    "command": "gandr",
+    "args": ["testar", "$ZED_FILE", "--filtro", "$ZED_CUSTOM_nome_teste"],
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "reveal": "always",
+    "tags": ["gandr-teste"]
+  },
+  {
+    "label": "gandr testar $ZED_FILENAME",
+    "command": "gandr",
+    "args": ["testar", "$ZED_FILE"],
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "reveal": "always",
+    "tags": ["gandr-teste"]
+  },
+  {
+    "label": "gandr testar (projeto)",
+    "command": "gandr",
+    "args": ["testar"],
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "reveal": "always"
+  }
+]

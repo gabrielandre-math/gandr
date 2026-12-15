@@ -1,0 +1,22 @@
+; Recuo no Zed: @indent marca o nó cujo conteúdo recua, @end o delimitador
+; que fecha o recuo. Escrito à mão (o Zed não usa a convenção do
+; nvim-treesitter).
+
+(bloco "}" @end) @indent
+(bloco_valor "}" @end) @indent
+(corpo_classe "}" @end) @indent
+(corpo_enumeracao "}" @end) @indent
+(bloco_membros "}" @end) @indent
+(instrucao_escolha "}" @end) @indent
+(vetor "]" @end) @indent
+(dicionario "}" @end) @indent
+(conjunto "}" @end) @indent
+(compreensao_vetor "]" @end) @indent
+(compreensao_dicionario "}" @end) @indent
+(compreensao_conjunto "}" @end) @indent
+(argumentos ")" @end) @indent
+(parametros ")" @end) @indent
+(tupla ")" @end) @indent
+
+(caso) @indent
+(caso_padrao) @indent
