@@ -44,6 +44,9 @@ catalogo! {
     "E0008", "regex mal escrito",
     "O literal `r/padrão/opções` cria um regex, um padrão para buscar em textos. O padrão é conferido ao ler o programa: cada `(` precisa de `)`, cada `[` precisa de `]`, `*`, `+` e `?` precisam de algo antes para repetir e a `\\` não pode ficar sozinha no fim. Para usar um desses símbolos como caractere comum, ponha `\\` antes; a `/` dentro do padrão é escrita `\\/`. As opções, logo depois da `/` final, são i (ignora maiúsculas e minúsculas), m (`^` e `$` em cada linha) e s (o ponto pega a quebra de linha).\n\nErrado:\n    var preço = r/R$ (\\d+/\n\nCerto:\n    var preço = r/R\\$ (\\d+)/\n    var data = r/\\d{2}\\/\\d{2}\\/\\d{4}/";
 
+    "E1000", "o arquivo não pôde ser analisado",
+    "O editor (pelo servidor de linguagem) não conseguiu terminar a análise do arquivo, então não há como apontar erros, completar nomes ou rodar o programa por ele. Quase sempre este aviso aparece junto com outro erro, que é o que precisa ser corrigido. Se ele aparecer sozinho, é um defeito do Gandr: rode `gandr verificar arquivo.gandr` no terminal para ver a mensagem completa e, se puder, avise quem cuida do Gandr.";
+
     "E1001", "símbolo inesperado",
     "O parser esperava outra coisa neste ponto. A mensagem diz o que era esperado. Muitas vezes o problema está um pouco antes: um parêntese que não fechou, uma vírgula a mais, uma palavra digitada errado.";
 
@@ -344,6 +347,9 @@ catalogo! {
     "E3021", "limite de passos atingido",
     "O programa executou mais instruções do que o limite configurado (usado pelo corretor e pelo editor web). Provavelmente há um laço que nunca termina: confira se a condição muda dentro do laço.";
 
+    "E3022", "execução interrompida",
+    "O programa foi parado de fora antes de terminar: o botão Parar do editor, o depurador ou o `gandr testar` com limite de tempo (`--limite-tempo` ou `limite_tempo_ms` no pacote.toml), quando um teste passa do tempo. O programa em si pode não ter erro nenhum; se ele foi parado por demorar, procure um laço que não termina ou um algoritmo lento demais para o tamanho dos dados.";
+
     "E3023", "limite de memória atingido",
     "O programa passou do limite de memória configurado (no corretor, `limite_memoria_mb` do exercicio.toml). Costuma ser um laço que acrescenta elementos sem parar, uma recursão que cria vetores a cada chamada ou um vetor muito maior do que o problema precisa.\n\nErrado:\n    var v: inteiro[] = []\n    enquanto verdadeiro { v.adicionar(1) }\n\nConfira a condição de parada dos laços e se as estruturas crescem só o necessário.";
 
@@ -510,5 +516,99 @@ mod testes {
             assert!(matches!(&e.codigo[..1], "E" | "W" | "D"));
             assert!(!e.titulo.contains('\u{2014}') && !e.explicacao.contains('\u{2014}'));
         }
+    }
+
+    /// Códigos que aparecem no código sem estar no catálogo, de propósito.
+    const FORA_DO_CATALOGO: &[(&str, &str)] = &[
+        (
+            "E0000",
+            "fim pedido pelo próprio programa (sistema.sair), nunca mostrado",
+        ),
+        ("E9999", "código inexistente usado nos testes da ajuda"),
+        ("W0001", "código inexistente usado nos testes da ajuda"),
+    ];
+
+    /// Os códigos escritos como texto (`"E2063"`) num arquivo Rust.
+    fn codigos_no_texto(texto: &str) -> Vec<String> {
+        let b = texto.as_bytes();
+        let mut achados = Vec::new();
+        for i in 0..b.len().saturating_sub(6) {
+            let c = &b[i..i + 7];
+            if c[0] == b'"'
+                && matches!(c[1], b'E' | b'W' | b'D')
+                && c[2..6].iter().all(u8::is_ascii_digit)
+                && c[6] == b'"'
+            {
+                achados.push(String::from_utf8_lossy(&c[1..6]).into_owned());
+            }
+        }
+        achados
+    }
+
+    /// Os códigos dos diagnósticos esperados (`erro[E2063]`) num `.erros`.
+    fn codigos_nos_erros(texto: &str) -> Vec<String> {
+        texto
+            .lines()
+            .filter_map(|l| {
+                let i = l.find('[')?;
+                let f = l[i..].find(']')? + i;
+                let dentro = &l[i + 1..f];
+                (i > 0
+                    && l[..i].chars().all(|c| c.is_ascii_lowercase())
+                    && dentro.len() == 5
+                    && matches!(&dentro[..1], "E" | "W" | "D"))
+                .then(|| dentro.to_string())
+            })
+            .collect()
+    }
+
+    fn arquivos(dir: &std::path::Path, extensao: &str, saida: &mut Vec<std::path::PathBuf>) {
+        let Ok(ler) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for e in ler.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                if p.file_name().is_some_and(|n| n != "target") {
+                    arquivos(&p, extensao, saida);
+                }
+            } else if p.extension().is_some_and(|x| x == extensao) {
+                saida.push(p);
+            }
+        }
+    }
+
+    #[test]
+    fn codigos_usados_estao_no_catalogo() {
+        let catalogo: std::collections::HashSet<&str> = CODIGOS.iter().map(|e| e.codigo).collect();
+        let raiz = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut fontes = Vec::new();
+        arquivos(&raiz.join("crates"), "rs", &mut fontes);
+        let mut erros = Vec::new();
+        arquivos(&raiz.join("conformidade"), "erros", &mut erros);
+        assert!(fontes.len() > 50 && erros.len() > 50);
+        let mut faltando = std::collections::BTreeMap::<String, Vec<String>>::new();
+        let mut olhar = |p: &std::path::Path, codigos: Vec<String>| {
+            for c in codigos {
+                if !catalogo.contains(c.as_str()) && !FORA_DO_CATALOGO.iter().any(|(f, _)| *f == c)
+                {
+                    let nome = p.strip_prefix(&raiz).unwrap_or(p).display().to_string();
+                    faltando.entry(c).or_default().push(nome);
+                }
+            }
+        };
+        for p in &fontes {
+            if p.ends_with("gandr_diagnosticos/src/catalogo.rs") {
+                continue;
+            }
+            olhar(p, codigos_no_texto(&std::fs::read_to_string(p).unwrap()));
+        }
+        for p in &erros {
+            olhar(p, codigos_nos_erros(&std::fs::read_to_string(p).unwrap()));
+        }
+        assert!(
+            faltando.is_empty(),
+            "códigos fora do catálogo: {faltando:?}"
+        );
     }
 }

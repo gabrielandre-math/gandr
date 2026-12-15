@@ -25,8 +25,6 @@ fn nome_classe_erro(codigo: &str) -> &'static str {
         "E3040" => "ErroDeAsserção",
         "E3020" => "ErroDeEstouroDePilha",
         "E3060" => "ErroDeArquivo",
-        "E3062" => "ErroNãoImplementado",
-        "E3063" => "ErroDeValor",
         _ => "Erro",
     }
 }
