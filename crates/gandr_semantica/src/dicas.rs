@@ -11,6 +11,9 @@ use crate::verificador::{Analise, Ref};
 use gandr_diagnosticos::{Diagnostico, Span};
 use gandr_sintaxe::ast::*;
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
+
+pub(crate) mod fluxo;
 
 /// Dicas que só aparecem quando ligadas com `#dicas ligar CÓDIGO`.
 pub const DESLIGADAS_POR_PADRAO: &[&str] = &["D0009"];

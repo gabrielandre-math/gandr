@@ -483,6 +483,9 @@ pub fn verificar(programa: &Programa, ctx: &mut Contexto) -> Analise {
         .iter()
         .any(|d| d.severidade == gandr_diagnosticos::Severidade::Erro);
     if sem_erros && !modo_repl {
+        // uso antes da atribuição (erro) só depois de os tipos estarem certos
+        let erros = crate::dicas::fluxo::antes_de_atribuir(programa, &a);
+        a.diagnosticos.extend(erros);
         let novas = crate::dicas::procurar(programa, &a);
         a.diagnosticos.extend(novas);
     }

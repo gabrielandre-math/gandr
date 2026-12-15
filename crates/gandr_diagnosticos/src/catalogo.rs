@@ -218,6 +218,9 @@ catalogo! {
     "E2050", "recurso acima do nível da disciplina",
     "O arquivo declara um nível (#nível) e usa um recurso que só é visto numa disciplina mais adiante. O recurso existe no Gandr; ele só está travado neste nível para que a turma siga a ordem do curso.\n\nNíveis: algoritmos1 (variáveis, se, laços, vetores, funções simples), algoritmos2 (matrizes, dicionários, tuplas, recursão, funções como valores), poo, estruturas e completo.";
 
+    "E2063", "variável usada antes de receber valor",
+    "A variável foi declarada sem valor e o seu tipo não tem valor padrão (objetos de classes, registros e enumerações, funções e conjuntos). Num dos caminhos até o uso ela ainda não recebeu nada, então valeria nulo e o programa pararia ali. A verificação segue os caminhos do programa: um `se` sem `senão`, um laço que pode não rodar e um `tente` que pode falhar antes da atribuição não contam como atribuição certa.\n\nErrado:\n    var p: Ponto\n    se lido { p = novo Ponto() }\n    escreva(p.x)\n\nCerto:\n    var p: Ponto\n    se lido { p = novo Ponto() } senão { p = novo Ponto(0, 0) }\n    escreva(p.x)\n\nTipos com valor padrão (inteiro, real, texto, lógico, caractere, vetores, dicionários) recebem só a dica D0002.";
+
     "E2101", "nome não definido",
     "O nome não foi declarado antes de ser usado, ou foi declarado num bloco que já fechou. Confira a grafia: o Gandr diferencia `media` de `média` e sugere o nome mais parecido.";
 
