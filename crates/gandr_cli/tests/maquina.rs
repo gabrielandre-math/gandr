@@ -212,3 +212,63 @@ fn erro_do_sistema_aparece_em_portugues() {
     assert!(erro.contains("não existe"), "{erro}");
     assert!(!erro.contains("No such file"), "{erro}");
 }
+
+/// Roda `texto` num ambiente isolado (o do corretor quando `sem_arquivos`).
+fn rodar_isolado(texto: &str, sem_arquivos: bool) -> (String, Result<(), ErroExec>, Duration) {
+    let c = compilar(texto).unwrap_or_else(|d| panic!("não compilou: {d:?}"));
+    let cap = Captura::default();
+    let saida = cap.saida.clone();
+    let amb = if sem_arquivos {
+        gandr_vm::Isolado::sem_arquivos(cap)
+    } else {
+        gandr_vm::Isolado::novo(cap)
+    };
+    let mut vm = nova_vm(Box::new(amb));
+    vm.limite_tempo = Some(Duration::from_millis(500));
+    let inicio = Instant::now();
+    let r = executar(&mut vm, &c).map(|_| ());
+    let dt = inicio.elapsed();
+    drop(vm);
+    let s = saida.borrow().clone();
+    (s, r, dt)
+}
+
+#[test]
+fn ambiente_isolado_guarda_arquivos_em_memoria() {
+    let prog = "importar arquivos\narquivos.escrever(\"gandr_isolado_nao_deve_existir.txt\", \"oi\")\nescreva(arquivos.ler(\"gandr_isolado_nao_deve_existir.txt\"))\n";
+    let (s, r, _) = rodar_isolado(prog, false);
+    assert!(r.is_ok(), "{:?}", r.err().map(|e| e.mensagem));
+    assert_eq!(s, "oi\n");
+    assert!(!std::path::Path::new("gandr_isolado_nao_deve_existir.txt").exists());
+}
+
+#[test]
+fn ambiente_do_corretor_recusa_arquivos_e_variaveis() {
+    let (_, r, _) = rodar_isolado("importar arquivos\nescreva(arquivos.existe(\"x\"))\n", true);
+    assert_eq!(r.expect_err("devia recusar").codigo, "E3064");
+    let (s, r, _) = rodar_isolado(
+        "importar sistema\nescreva(sistema.variável(\"PATH\"))\n",
+        true,
+    );
+    assert!(r.is_ok());
+    assert_eq!(s, "nulo\n");
+}
+
+#[test]
+fn ambiente_isolado_nao_dorme_de_verdade_e_respeita_o_limite() {
+    let (s, r, dt) = rodar_isolado(
+        "importar tempo\ntempo.dormir(200)\nescreva(\"acordou\")\ntempo.dormir(100000)\nescreva(\"nunca\")\n",
+        true,
+    );
+    assert_eq!(s, "acordou\n");
+    assert_eq!(r.expect_err("devia parar no limite").codigo, "E3024");
+    assert!(dt < Duration::from_millis(400), "esperou {dt:?}");
+}
+
+#[test]
+fn ambiente_isolado_sorteia_sempre_a_mesma_sequencia() {
+    let prog = "importar aleatório\nescreva(aleatório.inteiro(1, 1000000))\n";
+    let (a, _, _) = rodar_isolado(prog, true);
+    let (b, _, _) = rodar_isolado(prog, true);
+    assert_eq!(a, b);
+}

@@ -75,7 +75,9 @@ de passos e `sistema.sair` param tudo quando o arquivo roda direto com `gandr`.
   `afirmar.saída` falha avisando que só funciona em `gandr testar`.
 - `gandr testar`: os testes são coletados e rodam depois do arquivo inteiro,
   cada um com o seu limite de passos; as funções com `@teste` do arquivo também
-  rodam.
+  rodam. Os testes rodam isolados: `arquivos` grava e lê só na memória (nada
+  chega ao disco), `sistema.variável` dá `nulo`, `tempo.dormir` só adianta o
+  relógio, sem esperar, e o sorteio começa sempre da mesma semente.
 
 ## `gandr testar`
 

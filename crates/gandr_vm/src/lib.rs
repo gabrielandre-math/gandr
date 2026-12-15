@@ -4,6 +4,7 @@
 //! usam a pilha do Rust (os quadros ficam num vetor), então recursão profunda
 //! só para no limite configurado, com o erro E3020.
 
+pub mod ambiente;
 pub mod coletor;
 pub mod memoria;
 pub mod observar;
@@ -11,6 +12,7 @@ pub mod poo;
 pub mod relogio;
 pub mod valor;
 
+pub use ambiente::{Arquivos, Isolado};
 pub use coletor::Coleta;
 use gandr_bytecode::{Constante, Op, Proto};
 use gandr_diagnosticos::{sem_acentos, Diagnostico, Quadro as QuadroDiag, Span};
@@ -114,6 +116,39 @@ pub trait Ambiente {
     /// Espera `ms` milissegundos (`tempo.dormir`).
     fn dormir(&mut self, ms: u64) {
         relogio::dormir(ms);
+    }
+    /// Segundos desde 1970-01-01 (UTC): `tempo.agora`, `tempo.data`, `tempo.hora`.
+    fn agora_segundos(&self) -> f64 {
+        relogio::agora_segundos()
+    }
+    /// Semente inicial do sorteio (`aleatório`).
+    fn semente(&mut self) -> u64 {
+        relogio::semente()
+    }
+    /// Conteúdo de um arquivo (`arquivos.ler`, `arquivos.linhas`).
+    fn ler_arquivo(&mut self, caminho: &str) -> Resultado<String> {
+        ambiente::ler_do_disco(caminho)
+    }
+    /// Grava (ou acrescenta ao fim de) um arquivo.
+    fn gravar_arquivo(&mut self, caminho: &str, texto: &str, acrescentar: bool) -> Resultado<()> {
+        ambiente::gravar_no_disco(caminho, texto, acrescentar)
+    }
+    /// O arquivo existe?
+    fn existe_arquivo(&mut self, caminho: &str) -> Resultado<bool> {
+        Ok(ambiente::existe_no_disco(caminho))
+    }
+    /// Apaga um arquivo.
+    fn remover_arquivo(&mut self, caminho: &str) -> Resultado<()> {
+        ambiente::remover_do_disco(caminho)
+    }
+    /// Variável do sistema operacional (`sistema.variável`).
+    fn variavel(&self, nome: &str) -> Option<String> {
+        std::env::var(nome).ok()
+    }
+    /// O programa pode usar a rede? Nenhum módulo da biblioteca usa a rede
+    /// ainda; quando houver, ele pergunta aqui antes, e o corretor recusa.
+    fn rede_permitida(&self) -> bool {
+        true
     }
 }
 
@@ -286,7 +321,8 @@ impl Vm {
                 .entry((m.receptor, sem_acentos(m.nome)))
                 .or_insert(i);
         }
-        let semente = relogio::semente();
+        let mut ambiente = ambiente;
+        let semente = ambiente.semente();
         Vm {
             pilha: Vec::with_capacity(1024),
             quadros: Vec::new(),
