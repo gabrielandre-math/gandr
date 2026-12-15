@@ -200,3 +200,34 @@ fn abi_de_projeto() {
         assert!(!texto_de(&e, "erro_interno").is_empty());
     }
 }
+
+#[test]
+fn arvore_de_chamadas_em_svg() {
+    let p = projeto(
+        "fib.gandr",
+        &[(
+            "fib.gandr",
+            "função fib(n: inteiro): inteiro {\n    se n < 2 { retorna n }\n    retorna fib(n - 1) + fib(n - 2)\n}\nescreva(fib(4))\n",
+        )],
+    );
+    let r = arvore_chamadas(&p, "", 0);
+    assert!(texto_de(&r, "svg").starts_with("<svg"), "{}", r.escrever());
+    assert!(texto_de(&r, "svg").contains("fib(4) = 3"));
+    assert_eq!(numero_de(&r, "chamadas"), 9);
+    assert_eq!(texto_de(&r, "saida"), "3\n");
+    // poucas chamadas: o resto é contado como omitido
+    let r = arvore_chamadas(&p, "", 3);
+    assert!(numero_de(&r, "omitidas") > 0, "{}", r.escrever());
+    // com erro de compilação não executa
+    let ruim = projeto("a.gandr", &[("a.gandr", "var x: inteiro = \"a\"\n")]);
+    let r = arvore_chamadas(&ruim, "", 0);
+    assert!(r.obter("svg").is_some_and(Json::eh_nulo));
+    assert!(!r
+        .obter("diagnosticos")
+        .and_then(Json::lista)
+        .unwrap_or(&[])
+        .is_empty());
+    // erro de execução
+    let para = projeto("b.gandr", &[("b.gandr", "var v = [1]\nescreva(v[3])\n")]);
+    assert!(texto_de(&arvore_chamadas(&para, "", 0), "erro").contains("parou"));
+}

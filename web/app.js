@@ -1424,6 +1424,7 @@
     sel.appendChild(new Option('Diagrama de classes', 'classes'));
     sel.appendChild(new Option('Fluxograma do programa principal', 'fluxo:'));
     for (const f of funcoes) sel.appendChild(new Option(`Fluxograma de ${f}`, `fluxo:${f}`));
+    sel.appendChild(new Option('Árvore de chamadas (roda o programa)', 'chamadas'));
     if ([...sel.options].some((o) => o.value === anterior)) sel.value = anterior;
   }
 
@@ -1442,14 +1443,73 @@
     alvo.appendChild(document.importNode(raiz, true));
   }
 
+  /**
+   * Árvore de chamadas: roda o programa principal do projeto (com o campo de
+   * entrada) no trabalhador de execução, para o botão Parar funcionar.
+   */
+  async function desenharArvoreDeChamadas(alvo) {
+    $('notaDiagrama').textContent = '';
+    if (rodando) {
+      alvo.textContent = '';
+      alvo.appendChild(criar('p', 'nota', 'Espere o programa terminar e clique em Atualizar.'));
+      return;
+    }
+    salvarAgora();
+    const p = atual();
+    alvo.textContent = '';
+    alvo.appendChild(criar('p', 'nota', 'Rodando o programa para desenhar as chamadas...'));
+    definirRodando(true, 'Desenhando a árvore de chamadas...');
+    const pedido = pedidoDiagrama;
+    try {
+      const r = await execucao.chamar('arvoreChamadas', GandrProjeto.paraVm(p), $('entrada').value, 0);
+      definirRodando(false, 'Árvore de chamadas pronta.');
+      if (pedido !== pedidoDiagrama) return;
+      if (!r.svg) {
+        svgAtual = '';
+        alvo.textContent = '';
+        alvo.appendChild(criar('p', 'ruim', r.erro || 'Não foi possível desenhar.'));
+        if (r.diagnosticos && r.diagnosticos.length) {
+          const caixa = criar('div');
+          mostrarErrosDeCompilacao(caixa, r.diagnosticos);
+          alvo.appendChild(caixa);
+        }
+        return;
+      }
+      svgAtual = r.svg;
+      inserirSvg(alvo, r.svg);
+      let nota = r.chamadas === 1 ? '1 chamada de função.' : `${r.chamadas} chamadas de funções.`;
+      if (r.omitidas) nota += ` Mais ${r.omitidas} não couberam no desenho.`;
+      if (!r.chamadas) nota = 'O programa não chamou nenhuma função escrita nele.';
+      nota += ' A árvore usa só o campo de entrada (não pergunta).';
+      $('notaDiagrama').textContent = nota;
+    } catch (e) {
+      svgAtual = '';
+      alvo.textContent = '';
+      if (e.parado) {
+        definirRodando(false, 'Execução interrompida.');
+        alvo.appendChild(criar('p', 'nota', 'Interrompido.'));
+      } else {
+        definirRodando(false, `Falha: ${e.message}`);
+        alvo.appendChild(criar('p', 'ruim', `não consegui desenhar: ${e.message}`));
+      }
+    }
+  }
+
+  let pedidoDiagrama = 0; // só o pedido mais novo desenha
+
   async function desenharDiagrama() {
     const alvo = $('diagrama');
+    const pedido = ++pedidoDiagrama;
     await atualizarListaDiagramas();
+    if (pedido !== pedidoDiagrama) return;
     const escolha = $('selDiagrama').value || 'classes';
+    if (escolha === 'chamadas') return desenharArvoreDeChamadas(alvo);
+    $('notaDiagrama').textContent = '';
     try {
       const r = escolha === 'classes'
         ? await auxiliar.chamar('diagramaClasses', ta.value)
         : await auxiliar.chamar('fluxograma', ta.value, escolha.slice('fluxo:'.length));
+      if (pedido !== pedidoDiagrama) return;
       if (!r.svg) {
         svgAtual = '';
         alvo.textContent = '';

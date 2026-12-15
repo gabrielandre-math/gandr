@@ -24,7 +24,8 @@ O que o editor faz:
 - passo a passo com painel de memória: linha do tempo, voltar e avançar (setas do
   teclado), pilha de chamadas, variáveis globais, objetos, vetores e dicionários
   com setas para as referências e destaque do que mudou em cada passo;
-- formata o código, desenha o diagrama de classes e o fluxograma de uma função;
+- formata o código, desenha o diagrama de classes, o fluxograma de uma função
+  e a árvore de chamadas (recursão) de uma execução;
 - abre arquivos `.gandr` no projeto, baixa o arquivo aberto e traduz arquivos
   de VisuAlg (`.alg`), Portugol Studio (`.por`) e Delégua (`.delegua`, `.egua`);
 - abre exercícios, roda os testes públicos e gera o arquivo de resposta do aluno.
@@ -131,6 +132,17 @@ O formato `.json` de um projeto:
   }
 }
 ```
+
+## Diagramas
+
+O painel **Diagramas** desenha em SVG o diagrama de classes e o fluxograma do
+programa principal ou de cada função do arquivo aberto, e a **árvore de
+chamadas** de uma execução: cada nó é uma chamada de função com os argumentos e
+o valor devolvido, ótima para ver a recursão de Fibonacci ou do merge sort. A
+árvore vem de `gandr_cli::chamadas`, a mesma de `gandr diagrama chamadas`, e
+roda o arquivo principal do projeto no trabalhador de execução (o botão Parar
+funciona), lendo só o campo de entrada. Até 400 chamadas são desenhadas; as
+outras são contadas na nota acima do desenho.
 
 ## Exemplos
 

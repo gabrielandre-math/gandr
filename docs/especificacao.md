@@ -539,7 +539,7 @@ Contadores de comparações, atribuições, acessos a vetor, chamadas e alocaç�
 - `gandr diagrama fluxo função` gera fluxograma (Mermaid e SVG) cobrindo todos os construtos (o da Delégua deixa 11 construtos como "não implementado").
 - `gandr diagrama chamadas` gera a árvore de recursão de uma execução (ótimo para Fibonacci e merge sort).
 
-Estado da implementação (fase 3): os diagramas saem em `--formato mermaid|plantuml|svg` (o fluxograma em Mermaid ou SVG; a árvore de chamadas também em `texto`) e `--saida arquivo`; `chamadas` aceita `--entrada` para programas que usam `leia`. O editor web desenha o diagrama de classes e o fluxograma em SVG.
+Estado da implementação (fase 3): os diagramas saem em `--formato mermaid|plantuml|svg` (o fluxograma em Mermaid ou SVG; a árvore de chamadas também em `texto`) e `--saida arquivo`; `chamadas` aceita `--entrada` para programas que usam `leia`. O editor web desenha o diagrama de classes, o fluxograma e a árvore de chamadas em SVG.
 
 ### 12.5 Para o professor
 - **Formato de exercício** (`exercicio.toml`): enunciado em Markdown, nível, arquivos iniciais, testes públicos e ocultos (entrada e saída esperada, ou testes em Gandr), limites de tempo e memória, funções proibidas, pesos e rubrica.
