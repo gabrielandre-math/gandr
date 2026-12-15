@@ -1552,6 +1552,9 @@ impl<'c> Verificador<'c> {
     }
 
     fn atribuicao(&mut self, alvo: &Expr, op: Option<OpBin>, valor: &Expr, span_op: Span) {
+        if op == Some(OpBin::Coalescencia) {
+            return self.atribuicao_coalescencia(alvo, valor, span_op);
+        }
         let ta = self.alvo_atribuicao(alvo);
         let tv = self.valor(valor, Some(&ta));
         let resultado = match op {
@@ -1577,6 +1580,43 @@ impl<'c> Verificador<'c> {
             self.erro(d);
         } else if op.is_none() {
             self.coagir(valor, &tv, &ta);
+        }
+    }
+
+    /// `x ??= v`: guarda `v` em `x` só se `x` for nulo. `x` precisa ser opcional.
+    fn atribuicao_coalescencia(&mut self, alvo: &Expr, valor: &Expr, span_op: Span) {
+        let ta = self.alvo_atribuicao(alvo);
+        if let ExprK::Nome(n) = &alvo.tipo {
+            self.marcar_uso(n);
+        }
+        let ta = self.res(&ta);
+        let dentro = match &ta {
+            Tipo::Opcional(t) => (**t).clone(),
+            t if t.eh_aberto() => t.clone(),
+            t => {
+                let d = Diagnostico::erro(
+                    "E2068",
+                    format!("`??=` precisa de um valor opcional, mas isto é {t}"),
+                )
+                .em(alvo.span, format!("isto é {t} e nunca é nulo"))
+                .tambem(span_op, "só guarda o valor quando o lado esquerdo é nulo")
+                .explicando("`x ??= v` é o mesmo que `se x == nulo { x = v }`; um valor que não é opcional nunca é nulo")
+                .sugerindo("declare a variável como opcional, por exemplo `var x: inteiro? = nulo`, ou use `=`");
+                self.erro(d);
+                self.valor(valor, None);
+                return;
+            }
+        };
+        let tv = self.valor(valor, Some(&ta));
+        if self.atribuivel(&tv, &dentro) {
+            self.coagir(valor, &tv, &dentro);
+        } else if !self.atribuivel(&tv, &ta) {
+            let rv = self.res(&tv);
+            let mut d = Diagnostico::erro("E2003", "tipo incompatível na atribuição")
+                .em(valor.span, format!("este valor é {rv}"))
+                .tambem(alvo.span, format!("isto é {ta}"));
+            d = self.sugestao_conversao(d, &rv, &dentro);
+            self.erro(d);
         }
     }
 
@@ -2606,6 +2646,8 @@ impl<'c> Verificador<'c> {
                     None
                 }
             }
+            // `x ??= v`: conferido em `atribuicao_coalescencia`.
+            OpBin::Coalescencia => Some(a.clone()),
         };
         match resultado {
             Some(t) => t,

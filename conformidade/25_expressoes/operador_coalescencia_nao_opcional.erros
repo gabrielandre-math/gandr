@@ -1,0 +1,22 @@
+erro[E2068]: `??=` precisa de um valor opcional, mas isto é inteiro
+ --> operador_coalescencia_nao_opcional.gandr:2:1
+  |
+2 | total ??= 5
+  | ^^^^^ --- só guarda o valor quando o lado esquerdo é nulo
+  | |
+  | isto é inteiro e nunca é nulo
+  |
+  = explicação: `x ??= v` é o mesmo que `se x == nulo { x = v }`; um valor que não é opcional nunca é nulo
+  = sugestão: declare a variável como opcional, por exemplo `var x: inteiro? = nulo`, ou use `=`
+  = saiba mais: gandr explicar E2068
+
+erro[E2001]: o operador `&` não funciona entre texto[] e inteiro
+ --> operador_coalescencia_nao_opcional.gandr:4:1
+  |
+4 | nomes &= 1
+  | ^^^^^    - isto é inteiro
+  | |
+  | isto é texto[]
+  |
+  = saiba mais: gandr explicar E2001
+

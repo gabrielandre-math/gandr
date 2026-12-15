@@ -803,8 +803,7 @@ impl<'a> Compilador<'a> {
                 if let Some(op) = op {
                     self.emitir(Op::Dup2, alvo.span);
                     self.emitir(Op::Indice, alvo.span);
-                    self.expr(valor);
-                    self.emitir(op_bin(op), valor.span);
+                    self.operar_composto(op, valor);
                 } else {
                     self.expr(valor);
                 }
@@ -816,8 +815,7 @@ impl<'a> Compilador<'a> {
             _ => {
                 if let Some(op) = op {
                     self.expr(alvo);
-                    self.expr(valor);
-                    self.emitir(op_bin(op), valor.span);
+                    self.operar_composto(op, valor);
                 } else {
                     self.expr(valor);
                 }
@@ -831,6 +829,19 @@ impl<'a> Compilador<'a> {
                     }
                 }
             }
+        }
+    }
+
+    /// Com o valor atual do alvo no topo, calcula o novo valor de `alvo op= valor`.
+    /// Em `??=`, o valor só é calculado se o atual for nulo.
+    pub(crate) fn operar_composto(&mut self, op: OpBin, valor: &Expr) {
+        if op == OpBin::Coalescencia {
+            let p = self.emitir(Op::PuloSeNaoNulo(0), valor.span);
+            self.expr(valor);
+            self.remendar(p);
+        } else {
+            self.expr(valor);
+            self.emitir(op_bin(op), valor.span);
         }
     }
 
@@ -1205,6 +1216,7 @@ fn op_bin(op: OpBin) -> Op {
         OpBin::BitXou => Op::BitXou,
         OpBin::DeslEsq => Op::DeslEsq,
         OpBin::DeslDir => Op::DeslDir,
+        OpBin::Coalescencia => unreachable!("`??` só aparece em `??=`, que usa operar_composto"),
     }
 }
 

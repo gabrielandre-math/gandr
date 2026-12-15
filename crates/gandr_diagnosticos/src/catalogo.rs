@@ -212,6 +212,9 @@ catalogo! {
     "E2050", "recurso acima do nível da disciplina",
     "O arquivo declara um nível (#nível) e usa um recurso que só é visto numa disciplina mais adiante. O recurso existe no Gandr; ele só está travado neste nível para que a turma siga a ordem do curso.\n\nNíveis: algoritmos1 (variáveis, se, laços, vetores, funções simples), algoritmos2 (matrizes, dicionários, tuplas, recursão, funções como valores), poo, estruturas e completo.";
 
+    "E2068", "`??=` em valor que não é opcional",
+    "`x ??= v` guarda `v` em `x` só quando `x` é nulo; é o mesmo que `se x == nulo { x = v }`. Por isso o lado esquerdo precisa ser opcional (`T?`): um valor que não é opcional nunca é nulo e a atribuição nunca aconteceria.\n\nErrado:\n    var total = 10\n    total ??= 5\n\nCerto:\n    var total: inteiro? = nulo\n    total ??= 5      // total agora é 5\n    total ??= 8      // continua 5";
+
     "E2101", "nome não definido",
     "O nome não foi declarado antes de ser usado, ou foi declarado num bloco que já fechou. Confira a grafia: o Gandr diferencia `media` de `média` e sugere o nome mais parecido.";
 

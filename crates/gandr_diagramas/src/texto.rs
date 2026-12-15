@@ -57,6 +57,7 @@ fn precedencia(e: &Expr) -> u8 {
             OpBin::Soma | OpBin::Sub => 12,
             OpBin::Mul | OpBin::Div | OpBin::DivInt | OpBin::Resto => 13,
             OpBin::Pot => 15,
+            OpBin::Coalescencia => 2,
         },
         ExprK::Intervalo { .. } => 11,
         ExprK::Unaria(..) => 14,
