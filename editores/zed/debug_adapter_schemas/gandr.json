@@ -1,0 +1,71 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Depurador do Gandr (gandr dap)",
+  "type": "object",
+  "required": [
+    "request",
+    "program"
+  ],
+  "properties": {
+    "program": {
+      "type": "string",
+      "default": "$ZED_FILE",
+      "description": "Arquivo que será depurado (.gandr, ou um dialeto: .alg, .por, .delegua)."
+    },
+    "entrada": {
+      "type": "string",
+      "default": "",
+      "description": "Texto que o programa lê com leia(), uma linha por leitura (use \\n para separar as linhas). Por exemplo: \"5\\n7\"."
+    },
+    "arquivoEntrada": {
+      "type": "string",
+      "description": "Arquivo cujas linhas o programa lê com leia() (vem depois do texto de \"entrada\", se houver os dois)."
+    },
+    "stopOnEntry": {
+      "type": "boolean",
+      "default": false,
+      "description": "Para na primeira instrução do programa."
+    },
+    "semente": {
+      "type": "integer",
+      "description": "Semente dos números aleatórios (sem ela, cada execução sorteia uma). Voltar no tempo repete os mesmos números de qualquer jeito."
+    },
+    "nivel": {
+      "type": "string",
+      "enum": [
+        "algoritmos1",
+        "algoritmos2",
+        "poo",
+        "estruturas",
+        "completo"
+      ],
+      "description": "Nível da linguagem, quando o arquivo não tem a diretiva #nível. Sem este campo, vale a configuração gandr.nivel."
+    },
+    "args": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": [],
+      "description": "Argumentos passados ao programa (sistema.argumentos())."
+    },
+    "cwd": {
+      "type": "string",
+      "default": "$ZED_WORKTREE_ROOT",
+      "description": "Pasta de trabalho do programa."
+    },
+    "request": {
+      "type": "string",
+      "enum": [
+        "launch"
+      ],
+      "default": "launch",
+      "description": "O depurador do Gandr só inicia programas (launch)."
+    },
+    "noDebug": {
+      "type": "boolean",
+      "default": false,
+      "description": "Executa sem depurar (sem pontos de parada)."
+    }
+  }
+}
