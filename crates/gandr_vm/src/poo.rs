@@ -550,6 +550,13 @@ impl Vm {
                 Some(i) => Err(crate::indice_fora(i as i64, t.len(), "tupla")),
                 None => Err(erro_membro("tupla", nome)),
             },
+            Valor::Nativo(n) => match n.campo(nome) {
+                Some(x) => {
+                    self.pilha.push(x);
+                    Ok(())
+                }
+                None => Err(erro_membro(n.nome_tipo(), nome)),
+            },
             v => Err(erro_membro(v.nome_tipo(), nome)),
         }
     }

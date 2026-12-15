@@ -24,5 +24,10 @@ pub trait ValorNativo: Debug {
     fn comparar(&self, _outro: &dyn ValorNativo) -> Option<Ordering> {
         None
     }
+    /// Campo lido com `valor.nome`, sem parênteses (a resposta HTTP tem
+    /// `estado` e `cabeçalhos`); `None` se não houver.
+    fn campo(&self, _nome: &str) -> Option<crate::Valor> {
+        None
+    }
     fn como_any(&self) -> &dyn Any;
 }

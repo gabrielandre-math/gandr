@@ -6,8 +6,9 @@
 //! As funções daqui são o comportamento padrão (o disco de verdade), usado
 //! pelo terminal. [`Isolado`] embrulha outro ambiente e troca o disco por
 //! arquivos em memória (ou recusa arquivos), não deixa ler variáveis do
-//! sistema nem usar a rede, fixa a semente do sorteio e faz `tempo.dormir`
-//! só adiantar o relógio, sem esperar de verdade.
+//! sistema nem usar a rede, fixa a semente do sorteio (também a dos bytes
+//! "seguros" do `cripto`) e faz `tempo.dormir` só adiantar o relógio, sem
+//! esperar de verdade.
 
 use crate::{relogio, Ambiente, ErroExec, Resultado};
 use std::collections::{HashMap, HashSet};
@@ -149,6 +150,8 @@ pub struct Isolado<A: Ambiente> {
     /// Pastas criadas com `arquivos.criarPasta` nos arquivos em memória
     /// (as que só aparecem como parte do caminho de um arquivo não entram).
     pastas: HashSet<String>,
+    /// Quantos blocos de bytes "aleatórios" (`cripto`) já saíram da semente.
+    bytes_sorteados: u64,
 }
 
 /// Semente padrão do ambiente isolado.
@@ -163,6 +166,7 @@ impl<A: Ambiente> Isolado<A> {
             semente: SEMENTE_ISOLADA,
             dormido_ms: 0,
             pastas: HashSet::new(),
+            bytes_sorteados: 0,
         }
     }
 
@@ -377,5 +381,11 @@ impl<A: Ambiente> Ambiente for Isolado<A> {
 
     fn rede_permitida(&self) -> bool {
         false
+    }
+
+    /// Bytes tirados da semente fixa: `cripto.uuid()` e companhia dão o mesmo
+    /// resultado a cada execução, como o `aleatório` daqui.
+    fn bytes_aleatorios(&mut self, n: usize) -> Vec<u8> {
+        crate::rede::bytes_da_semente(self.semente, &mut self.bytes_sorteados, n)
     }
 }
