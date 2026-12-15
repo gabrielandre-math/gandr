@@ -422,14 +422,17 @@ fn modo_prova_trava_o_nivel_e_restringe_modulos() {
     assert_eq!(
         notas,
         vec![
-            ("01_alice_nogueira.gandr", 10.0),
-            ("02_bruno_tavares.gandr", 10.0),
-            ("03_carla_menezes.gandr", 10.0),
+            // rubrica: o critério manual (peso 2 de 10) fica para o professor
+            ("01_alice_nogueira.gandr", 8.0),
+            ("02_bruno_tavares.gandr", 8.0),
+            ("03_carla_menezes.gandr", 8.0),
             ("04_davi_prado.gandr", 0.0),
             ("05_elaine_rocha.gandr", 0.0),
-            ("06_fabio_lins.gandr", 7.5),
-            ("07_gabriela_sa.gandr", 0.0),
-            ("08_hugo_matos.gandr", 2.5),
+            // falha só nos negativos
+            ("06_fabio_lins.gandr", 6.0),
+            // com o critério da função proibida, ela perde só esse critério
+            ("07_gabriela_sa.gandr", 6.0),
+            ("08_hugo_matos.gandr", 3.33),
         ]
     );
     let davi = nota_de(&c, "04_davi_prado.gandr");
@@ -444,6 +447,43 @@ fn modo_prova_trava_o_nivel_e_restringe_modulos() {
         Some(gandr_cli::prova::sha256(&bytes).as_str())
     );
     assert!(corretor::relatorio(&ex, alice).contains("Modo prova, SHA-256 da resposta"));
+}
+
+#[test]
+fn rubrica_aparece_no_relatorio() {
+    let pasta = pasta_prova();
+    let ex = Exercicio::ler(&pasta.join("exercicio.toml")).unwrap();
+    assert_eq!(ex.criterios.len(), 4);
+    let c = corretor::corrigir_resposta(&ex, &pasta.join("respostas/06_fabio_lins.gandr"));
+    let r = corretor::relatorio(&ex, &c);
+    assert!(r.contains("## Rubrica"), "{r}");
+    assert!(
+        r.contains("| Casos comuns | 4 | 3 de 3 testes | 4,0 de 4,0 |"),
+        "{r}"
+    );
+    assert!(
+        r.contains("| Números negativos | 2 | 0 de 1 teste | 0,0 de 2,0 |"),
+        "{r}"
+    );
+    assert!(
+        r.contains("| Legibilidade e nomes | 2 | a avaliar pelo professor | a avaliar (até 2,0) |"),
+        "{r}"
+    );
+    assert!(c
+        .observacoes
+        .iter()
+        .any(|o| o == "falta avaliar à mão: Legibilidade e nomes"));
+}
+
+#[test]
+fn rubrica_invalida_e_explicada() {
+    let base = "titulo = \"x\"\nenunciado = \"y\"\n[[teste]]\nnome = \"a\"\nsaida = \"1\"\n";
+    let sem_forma = format!("{base}[[criterio]]\nnome = \"c\"\n");
+    let e = Exercicio::de_texto(&sem_forma, Path::new(".")).unwrap_err();
+    assert!(e.contains("diga como avaliar"), "{e}");
+    let teste_errado = format!("{base}[[criterio]]\nnome = \"c\"\ntestes = [\"b\"]\n");
+    let e = Exercicio::de_texto(&teste_errado, Path::new(".")).unwrap_err();
+    assert!(e.contains("não há teste chamado `b`"), "{e}");
 }
 
 #[test]

@@ -17,7 +17,7 @@
 //! no fim das linhas e a quebra de linha final são ignorados
 //! (`gandr_padrao::testador::comparar_saidas`).
 
-use crate::exercicio::Exercicio;
+use crate::exercicio::{Avaliacao, Exercicio};
 use crate::testes::{caminho_visivel, funcoes_com_teste, CasoCi, SuiteCi};
 use crate::{
     compilar_projeto, executar_projeto, ler_do_disco, nomes_globais, nova_vm,
@@ -112,6 +112,17 @@ pub struct ResultadoCaso {
     pub duracao: Duration,
 }
 
+/// O resultado de um critério da rubrica para uma resposta.
+#[derive(Debug, Clone)]
+pub struct ResultadoCriterio {
+    pub nome: String,
+    pub peso: f64,
+    /// De 0 a 1; `None` num critério manual (o professor avalia).
+    pub fracao: Option<f64>,
+    /// Como o resultado saiu ("2 de 3 testes", "usa função proibida").
+    pub detalhe: String,
+}
+
 /// A correção de uma resposta.
 #[derive(Debug, Clone)]
 pub struct Correcao {
@@ -129,6 +140,8 @@ pub struct Correcao {
     pub duracao: Duration,
     /// SHA-256 do arquivo entregue (o modo prova registra e mostra).
     pub hash: Option<String>,
+    /// Critérios da rubrica (vazio sem rubrica).
+    pub criterios: Vec<ResultadoCriterio>,
 }
 
 impl Correcao {
@@ -955,6 +968,7 @@ pub fn corrigir_resposta(ex: &Exercicio, caminho: &Path) -> Correcao {
                 )],
                 duracao: inicio.elapsed(),
                 hash: None,
+                criterios: Vec::new(),
             }
         }
     };
@@ -1057,10 +1071,31 @@ pub fn corrigir_resposta(ex: &Exercicio, caminho: &Path) -> Correcao {
     } else {
         0.0
     };
+    let criterios = avaliar_rubrica(ex, &casos, &prep);
+    if !criterios.is_empty() {
+        nota = nota_da_rubrica(&criterios);
+        let manuais: Vec<&ResultadoCriterio> =
+            criterios.iter().filter(|c| c.fracao.is_none()).collect();
+        if !manuais.is_empty() {
+            observacoes.push(format!(
+                "falta avaliar à mão: {}",
+                manuais
+                    .iter()
+                    .map(|c| c.nome.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
+        }
+    }
     if prep.recusada {
         nota = 0.0;
     }
-    if prep.proibida {
+    // com o critério `sem_funcoes_proibidas`, a função proibida só perde ele
+    let proibida_na_rubrica = ex
+        .criterios
+        .iter()
+        .any(|c| c.avaliacao == Avaliacao::SemProibidas);
+    if prep.proibida && !proibida_na_rubrica {
         nota = match ex.desconto_funcao_proibida {
             Some(d) => (nota - d).max(0.0),
             None => 0.0,
@@ -1077,7 +1112,79 @@ pub fn corrigir_resposta(ex: &Exercicio, caminho: &Path) -> Correcao {
         observacoes,
         duracao: inicio.elapsed(),
         hash: Some(hash),
+        criterios,
     }
+}
+
+/// Avalia cada critério da rubrica com os casos já rodados.
+fn avaliar_rubrica(
+    ex: &Exercicio,
+    casos: &[ResultadoCaso],
+    prep: &Preparo,
+) -> Vec<ResultadoCriterio> {
+    ex.criterios
+        .iter()
+        .map(|c| {
+            let (fracao, detalhe) = match &c.avaliacao {
+                Avaliacao::Testes(nomes) => {
+                    let escolhidos: Vec<&ResultadoCaso> = casos
+                        .iter()
+                        .filter(|x| nomes.is_empty() || nomes.contains(&x.nome))
+                        .collect();
+                    let total: f64 = escolhidos.iter().map(|x| x.peso).fold(0.0, |a, b| a + b);
+                    let ok: f64 = escolhidos
+                        .iter()
+                        .filter(|x| x.passou)
+                        .map(|x| x.peso)
+                        .fold(0.0, |a, b| a + b);
+                    let passaram = escolhidos.iter().filter(|x| x.passou).count();
+                    let fr = if total > 0.0 { ok / total } else { 0.0 };
+                    (
+                        Some(fr),
+                        format!(
+                            "{passaram} de {}",
+                            plural(escolhidos.len(), "teste", "testes")
+                        ),
+                    )
+                }
+                Avaliacao::SemProibidas => {
+                    if prep.proibida {
+                        (Some(0.0), "usa função proibida".to_string())
+                    } else {
+                        (Some(1.0), "não usa função proibida".to_string())
+                    }
+                }
+                Avaliacao::Compila => {
+                    if prep.compilado.is_some() {
+                        (Some(1.0), "compila".to_string())
+                    } else {
+                        (Some(0.0), "não compilou ou foi recusada".to_string())
+                    }
+                }
+                Avaliacao::Manual => (None, "a avaliar pelo professor".to_string()),
+            };
+            ResultadoCriterio {
+                nome: c.nome.clone(),
+                peso: c.peso,
+                fracao,
+                detalhe,
+            }
+        })
+        .collect()
+}
+
+/// Nota de 0 a 10 pela rubrica: os critérios manuais contam no total dos
+/// pesos, mas valem zero até o professor avaliar.
+fn nota_da_rubrica(criterios: &[ResultadoCriterio]) -> f64 {
+    let total: f64 = criterios.iter().map(|c| c.peso).fold(0.0, |a, b| a + b);
+    if total <= 0.0 {
+        return 0.0;
+    }
+    let ganho: f64 = criterios
+        .iter()
+        .map(|c| c.peso * c.fracao.unwrap_or(0.0))
+        .fold(0.0, |a, b| a + b);
+    10.0 * ganho / total
 }
 
 /// Arquivos de resposta de uma pasta (`.gandr` e dialetos), em ordem alfabética.
@@ -1158,6 +1265,7 @@ pub fn corrigir_todas(ex: &Exercicio, arquivos: &[PathBuf]) -> Vec<Correcao> {
                 observacoes: vec!["erro interno ao corrigir esta resposta".into()],
                 duracao: Duration::ZERO,
                 hash: None,
+                criterios: Vec::new(),
             })
         })
         .collect()
@@ -1258,6 +1366,30 @@ pub fn relatorio(ex: &Exercicio, c: &Correcao) -> String {
         }
     }
     s.push('\n');
+    if !c.criterios.is_empty() {
+        let total: f64 = c.criterios.iter().map(|x| x.peso).fold(0.0, |a, b| a + b);
+        s.push_str("## Rubrica\n\n");
+        s.push_str("| Critério | Peso | Resultado | Pontos |\n|---|---|---|---|\n");
+        for x in &c.criterios {
+            let maximo = if total > 0.0 {
+                10.0 * x.peso / total
+            } else {
+                0.0
+            };
+            let pontos = match x.fracao {
+                Some(f) => format!("{} de {}", nota_br(maximo * f + 0.0), nota_br(maximo)),
+                None => format!("a avaliar (até {})", nota_br(maximo)),
+            };
+            s.push_str(&format!(
+                "| {} | {} | {} | {} |\n",
+                x.nome.replace('|', "/"),
+                numero_br(x.peso),
+                x.detalhe,
+                pontos
+            ));
+        }
+        s.push('\n');
+    }
     if !c.observacoes.is_empty() {
         s.push_str("## Observações\n\n");
         for o in &c.observacoes {

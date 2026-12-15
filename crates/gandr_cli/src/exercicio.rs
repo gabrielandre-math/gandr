@@ -17,6 +17,11 @@
 //! modulos_permitidos = ["matemática"]   # opcional: só estes módulos podem ser importados
 //! peso_testes_gandr = 1                 # opcional: peso de cada teste do arquivo acima
 //!
+//! [[criterio]]                         # opcional: rubrica (a nota vem dos critérios)
+//! nome = "Casos comuns"
+//! peso = 3
+//! testes = ["positivos"]                # ou sem_funcoes_proibidas, compila ou manual = true
+//!
 //! [[teste]]
 //! nome = "positivos"
 //! entrada = "2\n3\n"
@@ -29,6 +34,28 @@ use crate::json::Json;
 use crate::toml::{self, Toml};
 use gandr_sintaxe::ast::Nivel;
 use std::path::{Path, PathBuf};
+
+/// Como um critério da rubrica é avaliado.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Avaliacao {
+    /// Fração (pelo peso) dos testes com estes nomes que passaram; lista
+    /// vazia: todos os testes.
+    Testes(Vec<String>),
+    /// Tudo ou nada: a resposta não usa nenhuma função proibida.
+    SemProibidas,
+    /// Tudo ou nada: a resposta compila (e não foi recusada).
+    Compila,
+    /// O professor avalia à mão; a nota automática deixa o peso de fora.
+    Manual,
+}
+
+/// Um critério da rubrica (`[[criterio]]`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Criterio {
+    pub nome: String,
+    pub peso: f64,
+    pub avaliacao: Avaliacao,
+}
 
 /// Um teste de entrada e saída.
 #[derive(Debug, Clone, PartialEq)]
@@ -64,6 +91,8 @@ pub struct Exercicio {
     /// Módulos que a resposta pode importar (`None`: os da biblioteca padrão,
     /// menos os recusados pelo corretor).
     pub modulos_permitidos: Option<Vec<String>>,
+    /// Rubrica: com critérios, a nota é a soma ponderada deles.
+    pub criterios: Vec<Criterio>,
     pub testes: Vec<CasoDeTeste>,
     /// Pasta do `exercicio.toml`.
     pub pasta: PathBuf,
@@ -85,7 +114,17 @@ const CHAVES: &[&str] = &[
     "peso_testes_gandr",
     "modo_prova",
     "modulos_permitidos",
+    "criterio",
     "teste",
+];
+
+const CHAVES_CRITERIO: &[&str] = &[
+    "nome",
+    "peso",
+    "testes",
+    "sem_funcoes_proibidas",
+    "compila",
+    "manual",
 ];
 
 const CHAVES_TESTE: &[&str] = &["nome", "entrada", "saida", "peso", "oculto"];
@@ -99,6 +138,89 @@ fn texto_opcional(t: &Toml, chave: &str) -> Result<Option<String>, String> {
             v.nome_tipo()
         )),
     }
+}
+
+/// A tabela `[[criterio]]` (rubrica).
+fn ler_criterios(
+    t: &Toml,
+    testes: &[CasoDeTeste],
+    tem_testes_gandr: bool,
+) -> Result<Vec<Criterio>, String> {
+    let lista = match t.obter("criterio") {
+        None => return Ok(Vec::new()),
+        Some(Toml::Lista(v)) => v,
+        Some(_) => return Err("os critérios da rubrica são escritos como [[criterio]]".into()),
+    };
+    let mut criterios = Vec::new();
+    for (i, x) in lista.iter().enumerate() {
+        let n = i + 1;
+        let Some(pares) = x.pares() else {
+            return Err("os critérios da rubrica são escritos como [[criterio]]".into());
+        };
+        for (k, _) in pares {
+            if !CHAVES_CRITERIO.contains(&k.as_str()) {
+                return Err(format!("chave desconhecida `{k}` no critério {n}"));
+            }
+        }
+        let nome = texto_opcional(x, "nome")
+            .map_err(|e| format!("critério {n}: {e}"))?
+            .ok_or_else(|| format!("critério {n}: falta o `nome`"))?;
+        let peso = match x.obter("peso") {
+            None => 1.0,
+            Some(p) => p.real().filter(|p| *p >= 0.0).ok_or_else(|| {
+                format!("critério {n}: `peso` precisa ser um número maior ou igual a zero")
+            })?,
+        };
+        let ligado = |chave: &str| -> Result<bool, String> {
+            match x.obter(chave) {
+                None => Ok(false),
+                Some(v) => v
+                    .logico()
+                    .ok_or_else(|| format!("critério {n}: `{chave}` é true ou false")),
+            }
+        };
+        let mut formas = Vec::new();
+        if let Some(v) = x.obter("testes") {
+            let nomes: Vec<String> = v
+                .lista()
+                .and_then(|l| l.iter().map(|y| y.texto().map(str::to_string)).collect())
+                .ok_or_else(|| format!("critério {n}: `testes` precisa ser uma lista de textos"))?;
+            if !tem_testes_gandr {
+                for nt in &nomes {
+                    if !testes.iter().any(|c| &c.nome == nt) {
+                        return Err(format!(
+                            "critério {n} (`{nome}`): não há teste chamado `{nt}`"
+                        ));
+                    }
+                }
+            }
+            formas.push(Avaliacao::Testes(nomes));
+        }
+        if ligado("sem_funcoes_proibidas")? {
+            formas.push(Avaliacao::SemProibidas);
+        }
+        if ligado("compila")? {
+            formas.push(Avaliacao::Compila);
+        }
+        if ligado("manual")? {
+            formas.push(Avaliacao::Manual);
+        }
+        let avaliacao = match formas.len() {
+            1 => formas.pop().unwrap(),
+            0 => return Err(format!(
+                "critério {n} (`{nome}`): diga como avaliar: `testes = [...]`, `sem_funcoes_proibidas = true`, `compila = true` ou `manual = true`"
+            )),
+            _ => return Err(format!(
+                "critério {n} (`{nome}`): use uma forma de avaliar só (testes, sem_funcoes_proibidas, compila ou manual)"
+            )),
+        };
+        criterios.push(Criterio {
+            nome,
+            peso,
+            avaliacao,
+        });
+    }
+    Ok(criterios)
 }
 
 impl Exercicio {
@@ -308,6 +430,7 @@ impl Exercicio {
             }
             Some(_) => return Err("os testes são escritos como [[teste]]".into()),
         }
+        let criterios = ler_criterios(&t, &testes, testes_gandr.is_some())?;
         if testes.is_empty() && testes_gandr.is_none() {
             return Err(
                 "o exercício não tem testes: escreva pelo menos um [[teste]] ou `testes_gandr`"
@@ -328,6 +451,7 @@ impl Exercicio {
             peso_testes_gandr,
             modo_prova,
             modulos_permitidos,
+            criterios,
             testes,
             pasta: pasta.to_path_buf(),
         })
