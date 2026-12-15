@@ -1,0 +1,242 @@
+//! Funções exportadas para o JavaScript (sem bibliotecas de ligação).
+//!
+//! # Protocolo
+//!
+//! Os textos atravessam a fronteira pela memória linear do WebAssembly,
+//! sempre em UTF-8:
+//!
+//! 1. Para mandar um texto, o JavaScript pede espaço com `alocar(n)`, copia
+//!    os `n` bytes para lá e passa o par `(ponteiro, n)` à função. O texto
+//!    continua sendo do JavaScript: depois da chamada ele devolve o espaço
+//!    com `liberar(ponteiro, n)`.
+//! 2. Toda função que responde com texto devolve um ponteiro `r` para um
+//!    bloco que começa com o tamanho `n` do texto (4 bytes, inteiro sem sinal,
+//!    little-endian) seguido dos `n` bytes UTF-8. O JavaScript lê o texto e
+//!    devolve o bloco com `liberar(r, 4 + n)`.
+//! 3. Números vão como `f64` (o tipo de número do JavaScript); valores
+//!    negativos ou zero querem dizer "use o padrão".
+//!
+//! Funções (todas respondem JSON, como as funções de mesmo nome em [`crate`]):
+//!
+//! | exportação | argumentos |
+//! |---|---|
+//! | `verificar` | código |
+//! | `executar` | código, entrada, limite de instruções (`f64`) |
+//! | `rastrear` | código, entrada, máximo de passos (`f64`) |
+//! | `formatar` | código |
+//! | `diagrama_classes` | código |
+//! | `fluxograma` | código, função (vazia: programa principal) |
+//! | `funcoes` | código |
+//! | `traduzir` | dialeto, código |
+//! | `explicar` | código do erro |
+//! | `usos_proibidos` | código, lista JSON de nomes |
+//! | `versao` | (nada) |
+//!
+//! Antes de executar ou rastrear, a página informa a hora e a semente do
+//! aleatório com `definir_relogio(ms)` e `definir_semente(s)` (no navegador
+//! não existe relógio do sistema para o Rust ler).
+
+use std::alloc::{alloc, dealloc, Layout};
+
+use gandr_cli::json::Json;
+
+fn layout(n: usize) -> Layout {
+    // Layout de bytes com alinhamento 1 sempre é válido para tamanhos razoáveis.
+    Layout::from_size_align(n.max(1), 1).expect("tamanho de bloco inválido")
+}
+
+/// Reserva `n` bytes e devolve o endereço (nunca nulo, mesmo para `n = 0`).
+#[no_mangle]
+pub extern "C" fn alocar(n: usize) -> *mut u8 {
+    // SAFETY: o layout tem tamanho maior que zero.
+    let p = unsafe { alloc(layout(n)) };
+    if p.is_null() {
+        std::alloc::handle_alloc_error(layout(n));
+    }
+    p
+}
+
+/// Devolve um bloco reservado por `alocar(n)` ou recebido como resposta.
+///
+/// # Safety
+///
+/// `ptr` precisa ter vindo de `alocar(n)` (ou ser uma resposta de tamanho
+/// `n = 4 + tamanho do texto`) e não pode ser usado depois.
+#[no_mangle]
+pub unsafe extern "C" fn liberar(ptr: *mut u8, n: usize) {
+    if !ptr.is_null() {
+        dealloc(ptr, layout(n));
+    }
+}
+
+/// Lê um texto UTF-8 que o JavaScript copiou para a memória.
+///
+/// # Safety
+///
+/// `(ptr, n)` precisa apontar para `n` bytes válidos.
+unsafe fn texto<'a>(ptr: *const u8, n: usize) -> std::borrow::Cow<'a, str> {
+    if ptr.is_null() || n == 0 {
+        return std::borrow::Cow::Borrowed("");
+    }
+    String::from_utf8_lossy(std::slice::from_raw_parts(ptr, n))
+}
+
+/// Monta o bloco de resposta: 4 bytes de tamanho e o texto.
+fn responder(s: &str) -> *mut u8 {
+    let n = s.len();
+    let p = alocar(4 + n);
+    // SAFETY: o bloco tem 4 + n bytes.
+    unsafe {
+        std::ptr::copy_nonoverlapping((n as u32).to_le_bytes().as_ptr(), p, 4);
+        std::ptr::copy_nonoverlapping(s.as_ptr(), p.add(4), n);
+    }
+    p
+}
+
+fn responder_json(j: Json) -> *mut u8 {
+    responder(&j.escrever())
+}
+
+fn numero(x: f64) -> Option<u64> {
+    if x.is_finite() && x >= 1.0 {
+        Some(x as u64)
+    } else {
+        None
+    }
+}
+
+/// # Safety
+/// `(c, cn)` precisa apontar para `cn` bytes válidos.
+#[no_mangle]
+pub unsafe extern "C" fn verificar(c: *const u8, cn: usize) -> *mut u8 {
+    responder_json(crate::verificar(&texto(c, cn)))
+}
+
+/// # Safety
+/// Cada par `(ptr, n)` precisa apontar para `n` bytes válidos.
+#[no_mangle]
+pub unsafe extern "C" fn executar(
+    c: *const u8,
+    cn: usize,
+    e: *const u8,
+    en: usize,
+    limite: f64,
+) -> *mut u8 {
+    responder_json(crate::executar(
+        &texto(c, cn),
+        &texto(e, en),
+        numero(limite),
+    ))
+}
+
+/// # Safety
+/// Cada par `(ptr, n)` precisa apontar para `n` bytes válidos.
+#[no_mangle]
+pub unsafe extern "C" fn rastrear(
+    c: *const u8,
+    cn: usize,
+    e: *const u8,
+    en: usize,
+    max_passos: f64,
+) -> *mut u8 {
+    let max = numero(max_passos).unwrap_or(0) as usize;
+    responder_json(crate::rastrear(&texto(c, cn), &texto(e, en), max))
+}
+
+/// # Safety
+/// `(c, cn)` precisa apontar para `cn` bytes válidos.
+#[no_mangle]
+pub unsafe extern "C" fn formatar(c: *const u8, cn: usize) -> *mut u8 {
+    responder_json(crate::formatar(&texto(c, cn)))
+}
+
+/// # Safety
+/// `(c, cn)` precisa apontar para `cn` bytes válidos.
+#[no_mangle]
+pub unsafe extern "C" fn diagrama_classes(c: *const u8, cn: usize) -> *mut u8 {
+    responder_json(crate::diagrama_classes(&texto(c, cn)))
+}
+
+/// # Safety
+/// Cada par `(ptr, n)` precisa apontar para `n` bytes válidos.
+#[no_mangle]
+pub unsafe extern "C" fn fluxograma(c: *const u8, cn: usize, f: *const u8, fl: usize) -> *mut u8 {
+    responder_json(crate::fluxograma(&texto(c, cn), &texto(f, fl)))
+}
+
+/// # Safety
+/// `(c, cn)` precisa apontar para `cn` bytes válidos.
+#[no_mangle]
+pub unsafe extern "C" fn funcoes(c: *const u8, cn: usize) -> *mut u8 {
+    responder_json(crate::funcoes(&texto(c, cn)))
+}
+
+/// # Safety
+/// Cada par `(ptr, n)` precisa apontar para `n` bytes válidos.
+#[no_mangle]
+pub unsafe extern "C" fn traduzir(d: *const u8, dn: usize, c: *const u8, cn: usize) -> *mut u8 {
+    responder_json(crate::traduzir(&texto(d, dn), &texto(c, cn)))
+}
+
+/// # Safety
+/// `(c, cn)` precisa apontar para `cn` bytes válidos.
+#[no_mangle]
+pub unsafe extern "C" fn explicar(c: *const u8, cn: usize) -> *mut u8 {
+    responder_json(crate::explicar(&texto(c, cn)))
+}
+
+/// # Safety
+/// Cada par `(ptr, n)` precisa apontar para `n` bytes válidos.
+#[no_mangle]
+pub unsafe extern "C" fn usos_proibidos(
+    c: *const u8,
+    cn: usize,
+    l: *const u8,
+    ln: usize,
+) -> *mut u8 {
+    let nomes: Vec<String> = Json::ler(&texto(l, ln))
+        .ok()
+        .and_then(|j| {
+            j.lista().map(|xs| {
+                xs.iter()
+                    .filter_map(|x| x.texto().map(String::from))
+                    .collect()
+            })
+        })
+        .unwrap_or_default();
+    responder_json(crate::usos_proibidos(&texto(c, cn), &nomes))
+}
+
+#[no_mangle]
+pub extern "C" fn versao() -> *mut u8 {
+    responder(crate::versao())
+}
+
+/// Hora atual em milissegundos desde 1970 (o `Date.now()` do JavaScript).
+/// No computador não faz nada: o relógio do sistema é usado.
+#[no_mangle]
+pub extern "C" fn definir_relogio(ms: f64) {
+    #[cfg(target_arch = "wasm32")]
+    gandr_vm::relogio::definir_agora_ms(ms);
+    #[cfg(not(target_arch = "wasm32"))]
+    let _ = ms;
+}
+
+/// Espalha os bits da semente (splitmix64), para sementes vizinhas darem
+/// sequências bem diferentes.
+#[cfg(target_arch = "wasm32")]
+fn misturar(x: u64) -> u64 {
+    let mut z = x.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^ (z >> 31)
+}
+
+/// Semente do aleatório das próximas execuções. No computador não faz nada.
+#[no_mangle]
+pub extern "C" fn definir_semente(s: f64) {
+    #[cfg(target_arch = "wasm32")]
+    gandr_vm::relogio::definir_semente(misturar(s.abs() as u64));
+    #[cfg(not(target_arch = "wasm32"))]
+    let _ = s;
+}

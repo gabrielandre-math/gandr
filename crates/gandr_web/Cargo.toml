@@ -1,0 +1,22 @@
+[package]
+name = "gandr_web"
+description = "O Gandr no navegador: verificar, executar, rastrear, formatar, diagramas e tradução compilados para WebAssembly"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gandr_cli = { path = "../gandr_cli" }
+gandr_diagnosticos = { path = "../gandr_diagnosticos" }
+gandr_sintaxe = { path = "../gandr_sintaxe" }
+gandr_vm = { path = "../gandr_vm" }
+gandr_formatador = { path = "../gandr_formatador" }
+gandr_diagramas = { path = "../gandr_diagramas" }
+gandr_dialetos = { path = "../gandr_dialetos" }
+
+[lints]
+workspace = true

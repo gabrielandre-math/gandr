@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>gandr. editor</title>
+  <meta name="description" content="Editor do Gandr no navegador: escreva, rode, veja a memória passo a passo e resolva exercícios.">
+  <link rel="icon" type="image/png" href="imagens/marca.png">
+  <link rel="stylesheet" href="estilo.css">
+  <script>
+    // Tema escolhido antes de desenhar a página (evita piscar no tema errado).
+    try {
+      const t = localStorage.getItem('gandr.tema');
+      if (t === 'escuro' || t === 'claro') document.documentElement.dataset.tema = t;
+    } catch (_) { /* sem localStorage */ }
+  </script>
+</head>
+<body>
+  <a class="pular" href="#codigo">Pular para o editor</a>
+
+  <header class="topo">
+    <div class="marca" aria-label="gandr.">
+      <span class="logo" aria-hidden="true">gandr<span class="ponto">.</span></span>
+      <span class="sub-logo">editor</span>
+    </div>
+
+    <nav class="ferramentas" aria-label="Ações">
+      <div class="grupo">
+        <button id="btExecutar" class="primario" title="Executar (Ctrl+Enter)">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>Executar
+        </button>
+        <button id="btPasso" title="Rodar gravando cada passo (Ctrl+Shift+Enter)">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h2v10H2zM6 2.5v11l8-5.5z"/></svg>Passo a passo
+        </button>
+        <button id="btParar" class="perigo" disabled title="Parar o programa">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="1.5"/></svg>Parar
+        </button>
+      </div>
+      <div class="grupo">
+        <button id="btFormatar" title="Arrumar recuo e espaços (Shift+Alt+F)">Formatar</button>
+        <button id="btDiagramas" title="Diagrama de classes e fluxogramas">Diagramas</button>
+        <label class="seletor">
+          <span class="rotulo-seletor">Exemplos</span>
+          <select id="selExemplos" aria-label="Abrir um exemplo">
+            <option value="">Exemplos</option>
+          </select>
+        </label>
+      </div>
+      <div class="grupo">
+        <button id="btAbrir" title="Abrir um arquivo .gandr (ou .alg, .por, .delegua para traduzir)">Abrir arquivo</button>
+        <button id="btBaixar" title="Baixar o código como arquivo .gandr">Baixar arquivo</button>
+        <button id="btAbrirExercicio" title="Abrir um exercício (arquivo .json do professor)">Abrir exercício</button>
+        <button id="btTema" class="icone" title="Trocar tema claro ou escuro" aria-label="Trocar tema claro ou escuro">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zm0 1.5v10a5 5 0 0 1 0-10z"/></svg>
+        </button>
+      </div>
+    </nav>
+    <input type="file" id="arquivoCodigo" accept=".gandr,.alg,.por,.delegua,.egua,.txt" hidden>
+    <input type="file" id="arquivoExercicio" accept=".json,application/json" hidden>
+  </header>
+
+  <main class="principal">
+    <section class="coluna-editor" aria-label="Código">
+      <div class="faixa-arquivo">
+        <span id="nomeArquivo" class="nome-arquivo">programa.gandr</span>
+        <span id="situacaoVerificacao" class="situacao" aria-live="polite"></span>
+      </div>
+
+      <div class="editor" id="editor">
+        <div class="calha" aria-hidden="true"><div id="calha" class="calha-interna"></div></div>
+        <div class="area" id="area">
+          <div class="camadas" id="camadas" aria-hidden="true">
+            <div class="linha-atual" id="linhaAtual" hidden></div>
+            <pre class="camada realce" id="realce"></pre>
+            <pre class="camada sublinhados" id="sublinhados"></pre>
+          </div>
+          <textarea id="codigo" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"
+                    wrap="off" aria-label="Código do programa" aria-describedby="dicaEditor"></textarea>
+        </div>
+      </div>
+      <p id="dicaEditor" class="dica-editor">Tab recua; Esc e depois Tab sai do editor.</p>
+      <div id="problemaDaLinha" class="problema-da-linha" aria-live="polite"></div>
+
+      <div class="entrada">
+        <label for="entrada">Entrada <span class="nota">(o que <code>leia</code> vai ler, uma linha por vez)</span></label>
+        <textarea id="entrada" rows="3" spellcheck="false" placeholder="Digite aqui as linhas que o programa vai ler"></textarea>
+      </div>
+    </section>
+
+    <section class="coluna-paineis" aria-label="Resultados">
+      <div class="abas" role="tablist" aria-label="Painéis">
+        <button role="tab" id="abaSaida" aria-controls="painelSaida" aria-selected="true">Saída</button>
+        <button role="tab" id="abaProblemas" aria-controls="painelProblemas" aria-selected="false">Problemas <span id="contaProblemas" class="contador" hidden>0</span></button>
+        <button role="tab" id="abaMemoria" aria-controls="painelMemoria" aria-selected="false">Memória</button>
+        <button role="tab" id="abaDiagramas" aria-controls="painelDiagramas" aria-selected="false">Diagramas</button>
+        <button role="tab" id="abaExercicio" aria-controls="painelExercicio" aria-selected="false" hidden>Exercício</button>
+      </div>
+
+      <div role="tabpanel" id="painelSaida" class="painel" aria-labelledby="abaSaida">
+        <div class="cabeca-painel">
+          <span id="situacaoExecucao" class="situacao" aria-live="polite">Pronto para executar.</span>
+          <button id="btLimparSaida" class="discreto">Limpar</button>
+        </div>
+        <pre id="saida" class="saida" tabindex="0" aria-label="Saída do programa"></pre>
+        <div id="erroExecucao"></div>
+      </div>
+
+      <div role="tabpanel" id="painelProblemas" class="painel" aria-labelledby="abaProblemas" hidden>
+        <ul id="listaProblemas" class="lista-problemas"></ul>
+        <p id="semProblemas" class="vazio">Nenhum problema encontrado.</p>
+        <div id="explicacaoLonga" class="explicacao-longa" hidden></div>
+      </div>
+
+      <div role="tabpanel" id="painelMemoria" class="painel painel-memoria" aria-labelledby="abaMemoria" hidden>
+        <div id="memoriaVazia" class="vazio">
+          Clique em <strong>Passo a passo</strong> para rodar o programa gravando cada passo.
+          Depois, ande para frente e para trás na linha do tempo e veja a memória mudar.
+        </div>
+        <div id="memoriaConteudo" hidden>
+          <div class="linha-do-tempo">
+            <button id="mInicio" class="icone" aria-label="Primeiro passo" title="Primeiro passo (Home)">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3h2v10H3zM13 3v10L6 8z"/></svg></button>
+            <button id="mVoltar" class="icone" aria-label="Voltar um passo" title="Voltar um passo (seta para a esquerda)">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11 3v10L4 8z"/></svg></button>
+            <input type="range" id="mBarra" min="0" max="0" value="0" aria-label="Linha do tempo dos passos">
+            <button id="mAvancar" class="icone" aria-label="Avançar um passo" title="Avançar um passo (seta para a direita)">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10l7-5z"/></svg></button>
+            <button id="mFim" class="icone" aria-label="Último passo" title="Último passo (End)">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11 3h2v10h-2zM3 3v10l7-5z"/></svg></button>
+            <span id="mRotulo" class="rotulo-passo"></span>
+          </div>
+          <p id="mExplicacao" class="explicacao-passo" aria-live="polite" aria-atomic="true"></p>
+          <div id="mAviso" class="aviso-rastro" hidden></div>
+          <div class="desenho-memoria" id="mDesenho">
+            <div class="coluna-pilha" id="mPilha"></div>
+            <div class="coluna-montao" id="mMontao"></div>
+            <svg class="setas" id="mSetas" aria-hidden="true"></svg>
+          </div>
+          <div class="saida-passo">
+            <h3>Saída até este passo</h3>
+            <pre id="mSaida" class="saida"></pre>
+          </div>
+        </div>
+      </div>
+
+      <div role="tabpanel" id="painelDiagramas" class="painel" aria-labelledby="abaDiagramas" hidden>
+        <div class="cabeca-painel">
+          <label>Diagrama
+            <select id="selDiagrama"></select>
+          </label>
+          <button id="btAtualizarDiagrama" class="discreto">Atualizar</button>
+          <button id="btBaixarSvg" class="discreto">Baixar SVG</button>
+        </div>
+        <div id="diagrama" class="diagrama"></div>
+      </div>
+
+      <div role="tabpanel" id="painelExercicio" class="painel painel-exercicio" aria-labelledby="abaExercicio" hidden>
+        <div class="cabeca-exercicio">
+          <div>
+            <h2 id="exTitulo"></h2>
+            <p id="exNivel" class="nota"></p>
+          </div>
+          <div class="acoes-exercicio">
+            <button id="btTestar" class="primario">Testar</button>
+            <button id="btBaixarResposta">Baixar resposta</button>
+            <button id="btFecharExercicio" class="discreto">Fechar exercício</button>
+          </div>
+        </div>
+        <div id="exProibidas" class="aviso-proibidas" hidden></div>
+        <article id="exEnunciado" class="enunciado"></article>
+        <h3>Testes públicos</h3>
+        <div id="exResumo" class="resumo-testes" aria-live="polite"></div>
+        <ol id="exTestes" class="lista-testes"></ol>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="dialogoAluno" aria-labelledby="tituloDialogoAluno">
+    <form method="dialog" id="formAluno">
+      <h2 id="tituloDialogoAluno">Baixar resposta</h2>
+      <label for="nomeAluno">Seu nome completo</label>
+      <input id="nomeAluno" autocomplete="name" required maxlength="120">
+      <p class="nota">O arquivo vai se chamar <code id="previaArquivo">nome-do-aluno.gandr</code>. Entregue esse arquivo ao professor.</p>
+      <div class="acoes-dialogo">
+        <button value="cancelar" formnovalidate class="discreto">Cancelar</button>
+        <button value="baixar" class="primario">Baixar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="aviso" class="aviso-flutuante" role="status" aria-live="polite" hidden></div>
+
+  <script src="realce.js"></script>
+  <script src="markdown.js"></script>
+  <script src="memoria.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

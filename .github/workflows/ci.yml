@@ -24,3 +24,28 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Testes e conformidade
         run: cargo test --workspace
+
+  editor-web:
+    name: editor web (WebAssembly)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust estável com o alvo wasm32
+        run: |
+          rustup update stable
+          rustup default stable
+          rustup target add wasm32-unknown-unknown
+      - name: Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Montar o site
+        run: sh web/montar.sh
+      - name: Testar o .wasm no Node
+        run: node web/testes/testar.mjs
+      - name: Guardar o site como artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: editor-web
+          path: web/dist
+          if-no-files-found: error

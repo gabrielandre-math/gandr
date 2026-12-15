@@ -1,0 +1,98 @@
+// Ponte entre o JavaScript e o gandr.wasm (sem bibliotecas).
+//
+// Protocolo do ABI (detalhes em crates/gandr_web/src/abi.rs):
+//   - texto de entrada: alocar(n), copiar os n bytes UTF-8, passar (ptr, n),
+//     liberar(ptr, n) depois da chamada;
+//   - resposta: ponteiro r para [4 bytes de tamanho n, little-endian][n bytes UTF-8],
+//     devolvido com liberar(r, 4 + n);
+//   - números vão como f64 (0 ou negativo: use o padrão).
+//
+// Serve ao Web Worker (importScripts) e aos testes no Node (require).
+
+(function (raiz) {
+  'use strict';
+
+  const codificador = new TextEncoder();
+  const decodificador = new TextDecoder();
+
+  /**
+   * Cria a ponte a partir de um WebAssembly.Module já compilado.
+   * Se o .wasm parar com um erro interno (armadilha), a instância é recriada
+   * na próxima chamada, para um programa com problema não estragar os seguintes.
+   */
+  function criarGandr(modulo) {
+    let ex = null;
+
+    function instancia() {
+      if (!ex) ex = new WebAssembly.Instance(modulo, {}).exports;
+      return ex;
+    }
+
+    function passar(e, texto) {
+      const bytes = codificador.encode(String(texto ?? ''));
+      const p = e.alocar(bytes.length);
+      new Uint8Array(e.memory.buffer, p, bytes.length).set(bytes);
+      return [p, bytes.length];
+    }
+
+    function receber(e, r) {
+      const n = new DataView(e.memory.buffer).getUint32(r, true);
+      const texto = decodificador.decode(new Uint8Array(e.memory.buffer, r + 4, n).slice());
+      e.liberar(r, 4 + n);
+      return texto;
+    }
+
+    /** Chama uma exportação com textos e números; devolve o texto da resposta. */
+    function chamarTexto(nome, textos, numeros = []) {
+      const e = instancia();
+      const pares = [];
+      try {
+        for (const t of textos) pares.push(passar(e, t));
+        const args = [];
+        for (const [p, n] of pares) args.push(p, n);
+        for (const x of numeros) args.push(Number(x) || 0);
+        return receber(e, e[nome](...args));
+      } catch (erro) {
+        ex = null; // a memória pode ter ficado num estado ruim: recomeça
+        throw new Error(`erro interno do Gandr ao chamar ${nome}: ${erro && erro.message ? erro.message : erro}`);
+      } finally {
+        if (ex) for (const [p, n] of pares) e.liberar(p, n);
+      }
+    }
+
+    const chamar = (nome, textos, numeros) => JSON.parse(chamarTexto(nome, textos, numeros));
+
+    function prepararExecucao(semente) {
+      const e = instancia();
+      e.definir_relogio(Date.now());
+      e.definir_semente(semente ?? Math.floor(Math.random() * 2 ** 52));
+    }
+
+    return {
+      versao: () => {
+        const e = instancia();
+        return receber(e, e.versao());
+      },
+      verificar: (codigo) => chamar('verificar', [codigo]),
+      executar: (codigo, entrada, limite, semente) => {
+        prepararExecucao(semente);
+        return chamar('executar', [codigo, entrada], [limite || 0]);
+      },
+      rastrear: (codigo, entrada, maxPassos, semente) => {
+        prepararExecucao(semente);
+        return chamar('rastrear', [codigo, entrada], [maxPassos || 0]);
+      },
+      formatar: (codigo) => chamar('formatar', [codigo]),
+      diagramaClasses: (codigo) => chamar('diagrama_classes', [codigo]),
+      fluxograma: (codigo, funcao) => chamar('fluxograma', [codigo, funcao || '']),
+      funcoes: (codigo) => chamar('funcoes', [codigo]),
+      traduzir: (dialeto, codigo) => chamar('traduzir', [dialeto, codigo]),
+      explicar: (codigoErro) => chamar('explicar', [codigoErro]),
+      usosProibidos: (codigo, nomes) => chamar('usos_proibidos', [codigo, JSON.stringify(nomes || [])]),
+    };
+  }
+
+  const api = { criarGandr };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else raiz.GandrNucleo = api;
+})(typeof self !== 'undefined' ? self : this);

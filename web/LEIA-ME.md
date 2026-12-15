@@ -1,0 +1,149 @@
+# Editor web do Gandr
+
+Editor do Gandr que roda inteiro no navegador. O compilador e a máquina virtual
+são compilados para WebAssembly (`gandr.wasm`) e o resto é HTML, CSS e
+JavaScript sem bibliotecas de terceiros. Não há servidor: qualquer hospedagem de
+arquivos estáticos serve.
+
+O que o editor faz:
+
+- verifica o código enquanto você digita, sublinha os erros e lista os problemas
+  (clique para ir à linha, "Explicar" mostra a explicação do código do erro);
+- executa o programa, com um campo de entrada (cada linha é lida por um `leia()`);
+- passo a passo com painel de memória: linha do tempo, voltar e avançar (setas do
+  teclado), pilha de chamadas, variáveis globais, objetos, vetores e dicionários
+  com setas para as referências e destaque do que mudou em cada passo;
+- formata o código, desenha o diagrama de classes e o fluxograma de uma função;
+- abre e baixa arquivos `.gandr` e traduz arquivos de VisuAlg (`.alg`),
+  Portugol Studio (`.por`) e Delégua (`.delegua`, `.egua`);
+- abre exercícios, roda os testes públicos e gera o arquivo de resposta do aluno.
+
+## Montar
+
+Precisa do Rust estável com o alvo WebAssembly:
+
+```sh
+rustup target add wasm32-unknown-unknown
+sh web/montar.sh
+```
+
+O site fica em `web/dist/` (essa pasta não vai para o repositório). O
+`montar.sh` usa o perfil `web` do `Cargo.toml` (otimizado para tamanho). Para
+compilar mais rápido enquanto mexe no editor, use `sh web/montar.sh --rapido`,
+que usa o perfil `release` e gera um `.wasm` maior.
+
+A crate que vira o `.wasm` é `crates/gandr_web`. O protocolo entre o JavaScript e
+o WebAssembly está descrito no começo de `crates/gandr_web/src/abi.rs`, e
+`web/nucleo.js` é a ponte que o usa.
+
+## Servir localmente
+
+O editor não abre direto do disco (`file://`), porque o navegador bloqueia o
+carregamento do `.wasm` e dos exemplos nesse caso. Sirva a pasta com qualquer
+servidor estático, por exemplo:
+
+```sh
+python3 -m http.server -d web/dist 8000
+```
+
+e abra `http://localhost:8000/`.
+
+## Testes
+
+```sh
+cargo test -p gandr_web
+node web/testes/testar.mjs                         # usa web/dist/gandr.wasm
+node web/testes/testar.mjs --url http://localhost:8000/   # baixa do site servido
+```
+
+O teste em Node (versão 22 ou mais nova) carrega o `.wasm`, chama as funções
+exportadas, roda o trabalhador do editor numa simulação, confere realce e
+Markdown e passa todos os programas de `conformidade/` pelo WebAssembly.
+
+O CI monta o site e guarda `web/dist` como o artefato `editor-web` de cada
+execução. Nada é publicado automaticamente.
+
+## Exercícios
+
+Um exercício é um arquivo JSON neste formato:
+
+```json
+{
+  "formato": "gandr-exercicio-1",
+  "titulo": "Soma de dois números",
+  "nivel": "algoritmos1",
+  "enunciado": "Texto em **Markdown** explicando o que fazer.",
+  "arquivo_inicial": "#nível algoritmos1\n\nvar a = inteiro(leia())\n",
+  "funcoes_proibidas": ["somar"],
+  "limite_passos": 1000000,
+  "testes": [
+    { "nome": "dois positivos", "entrada": "2\n3\n", "saida": "5\n", "peso": 1 }
+  ]
+}
+```
+
+- `enunciado` aceita um Markdown simples: títulos com `#`, parágrafos, listas,
+  blocos de código, citações, `código`, **negrito** e *itálico*. HTML escrito no
+  enunciado aparece como texto, nunca é interpretado.
+- `arquivo_inicial` é o código que o aluno recebe no editor.
+- `funcoes_proibidas` lista nomes de funções que o aluno não deve chamar. O
+  editor avisa e sublinha cada uso.
+- `limite_passos` é o limite de instruções da máquina virtual em cada teste (um
+  laço infinito para nesse limite em vez de travar a página).
+- Em cada teste, `entrada` é o que o programa lê (uma linha por `leia()`),
+  `saida` é o que ele deve escrever, comparado de forma exata, e `peso` conta no
+  placar.
+
+Há um exemplo completo em `web/exemplos/soma.json`.
+
+### Como o professor distribui
+
+1. Escreva o JSON do exercício (pode partir de `web/exemplos/soma.json`).
+2. Coloque o arquivo junto com o site, por exemplo em `dist/exercicios/soma.json`,
+   e hospede a pasta `dist` onde preferir (servidor da escola ou qualquer
+   hospedagem de arquivos estáticos).
+3. Mande para a turma o link com o parâmetro `exercicio`:
+
+   ```
+   https://endereco-do-site/?exercicio=exercicios/soma.json
+   ```
+
+   O caminho pode ser relativo ao site ou um endereço completo, desde que esteja
+   no mesmo domínio do editor (o editor recusa exercícios de outros domínios).
+
+Também dá para mandar só o arquivo `.json`: o aluno abre o editor e usa o botão
+"Abrir exercício" para carregá-lo do próprio computador.
+
+Os testes do JSON são públicos: o aluno consegue vê-los. Para avaliar com testes
+que o aluno não conhece, rode a resposta recebida com os seus próprios testes.
+
+### Como o aluno entrega
+
+1. Abra o link do exercício (ou "Abrir exercício" com o arquivo recebido).
+2. Leia o enunciado na aba "Exercício" e escreva a solução no editor. O código
+   fica guardado no navegador, então dá para fechar a página e voltar depois.
+3. Clique em "Testar" para rodar os testes públicos. Quando um teste falha, o
+   editor mostra a saída esperada ao lado da obtida e marca a primeira diferença.
+4. Clique em "Baixar resposta", digite seu nome e salve o arquivo. Ele se chama
+   `nome-do-aluno.gandr` e começa com duas linhas de identificação:
+
+   ```
+   // exercício: Soma de dois números
+   // aluno: Ana Júlia Sousa
+   ```
+
+5. Entregue esse arquivo ao professor pelo canal combinado (e-mail, ambiente da
+   turma etc.).
+
+## Limitações
+
+- Um arquivo só: o editor não tem sistema de arquivos, então `importe` de outros
+  arquivos `.gandr` não funciona. Os módulos da biblioteca padrão funcionam.
+- O módulo `arquivos` sempre falha com `ErroDeArquivo` (não há disco), e
+  `sistema` informa a plataforma do WebAssembly.
+- O relógio vem do navegador no momento em que o programa começa e `tempo.dormir`
+  não espera de verdade: só avança o relógio do programa.
+- O passo a passo guarda até 5.000 passos; programas mais longos mostram um aviso
+  de que o rastro foi cortado.
+- O botão "Parar" encerra o trabalhador que roda o programa e cria outro, então o
+  que já foi escrito na saída até ali se perde.

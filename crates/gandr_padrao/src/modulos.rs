@@ -190,10 +190,7 @@ fn reais_br(x: f64, casas: usize) -> String {
 }
 
 fn data_hora() -> (i64, i64, i64, i64, i64, i64) {
-    let seg = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0);
+    let seg = gandr_vm::relogio::agora_segundos() as i64;
     let dias = seg.div_euclid(86_400);
     let resto = seg.rem_euclid(86_400);
     // algoritmo de Howard Hinnant para converter dias em data civil
@@ -306,18 +303,11 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             }
             Ok(Valor::Inteiro(r))
         },
-        "tempo.agora" => |_, _| {
-            Ok(Valor::Real(
-                std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .map(|d| d.as_secs_f64())
-                    .unwrap_or(0.0),
-            ))
-        },
+        "tempo.agora" => |_, _| Ok(Valor::Real(gandr_vm::relogio::agora_segundos())),
         "tempo.milissegundos" => |vm, _| Ok(Valor::Inteiro(vm.inicio.elapsed().as_millis() as i64)),
         "tempo.dormir" => |_, a| {
             let ms = int(a, 0)?.max(0) as u64;
-            std::thread::sleep(std::time::Duration::from_millis(ms));
+            gandr_vm::relogio::dormir(ms);
             Ok(Valor::Nulo)
         },
         "tempo.data" => |_, _| {

@@ -1,0 +1,460 @@
+//! O Gandr no navegador.
+//!
+//! Esta crate junta o que o editor web precisa (verificar, executar, rastrear,
+//! formatar, diagramas, traduzir dialetos e explicar erros) numa API pequena
+//! que recebe textos e devolve textos JSON. Compilada para
+//! `wasm32-unknown-unknown`, ela vira o `gandr.wasm` do site; as funções
+//! exportadas para o JavaScript estão em [`abi`] (o protocolo está descrito
+//! lá). Os testes chamam as funções Rust daqui diretamente.
+//!
+//! Todas as posições em JSON começam em 1. A coluna conta unidades UTF-16,
+//! como os índices das strings do JavaScript, para o editor marcar o lugar
+//! certo mesmo com acentos e emojis.
+
+pub mod abi;
+
+use std::path::Path;
+
+use gandr_cli::json::Json;
+use gandr_cli::rastreio::{self, OpcoesRastreio};
+use gandr_cli::Projeto;
+use gandr_diagnosticos::{sem_acentos, Diagnostico, Span};
+use gandr_sintaxe::ast::{InstrK, MembroK, Programa};
+use gandr_sintaxe::token::{ParteTexto, Tk};
+use gandr_vm::Captura;
+
+/// Nome do arquivo do editor (aparece nas mensagens e no rastro).
+pub const NOME_ARQUIVO: &str = "programa.gandr";
+
+/// Limite de instruções da máquina quando a página não diz outro
+/// (o botão Parar do editor encerra antes, se o aluno quiser).
+pub const LIMITE_PADRAO: u64 = 200_000_000;
+
+/// Passos gravados no rastro quando a página não diz outro número.
+pub const PASSOS_PADRAO: usize = 5_000;
+
+// ----- posições --------------------------------------------------------------------------
+
+/// Linha (a partir de 1) e coluna em unidades UTF-16 (a partir de 1) de um byte do texto.
+pub fn posicao(texto: &str, byte: u32) -> (usize, usize) {
+    let mut b = (byte as usize).min(texto.len());
+    while !texto.is_char_boundary(b) {
+        b -= 1;
+    }
+    let antes = &texto[..b];
+    let linha = antes.bytes().filter(|&c| c == b'\n').count() + 1;
+    let inicio = antes.rfind('\n').map(|i| i + 1).unwrap_or(0);
+    let coluna = texto[inicio..b].encode_utf16().count() + 1;
+    (linha, coluna)
+}
+
+fn posicao_json(texto: &str, byte: u32) -> Json {
+    let (l, c) = posicao(texto, byte);
+    Json::objeto().com("linha", l).com("coluna", c)
+}
+
+// ----- diagnósticos ----------------------------------------------------------------------
+
+/// Um diagnóstico em JSON, com as posições no texto do editor:
+/// `{"codigo", "severidade", "mensagem", "titulo", "linha", "coluna",
+///   "fim": {"linha", "coluna"}, "explicacao", "sugestao", "notas",
+///   "rotulos": [...], "pilha": [{"funcao", "linha", "coluna"}]}`.
+/// Sem trecho no código, `linha`, `coluna` e `fim` são `null`.
+pub fn diagnostico_json(d: &Diagnostico, texto: &str) -> Json {
+    let mut j = Json::objeto()
+        .com("codigo", d.codigo)
+        .com("severidade", d.severidade.nome())
+        .com("mensagem", d.mensagem.clone())
+        .com("titulo", gandr_diagnosticos::titulo_do_codigo(d.codigo));
+    match d.span_principal() {
+        Some(s) => {
+            let (l, c) = posicao(texto, s.inicio);
+            j.inserir("linha", l);
+            j.inserir("coluna", c);
+            j.inserir("fim", posicao_json(texto, s.fim.max(s.inicio)));
+        }
+        None => {
+            j.inserir("linha", Json::Nulo);
+            j.inserir("coluna", Json::Nulo);
+            j.inserir("fim", Json::Nulo);
+        }
+    }
+    let rotulos: Vec<Json> = d
+        .rotulos
+        .iter()
+        .map(|r| {
+            let (l, c) = posicao(texto, r.span.inicio);
+            Json::objeto()
+                .com("linha", l)
+                .com("coluna", c)
+                .com("fim", posicao_json(texto, r.span.fim.max(r.span.inicio)))
+                .com("mensagem", r.mensagem.clone())
+                .com("principal", r.principal)
+        })
+        .collect();
+    let pilha: Vec<Json> = d
+        .pilha
+        .iter()
+        .map(|q| {
+            let (l, c) = posicao(texto, q.span.inicio);
+            Json::objeto()
+                .com("funcao", q.funcao.clone())
+                .com("linha", l)
+                .com("coluna", c)
+        })
+        .collect();
+    j.com("explicacao", d.explicacao.clone())
+        .com("sugestao", d.sugestao.clone())
+        .com(
+            "notas",
+            Json::Lista(d.notas.iter().map(|n| Json::from(n.as_str())).collect()),
+        )
+        .com("rotulos", Json::Lista(rotulos))
+        .com("pilha", Json::Lista(pilha))
+}
+
+fn diagnosticos_json(ds: &[Diagnostico], texto: &str) -> Json {
+    Json::Lista(ds.iter().map(|d| diagnostico_json(d, texto)).collect())
+}
+
+// ----- compilação ------------------------------------------------------------------------
+
+/// Compila o texto do editor. Não há outros arquivos: um `importar` de um
+/// arquivo dá o erro de módulo não encontrado (a biblioteca padrão funciona).
+pub fn compilar(codigo: &str) -> Result<Projeto, Vec<Diagnostico>> {
+    let ler = |caminho: &Path| {
+        if caminho == Path::new(NOME_ARQUIVO) {
+            Some(codigo.to_string())
+        } else {
+            None
+        }
+    };
+    gandr_cli::compilar_projeto(Path::new(NOME_ARQUIVO), NOME_ARQUIVO, codigo, &ler)
+        .map_err(|(_, d)| d)
+}
+
+/// Erros, avisos e dicas do código (lista JSON de [`diagnostico_json`]).
+pub fn verificar(codigo: &str) -> Json {
+    let ds = match compilar(codigo) {
+        Ok(p) => p.avisos,
+        Err(ds) => ds,
+    };
+    diagnosticos_json(&ds, codigo)
+}
+
+fn erro_json(codigo: &str, e: &gandr_vm::ErroExec) -> Json {
+    let (linha, coluna) = match e.span {
+        Some(s) => {
+            let (l, c) = posicao(codigo, s.inicio);
+            (Json::from(l), Json::from(c))
+        }
+        None => (Json::Nulo, Json::Nulo),
+    };
+    Json::objeto()
+        .com("codigo", e.codigo)
+        .com("mensagem", e.mensagem.clone())
+        .com("linha", linha)
+        .com("coluna", coluna)
+}
+
+fn contadores_json(c: &gandr_vm::Contadores) -> Json {
+    Json::objeto()
+        .com("passos", c.passos)
+        .com("comparacoes", c.comparacoes)
+        .com("atribuicoes", c.atribuicoes)
+        .com("acessos", c.acessos)
+        .com("chamadas", c.chamadas)
+        .com("alocacoes", c.alocacoes)
+        .com("trocas", c.trocas)
+}
+
+/// Compila e roda o programa com a entrada dada (uma linha por `leia`).
+/// Devolve `{"saida", "erro": null | {"codigo", "mensagem", "linha", "coluna"},
+/// "compilou", "diagnosticos", "contadores"}`. O erro de execução também
+/// aparece em `diagnosticos`, com explicação, sugestão e pilha.
+pub fn executar(codigo: &str, entrada: &str, limite: Option<u64>) -> Json {
+    let p = match compilar(codigo) {
+        Ok(p) => p,
+        Err(ds) => {
+            return Json::objeto()
+                .com("saida", "")
+                .com("erro", Json::Nulo)
+                .com("compilou", false)
+                .com("diagnosticos", diagnosticos_json(&ds, codigo))
+                .com("contadores", Json::Nulo)
+        }
+    };
+    let captura = Captura::com_entrada(entrada);
+    let saida = captura.saida.clone();
+    let mut vm = gandr_cli::nova_vm(Box::new(captura));
+    vm.limite_passos = Some(limite.unwrap_or(LIMITE_PADRAO));
+    let mut ds = p.avisos.clone();
+    let r = gandr_cli::executar_projeto(&mut vm, &p);
+    let contadores = vm.contadores;
+    drop(vm);
+    // E0000 é o fim pedido pelo próprio programa (sistema.sair), não um erro.
+    let erro = r.err().filter(|e| e.codigo != "E0000");
+    if let Some(e) = &erro {
+        ds.push(e.para_diagnostico());
+    }
+    let saida = saida.borrow().clone();
+    Json::objeto()
+        .com("saida", saida)
+        .com("erro", erro.as_ref().map(|e| erro_json(codigo, e)))
+        .com("compilou", true)
+        .com("diagnosticos", diagnosticos_json(&ds, codigo))
+        .com("contadores", contadores_json(&contadores))
+}
+
+/// Roda o programa gravando cada passo (até `max_passos` passos; `0` usa
+/// [`PASSOS_PADRAO`]). Devolve o rastro no formato do painel de memória
+/// (`rastreio::rastro_json`) com mais dois campos: `compilou` e
+/// `diagnosticos` (erros de compilação, avisos e o erro de execução).
+pub fn rastrear(codigo: &str, entrada: &str, max_passos: usize) -> Json {
+    let p = match compilar(codigo) {
+        Ok(p) => p,
+        Err(ds) => {
+            return Json::objeto()
+                .com("arquivo", NOME_ARQUIVO)
+                .com("saida", "")
+                .com("erro", Json::Nulo)
+                .com("truncado", false)
+                .com("passos", Json::Lista(Vec::new()))
+                .com("compilou", false)
+                .com("diagnosticos", diagnosticos_json(&ds, codigo))
+        }
+    };
+    let opcoes = OpcoesRastreio {
+        maximo_passos: if max_passos == 0 {
+            PASSOS_PADRAO
+        } else {
+            max_passos
+        },
+        ..Default::default()
+    };
+    let r = rastreio::rastrear(&p, entrada, &opcoes);
+    let mut ds = p.avisos.clone();
+    if let Some(e) = &r.erro {
+        ds.push(e.para_diagnostico());
+    }
+    let mut j = rastreio::rastro_json(&p, &r);
+    j.inserir("compilou", true);
+    j.inserir("diagnosticos", diagnosticos_json(&ds, codigo));
+    j
+}
+
+/// Código formatado: `{"codigo": texto | null, "diagnosticos"}`
+/// (`codigo` é `null` quando o programa tem erro de sintaxe).
+pub fn formatar(codigo: &str) -> Json {
+    match gandr_formatador::formatar(codigo) {
+        Ok(t) => Json::objeto()
+            .com("codigo", t)
+            .com("diagnosticos", Json::Lista(Vec::new())),
+        Err(ds) => Json::objeto()
+            .com("codigo", Json::Nulo)
+            .com("diagnosticos", diagnosticos_json(&ds, codigo)),
+    }
+}
+
+fn arvore(codigo: &str) -> Result<Programa, Json> {
+    let r = gandr_sintaxe::analisar(codigo);
+    if r.diagnosticos.iter().any(|d| d.eh_erro()) {
+        return Err(Json::objeto()
+            .com("svg", Json::Nulo)
+            .com(
+                "erro",
+                "o programa tem erros de sintaxe; corrija-os para desenhar o diagrama",
+            )
+            .com("diagnosticos", diagnosticos_json(&r.diagnosticos, codigo)));
+    }
+    Ok(r.programa)
+}
+
+fn svg_ok(svg: String) -> Json {
+    Json::objeto()
+        .com("svg", svg)
+        .com("erro", Json::Nulo)
+        .com("diagnosticos", Json::Lista(Vec::new()))
+}
+
+/// Diagrama de classes em SVG: `{"svg": texto | null, "erro": texto | null, "diagnosticos"}`.
+pub fn diagrama_classes(codigo: &str) -> Json {
+    match arvore(codigo) {
+        Ok(p) => svg_ok(gandr_diagramas::diagrama_classes(
+            &p,
+            gandr_diagramas::Formato::Svg,
+        )),
+        Err(j) => j,
+    }
+}
+
+/// Fluxograma em SVG do programa principal (`funcao` vazia) ou de uma função
+/// (ou `Classe.método`). Mesmo formato de [`diagrama_classes`].
+pub fn fluxograma(codigo: &str, funcao: &str) -> Json {
+    let p = match arvore(codigo) {
+        Ok(p) => p,
+        Err(j) => return j,
+    };
+    let nome = Some(funcao.trim()).filter(|f| !f.is_empty());
+    match gandr_diagramas::fluxograma(&p, nome, gandr_diagramas::Formato::Svg) {
+        Ok(svg) => svg_ok(svg),
+        Err(e) => Json::objeto()
+            .com("svg", Json::Nulo)
+            .com("erro", e)
+            .com("diagnosticos", Json::Lista(Vec::new())),
+    }
+}
+
+/// Funções e métodos declarados (para escolher o fluxograma):
+/// lista de nomes, os métodos como `Classe.método`.
+pub fn funcoes(codigo: &str) -> Json {
+    let r = gandr_sintaxe::analisar(codigo);
+    let mut nomes = Vec::new();
+    for i in &r.programa.instrucoes {
+        let tipo = match &i.tipo {
+            InstrK::Exportar(dentro) => &dentro.tipo,
+            t => t,
+        };
+        match tipo {
+            InstrK::Funcao(f) => {
+                if let Some(d) = &f.nome {
+                    nomes.push(Json::from(d.nome.as_str()));
+                }
+            }
+            InstrK::Classe(c) => {
+                for m in &c.membros {
+                    if let MembroK::Metodo { funcao, .. } = &m.k {
+                        if let Some(d) = &funcao.nome {
+                            nomes.push(Json::from(format!("{}.{}", c.nome.nome, d.nome)));
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    Json::Lista(nomes)
+}
+
+/// Dialeto pelo nome (`visualg`, `portugol`, `delegua`) ou pela extensão (`alg`, `por`, `egua`).
+fn dialeto(nome: &str) -> Option<gandr_dialetos::Dialeto> {
+    use gandr_dialetos::Dialeto;
+    let n = sem_acentos(nome.trim().trim_start_matches('.')).to_lowercase();
+    match n.as_str() {
+        "visualg" | "alg" => Some(Dialeto::VisuAlg),
+        "portugol" | "portugol studio" | "portugolstudio" | "por" => Some(Dialeto::PortugolStudio),
+        "delegua" | "egua" => Some(Dialeto::Delegua),
+        _ => None,
+    }
+}
+
+/// Traduz um programa de um dialeto para Gandr:
+/// `{"dialeto", "codigo": texto | null, "erro": texto | null, "diagnosticos"}`.
+/// As posições dos diagnósticos são do programa original.
+pub fn traduzir(nome_dialeto: &str, codigo: &str) -> Json {
+    let Some(d) = dialeto(nome_dialeto) else {
+        return Json::objeto()
+            .com("dialeto", Json::Nulo)
+            .com("codigo", Json::Nulo)
+            .com(
+                "erro",
+                format!("dialeto desconhecido {nome_dialeto:?} (use visualg, portugol ou delegua)"),
+            )
+            .com("diagnosticos", Json::Lista(Vec::new()));
+    };
+    let ext = match d {
+        gandr_dialetos::Dialeto::VisuAlg => "alg",
+        gandr_dialetos::Dialeto::PortugolStudio => "por",
+        gandr_dialetos::Dialeto::Delegua => "delegua",
+    };
+    let t = gandr_dialetos::traduzir(d, &format!("programa.{ext}"), codigo);
+    let erro = t.tem_erros();
+    Json::objeto()
+        .com("dialeto", d.nome())
+        .com("codigo", if erro { None } else { Some(t.codigo.clone()) })
+        .com(
+            "erro",
+            if erro {
+                Some("o programa tem erros e não foi traduzido")
+            } else {
+                None
+            },
+        )
+        .com("diagnosticos", diagnosticos_json(&t.diagnosticos, codigo))
+}
+
+/// Explicação longa de um código de erro: `{"codigo", "titulo", "explicacao"}`
+/// (`titulo` e `explicacao` são `null` quando o código não existe).
+pub fn explicar(codigo_erro: &str) -> Json {
+    let c = codigo_erro.trim().to_uppercase();
+    Json::objeto()
+        .com("titulo", gandr_diagnosticos::titulo_do_codigo(&c))
+        .com("explicacao", gandr_diagnosticos::explicacao_longa(&c))
+        .com("codigo", c)
+}
+
+/// Onde o código chama alguma das funções `proibidas`, como função (`ordenar(v)`)
+/// ou como método (`v.ordenar()`). Compara sem acentos. Olha também o código
+/// das interpolações de texto. Devolve `[{"nome", "linha", "coluna", "fim"}]`.
+pub fn usos_proibidos(codigo: &str, proibidas: &[String]) -> Json {
+    let alvo: Vec<(String, &str)> = proibidas
+        .iter()
+        .map(|p| (sem_acentos(p.trim()), p.trim()))
+        .filter(|(n, _)| !n.is_empty())
+        .collect();
+    let mut achados: Vec<(Span, String)> = Vec::new();
+    procurar_chamadas(codigo, 0, &alvo, &mut achados);
+    achados.sort_by_key(|(s, _)| s.inicio);
+    Json::Lista(
+        achados
+            .into_iter()
+            .map(|(s, nome)| {
+                let (l, c) = posicao(codigo, s.inicio);
+                Json::objeto()
+                    .com("nome", nome)
+                    .com("linha", l)
+                    .com("coluna", c)
+                    .com("fim", posicao_json(codigo, s.fim))
+            })
+            .collect(),
+    )
+}
+
+fn procurar_chamadas(
+    trecho: &str,
+    base: u32,
+    alvo: &[(String, &str)],
+    achados: &mut Vec<(Span, String)>,
+) {
+    let (tokens, _) = gandr_sintaxe::tokenizar(trecho, base);
+    for (i, t) in tokens.iter().enumerate() {
+        match &t.tk {
+            Tk::Nome(n) => {
+                let chamada = matches!(tokens.get(i + 1).map(|t| &t.tk), Some(Tk::AbreParen));
+                if !chamada {
+                    continue;
+                }
+                let n = sem_acentos(n);
+                if let Some((_, original)) = alvo.iter().find(|(a, _)| *a == n) {
+                    achados.push((t.span, original.to_string()));
+                }
+            }
+            Tk::TextoInterpolado(partes) => {
+                for p in partes {
+                    if let ParteTexto::Codigo { texto, inicio, .. } = p {
+                        procurar_chamadas(texto, *inicio, alvo, achados);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Versão do Gandr compilada no `.wasm`.
+pub fn versao() -> &'static str {
+    env!("CARGO_PKG_VERSION")
+}
+
+#[cfg(test)]
+mod testes;

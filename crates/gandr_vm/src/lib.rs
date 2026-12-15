@@ -6,6 +6,7 @@
 
 pub mod observar;
 pub mod poo;
+pub mod relogio;
 pub mod valor;
 
 use gandr_bytecode::{Constante, Op, Proto};
@@ -226,7 +227,7 @@ pub struct Vm {
     /// Argumentos da linha de comando (para `sistema.argumentos`).
     pub argumentos: Vec<String>,
     /// Quando a máquina foi criada (para `tempo.milissegundos`).
-    pub inicio: std::time::Instant,
+    pub inicio: relogio::Instante,
     embutidas: Vec<Rc<ClasseRt>>,
     proximo_id: u64,
     /// Erros da máquina que viraram objetos (para `relançar` mostrar o erro original).
@@ -251,10 +252,7 @@ impl Vm {
                 .entry((m.receptor, sem_acentos(m.nome)))
                 .or_insert(i);
         }
-        let semente = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_nanos() as u64)
-            .unwrap_or(0x9E37_79B9_7F4A_7C15);
+        let semente = relogio::semente();
         Vm {
             pilha: Vec::with_capacity(1024),
             quadros: Vec::new(),
@@ -271,7 +269,7 @@ impl Vm {
             span_atual: Span::default(),
             tratadores: Vec::new(),
             argumentos: Vec::new(),
-            inicio: std::time::Instant::now(),
+            inicio: relogio::Instante::now(),
             embutidas: Vec::new(),
             proximo_id: 0,
             erros_originais: Vec::new(),
