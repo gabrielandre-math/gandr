@@ -12,7 +12,7 @@
 pub mod avaliar;
 
 use std::cell::RefCell;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::io::{BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -22,10 +22,14 @@ use std::time::Instant;
 use gandr_diagnosticos::{Estilo, Fonte, Span};
 use gandr_dialetos::{dialeto_da_extensao, traduzir};
 use gandr_sintaxe::ast::Nivel;
-use gandr_vm::{Ambiente, Caixa, Controle, ErroExec, Numeracao, Observador, Retrato, Visto, Vm};
+use gandr_vm::{
+    Alteracao, Ambiente, Caixa, Controle, ErroExec, Numeracao, Observador, Retrato, Valor, Visto,
+    Vm,
+};
 
 use crate::json::Json;
 use crate::lsp::transporte::{escrever_mensagem, ler_mensagem, Lida};
+use crate::viagem::{retratos_entre, Reexecucao};
 use crate::Projeto;
 use avaliar::{avaliar, mostrar, verdade, Escopo, Val};
 
@@ -35,6 +39,10 @@ const REF_GLOBAIS: i64 = 1;
 const REF_LOCAIS: i64 = 2;
 /// Referência de um objeto do montão: `REF_MONTAO + id`.
 const REF_MONTAO: i64 = 1_000_000;
+/// Máximo de passos guardados para voltar no tempo (12 bytes cada).
+const MAXIMO_HISTORIA: usize = 4_000_000;
+/// Retratos guardados de uma vez ao voltar no tempo (a reexecução é cara).
+const JANELA_VOLTA: usize = 32;
 
 // ----- saída ----------------------------------------------------------------------------
 
@@ -280,6 +288,16 @@ struct Parada {
     profundidade: usize,
     trecho: Span,
     erro: Option<ErroExec>,
+    /// O erro vai ser pego por um `pegue`.
+    erro_tratado: bool,
+}
+
+/// Um passo gravado: início e fim do trecho e a profundidade da pilha.
+#[derive(Debug, Clone, Copy)]
+struct PassoGravado {
+    inicio: u32,
+    fim: u32,
+    prof: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -322,6 +340,26 @@ struct Depuracao {
     /// O editor mandou `disconnect` (ou a entrada acabou): não há mais a quem responder.
     desconectado: bool,
     sem_depurar: bool,
+    /// Filtros de erros: parar em todo erro (mesmo os pegos) e nos não tratados.
+    parar_em_todos: bool,
+    parar_nao_tratados: bool,
+    /// Já parou no erro que encerrou o programa (não para de novo no fim).
+    parou_no_erro: bool,
+    /// A parada atual veio do começo de um passo (e não de um retorno, pausa ou erro).
+    parou_no_passo: bool,
+    /// Variáveis mudadas com o programa parado, a aplicar antes do próximo passo.
+    mudancas: Vec<Alteracao>,
+    /// Todas as mudanças feitas, com o passo (contado de 0) em que valem, para
+    /// a reexecução repetir.
+    mudancas_feitas: Vec<(usize, Alteracao)>,
+    /// Passos gravados (o passo `n` fica em `historia[n - 1]`).
+    historia: Vec<PassoGravado>,
+    /// Como repetir a execução para ver um passo antigo.
+    reexecucao: Option<(Rc<Projeto>, Reexecucao)>,
+    /// Retratos de passos antigos já reexecutados, pelo número do passo.
+    retratos_antigos: BTreeMap<usize, (Span, Retrato)>,
+    /// Vendo um passo antigo: qual, e a parada do presente para onde voltar.
+    no_passado: Option<(usize, Parada)>,
 }
 
 /// Resultado de atender um pedido.
@@ -355,6 +393,16 @@ impl Depuracao {
             encerrar: false,
             desconectado: false,
             sem_depurar: false,
+            parar_em_todos: false,
+            parar_nao_tratados: true,
+            parou_no_erro: false,
+            parou_no_passo: false,
+            mudancas: Vec::new(),
+            mudancas_feitas: Vec::new(),
+            historia: Vec::new(),
+            reexecucao: None,
+            retratos_antigos: BTreeMap::new(),
+            no_passado: None,
         }
     }
 
@@ -585,6 +633,13 @@ impl Depuracao {
 
     fn passo(&mut self, vm: &Vm, trecho: Span) -> Controle {
         self.passos += 1;
+        if !self.sem_depurar && self.historia.len() < MAXIMO_HISTORIA {
+            self.historia.push(PassoGravado {
+                inicio: trecho.inicio,
+                fim: trecho.fim,
+                prof: vm.profundidade() as u32,
+            });
+        }
         // pedidos que chegaram enquanto o programa rodava
         loop {
             match self.rx.try_recv() {
@@ -629,7 +684,10 @@ impl Depuracao {
             None => None,
         };
         match razao {
-            Some((r, d)) => self.parar(vm, Some(trecho), r, d),
+            Some((r, d)) => {
+                self.parou_no_passo = true;
+                self.parar(vm, Some(trecho), r, d, None)
+            }
             None => {
                 if self.passos - self.passo_do_retrato >= self.retrato_cada {
                     self.tirar_retrato(vm);
@@ -646,6 +704,7 @@ impl Depuracao {
         trecho: Option<Span>,
         razao: &str,
         descricao: Option<String>,
+        erro: Option<(ErroExec, bool)>,
     ) -> Controle {
         if trecho.is_none() || self.passo_do_retrato != self.passos || self.retrato.is_none() {
             self.tirar_retrato(vm);
@@ -658,23 +717,35 @@ impl Depuracao {
         if let Some((a, l, _)) = self.local(trecho.inicio) {
             self.anterior = Some((a, l, vm.profundidade()));
         }
+        let mut parada = self.parada_do_retrato(trecho, &retrato, vm.profundidade());
+        let texto = erro.as_ref().map(|(e, _)| e.mensagem.clone());
+        if let Some((e, tratado)) = erro {
+            parada.erro = Some(e);
+            parada.erro_tratado = tratado;
+        }
+        self.parada = Some(parada);
+        self.modo = Modo::Continuar;
+        self.avisar_parada(razao, descricao, texto);
+        self.esperar()
+    }
+
+    /// A parada que mostra um retrato (do presente ou de um passo antigo).
+    fn parada_do_retrato(&self, trecho: Span, retrato: &Retrato, profundidade: usize) -> Parada {
         let n = retrato.quadros.len();
         let mut quadros = Vec::new();
         for (k, q) in retrato.quadros.iter().enumerate().rev() {
             let t = if k + 1 == n { trecho } else { q.trecho };
             quadros.push(self.quadro(&q.funcao, t, q.variaveis.clone(), k == 0));
         }
-        self.parada = Some(Parada {
+        Parada {
             quadros,
             globais: retrato.globais.clone(),
             montao: retrato.montao.iter().cloned().collect(),
-            profundidade: vm.profundidade(),
+            profundidade,
             trecho,
             erro: None,
-        });
-        self.modo = Modo::Continuar;
-        self.avisar_parada(razao, descricao, None);
-        self.esperar()
+            erro_tratado: false,
+        }
     }
 
     fn quadro(
@@ -732,11 +803,13 @@ impl Depuracao {
                     Acao::Nada => {}
                     Acao::Seguir => {
                         self.parada = None;
+                        self.no_passado = None;
                         self.fim_do_retrato = Instant::now();
                         return Controle::Continuar;
                     }
                     Acao::Encerrar => {
                         self.parada = None;
+                        self.no_passado = None;
                         self.encerrar = true;
                         return Controle::Parar;
                     }
@@ -752,20 +825,24 @@ impl Depuracao {
 
     /// Um erro de execução: mostra e para com o motivo "exception".
     fn erro(&mut self, e: ErroExec, mensagem: String) {
+        // já parou quando o erro aconteceu (com a pilha inteira), ou o editor
+        // desligou o filtro dos erros não tratados
+        let parar = !self.sem_depurar && !self.parou_no_erro && self.parar_nao_tratados;
         {
             let mut esc = self.esc.borrow_mut();
             esc.descarregar();
             esc.saida("stderr", &mensagem);
-            if !self.sem_depurar && self.passo_do_retrato != self.passos {
+            if parar && self.passo_do_retrato != self.passos {
                 esc.saida(
                     "console",
                     "(o programa é longo: as variáveis mostradas são de alguns passos antes do erro)\n",
                 );
             }
         }
-        if self.sem_depurar {
+        if !parar {
             return;
         }
+        self.parou_no_passo = false;
         let retrato = self.retrato.clone().unwrap_or_default();
         let mut quadros = Vec::new();
         let n = e.pilha.len();
@@ -794,6 +871,7 @@ impl Depuracao {
             profundidade: 0,
             trecho: e.span.unwrap_or_default(),
             erro: Some(e),
+            erro_tratado: false,
         });
         self.avisar_parada("exception", Some("erro de execução".into()), Some(texto));
         self.esperar();
@@ -811,8 +889,13 @@ impl Depuracao {
                 Json::Lista(vec![Json::objeto().com("id", 1).com("name", "programa")]),
             )),
             "setBreakpoints" => self.definir_pontos(args),
-            "setExceptionBreakpoints" => {
-                Ok(Json::objeto().com("breakpoints", Json::Lista(Vec::new())))
+            "setExceptionBreakpoints" => Ok(self.filtros_de_erro(args)),
+            "setVariable" if parado => self.mudar_variavel(args),
+            "stepBack" | "reverseContinue" if parado => {
+                return self.voltar(p, comando);
+            }
+            "continue" | "next" | "stepIn" | "stepOut" if parado && self.no_passado.is_some() => {
+                return self.avancar_no_passado(p, comando);
             }
             "configurationDone" => Ok(Json::objeto()),
             "pause" => {
@@ -854,11 +937,14 @@ impl Depuracao {
                 self.consultar(comando, args)
             }
             "continue" | "next" | "stepIn" | "stepOut" | "stackTrace" | "scopes" | "variables"
-            | "evaluate" | "exceptionInfo" => Err(if parado {
-                "não há informação deste ponto".into()
-            } else {
-                "o programa está rodando; pause ou ponha um ponto de parada para ver isso".into()
-            }),
+            | "evaluate" | "exceptionInfo" | "setVariable" | "stepBack" | "reverseContinue" => {
+                Err(if parado {
+                    "não há informação deste ponto".into()
+                } else {
+                    "o programa está rodando; pause ou ponha um ponto de parada para ver isso"
+                        .into()
+                })
+            }
             "" => Err("pedido sem comando".into()),
             outro => Err(format!(
                 "o depurador do Gandr não conhece o comando `{outro}`"
@@ -866,6 +952,316 @@ impl Depuracao {
         };
         self.responder(p, r);
         Acao::Nada
+    }
+
+    // ----- filtros de erro, mudar variáveis e voltar no tempo -----
+
+    fn filtros_de_erro(&mut self, args: &Json) -> Json {
+        let mut filtros: Vec<String> = args
+            .obter("filters")
+            .and_then(Json::lista)
+            .unwrap_or(&[])
+            .iter()
+            .filter_map(|f| f.texto().map(String::from))
+            .collect();
+        for o in args
+            .obter("filterOptions")
+            .and_then(Json::lista)
+            .unwrap_or(&[])
+        {
+            if let Some(f) = o.obter("filterId").and_then(Json::texto) {
+                filtros.push(f.to_string());
+            }
+        }
+        self.parar_em_todos = filtros.iter().any(|f| f == "todas");
+        self.parar_nao_tratados = filtros.iter().any(|f| f == "naoTratadas");
+        Json::objeto().com(
+            "breakpoints",
+            Json::Lista(
+                filtros
+                    .iter()
+                    .map(|_| Json::objeto().com("verified", true))
+                    .collect(),
+            ),
+        )
+    }
+
+    /// `setVariable`: muda uma variável local ou global por um valor simples
+    /// do mesmo tipo (a expressão pode usar as variáveis visíveis).
+    fn mudar_variavel(&mut self, args: &Json) -> Result<Json, String> {
+        if self.no_passado.is_some() {
+            return Err(
+                "você está vendo um passo antigo; avance até o presente para mudar variáveis"
+                    .into(),
+            );
+        }
+        let q = self.parada.as_ref().ok_or("o programa não está parado")?;
+        if q.erro.is_some() {
+            return Err("o programa parou num erro; aqui não dá para mudar variáveis".into());
+        }
+        let r = args
+            .obter("variablesReference")
+            .and_then(Json::inteiro)
+            .unwrap_or(0);
+        let nome = args.obter("name").and_then(Json::texto).unwrap_or("");
+        let texto = args
+            .obter("value")
+            .and_then(Json::texto)
+            .unwrap_or("")
+            .trim();
+        let quadro = if r == REF_GLOBAIS {
+            None
+        } else if (REF_LOCAIS..REF_MONTAO).contains(&r) {
+            Some((r - REF_LOCAIS) as usize)
+        } else {
+            return Err(
+                "só dá para mudar variáveis locais e globais (posições de vetor e campos não)"
+                    .into(),
+            );
+        };
+        let lista = match quadro {
+            None => &q.globais,
+            Some(k) => &q.quadros.get(k).ok_or("quadro inexistente")?.locais,
+        };
+        let atual = lista
+            .iter()
+            .find(|(n, _)| &**n == nome)
+            .map(|(_, v)| v.clone())
+            .ok_or_else(|| format!("não há variável `{nome}` aqui"))?;
+        let locais = q
+            .quadros
+            .get(quadro.unwrap_or(0))
+            .map(|f| f.locais.as_slice())
+            .unwrap_or(&[]);
+        let escopo = Escopo {
+            locais,
+            globais: &q.globais,
+            montao: &q.montao,
+        };
+        let v = avaliar(texto, &escopo)?;
+        let valor = valor_simples(nome, &v, &atual)?;
+        let visto = Visto::Simples {
+            texto: valor.exibir_literal(&[]),
+            tipo: valor.nome_tipo(),
+        };
+        let n = q.quadros.len();
+        let mudanca = Alteracao {
+            quadro: quadro.map(|k| n - 1 - k),
+            nome: Rc::from(nome),
+            valor,
+        };
+        let q = self.parada.as_mut().ok_or("o programa não está parado")?;
+        let lista = match quadro {
+            None => &mut q.globais,
+            Some(k) => &mut q.quadros[k].locais,
+        };
+        for (n, v) in lista.iter_mut() {
+            if &**n == nome {
+                *v = visto.clone();
+            }
+        }
+        // A máquina aplica a mudança logo depois do passo em que está parada
+        // (ou antes do próximo, se parou numa volta de função ou num pausar).
+        let passo = if self.parou_no_passo {
+            self.passos.saturating_sub(1)
+        } else {
+            self.passos
+        } as usize;
+        self.mudancas.push(mudanca.clone());
+        self.mudancas_feitas.push((passo, mudanca));
+        let (texto, tipo) = match &visto {
+            Visto::Simples { texto, tipo } => (texto.clone(), *tipo),
+            Visto::Ref(_) => (String::new(), ""),
+        };
+        Ok(Json::objeto()
+            .com("value", texto)
+            .com("type", tipo)
+            .com("variablesReference", 0))
+    }
+
+    /// O passo do presente: parado no começo do passo `n`, o presente é `n`;
+    /// parado no meio dele (volta de função, pausar, erro), fica depois de `n`.
+    fn presente(&self) -> usize {
+        if self.parou_no_passo {
+            self.passos as usize
+        } else {
+            self.passos as usize + 1
+        }
+    }
+
+    fn posicao_atual(&self) -> usize {
+        match &self.no_passado {
+            Some((s, _)) => *s,
+            None => self.presente(),
+        }
+    }
+
+    /// No passo `s` (gravado) começa uma linha nova com ponto de parada?
+    fn ponto_no_passo(&self, s: usize) -> bool {
+        let Some(h) = s.checked_sub(1).and_then(|i| self.historia.get(i)) else {
+            return false;
+        };
+        let Some((arq, linha, _)) = self.local(h.inicio) else {
+            return false;
+        };
+        let antes = s
+            .checked_sub(2)
+            .and_then(|i| self.historia.get(i))
+            .and_then(|a| self.local(a.inicio).map(|(x, l, _)| (x, l, a.prof)));
+        if antes == Some((arq, linha, h.prof)) {
+            return false;
+        }
+        self.pontos.get(arq).is_some_and(|l| {
+            l.iter()
+                .any(|p| p.linha == Some(linha) && p.registro.is_none())
+        })
+    }
+
+    /// O trecho e o retrato do passo `s`, reexecutando o programa se preciso.
+    fn retrato_do_passo(&mut self, s: usize) -> Result<(Span, Retrato), String> {
+        if let Some(x) = self.retratos_antigos.get(&s) {
+            return Ok(x.clone());
+        }
+        let (projeto, mut r) = self
+            .reexecucao
+            .clone()
+            .ok_or("não dá para voltar no tempo neste programa")?;
+        r.alteracoes = self.mudancas_feitas.clone();
+        let ultimo = self.presente().saturating_sub(1).max(s);
+        let de = s.saturating_sub(JANELA_VOLTA).max(1);
+        let ate = (s + JANELA_VOLTA / 2).min(ultimo);
+        if self.retratos_antigos.len() > 16 * JANELA_VOLTA {
+            self.retratos_antigos.clear();
+        }
+        for (i, x) in retratos_entre(&projeto, &r, de - 1, ate - 1)
+            .into_iter()
+            .enumerate()
+        {
+            self.retratos_antigos.insert(de + i, x);
+        }
+        self.retratos_antigos
+            .get(&s)
+            .cloned()
+            .ok_or_else(|| "não consegui repetir a execução até esse passo".into())
+    }
+
+    /// Mostra o passo `s` do passado (guardando a parada do presente).
+    fn ir_ao_passo(&mut self, s: usize) -> Result<(), String> {
+        let (trecho, retrato) = self.retrato_do_passo(s)?;
+        let prof = s
+            .checked_sub(1)
+            .and_then(|i| self.historia.get(i))
+            .map(|h| h.prof as usize)
+            .unwrap_or(retrato.quadros.len());
+        let parada = self.parada_do_retrato(trecho, &retrato, prof);
+        let presente = match self.no_passado.take() {
+            Some((_, p)) => p,
+            None => self.parada.take().ok_or("o programa não está parado")?,
+        };
+        self.parada = Some(parada);
+        self.no_passado = Some((s, presente));
+        Ok(())
+    }
+
+    fn voltar_ao_presente(&mut self) {
+        if let Some((_, p)) = self.no_passado.take() {
+            self.parada = Some(p);
+        }
+    }
+
+    fn descrever_passo(&self, s: usize) -> String {
+        format!(
+            "passo {s} de {}, no passado: as variáveis são as daquele momento",
+            self.presente()
+        )
+    }
+
+    /// `stepBack` (um passo para trás) e `reverseContinue` (para trás até o
+    /// ponto de parada anterior, ou até o começo).
+    fn voltar(&mut self, p: &Json, comando: &str) -> Acao {
+        let atual = self.posicao_atual();
+        if atual <= 1 {
+            self.responder(p, Err("já está no começo do programa".into()));
+            return Acao::Nada;
+        }
+        let (alvo, razao) = if comando == "stepBack" {
+            (atual - 1, "step")
+        } else {
+            match (1..atual).rev().find(|&s| self.ponto_no_passo(s)) {
+                Some(s) => (s, "breakpoint"),
+                None => (1, "entry"),
+            }
+        };
+        match self.ir_ao_passo(alvo) {
+            Ok(()) => {
+                self.responder(p, Ok(Json::objeto()));
+                self.avisar_parada(razao, Some(self.descrever_passo(alvo)), None);
+            }
+            Err(m) => self.responder(p, Err(m)),
+        }
+        Acao::Nada
+    }
+
+    /// `continue`, `next`, `stepIn` e `stepOut` vendo o passado: anda pelos
+    /// passos gravados; ao chegar no presente, o programa segue de verdade.
+    fn avancar_no_passado(&mut self, p: &Json, comando: &str) -> Acao {
+        let c = self.posicao_atual();
+        let ultimo = self.presente().saturating_sub(1);
+        let h = |s: usize| s.checked_sub(1).and_then(|i| self.historia.get(i)).copied();
+        let alvo = match (comando, h(c)) {
+            ("stepIn", _) | (_, None) if comando != "continue" => Some(c + 1),
+            ("next", Some(hc)) => (c + 1..=ultimo).find(|&s| {
+                h(s).is_some_and(|x| {
+                    x.prof < hc.prof
+                        || (x.prof == hc.prof && (x.inicio, x.fim) != (hc.inicio, hc.fim))
+                })
+            }),
+            ("stepOut", Some(hc)) => {
+                (c + 1..=ultimo).find(|&s| h(s).is_some_and(|x| x.prof < hc.prof))
+            }
+            _ => (c + 1..=ultimo).find(|&s| self.ponto_no_passo(s)),
+        };
+        let corpo = if comando == "continue" {
+            Json::objeto().com("allThreadsContinued", true)
+        } else {
+            Json::objeto()
+        };
+        match alvo.filter(|s| *s <= ultimo) {
+            Some(s) => {
+                match self.ir_ao_passo(s) {
+                    Ok(()) => {
+                        self.responder(p, Ok(corpo));
+                        let razao = if comando == "continue" {
+                            "breakpoint"
+                        } else {
+                            "step"
+                        };
+                        self.avisar_parada(razao, Some(self.descrever_passo(s)), None);
+                    }
+                    Err(m) => self.responder(p, Err(m)),
+                }
+                Acao::Nada
+            }
+            None => {
+                self.voltar_ao_presente();
+                self.responder(p, Ok(corpo));
+                if comando == "continue" {
+                    self.modo = Modo::Continuar;
+                    return Acao::Seguir;
+                }
+                let texto = if self.parada.as_ref().is_some_and(|q| q.erro.is_some()) {
+                    self.parada
+                        .as_ref()
+                        .and_then(|q| q.erro.as_ref())
+                        .map(|e| e.mensagem.clone())
+                } else {
+                    None
+                };
+                let razao = if texto.is_some() { "exception" } else { "step" };
+                self.avisar_parada(razao, Some("de volta ao presente".into()), texto);
+                Acao::Nada
+            }
+        }
     }
 
     fn consultar(&self, comando: &str, args: &Json) -> Result<Json, String> {
@@ -985,7 +1381,14 @@ impl Depuracao {
                 Ok(Json::objeto()
                     .com("exceptionId", e.codigo)
                     .com("description", e.mensagem.as_str())
-                    .com("breakMode", "always")
+                    .com(
+                        "breakMode",
+                        if q.erro_tratado {
+                            "always"
+                        } else {
+                            "unhandled"
+                        },
+                    )
                     .com(
                         "details",
                         Json::objeto()
@@ -1063,6 +1466,36 @@ fn interpolar(m: &str, e: &Escopo) -> String {
     }
     s.push_str(resto);
     s
+}
+
+/// O valor novo de uma variável: um valor simples do mesmo tipo do atual
+/// (um inteiro serve para uma variável real).
+fn valor_simples(nome: &str, v: &Val, atual: &Visto) -> Result<Valor, String> {
+    let Visto::Simples { tipo, .. } = atual else {
+        return Err(format!(
+            "`{nome}` guarda um objeto; só dá para mudar variáveis com números, textos, caracteres e lógicos"
+        ));
+    };
+    let novo = match v {
+        Val::Inteiro(n) if *tipo == "real" => Valor::Real(*n as f64),
+        Val::Inteiro(n) => Valor::Inteiro(*n),
+        Val::Real(r) => Valor::Real(*r),
+        Val::Texto(t) => Valor::Texto(Rc::from(t.as_str())),
+        Val::Caractere(c) => Valor::Caractere(*c),
+        Val::Logico(b) => Valor::Logico(*b),
+        Val::Nulo => Valor::Nulo,
+        Val::Ref(_) | Val::Outro(..) => {
+            return Err("o valor novo precisa ser um número, texto, caractere ou lógico".into())
+        }
+    };
+    // uma variável que está nula pode ser de qualquer tipo opcional
+    if *tipo != "nulo" && novo.nome_tipo() != *tipo {
+        return Err(format!(
+            "`{nome}` é do tipo {tipo}; o valor novo precisa ser {tipo} também, não {}",
+            novo.nome_tipo()
+        ));
+    }
+    Ok(novo)
 }
 
 fn tipo_do_valor(v: &Val) -> &'static str {
@@ -1198,12 +1631,52 @@ impl Observador for Observa {
                 Controle::Continuar
             };
         }
+        d.parou_no_passo = false;
         d.parar(
             vm,
             Some(trecho),
             "pause",
             Some("o programa chamou pausar()".into()),
+            None,
         )
+    }
+
+    fn erro(&mut self, vm: &Vm, erro: &ErroExec, tratado: bool) {
+        let mut d = self.0.borrow_mut();
+        if d.sem_depurar || d.encerrar {
+            return;
+        }
+        let parar = if tratado {
+            d.parar_em_todos
+        } else {
+            d.parar_em_todos || d.parar_nao_tratados
+        };
+        if !parar {
+            return;
+        }
+        if !tratado {
+            d.parou_no_erro = true;
+        }
+        d.parou_no_passo = false;
+        let descricao = if tratado {
+            "erro que um pegue vai tratar"
+        } else {
+            "erro de execução"
+        };
+        if d.parar(
+            vm,
+            erro.span,
+            "exception",
+            Some(descricao.into()),
+            Some((erro.clone(), tratado)),
+        ) == Controle::Parar
+        {
+            d.encerrar = true;
+        }
+    }
+
+    fn alteracoes(&mut self) -> Vec<Alteracao> {
+        std::mem::take(&mut self.0.borrow_mut().mudancas)
     }
 
     fn retorno(&mut self, vm: &Vm, _valor: &gandr_vm::Valor) {
@@ -1220,7 +1693,10 @@ impl Observador for Observa {
             | Modo::Sair { prof: p } => prof < p && prof > 0,
             _ => false,
         };
-        if volta && d.parar(vm, None, "step", None) == Controle::Parar {
+        if volta {
+            d.parou_no_passo = false;
+        }
+        if volta && d.parar(vm, None, "step", None, None) == Controle::Parar {
             // o retorno não pode interromper a máquina; o próximo passo para
             d.encerrar = true;
         }
@@ -1231,10 +1707,11 @@ impl Observador for Observa {
 
 /// O que o `launch` pediu.
 struct Lancamento {
-    projeto: Projeto,
+    projeto: Rc<Projeto>,
     entrada: String,
     argumentos: Vec<String>,
     parar_na_entrada: bool,
+    semente: u64,
 }
 
 /// Serve o protocolo DAP: lê pedidos de `entrada` e escreve respostas e eventos em `saida`.
@@ -1363,6 +1840,17 @@ fn rodar(d: &Rc<RefCell<Depuracao>>, esc: &Saida, l: &Lancamento) -> i32 {
     let mut vm = crate::nova_vm(Box::new(ambiente));
     vm.nomes_globais = l.projeto.nomes_globais.clone();
     vm.argumentos = l.argumentos.clone();
+    vm.aleatorio = l.semente | 1;
+    d.borrow_mut().reexecucao = Some((
+        l.projeto.clone(),
+        Reexecucao {
+            entrada: l.entrada.clone(),
+            semente: l.semente,
+            argumentos: l.argumentos.clone(),
+            limite_instrucoes: None,
+            alteracoes: Vec::new(),
+        },
+    ));
     if l.parar_na_entrada {
         d.borrow_mut().modo = Modo::Entrada;
     }
@@ -1419,7 +1907,29 @@ fn capacidades() -> Json {
         .com("supportsTerminateRequest", true)
         .com("supportTerminateDebuggee", true)
         .com("supportsDelayedStackTraceLoading", true)
-        .com("exceptionBreakpointFilters", Json::Lista(Vec::new()))
+        .com("supportsSetVariable", true)
+        .com("supportsStepBack", true)
+        .com(
+            "exceptionBreakpointFilters",
+            Json::Lista(vec![
+                Json::objeto()
+                    .com("filter", "naoTratadas")
+                    .com("label", "Erros não tratados")
+                    .com(
+                        "description",
+                        "Para no erro que encerraria o programa, com a pilha e as variáveis de onde ele aconteceu.",
+                    )
+                    .com("default", true),
+                Json::objeto()
+                    .com("filter", "todas")
+                    .com("label", "Todos os erros")
+                    .com(
+                        "description",
+                        "Para em todo erro, também nos que um `tente ... pegue` vai tratar.",
+                    )
+                    .com("default", false),
+            ]),
+        )
 }
 
 /// Lê os argumentos do `launch` e compila o programa.
@@ -1471,6 +1981,11 @@ fn lancar(args: &Json, esc: &Saida) -> Result<(Lancamento, Vec<Arquivo>, bool), 
         .iter()
         .filter_map(|a| a.texto().map(String::from))
         .collect();
+    let semente = args
+        .obter("semente")
+        .and_then(Json::inteiro)
+        .map(|n| n as u64)
+        .unwrap_or_else(gandr_vm::relogio::semente);
     let parar_na_entrada = args
         .obter("stopOnEntry")
         .and_then(Json::logico)
@@ -1531,10 +2046,11 @@ fn lancar(args: &Json, esc: &Saida) -> Result<(Lancamento, Vec<Arquivo>, bool), 
     let arquivos = arquivos_do_projeto(&projeto, mapa);
     Ok((
         Lancamento {
-            projeto,
+            projeto: Rc::new(projeto),
             entrada,
             argumentos,
             parar_na_entrada,
+            semente,
         },
         arquivos,
         sem_depurar,

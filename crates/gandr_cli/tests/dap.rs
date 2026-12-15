@@ -422,3 +422,193 @@ fn erro_de_compilacao_e_pausa() {
     e.evento("terminated");
     e.fim();
 }
+
+fn avaliar(e: &mut Editor, expressao: &str) -> String {
+    let b = e.corpo("evaluate", Json::objeto().com("expression", expressao));
+    b.obter("result").and_then(Json::texto).unwrap().to_string()
+}
+
+fn razao(s: &Json) -> String {
+    s.obter("reason").and_then(Json::texto).unwrap().to_string()
+}
+
+#[test]
+fn voltar_no_tempo_e_mudar_variavel() {
+    let p = programa(
+        "volta",
+        "var soma = 0\npara i em 1..6 {\n    soma += i\n}\nescreva(soma)\n",
+    );
+    let mut e = Editor::novo();
+    let cap = e.corpo("initialize", Json::objeto().com("adapterID", "gandr"));
+    assert_eq!(
+        cap.obter("supportsStepBack").and_then(Json::logico),
+        Some(true)
+    );
+    assert_eq!(
+        cap.obter("supportsSetVariable").and_then(Json::logico),
+        Some(true)
+    );
+    e.evento("initialized");
+    e.corpo(
+        "launch",
+        Json::objeto()
+            .com("program", p.to_string_lossy().to_string())
+            .com("semente", 7),
+    );
+    e.corpo("setBreakpoints", pontos(&p, &[linha(3)]));
+    e.corpo("configurationDone", Json::objeto());
+    assert_eq!(razao(&e.evento("stopped")), "breakpoint");
+    assert_eq!(avaliar(&mut e, "i"), "1");
+    e.corpo("continue", Json::objeto());
+    e.evento("stopped");
+    assert_eq!(
+        (avaliar(&mut e, "i"), avaliar(&mut e, "soma")),
+        ("2".into(), "1".into())
+    );
+    // Um passo para trás: o teste do laço, depois de somar 1.
+    e.corpo("stepBack", Json::objeto());
+    let s = e.evento("stopped");
+    assert!(s
+        .obter("description")
+        .and_then(Json::texto)
+        .unwrap()
+        .contains("no passado"));
+    assert_eq!(e.pilha()[0].1, 2);
+    assert_eq!(avaliar(&mut e, "soma"), "1");
+    // Mudar variável no passado não pode.
+    let r = e.pedir(
+        "setVariable",
+        Json::objeto()
+            .com("variablesReference", 1)
+            .com("name", "soma")
+            .com("value", "50"),
+    );
+    assert_eq!(r.obter("success").and_then(Json::logico), Some(false));
+    // Para trás até o ponto de parada anterior: i = 1.
+    e.corpo("reverseContinue", Json::objeto());
+    assert_eq!(razao(&e.evento("stopped")), "breakpoint");
+    assert_eq!(
+        (avaliar(&mut e, "i"), avaliar(&mut e, "soma")),
+        ("1".into(), "0".into())
+    );
+    // Andar para a frente no passado: um passo, depois `continue` até o presente.
+    e.corpo("stepIn", Json::objeto());
+    e.evento("stopped");
+    assert_eq!(avaliar(&mut e, "soma"), "1");
+    e.corpo("continue", Json::objeto());
+    e.evento("stopped");
+    assert_eq!(avaliar(&mut e, "i"), "3");
+    // Mudar `soma` de verdade (com o tipo errado não pode).
+    let r = e.pedir(
+        "setVariable",
+        Json::objeto()
+            .com("variablesReference", 1)
+            .com("name", "soma")
+            .com("value", "\"cem\""),
+    );
+    assert_eq!(r.obter("success").and_then(Json::logico), Some(false));
+    assert!(r
+        .obter("message")
+        .and_then(Json::texto)
+        .unwrap()
+        .contains("inteiro"));
+    let b = e.corpo(
+        "setVariable",
+        Json::objeto()
+            .com("variablesReference", 1)
+            .com("name", "soma")
+            .com("value", "soma * 0 + 100"),
+    );
+    assert_eq!(b.obter("value").and_then(Json::texto), Some("100"));
+    assert_eq!(avaliar(&mut e, "soma"), "100");
+    e.corpo("continue", Json::objeto());
+    e.evento("stopped");
+    assert_eq!(
+        (avaliar(&mut e, "i"), avaliar(&mut e, "soma")),
+        ("4".into(), "103".into())
+    );
+    // A reexecução repete a mudança: um passo antes, soma já é 103.
+    e.corpo("stepBack", Json::objeto());
+    e.evento("stopped");
+    assert_eq!(avaliar(&mut e, "soma"), "103");
+    e.corpo("setBreakpoints", pontos(&p, &[]));
+    e.corpo("continue", Json::objeto());
+    e.evento("terminated");
+    assert_eq!(e.saidas("stdout"), "112\n");
+    e.fim();
+}
+
+const ERROS: &str = "\
+função dividir(a: inteiro, b: inteiro): inteiro {
+    falhar Erro(\"divisão por zero\")
+}
+tente {
+    escreva(dividir(1, 0))
+} pegue (falha) {
+    escreva(\"pegou\")
+}
+var v = [1]
+escreva(v[3])
+";
+
+#[test]
+fn filtros_de_excecao() {
+    let p = programa("filtros", ERROS);
+    // Todos os erros: para no que o pegue trata e no que encerra o programa.
+    let mut e = Editor::novo();
+    e.iniciar(&p, Json::objeto());
+    e.corpo(
+        "setExceptionBreakpoints",
+        Json::objeto().com("filters", Json::Lista(vec!["todas".into()])),
+    );
+    e.corpo("configurationDone", Json::objeto());
+    let s = e.evento("stopped");
+    assert_eq!(razao(&s), "exception");
+    assert!(s
+        .obter("text")
+        .and_then(Json::texto)
+        .unwrap()
+        .contains("divisão por zero"));
+    let pilha = e.pilha();
+    assert_eq!(pilha[0], ("dividir".to_string(), 2));
+    let info = e.corpo("exceptionInfo", Json::objeto().com("threadId", 1));
+    assert_eq!(
+        info.obter("breakMode").and_then(Json::texto),
+        Some("always")
+    );
+    e.corpo("continue", Json::objeto());
+    let s = e.evento("stopped");
+    assert_eq!(razao(&s), "exception");
+    assert_eq!(e.pilha()[0].1, 10);
+    let info = e.corpo("exceptionInfo", Json::objeto().com("threadId", 1));
+    assert_eq!(
+        info.obter("breakMode").and_then(Json::texto),
+        Some("unhandled")
+    );
+    e.corpo("continue", Json::objeto());
+    assert_eq!(
+        e.evento("exited").obter("exitCode").and_then(Json::inteiro),
+        Some(1)
+    );
+    assert_eq!(e.saidas("stdout"), "pegou\n");
+    e.fim();
+
+    // Nenhum filtro: o programa roda até o fim e o erro só aparece no console.
+    let mut e = Editor::novo();
+    e.iniciar(&p, Json::objeto());
+    e.corpo(
+        "setExceptionBreakpoints",
+        Json::objeto().com("filters", Json::Lista(Vec::new())),
+    );
+    e.corpo("configurationDone", Json::objeto());
+    assert_eq!(
+        e.evento("exited").obter("exitCode").and_then(Json::inteiro),
+        Some(1)
+    );
+    assert!(!e
+        .guardadas
+        .iter()
+        .any(|m| m.obter("event").and_then(Json::texto) == Some("stopped")));
+    assert!(e.saidas("stderr").contains("erro[E3007]"));
+    e.fim();
+}

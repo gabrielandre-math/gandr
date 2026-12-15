@@ -12,7 +12,7 @@ pub mod valor;
 use gandr_bytecode::{Constante, Op, Proto};
 use gandr_diagnosticos::{sem_acentos, Diagnostico, Quadro as QuadroDiag, Span};
 pub use observar::{
-    Caixa, Contadores, Controle, Numeracao, Observador, QuadroVisto, Retrato, Visto,
+    Alteracao, Caixa, Contadores, Controle, Numeracao, Observador, QuadroVisto, Retrato, Visto,
 };
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -446,8 +446,19 @@ impl Vm {
                     if e.span.is_none() {
                         e.span = Some(self.span_atual);
                     }
-                    if e.pilha.is_empty() {
+                    let novo = e.pilha.is_empty();
+                    if novo {
                         e.pilha = self.pilha_de_chamadas();
+                    }
+                    if novo && self.observador.is_some() && !matches!(e.codigo, "E0000" | "E3022") {
+                        let tratado = e.codigo != "E3021"
+                            && self
+                                .tratadores
+                                .iter()
+                                .any(|t| t.quadro < self.quadros.len());
+                        let mut obs = self.observador.take().unwrap();
+                        obs.erro(self, &e, tratado);
+                        self.observador = Some(obs);
                     }
                     // um `tente` desta execução trata o erro? (o limite de passos não se trata)
                     let pode = e.codigo != "E3021"
@@ -529,7 +540,11 @@ impl Vm {
                     salvar!();
                     let mut obs = self.observador.take().unwrap();
                     let c = obs.passo(self, trecho);
+                    let mudancas = obs.alteracoes();
                     self.observador = Some(obs);
+                    for a in &mudancas {
+                        let _ = self.alterar(a);
+                    }
                     if c == Controle::Parar {
                         ip += 1;
                         erro!(ErroExec::novo("E3022", "a execução foi interrompida"));

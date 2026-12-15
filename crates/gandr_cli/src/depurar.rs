@@ -160,7 +160,15 @@ impl Sessao<'_> {
                     .obter("text")
                     .and_then(Json::texto)
                     .map(str::to_string);
+                let descricao = corpo
+                    .obter("description")
+                    .and_then(Json::texto)
+                    .unwrap_or("");
                 self.mostrar_parada(razao, texto);
+                if descricao.contains("no passado") || descricao.contains("presente") {
+                    let d = descricao.to_string();
+                    self.dizer(&format!("  ({d})"));
+                }
             }
             "terminated" => {
                 if !self.terminou {

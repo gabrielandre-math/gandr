@@ -231,6 +231,40 @@ fn depurar_em_texto_pela_entrada_padrao() {
 }
 
 #[test]
+fn depurar_em_texto_volta_no_tempo_e_muda_variavel() {
+    let p = pasta("depurar-volta");
+    let arquivo = p.join("v.gandr");
+    std::fs::write(
+        &arquivo,
+        "var soma = 0\npara i em 1..6 {\n    soma += i\n}\nescreva(soma)\n",
+    )
+    .unwrap();
+    let s = gandr_com_entrada(
+        &["depurar", "--texto", arquivo.to_str().unwrap()],
+        "parar em 3\ncontinuar\ncontinuar\nvoltar\navaliar soma\nvoltar tudo\navaliar i\n\
+         continuar\nmudar soma = 100\nexceções nenhuma\ntirar 3\ncontinuar\nfim\n",
+    );
+    let out = texto(&s.stdout);
+    assert!(s.status.success(), "{out}{}", texto(&s.stderr));
+    let esperado = [
+        "parado na linha 2, depois do passo",
+        "no passado",
+        "soma = 1",
+        "parado na linha 3, no ponto de parada",
+        "i = 1",
+        "soma agora vale 100",
+        "saída: 112",
+    ];
+    let mut desde = 0;
+    for e in esperado {
+        let i = out[desde..]
+            .find(e)
+            .unwrap_or_else(|| panic!("faltou {e:?} depois da posição {desde} em:\n{out}"));
+        desde += i + e.len();
+    }
+}
+
+#[test]
 fn depurar_por_tcp() {
     use std::io::{BufRead, BufReader, Read};
     let p = pasta("depurar-tcp");
