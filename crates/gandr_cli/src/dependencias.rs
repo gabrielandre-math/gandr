@@ -142,7 +142,7 @@ impl MapaPacotes {
             let problema = match (&d.origem, travado) {
                 (Origem::Caminho(_), _) => None,
                 (_, None) => Some(Problema::NaoInstalado(
-                    "a pacote.trava não tem este pacote".into(),
+                    "A pacote.trava ainda não tem este pacote".into(),
                 )),
                 (Origem::Registro(r), Some(t)) if !r.aceita(&t.versao) => {
                     Some(Problema::Incompativel {
@@ -166,7 +166,7 @@ impl MapaPacotes {
                 }
                 (_, Some(t)) if !mapa.pacotes.iter().any(|p| p.nome == d.nome) => {
                     Some(Problema::NaoInstalado(format!(
-                        "a trava tem a versão {}, mas os arquivos não estão em {}",
+                        "A pacote.trava tem a versão {}, mas os arquivos não estão em {}",
                         t.versao,
                         pasta_do_travado(casa, &raiz, t).display()
                     )))
@@ -236,7 +236,7 @@ impl MapaPacotes {
         let Some(p) = self.pacotes.iter().find(|p| p.nome == nome) else {
             return Resolvido::Problema {
                 nome: nome.to_string(),
-                problema: Problema::NaoInstalado("a pacote.trava não tem este pacote".into()),
+                problema: Problema::NaoInstalado("A pacote.trava ainda não tem este pacote".into()),
             };
         };
         let entrada = normalizar(&p.pasta.join(&p.entrada));
@@ -306,9 +306,7 @@ pub fn diagnostico(r: &Resolvido, span: Span) -> Option<Diagnostico> {
         } => Some(
             Diagnostico::erro("E2161", format!("o pacote `{nome}` não está instalado"))
                 .em(span, "pacote não instalado")
-                .explicando(format!(
-                    "o pacote.toml declara `{nome}`, mas {motivo}"
-                ))
+                .explicando(format!("o pacote.toml declara `{nome}`. {motivo}."))
                 .sugerindo("rode `gandr pacote instalar` na pasta do projeto"),
         ),
         Resolvido::Problema {

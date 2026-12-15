@@ -545,11 +545,18 @@ impl Achador {
 /// Módulos que o corretor não deixa importar.
 const MODULOS_RECUSADOS: &[&str] = &["arquivos", "sistema"];
 
+/// O que roda: a resposta sozinha ou junto com os pacotes que o exercício
+/// permite (`pacotes_permitidos`).
+enum Executavel {
+    Unico(Compilado),
+    ComPacotes(crate::Projeto),
+}
+
 struct Preparo {
     /// Texto Gandr da resposta (traduzido, se veio de um dialeto).
     codigo: String,
     fonte: Fonte,
-    compilado: Option<Compilado>,
+    compilado: Option<Executavel>,
     diagnosticos: Vec<String>,
     observacoes: Vec<String>,
     /// Usa função proibida (nota zero ou desconto).
@@ -628,11 +635,39 @@ fn preparar(ex: &Exercicio, caminho: &Path, original: &str) -> Preparo {
     }
     let mut programa = r.programa;
     let mut caixa: Vec<Diagnostico> = Vec::new();
+    // pacotes do pacote.toml do exercício (só se o exercício permitir algum)
+    let opcoes_ex = if ex.pacotes_permitidos.is_empty() {
+        crate::OpcoesProjeto::default()
+    } else {
+        crate::OpcoesProjeto::do_caminho(&ex.pasta.join("exercicio.toml"), &ler_do_disco)
+            .unwrap_or_default()
+    };
+    let mut usa_pacotes = false;
     // importações proibidas
     for i in &programa.instrucoes {
         if let InstrK::Importar(imp) = &i.tipo {
             let m = sem_acentos(&imp.modulo);
-            if imp.caminho
+            let pacote = imp.modulo.split('/').next().unwrap_or("");
+            if imp.caminho && !traduzido && ex.pacotes_permitidos.iter().any(|p| p == pacote) {
+                usa_pacotes = true;
+            } else if imp.caminho && opcoes_ex.pacotes.declarados.iter().any(|p| p == pacote) {
+                caixa.push(
+                    Diagnostico::erro(
+                        "E2131",
+                        format!("o exercício não deixa usar o pacote `{pacote}`"),
+                    )
+                    .em(imp.span_modulo, "pacote fora da lista")
+                    .explicando(format!(
+                        "o professor liberou só: {}",
+                        ex.pacotes_permitidos
+                            .iter()
+                            .map(|x| format!("`{x}`"))
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ))
+                    .sugerindo("resolva sem este pacote"),
+                );
+            } else if imp.caminho
                 || !gandr_semantica::nativas::MODULOS_PADRAO
                     .iter()
                     .any(|x| sem_acentos(x) == m)
@@ -772,6 +807,10 @@ fn preparar(ex: &Exercicio, caminho: &Path, original: &str) -> Preparo {
             .push(format!("usa função proibida: {}", nomes.join(", ")));
         prep.diagnosticos.extend(renderizar(&diags, &prep.fonte));
     }
+    if usa_pacotes {
+        compilar_com_pacotes(&mut prep, &programa, &nome, opcoes_ex, ex);
+        return prep;
+    }
     // tipos e bytecode
     let mut ctx = Contexto::new();
     let analise = gandr_semantica::verificar(&programa, &mut ctx);
@@ -797,13 +836,62 @@ fn preparar(ex: &Exercicio, caminho: &Path, original: &str) -> Preparo {
         return prep;
     }
     let principal = gandr_compilador::compilar(&programa, &analise, false);
-    prep.compilado = Some(Compilado {
+    prep.compilado = Some(Executavel::Unico(Compilado {
         principal,
         nglobais: ctx.globais.len(),
         avisos: Vec::new(),
         nomes_globais: nomes_globais(&ctx),
-    });
+    }));
     prep
+}
+
+/// Compila a resposta junto com os pacotes que ela importa. Só os arquivos
+/// dos pacotes do `pacote.toml` do exercício podem ser lidos; os pacotes são
+/// verificados no nível deles, e a resposta no nível do exercício.
+fn compilar_com_pacotes(
+    prep: &mut Preparo,
+    programa: &Programa,
+    nome: &str,
+    mut opcoes: crate::OpcoesProjeto,
+    ex: &Exercicio,
+) {
+    opcoes.nivel = programa.nivel.map(|(n, _)| n.nome().to_string());
+    // os níveis próprios da turma não valem no corretor
+    opcoes.pacote = None;
+    let caminho = ex.pasta.join(nome);
+    let pastas: Vec<PathBuf> = opcoes
+        .pacotes
+        .pacotes
+        .iter()
+        .map(|p| p.pasta.clone())
+        .collect();
+    let codigo = prep.codigo.clone();
+    let alvo = caminho.clone();
+    let ler = move |p: &Path| -> Option<String> {
+        if p == alvo {
+            Some(codigo.clone())
+        } else if pastas.iter().any(|d| p.starts_with(d)) {
+            ler_do_disco(p)
+        } else {
+            None
+        }
+    };
+    match crate::compilar_projeto_com(&caminho, nome, &prep.codigo, &ler, &opcoes) {
+        Ok(p) => prep.compilado = Some(Executavel::ComPacotes(p)),
+        Err((modulos, diags)) => {
+            let erros: Vec<&Diagnostico> = diags.iter().filter(|d| d.eh_erro()).collect();
+            if let Some(d) = erros.first() {
+                prep.observacoes
+                    .push(format!("não compilou ({})", d.mensagem));
+            }
+            prep.diagnosticos.extend(
+                erros
+                    .iter()
+                    .map(|d| renderizar_no_projeto(d, &modulos, Estilo::Simples)),
+            );
+            prep.recusada = true;
+        }
+    }
 }
 
 fn motivo_do_erro(e: &ErroExec, fonte: &Fonte, limites: &Limites) -> String {
@@ -832,7 +920,7 @@ fn motivo_do_erro(e: &ErroExec, fonte: &Fonte, limites: &Limites) -> String {
 }
 
 fn rodar_caso(
-    c: &Compilado,
+    c: &Executavel,
     entrada: &str,
     limites: &Limites,
 ) -> (String, Option<ErroExec>, Duration) {
@@ -842,7 +930,10 @@ fn rodar_caso(
     let saida = cap.saida.clone();
     let mut vm = nova_vm(Box::new(Isolado::sem_arquivos(cap)));
     limites.aplicar(&mut vm);
-    let r = vm.executar(c.principal.clone(), c.nglobais);
+    let r = match c {
+        Executavel::Unico(c) => vm.executar(c.principal.clone(), c.nglobais).map(|_| ()),
+        Executavel::ComPacotes(p) => executar_projeto(&mut vm, p),
+    };
     drop(vm);
     let s = saida.borrow().clone();
     (s, r.err(), inicio.elapsed())
@@ -862,12 +953,20 @@ fn rodar_testes_gandr(
     let resposta = codigo.to_string();
     let caminho_testes = caminho.clone();
     let texto_testes = texto.clone();
+    // as pastas dos pacotes que o exercício permite também podem ser lidas
+    let pastas_pacotes: Vec<PathBuf> = if ex.pacotes_permitidos.is_empty() {
+        Vec::new()
+    } else {
+        crate::OpcoesProjeto::do_caminho(caminho, &ler_do_disco)
+            .map(|o| o.pacotes.pacotes.iter().map(|p| p.pasta.clone()).collect())
+            .unwrap_or_default()
+    };
     let ler = move |p: &Path| -> Option<String> {
         if p.file_name().is_some_and(|n| n == "resposta.gandr") {
             Some(resposta.clone())
         } else if p == caminho_testes {
             Some(texto_testes.clone())
-        } else if p.starts_with(&pasta) {
+        } else if p.starts_with(&pasta) || pastas_pacotes.iter().any(|d| p.starts_with(d)) {
             ler_do_disco(p)
         } else {
             None
