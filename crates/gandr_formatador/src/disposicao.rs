@@ -9,7 +9,7 @@
 //! - `senão`, `pegue`, `finalmente`, o `enquanto` de `fazer` e o `até` de `repita`
 //!   sobem para a linha do `}` anterior.
 
-use crate::lacunas::{ler_lacuna, Comentario, ItemLacuna};
+use crate::lacunas::{Comentario, ItemLacuna};
 use crate::marcas::Marcas;
 use crate::Opcoes;
 use gandr_diagnosticos::sem_acentos;
@@ -63,6 +63,9 @@ pub(crate) struct Disposicao<'a> {
     pub fonte: &'a str,
     pub tokens: &'a [Token],
     pub marcas: &'a Marcas,
+    /// Comentários e quebras de linha antes de cada token significativo,
+    /// lidos da trivia da árvore concreta (veja `lacunas::lacunas`).
+    pub lacunas: &'a [Vec<ItemLacuna>],
     pub opcoes: &'a Opcoes,
     /// Tokens que precisam de espaço dos dois lados para não colarem num vizinho.
     pub forcar: HashSet<usize>,
@@ -93,7 +96,6 @@ impl Disposicao<'_> {
         let mut atual: Vec<Elem> = Vec::new();
         let mut branca_atual = false;
         let mut quebras = 0usize;
-        let mut fim_anterior = 0usize;
 
         let abrir =
             |linhas: &mut Vec<Linha>, atual: &mut Vec<Elem>, branca: &mut bool, q: &mut usize| {
@@ -108,11 +110,7 @@ impl Disposicao<'_> {
             .filter(|&i| !matches!(self.tk(i), Tk::NovaLinha | Tk::Fim))
             .collect();
         for k in 0..=significativos.len() {
-            let inicio = significativos
-                .get(k)
-                .map(|&i| self.tokens[i].span.inicio as usize)
-                .unwrap_or(self.fonte.len());
-            let itens = ler_lacuna(&self.fonte[fim_anterior..inicio]);
+            let itens = self.lacunas.get(k).cloned().unwrap_or_default();
             let tem_comentario = itens
                 .iter()
                 .any(|it| matches!(it, ItemLacuna::Comentario(_)));
@@ -145,7 +143,6 @@ impl Disposicao<'_> {
                 abrir(&mut linhas, &mut atual, &mut branca_atual, &mut quebras);
             }
             atual.push(Elem::Tok(i));
-            fim_anterior = self.tokens[i].span.fim as usize;
         }
         if !atual.is_empty() {
             linhas.push(Linha::nova(atual, branca_atual));
