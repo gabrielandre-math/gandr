@@ -20,6 +20,7 @@ pub mod dap;
 pub mod exercicio;
 pub mod json;
 pub mod lsp;
+pub mod panico;
 pub mod rastreio;
 pub mod testes;
 pub mod toml;

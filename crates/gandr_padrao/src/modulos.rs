@@ -11,8 +11,7 @@ use std::rc::Rc;
 fn erro_arquivo(caminho: &str, e: std::io::Error) -> ErroExec {
     let motivo = match e.kind() {
         std::io::ErrorKind::NotFound => "o arquivo não existe".to_string(),
-        std::io::ErrorKind::PermissionDenied => "sem permissão".to_string(),
-        _ => e.to_string(),
+        _ => gandr_diagnosticos::erro_sistema(&e),
     };
     ErroExec::novo(
         "E3060",

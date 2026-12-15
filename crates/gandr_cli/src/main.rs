@@ -101,7 +101,10 @@ fn resumo(diags: &[Diagnostico]) {
 
 fn ler_arquivo(caminho: &str) -> Result<String, ExitCode> {
     std::fs::read_to_string(caminho).map_err(|e| {
-        eprintln!("erro: não consegui abrir {caminho:?}: {e}");
+        eprintln!(
+            "erro: não consegui abrir {caminho:?}: {}",
+            gandr_diagnosticos::erro_sistema(&e)
+        );
         ExitCode::from(66)
     })
 }
@@ -419,6 +422,7 @@ fn cmd_repl() -> ExitCode {
 const PILHA_PRINCIPAL: usize = 512 * 1024 * 1024;
 
 fn main() -> ExitCode {
+    gandr_cli::panico::instalar();
     let linha = std::thread::Builder::new()
         .name("gandr".into())
         .stack_size(PILHA_PRINCIPAL)
@@ -438,6 +442,9 @@ fn principal() -> ExitCode {
     match args.first().map(String::as_str) {
         None | Some("repl") => cmd_repl(),
         Some("executar") => cmd_executar(&args[1..]),
+        // Comando interno, sem documentação: provoca um defeito para os testes
+        // conferirem a mensagem do E3099 e o código de saída.
+        Some("--interno-defeito") => panic!("defeito provocado de propósito"),
         Some("verificar") => cmd_verificar(&args[1..]),
         Some("bytecode") | Some("ver-bytecode") => cmd_bytecode(&args[1..]),
         Some("explicar") => cmd_explicar(&args[1..]),

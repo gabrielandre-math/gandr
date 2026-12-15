@@ -20,7 +20,11 @@ fn gravar(destino: &Path, texto: &str) -> Result<(), ExitCode> {
         }
     }
     std::fs::write(destino, texto).map_err(|e| {
-        eprintln!("erro: não consegui gravar {}: {e}", destino.display());
+        eprintln!(
+            "erro: não consegui gravar {}: {}",
+            destino.display(),
+            gandr_diagnosticos::erro_sistema(&e)
+        );
         ExitCode::from(73)
     })
 }

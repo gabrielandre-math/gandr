@@ -8,10 +8,12 @@ edition = "2021"
 authors = ["Gabriel André de Lima Silva"]
 repository = "https://github.com/gabrielandre-math/gandr"
 
+# `panic = "unwind"`: um defeito interno vira o erro E3099 em português e o
+# servidor de linguagem e o depurador seguem funcionando depois dele.
 [profile.release]
 lto = "thin"
 codegen-units = 1
-panic = "abort"
+panic = "unwind"
 
 [workspace.lints.clippy]
 # Os erros de execução carregam o diagnóstico inteiro (mensagem, trecho e pilha).
@@ -25,6 +27,7 @@ inherits = "release"
 opt-level = "s"
 lto = true
 strip = true
+panic = "abort"
 
 # A máquina virtual otimizada também nos testes: o laço de execução tem um
 # quadro enorme sem otimização, e cada chamada de volta da biblioteca (mapear,

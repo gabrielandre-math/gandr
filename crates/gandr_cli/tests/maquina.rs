@@ -180,3 +180,35 @@ fn coletor_avisa_o_observador() {
     assert_eq!(s, "2\n");
     assert_eq!(*vistos.borrow(), vec![2]);
 }
+
+#[test]
+fn defeito_interno_aparece_em_portugues() {
+    let saida = std::process::Command::new(env!("CARGO_BIN_EXE_gandr"))
+        .arg("--interno-defeito")
+        .env_remove("GANDR_DETALHES")
+        .output()
+        .expect("rodar o gandr");
+    let erro = String::from_utf8_lossy(&saida.stderr);
+    assert_eq!(saida.status.code(), Some(70), "{erro}");
+    assert!(
+        erro.contains("erro[E3099]: erro interno do Gandr"),
+        "{erro}"
+    );
+    assert!(
+        erro.contains("defeito do Gandr, não do seu programa"),
+        "{erro}"
+    );
+    assert!(!erro.contains("panicked"), "{erro}");
+    assert!(!erro.contains("defeito provocado"), "{erro}");
+}
+
+#[test]
+fn erro_do_sistema_aparece_em_portugues() {
+    let saida = std::process::Command::new(env!("CARGO_BIN_EXE_gandr"))
+        .arg("/caminho/que/nao/existe.gandr")
+        .output()
+        .expect("rodar o gandr");
+    let erro = String::from_utf8_lossy(&saida.stderr);
+    assert!(erro.contains("não existe"), "{erro}");
+    assert!(!erro.contains("No such file"), "{erro}");
+}
