@@ -211,6 +211,11 @@ pub trait Ambiente {
     }
     /// Todas as variáveis do sistema, em ordem (`sistema.variáveis`).
     fn variaveis(&self) -> Vec<(String, String)> {
+        // no navegador (wasm32) não há variáveis de ambiente, e a biblioteca
+        // do Rust para lá não sabe listá-las
+        if cfg!(target_arch = "wasm32") {
+            return Vec::new();
+        }
         let mut vs: Vec<(String, String)> = std::env::vars().collect();
         vs.sort();
         vs
