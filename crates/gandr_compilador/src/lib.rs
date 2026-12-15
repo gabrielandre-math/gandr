@@ -13,6 +13,7 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 mod compreensao;
+mod desestruturacao;
 mod laco_valor;
 mod poo;
 use poo::Fin;
@@ -267,6 +268,10 @@ impl<'a> Compilador<'a> {
                     self.declarar_alvo(a, nova_celula);
                 }
             }
+            Alvo::Vetor { itens, resto, span } => {
+                self.desestruturar_vetor(itens, resto.as_ref(), *span, nova_celula)
+            }
+            Alvo::Registro(campos, span) => self.desestruturar_registro(campos, *span, nova_celula),
         }
     }
 
@@ -390,7 +395,9 @@ impl<'a> Compilador<'a> {
                                 .get(&d.id)
                                 .cloned()
                                 .unwrap_or(Tipo::Qualquer),
-                            Alvo::Tupla(..) => Tipo::Qualquer,
+                            Alvo::Tupla(..) | Alvo::Vetor { .. } | Alvo::Registro(..) => {
+                                Tipo::Qualquer
+                            }
                         };
                         self.valor_inicial(&t, span);
                     }

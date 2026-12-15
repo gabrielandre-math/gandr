@@ -163,6 +163,9 @@ pub enum Op {
     ContaTroca,
     /// coleção, início, fim, passo -> fatia (`v[i:j:k]`; nulo onde o limite foi omitido).
     Fatia,
+    /// vetor -> [resto] elemento(n-1) ... elemento0 (`var [a, b, ...resto] = v`).
+    /// Sem resto, o vetor precisa ter exatamente n elementos; com resto, pelo menos n.
+    Desestruturar(u32, bool),
 }
 
 /// Descrição de uma classe para `DefineClasse`.
@@ -369,6 +372,14 @@ fn nome_op(op: &Op) -> (&'static str, String) {
         Memorizar => ("MEMORIZA", s("")),
         ContaTroca => ("CONTA_TROCA", s("")),
         Fatia => ("FATIA", s("")),
+        Desestruturar(n, r) => (
+            "DESESTRUTURA",
+            if r {
+                format!("{n} +resto")
+            } else {
+                format!("{n}")
+            },
+        ),
     }
 }
 

@@ -441,6 +441,23 @@ pub fn alvo_texto(a: &Alvo) -> String {
             let p: Vec<String> = v.iter().map(alvo_texto).collect();
             format!("({})", p.join(", "))
         }
+        Alvo::Vetor { itens, resto, .. } => {
+            let mut p: Vec<String> = itens.iter().map(alvo_texto).collect();
+            if let Some(r) = resto {
+                p.push(format!("...{}", r.nome));
+            }
+            format!("[{}]", p.join(", "))
+        }
+        Alvo::Registro(campos, _) => {
+            let p: Vec<String> = campos
+                .iter()
+                .map(|c| match &c.alvo {
+                    Alvo::Nome(d) if d.nome == c.campo => c.campo.clone(),
+                    a => format!("{}: {}", c.campo, alvo_texto(a)),
+                })
+                .collect();
+            format!("{{{}}}", p.join(", "))
+        }
     }
 }
 

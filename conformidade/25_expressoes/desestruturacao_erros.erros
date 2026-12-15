@@ -1,0 +1,39 @@
+erro[E2062]: Ponto não pode ser separado com `[ ]`
+ --> desestruturacao_erros.gandr:6:5
+  |
+6 | var [a, b] = pt
+  |     ^^^^^^ isto separa um vetor
+  |
+  = explicação: `var [a, b, ...resto] = v` pega os primeiros elementos de um vetor
+  = sugestão: para campos use chaves: `var {nome, idade} = r`
+  = saiba mais: gandr explicar E2062
+
+erro[E2009]: `Ponto` não tem o campo `z`
+ --> desestruturacao_erros.gandr:7:9
+  |
+7 | var {x, z} = pt
+  |         ^ campo desconhecido
+  |
+  = sugestão: você quis dizer `x`?
+  = saiba mais: gandr explicar E2009
+
+erro[E2062]: inteiro[] não tem campos para separar com `{ }`
+ --> desestruturacao_erros.gandr:8:5
+  |
+8 | var {tamanho} = [1, 2]
+  |     ^^^^^^^^^ isto separa campos de um registro ou objeto
+  |
+  = explicação: `var {nome, idade} = pessoa` lê os campos `nome` e `idade` de `pessoa`
+  = sugestão: para vetores use colchetes: `var [a, b] = v`
+  = saiba mais: gandr explicar E2062
+
+erro[E2062]: (inteiro, inteiro) não pode ser separado com `[ ]`
+ --> desestruturacao_erros.gandr:9:5
+  |
+9 | var [c, d] = (1, 2)
+  |     ^^^^^^ isto separa um vetor
+  |
+  = explicação: `var [a, b, ...resto] = v` pega os primeiros elementos de um vetor
+  = sugestão: para tuplas use parênteses: `var (a, b) = t`
+  = saiba mais: gandr explicar E2062
+

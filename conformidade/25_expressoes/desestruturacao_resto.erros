@@ -1,0 +1,29 @@
+erro[E1022]: nada pode vir depois do resto
+ --> desestruturacao_resto.gandr:1:18
+  |
+1 | var [c, ...meio, d] = [1, 2, 3]
+  |            ----  ^ depois de `...` não vem mais nada
+  |            |
+  |            o resto
+  |
+  = nota: `...meio` fica com todos os elementos que sobram, por isso vem por último
+  = saiba mais: gandr explicar E1022
+
+erro[E1022]: `...` não separa campos de um registro
+ --> desestruturacao_resto.gandr:2:12
+  |
+2 | var {nome, ...outros} = 1
+  |            ^^^ resto só existe em `[ ]`
+  |
+  = nota: nomeie cada campo que quer separar: `var {nome, idade} = pessoa`
+  = saiba mais: gandr explicar E1022
+
+erro[E1022]: desestruturação precisa de um valor
+ --> desestruturacao_resto.gandr:3:5
+  |
+3 | var [g, h]: inteiro[]
+  |     ^^^^^^ de onde viriam estes valores?
+  |
+  = sugestão: escreva o valor depois de `=`, como `var [a, b] = v`
+  = saiba mais: gandr explicar E1022
+

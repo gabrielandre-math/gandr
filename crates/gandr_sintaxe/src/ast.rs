@@ -136,13 +136,31 @@ pub struct Decl {
 pub enum Alvo {
     Nome(Decl),
     Tupla(Vec<Alvo>, Span),
+    /// `[a, b, ...resto]`: os primeiros elementos de um vetor e, se houver,
+    /// o resto num vetor novo.
+    Vetor {
+        itens: Vec<Alvo>,
+        resto: Option<Decl>,
+        span: Span,
+    },
+    /// `{nome, idade}` ou `{nome: n}`: campos de um registro ou objeto.
+    Registro(Vec<CampoAlvo>, Span),
+}
+
+/// Um campo de `{nome, idade}`: o nome do campo e onde guardar o valor
+/// (uma variável com o mesmo nome, outra variável ou outra desestruturação).
+#[derive(Debug, Clone)]
+pub struct CampoAlvo {
+    pub campo: String,
+    pub span: Span,
+    pub alvo: Alvo,
 }
 
 impl Alvo {
     pub fn span(&self) -> Span {
         match self {
             Alvo::Nome(d) => d.span,
-            Alvo::Tupla(_, s) => *s,
+            Alvo::Tupla(_, s) | Alvo::Vetor { span: s, .. } | Alvo::Registro(_, s) => *s,
         }
     }
 
@@ -150,7 +168,18 @@ impl Alvo {
         match self {
             Alvo::Nome(d) => vec![d],
             Alvo::Tupla(v, _) => v.iter().flat_map(|a| a.nomes()).collect(),
+            Alvo::Vetor { itens, resto, .. } => itens
+                .iter()
+                .flat_map(|a| a.nomes())
+                .chain(resto.as_ref())
+                .collect(),
+            Alvo::Registro(campos, _) => campos.iter().flat_map(|c| c.alvo.nomes()).collect(),
         }
+    }
+
+    /// `[...]` ou `{...}`, que precisam de um valor para separar.
+    pub fn eh_desestruturacao(&self) -> bool {
+        matches!(self, Alvo::Vetor { .. } | Alvo::Registro(..))
     }
 }
 

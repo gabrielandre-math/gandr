@@ -254,6 +254,31 @@ impl Marcador<'_> {
         }
     }
 
+    /// `{` de `var {nome, idade} = r`: sem espaço por dentro, como um literal.
+    fn alvo(&mut self, a: &Alvo) {
+        match a {
+            Alvo::Nome(_) => {}
+            Alvo::Tupla(itens, _) | Alvo::Vetor { itens, .. } => {
+                for x in itens {
+                    self.alvo(x);
+                }
+            }
+            Alvo::Registro(campos, span) => {
+                if let Some(i) = self.comeca_em(span.inicio) {
+                    if matches!(self.tk(i), Tk::AbreChave) {
+                        self.marcas.literal[i] = true;
+                        if let Some(f) = self.marcas.par[i] {
+                            self.marcas.literal[f] = true;
+                        }
+                    }
+                }
+                for c in campos {
+                    self.alvo(&c.alvo);
+                }
+            }
+        }
+    }
+
     /// Marca a `{` cujo `}` termina em `fim`.
     fn chave_que_fecha_em(&mut self, fim: u32) -> Option<usize> {
         let f = self.termina_em(fim)?;
@@ -334,8 +359,12 @@ impl Marcador<'_> {
     fn instr(&mut self, i: &Instr) {
         match &i.tipo {
             InstrK::Var {
-                anotacao, valor, ..
+                alvo,
+                anotacao,
+                valor,
+                ..
             } => {
+                self.alvo(alvo);
                 if let Some(t) = anotacao {
                     self.tipo(t);
                 }
@@ -387,8 +416,12 @@ impl Marcador<'_> {
                 self.bloco(corpo);
             }
             InstrK::ParaCada {
-                iteravel, corpo, ..
+                alvo,
+                iteravel,
+                corpo,
+                ..
             } => {
+                self.alvo(alvo);
                 self.expr(iteravel);
                 self.bloco(corpo);
             }
@@ -586,7 +619,10 @@ impl Marcador<'_> {
                 }
                 for cl in &c.clausulas {
                     match cl {
-                        Clausula::Para { iteravel, .. } => self.expr(iteravel),
+                        Clausula::Para { alvo, iteravel } => {
+                            self.alvo(alvo);
+                            self.expr(iteravel);
+                        }
                         Clausula::Se(x) => self.expr(x),
                     }
                 }
