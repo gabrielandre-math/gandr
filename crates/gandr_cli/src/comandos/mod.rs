@@ -12,6 +12,9 @@ use gandr_dialetos::{dialeto_da_extensao, traduzir};
 
 use crate::{carregar, estilo, ler_arquivo, resumo};
 
+mod ensino;
+pub use ensino::{cmd_corrigir, cmd_exercicio, cmd_testar};
+
 /// Se o arquivo é de um dialeto (`.alg`, `.por`, `.delegua`, `.egua`), devolve
 /// o código Gandr traduzido; senão, o próprio texto. Erros de tradução são
 /// mostrados no arquivo original.

@@ -226,7 +226,8 @@ pub struct Vm {
     pub ambiente: Box<dyn Ambiente>,
     /// Máximo de instruções executadas (None: sem limite).
     pub limite_passos: Option<u64>,
-    passos: u64,
+    /// Instruções contadas para o limite (só contam enquanto há limite).
+    pub passos: u64,
     pub limite_chamadas: usize,
     /// Estado do gerador de números aleatórios.
     pub aleatorio: u64,

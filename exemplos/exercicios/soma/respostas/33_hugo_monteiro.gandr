@@ -1,0 +1,8 @@
+// aluno: Hugo Monteiro
+var n = leia.inteiro()
+escreva(n)
+var soma = 0
+para i de 1 até n {
+    soma += leia.inteiro()
+}
+escreva(soma)

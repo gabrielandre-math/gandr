@@ -1,0 +1,41 @@
+// Módulo testado por calculadora.teste.gandr (rode: gandr testar exemplos/testes).
+
+exportar função fatorial(n: inteiro): inteiro {
+    se n <= 1 {
+        retorna 1
+    }
+    retorna n * fatorial(n - 1)
+}
+
+exportar função média(notas: real[]): real {
+    se notas.tamanho() == 0 {
+        falhar novo ErroDeValor("não há notas para tirar a média")
+    }
+    var soma = 0.0
+    para cada n em notas {
+        soma += n
+    }
+    retorna soma / notas.tamanho()
+}
+
+exportar função situação(nota: real): texto {
+    se nota >= 7.0 {
+        retorna "aprovado"
+    } senão se nota >= 5.0 {
+        retorna "recuperação"
+    }
+    retorna "reprovado"
+}
+
+exportar função pares(v: inteiro[]): inteiro[] {
+    var r: inteiro[] = []
+    para cada x em v {
+        se x % 2 == 0 {
+            r.adicionar(x)
+        }
+    }
+    retorna r
+}
+
+// executado só quando o arquivo roda sozinho
+escreva("5! = ${fatorial(5)}")

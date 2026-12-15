@@ -43,6 +43,19 @@ Uso:
   gandr traduzir <arquivo>           traduz VisuAlg (.alg), Portugol Studio (.por)
                                      ou Delégua (.delegua) para Gandr
                                      (esses arquivos também rodam direto com gandr)
+  gandr testar [arquivos ou pastas]  roda os testes (arquivos *.teste.gandr)
+        --filtro <texto>             só os testes cujo nome contém o texto
+        --formato <f>                texto (padrão), tap, junit ou json
+        --saida <arquivo>            grava o resultado num arquivo
+        --cobertura                  cobertura por linha (e cobertura.lcov)
+        --lcov <arquivo>             grava a cobertura LCOV neste arquivo
+  gandr exercicio novo <pasta>       cria um exercício de exemplo
+  gandr exercicio empacotar <exercicio.toml>  gera o JSON do exercício (sem os
+                                     testes ocultos) para o editor web
+  gandr corrigir <exercicio.toml> <respostas/>  corrige as respostas da turma:
+                                     notas.csv e um relatório por aluno
+        --saida <pasta>              onde gravar (padrão: correcao/ ao lado)
+        --formato <f>                também grava junit ou tap
   gandr verificar <arquivo.gandr>    só verifica (sintaxe e tipos), sem executar
         --json                       diagnósticos em JSON, para editores
   gandr bytecode <arquivo.gandr>     mostra o bytecode que a máquina virtual executa
@@ -407,6 +420,9 @@ fn main() -> ExitCode {
         Some("formatar") => comandos::cmd_formatar(&args[1..]),
         Some("diagrama") => comandos::cmd_diagrama(&args[1..]),
         Some("rastrear") => comandos::cmd_rastrear(&args[1..]),
+        Some("testar") => comandos::cmd_testar(&args[1..]),
+        Some("exercicio") | Some("exercício") => comandos::cmd_exercicio(&args[1..]),
+        Some("corrigir") => comandos::cmd_corrigir(&args[1..]),
         Some("--versão") | Some("--versao") | Some("-V") => {
             println!("gandr {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS

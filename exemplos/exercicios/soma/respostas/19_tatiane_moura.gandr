@@ -1,0 +1,8 @@
+// aluno: Tatiane Moura
+var quantidade = leia.inteiro()
+var acumulado = 0
+para i de 1 até quantidade {
+    var valor = leia.inteiro()
+    acumulado += valor
+}
+escreva("${acumulado}")

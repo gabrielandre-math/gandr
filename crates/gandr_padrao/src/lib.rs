@@ -6,6 +6,7 @@
 
 mod ensino;
 mod modulos;
+pub mod testador;
 
 use gandr_diagnosticos::sem_acentos;
 use gandr_semantica::{Receptor, METODOS, NATIVAS};
@@ -19,6 +20,7 @@ use std::rc::Rc;
 
 /// Cria uma máquina virtual com toda a biblioteca padrão instalada.
 pub fn nova_vm(ambiente: Box<dyn Ambiente>) -> Vm {
+    testador::nova_execucao();
     Vm::new(nativas(), metodos(), ambiente)
 }
 
@@ -626,7 +628,7 @@ fn nativa(nome: &str) -> Option<FnNativa> {
             vm.aleatorio = s.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
             ok_vazio()
         },
-        _ => return modulos::nativa(nome),
+        _ => return modulos::nativa(nome).or_else(|| testador::nativa(nome)),
     })
 }
 

@@ -1,0 +1,38 @@
+// afirmar.lança: o erro esperado, a classe do erro e o objeto devolvido.
+importar { teste, afirmar } de testes
+
+classe ErroDeSaldo herda Erro {
+    construtor(mensagem: texto) { super.construtor(mensagem) }
+}
+
+função sacar(saldo: inteiro, valor: inteiro): inteiro {
+    se valor > saldo {
+        falhar novo ErroDeSaldo("saldo insuficiente")
+    }
+    retorna saldo - valor
+}
+
+teste("qualquer erro", função() {
+    afirmar.lança(função() { var v = [1, 2]; escreva(v[5]) })
+})
+
+teste("erro da biblioteca pela classe", função() {
+    afirmar.lança(função() { escreva(inteiro("abc")) }, ErroDeConversão)
+})
+
+teste("erro do aluno pela classe e pela mensagem", função() {
+    var erro = afirmar.lança(função() { sacar(10, 50) }, ErroDeSaldo)
+    afirmar.igual(erro.mensagem, "saldo insuficiente")
+})
+
+teste("a classe mãe também serve", função() {
+    afirmar.lança(função() { sacar(10, 50) }, Erro)
+})
+
+teste("não lançou (falha)", função() {
+    afirmar.lança(função() { sacar(100, 50) })
+})
+
+teste("lançou outro erro (falha)", função() {
+    afirmar.lança(função() { escreva(1 / 0) }, ErroDeSaldo)
+})

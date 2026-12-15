@@ -1,0 +1,33 @@
+// Grupos aninhados e os quatro ganchos, com a ordem em que rodam.
+importar { teste, grupo, afirmar, antesDeTodos, depoisDeTodos, antesDeCada, depoisDeCada } de testes
+
+grupo("Contador", função() {
+    var contador = 0
+    antesDeTodos(função() { escreva("[antes de todos]") })
+    depoisDeTodos(função() { escreva("[depois de todos]") })
+    antesDeCada(função() {
+        contador = 10
+        escreva("[antes de cada]")
+    })
+    depoisDeCada(função() { escreva("[depois de cada]") })
+
+    teste("começa em 10", função() {
+        afirmar.igual(contador, 10)
+    })
+
+    teste("soma um", função() {
+        contador += 1
+        afirmar.igual(contador, 11)
+    })
+
+    grupo("dentro", função() {
+        antesDeCada(função() { contador = 100 })
+        teste("os ganchos de fora rodam antes", função() {
+            afirmar.igual(contador, 100)
+        })
+    })
+})
+
+teste("fora do grupo", função() {
+    afirmar.verdadeiro(verdadeiro)
+})
