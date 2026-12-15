@@ -1,0 +1,46 @@
+#nível estruturas
+// As ordenações por comparação deixam o vetor em ordem; `medir` conta o trabalho.
+importar tudo como alg de algoritmos
+
+var base = [5, 2, 9, 1, 5, 6, 3, 8, 7, 4]
+escreva("bolha")
+var v = base.copiar()
+var m = medir { alg.ordenarPorBolha(v) }
+escreva(v, m.comparações, m.trocas)
+escreva("seleção")
+v = base.copiar()
+m = medir { alg.ordenarPorSeleção(v) }
+escreva(v, m.comparações, m.trocas)
+escreva("inserção")
+v = base.copiar()
+m = medir { alg.ordenarPorInserção(v) }
+escreva(v, m.comparações, m.trocas)
+escreva("shell")
+v = base.copiar()
+m = medir { alg.ordenarPorShell(v) }
+escreva(v, m.comparações, m.trocas)
+escreva("intercalação")
+v = base.copiar()
+m = medir { alg.ordenarPorIntercalação(v) }
+escreva(v, m.comparações, m.trocas)
+escreva("rápido")
+v = base.copiar()
+m = medir { alg.ordenarRápido(v) }
+escreva(v, m.comparações, m.trocas)
+escreva("heap")
+v = base.copiar()
+m = medir { alg.ordenarPorHeap(v) }
+escreva(v, m.comparações, m.trocas)
+
+// as trocas da bolha são as inversões do vetor
+escreva(alg.estáOrdenado(base), alg.estáOrdenado(v))
+var nomes = ["Davi", "Ana", "Caio", "Bia"]
+alg.ordenarPorIntercalação(nomes)
+escreva(nomes)
+var vazio: inteiro[] = []
+alg.ordenarPorBolha(vazio)
+alg.ordenarRápido(vazio)
+alg.ordenarPorHeap(vazio)
+var um = [42]
+alg.ordenarPorIntercalação(um)
+escreva(vazio, um)

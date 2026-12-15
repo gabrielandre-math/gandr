@@ -1,0 +1,15 @@
+erro[E3081]: ErroDeEstrutura: a mochila recebeu 3 pesos e 2 valores
+ --> mochila_invalida.gandr:5:9
+  |
+5 | escreva(mochila([1, 2, 3], [10, 20], 5))
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
+  |
+  = pilha de chamadas (a mais recente primeiro):
+      em conferirMochila (biblioteca/algoritmos.gandr:877:9)
+      em tabelaDaMochila (biblioteca/algoritmos.gandr:894:5)
+      em mochila (biblioteca/algoritmos.gandr:923:13)
+      em principal (mochila_invalida.gandr:5:9)
+  = explicação: cada item tem um peso e um valor, nas mesmas posições dos dois vetores
+  = sugestão: confira se os dois vetores têm o mesmo tamanho
+  = saiba mais: gandr explicar E3081
+
