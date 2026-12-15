@@ -1,0 +1,18 @@
+#nível estruturas
+// Ordenação topológica (Kahn): a ordem de se vestir.
+importar { Grafo } de estruturas
+importar { ordenaçãoTopológica, temCiclo } de algoritmos
+
+var roupa = novo Grafo<texto>(dirigido: verdadeiro)
+para (antes, depois) em [("cueca", "calça"), ("calça", "sapato"), ("meia", "sapato"), ("camisa", "gravata"), ("calça", "cinto"), ("camisa", "cinto")] {
+    roupa.adicionarAresta(antes, depois)
+}
+escreva(ordenaçãoTopológica(roupa), temCiclo(roupa))
+roupa.adicionarAresta("sapato", "cueca")
+escreva(temCiclo(roupa))
+tente {
+    escreva(ordenaçãoTopológica(roupa))
+} pegue (erro) {
+    escreva(erro.mensagem)
+}
+ordenaçãoTopológica(novo Grafo<texto>())

@@ -1,0 +1,13 @@
+erro[E3081]: ErroDeEstrutura: a ordenação topológica precisa de um grafo dirigido
+  --> ordenacao_topologica.gandr:18:1
+   |
+18 | ordenaçãoTopológica(novo Grafo<texto>())
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
+   |
+   = pilha de chamadas (a mais recente primeiro):
+       em ordenaçãoTopológica (biblioteca/algoritmos.gandr:544:9)
+       em principal (ordenacao_topologica.gandr:18:1)
+   = explicação: a ordem topológica põe a origem de cada aresta antes do destino, e isso só faz sentido quando as arestas têm sentido
+   = sugestão: crie o grafo com `novo Grafo<V>(dirigido: verdadeiro)`
+   = saiba mais: gandr explicar E3081
+

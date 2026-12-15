@@ -1,0 +1,6 @@
+#nível estruturas
+// A ordenação radix em base 10 só trata inteiros não negativos (E3081).
+importar { ordenarPorRadix } de algoritmos
+
+var v = [3, -1, 2]
+ordenarPorRadix(v)

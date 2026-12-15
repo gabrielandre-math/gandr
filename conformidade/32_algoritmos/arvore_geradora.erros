@@ -1,0 +1,14 @@
+erro[E3081]: ErroDeEstrutura: o algoritmo de Kruskal precisa de um grafo não dirigido
+  --> arvore_geradora.gandr:24:9
+   |
+24 | escreva(alg.kruskal(d))
+   |         ^^^^^^^^^^^^^^ o erro aconteceu aqui
+   |
+   = pilha de chamadas (a mais recente primeiro):
+       em exigirNãoDirigido (biblioteca/algoritmos.gandr:797:9)
+       em kruskal (biblioteca/algoritmos.gandr:847:5)
+       em principal (arvore_geradora.gandr:24:9)
+   = explicação: a árvore geradora mínima liga todos os vértices com arestas sem sentido; num grafo dirigido o problema é outro (arborescência)
+   = sugestão: crie o grafo com `novo Grafo<V>()`, sem `dirigido`
+   = saiba mais: gandr explicar E3081
+
