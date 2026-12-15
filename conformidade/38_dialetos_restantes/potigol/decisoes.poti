@@ -1,0 +1,25 @@
+nota = 7
+se nota >= 9 então
+  escreva "excelente"
+senãose nota >= 7 então
+  escreva "bom"
+senãose nota >= 5 então
+  escreva "regular"
+senão
+  escreva "insuficiente"
+fim
+se nota > 5 então escreva "passou" fim
+situacao = se nota >= 6 então "aprovado" senão "reprovado" fim
+escreva situacao
+dia = 3
+escolha dia
+  caso 1 => escreva "domingo"
+  caso 2, 3, 4, 5, 6 => escreva "dia útil"
+  caso _ => escreva "sábado"
+fim
+nome_do_mes(m: Inteiro) = escolha m
+  caso 1 => "janeiro"
+  caso 2 => "fevereiro"
+  caso _ => "outro mês"
+fim
+escreva nome_do_mes(2), nome_do_mes(12)

@@ -1,0 +1,17 @@
+numeros = [5, 3, 8, 1]
+numeros.adicionar(4)
+imprima(numeros, tamanho(numeros))
+imprima(numeros[0], numeros[4])
+total = 0
+para cada n em numeros:
+    total += n
+imprima("total", total)
+pessoa = {"nome": "Caio", "idade": 20}
+imprima(pessoa["nome"], pessoa["idade"])
+pessoa["idade"] = 21
+imprima(pessoa)
+matriz = [
+    [1, 2],
+    [3, 4],
+]
+imprima(matriz[1][0])

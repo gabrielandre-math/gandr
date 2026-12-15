@@ -1,0 +1,7 @@
+variaveis
+    i: inteiro;
+inicio
+    para i de 1 ate 3 faca
+        escrever i;
+    fim enquanto;
+fim

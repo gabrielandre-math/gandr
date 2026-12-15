@@ -1,0 +1,13 @@
+variaveis
+    notas: vetor[1..4] de real;
+    i: inteiro;
+    soma: real;
+inicio
+    soma <- 0;
+    para i de 1 ate 4 faca
+        ler notas[i];
+        soma <- soma + notas[i];
+    fim para;
+    escrever "média: ", soma / 4;
+    escrever "primeira: ", notas[1], " última: ", notas[4];
+fim

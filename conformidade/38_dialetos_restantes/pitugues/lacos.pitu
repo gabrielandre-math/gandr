@@ -1,0 +1,26 @@
+soma = 0
+para i de 1 ate 10:
+    soma += i
+imprima("soma:", soma)
+
+para i de 10 ate 1 passo -3:
+    imprima("contagem", i)
+
+n = 0
+enquanto Verdadeiro:
+    n += 1
+    se n % 2 == 0:
+        continua
+    se n > 7:
+        quebrar
+    imprima("ímpar", n)
+
+k = 5
+fazer:
+    k -= 2
+enquanto k > 0
+imprima("k =", k)
+
+para cada letra em ["a", "b", "c"]:
+    passe
+    imprima(letra)

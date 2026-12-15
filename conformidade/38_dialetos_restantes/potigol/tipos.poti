@@ -1,0 +1,22 @@
+tipo Ponto
+  x: Inteiro
+  y: Inteiro
+  distancia_origem() = x * x + y * y
+  mover(dx, dy: Inteiro) = Ponto(x + dx, y + dy)
+  texto_ponto() = "({x}, {y})"
+fim
+p = Ponto(3, 4)
+escreva p.x, p.y, p.distancia_origem
+q = p.mover(1, -1)
+escreva q.x, q.y
+escreva p.texto_ponto
+tipo Conta
+  titular: Texto
+  var saldo: Real
+  depositar(v: Real)
+    saldo := saldo + v
+  fim
+fim
+c = Conta("Bia", 100)
+c.depositar(50)
+escreva c.titular, c.saldo

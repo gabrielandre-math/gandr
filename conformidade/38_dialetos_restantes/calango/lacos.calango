@@ -1,0 +1,21 @@
+algoritmo lacos;
+principal
+    inteiro i, soma <- 0;
+    para i de 1 ate 10 passo 1 faca
+        soma <- soma + i;
+    fimPara
+    escreval("soma = ", soma);
+    para i de 10 ate 1 passo -3 faca
+        escreva(i, " ");
+    fimPara
+    escreval();
+    i <- 1;
+    enquanto i < 100 faca
+        i <- i * 2;
+    fimEnquanto
+    escreval("primeira potência de 2 acima de 100: ", i);
+    repita
+        i <- i - 50;
+    ate i < 0
+    escreval(i);
+fimPrincipal

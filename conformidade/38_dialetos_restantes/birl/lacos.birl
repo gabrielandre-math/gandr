@@ -1,0 +1,21 @@
+HORA DO SHOW
+    MONSTRO I;
+    MAIS QUERO MAIS (I = 1; I <= 5; I++)
+        CE QUER VER ESSA PORRA? ("%d ", I * I);
+    BIRL
+    CE QUER VER ESSA PORRA? ("\n");
+    MONSTRO N = 20;
+    NEGATIVA BAMBAM (N > 1)
+        ELE QUE A GENTE QUER? (N % 2 == 0)
+            N = N / 2;
+        NAO VAI DAR NAO
+            N = 3 * N + 1;
+        BIRL
+        CE QUER VER ESSA PORRA? ("%d ", N);
+        ELE QUE A GENTE QUER? (N == 5)
+            SAI FILHO;
+        BIRL
+    BIRL
+    CE QUER VER ESSA PORRA? ("\n");
+    BORA CUMPADE 0;
+BIRL

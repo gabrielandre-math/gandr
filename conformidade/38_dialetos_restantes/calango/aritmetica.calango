@@ -1,0 +1,11 @@
+algoritmo aritmetica;
+principal
+    inteiro a <- 17, b <- 5;
+    real x <- 2.5;
+    escreval(a + b, " ", a - b, " ", a * b);
+    escreval(a / b);
+    escreval(a div b, " ", a mod b, " ", a % b);
+    escreval(x * 2, " ", x / 2);
+    escreval(potencia(2, 8), " ", raiz(81.0), " ", abs(-3));
+    escreval(a > b e b > 0, " ", nao (a == b), " ", a != b);
+fimPrincipal

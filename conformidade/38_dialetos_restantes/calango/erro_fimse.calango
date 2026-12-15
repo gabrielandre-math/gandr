@@ -1,0 +1,6 @@
+algoritmo erro;
+principal
+    inteiro x <- 1;
+    se x > 0 entao
+        escreval("positivo");
+fimPrincipal
