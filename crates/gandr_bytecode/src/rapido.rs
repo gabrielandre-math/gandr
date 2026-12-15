@@ -245,6 +245,15 @@ impl Rapido {
             _ => 0,
         }
     }
+
+    /// Constante de texto na posição `k` (o nome de um membro).
+    #[inline(always)]
+    pub fn texto(proto: &Proto, k: u32) -> &str {
+        match &proto.constantes[k as usize] {
+            Constante::Texto(t) => t,
+            _ => "",
+        }
+    }
 }
 
 /// Deriva o código rápido de uma função.

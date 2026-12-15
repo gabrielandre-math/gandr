@@ -330,3 +330,285 @@ fn conformidade_igual_no_codigo_rapido() {
     }
     assert!(diferentes.is_empty(), "{}", diferentes.join("\n"));
 }
+
+// ----- caches inline de campos e métodos -----------------------------------
+
+#[test]
+fn cache_de_campo_com_posicoes_diferentes_no_mesmo_ponto() {
+    // `isto.nome` e `isto.vezes` dentro das mesclas veem quatro classes,
+    // com os campos em posições diferentes: mais classes do que entradas
+    // no cache, que vai sendo trocado
+    conferir(
+        "#nível poo
+        mescla Nomeável {
+            nome: texto = \"sem nome\"
+            renomear(n: texto) { isto.nome = n }
+            lerNome(): texto { retorna isto.nome }
+        }
+        mescla Contável {
+            vezes: inteiro = 0
+            contar(): inteiro { isto.vezes += 1; retorna isto.vezes }
+        }
+        classe Base { a: inteiro = 1
+                      b: inteiro = 2 }
+        classe Item mescla Nomeável, Contável { }
+        classe Peça herda Base mescla Contável, Nomeável { c: real = 0.5 }
+        classe Caixa herda Base mescla Nomeável { }
+        classe Pacote mescla Contável { }
+        var item = novo Item()
+        var peça = novo Peça()
+        var caixa = novo Caixa()
+        var pacote = novo Pacote()
+        var t = 0
+        para i de 1 até 4 {
+            item.renomear(\"item ${i}\")
+            peça.renomear(\"peça ${i}\")
+            caixa.renomear(\"caixa ${i}\")
+            t = t + item.contar() + peça.contar() + pacote.contar()
+            escreva(item.lerNome(), peça.lerNome(), caixa.lerNome(), peça.a, caixa.b)
+        }
+        escreva(t, item.nome, peça.vezes, pacote.vezes)",
+    );
+}
+
+#[test]
+fn cache_de_campo_com_heranca_e_campo_opcional() {
+    conferir(
+        "#nível poo
+        classe Animal {
+            nome: texto
+            dono: texto? = nulo
+            construtor(n: texto) { isto.nome = n }
+            falar(): texto { retorna isto.nome + \" faz barulho\" }
+        }
+        classe Cão herda Animal {
+            raça: texto = \"vira-lata\"
+            construtor(n: texto) { super.construtor(n) }
+            @sobrescreve
+            falar(): texto { retorna isto.nome + \" late\" }
+        }
+        classe Filhote herda Cão {
+            construtor(n: texto) { super.construtor(n) }
+            obter idade: inteiro { retorna 1 }
+        }
+        var bichos: Animal[] = [novo Animal(\"gato\"), novo Cão(\"rex\"), novo Filhote(\"bob\")]
+        para volta de 1 até 3 {
+            para b em bichos {
+                escreva(b.falar(), b.nome, b.dono ?? \"sem dono\")
+                b.dono = \"ana\"
+                escreva(b.dono)
+                b.dono = nulo
+                escreva(b.dono == nulo)
+            }
+        }
+        var f: Filhote = novo Filhote(\"lili\")
+        escreva(f.idade, f.raça)",
+    );
+}
+
+#[test]
+fn cache_nao_passa_por_cima_de_acessores_e_variantes() {
+    conferir(
+        "#nível poo
+        classe Temperatura {
+            privado _c: real = 0
+            obter celsius: real { retorna isto._c }
+            definir celsius(v: real) {
+                se v < -273.15 { falhar novo ErroDeValor(\"abaixo do zero absoluto\") }
+                isto._c = v
+            }
+        }
+        // a filha troca o campo da mãe por acessores: o mesmo ponto vê
+        // um campo e um acessor
+        classe Base { v: inteiro = 1 }
+        classe Sub herda Base {
+            obter v: inteiro { retorna 100 }
+            definir v(x: inteiro) { escreva(\"definir\", x) }
+        }
+        função ler(b: Base): inteiro { retorna b.v }
+        função pôr(b: Base, x: inteiro) { b.v = x }
+        para b em [novo Base(), novo Sub(), novo Base(), novo Sub()] {
+            pôr(b, 5)
+            escreva(ler(b))
+        }
+        função raio(f: Forma): real {
+            se f é Círculo { retorna f.raio }
+            se f é Quadrado { retorna f.raio + f.lado }
+            retorna 0
+        }
+        para f em [Forma.Quadrado(2, 3), Forma.Círculo(7), Forma.Ponto] { escreva(raio(f)) }
+        var t = novo Temperatura()
+        para i de 1 até 5 {
+            t.celsius = i * 10
+            escreva(t.celsius)
+        }
+        enumeração Forma {
+            Círculo(raio: real),
+            Quadrado(lado: real, raio: real),
+            Ponto
+        }
+        função descrever(f: Forma): texto {
+            escolha f {
+                caso Círculo(r): retorna \"círculo ${r}\"
+                caso Quadrado(l, r): retorna \"quadrado ${l} ${r}\"
+                caso Ponto: retorna \"ponto\"
+            }
+        }
+        para f em [Forma.Círculo(2), Forma.Quadrado(9, 3), Forma.Ponto, Forma.Círculo(5)] {
+            escreva(descrever(f))
+        }
+        t.celsius = -300",
+    );
+}
+
+#[test]
+fn acessos_por_qualquer_continuam_iguais() {
+    // pontos com tipo `qualquer` conferem a visibilidade e não têm cache;
+    // o resultado é o mesmo, inclusive o erro do acessor e o do nulo
+    conferir(
+        "classe A { x: inteiro = 1 }
+        classe B { y: inteiro = 5
+                   x: inteiro = 2 }
+        classe C {
+            privado _x: inteiro = 3
+            obter x: inteiro { retorna isto._x }
+            definir x(v: inteiro) {
+                se v > 15 { falhar novo ErroDeValor(\"grande demais\") }
+                isto._x = v
+            }
+        }
+        função ler(p: qualquer): inteiro { retorna p.x }
+        função mudar(p: qualquer, v: inteiro) { p.x = v }
+        var s = 0
+        var ps: qualquer[] = [novo A(), novo B(), novo C(), novo A()]
+        para i de 1 até 20 {
+            para p em ps {
+                mudar(p, i)
+                s = s + ler(p)
+            }
+        }
+        escreva(s)",
+    );
+}
+
+#[test]
+fn cache_de_metodo_polimorfico() {
+    conferir(
+        "#nível poo
+        interface Forma { área(): real }
+        classe Q implementa Forma {
+            l: real
+            construtor(l: real) { isto.l = l }
+            área(): real { retorna isto.l * isto.l }
+        }
+        classe R implementa Forma {
+            a: real
+            b: real
+            construtor(a: real, b: real) {
+                isto.a = a
+                isto.b = b
+            }
+            área(): real { retorna isto.a * isto.b }
+            dobro(): real { retorna 2 * isto.área() }
+        }
+        classe T implementa Forma {
+            área(): real { retorna 0.5 }
+        }
+        var fs: Forma[] = [novo Q(2), novo R(2, 3), novo T(), novo Q(1), novo R(1, 1)]
+        var s = 0.0
+        para i de 1 até 10 {
+            para f em fs { s = s + f.área() }
+        }
+        escreva(s, (novo R(1, 5)).dobro())
+        var nada: Q? = nulo
+        escreva(nada!.área())",
+    );
+}
+
+#[test]
+fn cache_de_metodo_com_erro_dentro() {
+    conferir(
+        "#nível poo
+        classe Conta {
+            saldo: inteiro = 0
+            depositar(v: inteiro) {
+                se v <= 0 { falhar novo ErroDeValor(\"depósito inválido\") }
+                isto.saldo = isto.saldo + v
+            }
+        }
+        var c = novo Conta()
+        para i de 1 até 50 { c.depositar(i) }
+        escreva(c.saldo)
+        tente {
+            c.depositar(-1)
+        } pegue (erro: Erro) {
+            escreva(erro.mensagem)
+        }
+        c.depositar(0)",
+    );
+}
+
+/// Os caches são mesmo usados nos pontos com tipo conhecido (e não nos de
+/// tipo `qualquer`, que conferem a visibilidade).
+#[test]
+fn caches_preenchidos_nos_pontos_com_tipo() {
+    let c = compilar(
+        "#nível poo
+        classe P {
+            x: inteiro = 1
+            dobro(): inteiro { retorna 2 * isto.x }
+        }
+        var p = novo P()
+        p.x = 4
+        escreva(p.dobro())",
+    )
+    .unwrap();
+    let mut vm = nova_vm(Box::new(Captura::default()));
+    executar(&mut vm, &c).unwrap();
+    let mut preenchidos = 0;
+    let mut pilha = vec![c.principal.clone()];
+    while let Some(p) = pilha.pop() {
+        if let Some(r) = p.rapido.get() {
+            for cache in r.caches.iter() {
+                if cache.entradas.iter().any(|e| e.chave.get() != 0) {
+                    preenchidos += 1;
+                }
+            }
+        }
+        pilha.extend(p.protos.iter().cloned());
+    }
+    // o valor inicial de `x`, `p.x = 4`, `p.dobro()` e `isto.x`
+    assert_eq!(preenchidos, 4);
+}
+
+/// O mesmo código compilado roda de novo numa máquina nova: as classes são
+/// criadas outra vez, com outros números de série, e os caches já
+/// preenchidos na primeira execução não servem posições velhas.
+#[test]
+fn cache_com_classes_criadas_de_novo() {
+    let texto = "#nível poo
+        classe P {
+            a: inteiro = 1
+            x: inteiro = 2
+            soma(): inteiro { retorna isto.a + isto.x }
+        }
+        var p = novo P()
+        para i de 1 até 5 { p.x = p.x + i }
+        escreva(p.soma(), p.x)";
+    let c = compilar(texto).unwrap();
+    let mut saidas = Vec::new();
+    for referencia in [false, false, true] {
+        let cap = Captura::default();
+        let saida = cap.saida.clone();
+        let mut vm = nova_vm(Box::new(cap));
+        vm.modo_referencia = referencia;
+        executar(&mut vm, &c).unwrap();
+        let contadores = vm.contadores;
+        drop(vm);
+        let s = saida.borrow().clone();
+        saidas.push((s, contadores));
+    }
+    assert_eq!(saidas[0], saidas[1]);
+    assert_eq!(saidas[0], saidas[2]);
+    assert_eq!(saidas[0].0, "18 17\n");
+}
