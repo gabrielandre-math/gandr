@@ -137,12 +137,12 @@ var s = 1..=10
       (inteiro)))
   (declaracao_variavel
     (identificador)
-    (expressao_binaria
+    (intervalo
       (inteiro)
       (inteiro)))
   (declaracao_variavel
     (identificador)
-    (expressao_binaria
+    (intervalo
       (inteiro)
       (inteiro))))
 

@@ -53,8 +53,27 @@ const PREC = {
  * @returns {RuleOrLiteral}
  */
 function pr(canonica, ...outras) {
-  if (outras.length === 0) return canonica;
-  return alias(choice(canonica, ...outras), canonica);
+  const formas = comDecompostas([canonica, ...outras]);
+  if (formas.length === 1) return canonica;
+  return alias(choice(...formas), canonica);
+}
+
+/**
+ * Acrescenta a cada palavra acentuada a forma decomposta (NFD), com a letra
+ * seguida do acento combinante: o compilador normaliza os nomes antes de
+ * comparar, então `função` digitado das duas maneiras é a mesma palavra.
+ *
+ * @param {string[]} palavras
+ * @returns {string[]}
+ */
+function comDecompostas(palavras) {
+  const saida = [];
+  for (const p of palavras) {
+    for (const f of [p, p.normalize('NFD')]) {
+      if (!saida.includes(f)) saida.push(f);
+    }
+  }
+  return saida;
 }
 
 const P = {
@@ -105,13 +124,16 @@ const P = {
   importar: () => 'importar',
   exportar: () => 'exportar',
   nivel: () => pr('nível', 'nivel'),
+  modulo: () => pr('módulo', 'modulo'),
+  operacoes: () => pr('operações', 'operacoes'),
 };
 
 // Palavras que só são especiais em certos lugares e continuam valendo como
 // nomes no resto do código (`privado de: inteiro`, `var tipo = 1`).
 const CONTEXTUAIS = [
   'de', 'cada', 'passo', 'como', 'tudo', 'final', 'obter', 'definir',
-  'tipo', 'chamar', 'nível', 'nivel',
+  'tipo', 'chamar', 'nível', 'nivel', 'substituir', 'medir', 'contar',
+  'operações', 'operacoes', 'dicas', 'formas', 'paradigma',
 ];
 
 // Todas as palavras reservadas: depois de um ponto elas valem como nome de
@@ -127,7 +149,8 @@ const RESERVADAS = [
   'herda', 'implementa', 'construtor', 'público', 'publico', 'privado',
   'protegido', 'estático', 'estatico', 'abstrata', 'abstrato', 'operador',
   'estrangeira', 'tente', 'tentar', 'pegue', 'pegar', 'finalmente', 'falhar',
-  'tendo', 'importar', 'exportar', 'é',
+  'tendo', 'importar', 'exportar', 'é', 'módulo', 'modulo', 'assíncrona',
+  'assincrona', 'aguardar', 'produzir', 'tarefa',
 ];
 
 /**
@@ -183,8 +206,6 @@ module.exports = grammar({
     // `se` no começo de uma instrução: instrução ou expressão.
     // `(a, b)`: tupla, parâmetros de uma função de seta ou padrão de laço.
     [$._nome_expressao, $.parametro],
-    [$._nome_expressao, $._padrao],
-    [$._nome_expressao, $.parametro, $._padrao],
     // variante de enumeração e método sem corpo: `Círculo(raio: real)`.
     [$.variante, $.metodo],
     // `obter`/`definir` como acessor ou como nome de método.
@@ -194,20 +215,41 @@ module.exports = grammar({
     // tipo entre parênteses: tupla ou parâmetros de um tipo de função.
     [$.tipo_tupla, $.tipo_funcao],
     // `para (` laço com tupla ou laço no estilo C.
+    // `sustar f (1, 2)`: rótulo e valor, ou valor só.
+    [$.instrucao_sustar, $._nome_expressao],
+    [$._nome_expressao, $.padrao_tupla],
+    [$._nome_expressao, $.parametro, $.padrao_tupla],
   ],
 
   rules: {
     programa: ($) => seq(
       repeat($.diretiva),
-      repeat($._instrucao),
+      repeat(choice($._instrucao, $.substituicao)),
     ),
 
-    // #nível algoritmos1    #paradigma funcional
+    // #nível algoritmos1    #nível sem-ordenar    #paradigma funcional
+    // #dicas desligar D0003, W0101    #dicas erro    #formas imperativa
     diretiva: ($) => seq(
       '#',
-      field('nome', choice(P.nivel(), 'paradigma')),
-      field('valor', $.identificador),
+      field('nome', choice(P.nivel(), 'paradigma', 'dicas', 'formas')),
+      optional(seq(
+        field('valor', $.valor_diretiva),
+        optional(sep1(field('codigo', $.identificador), optional(','))),
+      )),
       $._fim,
+    ),
+
+    // nome com hífens: `sem-ordenar`, `com-recursao`
+    valor_diretiva: (_) => token(prec(1, /[\p{L}_][\p{L}\p{M}\p{N}_]*(-[\p{L}\p{M}\p{N}_]+)*/u)),
+
+    // substituir função somar(...) { }    substituir var texto = "..."
+    // (só no topo do arquivo: troca uma declaração do enunciado)
+    substituicao: ($) => seq(
+      'substituir',
+      field('declaracao', choice(
+        $.declaracao_funcao,
+        seq($.declaracao_variavel, $._fim),
+      )),
     ),
 
     _fim: ($) => choice(';', $._fim_automatico),
@@ -238,6 +280,7 @@ module.exports = grammar({
       $.instrucao_escolha,
       $.instrucao_tente,
       $.instrucao_tendo,
+      $.contar_operacoes,
       $.laco_rotulado,
       $.bloco,
     ),
@@ -246,6 +289,8 @@ module.exports = grammar({
       $.declaracao_variavel,
       alias($._exportacao_simples, $.exportacao),
       $.importacao,
+      $.declaracao_modulo,
+      $.apelido_tipo,
       $.instrucao_fazer,
       $.instrucao_repita,
       alias($._laco_rotulado_simples, $.laco_rotulado),
@@ -268,18 +313,116 @@ module.exports = grammar({
       optional(seq(':', field('tipo', $._tipo))),
       optional(seq(
         choice('=', '<-'),
-        sep1(field('valor', $._expressao), ','),
+        sep1(field('valor', $._valor_atribuido), ','),
       )),
     ),
 
+    // Padrões de declaração: `x`, `(a, b)`, `[primeiro, ...resto]`,
+    // `{nome, idade: i}`.
     _padrao: ($) => choice(
       $._nome,
       $.padrao_tupla,
+      $.padrao_vetor,
+      $.padrao_registro,
     ),
 
-    _padrao_laco: ($) => choice($.identificador, $.padrao_tupla),
+    _padrao_laco: ($) => choice($.identificador, $.padrao_tupla, $.padrao_vetor, $.padrao_registro),
 
-    padrao_tupla: ($) => seq('(', lista($._padrao), ')'),
+    // (a, b)   (x,)
+    padrao_tupla: ($) => seq('(', lista(choice($._nome, $.padrao_tupla)), ')'),
+
+    // [a, b, ...resto]   []
+    padrao_vetor: ($) => seq('[', sep1(choice($._padrao, $.padrao_resto), ','), optional(','), ']'),
+
+    // as mesmas formas no `caso`, com padrões completos dentro: (0, _)   [1, ...]
+    _padrao_tupla_caso: ($) => seq('(', lista($._padrao_caso), ')'),
+
+    _padrao_vetor_caso: ($) => seq('[', lista(choice($._padrao_caso, $.padrao_resto)), ']'),
+
+    padrao_resto: ($) => seq('...', optional(field('nome', $._nome))),
+
+    // {nome, endereço: {cidade}}
+    padrao_registro: ($) => seq('{', sep1($.campo_padrao_registro, ','), optional(','), '}'),
+
+    campo_padrao_registro: ($) => seq(
+      field('campo', $._nome),
+      optional(seq(':', field('padrao', $._padrao))),
+    ),
+
+    // Padrões do `caso`, de `se var` e de `enquanto var`: alternativas,
+    // curinga `_`, literais, intervalos, tipos, construtores e campos.
+    _padrao_caso: ($) => choice(
+      $._padrao_caso_simples,
+      $.padrao_alternativas,
+    ),
+
+    // 1 | 2 | 3    (0, _) | (_, 0)
+    padrao_alternativas: ($) => prec.left(seq(
+      $._padrao_caso_simples,
+      repeat1(seq('|', $._padrao_caso_simples)),
+    )),
+
+    _padrao_caso_simples: ($) => choice(
+      $._nome,
+      $.nome_pontuado,
+      alias($._padrao_tupla_caso, $.padrao_tupla),
+      alias($._padrao_vetor_caso, $.padrao_vetor),
+      $.padrao_construtor,
+      $.padrao_tipo,
+      $.padrao_intervalo,
+      $._literal_padrao,
+    ),
+
+    _literal_padrao: ($) => choice(
+      $.inteiro,
+      $.real,
+      $.texto,
+      $.texto_cru,
+      $.caractere,
+      $.verdadeiro,
+      $.falso,
+      $.nulo,
+      $.numero_negativo,
+    ),
+
+    numero_negativo: ($) => seq('-', choice($.inteiro, $.real)),
+
+    // 4..=9   'a'..'z'
+    padrao_intervalo: ($) => prec(1, seq(
+      field('inicio', $._limite_intervalo),
+      field('operador', choice('..', '..=')),
+      field('fim', $._limite_intervalo),
+    )),
+
+    _limite_intervalo: ($) => choice(
+      $.inteiro,
+      $.real,
+      $.caractere,
+      $.texto,
+      $.numero_negativo,
+      $._nome,
+      $.nome_pontuado,
+    ),
+
+    // Círculo(r)   Forma.Retângulo(_, 1)   Ponto(x: 0, y: py)
+    padrao_construtor: ($) => seq(
+      field('nome', choice($._nome, $.nome_pontuado)),
+      '(',
+      lista(choice($._padrao_caso, $.campo_padrao)),
+      ')',
+    ),
+
+    campo_padrao: ($) => seq(
+      field('nome', $._nome),
+      ':',
+      field('padrao', $._padrao_caso),
+    ),
+
+    // Gato g   texto t   inteiro _
+    padrao_tipo: ($) => seq(
+      field('tipo', choice($._nome, $.nome_pontuado)),
+      field('nome', $._nome),
+    ),
 
     // a = 1   a, b = b, a   v[i] += 2   x <- 3
     atribuicao: ($) => prec.right(PREC.atribuicao, seq(
@@ -288,7 +431,7 @@ module.exports = grammar({
         '=', '<-', '+=', '-=', '*=', '/=', '\\=', '%=', '**=',
         '&=', '|=', '^=', '<<=', '>>=', '??=',
       )),
-      sep1(field('valor', $._expressao), ','),
+      sep1(field('valor', $._valor_atribuido), ','),
     )),
 
     // i++   v[0]--
@@ -301,7 +444,10 @@ module.exports = grammar({
 
     instrucao_se: ($) => prec.right(seq(
       P.se(),
-      field('condicao', $._expressao),
+      choice(
+        field('condicao', $._expressao),
+        $._casamento_var,
+      ),
       field('consequencia', $.bloco),
       optional(field('alternativa', $.clausula_senao)),
     )),
@@ -313,8 +459,19 @@ module.exports = grammar({
 
     instrucao_enquanto: ($) => seq(
       P.enquanto(),
-      field('condicao', $._expressao),
+      choice(
+        field('condicao', $._expressao),
+        $._casamento_var,
+      ),
       field('corpo', $.bloco),
+    ),
+
+    // se var Ok(v) = resultado { }    enquanto var nó = atual { }
+    _casamento_var: ($) => seq(
+      P.var(),
+      field('padrao', $._padrao_caso),
+      '=',
+      field('valor', $._expressao),
     ),
 
     // fazer { ... } enquanto condição
@@ -405,9 +562,11 @@ module.exports = grammar({
     ),
 
     // caso 1, 2: ...    caso Círculo(r): ...    caso 3..=5:
+    // caso 1, 2: ...    caso Círculo(r) se r > 10: ...    caso [x, ...resto]:
     caso: ($) => seq(
       P.caso(),
-      sep1(field('padrao', $._expressao), ','),
+      sep1(field('padrao', $._padrao_caso), ','),
+      optional(seq(P.se(), field('guarda', $._expressao))),
       ':',
       repeat($._instrucao),
     ),
@@ -420,12 +579,19 @@ module.exports = grammar({
 
     instrucao_retorna: ($) => seq(
       P.retorna(),
-      optional(field('valor', $._expressao)),
+      optional(field('valor', $._valor_atribuido)),
     ),
 
+    // sustar   sustar x   sustar externo (a, b)
+    // Um nome sozinho depois de `sustar` pode ser rótulo ou valor; só o
+    // compilador sabe quais rótulos estão abertos. Aqui ele vira `valor`, o
+    // caso mais comum (`sustar x` num laço usado como valor).
     instrucao_sustar: ($) => seq(
       P.sustar(),
-      optional(field('rotulo', $._nome)),
+      optional(choice(
+        field('valor', $._expressao),
+        prec.dynamic(-1, seq(field('rotulo', $._nome), field('valor', $._expressao))),
+      )),
     ),
 
     instrucao_continua: ($) => seq(
@@ -473,16 +639,44 @@ module.exports = grammar({
     ),
 
     // tendo abrir("x") como f { ... }
+    // tendo abrir("x") como f { }    tendo arquivo = novo Arquivo("x") como f { }
     instrucao_tendo: ($) => seq(
       P.tendo(),
+      optional(seq(field('nome_valor', $._nome), '=')),
       field('valor', $._expressao),
       'como',
       field('nome', $._nome),
       field('corpo', $.bloco),
     ),
 
+    // contar operações(n * n) para n em [10, 100, 1000] { ... }
+    contar_operacoes: ($) => seq(
+      'contar',
+      P.operacoes(),
+      optional(seq('(', field('tamanho', $._expressao), ')')),
+      P.para(),
+      field('variavel', $._nome),
+      P.em(),
+      field('tamanhos', $._expressao),
+      field('corpo', $.bloco),
+    ),
+
+    // tipo Matriz = real[][]
+    apelido_tipo: ($) => seq(
+      'tipo',
+      field('nome', $._nome),
+      '=',
+      field('tipo', $._tipo),
+    ),
+
     // ------------------------------------------------------------------
     // Módulos
+
+    // módulo geometria
+    declaracao_modulo: ($) => seq(
+      P.modulo(),
+      field('nome', $._nome),
+    ),
 
     // importar matemática   importar { a, b como c } de "x"   importar tudo como m de x
     importacao: ($) => seq(
@@ -687,7 +881,7 @@ module.exports = grammar({
       $.construtor,
       $.definicao_operador,
       $.acessor,
-      $.bloco_visibilidade,
+      $.bloco_membros,
     ),
 
     _modificadores: ($) => repeat1(choice(
@@ -700,15 +894,19 @@ module.exports = grammar({
 
     modificador: ($) => choice(P.estatico(), P.abstrato(), 'final', P.padrao()),
 
-    // privado { ... }
-    bloco_visibilidade: ($) => seq(
-      $.visibilidade,
+    // privado { ... }    estático { ... }    abstrato { ... }
+    bloco_membros: ($) => seq(
+      $._modificadores,
       '{',
       repeat(seq($._membro, optional($._separador_membro))),
       '}',
     ),
 
-    _nome_membro: ($) => $._nome,
+    // `contém(x)` também vale como nome de método
+    _nome_membro: ($) => choice(
+      $._nome,
+      alias(P.contem(), $.identificador),
+    ),
 
     // nome: texto    privado saldo: real = 0    const LIMITE: inteiro = 3
     campo: ($) => seq(
@@ -803,6 +1001,7 @@ module.exports = grammar({
       $.funcao_seta,
       $.expressao_ternaria,
       $.expressao_binaria,
+      $.intervalo,
       $.expressao_unaria,
       $.teste_tipo,
       $._posfixa,
@@ -829,7 +1028,6 @@ module.exports = grammar({
         [prec.left, PREC.bit_xou, '^'],
         [prec.left, PREC.bit_e, '&'],
         [prec.left, PREC.deslocamento, choice('<<', '>>')],
-        [prec.left, PREC.intervalo, choice('..', '..=')],
         [prec.left, PREC.aditiva, choice('+', '-')],
         [prec.left, PREC.multiplicativa, choice('*', '/', '\\', '%')],
         [prec.right, PREC.potencia, '**'],
@@ -844,6 +1042,14 @@ module.exports = grammar({
       ));
     },
 
+    // 1..10   0..=n   1..10 passo 2
+    intervalo: ($) => prec.left(PREC.intervalo, seq(
+      field('inicio', $._expressao),
+      field('operador', choice('..', '..=')),
+      field('fim', $._expressao),
+      optional(seq('passo', field('passo', $._expressao))),
+    )),
+
     expressao_unaria: ($) => choice(
       prec(PREC.nao, seq(field('operador', P.nao()), field('operando', $._expressao))),
       prec(PREC.unaria, seq(field('operador', choice('-', '+', '~', '!')), field('operando', $._expressao))),
@@ -853,7 +1059,7 @@ module.exports = grammar({
     teste_tipo: ($) => prec.left(PREC.comparacao, seq(
       field('valor', $._expressao),
       optional(P.nao()),
-      'é',
+      pr('é'),
       field('tipo', $._tipo),
     )),
 
@@ -861,6 +1067,7 @@ module.exports = grammar({
       $.chamada,
       $.acesso_membro,
       $.acesso_indice,
+      $.fatia,
       $.desembrulhar,
       $._primaria,
     ),
@@ -872,7 +1079,7 @@ module.exports = grammar({
 
     argumentos: ($) => seq(
       '(',
-      lista(choice($._expressao, $.argumento_nomeado)),
+      lista(choice($._expressao, $.argumento_nomeado, $.laco_valor)),
       ')',
     ),
 
@@ -889,7 +1096,7 @@ module.exports = grammar({
       choice('.', '?.'),
       field('propriedade', choice(
         $._nome,
-        alias(choice(...RESERVADAS), $.identificador),
+        alias(choice(...comDecompostas(RESERVADAS)), $.identificador),
         $.inteiro,
       )),
     )),
@@ -898,7 +1105,17 @@ module.exports = grammar({
       field('objeto', $._posfixa),
       '[',
       field('indice', $._expressao),
-      optional(seq(':', optional(field('fim', $._expressao)), optional(seq(':', optional(field('passo', $._expressao)))))),
+      ']',
+    )),
+
+    // v[1:3]   v[:2]   v[3:]   v[:]   v[::-1]
+    fatia: ($) => prec(PREC.posfixa, seq(
+      field('objeto', $._posfixa),
+      '[',
+      optional(field('inicio', $._expressao)),
+      ':',
+      optional(field('fim', $._expressao)),
+      optional(seq(':', optional(field('passo', $._expressao)))),
       ']',
     )),
 
@@ -926,7 +1143,13 @@ module.exports = grammar({
       $.funcao_anonima,
       $.tipo_de,
       $.se_expressao,
+      $.expressao_medir,
+      $.importacao_dinamica,
       $.expressao_novo,
+      $.regex,
+      $.compreensao_vetor,
+      $.compreensao_dicionario,
+      $.compreensao_conjunto,
     ),
 
     _nome_expressao: ($) => $._nome,
@@ -999,6 +1222,96 @@ module.exports = grammar({
 
     bloco_valor: ($) => seq('{', $._expressao, '}'),
 
+    // var achou = para cada x em v { se x > 10 { sustar x } } senão { -1 }
+    laco_valor: ($) => prec.dynamic(-1, prec.right(seq(
+      field('laco', choice(
+        $.instrucao_para,
+        $.instrucao_para_cada,
+        $.instrucao_para_c,
+        $.instrucao_enquanto,
+        $.instrucao_fazer,
+        $.instrucao_repita,
+      )),
+      optional(seq(P.senao(), field('alternativa', $.bloco_valor))),
+    ))),
+
+    // var par = externo: para cada a em v { ... } senão { nulo }
+    // (com rótulo, só depois de `=` e de `retorna`)
+    _laco_valor_rotulado: ($) => prec.right(seq(
+      field('rotulo', $._nome),
+      ':',
+      field('laco', choice(
+        $.instrucao_para,
+        $.instrucao_para_cada,
+        $.instrucao_para_c,
+        $.instrucao_enquanto,
+        $.instrucao_fazer,
+        $.instrucao_repita,
+      )),
+      optional(seq(P.senao(), field('alternativa', $.bloco_valor))),
+    )),
+
+    // O laço só vale como valor depois de `=`, de `retorna` e como argumento
+    // (no começo de uma linha ele é sempre instrução).
+    _valor_atribuido: ($) => choice(
+      $._expressao,
+      $.laco_valor,
+      alias($._laco_valor_rotulado, $.laco_valor),
+    ),
+
+    // medir { ordenar(v) }
+    expressao_medir: ($) => prec(1, seq('medir', field('corpo', $.bloco))),
+
+    // importar("_modulos/saudacao")
+    importacao_dinamica: ($) => seq(
+      P.importar(),
+      '(',
+      field('modulo', $._expressao),
+      ')',
+    ),
+
+    // [x * x para cada x em v se x > 0]
+    compreensao_vetor: ($) => seq(
+      '[',
+      field('elemento', $._expressao),
+      repeat1($._clausula_compreensao),
+      ']',
+    ),
+
+    // {n: n.tamanho() para cada n em nomes}
+    compreensao_dicionario: ($) => seq(
+      '{',
+      field('chave', $._expressao),
+      ':',
+      field('valor', $._expressao),
+      repeat1($._clausula_compreensao),
+      '}',
+    ),
+
+    // #{c para cada c em "banana"}
+    compreensao_conjunto: ($) => seq(
+      '#',
+      '{',
+      field('elemento', $._expressao),
+      repeat1($._clausula_compreensao),
+      '}',
+    ),
+
+    _clausula_compreensao: ($) => choice(
+      $.clausula_para,
+      $.clausula_se,
+    ),
+
+    clausula_para: ($) => seq(
+      P.para(),
+      'cada',
+      field('padrao', $._padrao_laco),
+      P.em(),
+      field('iteravel', $._expressao),
+    ),
+
+    clausula_se: ($) => seq(P.se(), field('condicao', $._expressao)),
+
     // novo Conta("Ana")   novo Pilha<inteiro>()   novo geo.Ponto(1, 2)
     expressao_novo: ($) => seq(
       P.novo(),
@@ -1053,9 +1366,26 @@ module.exports = grammar({
       '\\',
       choice(
         /u\{[0-9a-fA-F]+\}/,
+        /x[0-9a-fA-F]{2}/,
         /[^\n]/,
       ),
     )),
+
+    // r/\d{5}-\d{3}/   r/^[a-z]+$/i
+    regex: ($) => seq(
+      token(prec(1, 'r/')),
+      field('padrao', $.padrao_regex),
+      token.immediate('/'),
+      optional(field('opcoes', $.opcoes_regex)),
+    ),
+
+    padrao_regex: (_) => token.immediate(prec(1, repeat1(choice(
+      /[^\/\\\[\n]/,
+      /\\[^\n]/,
+      seq('[', repeat(choice(/[^\]\\\n]/, /\\[^\n]/)), ']'),
+    )))),
+
+    opcoes_regex: (_) => token.immediate(/[a-zA-Z]+/),
 
     // ${expressão}   ${valor:.2}
     interpolacao: ($) => seq(
@@ -1073,15 +1403,17 @@ module.exports = grammar({
     // `a`
     caractere: (_) => token(seq(
       '`',
-      choice(/[^`\\\n]/, /\\u\{[0-9a-fA-F]+\}/, /\\[^\n]/),
+      choice(/[^`\\\n]/, /\\u\{[0-9a-fA-F]+\}/, /\\x[0-9a-fA-F]{2}/, /\\[^\n]/),
       '`',
     )),
 
     _nome: ($) => choice(
       $.identificador,
-      alias(choice(...CONTEXTUAIS), $.identificador),
+      alias(choice(...comDecompostas(CONTEXTUAIS)), $.identificador),
     ),
 
-    identificador: (_) => /[\p{L}_][\p{L}\p{N}_]*/u,
+    // As marcas combinantes (\p{M}) valem dentro do nome: `média` escrito
+    // como `e` seguido do acento é o mesmo nome que `média` composto.
+    identificador: (_) => /[\p{L}_][\p{L}\p{M}\p{N}_]*/u,
   },
 });

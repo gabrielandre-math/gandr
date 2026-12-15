@@ -68,7 +68,7 @@ var paradigma = 1
 
 (programa
   (diretiva
-    (identificador))
+    (valor_diretiva))
   (declaracao_variavel
     (identificador)
     (inteiro)))
