@@ -68,6 +68,7 @@
         </div>
         <button id="btCompartilhar" title="Copiar um link com o código (ou o projeto inteiro) para mandar a alguém">Compartilhar</button>
         <button id="btAbrirExercicio" title="Abrir um exercício (arquivo .json do professor)">Abrir exercício</button>
+        <button id="btPreferencias" title="Tamanho da letra, nível dos arquivos novos, painéis e entrada">Preferências</button>
         <button id="btTema" class="icone" title="Trocar tema claro ou escuro" aria-label="Trocar tema claro ou escuro">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zm0 1.5v10a5 5 0 0 1 0-10z"/></svg>
         </button>
@@ -101,7 +102,7 @@
       <p id="dicaEditor" class="dica-editor">Tab recua; Esc e depois Tab sai do editor.</p>
       <div id="problemaDaLinha" class="problema-da-linha" aria-live="polite"></div>
 
-      <div class="entrada">
+      <div class="entrada" id="caixaEntrada">
         <label for="entrada">Entrada <span class="nota">(o que <code>leia</code> lê primeiro, uma linha por vez; quando acabar, o programa pergunta na Saída)</span></label>
         <textarea id="entrada" rows="3" spellcheck="false" placeholder="Digite aqui as linhas que o programa vai ler"></textarea>
       </div>
@@ -304,6 +305,35 @@ teste("o dobro de 21", função() {
       <div class="acoes-dialogo">
         <button value="fechar" class="discreto">Fechar</button>
         <button type="button" id="btCopiarLink" class="primario">Copiar link</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dialogoPreferencias" aria-labelledby="tituloPreferencias">
+    <form method="dialog">
+      <h2 id="tituloPreferencias">Preferências</h2>
+      <p class="nota">Ficam guardadas neste navegador, junto com o último projeto aberto.</p>
+      <label class="campo-preferencia">Tamanho da letra do código: <strong><span id="valorTamanho">14</span> px</strong>
+        <input type="range" id="prefTamanho" min="11" max="24" step="1" value="14">
+      </label>
+      <label class="campo-preferencia">Nível dos arquivos e projetos novos
+        <select id="prefNivel">
+          <option value="completo">completo (sem restrição)</option>
+          <option value="algoritmos1">algoritmos 1</option>
+          <option value="algoritmos2">algoritmos 2</option>
+          <option value="poo">POO</option>
+          <option value="estruturas">estruturas de dados</option>
+        </select>
+      </label>
+      <label class="campo-preferencia em-linha"><input type="checkbox" id="prefEntradaInterativa">
+        Quando o campo de entrada acabar, o programa pergunta na Saída</label>
+      <label class="campo-preferencia em-linha"><input type="checkbox" id="prefMostrarEntrada">
+        Mostrar o campo de entrada embaixo do editor</label>
+      <label class="campo-preferencia em-linha"><input type="checkbox" id="prefLembrarPainel">
+        Abrir no último painel usado (Saída, Memória, Terminal...)</label>
+      <div class="acoes-dialogo">
+        <button type="button" id="btPreferenciasPadrao" class="discreto">Voltar ao padrão</button>
+        <button value="fechar" class="primario">Fechar</button>
       </div>
     </form>
   </dialog>

@@ -460,7 +460,7 @@ button.icone { padding: 6px; border-radius: 50%; }
   background: var(--superficie-2);
   border: 1px solid var(--borda);
   border-radius: 6px;
-  font-size: 13.5px;
+  font-size: calc(var(--tam-codigo) - 0.5px);
   line-height: 1.55;
   white-space: pre-wrap;
   word-break: break-word;
@@ -732,12 +732,19 @@ tr.nova > * { background: var(--verde-suave); }
 .comparacao tr.diferente td.esp { background: var(--verde-suave); }
 .comparacao tr.diferente td.obt { background: var(--erro-suave); }
 .marca-invisivel { color: var(--texto-3); }
+/* ----- preferências --------------------------------------------------------------------- */
+
+.campo-preferencia { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; }
+.campo-preferencia.em-linha { flex-direction: row; align-items: center; gap: 8px; }
+.campo-preferencia input[type=range] { width: 100%; }
+.entrada[hidden] { display: none; }
+
 /* ----- leia interativo ------------------------------------------------------------------ */
 
 .eco-entrada { color: var(--verde); font-weight: 600; }
 .campo-leia { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--texto-2); }
 .linha-leia { display: flex; gap: 6px; }
-.linha-leia input { flex: 1; font-family: var(--mono); font-size: 13.5px; padding: 5px 8px; }
+.linha-leia input { flex: 1; font-family: var(--mono); font-size: calc(var(--tam-codigo) - 0.5px); padding: 5px 8px; }
 
 /* ----- terminal ----------------------------------------------------------------------- */
 
@@ -752,7 +759,7 @@ tr.nova > * { background: var(--verde-suave); }
   border: 1px solid var(--borda);
   border-radius: 6px;
   font-family: var(--mono);
-  font-size: 13.5px;
+  font-size: calc(var(--tam-codigo) - 0.5px);
   line-height: 1.5;
 }
 .terminal-historico > div { white-space: pre-wrap; word-break: break-word; }
@@ -762,12 +769,12 @@ tr.nova > * { background: var(--verde-suave); }
 .terminal-historico .erro { color: var(--erro); }
 .terminal-historico .info { color: var(--texto-3); font-family: var(--fonte); font-size: 13px; }
 .terminal-linha { display: flex; align-items: flex-start; gap: 6px; font-family: var(--mono); }
-.terminal-prompt { padding-top: 6px; color: var(--texto-3); font-size: 13.5px; }
+.terminal-prompt { padding-top: 6px; color: var(--texto-3); font-size: calc(var(--tam-codigo) - 0.5px); }
 .terminal-linha textarea {
   flex: 1;
   resize: none;
   font-family: var(--mono);
-  font-size: 13.5px;
+  font-size: calc(var(--tam-codigo) - 0.5px);
   line-height: 1.5;
   padding: 5px 8px;
   border: 1px solid var(--borda);

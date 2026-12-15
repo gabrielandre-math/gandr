@@ -92,7 +92,16 @@
 
   // ===== preferências ==================================================================
 
-  const PREFERENCIAS_PADRAO = { ultimoProjeto: null, nivelPadrao: 'completo', entradaInterativa: true };
+  const PREFERENCIAS_PADRAO = {
+    ultimoProjeto: null, // id do projeto aberto por último (reaberto ao começar)
+    nivelPadrao: 'completo', // nível dos arquivos e projetos novos
+    entradaInterativa: true, // leia pergunta na Saída quando o campo de entrada acaba
+    tamanhoFonte: 14, // px do código, da saída e do terminal
+    mostrarEntrada: true, // campo de entrada embaixo do editor
+    lembrarPainel: true, // abrir no último painel usado
+    painel: 'Saida', // o último painel usado
+  };
+  const NIVEIS = ['completo', 'algoritmos1', 'algoritmos2', 'poo', 'estruturas'];
 
   function lerPreferencias() {
     try {
@@ -107,6 +116,17 @@
 
   function guardarPreferencias() {
     lembrar('gandr.preferencias', JSON.stringify(preferencias));
+  }
+
+  /** Aplica as preferências que mudam a página (letra e campo de entrada). */
+  function aplicarPreferencias() {
+    const t = Math.min(24, Math.max(11, Math.round(Number(preferencias.tamanhoFonte) || 14)));
+    preferencias.tamanhoFonte = t;
+    if (!NIVEIS.includes(preferencias.nivelPadrao)) preferencias.nivelPadrao = 'completo';
+    const raizCss = document.documentElement.style;
+    raizCss.setProperty('--tam-codigo', `${t}px`);
+    raizCss.setProperty('--altura-linha', `${Math.round(t * 1.5)}px`);
+    $('caixaEntrada').hidden = preferencias.mostrarEntrada === false;
   }
 
   // ===== diálogos ======================================================================
@@ -1075,6 +1095,10 @@
   const ABAS = ['Saida', 'Problemas', 'Memoria', 'Diagramas', 'Terminal', 'Testes', 'Exercicio'];
   function mostrarAba(nome) {
     const chave = semAcentos(nome);
+    if (chave !== 'Exercicio' && preferencias.painel !== chave && ABAS.includes(chave)) {
+      preferencias.painel = chave;
+      guardarPreferencias();
+    }
     for (const a of ABAS) {
       const ativa = a === chave;
       $(`aba${a}`).setAttribute('aria-selected', String(ativa));
@@ -1699,6 +1723,44 @@
       history.replaceState(null, '', url.href.replace(/#$/, ''));
     }
   }
+
+  // ===== preferências (diálogo) =========================================================
+
+  function abrirPreferencias() {
+    $('prefTamanho').value = String(preferencias.tamanhoFonte);
+    $('valorTamanho').textContent = String(preferencias.tamanhoFonte);
+    $('prefNivel').value = preferencias.nivelPadrao;
+    $('prefEntradaInterativa').checked = preferencias.entradaInterativa !== false;
+    $('prefMostrarEntrada').checked = preferencias.mostrarEntrada !== false;
+    $('prefLembrarPainel').checked = preferencias.lembrarPainel !== false;
+    const d = $('dialogoPreferencias');
+    if (typeof d.showModal === 'function') d.showModal();
+    else d.setAttribute('open', '');
+  }
+
+  function mudouPreferencia() {
+    preferencias.tamanhoFonte = Number($('prefTamanho').value);
+    $('valorTamanho').textContent = String(preferencias.tamanhoFonte);
+    preferencias.nivelPadrao = $('prefNivel').value;
+    preferencias.entradaInterativa = $('prefEntradaInterativa').checked;
+    preferencias.mostrarEntrada = $('prefMostrarEntrada').checked;
+    preferencias.lembrarPainel = $('prefLembrarPainel').checked;
+    aplicarPreferencias();
+    guardarPreferencias();
+    sincronizarRolagem();
+    redesenharMarcas();
+  }
+
+  for (const id of ['prefTamanho', 'prefNivel', 'prefEntradaInterativa', 'prefMostrarEntrada', 'prefLembrarPainel']) {
+    $(id).addEventListener(id === 'prefTamanho' ? 'input' : 'change', mudouPreferencia);
+  }
+  $('btPreferencias').addEventListener('click', abrirPreferencias);
+  $('btPreferenciasPadrao').addEventListener('click', () => {
+    const { ultimoProjeto, painel } = preferencias;
+    Object.assign(preferencias, PREFERENCIAS_PADRAO, { ultimoProjeto, painel });
+    abrirPreferencias();
+    mudouPreferencia();
+  });
 
   // ===== exercícios ====================================================================
 
@@ -2501,6 +2563,7 @@ escreva("5! = \${fatorial(5)}")
   }
 
   async function comecar() {
+    aplicarPreferencias();
     prepararExemplos();
     projeto = projetoInicial();
     $('entrada').value = projeto.entrada || '';
@@ -2509,6 +2572,10 @@ escreva("5! = \${fatorial(5)}")
     if (!veioDaUrl && !doLink) {
       carregarAtivo();
       salvarAgora();
+    }
+    const painel = preferencias.painel;
+    if (!veioDaUrl && preferencias.lembrarPainel !== false && painel !== 'Saida' && painel !== 'Exercicio' && ABAS.includes(painel)) {
+      mostrarAba(painel);
     }
     desenharProblemas();
   }
