@@ -1,0 +1,418 @@
+//! Observação da execução: rastreio passo a passo, retratos da memória
+//! (pilha, globais e montão) e contadores de operações.
+//!
+//! A máquina chama o [`Observador`] no começo de cada instrução do programa
+//! (cada linha que o aluno escreveu), a cada chamada de função e a cada
+//! retorno. Sem observador, o único custo é um teste por instrução.
+
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use gandr_bytecode::Proto;
+use gandr_diagnosticos::Span;
+
+use crate::valor::Valor;
+use crate::Vm;
+
+/// O que a máquina faz depois de avisar o observador.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Controle {
+    Continuar,
+    /// Interrompe a execução com o erro E3022.
+    Parar,
+}
+
+/// Quem acompanha a execução (rastreio, depurador, cobertura, diagramas).
+pub trait Observador {
+    /// Uma instrução do programa vai começar; `trecho` é o trecho dela no código.
+    fn passo(&mut self, vm: &Vm, trecho: Span) -> Controle;
+    /// Uma função do programa foi chamada (o quadro dela já está na pilha).
+    fn chamada(&mut self, _vm: &Vm, _funcao: &Proto, _argumentos: &[Valor]) {}
+    /// A função do quadro mais alto devolveu `valor` (o quadro já saiu da pilha).
+    fn retorno(&mut self, _vm: &Vm, _valor: &Valor) {}
+    /// O programa chamou `pausar()`.
+    fn pausa(&mut self, _vm: &Vm, _trecho: Span) -> Controle {
+        Controle::Continuar
+    }
+}
+
+/// Contadores de operações, sempre ligados (custam uma soma por operação).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Contadores {
+    /// Instruções da máquina executadas.
+    pub passos: u64,
+    /// Comparações (`==`, `!=`, `<`, `<=`, `>`, `>=`).
+    pub comparacoes: u64,
+    /// Atribuições a variáveis, posições de vetor e campos.
+    pub atribuicoes: u64,
+    /// Leituras e escritas em posições de vetores, textos e dicionários.
+    pub acessos: u64,
+    /// Chamadas de funções e métodos escritos no programa.
+    pub chamadas: u64,
+    /// Vetores, dicionários, conjuntos, tuplas e objetos criados.
+    pub alocacoes: u64,
+    /// Trocas de dois valores de um vetor (`v[i], v[j] = v[j], v[i]` ou `trocar`).
+    pub trocas: u64,
+}
+
+impl Contadores {
+    /// Diferença entre dois momentos (`depois - antes`).
+    pub fn desde(&self, antes: &Contadores) -> Contadores {
+        Contadores {
+            passos: self.passos - antes.passos,
+            comparacoes: self.comparacoes - antes.comparacoes,
+            atribuicoes: self.atribuicoes - antes.atribuicoes,
+            acessos: self.acessos - antes.acessos,
+            chamadas: self.chamadas - antes.chamadas,
+            alocacoes: self.alocacoes - antes.alocacoes,
+            trocas: self.trocas - antes.trocas,
+        }
+    }
+}
+
+/// Um valor como o retrato mostra: simples (já em texto) ou uma seta para o montão.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Visto {
+    /// Texto do valor como aparece no código (`"oi"`, `3`, `verdadeiro`, `nulo`).
+    Simples { texto: String, tipo: &'static str },
+    /// Seta para o objeto `id` do montão.
+    Ref(u64),
+}
+
+/// Uma caixa do montão.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Caixa {
+    Vetor(Vec<Visto>),
+    Tupla(Vec<Visto>),
+    Conjunto(Vec<Visto>),
+    Dicionario(Vec<(Visto, Visto)>),
+    Objeto {
+        classe: Rc<str>,
+        campos: Vec<(Rc<str>, Visto)>,
+    },
+    Funcao(Rc<str>),
+}
+
+impl Caixa {
+    pub fn tipo(&self) -> &'static str {
+        match self {
+            Caixa::Vetor(_) => "vetor",
+            Caixa::Tupla(_) => "tupla",
+            Caixa::Conjunto(_) => "conjunto",
+            Caixa::Dicionario(_) => "dicionário",
+            Caixa::Objeto { .. } => "objeto",
+            Caixa::Funcao(_) => "função",
+        }
+    }
+}
+
+/// Um quadro da pilha de chamadas.
+#[derive(Debug, Clone, PartialEq)]
+pub struct QuadroVisto {
+    pub funcao: Rc<str>,
+    /// Onde a função está agora (no quadro mais alto, a instrução atual;
+    /// nos outros, a chamada que ainda não voltou).
+    pub trecho: Span,
+    pub variaveis: Vec<(Rc<str>, Visto)>,
+}
+
+/// A memória do programa num instante.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Retrato {
+    /// Do mais externo (o programa principal) ao mais interno.
+    pub quadros: Vec<QuadroVisto>,
+    pub globais: Vec<(Rc<str>, Visto)>,
+    /// Objetos alcançáveis pelas variáveis, em ordem de identificador.
+    pub montao: Vec<(u64, Caixa)>,
+}
+
+/// Dá números pequenos e estáveis aos objetos entre um retrato e outro.
+#[derive(Debug, Default)]
+pub struct Numeracao {
+    ids: HashMap<usize, u64>,
+    proximo: u64,
+}
+
+impl Numeracao {
+    fn id(&mut self, endereco: usize) -> u64 {
+        let proximo = &mut self.proximo;
+        *self.ids.entry(endereco).or_insert_with(|| {
+            *proximo += 1;
+            *proximo
+        })
+    }
+}
+
+fn endereco<T: ?Sized>(r: &Rc<T>) -> usize {
+    Rc::as_ptr(r) as *const u8 as usize
+}
+
+impl Vm {
+    /// Quantos quadros há na pilha de chamadas.
+    pub fn profundidade(&self) -> usize {
+        self.quadros.len()
+    }
+
+    /// Nomes das funções na pilha, da mais externa à mais interna.
+    pub fn funcoes_na_pilha(&self) -> Vec<Rc<str>> {
+        self.quadros
+            .iter()
+            .map(|q| q.closure.proto.nome.clone())
+            .collect()
+    }
+
+    /// Fotografa a memória visível agora: quadros com as variáveis que
+    /// existem neste ponto do código, globais declaradas e o montão alcançável.
+    pub fn retrato(&self, numeracao: &mut Numeracao) -> Retrato {
+        let mut r = Retrato::default();
+        let mut pendentes: Vec<(u64, Valor)> = Vec::new();
+        let total = self.quadros.len();
+        for (k, q) in self.quadros.iter().enumerate() {
+            let p = &q.closure.proto;
+            // No quadro mais alto, `ip` é a próxima instrução; nos outros, a
+            // instrução depois da chamada.
+            let pos = if k + 1 == total {
+                q.ip
+            } else {
+                q.ip.saturating_sub(1)
+            } as u32;
+            let trecho = p
+                .spans
+                .get(if k + 1 == total {
+                    q.ip
+                } else {
+                    q.ip.saturating_sub(1)
+                })
+                .copied()
+                .unwrap_or_default();
+            let mut variaveis = Vec::new();
+            for (slot, nome) in p.nomes_locais.iter().enumerate() {
+                if nome.is_empty() || nome.starts_with('(') {
+                    continue;
+                }
+                let (ini, fim) = p.vida.get(slot).copied().unwrap_or((u32::MAX, u32::MAX));
+                if ini == u32::MAX || pos < ini || pos >= fim {
+                    continue;
+                }
+                let Some(v) = self.pilha.get(q.base + slot) else {
+                    continue;
+                };
+                let v = desembrulhar(v);
+                if matches!(v, Valor::Ausente) {
+                    continue;
+                }
+                let visto = self.ver(&v, numeracao, &mut pendentes);
+                variaveis.push((nome.clone(), visto));
+            }
+            r.quadros.push(QuadroVisto {
+                funcao: p.nome.clone(),
+                trecho,
+                variaveis,
+            });
+        }
+        for (i, nome) in self.nomes_globais.iter().enumerate() {
+            let Some(nome) = nome else { continue };
+            let Some(v) = self.globais.get(i) else {
+                continue;
+            };
+            let v = desembrulhar(v);
+            if matches!(
+                v,
+                Valor::Ausente | Valor::Funcao(_) | Valor::Classe(_) | Valor::Nativa(_)
+            ) {
+                continue;
+            }
+            let visto = self.ver(&v, numeracao, &mut pendentes);
+            r.globais.push((nome.clone(), visto));
+        }
+        let mut vistos: HashMap<u64, ()> = HashMap::new();
+        while let Some((id, v)) = pendentes.pop() {
+            if vistos.insert(id, ()).is_some() {
+                continue;
+            }
+            let caixa = match &v {
+                Valor::Vetor(x) => Caixa::Vetor(
+                    x.borrow()
+                        .iter()
+                        .map(|e| self.ver(e, numeracao, &mut pendentes))
+                        .collect(),
+                ),
+                Valor::Tupla(x) => Caixa::Tupla(
+                    x.iter()
+                        .map(|e| self.ver(e, numeracao, &mut pendentes))
+                        .collect(),
+                ),
+                Valor::Conjunto(d) => Caixa::Conjunto(
+                    d.borrow()
+                        .entradas
+                        .iter()
+                        .map(|(k, _)| self.ver(k, numeracao, &mut pendentes))
+                        .collect(),
+                ),
+                Valor::Dicionario(d) => Caixa::Dicionario(
+                    d.borrow()
+                        .entradas
+                        .iter()
+                        .map(|(k, e)| {
+                            (
+                                self.ver(k, numeracao, &mut pendentes),
+                                self.ver(e, numeracao, &mut pendentes),
+                            )
+                        })
+                        .collect(),
+                ),
+                Valor::Objeto(o) => {
+                    let campos = o.campos.borrow();
+                    let nomes: Vec<Rc<str>> = match o.variante {
+                        Some(i) => o
+                            .classe
+                            .variantes
+                            .get(i as usize)
+                            .map(|(_, n)| n.clone())
+                            .unwrap_or_default(),
+                        None => o.classe.campos.clone(),
+                    };
+                    let classe = match o.variante {
+                        Some(i) => match o.classe.variantes.get(i as usize) {
+                            Some((n, _)) => Rc::from(format!("{}.{}", o.classe.nome, n)),
+                            None => o.classe.nome.clone(),
+                        },
+                        None => o.classe.nome.clone(),
+                    };
+                    Caixa::Objeto {
+                        classe,
+                        campos: campos
+                            .iter()
+                            .enumerate()
+                            .map(|(i, e)| {
+                                let nome = nomes
+                                    .get(i)
+                                    .cloned()
+                                    .unwrap_or_else(|| Rc::from(i.to_string()));
+                                (nome, self.ver(e, numeracao, &mut pendentes))
+                            })
+                            .collect(),
+                    }
+                }
+                Valor::Funcao(c) => Caixa::Funcao(c.proto.nome.clone()),
+                Valor::Memo(m) => match &m.funcao {
+                    Valor::Funcao(c) => Caixa::Funcao(c.proto.nome.clone()),
+                    _ => Caixa::Funcao(Rc::from("função")),
+                },
+                _ => continue,
+            };
+            r.montao.push((id, caixa));
+        }
+        r.montao.sort_by_key(|(id, _)| *id);
+        r
+    }
+
+    fn ver(
+        &self,
+        v: &Valor,
+        numeracao: &mut Numeracao,
+        pendentes: &mut Vec<(u64, Valor)>,
+    ) -> Visto {
+        let v = desembrulhar(v);
+        let end = match &v {
+            Valor::Vetor(x) => Some(endereco(x)),
+            Valor::Tupla(x) => Some(endereco(x)),
+            Valor::Conjunto(x) => Some(endereco(x)),
+            Valor::Dicionario(x) => Some(endereco(x)),
+            Valor::Objeto(x) => Some(endereco(x)),
+            Valor::Funcao(x) => Some(endereco(x)),
+            Valor::Memo(x) => Some(endereco(x)),
+            _ => None,
+        };
+        match end {
+            Some(e) => {
+                let id = numeracao.id(e);
+                pendentes.push((id, v));
+                Visto::Ref(id)
+            }
+            None => Visto::Simples {
+                texto: match &v {
+                    Valor::Classe(c) => c.nome.to_string(),
+                    _ => v.exibir_literal(&self.nomes_nativas),
+                },
+                tipo: v.nome_tipo(),
+            },
+        }
+    }
+}
+
+fn desembrulhar(v: &Valor) -> Valor {
+    match v {
+        Valor::Celula(c) => c.borrow().clone(),
+        v => v.clone(),
+    }
+}
+
+impl Retrato {
+    /// O retrato em texto, como `memória()` e o passo a passo do terminal mostram.
+    pub fn em_texto(&self) -> String {
+        let mut s = String::new();
+        let mostrar = |v: &Visto| match v {
+            Visto::Simples { texto, .. } => texto.clone(),
+            Visto::Ref(id) => format!("→ #{id}"),
+        };
+        s.push_str("Pilha\n");
+        for (k, q) in self.quadros.iter().enumerate().rev() {
+            let nome = if k == 0 {
+                "programa principal".to_string()
+            } else {
+                q.funcao.to_string()
+            };
+            s.push_str(&format!("  {nome}\n"));
+            if q.variaveis.is_empty() {
+                s.push_str("    (sem variáveis)\n");
+            }
+            for (n, v) in &q.variaveis {
+                s.push_str(&format!("    {n} = {}\n", mostrar(v)));
+            }
+        }
+        if !self.globais.is_empty() {
+            s.push_str("Globais\n");
+            for (n, v) in &self.globais {
+                s.push_str(&format!("  {n} = {}\n", mostrar(v)));
+            }
+        }
+        if !self.montao.is_empty() {
+            s.push_str("Montão\n");
+            for (id, c) in &self.montao {
+                let corpo = match c {
+                    Caixa::Vetor(xs) => format!(
+                        "vetor [{}]",
+                        xs.iter().map(&mostrar).collect::<Vec<_>>().join(", ")
+                    ),
+                    Caixa::Tupla(xs) => format!(
+                        "tupla ({})",
+                        xs.iter().map(&mostrar).collect::<Vec<_>>().join(", ")
+                    ),
+                    Caixa::Conjunto(xs) => format!(
+                        "conjunto {{{}}}",
+                        xs.iter().map(&mostrar).collect::<Vec<_>>().join(", ")
+                    ),
+                    Caixa::Dicionario(xs) => format!(
+                        "dicionário {{{}}}",
+                        xs.iter()
+                            .map(|(k, v)| format!("{}: {}", mostrar(k), mostrar(v)))
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ),
+                    Caixa::Objeto { classe, campos } => format!(
+                        "{classe} {{{}}}",
+                        campos
+                            .iter()
+                            .map(|(k, v)| format!("{k}: {}", mostrar(v)))
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ),
+                    Caixa::Funcao(n) => format!("função {n}"),
+                };
+                s.push_str(&format!("  #{id} {corpo}\n"));
+            }
+        }
+        s
+    }
+}

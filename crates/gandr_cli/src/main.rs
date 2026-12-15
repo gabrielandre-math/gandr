@@ -14,6 +14,8 @@ use std::io::{IsTerminal, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
+mod comandos;
+
 const AJUDA: &str = "\
 Gandr: linguagem de programação em português para o ensino de computação
 
@@ -22,6 +24,24 @@ Uso:
   gandr executar <arquivo.gandr>     o mesmo, com opções:
         --entrada <arquivo>          lê a entrada de um arquivo em vez do teclado
         --passos <n>                 para o programa depois de n instruções
+        --passo-a-passo              anda pela execução para frente e para trás,
+                                     vendo a linha, as variáveis e a memória
+  gandr rastrear <arquivo>           explica cada passo da execução em texto
+        --json                       o rastro completo (pilha, montão, saída) em JSON
+        --entrada <arquivo>          entrada do programa
+        --max-passos <n>             grava no máximo n passos (padrão 10000)
+  gandr formatar <arquivos ou pastas>  formata o código no estilo padrão
+        --verificar                  só diz quais arquivos precisam de formatação
+        --mostrar                    escreve o resultado na tela em vez de gravar
+        --largura <n>                largura máxima da linha (padrão 100)
+  gandr diagrama classes <arquivo>   diagrama de classes UML
+  gandr diagrama fluxo <arquivo> [função]  fluxograma do programa ou de uma função
+  gandr diagrama chamadas <arquivo>  árvore de chamadas de uma execução (recursão)
+        --formato <f>                mermaid (padrão), plantuml, svg ou texto
+        --saida <arquivo>            grava num arquivo em vez da tela
+  gandr traduzir <arquivo>           traduz VisuAlg (.alg), Portugol Studio (.por)
+                                     ou Delégua (.delegua) para Gandr
+                                     (esses arquivos também rodam direto com gandr)
   gandr verificar <arquivo.gandr>    só verifica (sintaxe e tipos), sem executar
         --json                       diagnósticos em JSON, para editores
   gandr bytecode <arquivo.gandr>     mostra o bytecode que a máquina virtual executa
@@ -77,6 +97,7 @@ fn mostrar_projeto(diags: &[Diagnostico], modulos: &[Modulo]) {
 /// Lê, verifica e compila o arquivo e o que ele importa.
 fn carregar(arquivo: &str) -> Result<Projeto, ExitCode> {
     let texto = ler_arquivo(arquivo)?.replace("\r\n", "\n");
+    let texto = comandos::texto_gandr(arquivo, texto)?;
     match compilar_projeto(Path::new(arquivo), arquivo, &texto, &ler_do_disco) {
         Ok(p) => Ok(p),
         Err((modulos, d)) => {
@@ -91,6 +112,7 @@ fn cmd_executar(args: &[String]) -> ExitCode {
     let mut arquivo = None;
     let mut entrada = None;
     let mut passos = None;
+    let mut passo_a_passo = false;
     let mut argumentos = Vec::new();
     let mut i = 0;
     while i < args.len() {
@@ -107,6 +129,9 @@ fn cmd_executar(args: &[String]) -> ExitCode {
                     return ExitCode::from(64);
                 }
             }
+            "--passo-a-passo" if arquivo.is_none() || argumentos.is_empty() => {
+                passo_a_passo = true;
+            }
             a if arquivo.is_none() => arquivo = Some(a.to_string()),
             a => argumentos.push(a.to_string()),
         }
@@ -116,6 +141,9 @@ fn cmd_executar(args: &[String]) -> ExitCode {
         eprintln!("erro: diga qual arquivo executar, por exemplo: gandr ola.gandr");
         return ExitCode::from(64);
     };
+    if passo_a_passo {
+        return comandos::passo_a_passo(&arquivo, args);
+    }
     let p = match carregar(&arquivo) {
         Ok(p) => p,
         Err(c) => return c,
@@ -372,6 +400,10 @@ fn main() -> ExitCode {
         Some("verificar") => cmd_verificar(&args[1..]),
         Some("bytecode") | Some("ver-bytecode") => cmd_bytecode(&args[1..]),
         Some("explicar") => cmd_explicar(&args[1..]),
+        Some("traduzir") => comandos::cmd_traduzir(&args[1..]),
+        Some("formatar") => comandos::cmd_formatar(&args[1..]),
+        Some("diagrama") => comandos::cmd_diagrama(&args[1..]),
+        Some("rastrear") => comandos::cmd_rastrear(&args[1..]),
         Some("--versão") | Some("--versao") | Some("-V") => {
             println!("gandr {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
