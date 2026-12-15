@@ -22,3 +22,15 @@ aviso[W0102]: `total` esconde outra variável com o mesmo nome
   = sugestão: use outro nome, ou tire o `var` se queria mudar a de fora
   = saiba mais: gandr explicar W0102
 
+aviso[W0102]: `total` esconde outra variável com o mesmo nome
+  --> sombreamento_global.gandr:15:9
+   |
+ 2 | var total = 10
+   |     ----- a de fora
+...
+15 |     var total = 5
+   |         ^^^^^ nova variável
+   |
+   = sugestão: use outro nome, ou tire o `var` se queria mudar a de fora
+   = saiba mais: gandr explicar W0102
+

@@ -9,3 +9,13 @@ para i de 1 até 2 {
     escreva(total)
 }
 escreva(total)
+
+// numa função também; parâmetros com o mesmo nome não contam
+função parcial(): inteiro {
+    var total = 5
+    retorna total
+}
+função dobro(total: inteiro): inteiro {
+    retorna total * 2
+}
+escreva(parcial(), dobro(total))
