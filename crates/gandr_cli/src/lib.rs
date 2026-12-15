@@ -23,6 +23,7 @@ pub mod lsp;
 pub mod panico;
 pub mod prova;
 pub mod rastreio;
+pub mod similaridade;
 pub mod testes;
 pub mod toml;
 

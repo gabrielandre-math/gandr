@@ -523,3 +523,63 @@ fn modo_prova_exige_o_nivel() {
     );
     assert!(r.unwrap_err().contains("nível é travado"));
 }
+
+#[test]
+fn similaridade_lista_pares_e_mantem_a_revisao() {
+    let destino = std::env::temp_dir().join(format!("gandr-similar-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&destino);
+    let pasta = pasta_prova();
+    let rodar = || {
+        let saida = std::process::Command::new(env!("CARGO_BIN_EXE_gandr"))
+            .arg("corrigir")
+            .arg(pasta.join("exercicio.toml"))
+            .arg(pasta.join("respostas"))
+            .arg("--saida")
+            .arg(&destino)
+            .arg("--similaridade=90")
+            .output()
+            .unwrap();
+        assert!(saida.status.success());
+        String::from_utf8_lossy(&saida.stdout).to_string()
+    };
+    let texto = rodar();
+    assert!(
+        texto.contains("similaridade: 3 pares acima de 90%"),
+        "{texto}"
+    );
+    let planilha = destino.join("similaridade.csv");
+    let csv = std::fs::read_to_string(&planilha).unwrap();
+    let linhas: Vec<&str> = csv.lines().collect();
+    assert_eq!(
+        linhas[0],
+        "similaridade,aluno_a,arquivo_a,aluno_b,arquivo_b,revisao"
+    );
+    // Bruno só renomeou as variáveis e pôs comentários; Davi mudou o #nível
+    assert_eq!(
+        linhas[1],
+        "1.00,Alice Nogueira,01_alice_nogueira.gandr,Bruno Tavares,02_bruno_tavares.gandr,"
+    );
+    assert!(!csv.contains("Carla"), "{csv}");
+    let md = std::fs::read_to_string(destino.join("similaridade.md")).unwrap();
+    assert!(
+        md.contains("## 1. Alice Nogueira e Bruno Tavares (100%)"),
+        "{md}"
+    );
+    // o professor anota a revisão; uma nova correção mantém a anotação
+    std::fs::write(
+        &planilha,
+        csv.replacen(
+            "02_bruno_tavares.gandr,\n",
+            "02_bruno_tavares.gandr,cópia confirmada\n",
+            1,
+        ),
+    )
+    .unwrap();
+    rodar();
+    let csv = std::fs::read_to_string(&planilha).unwrap();
+    assert!(
+        csv.lines().nth(1).unwrap().ends_with(",cópia confirmada"),
+        "{csv}"
+    );
+    let _ = std::fs::remove_dir_all(&destino);
+}

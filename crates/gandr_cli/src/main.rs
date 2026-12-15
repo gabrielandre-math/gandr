@@ -56,6 +56,7 @@ Uso:
                                      notas.csv e um relatório por aluno
         --saida <pasta>              onde gravar (padrão: correcao/ ao lado)
         --formato <f>                também grava junit ou tap
+        --similaridade[=<x>]         pares de respostas parecidas (similaridade.csv)
   gandr verificar <arquivo.gandr>    só verifica (sintaxe e tipos), sem executar
         --json                       diagnósticos em JSON, para editores
   gandr bytecode <arquivo.gandr>     mostra o bytecode que a máquina virtual executa

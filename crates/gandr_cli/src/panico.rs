@@ -10,9 +10,18 @@ pub const VARIAVEL_DETALHES: &str = "GANDR_DETALHES";
 /// Troca a mensagem padrão de `panic` pela do E3099.
 pub fn instalar() {
     std::panic::set_hook(Box::new(|info| {
+        // `gandr ... | head`: a saída foi fechada antes do fim. Não é defeito;
+        // sai quieto, como os outros programas do terminal (128 + SIGPIPE).
+        if saida_fechada(&conteudo(info)) {
+            std::process::exit(141);
+        }
         let detalhes = std::env::var_os(VARIAVEL_DETALHES).is_some_and(|v| v != "0");
         eprint!("{}", mensagem(info, detalhes));
     }));
+}
+
+fn saida_fechada(mensagem: &str) -> bool {
+    mensagem.starts_with("failed printing to std") && mensagem.contains("os error 32")
 }
 
 fn conteudo(info: &PanicHookInfo<'_>) -> String {
@@ -69,5 +78,13 @@ mod testes {
         assert!(t.contains("relate em github.com/gabrielandre-math/gandr/issues"));
         assert!(t.contains("GANDR_DETALHES=1"));
         assert!(!t.contains("panicked"));
+    }
+
+    #[test]
+    fn saida_fechada_nao_e_defeito() {
+        assert!(saida_fechada(
+            "failed printing to stdout: Broken pipe (os error 32)"
+        ));
+        assert!(!saida_fechada("índice fora do vetor"));
     }
 }

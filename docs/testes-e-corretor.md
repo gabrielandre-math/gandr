@@ -153,6 +153,7 @@ Campos opcionais ausentes viram `null` (ou lista vazia).
 ```
 gandr corrigir exercicio.toml respostas/
 gandr corrigir exercicio.toml respostas/ --saida notas-turma-a --formato junit
+gandr corrigir exercicio.toml respostas/ --similaridade=0.85
 ```
 
 Cada arquivo `.gandr` da pasta (e `.alg`, `.por`, `.delegua` e `.egua`,
@@ -245,6 +246,27 @@ Com `modo_prova = true` (e o `nivel`, que passa a ser obrigatório):
 
 `exemplos/exercicios/prova_maior/` é uma prova de exemplo com oito respostas
 e rubrica.
+
+### Similaridade
+
+`--similaridade` (limiar padrão 0.8; `--similaridade=0.9` ou `=90`) compara as
+respostas duas a duas pela árvore sintática normalizada: as posições no código,
+os comentários e os espaços somem, e cada nome vira um número na ordem em que
+aparece, então renomear variáveis ou reescrever comentários não esconde nada.
+A árvore vira uma sequência de símbolos, e a semelhança é o índice de Jaccard
+das sequências de 10 símbolos seguidos que as duas respostas têm em comum. O
+que vem do `arquivo_inicial` do exercício é descontado. Respostas que não
+compilam ficam de fora.
+
+- `similaridade.csv`: um par por linha, do mais parecido ao menos
+  (`similaridade,aluno_a,arquivo_a,aluno_b,arquivo_b,revisao`). A coluna
+  `revisao` é do professor: o que ele escreve nela é mantido quando a correção
+  roda de novo na mesma pasta;
+- `similaridade.md`: os dois códigos de cada par, um depois do outro, para ler.
+
+Semelhança não é prova de cópia: em exercícios curtos, soluções escritas
+separadamente costumam ficar parecidas. A lista é um ponto de partida para a
+revisão humana, nunca uma conclusão.
 
 As respostas são corrigidas em paralelo. As 40 respostas de
 `exemplos/exercicios/soma/` (240 execuções) levam entre 30 e 70 ms numa máquina de 4 núcleos.
