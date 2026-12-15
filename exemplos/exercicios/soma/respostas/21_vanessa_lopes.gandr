@@ -1,0 +1,7 @@
+// aluno: Vanessa Lopes
+var n = leia.inteiro()
+var soma = n
+para i de 1 até n {
+    soma += leia.inteiro()
+}
+escreva(soma)

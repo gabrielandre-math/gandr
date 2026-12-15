@@ -1,0 +1,10 @@
+// aluno: Wagner Silva
+função somaTotal(quantos: inteiro): inteiro {
+    var s = 0
+    para i de 1 até quantos {
+        s += leia.inteiro()
+    }
+    retorna s
+}
+
+escreva(somaTotal(leia.inteiro()))

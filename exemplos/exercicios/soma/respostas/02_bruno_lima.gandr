@@ -1,0 +1,10 @@
+// aluno: Bruno Lima
+var n = leia.inteiro()
+var soma = 0
+var i = 0
+enquanto i < n {
+    var x = leia.inteiro()
+    soma = soma + x
+    i++
+}
+escreva(soma)

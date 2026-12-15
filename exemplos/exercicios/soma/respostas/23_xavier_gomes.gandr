@@ -1,0 +1,11 @@
+// aluno: Xavier Gomes
+// a função somar é minha, não a da biblioteca
+função somar(n: inteiro): inteiro {
+    var s = 0
+    para i de 1 até n {
+        s += leia.inteiro()
+    }
+    retorna s
+}
+
+escreva(somar(leia.inteiro()))

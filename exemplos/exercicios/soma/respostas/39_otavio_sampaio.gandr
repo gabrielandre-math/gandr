@@ -1,0 +1,5 @@
+// aluno: Otávio Sampaio
+var n = leia.inteiro()
+var a = leia.inteiro()
+var b = leia.inteiro()
+escreva(a + b)
