@@ -1,0 +1,4 @@
+importar { tons } de "cores/paleta"
+para t em tons("azul") {
+    escreva(t)
+}

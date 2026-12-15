@@ -132,6 +132,14 @@ pub fn pasta_do_travado(casa: &Casa, projeto: &Path, t: &Travado) -> PathBuf {
 }
 
 /// Lê o `pacote.toml` de uma pasta.
+/// "(pedida pelo projeto)" ou "(pedida por cores 1.0.0)".
+fn pedida_por(quem: &str) -> String {
+    match quem.strip_prefix("o ") {
+        Some(resto) => format!("(pedida pelo {resto})"),
+        None => format!("(pedida por {quem})"),
+    }
+}
+
 pub fn ler_manifesto(pasta: &Path) -> Result<(Manifesto, String), String> {
     let arq = pasta.join("pacote.toml");
     let texto = std::fs::read_to_string(&arq).map_err(|_| {
@@ -284,8 +292,9 @@ fn ler_fixos(
                 let pasta = normalizar(&dono.join(c));
                 let (m, _) = ler_manifesto(&pasta).map_err(|e| {
                     format!(
-                        "a dependência `{}` (pedida por {quem}) aponta para {}: {e}",
+                        "a dependência `{}` {} aponta para {}: {e}",
                         dep.nome,
+                        pedida_por(&quem),
                         pasta.display()
                     )
                 })?;
@@ -365,8 +374,9 @@ fn ler_fixos(
         if let Some(nome_real) = &fixo.manifesto.nome {
             if nome_real != &dep.nome {
                 return Err(format!(
-                    "a dependência `{}` (pedida por {quem}) é o pacote `{nome_real}`; use o mesmo nome no pacote.toml",
-                    dep.nome
+                    "a dependência `{}` {} é o pacote `{nome_real}`; use o mesmo nome no pacote.toml",
+                    dep.nome,
+                    pedida_por(&quem)
                 ));
             }
         }
@@ -485,7 +495,25 @@ pub fn instalar(
     let antiga = ler_trava(&projeto)?;
     let texto_antigo = std::fs::read_to_string(projeto.join(NOME_ARQUIVO)).ok();
     let mut baixados = Vec::new();
-    let nova = match (atualizar, trava_basta(&projeto, &manifesto, &antiga, casa)) {
+    let basta = trava_basta(&projeto, &manifesto, &antiga, casa);
+    const CONGELADO: &str = "a pacote.trava precisa mudar para atender ao pacote.toml, mas --congelado não deixa; rode `gandr pacote instalar` e guarde a trava nova";
+    if congelado && basta.is_none() {
+        // sem a trava ou o cache completos, ao menos cada dependência direta
+        // tem de estar na trava, com uma versão que o pacote.toml aceita
+        let faltando = manifesto.todas(true).find(|d| match antiga.obter(&d.nome) {
+            None => true,
+            Some(t) => match (&d.origem, &t.origem) {
+                (Origem::Registro(r), OrigemTravada::Registro) => !r.aceita(&t.versao),
+                (Origem::Caminho(_), OrigemTravada::Caminho(_)) => false,
+                (Origem::Git { .. }, OrigemTravada::Git { .. }) => false,
+                _ => true,
+            },
+        });
+        if let Some(d) = faltando {
+            return Err(format!("{CONGELADO} (`{}` não bate com a trava)", d.nome));
+        }
+    }
+    let nova = match (atualizar, basta) {
         (Atualizar::Nada, Some(t)) => t,
         _ => resolver_e_baixar(
             &projeto,
@@ -501,10 +529,7 @@ pub fn instalar(
     let mudou = !vazia_antes && texto_antigo.as_deref() != Some(texto.as_str());
     if mudou {
         if congelado {
-            return Err(
-                "a pacote.trava precisa mudar para atender ao pacote.toml, mas --congelado não deixa; rode `gandr pacote instalar` e guarde a trava nova"
-                    .into(),
-            );
+            return Err(CONGELADO.into());
         }
         std::fs::write(projeto.join(NOME_ARQUIVO), &texto)
             .map_err(|e| format!("não consegui gravar a pacote.trava: {e}"))?;

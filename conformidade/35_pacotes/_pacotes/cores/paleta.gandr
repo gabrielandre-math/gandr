@@ -1,0 +1,5 @@
+// Submódulo: importar { tons } de "cores/paleta".
+
+exportar função tons(cor: texto): texto[] {
+    retorna ["claro " + cor, cor, "escuro " + cor]
+}

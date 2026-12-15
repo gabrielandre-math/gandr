@@ -11,6 +11,14 @@ use std::fmt;
 
 use crate::versao::{Requisito, Versao};
 
+/// "pedido pelo projeto" ou "pedido por cores 1.0.0".
+fn pedido_por(quem: &str) -> String {
+    match quem.strip_prefix("o ") {
+        Some(resto) => format!("pedido pelo {resto}"),
+        None => format!("pedido por {quem}"),
+    }
+}
+
 /// Uma versão que pode ser escolhida, com as dependências dela.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Candidato {
@@ -76,7 +84,8 @@ impl fmt::Display for Falha {
             }
             Falha::NaoExiste { nome, quem } => write!(
                 f,
-                "o pacote `{nome}` (pedido por {quem}) não existe no registro; confira o nome com `gandr pacote buscar`"
+                "o pacote `{nome}` ({}) não existe no registro; confira o nome com `gandr pacote buscar`",
+                pedido_por(quem)
             ),
             Falha::Fonte(m) => f.write_str(m),
             Falha::Longa => f.write_str(

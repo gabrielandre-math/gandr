@@ -1,0 +1,9 @@
+# Trava escrita à mão para o teste: `velho` 1.4.0 não atende ao ^2.0 do pacote.toml.
+versao = 1
+
+[[pacote]]
+nome = "velho"
+versao = "1.4.0"
+origem = "registro"
+soma = "0000000000000000000000000000000000000000000000000000000000000000"
+dependencias = []
