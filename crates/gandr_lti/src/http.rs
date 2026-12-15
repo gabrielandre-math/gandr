@@ -419,10 +419,31 @@ fn via_curl(
         "-H".into(),
         "User-Agent: gandr-lti".into(),
     ];
+    // o token de acesso não vai na linha de comando (que outros usuários da
+    // máquina veem no `ps`): vai num arquivo só do dono, apagado no fim
+    let mut segredos = String::new();
     for (k, v) in cabecalhos {
-        args.push("-H".into());
-        args.push(format!("{k}: {v}"));
+        if k.eq_ignore_ascii_case("authorization") {
+            segredos.push_str(&format!("{k}: {v}\n"));
+        } else {
+            args.push("-H".into());
+            args.push(format!("{k}: {v}"));
+        }
     }
+    let _segredos = if segredos.is_empty() {
+        ApagarAoSair(None)
+    } else {
+        let caminho = std::env::temp_dir().join(format!(
+            "gandr-lti-{}-{}.cab",
+            std::process::id(),
+            crate::aleatorio::identificador(12)?
+        ));
+        gravar_so_do_dono(&caminho, &segredos)
+            .map_err(|e| format!("não consegui preparar o pedido: {e}"))?;
+        args.push("-H".into());
+        args.push(format!("@{}", caminho.display()));
+        ApagarAoSair(Some(caminho))
+    };
     if !corpo.is_empty() || metodo == "POST" {
         args.push("--data-binary".into());
         args.push("@-".into());
@@ -454,9 +475,75 @@ fn via_curl(
     ler_resposta(&saida.stdout)
 }
 
+/// Apaga o arquivo quando sai de escopo (também nos retornos com erro).
+struct ApagarAoSair(Option<std::path::PathBuf>);
+
+impl Drop for ApagarAoSair {
+    fn drop(&mut self) {
+        if let Some(c) = &self.0 {
+            let _ = std::fs::remove_file(c);
+        }
+    }
+}
+
+fn gravar_so_do_dono(caminho: &std::path::Path, texto: &str) -> std::io::Result<()> {
+    let mut opcoes = std::fs::OpenOptions::new();
+    opcoes.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opcoes.mode(0o600);
+    }
+    opcoes.open(caminho)?.write_all(texto.as_bytes())
+}
+
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn curl_leva_o_token_sem_por_na_linha_de_comando() {
+        if std::process::Command::new("curl")
+            .arg("--version")
+            .output()
+            .is_err()
+        {
+            return; // sem curl na máquina: nada a testar
+        }
+        let ouvinte = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let porta = ouvinte.local_addr().unwrap().port();
+        let servidor = std::thread::spawn(move || {
+            let (mut c, _) = ouvinte.accept().unwrap();
+            let p = ler_pedido(&mut c).unwrap();
+            let r = Resposta::texto(201, "ok");
+            escrever_resposta(&mut c, &r).unwrap();
+            p
+        });
+        let r = via_curl(
+            "POST",
+            &format!("http://127.0.0.1:{porta}/scores?x=1"),
+            &[
+                ("Authorization", "Bearer segredo"),
+                ("Content-Type", "text/plain"),
+            ],
+            b"corpo",
+        )
+        .unwrap();
+        let p = servidor.join().unwrap();
+        assert_eq!(r.status, 201);
+        assert_eq!(p.cabecalho("authorization"), Some("Bearer segredo"));
+        assert_eq!(p.cabecalho("content-type"), Some("text/plain"));
+        assert_eq!(p.corpo, b"corpo");
+        assert_eq!(p.consulta, "x=1");
+        let sobrou = std::fs::read_dir(std::env::temp_dir())
+            .unwrap()
+            .flatten()
+            .any(|e| {
+                let n = e.file_name().to_string_lossy().to_string();
+                n.starts_with(&format!("gandr-lti-{}-", std::process::id())) && n.ends_with(".cab")
+            });
+        assert!(!sobrou, "o arquivo com o token ficou no disco");
+    }
 
     #[test]
     fn formularios_e_url() {
