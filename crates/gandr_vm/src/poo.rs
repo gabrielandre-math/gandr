@@ -74,7 +74,7 @@ impl Vm {
             self.embutidas = lista;
         }
         for (i, c) in self.embutidas.iter().enumerate() {
-            if i < self.globais.len() && matches!(self.globais[i], Valor::Nulo) {
+            if i < self.globais.len() && matches!(self.globais[i], Valor::Nulo | Valor::Ausente) {
                 self.globais[i] = Valor::Classe(c.clone());
             }
         }
@@ -95,6 +95,7 @@ impl Vm {
         campos: Vec<Valor>,
     ) -> Valor {
         self.proximo_id += 1;
+        self.contadores.alocacoes += 1;
         Valor::Objeto(Rc::new(Objeto {
             classe: classe.clone(),
             id: self.proximo_id,

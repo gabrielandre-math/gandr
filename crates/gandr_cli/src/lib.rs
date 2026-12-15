@@ -13,6 +13,10 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+pub mod chamadas;
+pub mod json;
+pub mod rastreio;
+
 pub use gandr_bytecode::Proto;
 
 /// Programa pronto para rodar.
@@ -21,6 +25,22 @@ pub struct Compilado {
     pub nglobais: usize,
     /// Avisos e dicas (não impedem a execução).
     pub avisos: Vec<Diagnostico>,
+    /// Nome de cada global (para os retratos da memória).
+    pub nomes_globais: Vec<Option<Rc<str>>>,
+}
+
+/// Nomes das globais que o aluno declarou, na ordem dos índices.
+pub fn nomes_globais(ctx: &Contexto) -> Vec<Option<Rc<str>>> {
+    ctx.globais
+        .iter()
+        .map(|g| {
+            if g.nome.is_empty() || g.nome.starts_with('(') {
+                None
+            } else {
+                Some(Rc::from(g.nome.as_str()))
+            }
+        })
+        .collect()
 }
 
 /// Analisa, verifica e compila. Em caso de erro devolve todos os diagnósticos.
@@ -59,6 +79,7 @@ pub fn compilar_com(
             principal,
             nglobais: ctx.globais.len(),
             avisos: diags,
+            nomes_globais: nomes_globais(ctx),
         },
         r.proximo_id,
     ))
@@ -170,6 +191,7 @@ pub struct Projeto {
     pub protos: Vec<Rc<Proto>>,
     pub nglobais: usize,
     pub avisos: Vec<Diagnostico>,
+    pub nomes_globais: Vec<Option<Rc<str>>>,
 }
 
 /// Módulos da biblioteca padrão (não são arquivos).
@@ -366,6 +388,7 @@ pub fn compilar_projeto(
         protos,
         nglobais: ctx.globais.len(),
         avisos: diags,
+        nomes_globais: nomes_globais(&ctx),
     })
 }
 
@@ -377,7 +400,7 @@ pub fn executar_projeto(vm: &mut Vm, p: &Projeto) -> Result<(), ErroExec> {
     Ok(())
 }
 
-fn modulo_de(modulos: &[Modulo], pos: u32) -> Option<&Modulo> {
+pub fn modulo_de(modulos: &[Modulo], pos: u32) -> Option<&Modulo> {
     modulos
         .iter()
         .filter(|m| m.base <= pos)

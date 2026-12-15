@@ -4,11 +4,15 @@
 //! usam a pilha do Rust (os quadros ficam num vetor), então recursão profunda
 //! só para no limite configurado, com o erro E3020.
 
+pub mod observar;
 pub mod poo;
 pub mod valor;
 
 use gandr_bytecode::{Constante, Op, Proto};
 use gandr_diagnosticos::{sem_acentos, Diagnostico, Quadro as QuadroDiag, Span};
+pub use observar::{
+    Caixa, Contadores, Controle, Numeracao, Observador, QuadroVisto, Retrato, Visto,
+};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::io::{BufRead, Write};
@@ -227,6 +231,12 @@ pub struct Vm {
     proximo_id: u64,
     /// Erros da máquina que viraram objetos (para `relançar` mostrar o erro original).
     erros_originais: Vec<(Rc<Objeto>, ErroExec)>,
+    /// Quem acompanha a execução passo a passo (rastreio, depurador, cobertura).
+    pub observador: Option<Box<dyn Observador>>,
+    /// Contadores de operações (para `medir` e o corretor).
+    pub contadores: Contadores,
+    /// Nome de cada global que o aluno declarou (para os retratos da memória).
+    pub nomes_globais: Vec<Option<Rc<str>>>,
 }
 
 impl Vm {
@@ -265,6 +275,9 @@ impl Vm {
             embutidas: Vec::new(),
             proximo_id: 0,
             erros_originais: Vec::new(),
+            observador: None,
+            contadores: Contadores::default(),
+            nomes_globais: Vec::new(),
         }
     }
 
@@ -291,7 +304,14 @@ impl Vm {
     /// (o REPL usa isso para mostrar o resultado de uma expressão).
     pub fn executar(&mut self, principal: Rc<Proto>, nglobais: usize) -> Resultado<Valor> {
         if self.globais.len() < nglobais {
-            self.globais.resize(nglobais, Valor::Nulo);
+            // Com observador, as globais ainda não declaradas ficam ausentes
+            // para não aparecerem no retrato da memória.
+            let vazio = if self.observador.is_some() {
+                Valor::Ausente
+            } else {
+                Valor::Nulo
+            };
+            self.globais.resize(nglobais, vazio);
         }
         self.criar_embutidas();
         self.pilha.clear();
@@ -388,12 +408,20 @@ impl Vm {
             self.pilha.push(Valor::Ausente);
         }
         self.pilha.resize(base + p.nlocais as usize, Valor::Nulo);
+        self.contadores.chamadas += 1;
+        let aridade = p.aridade as usize;
         self.quadros.push(Quadro {
             closure: c,
             ip: 0,
             base,
             construcao: None,
         });
+        if self.observador.is_some() {
+            let mut obs = self.observador.take().unwrap();
+            let c = self.quadros.last().unwrap().closure.clone();
+            obs.chamada(self, &c.proto, &self.pilha[base..base + aridade]);
+            self.observador = Some(obs);
+        }
         Ok(())
     }
 
@@ -492,6 +520,19 @@ impl Vm {
             };
         }
         loop {
+            self.contadores.passos += 1;
+            if self.observador.is_some() {
+                if let Some(Some(trecho)) = proto.marcas.get(ip).copied() {
+                    salvar!();
+                    let mut obs = self.observador.take().unwrap();
+                    let c = obs.passo(self, trecho);
+                    self.observador = Some(obs);
+                    if c == Controle::Parar {
+                        ip += 1;
+                        erro!(ErroExec::novo("E3022", "a execução foi interrompida"));
+                    }
+                }
+            }
             if let Some(limite) = self.limite_passos {
                 self.passos += 1;
                 if self.passos > limite {
@@ -527,6 +568,7 @@ impl Vm {
                     self.pilha.push(v);
                 }
                 Op::GuardaLocal(i) => {
+                    self.contadores.atribuicoes += 1;
                     let v = self.pop();
                     self.pilha[base + i as usize] = v;
                 }
@@ -535,6 +577,7 @@ impl Vm {
                     self.pilha.push(v);
                 }
                 Op::GuardaGlobal(i) => {
+                    self.contadores.atribuicoes += 1;
                     let v = self.pop();
                     let i = i as usize;
                     if i >= self.globais.len() {
@@ -559,6 +602,7 @@ impl Vm {
                     self.pilha.push(v);
                 }
                 Op::GuardaCelula(i) => {
+                    self.contadores.atribuicoes += 1;
                     let v = self.pop();
                     match &self.pilha[base + i as usize] {
                         Valor::Celula(c) => *c.borrow_mut() = v,
@@ -572,6 +616,7 @@ impl Vm {
                     self.pilha.push(v);
                 }
                 Op::GuardaCaptura(i) => {
+                    self.contadores.atribuicoes += 1;
                     let v = self.pop();
                     *closure.capturas[i as usize].borrow_mut() = v;
                 }
@@ -692,6 +737,7 @@ impl Vm {
                     }
                 }
                 Op::Igual | Op::Diferente => {
+                    self.contadores.comparacoes += 1;
                     let b = self.pop();
                     let a = self.pop();
                     let r = if matches!(a, Valor::Objeto(_)) {
@@ -704,6 +750,7 @@ impl Vm {
                         .push(Valor::Logico(if op == Op::Igual { r } else { !r }));
                 }
                 Op::Menor | Op::MenorIgual | Op::Maior | Op::MaiorIgual => {
+                    self.contadores.comparacoes += 1;
                     let b = self.pop();
                     let a = self.pop();
                     let r = if let (Valor::Inteiro(x), Valor::Inteiro(y)) = (&a, &b) {
@@ -797,14 +844,17 @@ impl Vm {
                     if matches!(self.pilha.last(), Some(Valor::Nulo) | None) {
                         self.pilha.pop();
                     } else {
+                        self.contadores.alocacoes += 1;
                         ip = d as usize;
                     }
                 }
                 Op::NovoVetor(n) => {
+                    self.contadores.alocacoes += 1;
                     let v = self.pilha.split_off(self.pilha.len() - n as usize);
                     self.pilha.push(Valor::vetor(v));
                 }
                 Op::NovaTupla(n) => {
+                    self.contadores.alocacoes += 1;
                     let v = self.pilha.split_off(self.pilha.len() - n as usize);
                     self.pilha.push(Valor::tupla(v));
                 }
@@ -835,6 +885,7 @@ impl Vm {
                     }
                 }
                 Op::Indice => {
+                    self.contadores.acessos += 1;
                     let i = self.pop();
                     let c = self.pop();
                     if let Some(f) = self.operador(&c, "operador []") {
@@ -850,6 +901,8 @@ impl Vm {
                     self.pilha.push(r);
                 }
                 Op::GuardaIndice => {
+                    self.contadores.acessos += 1;
+                    self.contadores.atribuicoes += 1;
                     let v = self.pop();
                     let i = self.pop();
                     let c = self.pop();
@@ -991,7 +1044,13 @@ impl Vm {
                     };
                     self.pilha.truncate(base - 1);
                     let q = self.quadros.pop().unwrap();
-                    self.pilha.push(q.construcao.unwrap_or(r));
+                    let r = q.construcao.unwrap_or(r);
+                    if self.observador.is_some() {
+                        let mut obs = self.observador.take().unwrap();
+                        obs.retorno(self, &r);
+                        self.observador = Some(obs);
+                    }
+                    self.pilha.push(r);
                     while self
                         .tratadores
                         .last()
@@ -1176,6 +1235,7 @@ impl Vm {
                     restaurar!();
                 }
                 Op::GuardaNome(c) => {
+                    self.contadores.atribuicoes += 1;
                     let nome = texto_constante(&proto, c);
                     salvar!();
                     self.span_atual = proto.spans[ip - 1];
