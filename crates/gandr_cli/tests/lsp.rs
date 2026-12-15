@@ -620,3 +620,169 @@ fn dialeto_visualg() {
     assert_eq!(d.len(), 1);
     assert_eq!(faixa(d[0].obter("range").unwrap()).0, 4);
 }
+
+/// Uma conversa que abre uma pasta de trabalho.
+fn conversa_na_pasta(dir: &std::path::Path) -> Conversa {
+    let mut c = Conversa {
+        entrada: Vec::new(),
+        id: 0,
+    };
+    c.pedido(
+        "initialize",
+        Json::objeto()
+            .com("processId", Json::Nulo)
+            .com("rootUri", uri_de(dir))
+            .com("capabilities", Json::objeto()),
+    );
+    c.aviso("initialized", Json::objeto());
+    c
+}
+
+fn faixa_toda(uri: &str) -> Json {
+    Json::objeto()
+        .com("textDocument", Json::objeto().com("uri", uri))
+        .com(
+            "range",
+            Json::objeto()
+                .com("start", Json::objeto().com("line", 0).com("character", 0))
+                .com("end", Json::objeto().com("line", 99).com("character", 0)),
+        )
+}
+
+#[test]
+fn acoes_dicas_lentes_e_simbolos() {
+    let dir = pasta(
+        "acoes",
+        &[
+            ("util.gandr", UTIL),
+            (
+                "contas.teste.gandr",
+                "importar testes\n\ntestes.teste(\"soma\", função() {\n    afirme 1 + 1 == 2\n})\n",
+            ),
+        ],
+    );
+    let uri = uri_de(&dir.join("principal.gandr"));
+    let uri_teste = uri_de(&dir.join("contas.teste.gandr"));
+    let texto = format!("{PRINCIPAL}escreva(tamnho([1]))\n");
+    let mut c = conversa_na_pasta(&dir);
+    c.abrir(&uri, &texto);
+    c.abrir(
+        &uri_teste,
+        &std::fs::read_to_string(dir.join("contas.teste.gandr")).unwrap(),
+    );
+    let acoes = c.pedido("textDocument/codeAction", faixa_toda(&uri));
+    let dicas = c.pedido("textDocument/inlayHint", faixa_toda(&uri));
+    let lentes = c.pedido(
+        "textDocument/codeLens",
+        Json::objeto().com("textDocument", Json::objeto().com("uri", uri.as_str())),
+    );
+    let lentes_teste = c.pedido(
+        "textDocument/codeLens",
+        Json::objeto().com(
+            "textDocument",
+            Json::objeto().com("uri", uri_teste.as_str()),
+        ),
+    );
+    let simbolos = c.pedido("workspace/symbol", Json::objeto().com("query", "pont"));
+    let (_, r) = c.terminar();
+    let cap = r.resultado(1).obter("capabilities").unwrap();
+    for k in [
+        "codeActionProvider",
+        "inlayHintProvider",
+        "codeLensProvider",
+        "workspaceSymbolProvider",
+    ] {
+        assert!(cap.obter(k).is_some(), "faltou {k}");
+    }
+    // A correção troca `tamnho` por `tamanho`.
+    let acoes = r.resultado(acoes).lista().unwrap();
+    let troca = acoes
+        .iter()
+        .find(|a| texto_de(a, &["title"]).contains("tamanho"))
+        .expect("faltou a correção de tamnho");
+    assert_eq!(texto_de(troca, &["kind"]), "quickfix");
+    let edicoes = troca
+        .obter("edit")
+        .and_then(|e| e.obter("changes"))
+        .and_then(|c| c.obter(&uri))
+        .and_then(Json::lista)
+        .unwrap();
+    assert_eq!(texto_de(&edicoes[0], &["newText"]), "tamanho");
+    assert_eq!(faixa(edicoes[0].obter("range").unwrap()), (8, 8, 8, 14));
+    // Dicas: o tipo de `nota` e de `p`; os nomes `a:`/`b:` em `somar(1, 2)`
+    // e `x:`/`y:` em `novo Ponto(3, 4)`.
+    let dicas: Vec<String> = r
+        .resultado(dicas)
+        .lista()
+        .unwrap()
+        .iter()
+        .map(|d| texto_de(d, &["label"]))
+        .collect();
+    for d in [": inteiro", ": Ponto", "a:", "b:", "x:", "y:"] {
+        assert!(dicas.iter().any(|x| x == d), "faltou a dica {d}: {dicas:?}");
+    }
+    assert!(!dicas.iter().any(|x| x == ": texto"), "{dicas:?}");
+    // Lentes.
+    let l = r.resultado(lentes).lista().unwrap();
+    assert_eq!(texto_de(&l[0], &["command", "command"]), "gandr.executar");
+    let l = r.resultado(lentes_teste).lista().unwrap();
+    assert_eq!(l.len(), 2);
+    assert_eq!(texto_de(&l[1], &["command", "command"]), "gandr.testar");
+    let args = l[1]
+        .obter("command")
+        .and_then(|c| c.obter("arguments"))
+        .unwrap();
+    assert_eq!(args.lista().unwrap()[1].texto(), Some("soma"));
+    assert_eq!(faixa(l[1].obter("range").unwrap()).0, 2);
+    // Símbolos da pasta: `Ponto` está em util.gandr, que nem foi aberto.
+    let s = r.resultado(simbolos).lista().unwrap();
+    let ponto = s
+        .iter()
+        .find(|x| texto_de(x, &["name"]) == "Ponto")
+        .expect("faltou Ponto");
+    assert!(texto_de(ponto, &["location", "uri"]).ends_with("util.gandr"));
+}
+
+#[test]
+fn renomear_arquivo_atualiza_os_imports() {
+    let dir = pasta(
+        "renomear",
+        &[
+            ("util.gandr", UTIL),
+            ("principal.gandr", PRINCIPAL),
+            ("outro.gandr", "importar util\nescreva(util.somar(1, 2))\n"),
+        ],
+    );
+    std::fs::create_dir_all(dir.join("lib")).unwrap();
+    let mut c = conversa_na_pasta(&dir);
+    let ren = c.pedido(
+        "workspace/willRenameFiles",
+        Json::objeto().com(
+            "files",
+            Json::Lista(vec![Json::objeto()
+                .com("oldUri", uri_de(&dir.join("util.gandr")))
+                .com("newUri", uri_de(&dir.join("lib/util.gandr")))]),
+        ),
+    );
+    let (_, r) = c.terminar();
+    let cap = r.resultado(1).obter("capabilities").unwrap();
+    assert!(cap
+        .obter("workspace")
+        .and_then(|w| w.obter("fileOperations"))
+        .and_then(|f| f.obter("willRename"))
+        .is_some());
+    let mudancas = r.resultado(ren).obter("changes").unwrap();
+    let principal = mudancas
+        .obter(&uri_de(&dir.join("principal.gandr")))
+        .and_then(Json::lista)
+        .unwrap();
+    assert_eq!(texto_de(&principal[0], &["newText"]), "\"lib/util\"");
+    let outro = mudancas
+        .obter(&uri_de(&dir.join("outro.gandr")))
+        .and_then(Json::lista)
+        .unwrap();
+    assert_eq!(
+        texto_de(&outro[0], &["newText"]),
+        "tudo como util de \"lib/util\""
+    );
+}

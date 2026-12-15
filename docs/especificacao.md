@@ -134,6 +134,8 @@ Notas:
 - **Apelidos de tipo:** `tipo Matriz = real[][]`.
 - **Variância:** vetores são invariantes (evita o problema clássico de covariância de arrays do Java, explicado na mensagem de erro).
 
+Estado da implementação: o servidor de linguagem (`gandr lsp`) mostra o tipo inferido como dica no texto depois do nome de cada `var` sem tipo escrito, e o nome do parâmetro antes de cada argumento posicional. Ele também oferece correções rápidas tiradas das sugestões dos diagnósticos, lentes para executar o programa e rodar os testes (o arquivo inteiro ou um teste só), busca de símbolos em toda a pasta de trabalho e atualiza os `importar` quando um arquivo ou pasta é renomeado ou movido no editor.
+
 ### 3.3 Conversão e texto de valores
 `texto(v)` e `escreva(v)` usam sempre a representação em português: `verdadeiro`, `[1, 2, 3]`, `{"a": 1}`, `(1, "a")`, `Ponto(x: 1.0, y: 2.0)` para registros, `<Cachorro #12>` para objetos sem `paraTexto()`. Nunca `true` ou `[object Object]`.
 

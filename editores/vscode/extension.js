@@ -267,8 +267,9 @@ function criarTarefa(definicao, pastaTrabalho, escopo) {
   const args = [definicao.comando];
   if (definicao.comando === 'executar' && definicao.passoAPasso) args.push('--passo-a-passo');
   if (definicao.arquivo) args.push(definicao.arquivo);
+  if (definicao.comando === 'testar' && definicao.filtro) args.push('--filtro', definicao.filtro);
   const nome = definicao.comando === 'testar'
-    ? 'testar'
+    ? (definicao.filtro ? `testar ${definicao.filtro}` : 'testar')
     : `${definicao.passoAPasso ? 'passo a passo' : 'executar'} ${path.basename(definicao.arquivo || '')}`;
   const execucao = new vscode.ShellExecution(caminhoGandr(), args, { cwd: pastaTrabalho });
   const tarefa = new vscode.Task(definicao, escopo || vscode.TaskScope.Workspace, nome, 'Gandr', execucao);
@@ -293,13 +294,27 @@ async function rodarTarefa(definicao, uri) {
   }
 }
 
+/** As lentes do servidor mandam o endereço como texto. */
+function comoUri(uri) {
+  if (typeof uri === 'string') {
+    try {
+      return vscode.Uri.parse(uri, true);
+    } catch (_) {
+      return undefined;
+    }
+  }
+  return uri;
+}
+
 async function comandoExecutar(uri, passoAPasso = false) {
+  uri = comoUri(uri);
   const alvo = await arquivoAlvo(uri, passoAPasso ? ['gandr'] : IDIOMAS);
   if (!alvo) return;
   await rodarTarefa({ type: 'gandr', comando: 'executar', arquivo: alvo.fsPath, passoAPasso }, alvo);
 }
 
-async function comandoTestar(uri) {
+async function comandoTestar(uri, filtro) {
+  uri = comoUri(uri);
   let alvo;
   let referencia;
   if (uri instanceof vscode.Uri && uri.scheme === 'file') {
@@ -315,7 +330,9 @@ async function comandoTestar(uri) {
     return;
   }
   await vscode.workspace.saveAll(false);
-  await rodarTarefa({ type: 'gandr', comando: 'testar', arquivo: alvo }, referencia);
+  const definicao = { type: 'gandr', comando: 'testar', arquivo: alvo };
+  if (typeof filtro === 'string' && filtro) definicao.filtro = filtro;
+  await rodarTarefa(definicao, referencia);
 }
 
 /** Tarefas do Gandr no "Executar tarefa" e no tasks.json. */
@@ -568,7 +585,7 @@ async function activate(contexto) {
 
   registrar('gandr.executar', (uri) => comandoExecutar(uri, false));
   registrar('gandr.executarPassoAPasso', (uri) => comandoExecutar(uri, true));
-  registrar('gandr.testar', (uri) => comandoTestar(uri));
+  registrar('gandr.testar', (uri, filtro) => comandoTestar(uri, filtro));
   registrar('gandr.explicarErro', (codigo) => comandoExplicarErro(codigo));
   registrar('gandr.formatar', () => comandoFormatar());
   registrar('gandr.mostrarMemoria', (uri) => comandoMostrarMemoria(uri));
