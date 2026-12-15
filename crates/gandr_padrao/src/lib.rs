@@ -6,10 +6,12 @@
 
 mod arquivos;
 mod colecoes;
+mod cripto;
 mod ensino;
 mod estatistica;
 mod exatos;
 mod formatos;
+pub mod hashes;
 mod matematica;
 mod modulos;
 mod nativos;
@@ -77,6 +79,7 @@ fn nativa_nova(nome: &str) -> Option<FnNativa> {
         .or_else(|| formatos::nativa(nome))
         .or_else(|| arquivos::nativa(nome))
         .or_else(|| estatistica::nativa(nome))
+        .or_else(|| cripto::nativa(nome))
         .or_else(|| rede::nativa(nome))
 }
 

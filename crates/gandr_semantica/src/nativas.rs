@@ -134,6 +134,7 @@ pub static ESPACOS: &[&str] = &[
     "formatos",
     "rede",
     "estatística",
+    "cripto",
     // módulo `testes` (seção 13): `teste.pular`, `afirmar.igual`...
     "testes",
     "teste",
@@ -151,6 +152,7 @@ pub static MODULOS_PADRAO: &[&str] = &[
     "testes",
     "rede",
     "estatística",
+    "cripto",
 ];
 
 nativas! {
@@ -458,6 +460,58 @@ nativas! {
         "Tabela de frequências em texto: valor, frequência absoluta (fi), relativa (fr), acumulada (Fi) e relativa acumulada (Fr).";
     "estatística.histograma" => "(valores: T[], classes: inteiro = nulo, largura: inteiro = nulo): texto",
         "Histograma em texto com barras de #: as classes têm o mesmo tamanho (quantas pela regra de Sturges, se omitido) e a maior barra tem `largura` caracteres (40 se omitido).";
+
+    // ----- módulo `cripto` (as cifras são didáticas: não protegem dados reais) -----
+    "cripto.md5" => "(mensagem: texto): texto", "O hash MD5 do texto (em UTF-8), em hexadecimal. Quebrado: só para conferir arquivos e aprender.";
+    "cripto.sha1" => "(mensagem: texto): texto", "O hash SHA-1 do texto, em hexadecimal. Quebrado para assinaturas: prefira sha256.";
+    "cripto.sha256" => "(mensagem: texto): texto", "O hash SHA-256 do texto, em hexadecimal (64 dígitos).";
+    "cripto.sha512" => "(mensagem: texto): texto", "O hash SHA-512 do texto, em hexadecimal (128 dígitos).";
+    "cripto.hash" => "(mensagem: texto, algoritmo: texto = nulo): texto", "O hash com o algoritmo pedido pelo nome: \"md5\", \"sha1\", \"sha256\" (o padrão) ou \"sha512\".";
+    "cripto.hmac" => "(chave: texto, mensagem: texto, algoritmo: texto = nulo): texto", "O HMAC (código de autenticação com chave) da mensagem, em hexadecimal; sha256 se o algoritmo for omitido.";
+    "cripto.hmacSha256" => "(mensagem: texto, chave: texto): texto", "HMAC-SHA256 da mensagem, na ordem de argumentos da Delégua.";
+    "cripto.hmacSha512" => "(mensagem: texto, chave: texto): texto", "HMAC-SHA512 da mensagem, na ordem de argumentos da Delégua.";
+    "cripto.pbkdf2" => "(senha: texto, sal: texto, iterações: inteiro = nulo, tamanho: inteiro = nulo, algoritmo: texto = nulo): texto",
+        "Deriva uma chave da senha com PBKDF2-HMAC (sha256, 100000 iterações e 32 bytes se omitidos), em hexadecimal.";
+    "cripto.base64" => "(t: texto): texto", "O texto (em UTF-8) codificado em Base64. Codificar não é cifrar: qualquer um decodifica.";
+    "cripto.deBase64" => "(t: texto): texto", "Decodifica Base64 de volta para texto.";
+    "cripto.base64Url" => "(t: texto): texto", "Base64 com - e _ no lugar de + e / e sem o = do fim, para ir em URLs e nomes de arquivo.";
+    "cripto.deBase64Url" => "(t: texto): texto", "Decodifica Base64 de URL.";
+    "cripto.hex" => "(t: texto): texto", "Os bytes do texto (em UTF-8) em hexadecimal: \"oi\" dá \"6f69\".";
+    "cripto.deHex" => "(t: texto): texto", "Decodifica hexadecimal de volta para texto.";
+    "cripto.césar" => "(t: texto, deslocamento: inteiro = nulo): texto", "Cifra de César: anda cada letra (com ou sem acento, que é tirado) o deslocamento no alfabeto (3 se omitido).";
+    "cripto.decifrarCésar" => "(t: texto, deslocamento: inteiro = nulo): texto", "Desfaz a cifra de César.";
+    "cripto.rot13" => "(t: texto): texto", "César com deslocamento 13: aplicar duas vezes volta ao original.";
+    "cripto.vigenère" => "(t: texto, chave: texto): texto", "Cifra de Vigenère: cada letra anda o tanto da letra correspondente da chave (só as letras da chave contam).";
+    "cripto.decifrarVigenère" => "(t: texto, chave: texto): texto", "Desfaz a cifra de Vigenère.";
+    "cripto.atbash" => "(t: texto): texto", "Cifra de Atbash: o alfabeto ao contrário (a vira z, b vira y). É a própria inversa.";
+    "cripto.transposição" => "(t: texto, chave: texto): texto", "Transposição colunar: escreve o texto em linhas da largura da chave e lê as colunas na ordem alfabética das letras da chave.";
+    "cripto.decifrarTransposição" => "(t: texto, chave: texto): texto", "Desfaz a transposição colunar.";
+    "cripto.xor" => "(t: texto, chave: texto): texto", "XOR byte a byte com a chave repetida; o resultado sai em hexadecimal (o cifrarXor da Delégua).";
+    "cripto.deXor" => "(hexadecimal: texto, chave: texto): texto", "Desfaz o xor: recebe o hexadecimal e a mesma chave.";
+    "cripto.meninoDoAcre" => "(t: texto, tema: texto = nulo): texto", "Troca as letras por símbolos, como na Delégua: tema \"rúnico\" (o padrão), \"alquímico\" ou \"híbrido\" (vogais rúnicas e consoantes alquímicas).";
+    "cripto.deMeninoDoAcre" => "(t: texto, tema: texto = nulo): texto", "Desfaz o meninoDoAcre (as letras voltam minúsculas). Reconhece os símbolos rúnicos e alquímicos, então o tema pode ser omitido.";
+    "cripto.aes256" => "(t: texto, chave: texto, iv: texto = nulo): texto",
+        "Cifra com AES-256-GCM, no formato da Delégua: a chave é o SHA-256 do texto da chave, o nonce sai do MD5 do iv, e o resultado (com a etiqueta de autenticação) vem em hexadecimal. Implementação escrita à mão para aprender, sem auditoria: não proteja dados reais com ela.";
+    "cripto.deAes256" => "(hexadecimal: texto, chave: texto, iv: texto = nulo): texto?", "Decifra o aes256; devolve nulo se a chave, o iv ou os dados não baterem (a etiqueta não confere).";
+    "cripto.rsaGerarChaves" => "(bits: inteiro = nulo): dicionário<texto, inteiro>",
+        "RSA de brinquedo: sorteia dois primos e devolve {p, q, n, phi, e, d}. O tamanho de n vai de 16 a 62 bits (32 se omitido): pequeno o bastante para fatorar à mão, por isso nunca serve para segredos.";
+    "cripto.rsaCifrar" => "(m: inteiro, expoente: inteiro, n: inteiro): inteiro", "RSA de brinquedo: m elevado ao expoente, módulo n (precisa 0 <= m < n).";
+    "cripto.rsaDecifrar" => "(c: inteiro, d: inteiro, n: inteiro): inteiro", "RSA de brinquedo: c elevado a d, módulo n.";
+    "cripto.rsaCifrarTexto" => "(t: texto, expoente: inteiro, n: inteiro): inteiro[]", "Cifra cada byte do texto separadamente (didático: isso vaza padrões, o RSA de verdade usa preenchimento).";
+    "cripto.rsaDecifrarTexto" => "(cifrado: inteiro[], d: inteiro, n: inteiro): texto", "Desfaz o rsaCifrarTexto.";
+    "cripto.rsaAssinar" => "(m: inteiro, d: inteiro, n: inteiro): inteiro", "Assinatura RSA de brinquedo: m elevado a d, módulo n.";
+    "cripto.rsaVerificar" => "(m: inteiro, assinatura: inteiro, expoente: inteiro, n: inteiro): lógico", "Verdadeiro se a assinatura elevada ao expoente, módulo n, dá m.";
+    "cripto.mdcEstendido" => "(a: inteiro, b: inteiro): (inteiro, inteiro, inteiro)", "O algoritmo de Euclides estendido: (mdc, x, y) com a*x + b*y = mdc.";
+    "cripto.inversoModular" => "(a: inteiro, m: inteiro): inteiro", "O x entre 0 e m - 1 com a*x % m == 1; falha se a e m não forem primos entre si.";
+    "cripto.potênciaModular" => "(base: inteiro, expoente: inteiro, m: inteiro): inteiro", "base elevada ao expoente, módulo m, por quadrados sucessivos (sem estourar).";
+    "cripto.éPrimo" => "(n: inteiro): lógico", "Teste de Miller-Rabin com as bases que dão resposta exata para qualquer inteiro de 64 bits.";
+    "cripto.próximoPrimo" => "(n: inteiro): inteiro", "O menor primo maior que n.";
+    "cripto.bytesAleatórios" => "(quantidade: inteiro): inteiro[]", "Bytes (0 a 255) do gerador seguro do sistema. No modo isolado (corretor, testes) a sequência é fixa, para o resultado se repetir.";
+    "cripto.textoAleatório" => "(bytes: inteiro = nulo): texto", "Bytes aleatórios seguros em hexadecimal (16 se omitido).";
+    "cripto.inteiroAleatório" => "(mínimo: inteiro, máximo: inteiro): inteiro", "Inteiro de mínimo a máximo (incluídos), sorteado com o gerador seguro e sem viés.";
+    "cripto.uuid" => "(): texto", "Um identificador único aleatório (UUID versão 4): \"f47ac10b-58cc-4372-a567-0e02b2c3d479\".";
+    "cripto.sal" => "(bytes: inteiro = nulo): texto", "Um sal aleatório em hexadecimal (16 bytes se omitido), para guardar junto do hash de uma senha.";
+    "cripto.iguais" => "(a: texto, b: texto): lógico", "Compara em tempo constante (o tempo não depende de onde está a diferença), como se deve comparar hashes e códigos.";
 
     "inteiroGrande" => "(valor: qualquer): inteiroGrande",
         "Converte para inteiroGrande, o inteiro sem limite de tamanho: de inteiro, sem perda; de real e decimal, trunca; de texto, lê os dígitos. O literal 10g já é um inteiroGrande.";
