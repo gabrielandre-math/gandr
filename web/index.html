@@ -19,27 +19,45 @@
   <a class="pular" href="#codigo">Pular para o editor</a>
 
   <header class="topo">
-    <div class="marca" aria-label="gandr.">
-      <span class="logo" aria-hidden="true">gandr<span class="ponto">.</span></span>
-      <span class="sub-logo">editor</span>
+    <div class="marca">
+      <span class="logo" aria-label="gandr.">gandr<span class="ponto" aria-hidden="true">.</span></span>
+      <div class="menu" id="menuProjetoCaixa">
+        <button id="btMenuProjeto" class="trilha" aria-haspopup="menu" aria-expanded="false" aria-controls="menuProjeto" title="Projetos, arquivos, exportar e importar">
+          <span class="rotulo-trilha">Projeto</span> <span id="nomeProjeto" class="nome-projeto"></span>
+          <svg class="seta-menu" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5"/></svg>
+        </button>
+        <div id="menuProjeto" class="menu-lista" role="menu" hidden>
+          <button role="menuitem" id="btNovoProjeto">Novo projeto</button>
+          <button role="menuitem" id="btAbrirProjeto">Abrir projeto guardado...</button>
+          <button role="menuitem" id="btRenomearProjeto">Renomear projeto</button>
+          <button role="menuitem" id="btApagarProjeto">Apagar projeto</button>
+          <hr>
+          <button role="menuitem" id="btExportarZip">Exportar projeto <span class="atalho">.zip</span></button>
+          <button role="menuitem" id="btExportarJson">Exportar projeto <span class="atalho">.json</span></button>
+          <button role="menuitem" id="btImportarProjeto">Importar projeto <span class="atalho">.zip ou .json</span></button>
+          <hr>
+          <button role="menuitem" id="btAbrir" title="Abrir um arquivo .gandr (ou .alg, .por, .delegua para traduzir) no projeto">Abrir arquivo no projeto</button>
+          <button role="menuitem" id="btBaixar" title="Baixar o arquivo aberto como .gandr">Baixar arquivo aberto <span class="atalho">Ctrl+S</span></button>
+        </div>
+      </div>
     </div>
 
     <nav class="ferramentas" aria-label="Ações">
-      <div class="grupo">
+      <div class="execucao" role="group" aria-label="Rodar o programa">
         <button id="btExecutar" class="primario" title="Executar (Ctrl+Enter)">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>Executar
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.2v9.6c0 .5.5.8.9.5l7.4-4.8a.6.6 0 0 0 0-1L5.9 2.7c-.4-.3-.9 0-.9.5z"/></svg>Executar
         </button>
         <button id="btPasso" title="Rodar gravando cada passo (Ctrl+Shift+Enter)">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h2v10H2zM6 2.5v11l8-5.5z"/></svg>Passo a passo
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3h1.8v10H2.5zM7 3.6v8.8c0 .5.5.8.9.5l6-4.4a.6.6 0 0 0 0-1l-6-4.4c-.4-.3-.9 0-.9.5z"/></svg>Passo a passo
         </button>
         <button id="btParar" class="perigo" disabled title="Parar o programa">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="1.5"/></svg>Parar
+          <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg>Parar
         </button>
       </div>
       <div class="grupo">
-        <button id="btFormatar" title="Arrumar recuo e espaços (Shift+Alt+F)">Formatar</button>
-        <button id="btDiagramas" title="Diagrama de classes, fluxogramas e árvore de chamadas">Diagramas</button>
-        <button id="btVerTraducao" title="Ver o arquivo aberto traduzido para Python ou JavaScript">Ver em Python/JS</button>
+        <button id="btFormatar" class="discreto" title="Arrumar recuo e espaços (Shift+Alt+F)">Formatar</button>
+        <button id="btDiagramas" class="discreto" title="Diagrama de classes, fluxogramas e árvore de chamadas">Diagramas</button>
+        <button id="btVerTraducao" class="discreto" title="Ver o arquivo aberto traduzido para Python ou JavaScript">Ver em Python/JS</button>
         <label class="seletor">
           <span class="rotulo-seletor">Exemplos</span>
           <select id="selExemplos" aria-label="Abrir um exemplo">
@@ -47,29 +65,14 @@
           </select>
         </label>
       </div>
-      <div class="grupo">
-        <div class="menu" id="menuProjetoCaixa">
-          <button id="btMenuProjeto" aria-haspopup="menu" aria-expanded="false" aria-controls="menuProjeto" title="Projetos, arquivos, exportar e importar">
-            Projeto <span id="nomeProjeto" class="nome-projeto"></span>
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4z"/></svg>
-          </button>
-          <div id="menuProjeto" class="menu-lista" role="menu" hidden>
-            <button role="menuitem" id="btNovoProjeto">Novo projeto</button>
-            <button role="menuitem" id="btAbrirProjeto">Abrir projeto guardado...</button>
-            <button role="menuitem" id="btRenomearProjeto">Renomear projeto</button>
-            <button role="menuitem" id="btApagarProjeto">Apagar projeto</button>
-            <hr>
-            <button role="menuitem" id="btExportarZip">Exportar projeto (.zip)</button>
-            <button role="menuitem" id="btExportarJson">Exportar projeto (.json)</button>
-            <button role="menuitem" id="btImportarProjeto">Importar projeto (.zip ou .json)</button>
-            <hr>
-            <button role="menuitem" id="btAbrir" title="Abrir um arquivo .gandr (ou .alg, .por, .delegua para traduzir) no projeto">Abrir arquivo no projeto</button>
-            <button role="menuitem" id="btBaixar" title="Baixar o arquivo aberto como .gandr">Baixar arquivo aberto</button>
-          </div>
-        </div>
-        <button id="btCompartilhar" title="Copiar um link com o código (ou o projeto inteiro) para mandar a alguém">Compartilhar</button>
-        <button id="btAbrirExercicio" title="Abrir um exercício (arquivo .json do professor)">Abrir exercício</button>
-        <button id="btPreferencias" title="Tamanho da letra, nível dos arquivos novos, painéis e entrada">Preferências</button>
+      <div class="grupo grupo-fim">
+        <button id="btAbrirExercicio" class="discreto" title="Abrir um exercício (arquivo .json do professor)">Abrir exercício</button>
+        <button id="btCompartilhar" class="contorno" title="Copiar um link com o código (ou o projeto inteiro) para mandar a alguém">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.8.8 1 1 .8-.8a1.2 1.2 0 0 1 1.7 1.7L9.3 8.4a1.2 1.2 0 0 1-1.7 0zM9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.8-.8-1-1-.8.8A1.2 1.2 0 0 1 4.3 10l2.4-2.4a1.2 1.2 0 0 1 1.7 0z"/></svg>Compartilhar
+        </button>
+        <button id="btPreferencias" class="icone" title="Preferências: tamanho da letra, nível dos arquivos novos, painéis e entrada" aria-label="Preferências">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.2h6.3a2 2 0 0 0 3.9 0H14V2.8h-1.8a2 2 0 0 0-3.9 0H2zm8.3-.7a.7.7 0 1 1 0 1.4.7.7 0 0 1 0-1.4zM2 11.8h1.8a2 2 0 0 0 3.9 0H14v-1.4H7.7a2 2 0 0 0-3.9 0H2zm3.7-.7a.7.7 0 1 1 0 1.4.7.7 0 0 1 0-1.4z"/></svg>
+        </button>
         <button id="btTema" class="icone" title="Trocar tema claro ou escuro" aria-label="Trocar tema claro ou escuro">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zm0 1.5v10a5 5 0 0 1 0-10z"/></svg>
         </button>
@@ -84,8 +87,9 @@
     <section class="coluna-editor" aria-label="Código">
       <div class="faixa-arquivo">
         <div id="abasArquivos" class="abas-arquivos" role="tablist" aria-label="Arquivos do projeto"></div>
-        <button id="btNovoArquivo" class="discreto" title="Criar um arquivo no projeto">+ Arquivo</button>
-        <span id="situacaoVerificacao" class="situacao" aria-live="polite"></span>
+        <button id="btNovoArquivo" class="novo-arquivo" title="Criar um arquivo no projeto" aria-label="Criar um arquivo no projeto">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7.3 3h1.4v4.3H13v1.4H8.7V13H7.3V8.7H3V7.3h4.3z"/></svg>
+        </button>
       </div>
 
       <div class="editor" id="editor">
@@ -100,12 +104,10 @@
                     wrap="off" aria-label="Código do programa" aria-describedby="dicaEditor"></textarea>
         </div>
       </div>
-      <p id="dicaEditor" class="dica-editor">Tab recua; Esc e depois Tab sai do editor.</p>
-      <div id="problemaDaLinha" class="problema-da-linha" aria-live="polite"></div>
 
       <div class="entrada" id="caixaEntrada">
-        <label for="entrada">Entrada <span class="nota">(o que <code>leia</code> lê primeiro, uma linha por vez; quando acabar, o programa pergunta na Saída)</span></label>
-        <textarea id="entrada" rows="3" spellcheck="false" placeholder="Digite aqui as linhas que o programa vai ler"></textarea>
+        <label for="entrada">Entrada <span class="nota">o que <code>leia</code> lê primeiro, uma linha por vez; quando acabar, o programa pergunta na Saída</span></label>
+        <textarea id="entrada" rows="3" spellcheck="false" placeholder="Uma linha para cada leia"></textarea>
       </div>
     </section>
 
@@ -139,14 +141,32 @@
 
       <div role="tabpanel" id="painelProblemas" class="painel" aria-labelledby="abaProblemas" hidden>
         <ul id="listaProblemas" class="lista-problemas"></ul>
-        <p id="semProblemas" class="vazio">Nenhum problema encontrado.</p>
+        <p id="semProblemas" class="vazio vazio-ok">Nenhum problema no projeto. O Gandr verifica o código enquanto você digita.</p>
         <div id="explicacaoLonga" class="explicacao-longa" hidden></div>
       </div>
 
       <div role="tabpanel" id="painelMemoria" class="painel painel-memoria" aria-labelledby="abaMemoria" hidden>
-        <div id="memoriaVazia" class="vazio">
-          Clique em <strong>Passo a passo</strong> para rodar o programa gravando cada passo.
-          Depois, ande para frente e para trás na linha do tempo e veja a memória mudar.
+        <div id="memoriaVazia" class="vazio vazio-memoria">
+          <div class="esquema-memoria" aria-hidden="true">
+            <div class="esq-coluna">
+              <span class="esq-titulo">Pilha</span>
+              <div class="esq-quadro esq-atual"><span>principal</span><i></i><i></i></div>
+              <div class="esq-quadro"><span>global</span><i></i></div>
+            </div>
+            <svg class="esq-seta" viewBox="0 0 60 40"><path d="M2 12 C 30 12, 30 30, 54 30"/><path d="M50 26 l5 4 -5 4"/></svg>
+            <div class="esq-coluna">
+              <span class="esq-titulo">Objetos</span>
+              <div class="esq-objeto"><span>Aluno</span><i></i><i></i></div>
+              <div class="esq-vetor"><b></b><b></b><b></b><b></b></div>
+            </div>
+          </div>
+          <div class="vazio-texto">
+            <h3>Veja a memória mudar a cada linha</h3>
+            <p><strong>Passo a passo</strong> roda o programa gravando cada passo. Depois você anda para frente
+              e para trás na linha do tempo e vê a pilha de chamadas, os objetos, os vetores e as setas das referências.</p>
+            <p class="atalhos"><button type="button" id="btPassoVazio" class="contorno">Rodar passo a passo</button>
+              <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Enter</kbd></p>
+          </div>
         </div>
         <div id="memoriaConteudo" hidden>
           <div class="linha-do-tempo">
@@ -249,6 +269,13 @@ teste("o dobro de 21", função() {
       </div>
     </section>
   </main>
+
+  <footer class="rodape">
+    <span id="situacaoVerificacao" class="situacao" aria-live="polite"></span>
+    <div id="problemaDaLinha" class="problema-da-linha" aria-live="polite"></div>
+    <span id="posicaoCursor" class="posicao" aria-hidden="true">linha 1, coluna 1</span>
+    <span id="dicaEditor" class="dica-editor">Tab recua; Esc e depois Tab sai do editor.</span>
+  </footer>
 
   <dialog id="dialogoAluno" aria-labelledby="tituloDialogoAluno">
     <form method="dialog" id="formAluno">
