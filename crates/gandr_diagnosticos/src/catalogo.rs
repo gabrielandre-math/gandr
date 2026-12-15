@@ -450,6 +450,9 @@ catalogo! {
     "E4002", "função da biblioteca sem tradução",
     "A função ou o método da biblioteca do Gandr ainda não tem versão no módulo de apoio da outra linguagem (`gandr_apoio.py` ou `gandr_apoio.js`), ou um nome do programa não pode virar um nome válido no destino (como um caminho de módulo com caracteres especiais).\n\nO tradutor recusa o programa e aponta cada uso. Com `--forçar`, a chamada é traduzida assim mesmo e falha ao rodar, se chegar a ser executada. A lista do que é traduzido está em docs/traducao.md; para seguir, troque a chamada por um código equivalente com as funções que já têm tradução.";
 
+    "E4110", "executável com programa estragado",
+    "Um executável gerado por `gandr compilar` leva o programa anexado no fim do próprio arquivo, com uma soma de verificação. Ao iniciar, ele confere a soma, a versão do formato e a biblioteca padrão com que o programa foi compilado. Este erro aparece quando o arquivo foi alterado ou cortado depois de gerado (uma cópia incompleta, um antivírus, uma ferramenta que mexeu no binário) ou quando o runtime usado em `--runtime` é de outra versão do Gandr.\n\nGere o executável de novo:\n    gandr compilar programa.gandr -o programa\n\nNo macOS, assine depois de gerar (`codesign -s - programa`); outras ferramentas de assinatura podem mexer no arquivo de um jeito que o runtime não reconhece.";
+
     "W0101", "variável nunca usada",
     "A variável recebe valor mas nunca é lida. Pode ser um resto de código ou um erro de digitação em outro lugar. Se for proposital, comece o nome com _.";
 

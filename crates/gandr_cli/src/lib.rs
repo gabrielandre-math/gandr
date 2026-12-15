@@ -22,6 +22,7 @@ pub mod depurar;
 pub mod desenhos;
 pub mod dialeto;
 pub mod doctest;
+pub mod executavel;
 pub mod exercicio;
 pub mod grafico;
 pub mod json;

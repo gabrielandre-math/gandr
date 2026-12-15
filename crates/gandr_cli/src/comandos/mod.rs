@@ -1,5 +1,7 @@
 //! Comandos da fase 3: traduzir, formatar, diagrama, rastrear e passo a passo.
 
+pub mod compilar;
+mod compilar_c;
 pub mod dap;
 pub mod depurar;
 pub mod desenhar;

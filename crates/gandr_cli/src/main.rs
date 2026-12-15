@@ -96,6 +96,13 @@ Uso:
         --saida <pasta>              onde gravar (padrão: correcao/ ao lado)
         --formato <f>                também grava junit ou tap
         --similaridade[=<x>]         pares de respostas parecidas (similaridade.csv)
+  gandr compilar <arquivo.gandr>     gera um executável que roda sem o gandr instalado
+        -o <arquivo>                 nome do executável (padrão: o do programa)
+        --alvo atual                 o sistema deste gandr (o único alvo)
+        --runtime <gandr>            usa o gandr de outro sistema como runtime
+        --permitir-ffi               deixa o programa chamar bibliotecas nativas
+        --para c                     gera C legível em vez do executável
+        --construir                  com --para c, compila o C com o cc do sistema
   gandr verificar <arquivo.gandr>    só verifica (sintaxe e tipos), sem executar
         --json                       diagnósticos em JSON, para editores
   gandr bytecode <arquivo.gandr>     mostra o bytecode que a máquina virtual executa
@@ -562,6 +569,11 @@ fn main() -> ExitCode {
 }
 
 fn principal() -> ExitCode {
+    // um executável gerado por `gandr compilar` roda o programa que leva
+    // dentro, com todos os argumentos para ele
+    if let Some(programa) = gandr_cli::executavel::programa_embutido() {
+        return comandos::compilar::executar_embutido(programa);
+    }
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         None | Some("repl") => repl::cmd_repl(),
@@ -570,6 +582,7 @@ fn principal() -> ExitCode {
         // conferirem a mensagem do E3099 e o código de saída.
         Some("--interno-defeito") => panic!("defeito provocado de propósito"),
         Some("verificar") => cmd_verificar(&args[1..]),
+        Some("compilar") => comandos::compilar::cmd_compilar(&args[1..]),
         Some("bytecode") | Some("ver-bytecode") => cmd_bytecode(&args[1..]),
         Some("cst") => cmd_cst(&args[1..]),
         Some("explicar") => cmd_explicar(&args[1..]),
