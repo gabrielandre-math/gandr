@@ -515,6 +515,8 @@ Estado da implementação: o `pacote.toml` mais próximo do programa (na pasta d
   - `pausar()` avisa o observador da execução (depurador, `--passo-a-passo`); sem observador, num terminal interativo, mostra a memória e espera Enter; sem terminal (entrada redirecionada, testes) não faz nada.
 - Explicação em texto de cada passo (modo acessível e para leitor de tela): "linha 5: a variável `i` passou de 2 para 3".
 
+Estado da implementação: `gandr executar --passo-a-passo`, `gandr rastrear` (em texto) e o voltar no tempo do depurador gravam a execução inteira, sem o antigo teto de 10.000 passos: cada passo guarda só a linha e a saída até ali, e a memória completa fica guardada de N em N passos (N começa em 32 e dobra quando passam de 512 retratos). Para ver um passo sem retrato, o programa é reexecutado do início com a mesma entrada, a mesma semente de números aleatórios e os mesmos argumentos, e os retratos de uma janela em volta do passo ficam guardados para andar sem reexecutar de novo. Os números dos objetos (`#1`, `#2`...) valem dentro de um passo e entre passos vizinhos; de uma reexecução para outra podem mudar. `gandr rastrear --json` continua com teto (`--max-passos`, padrão 10.000), porque o JSON leva a memória de cada passo. O relógio (`tempo.milissegundos`) não é repetido na reexecução.
+
 ### 12.3 Complexidade e medição
 ```gandr
 var r = medir {

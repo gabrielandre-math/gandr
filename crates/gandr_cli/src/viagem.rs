@@ -1,0 +1,406 @@
+//! Viagem no tempo: grava a execução inteira sem guardar a memória a cada
+//! passo. Cada passo guarda só o trecho e quanto da saída já existia; a
+//! memória completa (um retrato) fica guardada de N em N passos, com N
+//! dobrando quando os retratos guardados passam do máximo. Para ver um passo
+//! sem retrato, o programa é reexecutado do início, de forma determinística
+//! (mesma entrada, mesma semente dos números aleatórios, mesmos argumentos),
+//! até aquele passo, e os retratos de uma janela em volta dele ficam
+//! guardados para andar para trás e para a frente sem reexecutar de novo.
+//!
+//! Serve ao passo a passo do terminal, ao `gandr rastrear` em texto e ao
+//! voltar no tempo do depurador.
+
+use std::cell::{Cell, RefCell};
+use std::collections::BTreeMap;
+use std::rc::Rc;
+
+use gandr_diagnosticos::Span;
+use gandr_vm::{Captura, Contadores, Controle, ErroExec, Numeracao, Observador, Retrato, Vm};
+
+use crate::rastreio::{explicar_entre, fatos_entre, frase_da_linha, localizar, Instante};
+use crate::{nova_vm, Projeto};
+
+/// Um passo da execução, sem a memória.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Marco {
+    /// O trecho que ia executar.
+    pub trecho: Span,
+    /// Quantos bytes da saída já tinham sido escritos.
+    pub saida: usize,
+}
+
+/// O que é preciso para repetir a execução exatamente igual.
+#[derive(Debug, Clone, Default)]
+pub struct Reexecucao {
+    pub entrada: String,
+    pub semente: u64,
+    pub argumentos: Vec<String>,
+    pub limite_instrucoes: Option<u64>,
+}
+
+impl Reexecucao {
+    /// Uma máquina pronta para repetir a execução, com o observador dado.
+    fn maquina(&self, p: &Projeto, saida: Rc<RefCell<String>>) -> Vm {
+        let mut captura = Captura::com_entrada(&self.entrada);
+        captura.saida = saida;
+        let mut vm = nova_vm(Box::new(captura));
+        vm.aleatorio = self.semente | 1;
+        vm.argumentos = self.argumentos.clone();
+        vm.limite_passos = self.limite_instrucoes;
+        vm.nomes_globais = p.nomes_globais.clone();
+        vm
+    }
+}
+
+/// Reexecuta o programa do início e devolve o trecho e o retrato de cada
+/// passo de `de` até `ate` (inclusive). A execução para logo depois de `ate`.
+pub fn retratos_entre(p: &Projeto, r: &Reexecucao, de: usize, ate: usize) -> Vec<(Span, Retrato)> {
+    struct Janela {
+        k: usize,
+        de: usize,
+        ate: usize,
+        numeracao: Numeracao,
+        retratos: Rc<RefCell<Vec<(Span, Retrato)>>>,
+    }
+    impl Observador for Janela {
+        fn passo(&mut self, vm: &Vm, trecho: Span) -> Controle {
+            let k = self.k;
+            self.k += 1;
+            if k > self.ate {
+                return Controle::Parar;
+            }
+            if k >= self.de {
+                let retrato = vm.retrato(&mut self.numeracao);
+                self.retratos.borrow_mut().push((trecho, retrato));
+            }
+            Controle::Continuar
+        }
+    }
+    let retratos = Rc::new(RefCell::new(Vec::new()));
+    let mut vm = r.maquina(p, Rc::new(RefCell::new(String::new())));
+    vm.observador = Some(Box::new(Janela {
+        k: 0,
+        de,
+        ate,
+        numeracao: Numeracao::default(),
+        retratos: retratos.clone(),
+    }));
+    let _ = crate::executar_projeto(&mut vm, p);
+    vm.observador = None;
+    drop(vm);
+    Rc::try_unwrap(retratos)
+        .map(RefCell::into_inner)
+        .unwrap_or_else(|rc| rc.borrow().clone())
+}
+
+/// Opções da gravação.
+#[derive(Debug, Clone)]
+pub struct OpcoesViagem {
+    /// De quantos em quantos passos guardar a memória, no começo.
+    pub retrato_cada: usize,
+    /// Máximo de retratos guardados; passando disso, o intervalo dobra.
+    pub maximo_retratos: usize,
+    /// Quantos retratos cada reexecução deixa guardados em volta do passo.
+    pub janela: usize,
+    /// Máximo de passos gravados (o resto roda sem gravar). Bem acima de
+    /// qualquer programa de aula: serve só para não esgotar a memória.
+    pub maximo_passos: usize,
+    /// Máximo de instruções da máquina (para laços infinitos).
+    pub limite_instrucoes: Option<u64>,
+    /// Semente dos números aleatórios (sem ela, uma nova a cada execução).
+    pub semente: Option<u64>,
+    pub argumentos: Vec<String>,
+}
+
+impl Default for OpcoesViagem {
+    fn default() -> Self {
+        OpcoesViagem {
+            retrato_cada: 32,
+            maximo_retratos: 512,
+            janela: 64,
+            maximo_passos: 20_000_000,
+            limite_instrucoes: Some(200_000_000),
+            semente: None,
+            argumentos: Vec::new(),
+        }
+    }
+}
+
+/// Uma execução gravada para andar no tempo.
+pub struct Viagem<'p> {
+    projeto: &'p Projeto,
+    reexecucao: Reexecucao,
+    pub marcos: Vec<Marco>,
+    pub saida: String,
+    pub erro: Option<ErroExec>,
+    /// Passou do máximo de passos gravados.
+    pub truncado: bool,
+    pub contadores: Contadores,
+    /// Intervalo final entre os retratos guardados.
+    pub retrato_cada: usize,
+    retratos: BTreeMap<usize, Retrato>,
+    janela: usize,
+    /// Retratos da última reexecução: o primeiro passo e os retratos.
+    recentes: RefCell<(usize, Vec<Retrato>)>,
+    /// O último passo pedido (para saber se a pessoa anda para a frente).
+    ultimo: Cell<Option<usize>>,
+    /// Quantas vezes o programa foi reexecutado (para os testes).
+    pub reexecucoes: Cell<usize>,
+}
+
+struct Gravacao {
+    marcos: Vec<Marco>,
+    retratos: BTreeMap<usize, Retrato>,
+    cada: usize,
+    maximo_retratos: usize,
+    maximo_passos: usize,
+    truncado: bool,
+    numeracao: Numeracao,
+}
+
+struct Gravador {
+    dados: Rc<RefCell<Gravacao>>,
+    saida: Rc<RefCell<String>>,
+}
+
+impl Observador for Gravador {
+    fn passo(&mut self, vm: &Vm, trecho: Span) -> Controle {
+        let mut d = self.dados.borrow_mut();
+        let d = &mut *d;
+        let k = d.marcos.len();
+        if k >= d.maximo_passos {
+            d.truncado = true;
+            return Controle::Continuar;
+        }
+        let saida = self.saida.borrow().len();
+        d.marcos.push(Marco { trecho, saida });
+        if k.is_multiple_of(d.cada) {
+            let r = vm.retrato(&mut d.numeracao);
+            d.retratos.insert(k, r);
+            if d.retratos.len() > d.maximo_retratos {
+                d.cada *= 2;
+                let cada = d.cada;
+                d.retratos.retain(|k, _| k.is_multiple_of(cada));
+            }
+        }
+        Controle::Continuar
+    }
+}
+
+/// Executa o projeto gravando os passos.
+pub fn gravar<'p>(p: &'p Projeto, entrada: &str, opcoes: &OpcoesViagem) -> Viagem<'p> {
+    let reexecucao = Reexecucao {
+        entrada: entrada.to_string(),
+        semente: opcoes.semente.unwrap_or_else(gandr_vm::relogio::semente),
+        argumentos: opcoes.argumentos.clone(),
+        limite_instrucoes: opcoes.limite_instrucoes,
+    };
+    let saida = Rc::new(RefCell::new(String::new()));
+    let dados = Rc::new(RefCell::new(Gravacao {
+        marcos: Vec::new(),
+        retratos: BTreeMap::new(),
+        cada: opcoes.retrato_cada.max(1),
+        maximo_retratos: opcoes.maximo_retratos.max(2),
+        maximo_passos: opcoes.maximo_passos,
+        truncado: false,
+        numeracao: Numeracao::default(),
+    }));
+    let mut vm = reexecucao.maquina(p, saida.clone());
+    vm.observador = Some(Box::new(Gravador {
+        dados: dados.clone(),
+        saida: saida.clone(),
+    }));
+    let r = crate::executar_projeto(&mut vm, p);
+    let contadores = vm.contadores;
+    vm.observador = None;
+    drop(vm);
+    let mut d = dados.borrow_mut();
+    let texto = saida.borrow().clone();
+    Viagem {
+        projeto: p,
+        reexecucao,
+        marcos: std::mem::take(&mut d.marcos),
+        saida: texto,
+        erro: r.err().filter(|e| e.codigo != "E0000"),
+        truncado: d.truncado,
+        contadores,
+        retrato_cada: d.cada,
+        retratos: std::mem::take(&mut d.retratos),
+        janela: opcoes.janela.max(2),
+        recentes: RefCell::new((0, Vec::new())),
+        ultimo: Cell::new(None),
+        reexecucoes: Cell::new(0),
+    }
+}
+
+impl Viagem<'_> {
+    /// Quantos passos foram gravados.
+    pub fn total(&self) -> usize {
+        self.marcos.len()
+    }
+
+    /// Quantos retratos ficaram guardados da gravação.
+    pub fn retratos_guardados(&self) -> usize {
+        self.retratos.len()
+    }
+
+    /// A saída até o passo `k` (antes de ele executar).
+    pub fn saida_ate(&self, k: usize) -> &str {
+        let n = self.marcos.get(k).map(|m| m.saida).unwrap_or(0);
+        self.saida.get(..n).unwrap_or("")
+    }
+
+    /// A memória no passo `k`: guardada na gravação, guardada da última
+    /// reexecução, ou reexecutando o programa até ali.
+    pub fn retrato(&self, k: usize) -> Option<Retrato> {
+        if k >= self.marcos.len() {
+            return None;
+        }
+        let ultimo = self.ultimo.replace(Some(k));
+        if let Some(r) = self.da_janela(k) {
+            return Some(r);
+        }
+        if let Some(r) = self.retratos.get(&k) {
+            return Some(r.clone());
+        }
+        // Quem anda para a frente ganha a janela à frente; nos outros casos,
+        // a janela tem mais passos para trás, porque quem volta no tempo
+        // costuma continuar voltando.
+        let atras = match ultimo {
+            Some(u) if u + 1 == k || u == k => 1,
+            _ => self.janela * 3 / 4,
+        };
+        self.reexecutar(k.saturating_sub(atras), k);
+        self.da_janela(k)
+    }
+
+    /// O retrato do passo `k`, se a última reexecução o guardou.
+    fn da_janela(&self, k: usize) -> Option<Retrato> {
+        let (de, rs) = &*self.recentes.borrow();
+        (k >= *de && k - de < rs.len()).then(|| rs[k - de].clone())
+    }
+
+    /// Reexecuta guardando a janela que começa em `de` e cobre `k`.
+    fn reexecutar(&self, de: usize, k: usize) {
+        let ate = (de + self.janela - 1).max(k).min(self.marcos.len() - 1);
+        let rs = retratos_entre(self.projeto, &self.reexecucao, de, ate);
+        self.reexecucoes.set(self.reexecucoes.get() + 1);
+        *self.recentes.borrow_mut() = (de, rs.into_iter().map(|(_, r)| r).collect());
+    }
+
+    /// Os retratos dos passos `k - 1` e `k` com a mesma numeração dos
+    /// objetos (os números `#n` só se comparam dentro de uma mesma execução).
+    fn par(&self, k: usize) -> Option<(Retrato, Retrato)> {
+        if k == 0 || k >= self.marcos.len() {
+            return None;
+        }
+        if let (Some(a), Some(b)) = (self.da_janela(k - 1), self.da_janela(k)) {
+            self.ultimo.set(Some(k));
+            return Some((a, b));
+        }
+        let _ = self.retrato(k);
+        if self.da_janela(k - 1).is_none() || self.da_janela(k).is_none() {
+            let atras = self.janela * 3 / 4;
+            self.reexecutar(k.saturating_sub(atras.max(1)), k);
+        }
+        Some((self.da_janela(k - 1)?, self.da_janela(k)?))
+    }
+
+    /// Explicação do que a linha do passo `k - 1` fez (como
+    /// `rastreio::explicar`).
+    pub fn explicar(&self, k: usize) -> String {
+        let Some(m) = self.marcos.get(k).copied() else {
+            return String::new();
+        };
+        if k == 0 {
+            let vazio = Retrato::default();
+            let atual = Instante {
+                retrato: &vazio,
+                trecho: m.trecho,
+                saida: m.saida,
+            };
+            return explicar_entre(self.projeto, None, &atual, &self.saida);
+        }
+        let Some((ra, rd)) = self.par(k) else {
+            return String::new();
+        };
+        let a = self.marcos[k - 1];
+        let antes = Instante {
+            retrato: &ra,
+            trecho: a.trecho,
+            saida: a.saida,
+        };
+        let atual = Instante {
+            retrato: &rd,
+            trecho: m.trecho,
+            saida: m.saida,
+        };
+        explicar_entre(self.projeto, Some(&antes), &atual, &self.saida)
+    }
+
+    /// A explicação de todos os passos, numa só reexecução (cada passo
+    /// compara a memória com a do passo anterior, sem guardar as duas).
+    pub fn explicar_todos(&self) -> Vec<String> {
+        struct Explicador {
+            numeracao: Numeracao,
+            anterior: Option<(Marco, Retrato)>,
+            marcos: Rc<Vec<Marco>>,
+            k: usize,
+            saida_completa: Rc<str>,
+            fatos: Rc<RefCell<Vec<Vec<String>>>>,
+        }
+        impl Observador for Explicador {
+            fn passo(&mut self, vm: &Vm, _trecho: Span) -> Controle {
+                let k = self.k;
+                self.k += 1;
+                let Some(m) = self.marcos.get(k).copied() else {
+                    return Controle::Parar;
+                };
+                let retrato = vm.retrato(&mut self.numeracao);
+                if let Some((ma, ra)) = &self.anterior {
+                    let antes = Instante {
+                        retrato: ra,
+                        trecho: ma.trecho,
+                        saida: ma.saida,
+                    };
+                    let atual = Instante {
+                        retrato: &retrato,
+                        trecho: m.trecho,
+                        saida: m.saida,
+                    };
+                    let f = fatos_entre(&antes, &atual, &self.saida_completa);
+                    self.fatos.borrow_mut().push(f);
+                }
+                self.anterior = Some((m, retrato));
+                Controle::Continuar
+            }
+        }
+        let fatos = Rc::new(RefCell::new(Vec::new()));
+        let mut vm = self
+            .reexecucao
+            .maquina(self.projeto, Rc::new(RefCell::new(String::new())));
+        vm.observador = Some(Box::new(Explicador {
+            numeracao: Numeracao::default(),
+            anterior: None,
+            marcos: Rc::new(self.marcos.clone()),
+            k: 0,
+            saida_completa: Rc::from(self.saida.as_str()),
+            fatos: fatos.clone(),
+        }));
+        let _ = crate::executar_projeto(&mut vm, self.projeto);
+        vm.observador = None;
+        drop(vm);
+        self.reexecucoes.set(self.reexecucoes.get() + 1);
+        let fatos = fatos.borrow();
+        let mut frases = Vec::with_capacity(self.marcos.len());
+        if let Some(m) = self.marcos.first() {
+            let (_, linha, _) = localizar(self.projeto, m.trecho);
+            frases.push(format!("o programa começa na linha {linha}"));
+        }
+        for (k, f) in fatos.iter().enumerate() {
+            let (_, linha, _) = localizar(self.projeto, self.marcos[k].trecho);
+            frases.push(frase_da_linha(linha, f));
+        }
+        frases
+    }
+}

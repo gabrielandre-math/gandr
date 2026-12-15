@@ -10,7 +10,8 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use gandr_cli::chamadas::arvore_de_chamadas;
-use gandr_cli::rastreio::{explicar, localizar, rastrear, rastro_json, OpcoesRastreio, Rastro};
+use gandr_cli::rastreio::{localizar, rastrear, rastro_json, OpcoesRastreio};
+use gandr_cli::viagem::{gravar, OpcoesViagem, Viagem};
 use gandr_cli::Projeto;
 use gandr_diagnosticos::{renderizar_terminal, Fonte};
 use gandr_dialetos::{dialeto_da_extensao, traduzir};
@@ -333,14 +334,31 @@ fn entrada_para_rastreio(
 
 fn opcoes_de(args: &[String]) -> Result<OpcoesRastreio, ExitCode> {
     let mut o = OpcoesRastreio::default();
-    if let Some(n) = valor_de(args, &["--max-passos"]) {
-        match n.parse::<usize>() {
-            Ok(n) => o.maximo_passos = n,
+    if let Some(n) = maximo_passos(args)? {
+        o.maximo_passos = n;
+    }
+    Ok(o)
+}
+
+fn maximo_passos(args: &[String]) -> Result<Option<usize>, ExitCode> {
+    match valor_de(args, &["--max-passos"]) {
+        None => Ok(None),
+        Some(n) => match n.parse::<usize>() {
+            Ok(n) => Ok(Some(n)),
             Err(_) => {
                 eprintln!("erro: --max-passos precisa de um número");
-                return Err(ExitCode::from(64));
+                Err(ExitCode::from(64))
             }
-        }
+        },
+    }
+}
+
+/// Opções da gravação para andar no tempo: sem teto de passos além do que
+/// cabe na memória (`--max-passos` ainda limita, se for dado).
+fn opcoes_viagem_de(args: &[String]) -> Result<OpcoesViagem, ExitCode> {
+    let mut o = OpcoesViagem::default();
+    if let Some(n) = maximo_passos(args)? {
+        o.maximo_passos = n;
     }
     Ok(o)
 }
@@ -360,35 +378,41 @@ pub fn cmd_rastrear(args: &[String]) -> ExitCode {
         Ok(t) => t,
         Err(c) => return c,
     };
-    let opcoes = match opcoes_de(args) {
-        Ok(o) => o,
-        Err(c) => return c,
-    };
-    let r = rastrear(&p, &entrada, &opcoes);
     if args.iter().any(|a| a == "--json") {
+        // O JSON leva a memória de cada passo, então continua com teto.
+        let opcoes = match opcoes_de(args) {
+            Ok(o) => o,
+            Err(c) => return c,
+        };
+        let r = rastrear(&p, &entrada, &opcoes);
         println!("{}", rastro_json(&p, &r).escrever());
         return ExitCode::SUCCESS;
     }
+    let opcoes = match opcoes_viagem_de(args) {
+        Ok(o) => o,
+        Err(c) => return c,
+    };
+    let v = gravar(&p, &entrada, &opcoes);
     // Modo acessível: um passo por linha, em texto.
-    for k in 0..r.passos.len() {
-        println!("{}. {}", k + 1, explicar(&p, &r, k));
+    for (k, frase) in v.explicar_todos().iter().enumerate() {
+        println!("{}. {frase}", k + 1);
     }
-    final_do_rastro(&p, &r);
-    if r.erro.is_some() {
+    final_do_rastro(&p, &v);
+    if v.erro.is_some() {
         ExitCode::from(2)
     } else {
         ExitCode::SUCCESS
     }
 }
 
-fn final_do_rastro(p: &Projeto, r: &Rastro) {
-    if r.truncado {
+fn final_do_rastro(p: &Projeto, v: &Viagem) {
+    if v.truncado {
         println!(
             "(parei de gravar depois de {} passos; o programa continuou até o fim)",
-            r.passos.len()
+            v.total()
         );
     }
-    if let Some(e) = &r.erro {
+    if let Some(e) = &v.erro {
         let (_, linha, _) = e.span.map(|s| localizar(p, s)).unwrap_or((0, 0, 0));
         println!(
             "o programa parou com um erro na linha {linha}: {} ({})",
@@ -414,23 +438,27 @@ pub fn passo_a_passo(arquivo: &str, args: &[String]) -> ExitCode {
         Ok(t) => t,
         Err(c) => return c,
     };
-    let opcoes = match opcoes_de(args) {
+    let mut opcoes = match opcoes_viagem_de(args) {
         Ok(o) => o,
         Err(c) => return c,
     };
-    let r = rastrear(&p, &entrada, &opcoes);
-    if r.passos.is_empty() {
-        print!("{}", r.saida);
-        final_do_rastro(&p, &r);
+    let interativo = std::io::stdin().is_terminal();
+    if !interativo {
+        // Mostra todos os passos em ordem: janelas grandes reexecutam menos.
+        opcoes.janela = 1024;
+    }
+    let v = gravar(&p, &entrada, &opcoes);
+    if v.total() == 0 {
+        print!("{}", v.saida);
+        final_do_rastro(&p, &v);
         return ExitCode::SUCCESS;
     }
-    let interativo = std::io::stdin().is_terminal();
     let mut k = 0usize;
-    let total = r.passos.len();
+    let total = v.total();
     println!("{AJUDA_PASSOS}");
     let mut linhas = std::io::stdin().lock().lines();
     loop {
-        mostrar_passo(&p, &r, k);
+        mostrar_passo(&p, &v, k);
         if !interativo {
             // Sem terminal (por exemplo num teste): mostra todos os passos.
             if k + 1 < total {
@@ -460,11 +488,11 @@ pub fn passo_a_passo(arquivo: &str, args: &[String]) -> ExitCode {
             }
             "f" => k = total - 1,
             "m" => {
-                print!("{}", r.passos[k].retrato.em_texto());
+                print!("{}", v.retrato(k).unwrap_or_default().em_texto());
             }
             "s" => {
                 println!("--- saída até aqui ---");
-                print!("{}", r.saida.get(..r.passos[k].saida).unwrap_or(""));
+                print!("{}", v.saida_ate(k));
                 println!("----------------------");
             }
             "q" | "sair" => break,
@@ -476,19 +504,20 @@ pub fn passo_a_passo(arquivo: &str, args: &[String]) -> ExitCode {
         }
     }
     println!();
-    final_do_rastro(&p, &r);
+    final_do_rastro(&p, &v);
     ExitCode::SUCCESS
 }
 
-fn mostrar_passo(p: &Projeto, r: &Rastro, k: usize) {
-    let passo = &r.passos[k];
-    let (m, linha, _) = localizar(p, passo.trecho);
+fn mostrar_passo(p: &Projeto, v: &Viagem, k: usize) {
+    let marco = v.marcos[k];
+    let retrato = v.retrato(k).unwrap_or_default();
+    let (m, linha, _) = localizar(p, marco.trecho);
     let fonte = &p.modulos[m].fonte;
     println!();
     println!(
         "── passo {} de {} · {} linha {linha}",
         k + 1,
-        r.passos.len(),
+        v.total(),
         fonte.nome
     );
     let ini = linha.saturating_sub(2).max(1);
@@ -497,39 +526,33 @@ fn mostrar_passo(p: &Projeto, r: &Rastro, k: usize) {
         let marca = if n == linha { "→" } else { " " };
         println!(" {marca} {n:>4} │ {}", fonte.linha(n));
     }
-    println!("   {}", explicar(p, r, k));
-    if let Some(q) = passo.retrato.quadros.last() {
+    println!("   {}", v.explicar(k));
+    if let Some(q) = retrato.quadros.last() {
         let vars: Vec<String> = q
             .variaveis
             .iter()
-            .map(|(n, v)| format!("{n} = {}", visto_curto(&passo.retrato, v)))
+            .map(|(n, x)| format!("{n} = {}", visto_curto(&retrato, x)))
             .collect();
-        let onde = if passo.retrato.quadros.len() == 1 {
+        let onde = if retrato.quadros.len() == 1 {
             "programa principal".to_string()
         } else {
             format!("em {}", q.funcao)
         };
-        if vars.is_empty() && passo.retrato.globais.is_empty() {
+        if vars.is_empty() && retrato.globais.is_empty() {
             println!("   {onde}: sem variáveis ainda");
         } else {
             let mut todas = vars;
-            if passo.retrato.quadros.len() > 1 {
-                todas.extend(
-                    passo
-                        .retrato
-                        .globais
-                        .iter()
-                        .map(|(n, v)| format!("{n} = {} (global)", visto_curto(&passo.retrato, v))),
-                );
+            let global = if retrato.quadros.len() > 1 {
+                " (global)"
             } else {
-                todas.extend(
-                    passo
-                        .retrato
-                        .globais
-                        .iter()
-                        .map(|(n, v)| format!("{n} = {}", visto_curto(&passo.retrato, v))),
-                );
-            }
+                ""
+            };
+            todas.extend(
+                retrato
+                    .globais
+                    .iter()
+                    .map(|(n, x)| format!("{n} = {}{global}", visto_curto(&retrato, x))),
+            );
             println!("   {onde}: {}", todas.join(", "));
         }
     }
