@@ -1,0 +1,7 @@
+#nível recursao
+// Algoritmos 1 com recursão liberada pelo nível da turma.
+função fatorial(n: inteiro): inteiro {
+    se n <= 1 { retorna 1 }
+    retorna n * fatorial(n - 1)
+}
+escreva(fatorial(5))

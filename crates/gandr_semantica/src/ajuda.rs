@@ -388,6 +388,9 @@ fn texto_classe_embutida(nome: &str) -> Option<String> {
 /// Em caso de nome desconhecido, devolve `Err` com uma sugestão, se houver.
 pub fn explicar(nome: &str) -> Result<String, Option<String>> {
     let nome = nome.trim();
+    if eh_codigo_de_erro(nome) {
+        return explicar_codigo(nome).ok_or(None);
+    }
     let sem_cerq = nome.trim_start_matches('#');
     // método de um tipo: "vetor.ordenar"
     if let Some((r, m)) = nome.split_once('.') {
@@ -442,6 +445,24 @@ pub fn explicar(nome: &str) -> Result<String, Option<String>> {
     }
     let todos = todos_os_nomes();
     Err(mais_parecido(nome, todos.iter().map(|s| s.as_str())).map(String::from))
+}
+
+/// `E3007`, `w0001`...: uma letra e quatro algarismos.
+pub fn eh_codigo_de_erro(nome: &str) -> bool {
+    let b = nome.as_bytes();
+    b.len() == 5 && b[0].is_ascii_alphabetic() && b[1..].iter().all(u8::is_ascii_digit)
+}
+
+/// Explicação de um código do catálogo de erros e avisos.
+pub fn explicar_codigo(codigo: &str) -> Option<String> {
+    let c = codigo.to_uppercase();
+    let titulo = gandr_diagnosticos::titulo_do_codigo(&c)?;
+    let mut s = format!("{c}: {titulo}");
+    if let Some(e) = gandr_diagnosticos::explicacao_longa(&c) {
+        s.push_str("\n\n");
+        s.push_str(e);
+    }
+    Some(s)
 }
 
 /// Todos os nomes que `explicar` conhece (para sugerir "você quis dizer").
@@ -693,6 +714,17 @@ pub fn do_programa(nome: &str, ctx: &Contexto, docs: &[Documentacao]) -> Option<
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn explica_codigos_de_erro() {
+        let t = explicar("e3007").unwrap();
+        assert!(t.starts_with("E3007: índice fora dos limites"), "{t}");
+        assert!(explicar("W0001").is_ok() || explicar("W0001") == Err(None));
+        assert_eq!(explicar("E9999"), Err(None));
+        assert!(
+            eh_codigo_de_erro("E3012") && !eh_codigo_de_erro("E30") && !eh_codigo_de_erro("para")
+        );
+    }
 
     #[test]
     fn explica_cada_categoria() {

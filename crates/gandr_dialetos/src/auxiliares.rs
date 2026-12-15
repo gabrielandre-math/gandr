@@ -410,6 +410,16 @@ função _g_ps_hora(parte: inteiro): inteiro {
 }"#,
     },
     Auxiliar {
+        nome: "_g_dl_aleatorio_entre",
+        deps: &[],
+        modulos: &["aleatório"],
+        codigo: r#"função _g_dl_aleatorio_entre(a: inteiro, b: inteiro): inteiro {
+    se a == b { retorna a }
+    se a > b { retorna aleatório.inteiro(b, a - 1) }
+    retorna aleatório.inteiro(a, b - 1)
+}"#,
+    },
+    Auxiliar {
         nome: "_g_dl_q",
         deps: &[],
         modulos: &[],

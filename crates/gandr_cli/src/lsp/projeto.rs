@@ -59,8 +59,13 @@ pub fn analisar(
 ) -> Analisado {
     let caminho = normalizar(caminho);
     let raiz = caminho.parent().map(Path::to_path_buf).unwrap_or_default();
+    let (opcoes, erro_pacote) = match crate::OpcoesProjeto::do_caminho(&caminho, ler) {
+        Ok(o) => (o, None),
+        Err(d) => (crate::OpcoesProjeto::default(), Some(d)),
+    };
     let mut c = Carregador {
         ler,
+        opcoes: &opcoes,
         modulos: Vec::new(),
         feitos: HashMap::new(),
         em_andamento: Vec::new(),
@@ -84,6 +89,7 @@ pub fn analisar(
         mut diags,
         ..
     } = c;
+    diags.extend(erro_pacote);
     if carregado.is_err() {
         diags.push(Diagnostico::erro(
             "E1000",
@@ -122,6 +128,7 @@ pub fn analisar(
     }
     if !erros_sintaxe {
         diags.extend(semanticos);
+        crate::pacote::aplicar_niveis_proprios(&modulos, &mut diags);
     }
     ordenar(&mut diags);
     diags.dedup_by(|a, b| {

@@ -1,0 +1,181 @@
+{
+  "função": {
+    "prefix": [
+      "função",
+      "funcao"
+    ],
+    "body": [
+      "função ${1:nome}(${2:parametro}: ${3:inteiro}): ${4:inteiro} {",
+      "\t${0:retorna ${2:parametro}}",
+      "}"
+    ],
+    "description": "Declara uma função"
+  },
+  "se": {
+    "prefix": "se",
+    "body": [
+      "se ${1:condição} {",
+      "\t${0}",
+      "}"
+    ],
+    "description": "Instrução se",
+    "contexto": [
+      "var condição = verdadeiro"
+    ]
+  },
+  "se senão": {
+    "prefix": [
+      "sesenão",
+      "se senão",
+      "sesenao"
+    ],
+    "body": [
+      "se ${1:condição} {",
+      "\t${2}",
+      "} senão {",
+      "\t${0}",
+      "}"
+    ],
+    "description": "Instrução se com senão",
+    "contexto": [
+      "var condição = verdadeiro"
+    ]
+  },
+  "para": {
+    "prefix": "para",
+    "body": [
+      "para ${1:i} de ${2:1} até ${3:10} {",
+      "\t${0}",
+      "}"
+    ],
+    "description": "Laço para com intervalo"
+  },
+  "para cada": {
+    "prefix": [
+      "paracada",
+      "para cada"
+    ],
+    "body": [
+      "para cada ${1:item} em ${2:lista} {",
+      "\t${0}",
+      "}"
+    ],
+    "description": "Laço para cada",
+    "contexto": [
+      "var lista = [1, 2, 3]"
+    ]
+  },
+  "enquanto": {
+    "prefix": "enquanto",
+    "body": [
+      "enquanto ${1:condição} {",
+      "\t${0}",
+      "}"
+    ],
+    "description": "Laço enquanto",
+    "contexto": [
+      "var condição = falso"
+    ]
+  },
+  "fazer enquanto": {
+    "prefix": [
+      "fazer",
+      "faça"
+    ],
+    "body": [
+      "fazer {",
+      "\t${0}",
+      "} enquanto ${1:condição}"
+    ],
+    "description": "Laço fazer ... enquanto",
+    "contexto": [
+      "var condição = falso"
+    ]
+  },
+  "repita até": {
+    "prefix": "repita",
+    "body": [
+      "repita {",
+      "\t${0}",
+      "} até ${1:condição}"
+    ],
+    "description": "Laço repita ... até",
+    "contexto": [
+      "var condição = verdadeiro"
+    ]
+  },
+  "escolha": {
+    "prefix": "escolha",
+    "body": [
+      "escolha ${1:valor} {",
+      "\tcaso ${2:1}: ${3:escreva(\"um\")}",
+      "\tcaso ${4:2}: ${5:escreva(\"dois\")}",
+      "\tpadrão: ${0:escreva(\"outro\")}",
+      "}"
+    ],
+    "description": "Instrução escolha",
+    "contexto": [
+      "var valor = 1"
+    ]
+  },
+  "escreva": {
+    "prefix": "escreva",
+    "body": [
+      "escreva(${1:\"texto\"})"
+    ],
+    "description": "Escreve na saída"
+  },
+  "leia": {
+    "prefix": [
+      "leia",
+      "ler"
+    ],
+    "body": [
+      "var ${1:idade} = leia.${2|inteiro,real|}()"
+    ],
+    "description": "Lê um número digitado"
+  },
+  "vetor": {
+    "prefix": [
+      "vetor",
+      "lista"
+    ],
+    "body": [
+      "var ${1:notas}: ${2:real}[] = [${0}]"
+    ],
+    "description": "Declara um vetor"
+  },
+  "importar": {
+    "prefix": "importar",
+    "body": [
+      "importar { ${2:raiz} } de ${1:matemática}"
+    ],
+    "description": "Importa nomes de um módulo"
+  },
+  "função de teste": {
+    "prefix": [
+      "@teste"
+    ],
+    "body": [
+      "@teste",
+      "função ${1:testa_algo}() {",
+      "\tafirmar.${2:igual}(${3:obtido}, ${4:esperado})",
+      "}"
+    ],
+    "description": "Função marcada com o decorador @teste",
+    "contexto": [
+      "var obtido = 1",
+      "var esperado = 1"
+    ]
+  },
+  "nível": {
+    "prefix": [
+      "#nível",
+      "nivel"
+    ],
+    "body": [
+      "#nível ${1|algoritmos1,algoritmos2,poo,estruturas,completo|}"
+    ],
+    "description": "Diretiva de nível da linguagem"
+  }
+}

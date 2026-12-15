@@ -23,6 +23,16 @@ pub struct Passo {
     pub saida: usize,
 }
 
+impl Passo {
+    pub fn instante(&self) -> Instante<'_> {
+        Instante {
+            retrato: &self.retrato,
+            trecho: self.trecho,
+            saida: self.saida,
+        }
+    }
+}
+
 /// Uma execução gravada.
 #[derive(Debug, Clone, Default)]
 pub struct Rastro {
@@ -220,20 +230,54 @@ fn montao_de(r: &Retrato) -> HashMap<u64, &Caixa> {
     r.montao.iter().map(|(id, c)| (*id, c)).collect()
 }
 
+/// Um instante da execução, para a explicação: o retrato, o trecho que ia
+/// executar e quantos bytes da saída já tinham sido escritos.
+pub struct Instante<'a> {
+    pub retrato: &'a Retrato,
+    pub trecho: Span,
+    pub saida: usize,
+}
+
 /// Explicação em texto do que a linha do passo `k - 1` fez (para o passo `k`),
 /// no estilo "linha 5: a variável `i` passou de 2 para 3".
 pub fn explicar(p: &Projeto, rastro: &Rastro, k: usize) -> String {
     let Some(atual) = rastro.passos.get(k) else {
         return String::new();
     };
-    if k == 0 {
+    let antes = k.checked_sub(1).map(|a| rastro.passos[a].instante());
+    explicar_entre(p, antes.as_ref(), &atual.instante(), &rastro.saida)
+}
+
+/// Explicação do que mudou entre dois instantes seguidos (sem o anterior,
+/// é o começo do programa). `saida` é a saída inteira da execução.
+pub fn explicar_entre(
+    p: &Projeto,
+    antes: Option<&Instante>,
+    atual: &Instante,
+    saida: &str,
+) -> String {
+    let Some(antes) = antes else {
         let (_, linha, _) = localizar(p, atual.trecho);
         return format!("o programa começa na linha {linha}");
-    }
-    let antes = &rastro.passos[k - 1];
+    };
     let (_, linha, _) = localizar(p, antes.trecho);
-    let ma = montao_de(&antes.retrato);
-    let md = montao_de(&atual.retrato);
+    frase_da_linha(linha, &fatos_entre(antes, atual, saida))
+}
+
+/// A frase de um passo a partir do que mudou nele.
+pub(crate) fn frase_da_linha(linha: usize, fatos: &[String]) -> String {
+    if fatos.is_empty() {
+        format!("linha {linha}: executada sem mudar a memória")
+    } else {
+        format!("linha {linha}: {}", fatos.join("; "))
+    }
+}
+
+/// O que mudou entre dois instantes seguidos: chamadas, retornos,
+/// variáveis e saída.
+pub(crate) fn fatos_entre(antes: &Instante, atual: &Instante, saida: &str) -> Vec<String> {
+    let ma = montao_de(antes.retrato);
+    let md = montao_de(atual.retrato);
     let mut fatos: Vec<String> = Vec::new();
     let qa = &antes.retrato.quadros;
     let qd = &atual.retrato.quadros;
@@ -273,8 +317,7 @@ pub fn explicar(p: &Projeto, rastro: &Rastro, k: usize) -> String {
         comparar(&qa[i].variaveis, &qd[i].variaveis, &mut fatos);
     }
     comparar(&antes.retrato.globais, &atual.retrato.globais, &mut fatos);
-    let escrito = rastro
-        .saida
+    let escrito = saida
         .get(antes.saida..atual.saida)
         .unwrap_or("")
         .trim_end_matches('\n');
@@ -290,11 +333,7 @@ pub fn explicar(p: &Projeto, rastro: &Rastro, k: usize) -> String {
             curto.replace('\n', "⏎")
         ));
     }
-    if fatos.is_empty() {
-        format!("linha {linha}: executada sem mudar a memória")
-    } else {
-        format!("linha {linha}: {}", fatos.join("; "))
-    }
+    fatos
 }
 
 fn visto_json(v: &Visto) -> Json {

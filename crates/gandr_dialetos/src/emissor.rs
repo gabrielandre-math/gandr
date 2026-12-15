@@ -1080,6 +1080,20 @@ impl Emissor {
             partes.push(p);
         }
         self.despejar_pre();
+        // `escreva("...\n")` sem quebra vira `escreva("...")` com a quebra do Gandr
+        let mut quebra = quebra;
+        if !quebra {
+            if let Some(sem) = partes.last().and_then(|u| sem_quebra_final(u)) {
+                quebra = true;
+                partes.pop();
+                if sem != "\"\"" || partes.is_empty() {
+                    partes.push(sem);
+                }
+                if partes.len() == 1 && partes[0] == "\"\"" {
+                    partes.clear();
+                }
+            }
+        }
         let mut linha = partes.join(", ");
         if partes.len() > 1 {
             linha.push_str(", separador: \"\"");
@@ -1732,4 +1746,25 @@ fn p_usa_aleatorio(p: &Programa) -> bool {
         })
     }
     em(&p.principal) || p.funcoes.iter().any(|f| em(&f.corpo))
+}
+
+/// Um literal de texto que termina com `\n` (`"total\n"`), sem essa quebra
+/// (`"total"`); `None` para qualquer outra expressão.
+fn sem_quebra_final(s: &str) -> Option<String> {
+    let corpo = s.strip_prefix('"')?.strip_suffix("\\n\"")?;
+    // o literal inteiro, sem aspas nem barras soltas no meio
+    let barras = corpo.chars().rev().take_while(|c| *c == '\\').count();
+    if barras % 2 == 1 || corpo.contains("${") {
+        return None;
+    }
+    let mut escapado = false;
+    for c in corpo.chars() {
+        match c {
+            _ if escapado => escapado = false,
+            '\\' => escapado = true,
+            '"' => return None,
+            _ => {}
+        }
+    }
+    Some(format!("\"{corpo}\""))
 }
