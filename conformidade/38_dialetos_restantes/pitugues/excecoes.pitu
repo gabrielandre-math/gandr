@@ -1,0 +1,12 @@
+funcao dividir(a, b):
+    se b == 0:
+        falhar "divisão por zero"
+    retorna a / b
+
+tente:
+    imprima(dividir(10, 2))
+    imprima(dividir(1, 0))
+pegue erro:
+    imprima("deu erro:", erro)
+finalmente:
+    imprima("fim")

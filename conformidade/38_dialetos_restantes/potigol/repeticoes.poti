@@ -1,0 +1,24 @@
+para i de 1 até 5 faça
+  imprima i
+  imprima " "
+fim
+escreva ""
+para i de 10 até 0 passo -5 faça
+  escreva "contagem {i}"
+fim
+frutas = ["maçã", "banana", "uva"]
+para f em frutas faça
+  escreva f
+fim
+var soma := 0
+var n := 1
+enquanto n <= 100 faça
+  soma := soma + n
+  n := n + 1
+fim
+escreva "soma de 1 a 100 = {soma}"
+para i de 1 até 3, j de 1 até 3 faça
+  imprima i * j
+  imprima " "
+fim
+escreva ""

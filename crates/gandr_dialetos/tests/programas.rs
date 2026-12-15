@@ -1,6 +1,6 @@
 //! Programas completos de cada dialeto: traduz, roda no Gandr e compara a saída.
 
-use gandr_dialetos::{dialeto_da_extensao, traduzir, Dialeto, Traducao};
+use gandr_dialetos::{dialeto_da_extensao, dialeto_do_arquivo, traduzir, Dialeto, Traducao};
 
 fn rodar(d: Dialeto, texto: &str, entrada: &str) -> (Traducao, String) {
     let t = traduzir(d, "teste", texto);
@@ -40,6 +40,107 @@ fn extensoes() {
     assert_eq!(dialeto_da_extensao("x.egua"), Some(Dialeto::Delegua));
     assert_eq!(dialeto_da_extensao("x.gandr"), None);
     assert_eq!(dialeto_da_extensao("semextensao"), None);
+    assert_eq!(dialeto_da_extensao("x.pitu"), Some(Dialeto::Pitugues));
+    assert_eq!(dialeto_da_extensao("x.pitugues"), Some(Dialeto::Pitugues));
+    assert_eq!(dialeto_da_extensao("x.poti"), Some(Dialeto::Potigol));
+    assert_eq!(dialeto_da_extensao("x.mapler"), Some(Dialeto::Mapler));
+    assert_eq!(dialeto_da_extensao("x.calango"), Some(Dialeto::Calango));
+    assert_eq!(dialeto_da_extensao("x.ipt"), Some(Dialeto::PortugolIpt));
+    assert_eq!(dialeto_da_extensao("x.birl"), Some(Dialeto::Birl));
+    assert_eq!(dialeto_da_extensao("x.prisma"), Some(Dialeto::Prisma));
+    assert_eq!(dialeto_da_extensao("x.tenda"), Some(Dialeto::Tenda));
+    assert_eq!(dialeto_da_extensao("x.guarani"), Some(Dialeto::Guarani));
+    for d in Dialeto::TODOS {
+        assert_eq!(Dialeto::pelo_nome(d.chave()), Some(d));
+        assert_eq!(Dialeto::pelo_nome(d.nome()), Some(d));
+        for e in d.extensoes() {
+            assert_eq!(dialeto_da_extensao(&format!("a.{e}")), Some(d));
+        }
+    }
+    assert_eq!(
+        Dialeto::pelo_nome("Portugol IPT"),
+        Some(Dialeto::PortugolIpt)
+    );
+    assert_eq!(Dialeto::pelo_nome("égua"), Some(Dialeto::Delegua));
+    assert_eq!(Dialeto::pelo_nome("klingon"), None);
+}
+
+#[test]
+fn diretiva_escolhe_o_dialeto() {
+    let t = "#dialeto pituguês\nimprima(1)\n";
+    assert_eq!(dialeto_do_arquivo("a.txt", t), Some(Dialeto::Pitugues));
+    // a diretiva vale mais que a extensão
+    assert_eq!(dialeto_do_arquivo("a.alg", t), Some(Dialeto::Pitugues));
+    assert_eq!(
+        dialeto_do_arquivo("a.txt", "\n// dialeto: visualg\n"),
+        Some(Dialeto::VisuAlg)
+    );
+    assert_eq!(
+        dialeto_do_arquivo("a.por", "programa {}"),
+        Some(Dialeto::PortugolStudio)
+    );
+    assert_eq!(dialeto_do_arquivo("a.txt", "imprima(1)"), None);
+    confere(Dialeto::Pitugues, t, "", "1\n");
+    // nome desconhecido na diretiva é erro
+    let r = traduzir(Dialeto::Pitugues, "a", "#dialeto klingon\nimprima(1)\n");
+    assert!(r.diagnosticos.iter().any(|d| d.codigo == "E1512"));
+}
+
+// ----------------------------------------------------------------------
+// Pituguês
+// ----------------------------------------------------------------------
+
+#[test]
+fn pitugues_blocos_por_recuo() {
+    confere(
+        Dialeto::Pitugues,
+        "total = 0\nfuncao somar(lista):\n    s = 0\n    para cada x em lista:\n        se x > 0:\n            s += x\n    retorna s\n\nimprima(somar([1, -2, 3]))\n",
+        "",
+        "4\n",
+    );
+}
+
+#[test]
+fn pitugues_declaracao_sobe_para_fora_do_bloco() {
+    // `maior` nasce dentro do `se`, mas é usada depois dele
+    confere(
+        Dialeto::Pitugues,
+        "x = 5\nse x > 3:\n    maior = Verdadeiro\nsenao:\n    maior = Falso\nimprima(maior)\n",
+        "",
+        "verdadeiro\n",
+    );
+}
+
+#[test]
+fn pitugues_f_string_e_chaves_escapadas() {
+    confere(
+        Dialeto::Pitugues,
+        "n = 3\nimprima(f\"{n} itens {{ok}}\")\n",
+        "",
+        "3 itens {ok}\n",
+    );
+}
+
+#[test]
+fn pitugues_parenteses_atravessam_linhas() {
+    confere(
+        Dialeto::Pitugues,
+        "v = soma = (1 +\n    2 +\n        3)\nimprima(v, soma)\n",
+        "",
+        "6 6\n",
+    );
+}
+
+#[test]
+fn pitugues_erros_de_recuo() {
+    let t = traduzir(
+        Dialeto::Pitugues,
+        "a",
+        "se 1 < 2:\n        x = 1\n    y = 2\n",
+    );
+    assert!(t.diagnosticos.iter().any(|d| d.codigo == "E1511"));
+    let t = traduzir(Dialeto::Pitugues, "a", "se 1 < 2:\nx = 1\n");
+    assert!(t.diagnosticos.iter().any(|d| d.codigo == "E1504"));
 }
 
 // ----------------------------------------------------------------------
@@ -597,4 +698,196 @@ fn traducao_enxuta() {
         t.codigo
     );
     assert!(!t.codigo.contains("\n\n\n"), "{}", t.codigo);
+}
+
+// ----------------------------------------------------------------------
+// Potigol
+// ----------------------------------------------------------------------
+
+#[test]
+fn potigol_indices_comecam_em_1() {
+    confere(
+        Dialeto::Potigol,
+        "v = [7, 8, 9]\ni = 2\nescreva v[1], v[i], v[i + 1]\n",
+        "",
+        "7 8 9\n",
+    );
+}
+
+#[test]
+fn potigol_ultimo_valor_e_o_resultado() {
+    confere(
+        Dialeto::Potigol,
+        "sinal(n: Inteiro): Texto\n  se n < 0 então\n    \"negativo\"\n  senãose n == 0 então\n    \"zero\"\n  senão\n    \"positivo\"\n  fim\nfim\nescreva sinal(-3), sinal(0), sinal(5)\n",
+        "",
+        "negativo zero positivo\n",
+    );
+}
+
+#[test]
+fn potigol_troca_paralela() {
+    confere(
+        Dialeto::Potigol,
+        "var a := 1\nvar b := 2\na, b := b, a\nescreva a, b\n",
+        "",
+        "2 1\n",
+    );
+}
+
+#[test]
+fn potigol_leitura() {
+    confere(
+        Dialeto::Potigol,
+        "n = leia_inteiro\nx = leia_real\nescreva n * 2, x + 1\n",
+        "21\n0.5\n",
+        "42 1.5\n",
+    );
+}
+
+#[test]
+fn calango_palavras_sem_caixa_e_nomes_com_caixa() {
+    confere(
+        Dialeto::Calango,
+        "algoritmo a;\nPRINCIPAL\n    inteiro x <- 1, X <- 2;\n    ESCREVAL(x, \" \", X);\nfimprincipal\n",
+        "",
+        "1 2\n",
+    );
+}
+
+#[test]
+fn calango_funcao_e_leitura() {
+    confere(
+        Dialeto::Calango,
+        "algoritmo a;\nfuncao inteiro dobro(inteiro n)\n    retorna n * 2;\nfimFuncao\nprincipal\n    inteiro n;\n    leia(n);\n    escreval(dobro(n));\nfimPrincipal\n",
+        "21\n",
+        "42\n",
+    );
+}
+
+#[test]
+fn calango_erro_nao_cascateia() {
+    let t = traduzir(
+        Dialeto::Calango,
+        "a",
+        "algoritmo a;\nprincipal\n    se 1 > 0 entao\n        escreval(1);\nfimPrincipal\n",
+    );
+    assert_eq!(t.diagnosticos.len(), 1, "{:?}", t.diagnosticos);
+    assert_eq!(t.diagnosticos[0].codigo, "E1504");
+}
+
+#[test]
+fn mapler_vetor_de_1_e_modulo() {
+    confere(
+        Dialeto::Mapler,
+        "variaveis\n    v: vetor[1..3] de inteiro;\n    i: inteiro;\n    m: modulo;\ninicio\n    para i de 1 ate 3 faca\n        v[i] <- i * 10;\n    fim para;\n    m;\nfim\nmodulo m;\ninicio\n    escrever v[1] + v[3];\nfim;\n",
+        "",
+        "40\n",
+    );
+}
+
+#[test]
+fn ipt_escolhe_e_diferente() {
+    confere(
+        Dialeto::PortugolIpt,
+        "inicio\n    inteiro x <- 2\n    se x =/= 3 entao\n        escrever \"diferente\"\n    fimse\n    escolhe x\n        caso 1: escrever \"um\"\n        caso 2: escrever \"dois\"\n        defeito: escrever \"outro\"\n    fimescolhe\nfim\n",
+        "",
+        "diferente\ndois\n",
+    );
+}
+
+#[test]
+fn ipt_sem_funcoes() {
+    let t = traduzir(Dialeto::PortugolIpt, "a", "inicio\n    funcao f()\nfim\n");
+    assert_eq!(t.diagnosticos[0].codigo, "E1506");
+}
+
+#[test]
+fn birl_printf_e_chamada_em_valor() {
+    confere(
+        Dialeto::Birl,
+        "OH O HOME AI PO (MONSTRO DOBRO(MONSTRO N))\n    BORA CUMPADE N * 2;\nBIRL\nHORA DO SHOW\n    MONSTRO X = 1 + AJUDA O MALUCO TA DOENTE DOBRO(4);\n    CE QUER VER ESSA PORRA? (\"[%3d] %.1f %s\\n\", X, 2.26, \"ok\");\n    BORA CUMPADE 0;\nBIRL\n",
+        "",
+        "[  9] 2.3 ok\n",
+    );
+}
+
+#[test]
+fn prisma_concatenacao_tamanho_e_divisao_inteira() {
+    confere(
+        Dialeto::Prisma,
+        "-- comentário\nlocal t = \"ab\" .. 1 .. 2\nimprima(t, #t, 7 /. 2)\n",
+        "",
+        "ab12 4 3\n",
+    );
+}
+
+#[test]
+fn prisma_ternario_e_para_numerico() {
+    confere(
+        Dialeto::Prisma,
+        "para i = 1, 3 faca\n    imprima(i % 2 == 0 ? \"par\" ou \"ímpar\")\nfim\n",
+        "",
+        "ímpar\npar\nímpar\n",
+    );
+}
+
+#[test]
+fn prisma_global_vista_na_funcao() {
+    confere(
+        Dialeto::Prisma,
+        "contador = 0\nfuncao conta()\n    contador = contador + 1\nfim\nconta()\nconta()\nimprima(contador)\n",
+        "",
+        "2\n",
+    );
+}
+
+#[test]
+fn tenda_e_e_nao_e() {
+    confere(
+        Dialeto::Tenda,
+        "seja x = 2\nexiba(x é 2, x não é 2, x é 2 e x não é 3)\n",
+        "",
+        "verdadeiro falso verdadeiro\n",
+    );
+}
+
+#[test]
+fn tenda_se_com_e_sem_faca() {
+    confere(
+        Dialeto::Tenda,
+        "seja n = 5\nse n > 3 então faça exiba(\"a\") fim senão faça exiba(\"b\") fim\nse n < 3 então\n    exiba(\"c\")\nsenão\n    exiba(\"d\")\nfim\n",
+        "",
+        "a\nd\n",
+    );
+}
+
+#[test]
+fn tenda_ate_fora_do_para() {
+    let t = traduzir(Dialeto::Tenda, "a", "seja l = 1 até 3\n");
+    assert_eq!(t.diagnosticos[0].codigo, "E1506");
+}
+
+#[test]
+fn guarani_hai() {
+    confere(Dialeto::Guarani, "hai(\"Mba'e\", 1 + 1)\n", "", "Mba'e 2\n");
+}
+
+#[test]
+fn potigol_propriedade_dentro_da_interpolacao() {
+    confere(
+        Dialeto::Potigol,
+        "nomes = [\"Ana\", \"Bia\"]\nescreva \"{nomes.tamanho} nomes, o primeiro é {nomes[1]}\"\n",
+        "",
+        "2 nomes, o primeiro é Ana\n",
+    );
+}
+
+#[test]
+fn pitugues_intervalo_como_o_range() {
+    confere(
+        Dialeto::Pitugues,
+        "para i em intervalo(3):\n    escreva(i)\npara i em intervalo(10, 0, -4):\n    escreva(i)\nn = 2\npara i em intervalo(1, n + 1):\n    escreva(i * 10)\n",
+        "",
+        "0\n1\n2\n10\n6\n2\n10\n20\n",
+    );
 }

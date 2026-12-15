@@ -1,0 +1,19 @@
+variaveis
+    contador: inteiro;
+    incrementar, mostrar: modulo;
+inicio
+    contador <- 0;
+    incrementar;
+    incrementar;
+    mostrar;
+fim
+
+modulo incrementar;
+inicio
+    contador <- contador + 1;
+fim;
+
+modulo mostrar;
+inicio
+    escrever "contador = ", contador;
+fim;

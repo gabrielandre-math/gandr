@@ -1,0 +1,8 @@
+// variáveis com seja
+seja nome = "Tenda"
+seja ano = 2023
+exiba("Olá, " + nome + "!")
+exiba(ano + 1)
+seja x = 10
+x = x * 2 + 1
+exiba(x, x % 4, x / 2)

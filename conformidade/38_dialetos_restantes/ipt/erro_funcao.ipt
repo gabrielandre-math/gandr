@@ -1,0 +1,4 @@
+inicio
+    funcao dobro(x)
+    escrever 1
+fim

@@ -1,0 +1,13 @@
+seja soma = 0
+para cada i em 1 até 10 faça
+    soma = soma + i
+fim
+exiba(soma)
+para cada nome em ["Ana", "Bia", "Caio"] faça
+    exiba("Olá, " + nome)
+fim
+seja n = 1
+enquanto n < 50 faça
+    n = n * 2
+fim
+exiba(n)

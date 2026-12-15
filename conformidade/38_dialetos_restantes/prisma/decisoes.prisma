@@ -1,0 +1,19 @@
+local nota = leia()
+nota = numero(nota)
+se nota >= 7 entao
+    imprima("aprovado")
+senaose nota >= 5 entao
+    imprima("recuperação")
+senao
+    imprima("reprovado")
+fim
+local faixa = nota > 8 ? "ótima" ou "comum"
+imprima("nota " .. faixa)
+escolha nota
+    caso 10 entao imprima("máxima")
+    caso 6, 7 entao imprima("passou raspando ou quase")
+    padrao entao imprima("outra")
+fim
+se nao (nota == 0) e nota ~= 1 entao
+    imprima("nem zero nem um")
+fim

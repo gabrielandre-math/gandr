@@ -1,0 +1,26 @@
+quadrado(x: Inteiro) = x * x
+media(a, b: Real): Real = (a + b) / 2
+fatorial(n: Inteiro): Inteiro
+  se n <= 1 então
+    1
+  senão
+    n * fatorial(n - 1)
+  fim
+fim
+mdc(a, b: Inteiro): Inteiro
+  se b == 0 então
+    retorne a
+  fim
+  mdc(b, a mod b)
+fim
+saudar(nome: Texto)
+  escreva "Bom dia, {nome}"
+fim
+escreva quadrado(9), media(3, 4)
+para i de 0 até 6 faça
+  imprima fatorial(i)
+  imprima " "
+fim
+escreva ""
+escreva mdc(48, 18)
+saudar("Ana")

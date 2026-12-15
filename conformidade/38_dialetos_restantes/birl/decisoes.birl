@@ -1,0 +1,15 @@
+HORA DO SHOW
+    MONSTRO PESO;
+    QUE QUE CE QUER MONSTRAO? ("%d", &PESO);
+    ELE QUE A GENTE QUER? (PESO > 100)
+        CE QUER VER ESSA PORRA? ("monstro\n");
+    QUE NAO VAI DAR O QUE? (PESO > 70)
+        CE QUER VER ESSA PORRA? ("quase lá\n");
+    NAO VAI DAR NAO
+        CE QUER VER ESSA PORRA? ("frango\n");
+    BIRL
+    ELE QUE A GENTE QUER? (PESO != 0 && !(PESO < 0))
+        CE QUER VER ESSA PORRA? ("peso válido: %d\n", PESO);
+    BIRL
+    BORA CUMPADE 0;
+BIRL

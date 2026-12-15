@@ -1,0 +1,9 @@
+inicio
+    constante real PI <- 3.14159
+    real raio <- 2
+    real area
+    area <- PI * raio * raio
+    escrever "área = ", area
+    escrever "verdadeiro xou verdadeiro = ", verdadeiro xou verdadeiro
+    escrever 7 / 2, " ", 7 % 2
+fim

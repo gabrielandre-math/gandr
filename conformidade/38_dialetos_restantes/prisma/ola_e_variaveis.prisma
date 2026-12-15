@@ -1,0 +1,12 @@
+-- variáveis locais e globais
+local nome = "Prisma"
+local a, b = 7, 2
+total = a + b
+imprima("Olá, " .. nome .. "!")
+imprima(a, b, total)
+imprima(a * b, a - b, a % b)
+imprima("divisão inteira: " .. a /. b)
+imprima("tamanho do nome: " .. #nome)
+a += 10
+b *= 3
+imprima(a, b)

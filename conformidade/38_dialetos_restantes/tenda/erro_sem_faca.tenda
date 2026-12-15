@@ -1,0 +1,4 @@
+seja i = 0
+enquanto i < 3
+    i = i + 1
+fim

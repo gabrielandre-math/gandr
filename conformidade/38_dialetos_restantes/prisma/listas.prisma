@@ -1,0 +1,11 @@
+local numeros = [5, 3, 8, 1]
+local maior = numeros[0]
+para cada x em numeros faca
+    se x > maior entao maior = x fim
+fim
+imprima("maior = " .. maior)
+imprima("quantidade = " .. #numeros)
+local pessoa = {nome: "Ana", idade: 20}
+imprima(pessoa["nome"] .. " tem " .. pessoa["idade"] .. " anos")
+numeros[1] = 30
+imprima(numeros)

@@ -1,0 +1,16 @@
+algoritmo vetores;
+principal
+    inteiro v[5];
+    inteiro i, maior;
+    para i de 0 ate 4 faca
+        v[i] <- (i + 1) * (i + 1);
+    fimPara
+    maior <- v[0];
+    para i de 1 ate 4 faca
+        se v[i] > maior entao
+            maior <- v[i];
+        fimSe
+    fimPara
+    escreval("maior = ", maior);
+    escreval("v[2] = ", v[2]);
+fimPrincipal

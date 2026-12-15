@@ -1,0 +1,7 @@
+nome = leia()
+idade = inteiro(leia())
+imprima("Nome:", nome)
+se idade >= 18:
+    imprima("maior de idade")
+senao:
+    imprima("menor de idade")

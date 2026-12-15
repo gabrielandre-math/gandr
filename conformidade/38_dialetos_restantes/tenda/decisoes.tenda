@@ -1,0 +1,15 @@
+seja idade = leia()
+idade = inteiro(idade)
+se idade >= 18 então faça
+    exiba("maior de idade")
+fim senão faça
+    exiba("menor de idade")
+fim
+se idade é 17 então faça exiba("quase lá") fim
+se idade não é 0 e não (idade < 0) então
+    exiba("idade válida")
+senão se idade é 0 então
+    exiba("recém-nascido")
+senão
+    exiba("idade inválida")
+fim

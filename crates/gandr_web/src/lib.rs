@@ -462,16 +462,9 @@ pub fn funcoes(codigo: &str) -> Json {
     Json::Lista(nomes)
 }
 
-/// Dialeto pelo nome (`visualg`, `portugol`, `delegua`) ou pela extensão (`alg`, `por`, `egua`).
+/// Dialeto pelo nome (`visualg`, `portugol`, `delegua`, `pitugues`...) ou pela extensão (`alg`, `por`, `pitu`...).
 fn dialeto(nome: &str) -> Option<gandr_dialetos::Dialeto> {
-    use gandr_dialetos::Dialeto;
-    let n = sem_acentos(nome.trim().trim_start_matches('.')).to_lowercase();
-    match n.as_str() {
-        "visualg" | "alg" => Some(Dialeto::VisuAlg),
-        "portugol" | "portugol studio" | "portugolstudio" | "por" => Some(Dialeto::PortugolStudio),
-        "delegua" | "egua" => Some(Dialeto::Delegua),
-        _ => None,
-    }
+    gandr_dialetos::Dialeto::pelo_nome(nome)
 }
 
 /// Traduz um programa de um dialeto para Gandr:
@@ -484,15 +477,14 @@ pub fn traduzir(nome_dialeto: &str, codigo: &str) -> Json {
             .com("codigo", Json::Nulo)
             .com(
                 "erro",
-                format!("dialeto desconhecido {nome_dialeto:?} (use visualg, portugol ou delegua)"),
+                format!(
+                    "dialeto desconhecido {nome_dialeto:?} (use {})",
+                    gandr_dialetos::Dialeto::TODOS.map(|d| d.chave()).join(", ")
+                ),
             )
             .com("diagnosticos", Json::Lista(Vec::new()));
     };
-    let ext = match d {
-        gandr_dialetos::Dialeto::VisuAlg => "alg",
-        gandr_dialetos::Dialeto::PortugolStudio => "por",
-        gandr_dialetos::Dialeto::Delegua => "delegua",
-    };
+    let ext = d.extensoes()[0];
     let t = gandr_dialetos::traduzir(d, &format!("programa.{ext}"), codigo);
     let erro = t.tem_erros();
     Json::objeto()

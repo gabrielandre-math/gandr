@@ -1,0 +1,10 @@
+nome = leia_texto
+idade = leia_inteiro
+altura = leia_real
+escreva "{nome} tem {idade} anos"
+escreva "dobro da altura: {altura * 2}"
+se idade >= 18 então
+  escreva "maior de idade"
+senão
+  escreva "menor de idade"
+fim

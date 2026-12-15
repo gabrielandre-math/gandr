@@ -601,7 +601,7 @@ fn preparar(ex: &Exercicio, caminho: &Path, original: &str) -> Preparo {
         recusada: false,
     };
     // dialetos
-    if let Some(d) = gandr_dialetos::dialeto_da_extensao(&nome) {
+    if let Some(d) = gandr_dialetos::dialeto_do_arquivo(&nome, original) {
         let t = gandr_dialetos::traduzir(d, &nome, original);
         if t.tem_erros() {
             let erros: Vec<Diagnostico> =
@@ -1358,7 +1358,7 @@ fn nota_da_rubrica(criterios: &[ResultadoCriterio]) -> f64 {
 pub fn codigo_gandr(caminho: &Path) -> Option<String> {
     let texto = std::fs::read_to_string(caminho).ok()?.replace("\r\n", "\n");
     let nome = caminho.file_name()?.to_string_lossy().to_string();
-    match gandr_dialetos::dialeto_da_extensao(&nome) {
+    match gandr_dialetos::dialeto_do_arquivo(&nome, &texto) {
         Some(d) => {
             let t = gandr_dialetos::traduzir(d, &nome, &texto);
             (!t.tem_erros()).then_some(t.codigo)

@@ -1,0 +1,7 @@
+erro[E1504]: esperava `fim`, mas encontrou o fim do arquivo
+ --> erro_fim.poti:4:1
+  |
+4 | 
+  | ^ aqui devia vir `fim`
+  |
+  = saiba mais: gandr explicar E1504

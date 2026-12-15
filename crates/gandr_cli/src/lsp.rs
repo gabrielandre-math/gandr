@@ -581,11 +581,10 @@ fn uri_de(p: &Json) -> Option<String> {
 }
 
 fn idioma_de(uri: &str, lingua: &str) -> Idioma {
-    match lingua {
-        "visualg" => return Idioma::Dialeto(Dialeto::VisuAlg),
-        "portugol" => return Idioma::Dialeto(Dialeto::PortugolStudio),
-        "delegua" => return Idioma::Dialeto(Dialeto::Delegua),
-        _ => {}
+    if lingua != "gandr" {
+        if let Some(d) = Dialeto::pelo_nome(lingua) {
+            return Idioma::Dialeto(d);
+        }
     }
     match dialeto_da_extensao(&texto::decodificar(uri)) {
         Some(d) => Idioma::Dialeto(d),
