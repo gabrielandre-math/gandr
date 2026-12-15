@@ -34,6 +34,7 @@
 //! | `verificar_projeto` | projeto |
 //! | `executar_projeto` | projeto, entrada, limite (`f64`) |
 //! | `rastrear_projeto` | projeto, entrada, máximo de passos (`f64`) |
+//! | `executar_interativo` | projeto, entrada, respostas (lista JSON), perguntar (`f64`, 1 = sim), limite (`f64`) |
 //! | `repl_avaliar` | trecho digitado no terminal, limite (`f64`) |
 //! | `repl_reiniciar` | (nada; responde `{}`) |
 //! | `testar_projeto` | projeto, arquivo de testes (vazio: todos), filtro, limite por teste (`f64`) |
@@ -41,6 +42,13 @@
 //! Um "projeto" é o JSON `{"principal": caminho, "arquivos": {caminho: texto}}`
 //! descrito em [`crate::projeto`]. Se ele não puder ser lido, a resposta é
 //! `{"erro_interno": mensagem}`.
+//!
+//! `executar_interativo` é a única que usa uma função importada:
+//! `gandr.pedir_linha(texto, n, buf, cap) -> i32`, chamada quando o programa
+//! pede uma linha que não está na entrada (veja [`crate::entrada_web`]). A
+//! página recebe o que o programa escreveu desde o último pedido, escreve a
+//! resposta em `buf` (até `cap` bytes) e devolve o tamanho, ou -1 para "fim da
+//! entrada" e -2 para "ainda não há resposta" (modo de reexecução).
 //!
 //! Antes de executar ou rastrear, a página informa a hora e a semente do
 //! aleatório com `definir_relogio(ms)` e `definir_semente(s)` (no navegador
@@ -343,4 +351,41 @@ pub unsafe extern "C" fn repl_avaliar(t: *const u8, tn: usize, limite: f64) -> *
 pub extern "C" fn repl_reiniciar() -> *mut u8 {
     crate::repl_reiniciar();
     responder_json(Json::objeto())
+}
+
+/// # Safety
+/// Cada par `(ptr, n)` precisa apontar para `n` bytes válidos.
+#[no_mangle]
+pub unsafe extern "C" fn executar_interativo(
+    p: *const u8,
+    pn: usize,
+    e: *const u8,
+    en: usize,
+    r: *const u8,
+    rn: usize,
+    perguntar: f64,
+    limite: f64,
+) -> *mut u8 {
+    match projeto(p, pn) {
+        Ok(pr) => {
+            let respostas: Vec<String> = Json::ler(&texto(r, rn))
+                .ok()
+                .and_then(|j| {
+                    j.lista().map(|xs| {
+                        xs.iter()
+                            .filter_map(|x| x.texto().map(String::from))
+                            .collect()
+                    })
+                })
+                .unwrap_or_default();
+            responder_json(crate::executar_interativo(
+                &pr,
+                &texto(e, en),
+                &respostas,
+                perguntar >= 1.0,
+                numero(limite),
+            ))
+        }
+        Err(r) => r,
+    }
 }

@@ -19,7 +19,8 @@ O que o editor faz:
   projeto, SOLID, testes), alguns com vários arquivos;
 - verifica o código enquanto você digita, sublinha os erros e lista os problemas
   (clique para ir à linha, "Explicar" mostra a explicação do código do erro);
-- executa o programa, com um campo de entrada (cada linha é lida por um `leia()`);
+- executa o programa com `leia` interativo: lê primeiro o campo de entrada e,
+  quando ele acaba, pergunta na própria saída, como num terminal;
 - passo a passo com painel de memória: linha do tempo, voltar e avançar (setas do
   teclado), pilha de chamadas, variáveis globais, objetos, vetores e dicionários
   com setas para as referências e destaque do que mudou em cada passo;
@@ -56,7 +57,17 @@ servidor estático, por exemplo:
 python3 -m http.server -d web/dist 8000
 ```
 
-e abra `http://localhost:8000/`.
+e abra `http://localhost:8000/`. Para o `leia` interativo esperar a resposta
+sem rodar o programa de novo (veja abaixo), use o servidor que manda os
+cabeçalhos de isolamento de origem:
+
+```sh
+python3 web/servir.py          # porta 8000, pasta web/dist
+```
+
+Numa hospedagem, os cabeçalhos são `Cross-Origin-Opener-Policy: same-origin`
+e `Cross-Origin-Embedder-Policy: require-corp`. Sem eles tudo funciona, só o
+`leia` interativo usa o modo de reexecução.
 
 ## Testes
 
@@ -137,6 +148,36 @@ sem erro com a sua entrada.
 
 Um exemplo aberto é um projeto temporário: só é guardado no navegador quando
 você muda alguma coisa nele.
+
+## Entrada interativa (`leia`)
+
+Ao executar, o programa lê primeiro as linhas do campo **Entrada** (a entrada
+prévia, como antes). Quando elas acabam e o programa pede mais uma linha, a
+Saída mostra o que ele escreveu até ali e um campo para responder. A resposta
+aparece destacada no meio da saída, como num terminal. **Encerrar entrada**
+(ou Ctrl+D no campo) faz o próximo `leia` avisar que a entrada acabou (E3030),
+como no terminal. O botão Parar interrompe a espera.
+
+Há dois modos, escolhidos sozinhos:
+
+- **Esperar no trabalhador** (quando o navegador libera `SharedArrayBuffer`,
+  o que exige isolamento de origem; veja `servir.py`). O `.wasm` chama a função
+  importada `gandr.pedir_linha`; o trabalhador manda à página o que o programa
+  escreveu e fica parado em `Atomics.wait` até a página escrever a resposta num
+  `SharedArrayBuffer` e acordá-lo. O programa roda uma vez só.
+- **Reexecução** (sem `SharedArrayBuffer`). No primeiro pedido sem resposta o
+  programa para ali (o que um `tente` fizesse depois disso é descartado) e a
+  página mostra a saída e o campo. Com a resposta, o programa roda de novo desde
+  o começo com as respostas acumuladas, a mesma semente do aleatório e o mesmo
+  relógio, então a saída até o pedido sai igual; e assim por diante até o fim.
+  O custo é rodar o começo do programa uma vez por resposta; para programas de
+  aula isso não se nota. Um programa que leia arquivos ou dependa de algo de
+  fora do Gandr poderia, em tese, se comportar diferente numa reexecução, mas
+  no navegador não há nada assim.
+
+O passo a passo (painel Memória) e os testes de exercício continuam usando só
+o campo de entrada. A função no Rust é `gandr_web::executar_interativo`
+(módulo `entrada_web`); é a única exportação que usa uma função importada.
 
 ## Terminal
 

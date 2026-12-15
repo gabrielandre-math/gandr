@@ -12,6 +12,7 @@
 //! certo mesmo com acentos e emojis.
 
 pub mod abi;
+pub mod entrada_web;
 pub mod projeto;
 pub mod terminal;
 pub mod testador_web;
@@ -26,6 +27,7 @@ use gandr_sintaxe::ast::{InstrK, MembroK, Programa};
 use gandr_sintaxe::token::{ParteTexto, Tk};
 use gandr_vm::Captura;
 
+pub use entrada_web::executar_interativo;
 pub use projeto::{Mapa, ProjetoWeb};
 pub use terminal::{repl_avaliar, repl_reiniciar};
 pub use testador_web::testar_projeto;
@@ -202,7 +204,7 @@ pub(crate) fn erro_json(mapa: &Mapa, e: &gandr_vm::ErroExec) -> Json {
     }
 }
 
-fn contadores_json(c: &gandr_vm::Contadores) -> Json {
+pub(crate) fn contadores_json(c: &gandr_vm::Contadores) -> Json {
     Json::objeto()
         .com("passos", c.passos)
         .com("comparacoes", c.comparacoes)
@@ -517,6 +519,8 @@ pub fn versao() -> &'static str {
 
 #[cfg(test)]
 mod testes;
+#[cfg(test)]
+mod testes_entrada;
 #[cfg(test)]
 mod testes_projeto;
 #[cfg(test)]
