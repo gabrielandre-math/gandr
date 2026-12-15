@@ -215,6 +215,7 @@ impl Vm {
         let mut metodos: HashMap<Rc<str>, Valor> = HashMap::new();
         let mut obter = HashMap::new();
         let mut definir = HashMap::new();
+        let mut restritos: HashMap<Rc<str>, (u32, u8)> = HashMap::new();
         for i in &interfaces {
             ancestrais.extend(i.ancestrais.iter().copied());
             for (k, v) in &i.metodos {
@@ -230,8 +231,10 @@ impl Vm {
             }
             obter.extend(p.obter.iter().map(|(k, v)| (k.clone(), v.clone())));
             definir.extend(p.definir.iter().map(|(k, v)| (k.clone(), v.clone())));
+            restritos.extend(p.restritos.iter().map(|(k, v)| (k.clone(), *v)));
         }
         for m in &mesclas {
+            restritos.extend(m.restritos.iter().map(|(k, v)| (k.clone(), *v)));
             ancestrais.extend(m.ancestrais.iter().copied());
             for c in &m.campos {
                 if !campos.contains(c) {
@@ -252,6 +255,9 @@ impl Vm {
         }
         if let Some(f) = iniciar {
             iniciares.push(f);
+        }
+        for (nome, vis) in &d.restritos {
+            restritos.insert(nome.clone(), (d.global, *vis));
         }
         let mut metodos_estaticos = HashMap::new();
         let mut nomes_metodos = Vec::new();
@@ -302,6 +308,7 @@ impl Vm {
             decoradores_membros: d.decoradores_membros.clone(),
             nomes_metodos,
             nomes_estaticos,
+            restritos,
         };
         Ok(Valor::Classe(Rc::new(classe)))
     }
@@ -434,6 +441,56 @@ impl Vm {
     }
 
     // ----- membros ------------------------------------------------------------------
+
+    /// Confere `privado` e `protegido` num acesso que o verificador não
+    /// pôde conferir (objeto do tipo `qualquer`). `classe` é a global da
+    /// classe em cujo corpo está o código que faz o acesso.
+    pub(crate) fn conferir_visibilidade(
+        &self,
+        alvo: &Valor,
+        nome: &str,
+        classe: Option<u32>,
+    ) -> Resultado<()> {
+        let Valor::Objeto(o) = alvo else {
+            return Ok(());
+        };
+        let Some(&(dona, vis)) = o.classe.restritos.get(nome) else {
+            return Ok(());
+        };
+        let pode = match (vis, classe) {
+            (_, Some(c)) if c == dona => true,
+            (1, Some(c)) => matches!(
+                self.globais.get(c as usize),
+                Some(Valor::Classe(rt)) if rt.ancestrais.contains(&dona)
+            ),
+            _ => false,
+        };
+        if pode {
+            return Ok(());
+        }
+        let nome_dona = match self.globais.get(dona as usize) {
+            Some(Valor::Classe(rt)) => rt.nome.clone(),
+            _ => o.classe.nome.clone(),
+        };
+        let (palavra, quem) = if vis == 2 {
+            (
+                "privado",
+                format!("só os métodos de `{nome_dona}` podem usá-lo"),
+            )
+        } else {
+            (
+                "protegido",
+                format!("só `{nome_dona}` e as classes que herdam dela podem usá-lo"),
+            )
+        };
+        Err(
+            ErroExec::novo("E3031", format!("`{nome}` é {palavra} em `{nome_dona}`"))
+                .explicando(format!(
+            "{quem}; o valor tem tipo `qualquer`, então a regra foi conferida durante a execução"
+        ))
+                .sugerindo("use um método público da classe, ou um `obter`"),
+        )
+    }
 
     /// `obj.nome`: a pilha tem [obj]. Pode entrar num acessor `obter`.
     pub(crate) fn obter_membro(&mut self, nome: &str) -> Resultado<()> {
@@ -996,6 +1053,7 @@ fn classe_vazia(
         decoradores_membros: Vec::new(),
         nomes_metodos: Vec::new(),
         nomes_estaticos: Vec::new(),
+        restritos: HashMap::new(),
     }
 }
 

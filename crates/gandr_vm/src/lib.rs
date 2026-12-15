@@ -1450,6 +1450,10 @@ impl Vm {
                     let nome = texto_constante(&proto, c);
                     salvar!();
                     self.span_atual = proto.spans[ip - 1];
+                    if dinamico(&proto, ip) {
+                        let alvo = self.pilha.last().unwrap_or(&Valor::Nulo);
+                        tentar!(self.conferir_visibilidade(alvo, &nome, proto.classe));
+                    }
                     tentar!(self.obter_membro(&nome));
                     restaurar!();
                 }
@@ -1458,12 +1462,20 @@ impl Vm {
                     let nome = texto_constante(&proto, c);
                     salvar!();
                     self.span_atual = proto.spans[ip - 1];
+                    if dinamico(&proto, ip) {
+                        let alvo = &self.pilha[self.pilha.len() - 2];
+                        tentar!(self.conferir_visibilidade(alvo, &nome, proto.classe));
+                    }
                     tentar!(self.guardar_membro(&nome));
                 }
                 Op::ChamaMetodoNome(c, n) => {
                     let nome = texto_constante(&proto, c);
                     salvar!();
                     self.span_atual = proto.spans[ip - 1];
+                    if dinamico(&proto, ip) {
+                        let alvo = &self.pilha[self.pilha.len() - n as usize - 1];
+                        tentar!(self.conferir_visibilidade(alvo, &nome, proto.classe));
+                    }
                     tentar!(self.chamar_metodo_nome(&nome, n as usize));
                     restaurar!();
                 }
@@ -1618,6 +1630,12 @@ pub fn erro_tempo(limite: std::time::Duration) -> ErroExec {
 
 /// Os limites da execução (passos, memória, tempo) param o programa: um
 /// `tente` não os trata.
+/// A instrução que acabou de ser lida (em `ip - 1`) acessa um membro de um
+/// valor `qualquer`?
+fn dinamico(proto: &Proto, ip: usize) -> bool {
+    !proto.dinamicos.is_empty() && proto.dinamicos.binary_search(&(ip as u32 - 1)).is_ok()
+}
+
 pub fn erro_de_limite(codigo: &str) -> bool {
     matches!(codigo, "E3021" | "E3022" | "E3023" | "E3024" | "E0000")
 }
