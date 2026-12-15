@@ -3184,6 +3184,7 @@ impl<'c> Verificador<'c> {
             return Tipo::Erro;
         };
         self.a.metodos.insert(e.id, idx as u32);
+        self.nivel_do_metodo_de_texto(rec, nome, span_nome);
         let sig = self.ctx.metodos[idx].clone();
         let mut ligados = HashMap::new();
         let g = |c: u8| BASE_GENERICO + (c - b'A') as u32;
