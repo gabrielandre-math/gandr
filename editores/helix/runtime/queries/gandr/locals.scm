@@ -101,6 +101,9 @@
 (declaracao_funcao
   nome: (identificador) @local.definition)
 
+(assinatura_externa
+  nome: (identificador) @local.definition)
+
 (parametro
   nome: (identificador) @local.definition)
 

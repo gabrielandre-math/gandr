@@ -675,6 +675,42 @@
     }
   },
   {
+    "type": "assinatura_externa",
+    "named": true,
+    "fields": {
+      "nome": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identificador",
+            "named": true
+          }
+        ]
+      },
+      "parametros": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "parametros",
+            "named": true
+          }
+        ]
+      },
+      "retorno": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "_tipo",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "atribuicao",
     "named": true,
     "fields": {
@@ -804,6 +840,10 @@
         },
         {
           "type": "declaracao_extensao",
+          "named": true
+        },
+        {
+          "type": "declaracao_externa",
           "named": true
         },
         {
@@ -1279,6 +1319,10 @@
           "named": true
         },
         {
+          "type": "declaracao_externa",
+          "named": true
+        },
+        {
           "type": "declaracao_funcao",
           "named": true
         },
@@ -1419,6 +1463,10 @@
         },
         {
           "type": "declaracao_extensao",
+          "named": true
+        },
+        {
+          "type": "declaracao_externa",
           "named": true
         },
         {
@@ -2271,6 +2319,32 @@
           }
         ]
       }
+    }
+  },
+  {
+    "type": "declaracao_externa",
+    "named": true,
+    "fields": {
+      "biblioteca": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "texto",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "assinatura_externa",
+          "named": true
+        }
+      ]
     }
   },
   {
@@ -5304,6 +5378,10 @@
           "named": true
         },
         {
+          "type": "declaracao_externa",
+          "named": true
+        },
+        {
           "type": "declaracao_funcao",
           "named": true
         },
@@ -6074,6 +6152,10 @@
   },
   {
     "type": "extensão",
+    "named": false
+  },
+  {
+    "type": "externo",
     "named": false
   },
   {

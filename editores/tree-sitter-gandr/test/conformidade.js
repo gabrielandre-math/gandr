@@ -32,6 +32,7 @@ const ESPERADOS = new Set([
   'conformidade/29_expressoes/desestruturacao_resto.gandr',
   'conformidade/29_expressoes/inteiro_grande_fracao.gandr',
   'conformidade/29_expressoes/regex_mal_escrito.gandr',
+  'conformidade/37_externo/externo_sintaxe.gandr',
 ]);
 
 function arquivos(pasta) {

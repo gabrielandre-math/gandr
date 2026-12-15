@@ -133,7 +133,7 @@ const P = {
 const CONTEXTUAIS = [
   'de', 'cada', 'passo', 'como', 'tudo', 'final', 'obter', 'definir',
   'tipo', 'chamar', 'nível', 'nivel', 'substituir', 'medir', 'contar',
-  'operações', 'operacoes', 'dicas', 'formas', 'paradigma',
+  'operações', 'operacoes', 'dicas', 'formas', 'paradigma', 'externo',
 ];
 
 // Todas as palavras reservadas: depois de um ponto elas valem como nome de
@@ -271,6 +271,7 @@ module.exports = grammar({
       $.declaracao_registro,
       $.declaracao_enumeracao,
       $.declaracao_extensao,
+      $.declaracao_externa,
       alias($._exportacao_composta, $.exportacao),
       $.instrucao_se,
       $.instrucao_enquanto,
@@ -765,6 +766,23 @@ module.exports = grammar({
       field('parametros', $.parametros),
       optional(seq(':', field('retorno', $._tipo))),
       field('corpo', $.bloco),
+    ),
+
+    // externo "m" { função cos(x: real): real }
+    // (`externo` só é palavra reservada antes de um texto)
+    declaracao_externa: ($) => seq(
+      'externo',
+      field('biblioteca', $.texto),
+      '{',
+      repeat(seq($.assinatura_externa, optional($._separador_membro))),
+      '}',
+    ),
+
+    assinatura_externa: ($) => seq(
+      P.funcao(),
+      field('nome', $._nome),
+      field('parametros', $.parametros),
+      optional(seq(':', field('retorno', $._tipo))),
     ),
 
     parametros: ($) => seq('(', lista($.parametro), ')'),

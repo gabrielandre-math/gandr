@@ -192,6 +192,9 @@
 (importacao_dinamica
   "importar" @keyword)
 
+(declaracao_externa
+  "externo" @keyword)
+
 (declaracao_modulo
   "módulo" @keyword)
 
@@ -418,6 +421,9 @@
   nome: (identificador) @function)
 
 (metodo
+  nome: (identificador) @function)
+
+(assinatura_externa
   nome: (identificador) @function)
 
 (declaracao_funcao

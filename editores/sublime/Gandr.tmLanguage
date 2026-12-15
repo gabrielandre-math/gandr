@@ -660,6 +660,12 @@
 				</dict>
 				<dict>
 					<key>name</key>
+					<string>keyword.control.import.gandr</string>
+					<key>match</key>
+					<string>(?&lt;![\p{L}\p{M}\p{N}_])externo(?=\s*["'])</string>
+				</dict>
+				<dict>
+					<key>name</key>
 					<string>storage.type.gandr</string>
 					<key>match</key>
 					<string>(?&lt;![\p{L}\p{M}\p{N}_])(?:var|variável|variavel|const|constante|fixo)(?![\p{L}\p{M}\p{N}_])</string>
