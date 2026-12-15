@@ -93,6 +93,7 @@ A pasta [`exemplos/poo`](exemplos/poo) tem projetos completos (biblioteca, banco
 Ensino e editores (fase 3):
 
 - **Memória visível e volta no tempo.** `gandr executar --passo-a-passo` mostra, a cada linha, a pilha com as variáveis, as globais e os objetos do montão com setas, e deixa voltar e avançar. `gandr rastrear` escreve a explicação de cada passo em texto ("linha 5: a variável `i` passou de 2 para 3"), ou o rastro inteiro em JSON para editores. Dentro do programa, `memória()` escreve o estado atual e `pausar()` é um ponto de parada.
+- **Desenhos das estruturas.** Uma classe marcada com `@visualizar(como: "lista")` (ou pilha, fila, deque, lista dupla, árvore, heap, tabela hash, grafo, união-busca, matriz) aparece desenhada: `desenhar(valor)` escreve caixas e setas em texto, `desenhar(valor, formato: "svg")` devolve o SVG, `destacar(v, "atual", nó)` e o método `destaques()` pintam elementos, e os desenhos entram em `memória()`, no passo a passo, no rastro JSON, no depurador e no painel Memória do editor web. Vetores, matrizes e dicionários também se desenham, e listas circulares não travam o desenho.
 - **Medição de complexidade.** `medir { ... }` devolve comparações, trocas, atribuições, acessos, chamadas, alocações, passos e tempo do bloco; `contar operações(n) para n em [100, 1000, 10000] { ... }` escreve a tabela, um gráfico em texto e a ordem de crescimento estimada; `complexidade(f)` devolve só a estimativa.
 - **Diagramas a partir do código.** `gandr diagrama classes`, `fluxo` e `chamadas` geram diagrama de classes, fluxograma e árvore de recursão em Mermaid, SVG e, conforme o diagrama, PlantUML ou texto.
 - **Testes embutidos.** O módulo `testes` traz `teste`, `grupo`, ganchos, testes parametrizados e afirmações com a diferença destacada ("na posição 2: esperava 5, veio 3"). `gandr testar` roda os arquivos `*.teste.gandr`, mede a cobertura de linhas, funções e ramos (LCOV) e gera TAP, JUnit e JSON.
@@ -303,6 +304,7 @@ gandr exemplos/notas.gandr
 | `gandr explicar --todos` | lista todos os códigos |
 | `gandr executar programa.gandr --passo-a-passo` | executa linha por linha, mostrando a memória, com volta no tempo |
 | `gandr rastrear programa.gandr [--json]` | explica cada passo da execução em texto, ou entrega o rastro em JSON |
+| `gandr desenhar programa.gandr [--formato svg\|texto] [--saida pasta]` | grava um desenho das estruturas marcadas com `@visualizar` por chamada de `desenhar` (ou por passo em que uma estrutura muda) |
 | `gandr diagrama classes\|fluxo\|chamadas programa.gandr` | gera diagramas (`--formato mermaid\|plantuml\|svg`) |
 | `gandr formatar arquivos ou pastas` | formata o código (`--verificar` só confere) |
 | `gandr traduzir programa.alg` | traduz VisuAlg, Portugol Studio ou Delégua para Gandr |
@@ -355,7 +357,7 @@ Onde a implementação ainda difere da especificação:
 - Métodos de classe não podem ser `@memorizar`, porque o resultado pode depender do estado do objeto; o decorador vale para funções.
 - A sobrecarga de métodos pelo número ou tipo dos parâmetros não existe; parâmetros padrão e nomeados cobrem os mesmos casos.
 - No editor web, `importar` funciona entre os arquivos do projeto aberto, mas o módulo `arquivos` não lê o disco no navegador.
-- Os desenhos próprios para estruturas da biblioteca (lista ligada, árvore, grafo) chegam com o módulo `estruturas`, na fase 4.
+- Os desenhos das estruturas (`@visualizar`, `desenhar`) já existem para classes do aluno; as estruturas da biblioteca passam a usá-los com o módulo `estruturas`, na fase 4. No rastro do passo a passo valem só os destaques de `destacar`, porque o rastro não roda o método `destaques()`.
 - A integração do corretor com Moodle e Canvas fica para a fase 5.
 
 ## Documentação
