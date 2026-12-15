@@ -1,0 +1,4 @@
+x = 1
+se x > 0:
+    imprima("positivo")
+      imprima("recuo a mais")

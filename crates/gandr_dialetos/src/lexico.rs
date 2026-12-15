@@ -44,6 +44,8 @@ impl Tok {
             TokK::Inteiro(n) | TokK::Real(n) => format!("o número `{n}`"),
             TokK::Texto(_) => "um texto".into(),
             TokK::Caractere(_) => "um caractere".into(),
+            TokK::Op(RECUO) => "um bloco recuado".into(),
+            TokK::Op(FIM_RECUO) => "o fim do bloco recuado".into(),
             TokK::Op(o) => format!("`{o}`"),
             TokK::NovaLinha => "o fim da linha".into(),
             TokK::Fim => "o fim do arquivo".into(),
@@ -51,9 +53,18 @@ impl Tok {
     }
 }
 
+/// Marca de começo de bloco recuado (Pituguês), inserida depois da análise léxica.
+pub const RECUO: &str = "<recuo>";
+/// Marca de fim de bloco recuado (Pituguês).
+pub const FIM_RECUO: &str = "<fim do recuo>";
+
 pub struct Config {
     /// `{ ... }` é comentário (VisuAlg).
     pub comentario_chaves: bool,
+    /// `# ...` é comentário até o fim da linha (Pituguês, Potigol).
+    pub comentario_cerquilha: bool,
+    /// `//` começa comentário (falso no Prisma, em que `--` é o comentário).
+    pub comentario_barras: bool,
     /// `/* ... */` é comentário.
     pub comentario_bloco: bool,
     /// Texto aceita sequências de escape com barra invertida.
@@ -107,7 +118,9 @@ pub fn tokenizar(texto: &str, cfg: &Config) -> Lexico {
             continue;
         }
         // comentários
-        if c == '/' && prox == Some('/') {
+        if (cfg.comentario_barras && c == '/' && prox == Some('/'))
+            || (cfg.comentario_cerquilha && c == '#')
+        {
             while i < chars.len() && chars[i].1 != '\n' {
                 i += 1;
             }
