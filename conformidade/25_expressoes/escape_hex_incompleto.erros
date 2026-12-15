@@ -1,0 +1,10 @@
+erro[E0006]: `\x` precisa de dois dígitos hexadecimais
+ --> escape_hex_incompleto.gandr:1:17
+  |
+1 | escreva("valor: \x4")
+  |                 ^^^ escape incompleto
+  |
+  = explicação: `\xNN` escreve o caractere de código NN em hexadecimal, como `\x41` para A e `\xE9` para é
+  = sugestão: escreva os dois dígitos, como \x0A, ou use \u{...} para qualquer código
+  = saiba mais: gandr explicar E0006
+

@@ -290,6 +290,8 @@ impl<'a> Lexer<'a> {
             '\'' => '\'',
             '`' => '`',
             '$' => '$',
+            'e' => '\u{1b}',
+            'x' => return Some(self.escape_hex(inicio_escape)),
             'u' if self.atual() == Some('{') => {
                 self.pos += 1;
                 let ini = self.byte();
@@ -326,6 +328,34 @@ impl<'a> Lexer<'a> {
                 outro
             }
         })
+    }
+
+    /// `\xNN`: exatamente dois dígitos hexadecimais, de 00 a FF (o caractere de código
+    /// U+00NN: ASCII até 7F e Latin-1 depois, como `\xE9` para `é`).
+    fn escape_hex(&mut self, inicio_escape: usize) -> char {
+        let mut valor = 0u32;
+        let mut lidos = 0;
+        while lidos < 2 {
+            match self.atual().and_then(|c| c.to_digit(16)) {
+                Some(d) => {
+                    valor = valor * 16 + d;
+                    lidos += 1;
+                    self.pos += 1;
+                }
+                None => break,
+            }
+        }
+        if lidos < 2 {
+            let span = self.span(inicio_escape);
+            self.erro(
+                Diagnostico::erro("E0006", "`\\x` precisa de dois dígitos hexadecimais")
+                    .em(span, "escape incompleto")
+                    .explicando("`\\xNN` escreve o caractere de código NN em hexadecimal, como `\\x41` para A e `\\xE9` para é")
+                    .sugerindo("escreva os dois dígitos, como \\x0A, ou use \\u{...} para qualquer código"),
+            );
+            return '\u{fffd}';
+        }
+        char::from_u32(valor).unwrap_or('\u{fffd}')
     }
 
     fn texto(&mut self, aspas: char, cru: bool) {
@@ -711,6 +741,19 @@ mod testes {
     fn texto_nao_fechado_da_e0002() {
         let (_, d) = tokenizar("escreva(\"oi)\n", 0);
         assert_eq!(d[0].codigo, "E0002");
+    }
+
+    #[test]
+    fn escapes_hexadecimal_e_esc() {
+        assert_eq!(
+            tks("\"\\x41\\x7a\\e[0m\" `\\x21`")[..2],
+            [Tk::Texto("Az\u{1b}[0m".into()), Tk::Caractere('!')]
+        );
+        let (_, d) = tokenizar("\"\\x4\"", 0);
+        assert_eq!(d[0].codigo, "E0006");
+        assert_eq!(tks("\"\\xE9\"")[0], Tk::Texto("é".into()));
+        let (_, d) = tokenizar("\"\\xG1\"", 0);
+        assert_eq!(d[0].codigo, "E0006");
     }
 
     #[test]
