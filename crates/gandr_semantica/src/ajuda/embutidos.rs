@@ -122,7 +122,14 @@ fn texto_modulo(a: &Analise, m: &ModuloEmbutido) -> String {
         m.nome,
         primeira_letra_maiuscula(m.resumo)
     );
-    let exemplo = nomes.first().map(String::as_str).unwrap_or("algo");
+    // um exemplo representativo: a primeira classe de dados ou a primeira ordenação
+    let exemplo = nomes
+        .iter()
+        .find(|n| n.starts_with(|c: char| c.is_uppercase()) && !n.starts_with("Iterador"))
+        .or_else(|| nomes.iter().find(|n| n.starts_with("ordenar")))
+        .or(nomes.first())
+        .map(String::as_str)
+        .unwrap_or("algo");
     s.push_str(&format!(
         "  Use a partir de #nível estruturas: importar {{ {exemplo} }} de {}, ou importar tudo como {} de {}.\n",
         m.nome,
@@ -163,11 +170,19 @@ fn resumo_de(a: &Analise, nome: &str) -> Option<String> {
                 .map(|g| g.span.inicio)
         })?;
     let d = gandr_sintaxe::ast::documentacao_em(&a.docs, pos)?;
-    let linha = d.lines().next()?.trim();
-    let frase = match linha.find(". ") {
-        Some(i) => &linha[..=i],
-        None => linha,
+    let texto = d.split_whitespace().collect::<Vec<_>>().join(" ");
+    let mut frase = match texto.find(". ") {
+        Some(i) => &texto[..=i],
+        None => texto.as_str(),
     };
+    // frase longa: fica a parte antes de `: ` ou `; ` (depois do nome)
+    if frase.chars().count() > 90 {
+        if let Some(i) = frase.find(": ").or_else(|| frase.find("; ")) {
+            if i > 12 {
+                frase = &frase[..i];
+            }
+        }
+    }
     Some(frase.to_string())
 }
 
