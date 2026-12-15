@@ -114,16 +114,46 @@ pub(crate) fn soltar_todos(valores: Vec<Valor>) {
 
 /// Solta um valor que a máquina deixou de usar (uma variável sobrescrita, a
 /// pilha no fim da execução) sem recursão. Valores simples saem direto.
+/// Uma coleção que continua com outras referências vira candidata do
+/// coletor de ciclos (a contagem caiu para um valor maior que zero).
 #[inline]
 pub(crate) fn soltar(v: Valor) {
+    use std::rc::Rc;
     match &v {
-        Valor::Vetor(x) if std::rc::Rc::strong_count(x) == 1 => soltar_todos(vec![v]),
-        Valor::Dicionario(x) | Valor::Conjunto(x) if std::rc::Rc::strong_count(x) == 1 => {
+        Valor::Vetor(x) if Rc::strong_count(x) == 1 => soltar_todos(vec![v]),
+        Valor::Dicionario(x) | Valor::Conjunto(x) if Rc::strong_count(x) == 1 => {
             soltar_todos(vec![v])
         }
-        Valor::Tupla(x) if std::rc::Rc::strong_count(x) == 1 => soltar_todos(vec![v]),
-        Valor::Celula(x) if std::rc::Rc::strong_count(x) == 1 => soltar_todos(vec![v]),
-        _ => drop(v),
+        Valor::Tupla(x) if Rc::strong_count(x) == 1 => soltar_todos(vec![v]),
+        Valor::Celula(x) if Rc::strong_count(x) == 1 => soltar_todos(vec![v]),
+        Valor::Vetor(_)
+        | Valor::Dicionario(_)
+        | Valor::Conjunto(_)
+        | Valor::Objeto(_)
+        | Valor::Celula(_)
+        | Valor::Funcao(_)
+        | Valor::Memo(_)
+            if !unico(&v) =>
+        {
+            crate::coletor::candidato(&v);
+        }
+        _ => {}
+    }
+}
+
+/// Só esta referência segura o valor?
+fn unico(v: &Valor) -> bool {
+    use std::rc::Rc;
+    match v {
+        Valor::Vetor(x) => Rc::strong_count(x) == 1,
+        Valor::Dicionario(x) | Valor::Conjunto(x) => Rc::strong_count(x) == 1,
+        Valor::Objeto(x) => Rc::strong_count(x) == 1,
+        Valor::Celula(x) => Rc::strong_count(x) == 1,
+        Valor::Funcao(x) => Rc::strong_count(x) == 1,
+        Valor::Memo(x) => Rc::strong_count(x) == 1,
+        Valor::Tupla(x) => Rc::strong_count(x) == 1,
+        Valor::Iter(x) => Rc::strong_count(x) == 1,
+        _ => true,
     }
 }
 
@@ -131,6 +161,11 @@ pub(crate) fn soltar(v: Valor) {
 /// fila; o valor em si sai vazio, sem descer pela estrutura.
 fn desmontar(v: Valor) {
     use std::rc::Rc;
+    if !unico(&v) {
+        // Outra referência continua: a contagem cai para mais que zero.
+        crate::coletor::candidato(&v);
+        return;
+    }
     let filhos: Vec<Valor> = match &v {
         Valor::Vetor(x) if Rc::strong_count(x) == 1 => match x.try_borrow_mut() {
             Ok(mut b) => std::mem::take(&mut *b),

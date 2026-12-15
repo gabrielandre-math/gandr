@@ -372,6 +372,24 @@ impl Valor {
 
     /// Endereço do conteúdo compartilhado de uma coleção, objeto ou função
     /// (identifica o valor no montão, para detectar ciclos).
+    /// Pode participar de um ciclo (coleção, objeto, célula ou função com
+    /// capturas)? Funções sem capturas e valores simples não podem.
+    #[inline]
+    pub fn pode_ter_ciclo(&self) -> bool {
+        match self {
+            Valor::Funcao(f) => !f.capturas.is_empty(),
+            Valor::Vetor(_)
+            | Valor::Dicionario(_)
+            | Valor::Conjunto(_)
+            | Valor::Objeto(_)
+            | Valor::Celula(_)
+            | Valor::Tupla(_)
+            | Valor::Iter(_)
+            | Valor::Memo(_) => true,
+            _ => false,
+        }
+    }
+
     pub fn endereco(&self) -> Option<usize> {
         fn e<T: ?Sized>(r: &Rc<T>) -> usize {
             Rc::as_ptr(r) as *const u8 as usize

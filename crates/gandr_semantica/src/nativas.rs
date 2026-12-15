@@ -222,6 +222,8 @@ nativas! {
         "Roda o bloco para cada tamanho e escreve a tabela n x operações, um gráfico de barras e a ordem de crescimento estimada. É o que a instrução `contar operações(n) para n em [...] { ... }` faz.";
     "memória" => "(): vazio",
         "Escreve o estado atual da memória: a pilha de chamadas com as variáveis de cada função, as globais e os objetos do montão.";
+    "coletarCiclos" => "(): inteiro",
+        "Roda agora o coletor de ciclos e devolve quantos valores ele liberou: vetores, objetos e dicionários que só seguravam uns aos outros (a.outro = b, b.outro = a) e que nenhuma variável alcança mais. O coletor também roda sozinho de tempos em tempos.";
     "pausar" => "(): vazio",
         "Ponto de parada: no depurador e no editor a execução para aqui; no terminal, mostra a memória e espera Enter; sem terminal, não faz nada.";
     "ajuda" => "(assunto: qualquer = nulo): vazio",

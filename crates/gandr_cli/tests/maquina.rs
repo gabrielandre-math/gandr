@@ -133,3 +133,50 @@ fn vetor_enorme_e_recusado_antes_de_alocar() {
     });
     assert_eq!(r.expect_err("devia recusar").codigo, "E3023");
 }
+
+const PARES: &str = "classe No {\n    outro: No? = nulo\n    valor: inteiro = 0\n}\nvar i = 0\nenquanto i < 300000 {\n    var a = novo No()\n    var b = novo No()\n    a.outro = b\n    LIGAR\n    i += 1\n}\nescreva(\"fim\")\n";
+
+/// Roda os 300 mil pares e devolve o pico de memória visto pela máquina.
+fn pico_dos_pares(ligar: &str) -> usize {
+    let prog = PARES.replace("LIGAR", ligar);
+    let (mut vm, saida, c) = preparar(&prog);
+    vm.limite_memoria = Some(64 * 1024 * 1024);
+    let r = executar(&mut vm, &c);
+    assert!(r.is_ok(), "{:?}", r.err().map(|e| e.mensagem));
+    assert_eq!(*saida.borrow(), "fim\n");
+    vm.pico_memoria
+}
+
+#[test]
+fn trezentos_mil_pares_ciclicos_nao_fazem_a_memoria_crescer() {
+    let com_ciclo = pico_dos_pares("b.outro = a");
+    let sem_ciclo = pico_dos_pares("b.valor = 1");
+    // Sem coletor, 600 mil objetos presos passariam de 50 MiB.
+    assert!(
+        com_ciclo < sem_ciclo + 4 * 1024 * 1024,
+        "com ciclos: {com_ciclo} bytes; sem ciclos: {sem_ciclo} bytes"
+    );
+}
+
+#[test]
+fn coletor_avisa_o_observador() {
+    use gandr_vm::{Coleta, Controle, Observador};
+    use std::cell::RefCell;
+    use std::rc::Rc;
+    struct Conta(Rc<RefCell<Vec<usize>>>);
+    impl Observador for Conta {
+        fn passo(&mut self, _vm: &Vm, _t: gandr_diagnosticos::Span) -> Controle {
+            Controle::Continuar
+        }
+        fn coleta(&mut self, _vm: &Vm, c: &Coleta) {
+            self.0.borrow_mut().push(c.liberados);
+        }
+    }
+    let vistos = Rc::new(RefCell::new(Vec::new()));
+    let prog = "classe No {\n    outro: No? = nulo\n}\nfunção par() {\n    var a = novo No()\n    var b = novo No()\n    a.outro = b\n    b.outro = a\n}\npar()\nescreva(coletarCiclos())\n";
+    let v = vistos.clone();
+    let (s, r) = rodar_com(prog, move |vm| vm.observador = Some(Box::new(Conta(v))));
+    assert!(r.is_ok());
+    assert_eq!(s, "2\n");
+    assert_eq!(*vistos.borrow(), vec![2]);
+}
