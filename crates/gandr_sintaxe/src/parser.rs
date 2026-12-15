@@ -49,6 +49,9 @@ pub fn analisar_modulo(fonte: &str, primeiro_id: Id, base: u32) -> Resultado {
         seta_e_atribuicao: false,
         em_medir: 0,
         dicas: ConfigDicas::default(),
+        profundidade: 0,
+        fundo: 0,
+        aninhamento_estourou: false,
     };
     let mut programa = p.programa();
     programa.dicas = std::mem::take(&mut p.dicas);
@@ -76,7 +79,20 @@ struct Parser<'a> {
     /// Dentro de um `medir { }` ou `contar operações { }` (onde `retorna` não vale).
     em_medir: u32,
     dicas: ConfigDicas,
+    /// Nível atual de aninhamento (parênteses, blocos, tipos, operadores à direita).
+    profundidade: u32,
+    /// Nível mais fundo da árvore dentro da cadeia de operadores sendo lida
+    /// (`a + b + c` põe um nó acima do outro sem descer na análise).
+    fundo: u32,
+    /// O erro de aninhamento já foi dado (só sai uma vez por arquivo).
+    aninhamento_estourou: bool,
 }
+
+/// Quantos níveis a árvore do programa pode ter. Cada parêntese, bloco, tipo
+/// aninhado e cada operador de uma cadeia (`a + b + c`) conta um nível; o limite
+/// existe para que um programa fundo demais dê erro em vez de estourar a pilha
+/// do analisador, do verificador ou do compilador.
+pub const LIMITE_ANINHAMENTO: u32 = 256;
 
 impl<'a> Parser<'a> {
     // ----- utilidades ---------------------------------------------------
@@ -378,6 +394,70 @@ impl<'a> Parser<'a> {
     }
 
     fn declaracao(&mut self) -> Instr {
+        let (salvo_prof, salvo_fundo) = (self.profundidade, self.fundo);
+        self.fundo = self.profundidade;
+        let i = self.declaracao_sem_limite();
+        (self.profundidade, self.fundo) = (salvo_prof, salvo_fundo);
+        i
+    }
+
+    /// Desce um nível na árvore; passar do limite dá E1020 (uma vez só).
+    fn aprofundar(&mut self) -> R<()> {
+        if self.profundidade >= LIMITE_ANINHAMENTO {
+            return self.erro_aninhamento();
+        }
+        self.profundidade += 1;
+        self.fundo = self.fundo.max(self.profundidade);
+        Ok(())
+    }
+
+    /// Começa uma cadeia de operadores à esquerda (`a + b + c`, `a.b.c`): mede
+    /// a profundidade dela a partir do nível atual.
+    fn inicio_cadeia(&mut self) -> u32 {
+        std::mem::replace(&mut self.fundo, self.profundidade)
+    }
+
+    /// Mais um nó da cadeia, acima de tudo o que já foi lido nela.
+    fn passo_cadeia(&mut self) -> R<()> {
+        if self.fundo >= LIMITE_ANINHAMENTO {
+            return self.erro_aninhamento();
+        }
+        self.fundo += 1;
+        Ok(())
+    }
+
+    fn fim_cadeia(&mut self, salvo: u32) {
+        self.fundo = self.fundo.max(salvo);
+    }
+
+    fn erro_aninhamento<T>(&mut self) -> R<T> {
+        {
+            if !self.aninhamento_estourou {
+                self.aninhamento_estourou = true;
+                let s = self.olhar_span();
+                self.diags.push(
+                    Diagnostico::erro(
+                        "E1020",
+                        format!("o programa está aninhado demais (mais de {LIMITE_ANINHAMENTO} níveis)"),
+                    )
+                    .em(s, "aqui o limite foi passado")
+                    .explicando("cada parêntese, bloco ou operador de uma cadeia longa é um nível a mais dentro de outro")
+                    .sugerindo("guarde partes da expressão em variáveis ou separe o código em funções"),
+                );
+            }
+            Err(())
+        }
+    }
+
+    /// Roda `f` um nível abaixo e volta ao nível de antes, com sucesso ou erro.
+    fn aninhado<T>(&mut self, f: impl FnOnce(&mut Self) -> R<T>) -> R<T> {
+        let salvo = self.profundidade;
+        let r = self.aprofundar().and_then(|()| f(self));
+        self.profundidade = salvo;
+        r
+    }
+
+    fn declaracao_sem_limite(&mut self) -> Instr {
         let salvo_nl = self.ignora_nl;
         let inicio = self.tokens[self.pos].span;
         match self.instrucao() {
@@ -762,6 +842,10 @@ impl<'a> Parser<'a> {
     }
 
     fn bloco(&mut self) -> R<Bloco> {
+        self.aninhado(Self::bloco_sem_limite)
+    }
+
+    fn bloco_sem_limite(&mut self) -> R<Bloco> {
         let salvo = self.ignora_nl;
         self.ignora_nl = 0;
         let abre = self.esperar(Tk::AbreChave, "`{` para abrir o bloco")?;
@@ -819,7 +903,7 @@ impl<'a> Parser<'a> {
         let senao = if self.eh(&Tk::Senao) {
             self.avancar();
             if self.eh(&Tk::Se) {
-                Some(Box::new(self.se()?))
+                Some(Box::new(self.aninhado(Self::se)?))
             } else {
                 let b = self.bloco()?;
                 let span = b.span;
@@ -1514,6 +1598,10 @@ impl<'a> Parser<'a> {
     // ----- tipos ------------------------------------------------------------
 
     pub(super) fn tipo(&mut self) -> R<TipoAst> {
+        self.aninhado(Self::tipo_sem_limite)
+    }
+
+    fn tipo_sem_limite(&mut self) -> R<TipoAst> {
         let inicio = self.olhar_span();
         let mut t = match self.olhar().clone() {
             Tk::Nome(mut nome) => {
@@ -1674,7 +1762,7 @@ impl<'a> Parser<'a> {
     }
 
     pub fn expressao(&mut self) -> R<Expr> {
-        self.ternario()
+        self.aninhado(Self::ternario)
     }
 
     fn ternario(&mut self) -> R<Expr> {
@@ -1683,12 +1771,12 @@ impl<'a> Parser<'a> {
             self.avancar();
             self.pular_quebras();
             self.ignora_nl += 1;
-            let a = self.ternario();
+            let a = self.aninhado(Self::ternario);
             self.ignora_nl -= 1;
             let a = a?;
             self.esperar(Tk::DoisPontos, "`:` no operador `? :`")?;
             self.pular_quebras();
-            let b = self.ternario()?;
+            let b = self.aninhado(Self::ternario)?;
             let span = cond.span.juntar(b.span);
             return Ok(self.expr(
                 ExprK::Ternario(Box::new(cond), Box::new(a), Box::new(b)),
@@ -1702,7 +1790,7 @@ impl<'a> Parser<'a> {
         let a = self.ou()?;
         if self.veio(&Tk::Coalescencia) {
             self.pular_quebras();
-            let b = self.coalescencia()?;
+            let b = self.aninhado(Self::coalescencia)?;
             let span = a.span.juntar(b.span);
             return Ok(self.expr(ExprK::Coalescencia(Box::new(a), Box::new(b)), span));
         }
@@ -1710,31 +1798,37 @@ impl<'a> Parser<'a> {
     }
 
     fn ou(&mut self) -> R<Expr> {
+        let salvo = self.inicio_cadeia();
         let mut a = self.e()?;
         while self.veio(&Tk::Ou) {
             self.pular_quebras();
             let b = self.e()?;
+            self.passo_cadeia()?;
             let span = a.span.juntar(b.span);
             a = self.expr(ExprK::Logica(OpLogico::Ou, Box::new(a), Box::new(b)), span);
         }
+        self.fim_cadeia(salvo);
         Ok(a)
     }
 
     fn e(&mut self) -> R<Expr> {
+        let salvo = self.inicio_cadeia();
         let mut a = self.nao()?;
         while self.veio(&Tk::E) {
             self.pular_quebras();
             let b = self.nao()?;
+            self.passo_cadeia()?;
             let span = a.span.juntar(b.span);
             a = self.expr(ExprK::Logica(OpLogico::E, Box::new(a), Box::new(b)), span);
         }
+        self.fim_cadeia(salvo);
         Ok(a)
     }
 
     fn nao(&mut self) -> R<Expr> {
         if self.eh(&Tk::Nao) {
             let s = self.avancar().span;
-            let e = self.nao()?;
+            let e = self.aninhado(Self::nao)?;
             let span = s.juntar(e.span);
             return Ok(self.expr(ExprK::Unaria(OpUn::Nao, Box::new(e)), span));
         }
@@ -1804,6 +1898,7 @@ impl<'a> Parser<'a> {
     }
 
     fn binaria_esq(&mut self, proximo: fn(&mut Self) -> R<Expr>, ops: &[(Tk, OpBin)]) -> R<Expr> {
+        let salvo = self.inicio_cadeia();
         let mut a = proximo(self)?;
         'externo: loop {
             for (tk, op) in ops {
@@ -1811,6 +1906,7 @@ impl<'a> Parser<'a> {
                     self.avancar();
                     self.pular_quebras();
                     let b = proximo(self)?;
+                    self.passo_cadeia()?;
                     let span = a.span.juntar(b.span);
                     a = self.expr(ExprK::Binaria(*op, Box::new(a), Box::new(b)), span);
                     continue 'externo;
@@ -1818,6 +1914,7 @@ impl<'a> Parser<'a> {
             }
             break;
         }
+        self.fim_cadeia(salvo);
         Ok(a)
     }
 
@@ -1900,7 +1997,7 @@ impl<'a> Parser<'a> {
             _ => return self.potencia(),
         };
         let s = self.avancar().span;
-        let e = self.unaria()?;
+        let e = self.aninhado(Self::unaria)?;
         let span = s.juntar(e.span);
         Ok(self.expr(ExprK::Unaria(op, Box::new(e)), span))
     }
@@ -1909,7 +2006,7 @@ impl<'a> Parser<'a> {
         let base = self.posfixa()?;
         if self.veio(&Tk::Potencia) {
             self.pular_quebras();
-            let exp = self.unaria()?;
+            let exp = self.aninhado(Self::unaria)?;
             let span = base.span.juntar(exp.span);
             return Ok(self.expr(
                 ExprK::Binaria(OpBin::Pot, Box::new(base), Box::new(exp)),
@@ -1920,10 +2017,16 @@ impl<'a> Parser<'a> {
     }
 
     fn posfixa(&mut self) -> R<Expr> {
+        let salvo_fundo = self.inicio_cadeia();
         let mut e = self.primaria()?;
         // objeto de um `?.` ainda aberto: o resto da cadeia vira o corpo
         let mut seguro: Option<Expr> = None;
+        let mut primeira = true;
         loop {
+            // o nó feito na volta anterior fica acima de tudo o que já foi lido
+            if !std::mem::take(&mut primeira) {
+                self.passo_cadeia()?;
+            }
             // uma linha que começa com `.` ou `?.` continua a cadeia (estilo fluente)
             if self.tokens[self.pos].tk == Tk::NovaLinha {
                 let mut j = self.pos;
@@ -2035,6 +2138,7 @@ impl<'a> Parser<'a> {
                 span,
             );
         }
+        self.fim_cadeia(salvo_fundo);
         Ok(e)
     }
 
@@ -2507,6 +2611,26 @@ mod testes {
     fn retorna_fora_de_funcao() {
         assert_eq!(codigos("retorna 1"), vec!["E1006"]);
         assert_eq!(codigos("sustar"), vec!["E1006"]);
+    }
+
+    #[test]
+    fn aninhamento_demais_da_erro_sem_estourar_a_pilha() {
+        // pilha grande: sem otimizações cada nível da análise ocupa bastante
+        std::thread::Builder::new()
+            .stack_size(256 * 1024 * 1024)
+            .spawn(|| {
+                let fundo = format!("x = {}1{}", "(".repeat(5000), ")".repeat(5000));
+                assert_eq!(codigos(&fundo), vec!["E1020"]);
+                let soma = format!("x = {}", vec!["1"; 5000].join(" + "));
+                assert_eq!(codigos(&soma), vec!["E1020"]);
+                let menos = format!("x = {}1", "- ".repeat(5000));
+                assert_eq!(codigos(&menos), vec!["E1020"]);
+                let ok = format!("x = {}1{}", "(".repeat(100), ")".repeat(100));
+                assert!(codigos(&ok).is_empty());
+            })
+            .unwrap()
+            .join()
+            .unwrap();
     }
 
     #[test]

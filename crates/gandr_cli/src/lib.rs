@@ -37,6 +37,26 @@ pub struct Compilado {
 }
 
 /// Nomes das globais que o aluno declarou, na ordem dos índices.
+/// Tamanho da pilha em que o `gandr` roda. A análise, a verificação e a
+/// compilação descem pela árvore do programa, que pode ter até
+/// `LIMITE_ANINHAMENTO` níveis; com esta pilha esse limite cabe com folga
+/// mesmo num binário sem otimizações. A memória só é usada quando é tocada.
+pub const PILHA: usize = 256 * 1024 * 1024;
+
+/// Roda `f` numa linha de execução com pilha de `PILHA` bytes e espera o resultado.
+pub fn com_pilha_grande<T: Send>(f: impl FnOnce() -> T + Send) -> T {
+    std::thread::scope(|s| {
+        let h = std::thread::Builder::new()
+            .stack_size(PILHA)
+            .spawn_scoped(s, f)
+            .expect("o sistema não deixou criar a linha de execução do gandr");
+        match h.join() {
+            Ok(v) => v,
+            Err(p) => std::panic::resume_unwind(p),
+        }
+    })
+}
+
 pub fn nomes_globais(ctx: &Contexto) -> Vec<Option<Rc<str>>> {
     ctx.globais
         .iter()
