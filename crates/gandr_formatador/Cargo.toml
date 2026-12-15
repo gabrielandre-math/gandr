@@ -1,0 +1,17 @@
+[package]
+name = "gandr_formatador"
+description = "Formatador de código do Gandr: estilo canônico que preserva comentários e textos"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+gandr_diagnosticos = { path = "../gandr_diagnosticos" }
+gandr_sintaxe = { path = "../gandr_sintaxe" }
+
+[dev-dependencies]
+gandr_cli = { path = "../gandr_cli" }
+
+[lints]
+workspace = true
