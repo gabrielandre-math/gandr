@@ -4,6 +4,7 @@
 //! usam a pilha do Rust (os quadros ficam num vetor), então recursão profunda
 //! só para no limite configurado, com o erro E3020.
 
+pub mod fatia;
 pub mod observar;
 pub mod poo;
 pub mod relogio;
@@ -1322,6 +1323,15 @@ impl Vm {
                     self.pilha.push(Valor::Conjunto(Rc::new(RefCell::new(d))));
                 }
                 Op::ContaTroca => self.contadores.trocas += 1,
+                Op::Fatia => {
+                    self.contadores.acessos += 1;
+                    let passo = self.pop();
+                    let fim = self.pop();
+                    let inicio = self.pop();
+                    let c = self.pop();
+                    let r = tentar!(fatia::fatiar(&c, &inicio, &fim, &passo));
+                    self.pilha.push(r);
+                }
                 Op::Memorizar => {
                     let f = self.pop();
                     self.pilha.push(poo::memorizar(f));

@@ -212,6 +212,9 @@ catalogo! {
     "E2050", "recurso acima do nível da disciplina",
     "O arquivo declara um nível (#nível) e usa um recurso que só é visto numa disciplina mais adiante. O recurso existe no Gandr; ele só está travado neste nível para que a turma siga a ordem do curso.\n\nNíveis: algoritmos1 (variáveis, se, laços, vetores, funções simples), algoritmos2 (matrizes, dicionários, tuplas, recursão, funções como valores), poo, estruturas e completo.";
 
+    "E2060", "valor que não pode ser fatiado",
+    "A fatia `v[i:j:k]` pega um pedaço de um vetor, de um texto ou de uma tupla: começa na posição `i`, para antes da posição `j` e anda de `k` em `k`. Qualquer um dos três pode ficar de fora (`v[:j]`, `v[i:]`, `v[::-1]`), e posições negativas contam a partir do fim (`v[-2:]` são os dois últimos). Outros valores, como números e dicionários, não têm posições para fatiar.\n\nErrado:\n    var n = 12345\n    escreva(n[0:2])\n\nCerto:\n    var n = 12345\n    escreva(texto(n)[0:2])   // \"12\"";
+
     "E2068", "`??=` em valor que não é opcional",
     "`x ??= v` guarda `v` em `x` só quando `x` é nulo; é o mesmo que `se x == nulo { x = v }`. Por isso o lado esquerdo precisa ser opcional (`T?`): um valor que não é opcional nunca é nulo e a atribuição nunca aconteceria.\n\nErrado:\n    var total = 10\n    total ??= 5\n\nCerto:\n    var total: inteiro? = nulo\n    total ??= 5      // total agora é 5\n    total ??= 8      // continua 5";
 
@@ -249,7 +252,7 @@ catalogo! {
     "A variável foi declarada sem valor inicial e lida antes de receber um. Dê um valor na declaração (var x = 0) ou atribua antes de usar.";
 
     "E3006", "passo zero",
-    "Um laço `para` com passo 0 nunca terminaria. Use um passo positivo para contar para cima ou negativo para contar para baixo.";
+    "Um laço `para` com passo 0 nunca terminaria, e uma fatia com passo 0 (`v[::0]`) nunca andaria. Use um passo positivo para contar para cima ou negativo para contar para baixo.";
 
     "E3007", "índice fora dos limites",
     "Vetores e textos começam no índice 0 e vão até tamanho - 1. Um vetor de 3 elementos tem os índices 0, 1 e 2.\n\nErrado:\n    para i de 0 até v.tamanho() { escreva(v[i]) }\n\nCerto:\n    para i de 0 até v.tamanho() - 1 { escreva(v[i]) }\n    para cada x em v { escreva(x) }";

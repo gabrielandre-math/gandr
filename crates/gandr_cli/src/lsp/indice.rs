@@ -791,6 +791,17 @@ impl Coletor<'_> {
                 self.expr(a);
                 self.expr(b);
             }
+            ExprK::Fatia {
+                objeto,
+                inicio,
+                fim,
+                passo,
+            } => {
+                self.expr(objeto);
+                for l in [inicio, fim, passo].into_iter().flatten() {
+                    self.expr(l);
+                }
+            }
             ExprK::Comparacao(a, resto) => {
                 self.expr(a);
                 for (_, x, _) in resto {

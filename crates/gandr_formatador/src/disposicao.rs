@@ -413,7 +413,7 @@ impl Disposicao<'_> {
             return m.ternario[b];
         }
         if matches!(ta, DoisPontos) {
-            return true;
+            return !m.fatia[a];
         }
         if matches!(tb, Interrogacao) {
             return !m.opcional[b];

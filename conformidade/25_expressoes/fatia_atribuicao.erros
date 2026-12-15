@@ -1,0 +1,9 @@
+erro[E1004]: não dá para atribuir a isto
+ --> fatia_atribuicao.gandr:3:1
+  |
+3 | v[0:2] = [7, 8]
+  | ^^^^^^ isto não guarda valor
+  |
+  = explicação: do lado esquerdo do = só pode ficar uma variável, como x, ou uma posição, como v[i]
+  = saiba mais: gandr explicar E1004
+

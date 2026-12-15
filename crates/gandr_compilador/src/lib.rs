@@ -1133,6 +1133,23 @@ impl<'a> Compilador<'a> {
                 self.expr(i);
                 self.emitir(Op::Indice, span);
             }
+            ExprK::Fatia {
+                objeto,
+                inicio,
+                fim,
+                passo,
+            } => {
+                self.expr(objeto);
+                for l in [inicio, fim, passo] {
+                    match l {
+                        Some(e) => self.expr(e),
+                        None => {
+                            self.emitir(Op::Nulo, span);
+                        }
+                    }
+                }
+                self.emitir(Op::Fatia, span);
+            }
             ExprK::CampoTupla(t, i) => {
                 self.expr(t);
                 self.emitir(Op::CampoTupla(*i as u32), span);

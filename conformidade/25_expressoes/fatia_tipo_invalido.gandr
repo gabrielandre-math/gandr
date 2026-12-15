@@ -1,0 +1,5 @@
+// Só vetores, textos e tuplas podem ser fatiados, e os limites são inteiros.
+var n = 12345
+escreva(n[0:2])
+var v = [1, 2, 3]
+escreva(v[0.5:])

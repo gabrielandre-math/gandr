@@ -141,6 +141,7 @@ Notas:
 - Escapes em textos e caracteres: `\n`, `\t`, `\r`, `\0`, `\\`, `\"`, `\'`, `` \` ``, `\$`, `\e` (escape, U+001B, para cores do terminal), `\xNN` (exatamente dois dígitos hexadecimais, de `\x00` a `\xFF`, o caractere U+00NN) e `\u{código}`. Escape incompleto ou desconhecido dá E0006.
 - Identificadores aceitam marcas combinantes depois de uma letra e são normalizados para NFC pelo lexador: `me\u{301}dia` (e + acento agudo combinante) e `média` são o mesmo nome, inclusive nas palavras reservadas. A composição é feita à mão com a tabela das letras latinas acentuadas (Latin-1, Latin Extended-A, B e Additional), que cobre todo o português; marcas sem forma composta ficam como estão. Um acento combinante solto dá E0001 com sugestão.
 - Operadores compostos: além de `+= -= *= /= \= %= **=`, existem `&=`, `|=`, `^=`, `<<=`, `>>=` (bits, só entre inteiros) e `??=`. `x ??= v` guarda `v` só se `x` for nulo (o alvo é avaliado uma vez e `v` só é calculado quando precisa); o alvo precisa ser opcional (E2068).
+- Fatias `v[i:j:k]` em vetores, textos (por caractere) e tuplas, com as regras do Python: cada limite pode faltar (`v[:j]`, `v[i:]`, `v[::-1]`), posições negativas contam do fim, posições fora da faixa são ajustadas e uma faixa vazia dá coleção vazia. A fatia é sempre uma cópia e não pode receber atribuição (E1004). Vetor dá vetor e texto dá texto; numa tupla com limites literais o tipo é exato (`(1, "a", verdadeiro)[1:]` é `(texto, lógico)`). Outros valores dão E2060 e passo zero dá E3006.
 
 ## 4. Declarações e escopo
 
