@@ -349,3 +349,39 @@ fn novo_projeto_e_nova_turma() {
         texto(&s.stderr)
     );
 }
+
+#[test]
+fn grafico_de_contar_operacoes_em_svg() {
+    let dir = pasta("grafico");
+    let programa = dir.join("conta.gandr");
+    std::fs::write(
+        &programa,
+        "contar operações(n) para n em [10, 100] {\n    var s = 0\n    para i de 1 até n { s = s + i }\n}\n",
+    )
+    .unwrap();
+    let destino = dir.join("g.svg");
+    let s = gandr(&[
+        "--grafico",
+        destino.to_str().unwrap(),
+        programa.to_str().unwrap(),
+    ]);
+    assert!(s.status.success(), "{}", texto(&s.stderr));
+    assert!(texto(&s.stdout).contains("ordem de crescimento estimada"));
+    assert!(texto(&s.stderr).contains("gráfico gravado em"));
+    let svg = std::fs::read_to_string(&destino).unwrap();
+    assert!(svg.starts_with("<svg"));
+    assert!(svg.contains("n = 100:"));
+    assert!(svg.contains("O(n)"));
+
+    // Sem `contar operações` só avisa.
+    let sem = dir.join("sem.gandr");
+    std::fs::write(&sem, "escreva(1)\n").unwrap();
+    let s = gandr(&[
+        "--grafico",
+        dir.join("nada.svg").to_str().unwrap(),
+        sem.to_str().unwrap(),
+    ]);
+    assert!(s.status.success());
+    assert!(texto(&s.stderr).contains("nenhum gráfico gravado"));
+    assert!(!dir.join("nada.svg").exists());
+}

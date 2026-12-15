@@ -19,6 +19,7 @@ pub mod corretor;
 pub mod dap;
 pub mod depurar;
 pub mod exercicio;
+pub mod grafico;
 pub mod json;
 pub mod lsp;
 pub mod pacote;

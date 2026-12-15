@@ -536,6 +536,8 @@ Contadores de comparações, atribuições, acessos a vetor, chamadas e alocaç�
 - A ordem de crescimento é escolhida entre O(1), O(log n), O(n), O(n log n), O(n²), O(n³) e O(2ⁿ): vence a candidata f(n) para a qual operações / f(n) varia menos (em escala logarítmica). São precisos pelo menos dois tamanhos diferentes; tamanhos que crescem bastante (10 vezes) dão estimativas melhores. Operações feitas dentro de funções da biblioteca (como `vetor(n, 0)` ou `ordenar()`) não são contadas como comparações ou acessos.
 - `complexidade(f, tamanhos)` faz a mesma estimativa sem escrever a tabela e devolve o texto, por exemplo `"O(n²)"` (tamanhos padrão: 10, 100 e 1000).
 
+Estado da implementação: `gandr executar programa.gandr --grafico contagem.svg` grava, além da tabela, um gráfico de barras em SVG para cada `contar operações` do programa (o segundo vira `contagem-2.svg`, e assim por diante), com a medida contada e a ordem de crescimento estimada no título.
+
 ### 12.4 Diagramas a partir do código
 - `gandr diagrama classes` gera diagrama de classes UML (Mermaid `classDiagram`, PlantUML e SVG) com herança, interfaces, composição, visibilidade e multiplicidade inferida dos tipos. A Delégua não gera diagrama de classes.
 - `gandr diagrama fluxo função` gera fluxograma (Mermaid e SVG) cobrindo todos os construtos (o da Delégua deixa 11 construtos como "não implementado").
