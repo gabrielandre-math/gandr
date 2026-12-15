@@ -1,7 +1,7 @@
 //! Redefinição de funções globais da biblioteca: `var tamanho = 3` no topo
 //! apagaria `tamanho(...)` do resto do arquivo, então só vale com
-//! `substituir` escrito na frente. Aqui também fica a variável de um bloco do
-//! topo que esconde uma global (W0102).
+//! `substituir` escrito na frente. Aqui também fica a variável de um bloco
+//! que esconde uma global (W0102).
 
 use super::*;
 
@@ -62,11 +62,11 @@ pub(super) fn redefinicoes(programa: &Programa) -> Vec<Diagnostico> {
 }
 
 impl Verificador<'_> {
-    /// Num bloco do topo do arquivo (fora de funções), uma variável nova com o
+    /// Uma variável nova num bloco (do topo do arquivo ou de uma função) com o
     /// nome de uma variável global deste arquivo a esconde: devolve onde a
-    /// global foi declarada.
+    /// global foi declarada. Parâmetros e variáveis de laço não contam.
     pub(super) fn global_escondida(&self, nome: &str) -> Option<Span> {
-        if self.profundidade() != 0 || self.ctx.modo_repl {
+        if self.ctx.modo_repl {
             return None;
         }
         let g = *self.ctx.por_nome.get(nome)?;

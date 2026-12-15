@@ -309,7 +309,7 @@ catalogo! {
     "A variável recebe valor mas nunca é lida. Pode ser um resto de código ou um erro de digitação em outro lugar. Se for proposital, comece o nome com _.";
 
     "W0102", "nome esconde outro",
-    "Uma variável num bloco interno tem o mesmo nome de outra de fora (da mesma função ou, no topo do arquivo, de uma variável global). Dentro do bloco, o nome se refere só à de dentro, o que costuma confundir.";
+    "Uma variável num bloco interno tem o mesmo nome de outra de fora (da mesma função ou uma variável global do arquivo). Dentro do bloco, o nome se refere só à de dentro, o que costuma confundir.";
 
     "W0103", "o laço não executa nenhuma vez",
     "No `para i de A até B`, o passo padrão é 1. Se A é maior que B, o laço não executa. Para contar para baixo, escreva o passo:\n\n    para i de 10 até 1 passo -1 { escreva(i) }";
