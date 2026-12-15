@@ -53,7 +53,7 @@ const igual = (a, b, mensagem) => confere(a === b, `${mensagem}\n  esperado: ${J
 
 const wasm = await arquivoDoSite('gandr.wasm');
 if (base) confere(/application\/wasm/.test(wasm.tipo), `o servidor manda gandr.wasm como application/wasm (veio ${wasm.tipo})`);
-for (const f of ['index.html', 'estilo.css', 'app.js', 'memoria.js', 'markdown.js', 'realce.js', 'nucleo.js', 'trabalhador.js', 'projeto.js',
+for (const f of ['index.html', 'estilo.css', 'app.js', 'memoria.js', 'markdown.js', 'realce.js', 'nucleo.js', 'trabalhador.js', 'projeto.js', 'compartilhar.js',
   'fontes/Onest-wght.ttf', 'fontes/OFL.txt', 'imagens/marca.png', 'exemplos/soma.json', 'exemplos/ola.gandr']) {
   try {
     const a = await arquivoDoSite(f);
@@ -362,13 +362,80 @@ confere(/^\d+\.\d+\.\d+/.test(g.versao()), `versão: ${g.versao()}`);
   const migrado = arm.migrarAntigo();
   confere(migrado && migrado.arquivos[0].texto === 'escreva("antigo")\n' && arm.listar().length === 1, 'o código do editor antigo vira um projeto');
   igual(arm.migrarAntigo(), null, 'a migração acontece uma vez só');
+  const aberto = completo.arquivos[0];
   arm.salvar(completo);
+  confere(completo.arquivos[0] === aberto, 'salvar mantém os objetos dos arquivos (o editor guarda referência ao aberto)');
   igual(arm.listar()[0].id, completo.id, 'o projeto salvo por último vem primeiro na lista');
   igual(arm.carregar(completo.id).arquivos.length, 3, 'carregar projeto guardado');
   arm.apagar(completo.id);
   confere(arm.carregar(completo.id) === null && arm.listar().length === 1, 'apagar projeto guardado');
   const quebrado = P.criarArmazem({ getItem: () => { throw new Error('bloqueado'); }, setItem: () => { throw new Error('cheio'); }, removeItem() {} });
   confere(quebrado.listar().length === 0 && quebrado.salvar(P.novoProjeto('x')) === false, 'sem localStorage o editor continua funcionando');
+}
+
+// ----- compartilhar por link -------------------------------------------------------------
+
+{
+  const C = require(join(web, 'compartilhar.js'));
+  const P = require(join(web, 'projeto.js'));
+  const bytes = new Uint8Array(256).map((_, i) => i);
+  for (const n of [0, 1, 2, 3, 4, 5, 255, 256]) {
+    const b = bytes.subarray(0, n);
+    const t = C.paraBase64Url(b);
+    confere(/^[A-Za-z0-9_-]*$/.test(t) && C.deBase64Url(t).join() === b.join(), `base64url ida e volta com ${n} bytes`);
+  }
+  igual(C.paraBase64Url(new TextEncoder().encode('Olá?>')), 'T2zDoT8-', 'base64url usa - e _ e não tem =');
+
+  const repetido = 'escreva("olá, mundo")\n'.repeat(200) + 'ção 😀 \u0000 fim';
+  const cru = new TextEncoder().encode(repetido);
+  const lz = C.lzComprimir(cru);
+  confere(lz.length < cru.length / 5, `LZ comprime texto repetitivo (${cru.length} -> ${lz.length} bytes)`);
+  igual(new TextDecoder().decode(C.lzDescomprimir(lz)), repetido, 'LZ ida e volta');
+  const aleatorio = new Uint8Array(5000).map(() => Math.floor(Math.random() * 256));
+  igual(C.lzDescomprimir(C.lzComprimir(aleatorio)).join(), aleatorio.join(), 'LZ ida e volta com bytes aleatórios');
+  igual(C.lzDescomprimir(C.lzComprimir(new Uint8Array(0))).length, 0, 'LZ de nada');
+  let erro = '';
+  try {
+    C.lzDescomprimir(Uint8Array.from([1, 9, 0, 0]));
+  } catch (e) {
+    erro = e.message;
+  }
+  confere(/corrompido/.test(erro), 'LZ recusa cópia antes do começo', erro);
+  erro = '';
+  try {
+    C.lzDescomprimir(C.lzComprimir(new Uint8Array(100000)), 1000);
+  } catch (e) {
+    erro = e.message;
+  }
+  confere(/grande/.test(erro), 'LZ tem limite de tamanho', erro);
+
+  const p = P.novoProjeto('Escola São José', [
+    { nome: 'principal.gandr', texto: 'importar { x } de "lib/x"\nescreva(x)\n' },
+    { nome: 'lib/x.gandr', texto: 'exportar const x = "ção 😀"\n' },
+  ]);
+  for (const lzForcado of [false, true]) {
+    const frag = await C.fragmentoDoProjeto(p, { entrada: '7\n', lz: lzForcado });
+    confere(frag.startsWith(lzForcado ? 'p=l' : 'p=d') && /^p=[A-Za-z0-9_-]+$/.test(frag), `fragmento ${lzForcado ? 'LZ' : 'deflate'} só com caracteres de URL`, frag);
+    const d = await C.projetoDoFragmento('#' + frag);
+    confere(d.nome === 'Escola São José' && d.principal === 'principal.gandr' && d.arquivos.length === 2 && d.entrada === '7\n'
+      && d.arquivos[1].texto === 'exportar const x = "ção 😀"\n', `link ${lzForcado ? 'LZ' : 'deflate'} ida e volta`, d);
+    igual(g.executarProjeto({ principal: d.principal, arquivos: Object.fromEntries(d.arquivos.map((a) => [a.nome, a.texto])) }, '').saida, 'ção 😀\n', 'o projeto do link roda');
+  }
+  const so = await C.projetoDoFragmento(await C.fragmentoDoProjeto(p, { arquivo: 'lib/x.gandr' }));
+  confere(so.arquivos.length === 1 && so.principal === 'lib/x.gandr' && so.entrada === '', 'link de um arquivo só', so);
+  igual(await C.projetoDoFragmento('#outra=coisa'), null, 'fragmento que não é de projeto');
+  for (const ruim of ['#p=dAAAA', '#p=lQQ', '#p=x123', '#p=d' + C.paraBase64Url(new TextEncoder().encode('lixo'))]) {
+    erro = '';
+    try {
+      await C.projetoDoFragmento(ruim);
+    } catch (e) {
+      erro = e.message;
+    }
+    confere(erro.length > 0, `link quebrado dá mensagem de erro (${ruim})`, erro);
+  }
+  const grande = 'var x = 1\n'.repeat(5000);
+  const fg = await C.fragmentoDoProjeto(P.novoProjeto('g', [{ nome: 'a.gandr', texto: grande }]));
+  confere(fg.length < grande.length / 20, `link de código repetitivo fica curto (${grande.length} -> ${fg.length})`);
 }
 
 // ----- trabalhador.js num contexto simulado -----------------------------------------------

@@ -66,6 +66,7 @@
             <button role="menuitem" id="btBaixar" title="Baixar o arquivo aberto como .gandr">Baixar arquivo aberto</button>
           </div>
         </div>
+        <button id="btCompartilhar" title="Copiar um link com o código (ou o projeto inteiro) para mandar a alguém">Compartilhar</button>
         <button id="btAbrirExercicio" title="Abrir um exercício (arquivo .json do professor)">Abrir exercício</button>
         <button id="btTema" class="icone" title="Trocar tema claro ou escuro" aria-label="Trocar tema claro ou escuro">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zm0 1.5v10a5 5 0 0 1 0-10z"/></svg>
@@ -236,9 +237,30 @@
     </form>
   </dialog>
 
+  <dialog id="dialogoCompartilhar" aria-labelledby="tituloCompartilhar">
+    <form method="dialog">
+      <h2 id="tituloCompartilhar">Compartilhar por link</h2>
+      <p class="nota">O código vai comprimido dentro do próprio link: nada é enviado a servidor nenhum. Quem abrir o link recebe uma cópia.</p>
+      <fieldset class="escolhas">
+        <legend>O que vai no link</legend>
+        <label><input type="radio" name="oQue" value="arquivo" checked> Só o arquivo aberto (<span id="arquivoCompartilhado"></span>)</label>
+        <label><input type="radio" name="oQue" value="projeto"> O projeto inteiro (<span id="arquivosCompartilhados"></span>)</label>
+        <label><input type="checkbox" id="compartilharEntrada"> Incluir o campo de entrada</label>
+      </fieldset>
+      <label for="linkCompartilhado">Link</label>
+      <textarea id="linkCompartilhado" rows="3" readonly spellcheck="false"></textarea>
+      <p id="tamanhoLink" class="nota"></p>
+      <div class="acoes-dialogo">
+        <button value="fechar" class="discreto">Fechar</button>
+        <button type="button" id="btCopiarLink" class="primario">Copiar link</button>
+      </div>
+    </form>
+  </dialog>
+
   <div id="aviso" class="aviso-flutuante" role="status" aria-live="polite" hidden></div>
 
   <script src="projeto.js"></script>
+  <script src="compartilhar.js"></script>
   <script src="realce.js"></script>
   <script src="markdown.js"></script>
   <script src="memoria.js"></script>

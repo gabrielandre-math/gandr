@@ -114,6 +114,26 @@ O formato `.json` de um projeto:
 }
 ```
 
+## Compartilhar por link
+
+O botão **Compartilhar** gera um link com o código dentro da própria URL.
+Dá para escolher entre só o arquivo aberto ou o projeto inteiro, com ou sem o
+campo de entrada. Quem abre o link recebe uma cópia como projeto temporário:
+ele só é guardado no navegador quando a pessoa muda alguma coisa, e o
+fragmento sai da barra de endereço logo depois de aberto.
+
+- O código vai no fragmento (`#p=...`), que o navegador não envia ao servidor.
+- Formato: `#p=` seguido de uma letra e do conteúdo em base64url (sem `=`).
+  `d` quer dizer deflate (`CompressionStream('deflate-raw')`, quando o
+  navegador tem) e `l` quer dizer uma compressão LZ77 simples feita em
+  `compartilhar.js`, usada quando não há `CompressionStream`. Os dois lados
+  sabem ler os dois formatos.
+- Por dentro há um JSON curto: `{"v":1,"n":nome,"p":principal,"a":{caminho:texto},"e":entrada}` (`e` só aparece quando há entrada).
+- Links com mais de 8000 caracteres ganham um aviso: alguns aplicativos cortam
+  links longos. Para projetos grandes, exporte como `.zip`.
+- Ao ler, o editor limita o tamanho descomprimido (8 MB) e valida os nomes dos
+  arquivos como na criação de arquivos.
+
 ## Exercícios
 
 Um exercício é um arquivo JSON neste formato:

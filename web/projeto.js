@@ -88,8 +88,14 @@
   /** Deixa o projeto coerente (principal e ativo existem, nomes normalizados, sem repetidos). */
   function arrumar(projeto) {
     const vistos = new Set();
+    // Arruma os objetos no lugar: o editor guarda referência ao arquivo aberto.
     projeto.arquivos = (projeto.arquivos || [])
-      .map((a) => ({ nome: normalizarNome(a.nome), texto: String(a.texto ?? '') }))
+      .filter((a) => a && typeof a === 'object')
+      .map((a) => {
+        a.nome = normalizarNome(a.nome);
+        a.texto = String(a.texto ?? '');
+        return a;
+      })
       .filter((a) => a.nome && !vistos.has(a.nome) && vistos.add(a.nome));
     if (!projeto.arquivos.length) projeto.arquivos.push({ nome: 'programa.gandr', texto: '' });
     if (!acharArquivo(projeto, projeto.principal)) projeto.principal = projeto.arquivos[0].nome;

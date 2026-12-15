@@ -27,7 +27,7 @@ mkdir -p "$dist/fontes" "$dist/exemplos" "$dist/imagens"
 cp "$wasm" "$dist/gandr.wasm"
 cp "$aqui/index.html" "$aqui/estilo.css" "$aqui/app.js" "$aqui/memoria.js" \
    "$aqui/markdown.js" "$aqui/realce.js" "$aqui/nucleo.js" "$aqui/trabalhador.js" \
-   "$aqui/projeto.js" "$dist/"
+   "$aqui/projeto.js" "$aqui/compartilhar.js" "$dist/"
 cp "$aqui/exemplos/"*.json "$dist/exemplos/"
 # programas de exemplos/ que aparecem no menu Exemplos do editor
 for ex in ola media tabuada notas frequencia algoritmos erro_didatico poo/banco poo/zoologico; do

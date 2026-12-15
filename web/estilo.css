@@ -832,3 +832,13 @@ dialog input {
 .lista-projetos li .info strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lista-projetos li .info span { font-size: 12px; color: var(--texto-3); }
 .lista-projetos li.atual strong::after { content: ' (aberto)'; color: var(--verde); font-weight: 400; }
+
+/* ----- compartilhar --------------------------------------------------------------- */
+
+.escolhas { border: 1px solid var(--borda); border-radius: 10px; padding: 8px 12px; margin: 10px 0; }
+.escolhas legend { font-weight: 600; padding: 0 4px; }
+dialog .escolhas label { font-weight: 400; display: flex; gap: 8px; align-items: center; margin: 4px 0; }
+#linkCompartilhado {
+  width: min(560px, 80vw); font-family: var(--mono); font-size: 12px; word-break: break-all;
+  background: var(--superficie-2); color: var(--texto); border: 1px solid var(--borda); border-radius: 8px; padding: 8px;
+}
