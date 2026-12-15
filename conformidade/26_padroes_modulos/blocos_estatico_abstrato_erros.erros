@@ -1,0 +1,20 @@
+erro[E2033]: a classe `Incompleto` não implementa: `nome` (de Forma)
+ --> blocos_estatico_abstrato_erros.gandr:8:8
+  |
+8 | classe Incompleto herda Forma {
+  |        ^^^^^^^^^^ métodos sem implementação
+  |
+  = explicação: uma classe concreta precisa implementar os métodos abstratos herdados e os das interfaces
+  = sugestão: implemente os métodos, ou declare `classe abstrata Incompleto`
+  = saiba mais: gandr explicar E2033
+
+erro[E2031]: `total` é privado em `Contador`
+  --> blocos_estatico_abstrato_erros.gandr:16:18
+   |
+16 | escreva(Contador.total)
+   |                  ^^^^^ membro privado
+   |
+   = explicação: só os métodos de `Contador` podem usá-lo
+   = sugestão: use um método público da classe, ou um `obter`
+   = saiba mais: gandr explicar E2031
+
