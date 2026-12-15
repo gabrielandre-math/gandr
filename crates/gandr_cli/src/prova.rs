@@ -29,10 +29,10 @@ pub fn sha256(dados: &[u8]) -> String {
         msg.push(0);
     }
     msg.extend_from_slice(&bits.to_be_bytes());
-    for bloco in msg.chunks_exact(64) {
+    for bloco in msg.as_chunks::<64>().0 {
         let mut w = [0u32; 64];
-        for (i, p) in bloco.chunks_exact(4).enumerate() {
-            w[i] = u32::from_be_bytes([p[0], p[1], p[2], p[3]]);
+        for (i, p) in bloco.as_chunks::<4>().0.iter().enumerate() {
+            w[i] = u32::from_be_bytes(*p);
         }
         for i in 16..64 {
             let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
