@@ -1,6 +1,8 @@
-//! Leitura do texto que fica entre dois tokens: espaços, quebras de linha e
-//! comentários. O lexador descarta tudo isso; o formatador precisa dos
-//! comentários e de saber onde havia quebras de linha.
+//! O que fica entre dois tokens: espaços, quebras de linha e comentários. O
+//! lexador normal descarta tudo isso; o formatador lê da árvore sintática
+//! concreta (`gandr_sintaxe::cst`), que guarda cada pedaço de trivia.
+
+use gandr_sintaxe::cst::{Cst, TipoSintaxe};
 
 /// Um comentário encontrado entre dois tokens, com o texto original.
 #[derive(Debug, Clone, PartialEq)]
@@ -21,83 +23,57 @@ pub(crate) enum ItemLacuna {
     Comentario(Comentario),
 }
 
-/// Separa a lacuna entre dois tokens em quebras de linha e comentários.
-/// A lacuna só contém espaço em branco e comentários (o programa já passou pelo
-/// lexador sem erros).
-pub(crate) fn ler_lacuna(texto: &str) -> Vec<ItemLacuna> {
-    let mut itens = Vec::new();
-    let bytes = texto.as_bytes();
-    let mut i = 0;
+/// As lacunas do arquivo, a partir da trivia da CST: a lacuna `k` é a que vem
+/// antes do `k`-ésimo token significativo, e a última é a do fim do arquivo.
+/// Há sempre um item a mais que o número de tokens significativos.
+pub(crate) fn lacunas(cst: &Cst) -> Vec<Vec<ItemLacuna>> {
+    let mut todas = Vec::new();
+    let mut atual = Vec::new();
     let mut espacos = 0usize;
-    while i < bytes.len() {
-        match bytes[i] {
-            b'\n' => {
-                itens.push(ItemLacuna::Quebra);
+    for t in cst.tokens() {
+        match t.tipo() {
+            TipoSintaxe::QuebraLinha => {
+                atual.push(ItemLacuna::Quebra);
                 espacos = 0;
-                i += 1;
             }
-            b' ' | b'\t' => {
-                espacos += 1;
-                i += 1;
+            // `\r` e a marca de ordem de bytes não contam como espaço
+            TipoSintaxe::Espaco => {
+                espacos += t
+                    .texto()
+                    .chars()
+                    .filter(|c| matches!(c, ' ' | '\t'))
+                    .count();
             }
-            b'\r' => i += 1,
-            b'/' if bytes.get(i + 1) == Some(&b'/') => {
-                let fim = texto[i..].find('\n').map(|p| i + p).unwrap_or(texto.len());
-                let conteudo = texto[i..fim].trim_end().to_string();
-                itens.push(ItemLacuna::Comentario(Comentario {
-                    texto: conteudo,
+            TipoSintaxe::ComentarioLinha => {
+                atual.push(ItemLacuna::Comentario(Comentario {
+                    texto: t.texto().trim_end().to_string(),
                     de_linha: true,
                     espacos_antes: espacos,
                 }));
                 espacos = 0;
-                i = fim;
             }
-            b'/' if bytes.get(i + 1) == Some(&b'*') => {
-                let fim = fim_comentario_bloco(texto, i);
-                let conteudo = texto[i..fim]
+            TipoSintaxe::ComentarioBloco => {
+                let texto = t
+                    .texto()
                     .split('\n')
-                    .map(|l| l.trim_end())
+                    .map(str::trim_end)
                     .collect::<Vec<_>>()
                     .join("\n");
-                itens.push(ItemLacuna::Comentario(Comentario {
-                    texto: conteudo,
+                atual.push(ItemLacuna::Comentario(Comentario {
+                    texto,
                     de_linha: false,
                     espacos_antes: espacos,
                 }));
                 espacos = 0;
-                i = fim;
             }
             _ => {
-                // Outros brancos (como a marca de ordem de bytes) não importam.
-                let c = texto[i..].chars().next().map(char::len_utf8).unwrap_or(1);
-                i += c;
+                todas.push(std::mem::take(&mut atual));
+                espacos = 0;
             }
         }
     }
-    itens
-}
-
-/// Posição logo depois do `*/` que fecha o comentário de bloco iniciado em `inicio`
-/// (comentários de bloco podem ser aninhados, como no lexador).
-fn fim_comentario_bloco(texto: &str, inicio: usize) -> usize {
-    let bytes = texto.as_bytes();
-    let mut i = inicio + 2;
-    let mut nivel = 1;
-    while i < bytes.len() {
-        if bytes[i] == b'*' && bytes.get(i + 1) == Some(&b'/') {
-            nivel -= 1;
-            i += 2;
-            if nivel == 0 {
-                return i;
-            }
-        } else if bytes[i] == b'/' && bytes.get(i + 1) == Some(&b'*') {
-            nivel += 1;
-            i += 2;
-        } else {
-            i += 1;
-        }
-    }
-    texto.len()
+    todas.push(atual);
+    todas
 }
 
 #[cfg(test)]
@@ -106,7 +82,11 @@ mod testes {
 
     #[test]
     fn comentarios_e_quebras() {
-        let itens = ler_lacuna("  // oi  \r\n\n /* a /* b */ c */ ");
+        let (cst, _) = gandr_sintaxe::analisar_cst("x  // oi  \r\n\n /* a /* b */ c */ y");
+        let l = lacunas(&cst);
+        assert_eq!(l.len(), 3);
+        assert!(l[0].is_empty());
+        let itens = &l[1];
         assert_eq!(itens.len(), 4);
         assert!(
             matches!(&itens[0], ItemLacuna::Comentario(c) if c.texto == "// oi" && c.de_linha && c.espacos_antes == 2)
@@ -114,7 +94,8 @@ mod testes {
         assert_eq!(itens[1], ItemLacuna::Quebra);
         assert_eq!(itens[2], ItemLacuna::Quebra);
         assert!(
-            matches!(&itens[3], ItemLacuna::Comentario(c) if c.texto == "/* a /* b */ c */" && !c.de_linha)
+            matches!(&itens[3], ItemLacuna::Comentario(c) if c.texto == "/* a /* b */ c */" && !c.de_linha && c.espacos_antes == 1)
         );
+        assert!(l[2].is_empty());
     }
 }

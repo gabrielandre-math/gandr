@@ -7,7 +7,8 @@
 //! arquivo.
 //!
 //! O formatador trabalha sobre os tokens do programa, com o texto original de
-//! cada um, e pergunta à árvore sintática o papel dos tokens ambíguos. Por isso:
+//! cada um, pergunta à árvore sintática o papel dos tokens ambíguos e lê os
+//! comentários e as quebras de linha da árvore concreta (CST). Por isso:
 //!
 //! - comentários (`//`, `/* */`, de documentação) ficam onde estavam;
 //! - textos, inclusive os de várias linhas e as interpolações, saem exatamente
@@ -73,7 +74,7 @@ pub(crate) fn formatar_interno(
     texto: &str,
     opcoes: &Opcoes,
 ) -> Result<Resultado, Vec<Diagnostico>> {
-    let analise = gandr_sintaxe::analisar(texto);
+    let (analise, cst) = gandr_sintaxe::analisar_com_cst(texto);
     if analise.diagnosticos.iter().any(|d| d.eh_erro()) {
         return Err(analise.diagnosticos);
     }
@@ -92,10 +93,12 @@ pub(crate) fn formatar_interno(
         });
     }
     let marcas = marcas::marcar(&tokens, &analise.programa);
+    let lacunas = lacunas::lacunas(&cst);
     let mut d = Disposicao {
         fonte: texto,
         tokens: &tokens,
         marcas: &marcas,
+        lacunas: &lacunas,
         opcoes,
         forcar: HashSet::new(),
     };
