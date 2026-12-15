@@ -37,6 +37,7 @@
 //! | `executar_interativo` | projeto, entrada, respostas (lista JSON), perguntar (`f64`, 1 = sim), limite (`f64`) |
 //! | `repl_avaliar` | trecho digitado no terminal, limite (`f64`) |
 //! | `repl_reiniciar` | (nada; responde `{}`) |
+//! | `arvore_chamadas` | projeto, entrada, máximo de chamadas (`f64`) |
 //! | `testar_projeto` | projeto, arquivo de testes (vazio: todos), filtro, limite por teste (`f64`) |
 //!
 //! Um "projeto" é o JSON `{"principal": caminho, "arquivos": {caminho: texto}}`
@@ -385,6 +386,25 @@ pub unsafe extern "C" fn executar_interativo(
                 perguntar >= 1.0,
                 numero(limite),
             ))
+        }
+        Err(r) => r,
+    }
+}
+
+/// # Safety
+/// Cada par `(ptr, n)` precisa apontar para `n` bytes válidos.
+#[no_mangle]
+pub unsafe extern "C" fn arvore_chamadas(
+    p: *const u8,
+    pn: usize,
+    e: *const u8,
+    en: usize,
+    maximo: f64,
+) -> *mut u8 {
+    match projeto(p, pn) {
+        Ok(pr) => {
+            let max = numero(maximo).unwrap_or(0) as usize;
+            responder_json(crate::arvore_chamadas(&pr, &texto(e, en), max))
         }
         Err(r) => r,
     }

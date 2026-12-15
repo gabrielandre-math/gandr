@@ -139,6 +139,11 @@
           pedirAtual = null;
         }
       },
+      // árvore de chamadas de uma execução (SVG)
+      arvoreChamadas: (projeto, entrada, maximo, semente) => {
+        prepararExecucao(semente);
+        return chamar('arvore_chamadas', [textoDoProjeto(projeto), entrada], [maximo || 0]);
+      },
       // terminal: a sessão fica viva enquanto esta instância do .wasm existir
       replAvaliar: (texto, limite) => {
         prepararExecucao();

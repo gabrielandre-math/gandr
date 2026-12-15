@@ -69,7 +69,7 @@ const modulo = await WebAssembly.compile(wasm.bytes);
 const nomesExportados = WebAssembly.Module.exports(modulo).map((e) => e.name);
 for (const n of ['memory', 'alocar', 'liberar', 'verificar', 'executar', 'rastrear', 'formatar', 'diagrama_classes',
   'fluxograma', 'funcoes', 'traduzir', 'explicar', 'usos_proibidos', 'versao', 'definir_relogio', 'definir_semente',
-  'verificar_projeto', 'executar_projeto', 'rastrear_projeto', 'testar_projeto', 'repl_avaliar', 'repl_reiniciar', 'executar_interativo']) {
+  'verificar_projeto', 'executar_projeto', 'rastrear_projeto', 'testar_projeto', 'repl_avaliar', 'repl_reiniciar', 'executar_interativo', 'arvore_chamadas']) {
   confere(nomesExportados.includes(n), `o .wasm exporta ${n}`);
 }
 {
@@ -275,6 +275,15 @@ confere(/^\d+\.\d+\.\d+/.test(g.versao()), `versão: ${g.versao()}`);
   confere(errado && errado.situacao === 'falhou' && errado.linha === 5 && errado.arquivo === 'contas.teste.gandr', 'teste que falhou diz arquivo e linha', errado);
   igual(g.testarProjeto(p, '', 'certo', 0).falhou, 0, 'filtro de testes');
   igual(g.testarProjeto({ arquivos: { 'a.gandr': 'escreva(1)\n' } }, '', '', 0).arquivos.length, 0, 'projeto sem testes');
+}
+
+// ----- árvore de chamadas --------------------------------------------------------------------
+
+{
+  const fib = { arquivos: { 'f.gandr': 'função fib(n: inteiro): inteiro {\n    se n < 2 { retorna n }\n    retorna fib(n - 1) + fib(n - 2)\n}\nescreva(fib(leia.inteiro()))\n' } };
+  const r = g.arvoreChamadas(fib, '5\n', 0);
+  confere(r.svg && r.svg.startsWith('<svg') && r.svg.includes('fib(5) = 5') && r.chamadas === 15, 'árvore de chamadas em SVG', r);
+  confere(!g.arvoreChamadas({ arquivos: { 'a.gandr': 'escreva(x)\n' } }, '', 0).svg, 'sem árvore quando o programa tem erros');
 }
 
 // ----- terminal (REPL) ------------------------------------------------------------------------

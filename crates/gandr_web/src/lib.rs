@@ -349,6 +349,43 @@ pub fn diagrama_classes(codigo: &str) -> Json {
     }
 }
 
+/// Máximo de chamadas desenhadas na árvore de chamadas (como na linha de comando).
+pub const MAXIMO_CHAMADAS: usize = 400;
+
+/// Árvore de chamadas (recursão) de uma execução do programa principal do
+/// projeto, em SVG, feita por `gandr_cli::chamadas` (a mesma de `gandr
+/// diagrama chamadas`). Lê só a `entrada` dada. Resposta: `{"svg": texto |
+/// null, "erro": texto | null, "diagnosticos", "chamadas", "omitidas",
+/// "saida"}`.
+pub fn arvore_chamadas(p: &ProjetoWeb, entrada: &str, maximo: usize) -> Json {
+    let proj = match compilar_web(p) {
+        Ok(proj) => proj,
+        Err((mapa, ds)) => {
+            return Json::objeto()
+                .com("svg", Json::Nulo)
+                .com(
+                    "erro",
+                    "o programa tem erros; corrija-os para ver a árvore de chamadas",
+                )
+                .com("diagnosticos", diagnosticos_no_mapa(&ds, &mapa))
+        }
+    };
+    let maximo = if maximo == 0 { MAXIMO_CHAMADAS } else { maximo };
+    match gandr_cli::chamadas::arvore_de_chamadas(&proj, entrada, maximo) {
+        Ok(a) => Json::objeto()
+            .com("svg", a.svg())
+            .com("erro", Json::Nulo)
+            .com("diagnosticos", Json::Lista(Vec::new()))
+            .com("chamadas", a.nos.len().saturating_sub(1))
+            .com("omitidas", a.omitidas)
+            .com("saida", a.saida.as_str()),
+        Err(e) => Json::objeto()
+            .com("svg", Json::Nulo)
+            .com("erro", format!("o programa parou com um erro: {e}"))
+            .com("diagnosticos", Json::Lista(Vec::new())),
+    }
+}
+
 /// Fluxograma em SVG do programa principal (`funcao` vazia) ou de uma função
 /// (ou `Classe.método`). Mesmo formato de [`diagrama_classes`].
 pub fn fluxograma(codigo: &str, funcao: &str) -> Json {
