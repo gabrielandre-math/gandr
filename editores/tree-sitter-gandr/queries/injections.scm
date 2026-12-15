@@ -9,3 +9,7 @@
 ; Comentários comuns: marcações como TODO e FIXME.
 ((comentario) @injection.content
   (#set! injection.language "comment"))
+
+; O corpo de um regex literal (r/.../): realce de expressão regular.
+((padrao_regex) @injection.content
+  (#set! injection.language "regex"))

@@ -7,12 +7,15 @@
       "title": "Gandr",
       "scope": "source.gandr",
       "path": ".",
-      "file-types": ["gandr"],
+      "file-types": [
+        "gandr"
+      ],
       "injection-regex": "^gandr$",
       "class-name": "TreeSitterGandr",
       "highlights": "queries/highlights.scm",
       "locals": "queries/locals.scm",
-      "injections": "queries/injections.scm"
+      "injections": "queries/injections.scm",
+      "tags": "queries/tags.scm"
     }
   ],
   "metadata": {

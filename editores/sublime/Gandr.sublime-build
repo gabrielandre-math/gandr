@@ -1,0 +1,21 @@
+{
+	"cmd": ["gandr", "executar", "$file"],
+	"file_regex": "^\\s*--> (.+?):([0-9]+):([0-9]+)",
+	"working_dir": "$file_path",
+	"selector": "source.gandr",
+	"variants": [
+		{
+			"name": "Testar",
+			"cmd": ["gandr", "testar", "$file"]
+		},
+		{
+			"name": "Testar o projeto",
+			"cmd": ["gandr", "testar"],
+			"working_dir": "$folder"
+		},
+		{
+			"name": "Verificar",
+			"cmd": ["gandr", "verificar", "$file"]
+		}
+	]
+}

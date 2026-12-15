@@ -51,3 +51,24 @@ jobs:
           name: editor-web
           path: web/dist
           if-no-files-found: error
+
+  editores:
+    name: gramática tree-sitter e pacotes dos editores
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Cópias das consultas e da gramática do Sublime em dia
+        run: node editores/gerar-consultas.js --conferir
+      - name: tree-sitter-cli
+        working-directory: editores/tree-sitter-gandr
+        run: npm install
+      - name: Testes do corpus
+        working-directory: editores/tree-sitter-gandr
+        run: npx tree-sitter test
+      - name: Programas de conformidade e exemplos
+        working-directory: editores/tree-sitter-gandr
+        run: node test/conformidade.js
