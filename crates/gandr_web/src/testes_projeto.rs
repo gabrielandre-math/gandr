@@ -231,3 +231,23 @@ fn arvore_de_chamadas_em_svg() {
     let para = projeto("b.gandr", &[("b.gandr", "var v = [1]\nescreva(v[3])\n")]);
     assert!(texto_de(&arvore_chamadas(&para, "", 0), "erro").contains("parou"));
 }
+
+#[test]
+fn executar_projeto_emite_figuras_do_grafico_no_lugar_do_texto() {
+    let codigo = "importar gráfico\ngráfico.barras({\"a\": 2, \"b\": 1}).título(\"T\").mostrar()\nescreva(\"fim\")\n";
+    let r = executar_projeto(&projeto("main.gandr", &[("main.gandr", codigo)]), "", None);
+    // a saída continua em texto, como no terminal (conformidade e exercícios comparam isto)
+    let saida = texto_de(&r, "saida");
+    assert!(!saida.contains('\u{1b}'));
+    assert!(saida.contains("a │"), "{saida}");
+    assert!(saida.ends_with("fim\n"));
+    // e a figura diz qual trecho da saída ela substitui
+    let figuras = r.obter("figuras").and_then(Json::lista).unwrap_or(&[]);
+    assert_eq!(figuras.len(), 1, "{r:?}");
+    let f = &figuras[0];
+    assert_eq!(texto_de(f, "formato"), "svg");
+    assert!(texto_de(f, "conteudo").starts_with("<svg"));
+    let pos = |c: &str| f.obter(c).and_then(Json::numero).unwrap_or(-1.0) as i64;
+    assert_eq!(pos("inicio"), 0);
+    assert_eq!(pos("fim"), saida.encode_utf16().count() as i64 - "fim\n".len() as i64);
+}

@@ -3,9 +3,9 @@
 // Duas coisas, usadas pela saída (app.js) e pelo painel Memória (memoria.js):
 //
 // - Figuras na saída. Uma figura é um pedaço da saída que também existe como
-//   imagem: hoje, o desenho de `desenhar(valor)`; amanhã, qualquer outra
-//   saída gráfica (um gráfico, por exemplo). Ela chega de dois jeitos, os
-//   dois com o mesmo formato genérico:
+//   imagem: o desenho de `desenhar(valor)` e o `mostrar()` dos módulos
+//   `gráfico` (tartaruga, tela, gráficos de dados) e `imagens`. Ela chega de
+//   dois jeitos, os dois com o mesmo formato genérico:
 //     executar / executarProjeto:  r.figuras = [{inicio, fim, formato, conteudo}]
 //                                  (inicio e fim em unidades UTF-16 de r.saida:
 //                                  o trecho da saída que a figura substitui)
@@ -13,7 +13,12 @@
 //                                  formato, conteudo} no meio da transcrição
 //   `formato` diz como ler `conteudo`; só 'svg' (um documento SVG) é
 //   desenhado, e um formato desconhecido mostra o texto. O texto da figura
-//   continua na saída (copiar e leitores de tela).
+//   continua na saída (copiar e leitores de tela). O SVG é gerado pelo Gandr,
+//   mas leva textos e imagens do programa do aluno, e links de compartilhar
+//   carregam programas de outras pessoas: por isso ele não vai direto para o
+//   innerHTML, passa por DOMParser e só ficam os elementos e atributos de
+//   desenho da lista abaixo (sem scripts, sem eventos, sem links externos;
+//   imagens só como data:image/png;base64).
 //
 // - Desenhos do rastro. Cada passo do rastro pode trazer `desenhos`: as
 //   estruturas marcadas com @visualizar, já dispostas em pixels
@@ -79,6 +84,54 @@
     return partes.join('');
   }
 
+  // ----- limpeza do SVG das figuras -----
+
+  const ELEMENTOS = new Set(['svg', 'g', 'defs', 'marker', 'line', 'rect', 'circle', 'ellipse', 'polygon', 'polyline', 'path', 'text', 'tspan', 'title', 'image']);
+  const ATRIBUTOS = new Set([
+    'width', 'height', 'viewBox', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'cx', 'cy', 'r', 'rx', 'ry', 'points', 'd',
+    'fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'stroke-dasharray', 'fill-opacity',
+    'stroke-opacity', 'opacity', 'font-size', 'font-family', 'font-weight', 'text-anchor', 'dominant-baseline',
+    'transform', 'preserveAspectRatio', 'id', 'refX', 'refY', 'markerWidth', 'markerHeight', 'markerUnits', 'orient',
+  ]);
+  const TRANSFORMACAO = /^(\s*(rotate|translate|scale)\(\s*-?[\d.]+(\s*[ ,]\s*-?[\d.]+)*\s*\)\s*)+$/;
+  const ESTILO = /^\s*image-rendering\s*:\s*(pixelated|crisp-edges|auto)\s*;?\s*$/;
+  const PNG = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/;
+  const PONTA = /^url\(#[A-Za-z][\w-]*\)$/;
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+
+  /** Limpa um elemento (e os filhos) pela lista; devolve falso se ele deve sair. */
+  function limpar(el) {
+    const nome = el.localName;
+    if (el.namespaceURI !== SVG_NS || !ELEMENTOS.has(nome)) return false;
+    for (const a of [...el.attributes]) {
+      const an = a.name;
+      const v = a.value;
+      let ok = ATRIBUTOS.has(an) && !/url\s*\(|javascript:|expression/i.test(v);
+      if (an === 'transform') ok = TRANSFORMACAO.test(v);
+      else if (an === 'style') ok = ESTILO.test(v);
+      else if (an === 'marker-end' || an === 'marker-start') ok = PONTA.test(v);
+      else if (an === 'href' || an === 'xlink:href') ok = nome === 'image' && PNG.test(v);
+      else if (an === 'xmlns' || an === 'xmlns:xlink') ok = true;
+      if (!ok) el.removeAttribute(an);
+    }
+    for (const filho of [...el.childNodes]) {
+      if (filho.nodeType === 3) continue; // texto
+      if (filho.nodeType !== 1 || !limpar(filho)) filho.remove();
+    }
+    return true;
+  }
+
+  /** O SVG como elemento seguro para pôr na página, ou null se for inválido. */
+  function svgSeguro(texto, documento) {
+    const doc = documento || raiz.document;
+    if (!doc || typeof raiz.DOMParser === 'undefined') return null;
+    const lido = new raiz.DOMParser().parseFromString(texto, 'image/svg+xml');
+    const svg = lido.documentElement;
+    if (!svg || svg.localName !== 'svg' || lido.getElementsByTagName('parsererror').length) return null;
+    if (!limpar(svg)) return null;
+    return doc.importNode(svg, true);
+  }
+
   /**
    * Divide a saída em pedaços de texto e figuras (as figuras de
    * executar/executarProjeto). Figuras fora de ordem ou sobrepostas viram texto.
@@ -103,7 +156,8 @@
    * texto fica junto, escondido, para copiar e para leitores de tela.
    */
   function elementoDaFigura(doc, f) {
-    if (f.formato !== 'svg' || !/^\s*<svg[\s>]/.test(f.conteudo || '')) return doc.createTextNode(f.texto || '');
+    const svg = f.formato === 'svg' && /^\s*<svg[\s>]/.test(f.conteudo || '') ? svgSeguro(f.conteudo, doc) : null;
+    if (!svg) return doc.createTextNode(f.texto || '');
     const caixa = doc.createElement('span');
     caixa.className = 'figura-saida';
     caixa.setAttribute('role', 'img');
@@ -111,8 +165,7 @@
     const imagem = doc.createElement('span');
     imagem.className = 'figura-imagem';
     imagem.setAttribute('aria-hidden', 'true');
-    // O SVG vem do próprio Gandr (os textos do programa já vêm escapados).
-    imagem.innerHTML = f.conteudo;
+    imagem.appendChild(svg);
     caixa.appendChild(imagem);
     const copia = doc.createElement('span');
     copia.className = 'figura-texto';
@@ -121,7 +174,7 @@
     return caixa;
   }
 
-  const api = { cenaParaSvg, pedacosDaSaida, elementoDaFigura };
+  const api = { cenaParaSvg, pedacosDaSaida, elementoDaFigura, svgSeguro };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else raiz.GandrDesenhos = api;
 })(typeof self !== 'undefined' ? self : this);

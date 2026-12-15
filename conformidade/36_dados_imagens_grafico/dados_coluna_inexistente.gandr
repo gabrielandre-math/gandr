@@ -1,0 +1,24 @@
+// Pedir uma coluna que não existe dá E3008 com o nome mais parecido.
+importar dados
+var t = dados.tabela({"nome": ["Ana"], "nota": [7]})
+tente {
+    t.ordenar("idade")
+} pegue (erro: Erro) {
+    escreva(erro.mensagem)
+}
+tente {
+    dados.tabela({"a": [1, 2], "b": [1]})
+} pegue (erro: Erro) {
+    escreva(erro.mensagem)
+}
+tente {
+    t.agrupar("nome").agregar({"nota": "medio"})
+} pegue (erro: Erro) {
+    escreva(erro.mensagem)
+}
+tente {
+    t[5]
+} pegue (erro: Erro) {
+    escreva(erro.mensagem)
+}
+escreva(t["notas"])

@@ -1,0 +1,23 @@
+// Dados que não formam um gráfico dão E3090.
+importar gráfico
+tente {
+    gráfico.barras(["a", "b"], [1, 2, 3])
+} pegue (erro: Erro) {
+    escreva(erro.mensagem)
+}
+tente {
+    gráfico.pizza(["a", "b"], [1, -2])
+} pegue (erro: Erro) {
+    escreva(erro.mensagem)
+}
+tente {
+    gráfico.linhas([1, 2], ["x", "y"])
+} pegue (erro: Erro) {
+    escreva(erro.mensagem)
+}
+tente {
+    gráfico.histograma([])
+} pegue (erro: Erro) {
+    escreva(erro.mensagem)
+}
+gráfico.dispersão([1, 2, 3], [1, 2])

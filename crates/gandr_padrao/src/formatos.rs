@@ -364,7 +364,7 @@ impl LeitorJson<'_> {
     }
 }
 
-fn numero_de(s: &str) -> Option<Arv> {
+pub(crate) fn numero_de(s: &str) -> Option<Arv> {
     if !s.contains(['.', 'e', 'E']) {
         if let Ok(n) = s.parse::<i64>() {
             return Some(Arv::Inteiro(n));
@@ -392,7 +392,7 @@ pub(crate) fn ler_json(t: &str) -> Resultado<Arv> {
 
 // ----- CSV -------------------------------------------------------------------------
 
-fn celula_csv(a: &Arv, sep: char) -> String {
+pub(crate) fn celula_csv(a: &Arv, sep: char) -> String {
     let s = match a {
         Arv::Nulo => String::new(),
         Arv::Logico(b) => if *b { "verdadeiro" } else { "falso" }.into(),
@@ -456,7 +456,7 @@ fn escrever_csv(a: &Arv, sep: char) -> Result<String, String> {
     Ok(s)
 }
 
-fn ler_csv(t: &str, sep: char) -> Resultado<Vec<Vec<String>>> {
+pub(crate) fn ler_csv(t: &str, sep: char) -> Resultado<Vec<Vec<String>>> {
     let mut linhas = Vec::new();
     let mut linha = Vec::new();
     let mut cel = String::new();

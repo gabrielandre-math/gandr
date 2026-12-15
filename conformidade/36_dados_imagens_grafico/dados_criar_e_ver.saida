@@ -1,0 +1,78 @@
+   nome  turma  nota  faltas
+0  Ana   A      8.50       2
+1  Bia   B      7.00       0
+2  Caio  A      nulo       5
+3  Dani  B      9.25       1
+(4, 4) 4
+["nome", "turma", "nota", "faltas"]
+{"nome": "texto", "turma": "texto", "nota": "real", "faltas": "inteiro"}
+tabela com 4 linhas e 4 colunas
+coluna  tipo     não ausentes
+nome    texto               4
+turma   texto               4
+nota    real                3
+faltas  inteiro             4
+   nome    estado  habitantes
+0  Recife  PE         1488920
+1  Natal   RN          751300
+2  Belém   PA         1303403
+   x  y     z
+0  1  um    nulo
+1  2  nulo  verdadeiro
+   x    y
+0  0  0.5
+1  1  1.5
+2  2  4.0
+   nome  turma  nota  faltas
+0  Ana   A       8.5       2
+1  Bia   B       7.0       0
+   nome  turma  nota  faltas
+0  Dani  B      9.25       1
+0  Ana
+1  Bia
+2  Caio
+3  Dani
+nome: nome, tipo: texto
+8
+{"nome": "Bia", "turma": "B", "nota": 7.0, "faltas": 0}
+Dani
+   nota  nome
+0  8.50  Ana
+1  7.00  Bia
+2  nulo  Caio
+3  9.25  Dani
+   turma
+0  A
+1  B
+2  A
+3  B
+   nome  turma  nota  faltas
+0  Bia   B       7.0       0
+1  Caio  A      nulo       5
+{"nome": "Ana", "turma": "A", "nota": 8.5, "faltas": 2}
+[2, 0, 5, 1]
+Ana faltou 2 vezes
+Bia faltou 0 vezes
+Caio faltou 5 vezes
+Dani faltou 1 vezes
+["nome", "turma", "nota", "faltas", "aprovado"]
+tabela vazia (0 linhas, nenhuma coluna)
+  a  b
+(nenhuma linha)
+       n  quadrado
+  0    0         0
+  1    1         1
+  2    2         4
+  3    3         9
+  4    4        16
+...  ...       ...
+ 25   25       625
+ 26   26       676
+ 27   27       729
+ 28   28       784
+ 29   29       841
+[30 linhas x 2 colunas]
+    n  quadrado
+0  27       729
+1  28       784
+2  29       841

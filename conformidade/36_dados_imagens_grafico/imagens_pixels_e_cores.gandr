@@ -1,0 +1,31 @@
+// Imagens: a imagem é uma matriz de pixels; cores com nome, hexadecimal ou tupla.
+importar imagens
+
+var img = imagens.Imagem(4, 3, "branco")
+escreva(img, img.largura(), img.altura(), img.formato())
+img.definir(0, 0, "vermelho")
+img.definir(1, 0, "#00ff00")
+img.definir(2, 0, (0, 0, 255))
+img.definir(3, 0, 128)
+img.definir(0, 1, imagens.cor(255, 128, 0, 100))
+escreva(img.obter(0, 0), img.obter(1, 0), img.obter(2, 0), img.obter(3, 0))
+escreva(img.obter(0, 1), img.obter(0, 1).alfa())
+escreva(img.pixels()[0])
+escreva(img.cinzas())
+
+// cores
+var c = imagens.cor("laranja")
+escreva(c, c.vermelho(), c.verde(), c.azul(), c.paraHex(), c.paraTupla(), c.nome())
+escreva(c.misturar("azul", 0.25), c.clarear(0.5), c.escurecer(0.5), c.cinza())
+escreva(imagens.cor("#abc"), imagens.cor("Cinza Escuro"), imagens.cor((10, 20, 30)).nome())
+escreva(imagens.cores().tamanho() > 20, imagens.cores()[0], imagens.cores()[2])
+escreva(imagens.cor(1, 2, 3) == imagens.cor("#010203"))
+
+// matriz de cores e texto Netpbm
+var xadrez = imagens.deMatriz([["preto", "branco"], ["branco", "preto"]])
+escreva(xadrez.paraTexto("pbm"))
+var lido = imagens.deTexto("P2\n# comentário\n3 2\n10\n0 5 10\n10 5 0\n")
+escreva(lido.formato(), lido.valorMáximo(), lido.cinzas())
+escreva(imagens.deTexto("P3 2 1 255 255 0 0 0 0 255").pixels())
+escreva(imagens.deTexto("P1 4 1 0101").cinzas())
+escreva(img.paraTexto())

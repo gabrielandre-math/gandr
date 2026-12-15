@@ -83,7 +83,8 @@ fn pedir(novo: &str) -> Resposta {
 }
 
 /// Um pedaço da transcrição: o que o programa escreveu ou o que o aluno
-/// respondeu, ou uma figura (o desenho de `desenhar`, com o texto dela).
+/// respondeu, ou uma figura (o desenho de `desenhar` ou o `mostrar()` de um
+/// gráfico ou imagem, com o texto dela).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Trecho {
     pub entrada: bool,
