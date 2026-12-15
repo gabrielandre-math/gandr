@@ -738,7 +738,8 @@ fn trocar_e_instalar(
 pub fn arvore(projeto: &Path) -> Result<String, String> {
     let projeto = absoluto(projeto);
     let (m, _) = ler_manifesto(&projeto)?;
-    let trava = ler_trava(&projeto)?;
+    let mut trava = ler_trava(&projeto)?;
+    completar_caminhos(&projeto, &projeto, &m, &mut trava);
     let nome = m.nome.clone().unwrap_or_else(|| {
         projeto
             .file_name()
@@ -764,6 +765,31 @@ pub fn arvore(projeto: &Path) -> Result<String, String> {
         s.push_str("(sem dependências)\n");
     }
     Ok(s)
+}
+
+/// Põe na trava (só para mostrar) as dependências de caminho que ela ainda
+/// não tem: essas não precisam ser instaladas.
+fn completar_caminhos(projeto: &Path, dono: &Path, m: &Manifesto, trava: &mut Trava) {
+    for d in m.todas(dono == projeto) {
+        let Origem::Caminho(c) = &d.origem else {
+            continue;
+        };
+        if trava.obter(&d.nome).is_some() {
+            continue;
+        }
+        let pasta = normalizar(&dono.join(c));
+        let Ok((dm, _)) = ler_manifesto(&pasta) else {
+            continue;
+        };
+        trava.pacotes.push(Travado {
+            nome: d.nome.clone(),
+            versao: dm.versao().unwrap_or(Versao::nova(0, 0, 0)),
+            origem: OrigemTravada::Caminho(relativo(projeto, &pasta)),
+            soma: None,
+            dependencias: dm.dependencias.iter().map(|x| x.nome.clone()).collect(),
+        });
+        completar_caminhos(projeto, &pasta, &dm, trava);
+    }
 }
 
 fn galho(
