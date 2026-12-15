@@ -8,6 +8,8 @@ pub mod ambiente;
 pub mod coletor;
 pub mod dispersao;
 pub mod memoria;
+pub mod nativo;
+pub use nativo::ValorNativo;
 pub mod observar;
 pub mod poo;
 pub mod relogio;
@@ -110,6 +112,11 @@ pub trait Ambiente {
     fn ler_linha(&mut self) -> Option<String>;
     /// Garante que tudo o que foi escrito apareceu (antes de mostrar um erro, por exemplo).
     fn descarregar(&mut self) {}
+    /// Escreve na saída de erro (`sistema.escreverErro`).
+    fn escrever_erro(&mut self, texto: &str) {
+        self.descarregar();
+        eprint!("{texto}");
+    }
     /// Há uma pessoa no terminal (para `pausar()` esperar o Enter)?
     fn interativo(&self) -> bool {
         false
@@ -142,9 +149,65 @@ pub trait Ambiente {
     fn remover_arquivo(&mut self, caminho: &str) -> Resultado<()> {
         ambiente::remover_do_disco(caminho)
     }
+    /// Nomes das entradas de uma pasta, em ordem (`arquivos.listar`).
+    fn listar_pasta(&mut self, pasta: &str) -> Resultado<Vec<String>> {
+        ambiente::listar_no_disco(pasta)
+    }
+    /// Apaga um arquivo ou uma pasta vazia (`arquivos.apagar`).
+    fn apagar_caminho(&mut self, caminho: &str) -> Resultado<()> {
+        ambiente::apagar_do_disco(caminho)
+    }
+    /// O caminho é uma pasta (`arquivos.éPasta`)?
+    fn e_pasta(&mut self, caminho: &str) -> Resultado<bool> {
+        Ok(std::path::Path::new(caminho).is_dir())
+    }
+    /// O caminho é um arquivo comum (`arquivos.éArquivo`)?
+    fn e_arquivo(&mut self, caminho: &str) -> Resultado<bool> {
+        Ok(std::path::Path::new(caminho).is_file())
+    }
+    /// Cria a pasta e as que faltarem no caminho (`arquivos.criarPasta`).
+    fn criar_pasta(&mut self, caminho: &str) -> Resultado<()> {
+        std::fs::create_dir_all(caminho).map_err(|e| ambiente::erro_arquivo(caminho, &e))
+    }
+    /// Tamanho do arquivo em bytes (`arquivos.tamanho`).
+    fn tamanho_arquivo(&mut self, caminho: &str) -> Resultado<u64> {
+        std::fs::metadata(caminho)
+            .map(|m| m.len())
+            .map_err(|e| ambiente::erro_arquivo(caminho, &e))
+    }
+    /// Copia um arquivo (`arquivos.copiar`).
+    fn copiar_arquivo(&mut self, de: &str, para: &str) -> Resultado<()> {
+        std::fs::copy(de, para)
+            .map(|_| ())
+            .map_err(|e| ambiente::erro_arquivo(de, &e))
+    }
+    /// Move ou renomeia (`arquivos.mover`).
+    fn mover_arquivo(&mut self, de: &str, para: &str) -> Resultado<()> {
+        std::fs::rename(de, para).map_err(|e| ambiente::erro_arquivo(de, &e))
+    }
+    /// Pasta de onde o programa roda (`arquivos.pastaAtual`, `arquivos.absoluto`).
+    fn pasta_atual(&mut self) -> Resultado<String> {
+        std::env::current_dir()
+            .map(|p| p.to_string_lossy().into_owned())
+            .map_err(|e| ambiente::erro_arquivo(".", &e))
+    }
+    /// Roda um programa externo e devolve (código, saída, erro) (`sistema.executar`).
+    fn executar_processo(
+        &mut self,
+        programa: &str,
+        args: &[String],
+    ) -> Resultado<(i64, String, String)> {
+        ambiente::executar_no_sistema(programa, args)
+    }
     /// Variável do sistema operacional (`sistema.variável`).
     fn variavel(&self, nome: &str) -> Option<String> {
         std::env::var(nome).ok()
+    }
+    /// Todas as variáveis do sistema, em ordem (`sistema.variáveis`).
+    fn variaveis(&self) -> Vec<(String, String)> {
+        let mut vs: Vec<(String, String)> = std::env::vars().collect();
+        vs.sort();
+        vs
     }
     /// O programa pode usar a rede? Nenhum módulo da biblioteca usa a rede
     /// ainda; quando houver, ele pergunta aqui antes, e o corretor recusa.
@@ -217,6 +280,11 @@ impl Ambiente for Captura {
         self.saida.borrow_mut().push_str(texto);
     }
 
+    /// Sem terminal separado (testes e editor web), a saída de erro vai junto com a normal.
+    fn escrever_erro(&mut self, texto: &str) {
+        self.saida.borrow_mut().push_str(texto);
+    }
+
     fn ler_linha(&mut self) -> Option<String> {
         self.entrada.pop_front()
     }
@@ -255,6 +323,7 @@ pub fn receptor_de(v: &Valor) -> Option<u8> {
         Valor::Tupla(_) => 6,
         Valor::Intervalo(..) => 7,
         Valor::Conjunto(_) => 8,
+        Valor::Nativo(n) => n.receptor(),
         _ => return None,
     })
 }
@@ -1291,9 +1360,13 @@ impl Vm {
                     let v = self.pop();
                     let it = match v {
                         Valor::Vetor(v) => Iterador::Vetor(v, 0),
-                        Valor::Texto(t) => {
-                            Iterador::Lista(t.chars().map(Valor::Caractere).collect(), 0)
-                        }
+                        Valor::Texto(t) => Iterador::Lista(
+                            gandr_diagnosticos::grafemas::grafemas(&t)
+                                .into_iter()
+                                .map(valor_de_grafema)
+                                .collect(),
+                            0,
+                        ),
                         Valor::Dicionario(d) => Iterador::Lista(
                             d.borrow()
                                 .entradas
@@ -1819,6 +1892,16 @@ fn chave_ausente(k: &Valor) -> ErroExec {
     .sugerindo("confira antes com `chave em d`, ou use `d.obter(chave, padrão)`")
 }
 
+/// Um grafema como valor: caractere se for um escalar só, texto se juntar vários
+/// (letra com acento combinado, emoji com tom de pele, bandeira).
+pub fn valor_de_grafema(g: &str) -> Valor {
+    let mut cs = g.chars();
+    match (cs.next(), cs.next()) {
+        (Some(c), None) => Valor::Caractere(c),
+        _ => Valor::texto(g),
+    }
+}
+
 pub fn indexar(c: &Valor, i: &Valor) -> Resultado<Valor> {
     match (c, i) {
         (Valor::Vetor(v), Valor::Inteiro(n)) => {
@@ -1829,12 +1912,14 @@ pub fn indexar(c: &Valor, i: &Valor) -> Resultado<Valor> {
             Ok(v[*n as usize].clone())
         }
         (Valor::Texto(t), Valor::Inteiro(n)) => {
+            // posições contam grafemas: "e\u{301}"[0] é o "é" inteiro
+            let g = gandr_diagnosticos::grafemas::grafemas(t);
             if *n >= 0 {
-                if let Some(c) = t.chars().nth(*n as usize) {
-                    return Ok(Valor::Caractere(c));
+                if let Some(x) = g.get(*n as usize) {
+                    return Ok(valor_de_grafema(x));
                 }
             }
-            Err(indice_fora(*n, t.chars().count(), "texto"))
+            Err(indice_fora(*n, g.len(), "texto"))
         }
         (Valor::Dicionario(d), k) => {
             let Some(chave) = Chave::de(k) else {

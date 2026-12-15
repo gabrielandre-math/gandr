@@ -45,7 +45,8 @@ fn numero(args: &[String], nomes: &[&str]) -> Result<Option<u64>, ExitCode> {
 const AJUDA_TESTAR: &str = "\
 Uso: gandr testar [arquivos ou pastas] [opções]
 
-Roda os arquivos *.teste.gandr (sem argumentos, procura na pasta atual).
+Roda os arquivos *.teste.gandr (sem argumentos, procura na pasta atual) e os
+blocos @exemplo dos comentários de documentação dos outros arquivos .gandr.
 
   --filtro <texto>       só os testes cujo nome contém o texto
   --formato <f>          texto (padrão), tap, junit ou json
@@ -95,8 +96,11 @@ pub fn cmd_testar(args: &[String]) -> ExitCode {
             return ExitCode::from(66);
         }
     }
-    let arquivos = testes::achar_arquivos(&alvos);
-    if arquivos.is_empty() {
+    let mut arquivos = testes::achar_arquivos(&alvos);
+    let com_exemplos = gandr_cli::doctest::achar_arquivos(&alvos);
+    // um arquivo comum passado pelo nome, com exemplos e sem testes, roda só os exemplos
+    arquivos.retain(|p| !com_exemplos.contains(p) || gandr_cli::doctest::usa_testes(p));
+    if arquivos.is_empty() && com_exemplos.is_empty() {
         eprintln!(
             "nenhum arquivo de teste encontrado (os testes ficam em arquivos que terminam em .teste.gandr)"
         );
@@ -109,7 +113,7 @@ pub fn cmd_testar(args: &[String]) -> ExitCode {
     };
     let inicio = Instant::now();
     let mut cobertura = Cobertura::default();
-    let resultados: Vec<_> = arquivos
+    let mut resultados: Vec<_> = arquivos
         .iter()
         .map(|p| {
             testes::testar_arquivo(
@@ -123,6 +127,13 @@ pub fn cmd_testar(args: &[String]) -> ExitCode {
             )
         })
         .collect();
+    // exemplos (@exemplo) dos comentários de documentação
+    for p in &com_exemplos {
+        let r = gandr_cli::doctest::testar_arquivo(p, &opcoes);
+        if !r.testes.is_empty() {
+            resultados.push(r);
+        }
+    }
     let total = inicio.elapsed();
     let falhou = resultados.iter().any(|r| r.falhou());
     let cores = Cores(

@@ -1,0 +1,7 @@
+gandr_conformidade_pasta/sub/notas.final.csv notas.final.csv csv notas.final gandr_conformidade_pasta/sub
+ a/b/c.txt
+4 verdadeiro verdadeiro falso
+["b.csv", "notas.final.csv"]
+verdadeiro
+falso
+não consegui usar o arquivo "pasta_que_nao_existe_gandr": o arquivo não existe

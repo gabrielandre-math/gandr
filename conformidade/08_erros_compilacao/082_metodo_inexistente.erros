@@ -13,6 +13,6 @@ erro[E2009]: vetor não tem o método `push`
 4 | v.push(3)
   |   ^^^^ método desconhecido
   |
-  = nota: métodos de vetor: tamanho, vazio, adicionar, inserir, remover, removerÚltimo, removerPrimeiro, inclui, contém, índice, contar, inverter, ordenar, juntar, primeiro, último, copiar, limpar, fatiar, mapear, filtrar, reduzir, somar, máximo, mínimo, média, enumerar, algum, todos, trocar
+  = nota: métodos de vetor: tamanho, vazio, adicionar, inserir, remover, removerÚltimo, removerPrimeiro, inclui, contém, índice, contar, inverter, ordenar, juntar, primeiro, último, copiar, limpar, fatiar, mapear, filtrar, reduzir, somar, máximo, mínimo, média, enumerar, algum, todos, trocar, empilhar, concatenar, encaixar, filtrarPor, paraTupla, ordenarPor, embaralhar, buscaBinária, únicos, agrupar, janelas, pedaços, zipar, encontrar, encontrarÍndice, encontrarÚltimo, encontrarÚltimoÍndice, paraCada
   = saiba mais: gandr explicar E2009
 

@@ -1,0 +1,3 @@
+// Matriz sem inversa: o programa para com E3012.
+importar matemática
+escreva(matemática.inversa([[1, 2], [2, 4]]))

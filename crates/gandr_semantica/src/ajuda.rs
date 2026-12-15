@@ -191,7 +191,7 @@ static TIPOS: &[TipoAjuda] = &[
         explicacao: "Coleção sem repetições, escrita #{...}.",
         exemplo: "var c = #{1, 2, 3}\nc.adicionar(2)   // nada muda" },
     TipoAjuda { nome: "tupla", outras: &[], receptor: Some(Receptor::Tupla),
-        explicacao: "Grupo fixo de valores, que podem ter tipos diferentes. Acesso por posição: t.0, t.1.",
+        explicacao: "Grupo fixo de valores, que podem ter tipos diferentes. Acesso por posição (t.0, t.1) ou pelo nome ordinal (t.primeiro, t.segundo, até t.décimo).",
         exemplo: "var p = (\"Ana\", 20)\nescreva(p.0, p.1)" },
     TipoAjuda { nome: "intervalo", outras: &[], receptor: Some(Receptor::Intervalo),
         explicacao: "Sequência de inteiros: 1..10 (sem o 10) ou 1..=10 (com o 10).",
@@ -224,19 +224,7 @@ fn recuar(texto: &str, espacos: usize) -> String {
 }
 
 fn receptor_por_nome(nome: &str) -> Option<Receptor> {
-    [
-        Receptor::Texto,
-        Receptor::Caractere,
-        Receptor::Inteiro,
-        Receptor::Real,
-        Receptor::Vetor,
-        Receptor::Dicionario,
-        Receptor::Tupla,
-        Receptor::Intervalo,
-        Receptor::Conjunto,
-    ]
-    .into_iter()
-    .find(|r| igual(r.nome(), nome))
+    Receptor::TODOS.into_iter().find(|r| igual(r.nome(), nome))
 }
 
 fn texto_palavra(p: &PalavraChave) -> String {
