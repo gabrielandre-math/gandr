@@ -7,6 +7,7 @@
 mod arquivos;
 mod colecoes;
 mod ensino;
+mod estatistica;
 mod exatos;
 mod formatos;
 mod matematica;
@@ -75,6 +76,7 @@ fn nativa_nova(nome: &str) -> Option<FnNativa> {
         .or_else(|| tempo::nativa(nome))
         .or_else(|| formatos::nativa(nome))
         .or_else(|| arquivos::nativa(nome))
+        .or_else(|| estatistica::nativa(nome))
         .or_else(|| rede::nativa(nome))
 }
 

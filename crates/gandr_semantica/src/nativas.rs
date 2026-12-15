@@ -133,6 +133,7 @@ pub static ESPACOS: &[&str] = &[
     "sistema",
     "formatos",
     "rede",
+    "estatística",
     // módulo `testes` (seção 13): `teste.pular`, `afirmar.igual`...
     "testes",
     "teste",
@@ -149,6 +150,7 @@ pub static MODULOS_PADRAO: &[&str] = &[
     "aleatório",
     "testes",
     "rede",
+    "estatística",
 ];
 
 nativas! {
@@ -399,6 +401,63 @@ nativas! {
     "rede.mensagemDoEstado" => "(código: inteiro): texto", "O significado de um código de estado HTTP, em português: 404 dá \"não encontrado\".";
     "rede.disponível" => "(): lógico", "Verdadeiro se este ambiente deixa usar a rede (no corretor, nos testes e no editor web, não).";
     "rede.httpsDisponível" => "(): lógico", "Verdadeiro se a rede é permitida e o programa curl, usado para https, está instalado.";
+
+    // ----- módulo `estatística` -----
+    "estatística.média" => "(valores: T[]): real", "Média aritmética. Falha com E3009 se o vetor estiver vazio.";
+    "estatística.médiaPonderada" => "(valores: T[], pesos: U[]): real", "Média em que cada valor conta conforme o seu peso.";
+    "estatística.médiaGeométrica" => "(valores: T[]): real", "A raiz n-ésima do produto (todos os valores precisam ser positivos).";
+    "estatística.médiaHarmônica" => "(valores: T[]): real", "n dividido pela soma dos inversos (valores positivos).";
+    "estatística.mediana" => "(valores: T[]): real", "O valor do meio dos dados ordenados (a média dos dois do meio, se forem pares).";
+    "estatística.moda" => "(valores: T[]): T[]", "Os valores que mais aparecem, em ordem crescente: mais de um se houver empate (dados multimodais).";
+    "estatística.amplitude" => "(valores: T[]): real", "Maior valor menos o menor.";
+    "estatística.mínimo" => "(valores: T[]): real", "O menor valor.";
+    "estatística.máximo" => "(valores: T[]): real", "O maior valor.";
+    "estatística.soma" => "(valores: T[]): real", "A soma dos valores.";
+    "estatística.variância" => "(valores: T[], população: lógico = nulo): real",
+        "Variância amostral (divide por n - 1); com população: verdadeiro, a populacional (divide por n).";
+    "estatística.desvioPadrão" => "(valores: T[], população: lógico = nulo): real",
+        "Desvio padrão amostral (n - 1); com população: verdadeiro, o populacional (n).";
+    "estatística.variânciaPopulacional" => "(valores: T[]): real", "Variância da população inteira (divide por n).";
+    "estatística.desvioPadrãoPopulacional" => "(valores: T[]): real", "Desvio padrão da população inteira (divide por n).";
+    "estatística.coeficienteDeVariação" => "(valores: T[]): real", "Desvio padrão amostral dividido pela média.";
+    "estatística.erroPadrão" => "(valores: T[]): real", "Erro padrão da média: desvio padrão amostral dividido pela raiz de n.";
+    "estatística.percentil" => "(valores: T[], p: real): real",
+        "O percentil p (de 0 a 100), com interpolação linear entre as posições, como PERCENTIL.INC das planilhas.";
+    "estatística.quartis" => "(valores: T[]): real[]", "Os três quartis [Q1, Q2, Q3] (percentis 25, 50 e 75, com interpolação linear).";
+    "estatística.intervaloInterquartil" => "(valores: T[]): real", "Q3 menos Q1.";
+    "estatística.discrepantes" => "(valores: T[]): T[]", "Os valores fora de [Q1 - 1,5 IIQ, Q3 + 1,5 IIQ], a regra do diagrama de caixa.";
+    "estatística.resumo" => "(valores: T[]): dicionário<texto, real>",
+        "Resumo dos cinco números e mais: n, mínimo, q1, mediana, q3, máximo, média e desvio padrão amostral.";
+    "estatística.assimetria" => "(valores: T[]): real",
+        "Coeficiente de assimetria amostral (G1, o DISTORÇÃO das planilhas): positivo com a cauda à direita. Precisa de 3 valores.";
+    "estatística.curtose" => "(valores: T[]): real",
+        "Curtose em excesso amostral (o CURT das planilhas): 0 para a normal, positivo para caudas pesadas. Precisa de 4 valores.";
+    "estatística.covariância" => "(x: T[], y: U[], população: lógico = nulo): real", "Covariância amostral (n - 1) ou, com população: verdadeiro, populacional.";
+    "estatística.correlação" => "(x: T[], y: U[]): real", "Correlação de Pearson, de -1 a 1.";
+    "estatística.spearman" => "(x: T[], y: U[]): real", "Correlação de postos de Spearman (empates recebem o posto médio).";
+    "estatística.postos" => "(valores: T[]): real[]", "O posto de cada valor (1 para o menor; empates ganham a média dos postos).";
+    "estatística.regressão" => "(x: T[], y: U[]): dicionário<texto, real>",
+        "Regressão linear simples y = a + bx pelos mínimos quadrados: dicionário com inclinação, intercepto e r2 (coeficiente de determinação).";
+    "estatística.inclinação" => "(x: T[], y: U[]): real", "A inclinação b da reta de regressão.";
+    "estatística.intercepto" => "(x: T[], y: U[]): real", "O intercepto a da reta de regressão (onde ela corta o eixo y).";
+    "estatística.determinação" => "(x: T[], y: U[]): real", "O r² da regressão linear: a fração da variação de y explicada pela reta.";
+    "estatística.prever" => "(x: T[], y: U[], novoX: real): real", "O y que a reta de regressão prevê para novoX.";
+    "estatística.zEscore" => "(valor: real, média: real, desvio: real): real", "Quantos desvios padrão o valor está acima (ou abaixo) da média.";
+    "estatística.zEscores" => "(valores: T[]): real[]", "O z-escore de cada valor, com a média e o desvio padrão amostral dos próprios dados.";
+    "estatística.normalizar" => "(valores: T[]): real[]", "Leva os valores para a faixa de 0 a 1 (mínimo vira 0 e máximo vira 1).";
+    "estatística.padronizar" => "(valores: T[]): real[]", "O mesmo que zEscores: média 0 e desvio padrão 1.";
+    "estatística.normal" => "(x: real, média: real = nulo, desvio: real = nulo): real", "Densidade da distribuição normal em x (média 0 e desvio 1 se omitidos).";
+    "estatística.normalAcumulada" => "(x: real, média: real = nulo, desvio: real = nulo): real", "P(X <= x) na distribuição normal.";
+    "estatística.normalInversa" => "(p: real, média: real = nulo, desvio: real = nulo): real", "O x com P(X <= x) = p (p entre 0 e 1): normalInversa(0.975) é cerca de 1.96.";
+    "estatística.binomial" => "(k: inteiro, n: inteiro, p: real): real", "P(X = k) com n tentativas e chance p de sucesso em cada uma.";
+    "estatística.binomialAcumulada" => "(k: inteiro, n: inteiro, p: real): real", "P(X <= k) na distribuição binomial.";
+    "estatística.poisson" => "(k: inteiro, lambda: real): real", "P(X = k) na distribuição de Poisson de média lambda.";
+    "estatística.poissonAcumulada" => "(k: inteiro, lambda: real): real", "P(X <= k) na distribuição de Poisson.";
+    "estatística.frequências" => "(valores: T[]): dicionário<T, inteiro>", "Quantas vezes cada valor aparece, em ordem crescente de valor.";
+    "estatística.tabelaDeFrequências" => "(valores: T[]): texto",
+        "Tabela de frequências em texto: valor, frequência absoluta (fi), relativa (fr), acumulada (Fi) e relativa acumulada (Fr).";
+    "estatística.histograma" => "(valores: T[], classes: inteiro = nulo, largura: inteiro = nulo): texto",
+        "Histograma em texto com barras de #: as classes têm o mesmo tamanho (quantas pela regra de Sturges, se omitido) e a maior barra tem `largura` caracteres (40 se omitido).";
 
     "inteiroGrande" => "(valor: qualquer): inteiroGrande",
         "Converte para inteiroGrande, o inteiro sem limite de tamanho: de inteiro, sem perda; de real e decimal, trunca; de texto, lê os dígitos. O literal 10g já é um inteiroGrande.";
