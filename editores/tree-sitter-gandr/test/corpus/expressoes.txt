@@ -1,0 +1,358 @@
+======================================================================
+Precedência de potência e menos
+======================================================================
+
+var x = -2 ** 2
+var y = 2 ** 3 ** 2
+
+----------------------------------------------------------------------
+
+(programa
+  (declaracao_variavel
+    (identificador)
+    (expressao_unaria
+      (expressao_binaria
+        (inteiro)
+        (inteiro))))
+  (declaracao_variavel
+    (identificador)
+    (expressao_binaria
+      (inteiro)
+      (expressao_binaria
+        (inteiro)
+        (inteiro)))))
+
+======================================================================
+Aritmética, divisão inteira e resto
+======================================================================
+
+var r = a + b * c - d / e \ f % g
+
+----------------------------------------------------------------------
+
+(programa
+  (declaracao_variavel
+    (identificador)
+    (expressao_binaria
+      (expressao_binaria
+        (identificador)
+        (expressao_binaria
+          (identificador)
+          (identificador)))
+      (expressao_binaria
+        (expressao_binaria
+          (expressao_binaria
+            (identificador)
+            (identificador))
+          (identificador))
+        (identificador)))))
+
+======================================================================
+Comparações encadeadas e pertinência
+======================================================================
+
+escreva(0 <= i < n, x em lista, x não em lista, v contém 3)
+
+----------------------------------------------------------------------
+
+(programa
+  (instrucao_expressao
+    (chamada
+      (identificador)
+      (argumentos
+        (expressao_binaria
+          (expressao_binaria
+            (inteiro)
+            (identificador))
+          (identificador))
+        (expressao_binaria
+          (identificador)
+          (identificador))
+        (expressao_binaria
+          (identificador)
+          (identificador))
+        (expressao_binaria
+          (identificador)
+          (inteiro))))))
+
+======================================================================
+Operadores lógicos e de bits
+======================================================================
+
+var ok = não a e b ou c
+var bits = a | b ^ c & d << 2 >> 1 + ~e
+
+----------------------------------------------------------------------
+
+(programa
+  (declaracao_variavel
+    (identificador)
+    (expressao_binaria
+      (expressao_binaria
+        (expressao_unaria
+          (identificador))
+        (identificador))
+      (identificador)))
+  (declaracao_variavel
+    (identificador)
+    (expressao_binaria
+      (identificador)
+      (expressao_binaria
+        (identificador)
+        (expressao_binaria
+          (identificador)
+          (expressao_binaria
+            (expressao_binaria
+              (identificador)
+              (inteiro))
+            (expressao_binaria
+              (inteiro)
+              (expressao_unaria
+                (identificador)))))))))
+
+======================================================================
+Ternário, coalescência e intervalos
+======================================================================
+
+var m = a > b ? a : b
+var n = talvez ?? 0
+var r = 1..10
+var s = 1..=10
+
+----------------------------------------------------------------------
+
+(programa
+  (declaracao_variavel
+    (identificador)
+    (expressao_ternaria
+      (expressao_binaria
+        (identificador)
+        (identificador))
+      (identificador)
+      (identificador)))
+  (declaracao_variavel
+    (identificador)
+    (expressao_binaria
+      (identificador)
+      (inteiro)))
+  (declaracao_variavel
+    (identificador)
+    (expressao_binaria
+      (inteiro)
+      (inteiro)))
+  (declaracao_variavel
+    (identificador)
+    (expressao_binaria
+      (inteiro)
+      (inteiro))))
+
+======================================================================
+Chamadas, membros, índices e opcionais
+======================================================================
+
+escreva(formatar(x, casas: 2))
+var a = v[0] + t.1 + p.x
+var b = u.apelido?.maiúsculo()
+var c = erro.causa!.mensagem
+
+----------------------------------------------------------------------
+
+(programa
+  (instrucao_expressao
+    (chamada
+      (identificador)
+      (argumentos
+        (chamada
+          (identificador)
+          (argumentos
+            (identificador)
+            (argumento_nomeado
+              (identificador)
+              (inteiro)))))))
+  (declaracao_variavel
+    (identificador)
+    (expressao_binaria
+      (expressao_binaria
+        (acesso_indice
+          (identificador)
+          (inteiro))
+        (acesso_membro
+          (identificador)
+          (inteiro)))
+      (acesso_membro
+        (identificador)
+        (identificador))))
+  (declaracao_variavel
+    (identificador)
+    (chamada
+      (acesso_membro
+        (acesso_membro
+          (identificador)
+          (identificador))
+        (identificador))
+      (argumentos)))
+  (declaracao_variavel
+    (identificador)
+    (acesso_membro
+      (desembrulhar
+        (acesso_membro
+          (identificador)
+          (identificador)))
+      (identificador))))
+
+======================================================================
+Funções de seta e anônimas
+======================================================================
+
+var dobro = x => x * 2
+var soma = (a, b) => a + b
+var f = (x: inteiro): inteiro => {
+    retorna x
+}
+var g = função(x: real): real { retorna x }
+
+----------------------------------------------------------------------
+
+(programa
+  (declaracao_variavel
+    (identificador)
+    (funcao_seta
+      (identificador)
+      (expressao_binaria
+        (identificador)
+        (inteiro))))
+  (declaracao_variavel
+    (identificador)
+    (funcao_seta
+      (parametros
+        (parametro
+          (identificador))
+        (parametro
+          (identificador)))
+      (expressao_binaria
+        (identificador)
+        (identificador))))
+  (declaracao_variavel
+    (identificador)
+    (funcao_seta
+      (parametros
+        (parametro
+          (identificador)
+          (tipo_simples
+            (identificador))))
+      (tipo_simples
+        (identificador))
+      (bloco
+        (instrucao_retorna
+          (identificador)))))
+  (declaracao_variavel
+    (identificador)
+    (funcao_anonima
+      (parametros
+        (parametro
+          (identificador)
+          (tipo_simples
+            (identificador))))
+      (tipo_simples
+        (identificador))
+      (bloco
+        (instrucao_retorna
+          (identificador))))))
+
+======================================================================
+Se como valor, tipo de, teste de tipo e novo
+======================================================================
+
+var m = se a > b { a } senão { b }
+escreva(tipo de x)
+se a é Gato { }
+se a não é Gato { }
+var p = novo Pilha<inteiro>()
+var q = novo geo.Ponto(1, 2)
+
+----------------------------------------------------------------------
+
+(programa
+  (declaracao_variavel
+    (identificador)
+    (se_expressao
+      (expressao_binaria
+        (identificador)
+        (identificador))
+      (bloco_valor
+        (identificador))
+      (bloco_valor
+        (identificador))))
+  (instrucao_expressao
+    (chamada
+      (identificador)
+      (argumentos
+        (tipo_de
+          (identificador)))))
+  (instrucao_se
+    (teste_tipo
+      (identificador)
+      (tipo_simples
+        (identificador)))
+    (bloco))
+  (instrucao_se
+    (teste_tipo
+      (identificador)
+      (tipo_simples
+        (identificador)))
+    (bloco))
+  (declaracao_variavel
+    (identificador)
+    (expressao_novo
+      (identificador)
+      (argumentos_tipo
+        (tipo_simples
+          (identificador)))
+      (argumentos)))
+  (declaracao_variavel
+    (identificador)
+    (expressao_novo
+      (nome_pontuado
+        (identificador)
+        (identificador))
+      (argumentos
+        (inteiro)
+        (inteiro)))))
+
+======================================================================
+Palavras contextuais como nomes
+======================================================================
+
+var tipo = 1
+var de = 2
+escreva(tipo + de, inteiro.de("3"), v.contém(1))
+
+----------------------------------------------------------------------
+
+(programa
+  (declaracao_variavel
+    (identificador)
+    (inteiro))
+  (declaracao_variavel
+    (identificador)
+    (inteiro))
+  (instrucao_expressao
+    (chamada
+      (identificador)
+      (argumentos
+        (expressao_binaria
+          (identificador)
+          (identificador))
+        (chamada
+          (acesso_membro
+            (identificador)
+            (identificador))
+          (argumentos
+            (texto
+              (conteudo_texto))))
+        (chamada
+          (acesso_membro
+            (identificador)
+            (identificador))
+          (argumentos
+            (inteiro)))))))

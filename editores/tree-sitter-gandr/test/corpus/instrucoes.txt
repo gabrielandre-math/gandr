@@ -1,0 +1,362 @@
+======================================================================
+Diretiva de nível
+======================================================================
+
+#nível algoritmos1
+escreva(1)
+
+----------------------------------------------------------------------
+
+(programa
+  (diretiva
+    (identificador))
+  (instrucao_expressao
+    (chamada
+      (identificador)
+      (argumentos
+        (inteiro)))))
+
+======================================================================
+Atribuições
+======================================================================
+
+x = 1
+x <- 2
+x += 3
+a, b = b, a
+v[i] **= 2
+i++
+j--
+
+----------------------------------------------------------------------
+
+(programa
+  (atribuicao
+    (identificador)
+    (inteiro))
+  (atribuicao
+    (identificador)
+    (inteiro))
+  (atribuicao
+    (identificador)
+    (inteiro))
+  (atribuicao
+    (identificador)
+    (identificador)
+    (identificador)
+    (identificador))
+  (atribuicao
+    (acesso_indice
+      (identificador)
+      (identificador))
+    (inteiro))
+  (incremento
+    (identificador))
+  (incremento
+    (identificador)))
+
+======================================================================
+Se, senão se e senão
+======================================================================
+
+se nota >= 7 {
+    escreva("aprovado")
+} senão se nota >= 5 {
+    escreva("prova final")
+}
+senão {
+    escreva("reprovado")
+}
+
+----------------------------------------------------------------------
+
+(programa
+  (instrucao_se
+    (expressao_binaria
+      (identificador)
+      (inteiro))
+    (bloco
+      (instrucao_expressao
+        (chamada
+          (identificador)
+          (argumentos
+            (texto
+              (conteudo_texto))))))
+    (clausula_senao
+      (instrucao_se
+        (expressao_binaria
+          (identificador)
+          (inteiro))
+        (bloco
+          (instrucao_expressao
+            (chamada
+              (identificador)
+              (argumentos
+                (texto
+                  (conteudo_texto))))))
+        (clausula_senao
+          (bloco
+            (instrucao_expressao
+              (chamada
+                (identificador)
+                (argumentos
+                  (texto
+                    (conteudo_texto)))))))))))
+
+======================================================================
+Laços enquanto, fazer e repita
+======================================================================
+
+enquanto i < n { i += 1 }
+fazer { i-- } enquanto i > 0
+repita { i++ } até i == 3
+
+----------------------------------------------------------------------
+
+(programa
+  (instrucao_enquanto
+    (expressao_binaria
+      (identificador)
+      (identificador))
+    (bloco
+      (atribuicao
+        (identificador)
+        (inteiro))))
+  (instrucao_fazer
+    (bloco
+      (incremento
+        (identificador)))
+    (expressao_binaria
+      (identificador)
+      (inteiro)))
+  (instrucao_repita
+    (bloco
+      (incremento
+        (identificador)))
+    (expressao_binaria
+      (identificador)
+      (inteiro))))
+
+======================================================================
+Laços para
+======================================================================
+
+para i de 1 até 10 { }
+para i de 10 até 0 passo -2 { }
+para x em 0..n { }
+para cada (k, v) em d { }
+para cada x de lista { }
+para (var i = 0; i < n; i++) { }
+
+----------------------------------------------------------------------
+
+(programa
+  (instrucao_para
+    (identificador)
+    (inteiro)
+    (inteiro)
+    (bloco))
+  (instrucao_para
+    (identificador)
+    (inteiro)
+    (inteiro)
+    (expressao_unaria
+      (inteiro))
+    (bloco))
+  (instrucao_para_cada
+    (identificador)
+    (expressao_binaria
+      (inteiro)
+      (identificador))
+    (bloco))
+  (instrucao_para_cada
+    (padrao_tupla
+      (identificador)
+      (identificador))
+    (identificador)
+    (bloco))
+  (instrucao_para_cada
+    (identificador)
+    (identificador)
+    (bloco))
+  (instrucao_para_c
+    (declaracao_variavel
+      (identificador)
+      (inteiro))
+    (expressao_binaria
+      (identificador)
+      (identificador))
+    (incremento
+      (identificador))
+    (bloco)))
+
+======================================================================
+Rótulos, sustar e continua
+======================================================================
+
+externo: para i de 1 até 3 {
+    para j de 1 até 3 {
+        se j == 2 { continua externo }
+        sustar
+    }
+}
+
+----------------------------------------------------------------------
+
+(programa
+  (laco_rotulado
+    (identificador)
+    (instrucao_para
+      (identificador)
+      (inteiro)
+      (inteiro)
+      (bloco
+        (instrucao_para
+          (identificador)
+          (inteiro)
+          (inteiro)
+          (bloco
+            (instrucao_se
+              (expressao_binaria
+                (identificador)
+                (inteiro))
+              (bloco
+                (instrucao_continua
+                  (identificador))))
+            (instrucao_sustar)))))))
+
+======================================================================
+Escolha
+======================================================================
+
+escolha x {
+    caso 1, 2: escreva("a")
+    caso 3..=5:
+        escreva("b")
+    caso Círculo(r): retorna r
+    padrão: escreva("c")
+}
+
+----------------------------------------------------------------------
+
+(programa
+  (instrucao_escolha
+    (identificador)
+    (caso
+      (inteiro)
+      (inteiro)
+      (instrucao_expressao
+        (chamada
+          (identificador)
+          (argumentos
+            (texto
+              (conteudo_texto))))))
+    (caso
+      (expressao_binaria
+        (inteiro)
+        (inteiro))
+      (instrucao_expressao
+        (chamada
+          (identificador)
+          (argumentos
+            (texto
+              (conteudo_texto))))))
+    (caso
+      (chamada
+        (identificador)
+        (argumentos
+          (identificador)))
+      (instrucao_retorna
+        (identificador)))
+    (caso_padrao
+      (instrucao_expressao
+        (chamada
+          (identificador)
+          (argumentos
+            (texto
+              (conteudo_texto))))))))
+
+======================================================================
+Tente, pegue, senão e finalmente
+======================================================================
+
+tente {
+    a()
+} pegue (erro: ErroDeConversão) {
+    escreva(erro.mensagem)
+} pegue (erro) {
+} senão {
+} finalmente {
+}
+falhar novo ErroDeValor("x")
+
+----------------------------------------------------------------------
+
+(programa
+  (instrucao_tente
+    (bloco
+      (instrucao_expressao
+        (chamada
+          (identificador)
+          (argumentos))))
+    (clausula_pegue
+      (identificador)
+      (tipo_simples
+        (identificador))
+      (bloco
+        (instrucao_expressao
+          (chamada
+            (identificador)
+            (argumentos
+              (acesso_membro
+                (identificador)
+                (identificador)))))))
+    (clausula_pegue
+      (identificador)
+      (bloco))
+    (clausula_senao
+      (bloco))
+    (clausula_finalmente
+      (bloco)))
+  (instrucao_falhar
+    (expressao_novo
+      (identificador)
+      (argumentos
+        (texto
+          (conteudo_texto))))))
+
+======================================================================
+Tendo e asserção
+======================================================================
+
+tendo abrir("x") como f {
+    escreva(f.lerTudo())
+}
+asserção x > 0, "x deve ser positivo"
+
+----------------------------------------------------------------------
+
+(programa
+  (instrucao_tendo
+    (chamada
+      (identificador)
+      (argumentos
+        (texto
+          (conteudo_texto))))
+    (identificador)
+    (bloco
+      (instrucao_expressao
+        (chamada
+          (identificador)
+          (argumentos
+            (chamada
+              (acesso_membro
+                (identificador)
+                (identificador))
+              (argumentos)))))))
+  (instrucao_assercao
+    (expressao_binaria
+      (identificador)
+      (inteiro))
+    (texto
+      (conteudo_texto))))

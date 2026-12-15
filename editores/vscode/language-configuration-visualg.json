@@ -1,0 +1,73 @@
+{
+  "comments": {
+    "lineComment": "//"
+  },
+  "brackets": [
+    [
+      "[",
+      "]"
+    ],
+    [
+      "(",
+      ")"
+    ]
+  ],
+  "autoClosingPairs": [
+    {
+      "open": "[",
+      "close": "]"
+    },
+    {
+      "open": "(",
+      "close": ")"
+    },
+    {
+      "open": "\"",
+      "close": "\"",
+      "notIn": [
+        "string",
+        "comment"
+      ]
+    }
+  ],
+  "surroundingPairs": [
+    [
+      "[",
+      "]"
+    ],
+    [
+      "(",
+      ")"
+    ],
+    [
+      "\"",
+      "\""
+    ]
+  ],
+  "folding": {
+    "markers": {
+      "start": {
+        "pattern": "^\\s*(algoritmo|fun[cç][aã]o|procedimento|se|para|enquanto|repita|escolha|registro)\\b",
+        "flags": "i"
+      },
+      "end": {
+        "pattern": "^\\s*(fim\\w+|at[eé])\\b",
+        "flags": "i"
+      }
+    }
+  },
+  "wordPattern": {
+    "pattern": "(-?\\d[\\d_]*(?:\\.\\d[\\d_]*)?(?:[eE][+-]?\\d+)?)|([\\p{L}_][\\p{L}\\p{N}_]*)",
+    "flags": "u"
+  },
+  "indentationRules": {
+    "increaseIndentPattern": {
+      "pattern": "^\\s*(algoritmo|var|in[ií]cio|fun[cç][aã]o|procedimento|registro|repita|escolha|caso|outrocaso|sen[aã]o)\\b.*$|\\b(ent[aã]o|fa[cç]a)\\s*$",
+      "flags": "i"
+    },
+    "decreaseIndentPattern": {
+      "pattern": "^\\s*(fim\\w*|sen[aã]o|at[eé]|caso|outrocaso|in[ií]cio|var)\\b",
+      "flags": "i"
+    }
+  }
+}

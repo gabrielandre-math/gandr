@@ -1,0 +1,24 @@
+======================================================================
+Comentários de linha, de bloco aninhado e de documentação
+======================================================================
+
+// comentário de linha
+var x = 1 /* bloco /* aninhado */ ainda */ + 2
+/** documentação */
+função f() { }
+
+----------------------------------------------------------------------
+
+(programa
+  (comentario)
+  (declaracao_variavel
+    (identificador)
+    (expressao_binaria
+      (inteiro)
+      (comentario)
+      (inteiro)))
+  (comentario)
+  (declaracao_funcao
+    (identificador)
+    (parametros)
+    (bloco)))

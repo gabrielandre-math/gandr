@@ -1,0 +1,138 @@
+======================================================================
+Linha que termina em operador continua
+======================================================================
+
+var x = 1 +
+    2
+var y = a ou
+    b
+
+----------------------------------------------------------------------
+
+(programa
+  (declaracao_variavel
+    (identificador)
+    (expressao_binaria
+      (inteiro)
+      (inteiro)))
+  (declaracao_variavel
+    (identificador)
+    (expressao_binaria
+      (identificador)
+      (identificador))))
+
+======================================================================
+Parênteses e colchetes abertos continuam
+======================================================================
+
+escreva(
+    1,
+    2,
+)
+var v = [
+    1,
+    2,
+]
+
+----------------------------------------------------------------------
+
+(programa
+  (instrucao_expressao
+    (chamada
+      (identificador)
+      (argumentos
+        (inteiro)
+        (inteiro))))
+  (declaracao_variavel
+    (identificador)
+    (vetor
+      (inteiro)
+      (inteiro))))
+
+======================================================================
+Linha que começa com ponto continua a cadeia
+======================================================================
+
+biblioteca
+    .adicionar(a)
+    ?.adicionar(b)
+escreva(1)
+
+----------------------------------------------------------------------
+
+(programa
+  (instrucao_expressao
+    (chamada
+      (acesso_membro
+        (chamada
+          (acesso_membro
+            (identificador)
+            (identificador))
+          (argumentos
+            (identificador)))
+        (identificador))
+      (argumentos
+        (identificador))))
+  (instrucao_expressao
+    (chamada
+      (identificador)
+      (argumentos
+        (inteiro)))))
+
+======================================================================
+Ponto e vírgula separa instruções
+======================================================================
+
+a = 1; b = 2
+f(); g()
+
+----------------------------------------------------------------------
+
+(programa
+  (atribuicao
+    (identificador)
+    (inteiro))
+  (atribuicao
+    (identificador)
+    (inteiro))
+  (instrucao_expressao
+    (chamada
+      (identificador)
+      (argumentos)))
+  (instrucao_expressao
+    (chamada
+      (identificador)
+      (argumentos))))
+
+======================================================================
+Menos no começo da linha é outra instrução
+======================================================================
+
+var x = 1
+-x
+
+----------------------------------------------------------------------
+
+(programa
+  (declaracao_variavel
+    (identificador)
+    (inteiro))
+  (instrucao_expressao
+    (expressao_unaria
+      (identificador))))
+
+======================================================================
+Seta para a esquerda dentro de condição é menor que menos
+======================================================================
+
+se x<-1 { }
+
+----------------------------------------------------------------------
+
+(programa
+  (instrucao_se
+    (expressao_binaria
+      (identificador)
+      (expressao_unaria
+        (inteiro)))
+    (bloco)))

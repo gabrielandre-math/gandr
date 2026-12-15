@@ -1,0 +1,507 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Gandr",
+  "scopeName": "source.gandr",
+  "fileTypes": [
+    "gandr"
+  ],
+  "patterns": [
+    {
+      "include": "#diretiva"
+    },
+    {
+      "include": "#instrucoes"
+    }
+  ],
+  "repository": {
+    "instrucoes": {
+      "patterns": [
+        {
+          "include": "#comentarios"
+        },
+        {
+          "include": "#decorador"
+        },
+        {
+          "include": "#textos"
+        },
+        {
+          "include": "#numeros"
+        },
+        {
+          "include": "#declaracao_tipo"
+        },
+        {
+          "include": "#declaracao_funcao"
+        },
+        {
+          "include": "#declaracao_variavel"
+        },
+        {
+          "include": "#palavras"
+        },
+        {
+          "include": "#chamada"
+        },
+        {
+          "include": "#membro"
+        },
+        {
+          "include": "#operadores"
+        },
+        {
+          "include": "#pontuacao"
+        },
+        {
+          "include": "#identificadores"
+        }
+      ]
+    },
+    "diretiva": {
+      "match": "^\\s*(#)\\s*(nível|nivel|paradigma)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.directive.gandr"
+        },
+        "2": {
+          "name": "keyword.other.directive.gandr"
+        },
+        "3": {
+          "name": "constant.language.level.gandr"
+        }
+      }
+    },
+    "comentarios": {
+      "patterns": [
+        {
+          "name": "comment.block.documentation.gandr",
+          "begin": "/\\*\\*(?!/)",
+          "end": "\\*/",
+          "captures": {
+            "0": {
+              "name": "punctuation.definition.comment.gandr"
+            }
+          },
+          "patterns": [
+            {
+              "match": "(?<=\\s|\\*)@[\\p{L}_][\\p{L}\\p{N}_]*",
+              "name": "storage.type.class.doc.gandr"
+            },
+            {
+              "include": "#comentario_bloco"
+            }
+          ]
+        },
+        {
+          "include": "#comentario_bloco"
+        },
+        {
+          "name": "comment.line.double-slash.gandr",
+          "begin": "//",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.comment.gandr"
+            }
+          },
+          "end": "$"
+        }
+      ]
+    },
+    "comentario_bloco": {
+      "name": "comment.block.gandr",
+      "begin": "/\\*",
+      "end": "\\*/",
+      "captures": {
+        "0": {
+          "name": "punctuation.definition.comment.gandr"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#comentario_bloco"
+        }
+      ]
+    },
+    "decorador": {
+      "match": "(@)([\\p{L}_][\\p{L}\\p{N}_]*(?:\\.[\\p{L}_][\\p{L}\\p{N}_]*)*)",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.decorator.gandr"
+        },
+        "2": {
+          "name": "entity.name.function.decorator.gandr"
+        }
+      }
+    },
+    "textos": {
+      "patterns": [
+        {
+          "name": "string.quoted.triple.gandr",
+          "begin": "\"\"\"",
+          "end": "\"\"\"",
+          "captures": {
+            "0": {
+              "name": "punctuation.definition.string.gandr"
+            }
+          }
+        },
+        {
+          "name": "string.quoted.triple.gandr",
+          "begin": "'''",
+          "end": "'''",
+          "captures": {
+            "0": {
+              "name": "punctuation.definition.string.gandr"
+            }
+          }
+        },
+        {
+          "name": "string.quoted.other.raw.gandr",
+          "begin": "(c)(\")",
+          "beginCaptures": {
+            "1": {
+              "name": "storage.type.string.gandr"
+            },
+            "2": {
+              "name": "punctuation.definition.string.begin.gandr"
+            }
+          },
+          "end": "\"|(?=$)",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.end.gandr"
+            }
+          }
+        },
+        {
+          "name": "string.quoted.double.gandr",
+          "begin": "\"",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.begin.gandr"
+            }
+          },
+          "end": "\"|(?=$)",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.end.gandr"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#escape"
+            },
+            {
+              "include": "#interpolacao"
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.single.gandr",
+          "begin": "'",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.begin.gandr"
+            }
+          },
+          "end": "'|(?=$)",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.end.gandr"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#escape"
+            },
+            {
+              "include": "#interpolacao"
+            }
+          ]
+        },
+        {
+          "name": "constant.character.gandr",
+          "match": "`(?:\\\\.|[^`\\\\])`"
+        }
+      ]
+    },
+    "escape": {
+      "name": "constant.character.escape.gandr",
+      "match": "\\\\(?:u\\{[0-9A-Fa-f]+\\}|x[0-9A-Fa-f]{2}|.)"
+    },
+    "interpolacao": {
+      "name": "meta.interpolation.gandr",
+      "begin": "\\$\\{",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.section.interpolation.begin.gandr"
+        }
+      },
+      "end": "(:\\.[0-9]+)?(\\})",
+      "endCaptures": {
+        "1": {
+          "name": "constant.other.format.gandr"
+        },
+        "2": {
+          "name": "punctuation.section.interpolation.end.gandr"
+        }
+      },
+      "contentName": "meta.embedded.expression.gandr",
+      "patterns": [
+        {
+          "include": "#expressao_interna"
+        }
+      ]
+    },
+    "expressao_interna": {
+      "patterns": [
+        {
+          "begin": "\\{",
+          "end": "\\}",
+          "patterns": [
+            {
+              "include": "#expressao_interna"
+            }
+          ]
+        },
+        {
+          "include": "#instrucoes"
+        }
+      ]
+    },
+    "numeros": {
+      "patterns": [
+        {
+          "name": "constant.numeric.hex.gandr",
+          "match": "(?<![\\p{L}\\p{N}_])0[xX][0-9A-Fa-f_]+(?![\\p{L}\\p{N}_])"
+        },
+        {
+          "name": "constant.numeric.binary.gandr",
+          "match": "(?<![\\p{L}\\p{N}_])0[bB][01_]+(?![\\p{L}\\p{N}_])"
+        },
+        {
+          "name": "constant.numeric.octal.gandr",
+          "match": "(?<![\\p{L}\\p{N}_])0[oO][0-7_]+(?![\\p{L}\\p{N}_])"
+        },
+        {
+          "name": "constant.numeric.decimal.gandr",
+          "match": "(?<![\\p{L}\\p{N}_])[0-9][0-9_]*(?:\\.(?!\\.)[0-9][0-9_]*)?(?:[eE][+-]?[0-9][0-9_]*)?(?![\\p{L}\\p{N}_])"
+        }
+      ]
+    },
+    "declaracao_tipo": {
+      "match": "((?<![\\p{L}\\p{N}_])(?:classe|interface|enumeração|enumeracao|registro|extensão|extensao|mescla)(?![\\p{L}\\p{N}_]))((?:\\s+(?<![\\p{L}\\p{N}_])(?:abstrata|abstrato|estrangeira|final)(?![\\p{L}\\p{N}_]))*)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)",
+      "captures": {
+        "1": {
+          "name": "storage.type.class.gandr"
+        },
+        "2": {
+          "name": "storage.modifier.gandr"
+        },
+        "3": {
+          "name": "entity.name.type.gandr"
+        }
+      }
+    },
+    "declaracao_funcao": {
+      "match": "((?<![\\p{L}\\p{N}_])(?:função|funcao)(?![\\p{L}\\p{N}_]))\\s+([\\p{L}_][\\p{L}\\p{N}_]*)",
+      "captures": {
+        "1": {
+          "name": "storage.type.function.gandr"
+        },
+        "2": {
+          "name": "entity.name.function.gandr"
+        }
+      }
+    },
+    "declaracao_variavel": {
+      "match": "((?<![\\p{L}\\p{N}_])(?:var|variável|variavel|const|constante|fixo)(?![\\p{L}\\p{N}_]))\\s+([\\p{L}_][\\p{L}\\p{N}_]*)",
+      "captures": {
+        "1": {
+          "name": "storage.type.gandr"
+        },
+        "2": {
+          "name": "variable.other.declaration.gandr"
+        }
+      }
+    },
+    "palavras": {
+      "patterns": [
+        {
+          "name": "keyword.control.gandr",
+          "match": "(?<![\\p{L}\\p{N}_])(?:se|senão|senao|enquanto|fazer|faça|faca|repita|repetir|até|ate|para|cada|passo|escolha|escolher|caso|padrão|padrao|sustar|continua|continuar|retorna|retornar|tente|tentar|pegue|pegar|finalmente|falhar|tendo|asserção|assercao)(?![\\p{L}\\p{N}_])"
+        },
+        {
+          "name": "keyword.control.import.gandr",
+          "match": "(?<![\\p{L}\\p{N}_])(?:importar|exportar|como|tudo)(?![\\p{L}\\p{N}_])"
+        },
+        {
+          "name": "storage.type.gandr",
+          "match": "(?<![\\p{L}\\p{N}_])(?:var|variável|variavel|const|constante|fixo)(?![\\p{L}\\p{N}_])"
+        },
+        {
+          "name": "storage.type.function.gandr",
+          "match": "(?<![\\p{L}\\p{N}_])(?:função|funcao|construtor|operador|obter|definir)(?![\\p{L}\\p{N}_])"
+        },
+        {
+          "name": "storage.type.class.gandr",
+          "match": "(?<![\\p{L}\\p{N}_])(?:classe|interface|enumeração|enumeracao|registro|extensão|extensao|mescla)(?![\\p{L}\\p{N}_])"
+        },
+        {
+          "name": "storage.modifier.gandr",
+          "match": "(?<![\\p{L}\\p{N}_])(?:público|publico|privado|protegido|estático|estatico|abstrata|abstrato|final|estrangeira|herda|implementa)(?![\\p{L}\\p{N}_])"
+        },
+        {
+          "name": "keyword.operator.word.gandr",
+          "match": "(?<![\\p{L}\\p{N}_])(?:e|ou|não|nao|em|contém|contem|é|novo|tipo\\s+de)(?![\\p{L}\\p{N}_])"
+        },
+        {
+          "name": "constant.language.boolean.gandr",
+          "match": "(?<![\\p{L}\\p{N}_])(?:verdadeiro|falso)(?![\\p{L}\\p{N}_])"
+        },
+        {
+          "name": "constant.language.null.gandr",
+          "match": "(?<![\\p{L}\\p{N}_])(?:nulo)(?![\\p{L}\\p{N}_])"
+        },
+        {
+          "name": "variable.language.gandr",
+          "match": "(?<![\\p{L}\\p{N}_])(?:isto|super)(?![\\p{L}\\p{N}_])"
+        },
+        {
+          "name": "support.type.primitive.gandr",
+          "match": "(?<![\\p{L}\\p{N}_])(?:inteiro|inteiroGrande|longo|real|número|numero|decimal|lógico|logico|caractere|texto|vetor|dicionário|dicionario|conjunto|intervalo|qualquer|vazio|nunca)(?![\\p{L}\\p{N}_])"
+        }
+      ]
+    },
+    "chamada": {
+      "patterns": [
+        {
+          "match": "((?<![\\p{L}\\p{N}_])(?:escreva|escrever|leia|ler|ajuda|tamanho|clonar|mesmo|máximo|mínimo|somar|ordenar|ordenado|mapear|filtrar|reduzir|algum|todos|encontrar|enumerar|zipar|inverter|arredondar|absoluto|formatar|refletir|tupla)(?![\\p{L}\\p{N}_]))(?=\\s*\\()",
+          "captures": {
+            "1": {
+              "name": "support.function.builtin.gandr"
+            }
+          }
+        },
+        {
+          "match": "(?<!\\.)([\\p{L}_][\\p{L}\\p{N}_]*)(?=\\s*(?:<[^<>()]*>)?\\s*\\()",
+          "captures": {
+            "1": {
+              "name": "entity.name.function.call.gandr"
+            }
+          }
+        }
+      ]
+    },
+    "membro": {
+      "patterns": [
+        {
+          "match": "(\\??\\.)([\\p{L}_][\\p{L}\\p{N}_]*)(?=\\s*\\()",
+          "captures": {
+            "1": {
+              "name": "punctuation.accessor.gandr"
+            },
+            "2": {
+              "name": "entity.name.function.member.gandr"
+            }
+          }
+        },
+        {
+          "match": "(\\??\\.)([\\p{L}_][\\p{L}\\p{N}_]*|[0-9]+)",
+          "captures": {
+            "1": {
+              "name": "punctuation.accessor.gandr"
+            },
+            "2": {
+              "name": "variable.other.property.gandr"
+            }
+          }
+        }
+      ]
+    },
+    "operadores": {
+      "patterns": [
+        {
+          "name": "keyword.operator.arrow.gandr",
+          "match": "=>"
+        },
+        {
+          "name": "keyword.operator.assignment.gandr",
+          "match": "<-(?=\\s)|(?:\\*\\*|<<|>>|[-+*/\\\\%&|^]|\\?\\?)?=(?!=)"
+        },
+        {
+          "name": "keyword.operator.comparison.gandr",
+          "match": "==|!=|<=|>=|<|>"
+        },
+        {
+          "name": "keyword.operator.range.gandr",
+          "match": "\\.\\.=?"
+        },
+        {
+          "name": "keyword.operator.null.gandr",
+          "match": "\\?\\?|\\?:|\\?\\."
+        },
+        {
+          "name": "keyword.operator.increment.gandr",
+          "match": "\\+\\+|--"
+        },
+        {
+          "name": "keyword.operator.arithmetic.gandr",
+          "match": "\\*\\*|[-+*/\\\\%]"
+        },
+        {
+          "name": "keyword.operator.bitwise.gandr",
+          "match": "<<|>>|[&|^~]"
+        },
+        {
+          "name": "keyword.operator.gandr",
+          "match": "[!?]"
+        },
+        {
+          "name": "punctuation.separator.colon.gandr",
+          "match": ":"
+        }
+      ]
+    },
+    "pontuacao": {
+      "patterns": [
+        {
+          "name": "punctuation.separator.comma.gandr",
+          "match": ","
+        },
+        {
+          "name": "punctuation.terminator.statement.gandr",
+          "match": ";"
+        },
+        {
+          "name": "punctuation.section.braces.gandr",
+          "match": "#?\\{|\\}"
+        },
+        {
+          "name": "punctuation.section.brackets.gandr",
+          "match": "[\\[\\]]"
+        },
+        {
+          "name": "punctuation.section.parens.gandr",
+          "match": "[()]"
+        }
+      ]
+    },
+    "identificadores": {
+      "patterns": [
+        {
+          "name": "variable.other.constant.gandr",
+          "match": "(?<![\\p{L}\\p{N}_])[\\p{Lu}_][\\p{Lu}\\p{N}_]+(?![\\p{L}\\p{N}_])"
+        },
+        {
+          "name": "entity.name.type.gandr",
+          "match": "(?<![\\p{L}\\p{N}_])\\p{Lu}[\\p{L}\\p{N}_]*(?![\\p{L}\\p{N}_])"
+        },
+        {
+          "name": "variable.other.gandr",
+          "match": "[\\p{L}_][\\p{L}\\p{N}_]*"
+        }
+      ]
+    }
+  }
+}

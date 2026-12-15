@@ -1,0 +1,4579 @@
+[
+  {
+    "type": "_expressao",
+    "named": true,
+    "subtypes": [
+      {
+        "type": "acesso_indice",
+        "named": true
+      },
+      {
+        "type": "acesso_membro",
+        "named": true
+      },
+      {
+        "type": "caractere",
+        "named": true
+      },
+      {
+        "type": "chamada",
+        "named": true
+      },
+      {
+        "type": "conjunto",
+        "named": true
+      },
+      {
+        "type": "desembrulhar",
+        "named": true
+      },
+      {
+        "type": "dicionario",
+        "named": true
+      },
+      {
+        "type": "expressao_binaria",
+        "named": true
+      },
+      {
+        "type": "expressao_novo",
+        "named": true
+      },
+      {
+        "type": "expressao_parentizada",
+        "named": true
+      },
+      {
+        "type": "expressao_ternaria",
+        "named": true
+      },
+      {
+        "type": "expressao_unaria",
+        "named": true
+      },
+      {
+        "type": "falso",
+        "named": true
+      },
+      {
+        "type": "funcao_anonima",
+        "named": true
+      },
+      {
+        "type": "funcao_seta",
+        "named": true
+      },
+      {
+        "type": "identificador",
+        "named": true
+      },
+      {
+        "type": "inteiro",
+        "named": true
+      },
+      {
+        "type": "isto",
+        "named": true
+      },
+      {
+        "type": "nulo",
+        "named": true
+      },
+      {
+        "type": "real",
+        "named": true
+      },
+      {
+        "type": "se_expressao",
+        "named": true
+      },
+      {
+        "type": "super",
+        "named": true
+      },
+      {
+        "type": "teste_tipo",
+        "named": true
+      },
+      {
+        "type": "texto",
+        "named": true
+      },
+      {
+        "type": "texto_cru",
+        "named": true
+      },
+      {
+        "type": "texto_multilinha",
+        "named": true
+      },
+      {
+        "type": "tipo_de",
+        "named": true
+      },
+      {
+        "type": "tupla",
+        "named": true
+      },
+      {
+        "type": "verdadeiro",
+        "named": true
+      },
+      {
+        "type": "vetor",
+        "named": true
+      }
+    ]
+  },
+  {
+    "type": "_tipo",
+    "named": true,
+    "subtypes": [
+      {
+        "type": "tipo_funcao",
+        "named": true
+      },
+      {
+        "type": "tipo_opcional",
+        "named": true
+      },
+      {
+        "type": "tipo_simples",
+        "named": true
+      },
+      {
+        "type": "tipo_tupla",
+        "named": true
+      },
+      {
+        "type": "tipo_vetor",
+        "named": true
+      }
+    ]
+  },
+  {
+    "type": "acesso_indice",
+    "named": true,
+    "fields": {
+      "fim": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      },
+      "indice": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      },
+      "objeto": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "acesso_indice",
+            "named": true
+          },
+          {
+            "type": "acesso_membro",
+            "named": true
+          },
+          {
+            "type": "caractere",
+            "named": true
+          },
+          {
+            "type": "chamada",
+            "named": true
+          },
+          {
+            "type": "conjunto",
+            "named": true
+          },
+          {
+            "type": "desembrulhar",
+            "named": true
+          },
+          {
+            "type": "dicionario",
+            "named": true
+          },
+          {
+            "type": "expressao_novo",
+            "named": true
+          },
+          {
+            "type": "expressao_parentizada",
+            "named": true
+          },
+          {
+            "type": "falso",
+            "named": true
+          },
+          {
+            "type": "funcao_anonima",
+            "named": true
+          },
+          {
+            "type": "identificador",
+            "named": true
+          },
+          {
+            "type": "inteiro",
+            "named": true
+          },
+          {
+            "type": "isto",
+            "named": true
+          },
+          {
+            "type": "nulo",
+            "named": true
+          },
+          {
+            "type": "real",
+            "named": true
+          },
+          {
+            "type": "se_expressao",
+            "named": true
+          },
+          {
+            "type": "super",
+            "named": true
+          },
+          {
+            "type": "texto",
+            "named": true
+          },
+          {
+            "type": "texto_cru",
+            "named": true
+          },
+          {
+            "type": "texto_multilinha",
+            "named": true
+          },
+          {
+            "type": "tipo_de",
+            "named": true
+          },
+          {
+            "type": "tupla",
+            "named": true
+          },
+          {
+            "type": "verdadeiro",
+            "named": true
+          },
+          {
+            "type": "vetor",
+            "named": true
+          }
+        ]
+      },
+      "passo": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "acesso_membro",
+    "named": true,
+    "fields": {
+      "objeto": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "acesso_indice",
+            "named": true
+          },
+          {
+            "type": "acesso_membro",
+            "named": true
+          },
+          {
+            "type": "caractere",
+            "named": true
+          },
+          {
+            "type": "chamada",
+            "named": true
+          },
+          {
+            "type": "conjunto",
+            "named": true
+          },
+          {
+            "type": "desembrulhar",
+            "named": true
+          },
+          {
+            "type": "dicionario",
+            "named": true
+          },
+          {
+            "type": "expressao_novo",
+            "named": true
+          },
+          {
+            "type": "expressao_parentizada",
+            "named": true
+          },
+          {
+            "type": "falso",
+            "named": true
+          },
+          {
+            "type": "funcao_anonima",
+            "named": true
+          },
+          {
+            "type": "identificador",
+            "named": true
+          },
+          {
+            "type": "inteiro",
+            "named": true
+          },
+          {
+            "type": "isto",
+            "named": true
+          },
+          {
+            "type": "nulo",
+            "named": true
+          },
+          {
+            "type": "real",
+            "named": true
+          },
+          {
+            "type": "se_expressao",
+            "named": true
+          },
+          {
+            "type": "super",
+            "named": true
+          },
+          {
+            "type": "texto",
+            "named": true
+          },
+          {
+            "type": "texto_cru",
+            "named": true
+          },
+          {
+            "type": "texto_multilinha",
+            "named": true
+          },
+          {
+            "type": "tipo_de",
+            "named": true
+          },
+          {
+            "type": "tupla",
+            "named": true
+          },
+          {
+            "type": "verdadeiro",
+            "named": true
+          },
+          {
+            "type": "vetor",
+            "named": true
+          }
+        ]
+      },
+      "propriedade": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identificador",
+            "named": true
+          },
+          {
+            "type": "inteiro",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "acessor",
+    "named": true,
+    "fields": {
+      "corpo": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "bloco",
+            "named": true
+          }
+        ]
+      },
+      "nome": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identificador",
+            "named": true
+          }
+        ]
+      },
+      "parametros": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "parametros",
+            "named": true
+          }
+        ]
+      },
+      "retorno": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "_tipo",
+            "named": true
+          }
+        ]
+      },
+      "tipo_acessor": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "definir",
+            "named": false
+          },
+          {
+            "type": "obter",
+            "named": false
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "decorador",
+          "named": true
+        },
+        {
+          "type": "modificador",
+          "named": true
+        },
+        {
+          "type": "visibilidade",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "argumento_nomeado",
+    "named": true,
+    "fields": {
+      "nome": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identificador",
+            "named": true
+          }
+        ]
+      },
+      "valor": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "argumentos",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "_expressao",
+          "named": true
+        },
+        {
+          "type": "argumento_nomeado",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "argumentos_decorador",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "_expressao",
+          "named": true
+        },
+        {
+          "type": "argumento_nomeado",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "argumentos_tipo",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "_tipo",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "atribuicao",
+    "named": true,
+    "fields": {
+      "alvo": {
+        "multiple": true,
+        "required": true,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      },
+      "operador": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "%=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "**=",
+            "named": false
+          },
+          {
+            "type": "*=",
+            "named": false
+          },
+          {
+            "type": "+=",
+            "named": false
+          },
+          {
+            "type": "-=",
+            "named": false
+          },
+          {
+            "type": "/=",
+            "named": false
+          },
+          {
+            "type": "<-",
+            "named": false
+          },
+          {
+            "type": "<<=",
+            "named": false
+          },
+          {
+            "type": "=",
+            "named": false
+          },
+          {
+            "type": ">>=",
+            "named": false
+          },
+          {
+            "type": "??=",
+            "named": false
+          },
+          {
+            "type": "\\=",
+            "named": false
+          },
+          {
+            "type": "^=",
+            "named": false
+          },
+          {
+            "type": "|=",
+            "named": false
+          }
+        ]
+      },
+      "valor": {
+        "multiple": true,
+        "required": true,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "bloco",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "atribuicao",
+          "named": true
+        },
+        {
+          "type": "bloco",
+          "named": true
+        },
+        {
+          "type": "declaracao_classe",
+          "named": true
+        },
+        {
+          "type": "declaracao_enumeracao",
+          "named": true
+        },
+        {
+          "type": "declaracao_extensao",
+          "named": true
+        },
+        {
+          "type": "declaracao_funcao",
+          "named": true
+        },
+        {
+          "type": "declaracao_interface",
+          "named": true
+        },
+        {
+          "type": "declaracao_mescla",
+          "named": true
+        },
+        {
+          "type": "declaracao_registro",
+          "named": true
+        },
+        {
+          "type": "declaracao_variavel",
+          "named": true
+        },
+        {
+          "type": "exportacao",
+          "named": true
+        },
+        {
+          "type": "importacao",
+          "named": true
+        },
+        {
+          "type": "incremento",
+          "named": true
+        },
+        {
+          "type": "instrucao_assercao",
+          "named": true
+        },
+        {
+          "type": "instrucao_continua",
+          "named": true
+        },
+        {
+          "type": "instrucao_enquanto",
+          "named": true
+        },
+        {
+          "type": "instrucao_escolha",
+          "named": true
+        },
+        {
+          "type": "instrucao_expressao",
+          "named": true
+        },
+        {
+          "type": "instrucao_falhar",
+          "named": true
+        },
+        {
+          "type": "instrucao_fazer",
+          "named": true
+        },
+        {
+          "type": "instrucao_para",
+          "named": true
+        },
+        {
+          "type": "instrucao_para_c",
+          "named": true
+        },
+        {
+          "type": "instrucao_para_cada",
+          "named": true
+        },
+        {
+          "type": "instrucao_repita",
+          "named": true
+        },
+        {
+          "type": "instrucao_retorna",
+          "named": true
+        },
+        {
+          "type": "instrucao_se",
+          "named": true
+        },
+        {
+          "type": "instrucao_sustar",
+          "named": true
+        },
+        {
+          "type": "instrucao_tendo",
+          "named": true
+        },
+        {
+          "type": "instrucao_tente",
+          "named": true
+        },
+        {
+          "type": "laco_rotulado",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "bloco_valor",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "_expressao",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "bloco_visibilidade",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "acessor",
+          "named": true
+        },
+        {
+          "type": "bloco_visibilidade",
+          "named": true
+        },
+        {
+          "type": "campo",
+          "named": true
+        },
+        {
+          "type": "construtor",
+          "named": true
+        },
+        {
+          "type": "definicao_operador",
+          "named": true
+        },
+        {
+          "type": "metodo",
+          "named": true
+        },
+        {
+          "type": "visibilidade",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "campo",
+    "named": true,
+    "fields": {
+      "nome": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identificador",
+            "named": true
+          }
+        ]
+      },
+      "tipo": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "_tipo",
+            "named": true
+          }
+        ]
+      },
+      "valor": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "decorador",
+          "named": true
+        },
+        {
+          "type": "modificador",
+          "named": true
+        },
+        {
+          "type": "visibilidade",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "caso",
+    "named": true,
+    "fields": {
+      "padrao": {
+        "multiple": true,
+        "required": true,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "atribuicao",
+          "named": true
+        },
+        {
+          "type": "bloco",
+          "named": true
+        },
+        {
+          "type": "declaracao_classe",
+          "named": true
+        },
+        {
+          "type": "declaracao_enumeracao",
+          "named": true
+        },
+        {
+          "type": "declaracao_extensao",
+          "named": true
+        },
+        {
+          "type": "declaracao_funcao",
+          "named": true
+        },
+        {
+          "type": "declaracao_interface",
+          "named": true
+        },
+        {
+          "type": "declaracao_mescla",
+          "named": true
+        },
+        {
+          "type": "declaracao_registro",
+          "named": true
+        },
+        {
+          "type": "declaracao_variavel",
+          "named": true
+        },
+        {
+          "type": "exportacao",
+          "named": true
+        },
+        {
+          "type": "importacao",
+          "named": true
+        },
+        {
+          "type": "incremento",
+          "named": true
+        },
+        {
+          "type": "instrucao_assercao",
+          "named": true
+        },
+        {
+          "type": "instrucao_continua",
+          "named": true
+        },
+        {
+          "type": "instrucao_enquanto",
+          "named": true
+        },
+        {
+          "type": "instrucao_escolha",
+          "named": true
+        },
+        {
+          "type": "instrucao_expressao",
+          "named": true
+        },
+        {
+          "type": "instrucao_falhar",
+          "named": true
+        },
+        {
+          "type": "instrucao_fazer",
+          "named": true
+        },
+        {
+          "type": "instrucao_para",
+          "named": true
+        },
+        {
+          "type": "instrucao_para_c",
+          "named": true
+        },
+        {
+          "type": "instrucao_para_cada",
+          "named": true
+        },
+        {
+          "type": "instrucao_repita",
+          "named": true
+        },
+        {
+          "type": "instrucao_retorna",
+          "named": true
+        },
+        {
+          "type": "instrucao_se",
+          "named": true
+        },
+        {
+          "type": "instrucao_sustar",
+          "named": true
+        },
+        {
+          "type": "instrucao_tendo",
+          "named": true
+        },
+        {
+          "type": "instrucao_tente",
+          "named": true
+        },
+        {
+          "type": "laco_rotulado",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "caso_padrao",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "atribuicao",
+          "named": true
+        },
+        {
+          "type": "bloco",
+          "named": true
+        },
+        {
+          "type": "declaracao_classe",
+          "named": true
+        },
+        {
+          "type": "declaracao_enumeracao",
+          "named": true
+        },
+        {
+          "type": "declaracao_extensao",
+          "named": true
+        },
+        {
+          "type": "declaracao_funcao",
+          "named": true
+        },
+        {
+          "type": "declaracao_interface",
+          "named": true
+        },
+        {
+          "type": "declaracao_mescla",
+          "named": true
+        },
+        {
+          "type": "declaracao_registro",
+          "named": true
+        },
+        {
+          "type": "declaracao_variavel",
+          "named": true
+        },
+        {
+          "type": "exportacao",
+          "named": true
+        },
+        {
+          "type": "importacao",
+          "named": true
+        },
+        {
+          "type": "incremento",
+          "named": true
+        },
+        {
+          "type": "instrucao_assercao",
+          "named": true
+        },
+        {
+          "type": "instrucao_continua",
+          "named": true
+        },
+        {
+          "type": "instrucao_enquanto",
+          "named": true
+        },
+        {
+          "type": "instrucao_escolha",
+          "named": true
+        },
+        {
+          "type": "instrucao_expressao",
+          "named": true
+        },
+        {
+          "type": "instrucao_falhar",
+          "named": true
+        },
+        {
+          "type": "instrucao_fazer",
+          "named": true
+        },
+        {
+          "type": "instrucao_para",
+          "named": true
+        },
+        {
+          "type": "instrucao_para_c",
+          "named": true
+        },
+        {
+          "type": "instrucao_para_cada",
+          "named": true
+        },
+        {
+          "type": "instrucao_repita",
+          "named": true
+        },
+        {
+          "type": "instrucao_retorna",
+          "named": true
+        },
+        {
+          "type": "instrucao_se",
+          "named": true
+        },
+        {
+          "type": "instrucao_sustar",
+          "named": true
+        },
+        {
+          "type": "instrucao_tendo",
+          "named": true
+        },
+        {
+          "type": "instrucao_tente",
+          "named": true
+        },
+        {
+          "type": "laco_rotulado",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "chamada",
+    "named": true,
+    "fields": {
+      "argumentos": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "argumentos",
+            "named": true
+          }
+        ]
+      },
+      "funcao": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "acesso_indice",
+            "named": true
+          },
+          {
+            "type": "acesso_membro",
+            "named": true
+          },
+          {
+            "type": "caractere",
+            "named": true
+          },
+          {
+            "type": "chamada",
+            "named": true
+          },
+          {
+            "type": "conjunto",
+            "named": true
+          },
+          {
+            "type": "desembrulhar",
+            "named": true
+          },
+          {
+            "type": "dicionario",
+            "named": true
+          },
+          {
+            "type": "expressao_novo",
+            "named": true
+          },
+          {
+            "type": "expressao_parentizada",
+            "named": true
+          },
+          {
+            "type": "falso",
+            "named": true
+          },
+          {
+            "type": "funcao_anonima",
+            "named": true
+          },
+          {
+            "type": "identificador",
+            "named": true
+          },
+          {
+            "type": "inteiro",
+            "named": true
+          },
+          {
+            "type": "isto",
+            "named": true
+          },
+          {
+            "type": "nulo",
+            "named": true
+          },
+          {
+            "type": "real",
+            "named": true
+          },
+          {
+            "type": "se_expressao",
+            "named": true
+          },
+          {
+            "type": "super",
+            "named": true
+          },
+          {
+            "type": "texto",
+            "named": true
+          },
+          {
+            "type": "texto_cru",
+            "named": true
+          },
+          {
+            "type": "texto_multilinha",
+            "named": true
+          },
+          {
+            "type": "tipo_de",
+            "named": true
+          },
+          {
+            "type": "tupla",
+            "named": true
+          },
+          {
+            "type": "verdadeiro",
+            "named": true
+          },
+          {
+            "type": "vetor",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "clausula_finalmente",
+    "named": true,
+    "fields": {
+      "corpo": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "bloco",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "clausula_herda",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "_tipo",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "clausula_implementa",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "_tipo",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "clausula_mescla",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "_tipo",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "clausula_pegue",
+    "named": true,
+    "fields": {
+      "corpo": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "bloco",
+            "named": true
+          }
+        ]
+      },
+      "nome": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identificador",
+            "named": true
+          }
+        ]
+      },
+      "tipo": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "_tipo",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "clausula_senao",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "bloco",
+          "named": true
+        },
+        {
+          "type": "instrucao_se",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "conjunto",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "_expressao",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "construtor",
+    "named": true,
+    "fields": {
+      "corpo": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "bloco",
+            "named": true
+          }
+        ]
+      },
+      "parametros": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "parametros",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "decorador",
+          "named": true
+        },
+        {
+          "type": "modificador",
+          "named": true
+        },
+        {
+          "type": "visibilidade",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "corpo_classe",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "acessor",
+          "named": true
+        },
+        {
+          "type": "bloco_visibilidade",
+          "named": true
+        },
+        {
+          "type": "campo",
+          "named": true
+        },
+        {
+          "type": "construtor",
+          "named": true
+        },
+        {
+          "type": "definicao_operador",
+          "named": true
+        },
+        {
+          "type": "metodo",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "corpo_enumeracao",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "acessor",
+          "named": true
+        },
+        {
+          "type": "bloco_visibilidade",
+          "named": true
+        },
+        {
+          "type": "campo",
+          "named": true
+        },
+        {
+          "type": "construtor",
+          "named": true
+        },
+        {
+          "type": "definicao_operador",
+          "named": true
+        },
+        {
+          "type": "metodo",
+          "named": true
+        },
+        {
+          "type": "variante",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "declaracao_classe",
+    "named": true,
+    "fields": {
+      "corpo": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "corpo_classe",
+            "named": true
+          }
+        ]
+      },
+      "genericos": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "parametros_genericos",
+            "named": true
+          }
+        ]
+      },
+      "nome": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identificador",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "clausula_herda",
+          "named": true
+        },
+        {
+          "type": "clausula_implementa",
+          "named": true
+        },
+        {
+          "type": "clausula_mescla",
+          "named": true
+        },
+        {
+          "type": "decorador",
+          "named": true
+        },
+        {
+          "type": "modificador",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "declaracao_enumeracao",
+    "named": true,
+    "fields": {
+      "corpo": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "corpo_enumeracao",
+            "named": true
+          }
+        ]
+      },
+      "genericos": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "parametros_genericos",
+            "named": true
+          }
+        ]
+      },
+      "nome": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identificador",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "clausula_herda",
+          "named": true
+        },
+        {
+          "type": "clausula_implementa",
+          "named": true
+        },
+        {
+          "type": "clausula_mescla",
+          "named": true
+        },
+        {
+          "type": "decorador",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "declaracao_extensao",
+    "named": true,
+    "fields": {
+      "alvo": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_tipo",
+            "named": true
+          }
+        ]
+      },
+      "corpo": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "corpo_classe",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "declaracao_funcao",
+    "named": true,
+    "fields": {
+      "corpo": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "bloco",
+            "named": true
+          }
+        ]
+      },
+      "genericos": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "parametros_genericos",
+            "named": true
+          }
+        ]
+      },
+      "nome": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identificador",
+            "named": true
+          }
+        ]
+      },
+      "parametros": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "parametros",
+            "named": true
+          }
+        ]
+      },
+      "retorno": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "_tipo",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "decorador",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "declaracao_interface",
+    "named": true,
+    "fields": {
+      "corpo": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "corpo_classe",
+            "named": true
+          }
+        ]
+      },
+      "genericos": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "parametros_genericos",
+            "named": true
+          }
+        ]
+      },
+      "nome": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identificador",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "clausula_herda",
+          "named": true
+        },
+        {
+          "type": "clausula_implementa",
+          "named": true
+        },
+        {
+          "type": "clausula_mescla",
+          "named": true
+        },
+        {
+          "type": "decorador",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "declaracao_mescla",
+    "named": true,
+    "fields": {
+      "corpo": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "corpo_classe",
+            "named": true
+          }
+        ]
+      },
+      "genericos": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "parametros_genericos",
+            "named": true
+          }
+        ]
+      },
+      "nome": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identificador",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "clausula_herda",
+          "named": true
+        },
+        {
+          "type": "clausula_implementa",
+          "named": true
+        },
+        {
+          "type": "clausula_mescla",
+          "named": true
+        },
+        {
+          "type": "decorador",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "declaracao_registro",
+    "named": true,
+    "fields": {
+      "corpo": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "corpo_classe",
+            "named": true
+          }
+        ]
+      },
+      "genericos": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "parametros_genericos",
+            "named": true
+          }
+        ]
+      },
+      "nome": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identificador",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "clausula_herda",
+          "named": true
+        },
+        {
+          "type": "clausula_implementa",
+          "named": true
+        },
+        {
+          "type": "clausula_mescla",
+          "named": true
+        },
+        {
+          "type": "decorador",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "declaracao_variavel",
+    "named": true,
+    "fields": {
+      "modificador": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "const",
+            "named": false
+          },
+          {
+            "type": "var",
+            "named": false
+          }
+        ]
+      },
+      "nome": {
+        "multiple": true,
+        "required": true,
+        "types": [
+          {
+            "type": "identificador",
+            "named": true
+          },
+          {
+            "type": "padrao_tupla",
+            "named": true
+          }
+        ]
+      },
+      "tipo": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "_tipo",
+            "named": true
+          }
+        ]
+      },
+      "valor": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "decorador",
+    "named": true,
+    "fields": {
+      "argumentos": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "argumentos_decorador",
+            "named": true
+          }
+        ]
+      },
+      "nome": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identificador",
+            "named": true
+          },
+          {
+            "type": "nome_pontuado",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "definicao_operador",
+    "named": true,
+    "fields": {
+      "corpo": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "bloco",
+            "named": true
+          }
+        ]
+      },
+      "operador": {
+        "multiple": true,
+        "required": true,
+        "types": [
+          {
+            "type": "%",
+            "named": false
+          },
+          {
+            "type": "*",
+            "named": false
+          },
+          {
+            "type": "**",
+            "named": false
+          },
+          {
+            "type": "+",
+            "named": false
+          },
+          {
+            "type": "-",
+            "named": false
+          },
+          {
+            "type": "/",
+            "named": false
+          },
+          {
+            "type": "<",
+            "named": false
+          },
+          {
+            "type": "=",
+            "named": false
+          },
+          {
+            "type": "==",
+            "named": false
+          },
+          {
+            "type": "[",
+            "named": false
+          },
+          {
+            "type": "\\",
+            "named": false
+          },
+          {
+            "type": "]",
+            "named": false
+          },
+          {
+            "type": "chamar",
+            "named": false
+          }
+        ]
+      },
+      "parametros": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "parametros",
+            "named": true
+          }
+        ]
+      },
+      "retorno": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "_tipo",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "decorador",
+          "named": true
+        },
+        {
+          "type": "modificador",
+          "named": true
+        },
+        {
+          "type": "visibilidade",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "desembrulhar",
+    "named": true,
+    "fields": {
+      "valor": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "acesso_indice",
+            "named": true
+          },
+          {
+            "type": "acesso_membro",
+            "named": true
+          },
+          {
+            "type": "caractere",
+            "named": true
+          },
+          {
+            "type": "chamada",
+            "named": true
+          },
+          {
+            "type": "conjunto",
+            "named": true
+          },
+          {
+            "type": "desembrulhar",
+            "named": true
+          },
+          {
+            "type": "dicionario",
+            "named": true
+          },
+          {
+            "type": "expressao_novo",
+            "named": true
+          },
+          {
+            "type": "expressao_parentizada",
+            "named": true
+          },
+          {
+            "type": "falso",
+            "named": true
+          },
+          {
+            "type": "funcao_anonima",
+            "named": true
+          },
+          {
+            "type": "identificador",
+            "named": true
+          },
+          {
+            "type": "inteiro",
+            "named": true
+          },
+          {
+            "type": "isto",
+            "named": true
+          },
+          {
+            "type": "nulo",
+            "named": true
+          },
+          {
+            "type": "real",
+            "named": true
+          },
+          {
+            "type": "se_expressao",
+            "named": true
+          },
+          {
+            "type": "super",
+            "named": true
+          },
+          {
+            "type": "texto",
+            "named": true
+          },
+          {
+            "type": "texto_cru",
+            "named": true
+          },
+          {
+            "type": "texto_multilinha",
+            "named": true
+          },
+          {
+            "type": "tipo_de",
+            "named": true
+          },
+          {
+            "type": "tupla",
+            "named": true
+          },
+          {
+            "type": "verdadeiro",
+            "named": true
+          },
+          {
+            "type": "vetor",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "dicionario",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "par",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "diretiva",
+    "named": true,
+    "fields": {
+      "nome": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "nível",
+            "named": false
+          },
+          {
+            "type": "paradigma",
+            "named": false
+          }
+        ]
+      },
+      "valor": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identificador",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "exportacao",
+    "named": true,
+    "fields": {
+      "modulo": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identificador",
+            "named": true
+          },
+          {
+            "type": "nome_pontuado",
+            "named": true
+          },
+          {
+            "type": "texto",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "declaracao_classe",
+          "named": true
+        },
+        {
+          "type": "declaracao_enumeracao",
+          "named": true
+        },
+        {
+          "type": "declaracao_extensao",
+          "named": true
+        },
+        {
+          "type": "declaracao_funcao",
+          "named": true
+        },
+        {
+          "type": "declaracao_interface",
+          "named": true
+        },
+        {
+          "type": "declaracao_mescla",
+          "named": true
+        },
+        {
+          "type": "declaracao_registro",
+          "named": true
+        },
+        {
+          "type": "declaracao_variavel",
+          "named": true
+        },
+        {
+          "type": "decorador",
+          "named": true
+        },
+        {
+          "type": "item_importacao",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "expressao_binaria",
+    "named": true,
+    "fields": {
+      "direita": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      },
+      "esquerda": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      },
+      "operador": {
+        "multiple": true,
+        "required": true,
+        "types": [
+          {
+            "type": "!=",
+            "named": false
+          },
+          {
+            "type": "%",
+            "named": false
+          },
+          {
+            "type": "&",
+            "named": false
+          },
+          {
+            "type": "*",
+            "named": false
+          },
+          {
+            "type": "**",
+            "named": false
+          },
+          {
+            "type": "+",
+            "named": false
+          },
+          {
+            "type": "-",
+            "named": false
+          },
+          {
+            "type": "..",
+            "named": false
+          },
+          {
+            "type": "..=",
+            "named": false
+          },
+          {
+            "type": "/",
+            "named": false
+          },
+          {
+            "type": "<",
+            "named": false
+          },
+          {
+            "type": "<<",
+            "named": false
+          },
+          {
+            "type": "<=",
+            "named": false
+          },
+          {
+            "type": "==",
+            "named": false
+          },
+          {
+            "type": ">",
+            "named": false
+          },
+          {
+            "type": ">=",
+            "named": false
+          },
+          {
+            "type": ">>",
+            "named": false
+          },
+          {
+            "type": "?:",
+            "named": false
+          },
+          {
+            "type": "??",
+            "named": false
+          },
+          {
+            "type": "\\",
+            "named": false
+          },
+          {
+            "type": "^",
+            "named": false
+          },
+          {
+            "type": "contém",
+            "named": false
+          },
+          {
+            "type": "e",
+            "named": false
+          },
+          {
+            "type": "em",
+            "named": false
+          },
+          {
+            "type": "não",
+            "named": false
+          },
+          {
+            "type": "ou",
+            "named": false
+          },
+          {
+            "type": "|",
+            "named": false
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "expressao_novo",
+    "named": true,
+    "fields": {
+      "argumentos": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "argumentos",
+            "named": true
+          }
+        ]
+      },
+      "argumentos_tipo": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "argumentos_tipo",
+            "named": true
+          }
+        ]
+      },
+      "classe": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identificador",
+            "named": true
+          },
+          {
+            "type": "nome_pontuado",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "expressao_parentizada",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "_expressao",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "expressao_ternaria",
+    "named": true,
+    "fields": {
+      "alternativa": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      },
+      "condicao": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      },
+      "consequencia": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "expressao_unaria",
+    "named": true,
+    "fields": {
+      "operador": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "!",
+            "named": false
+          },
+          {
+            "type": "+",
+            "named": false
+          },
+          {
+            "type": "-",
+            "named": false
+          },
+          {
+            "type": "não",
+            "named": false
+          },
+          {
+            "type": "~",
+            "named": false
+          }
+        ]
+      },
+      "operando": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "falso",
+    "named": true,
+    "fields": {}
+  },
+  {
+    "type": "funcao_anonima",
+    "named": true,
+    "fields": {
+      "corpo": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "bloco",
+            "named": true
+          }
+        ]
+      },
+      "genericos": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "parametros_genericos",
+            "named": true
+          }
+        ]
+      },
+      "parametros": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "parametros",
+            "named": true
+          }
+        ]
+      },
+      "retorno": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "_tipo",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "funcao_seta",
+    "named": true,
+    "fields": {
+      "corpo": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          },
+          {
+            "type": "bloco",
+            "named": true
+          }
+        ]
+      },
+      "parametro": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identificador",
+            "named": true
+          }
+        ]
+      },
+      "parametros": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "parametros",
+            "named": true
+          }
+        ]
+      },
+      "retorno": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "_tipo",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "importacao",
+    "named": true,
+    "fields": {
+      "apelido": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identificador",
+            "named": true
+          }
+        ]
+      },
+      "modulo": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identificador",
+            "named": true
+          },
+          {
+            "type": "nome_pontuado",
+            "named": true
+          },
+          {
+            "type": "texto",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "item_importacao",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "incremento",
+    "named": true,
+    "fields": {
+      "alvo": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      },
+      "operador": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "++",
+            "named": false
+          },
+          {
+            "type": "--",
+            "named": false
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "instrucao_assercao",
+    "named": true,
+    "fields": {
+      "condicao": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      },
+      "mensagem": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "instrucao_continua",
+    "named": true,
+    "fields": {
+      "rotulo": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identificador",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "instrucao_enquanto",
+    "named": true,
+    "fields": {
+      "condicao": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      },
+      "corpo": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "bloco",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "instrucao_escolha",
+    "named": true,
+    "fields": {
+      "valor": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "caso",
+          "named": true
+        },
+        {
+          "type": "caso_padrao",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "instrucao_expressao",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "_expressao",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "instrucao_falhar",
+    "named": true,
+    "fields": {
+      "valor": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "instrucao_fazer",
+    "named": true,
+    "fields": {
+      "condicao": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      },
+      "corpo": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "bloco",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "instrucao_para",
+    "named": true,
+    "fields": {
+      "corpo": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "bloco",
+            "named": true
+          }
+        ]
+      },
+      "fim": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      },
+      "inicio": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      },
+      "passo": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      },
+      "variavel": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identificador",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "instrucao_para_c",
+    "named": true,
+    "fields": {
+      "atualizacao": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          },
+          {
+            "type": "atribuicao",
+            "named": true
+          },
+          {
+            "type": "incremento",
+            "named": true
+          }
+        ]
+      },
+      "condicao": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      },
+      "corpo": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "bloco",
+            "named": true
+          }
+        ]
+      },
+      "inicializacao": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          },
+          {
+            "type": "atribuicao",
+            "named": true
+          },
+          {
+            "type": "declaracao_variavel",
+            "named": true
+          },
+          {
+            "type": "incremento",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "instrucao_para_cada",
+    "named": true,
+    "fields": {
+      "corpo": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "bloco",
+            "named": true
+          }
+        ]
+      },
+      "iteravel": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      },
+      "padrao": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identificador",
+            "named": true
+          },
+          {
+            "type": "padrao_tupla",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "instrucao_repita",
+    "named": true,
+    "fields": {
+      "condicao": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      },
+      "corpo": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "bloco",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "instrucao_retorna",
+    "named": true,
+    "fields": {
+      "valor": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "instrucao_se",
+    "named": true,
+    "fields": {
+      "alternativa": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "clausula_senao",
+            "named": true
+          }
+        ]
+      },
+      "condicao": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      },
+      "consequencia": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "bloco",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "instrucao_sustar",
+    "named": true,
+    "fields": {
+      "rotulo": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identificador",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "instrucao_tendo",
+    "named": true,
+    "fields": {
+      "corpo": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "bloco",
+            "named": true
+          }
+        ]
+      },
+      "nome": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identificador",
+            "named": true
+          }
+        ]
+      },
+      "valor": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "instrucao_tente",
+    "named": true,
+    "fields": {
+      "corpo": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "bloco",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "clausula_finalmente",
+          "named": true
+        },
+        {
+          "type": "clausula_pegue",
+          "named": true
+        },
+        {
+          "type": "clausula_senao",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "interpolacao",
+    "named": true,
+    "fields": {
+      "expressao": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      },
+      "formato": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "formato",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "isto",
+    "named": true,
+    "fields": {}
+  },
+  {
+    "type": "item_importacao",
+    "named": true,
+    "fields": {
+      "apelido": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identificador",
+            "named": true
+          }
+        ]
+      },
+      "nome": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identificador",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "laco_rotulado",
+    "named": true,
+    "fields": {
+      "laco": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "instrucao_enquanto",
+            "named": true
+          },
+          {
+            "type": "instrucao_fazer",
+            "named": true
+          },
+          {
+            "type": "instrucao_para",
+            "named": true
+          },
+          {
+            "type": "instrucao_para_c",
+            "named": true
+          },
+          {
+            "type": "instrucao_para_cada",
+            "named": true
+          },
+          {
+            "type": "instrucao_repita",
+            "named": true
+          }
+        ]
+      },
+      "rotulo": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identificador",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "metodo",
+    "named": true,
+    "fields": {
+      "corpo": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "bloco",
+            "named": true
+          }
+        ]
+      },
+      "genericos": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "parametros_genericos",
+            "named": true
+          }
+        ]
+      },
+      "nome": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identificador",
+            "named": true
+          }
+        ]
+      },
+      "parametros": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "parametros",
+            "named": true
+          }
+        ]
+      },
+      "retorno": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "_tipo",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "decorador",
+          "named": true
+        },
+        {
+          "type": "modificador",
+          "named": true
+        },
+        {
+          "type": "visibilidade",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "modificador",
+    "named": true,
+    "fields": {}
+  },
+  {
+    "type": "nome_pontuado",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identificador",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "nulo",
+    "named": true,
+    "fields": {}
+  },
+  {
+    "type": "padrao_tupla",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "identificador",
+          "named": true
+        },
+        {
+          "type": "padrao_tupla",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "par",
+    "named": true,
+    "fields": {
+      "chave": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      },
+      "valor": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "parametro",
+    "named": true,
+    "fields": {
+      "nome": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identificador",
+            "named": true
+          }
+        ]
+      },
+      "padrao": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      },
+      "tipo": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "_tipo",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "parametro_generico",
+    "named": true,
+    "fields": {
+      "nome": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identificador",
+            "named": true
+          }
+        ]
+      },
+      "restricao": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "_tipo",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "parametros",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "parametro",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "parametros_genericos",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "parametro_generico",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "programa",
+    "named": true,
+    "root": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "atribuicao",
+          "named": true
+        },
+        {
+          "type": "bloco",
+          "named": true
+        },
+        {
+          "type": "declaracao_classe",
+          "named": true
+        },
+        {
+          "type": "declaracao_enumeracao",
+          "named": true
+        },
+        {
+          "type": "declaracao_extensao",
+          "named": true
+        },
+        {
+          "type": "declaracao_funcao",
+          "named": true
+        },
+        {
+          "type": "declaracao_interface",
+          "named": true
+        },
+        {
+          "type": "declaracao_mescla",
+          "named": true
+        },
+        {
+          "type": "declaracao_registro",
+          "named": true
+        },
+        {
+          "type": "declaracao_variavel",
+          "named": true
+        },
+        {
+          "type": "diretiva",
+          "named": true
+        },
+        {
+          "type": "exportacao",
+          "named": true
+        },
+        {
+          "type": "importacao",
+          "named": true
+        },
+        {
+          "type": "incremento",
+          "named": true
+        },
+        {
+          "type": "instrucao_assercao",
+          "named": true
+        },
+        {
+          "type": "instrucao_continua",
+          "named": true
+        },
+        {
+          "type": "instrucao_enquanto",
+          "named": true
+        },
+        {
+          "type": "instrucao_escolha",
+          "named": true
+        },
+        {
+          "type": "instrucao_expressao",
+          "named": true
+        },
+        {
+          "type": "instrucao_falhar",
+          "named": true
+        },
+        {
+          "type": "instrucao_fazer",
+          "named": true
+        },
+        {
+          "type": "instrucao_para",
+          "named": true
+        },
+        {
+          "type": "instrucao_para_c",
+          "named": true
+        },
+        {
+          "type": "instrucao_para_cada",
+          "named": true
+        },
+        {
+          "type": "instrucao_repita",
+          "named": true
+        },
+        {
+          "type": "instrucao_retorna",
+          "named": true
+        },
+        {
+          "type": "instrucao_se",
+          "named": true
+        },
+        {
+          "type": "instrucao_sustar",
+          "named": true
+        },
+        {
+          "type": "instrucao_tendo",
+          "named": true
+        },
+        {
+          "type": "instrucao_tente",
+          "named": true
+        },
+        {
+          "type": "laco_rotulado",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "se_expressao",
+    "named": true,
+    "fields": {
+      "alternativa": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "bloco_valor",
+            "named": true
+          },
+          {
+            "type": "se_expressao",
+            "named": true
+          }
+        ]
+      },
+      "condicao": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      },
+      "consequencia": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "bloco_valor",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "super",
+    "named": true,
+    "fields": {}
+  },
+  {
+    "type": "teste_tipo",
+    "named": true,
+    "fields": {
+      "tipo": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_tipo",
+            "named": true
+          }
+        ]
+      },
+      "valor": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "texto",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "conteudo_texto",
+          "named": true
+        },
+        {
+          "type": "interpolacao",
+          "named": true
+        },
+        {
+          "type": "sequencia_escape",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "tipo_de",
+    "named": true,
+    "fields": {
+      "valor": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "tipo_funcao",
+    "named": true,
+    "fields": {
+      "retorno": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "_tipo",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "_tipo",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "tipo_opcional",
+    "named": true,
+    "fields": {
+      "tipo": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_tipo",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "tipo_simples",
+    "named": true,
+    "fields": {
+      "argumentos": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "argumentos_tipo",
+            "named": true
+          }
+        ]
+      },
+      "nome": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identificador",
+            "named": true
+          },
+          {
+            "type": "nome_pontuado",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "tipo_tupla",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "_tipo",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "tipo_vetor",
+    "named": true,
+    "fields": {
+      "elemento": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_tipo",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "tupla",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "_expressao",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "variante",
+    "named": true,
+    "fields": {
+      "campos": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "parametros",
+            "named": true
+          }
+        ]
+      },
+      "nome": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identificador",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "verdadeiro",
+    "named": true,
+    "fields": {}
+  },
+  {
+    "type": "vetor",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "_expressao",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "visibilidade",
+    "named": true,
+    "fields": {}
+  },
+  {
+    "type": "!",
+    "named": false
+  },
+  {
+    "type": "!=",
+    "named": false
+  },
+  {
+    "type": "\"",
+    "named": false
+  },
+  {
+    "type": "#",
+    "named": false
+  },
+  {
+    "type": "${",
+    "named": false
+  },
+  {
+    "type": "%",
+    "named": false
+  },
+  {
+    "type": "%=",
+    "named": false
+  },
+  {
+    "type": "&",
+    "named": false
+  },
+  {
+    "type": "&=",
+    "named": false
+  },
+  {
+    "type": "'",
+    "named": false
+  },
+  {
+    "type": "(",
+    "named": false
+  },
+  {
+    "type": ")",
+    "named": false
+  },
+  {
+    "type": "*",
+    "named": false
+  },
+  {
+    "type": "**",
+    "named": false
+  },
+  {
+    "type": "**=",
+    "named": false
+  },
+  {
+    "type": "*=",
+    "named": false
+  },
+  {
+    "type": "+",
+    "named": false
+  },
+  {
+    "type": "++",
+    "named": false
+  },
+  {
+    "type": "+=",
+    "named": false
+  },
+  {
+    "type": ",",
+    "named": false
+  },
+  {
+    "type": "-",
+    "named": false
+  },
+  {
+    "type": "--",
+    "named": false
+  },
+  {
+    "type": "-=",
+    "named": false
+  },
+  {
+    "type": ".",
+    "named": false
+  },
+  {
+    "type": "..",
+    "named": false
+  },
+  {
+    "type": "...",
+    "named": false
+  },
+  {
+    "type": "..=",
+    "named": false
+  },
+  {
+    "type": "/",
+    "named": false
+  },
+  {
+    "type": "/=",
+    "named": false
+  },
+  {
+    "type": ":",
+    "named": false
+  },
+  {
+    "type": ";",
+    "named": false
+  },
+  {
+    "type": "<",
+    "named": false
+  },
+  {
+    "type": "<-",
+    "named": false
+  },
+  {
+    "type": "<<",
+    "named": false
+  },
+  {
+    "type": "<<=",
+    "named": false
+  },
+  {
+    "type": "<=",
+    "named": false
+  },
+  {
+    "type": "=",
+    "named": false
+  },
+  {
+    "type": "==",
+    "named": false
+  },
+  {
+    "type": "=>",
+    "named": false
+  },
+  {
+    "type": ">",
+    "named": false
+  },
+  {
+    "type": ">=",
+    "named": false
+  },
+  {
+    "type": ">>",
+    "named": false
+  },
+  {
+    "type": ">>=",
+    "named": false
+  },
+  {
+    "type": "?",
+    "named": false
+  },
+  {
+    "type": "?.",
+    "named": false
+  },
+  {
+    "type": "?:",
+    "named": false
+  },
+  {
+    "type": "??",
+    "named": false
+  },
+  {
+    "type": "??=",
+    "named": false
+  },
+  {
+    "type": "@",
+    "named": false
+  },
+  {
+    "type": "[",
+    "named": false
+  },
+  {
+    "type": "\\",
+    "named": false
+  },
+  {
+    "type": "\\=",
+    "named": false
+  },
+  {
+    "type": "]",
+    "named": false
+  },
+  {
+    "type": "^",
+    "named": false
+  },
+  {
+    "type": "^=",
+    "named": false
+  },
+  {
+    "type": "abstrato",
+    "named": false
+  },
+  {
+    "type": "asserção",
+    "named": false
+  },
+  {
+    "type": "até",
+    "named": false
+  },
+  {
+    "type": "cada",
+    "named": false
+  },
+  {
+    "type": "caractere",
+    "named": true
+  },
+  {
+    "type": "caso",
+    "named": false
+  },
+  {
+    "type": "chamar",
+    "named": false
+  },
+  {
+    "type": "classe",
+    "named": false
+  },
+  {
+    "type": "comentario",
+    "named": true,
+    "extra": true
+  },
+  {
+    "type": "como",
+    "named": false
+  },
+  {
+    "type": "const",
+    "named": false
+  },
+  {
+    "type": "construtor",
+    "named": false
+  },
+  {
+    "type": "conteudo_texto",
+    "named": true
+  },
+  {
+    "type": "continua",
+    "named": false
+  },
+  {
+    "type": "contém",
+    "named": false
+  },
+  {
+    "type": "de",
+    "named": false
+  },
+  {
+    "type": "definir",
+    "named": false
+  },
+  {
+    "type": "e",
+    "named": false
+  },
+  {
+    "type": "em",
+    "named": false
+  },
+  {
+    "type": "enquanto",
+    "named": false
+  },
+  {
+    "type": "enumeração",
+    "named": false
+  },
+  {
+    "type": "escolha",
+    "named": false
+  },
+  {
+    "type": "estático",
+    "named": false
+  },
+  {
+    "type": "exportar",
+    "named": false
+  },
+  {
+    "type": "extensão",
+    "named": false
+  },
+  {
+    "type": "falhar",
+    "named": false
+  },
+  {
+    "type": "falso",
+    "named": false
+  },
+  {
+    "type": "fazer",
+    "named": false
+  },
+  {
+    "type": "final",
+    "named": false
+  },
+  {
+    "type": "finalmente",
+    "named": false
+  },
+  {
+    "type": "formato",
+    "named": true
+  },
+  {
+    "type": "função",
+    "named": false
+  },
+  {
+    "type": "herda",
+    "named": false
+  },
+  {
+    "type": "identificador",
+    "named": true
+  },
+  {
+    "type": "implementa",
+    "named": false
+  },
+  {
+    "type": "importar",
+    "named": false
+  },
+  {
+    "type": "inteiro",
+    "named": true
+  },
+  {
+    "type": "interface",
+    "named": false
+  },
+  {
+    "type": "isto",
+    "named": false
+  },
+  {
+    "type": "mescla",
+    "named": false
+  },
+  {
+    "type": "novo",
+    "named": false
+  },
+  {
+    "type": "nulo",
+    "named": false
+  },
+  {
+    "type": "não",
+    "named": false
+  },
+  {
+    "type": "nível",
+    "named": false
+  },
+  {
+    "type": "obter",
+    "named": false
+  },
+  {
+    "type": "operador",
+    "named": false
+  },
+  {
+    "type": "ou",
+    "named": false
+  },
+  {
+    "type": "padrão",
+    "named": false
+  },
+  {
+    "type": "para",
+    "named": false
+  },
+  {
+    "type": "paradigma",
+    "named": false
+  },
+  {
+    "type": "passo",
+    "named": false
+  },
+  {
+    "type": "pegue",
+    "named": false
+  },
+  {
+    "type": "privado",
+    "named": false
+  },
+  {
+    "type": "protegido",
+    "named": false
+  },
+  {
+    "type": "público",
+    "named": false
+  },
+  {
+    "type": "real",
+    "named": true
+  },
+  {
+    "type": "registro",
+    "named": false
+  },
+  {
+    "type": "repita",
+    "named": false
+  },
+  {
+    "type": "retorna",
+    "named": false
+  },
+  {
+    "type": "se",
+    "named": false
+  },
+  {
+    "type": "senão",
+    "named": false
+  },
+  {
+    "type": "sequencia_escape",
+    "named": true
+  },
+  {
+    "type": "super",
+    "named": false
+  },
+  {
+    "type": "sustar",
+    "named": false
+  },
+  {
+    "type": "tendo",
+    "named": false
+  },
+  {
+    "type": "tente",
+    "named": false
+  },
+  {
+    "type": "texto_cru",
+    "named": true
+  },
+  {
+    "type": "texto_multilinha",
+    "named": true
+  },
+  {
+    "type": "tipo",
+    "named": false
+  },
+  {
+    "type": "tudo",
+    "named": false
+  },
+  {
+    "type": "var",
+    "named": false
+  },
+  {
+    "type": "verdadeiro",
+    "named": false
+  },
+  {
+    "type": "{",
+    "named": false
+  },
+  {
+    "type": "|",
+    "named": false
+  },
+  {
+    "type": "|=",
+    "named": false
+  },
+  {
+    "type": "}",
+    "named": false
+  },
+  {
+    "type": "~",
+    "named": false
+  },
+  {
+    "type": "é",
+    "named": false
+  }
+]

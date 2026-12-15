@@ -1,0 +1,157 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "outra linguagem",
+  "scopeName": "source.compat",
+  "fileTypes": [
+    "compat"
+  ],
+  "patterns": [
+    {
+      "include": "#comentarios"
+    },
+    {
+      "include": "#textos"
+    },
+    {
+      "include": "#numeros"
+    },
+    {
+      "include": "#palavras"
+    },
+    {
+      "include": "#chamada"
+    },
+    {
+      "include": "#operadores"
+    }
+  ],
+  "repository": {
+    "comentarios": {
+      "patterns": [
+        {
+          "name": "comment.line.double-slash.compat",
+          "begin": "//",
+          "end": "$",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.comment.compat"
+            }
+          }
+        },
+        {
+          "name": "comment.block.compat",
+          "begin": "/\\*",
+          "end": "\\*/",
+          "captures": {
+            "0": {
+              "name": "punctuation.definition.comment.compat"
+            }
+          }
+        }
+      ]
+    },
+    "textos": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.compat",
+          "begin": "\"",
+          "end": "\"|(?=$)",
+          "patterns": [
+            {
+              "name": "constant.character.escape.compat",
+              "match": "\\\\."
+            },
+            {
+              "name": "meta.interpolation.compat",
+              "begin": "\\$\\{",
+              "end": "\\}",
+              "captures": {
+                "0": {
+                  "name": "punctuation.section.interpolation.compat"
+                }
+              },
+              "patterns": [
+                {
+                  "include": "#palavras"
+                },
+                {
+                  "include": "#numeros"
+                },
+                {
+                  "include": "#operadores"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.single.compat",
+          "begin": "'",
+          "end": "'|(?=$)",
+          "patterns": [
+            {
+              "name": "constant.character.escape.compat",
+              "match": "\\\\."
+            }
+          ]
+        }
+      ]
+    },
+    "numeros": {
+      "name": "constant.numeric.compat",
+      "match": "(?<![\\p{L}\\p{N}_])(?:0[xX][0-9A-Fa-f]+|[0-9]+(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)(?![\\p{L}\\p{N}_])"
+    },
+    "palavras": {
+      "patterns": [
+        {
+          "name": "keyword.control.compat",
+          "match": "(?<![\\p{L}\\p{N}_])(?:se|senao|senão|enquanto|para|cada|de|em|faca|faça|fazer|escolha|caso|padrao|padrão|tente|pegue|finalmente|retorna|retornar|sustar|continua|importar|falhar)(?![\\p{L}\\p{N}_])"
+        },
+        {
+          "name": "storage.type.compat",
+          "match": "(?<![\\p{L}\\p{N}_])(?:var|variavel|variável|constante|const|fixo|funcao|função|classe|herda|construtor)(?![\\p{L}\\p{N}_])"
+        },
+        {
+          "name": "support.type.primitive.compat",
+          "match": "(?<![\\p{L}\\p{N}_])(?:inteiro|real|numero|número|texto|logico|lógico|vetor|dicionario|dicionário|qualquer|nulo|vazio)(?![\\p{L}\\p{N}_])"
+        },
+        {
+          "name": "keyword.operator.word.compat",
+          "match": "(?<![\\p{L}\\p{N}_])(?:e|ou|nao|não|em)(?![\\p{L}\\p{N}_])"
+        },
+        {
+          "name": "constant.language.compat",
+          "match": "(?<![\\p{L}\\p{N}_])(?:verdadeiro|falso|nulo|isto|super)(?![\\p{L}\\p{N}_])"
+        },
+        {
+          "name": "support.function.builtin.compat",
+          "match": "(?<![\\p{L}\\p{N}_])(?:escreva|leia|tamanho|texto|inteiro|real|aleatorio|aleatorioEntre|mapear|filtrarPor|ordenar|somar|tupla)(?![\\p{L}\\p{N}_])"
+        }
+      ]
+    },
+    "chamada": {
+      "match": "([\\p{L}_][\\p{L}\\p{N}_]*)(?=\\s*\\()",
+      "captures": {
+        "1": {
+          "name": "entity.name.function.compat"
+        }
+      }
+    },
+    "operadores": {
+      "patterns": [
+        {
+          "name": "keyword.operator.assignment.compat",
+          "match": "(?:\\*\\*|[-+*/%])?=(?!=)"
+        },
+        {
+          "name": "keyword.operator.comparison.compat",
+          "match": "==|!=|<>|<=|>=|<|>|="
+        },
+        {
+          "name": "keyword.operator.arithmetic.compat",
+          "match": "\\+\\+|--|[-+*/%^\\\\]"
+        }
+      ]
+    }
+  }
+}
