@@ -1,6 +1,7 @@
 //! Comandos da fase 3: traduzir, formatar, diagrama, rastrear e passo a passo.
 
 pub mod dap;
+pub mod depurar;
 pub mod lsp;
 
 use std::io::{BufRead, IsTerminal, Write};
@@ -175,14 +176,14 @@ fn coletar(p: &Path, saida: &mut Vec<std::path::PathBuf>) {
     }
 }
 
-fn valor_de(args: &[String], nomes: &[&str]) -> Option<String> {
+pub(crate) fn valor_de(args: &[String], nomes: &[&str]) -> Option<String> {
     args.iter()
         .position(|a| nomes.contains(&a.as_str()))
         .and_then(|i| args.get(i + 1).cloned())
 }
 
 /// Argumentos que não são opções nem valores de opções.
-fn posicionais(args: &[String], com_valor: &[&str]) -> Vec<String> {
+pub(crate) fn posicionais(args: &[String], com_valor: &[&str]) -> Vec<String> {
     let mut v = Vec::new();
     let mut i = 0;
     while i < args.len() {

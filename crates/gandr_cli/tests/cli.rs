@@ -179,3 +179,92 @@ fn modo_interativo_com_comandos_e_historico() {
     assert!(h.starts_with("var a = [1, 2]\n:tipo a[0] + 0.5\n"), "{h}");
     let _ = std::fs::remove_file(&hist);
 }
+
+const PROGRAMA_DEPURAR: &str = "função dobro(x: inteiro): inteiro {
+    var r = x * 2
+    retorna r
+}
+var a = 5
+var b = dobro(a)
+escreva(b)
+escreva(\"fim\")
+";
+
+fn pasta(nome: &str) -> std::path::PathBuf {
+    let p = std::env::temp_dir().join(format!("gandr-cli-{nome}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&p);
+    std::fs::create_dir_all(&p).unwrap();
+    p
+}
+
+#[test]
+fn depurar_em_texto_pela_entrada_padrao() {
+    let p = pasta("depurar");
+    std::fs::write(p.join("p.gandr"), PROGRAMA_DEPURAR).unwrap();
+    let arquivo = p.join("p.gandr");
+    let s = gandr_com_entrada(
+        &["depurar", "--texto", arquivo.to_str().unwrap()],
+        "ajuda\nparar em 3\npontos\ncontinuar\npilha\nvariáveis\navaliar x + 1\npasso\nc\nfim\n",
+    );
+    let out = texto(&s.stdout);
+    assert!(s.status.success(), "{out}{}", texto(&s.stderr));
+    let esperado = [
+        "parado na linha 5, antes de começar: var a = 5",
+        "ponto de parada na linha 3",
+        "pontos de parada nas linhas 3",
+        "parado na linha 3 em dobro, no ponto de parada: retorna r",
+        "#0 dobro, linha 3\n#1 programa principal, linha 6",
+        "  x = 5 (inteiro)\n  r = 10 (inteiro)",
+        "  a = 5 (inteiro)",
+        "x + 1 = 6",
+        "parado na linha 6, depois do passo",
+        "saída: 10\nsaída: fim\no programa terminou",
+    ];
+    let mut desde = 0;
+    for e in esperado {
+        let i = out[desde..]
+            .find(e)
+            .unwrap_or_else(|| panic!("faltou {e:?} depois da posição {desde} em:\n{out}"));
+        desde += i + e.len();
+    }
+    assert!(out.contains("passo (p)"), "a ajuda lista os comandos");
+}
+
+#[test]
+fn depurar_por_tcp() {
+    use std::io::{BufRead, BufReader, Read};
+    let p = pasta("depurar-tcp");
+    std::fs::write(p.join("p.gandr"), PROGRAMA_DEPURAR).unwrap();
+    let arquivo = p.join("p.gandr");
+    let mut filho = Command::new(env!("CARGO_BIN_EXE_gandr"))
+        .args([
+            "depurar",
+            "--texto",
+            arquivo.to_str().unwrap(),
+            "--porta",
+            "0",
+        ])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut err = BufReader::new(filho.stderr.take().unwrap());
+    let mut linha = String::new();
+    err.read_line(&mut linha).unwrap();
+    let porta: u16 = linha
+        .split("127.0.0.1:")
+        .nth(1)
+        .and_then(|r| r.split_whitespace().next())
+        .and_then(|n| n.parse().ok())
+        .unwrap_or_else(|| panic!("sem porta em {linha:?}"));
+    let mut c = std::net::TcpStream::connect(("127.0.0.1", porta)).unwrap();
+    c.write_all(b"passo\nvariaveis\ncontinuar\nfim\n").unwrap();
+    let mut out = String::new();
+    c.read_to_string(&mut out).unwrap();
+    filho.wait().unwrap();
+    assert!(out.contains("parado na linha 6, depois do passo"), "{out}");
+    assert!(out.contains("a = 5 (inteiro)"), "{out}");
+    assert!(out.contains("saída: 10"), "{out}");
+    assert!(out.contains("(depurar) "), "{out}");
+}
