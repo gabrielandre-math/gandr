@@ -13,6 +13,7 @@
 
 pub mod abi;
 pub mod projeto;
+pub mod testador_web;
 
 use std::path::Path;
 
@@ -25,6 +26,7 @@ use gandr_sintaxe::token::{ParteTexto, Tk};
 use gandr_vm::Captura;
 
 pub use projeto::{Mapa, ProjetoWeb};
+pub use testador_web::testar_projeto;
 
 /// Nome do arquivo do editor (aparece nas mensagens e no rastro).
 pub const NOME_ARQUIVO: &str = "programa.gandr";
@@ -132,7 +134,7 @@ fn diagnosticos_json(ds: &[Diagnostico], texto: &str) -> Json {
     diagnosticos_no_mapa(ds, &Mapa::unico(NOME_ARQUIVO, texto))
 }
 
-fn diagnosticos_no_mapa(ds: &[Diagnostico], mapa: &Mapa) -> Json {
+pub(crate) fn diagnosticos_no_mapa(ds: &[Diagnostico], mapa: &Mapa) -> Json {
     Json::Lista(ds.iter().map(|d| diagnostico_no_mapa(d, mapa)).collect())
 }
 
@@ -178,7 +180,7 @@ pub fn verificar_projeto(p: &ProjetoWeb) -> Json {
     }
 }
 
-fn erro_json(mapa: &Mapa, e: &gandr_vm::ErroExec) -> Json {
+pub(crate) fn erro_json(mapa: &Mapa, e: &gandr_vm::ErroExec) -> Json {
     match e.span {
         Some(s) => {
             let (a, l, c) = mapa.local(s.inicio);
@@ -515,3 +517,5 @@ pub fn versao() -> &'static str {
 mod testes;
 #[cfg(test)]
 mod testes_projeto;
+#[cfg(test)]
+mod testes_testador;

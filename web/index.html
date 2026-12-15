@@ -113,6 +113,7 @@
         <button role="tab" id="abaProblemas" aria-controls="painelProblemas" aria-selected="false">Problemas <span id="contaProblemas" class="contador" hidden>0</span></button>
         <button role="tab" id="abaMemoria" aria-controls="painelMemoria" aria-selected="false">Memória</button>
         <button role="tab" id="abaDiagramas" aria-controls="painelDiagramas" aria-selected="false">Diagramas</button>
+        <button role="tab" id="abaTestes" aria-controls="painelTestes" aria-selected="false">Testes <span id="contaTestes" class="contador" hidden>0</span></button>
         <button role="tab" id="abaExercicio" aria-controls="painelExercicio" aria-selected="false" hidden>Exercício</button>
       </div>
 
@@ -172,6 +173,29 @@
           <button id="btBaixarSvg" class="discreto">Baixar SVG</button>
         </div>
         <div id="diagrama" class="diagrama"></div>
+      </div>
+
+      <div role="tabpanel" id="painelTestes" class="painel" aria-labelledby="abaTestes" hidden>
+        <div class="cabeca-painel">
+          <button id="btRodarTestes" class="primario" title="Roda todos os arquivos .teste.gandr do projeto">Rodar testes</button>
+          <button id="btRodarTestesArquivo" class="discreto" title="Roda só o arquivo de testes aberto">Só este arquivo</button>
+          <label class="filtro-testes">Filtro
+            <input id="filtroTestes" type="search" placeholder="parte do nome do teste" spellcheck="false" autocomplete="off">
+          </label>
+        </div>
+        <div id="resumoTestesProjeto" class="resumo-testes" aria-live="polite"></div>
+        <div id="testesVazio" class="vazio">
+          <p>Os testes ficam em arquivos com nome terminado em <code>.teste.gandr</code>, usando o módulo
+            <code>testes</code>:</p>
+          <pre class="bloco-entrada">importar { teste, afirmar } de testes
+importar { dobro } de "contas"
+
+teste("o dobro de 21", função() {
+    afirmar.igual(dobro(21), 42)
+})</pre>
+          <button id="btCriarTeste" type="button">Criar arquivo de testes</button>
+        </div>
+        <div id="resultadoTestes"></div>
       </div>
 
       <div role="tabpanel" id="painelExercicio" class="painel painel-exercicio" aria-labelledby="abaExercicio" hidden>

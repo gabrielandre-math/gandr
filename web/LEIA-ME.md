@@ -12,6 +12,8 @@ O que o editor faz:
   navegador, exportar e importar o projeto como `.zip` ou `.json`;
 - compartilha o arquivo aberto ou o projeto inteiro por um link com o código
   comprimido dentro da URL;
+- aba Testes: roda os arquivos `*.teste.gandr` do projeto com o módulo
+  `testes` e mostra o que passou e o que falhou, com link para a linha;
 - exemplos separados por nível (Algoritmos 1, Algoritmos 2, POO, padrões de
   projeto, SOLID, testes), alguns com vários arquivos;
 - verifica o código enquanto você digita, sublinha os erros e lista os problemas
@@ -134,6 +136,26 @@ sem erro com a sua entrada.
 
 Um exemplo aberto é um projeto temporário: só é guardado no navegador quando
 você muda alguma coisa nele.
+
+## Aba Testes
+
+A aba **Testes** roda os arquivos do projeto com nome terminado em
+`.teste.gandr`, como `gandr testar` faz na linha de comando: cada arquivo
+roda como programa principal, com o módulo `testes` no modo coleta, e as
+funções marcadas com `@teste` também entram. O resultado aparece por
+arquivo, com o nome completo de cada teste (grupos incluídos), a mensagem de
+quem falhou, um link para a linha e o que o teste escreveu. Dá para rodar
+todos, só o arquivo de testes aberto e filtrar pelo nome do teste.
+
+- `afirmar.saída("outro.gandr", entrada, esperado)` roda outro arquivo do
+  projeto; o caminho é relativo à pasta do arquivo de testes, como no disco.
+- Cada teste tem limite de 10 milhões de instruções; o botão Parar interrompe
+  tudo (os testes rodam no mesmo trabalhador da execução).
+- Sem arquivos de testes, a aba explica o formato e tem um botão que cria
+  `<principal>.teste.gandr` com um exemplo.
+- A função no Rust é `gandr_web::testar_projeto` (exportada como
+  `testar_projeto`). Ela refaz no navegador o que `gandr_cli::testes` faz com o
+  disco e o relógio do sistema, sem mudar nada fora de `gandr_web`.
 
 ## Compartilhar por link
 
