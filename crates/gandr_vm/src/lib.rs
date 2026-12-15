@@ -238,9 +238,10 @@ pub trait Ambiente {
     }
     /// O programa pode usar a rede? O módulo `rede` pergunta aqui antes de
     /// cada conexão (e antes de chamar o `curl` para HTTPS); o corretor, os
-    /// testes e o editor web recusam.
+    /// testes e o editor web recusam. No WebAssembly (o editor web) não há
+    /// rede de sistema, então a resposta padrão lá é não.
     fn rede_permitida(&self) -> bool {
-        true
+        cfg!(not(target_arch = "wasm32"))
     }
     /// Conecta a `host:porta` (`rede.conectar` e o cliente HTTP).
     fn conectar_tcp(

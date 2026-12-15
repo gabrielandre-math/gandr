@@ -80,8 +80,8 @@
         { titulo: 'D: inversão de dependência', arquivos: ['poo/solid/d_inversao_dependencia.gandr'] },
       ],
     },
-    // Ainda não há exemplos de estruturas no repositório; os que tiverem
-    // `#nível estruturas` entram aqui pelo indice.txt.
+    // As aulas de exemplos/estruturas (e qualquer programa com
+    // `#nível estruturas`) entram aqui pelo indice.txt.
     { id: 'estruturas', titulo: 'Estruturas de dados', nivel: 'estruturas', exemplos: [] },
     {
       id: 'testes',

@@ -493,14 +493,15 @@ confere(/^\d+\.\d+\.\d+/.test(g.versao()), `versão: ${g.versao()}`);
   const grupos = X.grupos(indice);
   const titulos = grupos.map((gr) => gr.titulo);
   confere(['Algoritmos 1', 'Algoritmos 2', 'POO', 'Testes'].every((t) => titulos.includes(t)), 'menu de exemplos agrupado por nível', titulos);
-  confere(!titulos.includes('Estruturas de dados') && !titulos.includes('Outros'), 'grupos vazios não aparecem', titulos);
+  confere(titulos.includes('Estruturas de dados'), 'o curso de estruturas aparece no menu', titulos);
+  confere(!titulos.includes('Outros'), 'grupos vazios não aparecem', titulos);
   const citados = new Set(grupos.flatMap((gr) => gr.exemplos.flatMap((ex) => ex.arquivos)));
   const soltos = indice.filter((i) => !citados.has(i.caminho) && !/\.teste\.gandr$/.test(i.caminho));
   igual(soltos.length, 0, 'todo programa de exemplos/ aparece no menu');
   // um exemplo novo de estruturas aparece sem mexer no catálogo
   const comNovo = X.grupos([...indice, { caminho: 'estruturas/pilha_de_pratos.gandr', nivel: 'estruturas' }]);
   const est = comNovo.find((gr) => gr.id === 'estruturas');
-  confere(est && est.exemplos[0].titulo === 'Pilha de pratos', 'exemplo novo entra no grupo do seu nível', est);
+  confere(est && est.exemplos.some((ex) => ex.titulo === 'Pilha de pratos'), 'exemplo novo entra no grupo do seu nível', est);
   confere(X.grupos(indice.filter((i) => i.caminho !== 'poo/escola/turma.gandr')).every((gr) => gr.exemplos.every((ex) => !/Escola/.test(ex.titulo))),
     'exemplo com arquivo faltando sai do menu');
   const ids = new Set();
@@ -778,7 +779,9 @@ function projetoDaPasta(principal) {
   for (const p of lista) {
     const texto = ler(p);
     const rel = relative(join(raiz, 'conformidade'), p);
-    if (PULAR_NO_NAVEGADOR.test(texto) || PULAR_NO_NAVEGADOR.test(rel)) {
+    // pacotes vêm do pacote.toml e da pasta de pacotes no disco
+    const comPacotes = existsSync(join(dirname(p), 'pacote.toml'));
+    if (PULAR_NO_NAVEGADOR.test(texto) || PULAR_NO_NAVEGADOR.test(rel) || comPacotes) {
       pulados++;
       continue;
     }

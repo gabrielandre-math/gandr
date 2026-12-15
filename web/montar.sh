@@ -29,10 +29,11 @@ cp "$aqui/index.html" "$aqui/estilo.css" "$aqui/app.js" "$aqui/memoria.js" "$aqu
    "$aqui/markdown.js" "$aqui/realce.js" "$aqui/nucleo.js" "$aqui/trabalhador.js" \
    "$aqui/projeto.js" "$aqui/compartilhar.js" "$aqui/exemplos.js" "$dist/"
 cp "$aqui/exemplos/"*.json "$dist/exemplos/"
-# programas de exemplos/ (menos os exercícios) para o menu Exemplos, com as
-# subpastas, e um índice "caminho<TAB>nível" que o editor usa para agrupar
-# os que não estão no catálogo de exemplos.js
-(cd "$raiz/exemplos" && find . -name '*.gandr' -not -path './exercicios/*' | sed 's|^\./||' | LC_ALL=C sort) |
+# programas de exemplos/ (menos os exercícios e os pacotes, que o editor ainda
+# não resolve) para o menu Exemplos, com as subpastas, e um índice
+# "caminho<TAB>nível" que o editor usa para agrupar os que não estão no
+# catálogo de exemplos.js
+(cd "$raiz/exemplos" && find . -name '*.gandr' -not -path './exercicios/*' -not -path './pacotes/*' | sed 's|^\./||' | LC_ALL=C sort) |
 while IFS= read -r ex; do
     mkdir -p "$dist/exemplos/$(dirname "$ex")"
     cp "$raiz/exemplos/$ex" "$dist/exemplos/$ex"
