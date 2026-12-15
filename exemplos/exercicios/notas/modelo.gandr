@@ -1,0 +1,16 @@
+#nível algoritmos1
+// Exercício: leia n e as n notas da turma; escreva a média, a maior nota e
+// quantas ficaram acima da média.
+//
+// Este é o código que o professor entrega pronto. As respostas dos alunos
+// estão em respostas/: 02 só renomeou a 01, 03 mudou as funções de ordem,
+// 04 trocou os laços `para` por `enquanto`, e 05 e 06 são soluções
+// independentes. Para ver os pares parecidos:
+//
+//     gandr similaridade respostas/ --base modelo.gandr --saida similaridade.html
+
+var n = leia.inteiro()
+var notas: real[] = []
+para i de 1 até n {
+    notas.adicionar(leia.real())
+}

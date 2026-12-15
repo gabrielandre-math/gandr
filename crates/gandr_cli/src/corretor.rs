@@ -1367,42 +1367,44 @@ pub fn codigo_gandr(caminho: &Path) -> Option<String> {
     }
 }
 
-/// Os pares de respostas parecidas, as planilhas e o relatório de
-/// similaridade (`similaridade.csv` e `similaridade.md`). `anterior` é a
-/// planilha de uma correção anterior, para manter a coluna `revisao`.
+/// Os relatórios de similaridade de uma correção.
+pub struct RelatoriosSimilaridade {
+    /// Quantos pares passaram do limiar.
+    pub pares: usize,
+    pub csv: String,
+    pub md: String,
+    pub html: String,
+}
+
+/// Os pares de respostas parecidas, a planilha e os relatórios de
+/// similaridade (`similaridade.csv`, `similaridade.md` e
+/// `similaridade.html`). `anterior` é a planilha de uma correção anterior,
+/// para manter a coluna `revisao`; `base` troca o arquivo inicial do
+/// exercício como código dado pelo professor.
 pub fn similaridade(
     ex: &Exercicio,
     correcoes: &[Correcao],
     limiar: f64,
     anterior: Option<&str>,
-) -> (usize, String, String) {
+    base: Option<&str>,
+) -> RelatoriosSimilaridade {
     use crate::similaridade as sim;
-    let base = sim::assinatura(&ex.arquivo_inicial);
-    let codigos: Vec<String> = correcoes
+    let respostas: Vec<sim::Resposta> = correcoes
         .iter()
-        .map(|c| codigo_gandr(&c.caminho).unwrap_or_default())
-        .collect();
-    let assinaturas: Vec<sim::Assinatura> = codigos
-        .iter()
-        .map(|t| {
-            let mut a = sim::assinatura(t);
-            a.sem(&base);
-            a
+        .map(|c| sim::Resposta {
+            aluno: c.aluno.clone(),
+            arquivo: c.arquivo.clone(),
+            codigo: codigo_gandr(&c.caminho).unwrap_or_default(),
         })
         .collect();
-    let pares = sim::pares_parecidos(&assinaturas, limiar);
-    let quem: Vec<sim::Identificacao<'_>> = correcoes
-        .iter()
-        .map(|c| sim::Identificacao {
-            aluno: &c.aluno,
-            arquivo: &c.arquivo,
-        })
-        .collect();
-    (
-        pares.len(),
-        sim::csv(&pares, &quem, anterior),
-        sim::relatorio(&pares, &quem, &codigos, limiar),
-    )
+    let base = base.unwrap_or(&ex.arquivo_inicial);
+    let pares = sim::comparar(&respostas, Some(base), limiar);
+    RelatoriosSimilaridade {
+        pares: pares.len(),
+        csv: sim::csv(&pares, &respostas, anterior),
+        md: sim::relatorio_md(&pares, &respostas, limiar),
+        html: sim::relatorio::html(&pares, &respostas, limiar, None),
+    }
 }
 
 /// Arquivos de resposta de uma pasta (`.gandr` e dialetos), em ordem alfabética.

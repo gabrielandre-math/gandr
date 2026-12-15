@@ -1,203 +1,214 @@
-//! Similaridade entre respostas (para apoiar a verificação de plágio,
-//! sempre com revisão humana).
+//! Similaridade entre respostas, para apoiar a verificação de plágio,
+//! sempre com revisão humana.
 //!
-//! Cada resposta vira a árvore sintática normalizada: sem trechos de código
-//! (posições), sem comentários e com cada nome trocado por um número na ordem
-//! em que aparece, então renomear variáveis, mudar espaços ou comentários não
-//! muda nada. A árvore é escrita como uma sequência de símbolos, e as
-//! sequências de `K` símbolos seguidos (as "impressões") são comparadas pelo
-//! índice de Jaccard: impressões em comum sobre impressões das duas. As
-//! impressões do arquivo inicial do exercício (o que o professor deu) são
-//! descontadas de todas as respostas.
+//! Cada par de respostas de um exercício é comparado de três jeitos, todos
+//! resistentes a disfarces comuns (renomear, mudar espaços e comentários,
+//! trocar literais, mudar funções de ordem, trocar `para` por `enquanto`):
+//!
+//! - **tokens** ([`tokens`]): os tokens normalizados das duas respostas são
+//!   alinhados por ladrilhos (Greedy String Tiling, como no JPlag); a medida é
+//!   a fração dos tokens coberta por trechos iguais de pelo menos
+//!   [`LADRILHO_MINIMO`] tokens. Os ladrilhos são também os trechos
+//!   coincidentes que o relatório mostra lado a lado;
+//! - **winnowing** ([`winnowing`]): as impressões digitais de k-gramas de
+//!   tokens, como no MOSS;
+//! - **estrutura** ([`estrutura`]): as sequências de nós da árvore sintática
+//!   normalizada, por função.
+//!
+//! A semelhança do par é a média das duas medidas mais altas (das duas
+//! primeiras, se uma das respostas não compila): um disfarce que engana uma
+//! técnica, como trocar `para` por `enquanto` para os tokens, não esconde o
+//! par, e uma medida alta sozinha não basta. O código dado pelo professor (o arquivo inicial
+//! do exercício ou `--base`) é descontado de todas as respostas antes da
+//! comparação. Um número alto é um indício para o professor olhar, nunca uma
+//! prova de cópia: soluções curtas de um exercício pequeno tendem a se
+//! parecer.
 
-use std::collections::{HashMap, HashSet};
+pub mod estrutura;
+pub mod relatorio;
+pub mod tokens;
+pub mod winnowing;
 
-/// Tamanho de cada impressão, em símbolos da árvore.
-const K: usize = 10;
+use std::collections::HashMap;
 
-/// Limiar padrão (de 0 a 1) para um par entrar na lista.
+/// Limiar padrão (de 0 a 1) para um par entrar no relatório.
 pub const LIMIAR_PADRAO: f64 = 0.8;
 
-/// As impressões de uma resposta.
-#[derive(Debug, Clone, Default)]
-pub struct Assinatura {
-    impressoes: HashSet<u64>,
+/// Menor trecho igual (em tokens normalizados) que conta como coincidência.
+pub const LADRILHO_MINIMO: usize = 8;
+
+/// O aviso que acompanha todo relatório.
+pub const AVISO: &str = "A semelhança é um indício para o professor olhar, não uma prova de cópia. Soluções curtas de um exercício pequeno tendem a se parecer, e duas pessoas podem chegar ao mesmo código sem copiar. Leia os trechos, converse com os alunos e só então tire uma conclusão.";
+
+/// Uma resposta: quem entregou, o arquivo e o código Gandr (já traduzido, se
+/// veio de um dialeto).
+#[derive(Debug, Clone)]
+pub struct Resposta {
+    pub aluno: String,
+    pub arquivo: String,
+    pub codigo: String,
 }
 
-impl Assinatura {
-    pub fn tamanho(&self) -> usize {
-        self.impressoes.len()
-    }
+/// O que se guarda de cada resposta para as comparações.
+struct Preparada {
+    tokens: Vec<tokens::Token>,
+    /// Tokens que vieram do código do professor (ficam de fora).
+    da_base: Vec<bool>,
+    impressoes: winnowing::Impressoes,
+    perfil: Option<estrutura::Perfil>,
+}
 
-    /// Tira as impressões que estão em `base` (o arquivo inicial).
-    pub fn sem(&mut self, base: &Assinatura) {
-        self.impressoes.retain(|h| !base.impressoes.contains(h));
+impl Preparada {
+    fn validos(&self) -> usize {
+        self.da_base.iter().filter(|b| !**b).count()
     }
 }
 
-fn fnv(s: &str) -> u64 {
-    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-    for b in s.bytes() {
-        h ^= b as u64;
-        h = h.wrapping_mul(0x0000_0100_0000_01b3);
-    }
-    h
-}
-
-/// Separa a escrita da árvore (formato de depuração do Rust) em símbolos.
-fn simbolos(t: &str) -> Vec<String> {
-    let c: Vec<char> = t.chars().collect();
-    let mut v = Vec::new();
-    let mut i = 0;
-    while i < c.len() {
-        let ch = c[i];
-        if ch.is_whitespace() {
-            i += 1;
-        } else if ch == '"' {
-            let mut s = String::from('"');
-            i += 1;
-            while i < c.len() && c[i] != '"' {
-                if c[i] == '\\' && i + 1 < c.len() {
-                    s.push(c[i]);
-                    i += 1;
-                }
-                s.push(c[i]);
-                i += 1;
-            }
-            s.push('"');
-            i += 1;
-            v.push(s);
-        } else if ch.is_alphanumeric() || ch == '_' {
-            let mut s = String::new();
-            while i < c.len() && (c[i].is_alphanumeric() || c[i] == '_' || c[i] == '.') {
-                s.push(c[i]);
-                i += 1;
-            }
-            v.push(s);
-        } else {
-            v.push(ch.to_string());
-            i += 1;
+fn preparar(codigo: &str, base: Option<&Base>) -> Preparada {
+    let toks = tokens::tokens(codigo);
+    let mut da_base = vec![false; toks.len()];
+    let mut impressoes = winnowing::impressoes(&toks);
+    let mut perfil = estrutura::arvore(codigo).map(|a| estrutura::perfil(&a));
+    if let Some(b) = base {
+        let mut usados_b = vec![false; b.tokens.len()];
+        tokens::ladrilhos(
+            &toks,
+            &b.tokens,
+            &mut da_base,
+            &mut usados_b,
+            LADRILHO_MINIMO,
+        );
+        impressoes.sem(&b.impressoes);
+        if let (Some(p), Some(pb)) = (perfil.as_mut(), b.perfil.as_ref()) {
+            p.sem(pb);
         }
     }
-    v
-}
-
-/// A árvore normalizada de `codigo` como sequência de símbolos; `None` se o
-/// código não compila (não há árvore para comparar).
-pub fn arvore_normalizada(codigo: &str) -> Option<Vec<String>> {
-    let r = gandr_sintaxe::analisar(codigo);
-    if r.diagnosticos.iter().any(|d| d.eh_erro()) {
-        return None;
+    Preparada {
+        tokens: toks,
+        da_base,
+        impressoes,
+        perfil,
     }
-    let bruto = format!("{:?}", r.programa.instrucoes);
-    let s = simbolos(&bruto);
-    let mut nomes: HashMap<String, usize> = HashMap::new();
-    let mut saida = Vec::with_capacity(s.len());
-    let mut i = 0;
-    while i < s.len() {
-        let t = &s[i];
-        // campos que só dizem onde o código está: `id: 7`, `span: Span { .. }`
-        if (t == "id" || t.starts_with("span")) && s.get(i + 1).is_some_and(|x| x == ":") {
-            i += 2;
-            if s.get(i).is_some_and(|x| x == "Span") {
-                while i < s.len() && s[i] != "}" {
-                    i += 1;
-                }
-                i += 1;
-            } else if s
-                .get(i)
-                .is_some_and(|x| x.chars().all(|c| c.is_ascii_digit()))
-            {
-                i += 1;
-            }
-            continue;
-        }
-        if t == "Span" && s.get(i + 1).is_some_and(|x| x == "{") {
-            while i < s.len() && s[i] != "}" {
-                i += 1;
-            }
-            i += 1;
-            continue;
-        }
-        if t.starts_with('"') {
-            let n = nomes.len();
-            let k = *nomes.entry(t.clone()).or_insert(n);
-            saida.push(format!("${k}"));
-        } else if t != "," {
-            saida.push(t.clone());
-        }
-        i += 1;
+}
+
+struct Base {
+    tokens: Vec<tokens::Token>,
+    impressoes: winnowing::Impressoes,
+    perfil: Option<estrutura::Perfil>,
+}
+
+/// As três medidas de um par, de 0 a 1 (`estrutura` é `None` quando uma
+/// das respostas não compila).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Medidas {
+    pub tokens: f64,
+    pub winnowing: f64,
+    pub estrutura: Option<f64>,
+}
+
+impl Medidas {
+    /// A semelhança do par: a média das duas medidas mais altas.
+    pub fn media(&self) -> f64 {
+        let mut v = vec![self.tokens, self.winnowing];
+        v.extend(self.estrutura);
+        v.sort_by(|a, b| b.partial_cmp(a).unwrap_or(std::cmp::Ordering::Equal));
+        (v[0] + v[1]) / 2.0
     }
-    Some(saida)
 }
 
-/// As impressões de `codigo` (vazio se não compila).
-pub fn assinatura(codigo: &str) -> Assinatura {
-    let Some(s) = arvore_normalizada(codigo) else {
-        return Assinatura::default();
-    };
-    let hs: Vec<u64> = s.iter().map(|t| fnv(t)).collect();
-    let mut impressoes = HashSet::new();
-    if hs.len() < K {
-        if !hs.is_empty() {
-            impressoes.insert(juntar(&hs));
-        }
-    } else {
-        for janela in hs.windows(K) {
-            impressoes.insert(juntar(janela));
-        }
-    }
-    Assinatura { impressoes }
+/// Um trecho coincidente: o mesmo trecho (em tokens normalizados) nas duas
+/// respostas, com os bytes de cada uma.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Trecho {
+    pub inicio_a: usize,
+    pub fim_a: usize,
+    pub inicio_b: usize,
+    pub fim_b: usize,
+    pub tokens: usize,
 }
 
-fn juntar(hs: &[u64]) -> u64 {
-    hs.iter().fold(0x9E37_79B9_7F4A_7C15u64, |a, h| {
-        a.rotate_left(7) ^ h.wrapping_mul(0x100_0000_01b3)
-    })
-}
-
-/// Índice de Jaccard entre duas assinaturas, de 0 a 1.
-pub fn semelhanca(a: &Assinatura, b: &Assinatura) -> f64 {
-    if a.impressoes.is_empty() || b.impressoes.is_empty() {
-        return 0.0;
-    }
-    let comum = a.impressoes.intersection(&b.impressoes).count();
-    let uniao = a.impressoes.len() + b.impressoes.len() - comum;
-    comum as f64 / uniao as f64
-}
-
-/// Um par de respostas parecidas.
+/// Um par de respostas comparadas.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Par {
     /// Índices das duas respostas na lista dada.
     pub a: usize,
     pub b: usize,
     pub semelhanca: f64,
+    pub medidas: Medidas,
+    /// Os trechos coincidentes, na ordem em que aparecem na primeira resposta.
+    pub trechos: Vec<Trecho>,
 }
 
-/// Os pares com semelhança de pelo menos `limiar`, do mais parecido ao menos.
-pub fn pares_parecidos(assinaturas: &[Assinatura], limiar: f64) -> Vec<Par> {
-    let mut v = Vec::new();
-    for a in 0..assinaturas.len() {
-        for b in a + 1..assinaturas.len() {
-            let s = semelhanca(&assinaturas[a], &assinaturas[b]);
+fn comparar_par(x: &Preparada, y: &Preparada) -> (Medidas, Vec<Trecho>) {
+    let mut ua = x.da_base.clone();
+    let mut ub = y.da_base.clone();
+    let lads = tokens::ladrilhos(&x.tokens, &y.tokens, &mut ua, &mut ub, LADRILHO_MINIMO);
+    let medidas = Medidas {
+        tokens: tokens::semelhanca(&lads, x.validos(), y.validos()),
+        winnowing: winnowing::semelhanca(&x.impressoes, &y.impressoes),
+        estrutura: match (&x.perfil, &y.perfil) {
+            (Some(p), Some(q)) => Some(estrutura::semelhanca(p, q)),
+            _ => None,
+        },
+    };
+    let trechos = lads
+        .iter()
+        .map(|l| Trecho {
+            inicio_a: x.tokens[l.a].inicio,
+            fim_a: x.tokens[l.a + l.tamanho - 1].fim,
+            inicio_b: y.tokens[l.b].inicio,
+            fim_b: y.tokens[l.b + l.tamanho - 1].fim,
+            tokens: l.tamanho,
+        })
+        .collect();
+    (medidas, trechos)
+}
+
+/// Compara todas as respostas duas a duas e devolve os pares com semelhança
+/// de pelo menos `limiar`, do mais parecido ao menos. `base` é o código dado
+/// pelo professor, descontado de todas.
+pub fn comparar(respostas: &[Resposta], base: Option<&str>, limiar: f64) -> Vec<Par> {
+    let base = base.filter(|b| !b.trim().is_empty()).map(|b| {
+        let t = tokens::tokens(b);
+        Base {
+            impressoes: winnowing::impressoes(&t),
+            tokens: t,
+            perfil: estrutura::arvore(b).map(|a| estrutura::perfil(&a)),
+        }
+    });
+    let prontas: Vec<Preparada> = respostas
+        .iter()
+        .map(|r| preparar(&r.codigo, base.as_ref()))
+        .collect();
+    let mut pares = Vec::new();
+    for a in 0..prontas.len() {
+        for b in a + 1..prontas.len() {
+            let (medidas, trechos) = comparar_par(&prontas[a], &prontas[b]);
+            let s = medidas.media();
             if s >= limiar && s > 0.0 {
-                v.push(Par {
+                pares.push(Par {
                     a,
                     b,
                     semelhanca: s,
+                    medidas,
+                    trechos,
                 });
             }
         }
     }
-    v.sort_by(|x, y| {
+    pares.sort_by(|x, y| {
         y.semelhanca
             .partial_cmp(&x.semelhanca)
             .unwrap_or(std::cmp::Ordering::Equal)
             .then(x.a.cmp(&y.a))
             .then(x.b.cmp(&y.b))
     });
-    v
+    pares
+}
+
+/// Se a resposta compila (tem árvore sintática para a comparação de estrutura).
+pub fn compila(codigo: &str) -> bool {
+    estrutura::arvore(codigo).is_some()
 }
 
 /// Lê o limiar de `--similaridade=0.7` ou `--similaridade=70` (porcentagem).
@@ -237,16 +248,10 @@ fn campo(t: &str) -> String {
     }
 }
 
-/// Uma resposta na planilha: aluno e arquivo.
-pub struct Identificacao<'a> {
-    pub aluno: &'a str,
-    pub arquivo: &'a str,
-}
-
 /// A planilha `similaridade.csv`. A coluna `revisao` é do professor: o que
 /// ele escreveu numa planilha anterior (`anterior`) para o mesmo par de
-/// arquivos é mantido.
-pub fn csv(pares: &[Par], quem: &[Identificacao<'_>], anterior: Option<&str>) -> String {
+/// arquivos é mantido. As três medidas vêm depois dela.
+pub fn csv(pares: &[Par], respostas: &[Resposta], anterior: Option<&str>) -> String {
     let mut revisoes: HashMap<(String, String), String> = HashMap::new();
     if let Some(t) = anterior {
         for linha in t.lines().skip(1) {
@@ -256,22 +261,30 @@ pub fn csv(pares: &[Par], quem: &[Identificacao<'_>], anterior: Option<&str>) ->
             }
         }
     }
-    let mut s = String::from("similaridade,aluno_a,arquivo_a,aluno_b,arquivo_b,revisao\n");
+    let mut s = String::from(
+        "similaridade,aluno_a,arquivo_a,aluno_b,arquivo_b,revisao,tokens,winnowing,estrutura\n",
+    );
     for p in pares {
-        let (a, b) = (&quem[p.a], &quem[p.b]);
+        let (a, b) = (&respostas[p.a], &respostas[p.b]);
         let revisao = revisoes
-            .get(&(a.arquivo.to_string(), b.arquivo.to_string()))
-            .or_else(|| revisoes.get(&(b.arquivo.to_string(), a.arquivo.to_string())))
+            .get(&(a.arquivo.clone(), b.arquivo.clone()))
+            .or_else(|| revisoes.get(&(b.arquivo.clone(), a.arquivo.clone())))
             .cloned()
             .unwrap_or_default();
         s.push_str(&format!(
-            "{:.2},{},{},{},{},{}\n",
+            "{:.2},{},{},{},{},{},{:.2},{:.2},{}\n",
             p.semelhanca,
-            campo(a.aluno),
-            campo(a.arquivo),
-            campo(b.aluno),
-            campo(b.arquivo),
-            campo(&revisao)
+            campo(&a.aluno),
+            campo(&a.arquivo),
+            campo(&b.aluno),
+            campo(&b.arquivo),
+            campo(&revisao),
+            p.medidas.tokens,
+            p.medidas.winnowing,
+            p.medidas
+                .estrutura
+                .map(|e| format!("{e:.2}"))
+                .unwrap_or_default()
         ));
     }
     s
@@ -279,22 +292,17 @@ pub fn csv(pares: &[Par], quem: &[Identificacao<'_>], anterior: Option<&str>) ->
 
 /// `similaridade.md`: cada par com os dois códigos, um depois do outro, para
 /// a revisão humana.
-pub fn relatorio(
-    pares: &[Par],
-    quem: &[Identificacao<'_>],
-    codigos: &[String],
-    limiar: f64,
-) -> String {
+pub fn relatorio_md(pares: &[Par], respostas: &[Resposta], limiar: f64) -> String {
     let mut s = String::from("# Respostas parecidas\n\n");
     s.push_str(&format!(
-        "Pares com semelhança de pelo menos {:.0}% na árvore sintática normalizada (nomes, espaços e comentários não contam). Semelhança não é prova de cópia: soluções curtas e o arquivo inicial do exercício tendem a ficar parecidos. Leia os dois códigos e anote a conclusão na coluna `revisao` de `similaridade.csv`.\n\n",
+        "Pares com semelhança de pelo menos {:.0}%, pela média das duas mais altas de três medidas: tokens normalizados, winnowing de k-gramas e estrutura da árvore sintática (nomes, literais, espaços e comentários não contam, e o código dado pelo professor é descontado). {AVISO} Anote a conclusão na coluna `revisao` de `similaridade.csv`; os trechos coincidentes lado a lado estão em `similaridade.html`.\n\n",
         limiar * 100.0
     ));
     if pares.is_empty() {
         s.push_str("Nenhum par passou do limiar.\n");
     }
     for (n, p) in pares.iter().enumerate() {
-        let (a, b) = (&quem[p.a], &quem[p.b]);
+        let (a, b) = (&respostas[p.a], &respostas[p.b]);
         s.push_str(&format!(
             "## {}. {} e {} ({:.0}%)\n\n",
             n + 1,
@@ -302,9 +310,10 @@ pub fn relatorio(
             b.aluno,
             p.semelhanca * 100.0
         ));
-        for (q, i) in [(a, p.a), (b, p.b)] {
+        s.push_str(&format!("{}\n\n", relatorio::medidas_em_texto(&p.medidas)));
+        for q in [a, b] {
             s.push_str(&format!("### {} ({})\n\n```gandr\n", q.aluno, q.arquivo));
-            s.push_str(codigos[i].trim_end());
+            s.push_str(q.codigo.trim_end());
             s.push_str("\n```\n\n");
         }
     }
@@ -312,63 +321,4 @@ pub fn relatorio(
 }
 
 #[cfg(test)]
-mod testes {
-    use super::*;
-
-    const A: &str = "var n = leia.inteiro()\nvar maior = leia.inteiro()\npara i de 2 até n {\n    var x = leia.inteiro()\n    se x > maior {\n        maior = x\n    }\n}\nescreva(maior)\n";
-    const B: &str = "// comentário novo\nvar quantidade = leia.inteiro()\nvar resposta = leia.inteiro()\npara k de 2 até quantidade {\n    var numero = leia.inteiro()   // próximo\n    se numero > resposta { resposta = numero }\n}\nescreva(resposta)\n";
-    const C: &str = "var n = leia.inteiro()\nvar valores: inteiro[] = []\nenquanto valores.tamanho() < n {\n    valores.adicionar(leia.inteiro())\n}\nvar maior = valores[0]\npara v em valores {\n    se v > maior { maior = v }\n}\nescreva(maior)\n";
-
-    #[test]
-    fn renomear_e_comentar_nao_muda_a_arvore() {
-        assert_eq!(arvore_normalizada(A), arvore_normalizada(B));
-        assert!((semelhanca(&assinatura(A), &assinatura(B)) - 1.0).abs() < 1e-9);
-    }
-
-    #[test]
-    fn solucoes_diferentes_ficam_abaixo_do_limiar() {
-        let s = semelhanca(&assinatura(A), &assinatura(C));
-        assert!(s < LIMIAR_PADRAO, "{s}");
-        assert_eq!(semelhanca(&assinatura(A), &assinatura("var x = (")), 0.0);
-    }
-
-    #[test]
-    fn pares_e_planilha_com_revisao_mantida() {
-        let ass = vec![assinatura(A), assinatura(B), assinatura(C)];
-        let p = pares_parecidos(&ass, 0.8);
-        assert_eq!(p.len(), 1);
-        assert_eq!((p[0].a, p[0].b), (0, 1));
-        let quem = [
-            Identificacao {
-                aluno: "Ana",
-                arquivo: "a.gandr",
-            },
-            Identificacao {
-                aluno: "Beto, o Bruno",
-                arquivo: "b.gandr",
-            },
-            Identificacao {
-                aluno: "Caio",
-                arquivo: "c.gandr",
-            },
-        ];
-        let t = csv(&p, &quem, None);
-        assert_eq!(
-            t,
-            "similaridade,aluno_a,arquivo_a,aluno_b,arquivo_b,revisao\n1.00,Ana,a.gandr,\"Beto, o Bruno\",b.gandr,\n"
-        );
-        let anotada = t.replace("b.gandr,\n", "b.gandr,\"cópia, conversei\"\n");
-        let nova = csv(&p, &quem, Some(&anotada));
-        assert!(nova.ends_with(",\"cópia, conversei\"\n"), "{nova}");
-    }
-
-    #[test]
-    fn limiar_em_fracao_ou_porcentagem() {
-        assert_eq!(limiar_de("0.7"), Some(0.7));
-        assert_eq!(limiar_de("70"), Some(0.7));
-        assert_eq!(limiar_de("85%"), Some(0.85));
-        assert_eq!(limiar_de("0,9"), Some(0.9));
-        assert_eq!(limiar_de("abc"), None);
-        assert_eq!(limiar_de("150"), None);
-    }
-}
+mod testes;

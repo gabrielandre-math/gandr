@@ -1,0 +1,43 @@
+#nível algoritmos1
+// aluno: Bruno Reis
+// trabalho feito sozinho
+
+função calcularMedia(valores: real[]): real {
+    var total = 0.0   // acumulador
+    para k de 0 até tamanho(valores) - 1 {
+        total += valores[k]
+    }
+
+    retorna total / tamanho(valores)
+}
+
+/* devolve o maior */
+função maiorValor(valores: real[]): real {
+    var resposta = valores[0]
+    para k de 1 até tamanho(valores) - 1 {
+        se valores[k] > resposta {
+            resposta = valores[k]
+        }
+    }
+    retorna resposta
+}
+
+função quantosAcima(valores: real[], corte: real): inteiro {
+    var qtd = 0
+    para k de 0 até tamanho(valores) - 1 {
+        se valores[k] > corte {
+            qtd += 1
+        }
+    }
+    retorna qtd
+}
+
+var quantidade = leia.inteiro()
+var lista: real[] = []
+para j de 1 até quantidade {
+    lista.adicionar(leia.real())
+}
+var med = calcularMedia(lista)
+escreva("Média da turma = ${med}")
+escreva("Maior nota = ${maiorValor(lista)}")
+escreva("Acima: ${quantosAcima(lista, med)}")

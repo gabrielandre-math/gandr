@@ -1,0 +1,48 @@
+#nível algoritmos1
+// aluno: Davi Souza
+
+função media(v: real[]): real {
+    var acc = 0.0
+    var i = 0
+    enquanto i <= tamanho(v) - 1 {
+        acc = acc + v[i]
+        i++
+    }
+    retorna acc / tamanho(v)
+}
+
+função maior(v: real[]): real {
+    var big = v[0]
+    var i = 1
+    enquanto i <= tamanho(v) - 1 {
+        se v[i] > big {
+            big = v[i]
+        }
+        i++
+    }
+    retorna big
+}
+
+função acima(v: real[], x: real): inteiro {
+    var cont = 0
+    var i = 0
+    enquanto i <= tamanho(v) - 1 {
+        se v[i] > x {
+            cont = cont + 1
+        }
+        i++
+    }
+    retorna cont
+}
+
+var qt = leia.inteiro()
+var vs: real[] = []
+var j = 1
+enquanto j <= qt {
+    vs.adicionar(leia.real())
+    j++
+}
+var md = media(vs)
+escreva("média: ${md}")
+escreva("maior: ${maior(vs)}")
+escreva("acima da média: ${acima(vs, md)}")
