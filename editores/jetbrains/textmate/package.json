@@ -1,0 +1,76 @@
+{
+  "name": "gandr-textmate",
+  "displayName": "Gandr",
+  "description": "Gramáticas TextMate do Gandr e dos dialetos (montado a partir de editores/vscode).",
+  "version": "0.1.0",
+  "contributes": {
+    "languages": [
+      {
+        "id": "gandr",
+        "aliases": [
+          "Gandr",
+          "gandr"
+        ],
+        "extensions": [
+          ".gandr"
+        ],
+        "configuration": "./language-configuration.json"
+      },
+      {
+        "id": "visualg",
+        "aliases": [
+          "VisuAlg",
+          "visualg"
+        ],
+        "extensions": [
+          ".alg"
+        ],
+        "configuration": "./language-configuration-visualg.json"
+      },
+      {
+        "id": "portugol",
+        "aliases": [
+          "Portugol",
+          "portugol"
+        ],
+        "extensions": [
+          ".por"
+        ],
+        "configuration": "./language-configuration-chaves.json"
+      },
+      {
+        "id": "delegua",
+        "aliases": [
+          "Delégua",
+          "delegua"
+        ],
+        "extensions": [
+          ".delegua"
+        ],
+        "configuration": "./language-configuration-chaves.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "gandr",
+        "scopeName": "source.gandr",
+        "path": "./syntaxes/gandr.tmLanguage.json"
+      },
+      {
+        "language": "visualg",
+        "scopeName": "source.visualg",
+        "path": "./syntaxes/visualg.tmLanguage.json"
+      },
+      {
+        "language": "portugol",
+        "scopeName": "source.portugol",
+        "path": "./syntaxes/portugol.tmLanguage.json"
+      },
+      {
+        "language": "delegua",
+        "scopeName": "source.delegua",
+        "path": "./syntaxes/delegua.tmLanguage.json"
+      }
+    ]
+  }
+}

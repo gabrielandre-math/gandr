@@ -1,0 +1,52 @@
+<idea-plugin>
+    <id>gandr.intellij</id>
+    <name>Gandr</name>
+    <vendor url="https://github.com/gabrielandre-math/gandr">gabrielandre-math</vendor>
+
+    <description><![CDATA[
+    <p>Suporte à linguagem <b>Gandr</b>, uma linguagem de programação em português para o ensino.</p>
+    <ul>
+      <li>Realce de sintaxe dos arquivos <code>.gandr</code> e dos dialetos VisuAlg (<code>.alg</code>),
+          Portugol (<code>.por</code>) e Delégua (<code>.delegua</code>), pela mesma gramática TextMate
+          da extensão do VS Code.</li>
+      <li>Servidor de linguagem (<code>gandr lsp</code>, pelo LSP4IJ): erros com explicação, autocompletar,
+          ir para a definição, referências, renomear, formatação, dicas no texto e realce semântico.</li>
+      <li>Configuração de execução: executar, executar passo a passo e rodar os testes.</li>
+      <li>Ícone próprio para os arquivos <code>.gandr</code>.</li>
+    </ul>
+    <p>Precisa do executável <code>gandr</code> instalado (configurável em Configurações &gt; Ferramentas &gt; Gandr).</p>
+    ]]></description>
+
+    <change-notes><![CDATA[
+    <p>0.1.0: primeira versão.</p>
+    ]]></change-notes>
+
+    <depends>com.intellij.modules.platform</depends>
+    <depends>org.jetbrains.plugins.textmate</depends>
+    <depends>com.redhat.devtools.lsp4ij</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <textmate.bundleProvider implementation="gandr.intellij.GandrPacoteTextMate"/>
+        <fileIconProvider implementation="gandr.intellij.GandrIconeArquivo"/>
+
+        <configurationType implementation="gandr.intellij.GandrTipoExecucao"/>
+        <runConfigurationProducer implementation="gandr.intellij.GandrProdutorExecucao"/>
+
+        <applicationConfigurable parentId="tools"
+                                 instance="gandr.intellij.GandrConfiguravel"
+                                 id="gandr.intellij.configuracoes"
+                                 displayName="Gandr"/>
+    </extensions>
+
+    <extensions defaultExtensionNs="com.redhat.devtools.lsp4ij">
+        <server id="gandr"
+                name="Gandr"
+                factoryClass="gandr.intellij.GandrServidorLinguagem">
+            <description><![CDATA[Servidor de linguagem do Gandr (<code>gandr lsp</code>).]]></description>
+        </server>
+        <fileNamePatternMapping patterns="*.gandr" serverId="gandr" languageId="gandr"/>
+        <fileNamePatternMapping patterns="*.alg" serverId="gandr" languageId="visualg"/>
+        <fileNamePatternMapping patterns="*.por" serverId="gandr" languageId="portugol"/>
+        <fileNamePatternMapping patterns="*.delegua" serverId="gandr" languageId="delegua"/>
+    </extensions>
+</idea-plugin>
