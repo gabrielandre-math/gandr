@@ -112,6 +112,10 @@ pub struct Contexto {
     /// Anotações de `@pura`, `@complexidade` e `@limiteTempo` para a `ajuda`:
     /// (global da função, "") ou (global da classe, nome do método).
     pub anotacoes: HashMap<(u32, String), Vec<String>>,
+    /// Comentários `///` dos módulos já verificados (as posições são do
+    /// projeto inteiro), para `ajuda(Pilha)` mostrar a documentação de uma
+    /// classe importada.
+    pub docs_modulos: Vec<gandr_sintaxe::ast::Documentacao>,
 }
 
 #[derive(Debug, Default)]
@@ -202,6 +206,7 @@ impl Contexto {
             extensoes: Vec::new(),
             modulo_atual: String::new(),
             anotacoes: HashMap::new(),
+            docs_modulos: Vec::new(),
         };
         ctx.registrar_erros();
         for n in NATIVAS {
@@ -436,6 +441,12 @@ struct Verificador<'c> {
 
 /// Verifica um programa inteiro.
 pub fn verificar(programa: &Programa, ctx: &mut Contexto) -> Analise {
+    let docs = ctx
+        .docs_modulos
+        .iter()
+        .chain(programa.documentacao.iter())
+        .cloned()
+        .collect();
     let mut v = Verificador {
         ctx,
         a: Analise::default(),
@@ -463,7 +474,7 @@ pub fn verificar(programa: &Programa, ctx: &mut Contexto) -> Analise {
         genericos_de: HashMap::new(),
         modulos_importados: HashSet::new(),
         alvo_extensao: None,
-        docs: programa.documentacao.clone(),
+        docs,
     };
     v.a.nivel = v.nivel;
     v.importacoes(&programa.instrucoes);
@@ -473,6 +484,11 @@ pub fn verificar(programa: &Programa, ctx: &mut Contexto) -> Analise {
     v.declarar_funcoes(&programa.instrucoes);
     v.instrucoes(&programa.instrucoes);
     v.fechar_escopo();
+    if !v.ctx.modo_repl {
+        v.ctx
+            .docs_modulos
+            .extend(programa.documentacao.iter().cloned());
+    }
     if !v.ctx.modo_repl {
         for g in std::mem::take(&mut v.globais_novas) {
             let info = &v.ctx.globais[g as usize];

@@ -10,6 +10,8 @@ use crate::verificador::{Contexto, InfoMetodo};
 use gandr_diagnosticos::{mais_parecido, sem_acentos, CAMPOS_ERRO, CLASSES_ERRO};
 use gandr_sintaxe::ast::{documentacao_em, Documentacao, TipoClasse, Visibilidade};
 
+mod embutidos;
+
 /// Marca, no início de um texto, a ajuda já pronta que o compilador embutiu
 /// na chamada `ajuda(Classe)` (classes e funções do programa).
 pub const MARCA: char = '\u{1}';
@@ -443,6 +445,9 @@ pub fn explicar(nome: &str) -> Result<String, Option<String>> {
     if let Some(t) = texto_classe_embutida(nome) {
         return Ok(t);
     }
+    if let Some(t) = embutidos::explicar(nome) {
+        return Ok(t);
+    }
     let todos = todos_os_nomes();
     Err(mais_parecido(nome, todos.iter().map(|s| s.as_str())).map(String::from))
 }
@@ -476,6 +481,11 @@ pub fn todos_os_nomes() -> Vec<String> {
             .map(|m| format!("{}.{}", m.receptor.nome(), m.nome)),
     );
     v.extend(MODULOS_PADRAO.iter().map(|m| m.to_string()));
+    v.extend(
+        gandr_padrao_gandr::MODULOS
+            .iter()
+            .map(|m| m.nome.to_string()),
+    );
     v.extend(CLASSES_ERRO.iter().map(|(n, _)| n.to_string()));
     v.extend(
         gandr_diagnosticos::CLASSES_EXTRAS
@@ -527,7 +537,12 @@ pub fn geral() -> String {
         palavras.join(", "),
         tipos.join(", "),
         funcoes.join(", "),
-        MODULOS_PADRAO.join(", ")
+        MODULOS_PADRAO
+            .iter()
+            .copied()
+            .chain(gandr_padrao_gandr::MODULOS.iter().map(|m| m.nome))
+            .collect::<Vec<_>>()
+            .join(", ")
     )
 }
 

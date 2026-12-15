@@ -29,6 +29,35 @@ fn nome_classe_erro(codigo: &str) -> &'static str {
     }
 }
 
+/// Erros com explicação própria: um objeto de erro cuja classe declara os
+/// campos `código` (um código de erro de execução do catálogo, como
+/// `"E3009"`), `explicação` e `sugestão` (textos) aparece com eles no lugar
+/// do E3050 genérico quando ninguém o trata. É assim que o módulo
+/// `estruturas` explica, por exemplo, por que não dá para desempilhar de uma
+/// pilha vazia.
+fn didatico_do_erro(v: &Valor) -> (Option<&'static str>, Option<String>, Option<String>) {
+    let Valor::Objeto(o) = v else {
+        return (None, None, None);
+    };
+    if !o.classe.eh_erro {
+        return (None, None, None);
+    }
+    let campo = |nome: &str| -> Option<String> {
+        let i = o.posicao(nome)?;
+        match &o.campos.borrow()[i] {
+            Valor::Texto(t) if !t.is_empty() => Some(t.to_string()),
+            _ => None,
+        }
+    };
+    let codigo = campo("código").and_then(|c| {
+        gandr_diagnosticos::CODIGOS
+            .iter()
+            .find(|e| e.codigo == c && c.starts_with("E3"))
+            .map(|e| e.codigo)
+    });
+    (codigo, campo("explicação"), campo("sugestão"))
+}
+
 pub(crate) fn erro_membro(o_que: &str, nome: &str) -> ErroExec {
     ErroExec::novo("E3061", format!("{o_que} não tem o membro `{nome}`"))
         .explicando("só existem os campos e métodos declarados na classe (e nas que ela herda)")
@@ -183,10 +212,17 @@ impl Vm {
             }
             v => self.exibir(v),
         };
-        ErroExec::novo("E3050", mensagem)
+        let didatico = didatico_do_erro(&v);
+        let mut e = ErroExec::novo(didatico.0.unwrap_or("E3050"), mensagem)
             .explicando("o erro foi lançado com `falhar` e nenhum `tente ... pegue` o tratou")
-            .sugerindo("envolva a chamada num `tente` e trate o erro num `pegue`")
-            .com_valor(v)
+            .sugerindo("envolva a chamada num `tente` e trate o erro num `pegue`");
+        if let Some(x) = didatico.1 {
+            e.explicacao = Some(x);
+        }
+        if let Some(s) = didatico.2 {
+            e.sugestao = Some(s);
+        }
+        e.com_valor(v)
     }
 
     // ----- definição de classes ------------------------------------------------

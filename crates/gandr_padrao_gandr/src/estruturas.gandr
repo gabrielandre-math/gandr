@@ -1,0 +1,33 @@
+#nível estruturas
+// Módulo `estruturas`.
+
+/// Erro de uso de uma estrutura de dados.
+exportar classe ErroDeEstrutura herda Erro {
+    código: texto
+    explicação: texto
+    sugestão: texto
+    construtor(mensagem: texto, código: texto, explicação: texto, sugestão: texto) {
+        super.construtor(mensagem)
+        isto.código = código
+        isto.explicação = explicação
+        isto.sugestão = sugestão
+    }
+}
+
+/// Pilha.
+@visualizar(como: "pilha")
+exportar classe Pilha<T> {
+    /// Os elementos; o topo é o último.
+    itens: T[] = []
+    /// Coloca no topo.
+    @complexidade("O(1)")
+    empilhar(x: T) { isto.itens.adicionar(x) }
+    /// Tira do topo.
+    @complexidade("O(1)")
+    desempilhar(): T {
+        se isto.itens.vazio() {
+            falhar novo ErroDeEstrutura("desempilhar de uma pilha vazia", "E3009", "a pilha não tem elementos", "teste com `vazio()` antes")
+        }
+        retorna isto.itens.removerÚltimo()
+    }
+}
