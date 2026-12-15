@@ -283,3 +283,36 @@ fn viagem_repete_os_numeros_aleatorios() {
     assert!(x.contains(v.saida.trim()), "{x} / {}", v.saida);
     assert_eq!(gravar(&proj, "", &opcoes).saida, v.saida);
 }
+
+#[test]
+fn rastro_json_leva_os_desenhos() {
+    let codigo = String::from(
+        "classe Nó {\n    valor: inteiro\n    próximo: Nó? = nulo\n    construtor(v: inteiro) { isto.valor = v }\n}\n@visualizar(como: \"lista\")\nclasse Lista {\n    cabeça: Nó? = nulo\n}\nvar l = novo Lista()\nl.cabeça = novo Nó(4)\ndestacar(l, \"atual\", l.cabeça)\nescreva(1)\n",
+    );
+    let proj = compilar_projeto(Path::new("t.gandr"), "t.gandr", &codigo, &ler_do_disco)
+        .ok()
+        .unwrap();
+    let r = rastrear(&proj, "", &OpcoesRastreio::default());
+    let j = rastro_json(&proj, &r);
+    let passos = j.obter("passos").and_then(|p| p.lista()).unwrap();
+    // Antes de criar a lista não há desenho; no fim, a lista com o nó destacado.
+    assert!(passos[0].obter("desenhos").is_none());
+    let ultimo = passos.last().unwrap();
+    let ds = ultimo.obter("desenhos").and_then(|d| d.lista()).unwrap();
+    assert_eq!(ds.len(), 1);
+    let d = &ds[0];
+    assert_eq!(d.obter("forma").and_then(|f| f.texto()), Some("lista"));
+    assert_eq!(d.obter("titulo").and_then(|f| f.texto()), Some("Lista #1"));
+    let texto = d.obter("texto").and_then(|f| f.texto()).unwrap();
+    assert!(texto.contains("●4") && texto.contains("● atual"), "{texto}");
+    let cena = d.obter("cena").unwrap();
+    let pecas = cena.obter("pecas").and_then(|p| p.lista()).unwrap();
+    assert!(pecas
+        .iter()
+        .any(|p| p.obter("destaque").and_then(|c| c.texto()).is_some()));
+    let legenda = cena.obter("legenda").and_then(|p| p.lista()).unwrap();
+    assert_eq!(
+        legenda[0].obter("rotulo").and_then(|r| r.texto()),
+        Some("atual")
+    );
+}
