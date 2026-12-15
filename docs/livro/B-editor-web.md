@@ -1,0 +1,73 @@
+# Apêndice B. O editor web
+
+> **Objetivos.** Usar o editor do Gandr no navegador para escrever, executar,
+> depurar e entregar exercícios, sem instalar nada.
+
+## B.1 O que é
+
+O editor web é um site estático: o compilador e a máquina virtual do Gandr
+foram compilados para WebAssembly e rodam dentro do navegador. Nenhum código é
+enviado a um servidor; tudo fica no seu computador. Funciona em qualquer
+navegador atual, inclusive em computadores de laboratório sem permissão de
+instalação.
+
+O professor (ou você mesmo) monta o site com `sh web/montar.sh` e o serve com
+`python3 web/servir.py`; o arquivo `web/LEIA-ME.md` do repositório explica os
+detalhes e como hospedar.
+
+## B.2 A tela
+
+- **Arquivos**: cada projeto pode ter vários arquivos, em abas. Um arquivo
+  importa outro com `importar { x } de "outro"`. Os projetos ficam guardados
+  no navegador e podem ser exportados como `.zip`.
+- **Exemplos**: programas prontos separados por nível (Algoritmos 1,
+  Algoritmos 2, POO, padrões de projeto, testes).
+- **Problemas**: o código é verificado enquanto você digita; cada erro aparece
+  sublinhado e na lista de problemas. O botão **Explicar** mostra a mesma
+  explicação de `gandr explicar`.
+- **Executar**: roda o programa. O `leia` lê primeiro o campo de entrada e,
+  quando ele acaba, pergunta na própria saída, como num terminal.
+- **Passo a passo**: a execução vira uma linha do tempo. As setas do teclado
+  avançam e voltam; o painel de memória mostra a pilha de chamadas, as
+  variáveis, os objetos e as referências entre eles, destacando o que mudou.
+- **Desenhos**: `desenhar(valor)` vira uma figura na saída, e as classes com
+  `@visualizar` aparecem desenhadas no painel de memória a cada passo, o que
+  ajuda muito nos capítulos de estruturas de dados.
+- **Terminal**: o modo interativo, como `gandr repl`.
+- **Testes**: roda os arquivos `*.teste.gandr` do projeto.
+- **Ver em Python/JS**: mostra o arquivo traduzido (apêndice G).
+- **Formatar**, **Diagrama de classes**, **Fluxograma** e **Árvore de
+  chamadas**: as mesmas ferramentas da linha de comando.
+
+## B.3 Compartilhar
+
+O botão de compartilhar gera um link com o código comprimido dentro do próprio
+endereço. Quem abre o link vê o mesmo programa, sem conta e sem servidor. É a
+forma mais simples de mandar uma dúvida para o professor ou um exemplo para um
+colega.
+
+## B.4 Exercícios
+
+O professor distribui um exercício como um link com o parâmetro `exercicio`
+apontando para um arquivo `.json` gerado por `gandr exercicio empacotar`
+(apêndice F). O editor mostra o enunciado, carrega o código inicial, roda os
+testes públicos a cada execução e marca o uso de funções proibidas. Quando
+terminar, use **Baixar resposta** e entregue o arquivo pelo ambiente da
+disciplina; o professor corrige todas as respostas de uma vez com
+`gandr corrigir`, que inclui os testes ocultos.
+
+## B.5 Limitações
+
+- O módulo `arquivos` não lê o disco do computador no navegador.
+- Pacotes de terceiros (apêndice H) ainda não são resolvidos pelo editor web;
+  importar entre os arquivos do projeto funciona.
+- O `leia` interativo espera a resposta sem reexecutar o programa só quando o
+  site é servido com os cabeçalhos de isolamento (`web/servir.py` faz isso);
+  sem eles, o editor reexecuta o programa com a resposta digitada.
+
+## Resumo
+
+- O editor web roda o Gandr inteiro no navegador, sem instalação.
+- Passo a passo, painel de memória e desenhos são as ferramentas mais úteis
+  para entender o que o programa faz.
+- Exercícios chegam por link e voltam como arquivo de resposta.
