@@ -1,0 +1,15 @@
+[package]
+name = "gandr_tradutores"
+description = "Tradução de programas Gandr para Python 3 e JavaScript, com módulos de apoio gerados junto"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+gandr_diagnosticos = { path = "../gandr_diagnosticos" }
+gandr_sintaxe = { path = "../gandr_sintaxe" }
+gandr_semantica = { path = "../gandr_semantica" }
+
+[lints]
+workspace = true

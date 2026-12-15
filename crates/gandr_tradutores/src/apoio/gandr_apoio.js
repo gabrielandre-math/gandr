@@ -1,0 +1,1768 @@
+// Apoio aos programas traduzidos do Gandr para JavaScript (ES2020).
+//
+// Cada função tem o mesmo nome e o mesmo comportamento da biblioteca do Gandr:
+// `escreva` mostra `verdadeiro` e `falso`, `formatar` usa vírgula decimal,
+// `leia.inteiro` pergunta de novo quando a pessoa digita outra coisa.
+//
+// Os inteiros do Gandr viram BigInt (5n) e os reais viram Number (5.0), para
+// que `7 \ 2` continue dando 3 e `7 / 2` continue dando 3,5.
+//
+// Funciona no Node (lê a entrada padrão) e no navegador (usa prompt()).
+// Gerado por `gandr traduzir --para javascript`.
+
+import * as _eu from "./gandr_apoio.js";
+
+const _node = typeof globalThis.process !== "undefined" && typeof globalThis.process.getBuiltinModule === "function";
+const _fs = _node ? globalThis.process.getBuiltinModule("fs") : null;
+
+// ----- saída --------------------------------------------------------------------------
+
+let _saida = "";
+
+function _escrever(s) {
+  if (_fs) {
+    _saida += s;
+    if (_saida.length > 8192) _descarregar();
+  } else {
+    _saida += s;
+    let i;
+    while ((i = _saida.indexOf("\n")) >= 0) {
+      console.log(_saida.slice(0, i));
+      _saida = _saida.slice(i + 1);
+    }
+  }
+}
+
+function _descarregar() {
+  if (_saida.length === 0) return;
+  if (_fs) {
+    const b = Buffer.from(_saida, "utf8");
+    let feito = 0;
+    while (feito < b.length) {
+      try {
+        feito += _fs.writeSync(1, b, feito, b.length - feito);
+      } catch (e) {
+        if (e.code !== "EAGAIN") throw e;
+      }
+    }
+  } else {
+    console.log(_saida);
+  }
+  _saida = "";
+}
+
+if (_node) {
+  const processo = globalThis.process;
+  processo.on("exit", _descarregar);
+  processo.on("uncaughtException", (e) => {
+    _descarregar();
+    const erro = erro_de(e);
+    processo.stderr.write("erro: " + texto(erro) + "\n");
+    processo.exit(1);
+  });
+}
+
+// ----- valores básicos ----------------------------------------------------------------
+
+const _caracteres = new Map();
+
+/** Um caractere do Gandr. Cada caractere existe uma vez só, então `===` compara. */
+export class Caractere {
+  constructor(c) {
+    this.c = c;
+  }
+  toString() {
+    return this.c;
+  }
+  valueOf() {
+    return this.c;
+  }
+}
+
+export function car(c) {
+  let x = _caracteres.get(c);
+  if (x === undefined) {
+    x = new Caractere(c);
+    _caracteres.set(c, x);
+  }
+  return x;
+}
+
+const _segmentador = typeof Intl !== "undefined" && Intl.Segmenter ? new Intl.Segmenter("pt", { granularity: "grapheme" }) : null;
+
+function _grafemas(t) {
+  if (!/[^\x00-\x7f]/.test(t)) return t.split("");
+  if (_segmentador) return Array.from(_segmentador.segment(t), (s) => s.segment);
+  return Array.from(t);
+}
+
+export function car_em(t, i) {
+  const g = _grafemas(t);
+  const n = Number(i);
+  if (n < 0 || n >= g.length) throw _fora(n, g.length, "texto");
+  return car(g[n]);
+}
+
+export function caracteres(t) {
+  return _grafemas(t).map(car);
+}
+
+export class Tupla extends Array {
+  static get [Symbol.species]() {
+    return Array;
+  }
+}
+
+export function tup(...itens) {
+  const t = new Tupla();
+  for (const x of itens) t.push(x);
+  return t;
+}
+
+export function tupla(valores = null) {
+  return tup(...(valores === null || valores === undefined ? [] : iterar(valores)));
+}
+
+/** Chave de dicionário e de conjunto: valores iguais dão a mesma chave. */
+function _chave(k) {
+  if (k === null || typeof k !== "object") return k;
+  if (k instanceof Caractere) return k;
+  if (Array.isArray(k) || k instanceof Registro || k instanceof Enumeração) return "\u0000" + _exibir(k, true, []);
+  return k;
+}
+
+/** Chave de um objeto com `dispersão()`: objetos iguais (`==`) dão a mesma chave. */
+// Cada dispersão ocupa as vagas "h#0", "h#1"...; `_vagas` guarda quantas já
+// foram usadas, para que uma vaga liberada por `remover` não esconda as de depois.
+const _vagas = new WeakMap();
+
+function _chave_em(m, k, original) {
+  if (k !== null && typeof k === "object" && typeof k.dispersão === "function") {
+    const h = "\u0001" + String(k.dispersão()) + "#";
+    const n = (_vagas.get(m) || new Map()).get(h) || 0;
+    let livre = null;
+    for (let i = 0; i < n; i++) {
+      const c = h + i;
+      const p = m.get(c);
+      if (p === undefined) {
+        if (livre === null) livre = c;
+      } else if (igual(original(p), k)) return c;
+    }
+    return livre !== null ? livre : h + n;
+  }
+  return _chave(k);
+}
+
+function _ocupar(m, c) {
+  if (typeof c !== "string" || c[0] !== "\u0001") return;
+  const i = c.lastIndexOf("#");
+  const h = c.slice(0, i + 1);
+  const n = Number(c.slice(i + 1)) + 1;
+  let v = _vagas.get(m);
+  if (!v) {
+    v = new Map();
+    _vagas.set(m, v);
+  }
+  if ((v.get(h) || 0) < n) v.set(h, n);
+}
+
+export class Dicionario {
+  _c(k) {
+    return _chave_em(this._m, k, (p) => p[0]);
+  }
+  constructor(pares) {
+    this._m = new Map();
+    if (pares) for (const [k, v] of pares) this.set(k, v);
+  }
+  get size() {
+    return this._m.size;
+  }
+  get(k) {
+    const p = this._m.get(this._c(k));
+    if (p === undefined) throw new ErroDeChave(`a chave ${texto(k, true)} não existe no dicionário`);
+    return p[1];
+  }
+  obter(k, padrao) {
+    const p = this._m.get(this._c(k));
+    return p === undefined ? padrao : p[1];
+  }
+  set(k, v) {
+    const c = this._c(k);
+    const p = this._m.get(c);
+    if (p) p[1] = v;
+    else {
+      this._m.set(c, [k, v]);
+      _ocupar(this._m, c);
+    }
+    return this;
+  }
+  has(k) {
+    return this._m.has(this._c(k));
+  }
+  delete(k) {
+    return this._m.delete(this._c(k));
+  }
+  clear() {
+    this._m.clear();
+  }
+  *keys() {
+    for (const p of this._m.values()) yield p[0];
+  }
+  *values() {
+    for (const p of this._m.values()) yield p[1];
+  }
+  *entries() {
+    for (const p of this._m.values()) yield tup(p[0], p[1]);
+  }
+  [Symbol.iterator]() {
+    return this.entries();
+  }
+  toString() {
+    return texto(this);
+  }
+}
+
+export function dicionário(pares) {
+  if (pares instanceof Dicionario) return new Dicionario(pares.entries());
+  return new Dicionario(pares || []);
+}
+
+export class Conjunto {
+  _c(x) {
+    return _chave_em(this._m, x, (p) => p);
+  }
+  constructor(itens) {
+    this._m = new Map();
+    if (itens) for (const x of iterar(itens)) this.adicionar(x);
+  }
+  get size() {
+    return this._m.size;
+  }
+  adicionar(x) {
+    const c = this._c(x);
+    if (!this._m.has(c)) {
+      this._m.set(c, x);
+      _ocupar(this._m, c);
+    }
+  }
+  has(x) {
+    return this._m.has(this._c(x));
+  }
+  delete(x) {
+    return this._m.delete(this._c(x));
+  }
+  [Symbol.iterator]() {
+    return this._m.values();
+  }
+  toString() {
+    return texto(this);
+  }
+}
+
+export function conjunto(itens) {
+  return new Conjunto(itens || []);
+}
+
+export class Intervalo {
+  constructor(início, fim, inclusivo = false, passo = null) {
+    this.início = início;
+    this.fim = fim;
+    this.inclusivo = inclusivo;
+    this.passo = passo === null || passo === undefined ? (typeof início === "bigint" ? 1n : 1) : passo;
+    if (this.passo == 0) throw new ErroAritmético("passo zero no intervalo");
+  }
+  *[Symbol.iterator]() {
+    if (this.início instanceof Caractere) {
+      const a = this.início.c.codePointAt(0);
+      const b = this.fim.c.codePointAt(0);
+      const p = Number(this.passo);
+      for (let c = a; p > 0 ? (this.inclusivo ? c <= b : c < b) : (this.inclusivo ? c >= b : c > b); c += p) {
+        yield car(String.fromCodePoint(c));
+      }
+      return;
+    }
+    const p = this.passo;
+    for (let x = this.início; p > 0 ? (this.inclusivo ? x <= this.fim : x < this.fim) : (this.inclusivo ? x >= this.fim : x > this.fim); x += p) {
+      yield x;
+    }
+  }
+  get size() {
+    let n = 0;
+    for (const _ of this) n++;
+    return n;
+  }
+  has(x) {
+    if (this.passo == 1) return this.inclusivo ? this.início <= x && x <= this.fim : this.início <= x && x < this.fim;
+    for (const y of this) if (igual(x, y)) return true;
+    return false;
+  }
+}
+
+export function intervalo(início, fim) {
+  return new Intervalo(início, fim, false);
+}
+
+export function de_até(início, fim, passo) {
+  if (passo == 0) throw new ErroAritmético("passo zero no laço");
+  return new Intervalo(início, fim, true, passo);
+}
+
+export function iterar(x) {
+  if (typeof x === "string") return caracteres(x);
+  if (x instanceof Dicionario) return x.keys();
+  if (x === null || x === undefined) throw new ErroDeNulo("o valor é nulo; não dá para percorrer");
+  if (x[Symbol.iterator]) return x;
+  if (x instanceof Objeto) return x;
+  throw new ErroDeTipo(`não dá para percorrer ${tipo_de(x)}`);
+}
+
+/** Argumentos com nome passados a uma função da biblioteca com parâmetros variáveis. */
+export class Nomeados {
+  constructor(o) {
+    this.o = o;
+  }
+}
+
+export function nomeados(o) {
+  return new Nomeados(o);
+}
+
+function _separar(args) {
+  if (args.length > 0 && args[args.length - 1] instanceof Nomeados) {
+    return [args.slice(0, -1), args[args.length - 1].o];
+  }
+  return [args, {}];
+}
+
+export const AUSENTE = undefined;
+
+export function vazio(_x) {
+  return null;
+}
+
+// ----- objetos ------------------------------------------------------------------------
+
+let _proximo_id = 0;
+const _SEM_CONSTRUTOR = Symbol("sem construtor");
+
+/** Base das classes do programa: numera os objetos, inicia os campos e chama `construtor`. */
+export class Objeto {
+  constructor(...args) {
+    this._id = ++_proximo_id;
+    const cadeia = [];
+    for (let p = Object.getPrototypeOf(this); p && p !== Objeto.prototype; p = Object.getPrototypeOf(p)) {
+      if (Object.prototype.hasOwnProperty.call(p, "_campos")) cadeia.push(p._campos);
+    }
+    for (let i = cadeia.length - 1; i >= 0; i--) cadeia[i].call(this);
+    if (args[0] !== _SEM_CONSTRUTOR) this.construtor(...args);
+  }
+  construtor() {}
+  [Symbol.iterator]() {
+    const it = typeof this.iterador === "function" ? this.iterador() : this;
+    return {
+      next() {
+        if (it.temPróximo()) return { value: it.próximo(), done: false };
+        return { value: undefined, done: true };
+      },
+    };
+  }
+  toString() {
+    return texto(this);
+  }
+}
+
+export class Comparável extends Objeto {}
+export class Iterador extends Objeto {}
+export class Iterável extends Objeto {}
+
+/** Interfaces e mesclas: copia os métodos que a classe não tem e anota a ligação. */
+export function implementar(cls, extras) {
+  cls._interfaces = (cls._interfaces || []).concat(extras);
+  for (const m of extras) {
+    for (let p = m.prototype; p && p !== Objeto.prototype && p !== Object.prototype; p = Object.getPrototypeOf(p)) {
+      for (const nome of Object.getOwnPropertyNames(p)) {
+        if (nome === "constructor") continue;
+        if (nome === "_campos") {
+          const deles = p._campos;
+          const meu = Object.prototype.hasOwnProperty.call(cls.prototype, "_campos") ? cls.prototype._campos : null;
+          cls.prototype._campos = function () {
+            deles.call(this);
+            if (meu) meu.call(this);
+          };
+          continue;
+        }
+        if (!(nome in cls.prototype) || cls.prototype[nome] === Objeto.prototype[nome]) {
+          Object.defineProperty(cls.prototype, nome, Object.getOwnPropertyDescriptor(p, nome));
+        }
+      }
+    }
+  }
+}
+
+/** `x é C`, também para interfaces e mesclas. */
+export function é(x, cls) {
+  if (x instanceof cls) return true;
+  if (x === null || typeof x !== "object") return false;
+  for (let c = x.constructor; c && c !== Object; c = Object.getPrototypeOf(c)) {
+    if (Object.prototype.hasOwnProperty.call(c, "_interfaces")) {
+      for (const i of c._interfaces) if (i === cls || i.prototype instanceof cls) return true;
+    }
+  }
+  return false;
+}
+
+/** Completa `$maior`, `$menorIgual` e `$maiorIgual` a partir de `$menor`. */
+export function ordenável(cls) {
+  return cls;
+}
+
+export class Registro extends Objeto {
+  static get _nomes() {
+    return [];
+  }
+  com(mudancas) {
+    const nomes = this.constructor._nomes;
+    const valores = nomes.map((n) => (Object.prototype.hasOwnProperty.call(mudancas, n) ? mudancas[n] : this[n]));
+    return new this.constructor(...valores);
+  }
+  $igual(outro) {
+    if (!(outro instanceof Registro) || outro.constructor !== this.constructor) return false;
+    return this.constructor._nomes.every((n) => igual(this[n], outro[n]));
+  }
+}
+
+export class Enumeração extends Objeto {
+  nome() {
+    return this._variante;
+  }
+  ordinal() {
+    return BigInt(this._ordinal);
+  }
+  $igual(outro) {
+    return (
+      outro instanceof Enumeração &&
+      outro.constructor === this.constructor &&
+      outro._variante === this._variante &&
+      outro._valores.length === this._valores.length &&
+      outro._valores.every((v, i) => igual(v, this._valores[i]))
+    );
+  }
+}
+
+/** Cria as variantes da enumeração: [["Círculo", ["raio"]], ["Ponto", []]]. */
+export function enumeração(cls, variantes) {
+  const todas = [];
+  variantes.forEach(([nome, campos], ordem) => {
+    const criar = (valores) => {
+      const obj = new cls(_SEM_CONSTRUTOR);
+      obj._variante = nome;
+      obj._ordinal = ordem;
+      obj._valores = valores;
+      obj._campos_variante = campos;
+      campos.forEach((c, i) => {
+        obj[c] = valores[i];
+      });
+      return obj;
+    };
+    if (campos.length > 0) {
+      cls[nome] = (...valores) => criar(valores);
+    } else {
+      const obj = criar([]);
+      cls[nome] = obj;
+      todas.push(obj);
+    }
+  });
+  cls.valores = () => todas.slice();
+  return cls;
+}
+
+export function é_variante(x, enumeracao, nome) {
+  return x instanceof enumeracao && x._variante === nome;
+}
+
+export function é_tupla(x, n) {
+  return x instanceof Tupla && x.length === Number(n);
+}
+
+// ----- erros --------------------------------------------------------------------------
+
+export class Erro extends Objeto {
+  construtor(mensagem = "", causa = null) {
+    this.mensagem = mensagem;
+    this.causa = causa;
+    this.pilha = _pilha();
+  }
+  get message() {
+    return this.mensagem;
+  }
+}
+
+/** `em função` para cada chamada em andamento, da mais recente à mais antiga. */
+function _pilha() {
+  const linhas = String(new Error().stack || "").split("\n");
+  const nomes = [];
+  for (const l of linhas) {
+    const m = /^\s*at (?:new )?([^\s(]+)[^(]*\((.*)\)$/.exec(l);
+    if (!m || m[2].includes("gandr_apoio")) continue;
+    const nome = m[1].split(".").pop();
+    if (nome === "<anonymous>" || nome === "Object") continue;
+    nomes.push("em " + nome);
+  }
+  return nomes.join("\n");
+}
+
+export class ErroDeValor extends Erro {}
+export class ErroDeTipo extends Erro {}
+export class ErroDeÍndice extends Erro {}
+export class ErroDeChave extends Erro {}
+export class ErroDeConversão extends Erro {}
+export class ErroAritmético extends Erro {}
+export class ErroDeNulo extends Erro {}
+export class ErroDeArquivo extends Erro {}
+export class ErroDeAsserção extends Erro {}
+export class ErroDeEstouroDePilha extends Erro {}
+export class ErroNãoImplementado extends Erro {}
+
+/** O erro do Gandr que corresponde a uma exceção do JavaScript. */
+export function erro_de(e) {
+  if (e instanceof Erro) return e;
+  const m = e && e.message ? String(e.message) : String(e);
+  if (e instanceof RangeError) {
+    if (/division by zero/i.test(m)) return new ErroAritmético("divisão por zero");
+    if (/call stack/i.test(m)) return new ErroDeEstouroDePilha("recursão profunda demais");
+    if (/exponent/i.test(m)) return new ErroAritmético("expoente negativo em potência de inteiros");
+    return new ErroDeValor(m);
+  }
+  if (e instanceof TypeError) {
+    if (/null|undefined/.test(m)) return new ErroDeNulo("o valor é nulo");
+    return new ErroDeTipo(m);
+  }
+  if (e instanceof SyntaxError) return new ErroDeValor(m);
+  return new Erro(m);
+}
+
+export function asserção(cond, mensagem) {
+  if (!cond) {
+    if (mensagem === undefined) throw new ErroDeAsserção("asserção falhou");
+    throw new ErroDeAsserção("asserção falhou: " + texto(mensagem));
+  }
+}
+
+export function desembrulhar(x) {
+  if (x === null || x === undefined) throw new ErroDeNulo("o valor é nulo");
+  return x;
+}
+
+export function sem_tradução(nome) {
+  throw new ErroNãoImplementado(nome + " não tem tradução para JavaScript");
+}
+
+function _fora(i, n, oque) {
+  const faixa = n === 0 ? `o ${oque} está vazio` : `o ${oque} tem ${n} elemento${n === 1 ? "" : "s"} (posições 0 a ${n - 1})`;
+  return new ErroDeÍndice(`posição ${i} fora dos limites: ${faixa}`);
+}
+
+// ----- operações para tipos que só se conhecem na execução ----------------------------
+
+function _num(x) {
+  return typeof x === "bigint" ? Number(x) : x;
+}
+
+function _numerico(x) {
+  return typeof x === "bigint" || typeof x === "number";
+}
+
+export function soma(a, b) {
+  if (a !== null && typeof a === "object" && typeof a.$soma === "function") return a.$soma(b);
+  if (typeof a === "bigint" && typeof b === "bigint") return a + b;
+  if (_numerico(a) && _numerico(b)) return _num(a) + _num(b);
+  if (typeof a === "string" || typeof b === "string") return texto(a) + texto(b);
+  if (Array.isArray(a) && Array.isArray(b)) return [...a, ...b];
+  throw new ErroDeTipo(`o operador \`+\` não funciona entre ${tipo_de(a)} e ${tipo_de(b)}`);
+}
+
+function _aritmetica(nome, simbolo, a, b, inteiros, reais) {
+  if (a !== null && typeof a === "object" && typeof a[nome] === "function") return a[nome](b);
+  if (typeof a === "bigint" && typeof b === "bigint") return inteiros(a, b);
+  if (_numerico(a) && _numerico(b)) return reais(_num(a), _num(b));
+  throw new ErroDeTipo(`o operador \`${simbolo}\` não funciona entre ${tipo_de(a)} e ${tipo_de(b)}`);
+}
+
+export function sub(a, b) {
+  return _aritmetica("$sub", "-", a, b, (x, y) => x - y, (x, y) => x - y);
+}
+
+export function mul(a, b) {
+  return _aritmetica("$mul", "*", a, b, (x, y) => x * y, (x, y) => x * y);
+}
+
+export function div(a, b) {
+  if (a !== null && typeof a === "object" && typeof a.$div === "function") return a.$div(b);
+  if (!_numerico(a) || !_numerico(b)) throw new ErroDeTipo(`o operador \`/\` não funciona entre ${tipo_de(a)} e ${tipo_de(b)}`);
+  if (_num(b) === 0) throw new ErroAritmético("divisão por zero");
+  return _num(a) / _num(b);
+}
+
+export function divint(a, b) {
+  return _aritmetica(
+    "$divint",
+    "\\",
+    a,
+    b,
+    (x, y) => {
+      if (y === 0n) throw new ErroAritmético("divisão por zero");
+      return x / y;
+    },
+    (x, y) => {
+      if (y === 0) throw new ErroAritmético("divisão por zero");
+      return Math.trunc(x / y);
+    },
+  );
+}
+
+export function resto(a, b) {
+  return _aritmetica(
+    "$resto",
+    "%",
+    a,
+    b,
+    (x, y) => {
+      if (y === 0n) throw new ErroAritmético("divisão por zero");
+      return x % y;
+    },
+    (x, y) => {
+      if (y === 0) throw new ErroAritmético("divisão por zero");
+      return x % y;
+    },
+  );
+}
+
+export function pot(a, b) {
+  return _aritmetica(
+    "$pot",
+    "**",
+    a,
+    b,
+    (x, y) => {
+      if (y < 0n) throw new ErroAritmético("expoente negativo em potência de inteiros");
+      return x ** y;
+    },
+    (x, y) => x ** y,
+  );
+}
+
+export function neg(a) {
+  if (a !== null && typeof a === "object" && typeof a.$neg === "function") return a.$neg();
+  return -a;
+}
+
+export function igual(a, b, vistos = null) {
+  if (a === b) return true;
+  if (a === null || b === null || a === undefined || b === undefined) return false;
+  if (_numerico(a) && _numerico(b)) return _num(a) === _num(b);
+  if (typeof a !== "object" || typeof b !== "object") return false;
+  if (typeof a.$igual === "function") return a.$igual(b);
+  if (Array.isArray(a) || a instanceof Dicionario) {
+    // coleções que contêm a si mesmas: um par já visto conta como igual
+    if (vistos === null) vistos = new Map();
+    let ja = vistos.get(a);
+    if (ja === undefined) {
+      ja = new Set();
+      vistos.set(a, ja);
+    }
+    if (ja.has(b)) return true;
+    ja.add(b);
+  }
+  if (Array.isArray(a)) {
+    if (!Array.isArray(b) || a.length !== b.length || a instanceof Tupla !== b instanceof Tupla) return false;
+    for (let i = 0; i < a.length; i++) if (!igual(a[i], b[i], vistos)) return false;
+    return true;
+  }
+  if (a instanceof Dicionario) {
+    if (!(b instanceof Dicionario) || a.size !== b.size) return false;
+    for (const [k, v] of a) if (!b.has(k) || !igual(v, b.get(k), vistos)) return false;
+    return true;
+  }
+  if (a instanceof Conjunto) {
+    if (!(b instanceof Conjunto) || a.size !== b.size) return false;
+    for (const x of a) if (!b.has(x)) return false;
+    return true;
+  }
+  if (a instanceof Intervalo) {
+    return (
+      b instanceof Intervalo &&
+      igual(a.início, b.início) &&
+      igual(a.fim, b.fim) &&
+      a.inclusivo === b.inclusivo &&
+      igual(a.passo, b.passo)
+    );
+  }
+  return false;
+}
+
+export function menor(a, b) {
+  if (a !== null && typeof a === "object") {
+    if (typeof a.$menor === "function") return a.$menor(b);
+    if (typeof a.comparar === "function") return a.comparar(b) < 0;
+    if (Array.isArray(a) && Array.isArray(b)) {
+      for (let i = 0; i < a.length && i < b.length; i++) {
+        if (menor(a[i], b[i])) return true;
+        if (menor(b[i], a[i])) return false;
+      }
+      return a.length < b.length;
+    }
+  }
+  if (a === null || b === null) throw new ErroDeNulo("comparação com um valor nulo");
+  return a < b;
+}
+
+export function maior(a, b) {
+  return menor(b, a);
+}
+
+export function em(x, colecao) {
+  if (colecao === null || colecao === undefined) throw new ErroDeNulo("`em` com um valor nulo");
+  if (typeof colecao === "string") return colecao.includes(String(x));
+  if (Array.isArray(colecao)) return colecao.some((y) => igual(x, y));
+  if (typeof colecao.has === "function") return colecao.has(x);
+  if (typeof colecao.contém === "function") return colecao.contém(x);
+  for (const y of iterar(colecao)) if (igual(x, y)) return true;
+  return false;
+}
+
+export function índice(o, i) {
+  if (o === null || o === undefined) throw new ErroDeNulo("acesso com [ ] num valor nulo");
+  if (typeof o === "string") return car_em(o, i);
+  if (Array.isArray(o)) {
+    const n = Number(i);
+    if (n < 0 || n >= o.length || !Number.isInteger(n)) throw _fora(n, o.length, o instanceof Tupla ? "tupla" : "vetor");
+    return o[n];
+  }
+  if (o instanceof Dicionario) return o.get(i);
+  if (typeof o.$índice === "function") return o.$índice(i);
+  throw new ErroDeTipo(`não dá para acessar ${tipo_de(o)} com um índice ${tipo_de(i)}`);
+}
+
+export function definirÍndice(o, i, v) {
+  if (o === null || o === undefined) throw new ErroDeNulo("acesso com [ ] num valor nulo");
+  if (Array.isArray(o)) {
+    const n = Number(i);
+    if (n < 0 || n >= o.length) throw _fora(n, o.length, "vetor");
+    o[n] = v;
+    return;
+  }
+  if (o instanceof Dicionario) {
+    o.set(i, v);
+    return;
+  }
+  if (typeof o.$definirÍndice === "function") {
+    o.$definirÍndice(i, v);
+    return;
+  }
+  throw new ErroDeTipo(`não dá para mudar ${tipo_de(o)} com [ ]`);
+}
+
+/** `v[a:b:c]` com posições negativas contadas do fim. */
+export function fatia(o, a, b, c) {
+  if (o === null || o === undefined) throw new ErroDeNulo("fatia de um valor nulo");
+  const texto_ = typeof o === "string";
+  const itens = texto_ ? _grafemas(o) : Array.from(o);
+  const n = itens.length;
+  const passo = c === null || c === undefined ? 1 : Number(c);
+  if (passo === 0) throw new ErroAritmético("passo zero na fatia");
+  const ajustar = (x, padrao) => {
+    if (x === null || x === undefined) return padrao;
+    let k = Number(x);
+    if (k < 0) k += n;
+    return passo > 0 ? Math.max(0, Math.min(n, k)) : Math.max(-1, Math.min(n - 1, k));
+  };
+  const r = [];
+  if (passo > 0) {
+    const ini = ajustar(a, 0);
+    const fim = ajustar(b, n);
+    for (let i = ini; i < fim; i += passo) r.push(itens[i]);
+  } else {
+    const ini = ajustar(a, n - 1);
+    const fim = ajustar(b, -1);
+    for (let i = ini; i > fim; i += passo) r.push(itens[i]);
+  }
+  if (texto_) return r.join("");
+  if (o instanceof Tupla) return tup(...r);
+  return r;
+}
+
+// ----- texto dos valores --------------------------------------------------------------
+
+function _digitos(r) {
+  // dígitos mínimos que identificam o número, e o expoente decimal
+  const s = Math.abs(r).toExponential();
+  const [mant, exp] = s.split("e");
+  return [mant.replace(".", ""), Number(exp)];
+}
+
+function _real(r) {
+  if (Number.isNaN(r)) return "NaN";
+  if (!Number.isFinite(r)) return r > 0 ? "infinito" : "-infinito";
+  if (Number.isInteger(r) && Math.abs(r) < 1e16) {
+    return (Object.is(r, -0) ? "-" : "") + Math.abs(r).toFixed(1).replace(/^(-?)/, r < 0 ? "-" : "");
+  }
+  const [d, e] = _digitos(r);
+  const sinal = r < 0 ? "-" : "";
+  let s;
+  if (e >= d.length - 1) s = d + "0".repeat(e - d.length + 1);
+  else if (e >= 0) s = d.slice(0, e + 1) + "." + d.slice(e + 1);
+  else s = "0." + "0".repeat(-e - 1) + d;
+  s = sinal + s;
+  if (s.length < 24) return s.includes(".") ? s : s + ".0";
+  return sinal + d[0] + (d.length > 1 ? "." + d.slice(1) : "") + "e" + e;
+}
+
+function _debug(t) {
+  let r = '"';
+  for (const c of t) {
+    if (c === "\\") r += "\\\\";
+    else if (c === '"') r += '\\"';
+    else if (c === "\n") r += "\\n";
+    else if (c === "\t") r += "\\t";
+    else if (c === "\r") r += "\\r";
+    else if (c === "\0") r += "\\0";
+    else if (c.codePointAt(0) < 0x20 || c.codePointAt(0) === 0x7f) r += "\\u{" + c.codePointAt(0).toString(16) + "}";
+    else r += c;
+  }
+  return r + '"';
+}
+
+function _exibir(v, dentro, caminho) {
+  if (v === null || v === undefined) return "nulo";
+  if (v === true) return "verdadeiro";
+  if (v === false) return "falso";
+  if (typeof v === "bigint") return v.toString();
+  if (typeof v === "number") return _real(v);
+  if (typeof v === "string") return dentro ? _debug(v) : v;
+  if (v instanceof Caractere) return dentro ? "`" + v.c + "`" : v.c;
+  if (typeof v === "function") {
+    if (/^class\s/.test(Function.prototype.toString.call(v))) return `<classe ${v.name}>`;
+    return `<função ${v.name || "anônima"}>`;
+  }
+  if (caminho.includes(v)) {
+    if (v instanceof Tupla) return "(...)";
+    if (Array.isArray(v)) return "[...]";
+    if (v instanceof Dicionario) return "{...}";
+    if (v instanceof Conjunto) return "#{...}";
+    return v.constructor.name + "(...)";
+  }
+  const c = caminho.concat([v]);
+  if (v instanceof Tupla) {
+    const s = v.map((x) => _exibir(x, true, c)).join(", ");
+    return "(" + s + (v.length === 1 ? "," : "") + ")";
+  }
+  if (Array.isArray(v)) return "[" + v.map((x) => _exibir(x, true, c)).join(", ") + "]";
+  if (v instanceof Dicionario) {
+    if (v.size === 0) return "{:}";
+    const partes = [];
+    for (const [k, x] of v) partes.push(_exibir(k, true, c) + ": " + _exibir(x, true, c));
+    return "{" + partes.join(", ") + "}";
+  }
+  if (v instanceof Conjunto) return "#{" + Array.from(v, (x) => _exibir(x, true, c)).join(", ") + "}";
+  if (v instanceof Intervalo) {
+    const passo = v.passo == 1 ? "" : ` passo ${_exibir(v.passo, false, c)}`;
+    return `${_exibir(v.início, false, c)}..${v.inclusivo ? "=" : ""}${_exibir(v.fim, false, c)}${passo}`;
+  }
+  if (v instanceof Objeto) {
+    if (typeof v.paraTexto === "function") return v.paraTexto();
+    if (v instanceof Erro) {
+      const nome = v.constructor.name;
+      return typeof v.mensagem === "string" && v.mensagem ? nome + ": " + v.mensagem : nome;
+    }
+    if (v instanceof Enumeração) {
+      if (v._valores.length === 0) return v._variante;
+      const partes = v._campos_variante.map((n, i) => n + ": " + _exibir(v._valores[i], true, c));
+      return v._variante + "(" + partes.join(", ") + ")";
+    }
+    if (v instanceof Registro) {
+      const partes = v.constructor._nomes.map((n) => n + ": " + _exibir(v[n], true, c));
+      return v.constructor.name + "(" + partes.join(", ") + ")";
+    }
+    return `<${v.constructor.name} #${v._id}>`;
+  }
+  if (v instanceof RegExp) return "/" + v.source + "/";
+  return String(v);
+}
+
+export function texto(v, literal = false) {
+  return _exibir(v, literal, []);
+}
+
+/** `${x:.2}`: o número com `n` casas e vírgula decimal. */
+export function casas(x, n) {
+  return _num(x).toFixed(Number(n)).replace(".", ",");
+}
+
+export function escreva(...args) {
+  const [valores, o] = _separar(args);
+  const sep = o.separador === undefined || o.separador === null ? " " : o.separador;
+  const fim = o.fim === undefined || o.fim === null ? "\n" : o.fim;
+  _escrever(valores.map((v) => texto(v)).join(sep) + fim);
+}
+
+// ----- leitura ------------------------------------------------------------------------
+
+let _entrada = "";
+let _acabou = false;
+
+function _linha() {
+  if (!_fs) {
+    const r = globalThis.prompt ? globalThis.prompt("") : null;
+    return r === null ? null : r;
+  }
+  for (;;) {
+    const i = _entrada.indexOf("\n");
+    if (i >= 0) {
+      const l = _entrada.slice(0, i);
+      _entrada = _entrada.slice(i + 1);
+      return l.endsWith("\r") ? l.slice(0, -1) : l;
+    }
+    if (_acabou) {
+      if (_entrada.length === 0) return null;
+      const l = _entrada;
+      _entrada = "";
+      return l;
+    }
+    const b = Buffer.alloc(65536);
+    let n = 0;
+    try {
+      n = _fs.readSync(0, b, 0, b.length, null);
+    } catch (e) {
+      if (e.code === "EAGAIN") continue;
+      if (e.code === "EOF") n = 0;
+      else throw e;
+    }
+    if (n === 0) _acabou = true;
+    else _entrada += b.toString("utf8", 0, n);
+  }
+}
+
+function _ler(mensagem) {
+  if (mensagem !== undefined && mensagem !== null) _escrever(texto(mensagem));
+  _descarregar();
+  const l = _linha();
+  if (l === null) throw new Erro("a entrada acabou: o programa pediu um valor, mas não há mais nada para ler");
+  return l;
+}
+
+function _ler_inteiro(t) {
+  t = t.trim().replace(/_/g, "");
+  if (t.startsWith("+")) t = t.slice(1);
+  if (!/^-?[0-9]+$/.test(t)) return null;
+  return BigInt(t);
+}
+
+function _ler_real(t) {
+  t = t.trim();
+  if (!t) return null;
+  if (t.includes(",") && !t.includes(".")) t = t.replace(/,/g, ".");
+  t = t.replace(/_/g, "");
+  if (!/^[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?$/.test(t)) return null;
+  return Number(t);
+}
+
+export function leia(mensagem) {
+  return _ler(mensagem);
+}
+
+leia.inteiro = function (mensagem) {
+  for (;;) {
+    const l = _ler(mensagem);
+    const n = _ler_inteiro(l);
+    if (n !== null) return n;
+    _escrever(`"${l.trim()}" não é um número inteiro. Tente de novo.\n`);
+  }
+};
+
+leia.real = function (mensagem) {
+  for (;;) {
+    const l = _ler(mensagem);
+    const x = _ler_real(l);
+    if (x !== null) return x;
+    _escrever(`"${l.trim()}" não é um número. Tente de novo.\n`);
+  }
+};
+
+leia.inteiros = function (mensagem) {
+  for (;;) {
+    const l = _ler(mensagem);
+    const v = l.split(/[\s,;]+/).filter((p) => p).map(_ler_inteiro);
+    if (v.every((x) => x !== null)) return v;
+    _escrever("Digite números inteiros separados por espaço. Tente de novo.\n");
+  }
+};
+
+leia.reais = function (mensagem) {
+  for (;;) {
+    const l = _ler(mensagem);
+    const v = l.split(/[\s;]+/).filter((p) => p).map(_ler_real);
+    if (v.every((x) => x !== null)) return v;
+    _escrever("Digite números separados por espaço. Tente de novo.\n");
+  }
+};
+
+// ----- números ------------------------------------------------------------------------
+
+function _arredondar_meio(y) {
+  return Math.sign(y) * Math.floor(Math.abs(y) + 0.5);
+}
+
+export function inteiro(v) {
+  if (typeof v === "boolean") return v ? 1n : 0n;
+  if (typeof v === "bigint") return v;
+  if (typeof v === "number") {
+    if (!Number.isFinite(v)) throw new ErroDeConversão(`não dá para converter ${_real(v)} em inteiro`);
+    return BigInt(Math.trunc(v));
+  }
+  if (v instanceof Caractere) {
+    if (/^[0-9]$/.test(v.c)) return BigInt(v.c);
+    throw new ErroDeConversão(`o caractere \`${v.c}\` não é um dígito`);
+  }
+  if (typeof v === "string") {
+    const n = _ler_inteiro(v);
+    if (n === null) throw new ErroDeConversão(`não dá para converter ${_debug(v)} em inteiro`);
+    return n;
+  }
+  if (v === null || v === undefined) throw new ErroDeNulo("inteiro() de um valor nulo");
+  throw new ErroDeTipo("inteiro() converte números, textos, caracteres e lógicos");
+}
+inteiro.de = (t) => (typeof t === "string" ? _ler_inteiro(t) : null);
+inteiro.máximo = 9223372036854775807n;
+inteiro.mínimo = -9223372036854775808n;
+export const longo = inteiro;
+export const inteiroGrande = inteiro;
+
+export function real(v) {
+  if (typeof v === "boolean") return v ? 1 : 0;
+  if (typeof v === "bigint") return Number(v);
+  if (typeof v === "number") return v;
+  if (typeof v === "string") {
+    const x = _ler_real(v);
+    if (x === null) throw new ErroDeConversão(`não dá para converter ${_debug(v)} em real`);
+    return x;
+  }
+  if (v === null || v === undefined) throw new ErroDeNulo("real() de um valor nulo");
+  throw new ErroDeTipo("real() converte números e textos");
+}
+real.de = (t) => (typeof t === "string" ? _ler_real(t) : null);
+export const número = real;
+
+export function caractere(codigo) {
+  return car(String.fromCodePoint(Number(codigo)));
+}
+
+export function lógico(v) {
+  if (typeof v === "boolean") return v;
+  if (_numerico(v)) return _num(v) !== 0;
+  if (typeof v === "string") {
+    const t = v.trim().toLowerCase();
+    if (["verdadeiro", "sim", "v", "s", "1", "true"].includes(t)) return true;
+    if (["falso", "não", "nao", "n", "f", "0", "false", ""].includes(t)) return false;
+    throw new ErroDeConversão(`não dá para converter ${_debug(v)} em lógico`);
+  }
+  return v !== null && v !== undefined;
+}
+
+export function formatar(x, casas_ = null, largura = null) {
+  x = _num(x);
+  let s;
+  if (casas_ === null || casas_ === undefined) s = _real(x).replace(".", ",");
+  else s = x.toFixed(Math.max(0, Math.min(20, Number(casas_)))).replace(".", ",");
+  if (largura !== null && largura !== undefined && Number(largura) > s.length) s = " ".repeat(Number(largura) - s.length) + s;
+  return s;
+}
+
+export function absoluto(x) {
+  return typeof x === "bigint" ? (x < 0n ? -x : x) : Math.abs(x);
+}
+
+export function arredondar(x, casas_ = null) {
+  x = _num(x);
+  if (casas_ === null || casas_ === undefined || Number(casas_) === 0) return _arredondar_meio(x);
+  const f = 10 ** Math.max(-15, Math.min(15, Number(casas_)));
+  return _arredondar_meio(x * f) / f;
+}
+
+export function raiz(x) {
+  x = _num(x);
+  if (x < 0) throw new ErroDeValor("raiz de número negativo: " + _real(x));
+  return Math.sqrt(x);
+}
+
+export function potência(base, expoente) {
+  return _num(base) ** _num(expoente);
+}
+
+function _extremo(valores, chave, maior_) {
+  if (valores.length === 1 && valores[0] !== null && typeof valores[0] === "object" && !(valores[0] instanceof Caractere)) {
+    valores = Array.from(iterar(valores[0]));
+  }
+  if (valores.length === 0) throw new ErroDeValor(maior_ ? "máximo de um vetor vazio" : "mínimo de um vetor vazio");
+  let melhor = valores[0];
+  let km = chave ? chave(melhor) : melhor;
+  for (const v of valores.slice(1)) {
+    const k = chave ? chave(v) : v;
+    if (maior_ ? menor(km, k) : menor(k, km)) {
+      melhor = v;
+      km = k;
+    }
+  }
+  return melhor;
+}
+
+export function máximo(...args) {
+  const [valores, o] = _separar(args);
+  return _extremo(valores, o.chave, true);
+}
+
+export function mínimo(...args) {
+  const [valores, o] = _separar(args);
+  return _extremo(valores, o.chave, false);
+}
+
+export function somar(valores) {
+  let total = 0n;
+  for (const v of iterar(valores)) total = soma(total, v);
+  return total;
+}
+
+// ----- coleções -----------------------------------------------------------------------
+
+export function tamanho(v) {
+  if (v === null || v === undefined) throw new ErroDeNulo("tamanho de um valor nulo");
+  if (typeof v === "string") return BigInt(_grafemas(v).length);
+  if (Array.isArray(v)) return BigInt(v.length);
+  if (v.size !== undefined) return BigInt(v.size);
+  if (typeof v.tamanho === "function") return v.tamanho();
+  throw new ErroDeTipo(`tamanho() não funciona com ${tipo_de(v)}`);
+}
+
+export function clonar(v, feitos = new Map()) {
+  if (v === null || typeof v !== "object") return v;
+  if (feitos.has(v)) return feitos.get(v);
+  if (v instanceof Tupla) return tup(...v.map((x) => clonar(x, feitos)));
+  if (Array.isArray(v)) {
+    const r = [];
+    feitos.set(v, r);
+    for (const x of v) r.push(clonar(x, feitos));
+    return r;
+  }
+  if (v instanceof Dicionario) {
+    const d = new Dicionario();
+    feitos.set(v, d);
+    for (const [k, x] of v) d.set(k, clonar(x, feitos));
+    return d;
+  }
+  if (v instanceof Conjunto) return new Conjunto(v);
+  return v;
+}
+
+export function vetor(n, valor = null) {
+  const r = [];
+  for (let i = 0; i < Number(n); i++) r.push(clonar(valor, new Map()));
+  return r;
+}
+
+function _comparador(f) {
+  if (f === null || f === undefined) return (a, b) => (menor(a, b) ? -1 : menor(b, a) ? 1 : 0);
+  return (a, b) => Number(f(a, b));
+}
+
+export function ordenado(valores, chave = null) {
+  const v = Array.from(iterar(valores));
+  if (chave === null || chave === undefined) return v.sort(_comparador(null));
+  const c = _comparador(null);
+  return v.sort((a, b) => c(chave(a), chave(b)));
+}
+
+export function ordenar(valores, comparador = null) {
+  valores.sort(_comparador(comparador));
+  return valores;
+}
+
+export function mapear(valores, f) {
+  return Array.from(iterar(valores), (x) => f(x));
+}
+
+export function filtrar(valores, f) {
+  return Array.from(iterar(valores)).filter((x) => f(x));
+}
+export const filtrarPor = filtrar;
+
+export function reduzir(valores, f, inicial) {
+  let acc = inicial;
+  for (const x of iterar(valores)) acc = f(acc, x);
+  return acc;
+}
+
+export function algum(valores, f) {
+  for (const x of iterar(valores)) if (f(x)) return true;
+  return false;
+}
+
+export function todos(valores, f) {
+  for (const x of iterar(valores)) if (!f(x)) return false;
+  return true;
+}
+export const todosEmCondição = todos;
+
+export function enumerar(valores) {
+  return Array.from(iterar(valores), (x, i) => tup(BigInt(i), x));
+}
+
+export function zipar(a, b) {
+  const va = Array.from(iterar(a));
+  const vb = Array.from(iterar(b));
+  const r = [];
+  for (let i = 0; i < va.length && i < vb.length; i++) r.push(tup(va[i], vb[i]));
+  return r;
+}
+
+export function mesmo(a, b) {
+  return a === b;
+}
+
+export function encontrar(valores, f) {
+  for (const x of iterar(valores)) if (f(x)) return x;
+  return null;
+}
+export const primeiroEmCondição = encontrar;
+
+export function encontrarÍndice(valores, f) {
+  let i = 0n;
+  for (const x of iterar(valores)) {
+    if (f(x)) return i;
+    i++;
+  }
+  return null;
+}
+
+export function encontrarÚltimo(valores, f) {
+  const v = Array.from(iterar(valores));
+  for (let i = v.length - 1; i >= 0; i--) if (f(v[i])) return v[i];
+  return null;
+}
+
+export function encontrarÚltimoÍndice(valores, f) {
+  const v = Array.from(iterar(valores));
+  for (let i = v.length - 1; i >= 0; i--) if (f(v[i])) return BigInt(i);
+  return null;
+}
+
+export function paraCada(valores, f) {
+  for (const x of iterar(valores)) f(x);
+}
+
+export function inverter(valores) {
+  if (typeof valores === "string") return _grafemas(valores).reverse().join("");
+  if (valores instanceof Tupla) return tup(...Array.from(valores).reverse());
+  return Array.from(iterar(valores)).reverse();
+}
+
+export function incluído(valores, item) {
+  return em(item, valores);
+}
+
+// Chama o método `nome` da biblioteca escolhido pelo tipo do valor (para `qualquer`).
+export function método(o, nome, ...args) {
+  const f = _eu[tipo_de(o) + "_" + nome];
+  if (typeof f === "function") return f(o, ...args);
+  if (o instanceof Objeto || typeof _eu[nome] !== "function") return o[nome](...args);
+  return _eu[nome](o, ...args);
+}
+
+export function tipo_de(v, estatico = null) {
+  if (estatico !== null) return estatico;
+  if (v === null || v === undefined) return "nulo";
+  if (typeof v === "boolean") return "lógico";
+  if (typeof v === "bigint") return "inteiro";
+  if (typeof v === "number") return "real";
+  if (typeof v === "string") return "texto";
+  if (v instanceof Caractere) return "caractere";
+  if (v instanceof Tupla) return "tupla";
+  if (Array.isArray(v)) return "vetor";
+  if (v instanceof Dicionario) return "dicionário";
+  if (v instanceof Conjunto) return "conjunto";
+  if (v instanceof Intervalo) return "intervalo";
+  if (typeof v === "function") return "função";
+  if (v instanceof Objeto) return v.constructor.name;
+  return typeof v;
+}
+
+export function é_tipo(v, nome) {
+  return tipo_de(v) === nome;
+}
+
+export function memorizar(f, nome = f.name) {
+  const guardado = new Map();
+  const memorizada = function (...args) {
+    const chave = args.length === 1 && typeof args[0] !== "object" ? args[0] : texto(tup(...args), true);
+    if (!guardado.has(chave)) guardado.set(chave, f.apply(this, args));
+    return guardado.get(chave);
+  };
+  Object.defineProperty(memorizada, "name", { value: nome });
+  return memorizada;
+}
+
+export function regex(padrao, opcoes = "") {
+  return new RegExp(padrao, opcoes.replace(/[^gimsuy]/g, ""));
+}
+
+// ----- aleatório ----------------------------------------------------------------------
+
+let _semente = null;
+
+function _aleatorio() {
+  if (_semente === null) return Math.random();
+  // gerador simples e reproduzível (mulberry32) depois de `aleatório.semente`
+  _semente = (_semente + 0x6d2b79f5) | 0;
+  let t = _semente;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+export const aleatório = {
+  inteiro(mín, máx) {
+    const a = Number(mín);
+    const b = Number(máx);
+    return BigInt(a + Math.floor(_aleatorio() * (b - a + 1)));
+  },
+  real() {
+    return _aleatorio();
+  },
+  escolher(valores) {
+    const v = Array.from(iterar(valores));
+    return v[Math.floor(_aleatorio() * v.length)];
+  },
+  semente(s) {
+    _semente = Number(BigInt.asIntN(32, BigInt(s)));
+  },
+  embaralhar(valores) {
+    for (let i = valores.length - 1; i > 0; i--) {
+      const j = Math.floor(_aleatorio() * (i + 1));
+      [valores[i], valores[j]] = [valores[j], valores[i]];
+    }
+  },
+  amostra(valores, quantidade) {
+    const v = Array.from(iterar(valores));
+    aleatório.embaralhar(v);
+    return v.slice(0, Number(quantidade));
+  },
+};
+export const aleatórioEntre = aleatório.inteiro;
+
+// ----- matemática ---------------------------------------------------------------------
+
+function _mdc(a, b) {
+  a = a < 0n ? -a : a;
+  b = b < 0n ? -b : b;
+  while (b !== 0n) [a, b] = [b, a % b];
+  return a;
+}
+
+function _fatorial(n) {
+  if (n < 0n) throw new ErroDeValor("fatorial de número negativo");
+  let r = 1n;
+  for (let i = 2n; i <= n; i++) r *= i;
+  return r;
+}
+
+function _é_primo(n) {
+  n = BigInt(n);
+  if (n < 2n) return false;
+  if (n < 4n) return true;
+  if (n % 2n === 0n || n % 3n === 0n) return false;
+  for (let i = 5n; i * i <= n; i += 6n) if (n % i === 0n || n % (i + 2n) === 0n) return false;
+  return true;
+}
+
+function _combinacoes_de(v, k, ini, atual, r) {
+  if (atual.length === k) {
+    r.push(atual.slice());
+    return;
+  }
+  for (let i = ini; i < v.length; i++) {
+    atual.push(v[i]);
+    _combinacoes_de(v, k, i + 1, atual, r);
+    atual.pop();
+  }
+}
+
+function _permutacoes_de(v) {
+  if (v.length <= 1) return [v.slice()];
+  const r = [];
+  v.forEach((x, i) => {
+    for (const p of _permutacoes_de(v.slice(0, i).concat(v.slice(i + 1)))) r.push([x, ...p]);
+  });
+  return r;
+}
+
+export const matemática = {
+  pi: Math.PI,
+  e: Math.E,
+  infinito: Infinity,
+  raiz,
+  potência,
+  seno: (x) => Math.sin(_num(x)),
+  cosseno: (x) => Math.cos(_num(x)),
+  tangente: (x) => Math.tan(_num(x)),
+  arcoSeno: (x) => Math.asin(_num(x)),
+  arcoCosseno: (x) => Math.acos(_num(x)),
+  arcoTangente: (x) => Math.atan(_num(x)),
+  arcoTangente2: (y, x) => Math.atan2(_num(y), _num(x)),
+  log: (x) => Math.log(_num(x)),
+  log10: (x) => Math.log10(_num(x)),
+  log2: (x) => Math.log2(_num(x)),
+  exp: (x) => Math.exp(_num(x)),
+  piso: (x) => BigInt(Math.floor(_num(x))),
+  teto: (x) => BigInt(Math.ceil(_num(x))),
+  arredondar,
+  absoluto: (x) => Math.abs(_num(x)),
+  radianos: (x) => (_num(x) * Math.PI) / 180,
+  graus: (x) => (_num(x) * 180) / Math.PI,
+  mdc: _mdc,
+  mmc: (a, b) => (a === 0n || b === 0n ? 0n : absoluto(a * b) / _mdc(a, b)),
+  fatorial: _fatorial,
+  permutação: _fatorial,
+  combinação: (n, k) => (k < 0n || k > n ? 0n : _fatorial(n) / (_fatorial(k) * _fatorial(n - k))),
+  arranjo: (n, k) => (k < 0n || k > n ? 0n : _fatorial(n) / _fatorial(n - k)),
+  fibonacci: (n) => {
+    let a = 0n;
+    let b = 1n;
+    for (let i = 0n; i < n; i++) [a, b] = [b, a + b];
+    return a;
+  },
+  éPrimo: _é_primo,
+  primos: (limite) => {
+    const r = [];
+    for (let i = 2n; i <= limite; i++) if (_é_primo(i)) r.push(i);
+    return r;
+  },
+  bhaskara: (a, b, c) => {
+    [a, b, c] = [_num(a), _num(b), _num(c)];
+    const d = b * b - 4 * a * c;
+    if (d < 0) return [];
+    if (d === 0) return [-b / (2 * a)];
+    const r1 = (-b - Math.sqrt(d)) / (2 * a);
+    const r2 = (-b + Math.sqrt(d)) / (2 * a);
+    return [Math.min(r1, r2), Math.max(r1, r2)];
+  },
+  hipotenusa: (a, b) => Math.hypot(_num(a), _num(b)),
+  combinações: (v, k) => {
+    const r = [];
+    _combinacoes_de(Array.from(iterar(v)), Number(k), 0, [], r);
+    return r;
+  },
+  permutações: (v) => _permutacoes_de(Array.from(iterar(v))),
+};
+
+// ----- tempo e sistema ----------------------------------------------------------------
+
+const _inicio = Date.now();
+
+export const tempo = {
+  agora: () => Date.now() / 1000,
+  milissegundos: () => BigInt(Date.now() - _inicio),
+  dormir: (ms) => {
+    const fim = Date.now() + Number(ms);
+    while (Date.now() < fim) {
+      // espera ativa: o JavaScript não tem uma pausa síncrona
+    }
+  },
+};
+
+export const sistema = {
+  argumentos: () => (_node ? globalThis.process.argv.slice(2) : []),
+  sair: (codigo = 0n) => {
+    _descarregar();
+    if (_node) globalThis.process.exit(Number(codigo));
+    throw new Erro("sistema.sair");
+  },
+  plataforma: () => (_node ? globalThis.process.platform : "navegador"),
+  escreverErro: (...valores) => {
+    const t = valores.map((v) => texto(v)).join(" ");
+    if (_node) globalThis.process.stderr.write(t + "\n");
+    else console.error(t);
+  },
+};
+
+// ----- métodos dos tipos da biblioteca (receptor_nome) --------------------------------
+
+function _limites(n, início, fim) {
+  let a = início === undefined || início === null ? 0 : Number(início);
+  let b = fim === undefined || fim === null ? n : Number(fim);
+  if (a < 0) a += n;
+  if (b < 0) b += n;
+  return [Math.max(0, Math.min(n, a)), Math.max(0, Math.min(n, b))];
+}
+
+export const texto_tamanho = (t) => BigInt(_grafemas(t).length);
+export const texto_vazio = (t) => t.length === 0;
+export const texto_maiúsculo = (t) => t.toUpperCase();
+export const texto_minúsculo = (t) => t.toLowerCase();
+export const texto_tudoMaiúsculo = texto_maiúsculo;
+export const texto_tudoMinúsculo = texto_minúsculo;
+export const texto_aparar = (t) => t.trim();
+export const texto_apararInício = (t) => t.trimStart();
+export const texto_apararFim = (t) => t.trimEnd();
+export function texto_dividir(t, separador = null) {
+  if (separador === null || separador === undefined) return t.split(/\s+/).filter((p) => p);
+  if (separador === "") return _grafemas(t);
+  return t.split(separador);
+}
+export const texto_inclui = (t, parte) => t.includes(String(parte));
+export const texto_contém = texto_inclui;
+export const texto_começaCom = (t, p) => t.startsWith(String(p));
+export const texto_terminaCom = (t, s) => t.endsWith(String(s));
+export const texto_substituir = (t, a, n) => t.split(String(a)).join(String(n));
+export const texto_substituirTodos = (t, a, n) => (a instanceof RegExp ? t.replace(new RegExp(a.source, a.flags.includes("g") ? a.flags : a.flags + "g"), n) : t.split(String(a)).join(String(n)));
+export function texto_fatiar(t, início, fim = null) {
+  const g = _grafemas(t);
+  const [a, b] = _limites(g.length, início, fim);
+  return g.slice(a, b).join("");
+}
+export const texto_subtexto = texto_fatiar;
+export const texto_caracteres = (t) => caracteres(t);
+export const texto_grafemas = (t) => _grafemas(t);
+export const texto_repetir = (t, n) => t.repeat(Number(n));
+export const texto_inverter = (t) => _grafemas(t).reverse().join("");
+export function texto_encontrar(t, parte) {
+  const i = t.indexOf(String(parte));
+  return i < 0 ? null : BigInt(_grafemas(t.slice(0, i)).length);
+}
+export function texto_encontrarÚltimo(t, parte) {
+  const i = t.lastIndexOf(String(parte));
+  return i < 0 ? null : BigInt(_grafemas(t.slice(0, i)).length);
+}
+export const texto_contar = (t, parte) => BigInt(String(parte) === "" ? t.length + 1 : t.split(String(parte)).length - 1);
+export const texto_linhas = (t) => t.split(/\r?\n/).filter((l, i, v) => i < v.length - 1 || l !== "");
+export const texto_éNúmero = (t) => _ler_real(t) !== null;
+export const texto_semAcentos = (t) => t.normalize("NFD").replace(/[̀-ͯ]/g, "");
+export const texto_comparar = (t, o) => (t < String(o) ? -1n : t > String(o) ? 1n : 0n);
+export const texto_concatenar = (t, ...partes) => t + partes.map((p) => texto(p)).join("");
+export function texto_partição(t, sep) {
+  const i = t.indexOf(sep);
+  if (i < 0) return tup(t, "", "");
+  return tup(t.slice(0, i), sep, t.slice(i + sep.length));
+}
+export function texto_centralizar(t, largura, p = " ") {
+  const n = Number(largura) - t.length;
+  if (n <= 0) return t;
+  const esq = Math.floor(n / 2) + (n % 2 && t.length % 2 ? 1 : 0);
+  return String(p).repeat(esq) + t + String(p).repeat(n - esq);
+}
+export function texto_preencherEsquerda(t, largura, p = " ") {
+  while (_grafemas(t).length < Number(largura)) t = String(p) + t;
+  return t;
+}
+export function texto_preencherDireita(t, largura, p = " ") {
+  while (_grafemas(t).length < Number(largura)) t = t + String(p);
+  return t;
+}
+export const texto_éLetra = (t) => t.length > 0 && /^\p{L}+$/u.test(t);
+export const texto_éDígito = (t) => /^[0-9]+$/.test(t);
+export const texto_éEspaço = (t) => t.length > 0 && /^\s+$/.test(t);
+
+export const caractere_éLetra = (c) => /^\p{L}$/u.test(c.c);
+export const caractere_éDígito = (c) => /^[0-9]$/.test(c.c);
+export const caractere_éEspaço = (c) => /^\s$/.test(c.c);
+export const caractere_maiúsculo = (c) => car(c.c.toUpperCase());
+export const caractere_minúsculo = (c) => car(c.c.toLowerCase());
+export const caractere_código = (c) => BigInt(c.c.codePointAt(0));
+export const caractere_comparar = (c, o) => texto_comparar(c.c, o.c);
+
+export const inteiro_comparar = (n, o) => (n < o ? -1n : n > o ? 1n : 0n);
+export const real_comparar = inteiro_comparar;
+export const inteiro_éPar = (n) => n % 2n === 0n;
+export const inteiro_éÍmpar = (n) => n % 2n !== 0n;
+export const inteiro_éPrimo = _é_primo;
+export const inteiro_absoluto = (n) => (n < 0n ? -n : n);
+export const inteiro_paraBinário = (n) => n.toString(2);
+export const inteiro_paraHexadecimal = (n) => n.toString(16).toUpperCase();
+export const inteiro_formatar = (n, casas_ = null) => (casas_ === null || casas_ === undefined ? n.toString() : formatar(Number(n), casas_));
+export const inteiro_raiz = (n) => raiz(n);
+export function inteiro_potência(n, e) {
+  if (e < 0n) throw new ErroAritmético("expoente negativo em potência de inteiros");
+  return n ** e;
+}
+export const inteiro_mdc = _mdc;
+export const inteiro_mmc = (a, b) => matemática.mmc(a, b);
+export const inteiro_limitar = (n, a, b) => (n < a ? a : n > b ? b : n);
+export const real_limitar = inteiro_limitar;
+
+export const real_arredondar = (x, casas_ = null) => arredondar(x, casas_);
+export const real_arredondarParaBaixo = (x) => BigInt(Math.floor(x));
+export const real_arredondarParaCima = (x) => BigInt(Math.ceil(x));
+export const real_truncar = (x) => BigInt(Math.trunc(x));
+export const real_absoluto = (x) => Math.abs(x);
+export const real_formatar = (x, casas_ = null) => formatar(x, casas_);
+export const real_raiz = (x) => raiz(x);
+export const real_potência = (x, e) => x ** _num(e);
+export const real_éFinito = (x) => Number.isFinite(x);
+export const real_éNaN = (x) => Number.isNaN(x);
+
+export const vetor_tamanho = (v) => BigInt(v.length);
+export const vetor_vazio = (v) => v.length === 0;
+export function vetor_adicionar(v, ...itens) {
+  v.push(...itens);
+  return v;
+}
+export const vetor_empilhar = vetor_adicionar;
+export const vetor_inserir = (v, p, item) => {
+  v.splice(Number(p), 0, item);
+};
+export function vetor_remover(v, p) {
+  const n = Number(p);
+  if (n < 0 || n >= v.length) throw _fora(n, v.length, "vetor");
+  return v.splice(n, 1)[0];
+}
+export function vetor_removerÚltimo(v) {
+  if (v.length === 0) throw new ErroDeÍndice("removerÚltimo de um vetor vazio");
+  return v.pop();
+}
+export function vetor_removerPrimeiro(v) {
+  if (v.length === 0) throw new ErroDeÍndice("removerPrimeiro de um vetor vazio");
+  return v.shift();
+}
+export const vetor_inclui = (v, item) => v.some((x) => igual(x, item));
+export const vetor_contém = vetor_inclui;
+export function vetor_índice(v, item) {
+  const i = v.findIndex((x) => igual(x, item));
+  return i < 0 ? null : BigInt(i);
+}
+export const vetor_contar = (v, item) => BigInt(v.filter((x) => igual(x, item)).length);
+export const vetor_inverter = (v) => v.slice().reverse();
+export const vetor_ordenar = (v, comparador = null) => {
+  v.sort(_comparador(comparador));
+};
+export const vetor_ordenarPor = (v, chave) => {
+  const c = _comparador(null);
+  v.sort((a, b) => c(chave(a), chave(b)));
+};
+export const vetor_juntar = (v, sep = ", ") => v.map((x) => texto(x)).join(sep);
+export function vetor_primeiro(v) {
+  if (v.length === 0) throw new ErroDeÍndice("primeiro de um vetor vazio");
+  return v[0];
+}
+export function vetor_último(v) {
+  if (v.length === 0) throw new ErroDeÍndice("último de um vetor vazio");
+  return v[v.length - 1];
+}
+export const vetor_copiar = (v) => v.slice();
+export const vetor_limpar = (v) => {
+  v.length = 0;
+};
+export function vetor_fatiar(v, início, fim = null) {
+  const [a, b] = _limites(v.length, início, fim);
+  return v.slice(a, b);
+}
+export const vetor_mapear = (v, f) => v.map((x) => f(x));
+export const vetor_filtrar = (v, f) => v.filter((x) => f(x));
+export const vetor_filtrarPor = vetor_filtrar;
+export const vetor_reduzir = (v, f, inicial) => reduzir(v, f, inicial);
+export const vetor_somar = (v) => somar(v);
+export const vetor_máximo = (v) => _extremo([v], null, true);
+export const vetor_mínimo = (v) => _extremo([v], null, false);
+export function vetor_média(v) {
+  if (v.length === 0) throw new ErroAritmético("média de um vetor vazio");
+  return _num(somar(v)) / v.length;
+}
+export const vetor_enumerar = (v) => enumerar(v);
+export const vetor_algum = (v, f) => v.some((x) => f(x));
+export const vetor_todos = (v, f) => v.every((x) => f(x));
+export const vetor_trocar = (v, i, j) => {
+  [v[Number(i)], v[Number(j)]] = [v[Number(j)], v[Number(i)]];
+};
+export const vetor_concatenar = (v, ...outros) => v.concat(...outros.map((o) => Array.from(o)));
+export const vetor_paraTupla = (v) => tup(...v);
+export const vetor_embaralhar = (v) => aleatório.embaralhar(v);
+export function vetor_buscaBinária(v, item) {
+  let a = 0;
+  let b = v.length - 1;
+  while (a <= b) {
+    const m = (a + b) >> 1;
+    if (igual(v[m], item)) return BigInt(m);
+    if (menor(v[m], item)) a = m + 1;
+    else b = m - 1;
+  }
+  return null;
+}
+export function vetor_únicos(v) {
+  const r = [];
+  for (const x of v) if (!r.some((y) => igual(x, y))) r.push(x);
+  return r;
+}
+export function vetor_agrupar(v, chave) {
+  const d = new Dicionario();
+  for (const x of v) {
+    const k = chave(x);
+    if (!d.has(k)) d.set(k, []);
+    d.get(k).push(x);
+  }
+  return d;
+}
+export function vetor_janelas(v, n) {
+  const r = [];
+  for (let i = 0; i + Number(n) <= v.length; i++) r.push(v.slice(i, i + Number(n)));
+  return r;
+}
+export function vetor_pedaços(v, n) {
+  const r = [];
+  for (let i = 0; i < v.length; i += Number(n)) r.push(v.slice(i, i + Number(n)));
+  return r;
+}
+export const vetor_zipar = (v, o) => zipar(v, o);
+export const vetor_encontrar = encontrar;
+export const vetor_encontrarÍndice = encontrarÍndice;
+export const vetor_encontrarÚltimo = encontrarÚltimo;
+export const vetor_encontrarÚltimoÍndice = encontrarÚltimoÍndice;
+export const vetor_paraCada = paraCada;
+
+export const dicionário_tamanho = (d) => BigInt(d.size);
+export const dicionário_vazio = (d) => d.size === 0;
+export const dicionário_chaves = (d) => [...d.keys()];
+export const dicionário_valores = (d) => [...d.values()];
+export const dicionário_itens = (d) => [...d.entries()];
+export const dicionário_contém = (d, k) => d.has(k);
+export const dicionário_obter = (d, k, se_ausente = null) => d.obter(k, se_ausente);
+export const dicionário_remover = (d, k) => d.delete(k);
+export const dicionário_limpar = (d) => d.clear();
+export function dicionário_mesclar(d, outro) {
+  const r = new Dicionario(d.entries());
+  for (const [k, v] of outro) r.set(k, v);
+  return r;
+}
+export const dicionário_concatenar = dicionário_mesclar;
+export function dicionário_definirSeAusente(d, k, v) {
+  if (!d.has(k)) d.set(k, v);
+  return d.get(k);
+}
+export const dicionário_contar = (d, valor) => BigInt([...d.values()].filter((x) => igual(x, valor)).length);
+
+export const tupla_tamanho = (t) => BigInt(t.length);
+export const tupla_paraVetor = (t) => Array.from(t);
+export const tupla_paraTexto = (t) => texto(t);
+
+export const intervalo_paraVetor = (iv) => Array.from(iv);
+export const intervalo_tamanho = (iv) => BigInt(iv.size);
+
+export const conjunto_tamanho = (c) => BigInt(c.size);
+export const conjunto_vazio = (c) => c.size === 0;
+export const conjunto_adicionar = (c, x) => {
+  c.adicionar(x);
+};
+export const conjunto_remover = (c, x) => c.delete(x);
+export const conjunto_contém = (c, x) => c.has(x);
+export const conjunto_união = (c, o) => new Conjunto([...c, ...o]);
+export const conjunto_interseção = (c, o) => new Conjunto([...c].filter((x) => o.has(x)));
+export const conjunto_diferença = (c, o) => new Conjunto([...c].filter((x) => !o.has(x)));
+export const conjunto_diferençaSimétrica = (c, o) => new Conjunto([...[...c].filter((x) => !o.has(x)), ...[...o].filter((x) => !c.has(x))]);
+export const conjunto_éSubconjunto = (c, o) => [...c].every((x) => o.has(x));
+export const conjunto_paraVetor = (c) => [...c];
+export const conjunto_limpar = (c) => c._m.clear();
