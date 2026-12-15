@@ -949,6 +949,16 @@
     aoMudarCodigo({ mudou: true });
   });
   for (const ev of ['keyup', 'click', 'select']) ta.addEventListener(ev, mostrarProblemaDaLinha);
+  for (const ev of ['keyup', 'click', 'select', 'input', 'focus']) ta.addEventListener(ev, mostrarPosicao);
+
+  /** Linha e coluna do cursor, no rodapé. */
+  function mostrarPosicao() {
+    const antes = ta.value.slice(0, ta.selectionStart);
+    const linha = antes.split('\n').length;
+    const coluna = ta.selectionStart - antes.lastIndexOf('\n');
+    const sel = Math.abs(ta.selectionEnd - ta.selectionStart);
+    $('posicaoCursor').textContent = `linha ${linha}, coluna ${coluna}` + (sel ? ` (${sel} selecionados)` : '');
+  }
 
   function mostrarProblemaDaLinha() {
     const caixa = $('problemaDaLinha');
@@ -2468,6 +2478,7 @@
 
   $('btExecutar').addEventListener('click', executar);
   $('btPasso').addEventListener('click', passoAPasso);
+  $('btPassoVazio').addEventListener('click', passoAPasso);
   $('btParar').addEventListener('click', parar);
   $('formLeia').addEventListener('submit', (ev) => {
     ev.preventDefault();
