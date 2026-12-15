@@ -110,6 +110,39 @@
   classe: (nome_pontuado
     (identificador) @constructor .))
 
+(apelido_tipo
+  nome: (identificador) @type.definition)
+
+; Padrões ---------------------------------------------------------------
+
+((identificador) @variable.builtin
+  (#eq? @variable.builtin "_"))
+
+(padrao_construtor
+  nome: (identificador) @constructor)
+
+(padrao_construtor
+  nome: (nome_pontuado
+    (identificador) @constructor .))
+
+(campo_padrao
+  nome: (identificador) @variable.member)
+
+(campo_padrao_registro
+  campo: (identificador) @variable.member)
+
+((padrao_tipo
+  tipo: (identificador) @type.builtin)
+  (#any-of? @type.builtin
+    "inteiro" "inteiroGrande" "real" "decimal" "lógico" "logico"
+    "caractere" "texto" "vetor" "dicionário" "dicionario" "conjunto"))
+
+(padrao_tipo
+  tipo: (_) @type)
+
+(numero_negativo
+  "-" @number)
+
 ; Módulos ---------------------------------------------------------------
 
 (importacao
@@ -120,6 +153,9 @@
 
 (importacao
   apelido: (identificador) @module)
+
+(declaracao_modulo
+  nome: (identificador) @module)
 
 ; Decoradores e rótulos ------------------------------------------------
 
@@ -133,6 +169,9 @@
 (instrucao_sustar
   rotulo: (identificador) @label)
 
+(laco_valor
+  rotulo: (identificador) @label)
+
 (instrucao_continua
   rotulo: (identificador) @label)
 
@@ -140,8 +179,13 @@
 
 (diretiva
   "#" @keyword.directive
-  ["nível" "paradigma"] @keyword.directive
-  valor: (identificador) @constant.builtin)
+  ["nível" "paradigma" "dicas" "formas"] @keyword.directive)
+
+(diretiva
+  valor: (valor_diretiva) @constant.builtin)
+
+(diretiva
+  codigo: (identificador) @constant)
 
 ; Palavras reservadas ---------------------------------------------------
 
@@ -180,6 +224,37 @@
 
 (instrucao_para_cada
   "em" @keyword.repeat)
+
+(clausula_para
+  "em" @keyword.repeat)
+
+(contar_operacoes
+  [
+    "contar"
+    "operações"
+    "em"
+  ] @keyword.repeat)
+
+(clausula_se
+  "se" @keyword.conditional)
+
+(laco_valor
+  "senão" @keyword.conditional)
+
+(expressao_medir
+  "medir" @function.builtin)
+
+(apelido_tipo
+  "tipo" @keyword.type)
+
+(substituicao
+  "substituir" @keyword.modifier)
+
+(declaracao_modulo
+  "módulo" @keyword.import)
+
+(importacao_dinamica
+  "importar" @keyword.import)
 
 [
   "tente"
@@ -266,6 +341,16 @@
 
 (texto_cru) @string.special
 
+(regex
+  [
+    "r/"
+    "/"
+  ] @string.regexp)
+
+(padrao_regex) @string.regexp
+
+(opcoes_regex) @character.special
+
 (caractere) @character
 
 (sequencia_escape) @string.escape
@@ -342,8 +427,12 @@
   "}"
 ] @punctuation.bracket
 
-(conjunto
-  "#" @punctuation.special)
+[
+  (conjunto
+    "#" @punctuation.special)
+  (compreensao_conjunto
+    "#" @punctuation.special)
+]
 
 [
   ","

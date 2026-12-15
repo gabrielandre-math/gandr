@@ -1,0 +1,373 @@
+======================================================================
+Padrões de enumeração com guarda
+======================================================================
+
+escolha forma {
+    caso Círculo(r) se r > 10: escreva("grande")
+    caso Círculo(0): escreva("ponto")
+    caso Forma.Retângulo(_, 1): escreva("faixa")
+    caso Planeta.Terra: escreva("casa")
+    caso _: escreva("outro")
+}
+
+----------------------------------------------------------------------
+
+(programa
+  (instrucao_escolha
+    (identificador)
+    (caso
+      (padrao_construtor
+        (identificador)
+        (identificador))
+      (expressao_binaria
+        (identificador)
+        (inteiro))
+      (instrucao_expressao
+        (chamada
+          (identificador)
+          (argumentos
+            (texto
+              (conteudo_texto))))))
+    (caso
+      (padrao_construtor
+        (identificador)
+        (inteiro))
+      (instrucao_expressao
+        (chamada
+          (identificador)
+          (argumentos
+            (texto
+              (conteudo_texto))))))
+    (caso
+      (padrao_construtor
+        (nome_pontuado
+          (identificador)
+          (identificador))
+        (identificador)
+        (inteiro))
+      (instrucao_expressao
+        (chamada
+          (identificador)
+          (argumentos
+            (texto
+              (conteudo_texto))))))
+    (caso
+      (nome_pontuado
+        (identificador)
+        (identificador))
+      (instrucao_expressao
+        (chamada
+          (identificador)
+          (argumentos
+            (texto
+              (conteudo_texto))))))
+    (caso
+      (identificador)
+      (instrucao_expressao
+        (chamada
+          (identificador)
+          (argumentos
+            (texto
+              (conteudo_texto))))))))
+
+======================================================================
+Padrões com campos nomeados e aninhados
+======================================================================
+
+escolha s {
+    caso Segmento(inicio: Ponto(y: a), fim: Ponto(y: b)) se a == b:
+        escreva("horizontal")
+    caso Par(a: 1, 2):
+        escreva("par")
+}
+
+----------------------------------------------------------------------
+
+(programa
+  (instrucao_escolha
+    (identificador)
+    (caso
+      (padrao_construtor
+        (identificador)
+        (campo_padrao
+          (identificador)
+          (padrao_construtor
+            (identificador)
+            (campo_padrao
+              (identificador)
+              (identificador))))
+        (campo_padrao
+          (identificador)
+          (padrao_construtor
+            (identificador)
+            (campo_padrao
+              (identificador)
+              (identificador)))))
+      (expressao_binaria
+        (identificador)
+        (identificador))
+      (instrucao_expressao
+        (chamada
+          (identificador)
+          (argumentos
+            (texto
+              (conteudo_texto))))))
+    (caso
+      (padrao_construtor
+        (identificador)
+        (campo_padrao
+          (identificador)
+          (inteiro))
+        (inteiro))
+      (instrucao_expressao
+        (chamada
+          (identificador)
+          (argumentos
+            (texto
+              (conteudo_texto))))))))
+
+======================================================================
+Padrões de tipo, alternativas e intervalos
+======================================================================
+
+escolha v {
+    caso inteiro n se n > 0: escreva(n)
+    caso Gato g: escreva(g.nome)
+    caso 1 | 2 | 3: escreva("pequeno")
+    caso "sábado" | "domingo": escreva("fim de semana")
+    caso 4..=9: escreva("médio")
+    caso -1: escreva("menos um")
+    caso nulo: escreva("nada")
+    padrão: escreva("?")
+}
+
+----------------------------------------------------------------------
+
+(programa
+  (instrucao_escolha
+    (identificador)
+    (caso
+      (padrao_tipo
+        (identificador)
+        (identificador))
+      (expressao_binaria
+        (identificador)
+        (inteiro))
+      (instrucao_expressao
+        (chamada
+          (identificador)
+          (argumentos
+            (identificador)))))
+    (caso
+      (padrao_tipo
+        (identificador)
+        (identificador))
+      (instrucao_expressao
+        (chamada
+          (identificador)
+          (argumentos
+            (acesso_membro
+              (identificador)
+              (identificador))))))
+    (caso
+      (padrao_alternativas
+        (inteiro)
+        (inteiro)
+        (inteiro))
+      (instrucao_expressao
+        (chamada
+          (identificador)
+          (argumentos
+            (texto
+              (conteudo_texto))))))
+    (caso
+      (padrao_alternativas
+        (texto
+          (conteudo_texto))
+        (texto
+          (conteudo_texto)))
+      (instrucao_expressao
+        (chamada
+          (identificador)
+          (argumentos
+            (texto
+              (conteudo_texto))))))
+    (caso
+      (padrao_intervalo
+        (inteiro)
+        (inteiro))
+      (instrucao_expressao
+        (chamada
+          (identificador)
+          (argumentos
+            (texto
+              (conteudo_texto))))))
+    (caso
+      (numero_negativo
+        (inteiro))
+      (instrucao_expressao
+        (chamada
+          (identificador)
+          (argumentos
+            (texto
+              (conteudo_texto))))))
+    (caso
+      (nulo)
+      (instrucao_expressao
+        (chamada
+          (identificador)
+          (argumentos
+            (texto
+              (conteudo_texto))))))
+    (caso_padrao
+      (instrucao_expressao
+        (chamada
+          (identificador)
+          (argumentos
+            (texto
+              (conteudo_texto))))))))
+
+======================================================================
+Padrões de tupla e de vetor
+======================================================================
+
+escolha p {
+    caso (0, _) | (_, 0): escreva("eixo")
+    caso (x, y) se x == y: escreva("diagonal")
+    caso []: escreva("vazio")
+    caso [x, ...resto]: escreva(resto)
+    caso [primeiro, ...meio, último]: escreva(meio)
+    caso [(nome, _), ..._]: escreva(nome)
+}
+
+----------------------------------------------------------------------
+
+(programa
+  (instrucao_escolha
+    (identificador)
+    (caso
+      (padrao_alternativas
+        (padrao_tupla
+          (inteiro)
+          (identificador))
+        (padrao_tupla
+          (identificador)
+          (inteiro)))
+      (instrucao_expressao
+        (chamada
+          (identificador)
+          (argumentos
+            (texto
+              (conteudo_texto))))))
+    (caso
+      (padrao_tupla
+        (identificador)
+        (identificador))
+      (expressao_binaria
+        (identificador)
+        (identificador))
+      (instrucao_expressao
+        (chamada
+          (identificador)
+          (argumentos
+            (texto
+              (conteudo_texto))))))
+    (caso
+      (padrao_vetor)
+      (instrucao_expressao
+        (chamada
+          (identificador)
+          (argumentos
+            (texto
+              (conteudo_texto))))))
+    (caso
+      (padrao_vetor
+        (identificador)
+        (padrao_resto
+          (identificador)))
+      (instrucao_expressao
+        (chamada
+          (identificador)
+          (argumentos
+            (identificador)))))
+    (caso
+      (padrao_vetor
+        (identificador)
+        (padrao_resto
+          (identificador))
+        (identificador))
+      (instrucao_expressao
+        (chamada
+          (identificador)
+          (argumentos
+            (identificador)))))
+    (caso
+      (padrao_vetor
+        (padrao_tupla
+          (identificador)
+          (identificador))
+        (padrao_resto
+          (identificador)))
+      (instrucao_expressao
+        (chamada
+          (identificador)
+          (argumentos
+            (identificador)))))))
+
+======================================================================
+Se var e enquanto var
+======================================================================
+
+se var achado = procurar(nomes, letra) {
+    escreva(achado)
+} senão {
+    escreva("não achei")
+}
+se var [primeiro] = nomes { escreva(primeiro) }
+enquanto var nó = atual {
+    atual = nó.próximo
+}
+
+----------------------------------------------------------------------
+
+(programa
+  (instrucao_se
+    (identificador)
+    (chamada
+      (identificador)
+      (argumentos
+        (identificador)
+        (identificador)))
+    (bloco
+      (instrucao_expressao
+        (chamada
+          (identificador)
+          (argumentos
+            (identificador)))))
+    (clausula_senao
+      (bloco
+        (instrucao_expressao
+          (chamada
+            (identificador)
+            (argumentos
+              (texto
+                (conteudo_texto))))))))
+  (instrucao_se
+    (padrao_vetor
+      (identificador))
+    (identificador)
+    (bloco
+      (instrucao_expressao
+        (chamada
+          (identificador)
+          (argumentos
+            (identificador))))))
+  (instrucao_enquanto
+    (identificador)
+    (identificador)
+    (bloco
+      (atribuicao
+        (identificador)
+        (acesso_membro
+          (identificador)
+          (identificador))))))

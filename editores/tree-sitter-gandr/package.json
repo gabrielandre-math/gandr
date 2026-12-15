@@ -26,7 +26,9 @@
     "testar": "tree-sitter test",
     "analisar": "tree-sitter parse",
     "analisar-tudo": "tree-sitter parse -q -s '../../conformidade/**/*.gandr' '../../exemplos/**/*.gandr'",
-    "compilar": "tree-sitter build"
+    "compilar": "tree-sitter build",
+    "conformidade": "node test/conformidade.js",
+    "conferir-gramatica": "node test/conformidade.js --gramatica"
   },
   "devDependencies": {
     "tree-sitter-cli": "^0.27.3"

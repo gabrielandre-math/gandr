@@ -1,0 +1,608 @@
+======================================================================
+Diretivas de dicas, formas e níveis da turma
+======================================================================
+
+#nível sem-ordenar
+#dicas desligar D0003, W0101
+#formas imperativa
+escreva(1)
+
+----------------------------------------------------------------------
+
+(programa
+  (diretiva
+    (valor_diretiva))
+  (diretiva
+    (valor_diretiva)
+    (identificador)
+    (identificador))
+  (diretiva
+    (valor_diretiva))
+  (instrucao_expressao
+    (chamada
+      (identificador)
+      (argumentos
+        (inteiro)))))
+
+======================================================================
+Substituir uma declaração do enunciado
+======================================================================
+
+substituir função somar(a: inteiro, b: inteiro): inteiro { retorna a + b }
+substituir var texto = "outro"
+
+----------------------------------------------------------------------
+
+(programa
+  (substituicao
+    (declaracao_funcao
+      (identificador)
+      (parametros
+        (parametro
+          (identificador)
+          (tipo_simples
+            (identificador)))
+        (parametro
+          (identificador)
+          (tipo_simples
+            (identificador))))
+      (tipo_simples
+        (identificador))
+      (bloco
+        (instrucao_retorna
+          (expressao_binaria
+            (identificador)
+            (identificador))))))
+  (substituicao
+    (declaracao_variavel
+      (identificador)
+      (texto
+        (conteudo_texto)))))
+
+======================================================================
+Declaração de módulo e importação dinâmica
+======================================================================
+
+módulo formas
+var m = importar("_modulos/saudacao")
+
+----------------------------------------------------------------------
+
+(programa
+  (declaracao_modulo
+    (identificador))
+  (declaracao_variavel
+    (identificador)
+    (importacao_dinamica
+      (texto
+        (conteudo_texto)))))
+
+======================================================================
+Apelido de tipo
+======================================================================
+
+tipo Matriz = real[][]
+tipo Par = (inteiro, texto)
+
+----------------------------------------------------------------------
+
+(programa
+  (apelido_tipo
+    (identificador)
+    (tipo_vetor
+      (tipo_vetor
+        (tipo_simples
+          (identificador)))))
+  (apelido_tipo
+    (identificador)
+    (tipo_tupla
+      (tipo_simples
+        (identificador))
+      (tipo_simples
+        (identificador)))))
+
+======================================================================
+Desestruturação
+======================================================================
+
+var [primeiro, ...resto] = lista
+var {nome, idade: i} = pessoa
+var (q, r) = dividir(7, 2)
+para cada [a, b] em pares { escreva(a, b) }
+
+----------------------------------------------------------------------
+
+(programa
+  (declaracao_variavel
+    (padrao_vetor
+      (identificador)
+      (padrao_resto
+        (identificador)))
+    (identificador))
+  (declaracao_variavel
+    (padrao_registro
+      (campo_padrao_registro
+        (identificador))
+      (campo_padrao_registro
+        (identificador)
+        (identificador)))
+    (identificador))
+  (declaracao_variavel
+    (padrao_tupla
+      (identificador)
+      (identificador))
+    (chamada
+      (identificador)
+      (argumentos
+        (inteiro)
+        (inteiro))))
+  (instrucao_para_cada
+    (padrao_vetor
+      (identificador)
+      (identificador))
+    (identificador)
+    (bloco
+      (instrucao_expressao
+        (chamada
+          (identificador)
+          (argumentos
+            (identificador)
+            (identificador)))))))
+
+======================================================================
+Compreensões
+======================================================================
+
+escreva([x * x para cada x em 0..10 se x % 2 == 0])
+escreva({n: n.tamanho() para cada n em nomes})
+escreva(#{c para cada c em "banana"})
+var pares = [(a, b) para cada a em 1..3 para cada b em 1..3 se a != b]
+
+----------------------------------------------------------------------
+
+(programa
+  (instrucao_expressao
+    (chamada
+      (identificador)
+      (argumentos
+        (compreensao_vetor
+          (expressao_binaria
+            (identificador)
+            (identificador))
+          (clausula_para
+            (identificador)
+            (intervalo
+              (inteiro)
+              (inteiro)))
+          (clausula_se
+            (expressao_binaria
+              (expressao_binaria
+                (identificador)
+                (inteiro))
+              (inteiro)))))))
+  (instrucao_expressao
+    (chamada
+      (identificador)
+      (argumentos
+        (compreensao_dicionario
+          (identificador)
+          (chamada
+            (acesso_membro
+              (identificador)
+              (identificador))
+            (argumentos))
+          (clausula_para
+            (identificador)
+            (identificador))))))
+  (instrucao_expressao
+    (chamada
+      (identificador)
+      (argumentos
+        (compreensao_conjunto
+          (identificador)
+          (clausula_para
+            (identificador)
+            (texto
+              (conteudo_texto)))))))
+  (declaracao_variavel
+    (identificador)
+    (compreensao_vetor
+      (tupla
+        (identificador)
+        (identificador))
+      (clausula_para
+        (identificador)
+        (intervalo
+          (inteiro)
+          (inteiro)))
+      (clausula_para
+        (identificador)
+        (intervalo
+          (inteiro)
+          (inteiro)))
+      (clausula_se
+        (expressao_binaria
+          (identificador)
+          (identificador))))))
+
+======================================================================
+Fatias e intervalos com passo
+======================================================================
+
+escreva(v[1:3], v[:2], v[3:], v[:], v[::2], v[::-1])
+para cada i em 1..10 passo 2 { escreva(i) }
+
+----------------------------------------------------------------------
+
+(programa
+  (instrucao_expressao
+    (chamada
+      (identificador)
+      (argumentos
+        (fatia
+          (identificador)
+          (inteiro)
+          (inteiro))
+        (fatia
+          (identificador)
+          (inteiro))
+        (fatia
+          (identificador)
+          (inteiro))
+        (fatia
+          (identificador))
+        (fatia
+          (identificador)
+          (inteiro))
+        (fatia
+          (identificador)
+          (expressao_unaria
+            (inteiro))))))
+  (instrucao_para_cada
+    (identificador)
+    (intervalo
+      (inteiro)
+      (inteiro)
+      (inteiro))
+    (bloco
+      (instrucao_expressao
+        (chamada
+          (identificador)
+          (argumentos
+            (identificador)))))))
+
+======================================================================
+Laço como valor
+======================================================================
+
+var achou = para cada x em v { se x > 10 { sustar x } } senão { -1 }
+var q = fazer { n += 1 } enquanto n < 3 senão { 0 }
+var par = externo: para cada a em [1, 2, 3] {
+    para cada b em [4, 5] { sustar externo a * b }
+}
+escreva(texto(para cada x em v { se x > 4 { sustar x } } senão { 0 }))
+
+----------------------------------------------------------------------
+
+(programa
+  (declaracao_variavel
+    (identificador)
+    (laco_valor
+      (instrucao_para_cada
+        (identificador)
+        (identificador)
+        (bloco
+          (instrucao_se
+            (expressao_binaria
+              (identificador)
+              (inteiro))
+            (bloco
+              (instrucao_sustar
+                (identificador))))))
+      (bloco_valor
+        (expressao_unaria
+          (inteiro)))))
+  (declaracao_variavel
+    (identificador)
+    (laco_valor
+      (instrucao_fazer
+        (bloco
+          (atribuicao
+            (identificador)
+            (inteiro)))
+        (expressao_binaria
+          (identificador)
+          (inteiro)))
+      (bloco_valor
+        (inteiro))))
+  (declaracao_variavel
+    (identificador)
+    (laco_valor
+      (identificador)
+      (instrucao_para_cada
+        (identificador)
+        (vetor
+          (inteiro)
+          (inteiro)
+          (inteiro))
+        (bloco
+          (instrucao_para_cada
+            (identificador)
+            (vetor
+              (inteiro)
+              (inteiro))
+            (bloco
+              (instrucao_sustar
+                (identificador)
+                (expressao_binaria
+                  (identificador)
+                  (identificador)))))))))
+  (instrucao_expressao
+    (chamada
+      (identificador)
+      (argumentos
+        (chamada
+          (identificador)
+          (argumentos
+            (laco_valor
+              (instrucao_para_cada
+                (identificador)
+                (identificador)
+                (bloco
+                  (instrucao_se
+                    (expressao_binaria
+                      (identificador)
+                      (inteiro))
+                    (bloco
+                      (instrucao_sustar
+                        (identificador))))))
+              (bloco_valor
+                (inteiro)))))))))
+
+======================================================================
+Medir e contar operações
+======================================================================
+
+var m = medir { alg.ordenarPorBolha(v) }
+contar operações(n * n) para n em [10, 20, 40] {
+    ordenar(gerar(n))
+}
+
+----------------------------------------------------------------------
+
+(programa
+  (declaracao_variavel
+    (identificador)
+    (expressao_medir
+      (bloco
+        (instrucao_expressao
+          (chamada
+            (acesso_membro
+              (identificador)
+              (identificador))
+            (argumentos
+              (identificador)))))))
+  (contar_operacoes
+    (expressao_binaria
+      (identificador)
+      (identificador))
+    (identificador)
+    (vetor
+      (inteiro)
+      (inteiro)
+      (inteiro))
+    (bloco
+      (instrucao_expressao
+        (chamada
+          (identificador)
+          (argumentos
+            (chamada
+              (identificador)
+              (argumentos
+                (identificador)))))))))
+
+======================================================================
+Regex literal e escapes
+======================================================================
+
+var cep = r/\d{5}-\d{3}/
+var palavra = r/^[a-z\/]+$/i
+escreva(`\x21`, "\x7A\e[0m")
+escreva(r / 2)
+
+----------------------------------------------------------------------
+
+(programa
+  (declaracao_variavel
+    (identificador)
+    (regex
+      (padrao_regex)))
+  (declaracao_variavel
+    (identificador)
+    (regex
+      (padrao_regex)
+      (opcoes_regex)))
+  (instrucao_expressao
+    (chamada
+      (identificador)
+      (argumentos
+        (caractere)
+        (texto
+          (sequencia_escape)
+          (sequencia_escape)
+          (conteudo_texto)))))
+  (instrucao_expressao
+    (chamada
+      (identificador)
+      (argumentos
+        (expressao_binaria
+          (identificador)
+          (inteiro))))))
+
+======================================================================
+Tendo com nome
+======================================================================
+
+tendo arquivo = novo Arquivo("dados.txt") como f {
+    escreva(f.ler())
+}
+
+----------------------------------------------------------------------
+
+(programa
+  (instrucao_tendo
+    (identificador)
+    (expressao_novo
+      (identificador)
+      (argumentos
+        (texto
+          (conteudo_texto))))
+    (identificador)
+    (bloco
+      (instrucao_expressao
+        (chamada
+          (identificador)
+          (argumentos
+            (chamada
+              (acesso_membro
+                (identificador)
+                (identificador))
+              (argumentos))))))))
+
+======================================================================
+Blocos estático e abstrato
+======================================================================
+
+abstrata classe Forma {
+    abstrato {
+        área(): real
+        perímetro(): real
+    }
+    estático {
+        contador: inteiro = 0
+        criar(): Forma { retorna novo Quadrado() }
+    }
+    contém(x: inteiro): lógico { retorna falso }
+}
+
+----------------------------------------------------------------------
+
+(programa
+  (declaracao_classe
+    (modificador)
+    (identificador)
+    (corpo_classe
+      (bloco_membros
+        (modificador)
+        (metodo
+          (identificador)
+          (parametros)
+          (tipo_simples
+            (identificador)))
+        (metodo
+          (identificador)
+          (parametros)
+          (tipo_simples
+            (identificador))))
+      (bloco_membros
+        (modificador)
+        (campo
+          (identificador)
+          (tipo_simples
+            (identificador))
+          (inteiro))
+        (metodo
+          (identificador)
+          (parametros)
+          (tipo_simples
+            (identificador))
+          (bloco
+            (instrucao_retorna
+              (expressao_novo
+                (identificador)
+                (argumentos))))))
+      (metodo
+        (identificador)
+        (parametros
+          (parametro
+            (identificador)
+            (tipo_simples
+              (identificador))))
+        (tipo_simples
+          (identificador))
+        (bloco
+          (instrucao_retorna
+            (falso)))))))
+
+======================================================================
+Decoradores de visualização
+======================================================================
+
+@visualizar(como: "pilha", topo: "itens")
+classe Pilha<T> {
+    privado itens: T[] = []
+}
+@visualizar
+função f() { }
+
+----------------------------------------------------------------------
+
+(programa
+  (declaracao_classe
+    (decorador
+      (identificador)
+      (argumentos_decorador
+        (argumento_nomeado
+          (identificador)
+          (texto
+            (conteudo_texto)))
+        (argumento_nomeado
+          (identificador)
+          (texto
+            (conteudo_texto)))))
+    (identificador)
+    (parametros_genericos
+      (parametro_generico
+        (identificador)))
+    (corpo_classe
+      (campo
+        (visibilidade)
+        (identificador)
+        (tipo_vetor
+          (tipo_simples
+            (identificador)))
+        (vetor))))
+  (declaracao_funcao
+    (decorador
+      (identificador))
+    (identificador)
+    (parametros)
+    (bloco)))
+
+======================================================================
+Palavras com acento decomposto
+======================================================================
+
+função dobro(n: inteiro): inteiro { retorna n * 2 }
+var média = 7.5
+
+----------------------------------------------------------------------
+
+(programa
+  (declaracao_funcao
+    (identificador)
+    (parametros
+      (parametro
+        (identificador)
+        (tipo_simples
+          (identificador))))
+    (tipo_simples
+      (identificador))
+    (bloco
+      (instrucao_retorna
+        (expressao_binaria
+          (identificador)
+          (inteiro)))))
+  (declaracao_variavel
+    (identificador)
+    (real)))

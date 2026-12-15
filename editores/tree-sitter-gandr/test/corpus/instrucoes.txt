@@ -9,7 +9,7 @@ escreva(1)
 
 (programa
   (diretiva
-    (identificador))
+    (valor_diretiva))
   (instrucao_expressao
     (chamada
       (identificador)
@@ -165,7 +165,7 @@ para (var i = 0; i < n; i++) { }
     (bloco))
   (instrucao_para_cada
     (identificador)
-    (expressao_binaria
+    (intervalo
       (inteiro)
       (identificador))
     (bloco))
@@ -252,7 +252,7 @@ escolha x {
             (texto
               (conteudo_texto))))))
     (caso
-      (expressao_binaria
+      (padrao_intervalo
         (inteiro)
         (inteiro))
       (instrucao_expressao
@@ -262,10 +262,9 @@ escolha x {
             (texto
               (conteudo_texto))))))
     (caso
-      (chamada
+      (padrao_construtor
         (identificador)
-        (argumentos
-          (identificador)))
+        (identificador))
       (instrucao_retorna
         (identificador)))
     (caso_padrao
