@@ -310,6 +310,7 @@ gandr exemplos/notas.gandr
 | `gandr exercicio empacotar exercicio.toml` | gera o `exercicio.json` que o editor web abre |
 | `gandr corrigir exercicio.toml respostas/` | corrige as respostas da turma: notas, CSV e relatórios |
 | `gandr ajuda texto.dividir` | explica uma palavra-chave, tipo, função, método ou módulo |
+| `gandr ajuda E3007` | explica um código de erro (como `ajuda("E3007")`; `ajuda(erro)` num `pegue` explica aquele erro) |
 | `gandr lsp` e `gandr dap` | servidor de linguagem e depurador para editores |
 | `gandr depurar --texto programa.gandr [--porta 4711]` | depurador em texto com comandos em português (`passo`, `continuar`, `pilha`, `variáveis`, `parar em 5`, `voltar`), pelo teclado ou por TCP local |
 | `gandr repl` ou só `gandr` | modo interativo |

@@ -385,3 +385,15 @@ fn grafico_de_contar_operacoes_em_svg() {
     assert!(texto(&s.stderr).contains("nenhum gráfico gravado"));
     assert!(!dir.join("nada.svg").exists());
 }
+
+#[test]
+fn ajuda_de_codigo_de_erro() {
+    let s = gandr(&["ajuda", "E3007"]);
+    assert!(s.status.success());
+    assert!(texto(&s.stdout).starts_with("E3007: índice fora dos limites"));
+    let s = gandr(&["ajuda", "e3012"]);
+    assert!(texto(&s.stdout).starts_with("E3012:"));
+    let s = gandr(&["ajuda", "E9999"]);
+    assert_eq!(s.status.code(), Some(1));
+    assert!(texto(&s.stderr).contains("Não há ajuda para `E9999`"));
+}

@@ -1,0 +1,12 @@
+var v = [1, 2, 3]
+tente {
+    escreva(v[10])
+} pegue (err) {
+    ajuda(err)
+}
+tente {
+    falhar Erro("meu erro")
+} pegue (err) {
+    ajuda(err)
+}
+ajuda("E3007")
