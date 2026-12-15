@@ -6,6 +6,7 @@
 
 mod ensino;
 mod modulos;
+pub mod regex;
 pub mod testador;
 
 use gandr_diagnosticos::sem_acentos;
