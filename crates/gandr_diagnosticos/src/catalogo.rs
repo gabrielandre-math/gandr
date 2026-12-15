@@ -60,7 +60,7 @@ catalogo! {
     "`sustar` e `continua` só existem dentro de um laço, e `retorna` só existe dentro de uma função. Fora deles não há para onde sair.";
 
     "E1007", "diretiva desconhecida",
-    "Diretivas começam com # no topo do arquivo. Há duas: #nível, com os níveis algoritmos1, algoritmos2, poo, estruturas e completo, e #dicas, que liga ou desliga avisos e dicas pelo código (sem códigos, vale para todas as dicas D).\n\nExemplo:\n    #nível algoritmos1\n    #dicas desligar D0003, D0010\n    #dicas ligar D0009";
+    "Diretivas começam com # no topo do arquivo. Há três: #nível, com os níveis algoritmos1, algoritmos2, poo, estruturas e completo; #dicas, que liga ou desliga avisos e dicas pelo código (sem códigos, vale para todas as dicas D); e #formas, que aceita só as palavras no imperativo (imperativa), só no infinitivo (infinitiva) ou as duas (ambas).\n\nExemplo:\n    #nível algoritmos1\n    #dicas desligar D0003, D0010\n    #dicas ligar D0009\n    #formas imperativa";
 
     "E1008", "recurso ainda não implementado",
     "Este recurso faz parte da especificação do Gandr, mas ainda não chegou nesta versão. O roteiro do projeto diz em qual fase ele entra (classes, exceções e módulos estão na fase 2).";
@@ -70,6 +70,9 @@ catalogo! {
 
     "E1010", "declaração de classe mal formada",
     "A declaração de classe tem uma combinação que o Gandr não aceita: herdar de duas classes, marcar como abstrata algo que não é classe, ou repetir um modificador.\n\nO Gandr tem herança simples: uma classe herda de uma só classe mãe. Para reunir comportamentos de várias fontes, use interfaces.\n\nErrado:\n    classe Pato herda Ave herda Nadador { }\n\nCerto:\n    interface Nadador { nadar() }\n    classe Pato herda Ave implementa Nadador { nadar() { escreva(\"nadando\") } }";
+
+    "E1020", "forma da palavra fora da escolhida em #formas",
+    "Várias palavras reservadas têm duas formas, imperativa e infinitiva: retorna/retornar, escolha/escolher, repita/repetir, continua/continuar, tente/tentar, pegue/pegar e faça/fazer. Sem diretiva, as duas valem. Com `#formas imperativa` no topo do arquivo, só a imperativa vale; com `#formas infinitiva`, só a infinitiva. Isso ajuda a turma a escrever do mesmo jeito.\n\nErrado:\n    #formas imperativa\n    função dobro(x: inteiro): inteiro { retornar x * 2 }\n\nCerto:\n    #formas imperativa\n    função dobro(x: inteiro): inteiro { retorna x * 2 }";
 
     "E1501", "caractere inesperado no dialeto",
     "O tradutor de dialetos (VisuAlg, Portugol Studio ou Delégua) encontrou um caractere que não faz parte da linguagem do arquivo. A posição indicada é a do arquivo original.\n\nErrado (VisuAlg):\n    x <- 10 $\n\nCerto:\n    x <- 10";

@@ -1,0 +1,20 @@
+erro[E1020]: `retorna` está no imperativo, mas o arquivo pede a forma infinitiva
+ --> formas_infinitiva_erros.gandr:3:5
+  |
+3 |     retorna x * 2
+  |     ^^^^^^^ escreva `retornar`
+  |
+  = explicação: a diretiva `#formas infinitiva` no topo do arquivo aceita só uma das formas de cada palavra
+  = sugestão: troque por `retornar`, ou apague a diretiva para aceitar as duas formas
+  = saiba mais: gandr explicar E1020
+
+erro[E1020]: `escolha` está no imperativo, mas o arquivo pede a forma infinitiva
+ --> formas_infinitiva_erros.gandr:6:1
+  |
+6 | escolha dobro(4) {
+  | ^^^^^^^ escreva `escolher`
+  |
+  = explicação: a diretiva `#formas infinitiva` no topo do arquivo aceita só uma das formas de cada palavra
+  = sugestão: troque por `escolher`, ou apague a diretiva para aceitar as duas formas
+  = saiba mais: gandr explicar E1020
+

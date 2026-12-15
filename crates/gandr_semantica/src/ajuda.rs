@@ -154,6 +154,8 @@ palavras! {
         "#nível algoritmos1";
     "#dicas" ["dicas"] => "Diretiva do topo do arquivo: liga ou desliga dicas pedagógicas pelo código.",
         "#dicas desligar D0003, D0009\n#dicas ligar D0009";
+    "#formas" ["formas"] => "Diretiva do topo do arquivo: aceita só a forma imperativa das palavras (retorna, escolha, tente), só a infinitiva (retornar, escolher, tentar) ou as duas (ambas, o padrão).",
+        "#formas imperativa";
 }
 
 /// Tipos embutidos: explicação e exemplo. O receptor (se houver) lista os métodos.

@@ -10,6 +10,7 @@ use crate::token::{fase_da_reservada, ParteTexto, Tk, Token};
 use gandr_diagnosticos::{Diagnostico, Span};
 use std::rc::Rc;
 
+mod formas;
 mod modulos;
 mod padroes;
 mod poo;
@@ -305,9 +306,14 @@ impl<'a> Parser<'a> {
             self.diretiva_dicas();
             return None;
         }
+        if self.eh_palavra("formas") {
+            self.avancar();
+            self.diretiva_formas();
+            return None;
+        }
         let ok = self.eh_palavra("nivel");
         if !ok {
-            self.erro_esperava("`nível` ou `dicas` depois de #");
+            self.erro_esperava("`nível`, `dicas` ou `formas` depois de #");
             self.sincronizar();
             return None;
         }

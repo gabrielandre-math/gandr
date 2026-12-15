@@ -46,6 +46,8 @@ Todas aceitam a forma sem acento. O lexador normaliza para um único token por c
 
 Formas infinitivas aceitas: `escrever`, `ler`, `retornar`, `escolher`, `tentar`, `pegar`, `continuar`, `importar`, `repetir`. A configuração do projeto escolhe `ambas` (padrão), `imperativa` ou `infinitiva` (a Delégua tem esse filtro só pela metade).
 
+*Estado:* a diretiva `#formas imperativa`, `#formas infinitiva` ou `#formas ambas` (padrão), no topo do arquivo, faz o filtro nos pares de palavras reservadas `retorna`/`retornar`, `escolha`/`escolher`, `repita`/`repetir`, `continua`/`continuar`, `tente`/`tentar`, `pegue`/`pegar` e `faça`/`fazer`; a forma recusada dá E1020 com a outra como sugestão. `importar` só tem uma forma. `escrever` e `ler` ainda não são sinônimos de `escreva` e `leia`, e por isso ficam fora do filtro.
+
 `quebrar` não existe (na Delégua é reservada e morta). O laço é interrompido com `sustar`.
 
 ### 2.4 Literais
