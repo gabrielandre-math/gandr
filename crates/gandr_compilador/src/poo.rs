@@ -65,6 +65,21 @@ impl<'a> Compilador<'a> {
         self.emitir(Op::GuardaNome(c), span);
     }
 
+    /// Marca a última instrução (um acesso a membro) para a máquina conferir
+    /// a visibilidade, quando o objeto tem tipo `qualquer`.
+    fn marcar_dinamico(&mut self, objeto: &Expr) {
+        let aberto = match self.a.tipos.get(&objeto.id) {
+            None => true,
+            Some(Tipo::Opcional(t)) => t.eh_aberto(),
+            Some(t) => t.eh_aberto(),
+        };
+        if aberto {
+            let p = &mut self.f().proto;
+            let i = p.codigo.len() as u32 - 1;
+            p.dinamicos.push(i);
+        }
+    }
+
     pub(crate) fn chama_metodo_nome(&mut self, nome: &str, n: usize, span: Span) {
         let c = self.texto_const(nome);
         self.emitir(Op::ChamaMetodoNome(c, n as u8), span);
@@ -185,7 +200,20 @@ impl<'a> Compilador<'a> {
                 .collect(),
             metodos: Vec::new(),
             tem_iniciar: false,
+            restritos: c
+                .membros
+                .iter()
+                .filter_map(|m| {
+                    let n = match m.visibilidade {
+                        Visibilidade::Publico => return None,
+                        Visibilidade::Protegido => 1,
+                        Visibilidade::Privado => 2,
+                    };
+                    Some((Rc::from(m.nome()), n))
+                })
+                .collect(),
         };
+        let classe_fora = self.classe_atual.replace(cc.global);
         // valores iniciais dos campos de instância
         let campos: Vec<(&Decl, &Option<Expr>)> = c
             .membros
@@ -249,6 +277,7 @@ impl<'a> Compilador<'a> {
             desc.metodos
                 .push((Rc::from(nome_metodo(*tipo, funcao).as_str()), mb.estatico));
         }
+        self.classe_atual = classe_fora;
         let p = &mut self.f().proto;
         p.classes.push(Rc::new(desc));
         let i = p.classes.len() as u32 - 1;
@@ -393,12 +422,14 @@ impl<'a> Compilador<'a> {
         if let Some(op) = op {
             self.emitir(Op::Dup, alvo.span);
             self.obtem_nome(nome, alvo.span);
+            self.marcar_dinamico(objeto);
             self.expr(valor);
             self.emitir(op_bin(op), valor.span);
         } else {
             self.expr(valor);
         }
         self.guarda_nome(nome, alvo.span);
+        self.marcar_dinamico(objeto);
     }
 
     // ----- expressões ----------------------------------------------------------
@@ -447,6 +478,7 @@ impl<'a> Compilador<'a> {
                 self.expr(objeto);
                 let n = self.argumentos(e.id, args);
                 self.chama_metodo_nome(nome, n, span);
+                self.marcar_dinamico(objeto);
                 true
             }
             _ => false,
@@ -507,6 +539,7 @@ impl<'a> Compilador<'a> {
             None => {
                 self.expr(objeto);
                 self.obtem_nome(nome, span);
+                self.marcar_dinamico(objeto);
             }
         }
     }

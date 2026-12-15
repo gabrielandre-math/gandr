@@ -40,6 +40,9 @@ pub struct ClasseRt {
     /// Nomes dos métodos declarados na própria classe (para `refletir`).
     pub nomes_metodos: Vec<Rc<str>>,
     pub nomes_estaticos: Vec<Rc<str>>,
+    /// Membros que não são públicos, inclusive os herdados: nome ->
+    /// (global da classe dona, 1 protegido ou 2 privado).
+    pub restritos: HashMap<Rc<str>, (u32, u8)>,
 }
 
 impl std::fmt::Debug for ClasseRt {

@@ -183,6 +183,10 @@ pub struct ClasseDesc {
     pub metodos: Vec<(Rc<str>, bool)>,
     /// Há uma closure que dá os valores iniciais dos campos (vem antes dos métodos).
     pub tem_iniciar: bool,
+    /// Membros declarados na própria classe que não são públicos:
+    /// (nome, 1 protegido ou 2 privado). A máquina confere quando o valor
+    /// tem tipo `qualquer` e o verificador não pôde conferir.
+    pub restritos: Vec<(Rc<str>, u8)>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -216,6 +220,12 @@ pub struct Proto {
     /// Para cada posição local: de que instrução a que instrução a variável
     /// existe para quem lê o programa (`u32::MAX` no início: nunca aparece).
     pub vida: Vec<(u32, u32)>,
+    /// Global da classe em cujo corpo esta função foi escrita (métodos e as
+    /// funções dentro deles), para conferir `privado` e `protegido`.
+    pub classe: Option<u32>,
+    /// Instruções de acesso a membro (em ordem) cujo objeto tem tipo
+    /// `qualquer`: só nelas a máquina confere a visibilidade.
+    pub dinamicos: Vec<u32>,
 }
 
 impl Proto {
