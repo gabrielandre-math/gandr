@@ -352,7 +352,11 @@ fn atribuidos(b: &[Instr]) -> HashSet<String> {
             Alvo::Nome(d) => {
                 s.insert(d.nome.clone());
             }
-            Alvo::Tupla(v, _) => v.iter().for_each(|x| nomes_alvo(x, s)),
+            Alvo::Tupla(..) | Alvo::Vetor { .. } | Alvo::Registro(..) => {
+                for d in a.nomes() {
+                    s.insert(d.nome.clone());
+                }
+            }
         }
     }
     visita(b, &mut s);

@@ -13,6 +13,7 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 mod compreensao;
+mod desestruturacao;
 mod laco_valor;
 mod poo;
 mod poo_expr;
@@ -1403,6 +1404,12 @@ impl<'c> Verificador<'c> {
                         }
                     }
                 }
+            }
+            Alvo::Vetor { itens, resto, span } => {
+                self.desestruturar_vetor(itens, resto.as_ref(), *span, tipo, constante, laco)
+            }
+            Alvo::Registro(campos, span) => {
+                self.desestruturar_registro(campos, *span, tipo, constante, laco)
             }
         }
     }
@@ -3563,7 +3570,7 @@ fn op_un_simbolo(op: OpUn) -> &'static str {
 fn nome_alvo(a: &Alvo) -> String {
     match a {
         Alvo::Nome(d) => d.nome.clone(),
-        Alvo::Tupla(..) => "x".into(),
+        Alvo::Tupla(..) | Alvo::Vetor { .. } | Alvo::Registro(..) => "x".into(),
     }
 }
 

@@ -4,6 +4,7 @@
 //! usam a pilha do Rust (os quadros ficam num vetor), então recursão profunda
 //! só para no limite configurado, com o erro E3020.
 
+pub mod desestruturar;
 pub mod extra;
 pub mod fatia;
 pub mod observar;
@@ -1371,6 +1372,12 @@ impl Vm {
                     let c = self.pop();
                     let r = tentar!(fatia::fatiar(&c, &inicio, &fim, &passo));
                     self.pilha.push(r);
+                }
+                Op::Desestruturar(n, resto) => {
+                    let v = self.pop();
+                    let partes = tentar!(desestruturar::separar(&v, n as usize, resto));
+                    self.contadores.acessos += n as u64;
+                    self.pilha.extend(partes.into_iter().rev());
                 }
                 Op::Memorizar => {
                     let f = self.pop();

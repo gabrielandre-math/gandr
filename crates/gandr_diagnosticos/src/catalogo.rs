@@ -77,6 +77,9 @@ catalogo! {
     "E1021", "parâmetro variádico mal declarado",
     "Um parâmetro variádico (`...nome`) recebe num vetor todos os argumentos que sobram depois dos outros parâmetros. Por isso ele fica sempre por último e não tem valor padrão: sem argumentos a mais, ele já recebe um vetor vazio.\n\nErrado:\n    função juntar(...partes: texto[], separador: texto) { }\n    função somar(...ns: inteiro[] = []) { }\n\nCerto:\n    função juntar(separador: texto, ...partes: texto[]) { }\n    função somar(...ns: inteiro[]) { }";
 
+    "E1022", "desestruturação mal escrita",
+    "`var [a, b, ...resto] = v` separa um vetor e `var {nome, idade} = r` separa campos. O resto (`...nome`) só existe na forma com colchetes e fica por último, porque recebe todos os elementos que sobram. Como os nomes recebem partes de um valor, a desestruturação sempre precisa de `=` e do valor.\n\nErrado:\n    var [primeiro, ...meio, último] = v\n    var {nome, ...outros} = pessoa\n    var [a, b]: inteiro[]\n\nCerto:\n    var [primeiro, ...resto] = v\n    var {nome, idade} = pessoa\n    var [a, b] = [1, 2]";
+
     "E1501", "caractere inesperado no dialeto",
     "O tradutor de dialetos (VisuAlg, Portugol Studio ou Delégua) encontrou um caractere que não faz parte da linguagem do arquivo. A posição indicada é a do arquivo original.\n\nErrado (VisuAlg):\n    x <- 10 $\n\nCerto:\n    x <- 10";
 
@@ -224,6 +227,9 @@ catalogo! {
     "E2061", "laço usado como valor com `sustar` errado",
     "Um laço pode ser usado como valor: `sustar valor` sai do laço e dá esse valor a ele; se o laço termina sem `sustar`, o valor é o do bloco `senão` (ou nulo, sem `senão`). O `sustar` com valor só tem sentido num laço usado assim, e todos os `sustar valor` e o `senão` precisam dar valores do mesmo tipo. Um `sustar` sem valor dentro desse laço dá nulo, e o tipo do laço vira opcional.\n\nErrado:\n    para cada x em v {\n        se x > 10 { sustar x }\n    }\n    var r = para cada x em v { se x > 10 { sustar x } } senão { \"nenhum\" }\n\nCerto:\n    var r = para cada x em v { se x > 10 { sustar x } } senão { -1 }\n    escreva(r)   // o primeiro valor acima de 10, ou -1";
 
+    "E2062", "valor que não pode ser desestruturado assim",
+    "Cada forma de desestruturação separa um tipo de valor: colchetes separam vetores (`var [a, b, ...resto] = v`), chaves separam campos de registros e objetos (`var {nome, idade} = pessoa`) e parênteses separam tuplas (`var (q, r) = divmod(17, 5)`). Cada nome recebe o tipo da parte que separa: num vetor de inteiros, `a` e `b` são inteiros e `resto` é um inteiro[]. Para pegar um campo com outro nome, escreva `{nome: n}`.\n\nErrado:\n    var [a, b] = (1, 2)\n    var {x} = [1, 2]\n\nCerto:\n    var (a, b) = (1, 2)\n    var [x, y] = [1, 2]";
+
     "E2067", "parâmetro variádico que não é vetor",
     "Os argumentos que sobram chegam ao parâmetro variádico juntos num vetor, então o tipo dele é sempre um vetor: `...valores: real[]` recebe cada argumento como real e, dentro da função, `valores` é um real[]. Sem tipo, cada argumento pode ser de qualquer tipo.\n\nErrado:\n    função média(...valores: real): real { }\n\nCerto:\n    função média(...valores: real[]): real {\n        se valores.tamanho() == 0 { retorna 0.0 }\n        retorna valores.somar() / valores.tamanho()\n    }\n    escreva(média(7.5, 8.0, 9.5))";
 
@@ -307,6 +313,9 @@ catalogo! {
 
     "E3061", "objeto sem o membro pedido",
     "Durante a execução, o objeto não tinha o campo ou método usado. Isso acontece quando o valor é de outro tipo do que o esperado (por exemplo, `qualquer`).";
+
+    "E3070", "vetor com tamanho diferente na desestruturação",
+    "Sem resto, `var [a, b] = v` precisa de um vetor com exatamente um elemento para cada nome; com resto, `var [a, b, ...resto] = v` precisa de pelo menos um elemento para cada nome antes do resto (o resto pode ficar vazio). Como o tamanho de um vetor só é conhecido durante a execução, a conferência acontece nesse momento.\n\nErrado:\n    var [a, b] = [1, 2, 3]\n\nCerto:\n    var [a, b, ...resto] = [1, 2, 3]   // resto é [3]";
 
     "E3099", "erro interno do Gandr",
     "Isto é um defeito do Gandr, não do seu programa. Por favor, relate em github.com/gabrielandre-math/gandr com o código que causou o erro.";

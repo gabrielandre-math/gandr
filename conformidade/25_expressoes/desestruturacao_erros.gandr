@@ -1,0 +1,10 @@
+registro Ponto {
+    x: inteiro
+    y: inteiro
+}
+var pt = Ponto(x: 1, y: 2)
+var [a, b] = pt
+var {x, z} = pt
+var {tamanho} = [1, 2]
+var [c, d] = (1, 2)
+escreva(a, b, x, z, tamanho, c, d)

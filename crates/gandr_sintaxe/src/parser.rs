@@ -783,6 +783,16 @@ impl<'a> Parser<'a> {
             );
             return Err(());
         }
+        if valores.is_empty() {
+            if let Some(a) = alvos.iter().find(|a| a.eh_desestruturacao()) {
+                self.diags.push(
+                    Diagnostico::erro("E1022", "desestruturação precisa de um valor")
+                        .em(a.span(), "de onde viriam estes valores?")
+                        .sugerindo("escreva o valor depois de `=`, como `var [a, b] = v`"),
+                );
+                return Err(());
+            }
+        }
         let span = self.desde(inicio);
         if alvos.len() == 1 && valores.len() <= 1 {
             return Ok(Instr {
@@ -855,9 +865,102 @@ impl<'a> Parser<'a> {
             self.ignora_nl -= 1;
             return Ok(Alvo::Tupla(v, self.desde(inicio)));
         }
+        if self.eh(&Tk::AbreColchete) {
+            return self.alvo_vetor();
+        }
+        if self.eh(&Tk::AbreChave) {
+            return self.alvo_registro();
+        }
         let (nome, span) = self.esperar_nome("um nome")?;
         let id = self.novo_id();
         Ok(Alvo::Nome(Decl { id, nome, span }))
+    }
+
+    /// `[a, b, ...resto]`
+    fn alvo_vetor(&mut self) -> R<Alvo> {
+        let inicio = self.avancar().span;
+        self.ignora_nl += 1;
+        let mut itens = Vec::new();
+        let mut resto: Option<Decl> = None;
+        let mut avisado = false;
+        while !self.eh(&Tk::FechaColchete) {
+            if let (Some(r), false) = (&resto, avisado) {
+                let s = self.olhar_span();
+                self.diags.push(
+                    Diagnostico::erro("E1022", "nada pode vir depois do resto")
+                        .em(s, "depois de `...` não vem mais nada")
+                        .tambem(r.span, "o resto")
+                        .com_nota(format!(
+                            "`...{}` fica com todos os elementos que sobram, por isso vem por último",
+                            r.nome
+                        )),
+                );
+                avisado = true;
+            }
+            if self.veio(&Tk::Reticencias) {
+                let (nome, span) = self.esperar_nome("o nome do resto")?;
+                let id = self.novo_id();
+                resto = Some(Decl { id, nome, span });
+            } else {
+                itens.push(self.alvo()?);
+            }
+            if !self.veio(&Tk::Virgula) {
+                break;
+            }
+        }
+        if itens.is_empty() && resto.is_none() {
+            self.erro_esperava("um nome dentro de `[ ]`");
+            return Err(());
+        }
+        self.esperar_fecha(Tk::FechaColchete, inicio)?;
+        self.ignora_nl -= 1;
+        Ok(Alvo::Vetor {
+            itens,
+            resto,
+            span: self.desde(inicio),
+        })
+    }
+
+    /// `{nome, idade}` ou `{nome: n, endereço: {cidade}}`
+    fn alvo_registro(&mut self) -> R<Alvo> {
+        let inicio = self.avancar().span;
+        self.ignora_nl += 1;
+        let mut campos = Vec::new();
+        while !self.eh(&Tk::FechaChave) {
+            if self.eh(&Tk::Reticencias) {
+                let s = self.olhar_span();
+                self.diags.push(
+                    Diagnostico::erro("E1022", "`...` não separa campos de um registro")
+                        .em(s, "resto só existe em `[ ]`")
+                        .com_nota(
+                            "nomeie cada campo que quer separar: `var {nome, idade} = pessoa`",
+                        ),
+                );
+                self.avancar();
+            }
+            let (campo, span) = self.esperar_nome("o nome de um campo")?;
+            let alvo = if self.veio(&Tk::DoisPontos) {
+                self.alvo()?
+            } else {
+                let id = self.novo_id();
+                Alvo::Nome(Decl {
+                    id,
+                    nome: campo.clone(),
+                    span,
+                })
+            };
+            campos.push(CampoAlvo { campo, span, alvo });
+            if !self.veio(&Tk::Virgula) {
+                break;
+            }
+        }
+        if campos.is_empty() {
+            self.erro_esperava("o nome de um campo dentro de `{ }`");
+            return Err(());
+        }
+        self.esperar_fecha(Tk::FechaChave, inicio)?;
+        self.ignora_nl -= 1;
+        Ok(Alvo::Registro(campos, self.desde(inicio)))
     }
 
     fn bloco(&mut self) -> R<Bloco> {
