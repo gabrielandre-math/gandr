@@ -275,7 +275,7 @@ pub fn diagnostico(r: &Resolvido, span: Span) -> Option<Diagnostico> {
     match r {
         Resolvido::NaoDeclarado { nome, dono: None } => Some(
             Diagnostico::erro(
-                "E2160",
+                "E2170",
                 format!("o pacote `{nome}` não está declarado no pacote.toml"),
             )
             .em(span, "pacote não declarado")
@@ -289,7 +289,7 @@ pub fn diagnostico(r: &Resolvido, span: Span) -> Option<Diagnostico> {
             dono: Some(d),
         } => Some(
             Diagnostico::erro(
-                "E2160",
+                "E2170",
                 format!("o pacote `{d}` importa `{nome}` sem declarar no pacote.toml dele"),
             )
             .em(span, "pacote não declarado")
@@ -304,7 +304,7 @@ pub fn diagnostico(r: &Resolvido, span: Span) -> Option<Diagnostico> {
             nome,
             problema: Problema::NaoInstalado(motivo),
         } => Some(
-            Diagnostico::erro("E2161", format!("o pacote `{nome}` não está instalado"))
+            Diagnostico::erro("E2171", format!("o pacote `{nome}` não está instalado"))
                 .em(span, "pacote não instalado")
                 .explicando(format!("o pacote.toml declara `{nome}`. {motivo}."))
                 .sugerindo("rode `gandr pacote instalar` na pasta do projeto"),
@@ -314,7 +314,7 @@ pub fn diagnostico(r: &Resolvido, span: Span) -> Option<Diagnostico> {
             problema: Problema::Incompativel { pedido, travado },
         } => Some(
             Diagnostico::erro(
-                "E2162",
+                "E2172",
                 format!("o pacote.toml pede `{nome}` {pedido}, mas o instalado é {travado}"),
             )
             .em(span, "versão incompatível")

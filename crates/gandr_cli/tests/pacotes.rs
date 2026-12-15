@@ -216,7 +216,7 @@ fn registro_local_dependencias_cruzadas_e_trava() {
     assert!(!s.status.success());
     let e = texto(&s.stderr);
     assert!(
-        e.contains("E2160") && e.contains("gandr pacote adicionar cores"),
+        e.contains("E2170") && e.contains("gandr pacote adicionar cores"),
         "{e}"
     );
 
@@ -234,7 +234,7 @@ fn registro_local_dependencias_cruzadas_e_trava() {
     // sem o cache, instalar baixa de novo e confere a soma
     std::fs::remove_dir_all(a.casa().join("pacotes")).unwrap();
     let s = a.gandr(&app, &["principal.gandr"]);
-    assert!(texto(&s.stderr).contains("E2161"), "{}", texto(&s.stderr));
+    assert!(texto(&s.stderr).contains("E2171"), "{}", texto(&s.stderr));
     let s = ok(&a.gandr(&app, &["pacote", "instalar"]));
     assert!(s.contains("baixado"), "{s}");
     assert_eq!(
@@ -246,7 +246,7 @@ fn registro_local_dependencias_cruzadas_e_trava() {
     let toml = ler(&app.join("pacote.toml")).replace("^1.0.0", "^2.0");
     std::fs::write(app.join("pacote.toml"), toml).unwrap();
     let s = a.gandr(&app, &["principal.gandr"]);
-    assert!(texto(&s.stderr).contains("E2162"), "{}", texto(&s.stderr));
+    assert!(texto(&s.stderr).contains("E2172"), "{}", texto(&s.stderr));
 
     ok(&a.gandr(&app, &["pacote", "remover", "graf"]));
     assert!(!ler(&app.join("pacote.toml")).contains("graf"));

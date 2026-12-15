@@ -1,4 +1,4 @@
-erro[E2160]: o pacote `base` não está declarado no pacote.toml
+erro[E2170]: o pacote `base` não está declarado no pacote.toml
  --> pacote_nao_declarado.gandr:2:33
   |
 2 | importar { entre_colchetes } de "base"
@@ -6,5 +6,5 @@ erro[E2160]: o pacote `base` não está declarado no pacote.toml
   |
   = explicação: para importar um pacote, o projeto precisa declarar `base` na seção [dependencias] do pacote.toml (ele só está instalado por ser dependência de outro pacote)
   = sugestão: rode `gandr pacote adicionar base`
-  = saiba mais: gandr explicar E2160
+  = saiba mais: gandr explicar E2170
 

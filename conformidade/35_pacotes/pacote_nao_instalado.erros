@@ -1,4 +1,4 @@
-erro[E2161]: o pacote `perdido` não está instalado
+erro[E2171]: o pacote `perdido` não está instalado
  --> pacote_nao_instalado.gandr:1:22
   |
 1 | importar { algo } de "perdido"
@@ -6,5 +6,5 @@ erro[E2161]: o pacote `perdido` não está instalado
   |
   = explicação: o pacote.toml declara `perdido`. A pacote.trava ainda não tem este pacote.
   = sugestão: rode `gandr pacote instalar` na pasta do projeto
-  = saiba mais: gandr explicar E2161
+  = saiba mais: gandr explicar E2171
 

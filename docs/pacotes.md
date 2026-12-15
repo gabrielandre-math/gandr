@@ -118,12 +118,12 @@ foi escrito.
 
 | Código | Quando |
 |---|---|
-| E2160 | o pacote não está no `pacote.toml` de quem importa (por exemplo, é dependência de outro pacote) |
-| E2161 | está declarado, mas não instalado: falta rodar `gandr pacote instalar` |
-| E2162 | a versão da trava não atende mais ao `pacote.toml` |
+| E2170 | o pacote não está no `pacote.toml` de quem importa (por exemplo, é dependência de outro pacote) |
+| E2171 | está declarado, mas não instalado: falta rodar `gandr pacote instalar` |
+| E2172 | a versão da trava não atende mais ao `pacote.toml` |
 | E2039 | o submódulo não existe na pasta do pacote |
 
-`gandr explicar E2160` mostra a explicação longa de cada um.
+`gandr explicar E2170` mostra a explicação longa de cada um.
 
 ## O registro
 
@@ -217,6 +217,6 @@ arquivos dos pacotes. O mesmo vale no modo prova.
 ## No editor
 
 O servidor de linguagem resolve os pacotes pelo `pacote.toml` e pela trava
-do projeto aberto: os erros E2160 a E2162 aparecem no `importar`, e ir para
+do projeto aberto: os erros E2170 a E2172 aparecem no `importar`, e ir para
 a definição abre o arquivo dentro do pacote (no cache ou na pasta da
 dependência de caminho).
