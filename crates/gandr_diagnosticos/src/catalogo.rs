@@ -398,6 +398,9 @@ catalogo! {
     "E3086", "imagem inválida",
     "O arquivo ou texto não é uma imagem que o módulo `imagens` saiba ler, ou está corrompido. São aceitos PNG (todos os tipos de cor, com ou sem entrelaçamento) e Netpbm: P1 e P4 (PBM, preto e branco), P2 e P5 (PGM, tons de cinza) e P3 e P6 (PPM, colorido). A mensagem diz o que estava errado: assinatura, cabeçalho, CRC de um pedaço do PNG, soma Adler-32 dos dados comprimidos ou pixels faltando. Também aparece com um núcleo de convolução que não é uma matriz quadrada de lado ímpar ou com um tamanho de imagem impossível.\n\nErrado:\n    imagens.deTexto(\"P3 2 2 255 1 2 3\")   // faltam pixels\n\nCerto:\n    imagens.deTexto(\"P2 2 1 255 0 255\")   // 2 x 1, preto e branco";
 
+    "E3087", "tabela com dados incompatíveis",
+    "A operação do módulo `dados` recebeu dados que não combinam com a tabela: colunas de tamanhos diferentes, uma coluna nova com mais ou menos valores do que a tabela tem linhas, uma agregação desconhecida, uma estatística numa coluna de textos ou uma origem que não vira tabela.\n\nErrado:\n    dados.tabela({\"nome\": [\"Ana\", \"Bia\"], \"nota\": [8]})\n\nCerto:\n    dados.tabela({\"nome\": [\"Ana\", \"Bia\"], \"nota\": [8, nulo]})   // nulo marca o valor ausente\n\nAgregações aceitas: soma, média, mediana, mínimo, máximo, contagem.";
+
     "E3099", "erro interno do Gandr",
     "Isto é um defeito do Gandr, não do seu programa. Por favor, relate em github.com/gabrielandre-math/gandr com o código que causou o erro.";
 

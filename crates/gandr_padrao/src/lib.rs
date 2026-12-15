@@ -6,6 +6,7 @@
 
 mod arquivos;
 mod colecoes;
+mod dados;
 mod ensino;
 mod exatos;
 mod formatos;
@@ -77,6 +78,7 @@ fn nativa_nova(nome: &str) -> Option<FnNativa> {
         .or_else(|| formatos::nativa(nome))
         .or_else(|| arquivos::nativa(nome))
         .or_else(|| imagens::nativa(nome))
+        .or_else(|| dados::nativa(nome))
 }
 
 fn metodo_novo(rec: Receptor, nome: &str) -> Option<FnNativa> {
@@ -86,6 +88,7 @@ fn metodo_novo(rec: Receptor, nome: &str) -> Option<FnNativa> {
         .or_else(|| tempo::metodo(rec, nome))
         .or_else(|| arquivos::metodo(rec, nome))
         .or_else(|| imagens::metodo(rec, nome))
+        .or_else(|| dados::metodo(rec, nome))
 }
 
 // ----- utilidades ------------------------------------------------------------------
