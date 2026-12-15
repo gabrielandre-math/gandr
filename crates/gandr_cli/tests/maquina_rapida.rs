@@ -199,6 +199,27 @@ fn indices_de_vetor() {
 }
 
 #[test]
+fn guardar_em_vetor_e_dicionario() {
+    conferir(
+        "função f(v: qualquer, i: qualquer, x: qualquer) {
+            v[i] = x
+        }
+        var v = [1, 2, 3]
+        f(v, 0, [9])
+        f(v, 2, \"a\")
+        var d: dicionário<texto, inteiro> = {}
+        f(d, \"k\", 5)
+        escreva(v, d)
+        tente {
+            f(v, -1, 0)
+        } pegue (erro: Erro) {
+            escreva(erro.mensagem)
+        }
+        f(v, 3, 0)",
+    );
+}
+
+#[test]
 fn lacos_numericos() {
     conferir(
         "var s = 0

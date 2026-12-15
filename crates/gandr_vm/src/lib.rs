@@ -1756,6 +1756,17 @@ impl Vm {
                     self.contadores.acessos += 1;
                     let i = self.pop();
                     let c = self.pop();
+                    // caso comum: vetor e posição válida
+                    if let (Valor::Vetor(vet), Valor::Inteiro(k)) = (&c, &i) {
+                        let e = usize::try_from(*k)
+                            .ok()
+                            .and_then(|k| vet.borrow().get(k).map(rapido::copia));
+                        if let Some(e) = e {
+                            self.pilha.push(e);
+                            drop(c);
+                            continue;
+                        }
+                    }
                     if let Some(f) = self.operador(&c, "operador []") {
                         self.pilha.push(f.clone());
                         self.pilha.push(c);
@@ -1782,6 +1793,16 @@ impl Vm {
                     let v = self.pop();
                     let i = self.pop();
                     let c = self.pop();
+                    // caso comum: vetor e posição válida
+                    if let (Valor::Vetor(vet), Valor::Inteiro(k)) = (&c, &i) {
+                        let mut vet = vet.borrow_mut();
+                        if let Some(lugar) = usize::try_from(*k).ok().and_then(|k| vet.get_mut(k)) {
+                            *lugar = v;
+                            drop(vet);
+                            drop(c);
+                            continue;
+                        }
+                    }
                     if let Some(f) = self.operador(&c, "operador []=") {
                         salvar!();
                         tentar!(self.chamar(&f, &[c, i, v]));
