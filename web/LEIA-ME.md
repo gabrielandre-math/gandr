@@ -398,7 +398,9 @@ de graça: autocompletar, várias seleções, minimapa e busca com substituiçã
 - O projeto mora no navegador: limpar os dados do site apaga os projetos.
   Exporte como `.zip` ou `.json` para guardar uma cópia.
 - O módulo `arquivos` sempre falha com `ErroDeArquivo` (não há disco), e
-  `sistema` informa a plataforma do WebAssembly.
+  `sistema` informa a plataforma do WebAssembly. Pelo mesmo motivo, `salvar` e
+  `ler` dos módulos `imagens`, `gráfico` e `dados` falham; use `mostrar()` ou
+  `paraSvg()` para ver os desenhos.
 - O relógio vem do navegador no momento em que o programa começa e `tempo.dormir`
   não espera de verdade: só avança o relógio do programa.
 - O passo a passo guarda até 5.000 passos; programas mais longos mostram um aviso
