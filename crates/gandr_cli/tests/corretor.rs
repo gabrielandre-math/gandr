@@ -329,3 +329,80 @@ saida = "7\n"
     let c = corretor::corrigir_resposta(&ex, &pasta.join("respostas/10_joao_pedro.gandr"));
     assert_eq!(c.nota, 7.0, "{:?}", c.observacoes);
 }
+
+/// Pasta temporária com as respostas dadas (nome, texto).
+fn pasta_com(nome: &str, respostas: &[(&str, &str)]) -> PathBuf {
+    let pasta = std::env::temp_dir().join(format!("gandr-{nome}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&pasta);
+    std::fs::create_dir_all(&pasta).unwrap();
+    for (n, t) in respostas {
+        std::fs::write(pasta.join(n), t).unwrap();
+    }
+    pasta
+}
+
+const SOMA_DOIS: &str = r#"
+titulo = "Soma"
+enunciado = "Leia dois números e escreva a soma."
+limite_tempo_ms = 300
+limite_memoria_mb = 16
+
+[[teste]]
+nome = "um"
+entrada = "2\n3\n"
+saida = "5\n"
+
+[[teste]]
+nome = "dois"
+entrada = "10\n-4\n"
+saida = "6\n"
+"#;
+
+#[test]
+fn dormir_e_laco_infinito_nao_travam_a_turma() {
+    let pasta = pasta_com(
+        "limites",
+        &[
+            (
+                "dorme.gandr",
+                "importar tempo\ntempo.dormir(100000)\nescreva(leia.inteiro() + leia.inteiro())\n",
+            ),
+            (
+                "gulosa.gandr",
+                "var v: texto[] = []\nenquanto verdadeiro { v.adicionar(\"x\".repetir(1000)) }\n",
+            ),
+            (
+                "certa.gandr",
+                "importar tempo\ntempo.dormir(50)\nescreva(leia.inteiro() + leia.inteiro())\n",
+            ),
+        ],
+    );
+    let ex = Exercicio::de_texto(SOMA_DOIS, &pasta).unwrap();
+    let respostas = corretor::respostas_da_pasta(&pasta).unwrap();
+    let inicio = Instant::now();
+    let c = corretor::corrigir_todas(&ex, &respostas);
+    assert!(
+        inicio.elapsed() < Duration::from_secs(5),
+        "{:?}",
+        inicio.elapsed()
+    );
+    let dorme = nota_de(&c, "dorme.gandr");
+    assert_eq!(dorme.nota, 0.0);
+    let m = dorme.casos[0].motivo.as_deref().unwrap();
+    assert!(m.contains("limite de tempo de 300 ms"), "{m}");
+    let gulosa = nota_de(&c, "gulosa.gandr");
+    let m = gulosa.casos[0].motivo.as_deref().unwrap();
+    assert!(m.contains("limite de memória de 16 MiB"), "{m}");
+    assert_eq!(nota_de(&c, "certa.gandr").nota, 10.0);
+    let _ = std::fs::remove_dir_all(&pasta);
+}
+
+#[test]
+fn modulo_de_rede_ou_desconhecido_e_recusado() {
+    let pasta = pasta_com("rede", &[("rede.gandr", "importar rede\nescreva(5)\n")]);
+    let ex = Exercicio::de_texto(SOMA_DOIS, &pasta).unwrap();
+    let c = corretor::corrigir_resposta(&ex, &pasta.join("rede.gandr"));
+    assert_eq!(c.nota, 0.0);
+    assert!(c.diagnosticos[0].contains("E2131"), "{:?}", c.diagnosticos);
+    let _ = std::fs::remove_dir_all(&pasta);
+}
