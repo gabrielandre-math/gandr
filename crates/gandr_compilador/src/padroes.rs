@@ -116,6 +116,28 @@ impl<'a> Compilador<'a> {
         self.fechar_laco(inicio);
     }
 
+    /// `x é Variante`.
+    pub(crate) fn eh_variante(&mut self, e: &Expr, valor: &Expr, negado: bool) {
+        let span = e.span;
+        let (g, vi, testar) = self.a.eh_variante[&e.id];
+        self.expr(valor);
+        if testar {
+            let t = self.novo_slot("(é)");
+            self.emitir(Op::GuardaLocal(t), span);
+            self.emitir(Op::CarregaLocal(t), span);
+            self.emitir(Op::EClasse(g), span);
+            let fim = self.emitir(Op::PuloSeFalsoMantem(0), span);
+            self.emitir(Op::CarregaLocal(t), span);
+            self.emitir(Op::TestaVariante(vi as u16), span);
+            self.remendar(fim);
+        } else {
+            self.emitir(Op::TestaVariante(vi as u16), span);
+        }
+        if negado {
+            self.emitir(Op::Nao, span);
+        }
+    }
+
     fn info_padrao(&self, p: &Padrao) -> InfoPadrao {
         self.a
             .padroes_completos

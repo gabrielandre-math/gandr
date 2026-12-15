@@ -672,6 +672,93 @@ impl<'c> Verificador<'c> {
         v
     }
 
+    /// `x é Variante` (ou `x é Enumeração.Variante`): guarda o teste e diz se era isso.
+    pub(super) fn eh_variante(&mut self, e: &Expr, tv: &Tipo, tipo: &TipoAst) -> bool {
+        let tv = self.res(tv);
+        let Some((r, vi)) = self.variante_do_tipo(&tv, tipo) else {
+            return false;
+        };
+        let g = self.ctx.classes[r.id as usize].global;
+        self.globais_usadas.insert(g);
+        let testar = !matches!(&tv, Tipo::Objeto(b) if b.id == r.id);
+        self.a.eh_variante.insert(e.id, (g, vi, testar));
+        true
+    }
+
+    /// A variante que o tipo do `é` nomeia, se o nome não for de um tipo.
+    fn variante_do_tipo(&mut self, tv: &Tipo, tipo: &TipoAst) -> Option<(RefClasse, u32)> {
+        let TipoAst::Nome {
+            nome, argumentos, ..
+        } = tipo
+        else {
+            return None;
+        };
+        if !argumentos.is_empty() || self.nome_de_tipo(nome) {
+            return None;
+        }
+        match nome.rsplit_once('.') {
+            Some((q, v)) => self.variante_de(tv, Some(q), v),
+            None => self.variante_de(tv, None, nome),
+        }
+    }
+
+    /// Depois de `se x é Variante`, `x` continua com o tipo da enumeração, mas
+    /// os campos da variante passam a poder ser lidos (`x.raio`).
+    pub(super) fn estreitar_variante(&mut self, nome: &str, atual: &Tipo, tipo: &TipoAst) -> bool {
+        let Some((r, vi)) = self.variante_do_tipo(atual, tipo) else {
+            return false;
+        };
+        let len = self.estreitos.len();
+        self.estreitos_variante.retain(|(i, ..)| *i < len);
+        self.estreitos
+            .push((nome.to_string(), Tipo::Objeto(r.clone())));
+        self.estreitos_variante
+            .push((len, nome.to_string(), r.id, vi));
+        true
+    }
+
+    /// `x.campo` com `x` estreitado para uma variante que tem esse campo.
+    pub(super) fn campo_estreitado(
+        &mut self,
+        r: &RefClasse,
+        objeto: &Expr,
+        campo: &str,
+        span: Span,
+    ) -> Option<Tipo> {
+        let ExprK::Nome(n) = &objeto.tipo else {
+            return None;
+        };
+        let i = self.estreitos.iter().rposition(|(x, _)| x == n)?;
+        let &(_, _, c, vi) = self
+            .estreitos_variante
+            .iter()
+            .rev()
+            .find(|(j, x, ..)| *j == i && x == n)?;
+        if c != r.id {
+            return None;
+        }
+        let info = self.ctx.classes[c as usize].clone();
+        let v = &info.variantes[vi as usize];
+        let Some(k) = v.campos.iter().position(|(x, _)| x == campo) else {
+            let nomes: Vec<&str> = v.campos.iter().map(|(x, _)| x.as_str()).collect();
+            let mut d = Diagnostico::erro(
+                "E2009",
+                format!("a variante `{}` não tem o campo `{campo}`", v.nome),
+            )
+            .em(span, "campo desconhecido");
+            d = if nomes.is_empty() {
+                d.com_nota(format!("a variante `{}` não tem campos", v.nome))
+            } else {
+                d.com_nota(format!("campos de `{}`: {}", v.nome, nomes.join(", ")))
+            };
+            self.erro(d);
+            return Some(Tipo::Erro);
+        };
+        let m = mapa(&info.genericos, &r.args);
+        self.a.campos_variante.insert(objeto.id, k as u16);
+        Some(subst(&v.campos[k].1, &m))
+    }
+
     /// A enumeração (do tipo `t`, ou nomeada por `qualificador`) tem a variante `nome`?
     fn variante_de(
         &mut self,

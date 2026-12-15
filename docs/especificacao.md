@@ -217,6 +217,8 @@ Estado da implementação do casamento de padrões (`conformidade/26_padroes_mod
 - Guarda depois do padrão: `caso x se x < 0:`. Nomes não podem aparecer em alternativas nem num caso com vários padrões separados por vírgula (`E2037`).
 - Exaustividade: `W0105` lista o que falta em enumerações, lógicos, opcionais (`nulo`) e vetores (por tamanho); casos com guarda não contam. Um caso depois de outros que já cobrem tudo dá `W0104`. Um `escolha` exaustivo conta como retorno em todos os caminhos.
 - Padrão que não combina com o valor (tupla contra inteiro, campo inexistente, quantidade de campos errada, variante desconhecida com sugestão) é `E2037`.
+- `se var padrão = valor { } senão { }` e `enquanto var padrão = valor { }` aceitam os mesmos padrões (sem guarda). Um nome sozinho casa com qualquer valor não nulo e desembrulha o opcional: `se var nome = procurar(x) { ... }`. Quando o padrão sempre casa, o aviso é `W0110`.
+- `x é Variante` (ou `x é Forma.Círculo`) testa a variante de uma enumeração; dentro do `se`, os campos da variante podem ser lidos direto (`x.raio`). Fora dele, ler um campo de variante continua sendo `E2009`.
 - **Laços e `se` como expressão** (cobre o "laço como construto" da Delégua de forma mais clara): `var m = se a > b { a } senão { b }`. Para laços, o valor é dado por `sustar valor`: `var achou = para cada x em v { se x > 10 { sustar x } } senão { -1 }`.
 - **Compreensão de lista** (como na Delégua): `[x * x para cada x em 0..10 se x % 2 == 0]`, e também de dicionário e conjunto.
 
@@ -677,7 +679,7 @@ instrucao       = se | enquanto | fazer | repita | para | escolha | tente | tend
                 | "continua" [ IDENT ] fim | "falhar" expressao fim
                 | "asserção" expressao [ "," expressao ] fim | expressao fim | bloco ;
 se              = "se" ( expressao | "var" padrao "=" expressao ) bloco [ "senão" ( se | bloco ) ] ;
-enquanto        = "enquanto" expressao bloco ;
+enquanto        = "enquanto" ( expressao | "var" padrao "=" expressao ) bloco ;
 fazer           = ( "fazer" | "faça" ) bloco "enquanto" expressao fim ;
 repita          = "repita" bloco "até" expressao fim ;
 para            = "para" IDENT "de" expressao "até" expressao [ "passo" expressao ] bloco
