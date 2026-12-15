@@ -17,6 +17,7 @@ pub mod chamadas;
 pub mod cobertura;
 pub mod corretor;
 pub mod dap;
+pub mod dependencias;
 pub mod depurar;
 pub mod dialeto;
 pub mod doctest;
@@ -316,6 +317,8 @@ pub struct OpcoesProjeto {
     pub nivel: Option<String>,
     /// O `pacote.toml` da turma ou do projeto (níveis próprios e nível padrão).
     pub pacote: Option<pacote::Pacote>,
+    /// Os pacotes que o projeto pode importar (`pacote.toml` e `pacote.trava`).
+    pub pacotes: dependencias::MapaPacotes,
 }
 
 impl OpcoesProjeto {
@@ -327,6 +330,18 @@ impl OpcoesProjeto {
         match pacote::achar(caminho, ler) {
             Ok(p) => Ok(OpcoesProjeto {
                 nivel: None,
+                pacotes: p
+                    .as_ref()
+                    .filter(|p| p.manifesto.tem_dependencias())
+                    .map(|p| {
+                        dependencias::MapaPacotes::montar(
+                            &p.pasta,
+                            &p.manifesto,
+                            ler,
+                            &gandr_pacotes::projeto::Casa::detectar(),
+                        )
+                    })
+                    .unwrap_or_default(),
                 pacote: p,
             }),
             Err((arq, m)) => Err(pacote::diagnostico_invalido(&arq, &m)),
@@ -357,11 +372,15 @@ impl Carregador<'_> {
         let chave = caminho.to_string_lossy().to_string();
         let base = self.proxima_base;
         self.proxima_base += texto.len() as u32 + 1;
-        let (texto_analise, nivel) = pacote::preparar(
-            &texto,
-            self.opcoes.nivel.as_deref(),
-            self.opcoes.pacote.as_ref(),
-        );
+        // os arquivos de um pacote usam o nível do manifesto do pacote, não o da turma
+        let (texto_analise, nivel) = match self.opcoes.pacotes.dono(caminho) {
+            Some(p) => pacote::preparar(&texto, p.nivel.as_deref(), None),
+            None => pacote::preparar(
+                &texto,
+                self.opcoes.nivel.as_deref(),
+                self.opcoes.pacote.as_ref(),
+            ),
+        };
         let mut r = gandr_sintaxe::analisar_modulo(&texto_analise, self.proximo_id, base);
         drop(texto_analise);
         let mut nivel_proprio = None;
@@ -400,7 +419,22 @@ impl Carregador<'_> {
             if (!eh_caminho || dinamico) && eh_padrao(modulo) {
                 continue;
             }
-            let alvo = caminho_do_import(modulo, &dir);
+            let alvo = match self.opcoes.pacotes.resolver(caminho, modulo) {
+                dependencias::Resolvido::Arquivo(p) => p,
+                dependencias::Resolvido::NaoEhPacote => caminho_do_import(modulo, &dir),
+                r => {
+                    // um arquivo do projeto com o mesmo nome ainda vale
+                    let local = caminho_do_import(modulo, &dir);
+                    let nao_declarado = matches!(r, dependencias::Resolvido::NaoDeclarado { .. });
+                    if nao_declarado && (self.ler)(&local).is_some() {
+                        local
+                    } else {
+                        self.diags
+                            .extend(dependencias::diagnostico(&r, span_modulo));
+                        continue;
+                    }
+                }
+            };
             let ck = alvo.to_string_lossy().to_string();
             if self.em_andamento.contains(&ck) {
                 let ciclo: Vec<String> = self.em_andamento
@@ -447,6 +481,17 @@ impl Carregador<'_> {
                             gandr_semantica::nativas::MODULOS_PADRAO.join(", ")
                         ));
                     }
+                    if let Some(p) = self
+                        .opcoes
+                        .pacotes
+                        .dono(&alvo)
+                        .filter(|_| !modulo.starts_with('.') && modulo.contains('/'))
+                    {
+                        d = d.com_nota(format!(
+                            "o pacote `{}` não tem este arquivo; os submódulos ficam na pasta do ponto de entrada ({})",
+                            p.nome, p.entrada
+                        ));
+                    }
                     self.diags.push(d);
                 }
             }
@@ -475,6 +520,9 @@ impl Carregador<'_> {
     }
 
     fn nome_relativo(&self, p: &Path) -> String {
+        if let Some(n) = self.opcoes.pacotes.nome_no_pacote(p) {
+            return n;
+        }
         let rel = p.strip_prefix(&self.raiz).unwrap_or(p);
         self.prefixo.join(rel).to_string_lossy().replace('\\', "/")
     }

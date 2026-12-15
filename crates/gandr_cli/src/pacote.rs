@@ -15,6 +15,9 @@
 //! permitidos = ["recursão"]      # recursos liberados mesmo acima da base
 //! proibidos = ["ordenar", "ordenarPor"]   # funções e métodos recusados
 //!
+//! [dependencias]                 # pacotes usados (veja docs/pacotes.md)
+//! cores = "^1.2"
+//!
 //! [testes]
 //! pastas = ["testes"]            # onde `gandr testar` procura sem argumentos
 //! limite_tempo_ms = 2000         # tempo máximo de cada teste
@@ -63,6 +66,8 @@ pub struct Pacote {
     pub nivel: Option<String>,
     pub niveis: Vec<NivelProprio>,
     pub testes: ConfigTestes,
+    /// As seções `[pacote]`, `[dependencias]` e `[dependencias-dev]`.
+    pub manifesto: gandr_pacotes::manifesto::Manifesto,
 }
 
 /// Mesma comparação de nomes que a diretiva `#nível` (sem acentos nem maiúsculas).
@@ -105,6 +110,7 @@ impl Pacote {
         let raiz = toml::ler(texto).map_err(|e| e.to_string())?;
         let mut p = Pacote {
             pasta: pasta.to_path_buf(),
+            manifesto: gandr_pacotes::manifesto::Manifesto::de_toml(&raiz)?,
             ..Default::default()
         };
         if let Some(pac) = raiz.obter("pacote") {
