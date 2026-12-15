@@ -30,7 +30,7 @@ pub mod prova;
 pub mod rastreio;
 pub mod similaridade;
 pub mod testes;
-pub mod toml;
+pub use gandr_pacotes::toml;
 pub mod viagem;
 
 pub use gandr_bytecode::Proto;

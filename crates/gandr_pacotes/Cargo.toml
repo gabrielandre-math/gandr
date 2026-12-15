@@ -1,0 +1,12 @@
+[package]
+name = "gandr_pacotes"
+description = "Pacotes do Gandr: manifesto pacote.toml, trava, versões, resolução e registro"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true
