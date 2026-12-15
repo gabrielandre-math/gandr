@@ -468,3 +468,42 @@ fn registro_git_le_os_pacotes_e_publicar_so_prepara() {
     // o registro continua com um commit só e sem a versão nova
     assert!(!ler(&reg.join("indice/cores.toml")).contains("1.1.0"));
 }
+
+#[test]
+fn registro_feito_a_mao_com_uma_pasta_por_versao() {
+    let a = Ambiente::novo("a-mao");
+    let fonte = a.pacote("cores", "1.0.0", "", CORES_1_0);
+    ok(&a.gandr(&fonte, &["pacote", "empacotar"]));
+    // a entrada do índice que `empacotar` sugere, apontando para uma pasta
+    let entrada = ler(&fonte.join("alvo/pacote/cores-1.0.0.indice.toml"))
+        .replace("arquivos/cores/cores-1.0.0.tar.gz", "arquivos/cores/1.0.0");
+    let destino = a.registro().join("arquivos/cores/1.0.0");
+    std::fs::create_dir_all(&destino).unwrap();
+    for n in ["pacote.toml", "principal.gandr"] {
+        std::fs::copy(fonte.join(n), destino.join(n)).unwrap();
+    }
+    std::fs::create_dir_all(a.registro().join("indice")).unwrap();
+    std::fs::write(
+        a.registro().join("indice/cores.toml"),
+        format!("nome = \"cores\"\n\n{entrada}"),
+    )
+    .unwrap();
+    let app = a.projeto("app");
+    ok(&a.gandr(&app, &["pacote", "adicionar", "cores"]));
+    std::fs::write(
+        app.join("principal.gandr"),
+        "importar { vermelho } de \"cores\"\nescreva(vermelho())\n",
+    )
+    .unwrap();
+    assert_eq!(ok(&a.gandr(&app, &["principal.gandr"])), "vermelho\n");
+    // um arquivo mexido depois da publicação não passa pela soma
+    std::fs::remove_dir_all(a.casa().join("pacotes")).unwrap();
+    std::fs::write(destino.join("principal.gandr"), CORES_1_1).unwrap();
+    let s = a.gandr(&app, &["pacote", "instalar"]);
+    assert!(!s.status.success());
+    assert!(
+        texto(&s.stderr).contains("não confere"),
+        "{}",
+        texto(&s.stderr)
+    );
+}
