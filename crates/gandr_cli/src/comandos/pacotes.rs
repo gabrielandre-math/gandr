@@ -64,8 +64,8 @@ fn relatar(i: &Instalacao) {
     }
     if i.mudou {
         println!(
-            "pacote.trava atualizada ({} pacotes)",
-            i.trava.pacotes.len()
+            "pacote.trava atualizada ({})",
+            quantos(i.trava.pacotes.len())
         );
     } else if i.trava.pacotes.is_empty() {
         println!("nenhuma dependência para instalar");
