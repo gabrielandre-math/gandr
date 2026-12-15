@@ -169,9 +169,9 @@ impl Disposicao<'_> {
                 && self.marcas.par[i].is_some_and(|f| linha_de[f] != linha_de[i])
         };
         let mut fechamentos = HashSet::new();
-        for i in 0..self.tokens.len() {
+        for (i, par) in self.marcas.par.iter().enumerate().take(self.tokens.len()) {
             if varias_linhas(i) {
-                if let Some(f) = self.marcas.par[i] {
+                if let Some(f) = *par {
                     fechamentos.insert(f);
                 }
             }
