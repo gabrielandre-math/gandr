@@ -249,5 +249,8 @@ fn executar_projeto_emite_figuras_do_grafico_no_lugar_do_texto() {
     assert!(texto_de(f, "conteudo").starts_with("<svg"));
     let pos = |c: &str| f.obter(c).and_then(Json::numero).unwrap_or(-1.0) as i64;
     assert_eq!(pos("inicio"), 0);
-    assert_eq!(pos("fim"), saida.encode_utf16().count() as i64 - "fim\n".len() as i64);
+    assert_eq!(
+        pos("fim"),
+        saida.encode_utf16().count() as i64 - "fim\n".len() as i64
+    );
 }
