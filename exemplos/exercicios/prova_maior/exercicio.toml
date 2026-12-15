@@ -21,6 +21,28 @@ limite_passos = 100000
 limite_tempo_ms = 1000
 limite_memoria_mb = 64
 
+# Rubrica: a nota é a soma ponderada dos critérios. O critério manual entra no
+# total dos pesos e fica para o professor avaliar (aparece no relatório).
+[[criterio]]
+nome = "Casos comuns"
+peso = 4
+testes = ["três positivos", "um número só", "maior no fim"]
+
+[[criterio]]
+nome = "Números negativos"
+peso = 2
+testes = ["todos negativos"]
+
+[[criterio]]
+nome = "Sem a função máximo"
+peso = 2
+sem_funcoes_proibidas = true
+
+[[criterio]]
+nome = "Legibilidade e nomes"
+peso = 2
+manual = true
+
 [[teste]]
 nome = "três positivos"
 entrada = "3\n4\n9\n2\n"

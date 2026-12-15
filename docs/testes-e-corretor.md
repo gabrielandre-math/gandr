@@ -117,6 +117,7 @@ testes_gandr = "testes_resposta.gandr"   # opcional
 peso_testes_gandr = 1                    # opcional; peso de cada teste em Gandr
 modo_prova = false                       # opcional; veja "Modo prova"
 modulos_permitidos = ["matemática"]      # opcional; só estes módulos podem ser importados
+# [[criterio]] (opcional): rubrica, veja "Rubrica"
 
 [[teste]]
 nome = "dois números"
@@ -192,6 +193,41 @@ Na pasta de saída (padrão: `correcao/`, ao lado da pasta de respostas):
   saída esperada e saída obtida (só o nome nos ocultos), e os diagnósticos;
 - `correcao.xml` (JUnit) ou `correcao.tap` (TAP), com `--formato`.
 
+### Rubrica
+
+Com uma ou mais tabelas `[[criterio]]`, a nota vem da rubrica: cada critério
+tem um `nome`, um `peso` (padrão 1) e uma forma de avaliar:
+
+```toml
+[[criterio]]
+nome = "Casos comuns"
+peso = 4
+testes = ["três positivos", "um número só"]   # fração (pelo peso) destes testes; [] = todos
+
+[[criterio]]
+nome = "Sem a função máximo"
+peso = 2
+sem_funcoes_proibidas = true                   # tudo ou nada
+
+[[criterio]]
+nome = "Compila"
+compila = true                                 # tudo ou nada
+
+[[criterio]]
+nome = "Legibilidade e nomes"
+peso = 2
+manual = true                                  # o professor avalia
+```
+
+A nota é 10 vezes a soma de peso vezes resultado, dividida pela soma dos
+pesos. Um critério manual entra na soma dos pesos e vale zero até o professor
+avaliar: o relatório mostra quantos pontos ele vale ("a avaliar (até 2,0)") e
+a planilha avisa "falta avaliar à mão". O relatório de cada aluno ganha a
+tabela da rubrica (critério, peso, resultado e pontos). Com o critério
+`sem_funcoes_proibidas`, usar uma função proibida tira só os pontos dele (sem
+o zero nem o desconto de `desconto_funcao_proibida`). Uma resposta recusada
+continua com zero.
+
 ### Modo prova
 
 Com `modo_prova = true` (e o `nivel`, que passa a ser obrigatório):
@@ -207,7 +243,8 @@ Com `modo_prova = true` (e o `nivel`, que passa a ser obrigatório):
   mostra o mesmo SHA-256, para conferir depois que a resposta corrigida é a que
   foi entregue (`sha256sum resposta.gandr`).
 
-`exemplos/exercicios/prova_maior/` é uma prova de exemplo com oito respostas.
+`exemplos/exercicios/prova_maior/` é uma prova de exemplo com oito respostas
+e rubrica.
 
 As respostas são corrigidas em paralelo. As 40 respostas de
 `exemplos/exercicios/soma/` (240 execuções) levam entre 30 e 70 ms numa máquina de 4 núcleos.
