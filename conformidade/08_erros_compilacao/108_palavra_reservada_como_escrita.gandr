@@ -1,0 +1,2 @@
+// A mensagem mostra a palavra reservada como foi escrita (`repetir`, não `repita`).
+var repetir = 1

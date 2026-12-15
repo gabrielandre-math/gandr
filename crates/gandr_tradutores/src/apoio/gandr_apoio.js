@@ -2032,6 +2032,7 @@ function _aplicar_espec(v, espec) {
   const casas = ponto < 0 ? null : e.slice(ponto + 1);
   if (largTxt && !/^\d+$/.test(largTxt)) throw new ErroDeValor("formatar: largura inválida em {:" + e + "}");
   const largura = largTxt ? Number(largTxt) : 0;
+  const zeros = alinhar === null && largTxt.length > 1 && largTxt.startsWith("0");
   const numero = typeof v === "bigint" || typeof v === "number";
   let s;
   if (casas !== null) {
@@ -2039,7 +2040,10 @@ function _aplicar_espec(v, espec) {
     s = _numero_br(v, Number(casas));
   } else s = _exibir(v, false, []);
   const n = _grafemas(s).length;
-  if (largura > n) {
+  if (largura > n && zeros && numero) {
+    const sinal = s.startsWith("-") ? "-" : "";
+    s = sinal + "0".repeat(largura - n) + s.slice(sinal.length);
+  } else if (largura > n) {
     const falta = largura - n;
     const a = alinhar || (numero ? ">" : "<");
     if (a === ">") s = " ".repeat(falta) + s;

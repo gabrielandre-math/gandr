@@ -214,9 +214,30 @@ impl<'a> Parser<'a> {
         inicio.juntar(self.anterior)
     }
 
+    /// Como o token na posição `i` aparece nas mensagens de erro: a palavra
+    /// reservada fica como foi escrita (`repetir`, `faca`), não na forma
+    /// única do token (`repita`, `fazer`).
+    fn descrever(&self, i: usize) -> String {
+        let t = &self.tokens[i];
+        if t.tk.eh_palavra_reservada() && !matches!(t.tk, Tk::Reservada(_)) {
+            let ini = t.span.inicio.saturating_sub(self.base) as usize;
+            let fim = t.span.fim.saturating_sub(self.base) as usize;
+            if let Some(texto) = self.fonte.get(ini..fim) {
+                return format!("`{}`", crate::nfc::nfc(texto));
+            }
+        }
+        t.tk.descricao()
+    }
+
+    /// A descrição do próximo token (veja [`Parser::descrever`]).
+    fn descrever_atual(&mut self) -> String {
+        self.pular_ignoradas();
+        self.descrever(self.pos)
+    }
+
     fn erro_esperava(&mut self, esperado: &str) {
         let span = self.olhar_span();
-        let achado = self.olhar().descricao();
+        let achado = self.descrever_atual();
         let mut d = Diagnostico::erro(
             "E1001",
             format!("esperava {esperado}, mas encontrei {achado}"),
@@ -244,7 +265,7 @@ impl<'a> Parser<'a> {
             return Ok(self.avancar().span);
         }
         let span = self.olhar_span();
-        let achado = self.olhar().descricao();
+        let achado = self.descrever_atual();
         let simbolo = tk.simbolo();
         let abre = match tk {
             Tk::FechaParen => "(",
@@ -302,7 +323,7 @@ impl<'a> Parser<'a> {
             Tk::FechaChave | Tk::Fim => Ok(()),
             _ => {
                 let span = self.tokens[self.pos].span;
-                let achado = self.tokens[self.pos].tk.descricao();
+                let achado = self.descrever(self.pos);
                 let mut d = Diagnostico::erro(
                     "E1001",
                     format!("esperava o fim da instrução, mas encontrei {achado}"),
@@ -2734,7 +2755,7 @@ impl<'a> Parser<'a> {
                 return Err(());
             }
             _ => {
-                let achado = tk.descricao();
+                let achado = self.descrever(self.pos);
                 self.diags.push(
                     Diagnostico::erro(
                         "E1003",

@@ -62,7 +62,7 @@ impl<'a> Parser<'a> {
     fn funcao_externa(&mut self) -> R<Rc<Funcao>> {
         if !self.eh(&Tk::Funcao) {
             let s = self.olhar_span();
-            let achado = self.olhar().descricao();
+            let achado = self.descrever_atual();
             self.diags.push(
                 Diagnostico::erro(
                     "E1001",

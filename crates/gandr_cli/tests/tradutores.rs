@@ -226,3 +226,25 @@ fn traducoes_dos_programas_de_conformidade() {
     }
     assert!(problemas.is_empty(), "{}", problemas.join("\n"));
 }
+
+/// Um bloco `externo` chama código nativo pela máquina do Gandr: as duas
+/// traduções recusam com E4001 (e o programa fica fora da comparação acima).
+#[test]
+fn bloco_externo_nao_tem_traducao() {
+    let p = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../conformidade/37_externo/externo_recusado_no_isolado.gandr");
+    for alvo in ["python", "javascript"] {
+        let t = tradutor(alvo).unwrap();
+        let tr =
+            gandr_cli::traducao::traduzir_arquivo(&p, t.as_ref(), &Opcoes::default(), &|c| ler(c));
+        assert!(tr.traducao.tem_erros(), "{alvo}");
+        assert!(
+            tr.traducao
+                .diagnosticos
+                .iter()
+                .any(|d| d.codigo == "E4001" && d.mensagem.contains("`externo`")),
+            "{alvo}: {:?}",
+            tr.traducao.diagnosticos
+        );
+    }
+}
