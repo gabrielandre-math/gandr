@@ -1,0 +1,4 @@
+// Formatar um documento com a quantidade errada de dígitos dá E3087.
+importar brasil
+escreva(brasil.formatarCnpj("11.222.333/0001-81"))
+escreva(brasil.formatarCnpj("11.222.333/0001"))

@@ -317,6 +317,7 @@ fn descricao_modulo(nome: &str) -> Option<&'static str> {
         "rede" => "Cliente HTTP (http feito pelo próprio Gandr, https pelo programa curl), conexões TCP e um servidor HTTP mínimo. O corretor, os testes e o editor web recusam a rede (E3064).",
         "estatística" => "Estatística descritiva, correlação, regressão linear e as distribuições normal, binomial e de Poisson. As funções amostrais dividem por n - 1; passe população: verdadeiro para dividir por n.",
         "cripto" => "Resumos (md5, sha1, sha256, sha512), HMAC, PBKDF2, AES-256-GCM, base64 e hexadecimal, feitos à mão. As cifras clássicas (César, Vigenère, Atbash, transposição, XOR, menino do Acre) e o RSA de brinquedo são didáticos: servem para aprender, nunca para proteger segredos.",
+        "brasil" => "Documentos (CPF, CNPJ, também o alfanumérico, CNH, PIS, título, RENAVAM, processo), CEP, telefone, placas, boleto, moeda em real, números por extenso, estados e regiões, feriados nacionais e dias úteis.",
         _ => return None,
     })
 }

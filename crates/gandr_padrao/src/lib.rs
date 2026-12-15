@@ -5,6 +5,7 @@
 //! O teste `toda_assinatura_tem_implementacao` garante que nenhuma falte.
 
 mod arquivos;
+mod brasil;
 mod colecoes;
 mod cripto;
 mod ensino;
@@ -81,6 +82,7 @@ fn nativa_nova(nome: &str) -> Option<FnNativa> {
         .or_else(|| estatistica::nativa(nome))
         .or_else(|| cripto::nativa(nome))
         .or_else(|| rede::nativa(nome))
+        .or_else(|| brasil::nativa(nome))
 }
 
 fn metodo_novo(rec: Receptor, nome: &str) -> Option<FnNativa> {
