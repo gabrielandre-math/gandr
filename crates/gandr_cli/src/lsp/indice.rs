@@ -791,6 +791,24 @@ impl Coletor<'_> {
                 self.expr(a);
                 self.expr(b);
             }
+            ExprK::Compreensao(c) => {
+                for cl in &c.clausulas {
+                    match cl {
+                        Clausula::Para { alvo, iteravel } => {
+                            self.expr(iteravel);
+                            for d in alvo.nomes() {
+                                let t = self.tipo_decl(d.id);
+                                self.declarar(d, Especie::Variavel, t, e.span, e.span, None, false);
+                            }
+                        }
+                        Clausula::Se(x) => self.expr(x),
+                    }
+                }
+                self.expr(&c.elemento);
+                if let Some(v) = &c.valor {
+                    self.expr(v);
+                }
+            }
             ExprK::Fatia {
                 objeto,
                 inicio,

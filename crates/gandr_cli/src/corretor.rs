@@ -369,6 +369,17 @@ impl Achador {
             | ExprK::Desembrulhar(x)
             | ExprK::TipoDe(x)
             | ExprK::Eh { valor: x, .. } => self.expr(x),
+            ExprK::Compreensao(c) => {
+                self.expr(&c.elemento);
+                if let Some(v) = &c.valor {
+                    self.expr(v);
+                }
+                for cl in &c.clausulas {
+                    match cl {
+                        Clausula::Para { iteravel: x, .. } | Clausula::Se(x) => self.expr(x),
+                    }
+                }
+            }
             ExprK::Fatia {
                 objeto,
                 inicio,

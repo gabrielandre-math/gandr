@@ -12,6 +12,7 @@ use gandr_sintaxe::ast::*;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
+mod compreensao;
 mod poo;
 mod poo_expr;
 pub use poo::{
@@ -2399,6 +2400,7 @@ impl<'c> Verificador<'c> {
                 Tipo::Intervalo
             }
             ExprK::Conjunto(itens) => self.expr_conjunto(e, itens, esperado),
+            ExprK::Compreensao(c) => self.tipo_compreensao(e, c, esperado),
             ExprK::Novo {
                 classe,
                 span_classe,

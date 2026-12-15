@@ -168,6 +168,29 @@ impl Impressor {
                 }
             }
             ExprK::Conjunto(v) => format!("#{{{}}}", self.lista(v)),
+            ExprK::Compreensao(c) => {
+                let mut s = self.expr(&c.elemento);
+                if let Some(v) = &c.valor {
+                    s = format!("{s}: {}", self.expr(v));
+                }
+                for cl in &c.clausulas {
+                    match cl {
+                        Clausula::Para { alvo, iteravel } => {
+                            s += &format!(
+                                " para cada {} em {}",
+                                alvo_texto(alvo),
+                                self.expr(iteravel)
+                            )
+                        }
+                        Clausula::Se(x) => s += &format!(" se {}", self.expr(x)),
+                    }
+                }
+                match c.colecao {
+                    TipoColecao::Vetor => format!("[{s}]"),
+                    TipoColecao::Dicionario => format!("{{{s}}}"),
+                    TipoColecao::Conjunto => format!("#{{{s}}}"),
+                }
+            }
             ExprK::Dicionario(pares) => {
                 if pares.is_empty() {
                     "{:}".into()

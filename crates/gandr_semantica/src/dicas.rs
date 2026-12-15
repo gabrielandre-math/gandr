@@ -66,6 +66,17 @@ fn filhas(e: &Expr) -> Vec<&Expr> {
             v.extend(passo.as_deref());
             v
         }
+        ExprK::Compreensao(c) => {
+            let mut v = vec![&c.elemento];
+            v.extend(c.valor.as_ref());
+            for cl in &c.clausulas {
+                match cl {
+                    Clausula::Para { iteravel, .. } => v.push(iteravel),
+                    Clausula::Se(e) => v.push(e),
+                }
+            }
+            v
+        }
         ExprK::Fatia {
             objeto,
             inicio,

@@ -968,6 +968,12 @@ impl<'a> Parser<'a> {
         let mut itens = Vec::new();
         while !self.eh(&Tk::FechaChave) {
             itens.push(self.expressao()?);
+            if itens.len() == 1 && self.eh(&Tk::Para) {
+                let elemento = itens.pop().unwrap();
+                let mut e = self.compreensao(TipoColecao::Conjunto, elemento, None, abre)?;
+                e.span = self.desde(inicio);
+                return Ok(e);
+            }
             if !self.veio(&Tk::Virgula) {
                 break;
             }
