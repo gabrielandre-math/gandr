@@ -612,3 +612,34 @@ fn filtros_de_excecao() {
     assert!(e.saidas("stderr").contains("erro[E3007]"));
     e.fim();
 }
+
+#[test]
+fn objeto_com_visualizar_tem_a_variavel_desenho() {
+    let p = programa(
+        "desenho",
+        "@visualizar(como: \"pilha\")
+classe Pilha {
+    itens: inteiro[] = []
+}
+var p = novo Pilha()
+p.itens.adicionar(7)
+escreva(\"fim\")
+",
+    );
+    let mut e = Editor::novo();
+    e.iniciar(&p, Json::objeto());
+    e.corpo("setBreakpoints", pontos(&p, &[linha(7)]));
+    e.corpo("configurationDone", Json::objeto());
+    e.evento("stopped");
+    let globais = e.variaveis(1);
+    let (_, _, referencia) = globais.iter().find(|v| v.0 == "p").unwrap().clone();
+    let campos = e.variaveis(referencia);
+    assert_eq!(campos[0].0, "desenho", "{campos:?}");
+    assert!(campos[0].1.contains("│ 7 │ ← topo"), "{campos:?}");
+    assert_eq!(campos[1].0, "itens");
+    e.corpo("setBreakpoints", pontos(&p, &[]));
+    e.corpo("continue", Json::objeto().com("threadId", 1));
+    e.evento("exited");
+    e.evento("terminated");
+    e.fim();
+}

@@ -431,3 +431,57 @@ fn ajuda_de_codigo_de_erro() {
     assert_eq!(s.status.code(), Some(1));
     assert!(texto(&s.stderr).contains("Não há ajuda para `E9999`"));
 }
+
+#[test]
+fn desenhar_grava_um_svg_por_mudanca() {
+    let dir = std::env::temp_dir().join(format!("gandr-desenhar-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let arquivo = dir.join("pilha.gandr");
+    std::fs::write(
+        &arquivo,
+        "@visualizar(como: \"pilha\")\nclasse Pilha {\n    itens: inteiro[] = []\n}\nvar p = novo Pilha()\np.itens.adicionar(1)\np.itens.adicionar(2)\n",
+    )
+    .unwrap();
+    let saida = dir.join("figuras");
+    let s = gandr(&[
+        "desenhar",
+        arquivo.to_str().unwrap(),
+        "--saida",
+        saida.to_str().unwrap(),
+    ]);
+    assert!(s.status.success(), "{}", texto(&s.stderr));
+    assert!(
+        texto(&s.stdout).starts_with("gravei 3 desenhos"),
+        "{}",
+        texto(&s.stdout)
+    );
+    let mut nomes: Vec<String> = std::fs::read_dir(&saida)
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().to_string())
+        .collect();
+    nomes.sort();
+    assert_eq!(
+        nomes,
+        [
+            "001-linha6-Pilha-1.svg",
+            "002-linha7-Pilha-1.svg",
+            "003-linha7-Pilha-1.svg"
+        ]
+    );
+    let svg = std::fs::read_to_string(saida.join(&nomes[2])).unwrap();
+    assert!(
+        svg.starts_with("<svg") && svg.contains(">2</text>"),
+        "{svg}"
+    );
+    // Em texto, na tela.
+    let s = gandr(&["desenhar", arquivo.to_str().unwrap(), "--formato", "texto"]);
+    assert!(s.status.success());
+    assert!(
+        texto(&s.stdout).contains("│ 2 │ ← topo"),
+        "{}",
+        texto(&s.stdout)
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

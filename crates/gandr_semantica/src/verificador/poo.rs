@@ -265,6 +265,7 @@ const DECORADORES_CONHECIDOS: &[&str] = &[
     "pura",
     "complexidade",
     "limiteTempo",
+    "visualizar",
 ];
 
 fn sem_span() -> Span {
@@ -1023,6 +1024,7 @@ impl<'c> Verificador<'c> {
                 self.construir_extensao(c);
             }
         }
+        self.conferir_visualizar(&classes);
     }
 
     fn garantir(&mut self, alvo: u32, por_indice: &HashMap<u32, Rc<Classe>>, span: Span) -> bool {
@@ -1700,6 +1702,7 @@ impl<'c> Verificador<'c> {
                 "pura" | "complexidade" | "limiteTempo" => {
                     self.decorador_de_ensino(d, Some((idx, nome.clone())), &mb.decoradores);
                 }
+                "visualizar" => self.visualizar_fora_de_classe(d),
                 outro => self.decorador_desconhecido(outro, d.span),
             }
         }
@@ -1986,6 +1989,7 @@ impl<'c> Verificador<'c> {
                     let dono = g.map(|g| (*g, String::new()));
                     self.decorador_de_ensino(d, dono, &f.decoradores);
                 }
+                "visualizar" => self.visualizar_fora_de_classe(d),
                 outro => self.decorador_desconhecido(outro, d.span),
             }
         }

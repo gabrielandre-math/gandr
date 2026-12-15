@@ -1,0 +1,112 @@
+// Árvores: binária de busca (com destaques e rótulo), n-ária e rubro-negra.
+classe NóÁrvore {
+    valor: inteiro
+    esquerda: NóÁrvore? = nulo
+    direita: NóÁrvore? = nulo
+    altura: inteiro = 1
+    construtor(v: inteiro) { isto.valor = v }
+}
+
+@visualizar(como: "árvore")
+classe ÁrvoreDeBusca {
+    raiz: NóÁrvore? = nulo
+    visitados: NóÁrvore[] = []
+
+    inserir(v: inteiro) { isto.raiz = isto.inserirEm(isto.raiz, v) }
+
+    inserirEm(n: NóÁrvore?, v: inteiro): NóÁrvore {
+        se n == nulo {
+            retorna novo NóÁrvore(v)
+        }
+        var m = n!
+        se v < m.valor {
+            m.esquerda = isto.inserirEm(m.esquerda, v)
+        } senão {
+            m.direita = isto.inserirEm(m.direita, v)
+        }
+        retorna m
+    }
+
+    buscar(v: inteiro): lógico {
+        isto.visitados = []
+        var n = isto.raiz
+        enquanto n != nulo {
+            var m = n!
+            isto.visitados.adicionar(m)
+            se v == m.valor {
+                retorna verdadeiro
+            }
+            se v < m.valor {
+                n = m.esquerda
+            } senão {
+                n = m.direita
+            }
+        }
+        retorna falso
+    }
+
+    // Os destaques entram em todo desenho da árvore.
+    destaques(): dicionário<texto, NóÁrvore[]> {
+        retorna {"visitados": isto.visitados}
+    }
+}
+
+var a = novo ÁrvoreDeBusca()
+desenhar(a)
+para x em [50, 30, 70, 20, 40, 60, 80, 35] {
+    a.inserir(x)
+}
+desenhar(a)
+escreva(a.buscar(35))
+desenhar(a)
+
+// O rótulo mostra outro campo do nó ao lado do valor.
+@visualizar(como: "árvore", rotulo: "altura")
+classe ÁrvoreAVL {
+    raiz: NóÁrvore? = nulo
+}
+var avl = novo ÁrvoreAVL()
+avl.raiz = novo NóÁrvore(2)
+avl.raiz!.altura = 2
+avl.raiz!.esquerda = novo NóÁrvore(1)
+avl.raiz!.direita = novo NóÁrvore(3)
+desenhar(avl)
+
+// Árvore n-ária: os filhos num vetor.
+classe Pasta {
+    nome: texto
+    filhos: Pasta[] = []
+    construtor(n: texto) { isto.nome = n }
+}
+
+@visualizar(como: "árvore", valor: "nome")
+classe Sistema {
+    raiz: Pasta = novo Pasta("/")
+}
+var s = novo Sistema()
+var casa = novo Pasta("casa")
+casa.filhos = [novo Pasta("ana"), novo Pasta("bia")]
+s.raiz.filhos = [novo Pasta("bin"), casa, novo Pasta("tmp")]
+desenhar(s)
+
+// Rubro-negra: o campo `cor` pinta o nó (V vermelho, P preto).
+classe NóRN {
+    valor: inteiro
+    cor: texto = "vermelho"
+    esquerda: NóRN? = nulo
+    direita: NóRN? = nulo
+    construtor(v: inteiro, c: texto) {
+        isto.valor = v
+        isto.cor = c
+    }
+}
+
+@visualizar(como: "árvore", rotulo: "cor")
+classe RubroNegra {
+    raiz: NóRN? = nulo
+}
+var rn = novo RubroNegra()
+rn.raiz = novo NóRN(10, "preto")
+rn.raiz!.esquerda = novo NóRN(5, "vermelho")
+rn.raiz!.direita = novo NóRN(15, "vermelho")
+desenhar(rn)

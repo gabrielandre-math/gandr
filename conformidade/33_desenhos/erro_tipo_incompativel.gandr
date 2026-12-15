@@ -1,0 +1,10 @@
+// O tipo do campo precisa servir para a forma.
+@visualizar(como: "pilha")
+classe Pilha {
+    itens: texto = ""
+}
+
+@visualizar(como: "grafo")
+classe Grafo {
+    adjacência: inteiro[] = []
+}

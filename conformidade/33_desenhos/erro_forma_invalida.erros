@@ -1,0 +1,47 @@
+erro[E2160]: forma de desenho desconhecida "arvore_b"
+ --> erro_forma_invalida.gandr:2:13
+  |
+2 | @visualizar(como: "arvore_b")
+  |             ^^^^^^^^^^^^^^^^ forma desconhecida
+  |
+  = nota: formas: "pilha", "fila", "deque", "lista", "lista_dupla", "árvore", "heap", "tabela_hash", "grafo", "união_busca", "matriz", "nó"
+  = sugestão: você quis dizer "árvore"?
+  = saiba mais: gandr explicar E2160
+
+erro[E2160]: a forma "pilha" não tem a opção `topo`
+ --> erro_forma_invalida.gandr:7:28
+  |
+7 | @visualizar(como: "pilha", topo: "itens")
+  |                            ^^^^^^^^^^^^^ opção desconhecida
+  |
+  = nota: opções de "pilha": itens
+  = saiba mais: gandr explicar E2160
+
+erro[E2160]: o valor de `como` em `@visualizar` precisa ser um texto
+  --> erro_forma_invalida.gandr:12:19
+   |
+12 | @visualizar(como: 3)
+   |                   ^ não é um texto
+   |
+   = sugestão: escreva o nome entre aspas, como `como: "lista"`
+   = saiba mais: gandr explicar E2160
+
+erro[E2160]: falta a forma do desenho em `@visualizar`
+  --> erro_forma_invalida.gandr:17:1
+   |
+17 | @visualizar
+   | ^^^^^^^^^^^ sem `como`
+   |
+   = nota: formas: "pilha", "fila", "deque", "lista", "lista_dupla", "árvore", "heap", "tabela_hash", "grafo", "união_busca", "matriz", "nó"
+   = sugestão: diga a forma, como `@visualizar(como: "lista")`
+   = saiba mais: gandr explicar E2160
+
+erro[E2040]: `@visualizar` é para classes
+  --> erro_forma_invalida.gandr:22:1
+   |
+22 | @visualizar(como: "fila")
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^ aqui
+   |
+   = sugestão: ponha `@visualizar(como: "...")` antes de `classe`, para desenhar os objetos dela
+   = saiba mais: gandr explicar E2040
+

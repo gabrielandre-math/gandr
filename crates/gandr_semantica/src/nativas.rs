@@ -609,6 +609,10 @@ nativas! {
         "Escreve o estado atual da memória: a pilha de chamadas com as variáveis de cada função, as globais e os objetos do montão.";
     "coletarCiclos" => "(): inteiro",
         "Roda agora o coletor de ciclos e devolve quantos valores ele liberou: vetores, objetos e dicionários que só seguravam uns aos outros (a.outro = b, b.outro = a) e que nenhuma variável alcança mais. O coletor também roda sozinho de tempos em tempos.";
+    "desenhar" => "(valor: qualquer, formato: texto = nulo): texto?",
+        "Desenha a estrutura: vetores com índices, e objetos de classes marcadas com @visualizar (lista como caixas e setas, árvore, grafo, heap, tabela hash, pilha, fila). Sem formato, escreve o desenho em texto; com formato: \"svg\", devolve o SVG.";
+    "destacar" => "(estrutura: qualquer, rótulo: texto, valor: qualquer): vazio",
+        "Guarda um destaque para o próximo desenho da estrutura: destacar(v, \"i\", 2) pinta a posição 2 do vetor; destacar(árvore, \"atual\", nó) pinta o nó. Valor nulo apaga o rótulo.";
     "pausar" => "(): vazio",
         "Ponto de parada: no depurador e no editor a execução para aqui; no terminal, mostra a memória e espera Enter; sem terminal, não faz nada.";
     "ajuda" => "(assunto: qualquer = nulo): vazio",

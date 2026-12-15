@@ -1,0 +1,20 @@
+erro[E2162]: o campo `itens` de `Pilha` é texto, mas o desenho "pilha" precisa de um vetor
+ --> erro_tipo_incompativel.gandr:2:1
+  |
+2 | @visualizar(como: "pilha")
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^ tipo incompatível com a forma
+  |
+  = nota: o campo foi declarado como `itens: texto`
+  = sugestão: use outra forma ou outro campo; a forma "pilha" é: vetor `itens` desenhado em pé, com o topo (o último) em cima
+  = saiba mais: gandr explicar E2162
+
+erro[E2162]: o campo `adjacência` de `Grafo` é inteiro[], mas o desenho "grafo" precisa de um dicionário
+ --> erro_tipo_incompativel.gandr:7:1
+  |
+7 | @visualizar(como: "grafo")
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^ tipo incompatível com a forma
+  |
+  = nota: o campo foi declarado como `adjacência: inteiro[]`
+  = sugestão: use outra forma ou outro campo; a forma "grafo" é: vértices e arestas a partir do dicionário `adjacência` (com pesos em pares (vizinho, peso))
+  = saiba mais: gandr explicar E2162
+

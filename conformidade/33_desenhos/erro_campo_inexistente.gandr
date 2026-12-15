@@ -1,0 +1,15 @@
+// O campo da estrutura precisa existir; a sugestão aponta o nome parecido.
+@visualizar(como: "pilha")
+classe Pilha {
+    item: inteiro[] = []
+}
+
+classe Nó {
+    valor: inteiro = 0
+    seguinte: Nó? = nulo
+}
+
+@visualizar(como: "lista")
+classe Lista {
+    cabeça: Nó? = nulo
+}

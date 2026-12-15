@@ -6,6 +6,7 @@
 
 pub mod ambiente;
 pub mod coletor;
+pub mod desenho;
 pub mod dispersao;
 pub mod memoria;
 pub mod nativo;
@@ -128,6 +129,12 @@ pub trait Ambiente {
     fn interativo(&self) -> bool {
         false
     }
+    /// Avisa que o `texto` que vai ser escrito em seguida (o desenho de
+    /// `desenhar`) também existe como figura: `tipo` é o formato (`"svg"`) e
+    /// `conteudo` monta a figura, só se a saída souber mostrá-la. O texto é
+    /// escrito de qualquer jeito, então a saída em texto não muda; o editor
+    /// web troca esse trecho da saída pela figura.
+    fn figura(&mut self, _tipo: &str, _conteudo: &dyn Fn() -> String, _texto: &str) {}
     /// Espera `ms` milissegundos (`tempo.dormir`).
     fn dormir(&mut self, ms: u64) {
         relogio::dormir(ms);
@@ -300,6 +307,20 @@ impl Drop for Terminal {
 pub struct Captura {
     pub saida: Rc<RefCell<String>>,
     pub entrada: std::collections::VecDeque<String>,
+    /// Com `Some`, as figuras (`desenhar`) são guardadas aqui, além do texto
+    /// escrito na saída (o editor web as mostra no lugar desse texto).
+    pub figuras: Option<Rc<RefCell<Vec<Figura>>>>,
+}
+
+/// Uma figura da saída: ocupa os bytes `posicao..posicao + tamanho` da
+/// saída em texto, que trazem a mesma figura em texto.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Figura {
+    pub posicao: usize,
+    pub tamanho: usize,
+    /// Formato do conteúdo: `"svg"`.
+    pub tipo: String,
+    pub conteudo: String,
 }
 
 impl Captura {
@@ -307,6 +328,7 @@ impl Captura {
         Captura {
             saida: Rc::default(),
             entrada: texto.lines().map(String::from).collect(),
+            figuras: None,
         }
     }
 }
@@ -323,6 +345,17 @@ impl Ambiente for Captura {
 
     fn ler_linha(&mut self) -> Option<String> {
         self.entrada.pop_front()
+    }
+
+    fn figura(&mut self, tipo: &str, conteudo: &dyn Fn() -> String, texto: &str) {
+        if let Some(figuras) = &self.figuras {
+            figuras.borrow_mut().push(Figura {
+                posicao: self.saida.borrow().len(),
+                tamanho: texto.len(),
+                tipo: tipo.to_string(),
+                conteudo: conteudo(),
+            });
+        }
     }
 }
 
@@ -419,6 +452,9 @@ pub struct Vm {
     dormido: std::time::Duration,
     /// Módulos que `importar("nome")` pode pedir, pela chave do carregador.
     pub modulos_dinamicos: HashMap<Rc<str>, modulos::ModuloDinamico>,
+    /// Destaques guardados por `destacar(estrutura, rótulo, valor)` para o
+    /// próximo desenho da estrutura.
+    pub destaques: Vec<(Valor, Rc<str>, Valor)>,
 }
 
 impl Vm {
@@ -459,6 +495,7 @@ impl Vm {
             contadores: Contadores::default(),
             nomes_globais: Vec::new(),
             modulos_dinamicos: HashMap::new(),
+            destaques: Vec::new(),
             limite_memoria: None,
             limite_tempo: None,
             limite_pilha_rust: memoria::orcamento_pilha(),
