@@ -138,9 +138,10 @@ pub struct Analise {
     pub pegues_extra: HashMap<u32, Vec<u32>>,
     /// Padrões completos (`escolha`, `se var`, `enquanto var`), pelo trecho de cada nó.
     pub padroes_completos: HashMap<(u32, u32), InfoPadrao>,
-    /// `x é Variante`: a variante testada, pelo id da expressão.
-    pub eh_variante: HashMap<Id, (u32, u32)>,
-    /// Campo de variante lido depois de `x é Variante`: posição do campo, pelo id do acesso.
+    /// `x é Variante`, pelo id da expressão: global da enumeração, variante e
+    /// se é preciso testar a classe antes (valor que pode não ser da enumeração).
+    pub eh_variante: HashMap<Id, (u32, u32, bool)>,
+    /// Campo de variante lido depois de `x é Variante`: posição do campo, pelo id do objeto.
     pub campos_variante: HashMap<Id, u16>,
     /// Nomes exportados pelo módulo: (nome, global).
     pub exportados: Vec<(String, u32)>,
@@ -381,6 +382,8 @@ struct Verificador<'c> {
     classe_atual: Vec<u32>,
     /// Tipos estreitados por `se x é C` e `se x != nulo`.
     estreitos: Vec<(String, Tipo)>,
+    /// `x é Variante` em vigor: (posição em `estreitos`, nome, classe, variante).
+    estreitos_variante: Vec<(usize, String, u32, u32)>,
     /// Tipo do objeto de cada `?.` aberto.
     alvos: Vec<Tipo>,
     /// Módulos padrão importados (nome canônico) e apelidos (`tudo como m`).
@@ -421,6 +424,7 @@ pub fn verificar(programa: &Programa, ctx: &mut Contexto) -> Analise {
         nivel: programa.nivel.map(|n| n.0),
         classe_atual: Vec::new(),
         estreitos: Vec::new(),
+        estreitos_variante: Vec::new(),
         alvos: Vec::new(),
         espacos_importados: HashSet::new(),
         apelidos_espaco: HashMap::new(),

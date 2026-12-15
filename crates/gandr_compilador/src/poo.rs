@@ -471,6 +471,9 @@ impl<'a> Compilador<'a> {
             ExprK::Super { .. } => {
                 self.emitir(Op::Nulo, span);
             }
+            ExprK::Eh { valor, negado, .. } if self.a.eh_variante.contains_key(&e.id) => {
+                self.eh_variante(e, valor, *negado);
+            }
             ExprK::Eh { valor, negado, .. } => {
                 self.expr(valor);
                 match self.a.eh.get(&e.id) {
@@ -498,6 +501,11 @@ impl<'a> Compilador<'a> {
     /// `objeto.nome` fora de chamadas: campo, acessor, estático, variante ou global de módulo.
     pub(crate) fn membro(&mut self, e: &Expr, objeto: &Expr, nome: &str) {
         let span = e.span;
+        if let Some(&k) = self.a.campos_variante.get(&objeto.id) {
+            self.expr(objeto);
+            self.emitir(Op::CampoObjeto(k), span);
+            return;
+        }
         match self.a.refs.get(&e.id).copied() {
             Some(Ref::Nativa(i)) => self.nativa(i, span),
             Some(Ref::Global(g)) => {
