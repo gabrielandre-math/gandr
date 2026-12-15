@@ -1,0 +1,15 @@
+[package]
+name = "gandr_c"
+description = "Back-end C do Gandr: gera C legível para um subconjunto da linguagem"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+gandr_diagnosticos = { path = "../gandr_diagnosticos" }
+gandr_sintaxe = { path = "../gandr_sintaxe" }
+gandr_semantica = { path = "../gandr_semantica" }
+
+[lints]
+workspace = true

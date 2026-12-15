@@ -10,10 +10,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "gandr_c"
+version = "0.2.0"
+dependencies = [
+ "gandr_diagnosticos",
+ "gandr_semantica",
+ "gandr_sintaxe",
+]
+
+[[package]]
 name = "gandr_cli"
 version = "0.2.0"
 dependencies = [
  "gandr_bytecode",
+ "gandr_c",
  "gandr_compilador",
  "gandr_diagnosticos",
  "gandr_diagramas",
