@@ -1,0 +1,34 @@
+#nível poo
+classe Ponto {
+    x: inteiro
+    construtor(x: inteiro) { isto.x = x }
+}
+
+função so_no_se(usar: lógico): inteiro {
+    var p: Ponto
+    se usar {
+        p = novo Ponto(1)
+    }
+    retorna p.x
+}
+
+função so_no_laco(v: inteiro[]): inteiro {
+    var ultimo: Ponto
+    para cada n em v {
+        ultimo = novo Ponto(n)
+    }
+    retorna ultimo.x
+}
+
+função so_no_tente(t: texto): inteiro {
+    var r: Ponto
+    tente {
+        r = novo Ponto(inteiro(t))
+    } pegue (falha: Erro) {
+        escreva(falha.mensagem)
+    }
+    retorna r.x
+}
+
+var dobrar: função(inteiro): inteiro
+escreva(dobrar(2), so_no_se(verdadeiro), so_no_laco([1]), so_no_tente("1"))

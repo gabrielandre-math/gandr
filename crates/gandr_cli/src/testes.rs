@@ -146,6 +146,29 @@ pub(crate) fn funcoes_com_teste(texto: &str) -> Vec<String> {
     nomes
 }
 
+/// Limite de tempo (`@limiteTempo`) de cada função `@teste` do topo do arquivo.
+pub(crate) fn limites_de_tempo(texto: &str) -> HashMap<String, Duration> {
+    let r = gandr_sintaxe::analisar(texto);
+    let mut limites = HashMap::new();
+    for i in &r.programa.instrucoes {
+        let mut alvo = &i.tipo;
+        while let InstrK::Exportar(dentro) = alvo {
+            alvo = &dentro.tipo;
+        }
+        if let InstrK::Funcao(f) = alvo {
+            let limite = f
+                .decoradores
+                .iter()
+                .find(|d| d.nome == "limiteTempo")
+                .and_then(gandr_semantica::decoradores::limite_de_tempo);
+            if let (Some(n), Some(l)) = (&f.nome, limite) {
+                limites.insert(n.nome.clone(), l);
+            }
+        }
+    }
+    limites
+}
+
 /// Roda os testes de um arquivo. Se `cobertura` vier, acumula nela as linhas executadas.
 pub fn testar_arquivo(
     caminho: &Path,
@@ -231,6 +254,7 @@ pub fn testar_arquivo(
         }
     }
     // funções com @teste (no arquivo principal)
+    let limites = limites_de_tempo(&texto);
     for nome in funcoes_com_teste(&texto) {
         let achada = projeto
             .nomes_globais
@@ -243,7 +267,8 @@ pub fn testar_arquivo(
                 |&i| matches!(vm.globais.get(i), Some(Valor::Funcao(c)) if *c.proto.nome == *nome),
             );
         if let Some(i) = achada {
-            modulo::registrar(&nome, vm.globais[i].clone());
+            let limite = limites.get(&nome).copied();
+            modulo::registrar_com_limite(&nome, vm.globais[i].clone(), limite);
         }
     }
     modulo::executar_coletados(&mut vm);

@@ -18,7 +18,7 @@
 //! (`gandr_padrao::testador::comparar_saidas`).
 
 use crate::exercicio::{Avaliacao, Exercicio};
-use crate::testes::{caminho_visivel, funcoes_com_teste, CasoCi, SuiteCi};
+use crate::testes::{caminho_visivel, funcoes_com_teste, limites_de_tempo, CasoCi, SuiteCi};
 use crate::{
     compilar_projeto, executar_projeto, ler_do_disco, nomes_globais, nova_vm,
     renderizar_no_projeto, Compilado,
@@ -270,6 +270,23 @@ impl Achador {
                     self.instr(s);
                 }
             }
+            InstrK::SeVar {
+                valor,
+                entao,
+                senao,
+                ..
+            } => {
+                self.expr(valor);
+                self.bloco(entao);
+                if let Some(s) = senao {
+                    self.instr(s);
+                }
+            }
+            InstrK::EnquantoVar { valor, corpo, .. } => {
+                self.expr(valor);
+                self.bloco(corpo);
+            }
+            InstrK::Modulo(_) => {}
             InstrK::Enquanto { cond, corpo, .. }
             | InstrK::Fazer { corpo, cond, .. }
             | InstrK::Repita { corpo, cond, .. } => {
@@ -329,7 +346,17 @@ impl Achador {
                                 self.expr(fim);
                             }
                             PadraoCaso::Variante { .. } => {}
+                            PadraoCaso::Completo(p) => {
+                                let mut es = Vec::new();
+                                p.expressoes(&mut es);
+                                for e in es {
+                                    self.expr(e);
+                                }
+                            }
                         }
+                    }
+                    if let Some(g) = &c.guarda {
+                        self.expr(g);
                     }
                     self.bloco(&c.corpo);
                 }
@@ -431,6 +458,7 @@ impl Achador {
             | ExprK::CampoTupla(x, _)
             | ExprK::Desembrulhar(x)
             | ExprK::TipoDe(x)
+            | ExprK::ImportarDinamico(x)
             | ExprK::Eh { valor: x, .. } => self.expr(x),
             ExprK::Compreensao(c) => {
                 self.expr(&c.elemento);
@@ -883,6 +911,7 @@ fn rodar_testes_gandr(
             Estilo::Simples,
         ));
     }
+    let limites = limites_de_tempo(texto);
     for f in funcoes_com_teste(texto) {
         let achada = projeto
             .nomes_globais
@@ -893,7 +922,8 @@ fn rodar_testes_gandr(
             .map(|(i, _)| i)
             .find(|&i| matches!(vm.globais.get(i), Some(Valor::Funcao(c)) if *c.proto.nome == *f));
         if let Some(i) = achada {
-            modulo::registrar(&f, vm.globais[i].clone());
+            let limite = limites.get(&f).copied();
+            modulo::registrar_com_limite(&f, vm.globais[i].clone(), limite);
         }
     }
     modulo::executar_coletados(&mut vm);

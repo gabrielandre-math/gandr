@@ -82,11 +82,11 @@ Orientação a objetos completa, no nível `poo`:
 - **Polimorfismo** com teste de tipo (`x é Gato`) que estreita a variável, e uma dica quando o método só existe numa classe filha.
 - **Operadores redefiníveis** (`+ - * / \ % ** == <`, `[]`, `[]=` e `chamar`), `paraTexto()` para a exibição e `Comparável<T>` para ordenar.
 - **Iteradores**: uma classe que implementa `Iterável<T>` ou `Iterador<T>` funciona em `para x em objeto`.
-- **Registros** imutáveis com `.com(...)`, **enumerações** com dados e métodos, e `escolha` que avisa quando falta uma variante.
+- **Registros** imutáveis com `.com(...)`, **enumerações** com dados e métodos, e `escolha` com casamento de padrões (guardas, alternativas, intervalos, tipos, tuplas, vetores com `...resto`, campos por nome, padrões aninhados) que avisa quando falta um caso.
 - **Opcionais** (`T?`) com `?.`, `??` e `!`, e estreitamento depois de `se x != nulo`.
 - **Exceções** com `tente`, `pegue` por tipo, `senão`, `finalmente` e `falhar`, a hierarquia `Erro`, `ErroDeValor`, `ErroDeÍndice` e outras com `mensagem`, `causa` e `pilha`, erros próprios por herança, e `tendo objeto como x { }`, que sempre chama `finalizar()`.
-- **Módulos**: `exportar`, `importar { a, b como c } de "arquivo"`, `importar tudo como m de "arquivo"`, com aviso de importação circular e de nome não exportado; biblioteca padrão com `matemática`, `aleatório`, `tempo`, `arquivos`, `sistema` e `formatos` (JSON, CSV, YAML e TOML), expressões regulares com motor próprio (`regex("padrão", "opções")`) e textos medidos por grafemas.
-- **Decoradores** `@obsoleto`, `@memorizar` e anotações próprias, e **reflexão** com `refletir(objeto)`, que mostra classe, mãe, campos, métodos e decoradores.
+- **Módulos**: `exportar`, `importar { a, b como c } de "arquivo"`, `importar tudo como m de "arquivo"`, reexportação com `exportar { x como y } de m`, declaração `módulo nome` e importação dinâmica `importar("nome")` no nível completo, com aviso de importação circular e de nome não exportado; biblioteca padrão com `matemática`, `aleatório`, `tempo`, `arquivos`, `sistema` e `formatos` (JSON, CSV, YAML e TOML), expressões regulares com motor próprio (`regex("padrão", "opções")` ou o literal `r/padrão/opções`) e textos medidos por grafemas.
+- **Decoradores** `@obsoleto`, `@memorizar`, `@pura` (o verificador recusa efeitos colaterais), `@complexidade("O(n)")` (mostrada na `ajuda`), `@limiteTempo("2s")` (vale no `gandr testar`) e anotações próprias, e **reflexão** com `refletir(objeto)`, que mostra classe, mãe, campos, métodos e decoradores.
 
 A pasta [`exemplos/poo`](exemplos/poo) tem projetos completos (biblioteca, banco, zoológico e uma escola dividida em módulos), oito padrões de projeto (estratégia, observador, fábrica, decorador, singleton, adaptador, comando e método template) e um exemplo para cada princípio SOLID.
 

@@ -1026,7 +1026,7 @@ fn contem_objeto(v: &Valor) -> bool {
     false
 }
 
-fn classe_vazia(
+pub(crate) fn classe_vazia(
     nome: &str,
     global: u32,
     tipo: u8,

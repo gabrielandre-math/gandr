@@ -354,3 +354,37 @@ fn exemplos_da_documentacao() {
     assert!(r.testes.is_empty());
     assert!(r.erro.as_deref().unwrap().contains("E2"), "{:?}", r.erro);
 }
+
+#[test]
+fn limite_de_tempo() {
+    let fonte = r#"função contar(n: inteiro): inteiro {
+    var s = 0
+    para i de 1 até n {
+        s += i % 7
+    }
+    retorna s
+}
+
+@teste
+@limiteTempo("10s")
+função folgado() {
+    afirmar.igual(contar(10), 27)
+}
+
+@teste
+@limiteTempo("1ms")
+função apertado() {
+    afirmar.verdadeiro(contar(200000) > 0)
+}
+"#;
+    let p = pasta_com("limite", &[("a.teste.gandr", fonte)]);
+    let r = testes::testar_arquivo(&p.join("a.teste.gandr"), &OpcoesTestes::default(), None);
+    assert!(r.erro.is_none(), "{:?}", r.erro);
+    assert_eq!(r.testes[0].resultado.situacao, Situacao::Passou);
+    let apertado = &r.testes[1].resultado;
+    assert_eq!(apertado.situacao, Situacao::Falhou);
+    assert_eq!(apertado.codigo, Some("E3074"));
+    let m = apertado.mensagem.as_deref().unwrap();
+    assert!(m.contains("mais que o limite de 1 ms"), "{m}");
+    let _ = std::fs::remove_dir_all(&p);
+}

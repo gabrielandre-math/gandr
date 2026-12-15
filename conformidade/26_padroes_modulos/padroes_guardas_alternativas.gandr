@@ -1,0 +1,36 @@
+// alternativas, intervalos, guardas e curinga num escolha sobre inteiros
+função classificar(n: inteiro): texto {
+    escolha n {
+        caso 0:
+            retorna "zero"
+        caso 1 | 2 | 3:
+            retorna "pequeno"
+        caso 4..=9:
+            retorna "médio"
+        caso x se x < 0:
+            retorna "negativo (${x})"
+        caso x se x % 2 == 0:
+            retorna "grande e par"
+        caso _:
+            retorna "grande e ímpar"
+    }
+}
+
+para cada n em [0, 2, 5, -3, 100, 101] {
+    escreva(n, "->", classificar(n))
+}
+
+função dia(nome: texto): texto {
+    escolha nome {
+        caso "sábado" | "domingo":
+            retorna "fim de semana"
+        caso d se d.tamanho() == 0:
+            retorna "vazio"
+        caso _:
+            retorna "dia útil"
+    }
+}
+
+escreva(dia("domingo"))
+escreva(dia("terça"))
+escreva(dia(""))

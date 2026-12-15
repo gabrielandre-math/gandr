@@ -166,6 +166,16 @@ pub enum Op {
     /// vetor -> [resto] elemento(n-1) ... elemento0 (`var [a, b, ...resto] = v`).
     /// Sem resto, o vetor precisa ter exatamente n elementos; com resto, pelo menos n.
     Desestruturar(u32, bool),
+    /// valor -> lógico: tem o tamanho pedido? Tipo 0: vetor com exatamente
+    /// `n` elementos; 1: vetor com pelo menos `n`; 2: tupla com `n` elementos.
+    TestaTamanho(u32, u8),
+    /// vetor -> elemento na posição (negativa: contada do fim; -1 é o último).
+    ElementoSeq(i32),
+    /// vetor -> novo vetor sem os `a` primeiros e os `b` últimos elementos.
+    RestoVetor(u32, u32),
+    /// chave do módulo -> objeto com os nomes que ele exporta (`importar("nome")`).
+    /// O topo do módulo roda na primeira vez.
+    ImportarModulo,
 }
 
 /// Descrição de uma classe para `DefineClasse`.
@@ -390,6 +400,10 @@ fn nome_op(op: &Op) -> (&'static str, String) {
                 format!("{n}")
             },
         ),
+        TestaTamanho(n, t) => ("TESTA_TAMANHO", format!("{n} {t}")),
+        ElementoSeq(i) => ("ELEMENTO_SEQ", format!("{i}")),
+        RestoVetor(a, b) => ("RESTO_VETOR", format!("{a} {b}")),
+        ImportarModulo => ("IMPORTA_MODULO", s("")),
     }
 }
 

@@ -332,6 +332,7 @@ impl Impressor {
                 format!("novo {classe}{genericos}({})", self.args(args))
             }
             ExprK::Super { nome, .. } => format!("super.{nome}"),
+            ExprK::ImportarDinamico(arg) => format!("importar({})", self.expr(arg)),
             ExprK::Eh {
                 valor,
                 tipo: t,

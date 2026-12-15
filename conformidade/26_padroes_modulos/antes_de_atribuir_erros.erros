@@ -1,0 +1,51 @@
+erro[E2069]: `p` é usada antes de receber um valor
+  --> antes_de_atribuir_erros.gandr:12:13
+   |
+ 8 |     var p: Ponto
+   |         - declarada sem valor
+...
+12 |     retorna p.x
+   |             ^ usada aqui
+   |
+   = explicação: o tipo de `p` não tem valor padrão; até a primeira atribuição ela vale nulo, e o programa pararia aqui
+   = sugestão: dê um valor na declaração (`var p = ...`) ou atribua antes de usar em todos os caminhos
+   = saiba mais: gandr explicar E2069
+
+erro[E2069]: `ultimo` é usada antes de receber um valor
+  --> antes_de_atribuir_erros.gandr:20:13
+   |
+16 |     var ultimo: Ponto
+   |         ------ declarada sem valor
+...
+20 |     retorna ultimo.x
+   |             ^^^^^^ usada aqui
+   |
+   = explicação: o tipo de `ultimo` não tem valor padrão; até a primeira atribuição ela vale nulo, e o programa pararia aqui
+   = sugestão: dê um valor na declaração (`var ultimo = ...`) ou atribua antes de usar em todos os caminhos
+   = saiba mais: gandr explicar E2069
+
+erro[E2069]: `r` é usada antes de receber um valor
+  --> antes_de_atribuir_erros.gandr:30:13
+   |
+24 |     var r: Ponto
+   |         - declarada sem valor
+...
+30 |     retorna r.x
+   |             ^ usada aqui
+   |
+   = explicação: o tipo de `r` não tem valor padrão; até a primeira atribuição ela vale nulo, e o programa pararia aqui
+   = sugestão: dê um valor na declaração (`var r = ...`) ou atribua antes de usar em todos os caminhos
+   = saiba mais: gandr explicar E2069
+
+erro[E2069]: `dobrar` é usada antes de receber um valor
+  --> antes_de_atribuir_erros.gandr:34:9
+   |
+33 | var dobrar: função(inteiro): inteiro
+   |     ------ declarada sem valor
+34 | escreva(dobrar(2), so_no_se(verdadeiro), so_no_laco([1]), so_no_tente("1"))
+   |         ^^^^^^ usada aqui
+   |
+   = explicação: o tipo de `dobrar` não tem valor padrão; até a primeira atribuição ela vale nulo, e o programa pararia aqui
+   = sugestão: dê um valor na declaração (`var dobrar = ...`) ou atribua antes de usar em todos os caminhos
+   = saiba mais: gandr explicar E2069
+

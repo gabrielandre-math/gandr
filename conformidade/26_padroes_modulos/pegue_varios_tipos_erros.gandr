@@ -1,0 +1,13 @@
+// tipos repetidos ou já tratados num pegue com vários tipos
+classe ErroDeEntrada herda Erro { }
+classe ErroDeFormato herda ErroDeEntrada { }
+
+tente {
+    falhar ErroDeFormato("x")
+} pegue (erro: ErroDeEntrada | ErroDeFormato) {
+    escreva(erro.mensagem)
+} pegue (erro: ErroDeValor | ErroDeFormato) {
+    escreva(erro.mensagem)
+} pegue (erro: ErroDeValor | inteiro) {
+    escreva(erro.mensagem)
+}

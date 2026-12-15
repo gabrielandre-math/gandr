@@ -9,7 +9,7 @@ use gandr_diagnosticos::{
 use gandr_semantica::{Contexto, METODOS};
 use gandr_sintaxe::ast::{InstrK, Programa as Arvore};
 use gandr_vm::{Ambiente, Captura, ErroExec, Valor, Vm};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -197,6 +197,10 @@ pub struct Modulo {
     arvore: Arvore,
     /// Como cada `importar` deste arquivo foi resolvido: texto do import -> chave.
     resolucao: HashMap<String, String>,
+    /// Algum arquivo pede este com `importar("nome")`.
+    alvo_dinamico: bool,
+    /// Só `importar("nome")` pede este: o topo dele roda na primeira importação.
+    so_dinamico: bool,
 }
 
 /// Programa de um ou mais arquivos, pronto para rodar (dependências primeiro).
@@ -206,6 +210,60 @@ pub struct Projeto {
     pub nglobais: usize,
     pub avisos: Vec<Diagnostico>,
     pub nomes_globais: Vec<Option<Rc<str>>>,
+    /// Módulos pedidos por `importar("nome")`.
+    pub dinamicos: Vec<Dinamico>,
+}
+
+/// Um módulo que `importar("nome")` pode pedir durante a execução.
+pub struct Dinamico {
+    chave: Rc<str>,
+    nome: Rc<str>,
+    /// Índice do proto do módulo em `Projeto::protos`.
+    proto: usize,
+    so_dinamico: bool,
+    exportados: Vec<(Rc<str>, u32)>,
+}
+
+/// Os módulos de `importar("nome")`, com o que a execução precisa deles.
+fn modulos_dinamicos(modulos: &[Modulo], ctx: &Contexto) -> Vec<Dinamico> {
+    modulos
+        .iter()
+        .enumerate()
+        .filter(|(_, m)| m.alvo_dinamico)
+        .map(|(i, m)| Dinamico {
+            chave: Rc::from(m.chave.as_str()),
+            nome: Rc::from(
+                m.fonte
+                    .nome
+                    .rsplit('/')
+                    .next()
+                    .unwrap_or("")
+                    .trim_end_matches(".gandr"),
+            ),
+            proto: i,
+            so_dinamico: m.so_dinamico,
+            exportados: ctx
+                .modulos
+                .get(&m.chave)
+                .map(|e| e.iter().map(|(n, g)| (Rc::from(n.as_str()), *g)).collect())
+                .unwrap_or_default(),
+        })
+        .collect()
+}
+
+/// `importar("nome")` com o nome escrito entre aspas, achado nos tokens do arquivo.
+fn importacoes_dinamicas(texto: &str, base: u32) -> Vec<(String, Span)> {
+    use gandr_sintaxe::token::Tk;
+    let (tokens, _) = gandr_sintaxe::tokenizar(texto, base);
+    tokens
+        .windows(3)
+        .filter_map(|w| match (&w[0].tk, &w[1].tk, &w[2].tk) {
+            (Tk::Reservada(p), Tk::AbreParen, Tk::Texto(nome)) if sem_acentos(p) == "importar" => {
+                Some((nome.clone(), w[2].span))
+            }
+            _ => None,
+        })
+        .collect()
 }
 
 /// Módulos da biblioteca padrão (não são arquivos).
@@ -253,6 +311,10 @@ struct Carregador<'a> {
     raiz: PathBuf,
     /// Pasta do programa principal como o usuário a escreveu, para nomear os módulos.
     prefixo: PathBuf,
+    /// Chaves dos módulos pedidos por um import no topo de algum arquivo.
+    estaticos: HashSet<String>,
+    /// Chaves dos módulos pedidos por `importar("nome")`.
+    alvos_dinamicos: HashSet<String>,
 }
 
 impl Carregador<'_> {
@@ -266,16 +328,29 @@ impl Carregador<'_> {
         self.em_andamento.push(chave.clone());
         let dir = caminho.parent().map(Path::to_path_buf).unwrap_or_default();
         let mut resolucao = HashMap::new();
+        // imports estáticos (no topo) e dinâmicos (`importar("nome")`, achados nos tokens)
+        let mut pedidos: Vec<(&str, bool, gandr_diagnosticos::Span, bool)> = Vec::new();
         for i in &r.programa.instrucoes {
             let imp = match &i.tipo {
                 InstrK::Importar(imp) => imp,
-                InstrK::Exportar(_) => continue,
+                // reexportação: `exportar { x } de m` também carrega `m`
+                InstrK::Exportar(dentro) => match &dentro.tipo {
+                    InstrK::Importar(imp) if !imp.modulo.is_empty() => imp,
+                    _ => continue,
+                },
                 _ => continue,
             };
-            if !imp.caminho && eh_padrao(&imp.modulo) {
+            pedidos.push((&imp.modulo, imp.caminho, imp.span_modulo, false));
+        }
+        let dinamicos = importacoes_dinamicas(&texto, base);
+        for (m, s) in &dinamicos {
+            pedidos.push((m, true, *s, true));
+        }
+        for (modulo, eh_caminho, span_modulo, dinamico) in pedidos {
+            if (!eh_caminho || dinamico) && eh_padrao(modulo) {
                 continue;
             }
-            let alvo = caminho_do_import(&imp.modulo, &dir);
+            let alvo = caminho_do_import(modulo, &dir);
             let ck = alvo.to_string_lossy().to_string();
             if self.em_andamento.contains(&ck) {
                 let ciclo: Vec<String> = self.em_andamento
@@ -286,7 +361,7 @@ impl Carregador<'_> {
                     .collect();
                 self.diags.push(
                     Diagnostico::erro("E2039", "importação circular")
-                        .em(imp.span_modulo, "este import fecha um ciclo")
+                        .em(span_modulo, "este import fecha um ciclo")
                         .explicando(format!(
                             "os módulos dependem uns dos outros em círculo: {}",
                             ciclo.join(" -> ")
@@ -295,7 +370,12 @@ impl Carregador<'_> {
                 );
                 continue;
             }
-            resolucao.insert(imp.modulo.clone(), ck.clone());
+            resolucao.insert(modulo.to_string(), ck.clone());
+            if dinamico {
+                self.alvos_dinamicos.insert(ck.clone());
+            } else {
+                self.estaticos.insert(ck.clone());
+            }
             if self.feitos.contains_key(&ck) {
                 continue;
             }
@@ -305,15 +385,13 @@ impl Carregador<'_> {
                     self.carregar(&alvo, nome, t);
                 }
                 None => {
-                    resolucao.remove(&imp.modulo);
-                    let mut d = Diagnostico::erro(
-                        "E2039",
-                        format!("módulo `{}` não encontrado", imp.modulo),
-                    )
-                    .em(imp.span_modulo, "arquivo não encontrado")
-                    .explicando(format!("procurei o arquivo {}", self.nome_relativo(&alvo)))
-                    .sugerindo("o caminho é relativo à pasta do arquivo que importa");
-                    if !imp.caminho {
+                    resolucao.remove(modulo);
+                    let mut d =
+                        Diagnostico::erro("E2039", format!("módulo `{}` não encontrado", modulo))
+                            .em(span_modulo, "arquivo não encontrado")
+                            .explicando(format!("procurei o arquivo {}", self.nome_relativo(&alvo)))
+                            .sugerindo("o caminho é relativo à pasta do arquivo que importa");
+                    if !eh_caminho {
                         d = d.com_nota(format!(
                             "módulos da biblioteca padrão: {}",
                             gandr_semantica::nativas::MODULOS_PADRAO.join(", ")
@@ -331,7 +409,18 @@ impl Carregador<'_> {
             chave,
             arvore: r.programa,
             resolucao,
+            alvo_dinamico: false,
+            so_dinamico: false,
         });
+    }
+
+    /// Marca os módulos pedidos por `importar("nome")`. O principal (base 0)
+    /// sempre roda no início.
+    fn marcar_dinamicos(&mut self) {
+        for m in &mut self.modulos {
+            m.alvo_dinamico = self.alvos_dinamicos.contains(&m.chave);
+            m.so_dinamico = m.alvo_dinamico && m.base != 0 && !self.estaticos.contains(&m.chave);
+        }
     }
 
     fn nome_relativo(&self, p: &Path) -> String {
@@ -363,8 +452,11 @@ pub fn compilar_projeto(
             .parent()
             .map(Path::to_path_buf)
             .unwrap_or_default(),
+        estaticos: HashSet::new(),
+        alvos_dinamicos: HashSet::new(),
     };
     c.carregar(caminho, nome.to_string(), texto.to_string());
+    c.marcar_dinamicos();
     let Carregador {
         modulos, mut diags, ..
     } = c;
@@ -398,6 +490,7 @@ pub fn compilar_projeto(
         .map(|(m, a)| gandr_compilador::compilar(&m.arvore, a, false))
         .collect();
     Ok(Projeto {
+        dinamicos: modulos_dinamicos(&modulos, &ctx),
         modulos,
         protos,
         nglobais: ctx.globais.len(),
@@ -411,7 +504,22 @@ pub fn executar_projeto(vm: &mut Vm, p: &Projeto) -> Result<(), ErroExec> {
     if vm.nomes_globais.len() < p.nomes_globais.len() {
         vm.nomes_globais = p.nomes_globais.clone();
     }
-    for proto in &p.protos {
+    for d in &p.dinamicos {
+        vm.registrar_modulo(
+            d.chave.clone(),
+            gandr_vm::modulos::ModuloDinamico {
+                nome: d.nome.clone(),
+                inicio: d.so_dinamico.then(|| p.protos[d.proto].clone()),
+                exportados: d.exportados.clone(),
+                valor: None,
+            },
+        );
+    }
+    for (i, proto) in p.protos.iter().enumerate() {
+        // o topo de um módulo pedido só por `importar("nome")` roda depois
+        if p.dinamicos.iter().any(|d| d.proto == i && d.so_dinamico) {
+            continue;
+        }
         vm.executar(proto.clone(), p.nglobais)?;
     }
     Ok(())

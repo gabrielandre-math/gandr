@@ -1,0 +1,96 @@
+erro[E2037]: `Retângulo` tem 2 campo(s), mas o padrão dá 1
+  --> padroes_erros.gandr:10:10
+   |
+10 |     caso Retângulo(l):
+   |          ^^^^^^^^^ quantidade de campos
+   |
+   = sugestão: escreva `Retângulo(largura, altura)` ou dê os campos pelo nome: `Retângulo(largura: ...)`
+   = saiba mais: gandr explicar E2037
+
+erro[E2037]: `Triangulo` não é variante, registro nem classe
+  --> padroes_erros.gandr:12:10
+   |
+12 |     caso Triangulo(x):
+   |          ^^^^^^^^^ padrão desconhecido
+   |
+   = sugestão: você quis dizer `Retângulo`?
+   = saiba mais: gandr explicar E2037
+
+erro[E2037]: padrões alternativos (com `|`) não podem dar nomes aos valores
+  --> padroes_erros.gandr:20:14
+   |
+20 |     caso 1 | x:
+   |              ^ nome dentro de uma alternativa
+   |
+   = explicação: quando outra alternativa casa, este nome ficaria sem valor
+   = sugestão: use `_` no lugar do nome, ou escreva um caso para cada alternativa
+   = saiba mais: gandr explicar E2037
+
+erro[E2037]: o padrão é uma tupla, mas o valor é inteiro
+  --> padroes_erros.gandr:22:10
+   |
+22 |     caso (a, b):
+   |          ^^^^^^ o valor aqui é inteiro
+   |
+   = saiba mais: gandr explicar E2037
+
+erro[E2037]: o padrão é um vetor, mas o valor é inteiro
+  --> padroes_erros.gandr:24:10
+   |
+24 |     caso [a]:
+   |          ^^^ o valor aqui é inteiro
+   |
+   = saiba mais: gandr explicar E2037
+
+erro[E2037]: `Par` não tem o campo `c`
+  --> padroes_erros.gandr:32:14
+   |
+32 |     caso Par(c: 1):
+   |              ^ campo desconhecido
+   |
+   = sugestão: você quis dizer `a`?
+   = saiba mais: gandr explicar E2037
+
+erro[E2037]: depois de um campo com nome, os outros também precisam de nome
+  --> padroes_erros.gandr:34:20
+   |
+34 |     caso Par(a: 1, 2):
+   |                    ^ campo sem nome
+   |
+   = sugestão: escreva `campo: padrão`; os campos de `Par` são a, b
+   = saiba mais: gandr explicar E2037
+
+erro[E2037]: o campo `a` aparece duas vezes
+  --> padroes_erros.gandr:36:20
+   |
+36 |     caso Par(a: x, a: y):
+   |                    ^ campo repetido
+   |
+   = saiba mais: gandr explicar E2037
+
+erro[E2037]: a tupla tem 2 elementos, mas o padrão tem 3
+  --> padroes_erros.gandr:44:10
+   |
+44 |     caso (a, b, c):
+   |          ^^^^^^^^^ quantidade de elementos
+   |
+   = saiba mais: gandr explicar E2037
+
+erro[E2005]: o `escolha` compara (inteiro, inteiro), mas este caso é inteiro
+  --> padroes_erros.gandr:46:10
+   |
+46 |     caso 1, (x, _):
+   |          ^ isto é inteiro
+   |
+   = saiba mais: gandr explicar E2005
+
+erro[E2037]: um caso com vários padrões não pode dar nomes aos valores
+  --> padroes_erros.gandr:46:14
+   |
+46 |     caso 1, (x, _):
+   |              ^ nome num caso múltiplo
+   |
+   = explicação: quando um dos padrões casa, os nomes dos outros ficariam sem valor
+   = sugestão: escreva um caso para cada padrão que dá nomes
+   = saiba mais: gandr explicar E2037
+

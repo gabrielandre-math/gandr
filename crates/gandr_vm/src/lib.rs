@@ -15,6 +15,7 @@ pub mod exatos;
 pub mod extra;
 pub mod fatia;
 pub mod grande;
+pub mod modulos;
 pub mod observar;
 pub mod poo;
 pub mod relogio;
@@ -386,6 +387,8 @@ pub struct Vm {
     /// Esperas de `tempo.dormir` que o ambiente não esperou de verdade (o
     /// corretor só adianta o relógio): contam para o limite de tempo.
     dormido: std::time::Duration,
+    /// Módulos que `importar("nome")` pode pedir, pela chave do carregador.
+    pub modulos_dinamicos: HashMap<Rc<str>, modulos::ModuloDinamico>,
 }
 
 impl Vm {
@@ -425,6 +428,7 @@ impl Vm {
             observador: None,
             contadores: Contadores::default(),
             nomes_globais: Vec::new(),
+            modulos_dinamicos: HashMap::new(),
             limite_memoria: None,
             limite_tempo: None,
             limite_pilha_rust: memoria::orcamento_pilha(),
@@ -1685,9 +1689,58 @@ impl Vm {
                     self.contadores.acessos += n as u64;
                     self.pilha.extend(partes.into_iter().rev());
                 }
+                Op::TestaTamanho(n, t) => {
+                    let v = self.pop();
+                    let r = match (&v, t) {
+                        (Valor::Vetor(x), 0) => x.borrow().len() == n as usize,
+                        (Valor::Vetor(x), 1) => x.borrow().len() >= n as usize,
+                        (Valor::Tupla(x), 2) => x.len() == n as usize,
+                        _ => false,
+                    };
+                    self.pilha.push(Valor::Logico(r));
+                }
+                Op::ElementoSeq(i) => {
+                    self.contadores.acessos += 1;
+                    let v = self.pop();
+                    let x = match &v {
+                        Valor::Vetor(x) => {
+                            let x = x.borrow();
+                            let k = if i < 0 {
+                                x.len() as i64 + i as i64
+                            } else {
+                                i as i64
+                            };
+                            usize::try_from(k).ok().and_then(|k| x.get(k).cloned())
+                        }
+                        _ => None,
+                    };
+                    self.pilha.push(x.unwrap_or(Valor::Nulo));
+                }
+                Op::RestoVetor(a, b) => {
+                    let v = self.pop();
+                    let r = match &v {
+                        Valor::Vetor(x) => {
+                            let x = x.borrow();
+                            let fim = x.len().saturating_sub(b as usize);
+                            let ini = (a as usize).min(fim);
+                            x[ini..fim].to_vec()
+                        }
+                        _ => Vec::new(),
+                    };
+                    self.pilha.push(Valor::vetor(r));
+                }
                 Op::Memorizar => {
                     let f = self.pop();
                     self.pilha.push(poo::memorizar(f));
+                }
+                Op::ImportarModulo => {
+                    let chave = self.pop();
+                    let chave = match &chave {
+                        Valor::Texto(t) => t.to_string(),
+                        v => v.exibir(&self.nomes_nativas),
+                    };
+                    let v = self.importar_modulo(&chave)?;
+                    self.pilha.push(v);
                 }
             }
         }

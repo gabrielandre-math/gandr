@@ -117,6 +117,10 @@ impl<'c> Verificador<'c> {
                     return Some(Tipo::Erro);
                 }
                 if info.tipo == TipoClasse::Enumeracao {
+                    if let Some(t) = self.campo_estreitado(r, objeto, nome, span) {
+                        return Some(t);
+                    }
+                    let info = &self.ctx.classes[r.id as usize];
                     let d = Diagnostico::erro(
                         "E2009",
                         format!(
@@ -125,7 +129,7 @@ impl<'c> Verificador<'c> {
                         ),
                     )
                     .em(span, "campo de variante")
-                    .sugerindo("por exemplo `escolha forma { caso Círculo(r): ... }`");
+                    .sugerindo("por exemplo `escolha forma { caso Círculo(r): ... }`, ou teste antes com `se forma é Círculo { ... }`");
                     self.erro(d);
                     return Some(Tipo::Erro);
                 }
@@ -428,7 +432,7 @@ impl<'c> Verificador<'c> {
 
     // ----- construção -------------------------------------------------------------
 
-    fn instanciar_classe(&mut self, c: u32) -> (HashMap<u32, Tipo>, Vec<Tipo>) {
+    pub(super) fn instanciar_classe(&mut self, c: u32) -> (HashMap<u32, Tipo>, Vec<Tipo>) {
         let genericos = self.ctx.classes[c as usize].genericos.clone();
         let mut m = HashMap::new();
         let mut args = Vec::new();
@@ -1098,7 +1102,7 @@ impl<'c> Verificador<'c> {
         Tipo::Conjunto(Box::new(elem))
     }
 
-    fn teste_de_tipo(&mut self, t: &TipoAst) -> Option<(TesteTipo, Tipo)> {
+    pub(super) fn teste_de_tipo(&mut self, t: &TipoAst) -> Option<(TesteTipo, Tipo)> {
         let TipoAst::Nome { nome, span, .. } = t else {
             let d = Diagnostico::erro("E2013", "`é` testa classes e tipos simples")
                 .em(t.span(), "tipo composto")
@@ -1153,7 +1157,10 @@ impl<'c> Verificador<'c> {
 
     pub(super) fn expr_eh(&mut self, e: &Expr, valor: &Expr, tipo: &TipoAst) -> Tipo {
         self.exigir_nivel(Nivel::Poo, e.span, "o teste `é`");
-        self.valor(valor, None);
+        let tv = self.valor(valor, None);
+        if self.eh_variante(e, &tv, tipo) {
+            return Tipo::Logico;
+        }
         if let Some((t, _)) = self.teste_de_tipo(tipo) {
             self.a.eh.insert(e.id, t);
         }
@@ -1198,6 +1205,9 @@ impl<'c> Verificador<'c> {
                 let Some(atual) = self.tipo_atual(n) else {
                     return 0;
                 };
+                if self.estreitar_variante(n, &atual, tipo) {
+                    return 1;
+                }
                 let alvo = match tipo {
                     TipoAst::Nome { nome, .. } => match self.classe_por_nome(nome) {
                         Some(c) => {

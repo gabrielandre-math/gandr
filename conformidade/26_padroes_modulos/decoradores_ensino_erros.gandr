@@ -1,0 +1,37 @@
+@complexidade("n log n")
+função a(): inteiro {
+    retorna 1
+}
+
+@complexidade(3)
+função b(): inteiro {
+    retorna 2
+}
+
+@complexidade("O()")
+função c(): inteiro {
+    retorna 3
+}
+
+@teste
+@limiteTempo("duas horas")
+função d() {
+    afirmar.igual(a(), 1)
+}
+
+@teste
+@limiteTempo(0)
+função f() {
+    afirmar.igual(b(), 2)
+}
+
+@pura(verdadeiro)
+função g(): inteiro {
+    retorna c()
+}
+
+@pura
+classe H {
+}
+
+escreva(g())

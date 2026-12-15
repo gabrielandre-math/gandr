@@ -1,0 +1,38 @@
+erro[E2039]: `formas_base` não exporta `lado`
+ --> _modulos/reexporta_errado.gandr:1:12
+  |
+1 | exportar { lado, perimetro } de "formas_base"
+  |            ^^^^ nome não exportado
+  |
+  = nota: o módulo exporta: área, perímetro, Quadrado
+  = saiba mais: gandr explicar E2039
+
+erro[E2039]: `formas_base` não exporta `perimetro`
+ --> _modulos/reexporta_errado.gandr:1:18
+  |
+1 | exportar { lado, perimetro } de "formas_base"
+  |                  ^^^^^^^^^ nome não exportado
+  |
+  = sugestão: você quis dizer `perímetro`?
+  = saiba mais: gandr explicar E2039
+
+erro[E2039]: os nomes de `matemática` não podem ser reexportados
+ --> _modulos/reexporta_errado.gandr:2:22
+  |
+2 | exportar { raiz } de matemática
+  |                      ^^^^^^^^^^ módulo da biblioteca padrão
+  |
+  = explicação: a biblioteca padrão está disponível em todo arquivo; só módulos do usuário são reexportados
+  = sugestão: importe direto de `matemática` onde for usar
+  = saiba mais: gandr explicar E2039
+
+erro[E2039]: `sumido` não foi declarado neste arquivo
+ --> _modulos/reexporta_errado.gandr:3:12
+  |
+3 | exportar { sumido }
+  |            ^^^^^^ nome desconhecido
+  |
+  = explicação: `exportar { ... }` sem `de` exporta funções, variáveis e classes declaradas antes, no topo do arquivo
+  = sugestão: declare `sumido` antes desta linha, ou escreva `exportar` na própria declaração
+  = saiba mais: gandr explicar E2039
+

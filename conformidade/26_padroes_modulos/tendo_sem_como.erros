@@ -1,0 +1,8 @@
+erro[E1001]: esperava `como` e um nome (tendo x = valor como f { ... }), mas encontrei `{`
+ --> tendo_sem_como.gandr:1:17
+  |
+1 | tendo outro = 4 {
+  |                 ^ esperava `como` e um nome (tendo x = valor como f { ... }) aqui
+  |
+  = saiba mais: gandr explicar E1001
+

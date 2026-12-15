@@ -14,11 +14,17 @@ use std::rc::Rc;
 
 mod apelidos;
 mod compreensao;
+mod controle;
 mod desestruturacao;
+mod ensino;
 mod exatos;
 mod laco_valor;
+mod modulos;
+mod padroes;
 mod poo;
 mod poo_expr;
+mod redefinicoes;
+pub use padroes::{chave_padrao, padrao_de_caso, InfoPadrao};
 pub use poo::{
     ClasseCompilada, InfoCampo, InfoClasse, InfoExtensao, InfoGenerico, InfoMetodo, InfoVariante,
     TesteTipo,
@@ -103,6 +109,9 @@ pub struct Contexto {
     pub extensoes: Vec<InfoExtensao>,
     /// Chave do módulo sendo verificado.
     pub modulo_atual: String,
+    /// Anotações de `@pura`, `@complexidade` e `@limiteTempo` para a `ajuda`:
+    /// (global da função, "") ou (global da classe, nome do método).
+    pub anotacoes: HashMap<(u32, String), Vec<String>>,
 }
 
 #[derive(Debug, Default)]
@@ -140,6 +149,17 @@ pub struct Analise {
     pub eh: HashMap<Id, TesteTipo>,
     /// Classe de cada `pegue (e: Tipo)`, pelo início do trecho do `pegue`.
     pub pegues: HashMap<u32, u32>,
+    /// Demais classes de um `pegue (e: A | B)`, pelo início do trecho do `pegue`.
+    pub pegues_extra: HashMap<u32, Vec<u32>>,
+    /// Padrões completos (`escolha`, `se var`, `enquanto var`), pelo trecho de cada nó.
+    pub padroes_completos: HashMap<(u32, u32), InfoPadrao>,
+    /// `x é Variante`, pelo id da expressão: global da enumeração, variante e
+    /// se é preciso testar a classe antes (valor que pode não ser da enumeração).
+    pub eh_variante: HashMap<Id, (u32, u32, bool)>,
+    /// Campo de variante lido depois de `x é Variante`: posição do campo, pelo id do objeto.
+    pub campos_variante: HashMap<Id, u16>,
+    /// `importar("nome")`: chave do módulo no carregador, pelo id da expressão.
+    pub importacoes_dinamicas: HashMap<Id, String>,
     /// Nomes exportados pelo módulo: (nome, global).
     pub exportados: Vec<(String, u32)>,
     /// Funções com `@memorizar`, pelo id da função.
@@ -181,6 +201,7 @@ impl Contexto {
             genericos: Vec::new(),
             extensoes: Vec::new(),
             modulo_atual: String::new(),
+            anotacoes: HashMap::new(),
         };
         ctx.registrar_erros();
         for n in NATIVAS {
@@ -386,6 +407,8 @@ struct Verificador<'c> {
     classe_atual: Vec<u32>,
     /// Tipos estreitados por `se x é C` e `se x != nulo`.
     estreitos: Vec<(String, Tipo)>,
+    /// `x é Variante` em vigor: (posição em `estreitos`, nome, classe, variante).
+    estreitos_variante: Vec<(usize, String, u32, u32)>,
     /// Tipo do objeto de cada `?.` aberto.
     alvos: Vec<Tipo>,
     /// Módulos padrão importados (nome canônico) e apelidos (`tudo como m`).
@@ -428,6 +451,7 @@ pub fn verificar(programa: &Programa, ctx: &mut Contexto) -> Analise {
         nivel: programa.nivel.map(|n| n.0),
         classe_atual: Vec::new(),
         estreitos: Vec::new(),
+        estreitos_variante: Vec::new(),
         alvos: Vec::new(),
         espacos_importados: HashSet::new(),
         apelidos_espaco: HashMap::new(),
@@ -478,20 +502,39 @@ pub fn verificar(programa: &Programa, ctx: &mut Contexto) -> Analise {
     }
     let modo_repl = v.ctx.modo_repl;
     let mut a = v.a;
+    a.diagnosticos.extend(redefinicoes::redefinicoes(programa));
     // Dicas pedagógicas: só em programas sem erros, e nunca no REPL.
     let sem_erros = !a
         .diagnosticos
         .iter()
         .any(|d| d.severidade == gandr_diagnosticos::Severidade::Erro);
     if sem_erros && !modo_repl {
-        let novas = crate::dicas::procurar(programa, &a);
-        a.diagnosticos.extend(novas);
+        // uso antes da atribuição (erro) só depois de os tipos estarem certos
+        let erros = crate::dicas::fluxo::antes_de_atribuir(programa, &a);
+        a.diagnosticos.extend(erros);
+        let impuras = crate::dicas::pura::efeitos(programa, &a);
+        if impuras.is_empty() {
+            let novas = crate::dicas::procurar(programa, &a);
+            a.diagnosticos.extend(novas);
+        }
+        a.diagnosticos.extend(impuras);
     }
     // `#dicas desligar CÓDIGO` esconde avisos e dicas.
     a.diagnosticos.retain(|d| {
         d.severidade == gandr_diagnosticos::Severidade::Erro
             || crate::dicas::ativa(&programa.dicas, d.codigo)
     });
+    // `#dicas erro CÓDIGO` e `#dicas aviso CÓDIGO` mudam a gravidade.
+    for d in &mut a.diagnosticos {
+        if d.severidade == gandr_diagnosticos::Severidade::Erro {
+            continue;
+        }
+        match programa.dicas.gravidade(d.codigo) {
+            Some(true) => d.severidade = gandr_diagnosticos::Severidade::Erro,
+            Some(false) => d.severidade = gandr_diagnosticos::Severidade::Aviso,
+            None => {}
+        }
+    }
     a
 }
 
@@ -827,7 +870,8 @@ impl<'c> Verificador<'c> {
                         Some(self.locais[*i].span)
                     }
                     _ => None,
-                });
+                })
+                .or_else(|| self.global_escondida(&d.nome));
             if let Some(s) = esconde {
                 let dd = Diagnostico::aviso(
                     "W0102",
@@ -1120,6 +1164,32 @@ impl<'c> Verificador<'c> {
                     self.estreitos.truncate(self.estreitos.len() - n);
                 }
             }
+            InstrK::SeVar {
+                padrao,
+                valor,
+                entao,
+                senao,
+            } => {
+                self.abrir_escopo();
+                self.casar_se_var(padrao, valor, i.span, "se");
+                self.bloco(entao);
+                self.fechar_escopo();
+                if let Some(s) = senao {
+                    self.instrucao(s);
+                }
+            }
+            InstrK::EnquantoVar {
+                padrao,
+                valor,
+                corpo,
+                rotulo,
+            } => {
+                self.abrir_escopo();
+                self.casar_se_var(padrao, valor, i.span, "enquanto");
+                self.laco(corpo, rotulo);
+                self.fechar_escopo();
+            }
+            InstrK::Modulo(d) => self.instr_modulo(d),
             InstrK::Enquanto {
                 cond,
                 corpo,
@@ -1264,6 +1334,23 @@ impl<'c> Verificador<'c> {
                 padrao,
             } => {
                 let tv = self.valor(valor, None);
+                let eh_enum = matches!(self.res(&tv), Tipo::Objeto(r)
+                    if self.ctx.classes[r.id as usize].tipo == TipoClasse::Enumeracao);
+                let nome_solto = casos.iter().any(|c| {
+                    c.padroes.iter().any(|p| {
+                        matches!(
+                            p,
+                            PadraoCaso::Valor(Expr {
+                                tipo: ExprK::Nome(_),
+                                ..
+                            })
+                        )
+                    })
+                });
+                if Self::escolha_completa(casos) || (nome_solto && !eh_enum) {
+                    self.escolha_geral(&tv, casos, padrao.as_ref(), i.span);
+                    return;
+                }
                 if let Tipo::Objeto(r) = self.res(&tv) {
                     if self.ctx.classes[r.id as usize].tipo == TipoClasse::Enumeracao {
                         self.escolha_enum(r.id, casos, padrao.as_ref(), i.span);
@@ -1280,6 +1367,7 @@ impl<'c> Verificador<'c> {
                                 self.caso_constante(inicio, &tv);
                                 self.caso_constante(fim, &tv);
                             }
+                            PadraoCaso::Completo(_) => {}
                             PadraoCaso::Variante { span, nome, .. } => {
                                 let t = self.res(&tv);
                                 if !t.eh_aberto() {
@@ -2047,6 +2135,7 @@ impl<'c> Verificador<'c> {
             ExprK::Grande(_) => Tipo::Grande,
             ExprK::Logico(_) => Tipo::Logico,
             ExprK::Nulo => Tipo::Nulo,
+            ExprK::ImportarDinamico(arg) => self.importar_dinamico(e, arg),
             ExprK::Interpolacao(partes) => {
                 for p in partes {
                     if let ParteInterp::Expr { expr, casas } = p {
@@ -2656,28 +2745,13 @@ impl<'c> Verificador<'c> {
                     "caractere" => "letra",
                     _ => "x",
                 }));
+        } else if let Some(e) = gandr_sintaxe::estrangeiras::estrangeira(nome) {
+            // palavra de outra linguagem: a do Gandr vale mais que um nome parecido
+            d = d.sugerindo(e.sugestao);
         } else if let Some(s) = mais_parecido(nome, visiveis.iter().map(String::as_str)) {
             d = d.sugerindo(format!("você quis dizer `{s}`?"));
         } else if atribuicao {
             d = d.sugerindo(format!("para criar a variável, escreva `var {nome} = ...`"));
-        } else {
-            let base = sem_acentos(nome).to_lowercase();
-            let dica = match base.as_str() {
-                "print" | "println" | "printf" | "console" | "escrevamesmalinha" | "imprima" | "imprimir" => {
-                    Some("para mostrar algo na tela use escreva(...); sem quebrar linha: escreva(..., fim: \"\")")
-                }
-                "input" | "scanf" | "ler" => Some("para ler do teclado use leia(), leia.inteiro() ou leia.real()"),
-                "len" | "length" | "size" => Some("para o tamanho use tamanho(x) ou x.tamanho()"),
-                "true" => Some("em Gandr é `verdadeiro`"),
-                "false" => Some("em Gandr é `falso`"),
-                "null" | "none" | "nil" => Some("em Gandr é `nulo`"),
-                "pi" => Some("a constante está no módulo matemática: `importar matemática` e use `matemática.pi`"),
-                "this" | "self" => Some("em Gandr o objeto atual se chama `isto`"),
-                _ => None,
-            };
-            if let Some(t) = dica {
-                d = d.sugerindo(t);
-            }
         }
         self.erro(d);
     }
@@ -3344,6 +3418,8 @@ impl<'c> Verificador<'c> {
                 Some(i) => {
                     self.a.metodos.insert(e.id, i as u32);
                 }
+                // função exportada por um módulo, chamada pelo objeto de `importar("nome")`
+                None if self.exportado_por_modulo(nome) => {}
                 None => {
                     let d =
                         Diagnostico::erro("E2009", format!("nenhum tipo tem o método `{nome}`"))
@@ -3396,6 +3472,7 @@ impl<'c> Verificador<'c> {
             return Tipo::Erro;
         };
         self.a.metodos.insert(e.id, idx as u32);
+        self.nivel_do_metodo_de_texto(rec, nome, span_nome);
         let sig = self.ctx.metodos[idx].clone();
         let mut ligados = HashMap::new();
         let g = |c: u8| BASE_GENERICO + (c - b'A') as u32;

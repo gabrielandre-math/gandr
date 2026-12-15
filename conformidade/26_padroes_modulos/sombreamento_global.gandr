@@ -1,0 +1,21 @@
+// variável de um bloco do topo com o nome de uma global
+var total = 10
+se total > 5 {
+    var total = 1
+    escreva(total)
+}
+para i de 1 até 2 {
+    var total = i * 100
+    escreva(total)
+}
+escreva(total)
+
+// numa função também; parâmetros com o mesmo nome não contam
+função parcial(): inteiro {
+    var total = 5
+    retorna total
+}
+função dobro(total: inteiro): inteiro {
+    retorna total * 2
+}
+escreva(parcial(), dobro(total))

@@ -155,6 +155,8 @@ pub enum TipoSintaxe {
     ComandoTendo,
     /// `tipo Nome = Tipo`.
     DeclApelido,
+    /// `módulo nome` no topo do arquivo.
+    DeclModulo,
     ExprLiteral,
     ExprInterpolacao,
     ExprNome,
@@ -185,6 +187,8 @@ pub enum TipoSintaxe {
     ExprCompreensao,
     /// Laço usado como valor (`var x = enquanto ... { sustar valor }`).
     ExprLaco,
+    /// `importar("nome")` usado como valor.
+    ExprImportar,
 }
 
 impl TipoSintaxe {
@@ -356,6 +360,7 @@ impl TipoSintaxe {
             ExprK::Fatia { .. } => T::ExprFatia,
             ExprK::Compreensao(_) => T::ExprCompreensao,
             ExprK::Laco { .. } => T::ExprLaco,
+            ExprK::ImportarDinamico(_) => T::ExprImportar,
             ExprK::Invalida => T::Erro,
         })
     }
@@ -370,8 +375,8 @@ impl TipoSintaxe {
             InstrK::Expr(_) => T::ComandoExpr,
             InstrK::Atribuicao { .. } => T::Atribuicao,
             InstrK::Incremento { .. } => T::Incremento,
-            InstrK::Se { .. } => T::ComandoSe,
-            InstrK::Enquanto { .. } => T::ComandoEnquanto,
+            InstrK::Se { .. } | InstrK::SeVar { .. } => T::ComandoSe,
+            InstrK::Enquanto { .. } | InstrK::EnquantoVar { .. } => T::ComandoEnquanto,
             InstrK::Fazer { .. } => T::ComandoFazer,
             InstrK::Repita { .. } => T::ComandoRepita,
             InstrK::ParaNumerico { .. } | InstrK::ParaCada { .. } | InstrK::ParaC { .. } => {
@@ -390,6 +395,7 @@ impl TipoSintaxe {
             InstrK::Tendo { .. } => T::ComandoTendo,
             InstrK::Importar(_) => T::Importacao,
             InstrK::Exportar(_) => T::Exportacao,
+            InstrK::Modulo(_) => T::DeclModulo,
             InstrK::Invalida => T::Erro,
         })
     }

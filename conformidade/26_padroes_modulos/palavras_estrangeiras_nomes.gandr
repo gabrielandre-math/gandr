@@ -1,0 +1,15 @@
+// nomes de outras linguagens que chegam até a verificação
+var x = 0
+enquanto x < 5 {
+    x += 1
+    se x == 2 {
+        continue
+    }
+    se x == 4 {
+        quebrar
+    }
+}
+print(x)
+var achou = true
+escreva(achou)
+escreva(len([1, 2]))
