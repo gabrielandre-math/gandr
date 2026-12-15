@@ -871,3 +871,23 @@ fn tenda_ate_fora_do_para() {
 fn guarani_hai() {
     confere(Dialeto::Guarani, "hai(\"Mba'e\", 1 + 1)\n", "", "Mba'e 2\n");
 }
+
+#[test]
+fn potigol_propriedade_dentro_da_interpolacao() {
+    confere(
+        Dialeto::Potigol,
+        "nomes = [\"Ana\", \"Bia\"]\nescreva \"{nomes.tamanho} nomes, o primeiro é {nomes[1]}\"\n",
+        "",
+        "2 nomes, o primeiro é Ana\n",
+    );
+}
+
+#[test]
+fn pitugues_intervalo_como_o_range() {
+    confere(
+        Dialeto::Pitugues,
+        "para i em intervalo(3):\n    escreva(i)\npara i em intervalo(10, 0, -4):\n    escreva(i)\nn = 2\npara i em intervalo(1, n + 1):\n    escreva(i * 10)\n",
+        "",
+        "0\n1\n2\n10\n6\n2\n10\n20\n",
+    );
+}

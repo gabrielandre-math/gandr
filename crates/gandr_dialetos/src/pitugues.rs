@@ -68,6 +68,39 @@ pub fn traduzir(nome: &str, texto: &str) -> Traducao {
     emitir(Dialeto::Pitugues, nome, &programa, diags)
 }
 
+/// `intervalo(fim)`, `intervalo(início, fim)` ou `intervalo(início, fim,
+/// passo)`, como o `range` do Python: o fim fica de fora. Vira o `para` com
+/// fim incluído, um passo antes do fim (um depois, com passo negativo).
+fn intervalo(e: &Ex) -> Option<(Ex, Ex, Option<Ex>)> {
+    let ExK::Chamada(f, args) = &e.k else {
+        return None;
+    };
+    if !matches!(&f.k, ExK::Nome(n) if n == "intervalo") {
+        return None;
+    }
+    let num = |n: &str| ex(ExK::Numero(n.into()), e.span);
+    let (ini, fim, passo) = match args.as_slice() {
+        [fim] => (num("0"), fim.clone(), None),
+        [ini, fim] => (ini.clone(), fim.clone(), None),
+        [ini, fim, passo] => (ini.clone(), fim.clone(), Some(passo.clone())),
+        _ => return None,
+    };
+    let negativo = matches!(passo.as_ref().map(|p| &p.k), Some(ExK::Unaria("-", _)))
+        || matches!(passo.as_ref().map(|p| &p.k), Some(ExK::Numero(n)) if n.starts_with('-'));
+    let ajuste = if negativo { "+" } else { "-" };
+    let fim = match &fim.k {
+        ExK::Numero(n) if n.parse::<i64>().is_ok() => {
+            let v = n.parse::<i64>().unwrap_or(0);
+            num(&(if negativo { v + 1 } else { v - 1 }).to_string())
+        }
+        _ => ex(
+            ExK::Binaria(ajuste, Box::new(fim.clone()), Box::new(num("1"))),
+            fim.span,
+        ),
+    };
+    Some((ini, fim, passo))
+}
+
 /// Os erros do recuo e os da análise saem em passos diferentes; o aluno
 /// lê melhor na ordem do arquivo.
 pub(crate) fn ordenar(diags: &mut [gandr_diagnosticos::Diagnostico]) {
@@ -435,6 +468,9 @@ impl Pit {
                 self.c().esperar("em", "em")?;
                 let colecao = self.a.expressao()?;
                 let (corpo, _) = self.bloco()?;
+                if let Some((ini, fim, passo)) = intervalo(&colecao) {
+                    return Ok(st(StK::ParaDe(var, ini, fim, passo, corpo), linha, span));
+                }
                 return Ok(st(StK::ParaCada(var, colecao, corpo), linha, span));
             }
             "fazer" | "faca" => {
