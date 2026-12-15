@@ -106,7 +106,11 @@ impl Saida {
     pub fn concluir(self, cabecalho: &[String], comentario: &str) -> (String, Vec<u32>) {
         let mut codigo = String::new();
         let mut mapa = Vec::new();
+        // nunca duas linhas em branco seguidas
         let mut push = |linha: &str, origem: u32, codigo: &mut String| {
+            if linha.is_empty() && (codigo.is_empty() || codigo.ends_with("\n\n")) {
+                return;
+            }
             codigo.push_str(linha);
             codigo.push('\n');
             mapa.push(origem);
@@ -166,6 +170,44 @@ pub fn literal_texto(s: &str) -> String {
     out
 }
 
+/// Tira um par de parênteses que envolve a expressão inteira, como em
+/// `(a + b)`; deixa `(a + b) * (c + d)` como está. Na dúvida (textos com
+/// interpolação), não mexe.
+pub fn sem_parenteses_externos(s: String) -> String {
+    if !s.starts_with('(') || !s.ends_with(')') || s.contains("${") {
+        return s;
+    }
+    let b = s.as_bytes();
+    let mut prof = 0usize;
+    let mut i = 0;
+    while i < b.len() {
+        match b[i] {
+            q @ (b'"' | b'`') => {
+                i += 1;
+                while i < b.len() && b[i] != q {
+                    if b[i] == b'\\' {
+                        i += 1;
+                    }
+                    i += 1;
+                }
+            }
+            b'(' => prof += 1,
+            b')' => {
+                prof -= 1;
+                if prof == 0 && i != b.len() - 1 {
+                    return s;
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    if prof != 0 {
+        return s;
+    }
+    s[1..s.len() - 1].to_string()
+}
+
 /// Caractere Gandr entre crases.
 pub fn literal_caractere(c: char) -> String {
     match c {
@@ -222,5 +264,22 @@ pub fn nome_gandr(nome: &str) -> String {
         format!("{nome}_")
     } else {
         nome.to_string()
+    }
+}
+
+#[cfg(test)]
+mod testes {
+    use super::sem_parenteses_externos as s;
+
+    #[test]
+    fn parenteses_de_fora() {
+        assert_eq!(s("(a + b)".into()), "a + b");
+        assert_eq!(s("((a + b) * c)".into()), "(a + b) * c");
+        assert_eq!(s("(a + b) * (c + d)".into()), "(a + b) * (c + d)");
+        assert_eq!(s("(\")\" + x)".into()), "\")\" + x");
+        assert_eq!(s("(\"(\" + x) + (y)".into()), "(\"(\" + x) + (y)");
+        assert_eq!(s("(`)` == c)".into()), "`)` == c");
+        assert_eq!(s("f(a)".into()), "f(a)");
+        assert_eq!(s("(\"${(x)}\")".into()), "(\"${(x)}\")");
     }
 }
