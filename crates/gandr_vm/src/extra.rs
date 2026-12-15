@@ -1,5 +1,6 @@
 //! Valores menos comuns, guardados atrás de um único ponteiro para não
-//! aumentar o tamanho de `Valor`: por enquanto, intervalos com passo.
+//! aumentar o tamanho de `Valor`: intervalos com passo, inteiros grandes e
+//! decimais.
 
 use crate::valor::Valor;
 use crate::{ErroExec, Resultado};
@@ -10,6 +11,10 @@ use std::rc::Rc;
 pub enum Extra {
     /// `inicio..fim passo k` (ou `..=`), com passo diferente de 1.
     Passo(Passo),
+    /// `inteiroGrande`: inteiro de precisão ilimitada.
+    Grande(crate::grande::Grande),
+    /// `decimal`: decimal exato de até 28 dígitos.
+    Decimal(crate::grande::Decimal),
 }
 
 /// Intervalo com passo: `1..10 passo 2` dá 1, 3, 5, 7, 9; `10..1 passo -3` dá 10, 7, 4.

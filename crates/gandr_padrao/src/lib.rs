@@ -5,6 +5,7 @@
 //! O teste `toda_assinatura_tem_implementacao` garante que nenhuma falte.
 
 mod ensino;
+mod exatos;
 mod modulos;
 mod regex;
 pub mod testador;
@@ -34,6 +35,7 @@ pub fn nativas() -> Vec<(&'static str, FnNativa)> {
                 nativa(n.nome)
                     .or_else(|| ensino::nativa(n.nome))
                     .or_else(|| regex::nativa(n.nome))
+                    .or_else(|| exatos::nativa(n.nome))
                     .unwrap_or_else(|| panic!("nativa sem implementação: {}", n.nome)),
             )
         })
@@ -227,6 +229,9 @@ fn ordenar_por(
 }
 
 fn somar_valores(itens: &[Valor]) -> Resultado<Valor> {
+    if let Some(r) = gandr_vm::exatos::somar(itens) {
+        return r;
+    }
     let mut int: i64 = 0;
     let mut r: f64 = 0.0;
     let mut eh_real = false;
@@ -442,6 +447,7 @@ fn nativa(nome: &str) -> Option<FnNativa> {
                 };
                 e
             }),
+            Some(v) if exatos::eh_exato(v) => exatos::inteiro_de(v),
             Some(v) => Err(tipo_errado(
                 "inteiro() converte números, textos, caracteres e lógicos",
                 v,
@@ -462,6 +468,7 @@ fn nativa(nome: &str) -> Option<FnNativa> {
                 ErroExec::novo("E3003", format!("não dá para converter {:?} em real", &**t))
                     .sugerindo("use real.de(t), que devolve nulo em vez de parar o programa")
             }),
+            Some(v) if exatos::eh_exato(v) => exatos::real_de(v),
             Some(v) => Err(tipo_errado("real() converte números e textos", v)),
             None => Err(ErroExec::novo("E3010", "real() de um valor nulo")),
         },
@@ -500,6 +507,7 @@ fn nativa(nome: &str) -> Option<FnNativa> {
                 .map(Valor::Inteiro)
                 .ok_or_else(gandr_vm::estouro),
             Some(Valor::Real(x)) => Ok(Valor::Real(x.abs())),
+            Some(v) if exatos::eh_exato(v) => exatos::absoluto_de(v),
             Some(v) => Err(tipo_errado("absoluto precisa de número", v)),
             None => Err(ErroExec::novo("E3010", "absoluto de um valor nulo")),
         },
@@ -639,6 +647,7 @@ fn nativa(nome: &str) -> Option<FnNativa> {
 fn passo_de(e: &gandr_vm::extra::Extra) -> Option<gandr_vm::extra::Passo> {
     match e {
         gandr_vm::extra::Extra::Passo(p) => Some(*p),
+        _ => None,
     }
 }
 

@@ -1,0 +1,3 @@
+var base = 10g
+escreva(base ** 3)
+escreva(base ** 200000)

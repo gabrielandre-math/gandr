@@ -343,6 +343,7 @@ impl Achador {
             | ExprK::Texto(_)
             | ExprK::Caractere(_)
             | ExprK::Regex { .. }
+            | ExprK::Grande(_)
             | ExprK::Logico(_)
             | ExprK::Nulo
             | ExprK::Nome(_)

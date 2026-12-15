@@ -1,0 +1,10 @@
+erro[E3073]: potência grande demais
+ --> inteiro_grande_potencia.gandr:3:9
+  |
+3 | escreva(base ** 200000)
+  |         ^^^^^^^^^^^^^^ o erro aconteceu aqui
+  |
+  = explicação: o resultado teria mais de 100000 dígitos, o que levaria muito tempo e memória
+  = sugestão: confira o expoente; para só ter uma ideia do tamanho use real
+  = saiba mais: gandr explicar E3073
+

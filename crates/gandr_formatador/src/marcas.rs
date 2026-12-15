@@ -574,6 +574,7 @@ impl Marcador<'_> {
             | ExprK::Interpolacao(_)
             | ExprK::Caractere(_)
             | ExprK::Regex { .. }
+            | ExprK::Grande(_)
             | ExprK::Logico(_)
             | ExprK::Nulo
             | ExprK::Nome(_)

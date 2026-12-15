@@ -264,7 +264,7 @@ catalogo! {
     "O arquivo exercicio.toml tem um erro: um campo obrigatório faltando (`titulo`, `enunciado` ou pelo menos um `[[teste]]`), um campo com o tipo errado, um campo desconhecido ou um TOML inválido. A mensagem diz a linha e o campo.\n\nRode `gandr exercicio novo pasta` para ver um exemplo completo.";
 
     "E3001", "estouro de inteiro",
-    "O resultado não cabe num `inteiro` de 64 bits (o maior é 9223372036854775807). Em vez de dar um número errado em silêncio, o Gandr para e avisa. Fatoriais passam do limite a partir de 21!.\n\nPara números maiores, use `real` (aproximado).";
+    "O resultado não cabe num `inteiro` de 64 bits (o maior é 9223372036854775807). Em vez de dar um número errado em silêncio, o Gandr para e avisa. Fatoriais passam do limite a partir de 21!.\n\nPara números maiores, use `inteiroGrande`, que não tem limite (literal com sufixo g, como `1g`, ou a conversão `inteiroGrande(n)`), ou `real` (aproximado).";
 
     "E3002", "divisão por zero",
     "Não existe divisão por zero. Verifique o divisor antes de dividir:\n\n    se n != 0 { escreva(soma / n) }";
@@ -328,6 +328,12 @@ catalogo! {
 
     "E3071", "regex inválido",
     "`regex(fonte, opções)` cria durante a execução o mesmo valor que o literal `r/fonte/opções`, então confere as mesmas regras: parênteses e colchetes fechados, quantificador (`*`, `+`, `?`) com algo antes, nenhuma `\\` sozinha no fim e só as opções i, m e s. Num texto Gandr a barra invertida também é escape, por isso `\\d` no padrão se escreve `\"\\\\d\"` (ou use um texto cru, `c\"\\d\"`).\n\nErrado:\n    var r = regex(\"(ab\")\n    var s = regex(\"a+\", \"g\")\n\nCerto:\n    var r = regex(\"(ab)\")\n    var s = regex(\"a+\", \"i\")";
+
+    "E3072", "estouro de decimal",
+    "Um `decimal` guarda até 28 dígitos exatos. Quando uma conta gera mais casas depois da vírgula, elas são arredondadas (para o par mais próximo, como fazem os bancos); quando a parte inteira sozinha passa de 28 dígitos, não há o que cortar e o Gandr para.\n\nErrado:\n    var d = decimal(\"9999999999999999999999999999\") + 1\n\nCerto (inteiro sem limite):\n    var g = 9999999999999999999999999999g + 1";
+
+    "E3073", "potência grande demais",
+    "Uma potência de `inteiroGrande` daria um número com mais de 100000 dígitos. Calcular e mostrar um número assim leva muito tempo e muita memória, então o Gandr para antes.\n\nErrado:\n    escreva(10g ** 1000000)\n\nCerto (aproximado):\n    escreva(2.0 ** 1000)";
 
     "E3099", "erro interno do Gandr",
     "Isto é um defeito do Gandr, não do seu programa. Por favor, relate em github.com/gabrielandre-math/gandr com o código que causou o erro.";
