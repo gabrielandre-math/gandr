@@ -451,6 +451,14 @@ Dicas e avisos não impedem a execução, e as dicas só são procuradas em prog
 
 Um código que não existe no catálogo é erro (E1007). Em caso de dúvida a dica fica quieta: o objetivo é que um programa correto não receba dica falsa.
 
+### 10.4 Robustez da máquina (estado da implementação)
+Nenhum programa do aluno derruba o processo com um erro do Rust. O que a máquina garante hoje, coberto por `conformidade/25_maquina` e por `crates/gandr_cli/tests/maquina.rs`:
+
+- **Estruturas cíclicas.** Um vetor, dicionário, conjunto ou registro que contém a si mesmo aparece em `escreva`, `texto()`, interpolação e `paraTexto` com `[...]`, `{...}`, `#{...}`, `(...)` ou `Nome(...)` no lugar da repetição. `==` (e `contém`, `índice`) compara estruturas cíclicas sem laço infinito. `clonar` copia a estrutura inteira uma vez só e preserva o desenho: um ciclo do original é um ciclo entre as cópias, e uma parte compartilhada continua compartilhada. `formatos.json` recusa ciclos e valores com mais de 500 níveis com E3013. O retrato da memória (`memória()`, rastreio, depurador) já mostrava ciclos como setas.
+- **Pilha do Rust.** Chamadas entre funções Gandr não usam a pilha do Rust (o limite é o de chamadas, E3020). Funções da biblioteca que chamam de volta funções do programa (`mapear`, `ordenar`, `@memorizar`, `paraTexto`) usam; a máquina mede o quanto já usou e para com o mesmo E3020 antes de estourar. A CLI executa numa linha com pilha de 512 MiB (só a parte usada é reservada), então na prática vale o limite de chamadas da linguagem.
+- **Liberação de estruturas longas.** Uma lista ligada de milhões de nós, ou vetores aninhados muito fundo, são liberados por uma fila, sem descer pela estrutura.
+- **Limites de memória e de tempo.** Ao lado do limite de passos (E3021), a máquina aceita limite de memória (bytes em uso acima do início da execução, E3023) e de tempo de parede (E3024), conferidos a cada 1024 instruções; `vetor(n, x)` confere antes de alocar, e `tempo.dormir` que passaria do limite para no limite sem esperar além dele. A memória é contada por um alocador próprio, por linha de execução. Nenhum limite é tratável por `tente`.
+
 ## 11. Biblioteca padrão
 
 Mesma API em todos os modos (interpretador, navegador, binário), diferente da Delégua, onde Node, LLVM e deldel expõem conjuntos diferentes. Escrita em Rust (funções nativas) e no próprio Gandr (estruturas de dados), para o aluno poder ler o código.

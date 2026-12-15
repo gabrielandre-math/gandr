@@ -25,3 +25,9 @@ inherits = "release"
 opt-level = "s"
 lto = true
 strip = true
+
+# A máquina virtual otimizada também nos testes: o laço de execução tem um
+# quadro enorme sem otimização, e cada chamada de volta da biblioteca (mapear,
+# ordenar, @memorizar) usaria dezenas de KiB da pilha do Rust.
+[profile.dev.package.gandr_vm]
+opt-level = 1

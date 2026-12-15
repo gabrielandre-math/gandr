@@ -1,0 +1,135 @@
+//! Robustez da máquina: limites de memória e de tempo, pilha do Rust,
+//! liberação de estruturas longas e o coletor de ciclos.
+
+use gandr_cli::{compilar, executar, nova_vm};
+use gandr_vm::{Captura, ErroExec, Vm};
+use std::time::{Duration, Instant};
+
+/// Compila `texto` e devolve a máquina pronta, a saída e o programa.
+fn preparar(
+    texto: &str,
+) -> (
+    Vm,
+    std::rc::Rc<std::cell::RefCell<String>>,
+    gandr_cli::Compilado,
+) {
+    let c = compilar(texto).unwrap_or_else(|d| panic!("não compilou: {d:?}"));
+    let cap = Captura::default();
+    let saida = cap.saida.clone();
+    (nova_vm(Box::new(cap)), saida, c)
+}
+
+fn rodar_com(texto: &str, ajustar: impl FnOnce(&mut Vm)) -> (String, Result<(), ErroExec>) {
+    let (mut vm, saida, c) = preparar(texto);
+    ajustar(&mut vm);
+    let r = executar(&mut vm, &c).map(|_| ());
+    drop(vm);
+    let s = saida.borrow().clone();
+    (s, r)
+}
+
+#[test]
+fn limite_de_memoria_para_o_programa() {
+    let prog =
+        "var v: texto[] = []\nenquanto verdadeiro { v.adicionar(\"abcdefghij\".repetir(10)) }\n";
+    let (_, r) = rodar_com(prog, |vm| vm.limite_memoria = Some(8 * 1024 * 1024));
+    let e = r.expect_err("devia parar no limite de memória");
+    assert_eq!(e.codigo, "E3023", "{}", e.mensagem);
+    assert!(
+        e.mensagem.contains("limite de memória (8,0 MiB"),
+        "{}",
+        e.mensagem
+    );
+}
+
+#[test]
+fn memoria_liberada_nao_conta_para_o_limite() {
+    // Cada volta cria e solta um vetor de 1000 textos: o uso não cresce.
+    let prog = "para i em 1..=2000 {\n    var v: texto[] = []\n    para j em 1..=1000 { v.adicionar(\"x\".repetir(20)) }\n}\nescreva(\"fim\")\n";
+    let (s, r) = rodar_com(prog, |vm| vm.limite_memoria = Some(4 * 1024 * 1024));
+    assert!(r.is_ok(), "{:?}", r.err().map(|e| e.mensagem));
+    assert_eq!(s, "fim\n");
+}
+
+#[test]
+fn limite_de_tempo_para_laco_infinito() {
+    let inicio = Instant::now();
+    let (_, r) = rodar_com("var i = 0\nenquanto verdadeiro { i += 1 }\n", |vm| {
+        vm.limite_tempo = Some(Duration::from_millis(200))
+    });
+    let e = r.expect_err("devia parar no limite de tempo");
+    assert_eq!(e.codigo, "E3024");
+    assert!(e.mensagem.contains("200 ms"), "{}", e.mensagem);
+    assert!(inicio.elapsed() < Duration::from_secs(5));
+}
+
+#[test]
+fn dormir_respeita_o_limite_de_tempo() {
+    let inicio = Instant::now();
+    let (s, r) = rodar_com(
+        "importar tempo\nescreva(\"antes\")\ntempo.dormir(100000)\nescreva(\"depois\")\n",
+        |vm| vm.limite_tempo = Some(Duration::from_millis(300)),
+    );
+    assert_eq!(r.expect_err("devia parar").codigo, "E3024");
+    assert_eq!(s, "antes\n");
+    assert!(
+        inicio.elapsed() < Duration::from_secs(3),
+        "dormir esperou {:?}",
+        inicio.elapsed()
+    );
+}
+
+#[test]
+fn limites_nao_sao_tratados_por_tente() {
+    let prog = "tente {\n    var i = 0\n    enquanto verdadeiro { i += 1 }\n} pegue (erro: Erro) {\n    escreva(\"tratado\")\n}\n";
+    let (s, r) = rodar_com(prog, |vm| {
+        vm.limite_tempo = Some(Duration::from_millis(100))
+    });
+    assert_eq!(r.expect_err("devia parar").codigo, "E3024");
+    assert_eq!(s, "");
+}
+
+#[test]
+fn recursao_pela_biblioteca_nao_estoura_a_pilha_do_rust() {
+    // f chama mapear, que chama f: cada nível usa a pilha do Rust.
+    let prog = "função f(n: inteiro): inteiro {\n    se n == 0 { retorna 0 }\n    retorna [n].mapear(função(x: inteiro): inteiro { retorna f(x - 1) + 1 })[0]\n}\nescreva(f(100000))\n";
+    let (_, r) = rodar_com(prog, |_| {});
+    let e = r.expect_err("devia dar estouro de pilha");
+    assert_eq!(e.codigo, "E3020", "{}", e.mensagem);
+}
+
+#[test]
+fn paratexto_recursivo_nao_estoura_a_pilha_do_rust() {
+    let prog = "classe Eco {\n    paraTexto(): texto { retorna \"eco \" + texto(isto) }\n}\nescreva(novo Eco())\n";
+    let (_, r) = rodar_com(prog, |_| {});
+    assert_eq!(r.expect_err("devia dar estouro de pilha").codigo, "E3020");
+}
+
+#[test]
+fn lista_ligada_longa_e_liberada_sem_estourar() {
+    let prog = "classe No {\n    valor: inteiro\n    prox: No?\n    construtor(v: inteiro, p: No?) { isto.valor = v; isto.prox = p }\n}\nvar l: No? = nulo\npara i em 1..=300000 { l = novo No(i, l) }\nescreva(l!.valor)\nl = nulo\nescreva(\"liberou\")\n";
+    let (s, r) = rodar_com(prog, |_| {});
+    assert!(r.is_ok(), "{:?}", r.err().map(|e| e.mensagem));
+    assert_eq!(s, "300000\nliberou\n");
+    // E sem soltar: a máquina libera no fim.
+    let prog2 = prog.replace("l = nulo\n", "");
+    let (s, r) = rodar_com(&prog2, |_| {});
+    assert!(r.is_ok());
+    assert_eq!(s, "300000\nliberou\n");
+}
+
+#[test]
+fn vetores_aninhados_fundos_sao_liberados() {
+    let prog = "var v: qualquer = []\npara i em 1..=200000 { v = [v] }\nescreva(\"ok\")\n";
+    let (s, r) = rodar_com(prog, |_| {});
+    assert!(r.is_ok());
+    assert_eq!(s, "ok\n");
+}
+
+#[test]
+fn vetor_enorme_e_recusado_antes_de_alocar() {
+    let (_, r) = rodar_com("var v = vetor(50000000, 0)\nescreva(v.tamanho())\n", |vm| {
+        vm.limite_memoria = Some(64 * 1024 * 1024)
+    });
+    assert_eq!(r.expect_err("devia recusar").codigo, "E3023");
+}

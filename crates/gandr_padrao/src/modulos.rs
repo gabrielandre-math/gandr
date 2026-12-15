@@ -364,9 +364,9 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
         },
         "tempo.agora" => |_, _| Ok(Valor::Real(gandr_vm::relogio::agora_segundos())),
         "tempo.milissegundos" => |vm, _| Ok(Valor::Inteiro(vm.inicio.elapsed().as_millis() as i64)),
-        "tempo.dormir" => |_, a| {
+        "tempo.dormir" => |vm, a| {
             let ms = int(a, 0)?.max(0) as u64;
-            gandr_vm::relogio::dormir(ms);
+            vm.dormir(ms)?;
             Ok(Valor::Nulo)
         },
         "tempo.data" => |_, _| {

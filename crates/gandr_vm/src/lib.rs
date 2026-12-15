@@ -4,6 +4,7 @@
 //! usam a pilha do Rust (os quadros ficam num vetor), então recursão profunda
 //! só para no limite configurado, com o erro E3020.
 
+pub mod memoria;
 pub mod observar;
 pub mod poo;
 pub mod relogio;
@@ -107,6 +108,10 @@ pub trait Ambiente {
     /// Há uma pessoa no terminal (para `pausar()` esperar o Enter)?
     fn interativo(&self) -> bool {
         false
+    }
+    /// Espera `ms` milissegundos (`tempo.dormir`).
+    fn dormir(&mut self, ms: u64) {
+        relogio::dormir(ms);
     }
 }
 
@@ -248,6 +253,21 @@ pub struct Vm {
     pub contadores: Contadores,
     /// Nome de cada global que o aluno declarou (para os retratos da memória).
     pub nomes_globais: Vec<Option<Rc<str>>>,
+    /// Máximo de bytes que o programa pode ocupar além do que já estava em uso
+    /// quando a execução começou (None: sem limite). Erro E3023.
+    pub limite_memoria: Option<usize>,
+    /// Tempo máximo de parede da execução (None: sem limite). Erro E3024.
+    pub limite_tempo: Option<std::time::Duration>,
+    /// Quanto da pilha do Rust as chamadas de volta (funções da biblioteca
+    /// que chamam funções do programa) podem usar antes do E3020.
+    pub limite_pilha_rust: usize,
+    /// Maior uso de memória visto pelos limites (bytes acima do início).
+    pub pico_memoria: usize,
+    memoria_base: isize,
+    inicio_limites: relogio::Instante,
+    /// Esperas de `tempo.dormir` que o ambiente não esperou de verdade (o
+    /// corretor só adianta o relógio): contam para o limite de tempo.
+    dormido: std::time::Duration,
 }
 
 impl Vm {
@@ -286,6 +306,88 @@ impl Vm {
             observador: None,
             contadores: Contadores::default(),
             nomes_globais: Vec::new(),
+            limite_memoria: None,
+            limite_tempo: None,
+            limite_pilha_rust: memoria::orcamento_pilha(),
+            pico_memoria: 0,
+            memoria_base: memoria::bytes_em_uso(),
+            inicio_limites: relogio::Instante::now(),
+            dormido: std::time::Duration::ZERO,
+        }
+    }
+
+    /// Começa a contar o tempo e a memória para os limites (a execução do
+    /// programa principal chama sozinha; quem chama funções do programa
+    /// depois, como o testador, pode chamar de novo).
+    pub fn iniciar_limites(&mut self) {
+        self.memoria_base = memoria::bytes_em_uso();
+        self.inicio_limites = relogio::Instante::now();
+        self.dormido = std::time::Duration::ZERO;
+        self.pico_memoria = 0;
+    }
+
+    /// Tempo de parede desde `iniciar_limites`, contando as esperas de `tempo.dormir`.
+    pub fn tempo_decorrido(&self) -> std::time::Duration {
+        self.inicio_limites.elapsed() + self.dormido
+    }
+
+    /// Bytes em uso acima do que havia quando os limites começaram.
+    pub fn memoria_usada(&self) -> usize {
+        (memoria::bytes_em_uso() - self.memoria_base).max(0) as usize
+    }
+
+    /// Confere os limites de memória e de tempo.
+    pub fn vigiar_limites(&mut self) -> Resultado<()> {
+        if let Some(limite) = self.limite_memoria {
+            let usada = self.memoria_usada();
+            self.pico_memoria = self.pico_memoria.max(usada);
+            if usada > limite {
+                return Err(erro_memoria(limite, usada));
+            }
+        }
+        if let Some(limite) = self.limite_tempo {
+            if self.tempo_decorrido() > limite {
+                return Err(erro_tempo(limite));
+            }
+        }
+        Ok(())
+    }
+
+    /// Avisa que o programa vai reservar `bytes` de uma vez (um vetor grande,
+    /// um texto repetido): com limite de memória, recusa antes de alocar.
+    pub fn reservar(&mut self, bytes: usize) -> Resultado<()> {
+        if let Some(limite) = self.limite_memoria {
+            let depois = self.memoria_usada().saturating_add(bytes);
+            if depois > limite {
+                return Err(erro_memoria(limite, depois));
+            }
+        }
+        Ok(())
+    }
+
+    /// `tempo.dormir(ms)`: espera pelo ambiente. Com limite de tempo, uma
+    /// espera que passaria do limite para no limite com E3024 (sem esperar
+    /// além dele).
+    pub fn dormir(&mut self, ms: u64) -> Resultado<()> {
+        let mut pedido = std::time::Duration::from_millis(ms);
+        let mut estourou = None;
+        if let Some(limite) = self.limite_tempo {
+            let decorrido = self.tempo_decorrido();
+            if decorrido + pedido > limite {
+                pedido = limite.saturating_sub(decorrido);
+                estourou = Some(limite);
+            }
+        }
+        let antes = self.inicio_limites.elapsed();
+        self.ambiente.dormir(pedido.as_millis() as u64);
+        let passou = self.inicio_limites.elapsed().saturating_sub(antes);
+        self.dormido += pedido.saturating_sub(passou);
+        match estourou {
+            Some(limite) => {
+                self.dormido += std::time::Duration::from_millis(1);
+                Err(erro_tempo(limite))
+            }
+            None => Ok(()),
         }
     }
 
@@ -320,6 +422,8 @@ impl Vm {
         self.pilha.clear();
         self.quadros.clear();
         self.tratadores.clear();
+        self.iniciar_limites();
+        let _marca = memoria::MarcaPilha::nova();
         let closure = Rc::new(Closure {
             proto: principal,
             capturas: Vec::new(),
@@ -336,12 +440,16 @@ impl Vm {
         let r = self.laco(0);
         self.quadros.clear();
         let v = self.pilha.pop().unwrap_or(Valor::Nulo);
-        self.pilha.clear();
+        memoria::soltar_todos(std::mem::take(&mut self.pilha));
         r.map(|_| v)
     }
 
     /// Chama uma função (usado pelas nativas de ordem superior).
     pub fn chamar(&mut self, f: &Valor, args: &[Valor]) -> Resultado<Valor> {
+        let _marca = memoria::MarcaPilha::nova();
+        if memoria::pilha_usada() > self.limite_pilha_rust {
+            return Err(self.erro_pilha_rust());
+        }
         match f {
             Valor::Nativa(i) => {
                 let g = self.nativas[*i as usize];
@@ -381,6 +489,12 @@ impl Vm {
                 v.nome_tipo()
             ))),
         }
+    }
+
+    fn erro_pilha_rust(&self) -> ErroExec {
+        ErroExec::novo("E3020", "estouro de pilha: chamadas demais, uma dentro da outra, através de funções da biblioteca (como `mapear`, `ordenar` ou `paraTexto`)")
+            .explicando("uma função do programa chamada por uma função da biblioteca que chama de novo a função do programa, sem parar, ocupa a pilha até este limite")
+            .sugerindo("confira se a recursão tem caso base; se a profundidade é mesmo necessária, troque a chamada pela biblioteca por um laço")
     }
 
     fn entrar(&mut self, c: Rc<Closure>, nargs: usize) -> Resultado<()> {
@@ -450,8 +564,7 @@ impl Vm {
                         e.pilha = self.pilha_de_chamadas();
                     }
                     // um `tente` desta execução trata o erro? (o limite de passos não se trata)
-                    let pode = e.codigo != "E3021"
-                        && e.codigo != "E0000"
+                    let pode = !erro_de_limite(e.codigo)
                         && self.tratadores.last().is_some_and(|t| {
                             t.quadro >= profundidade && t.quadro < self.quadros.len()
                         });
@@ -524,6 +637,14 @@ impl Vm {
         }
         loop {
             self.contadores.passos += 1;
+            if self.contadores.passos & 0x3FF == 0
+                && (self.limite_memoria.is_some() || self.limite_tempo.is_some())
+            {
+                if let Err(e) = self.vigiar_limites() {
+                    ip += 1;
+                    erro!(e);
+                }
+            }
             if self.observador.is_some() {
                 if let Some(Some(trecho)) = proto.marcas.get(ip).copied() {
                     salvar!();
@@ -573,7 +694,8 @@ impl Vm {
                 Op::GuardaLocal(i) => {
                     self.contadores.atribuicoes += 1;
                     let v = self.pop();
-                    self.pilha[base + i as usize] = v;
+                    let velho = std::mem::replace(&mut self.pilha[base + i as usize], v);
+                    memoria::soltar(velho);
                 }
                 Op::CarregaGlobal(i) => {
                     let v = self.globais[i as usize].clone();
@@ -586,7 +708,8 @@ impl Vm {
                     if i >= self.globais.len() {
                         self.globais.resize(i + 1, Valor::Nulo);
                     }
-                    self.globais[i] = v;
+                    let velho = std::mem::replace(&mut self.globais[i], v);
+                    memoria::soltar(velho);
                 }
                 Op::NovaCelula(i) => {
                     self.pilha[base + i as usize] =
@@ -1331,6 +1454,15 @@ impl Vm {
     }
 }
 
+/// As globais e a pilha saem pela fila de liberação: estruturas longas
+/// guardadas em variáveis não estouram a pilha do Rust no fim do programa.
+impl Drop for Vm {
+    fn drop(&mut self) {
+        memoria::soltar_todos(std::mem::take(&mut self.globais));
+        memoria::soltar_todos(std::mem::take(&mut self.pilha));
+    }
+}
+
 fn texto_constante(proto: &Proto, c: u32) -> Rc<str> {
     match &proto.constantes[c as usize] {
         Constante::Texto(t) => t.clone(),
@@ -1348,6 +1480,52 @@ pub fn estouro() -> ErroExec {
     ErroExec::novo("E3001", "estouro de inteiro: o resultado não cabe em 64 bits")
         .explicando("inteiros do Gandr vão de -9223372036854775808 a 9223372036854775807; o Gandr para em vez de dar um resultado errado")
         .sugerindo("se precisa de números maiores, use real (perde precisão)")
+}
+
+fn mib(bytes: usize) -> String {
+    let m = bytes as f64 / (1024.0 * 1024.0);
+    if m >= 10.0 {
+        format!("{m:.0} MiB")
+    } else {
+        format!("{} MiB", formatar_numero(m, 1))
+    }
+}
+
+/// O programa passou do limite de memória.
+pub fn erro_memoria(limite: usize, usada: usize) -> ErroExec {
+    ErroExec::novo(
+        "E3023",
+        format!(
+            "o programa passou do limite de memória ({}; chegou a {}) e foi interrompido",
+            mib(limite),
+            mib(usada)
+        ),
+    )
+    .explicando("costuma ser um laço que acrescenta elementos sem parar, ou uma estrutura muito maior do que o problema precisa")
+    .sugerindo("confira a condição de parada dos laços e se os vetores crescem só o necessário")
+}
+
+/// O programa passou do limite de tempo.
+pub fn erro_tempo(limite: std::time::Duration) -> ErroExec {
+    let ms = limite.as_millis();
+    let texto = if ms.is_multiple_of(1000) {
+        let s = ms / 1000;
+        format!("{s} segundo{}", if s == 1 { "" } else { "s" })
+    } else {
+        format!("{ms} ms")
+    };
+    ErroExec::novo(
+        "E3024",
+        format!("o programa passou do limite de tempo ({texto}) e foi interrompido"),
+    )
+    .explicando("pode ser um laço que nunca termina, um algoritmo lento demais para a entrada ou uma espera longa com `tempo.dormir`")
+    .sugerindo("confira a condição de parada dos laços e tire as esperas que o exercício não pede")
+}
+
+/// Os limites da execução (passos, memória, tempo) param o programa: um
+/// `tente` não os trata.
+pub fn erro_de_limite(codigo: &str) -> bool {
+    matches!(codigo, "E3021" | "E3022" | "E3023" | "E3024" | "E0000")
 }
 
 fn chave_invalida(k: &Valor) -> ErroExec {

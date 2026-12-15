@@ -101,6 +101,17 @@ impl std::fmt::Debug for Objeto {
     }
 }
 
+/// Os campos saem por uma fila em vez de descer pela estrutura: uma lista
+/// ligada longa não estoura a pilha do Rust ao ser liberada.
+impl Drop for Objeto {
+    fn drop(&mut self) {
+        let campos = std::mem::take(self.campos.get_mut());
+        if campos.iter().any(|c| c.endereco().is_some()) {
+            crate::memoria::soltar_todos(campos);
+        }
+    }
+}
+
 impl Objeto {
     /// Nomes dos campos deste objeto (os da variante, numa enumeração).
     pub fn nomes_campos(&self) -> Vec<Rc<str>> {
