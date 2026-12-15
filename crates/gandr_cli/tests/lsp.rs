@@ -831,6 +831,6 @@ fn definicao_dentro_de_um_pacote_e_erro_de_pacote_nao_declarado() {
     assert_eq!(texto_de(d, &["uri"]), uri_cores);
     assert_eq!(faixa(d.obter("range").unwrap()).0, 2);
     let ruim = r.diagnosticos(&uri_ruim);
-    assert_eq!(texto_de(&ruim[0], &["code"]), "E2160", "{ruim:?}");
+    assert_eq!(texto_de(&ruim[0], &["code"]), "E2170", "{ruim:?}");
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -290,13 +290,13 @@ catalogo! {
     "E2151", "pacote.toml inválido",
     "O pacote.toml mais próximo do programa (na pasta dele ou numa pasta acima) tem um erro: TOML inválido, um nível próprio sem `base` ou com uma base desconhecida, um nível com o nome de um nível da linguagem, `turma.nivel` que não existe, listas que não são de textos, ou uma dependência mal escrita em [dependencias] (nome fora do padrão, versão inválida, `caminho` junto com `git`). A mensagem diz o campo.\n\nExemplo de nível próprio:\n    [niveis.sem-ordenar]\n    base = \"algoritmos1\"\n    proibidos = [\"ordenar\"]\n    permitidos = [\"recursão\"]\n\nRode `gandr novo turma pasta` para ver um pacote.toml completo.";
 
-    "E2160", "pacote não declarado",
+    "E2170", "pacote não declarado",
     "Um arquivo importa um pacote que está instalado, mas que o pacote.toml de quem importa não declara. Isso acontece quando o pacote veio só como dependência de outro pacote: ele pode sumir numa atualização, então o Gandr pede que o projeto o declare.\n\nErrado (pacote.toml sem `texto-util`):\n    importar { maiúsculas } de \"texto-util\"\n\nCerto:\n    gandr pacote adicionar texto-util\n\nDepois disso o pacote.toml ganha a linha `texto-util = \"^1.0.0\"` na seção [dependencias] e o importar funciona.";
 
-    "E2161", "pacote não instalado",
+    "E2171", "pacote não instalado",
     "O pacote.toml declara o pacote, mas ele não está na pacote.trava ou os arquivos dele não estão no cache (`~/.gandr/pacotes`). Acontece depois de clonar um projeto, de editar o pacote.toml à mão ou de apagar o cache.\n\nRode na pasta do projeto:\n    gandr pacote instalar\n\nO comando escolhe as versões, baixa o que falta e grava a pacote.trava.";
 
-    "E2162", "versão de pacote incompatível",
+    "E2172", "versão de pacote incompatível",
     "O pacote.toml pede uma versão (ou uma origem) do pacote que a versão gravada na pacote.trava não atende. Normalmente o pacote.toml foi editado depois da última instalação.\n\nPor exemplo, o pacote.toml pede `cores = \"^2.0\"` e a trava tem `cores` 1.4.0.\n\nRode `gandr pacote instalar` para escolher uma versão compatível, ou volte o pacote.toml para o requisito antigo.";
 
     "E3001", "estouro de inteiro",
