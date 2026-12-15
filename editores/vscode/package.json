@@ -146,6 +146,10 @@
             "type": "boolean",
             "default": false,
             "description": "Executa com --passo-a-passo."
+          },
+          "filtro": {
+            "type": "string",
+            "description": "Só os testes cujo nome contém este texto (testar --filtro)."
           }
         }
       }

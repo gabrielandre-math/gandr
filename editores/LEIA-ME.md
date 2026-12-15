@@ -165,6 +165,11 @@ O servidor de linguagem (`gandr lsp`) e o depurador (`gandr dap`) são comandos 
 | Formatação com o formatador do Gandr | `textDocument/formatting` |
 | Dobras | `textDocument/foldingRange` |
 | Realce semântico | `textDocument/semanticTokens/full` |
+| Correções rápidas tiradas das sugestões dos diagnósticos: nome parecido, `=` no lugar de `==`, real em vez de inteiro, `_` em variável sem uso, `var` em atribuição a nome novo, `isto.` em campo, `importar` do módulo que falta | `textDocument/codeAction` |
+| Dicas no texto: tipo inferido das variáveis sem tipo escrito e nome do parâmetro antes de cada argumento posicional (funções do programa, da biblioteca e construtores) | `textDocument/inlayHint` |
+| Lentes "Executar" e "Passo a passo" no topo do programa; em `*.teste.gandr`, "Rodar os testes do arquivo" e "Rodar teste" em cada teste (comandos `gandr.executar`, `gandr.executarPassoAPasso` e `gandr.testar`, este com o nome do teste como filtro) | `textDocument/codeLens` |
+| Símbolos de todos os arquivos `.gandr` da pasta de trabalho (abertos ou não), com busca sem acentos e por letras em ordem | `workspace/symbol` |
+| Renomear ou mover um arquivo ou pasta atualiza os `importar` que apontam para ele, e os imports relativos do próprio arquivo movido | `workspace/willRenameFiles` |
 
 Sincronização: documento inteiro (`didOpen`, `didChange`, `didClose`, `didSave`). Opções em `initializationOptions` (ou na seção `gandr` de `workspace/didChangeConfiguration`):
 

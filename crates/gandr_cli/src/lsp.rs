@@ -12,6 +12,7 @@
 //! dobras e tokens semânticos. Arquivos de dialeto (`.alg`, `.por`,
 //! `.delegua`) recebem os diagnósticos da tradução.
 
+pub mod acoes;
 pub mod indice;
 pub mod projeto;
 mod recursos;
@@ -134,6 +135,8 @@ pub struct Servidor<'s> {
     pub opcoes: Opcoes,
     iniciado: bool,
     desligando: bool,
+    /// Pastas de trabalho que o editor abriu.
+    pub raizes: Vec<PathBuf>,
 }
 
 /// Roda o servidor até a mensagem `exit` ou o fim da entrada. Devolve o código
@@ -145,6 +148,7 @@ pub fn servir(entrada: &mut dyn BufRead, saida: &mut dyn Write) -> i32 {
         opcoes: Opcoes::default(),
         iniciado: false,
         desligando: false,
+        raizes: Vec::new(),
     };
     loop {
         match ler_mensagem(entrada) {
@@ -271,6 +275,11 @@ impl Servidor<'_> {
             "textDocument/formatting" => self.com_doc(p, recursos::formatar),
             "textDocument/foldingRange" => self.com_doc(p, recursos::dobras),
             "textDocument/semanticTokens/full" => self.com_doc(p, recursos::tokens_semanticos),
+            "textDocument/codeAction" => self.com_doc(p, acoes::acoes),
+            "textDocument/inlayHint" => self.com_doc(p, acoes::dicas_no_texto),
+            "textDocument/codeLens" => self.com_doc(p, acoes::lentes),
+            "workspace/symbol" => acoes::simbolos_da_pasta(self, p),
+            "workspace/willRenameFiles" => acoes::renomear_arquivos(self, p),
             _ => Err((
                 METODO_DESCONHECIDO,
                 format!("o servidor do Gandr não conhece o método `{metodo}`"),
@@ -301,6 +310,7 @@ impl Servidor<'_> {
             .and_then(|c| c.obter("snippetSupport"))
             .and_then(Json::logico)
             .unwrap_or(false);
+        self.raizes = raizes_de(p);
         let lista = |v: &[&str]| Json::Lista(v.iter().map(|s| Json::from(*s)).collect());
         let capacidades = Json::objeto()
             .com(
@@ -342,6 +352,36 @@ impl Servidor<'_> {
                             .com("tokenModifiers", lista(recursos::MODIFICADORES_DE_TOKEN)),
                     )
                     .com("full", true),
+            )
+            .com(
+                "codeActionProvider",
+                Json::objeto().com("codeActionKinds", lista(&["quickfix"])),
+            )
+            .com("inlayHintProvider", true)
+            .com(
+                "codeLensProvider",
+                Json::objeto().com("resolveProvider", false),
+            )
+            .com("workspaceSymbolProvider", true)
+            .com(
+                "workspace",
+                Json::objeto().com(
+                    "fileOperations",
+                    Json::objeto().com(
+                        "willRename",
+                        Json::objeto().com(
+                            "filters",
+                            Json::Lista(vec![
+                                Json::objeto()
+                                    .com("pattern", Json::objeto().com("glob", "**/*.gandr")),
+                                Json::objeto().com(
+                                    "pattern",
+                                    Json::objeto().com("glob", "**").com("matches", "folder"),
+                                ),
+                            ]),
+                        ),
+                    ),
+                ),
             );
         Json::objeto().com("capabilities", capacidades).com(
             "serverInfo",
@@ -501,6 +541,33 @@ impl Servidor<'_> {
             p.com("diagnostics", Json::Lista(diags)),
         );
     }
+}
+
+/// As pastas de trabalho do `initialize` (`workspaceFolders`, `rootUri` ou `rootPath`).
+fn raizes_de(p: &Json) -> Vec<PathBuf> {
+    let mut v: Vec<PathBuf> = p
+        .obter("workspaceFolders")
+        .and_then(Json::lista)
+        .unwrap_or(&[])
+        .iter()
+        .filter_map(|f| {
+            f.obter("uri")
+                .and_then(Json::texto)
+                .and_then(caminho_da_uri)
+        })
+        .collect();
+    if v.is_empty() {
+        if let Some(r) = p
+            .obter("rootUri")
+            .and_then(Json::texto)
+            .and_then(caminho_da_uri)
+        {
+            v.push(r);
+        } else if let Some(r) = p.obter("rootPath").and_then(Json::texto) {
+            v.push(PathBuf::from(r));
+        }
+    }
+    v
 }
 
 fn uri_de(p: &Json) -> Option<String> {
