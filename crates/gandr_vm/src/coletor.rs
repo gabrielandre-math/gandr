@@ -185,7 +185,7 @@ fn filhos(v: &Valor, saida: &mut Vec<Valor>) -> bool {
                 Iterador::Vetor(x, _) => por(&Valor::Vetor(x.clone())),
                 Iterador::Lista(xs, _) => xs.iter().for_each(&mut por),
                 Iterador::Objeto(x) => por(x),
-                Iterador::Intervalo(..) => {}
+                Iterador::Intervalo(..) | Iterador::Passo(..) => {}
             },
             Err(_) => return false,
         },
@@ -250,7 +250,7 @@ fn esvaziar(v: &Valor, sacola: &mut Vec<Valor>) {
                     Iterador::Vetor(x, _) => sacola.push(Valor::Vetor(x)),
                     Iterador::Lista(xs, _) => sacola.extend(xs),
                     Iterador::Objeto(x) => sacola.push(x),
-                    Iterador::Intervalo(..) => {}
+                    Iterador::Intervalo(..) | Iterador::Passo(..) => {}
                 }
             }
         }

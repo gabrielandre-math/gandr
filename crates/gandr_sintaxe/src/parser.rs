@@ -75,6 +75,11 @@ fn analisar_tokens(
         em_medir: 0,
         dicas: ConfigDicas::default(),
         marcas,
+        profundidade: 0,
+        fundo: 0,
+        rotulos_ativos: Vec::new(),
+        laco_como_valor: false,
+        aninhamento_estourou: false,
     };
     let mut programa = p.programa();
     programa.dicas = std::mem::take(&mut p.dicas);
@@ -105,7 +110,25 @@ struct Parser<'a> {
     dicas: ConfigDicas,
     /// Marcas de nó para a árvore concreta (`None` no modo normal).
     marcas: Option<Vec<MarcaNo>>,
+    /// Nível atual de aninhamento (parênteses, blocos, tipos, operadores à direita).
+    profundidade: u32,
+    /// Nível mais fundo da árvore dentro da cadeia de operadores sendo lida
+    /// (`a + b + c` põe um nó acima do outro sem descer na análise).
+    fundo: u32,
+    /// Rótulos dos laços em volta (para separar `sustar rótulo` de `sustar valor`).
+    rotulos_ativos: Vec<String>,
+    /// O `fazer`/`repita` sendo lido é um valor: a instrução não termina na
+    /// condição (pode vir `senão` depois).
+    laco_como_valor: bool,
+    /// O erro de aninhamento já foi dado (só sai uma vez por arquivo).
+    aninhamento_estourou: bool,
 }
+
+/// Quantos níveis a árvore do programa pode ter. Cada parêntese, bloco, tipo
+/// aninhado e cada operador de uma cadeia (`a + b + c`) conta um nível; o limite
+/// existe para que um programa fundo demais dê erro em vez de estourar a pilha
+/// do analisador, do verificador ou do compilador.
+pub const LIMITE_ANINHAMENTO: u32 = 256;
 
 impl<'a> Parser<'a> {
     // ----- utilidades ---------------------------------------------------
@@ -410,6 +433,70 @@ impl<'a> Parser<'a> {
     }
 
     fn declaracao(&mut self) -> Instr {
+        let (salvo_prof, salvo_fundo) = (self.profundidade, self.fundo);
+        self.fundo = self.profundidade;
+        let i = self.declaracao_sem_limite();
+        (self.profundidade, self.fundo) = (salvo_prof, salvo_fundo);
+        i
+    }
+
+    /// Desce um nível na árvore; passar do limite dá E1020 (uma vez só).
+    fn aprofundar(&mut self) -> R<()> {
+        if self.profundidade >= LIMITE_ANINHAMENTO {
+            return self.erro_aninhamento();
+        }
+        self.profundidade += 1;
+        self.fundo = self.fundo.max(self.profundidade);
+        Ok(())
+    }
+
+    /// Começa uma cadeia de operadores à esquerda (`a + b + c`, `a.b.c`): mede
+    /// a profundidade dela a partir do nível atual.
+    fn inicio_cadeia(&mut self) -> u32 {
+        std::mem::replace(&mut self.fundo, self.profundidade)
+    }
+
+    /// Mais um nó da cadeia, acima de tudo o que já foi lido nela.
+    fn passo_cadeia(&mut self) -> R<()> {
+        if self.fundo >= LIMITE_ANINHAMENTO {
+            return self.erro_aninhamento();
+        }
+        self.fundo += 1;
+        Ok(())
+    }
+
+    fn fim_cadeia(&mut self, salvo: u32) {
+        self.fundo = self.fundo.max(salvo);
+    }
+
+    fn erro_aninhamento<T>(&mut self) -> R<T> {
+        {
+            if !self.aninhamento_estourou {
+                self.aninhamento_estourou = true;
+                let s = self.olhar_span();
+                self.diags.push(
+                    Diagnostico::erro(
+                        "E1020",
+                        format!("o programa está aninhado demais (mais de {LIMITE_ANINHAMENTO} níveis)"),
+                    )
+                    .em(s, "aqui o limite foi passado")
+                    .explicando("cada parêntese, bloco ou operador de uma cadeia longa é um nível a mais dentro de outro")
+                    .sugerindo("guarde partes da expressão em variáveis ou separe o código em funções"),
+                );
+            }
+            Err(())
+        }
+    }
+
+    /// Roda `f` um nível abaixo e volta ao nível de antes, com sucesso ou erro.
+    fn aninhado<T>(&mut self, f: impl FnOnce(&mut Self) -> R<T>) -> R<T> {
+        let salvo = self.profundidade;
+        let r = self.aprofundar().and_then(|()| f(self));
+        self.profundidade = salvo;
+        r
+    }
+
+    fn declaracao_sem_limite(&mut self) -> Instr {
         let marca = self.abrir();
         let salvo_nl = self.ignora_nl;
         let inicio = self.tokens[self.pos].span;
@@ -479,6 +566,15 @@ impl<'a> Parser<'a> {
                     span: self.desde(inicio),
                 });
             }
+            Tk::Sustar
+                if !matches!(
+                    self.olhar_adiante(1),
+                    Tk::NovaLinha | Tk::PontoEVirgula | Tk::FechaChave | Tk::Fim
+                ) && !matches!(self.olhar_adiante(1), Tk::Nome(n) if self.rotulos_ativos.contains(n)
+                    && matches!(self.olhar_adiante(2), Tk::NovaLinha | Tk::PontoEVirgula | Tk::FechaChave | Tk::Fim)) =>
+            {
+                return self.sustar_valor();
+            }
             Tk::Sustar | Tk::Continua => {
                 let s = self.avancar().span;
                 let palavra = if tk == Tk::Sustar {
@@ -540,13 +636,23 @@ impl<'a> Parser<'a> {
             {
                 let (nome, span) = self.esperar_nome("um rótulo")?;
                 self.avancar();
+                self.rotulos_ativos.push(nome.clone());
                 let rotulo = Some(Rotulo { nome, span });
-                return match self.olhar().clone() {
+                let r = match self.olhar().clone() {
                     Tk::Enquanto => self.enquanto(rotulo),
                     Tk::Para => self.para(rotulo),
                     Tk::Fazer => self.fazer(rotulo),
                     _ => self.repita(rotulo),
                 };
+                self.rotulos_ativos.pop();
+                return r;
+            }
+            Tk::Nome(ref n)
+                if n == "tipo"
+                    && matches!(self.olhar_adiante(1), Tk::Nome(_))
+                    && *self.olhar_adiante(2) == Tk::Atribui =>
+            {
+                return self.apelido_tipo();
             }
             Tk::Cerquilha => {
                 let s = self.avancar().span;
@@ -627,6 +733,12 @@ impl<'a> Parser<'a> {
             Tk::DivIntIgual => Some(Some(OpBin::DivInt)),
             Tk::ModIgual => Some(Some(OpBin::Resto)),
             Tk::PotIgual => Some(Some(OpBin::Pot)),
+            Tk::EIgual => Some(Some(OpBin::BitE)),
+            Tk::OuBitIgual => Some(Some(OpBin::BitOu)),
+            Tk::XouIgual => Some(Some(OpBin::BitXou)),
+            Tk::DeslocaEsqIgual => Some(Some(OpBin::DeslEsq)),
+            Tk::DeslocaDirIgual => Some(Some(OpBin::DeslDir)),
+            Tk::CoalescenciaIgual => Some(Some(OpBin::Coalescencia)),
             _ => None,
         };
         let tipo = if let Some(op) = op {
@@ -713,6 +825,16 @@ impl<'a> Parser<'a> {
             );
             return Err(());
         }
+        if valores.is_empty() {
+            if let Some(a) = alvos.iter().find(|a| a.eh_desestruturacao()) {
+                self.diags.push(
+                    Diagnostico::erro("E1022", "desestruturação precisa de um valor")
+                        .em(a.span(), "de onde viriam estes valores?")
+                        .sugerindo("escreva o valor depois de `=`, como `var [a, b] = v`"),
+                );
+                return Err(());
+            }
+        }
         let span = self.desde(inicio);
         if alvos.len() == 1 && valores.len() <= 1 {
             return Ok(Instr {
@@ -785,12 +907,109 @@ impl<'a> Parser<'a> {
             self.ignora_nl -= 1;
             return Ok(Alvo::Tupla(v, self.desde(inicio)));
         }
+        if self.eh(&Tk::AbreColchete) {
+            return self.alvo_vetor();
+        }
+        if self.eh(&Tk::AbreChave) {
+            return self.alvo_registro();
+        }
         let (nome, span) = self.esperar_nome("um nome")?;
         let id = self.novo_id();
         Ok(Alvo::Nome(Decl { id, nome, span }))
     }
 
+    /// `[a, b, ...resto]`
+    fn alvo_vetor(&mut self) -> R<Alvo> {
+        let inicio = self.avancar().span;
+        self.ignora_nl += 1;
+        let mut itens = Vec::new();
+        let mut resto: Option<Decl> = None;
+        let mut avisado = false;
+        while !self.eh(&Tk::FechaColchete) {
+            if let (Some(r), false) = (&resto, avisado) {
+                let s = self.olhar_span();
+                self.diags.push(
+                    Diagnostico::erro("E1022", "nada pode vir depois do resto")
+                        .em(s, "depois de `...` não vem mais nada")
+                        .tambem(r.span, "o resto")
+                        .com_nota(format!(
+                            "`...{}` fica com todos os elementos que sobram, por isso vem por último",
+                            r.nome
+                        )),
+                );
+                avisado = true;
+            }
+            if self.veio(&Tk::Reticencias) {
+                let (nome, span) = self.esperar_nome("o nome do resto")?;
+                let id = self.novo_id();
+                resto = Some(Decl { id, nome, span });
+            } else {
+                itens.push(self.alvo()?);
+            }
+            if !self.veio(&Tk::Virgula) {
+                break;
+            }
+        }
+        if itens.is_empty() && resto.is_none() {
+            self.erro_esperava("um nome dentro de `[ ]`");
+            return Err(());
+        }
+        self.esperar_fecha(Tk::FechaColchete, inicio)?;
+        self.ignora_nl -= 1;
+        Ok(Alvo::Vetor {
+            itens,
+            resto,
+            span: self.desde(inicio),
+        })
+    }
+
+    /// `{nome, idade}` ou `{nome: n, endereço: {cidade}}`
+    fn alvo_registro(&mut self) -> R<Alvo> {
+        let inicio = self.avancar().span;
+        self.ignora_nl += 1;
+        let mut campos = Vec::new();
+        while !self.eh(&Tk::FechaChave) {
+            if self.eh(&Tk::Reticencias) {
+                let s = self.olhar_span();
+                self.diags.push(
+                    Diagnostico::erro("E1022", "`...` não separa campos de um registro")
+                        .em(s, "resto só existe em `[ ]`")
+                        .com_nota(
+                            "nomeie cada campo que quer separar: `var {nome, idade} = pessoa`",
+                        ),
+                );
+                self.avancar();
+            }
+            let (campo, span) = self.esperar_nome("o nome de um campo")?;
+            let alvo = if self.veio(&Tk::DoisPontos) {
+                self.alvo()?
+            } else {
+                let id = self.novo_id();
+                Alvo::Nome(Decl {
+                    id,
+                    nome: campo.clone(),
+                    span,
+                })
+            };
+            campos.push(CampoAlvo { campo, span, alvo });
+            if !self.veio(&Tk::Virgula) {
+                break;
+            }
+        }
+        if campos.is_empty() {
+            self.erro_esperava("o nome de um campo dentro de `{ }`");
+            return Err(());
+        }
+        self.esperar_fecha(Tk::FechaChave, inicio)?;
+        self.ignora_nl -= 1;
+        Ok(Alvo::Registro(campos, self.desde(inicio)))
+    }
+
     fn bloco(&mut self) -> R<Bloco> {
+        self.aninhado(Self::bloco_sem_limite)
+    }
+
+    fn bloco_sem_limite(&mut self) -> R<Bloco> {
         let salvo = self.ignora_nl;
         self.ignora_nl = 0;
         let abre = self.esperar(Tk::AbreChave, "`{` para abrir o bloco")?;
@@ -847,7 +1066,7 @@ impl<'a> Parser<'a> {
         let senao = if self.eh(&Tk::Senao) {
             self.avancar();
             if self.eh(&Tk::Se) {
-                Some(Box::new(self.se()?))
+                Some(Box::new(self.aninhado(Self::se)?))
             } else {
                 let b = self.bloco()?;
                 let span = b.span;
@@ -911,6 +1130,110 @@ impl<'a> Parser<'a> {
         Ok(e)
     }
 
+    /// `tipo Nome = tipo`
+    fn apelido_tipo(&mut self) -> R<Instr> {
+        let inicio = self.avancar().span;
+        let (nome, span_nome) = self.esperar_nome("o nome do tipo")?;
+        self.avancar();
+        let tipo = self.tipo()?;
+        self.fim_instrucao()?;
+        Ok(Instr {
+            tipo: InstrK::ApelidoTipo {
+                nome,
+                span_nome,
+                tipo,
+            },
+            span: self.desde(inicio),
+        })
+    }
+
+    /// `sustar valor` ou `sustar rótulo valor`.
+    fn sustar_valor(&mut self) -> R<Instr> {
+        let inicio = self.avancar().span;
+        if self.em_laco == 0 {
+            self.diags.push(
+                Diagnostico::erro("E1006", "`sustar` fora de um laço")
+                    .em(inicio, "não há laço para interromper"),
+            );
+        }
+        let rotulo = match self.olhar().clone() {
+            Tk::Nome(n) if self.rotulos_ativos.contains(&n) => {
+                let span = self.avancar().span;
+                Some(Rotulo { nome: n, span })
+            }
+            _ => None,
+        };
+        let valor = self.expressao()?;
+        self.fim_instrucao()?;
+        Ok(Instr {
+            tipo: InstrK::SustarValor { valor, rotulo },
+            span: self.desde(inicio),
+        })
+    }
+
+    /// Laço numa posição de valor, com `senão` opcional. Depois de `=` ou de
+    /// `retorna`, o laço pode ter rótulo (`var x = externo: para ...`).
+    fn laco_expressao(&mut self) -> R<Expr> {
+        let inicio = self.olhar_span();
+        let rotulo = if matches!(self.olhar(), Tk::Nome(_)) {
+            let (nome, span) = self.esperar_nome("um rótulo")?;
+            self.avancar();
+            self.rotulos_ativos.push(nome.clone());
+            Some(Rotulo { nome, span })
+        } else {
+            None
+        };
+        let rotulado = rotulo.is_some();
+        self.laco_como_valor = matches!(self.olhar(), Tk::Fazer | Tk::Repita);
+        let laco = match self.olhar() {
+            Tk::Para => self.para(rotulo),
+            Tk::Enquanto => self.enquanto(rotulo),
+            Tk::Fazer => self.fazer(rotulo),
+            _ => self.repita(rotulo),
+        };
+        self.laco_como_valor = false;
+        if rotulado {
+            self.rotulos_ativos.pop();
+        }
+        let laco = laco?;
+        // o laço engole as quebras de linha depois do `}`: devolve-as
+        while self.pos > 0
+            && matches!(
+                self.tokens[self.pos - 1].tk,
+                Tk::NovaLinha | Tk::PontoEVirgula
+            )
+        {
+            self.pos -= 1;
+        }
+        let salvo = self.pos;
+        self.pular_quebras();
+        let senao = if self.veio(&Tk::Senao) {
+            Some(Box::new(self.bloco_valor()?))
+        } else {
+            self.pos = salvo;
+            None
+        };
+        let span = self.desde(inicio);
+        Ok(self.expr(
+            ExprK::Laco {
+                laco: Box::new(laco),
+                senao,
+            },
+            span,
+        ))
+    }
+
+    /// `rótulo: para ...` logo depois de `=` ou de `retorna`.
+    fn laco_rotulado_como_valor(&self) -> bool {
+        *self.olhar_adiante(1) == Tk::DoisPontos
+            && matches!(
+                self.olhar_adiante(2),
+                Tk::Enquanto | Tk::Para | Tk::Fazer | Tk::Repita
+            )
+            && self.pos > 0
+            && matches!(self.tokens[self.pos - 1].tk, Tk::Atribui | Tk::Retorna)
+    }
+
     fn corpo_laco(&mut self) -> R<Bloco> {
         self.em_laco += 1;
         let b = self.bloco();
@@ -942,12 +1265,15 @@ impl<'a> Parser<'a> {
             .as_ref()
             .map(|r| r.span)
             .unwrap_or_else(|| self.olhar_span());
+        let como_valor = std::mem::take(&mut self.laco_como_valor);
         self.avancar();
         let corpo = self.corpo_laco()?;
         self.pular_quebras();
         self.esperar(Tk::Enquanto, "`enquanto` depois do bloco de `fazer`")?;
         let cond = self.condicao()?;
-        self.fim_instrucao()?;
+        if !como_valor {
+            self.fim_instrucao()?;
+        }
         Ok(Instr {
             tipo: InstrK::Fazer {
                 corpo,
@@ -963,12 +1289,15 @@ impl<'a> Parser<'a> {
             .as_ref()
             .map(|r| r.span)
             .unwrap_or_else(|| self.olhar_span());
+        let como_valor = std::mem::take(&mut self.laco_como_valor);
         self.avancar();
         let corpo = self.corpo_laco()?;
         self.pular_quebras();
         self.esperar(Tk::Ate, "`até` depois do bloco de `repita`")?;
         let cond = self.condicao()?;
-        self.fim_instrucao()?;
+        if !como_valor {
+            self.fim_instrucao()?;
+        }
         Ok(Instr {
             tipo: InstrK::Repita {
                 corpo,
@@ -1172,6 +1501,7 @@ impl<'a> Parser<'a> {
                                 inicio,
                                 fim,
                                 inclusivo,
+                                passo: None,
                             } => PadraoCaso::Intervalo {
                                 inicio: *inicio,
                                 fim: *fim,
@@ -1258,16 +1588,19 @@ impl<'a> Parser<'a> {
         self.ignora_nl += 1;
         let mut params: Vec<Param> = Vec::new();
         while !self.eh(&Tk::FechaParen) {
-            if self.eh(&Tk::Reticencias) {
-                let s = self.avancar().span;
-                self.diags.push(
-                    Diagnostico::erro(
-                        "E1008",
-                        "parâmetros variádicos ainda não estão implementados",
-                    )
-                    .em(s, "chega na fase 2"),
-                );
-                return Err(());
+            let reticencias = if self.eh(&Tk::Reticencias) {
+                Some(self.avancar().span)
+            } else {
+                None
+            };
+            if let Some(anterior) = params.iter().find(|p| p.variadico) {
+                let d = Diagnostico::erro("E1021", "nenhum parâmetro pode vir depois do variádico")
+                    .em(self.olhar_span(), "parâmetro depois do variádico")
+                    .com_nota(format!(
+                        "`...{}` recebe todos os argumentos que sobram, por isso fica por último",
+                        anterior.decl.nome
+                    ));
+                self.diags.push(d);
             }
             let m = self.abrir();
             let (nome, span) = self.esperar_nome("o nome do parâmetro")?;
@@ -1287,7 +1620,10 @@ impl<'a> Parser<'a> {
                     Diagnostico::erro("E1009", format!("parâmetro `{nome}` repetido"))
                         .em(span, "nome repetido"),
                 );
-            } else if padrao.is_none() && params.iter().any(|p| p.padrao.is_some()) {
+            } else if padrao.is_none()
+                && reticencias.is_none()
+                && params.iter().any(|p| p.padrao.is_some())
+            {
                 self.diags.push(
                     Diagnostico::erro(
                         "E1009",
@@ -1299,11 +1635,20 @@ impl<'a> Parser<'a> {
                     ),
                 );
             }
+            if let (Some(r), Some(pd)) = (reticencias, &padrao) {
+                self.diags.push(
+                    Diagnostico::erro("E1021", "parâmetro variádico não tem valor padrão")
+                        .em(pd.span, "valor padrão num parâmetro variádico")
+                        .com_nota("sem argumentos a mais, o variádico já recebe um vetor vazio")
+                        .tambem(r, "variádico"),
+                );
+            }
             let id = self.novo_id();
             params.push(Param {
                 decl: Decl { id, nome, span },
                 tipo,
                 padrao,
+                variadico: reticencias.is_some(),
             });
             if !self.veio(&Tk::Virgula) {
                 break;
@@ -1407,6 +1752,7 @@ impl<'a> Parser<'a> {
             },
             tipo: None,
             padrao: None,
+            variadico: false,
         };
         let p1 = param(self);
         let bloco = self.lambda(vec![p1], CorpoFuncao::Bloco(corpo), span_bloco);
@@ -1490,6 +1836,7 @@ impl<'a> Parser<'a> {
                 },
                 tipo: None,
                 padrao: None,
+                variadico: false,
             }]
         } else {
             self.parametros()?
@@ -1533,6 +1880,10 @@ impl<'a> Parser<'a> {
     // ----- tipos ------------------------------------------------------------
 
     pub(super) fn tipo(&mut self) -> R<TipoAst> {
+        self.aninhado(Self::tipo_sem_limite)
+    }
+
+    fn tipo_sem_limite(&mut self) -> R<TipoAst> {
         let inicio = self.olhar_span();
         let mut t = match self.olhar().clone() {
             Tk::Nome(mut nome) => {
@@ -1645,6 +1996,22 @@ impl<'a> Parser<'a> {
                 };
                 Ok(())
             }
+            Tk::DeslocaDirIgual => {
+                // `>>=` depois de dois genéricos: o primeiro `>` fecha, sobra `>=`.
+                let span = self.tokens[self.pos].span;
+                self.tokens[self.pos] = Token {
+                    tk: Tk::MaiorIgual,
+                    span: Span {
+                        inicio: span.inicio + 1,
+                        fim: span.fim,
+                    },
+                };
+                self.anterior = Span {
+                    inicio: span.inicio,
+                    fim: span.inicio + 1,
+                };
+                Ok(())
+            }
             Tk::MaiorIgual => {
                 let span = self.tokens[self.pos].span;
                 self.tokens[self.pos] = Token {
@@ -1679,7 +2046,7 @@ impl<'a> Parser<'a> {
     }
 
     pub fn expressao(&mut self) -> R<Expr> {
-        self.ternario()
+        self.aninhado(Self::ternario)
     }
 
     fn ternario(&mut self) -> R<Expr> {
@@ -1688,12 +2055,12 @@ impl<'a> Parser<'a> {
             self.avancar();
             self.pular_quebras();
             self.ignora_nl += 1;
-            let a = self.ternario();
+            let a = self.aninhado(Self::ternario);
             self.ignora_nl -= 1;
             let a = a?;
             self.esperar(Tk::DoisPontos, "`:` no operador `? :`")?;
             self.pular_quebras();
-            let b = self.ternario()?;
+            let b = self.aninhado(Self::ternario)?;
             let span = cond.span.juntar(b.span);
             return Ok(self.expr(
                 ExprK::Ternario(Box::new(cond), Box::new(a), Box::new(b)),
@@ -1707,7 +2074,7 @@ impl<'a> Parser<'a> {
         let a = self.ou()?;
         if self.veio(&Tk::Coalescencia) {
             self.pular_quebras();
-            let b = self.coalescencia()?;
+            let b = self.aninhado(Self::coalescencia)?;
             let span = a.span.juntar(b.span);
             return Ok(self.expr(ExprK::Coalescencia(Box::new(a), Box::new(b)), span));
         }
@@ -1715,31 +2082,37 @@ impl<'a> Parser<'a> {
     }
 
     fn ou(&mut self) -> R<Expr> {
+        let salvo = self.inicio_cadeia();
         let mut a = self.e()?;
         while self.veio(&Tk::Ou) {
             self.pular_quebras();
             let b = self.e()?;
+            self.passo_cadeia()?;
             let span = a.span.juntar(b.span);
             a = self.expr(ExprK::Logica(OpLogico::Ou, Box::new(a), Box::new(b)), span);
         }
+        self.fim_cadeia(salvo);
         Ok(a)
     }
 
     fn e(&mut self) -> R<Expr> {
+        let salvo = self.inicio_cadeia();
         let mut a = self.nao()?;
         while self.veio(&Tk::E) {
             self.pular_quebras();
             let b = self.nao()?;
+            self.passo_cadeia()?;
             let span = a.span.juntar(b.span);
             a = self.expr(ExprK::Logica(OpLogico::E, Box::new(a), Box::new(b)), span);
         }
+        self.fim_cadeia(salvo);
         Ok(a)
     }
 
     fn nao(&mut self) -> R<Expr> {
         if self.eh(&Tk::Nao) {
             let s = self.avancar().span;
-            let e = self.nao()?;
+            let e = self.aninhado(Self::nao)?;
             let span = s.juntar(e.span);
             return Ok(self.expr(ExprK::Unaria(OpUn::Nao, Box::new(e)), span));
         }
@@ -1809,6 +2182,7 @@ impl<'a> Parser<'a> {
     }
 
     fn binaria_esq(&mut self, proximo: fn(&mut Self) -> R<Expr>, ops: &[(Tk, OpBin)]) -> R<Expr> {
+        let salvo = self.inicio_cadeia();
         let mut a = proximo(self)?;
         'externo: loop {
             for (tk, op) in ops {
@@ -1816,6 +2190,7 @@ impl<'a> Parser<'a> {
                     self.avancar();
                     self.pular_quebras();
                     let b = proximo(self)?;
+                    self.passo_cadeia()?;
                     let span = a.span.juntar(b.span);
                     a = self.expr(ExprK::Binaria(*op, Box::new(a), Box::new(b)), span);
                     continue 'externo;
@@ -1823,6 +2198,7 @@ impl<'a> Parser<'a> {
             }
             break;
         }
+        self.fim_cadeia(salvo);
         Ok(a)
     }
 
@@ -1857,12 +2233,21 @@ impl<'a> Parser<'a> {
         };
         self.avancar();
         let b = self.aditiva()?;
-        let span = a.span.juntar(b.span);
+        let mut span = a.span.juntar(b.span);
+        let passo = if self.eh_palavra("passo") {
+            self.avancar();
+            let k = self.aditiva()?;
+            span = span.juntar(k.span);
+            Some(Box::new(k))
+        } else {
+            None
+        };
         Ok(self.expr(
             ExprK::Intervalo {
                 inicio: Box::new(a),
                 fim: Box::new(b),
                 inclusivo,
+                passo,
             },
             span,
         ))
@@ -1896,7 +2281,7 @@ impl<'a> Parser<'a> {
             _ => return self.potencia(),
         };
         let s = self.avancar().span;
-        let e = self.unaria()?;
+        let e = self.aninhado(Self::unaria)?;
         let span = s.juntar(e.span);
         Ok(self.expr(ExprK::Unaria(op, Box::new(e)), span))
     }
@@ -1905,7 +2290,7 @@ impl<'a> Parser<'a> {
         let base = self.posfixa()?;
         if self.veio(&Tk::Potencia) {
             self.pular_quebras();
-            let exp = self.unaria()?;
+            let exp = self.aninhado(Self::unaria)?;
             let span = base.span.juntar(exp.span);
             return Ok(self.expr(
                 ExprK::Binaria(OpBin::Pot, Box::new(base), Box::new(exp)),
@@ -1916,10 +2301,16 @@ impl<'a> Parser<'a> {
     }
 
     fn posfixa(&mut self) -> R<Expr> {
+        let salvo_fundo = self.inicio_cadeia();
         let mut e = self.primaria()?;
         // objeto de um `?.` ainda aberto: o resto da cadeia vira o corpo
         let mut seguro: Option<Expr> = None;
+        let mut primeira = true;
         loop {
+            // o nó feito na volta anterior fica acima de tudo o que já foi lido
+            if !std::mem::take(&mut primeira) {
+                self.passo_cadeia()?;
+            }
             // uma linha que começa com `.` ou `?.` continua a cadeia (estilo fluente)
             if self.tokens[self.pos].tk == Tk::NovaLinha {
                 let mut j = self.pos;
@@ -1976,11 +2367,10 @@ impl<'a> Parser<'a> {
                             e = self.expr(ExprK::CampoTupla(Box::new(e), i as usize), span);
                             continue;
                         }
-                        ref tk if tk.eh_palavra_reservada() => {
-                            self.fonte[(t.span.inicio - self.base) as usize
-                                ..(t.span.fim - self.base) as usize]
-                                .to_string()
-                        }
+                        ref tk if tk.eh_palavra_reservada() => crate::nfc::nfc(
+                            &self.fonte[(t.span.inicio - self.base) as usize
+                                ..(t.span.fim - self.base) as usize],
+                        ),
                         _ => {
                             self.pos -= 1;
                             self.erro_esperava("o nome de um método depois do ponto");
@@ -2000,18 +2390,14 @@ impl<'a> Parser<'a> {
                 Tk::AbreColchete => {
                     let abre = self.avancar().span;
                     self.ignora_nl += 1;
+                    if self.eh(&Tk::DoisPontos) {
+                        e = self.fatia(e, None, abre)?;
+                        continue;
+                    }
                     let i = self.expressao()?;
                     if self.eh(&Tk::DoisPontos) {
-                        let s = self.olhar_span();
-                        self.diags.push(
-                            Diagnostico::erro(
-                                "E1008",
-                                "fatias com [i:j] ainda não estão implementadas",
-                            )
-                            .em(s, "chega na fase 2")
-                            .sugerindo("use o método fatiar(i, j)"),
-                        );
-                        return Err(());
+                        e = self.fatia(e, Some(i), abre)?;
+                        continue;
                     }
                     self.esperar_fecha(Tk::FechaColchete, abre)?;
                     self.ignora_nl -= 1;
@@ -2036,7 +2422,83 @@ impl<'a> Parser<'a> {
                 span,
             );
         }
+        self.fim_cadeia(salvo_fundo);
         Ok(e)
+    }
+
+    /// Resto de `objeto[inicio:fim:passo]`, com o cursor no primeiro `:`.
+    fn fatia(&mut self, objeto: Expr, inicio: Option<Expr>, abre: Span) -> R<Expr> {
+        self.avancar(); // `:`
+        let limite = |p: &mut Self| -> R<Option<Box<Expr>>> {
+            if p.eh(&Tk::DoisPontos) || p.eh(&Tk::FechaColchete) {
+                Ok(None)
+            } else {
+                Ok(Some(Box::new(p.expressao()?)))
+            }
+        };
+        let fim = limite(self)?;
+        let passo = if self.veio(&Tk::DoisPontos) {
+            limite(self)?
+        } else {
+            None
+        };
+        self.esperar_fecha(Tk::FechaColchete, abre)?;
+        self.ignora_nl -= 1;
+        let span = objeto.span.juntar(self.anterior);
+        Ok(self.expr(
+            ExprK::Fatia {
+                objeto: Box::new(objeto),
+                inicio: inicio.map(Box::new),
+                fim,
+                passo,
+            },
+            span,
+        ))
+    }
+
+    /// Resto de uma compreensão, com o cursor no primeiro `para`: as cláusulas
+    /// `para cada alvo em iterável` e `se condição` e o fechamento da coleção.
+    pub(super) fn compreensao(
+        &mut self,
+        colecao: TipoColecao,
+        elemento: Expr,
+        valor: Option<Expr>,
+        abre: Span,
+    ) -> R<Expr> {
+        let mut clausulas = Vec::new();
+        loop {
+            if self.veio(&Tk::Para) {
+                if !self.eh_palavra("cada") {
+                    self.erro_esperava("`cada` (numa compreensão: `para cada x em v`)");
+                    return Err(());
+                }
+                self.avancar();
+                let alvo = self.alvo()?;
+                self.esperar(Tk::Em, "`em` depois do nome em `para cada`")?;
+                let iteravel = self.expressao()?;
+                clausulas.push(Clausula::Para { alvo, iteravel });
+            } else if self.veio(&Tk::Se) {
+                clausulas.push(Clausula::Se(self.expressao()?));
+            } else {
+                break;
+            }
+        }
+        let fecha = match colecao {
+            TipoColecao::Vetor => Tk::FechaColchete,
+            TipoColecao::Dicionario | TipoColecao::Conjunto => Tk::FechaChave,
+        };
+        self.esperar_fecha(fecha, abre)?;
+        self.ignora_nl -= 1;
+        let s = self.desde(abre);
+        Ok(self.expr(
+            ExprK::Compreensao(Box::new(Compreensao {
+                colecao,
+                elemento,
+                valor,
+                clausulas,
+            })),
+            s,
+        ))
     }
 
     fn argumentos(&mut self) -> R<Vec<Arg>> {
@@ -2073,9 +2535,15 @@ impl<'a> Parser<'a> {
             Tk::Real(n) => ExprK::Real(n),
             Tk::Texto(t) => ExprK::Texto(Rc::from(t.as_str())),
             Tk::Caractere(c) => ExprK::Caractere(c),
+            Tk::Regex(p, o) => ExprK::Regex {
+                padrao: Rc::from(p.as_str()),
+                opcoes: Rc::from(o.as_str()),
+            },
+            Tk::Grande(n) => ExprK::Grande(Rc::from(n.as_str())),
             Tk::Verdadeiro => ExprK::Logico(true),
             Tk::Falso => ExprK::Logico(false),
             Tk::Nulo => ExprK::Nulo,
+            Tk::Nome(_) if self.laco_rotulado_como_valor() => return self.laco_expressao(),
             Tk::TextoInterpolado(partes) => {
                 self.avancar();
                 let mut saida = Vec::new();
@@ -2158,6 +2626,10 @@ impl<'a> Parser<'a> {
                 let mut itens = Vec::new();
                 while !self.eh(&Tk::FechaColchete) {
                     itens.push(self.expressao()?);
+                    if itens.len() == 1 && self.eh(&Tk::Para) {
+                        let elemento = itens.pop().unwrap();
+                        return self.compreensao(TipoColecao::Vetor, elemento, None, abre);
+                    }
                     if !self.veio(&Tk::Virgula) {
                         break;
                     }
@@ -2178,6 +2650,9 @@ impl<'a> Parser<'a> {
                         let k = self.expressao()?;
                         self.esperar(Tk::DoisPontos, "`:` entre a chave e o valor")?;
                         let v = self.expressao()?;
+                        if pares.is_empty() && self.eh(&Tk::Para) {
+                            return self.compreensao(TipoColecao::Dicionario, k, Some(v), abre);
+                        }
                         pares.push((k, v));
                         if !self.veio(&Tk::Virgula) {
                             break;
@@ -2202,6 +2677,7 @@ impl<'a> Parser<'a> {
                 return Ok(self.expr(ExprK::Lambda(Rc::new(f)), s));
             }
             Tk::Se => return self.se_expressao(),
+            Tk::Para | Tk::Enquanto | Tk::Fazer | Tk::Repita => return self.laco_expressao(),
             Tk::Cerquilha => return self.conjunto(),
             Tk::Reservada(ref p) if poo::reservada(&tk).as_deref() == Some("isto") => {
                 let _ = p;
@@ -2227,7 +2703,7 @@ impl<'a> Parser<'a> {
                 } else {
                     self.diags.push(
                         Diagnostico::erro("E1008", format!("`{p}` ainda não está implementado"))
-                            .em(span, "recurso de uma fase seguinte")
+                            .em(span, "recurso ainda não disponível")
                             .explicando(format!(
                                 "`{p}` faz parte da especificação do Gandr e chega na {}",
                                 fase_da_reservada(&p)
@@ -2481,6 +2957,26 @@ mod testes {
     fn retorna_fora_de_funcao() {
         assert_eq!(codigos("retorna 1"), vec!["E1006"]);
         assert_eq!(codigos("sustar"), vec!["E1006"]);
+    }
+
+    #[test]
+    fn aninhamento_demais_da_erro_sem_estourar_a_pilha() {
+        // pilha grande: sem otimizações cada nível da análise ocupa bastante
+        std::thread::Builder::new()
+            .stack_size(256 * 1024 * 1024)
+            .spawn(|| {
+                let fundo = format!("x = {}1{}", "(".repeat(5000), ")".repeat(5000));
+                assert_eq!(codigos(&fundo), vec!["E1020"]);
+                let soma = format!("x = {}", vec!["1"; 5000].join(" + "));
+                assert_eq!(codigos(&soma), vec!["E1020"]);
+                let menos = format!("x = {}1", "- ".repeat(5000));
+                assert_eq!(codigos(&menos), vec!["E1020"]);
+                let ok = format!("x = {}1{}", "(".repeat(100), ")".repeat(100));
+                assert!(codigos(&ok).is_empty());
+            })
+            .unwrap()
+            .join()
+            .unwrap();
     }
 
     #[test]

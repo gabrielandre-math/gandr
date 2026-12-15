@@ -1,0 +1,3 @@
+// O variádico fica por último e não tem valor padrão.
+função juntar(...partes: texto[], separador: texto) { }
+função somar(...ns: inteiro[] = []) { }

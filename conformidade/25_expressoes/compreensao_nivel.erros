@@ -1,0 +1,9 @@
+erro[E2050]: compreensão não faz parte de Algoritmos 1
+ --> compreensao_nivel.gandr:3:17
+  |
+3 | var quadrados = [x * x para cada x em 0..3]
+  |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^ recurso de Algoritmos 2
+  |
+  = explicação: o arquivo declara `#nível algoritmos1`; compreensão existe no Gandr e faz parte de Algoritmos 2
+  = saiba mais: gandr explicar E2050
+

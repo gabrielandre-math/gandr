@@ -1,0 +1,3 @@
+var [c, ...meio, d] = [1, 2, 3]
+var {nome, ...outros} = 1
+var [g, h]: inteiro[]

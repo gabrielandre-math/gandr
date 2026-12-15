@@ -1,0 +1,2 @@
+escreva(decimal("12,5"))
+escreva(decimal("doze"))

@@ -89,6 +89,8 @@ pub enum Op {
     NovoDicionario(u32),
     NovaTupla(u32),
     NovoIntervalo(bool),
+    /// início, fim, passo -> intervalo com passo (`1..10 passo 2`); o bool diz se é `..=`.
+    NovoIntervaloPasso(bool),
     Indice,
     /// coleção, índice, valor -> (nada)
     GuardaIndice,
@@ -159,6 +161,11 @@ pub enum Op {
     /// Conta uma troca de dois elementos de um vetor (`v[i], v[j] = v[j], v[i]`),
     /// para `medir` e `contar operações`. Não mexe na pilha.
     ContaTroca,
+    /// coleção, início, fim, passo -> fatia (`v[i:j:k]`; nulo onde o limite foi omitido).
+    Fatia,
+    /// vetor -> [resto] elemento(n-1) ... elemento0 (`var [a, b, ...resto] = v`).
+    /// Sem resto, o vetor precisa ter exatamente n elementos; com resto, pelo menos n.
+    Desestruturar(u32, bool),
 }
 
 /// Descrição de uma classe para `DefineClasse`.
@@ -202,6 +209,8 @@ pub struct Proto {
     pub aridade: u16,
     /// Parâmetros iniciais sem valor padrão.
     pub obrigatorios: u16,
+    /// O último parâmetro recebe num vetor os argumentos que sobram (`...nome`).
+    pub variadico: bool,
     pub nlocais: u16,
     pub codigo: Vec<Op>,
     pub spans: Vec<Span>,
@@ -326,6 +335,10 @@ fn nome_op(op: &Op) -> (&'static str, String) {
         NovoVetor(n) => ("NOVO_VETOR", format!("{n}")),
         NovoDicionario(n) => ("NOVO_DICIONARIO", format!("{n}")),
         NovaTupla(n) => ("NOVA_TUPLA", format!("{n}")),
+        NovoIntervaloPasso(inc) => (
+            "NOVO_INTERVALO_PASSO",
+            s(if inc { "inclusivo" } else { "exclusivo" }),
+        ),
         NovoIntervalo(inc) => (
             "NOVO_INTERVALO",
             s(if inc { "inclusivo" } else { "exclusivo" }),
@@ -368,6 +381,15 @@ fn nome_op(op: &Op) -> (&'static str, String) {
         NovoConjunto(n) => ("NOVO_CONJUNTO", format!("{n}")),
         Memorizar => ("MEMORIZA", s("")),
         ContaTroca => ("CONTA_TROCA", s("")),
+        Fatia => ("FATIA", s("")),
+        Desestruturar(n, r) => (
+            "DESESTRUTURA",
+            if r {
+                format!("{n} +resto")
+            } else {
+                format!("{n}")
+            },
+        ),
     }
 }
 

@@ -221,7 +221,7 @@ nativas! {
     "longo" => "(valor: qualquer): inteiro", "O mesmo que inteiro (nome da Delégua).";
     "número" => "(valor: qualquer): real", "O mesmo que real (nome da Delégua).";
     "regex" => "(expressão: texto, opções: texto = nulo): qualquer",
-        "Expressão regular. Opções: i (ignora maiúsculas), m (^ e $ em cada linha), s (o ponto pega quebra de linha). Aceita classes [a-z], \\d \\w \\s \\b, quantificadores gulosos e preguiçosos (*?), grupos (...), grupos nomeados (?<nome>...) e alternativas a|b.";
+        "Expressão regular. Opções: i (ignora maiúsculas), m (^ e $ em cada linha), s (o ponto pega quebra de linha). Aceita classes [a-z], \\d \\w \\s \\b, quantificadores gulosos e preguiçosos (*?), grupos (...), grupos nomeados (?<nome>...) e alternativas a|b. regex(\"a+\", \"i\") é o mesmo valor que o literal r/a+/i.";
     "aleatório.amostra" => "(valores: T[], quantidade: inteiro): T[]", "Sorteia `quantidade` elementos diferentes do vetor (sem repetir posições).";
 
     "matemática.pi" => ": real", "A razão entre o perímetro e o diâmetro de um círculo: 3.141592653589793.";
@@ -354,6 +354,13 @@ nativas! {
         "Lê YAML simples: dicionários e listas por recuo, valores em linha [a, b] e {a: 1}, textos com ou sem aspas, comentários #.";
     "formatos.toml" => "(valor: qualquer): texto", "O dicionário em TOML (dicionários dentro viram [tabelas]).";
     "formatos.lerToml" => "(texto_toml: texto): qualquer", "Lê TOML: chaves, [tabelas], [[listas de tabelas]], textos, números, lógicos, listas e tabelas em linha.";
+
+    "inteiroGrande" => "(valor: qualquer): inteiroGrande",
+        "Converte para inteiroGrande, o inteiro sem limite de tamanho: de inteiro, sem perda; de real e decimal, trunca; de texto, lê os dígitos. O literal 10g já é um inteiroGrande.";
+    "longo" => "(valor: qualquer): inteiroGrande",
+        "O mesmo que inteiroGrande(valor), com o nome usado na Delégua.";
+    "decimal" => "(valor: qualquer): decimal",
+        "Converte para decimal, o número exato de até 28 dígitos (bom para dinheiro): decimal(\"19.90\"), decimal(5), decimal(0.1). De real, usa o texto mais curto do número, então decimal(0.1) é exatamente 0.1.";
 
     // Recursos de ensino (seções 12.2, 12.3 e 12.6 da especificação).
     "medir" => "(bloco: função(): T): Medição",

@@ -258,6 +258,12 @@ impl Disposicao<'_> {
             | Tk::DivIntIgual
             | Tk::ModIgual
             | Tk::PotIgual
+            | Tk::EIgual
+            | Tk::OuBitIgual
+            | Tk::XouIgual
+            | Tk::DeslocaEsqIgual
+            | Tk::DeslocaDirIgual
+            | Tk::CoalescenciaIgual
             | Tk::IgualIgual
             | Tk::Diferente
             | Tk::MenorIgual
@@ -353,6 +359,9 @@ impl Disposicao<'_> {
         }
         let m = self.marcas;
         let (ta, tb) = (self.tk(a), self.tk(b));
+        if m.rotulo[a] {
+            return true;
+        }
         if m.seta_comparacao[a] || m.seta_comparacao[b] {
             return self.havia_espaco(a, b);
         }
@@ -382,7 +391,7 @@ impl Disposicao<'_> {
         {
             return false;
         }
-        if matches!(ta, Cerquilha | Arroba) {
+        if matches!(ta, Cerquilha | Arroba | Reticencias) {
             return false;
         }
         if m.operador_decl[a] && (m.operador_decl[b] || matches!(tb, AbreParen)) {
@@ -404,7 +413,7 @@ impl Disposicao<'_> {
             return m.ternario[b];
         }
         if matches!(ta, DoisPontos) {
-            return true;
+            return !m.fatia[a];
         }
         if matches!(tb, Interrogacao) {
             return !m.opcional[b];

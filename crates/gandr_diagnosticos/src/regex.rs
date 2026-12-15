@@ -15,7 +15,10 @@
 //! `\w` e `\b` entendem letras acentuadas: "ação" é uma palavra só.
 //!
 //! A API não depende da máquina virtual, para que o literal `r/.../` e outros
-//! usos possam chamar `Regex::nova(padrao, opcoes)` diretamente.
+//! usos possam chamar `Regex::nova(padrao, opcoes)` diretamente: o motor fica
+//! aqui, junto dos diagnósticos, para o lexador conferir o literal com as
+//! mesmas regras da execução. A biblioteca padrão o reexporta como
+//! `gandr_padrao::regex`.
 
 use std::fmt;
 
@@ -1109,13 +1112,56 @@ impl Regex {
 
 impl fmt::Display for Regex {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "r/{}/{}", self.padrao, self.opcoes.texto())
+        // a `/` do padrão aparece como no literal, `\/`
+        write!(
+            f,
+            "r/{}/{}",
+            self.padrao.replace('/', "\\/"),
+            self.opcoes.texto()
+        )
     }
+}
+
+// ----- conferência da escrita (lexador e literal) -------------------------------------
+
+/// Opções aceitas: `i` (ignora maiúsculas e minúsculas), `m` (`^` e `$` em
+/// cada linha) e `s` (o ponto também pega a quebra de linha).
+pub const OPCOES_REGEX: &str = "ims";
+
+/// Confere a escrita de um padrão com o próprio motor (o literal `r/.../` é
+/// conferido ao ler o programa). O erro diz o que está errado.
+pub fn validar_padrao(padrao: &str) -> Result<(), String> {
+    Regex::nova(padrao, "").map(|_| ()).map_err(|e| e.mensagem)
+}
+
+/// Confere as opções: só as de `OPCOES_REGEX`.
+pub fn validar_opcoes(opcoes: &str) -> Result<(), String> {
+    Opcoes::ler(opcoes).map(|_| ()).map_err(|e| e.mensagem)
 }
 
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn padroes_bem_e_mal_escritos() {
+        for ok in [
+            "a+b",
+            "\\d{3}-\\d{4}",
+            "[a-z]+",
+            "(?:ab)*",
+            "a|b|",
+            "^$",
+            "x*?",
+        ] {
+            assert!(validar_padrao(ok).is_ok(), "{ok}");
+        }
+        for erro in ["(ab", "ab)", "[a-z", "*a", "a|+", "a\\", "(*)"] {
+            assert!(validar_padrao(erro).is_err(), "{erro}");
+        }
+        assert!(validar_opcoes("is").is_ok());
+        assert!(validar_opcoes("g").is_err());
+    }
 
     fn casa(p: &str, o: &str, t: &str) -> Option<String> {
         let r = Regex::nova(p, o).unwrap();

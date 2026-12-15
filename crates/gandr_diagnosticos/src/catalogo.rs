@@ -36,10 +36,13 @@ catalogo! {
     "Um caractere é escrito entre crases e contém exatamente um símbolo: `a`, `7`, `\\n`. Para textos use aspas.\n\nErrado:\n    var letra = `ab`\n\nCerto:\n    var letra = `a`\n    var palavra = \"ab\"";
 
     "E0006", "sequência de escape desconhecida",
-    "Dentro de textos, a barra invertida começa uma sequência especial. As válidas são: \\n (nova linha), \\t (tabulação), \\\\ (barra), \\\" e \\' (aspas), \\` (crase), \\$ (cifrão), \\0 e \\u{código}.\n\nPara escrever caminhos do Windows sem escapes, use texto cru: c\"C:\\pasta\\arquivo\".";
+    "Dentro de textos, a barra invertida começa uma sequência especial. As válidas são: \\n (nova linha), \\t (tabulação), \\\\ (barra), \\\" e \\' (aspas), \\` (crase), \\$ (cifrão), \\0, \\e (o caractere de escape, usado em cores do terminal), \\xNN (código com dois dígitos hexadecimais, de 00 a FF) e \\u{código}.\n\nPara escrever caminhos do Windows sem escapes, use texto cru: c\"C:\\pasta\\arquivo\".";
 
     "E0007", "interpolação mal formada",
     "Dentro de um texto, ${expressão} insere o valor da expressão. A interpolação precisa fechar com } e não pode ser vazia.\n\nErrado:\n    escreva(\"Olá, ${nome\")\n\nCerto:\n    escreva(\"Olá, ${nome}\")";
+
+    "E0008", "regex mal escrito",
+    "O literal `r/padrão/opções` cria um regex, um padrão para buscar em textos. O padrão é conferido ao ler o programa: cada `(` precisa de `)`, cada `[` precisa de `]`, `*`, `+` e `?` precisam de algo antes para repetir e a `\\` não pode ficar sozinha no fim. Para usar um desses símbolos como caractere comum, ponha `\\` antes; a `/` dentro do padrão é escrita `\\/`. As opções, logo depois da `/` final, são i (ignora maiúsculas e minúsculas), m (`^` e `$` em cada linha) e s (o ponto pega a quebra de linha).\n\nErrado:\n    var preço = r/R$ (\\d+/\n\nCerto:\n    var preço = r/R\\$ (\\d+)/\n    var data = r/\\d{2}\\/\\d{2}\\/\\d{4}/";
 
     "E1001", "símbolo inesperado",
     "O parser esperava outra coisa neste ponto. A mensagem diz o que era esperado. Muitas vezes o problema está um pouco antes: um parêntese que não fechou, uma vírgula a mais, uma palavra digitada errado.";
@@ -63,13 +66,22 @@ catalogo! {
     "Diretivas começam com # no topo do arquivo. Há duas: #nível, com os níveis algoritmos1, algoritmos2, poo, estruturas e completo, e #dicas, que liga ou desliga avisos e dicas pelo código (sem códigos, vale para todas as dicas D).\n\nExemplo:\n    #nível algoritmos1\n    #dicas desligar D0003, D0010\n    #dicas ligar D0009";
 
     "E1008", "recurso ainda não implementado",
-    "Este recurso faz parte da especificação do Gandr, mas ainda não chegou nesta versão. O roteiro do projeto diz em qual fase ele entra (classes, exceções e módulos estão na fase 2).";
+    "Este recurso faz parte da especificação do Gandr, mas ainda não chegou nesta versão. A mensagem diz o que fazer enquanto isso, quando há uma alternativa.";
 
     "E1009", "parâmetros mal declarados",
     "Os parâmetros de uma função precisam ter nomes diferentes, e os que têm valor padrão vêm depois dos que não têm.\n\nErrado:\n    função f(a = 1, b) { }\n\nCerto:\n    função f(b, a = 1) { }";
 
     "E1010", "declaração de classe mal formada",
     "A declaração de classe tem uma combinação que o Gandr não aceita: herdar de duas classes, marcar como abstrata algo que não é classe, ou repetir um modificador.\n\nO Gandr tem herança simples: uma classe herda de uma só classe mãe. Para reunir comportamentos de várias fontes, use interfaces.\n\nErrado:\n    classe Pato herda Ave herda Nadador { }\n\nCerto:\n    interface Nadador { nadar() }\n    classe Pato herda Ave implementa Nadador { nadar() { escreva(\"nadando\") } }";
+
+    "E1020", "programa aninhado demais",
+    "A árvore do programa pode ter até 256 níveis. Cada parêntese, bloco, tipo dentro de tipo, operador unário e cada operador de uma cadeia (`a + b + c + ...`) conta um nível dentro do anterior. O limite existe para que um programa fundo demais dê este erro, em vez de fazer o Gandr parar sem explicação. Programas escritos à mão quase nunca chegam perto; quando chegam, normalmente é uma expressão gigante ou código gerado.\n\nErrado:\n    var total = v[0] + v[1] + v[2] + ... + v[299]\n\nCerto:\n    var total = 0\n    para cada x em v { total += x }";
+
+    "E1021", "parâmetro variádico mal declarado",
+    "Um parâmetro variádico (`...nome`) recebe num vetor todos os argumentos que sobram depois dos outros parâmetros. Por isso ele fica sempre por último e não tem valor padrão: sem argumentos a mais, ele já recebe um vetor vazio.\n\nErrado:\n    função juntar(...partes: texto[], separador: texto) { }\n    função somar(...ns: inteiro[] = []) { }\n\nCerto:\n    função juntar(separador: texto, ...partes: texto[]) { }\n    função somar(...ns: inteiro[]) { }";
+
+    "E1022", "desestruturação mal escrita",
+    "`var [a, b, ...resto] = v` separa um vetor e `var {nome, idade} = r` separa campos. O resto (`...nome`) só existe na forma com colchetes e fica por último, porque recebe todos os elementos que sobram. Como os nomes recebem partes de um valor, a desestruturação sempre precisa de `=` e do valor.\n\nErrado:\n    var [primeiro, ...meio, último] = v\n    var {nome, ...outros} = pessoa\n    var [a, b]: inteiro[]\n\nCerto:\n    var [primeiro, ...resto] = v\n    var {nome, idade} = pessoa\n    var [a, b] = [1, 2]";
 
     "E1501", "caractere inesperado no dialeto",
     "O tradutor de dialetos (VisuAlg, Portugol Studio ou Delégua) encontrou um caractere que não faz parte da linguagem do arquivo. A posição indicada é a do arquivo original.\n\nErrado (VisuAlg):\n    x <- 10 $\n\nCerto:\n    x <- 10";
@@ -212,6 +224,27 @@ catalogo! {
     "E2050", "recurso acima do nível da disciplina",
     "O arquivo declara um nível (#nível) e usa um recurso que só é visto numa disciplina mais adiante. O recurso existe no Gandr; ele só está travado neste nível para que a turma siga a ordem do curso.\n\nNíveis: algoritmos1 (variáveis, se, laços, vetores, funções simples), algoritmos2 (matrizes, dicionários, tuplas, recursão, funções como valores), poo, estruturas e completo.";
 
+    "E2060", "valor que não pode ser fatiado",
+    "A fatia `v[i:j:k]` pega um pedaço de um vetor, de um texto ou de uma tupla: começa na posição `i`, para antes da posição `j` e anda de `k` em `k`. Qualquer um dos três pode ficar de fora (`v[:j]`, `v[i:]`, `v[::-1]`), e posições negativas contam a partir do fim (`v[-2:]` são os dois últimos). Outros valores, como números e dicionários, não têm posições para fatiar.\n\nErrado:\n    var n = 12345\n    escreva(n[0:2])\n\nCerto:\n    var n = 12345\n    escreva(texto(n)[0:2])   // \"12\"";
+
+    "E2061", "laço usado como valor com `sustar` errado",
+    "Um laço pode ser usado como valor: `sustar valor` sai do laço e dá esse valor a ele; se o laço termina sem `sustar`, o valor é o do bloco `senão` (ou nulo, sem `senão`). O `sustar` com valor só tem sentido num laço usado assim, e todos os `sustar valor` e o `senão` precisam dar valores do mesmo tipo. Um `sustar` sem valor dentro desse laço dá nulo, e o tipo do laço vira opcional.\n\nErrado:\n    para cada x em v {\n        se x > 10 { sustar x }\n    }\n    var r = para cada x em v { se x > 10 { sustar x } } senão { \"nenhum\" }\n\nCerto:\n    var r = para cada x em v { se x > 10 { sustar x } } senão { -1 }\n    escreva(r)   // o primeiro valor acima de 10, ou -1";
+
+    "E2062", "valor que não pode ser desestruturado assim",
+    "Cada forma de desestruturação separa um tipo de valor: colchetes separam vetores (`var [a, b, ...resto] = v`), chaves separam campos de registros e objetos (`var {nome, idade} = pessoa`) e parênteses separam tuplas (`var (q, r) = divmod(17, 5)`). Cada nome recebe o tipo da parte que separa: num vetor de inteiros, `a` e `b` são inteiros e `resto` é um inteiro[]. Para pegar um campo com outro nome, escreva `{nome: n}`.\n\nErrado:\n    var [a, b] = (1, 2)\n    var {x} = [1, 2]\n\nCerto:\n    var (a, b) = (1, 2)\n    var [x, y] = [1, 2]";
+
+    "E2063", "apelido de tipo inválido",
+    "`tipo Nome = ...` dá outro nome a um tipo: `tipo Matriz = real[][]` faz `Matriz` valer o mesmo que `real[][]` em anotações, parâmetros, retornos e campos. O apelido é declarado no topo do arquivo e vale para o arquivo inteiro; um apelido pode usar os anteriores e as classes do arquivo. O nome não pode ser de um tipo que já existe (como `inteiro` ou uma classe) nem repetir outro apelido.\n\nErrado:\n    tipo texto = inteiro[]\n    função f() {\n        tipo Local = inteiro\n    }\n\nCerto:\n    tipo Matriz = real[][]\n    tipo Nomes = texto[]\n    função traço(m: Matriz): real { ... }";
+
+    "E2064", "`nunca` usado do jeito errado",
+    "`nunca` é o tipo de retorno de uma função que não volta para quem a chamou: ela sempre falha ou fica num laço sem fim. Por isso o corpo não pode chegar ao fim nem ter `retorna`, e nenhuma variável ou parâmetro tem esse tipo. Em troca, depois de chamar uma função `nunca` o verificador sabe que o resto do bloco não roda, e uma função que precisa devolver valor pode terminar com essa chamada.\n\nErrado:\n    função erro(msg: texto): nunca {\n        escreva(msg)\n    }\n\nCerto:\n    função erro(msg: texto): nunca {\n        falhar Erro(msg)\n    }\n    função sinal(n: inteiro): texto {\n        se n > 0 { retorna \"positivo\" }\n        se n < 0 { retorna \"negativo\" }\n        erro(\"zero não tem sinal\")\n    }";
+
+    "E2067", "parâmetro variádico que não é vetor",
+    "Os argumentos que sobram chegam ao parâmetro variádico juntos num vetor, então o tipo dele é sempre um vetor: `...valores: real[]` recebe cada argumento como real e, dentro da função, `valores` é um real[]. Sem tipo, cada argumento pode ser de qualquer tipo.\n\nErrado:\n    função média(...valores: real): real { }\n\nCerto:\n    função média(...valores: real[]): real {\n        se valores.tamanho() == 0 { retorna 0.0 }\n        retorna valores.somar() / valores.tamanho()\n    }\n    escreva(média(7.5, 8.0, 9.5))";
+
+    "E2068", "`??=` em valor que não é opcional",
+    "`x ??= v` guarda `v` em `x` só quando `x` é nulo; é o mesmo que `se x == nulo { x = v }`. Por isso o lado esquerdo precisa ser opcional (`T?`): um valor que não é opcional nunca é nulo e a atribuição nunca aconteceria.\n\nErrado:\n    var total = 10\n    total ??= 5\n\nCerto:\n    var total: inteiro? = nulo\n    total ??= 5      // total agora é 5\n    total ??= 8      // continua 5";
+
     "E2101", "nome não definido",
     "O nome não foi declarado antes de ser usado, ou foi declarado num bloco que já fechou. Confira a grafia: o Gandr diferencia `media` de `média` e sugere o nome mais parecido.";
 
@@ -231,7 +264,7 @@ catalogo! {
     "O arquivo exercicio.toml tem um erro: um campo obrigatório faltando (`titulo`, `enunciado` ou pelo menos um `[[teste]]`), um campo com o tipo errado, um campo desconhecido ou um TOML inválido. A mensagem diz a linha e o campo.\n\nRode `gandr exercicio novo pasta` para ver um exemplo completo.";
 
     "E3001", "estouro de inteiro",
-    "O resultado não cabe num `inteiro` de 64 bits (o maior é 9223372036854775807). Em vez de dar um número errado em silêncio, o Gandr para e avisa. Fatoriais passam do limite a partir de 21!.\n\nPara números maiores, use `real` (aproximado).";
+    "O resultado não cabe num `inteiro` de 64 bits (o maior é 9223372036854775807). Em vez de dar um número errado em silêncio, o Gandr para e avisa. Fatoriais passam do limite a partir de 21!.\n\nPara números maiores, use `inteiroGrande`, que não tem limite (literal com sufixo g, como `1g`, ou a conversão `inteiroGrande(n)`), ou `real` (aproximado).";
 
     "E3002", "divisão por zero",
     "Não existe divisão por zero. Verifique o divisor antes de dividir:\n\n    se n != 0 { escreva(soma / n) }";
@@ -246,7 +279,7 @@ catalogo! {
     "A variável foi declarada sem valor inicial e lida antes de receber um. Dê um valor na declaração (var x = 0) ou atribua antes de usar.";
 
     "E3006", "passo zero",
-    "Um laço `para` com passo 0 nunca terminaria. Use um passo positivo para contar para cima ou negativo para contar para baixo.";
+    "Um laço `para` com passo 0 nunca terminaria, e um intervalo ou uma fatia com passo 0 (`1..10 passo 0`, `v[::0]`) nunca andariam. Use um passo positivo para contar para cima ou negativo para contar para baixo.";
 
     "E3007", "índice fora dos limites",
     "Vetores e textos começam no índice 0 e vão até tamanho - 1. Um vetor de 3 elementos tem os índices 0, 1 e 2.\n\nErrado:\n    para i de 0 até v.tamanho() { escreva(v[i]) }\n\nCerto:\n    para i de 0 até v.tamanho() - 1 { escreva(v[i]) }\n    para cada x em v { escreva(x) }";
@@ -271,6 +304,15 @@ catalogo! {
 
     "E3014", "dispersão inválida",
     "A classe define `dispersão()` para ser usada em conjuntos e como chave de dicionário, mas o método não devolveu um inteiro. `dispersão()` deve devolver um inteiro que só depende dos campos que o `operador ==` compara: objetos iguais precisam ter a mesma dispersão.\n\nCerto:\n    classe Ponto {\n        x: inteiro\n        y: inteiro\n        construtor(x: inteiro, y: inteiro) { isto.x = x; isto.y = y }\n        operador ==(o: Ponto): lógico { retorna isto.x == o.x e isto.y == o.y }\n        dispersão(): inteiro { retorna isto.x * 31 + isto.y }\n    }";
+
+    "E3015", "vetor com tamanho diferente na desestruturação",
+    "Sem resto, `var [a, b] = v` precisa de um vetor com exatamente um elemento para cada nome; com resto, `var [a, b, ...resto] = v` precisa de pelo menos um elemento para cada nome antes do resto (o resto pode ficar vazio). Como o tamanho de um vetor só é conhecido durante a execução, a conferência acontece nesse momento.\n\nErrado:\n    var [a, b] = [1, 2, 3]\n\nCerto:\n    var [a, b, ...resto] = [1, 2, 3]   // resto é [3]";
+
+    "E3016", "estouro de decimal",
+    "Um `decimal` guarda até 28 dígitos exatos. Quando uma conta gera mais casas depois da vírgula, elas são arredondadas (para o par mais próximo, como fazem os bancos); quando a parte inteira sozinha passa de 28 dígitos, não há o que cortar e o Gandr para.\n\nErrado:\n    var d = decimal(\"9999999999999999999999999999\") + 1\n\nCerto (inteiro sem limite):\n    var g = 9999999999999999999999999999g + 1";
+
+    "E3017", "potência grande demais",
+    "Uma potência de `inteiroGrande` daria um número com mais de 100000 dígitos. Calcular e mostrar um número assim leva muito tempo e muita memória, então o Gandr para antes.\n\nErrado:\n    escreva(10g ** 1000000)\n\nCerto (aproximado):\n    escreva(2.0 ** 1000)";
 
     "E3020", "estouro de pilha",
     "Chamadas demais, uma dentro da outra, quase sempre por recursão sem caso base (ou com caso base que nunca é alcançado). Confira se a função para em algum momento e se cada chamada se aproxima do caso base.\n\n    função fatorial(n: inteiro): inteiro {\n        se n <= 1 { retorna 1 }          // caso base\n        retorna n * fatorial(n - 1)      // aproxima do caso base\n    }";
@@ -309,7 +351,7 @@ catalogo! {
     "O programa tentou usar arquivos, programas externos ou a rede num ambiente que não permite: o corretor automático, os testes e o editor web rodam a resposta isolada, sem acesso ao disco, a outros programas nem à rede.\n\nNa correção automática, a entrada vem de `leia()` e a saída vai para `escreva()`. Tire o uso de `arquivos`, de `sistema.executar` (ou da rede) da resposta.";
 
     "E3070", "expressão regular inválida",
-    "O padrão da expressão regular está mal escrito: um parêntese ou colchete sem par, um quantificador sem nada antes, uma opção desconhecida ou um escape que não existe.\n\nErrado:\n    regex(\"[0-9\", \"\")\n    regex(\"a{2,1}\", \"\")\n\nCerto:\n    regex(\"[0-9]+\", \"\")\n    regex(\"a{1,2}\", \"i\")\n\nOpções: i (ignora maiúsculas e minúsculas), m (^ e $ valem em cada linha), s (o ponto também casa com a quebra de linha). Para procurar um símbolo especial ao pé da letra, escape-o com barra invertida: \\. \\( \\[.";
+    "O padrão da expressão regular está mal escrito: um parêntese ou colchete sem par, um quantificador sem nada antes, uma opção desconhecida ou um escape que não existe. `regex(fonte, opções)` cria durante a execução o mesmo valor que o literal `r/fonte/opções` e confere as mesmas regras (no literal o erro sai na leitura, como E0008). Num texto Gandr a barra invertida também é escape, por isso `\\d` no padrão se escreve `\"\\\\d\"` (ou use um texto cru, `c\"\\d\"`).\n\nErrado:\n    regex(\"[0-9\", \"\")\n    regex(\"a{2,1}\", \"\")\n\nCerto:\n    regex(\"[0-9]+\", \"\")\n    regex(\"a{1,2}\", \"i\")\n\nOpções: i (ignora maiúsculas e minúsculas), m (^ e $ valem em cada linha), s (o ponto também casa com a quebra de linha). Para procurar um símbolo especial ao pé da letra, escape-o com barra invertida: \\. \\( \\[.";
 
     "E3071", "expressão regular trabalhou demais",
     "A busca testou caminhos demais e foi interrompida para o programa não travar. Isso acontece com quantificadores aninhados que podem dividir o mesmo texto de muitas formas, como (a+)+ ou (a|a)*.\n\nErrado:\n    \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaab\".corresponde(\"(a+)+c\")\n\nCerto:\n    \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaab\".corresponde(\"a+c\")";
@@ -319,6 +361,7 @@ catalogo! {
 
     "E3073", "processo não pôde rodar",
     "`sistema.executar` não conseguiu iniciar o programa pedido: ele não existe, não está no caminho (PATH) ou o ambiente não permite criar processos (como no editor do navegador).\n\nConfira o nome do programa e teste no terminal antes.";
+
 
     "E3099", "erro interno do Gandr",
     "Isto é um defeito do Gandr, não do seu programa. Por favor, relate em github.com/gabrielandre-math/gandr com o código que causou o erro.";

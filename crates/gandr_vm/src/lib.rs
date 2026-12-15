@@ -10,6 +10,11 @@ pub mod dispersao;
 pub mod memoria;
 pub mod nativo;
 pub use nativo::ValorNativo;
+pub mod desestruturar;
+pub mod exatos;
+pub mod extra;
+pub mod fatia;
+pub mod grande;
 pub mod observar;
 pub mod poo;
 pub mod relogio;
@@ -322,6 +327,10 @@ pub fn receptor_de(v: &Valor) -> Option<u8> {
         Valor::Dicionario(_) => 5,
         Valor::Tupla(_) => 6,
         Valor::Intervalo(..) => 7,
+        Valor::Extra(e) => match &**e {
+            extra::Extra::Passo(_) => 7,
+            _ => return None,
+        },
         Valor::Conjunto(_) => 8,
         Valor::Nativo(n) => n.receptor(),
         _ => return None,
@@ -624,6 +633,11 @@ impl Vm {
 
     fn entrar(&mut self, c: Rc<Closure>, nargs: usize) -> Resultado<()> {
         let p = &c.proto;
+        let nargs = if p.variadico {
+            self.juntar_variadicos(p, nargs)?
+        } else {
+            nargs
+        };
         if nargs > p.aridade as usize {
             return Err(ErroExec::new_tipo(format!(
                 "`{}` recebe {} argumento{}, mas recebeu {nargs}",
@@ -665,6 +679,27 @@ impl Vm {
             self.observador = Some(obs);
         }
         Ok(())
+    }
+
+    /// Junta num vetor os argumentos a partir do parâmetro variádico (o último)
+    /// e devolve a nova quantidade de argumentos na pilha.
+    fn juntar_variadicos(&mut self, p: &Proto, nargs: usize) -> Resultado<usize> {
+        let fixos = p.aridade as usize - 1;
+        if nargs < p.obrigatorios as usize {
+            return Ok(nargs); // o erro de argumentos a menos sai em `entrar`
+        }
+        let base = self.pilha.len() - nargs;
+        let resto = if nargs > fixos {
+            self.pilha.split_off(base + fixos)
+        } else {
+            for _ in nargs..fixos {
+                self.pilha.push(Valor::Ausente);
+            }
+            Vec::new()
+        };
+        self.contadores.alocacoes += 1;
+        self.pilha.push(Valor::vetor(resto));
+        Ok(p.aridade as usize)
     }
 
     fn pilha_de_chamadas(&self) -> Vec<(String, Span)> {
@@ -957,6 +992,9 @@ impl Vm {
                             None => erro!(estouro()),
                         },
                         Valor::Real(r) => Valor::Real(-r),
+                        ref v @ Valor::Extra(_) if exatos::negar(v).is_some() => {
+                            exatos::negar(v).unwrap()
+                        }
                         v @ Valor::Objeto(_) => {
                             let Some(f) = self.operador(&v, "operador neg") else {
                                 erro!(ErroExec::new_tipo(format!(
@@ -1132,6 +1170,13 @@ impl Vm {
                     salvar!();
                     let d = tentar!(self.dic_de_pares(pares));
                     self.pilha.push(Valor::Dicionario(d));
+                }
+                Op::NovoIntervaloPasso(inc) => {
+                    let k = self.pop();
+                    let b = self.pop();
+                    let a = self.pop();
+                    let r = tentar!(extra::novo_passo(a, b, inc, k));
+                    self.pilha.push(r);
                 }
                 Op::NovoIntervalo(inc) => {
                     let b = self.pop();
@@ -1376,6 +1421,12 @@ impl Vm {
                             0,
                         ),
                         Valor::Intervalo(a, b, inc) => Iterador::Intervalo(a, b, inc),
+                        Valor::Extra(ref e) if matches!(**e, extra::Extra::Passo(_)) => {
+                            match &**e {
+                                extra::Extra::Passo(p) => Iterador::Passo(*p, 0),
+                                _ => unreachable!(),
+                            }
+                        }
                         Valor::Tupla(t) => Iterador::Lista(t.to_vec(), 0),
                         Valor::Conjunto(d) => Iterador::Lista(
                             d.borrow().entradas.iter().map(|(k, _)| k.clone()).collect(),
@@ -1619,6 +1670,21 @@ impl Vm {
                     self.pilha.push(Valor::Conjunto(d));
                 }
                 Op::ContaTroca => self.contadores.trocas += 1,
+                Op::Fatia => {
+                    self.contadores.acessos += 1;
+                    let passo = self.pop();
+                    let fim = self.pop();
+                    let inicio = self.pop();
+                    let c = self.pop();
+                    let r = tentar!(fatia::fatiar(&c, &inicio, &fim, &passo));
+                    self.pilha.push(r);
+                }
+                Op::Desestruturar(n, resto) => {
+                    let v = self.pop();
+                    let partes = tentar!(desestruturar::separar(&v, n as usize, resto));
+                    self.contadores.acessos += n as u64;
+                    self.pilha.extend(partes.into_iter().rev());
+                }
                 Op::Memorizar => {
                     let f = self.pop();
                     self.pilha.push(poo::memorizar(f));
@@ -1658,7 +1724,7 @@ impl ErroExec {
 pub fn estouro() -> ErroExec {
     ErroExec::novo("E3001", "estouro de inteiro: o resultado não cabe em 64 bits")
         .explicando("inteiros do Gandr vão de -9223372036854775808 a 9223372036854775807; o Gandr para em vez de dar um resultado errado")
-        .sugerindo("se precisa de números maiores, use real (perde precisão)")
+        .sugerindo("se precisa de números maiores, use inteiroGrande (literal com sufixo g, como 10g) ou real (perde precisão)")
 }
 
 fn mib(bytes: usize) -> String {
@@ -1721,7 +1787,7 @@ pub(crate) fn chave_invalida(k: &Valor) -> ErroExec {
     .sugerindo("use inteiro, texto, caractere, lógico ou tupla desses como chave")
 }
 
-fn divisao_por_zero() -> ErroExec {
+pub(crate) fn divisao_por_zero() -> ErroExec {
     ErroExec::novo("E3002", "divisão por zero")
         .sugerindo("confira se o divisor é diferente de zero antes de dividir")
 }
@@ -1749,6 +1815,9 @@ pub fn aritmetica(op: Op, a: &Valor, b: &Valor) -> Resultado<Valor> {
             nomes()
         ))
     };
+    if let Some(r) = exatos::aritmetica(op, a, b) {
+        return r;
+    }
     Ok(match (op, a, b) {
         (Op::Soma, Inteiro(x), Inteiro(y)) => Inteiro(x.checked_add(*y).ok_or_else(estouro)?),
         (Op::Sub, Inteiro(x), Inteiro(y)) => Inteiro(x.checked_sub(*y).ok_or_else(estouro)?),
@@ -1852,6 +1921,16 @@ pub fn contem(colecao: &Valor, item: &Valor) -> Resultado<bool> {
         Valor::Intervalo(a, b, inc) => match item {
             Valor::Inteiro(n) => *n >= *a && if *inc { *n <= *b } else { *n < *b },
             _ => false,
+        },
+        Valor::Extra(e) => match (&**e, item) {
+            (extra::Extra::Passo(p), Valor::Inteiro(n)) => p.contem(*n),
+            (extra::Extra::Passo(_), _) => false,
+            _ => {
+                return Err(ErroExec::new_tipo(format!(
+                    "`em` não procura dentro de {}",
+                    colecao.nome_tipo()
+                )))
+            }
         },
         v => {
             return Err(ErroExec::new_tipo(format!(

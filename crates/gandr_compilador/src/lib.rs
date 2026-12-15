@@ -12,6 +12,9 @@ use gandr_sintaxe::ast::*;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
+mod compreensao;
+mod desestruturacao;
+mod laco_valor;
 mod poo;
 use poo::Fin;
 
@@ -32,6 +35,7 @@ struct EstadoFuncao {
     protecoes: Vec<Fin>,
     /// Posições locais declaradas e ainda no escopo (para `Proto::vida`).
     abertos: Vec<u16>,
+    lacos_valor: Vec<laco_valor::LacoValor>,
 }
 
 impl EstadoFuncao {
@@ -47,6 +51,7 @@ impl EstadoFuncao {
             pre_criadas: HashSet::new(),
             protecoes: Vec::new(),
             abertos: Vec::new(),
+            lacos_valor: Vec::new(),
         }
     }
 }
@@ -267,6 +272,10 @@ impl<'a> Compilador<'a> {
                     self.declarar_alvo(a, nova_celula);
                 }
             }
+            Alvo::Vetor { itens, resto, span } => {
+                self.desestruturar_vetor(itens, resto.as_ref(), *span, nova_celula)
+            }
+            Alvo::Registro(campos, span) => self.desestruturar_registro(campos, *span, nova_celula),
         }
     }
 
@@ -365,6 +374,7 @@ impl<'a> Compilador<'a> {
                 | InstrK::Importar(_)
                 | InstrK::Exportar(_)
                 | InstrK::Bloco(_)
+                | InstrK::ApelidoTipo { .. }
                 | InstrK::Invalida
         ) {
             self.marcar(i.span);
@@ -390,7 +400,9 @@ impl<'a> Compilador<'a> {
                                 .get(&d.id)
                                 .cloned()
                                 .unwrap_or(Tipo::Qualquer),
-                            Alvo::Tupla(..) => Tipo::Qualquer,
+                            Alvo::Tupla(..) | Alvo::Vetor { .. } | Alvo::Registro(..) => {
+                                Tipo::Qualquer
+                            }
                         };
                         self.valor_inicial(&t, span);
                     }
@@ -649,6 +661,10 @@ impl<'a> Compilador<'a> {
                     }
                 }
             }
+            InstrK::SustarValor { valor, rotulo } => {
+                self.sustar_valor(valor, rotulo.as_ref(), span);
+            }
+            InstrK::Sustar(r) if self.sustar_laco_valor(r.as_ref(), span) => {}
             InstrK::Sustar(r) | InstrK::Continua(r) => {
                 let eh_sustar = matches!(i.tipo, InstrK::Sustar(_));
                 let f = self.f();
@@ -713,6 +729,7 @@ impl<'a> Compilador<'a> {
             }
             InstrK::Tendo { valor, decl, corpo } => self.instr_tendo(valor, decl, corpo, span),
             InstrK::Invalida => {}
+            InstrK::ApelidoTipo { .. } => {}
         }
     }
 
@@ -807,8 +824,7 @@ impl<'a> Compilador<'a> {
                 if let Some(op) = op {
                     self.emitir(Op::Dup2, alvo.span);
                     self.emitir(Op::Indice, alvo.span);
-                    self.expr(valor);
-                    self.emitir(op_bin(op), valor.span);
+                    self.operar_composto(op, valor);
                 } else {
                     self.expr(valor);
                 }
@@ -820,8 +836,7 @@ impl<'a> Compilador<'a> {
             _ => {
                 if let Some(op) = op {
                     self.expr(alvo);
-                    self.expr(valor);
-                    self.emitir(op_bin(op), valor.span);
+                    self.operar_composto(op, valor);
                 } else {
                     self.expr(valor);
                 }
@@ -838,6 +853,19 @@ impl<'a> Compilador<'a> {
         }
     }
 
+    /// Com o valor atual do alvo no topo, calcula o novo valor de `alvo op= valor`.
+    /// Em `??=`, o valor só é calculado se o atual for nulo.
+    pub(crate) fn operar_composto(&mut self, op: OpBin, valor: &Expr) {
+        if op == OpBin::Coalescencia {
+            let p = self.emitir(Op::PuloSeNaoNulo(0), valor.span);
+            self.expr(valor);
+            self.remendar(p);
+        } else {
+            self.expr(valor);
+            self.emitir(op_bin(op), valor.span);
+        }
+    }
+
     // ----- funções ---------------------------------------------------------------
 
     fn funcao(&mut self, f: &Funcao) {
@@ -848,7 +876,12 @@ impl<'a> Compilador<'a> {
             .unwrap_or("anônima");
         let mut est = EstadoFuncao::novo(nome);
         est.proto.aridade = f.params.len() as u16;
-        est.proto.obrigatorios = f.params.iter().take_while(|p| p.padrao.is_none()).count() as u16;
+        est.proto.obrigatorios = f
+            .params
+            .iter()
+            .take_while(|p| p.padrao.is_none() && !p.variadico)
+            .count() as u16;
+        est.proto.variadico = f.params.last().is_some_and(|p| p.variadico);
         self.funcs.push(est);
         for p in &f.params {
             let s = self.slot_de(&p.decl);
@@ -912,7 +945,21 @@ impl<'a> Compilador<'a> {
     // ----- expressões ------------------------------------------------------------
 
     fn expr(&mut self, e: &Expr) {
+        // inteiro guardado onde se espera inteiroGrande ou decimal
+        let exato = if self.a.para_grande.contains(&e.id) {
+            Some("inteiroGrande")
+        } else if self.a.para_decimal.contains(&e.id) {
+            Some("decimal")
+        } else {
+            None
+        };
+        if let Some(nome) = exato {
+            self.emitir(Op::Nativa(indice_nativa(nome)), e.span);
+        }
         self.expr_k(e);
+        if exato.is_some() {
+            self.emitir(Op::Chama(1), e.span);
+        }
         if self.a.para_real.contains(&e.id) {
             self.emitir(Op::ParaReal, e.span);
         }
@@ -938,6 +985,23 @@ impl<'a> Compilador<'a> {
             ExprK::Real(r) => self.constante(Constante::Real(*r), span),
             ExprK::Texto(t) => self.constante(Constante::Texto(t.clone()), span),
             ExprK::Caractere(c) => self.constante(Constante::Caractere(*c), span),
+            ExprK::Regex { padrao, opcoes } => {
+                // o mesmo que `regex(padrão, opções)`
+                let i = NATIVAS
+                    .iter()
+                    .position(|n| n.nome == "regex")
+                    .expect("nativa regex") as u32;
+                self.emitir(Op::Nativa(i), span);
+                self.constante(Constante::Texto(padrao.clone()), span);
+                self.constante(Constante::Texto(opcoes.clone()), span);
+                self.emitir(Op::Chama(2), span);
+            }
+            ExprK::Grande(n) => {
+                // o mesmo que `inteiroGrande("123")`
+                self.emitir(Op::Nativa(indice_nativa("inteiroGrande")), span);
+                self.constante(Constante::Texto(n.clone()), span);
+                self.emitir(Op::Chama(1), span);
+            }
             ExprK::Logico(b) => {
                 self.emitir(if *b { Op::Verdadeiro } else { Op::Falso }, span);
             }
@@ -1126,6 +1190,25 @@ impl<'a> Compilador<'a> {
                 self.expr(i);
                 self.emitir(Op::Indice, span);
             }
+            ExprK::Compreensao(c) => self.compreensao(c, span),
+            ExprK::Laco { laco, senao } => self.laco_valor(laco, senao.as_deref(), span),
+            ExprK::Fatia {
+                objeto,
+                inicio,
+                fim,
+                passo,
+            } => {
+                self.expr(objeto);
+                for l in [inicio, fim, passo] {
+                    match l {
+                        Some(e) => self.expr(e),
+                        None => {
+                            self.emitir(Op::Nulo, span);
+                        }
+                    }
+                }
+                self.emitir(Op::Fatia, span);
+            }
             ExprK::CampoTupla(t, i) => {
                 self.expr(t);
                 self.emitir(Op::CampoTupla(*i as u32), span);
@@ -1160,10 +1243,19 @@ impl<'a> Compilador<'a> {
                 inicio,
                 fim,
                 inclusivo,
+                passo,
             } => {
                 self.expr(inicio);
                 self.expr(fim);
-                self.emitir(Op::NovoIntervalo(*inclusivo), span);
+                match passo {
+                    Some(k) => {
+                        self.expr(k);
+                        self.emitir(Op::NovoIntervaloPasso(*inclusivo), span);
+                    }
+                    None => {
+                        self.emitir(Op::NovoIntervalo(*inclusivo), span);
+                    }
+                }
             }
             ExprK::Invalida => {
                 self.emitir(Op::Nulo, span);
@@ -1209,6 +1301,7 @@ fn op_bin(op: OpBin) -> Op {
         OpBin::BitXou => Op::BitXou,
         OpBin::DeslEsq => Op::DeslEsq,
         OpBin::DeslDir => Op::DeslDir,
+        OpBin::Coalescencia => unreachable!("`??` só aparece em `??=`, que usa operar_composto"),
     }
 }
 
@@ -1223,4 +1316,12 @@ fn coletar_decls<'b>(instrs: &'b [Instr], saida: &mut Vec<&'b Decl>) {
             _ => {}
         }
     }
+}
+
+/// Posição de uma função nativa em `NATIVAS`, pelo nome.
+fn indice_nativa(nome: &str) -> u32 {
+    NATIVAS
+        .iter()
+        .position(|n| n.nome == nome)
+        .unwrap_or_else(|| panic!("nativa {nome}")) as u32
 }

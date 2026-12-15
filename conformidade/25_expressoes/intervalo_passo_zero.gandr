@@ -1,0 +1,5 @@
+// Um intervalo com passo zero nunca sairia do lugar: o programa para com erro.
+var passo = 0
+para cada i em 1..5 passo passo {
+    escreva(i)
+}

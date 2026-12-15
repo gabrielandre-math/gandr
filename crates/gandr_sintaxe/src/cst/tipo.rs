@@ -27,6 +27,10 @@ pub enum TipoSintaxe {
     Texto,
     TextoInterpolado,
     Caractere,
+    /// `r/padrão/opções`.
+    Regex,
+    /// `123g` (inteiro grande).
+    Grande,
     Nome,
     PalavraVar,
     PalavraConst,
@@ -104,6 +108,12 @@ pub enum TipoSintaxe {
     PontoPonto,
     PontoPontoIgual,
     Coalescencia,
+    EIgual,
+    OuBitIgual,
+    XouIgual,
+    DeslocaEsqIgual,
+    DeslocaDirIgual,
+    CoalescenciaIgual,
 
     // ----- nós -----
     /// A raiz: o arquivo inteiro, com a trivia do começo e do fim.
@@ -143,6 +153,8 @@ pub enum TipoSintaxe {
     ComandoTente,
     ComandoFalhar,
     ComandoTendo,
+    /// `tipo Nome = Tipo`.
+    DeclApelido,
     ExprLiteral,
     ExprInterpolacao,
     ExprNome,
@@ -169,6 +181,10 @@ pub enum TipoSintaxe {
     ExprNovo,
     ExprSuper,
     ExprEh,
+    ExprFatia,
+    ExprCompreensao,
+    /// Laço usado como valor (`var x = enquanto ... { sustar valor }`).
+    ExprLaco,
 }
 
 impl TipoSintaxe {
@@ -211,6 +227,8 @@ impl TipoSintaxe {
             Tk::Texto(_) => T::Texto,
             Tk::TextoInterpolado(_) => T::TextoInterpolado,
             Tk::Caractere(_) => T::Caractere,
+            Tk::Regex(..) => T::Regex,
+            Tk::Grande(_) => T::Grande,
             Tk::Nome(_) => T::Nome,
             Tk::Var => T::PalavraVar,
             Tk::Const => T::PalavraConst,
@@ -287,6 +305,12 @@ impl TipoSintaxe {
             Tk::PontoPonto => T::PontoPonto,
             Tk::PontoPontoIgual => T::PontoPontoIgual,
             Tk::Coalescencia => T::Coalescencia,
+            Tk::EIgual => T::EIgual,
+            Tk::OuBitIgual => T::OuBitIgual,
+            Tk::XouIgual => T::XouIgual,
+            Tk::DeslocaEsqIgual => T::DeslocaEsqIgual,
+            Tk::DeslocaDirIgual => T::DeslocaDirIgual,
+            Tk::CoalescenciaIgual => T::CoalescenciaIgual,
             Tk::NovaLinha | Tk::Fim => return None,
         })
     }
@@ -301,6 +325,8 @@ impl TipoSintaxe {
             | ExprK::Texto(_)
             | ExprK::Caractere(_)
             | ExprK::Logico(_)
+            | ExprK::Regex { .. }
+            | ExprK::Grande(_)
             | ExprK::Nulo => T::ExprLiteral,
             ExprK::Interpolacao(_) => T::ExprInterpolacao,
             ExprK::Nome(_) => T::ExprNome,
@@ -327,6 +353,9 @@ impl TipoSintaxe {
             ExprK::Novo { .. } => T::ExprNovo,
             ExprK::Super { .. } => T::ExprSuper,
             ExprK::Eh { .. } => T::ExprEh,
+            ExprK::Fatia { .. } => T::ExprFatia,
+            ExprK::Compreensao(_) => T::ExprCompreensao,
+            ExprK::Laco { .. } => T::ExprLaco,
             ExprK::Invalida => T::Erro,
         })
     }
@@ -350,7 +379,8 @@ impl TipoSintaxe {
             }
             InstrK::Escolha { .. } => T::ComandoEscolha,
             InstrK::Retorna(_) => T::ComandoRetorna,
-            InstrK::Sustar(_) => T::ComandoSustar,
+            InstrK::Sustar(_) | InstrK::SustarValor { .. } => T::ComandoSustar,
+            InstrK::ApelidoTipo { .. } => T::DeclApelido,
             InstrK::Continua(_) => T::ComandoContinua,
             InstrK::Assercao { .. } => T::ComandoAssercao,
             InstrK::Bloco(_) => return None,

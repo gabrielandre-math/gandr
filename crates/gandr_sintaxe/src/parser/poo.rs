@@ -56,7 +56,7 @@ impl<'a> Parser<'a> {
                 let palavra = p.to_string();
                 self.diags.push(
                     Diagnostico::erro("E1008", format!("`{palavra}` ainda não está implementado"))
-                        .em(s, "recurso de uma fase seguinte")
+                        .em(s, "recurso ainda não disponível")
                         .explicando(format!(
                             "`{palavra}` faz parte da especificação do Gandr e chega na {}",
                             fase_da_reservada(&palavra)
@@ -851,6 +851,7 @@ impl<'a> Parser<'a> {
                     },
                     tipo: None,
                     padrao: None,
+                    variadico: false,
                 },
             );
         }
@@ -978,6 +979,12 @@ impl<'a> Parser<'a> {
         let mut itens = Vec::new();
         while !self.eh(&Tk::FechaChave) {
             itens.push(self.expressao()?);
+            if itens.len() == 1 && self.eh(&Tk::Para) {
+                let elemento = itens.pop().unwrap();
+                let mut e = self.compreensao(TipoColecao::Conjunto, elemento, None, abre)?;
+                e.span = self.desde(inicio);
+                return Ok(e);
+            }
             if !self.veio(&Tk::Virgula) {
                 break;
             }

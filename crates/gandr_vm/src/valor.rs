@@ -178,6 +178,8 @@ pub enum Valor {
     Memo(Rc<Memo>),
     /// Valor opaco da biblioteca padrão (regex, arquivo aberto, data...).
     Nativo(Rc<dyn crate::nativo::ValorNativo>),
+    /// Valores menos comuns (intervalo com passo, inteiro grande, decimal).
+    Extra(Rc<crate::extra::Extra>),
 }
 
 #[derive(Debug)]
@@ -185,6 +187,8 @@ pub enum Iterador {
     Vetor(Rc<RefCell<Vec<Valor>>>, usize),
     Lista(Vec<Valor>, usize),
     Intervalo(i64, i64, bool),
+    /// Intervalo com passo e quantos números já saíram.
+    Passo(crate::extra::Passo, i64),
     /// Objeto com `temPróximo()` e `próximo()`.
     Objeto(Valor),
 }
@@ -215,6 +219,14 @@ impl Iterador {
                         *inc = false;
                     }
                 }
+                Some(Valor::Inteiro(r))
+            }
+            Iterador::Passo(p, i) => {
+                if *i >= p.tamanho() {
+                    return None;
+                }
+                let r = p.n_esimo(*i);
+                *i += 1;
                 Some(Valor::Inteiro(r))
             }
             Iterador::Objeto(_) => None,
@@ -375,6 +387,11 @@ impl Valor {
             Valor::Tupla(_) => "tupla",
             Valor::Funcao(_) | Valor::Nativa(_) => "função",
             Valor::Intervalo(..) => "intervalo",
+            Valor::Extra(e) => match &**e {
+                crate::extra::Extra::Passo(_) => "intervalo",
+                crate::extra::Extra::Grande(_) => "inteiroGrande",
+                crate::extra::Extra::Decimal(_) => "decimal",
+            },
             Valor::Celula(_) | Valor::Iter(_) => "interno",
             Valor::Objeto(_) => "objeto",
             Valor::Classe(_) => "classe",
@@ -468,6 +485,7 @@ impl Valor {
             (Valor::Texto(a), Valor::Texto(b)) => Some(a.cmp(b)),
             (Valor::Caractere(a), Valor::Caractere(b)) => Some(a.cmp(b)),
             (Valor::Logico(a), Valor::Logico(b)) => Some(a.cmp(b)),
+            (Valor::Extra(_), _) | (_, Valor::Extra(_)) => crate::exatos::comparar(self, outro),
             (Valor::Tupla(a), Valor::Tupla(b)) => {
                 for (x, y) in a.iter().zip(b.iter()) {
                     match x.comparar(y)? {
@@ -590,6 +608,21 @@ fn igual_raso(a: &Valor, b: &Valor) -> Raso {
         (Valor::Classe(x), Valor::Classe(y)) => r(Rc::ptr_eq(x, y)),
         (Valor::Memo(x), Valor::Memo(y)) => r(Rc::ptr_eq(x, y)),
         (Valor::Nativo(x), Valor::Nativo(y)) => r(Rc::ptr_eq(x, y) || x.igual(&**y)),
+        (Valor::Extra(x), Valor::Extra(y))
+            if matches!(
+                (&**x, &**y),
+                (crate::extra::Extra::Passo(_), crate::extra::Extra::Passo(_))
+            ) =>
+        {
+            match (&**x, &**y) {
+                (crate::extra::Extra::Passo(p), crate::extra::Extra::Passo(q)) => r(p == q),
+                _ => Raso::Nao,
+            }
+        }
+        // inteiro grande e decimal comparam com os outros números pelo valor
+        (Valor::Extra(_), _) | (_, Valor::Extra(_)) => {
+            r(crate::exatos::comparar(a, b) == Some(Ordering::Equal))
+        }
         _ => Raso::Nao,
     }
 }
@@ -911,6 +944,15 @@ fn exibir_dentro(
         Valor::Intervalo(a, b, inc) => {
             let _ = write!(s, "{a}..{}{b}", if *inc { "=" } else { "" });
         }
+        Valor::Extra(e) => match &**e {
+            crate::extra::Extra::Passo(p) => s.push_str(&p.exibir()),
+            crate::extra::Extra::Grande(g) => {
+                let _ = write!(s, "{g}");
+            }
+            crate::extra::Extra::Decimal(d) => {
+                let _ = write!(s, "{d}");
+            }
+        },
         Valor::Celula(c) => exibir_em(s, &c.borrow(), dentro, nn, caminho, ob),
         Valor::Iter(_) => s.push_str("<iterador>"),
         Valor::Objeto(o) => {
@@ -988,6 +1030,15 @@ pub fn eh_medicao(c: &ClasseRt) -> bool {
     c.tipo == 2
         && c.global as usize == gandr_diagnosticos::CLASSES_ERRO.len() + k
         && &*c.nome == "Medição"
+}
+
+/// Um dos registros embutidos de `CLASSES_EXTRAS`, pelo nome.
+pub fn eh_embutida(c: &ClasseRt, nome: &str) -> bool {
+    let k = gandr_diagnosticos::CLASSES_EXTRAS
+        .iter()
+        .position(|n| *n == nome)
+        .unwrap_or(usize::MAX);
+    c.global as usize == gandr_diagnosticos::CLASSES_ERRO.len().wrapping_add(k) && &*c.nome == nome
 }
 
 /// Texto de uma medição: "Medição: 3 comparações, 1 troca, ..., 0,012 ms".

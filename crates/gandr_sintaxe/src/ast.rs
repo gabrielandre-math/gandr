@@ -136,13 +136,31 @@ pub struct Decl {
 pub enum Alvo {
     Nome(Decl),
     Tupla(Vec<Alvo>, Span),
+    /// `[a, b, ...resto]`: os primeiros elementos de um vetor e, se houver,
+    /// o resto num vetor novo.
+    Vetor {
+        itens: Vec<Alvo>,
+        resto: Option<Decl>,
+        span: Span,
+    },
+    /// `{nome, idade}` ou `{nome: n}`: campos de um registro ou objeto.
+    Registro(Vec<CampoAlvo>, Span),
+}
+
+/// Um campo de `{nome, idade}`: o nome do campo e onde guardar o valor
+/// (uma variável com o mesmo nome, outra variável ou outra desestruturação).
+#[derive(Debug, Clone)]
+pub struct CampoAlvo {
+    pub campo: String,
+    pub span: Span,
+    pub alvo: Alvo,
 }
 
 impl Alvo {
     pub fn span(&self) -> Span {
         match self {
             Alvo::Nome(d) => d.span,
-            Alvo::Tupla(_, s) => *s,
+            Alvo::Tupla(_, s) | Alvo::Vetor { span: s, .. } | Alvo::Registro(_, s) => *s,
         }
     }
 
@@ -150,7 +168,18 @@ impl Alvo {
         match self {
             Alvo::Nome(d) => vec![d],
             Alvo::Tupla(v, _) => v.iter().flat_map(|a| a.nomes()).collect(),
+            Alvo::Vetor { itens, resto, .. } => itens
+                .iter()
+                .flat_map(|a| a.nomes())
+                .chain(resto.as_ref())
+                .collect(),
+            Alvo::Registro(campos, _) => campos.iter().flat_map(|c| c.alvo.nomes()).collect(),
         }
+    }
+
+    /// `[...]` ou `{...}`, que precisam de um valor para separar.
+    pub fn eh_desestruturacao(&self) -> bool {
+        matches!(self, Alvo::Vetor { .. } | Alvo::Registro(..))
     }
 }
 
@@ -184,6 +213,8 @@ pub struct Param {
     pub decl: Decl,
     pub tipo: Option<TipoAst>,
     pub padrao: Option<Expr>,
+    /// `...valores: real[]`: recebe os argumentos que sobram num vetor (só o último).
+    pub variadico: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -327,6 +358,12 @@ pub enum InstrK {
     },
     Retorna(Option<Expr>),
     Sustar(Option<Rotulo>),
+    /// `sustar valor` (ou `sustar rótulo valor`): sai do laço usado como valor
+    /// e dá esse valor a ele.
+    SustarValor {
+        valor: Expr,
+        rotulo: Option<Rotulo>,
+    },
     Continua(Option<Rotulo>),
     Assercao {
         cond: Expr,
@@ -351,6 +388,12 @@ pub enum InstrK {
     Importar(Importacao),
     /// `exportar` antes de uma declaração.
     Exportar(Box<Instr>),
+    /// `tipo Matriz = real[][]`: outro nome para um tipo.
+    ApelidoTipo {
+        nome: String,
+        span_nome: Span,
+        tipo: TipoAst,
+    },
     /// Instrução que não pôde ser analisada (o erro já foi registrado).
     Invalida,
 }
@@ -515,6 +558,8 @@ pub enum OpBin {
     BitXou,
     DeslEsq,
     DeslDir,
+    /// Só aparece em `x ??= valor` (atribui se `x` for nulo); nunca numa `Binaria`.
+    Coalescencia,
 }
 
 impl OpBin {
@@ -532,6 +577,7 @@ impl OpBin {
             OpBin::BitXou => "^",
             OpBin::DeslEsq => "<<",
             OpBin::DeslDir => ">>",
+            OpBin::Coalescencia => "??",
         }
     }
 }
@@ -607,6 +653,13 @@ pub enum ExprK {
     Texto(Rc<str>),
     Interpolacao(Vec<ParteInterp>),
     Caractere(char),
+    /// `r/padrão/opções`: um registro `Regex` com o padrão e as opções.
+    Regex {
+        padrao: Rc<str>,
+        opcoes: Rc<str>,
+    },
+    /// `123g`: inteiro grande, com os dígitos em base 10.
+    Grande(Rc<str>),
     Logico(bool),
     Nulo,
     Nome(String),
@@ -630,6 +683,13 @@ pub enum ExprK {
         span_nome: Span,
     },
     Indice(Box<Expr>, Box<Expr>),
+    /// `v[i:j:k]`: cada limite pode ser omitido (`v[:j]`, `v[i:]`, `v[::-1]`).
+    Fatia {
+        objeto: Box<Expr>,
+        inicio: Option<Box<Expr>>,
+        fim: Option<Box<Expr>>,
+        passo: Option<Box<Expr>>,
+    },
     CampoTupla(Box<Expr>, usize),
     Desembrulhar(Box<Expr>),
     /// `objeto?.resto`: se `objeto` for nulo, o resultado é nulo; senão `corpo` é
@@ -646,9 +706,20 @@ pub enum ExprK {
         inicio: Box<Expr>,
         fim: Box<Expr>,
         inclusivo: bool,
+        /// `1..10 passo 2`
+        passo: Option<Box<Expr>>,
     },
     /// `#{1, 2, 3}`
     Conjunto(Vec<Expr>),
+    /// `[x * x para cada x em v se x > 0]`, `{k: v para cada ...}`, `#{x para cada ...}`.
+    Compreensao(Box<Compreensao>),
+    /// Laço usado como valor: `para cada x em v { se x > 10 { sustar x } } senão { -1 }`.
+    /// O valor é o de um `sustar valor`; se o laço termina sem `sustar`, é o do
+    /// `senão` (ou nulo, sem `senão`).
+    Laco {
+        laco: Box<Instr>,
+        senao: Option<Box<Expr>>,
+    },
     /// `novo Classe(args)`
     Novo {
         classe: String,
@@ -714,4 +785,31 @@ impl Expr {
             _ => false,
         }
     }
+}
+
+/// Que coleção uma compreensão monta.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TipoColecao {
+    Vetor,
+    Dicionario,
+    Conjunto,
+}
+
+/// Compreensão: `elemento` (a chave, no dicionário) e `valor` (só no
+/// dicionário) são calculados para cada combinação que passa pelas cláusulas,
+/// na ordem em que foram escritas. A primeira cláusula é sempre um `para cada`.
+#[derive(Debug, Clone)]
+pub struct Compreensao {
+    pub colecao: TipoColecao,
+    pub elemento: Expr,
+    pub valor: Option<Expr>,
+    pub clausulas: Vec<Clausula>,
+}
+
+#[derive(Debug, Clone)]
+pub enum Clausula {
+    /// `para cada alvo em iteravel`
+    Para { alvo: Alvo, iteravel: Expr },
+    /// `se condição`
+    Se(Expr),
 }

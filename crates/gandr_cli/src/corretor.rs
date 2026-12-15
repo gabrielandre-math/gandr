@@ -390,6 +390,8 @@ impl Achador {
             }
             InstrK::Exportar(i) => self.instr(i),
             InstrK::Sustar(_) | InstrK::Continua(_) | InstrK::Importar(_) | InstrK::Invalida => {}
+            InstrK::ApelidoTipo { .. } => {}
+            InstrK::SustarValor { valor, .. } => self.expr(valor),
         }
     }
 
@@ -399,6 +401,8 @@ impl Achador {
             | ExprK::Real(_)
             | ExprK::Texto(_)
             | ExprK::Caractere(_)
+            | ExprK::Regex { .. }
+            | ExprK::Grande(_)
             | ExprK::Logico(_)
             | ExprK::Nulo
             | ExprK::Nome(_)
@@ -428,6 +432,28 @@ impl Achador {
             | ExprK::Desembrulhar(x)
             | ExprK::TipoDe(x)
             | ExprK::Eh { valor: x, .. } => self.expr(x),
+            ExprK::Compreensao(c) => {
+                self.expr(&c.elemento);
+                if let Some(v) = &c.valor {
+                    self.expr(v);
+                }
+                for cl in &c.clausulas {
+                    match cl {
+                        Clausula::Para { iteravel: x, .. } | Clausula::Se(x) => self.expr(x),
+                    }
+                }
+            }
+            ExprK::Fatia {
+                objeto,
+                inicio,
+                fim,
+                passo,
+            } => {
+                self.expr(objeto);
+                for l in [inicio, fim, passo].into_iter().flatten() {
+                    self.expr(l);
+                }
+            }
             ExprK::Binaria(_, a, b)
             | ExprK::Logica(_, a, b)
             | ExprK::Coalescencia(a, b)
@@ -443,6 +469,12 @@ impl Achador {
                 self.expr(a);
                 for (_, x, _) in resto {
                     self.expr(x);
+                }
+            }
+            ExprK::Laco { laco, senao } => {
+                self.instr(laco);
+                if let Some(s) = senao {
+                    self.expr(s);
                 }
             }
             ExprK::Ternario(a, b, c) => {
@@ -466,9 +498,14 @@ impl Achador {
             }
             ExprK::Membro { objeto, .. } => self.expr(objeto),
             ExprK::Lambda(f) => self.funcao(f),
-            ExprK::Intervalo { inicio, fim, .. } => {
+            ExprK::Intervalo {
+                inicio, fim, passo, ..
+            } => {
                 self.expr(inicio);
                 self.expr(fim);
+                if let Some(k) = passo {
+                    self.expr(k);
+                }
             }
             ExprK::Novo { args, .. } => self.args(args),
         }

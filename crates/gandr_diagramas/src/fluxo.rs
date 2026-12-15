@@ -478,6 +478,9 @@ impl Construtor {
                 }
                 Vec::new()
             }
+            // só aparece dentro de um laço usado como valor, que o diagrama
+            // mostra como parte da expressão em volta
+            InstrK::SustarValor { .. } => entrada,
             InstrK::Continua(r) => {
                 match self.laco_alvo(r) {
                     Some(l) => l.continuar.extend(entrada),
@@ -576,9 +579,11 @@ impl Construtor {
             }
             InstrK::Exportar(dentro) => self.instrucao(dentro, entrada),
             // declarações não fazem parte do fluxo
-            InstrK::Funcao(_) | InstrK::Classe(_) | InstrK::Importar(_) | InstrK::Invalida => {
-                entrada
-            }
+            InstrK::Funcao(_)
+            | InstrK::Classe(_)
+            | InstrK::Importar(_)
+            | InstrK::ApelidoTipo { .. }
+            | InstrK::Invalida => entrada,
             InstrK::Var { .. }
             | InstrK::Expr(_)
             | InstrK::Atribuicao { .. }

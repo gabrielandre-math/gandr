@@ -161,6 +161,7 @@ impl<'a> Lexer<'a> {
                     self.texto('"', true);
                 }
                 '`' => self.caractere(),
+                'r' if self.espiar(1) == Some('/') && self.regex() => {}
                 c if c.is_ascii_digit() => self.numero(),
                 c if c.is_alphabetic() || c == '_' => self.nome(),
                 _ => self.simbolo(),
@@ -212,17 +213,109 @@ impl<'a> Lexer<'a> {
         }
     }
 
+    /// `r/padrão/opções`. Só vale onde um valor pode começar (depois de um
+    /// valor, `r/2/3` é divisão) e quando a `/` que fecha está na mesma linha,
+    /// seguida só de opções conhecidas. Fora disso devolve falso e nada é lido.
+    fn regex(&mut self) -> bool {
+        let depois_de_valor = matches!(
+            self.tokens.last().map(|t| &t.tk),
+            Some(
+                Tk::Inteiro(_)
+                    | Tk::Real(_)
+                    | Tk::Texto(_)
+                    | Tk::TextoInterpolado(_)
+                    | Tk::Caractere(_)
+                    | Tk::Regex(..)
+                    | Tk::Grande(_)
+                    | Tk::Nome(_)
+                    | Tk::Verdadeiro
+                    | Tk::Falso
+                    | Tk::Nulo
+                    | Tk::FechaParen
+                    | Tk::FechaColchete
+                    | Tk::FechaChave
+            )
+        );
+        // `r//` é `r` seguido de comentário; `r/*` também
+        if depois_de_valor || matches!(self.espiar(2), Some('/' | '*') | None) {
+            return false;
+        }
+        let inicio = self.byte();
+        // primeiro com `/` livre dentro de `[ ]`; se a linha acabar sem fechar
+        // (um `[` sem `]`), a primeira `/` fecha e o erro aponta o colchete
+        let Some((padrao, mut i)) = self.corpo_regex(true).or_else(|| self.corpo_regex(false))
+        else {
+            return false;
+        };
+        let mut opcoes = String::new();
+        while let Some(c) = self.espiar(i).filter(|c| c.is_alphanumeric() || *c == '_') {
+            opcoes.push(c);
+            i += 1;
+        }
+        if gandr_diagnosticos::regex::validar_opcoes(&opcoes).is_err() {
+            return false;
+        }
+        self.pos += i;
+        if let Err(msg) = gandr_diagnosticos::regex::validar_padrao(&padrao) {
+            let s = self.span(inicio);
+            self.erro(
+                Diagnostico::erro("E0008", "regex mal escrito")
+                    .em(s, msg)
+                    .sugerindo("para usar um destes símbolos como caractere comum, ponha `\\` antes: `\\(`, `\\[`, `\\*`"),
+            );
+        }
+        self.empurrar(Tk::Regex(padrao, opcoes), inicio);
+        true
+    }
+
+    /// Padrão de `r/.../` (com `\/` trocado por `/`) e a posição logo depois
+    /// da `/` que fecha, ou `None` se a linha acaba antes.
+    fn corpo_regex(&self, classes: bool) -> Option<(String, usize)> {
+        let mut i = 2;
+        let mut padrao = String::new();
+        let mut em_classe = false;
+        loop {
+            match self.espiar(i) {
+                None | Some('\n') => return None,
+                Some('\\') => match self.espiar(i + 1) {
+                    None | Some('\n') => return None,
+                    Some('/') => {
+                        padrao.push('/');
+                        i += 2;
+                    }
+                    Some(c) => {
+                        padrao.push('\\');
+                        padrao.push(c);
+                        i += 2;
+                    }
+                },
+                Some('/') if !em_classe => break,
+                Some(c) => {
+                    if c == '[' && classes {
+                        em_classe = true;
+                    } else if c == ']' {
+                        em_classe = false;
+                    }
+                    padrao.push(c);
+                    i += 1;
+                }
+            }
+        }
+        Some((padrao, i + 1))
+    }
+
     fn nome(&mut self) {
         let inicio = self.byte();
         while let Some(c) = self.atual() {
-            if c.is_alphanumeric() || c == '_' {
+            if c.is_alphanumeric() || c == '_' || crate::nfc::eh_marca(c) {
                 self.pos += 1;
             } else {
                 break;
             }
         }
-        let texto = &self.fonte[inicio..self.byte()];
-        let tk = palavra_reservada(texto).unwrap_or_else(|| Tk::Nome(texto.to_string()));
+        // `e` seguido do acento combinante vira `é`: os dois jeitos são o mesmo nome.
+        let texto = crate::nfc::nfc(&self.fonte[inicio..self.byte()]);
+        let tk = palavra_reservada(&texto).unwrap_or(Tk::Nome(texto));
         self.empurrar(tk, inicio);
     }
 
@@ -299,11 +392,17 @@ impl<'a> Lexer<'a> {
                 self.pos += 1;
             }
             let sufixo = self.fonte[ini_sufixo..self.byte()].to_string();
+            if sufixo == "g" && !real {
+                self.empurrar(Tk::Grande(bruto), inicio);
+                return;
+            }
             let span = self.span(inicio);
             let mut d =
                 Diagnostico::erro("E0003", "número inválido").em(span, "letras grudadas no número");
             if sufixo == "g" {
-                d = d.explicando("o sufixo `g` (inteiroGrande, precisão ilimitada) faz parte da especificação, mas chega na fase 2");
+                d = d
+                    .explicando("o sufixo `g` faz um inteiroGrande, que não tem parte fracionária nem expoente")
+                    .sugerindo(format!("para um número exato com casas use decimal(\"{bruto}\")"));
             } else {
                 d = d.sugerindo("separe o número do nome com um espaço ou um operador");
             }
@@ -323,7 +422,7 @@ impl<'a> Lexer<'a> {
                         Diagnostico::erro("E0003", "número grande demais para um `inteiro`")
                             .em(span, "não cabe em 64 bits")
                             .explicando("o maior inteiro é 9223372036854775807")
-                            .sugerindo(format!("use um real: {bruto}.0")),
+                            .sugerindo(format!("para um inteiro sem limite use o sufixo g: {bruto}g; para um valor aproximado use um real: {bruto}.0")),
                     );
                     self.empurrar(Tk::Inteiro(0), inicio);
                 }
@@ -357,6 +456,8 @@ impl<'a> Lexer<'a> {
             '\'' => '\'',
             '`' => '`',
             '$' => '$',
+            'e' => '\u{1b}',
+            'x' => return Some(self.escape_hex(inicio_escape)),
             'u' if self.atual() == Some('{') => {
                 self.pos += 1;
                 let ini = self.byte();
@@ -393,6 +494,34 @@ impl<'a> Lexer<'a> {
                 outro
             }
         })
+    }
+
+    /// `\xNN`: exatamente dois dígitos hexadecimais, de 00 a FF (o caractere de código
+    /// U+00NN: ASCII até 7F e Latin-1 depois, como `\xE9` para `é`).
+    fn escape_hex(&mut self, inicio_escape: usize) -> char {
+        let mut valor = 0u32;
+        let mut lidos = 0;
+        while lidos < 2 {
+            match self.atual().and_then(|c| c.to_digit(16)) {
+                Some(d) => {
+                    valor = valor * 16 + d;
+                    lidos += 1;
+                    self.pos += 1;
+                }
+                None => break,
+            }
+        }
+        if lidos < 2 {
+            let span = self.span(inicio_escape);
+            self.erro(
+                Diagnostico::erro("E0006", "`\\x` precisa de dois dígitos hexadecimais")
+                    .em(span, "escape incompleto")
+                    .explicando("`\\xNN` escreve o caractere de código NN em hexadecimal, como `\\x41` para A e `\\xE9` para é")
+                    .sugerindo("escreva os dois dígitos, como \\x0A, ou use \\u{...} para qualquer código"),
+            );
+            return '\u{fffd}';
+        }
+        char::from_u32(valor).unwrap_or('\u{fffd}')
     }
 
     fn texto(&mut self, aspas: char, cru: bool) {
@@ -646,8 +775,14 @@ impl<'a> Lexer<'a> {
             ('.', Some('.'), _) => (Tk::PontoPonto, 2),
             ('*', Some('*'), Some('=')) => (Tk::PotIgual, 3),
             ('*', Some('*'), _) => (Tk::Potencia, 2),
+            ('<', Some('<'), Some('=')) => (Tk::DeslocaEsqIgual, 3),
+            ('>', Some('>'), Some('=')) => (Tk::DeslocaDirIgual, 3),
+            ('?', Some('?'), Some('=')) => (Tk::CoalescenciaIgual, 3),
             ('<', Some('<'), _) => (Tk::DeslocaEsq, 2),
             ('>', Some('>'), _) => (Tk::DeslocaDir, 2),
+            ('&', Some('='), _) => (Tk::EIgual, 2),
+            ('|', Some('='), _) => (Tk::OuBitIgual, 2),
+            ('^', Some('='), _) => (Tk::XouIgual, 2),
             ('<', Some('-'), _) => (Tk::SetaEsquerda, 2),
             ('<', Some('='), _) => (Tk::MenorIgual, 2),
             ('>', Some('='), _) => (Tk::MaiorIgual, 2),
@@ -698,6 +833,8 @@ impl<'a> Lexer<'a> {
                     .em(span, "o Gandr não reconhece este símbolo");
                 if c == '\u{2018}' || c == '\u{2019}' || c == '\u{201c}' || c == '\u{201d}' {
                     d = d.sugerindo("estas são aspas tipográficas (de editor de texto); use aspas retas \" ou '");
+                } else if crate::nfc::eh_marca(c) {
+                    d = d.sugerindo("este é um acento combinante solto; ele precisa vir logo depois de uma letra, sem espaço");
                 } else if c == '\u{2212}' || c == '\u{2013}' || c == '\u{2014}' {
                     d = d.sugerindo("este é um traço tipográfico; use o sinal de menos -");
                 }
@@ -775,6 +912,13 @@ mod testes {
     }
 
     #[test]
+    fn nomes_com_marcas_combinantes_viram_nfc() {
+        assert_eq!(tks("me\u{301}dia")[0], Tk::Nome("média".into()));
+        assert_eq!(tks("func\u{327}a\u{303}o")[0], Tk::Funcao);
+        assert_eq!(tks("se\u{301}rie")[0], tks("série")[0]);
+    }
+
+    #[test]
     fn interpolacao() {
         let t = tks("\"Olá, ${nome}! ${x:.2}\"");
         match &t[0] {
@@ -804,6 +948,34 @@ mod testes {
     fn texto_nao_fechado_da_e0002() {
         let (_, d) = tokenizar("escreva(\"oi)\n", 0);
         assert_eq!(d[0].codigo, "E0002");
+    }
+
+    #[test]
+    fn literal_regex_e_divisao() {
+        let r = |p: &str, o: &str| Tk::Regex(p.into(), o.into());
+        assert_eq!(tks("x = r/a+b/i")[2], r("a+b", "i"));
+        assert_eq!(tks("r/\\d\\/x[/]/")[0], r("\\d/x[/]", ""));
+        // depois de um valor, ou com algo que não é opção, é divisão
+        assert_eq!(tks("10 r/2/3")[1], Tk::Nome("r".into()));
+        assert_eq!(tks("y = r/2/3")[2], Tk::Nome("r".into()));
+        assert_eq!(tks("y = r/2")[2], Tk::Nome("r".into()));
+        // `r//` é comentário
+        assert_eq!(tks("r// nada")[0], Tk::Nome("r".into()));
+        let (_, d) = tokenizar("r/(a/", 0);
+        assert_eq!(d[0].codigo, "E0008");
+    }
+
+    #[test]
+    fn escapes_hexadecimal_e_esc() {
+        assert_eq!(
+            tks("\"\\x41\\x7a\\e[0m\" `\\x21`")[..2],
+            [Tk::Texto("Az\u{1b}[0m".into()), Tk::Caractere('!')]
+        );
+        let (_, d) = tokenizar("\"\\x4\"", 0);
+        assert_eq!(d[0].codigo, "E0006");
+        assert_eq!(tks("\"\\xE9\"")[0], Tk::Texto("é".into()));
+        let (_, d) = tokenizar("\"\\xG1\"", 0);
+        assert_eq!(d[0].codigo, "E0006");
     }
 
     #[test]

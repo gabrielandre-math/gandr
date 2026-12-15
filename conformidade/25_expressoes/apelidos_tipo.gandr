@@ -1,0 +1,35 @@
+// Apelidos de tipo: `tipo Nome = ...` no topo do arquivo.
+tipo Matriz = real[][]
+tipo Par = (inteiro, inteiro)
+tipo Linhas = Matriz
+
+registro Ponto {
+    x: inteiro
+    y: inteiro
+}
+tipo Pontos = Ponto[]
+
+// funções declaradas antes ou depois usam o apelido do mesmo jeito
+função identidade(n: inteiro): Matriz {
+    var m: Matriz = []
+    para cada i em 0..n {
+        var linha: real[] = []
+        para cada j em 0..n {
+            linha.adicionar(se i == j { 1.0 } senão { 0.0 })
+        }
+        m.adicionar(linha)
+    }
+    retorna m
+}
+escreva(identidade(3))
+
+var p: Par = (1, 2)
+escreva(p)
+var ps: Pontos = [Ponto(x: 1, y: 2), Ponto(x: 3, y: 4)]
+escreva(ps.tamanho())
+var l: Linhas = identidade(2)
+escreva(l)
+
+// o apelido é o mesmo tipo, não um tipo novo
+var m2: real[][] = l
+escreva(m2 == l)

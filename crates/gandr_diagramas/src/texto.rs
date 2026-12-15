@@ -43,7 +43,7 @@ fn tipo_agrupado(t: &TipoAst) -> String {
 /// Precedência de cada forma de expressão (maior liga mais forte).
 fn precedencia(e: &Expr) -> u8 {
     match &e.tipo {
-        ExprK::Ternario(..) | ExprK::Lambda(_) => 1,
+        ExprK::Ternario(..) | ExprK::Lambda(_) | ExprK::Laco { .. } => 1,
         ExprK::Coalescencia(..) => 2,
         ExprK::Logica(OpLogico::Ou, ..) => 3,
         ExprK::Logica(OpLogico::E, ..) => 4,
@@ -57,6 +57,7 @@ fn precedencia(e: &Expr) -> u8 {
             OpBin::Soma | OpBin::Sub => 12,
             OpBin::Mul | OpBin::Div | OpBin::DivInt | OpBin::Resto => 13,
             OpBin::Pot => 15,
+            OpBin::Coalescencia => 2,
         },
         ExprK::Intervalo { .. } => 11,
         ExprK::Unaria(..) => 14,
@@ -132,6 +133,8 @@ impl Impressor {
             ExprK::Inteiro(n) => n.to_string(),
             ExprK::Real(x) => real(*x),
             ExprK::Texto(t) => literal_texto(t),
+            ExprK::Regex { padrao, opcoes } => format!("r/{}/{opcoes}", padrao.replace('/', "\\/")),
+            ExprK::Grande(n) => format!("{n}g"),
             ExprK::Interpolacao(partes) => {
                 let mut s = String::from("\"");
                 for parte in partes {
@@ -167,6 +170,29 @@ impl Impressor {
                 }
             }
             ExprK::Conjunto(v) => format!("#{{{}}}", self.lista(v)),
+            ExprK::Compreensao(c) => {
+                let mut s = self.expr(&c.elemento);
+                if let Some(v) = &c.valor {
+                    s = format!("{s}: {}", self.expr(v));
+                }
+                for cl in &c.clausulas {
+                    match cl {
+                        Clausula::Para { alvo, iteravel } => {
+                            s += &format!(
+                                " para cada {} em {}",
+                                alvo_texto(alvo),
+                                self.expr(iteravel)
+                            )
+                        }
+                        Clausula::Se(x) => s += &format!(" se {}", self.expr(x)),
+                    }
+                }
+                match c.colecao {
+                    TipoColecao::Vetor => format!("[{s}]"),
+                    TipoColecao::Dicionario => format!("{{{s}}}"),
+                    TipoColecao::Conjunto => format!("#{{{s}}}"),
+                }
+            }
             ExprK::Dicionario(pares) => {
                 if pares.is_empty() {
                     "{:}".into()
@@ -219,6 +245,18 @@ impl Impressor {
             }
             ExprK::Membro { objeto, nome, .. } => format!("{}.{nome}", self.sub(objeto, 16)),
             ExprK::Indice(o, i) => format!("{}[{}]", self.sub(o, 16), self.expr(i)),
+            ExprK::Fatia {
+                objeto,
+                inicio,
+                fim,
+                passo,
+            } => {
+                let mut l =
+                    |x: &Option<Box<Expr>>| x.as_ref().map_or(String::new(), |e| self.expr(e));
+                let (i, f) = (l(inicio), l(fim));
+                let k = passo.as_ref().map(|e| format!(":{}", self.expr(e)));
+                format!("{}[{i}:{f}{}]", self.sub(objeto, 16), k.unwrap_or_default())
+            }
             ExprK::CampoTupla(o, n) => format!("{}.{n}", self.sub(o, 16)),
             ExprK::Desembrulhar(o) => format!("{}!", self.sub(o, 16)),
             ExprK::Seguro { objeto, corpo } => {
@@ -229,6 +267,21 @@ impl Impressor {
                 s
             }
             ExprK::Alvo => format!("{}?", self.alvo.last().cloned().unwrap_or_default()),
+            ExprK::Laco { laco, senao } => {
+                let cabeca = match &laco.tipo {
+                    InstrK::ParaCada { alvo, iteravel, .. } => {
+                        format!("para cada {} em {}", alvo_texto(alvo), self.expr(iteravel))
+                    }
+                    InstrK::Enquanto { cond, .. } => format!("enquanto {}", self.expr(cond)),
+                    InstrK::Fazer { .. } => "fazer".into(),
+                    InstrK::Repita { .. } => "repita".into(),
+                    _ => "para".into(),
+                };
+                match senao {
+                    Some(s) => format!("{cabeca} {{ ... }} senão {{ {} }}", self.expr(s)),
+                    None => format!("{cabeca} {{ ... }}"),
+                }
+            }
             ExprK::Lambda(f) => {
                 let params: Vec<String> = f
                     .params
@@ -253,11 +306,16 @@ impl Impressor {
                 inicio,
                 fim,
                 inclusivo,
+                passo,
             } => format!(
-                "{}{}{}",
+                "{}{}{}{}",
                 self.sub(inicio, p + 1),
                 if *inclusivo { "..=" } else { ".." },
-                self.sub(fim, p + 1)
+                self.sub(fim, p + 1),
+                passo
+                    .as_ref()
+                    .map(|k| format!(" passo {}", self.sub(k, p + 1)))
+                    .unwrap_or_default()
             ),
             ExprK::Novo {
                 classe,
@@ -341,6 +399,10 @@ pub fn instrucao(i: &Instr) -> String {
             Some(r) => format!("sustar {}", r.nome),
             None => "sustar".into(),
         },
+        InstrK::SustarValor { valor, rotulo } => match rotulo {
+            Some(r) => format!("sustar {} {}", r.nome, expr(valor)),
+            None => format!("sustar {}", expr(valor)),
+        },
         InstrK::Continua(r) => match r {
             Some(r) => format!("continua {}", r.nome),
             None => "continua".into(),
@@ -380,6 +442,23 @@ pub fn alvo_texto(a: &Alvo) -> String {
         Alvo::Tupla(v, _) => {
             let p: Vec<String> = v.iter().map(alvo_texto).collect();
             format!("({})", p.join(", "))
+        }
+        Alvo::Vetor { itens, resto, .. } => {
+            let mut p: Vec<String> = itens.iter().map(alvo_texto).collect();
+            if let Some(r) = resto {
+                p.push(format!("...{}", r.nome));
+            }
+            format!("[{}]", p.join(", "))
+        }
+        Alvo::Registro(campos, _) => {
+            let p: Vec<String> = campos
+                .iter()
+                .map(|c| match &c.alvo {
+                    Alvo::Nome(d) if d.nome == c.campo => c.campo.clone(),
+                    a => format!("{}: {}", c.campo, alvo_texto(a)),
+                })
+                .collect();
+            format!("{{{}}}", p.join(", "))
         }
     }
 }

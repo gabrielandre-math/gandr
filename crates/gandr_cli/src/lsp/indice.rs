@@ -528,6 +528,8 @@ impl Coletor<'_> {
                 }
             }
             InstrK::Sustar(_) | InstrK::Continua(_) | InstrK::Invalida => {}
+            InstrK::ApelidoTipo { .. } => {}
+            InstrK::SustarValor { valor, .. } => self.expr(valor),
             InstrK::Assercao { cond, mensagem } => {
                 self.expr(cond);
                 if let Some(m) = mensagem {
@@ -734,6 +736,8 @@ impl Coletor<'_> {
             | ExprK::Real(_)
             | ExprK::Texto(_)
             | ExprK::Caractere(_)
+            | ExprK::Regex { .. }
+            | ExprK::Grande(_)
             | ExprK::Logico(_)
             | ExprK::Nulo
             | ExprK::Alvo
@@ -791,10 +795,45 @@ impl Coletor<'_> {
                 self.expr(a);
                 self.expr(b);
             }
+            ExprK::Compreensao(c) => {
+                for cl in &c.clausulas {
+                    match cl {
+                        Clausula::Para { alvo, iteravel } => {
+                            self.expr(iteravel);
+                            for d in alvo.nomes() {
+                                let t = self.tipo_decl(d.id);
+                                self.declarar(d, Especie::Variavel, t, e.span, e.span, None, false);
+                            }
+                        }
+                        Clausula::Se(x) => self.expr(x),
+                    }
+                }
+                self.expr(&c.elemento);
+                if let Some(v) = &c.valor {
+                    self.expr(v);
+                }
+            }
+            ExprK::Fatia {
+                objeto,
+                inicio,
+                fim,
+                passo,
+            } => {
+                self.expr(objeto);
+                for l in [inicio, fim, passo].into_iter().flatten() {
+                    self.expr(l);
+                }
+            }
             ExprK::Comparacao(a, resto) => {
                 self.expr(a);
                 for (_, x, _) in resto {
                     self.expr(x);
+                }
+            }
+            ExprK::Laco { laco, senao } => {
+                self.instr(laco);
+                if let Some(s) = senao {
+                    self.expr(s);
                 }
             }
             ExprK::Ternario(a, b, c) => {
@@ -845,9 +884,14 @@ impl Coletor<'_> {
                 self.expr(corpo);
             }
             ExprK::Lambda(f) => self.funcao(f, false),
-            ExprK::Intervalo { inicio, fim, .. } => {
+            ExprK::Intervalo {
+                inicio, fim, passo, ..
+            } => {
                 self.expr(inicio);
                 self.expr(fim);
+                if let Some(k) = passo {
+                    self.expr(k);
+                }
             }
             ExprK::Novo {
                 classe,
