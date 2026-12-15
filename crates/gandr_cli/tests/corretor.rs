@@ -406,3 +406,80 @@ fn modulo_de_rede_ou_desconhecido_e_recusado() {
     assert!(c.diagnosticos[0].contains("E2131"), "{:?}", c.diagnosticos);
     let _ = std::fs::remove_dir_all(&pasta);
 }
+
+fn pasta_prova() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../exemplos/exercicios/prova_maior")
+}
+
+#[test]
+fn modo_prova_trava_o_nivel_e_restringe_modulos() {
+    let pasta = pasta_prova();
+    let ex = Exercicio::ler(&pasta.join("exercicio.toml")).unwrap();
+    assert!(ex.modo_prova);
+    let respostas = corretor::respostas_da_pasta(&pasta.join("respostas")).unwrap();
+    let c = corretor::corrigir_todas(&ex, &respostas);
+    let notas: Vec<(&str, f64)> = c.iter().map(|x| (x.arquivo.as_str(), x.nota)).collect();
+    assert_eq!(
+        notas,
+        vec![
+            ("01_alice_nogueira.gandr", 10.0),
+            ("02_bruno_tavares.gandr", 10.0),
+            ("03_carla_menezes.gandr", 10.0),
+            ("04_davi_prado.gandr", 0.0),
+            ("05_elaine_rocha.gandr", 0.0),
+            ("06_fabio_lins.gandr", 7.5),
+            ("07_gabriela_sa.gandr", 0.0),
+            ("08_hugo_matos.gandr", 2.5),
+        ]
+    );
+    let davi = nota_de(&c, "04_davi_prado.gandr");
+    assert!(davi.diagnosticos[0].contains("na prova o nível é travado em algoritmos1"));
+    let elaine = nota_de(&c, "05_elaine_rocha.gandr");
+    assert!(elaine.diagnosticos[0].contains("o professor liberou só: `matemática`"));
+    // o resumo é o SHA-256 do arquivo entregue
+    let alice = nota_de(&c, "01_alice_nogueira.gandr");
+    let bytes = std::fs::read(&alice.caminho).unwrap();
+    assert_eq!(
+        alice.hash.as_deref(),
+        Some(gandr_cli::prova::sha256(&bytes).as_str())
+    );
+    assert!(corretor::relatorio(&ex, alice).contains("Modo prova, SHA-256 da resposta"));
+}
+
+#[test]
+fn modo_prova_registra_as_execucoes() {
+    let destino = std::env::temp_dir().join(format!("gandr-prova-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&destino);
+    let pasta = pasta_prova();
+    for _ in 0..2 {
+        let saida = std::process::Command::new(env!("CARGO_BIN_EXE_gandr"))
+            .arg("corrigir")
+            .arg(pasta.join("exercicio.toml"))
+            .arg(pasta.join("respostas"))
+            .arg("--saida")
+            .arg(&destino)
+            .output()
+            .unwrap();
+        assert!(saida.status.success());
+    }
+    let registro = std::fs::read_to_string(destino.join("prova.log")).unwrap();
+    let linhas: Vec<&str> = registro.lines().collect();
+    // cabeçalho uma vez, uma linha por resposta a cada correção
+    assert_eq!(linhas.len(), 1 + 2 * 8, "{registro}");
+    assert!(linhas[0].starts_with("horario\taluno"));
+    let campos: Vec<&str> = linhas[1].split('\t').collect();
+    assert_eq!(campos.len(), 6);
+    assert!(campos[0].ends_with('Z') && campos[0].contains('T'));
+    assert_eq!(campos[1], "Alice Nogueira");
+    assert_eq!(campos[3].len(), 64);
+    let _ = std::fs::remove_dir_all(&destino);
+}
+
+#[test]
+fn modo_prova_exige_o_nivel() {
+    let r = Exercicio::de_texto(
+        "titulo = \"x\"\nenunciado = \"y\"\nmodo_prova = true\n[[teste]]\nsaida = \"1\"\n",
+        Path::new("."),
+    );
+    assert!(r.unwrap_err().contains("nível é travado"));
+}

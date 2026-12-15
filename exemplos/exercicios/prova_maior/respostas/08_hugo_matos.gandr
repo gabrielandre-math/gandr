@@ -1,0 +1,8 @@
+// aluno: Hugo Matos
+var n = leia.inteiro()
+var maior = leia.inteiro()
+var i = 2
+enquanto i <= n {
+    se maior < 0 { maior = -maior }
+}
+escreva(maior)

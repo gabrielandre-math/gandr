@@ -21,6 +21,7 @@ pub mod exercicio;
 pub mod json;
 pub mod lsp;
 pub mod panico;
+pub mod prova;
 pub mod rastreio;
 pub mod testes;
 pub mod toml;
