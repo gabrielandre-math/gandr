@@ -66,6 +66,7 @@ fn filhas(e: &Expr) -> Vec<&Expr> {
             v.extend(passo.as_deref());
             v
         }
+        ExprK::Laco { senao, .. } => senao.iter().map(|s| &**s).collect(),
         ExprK::Compreensao(c) => {
             let mut v = vec![&c.elemento];
             v.extend(c.valor.as_ref());
@@ -180,6 +181,7 @@ fn partes(i: &Instr) -> (Vec<&Expr>, Vec<&[Instr]>) {
             (es, bs)
         }
         InstrK::Retorna(e) => (e.iter().collect(), vec![]),
+        InstrK::SustarValor { valor, .. } => (vec![valor], vec![]),
         InstrK::Assercao { cond, mensagem } => {
             let mut es = vec![cond];
             es.extend(mensagem.iter());
@@ -361,7 +363,9 @@ fn atribuidos(b: &[Instr]) -> HashSet<String> {
 /// `sustar` sem rótulo dentro de um laço interno não conta.
 fn tem_saida(b: &[Instr], em_laco_interno: bool) -> bool {
     b.iter().any(|i| match &i.tipo {
-        InstrK::Sustar(r) => r.is_some() || !em_laco_interno,
+        InstrK::Sustar(r) | InstrK::SustarValor { rotulo: r, .. } => {
+            r.is_some() || !em_laco_interno
+        }
         InstrK::Retorna(_) | InstrK::Falhar(_) => true,
         InstrK::Enquanto { .. }
         | InstrK::Fazer { .. }

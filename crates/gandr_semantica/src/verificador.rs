@@ -13,6 +13,7 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 mod compreensao;
+mod laco_valor;
 mod poo;
 mod poo_expr;
 pub use poo::{
@@ -363,6 +364,8 @@ struct Verificador<'c> {
     locais: Vec<Local>,
     funcoes: Vec<CtxFuncao>,
     rotulos: Vec<Option<String>>,
+    /// Laços usados como valor sendo verificados (`var r = para ... { sustar x }`).
+    lacos_valor: Vec<laco_valor::LacoValor>,
     assinaturas: HashMap<Id, Rc<Assinatura>>,
     globais_usadas: HashSet<u32>,
     globais_novas: Vec<u32>,
@@ -405,6 +408,7 @@ pub fn verificar(programa: &Programa, ctx: &mut Contexto) -> Analise {
         locais: Vec::new(),
         funcoes: Vec::new(),
         rotulos: Vec::new(),
+        lacos_valor: Vec::new(),
         assinaturas: HashMap::new(),
         globais_usadas: HashSet::new(),
         globais_novas: Vec::new(),
@@ -995,7 +999,10 @@ impl<'c> Verificador<'c> {
             self.instrucao(i);
             if matches!(
                 i.tipo,
-                InstrK::Retorna(_) | InstrK::Sustar(_) | InstrK::Continua(_)
+                InstrK::Retorna(_)
+                    | InstrK::Sustar(_)
+                    | InstrK::SustarValor { .. }
+                    | InstrK::Continua(_)
             ) {
                 inalcancavel = true;
             }
@@ -1263,7 +1270,27 @@ impl<'c> Verificador<'c> {
                 }
             }
             InstrK::Retorna(valor) => self.retorna(valor.as_ref(), i.span),
+            InstrK::SustarValor { valor, rotulo } => {
+                self.sustar_com_valor(valor, rotulo.as_ref());
+                if let Some(r) = rotulo {
+                    if !self
+                        .rotulos
+                        .iter()
+                        .any(|x| x.as_deref() == Some(r.nome.as_str()))
+                    {
+                        let d = Diagnostico::erro(
+                            "E2101",
+                            format!("não existe laço com o rótulo `{}`", r.nome),
+                        )
+                        .em(r.span, "rótulo desconhecido");
+                        self.erro(d);
+                    }
+                }
+            }
             InstrK::Sustar(r) | InstrK::Continua(r) => {
+                if matches!(i.tipo, InstrK::Sustar(_)) {
+                    self.sustar_sem_valor(r.as_ref());
+                }
                 if let Some(r) = r {
                     if !self
                         .rotulos
@@ -1869,6 +1896,7 @@ impl<'c> Verificador<'c> {
             nome: nome.clone(),
         });
         let rotulos = std::mem::take(&mut self.rotulos);
+        let lacos_valor = std::mem::take(&mut self.lacos_valor);
         self.abrir_escopo();
         for (p, ps) in f.params.iter().zip(&sig.params) {
             let t = if p.variadico {
@@ -1917,6 +1945,7 @@ impl<'c> Verificador<'c> {
         }
         self.fechar_escopo();
         self.rotulos = rotulos;
+        self.lacos_valor = lacos_valor;
         self.funcoes.pop();
     }
 
@@ -2401,6 +2430,7 @@ impl<'c> Verificador<'c> {
             }
             ExprK::Conjunto(itens) => self.expr_conjunto(e, itens, esperado),
             ExprK::Compreensao(c) => self.tipo_compreensao(e, c, esperado),
+            ExprK::Laco { laco, senao } => self.tipo_laco(laco, senao.as_deref(), esperado),
             ExprK::Novo {
                 classe,
                 span_classe,
@@ -3595,7 +3625,7 @@ fn termina(instrs: &[Instr]) -> bool {
 
 fn tem_sustar(instrs: &[Instr]) -> bool {
     instrs.iter().any(|i| match &i.tipo {
-        InstrK::Sustar(_) => true,
+        InstrK::Sustar(_) | InstrK::SustarValor { .. } => true,
         InstrK::Se { entao, senao, .. } => {
             tem_sustar(&entao.instrucoes)
                 || senao
@@ -3620,7 +3650,10 @@ fn tem_sustar(instrs: &[Instr]) -> bool {
 
 fn tem_sustar_rotulado(instrs: &[Instr]) -> bool {
     instrs.iter().any(|i| match &i.tipo {
-        InstrK::Sustar(Some(_)) => true,
+        InstrK::Sustar(Some(_))
+        | InstrK::SustarValor {
+            rotulo: Some(_), ..
+        } => true,
         InstrK::Se { entao, senao, .. } => {
             tem_sustar_rotulado(&entao.instrucoes)
                 || senao

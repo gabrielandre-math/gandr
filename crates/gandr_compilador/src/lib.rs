@@ -13,6 +13,7 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 mod compreensao;
+mod laco_valor;
 mod poo;
 use poo::Fin;
 
@@ -33,6 +34,7 @@ struct EstadoFuncao {
     protecoes: Vec<Fin>,
     /// Posições locais declaradas e ainda no escopo (para `Proto::vida`).
     abertos: Vec<u16>,
+    lacos_valor: Vec<laco_valor::LacoValor>,
 }
 
 impl EstadoFuncao {
@@ -48,6 +50,7 @@ impl EstadoFuncao {
             pre_criadas: HashSet::new(),
             protecoes: Vec::new(),
             abertos: Vec::new(),
+            lacos_valor: Vec::new(),
         }
     }
 }
@@ -646,6 +649,10 @@ impl<'a> Compilador<'a> {
                     }
                 }
             }
+            InstrK::SustarValor { valor, rotulo } => {
+                self.sustar_valor(valor, rotulo.as_ref(), span);
+            }
+            InstrK::Sustar(r) if self.sustar_laco_valor(r.as_ref(), span) => {}
             InstrK::Sustar(r) | InstrK::Continua(r) => {
                 let eh_sustar = matches!(i.tipo, InstrK::Sustar(_));
                 let f = self.f();
@@ -1140,6 +1147,7 @@ impl<'a> Compilador<'a> {
                 self.emitir(Op::Indice, span);
             }
             ExprK::Compreensao(c) => self.compreensao(c, span),
+            ExprK::Laco { laco, senao } => self.laco_valor(laco, senao.as_deref(), span),
             ExprK::Fatia {
                 objeto,
                 inicio,

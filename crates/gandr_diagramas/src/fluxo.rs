@@ -478,6 +478,9 @@ impl Construtor {
                 }
                 Vec::new()
             }
+            // só aparece dentro de um laço usado como valor, que o diagrama
+            // mostra como parte da expressão em volta
+            InstrK::SustarValor { .. } => entrada,
             InstrK::Continua(r) => {
                 match self.laco_alvo(r) {
                     Some(l) => l.continuar.extend(entrada),

@@ -331,6 +331,7 @@ impl Achador {
             }
             InstrK::Exportar(i) => self.instr(i),
             InstrK::Sustar(_) | InstrK::Continua(_) | InstrK::Importar(_) | InstrK::Invalida => {}
+            InstrK::SustarValor { valor, .. } => self.expr(valor),
         }
     }
 
@@ -406,6 +407,12 @@ impl Achador {
                 self.expr(a);
                 for (_, x, _) in resto {
                     self.expr(x);
+                }
+            }
+            ExprK::Laco { laco, senao } => {
+                self.instr(laco);
+                if let Some(s) = senao {
+                    self.expr(s);
                 }
             }
             ExprK::Ternario(a, b, c) => {

@@ -51,6 +51,8 @@ pub fn analisar_modulo(fonte: &str, primeiro_id: Id, base: u32) -> Resultado {
         dicas: ConfigDicas::default(),
         profundidade: 0,
         fundo: 0,
+        rotulos_ativos: Vec::new(),
+        laco_como_valor: false,
         aninhamento_estourou: false,
     };
     let mut programa = p.programa();
@@ -84,6 +86,11 @@ struct Parser<'a> {
     /// Nível mais fundo da árvore dentro da cadeia de operadores sendo lida
     /// (`a + b + c` põe um nó acima do outro sem descer na análise).
     fundo: u32,
+    /// Rótulos dos laços em volta (para separar `sustar rótulo` de `sustar valor`).
+    rotulos_ativos: Vec<String>,
+    /// O `fazer`/`repita` sendo lido é um valor: a instrução não termina na
+    /// condição (pode vir `senão` depois).
+    laco_como_valor: bool,
     /// O erro de aninhamento já foi dado (só sai uma vez por arquivo).
     aninhamento_estourou: bool,
 }
@@ -524,6 +531,15 @@ impl<'a> Parser<'a> {
                     span: self.desde(inicio),
                 });
             }
+            Tk::Sustar
+                if !matches!(
+                    self.olhar_adiante(1),
+                    Tk::NovaLinha | Tk::PontoEVirgula | Tk::FechaChave | Tk::Fim
+                ) && !matches!(self.olhar_adiante(1), Tk::Nome(n) if self.rotulos_ativos.contains(n)
+                    && matches!(self.olhar_adiante(2), Tk::NovaLinha | Tk::PontoEVirgula | Tk::FechaChave | Tk::Fim)) =>
+            {
+                return self.sustar_valor();
+            }
             Tk::Sustar | Tk::Continua => {
                 let s = self.avancar().span;
                 let palavra = if tk == Tk::Sustar {
@@ -585,13 +601,16 @@ impl<'a> Parser<'a> {
             {
                 let (nome, span) = self.esperar_nome("um rótulo")?;
                 self.avancar();
+                self.rotulos_ativos.push(nome.clone());
                 let rotulo = Some(Rotulo { nome, span });
-                return match self.olhar().clone() {
+                let r = match self.olhar().clone() {
                     Tk::Enquanto => self.enquanto(rotulo),
                     Tk::Para => self.para(rotulo),
                     Tk::Fazer => self.fazer(rotulo),
                     _ => self.repita(rotulo),
                 };
+                self.rotulos_ativos.pop();
+                return r;
             }
             Tk::Cerquilha => {
                 let s = self.avancar().span;
@@ -967,6 +986,93 @@ impl<'a> Parser<'a> {
         Ok(e)
     }
 
+    /// `sustar valor` ou `sustar rótulo valor`.
+    fn sustar_valor(&mut self) -> R<Instr> {
+        let inicio = self.avancar().span;
+        if self.em_laco == 0 {
+            self.diags.push(
+                Diagnostico::erro("E1006", "`sustar` fora de um laço")
+                    .em(inicio, "não há laço para interromper"),
+            );
+        }
+        let rotulo = match self.olhar().clone() {
+            Tk::Nome(n) if self.rotulos_ativos.contains(&n) => {
+                let span = self.avancar().span;
+                Some(Rotulo { nome: n, span })
+            }
+            _ => None,
+        };
+        let valor = self.expressao()?;
+        self.fim_instrucao()?;
+        Ok(Instr {
+            tipo: InstrK::SustarValor { valor, rotulo },
+            span: self.desde(inicio),
+        })
+    }
+
+    /// Laço numa posição de valor, com `senão` opcional. Depois de `=` ou de
+    /// `retorna`, o laço pode ter rótulo (`var x = externo: para ...`).
+    fn laco_expressao(&mut self) -> R<Expr> {
+        let inicio = self.olhar_span();
+        let rotulo = if matches!(self.olhar(), Tk::Nome(_)) {
+            let (nome, span) = self.esperar_nome("um rótulo")?;
+            self.avancar();
+            self.rotulos_ativos.push(nome.clone());
+            Some(Rotulo { nome, span })
+        } else {
+            None
+        };
+        let rotulado = rotulo.is_some();
+        self.laco_como_valor = matches!(self.olhar(), Tk::Fazer | Tk::Repita);
+        let laco = match self.olhar() {
+            Tk::Para => self.para(rotulo),
+            Tk::Enquanto => self.enquanto(rotulo),
+            Tk::Fazer => self.fazer(rotulo),
+            _ => self.repita(rotulo),
+        };
+        self.laco_como_valor = false;
+        if rotulado {
+            self.rotulos_ativos.pop();
+        }
+        let laco = laco?;
+        // o laço engole as quebras de linha depois do `}`: devolve-as
+        while self.pos > 0
+            && matches!(
+                self.tokens[self.pos - 1].tk,
+                Tk::NovaLinha | Tk::PontoEVirgula
+            )
+        {
+            self.pos -= 1;
+        }
+        let salvo = self.pos;
+        self.pular_quebras();
+        let senao = if self.veio(&Tk::Senao) {
+            Some(Box::new(self.bloco_valor()?))
+        } else {
+            self.pos = salvo;
+            None
+        };
+        let span = self.desde(inicio);
+        Ok(self.expr(
+            ExprK::Laco {
+                laco: Box::new(laco),
+                senao,
+            },
+            span,
+        ))
+    }
+
+    /// `rótulo: para ...` logo depois de `=` ou de `retorna`.
+    fn laco_rotulado_como_valor(&self) -> bool {
+        *self.olhar_adiante(1) == Tk::DoisPontos
+            && matches!(
+                self.olhar_adiante(2),
+                Tk::Enquanto | Tk::Para | Tk::Fazer | Tk::Repita
+            )
+            && self.pos > 0
+            && matches!(self.tokens[self.pos - 1].tk, Tk::Atribui | Tk::Retorna)
+    }
+
     fn corpo_laco(&mut self) -> R<Bloco> {
         self.em_laco += 1;
         let b = self.bloco();
@@ -998,12 +1104,15 @@ impl<'a> Parser<'a> {
             .as_ref()
             .map(|r| r.span)
             .unwrap_or_else(|| self.olhar_span());
+        let como_valor = std::mem::take(&mut self.laco_como_valor);
         self.avancar();
         let corpo = self.corpo_laco()?;
         self.pular_quebras();
         self.esperar(Tk::Enquanto, "`enquanto` depois do bloco de `fazer`")?;
         let cond = self.condicao()?;
-        self.fim_instrucao()?;
+        if !como_valor {
+            self.fim_instrucao()?;
+        }
         Ok(Instr {
             tipo: InstrK::Fazer {
                 corpo,
@@ -1019,12 +1128,15 @@ impl<'a> Parser<'a> {
             .as_ref()
             .map(|r| r.span)
             .unwrap_or_else(|| self.olhar_span());
+        let como_valor = std::mem::take(&mut self.laco_como_valor);
         self.avancar();
         let corpo = self.corpo_laco()?;
         self.pular_quebras();
         self.esperar(Tk::Ate, "`até` depois do bloco de `repita`")?;
         let cond = self.condicao()?;
-        self.fim_instrucao()?;
+        if !como_valor {
+            self.fim_instrucao()?;
+        }
         Ok(Instr {
             tipo: InstrK::Repita {
                 corpo,
@@ -2252,6 +2364,7 @@ impl<'a> Parser<'a> {
             Tk::Verdadeiro => ExprK::Logico(true),
             Tk::Falso => ExprK::Logico(false),
             Tk::Nulo => ExprK::Nulo,
+            Tk::Nome(_) if self.laco_rotulado_como_valor() => return self.laco_expressao(),
             Tk::TextoInterpolado(partes) => {
                 self.avancar();
                 let mut saida = Vec::new();
@@ -2384,6 +2497,7 @@ impl<'a> Parser<'a> {
                 return Ok(self.expr(ExprK::Lambda(Rc::new(f)), s));
             }
             Tk::Se => return self.se_expressao(),
+            Tk::Para | Tk::Enquanto | Tk::Fazer | Tk::Repita => return self.laco_expressao(),
             Tk::Cerquilha => return self.conjunto(),
             Tk::Reservada(ref p) if poo::reservada(&tk).as_deref() == Some("isto") => {
                 let _ = p;

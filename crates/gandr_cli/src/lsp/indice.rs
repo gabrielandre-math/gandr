@@ -528,6 +528,7 @@ impl Coletor<'_> {
                 }
             }
             InstrK::Sustar(_) | InstrK::Continua(_) | InstrK::Invalida => {}
+            InstrK::SustarValor { valor, .. } => self.expr(valor),
             InstrK::Assercao { cond, mensagem } => {
                 self.expr(cond);
                 if let Some(m) = mensagem {
@@ -824,6 +825,12 @@ impl Coletor<'_> {
                 self.expr(a);
                 for (_, x, _) in resto {
                     self.expr(x);
+                }
+            }
+            ExprK::Laco { laco, senao } => {
+                self.instr(laco);
+                if let Some(s) = senao {
+                    self.expr(s);
                 }
             }
             ExprK::Ternario(a, b, c) => {
