@@ -1,0 +1,10 @@
+algoritmo ola;
+// primeiro programa
+principal
+    texto nome <- "Calango";
+    inteiro ano <- 2010;
+    escreval("Olá, ", nome, "!");
+    escreva("Nascido em ");
+    escreval(ano);
+    escreval("Dois mais dois: ", 2 + 2);
+fimPrincipal

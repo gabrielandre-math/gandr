@@ -1,0 +1,6 @@
+VARIAVEIS
+    Total: INTEIRO;
+INICIO
+    total <- 10;
+    ESCREVER "total: ", TOTAL;
+FIM

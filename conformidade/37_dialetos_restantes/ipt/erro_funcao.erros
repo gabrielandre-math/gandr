@@ -1,0 +1,7 @@
+erro[E1506]: o Portugol IPT não tem funções
+ --> erro_funcao.ipt:2:5
+  |
+2 |     funcao dobro(x)
+  |     ^^^^^^ recurso que o dialeto não oferece
+  |
+  = saiba mais: gandr explicar E1506

@@ -1,0 +1,17 @@
+inicio
+    inteiro idade
+    ler idade
+    se idade >= 18 entao
+        escrever "maior de idade"
+    senao
+        escrever "menor de idade"
+    fimse
+    se idade =/= 0 e nao (idade < 0) entao
+        escrever "idade válida"
+    fimse
+    escolhe idade
+        caso 18: escrever "acabou de fazer 18"
+        caso 16, 17: escrever "quase lá"
+        defeito: escrever "outra idade"
+    fimescolhe
+fim

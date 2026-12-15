@@ -1,0 +1,7 @@
+erro[E1504]: esperava `BIRL`, mas encontrou o fim do arquivo
+ --> erro_sem_birl.birl:6:1
+  |
+6 | 
+  | ^ aqui devia vir `BIRL`
+  |
+  = saiba mais: gandr explicar E1504

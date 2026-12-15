@@ -1,0 +1,15 @@
+inicio
+    inteiro i, soma <- 0
+    para i de 1 ate 4 passo 1
+        soma <- soma + i
+    proximo
+    escrever "soma = ", soma
+    enquanto soma > 0 faz
+        soma <- soma - 3
+    fimenquanto
+    escrever "soma = ", soma
+    repete
+        soma <- soma + 5
+    ate soma > 12
+    escrever "soma = ", soma
+fim

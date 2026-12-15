@@ -743,3 +743,70 @@ fn potigol_leitura() {
         "42 1.5\n",
     );
 }
+
+#[test]
+fn calango_palavras_sem_caixa_e_nomes_com_caixa() {
+    confere(
+        Dialeto::Calango,
+        "algoritmo a;\nPRINCIPAL\n    inteiro x <- 1, X <- 2;\n    ESCREVAL(x, \" \", X);\nfimprincipal\n",
+        "",
+        "1 2\n",
+    );
+}
+
+#[test]
+fn calango_funcao_e_leitura() {
+    confere(
+        Dialeto::Calango,
+        "algoritmo a;\nfuncao inteiro dobro(inteiro n)\n    retorna n * 2;\nfimFuncao\nprincipal\n    inteiro n;\n    leia(n);\n    escreval(dobro(n));\nfimPrincipal\n",
+        "21\n",
+        "42\n",
+    );
+}
+
+#[test]
+fn calango_erro_nao_cascateia() {
+    let t = traduzir(
+        Dialeto::Calango,
+        "a",
+        "algoritmo a;\nprincipal\n    se 1 > 0 entao\n        escreval(1);\nfimPrincipal\n",
+    );
+    assert_eq!(t.diagnosticos.len(), 1, "{:?}", t.diagnosticos);
+    assert_eq!(t.diagnosticos[0].codigo, "E1504");
+}
+
+#[test]
+fn mapler_vetor_de_1_e_modulo() {
+    confere(
+        Dialeto::Mapler,
+        "variaveis\n    v: vetor[1..3] de inteiro;\n    i: inteiro;\n    m: modulo;\ninicio\n    para i de 1 ate 3 faca\n        v[i] <- i * 10;\n    fim para;\n    m;\nfim\nmodulo m;\ninicio\n    escrever v[1] + v[3];\nfim;\n",
+        "",
+        "40\n",
+    );
+}
+
+#[test]
+fn ipt_escolhe_e_diferente() {
+    confere(
+        Dialeto::PortugolIpt,
+        "inicio\n    inteiro x <- 2\n    se x =/= 3 entao\n        escrever \"diferente\"\n    fimse\n    escolhe x\n        caso 1: escrever \"um\"\n        caso 2: escrever \"dois\"\n        defeito: escrever \"outro\"\n    fimescolhe\nfim\n",
+        "",
+        "diferente\ndois\n",
+    );
+}
+
+#[test]
+fn ipt_sem_funcoes() {
+    let t = traduzir(Dialeto::PortugolIpt, "a", "inicio\n    funcao f()\nfim\n");
+    assert_eq!(t.diagnosticos[0].codigo, "E1506");
+}
+
+#[test]
+fn birl_printf_e_chamada_em_valor() {
+    confere(
+        Dialeto::Birl,
+        "OH O HOME AI PO (MONSTRO DOBRO(MONSTRO N))\n    BORA CUMPADE N * 2;\nBIRL\nHORA DO SHOW\n    MONSTRO X = 1 + AJUDA O MALUCO TA DOENTE DOBRO(4);\n    CE QUER VER ESSA PORRA? (\"[%3d] %.1f %s\\n\", X, 2.26, \"ok\");\n    BORA CUMPADE 0;\nBIRL\n",
+        "",
+        "[  9] 2.3 ok\n",
+    );
+}
