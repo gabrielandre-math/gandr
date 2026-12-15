@@ -270,24 +270,66 @@ e rubrica.
 
 ### Similaridade
 
-`--similaridade` (limiar padrão 0.8; `--similaridade=0.9` ou `=90`) compara as
-respostas duas a duas pela árvore sintática normalizada: as posições no código,
-os comentários e os espaços somem, e cada nome vira um número na ordem em que
-aparece, então renomear variáveis ou reescrever comentários não esconde nada.
-A árvore vira uma sequência de símbolos, e a semelhança é o índice de Jaccard
-das sequências de 10 símbolos seguidos que as duas respostas têm em comum. O
-que vem do `arquivo_inicial` do exercício é descontado. Respostas que não
-compilam ficam de fora.
+`gandr similaridade respostas/` compara todas as respostas de um exercício duas
+a duas, e `gandr corrigir ... --similaridade` faz o mesmo junto com a correção.
 
-- `similaridade.csv`: um par por linha, do mais parecido ao menos
-  (`similaridade,aluno_a,arquivo_a,aluno_b,arquivo_b,revisao`). A coluna
-  `revisao` é do professor: o que ele escreve nela é mantido quando a correção
-  roda de novo na mesma pasta;
-- `similaridade.md`: os dois códigos de cada par, um depois do outro, para ler.
+```
+gandr similaridade respostas/
+gandr similaridade respostas/ --limite 0.7 --base modelo.gandr --saida relatorio.html
+gandr similaridade respostas/ --saida json > pares.json
+gandr corrigir exercicio.toml respostas/ --similaridade=0.85
+```
+
+Três medidas, todas resistentes aos disfarces mais comuns:
+
+- **tokens**: o código vira uma sequência de tokens normalizados (todo nome
+  vira o mesmo símbolo, números e textos viram literais genéricos, comentários,
+  espaços, `;` e a diretiva `#nível` somem, `var` e `const` se igualam, e
+  `para`, `enquanto` e `repita` viram um mesmo "laço"). Os trechos em comum são
+  achados por ladrilhos (Greedy String Tiling, como no JPlag), com no mínimo 8
+  tokens; a medida é a fração dos tokens das duas respostas coberta por eles.
+  Trocar nomes ou reescrever comentários não muda nada;
+- **winnowing**: impressões digitais de sequências de 5 tokens, escolhidas por
+  janelas, como no MOSS. Pega cópias em pedaços espalhados;
+- **estrutura**: a árvore sintática de cada função vira uma sequência de nós
+  (sem nomes nem valores), com `para i de 1 até n` reescrito como o `enquanto`
+  equivalente, `x = x + 1`, `x += 1` e `x++` igualados e `<`, `>`, `<=` e `>=`
+  vistos como uma comparação de ordem. As funções são comparadas como um
+  conjunto, então mudar a ordem delas no arquivo não esconde nada.
+
+A semelhança do par é a média das duas medidas mais altas (uma resposta que não
+compila só tem as duas primeiras). Com as respostas de
+`exemplos/exercicios/notas/respostas/`, a cópia com nomes trocados e a cópia
+com as funções em outra ordem dão 100%, a que trocou o `para` por `enquanto`
+fica perto de 90%, e as respostas escritas separadamente ficam abaixo de 25%.
+
+O código dado pelo professor não conta: `--base modelo.gandr` (no `corrigir`,
+o `arquivo_inicial` do exercício, a menos que `--base` diga outro) é
+descontado de todas as respostas, nas três medidas.
+
+Relatórios:
+
+- texto na tela (padrão), JSON (`--saida pares.json`, formato
+  `gandr-similaridade-1`, com as três medidas e as linhas de cada trecho) ou
+  HTML autocontido (`--saida relatorio.html`): a tabela dos pares, do mais
+  parecido ao menos, e, para cada par, os dois códigos lado a lado com os
+  trechos coincidentes realçados na mesma cor dos dois lados;
+- no `corrigir`: `similaridade.html`, `similaridade.md` e `similaridade.csv`
+  (`similaridade,aluno_a,arquivo_a,aluno_b,arquivo_b,revisao,tokens,winnowing,estrutura`).
+  A coluna `revisao` é do professor: o que ele escreve nela é mantido quando a
+  correção roda de novo na mesma pasta.
 
 Semelhança não é prova de cópia: em exercícios curtos, soluções escritas
-separadamente costumam ficar parecidas. A lista é um ponto de partida para a
-revisão humana, nunca uma conclusão.
+separadamente costumam ficar parecidas, e todos os relatórios dizem isso. A
+lista é um indício para o professor olhar, nunca uma conclusão.
+
+### Na plataforma de ensino (LTI 1.3)
+
+`gandr lti servir` coloca o editor e o corretor dentro do Moodle, do Canvas ou
+do Blackboard: o aluno abre a atividade, resolve, clica em Entregar e a nota
+vai para o livro de notas. O guia passo a passo está em [`lti.md`](lti.md).
+As entregas ficam guardadas em `entregas/<exercício>/`, prontas para o
+`gandr corrigir` e o `gandr similaridade`.
 
 As respostas são corrigidas em paralelo. As 40 respostas de
 `exemplos/exercicios/soma/` (240 execuções) levam entre 30 e 70 ms numa máquina de 4 núcleos.
