@@ -1,0 +1,19 @@
+// espera: saída diferente da esperada, na linha 2: esperava "acb", veio "ac"
+var saída: texto[] = []
+
+função permutar(prefixo: texto, resto: texto) {
+    se resto.vazio() {
+        saída.adicionar(prefixo)
+        retorna
+    }
+    para i em 0..tamanho(resto) {
+        var sem = resto.fatiar(i + 1, tamanho(resto))
+        permutar(prefixo + texto(resto[i]), sem)
+    }
+}
+
+permutar("", leia())
+saída.ordenar()
+para cada p em saída {
+    escreva(p)
+}

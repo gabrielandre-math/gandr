@@ -1,0 +1,9 @@
+// espera: saída diferente da esperada, na linha 1: esperava "10", veio "9"
+função somaDígitos(n: inteiro): inteiro {
+    se n < 10 {
+        retorna 0
+    }
+    retorna n % 10 + somaDígitos(n \ 10)
+}
+
+escreva(somaDígitos(leia.inteiro()))

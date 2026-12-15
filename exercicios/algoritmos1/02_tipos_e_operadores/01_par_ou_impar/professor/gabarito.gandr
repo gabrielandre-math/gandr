@@ -1,0 +1,6 @@
+var n = leia.inteiro()
+se n % 2 == 0 {
+    escreva("par")
+} senão {
+    escreva("ímpar")
+}

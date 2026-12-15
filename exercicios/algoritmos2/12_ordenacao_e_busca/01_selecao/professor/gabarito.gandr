@@ -1,0 +1,12 @@
+var v = leia().dividir(" ").mapear(x => inteiro(x))
+var n = tamanho(v)
+para i em 0..n {
+    var menor = i
+    para j em i + 1..n {
+        se v[j] < v[menor] {
+            menor = j
+        }
+    }
+    v.trocar(i, menor)
+}
+escreva(v)

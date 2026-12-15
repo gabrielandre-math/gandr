@@ -1,0 +1,4 @@
+// espera: saída diferente da esperada, na linha 1: esperava "3 2", veio "3.4 2"
+var a = leia.inteiro()
+var b = leia.inteiro()
+escreva(a / b, a % b)

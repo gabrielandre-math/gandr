@@ -1,0 +1,30 @@
+// Os modelos das páginas da lista de tarefas (veja `modelo` no pacote web).
+
+exportar const PÁGINA_INICIAL = """
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Tarefas</title>
+<link rel="stylesheet" href="/estatico/estilo.css">
+</head>
+<body>
+<h1>Tarefas de {{ dono }}</h1>
+{{# aviso }}<p class="aviso">{{ aviso }}</p>{{/ aviso }}
+<ul>
+{{# tarefas }}
+<li class="{{# feita }}feita{{/ feita }}">{{ título }}
+  {{^ feita }}<form class="linha" method="post" action="/tarefas/{{ id }}/concluir"><button>concluir</button></form>{{/ feita }}
+  <form class="linha" method="post" action="/tarefas/{{ id }}/remover"><button>remover</button></form>
+</li>
+{{/ tarefas }}
+</ul>
+{{^ tarefas }}<p>Nenhuma tarefa. Que tal descansar?</p>{{/ tarefas }}
+<form method="post" action="/tarefas">
+  <input name="título" placeholder="nova tarefa" required>
+  <button>adicionar</button>
+</form>
+<p>{{ pendentes }} pendente(s) de {{ total }}.</p>
+</body>
+</html>
+"""

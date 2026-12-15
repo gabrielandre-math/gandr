@@ -1,0 +1,59 @@
+titulo = "Senha com regras"
+nivel = "poo"
+
+enunciado = '''
+# Senha com regras
+
+Escreva a classe `Usuário` com o nome e a senha **privada**. O método `trocarSenha(nova: texto): texto` só aceita senhas com pelo menos 8 caracteres e pelo menos um dígito, e devolve `ok`, `curta` ou `sem dígito`. O método `confere(tentativa: texto): lógico` diz se a senha está certa. O programa lê o nome, a senha inicial (sempre válida) e comandos `trocar SENHA` ou `entrar SENHA` até `fim`; para `trocar` escreva o resultado e para `entrar`, `bem-vindo` ou `senha errada`.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+ana
+segredo123
+entrar segredo123
+trocar abc
+trocar abcdefgh
+trocar abcdefg1
+entrar segredo123
+entrar abcdefg1
+fim
+```
+
+Saída:
+
+```
+bem-vindo
+curta
+sem dígito
+ok
+senha errada
+bem-vindo
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "ana\nsegredo123\nentrar segredo123\ntrocar abc\ntrocar abcdefgh\ntrocar abcdefg1\nentrar segredo123\nentrar abcdefg1\nfim\n"
+saida = "bem-vindo\ncurta\nsem dígito\nok\nsenha errada\nbem-vindo\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "bia\n12345678\nfim\n"
+saida = ""
+
+[[teste]]
+nome = "oculto 1"
+entrada = "caio\nsenha2024\ntrocar 1234567\nentrar senha2024\nfim\n"
+saida = "curta\nbem-vindo\n"
+oculto = true

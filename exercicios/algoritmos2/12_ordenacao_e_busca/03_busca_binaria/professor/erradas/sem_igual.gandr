@@ -1,0 +1,20 @@
+// espera: saída diferente da esperada, na linha 1: esperava "3", veio "-1"
+var v = leia().dividir(" ").mapear(x => inteiro(x))
+var q = leia.inteiro()
+para k de 1 até q {
+    var alvo = leia.inteiro()
+    var ini = 0
+    var fim = tamanho(v) - 1
+    var pos = -1
+    enquanto ini < fim e pos == -1 {
+        var meio = (ini + fim) \ 2
+        se v[meio] == alvo {
+            pos = meio
+        } senão se v[meio] < alvo {
+            ini = meio + 1
+        } senão {
+            fim = meio - 1
+        }
+    }
+    escreva(pos)
+}

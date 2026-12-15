@@ -1,0 +1,51 @@
+titulo = "Busca e profundidade"
+nivel = "estruturas"
+
+enunciado = '''
+# Busca e profundidade
+
+A primeira linha tem os valores a inserir numa árvore binária de busca; a segunda, os valores a procurar. Para cada valor procurado, escreva `X: profundidade P` (a raiz tem profundidade 0) ou `X: não está`. A busca deve descer pela árvore, sem percorrê-la toda. Escreva a estrutura à mão: o exercício não deixa importar módulos.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+8 3 10 1 6 14
+6 8 5 14
+```
+
+Saída:
+
+```
+6: profundidade 2
+8: profundidade 0
+5: não está
+14: profundidade 2
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+modulos_permitidos = []
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "8 3 10 1 6 14\n6 8 5 14\n"
+saida = "6: profundidade 2\n8: profundidade 0\n5: não está\n14: profundidade 2\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "1\n1 2\n"
+saida = "1: profundidade 0\n2: não está\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "50 30 70 20 40 60 80\n80 20 45 50\n"
+saida = "80: profundidade 2\n20: profundidade 2\n45: não está\n50: profundidade 0\n"
+oculto = true

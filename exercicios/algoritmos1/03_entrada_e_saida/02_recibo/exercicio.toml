@@ -1,0 +1,49 @@
+titulo = "Recibo"
+nivel = "algoritmos1"
+
+enunciado = '''
+# Recibo
+
+Leia o nome de um produto, a quantidade (inteiro) e o preço unitário (real). Escreva duas linhas: `Produto: NOME` e `Total: R$ X`, com o total em duas casas decimais (`${total:.2}`).
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+Caderno
+3
+12.5
+```
+
+Saída:
+
+```
+Produto: Caderno
+Total: R$ 37,50
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "Caderno\n3\n12.5\n"
+saida = "Produto: Caderno\nTotal: R$ 37,50\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "Lápis\n10\n0.75\n"
+saida = "Produto: Lápis\nTotal: R$ 7,50\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "Mochila\n1\n129.9\n"
+saida = "Produto: Mochila\nTotal: R$ 129,90\n"
+oculto = true

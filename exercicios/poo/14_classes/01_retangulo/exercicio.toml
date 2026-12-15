@@ -1,0 +1,67 @@
+titulo = "Classe Retângulo"
+nivel = "poo"
+
+enunciado = '''
+# Classe Retângulo
+
+Escreva a classe `Retângulo` com os campos `largura` e `altura` (reais), um construtor e os métodos `área()` e `perímetro()`. O programa lê largura e altura e escreve a área e o perímetro com duas casas, um por linha.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+3
+4
+```
+
+Saída:
+
+```
+12,00
+14,00
+```
+'''
+
+arquivo_inicial = '''
+classe Retângulo {
+    largura: real
+    altura: real
+
+    construtor(largura: real, altura: real) {
+        // guarde os valores nos campos
+    }
+
+    área(): real {
+        retorna 0.0
+    }
+
+    perímetro(): real {
+        retorna 0.0
+    }
+}
+
+var r = novo Retângulo(leia.real(), leia.real())
+escreva("${r.área():.2}")
+escreva("${r.perímetro():.2}")
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "3\n4\n"
+saida = "12,00\n14,00\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "2.5\n2.5\n"
+saida = "6,25\n10,00\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "10\n0.5\n"
+saida = "5,00\n21,00\n"
+oculto = true

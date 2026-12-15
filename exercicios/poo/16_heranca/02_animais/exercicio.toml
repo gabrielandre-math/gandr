@@ -1,0 +1,51 @@
+titulo = "Animais"
+nivel = "poo"
+
+enunciado = '''
+# Animais
+
+Escreva a classe abstrata `Animal` com o nome e o método abstrato `som(): texto`, e as filhas `Cachorro` (`au au`), `Gato` (`miau`) e `Vaca` (`muu`). O método `falar()` de `Animal` devolve `NOME faz SOM`. O programa lê `n` linhas `espécie nome` e escreve o que cada um faz.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+3
+cachorro Rex
+gato Mimi
+vaca Mimosa
+```
+
+Saída:
+
+```
+Rex faz au au
+Mimi faz miau
+Mimosa faz muu
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "3\ncachorro Rex\ngato Mimi\nvaca Mimosa\n"
+saida = "Rex faz au au\nMimi faz miau\nMimosa faz muu\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "1\ngato Tom\n"
+saida = "Tom faz miau\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "2\nvaca A\ncachorro B\n"
+saida = "A faz muu\nB faz au au\n"
+oculto = true

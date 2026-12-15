@@ -114,6 +114,8 @@ Estruturas de Dados, pacotes e tradução (fase 4):
 - **Pacotes.** O `pacote.toml` declara as dependências (versões semânticas, pastas ou repositórios Git), `gandr pacote instalar` resolve as versões com retrocesso e grava a `pacote.trava` com a soma SHA-256 de cada pacote, e o programa usa `importar { x } de "pacote"`. O registro é uma pasta ou um repositório Git de índice; publicar num registro remoto só prepara os arquivos do pedido de junção. Veja [`docs/pacotes.md`](docs/pacotes.md).
 - **Tradução para Python e JavaScript.** `gandr traduzir programa.gandr --para python` (ou `javascript`) gera código equivalente, com um módulo de apoio que tem a biblioteca do Gandr com os mesmos nomes; 302 dos 303 programas de conformidade traduzidos dão a mesma saída nas duas linguagens. O editor web mostra a tradução no botão Ver em Python/JS.
 - **Executável, C e bibliotecas nativas.** `gandr compilar programa.gandr` gera um executável autocontido (o runtime com o bytecode anexado), também para outro sistema com `--runtime`; `--para c` traduz um subconjunto (tipos básicos, controle de fluxo, funções, vetores e textos) para C legível, com uma função de C por função do Gandr; e blocos `externo "m" { função cos(x: real): real }` chamam a libc, a libm ou uma biblioteca sua sem libffi, só com permissão (`--permitir-ffi`). Guia em [`docs/compilacao.md`](docs/compilacao.md).
+- **Livro-texto e banco de exercícios.** [`docs/livro`](docs/livro/LEIA-ME.md) é um livro em português para as quatro disciplinas (Algoritmos 1 e 2, POO e Estruturas de Dados), com 29 capítulos e 8 apêndices; cada exemplo do livro roda nos testes, e `gandr livro` mostra e busca os capítulos no terminal. [`exercicios/`](exercicios/LEIA-ME.md) tem 120 exercícios no formato do corretor, cada um com gabarito e respostas erradas típicas que os testes corrigem a cada mudança.
+- **Framework web.** O pacote [`pacotes/web`](pacotes/web/LEIA-ME.md), escrito em Gandr sobre `rede.servirHttp`, tem rotas com parâmetros, respostas em texto, HTML e JSON, modelos de página, arquivos estáticos, intermediários, formulários e sessões; [`exemplos/web`](exemplos/web) é uma lista de tarefas completa.
 
 ## Exemplos
 
@@ -334,6 +336,7 @@ gandr exemplos/notas.gandr
 | `gandr corrigir exercicio.toml respostas/` | corrige as respostas da turma: notas, CSV e relatórios |
 | `gandr similaridade respostas/` | pares de respostas parecidas (`--limite 0.8`, `--base modelo.gandr`, `--saida relatório.html\|json\|txt`) |
 | `gandr lti chaves` e `gandr lti servir --config lti.toml` | chaves da ferramenta e servidor LTI 1.3 para Moodle, Canvas e Blackboard |
+| `gandr livro` / `gandr livro 16` / `gandr livro buscar herança` | lista os capítulos do livro-texto, mostra um capítulo ou busca um termo |
 | `gandr ajuda texto.dividir` | explica uma palavra-chave, tipo, função, método ou módulo |
 | `gandr ajuda E3007` | explica um código de erro (como `ajuda("E3007")`; `ajuda(erro)` num `pegue` explica aquele erro) |
 | `gandr ajuda estruturas.Pilha` e `gandr fonte estruturas.Pilha` | documentação e código de uma classe ou função dos módulos `estruturas` e `algoritmos` |
@@ -393,6 +396,8 @@ Onde a implementação ainda difere da especificação:
 - [Moodle, Canvas e Blackboard](docs/lti.md): a ferramenta LTI 1.3 passo a passo, com proxy reverso e envio de notas.
 - [Pacotes](docs/pacotes.md): `pacote.toml`, requisitos de versão, `pacote.trava`, comandos `gandr pacote` e o formato do registro.
 - [Tradução para Python e JavaScript](docs/traducao.md): o que é traduzido, diferenças de comportamento e exemplos lado a lado.
+- [Livro-texto](docs/livro/LEIA-ME.md): Algoritmos 1 e 2, POO e Estruturas de Dados, com exercícios resolvidos e propostos.
+- [Banco de exercícios](exercicios/LEIA-ME.md): 120 exercícios para o corretor, por disciplina e assunto.
 - [Editor web](web/LEIA-ME.md): como montar o site, servir localmente e distribuir um exercício.
 - [Editores](editores/LEIA-ME.md): extensão do VS Code, servidor de linguagem, depurador e configuração para Neovim, Helix e Zed.
 - [Conformidade](conformidade): 626 programas com a saída e as mensagens esperadas, que funcionam como referência do comportamento da linguagem.

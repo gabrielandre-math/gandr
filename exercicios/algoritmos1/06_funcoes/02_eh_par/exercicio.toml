@@ -1,0 +1,57 @@
+titulo = "Função é par"
+nivel = "algoritmos1"
+
+enunciado = '''
+# Função é par
+
+Escreva a função `éPar(n: inteiro): lógico`. O programa lê `n` e depois `n` inteiros e escreve quantos são pares.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+5
+1
+2
+3
+4
+5
+```
+
+Saída:
+
+```
+2
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "5\n1\n2\n3\n4\n5\n"
+saida = "2\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "0\n"
+saida = "0\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "3\n-2\n0\n7\n"
+saida = "2\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 2"
+entrada = "2\n11\n13\n"
+saida = "0\n"
+oculto = true

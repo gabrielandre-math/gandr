@@ -1,0 +1,8 @@
+// espera: saída diferente da esperada, na linha 1: esperava "diferentes", veio "iguais"
+var a = leia.real()
+var b = leia.real()
+se a - b < 0.001 {
+    escreva("iguais")
+} senão {
+    escreva("diferentes")
+}

@@ -1,0 +1,10 @@
+importar { Heap } de estruturas
+
+var k = leia.inteiro()
+var h = novo Heap<inteiro>("mínimo")
+h.construir(leia().dividir(" ").mapear(x => inteiro(x)))
+var r: texto[] = []
+enquanto não h.vazio() e tamanho(r) < k {
+    r.adicionar(texto(h.removerTopo()))
+}
+escreva(r.juntar(" "))

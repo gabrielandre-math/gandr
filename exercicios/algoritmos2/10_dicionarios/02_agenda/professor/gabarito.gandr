@@ -1,0 +1,11 @@
+var agenda: dicionário<texto, texto> = {}
+var n = leia.inteiro()
+para i de 1 até n {
+    var partes = leia().dividir(" ")
+    agenda[partes[0]] = partes[1]
+}
+var m = leia.inteiro()
+para i de 1 até m {
+    var nome = leia()
+    escreva(agenda.obter(nome, "não encontrado"))
+}

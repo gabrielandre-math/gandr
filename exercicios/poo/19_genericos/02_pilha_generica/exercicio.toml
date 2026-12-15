@@ -1,0 +1,51 @@
+titulo = "Pilha genérica"
+nivel = "poo"
+
+enunciado = '''
+# Pilha genérica
+
+Escreva a classe genérica `Pilha<T>` com os itens privados e os métodos `empilhar(x: T)`, `desempilhar(): T`, `topo(): T`, `vazia(): lógico` e `quantidade(): inteiro`. Use-a para verificar se os parênteses, colchetes e chaves de cada linha lida estão balanceados: o programa lê `n` linhas e escreve `ok` ou `erro` para cada uma.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+3
+(a + b) * [c]
+(]
+{[()()]}
+```
+
+Saída:
+
+```
+ok
+erro
+ok
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "3\n(a + b) * [c]\n(]\n{[()()]}\n"
+saida = "ok\nerro\nok\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "1\n((\n"
+saida = "erro\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "4\n)\n\n[(])\nx\n"
+saida = "erro\nok\nerro\nok\n"
+oculto = true

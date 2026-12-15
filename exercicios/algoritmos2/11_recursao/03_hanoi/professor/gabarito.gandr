@@ -1,0 +1,14 @@
+var total = 0
+
+função hanói(n: inteiro, origem: texto, destino: texto, auxiliar: texto) {
+    se n == 0 {
+        retorna
+    }
+    hanói(n - 1, origem, auxiliar, destino)
+    escreva("${origem} -> ${destino}")
+    total += 1
+    hanói(n - 1, auxiliar, destino, origem)
+}
+
+hanói(leia.inteiro(), "A", "C", "B")
+escreva(total)

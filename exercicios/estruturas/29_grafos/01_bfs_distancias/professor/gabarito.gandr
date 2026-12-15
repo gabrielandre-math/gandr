@@ -1,0 +1,29 @@
+var cab = leia().dividir(" ")
+var n = inteiro(cab[0])
+var m = inteiro(cab[1])
+var adj: inteiro[][] = []
+para i de 1 até n {
+    adj.adicionar([])
+}
+para i de 1 até m {
+    var a = leia().dividir(" ")
+    var u = inteiro(a[0])
+    var w = inteiro(a[1])
+    adj[u].adicionar(w)
+    adj[w].adicionar(u)
+}
+var dist = vetor(n, -1)
+dist[0] = 0
+var fila = [0]
+var início = 0
+enquanto início < tamanho(fila) {
+    var u = fila[início]
+    início += 1
+    para cada w em adj[u] {
+        se dist[w] == -1 {
+            dist[w] = dist[u] + 1
+            fila.adicionar(w)
+        }
+    }
+}
+escreva(dist.mapear(d => texto(d)).juntar(" "))

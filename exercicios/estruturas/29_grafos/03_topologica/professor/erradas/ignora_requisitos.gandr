@@ -1,0 +1,34 @@
+// espera: saída diferente da esperada, na linha 1: esperava "impossível", veio "0 1 2"
+var cab = leia().dividir(" ")
+var n = inteiro(cab[0])
+var m = inteiro(cab[1])
+var depois: inteiro[][] = []
+para i de 1 até n {
+    depois.adicionar([])
+}
+var faltam = vetor(n, 0)
+para i de 1 até m {
+    var a = leia().dividir(" ")
+    depois[inteiro(a[0])].adicionar(inteiro(a[1]))
+    faltam[inteiro(a[1])] += 1
+}
+var feito = vetor(n, falso)
+var ordem: texto[] = []
+para passo de 1 até n {
+    var escolhida = -1
+    para v em 0..n {
+        se não feito[v] {
+            escolhida = v
+            sustar
+        }
+    }
+    se escolhida == -1 {
+        sustar
+    }
+    feito[escolhida] = verdadeiro
+    ordem.adicionar(texto(escolhida))
+    para cada w em depois[escolhida] {
+        faltam[w] -= 1
+    }
+}
+escreva(se tamanho(ordem) == n { ordem.juntar(" ") } senão { "impossível" })

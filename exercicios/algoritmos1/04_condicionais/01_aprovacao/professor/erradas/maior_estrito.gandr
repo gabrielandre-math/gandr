@@ -1,0 +1,9 @@
+// espera: saída diferente da esperada, na linha 1: esperava "aprovado", veio "recuperação"
+var media = leia.real()
+se media > 7 {
+    escreva("aprovado")
+} senão se media >= 4 {
+    escreva("recuperação")
+} senão {
+    escreva("reprovado")
+}

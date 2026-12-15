@@ -379,11 +379,7 @@ impl Exercicio {
         };
         if let Some(lista) = &modulos_permitidos {
             for m in lista {
-                let sm = gandr_diagnosticos::sem_acentos(m);
-                if !gandr_semantica::nativas::MODULOS_PADRAO
-                    .iter()
-                    .any(|x| gandr_diagnosticos::sem_acentos(x) == sm)
-                {
+                if !modulo_da_biblioteca(m) {
                     return Err(format!(
                         "`modulos_permitidos`: `{m}` não é um módulo da biblioteca padrão"
                     ));
@@ -645,6 +641,18 @@ se a > b {
     escreva(b)
 }
 "#;
+
+/// Verdadeiro para os módulos da biblioteca: os nativos (`matemática`, `texto`...)
+/// e os escritos em Gandr que vêm embutidos (`estruturas`, `algoritmos`).
+pub(crate) fn modulo_da_biblioteca(m: &str) -> bool {
+    let sm = gandr_diagnosticos::sem_acentos(m);
+    gandr_semantica::nativas::MODULOS_PADRAO
+        .iter()
+        .any(|x| gandr_diagnosticos::sem_acentos(x) == sm)
+        || gandr_padrao_gandr::MODULOS
+            .iter()
+            .any(|x| gandr_diagnosticos::sem_acentos(x.nome) == sm)
+}
 
 #[cfg(test)]
 mod testes {

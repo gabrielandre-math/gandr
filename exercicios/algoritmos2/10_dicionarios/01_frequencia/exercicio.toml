@@ -1,0 +1,55 @@
+titulo = "Frequência de palavras"
+nivel = "algoritmos2"
+
+enunciado = '''
+# Frequência de palavras
+
+Leia uma frase (palavras separadas por um espaço) e escreva cada palavra distinta com o número de vezes que aparece, no formato `palavra: n`, na ordem da primeira aparição.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+o rato e o gato
+```
+
+Saída:
+
+```
+o: 2
+rato: 1
+e: 1
+gato: 1
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "o rato e o gato\n"
+saida = "o: 2\nrato: 1\ne: 1\ngato: 1\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "a\n"
+saida = "a: 1\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "um um um\n"
+saida = "um: 3\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 2"
+entrada = "x y x z y x\n"
+saida = "x: 3\ny: 2\nz: 1\n"
+oculto = true

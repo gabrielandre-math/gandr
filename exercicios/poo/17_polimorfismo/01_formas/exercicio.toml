@@ -1,0 +1,52 @@
+titulo = "Área total de formas"
+nivel = "poo"
+
+enunciado = '''
+# Área total de formas
+
+Escreva a classe abstrata `Forma` com `área(): real` e as filhas `Círculo` (use 3.14159), `Retângulo` e `Triângulo` (base e altura). O programa lê `n` linhas (`círculo r`, `retângulo l a` ou `triângulo b h`), guarda as formas num vetor `Forma[]` e escreve a área de cada uma e a soma, com duas casas.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+3
+círculo 1
+retângulo 2 3
+triângulo 4 5
+```
+
+Saída:
+
+```
+3,14
+6,00
+10,00
+soma: 19,14
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "3\ncírculo 1\nretângulo 2 3\ntriângulo 4 5\n"
+saida = "3,14\n6,00\n10,00\nsoma: 19,14\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "1\ntriângulo 3 3\n"
+saida = "4,50\nsoma: 4,50\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "2\ncírculo 0.5\nretângulo 1.5 2\n"
+saida = "0,79\n3,00\nsoma: 3,79\n"
+oculto = true

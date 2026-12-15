@@ -1,0 +1,47 @@
+// espera: saída diferente da esperada, na linha 1: esperava "erro", veio "ok"
+classe Pilha<T> {
+    privado itens: T[] = []
+
+    empilhar(x: T) {
+        isto.itens.adicionar(x)
+    }
+
+    desempilhar(): T {
+        retorna isto.itens.removerÚltimo()
+    }
+
+    topo(): T {
+        retorna isto.itens[tamanho(isto.itens) - 1]
+    }
+
+    vazia(): lógico {
+        retorna isto.itens.vazio()
+    }
+
+    quantidade(): inteiro {
+        retorna tamanho(isto.itens)
+    }
+}
+
+função balanceado(s: texto): lógico {
+    var p = novo Pilha<caractere>()
+    para cada c em s {
+        se c == `(` ou c == `[` ou c == `{` {
+            p.empilhar(c)
+        } senão se c == `)` ou c == `]` ou c == `}` {
+            se p.vazia() {
+                retorna falso
+            }
+            var abre = p.desempilhar()
+            se (c == `)` e abre != `(`) ou (c == `]` e abre != `[`) ou (c == `}` e abre != `{`) {
+                retorna falso
+            }
+        }
+    }
+    retorna verdadeiro
+}
+
+var n = leia.inteiro()
+para i de 1 até n {
+    escreva(se balanceado(leia()) { "ok" } senão { "erro" })
+}

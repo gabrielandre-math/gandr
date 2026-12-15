@@ -1,0 +1,55 @@
+titulo = "Primeiro caractere sem repetição"
+nivel = "estruturas"
+
+enunciado = '''
+# Primeiro caractere sem repetição
+
+Para cada linha da entrada (até `fim`), escreva o primeiro caractere que aparece **uma vez só** na linha, ou `nenhum`. Conte as ocorrências num dicionário numa primeira passada e procure na segunda: a solução deve ser linear. Há um teste com uma linha de 2001 caracteres.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+abacate
+aabb
+fim
+```
+
+Saída:
+
+```
+b
+nenhum
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 150000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "abacate\naabb\nfim\n"
+saida = "b\nnenhum\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "x\nfim\n"
+saida = "x\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "estruturas\nbanana\nzzyy\nfim\n"
+saida = "e\nb\nnenhum\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 2"
+entrada = "ababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababc\nfim\n"
+saida = "c\n"
+oculto = true

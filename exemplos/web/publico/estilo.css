@@ -1,0 +1,6 @@
+body { font-family: sans-serif; max-width: 36rem; margin: 2rem auto; color: #1d2b24; }
+h1 { color: #1f5a43; }
+li { margin: .4rem 0; }
+.feita { text-decoration: line-through; color: #6b7a72; }
+.aviso { background: #e7f2ec; padding: .5rem 1rem; border-radius: 4px; }
+form.linha { display: inline; }

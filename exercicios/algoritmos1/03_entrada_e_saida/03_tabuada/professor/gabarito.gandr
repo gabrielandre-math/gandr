@@ -1,0 +1,4 @@
+var n = leia.inteiro()
+para i de 1 até 10 {
+    escreva("${n} x ${i} = ${n * i}")
+}

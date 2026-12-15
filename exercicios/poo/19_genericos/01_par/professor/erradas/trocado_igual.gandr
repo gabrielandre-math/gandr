@@ -1,0 +1,28 @@
+// espera: não compilou (E2002 na linha 12: o parâmetro `primeiro` de `Par` espera B, mas recebeu A)
+classe Par<A, B> {
+    primeiro: A
+    segundo: B
+
+    construtor(primeiro: A, segundo: B) {
+        isto.primeiro = primeiro
+        isto.segundo = segundo
+    }
+
+    trocado(): Par<B, A> {
+        retorna novo Par<B, A>(isto.primeiro, isto.segundo)
+    }
+
+    paraTexto(): texto {
+        retorna "(${isto.primeiro}, ${isto.segundo})"
+    }
+}
+
+var n = leia.inteiro()
+var pares: Par<texto, inteiro>[] = []
+para i de 1 até n {
+    var p = leia().dividir(" ")
+    pares.adicionar(novo Par<texto, inteiro>(p[0], inteiro(p[1])))
+}
+para cada p em pares {
+    escreva(p.paraTexto(), p.trocado().paraTexto())
+}

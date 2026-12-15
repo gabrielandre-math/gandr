@@ -1,0 +1,13 @@
+var linhas = leia.inteiro()
+var m: inteiro[][] = []
+para i de 1 até linhas {
+    m.adicionar(leia().dividir(" ").mapear(x => inteiro(x)))
+}
+var colunas = tamanho(m[0])
+para j em 0..colunas {
+    var linha: texto[] = []
+    para i em 0..linhas {
+        linha.adicionar(texto(m[i][j]))
+    }
+    escreva(linha.juntar(" "))
+}

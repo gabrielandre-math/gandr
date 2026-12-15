@@ -1,0 +1,4 @@
+// espera: saída diferente da esperada, na linha 1: esperava "32,0", veio "57,6"
+var c = leia.real()
+var f = (c + 32) * 9 / 5
+escreva("${f:.1}")

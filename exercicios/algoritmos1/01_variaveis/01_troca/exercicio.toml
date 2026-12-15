@@ -1,0 +1,56 @@
+titulo = "Troca de valores"
+nivel = "algoritmos1"
+
+enunciado = '''
+# Troca de valores
+
+Leia dois inteiros `a` e `b`, um por linha, troque os valores das variáveis e escreva `a` e `b` (nessa ordem), separados por espaço.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+3
+8
+```
+
+Saída:
+
+```
+8 3
+```
+'''
+
+arquivo_inicial = '''
+var a = leia.inteiro()
+var b = leia.inteiro()
+// troque os valores de a e b
+escreva(a, b)
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "3\n8\n"
+saida = "8 3\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "-1\n5\n"
+saida = "5 -1\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "0\n0\n"
+saida = "0 0\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 2"
+entrada = "100\n-100\n"
+saida = "-100 100\n"
+oculto = true

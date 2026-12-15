@@ -1,0 +1,12 @@
+função éPar(n: inteiro): lógico {
+    retorna n % 2 == 0
+}
+
+var n = leia.inteiro()
+var pares = 0
+para i de 1 até n {
+    se éPar(leia.inteiro()) {
+        pares += 1
+    }
+}
+escreva(pares)

@@ -1,0 +1,81 @@
+titulo = "Faixa etária"
+nivel = "algoritmos1"
+
+enunciado = '''
+# Faixa etária
+
+Leia uma idade e escreva `criança` (0 a 11), `adolescente` (12 a 17), `adulto` (18 a 59) ou `idoso` (60 ou mais). Para idade negativa, escreva `idade inválida`.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+5
+```
+
+Saída:
+
+```
+criança
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "5\n"
+saida = "criança\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "17\n"
+saida = "adolescente\n"
+
+[[teste]]
+nome = "exemplo 3"
+entrada = "30\n"
+saida = "adulto\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "60\n"
+saida = "idoso\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 2"
+entrada = "12\n"
+saida = "adolescente\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 3"
+entrada = "18\n"
+saida = "adulto\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 4"
+entrada = "-1\n"
+saida = "idade inválida\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 5"
+entrada = "11\n"
+saida = "criança\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 6"
+entrada = "15\n"
+saida = "adolescente\n"
+oculto = true

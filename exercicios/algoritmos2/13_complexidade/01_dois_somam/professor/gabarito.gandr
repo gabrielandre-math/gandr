@@ -1,0 +1,11 @@
+var v = leia().dividir(" ").mapear(x => inteiro(x))
+var alvo = leia.inteiro()
+var vistos: conjunto<inteiro> = conjunto([])
+var achou = falso
+para cada x em v {
+    se vistos.contém(alvo - x) {
+        achou = verdadeiro
+    }
+    vistos.adicionar(x)
+}
+escreva(se achou { "sim" } senão { "não" })

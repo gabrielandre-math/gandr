@@ -1,0 +1,19 @@
+// espera: saída diferente da esperada, na linha 1: esperava "b", veio "a"
+função primeiroÚnico(s: texto): texto {
+    var contagem: dicionário<caractere, inteiro> = {:}
+    para cada c em s {
+        contagem[c] = contagem.obter(c, 0) + 1
+    }
+    para cada c em s {
+        se contagem[c] >= 1 {
+            retorna texto(c)
+        }
+    }
+    retorna "nenhum"
+}
+
+var linha = leia()
+enquanto linha != "fim" {
+    escreva(primeiroÚnico(linha))
+    linha = leia()
+}

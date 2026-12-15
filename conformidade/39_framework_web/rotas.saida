@@ -1,0 +1,7 @@
+GET / -> 200 [início]
+GET /alunos/7/notas/algoritmos -> 200 [aluno 7, algoritmos]
+GET /estatico/css/a.css -> 200 [arquivo css/a.css]
+POST / -> 201 [recebi 3 caracteres]
+GET /alunos/7 -> 404 [<!DOCTYPE html><title>404 não encontrado</title><h1>404 não encontrado</h1><p>não há nada em /alunos/7</p>]
+PUT / -> 405 [<!DOCTYPE html><title>405 método não permitido</title><h1>405 método não permitido</h1><p>o endereço / não aceita PUT</p>]
+HEAD / -> 200 []

@@ -1,0 +1,12 @@
+// espera: saída diferente da esperada, na linha 1: esperava "bcd yza", veio "bcd yz{"
+var t = leia()
+var k = leia.inteiro()
+var r = ""
+para cada c em t {
+    se c >= `a` e c <= `z` {
+        r += texto(caractere(c.código() + k))
+    } senão {
+        r += texto(c)
+    }
+}
+escreva(r)

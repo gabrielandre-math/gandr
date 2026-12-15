@@ -1,0 +1,65 @@
+titulo = "Calculadora"
+nivel = "algoritmos1"
+
+enunciado = '''
+# Calculadora
+
+Leia um inteiro, um operador (`+`, `-`, `*` ou `/`) e outro inteiro, uma coisa por linha. Escreva o resultado. Para `/`, escreva a divisão inteira; se o divisor for zero, escreva `divisão por zero`. Para outro operador, escreva `operador inválido`.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+7
++
+5
+```
+
+Saída:
+
+```
+12
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "7\n+\n5\n"
+saida = "12\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "7\n/\n2\n"
+saida = "3\n"
+
+[[teste]]
+nome = "exemplo 3"
+entrada = "3\n*\n-4\n"
+saida = "-12\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "9\n-\n10\n"
+saida = "-1\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 2"
+entrada = "1\n/\n0\n"
+saida = "divisão por zero\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 3"
+entrada = "2\n^\n3\n"
+saida = "operador inválido\n"
+oculto = true

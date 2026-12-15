@@ -1,0 +1,55 @@
+interface Regra {
+    desconto(c: Compra): real
+}
+
+classe Compra {
+    valor: real
+    mês: inteiro
+    mêsAniversário: inteiro
+    compras: inteiro
+
+    construtor(valor: real, mês: inteiro, mêsAniversário: inteiro, compras: inteiro) {
+        isto.valor = valor
+        isto.mês = mês
+        isto.mêsAniversário = mêsAniversário
+        isto.compras = compras
+    }
+}
+
+classe Calculadora {
+    regras: Regra[]
+
+    construtor(regras: Regra[]) {
+        isto.regras = regras
+    }
+
+    final(c: Compra): real {
+        var d = 0.0
+        para cada r em isto.regras {
+            d += r.desconto(c)
+        }
+        retorna máximo(0.0, c.valor - d)
+    }
+}
+
+classe Aniversariante implementa Regra {
+    desconto(c: Compra): real {
+        se c.mês == c.mêsAniversário {
+            retorna c.valor * 0.1
+        }
+        retorna 0.0
+    }
+}
+
+classe Fidelidade implementa Regra {
+    desconto(c: Compra): real {
+        se c.compras >= 5 {
+            retorna 15.0
+        }
+        retorna 0.0
+    }
+}
+
+var c = novo Compra(leia.real(), leia.inteiro(), leia.inteiro(), leia.inteiro())
+var calc = novo Calculadora([novo Aniversariante(), novo Fidelidade()])
+escreva("${calc.final(c):.2}")

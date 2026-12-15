@@ -313,6 +313,25 @@ fn cada_instr(b: &[Instr], f: &mut dyn FnMut(&Instr)) {
     }
 }
 
+/// Verdadeiro quando o corpo da função (um bloco) não tem nenhum `retorna`
+/// com valor. Laços usados como valor ficam de fora da busca, então, por
+/// cautela, a presença de um deles também dá falso.
+pub(crate) fn sem_retorno_com_valor(f: &Funcao) -> bool {
+    let CorpoFuncao::Bloco(b) = &f.corpo else {
+        return false;
+    };
+    let mut com_valor = false;
+    cada_instr(&b.instrucoes, &mut |i| {
+        if let InstrK::Retorna(Some(_)) = &i.tipo {
+            com_valor = true;
+        }
+    });
+    !com_valor
+        && !algum_expr(&b.instrucoes, false, |e| {
+            matches!(e.tipo, ExprK::Laco { .. })
+        })
+}
+
 fn algum_expr(b: &[Instr], funcoes: bool, mut p: impl FnMut(&Expr) -> bool) -> bool {
     let mut achou = false;
     for i in b {
@@ -850,8 +869,10 @@ impl Dicas<'_> {
             desvio |= matches!(
                 i.tipo,
                 InstrK::Se { .. }
+                    | InstrK::SeVar { .. }
                     | InstrK::Escolha { .. }
                     | InstrK::Enquanto { .. }
+                    | InstrK::EnquantoVar { .. }
                     | InstrK::Fazer { .. }
                     | InstrK::Repita { .. }
                     | InstrK::ParaNumerico { .. }

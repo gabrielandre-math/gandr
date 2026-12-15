@@ -1,0 +1,59 @@
+titulo = "Produtos comparáveis"
+nivel = "poo"
+
+enunciado = '''
+# Produtos comparáveis
+
+Faça a classe `Produto` (nome e preço) implementar a interface da biblioteca `Comparável<Produto>`: o método `comparar(outro: Produto): inteiro` compara pelo preço e, no empate, pelo nome. Escreva também a função `ordenarProdutos(v: Produto[])`, que ordena por seleção usando o operador `<` entre produtos (sem `ordenar` nem `ordenado`). O programa lê `n` linhas `nome preço` e escreve os produtos em ordem, `nome preço` com duas casas, e depois `mais caro: NOME`, usando `máximo`.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+3
+caderno 12.5
+lápis 1.5
+caneta 1.5
+```
+
+Saída:
+
+```
+caneta 1,50
+lápis 1,50
+caderno 12,50
+mais caro: caderno
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+funcoes_proibidas = ["ordenar", "ordenado"]
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "3\ncaderno 12.5\nlápis 1.5\ncaneta 1.5\n"
+saida = "caneta 1,50\nlápis 1,50\ncaderno 12,50\nmais caro: caderno\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "1\nx 0\n"
+saida = "x 0,00\nmais caro: x\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "4\nd 4\nc 3\nb 2\na 1\n"
+saida = "a 1,00\nb 2,00\nc 3,00\nd 4,00\nmais caro: d\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 2"
+entrada = "3\nb 5\na 5\nc 5\n"
+saida = "a 5,00\nb 5,00\nc 5,00\nmais caro: c\n"
+oculto = true

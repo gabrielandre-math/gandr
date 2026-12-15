@@ -1,0 +1,61 @@
+titulo = "Três números em ordem"
+nivel = "algoritmos1"
+
+enunciado = '''
+# Três números em ordem
+
+Leia três inteiros e escreva-os em ordem crescente, separados por espaço, usando só comparações e trocas (sem `ordenar`).
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+3
+1
+2
+```
+
+Saída:
+
+```
+1 2 3
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+funcoes_proibidas = ["ordenar", "ordenado"]
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "3\n1\n2\n"
+saida = "1 2 3\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "1\n2\n3\n"
+saida = "1 2 3\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "3\n2\n1\n"
+saida = "1 2 3\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 2"
+entrada = "5\n5\n1\n"
+saida = "1 5 5\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 3"
+entrada = "-1\n-3\n-2\n"
+saida = "-3 -2 -1\n"
+oculto = true

@@ -1,0 +1,50 @@
+classe Veículo {
+    placa: texto
+    eixos: inteiro
+
+    construtor(placa: texto, eixos: inteiro) {
+        isto.placa = placa
+        isto.eixos = eixos
+    }
+
+    tarifa(): real {
+        retorna 5.0 * isto.eixos
+    }
+}
+
+classe Moto herda Veículo {
+    construtor(placa: texto) {
+        super.construtor(placa, 2)
+    }
+
+    @sobrescreve
+    tarifa(): real {
+        retorna 2.5
+    }
+}
+
+classe Caminhão herda Veículo {
+    construtor(placa: texto, eixos: inteiro) {
+        super.construtor(placa, eixos)
+    }
+
+    @sobrescreve
+    tarifa(): real {
+        retorna super.tarifa() + 10
+    }
+}
+
+var n = leia.inteiro()
+var total = 0.0
+para i de 1 até n {
+    var p = leia().dividir(" ")
+    var v = novo Veículo(p[1], inteiro(p[2]))
+    se p[0] == "moto" {
+        v = novo Moto(p[1])
+    } senão se p[0] == "caminhão" {
+        v = novo Caminhão(p[1], inteiro(p[2]))
+    }
+    escreva("${v.placa}: ${v.tarifa():.2}")
+    total += v.tarifa()
+}
+escreva("total: ${total:.2}")
