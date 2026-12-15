@@ -792,12 +792,16 @@ impl Vm {
                 .sugerindo("confira se a função recursiva sempre se aproxima do caso base"));
         }
         let base = self.pilha.len() - nargs;
-        for _ in nargs..p.aridade as usize {
+        let aridade = p.aridade as usize;
+        let nlocais = (p.nlocais as usize).max(aridade);
+        self.pilha.reserve(nlocais - nargs);
+        for _ in nargs..aridade {
             self.pilha.push(Valor::Ausente);
         }
-        self.pilha.resize(base + p.nlocais as usize, Valor::Nulo);
+        for _ in aridade..nlocais {
+            self.pilha.push(Valor::Nulo);
+        }
         self.contadores.chamadas += 1;
-        let aridade = p.aridade as usize;
         self.quadros.push(Quadro {
             closure: c,
             ip: 0,
@@ -1811,6 +1815,14 @@ impl Vm {
                 }
                 Op::Chama(n) => {
                     let n = n as usize;
+                    // o caso comum, uma função Gandr, sem clonar o valor inteiro
+                    if let Valor::Funcao(c) = &self.pilha[self.pilha.len() - n - 1] {
+                        let c = c.clone();
+                        salvar!();
+                        tentar!(self.entrar(c, n));
+                        restaurar!();
+                        continue;
+                    }
                     let f = self.pilha[self.pilha.len() - n - 1].clone();
                     match f {
                         Valor::Funcao(c) => {
@@ -1924,7 +1936,7 @@ impl Vm {
                     })));
                 }
                 Op::Retorna | Op::RetornaNulo => {
-                    let r = if op == Op::Retorna {
+                    let r = if matches!(op, Op::Retorna) {
                         self.pop()
                     } else {
                         Valor::Nulo
