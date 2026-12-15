@@ -38,6 +38,50 @@ const NAO_RODOU: &str = "a resposta não rodou (veja os diagnósticos)";
 /// Limite de passos quando o exercício não diz outro.
 pub const LIMITE_PADRAO: u64 = 10_000_000;
 
+/// Tempo de cada teste quando o exercício não diz outro (milissegundos).
+pub const LIMITE_TEMPO_PADRAO_MS: u64 = 2_000;
+
+/// Memória de cada teste quando o exercício não diz outro (MiB).
+pub const LIMITE_MEMORIA_PADRAO_MB: u64 = 256;
+
+/// Os testes em Gandr rodam juntos, numa execução só: o limite de tempo e o
+/// de passos deles é este múltiplo do limite de um teste.
+const MULTIPLO_TESTES_GANDR: u64 = 10;
+
+/// Limites de uma execução da resposta.
+#[derive(Debug, Clone, Copy)]
+pub struct Limites {
+    pub passos: u64,
+    pub tempo: Duration,
+    pub memoria: usize,
+}
+
+impl Limites {
+    pub fn do_exercicio(ex: &Exercicio) -> Limites {
+        Limites {
+            passos: ex.limite_passos.unwrap_or(LIMITE_PADRAO),
+            tempo: Duration::from_millis(ex.limite_tempo_ms.unwrap_or(LIMITE_TEMPO_PADRAO_MS)),
+            memoria: ex.limite_memoria_mb.unwrap_or(LIMITE_MEMORIA_PADRAO_MB) as usize
+                * 1024
+                * 1024,
+        }
+    }
+
+    fn aplicar(&self, vm: &mut gandr_vm::Vm) {
+        vm.limite_passos = Some(self.passos);
+        vm.limite_tempo = Some(self.tempo);
+        vm.limite_memoria = Some(self.memoria);
+    }
+
+    fn vezes(&self, n: u64) -> Limites {
+        Limites {
+            passos: self.passos.saturating_mul(n),
+            tempo: self.tempo.saturating_mul(n as u32),
+            memoria: self.memoria,
+        }
+    }
+}
+
 /// Extensões que o corretor aceita.
 pub const EXTENSOES: &[&str] = &["gandr", "alg", "por", "delegua", "egua"];
 
@@ -636,7 +680,8 @@ fn preparar(ex: &Exercicio, caminho: &Path, original: &str) -> Preparo {
     prep
 }
 
-fn motivo_do_erro(e: &ErroExec, fonte: &Fonte, limite: u64) -> String {
+fn motivo_do_erro(e: &ErroExec, fonte: &Fonte, limites: &Limites) -> String {
+    let limite = limites.passos;
     let linha = e
         .span
         .map(|s| format!(" na linha {}", fonte.posicao(s.inicio).linha))
@@ -646,18 +691,31 @@ fn motivo_do_erro(e: &ErroExec, fonte: &Fonte, limite: u64) -> String {
             "passou do limite de {} passos e foi interrompido{linha} (laço infinito?)",
             milhares(limite)
         ),
+        "E3024" => format!(
+            "passou do limite de tempo de {} ms e foi interrompido{linha} (laço infinito ou espera longa?)",
+            milhares(limites.tempo.as_millis() as u64)
+        ),
+        "E3023" => format!(
+            "passou do limite de memória de {} MiB e foi interrompido{linha}",
+            milhares((limites.memoria / (1024 * 1024)) as u64)
+        ),
+        "E3020" => format!("passou do limite de chamadas aninhadas e foi interrompido{linha} (recursão sem caso base?)"),
         "E3030" => format!("pediu mais entradas com leia() do que o teste fornece{linha}"),
         c => format!("parou com o erro {c}{linha}: {}", e.mensagem),
     }
 }
 
-fn rodar_caso(c: &Compilado, entrada: &str, limite: u64) -> (String, Option<ErroExec>, Duration) {
+fn rodar_caso(
+    c: &Compilado,
+    entrada: &str,
+    limites: &Limites,
+) -> (String, Option<ErroExec>, Duration) {
     modulo::reiniciar();
     let inicio = Instant::now();
     let cap = Captura::com_entrada(entrada);
     let saida = cap.saida.clone();
     let mut vm = nova_vm(Box::new(Isolado::sem_arquivos(cap)));
-    vm.limite_passos = Some(limite);
+    limites.aplicar(&mut vm);
     let r = vm.executar(c.principal.clone(), c.nglobais);
     drop(vm);
     let s = saida.borrow().clone();
@@ -668,8 +726,9 @@ fn rodar_caso(c: &Compilado, entrada: &str, limite: u64) -> (String, Option<Erro
 fn rodar_testes_gandr(
     ex: &Exercicio,
     codigo: &str,
-    limite: u64,
+    limites: &Limites,
 ) -> Result<Vec<ResultadoCaso>, String> {
+    let limite = limites.passos;
     let Some((caminho, texto)) = &ex.testes_gandr else {
         return Ok(Vec::new());
     };
@@ -710,7 +769,7 @@ fn rodar_testes_gandr(
     let captura = Captura::com_entrada(entrada);
     let saida = captura.saida.clone();
     let mut vm = nova_vm(Box::new(Isolado::sem_arquivos(captura)));
-    vm.limite_passos = Some(limite);
+    limites.vezes(MULTIPLO_TESTES_GANDR).aplicar(&mut vm);
     modulo::configurar(Configuracao {
         coletar: true,
         filtro: None,
@@ -845,7 +904,7 @@ pub fn corrigir_resposta(ex: &Exercicio, caminho: &Path) -> Correcao {
         }
     };
     let aluno = nome_do_aluno(&original, caminho);
-    let limite = ex.limite_passos.unwrap_or(LIMITE_PADRAO);
+    let limites = Limites::do_exercicio(ex);
     let prep = preparar(ex, caminho, &original);
     let mut casos = Vec::new();
     let mut observacoes = prep.observacoes.clone();
@@ -853,11 +912,11 @@ pub fn corrigir_resposta(ex: &Exercicio, caminho: &Path) -> Correcao {
     match &prep.compilado {
         Some(c) => {
             for t in &ex.testes {
-                let (obtido, erro, duracao) = rodar_caso(c, &t.entrada, limite);
+                let (obtido, erro, duracao) = rodar_caso(c, &t.entrada, &limites);
                 let comparacao = comparar_saidas(&obtido, &t.saida);
                 let (passou, motivo) = match &erro {
                     Some(e) if e.codigo != "E0000" => {
-                        (false, Some(motivo_do_erro(e, &prep.fonte, limite)))
+                        (false, Some(motivo_do_erro(e, &prep.fonte, &limites)))
                     }
                     _ => match &comparacao {
                         // num teste oculto, a diferença entregaria a saída esperada
@@ -888,7 +947,7 @@ pub fn corrigir_resposta(ex: &Exercicio, caminho: &Path) -> Correcao {
                     duracao,
                 });
             }
-            match rodar_testes_gandr(ex, &prep.codigo, limite) {
+            match rodar_testes_gandr(ex, &prep.codigo, &limites) {
                 Ok(v) => casos.extend(v),
                 Err(d) => {
                     observacoes.push("os testes em Gandr não rodaram com esta resposta".into());

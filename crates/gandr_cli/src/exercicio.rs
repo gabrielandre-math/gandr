@@ -10,6 +10,8 @@
 //! funcoes_proibidas = ["ordenar"]       # opcional
 //! desconto_funcao_proibida = 5          # opcional: sem ele, função proibida dá nota zero
 //! limite_passos = 1000000               # opcional (padrão do corretor: 10 milhões)
+//! limite_tempo_ms = 2000                # opcional: tempo de cada teste (padrão 2000 ms)
+//! limite_memoria_mb = 256               # opcional: memória de cada teste (padrão 256 MiB)
 //! testes_gandr = "testes_resposta.gandr"   # opcional
 //! peso_testes_gandr = 1                 # opcional: peso de cada teste do arquivo acima
 //!
@@ -47,6 +49,10 @@ pub struct Exercicio {
     /// Pontos (de 10) descontados por usar função proibida; `None` dá nota zero.
     pub desconto_funcao_proibida: Option<f64>,
     pub limite_passos: Option<u64>,
+    /// Tempo de parede de cada teste, em milissegundos.
+    pub limite_tempo_ms: Option<u64>,
+    /// Memória de cada teste, em MiB.
+    pub limite_memoria_mb: Option<u64>,
     /// Arquivo de testes em Gandr (caminho completo) e o texto dele.
     pub testes_gandr: Option<(PathBuf, String)>,
     pub peso_testes_gandr: f64,
@@ -65,6 +71,8 @@ const CHAVES: &[&str] = &[
     "funcoes_proibidas",
     "desconto_funcao_proibida",
     "limite_passos",
+    "limite_tempo_ms",
+    "limite_memoria_mb",
     "testes_gandr",
     "peso_testes_gandr",
     "teste",
@@ -184,6 +192,19 @@ impl Exercicio {
                     as u64,
             ),
         };
+        let inteiro_positivo = |chave: &str| -> Result<Option<u64>, String> {
+            match t.obter(chave) {
+                None => Ok(None),
+                Some(v) => Ok(Some(
+                    v.inteiro()
+                        .filter(|n| *n > 0)
+                        .ok_or(format!("`{chave}` precisa ser um inteiro positivo"))?
+                        as u64,
+                )),
+            }
+        };
+        let limite_tempo_ms = inteiro_positivo("limite_tempo_ms")?;
+        let limite_memoria_mb = inteiro_positivo("limite_memoria_mb")?;
         let testes_gandr = match texto_opcional(&t, "testes_gandr")? {
             None => None,
             Some(a) => {
@@ -258,6 +279,8 @@ impl Exercicio {
             funcoes_proibidas,
             desconto_funcao_proibida,
             limite_passos,
+            limite_tempo_ms,
+            limite_memoria_mb,
             testes_gandr,
             peso_testes_gandr,
             testes,

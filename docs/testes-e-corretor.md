@@ -111,6 +111,8 @@ arquivo_inicial = """..."""              # ou arquivo_inicial_arquivo = "inicial
 funcoes_proibidas = ["somar"]            # opcional
 desconto_funcao_proibida = 3             # opcional; sem ele, a nota é zero
 limite_passos = 100000                   # opcional; padrão 10 milhões
+limite_tempo_ms = 2000                   # opcional; tempo de cada teste (padrão 2000 ms)
+limite_memoria_mb = 256                  # opcional; memória de cada teste (padrão 256 MiB)
 testes_gandr = "testes_resposta.gandr"   # opcional
 peso_testes_gandr = 1                    # opcional; peso de cada teste em Gandr
 
@@ -161,8 +163,15 @@ A resposta roda isolada:
   dialeto usam sempre o nível do exercício;
 - `importar ... de arquivos`, `de sistema` e importar outros arquivos são
   recusados (E2131): a entrada vem de `leia()` e a saída fica na memória;
-- cada execução tem o limite de passos do exercício: um laço infinito vira um
-  teste falho por limite;
+- cada execução tem os limites de passos, de tempo e de memória do exercício:
+  um laço infinito, uma espera longa (`tempo.dormir(100000)`) ou uma estrutura
+  que só cresce vira um teste falho por limite, e a turma não trava. Os testes
+  em Gandr rodam juntos, com dez vezes o limite de um teste;
+- a resposta roda num ambiente isolado: nada de disco (E3064), rede ou
+  variáveis do sistema; `tempo.dormir` só adianta o relógio, sem esperar, e o
+  sorteio começa sempre da mesma semente (a mesma resposta tem sempre a mesma
+  nota). Módulos de rede, como qualquer módulo que não é da biblioteca padrão,
+  são recusados (E2131);
 - funções proibidas (E2130) são achadas na árvore sintática: chamadas e métodos
   com aquele nome. Uma função que a própria resposta declara com aquele nome não
   conta, e um nome dentro de comentário ou texto também não;
