@@ -1,0 +1,83 @@
+// Listas ligadas: simples, com nomes próprios, circular e dupla.
+classe Nó {
+    valor: inteiro
+    próximo: Nó? = nulo
+    construtor(v: inteiro) { isto.valor = v }
+}
+
+@visualizar(como: "lista")
+classe Lista {
+    cabeça: Nó? = nulo
+    inserirNoInício(v: inteiro) {
+        var n = novo Nó(v)
+        n.próximo = isto.cabeça
+        isto.cabeça = n
+    }
+}
+
+var l = novo Lista()
+desenhar(l)
+para x em [3, 2, 1] {
+    l.inserirNoInício(x)
+}
+desenhar(l)
+destacar(l, "atual", l.cabeça!.próximo)
+desenhar(l)
+
+// Outros nomes de campos, ditos nas opções.
+classe Elo {
+    dado: texto
+    seguinte: Elo? = nulo
+    construtor(d: texto) { isto.dado = d }
+}
+
+@visualizar(como: "lista", inicio: "primeiro", valor: "dado", proximo: "seguinte")
+classe Encadeada {
+    primeiro: Elo? = nulo
+}
+
+var enc = novo Encadeada()
+enc.primeiro = novo Elo("x")
+enc.primeiro!.seguinte = novo Elo("y")
+desenhar(enc)
+
+// Uma lista circular não trava o desenho: a seta volta ao começo.
+var c = novo Lista()
+var a = novo Nó(1)
+var b = novo Nó(2)
+var z = novo Nó(3)
+a.próximo = b
+b.próximo = z
+z.próximo = a
+c.cabeça = a
+desenhar(c)
+
+// Lista dupla, com cabeça e cauda.
+classe NóDuplo {
+    valor: inteiro
+    próximo: NóDuplo? = nulo
+    anterior: NóDuplo? = nulo
+    construtor(v: inteiro) { isto.valor = v }
+}
+
+@visualizar(como: "lista_dupla")
+classe ListaDupla {
+    cabeça: NóDuplo? = nulo
+    cauda: NóDuplo? = nulo
+    inserirNoFim(v: inteiro) {
+        var n = novo NóDuplo(v)
+        se isto.cauda == nulo {
+            isto.cabeça = n
+        } senão {
+            isto.cauda!.próximo = n
+            n.anterior = isto.cauda
+        }
+        isto.cauda = n
+    }
+}
+
+var ld = novo ListaDupla()
+para x em [5, 6, 7] {
+    ld.inserirNoFim(x)
+}
+desenhar(ld)

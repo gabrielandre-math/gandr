@@ -1,0 +1,9 @@
+erro[E3080]: desenhar: a classe `Ponto` não tem um desenho (falta o decorador @visualizar)
+ --> erro_objeto_sem_forma.gandr:6:1
+  |
+6 | desenhar(novo Ponto())
+  | ^^^^^^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
+  |
+  = sugestão: marque a classe com a forma dela, por exemplo `@visualizar(como: "lista")` antes de `classe Ponto`
+  = saiba mais: gandr explicar E3080
+

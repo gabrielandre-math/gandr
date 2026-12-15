@@ -490,10 +490,12 @@ fn grafo_em_grade(textos: &[String], arestas: &[super::Aresta], dirigido: bool) 
     if colunas * passo_x > LARGURA + vao {
         return None;
     }
+    // Cada vértice ocupa só a largura do seu nome, no meio da sua célula.
+    let inicio = |i: usize| pos[i].0 as usize * passo_x + (cel - largura(&textos[i]) - 2) / 2;
+    let fim = |i: usize| inicio(i) + largura(&textos[i]) + 2;
     let mut t = Tela::default();
     for (i, s) in textos.iter().enumerate() {
-        let (cx, cy) = (pos[i].0 as usize * passo_x, pos[i].1 as usize * passo_y);
-        t.escrever(cx, cy, &format!("({})", centralizar(s, cel - 2)));
+        t.escrever(inicio(i), pos[i].1 as usize * passo_y, &format!("({s})"));
     }
     for a in arestas {
         let (pa, pb) = (pos[a.de], pos[a.para]);
@@ -501,13 +503,13 @@ fn grafo_em_grade(textos: &[String], arestas: &[super::Aresta], dirigido: bool) 
         let volta = dirigido && arestas.iter().any(|b| b.de == a.para && b.para == a.de);
         if pa.1 == pb.1 {
             let (esq, dir, para_dir) = if pa.0 < pb.0 {
-                (pa, pb, true)
+                (a.de, a.para, true)
             } else {
-                (pb, pa, false)
+                (a.para, a.de, false)
             };
-            let x0 = esq.0 as usize * passo_x + cel;
-            let x1 = dir.0 as usize * passo_x;
-            let y = esq.1 as usize * passo_y;
+            let x0 = fim(esq);
+            let x1 = inicio(dir);
+            let y = pos[esq].1 as usize * passo_y;
             for x in x0..x1 {
                 t.por(x, y, '─');
             }

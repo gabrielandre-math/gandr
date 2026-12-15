@@ -1,0 +1,6 @@
+// Um objeto sem @visualizar não tem desenho.
+classe Ponto {
+    x: inteiro = 0
+}
+escreva("antes")
+desenhar(novo Ponto())

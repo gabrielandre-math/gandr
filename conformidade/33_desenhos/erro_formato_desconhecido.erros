@@ -1,0 +1,9 @@
+erro[E3080]: desenhar: formato desconhecido "png"
+ --> erro_formato_desconhecido.gandr:2:1
+  |
+2 | desenhar([1, 2], formato: "png")
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
+  |
+  = sugestão: use desenhar(valor) para o texto ou desenhar(valor, formato: "svg") para o SVG
+  = saiba mais: gandr explicar E3080
+
