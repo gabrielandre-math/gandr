@@ -26,6 +26,11 @@ pub enum Receptor {
     Duracao,
     Cronometro,
     Fracao,
+    // Módulo `rede`.
+    Resposta,
+    Conexao,
+    Servidor,
+    ClienteHttp,
 }
 
 impl Receptor {
@@ -47,11 +52,15 @@ impl Receptor {
             Receptor::Duracao => "duração",
             Receptor::Cronometro => "cronômetro",
             Receptor::Fracao => "fração",
+            Receptor::Resposta => "resposta",
+            Receptor::Conexao => "conexão",
+            Receptor::Servidor => "servidor",
+            Receptor::ClienteHttp => "clienteHttp",
         }
     }
 
     /// Todos os receptores, na ordem dos códigos usados pela máquina virtual.
-    pub const TODOS: [Receptor; 16] = [
+    pub const TODOS: [Receptor; 20] = [
         Receptor::Texto,
         Receptor::Caractere,
         Receptor::Inteiro,
@@ -68,6 +77,10 @@ impl Receptor {
         Receptor::Duracao,
         Receptor::Cronometro,
         Receptor::Fracao,
+        Receptor::Resposta,
+        Receptor::Conexao,
+        Receptor::Servidor,
+        Receptor::ClienteHttp,
     ];
 }
 
@@ -119,6 +132,7 @@ pub static ESPACOS: &[&str] = &[
     "arquivos",
     "sistema",
     "formatos",
+    "rede",
     // módulo `testes` (seção 13): `teste.pular`, `afirmar.igual`...
     "testes",
     "teste",
@@ -134,6 +148,7 @@ pub static MODULOS_PADRAO: &[&str] = &[
     "formatos",
     "aleatório",
     "testes",
+    "rede",
 ];
 
 nativas! {
@@ -354,6 +369,36 @@ nativas! {
         "Lê YAML simples: dicionários e listas por recuo, valores em linha [a, b] e {a: 1}, textos com ou sem aspas, comentários #.";
     "formatos.toml" => "(valor: qualquer): texto", "O dicionário em TOML (dicionários dentro viram [tabelas]).";
     "formatos.lerToml" => "(texto_toml: texto): qualquer", "Lê TOML: chaves, [tabelas], [[listas de tabelas]], textos, números, lógicos, listas e tabelas em linha.";
+
+    // ----- módulo `rede`: cliente HTTP/1.1, TCP e servidor HTTP didático -----
+    "rede.obter" => "(url: texto, cabeçalhos: qualquer = nulo, tempoLimite: inteiro = nulo, redirecionamentos: inteiro = nulo): qualquer",
+        "Faz um GET e devolve a resposta: r.estado (200, 404...), r.mensagem, r.cabeçalhos, r.url, r.ok, r.texto() e r.json(). O tempo limite é em milissegundos (30000 se omitido) e segue até 5 redirecionamentos (0 desliga). Endereços https usam o programa curl, se existir.";
+    "rede.enviar" => "(url: texto, corpo: qualquer = nulo, cabeçalhos: qualquer = nulo, tempoLimite: inteiro = nulo, redirecionamentos: inteiro = nulo): qualquer",
+        "Faz um POST. Um corpo de texto vai como está; um dicionário ou vetor vai em JSON, com Content-Type: application/json.";
+    "rede.atualizar" => "(url: texto, corpo: qualquer = nulo, cabeçalhos: qualquer = nulo, tempoLimite: inteiro = nulo, redirecionamentos: inteiro = nulo): qualquer",
+        "Faz um PUT (troca o recurso inteiro), com o corpo como em rede.enviar.";
+    "rede.modificar" => "(url: texto, corpo: qualquer = nulo, cabeçalhos: qualquer = nulo, tempoLimite: inteiro = nulo, redirecionamentos: inteiro = nulo): qualquer",
+        "Faz um PATCH (muda parte do recurso), com o corpo como em rede.enviar.";
+    "rede.remover" => "(url: texto, cabeçalhos: qualquer = nulo, tempoLimite: inteiro = nulo, redirecionamentos: inteiro = nulo): qualquer",
+        "Faz um DELETE.";
+    "rede.requisição" => "(método: texto, url: texto, corpo: qualquer = nulo, cabeçalhos: qualquer = nulo, tempoLimite: inteiro = nulo, redirecionamentos: inteiro = nulo): qualquer",
+        "Faz uma requisição HTTP com qualquer método (GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS).";
+    "rede.cliente" => "(urlBase: texto = nulo, cabeçalhos: qualquer = nulo, tempoLimite: inteiro = nulo): qualquer",
+        "Um cliente HTTP que guarda a URL base, cabeçalhos e tempo limite: c.obter(\"/alunos\"), c.enviar(\"/alunos\", dados), c.cabeçalho(\"Authorization\", \"...\").";
+    "rede.conectar" => "(host: texto, porta: inteiro, tempoLimite: inteiro = nulo): qualquer",
+        "Abre uma conexão TCP: escreva com escrever(t) ou escreverLinha(t), leia com lerLinha(), ler() ou lerTudo() e feche com fechar() (o `tendo` fecha sozinho).";
+    "rede.ouvir" => "(porta: inteiro, endereço: texto = nulo): qualquer",
+        "Abre um servidor TCP na porta (só para esta máquina, 127.0.0.1, se o endereço for omitido; \"0.0.0.0\" aceita de fora). Use aceitar() para esperar cada conexão; a porta 0 deixa o sistema escolher, e porta() diz qual foi.";
+    "rede.servirHttp" => "(porta: qualquer, tratador: qualquer, máximo: inteiro = nulo, endereço: texto = nulo): inteiro",
+        "Servidor HTTP mínimo, para aprender: para cada requisição chama tratador(req), com req[\"método\"], req[\"caminho\"], req[\"consulta\"], req[\"cabeçalhos\"] e req[\"corpo\"]. O tratador devolve um texto (resposta 200), um dicionário com \"estado\", \"cabeçalhos\" e \"corpo\", ou um vetor ou dicionário que vira JSON. Para depois de `máximo` requisições (sem fim se omitido) e devolve quantas atendeu. A porta pode ser um número ou um servidor de rede.ouvir.";
+    "rede.analisarUrl" => "(url: texto): dicionário<texto, qualquer>",
+        "As partes de uma URL: esquema, host, porta, caminho, consulta, fragmento e parâmetros (a consulta já decodificada, como dicionário).";
+    "rede.codificarUrl" => "(t: texto): texto", "O texto com os caracteres especiais trocados por %XX, para ir num pedaço de URL: \"a b&c\" dá \"a%20b%26c\".";
+    "rede.decodificarUrl" => "(t: texto): texto", "Desfaz o %XX (e o + de formulários): \"a%20b\" dá \"a b\".";
+    "rede.codificarFormulário" => "(dados: dicionário<texto, qualquer>): texto", "Os pares do dicionário no formato de formulário e de consulta: {\"q\": \"gandr br\", \"p\": 2} dá \"q=gandr%20br&p=2\".";
+    "rede.mensagemDoEstado" => "(código: inteiro): texto", "O significado de um código de estado HTTP, em português: 404 dá \"não encontrado\".";
+    "rede.disponível" => "(): lógico", "Verdadeiro se este ambiente deixa usar a rede (no corretor, nos testes e no editor web, não).";
+    "rede.httpsDisponível" => "(): lógico", "Verdadeiro se a rede é permitida e o programa curl, usado para https, está instalado.";
 
     "inteiroGrande" => "(valor: qualquer): inteiroGrande",
         "Converte para inteiroGrande, o inteiro sem limite de tamanho: de inteiro, sem perda; de real e decimal, trunca; de texto, lê os dígitos. O literal 10g já é um inteiroGrande.";
@@ -685,6 +730,34 @@ metodos! {
     Fracao."paraTexto" => "(): texto", "A fração em texto: \"3/4\".";
     Fracao."misto" => "(): texto", "Como número misto: 7/4 dá \"1 3/4\".";
     Fracao."comparar" => "(outra: qualquer): inteiro", "Negativo se for menor que a outra, zero se igual, positivo se maior.";
+
+    Resposta."texto" => "(): texto", "O corpo da resposta como texto.";
+    Resposta."json" => "(): qualquer", "O corpo lido como JSON (dicionários e vetores). Falha com E3072 se não for JSON.";
+    Resposta."cabeçalho" => "(nome: texto): texto?", "O valor de um cabeçalho da resposta, sem diferença entre maiúsculas e minúsculas no nome; nulo se não veio.";
+
+    Conexao."escrever" => "(conteúdo: qualquer): vazio", "Manda o conteúdo (como texto, em UTF-8) pela conexão.";
+    Conexao."escreverLinha" => "(conteúdo: qualquer = nulo): vazio", "Manda o conteúdo e uma quebra de linha.";
+    Conexao."ler" => "(máximo: inteiro = nulo): texto", "Lê o que já chegou (até `máximo` bytes, 4096 se omitido), esperando se ainda não chegou nada; texto vazio quando o outro lado fechou.";
+    Conexao."lerLinha" => "(): texto?", "Lê até a próxima quebra de linha (que não entra no resultado); nulo quando o outro lado fechou.";
+    Conexao."lerTudo" => "(): texto", "Lê até o outro lado fechar a conexão.";
+    Conexao."tempoLimite" => "(milissegundos: inteiro = nulo): vazio", "Quanto cada leitura ou escrita pode esperar (sem limite se omitido); passar dele dá E3085.";
+    Conexao."remoto" => "(): texto", "O endereço e a porta do outro lado: \"127.0.0.1:50312\".";
+    Conexao."local" => "(): texto", "O endereço e a porta deste lado.";
+    Conexao."fechar" => "(): vazio", "Fecha a conexão.";
+    Conexao."finalizar" => "(): vazio", "O mesmo que fechar (o `tendo` chama sozinho no fim do bloco).";
+    Conexao."fechada" => "(): lógico", "Verdadeiro se a conexão já foi fechada.";
+
+    Servidor."aceitar" => "(): qualquer", "Espera alguém conectar e devolve a conexão.";
+    Servidor."porta" => "(): inteiro", "A porta ouvida.";
+    Servidor."fechar" => "(): vazio", "Para de ouvir a porta.";
+    Servidor."finalizar" => "(): vazio", "O mesmo que fechar (para o `tendo`).";
+
+    ClienteHttp."obter" => "(caminho: texto = nulo, cabeçalhos: qualquer = nulo): qualquer", "GET na URL base mais o caminho.";
+    ClienteHttp."enviar" => "(caminho: texto = nulo, corpo: qualquer = nulo, cabeçalhos: qualquer = nulo): qualquer", "POST na URL base mais o caminho.";
+    ClienteHttp."atualizar" => "(caminho: texto = nulo, corpo: qualquer = nulo, cabeçalhos: qualquer = nulo): qualquer", "PUT na URL base mais o caminho.";
+    ClienteHttp."modificar" => "(caminho: texto = nulo, corpo: qualquer = nulo, cabeçalhos: qualquer = nulo): qualquer", "PATCH na URL base mais o caminho.";
+    ClienteHttp."remover" => "(caminho: texto = nulo, cabeçalhos: qualquer = nulo): qualquer", "DELETE na URL base mais o caminho.";
+    ClienteHttp."cabeçalho" => "(nome: texto, valor: texto): vazio", "Acrescenta um cabeçalho mandado em todas as requisições do cliente.";
 }
 
 /// Procura uma função nativa pelo nome, ignorando acentos.

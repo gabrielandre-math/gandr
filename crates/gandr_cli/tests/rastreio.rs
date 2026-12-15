@@ -36,7 +36,8 @@ fn observar_nao_muda_a_saida() {
     let mut diferentes = Vec::new();
     for p in &lista {
         let texto = std::fs::read_to_string(p).unwrap().replace("\r\n", "\n");
-        if texto.starts_with("// passos:") {
+        // Os programas da rede rodam isolados na conformidade; aqui conectariam de verdade.
+        if texto.starts_with("// passos:") || texto.contains("importar rede") {
             continue;
         }
         let entrada = std::fs::read_to_string(p.with_extension("entrada")).unwrap_or_default();
@@ -153,6 +154,7 @@ fn viagem_no_tempo_igual_ao_rastreio() {
         let texto = std::fs::read_to_string(p).unwrap().replace("\r\n", "\n");
         // Números aleatórios e relógio mudam de uma execução para outra.
         if texto.starts_with("// passos:")
+            || texto.contains("importar rede")
             || texto.contains("aleat")
             || texto.contains("tempo.")
             || texto.contains("embaralh")

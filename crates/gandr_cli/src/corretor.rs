@@ -543,7 +543,7 @@ impl Achador {
 // ----- correção de uma resposta -------------------------------------------------------
 
 /// Módulos que o corretor não deixa importar.
-const MODULOS_RECUSADOS: &[&str] = &["arquivos", "sistema"];
+const MODULOS_RECUSADOS: &[&str] = &["arquivos", "sistema", "rede"];
 
 struct Preparo {
     /// Texto Gandr da resposta (traduzido, se veio de um dialeto).
@@ -673,7 +673,7 @@ fn preparar(ex: &Exercicio, caminho: &Path, original: &str) -> Preparo {
                 caixa.push(
                     Diagnostico::erro("E2131", format!("o corretor não deixa usar o módulo `{}`", imp.modulo))
                         .em(imp.span_modulo, "módulo recusado")
-                        .explicando("na correção automática o programa não pode ler nem gravar arquivos, nem mexer no sistema; a entrada vem de `leia()` e a resposta sai por `escreva()`")
+                        .explicando("na correção automática o programa não pode ler nem gravar arquivos, usar a rede nem mexer no sistema; a entrada vem de `leia()` e a resposta sai por `escreva()`")
                         .sugerindo("tire este `importar` e use `leia()` e `escreva()`"),
                 );
             }
