@@ -650,6 +650,17 @@ fn preparar(ex: &Exercicio, caminho: &Path, original: &str) -> Preparo {
             let pacote = imp.modulo.split('/').next().unwrap_or("");
             if imp.caminho && !traduzido && ex.pacotes_permitidos.iter().any(|p| p == pacote) {
                 usa_pacotes = true;
+            } else if !imp.caminho && gandr_padrao_gandr::modulo(&imp.modulo).is_some() {
+                // módulo da biblioteca escrito em Gandr (`estruturas`, `algoritmos`):
+                // compila como projeto, que sabe carregar os módulos embutidos
+                usa_pacotes = true;
+                if let Some(lista) = ex
+                    .modulos_permitidos
+                    .as_ref()
+                    .filter(|l| !l.iter().any(|x| sem_acentos(x) == m))
+                {
+                    caixa.push(modulo_fora_da_lista(&imp.modulo, imp.span_modulo, lista));
+                }
             } else if imp.caminho && opcoes_ex.pacotes.declarados.iter().any(|p| p == pacote) {
                 caixa.push(
                     Diagnostico::erro(
@@ -667,11 +678,7 @@ fn preparar(ex: &Exercicio, caminho: &Path, original: &str) -> Preparo {
                     ))
                     .sugerindo("resolva sem este pacote"),
                 );
-            } else if imp.caminho
-                || !gandr_semantica::nativas::MODULOS_PADRAO
-                    .iter()
-                    .any(|x| sem_acentos(x) == m)
-            {
+            } else if imp.caminho || !crate::exercicio::modulo_da_biblioteca(&imp.modulo) {
                 caixa.push(
                     Diagnostico::erro(
                         "E2131",
@@ -686,24 +693,7 @@ fn preparar(ex: &Exercicio, caminho: &Path, original: &str) -> Preparo {
                 .as_ref()
                 .filter(|l| !l.iter().any(|x| sem_acentos(x) == m))
             {
-                let permitidos = if lista.is_empty() {
-                    "nenhum módulo".to_string()
-                } else {
-                    lista
-                        .iter()
-                        .map(|x| format!("`{x}`"))
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                };
-                caixa.push(
-                    Diagnostico::erro(
-                        "E2131",
-                        format!("o exercício não deixa usar o módulo `{}`", imp.modulo),
-                    )
-                    .em(imp.span_modulo, "módulo fora da lista")
-                    .explicando(format!("o professor liberou só: {permitidos}"))
-                    .sugerindo("resolva sem este módulo"),
-                );
+                caixa.push(modulo_fora_da_lista(&imp.modulo, imp.span_modulo, lista));
             } else if MODULOS_RECUSADOS.contains(&m.as_str()) {
                 caixa.push(
                     Diagnostico::erro("E2131", format!("o corretor não deixa usar o módulo `{}`", imp.modulo))
@@ -892,6 +882,25 @@ fn compilar_com_pacotes(
             prep.recusada = true;
         }
     }
+}
+
+fn modulo_fora_da_lista(modulo: &str, span: Span, lista: &[String]) -> Diagnostico {
+    let permitidos = if lista.is_empty() {
+        "nenhum módulo".to_string()
+    } else {
+        lista
+            .iter()
+            .map(|x| format!("`{x}`"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    Diagnostico::erro(
+        "E2131",
+        format!("o exercício não deixa usar o módulo `{modulo}`"),
+    )
+    .em(span, "módulo fora da lista")
+    .explicando(format!("o professor liberou só: {permitidos}"))
+    .sugerindo("resolva sem este módulo")
 }
 
 fn motivo_do_erro(e: &ErroExec, fonte: &Fonte, limites: &Limites) -> String {

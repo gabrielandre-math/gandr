@@ -656,3 +656,48 @@ fn pacotes_so_entram_se_o_exercicio_permitir() {
     assert!(c.diagnosticos[0].contains("E2131"), "{:?}", c.diagnosticos);
     let _ = std::fs::remove_dir_all(&pasta);
 }
+
+/// Exercício de estruturas de dados que libera (ou não) o módulo `estruturas`.
+fn pasta_estruturas(nome: &str, modulos: &str) -> PathBuf {
+    let pasta = std::env::temp_dir().join(format!("gandr-{nome}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&pasta);
+    std::fs::create_dir_all(&pasta).unwrap();
+    std::fs::write(
+        pasta.join("exercicio.toml"),
+        format!(
+            "titulo = \"Menor\"\nnivel = \"estruturas\"\nenunciado = \"O menor.\"\n\
+             modulos_permitidos = {modulos}\n\n[[teste]]\nentrada = \"4 1 3\\n\"\nsaida = \"1\\n\"\n"
+        ),
+    )
+    .unwrap();
+    std::fs::write(
+        pasta.join("resposta.gandr"),
+        "importar { Heap } de estruturas\n\
+         var h = novo Heap<inteiro>(\"mínimo\")\n\
+         h.construir(leia().dividir(\" \").mapear(x => inteiro(x)))\n\
+         escreva(h.topo())\n",
+    )
+    .unwrap();
+    pasta
+}
+
+#[test]
+fn modulos_embutidos_em_gandr_entram_na_correcao() {
+    let pasta = pasta_estruturas("estruturas-sim", "[\"estruturas\"]");
+    let ex = Exercicio::ler(&pasta.join("exercicio.toml")).unwrap();
+    let c = corretor::corrigir_resposta(&ex, &pasta.join("resposta.gandr"));
+    assert_eq!(c.nota, 10.0, "{:?} {:?}", c.observacoes, c.diagnosticos);
+    let _ = std::fs::remove_dir_all(&pasta);
+
+    // fora da lista, o módulo é recusado como os nativos
+    let pasta = pasta_estruturas("estruturas-nao", "[]");
+    let ex = Exercicio::ler(&pasta.join("exercicio.toml")).unwrap();
+    let c = corretor::corrigir_resposta(&ex, &pasta.join("resposta.gandr"));
+    assert_eq!(c.nota, 0.0);
+    assert!(
+        c.diagnosticos[0].contains("E2131") && c.diagnosticos[0].contains("`estruturas`"),
+        "{:?}",
+        c.diagnosticos
+    );
+    let _ = std::fs::remove_dir_all(&pasta);
+}
