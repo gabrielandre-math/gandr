@@ -18,6 +18,7 @@ pub mod cobertura;
 pub mod corretor;
 pub mod dap;
 pub mod depurar;
+pub mod dialeto;
 pub mod exercicio;
 pub mod grafico;
 pub mod json;

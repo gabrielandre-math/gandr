@@ -27,6 +27,7 @@ use gandr_vm::{
     Vm,
 };
 
+use crate::dialeto::Dialetal;
 use crate::json::Json;
 use crate::lsp::transporte::{escrever_mensagem, ler_mensagem, Lida};
 use crate::viagem::{retratos_entre, Reexecucao};
@@ -1712,6 +1713,8 @@ struct Lancamento {
     argumentos: Vec<String>,
     parar_na_entrada: bool,
     semente: u64,
+    /// Programa de dialeto: o original, para mostrar os erros nele.
+    dialeto: Option<Dialetal>,
 }
 
 /// Serve o protocolo DAP: lê pedidos de `entrada` e escreve respostas e eventos em `saida`.
@@ -1864,7 +1867,7 @@ fn rodar(d: &Rc<RefCell<Depuracao>>, esc: &Saida, l: &Lancamento) -> i32 {
         Err(e) if e.codigo == "E0000" => 0,
         Err(_) if d.borrow().encerrar => 0,
         Err(e) => {
-            let mut m = renderizar(&e, &l.projeto, &d.borrow().arquivos);
+            let mut m = renderizar(&e, &l.projeto, l.dialeto.as_ref());
             if !m.ends_with('\n') {
                 m.push('\n');
             }
@@ -1875,23 +1878,11 @@ fn rodar(d: &Rc<RefCell<Depuracao>>, esc: &Saida, l: &Lancamento) -> i32 {
 }
 
 /// Mensagem de erro de execução como no terminal.
-fn renderizar(e: &ErroExec, p: &Projeto, arquivos: &[Arquivo]) -> String {
+fn renderizar(e: &ErroExec, p: &Projeto, dialeto: Option<&Dialetal>) -> String {
     let diag = e.para_diagnostico();
-    if arquivos.first().is_some_and(|a| a.mapa.is_some()) {
-        // dialeto: a linha do erro no arquivo original
-        let a = &arquivos[0];
-        let (linha, _) = a.local(e.span.unwrap_or_default().inicio);
-        let mut s = format!(
-            "erro[{}]: {}\n  --> {}:{linha}\n",
-            e.codigo, e.mensagem, a.nome
-        );
-        if let Some(x) = &e.explicacao {
-            s.push_str(&format!("  = {x}\n"));
-        }
-        if let Some(x) = &e.sugestao {
-            s.push_str(&format!("  = sugestão: {x}\n"));
-        }
-        return s;
+    if let Some(dt) = dialeto {
+        // dialeto: o erro no arquivo original
+        return dt.renderizar(&diag, Estilo::Simples);
     }
     crate::renderizar_no_projeto(&diag, &p.modulos, Estilo::Simples)
 }
@@ -1996,6 +1987,7 @@ fn lancar(args: &Json, esc: &Saida) -> Result<(Lancamento, Vec<Arquivo>, bool), 
         .unwrap_or(false);
 
     // dialetos: traduz e guarda o mapa de linhas
+    let mut programa_dialeto = None;
     let (codigo, mapa) = match dialeto_da_extensao(&nome) {
         Some(dialeto) => {
             let t = traduzir(dialeto, &nome, &texto);
@@ -2013,6 +2005,7 @@ fn lancar(args: &Json, esc: &Saida) -> Result<(Lancamento, Vec<Arquivo>, bool), 
                 }
                 return Err("o programa tem erros; veja o console de depuração".into());
             }
+            programa_dialeto = Some(Dialetal::de(&nome, &texto, &t));
             (t.codigo.clone(), Some(t.mapa_linhas.clone()))
         }
         None => (texto, None),
@@ -2025,11 +2018,8 @@ fn lancar(args: &Json, esc: &Saida) -> Result<(Lancamento, Vec<Arquivo>, bool), 
         Err((modulos, diags)) => {
             let mut e = esc.borrow_mut();
             for d in diags.iter().filter(|d| d.eh_erro()) {
-                let texto = if mapa.is_some() {
-                    format!(
-                        "erro[{}]: {} (no código traduzido; use `gandr traduzir` para ver)\n",
-                        d.codigo, d.mensagem
-                    )
+                let texto = if let Some(dt) = &programa_dialeto {
+                    format!("{}\n", dt.renderizar(d, Estilo::Simples))
                 } else {
                     format!(
                         "{}\n",
@@ -2051,6 +2041,7 @@ fn lancar(args: &Json, esc: &Saida) -> Result<(Lancamento, Vec<Arquivo>, bool), 
             argumentos,
             parar_na_entrada,
             semente,
+            dialeto: programa_dialeto,
         },
         arquivos,
         sem_depurar,

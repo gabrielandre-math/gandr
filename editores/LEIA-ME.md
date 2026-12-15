@@ -319,7 +319,7 @@ Os testes automáticos estão em `crates/gandr_cli/tests/lsp.rs` (o servidor no 
 - Num ponto de parada numa linha que é um laço inteiro (`enquanto x < 3 { x += 1 }`), o depurador para uma vez por entrada na linha, não a cada volta.
 - Num programa muito longo, os retratos da memória são espaçados para não deixar a execução lenta; se um erro acontecer nessa fase, as variáveis mostradas podem ser de alguns passos antes (o console avisa).
 - A função `pausar()` ainda não está ligada à máquina virtual nesta versão; o depurador já trata o aviso dela (`Observador::pausa`) e vai parar ali quando ela estiver.
-- Num arquivo de dialeto, o depurador roda o código traduzido; linhas geradas pelo tradutor aparecem na linha 1 do arquivo original.
+- Num arquivo de dialeto, o depurador roda o código traduzido; linhas geradas pelo tradutor aparecem na linha 1 do arquivo original. Os erros mostram a linha e o texto do arquivo original, com a linha traduzida numa nota quando ela difere.
 
 ## Licença
 

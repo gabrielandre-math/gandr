@@ -10,10 +10,11 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use gandr_cli::chamadas::arvore_de_chamadas;
+use gandr_cli::dialeto::Dialetal;
 use gandr_cli::rastreio::{localizar, rastrear, rastro_json, OpcoesRastreio};
 use gandr_cli::viagem::{gravar, OpcoesViagem, Viagem};
 use gandr_cli::Projeto;
-use gandr_diagnosticos::{renderizar_terminal, Fonte};
+use gandr_diagnosticos::{renderizar_terminal, Diagnostico, Fonte};
 use gandr_dialetos::{dialeto_da_extensao, traduzir};
 
 use crate::{carregar, estilo, ler_arquivo, resumo};
@@ -21,14 +22,45 @@ use crate::{carregar, estilo, ler_arquivo, resumo};
 mod ensino;
 pub use ensino::{cmd_corrigir, cmd_exercicio, cmd_testar};
 
+thread_local! {
+    /// O programa de dialeto carregado por este comando, para mostrar os erros
+    /// dele no arquivo original.
+    static DIALETO: std::cell::RefCell<Option<Dialetal>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Um diagnóstico do programa de dialeto carregado, mostrado no arquivo
+/// original (`None` se não há dialeto ou o erro é de outro arquivo).
+pub fn no_dialeto(d: &Diagnostico, e: gandr_diagnosticos::Estilo) -> Option<String> {
+    DIALETO.with(|x| {
+        let x = x.borrow();
+        let dt = x.as_ref()?;
+        let s = d.span_principal()?;
+        dt.contem(s).then(|| dt.renderizar(d, e))
+    })
+}
+
+/// Os diagnósticos levados para o arquivo original, se o programa é de dialeto.
+pub fn para_o_original(diags: &[Diagnostico]) -> Option<(Vec<Diagnostico>, Fonte)> {
+    DIALETO.with(|x| {
+        let x = x.borrow();
+        let dt = x.as_ref()?;
+        Some((
+            diags.iter().map(|d| dt.no_original(d)).collect(),
+            Fonte::new(dt.nome.as_str(), dt.original.as_str()),
+        ))
+    })
+}
+
 /// Se o arquivo é de um dialeto (`.alg`, `.por`, `.delegua`, `.egua`), devolve
 /// o código Gandr traduzido; senão, o próprio texto. Erros de tradução são
-/// mostrados no arquivo original.
+/// mostrados no arquivo original, e os erros seguintes (de tipos e de
+/// execução) também, por [`no_dialeto`].
 pub fn texto_gandr(arquivo: &str, texto: String) -> Result<String, ExitCode> {
     let Some(d) = dialeto_da_extensao(arquivo) else {
         return Ok(texto);
     };
     let t = traduzir(d, arquivo, &texto);
+    DIALETO.with(|x| *x.borrow_mut() = Some(Dialetal::de(arquivo, &texto, &t)));
     if !t.diagnosticos.is_empty() {
         let fonte = Fonte::new(arquivo, texto.as_str());
         let e = estilo();
