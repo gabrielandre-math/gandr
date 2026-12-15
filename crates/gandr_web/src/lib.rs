@@ -481,6 +481,59 @@ pub fn traduzir(nome_dialeto: &str, codigo: &str) -> Json {
         .com("diagnosticos", diagnosticos_json(&t.diagnosticos, codigo))
 }
 
+/// Traduz o programa principal do projeto (e os arquivos que ele importa)
+/// para Python ou JavaScript: `{"alvo", "arquivos": [{"caminho", "conteudo"}],
+/// "erro": texto | null, "diagnosticos"}`. Com erros, `arquivos` vem vazio.
+pub fn traduzir_para(p: &ProjetoWeb, nome_alvo: &str) -> Json {
+    let vazio = |erro: String, diagnosticos: Json| {
+        Json::objeto()
+            .com("alvo", nome_alvo)
+            .com("arquivos", Json::Lista(Vec::new()))
+            .com("erro", erro)
+            .com("diagnosticos", diagnosticos)
+    };
+    let Some(alvo) = gandr_tradutores::tradutor(nome_alvo) else {
+        return vazio(
+            format!("linguagem desconhecida {nome_alvo:?} (use python ou javascript)"),
+            Json::Lista(Vec::new()),
+        );
+    };
+    let ler = |caminho: &Path| p.ler_arquivo(caminho);
+    let r = gandr_cli::traducao::traduzir_arquivo(
+        Path::new(&p.principal),
+        alvo.as_ref(),
+        &gandr_tradutores::Opcoes { forcar: false },
+        &ler,
+    );
+    let mapa = if r.modulos.is_empty() {
+        Mapa::unico(&p.principal, p.texto_principal())
+    } else {
+        Mapa::de_modulos(&r.modulos)
+    };
+    let diagnosticos = diagnosticos_no_mapa(&r.traducao.diagnosticos, &mapa);
+    if r.traducao.tem_erros() {
+        return vazio(
+            format!("o programa não foi traduzido para {}", alvo.nome()),
+            diagnosticos,
+        );
+    }
+    let arquivos = r
+        .traducao
+        .arquivos
+        .iter()
+        .map(|a| {
+            Json::objeto()
+                .com("caminho", a.caminho.clone())
+                .com("conteudo", a.conteudo.clone())
+        })
+        .collect();
+    Json::objeto()
+        .com("alvo", nome_alvo)
+        .com("arquivos", Json::Lista(arquivos))
+        .com("erro", Json::Nulo)
+        .com("diagnosticos", diagnosticos)
+}
+
 /// Explicação longa de um código de erro: `{"codigo", "titulo", "explicacao"}`
 /// (`titulo` e `explicacao` são `null` quando o código não existe).
 pub fn explicar(codigo_erro: &str) -> Json {

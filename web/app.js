@@ -1677,6 +1677,53 @@
     }
   }
 
+  // ===== ver em Python ou JavaScript ===================================================
+
+  async function mostrarTraducao() {
+    const p = atual();
+    const alvo = $('selTraducao').value;
+    const nota = $('notaTraducao');
+    const campo = $('codigoTraduzido');
+    nota.textContent = 'Traduzindo...';
+    try {
+      const r = await auxiliar.chamar('traduzirProjeto', GandrProjeto.paraVm(p, p.ativo), alvo);
+      if (r.erro) {
+        campo.value = '';
+        const ds = (r.diagnosticos || []).filter((d) => d.severidade === 'erro');
+        const linhas = ds.map((d) => `linha ${d.linha}: ${d.mensagem}${d.codigo ? ` [${d.codigo}]` : ''}`);
+        nota.textContent = [r.erro + '.', ...linhas].join(' ');
+        return;
+      }
+      const [principal, ...outros] = r.arquivos;
+      campo.value = principal ? principal.conteudo : '';
+      const apoio = outros.map((a) => a.caminho).join(', ');
+      nota.textContent = apoio
+        ? `Para rodar, o código precisa também de: ${apoio} (gerado por gandr traduzir na linha de comando).`
+        : '';
+    } catch (e) {
+      campo.value = '';
+      nota.textContent = `Não consegui traduzir: ${e.message}`;
+    }
+  }
+
+  async function abrirTraducao() {
+    const d = $('dialogoTraducao');
+    if (typeof d.showModal === 'function') d.showModal();
+    else d.setAttribute('open', '');
+    await mostrarTraducao();
+  }
+
+  async function copiarTraducao() {
+    const campo = $('codigoTraduzido');
+    try {
+      await navigator.clipboard.writeText(campo.value);
+    } catch (_) {
+      campo.select();
+      document.execCommand('copy');
+    }
+    aviso('Código copiado.');
+  }
+
   async function abrirCompartilhar() {
     const d = $('dialogoCompartilhar');
     await atualizarLink();
@@ -2448,6 +2495,9 @@
   $('btNovoProjeto').addEventListener('click', novoProjeto);
   $('btCompartilhar').addEventListener('click', abrirCompartilhar);
   $('btCopiarLink').addEventListener('click', copiarLink);
+  $('btVerTraducao').addEventListener('click', abrirTraducao);
+  $('selTraducao').addEventListener('change', mostrarTraducao);
+  $('btCopiarTraducao').addEventListener('click', copiarTraducao);
   for (const el of document.querySelectorAll('input[name="oQue"], #compartilharEntrada')) el.addEventListener('change', atualizarLink);
   window.addEventListener('hashchange', () => {
     projetoDoLink();

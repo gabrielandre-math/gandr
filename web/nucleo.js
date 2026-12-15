@@ -115,6 +115,8 @@
       usosProibidos: (codigo, nomes) => chamar('usos_proibidos', [codigo, JSON.stringify(nomes || [])]),
       // projetos de vários arquivos: {principal, arquivos: {caminho: texto}}
       verificarProjeto: (projeto) => chamar('verificar_projeto', [textoDoProjeto(projeto)]),
+      // tradução para outra linguagem: alvo é 'python' ou 'javascript'
+      traduzirProjeto: (projeto, alvo) => chamar('traduzir_projeto', [textoDoProjeto(projeto), alvo]),
       executarProjeto: (projeto, entrada, limite, semente) => {
         prepararExecucao(semente);
         return chamar('executar_projeto', [textoDoProjeto(projeto), entrada], [limite || 0]);
