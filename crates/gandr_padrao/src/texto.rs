@@ -209,6 +209,9 @@ fn aplicar_espec(vm: &mut Vm, v: &Valor, espec: Option<&str>) -> Resultado<Strin
         Some((l, c)) => (l, Some(c)),
         None => (e, None),
     };
+    // `{:05}`: com 0 antes da largura, número sem alinhamento escolhido é
+    // completado com zeros depois do sinal (-0042)
+    let zeros = alinhar.is_none() && largura.len() > 1 && largura.starts_with('0');
     let largura: usize = if largura.is_empty() {
         0
     } else {
@@ -237,7 +240,14 @@ fn aplicar_espec(vm: &mut Vm, v: &Valor, espec: Option<&str>) -> Resultado<Strin
         },
     };
     let n = grafemas::contar(&s);
-    if largura > n {
+    if largura > n && zeros && v.como_real().is_some() {
+        let falta = largura - n;
+        let (sinal, resto) = match s.strip_prefix('-') {
+            Some(r) => ("-", r),
+            None => ("", s.as_str()),
+        };
+        s = format!("{sinal}{}{resto}", "0".repeat(falta));
+    } else if largura > n {
         let falta = largura - n;
         let alinhar = alinhar.unwrap_or(if v.como_real().is_some() { '>' } else { '<' });
         s = match alinhar {

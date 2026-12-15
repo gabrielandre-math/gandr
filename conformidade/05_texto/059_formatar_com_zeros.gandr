@@ -1,0 +1,10 @@
+// `{:05}` completa números com zeros à esquerda, depois do sinal;
+// com alinhamento escolhido (`{:>05}`) ou em textos, continuam os espaços.
+escreva("{:05}|".formatar(42))
+escreva("{:05}|".formatar(-42))
+escreva("{:08.2}|".formatar(3.14159))
+escreva("{:03}|".formatar(12345))
+escreva("{:>05}|".formatar(7))
+escreva("{:05}|".formatar("ab"))
+escreva("{:0}|".formatar(9))
+escreva("Pedido nº {:06}".formatar(381))

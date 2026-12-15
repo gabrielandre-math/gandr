@@ -1,0 +1,8 @@
+erro[E1001]: esperava um nome, mas encontrei `repetir`
+ --> 108_palavra_reservada_como_escrita.gandr:2:5
+  |
+2 | var repetir = 1
+  |     ^^^^^^^ esperava um nome aqui
+  |
+  = saiba mais: gandr explicar E1001
+

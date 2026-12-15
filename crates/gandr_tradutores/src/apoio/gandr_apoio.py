@@ -2260,6 +2260,7 @@ def _aplicar_espec(v, espec):
         alinhar = e[0]
         e = e[1:]
     largura, _, casas = e.partition(".")
+    zeros = alinhar is None and len(largura) > 1 and largura.startswith("0")
     try:
         largura = int(largura) if largura else 0
     except ValueError:
@@ -2272,7 +2273,10 @@ def _aplicar_espec(v, espec):
     else:
         s = _exibir(v, False, ())
     n = len(_graf(s))
-    if largura > n:
+    if largura > n and zeros and numero:
+        sinal = "-" if s.startswith("-") else ""
+        s = sinal + "0" * (largura - n) + s[len(sinal):]
+    elif largura > n:
         falta = largura - n
         alinhar = alinhar or (">" if numero else "<")
         if alinhar == ">":
