@@ -5,7 +5,7 @@ erro[E2039]: módulo `fantasia` não encontrado
   |          ^^^^^^^^ arquivo não encontrado
   |
   = explicação: procurei o arquivo fantasia.gandr
-  = nota: módulos da biblioteca padrão: matemática, tempo, arquivos, sistema, formatos, aleatório, testes, rede, estatística
+  = nota: módulos da biblioteca padrão: matemática, tempo, arquivos, sistema, formatos, aleatório, testes, rede, estatística, cripto
   = sugestão: o caminho é relativo à pasta do arquivo que importa
   = saiba mais: gandr explicar E2039
 
