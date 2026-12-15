@@ -4,6 +4,7 @@ pub mod dap;
 pub mod depurar;
 pub mod desenhar;
 pub mod lsp;
+pub mod lti;
 pub mod novo;
 pub mod pacotes;
 pub mod similaridade;
