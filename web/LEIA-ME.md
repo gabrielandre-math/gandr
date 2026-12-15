@@ -152,6 +152,44 @@ roda o arquivo principal do projeto no trabalhador de execução (o botão Parar
 funciona), lendo só o campo de entrada. Até 400 chamadas são desenhadas; as
 outras são contadas na nota acima do desenho.
 
+## Figuras na saída
+
+A saída do programa pode trazer figuras SVG no meio do texto. É um tipo de
+saída genérico: qualquer recurso da linguagem que queira mostrar um desenho
+usa o mesmo caminho. Hoje o usam `mostrar()` dos módulos `gráfico` (tartaruga,
+tela e gráficos de dados) e `imagens`.
+
+- **Marca no texto.** A figura vai embutida na saída entre duas marcas:
+  `ESC ]gandr;figura;<tipo> BEL <conteúdo> ESC ]gandr;fim BEL` (ESC é
+  `\x1b` e BEL é `\x07`). O tipo hoje é `svg`. Do lado do Rust, quem monta a
+  marca é `gandr_vm::marca_figura(tipo, conteudo)`, e as constantes são
+  `MARCA_FIGURA_INICIO` e `MARCA_FIGURA_FIM`.
+- **Quem pede a figura.** Uma biblioteca chama
+  `vm.ambiente.mostrar_figura(tipo, conteudo)`. Se o ambiente aceitar (devolve
+  `verdadeiro`), ele já escreveu a marca; senão a biblioteca tenta o
+  observador (`Observador::figura`) e, se ninguém aceitar, escreve uma versão
+  em texto (no terminal, o gráfico em blocos e braille). O `AmbienteWeb` da
+  execução interativa sempre aceita; a `Captura` aceita só com
+  `captura.figuras = verdadeiro`.
+- **Quais execuções mostram figuras.** `executarProjeto` (o botão Executar) e a
+  execução interativa mostram figuras. `executar`, de um arquivo só, devolve a
+  versão em texto: é o caminho da conformidade (`web/testes/testar.mjs`) e dos
+  exercícios, que comparam a saída com um `.saida` de texto.
+- **Desenho na página.** `web/figuras.js` (`GandrFiguras`) separa o texto das
+  figuras (`partes`), diz se há figura (`temFigura`), tira as figuras deixando
+  só o texto (`soTexto`) e acrescenta tudo num elemento (`acrescentar(el,
+  saida)`): o texto vira nós de texto e cada SVG vira um `<div
+  class="figura">`. O SVG passa antes por uma lista de elementos e atributos
+  permitidos (sem `script`, sem `on*`, sem `foreignObject`, `href` só para
+  imagens `data:image/png;base64`), porque o conteúdo vem do programa do
+  aluno. O `app.js` usa `acrescentar` na saída final, nos trechos da execução
+  interativa e antes de pedir uma linha de `leia`.
+
+Para outro recurso mostrar figuras (por exemplo, desenhos de estruturas de
+dados): gere o SVG em Rust e chame `mostrar_figura("svg", &svg)` no ambiente,
+com uma versão em texto para quando ele recusar. Nada muda no editor. Um tipo
+novo (além de `svg`) precisa de um ramo em `GandrFiguras.acrescentar`.
+
 ## Exemplos
 
 O menu **Exemplos** mostra os programas da pasta `exemplos/` do repositório

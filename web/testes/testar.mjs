@@ -54,7 +54,7 @@ const igual = (a, b, mensagem) => confere(a === b, `${mensagem}\n  esperado: ${J
 
 const wasm = await arquivoDoSite('gandr.wasm');
 if (base) confere(/application\/wasm/.test(wasm.tipo), `o servidor manda gandr.wasm como application/wasm (veio ${wasm.tipo})`);
-for (const f of ['index.html', 'estilo.css', 'app.js', 'memoria.js', 'markdown.js', 'realce.js', 'nucleo.js', 'trabalhador.js', 'projeto.js', 'compartilhar.js', 'exemplos.js',
+for (const f of ['index.html', 'estilo.css', 'app.js', 'memoria.js', 'markdown.js', 'realce.js', 'nucleo.js', 'trabalhador.js', 'projeto.js', 'compartilhar.js', 'exemplos.js', 'figuras.js',
   'exemplos/indice.txt', 'exemplos/poo/escola/modelos/pessoa.gandr',
   'fontes/Onest-wght.ttf', 'fontes/OFL.txt', 'imagens/marca.png', 'exemplos/soma.json', 'exemplos/ola.gandr']) {
   try {
@@ -713,6 +713,19 @@ const exercicio = JSON.parse(readFileSync(join(web, 'exemplos', 'soma.json'), 'u
   const e = renderizarMarkdown(exercicio.enunciado);
   confere(e.includes('<h2>O que fazer</h2>') && e.includes('<li>'), 'markdown do exercício de exemplo', e);
   confere(!renderizarMarkdown('soma_total e nome_completo').includes('<em>'), 'markdown: sublinhado dentro de nome não vira itálico');
+}
+
+// ----- figuras na saída (web/figuras.js) ----------------------------------------------------
+
+{
+  const { partes, temFigura, soTexto } = require(join(web, 'figuras.js'));
+  const marca = (t, c) => `\x1b]gandr;figura;${t}\x07${c}\x1b]gandr;fim\x07`;
+  const saida = `antes\n${marca('svg', '<svg xmlns="http://www.w3.org/2000/svg"></svg>')}depois\n`;
+  const ps = partes(saida);
+  igual(ps.length, 3, 'figuras: a saída vira texto, figura e texto');
+  igual(ps[1].tipo === 'figura' && ps[1].formato, 'svg', 'figuras: o formato da figura');
+  igual(soTexto(saida), 'antes\ndepois\n', 'figuras: o texto sem as figuras');
+  confere(temFigura(saida) && !temFigura('sem figura'), 'figuras: temFigura');
 }
 
 // ----- conformidade pelo .wasm ------------------------------------------------------------------
