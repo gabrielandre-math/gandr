@@ -108,6 +108,11 @@
         prepararExecucao(semente);
         return chamar('rastrear_projeto', [textoDoProjeto(projeto), entrada], [maxPassos || 0]);
       },
+      // `arquivo` vazio roda todos os *.teste.gandr do projeto
+      testarProjeto: (projeto, arquivo, filtro, limite, semente) => {
+        prepararExecucao(semente);
+        return chamar('testar_projeto', [textoDoProjeto(projeto), arquivo || '', filtro || ''], [limite || 0]);
+      },
     };
   }
 

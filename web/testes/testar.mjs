@@ -68,7 +68,7 @@ const modulo = await WebAssembly.compile(wasm.bytes);
 const nomesExportados = WebAssembly.Module.exports(modulo).map((e) => e.name);
 for (const n of ['memory', 'alocar', 'liberar', 'verificar', 'executar', 'rastrear', 'formatar', 'diagrama_classes',
   'fluxograma', 'funcoes', 'traduzir', 'explicar', 'usos_proibidos', 'versao', 'definir_relogio', 'definir_semente',
-  'verificar_projeto', 'executar_projeto', 'rastrear_projeto']) {
+  'verificar_projeto', 'executar_projeto', 'rastrear_projeto', 'testar_projeto']) {
   confere(nomesExportados.includes(n), `o .wasm exporta ${n}`);
 }
 igual(WebAssembly.Module.imports(modulo).length, 0, 'o .wasm não importa nada do JavaScript');
@@ -256,6 +256,21 @@ confere(/^\d+\.\d+\.\d+/.test(g.versao()), `versão: ${g.versao()}`);
     lancou = /projeto inválido/.test(e.message);
   }
   confere(lancou, 'projeto inválido vira exceção no JavaScript');
+}
+
+// ----- aba Testes: *.teste.gandr do projeto -------------------------------------------------
+
+{
+  const contas = 'exportar função dobro(x: inteiro): inteiro {\n    retorna x * 2\n}\n';
+  const testes = 'importar { teste, afirmar } de testes\nimportar { dobro } de "contas"\n' +
+    'teste("certo", função() { afirmar.igual(dobro(2), 4) })\nteste("errado", função() {\n    afirmar.igual(dobro(2), 5)\n})\n';
+  const p = { principal: 'contas.gandr', arquivos: { 'contas.gandr': contas, 'contas.teste.gandr': testes } };
+  const r = g.testarProjeto(p, '', '', 0);
+  confere(r.passou === 1 && r.falhou === 1 && r.com_erro === 0, 'testar_projeto conta os testes', r);
+  const errado = r.arquivos[0].testes.find((t) => t.nome === 'errado');
+  confere(errado && errado.situacao === 'falhou' && errado.linha === 5 && errado.arquivo === 'contas.teste.gandr', 'teste que falhou diz arquivo e linha', errado);
+  igual(g.testarProjeto(p, '', 'certo', 0).falhou, 0, 'filtro de testes');
+  igual(g.testarProjeto({ arquivos: { 'a.gandr': 'escreva(1)\n' } }, '', '', 0).arquivos.length, 0, 'projeto sem testes');
 }
 
 // ----- projeto.js: nomes, exportar, importar e guardar -------------------------------------

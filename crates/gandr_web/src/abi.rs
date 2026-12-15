@@ -34,6 +34,7 @@
 //! | `verificar_projeto` | projeto |
 //! | `executar_projeto` | projeto, entrada, limite (`f64`) |
 //! | `rastrear_projeto` | projeto, entrada, máximo de passos (`f64`) |
+//! | `testar_projeto` | projeto, arquivo de testes (vazio: todos), filtro, limite por teste (`f64`) |
 //!
 //! Um "projeto" é o JSON `{"principal": caminho, "arquivos": {caminho: texto}}`
 //! descrito em [`crate::projeto`]. Se ele não puder ser lido, a resposta é
@@ -297,6 +298,33 @@ pub unsafe extern "C" fn rastrear_projeto(
         Ok(pr) => {
             let max = numero(max_passos).unwrap_or(0) as usize;
             responder_json(crate::rastrear_projeto(&pr, &texto(e, en), max))
+        }
+        Err(r) => r,
+    }
+}
+
+/// # Safety
+/// Cada par `(ptr, n)` precisa apontar para `n` bytes válidos.
+#[no_mangle]
+pub unsafe extern "C" fn testar_projeto(
+    p: *const u8,
+    pn: usize,
+    a: *const u8,
+    an: usize,
+    f: *const u8,
+    fl: usize,
+    limite: f64,
+) -> *mut u8 {
+    match projeto(p, pn) {
+        Ok(pr) => {
+            let apenas = texto(a, an);
+            let filtro = texto(f, fl);
+            responder_json(crate::testar_projeto(
+                &pr,
+                Some(apenas.as_ref()),
+                Some(filtro.as_ref()),
+                numero(limite),
+            ))
         }
         Err(r) => r,
     }

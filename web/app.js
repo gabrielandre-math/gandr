@@ -555,6 +555,7 @@
     $('nomeProjeto').textContent = projetoExercicio ? 'exercício' : projeto.nome;
     const ativa = caixa.querySelector('[data-ativa="sim"]');
     if (ativa && ativa.scrollIntoView) ativa.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (!$('painelTestes').hidden) atualizarPainelTestes();
   }
 
   let temporizadorProjeto = null;
@@ -592,6 +593,7 @@
     diagnosticosExtras = [];
     $('entrada').value = projeto.entrada || '';
     painelMemoria.limpar();
+    limparTestes();
     carregarAtivo({ mudou: true });
     if (!projeto.temporario) salvarAgora();
   }
@@ -1042,7 +1044,7 @@
 
   // ===== abas ==========================================================================
 
-  const ABAS = ['Saida', 'Problemas', 'Memoria', 'Diagramas', 'Exercicio'];
+  const ABAS = ['Saida', 'Problemas', 'Memoria', 'Diagramas', 'Testes', 'Exercicio'];
   function mostrarAba(nome) {
     const chave = semAcentos(nome);
     for (const a of ABAS) {
@@ -1053,6 +1055,7 @@
     }
     if (chave === 'Memoria') painelMemoria.redesenharSetas();
     if (chave === 'Diagramas') desenharDiagrama();
+    if (chave === 'Testes') atualizarPainelTestes();
   }
   for (const a of ABAS) {
     $(`aba${a}`).addEventListener('click', () => mostrarAba(a));
@@ -1077,6 +1080,8 @@
     $('btExecutar').disabled = sim;
     $('btPasso').disabled = sim;
     $('btTestar').disabled = sim;
+    $('btRodarTestes').disabled = sim;
+    $('btRodarTestesArquivo').disabled = sim || !ehArquivoDeTeste(atual() && atual().ativo);
     $('btParar').disabled = !sim;
     if (texto !== undefined) {
       const s = $('situacaoExecucao');
@@ -1557,6 +1562,7 @@
     const nome = `${nomeDeArquivo(dados.titulo)}.gandr`;
     projetoExercicio = GandrProjeto.novoProjeto(dados.titulo, [{ nome, texto: guardado !== null ? guardado : String(dados.arquivo_inicial || '') }]);
     diagnosticosExtras = [];
+    limparTestes();
     carregarAtivo({ mudou: true });
     $('entrada').value = dados.testes[0] ? dados.testes[0].entrada || '' : '';
     mostrarAba('Exercicio');
@@ -1568,6 +1574,7 @@
     salvarAgora();
     exercicio = null;
     projetoExercicio = null;
+    limparTestes();
     $('abaExercicio').hidden = true;
     diagnosticosExtras = diagnosticosExtras.filter((d) => !d.proibida);
     redesenharMarcas();
@@ -1730,6 +1737,155 @@
     }
   }
 
+  // ===== aba Testes (arquivos *.teste.gandr do projeto) ==================================
+
+  const ehArquivoDeTeste = (nome) => /\.teste\.gandr$/.test(nome || '');
+  let ultimoResultadoTestes = null;
+
+  /** Mostra ou esconde a explicação de como escrever testes e acerta os botões. */
+  function atualizarPainelTestes() {
+    const p = atual();
+    const tem = !!p && p.arquivos.some((a) => ehArquivoDeTeste(a.nome));
+    $('testesVazio').hidden = tem;
+    $('btCriarTeste').hidden = !!projetoExercicio;
+    $('btRodarTestes').disabled = rodando || !tem;
+    $('btRodarTestesArquivo').disabled = rodando || !ehArquivoDeTeste(p && p.ativo);
+    if (!tem) {
+      $('resumoTestesProjeto').textContent = '';
+      $('resumoTestesProjeto').className = 'resumo-testes';
+      $('resultadoTestes').textContent = '';
+      $('contaTestes').hidden = true;
+    } else if (!ultimoResultadoTestes) {
+      const n = p.arquivos.filter((a) => ehArquivoDeTeste(a.nome)).length;
+      $('resumoTestesProjeto').className = 'resumo-testes';
+      $('resumoTestesProjeto').textContent = `${n} ${n === 1 ? 'arquivo' : 'arquivos'} de testes. Clique em Rodar testes.`;
+    }
+  }
+
+  function limparTestes() {
+    ultimoResultadoTestes = null;
+    $('resultadoTestes').textContent = '';
+    $('contaTestes').hidden = true;
+    atualizarPainelTestes();
+  }
+
+  function plural(n, um, varios) {
+    return `${n} ${n === 1 ? um : varios}`;
+  }
+
+  function desenharResultadoTestes(r) {
+    const caixa = $('resultadoTestes');
+    caixa.textContent = '';
+    const resumo = $('resumoTestesProjeto');
+    const total = r.passou + r.falhou + r.pulado;
+    const partes = [`${plural(r.passou, 'passou', 'passaram')} de ${plural(total, 'teste', 'testes')}`];
+    if (r.falhou) partes.push(plural(r.falhou, 'falhou', 'falharam'));
+    if (r.pulado) partes.push(plural(r.pulado, 'pulado', 'pulados'));
+    if (r.com_erro) partes.push(`${plural(r.com_erro, 'arquivo', 'arquivos')} com erro`);
+    const ok = !r.falhou && !r.com_erro;
+    resumo.className = `resumo-testes ${ok ? 'tudo-certo' : 'falhou'}`;
+    resumo.textContent = r.arquivos.length ? `${partes.join(', ')}.` : 'Nenhum arquivo de testes para rodar.';
+    const conta = $('contaTestes');
+    conta.hidden = ok;
+    conta.textContent = String(r.falhou + r.com_erro);
+    for (const a of r.arquivos) {
+      const cab = criar('h3', 'arquivo-testes');
+      const abrir = criar('button', 'link-linha', a.arquivo);
+      abrir.type = 'button';
+      abrir.title = 'Abrir o arquivo';
+      abrir.addEventListener('click', () => abrirAba(a.arquivo));
+      cab.appendChild(abrir);
+      const p = a.testes.filter((t) => t.situacao === 'passou').length;
+      cab.appendChild(criar('span', 'nota', `${p} de ${a.testes.length}`));
+      caixa.appendChild(cab);
+      if (!a.compilou) {
+        const alvo = criar('div');
+        mostrarErrosDeCompilacao(alvo, a.diagnosticos || []);
+        const titulo = alvo.querySelector('.titulo-erro');
+        if (titulo) titulo.textContent = 'O arquivo de testes tem erros e não foi executado.';
+        caixa.appendChild(alvo);
+      } else if (a.erro) {
+        const alvo = criar('div');
+        mostrarErroExecucao(alvo, { erro: a.erro, diagnosticos: a.diagnosticos || [] });
+        const titulo = alvo.querySelector('.titulo-erro');
+        if (titulo) titulo.textContent = `fora dos testes, erro ${a.erro.codigo}: ${a.erro.mensagem}`;
+        caixa.appendChild(alvo);
+      }
+      if (!a.testes.length) {
+        if (a.compilou && !a.erro) caixa.appendChild(criar('p', 'nota', 'Nenhum teste neste arquivo (ou nenhum passou no filtro).'));
+        continue;
+      }
+      const lista = criar('ol', 'lista-testes');
+      for (const t of a.testes) {
+        const li = criar('li', t.situacao);
+        const c = criar('div', 'cabeca-teste');
+        c.appendChild(criar('strong', '', t.nome_completo));
+        c.appendChild(criar('span', 'estado', t.situacao));
+        li.appendChild(c);
+        if (t.mensagem) li.appendChild(criar('pre', 'mensagem-teste', t.mensagem));
+        if (t.linha) {
+          const lugar = criar('p', 'nota');
+          lugar.appendChild(linkDeLinha(t.linha, t.coluna, `${t.arquivo}, linha ${t.linha}`, t.arquivo));
+          li.appendChild(lugar);
+        }
+        if (t.saida) {
+          const det = criar('details', 'detalhe-teste');
+          det.appendChild(criar('summary', '', 'o que o teste escreveu'));
+          det.appendChild(criar('pre', 'bloco-entrada', t.saida));
+          li.appendChild(det);
+        }
+        lista.appendChild(li);
+      }
+      caixa.appendChild(lista);
+    }
+  }
+
+  async function rodarTestesDoProjeto(soEste) {
+    if (rodando) return;
+    salvarAgora();
+    const p = atual();
+    if (!p) return;
+    mostrarAba('Testes');
+    const arquivo = soEste ? p.ativo : '';
+    if (soEste && !ehArquivoDeTeste(arquivo)) return aviso('Abra um arquivo .teste.gandr para rodar só ele.');
+    definirRodando(true, 'Rodando os testes...');
+    $('resumoTestesProjeto').className = 'resumo-testes';
+    $('resumoTestesProjeto').textContent = 'Rodando os testes...';
+    const inicio = performance.now();
+    try {
+      const r = await execucao.chamar('testarProjeto', GandrProjeto.paraVm(p), arquivo, $('filtroTestes').value.trim(), 0);
+      ultimoResultadoTestes = r;
+      desenharResultadoTestes(r);
+      const ms = Math.round(performance.now() - inicio);
+      definirRodando(false, `Testes: ${r.passou} passaram, ${r.falhou} falharam (${ms} ms).`);
+    } catch (e) {
+      const texto = e.parado ? 'Testes interrompidos.' : `Falha: ${e.message}`;
+      $('resumoTestesProjeto').textContent = texto;
+      definirRodando(false, texto);
+    }
+  }
+
+  /** Cria um arquivo de testes para o arquivo principal, com um exemplo. */
+  function criarArquivoDeTeste() {
+    if (projetoExercicio) return;
+    const base = projeto.principal.replace(/\.gandr$/, '');
+    const nomes = projeto.arquivos.map((a) => a.nome);
+    let nome = `${base}.teste.gandr`;
+    for (let i = 2; nomes.includes(nome); i++) nome = `${base}${i}.teste.gandr`;
+    const modulo = nomeBase(base);
+    const texto =
+      'importar { teste, afirmar } de testes\n' +
+      `// importar { minhaFunção } de "${modulo}"\n\n` +
+      'teste("um exemplo", função() {\n    afirmar.igual(1 + 1, 2)\n})\n';
+    guardarEstadoAba();
+    GandrProjeto.criarArquivo(projeto, nome, texto);
+    delete projeto.temporario;
+    carregarAtivo();
+    salvarAgora();
+    atualizarPainelTestes();
+    aviso(`Arquivo criado: ${nome}`);
+  }
+
   function textoDaResposta(nome) {
     const limpar = (s) => String(s).replace(/[\r\n]+/g, ' ').trim();
     let codigo = ta.value;
@@ -1812,6 +1968,12 @@
   $('btExecutar').addEventListener('click', executar);
   $('btPasso').addEventListener('click', passoAPasso);
   $('btParar').addEventListener('click', parar);
+  $('btRodarTestes').addEventListener('click', () => rodarTestesDoProjeto(false));
+  $('btRodarTestesArquivo').addEventListener('click', () => rodarTestesDoProjeto(true));
+  $('btCriarTeste').addEventListener('click', criarArquivoDeTeste);
+  $('filtroTestes').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') rodarTestesDoProjeto(false);
+  });
   $('btFormatar').addEventListener('click', formatar);
   $('btDiagramas').addEventListener('click', () => mostrarAba('Diagramas'));
   $('btAtualizarDiagrama').addEventListener('click', desenharDiagrama);
