@@ -386,7 +386,7 @@ gandr/
 │  └─ gandr_web/            o núcleo em WebAssembly do editor web
 ├─ web/                     o editor web (site estático)
 ├─ editores/                extensão do VS Code e gramática tree-sitter
-├─ terceiros/delegua/       testes de dialetos vindos da Delégua, com a licença MIT original
+├─ terceiros/delegua/       testes da Delégua e dos seus dialetos, com a licença MIT original
 ├─ conformidade/            programas com a saída e as mensagens esperadas
 ├─ exemplos/                programas de exemplo, testados
 ├─ gramatica/gandr.ebnf     gramática do que o parser aceita hoje
@@ -424,7 +424,7 @@ Mensagens, comentários e documentação são escritos em português do Brasil.
 
 A [Delégua](https://github.com/DesignLiquido/delegua) mostrou que existe espaço para uma linguagem de programação em português levada a sério, e o Gandr se propõe a cobrir tudo o que ela oferece. A análise que orientou a especificação comparou os dois recurso por recurso.
 
-O Gandr é uma implementação nova, em Rust, com outra arquitetura: verificação de tipos antes da execução e máquina virtual de bytecode, em vez de interpretação da árvore. O código do Gandr foi escrito do zero. A única coisa aproveitada da Delégua são os programas de teste dos dialetos VisuAlg e Portugol Studio, usados para conferir os tradutores: eles ficam em [`terceiros/delegua`](terceiros/delegua) com a licença MIT original e o aviso de direitos autorais da Design Líquido, registrados em [`NOTICE`](NOTICE).
+O Gandr é uma implementação nova, em Rust, com outra arquitetura: verificação de tipos antes da execução e máquina virtual de bytecode, em vez de interpretação da árvore. O código do Gandr foi escrito do zero. A única coisa aproveitada da Delégua são programas de teste (dos dialetos VisuAlg e Portugol Studio e uma amostra dos testes do interpretador da própria Delégua), usados para conferir os tradutores: eles ficam em [`terceiros/delegua`](terceiros/delegua) com a licença MIT original e o aviso de direitos autorais da Design Líquido, registrados em [`NOTICE`](NOTICE).
 
 ## Licença
 

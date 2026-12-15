@@ -553,3 +553,48 @@ fn auxiliares_compilam() {
         .collect();
     assert!(erros.is_empty(), "{erros:#?}");
 }
+
+#[test]
+fn traducao_enxuta() {
+    // variáveis que só guardam inteiros ficam inteiras, sem conversão nem parênteses
+    let (t, saida) = rodar(
+        Dialeto::Delegua,
+        "var soma = 0\npara (var i = 0; i < 4; i++) {\n    soma = soma + i * 2\n}\nescreva(soma)\nvar x = 1\nx = x / 2\nescreva(x, verdadeiro)\nescreva((1 + 2) * 3)\n",
+        "",
+    );
+    assert_eq!(saida, "12\n0.5 verdadeiro\n9\n");
+    for linha in [
+        "var soma: inteiro = 0",
+        "soma = soma + (i * 2)",
+        "escreva(soma)",
+        "var x: qualquer = 1",
+        "escreva(_g_dl_texto(x), verdadeiro)",
+        "escreva((1 + 2) * 3)",
+    ] {
+        assert!(
+            t.codigo.contains(linha),
+            "falta `{linha}` em:\n{}",
+            t.codigo
+        );
+    }
+    assert!(!t.codigo.contains("_g_dl_somar"), "{}", t.codigo);
+    // `escreva("...\n")` sem quebra vira um `escreva` com a quebra do Gandr
+    let (t, saida) = rodar(
+        Dialeto::PortugolStudio,
+        "programa {\n\tfuncao inicio() {\n\t\tinteiro n = 3\n\t\tescreva(\"n = \", n, \"\\n\")\n\t\tescreva(\"fim\\n\")\n\t\tescreva(\"\\\\n\")\n\t}\n}\n",
+        "",
+    );
+    assert_eq!(saida, "n = 3\nfim\n\\n");
+    assert!(
+        t.codigo.contains("escreva(\"n = \", n, separador: \"\")"),
+        "{}",
+        t.codigo
+    );
+    assert!(t.codigo.contains("escreva(\"fim\")"), "{}", t.codigo);
+    assert!(
+        t.codigo.contains("escreva(\"\\\\n\", fim: \"\")"),
+        "{}",
+        t.codigo
+    );
+    assert!(!t.codigo.contains("\n\n\n"), "{}", t.codigo);
+}
