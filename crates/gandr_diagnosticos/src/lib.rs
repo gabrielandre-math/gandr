@@ -8,6 +8,7 @@
 
 mod catalogo;
 mod fonte;
+pub mod grafemas;
 mod render;
 
 pub use catalogo::{explicacao_longa, titulo_do_codigo, CODIGOS};
