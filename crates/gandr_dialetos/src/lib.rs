@@ -28,6 +28,7 @@ mod emissor;
 mod lexico;
 mod pitugues;
 mod portugol;
+mod potigol;
 mod recuo;
 mod saida;
 mod visualg;
@@ -314,6 +315,7 @@ pub fn traduzir(d: Dialeto, nome: &str, texto: &str) -> Traducao {
         }
         Dialeto::Delegua => delegua::traduzir(nome, texto),
         Dialeto::Pitugues => pitugues::traduzir(nome, texto),
+        Dialeto::Potigol => potigol::traduzir(nome, texto),
         _ => Traducao {
             codigo: String::new(),
             diagnosticos: vec![Diagnostico::erro(

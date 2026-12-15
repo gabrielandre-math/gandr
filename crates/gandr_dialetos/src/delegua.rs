@@ -61,6 +61,9 @@ pub(crate) enum ExK {
     Novo(Box<Ex>),
     /// `condição ? valor : outro` (o `se` como expressão de outros dialetos).
     Ternario(Box<Ex>, Box<Ex>, Box<Ex>),
+    /// Chamada direta de uma função da biblioteca do Gandr (`ordenado(v)`),
+    /// que outros dialetos produzem a partir dos nomes deles.
+    Nativa(&'static str, Vec<Ex>),
 }
 
 #[derive(Debug, Clone)]
@@ -1401,6 +1404,10 @@ impl Emissor {
                 let t = if ta == tb { ta } else { Tipo::Desconhecido };
                 (format!("({sc} ? {sa} : {sb})"), t)
             }
+            ExK::Nativa(n, args) => {
+                let sa = self.args(args);
+                (format!("{n}({sa})"), Tipo::Desconhecido)
+            }
         }
     }
 
@@ -2070,6 +2077,7 @@ fn usos_ex(e: &Ex, u: &mut Usos) {
             usos_ex(a, u);
             usos_ex(b, u);
         }
+        ExK::Nativa(_, args) => args.iter().for_each(|x| usos_ex(x, u)),
         _ => {}
     }
 }
@@ -2241,6 +2249,7 @@ fn coletar_ex(e: &Ex, em: &mut Emissor) {
             coletar_ex(a, em);
             coletar_ex(b, em);
         }
+        ExK::Nativa(_, args) => args.iter().for_each(|x| coletar_ex(x, em)),
         _ => {}
     }
 }

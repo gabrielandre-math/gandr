@@ -1,0 +1,16 @@
+numeros = [4, 8, 15, 16, 23, 42]
+escreva numeros[1], numeros[6], numeros.tamanho
+escreva numeros.cabeça, numeros.último
+escreva numeros.cauda
+escreva numeros.contém(15), numeros.contém(7)
+escreva numeros.posição(16)
+escreva numeros.pegue(2), numeros.descarte(4)
+escreva [3, 1, 2].ordene
+escreva [1, 2, 3].inverta
+escreva [].vazia, numeros.vazia
+nome = "Leonardo"
+escreva nome.maiúsculo, nome.minúsculo, nome.tamanho
+escreva nome[1]
+escreva "a-b-c".divida("-")
+escreva ["x", "y"].junte(", ")
+escreva "42".inteiro + 1, 7.texto + "!"
