@@ -5,9 +5,9 @@ erro[E3081]: ErroDeEstrutura: a mochila recebeu 3 pesos e 2 valores
   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
   |
   = pilha de chamadas (a mais recente primeiro):
-      em conferirMochila (biblioteca/algoritmos.gandr:877:9)
-      em tabelaDaMochila (biblioteca/algoritmos.gandr:894:5)
-      em mochila (biblioteca/algoritmos.gandr:923:13)
+      em conferirMochila (biblioteca/algoritmos.gandr:875:9)
+      em tabelaDaMochila (biblioteca/algoritmos.gandr:892:5)
+      em mochila (biblioteca/algoritmos.gandr:921:13)
       em principal (mochila_invalida.gandr:5:9)
   = explicação: cada item tem um peso e um valor, nas mesmas posições dos dois vetores
   = sugestão: confira se os dois vetores têm o mesmo tamanho

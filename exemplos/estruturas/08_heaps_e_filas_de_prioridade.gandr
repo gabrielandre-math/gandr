@@ -12,6 +12,7 @@ para x em [7, 2, 9, 4, 1, 8] {
     escreva("inseriu", x, "->", h.itens)
 }
 escreva("topo:", h.topo())
+desenhar(h)
 escreva("tirando em ordem:", h.emOrdem())
 
 // construir de baixo para cima é O(n)

@@ -774,6 +774,15 @@ impl<'a> Ctx<'a> {
                 }
             }
         }
+        // Todas as arestas com peso 1 (o padrão do `Grafo` do módulo
+        // `estruturas`, que guarda sempre o peso): o grafo não é ponderado e
+        // os pesos não aparecem.
+        let um = |p: &Option<String>| matches!(p.as_deref(), Some("1" | "1.0"));
+        if !brutas.is_empty() && brutas.iter().all(|(_, _, p)| um(p)) {
+            for b in &mut brutas {
+                b.2 = None;
+            }
+        }
         let simetrico = brutas
             .iter()
             .all(|(a, b, p)| brutas.iter().any(|(c, d, q)| c == b && d == a && p == q));

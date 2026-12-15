@@ -70,7 +70,7 @@ pub fn fonte(nome: &str) -> Result<String, String> {
             lista()
         ));
     };
-    let codigo = gandr_cli::fonte_embutida(m);
+    let codigo = m.codigo.to_string();
     match item {
         None => Ok(codigo),
         Some(i) => gandr_padrao_gandr::trecho(&codigo, i).ok_or_else(|| {

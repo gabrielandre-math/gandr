@@ -5,8 +5,8 @@ erro[E3081]: ErroDeEstrutura: o algoritmo de Dijkstra não aceita a aresta b -> 
   |         ^^^^^^^^^^^^^^^^ o erro aconteceu aqui
   |
   = pilha de chamadas (a mais recente primeiro):
-      em dijkstraCompleto (biblioteca/algoritmos.gandr:689:17)
-      em dijkstra (biblioteca/algoritmos.gandr:668:13)
+      em dijkstraCompleto (biblioteca/algoritmos.gandr:687:17)
+      em dijkstra (biblioteca/algoritmos.gandr:666:13)
       em principal (dijkstra_peso_negativo.gandr:9:9)
   = explicação: Dijkstra fecha cada vértice na primeira vez em que ele sai da fila, contando que nenhum caminho por arestas negativas vai melhorar a distância depois
   = sugestão: use `bellmanFord(g, origem)`, que aceita pesos negativos

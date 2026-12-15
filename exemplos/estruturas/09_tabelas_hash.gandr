@@ -15,6 +15,7 @@ escreva("caderno fica no balde", estoque.baldeDe("caderno"))
 // mais uma chave passa de 0,75 e a tabela dobra
 estoque["borracha"] = 8
 escreva("capacidade agora:", estoque.capacidade(), "| baldes:", estoque.baldes)
+desenhar(estoque)
 escreva("estoque de régua:", estoque.obterOu("régua", 0))
 
 var aberta = novo TabelaHashAberta<inteiro, texto>(8)

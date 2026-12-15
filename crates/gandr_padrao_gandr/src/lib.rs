@@ -63,29 +63,6 @@ pub fn eh_chave_embutida(chave: &str) -> bool {
     chave.starts_with(PREFIXO)
 }
 
-/// Linhas de ligação: `// desenhar: código` vira `código` quando a função
-/// global indicada existe na biblioteca (por exemplo `desenhar`, dos
-/// desenhos de estruturas). Enquanto ela não existe, a linha continua um
-/// comentário e o módulo funciona do mesmo jeito, sem desenho.
-pub fn com_ligacoes(codigo: &str, existe: &dyn Fn(&str) -> bool) -> String {
-    let mut r = String::with_capacity(codigo.len());
-    for linha in codigo.split_inclusive('\n') {
-        let recuo = linha.len() - linha.trim_start().len();
-        let resto = &linha[recuo..];
-        if let Some(chamada) = resto.strip_prefix("// ligação ") {
-            if let Some((funcao, codigo)) = chamada.split_once(": ") {
-                if existe(funcao.trim()) {
-                    r.push_str(&linha[..recuo]);
-                    r.push_str(codigo);
-                    continue;
-                }
-            }
-        }
-        r.push_str(linha);
-    }
-    r
-}
-
 /// O trecho do código que declara `nome` (classe, função ou constante
 /// exportada), com os comentários `///` e decoradores logo acima.
 pub fn trecho(codigo: &str, nome: &str) -> Option<String> {
@@ -183,16 +160,6 @@ mod testes {
         assert!(modulo("matemática").is_none());
         assert!(eh_chave_embutida(&chave(modulo("estruturas").unwrap())));
         assert!(!eh_chave_embutida("pasta/estruturas.gandr"));
-    }
-
-    #[test]
-    fn ligacoes_so_viram_codigo_quando_a_funcao_existe() {
-        let c = "a()\n    // ligação desenhar: desenhar(v)\nb()\n";
-        assert_eq!(com_ligacoes(c, &|_| false), c);
-        assert_eq!(
-            com_ligacoes(c, &|f| f == "desenhar"),
-            "a()\n    desenhar(v)\nb()\n"
-        );
     }
 
     #[test]

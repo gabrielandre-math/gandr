@@ -5,7 +5,7 @@ erro[E3081]: ErroDeEstrutura: não conheço a escolha de pivô "aleatório"
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
   |
   = pilha de chamadas (a mais recente primeiro):
-      em ordenarRápido (biblioteca/algoritmos.gandr:189:9)
+      em ordenarRápido (biblioteca/algoritmos.gandr:187:9)
       em principal (pivo_desconhecido.gandr:6:1)
   = explicação: o pivô da ordenação rápida pode ser "último", "primeiro", "meio" ou "mediana" (mediana de três)
   = sugestão: escreva, por exemplo, `ordenarRápido(v, pivô: "mediana")`

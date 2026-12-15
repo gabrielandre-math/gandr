@@ -26,6 +26,7 @@ escreva("3 4 + 2 * =", avaliar("3 4 + 2 *"))
 // fila de atendimento
 var fila = novo Fila<texto>()
 para nome em ["Ana", "Bia", "Caio"] { fila.enfileirar(nome) }
+desenhar(fila)
 enquanto não fila.vazio() {
     escreva("atendendo", fila.desenfileirar(), "| esperando:", fila)
 }

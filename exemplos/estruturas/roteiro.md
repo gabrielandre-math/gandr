@@ -1,6 +1,6 @@
 # Roteiro de Estruturas de Dados
 
-Uma aula por arquivo, todos com `#nível estruturas`. Cada aula mostra a ideia à mão quando cabe e depois a versão da biblioteca (`importar { ... } de estruturas`, `importar tudo como alg de algoritmos`). Rode com `gandr exemplos/estruturas/01_vetores_e_complexidade.gandr`; `gandr ajuda estruturas.Pilha` mostra a documentação de uma estrutura e `gandr fonte estruturas.Pilha` mostra o código dela.
+Uma aula por arquivo, todos com `#nível estruturas`. Cada aula mostra a ideia à mão quando cabe e depois a versão da biblioteca (`importar { ... } de estruturas`, `importar tudo como alg de algoritmos`). Rode com `gandr exemplos/estruturas/01_vetores_e_complexidade.gandr`; `gandr ajuda estruturas.Pilha` mostra a documentação de uma estrutura e `gandr fonte estruturas.Pilha` mostra o código dela. As aulas chamam `desenhar(...)` para mostrar a estrutura como figura: no terminal sai um desenho em texto e no editor web sai o desenho em SVG.
 
 | Aula | Arquivo | Assuntos |
 |---|---|---|

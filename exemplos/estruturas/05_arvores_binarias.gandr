@@ -7,6 +7,7 @@ importar { ÁrvoreBinária, NóBinário } de estruturas
 var a = novo ÁrvoreBinária<texto>()
 para x em ["+", "*", "-", "2", "3", "7", "1"] { a.inserir(x) }
 escreva(a)
+desenhar(a)
 escreva("pré-ordem:", a.preOrdem())
 escreva("em ordem:", a.emOrdem())
 escreva("pós-ordem:", a.pósOrdem())
