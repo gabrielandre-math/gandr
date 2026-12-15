@@ -869,8 +869,10 @@ impl Dicas<'_> {
             desvio |= matches!(
                 i.tipo,
                 InstrK::Se { .. }
+                    | InstrK::SeVar { .. }
                     | InstrK::Escolha { .. }
                     | InstrK::Enquanto { .. }
+                    | InstrK::EnquantoVar { .. }
                     | InstrK::Fazer { .. }
                     | InstrK::Repita { .. }
                     | InstrK::ParaNumerico { .. }
