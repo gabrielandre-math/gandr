@@ -21,7 +21,7 @@ name = "gandr"
 scope = "source.gandr"
 injection-regex = "gandr"
 file-types = ["gandr"]
-roots = ["gandr.toml"]
+roots = ["pacote.toml"]
 comment-token = "//"
 block-comment-tokens = { start = "/*", end = "*/" }
 indent = { tab-width = 4, unit = "    " }
