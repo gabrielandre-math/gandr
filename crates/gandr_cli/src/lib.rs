@@ -274,6 +274,20 @@ fn importacoes_dinamicas(texto: &str, base: u32) -> Vec<(String, Span)> {
         .collect()
 }
 
+/// O código de um módulo embutido (`estruturas`, `algoritmos`), com as
+/// linhas de ligação ligadas para as funções globais que existem nesta
+/// versão da biblioteca (ver `gandr_padrao_gandr::com_ligacoes`).
+pub fn fonte_embutida(m: &gandr_padrao_gandr::ModuloEmbutido) -> String {
+    gandr_padrao_gandr::com_ligacoes(m.codigo, &|f| {
+        gandr_semantica::NATIVAS.iter().any(|n| n.nome == f)
+    })
+}
+
+/// O módulo é um dos módulos da biblioteca escritos em Gandr?
+pub fn eh_modulo_embutido(m: &Modulo) -> bool {
+    gandr_padrao_gandr::eh_chave_embutida(&m.chave)
+}
+
 /// Módulos da biblioteca padrão (não são arquivos).
 fn eh_padrao(nome: &str) -> bool {
     let n = sem_acentos(nome);
@@ -372,14 +386,23 @@ impl Carregador<'_> {
         let chave = caminho.to_string_lossy().to_string();
         let base = self.proxima_base;
         self.proxima_base += texto.len() as u32 + 1;
-        // os arquivos de um pacote usam o nível do manifesto do pacote, não o da turma
-        let (texto_analise, nivel) = match self.opcoes.pacotes.dono(caminho) {
-            Some(p) => pacote::preparar(&texto, p.nivel.as_deref(), None),
-            None => pacote::preparar(
-                &texto,
-                self.opcoes.nivel.as_deref(),
-                self.opcoes.pacote.as_ref(),
-            ),
+        // os módulos embutidos têm sempre o próprio `#nível`: o nível imposto
+        // ao programa e os níveis da turma valem só para o código do aluno;
+        // os arquivos de um pacote usam o nível do manifesto do pacote
+        let (texto_analise, nivel) = if gandr_padrao_gandr::eh_chave_embutida(&chave) {
+            (
+                std::borrow::Cow::Borrowed(texto.as_str()),
+                pacote::NivelEfetivo::DoArquivo,
+            )
+        } else {
+            match self.opcoes.pacotes.dono(caminho) {
+                Some(p) => pacote::preparar(&texto, p.nivel.as_deref(), None),
+                None => pacote::preparar(
+                    &texto,
+                    self.opcoes.nivel.as_deref(),
+                    self.opcoes.pacote.as_ref(),
+                ),
+            }
         };
         let mut r = gandr_sintaxe::analisar_modulo(&texto_analise, self.proximo_id, base);
         drop(texto_analise);
@@ -418,6 +441,12 @@ impl Carregador<'_> {
         for (modulo, eh_caminho, span_modulo, dinamico) in pedidos {
             if (!eh_caminho || dinamico) && eh_padrao(modulo) {
                 continue;
+            }
+            if !eh_caminho {
+                if let Some(m) = gandr_padrao_gandr::modulo(modulo) {
+                    self.carregar_embutido(m, modulo, &mut resolucao);
+                    continue;
+                }
             }
             let alvo = match self.opcoes.pacotes.resolver(caminho, modulo) {
                 dependencias::Resolvido::Arquivo(p) => p,
@@ -523,6 +552,26 @@ impl Carregador<'_> {
         });
     }
 
+    /// `importar { Pilha } de estruturas`: o módulo é escrito em Gandr e o
+    /// texto vem embutido no binário, com uma chave que não é de arquivo.
+    fn carregar_embutido(
+        &mut self,
+        m: &'static gandr_padrao_gandr::ModuloEmbutido,
+        pedido: &str,
+        resolucao: &mut HashMap<String, String>,
+    ) {
+        let ck = gandr_padrao_gandr::chave(m);
+        if self.em_andamento.contains(&ck) {
+            return;
+        }
+        resolucao.insert(pedido.to_string(), ck.clone());
+        self.estaticos.insert(ck.clone());
+        if !self.feitos.contains_key(&ck) {
+            let nome = gandr_padrao_gandr::nome_de_arquivo(m);
+            self.carregar(Path::new(&ck), nome, fonte_embutida(m));
+        }
+    }
+
     /// Marca os módulos pedidos por `importar("nome")`. O principal (base 0)
     /// sempre roda no início.
     fn marcar_dinamicos(&mut self) {
@@ -599,7 +648,14 @@ pub fn compilar_projeto_com(
         }
         let a = gandr_semantica::verificar(&m.arvore, &mut ctx);
         ctx.modulos.insert(m.chave.clone(), a.exportados.clone());
-        diags.extend(a.diagnosticos.iter().cloned());
+        // avisos e dicas dos módulos embutidos não são do aluno
+        let embutido = eh_modulo_embutido(m);
+        diags.extend(
+            a.diagnosticos
+                .iter()
+                .filter(|d| !embutido || d.eh_erro())
+                .cloned(),
+        );
         analises.push(a);
     }
     pacote::aplicar_niveis_proprios(&modulos, &mut diags);
@@ -646,9 +702,23 @@ pub fn executar_projeto(vm: &mut Vm, p: &Projeto) -> Result<(), ErroExec> {
         if p.dinamicos.iter().any(|d| d.proto == i && d.so_dinamico) {
             continue;
         }
-        vm.executar(proto.clone(), p.nglobais)?;
+        vm.executar(proto.clone(), p.nglobais)
+            .map_err(|e| erro_na_chamada(e, &p.modulos))?;
     }
     Ok(())
+}
+
+/// Um erro que aconteceu dentro de um módulo embutido (`estruturas`,
+/// `algoritmos`) aponta para a linha do aluno que chamou a operação; o
+/// trecho do módulo continua na pilha de chamadas.
+pub fn erro_na_chamada(mut e: ErroExec, modulos: &[Modulo]) -> ErroExec {
+    let embutido = |pos: u32| modulo_de(modulos, pos).is_some_and(eh_modulo_embutido);
+    if e.span.is_some_and(|s| embutido(s.inicio)) {
+        if let Some((_, s)) = e.pilha.iter().find(|(_, s)| !embutido(s.inicio)) {
+            e.span = Some(*s);
+        }
+    }
+    e
 }
 
 pub fn modulo_de(modulos: &[Modulo], pos: u32) -> Option<&Modulo> {
@@ -692,10 +762,13 @@ pub fn renderizar_no_projeto(d: &Diagnostico, modulos: &[Modulo], estilo: Estilo
                 funcao: q.funcao.clone(),
                 span: deslocar(q.span, m.base),
             },
-            Some(o) => Quadro {
-                funcao: format!("{} (em {})", q.funcao, o.fonte.nome),
-                span: Span::default(),
-            },
+            Some(o) => {
+                let p = o.fonte.posicao(q.span.inicio.saturating_sub(o.base));
+                Quadro {
+                    funcao: format!("{} ({}:{}:{})", q.funcao, o.fonte.nome, p.linha, p.coluna),
+                    span: Span::default(),
+                }
+            }
             None => q.clone(),
         })
         .collect();

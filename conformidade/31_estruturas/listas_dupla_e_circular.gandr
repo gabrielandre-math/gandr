@@ -1,0 +1,22 @@
+#nível estruturas
+// Lista duplamente ligada (com `anterior` e `cauda`) e lista circular.
+importar { ListaDuplamenteLigada, ListaCircular } de estruturas
+
+var ld = novo ListaDuplamenteLigada<texto>()
+ld.adicionar("b")
+ld.inserirNoInício("a")
+ld.inserirNoFim("d")
+ld.inserirEm(2, "c")
+escreva(ld, ld.tamanho(), ld.paraVetorInvertido())
+escreva(ld.cauda!.anterior!.valor, ld[1])
+escreva(ld.removerEm(1), ld.removerDoInício(), ld.removerDoFim(), ld)
+
+var lc = novo ListaCircular<inteiro>()
+para i de 1 até 4 { lc.adicionar(i) }
+lc.inserirNoInício(0)
+escreva(lc, lc.tamanho())
+lc.girar()
+lc.girar()
+escreva(lc, lc.primeiro())
+escreva(lc.removerDoInício(), lc)
+para x em lc { escreva(x) }

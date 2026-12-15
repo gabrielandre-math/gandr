@@ -120,7 +120,13 @@ pub fn analisar(
         }));
         match r {
             Ok(a) => {
-                semanticos.extend(a.diagnosticos.iter().cloned());
+                let embutido = crate::eh_modulo_embutido(m);
+                semanticos.extend(
+                    a.diagnosticos
+                        .iter()
+                        .filter(|d| !embutido || d.eh_erro())
+                        .cloned(),
+                );
                 analises.push(Some(a));
             }
             Err(_) => analises.push(None),

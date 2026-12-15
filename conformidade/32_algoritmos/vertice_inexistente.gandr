@@ -1,0 +1,8 @@
+#nível estruturas
+// Começar uma busca num vértice que não está no grafo é o erro E3081.
+importar { Grafo } de estruturas
+importar { buscaEmLargura } de algoritmos
+
+var g = novo Grafo<texto>()
+g.adicionarAresta("A", "B")
+escreva(buscaEmLargura(g, "Z"))

@@ -1,0 +1,13 @@
+[package]
+name = "gandr_padrao_gandr"
+description = "Módulos da biblioteca padrão escritos no próprio Gandr (estruturas e algoritmos), embutidos no binário"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+gandr_diagnosticos = { path = "../gandr_diagnosticos" }
+
+[lints]
+workspace = true

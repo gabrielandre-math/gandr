@@ -1,0 +1,41 @@
+#nível estruturas
+// Aula 1: vetores e complexidade.
+// Acessar uma posição do vetor custa O(1); procurar um valor custa O(n) se o
+// vetor está bagunçado e O(log n) se está em ordem. `medir` e `contar
+// operações` mostram a diferença sem cronômetro.
+importar { buscaLinear, buscaBinária } de algoritmos
+
+função crescente(n: inteiro): inteiro[] {
+    var v: inteiro[] = []
+    para i de 1 até n { v.adicionar(2 * i) }
+    retorna v
+}
+
+var v = crescente(1000)
+escreva("v[499] =", v[499])
+
+// a busca linear compara um a um; a binária descarta metade a cada passo
+var linear = medir { buscaLinear(v, 1998) }
+var binária = medir { buscaBinária(v, 1998) }
+escreva("busca linear:", linear.comparações, "comparações")
+escreva("busca binária:", binária.comparações, "comparações")
+
+@complexidade("O(n²)")
+função temRepetido(v: inteiro[]): lógico {
+    para i de 0 até v.tamanho() - 1 {
+        para j de i + 1 até v.tamanho() - 1 {
+            se v[i] == v[j] { retorna verdadeiro }
+        }
+    }
+    retorna falso
+}
+
+contar operações(n) para n em [50, 100, 200] {
+    temRepetido(crescente(n))
+}
+// os vetores são montados antes, para contar só a busca
+var vetores: dicionário<inteiro, inteiro[]> = {}
+para n em [1000, 10000, 100000] { vetores[n] = crescente(n) }
+contar operações(n) para n em [1000, 10000, 100000] {
+    buscaBinária(vetores[n], -1)
+}

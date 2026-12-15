@@ -1,0 +1,33 @@
+#nível estruturas
+// Aula 11: caminhos mínimos.
+// Dijkstra (pesos não negativos) usa uma fila de prioridade; Bellman-Ford
+// aceita pesos negativos; Floyd-Warshall calcula todos os pares.
+importar { Grafo, GrafoMatriz } de estruturas
+importar tudo como alg de algoritmos
+
+var mapa = novo Grafo<texto>()
+mapa.adicionarAresta("casa", "padaria", 2)
+mapa.adicionarAresta("casa", "praça", 5)
+mapa.adicionarAresta("padaria", "praça", 1)
+mapa.adicionarAresta("praça", "escola", 2)
+mapa.adicionarAresta("padaria", "escola", 7)
+escreva("distâncias:", alg.dijkstra(mapa, "casa"))
+escreva("caminho até a escola:", alg.caminhoMínimo(mapa, "casa", "escola"))
+
+// com o passo a passo ligado, cada distância melhorada vira um desenho
+alg.mostrarPassos(verdadeiro)
+alg.dijkstra(mapa, "casa")
+alg.mostrarPassos(falso)
+
+var câmbio = novo Grafo<texto>(dirigido: verdadeiro)
+câmbio.adicionarAresta("A", "B", 4)
+câmbio.adicionarAresta("A", "C", 5)
+câmbio.adicionarAresta("C", "B", -3)
+escreva("Bellman-Ford com peso negativo:", alg.bellmanFord(câmbio, "A"))
+
+var m = novo GrafoMatriz(["A", "B", "C"], dirigido: verdadeiro)
+m.adicionarAresta("A", "B", 3)
+m.adicionarAresta("B", "C", 1)
+m.adicionarAresta("C", "A", 2)
+escreva("Floyd-Warshall:")
+para linha em alg.floydWarshall(m) { escreva(linha) }

@@ -404,6 +404,12 @@ catalogo! {
     "E3074", "teste passou do limite de tempo",
     "A função de teste está marcada com `@limiteTempo` e o corpo dela levou mais do que o limite para terminar. O teste falha mesmo que as afirmações tenham passado: o limite serve para cobrar uma solução eficiente (por exemplo, ordenar 100.000 números em menos de um segundo). Os ganchos `antesDeCada` e `depoisDeCada` não entram na conta.\n\nConfira se o algoritmo tem a complexidade esperada (um laço dentro de outro sobre os mesmos dados costuma ser O(n²)) ou, se o limite estava apertado demais, aumente-o: `@limiteTempo(\"2s\")`.";
 
+    "E3080", "estrutura de dados cheia",
+    "A estrutura tem uma capacidade fixa e já está com todos os lugares ocupados, então não cabe mais um elemento (o estouro, ou overflow). É o caso da `FilaCircular` do módulo `estruturas`, que reserva um vetor de tamanho fixo no construtor.\n\nErrado:\n    var f = novo FilaCircular<inteiro>(2)\n    f.enfileirar(1)\n    f.enfileirar(2)\n    f.enfileirar(3)      // não cabe\n\nCerto:\n    se f.cheia() { f.desenfileirar() }\n    f.enfileirar(3)\n\nSe o tamanho não é conhecido de antemão, use uma estrutura que cresce, como `Fila` ou `Deque`.";
+
+    "E3081", "entrada inválida para o algoritmo",
+    "O algoritmo só funciona quando a entrada cumpre uma condição, e esta entrada não cumpre. Exemplos do módulo `algoritmos`: a ordenação topológica pede um grafo dirigido sem ciclos; Dijkstra pede arestas sem peso negativo (use Bellman-Ford); Bellman-Ford para quando acha um ciclo de peso negativo, em que o caminho mínimo não existe; a ordenação por contagem pede inteiros não negativos; a busca binária pede um vetor ordenado.\n\nA mensagem diz qual condição falhou. Confira os dados antes de chamar o algoritmo, ou escolha outro algoritmo que aceite essa entrada.";
+
     "E3085", "falha de rede",
     "Uma operação do módulo `rede` não deu certo: o servidor não existe, recusou a conexão, demorou mais que o tempo limite, fechou a conexão no meio ou respondeu algo que não é HTTP. A mensagem diz o endereço e o motivo.\n\nEndereços com https precisam do programa `curl` instalado (o Gandr não tem TLS próprio); sem ele, use http ou instale o curl.\n\nExemplo:\n    importar rede\n    tente {\n        var r = rede.obter(\"http://localhost:8080/\", tempoLimite: 2000)\n        escreva(r.estado)\n    } pegue (e) {\n        escreva(\"sem resposta: \" + e.mensagem)\n    }\n\nNa correção automática e nos testes a rede é sempre recusada (E3064).";
 
@@ -602,6 +608,8 @@ mod testes {
         let raiz = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let mut fontes = Vec::new();
         arquivos(&raiz.join("crates"), "rs", &mut fontes);
+        // os módulos da biblioteca escritos em Gandr também lançam erros com código
+        arquivos(&raiz.join("crates"), "gandr", &mut fontes);
         let mut erros = Vec::new();
         arquivos(&raiz.join("conformidade"), "erros", &mut erros);
         assert!(fontes.len() > 50 && erros.len() > 50);

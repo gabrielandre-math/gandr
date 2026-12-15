@@ -1,0 +1,23 @@
+#nível estruturas
+// Aula 7: árvore AVL.
+// A AVL é uma ABB que confere o fator de balanceamento (altura da esquerda
+// menos a da direita) e gira os nós quando ele sai de -1 a 1. Cada nó mostra a
+// sua altura nos desenhos (`rotulo: "altura"`).
+importar { ÁrvoreAVL, ÁrvoreBináriaDeBusca, ÁrvoreRubroNegra } de estruturas
+
+var avl = novo ÁrvoreAVL<inteiro>()
+para x em [10, 20, 30, 40, 50, 60, 70] {
+    avl.inserir(x)
+    escreva("inseriu", x, "->", avl, "| rotações:", avl.rotações)
+}
+escreva("altura da AVL:", avl.altura(), "| balanceada?", avl.estáBalanceada())
+
+// a mesma sequência numa ABB comum
+var abb = novo ÁrvoreBináriaDeBusca<inteiro>()
+para x em [10, 20, 30, 40, 50, 60, 70] { abb.inserir(x) }
+escreva("altura da ABB:", abb.altura())
+
+// a rubro-negra equilibra com cores em vez de alturas
+var rb = novo ÁrvoreRubroNegra<inteiro>()
+para x em [10, 20, 30, 40, 50, 60, 70] { rb.inserir(x) }
+escreva(rb, "| válida?", rb.válida(), "| altura negra:", rb.alturaNegra())

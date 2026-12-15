@@ -1,0 +1,14 @@
+erro[E3008]: ErroDeEstrutura: a tabela hash não tem `Bia`
+ --> tabela_hash_chave_ausente.gandr:8:9
+  |
+8 | escreva(idades["Bia"])
+  |         ^^^^^^^^^^^^^ o erro aconteceu aqui
+  |
+  = pilha de chamadas (a mais recente primeiro):
+      em obter (biblioteca/estruturas.gandr:2327:9)
+      em operador [] (biblioteca/estruturas.gandr:2341:40)
+      em principal (tabela_hash_chave_ausente.gandr:8:9)
+  = explicação: a busca percorreu o lugar onde `Bia` deveria estar e não achou
+  = sugestão: teste antes com `contém` ou use `obterOu(chave, seAusente)`
+  = saiba mais: gandr explicar E3008
+

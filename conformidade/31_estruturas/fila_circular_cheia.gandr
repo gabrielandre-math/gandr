@@ -1,0 +1,8 @@
+#nível estruturas
+// Enfileirar numa fila circular cheia é o erro E3080 (estouro).
+importar { FilaCircular } de estruturas
+
+var c = novo FilaCircular<texto>(2)
+c.enfileirar("a")
+c.enfileirar("b")
+c.enfileirar("c")

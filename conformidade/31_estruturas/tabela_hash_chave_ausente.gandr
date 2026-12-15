@@ -1,0 +1,8 @@
+#nível estruturas
+// Chave que não existe é o erro E3008, com a sugestão de `obterOu`.
+importar { TabelaHash } de estruturas
+
+var idades = novo TabelaHash<texto, inteiro>()
+idades["Ana"] = 20
+escreva(idades["Ana"])
+escreva(idades["Bia"])
