@@ -59,7 +59,13 @@ fn filhas(e: &Expr) -> Vec<&Expr> {
         | ExprK::Logica(_, x, y)
         | ExprK::Coalescencia(x, y)
         | ExprK::Indice(x, y) => vec![x, y],
-        ExprK::Intervalo { inicio, fim, .. } => vec![inicio, fim],
+        ExprK::Intervalo {
+            inicio, fim, passo, ..
+        } => {
+            let mut v = vec![&**inicio, &**fim];
+            v.extend(passo.as_deref());
+            v
+        }
         ExprK::Fatia {
             objeto,
             inicio,

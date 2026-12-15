@@ -162,6 +162,8 @@ pub enum Valor {
     /// Conjunto: um dicionário só com chaves (lembra a ordem de inserção).
     Conjunto(Rc<RefCell<Dic>>),
     Memo(Rc<Memo>),
+    /// Valores menos comuns (intervalo com passo).
+    Extra(Rc<crate::extra::Extra>),
 }
 
 #[derive(Debug)]
@@ -169,6 +171,8 @@ pub enum Iterador {
     Vetor(Rc<RefCell<Vec<Valor>>>, usize),
     Lista(Vec<Valor>, usize),
     Intervalo(i64, i64, bool),
+    /// Intervalo com passo e quantos números já saíram.
+    Passo(crate::extra::Passo, i64),
     /// Objeto com `temPróximo()` e `próximo()`.
     Objeto(Valor),
 }
@@ -199,6 +203,14 @@ impl Iterador {
                         *inc = false;
                     }
                 }
+                Some(Valor::Inteiro(r))
+            }
+            Iterador::Passo(p, i) => {
+                if *i >= p.tamanho() {
+                    return None;
+                }
+                let r = p.n_esimo(*i);
+                *i += 1;
                 Some(Valor::Inteiro(r))
             }
             Iterador::Objeto(_) => None,
@@ -322,6 +334,9 @@ impl Valor {
             Valor::Tupla(_) => "tupla",
             Valor::Funcao(_) | Valor::Nativa(_) => "função",
             Valor::Intervalo(..) => "intervalo",
+            Valor::Extra(e) => match &**e {
+                crate::extra::Extra::Passo(_) => "intervalo",
+            },
             Valor::Celula(_) | Valor::Iter(_) => "interno",
             Valor::Objeto(_) => "objeto",
             Valor::Classe(_) => "classe",
@@ -381,6 +396,9 @@ impl Valor {
             (Valor::Funcao(a), Valor::Funcao(b)) => Rc::ptr_eq(a, b),
             (Valor::Nativa(a), Valor::Nativa(b)) => a == b,
             (Valor::Intervalo(a, b, c), Valor::Intervalo(d, e, f)) => (a, b, c) == (d, e, f),
+            (Valor::Extra(a), Valor::Extra(b)) => match (&**a, &**b) {
+                (crate::extra::Extra::Passo(x), crate::extra::Extra::Passo(y)) => x == y,
+            },
             (Valor::Objeto(a), Valor::Objeto(b)) => {
                 Rc::ptr_eq(a, b)
                     || (Rc::ptr_eq(&a.classe, &b.classe)
@@ -571,6 +589,9 @@ fn exibir_em(
         Valor::Intervalo(a, b, inc) => {
             let _ = write!(s, "{a}..{}{b}", if *inc { "=" } else { "" });
         }
+        Valor::Extra(e) => match &**e {
+            crate::extra::Extra::Passo(p) => s.push_str(&p.exibir()),
+        },
         Valor::Celula(c) => exibir_em(s, &c.borrow(), dentro, nn, profundidade + 1, ob),
         Valor::Iter(_) => s.push_str("<iterador>"),
         Valor::Objeto(o) => {

@@ -1143,6 +1143,7 @@ impl<'a> Parser<'a> {
                                 inicio,
                                 fim,
                                 inclusivo,
+                                passo: None,
                             } => PadraoCaso::Intervalo {
                                 inicio: *inicio,
                                 fim: *fim,
@@ -1834,12 +1835,21 @@ impl<'a> Parser<'a> {
         };
         self.avancar();
         let b = self.aditiva()?;
-        let span = a.span.juntar(b.span);
+        let mut span = a.span.juntar(b.span);
+        let passo = if self.eh_palavra("passo") {
+            self.avancar();
+            let k = self.aditiva()?;
+            span = span.juntar(k.span);
+            Some(Box::new(k))
+        } else {
+            None
+        };
         Ok(self.expr(
             ExprK::Intervalo {
                 inicio: Box::new(a),
                 fim: Box::new(b),
                 inclusivo,
+                passo,
             },
             span,
         ))

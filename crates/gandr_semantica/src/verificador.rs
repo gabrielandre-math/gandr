@@ -2336,8 +2336,13 @@ impl<'c> Verificador<'c> {
                 self.valor(x, None);
                 Tipo::Texto
             }
-            ExprK::Intervalo { inicio, fim, .. } => {
-                for x in [inicio, fim] {
+            ExprK::Intervalo {
+                inicio, fim, passo, ..
+            } => {
+                for x in [Some(inicio), Some(fim), passo.as_ref()]
+                    .into_iter()
+                    .flatten()
+                {
                     let t = self.valor(x, Some(&Tipo::Inteiro));
                     let t = self.res(&t);
                     if t != Tipo::Inteiro && !t.eh_aberto() {

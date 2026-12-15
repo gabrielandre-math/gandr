@@ -4,6 +4,7 @@
 //! usam a pilha do Rust (os quadros ficam num vetor), então recursão profunda
 //! só para no limite configurado, com o erro E3020.
 
+pub mod extra;
 pub mod fatia;
 pub mod observar;
 pub mod poo;
@@ -212,6 +213,9 @@ pub fn receptor_de(v: &Valor) -> Option<u8> {
         Valor::Dicionario(_) => 5,
         Valor::Tupla(_) => 6,
         Valor::Intervalo(..) => 7,
+        Valor::Extra(e) => match &**e {
+            extra::Extra::Passo(_) => 7,
+        },
         Valor::Conjunto(_) => 8,
         _ => return None,
     })
@@ -874,6 +878,13 @@ impl Vm {
                     }
                     self.pilha.push(Valor::Dicionario(Rc::new(RefCell::new(d))));
                 }
+                Op::NovoIntervaloPasso(inc) => {
+                    let k = self.pop();
+                    let b = self.pop();
+                    let a = self.pop();
+                    let r = tentar!(extra::novo_passo(a, b, inc, k));
+                    self.pilha.push(r);
+                }
                 Op::NovoIntervalo(inc) => {
                     let b = self.pop();
                     let a = self.pop();
@@ -1088,6 +1099,9 @@ impl Vm {
                             0,
                         ),
                         Valor::Intervalo(a, b, inc) => Iterador::Intervalo(a, b, inc),
+                        Valor::Extra(ref e) => match &**e {
+                            extra::Extra::Passo(p) => Iterador::Passo(*p, 0),
+                        },
                         Valor::Tupla(t) => Iterador::Lista(t.to_vec(), 0),
                         Valor::Conjunto(d) => Iterador::Lista(
                             d.borrow().entradas.iter().map(|(k, _)| k.clone()).collect(),
@@ -1499,6 +1513,10 @@ pub fn contem(colecao: &Valor, item: &Valor) -> Resultado<bool> {
         Valor::Intervalo(a, b, inc) => match item {
             Valor::Inteiro(n) => *n >= *a && if *inc { *n <= *b } else { *n < *b },
             _ => false,
+        },
+        Valor::Extra(e) => match (&**e, item) {
+            (extra::Extra::Passo(p), Valor::Inteiro(n)) => p.contem(*n),
+            (extra::Extra::Passo(_), _) => false,
         },
         v => {
             return Err(ErroExec::new_tipo(format!(

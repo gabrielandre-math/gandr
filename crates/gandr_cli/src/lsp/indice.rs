@@ -856,9 +856,14 @@ impl Coletor<'_> {
                 self.expr(corpo);
             }
             ExprK::Lambda(f) => self.funcao(f, false),
-            ExprK::Intervalo { inicio, fim, .. } => {
+            ExprK::Intervalo {
+                inicio, fim, passo, ..
+            } => {
                 self.expr(inicio);
                 self.expr(fim);
+                if let Some(k) = passo {
+                    self.expr(k);
+                }
             }
             ExprK::Novo {
                 classe,

@@ -266,11 +266,16 @@ impl Impressor {
                 inicio,
                 fim,
                 inclusivo,
+                passo,
             } => format!(
-                "{}{}{}",
+                "{}{}{}{}",
                 self.sub(inicio, p + 1),
                 if *inclusivo { "..=" } else { ".." },
-                self.sub(fim, p + 1)
+                self.sub(fim, p + 1),
+                passo
+                    .as_ref()
+                    .map(|k| format!(" passo {}", self.sub(k, p + 1)))
+                    .unwrap_or_default()
             ),
             ExprK::Novo {
                 classe,

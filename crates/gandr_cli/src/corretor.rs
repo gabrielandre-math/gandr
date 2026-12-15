@@ -418,9 +418,14 @@ impl Achador {
             }
             ExprK::Membro { objeto, .. } => self.expr(objeto),
             ExprK::Lambda(f) => self.funcao(f),
-            ExprK::Intervalo { inicio, fim, .. } => {
+            ExprK::Intervalo {
+                inicio, fim, passo, ..
+            } => {
                 self.expr(inicio);
                 self.expr(fim);
+                if let Some(k) = passo {
+                    self.expr(k);
+                }
             }
             ExprK::Novo { args, .. } => self.args(args),
         }

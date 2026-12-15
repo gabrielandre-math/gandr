@@ -411,6 +411,7 @@ fn nativa(nome: &str) -> Option<FnNativa> {
                 Some(Valor::Dicionario(d)) => d.borrow().len() as i64,
                 Some(Valor::Tupla(t)) => t.len() as i64,
                 Some(Valor::Intervalo(a, b, inc)) => tamanho_intervalo(*a, *b, *inc),
+                Some(Valor::Extra(e)) if passo_de(e).is_some() => passo_de(e).unwrap().tamanho(),
                 Some(v) => return Err(tipo_errado("tamanho mede textos e coleções", v)),
                 None => return Err(ErroExec::novo("E3010", "tamanho de um valor nulo")),
             }))
@@ -630,6 +631,13 @@ fn nativa(nome: &str) -> Option<FnNativa> {
         },
         _ => return modulos::nativa(nome).or_else(|| testador::nativa(nome)),
     })
+}
+
+/// O intervalo com passo guardado num `Valor::Extra`, se for um.
+fn passo_de(e: &gandr_vm::extra::Extra) -> Option<gandr_vm::extra::Passo> {
+    match e {
+        gandr_vm::extra::Extra::Passo(p) => Some(*p),
+    }
 }
 
 fn tamanho_intervalo(a: i64, b: i64, inc: bool) -> i64 {
@@ -1095,11 +1103,24 @@ fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
                     (0..n).map(|i| Valor::Inteiro(x + i)).collect(),
                 ))
             }
+            Some(Valor::Extra(e)) if passo_de(e).is_some() => {
+                let p = passo_de(e).unwrap();
+                let n = p.tamanho();
+                if n > 100_000_000 {
+                    return Err(invalida("intervalo grande demais para virar vetor"));
+                }
+                Ok(Valor::vetor(
+                    (0..n).map(|i| Valor::Inteiro(p.n_esimo(i))).collect(),
+                ))
+            }
             _ => Err(ErroExec::new_tipo("esperava intervalo")),
         },
         (Intervalo, "tamanho") => |_, a| match a.first() {
             Some(Valor::Intervalo(x, y, inc)) => {
                 Ok(Valor::Inteiro(tamanho_intervalo(*x, *y, *inc)))
+            }
+            Some(Valor::Extra(e)) if passo_de(e).is_some() => {
+                Ok(Valor::Inteiro(passo_de(e).unwrap().tamanho()))
             }
             _ => Err(ErroExec::new_tipo("esperava intervalo")),
         },
