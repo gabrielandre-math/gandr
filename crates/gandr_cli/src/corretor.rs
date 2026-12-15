@@ -29,7 +29,7 @@ use gandr_diagnosticos::{
 use gandr_padrao::testador::{self as modulo, comparar_saidas, Comparacao, Configuracao, Situacao};
 use gandr_semantica::Contexto;
 use gandr_sintaxe::ast::*;
-use gandr_vm::{Captura, ErroExec, Valor};
+use gandr_vm::{Captura, ErroExec, Isolado, Valor};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -656,7 +656,7 @@ fn rodar_caso(c: &Compilado, entrada: &str, limite: u64) -> (String, Option<Erro
     let inicio = Instant::now();
     let cap = Captura::com_entrada(entrada);
     let saida = cap.saida.clone();
-    let mut vm = nova_vm(Box::new(cap));
+    let mut vm = nova_vm(Box::new(Isolado::sem_arquivos(cap)));
     vm.limite_passos = Some(limite);
     let r = vm.executar(c.principal.clone(), c.nglobais);
     drop(vm);
@@ -709,7 +709,7 @@ fn rodar_testes_gandr(
     let entrada = ex.testes.first().map(|t| t.entrada.as_str()).unwrap_or("");
     let captura = Captura::com_entrada(entrada);
     let saida = captura.saida.clone();
-    let mut vm = nova_vm(Box::new(captura));
+    let mut vm = nova_vm(Box::new(Isolado::sem_arquivos(captura)));
     vm.limite_passos = Some(limite);
     modulo::configurar(Configuracao {
         coletar: true,

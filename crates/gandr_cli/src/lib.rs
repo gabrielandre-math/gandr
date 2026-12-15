@@ -509,7 +509,8 @@ pub fn rodar_arquivo(caminho: &Path, entrada: &str, limite_passos: Option<u64>) 
         Ok(p) => {
             let captura = Captura::com_entrada(entrada);
             let saida = captura.saida.clone();
-            let mut vm = nova_vm(Box::new(captura));
+            // isolado: arquivos só em memória, sem variáveis do sistema nem rede
+            let mut vm = nova_vm(Box::new(gandr_vm::Isolado::novo(captura)));
             vm.limite_passos = limite_passos;
             let mut diagnosticos = p.avisos.clone();
             if let Err(e) = executar_projeto(&mut vm, &p) {

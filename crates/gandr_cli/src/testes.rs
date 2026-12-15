@@ -202,7 +202,8 @@ pub fn testar_arquivo(
 
     let captura = Captura::default();
     let saida = captura.saida.clone();
-    let mut vm = nova_vm(Box::new(captura));
+    // os testes rodam isolados: arquivos só em memória, sem rede
+    let mut vm = nova_vm(Box::new(gandr_vm::Isolado::novo(captura)));
     let contagens: Rc<RefCell<HashMap<u32, u64>>> = Rc::default();
     if cobertura.is_some() {
         vm.observador = Some(Box::new(ObservadorCobertura {

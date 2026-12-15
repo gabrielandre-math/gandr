@@ -8,20 +8,6 @@ use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::rc::Rc;
 
-fn erro_arquivo(caminho: &str, e: std::io::Error) -> ErroExec {
-    let motivo = match e.kind() {
-        std::io::ErrorKind::NotFound => "o arquivo não existe".to_string(),
-        _ => gandr_diagnosticos::erro_sistema(&e),
-    };
-    ErroExec::novo(
-        "E3060",
-        format!("não consegui usar o arquivo \"{caminho}\": {motivo}"),
-    )
-    .sugerindo(
-        "confira o caminho; caminhos relativos partem da pasta onde o programa foi executado",
-    )
-}
-
 fn conjunto_arg(a: &[Valor], i: usize) -> Resultado<Rc<RefCell<Dic>>> {
     match a.get(i) {
         Some(Valor::Conjunto(d)) => Ok(d.clone()),
@@ -247,8 +233,8 @@ fn reais_br(x: f64, casas: usize) -> String {
     r
 }
 
-fn data_hora() -> (i64, i64, i64, i64, i64, i64) {
-    let seg = gandr_vm::relogio::agora_segundos() as i64;
+fn data_hora(vm: &Vm) -> (i64, i64, i64, i64, i64, i64) {
+    let seg = vm.ambiente.agora_segundos() as i64;
     let dias = seg.div_euclid(86_400);
     let resto = seg.rem_euclid(86_400);
     // algoritmo de Howard Hinnant para converter dias em data civil
@@ -361,55 +347,44 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             }
             Ok(Valor::Inteiro(r))
         },
-        "tempo.agora" => |_, _| Ok(Valor::Real(gandr_vm::relogio::agora_segundos())),
+        "tempo.agora" => |vm, _| Ok(Valor::Real(vm.ambiente.agora_segundos())),
         "tempo.milissegundos" => |vm, _| Ok(Valor::Inteiro(vm.inicio.elapsed().as_millis() as i64)),
         "tempo.dormir" => |vm, a| {
             let ms = int(a, 0)?.max(0) as u64;
             vm.dormir(ms)?;
             Ok(Valor::Nulo)
         },
-        "tempo.data" => |_, _| {
-            let (y, m, d, ..) = data_hora();
+        "tempo.data" => |vm, _| {
+            let (y, m, d, ..) = data_hora(vm);
             Ok(v_texto(format!("{d:02}/{m:02}/{y:04}")))
         },
-        "tempo.hora" => |_, _| {
-            let (.., h, mi, s) = data_hora();
+        "tempo.hora" => |vm, _| {
+            let (.., h, mi, s) = data_hora(vm);
             Ok(v_texto(format!("{h:02}:{mi:02}:{s:02}")))
         },
-        "arquivos.ler" => |_, a| {
+        "arquivos.ler" => |vm, a| {
             let c = texto(a, 0)?;
-            std::fs::read_to_string(&*c)
-                .map(v_texto)
-                .map_err(|e| erro_arquivo(&c, e))
+            vm.ambiente.ler_arquivo(&c).map(v_texto)
         },
-        "arquivos.linhas" => |_, a| {
+        "arquivos.linhas" => |vm, a| {
             let c = texto(a, 0)?;
-            let t = std::fs::read_to_string(&*c).map_err(|e| erro_arquivo(&c, e))?;
+            let t = vm.ambiente.ler_arquivo(&c)?;
             Ok(Valor::vetor(t.lines().map(v_texto).collect()))
         },
-        "arquivos.escrever" => |_, a| {
+        "arquivos.escrever" => |vm, a| {
             let c = texto(a, 0)?;
-            std::fs::write(&*c, texto(a, 1)?.as_bytes()).map_err(|e| erro_arquivo(&c, e))?;
+            vm.ambiente.gravar_arquivo(&c, &texto(a, 1)?, false)?;
             Ok(Valor::Nulo)
         },
-        "arquivos.acrescentar" => |_, a| {
-            use std::io::Write;
+        "arquivos.acrescentar" => |vm, a| {
             let c = texto(a, 0)?;
-            let mut f = std::fs::OpenOptions::new()
-                .create(true)
-                .append(true)
-                .open(&*c)
-                .map_err(|e| erro_arquivo(&c, e))?;
-            f.write_all(texto(a, 1)?.as_bytes())
-                .map_err(|e| erro_arquivo(&c, e))?;
+            vm.ambiente.gravar_arquivo(&c, &texto(a, 1)?, true)?;
             Ok(Valor::Nulo)
         },
-        "arquivos.existe" => {
-            |_, a| Ok(Valor::Logico(std::path::Path::new(&*texto(a, 0)?).exists()))
-        }
-        "arquivos.remover" => |_, a| {
+        "arquivos.existe" => |vm, a| Ok(Valor::Logico(vm.ambiente.existe_arquivo(&texto(a, 0)?)?)),
+        "arquivos.remover" => |vm, a| {
             let c = texto(a, 0)?;
-            std::fs::remove_file(&*c).map_err(|e| erro_arquivo(&c, e))?;
+            vm.ambiente.remover_arquivo(&c)?;
             Ok(Valor::Nulo)
         },
         "sistema.argumentos" => {
@@ -419,8 +394,10 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             let c = arg(a, 0).map(|_| int(a, 0)).transpose()?.unwrap_or(0);
             Err(ErroExec::novo("E0000", c.to_string()))
         },
-        "sistema.variável" => |_, a| {
-            Ok(std::env::var(&*texto(a, 0)?)
+        "sistema.variável" => |vm, a| {
+            Ok(vm
+                .ambiente
+                .variavel(&texto(a, 0)?)
                 .map(v_texto)
                 .unwrap_or(Valor::Nulo))
         },
