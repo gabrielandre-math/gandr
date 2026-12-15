@@ -1,0 +1,9 @@
+erro[E3086]: "4f6" não é hexadecimal válido
+ --> cripto_erro_hex.gandr:4:9
+  |
+4 | escreva(cripto.deHex("4f6"))
+  |         ^^^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
+  |
+  = sugestão: hexadecimal tem só 0 a 9 e a a f, em pares (um par por byte)
+  = saiba mais: gandr explicar E3086
+

@@ -5,7 +5,7 @@
 use crate::corretor::Correcao;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-/// SHA-256 de `dados`, em hexadecimal minúsculo (a mesma soma da trava dos pacotes).
+/// SHA-256 de `dados`, em hexadecimal minúsculo (a mesma soma da trava dos pacotes e do módulo `cripto`).
 pub use gandr_pacotes::soma::sha256;
 
 /// Data e hora (UTC) de `segundos` desde 1970, como `2026-12-15T13:45:02Z`.

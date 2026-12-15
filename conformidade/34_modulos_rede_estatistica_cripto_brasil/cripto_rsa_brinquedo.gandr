@@ -1,0 +1,23 @@
+// RSA de brinquedo e a aritmética modular por trás dele.
+// rsaGerarChaves sorteia os primos com o gerador aleatório seguro.
+importar cripto
+
+escreva(cripto.mdcEstendido(240, 46), cripto.inversoModular(3, 11), cripto.inversoModular(17, 3120))
+escreva(cripto.potênciaModular(4, 13, 497), cripto.potênciaModular(2, 10, 1000), cripto.potênciaModular(3, -1, 11))
+escreva(cripto.éPrimo(2), cripto.éPrimo(97), cripto.éPrimo(561), cripto.éPrimo(2147483647), cripto.éPrimo(1))
+escreva(cripto.próximoPrimo(100), cripto.próximoPrimo(7919))
+// o exemplo clássico: p = 61, q = 53, n = 3233, e = 17, d = 2753
+var c = cripto.rsaCifrar(65, 17, 3233)
+escreva(c, cripto.rsaDecifrar(c, 2753, 3233))
+var s = cripto.rsaAssinar(65, 2753, 3233)
+escreva(s, cripto.rsaVerificar(65, s, 17, 3233), cripto.rsaVerificar(66, s, 17, 3233))
+escreva(cripto.rsaCifrarTexto("Oi", 17, 3233), cripto.rsaDecifrarTexto([1307, 3179], 2753, 3233))
+// chaves sorteadas: o texto volta igual
+var k = cripto.rsaGerarChaves(40)
+escreva(k["n"] == k["p"] * k["q"], k["phi"] == (k["p"] - 1) * (k["q"] - 1), (k["e"] * k["d"]) % k["phi"])
+escreva(cripto.rsaDecifrarTexto(cripto.rsaCifrarTexto("segredo", k["e"], k["n"]), k["d"], k["n"]))
+tente {
+    cripto.inversoModular(6, 9)
+} pegue (erro: Erro) {
+    escreva(erro.mensagem)
+}

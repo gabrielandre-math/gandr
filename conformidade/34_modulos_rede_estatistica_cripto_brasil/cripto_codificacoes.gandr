@@ -1,0 +1,17 @@
+// Base64, base64url e hexadecimal (o texto vai em UTF-8).
+importar cripto
+
+escreva(cripto.base64("Olá, Gandr!"), cripto.deBase64("T2zDoSwgR2FuZHIh"))
+escreva(cripto.base64(""), cripto.base64("f"), cripto.base64("fo"), cripto.base64("foo"))
+escreva(cripto.base64Url("??>>"), cripto.deBase64Url("Pz8-Pg"), cripto.deBase64("Pz8+Pg=="))
+escreva(cripto.hex("Gandr"), cripto.deHex("47616E6472"), cripto.hex("ç"))
+tente {
+    cripto.deBase64("não é base64!")
+} pegue (erro: Erro) {
+    escreva(erro.mensagem)
+}
+tente {
+    cripto.deHex("ff")
+} pegue (erro: Erro) {
+    escreva(erro.mensagem)
+}

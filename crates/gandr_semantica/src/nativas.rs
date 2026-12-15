@@ -26,6 +26,11 @@ pub enum Receptor {
     Duracao,
     Cronometro,
     Fracao,
+    // Módulo `rede`.
+    Resposta,
+    Conexao,
+    Servidor,
+    ClienteHttp,
 }
 
 impl Receptor {
@@ -47,11 +52,15 @@ impl Receptor {
             Receptor::Duracao => "duração",
             Receptor::Cronometro => "cronômetro",
             Receptor::Fracao => "fração",
+            Receptor::Resposta => "resposta",
+            Receptor::Conexao => "conexão",
+            Receptor::Servidor => "servidor",
+            Receptor::ClienteHttp => "clienteHttp",
         }
     }
 
     /// Todos os receptores, na ordem dos códigos usados pela máquina virtual.
-    pub const TODOS: [Receptor; 16] = [
+    pub const TODOS: [Receptor; 20] = [
         Receptor::Texto,
         Receptor::Caractere,
         Receptor::Inteiro,
@@ -68,6 +77,10 @@ impl Receptor {
         Receptor::Duracao,
         Receptor::Cronometro,
         Receptor::Fracao,
+        Receptor::Resposta,
+        Receptor::Conexao,
+        Receptor::Servidor,
+        Receptor::ClienteHttp,
     ];
 }
 
@@ -119,6 +132,10 @@ pub static ESPACOS: &[&str] = &[
     "arquivos",
     "sistema",
     "formatos",
+    "rede",
+    "estatística",
+    "cripto",
+    "brasil",
     // módulo `testes` (seção 13): `teste.pular`, `afirmar.igual`...
     "testes",
     "teste",
@@ -134,6 +151,10 @@ pub static MODULOS_PADRAO: &[&str] = &[
     "formatos",
     "aleatório",
     "testes",
+    "rede",
+    "estatística",
+    "cripto",
+    "brasil",
 ];
 
 nativas! {
@@ -354,6 +375,221 @@ nativas! {
         "Lê YAML simples: dicionários e listas por recuo, valores em linha [a, b] e {a: 1}, textos com ou sem aspas, comentários #.";
     "formatos.toml" => "(valor: qualquer): texto", "O dicionário em TOML (dicionários dentro viram [tabelas]).";
     "formatos.lerToml" => "(texto_toml: texto): qualquer", "Lê TOML: chaves, [tabelas], [[listas de tabelas]], textos, números, lógicos, listas e tabelas em linha.";
+
+    // ----- módulo `rede`: cliente HTTP/1.1, TCP e servidor HTTP didático -----
+    "rede.obter" => "(url: texto, cabeçalhos: qualquer = nulo, tempoLimite: inteiro = nulo, redirecionamentos: inteiro = nulo): qualquer",
+        "Faz um GET e devolve a resposta: r.estado (200, 404...), r.mensagem, r.cabeçalhos, r.url, r.ok, r.texto() e r.json(). O tempo limite é em milissegundos (30000 se omitido) e segue até 5 redirecionamentos (0 desliga). Endereços https usam o programa curl, se existir.";
+    "rede.enviar" => "(url: texto, corpo: qualquer = nulo, cabeçalhos: qualquer = nulo, tempoLimite: inteiro = nulo, redirecionamentos: inteiro = nulo): qualquer",
+        "Faz um POST. Um corpo de texto vai como está; um dicionário ou vetor vai em JSON, com Content-Type: application/json.";
+    "rede.atualizar" => "(url: texto, corpo: qualquer = nulo, cabeçalhos: qualquer = nulo, tempoLimite: inteiro = nulo, redirecionamentos: inteiro = nulo): qualquer",
+        "Faz um PUT (troca o recurso inteiro), com o corpo como em rede.enviar.";
+    "rede.modificar" => "(url: texto, corpo: qualquer = nulo, cabeçalhos: qualquer = nulo, tempoLimite: inteiro = nulo, redirecionamentos: inteiro = nulo): qualquer",
+        "Faz um PATCH (muda parte do recurso), com o corpo como em rede.enviar.";
+    "rede.remover" => "(url: texto, cabeçalhos: qualquer = nulo, tempoLimite: inteiro = nulo, redirecionamentos: inteiro = nulo): qualquer",
+        "Faz um DELETE.";
+    "rede.requisição" => "(método: texto, url: texto, corpo: qualquer = nulo, cabeçalhos: qualquer = nulo, tempoLimite: inteiro = nulo, redirecionamentos: inteiro = nulo): qualquer",
+        "Faz uma requisição HTTP com qualquer método (GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS).";
+    "rede.cliente" => "(urlBase: texto = nulo, cabeçalhos: qualquer = nulo, tempoLimite: inteiro = nulo): qualquer",
+        "Um cliente HTTP que guarda a URL base, cabeçalhos e tempo limite: c.obter(\"/alunos\"), c.enviar(\"/alunos\", dados), c.cabeçalho(\"Authorization\", \"...\").";
+    "rede.conectar" => "(host: texto, porta: inteiro, tempoLimite: inteiro = nulo): qualquer",
+        "Abre uma conexão TCP: escreva com escrever(t) ou escreverLinha(t), leia com lerLinha(), ler() ou lerTudo() e feche com fechar() (o `tendo` fecha sozinho).";
+    "rede.ouvir" => "(porta: inteiro, endereço: texto = nulo): qualquer",
+        "Abre um servidor TCP na porta (só para esta máquina, 127.0.0.1, se o endereço for omitido; \"0.0.0.0\" aceita de fora). Use aceitar() para esperar cada conexão; a porta 0 deixa o sistema escolher, e porta() diz qual foi.";
+    "rede.servirHttp" => "(porta: qualquer, tratador: qualquer, máximo: inteiro = nulo, endereço: texto = nulo): inteiro",
+        "Servidor HTTP mínimo, para aprender: para cada requisição chama tratador(req), com req[\"método\"], req[\"caminho\"], req[\"consulta\"], req[\"cabeçalhos\"] e req[\"corpo\"]. O tratador devolve um texto (resposta 200), um dicionário com \"estado\", \"cabeçalhos\" e \"corpo\", ou um vetor ou dicionário que vira JSON. Para depois de `máximo` requisições (sem fim se omitido) e devolve quantas atendeu. A porta pode ser um número ou um servidor de rede.ouvir.";
+    "rede.analisarUrl" => "(url: texto): dicionário<texto, qualquer>",
+        "As partes de uma URL: esquema, host, porta, caminho, consulta, fragmento e parâmetros (a consulta já decodificada, como dicionário).";
+    "rede.codificarUrl" => "(t: texto): texto", "O texto com os caracteres especiais trocados por %XX, para ir num pedaço de URL: \"a b&c\" dá \"a%20b%26c\".";
+    "rede.decodificarUrl" => "(t: texto): texto", "Desfaz o %XX (e o + de formulários): \"a%20b\" dá \"a b\".";
+    "rede.codificarFormulário" => "(dados: dicionário<texto, qualquer>): texto", "Os pares do dicionário no formato de formulário e de consulta: {\"q\": \"gandr br\", \"p\": 2} dá \"q=gandr%20br&p=2\".";
+    "rede.mensagemDoEstado" => "(código: inteiro): texto", "O significado de um código de estado HTTP, em português: 404 dá \"não encontrado\".";
+    "rede.disponível" => "(): lógico", "Verdadeiro se este ambiente deixa usar a rede (no corretor, nos testes e no editor web, não).";
+    "rede.httpsDisponível" => "(): lógico", "Verdadeiro se a rede é permitida e o programa curl, usado para https, está instalado.";
+
+    // ----- módulo `estatística` -----
+    "estatística.média" => "(valores: T[]): real", "Média aritmética. Falha com E3009 se o vetor estiver vazio.";
+    "estatística.médiaPonderada" => "(valores: T[], pesos: U[]): real", "Média em que cada valor conta conforme o seu peso.";
+    "estatística.médiaGeométrica" => "(valores: T[]): real", "A raiz n-ésima do produto (todos os valores precisam ser positivos).";
+    "estatística.médiaHarmônica" => "(valores: T[]): real", "n dividido pela soma dos inversos (valores positivos).";
+    "estatística.mediana" => "(valores: T[]): real", "O valor do meio dos dados ordenados (a média dos dois do meio, se forem pares).";
+    "estatística.moda" => "(valores: T[]): T[]", "Os valores que mais aparecem, em ordem crescente: mais de um se houver empate (dados multimodais).";
+    "estatística.amplitude" => "(valores: T[]): real", "Maior valor menos o menor.";
+    "estatística.mínimo" => "(valores: T[]): real", "O menor valor.";
+    "estatística.máximo" => "(valores: T[]): real", "O maior valor.";
+    "estatística.soma" => "(valores: T[]): real", "A soma dos valores.";
+    "estatística.variância" => "(valores: T[], população: lógico = nulo): real",
+        "Variância amostral (divide por n - 1); com população: verdadeiro, a populacional (divide por n).";
+    "estatística.desvioPadrão" => "(valores: T[], população: lógico = nulo): real",
+        "Desvio padrão amostral (n - 1); com população: verdadeiro, o populacional (n).";
+    "estatística.variânciaPopulacional" => "(valores: T[]): real", "Variância da população inteira (divide por n).";
+    "estatística.desvioPadrãoPopulacional" => "(valores: T[]): real", "Desvio padrão da população inteira (divide por n).";
+    "estatística.coeficienteDeVariação" => "(valores: T[]): real", "Desvio padrão amostral dividido pela média.";
+    "estatística.erroPadrão" => "(valores: T[]): real", "Erro padrão da média: desvio padrão amostral dividido pela raiz de n.";
+    "estatística.percentil" => "(valores: T[], p: real): real",
+        "O percentil p (de 0 a 100), com interpolação linear entre as posições, como PERCENTIL.INC das planilhas.";
+    "estatística.quartis" => "(valores: T[]): real[]", "Os três quartis [Q1, Q2, Q3] (percentis 25, 50 e 75, com interpolação linear).";
+    "estatística.intervaloInterquartil" => "(valores: T[]): real", "Q3 menos Q1.";
+    "estatística.discrepantes" => "(valores: T[]): T[]", "Os valores fora de [Q1 - 1,5 IIQ, Q3 + 1,5 IIQ], a regra do diagrama de caixa.";
+    "estatística.resumo" => "(valores: T[]): dicionário<texto, real>",
+        "Resumo dos cinco números e mais: n, mínimo, q1, mediana, q3, máximo, média e desvio padrão amostral.";
+    "estatística.assimetria" => "(valores: T[]): real",
+        "Coeficiente de assimetria amostral (G1, o DISTORÇÃO das planilhas): positivo com a cauda à direita. Precisa de 3 valores.";
+    "estatística.curtose" => "(valores: T[]): real",
+        "Curtose em excesso amostral (o CURT das planilhas): 0 para a normal, positivo para caudas pesadas. Precisa de 4 valores.";
+    "estatística.covariância" => "(x: T[], y: U[], população: lógico = nulo): real", "Covariância amostral (n - 1) ou, com população: verdadeiro, populacional.";
+    "estatística.correlação" => "(x: T[], y: U[]): real", "Correlação de Pearson, de -1 a 1.";
+    "estatística.spearman" => "(x: T[], y: U[]): real", "Correlação de postos de Spearman (empates recebem o posto médio).";
+    "estatística.postos" => "(valores: T[]): real[]", "O posto de cada valor (1 para o menor; empates ganham a média dos postos).";
+    "estatística.regressão" => "(x: T[], y: U[]): dicionário<texto, real>",
+        "Regressão linear simples y = a + bx pelos mínimos quadrados: dicionário com inclinação, intercepto e r2 (coeficiente de determinação).";
+    "estatística.inclinação" => "(x: T[], y: U[]): real", "A inclinação b da reta de regressão.";
+    "estatística.intercepto" => "(x: T[], y: U[]): real", "O intercepto a da reta de regressão (onde ela corta o eixo y).";
+    "estatística.determinação" => "(x: T[], y: U[]): real", "O r² da regressão linear: a fração da variação de y explicada pela reta.";
+    "estatística.prever" => "(x: T[], y: U[], novoX: real): real", "O y que a reta de regressão prevê para novoX.";
+    "estatística.zEscore" => "(valor: real, média: real, desvio: real): real", "Quantos desvios padrão o valor está acima (ou abaixo) da média.";
+    "estatística.zEscores" => "(valores: T[]): real[]", "O z-escore de cada valor, com a média e o desvio padrão amostral dos próprios dados.";
+    "estatística.normalizar" => "(valores: T[]): real[]", "Leva os valores para a faixa de 0 a 1 (mínimo vira 0 e máximo vira 1).";
+    "estatística.padronizar" => "(valores: T[]): real[]", "O mesmo que zEscores: média 0 e desvio padrão 1.";
+    "estatística.normal" => "(x: real, média: real = nulo, desvio: real = nulo): real", "Densidade da distribuição normal em x (média 0 e desvio 1 se omitidos).";
+    "estatística.normalAcumulada" => "(x: real, média: real = nulo, desvio: real = nulo): real", "P(X <= x) na distribuição normal.";
+    "estatística.normalInversa" => "(p: real, média: real = nulo, desvio: real = nulo): real", "O x com P(X <= x) = p (p entre 0 e 1): normalInversa(0.975) é cerca de 1.96.";
+    "estatística.binomial" => "(k: inteiro, n: inteiro, p: real): real", "P(X = k) com n tentativas e chance p de sucesso em cada uma.";
+    "estatística.binomialAcumulada" => "(k: inteiro, n: inteiro, p: real): real", "P(X <= k) na distribuição binomial.";
+    "estatística.poisson" => "(k: inteiro, lambda: real): real", "P(X = k) na distribuição de Poisson de média lambda.";
+    "estatística.poissonAcumulada" => "(k: inteiro, lambda: real): real", "P(X <= k) na distribuição de Poisson.";
+    "estatística.frequências" => "(valores: T[]): dicionário<T, inteiro>", "Quantas vezes cada valor aparece, em ordem crescente de valor.";
+    "estatística.tabelaDeFrequências" => "(valores: T[]): texto",
+        "Tabela de frequências em texto: valor, frequência absoluta (fi), relativa (fr), acumulada (Fi) e relativa acumulada (Fr).";
+    "estatística.histograma" => "(valores: T[], classes: inteiro = nulo, largura: inteiro = nulo): texto",
+        "Histograma em texto com barras de #: as classes têm o mesmo tamanho (quantas pela regra de Sturges, se omitido) e a maior barra tem `largura` caracteres (40 se omitido).";
+
+    // ----- módulo `cripto` (as cifras são didáticas: não protegem dados reais) -----
+    "cripto.md5" => "(mensagem: texto): texto", "O hash MD5 do texto (em UTF-8), em hexadecimal. Quebrado: só para conferir arquivos e aprender.";
+    "cripto.sha1" => "(mensagem: texto): texto", "O hash SHA-1 do texto, em hexadecimal. Quebrado para assinaturas: prefira sha256.";
+    "cripto.sha256" => "(mensagem: texto): texto", "O hash SHA-256 do texto, em hexadecimal (64 dígitos).";
+    "cripto.sha512" => "(mensagem: texto): texto", "O hash SHA-512 do texto, em hexadecimal (128 dígitos).";
+    "cripto.hash" => "(mensagem: texto, algoritmo: texto = nulo): texto", "O hash com o algoritmo pedido pelo nome: \"md5\", \"sha1\", \"sha256\" (o padrão) ou \"sha512\".";
+    "cripto.hmac" => "(chave: texto, mensagem: texto, algoritmo: texto = nulo): texto", "O HMAC (código de autenticação com chave) da mensagem, em hexadecimal; sha256 se o algoritmo for omitido.";
+    "cripto.hmacSha256" => "(mensagem: texto, chave: texto): texto", "HMAC-SHA256 da mensagem, na ordem de argumentos da Delégua.";
+    "cripto.hmacSha512" => "(mensagem: texto, chave: texto): texto", "HMAC-SHA512 da mensagem, na ordem de argumentos da Delégua.";
+    "cripto.pbkdf2" => "(senha: texto, sal: texto, iterações: inteiro = nulo, tamanho: inteiro = nulo, algoritmo: texto = nulo): texto",
+        "Deriva uma chave da senha com PBKDF2-HMAC (sha256, 100000 iterações e 32 bytes se omitidos), em hexadecimal.";
+    "cripto.base64" => "(t: texto): texto", "O texto (em UTF-8) codificado em Base64. Codificar não é cifrar: qualquer um decodifica.";
+    "cripto.deBase64" => "(t: texto): texto", "Decodifica Base64 de volta para texto.";
+    "cripto.base64Url" => "(t: texto): texto", "Base64 com - e _ no lugar de + e / e sem o = do fim, para ir em URLs e nomes de arquivo.";
+    "cripto.deBase64Url" => "(t: texto): texto", "Decodifica Base64 de URL.";
+    "cripto.hex" => "(t: texto): texto", "Os bytes do texto (em UTF-8) em hexadecimal: \"oi\" dá \"6f69\".";
+    "cripto.deHex" => "(t: texto): texto", "Decodifica hexadecimal de volta para texto.";
+    "cripto.césar" => "(t: texto, deslocamento: inteiro = nulo): texto", "Cifra de César: anda cada letra (com ou sem acento, que é tirado) o deslocamento no alfabeto (3 se omitido).";
+    "cripto.decifrarCésar" => "(t: texto, deslocamento: inteiro = nulo): texto", "Desfaz a cifra de César.";
+    "cripto.rot13" => "(t: texto): texto", "César com deslocamento 13: aplicar duas vezes volta ao original.";
+    "cripto.vigenère" => "(t: texto, chave: texto): texto", "Cifra de Vigenère: cada letra anda o tanto da letra correspondente da chave (só as letras da chave contam).";
+    "cripto.decifrarVigenère" => "(t: texto, chave: texto): texto", "Desfaz a cifra de Vigenère.";
+    "cripto.atbash" => "(t: texto): texto", "Cifra de Atbash: o alfabeto ao contrário (a vira z, b vira y). É a própria inversa.";
+    "cripto.transposição" => "(t: texto, chave: texto): texto", "Transposição colunar: escreve o texto em linhas da largura da chave e lê as colunas na ordem alfabética das letras da chave.";
+    "cripto.decifrarTransposição" => "(t: texto, chave: texto): texto", "Desfaz a transposição colunar.";
+    "cripto.xor" => "(t: texto, chave: texto): texto", "XOR byte a byte com a chave repetida; o resultado sai em hexadecimal (o cifrarXor da Delégua).";
+    "cripto.deXor" => "(hexadecimal: texto, chave: texto): texto", "Desfaz o xor: recebe o hexadecimal e a mesma chave.";
+    "cripto.meninoDoAcre" => "(t: texto, tema: texto = nulo): texto", "Troca as letras por símbolos, como na Delégua: tema \"rúnico\" (o padrão), \"alquímico\" ou \"híbrido\" (vogais rúnicas e consoantes alquímicas).";
+    "cripto.deMeninoDoAcre" => "(t: texto, tema: texto = nulo): texto", "Desfaz o meninoDoAcre (as letras voltam minúsculas). Reconhece os símbolos rúnicos e alquímicos, então o tema pode ser omitido.";
+    "cripto.aes256" => "(t: texto, chave: texto, iv: texto = nulo): texto",
+        "Cifra com AES-256-GCM, no formato da Delégua: a chave é o SHA-256 do texto da chave, o nonce sai do MD5 do iv, e o resultado (com a etiqueta de autenticação) vem em hexadecimal. Implementação escrita à mão para aprender, sem auditoria: não proteja dados reais com ela.";
+    "cripto.deAes256" => "(hexadecimal: texto, chave: texto, iv: texto = nulo): texto?", "Decifra o aes256; devolve nulo se a chave, o iv ou os dados não baterem (a etiqueta não confere).";
+    "cripto.rsaGerarChaves" => "(bits: inteiro = nulo): dicionário<texto, inteiro>",
+        "RSA de brinquedo: sorteia dois primos e devolve {p, q, n, phi, e, d}. O tamanho de n vai de 16 a 62 bits (32 se omitido): pequeno o bastante para fatorar à mão, por isso nunca serve para segredos.";
+    "cripto.rsaCifrar" => "(m: inteiro, expoente: inteiro, n: inteiro): inteiro", "RSA de brinquedo: m elevado ao expoente, módulo n (precisa 0 <= m < n).";
+    "cripto.rsaDecifrar" => "(c: inteiro, d: inteiro, n: inteiro): inteiro", "RSA de brinquedo: c elevado a d, módulo n.";
+    "cripto.rsaCifrarTexto" => "(t: texto, expoente: inteiro, n: inteiro): inteiro[]", "Cifra cada byte do texto separadamente (didático: isso vaza padrões, o RSA de verdade usa preenchimento).";
+    "cripto.rsaDecifrarTexto" => "(cifrado: inteiro[], d: inteiro, n: inteiro): texto", "Desfaz o rsaCifrarTexto.";
+    "cripto.rsaAssinar" => "(m: inteiro, d: inteiro, n: inteiro): inteiro", "Assinatura RSA de brinquedo: m elevado a d, módulo n.";
+    "cripto.rsaVerificar" => "(m: inteiro, assinatura: inteiro, expoente: inteiro, n: inteiro): lógico", "Verdadeiro se a assinatura elevada ao expoente, módulo n, dá m.";
+    "cripto.mdcEstendido" => "(a: inteiro, b: inteiro): (inteiro, inteiro, inteiro)", "O algoritmo de Euclides estendido: (mdc, x, y) com a*x + b*y = mdc.";
+    "cripto.inversoModular" => "(a: inteiro, m: inteiro): inteiro", "O x entre 0 e m - 1 com a*x % m == 1; falha se a e m não forem primos entre si.";
+    "cripto.potênciaModular" => "(base: inteiro, expoente: inteiro, m: inteiro): inteiro", "base elevada ao expoente, módulo m, por quadrados sucessivos (sem estourar).";
+    "cripto.éPrimo" => "(n: inteiro): lógico", "Teste de Miller-Rabin com as bases que dão resposta exata para qualquer inteiro de 64 bits.";
+    "cripto.próximoPrimo" => "(n: inteiro): inteiro", "O menor primo maior que n.";
+    "cripto.bytesAleatórios" => "(quantidade: inteiro): inteiro[]", "Bytes (0 a 255) do gerador seguro do sistema. No modo isolado (corretor, testes) a sequência é fixa, para o resultado se repetir.";
+    "cripto.textoAleatório" => "(bytes: inteiro = nulo): texto", "Bytes aleatórios seguros em hexadecimal (16 se omitido).";
+    "cripto.inteiroAleatório" => "(mínimo: inteiro, máximo: inteiro): inteiro", "Inteiro de mínimo a máximo (incluídos), sorteado com o gerador seguro e sem viés.";
+    "cripto.uuid" => "(): texto", "Um identificador único aleatório (UUID versão 4): \"f47ac10b-58cc-4372-a567-0e02b2c3d479\".";
+    "cripto.sal" => "(bytes: inteiro = nulo): texto", "Um sal aleatório em hexadecimal (16 bytes se omitido), para guardar junto do hash de uma senha.";
+    "cripto.iguais" => "(a: texto, b: texto): lógico", "Compara em tempo constante (o tempo não depende de onde está a diferença), como se deve comparar hashes e códigos.";
+
+    // ----- módulo `brasil` -----
+    "brasil.cpfVálido" => "(cpf: texto): lógico", "Verdadeiro se o CPF tem 11 dígitos, os dois dígitos verificadores certos e não é uma repetição (111.111.111-11). Aceita com ou sem pontuação.";
+    "brasil.formatarCpf" => "(cpf: texto): texto", "O CPF como 123.456.789-09. Falha com E3087 se não tiver 11 dígitos.";
+    "brasil.limparCpf" => "(cpf: texto): texto", "Só os dígitos do CPF.";
+    "brasil.gerarCpf" => "(formatado: lógico = nulo): texto", "Um CPF válido sorteado, para testes (com pontuação se formatado: verdadeiro).";
+    "brasil.cpfRegião" => "(cpf: texto): texto", "Os estados da região fiscal do CPF, pelo nono dígito: 7 dá \"ES, RJ\".";
+    "brasil.cnpjVálido" => "(cnpj: texto): lógico", "Verdadeiro se o CNPJ tem os dígitos verificadores certos. Aceita o CNPJ alfanumérico (letras nas 12 primeiras posições, valendo o código ASCII menos 48), em uso a partir de julho de 2026.";
+    "brasil.formatarCnpj" => "(cnpj: texto): texto", "O CNPJ como 12.345.678/0001-95 (letras do alfanumérico ficam maiúsculas).";
+    "brasil.limparCnpj" => "(cnpj: texto): texto", "Só os dígitos e as letras do CNPJ, em maiúsculas.";
+    "brasil.gerarCnpj" => "(formatado: lógico = nulo, alfanumérico: lógico = nulo): texto", "Um CNPJ válido sorteado, para testes; com alfanumérico: verdadeiro, com letras na raiz e na ordem.";
+    "brasil.cnhVálida" => "(cnh: texto): lógico", "Verdadeiro se o número da CNH (11 dígitos) tem os dígitos verificadores certos.";
+    "brasil.gerarCnh" => "(): texto", "Um número de CNH válido sorteado, para testes.";
+    "brasil.pisVálido" => "(pis: texto): lógico", "Verdadeiro se o PIS/PASEP/NIT (11 dígitos) tem o dígito verificador certo.";
+    "brasil.formatarPis" => "(pis: texto): texto", "O PIS como 123.45678.90-0.";
+    "brasil.gerarPis" => "(formatado: lógico = nulo): texto", "Um PIS válido sorteado, para testes.";
+    "brasil.tituloVálido" => "(título: texto): lógico", "Verdadeiro se o título de eleitor (12 dígitos) tem o estado (01 a 28) e os dígitos verificadores certos.";
+    "brasil.formatarTítulo" => "(título: texto): texto", "O título de eleitor como 1234 5678 9012.";
+    "brasil.gerarTítulo" => "(uf: texto = nulo): texto", "Um título de eleitor válido sorteado, para testes (do estado pedido, se informado).";
+    "brasil.renavamVálido" => "(renavam: texto): lógico", "Verdadeiro se o RENAVAM (11 dígitos; os de 9 ganham zeros à esquerda) tem o dígito verificador certo.";
+    "brasil.gerarRenavam" => "(): texto", "Um RENAVAM válido sorteado, para testes.";
+    "brasil.passaporteVálido" => "(passaporte: texto): lógico", "Verdadeiro se o passaporte brasileiro tem duas letras e seis dígitos (AB123456).";
+    "brasil.processoVálido" => "(número: texto): lógico", "Verdadeiro se o número de processo judicial (padrão CNJ, 20 dígitos) tem o dígito verificador certo (módulo 97).";
+    "brasil.formatarProcesso" => "(número: texto): texto", "O processo no padrão CNJ: 0000000-00.0000.0.00.0000.";
+    "brasil.gerarProcesso" => "(ano: inteiro = nulo, justiça: inteiro = nulo, tribunal: inteiro = nulo, origem: inteiro = nulo): texto", "Um número de processo CNJ válido sorteado, para testes.";
+    "brasil.cepVálido" => "(cep: texto): lógico", "Verdadeiro se o CEP tem 8 dígitos (com ou sem o hífen) e cai numa faixa de algum estado.";
+    "brasil.formatarCep" => "(cep: texto): texto", "O CEP como 01310-100.";
+    "brasil.limparCep" => "(cep: texto): texto", "Só os dígitos do CEP.";
+    "brasil.gerarCep" => "(uf: texto = nulo): texto", "Um CEP sorteado dentro da faixa do estado (ou de qualquer um), para testes.";
+    "brasil.estadoDoCep" => "(cep: texto): texto?", "A sigla do estado pela faixa do CEP (01000-000 a 19999-999 é SP), ou nulo.";
+    "brasil.faixasDeCep" => "(uf: texto): texto[]", "As faixas de CEP do estado, como \"01000-000 a 19999-999\".";
+    "brasil.consultarCep" => "(cep: texto): dicionário<texto, qualquer>?",
+        "Consulta o endereço no ViaCEP (precisa de rede e do curl, pois o serviço é https): dicionário com cep, logradouro, bairro, localidade e uf, ou nulo se o CEP não existir.";
+    "brasil.telefoneVálido" => "(telefone: texto): lógico", "Verdadeiro se é um fixo (10 dígitos com DDD) ou celular (11, começando com 9) com DDD que existe. Aceita +55 e pontuação.";
+    "brasil.celularVálido" => "(telefone: texto): lógico", "Verdadeiro se é um celular: DDD que existe e 9 dígitos começando com 9.";
+    "brasil.fixoVálido" => "(telefone: texto): lógico", "Verdadeiro se é um telefone fixo: DDD que existe e 8 dígitos começando de 2 a 5.";
+    "brasil.formatarTelefone" => "(telefone: texto): texto", "O telefone como (21) 98765-4321 ou (21) 3456-7890.";
+    "brasil.limparTelefone" => "(telefone: texto): texto", "Só os dígitos do telefone (sem o +55).";
+    "brasil.gerarTelefone" => "(celular: lógico = nulo, uf: texto = nulo): texto", "Um telefone sorteado com DDD que existe (celular, se pedido), para testes.";
+    "brasil.dddVálido" => "(ddd: inteiro): lógico", "Verdadeiro se o DDD existe.";
+    "brasil.estadoDoDdd" => "(ddd: inteiro): texto?", "A sigla do estado do DDD (21 dá \"RJ\"), ou nulo.";
+    "brasil.ddds" => "(uf: texto): inteiro[]", "Os DDDs do estado.";
+    "brasil.placaVálida" => "(placa: texto): lógico", "Verdadeiro para placa antiga (ABC-1234) ou Mercosul (ABC1D23).";
+    "brasil.tipoDaPlaca" => "(placa: texto): texto?", "\"antiga\", \"mercosul\" ou nulo se não for placa.";
+    "brasil.formatarPlaca" => "(placa: texto): texto", "A placa em maiúsculas: antiga com hífen (ABC-1234), Mercosul sem (ABC1D23).";
+    "brasil.placaParaMercosul" => "(placa: texto): texto", "Converte a placa antiga: o segundo número vira letra (0 vira A, 1 vira B...), ABC-1234 dá ABC1C34.";
+    "brasil.gerarPlaca" => "(mercosul: lógico = nulo): texto", "Uma placa sorteada (Mercosul, se pedido), para testes.";
+    "brasil.boletoVálido" => "(linha: texto): lógico", "Verdadeiro se a linha digitável do boleto bancário (47 dígitos) tem os três dígitos dos campos e o dígito geral certos.";
+    "brasil.formatarBoleto" => "(linha: texto): texto", "A linha digitável com pontos e espaços: 00190.00009 01234.567898 ...";
+    "brasil.infoBoleto" => "(linha: texto): dicionário<texto, qualquer>",
+        "Banco, moeda, valor e vencimento da linha digitável. O vencimento vem do fator (dias desde 7/10/1997, que recomeçou em 1000 em 22/2/2025) e é nulo quando o fator é zero. Como o fator se repete a cada ciclo, vale a data mais perto de hoje.";
+    "brasil.gerarBoleto" => "(valor: real = nulo, banco: inteiro = nulo, vencimento: qualquer = nulo): texto", "Uma linha digitável válida, para testes.";
+    "brasil.emailVálido" => "(email: texto): lógico", "Verdadeiro se o e-mail tem o formato nome@domínio.extensão.";
+    "brasil.moeda" => "(valor: real): texto", "O valor em reais: 1234.56 dá \"R$ 1.234,56\" e -5 dá \"-R$ 5,00\".";
+    "brasil.lerMoeda" => "(t: texto): real", "Lê um valor em reais: \"R$ 1.234,56\" dá 1234.56.";
+    "brasil.porExtenso" => "(número: qualquer, gênero: texto = nulo): texto",
+        "O número por extenso em português: 1234 dá \"mil duzentos e trinta e quatro\". Aceita até quatrilhões e negativos; gênero \"f\" dá \"duas\", \"duzentas\".";
+    "brasil.moedaPorExtenso" => "(valor: real): texto", "O valor em reais por extenso: 1234.5 dá \"mil duzentos e trinta e quatro reais e cinquenta centavos\".";
+    "brasil.ordinal" => "(número: inteiro, gênero: texto = nulo): texto", "O ordinal por extenso: 23 dá \"vigésimo terceiro\" (gênero \"f\": \"vigésima terceira\").";
+    "brasil.capitalizar" => "(t: texto): texto", "Primeira letra de cada palavra maiúscula, menos as partículas de, da, do, das, dos e e: \"maria da silva\" dá \"Maria da Silva\".";
+    "brasil.estados" => "(): dicionário<texto, qualquer>[]", "Os 27 estados (com o DF), em ordem de sigla: dicionários com sigla, nome, capital, região e código IBGE.";
+    "brasil.estado" => "(sigla: texto): dicionário<texto, qualquer>?", "O estado pela sigla (\"rj\" ou \"RJ\") ou pelo nome (\"Rio de Janeiro\"), ou nulo.";
+    "brasil.siglas" => "(): texto[]", "As 27 siglas, em ordem alfabética.";
+    "brasil.regiões" => "(): texto[]", "As cinco regiões: Norte, Nordeste, Centro-Oeste, Sudeste e Sul.";
+    "brasil.estadosDaRegião" => "(região: texto): texto[]", "As siglas dos estados da região.";
+    "brasil.capital" => "(uf: texto): texto", "A capital do estado.";
+    "brasil.municípios" => "(uf: texto): texto[]", "Os nomes dos municípios do estado, consultados no serviço do IBGE (precisa de rede e do curl).";
+    "brasil.páscoa" => "(ano: inteiro): qualquer", "A data do domingo de Páscoa no ano (algoritmo de Meeus/Jones/Butcher, calendário gregoriano).";
+    "brasil.feriados" => "(ano: inteiro, facultativos: lógico = nulo): dicionário<texto, qualquer>[]",
+        "Os feriados nacionais do ano em ordem: dicionários com data, nome e tipo (\"feriado\" ou \"facultativo\"). Carnaval (47 dias antes da Páscoa), Sexta-feira Santa (2 antes) e Corpus Christi (60 depois) são calculados a partir da Páscoa. Carnaval (segunda e terça) e Corpus Christi vêm com o tipo \"facultativo\", por serem pontos facultativos na lei federal; com facultativos: falso, ficam de fora.";
+    "brasil.éFeriado" => "(data: qualquer): lógico", "Verdadeiro se a data (uma data do módulo tempo ou um texto \"25/12/2026\") é feriado nacional ou ponto facultativo nacional (Carnaval, Corpus Christi).";
+    "brasil.nomeDoFeriado" => "(data: qualquer): texto?", "O nome do feriado nacional na data, ou nulo.";
+    "brasil.éDiaÚtil" => "(data: qualquer): lógico", "Verdadeiro se não é sábado, domingo, feriado nacional nem ponto facultativo nacional (os feriados estaduais e municipais não entram).";
+    "brasil.diasÚteis" => "(início: qualquer, fim: qualquer): inteiro", "Quantos dias úteis há de início a fim, os dois incluídos (negativo se fim vier antes).";
+    "brasil.somarDiasÚteis" => "(data: qualquer, dias: inteiro): qualquer", "A data depois de tantos dias úteis (ou antes, com número negativo).";
+    "brasil.próximoDiaÚtil" => "(data: qualquer): qualquer", "A própria data, se for dia útil, ou o próximo dia útil.";
 
     "inteiroGrande" => "(valor: qualquer): inteiroGrande",
         "Converte para inteiroGrande, o inteiro sem limite de tamanho: de inteiro, sem perda; de real e decimal, trunca; de texto, lê os dígitos. O literal 10g já é um inteiroGrande.";
@@ -685,6 +921,34 @@ metodos! {
     Fracao."paraTexto" => "(): texto", "A fração em texto: \"3/4\".";
     Fracao."misto" => "(): texto", "Como número misto: 7/4 dá \"1 3/4\".";
     Fracao."comparar" => "(outra: qualquer): inteiro", "Negativo se for menor que a outra, zero se igual, positivo se maior.";
+
+    Resposta."texto" => "(): texto", "O corpo da resposta como texto.";
+    Resposta."json" => "(): qualquer", "O corpo lido como JSON (dicionários e vetores). Falha com E3072 se não for JSON.";
+    Resposta."cabeçalho" => "(nome: texto): texto?", "O valor de um cabeçalho da resposta, sem diferença entre maiúsculas e minúsculas no nome; nulo se não veio.";
+
+    Conexao."escrever" => "(conteúdo: qualquer): vazio", "Manda o conteúdo (como texto, em UTF-8) pela conexão.";
+    Conexao."escreverLinha" => "(conteúdo: qualquer = nulo): vazio", "Manda o conteúdo e uma quebra de linha.";
+    Conexao."ler" => "(máximo: inteiro = nulo): texto", "Lê o que já chegou (até `máximo` bytes, 4096 se omitido), esperando se ainda não chegou nada; texto vazio quando o outro lado fechou.";
+    Conexao."lerLinha" => "(): texto?", "Lê até a próxima quebra de linha (que não entra no resultado); nulo quando o outro lado fechou.";
+    Conexao."lerTudo" => "(): texto", "Lê até o outro lado fechar a conexão.";
+    Conexao."tempoLimite" => "(milissegundos: inteiro = nulo): vazio", "Quanto cada leitura ou escrita pode esperar (sem limite se omitido); passar dele dá E3085.";
+    Conexao."remoto" => "(): texto", "O endereço e a porta do outro lado: \"127.0.0.1:50312\".";
+    Conexao."local" => "(): texto", "O endereço e a porta deste lado.";
+    Conexao."fechar" => "(): vazio", "Fecha a conexão.";
+    Conexao."finalizar" => "(): vazio", "O mesmo que fechar (o `tendo` chama sozinho no fim do bloco).";
+    Conexao."fechada" => "(): lógico", "Verdadeiro se a conexão já foi fechada.";
+
+    Servidor."aceitar" => "(): qualquer", "Espera alguém conectar e devolve a conexão.";
+    Servidor."porta" => "(): inteiro", "A porta ouvida.";
+    Servidor."fechar" => "(): vazio", "Para de ouvir a porta.";
+    Servidor."finalizar" => "(): vazio", "O mesmo que fechar (para o `tendo`).";
+
+    ClienteHttp."obter" => "(caminho: texto = nulo, cabeçalhos: qualquer = nulo): qualquer", "GET na URL base mais o caminho.";
+    ClienteHttp."enviar" => "(caminho: texto = nulo, corpo: qualquer = nulo, cabeçalhos: qualquer = nulo): qualquer", "POST na URL base mais o caminho.";
+    ClienteHttp."atualizar" => "(caminho: texto = nulo, corpo: qualquer = nulo, cabeçalhos: qualquer = nulo): qualquer", "PUT na URL base mais o caminho.";
+    ClienteHttp."modificar" => "(caminho: texto = nulo, corpo: qualquer = nulo, cabeçalhos: qualquer = nulo): qualquer", "PATCH na URL base mais o caminho.";
+    ClienteHttp."remover" => "(caminho: texto = nulo, cabeçalhos: qualquer = nulo): qualquer", "DELETE na URL base mais o caminho.";
+    ClienteHttp."cabeçalho" => "(nome: texto, valor: texto): vazio", "Acrescenta um cabeçalho mandado em todas as requisições do cliente.";
 }
 
 /// Procura uma função nativa pelo nome, ignorando acentos.

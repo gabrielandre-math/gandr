@@ -1,0 +1,10 @@
+erro[E3064]: este ambiente não deixa usar a rede
+ --> rede_recusada.gandr:4:9
+  |
+4 | var r = rede.obter("http://localhost:8080/alunos")
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
+  |
+  = explicação: a correção automática, os testes e o editor web rodam o programa isolado, sem acesso ao disco, a outros programas nem à rede
+  = sugestão: a entrada vem de `leia()` e a resposta sai por `escreva()`
+  = saiba mais: gandr explicar E3064
+

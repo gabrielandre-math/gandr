@@ -1,0 +1,9 @@
+erro[E3087]: o CNPJ precisa de 14 caracteres, mas "11.222.333/0001" tem 12
+ --> brasil_erro_documento.gandr:4:9
+  |
+4 | escreva(brasil.formatarCnpj("11.222.333/0001"))
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
+  |
+  = sugestão: confira se o valor veio inteiro; para só testar, use a função de validação (como brasil.cpfVálido), que devolve falso em vez de dar erro
+  = saiba mais: gandr explicar E3087
+

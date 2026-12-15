@@ -5,13 +5,18 @@
 //! O teste `toda_assinatura_tem_implementacao` garante que nenhuma falte.
 
 mod arquivos;
+mod brasil;
 mod colecoes;
+mod cripto;
 mod ensino;
+mod estatistica;
 mod exatos;
 mod formatos;
+pub mod hashes;
 mod matematica;
 mod modulos;
 mod nativos;
+mod rede;
 /// O motor de expressões regulares (fica em `gandr_diagnosticos`, onde o
 /// lexador também o usa para conferir o literal `r/.../`).
 pub use gandr_diagnosticos::regex;
@@ -74,6 +79,10 @@ fn nativa_nova(nome: &str) -> Option<FnNativa> {
         .or_else(|| tempo::nativa(nome))
         .or_else(|| formatos::nativa(nome))
         .or_else(|| arquivos::nativa(nome))
+        .or_else(|| estatistica::nativa(nome))
+        .or_else(|| cripto::nativa(nome))
+        .or_else(|| rede::nativa(nome))
+        .or_else(|| brasil::nativa(nome))
 }
 
 fn metodo_novo(rec: Receptor, nome: &str) -> Option<FnNativa> {
@@ -82,6 +91,7 @@ fn metodo_novo(rec: Receptor, nome: &str) -> Option<FnNativa> {
         .or_else(|| matematica::metodo(rec, nome))
         .or_else(|| tempo::metodo(rec, nome))
         .or_else(|| arquivos::metodo(rec, nome))
+        .or_else(|| rede::metodo(rec, nome))
 }
 
 // ----- utilidades ------------------------------------------------------------------

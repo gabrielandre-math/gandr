@@ -76,6 +76,7 @@ name = "gandr_padrao"
 version = "0.2.0"
 dependencies = [
  "gandr_diagnosticos",
+ "gandr_pacotes",
  "gandr_semantica",
  "gandr_vm",
 ]

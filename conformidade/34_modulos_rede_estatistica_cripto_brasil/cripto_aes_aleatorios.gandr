@@ -1,0 +1,22 @@
+// AES-256-GCM (compatível com a Delégua) e números aleatórios seguros.
+// No corretor e nos testes os "aleatórios" vêm da semente, para a saída
+// ser sempre a mesma; num programa de verdade vêm do sistema.
+importar cripto
+
+var cifrado = cripto.aes256("mensagem secreta", "minha chave", "vetor")
+escreva(cifrado)
+escreva(cripto.deAes256(cifrado, "minha chave", "vetor"))
+escreva(cripto.deAes256(cifrado, "outra chave", "vetor"), cripto.deAes256("00ff", "minha chave", "vetor"))
+escreva(cripto.deAes256(cripto.aes256("sem vetor", "k"), "k"))
+escreva(tamanho(cripto.bytesAleatórios(16)), tamanho(cripto.textoAleatório()), tamanho(cripto.textoAleatório(4)))
+var u = cripto.uuid()
+escreva(tamanho(u), u[8], u[14], tamanho(cripto.sal()))
+var dentro = verdadeiro
+para i em 0..200 {
+    var n = cripto.inteiroAleatório(1, 6)
+    se n < 1 ou n > 6 {
+        dentro = falso
+    }
+}
+escreva(dentro, cripto.bytesAleatórios(4) != cripto.bytesAleatórios(4))
+escreva(cripto.iguais("token", "token"), cripto.iguais("token", "tokem"), cripto.iguais("a", "ab"))
