@@ -350,6 +350,7 @@ fn texto_ajuda(vm: &Vm, assunto: Option<&Valor>) -> String {
             None => ajuda::geral(),
         },
         Some(Valor::Classe(c)) => classe(c),
+        Some(Valor::Objeto(o)) if o.classe.eh_erro => ajuda_do_erro(vm, o),
         Some(Valor::Objeto(o)) => classe(&o.classe),
         Some(Valor::Funcao(f)) => {
             let p = &f.proto;
@@ -362,6 +363,39 @@ fn texto_ajuda(vm: &Vm, assunto: Option<&Valor>) -> String {
         }
         Some(v) => ajuda::explicar_ou_sugerir(v.nome_tipo()),
     }
+}
+
+/// `ajuda(erro)` dentro de um `pegue`: a mensagem do erro e a explicação
+/// do código dele; um erro criado pelo programa mostra a mensagem e a classe.
+fn ajuda_do_erro(vm: &Vm, o: &std::rc::Rc<gandr_vm::valor::Objeto>) -> String {
+    let mensagem = o
+        .classe
+        .campos
+        .iter()
+        .position(|c| &**c == "mensagem")
+        .and_then(|i| o.campos.borrow().get(i).cloned())
+        .map(|v| match v {
+            Valor::Texto(t) => t.to_string(),
+            outro => vm.exibir(&outro),
+        })
+        .unwrap_or_default();
+    let mut s = format!("{}: {mensagem}", o.classe.nome);
+    match vm
+        .erro_original(o)
+        .and_then(|e| ajuda::explicar_codigo(e.codigo))
+    {
+        Some(explicacao) => {
+            s.push_str("\n\n");
+            s.push_str(&explicacao);
+        }
+        None => {
+            if let Ok(t) = ajuda::explicar(&o.classe.nome) {
+                s.push_str("\n\n");
+                s.push_str(&t);
+            }
+        }
+    }
+    s
 }
 
 fn classe(c: &gandr_vm::ClasseRt) -> String {

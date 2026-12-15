@@ -1,0 +1,3 @@
+// ajuda com um código do catálogo explica o erro, em maiúsculas ou não
+ajuda("e3012")
+ajuda("E9999")

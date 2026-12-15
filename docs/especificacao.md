@@ -574,6 +574,8 @@ ajuda(Conta)             // classe do programa: campos, métodos, tipos e coment
 
 Na linha de comando: `gandr ajuda texto.dividir`, `gandr ajuda "contar operações"` ou `gandr ajuda Conta programa.gandr` (classes e funções do arquivo); `gandr ajuda` sem nome mostra a ajuda da linha de comando. Para um nome desconhecido a ajuda sugere o mais parecido ("Você quis dizer `enquanto`?"). O texto vem das descrições da biblioteca padrão e de um catálogo curto de palavras-chave, com um exemplo cada.
 
+Estado da implementação: `ajuda("E3007")` e `gandr ajuda E3007` explicam um código do catálogo de erros e avisos (o mesmo texto de `gandr explicar`). Dentro de um `pegue`, `ajuda(erro)` mostra a classe e a mensagem daquele erro e, para os erros da máquina, a explicação do código dele; um erro criado pelo programa (`falhar Erro("...")`) mostra a mensagem e a ajuda da classe.
+
 ## 13. Testes embutidos
 ```gandr
 importar { teste, grupo, afirmar } de testes
