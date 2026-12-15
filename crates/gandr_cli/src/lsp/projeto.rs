@@ -59,8 +59,10 @@ pub fn analisar(
 ) -> Analisado {
     let caminho = normalizar(caminho);
     let raiz = caminho.parent().map(Path::to_path_buf).unwrap_or_default();
+    let opcoes = crate::OpcoesProjeto::default();
     let mut c = Carregador {
         ler,
+        opcoes: &opcoes,
         modulos: Vec::new(),
         feitos: HashMap::new(),
         em_andamento: Vec::new(),

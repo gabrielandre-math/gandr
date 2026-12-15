@@ -287,6 +287,11 @@ gandr exemplos/notas.gandr
 | `gandr programa.gandr` | executa o programa |
 | `gandr executar programa.gandr --entrada dados.txt` | executa lendo a entrada de um arquivo |
 | `gandr executar programa.gandr --passos 1000000` | para o programa depois de um número de instruções, útil para corrigir exercícios com laço infinito |
+| `gandr -c 'escreva(2 + 2)'` e `gandr - < programa.gandr` | executa código escrito na linha de comando ou lido da entrada padrão |
+| `gandr programa.gandr -- a b` | o que vem depois de `--` vai inteiro para `sistema.argumentos()` |
+| `gandr executar programa.gandr --nível algoritmos1` | impõe um nível a todos os arquivos do programa |
+| `gandr executar programa.gandr --medir` | no fim, escreve a medição do programa inteiro (comparações, trocas, passos, tempo) |
+| `gandr executar programa.gandr --semente 42` | números aleatórios repetíveis |
 | `gandr verificar programa.gandr` | só verifica sintaxe e tipos, sem executar |
 | `gandr verificar programa.gandr --json` | diagnósticos em JSON, para editores e corretores |
 | `gandr bytecode programa.gandr` | mostra o bytecode que a máquina virtual executa, em português |

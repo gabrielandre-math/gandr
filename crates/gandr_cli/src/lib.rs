@@ -238,8 +238,17 @@ fn normalizar(p: &Path) -> PathBuf {
     r
 }
 
+/// Opções da compilação de um programa de arquivos.
+#[derive(Debug, Clone, Default)]
+pub struct OpcoesProjeto {
+    /// Nível imposto a todos os arquivos (`gandr --nível`), mesmo aos que
+    /// declaram outro com `#nível`.
+    pub nivel: Option<gandr_sintaxe::ast::Nivel>,
+}
+
 struct Carregador<'a> {
     ler: &'a dyn Fn(&Path) -> Option<String>,
+    opcoes: &'a OpcoesProjeto,
     modulos: Vec<Modulo>,
     feitos: HashMap<String, usize>,
     em_andamento: Vec<String>,
@@ -256,7 +265,10 @@ impl Carregador<'_> {
         let chave = caminho.to_string_lossy().to_string();
         let base = self.proxima_base;
         self.proxima_base += texto.len() as u32 + 1;
-        let r = gandr_sintaxe::analisar_modulo(&texto, self.proximo_id, base);
+        let mut r = gandr_sintaxe::analisar_modulo(&texto, self.proximo_id, base);
+        if let Some(n) = self.opcoes.nivel {
+            r.programa.nivel = Some((n, Span::default()));
+        }
         self.proximo_id = r.proximo_id;
         self.diags.extend(r.diagnosticos);
         self.em_andamento.push(chave.clone());
@@ -344,10 +356,22 @@ pub fn compilar_projeto(
     texto: &str,
     ler: &dyn Fn(&Path) -> Option<String>,
 ) -> Result<Projeto, (Vec<Modulo>, Vec<Diagnostico>)> {
+    compilar_projeto_com(caminho, nome, texto, ler, &OpcoesProjeto::default())
+}
+
+/// Como [`compilar_projeto`], com opções (nível imposto).
+pub fn compilar_projeto_com(
+    caminho: &Path,
+    nome: &str,
+    texto: &str,
+    ler: &dyn Fn(&Path) -> Option<String>,
+    opcoes: &OpcoesProjeto,
+) -> Result<Projeto, (Vec<Modulo>, Vec<Diagnostico>)> {
     let caminho = &normalizar(caminho);
     let raiz = caminho.parent().map(Path::to_path_buf).unwrap_or_default();
     let mut c = Carregador {
         ler,
+        opcoes,
         modulos: Vec::new(),
         feitos: HashMap::new(),
         em_andamento: Vec::new(),
