@@ -59,7 +59,51 @@ pub fn formatar(texto: &str) -> Result<String, Vec<Diagnostico>> {
 
 /// Formata um programa com as opções dadas.
 pub fn formatar_com(texto: &str, opcoes: &Opcoes) -> Result<String, Vec<Diagnostico>> {
+    if let Some((diretiva, resto)) = separar_nivel_proprio(texto) {
+        // `#nível nome` de um nível próprio da turma (pacote.toml): o
+        // analisador só conhece os níveis da linguagem, então a linha sai,
+        // o resto é formatado e a linha volta no topo.
+        let f = formatar_interno(&resto, opcoes)?.texto;
+        return Ok(format!("{diretiva}\n{f}"));
+    }
     formatar_interno(texto, opcoes).map(|r| r.texto)
+}
+
+/// Se o começo do arquivo tem `#nível nome` com um nome que não é nível da
+/// linguagem (um nível próprio da turma), devolve a linha e o texto com a
+/// linha trocada por espaços (as posições dos erros não mudam).
+fn separar_nivel_proprio(texto: &str) -> Option<(String, String)> {
+    let mut pos = 0;
+    for linha in texto.split_inclusive('\n') {
+        let inicio = pos;
+        pos += linha.len();
+        let t = linha.trim();
+        if t.is_empty() || t.starts_with("//") {
+            continue;
+        }
+        let resto = t.strip_prefix('#')?;
+        let mut partes = resto.split_whitespace();
+        let palavra = gandr_diagnosticos::sem_acentos(partes.next().unwrap_or("")).to_lowercase();
+        if palavra != "nivel" {
+            continue;
+        }
+        let nome = partes.next()?;
+        if gandr_sintaxe::ast::Nivel::de_nome(nome).is_some()
+            || !nome
+                .chars()
+                .all(|c| c.is_alphanumeric() || c == '-' || c == '_')
+            || partes.next().is_some_and(|p| !p.starts_with("//"))
+        {
+            return None;
+        }
+        let fim = inicio + linha.trim_end_matches(['\n', '\r']).len();
+        let mut b = texto.as_bytes().to_vec();
+        for x in &mut b[inicio..fim] {
+            *x = b' ';
+        }
+        return Some((t.to_string(), String::from_utf8(b).ok()?));
+    }
+    None
 }
 
 pub(crate) struct Resultado {

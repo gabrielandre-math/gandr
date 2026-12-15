@@ -504,6 +504,8 @@ Declarados no topo do arquivo (`#nível algoritmos1`) ou no `pacote.toml` da tur
 
 O professor pode criar níveis próprios (lista de recursos permitidos e proibidos), por exemplo proibir `ordenar()` numa lista em que o aluno deve implementar a ordenação.
 
+Estado da implementação: o `pacote.toml` mais próximo do programa (na pasta dele ou acima) pode ter `[turma]` com o `nivel` padrão dos programas e níveis próprios em `[niveis.nome]`, com `base` (um nível da linguagem), `descricao`, `permitidos` (recursos liberados acima da base, com os nomes das mensagens E2050, como `"recursão"`) e `proibidos` (funções e métodos, como `"ordenar"` ou `"vetor.somar"`, recusados com E2150). O programa escolhe o nível com `#nível nome`, e `gandr executar --nível nome` impõe um nível (da linguagem ou da turma) a todos os arquivos. A verificação, o servidor de linguagem e o depurador aplicam os mesmos níveis. `gandr novo turma pasta` cria um modelo com dois níveis próprios, exemplos e um exercício; `gandr novo projeto pasta` cria um projeto com módulo e teste.
+
 ### 12.2 Memória visível
 - `gandr executar --passo-a-passo programa.gandr` no terminal e o painel "Memória" no editor web e no VS Code mostram, a cada passo: quadros da pilha com variáveis, objetos no montão com identificador, setas de referência, valores de vetores e dicionários, e o trecho do código em execução.
 - **Voltar no tempo**: a VM grava um registro de eventos e instantâneos periódicos; o aluno arrasta uma linha do tempo para frente e para trás.

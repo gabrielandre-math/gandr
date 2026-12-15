@@ -1,0 +1,4 @@
+#nível sem-ordenar
+var v = [3, 1, 2]
+v.ordenar()
+escreva(v, v.somar())

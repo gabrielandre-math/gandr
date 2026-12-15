@@ -1,0 +1,22 @@
+erro[E2150]: `ordenar` está proibido no nível `sem-ordenar`
+ --> proibe_ordenar.gandr:3:3
+  |
+3 | v.ordenar()
+  |   ^^^^^^^ proibido pelo professor neste nível
+  |
+  = explicação: o nível `sem-ordenar` vem do pacote.toml da turma e recusa: ordenar, vetor.somar
+  = nota: Escreva a ordenação à mão.
+  = sugestão: escreva essa parte com laços, comparações e variáveis
+  = saiba mais: gandr explicar E2150
+
+erro[E2150]: `somar` está proibido no nível `sem-ordenar`
+ --> proibe_ordenar.gandr:4:14
+  |
+4 | escreva(v, v.somar())
+  |              ^^^^^ proibido pelo professor neste nível
+  |
+  = explicação: o nível `sem-ordenar` vem do pacote.toml da turma e recusa: ordenar, vetor.somar
+  = nota: Escreva a ordenação à mão.
+  = sugestão: escreva essa parte com laços, comparações e variáveis
+  = saiba mais: gandr explicar E2150
+

@@ -268,3 +268,84 @@ fn depurar_por_tcp() {
     assert!(out.contains("saída: 10"), "{out}");
     assert!(out.contains("(depurar) "), "{out}");
 }
+
+#[test]
+fn novo_projeto_e_nova_turma() {
+    let p = pasta("novo");
+    let proj = p.join("meu-projeto");
+    let s = gandr(&["novo", "projeto", proj.to_str().unwrap()]);
+    assert!(s.status.success(), "{}", texto(&s.stderr));
+    let pac = std::fs::read_to_string(proj.join("pacote.toml")).unwrap();
+    assert!(pac.contains("nome = \"meu-projeto\""), "{pac}");
+    let s = gandr(&[proj.join("principal.gandr").to_str().unwrap()]);
+    assert_eq!(texto(&s.stdout), "Olá, mundo!\n", "{}", texto(&s.stderr));
+    let s = Command::new(env!("CARGO_BIN_EXE_gandr"))
+        .arg("testar")
+        .current_dir(&proj)
+        .env("NO_COLOR", "1")
+        .output()
+        .unwrap();
+    assert!(
+        s.status.success(),
+        "{}{}",
+        texto(&s.stdout),
+        texto(&s.stderr)
+    );
+    // não sobrescreve
+    let s = gandr(&["novo", "projeto", proj.to_str().unwrap()]);
+    assert_eq!(s.status.code(), Some(73));
+
+    let turma = p.join("turma");
+    let s = gandr(&["novo", "turma", turma.to_str().unwrap()]);
+    assert!(s.status.success(), "{}", texto(&s.stderr));
+    let rodar =
+        |rel: &str, entrada: &str| gandr_com_entrada(&[turma.join(rel).to_str().unwrap()], entrada);
+    assert_eq!(
+        texto(&rodar("exemplos/bolha.gandr", "").stdout),
+        "[1, 2, 5, 7, 9]\n"
+    );
+    assert_eq!(texto(&rodar("exemplos/fatorial.gandr", "").stdout), "120\n");
+    assert!(texto(&rodar("exemplos/ola.gandr", "Ana\n").stdout).ends_with("Olá, Ana!\n"));
+    // o nível da turma recusa `ordenar` e o padrão é algoritmos1
+    std::fs::write(
+        turma.join("exemplos/atalho.gandr"),
+        "#nível sem-ordenar\nvar v = [2, 1]\nv.ordenar()\nescreva(v)\n",
+    )
+    .unwrap();
+    let s = rodar("exemplos/atalho.gandr", "");
+    assert_eq!(s.status.code(), Some(1));
+    assert!(texto(&s.stderr).contains("E2150"), "{}", texto(&s.stderr));
+    std::fs::write(
+        turma.join("exemplos/dic.gandr"),
+        "var d = {\"a\": 1}\nescreva(d)\n",
+    )
+    .unwrap();
+    let s = rodar("exemplos/dic.gandr", "");
+    assert!(texto(&s.stderr).contains("E2050"), "{}", texto(&s.stderr));
+    // --nível com um nível da turma
+    let s = gandr(&[
+        "--nível",
+        "recursao",
+        turma.join("exemplos/dic.gandr").to_str().unwrap(),
+    ]);
+    assert!(texto(&s.stderr).contains("E2050"));
+    let s = gandr(&[
+        "--nível",
+        "nenhum",
+        turma.join("exemplos/dic.gandr").to_str().unwrap(),
+    ]);
+    assert!(texto(&s.stderr).contains("ou um da turma: sem-ordenar, recursao"));
+    // o exercício da turma corrige
+    let ex = turma.join("exercicios/maior-de-dois");
+    let s = gandr(&[
+        "corrigir",
+        ex.join("exercicio.toml").to_str().unwrap(),
+        ex.join("respostas").to_str().unwrap(),
+    ]);
+    assert!(
+        s.status.success(),
+        "{}{}",
+        texto(&s.stdout),
+        texto(&s.stderr)
+    );
+}

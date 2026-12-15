@@ -1,0 +1,10 @@
+# Pacote do projeto. Os programas desta pasta (e das subpastas) usam estas
+# configurações.
+[pacote]
+nome = "<<nome>>"
+versao = "0.1.0"
+
+# `gandr testar`, sem argumentos, roda os testes destas pastas.
+[testes]
+pastas = ["."]
+limite_tempo_ms = 2000

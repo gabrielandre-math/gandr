@@ -303,6 +303,8 @@ gandr exemplos/notas.gandr
 | `gandr formatar arquivos ou pastas` | formata o código (`--verificar` só confere) |
 | `gandr traduzir programa.alg` | traduz VisuAlg, Portugol Studio ou Delégua para Gandr |
 | `gandr testar [arquivos ou pastas]` | roda os testes `*.teste.gandr` (`--cobertura`, `--formato tap\|junit\|json`) |
+| `gandr novo projeto pasta` | cria um projeto com `pacote.toml`, programa, módulo e teste |
+| `gandr novo turma pasta` | cria a pasta da turma: `pacote.toml` com nível padrão e níveis próprios (recursos permitidos e proibidos, como proibir `ordenar`), exemplos e um exercício |
 | `gandr exercicio novo pasta` | cria um exercício de exemplo para o professor |
 | `gandr exercicio empacotar exercicio.toml` | gera o `exercicio.json` que o editor web abre |
 | `gandr corrigir exercicio.toml respostas/` | corrige as respostas da turma: notas, CSV e relatórios |
