@@ -344,15 +344,27 @@ impl Emissor<'_> {
         self.exp(alvo, 15)
     }
 
+    /// Um alvo de atribuição no Python: posições ficam como `o[k]`, sem a leitura conferida.
+    fn alvo_escrita_py(&mut self, alvo: &Expr) -> String {
+        match &alvo.tipo {
+            ExprK::Indice(obj, i) => {
+                let o = self.exp(obj, 15);
+                let k = self.e(i);
+                format!("{o}[{k}]")
+            }
+            _ => self.exp(alvo, 15),
+        }
+    }
+
     /// Escreve `alvo = valor` (no JavaScript, dicionários usam `set`).
     pub fn atribuir(&mut self, alvo: &Expr, valor: String) {
         if self.py {
             let a = match &alvo.tipo {
                 ExprK::Tupla(itens) | ExprK::Vetor(itens) => {
-                    let p: Vec<String> = itens.iter().map(|x| self.exp(x, 15)).collect();
+                    let p: Vec<String> = itens.iter().map(|x| self.alvo_escrita_py(x)).collect();
                     p.join(", ")
                 }
-                _ => self.exp(alvo, 15),
+                _ => self.alvo_escrita_py(alvo),
             };
             self.linha(format!("{a} = {valor}"));
             return;
@@ -434,7 +446,7 @@ impl Emissor<'_> {
                     self.atribuir(alvo, format!("gandr.{f}({a}, {v})"));
                 }
                 _ => {
-                    let a = self.ler_alvo(alvo);
+                    let a = self.alvo_escrita_py(alvo);
                     let v = self.e(valor);
                     self.linha(format!("{a} {}= {v}", op_py(op)));
                 }
@@ -475,21 +487,17 @@ impl Emissor<'_> {
 
     fn incremento(&mut self, alvo: &Expr, delta: i64) {
         if self.py {
-            let a = self.ler_alvo(alvo);
+            let a = self.alvo_escrita_py(alvo);
             let (o, n) = if delta >= 0 {
                 ("+", delta)
             } else {
                 ("-", -delta)
             };
-            match &alvo.tipo {
-                ExprK::Nome(_) | ExprK::Membro { .. } | ExprK::Indice(..) => {
-                    self.linha(format!("{a} {o}= {n}"));
-                }
-                _ => self.linha(format!("{a} {o}= {n}")),
-            }
+            self.linha(format!("{a} {o}= {n}"));
             return;
         }
-        let dicionario = matches!(&alvo.tipo, ExprK::Indice(o, _) if matches!(self.tipo(o), Tipo::Dicionario(..)));
+        // com índice, a leitura confere os limites e por isso não serve de alvo
+        let dicionario = matches!(&alvo.tipo, ExprK::Indice(..));
         let um = if self.eh_inteiro(alvo) { "1n" } else { "1" };
         if dicionario {
             let a = self.ler_alvo(alvo);

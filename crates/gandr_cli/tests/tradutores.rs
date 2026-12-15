@@ -218,7 +218,7 @@ fn traducoes_dos_programas_de_conformidade() {
             eprintln!("  falhou {nome}: {motivo}");
         }
         // o limite acompanha o que já foi alcançado: uma queda é regressão
-        if filtro.is_none() && pct < 95.0 {
+        if filtro.is_none() && pct < 98.0 {
             problemas.push(format!(
                 "{alvo}: só {pct:.1}% das traduções deram a mesma saída"
             ));
