@@ -148,14 +148,15 @@ impl<'a> Lexer<'a> {
     fn nome(&mut self) {
         let inicio = self.byte();
         while let Some(c) = self.atual() {
-            if c.is_alphanumeric() || c == '_' {
+            if c.is_alphanumeric() || c == '_' || crate::nfc::eh_marca(c) {
                 self.pos += 1;
             } else {
                 break;
             }
         }
-        let texto = &self.fonte[inicio..self.byte()];
-        let tk = palavra_reservada(texto).unwrap_or_else(|| Tk::Nome(texto.to_string()));
+        // `e` seguido do acento combinante vira `é`: os dois jeitos são o mesmo nome.
+        let texto = crate::nfc::nfc(&self.fonte[inicio..self.byte()]);
+        let tk = palavra_reservada(&texto).unwrap_or(Tk::Nome(texto));
         self.empurrar(tk, inicio);
     }
 
@@ -661,6 +662,8 @@ impl<'a> Lexer<'a> {
                     .em(span, "o Gandr não reconhece este símbolo");
                 if c == '\u{2018}' || c == '\u{2019}' || c == '\u{201c}' || c == '\u{201d}' {
                     d = d.sugerindo("estas são aspas tipográficas (de editor de texto); use aspas retas \" ou '");
+                } else if crate::nfc::eh_marca(c) {
+                    d = d.sugerindo("este é um acento combinante solto; ele precisa vir logo depois de uma letra, sem espaço");
                 } else if c == '\u{2212}' || c == '\u{2013}' || c == '\u{2014}' {
                     d = d.sugerindo("este é um traço tipográfico; use o sinal de menos -");
                 }
@@ -709,6 +712,13 @@ mod testes {
             [Tk::Funcao, Tk::Funcao, Tk::Senao, Tk::Senao, Tk::Nao]
         );
         assert_eq!(tks("média")[0], Tk::Nome("média".into()));
+    }
+
+    #[test]
+    fn nomes_com_marcas_combinantes_viram_nfc() {
+        assert_eq!(tks("me\u{301}dia")[0], Tk::Nome("média".into()));
+        assert_eq!(tks("func\u{327}a\u{303}o")[0], Tk::Funcao);
+        assert_eq!(tks("se\u{301}rie")[0], tks("série")[0]);
     }
 
     #[test]

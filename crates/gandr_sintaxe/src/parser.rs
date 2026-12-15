@@ -1931,11 +1931,10 @@ impl<'a> Parser<'a> {
                             e = self.expr(ExprK::CampoTupla(Box::new(e), i as usize), span);
                             continue;
                         }
-                        ref tk if tk.eh_palavra_reservada() => {
-                            self.fonte[(t.span.inicio - self.base) as usize
-                                ..(t.span.fim - self.base) as usize]
-                                .to_string()
-                        }
+                        ref tk if tk.eh_palavra_reservada() => crate::nfc::nfc(
+                            &self.fonte[(t.span.inicio - self.base) as usize
+                                ..(t.span.fim - self.base) as usize],
+                        ),
                         _ => {
                             self.pos -= 1;
                             self.erro_esperava("o nome de um método depois do ponto");

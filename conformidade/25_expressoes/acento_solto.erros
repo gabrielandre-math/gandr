@@ -1,0 +1,18 @@
+erro[E0001]: caractere inesperado `́`
+ --> acento_solto.gandr:2:11
+  |
+2 | var y = x ́ 2
+  |           ^ o Gandr não reconhece este símbolo
+  |
+  = sugestão: este é um acento combinante solto; ele precisa vir logo depois de uma letra, sem espaço
+  = saiba mais: gandr explicar E0001
+
+erro[E1001]: esperava o fim da instrução, mas encontrei o número `2`
+ --> acento_solto.gandr:2:13
+  |
+2 | var y = x ́ 2
+  |             ^ uma nova instrução precisa começar em outra linha
+  |
+  = sugestão: separe as instruções com uma quebra de linha ou ;
+  = saiba mais: gandr explicar E1001
+
