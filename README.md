@@ -111,6 +111,7 @@ Estruturas de Dados, pacotes e tradução (fase 4):
 - **Desenhos das estruturas.** Uma classe marcada com `@visualizar(como: "lista")` (ou pilha, fila, deque, lista dupla, árvore, heap, tabela hash, grafo, união-busca, matriz) aparece desenhada: `desenhar(valor)` escreve caixas e setas em texto, `desenhar(valor, formato: "svg")` devolve o SVG, `destacar(v, "atual", nó)` e o método `destaques()` pintam elementos, e os desenhos entram em `memória()`, no passo a passo, no rastro JSON, no depurador e no painel Memória do editor web. Vetores, matrizes e dicionários também se desenham, e listas circulares não travam o desenho.
 - **Pacotes.** O `pacote.toml` declara as dependências (versões semânticas, pastas ou repositórios Git), `gandr pacote instalar` resolve as versões com retrocesso e grava a `pacote.trava` com a soma SHA-256 de cada pacote, e o programa usa `importar { x } de "pacote"`. O registro é uma pasta ou um repositório Git de índice; publicar num registro remoto só prepara os arquivos do pedido de junção. Veja [`docs/pacotes.md`](docs/pacotes.md).
 - **Tradução para Python e JavaScript.** `gandr traduzir programa.gandr --para python` (ou `javascript`) gera código equivalente, com um módulo de apoio que tem a biblioteca do Gandr com os mesmos nomes; 302 dos 303 programas de conformidade traduzidos dão a mesma saída nas duas linguagens. O editor web mostra a tradução no botão Ver em Python/JS.
+- **Executável, C e bibliotecas nativas.** `gandr compilar programa.gandr` gera um executável autocontido (o runtime com o bytecode anexado), também para outro sistema com `--runtime`; `--para c` traduz um subconjunto (tipos básicos, controle de fluxo, funções, vetores e textos) para C legível, com uma função de C por função do Gandr; e blocos `externo "m" { função cos(x: real): real }` chamam a libc, a libm ou uma biblioteca sua sem libffi, só com permissão (`--permitir-ffi`). Guia em [`docs/compilacao.md`](docs/compilacao.md).
 
 ## Exemplos
 
@@ -317,6 +318,9 @@ gandr exemplos/notas.gandr
 | `gandr formatar arquivos ou pastas` | formata o código (`--verificar` só confere) |
 | `gandr traduzir programa.alg` | traduz VisuAlg, Portugol Studio ou Delégua para Gandr |
 | `gandr traduzir programa.gandr --para python\|javascript` | traduz o programa e os módulos dele para Python 3 ou JavaScript (`--saida pasta`, `--forçar`) |
+| `gandr compilar programa.gandr [-o saída]` | gera um executável que roda sem o Gandr instalado (`--runtime gandr-de-outro-sistema`, `--permitir-ffi`) |
+| `gandr compilar programa.gandr --para c [--construir]` | traduz um subconjunto da linguagem para C legível; com `--construir`, compila com o `cc` |
+| `gandr executar programa.gandr --permitir-ffi` | deixa os blocos `externo` chamarem bibliotecas nativas |
 | `gandr testar [arquivos ou pastas]` | roda os testes `*.teste.gandr` e os blocos `@exemplo` da documentação (`--cobertura`, `--formato tap\|junit\|json`, `--limite-tempo ms`, `--observar`) |
 | `gandr novo projeto pasta` | cria um projeto com `pacote.toml`, programa, módulo e teste |
 | `gandr novo turma pasta` | cria a pasta da turma: `pacote.toml` com nível padrão e níveis próprios (recursos permitidos e proibidos, como proibir `ordenar`), exemplos e um exercício |

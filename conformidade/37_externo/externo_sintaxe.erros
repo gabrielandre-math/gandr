@@ -1,0 +1,10 @@
+erro[E1001]: a função externa `cos` não tem corpo
+ --> externo_sintaxe.gandr:2:31
+  |
+2 |     função cos(x: real): real { retorna 1.0 }
+  |                               ^ o corpo está na biblioteca
+  |
+  = explicação: dentro de `externo` só se declara o nome, os parâmetros e o retorno da função escrita em C
+  = sugestão: tire o bloco `{ }`; para escrever a função em Gandr, declare-a fora do `externo`
+  = saiba mais: gandr explicar E1001
+

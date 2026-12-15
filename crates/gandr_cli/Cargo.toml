@@ -24,6 +24,7 @@ gandr_formatador = { path = "../gandr_formatador" }
 gandr_diagramas = { path = "../gandr_diagramas" }
 gandr_pacotes = { path = "../gandr_pacotes" }
 gandr_tradutores = { path = "../gandr_tradutores" }
+gandr_c = { path = "../gandr_c" }
 
 [lints]
 workspace = true

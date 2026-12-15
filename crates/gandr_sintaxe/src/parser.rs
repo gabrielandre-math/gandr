@@ -13,6 +13,7 @@ use gandr_diagnosticos::{Diagnostico, Span};
 use std::rc::Rc;
 
 mod estrangeiras;
+mod externo;
 mod formas;
 mod marcas;
 mod modulos;
@@ -678,6 +679,9 @@ impl<'a> Parser<'a> {
                     && *self.olhar_adiante(2) == Tk::Atribui =>
             {
                 return self.apelido_tipo();
+            }
+            Tk::Nome(ref n) if n == "externo" && matches!(self.olhar_adiante(1), Tk::Texto(_)) => {
+                return self.externo();
             }
             Tk::Cerquilha => {
                 let s = self.avancar().span;

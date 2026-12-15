@@ -13,6 +13,7 @@ mod desenhos;
 mod ensino;
 mod estatistica;
 mod exatos;
+mod externo;
 mod formatos;
 mod grafico;
 pub mod hashes;
@@ -44,8 +45,10 @@ pub fn nova_vm(ambiente: Box<dyn Ambiente>) -> Vm {
     Vm::new(nativas(), metodos(), ambiente)
 }
 
+/// As funções da biblioteca, na ordem de `NATIVAS`, seguidas das ocultas
+/// que o compilador usa para os blocos `externo`.
 pub fn nativas() -> Vec<(&'static str, FnNativa)> {
-    NATIVAS
+    let mut v: Vec<(&'static str, FnNativa)> = NATIVAS
         .iter()
         .map(|n| {
             (
@@ -57,7 +60,9 @@ pub fn nativas() -> Vec<(&'static str, FnNativa)> {
                     .unwrap_or_else(|| panic!("nativa sem implementação: {}", n.nome)),
             )
         })
-        .collect()
+        .collect();
+    v.extend(externo::ocultas());
+    v
 }
 
 pub fn metodos() -> Vec<DefMetodo> {
@@ -1207,7 +1212,10 @@ mod testes {
 
     #[test]
     fn toda_assinatura_tem_implementacao() {
-        assert_eq!(nativas().len(), NATIVAS.len());
+        assert_eq!(
+            nativas().len(),
+            NATIVAS.len() + gandr_semantica::externo::NATIVAS_OCULTAS.len()
+        );
         assert_eq!(metodos().len(), METODOS.len());
     }
 

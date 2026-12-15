@@ -564,8 +564,21 @@ pub enum InstrK {
     },
     /// `módulo nome` no topo do arquivo: diz o nome do módulo.
     Modulo(Decl),
+    /// `externo "biblioteca" { função nome(a: inteiro): real }`: funções de
+    /// uma biblioteca nativa (escrita em C), chamadas pela FFI.
+    Externo(Externo),
     /// Instrução que não pôde ser analisada (o erro já foi registrado).
     Invalida,
+}
+
+/// Um bloco `externo`: a biblioteca e as funções dela que o programa usa.
+#[derive(Debug, Clone)]
+pub struct Externo {
+    /// Nome da biblioteca como foi escrito (`"m"`, `"c"`, `"./libconta.so"`).
+    pub biblioteca: String,
+    pub span_biblioteca: Span,
+    /// As funções declaradas, sem corpo.
+    pub funcoes: Vec<Rc<Funcao>>,
 }
 
 #[derive(Debug, Clone)]

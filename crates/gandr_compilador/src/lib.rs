@@ -7,7 +7,7 @@
 
 use gandr_bytecode::{Captura, Constante, Op, Proto};
 use gandr_diagnosticos::Span;
-use gandr_semantica::{Analise, FonteArg, Ref, Tipo, NATIVAS};
+use gandr_semantica::{externo, Analise, FonteArg, Ref, Tipo, NATIVAS};
 use gandr_sintaxe::ast::*;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -323,6 +323,13 @@ impl<'a> Compilador<'a> {
                 self.funcao(f);
                 let d = f.nome.as_ref().unwrap();
                 self.declarar(d, false);
+            }
+            if let InstrK::Externo(e) = &ins.tipo {
+                for f in &e.funcoes {
+                    self.funcao_externa(f, &e.biblioteca);
+                    let d = f.nome.as_ref().unwrap();
+                    self.declarar(d, false);
+                }
             }
         }
     }
@@ -749,6 +756,7 @@ impl<'a> Compilador<'a> {
             InstrK::Tendo { valor, decl, corpo } => self.instr_tendo(valor, decl, corpo, span),
             InstrK::Invalida => {}
             InstrK::ApelidoTipo { .. } => {}
+            InstrK::Externo(e) => self.carregar_externo(e, span),
         }
     }
 
@@ -950,6 +958,53 @@ impl<'a> Compilador<'a> {
         if self.a.memorizar.contains(&f.id) {
             self.emitir(Op::Memorizar, f.span);
         }
+    }
+
+    /// Função de um bloco `externo`: um proto que repassa os argumentos para
+    /// `(externo chamar)` com a biblioteca, o símbolo e a assinatura em C.
+    fn funcao_externa(&mut self, f: &Funcao, biblioteca: &str) {
+        let nome = f.nome.as_ref().map(|d| d.nome.as_str()).unwrap_or("");
+        let mut est = EstadoFuncao::novo(nome);
+        est.proto.aridade = f.params.len() as u16;
+        est.proto.obrigatorios = f.params.len() as u16;
+        self.funcs.push(est);
+        for p in &f.params {
+            let s = self.slot_de(&p.decl);
+            self.nascer(s);
+        }
+        let span = f.span;
+        self.marcar(span);
+        self.emitir(Op::Nativa(externo::indice_chamar()), span);
+        self.constante(Constante::Texto(Rc::from(biblioteca)), span);
+        self.constante(Constante::Texto(Rc::from(nome)), span);
+        let assinatura = externo::assinatura_c(f);
+        self.constante(Constante::Texto(Rc::from(assinatura.as_str())), span);
+        for p in &f.params {
+            let s = self.slot_de(&p.decl);
+            self.emitir(Op::CarregaLocal(s), p.decl.span);
+        }
+        self.emitir(Op::Chama(3 + f.params.len() as u8), span);
+        self.emitir(Op::Retorna, span);
+        let est = self.funcs.pop().unwrap();
+        let proto = self.fechar(est);
+        let pai = self.f();
+        pai.proto.protos.push(Rc::new(proto));
+        let idx = pai.proto.protos.len() as u32 - 1;
+        self.emitir(Op::Closure(idx), f.span);
+    }
+
+    /// O bloco `externo` no lugar dele: abre a biblioteca e procura os
+    /// símbolos agora, para os erros apontarem para a declaração.
+    fn carregar_externo(&mut self, e: &Externo, span: Span) {
+        self.emitir(Op::Nativa(externo::indice_carregar()), span);
+        self.constante(Constante::Texto(Rc::from(e.biblioteca.as_str())), span);
+        for f in &e.funcoes {
+            let nome = f.nome.as_ref().map(|d| d.nome.as_str()).unwrap_or("");
+            self.constante(Constante::Texto(Rc::from(nome)), span);
+        }
+        self.emitir(Op::NovoVetor(e.funcoes.len() as u32), span);
+        self.emitir(Op::Chama(2), span);
+        self.emitir(Op::Pop, span);
     }
 
     fn chama_super_construtor(&mut self, span: Span) {
@@ -1336,6 +1391,7 @@ fn coletar_decls<'b>(instrs: &'b [Instr], saida: &mut Vec<&'b Decl>) {
         match &i.tipo {
             InstrK::Var { alvo, .. } => saida.extend(alvo.nomes()),
             InstrK::Funcao(f) => saida.extend(f.nome.iter()),
+            InstrK::Externo(e) => saida.extend(e.funcoes.iter().filter_map(|f| f.nome.as_ref())),
             InstrK::Exportar(dentro) => coletar_decls(std::slice::from_ref(&**dentro), saida),
             InstrK::Bloco(b) if b.span == Span::new(0, 0) => coletar_decls(&b.instrucoes, saida),
             _ => {}

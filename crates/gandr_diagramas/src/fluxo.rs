@@ -683,6 +683,7 @@ impl Construtor {
             | InstrK::Classe(_)
             | InstrK::Importar(_)
             | InstrK::ApelidoTipo { .. }
+            | InstrK::Externo(_)
             | InstrK::Modulo(_)
             | InstrK::Invalida => entrada,
             InstrK::Var { .. }

@@ -1,0 +1,39 @@
+erro[E2191]: falta o nome da biblioteca
+ --> externo_mal_formado.gandr:1:9
+  |
+1 | externo "" {
+  |         ^^ nome vazio
+  |
+  = sugestão: escreva o nome da biblioteca, por exemplo externo "m" para a libm
+  = saiba mais: gandr explicar E2191
+
+erro[E2191]: a função externa `muitos` tem 7 parâmetros; o máximo é 6
+ --> externo_mal_formado.gandr:6:93
+  |
+6 |     função muitos(a: inteiro, b: inteiro, c: inteiro, d: inteiro, e2: inteiro, f2: inteiro, g: inteiro): inteiro
+  |                                                                                             ^ parâmetro a mais
+  |
+  = explicação: a chamada às bibliotecas nativas usa uma tabela fixa de formas de função, que vai até 6 argumentos
+  = sugestão: escreva em C uma função de apoio com menos parâmetros (por exemplo recebendo uma estrutura) e declare essa
+  = saiba mais: gandr explicar E2191
+
+erro[E2191]: parâmetro de função externa não pode ter valor padrão
+ --> externo_mal_formado.gandr:7:22
+  |
+7 |     função comPadrao(x: inteiro = 1): inteiro
+  |                      ^ `x`
+  |
+  = explicação: a função em C não conhece valores padrão: ela recebe sempre todos os argumentos, um por um
+  = sugestão: declare cada parâmetro com o tipo, sem `= valor` nem `...`
+  = saiba mais: gandr explicar E2191
+
+erro[E2191]: `externo` só pode aparecer no topo do arquivo
+  --> externo_mal_formado.gandr:11:5
+   |
+11 |     externo "m" {
+   |     ^^^^^^^^^^^^^ dentro de um bloco ou função
+   |
+   = explicação: as funções da biblioteca viram funções do arquivo inteiro, como as declaradas no topo
+   = sugestão: mova o bloco `externo` para fora de funções e blocos
+   = saiba mais: gandr explicar E2191
+

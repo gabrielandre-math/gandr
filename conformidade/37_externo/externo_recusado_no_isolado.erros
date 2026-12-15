@@ -1,0 +1,10 @@
+erro[E3120]: este ambiente não deixa chamar bibliotecas nativas
+ --> externo_recusado_no_isolado.gandr:3:1
+  |
+3 | externo "m" {
+  | ^^^^^^^^^^^^^ o erro aconteceu aqui
+  |
+  = explicação: o corretor, os testes e o modo isolado rodam programas que não são de confiança; uma função em C pode fazer qualquer coisa no computador, então lá a FFI fica sempre desligada
+  = sugestão: tire o `externo` do programa, ou rode-o fora do modo isolado com gandr executar --permitir-ffi
+  = saiba mais: gandr explicar E3120
+

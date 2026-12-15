@@ -4,6 +4,7 @@
 pub mod ajuda;
 pub mod decoradores;
 pub mod dicas;
+pub mod externo;
 pub mod nativas;
 pub mod tipos;
 pub mod verificador;
