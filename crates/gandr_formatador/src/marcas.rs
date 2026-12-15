@@ -475,6 +475,7 @@ impl Marcador<'_> {
                 }
             }
             InstrK::Sustar(_) | InstrK::Continua(_) | InstrK::Importar(_) | InstrK::Invalida => {}
+            InstrK::ApelidoTipo { tipo, .. } => self.tipo(tipo),
             InstrK::SustarValor { valor, rotulo } => {
                 if let Some(t) = rotulo.as_ref().and_then(|r| self.comeca_em(r.span.inicio)) {
                     self.marcas.rotulo[t] = true;

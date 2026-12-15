@@ -47,6 +47,8 @@ pub enum Tipo {
     Var(u32),
     /// Tipo de uma expressão que já deu erro; não gera erros em cascata.
     Erro,
+    /// Retorno de uma função que nunca volta (sempre falha ou nunca para).
+    Nunca,
 }
 
 impl Tipo {
@@ -96,6 +98,7 @@ impl fmt::Display for Tipo {
             Tipo::Caractere => write!(f, "caractere"),
             Tipo::Texto => write!(f, "texto"),
             Tipo::Vazio => write!(f, "vazio"),
+            Tipo::Nunca => write!(f, "nunca"),
             Tipo::Nulo => write!(f, "nulo"),
             Tipo::Qualquer => write!(f, "qualquer"),
             Tipo::Intervalo => write!(f, "intervalo"),

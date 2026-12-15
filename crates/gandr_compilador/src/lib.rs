@@ -370,6 +370,7 @@ impl<'a> Compilador<'a> {
                 | InstrK::Importar(_)
                 | InstrK::Exportar(_)
                 | InstrK::Bloco(_)
+                | InstrK::ApelidoTipo { .. }
                 | InstrK::Invalida
         ) {
             self.marcar(i.span);
@@ -724,6 +725,7 @@ impl<'a> Compilador<'a> {
             }
             InstrK::Tendo { valor, decl, corpo } => self.instr_tendo(valor, decl, corpo, span),
             InstrK::Invalida => {}
+            InstrK::ApelidoTipo { .. } => {}
         }
     }
 

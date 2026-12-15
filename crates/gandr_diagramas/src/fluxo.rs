@@ -579,9 +579,11 @@ impl Construtor {
             }
             InstrK::Exportar(dentro) => self.instrucao(dentro, entrada),
             // declarações não fazem parte do fluxo
-            InstrK::Funcao(_) | InstrK::Classe(_) | InstrK::Importar(_) | InstrK::Invalida => {
-                entrada
-            }
+            InstrK::Funcao(_)
+            | InstrK::Classe(_)
+            | InstrK::Importar(_)
+            | InstrK::ApelidoTipo { .. }
+            | InstrK::Invalida => entrada,
             InstrK::Var { .. }
             | InstrK::Expr(_)
             | InstrK::Atribuicao { .. }
