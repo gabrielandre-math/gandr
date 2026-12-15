@@ -116,6 +116,22 @@ impl<'a> Compilador<'a> {
         self.fechar_laco(inicio);
     }
 
+    /// `pegue (erro: A | B)`: com o teste de `A` na pilha, junta os das outras classes.
+    pub(crate) fn pegue_outras_classes(&mut self, p: &Pegue, tmp: u16) {
+        let Some(outras) = self.a.pegues_extra.get(&p.span.inicio) else {
+            return;
+        };
+        let mut acertos = Vec::new();
+        for &g in outras {
+            acertos.push(self.emitir(Op::PuloSeVerdadeiroMantem(0), p.span));
+            self.emitir(Op::CarregaLocal(tmp), p.span);
+            self.emitir(Op::EClasse(g), p.span);
+        }
+        for a in acertos {
+            self.remendar(a);
+        }
+    }
+
     /// `x é Variante`.
     pub(crate) fn eh_variante(&mut self, e: &Expr, valor: &Expr, negado: bool) {
         let span = e.span;
