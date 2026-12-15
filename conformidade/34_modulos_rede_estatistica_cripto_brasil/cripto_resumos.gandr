@@ -1,0 +1,22 @@
+// Resumos (hash), HMAC e PBKDF2, conferidos com os vetores dos padrões.
+importar cripto
+
+escreva(cripto.md5(""))
+escreva(cripto.md5("The quick brown fox jumps over the lazy dog"))
+escreva(cripto.sha1("abc"))
+escreva(cripto.sha256("abc"))
+escreva(cripto.sha512("abc"))
+escreva(cripto.sha256("olá") == cripto.hash("olá", "sha256"), cripto.hash("x", "MD5") == cripto.md5("x"))
+// RFC 4231, caso 2
+escreva(cripto.hmac("Jefe", "what do ya want for nothing?", "sha256"))
+escreva(cripto.hmacSha256("what do ya want for nothing?", "Jefe"))
+escreva(cripto.hmacSha512("what do ya want for nothing?", "Jefe").fatiar(0, 32))
+escreva(cripto.hmac("chave", "mensagem", "md5"), cripto.hmac("chave", "mensagem", "sha1"))
+// RFC 6070: PBKDF2-HMAC-SHA1, 2 iterações, 20 bytes
+escreva(cripto.pbkdf2("password", "salt", 2, 20, "sha1"))
+escreva(cripto.pbkdf2("senha", "sal", 1000, 16))
+tente {
+    cripto.hash("abc", "sha3")
+} pegue (erro: Erro) {
+    escreva(erro.mensagem)
+}

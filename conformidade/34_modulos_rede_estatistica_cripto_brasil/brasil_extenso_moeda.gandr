@@ -1,0 +1,16 @@
+// Moeda em real e números por extenso.
+importar brasil
+
+escreva(brasil.moeda(1234.56), brasil.moeda(0.5), brasil.moeda(-5), brasil.moeda(1000000))
+escreva(brasil.lerMoeda("R$ 1.234,56"), brasil.lerMoeda("-R$ 5,00"), brasil.lerMoeda("1.234"), brasil.lerMoeda("12.5"))
+para n em [0, 1, 10, 16, 100, 101, 110, 999, 1000, 1001, 1100, 1234, 2000000, 1000001, 21000000, 1000000000] {
+    escreva(n, brasil.porExtenso(n))
+}
+escreva(brasil.porExtenso(-42), "|", brasil.porExtenso(3.05), "|", brasil.porExtenso(2.5))
+escreva(brasil.porExtenso(1, "f"), "|", brasil.porExtenso(222, "f"), "|", brasil.porExtenso(2200, "feminino"))
+escreva(brasil.moedaPorExtenso(1234.56))
+escreva(brasil.moedaPorExtenso(1), "|", brasil.moedaPorExtenso(0.01), "|", brasil.moedaPorExtenso(1000000), "|", brasil.moedaPorExtenso(0))
+para n em [1, 2, 10, 23, 99, 100, 101, 1000, 2025] {
+    escreva(n, brasil.ordinal(n), "|", brasil.ordinal(n, "f"))
+}
+escreva(brasil.capitalizar("JOSÉ DA SILVA E SOUZA"), "|", brasil.capitalizar("ana dos santos"))

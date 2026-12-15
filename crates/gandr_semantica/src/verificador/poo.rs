@@ -2654,7 +2654,15 @@ impl<'c> Verificador<'c> {
     pub(super) fn exigir_importacao(&mut self, canon: &str, span: Span) {
         if matches!(
             canon,
-            "matemática" | "tempo" | "arquivos" | "sistema" | "formatos"
+            "matemática"
+                | "tempo"
+                | "arquivos"
+                | "sistema"
+                | "formatos"
+                | "rede"
+                | "estatística"
+                | "cripto"
+                | "brasil"
         ) && !self.espacos_importados.contains(canon)
         {
             self.espacos_importados.insert(canon.to_string());

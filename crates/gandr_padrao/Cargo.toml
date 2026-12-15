@@ -10,6 +10,7 @@ repository.workspace = true
 gandr_diagnosticos = { path = "../gandr_diagnosticos" }
 gandr_semantica = { path = "../gandr_semantica" }
 gandr_vm = { path = "../gandr_vm" }
+gandr_pacotes = { path = "../gandr_pacotes" }
 
 [lints]
 workspace = true
