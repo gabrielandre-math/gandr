@@ -233,6 +233,23 @@ fn traduz_visualg() {
 }
 
 #[test]
+fn traduz_para_python_e_javascript() {
+    let p = ProjetoWeb::de_um("var nome = \"Ana\"\nescreva(\"oi, ${nome}\")\n");
+    for alvo in ["python", "javascript"] {
+        let j = ida_e_volta(&traduzir_para(&p, alvo));
+        assert!(j.obter("erro").unwrap().eh_nulo(), "{}", j.escrever());
+        let arquivos = lista_de(&j, "arquivos");
+        assert!(arquivos.len() >= 2, "o programa e o módulo de apoio");
+        assert!(texto_de(&arquivos[0], "conteudo").contains("gandr.escreva"));
+    }
+    let recusado = traduzir_para(&ProjetoWeb::de_um("pausar()\n"), "python");
+    assert!(lista_de(&recusado, "arquivos").is_empty());
+    assert!(!lista_de(&recusado, "diagnosticos").is_empty());
+    let desconhecida = traduzir_para(&p, "cobol");
+    assert!(texto_de(&desconhecida, "erro").contains("python ou javascript"));
+}
+
+#[test]
 fn explica_codigos() {
     let j = explicar("e2001");
     assert_eq!(texto_de(&j, "codigo"), "E2001");

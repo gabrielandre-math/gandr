@@ -120,5 +120,6 @@ dependencies = [
  "gandr_padrao",
  "gandr_semantica",
  "gandr_sintaxe",
+ "gandr_tradutores",
  "gandr_vm",
 ]

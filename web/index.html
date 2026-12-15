@@ -39,6 +39,7 @@
       <div class="grupo">
         <button id="btFormatar" title="Arrumar recuo e espaços (Shift+Alt+F)">Formatar</button>
         <button id="btDiagramas" title="Diagrama de classes, fluxogramas e árvore de chamadas">Diagramas</button>
+        <button id="btVerTraducao" title="Ver o arquivo aberto traduzido para Python ou JavaScript">Ver em Python/JS</button>
         <label class="seletor">
           <span class="rotulo-seletor">Exemplos</span>
           <select id="selExemplos" aria-label="Abrir um exemplo">
@@ -305,6 +306,24 @@ teste("o dobro de 21", função() {
       <div class="acoes-dialogo">
         <button value="fechar" class="discreto">Fechar</button>
         <button type="button" id="btCopiarLink" class="primario">Copiar link</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dialogoTraducao" aria-labelledby="tituloTraducao">
+    <form method="dialog">
+      <h2 id="tituloTraducao">O arquivo aberto em outra linguagem</h2>
+      <label>Linguagem
+        <select id="selTraducao">
+          <option value="python">Python 3</option>
+          <option value="javascript">JavaScript</option>
+        </select>
+      </label>
+      <p id="notaTraducao" class="nota" aria-live="polite"></p>
+      <textarea id="codigoTraduzido" rows="18" readonly spellcheck="false" wrap="off" aria-label="Código traduzido"></textarea>
+      <div class="acoes-dialogo">
+        <button value="fechar" class="discreto">Fechar</button>
+        <button type="button" id="btCopiarTraducao" class="primario">Copiar código</button>
       </div>
     </form>
   </dialog>

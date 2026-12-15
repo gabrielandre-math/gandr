@@ -28,6 +28,7 @@
 //! | `fluxograma` | código, função (vazia: programa principal) |
 //! | `funcoes` | código |
 //! | `traduzir` | dialeto, código |
+//! | `traduzir_projeto` | projeto, linguagem (`python` ou `javascript`) |
 //! | `explicar` | código do erro |
 //! | `usos_proibidos` | código, lista JSON de nomes |
 //! | `versao` | (nada) |
@@ -275,6 +276,21 @@ unsafe fn projeto(p: *const u8, n: usize) -> Result<crate::ProjetoWeb, *mut u8> 
 pub unsafe extern "C" fn verificar_projeto(p: *const u8, pn: usize) -> *mut u8 {
     match projeto(p, pn) {
         Ok(pr) => responder_json(crate::verificar_projeto(&pr)),
+        Err(r) => r,
+    }
+}
+
+/// # Safety
+/// Cada par `(ptr, n)` precisa apontar para `n` bytes válidos.
+#[no_mangle]
+pub unsafe extern "C" fn traduzir_projeto(
+    p: *const u8,
+    pn: usize,
+    a: *const u8,
+    an: usize,
+) -> *mut u8 {
+    match projeto(p, pn) {
+        Ok(pr) => responder_json(crate::traduzir_para(&pr, &texto(a, an))),
         Err(r) => r,
     }
 }
