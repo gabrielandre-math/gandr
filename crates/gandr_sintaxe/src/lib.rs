@@ -3,6 +3,7 @@
 pub mod ast;
 pub mod cst;
 pub mod lexer;
+pub mod nfc;
 pub mod parser;
 pub mod token;
 

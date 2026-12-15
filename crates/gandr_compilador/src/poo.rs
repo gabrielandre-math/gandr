@@ -410,8 +410,7 @@ impl<'a> Compilador<'a> {
         if let Some(Ref::Global(g)) = self.a.refs.get(&alvo.id).copied() {
             if let Some(op) = op {
                 self.emitir(Op::CarregaGlobal(g), alvo.span);
-                self.expr(valor);
-                self.emitir(op_bin(op), valor.span);
+                self.operar_composto(op, valor);
             } else {
                 self.expr(valor);
             }
@@ -423,8 +422,7 @@ impl<'a> Compilador<'a> {
             self.emitir(Op::Dup, alvo.span);
             self.obtem_nome(nome, alvo.span);
             self.marcar_dinamico(objeto);
-            self.expr(valor);
-            self.emitir(op_bin(op), valor.span);
+            self.operar_composto(op, valor);
         } else {
             self.expr(valor);
         }

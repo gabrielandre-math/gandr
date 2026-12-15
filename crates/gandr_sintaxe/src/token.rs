@@ -22,6 +22,10 @@ pub enum Tk {
     Texto(String),
     TextoInterpolado(Vec<ParteTexto>),
     Caractere(char),
+    /// `r/padrão/opções`
+    Regex(String, String),
+    /// `123g`: inteiro grande, com os dígitos em base 10 (sem `_`).
+    Grande(String),
     Nome(String),
 
     // Palavras reservadas (cada conceito tem um único token, com ou sem acento)
@@ -90,6 +94,13 @@ pub enum Tk {
     DivIntIgual,
     ModIgual,
     PotIgual,
+    /// `&=`, `|=`, `^=`, `<<=`, `>>=` e `??=`.
+    EIgual,
+    OuBitIgual,
+    XouIgual,
+    DeslocaEsqIgual,
+    DeslocaDirIgual,
+    CoalescenciaIgual,
     IgualIgual,
     Diferente,
     Menor,
@@ -118,6 +129,8 @@ impl Tk {
             Tk::Real(n) => format!("o número `{n}`"),
             Tk::Texto(_) | Tk::TextoInterpolado(_) => "um texto".into(),
             Tk::Caractere(_) => "um caractere".into(),
+            Tk::Regex(..) => "um regex".into(),
+            Tk::Grande(n) => format!("o número `{n}g`"),
             Tk::Nome(n) => format!("o nome `{n}`"),
             Tk::Reservada(p) => format!("a palavra reservada `{p}`"),
             Tk::NovaLinha => "o fim da linha".into(),
@@ -187,6 +200,12 @@ impl Tk {
             Tk::DivIntIgual => "\\=",
             Tk::ModIgual => "%=",
             Tk::PotIgual => "**=",
+            Tk::EIgual => "&=",
+            Tk::OuBitIgual => "|=",
+            Tk::XouIgual => "^=",
+            Tk::DeslocaEsqIgual => "<<=",
+            Tk::DeslocaDirIgual => ">>=",
+            Tk::CoalescenciaIgual => "??=",
             Tk::IgualIgual => "==",
             Tk::Diferente => "!=",
             Tk::Menor => "<",
@@ -289,11 +308,14 @@ pub fn palavra_reservada(texto: &str) -> Option<Tk> {
     })
 }
 
-/// Em que fase do roteiro chega cada palavra reservada que ainda não funciona.
+/// Quando chega cada palavra reservada que ainda não funciona (completa a
+/// frase "`palavra` faz parte da especificação do Gandr e chega na ...").
 pub fn fase_da_reservada(palavra: &str) -> &'static str {
     match gandr_diagnosticos::sem_acentos(palavra).as_str() {
-        "assincrona" | "aguardar" | "produzir" | "tarefa" => "reservada para versões futuras",
-        "estrangeira" => "fase 4 (nível completo)",
-        _ => "fase 2 (POO e módulos)",
+        "assincrona" | "aguardar" | "produzir" | "tarefa" => {
+            "versão que trouxer programação assíncrona (por enquanto a palavra só fica reservada)"
+        }
+        "estrangeira" => "versão que trouxer classes estrangeiras, no nível completo",
+        _ => "próxima versão do Gandr",
     }
 }

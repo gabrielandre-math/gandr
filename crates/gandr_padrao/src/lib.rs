@@ -7,11 +7,14 @@
 mod arquivos;
 mod colecoes;
 mod ensino;
+mod exatos;
 mod formatos;
 mod matematica;
 mod modulos;
 mod nativos;
-pub mod regex;
+/// O motor de expressões regulares (fica em `gandr_diagnosticos`, onde o
+/// lexador também o usa para conferir o literal `r/.../`).
+pub use gandr_diagnosticos::regex;
 mod tempo;
 pub mod testador;
 mod texto;
@@ -40,6 +43,7 @@ pub fn nativas() -> Vec<(&'static str, FnNativa)> {
                 nativa(n.nome)
                     .or_else(|| ensino::nativa(n.nome))
                     .or_else(|| nativa_nova(n.nome))
+                    .or_else(|| exatos::nativa(n.nome))
                     .unwrap_or_else(|| panic!("nativa sem implementação: {}", n.nome)),
             )
         })
@@ -240,6 +244,9 @@ fn ordenar_por(
 }
 
 fn somar_valores(itens: &[Valor]) -> Resultado<Valor> {
+    if let Some(r) = gandr_vm::exatos::somar(itens) {
+        return r;
+    }
     let mut int: i64 = 0;
     let mut r: f64 = 0.0;
     let mut eh_real = false;
@@ -426,6 +433,7 @@ fn nativa(nome: &str) -> Option<FnNativa> {
                 Some(Valor::Dicionario(d)) | Some(Valor::Conjunto(d)) => d.borrow().len() as i64,
                 Some(Valor::Tupla(t)) => t.len() as i64,
                 Some(Valor::Intervalo(a, b, inc)) => tamanho_intervalo(*a, *b, *inc),
+                Some(Valor::Extra(e)) if passo_de(e).is_some() => passo_de(e).unwrap().tamanho(),
                 Some(v) => return Err(tipo_errado("tamanho mede textos e coleções", v)),
                 None => return Err(ErroExec::novo("E3010", "tamanho de um valor nulo")),
             }))
@@ -454,6 +462,7 @@ fn nativa(nome: &str) -> Option<FnNativa> {
                 };
                 e
             }),
+            Some(v) if exatos::eh_exato(v) => exatos::inteiro_de(v),
             Some(v) => Err(tipo_errado(
                 "inteiro() converte números, textos, caracteres e lógicos",
                 v,
@@ -474,6 +483,7 @@ fn nativa(nome: &str) -> Option<FnNativa> {
                 ErroExec::novo("E3003", format!("não dá para converter {:?} em real", &**t))
                     .sugerindo("use real.de(t), que devolve nulo em vez de parar o programa")
             }),
+            Some(v) if exatos::eh_exato(v) => exatos::real_de(v),
             Some(v) => Err(tipo_errado("real() converte números e textos", v)),
             None => Err(ErroExec::novo("E3010", "real() de um valor nulo")),
         },
@@ -512,6 +522,7 @@ fn nativa(nome: &str) -> Option<FnNativa> {
                 .map(Valor::Inteiro)
                 .ok_or_else(gandr_vm::estouro),
             Some(Valor::Real(x)) => Ok(Valor::Real(x.abs())),
+            Some(v) if exatos::eh_exato(v) => exatos::absoluto_de(v),
             Some(v) => Err(tipo_errado("absoluto precisa de número", v)),
             None => Err(ErroExec::novo("E3010", "absoluto de um valor nulo")),
         },
@@ -649,6 +660,14 @@ fn nativa(nome: &str) -> Option<FnNativa> {
         },
         _ => return modulos::nativa(nome).or_else(|| testador::nativa(nome)),
     })
+}
+
+/// O intervalo com passo guardado num `Valor::Extra`, se for um.
+fn passo_de(e: &gandr_vm::extra::Extra) -> Option<gandr_vm::extra::Passo> {
+    match e {
+        gandr_vm::extra::Extra::Passo(p) => Some(*p),
+        _ => None,
+    }
 }
 
 fn tamanho_intervalo(a: i64, b: i64, inc: bool) -> i64 {
@@ -1135,11 +1154,24 @@ fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
                     (0..n).map(|i| Valor::Inteiro(x + i)).collect(),
                 ))
             }
+            Some(Valor::Extra(e)) if passo_de(e).is_some() => {
+                let p = passo_de(e).unwrap();
+                let n = p.tamanho();
+                if n > 100_000_000 {
+                    return Err(invalida("intervalo grande demais para virar vetor"));
+                }
+                Ok(Valor::vetor(
+                    (0..n).map(|i| Valor::Inteiro(p.n_esimo(i))).collect(),
+                ))
+            }
             _ => Err(ErroExec::new_tipo("esperava intervalo")),
         },
         (Intervalo, "tamanho") => |_, a| match a.first() {
             Some(Valor::Intervalo(x, y, inc)) => {
                 Ok(Valor::Inteiro(tamanho_intervalo(*x, *y, *inc)))
+            }
+            Some(Valor::Extra(e)) if passo_de(e).is_some() => {
+                Ok(Valor::Inteiro(passo_de(e).unwrap().tamanho()))
             }
             _ => Err(ErroExec::new_tipo("esperava intervalo")),
         },

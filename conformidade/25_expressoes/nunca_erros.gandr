@@ -1,0 +1,8 @@
+função f(): nunca {
+    escreva("oi")
+}
+função g(): nunca {
+    retorna
+}
+var x: nunca = 1
+função h(n: nunca) { }

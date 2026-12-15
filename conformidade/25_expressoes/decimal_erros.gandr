@@ -1,0 +1,7 @@
+var a = decimal(1) + 0.5
+var b: decimal = 1.5
+var c = decimal(1) \ decimal(2)
+var d = decimal(2) ** 1.5
+var e1 = decimal(1) < 2.0
+var f: inteiro = decimal(3)
+escreva(a, b, c, d, e1, f)

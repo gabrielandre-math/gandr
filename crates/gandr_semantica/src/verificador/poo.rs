@@ -1673,7 +1673,11 @@ impl<'c> Verificador<'c> {
                 s.params[1..].to_vec()
             },
             retorno: s.retorno.clone(),
-            variadico: None,
+            variadico: if mb.estatico {
+                s.variadico
+            } else {
+                s.variadico.and_then(|v| v.checked_sub(1))
+            },
         });
         let mut obsoleto = None;
         let mut sobrescreve = None;
@@ -2054,7 +2058,7 @@ impl<'c> Verificador<'c> {
             let publica = Rc::new(Assinatura {
                 params: s.params[1..].to_vec(),
                 retorno: s.retorno.clone(),
-                variadico: None,
+                variadico: s.variadico.and_then(|v| v.checked_sub(1)),
             });
             self.ctx.extensoes.push(InfoExtensao {
                 receptor: chave.clone(),

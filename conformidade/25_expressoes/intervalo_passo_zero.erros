@@ -1,0 +1,10 @@
+erro[E3006]: passo zero no intervalo
+ --> intervalo_passo_zero.gandr:3:16
+  |
+3 | para cada i em 1..5 passo passo {
+  |                ^^^^^^^^^^^^^^^^ o erro aconteceu aqui
+  |
+  = explicação: com passo 0 o intervalo nunca sairia do lugar
+  = sugestão: use um passo positivo para subir ou negativo para descer, como 10..1 passo -1
+  = saiba mais: gandr explicar E3006
+

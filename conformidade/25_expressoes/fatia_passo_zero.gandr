@@ -1,0 +1,4 @@
+// Passo zero numa fatia para o programa com erro.
+var v = [1, 2, 3]
+var passo = 0
+escreva(v[::passo])

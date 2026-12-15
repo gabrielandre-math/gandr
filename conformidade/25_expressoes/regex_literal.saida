@@ -1,0 +1,18 @@
+r/\d{5}-\d{3}/
+\d{5}-\d{3}
+verdadeiro
+r/^ana( maria)?$/i i
+\d{2}/\d{2}/[0-9/]+ r/\d{2}\/\d{2}\/[0-9\/]+/
+r/[a-z]+/im
+r/\d+/
+\s*
+verdadeiro
+regex
+padrão x+ com opções [s]
+verdadeiro falso
+["1", "22", "333"]
+verdadeiro verdadeiro
+["um", "dois", "três"]
+15/12/2026
+12
+2.0

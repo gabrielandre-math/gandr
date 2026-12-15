@@ -1,0 +1,10 @@
+erro[E3001]: estouro de inteiro: o resultado não cabe em 64 bits
+ --> inteiro_grande_conversao.gandr:2:9
+  |
+2 | escreva(inteiro(99999999999999999999g))
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
+  |
+  = explicação: inteiros do Gandr vão de -9223372036854775808 a 9223372036854775807; o Gandr para em vez de dar um resultado errado
+  = sugestão: se precisa de números maiores, use inteiroGrande (literal com sufixo g, como 10g) ou real (perde precisão)
+  = saiba mais: gandr explicar E3001
+

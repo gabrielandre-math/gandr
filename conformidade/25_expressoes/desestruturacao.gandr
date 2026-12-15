@@ -1,0 +1,47 @@
+// Desestruturação de vetor e de registro ou objeto.
+var lista = [10, 20, 30, 40]
+var [primeiro, ...resto] = lista
+escreva(primeiro, resto)
+var [a, b, c, d] = lista
+escreva(a + b + c + d)
+var [x, y, ...vazio] = [1, 2]
+escreva(x, y, vazio, vazio.tamanho())
+
+// o resto é uma cópia
+var [...copia] = lista
+copia[0] = 99
+escreva(lista[0], copia[0])
+
+registro Pessoa {
+    nome: texto
+    idade: inteiro
+}
+var ana = Pessoa(nome: "Ana", idade: 20)
+var {nome, idade} = ana
+escreva(nome, idade + 1)
+
+// outro nome para o campo
+var {nome: quem} = ana
+escreva(quem)
+
+// objetos de classe também, com os campos que dá para ver
+classe Conta {
+    titular: texto
+    saldo: real = 0.0
+    construtor(t: texto) { isto.titular = t }
+}
+var conta = novo Conta("Bia")
+const {titular, saldo} = conta
+escreva(titular, saldo)
+
+// aninhada, em `para cada` e em compreensões
+var [[m, n], [p, q]] = [[1, 2], [3, 4]]
+escreva(m, n, p, q)
+para cada [i, j] em [[1, 2], [3, 4]] {
+    escreva(i * j)
+}
+var pessoas = [ana, Pessoa(nome: "Caio", idade: 30)]
+para cada {nome: nm, idade: id} em pessoas {
+    escreva(nm, id)
+}
+escreva([nm para cada {nome: nm} em pessoas])

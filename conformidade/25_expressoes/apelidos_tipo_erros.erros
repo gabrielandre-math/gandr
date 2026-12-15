@@ -1,0 +1,41 @@
+erro[E2063]: já existe um tipo chamado `inteiro`
+ --> apelidos_tipo_erros.gandr:1:6
+  |
+1 | tipo inteiro = real
+  |      ^^^^^^^ este nome já é de um tipo
+  |
+  = sugestão: escolha outro nome para o apelido
+  = saiba mais: gandr explicar E2063
+
+erro[E2063]: o apelido `Lista` já foi declarado
+ --> apelidos_tipo_erros.gandr:3:6
+  |
+2 | tipo Lista = inteiro[]
+  |      ----- a primeira vez
+3 | tipo Lista = texto[]
+  |      ^^^^^ declarado de novo aqui
+  |
+  = saiba mais: gandr explicar E2063
+
+erro[E2063]: apelido de tipo só pode ser declarado no topo do arquivo
+ --> apelidos_tipo_erros.gandr:5:5
+  |
+5 |     tipo Local = inteiro
+  |     ^^^^^^^^^^^^^^^^^^^^ dentro de um bloco
+  |
+  = explicação: o apelido vale para o arquivo inteiro, inclusive para funções e classes declaradas antes dele
+  = sugestão: mova esta linha para fora de funções e blocos
+  = saiba mais: gandr explicar E2063
+
+erro[E2015]: elementos de tipos diferentes no mesmo vetor
+ --> apelidos_tipo_erros.gandr:7:17
+  |
+7 | var t: Lista = ["a"]
+  |                 ^^^--- os anteriores são inteiro
+  |                 |
+  |                 isto é texto
+  |
+  = explicação: um vetor guarda elementos de um único tipo
+  = sugestão: para guardar valores de tipos diferentes juntos, use uma tupla: (1, "um")
+  = saiba mais: gandr explicar E2015
+

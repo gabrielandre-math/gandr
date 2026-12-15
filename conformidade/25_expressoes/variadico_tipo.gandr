@@ -1,0 +1,9 @@
+// O tipo do variádico é um vetor, e cada argumento a mais precisa ser do tipo do elemento.
+função média(...valores: real): real {
+    retorna 0.0
+}
+função contar(...ns: inteiro[]): inteiro {
+    retorna ns.tamanho()
+}
+escreva(contar(1, "dois"))
+escreva(contar(ns: 1))

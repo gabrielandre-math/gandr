@@ -1,0 +1,8 @@
+tipo inteiro = real
+tipo Lista = inteiro[]
+tipo Lista = texto[]
+se verdadeiro {
+    tipo Local = inteiro
+}
+var t: Lista = ["a"]
+escreva(t)

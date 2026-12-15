@@ -3,7 +3,7 @@ vetor.ordenarPor(chave: função(T): U): vazio (método de vetor)
 texto.corresponde(expressão: qualquer): lógico (método de texto)
   Verdadeiro se o texto inteiro corresponde ao padrão (texto da regex ou regex).
 regex(expressão: texto, opções: texto = nulo): qualquer (função)
-  Expressão regular. Opções: i (ignora maiúsculas), m (^ e $ em cada linha), s (o ponto pega quebra de linha). Aceita classes [a-z], \d \w \s \b, quantificadores gulosos e preguiçosos (*?), grupos (...), grupos nomeados (?<nome>...) e alternativas a|b.
+  Expressão regular. Opções: i (ignora maiúsculas), m (^ e $ em cada linha), s (o ponto pega quebra de linha). Aceita classes [a-z], \d \w \s \b, quantificadores gulosos e preguiçosos (*?), grupos (...), grupos nomeados (?<nome>...) e alternativas a|b. regex("a+", "i") é o mesmo valor que o literal r/a+/i.
 regex.substituirTodos(alvo: texto, novo_texto: qualquer): texto (método de regex)
   O texto com cada correspondência trocada ($1 e $<nome> no novo texto, ou uma função).
 data.formatar(modelo: texto = nulo): texto (método de data)

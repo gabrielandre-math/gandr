@@ -1,0 +1,71 @@
+erro[E2001]: o operador `+` não funciona entre decimal e real
+ --> decimal_erros.gandr:1:9
+  |
+1 | var a = decimal(1) + 0.5
+  |         ^^^^^^^^^^   --- isto é real
+  |         |
+  |         isto é decimal
+  |
+  = explicação: decimal é exato e real é aproximado; misturar os dois perderia a exatidão sem aviso
+  = sugestão: converta um dos lados: decimal(x) ou real(x)
+  = saiba mais: gandr explicar E2001
+
+erro[E2003]: tipo incompatível na atribuição
+ --> decimal_erros.gandr:2:18
+  |
+2 | var b: decimal = 1.5
+  |        -------   ^^^ este valor é real
+  |        |
+  |        a variável é decimal
+  |
+  = explicação: real e texto não viram decimal sozinhos; a conversão precisa ficar à vista
+  = sugestão: converta com decimal(valor), por exemplo decimal("19.90")
+  = saiba mais: gandr explicar E2003
+
+erro[E2001]: o operador `\` não funciona entre decimal e decimal
+ --> decimal_erros.gandr:3:9
+  |
+3 | var c = decimal(1) \ decimal(2)
+  |         ^^^^^^^^^^   ---------- isto é decimal
+  |         |
+  |         isto é decimal
+  |
+  = explicação: `\` é a divisão inteira; para decimais use `/`
+  = saiba mais: gandr explicar E2001
+
+erro[E2001]: o operador `**` não funciona entre decimal e real
+ --> decimal_erros.gandr:4:9
+  |
+4 | var d = decimal(2) ** 1.5
+  |         ^^^^^^^^^^    --- isto é real
+  |         |
+  |         isto é decimal
+  |
+  = explicação: decimal é exato e real é aproximado; misturar os dois perderia a exatidão sem aviso
+  = sugestão: converta um dos lados: decimal(x) ou real(x)
+  = saiba mais: gandr explicar E2001
+
+erro[E2005]: o operador `<` não compara decimal com real
+ --> decimal_erros.gandr:5:10
+  |
+5 | var e1 = decimal(1) < 2.0
+  |          ^^^^^^^^^^   --- isto é real
+  |          |
+  |          isto é decimal
+  |
+  = explicação: decimal é exato e real é aproximado, então o Gandr não compara os dois sem uma conversão à vista
+  = sugestão: converta um dos lados: decimal(x) ou real(x)
+  = saiba mais: gandr explicar E2005
+
+erro[E2003]: tipo incompatível na atribuição
+ --> decimal_erros.gandr:6:18
+  |
+6 | var f: inteiro = decimal(3)
+  |        -------   ^^^^^^^^^^ este valor é decimal
+  |        |
+  |        a variável é inteiro
+  |
+  = explicação: decimal não vira inteiro sozinho, porque perderia as casas depois da vírgula
+  = sugestão: converta com inteiro(valor), que descarta as casas
+  = saiba mais: gandr explicar E2003
+

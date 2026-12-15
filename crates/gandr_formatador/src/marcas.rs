@@ -31,6 +31,10 @@ pub(crate) struct Marcas {
     pub juntar: Vec<bool>,
     /// Símbolo de `operador +(...)`: sem espaço antes do `(`.
     pub operador_decl: Vec<bool>,
+    /// `:` de uma fatia (`v[1:3]`): sem espaço em volta.
+    pub fatia: Vec<bool>,
+    /// Rótulo de `sustar rótulo valor`: espaço antes do valor, mesmo um `(`.
+    pub rotulo: Vec<bool>,
     /// Índice do par de cada `(`, `[`, `{` e do seu fechamento.
     pub par: Vec<Option<usize>>,
 }
@@ -51,6 +55,8 @@ pub(crate) fn marcar(tokens: &[Token], programa: &Programa) -> Marcas {
             seta_comparacao: vec![false; n],
             juntar: vec![false; n],
             operador_decl: vec![false; n],
+            fatia: vec![false; n],
+            rotulo: vec![false; n],
             par: pares(tokens),
         },
     };
@@ -248,6 +254,31 @@ impl Marcador<'_> {
         }
     }
 
+    /// `{` de `var {nome, idade} = r`: sem espaço por dentro, como um literal.
+    fn alvo(&mut self, a: &Alvo) {
+        match a {
+            Alvo::Nome(_) => {}
+            Alvo::Tupla(itens, _) | Alvo::Vetor { itens, .. } => {
+                for x in itens {
+                    self.alvo(x);
+                }
+            }
+            Alvo::Registro(campos, span) => {
+                if let Some(i) = self.comeca_em(span.inicio) {
+                    if matches!(self.tk(i), Tk::AbreChave) {
+                        self.marcas.literal[i] = true;
+                        if let Some(f) = self.marcas.par[i] {
+                            self.marcas.literal[f] = true;
+                        }
+                    }
+                }
+                for c in campos {
+                    self.alvo(&c.alvo);
+                }
+            }
+        }
+    }
+
     /// Marca a `{` cujo `}` termina em `fim`.
     fn chave_que_fecha_em(&mut self, fim: u32) -> Option<usize> {
         let f = self.termina_em(fim)?;
@@ -328,8 +359,12 @@ impl Marcador<'_> {
     fn instr(&mut self, i: &Instr) {
         match &i.tipo {
             InstrK::Var {
-                anotacao, valor, ..
+                alvo,
+                anotacao,
+                valor,
+                ..
             } => {
+                self.alvo(alvo);
                 if let Some(t) = anotacao {
                     self.tipo(t);
                 }
@@ -381,8 +416,12 @@ impl Marcador<'_> {
                 self.bloco(corpo);
             }
             InstrK::ParaCada {
-                iteravel, corpo, ..
+                alvo,
+                iteravel,
+                corpo,
+                ..
             } => {
+                self.alvo(alvo);
                 self.expr(iteravel);
                 self.bloco(corpo);
             }
@@ -436,6 +475,13 @@ impl Marcador<'_> {
                 }
             }
             InstrK::Sustar(_) | InstrK::Continua(_) | InstrK::Importar(_) | InstrK::Invalida => {}
+            InstrK::ApelidoTipo { tipo, .. } => self.tipo(tipo),
+            InstrK::SustarValor { valor, rotulo } => {
+                if let Some(t) = rotulo.as_ref().and_then(|r| self.comeca_em(r.span.inicio)) {
+                    self.marcas.rotulo[t] = true;
+                }
+                self.expr(valor);
+            }
             InstrK::Assercao { cond, mensagem } => {
                 self.expr(cond);
                 if let Some(m) = mensagem {
@@ -483,6 +529,33 @@ impl Marcador<'_> {
     }
 
     /// Marca o `(` ou `[` que vem logo depois de `fim` como chamada ou índice.
+    /// Marca os `:` de `objeto[i:j:k]` que estão no nível do próprio colchete.
+    fn marcar_fatia(&mut self, fim_objeto: u32) {
+        let Some(o) = self.termina_em(fim_objeto) else {
+            return;
+        };
+        let abre = o + 1;
+        if !matches!(self.tokens.get(abre).map(|t| &t.tk), Some(Tk::AbreColchete)) {
+            return;
+        }
+        let Some(fecha) = self.marcas.par[abre] else {
+            return;
+        };
+        let mut i = abre + 1;
+        while i < fecha {
+            match self.tk(i) {
+                Tk::DoisPontos => self.marcas.fatia[i] = true,
+                Tk::AbreParen | Tk::AbreColchete | Tk::AbreChave => {
+                    if let Some(f) = self.marcas.par[i] {
+                        i = f;
+                    }
+                }
+                _ => {}
+            }
+            i += 1;
+        }
+    }
+
     fn abertura_depois(&mut self, fim: u32) {
         if let Some(i) = self.termina_em(fim) {
             if let Some(t) = self.tokens.get(i + 1) {
@@ -500,6 +573,8 @@ impl Marcador<'_> {
             | ExprK::Texto(_)
             | ExprK::Interpolacao(_)
             | ExprK::Caractere(_)
+            | ExprK::Regex { .. }
+            | ExprK::Grande(_)
             | ExprK::Logico(_)
             | ExprK::Nulo
             | ExprK::Nome(_)
@@ -526,6 +601,35 @@ impl Marcador<'_> {
                     self.expr(x);
                 }
             }
+            ExprK::Compreensao(c) => {
+                // `{` de dicionário ou `#{` de conjunto: sem espaço por dentro
+                if let Some(a) = self.primeiro_da_expr(e.span.inicio) {
+                    let a = if matches!(self.tk(a), Tk::Cerquilha) {
+                        a + 1
+                    } else {
+                        a
+                    };
+                    if a < self.tokens.len() && matches!(self.tk(a), Tk::AbreChave) {
+                        self.marcas.literal[a] = true;
+                        if let Some(f) = self.marcas.par[a] {
+                            self.marcas.literal[f] = true;
+                        }
+                    }
+                }
+                self.expr(&c.elemento);
+                if let Some(v) = &c.valor {
+                    self.expr(v);
+                }
+                for cl in &c.clausulas {
+                    match cl {
+                        Clausula::Para { alvo, iteravel } => {
+                            self.alvo(alvo);
+                            self.expr(iteravel);
+                        }
+                        Clausula::Se(x) => self.expr(x),
+                    }
+                }
+            }
             ExprK::Dicionario(pares) => {
                 if let Some(a) = self.primeiro_da_expr(e.span.inicio) {
                     if matches!(self.tk(a), Tk::AbreChave) {
@@ -548,14 +652,18 @@ impl Marcador<'_> {
                 }
                 self.expr(dentro);
             }
-            ExprK::Binaria(_, a, b)
-            | ExprK::Logica(_, a, b)
-            | ExprK::Coalescencia(a, b)
-            | ExprK::Intervalo {
-                inicio: a, fim: b, ..
-            } => {
+            ExprK::Binaria(_, a, b) | ExprK::Logica(_, a, b) | ExprK::Coalescencia(a, b) => {
                 self.expr(a);
                 self.expr(b);
+            }
+            ExprK::Intervalo {
+                inicio, fim, passo, ..
+            } => {
+                self.expr(inicio);
+                self.expr(fim);
+                if let Some(k) = passo {
+                    self.expr(k);
+                }
             }
             ExprK::Comparacao(a, cadeia) => {
                 self.expr(a);
@@ -566,6 +674,15 @@ impl Marcador<'_> {
                         }
                     }
                     self.expr(x);
+                }
+            }
+            ExprK::Laco { laco, senao } => {
+                self.instr(laco);
+                if let Some(s) = senao {
+                    if let Some(corpo) = corpo_do_laco(laco) {
+                        self.juntar_depois(corpo, &["senao"]);
+                    }
+                    self.expr(s);
                 }
             }
             ExprK::Ternario(c, a, b) => {
@@ -596,6 +713,19 @@ impl Marcador<'_> {
                 self.expr(o);
                 self.abertura_depois(o.span.fim);
                 self.expr(i);
+            }
+            ExprK::Fatia {
+                objeto,
+                inicio,
+                fim,
+                passo,
+            } => {
+                self.expr(objeto);
+                self.abertura_depois(objeto.span.fim);
+                self.marcar_fatia(objeto.span.fim);
+                for l in [inicio, fim, passo].into_iter().flatten() {
+                    self.expr(l);
+                }
             }
             ExprK::Seguro { objeto, corpo } => {
                 self.expr(objeto);
@@ -632,5 +762,18 @@ impl Marcador<'_> {
                 self.tipo(tipo);
             }
         }
+    }
+}
+
+/// Corpo de um laço (para juntar o `senão` de um laço usado como valor).
+fn corpo_do_laco(laco: &Instr) -> Option<&Bloco> {
+    match &laco.tipo {
+        InstrK::Enquanto { corpo, .. }
+        | InstrK::Fazer { corpo, .. }
+        | InstrK::Repita { corpo, .. }
+        | InstrK::ParaNumerico { corpo, .. }
+        | InstrK::ParaCada { corpo, .. }
+        | InstrK::ParaC { corpo, .. } => Some(corpo),
+        _ => None,
     }
 }

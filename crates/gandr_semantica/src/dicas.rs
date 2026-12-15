@@ -59,7 +59,35 @@ fn filhas(e: &Expr) -> Vec<&Expr> {
         | ExprK::Logica(_, x, y)
         | ExprK::Coalescencia(x, y)
         | ExprK::Indice(x, y) => vec![x, y],
-        ExprK::Intervalo { inicio, fim, .. } => vec![inicio, fim],
+        ExprK::Intervalo {
+            inicio, fim, passo, ..
+        } => {
+            let mut v = vec![&**inicio, &**fim];
+            v.extend(passo.as_deref());
+            v
+        }
+        ExprK::Laco { senao, .. } => senao.iter().map(|s| &**s).collect(),
+        ExprK::Compreensao(c) => {
+            let mut v = vec![&c.elemento];
+            v.extend(c.valor.as_ref());
+            for cl in &c.clausulas {
+                match cl {
+                    Clausula::Para { iteravel, .. } => v.push(iteravel),
+                    Clausula::Se(e) => v.push(e),
+                }
+            }
+            v
+        }
+        ExprK::Fatia {
+            objeto,
+            inicio,
+            fim,
+            passo,
+        } => {
+            let mut v = vec![&**objeto];
+            v.extend([inicio, fim, passo].into_iter().flatten().map(|b| &**b));
+            v
+        }
         ExprK::Comparacao(x, resto) => {
             let mut v = vec![&**x];
             v.extend(resto.iter().map(|(_, e, _)| e));
@@ -153,6 +181,7 @@ fn partes(i: &Instr) -> (Vec<&Expr>, Vec<&[Instr]>) {
             (es, bs)
         }
         InstrK::Retorna(e) => (e.iter().collect(), vec![]),
+        InstrK::SustarValor { valor, .. } => (vec![valor], vec![]),
         InstrK::Assercao { cond, mensagem } => {
             let mut es = vec![cond];
             es.extend(mensagem.iter());
@@ -323,7 +352,11 @@ fn atribuidos(b: &[Instr]) -> HashSet<String> {
             Alvo::Nome(d) => {
                 s.insert(d.nome.clone());
             }
-            Alvo::Tupla(v, _) => v.iter().for_each(|x| nomes_alvo(x, s)),
+            Alvo::Tupla(..) | Alvo::Vetor { .. } | Alvo::Registro(..) => {
+                for d in a.nomes() {
+                    s.insert(d.nome.clone());
+                }
+            }
         }
     }
     visita(b, &mut s);
@@ -334,7 +367,9 @@ fn atribuidos(b: &[Instr]) -> HashSet<String> {
 /// `sustar` sem rótulo dentro de um laço interno não conta.
 fn tem_saida(b: &[Instr], em_laco_interno: bool) -> bool {
     b.iter().any(|i| match &i.tipo {
-        InstrK::Sustar(r) => r.is_some() || !em_laco_interno,
+        InstrK::Sustar(r) | InstrK::SustarValor { rotulo: r, .. } => {
+            r.is_some() || !em_laco_interno
+        }
         InstrK::Retorna(_) | InstrK::Falhar(_) => true,
         InstrK::Enquanto { .. }
         | InstrK::Fazer { .. }

@@ -12,6 +12,11 @@ use gandr_sintaxe::ast::*;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
+mod apelidos;
+mod compreensao;
+mod desestruturacao;
+mod exatos;
+mod laco_valor;
 mod poo;
 mod poo_expr;
 pub use poo::{
@@ -113,6 +118,10 @@ pub struct Analise {
     pub metodos: HashMap<Id, u32>,
     /// Expressões inteiras que devem virar real (atribuídas a algo real).
     pub para_real: HashSet<Id>,
+    /// Expressões inteiras que devem virar `inteiroGrande`.
+    pub para_grande: HashSet<Id>,
+    /// Expressões inteiras que devem virar `decimal`.
+    pub para_decimal: HashSet<Id>,
     /// Declarações do topo que viraram globais, pelo id da declaração.
     pub globais_decl: HashMap<Id, u32>,
     /// `para cada x em dicionário` com um só nome percorre as chaves (pelo id do iterável).
@@ -280,6 +289,9 @@ fn tipo_primitivo(nome: &str) -> Option<Tipo> {
         "vazio" => Tipo::Vazio,
         "qualquer" => Tipo::Qualquer,
         "intervalo" => Tipo::Intervalo,
+        "nunca" => Tipo::Nunca,
+        "inteiroGrande" | "longo" => Tipo::Grande,
+        "decimal" => Tipo::Decimal,
         _ => return None,
     })
 }
@@ -362,6 +374,10 @@ struct Verificador<'c> {
     locais: Vec<Local>,
     funcoes: Vec<CtxFuncao>,
     rotulos: Vec<Option<String>>,
+    /// Laços usados como valor sendo verificados (`var r = para ... { sustar x }`).
+    lacos_valor: Vec<laco_valor::LacoValor>,
+    /// `tipo Nome = ...` do topo do arquivo.
+    apelidos_tipo: HashMap<String, (Tipo, Span)>,
     assinaturas: HashMap<Id, Rc<Assinatura>>,
     globais_usadas: HashSet<u32>,
     globais_novas: Vec<u32>,
@@ -404,6 +420,8 @@ pub fn verificar(programa: &Programa, ctx: &mut Contexto) -> Analise {
         locais: Vec::new(),
         funcoes: Vec::new(),
         rotulos: Vec::new(),
+        lacos_valor: Vec::new(),
+        apelidos_tipo: HashMap::new(),
         assinaturas: HashMap::new(),
         globais_usadas: HashSet::new(),
         globais_novas: Vec::new(),
@@ -426,6 +444,7 @@ pub fn verificar(programa: &Programa, ctx: &mut Contexto) -> Analise {
     v.a.nivel = v.nivel;
     v.importacoes(&programa.instrucoes);
     v.declarar_classes(&programa.instrucoes);
+    v.declarar_apelidos(&programa.instrucoes);
     v.construir_classes(&programa.instrucoes);
     v.declarar_funcoes(&programa.instrucoes);
     v.instrucoes(&programa.instrucoes);
@@ -505,7 +524,8 @@ impl<'c> Verificador<'c> {
                 self.ligar(*v, t.clone());
                 true
             }
-            (Tipo::Qualquer | Tipo::Erro, _) | (_, Tipo::Qualquer | Tipo::Erro) => true,
+            (Tipo::Qualquer | Tipo::Erro | Tipo::Nunca, _)
+            | (_, Tipo::Qualquer | Tipo::Erro | Tipo::Nunca) => true,
             (Tipo::Vetor(x), Tipo::Vetor(y))
             | (Tipo::Opcional(x), Tipo::Opcional(y))
             | (Tipo::Conjunto(x), Tipo::Conjunto(y)) => self.unificar(x, y),
@@ -536,14 +556,16 @@ impl<'c> Verificador<'c> {
         let de = self.res(de);
         let para = self.res(para);
         match (&de, &para) {
-            (Tipo::Qualquer | Tipo::Erro, _) | (_, Tipo::Qualquer | Tipo::Erro) => true,
+            (Tipo::Qualquer | Tipo::Erro | Tipo::Nunca, _) | (_, Tipo::Qualquer | Tipo::Erro) => {
+                true
+            }
             (Tipo::Nulo, Tipo::Var(v)) => {
                 let n = self.nova_var();
                 self.ligar(*v, Tipo::opcional(n));
                 true
             }
             (Tipo::Var(_), _) | (_, Tipo::Var(_)) => self.unificar(&de, &para),
-            (Tipo::Inteiro, Tipo::Real) => true,
+            (Tipo::Inteiro, Tipo::Real | Tipo::Grande | Tipo::Decimal) => true,
             (Tipo::Nulo, Tipo::Opcional(_)) => true,
             (Tipo::Opcional(a), Tipo::Opcional(b)) => self.atribuivel(a, b),
             (_, Tipo::Opcional(b)) => self.atribuivel(&de, b),
@@ -637,8 +659,19 @@ impl<'c> Verificador<'c> {
     }
 
     fn coagir(&mut self, e: &Expr, de: &Tipo, para: &Tipo) {
-        if self.res(de) == Tipo::Inteiro && self.res(para) == Tipo::Real {
-            self.a.para_real.insert(e.id);
+        if self.res(de) == Tipo::Inteiro {
+            match self.res(para) {
+                Tipo::Real => {
+                    self.a.para_real.insert(e.id);
+                }
+                Tipo::Grande => {
+                    self.a.para_grande.insert(e.id);
+                }
+                Tipo::Decimal => {
+                    self.a.para_decimal.insert(e.id);
+                }
+                _ => {}
+            }
         }
     }
 
@@ -873,6 +906,9 @@ impl<'c> Verificador<'c> {
                     if let Some(t) = self.generico_visivel(nome) {
                         return t;
                     }
+                    if let Some(t) = self.apelido(nome) {
+                        return t;
+                    }
                 }
                 if let Some(c) = self.classe_por_nome(nome) {
                     return self.tipo_classe_args(c, argumentos, *span);
@@ -900,6 +936,8 @@ impl<'c> Verificador<'c> {
                             "qualquer",
                             "intervalo",
                             "dicionário",
+                            "inteiroGrande",
+                            "decimal",
                         ];
                         let mut d =
                             Diagnostico::erro("E2013", format!("tipo desconhecido `{nome}`"))
@@ -918,8 +956,6 @@ impl<'c> Verificador<'c> {
                                 | "char"
                         ) {
                             d = d.explicando("os tipos do Gandr têm nomes em português: inteiro, real, texto, lógico, caractere");
-                        } else if matches!(base.as_str(), "longo" | "inteirogrande" | "decimal") {
-                            d = d.explicando(format!("o tipo `{nome}` faz parte da especificação e chega numa fase seguinte"));
                         }
                         self.erro(d);
                         Tipo::Erro
@@ -994,7 +1030,10 @@ impl<'c> Verificador<'c> {
             self.instrucao(i);
             if matches!(
                 i.tipo,
-                InstrK::Retorna(_) | InstrK::Sustar(_) | InstrK::Continua(_)
+                InstrK::Retorna(_)
+                    | InstrK::Sustar(_)
+                    | InstrK::SustarValor { .. }
+                    | InstrK::Continua(_)
             ) {
                 inalcancavel = true;
             }
@@ -1050,9 +1089,8 @@ impl<'c> Verificador<'c> {
                 self.corpo_funcao(f, &sig);
                 self.fechar_genericos(n);
             }
-            InstrK::Expr(e) => {
-                self.expr(e, None);
-            }
+            InstrK::Expr(e) => self.instrucao_expr(e),
+            InstrK::ApelidoTipo { .. } => self.instr_apelido(i.span),
             InstrK::Atribuicao {
                 alvo,
                 op,
@@ -1062,7 +1100,7 @@ impl<'c> Verificador<'c> {
             InstrK::Incremento { alvo, .. } => {
                 let t = self.alvo_atribuicao(alvo);
                 let t = self.res(&t);
-                if !t.eh_numerico() && !t.eh_aberto() {
+                if !t.eh_numerico() && !t.eh_aberto() && !exatos::eh_exato(&t) {
                     let d = Diagnostico::erro(
                         "E2001",
                         format!("`++` e `--` funcionam com números, mas isto é {t}"),
@@ -1262,7 +1300,27 @@ impl<'c> Verificador<'c> {
                 }
             }
             InstrK::Retorna(valor) => self.retorna(valor.as_ref(), i.span),
+            InstrK::SustarValor { valor, rotulo } => {
+                self.sustar_com_valor(valor, rotulo.as_ref());
+                if let Some(r) = rotulo {
+                    if !self
+                        .rotulos
+                        .iter()
+                        .any(|x| x.as_deref() == Some(r.nome.as_str()))
+                    {
+                        let d = Diagnostico::erro(
+                            "E2101",
+                            format!("não existe laço com o rótulo `{}`", r.nome),
+                        )
+                        .em(r.span, "rótulo desconhecido");
+                        self.erro(d);
+                    }
+                }
+            }
             InstrK::Sustar(r) | InstrK::Continua(r) => {
+                if matches!(i.tipo, InstrK::Sustar(_)) {
+                    self.sustar_sem_valor(r.as_ref());
+                }
                 if let Some(r) = r {
                     if !self
                         .rotulos
@@ -1376,6 +1434,12 @@ impl<'c> Verificador<'c> {
                     }
                 }
             }
+            Alvo::Vetor { itens, resto, span } => {
+                self.desestruturar_vetor(itens, resto.as_ref(), *span, tipo, constante, laco)
+            }
+            Alvo::Registro(campos, span) => {
+                self.desestruturar_registro(campos, *span, tipo, constante, laco)
+            }
         }
     }
 
@@ -1387,7 +1451,11 @@ impl<'c> Verificador<'c> {
         constante: bool,
         span: Span,
     ) {
-        let t_anot = anotacao.map(|t| self.tipo_de_ast(t));
+        let mut t_anot = anotacao.map(|t| self.tipo_de_ast(t));
+        if let (Some(Tipo::Nunca), Some(a)) = (&t_anot, anotacao) {
+            self.erro_nunca_fora_do_retorno(a.span());
+            t_anot = Some(Tipo::Erro);
+        }
         let t_val = valor.map(|v| self.valor(v, t_anot.as_ref()));
         let tipo = match (t_anot, t_val) {
             (Some(a), Some(v)) => {
@@ -1438,6 +1506,17 @@ impl<'c> Verificador<'c> {
                 .sugerindo("para descartar a fração use inteiro(valor); para arredondar use inteiro(arredondar(valor))"),
             (Tipo::Texto, Tipo::Inteiro) => d.sugerindo("para converter texto em número use inteiro(valor)"),
             (Tipo::Texto, Tipo::Real) => d.sugerindo("para converter texto em número use real(valor)"),
+            (Tipo::Real | Tipo::Texto, Tipo::Decimal) => d
+                .explicando("real e texto não viram decimal sozinhos; a conversão precisa ficar à vista")
+                .sugerindo("converta com decimal(valor), por exemplo decimal(\"19.90\")"),
+            (Tipo::Real | Tipo::Texto | Tipo::Decimal, Tipo::Grande) => d.sugerindo("converta com inteiroGrande(valor)"),
+            (Tipo::Grande, Tipo::Inteiro) => d
+                .explicando("inteiroGrande não vira inteiro sozinho, porque o valor pode não caber em 64 bits")
+                .sugerindo("converta com inteiro(valor), que para com E3001 se não couber"),
+            (Tipo::Decimal, Tipo::Inteiro) => d
+                .explicando("decimal não vira inteiro sozinho, porque perderia as casas depois da vírgula")
+                .sugerindo("converta com inteiro(valor), que descarta as casas"),
+            (Tipo::Grande | Tipo::Decimal, Tipo::Real) => d.sugerindo("converta com real(valor), que dá o real mais próximo"),
             (Tipo::Inteiro | Tipo::Real | Tipo::Logico | Tipo::Caractere, Tipo::Texto) => d.sugerindo("para converter em texto use texto(valor)"),
             (Tipo::Vetor(a), Tipo::Vetor(b)) if **a == Tipo::Inteiro && **b == Tipo::Real => d.explicando(
                 "vetores não trocam de tipo: se um inteiro[] pudesse ser usado como real[], alguém poderia guardar 2.5 num vetor que deveria ter só inteiros",
@@ -1552,6 +1631,9 @@ impl<'c> Verificador<'c> {
     }
 
     fn atribuicao(&mut self, alvo: &Expr, op: Option<OpBin>, valor: &Expr, span_op: Span) {
+        if op == Some(OpBin::Coalescencia) {
+            return self.atribuicao_coalescencia(alvo, valor, span_op);
+        }
         let ta = self.alvo_atribuicao(alvo);
         let tv = self.valor(valor, Some(&ta));
         let resultado = match op {
@@ -1580,6 +1662,43 @@ impl<'c> Verificador<'c> {
         }
     }
 
+    /// `x ??= v`: guarda `v` em `x` só se `x` for nulo. `x` precisa ser opcional.
+    fn atribuicao_coalescencia(&mut self, alvo: &Expr, valor: &Expr, span_op: Span) {
+        let ta = self.alvo_atribuicao(alvo);
+        if let ExprK::Nome(n) = &alvo.tipo {
+            self.marcar_uso(n);
+        }
+        let ta = self.res(&ta);
+        let dentro = match &ta {
+            Tipo::Opcional(t) => (**t).clone(),
+            t if t.eh_aberto() => t.clone(),
+            t => {
+                let d = Diagnostico::erro(
+                    "E2068",
+                    format!("`??=` precisa de um valor opcional, mas isto é {t}"),
+                )
+                .em(alvo.span, format!("isto é {t} e nunca é nulo"))
+                .tambem(span_op, "só guarda o valor quando o lado esquerdo é nulo")
+                .explicando("`x ??= v` é o mesmo que `se x == nulo { x = v }`; um valor que não é opcional nunca é nulo")
+                .sugerindo("declare a variável como opcional, por exemplo `var x: inteiro? = nulo`, ou use `=`");
+                self.erro(d);
+                self.valor(valor, None);
+                return;
+            }
+        };
+        let tv = self.valor(valor, Some(&ta));
+        if self.atribuivel(&tv, &dentro) {
+            self.coagir(valor, &tv, &dentro);
+        } else if !self.atribuivel(&tv, &ta) {
+            let rv = self.res(&tv);
+            let mut d = Diagnostico::erro("E2003", "tipo incompatível na atribuição")
+                .em(valor.span, format!("este valor é {rv}"))
+                .tambem(alvo.span, format!("isto é {ta}"));
+            d = self.sugestao_conversao(d, &rv, &dentro);
+            self.erro(d);
+        }
+    }
+
     fn marcar_uso(&mut self, nome: &str) {
         match self.procurar(nome) {
             Some(Simb::Local(i)) => self.locais[i].usada = true,
@@ -1599,6 +1718,13 @@ impl<'c> Verificador<'c> {
         };
         let (retorno, declarado, nome) = (ctx.retorno.clone(), ctx.declarado, ctx.nome.clone());
         self.funcoes.last_mut().unwrap().teve_retorno = true;
+        if self.res(&retorno) == Tipo::Nunca {
+            self.retorna_em_nunca(&nome, span);
+            if let Some(v) = valor {
+                self.valor(v, None);
+            }
+            return;
+        }
         match valor {
             Some(v) => {
                 let tv = self.valor(v, if declarado { Some(&retorno) } else { None });
@@ -1689,7 +1815,13 @@ impl<'c> Verificador<'c> {
             _ => (None, None),
         };
         let mut params = Vec::new();
+        let mut variadico = None;
         for (i, p) in f.params.iter().enumerate() {
+            if p.variadico {
+                params.push(self.param_variadico(p));
+                variadico = Some(i);
+                continue;
+            }
             if i == 0 && p.decl.nome == "isto" && p.tipo.is_none() {
                 if let Some(t) = &self.alvo_extensao {
                     params.push(ParamSig {
@@ -1709,7 +1841,13 @@ impl<'c> Verificador<'c> {
                 }
             }
             let tipo = match &p.tipo {
-                Some(t) => self.tipo_de_ast(t),
+                Some(t) => {
+                    let tt = self.tipo_de_ast(t);
+                    if tt == Tipo::Nunca {
+                        self.erro_nunca_fora_do_retorno(t.span());
+                    }
+                    tt
+                }
                 None => match &esperados {
                     Some(e) => e[i].clone(),
                     None => {
@@ -1748,7 +1886,38 @@ impl<'c> Verificador<'c> {
         Assinatura {
             params,
             retorno,
-            variadico: None,
+            variadico,
+        }
+    }
+
+    /// `...nome: T[]`: na assinatura o parâmetro tem o tipo de cada argumento
+    /// (`T`) e é opcional, porque pode não receber nenhum.
+    fn param_variadico(&mut self, p: &Param) -> ParamSig {
+        let elemento = match &p.tipo {
+            None => Tipo::Qualquer,
+            Some(t) => match self.tipo_de_ast(t) {
+                Tipo::Vetor(e) => *e,
+                t if t.eh_aberto() => Tipo::Qualquer,
+                t => {
+                    let d = Diagnostico::erro(
+                        "E2067",
+                        format!(
+                            "o parâmetro variádico `{}` precisa ser um vetor, mas é {t}",
+                            p.decl.nome
+                        ),
+                    )
+                    .em(p.decl.span, format!("declarado como {t}"))
+                    .explicando("os argumentos que sobram chegam juntos num vetor")
+                    .sugerindo(format!("escreva `...{}: {t}[]`", p.decl.nome));
+                    self.erro(d);
+                    Tipo::Erro
+                }
+            },
+        };
+        ParamSig {
+            nome: p.decl.nome.clone(),
+            tipo: elemento,
+            opcional: true,
         }
     }
 
@@ -1791,9 +1960,15 @@ impl<'c> Verificador<'c> {
             nome: nome.clone(),
         });
         let rotulos = std::mem::take(&mut self.rotulos);
+        let lacos_valor = std::mem::take(&mut self.lacos_valor);
         self.abrir_escopo();
         for (p, ps) in f.params.iter().zip(&sig.params) {
-            self.declarar(&p.decl, ps.tipo.clone(), false, false, true, None);
+            let t = if p.variadico {
+                Tipo::Vetor(Box::new(ps.tipo.clone()))
+            } else {
+                ps.tipo.clone()
+            };
+            self.declarar(&p.decl, t, false, false, true, None);
         }
         match &f.corpo {
             CorpoFuncao::Bloco(b) => {
@@ -1802,6 +1977,8 @@ impl<'c> Verificador<'c> {
                 let r = self.res(&sig.retorno);
                 if let Tipo::Var(v) = r {
                     self.ligar(v, Tipo::Vazio);
+                } else if r == Tipo::Nunca {
+                    self.conferir_corpo_nunca(&nome, b);
                 } else if r != Tipo::Vazio && !r.eh_aberto() && !termina(&b.instrucoes) {
                     let span_fim = Span {
                         inicio: b.span.fim.saturating_sub(1),
@@ -1834,6 +2011,7 @@ impl<'c> Verificador<'c> {
         }
         self.fechar_escopo();
         self.rotulos = rotulos;
+        self.lacos_valor = lacos_valor;
         self.funcoes.pop();
     }
 
@@ -1864,6 +2042,9 @@ impl<'c> Verificador<'c> {
             ExprK::Real(_) => Tipo::Real,
             ExprK::Texto(_) => Tipo::Texto,
             ExprK::Caractere(_) => Tipo::Caractere,
+            // o mesmo valor de `regex(...)`: opaco, com os métodos vistos na execução
+            ExprK::Regex { .. } => Tipo::Qualquer,
+            ExprK::Grande(_) => Tipo::Grande,
             ExprK::Logico(_) => Tipo::Logico,
             ExprK::Nulo => Tipo::Nulo,
             ExprK::Interpolacao(partes) => {
@@ -2015,7 +2196,7 @@ impl<'c> Verificador<'c> {
                 let tr = self.res(&t);
                 match op {
                     OpUn::Neg | OpUn::Pos => {
-                        if tr.eh_numerico() || tr.eh_aberto() {
+                        if tr.eh_numerico() || tr.eh_aberto() || exatos::eh_exato(&tr) {
                             tr
                         } else if let (OpUn::Neg, Tipo::Objeto(r)) = (op, &tr) {
                             self.negar_objeto(r, x.span)
@@ -2227,6 +2408,12 @@ impl<'c> Verificador<'c> {
                 let to = self.res(&to);
                 self.tipo_indice(&to, idx, obj.span)
             }
+            ExprK::Fatia {
+                objeto,
+                inicio,
+                fim,
+                passo,
+            } => self.tipo_fatia(objeto, [inicio, fim, passo]),
             ExprK::CampoTupla(obj, i) => {
                 let to = self.valor(obj, None);
                 match self.res(&to) {
@@ -2302,8 +2489,13 @@ impl<'c> Verificador<'c> {
                 self.valor(x, None);
                 Tipo::Texto
             }
-            ExprK::Intervalo { inicio, fim, .. } => {
-                for x in [inicio, fim] {
+            ExprK::Intervalo {
+                inicio, fim, passo, ..
+            } => {
+                for x in [Some(inicio), Some(fim), passo.as_ref()]
+                    .into_iter()
+                    .flatten()
+                {
                     let t = self.valor(x, Some(&Tipo::Inteiro));
                     let t = self.res(&t);
                     if t != Tipo::Inteiro && !t.eh_aberto() {
@@ -2318,6 +2510,8 @@ impl<'c> Verificador<'c> {
                 Tipo::Intervalo
             }
             ExprK::Conjunto(itens) => self.expr_conjunto(e, itens, esperado),
+            ExprK::Compreensao(c) => self.tipo_compreensao(e, c, esperado),
+            ExprK::Laco { laco, senao } => self.tipo_laco(laco, senao.as_deref(), esperado),
             ExprK::Novo {
                 classe,
                 span_classe,
@@ -2535,6 +2729,46 @@ impl<'c> Verificador<'c> {
         }
     }
 
+    /// Tipo de `objeto[inicio:fim:passo]`: vetor dá vetor, texto dá texto e
+    /// tupla dá tupla (com os tipos exatos quando os limites são literais).
+    fn tipo_fatia(&mut self, objeto: &Expr, limites: [&Option<Box<Expr>>; 3]) -> Tipo {
+        let to = self.valor(objeto, None);
+        let to = self.res(&to);
+        for l in limites.iter().copied().flatten() {
+            self.indice_inteiro(l);
+        }
+        match to {
+            Tipo::Vetor(_) | Tipo::Texto => to,
+            Tipo::Tupla(ref itens) => {
+                let literal = |l: &Option<Box<Expr>>| -> Option<Option<i64>> {
+                    match l.as_deref() {
+                        None => Some(None),
+                        Some(e) => inteiro_literal(e).map(Some),
+                    }
+                };
+                match (
+                    literal(limites[0]),
+                    literal(limites[1]),
+                    literal(limites[2]),
+                ) {
+                    (Some(i), Some(j), Some(k)) if k != Some(0) => {
+                        let pos = posicoes_fatia(itens.len() as i64, i, j, k.unwrap_or(1));
+                        Tipo::Tupla(pos.into_iter().map(|p| itens[p].clone()).collect())
+                    }
+                    _ => Tipo::Qualquer,
+                }
+            }
+            t if t.eh_aberto() => Tipo::Qualquer,
+            t => {
+                let d = Diagnostico::erro("E2060", format!("{t} não pode ser fatiado com [i:j]"))
+                    .em(objeto.span, format!("isto é {t}"))
+                    .com_nota("fatias funcionam com vetores, textos e tuplas");
+                self.erro(d);
+                Tipo::Erro
+            }
+        }
+    }
+
     fn indice_inteiro(&mut self, idx: &Expr) {
         let t = self.valor(idx, Some(&Tipo::Inteiro));
         let t = self.res(&t);
@@ -2577,6 +2811,9 @@ impl<'c> Verificador<'c> {
         let aberto = a.eh_aberto() || b.eh_aberto();
         let numeros = |x: &Tipo| x.eh_numerico() || x.eh_aberto();
         let resultado = match op {
+            _ if exatos::tipo_conta(op, &a, &b).is_some() => {
+                exatos::tipo_conta(op, &a, &b).flatten()
+            }
             OpBin::Soma => match (&a, &b) {
                 (Tipo::Texto, Tipo::Texto) => Some(Tipo::Texto),
                 (Tipo::Texto, t) | (t, Tipo::Texto) if t.eh_aberto() => Some(Tipo::Texto),
@@ -2618,6 +2855,8 @@ impl<'c> Verificador<'c> {
                     None
                 }
             }
+            // `x ??= v`: conferido em `atribuicao_coalescencia`.
+            OpBin::Coalescencia => Some(a.clone()),
         };
         match resultado {
             Some(t) => t,
@@ -2641,6 +2880,7 @@ impl<'c> Verificador<'c> {
                     }
                     _ => {}
                 }
+                let d = self.explicar_conta_exata(d, op, &a, &b);
                 self.erro(d);
                 Tipo::Erro
             }
@@ -2660,6 +2900,7 @@ impl<'c> Verificador<'c> {
                     return;
                 }
                 let ok = (a.eh_numerico() && b.eh_numerico())
+                    || exatos::comparaveis(&a, &b)
                     || matches!(
                         (&a, &b),
                         (Tipo::Nulo, Tipo::Opcional(_))
@@ -2690,6 +2931,7 @@ impl<'c> Verificador<'c> {
                     ) {
                         d = d.sugerindo("caracteres usam crase: `a`; textos usam aspas: \"a\"");
                     }
+                    let d = exatos::explicar_comparacao(d, &a, &b);
                     self.erro(d);
                 } else if a == Tipo::Real || b == Tipo::Real {
                     let d = Diagnostico::dica("D0001", "comparação exata de reais")
@@ -2708,6 +2950,7 @@ impl<'c> Verificador<'c> {
                         .em(sa, format!("isto é {a}"))
                         .tambem(sb, format!("isto é {b}"))
                         .explicando("<, <=, > e >= comparam números entre si, textos entre si, caracteres entre si e tuplas elemento a elemento");
+                    let d = exatos::explicar_comparacao(d, &a, &b);
                     self.erro(d);
                 }
             }
@@ -3017,7 +3260,8 @@ impl<'c> Verificador<'c> {
             "absoluto" | "somar" => {
                 let r = self.verificar_args(e, &inst, args, nome);
                 let r = self.res(&r);
-                if !r.eh_numerico() && !r.eh_aberto() {
+                let exato = exatos::eh_exato(&r);
+                if !r.eh_numerico() && !r.eh_aberto() && !exato {
                     if let Some(a) = args.first() {
                         let d = Diagnostico::erro(
                             "E2002",
@@ -3030,7 +3274,7 @@ impl<'c> Verificador<'c> {
                 }
                 return r;
             }
-            "inteiro" | "real" | "texto" => {
+            "inteiro" | "real" | "texto" | "inteiroGrande" | "longo" | "decimal" => {
                 let r = self.verificar_args(e, &inst, args, nome);
                 if let Some(a) = args.first() {
                     let t = self.a.tipos.get(&a.valor.id).cloned().unwrap_or(Tipo::Erro);
@@ -3046,7 +3290,7 @@ impl<'c> Verificador<'c> {
                                 | Tipo::Logico
                         ),
                         _ => matches!(t, Tipo::Inteiro | Tipo::Real | Tipo::Texto),
-                    };
+                    } || exatos::eh_exato(&t);
                     if !aceita && !t.eh_aberto() {
                         let d = Diagnostico::erro(
                             "E2002",
@@ -3069,7 +3313,11 @@ impl<'c> Verificador<'c> {
             self.ordenaveis_poo(&t, &t, span);
             return;
         }
-        if !(t.eh_numerico() || matches!(t, Tipo::Texto | Tipo::Caractere) || t.eh_aberto()) {
+        if !(t.eh_numerico()
+            || exatos::eh_exato(&t)
+            || matches!(t, Tipo::Texto | Tipo::Caractere)
+            || t.eh_aberto())
+        {
             let d = Diagnostico::erro(
                 "E2002",
                 format!("{t} não tem ordem para achar máximo ou mínimo"),
@@ -3335,6 +3583,7 @@ impl<'c> Verificador<'c> {
             self.erro(d);
         }
         if sig.variadico == Some(0)
+            && !sig.params[0].opcional
             && extras.is_empty()
             && por_param[0].is_none()
             && nome_funcao != "escreva"
@@ -3421,7 +3670,7 @@ fn op_un_simbolo(op: OpUn) -> &'static str {
 fn nome_alvo(a: &Alvo) -> String {
     match a {
         Alvo::Nome(d) => d.nome.clone(),
-        Alvo::Tupla(..) => "x".into(),
+        Alvo::Tupla(..) | Alvo::Vetor { .. } | Alvo::Registro(..) => "x".into(),
     }
 }
 
@@ -3438,6 +3687,7 @@ fn marcar_exaustivo(span: Span) {
 fn termina(instrs: &[Instr]) -> bool {
     instrs.iter().any(|i| match &i.tipo {
         InstrK::Retorna(_) | InstrK::Falhar(_) => true,
+        InstrK::Expr(e) => apelidos::chama_nunca(e),
         InstrK::Escolha {
             casos,
             padrao: None,
@@ -3483,7 +3733,7 @@ fn termina(instrs: &[Instr]) -> bool {
 
 fn tem_sustar(instrs: &[Instr]) -> bool {
     instrs.iter().any(|i| match &i.tipo {
-        InstrK::Sustar(_) => true,
+        InstrK::Sustar(_) | InstrK::SustarValor { .. } => true,
         InstrK::Se { entao, senao, .. } => {
             tem_sustar(&entao.instrucoes)
                 || senao
@@ -3508,7 +3758,10 @@ fn tem_sustar(instrs: &[Instr]) -> bool {
 
 fn tem_sustar_rotulado(instrs: &[Instr]) -> bool {
     instrs.iter().any(|i| match &i.tipo {
-        InstrK::Sustar(Some(_)) => true,
+        InstrK::Sustar(Some(_))
+        | InstrK::SustarValor {
+            rotulo: Some(_), ..
+        } => true,
         InstrK::Se { entao, senao, .. } => {
             tem_sustar_rotulado(&entao.instrucoes)
                 || senao
@@ -3525,6 +3778,7 @@ fn tem_sustar_rotulado(instrs: &[Instr]) -> bool {
 fn ordenaveis(a: &Tipo, b: &Tipo) -> bool {
     match (a, b) {
         (a, b) if a.eh_numerico() && b.eh_numerico() => true,
+        (a, b) if exatos::comparaveis(a, b) => true,
         (Tipo::Texto, Tipo::Texto)
         | (Tipo::Caractere, Tipo::Caractere)
         | (Tipo::Logico, Tipo::Logico) => true,
@@ -3536,4 +3790,40 @@ fn ordenaveis(a: &Tipo, b: &Tipo) -> bool {
         }
         _ => false,
     }
+}
+
+/// Valor de um literal inteiro, aceitando o menos unário (`-1`).
+fn inteiro_literal(e: &Expr) -> Option<i64> {
+    match &e.tipo {
+        ExprK::Inteiro(n) => Some(*n),
+        ExprK::Unaria(OpUn::Neg, x) => inteiro_literal(x).and_then(i64::checked_neg),
+        _ => None,
+    }
+}
+
+/// Posições de uma fatia com limites conhecidos, nas mesmas regras da VM.
+fn posicoes_fatia(n: i64, inicio: Option<i64>, fim: Option<i64>, passo: i64) -> Vec<usize> {
+    let ajustar = |p: i64, baixo: i64, alto: i64| {
+        let p = if p < 0 { p.saturating_add(n) } else { p };
+        p.clamp(baixo, alto)
+    };
+    let mut saida = Vec::new();
+    if passo > 0 {
+        let (mut k, j) = (
+            inicio.map_or(0, |p| ajustar(p, 0, n)),
+            fim.map_or(n, |p| ajustar(p, 0, n)),
+        );
+        while k < j {
+            saida.push(k as usize);
+            k = k.saturating_add(passo);
+        }
+    } else {
+        let mut k = inicio.map_or(n - 1, |p| ajustar(p, -1, n - 1));
+        let j = fim.map_or(-1, |p| ajustar(p, -1, n - 1));
+        while k > j {
+            saida.push(k as usize);
+            k = k.saturating_add(passo);
+        }
+    }
+    saida
 }

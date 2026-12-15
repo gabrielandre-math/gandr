@@ -1,0 +1,8 @@
+erro[E2001]: intervalos são de inteiros, mas isto é real
+ --> intervalo_passo_real.gandr:2:27
+  |
+2 | para cada i em 1..5 passo 0.5 {
+  |                           ^^^ isto é real
+  |
+  = saiba mais: gandr explicar E2001
+

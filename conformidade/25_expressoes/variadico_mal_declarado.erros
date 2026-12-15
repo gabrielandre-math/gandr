@@ -1,0 +1,20 @@
+erro[E1021]: nenhum parâmetro pode vir depois do variádico
+ --> variadico_mal_declarado.gandr:2:35
+  |
+2 | função juntar(...partes: texto[], separador: texto) { }
+  |                                   ^^^^^^^^^ parâmetro depois do variádico
+  |
+  = nota: `...partes` recebe todos os argumentos que sobram, por isso fica por último
+  = saiba mais: gandr explicar E1021
+
+erro[E1021]: parâmetro variádico não tem valor padrão
+ --> variadico_mal_declarado.gandr:3:33
+  |
+3 | função somar(...ns: inteiro[] = []) { }
+  |              ---                ^^ valor padrão num parâmetro variádico
+  |              |
+  |              variádico
+  |
+  = nota: sem argumentos a mais, o variádico já recebe um vetor vazio
+  = saiba mais: gandr explicar E1021
+
