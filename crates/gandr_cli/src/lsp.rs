@@ -9,9 +9,10 @@
 //! Recursos: diagnósticos (erros, avisos e dicas com código e link para a
 //! explicação), hover, ir para a definição, referências, renomear,
 //! autocompletar, ajuda de assinatura, símbolos do documento, formatação,
-//! dobras e tokens semânticos. Arquivos de dialeto (`.alg`, `.por`,
+//! dobras, seleção por intervalo e tokens semânticos. Arquivos de dialeto (`.alg`, `.por`,
 //! `.delegua`) recebem os diagnósticos da tradução.
 
+mod estrutura;
 pub mod indice;
 pub mod projeto;
 mod recursos;
@@ -269,7 +270,8 @@ impl Servidor<'_> {
             "textDocument/signatureHelp" => self.com_doc(p, recursos::assinatura),
             "textDocument/documentSymbol" => self.com_doc(p, recursos::simbolos),
             "textDocument/formatting" => self.com_doc(p, recursos::formatar),
-            "textDocument/foldingRange" => self.com_doc(p, recursos::dobras),
+            "textDocument/foldingRange" => self.com_doc(p, estrutura::dobras),
+            "textDocument/selectionRange" => self.com_doc(p, estrutura::selecao),
             "textDocument/semanticTokens/full" => self.com_doc(p, recursos::tokens_semanticos),
             _ => Err((
                 METODO_DESCONHECIDO,
@@ -332,6 +334,7 @@ impl Servidor<'_> {
             .com("documentSymbolProvider", true)
             .com("documentFormattingProvider", true)
             .com("foldingRangeProvider", true)
+            .com("selectionRangeProvider", true)
             .com(
                 "semanticTokensProvider",
                 Json::objeto()

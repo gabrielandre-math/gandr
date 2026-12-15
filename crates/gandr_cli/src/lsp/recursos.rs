@@ -1,6 +1,6 @@
 //! Os recursos do servidor de linguagem: diagnósticos, hover, definição,
-//! referências, renomeação, autocompletar, assinatura, símbolos, formatação,
-//! dobras e tokens semânticos.
+//! referências, renomeação, autocompletar, assinatura, símbolos, formatação
+//! e tokens semânticos (dobras e seleção por intervalo ficam em `estrutura`).
 
 use std::collections::HashSet;
 use std::path::Path;
@@ -10,7 +10,6 @@ use gandr_dialetos::{traduzir, Dialeto};
 use gandr_semantica::nativas::{metodos_de, MODULOS_PADRAO};
 use gandr_semantica::{Tipo, METODOS, NATIVAS};
 use gandr_sintaxe::ast::*;
-use gandr_sintaxe::token::Tk;
 
 use super::indice::{classe_por_nome, membro_do_tipo, modulo_padrao, receptor_de, Alvo, Especie};
 use super::texto::{byte_de, uri_do_caminho, Linhas};
@@ -1656,7 +1655,7 @@ impl Estado {
     }
 }
 
-// ----- formatação e dobras ---------------------------------------------------------------
+// ----- formatação -------------------------------------------------------------------------
 
 pub fn formatar(_s: &Servidor, doc: &Documento, p: &Json) -> Resposta {
     if doc.idioma != super::Idioma::Gandr {
@@ -1683,82 +1682,6 @@ pub fn formatar(_s: &Servidor, doc: &Documento, p: &Json) -> Resposta {
         // com erro de sintaxe não há o que formatar (os erros já aparecem nos diagnósticos)
         Err(_) => Ok(Json::Lista(Vec::new())),
     }
-}
-
-fn dobra(ini: usize, fim: usize, tipo: Option<&str>) -> Json {
-    let mut j = Json::objeto().com("startLine", ini).com("endLine", fim);
-    if let Some(t) = tipo {
-        j = j.com("kind", t);
-    }
-    j
-}
-
-pub fn dobras(_s: &Servidor, doc: &Documento, _p: &Json) -> Resposta {
-    let texto = &doc.texto;
-    let l = &doc.linhas;
-    let mut v = Vec::new();
-    let (tokens, _) = gandr_sintaxe::tokenizar(texto, 0);
-    let mut pilha: Vec<usize> = Vec::new();
-    for t in &tokens {
-        match t.tk {
-            Tk::AbreChave | Tk::AbreColchete | Tk::AbreParen => pilha.push(t.span.inicio as usize),
-            Tk::FechaChave | Tk::FechaColchete | Tk::FechaParen => {
-                if let Some(a) = pilha.pop() {
-                    let la = l.linha_de(a);
-                    let lb = l.linha_de(t.span.inicio as usize);
-                    if lb > la + 1 || (lb == la + 1 && t.tk != Tk::FechaChave) {
-                        v.push(dobra(la, lb - 1, None));
-                    }
-                }
-            }
-            _ => {}
-        }
-    }
-    // comentários de várias linhas, linhas de `//` seguidas, regiões e importações
-    let linhas: Vec<&str> = texto.lines().collect();
-    let mut k = 0;
-    let mut regioes: Vec<usize> = Vec::new();
-    while k < linhas.len() {
-        let t = linhas[k].trim_start();
-        let sa = sem_acentos(t);
-        if sa.starts_with("// regiao") || sa.starts_with("//regiao") {
-            regioes.push(k);
-        } else if sa.starts_with("// fim regiao") || sa.starts_with("//fim regiao") {
-            if let Some(a) = regioes.pop() {
-                v.push(dobra(a, k, Some("region")));
-            }
-        }
-        if t.starts_with("/*") && !t.contains("*/") {
-            let ini = k;
-            while k + 1 < linhas.len() && !linhas[k].contains("*/") {
-                k += 1;
-            }
-            if k > ini {
-                v.push(dobra(ini, k, Some("comment")));
-            }
-        } else if t.starts_with("//") && !sa.contains("regiao") {
-            let ini = k;
-            while k + 1 < linhas.len() && {
-                let p = linhas[k + 1].trim_start();
-                p.starts_with("//") && !sem_acentos(p).contains("regiao")
-            } {
-                k += 1;
-            }
-            if k > ini {
-                v.push(dobra(ini, k, Some("comment")));
-            }
-        } else if t.starts_with("importar") {
-            let ini = k;
-            while k + 1 < linhas.len() && linhas[k + 1].trim_start().starts_with("importar") {
-                k += 1;
-            }
-            if k > ini {
-                v.push(dobra(ini, k, Some("imports")));
-            }
-        }
-        k += 1;
-    }
-    Ok(Json::Lista(v))
 }
 
 // ----- tokens semânticos -----------------------------------------------------------------
