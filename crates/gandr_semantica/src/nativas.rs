@@ -32,6 +32,9 @@ pub enum Receptor {
     Agrupamento,
     Imagem,
     Cor,
+    Tartaruga,
+    Tela,
+    Figura,
 }
 
 impl Receptor {
@@ -58,11 +61,14 @@ impl Receptor {
             Receptor::Agrupamento => "agrupamento",
             Receptor::Imagem => "imagem",
             Receptor::Cor => "cor",
+            Receptor::Tartaruga => "tartaruga",
+            Receptor::Tela => "tela",
+            Receptor::Figura => "figura",
         }
     }
 
     /// Todos os receptores, na ordem dos códigos usados pela máquina virtual.
-    pub const TODOS: [Receptor; 21] = [
+    pub const TODOS: [Receptor; 24] = [
         Receptor::Texto,
         Receptor::Caractere,
         Receptor::Inteiro,
@@ -84,6 +90,9 @@ impl Receptor {
         Receptor::Agrupamento,
         Receptor::Imagem,
         Receptor::Cor,
+        Receptor::Tartaruga,
+        Receptor::Tela,
+        Receptor::Figura,
     ];
 }
 
@@ -137,6 +146,7 @@ pub static ESPACOS: &[&str] = &[
     "formatos",
     "dados",
     "imagens",
+    "gráfico",
     // módulo `testes` (seção 13): `teste.pular`, `afirmar.igual`...
     "testes",
     "teste",
@@ -154,6 +164,7 @@ pub static MODULOS_PADRAO: &[&str] = &[
     "testes",
     "dados",
     "imagens",
+    "gráfico",
 ];
 
 nativas! {
@@ -405,6 +416,22 @@ nativas! {
     "imagens.cores" => "(): texto[]", "Os nomes de cores conhecidos (preto, branco, vermelho, verde, azul, amarelo, laranja, roxo...).";
     "imagens.núcleo" => "(nome: texto): real[][]",
         "Um núcleo de convolução pronto: \"desfoque\", \"gaussiano\", \"nitidez\", \"bordas\", \"sobelX\", \"sobelY\" ou \"relevo\".";
+
+    // ----- gráfico: tartaruga, desenho 2D e gráficos de dados -----
+    "gráfico.Tartaruga" => "(largura: inteiro = nulo, altura: inteiro = nulo): qualquer",
+        "Uma tartaruga no meio de uma tela (400 x 400 se omitida), virada para a direita e com a caneta abaixada. Ela anda com frente(passos), vira com esquerda(graus) e direita(graus) e desenha por onde passa.";
+    "gráfico.Tela" => "(largura: inteiro = nulo, altura: inteiro = nulo, fundo: qualquer = nulo): qualquer",
+        "Uma tela de desenho (400 x 300 se omitida) com origem no canto de cima à esquerda e y crescendo para baixo: linha, retângulo, círculo, elipse, polígono e texto.";
+    "gráfico.barras" => "(rótulos: qualquer, valores: qualquer = nulo): qualquer",
+        "Gráfico de barras: gráfico.barras([\"jan\", \"fev\"], [10, 12]) ou gráfico.barras({\"jan\": 10, \"fev\": 12}). Mais séries com série(nome, valores).";
+    "gráfico.linhas" => "(x: qualquer, y: qualquer = nulo): qualquer",
+        "Gráfico de linhas: gráfico.linhas([1, 2, 3], [2, 4, 3]), ou só os valores (x vira 0, 1, 2...). Mais séries com série(nome, y).";
+    "gráfico.dispersão" => "(x: qualquer, y: qualquer): qualquer",
+        "Gráfico de dispersão (pontos soltos) dos pares (x, y). Mais séries com série(nome, x, y).";
+    "gráfico.pizza" => "(rótulos: qualquer, valores: qualquer = nulo): qualquer",
+        "Gráfico de pizza: cada fatia é proporcional ao valor, com a porcentagem na legenda.";
+    "gráfico.histograma" => "(valores: qualquer, faixas: inteiro = nulo): qualquer",
+        "Histograma: conta quantos valores caem em cada faixa (10 se omitido) de mesma largura.";
 
     "inteiroGrande" => "(valor: qualquer): inteiroGrande",
         "Converte para inteiroGrande, o inteiro sem limite de tamanho: de inteiro, sem perda; de real e decimal, trunca; de texto, lê os dígitos. O literal 10g já é um inteiroGrande.";
@@ -779,6 +806,66 @@ metodos! {
     Cor."misturar" => "(outra: qualquer, proporção: real = nulo): qualquer", "A mistura com outra cor: proporção 0 é esta, 1 é a outra (0,5 se omitida).";
     Cor."clarear" => "(fator: real = nulo): qualquer", "A cor mais clara (mistura com branco, 0,2 se omitido).";
     Cor."escurecer" => "(fator: real = nulo): qualquer", "A cor mais escura (mistura com preto, 0,2 se omitido).";
+
+    // ----- gráfico: tartaruga -----
+    Tartaruga."frente" => "(passos: real): vazio", "Anda para a frente, desenhando se a caneta estiver abaixada.";
+    Tartaruga."trás" => "(passos: real): vazio", "Anda para trás, sem virar.";
+    Tartaruga."esquerda" => "(graus: real): vazio", "Vira para a esquerda (sentido anti-horário).";
+    Tartaruga."direita" => "(graus: real): vazio", "Vira para a direita (sentido horário).";
+    Tartaruga."levantar" => "(): vazio", "Levanta a caneta: anda sem desenhar.";
+    Tartaruga."abaixar" => "(): vazio", "Abaixa a caneta: volta a desenhar.";
+    Tartaruga."cor" => "(cor: qualquer): vazio", "A cor da caneta (nome, \"#rrggbb\", tupla ou cor).";
+    Tartaruga."espessura" => "(largura: real): vazio", "A largura do traço.";
+    Tartaruga."irPara" => "(x: real, y: real): vazio", "Vai direto ao ponto (x, y), desenhando se a caneta estiver abaixada. O centro da tela é (0, 0) e y cresce para cima.";
+    Tartaruga."apontar" => "(graus: real): vazio", "Vira para a direção dada: 0 é a direita, 90 é para cima.";
+    Tartaruga."casa" => "(): vazio", "Volta ao centro, virada para a direita.";
+    Tartaruga."círculo" => "(raio: real, graus: real = nulo): vazio", "Desenha um círculo (ou um arco de `graus` graus) com o centro à esquerda da tartaruga (raio negativo: à direita).";
+    Tartaruga."começarPreenchimento" => "(cor: qualquer = nulo): vazio", "Começa a guardar o caminho a preencher (com a cor dada ou a da caneta).";
+    Tartaruga."terminarPreenchimento" => "(): vazio", "Preenche o caminho andado desde começarPreenchimento.";
+    Tartaruga."preencher" => "(cor: qualquer, desenho: qualquer): vazio", "Executa a função `desenho` e preenche com a cor o caminho que ela fez: t.preencher(\"amarelo\", () => { t.círculo(50) }).";
+    Tartaruga."escrever" => "(texto_escrito: texto, tamanho: inteiro = nulo): vazio", "Escreve um texto onde a tartaruga está.";
+    Tartaruga."ponto" => "(diâmetro: real = nulo, cor: qualquer = nulo): vazio", "Desenha um ponto redondo onde a tartaruga está.";
+    Tartaruga."posição" => "(): (real, real)", "A posição (x, y) da tartaruga.";
+    Tartaruga."direção" => "(): real", "Para onde a tartaruga aponta, em graus (0 é a direita, 90 é para cima).";
+    Tartaruga."velocidade" => "(v: inteiro): vazio", "Aceita e ignora a velocidade (o desenho sai pronto), para programas de outras tartarugas.";
+    Tartaruga."fundo" => "(cor: qualquer): vazio", "A cor do fundo da tela.";
+    Tartaruga."limpar" => "(): vazio", "Apaga os desenhos (a tartaruga fica onde está).";
+    Tartaruga."paraSvg" => "(): texto", "O desenho em SVG.";
+    Tartaruga."paraTexto" => "(): texto", "O desenho em texto, com pontos braille.";
+    Tartaruga."paraImagem" => "(): qualquer", "O desenho como imagem do módulo imagens.";
+    Tartaruga."salvar" => "(caminho: texto): vazio", "Grava o desenho em .svg ou .png.";
+    Tartaruga."mostrar" => "(): vazio", "Mostra o desenho: no terminal, em pontos braille; no editor web, como figura.";
+
+    // ----- gráfico: tela -----
+    Tela."linha" => "(x1: real, y1: real, x2: real, y2: real, cor: qualquer = nulo, espessura: real = nulo): vazio", "Um segmento de reta de (x1, y1) a (x2, y2).";
+    Tela."retângulo" => "(x: real, y: real, largura: real, altura: real, cor: qualquer = nulo, preenchimento: qualquer = nulo): vazio", "Um retângulo com o canto de cima à esquerda em (x, y); `preenchimento` é a cor de dentro (vazio se omitido).";
+    Tela."círculo" => "(cx: real, cy: real, raio: real, cor: qualquer = nulo, preenchimento: qualquer = nulo): vazio", "Um círculo com centro em (cx, cy).";
+    Tela."elipse" => "(cx: real, cy: real, rx: real, ry: real, cor: qualquer = nulo, preenchimento: qualquer = nulo): vazio", "Uma elipse com centro em (cx, cy) e raios rx e ry.";
+    Tela."polígono" => "(pontos: qualquer, cor: qualquer = nulo, preenchimento: qualquer = nulo): vazio", "Um polígono fechado pelos pontos, um vetor de tuplas (x, y).";
+    Tela."texto" => "(x: real, y: real, conteúdo: texto, cor: qualquer = nulo, tamanho: real = nulo): vazio", "Um texto com o começo da linha de base em (x, y).";
+    Tela."ponto" => "(x: real, y: real, cor: qualquer = nulo): vazio", "Um ponto pequeno.";
+    Tela."fundo" => "(cor: qualquer): vazio", "A cor do fundo.";
+    Tela."limpar" => "(): vazio", "Apaga os desenhos.";
+    Tela."largura" => "(): inteiro", "A largura da tela.";
+    Tela."altura" => "(): inteiro", "A altura da tela.";
+    Tela."paraSvg" => "(): texto", "O desenho em SVG.";
+    Tela."paraTexto" => "(): texto", "O desenho em texto, com pontos braille.";
+    Tela."paraImagem" => "(): qualquer", "O desenho como imagem do módulo imagens.";
+    Tela."salvar" => "(caminho: texto): vazio", "Grava o desenho em .svg ou .png.";
+    Tela."mostrar" => "(): vazio", "Mostra o desenho: no terminal, em pontos braille; no editor web, como figura.";
+
+    // ----- gráfico: gráficos de dados -----
+    Figura."título" => "(t: texto): qualquer", "Põe o título e devolve o próprio gráfico (para encadear).";
+    Figura."eixos" => "(x: texto, y: texto = nulo): qualquer", "Os nomes dos eixos x e y.";
+    Figura."legenda" => "(mostrar: qualquer = nulo): qualquer", "Liga (padrão) ou desliga a legenda, ou dá os nomes das séries num vetor.";
+    Figura."série" => "(nome: texto, a: qualquer, b: qualquer = nulo): qualquer", "Mais uma série: série(nome, valores) nas barras e linhas, série(nome, x, y) nas linhas e na dispersão.";
+    Figura."cores" => "(cores: qualquer): qualquer", "As cores das séries (ou das fatias da pizza), em ordem.";
+    Figura."tamanho" => "(largura: inteiro, altura: inteiro): qualquer", "O tamanho da figura SVG e PNG (640 x 400 se omitido).";
+    Figura."paraSvg" => "(): texto", "O gráfico em SVG, com título, eixos, marcas e legenda.";
+    Figura."paraTexto" => "(): texto", "O gráfico em texto: barras com blocos e linhas e pontos em braille.";
+    Figura."paraImagem" => "(): qualquer", "O gráfico como imagem do módulo imagens (os textos ficam de fora).";
+    Figura."salvar" => "(caminho: texto): vazio", "Grava o gráfico em .svg ou .png.";
+    Figura."mostrar" => "(): vazio", "Mostra o gráfico: no terminal, em texto; no editor web, como figura SVG.";
 
     Regex."corresponde" => "(alvo: texto): lógico", "Verdadeiro se o texto inteiro corresponde à expressão.";
     Regex."buscar" => "(alvo: texto): qualquer", "A primeira correspondência no texto, ou nulo.";

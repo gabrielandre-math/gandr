@@ -1,0 +1,9 @@
+erro[E3088]: x e y têm tamanhos diferentes: 3 e 2
+  --> grafico_dados_invalidos.gandr:23:1
+   |
+23 | gráfico.dispersão([1, 2, 3], [1, 2])
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
+   |
+   = sugestão: dê um valor para cada rótulo (ou um y para cada x)
+   = saiba mais: gandr explicar E3088
+

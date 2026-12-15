@@ -10,6 +10,7 @@ mod dados;
 mod ensino;
 mod exatos;
 mod formatos;
+mod grafico;
 mod imagens;
 mod matematica;
 mod modulos;
@@ -79,6 +80,7 @@ fn nativa_nova(nome: &str) -> Option<FnNativa> {
         .or_else(|| arquivos::nativa(nome))
         .or_else(|| imagens::nativa(nome))
         .or_else(|| dados::nativa(nome))
+        .or_else(|| grafico::nativa(nome))
 }
 
 fn metodo_novo(rec: Receptor, nome: &str) -> Option<FnNativa> {
@@ -89,6 +91,7 @@ fn metodo_novo(rec: Receptor, nome: &str) -> Option<FnNativa> {
         .or_else(|| arquivos::metodo(rec, nome))
         .or_else(|| imagens::metodo(rec, nome))
         .or_else(|| dados::metodo(rec, nome))
+        .or_else(|| grafico::metodo(rec, nome))
 }
 
 // ----- utilidades ------------------------------------------------------------------

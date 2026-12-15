@@ -231,3 +231,19 @@ fn arvore_de_chamadas_em_svg() {
     let para = projeto("b.gandr", &[("b.gandr", "var v = [1]\nescreva(v[3])\n")]);
     assert!(texto_de(&arvore_chamadas(&para, "", 0), "erro").contains("parou"));
 }
+
+#[test]
+fn executar_projeto_emite_figuras_e_executar_emite_texto() {
+    let codigo = "importar gráfico\ngráfico.barras({\"a\": 2, \"b\": 1}).título(\"T\").mostrar()\nescreva(\"fim\")\n";
+    let r = executar_projeto(&projeto("main.gandr", &[("main.gandr", codigo)]), "", None);
+    let saida = texto_de(&r, "saida");
+    let inicio = format!("{}svg\u{7}<svg", gandr_vm::MARCA_FIGURA_INICIO);
+    assert!(saida.starts_with(&inicio), "{saida}");
+    assert!(saida.contains(gandr_vm::MARCA_FIGURA_FIM));
+    assert!(saida.ends_with("fim\n"));
+    // a execução de um arquivo só (conformidade e exercícios) escreve o gráfico em texto
+    let r = executar(codigo, "", None);
+    let saida = texto_de(&r, "saida");
+    assert!(!saida.contains('\u{1b}'));
+    assert!(saida.contains("a │"), "{saida}");
+}
