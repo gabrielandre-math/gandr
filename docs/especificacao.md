@@ -255,6 +255,7 @@ escreva(somar(b: 3, a: 2))          // argumentos nomeados
 - Funções são valores de primeira classe; `função` pode ser aninhada.
 - Retorno estruturado da Delégua (retornar `{campo: valor}` que vira construtor) é coberto por registros: `retorna Ponto(x: 1, y: 2)`.
 - Anotação `@pura` (opcional) pede ao verificador que proíba efeitos colaterais; útil em aulas de programação funcional.
+  - Estado: o verificador recusa (E2065), numa função ou método `@pura`, mudar variável de fora dela, alterar o conteúdo de um parâmetro (`v[0] = 1`, `v.adicionar(x)`, `isto.campo = x`), chamar `escreva`, `leia`, `aleatório`, `tempo`, `arquivos`, `sistema`, `memória` ou `pausar`, e chamar uma função do arquivo que faça uma dessas coisas (as funções sem `@pura` são analisadas também, então um auxiliar sem efeitos pode ser chamado). Variáveis criadas dentro da função e o próprio parâmetro (`n -= 1`) podem mudar. Métodos de objetos de classes do usuário recebidos como parâmetro não são analisados.
 
 ## 7. Orientação a objetos
 

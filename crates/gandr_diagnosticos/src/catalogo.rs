@@ -224,6 +224,9 @@ catalogo! {
     "E2064", "redefinição de função da biblioteca",
     "A declaração no topo do arquivo usa o nome de uma função global da biblioteca (`tamanho`, `somar`, `texto`, `raiz`...). Depois dela, o nome passaria a ser a sua variável ou função em todo o arquivo, e a da biblioteca sumiria sem aviso. Se a troca é de propósito, escreva `substituir` na frente da declaração.\n\nErrado:\n    var tamanho = 3\n    escreva(tamanho([1, 2]))   // tamanho já não é a função\n\nCerto:\n    var largura = 3\n\nOu, de propósito:\n    substituir função somar(n: inteiro): inteiro { ... }";
 
+    "E2065", "efeito numa função @pura",
+    "A função (ou método) está marcada com `@pura`, que promete calcular o resultado só a partir dos parâmetros. Dentro dela não vale mudar uma variável de fora, alterar o conteúdo de um vetor, dicionário ou objeto recebido (`v[0] = 1`, `v.adicionar(x)`, `isto.campo = x`), escrever, ler, mexer com arquivos nem depender do relógio ou de sorteio. Também não vale chamar outra função que faça uma dessas coisas. Variáveis criadas dentro da própria função podem mudar à vontade.\n\nErrado:\n    var total = 0\n    @pura\n    função somar(v: inteiro[]): inteiro {\n        para cada x em v { total += x }\n        retorna total\n    }\n\nCerto:\n    @pura\n    função somar(v: inteiro[]): inteiro {\n        var total = 0\n        para cada x em v { total += x }\n        retorna total\n    }";
+
     "E2101", "nome não definido",
     "O nome não foi declarado antes de ser usado, ou foi declarado num bloco que já fechou. Confira a grafia: o Gandr diferencia `media` de `média` e sugere o nome mais parecido.";
 

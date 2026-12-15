@@ -14,6 +14,7 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 pub(crate) mod fluxo;
+pub(crate) mod pura;
 
 /// Dicas que só aparecem quando ligadas com `#dicas ligar CÓDIGO`.
 pub const DESLIGADAS_POR_PADRAO: &[&str] = &["D0009"];
