@@ -412,7 +412,28 @@ fn cmd_repl() -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// Pilha da linha que executa os comandos: grande para que funções da
+/// biblioteca que chamam de volta funções do programa (`mapear`, `ordenar`,
+/// `paraTexto`) possam se aninhar até o limite de chamadas da linguagem. O
+/// sistema só reserva de verdade a parte usada.
+const PILHA_PRINCIPAL: usize = 512 * 1024 * 1024;
+
 fn main() -> ExitCode {
+    let linha = std::thread::Builder::new()
+        .name("gandr".into())
+        .stack_size(PILHA_PRINCIPAL)
+        .spawn(|| {
+            gandr_vm::memoria::definir_orcamento_pilha(PILHA_PRINCIPAL - 16 * 1024 * 1024);
+            principal()
+        });
+    match linha {
+        Ok(l) => l.join().unwrap_or(ExitCode::from(70)),
+        // Sem memória para a linha grande: segue na principal, com o orçamento padrão.
+        Err(_) => principal(),
+    }
+}
+
+fn principal() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         None | Some("repl") => cmd_repl(),

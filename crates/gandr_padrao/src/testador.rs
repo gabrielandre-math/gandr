@@ -761,7 +761,7 @@ fn grupo(vm: &mut Vm, a: &[Valor]) -> Resultado<Valor> {
     let r = vm.chamar(&corpo, &[]);
     let mut g = com_estado(|e| e.pilha.pop()).unwrap_or_else(|| GrupoDecl::novo(&nome));
     if let Err(e) = r {
-        if matches!(e.codigo, "E3021" | "E0000" | "E3022") {
+        if gandr_vm::erro_de_limite(e.codigo) {
             return Err(e);
         }
         // o erro ao montar o grupo vira um teste falho, e o resto continua
@@ -1297,7 +1297,7 @@ fn afirmar_lanca(vm: &mut Vm, a: &[Valor]) -> Resultado<Valor> {
                 mensagem,
             ));
         }
-        Err(e) if matches!(e.codigo, "E3021" | "E0000" | "E3022") => return Err(e),
+        Err(e) if gandr_vm::erro_de_limite(e.codigo) => return Err(e),
         Err(e) => e,
     };
     let valor = match &erro.valor {

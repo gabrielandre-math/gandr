@@ -502,7 +502,7 @@ fn nativa(nome: &str) -> Option<FnNativa> {
             Ok(Valor::Real(x.sqrt()))
         },
         "potência" => |_, args| Ok(Valor::Real(real(args, 0)?.powf(real(args, 1)?))),
-        "vetor" => |_, args| {
+        "vetor" => |vm, args| {
             let n = int(args, 0)?;
             if n < 0 {
                 return Err(invalida(format!("tamanho negativo para vetor: {n}")));
@@ -510,6 +510,7 @@ fn nativa(nome: &str) -> Option<FnNativa> {
             if n > 100_000_000 {
                 return Err(invalida(format!("vetor grande demais: {n} elementos")));
             }
+            vm.reservar(n as usize * std::mem::size_of::<Valor>())?;
             let v = args.get(1).cloned().unwrap_or(Valor::Nulo);
             Ok(Valor::vetor((0..n).map(|_| clonar_profundo(&v)).collect()))
         },
