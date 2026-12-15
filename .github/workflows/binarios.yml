@@ -33,7 +33,7 @@ jobs:
             alvo: aarch64-apple-darwin
             arquivo: gandr
             pacote: gandr-macos-arm64.tar.gz
-          - sistema: macos-13
+          - sistema: macos-latest
             alvo: x86_64-apple-darwin
             arquivo: gandr
             pacote: gandr-macos-x86_64.tar.gz
@@ -81,6 +81,7 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: pacotes
@@ -88,8 +89,15 @@ jobs:
       - name: Criar lançamento com os binários
         env:
           GH_TOKEN: ${{ github.token }}
+        # As notas vêm de docs/lancamentos/<etiqueta>.md quando o arquivo existe.
         run: |
+          notas="docs/lancamentos/${GITHUB_REF_NAME}.md"
+          if [ -f "$notas" ]; then
+            fonte=(--notes-file "$notas")
+          else
+            fonte=(--generate-notes)
+          fi
           gh release create "${GITHUB_REF_NAME}" pacotes/* \
             --repo "${GITHUB_REPOSITORY}" \
-            --title "Gandr ${GITHUB_REF_NAME}" \
-            --generate-notes
+            --title "gandr. ${GITHUB_REF_NAME}" \
+            "${fonte[@]}"
