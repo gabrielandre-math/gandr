@@ -10,6 +10,30 @@ pub struct Lexer<'a> {
     base: u32,
     pub tokens: Vec<Token>,
     pub diagnosticos: Vec<Diagnostico>,
+    /// No modo sem perdas, o que não virou token (veja `tokenizar_com_trivia`).
+    trivia: Option<Vec<Trivia>>,
+}
+
+/// O que fica entre os tokens e o parser não vê.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TipoTrivia {
+    /// Espaços, tabulações, `\r` e a marca de ordem de bytes seguidos.
+    Espaco,
+    /// Cada `\n` (inclusive os que o modo normal junta num só `NovaLinha`).
+    QuebraLinha,
+    /// `// ...` até o fim da linha, sem a quebra.
+    ComentarioLinha,
+    /// `/* ... */`, até o fim do arquivo se não foi fechado.
+    ComentarioBloco,
+    /// Símbolo não reconhecido (o erro já foi registrado).
+    Desconhecido,
+}
+
+/// Um pedaço do texto que não virou token.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Trivia {
+    pub tipo: TipoTrivia,
+    pub span: Span,
 }
 
 /// Separa o texto em tokens. `base` é o deslocamento do trecho no arquivo
@@ -22,9 +46,28 @@ pub fn tokenizar(fonte: &str, base: u32) -> (Vec<Token>, Vec<Diagnostico>) {
         base,
         tokens: Vec::new(),
         diagnosticos: Vec::new(),
+        trivia: None,
     };
     lx.executar();
     (lx.tokens, lx.diagnosticos)
+}
+
+/// Modo sem perdas: os mesmos tokens e diagnósticos de `tokenizar`, mais a
+/// trivia (espaços, quebras de linha, comentários e símbolos desconhecidos).
+/// Tokens e trivia juntos cobrem o texto inteiro; a árvore concreta é montada
+/// a partir deles.
+pub fn tokenizar_com_trivia(fonte: &str, base: u32) -> (Vec<Token>, Vec<Trivia>, Vec<Diagnostico>) {
+    let mut lx = Lexer {
+        fonte,
+        chars: fonte.char_indices().collect(),
+        pos: 0,
+        base,
+        tokens: Vec::new(),
+        diagnosticos: Vec::new(),
+        trivia: Some(Vec::new()),
+    };
+    lx.executar();
+    (lx.tokens, lx.trivia.unwrap_or_default(), lx.diagnosticos)
 }
 
 impl<'a> Lexer<'a> {
@@ -70,15 +113,35 @@ impl<'a> Lexer<'a> {
         self.diagnosticos.push(d);
     }
 
+    /// Guarda a trivia de `inicio` até a posição atual (só no modo sem perdas).
+    fn guardar_trivia(&mut self, tipo: TipoTrivia, inicio: usize) {
+        let span = self.span(inicio);
+        let Some(v) = self.trivia.as_mut() else {
+            return;
+        };
+        match v.last_mut() {
+            Some(t)
+                if tipo == TipoTrivia::Espaco && t.tipo == tipo && t.span.fim == span.inicio =>
+            {
+                t.span.fim = span.fim;
+            }
+            _ => v.push(Trivia { tipo, span }),
+        }
+    }
+
     fn executar(&mut self) {
         while let Some(c) = self.atual() {
             let inicio = self.byte();
             match c {
                 '\n' => {
                     self.pos += 1;
+                    self.guardar_trivia(TipoTrivia::QuebraLinha, inicio);
                     self.empurrar(Tk::NovaLinha, inicio);
                 }
-                ' ' | '\t' | '\r' | '\u{feff}' => self.pos += 1,
+                ' ' | '\t' | '\r' | '\u{feff}' => {
+                    self.pos += 1;
+                    self.guardar_trivia(TipoTrivia::Espaco, inicio);
+                }
                 '/' if self.espiar(1) == Some('/') => {
                     while let Some(c) = self.atual() {
                         if c == '\n' {
@@ -86,8 +149,12 @@ impl<'a> Lexer<'a> {
                         }
                         self.pos += 1;
                     }
+                    self.guardar_trivia(TipoTrivia::ComentarioLinha, inicio);
                 }
-                '/' if self.espiar(1) == Some('*') => self.comentario_bloco(),
+                '/' if self.espiar(1) == Some('*') => {
+                    self.comentario_bloco();
+                    self.guardar_trivia(TipoTrivia::ComentarioBloco, inicio);
+                }
                 '"' | '\'' => self.texto(c, false),
                 'c' if self.espiar(1) == Some('"') => {
                     self.pos += 1;
@@ -635,6 +702,7 @@ impl<'a> Lexer<'a> {
                     d = d.sugerindo("este é um traço tipográfico; use o sinal de menos -");
                 }
                 self.erro(d);
+                self.guardar_trivia(TipoTrivia::Desconhecido, inicio);
                 return;
             }
         };
@@ -651,6 +719,31 @@ mod testes {
         let (t, d) = tokenizar(s, 0);
         assert!(d.is_empty(), "{d:?}");
         t.into_iter().map(|t| t.tk).collect()
+    }
+
+    #[test]
+    fn modo_sem_perdas_guarda_a_trivia() {
+        let fonte = "x  = 1 // a\n\n/* b */ §";
+        let (t, trivia, _) = tokenizar_com_trivia(fonte, 0);
+        assert_eq!(t, tokenizar(fonte, 0).0);
+        let tipos: Vec<(TipoTrivia, &str)> = trivia
+            .iter()
+            .map(|x| (x.tipo, &fonte[x.span.inicio as usize..x.span.fim as usize]))
+            .collect();
+        assert_eq!(
+            tipos,
+            [
+                (TipoTrivia::Espaco, "  "),
+                (TipoTrivia::Espaco, " "),
+                (TipoTrivia::Espaco, " "),
+                (TipoTrivia::ComentarioLinha, "// a"),
+                (TipoTrivia::QuebraLinha, "\n"),
+                (TipoTrivia::QuebraLinha, "\n"),
+                (TipoTrivia::ComentarioBloco, "/* b */"),
+                (TipoTrivia::Espaco, " "),
+                (TipoTrivia::Desconhecido, "§"),
+            ]
+        );
     }
 
     #[test]
