@@ -1,11 +1,34 @@
-# Gandr
+<br>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-escuro.png">
+    <img src="assets/logo-claro.png" alt="Gandr" height="84">
+  </picture>
+</p>
 
-**Uma linguagem de programação em português, feita para ensinar computação na universidade.**
+<p align="center">
+  Uma linguagem de programação em português, feita para ensinar Algoritmos, Orientação a Objetos e Estruturas de Dados na universidade.
+</p>
 
-![fase](https://img.shields.io/badge/fase-1%20de%206-2f6f4f)
-![conformidade](https://img.shields.io/badge/conformidade-107%20programas-2f6f4f)
-![escrito em](https://img.shields.io/badge/escrito%20em-Rust-8b4513)
-![licença](https://img.shields.io/badge/licen%C3%A7a-a%20definir-lightgrey)
+<p align="center">
+  <a href="https://github.com/gabrielandre-math/gandr/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/gabrielandre-math/gandr/ci.yml?branch=main&label=CI" alt="CI"></a>
+  <img src="https://img.shields.io/badge/vers%C3%A3o-0.1.0-1f5a43" alt="versão 0.1.0">
+  <img src="https://img.shields.io/badge/fase-1%20de%206%20conclu%C3%ADda-1f5a43" alt="fase 1 de 6 concluída">
+  <img src="https://img.shields.io/badge/conformidade-107%20programas-1f5a43" alt="107 programas de conformidade">
+  <img src="https://img.shields.io/badge/Rust-est%C3%A1vel-1f5a43?logo=rust&logoColor=white" alt="Rust estável">
+  <img src="https://img.shields.io/badge/licen%C3%A7a-a%20definir-lightgrey" alt="licença a definir">
+</p>
+
+<p align="center">
+  <a href="docs/especificacao.md">Especificação</a> ·
+  <a href="exemplos">Exemplos</a> ·
+  <a href="#roteiro">Roteiro</a> ·
+  <a href="#como-contribuir">Como contribuir</a>
+</p>
+
+## Introdução
+
+O Gandr é uma linguagem de programação com sintaxe em português, verificação de tipos antes da execução e mensagens de erro escritas para quem está aprendendo. Ele é implementado do zero em Rust, sem nenhuma biblioteca externa, e roda os programas numa máquina virtual de bytecode própria.
 
 ```gandr
 #nível algoritmos1
@@ -19,42 +42,42 @@ para i de 1 até n {
 escreva("Média: ${formatar(soma / n, casas: 2)}")
 ```
 
-O Gandr nasce para as disciplinas em que a linguagem não deveria ser o obstáculo: **Algoritmos**, **Programação Orientada a Objetos** e **Estruturas de Dados**. A sintaxe é em português, o compilador fala como um monitor paciente, e o professor escolhe o que a turma pode usar em cada momento do curso.
+O programa acima roda como está na versão atual. Se o aluno digitar `8,5` onde se espera um inteiro, o Gandr diz que aquilo não é um número inteiro e pede de novo, em vez de encerrar com um erro.
 
-## Sumário
+## Motivação
 
-- [Por que o Gandr](#por-que-o-gandr)
-- [Um passeio rápido](#um-passeio-rápido)
-- [Erros que ensinam](#erros-que-ensinam)
-- [Níveis por disciplina](#níveis-por-disciplina)
-- [Como compilar e rodar](#como-compilar-e-rodar)
-- [Linha de comando](#linha-de-comando)
-- [Estado atual: fase 1](#estado-atual-fase-1)
-- [Roteiro](#roteiro)
-- [Como o projeto é organizado](#como-o-projeto-é-organizado)
-- [Testes](#testes)
-- [Relação com a Delégua](#relação-com-a-delégua)
-- [Licença](#licença)
+Quem ensina programação em português hoje escolhe entre linguagens didáticas que param no primeiro semestre e linguagens profissionais que mostram mensagens em inglês a um aluno que ainda está aprendendo o que é uma variável. O Gandr quer acompanhar o aluno do primeiro `escreva` até a lista ligada, sem trocar de linguagem no meio do caminho.
 
-## Por que o Gandr
+Para isso, três ideias guiam o projeto:
 
-Quem ensina programação em português hoje escolhe entre linguagens didáticas que param no primeiro semestre e linguagens profissionais que despejam mensagens em inglês num aluno que ainda está aprendendo o que é uma variável. O Gandr quer acompanhar o aluno do primeiro `escreva` até a lista ligada, sem trocar de linguagem no meio do caminho.
+- **A linguagem não deve ser o obstáculo.** Palavras-chave, mensagens, documentação e formatação de números seguem o português do Brasil.
+- **O erro é o momento de ensinar.** Cada mensagem diz o que aconteceu, onde, por que e como corrigir, com um código que leva a uma explicação mais longa.
+- **O professor decide o que a turma usa.** Um arquivo declara a disciplina em que está, e o compilador recusa o que ainda não foi ensinado, explicando em que momento do curso aquele recurso aparece.
 
-O que já funciona e o diferencia:
+## Recursos
+
+O que já funciona na versão atual:
 
 - **Mensagens de erro com código, trecho, explicação e sugestão.** Cada erro tem um código fixo (`E2001`, `E3007`...) e `gandr explicar E2001` mostra a explicação longa, com exemplo do erro e da correção. São 65 códigos catalogados.
-- **Níveis por disciplina.** Um arquivo com `#nível algoritmos1` recusa recursão, dicionários e funções anônimas, explicando que o recurso existe e em que disciplina ele aparece.
-- **Tipos com inferência local.** O aluno pode omitir os tipos no começo (`var x = 3`) e o compilador ainda pega `"Idade: " + idade` antes de rodar.
-- **Erros de execução que apontam a linha e a pilha de chamadas**, com dicas como "a última posição é 2, porque a contagem começa em 0".
+- **Níveis por disciplina.** Um arquivo com `#nível algoritmos1` recusa recursão, dicionários e funções anônimas, e diz em que disciplina cada um deles entra.
+- **Tipos com inferência local.** O aluno pode omitir os tipos no começo (`var x = 3`), e o compilador ainda encontra `"Idade: " + idade` antes de rodar.
+- **Todos os erros de uma vez.** O parser se recupera de erros de sintaxe, e o verificador mostra todos os problemas do programa numa só execução.
+- **Erros de execução com linha e pilha de chamadas**, com dicas como "a última posição é 2, porque a contagem começa em 0".
 - **Inteiros que não estouram em silêncio.** Estouro, divisão por zero e recursão infinita viram mensagens claras, nunca um número errado ou uma falha da máquina.
-- **Formato brasileiro onde importa.** `leia.real()` aceita `3,5` e `3.5`; `formatar(x, casas: 2)` escreve `8,00`.
-- **Máquina virtual de bytecode própria**, sem dependências externas: um laço de 10 milhões de iterações roda em cerca de meio segundo.
+- **Formato brasileiro onde importa.** `leia.real()` aceita `3,5` e `3.5`, e `formatar(x, casas: 2)` escreve `8,00`.
+- **Controle de fluxo completo.** `se` como valor, `escolha`, `enquanto`, `fazer ... enquanto`, `repita ... até`, `para de ... até ... passo`, `para cada`, `para` no estilo C, rótulos, `sustar` e `continua`.
+- **Coleções de verdade.** Vetores, matrizes, dicionários, tuplas e intervalos, com desestruturação e atribuição múltipla.
+- **Funções** com parâmetros padrão e nomeados, funções anônimas, fechamentos e recursão.
+- **Máquina virtual de bytecode** sem dependências externas: um laço de 10 milhões de iterações roda em cerca de meio segundo (build de release, Linux x86-64).
+- **Saída para ferramentas.** `gandr verificar --json` entrega os diagnósticos em JSON para editores e corretores automáticos.
 
-Nas fases seguintes entram a orientação a objetos completa, o visualizador de memória com caixas e setas, os diagramas gerados a partir do código, o editor no navegador e o corretor automático de exercícios. A [especificação](docs/especificacao.md) descreve tudo; o [roteiro](#roteiro) diz em que ordem.
+Orientação a objetos, módulos, o visualizador de memória, os diagramas gerados a partir do código, o editor no navegador e o corretor de exercícios chegam nas próximas fases. O [roteiro](#roteiro) diz em que ordem.
 
-## Um passeio rápido
+## Exemplos
 
-Variáveis, laços e interpolação:
+Todos os trechos desta seção foram executados com a versão 0.1.0, e a saída mostrada é a que o Gandr produz.
+
+### Variáveis, laços e interpolação
 
 ```gandr
 var nome = "Ana"
@@ -68,7 +91,7 @@ para i de 10 até 0 passo -2 {
 // 10 8 6 4 2 0
 ```
 
-Funções, recursão e tuplas:
+### Funções, recursão e tuplas
 
 ```gandr
 #nível algoritmos2
@@ -87,7 +110,7 @@ escreva(fib(20), quociente, resto)
 // 6765 3 2
 ```
 
-Vetores, funções de ordem superior e dicionários:
+### Dicionários e funções de ordem superior
 
 ```gandr
 #nível algoritmos2
@@ -100,12 +123,15 @@ para cada palavra em frase.dividir() {
 para cada (palavra, vezes) em contagem {
     escreva("${palavra}: ${"*".repetir(vezes)}")
 }
+// o: **
+// tempo: ****
+// ...
 
 escreva(mapear([1, 2, 3, 4], x => x * x))
 // [1, 4, 9, 16]
 ```
 
-Algoritmos clássicos ficam do jeito que aparecem no quadro:
+### Algoritmos do jeito que aparecem no quadro
 
 ```gandr
 função buscaBinaria(v: inteiro[], alvo: inteiro): inteiro {
@@ -126,13 +152,16 @@ função mdc(a: inteiro, b: inteiro): inteiro {
     }
     retorna a
 }
+
+escreva(buscaBinaria([2, 3, 5, 7, 11, 13], 11), mdc(84, 36))
+// 4 12
 ```
 
-A pasta [`exemplos/`](exemplos) tem estes e outros programas completos, todos testados a cada mudança.
+A pasta [`exemplos/`](exemplos) tem programas completos como estes, e todos são executados pelos testes a cada mudança.
 
-## Erros que ensinam
+### Erros que ensinam
 
-O compilador verifica o programa inteiro antes de executar e mostra todos os problemas de uma vez:
+O compilador verifica o programa inteiro antes de executar:
 
 ```
 erro[E2001]: o operador `+` não funciona entre texto e inteiro
@@ -145,19 +174,11 @@ erro[E2001]: o operador `+` não funciona entre texto e inteiro
   |
   = sugestão: para juntar texto com outro valor, use interpolação: "total: ${x}", ou texto(x)
   = saiba mais: gandr explicar E2001
+
+1 erro encontrado; o programa não foi executado.
 ```
 
 Nomes digitados errado ganham sugestão, e hábitos de outras linguagens também:
-
-```
-erro[E2101]: `totl` não foi definido
- --> erro_didatico.gandr:6:5
-  |
-6 |     totl += i
-  |     ^^^^ nome desconhecido
-  |
-  = sugestão: você quis dizer `total`?
-```
 
 ```
 erro[E2101]: `média` não foi definido
@@ -182,13 +203,14 @@ erro[E3007]: posição 3 fora dos limites: o vetor tem 3 elementos (posições 0
       em ultimo (ultimo.gandr:2:13)
       em principal (ultimo.gandr:4:9)
   = sugestão: a última posição é 2, porque a contagem começa em 0
+  = saiba mais: gandr explicar E3007
 ```
 
-Também há avisos didáticos: variável declarada e nunca usada, nome que esconde outro, código que nunca será alcançado e um `para i de 5 até 1` que nunca executa (com a dica de usar `passo -1`). E um `se x = 5` vira erro com a sugestão de usar `==`.
+Há também avisos didáticos: variável declarada e nunca usada, nome que esconde outro, código que nunca será alcançado e um `para i de 5 até 1` que nunca executa, com a dica de usar `passo -1`. Um `se x = 5` vira erro com a sugestão de usar `==`.
 
-## Níveis por disciplina
+### Níveis por disciplina
 
-O professor declara o nível no topo do arquivo. O compilador recusa o que está acima dele, sem esconder que o recurso existe:
+O professor declara o nível no topo do arquivo, e o compilador recusa o que está acima dele sem esconder que o recurso existe:
 
 ```
 erro[E2050]: recursão não faz parte de Algoritmos 1
@@ -198,21 +220,22 @@ erro[E2050]: recursão não faz parte de Algoritmos 1
   |                 ^^^^^^^^ recurso de Algoritmos 2
   |
   = explicação: o arquivo declara `#nível algoritmos1`; recursão existe no Gandr e faz parte de Algoritmos 2
+  = saiba mais: gandr explicar E2050
 ```
 
 | Nível | O que libera | Estado |
 |---|---|---|
-| `algoritmos1` | variáveis, tipos básicos, operadores, `se`, `escolha`, laços, `escreva`/`leia`, vetores, funções simples; tipos podem ser omitidos | pronto |
+| `algoritmos1` | variáveis, tipos básicos, operadores, `se`, `escolha`, laços, `escreva` e `leia`, vetores, funções simples; tipos podem ser omitidos | pronto |
 | `algoritmos2` | matrizes, dicionários, tuplas, recursão, funções anônimas e de ordem superior, texto avançado | pronto |
 | `poo` | classes, herança, interfaces, exceções, registros, enumerações; tipos obrigatórios nos parâmetros | a regra dos tipos já vale; o resto chega na fase 2 |
 | `estruturas` | genéricos, módulos `estruturas` e `algoritmos`, visualização | fase 4 |
 | `completo` | tudo, sem restrições | aceito |
 
-Sem diretiva, o arquivo não tem restrição de nível.
+Sem a diretiva, o arquivo não tem restrição de nível.
 
-## Como compilar e rodar
+## Instalação
 
-Você precisa do [Rust](https://www.rust-lang.org/pt-BR/tools/install) estável (o projeto é testado com a versão 1.97). Não há outras dependências.
+Ainda não há binários prontos, então o Gandr é compilado a partir do código. Você precisa do [Rust](https://www.rust-lang.org/pt-BR/tools/install) estável; não há outras dependências.
 
 ```sh
 git clone https://github.com/gabrielandre-math/gandr.git
@@ -234,7 +257,7 @@ gandr exemplos/notas.gandr
 |---|---|
 | `gandr programa.gandr` | executa o programa |
 | `gandr executar programa.gandr --entrada dados.txt` | executa lendo a entrada de um arquivo |
-| `gandr executar programa.gandr --passos 1000000` | para o programa depois de um número de instruções (útil para corrigir exercícios com laço infinito) |
+| `gandr executar programa.gandr --passos 1000000` | para o programa depois de um número de instruções, útil para corrigir exercícios com laço infinito |
 | `gandr verificar programa.gandr` | só verifica sintaxe e tipos, sem executar |
 | `gandr verificar programa.gandr --json` | diagnósticos em JSON, para editores e corretores |
 | `gandr bytecode programa.gandr` | mostra o bytecode que a máquina virtual executa, em português |
@@ -252,52 +275,41 @@ O modo interativo aceita blocos de várias linhas e mostra o valor das expressõ
 [1, 4, 9]
 ```
 
-Os códigos de saída seguem a convenção usual: `0` sucesso, `1` erro de compilação, `2` erro de execução.
-
-## Estado atual: fase 1
-
-A fase 1 é o núcleo de Algoritmos 1 e 2. O critério de pronto do plano é: os 100 primeiros programas de conformidade passam, inclusive os que testam mensagens, e um laço de 10^7 iterações roda em menos de 1 segundo.
-
-- [x] Analisador léxico com textos interpolados (`"${x}"`), caracteres com crase, números com `_`, hexadecimal, binário e octal
-- [x] Parser com recuperação de erros: vários erros de sintaxe numa só execução
-- [x] Verificador de tipos com inferência local e mensagens com sugestão
-- [x] Níveis `algoritmos1` e `algoritmos2`
-- [x] Controle de fluxo completo: `se`/`senão`, `se` como valor, `escolha`, `enquanto`, `fazer ... enquanto`, `repita ... até`, `para de ... até ... passo`, `para cada`, `para` no estilo C, rótulos, `sustar` e `continua`
-- [x] Funções com parâmetros padrão e nomeados, funções anônimas, fechamentos e recursão
-- [x] Vetores, matrizes, dicionários, tuplas e intervalos, com desestruturação e atribuição múltipla
-- [x] Compilador para bytecode e máquina virtual de pilha
-- [x] `escreva` e `leia` (`leia.inteiro`, `leia.real`), com nova tentativa quando o aluno digita algo inválido
-- [x] Biblioteca global e métodos de texto, vetor, dicionário e números
-- [x] Erros com linha, coluna, trecho, explicação e sugestão; catálogo `gandr explicar`
-- [x] CLI com `executar`, `verificar`, `repl`, `bytecode` e `explicar`
-- [x] 107 programas de conformidade passando, comparando saída e mensagens de erro
-- [x] Laço de 10^7 iterações em 0,53 s (build de release, Linux x86-64)
-- [ ] Árvore sintática concreta (CST) para o formatador e o editor; hoje o parser gera só a árvore abstrata
-- [ ] Binários prontos para Linux, macOS e Windows
-
-### Onde a implementação ainda difere da especificação
-
-- `tamanho()` e o acesso por posição em textos contam pontos de código Unicode. A especificação pede grafemas (para que um emoji composto conte como um), o que entra junto com o módulo de texto completo.
-- Parâmetros sem tipo são aceitos como `qualquer` nos níveis de Algoritmos; a partir de `poo` o tipo passa a ser obrigatório, como a especificação manda.
-- Recursos das fases seguintes (classes, módulos, exceções, decoradores) já são palavras reservadas: usá-los dá o erro `E1008`, que diz em que fase o recurso chega.
+Os códigos de saída seguem a convenção usual: `0` para sucesso, `1` para erro de compilação e `2` para erro de execução.
 
 ## Roteiro
 
-| Fase | Conteúdo | Marco |
+| Fase | Conteúdo | Estado |
 |---|---|---|
-| 0. Fundação | repositório, workspace, CI, gramática inicial, suíte de conformidade, catálogo de diagnósticos | concluída, falta escolher a licença |
-| **1. Algoritmos 1 e 2** | linguagem básica, tipos, funções, coleções, VM, CLI | **em andamento, critério de pronto atingido** |
-| 2. POO e módulos | classes, herança, interfaces, registros, enumerações, casamento de padrões, exceções, módulos, nível `poo` | dá para usar numa turma de POO |
-| 3. Ensino e editores | visualizador de memória com volta no tempo, medição de complexidade, diagramas, testes embutidos, corretor automático, LSP, VS Code, editor web em WebAssembly, dialetos VisuAlg e Portugol | lançamento 1.0 |
-| 4. Estruturas de Dados | genéricos, módulos `estruturas` e `algoritmos` instrumentados e com desenhos, pacotes, tradução para Python e JavaScript | um curso de Estruturas de Dados roda com visualização |
-| 5. Alcance | compilação nativa, integração com Moodle e Canvas, mais editores, livro-texto e banco de exercícios | contínuo |
+| 0. Fundação | repositório, workspace, CI, gramática inicial, suíte de conformidade, catálogo de diagnósticos | concluída |
+| 1. Algoritmos 1 e 2 | linguagem básica, tipos, funções, coleções, máquina virtual, CLI | concluída |
+| **2. POO e módulos** | classes, herança, interfaces, registros, enumerações, casamento de padrões, exceções, módulos, nível `poo`, binários prontos para Linux, macOS e Windows | **em andamento** |
+| 3. Ensino e editores | visualizador de memória com volta no tempo, medição de complexidade, diagramas, testes embutidos, corretor automático, LSP, VS Code, editor web em WebAssembly, dialetos VisuAlg e Portugol | planejada, marca a versão 1.0 |
+| 4. Estruturas de Dados | genéricos, módulos `estruturas` e `algoritmos` com desenhos, pacotes, tradução para Python e JavaScript | planejada |
+| 5. Alcance | compilação nativa, integração com Moodle e Canvas, mais editores, livro-texto e banco de exercícios | contínua |
 
-## Como o projeto é organizado
+A fase 1 atingiu o critério de pronto do plano: os programas de conformidade passam, inclusive os que comparam as mensagens de erro, e o laço de 10^7 iterações roda em 0,53 s. Ficou pendente dela a árvore sintática concreta, que o formatador e o editor vão usar.
+
+Onde a implementação ainda difere da especificação:
+
+- `tamanho()` e o acesso por posição em textos contam pontos de código Unicode. A especificação pede grafemas, para que um emoji composto conte como um, o que entra junto com o módulo de texto completo.
+- Parâmetros sem tipo são aceitos como `qualquer` nos níveis de Algoritmos; a partir de `poo` o tipo passa a ser obrigatório, como a especificação manda.
+- Recursos das fases seguintes (classes, módulos, exceções, decoradores) já são palavras reservadas: usá-los dá o erro `E1008`, que diz em que fase o recurso chega.
+
+## Documentação
+
+- [Especificação da linguagem](docs/especificacao.md): sintaxe, tipos, biblioteca, níveis, mensagens e o que cada fase entrega.
+- [Gramática](gramatica/gandr.ebnf): o que o parser aceita hoje, em EBNF.
+- [Exemplos](exemplos): programas completos, executados pelos testes.
+- [Conformidade](conformidade): 107 programas com a saída e as mensagens esperadas, que funcionam como referência do comportamento da linguagem.
+- `gandr explicar --todos`: o catálogo de erros, direto no terminal.
+
+### Como o projeto é organizado
 
 ```
 gandr/
 ├─ crates/
-│  ├─ gandr_diagnosticos/   códigos de erro, catálogo de explicações, renderização no terminal e em JSON
+│  ├─ gandr_diagnosticos/   códigos de erro, catálogo de explicações, saída no terminal e em JSON
 │  ├─ gandr_sintaxe/        analisador léxico, parser com recuperação e árvore sintática
 │  ├─ gandr_semantica/      nomes, tipos, níveis por disciplina e assinaturas da biblioteca
 │  ├─ gandr_bytecode/       instruções da máquina virtual e o desmontador
@@ -308,20 +320,27 @@ gandr/
 ├─ conformidade/            programas com a saída e as mensagens esperadas
 ├─ exemplos/                programas de exemplo, testados
 ├─ gramatica/gandr.ebnf     gramática do que o parser aceita hoje
-└─ docs/especificacao.md    especificação completa da linguagem
+├─ docs/especificacao.md    especificação completa da linguagem
+└─ assets/                  logo e o script que a gera
 ```
 
-O caminho de um programa é: texto, tokens, árvore sintática, árvore verificada (com tipos e escopos resolvidos), bytecode e execução na máquina virtual. Cada etapa produz diagnósticos no mesmo formato, e a execução só começa quando não há erros.
+Um programa passa por texto, tokens, árvore sintática, árvore verificada (com tipos e escopos resolvidos), bytecode e execução na máquina virtual. Cada etapa produz diagnósticos no mesmo formato, e a execução só começa quando não há erros. Como o projeto não usa bibliotecas externas, a compilação é rápida e o caminho fica aberto para rodar no navegador via WebAssembly na fase 3.
 
-O projeto não usa nenhuma biblioteca externa. Isso mantém a compilação rápida e deixa o caminho aberto para rodar no navegador via WebAssembly na fase 3.
+## Como contribuir
 
-## Testes
+Sugestões, relatos de erro e exemplos de exercícios de sala de aula são bem-vindos nas [issues](https://github.com/gabrielandre-math/gandr/issues). Como a licença ainda não foi escolhida, abra uma issue para conversar antes de enviar uma mudança grande.
+
+Para trabalhar no código:
 
 ```sh
-cargo test
+cargo fmt --all
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
 ```
 
-Isso roda os testes de cada crate e a suíte de conformidade: cada programa em `conformidade/` tem um `.saida` com a saída esperada e, quando for o caso, um `.entrada` com o que o aluno digita e um `.erros` com as mensagens exatas que o Gandr deve mostrar. Uma mudança que piore uma mensagem de erro quebra o teste, do mesmo jeito que uma mudança que quebre um cálculo.
+O CI roda esses três passos a cada envio, e uma mudança só entra com todos passando.
+
+`cargo test` inclui a suíte de conformidade: cada programa em `conformidade/` tem um `.saida` com a saída esperada e, quando for o caso, um `.entrada` com o que o aluno digita e um `.erros` com as mensagens exatas que o Gandr deve mostrar. Uma mudança que piore uma mensagem de erro quebra o teste do mesmo jeito que uma mudança que quebre um cálculo. Todo recurso novo vem com seus programas de conformidade, e todo erro novo vem com um código e uma explicação no catálogo.
 
 Para regenerar os arquivos esperados depois de uma mudança intencional nas mensagens:
 
@@ -329,18 +348,20 @@ Para regenerar os arquivos esperados depois de uma mudança intencional nas mens
 GANDR_ATUALIZAR=1 cargo test -p gandr_cli --test conformidade
 ```
 
-O CI roda `cargo fmt --check`, `cargo clippy` sem avisos e `cargo test` a cada envio.
+Mensagens, comentários e documentação são escritos em português do Brasil.
 
 ## Relação com a Delégua
 
-A [Delégua](https://github.com/DesignLiquido/delegua) mostrou que existe espaço para uma linguagem de programação em português levada a sério, e o Gandr se propõe a cobrir tudo o que ela oferece. A análise detalhada que orientou a especificação comparou os dois recurso por recurso.
+A [Delégua](https://github.com/DesignLiquido/delegua) mostrou que existe espaço para uma linguagem de programação em português levada a sério, e o Gandr se propõe a cobrir tudo o que ela oferece. A análise que orientou a especificação comparou os dois recurso por recurso.
 
-O Gandr é uma implementação nova, em Rust, com outra arquitetura (verificação de tipos antes da execução e máquina virtual de bytecode em vez de interpretação da árvore). Nenhum código da Delégua foi copiado para este repositório. Se algum trecho for aproveitado no futuro, por exemplo os testes dela como casos de conformidade do dialeto de compatibilidade, ele virá com o aviso de direitos autorais da licença MIT da Design Líquido.
+O Gandr é uma implementação nova, em Rust, com outra arquitetura: verificação de tipos antes da execução e máquina virtual de bytecode, em vez de interpretação da árvore. Nenhum código da Delégua foi copiado para este repositório. Se algum trecho for aproveitado no futuro, por exemplo os testes dela como casos de conformidade do dialeto de compatibilidade, ele virá com o aviso de direitos autorais da licença MIT da Design Líquido.
 
 ## Licença
 
 A definir. Até a licença ser escolhida, todos os direitos são reservados ao autor.
 
+A logo foi desenhada para o projeto e é gerada por [`assets/fonte/gerar_logo.py`](assets/fonte/gerar_logo.py). O nome usa a fonte Onest, distribuída sob a SIL Open Font License.
+
 ---
 
-Feito por [Gabriel André](https://github.com/gabrielandre-math).
+<p align="center">Feito por <a href="https://github.com/gabrielandre-math">Gabriel André</a>.</p>
