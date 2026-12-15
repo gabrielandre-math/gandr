@@ -5,7 +5,7 @@
 // linha, recuo automático), verificação enquanto digita, execução e passo a
 // passo, painel de memória, diagramas, exemplos, arquivos e exercícios.
 
-/* global GandrRealce, GandrMarkdown, GandrMemoria, GandrProjeto */
+/* global GandrRealce, GandrMarkdown, GandrMemoria, GandrProjeto, GandrCompartilhar */
 (function () {
   'use strict';
 
@@ -445,6 +445,13 @@
   let projetoExercicio = null; // um arquivo só, enquanto um exercício está aberto
   const estadoAbas = new Map(); // arquivo -> seleção e rolagem
   let arquivoDestacado = null; // arquivo da linha destacada pelo passo a passo
+  let arquivoNoEditor = null; // o objeto do arquivo cujo texto está na textarea
+
+  /** Copia o texto da textarea para o arquivo que ela mostra. */
+  function sincronizarEditor() {
+    const a = arquivoAtivo();
+    if (a && a === arquivoNoEditor) a.texto = ta.value;
+  }
 
   /** O projeto que está no editor (o do exercício, se houver um aberto). */
   function atual() {
@@ -463,7 +470,7 @@
 
   function guardarEstadoAba() {
     const a = arquivoAtivo();
-    if (!a) return;
+    if (!a || a !== arquivoNoEditor) return;
     a.texto = ta.value;
     estadoAbas.set(a.nome, { ini: ta.selectionStart, fim: ta.selectionEnd, topo: ta.scrollTop, esquerda: ta.scrollLeft });
   }
@@ -473,6 +480,7 @@
     const a = arquivoAtivo();
     if (!a) return;
     ta.value = a.texto;
+    arquivoNoEditor = a;
     const e = estadoAbas.get(a.nome);
     if (e) {
       ta.setSelectionRange(Math.min(e.ini, ta.value.length), Math.min(e.fim, ta.value.length));
@@ -558,8 +566,7 @@
   /** Guarda o projeto (ou a resposta do exercício) no navegador. */
   function salvarAgora() {
     clearTimeout(temporizadorProjeto);
-    const a = arquivoAtivo();
-    if (a) a.texto = ta.value;
+    sincronizarEditor();
     if (projetoExercicio) {
       if (exercicio) lembrar(exercicio.chave, projetoExercicio.arquivos[0].texto);
       return;
@@ -886,8 +893,7 @@
 
   ta.addEventListener('scroll', sincronizarRolagem);
   ta.addEventListener('input', () => {
-    const a = arquivoAtivo();
-    if (a) a.texto = ta.value;
+    sincronizarEditor();
     if (projeto && projeto.temporario && !projetoExercicio) delete projeto.temporario;
     diagnosticosExtras = diagnosticosExtras.filter((d) => d.proibida || !doAtivo(d));
     aoMudarCodigo({ mudou: true });
@@ -936,8 +942,7 @@
     const situacao = $('situacaoVerificacao');
     const p = atual();
     if (!p) return;
-    const a = arquivoAtivo();
-    if (a) a.texto = codigo;
+    sincronizarEditor();
     try {
       const ds = await auxiliar.chamar('verificarProjeto', GandrProjeto.paraVm(p, p.ativo));
       let proibidas = [];
@@ -1425,6 +1430,79 @@
     baixar(nome, ta.value);
   }
 
+  // ===== compartilhar por link =========================================================
+
+  async function atualizarLink() {
+    salvarAgora();
+    const p = atual();
+    const soArquivo = document.querySelector('input[name="oQue"]:checked').value === 'arquivo';
+    const entrada = $('compartilharEntrada').checked ? $('entrada').value : '';
+    $('arquivoCompartilhado').textContent = p.ativo;
+    $('arquivosCompartilhados').textContent = p.arquivos.length === 1 ? '1 arquivo' : `${p.arquivos.length} arquivos`;
+    try {
+      const frag = await GandrCompartilhar.fragmentoDoProjeto(p, { arquivo: soArquivo ? p.ativo : null, entrada });
+      const url = new URL(location.href);
+      url.search = '';
+      url.hash = frag;
+      const link = url.href;
+      $('linkCompartilhado').value = link;
+      const kb = (link.length / 1024).toFixed(1).replace('.', ',');
+      $('tamanhoLink').textContent = link.length > 8000
+        ? `O link tem ${kb} KB. Alguns aplicativos cortam links tão longos; se der problema, exporte o projeto como .zip.`
+        : `O link tem ${link.length} caracteres.`;
+    } catch (e) {
+      $('linkCompartilhado').value = '';
+      $('tamanhoLink').textContent = `Não consegui gerar o link: ${e.message}`;
+    }
+  }
+
+  async function abrirCompartilhar() {
+    const d = $('dialogoCompartilhar');
+    await atualizarLink();
+    if (typeof d.showModal === 'function') d.showModal();
+    else d.setAttribute('open', '');
+    $('linkCompartilhado').select();
+  }
+
+  async function copiarLink() {
+    const campo = $('linkCompartilhado');
+    try {
+      await navigator.clipboard.writeText(campo.value);
+    } catch (_) {
+      campo.select();
+      document.execCommand('copy');
+    }
+    aviso('Link copiado.');
+  }
+
+  /** Abre o projeto de um link compartilhado (#p=...), se houver um. */
+  async function projetoDoLink() {
+    if (!/(^#|&)p=/.test(location.hash)) return false;
+    try {
+      const d = await GandrCompartilhar.projetoDoFragmento(location.hash);
+      if (!d) return false;
+      const arquivos = [];
+      for (const a of d.arquivos) {
+        const v = GandrProjeto.validarNomeArquivo(a.nome, arquivos.map((x) => x.nome));
+        if (!v.erro) arquivos.push({ nome: v.nome, texto: a.texto });
+      }
+      if (!arquivos.length) throw new Error('o link não tem arquivos válidos');
+      const p = GandrProjeto.novoProjeto(d.nome, arquivos, d.principal);
+      p.temporario = true;
+      p.entrada = d.entrada;
+      trocarProjeto(p);
+      aviso(`Projeto do link aberto: ${p.nome}. Ele é guardado neste navegador quando você mudar algo.`, 6000);
+      return true;
+    } catch (e) {
+      aviso(`Não consegui abrir o link: ${e.message}`, 7000);
+      return false;
+    } finally {
+      const url = new URL(location.href);
+      url.hash = '';
+      history.replaceState(null, '', url.href.replace(/#$/, ''));
+    }
+  }
+
   // ===== exercícios ====================================================================
 
   let exercicio = null; // { dados, chave }
@@ -1771,6 +1849,12 @@
   }
   document.addEventListener('click', (e) => fecharMenus(e.target), true);
   $('btNovoProjeto').addEventListener('click', novoProjeto);
+  $('btCompartilhar').addEventListener('click', abrirCompartilhar);
+  $('btCopiarLink').addEventListener('click', copiarLink);
+  for (const el of document.querySelectorAll('input[name="oQue"], #compartilharEntrada')) el.addEventListener('change', atualizarLink);
+  window.addEventListener('hashchange', () => {
+    projetoDoLink();
+  });
   $('btAbrirProjeto').addEventListener('click', abrirListaDeProjetos);
   $('btRenomearProjeto').addEventListener('click', renomearProjeto);
   $('btApagarProjeto').addEventListener('click', apagarProjetoAtual);
@@ -1885,8 +1969,9 @@ escreva("5! = \${fatorial(5)}")
     prepararExemplos();
     projeto = projetoInicial();
     $('entrada').value = projeto.entrada || '';
-    const veioDaUrl = await exercicioDaUrl();
-    if (!veioDaUrl) {
+    const doLink = await projetoDoLink();
+    const veioDaUrl = !doLink && (await exercicioDaUrl());
+    if (!veioDaUrl && !doLink) {
       carregarAtivo();
       salvarAgora();
     }
