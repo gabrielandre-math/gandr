@@ -1184,7 +1184,7 @@ function montarFerramentas() {
   if (movimentoReduzido) return;
   const janela = $('.trilho-janela');
   const trilho = $('.trilho');
-  const telas = $$('.tela');
+  const telas = $$('.trilho .tela');
   const mm = gsap.matchMedia();
   mm.add('(min-width: 861px)', () => {
     const distancia = () => Math.max(0, trilho.scrollWidth - window.innerWidth);
