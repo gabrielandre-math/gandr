@@ -1,0 +1,158 @@
+//! Ganchos para um acelerador: quem compila para código de máquina as
+//! funções e os laços que o interpretador executa muitas vezes.
+//!
+//! A máquina não sabe compilar nada. Ela só conta, em cada função, quantas
+//! vezes o interpretador a chamou e, em cada começo de laço, quantas vezes um
+//! salto para trás voltou a ele. Passado o limiar
+//! ([`Vm::limiar_acelerador`]), ela pergunta ao acelerador instalado em
+//! [`Vm::acelerador`] se ele executa aquela chamada ou aquele laço. O
+//! acelerador do `gandr` fica na crate `gandr_nativo` (Cranelift).
+//!
+//! O contrato que mantém o comportamento igual:
+//!
+//! - O acelerador só é consultado sem observador (rastreio, depurador,
+//!   cobertura, linha do tempo), sem limite de passos, sem limite de tempo e
+//!   fora do modo de referência.
+//! - Quando responde [`Resposta::Feito`], a pilha, as variáveis locais, as
+//!   globais e os contadores ([`crate::observar::Contadores`]) estão
+//!   exatamente como estariam se o interpretador tivesse executado a mesma
+//!   coisa.
+//! - Quando não executa, não muda nada: a máquina segue como se não tivesse
+//!   perguntado. Um erro no meio (estouro, divisão por zero, chamadas demais,
+//!   pedido de parada) é sempre "não executei": o interpretador refaz o
+//!   trecho do começo e dá o erro com a mesma mensagem, o mesmo trecho e a
+//!   mesma pilha de chamadas.
+
+use crate::valor::Closure;
+use crate::Vm;
+use std::rc::Rc;
+
+/// Limiar padrão de chamadas e de voltas antes de consultar o acelerador.
+pub const LIMIAR_PADRAO: u32 = 64;
+
+/// Resposta do acelerador a uma consulta.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Resposta<T> {
+    /// Executou; o interpretador continua dali.
+    Feito(T),
+    /// Não executou desta vez; pode perguntar de novo depois.
+    Depois,
+    /// Não executou e não vai executar: não pergunte mais por esta função
+    /// ou por este laço.
+    Nunca,
+}
+
+/// Quem executa em código de máquina as partes quentes do programa.
+pub trait Acelerador {
+    /// O interpretador vai chamar `funcao` com os `nargs` argumentos que estão
+    /// no topo da pilha (a função está logo abaixo deles). Com `Feito`, a
+    /// função e os argumentos já saíram da pilha e o resultado entrou no
+    /// lugar.
+    fn chamada(&mut self, vm: &mut Vm, funcao: &Rc<Closure>, nargs: usize) -> Resposta<()>;
+
+    /// Um salto para trás vai voltar à posição `alvo` de `funcao`, cujo quadro
+    /// começa em `base` na pilha. Com `Feito(ip)`, o interpretador continua
+    /// na posição `ip` da mesma função.
+    fn laco(
+        &mut self,
+        vm: &mut Vm,
+        funcao: &Rc<Closure>,
+        base: usize,
+        alvo: usize,
+    ) -> Resposta<usize>;
+}
+
+impl Vm {
+    /// O acelerador pode ser consultado agora?
+    #[inline]
+    fn pode_acelerar(&self) -> bool {
+        self.observador.is_none()
+            && self.limite_passos.is_none()
+            && self.limite_tempo.is_none()
+            && !self.modo_referencia
+    }
+
+    /// Conta a chamada e, passado o limiar, pergunta ao acelerador se ele a
+    /// executa. Só chamar com um acelerador instalado. A contagem fica no
+    /// laço do interpretador; só a consulta sai dele.
+    #[inline(always)]
+    pub(crate) fn acelerar_chamada(&mut self, funcao: &Rc<Closure>, nargs: usize) -> bool {
+        let r = funcao.proto.rapido();
+        let k = r.chamadas.get();
+        if k < self.limiar_acelerador {
+            r.chamadas.set(k + 1);
+            return false;
+        }
+        k != u32::MAX && self.consultar_chamada(funcao, nargs)
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn consultar_chamada(&mut self, funcao: &Rc<Closure>, nargs: usize) -> bool {
+        if !self.pode_acelerar() {
+            return false;
+        }
+        let Some(mut a) = self.acelerador.take() else {
+            return false;
+        };
+        let resposta = a.chamada(self, funcao, nargs);
+        self.acelerador = Some(a);
+        match resposta {
+            Resposta::Feito(()) => {
+                self.invalidar_eventos();
+                true
+            }
+            Resposta::Depois => false,
+            Resposta::Nunca => {
+                funcao.proto.rapido().chamadas.set(u32::MAX);
+                false
+            }
+        }
+    }
+
+    /// Conta a volta ao começo do laço e, passado o limiar, pergunta ao
+    /// acelerador se ele executa o laço. Devolve onde o interpretador
+    /// continua. Só chamar com um acelerador instalado.
+    #[inline(always)]
+    pub(crate) fn acelerar_laco(
+        &mut self,
+        funcao: &Rc<Closure>,
+        base: usize,
+        alvo: usize,
+    ) -> Option<usize> {
+        let contador = funcao.proto.rapido().voltas.get(alvo)?;
+        let k = contador.get();
+        if k < self.limiar_acelerador {
+            contador.set(k + 1);
+            return None;
+        }
+        if k == u32::MAX {
+            return None;
+        }
+        self.consultar_laco(funcao, base, alvo)
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn consultar_laco(&mut self, funcao: &Rc<Closure>, base: usize, alvo: usize) -> Option<usize> {
+        if !self.pode_acelerar() {
+            return None;
+        }
+        let mut a = self.acelerador.take()?;
+        let resposta = a.laco(self, funcao, base, alvo);
+        self.acelerador = Some(a);
+        match resposta {
+            Resposta::Feito(ip) => {
+                self.invalidar_eventos();
+                Some(ip)
+            }
+            Resposta::Depois => None,
+            Resposta::Nunca => {
+                if let Some(c) = funcao.proto.rapido().voltas.get(alvo) {
+                    c.set(u32::MAX);
+                }
+                None
+            }
+        }
+    }
+}
