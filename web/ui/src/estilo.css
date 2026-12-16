@@ -1460,6 +1460,115 @@ kbd,
   border-radius: 6px !important;
   padding: 3px 9px !important;
 }
+/* servidor de linguagem: explicação, assinatura, avisos e renomear */
+.cm-panels-top {
+  border-bottom: 1px solid var(--borda) !important;
+}
+.sem-doc {
+  max-width: 460px;
+  padding: 8px 11px;
+  font-family: var(--fonte);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--texto-2);
+}
+.sem-doc p {
+  margin: 0;
+}
+.sem-doc p + p,
+.sem-doc pre + p,
+.sem-doc p + pre {
+  margin-top: 6px;
+}
+.sem-doc pre {
+  margin: 0;
+  font: 500 12.5px var(--mono);
+  color: var(--texto);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.sem-doc code {
+  font: 500 0.92em var(--mono);
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--superficie-3);
+  color: var(--texto);
+}
+.sem-doc strong {
+  color: var(--texto);
+  font-weight: 600;
+}
+.cm-completionInfo .sem-doc {
+  padding: 0;
+  max-width: none;
+}
+.cm-tooltip:has(> .sem-hover) {
+  border-radius: 4px 12px 12px 12px !important;
+}
+.sem-assinatura {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  max-width: 520px;
+  padding: 6px 10px;
+}
+.sem-assinatura-linha {
+  font: 500 12.5px var(--mono);
+  color: var(--texto-2);
+}
+.sem-assinatura-linha strong {
+  color: var(--verde-forte);
+  font-weight: 650;
+}
+.sem-assinatura-n {
+  font-size: 11px;
+  color: var(--texto-3);
+}
+.sem-assinatura .sem-doc {
+  flex-basis: 100%;
+  padding: 2px 0 0;
+}
+.sem-aviso {
+  padding: 5px 10px;
+  font-size: 12.5px;
+  color: var(--texto-2);
+}
+.sem-renomear {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 7px 10px;
+  font-size: 13px;
+}
+.sem-renomear label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--texto-2);
+}
+.sem-renomear input {
+  font: 500 13px var(--mono);
+  min-width: 180px;
+  padding: 3px 8px;
+  border: 1px solid var(--verde-borda);
+  border-radius: 4px 8px 8px 4px;
+  background: var(--superficie);
+  color: var(--texto);
+  outline: none;
+}
+.sem-renomear input:focus {
+  box-shadow: 0 0 0 3px var(--verde-suave);
+}
+.sem-renomear-dica {
+  font-size: 12px;
+  color: var(--texto-3);
+}
+.sem-renomear-erro {
+  font-size: 12px;
+  color: var(--erro);
+}
 .cm-searchMatch {
   background: var(--mudou);
   border-radius: 2px;

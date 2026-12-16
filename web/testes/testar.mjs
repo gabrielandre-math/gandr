@@ -908,6 +908,31 @@ function projetoDaPasta(principal) {
   confere(D.cenaParaSvg({ largura: 10, altura: 10, pecas: [{ tipo: 'texto', x: 0, y: 0, texto: '<b>', ancora: 'x' }] }).includes('&lt;b&gt;'), 'o texto da cena é escapado');
 }
 
+// ----- servidor de linguagem (autocompletar, assinatura, hover, definição) ----------------
+
+{
+  const util = 'exportar função dobro(x: inteiro): inteiro {\n    retorna x * 2\n}\n';
+  const p = 'importar { dobro } de "util"\nclasse Conta {\n    saldo: real = 0.0\n    depositar(valor: real) {\n        isto.saldo = isto.saldo + valor\n    }\n}\nvar c = novo Conta()\nc.\nescreva(dobro(3))\n';
+  const proj = { principal: 'p.gandr', arquivos: { 'p.gandr': p, 'util.gandr': util } };
+  const pos = (marca) => {
+    const antes = p.slice(0, p.indexOf(marca) + marca.length);
+    const linhas = antes.split('\n');
+    return { position: { line: linhas.length - 1, character: linhas.at(-1).length } };
+  };
+  const membros = g.lsp(proj, 'p.gandr', 'textDocument/completion', pos('\nc.'));
+  const rotulos = (membros.resultado?.items || []).map((i) => i.label);
+  confere(rotulos.includes('saldo') && rotulos.includes('depositar'), 'completar depois do ponto traz os membros da classe do programa', rotulos);
+  confere(!rotulos.includes('enquanto'), 'depois do ponto não vêm palavras-chave', rotulos);
+  const assin = g.lsp(proj, 'p.gandr', 'textDocument/signatureHelp', pos('dobro('));
+  confere((assin.resultado?.signatures?.[0]?.label || '').includes('x: inteiro'), 'ajuda de assinatura de uma função de outro arquivo', assin);
+  const def = g.lsp(proj, 'p.gandr', 'textDocument/definition', pos('escreva(dob'));
+  confere(JSON.stringify(def).includes('"util.gandr"') && !JSON.stringify(def).includes('file://'), 'ir para a definição devolve o nome do arquivo do projeto', def);
+  const hover = g.lsp(proj, 'p.gandr', 'textDocument/hover', pos('escreva(dob'));
+  confere(JSON.stringify(hover).includes('dobro'), 'hover mostra a função', hover);
+  const erro = g.lsp(proj, 'falta.gandr', 'textDocument/hover', pos('c.'));
+  confere(typeof erro.erro === 'string', 'arquivo que não está no projeto responde com erro', erro);
+}
+
 // ----- desempenho ----------------------------------------------------------------------------
 
 {

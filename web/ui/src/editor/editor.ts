@@ -1,6 +1,7 @@
 // O editor de código: CodeMirror 6 com a linguagem Gandr, diagnósticos na
 // linha (sublinhado, ícone na calha, mensagem no fim da linha e régua à
-// direita), linha do passo a passo, dobra, busca e autocompletar. Cada
+// direita), linha do passo a passo, dobra, busca e autocompletar (o do
+// servidor de linguagem, pelo tipo, está em semantica.ts). Cada
 // arquivo do projeto tem o próprio EditorState, para o desfazer e a seleção
 // de cada aba ficarem separados.
 import { EditorState, StateEffect, StateField, RangeSet, RangeSetBuilder, type Extension, type Text } from '@codemirror/state';
@@ -14,6 +15,7 @@ import { searchKeymap, highlightSelectionMatches } from '@codemirror/search';
 import { autocompletion, completionKeymap, closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
 import { setDiagnostics, lintGutter, lintKeymap, type Diagnostic as DiagCM } from '@codemirror/lint';
 import { gandr } from './gandr';
+import { completarSemantico, semantica } from './semantica';
 import type { Diagnostico } from '../estado';
 
 export interface Ganchos {
@@ -271,7 +273,8 @@ function extensoes(): Extension[] {
     highlightActiveLine(),
     highlightSelectionMatches(),
     keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...foldKeymap, ...completionKeymap, ...lintKeymap, indentWithTab]),
-    gandr(),
+    gandr(completarSemantico),
+    semantica(),
     campoPasso,
     campoMarcas,
     campoParadas,
@@ -434,3 +437,5 @@ export function mostrarDiagnosticos(ds: Diagnostico[]) {
 export function focar() {
   view?.focus();
 }
+
+export { ligarSemantica, mudancasDe, type Semantica, type TrocaLsp, type IntervaloLsp } from './semantica';

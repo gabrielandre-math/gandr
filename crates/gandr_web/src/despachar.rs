@@ -104,13 +104,15 @@ pub fn despachar(nome: &str, textos: &[String], numeros: &[f64]) -> String {
         | "executar_interativo"
         | "arvore_chamadas"
         | "complexidade_funcoes"
-        | "complexidade_medir" => {
+        | "complexidade_medir"
+        | "lsp" => {
             let p = match projeto() {
                 Ok(p) => p,
                 Err(e) => return erro_interno(e),
             };
             match nome {
                 "verificar_projeto" => crate::verificar_projeto(&p),
+                "lsp" => crate::lsp(&p, t(1), t(2), t(3)),
                 "traduzir_projeto" => crate::traduzir_para(&p, t(1)),
                 "viagem_gravar" => crate::viagem_gravar(&p, t(1), inteiro(n(0))),
                 "executar_projeto" => crate::executar_projeto(&p, t(1), numero(n(0))),

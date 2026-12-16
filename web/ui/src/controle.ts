@@ -575,6 +575,36 @@ export const ganchosDoEditor: ed.Ganchos = {
   aoMudarParadas: () => contarParadas(),
 };
 
+// O servidor de linguagem do núcleo (o mesmo do `gandr lsp`) no trabalhador
+// auxiliar: sugestões pelo tipo, assinatura, explicação, definição e renomear.
+ed.ligarSemantica({
+  async consultar(metodo, params, texto) {
+    const p = atual();
+    const a = arquivoAtivo();
+    if (!p || !a || ler().carga !== 'pronto') return null;
+    const arquivos = p.arquivos.map((x) => (x.nome === a.nome ? { ...x, texto } : x));
+    const r = await auxiliar.chamar('lsp', GP().paraVm({ ...p, arquivos }, p.ativo), a.nome, metodo, params);
+    if (r && typeof r.erro === 'string') throw new Error(r.erro);
+    return r ? r.resultado ?? null : null;
+  },
+  ativo: () => arquivoAtivo()?.nome || '',
+  abrirEm(nome, trecho) {
+    if (!abrirAba(nome)) return;
+    ed.irPara(trecho.start.line + 1, trecho.start.character + 1, { linha: trecho.end.line + 1, coluna: trecho.end.character + 1 });
+  },
+  editarArquivo(nome, trocas) {
+    const p = atual();
+    const arq = p && GP().acharArquivo(p, nome);
+    if (!arq) return;
+    let st = estados.get(nome);
+    if (!st || st.doc.toString() !== arq.texto) st = ed.novoEstado(arq.texto);
+    st = st.update({ changes: ed.mudancasDe(st.doc, trocas), userEvent: 'input.renomear' }).state;
+    estados.set(nome, st);
+    arq.texto = st.doc.toString();
+    aoMudarCodigo({ mudou: true });
+  },
+});
+
 function aoMudarCodigo(o: { troca?: boolean; mudou?: boolean }) {
   versaoCodigo++;
   agendarVerificacao(o.troca ? 0 : undefined);
