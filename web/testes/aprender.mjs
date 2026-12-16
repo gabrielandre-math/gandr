@@ -218,6 +218,14 @@ for (const [id, texto] of Object.entries(fontes)) {
   confere(itens.length >= topicos.length, 'tela: o índice tem todos os tópicos', itens.length);
   confere(/Aprender/.test(texto('.ap-inicio h1')), 'tela: título do início', texto('.ap-inicio h1'));
   confere(!doc.querySelector('.aprender [class*="ladrilho"], .aprender [class*="chip"]'), 'tela: sem ladrilho nem chip');
+  // os botões do índice, do sumário e da marca são texto, sem o botão nativo do sistema
+  for (const sel of ['.ap-marca', '.ap-indice-item', '.ap-sumario li button']) {
+    const el = doc.querySelector(sel);
+    const cs = el && w.getComputedStyle(el);
+    confere(cs && cs.getPropertyValue('appearance') === 'none' && /^0(px)?$/.test(cs.getPropertyValue('border-top-width') || '0'), `tela: ${sel} sem botão nativo`, cs && { appearance: cs.getPropertyValue('appearance'), borda: cs.getPropertyValue('border-top-width') });
+  }
+  const itemAtual = doc.querySelector('.ap-indice-item[aria-current="page"]');
+  confere(itemAtual && /^0(px)?$/.test(w.getComputedStyle(itemAtual).getPropertyValue('border-top-width') || '0'), 'tela: item atual do índice sem borda');
 
   // busca sem acento leva ao tópico de herança
   const campo = doc.querySelector('.ap-busca input');
