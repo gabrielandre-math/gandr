@@ -67,6 +67,16 @@ pub trait Acelerador {
         Resposta::Nunca
     }
 
+    /// Uma chamada de método `alvo.m(args)` que o interpretador resolveu
+    /// para `funcao` (uma função Gandr da classe do objeto): o receptor e os
+    /// `nargs` argumentos estão no topo da pilha, sem a função. Com `Feito`,
+    /// o receptor e os argumentos já saíram da pilha (soltos como o retorno
+    /// do quadro os soltaria) e o resultado entrou no lugar.
+    fn chamada_metodo(&mut self, vm: &mut Vm, funcao: &Rc<Closure>, nargs: usize) -> Resposta<()> {
+        let _ = (vm, funcao, nargs);
+        Resposta::Nunca
+    }
+
     /// Um salto para trás vai voltar à posição `alvo` de `funcao`, cujo quadro
     /// começa em `base` na pilha. Com `Feito(ip)`, o interpretador continua
     /// na posição `ip` da mesma função.
@@ -100,19 +110,37 @@ impl Vm {
             r.chamadas.set(k + 1);
             return false;
         }
-        k != u32::MAX && self.consultar_chamada(funcao, nargs)
+        k != u32::MAX && self.consultar_chamada(funcao, nargs, false)
+    }
+
+    /// Como [`Vm::acelerar_chamada`], para uma chamada de método já resolvida
+    /// pelo cache inline: o receptor e os `nargs` argumentos no topo da
+    /// pilha, sem a função. Só chamar com um acelerador instalado.
+    #[inline(always)]
+    pub(crate) fn acelerar_metodo(&mut self, funcao: &Rc<Closure>, nargs: usize) -> bool {
+        let r = funcao.proto.rapido();
+        let k = r.chamadas.get();
+        if k < self.limiar_acelerador {
+            r.chamadas.set(k + 1);
+            return false;
+        }
+        k != u32::MAX && self.consultar_chamada(funcao, nargs, true)
     }
 
     #[cold]
     #[inline(never)]
-    fn consultar_chamada(&mut self, funcao: &Rc<Closure>, nargs: usize) -> bool {
+    fn consultar_chamada(&mut self, funcao: &Rc<Closure>, nargs: usize, metodo: bool) -> bool {
         if !self.pode_acelerar() {
             return false;
         }
         let Some(mut a) = self.acelerador.take() else {
             return false;
         };
-        let resposta = a.chamada(self, funcao, nargs);
+        let resposta = if metodo {
+            a.chamada_metodo(self, funcao, nargs)
+        } else {
+            a.chamada(self, funcao, nargs)
+        };
         self.acelerador = Some(a);
         match resposta {
             Resposta::Feito(()) => {
