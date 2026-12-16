@@ -101,6 +101,29 @@ se a >= b {
 maior: 9
 ```
 
+### O estilo `se ... então ... fimse`
+
+O mesmo `se` pode ser escrito com palavras, como no VisuAlg e no Portugol:
+`então` abre o bloco, `senão` troca de caminho e `fimse` fecha. As formas sem
+acento (`entao`, `senao`) também valem, e os dois estilos convivem no mesmo
+arquivo.
+
+```gandr
+var idade = 17
+se idade >= 18 então
+    escreva("pode votar e dirigir")
+senão
+    escreva("faltam", 18 - idade, "ano(s)")
+fimse
+```
+
+```saida
+faltam 1 ano(s)
+```
+
+Nesse estilo o `senão` não encadeia: um `se` dentro do `senão` tem o próprio
+`fimse`. Para muitos caminhos, as chaves com `senão se` ficam mais curtas.
+
 ## 4.3 O `se` como expressão
 
 Quando o objetivo é só escolher um valor, o `se` pode ser usado como
