@@ -287,8 +287,13 @@ pub fn palavra_reservada(texto: &str) -> Option<Tk> {
     if texto == "é" {
         return Some(Tk::Reservada("é".into()));
     }
-    let n = gandr_diagnosticos::sem_acentos(texto);
-    Some(match n.as_str() {
+    // quase todo nome é ASCII: sem acento para tirar, nada a copiar
+    let n: std::borrow::Cow<str> = if texto.is_ascii() {
+        std::borrow::Cow::Borrowed(texto)
+    } else {
+        std::borrow::Cow::Owned(gandr_diagnosticos::sem_acentos(texto))
+    };
+    Some(match n.as_ref() {
         "var" | "variavel" => Tk::Var,
         "const" | "constante" | "fixo" => Tk::Const,
         "funcao" => Tk::Funcao,

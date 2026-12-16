@@ -96,6 +96,10 @@ pub struct Contexto {
     metodos: Vec<Rc<Assinatura>>,
     /// No REPL, redeclarar um nome do topo substitui o anterior.
     pub modo_repl: bool,
+    /// Pula as dicas pedagógicas (só avisos e dicas, nunca erros): os módulos
+    /// embutidos da biblioteca não são código do aluno e os avisos deles não
+    /// aparecem.
+    pub sem_dicas: bool,
     /// Classes, interfaces, registros e enumerações de todos os módulos.
     pub classes: Vec<InfoClasse>,
     classes_por_nome: HashMap<String, u32>,
@@ -199,6 +203,7 @@ impl Contexto {
             nativas: Vec::new(),
             metodos: Vec::new(),
             modo_repl: false,
+            sem_dicas: false,
             classes: Vec::new(),
             classes_por_nome: HashMap::new(),
             modulos: HashMap::new(),
@@ -519,6 +524,7 @@ pub fn verificar(programa: &Programa, ctx: &mut Contexto) -> Analise {
         *t = resolver_com(subst, t);
     }
     let modo_repl = v.ctx.modo_repl;
+    let sem_dicas = v.ctx.sem_dicas;
     let mut a = v.a;
     a.diagnosticos.extend(redefinicoes::redefinicoes(programa));
     // Dicas pedagógicas: só em programas sem erros, e nunca no REPL.
@@ -531,7 +537,7 @@ pub fn verificar(programa: &Programa, ctx: &mut Contexto) -> Analise {
         let erros = crate::dicas::fluxo::antes_de_atribuir(programa, &a);
         a.diagnosticos.extend(erros);
         let impuras = crate::dicas::pura::efeitos(programa, &a);
-        if impuras.is_empty() {
+        if impuras.is_empty() && !sem_dicas {
             let novas = crate::dicas::procurar(programa, &a);
             a.diagnosticos.extend(novas);
         }
