@@ -291,7 +291,7 @@ exportar classe Deque<T> implementa Iterável<T> {
 /// índices que dão a volta no fim do vetor (aritmética módulo a capacidade).
 /// Enfileirar e desenfileirar são O(1) e nada é deslocado. Enfileirar numa
 /// fila cheia é erro (E3080).
-@visualizar(como: "deque")
+@visualizar(como: "fila_circular")
 exportar classe FilaCircular<T> implementa Iterável<T> {
     /// O vetor de tamanho fixo; os lugares livres guardam `nulo`.
     itens: (T?)[] = []

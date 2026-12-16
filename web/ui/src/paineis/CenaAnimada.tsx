@@ -7,7 +7,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { useMovimentoReduzido } from '../movimento';
 
 interface Peca {
-  tipo: 'caixa' | 'circulo' | 'linha' | 'texto';
+  tipo: 'caixa' | 'circulo' | 'linha' | 'texto' | 'moldura';
   chave?: string;
   x?: number;
   y?: number;
@@ -25,6 +25,8 @@ interface Peca {
   setaInicio?: boolean;
   ancora?: string;
   pequeno?: boolean;
+  ativo?: boolean;
+  abertura?: string;
 }
 
 const arred = (x: unknown) => Math.round(Number(x) * 10) / 10 || 0;
@@ -33,15 +35,32 @@ const cor = (c: unknown) => (typeof c === 'string' && /^#[0-9a-fA-F]{3,8}$/.test
 /** O caminho de uma linha; o núcleo manda sempre o mesmo número de pontos para a mesma chave. */
 const caminho = (pontos: [number, number][] = []) => pontos.map(([x, y], i) => `${i ? 'L' : 'M'}${arred(x)},${arred(y)}`).join(' ');
 
+/** A moldura da estrutura: o copo da pilha ("cima"), o tubo da fila ("lados") ou um retângulo. */
+function caminhoMoldura(l: number, a: number, abertura?: string) {
+  const r = Math.min(12, l / 2, a / 2);
+  if (abertura === 'cima') return `M0,0 L0,${a - r} A${r},${r} 0 0 0 ${r},${a} L${l - r},${a} A${r},${r} 0 0 0 ${l},${a - r} L${l},0`;
+  if (abertura === 'lados') return `M0,0 L${l},0 M0,${a} L${l},${a}`;
+  return `M${r},0 L${l - r},0 A${r},${r} 0 0 1 ${l},${r} L${l},${a - r} A${r},${r} 0 0 1 ${l - r},${a} L${r},${a} A${r},${r} 0 0 1 0,${a - r} L0,${r} A${r},${r} 0 0 1 ${r},0 Z`;
+}
+
+/** A classe da caixa de um valor pelo papel (valor, ativo, livre) e o destaque. */
+function classeDaCaixa(papel: string | undefined, destaque: string | null) {
+  if (destaque) return papel === 'livre' ? 'd-destaque d-livre' : 'd-destaque';
+  if (papel === 'ativo') return 'd-ativo';
+  if (papel === 'livre') return 'd-livre';
+  return 'd-caixa';
+}
+
 function corpo(p: Peca) {
   const destaque = cor(p.destaque);
   const w = arred(p.largura);
   const h = arred(p.altura);
+  if (p.tipo === 'moldura') return <path d={caminhoMoldura(w, h, p.abertura)} className="d-moldura" strokeLinecap="round" />;
   if (p.tipo === 'caixa') {
     if (p.papel === 'etiqueta') {
       return (
         <>
-          <rect width={w} height={h} rx={3} className="d-etiqueta" />
+          <rect width={w} height={h} rx={4} className="d-etiqueta" />
           <text x={w / 2} y={h / 2 + 4} textAnchor="middle" className="d-texto d-pequeno">{p.texto}</text>
         </>
       );
@@ -49,33 +68,34 @@ function corpo(p: Peca) {
     if (p.papel === 'ponteiro') {
       return (
         <>
-          <rect width={w} height={h} className="d-caixa" />
+          <rect width={w} height={h} rx={7} className="d-caixa" />
           <circle cx={w / 2} cy={h / 2} r={3} className="d-ponto" />
         </>
       );
     }
     return (
       <>
-        <rect width={w} height={h} rx={2} className={`d-caixa${destaque ? ' d-destaque' : ''}`} style={destaque ? { fill: destaque } : undefined} />
+        <rect width={w} height={h} rx={7} className={classeDaCaixa(p.papel, destaque)} style={destaque ? { fill: destaque } : undefined} />
         {p.texto ? (
-          <text x={w / 2} y={h / 2 + 4.5} textAnchor="middle" className={`d-texto${destaque ? ' d-sobre-destaque' : ''}`}>{p.texto}</text>
+          <text x={w / 2} y={h / 2 + 4.5} textAnchor="middle" className={`d-texto d-valor${destaque ? ' d-sobre-destaque' : ''}`}>{p.texto}</text>
         ) : null}
       </>
     );
   }
   if (p.tipo === 'circulo') {
-    const classe = p.cor === 'vermelho' ? 'd-no-vermelho' : p.cor === 'preto' ? 'd-no-preto' : 'd-caixa';
+    const base = p.cor === 'vermelho' ? 'd-no-vermelho' : p.cor === 'preto' ? 'd-no-preto' : 'd-caixa';
+    const classe = destaque ? (p.cor ? `${base} d-com-destaque` : 'd-destaque') : base;
     const estilo = destaque ? (p.cor ? { stroke: destaque, strokeWidth: 3.5 } : { fill: destaque }) : undefined;
     const tinta = p.cor ? ' d-claro' : destaque ? ' d-sobre-destaque' : '';
     return (
       <>
         <circle r={arred(p.r)} className={classe} style={estilo} />
-        <text y={4.5} textAnchor="middle" className={`d-texto${tinta}`}>{p.texto}</text>
+        <text y={4.5} textAnchor="middle" className={`d-texto d-valor${tinta}`}>{p.texto}</text>
       </>
     );
   }
   const ancora = p.ancora === 'middle' || p.ancora === 'end' ? p.ancora : 'start';
-  return <text textAnchor={ancora} className={`d-texto${p.pequeno ? ' d-pequeno' : ''}`}>{p.texto}</text>;
+  return <text textAnchor={ancora} className={`d-texto${p.ativo ? ' d-rotulo' : p.pequeno ? ' d-pequeno' : ''}`}>{p.texto}</text>;
 }
 
 /** Onde a peça fica (o canto da caixa, o centro do círculo, a base do texto). */
@@ -110,6 +130,8 @@ export function CenaAnimada({ cena, titulo }: { cena: { largura?: number; altura
                 key={chave}
                 data-chave={chave}
                 className="d-linha"
+                strokeLinecap="round"
+                strokeLinejoin="round"
                 style={destaque ? { stroke: destaque, strokeWidth: 3 } : undefined}
                 markerEnd={p.seta ? 'url(#dPonta)' : undefined}
                 markerStart={p.setaInicio ? 'url(#dPonta)' : undefined}
