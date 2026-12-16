@@ -2006,6 +2006,151 @@ kbd,
   font-size: 12.5px;
   color: var(--texto-3);
 }
+/* teste de mesa: o passo em foco */
+.mesa-foco {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px 14px;
+  border-bottom: 1px solid var(--borda);
+}
+.mesa-foco-topo {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.mesa-foco-onde {
+  font-size: 13px;
+  color: var(--texto-2);
+}
+.mesa-foco-onde strong {
+  color: var(--texto);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.mesa-foco-conta {
+  flex: 1;
+  margin-left: 10px;
+  font-size: 12px;
+  color: var(--texto-3);
+  font-variant-numeric: tabular-nums;
+}
+.mesa-foco-codigo {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--superficie-2);
+  border: 1px solid var(--borda);
+  font-family: var(--mono);
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--texto);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.mesa-foco-mudancas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  margin: 0;
+  padding: 2px 0 0;
+  list-style: none;
+}
+.mesa-foco-mudancas li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--texto-2);
+}
+.mesa-foco-mudancas code {
+  font-family: var(--mono);
+  font-size: 13px;
+}
+.mesa-foco-alvo {
+  font-weight: 600;
+  color: var(--texto);
+}
+.mesa-foco-antes {
+  color: var(--texto-3);
+  text-decoration: line-through;
+  -webkit-text-decoration-line: line-through;
+  text-decoration-thickness: 1px;
+}
+.mesa-foco-seta {
+  color: var(--texto-3);
+  flex: none;
+}
+.mesa-foco-depois {
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: var(--mudou);
+  color: var(--texto);
+  font-weight: 600;
+  white-space: pre-wrap;
+}
+.mesa-foco-novo {
+  font-size: 12.5px;
+  color: var(--texto-3);
+}
+.mesa-funcao-inline {
+  margin-left: -4px;
+  font-size: 11px;
+  color: var(--texto-3);
+}
+.mesa-tabela th.mesa-codigo {
+  font-family: var(--fonte);
+}
+.mesa-tabela td.mesa-codigo {
+  max-width: 28ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--texto-2);
+}
+.mesa-tabela td.mesa-codigo code {
+  font-family: var(--mono);
+  font-size: 12.5px;
+}
+.mesa-mantido {
+  color: var(--texto-3);
+}
+.mesa-mantido code {
+  font-family: var(--mono);
+  font-size: 12.5px;
+}
+.mesa-mantido .mesa-vetor,
+.mesa-mantido .mesa-matriz {
+  opacity: 0.5;
+}
+.mesa-troca {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.mesa-valor .mesa-troca code {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--mudou);
+  font-weight: 600;
+}
+.mesa-antigo {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--texto-3);
+}
+.mesa-tabela tbody tr.atual .mesa-num {
+  color: var(--verde-forte);
+  font-weight: 700;
+}
+.mesa-tabela tbody tr.futura td {
+  opacity: 0.42;
+}
+.mesa-tabela tbody tr.futura:hover td {
+  opacity: 0.8;
+}
+.mesa-rolagem:focus {
+  outline: none;
+}
 .explicacao-passo.carregando {
   opacity: 0.55;
 }
@@ -4969,10 +5114,79 @@ textarea.insp-entrada {
 }
 .bigo-grafico svg {
   display: block;
+  font-family: var(--fonte);
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: pan-y;
+}
+.bigo-grafico-barra {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+.bigo-escalas {
+  display: inline-flex;
+  flex: none;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--superficie-3);
+}
+.bigo-escalas button {
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--texto-2);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: background 0.2s var(--mola), color 0.2s var(--mola);
+}
+.bigo-escalas button.ativo {
+  background: var(--superficie);
+  color: var(--texto);
+  box-shadow: var(--sombra-1);
+}
+.bigo-escalas button:focus-visible {
+  outline: 2px solid var(--verde-borda);
+  outline-offset: 1px;
+}
+.bigo-leitura {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  min-width: 0;
+  margin: 0;
+  font-size: 12px;
+  color: var(--texto-2);
+  font-variant-numeric: tabular-nums;
+}
+.bigo-leitura strong {
+  font-weight: 600;
+}
+.bigo-leitura-n {
+  color: var(--texto);
+  font-weight: 600;
+}
+.bigo-leitura-dica {
+  color: var(--texto-3);
 }
 .bigo-grade {
   stroke: var(--borda);
   stroke-width: 1;
+}
+.bigo-eixo-linha {
+  fill: none;
+  stroke: var(--texto);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.bigo-seta {
+  fill: var(--texto);
 }
 .bigo-eixo {
   fill: var(--texto-3);
@@ -4980,20 +5194,32 @@ textarea.insp-entrada {
   font-variant-numeric: tabular-nums;
 }
 .bigo-eixo-nome {
-  fill: var(--texto-2);
+  fill: var(--texto);
+  font-size: 12px;
+  font-weight: 500;
+}
+.bigo-guia {
+  fill: none;
+  stroke: var(--texto-3);
+  stroke-width: 1;
+  opacity: 0.55;
+}
+.bigo-guia-rotulo {
+  fill: var(--texto-3);
+  font-size: 11px;
+  font-weight: 500;
+}
+.bigo-foco {
+  stroke: var(--borda-forte);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
 }
 .bigo-linha {
   fill: none;
   stroke: currentColor;
-  stroke-width: 2;
+  stroke-width: 2.25;
+  stroke-linecap: round;
   stroke-linejoin: round;
-}
-.bigo-ajuste {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.25;
-  stroke-dasharray: 4 4;
-  opacity: 0.55;
 }
 .bigo-ponto {
   fill: var(--superficie);
