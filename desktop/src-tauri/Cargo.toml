@@ -20,6 +20,10 @@ name = "gandr_desktop"
 path = "src/lib.rs"
 
 [features]
+# A interface vem embutida no executável (web/dist), também em `cargo run`;
+# sem isso o Tauri, em modo de desenvolvimento, esperaria um servidor do Vite.
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
 # Teste de ponta a ponta: o app roda um roteiro na página (ver src/e2e.rs).
 e2e = []
 

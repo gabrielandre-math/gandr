@@ -23,6 +23,10 @@ use gandr_web::despachar::Chamada;
 use iniciais::Inicial;
 use pastas::{Gravacao, Gravar, PastaAberta, Permitidas, Remover};
 
+/// Muda a cada montagem de web/dist (build.rs), para o Cargo recompilar o app
+/// com a página nova embutida.
+const _MARCA_DA_PAGINA: &str = env!("GANDR_MARCA_DA_PAGINA");
+
 /// Evento que avisa a página de que o programa pediu uma linha.
 pub const PEDIR_ENTRADA: &str = "gandr-pedir-entrada";
 /// Evento que avisa a página de que o sistema mandou abrir arquivos.
