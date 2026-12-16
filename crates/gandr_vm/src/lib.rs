@@ -1555,6 +1555,9 @@ impl Vm {
                     };
                     match f {
                         Some(f) => {
+                            if self.acelerador.is_some() && self.acelerar_metodo(&f, n as usize) {
+                                continue;
+                            }
                             // como `chamar_metodo_nome` faria: a função entra
                             // abaixo do receptor e a chamada começa
                             let inicio = self.pilha.len() - n as usize - 1;
