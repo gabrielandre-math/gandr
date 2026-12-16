@@ -17,7 +17,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 
-use gandr_cli::ia::{self, ErroDaIa, Pedido, Requisicao};
+use gandr_cli::ia::{self, ErroDaIa, Pedido, Protocolo, Requisicao};
+
+use crate::chatgpt::ChatGpt;
+use crate::claude_code;
 use gandr_cli::json::Json;
 
 /// Nome do serviço no cofre do sistema.
@@ -144,16 +147,17 @@ impl Cofre for CofreEmMemoria {
 pub struct Ia {
     pub prova: Prova,
     pub cofre: Box<dyn Cofre>,
+    pub chatgpt: ChatGpt,
 }
 
-fn erro(codigo: &'static str, mensagem: impl Into<String>) -> ErroDaIa {
+pub(crate) fn erro(codigo: &'static str, mensagem: impl Into<String>) -> ErroDaIa {
     ErroDaIa {
         codigo,
         mensagem: mensagem.into(),
     }
 }
 
-fn recusa_da_prova() -> ErroDaIa {
+pub(crate) fn recusa_da_prova() -> ErroDaIa {
     erro("modo_prova", "A IA fica desligada no modo prova.")
 }
 
@@ -246,39 +250,83 @@ fn chave_para(
 }
 
 /// Pede a explicação. Responde `{"texto"}` ou `{"erro": {"codigo", "mensagem"}}`.
-pub async fn pedir(prova: &Prova, cofre: &dyn Cofre, pedido: &str) -> String {
-    match pedir_em(prova, cofre, pedido).await {
+pub async fn pedir(prova: &Prova, cofre: &dyn Cofre, chatgpt: &ChatGpt, pedido: &str) -> String {
+    match pedir_em(prova, cofre, chatgpt, pedido).await {
         Ok(texto) => Json::objeto().com("texto", texto).escrever(),
         Err(e) => e.json().escrever(),
     }
 }
 
-async fn pedir_em(prova: &Prova, cofre: &dyn Cofre, pedido: &str) -> Result<String, ErroDaIa> {
+/// O acesso que vai no lugar da chave: a do cofre, o token da conta do
+/// ChatGPT ou nada.
+async fn credencial(
+    prova: &Prova,
+    cofre: &dyn Cofre,
+    chatgpt: &ChatGpt,
+    provedor: &str,
+    r: &Requisicao,
+) -> Result<Option<String>, ErroDaIa> {
+    if ia::provedor(provedor).is_some_and(|p| p.protocolo == Protocolo::ChatGpt) {
+        return chatgpt.acesso(prova, cofre).await.map(Some);
+    }
+    chave_para(cofre, provedor, r)
+}
+
+/// Uma volta do pedido: o corpo e o status da resposta.
+async fn uma_volta(
+    prova: &Prova,
+    cofre: &dyn Cofre,
+    chatgpt: &ChatGpt,
+    p: &Pedido,
+) -> Result<(u16, String), ErroDaIa> {
+    if ia::provedor(&p.provedor).is_some_and(|x| x.protocolo == Protocolo::ClaudeCode) {
+        return claude_code::pedir(prova, p).await.map(|saida| (200, saida));
+    }
+    let r = ia::requisicao(p)?;
+    let chave = credencial(prova, cofre, chatgpt, &p.provedor, &r).await?;
+    enviar(prova, &r, chave.as_deref(), &p.provedor, &p.endereco).await
+}
+
+async fn pedir_em(
+    prova: &Prova,
+    cofre: &dyn Cofre,
+    chatgpt: &ChatGpt,
+    pedido: &str,
+) -> Result<String, ErroDaIa> {
     if prova.ativa() {
         return Err(recusa_da_prova());
     }
     let mut p = Pedido::ler(pedido)?;
-    let r = ia::requisicao(&p)?;
-    let chave = chave_para(cofre, &p.provedor, &r)?;
-    let (status, corpo) = enviar(prova, &r, chave.as_deref(), &p.provedor, &p.endereco).await?;
+    let (status, corpo) = uma_volta(prova, cofre, chatgpt, &p).await?;
     let resposta = ia::ler_resposta(&p.provedor, status, &corpo, p.nivel, false)?;
     if !resposta.insistir {
         return Ok(resposta.texto);
     }
     // veio em outra língua: uma segunda vez, pedindo português
     p.insistir = true;
-    let r = ia::requisicao(&p)?;
-    let (status, corpo) = enviar(prova, &r, chave.as_deref(), &p.provedor, &p.endereco).await?;
+    let (status, corpo) = uma_volta(prova, cofre, chatgpt, &p).await?;
     Ok(ia::ler_resposta(&p.provedor, status, &corpo, p.nivel, true)?.texto)
 }
 
 /// A lista de modelos do provedor: `{"modelos", "sugerido"}` ou `{"erro"}`.
-pub async fn modelos(prova: &Prova, cofre: &dyn Cofre, provedor: &str, endereco: &str) -> String {
+pub async fn modelos(
+    prova: &Prova,
+    cofre: &dyn Cofre,
+    chatgpt: &ChatGpt,
+    provedor: &str,
+    endereco: &str,
+) -> String {
+    if prova.ativa() {
+        return recusa_da_prova().json().escrever();
+    }
+    if ia::provedor(provedor).is_some_and(|p| p.protocolo == Protocolo::ClaudeCode) {
+        return ia::modelos_do_claude_code_json();
+    }
     let r = match ia::requisicao_modelos(provedor, endereco) {
         Ok(r) => r,
         Err(e) => return e.json().escrever(),
     };
-    let chave = match chave_para(cofre, provedor, &r) {
+    let chave = match credencial(prova, cofre, chatgpt, provedor, &r).await {
         Ok(c) => c,
         Err(e) => return e.json().escrever(),
     };
@@ -362,6 +410,14 @@ mod testes {
             .escrever()
     }
 
+    fn sem_conta() -> ChatGpt {
+        ChatGpt::novo(
+            "http://127.0.0.1:9",
+            "http://127.0.0.1:9/v1",
+            Box::new(|_| Err("sem navegador nos testes".into())),
+        )
+    }
+
     const RESPOSTA: &str = r#"{"choices":[{"message":{"content":"A variável y não foi declarada antes da linha 1. Declare com var antes de usar."}}]}"#;
 
     #[test]
@@ -370,10 +426,28 @@ mod testes {
         let cofre = CofreEmMemoria::default();
         let prova = Prova::nova(false, None);
         prova.ligar("exercicio-1");
-        let r = tauri::async_runtime::block_on(pedir(&prova, &cofre, &pedido(&endereco)));
+        let r =
+            tauri::async_runtime::block_on(pedir(&prova, &cofre, &sem_conta(), &pedido(&endereco)));
         assert!(r.contains("\"modo_prova\""), "{r}");
-        let m = tauri::async_runtime::block_on(modelos(&prova, &cofre, "compativel", &endereco));
+        let m = tauri::async_runtime::block_on(modelos(
+            &prova,
+            &cofre,
+            &sem_conta(),
+            "compativel",
+            &endereco,
+        ));
         assert!(m.contains("\"modo_prova\""), "{m}");
+        // nem as contas dos planos: o ChatGPT e o Claude Code
+        for provedor in ["chatgpt", "claude-plano"] {
+            let p = pedido(&endereco).replace("compativel", provedor);
+            let r = tauri::async_runtime::block_on(pedir(&prova, &cofre, &sem_conta(), &p));
+            assert!(r.contains("\"modo_prova\""), "{r}");
+            let m =
+                tauri::async_runtime::block_on(modelos(&prova, &cofre, &sem_conta(), provedor, ""));
+            assert!(m.contains("\"modo_prova\""), "{m}");
+        }
+        let e = tauri::async_runtime::block_on(claude_code::estado(&prova));
+        assert!(e.contains("\"modo_prova\""), "{e}");
         // nem o caminho direto para a rede abre conexão
         let req = ia::requisicao_modelos("compativel", &endereco).unwrap();
         let e = tauri::async_runtime::block_on(enviar(&prova, &req, None, "compativel", &endereco));
@@ -387,7 +461,8 @@ mod testes {
         let (endereco, conexoes) = servidor_falso(RESPOSTA);
         let cofre = CofreEmMemoria::default();
         let prova = Prova::nova(false, None);
-        let r = tauri::async_runtime::block_on(pedir(&prova, &cofre, &pedido(&endereco)));
+        let r =
+            tauri::async_runtime::block_on(pedir(&prova, &cofre, &sem_conta(), &pedido(&endereco)));
         let j = Json::ler(&r).unwrap();
         assert!(
             j.obter("texto")
@@ -425,7 +500,7 @@ mod testes {
         let cofre = CofreEmMemoria::default();
         let prova = Prova::nova(false, None);
         let p = pedido("").replace("compativel", "anthropic");
-        let r = tauri::async_runtime::block_on(pedir(&prova, &cofre, &p));
+        let r = tauri::async_runtime::block_on(pedir(&prova, &cofre, &sem_conta(), &p));
         assert!(r.contains("\"sem_chave\"") && r.contains("Claude"), "{r}");
         cofre.gravar("anthropic", "sk-ant-123456abcd").unwrap();
         assert_eq!(

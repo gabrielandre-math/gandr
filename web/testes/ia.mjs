@@ -40,10 +40,21 @@ const g = criarGandr(modulo);
 const { provedores } = g.iaProvedores();
 const ids = provedores.map((p) => p.id);
 confere(
-  ids.join() === 'ollama,anthropic,openai,gemini,mistral,deepseek,grok,groq,openrouter,compativel',
-  'os provedores são os da Nullversity que funcionam com chave',
+  ids.join() === 'ollama,anthropic,openai,chatgpt,claude-plano,gemini,mistral,deepseek,grok,groq,openrouter,compativel',
+  'os provedores são os da Nullversity, com as contas dos planos do ChatGPT e do Claude Code',
   ids,
 );
+confere(provedores.filter((p) => p.conta).map((p) => p.id).join() === 'chatgpt,claude-plano', 'só o ChatGPT e o Claude Code entram pela conta do plano');
+{
+  const r = g.iaRequisicao({ tipo: 'erro', nivel: 'medio', arquivo: 'a.gandr', codigo: 'escreva(y)\n', erro: { codigo: 'E2001', mensagem: 'x', linha: 1 }, provedor: 'chatgpt', endereco: '', modelo: 'gpt-teste' });
+  const corpo = JSON.parse(r.corpo);
+  confere(r.url === 'https://api.openai.com/v1/responses' && corpo.store === false && corpo.stream === true && corpo.instructions, 'ChatGPT pelo plano: API Responses com store false e stream true', r.url);
+  const fluxo = 'data: {"type":"response.output_text.delta","delta":"A variável y não foi declarada antes da linha 1. "}\n\ndata: {"type":"response.output_text.delta","delta":"Declare com var antes de usar."}\n\ndata: {"type":"response.completed","response":{}}\n\n';
+  const lido = g.iaResposta('chatgpt', 'medio', fluxo, 200, false);
+  confere(lido.texto === 'A variável y não foi declarada antes da linha 1. Declare com var antes de usar.', 'ChatGPT pelo plano: o texto sai do fluxo de eventos', lido);
+  const cc = g.iaRequisicao({ tipo: 'erro', nivel: 'medio', arquivo: 'a.gandr', codigo: 'escreva(y)\n', erro: { codigo: 'E2001', mensagem: 'x', linha: 1 }, provedor: 'claude-plano', endereco: '', modelo: 'sonnet' });
+  confere(cc.erro && cc.erro.codigo === 'so_no_app', 'o Claude Code pelo plano não monta requisição HTTP: só o app roda o programa', cc);
+}
 confere(provedores.find((p) => p.id === 'ollama').local === true && provedores.find((p) => p.id === 'openai').local === false, 'só o Ollama é local por padrão');
 
 const programa = 'var total = 3\nescreva("Total: " + total)\n';
@@ -178,7 +189,7 @@ const ligarIa = (w) => w.__c.mudarPreferencias({ iaLigada: true, iaProvedor: 'op
   const d = w.document;
   const est = w.__estado;
   await espera(20);
-  confere(est.getState().iaProvedores.length === 10, 'a tela recebe os dez provedores do núcleo', est.getState().iaProvedores.length);
+  confere(est.getState().iaProvedores.length === 10 && !est.getState().iaProvedores.some((p) => p.conta), 'no navegador a tela recebe os dez provedores com chave ou local, sem as contas dos planos', est.getState().iaProvedores.map((p) => p.id));
   est.setState({ exercicio: exercicio(false), cursor: { linha: 1, coluna: 1, selecionados: 4 } });
   w.__montar(d.getElementById('raiz'), caixa);
   await espera(20);

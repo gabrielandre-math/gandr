@@ -13,7 +13,7 @@ import { useEstado, definir, ler, type Dialogo } from '../estado';
 import * as c from '../controle';
 import { nomeDeArquivo } from '../util';
 import { Botao, BotaoIcone } from './ui';
-import { NIVEIS_IA, guardarChave, apagarChave, buscarModelos } from '../ia';
+import { NIVEIS_IA, guardarChave, apagarChave, buscarModelos, entrarChatGpt, cancelarEntrada, sairChatGpt, abrirUsoDoChatGpt, conferirClaudeCode } from '../ia';
 import { NATIVO } from '../nativo';
 
 /** Guarda o último valor não nulo para a janela continuar desenhada enquanto fecha. */
@@ -359,6 +359,55 @@ function Escolha({ id, rotulo, valor, opcoes, aoMudar }: { id: string; rotulo: s
 
 // ----- ajuda da IA (dentro das preferências) ----------------------------------------------
 
+function ContaChatGpt() {
+  const { chatgpt, entrando, nota } = useEstado((s) => s.iaContas);
+  return (
+    <div className="campo-pref" id="contaChatGpt">
+      <span className="rotulo">Conta</span>
+      {entrando ? (
+        <div className="linha-conta">
+          <span id="iaEsperandoNavegador">Esperando você entrar no navegador.</span>
+          <Botao variante="fantasma" id="btIaCancelarEntrada" onClick={cancelarEntrada}>Cancelar</Botao>
+        </div>
+      ) : chatgpt?.conectado ? (
+        <div className="linha-conta">
+          <span id="iaContaChatGpt">Entrou como <strong>{chatgpt.email || 'a sua conta'}</strong></span>
+          <Botao variante="fantasma" id="btIaUsoChatGpt" onClick={abrirUsoDoChatGpt}>Gerenciar uso</Botao>
+          <Botao variante="fantasma" id="btIaSairChatGpt" onClick={() => void sairChatGpt()}>Sair</Botao>
+        </div>
+      ) : (
+        <div className="linha-conta">
+          <Botao variante="secundario" id="btIaEntrarChatGpt" onClick={() => void entrarChatGpt(false)}>Continuar com o ChatGPT</Botao>
+          {chatgpt?.email && <Botao variante="fantasma" id="btIaOutraConta" onClick={() => void entrarChatGpt(true)}>Entrar com outra conta</Botao>}
+        </div>
+      )}
+      {nota && <p className="nota nota-erro" role="alert">{nota}</p>}
+      <p className="nota">
+        {chatgpt?.conectado && !chatgpt.plano
+          ? 'A conta entrou, mas o uso do plano não foi liberado. Saia e entre de novo, aceitando o uso do plano.'
+          : 'A entrada abre o navegador. O uso conta no limite do seu plano do ChatGPT, e a entrada fica no cofre do sistema.'}
+      </p>
+    </div>
+  );
+}
+
+function ContaClaudeCode() {
+  const claude = useEstado((s) => s.iaContas.claude);
+  useEffect(() => {
+    void conferirClaudeCode();
+  }, []);
+  return (
+    <div className="campo-pref" id="contaClaudeCode">
+      <span className="rotulo">Claude Code</span>
+      <div className="linha-conta">
+        <span id="iaEstadoClaudeCode">{claude ? claude.nota : 'Conferindo o Claude Code deste computador.'}</span>
+        <Botao variante="fantasma" id="btIaConferirClaude" disabled={!claude} onClick={() => void conferirClaudeCode()}>Conferir de novo</Botao>
+      </div>
+      <p className="nota">O gandr roda o Claude Code com o login que você fez nele, sem ver nem guardar o token. O uso conta no limite do seu plano.</p>
+    </div>
+  );
+}
+
 function GrupoIa() {
   const p = useEstado((s) => s.preferencias);
   const prova = useEstado((s) => s.iaProva);
@@ -398,8 +447,10 @@ function GrupoIa() {
           </div>
           <p className="nota-pref">
             {atual.descricao}
-            {atual.onde_criar && <> {atual.chave ? 'A chave se cria em' : 'Baixe em'} <code>{atual.onde_criar}</code>.</>}
+            {atual.onde_criar && <> {atual.chave ? 'A chave se cria em' : atual.conta ? 'Instale em' : 'Baixe em'} <code>{atual.onde_criar}</code>.</>}
           </p>
+          {atual.id === 'chatgpt' && <ContaChatGpt />}
+          {atual.id === 'claude-plano' && <ContaClaudeCode />}
           {pedeEndereco && (
             <div className="campo-pref">
               <label htmlFor="prefIaEndereco" className="rotulo">Endereço</label>
@@ -409,7 +460,7 @@ function GrupoIa() {
               <p className="nota">O endereço precisa começar com https://, ou com http:// quando o serviço roda neste computador (127.0.0.1 ou localhost).</p>
             </div>
           )}
-          {(atual.chave || atual.id === 'compativel') && (
+          {(atual.chave || atual.id === 'compativel') && !atual.conta && (
             <div className="campo-pref">
               <span className="rotulo">Chave</span>
               {final ? (
@@ -465,7 +516,9 @@ function GrupoIa() {
           <p className="nota-pref" id="notaIaDestino">
             {atual.local
               ? 'Tudo fica neste computador: o código e a pergunta vão só para o Ollama.'
-              : `Antes do primeiro envio, a tela mostra o que sai do computador e vai para ${atual.nome}.`}
+              : atual.id === 'claude-plano'
+                ? 'Antes do primeiro envio, a tela mostra o que sai do computador e vai para a Anthropic, pelo Claude Code.'
+                : `Antes do primeiro envio, a tela mostra o que sai do computador e vai para ${atual.nome}.`}
             {' '}No exercício em modo prova, a IA não aparece.
           </p>
         </div>

@@ -27,6 +27,13 @@ pub enum Protocolo {
     /// `POST /chat/completions` e `GET /models`, o formato da OpenAI que
     /// Gemini, Mistral, DeepSeek, Grok, Groq e OpenRouter também aceitam.
     OpenAi,
+    /// A API Responses da OpenAI pelo plano do ChatGPT: `POST /responses` com
+    /// `store: false` e `stream: true`, e o acesso da entrada com o ChatGPT no
+    /// lugar da chave. Só o app de computador entra com a conta.
+    ChatGpt,
+    /// O Claude Code instalado no computador, com o login que a pessoa fez
+    /// nele: o app roda o programa e não vê token nenhum.
+    ClaudeCode,
 }
 
 /// Um provedor da lista de Preferências.
@@ -44,8 +51,8 @@ pub struct Provedor {
     pub descricao: &'static str,
 }
 
-/// acessos por login de assinatura ficam de fora: só chave de API ou servidor local.
-/// acessos por login de assinatura (Claude Code e o plano do ChatGPT) ficam de fora.
+/// Todos entram com chave de API ou servidor local, menos o ChatGPT e o
+/// Claude Code, que usam o plano da pessoa (só no app de computador).
 pub const PROVEDORES: &[Provedor] = &[
     Provedor {
         id: "ollama",
@@ -73,6 +80,24 @@ pub const PROVEDORES: &[Provedor] = &[
         chave: true,
         onde_criar: "https://platform.openai.com/api-keys",
         descricao: "Os modelos GPT, pela API da OpenAI, com a sua chave.",
+    },
+    Provedor {
+        id: "chatgpt",
+        nome: "ChatGPT",
+        protocolo: Protocolo::ChatGpt,
+        endereco: "https://api.openai.com/v1",
+        chave: false,
+        onde_criar: "",
+        descricao: "Os modelos do ChatGPT pelo seu plano, entrando com a sua conta, sem chave.",
+    },
+    Provedor {
+        id: "claude-plano",
+        nome: "Claude Code",
+        protocolo: Protocolo::ClaudeCode,
+        endereco: "",
+        chave: false,
+        onde_criar: "https://code.claude.com/docs/en/setup",
+        descricao: "Os modelos Claude pelo seu plano, por meio do Claude Code instalado neste computador e do login que você fez nele.",
     },
     Provedor {
         id: "gemini",
@@ -529,12 +554,14 @@ fn chave_do(p: &Provedor) -> (Option<&'static str>, &'static str) {
     match p.protocolo {
         Protocolo::Ollama => (None, ""),
         Protocolo::Anthropic => (Some("x-api-key"), ""),
-        Protocolo::OpenAi => (Some("authorization"), "Bearer "),
+        Protocolo::OpenAi | Protocolo::ChatGpt => (Some("authorization"), "Bearer "),
+        Protocolo::ClaudeCode => (None, ""),
     }
 }
 
 /// O pedido de resposta para o provedor do pedido.
 pub fn requisicao(p: &Pedido) -> Result<Requisicao, ErroDaIa> {
+    so_por_http(&p.provedor)?;
     let (prov, url, destino, local) = base(&p.provedor, &p.endereco)?;
     let modelo = p.modelo.trim();
     if modelo.is_empty() {
@@ -577,7 +604,22 @@ pub fn requisicao(p: &Pedido) -> Result<Requisicao, ErroDaIa> {
                     ),
             )
         }
-        Protocolo::OpenAi => (
+        Protocolo::ChatGpt => {
+            cabecalhos.push(("accept".into(), "text/event-stream".into()));
+            (
+                format!("{url}/responses"),
+                Json::objeto()
+                    .com("model", modelo)
+                    .com("instructions", sistema)
+                    .com(
+                        "input",
+                        vec![Json::objeto().com("role", "user").com("content", usuario)],
+                    )
+                    .com("store", false)
+                    .com("stream", true),
+            )
+        }
+        Protocolo::OpenAi | Protocolo::ClaudeCode => (
             format!("{url}/chat/completions"),
             Json::objeto().com("model", modelo).com(
                 "messages",
@@ -603,6 +645,7 @@ pub fn requisicao(p: &Pedido) -> Result<Requisicao, ErroDaIa> {
 
 /// O pedido da lista de modelos do provedor.
 pub fn requisicao_modelos(provedor_id: &str, endereco: &str) -> Result<Requisicao, ErroDaIa> {
+    so_por_http(provedor_id)?;
     let (prov, url, destino, local) = base(provedor_id, endereco)?;
     let mut cabecalhos = Vec::new();
     let url = match prov.protocolo {
@@ -611,7 +654,7 @@ pub fn requisicao_modelos(provedor_id: &str, endereco: &str) -> Result<Requisica
             cabecalhos.push(("anthropic-version".to_string(), "2023-06-01".to_string()));
             format!("{url}/v1/models?limit=100")
         }
-        Protocolo::OpenAi => format!("{url}/models"),
+        Protocolo::OpenAi | Protocolo::ChatGpt | Protocolo::ClaudeCode => format!("{url}/models"),
     };
     let (chave_cabecalho, chave_prefixo) = chave_do(prov);
     Ok(Requisicao {
@@ -624,6 +667,160 @@ pub fn requisicao_modelos(provedor_id: &str, endereco: &str) -> Result<Requisica
         destino,
         local,
     })
+}
+
+/// O Claude Code não fala por HTTP: só o app roda o programa.
+fn so_por_http(provedor_id: &str) -> Result<(), ErroDaIa> {
+    if provedor(provedor_id).is_some_and(|p| p.protocolo == Protocolo::ClaudeCode) {
+        return Err(ErroDaIa::novo(
+            "so_no_app",
+            "O Claude Code pelo plano só funciona no app de computador.",
+        ));
+    }
+    Ok(())
+}
+
+// ===== o Claude Code ===============================================================================
+
+/// Os apelidos que o Claude Code aceita em `--model` para o modelo mais
+/// recente de cada linha. O primeiro é o padrão.
+pub const MODELOS_DO_CLAUDE_CODE: &[&str] = &["sonnet", "opus", "haiku", "fable"];
+
+/// Uma execução do Claude Code: os argumentos e o texto da entrada padrão.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Chamada {
+    pub argumentos: Vec<String>,
+    pub entrada: String,
+}
+
+/// O pedido como execução do Claude Code: sem ferramentas, sem servidores
+/// MCP, sem a configuração do usuário e sem guardar a sessão. O programa só
+/// responde ao texto.
+pub fn chamada_do_claude_code(p: &Pedido) -> Result<Chamada, ErroDaIa> {
+    let modelo = p.modelo.trim();
+    let modelo = if MODELOS_DO_CLAUDE_CODE.contains(&modelo) {
+        modelo
+    } else {
+        MODELOS_DO_CLAUDE_CODE[0]
+    };
+    let argumentos = [
+        "-p",
+        "--output-format",
+        "json",
+        "--model",
+        modelo,
+        "--tools",
+        "",
+        "--strict-mcp-config",
+        "--setting-sources",
+        "project",
+        "--no-session-persistence",
+        "--system-prompt",
+    ]
+    .iter()
+    .map(|a| a.to_string())
+    .chain([instrucao(p)])
+    .collect();
+    Ok(Chamada {
+        argumentos,
+        entrada: mensagem(p),
+    })
+}
+
+/// Os argumentos que perguntam ao Claude Code como ele entrou.
+pub const CLAUDE_CODE_LOGIN: &[&str] = &["auth", "status", "--json"];
+
+/// O que `claude auth status --json` diz, para a tela: `pronto` só quando o
+/// login é da conta do Claude.ai, que é o caminho do plano.
+pub fn estado_do_claude_code(saida: Option<&str>) -> Json {
+    let Some(saida) = saida else {
+        return Json::objeto()
+            .com("instalado", false)
+            .com("pronto", false)
+            .com(
+                "nota",
+                "O Claude Code não está instalado neste computador. Instale e entre com a sua conta; depois confira de novo.",
+            );
+    };
+    let j = Json::ler(saida.trim()).unwrap_or(Json::Nulo);
+    let entrou = j.obter("loggedIn").and_then(Json::logico) == Some(true);
+    let metodo = texto_de(&j, "authMethod");
+    let plano = texto_de(&j, "subscriptionType");
+    let plano = match plano.chars().next() {
+        Some(c) => c.to_uppercase().chain(plano.chars().skip(1)).collect(),
+        None => String::new(),
+    };
+    let (pronto, nota) = if j.eh_nulo() {
+        (
+            false,
+            "O Claude Code não respondeu à consulta do login. Confira de novo.".to_string(),
+        )
+    } else if !entrou {
+        (false, "O Claude Code está instalado, mas sem login. Abra o terminal, rode claude e entre com /login.".to_string())
+    } else if metodo != "claude.ai" {
+        (false, "O Claude Code deste computador entrou com uma chave, e não com a conta do Claude.ai: o uso não sairia do plano.".to_string())
+    } else if plano.is_empty() {
+        (
+            true,
+            "O Claude Code entrou com a conta do Claude.ai.".to_string(),
+        )
+    } else {
+        (
+            true,
+            format!("O Claude Code entrou com a conta do Claude.ai, plano {plano}."),
+        )
+    };
+    Json::objeto()
+        .com("instalado", true)
+        .com("pronto", pronto)
+        .com("nota", nota)
+}
+
+/// O que o Claude Code disse quando falhou, no que a pessoa faz em seguida.
+pub fn falha_do_claude_code(dito: &str) -> ErroDaIa {
+    let linha = dito
+        .lines()
+        .map(str::trim)
+        .find(|l| !l.is_empty())
+        .unwrap_or("");
+    let minusculo = linha.to_lowercase();
+    if minusculo.contains("limit") {
+        return ErroDaIa::novo(
+            "limite",
+            "O Claude Code avisou que o limite do seu plano foi atingido. O uso volta quando o limite renovar.",
+        );
+    }
+    if ["login", "auth", "token"]
+        .iter()
+        .any(|x| minusculo.contains(x))
+    {
+        return ErroDaIa::novo(
+            "entrar_de_novo",
+            "O Claude Code deste computador pediu login de novo. Abra o terminal, rode claude e entre com /login.",
+        );
+    }
+    let linha: String = linha.chars().take(200).collect();
+    ErroDaIa::novo(
+        "provedor_recusou",
+        if linha.is_empty() {
+            "O Claude Code não completou o pedido.".to_string()
+        } else {
+            format!("O Claude Code não completou o pedido: {linha}")
+        },
+    )
+}
+
+fn texto_do_claude_code(corpo: &str) -> Result<String, ErroDaIa> {
+    let j = Json::ler(corpo.trim()).map_err(|_| falha_do_claude_code(corpo))?;
+    let texto = texto_de(&j, "result");
+    let falhou = j.obter("is_error").and_then(Json::logico) == Some(true)
+        || j.obter("subtype")
+            .and_then(Json::texto)
+            .is_some_and(|s| s != "success");
+    if falhou {
+        return Err(falha_do_claude_code(&texto));
+    }
+    Ok(texto)
 }
 
 // ===== a resposta ==================================================================================
@@ -640,6 +837,12 @@ fn mensagem_do_provedor(corpo: &Json) -> String {
 /// Um erro HTTP do provedor, em palavras do aluno.
 fn erro_http(prov: &Provedor, status: u16, corpo: &str) -> ErroDaIa {
     let j = Json::ler(corpo).unwrap_or(Json::Nulo);
+    if prov.protocolo == Protocolo::ChatGpt {
+        let erro = j.obter("error").unwrap_or(&j);
+        if let Some(e) = erro_do_plano(&texto_de(erro, "code"), status) {
+            return e;
+        }
+    }
     let dele = mensagem_do_provedor(&j);
     let minusculo = dele.to_lowercase();
     if prov.protocolo == Protocolo::Ollama
@@ -658,6 +861,7 @@ fn erro_http(prov: &Provedor, status: u16, corpo: &str) -> ErroDaIa {
         );
     }
     match status {
+        401 if prov.protocolo == Protocolo::ChatGpt => entrar_de_novo(),
         401 | 403 => ErroDaIa::novo(
             "chave_recusada",
             format!(
@@ -717,25 +921,11 @@ pub fn ler_resposta(
     if !(200..300).contains(&status) {
         return Err(erro_http(prov, status, corpo));
     }
-    let j = Json::ler(corpo).map_err(|_| sem_resposta(prov))?;
     let texto = match prov.protocolo {
-        Protocolo::Ollama => j.obter("message").map(|m| texto_de(m, "content")),
-        Protocolo::Anthropic => j.obter("content").and_then(Json::lista).map(|partes| {
-            partes
-                .iter()
-                .filter(|p| p.obter("type").and_then(Json::texto) == Some("text"))
-                .map(|p| texto_de(p, "text"))
-                .collect::<Vec<_>>()
-                .join("\n")
-        }),
-        Protocolo::OpenAi => j
-            .obter("choices")
-            .and_then(Json::lista)
-            .and_then(|c| c.first())
-            .and_then(|c| c.obter("message"))
-            .map(|m| texto_de(m, "content")),
-    }
-    .unwrap_or_default();
+        Protocolo::ChatGpt => texto_do_fluxo(prov, corpo)?,
+        Protocolo::ClaudeCode => texto_do_claude_code(corpo)?,
+        _ => texto_do_corpo(prov, corpo)?,
+    };
     let texto = tirar_pensamento(&texto);
     if texto.trim().is_empty() {
         return Err(sem_resposta(prov));
@@ -750,6 +940,131 @@ pub fn ler_resposta(
     Ok(Resposta {
         texto: filtrar_pelo_nivel(texto.trim(), nivel),
         insistir: false,
+    })
+}
+
+fn texto_do_corpo(prov: &Provedor, corpo: &str) -> Result<String, ErroDaIa> {
+    let j = Json::ler(corpo).map_err(|_| sem_resposta(prov))?;
+    Ok(match prov.protocolo {
+        Protocolo::Ollama => j.obter("message").map(|m| texto_de(m, "content")),
+        Protocolo::Anthropic => j.obter("content").and_then(Json::lista).map(|partes| {
+            partes
+                .iter()
+                .filter(|p| p.obter("type").and_then(Json::texto) == Some("text"))
+                .map(|p| texto_de(p, "text"))
+                .collect::<Vec<_>>()
+                .join("\n")
+        }),
+        Protocolo::OpenAi | Protocolo::ChatGpt | Protocolo::ClaudeCode => j
+            .obter("choices")
+            .and_then(Json::lista)
+            .and_then(|c| c.first())
+            .and_then(|c| c.obter("message"))
+            .map(|m| texto_de(m, "content")),
+    }
+    .unwrap_or_default())
+}
+
+/// O fluxo de eventos da API Responses. A resposta só conta como pronta no
+/// evento `response.completed`; os pedaços de texto chegam antes, em
+/// `response.output_text.delta`.
+fn texto_do_fluxo(prov: &Provedor, corpo: &str) -> Result<String, ErroDaIa> {
+    let mut texto = String::new();
+    for evento in corpo.replace("\r\n", "\n").split("\n\n") {
+        let dados: Vec<&str> = evento
+            .lines()
+            .filter_map(|l| l.strip_prefix("data:"))
+            .map(str::trim_start)
+            .collect();
+        if dados.is_empty() {
+            continue;
+        }
+        let Ok(j) = Json::ler(&dados.join("\n")) else {
+            continue;
+        };
+        match j.obter("type").and_then(Json::texto).unwrap_or("") {
+            "response.output_text.delta" => texto.push_str(&texto_de(&j, "delta")),
+            "response.completed" => {
+                if texto.is_empty() {
+                    let saida = j.obter("response").and_then(|r| r.obter("output"));
+                    for item in saida.and_then(Json::lista).unwrap_or(&[]) {
+                        for parte in item.obter("content").and_then(Json::lista).unwrap_or(&[]) {
+                            if parte.obter("type").and_then(Json::texto) == Some("output_text") {
+                                texto.push_str(&texto_de(parte, "text"));
+                            }
+                        }
+                    }
+                }
+                return Ok(texto);
+            }
+            "response.incomplete" => {
+                return Err(ErroDaIa::novo(
+                    "incompleta",
+                    "A resposta do ChatGPT veio incompleta. Tente de novo.",
+                ))
+            }
+            "response.failed" | "error" => {
+                let e = j
+                    .obter("response")
+                    .and_then(|r| r.obter("error"))
+                    .or_else(|| j.obter("error"))
+                    .unwrap_or(&j);
+                let codigo = texto_de(e, "code");
+                return Err(erro_do_plano(&codigo, 0).unwrap_or_else(|| {
+                    let dele = texto_de(e, "message");
+                    ErroDaIa::novo(
+                        "provedor_recusou",
+                        if dele.is_empty() {
+                            format!("O {} parou a resposta.", prov.nome)
+                        } else {
+                            format!("O {} parou a resposta: {dele}", prov.nome)
+                        },
+                    )
+                }));
+            }
+            _ => {}
+        }
+    }
+    Err(ErroDaIa::novo(
+        "interrompida",
+        "A resposta do ChatGPT parou no meio. Tente de novo.",
+    ))
+}
+
+fn entrar_de_novo() -> ErroDaIa {
+    ErroDaIa::novo(
+        "entrar_de_novo",
+        "O ChatGPT pediu uma entrada nova. Em Preferências, na parte Ajuda da IA, use Continuar com o ChatGPT.",
+    )
+}
+
+/// Os erros do uso do plano pelo código que a OpenAI manda.
+fn erro_do_plano(codigo: &str, status: u16) -> Option<ErroDaIa> {
+    Some(match codigo {
+        "subscription_sharing_usage_limit_exceeded" => ErroDaIa::novo(
+            "limite",
+            "O limite de uso do seu plano foi atingido. Confira o uso nas configurações do ChatGPT.",
+        ),
+        "subscription_sharing_user_not_eligible" => ErroDaIa::novo(
+            "sem_plano",
+            "O uso do plano do ChatGPT não está disponível para esta conta.",
+        ),
+        "subscription_sharing_usage_unavailable" | "subscription_sharing_user_unavailable" => {
+            ErroDaIa::novo(
+                "provedor_falhou",
+                "O ChatGPT não conseguiu conferir o uso do plano agora. Tente de novo em instantes.",
+            )
+        }
+        "subscription_sharing_invalid_user" => entrar_de_novo(),
+        "model_not_found" => ErroDaIa::novo(
+            "modelo_ausente",
+            "O ChatGPT não encontrou esse modelo. Escolha outro em Preferências.",
+        ),
+        _ if status == 429 => ErroDaIa::novo(
+            "limite",
+            "O limite de uso do seu plano foi atingido. Confira o uso nas configurações do ChatGPT.",
+        ),
+        _ => return None,
     })
 }
 
@@ -791,12 +1106,21 @@ pub fn ler_modelos(provedor_id: &str, status: u16, corpo: &str) -> Result<Modelo
     let j = Json::ler(corpo).map_err(|_| sem_resposta(prov))?;
     let (lista, campo) = match prov.protocolo {
         Protocolo::Ollama => (j.obter("models"), "name"),
+        // a lista da conta: só os modelos marcados para aparecer na escolha
+        Protocolo::ChatGpt if j.obter("models").is_some() => (j.obter("models"), "slug"),
         _ => (j.obter("data"), "id"),
     };
     let mut modelos: Vec<String> = lista
         .and_then(Json::lista)
         .unwrap_or(&[])
         .iter()
+        .filter(|m| {
+            campo != "slug"
+                || m.obter("visibility")
+                    .and_then(Json::texto)
+                    .unwrap_or("list")
+                    == "list"
+        })
         .map(|m| texto_de(m, campo))
         .filter(|m| !m.is_empty() && serve_para_conversa(m))
         .collect();
@@ -1028,6 +1352,10 @@ pub fn provedores_json() -> Json {
                 .com("onde_criar", p.onde_criar)
                 .com("descricao", p.descricao)
                 .com(
+                    "conta",
+                    matches!(p.protocolo, Protocolo::ChatGpt | Protocolo::ClaudeCode),
+                )
+                .com(
                     "local",
                     !p.endereco.is_empty() && eh_local(&destino(p.endereco)),
                 )
@@ -1094,6 +1422,20 @@ pub fn modelos_json(provedor_id: &str, corpo: &str, status: f64) -> String {
             .escrever(),
         Err(e) => e.json().escrever(),
     }
+}
+
+/// A lista de modelos do Claude Code, no formato de `modelos_json`.
+pub fn modelos_do_claude_code_json() -> String {
+    Json::objeto()
+        .com(
+            "modelos",
+            MODELOS_DO_CLAUDE_CODE
+                .iter()
+                .map(|m| Json::from(*m))
+                .collect::<Vec<_>>(),
+        )
+        .com("sugerido", MODELOS_DO_CLAUDE_CODE[0])
+        .escrever()
 }
 
 /// `ia_sem_conexao`.
@@ -1329,6 +1671,135 @@ mod testes {
         assert!(!m.contains("escreva(y)") && m.contains("var z = 1") && m.contains("Médio"));
         assert_eq!(filtrar_pelo_nivel(t, Nivel::Completo), t);
         assert_eq!(filtrar_pelo_nivel("Só texto.", Nivel::Pistas), "Só texto.");
+    }
+
+    #[test]
+    fn chatgpt_pelo_plano() {
+        let r = requisicao(&pedido("chatgpt", "erro", "medio")).unwrap();
+        assert_eq!(r.url, "https://api.openai.com/v1/responses");
+        assert_eq!(
+            (r.chave_cabecalho, r.chave_prefixo),
+            (Some("authorization"), "Bearer ")
+        );
+        let corpo = Json::ler(&r.corpo).unwrap();
+        assert_eq!(corpo.obter("store").and_then(Json::logico), Some(false));
+        assert_eq!(corpo.obter("stream").and_then(Json::logico), Some(true));
+        assert!(corpo
+            .obter("instructions")
+            .and_then(Json::texto)
+            .unwrap()
+            .contains("português do Brasil"));
+        let pt = "A variável y não foi declarada antes da linha 2. Confira o nome que você usou.";
+        let (a, b) = pt.split_at(10);
+        let fluxo = format!(
+            "event: response.created\ndata: {{\"type\":\"response.created\"}}\n\n\
+             data: {{\"type\":\"response.output_text.delta\",\"delta\":\"{a}\"}}\n\n\
+             data: {{\"type\":\"response.output_text.delta\",\"delta\":\"{b}\"}}\r\n\r\n\
+             data: {{\"type\":\"response.completed\",\"response\":{{}}}}\n\n"
+        );
+        assert_eq!(
+            ler_resposta("chatgpt", 200, &fluxo, Nivel::Medio, false)
+                .unwrap()
+                .texto,
+            pt
+        );
+        // sem os pedaços, o texto vem do evento final
+        let fim = format!(
+            "data: {{\"type\":\"response.completed\",\"response\":{{\"output\":[{{\"content\":[{{\"type\":\"output_text\",\"text\":\"{pt}\"}}]}}]}}}}\n\n"
+        );
+        assert_eq!(
+            ler_resposta("chatgpt", 200, &fim, Nivel::Medio, false)
+                .unwrap()
+                .texto,
+            pt
+        );
+        let parou = "data: {\"type\":\"response.output_text.delta\",\"delta\":\"A\"}\n\n";
+        assert_eq!(
+            ler_resposta("chatgpt", 200, parou, Nivel::Medio, false)
+                .unwrap_err()
+                .codigo,
+            "interrompida"
+        );
+        let limite = r#"{"error":{"code":"subscription_sharing_usage_limit_exceeded"}}"#;
+        assert_eq!(
+            ler_resposta("chatgpt", 403, limite, Nivel::Medio, false)
+                .unwrap_err()
+                .codigo,
+            "limite"
+        );
+        assert_eq!(
+            ler_resposta("chatgpt", 401, "{}", Nivel::Medio, false)
+                .unwrap_err()
+                .codigo,
+            "entrar_de_novo"
+        );
+        let falhou = "data: {\"type\":\"response.failed\",\"response\":{\"error\":{\"code\":\"subscription_sharing_user_not_eligible\"}}}\n\n";
+        assert_eq!(
+            ler_resposta("chatgpt", 200, falhou, Nivel::Medio, false)
+                .unwrap_err()
+                .codigo,
+            "sem_plano"
+        );
+        let lista = r#"{"models":[{"slug":"gpt-5.5","visibility":"list"},{"slug":"interno","visibility":"hide"},{"slug":"gpt-5.5-mini","visibility":"list"}]}"#;
+        let m = ler_modelos("chatgpt", 200, lista).unwrap();
+        assert_eq!(m.modelos, vec!["gpt-5.5", "gpt-5.5-mini"]);
+        assert_eq!(m.sugerido.as_deref(), Some("gpt-5.5"));
+    }
+
+    #[test]
+    fn claude_code_pelo_plano() {
+        let mut p = pedido("claude-plano", "erro", "medio");
+        assert_eq!(requisicao(&p).unwrap_err().codigo, "so_no_app");
+        assert_eq!(
+            requisicao_modelos("claude-plano", "").unwrap_err().codigo,
+            "so_no_app"
+        );
+        p.modelo = "opus".into();
+        let c = chamada_do_claude_code(&p).unwrap();
+        assert_eq!(
+            &c.argumentos[..5],
+            ["-p", "--output-format", "json", "--model", "opus"]
+        );
+        assert!(c
+            .argumentos
+            .contains(&"--no-session-persistence".to_string()));
+        assert!(c.argumentos.last().unwrap().contains("português do Brasil"));
+        assert!(c.entrada.contains("E2001"));
+        p.modelo = "qualquer".into();
+        assert_eq!(chamada_do_claude_code(&p).unwrap().argumentos[4], "sonnet");
+
+        let pt = "A variável y não foi declarada antes da linha 2. Confira o nome que você usou.";
+        let ok =
+            format!(r#"{{"type":"result","subtype":"success","is_error":false,"result":"{pt}"}}"#);
+        assert_eq!(
+            ler_resposta("claude-plano", 200, &ok, Nivel::Medio, false)
+                .unwrap()
+                .texto,
+            pt
+        );
+        let limite = r#"{"type":"result","subtype":"success","is_error":true,"result":"Claude usage limit reached"}"#;
+        assert_eq!(
+            ler_resposta("claude-plano", 200, limite, Nivel::Medio, false)
+                .unwrap_err()
+                .codigo,
+            "limite"
+        );
+        assert_eq!(
+            falha_do_claude_code("Invalid API key. Please run /login").codigo,
+            "entrar_de_novo"
+        );
+
+        let e = estado_do_claude_code(None);
+        assert_eq!(e.obter("instalado").and_then(Json::logico), Some(false));
+        let e = estado_do_claude_code(Some(
+            r#"{"loggedIn":true,"authMethod":"claude.ai","subscriptionType":"max"}"#,
+        ));
+        assert_eq!(e.obter("pronto").and_then(Json::logico), Some(true));
+        assert!(texto_de(&e, "nota").contains("plano Max"));
+        let e = estado_do_claude_code(Some(r#"{"loggedIn":true,"authMethod":"api_key"}"#));
+        assert_eq!(e.obter("pronto").and_then(Json::logico), Some(false));
+        let e = estado_do_claude_code(Some(r#"{"loggedIn":false}"#));
+        assert!(texto_de(&e, "nota").contains("/login"));
     }
 
     #[test]
