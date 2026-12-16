@@ -15,6 +15,9 @@ token OAuth2 pedido com um JWT assinado pela chave da ferramenta) e o Deep
 Linking. Qualquer plataforma com LTI 1.3 serve; este guia mostra o Moodle e o
 Canvas passo a passo.
 
+O professor que abre uma atividade do Gandr cai no painel da turma, servido
+pelo mesmo servidor: veja [painel-do-professor.md](painel-do-professor.md).
+
 ## Como funciona
 
 ```
