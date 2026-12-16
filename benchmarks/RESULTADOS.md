@@ -226,6 +226,12 @@ iguais aos de antes nos 11 programas, com e sem o código nativo:
   207 para 191 ms e de 2,70 para 2,23 bilhões de instruções. O que resta é
   sobretudo a cópia de `s = s + ...` num laço, que cresce com o quadrado do
   tamanho, como em toda linguagem de textos imutáveis.
+- **Partida:** a verificação lia, a cada execução, as cerca de 840
+  assinaturas da biblioteca com o analisador completo, antes da primeira
+  linha do programa. Agora cada assinatura é lida na primeira vez que o
+  programa a usa. Um programa vazio foi de 24,5 para 2,0 milhões de
+  instruções (uns 3 ms a menos por execução, no editor e nos testes também);
+  `fibonacci` foi de 16 para 14 ms e `laco_numerico` de 24 para 19 ms.
 
 `ordenacao` foi de 591 para 330 ms (Python 402) e de 7,3 para 3,0 bilhões
 de instruções (callgrind); nenhum outro programa executa mais instruções.

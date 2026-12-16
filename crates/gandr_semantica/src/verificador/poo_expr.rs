@@ -352,7 +352,7 @@ impl<'c> Verificador<'c> {
         }
         if let Some(&idx) = self.nativas_importadas.get(nome) {
             self.a.refs.insert(e.id, Ref::Nativa(idx as u32));
-            return Some(match &self.ctx.nativas[idx] {
+            return Some(match self.ctx.nativa(idx) {
                 SigNativa::Funcao(s) => s.tipo(),
                 SigNativa::Constante(t) => t.clone(),
             });
