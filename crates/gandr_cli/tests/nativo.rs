@@ -508,3 +508,26 @@ fn variavel_escrita_so_num_caminho() {
     );
     assert!(r.erro.is_some());
 }
+
+#[test]
+fn funcoes_passadas_para_a_biblioteca() {
+    // mapear, filtrar, reduzir e ordenar chamam a função do programa sem a
+    // pilha do interpretador; o resultado, os erros e a contagem não mudam
+    conferir(
+        "var v: inteiro[] = []
+        para i de 1 até 300 { v.adicionar(i) }
+        var dobrados = v.mapear((x: inteiro) => x * 2)
+        var pares = dobrados.filtrar((x: inteiro) => x % 4 == 0)
+        escreva(pares.reduzir((a: inteiro, b: inteiro) => a + b, 0))
+        escreva(v.mapear((x: inteiro) => x / 2.0).reduzir((a: real, b: real) => a + b, 0.0))
+        escreva(v.mapear((x: inteiro) => x > 150).filtrar((b: lógico) => b).tamanho())
+        var base = 3
+        escreva(v.mapear((x: inteiro) => x * base).reduzir((a: inteiro, b: inteiro) => a + b, 0))
+        função quadrado(x: inteiro): inteiro { retorna x * x }
+        escreva(v.mapear(quadrado).reduzir((a: inteiro, b: inteiro) => a + b, 0))
+        var misto = [1, 2, 3.5, 4]
+        escreva(misto.mapear((x) => x * 2))
+        medir { escreva(v.mapear((x: inteiro) => x + 1).filtrar((x: inteiro) => x % 3 == 0).tamanho()) }
+        escreva(v.mapear((x: inteiro) => 1000 / (200 - x)))",
+    );
+}

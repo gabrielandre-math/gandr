@@ -833,6 +833,13 @@ impl Vm {
                 r
             }
             Valor::Funcao(c) => {
+                // a mesma consulta de `Op::Chama`, sem pôr a função e os
+                // argumentos na pilha quando o acelerador executa
+                if self.acelerador.is_some() {
+                    if let Some(v) = self.acelerar_chamada_direta(c, args) {
+                        return Ok(v);
+                    }
+                }
                 let c = c.clone();
                 self.pilha.push(f.clone());
                 self.pilha.extend_from_slice(args);
