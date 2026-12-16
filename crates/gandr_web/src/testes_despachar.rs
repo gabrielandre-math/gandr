@@ -180,3 +180,41 @@ fn panico_vira_erro_interno() {
         .map(String::from);
     assert!(m.is_some_and(|m| m.contains("a página caiu")), "{r}");
 }
+
+#[test]
+fn aba_big_o_lista_e_mede() {
+    let codigo = "função buscaLinear(v: inteiro[], alvo: inteiro): inteiro {\n    para i de 0 até tamanho(v) - 1 {\n        se v[i] == alvo { retorna i }\n    }\n    retorna -1\n}\n";
+    let p = Json::objeto()
+        .com("principal", "p.gandr")
+        .com("arquivos", Json::objeto().com("p.gandr", codigo))
+        .escrever();
+    let r = ler(&despachar("complexidade_funcoes", &textos(&[&p]), &[]));
+    let f = &r.obter("funcoes").and_then(Json::lista).unwrap()[0];
+    assert_eq!(f.obter("nome").and_then(Json::texto), Some("buscaLinear"));
+    let palpite = f.obter("palpite").unwrap();
+    assert_eq!(palpite.obter("notacao").and_then(Json::texto), Some("O(n)"));
+    assert_eq!(f.obter("casos").and_then(Json::lista).unwrap().len(), 3);
+    let m = ler(&despachar(
+        "complexidade_medir",
+        &textos(&[&p, "buscaLinear", "invertida"]),
+        &[],
+    ));
+    assert_eq!(m.obter("erro"), Some(&Json::Nulo), "{}", m.escrever());
+    let ajuste = m.obter("ajuste").unwrap();
+    assert_eq!(ajuste.obter("notacao").and_then(Json::texto), Some("O(n)"));
+    let pontos = m.obter("pontos").and_then(Json::lista).unwrap();
+    assert_eq!(pontos.len(), 9);
+    assert_eq!(pontos[8].obter("n").and_then(Json::numero), Some(100000.0));
+    let ruim = ler(&despachar(
+        "complexidade_medir",
+        &textos(&[&p, "buscaLinear", "de lado"]),
+        &[],
+    ));
+    assert!(ruim
+        .obter("erro")
+        .and_then(Json::texto)
+        .unwrap()
+        .contains("caso desconhecido"));
+    assert_eq!(crate::complexidade_web::milhar(1234567), "1.234.567");
+    assert_eq!(crate::complexidade_web::milhar(999), "999");
+}

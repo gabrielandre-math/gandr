@@ -34,7 +34,7 @@ export type CaixaDeErro =
   | { tipo: 'compilacao'; erros: Diagnostico[]; titulo?: string }
   | { tipo: 'execucao'; erro: ErroDoPrograma; diagnosticos: Diagnostico[]; titulo?: string };
 
-export const ABAS = ['Saida', 'Problemas', 'Memoria', 'Fluxo', 'Mesa', 'Diagramas', 'Terminal', 'Testes', 'Exercicio'] as const;
+export const ABAS = ['Saida', 'Problemas', 'Memoria', 'Fluxo', 'Mesa', 'Complexidade', 'Diagramas', 'Terminal', 'Testes', 'Exercicio'] as const;
 export type Aba = (typeof ABAS)[number];
 
 export interface Preferencias {
@@ -114,6 +114,64 @@ export interface Mesa {
   colunas: string[];
   proximo: number | null;
   carregando: boolean;
+}
+
+/** Um caso de entrada da aba Big O: `aleatoria`, `ordenada`, `invertida`, `n` ou `gerada`. */
+export interface CasoBigO {
+  chave: string;
+  rotulo: string;
+}
+
+/** Uma função do arquivo, como a aba Big O a lê (sem rodar). */
+export interface FuncaoBigO {
+  nome: string;
+  linha: number;
+  parametros: { nome: string; tipo: string; entrada: string | null }[];
+  /** Casos que dá para medir; vazio quando não dá para gerar as entradas. */
+  casos: CasoBigO[];
+  motivo: string | null;
+  gerador: string | null;
+  /** O palpite pela leitura dos laços e da recursão. */
+  palpite: { notacao: string; nome: string; motivo: string; linhas: number[] };
+  /** Funções da biblioteca usadas: o que roda lá dentro não conta. */
+  biblioteca: string[];
+}
+
+export interface PontoBigO {
+  n: number;
+  operacoes: number;
+  comparacoes: number;
+  atribuicoes: number;
+  acessos: number;
+  chamadas: number;
+  alocacoes: number;
+  passos: number;
+  ms: number;
+}
+
+/** A medida de uma função num caso. */
+export interface MedidaBigO {
+  caso: CasoBigO;
+  pontos: PontoBigO[];
+  ajuste: { notacao: string; nome: string; indice: number; a: number; b: number; erro: number } | null;
+  parada: { tipo: string; n: number; texto: string } | null;
+  funcoes: { nome: string; proprias: number[]; total: number[]; chamadas: number[]; ordem_propria: string | null; ordem_total: string | null }[];
+  aviso_topo: string | null;
+  orcamento: number;
+}
+
+export interface BigO {
+  funcoes: FuncaoBigO[];
+  /** A função escolhida no seletor. */
+  escolha: string;
+  /** A função das medidas abaixo ('' sem medida). */
+  medidaDe: string;
+  medidas: Record<string, MedidaBigO>;
+  /** O caso que está sendo medido agora. */
+  medindo: string | null;
+  erro: string;
+  /** O código mudou depois da medida. */
+  desatualizado: boolean;
 }
 
 export interface LinhaTerminal {
@@ -207,6 +265,7 @@ export interface Estado {
   fluxo: FluxoVivo | null;
   /** A chave do fluxograma fixado ('' segue a execução). */
   fluxoFixo: string;
+  bigO: BigO;
 
   diagramaOpcoes: { valor: string; rotulo: string }[];
   diagramaEscolha: string;
@@ -293,6 +352,7 @@ export const useEstado = create<Estado>(() => ({
   paradas: 0,
   fluxo: null,
   fluxoFixo: '',
+  bigO: { funcoes: [], escolha: '', medidaDe: '', medidas: {}, medindo: null, erro: '', desatualizado: false },
   diagramaOpcoes: [],
   diagramaEscolha: 'classes',
   diagramaSvg: '',

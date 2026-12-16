@@ -78,6 +78,11 @@
     // árvore de chamadas de uma execução (SVG)
     arvoreChamadas: (projeto, entrada, maximo, semente) =>
       chamada('arvore_chamadas', [textoDoProjeto(projeto), entrada], [n(maximo)], sorteio(semente)),
+    // aba Big O: as funções com o palpite pela leitura e a medida de uma
+    // função num caso (aleatoria, ordenada, invertida, n ou gerada)
+    complexidadeFuncoes: (projeto) => chamada('complexidade_funcoes', [textoDoProjeto(projeto)]),
+    complexidadeMedir: (projeto, funcao, caso) =>
+      chamada('complexidade_medir', [textoDoProjeto(projeto), funcao, caso]),
     // terminal: a sessão fica viva enquanto o trabalhador existir
     replAvaliar: (texto, limite) => chamada('repl_avaliar', [texto], [n(limite)], sorteio()),
     replReiniciar: () => chamada('repl_reiniciar', []),

@@ -15,6 +15,7 @@ use std::rc::Rc;
 
 pub mod chamadas;
 pub mod cobertura;
+pub mod complexidade;
 pub mod corretor;
 pub mod dap;
 pub mod dependencias;

@@ -36,6 +36,7 @@
         { titulo: 'Notas e situação dos alunos', arquivos: ['notas.gandr'] },
         { titulo: 'Frequência de palavras', arquivos: ['frequencia.gandr'] },
         { titulo: 'Ordenação, busca binária e mdc', arquivos: ['algoritmos.gandr'] },
+        { titulo: 'Big O: buscas e ordenações (aba Big O)', arquivos: ['complexidade/buscas_e_ordenacoes.gandr'] },
       ],
     },
     {

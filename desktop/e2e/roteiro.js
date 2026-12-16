@@ -322,6 +322,57 @@
     const arquivos = new Set([...document.querySelectorAll('#mesaTabela .mesa-arquivo')].map((e) => e.textContent));
     confere(arquivos.has('divisao') && arquivos.has('estruturas'), `o teste de mesa diz de que arquivo é cada linha (${[...arquivos].join(', ')})`);
     await capturar('15-mesa-com-biblioteca');
+
+    // 10. Aba Big O: a inserção nos três casos (no vetor já ordenado ela é
+    // O(n), e a tela mostra que o palpite pela leitura dos laços discorda) e
+    // o merge sort com as operações de cada função.
+    const exemplo = await (await fetch('exemplos/complexidade/buscas_e_ordenacoes.gandr')).text();
+    confere(exemplo.includes('função ordenarPorInsercao'), 'o exemplo de buscas e ordenações veio com o app');
+    trocarCodigo(exemplo);
+    $('#abaComplexidade').click();
+    const escolherFuncao = async (nome) => {
+      await esperar(() => $('#selFuncaoBigO'), 15000, 'o seletor de funções do Big O');
+      $('#selFuncaoBigO').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }));
+      const item = await esperar(() => [...document.querySelectorAll('[role=option]')].find((o) => o.textContent.trim() === nome), 5000, `a opção ${nome}`);
+      item.click();
+      await esperar(() => $('#selFuncaoBigO').textContent.includes(nome), 5000, `${nome} escolhida`);
+    };
+    const ordemDoCaso = (caso) => {
+      const el = $(`#bigoCasos .bigo-caso[data-caso=${caso}] .bigo-ordem strong`);
+      return el ? el.textContent : '';
+    };
+    const medir = async (oQue) => {
+      await esperar(() => $('#btMedirBigO') && !$('#btMedirBigO').disabled, 15000, 'o botão Medir');
+      $('#btMedirBigO').click();
+      await esperar(() => ['aleatoria', 'ordenada', 'invertida'].every((k) => ordemDoCaso(k)) && !$('#btMedirBigO').disabled, 240000, oQue);
+    };
+    await escolherFuncao('ordenarPorInsercao');
+    await esperar(() => $('#bigoPalpite') && $('#bigoPalpite').textContent.includes('O(n²)'), 10000, 'o palpite pela leitura dos laços');
+    await medir('a medida da inserção nos três casos');
+    confere(ordemDoCaso('aleatoria') === 'O(n²)', `inserção com entrada aleatória: ${ordemDoCaso('aleatoria')}`);
+    confere(ordemDoCaso('ordenada') === 'O(n)', `inserção com o vetor já ordenado: ${ordemDoCaso('ordenada')}`);
+    confere(ordemDoCaso('invertida') === 'O(n²)', `inserção com o vetor invertido: ${ordemDoCaso('invertida')}`);
+    confere($('.bigo-discorda[data-caso=ordenada]'), 'a tela mostra o palpite e a medida quando discordam');
+    confere(document.querySelectorAll('.bigo-grafico path.bigo-linha').length === 3, 'o gráfico tem uma linha por caso');
+    const linhasTabela = document.querySelectorAll('#bigoTabela tbody tr');
+    confere(linhasTabela.length === 9, `a tabela tem um tamanho por linha, de 10 a 100.000: ${linhasTabela.length}`);
+    confere([...document.querySelectorAll('#bigoTabela .bigo-vazio')].some((td) => td.textContent === 'parou'), 'a tabela marca onde o caso lento parou');
+    confere($('#bigoParadas') && $('#bigoParadas').textContent.includes('aleatória'), 'o motivo da parada aparece por extenso abaixo da tabela');
+    await capturar('16-bigo-insercao-claro');
+    $('#btTema').click();
+    await capturar('17-bigo-insercao-escuro');
+    $('#bigoTabela').scrollIntoView({ block: 'center' });
+    await capturar('18-bigo-insercao-tabela-escuro');
+    $('#btTema').click();
+    $('.painel-bigo').scrollTop = 0;
+    await escolherFuncao('ordenarPorIntercalacao');
+    await medir('a medida do merge sort nos três casos');
+    for (const k of ['aleatoria', 'ordenada', 'invertida']) confere(ordemDoCaso(k) === 'O(n log n)', `merge sort, entrada ${k}: ${ordemDoCaso(k)}`);
+    const tabela = $('#bigoFuncoes') ? $('#bigoFuncoes').textContent : '';
+    confere(tabela.includes('intercalar') && tabela.includes('ordenarIntervalo'), 'as operações aparecem por função', tabela.slice(0, 120));
+    confere($('#bigoNotas') && $('#bigoNotas').textContent.includes('vetor()'), 'a nota diz que vetor() é da biblioteca e não conta');
+    $('#bigoFuncoes').scrollIntoView({ block: 'center' });
+    await capturar('19-bigo-merge-sort');
   } catch (e) {
     confere(false, 'o roteiro parou', e && e.message ? e.message : String(e));
     linhas.push(`saída: ${JSON.stringify(saida())}`);
