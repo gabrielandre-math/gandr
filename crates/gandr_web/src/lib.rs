@@ -645,6 +645,8 @@ mod testes_despachar;
 #[cfg(test)]
 mod testes_entrada;
 #[cfg(test)]
+mod testes_fluxo;
+#[cfg(test)]
 mod testes_projeto;
 #[cfg(test)]
 mod testes_terminal;

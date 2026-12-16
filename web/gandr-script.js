@@ -67,7 +67,7 @@
   function instancia() {
     if (!ex) {
       // o leia interativo não existe aqui: a entrada vem toda de data-entrada
-      ex = new WebAssembly.Instance(modulo, { gandr: { pedir_linha: () => -1 } }).exports;
+      ex = new WebAssembly.Instance(modulo, { gandr: { pedir_linha: () => -1, transmitir: () => {}, agora_ms: () => Date.now() } }).exports;
     }
     return ex;
   }

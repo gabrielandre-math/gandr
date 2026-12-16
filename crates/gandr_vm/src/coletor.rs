@@ -80,6 +80,9 @@ pub const LIMITE_INICIAL: usize = 10_000;
 thread_local! {
     static CANDIDATOS: RefCell<Vec<Fraca>> = const { RefCell::new(Vec::new()) };
     static LIMITE: Cell<usize> = const { Cell::new(LIMITE_INICIAL) };
+    /// Itens olhados por `filhos` (inclusive números e textos dentro dos
+    /// vetores): o custo real de uma coleta.
+    static OLHADOS: Cell<usize> = const { Cell::new(0) };
     /// Ligado enquanto o coletor solta o lixo: o que sai dali já é lixo e não
     /// precisa voltar para a lista.
     static SOLTANDO: Cell<bool> = const { Cell::new(false) };
@@ -168,7 +171,9 @@ fn filhos(v: &Valor, saida: &mut Vec<Valor>) -> bool {
                 | Valor::Memo(_)
         )
     }
+    let mut olhados = 0usize;
     let mut por = |x: &Valor| {
+        olhados += 1;
         if no(x) {
             saida.push(x.clone());
         }
@@ -217,6 +222,7 @@ fn filhos(v: &Valor, saida: &mut Vec<Valor>) -> bool {
         }
         _ => {}
     }
+    OLHADOS.with(|o| o.set(o.get() + olhados));
     true
 }
 
@@ -334,6 +340,7 @@ pub(crate) fn coletar() -> Coleta {
     let mut opacos: Vec<bool> = Vec::new();
     let mut fila: Vec<Valor> = Vec::new();
     let mut fs = Vec::new();
+    OLHADOS.with(|o| o.set(0));
     for f in fracas {
         if let Some(v) = f.subir() {
             if let Valor::Objeto(o) = &v {
@@ -352,6 +359,7 @@ pub(crate) fn coletar() -> Coleta {
             fila.append(&mut fs);
         }
     }
+    let olhados = OLHADOS.with(|o| o.replace(0));
     let n = nos.len();
     if n == 0 {
         return Coleta::default();
@@ -413,11 +421,46 @@ pub(crate) fn coletar() -> Coleta {
         }
         esvaziar(v, &mut sacola);
     }
-    // O próximo limite acompanha o tamanho do que foi percorrido.
-    LIMITE.with(|l| l.set(LIMITE_INICIAL.max(n)));
+    // O próximo limite acompanha o custo do que foi percorrido: um vetor de
+    // dez milhões de números é um nó só, mas olhar dentro dele custa dez
+    // milhões. Sem isso, encher um vetor grande (que entra na lista a cada
+    // `adicionar`) disparava uma coleta inteira a cada dez mil itens, e o
+    // tempo crescia com o quadrado do tamanho.
+    LIMITE.with(|l| l.set(LIMITE_INICIAL.max(n).max(olhados / 4)));
     SOLTANDO.with(|s| s.set(true));
     drop(nos);
     crate::memoria::soltar_todos(sacola);
     SOLTANDO.with(|s| s.set(false));
     coleta
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    /// Um vetor grande de números é um nó só, mas cada coleta o percorre
+    /// inteiro: a próxima coleta tem de esperar o bastante para pagar isso.
+    #[test]
+    fn o_limite_acompanha_o_custo_de_olhar_dentro_dos_vetores() {
+        let v = Valor::vetor((0..400_000).map(Valor::Inteiro).collect());
+        candidato(&v);
+        let c = coletar();
+        assert_eq!(c.liberados, 0);
+        assert!(
+            LIMITE.with(|l| l.get()) >= 100_000,
+            "{}",
+            LIMITE.with(|l| l.get())
+        );
+        // encher o vetor punha ele na lista a cada item: agora são poucas coletas
+        let mut coletas = 0;
+        for _ in 0..200_000 {
+            candidato(&v);
+            if hora_de_coletar() {
+                coletar();
+                coletas += 1;
+            }
+        }
+        assert!(coletas <= 2, "{coletas} coletas");
+        LIMITE.with(|l| l.set(LIMITE_INICIAL));
+    }
 }

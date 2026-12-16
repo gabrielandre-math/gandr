@@ -29,6 +29,13 @@
     // chamada a executarInterativo: (texto escrito desde o último pedido) ->
     // linha (texto), null (fim da entrada) ou undefined (ainda não há resposta).
     let pedirAtual = null;
+    // Quem recebe os pedaços da saída em fluxo: (tipo, bytes UTF-8 copiados).
+    let pedacoAtual = null;
+
+    function transmitir(tipo, p, n) {
+      if (pedacoAtual) pedacoAtual(tipo, new Uint8Array(ex.memory.buffer, p, n).slice());
+    }
+    const relogio = typeof performance !== 'undefined' ? () => performance.now() : () => Date.now();
 
     function pedirLinha(p, n, buf, cap) {
       const e = ex;
@@ -42,7 +49,7 @@
     }
 
     function instancia() {
-      if (!ex) ex = new WebAssembly.Instance(modulo, { gandr: { pedir_linha: pedirLinha } }).exports;
+      if (!ex) ex = new WebAssembly.Instance(modulo, { gandr: { pedir_linha: pedirLinha, transmitir, agora_ms: relogio } }).exports;
       return ex;
     }
 
@@ -71,8 +78,18 @@
         for (const x of numeros) args.push(Number(x) || 0);
         return receber(e, e[nome](...args));
       } catch (erro) {
+        const mb = Math.round(e.memory.buffer.byteLength / 1048576);
         ex = null; // a memória pode ter ficado num estado ruim: recomeça
-        throw new Error(`erro interno do Gandr ao chamar ${nome}: ${erro && erro.message ? erro.message : erro}`);
+        const msg = erro && erro.message ? erro.message : String(erro);
+        if (mb >= 1024 && /unreachable|memory|alloc|out of bounds/i.test(msg)) {
+          const falta = new Error(
+            `faltou memória: o programa chegou a usar ${mb} MB, o máximo que o navegador deixa para um programa. ` +
+              'Guarde menos itens de uma vez ou rode no app de computador, que usa a memória do sistema.',
+          );
+          falta.memoria = mb;
+          throw falta;
+        }
+        throw new Error(`erro interno do Gandr ao chamar ${nome}: ${msg}`);
       } finally {
         if (ex) for (const [p, n] of pares) e.liberar(p, n);
       }
@@ -81,7 +98,7 @@
     // As operações (nomes, argumentos e números) vêm de chamadas.js, as mesmas
     // do app de computador; aqui só o transporte: relógio e semente, depois a
     // exportação do .wasm com o pedirLinha da execução interativa.
-    function transporte(c, pedirLinha) {
+    function transporte(c, pedirLinha, aoPedaco) {
       if (c.sorteia) {
         const e = instancia();
         e.definir_relogio(c.relogio ?? Date.now());
@@ -92,10 +109,14 @@
         return receber(e, e.versao());
       }
       pedirAtual = c.perguntar ? pedirLinha : null;
+      pedacoAtual = c.transmitir ? aoPedaco : null;
+      if (c.transmitir) instancia().definir_transmissao(1);
       try {
         return chamarTexto(c.nome, c.textos, c.numeros);
       } finally {
         pedirAtual = null;
+        pedacoAtual = null;
+        if (c.transmitir && ex) ex.definir_transmissao(0);
       }
     }
 
