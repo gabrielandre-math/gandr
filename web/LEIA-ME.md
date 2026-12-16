@@ -118,6 +118,7 @@ node web/testes/testar.mjs --url http://localhost:8000/   # baixa do site servid
 node web/testes/script.mjs                         # o gandr-script.js numa página falsa
 node web/testes/disposicao.mjs                     # a página montada num DOM simulado: alturas do editor e dos painéis
 node web/testes/diagramas.mjs                      # cores dos diagramas no tema escuro e claro, zoom e arrastar da lousa
+node web/testes/avisos.mjs                         # balão de aviso, erro e dica: ponto de cor, sem faixa lateral
 ```
 
 O teste em Node (versão 22 ou mais nova) carrega o `.wasm`, chama as funções
