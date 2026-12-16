@@ -175,6 +175,10 @@ struct Estado {
     chaves: HashMap<usize, Vec<ChavePublica>>,
     /// Token OAuth2 de cada plataforma e quando expira.
     tokens: HashMap<usize, (String, i64)>,
+    /// Segundo da última nota mandada a cada coluna de cada aluno. O Moodle
+    /// recusa (HTTP 409) uma nota com o mesmo segundo da anterior, então duas
+    /// entregas no mesmo segundo vão com segundos seguidos.
+    ultimas_notas: HashMap<(usize, String, String), i64>,
 }
 
 impl Estado {
@@ -183,6 +187,7 @@ impl Estado {
         self.nonces_usados.retain(|_, e| *e > agora);
         self.sessoes.retain(|_, s| s.expira > agora);
         self.tokens.retain(|_, (_, e)| *e > agora);
+        self.ultimas_notas.retain(|_, q| *q + 60 > agora);
     }
 }
 
@@ -1555,17 +1560,24 @@ button:hover{{color:var(--marca)}}a.acao{{display:inline-block;-webkit-appearanc
             Some((base, q)) => format!("{}/scores?{q}", base.trim_end_matches('/')),
             None => format!("{}/scores", linha.trim_end_matches('/')),
         };
-        let corpo = Json::objeto()
-            .com("userId", s.usuario.as_str())
-            .com("scoreGiven", nota.nota)
-            .com("scoreMaximum", nota.maximo)
-            .com("comment", nota.resumo.as_str())
-            .com("activityProgress", "Completed")
-            .com("gradingProgress", "FullyGraded")
-            .com("timestamp", tempo::iso8601(tempo::agora()))
-            .escrever();
+        let chave = (s.plataforma, linha.to_string(), s.usuario.clone());
+        let mut quando = {
+            let st = self.estado();
+            let anterior = st.ultimas_notas.get(&chave).copied().unwrap_or(0);
+            tempo::agora().max(anterior + 1)
+        };
         let mut tentativa = 0;
+        let mut adiantou = 0;
         loop {
+            let corpo = Json::objeto()
+                .com("userId", s.usuario.as_str())
+                .com("scoreGiven", nota.nota)
+                .com("scoreMaximum", nota.maximo)
+                .com("comment", nota.resumo.as_str())
+                .com("activityProgress", "Completed")
+                .com("gradingProgress", "FullyGraded")
+                .com("timestamp", tempo::iso8601(quando))
+                .escrever();
             let token = self.token_de_acesso(s.plataforma)?;
             let autorizacao = format!("Bearer {token}");
             let r = http::requisitar(
@@ -1578,7 +1590,16 @@ button:hover{{color:var(--marca)}}a.acao{{display:inline-block;-webkit-appearanc
                 corpo.as_bytes(),
             )?;
             match r.status {
-                200..=299 => return Ok(()),
+                200..=299 => {
+                    self.estado().ultimas_notas.insert(chave, quando);
+                    return Ok(());
+                }
+                // a plataforma já tem uma nota deste segundo ou de depois
+                // (outra entrega acabou de chegar, ou o servidor reiniciou)
+                409 if adiantou < 3 => {
+                    adiantou += 1;
+                    quando += 1;
+                }
                 401 if tentativa == 0 => {
                     // token vencido antes da hora: pede outro uma vez
                     self.estado().tokens.remove(&s.plataforma);

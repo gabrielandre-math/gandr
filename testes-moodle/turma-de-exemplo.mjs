@@ -12,7 +12,7 @@
 // O rodar.sh chama este arquivo com GANDR_EXEMPLO=1.
 
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
+import { spawnSync, execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { moodleDeTeste } from './moodle.mjs';
@@ -128,6 +128,25 @@ const api = async (metodo, rota, corpo) => {
   conferir(r.status === 200, `${metodo} ${rota}: HTTP ${r.status} ${r.texto.slice(0, 200)}`);
   return JSON.parse(r.texto);
 };
+// a nota de cada célula do painel é a que está no livro de notas do Moodle
+const notasNoMoodle = (atividade) =>
+  JSON.parse(
+    execFileSync('docker', ['exec', '-u', 'www-data', 'gandr-moodle', 'php', '/gandr-testes/notas.php', String(dados.atividades[atividade].lti)], {
+      encoding: 'utf8',
+    }),
+  );
+const naTurma = await api('GET', 'turma');
+for (const exercicio of ['primo', 'fatorial', 'soma']) {
+  const doMoodle = notasNoMoodle(exercicio);
+  for (const c of naTurma.celulas.filter((x) => x.exercicio === exercicio && x.nota !== null)) {
+    const m = doMoodle.find((x) => String(x.usuario) === c.usuario);
+    const nome = naTurma.alunos.find((a) => a.usuario === c.usuario)?.nome;
+    conferir(
+      m !== undefined && Math.abs(m.nota / m.maximo - c.nota / c.maximo) < 0.001,
+      `${nome} em ${exercicio}: painel ${c.nota} de ${c.maximo}, Moodle ${m?.nota} de ${m?.maximo}`,
+    );
+  }
+}
 const travas = await api('GET', 'travas?exercicio=primo');
 const travados = [...new Set(travas.erros.flatMap((e) => e.travados.map((t) => t.usuario)))];
 if (travados.length) {
@@ -173,6 +192,18 @@ for (const [login, plano] of Object.entries(NA_PROVA)) {
   }
   if (plano.terminar) await postar(na, 'prova/terminar', s, '');
   if (login === 'aluna.lara') editorNaProva = editor.url;
+}
+// a prova vai para a coluna da Prova 1 no Moodle, e as colunas das atividades ficam como estavam
+const daProva = notasNoMoodle('prova:1');
+const deNina = daProva.find((x) => x.usuario === conta('aluna.nina').id);
+conferir(deNina !== undefined && deNina.nota / deNina.maximo === 1, `Prova 1 de Nina no Moodle: ${deNina?.nota}`);
+for (const exercicio of ['primo', 'fatorial', 'soma']) {
+  const antes = naTurma.celulas.filter((x) => x.exercicio === exercicio && x.nota !== null);
+  const depois = notasNoMoodle(exercicio);
+  for (const c of antes) {
+    const m = depois.find((x) => String(x.usuario) === c.usuario);
+    conferir(m !== undefined && Math.abs(m.nota / m.maximo - c.nota / c.maximo) < 0.001, `${exercicio} de ${c.usuario} mudou no Moodle depois da prova`);
+  }
 }
 const amanha = agora - (agora % 3600) + 26 * 3600;
 await api('POST', 'prova', {
