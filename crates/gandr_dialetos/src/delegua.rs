@@ -1458,13 +1458,20 @@ impl Emissor {
             "/" => {
                 self.aviso(
                     "W0150",
-                    "a divisão com `/` sempre dá um real no Gandr",
+                    "no Gandr, `/` entre inteiros é a divisão inteira, como em C# e Java",
                     span,
-                    "use `\\` para a divisão inteira; para escrever `2` em vez de `2.0`, converta com `inteiro(...)`",
+                    "a tradução converte um lado com `real(...)` para manter o resultado da Delégua; para escrever `2` em vez de `2.0`, converta com `inteiro(...)`",
                 );
-                (format!("({sa} / {sb})"), Tipo::Real)
+                if ta == Tipo::Real || tb == Tipo::Real {
+                    (format!("({sa} / {sb})"), Tipo::Real)
+                } else {
+                    (format!("(real({sa}) / {sb})"), Tipo::Real)
+                }
             }
-            "\\" => (format!("({sa} \\ {sb})"), Tipo::Inteiro),
+            "\\" if ta == Tipo::Inteiro && tb == Tipo::Inteiro => {
+                (format!("({sa} / {sb})"), Tipo::Inteiro)
+            }
+            "\\" => (format!("inteiro({sa} / {sb})"), Tipo::Inteiro),
             "-" | "*" | "%" | "**" => (format!("({sa} {op} {sb})"), num(ta, tb)),
             "e" | "ou" => (format!("({sa} {op} {sb})"), Tipo::Logico),
             "==" | "!=" | "<" | "<=" | ">" | ">=" | "em" => {

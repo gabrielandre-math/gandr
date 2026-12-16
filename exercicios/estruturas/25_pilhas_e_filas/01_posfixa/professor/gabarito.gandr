@@ -33,7 +33,7 @@ função avaliar(linha: texto): texto {
                 caso "+": p.empilhar(a + b)
                 caso "-": p.empilhar(a - b)
                 caso "*": p.empilhar(a * b)
-                padrão: p.empilhar(a \ b)
+                padrão: p.empilhar(a / b)
             }
         } senão {
             p.empilhar(inteiro(s))

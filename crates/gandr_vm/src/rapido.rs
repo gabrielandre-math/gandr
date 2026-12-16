@@ -70,7 +70,8 @@ pub(crate) fn conta_inteiros(op: Op, x: i64, y: i64) -> Option<i64> {
         Op::Sub => x.checked_sub(y),
         Op::Mul => x.checked_mul(y),
         Op::Resto if y != 0 => Some(x.checked_rem(y).unwrap_or(0)),
-        Op::DivInt if y != 0 => x.checked_div(y),
+        // `/` entre inteiros é a divisão inteira, como em C# e Java
+        Op::Div | Op::DivInt if y != 0 => x.checked_div(y),
         Op::BitE => Some(x & y),
         Op::BitOu => Some(x | y),
         Op::BitXou => Some(x ^ y),
@@ -102,7 +103,7 @@ pub(crate) fn conta_bin(o: Bin, a: &Valor, b: &Valor) -> Option<Valor> {
                 Bin::Sub => x.checked_sub(y),
                 Bin::Mul => x.checked_mul(y),
                 Bin::Resto if y != 0 => Some(x.checked_rem(y).unwrap_or(0)),
-                Bin::DivInt if y != 0 => x.checked_div(y),
+                Bin::Div | Bin::DivInt if y != 0 => x.checked_div(y),
                 Bin::BitE => Some(x & y),
                 Bin::BitOu => Some(x | y),
                 Bin::BitXou => Some(x ^ y),
@@ -166,7 +167,10 @@ mod testes {
         assert_eq!(conta_inteiros(Op::Resto, i64::MIN, -1), Some(0));
         assert_eq!(conta_inteiros(Op::Resto, -7, 3), Some(-1));
         assert_eq!(conta_inteiros(Op::Pot, 2, 3), None);
-        assert_eq!(conta_inteiros(Op::Div, 6, 3), None);
+        assert_eq!(conta_inteiros(Op::Div, 6, 3), Some(2));
+        assert_eq!(conta_inteiros(Op::Div, 7, 2), Some(3));
+        assert_eq!(conta_inteiros(Op::Div, -7, 2), Some(-3));
+        assert_eq!(conta_inteiros(Op::Div, 5, 0), None);
         assert_eq!(conta_reais(Op::Div, 1.0, 0.0), None);
         assert_eq!(conta_reais(Op::Resto, 1.0, 2.0), None);
         assert_eq!(conta_reais(Op::Div, 1.0, 4.0), Some(0.25));

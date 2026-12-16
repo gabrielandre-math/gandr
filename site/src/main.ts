@@ -1079,7 +1079,7 @@ const EXEMPLOS: Record<
       { conceito: 'Inteiro', textos: ['inteiro', 'int', 'int'], marcas: [['inteiro'], ['int'], ['int']] },
       { conceito: 'Laço', textos: ['enquanto', 'while', 'while'], marcas: [['enquanto'], ['while'], ['while']] },
       { conceito: 'Decisão', textos: ['se, senao se, senao', 'if, else if, else', 'if, else if, else'], marcas: [['se', 'senao'], ['if', 'else'], ['if', 'else']] },
-      { conceito: 'Divisão inteira', textos: ['\\', '/ entre int', '/ entre int'], marcas: [['\\'], ['/'], ['/']] },
+      { conceito: 'Divisão inteira', textos: ['/ entre inteiros', '/ entre int', '/ entre int'], marcas: [['/'], ['/'], ['/']] },
       { conceito: 'Tamanho do vetor', textos: ['tamanho(v)', 'v.Length', 'v.length'], marcas: [['tamanho'], ['Length'], ['length']] },
       { conceito: 'Devolver o valor', textos: ['retorna', 'return', 'return'], marcas: [['retorna'], ['return'], ['return']] },
       { conceito: 'Escrever na tela', textos: ['escreva', 'Console.WriteLine', 'System.out.println'], marcas: [['escreva'], ['Console', 'WriteLine'], ['System', 'out', 'println']] },

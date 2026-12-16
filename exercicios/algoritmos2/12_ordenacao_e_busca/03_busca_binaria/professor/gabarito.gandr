@@ -6,7 +6,7 @@ para k de 1 até q {
     var fim = tamanho(v) - 1
     var pos = -1
     enquanto ini <= fim e pos == -1 {
-        var meio = (ini + fim) \ 2
+        var meio = (ini + fim) / 2
         se v[meio] == alvo {
             pos = meio
         } senão se v[meio] < alvo {

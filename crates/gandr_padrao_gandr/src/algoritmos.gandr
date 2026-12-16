@@ -113,7 +113,7 @@ exportar função ordenarPorInserção<T: Comparável<T>>(v: T[]) {
 /// encontra o vetor quase ordenado.
 @complexidade("O(n²)")
 exportar função ordenarPorShell<T: Comparável<T>>(v: T[]) {
-    var salto = v.tamanho() \ 2
+    var salto = v.tamanho() / 2
     enquanto salto > 0 {
         para i de salto até v.tamanho() - 1 {
             var x = v[i]
@@ -127,7 +127,7 @@ exportar função ordenarPorShell<T: Comparável<T>>(v: T[]) {
         se passos {
             desenhar(v)
         }
-        salto = salto \ 2
+        salto = salto / 2
     }
 }
 
@@ -143,7 +143,7 @@ exportar função ordenarPorIntercalação<T: Comparável<T>>(v: T[]) {
 
 função intercalarDe<T: Comparável<T>>(v: T[], início: inteiro, fim: inteiro) {
     se início >= fim { retorna }
-    var meio = (início + fim) \ 2
+    var meio = (início + fim) / 2
     intercalarDe(v, início, meio)
     intercalarDe(v, meio + 1, fim)
     var aux: T[] = []
@@ -200,9 +200,9 @@ função rápidoDe<T: Comparável<T>>(v: T[], início: inteiro, fim: inteiro, pi
     se pivô == "primeiro" {
         escolhido = início
     } senão se pivô == "meio" {
-        escolhido = (início + fim) \ 2
+        escolhido = (início + fim) / 2
     } senão se pivô == "mediana" {
-        var meio = (início + fim) \ 2
+        var meio = (início + fim) / 2
         se v[meio] < v[início] { v.trocar(meio, início) }
         se v[fim] < v[início] { v.trocar(fim, início) }
         se v[fim] < v[meio] { v.trocar(fim, meio) }
@@ -233,7 +233,7 @@ função rápidoDe<T: Comparável<T>>(v: T[], início: inteiro, fim: inteiro, pi
 @complexidade("O(n log n)")
 exportar função ordenarPorHeap<T: Comparável<T>>(v: T[]) {
     var n = v.tamanho()
-    para i de n \ 2 - 1 até 0 passo -1 { descerNoHeap(v, i, n) }
+    para i de n / 2 - 1 até 0 passo -1 { descerNoHeap(v, i, n) }
     para fim de n - 1 até 1 passo -1 {
         v.trocar(0, fim)
         se passos {
@@ -305,10 +305,10 @@ exportar função ordenarPorRadix(v: inteiro[]) {
         se x > maior { maior = x }
     }
     var peso = 1
-    enquanto maior \ peso > 0 {
+    enquanto maior / peso > 0 {
         var baldes: inteiro[][] = []
         para d de 0 até 9 { baldes.adicionar([]) }
-        para x em v { baldes[(x \ peso) % 10].adicionar(x) }
+        para x em v { baldes[(x / peso) % 10].adicionar(x) }
         var k = 0
         para balde em baldes {
             para x em balde {
@@ -381,7 +381,7 @@ exportar função buscaBinária<T: Comparável<T>>(v: T[], x: T): inteiro {
     var início = 0
     var fim = v.tamanho() - 1
     enquanto início <= fim {
-        var meio = (início + fim) \ 2
+        var meio = (início + fim) / 2
         se passos {
             destacar(v, "início", início)
             destacar(v, "meio", meio)
@@ -403,7 +403,7 @@ exportar função buscaBináriaRecursiva<T: Comparável<T>>(v: T[], x: T): intei
 
 função binariaDe<T: Comparável<T>>(v: T[], x: T, início: inteiro, fim: inteiro): inteiro {
     se início > fim { retorna -1 }
-    var meio = (início + fim) \ 2
+    var meio = (início + fim) / 2
     se v[meio] == x { retorna meio }
     se v[meio] < x { retorna binariaDe(v, x, meio + 1, fim) }
     retorna binariaDe(v, x, início, meio - 1)
@@ -422,7 +422,7 @@ exportar função buscaPorInterpolação(v: inteiro[], x: inteiro): inteiro {
         se v[fim] == v[início] {
             retorna v[início] == x ? início : -1
         }
-        var pos = início + (x - v[início]) * (fim - início) \ (v[fim] - v[início])
+        var pos = início + (x - v[início]) * (fim - início) / (v[fim] - v[início])
         se passos {
             destacar(v, "estimativa", pos)
             desenhar(v)

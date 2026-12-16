@@ -22,7 +22,7 @@ Um **heap mínimo** é uma árvore binária com duas propriedades:
 
 Por causa da forma, o heap cabe num vetor sem referências: a raiz fica na
 posição 0, e os filhos do nó `i` ficam em `2i + 1` e `2i + 2`; o pai de `i`
-fica em `(i - 1) \ 2`. `@visualizar(como: "heap")` desenha a árvore e o vetor
+fica em `(i - 1) / 2`. `@visualizar(como: "heap")` desenha a árvore e o vetor
 juntos:
 
 ```gandr
@@ -69,7 +69,7 @@ classe HeapMínimo {
         isto.itens.adicionar(x)
         var i = tamanho(isto.itens) - 1
         enquanto i > 0 {
-            var pai = (i - 1) \ 2
+            var pai = (i - 1) / 2
             se isto.itens[i] >= isto.itens[pai] {
                 sustar
             }

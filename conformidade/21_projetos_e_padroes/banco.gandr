@@ -14,7 +14,7 @@ registro Dinheiro implementa Comparável<Dinheiro> {
         var sinal = se isto.centavos < 0 { "-" } senão { "" }
         var v = se isto.centavos < 0 { -isto.centavos } senão { isto.centavos }
         var c = v % 100
-        retorna "${sinal}R$ ${v \ 100},${se c < 10 { "0" } senão { "" }}${c}"
+        retorna "${sinal}R$ ${v / 100},${se c < 10 { "0" } senão { "" }}${c}"
     }
 }
 
@@ -88,7 +88,7 @@ classe final Poupança herda Conta {
     limiteDeSaque(): Dinheiro { retorna isto.saldo }
     @sobrescreve
     fecharMês() {
-        var rendimento = Dinheiro(centavos: isto.saldo.centavos \ 200)
+        var rendimento = Dinheiro(centavos: isto.saldo.centavos / 200)
         isto.mover(rendimento, "rendimento ${rendimento}")
     }
 }

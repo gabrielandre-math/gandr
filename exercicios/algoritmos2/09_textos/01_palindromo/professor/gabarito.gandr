@@ -1,7 +1,7 @@
 var frase = leia().minúsculo().substituir(" ", "")
 var ok = verdadeiro
 var n = tamanho(frase)
-para i em 0..n \ 2 {
+para i em 0..n / 2 {
     se frase[i] != frase[n - 1 - i] {
         ok = falso
     }

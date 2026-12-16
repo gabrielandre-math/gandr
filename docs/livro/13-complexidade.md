@@ -128,7 +128,7 @@ binária:
 contar operações(n) para n em [16, 256, 4096] {
     var k = n
     enquanto k > 1 {
-        k = k \ 2
+        k = k / 2
     }
 }
 ```
@@ -406,7 +406,7 @@ função comLaço(n: inteiro): inteiro {
 }
 
 função comFórmula(n: inteiro): inteiro {
-    retorna n * (n + 1) \ 2
+    retorna n * (n + 1) / 2
 }
 
 escreva(comLaço(1000), comFórmula(1000))

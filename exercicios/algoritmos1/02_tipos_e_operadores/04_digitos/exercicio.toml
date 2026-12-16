@@ -4,7 +4,7 @@ nivel = "algoritmos1"
 enunciado = '''
 # Soma dos dígitos de um número de três algarismos
 
-Leia um inteiro entre 100 e 999 e escreva a soma dos seus três dígitos, usando `\` e `%`.
+Leia um inteiro entre 100 e 999 e escreva a soma dos seus três dígitos, usando `/` e `%`.
 
 Escreva só o que é pedido, sem mensagens ao ler os dados.
 

@@ -508,12 +508,15 @@ impl<'a, C: Contexto> Analisador<'a, C> {
                 segue!()
             }
             Op::Div => {
+                // `/` entre dois inteiros é a divisão inteira, como em C# e Java
                 let (a, b) = (topo(&e, 1), topo(&e, 0));
-                if !(a.numero() && b.numero()) {
-                    nao!();
-                }
+                let r = match (a, b) {
+                    (T::Int, T::Int) => T::Int,
+                    (x, y) if x.numero() && y.numero() => T::Real,
+                    _ => nao!(),
+                };
                 e.pilha.truncate(e.pilha.len() - 2);
-                e.pilha.push(T::Real);
+                e.pilha.push(r);
                 segue!()
             }
             Op::DivInt | Op::Resto | Op::BitE | Op::BitOu | Op::BitXou => {

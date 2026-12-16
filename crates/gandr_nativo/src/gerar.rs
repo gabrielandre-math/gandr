@@ -714,7 +714,7 @@ impl Gerador<'_, '_> {
                     self.por(h - 2, T::Real, r);
                 }
             }
-            Op::Div => {
+            Op::Div if (e.pilha[h - 2], e.pilha[h - 1]) != (T::Int, T::Int) => {
                 let (x, tx) = self.ler(e, h - 2);
                 let (y, ty) = self.ler(e, h - 1);
                 let x = self.real(x, tx);
@@ -725,13 +725,14 @@ impl Gerador<'_, '_> {
                 let r = self.b.ins().fdiv(x, y);
                 self.por(h - 2, T::Real, r);
             }
-            Op::DivInt | Op::Resto => {
+            // `/` entre dois inteiros cai aqui: divisão inteira, como em C# e Java
+            Op::Div | Op::DivInt | Op::Resto => {
                 let (x, _) = self.ler(e, h - 2);
                 let (y, _) = self.ler(e, h - 1);
                 let ezero = self.b.ins().icmp_imm_s(IntCC::Equal, y, 0);
                 self.se_erro(ezero);
                 let menos1 = self.b.ins().icmp_imm_s(IntCC::Equal, y, -1);
-                let r = if op == Op::DivInt {
+                let r = if op != Op::Resto {
                     let minimo = self.b.ins().icmp_imm_s(IntCC::Equal, x, i64::MIN);
                     let estouro = self.b.ins().band(minimo, menos1);
                     self.se_erro(estouro);

@@ -119,7 +119,7 @@ confere(/^\d+\.\d+\.\d+/.test(g.versao()), `versão: ${g.versao()}`);
   igual(div.erro && div.erro.linha, 4, 'linha do erro de execução');
   confere(div.diagnosticos.some((d) => d.codigo === 'E3002' && d.linha === 4 && d.sugestao), 'diagnóstico do erro de execução com sugestão', div.diagnosticos);
 
-  const pilha = g.executar('função f(n: inteiro): inteiro {\n    retorna 10 \\ n\n}\nfunção g(n: inteiro): inteiro {\n    retorna f(n)\n}\nescreva(g(0))\n', '');
+  const pilha = g.executar('função f(n: inteiro): inteiro {\n    retorna 10 / n\n}\nfunção g(n: inteiro): inteiro {\n    retorna f(n)\n}\nescreva(g(0))\n', '');
   const dp = pilha.diagnosticos.find((d) => d.codigo === pilha.erro?.codigo);
   confere(dp && dp.pilha.length >= 2 && dp.pilha.every((q) => q.linha > 0), 'erro dentro de função traz a pilha com linhas', pilha);
 
@@ -233,7 +233,7 @@ confere(/^\d+\.\d+\.\d+/.test(g.versao()), `versão: ${g.versao()}`);
   const por = g.traduzir('portugol', 'programa {\n  funcao inicio() {\n    escreva("oi")\n  }\n}\n');
   confere(por.codigo && g.executar(por.codigo, '').saida.includes('oi'), 'Portugol Studio traduzido roda', por);
   confere(g.traduzir('cobol', 'x').codigo === null, 'dialeto desconhecido');
-  const projPy = { principal: 'programa.gandr', arquivos: { 'programa.gandr': 'escreva(7 \\ 2)\n' } };
+  const projPy = { principal: 'programa.gandr', arquivos: { 'programa.gandr': 'escreva(7 / 2)\n' } };
   for (const alvo of ['python', 'javascript']) {
     const tr = g.traduzirProjeto(projPy, alvo);
     confere(tr.erro === null && tr.arquivos.length >= 2 && tr.arquivos[0].conteudo.includes('gandr.escreva'), `tradução para ${alvo}`, tr);
@@ -252,7 +252,7 @@ confere(/^\d+\.\d+\.\d+/.test(g.versao()), `versão: ${g.versao()}`);
 // ----- projetos de vários arquivos no .wasm --------------------------------------------------
 
 {
-  const util = 'exportar função dobro(x: inteiro): inteiro {\n    retorna x * 2\n}\n\nexportar função dividir(a: inteiro, b: inteiro): inteiro {\n    retorna a \\ b\n}\n';
+  const util = 'exportar função dobro(x: inteiro): inteiro {\n    retorna x * 2\n}\n\nexportar função dividir(a: inteiro, b: inteiro): inteiro {\n    retorna a / b\n}\n';
   const proj = {
     principal: 'programa.gandr',
     arquivos: { 'programa.gandr': 'importar { dobro, dividir } de "util/contas"\nescreva(dobro(21))\nescreva(dividir(1, 0))\n', 'util/contas.gandr': util },

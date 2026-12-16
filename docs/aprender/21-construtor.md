@@ -22,8 +22,8 @@ classe Fração {
         enquanto b != 0 {
             a, b = b, a % b
         }
-        isto.num = num \ a
-        isto.den = den \ a
+        isto.num = num / a
+        isto.den = den / a
     }
 
     somar(outra: Fração): Fração {

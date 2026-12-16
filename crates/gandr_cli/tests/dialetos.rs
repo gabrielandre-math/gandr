@@ -64,8 +64,8 @@ escreva(a \\ b)
 fn erro_de_execucao_aponta_para_o_original() {
     let dir = pasta("execucao");
     for (arquivo, codigo, posicao, linha) in [
-        ("c.alg", VISUALG, "c.alg:10:9", "c <- a \\ b"),
-        ("d.por", PORTUGOL, "d.por:8:3", "escreva(a / b)"),
+        ("c.alg", VISUALG, "c.alg:10:4", "c <- a \\ b"),
+        ("d.por", PORTUGOL, "d.por:8:11", "escreva(a / b)"),
         ("e.delegua", DELEGUA, "e.delegua:7:", "escreva(a \\ b)"),
     ] {
         std::fs::write(dir.join(arquivo), codigo).unwrap();
@@ -81,9 +81,9 @@ fn erro_de_execucao_aponta_para_o_original() {
         assert!(erro.contains(linha), "{arquivo}:\n{erro}");
     }
     // a linha traduzida difere da original: a nota mostra as duas
-    let s = gandr(&dir, &["d.por"]);
+    let s = gandr(&dir, &["c.alg"]);
     assert!(
-        texto(&s.stderr).contains("no código traduzido para Gandr: `escreva(a \\ b, fim: \"\")`"),
+        texto(&s.stderr).contains("no código traduzido para Gandr: `c = a / b`"),
         "{}",
         texto(&s.stderr)
     );

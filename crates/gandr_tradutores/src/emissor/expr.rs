@@ -585,6 +585,19 @@ impl Emissor<'_> {
                 return (format!("{sa} + {sb}"), P_SOMA);
             }
         }
+        // `/` como em C# e Java: entre dois inteiros é a divisão inteira;
+        // com um real conhecido é a divisão comum do Python; sem saber, o apoio decide
+        let op = if op == OpBin::Div && self.eh_inteiro(a) && self.eh_inteiro(b) {
+            OpBin::DivInt
+        } else {
+            op
+        };
+        if op == OpBin::Div && !(self.eh_real(a) || self.eh_real(b)) && self.classe_de(a).is_none()
+        {
+            let sa = self.e(a);
+            let sb = self.e(b);
+            return (format!("gandr.div({sa}, {sb})"), P_PRIM);
+        }
         match op {
             OpBin::DivInt | OpBin::Resto => {
                 let tem_classe = self.classe_de(a).is_some_and(|c| {

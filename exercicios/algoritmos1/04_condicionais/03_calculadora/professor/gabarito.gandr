@@ -9,7 +9,7 @@ escolha op {
         se b == 0 {
             escreva("divisão por zero")
         } senão {
-            escreva(a \ b)
+            escreva(a / b)
         }
     }
     padrão: escreva("operador inválido")

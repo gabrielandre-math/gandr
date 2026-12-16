@@ -79,8 +79,8 @@ static int64_t fatorial(int64_t n) {
 | `inteiro`, `real`, `lógico` | `int64_t`, `double`, `bool` |
 | `caractere`, `texto` | `gd_car` (código Unicode), `gd_texto` (UTF-8, `const char *`) |
 | vetores desses tipos, vetores de vetores | `gd_vetor *` (elementos numa união de 8 bytes) |
-| `+ - *` de inteiros, `\`, `%`, `**` | funções `gd_soma_i` etc., que dão E3001 no estouro, como a máquina virtual |
-| `/` (sempre real, E3002 na divisão por zero), comparações encadeadas, `e`, `ou`, `não`, ternário | expressões de C |
+| `+ - * /` de inteiros, `%`, `**` | funções `gd_soma_i` etc., que dão E3001 no estouro, como a máquina virtual |
+| `/` com um lado real (E3002 na divisão por zero), comparações encadeadas, `e`, `ou`, `não`, ternário | expressões de C |
 | interpolação `"${x}"` e `"${x:.2}"` | `gd_juntar` com a mesma escrita de valores |
 | `se`/`senão`, `enquanto`, `faça ... enquanto`, `repita ... até` | `if`, `while`, `do ... while` |
 | `para i de a até b passo p`, `para i em a..b`, `para cada` em vetor e texto, `para` estilo C | `for` (passo zero dá E3006) |

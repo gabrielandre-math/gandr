@@ -138,7 +138,7 @@ função metade(v: inteiro[]): inteiro? {
     se tamanho(v) == 0 {
         retorna nulo
     }
-    retorna v[tamanho(v) \ 2]
+    retorna v[tamanho(v) / 2]
 }
 
 escreva(metade([1, 2, 3]) + 1)

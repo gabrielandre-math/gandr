@@ -2995,6 +2995,13 @@ impl<'c> Verificador<'c> {
         sb: Span,
         sop: Span,
     ) -> Tipo {
+        if op == OpBin::DivInt {
+            let d = Diagnostico::aviso("W0113", "`\\` é a forma antiga da divisão inteira")
+                .em(sop, "troque por `/`")
+                .explicando("como em C# e Java, `/` entre dois inteiros já dá a divisão inteira (7 / 2 é 3)")
+                .sugerindo("escreva `/`; para o resultado real, converta um lado: real(a) / b");
+            self.a.diagnosticos.push(d);
+        }
         let a = self.res(ta);
         let b = self.res(tb);
         if a == Tipo::Erro || b == Tipo::Erro {
@@ -3025,9 +3032,10 @@ impl<'c> Verificador<'c> {
                     None
                 }
             }
+            // como em C# e Java: inteiro / inteiro é inteiro; com um real, real
             OpBin::Div => {
                 if numeros(&a) && numeros(&b) {
-                    Some(Tipo::Real)
+                    Some(aritmetica(&a, &b))
                 } else {
                     None
                 }
@@ -3070,7 +3078,7 @@ impl<'c> Verificador<'c> {
                         d = d.sugerindo("para juntar texto com outro valor, use interpolação: \"total: ${x}\", ou texto(x)");
                     }
                     (OpBin::DivInt, _, _) => {
-                        d = d.explicando("`\\` é a divisão inteira e só funciona entre inteiros; para dividir reais use `/`");
+                        d = d.explicando("`\\` é a forma antiga da divisão inteira e só funciona entre inteiros; use `/`");
                     }
                     (OpBin::Soma, Tipo::Vetor(_), _) => {
                         d = d.sugerindo("para acrescentar um elemento use v.adicionar(x)");

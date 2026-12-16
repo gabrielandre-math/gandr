@@ -3,7 +3,7 @@ função potênciaRápida(b: inteiro, ex: inteiro): inteiro {
         retorna 1
     }
     se ex % 2 == 0 {
-        var meio = potênciaRápida(b, ex \ 2)
+        var meio = potênciaRápida(b, ex / 2)
         retorna meio * meio
     }
     retorna b * potênciaRápida(b, ex - 1)

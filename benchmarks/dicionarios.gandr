@@ -11,7 +11,7 @@ para i de 0 até 399999 {
 var contagem: dicionário<texto, inteiro> = {}
 var palavras = ["sol", "mar", "céu", "rio", "lua", "sal", "pão", "chá"]
 para i de 0 até 1399999 {
-    var p = palavras[(i * 7 + i \ 3) % 8]
+    var p = palavras[(i * 7 + i / 3) % 8]
     contagem[p] = contagem.obter(p, 0) + 1
 }
 escreva(soma, tamanho(quadrados), contagem["sol"], contagem["chá"], "mar" em contagem)

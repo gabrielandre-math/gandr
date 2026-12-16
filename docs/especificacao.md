@@ -98,7 +98,7 @@ Da menor para a maior. Tabela única, publicada na gramática formal e testada c
 | 11 | `<<`, `>>` | esquerda |
 | 12 | `..`, `..=` | nenhuma |
 | 13 | `+`, `-` | esquerda |
-| 14 | `*`, `/`, `\` (divisão inteira), `%` | esquerda |
+| 14 | `*`, `/`, `%` (e `\`, forma antiga da divisão inteira) | esquerda |
 | 15 | `-`, `+`, `~`, `!` (prefixos) | direita |
 | 16 | `**` | direita (`-2 ** 2 = -4`) |
 | 17 | `f()`, `a.b`, `a?.b`, `a[i]`, `a[i:j:k]`, `a!` (desembrulhar opcional) | esquerda |
@@ -109,7 +109,7 @@ Notas:
 - `!` é sinônimo de `não` só como prefixo de expressão lógica.
 - `++` e `--` existem como **instruções** (`i++`), não como expressões, para evitar `a[i++] = i` em sala. Nível Completo libera o uso em expressão com aviso.
 - `<-` é atribuição alternativa (estilo pseudocódigo, como na Delégua e no VisuAlg).
-- `\` é divisão inteira (como na Delégua); `/` entre inteiros dá real.
+- `/` segue C# e Java: entre dois inteiros é a divisão inteira, que corta a parte fracionária em direção a zero (`7 / 2` é 3, `-7 / 2` é -3); basta um lado real para o resultado ser real (`7.0 / 2` é 3.5). Entre `inteiroGrande` e inteiro também é divisão inteira; com `decimal`, dá decimal. Divisão inteira por zero dá E3002. A `\` herdada da Delégua e do VisuAlg é a forma antiga da divisão inteira: ainda é aceita, com o aviso W0113 sugerindo `/`.
 
 ## 3. Tipos
 
@@ -166,7 +166,7 @@ Estado da implementação: o servidor de linguagem (`gandr lsp`) mostra o tipo i
 - Apelidos de tipo: `tipo Matriz = real[][]`, só no topo do arquivo (E2063 dentro de blocos), valendo para o arquivo inteiro, inclusive para funções e classes declaradas antes. Um apelido pode usar os anteriores e as classes do arquivo; é o mesmo tipo, não um tipo novo. Nome de tipo existente ou apelido repetido dá E2063. Apelidos genéricos (`tipo Par<T> = (T, T)`) não existem.
 - `nunca`: tipo de retorno de uma função que não volta (sempre falha ou fica num laço sem fim). O corpo não pode chegar ao fim nem ter `retorna`, e `nunca` não cabe em variável ou parâmetro (E2064). Uma chamada `nunca` usada como instrução encerra o caminho, então `função sinal(n: inteiro): texto { se n > 0 { retorna "+" } falhe("zero") }` não pede `retorna` no fim. Um valor `nunca` cabe onde se espera qualquer tipo.
 - `inteiroGrande` (com o apelido `longo`, que a especificação define como o `longo` da Delégua sem limite): inteiro de precisão ilimitada, escrito à mão (dígitos de base 10^9). O literal é o número decimal com sufixo `g` (`123456789012345678901234567890g`, aceita `_`); `1.5g` dá E0003. `inteiro` vira `inteiroGrande` sozinho na atribuição, no parâmetro e no retorno, e nas contas mistas; `+ - * \ % **` dão `inteiroGrande`, `/` dá real, como entre inteiros, e os operadores de bits não existem para ele. A divisão é truncada, como a dos inteiros. Potência que passaria de 100000 dígitos dá E3017. Conversões: `inteiroGrande(x)` e `longo(x)` (de inteiro, real e decimal truncando, e de texto), `inteiro(g)` (E3001 se não couber), `real(g)` e `texto(g)`; `absoluto`, `somar`, `máximo` e `mínimo` aceitam o tipo. Um número que não cabe em `inteiro` agora sugere o sufixo `g`.
-- `decimal`: número exato com até 28 dígitos significativos (mantissa inteira grande e quantidade de casas), para dinheiro. Não tem literal próprio: `decimal("19.90")` (aceita vírgula), `decimal(5)` e `decimal(0.1)` (do real, pelo texto mais curto do número, então dá exatamente 0.1). `inteiro` vira `decimal` sozinho; `real` não (E2003, com sugestão), e contas ou comparações entre `decimal` e `real`, ou entre `inteiroGrande` e `real`, dão E2001 ou E2005, porque misturar exato com aproximado perderia a exatidão sem aviso. As casas aparecem como foram escritas e a soma usa as do maior (`1.10 + 2.20` dá `3.30`, `19.90 * 3` dá `59.70`); a divisão dá até 28 dígitos sem zeros à direita, e todo arredondamento vai para o par mais próximo no empate. `\` não existe para decimal; `**` aceita expoente inteiro, inclusive negativo. Quando a parte inteira passaria de 28 dígitos, E3016. Igualdade ignora zeros à direita (`decimal("1.0") == 1`). Nenhum dos dois serve de chave de dicionário.
+- `decimal`: número exato com até 28 dígitos significativos (mantissa inteira grande e quantidade de casas), para dinheiro. Não tem literal próprio: `decimal("19.90")` (aceita vírgula), `decimal(5)` e `decimal(0.1)` (do real, pelo texto mais curto do número, então dá exatamente 0.1). `inteiro` vira `decimal` sozinho; `real` não (E2003, com sugestão), e contas ou comparações entre `decimal` e `real`, ou entre `inteiroGrande` e `real`, dão E2001 ou E2005, porque misturar exato com aproximado perderia a exatidão sem aviso. As casas aparecem como foram escritas e a soma usa as do maior (`1.10 + 2.20` dá `3.30`, `19.90 * 3` dá `59.70`); a divisão dá até 28 dígitos sem zeros à direita, e todo arredondamento vai para o par mais próximo no empate. `/` entre decimais dá decimal (a forma antiga `\` não existe para decimal); `**` aceita expoente inteiro, inclusive negativo. Quando a parte inteira passaria de 28 dígitos, E3016. Igualdade ignora zeros à direita (`decimal("1.0") == 1`). Nenhum dos dois serve de chave de dicionário.
 
 ## 4. Declarações e escopo
 
@@ -312,7 +312,7 @@ função média(...valores: real[]): real {         // variádica
 }
 
 função dividir(a: inteiro, b: inteiro): (inteiro, inteiro) {   // vários retornos via tupla
-    retorna (a \ b, a % b)
+    retorna (a / b, a % b)
 }
 
 var dobro = (x: inteiro) => x * 2
@@ -916,7 +916,7 @@ para i de 1 até n {
     var x = leia.inteiro("Número ${i}: ")
     soma += x
 }
-escreva("Média: ${formatar(soma / n, casas: 2)}")
+escreva("Média: ${formatar(real(soma) / n, casas: 2)}")
 ```
 
 ### 16.2 POO
