@@ -31,7 +31,7 @@ function arquivosDoNucleo(): Plugin {
         if (caminho === '/' || caminho.startsWith('/@') || caminho.startsWith('/src/') || caminho.startsWith('/node_modules/')) return proximo();
         for (const base of [join(web, 'dist'), web]) {
           const p = join(base, caminho);
-          if (p.startsWith(base) && existsSync(p) && statSync(p).isFile() && !p.endsWith('index.html')) {
+          if (p.startsWith(base) && existsSync(p) && statSync(p).isFile() && !p.endsWith('index.html') && !p.endsWith('painel.html')) {
             res.setHeader('Content-Type', TIPOS[extname(p)] || 'application/octet-stream');
             res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
             res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
@@ -45,30 +45,37 @@ function arquivosDoNucleo(): Plugin {
   };
 }
 
-export default defineConfig({
-  base: './',
-  plugins: [react(), arquivosDoNucleo()],
-  publicDir: false,
-  server: {
-    headers: { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' },
-    // o Aprender lê docs/aprender e docs/livro no `npm run dev`
-    fs: { allow: [import.meta.dirname, join(web, '..', 'docs')] },
-  },
-  build: {
-    outDir: '../dist',
-    emptyOutDir: false,
-    assetsDir: 'assets',
-    cssCodeSplit: false,
-    // O app de computador usa o WebKit do sistema, e o Tauri aceita macOS 10.15 (Safari 13): com este
-    // alvo o CSS final mantém os prefixos (como -webkit-appearance) de que esse WebKit precisa.
-    cssTarget: ['chrome87', 'edge88', 'firefox78', 'safari13'],
-    chunkSizeWarningLimit: 2000,
-    rollupOptions: {
-      output: {
-        entryFileNames: 'app.js',
-        chunkFileNames: 'assets/[name]-[hash].js',
-        assetFileNames: (a) => (a.names?.some((n) => n.endsWith('.css')) ? 'estilo.css' : 'assets/[name]-[hash][extname]'),
+// Duas montagens na mesma pasta: o editor (index.html, app.js, estilo.css) e, com `--mode painel`, o
+// painel do professor (painel.html, painel.js, painel.css). Separadas, cada uma tem os próprios pedaços
+// e o código do editor fica todo no app.js, sem um pedaço comum aos dois.
+export default defineConfig(({ mode }) => {
+  const painel = mode === 'painel';
+  return {
+    base: './',
+    plugins: [react(), arquivosDoNucleo()],
+    publicDir: false,
+    server: {
+      headers: { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' },
+      // o Aprender lê docs/aprender e docs/livro no `npm run dev`
+      fs: { allow: [import.meta.dirname, join(web, '..', 'docs')] },
+    },
+    build: {
+      outDir: '../dist',
+      emptyOutDir: false,
+      assetsDir: 'assets',
+      cssCodeSplit: false,
+      // O app de computador usa o WebKit do sistema, e o Tauri aceita macOS 10.15 (Safari 13): com este
+      // alvo o CSS final mantém os prefixos (como -webkit-appearance) de que esse WebKit precisa.
+      cssTarget: ['chrome87', 'edge88', 'firefox78', 'safari13'],
+      chunkSizeWarningLimit: 2000,
+      rollupOptions: {
+        input: join(import.meta.dirname, painel ? 'painel.html' : 'index.html'),
+        output: {
+          entryFileNames: painel ? 'painel.js' : 'app.js',
+          chunkFileNames: painel ? 'assets/painel-[name]-[hash].js' : 'assets/[name]-[hash].js',
+          assetFileNames: (a) => (a.names?.some((n) => n.endsWith('.css')) ? (painel ? 'painel.css' : 'estilo.css') : 'assets/[name]-[hash][extname]'),
+        },
       },
     },
-  },
+  };
 });
