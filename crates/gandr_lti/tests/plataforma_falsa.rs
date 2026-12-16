@@ -874,6 +874,10 @@ fn painel_do_professor_dicas_e_prova() {
     let csv = r.corpo_texto();
     assert!(csv.contains("Bruno Souza"), "{csv}");
     let (_, j) = api("GET", &format!("prova?id={id}"), "");
-    assert!(j.escrever().contains("colagem"), "{}", j.escrever());
+    assert!(
+        j.escrever().contains("tentou colar texto de fora 1 vez"),
+        "{}",
+        j.escrever()
+    );
     let _ = std::fs::remove_dir_all(&plat.pasta);
 }
