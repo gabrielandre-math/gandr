@@ -19,6 +19,7 @@
 //! (nginx ou Caddy) que cuida do HTTPS. Veja `docs/lti.md`.
 
 pub mod aleatorio;
+pub mod banco;
 pub mod base64;
 pub mod config;
 pub mod http;

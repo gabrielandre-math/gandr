@@ -294,8 +294,19 @@ pub fn requisitar(
     cabecalhos: &[(&str, &str)],
     corpo: &[u8],
 ) -> Result<Resposta, String> {
+    requisitar_com_prazo(metodo, url, cabecalhos, corpo, TEMPO_LIMITE)
+}
+
+/// Como `requisitar`, com outro prazo (a IA pode levar minutos para responder).
+pub fn requisitar_com_prazo(
+    metodo: &str,
+    url: &str,
+    cabecalhos: &[(&str, &str)],
+    corpo: &[u8],
+    prazo: Duration,
+) -> Result<Resposta, String> {
     if url.starts_with("https://") {
-        return via_curl(metodo, url, cabecalhos, corpo);
+        return via_curl(metodo, url, cabecalhos, corpo, prazo);
     }
     let resto = url
         .strip_prefix("http://")
@@ -311,8 +322,8 @@ pub fn requisitar(
     };
     let mut c = TcpStream::connect(&endereco)
         .map_err(|e| format!("não consegui conectar a {endereco}: {e}"))?;
-    let _ = c.set_read_timeout(Some(TEMPO_LIMITE));
-    let _ = c.set_write_timeout(Some(TEMPO_LIMITE));
+    let _ = c.set_read_timeout(Some(prazo));
+    let _ = c.set_write_timeout(Some(prazo));
     let mut s = format!("{metodo} {alvo} HTTP/1.1\r\nHost: {hospedeiro}\r\nConnection: close\r\nUser-Agent: gandr-lti\r\n");
     for (k, v) in cabecalhos {
         s.push_str(&format!("{k}: {v}\r\n"));
@@ -405,13 +416,14 @@ fn via_curl(
     url: &str,
     cabecalhos: &[(&str, &str)],
     corpo: &[u8],
+    prazo: Duration,
 ) -> Result<Resposta, String> {
     use std::process::{Command, Stdio};
     let mut args: Vec<String> = vec![
         "-sS".into(),
         "-i".into(),
         "--max-time".into(),
-        TEMPO_LIMITE.as_secs().to_string(),
+        prazo.as_secs().to_string(),
         "-X".into(),
         metodo.into(),
         "-H".into(),
@@ -423,7 +435,7 @@ fn via_curl(
     // máquina veem no `ps`): vai num arquivo só do dono, apagado no fim
     let mut segredos = String::new();
     for (k, v) in cabecalhos {
-        if k.eq_ignore_ascii_case("authorization") {
+        if k.eq_ignore_ascii_case("authorization") || k.eq_ignore_ascii_case("x-api-key") {
             segredos.push_str(&format!("{k}: {v}\n"));
         } else {
             args.push("-H".into());
@@ -527,6 +539,7 @@ mod testes {
                 ("Content-Type", "text/plain"),
             ],
             b"corpo",
+            TEMPO_LIMITE,
         )
         .unwrap();
         let p = servidor.join().unwrap();

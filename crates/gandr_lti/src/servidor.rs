@@ -10,8 +10,19 @@
 //! - `POST /lti/entregar?sessao=...`: corrige a resposta e envia a nota;
 //! - `POST /lti/escolher`: resposta do Deep Linking (o professor escolheu);
 //! - `GET /lti/canvas.json`: configuração pronta para o Canvas;
+//! - `POST /lti/evento?sessao=...`: execução, erro ou colagem no editor;
+//! - `GET /lti/dicas?sessao=...`: dicas novas do professor para o aluno;
+//! - `GET /lti/prova?sessao=...` e `POST /lti/prova/terminar`: a prova;
+//! - `/painel/api/...`: o painel do professor (veja `painel.rs`);
 //! - `GET /editor/...`: o editor web (arquivos de `web/dist`).
+//!
+//! Quem lança com papel de professor (Instructor, Administrator,
+//! ContentDeveloper ou TeachingAssistant) cai no painel; o aluno, no editor.
+//! Os dados do painel ficam num SQLite na pasta `dados` do servidor.
 
+mod painel;
+
+use crate::banco::{Banco, NovaEntrega, Prova};
 use crate::config::{Config, Plataforma};
 use crate::http::{self, escapar, Pedido, Resposta};
 use crate::json::Json;
@@ -26,6 +37,7 @@ use std::sync::{Arc, Mutex};
 pub const TOLERANCIA: i64 = 300;
 const VALIDADE_LOGIN: i64 = 600;
 const VALIDADE_SESSAO: i64 = 8 * 3600;
+const VALIDADE_ESCOLHA: i64 = 2 * 3600;
 
 const CLAIM: &str = "https://purl.imsglobal.org/spec/lti/claim/";
 const CLAIM_AGS: &str = "https://purl.imsglobal.org/spec/lti-ags/claim/endpoint";
@@ -55,6 +67,68 @@ pub trait Exercicios: Send + Sync {
     /// O exercício no formato `gandr-exercicio-1` que o editor web lê.
     fn json_publico(&self, id: &str) -> Option<String>;
     fn corrigir(&self, id: &str, codigo: &str, aluno: &str) -> Result<Nota, String>;
+    /// A correção com os detalhes para o painel: cada caso (nome, oculto,
+    /// passou, entrada, esperado, obtido, motivo) e os diagnósticos.
+    fn corrigir_detalhado(
+        &self,
+        id: &str,
+        codigo: &str,
+        aluno: &str,
+    ) -> Result<(Nota, Json), String> {
+        self.corrigir(id, codigo, aluno).map(|n| (n, Json::Nulo))
+    }
+    /// O exercício inteiro para o professor editar (com os testes ocultos e o
+    /// gabarito), no formato do rascunho do painel.
+    fn fonte(&self, _id: &str) -> Option<Json> {
+        None
+    }
+    /// Confere um rascunho do painel: lê o exercício e roda o gabarito nos
+    /// testes. Responde `{ok, erro?, casos, nota, maximo}`.
+    fn validar(&self, _rascunho: &Json) -> Json {
+        Json::objeto()
+            .com("ok", false)
+            .com("erro", "este servidor não cria exercícios")
+    }
+    /// Grava o rascunho (já validado) na pasta `pasta` do banco de exercícios
+    /// e devolve o id. Com `id`, substitui um exercício do banco.
+    fn salvar(&self, _pasta: &str, _rascunho: &Json, _id: Option<&str>) -> Result<String, String> {
+        Err("este servidor não cria exercícios".into())
+    }
+    /// Agrupa respostas parecidas: cada resposta é (usuário, nome, código).
+    fn similaridade(&self, _id: &str, _respostas: &[(String, String, String)]) -> Json {
+        Json::Lista(Vec::new())
+    }
+    /// A IA do servidor para criar exercícios (`{provedor, modelo, destino}`),
+    /// quando o lti.toml tem `[ia]`.
+    fn ia(&self) -> Option<Json> {
+        None
+    }
+    /// Pede um rascunho à IA do servidor.
+    fn ia_gerar(&self, _pedido: &Json) -> Result<Json, String> {
+        Err("a IA não está ligada neste servidor (veja [ia] no lti.toml)".into())
+    }
+}
+
+/// Quem lançou: professor (painel) ou aluno (editor).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Papel {
+    Aluno,
+    Professor,
+}
+
+impl Papel {
+    fn nome(self) -> &'static str {
+        match self {
+            Papel::Aluno => "aluno",
+            Papel::Professor => "professor",
+        }
+    }
+}
+
+/// O que uma atividade abre: um exercício ou uma prova da turma.
+enum Alvo {
+    Exercicio(String),
+    Prova(i64),
 }
 
 #[derive(Debug, Clone)]
@@ -85,6 +159,11 @@ struct Sessao {
     linha_de_nota: Option<String>,
     escopos: Vec<String>,
     expira: i64,
+    /// A turma (emissor e id do contexto), quando a plataforma mandou.
+    turma: Option<String>,
+    papel: Papel,
+    /// A prova aberta por esta atividade (`exercicio = "prova:N"`).
+    prova: Option<i64>,
 }
 
 #[derive(Default)]
@@ -113,6 +192,8 @@ struct Interno {
     exercicios: Box<dyn Exercicios>,
     estado: Mutex<Estado>,
     registrar: bool,
+    /// O banco do painel (`dados/painel.sqlite`); sem ele, sem painel.
+    banco: Option<Banco>,
 }
 
 /// O servidor (barato de clonar: as cópias dividem o estado).
@@ -140,6 +221,28 @@ fn texto_de<'a>(j: &'a Json, chave: &str) -> Option<&'a str> {
     j.obter(chave).and_then(|x| x.texto())
 }
 
+/// Professor é quem chega com papel de Instructor, Administrator,
+/// ContentDeveloper ou TeachingAssistant (LIS v2, de contexto ou instituição).
+fn papel_de(d: &Json) -> Papel {
+    let professor = claim(d, "roles")
+        .and_then(|r| r.lista())
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|r| r.texto())
+        .any(|r| {
+            let fim = r.rsplit(['#', '/']).next().unwrap_or(r);
+            matches!(
+                fim,
+                "Instructor" | "Administrator" | "ContentDeveloper" | "TeachingAssistant"
+            )
+        });
+    if professor {
+        Papel::Professor
+    } else {
+        Papel::Aluno
+    }
+}
+
 fn claim<'a>(j: &'a Json, nome: &str) -> Option<&'a Json> {
     j.obter(&format!("{CLAIM}{nome}"))
 }
@@ -150,6 +253,19 @@ fn dl<'a>(j: &'a Json, nome: &str) -> Option<&'a Json> {
 
 impl Servidor {
     pub fn novo(config: Config, chave: ChavePrivada, exercicios: Box<dyn Exercicios>) -> Servidor {
+        let banco = std::fs::create_dir_all(&config.dados)
+            .map_err(|e| e.to_string())
+            .and_then(|_| Banco::abrir(&config.dados.join("painel.sqlite")));
+        let banco = match banco {
+            Ok(b) => Some(b),
+            Err(e) => {
+                eprintln!(
+                    "aviso: o painel do professor fica desligado, sem o banco em {}: {e}",
+                    config.dados.display()
+                );
+                None
+            }
+        };
         Servidor {
             interno: Arc::new(Interno {
                 config,
@@ -157,6 +273,7 @@ impl Servidor {
                 exercicios,
                 estado: Mutex::new(Estado::default()),
                 registrar: true,
+                banco,
             }),
         }
     }
@@ -228,6 +345,12 @@ impl Servidor {
                 })
             }
             ("POST", "/lti/escolher") => self.escolher(p),
+            ("GET", "/lti/escolha") => return self.reabrir_escolha(p),
+            ("POST", "/lti/evento") => return self.em_json(self.evento(p)),
+            ("GET", "/lti/dicas") => return self.em_json(self.dicas(p)),
+            ("GET", "/lti/prova") => return self.em_json(self.prova_do_aluno(p)),
+            ("POST", "/lti/prova/terminar") => return self.em_json(self.terminar_prova(p)),
+            (_, r) if r.starts_with("/painel/api/") => return self.painel(p),
             ("GET", "/lti/canvas.json") => Ok(self.canvas()),
             ("GET", "/editor") => Ok(Resposta::redirecionar(301, "/editor/")),
             ("GET", _) if rota.starts_with("/editor/") => Ok(self.arquivo_do_editor(rota)),
@@ -239,6 +362,19 @@ impl Servidor {
         r.unwrap_or_else(|f| self.pagina_de_erro(&f))
     }
 
+    /// Um resultado em JSON, com o erro no formato `{erro}`.
+    fn em_json(&self, r: Result<Json, Falha>) -> Resposta {
+        match r {
+            Ok(j) => Resposta::json(200, j.escrever()),
+            Err(f) => Resposta::json(
+                f.status,
+                Json::objeto()
+                    .com("erro", format!("erro[{}]: {}", f.codigo, f.mensagem))
+                    .escrever(),
+            ),
+        }
+    }
+
     // ----- páginas ----------------------------------------------------------------------
 
     fn pagina(titulo: &str, corpo: &str) -> String {
@@ -246,10 +382,18 @@ impl Servidor {
             "<!DOCTYPE html>\n<html lang=\"pt-BR\"><head><meta charset=\"utf-8\">\
 <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\
 <title>{t}</title><style>\
-body{{font-family:system-ui,sans-serif;max-width:46rem;margin:2rem auto;padding:0 1rem;line-height:1.5;color:#1d2330;background:#fff}}\
-code,pre{{background:#eef1f6;border-radius:4px;padding:.1rem .3rem}}pre{{padding:.6rem;overflow:auto;white-space:pre-wrap}}\
-.erro{{border-left:4px solid #c0392b;padding-left:1rem}}button{{font:inherit;padding:.4rem .9rem;cursor:pointer}}\
-li{{margin:.4rem 0}}@media (prefers-color-scheme:dark){{body{{background:#161a22;color:#e4e8f0}}code,pre{{background:#262c38}}}}\
+@font-face{{font-family:Onest;src:url(/editor/fontes/Onest-wght.ttf) format('truetype');font-weight:100 900}}\
+:root{{--tinta:#161614;--suave:#5e5c57;--marca:#1f9e66;--fundo:#f1eee8;--superficie:#fffefb;--borda:#dedad2}}\
+@media (prefers-color-scheme:dark){{:root{{--tinta:#f4f2ee;--suave:#a8a49c;--marca:#34c27f;--fundo:#141412;--superficie:#1c1c1a;--borda:#2e2d2a}}}}\
+body{{font-family:Onest,system-ui,sans-serif;max-width:46rem;margin:3rem auto;padding:0 1.25rem;line-height:1.55;color:var(--tinta);background:var(--fundo)}}\
+h1{{font-size:1.6rem;letter-spacing:-.02em;margin:0 0 .5rem}}h2{{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--suave);margin:2rem 0 .5rem}}\
+code,pre{{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:.85em;background:var(--superficie);border:1px solid var(--borda);border-radius:6px;padding:.05rem .3rem}}\
+pre{{padding:.7rem;overflow:auto;white-space:pre-wrap}}a{{color:var(--marca)}}\
+ul{{list-style:none;padding:0;margin:0;border-top:1px solid var(--borda)}}li{{border-bottom:1px solid var(--borda);padding:.55rem 0;margin:0}}\
+li form{{display:flex;align-items:baseline;gap:.75rem}}li code{{margin-left:auto;color:var(--suave)}}\
+button{{-webkit-appearance:none;appearance:none;font:inherit;font-weight:550;color:var(--tinta);background:none;border:0;padding:0;cursor:pointer;text-align:left}}\
+button:hover{{color:var(--marca)}}a.acao{{display:inline-block;-webkit-appearance:none;appearance:none;background:var(--tinta);color:var(--fundo);text-decoration:none;font-weight:550;padding:.5rem .9rem;border-radius:7px}}\
+.erro h1{{color:#c0392b}}@media (prefers-color-scheme:dark){{.erro h1{{color:#ff7a6b}}}}\
 </style></head><body>\n{corpo}\n</body></html>\n",
             t = escapar(titulo)
         )
@@ -556,9 +700,17 @@ li{{margin:.4rem 0}}@media (prefers-color-scheme:dark){{body{{background:#161a22
                 }
             });
         let sessao = aleatorio::identificador(32).map_err(interno)?;
+        let papel = papel_de(d);
+        let turma = claim(d, "context").and_then(|ctx| {
+            let id = texto_de(ctx, "id")?;
+            let titulo = texto_de(ctx, "title")
+                .or_else(|| texto_de(ctx, "label"))
+                .unwrap_or(id);
+            Some((format!("{}|{id}", plataforma.emissor), titulo.to_string()))
+        });
         match tipo {
             "LtiResourceLinkRequest" => {
-                let exercicio = self.exercicio_do_lancamento(d)?;
+                let alvo = self.exercicio_do_lancamento(d, turma.as_ref().map(|t| t.0.as_str()))?;
                 let ags = d.obter(CLAIM_AGS);
                 let linha_de_nota = ags
                     .and_then(|a| texto_de(a, "lineitem"))
@@ -570,24 +722,69 @@ li{{margin:.4rem 0}}@media (prefers-color-scheme:dark){{body{{background:#161a22
                     .iter()
                     .filter_map(|s| s.texto().map(str::to_string))
                     .collect();
+                let (exercicio, prova) = match alvo {
+                    Alvo::Exercicio(id) => (Some(id), None),
+                    Alvo::Prova(id) => (None, Some(id)),
+                };
+                let rotulo = exercicio
+                    .clone()
+                    .unwrap_or_else(|| format!("prova:{}", prova.unwrap_or_default()));
                 self.registrar(&format!(
-                    "lançamento: {nome} abriu {exercicio} ({})",
+                    "lançamento: {nome} ({}) abriu {rotulo} ({})",
+                    papel.nome(),
                     plataforma.nome
                 ));
+                if let (Some(b), Some((t, titulo))) = (&self.interno.banco, &turma) {
+                    if let Err(e) = b.registrar_lancamento(
+                        t,
+                        &plataforma.emissor,
+                        titulo,
+                        &usuario,
+                        &nome,
+                        papel.nome(),
+                        exercicio.as_deref().filter(|_| papel == Papel::Aluno),
+                        agora,
+                    ) {
+                        self.registrar(&format!("aviso: o painel não registrou o lançamento: {e}"));
+                    }
+                }
+                let painel = papel == Papel::Professor
+                    && self.interno.banco.is_some()
+                    && turma.is_some();
                 self.estado().sessoes.insert(
                     sessao.clone(),
                     Sessao {
                         tipo: Tipo::Recurso,
                         plataforma: indice,
                         implantacao,
-                        exercicio: Some(exercicio),
+                        exercicio: exercicio.clone(),
                         usuario,
                         nome,
                         linha_de_nota,
                         escopos,
                         expira: agora + VALIDADE_SESSAO,
+                        turma: turma.map(|t| t.0),
+                        papel,
+                        prova,
                     },
                 );
+                if painel {
+                    return Ok(Resposta::redirecionar(
+                        303,
+                        &format!(
+                            "{}/editor/painel.html?painel={sessao}&abrir={}",
+                            c.endereco,
+                            http::codificar(&rotulo)
+                        ),
+                    ));
+                }
+                if prova.is_some() {
+                    let endereco = http::codificar(&format!("../lti/prova?sessao={sessao}"));
+                    return Ok(Resposta::redirecionar(
+                        303,
+                        &format!("{}/editor/?prova={endereco}&lti={sessao}", c.endereco),
+                    ));
+                }
                 let exercicio = http::codificar(&format!("../lti/exercicio?sessao={sessao}"));
                 Ok(Resposta::redirecionar(
                     303,
@@ -608,6 +805,19 @@ li{{margin:.4rem 0}}@media (prefers-color-scheme:dark){{body{{background:#161a22
                     }
                 }
                 let dados = ajustes.obter("data").cloned();
+                if let (Some(b), Some((t, titulo))) = (&self.interno.banco, &turma) {
+                    let _ = b.registrar_lancamento(
+                        t,
+                        &plataforma.emissor,
+                        titulo,
+                        &usuario,
+                        &nome,
+                        papel.nome(),
+                        None,
+                        agora,
+                    );
+                }
+                let turma = turma.map(|t| t.0);
                 self.estado().sessoes.insert(
                     sessao.clone(),
                     Sessao {
@@ -619,10 +829,14 @@ li{{margin:.4rem 0}}@media (prefers-color-scheme:dark){{body{{background:#161a22
                         nome,
                         linha_de_nota: None,
                         escopos: Vec::new(),
-                        expira: agora + VALIDADE_LOGIN,
+                        // tempo para o professor criar um exercício antes de escolher
+                        expira: agora + VALIDADE_ESCOLHA,
+                        turma: turma.clone(),
+                        papel,
+                        prova: None,
                     },
                 );
-                Ok(self.pagina_de_escolha(&sessao))
+                Ok(self.pagina_de_escolha(&sessao, turma.as_deref()))
             }
             outro => Err(recusa(format!(
                 "tipo de mensagem LTI {outro:?} não suportado (o Gandr atende LtiResourceLinkRequest e LtiDeepLinkingRequest)"
@@ -630,7 +844,7 @@ li{{margin:.4rem 0}}@media (prefers-color-scheme:dark){{body{{background:#161a22
         }
     }
 
-    fn exercicio_do_lancamento(&self, d: &Json) -> Result<String, Falha> {
+    fn exercicio_do_lancamento(&self, d: &Json, turma: Option<&str>) -> Result<Alvo, Falha> {
         let c = &self.interno.config;
         let do_custom = claim(d, "custom")
             .and_then(|x| texto_de(x, "exercicio"))
@@ -654,38 +868,122 @@ li{{margin:.4rem 0}}@media (prefers-color-scheme:dark){{body{{background:#161a22
                 codigo: "E2201",
                 mensagem: "esta atividade não diz qual exercício abrir: escolha o exercício pelo Deep Linking ou ponha o parâmetro personalizado exercicio=ID na atividade".into(),
             })?;
+        if let Some(n) = id.strip_prefix("prova:") {
+            let prova = n
+                .trim()
+                .parse::<i64>()
+                .ok()
+                .and_then(|n| self.interno.banco.as_ref()?.prova(n).ok().flatten())
+                .filter(|p| Some(p.turma.as_str()) == turma)
+                .ok_or_else(|| Falha {
+                    status: 404,
+                    codigo: "E2201",
+                    mensagem: format!("a prova {id:?} não existe nesta turma"),
+                })?;
+            return Ok(Alvo::Prova(prova.id));
+        }
         if !lista.iter().any(|x| x.id == id) {
             return Err(Falha {
                 status: 404,
                 codigo: "E2201",
-                mensagem: format!("o exercício {id:?} não está no lti.toml"),
+                mensagem: format!(
+                    "o exercício {id:?} não está no lti.toml nem no banco de exercícios"
+                ),
             });
         }
-        Ok(id)
+        Ok(Alvo::Exercicio(id))
     }
 
-    fn pagina_de_escolha(&self, sessao: &str) -> Resposta {
-        let itens: String = self
+    /// Os exercícios e provas que uma atividade desta turma pode abrir.
+    fn opcoes_de_escolha(&self, turma: Option<&str>) -> Vec<InfoExercicio> {
+        // os exercícios das outras turmas (pastas turma-...) ficam de fora
+        let minha = turma.map(|t| format!("{}/", pasta_da_turma(t)));
+        let mut v: Vec<InfoExercicio> = self
             .interno
             .exercicios
             .listar()
-            .iter()
-            .map(|x| {
-                format!(
-                    "<li><form method=\"post\" action=\"escolher\">\
+            .into_iter()
+            .filter(|x| {
+                !x.id.starts_with("turma-")
+                    || minha.as_ref().is_some_and(|m| x.id.starts_with(m.as_str()))
+            })
+            .collect();
+        if let (Some(b), Some(t)) = (&self.interno.banco, turma) {
+            for p in b.provas(t).unwrap_or_default() {
+                v.push(InfoExercicio {
+                    id: format!("prova:{}", p.id),
+                    titulo: format!("Prova: {}", p.titulo),
+                });
+            }
+        }
+        v
+    }
+
+    fn pagina_de_escolha(&self, sessao: &str, turma: Option<&str>) -> Resposta {
+        let pasta = turma.map(pasta_da_turma);
+        let (mut da_turma, mut gerais) = (String::new(), String::new());
+        for x in self.opcoes_de_escolha(turma) {
+            let item = format!(
+                "<li><form method=\"post\" action=\"escolher\">\
 <input type=\"hidden\" name=\"sessao\" value=\"{s}\">\
 <input type=\"hidden\" name=\"exercicio\" value=\"{id}\">\
 <button>{t}</button> <code>{id}</code></form></li>",
-                    s = escapar(sessao),
-                    id = escapar(&x.id),
-                    t = escapar(&x.titulo)
-                )
-            })
-            .collect();
-        let corpo = format!(
-            "<h1>Escolha o exercício</h1><p>A atividade vai abrir o editor do Gandr com o exercício escolhido, e a nota da correção vai para o livro de notas.</p><ul>{itens}</ul>"
+                s = escapar(sessao),
+                id = escapar(&x.id),
+                t = escapar(&x.titulo)
+            );
+            let desta = x.id.starts_with("prova:")
+                || pasta
+                    .as_ref()
+                    .is_some_and(|p| x.id.starts_with(&format!("{p}/")));
+            if desta {
+                da_turma.push_str(&item);
+            } else {
+                gerais.push_str(&item);
+            }
+        }
+        let criar = if self.interno.banco.is_some() && turma.is_some() {
+            format!(
+                "<p><a class=\"acao\" href=\"../editor/painel.html?escolha={}\">Criar um exercício ou uma prova</a></p>",
+                escapar(sessao)
+            )
+        } else {
+            String::new()
+        };
+        let mut corpo = String::from(
+            "<h1>Escolha o exercício</h1><p>A atividade abre o editor do Gandr com o exercício escolhido, e a nota da correção vai para o livro de notas.</p>",
         );
+        corpo.push_str(&criar);
+        if !da_turma.is_empty() {
+            corpo.push_str(&format!("<h2>Desta turma</h2><ul>{da_turma}</ul>"));
+        }
+        corpo.push_str(&format!(
+            "<h2>{}</h2><ul>{gerais}</ul>",
+            if da_turma.is_empty() {
+                "Exercícios"
+            } else {
+                "Banco do servidor"
+            }
+        ));
         Resposta::html(200, Self::pagina("Escolha o exercício", &corpo))
+    }
+
+    /// Volta à página de escolha do Deep Linking (depois de criar um
+    /// exercício ou uma prova no painel).
+    fn reabrir_escolha(&self, p: &Pedido) -> Resposta {
+        let token = p.parametro("sessao").unwrap_or_default();
+        let s = self.estado().sessoes.get(&token).cloned();
+        match s {
+            Some(s)
+                if matches!(s.tipo, Tipo::EscolhaDeExercicio { .. })
+                    && s.expira > tempo::agora() =>
+            {
+                self.pagina_de_escolha(&token, s.turma.as_deref())
+            }
+            _ => self.pagina_de_erro(&recusa(
+                "a escolha expirou; adicione a atividade de novo pela plataforma",
+            )),
+        }
     }
 
     fn escolher(&self, p: &Pedido) -> Result<Resposta, Falha> {
@@ -700,9 +998,7 @@ li{{margin:.4rem 0}}@media (prefers-color-scheme:dark){{body{{background:#161a22
             return Err(recusa("esta sessão não é de escolha de exercício"));
         };
         let info = self
-            .interno
-            .exercicios
-            .listar()
+            .opcoes_de_escolha(sessao.turma.as_deref())
             .into_iter()
             .find(|x| x.id == id)
             .ok_or_else(|| Falha {
@@ -783,7 +1079,16 @@ li{{margin:.4rem 0}}@media (prefers-color-scheme:dark){{body{{background:#161a22
 
     fn exercicio(&self, p: &Pedido) -> Result<Resposta, Falha> {
         let s = self.sessao(p)?;
-        let id = s.exercicio.unwrap_or_default();
+        let (id, prova) = self.exercicio_do_pedido(&s, p)?;
+        if let Some(pv) = &prova {
+            if s.papel == Papel::Aluno && tempo::agora() < pv.inicio {
+                return Err(Falha {
+                    status: 403,
+                    codigo: "E2201",
+                    mensagem: "a prova ainda não começou".into(),
+                });
+            }
+        }
         let j = self
             .interno
             .exercicios
@@ -796,9 +1101,67 @@ li{{margin:.4rem 0}}@media (prefers-color-scheme:dark){{body{{background:#161a22
         Ok(Resposta::json(200, j))
     }
 
+    /// O exercício que o pedido mexe: o da atividade ou, na prova, a questão
+    /// pedida (que precisa ser da prova).
+    fn exercicio_do_pedido(
+        &self,
+        s: &Sessao,
+        p: &Pedido,
+    ) -> Result<(String, Option<Prova>), Falha> {
+        if let Some(id) = &s.exercicio {
+            return Ok((id.clone(), None));
+        }
+        let prova = self.prova_da_sessao(s)?;
+        let questao = p.parametro("questao").unwrap_or_default();
+        if !prova.exercicios.contains(&questao) {
+            return Err(Falha {
+                status: 404,
+                codigo: "E2201",
+                mensagem: format!("a questão {questao:?} não é desta prova"),
+            });
+        }
+        Ok((questao, Some(prova)))
+    }
+
+    fn prova_da_sessao(&self, s: &Sessao) -> Result<Prova, Falha> {
+        let nenhuma = || Falha {
+            status: 404,
+            codigo: "E2201",
+            mensagem: "esta atividade não abre uma prova".into(),
+        };
+        let id = s.prova.ok_or_else(nenhuma)?;
+        let b = self.interno.banco.as_ref().ok_or_else(nenhuma)?;
+        b.prova(id).map_err(interno)?.ok_or_else(nenhuma)
+    }
+
     fn entregar(&self, p: &Pedido) -> Result<Resposta, Falha> {
         let s = self.sessao(p)?;
-        let id = s.exercicio.clone().unwrap_or_default();
+        let (id, prova) = self.exercicio_do_pedido(&s, p)?;
+        let agora = tempo::agora();
+        if let Some(pv) = &prova {
+            if s.papel == Papel::Aluno {
+                // um minuto de folga para a entrega automática do fim da prova
+                if agora < pv.inicio || agora > pv.fim + 60 {
+                    return Err(Falha {
+                        status: 403,
+                        codigo: "E2201",
+                        mensagem: "a prova não está aberta agora; a resposta não foi aceita".into(),
+                    });
+                }
+                if self
+                    .interno
+                    .banco
+                    .as_ref()
+                    .is_some_and(|b| b.terminou_prova(pv.id, &s.usuario))
+                {
+                    return Err(Falha {
+                        status: 403,
+                        codigo: "E2201",
+                        mensagem: "você já terminou esta prova; a resposta não foi aceita".into(),
+                    });
+                }
+            }
+        }
         let codigo = String::from_utf8(p.corpo.clone()).map_err(|_| Falha {
             status: 400,
             codigo: "E2201",
@@ -812,16 +1175,93 @@ li{{margin:.4rem 0}}@media (prefers-color-scheme:dark){{body{{background:#161a22
             .and_then(|r| r.split_once('\n'))
             .map(|(_, r)| r.to_string())
             .unwrap_or(codigo);
-        let guardada = self.guardar(&s, &id, &codigo);
-        let nota = self
+        let (nota, detalhes) = self
             .interno
             .exercicios
-            .corrigir(&id, &codigo, &s.nome)
+            .corrigir_detalhado(&id, &codigo, &s.nome)
             .map_err(|e| Falha {
                 status: 500,
                 codigo: "E2201",
                 mensagem: format!("não consegui corrigir a resposta: {e}"),
             })?;
+        if s.papel == Papel::Professor {
+            // o professor testando a atividade: corrige, mas não guarda nem manda nota
+            self.registrar(&format!(
+                "teste do professor: {} em {id}, nota {} de {}",
+                s.nome, nota.nota, nota.maximo
+            ));
+            let j = Json::objeto()
+                .com("nota", nota.nota)
+                .com("maximo", nota.maximo)
+                .com("resumo", nota.resumo.as_str())
+                .com("enviada", false)
+                .com(
+                    "mensagem",
+                    "você abriu como professor: a nota não vai ao livro de notas",
+                );
+            return Ok(Resposta::json(200, j.escrever()));
+        }
+        let guardada = self.guardar(&s, &id, &codigo);
+        // na prova, o livro de notas recebe a média das questões (de 0 a 10)
+        let mut para_enviar = nota.clone();
+        let gravar = |enviada: bool| -> Result<(), String> {
+            if let (Some(b), Some(t)) = (&self.interno.banco, &s.turma) {
+                b.gravar_entrega(&NovaEntrega {
+                    turma: t,
+                    usuario: &s.usuario,
+                    exercicio: &id,
+                    quando: agora,
+                    codigo: &codigo,
+                    nota: nota.nota,
+                    maximo: nota.maximo,
+                    resumo: &nota.resumo,
+                    detalhes: &detalhes,
+                    enviada,
+                    prova: prova.as_ref().map(|p| p.id),
+                })?;
+                // os erros da correção contam em "onde a turma trava"
+                for e in detalhes
+                    .obter("erros")
+                    .and_then(|x| x.lista())
+                    .unwrap_or_default()
+                {
+                    if let Some(c) = e.obter("codigo").and_then(|x| x.texto()) {
+                        let linha = e.obter("linha").and_then(|x| x.inteiro());
+                        b.gravar_evento(t, &s.usuario, &id, agora, "entrega", Some(c), linha)?;
+                    }
+                }
+            }
+            Ok(())
+        };
+        if let Some(pv) = &prova {
+            if let Err(e) = gravar(false) {
+                self.registrar(&format!("aviso: o painel não guardou a entrega: {e}"));
+            }
+            let feitas = self
+                .interno
+                .banco
+                .as_ref()
+                .map(|b| b.notas_da_prova(pv.id, &s.usuario))
+                .transpose()
+                .map_err(interno)?
+                .unwrap_or_default();
+            let soma: f64 = feitas
+                .iter()
+                .filter(|(e, _, _)| pv.exercicios.contains(e))
+                .map(|(_, n, m)| if *m > 0.0 { n / m } else { 0.0 })
+                .sum();
+            let total = (soma / pv.exercicios.len().max(1) as f64 * 1000.0).round() / 100.0;
+            para_enviar = Nota {
+                nota: total,
+                maximo: 10.0,
+                resumo: format!(
+                    "{}: {} de {} questões entregues",
+                    pv.titulo,
+                    feitas.len(),
+                    pv.exercicios.len()
+                ),
+            };
+        }
         let (enviada, mensagem) = if s.linha_de_nota.is_none() {
             (
                 false,
@@ -834,7 +1274,7 @@ li{{margin:.4rem 0}}@media (prefers-color-scheme:dark){{body{{background:#161a22
                 "a plataforma não liberou o envio de notas para esta ferramenta; a nota não foi enviada".to_string(),
             )
         } else {
-            match self.enviar_nota(&s, &nota) {
+            match self.enviar_nota(&s, &para_enviar) {
                 Ok(()) => (true, "nota enviada ao livro de notas".to_string()),
                 Err(e) => (
                     false,
@@ -842,6 +1282,11 @@ li{{margin:.4rem 0}}@media (prefers-color-scheme:dark){{body{{background:#161a22
                 ),
             }
         };
+        if prova.is_none() {
+            if let Err(e) = gravar(enviada) {
+                self.registrar(&format!("aviso: o painel não guardou a entrega: {e}"));
+            }
+        }
         self.registrar(&format!(
             "entrega: {} em {id}, nota {} de {}; {mensagem}",
             s.nome, nota.nota, nota.maximo
@@ -859,6 +1304,157 @@ li{{margin:.4rem 0}}@media (prefers-color-scheme:dark){{body{{background:#161a22
             );
         }
         Ok(Resposta::json(200, j.escrever()))
+    }
+
+    /// Execução, erro, colagem ou saída da janela, mandados pelo editor.
+    fn evento(&self, p: &Pedido) -> Result<Json, Falha> {
+        let s = self.sessao(p)?;
+        let (id, prova) = self.exercicio_do_pedido(&s, p)?;
+        let corpo = Json::ler(&String::from_utf8_lossy(&p.corpo)).map_err(|e| Falha {
+            status: 400,
+            codigo: "E2201",
+            mensagem: format!("evento inválido: {e}"),
+        })?;
+        let tipo = texto_de(&corpo, "tipo").unwrap_or("execucao");
+        if !matches!(tipo, "execucao" | "teste" | "erro" | "colagem" | "saida") {
+            return Err(Falha {
+                status: 400,
+                codigo: "E2201",
+                mensagem: format!("tipo de evento desconhecido: {tipo:?}"),
+            });
+        }
+        let (Some(b), Some(t)) = (&self.interno.banco, &s.turma) else {
+            return Ok(Json::objeto().com("gravado", false));
+        };
+        if s.papel == Papel::Professor {
+            return Ok(Json::objeto().com("gravado", false));
+        }
+        if matches!(tipo, "colagem" | "saida") {
+            if let Some(pv) = &prova {
+                b.marcar_prova(pv.id, &s.usuario, tipo).map_err(interno)?;
+            }
+        }
+        let erro = texto_de(&corpo, "erro").filter(|e| {
+            e.len() <= 8 && e.starts_with('E') && e[1..].chars().all(|c| c.is_ascii_digit())
+        });
+        let linha = corpo
+            .obter("linha")
+            .and_then(|x| x.inteiro())
+            .filter(|l| *l > 0);
+        b.gravar_evento(t, &s.usuario, &id, tempo::agora(), tipo, erro, linha)
+            .map_err(interno)?;
+        Ok(Json::objeto().com("gravado", true))
+    }
+
+    /// As dicas que o professor mandou e o aluno ainda não viu.
+    fn dicas(&self, p: &Pedido) -> Result<Json, Falha> {
+        let s = self.sessao(p)?;
+        let (id, _) = self.exercicio_do_pedido(&s, p)?;
+        let lista = match (&self.interno.banco, &s.turma) {
+            (Some(b), Some(t)) if s.papel == Papel::Aluno => b
+                .dicas_novas(t, &id, &s.usuario)
+                .map_err(interno)?
+                .into_iter()
+                .map(|d| {
+                    Json::objeto()
+                        .com("texto", d.obter("texto").cloned().unwrap_or(Json::Nulo))
+                        .com("autor", d.obter("autor").cloned().unwrap_or(Json::Nulo))
+                        .com("quando", d.obter("quando").cloned().unwrap_or(Json::Nulo))
+                })
+                .collect(),
+            _ => Vec::new(),
+        };
+        Ok(Json::objeto().com("dicas", Json::Lista(lista)))
+    }
+
+    /// A prova do aluno: janela, ordem das questões (sorteada na primeira
+    /// vez) e se já terminou. Sem IA nem Aprender durante a prova.
+    fn prova_do_aluno(&self, p: &Pedido) -> Result<Json, Falha> {
+        let s = self.sessao(p)?;
+        let pv = self.prova_da_sessao(&s)?;
+        let b = self
+            .interno
+            .banco
+            .as_ref()
+            .ok_or_else(|| interno("sem banco".into()))?;
+        let agora = tempo::agora();
+        let titulos: HashMap<String, String> = self
+            .interno
+            .exercicios
+            .listar()
+            .into_iter()
+            .map(|x| (x.id, x.titulo))
+            .collect();
+        let mut j = Json::objeto()
+            .com("titulo", pv.titulo.as_str())
+            .com("inicio", pv.inicio)
+            .com("fim", pv.fim)
+            .com("agora", agora)
+            .com("bloquear_colar", pv.bloquear_colar)
+            .com("ia", false)
+            .com("aprender", false);
+        if agora < pv.inicio {
+            return Ok(j
+                .com("aberta", false)
+                .com("questoes", Json::Lista(Vec::new())));
+        }
+        let ordem = if s.papel == Papel::Aluno {
+            let semente =
+                gandr_pacotes::soma::sha256_bytes(format!("{}|{}", pv.id, s.usuario).as_bytes())
+                    .iter()
+                    .take(8)
+                    .fold(0u64, |a, x| (a << 8) | *x as u64);
+            let ordem = b
+                .comecar_prova(&pv, &s.usuario, agora, semente)
+                .map_err(interno)?;
+            if let Some(t) = &s.turma {
+                let titulo = b.titulo_da_turma(t).unwrap_or_default();
+                for q in &ordem {
+                    let emissor = &self.interno.config.plataformas[s.plataforma].emissor;
+                    let _ = b.registrar_lancamento(
+                        t,
+                        emissor,
+                        &titulo,
+                        &s.usuario,
+                        &s.nome,
+                        "aluno",
+                        Some(q),
+                        agora,
+                    );
+                }
+            }
+            ordem
+        } else {
+            pv.exercicios.clone()
+        };
+        let questoes = ordem
+            .iter()
+            .map(|q| {
+                Json::objeto().com("id", q.as_str()).com(
+                    "titulo",
+                    titulos.get(q).cloned().unwrap_or_else(|| q.clone()),
+                )
+            })
+            .collect();
+        let terminou = b.terminou_prova(pv.id, &s.usuario);
+        j = j
+            .com("aberta", agora <= pv.fim && !terminou)
+            .com("terminou", terminou)
+            .com("questoes", Json::Lista(questoes));
+        Ok(j)
+    }
+
+    fn terminar_prova(&self, p: &Pedido) -> Result<Json, Falha> {
+        let s = self.sessao(p)?;
+        let pv = self.prova_da_sessao(&s)?;
+        if let Some(b) = &self.interno.banco {
+            if s.papel == Papel::Aluno {
+                b.terminar_prova(pv.id, &s.usuario, tempo::agora())
+                    .map_err(interno)?;
+            }
+        }
+        self.registrar(&format!("prova: {} terminou {}", s.nome, pv.titulo));
+        Ok(Json::objeto().com("terminou", true))
     }
 
     /// Guarda a resposta em `entregas/<exercício>/<aluno>.gandr`, com o
@@ -1133,6 +1729,13 @@ fn buscar_jwks(url: &str) -> Result<Vec<ChavePublica>, String> {
 }
 
 /// `Ana Lima` vira `ana-lima` (sem acentos, só letras, números e hífens).
+/// A pasta da turma no banco de exercícios: `turma-` e 10 dígitos do resumo.
+pub fn pasta_da_turma(turma: &str) -> String {
+    let r = gandr_pacotes::soma::sha256_bytes(turma.as_bytes());
+    let h: String = r.iter().take(5).map(|b| format!("{b:02x}")).collect();
+    format!("turma-{h}")
+}
+
 pub fn nome_de_arquivo(nome: &str) -> String {
     let mut s = String::new();
     for c in gandr_diagnosticos::sem_acentos(nome).chars() {

@@ -198,12 +198,14 @@ impl Nivel {
     }
 }
 
-/// Os três pedidos possíveis.
+/// Os pedidos possíveis: os três do aluno e o rascunho de exercício do
+/// professor (que nunca aparece para o aluno).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TipoDePedido {
     ExplicarErro,
     ExplicarTrecho,
     Dica,
+    Exercicio,
 }
 
 impl TipoDePedido {
@@ -212,6 +214,7 @@ impl TipoDePedido {
             "erro" => Some(TipoDePedido::ExplicarErro),
             "trecho" => Some(TipoDePedido::ExplicarTrecho),
             "dica" => Some(TipoDePedido::Dica),
+            "exercicio" => Some(TipoDePedido::Exercicio),
             _ => None,
         }
     }
@@ -226,6 +229,20 @@ pub struct ErroDoPedido {
     /// O que `gandr explicar` diz do código (o editor manda o que mostrou).
     pub explicacao: String,
     pub sugestao: String,
+}
+
+/// O que o professor pediu para o rascunho de exercício.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PedidoDeExercicio {
+    /// `novo`, `variacao` (outro exercício parecido com a base) ou `testes`
+    /// (mais testes para a base, sobretudo ocultos).
+    pub modo: String,
+    pub descricao: String,
+    /// O exercício de partida, em JSON (como o painel mostra).
+    pub base: String,
+    /// O rascunho anterior e o que o corretor achou nele, para a IA corrigir.
+    pub anterior: String,
+    pub problemas: String,
 }
 
 /// O que vai para a IA.
@@ -245,6 +262,7 @@ pub struct Pedido {
     pub testes: String,
     /// Segunda tentativa, depois de uma resposta em outra língua.
     pub insistir: bool,
+    pub exercicio: Option<PedidoDeExercicio>,
 }
 
 /// Um erro da ajuda, com um código estável para a tela e a mensagem pronta.
@@ -286,7 +304,7 @@ impl Pedido {
         let tipo = TipoDePedido::ler(&texto_de(&j, "tipo")).ok_or_else(|| {
             ErroDaIa::novo(
                 "pedido_invalido",
-                "O pedido precisa ser erro, trecho ou dica.",
+                "O pedido precisa ser erro, trecho, dica ou exercicio.",
             )
         })?;
         let erro = j
@@ -317,7 +335,48 @@ impl Pedido {
             enunciado: texto_de(&j, "enunciado"),
             testes: texto_de(&j, "testes"),
             insistir: j.obter("insistir").and_then(Json::logico).unwrap_or(false),
+            exercicio: (tipo == TipoDePedido::Exercicio).then(|| {
+                let e = j.obter("exercicio").cloned().unwrap_or(Json::objeto());
+                // um objeto ou uma lista vira texto; o painel manda o rascunho e os problemas como JSON
+                let campo = |k: &str| -> String {
+                    match e.obter(k).or_else(|| j.obter(k)) {
+                        None | Some(Json::Nulo) => String::new(),
+                        Some(Json::Texto(t)) => t.clone(),
+                        Some(Json::Lista(v)) => v
+                            .iter()
+                            .map(|x| {
+                                x.texto()
+                                    .map(str::to_string)
+                                    .unwrap_or_else(|| x.escrever())
+                            })
+                            .collect::<Vec<_>>()
+                            .join("\n"),
+                        Some(outro) => outro.escrever(),
+                    }
+                };
+                PedidoDeExercicio {
+                    modo: campo("modo"),
+                    descricao: campo("descricao"),
+                    base: campo("base"),
+                    anterior: campo("anterior"),
+                    problemas: campo("problemas"),
+                }
+            }),
         };
+        if let Some(e) = &pedido.exercicio {
+            if !matches!(e.modo.as_str(), "" | "novo" | "variacao" | "testes") {
+                return Err(ErroDaIa::novo(
+                    "pedido_invalido",
+                    "O rascunho de exercício é novo, variacao ou testes.",
+                ));
+            }
+            if e.descricao.trim().is_empty() && e.base.trim().is_empty() {
+                return Err(ErroDaIa::novo(
+                    "pedido_invalido",
+                    "Descreva o exercício que você quer.",
+                ));
+            }
+        }
         if pedido.tipo == TipoDePedido::ExplicarErro && pedido.erro.is_none() {
             return Err(ErroDaIa::novo(
                 "pedido_invalido",
@@ -414,8 +473,30 @@ fn com_numeros(codigo: &str, limite: usize) -> String {
     s
 }
 
+/// A instrução do rascunho de exercício: o formato da resposta é JSON, que o
+/// painel confere no corretor antes de mostrar ao professor.
+const INSTRUCAO_EXERCICIO: &str = "Você ajuda um professor universitário a montar exercícios de programação em Gandr para a turma. A nota sai de testes automáticos de entrada e saída: o programa do aluno lê a entrada padrão e a saída precisa ser igual à esperada.\n\
+Responda só com um objeto JSON, sem texto antes nem depois e sem bloco de código, com estas chaves:\n\
+- titulo: curto, sem ponto final;\n\
+- enunciado: em Markdown, em português do Brasil, dizendo o que o programa faz e o formato exato da entrada e da saída, com um exemplo;\n\
+- arquivo_inicial: o código com que o aluno começa (pode ser vazio ou um esqueleto com comentários // ), sem a solução;\n\
+- gabarito: um programa Gandr completo que resolve o exercício e passa em todos os testes; ele lê com leia(), leia.inteiro() ou leia.real() sem mensagem e escreve só o resultado com escreva();\n\
+- testes: lista de objetos {\"nome\", \"entrada\", \"saida\", \"oculto\"}; entrada e saída são textos com \\n entre as linhas e no fim; a saída é exatamente o que o gabarito escreve; ao menos três visíveis e três ocultos, e os ocultos cobrem os casos de borda (zero, negativos, um elemento, limites);\n\
+- funcoes_proibidas: lista de funções da biblioteca que o aluno não pode usar (vazia quando não fizer sentido);\n\
+- nivel: algoritmos1, algoritmos2, poo ou estruturas.\n\
+Escreva o gabarito com cuidado: ele vai ser executado e cada teste comparado byte a byte.\n";
+
 /// O que vai como instrução de sistema.
 pub fn instrucao(p: &Pedido) -> String {
+    if p.tipo == TipoDePedido::Exercicio {
+        let mut s = String::from(INSTRUCAO_EXERCICIO);
+        if p.insistir {
+            s.push_str("Atenção: a resposta anterior veio em outra língua. Escreva os textos em português do Brasil.\n");
+        }
+        s.push('\n');
+        s.push_str(REFERENCIA_GANDR);
+        return s;
+    }
     let mut s = String::from(
         "Você é o monitor de programação da IDE do Gandr e ajuda estudantes universitários que estão aprendendo a programar. Seu papel é explicar e ensinar, nunca fazer o exercício pelo estudante.\n\
          Responda sempre em português do Brasil, em texto simples, com frases curtas e diretas, sem saudação, sem elogio e sem encerrar com oferta de ajuda. Use no máximo três parágrafos curtos. Cite linhas pelo número (\"na linha 4\"). Escreva qualquer código em Gandr, nunca em outra linguagem, e só dentro de um bloco ```gandr.\n",
@@ -476,6 +557,34 @@ pub fn mensagem(p: &Pedido) -> String {
         }
         TipoDePedido::Dica => {
             s.push_str("Dê uma dica para o estudante avançar no exercício, sem a resposta. Diga o próximo passo a pensar, não o código.\n");
+        }
+        TipoDePedido::Exercicio => {
+            let e = p.exercicio.clone().unwrap_or_default();
+            s.push_str(match e.modo.as_str() {
+                "variacao" => "Crie uma variação do exercício abaixo: o mesmo assunto e a mesma dificuldade, com outro contexto e outros números, para que a resposta de um não sirva no outro.\n",
+                "testes" => "Mantenha o título, o enunciado e o gabarito do exercício abaixo e escreva mais testes, sobretudo ocultos com casos de borda. Devolva o exercício inteiro com todos os testes.\n",
+                _ => "Crie o exercício que o professor descreve.\n",
+            });
+            if !e.descricao.trim().is_empty() {
+                s.push_str(&format!(
+                    "\nO que o professor pediu:\n{}\n",
+                    e.descricao.trim()
+                ));
+            }
+            if !e.base.trim().is_empty() {
+                s.push_str(&format!(
+                    "\nExercício de partida (JSON):\n{}\n",
+                    e.base.trim()
+                ));
+            }
+            if !e.anterior.trim().is_empty() {
+                s.push_str(&format!(
+                    "\nSeu rascunho anterior (JSON):\n{}\n\nO corretor do Gandr rodou o gabarito nos testes e achou estes problemas; devolva o exercício corrigido:\n{}\n",
+                    e.anterior.trim(),
+                    e.problemas.trim()
+                ));
+            }
+            return s;
         }
     }
     if !p.enunciado.trim().is_empty() {
@@ -573,7 +682,7 @@ pub fn requisicao(p: &Pedido) -> Result<Requisicao, ErroDaIa> {
     let sistema = instrucao(p);
     let usuario = mensagem(p);
     let mut cabecalhos = vec![("content-type".to_string(), "application/json".to_string())];
-    let (url, corpo) = match prov.protocolo {
+    let (url, mut corpo) = match prov.protocolo {
         Protocolo::Ollama => (
             format!("{url}/api/chat"),
             Json::objeto()
@@ -595,7 +704,14 @@ pub fn requisicao(p: &Pedido) -> Result<Requisicao, ErroDaIa> {
                 format!("{url}/v1/messages"),
                 Json::objeto()
                     .com("model", modelo)
-                    .com("max_tokens", 1200)
+                    .com(
+                        "max_tokens",
+                        if p.tipo == TipoDePedido::Exercicio {
+                            8000
+                        } else {
+                            1200
+                        },
+                    )
                     .com("temperature", 0.2)
                     .com("system", sistema)
                     .com(
@@ -630,6 +746,10 @@ pub fn requisicao(p: &Pedido) -> Result<Requisicao, ErroDaIa> {
             ),
         ),
     };
+    if p.tipo == TipoDePedido::Exercicio && prov.protocolo == Protocolo::Ollama {
+        // o Ollama garante JSON válido com `format`
+        corpo.inserir("format", "json");
+    }
     let (chave_cabecalho, chave_prefixo) = chave_do(prov);
     Ok(Requisicao {
         metodo: "POST",
@@ -1335,6 +1455,75 @@ pub fn filtrar_pelo_nivel(t: &str, nivel: Nivel) -> String {
         });
     }
     s
+}
+
+// ===== o rascunho de exercício =====================================================================
+
+/// O objeto JSON da resposta da IA ao pedido de exercício (tira a cerca de
+/// código e o texto em volta, se o modelo mandou) com as chaves conferidas.
+pub fn rascunho_de_exercicio(texto: &str) -> Result<Json, ErroDaIa> {
+    let ruim = |m: &str| ErroDaIa::novo("rascunho_invalido", m);
+    let (Some(i), Some(f)) = (texto.find('{'), texto.rfind('}')) else {
+        return Err(ruim(
+            "A IA não devolveu o exercício no formato pedido. Tente de novo.",
+        ));
+    };
+    if f < i {
+        return Err(ruim(
+            "A IA não devolveu o exercício no formato pedido. Tente de novo.",
+        ));
+    }
+    let j = Json::ler(&texto[i..=f])
+        .map_err(|_| ruim("A resposta da IA veio cortada ou com JSON inválido. Tente de novo."))?;
+    let titulo = texto_de(&j, "titulo");
+    let gabarito = texto_de(&j, "gabarito");
+    let testes = j.obter("testes").and_then(Json::lista).unwrap_or(&[]);
+    if titulo.trim().is_empty() || gabarito.trim().is_empty() || testes.is_empty() {
+        return Err(ruim(
+            "O rascunho da IA veio sem título, sem gabarito ou sem testes. Tente de novo.",
+        ));
+    }
+    let testes: Vec<Json> = testes
+        .iter()
+        .enumerate()
+        .map(|(n, t)| {
+            let mut nome = texto_de(t, "nome");
+            if nome.trim().is_empty() {
+                nome = format!("teste {}", n + 1);
+            }
+            Json::objeto()
+                .com("nome", nome)
+                .com("entrada", texto_de(t, "entrada"))
+                .com("saida", texto_de(t, "saida"))
+                .com(
+                    "oculto",
+                    t.obter("oculto").and_then(Json::logico).unwrap_or(false),
+                )
+        })
+        .collect();
+    let proibidas: Vec<Json> = j
+        .obter("funcoes_proibidas")
+        .and_then(Json::lista)
+        .unwrap_or(&[])
+        .iter()
+        .filter_map(|x| x.texto().map(Json::from))
+        .collect();
+    Ok(Json::objeto()
+        .com("titulo", titulo.trim())
+        .com("nivel", texto_de(&j, "nivel"))
+        .com("enunciado", texto_de(&j, "enunciado"))
+        .com("arquivo_inicial", texto_de(&j, "arquivo_inicial"))
+        .com("gabarito", gabarito)
+        .com("funcoes_proibidas", proibidas)
+        .com("testes", testes))
+}
+
+/// `ia_rascunho`: o texto da resposta vira o rascunho (ou o erro).
+pub fn rascunho_json(texto: &str) -> String {
+    rascunho_de_exercicio(texto)
+        .map(|r| Json::objeto().com("rascunho", r))
+        .unwrap_or_else(|e| e.json())
+        .escrever()
 }
 
 // ===== JSON para o editor ==========================================================================
