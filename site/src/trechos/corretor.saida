@@ -1,0 +1,43 @@
+Aluno                Nota   Testes  Observações
+Ana Souza            10,0      6/6  
+Bruno Lima           10,0      6/6  
+Carla Dias           10,0      6/6  
+Diego Alves           8,6      5/6  leu mais entradas do que o teste fornece em 1 teste
+Elisa Rocha           0,0      0/6  não compilou (E2050 na linha 7: recursão não faz parte de Algoritmos …
+Fábio Nunes           0,0      0/6  saída diferente da esperada em 6 testes
+Gabriela Melo         0,0      0/6  saída diferente da esperada em 6 testes
+Heitor Reis          10,0      6/6  
+Isabela Costa         1,4      1/6  laço infinito ou lento demais em 5 testes
+João Pedro            0,0      6/6  usa função proibida: `somar` (linha 7)
+Karina Alves          0,0      6/6  usa função proibida: `somar` (linha 7)
+Lucas Martins         0,0      0/6  não compilou (E2101 na linha 7: `somma` não foi definido)
+Mariana Freitas       0,0      0/6  não compilou (E2003 na linha 3: tipo incompatível na atribuição)
+Nicolas Barros        0,0      0/6  recusada: nível acima do exercício
+Olívia Ramos         10,0      6/6  
+Pedro Henrique        0,0      0/6  recusada: o corretor não deixa usar o módulo `arquivos`
+Rafaela Campos        1,4      1/6  saída diferente da esperada em 5 testes
+Samuel Teixeira       0,0      0/6  saída diferente da esperada em 6 testes
+Tatiane Moura        10,0      6/6  
+Ulisses Prado         1,4      1/6  saída diferente da esperada em 5 testes
+Vanessa Lopes         1,4      1/6  saída diferente da esperada em 5 testes
+Wagner Silva         10,0      6/6  
+Xavier Gomes         10,0      6/6  
+Yasmin Cardoso       10,0      6/6  
+Zeca Ferreira        10,0      6/6  
+Amanda Ribeiro        1,4      1/6  saída diferente da esperada em 5 testes
+Breno Cavalcanti      8,6      5/6  erro de execução em 1 teste (E3002)
+Camila Araújo        10,0      6/6  
+Daniel Moreira        1,4      1/6  saída diferente da esperada em 5 testes
+30_eduarda_pinto      0,0      0/6  saída diferente da esperada em 6 testes
+31_felipe_rezende    10,0      6/6  
+Giovana Batista       0,0      0/6  laço infinito ou lento demais em 6 testes
+Hugo Monteiro         0,0      0/6  saída diferente da esperada em 6 testes
+Ingrid Vasconcelos   10,0      6/6  
+Júlio César          10,0      6/6  
+Larissa Queiroz      10,0      6/6  
+Mateus Fonseca        0,0      0/6  não compilou (E2050 na linha 3: dicionário não faz parte de Algoritmo…
+Natália Guimarães    10,0      6/6  
+Otávio Sampaio        2,9      2/6  leu mais entradas do que o teste fornece em 2 testes
+Paula Xavier         10,0      6/6  
+
+40 respostas corrigidas em 62 ms, média 5,0

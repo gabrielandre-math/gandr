@@ -1,0 +1,12 @@
+erro[E2001]: o operador `+` não funciona entre texto e inteiro
+ --> idade.gandr:2:9
+  |
+2 | escreva("Idade: " + idade)
+  |         ^^^^^^^^^   ----- isto é inteiro
+  |         |
+  |         isto é texto
+  |
+  = sugestão: para juntar texto com outro valor, use interpolação: "total: ${x}", ou texto(x)
+  = saiba mais: gandr explicar E2001
+
+1 erro encontrado; o programa não foi executado.
