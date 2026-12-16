@@ -345,8 +345,12 @@ impl<'a> Ctx<'a> {
             v.push(Elemento {
                 texto: self.resumo(x),
                 marcas,
+                // só objetos de classe guardam o número entre uma reexecução
+                // e outra; tuplas e vetores dentro do vetor vão pelo valor
                 id: match x {
-                    Visto::Ref(id) => Some(*id),
+                    Visto::Ref(id) if matches!(self.caixa(x), Some(Caixa::Objeto { .. })) => {
+                        Some(*id)
+                    }
                     _ => None,
                 },
                 ..Default::default()

@@ -31,6 +31,28 @@ pub struct No {
     pub forma: Forma,
     /// Uma linha por instrução.
     pub linhas: Vec<String>,
+    /// Onde começa cada instrução do nó no código (a marca que a máquina
+    /// avisa ao observador): o passo que começa num desses pontos está neste nó.
+    pub posicoes: Vec<u32>,
+    /// De onde sai a contagem de execuções do nó (fluxograma vivo).
+    pub conta: Conta,
+    /// Nas decisões com desvio, o rótulo de cada ramo na ordem da cobertura
+    /// (`sim`, `não` ou os casos do `escolha`).
+    pub ramos: Vec<String>,
+}
+
+/// De onde sai quantas vezes um nó rodou, com as contagens da cobertura.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Conta {
+    /// Nó sem instrução própria (início, fim, `tente`).
+    #[default]
+    Nenhuma,
+    /// Quantas vezes a instrução que começa nesta posição rodou.
+    Marca(u32),
+    /// Quantas vezes o desvio desta posição foi avaliado.
+    Desvio(u32),
+    /// Quantas vezes o ramo `n` do desvio desta posição foi tomado.
+    Ramo(u32, usize),
 }
 
 #[derive(Debug, Clone)]
@@ -38,6 +60,8 @@ pub struct Aresta {
     pub de: usize,
     pub para: usize,
     pub rotulo: Option<String>,
+    /// A aresta é o ramo `n` do desvio da posição dada.
+    pub ramo: Option<(u32, usize)>,
 }
 
 #[derive(Debug, Default)]
@@ -62,6 +86,24 @@ struct Construtor {
     tratadores: Vec<Vec<Pendente>>,
     retornos: Vec<Pendente>,
     erros: Vec<Pendente>,
+    /// Posições e contagem do próximo nó criado (ver [`Construtor::marcar`]).
+    posicoes: Vec<u32>,
+    conta: Conta,
+    ramos: Vec<String>,
+}
+
+/// Onde fica a marca de uma instrução (a das declarações exportadas e dos
+/// blocos fica na instrução de dentro), como a cobertura conta.
+pub fn inicio_marcado(i: &Instr) -> u32 {
+    match &i.tipo {
+        InstrK::Exportar(dentro) => inicio_marcado(dentro),
+        InstrK::Bloco(b) => b
+            .instrucoes
+            .first()
+            .map(inicio_marcado)
+            .unwrap_or(i.span.inicio),
+        _ => i.span.inicio,
+    }
 }
 
 fn sim() -> Option<String> {
@@ -231,7 +273,22 @@ impl Construtor {
             tratadores: Vec::new(),
             retornos: Vec::new(),
             erros: Vec::new(),
+            posicoes: Vec::new(),
+            conta: Conta::Nenhuma,
+            ramos: Vec::new(),
         }
+    }
+
+    /// O próximo nó criado fica com estas posições e esta contagem.
+    fn marcar(&mut self, posicoes: Vec<u32>, conta: Conta) {
+        self.posicoes = posicoes;
+        self.conta = conta;
+    }
+
+    /// O próximo nó criado é a decisão do desvio em `pos`, com estes ramos.
+    fn desvio(&mut self, pos: u32, ramos: &[&str]) {
+        self.marcar(vec![pos], Conta::Desvio(pos));
+        self.ramos = ramos.iter().map(|r| r.to_string()).collect();
     }
 
     fn no(&mut self, forma: Forma, linhas: Vec<String>, entrada: Vec<Pendente>) -> usize {
@@ -246,14 +303,28 @@ impl Construtor {
                 }
             })
             .collect();
-        self.g.nos.push(No { forma, linhas });
+        let posicoes = std::mem::take(&mut self.posicoes);
+        let conta = std::mem::take(&mut self.conta);
+        let ramos = std::mem::take(&mut self.ramos);
+        self.g.nos.push(No {
+            forma,
+            linhas,
+            posicoes,
+            conta,
+            ramos,
+        });
         self.ligar(entrada, id);
         id
     }
 
     fn ligar(&mut self, entrada: Vec<Pendente>, para: usize) {
         for (de, rotulo) in entrada {
-            self.g.arestas.push(Aresta { de, para, rotulo });
+            self.g.arestas.push(Aresta {
+                de,
+                para,
+                rotulo,
+                ramo: None,
+            });
         }
     }
 
@@ -261,6 +332,7 @@ impl Construtor {
     /// mesma forma dividem uma caixa.
     fn bloco(&mut self, instrs: &[Instr], mut entrada: Vec<Pendente>) -> Vec<Pendente> {
         let mut acumulado: Vec<String> = Vec::new();
+        let mut posicoes: Vec<u32> = Vec::new();
         let mut forma_acumulada = Forma::Processo;
         for i in instrs {
             if entrada.is_empty() && acumulado.is_empty() {
@@ -273,29 +345,42 @@ impl Construtor {
                 if !acumulado.is_empty()
                     && (!agrupavel || forma != forma_acumulada || acumulado.len() >= MAX_LINHAS)
                 {
+                    self.marcar_grupo(std::mem::take(&mut posicoes));
                     let n = self.no(forma_acumulada, std::mem::take(&mut acumulado), entrada);
                     entrada = vec![(n, None)];
                 }
                 if agrupavel {
                     forma_acumulada = forma;
                     acumulado.push(linha);
+                    posicoes.push(inicio_marcado(i));
                 } else {
+                    self.marcar_grupo(vec![inicio_marcado(i)]);
                     let n = self.no(forma, vec![linha], entrada);
                     entrada = vec![(n, None)];
                 }
                 continue;
             }
             if !acumulado.is_empty() {
+                self.marcar_grupo(std::mem::take(&mut posicoes));
                 let n = self.no(forma_acumulada, std::mem::take(&mut acumulado), entrada);
                 entrada = vec![(n, None)];
             }
             entrada = self.instrucao(i, entrada);
         }
         if !acumulado.is_empty() {
+            self.marcar_grupo(posicoes);
             let n = self.no(forma_acumulada, acumulado, entrada);
             entrada = vec![(n, None)];
         }
         entrada
+    }
+
+    /// Um nó de instruções simples: conta pela primeira delas.
+    fn marcar_grupo(&mut self, posicoes: Vec<u32>) {
+        let conta = posicoes
+            .first()
+            .map_or(Conta::Nenhuma, |&p| Conta::Marca(p));
+        self.marcar(posicoes, conta);
     }
 
     /// Forma da instrução, se ela vira uma caixa simples.
@@ -342,6 +427,7 @@ impl Construtor {
     fn instrucao(&mut self, i: &Instr, entrada: Vec<Pendente>) -> Vec<Pendente> {
         match &i.tipo {
             InstrK::Se { cond, entao, senao } => {
+                self.desvio(i.span.inicio, &["sim", "não"]);
                 let d = self.no(Forma::Decisao, vec![format!("{}?", expr(cond))], entrada);
                 let mut saidas = self.bloco(&entao.instrucoes, vec![(d, sim())]);
                 match senao {
@@ -357,6 +443,7 @@ impl Construtor {
                 senao,
             } => {
                 let rotulo = format!("{} casa {}?", expr(valor), padrao_completo(padrao));
+                self.marcar(vec![i.span.inicio], Conta::Marca(i.span.inicio));
                 let d = self.no(Forma::Decisao, vec![rotulo], entrada);
                 let mut saidas = self.bloco(&entao.instrucoes, vec![(d, sim())]);
                 match senao {
@@ -372,6 +459,7 @@ impl Construtor {
                 rotulo,
             } => {
                 let texto = format!("{} casa {}?", expr(valor), padrao_completo(padrao));
+                self.marcar(vec![i.span.inicio], Conta::Marca(i.span.inicio));
                 let d = self.no(Forma::Decisao, vec![texto], entrada);
                 self.laco_aberto(rotulo);
                 let fim = self.bloco(&corpo.instrucoes, vec![(d, sim())]);
@@ -388,6 +476,10 @@ impl Construtor {
                 casos,
                 padrao,
             } => {
+                let mut ramos: Vec<String> = casos.iter().map(rotulo_caso).collect();
+                ramos.push(if padrao.is_some() { "padrão" } else { "outro" }.into());
+                self.marcar(vec![i.span.inicio], Conta::Desvio(i.span.inicio));
+                self.ramos = ramos;
                 let d = self.no(
                     Forma::Decisao,
                     vec![format!("escolha {}", expr(valor))],
@@ -395,12 +487,7 @@ impl Construtor {
                 );
                 let mut saidas = Vec::new();
                 for c in casos {
-                    let v: Vec<String> = c.padroes.iter().map(padrao_texto).collect();
-                    let mut rotulo = v.join(", ");
-                    if let Some(g) = &c.guarda {
-                        rotulo = format!("{rotulo} se {}", expr(g));
-                    }
-                    let rotulo = encurtar(&rotulo, 30);
+                    let rotulo = rotulo_caso(c);
                     saidas.extend(self.bloco(&c.corpo.instrucoes, vec![(d, Some(rotulo))]));
                 }
                 match padrao {
@@ -416,6 +503,7 @@ impl Construtor {
                 corpo,
                 rotulo,
             } => {
+                self.desvio(i.span.inicio, &["sim", "não"]);
                 let d = self.no(Forma::Decisao, vec![format!("{}?", expr(cond))], entrada);
                 self.laco_aberto(rotulo);
                 let fim = self.bloco(&corpo.instrucoes, vec![(d, sim())]);
@@ -463,6 +551,7 @@ impl Construtor {
                     de: d,
                     para: alvo,
                     rotulo: volta,
+                    ramo: None,
                 });
                 let mut saidas = vec![(d, sai)];
                 saidas.extend(laco.sustar);
@@ -477,6 +566,8 @@ impl Construtor {
                 rotulo,
             } => {
                 let v = &var.nome;
+                let pos = i.span.inicio;
+                self.marcar(Vec::new(), Conta::Ramo(pos, 1));
                 let ini = self.no(
                     Forma::Processo,
                     vec![format!("{v} = {}", expr(inicio))],
@@ -487,6 +578,7 @@ impl Construtor {
                     Some(ExprK::Unaria(OpUn::Neg, _))
                 ) || matches!(passo.as_ref().map(|p| &p.tipo), Some(ExprK::Inteiro(n)) if *n < 0);
                 let op = if negativo { ">=" } else { "<=" };
+                self.desvio(pos, &["sim", "não"]);
                 let d = self.no(
                     Forma::Decisao,
                     vec![format!("{v} {op} {}?", expr(fim))],
@@ -501,6 +593,7 @@ impl Construtor {
                     None => format!("{v}++"),
                     Some(p) => format!("{v} += {}", expr(p)),
                 };
+                self.marcar(Vec::new(), Conta::Ramo(pos, 0));
                 let p = self.no(Forma::Processo, vec![texto_passo], chegada);
                 self.ligar(vec![(p, None)], d);
                 let mut saidas = vec![(d, nao())];
@@ -513,6 +606,7 @@ impl Construtor {
                 corpo,
                 rotulo,
             } => {
+                self.desvio(i.span.inicio, &["sim", "não"]);
                 let d = self.no(
                     Forma::Decisao,
                     vec![format!(
@@ -540,6 +634,7 @@ impl Construtor {
             } => {
                 let entrada = match inicio {
                     Some(ini) => {
+                        self.marcar_grupo(vec![inicio_marcado(ini)]);
                         let n = self.no(Forma::Processo, vec![instrucao(ini)], entrada);
                         vec![(n, None)]
                     }
@@ -549,6 +644,10 @@ impl Construtor {
                     Some(c) => format!("{}?", expr(c)),
                     None => "verdadeiro?".into(),
                 };
+                match cond {
+                    Some(c) => self.desvio(c.span.inicio, &["sim", "não"]),
+                    None => self.marcar(Vec::new(), Conta::Nenhuma),
+                }
                 let d = self.no(Forma::Decisao, vec![pergunta], entrada);
                 self.laco_aberto(rotulo);
                 let fim = self.bloco(&corpo.instrucoes, vec![(d, sim())]);
@@ -557,6 +656,7 @@ impl Construtor {
                 chegada.extend(laco.continuar);
                 match passo {
                     Some(p) => {
+                        self.marcar_grupo(vec![inicio_marcado(p)]);
                         let n = self.no(Forma::Processo, vec![instrucao(p)], chegada);
                         self.ligar(vec![(n, None)], d);
                     }
@@ -567,6 +667,7 @@ impl Construtor {
                 saidas
             }
             InstrK::Retorna(_) => {
+                self.marcar_grupo(vec![i.span.inicio]);
                 let n = self.no(Forma::Processo, vec![instrucao(i)], entrada);
                 self.retornos.push((n, None));
                 Vec::new()
@@ -589,11 +690,13 @@ impl Construtor {
                 Vec::new()
             }
             InstrK::Falhar(_) => {
+                self.marcar_grupo(vec![i.span.inicio]);
                 let n = self.no(Forma::Falha, vec![instrucao(i)], entrada);
                 self.lancar(vec![(n, Some("erro".into()))]);
                 Vec::new()
             }
             InstrK::Assercao { cond, mensagem } => {
+                self.marcar_grupo(vec![i.span.inicio]);
                 let d = self.no(Forma::Decisao, vec![format!("{}?", expr(cond))], entrada);
                 let texto = match mensagem {
                     Some(m) => format!("falhar {}", expr(m)),
@@ -661,6 +764,7 @@ impl Construtor {
                 }
             }
             InstrK::Tendo { valor, decl, corpo } => {
+                self.marcar_grupo(vec![i.span.inicio]);
                 let n = self.no(
                     Forma::Processo,
                     vec![format!("tendo {} como {}", expr(valor), decl.nome)],
@@ -690,6 +794,7 @@ impl Construtor {
             | InstrK::Expr(_)
             | InstrK::Atribuicao { .. }
             | InstrK::Incremento { .. } => {
+                self.marcar_grupo(vec![inicio_marcado(i)]);
                 let n = self.no(forma_simples(i), vec![instrucao(i)], entrada);
                 vec![(n, None)]
             }
@@ -697,9 +802,46 @@ impl Construtor {
     }
 }
 
+/// O rótulo de um caso do `escolha` (o mesmo da aresta).
+fn rotulo_caso(c: &Caso) -> String {
+    let v: Vec<String> = c.padroes.iter().map(padrao_texto).collect();
+    let mut rotulo = v.join(", ");
+    if let Some(g) = &c.guarda {
+        rotulo = format!("{rotulo} se {}", expr(g));
+    }
+    encurtar(&rotulo, 30)
+}
+
+/// O nome (como [`construir`] aceita) da função ou método declarado no nível
+/// de cima do programa que contém a posição `pos`; `None` no programa principal.
+pub fn funcao_em(programa: &Programa, pos: u32) -> Option<String> {
+    let dentro = |s: &gandr_diagnosticos::Span| s.inicio <= pos && pos < s.fim;
+    fn olhar(i: &Instr, dentro: &dyn Fn(&gandr_diagnosticos::Span) -> bool) -> Option<String> {
+        match &i.tipo {
+            InstrK::Exportar(d) => olhar(d, dentro),
+            InstrK::Funcao(f) if dentro(&f.span) || dentro(&i.span) => {
+                f.nome.as_ref().map(|d| d.nome.clone())
+            }
+            InstrK::Classe(c) if dentro(&i.span) => c.membros.iter().find_map(|m| match &m.k {
+                MembroK::Metodo {
+                    funcao,
+                    sem_corpo: false,
+                    ..
+                } if dentro(&m.span) || dentro(&funcao.span) => funcao
+                    .nome
+                    .as_ref()
+                    .map(|d| format!("{}.{}", c.nome.nome, d.nome)),
+                _ => None,
+            }),
+            _ => None,
+        }
+    }
+    programa.instrucoes.iter().find_map(|i| olhar(i, &dentro))
+}
+
 /// Procura uma função pelo nome: no programa, dentro de classes (`Classe.método`
 /// ou só `método`).
-fn achar_funcao<'a>(programa: &'a Programa, nome: &str) -> Option<(String, &'a Funcao)> {
+pub fn achar_funcao<'a>(programa: &'a Programa, nome: &str) -> Option<(String, &'a Funcao)> {
     fn em<'a>(i: &'a Instr, nome: &str, achado: &mut Option<(String, &'a Funcao)>) {
         if achado.is_some() {
             return;
@@ -790,7 +932,14 @@ pub fn construir(programa: &Programa, nome_funcao: Option<&str>) -> Result<Grafo
         let erros = std::mem::take(&mut c.erros);
         c.no(Forma::Terminal, vec!["Erro".into()], erros);
     }
-    Ok(c.g)
+    let mut g = c.g;
+    for a in &mut g.arestas {
+        let no = &g.nos[a.de];
+        if let (Conta::Desvio(pos), Some(r)) = (no.conta, &a.rotulo) {
+            a.ramo = no.ramos.iter().position(|x| x == r).map(|n| (pos, n));
+        }
+    }
+    Ok(g)
 }
 
 // ---------------------------------------------------------------- Mermaid

@@ -156,9 +156,14 @@ pub struct Retrato {
 }
 
 /// Dá números pequenos e estáveis aos objetos entre um retrato e outro.
+///
+/// Os objetos de classe guardam também o número pela ordem de criação, que
+/// é o mesmo em toda reexecução do programa: com [`Numeracao::continuar`],
+/// uma reexecução mostra os objetos com os mesmos números da anterior.
 #[derive(Debug, Default)]
 pub struct Numeracao {
     ids: HashMap<usize, u64>,
+    objetos: HashMap<u64, u64>,
     proximo: u64,
     /// Uma referência fraca a cada valor numerado: enquanto a numeração
     /// existir, o endereço não volta para outro valor (que herdaria o número).
@@ -171,16 +176,37 @@ impl Numeracao {
         self.ids.get(&endereco).copied()
     }
 
-    fn id(&mut self, endereco: usize, v: &Valor) -> u64 {
+    /// Uma numeração para outra execução do mesmo programa: os objetos de
+    /// classe já vistos mantêm os números; os endereços recomeçam.
+    pub fn continuar(&self) -> Numeracao {
+        Numeracao {
+            ids: HashMap::new(),
+            objetos: self.objetos.clone(),
+            proximo: self.proximo,
+            presos: Vec::new(),
+        }
+    }
+
+    /// `criacao` é o número de criação de um objeto de classe.
+    fn id(&mut self, endereco: usize, v: &Valor, criacao: Option<u64>) -> u64 {
         if let Some(id) = self.ids.get(&endereco) {
             return *id;
         }
-        self.proximo += 1;
-        self.ids.insert(endereco, self.proximo);
+        let n = match criacao.and_then(|c| self.objetos.get(&c)) {
+            Some(n) => *n,
+            None => {
+                self.proximo += 1;
+                if let Some(c) = criacao {
+                    self.objetos.insert(c, self.proximo);
+                }
+                self.proximo
+            }
+        };
+        self.ids.insert(endereco, n);
         if let Some(f) = crate::coletor::Fraca::de(v) {
             self.presos.push(f);
         }
-        self.proximo
+        n
     }
 }
 
@@ -453,7 +479,11 @@ impl Vm {
         };
         match end {
             Some(e) => {
-                let id = numeracao.id(e, &v);
+                let criacao = match &v {
+                    Valor::Objeto(o) => Some(o.id),
+                    _ => None,
+                };
+                let id = numeracao.id(e, &v, criacao);
                 pendentes.push((id, v));
                 Visto::Ref(id)
             }

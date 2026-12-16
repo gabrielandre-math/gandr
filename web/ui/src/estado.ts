@@ -34,7 +34,7 @@ export type CaixaDeErro =
   | { tipo: 'compilacao'; erros: Diagnostico[]; titulo?: string }
   | { tipo: 'execucao'; erro: ErroDoPrograma; diagnosticos: Diagnostico[]; titulo?: string };
 
-export const ABAS = ['Saida', 'Problemas', 'Memoria', 'Mesa', 'Diagramas', 'Terminal', 'Testes', 'Exercicio'] as const;
+export const ABAS = ['Saida', 'Problemas', 'Memoria', 'Fluxo', 'Mesa', 'Diagramas', 'Terminal', 'Testes', 'Exercicio'] as const;
 export type Aba = (typeof ABAS)[number];
 
 export interface Preferencias {
@@ -52,6 +52,31 @@ export interface Preferencias {
   densidade: 'confortavel' | 'compacta';
   barraSoIcones: boolean;
   guiaVisto: boolean;
+  /** Troca as animações por mudanças diretas, mesmo sem o pedido do sistema. */
+  reduzirAnimacoes: boolean;
+  /** Passos por segundo do botão Reproduzir. */
+  velocidade: number;
+}
+
+/** As velocidades do botão Reproduzir, em passos por segundo. */
+export const VELOCIDADES = [1, 2, 4, 8, 16] as const;
+
+/**
+ * O fluxograma vivo: o desenho da função que está rodando no passo, com
+ * quantas vezes cada caixa e cada seta rodou até ali.
+ */
+export interface FluxoVivo {
+  rastro: number;
+  passo: number;
+  chave: string;
+  titulo: string;
+  svg: string;
+  /** Uma contagem por `data-no` do desenho (`null`: sem instrução). */
+  nos: (number | null)[];
+  /** Uma contagem por `data-aresta` do desenho. */
+  arestas: (number | null)[];
+  atual: number | null;
+  erro: string;
 }
 
 /**
@@ -176,6 +201,11 @@ export interface Estado {
   mesa: Mesa | null;
   avisoRastro: string;
   tocando: boolean;
+  /** Linhas marcadas para parar (contagem, para os botões mostrarem o estado). */
+  paradas: number;
+  fluxo: FluxoVivo | null;
+  /** A chave do fluxograma fixado ('' segue a execução). */
+  fluxoFixo: string;
 
   diagramaOpcoes: { valor: string; rotulo: string }[];
   diagramaEscolha: string;
@@ -226,6 +256,8 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   densidade: 'confortavel',
   barraSoIcones: false, // barra de cima só com ícones
   guiaVisto: false, // o guia de primeiros passos já foi visto ou pulado
+  reduzirAnimacoes: false, // sem movimento nas trocas de estrutura e de painel
+  velocidade: 2, // passos por segundo do Reproduzir
 };
 
 export const useEstado = create<Estado>(() => ({
@@ -257,6 +289,9 @@ export const useEstado = create<Estado>(() => ({
   mesa: null,
   avisoRastro: '',
   tocando: false,
+  paradas: 0,
+  fluxo: null,
+  fluxoFixo: '',
   diagramaOpcoes: [],
   diagramaEscolha: 'classes',
   diagramaSvg: '',

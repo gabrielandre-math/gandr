@@ -156,6 +156,10 @@ export function Mesa() {
   }
 
   const colunas = mesa?.colunas || [];
+  // com passos em mais de um arquivo (a biblioteca, um módulo do projeto),
+  // cada linha diz de que arquivo é
+  const variosArquivos = new Set(linhas.map((l) => l.arquivo)).size > 1;
+  const nomeCurto = (a: string) => a.replace(/^.*\//, '').replace(/\.gandr$/, '');
   const temSaida = linhas.some((l) => l.saida);
 
   const conferir = () => {
@@ -294,8 +298,9 @@ export function Mesa() {
                   }}
                 >
                   <td className="mesa-num">
-                    <button type="button" className="mesa-ir" onClick={() => c.irParaLinhaDaMesa(l)} aria-label={`Ir para a linha ${l.linha}, passo ${l.passo}`}>
+                    <button type="button" className="mesa-ir" onClick={() => c.irParaLinhaDaMesa(l)} aria-label={`Ir para a linha ${l.linha}${variosArquivos ? ` de ${l.arquivo}` : ''}, passo ${l.passo}`}>
                       {l.linha}
+                      {variosArquivos && <span className="mesa-arquivo">{nomeCurto(l.arquivo)}</span>}
                     </button>
                   </td>
                   {colunas.map((col) => {

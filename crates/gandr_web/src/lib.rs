@@ -38,7 +38,10 @@ pub use entrada_web::executar_interativo;
 pub use projeto::{Mapa, ProjetoWeb};
 pub use terminal::{repl_avaliar, repl_reiniciar};
 pub use testador_web::testar_projeto;
-pub use viagem_web::{viagem_csv, viagem_fechar, viagem_gravar, viagem_mesa, viagem_passos};
+pub use viagem_web::{
+    viagem_csv, viagem_fechar, viagem_fluxo, viagem_gravar, viagem_mesa, viagem_passos,
+    viagem_procurar,
+};
 
 /// Nome do arquivo do editor (aparece nas mensagens e no rastro).
 pub const NOME_ARQUIVO: &str = "programa.gandr";

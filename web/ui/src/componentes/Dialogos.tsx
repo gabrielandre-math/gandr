@@ -445,6 +445,9 @@ function DialogoPreferencias() {
         <Chave id="prefLembrarPainel" marcado={p.lembrarPainel} aoMudar={(v) => c.mudarPreferencias({ lembrarPainel: v })}>
           Abrir no último painel usado (Saída, Memória, Terminal...)
         </Chave>
+        <Chave id="prefReduzirAnimacoes" marcado={p.reduzirAnimacoes} aoMudar={(v) => c.mudarPreferencias({ reduzirAnimacoes: v })}>
+          Reduzir animações: as estruturas e os painéis mudam sem deslizar
+        </Chave>
       </div>
       <footer className="acoes-janela">
         <Botao variante="fantasma" id="btPreferenciasPadrao" onClick={c.preferenciasPadrao}>Voltar ao padrão</Botao>

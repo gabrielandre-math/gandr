@@ -24,7 +24,7 @@
 mod camadas;
 mod classes;
 mod classes_svg;
-mod fluxo;
+pub mod fluxo;
 mod fluxo_svg;
 mod svg;
 mod texto;
@@ -91,6 +91,17 @@ pub fn fluxograma(
         Formato::Svg => fluxo_svg::desenhar(&grafo),
         _ => fluxo::mermaid(&grafo),
     })
+}
+
+/// Fluxograma em SVG para acompanhar a execução: o grafo (com as posições e
+/// as contagens de cada nó) e o desenho com os lugares das contagens.
+pub fn fluxograma_vivo(
+    programa: &Programa,
+    nome_funcao: Option<&str>,
+) -> Result<(fluxo::Grafo, String), String> {
+    let grafo = fluxo::construir(programa, nome_funcao)?;
+    let svg = fluxo_svg::desenhar_com(&grafo, true);
+    Ok((grafo, svg))
 }
 
 #[cfg(test)]
