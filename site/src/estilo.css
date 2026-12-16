@@ -528,15 +528,40 @@ section {
   display: flex;
   flex-direction: column;
 }
-.app-aba-arquivo {
-  align-self: flex-start;
+.app-arquivos {
+  display: flex;
+  gap: 2px;
   margin: 10px 0 0 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.app-arquivos::-webkit-scrollbar {
+  display: none;
+}
+.app-arquivo {
+  flex: none;
   padding: 5px 12px;
+  border: 0;
+  border-radius: 7px 7px 0 0;
+  background: transparent;
   font-family: var(--mono);
   font-size: 12px;
+  color: var(--texto-3);
+  cursor: pointer;
+  transition:
+    color 0.2s,
+    background-color 0.2s;
+}
+.app-arquivo:hover {
+  color: var(--texto-2);
+}
+.app-arquivo.ativo {
   color: var(--texto);
   background: var(--sup-3);
-  border-radius: 7px 7px 0 0;
+}
+.app-arquivo:focus-visible {
+  outline: 2px solid var(--verde);
+  outline-offset: -2px;
 }
 .editor-moldura {
   position: relative;
@@ -1331,6 +1356,108 @@ section {
   font-weight: 580;
 }
 
+/* ------------------------------------------------------------------ terminal (comandos) */
+
+.comandos {
+  padding: clamp(80px, 10vw, 140px) 0;
+  border-top: 1px solid var(--linha);
+}
+.comandos-grade {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: clamp(32px, 5vw, 72px);
+  align-items: start;
+}
+.comandos-lista {
+  position: sticky;
+  top: 96px;
+}
+.comandos-lista ul {
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+}
+.comandos-lista li a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+  font-family: var(--mono);
+  font-size: 13.5px;
+  color: var(--texto-3);
+  text-decoration: none;
+  transition: color 0.25s;
+}
+.comandos-lista li a::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--verde);
+  opacity: 0;
+  transform: scale(0.4);
+  transition: opacity 0.25s, transform 0.25s;
+}
+.comandos-lista li a:hover {
+  color: var(--texto-2);
+}
+.comandos-lista li a.ativo {
+  color: var(--texto);
+}
+.comandos-lista li a.ativo::before {
+  opacity: 1;
+  transform: none;
+}
+.comandos-todos {
+  font-size: 14px;
+  color: var(--texto-2);
+}
+.cmd-cartao {
+  padding: 40px 0;
+  border-top: 1px solid var(--linha);
+  scroll-margin-top: 96px;
+}
+.cmd-cartao:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.cmd-cartao h3 {
+  margin: 0 0 10px;
+  font-size: 19px;
+  font-weight: 560;
+}
+.cmd-cartao h3 code {
+  font-family: var(--mono);
+}
+.cmd-cartao > p {
+  margin: 0 0 22px;
+  max-width: 620px;
+  color: var(--texto-2);
+}
+.cmd-arquivo {
+  margin-bottom: 12px;
+  border: 1px solid var(--linha);
+  border-radius: 12px;
+  background: var(--sup);
+  overflow: hidden;
+}
+.cmd-arquivo-nome {
+  margin: 0;
+  padding: 9px 18px;
+  border-bottom: 1px solid var(--linha);
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--texto-3);
+}
+.cmd-arquivo .codigo {
+  padding: 14px 0;
+  overflow-x: auto;
+}
+.cmd-terminal {
+  max-height: 30em;
+  overflow: auto;
+}
+
 /* ------------------------------------------------------------------ desempenho */
 
 .desempenho {
@@ -1426,6 +1553,55 @@ section {
 .leg-depois {
   background: var(--verde);
 }
+.corrida-barra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0 10px;
+  border-bottom: 1px solid var(--linha);
+  margin-bottom: 4px;
+}
+.corrida-relogio {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--texto-2);
+  font-variant-numeric: tabular-nums;
+}
+.corrida-repetir {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  border: 1px solid var(--linha);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--texto-2);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition:
+    color 0.2s,
+    border-color 0.2s;
+}
+.corrida-repetir:hover:not(:disabled) {
+  color: var(--texto);
+  border-color: var(--linha-forte);
+}
+.corrida-repetir:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.corrida-repetir:focus-visible {
+  outline: 2px solid var(--verde);
+  outline-offset: 2px;
+}
+.barra-valores.rodando {
+  font-style: italic;
+}
+.nota-metodo {
+  margin-top: 10px;
+  font-size: 12.5px;
+}
 .barras {
   display: grid;
   gap: 2px;
@@ -1490,6 +1666,98 @@ section {
 }
 .nota a {
   color: var(--texto-2);
+}
+
+/* ------------------------------------------------------------------ comparação */
+
+.visualmente-oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.comparacao {
+  padding: clamp(80px, 10vw, 140px) 0;
+  border-top: 1px solid var(--linha);
+}
+.tabela-janela {
+  overflow-x: auto;
+}
+.tabela {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: collapse;
+  font-size: 14.5px;
+}
+.tabela th,
+.tabela td {
+  padding: 15px 16px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--linha);
+}
+.tabela thead th {
+  font-weight: 560;
+  color: var(--texto);
+  border-bottom-color: var(--texto-3);
+}
+.tabela tbody th {
+  width: 32%;
+  font-weight: 450;
+  color: var(--texto);
+}
+.tabela td {
+  color: var(--texto-2);
+}
+.tabela .tab-grupo th {
+  padding-top: 34px;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--texto-3);
+}
+.tabela .tab-gandr {
+  background: var(--sup-2);
+}
+.tabela thead .tab-gandr {
+  color: var(--verde);
+}
+.tab-sim {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--texto);
+}
+.tab-sim svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--verde);
+}
+.tab-nao {
+  color: var(--texto-3);
+}
+.tabela-recolhida .tab-extra {
+  display: none;
+}
+.tabela-mais {
+  margin-top: 22px;
+  padding: 9px 16px;
+  border: 1px solid var(--linha);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--texto);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.tabela-mais:hover {
+  border-color: var(--texto-3);
+}
+.tabela-mais:focus-visible {
+  outline: 2px solid var(--verde);
+  outline-offset: 2px;
 }
 
 /* ------------------------------------------------------------------ professores */
@@ -1778,6 +2046,20 @@ section {
 }
 
 @media (max-width: 860px) {
+  .comandos-grade {
+    grid-template-columns: 1fr;
+  }
+  .comandos-lista {
+    position: static;
+  }
+  .comandos-lista ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 18px;
+  }
+  .comandos-lista li a::before {
+    display: none;
+  }
   .heroi-rodape {
     flex-direction: column;
     align-items: flex-start;

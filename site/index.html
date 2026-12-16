@@ -49,6 +49,7 @@
           <a href="#lado">C# e Java</a>
           <a href="#ferramentas">Ferramentas</a>
           <a href="#desempenho">Desempenho</a>
+          <a href="#comparacao">Comparação</a>
           <a href="#professores">Professores</a>
         </nav>
         <div class="topo-acoes">
@@ -89,7 +90,7 @@
           <div class="app" id="app-heroi" aria-label="Editor do Gandr: uma classe sendo escrita, com o diagrama de classes ao lado. Depois da demonstração, o código pode ser editado e executado.">
             <div class="app-barra">
               <span class="app-logo">gandr<span class="logo-ponto"></span></span>
-              <span class="app-projeto"><span class="apagado">projeto</span> banco</span>
+              <span class="app-projeto"><span class="apagado">projeto</span> <span class="app-projeto-nome">banco</span></span>
               <span class="app-botoes">
                 <button class="app-botao app-executar" type="button" data-executar>
                   <svg class="icone-executar" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 2l7 4-7 4z" /></svg>
@@ -102,7 +103,13 @@
             </div>
             <div class="app-corpo">
               <div class="app-editor">
-                <div class="app-aba-arquivo">conta.gandr</div>
+                <div class="app-arquivos" role="tablist" aria-label="Exemplos para abrir no editor">
+                  <button class="app-arquivo ativo" type="button" role="tab" aria-selected="true" data-arquivo="conta">conta.gandr</button>
+                  <button class="app-arquivo" type="button" role="tab" aria-selected="false" data-arquivo="animais">animais.gandr</button>
+                  <button class="app-arquivo" type="button" role="tab" aria-selected="false" data-arquivo="notas">notas.gandr</button>
+                  <button class="app-arquivo" type="button" role="tab" aria-selected="false" data-arquivo="hanoi">hanoi.gandr</button>
+                  <button class="app-arquivo" type="button" role="tab" aria-selected="false" data-arquivo="palavras">palavras.gandr</button>
+                </div>
                 <div class="editor-moldura">
                   <pre class="codigo codigo-heroi" aria-hidden="true"></pre>
                   <textarea class="editor-texto" data-lenis-prevent spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="Código em Gandr. Edite e use o botão Executar, ou Ctrl+Enter. Esc sai do editor." hidden></textarea>
@@ -132,8 +139,8 @@
             <span class="numero-rotulo">programas de conformidade conferidos a cada mudança no código</span>
           </div>
           <div class="numero" data-surgir>
-            <span class="numero-valor" data-contar="188">188</span>
-            <span class="numero-rotulo">códigos de erro, cada um com explicação longa em <code>gandr explicar</code></span>
+            <span class="numero-valor" data-contar="192">192</span>
+            <span class="numero-rotulo">códigos de erro, aviso e dica, cada um com explicação longa em <code>gandr explicar</code></span>
           </div>
           <div class="numero" data-surgir>
             <span class="numero-valor" data-contar="29">29</span>
@@ -326,11 +333,100 @@
         </div>
       </section>
 
+      <!-- Terminal -->
+      <section class="comandos" id="terminal">
+        <div class="largura">
+          <div class="secao-cabeca">
+            <p class="secao-indice">4.0 Terminal</p>
+            <h2 class="secao-titulo" data-dividir>Rodar, testar, formatar e traduzir, <span class="apagado">com o mesmo executável.</span></h2>
+            <p class="secao-sub" data-surgir>
+              O <code>gandr</code> do terminal tem os comandos que um curso usa do primeiro programa à entrega do trabalho.
+              Cada saída abaixo foi gravada rodando o comando, e um script do site roda tudo de novo para conferir.
+            </p>
+          </div>
+          <div class="comandos-grade">
+            <nav class="comandos-lista" aria-label="Comandos">
+              <ul>
+              <li><a href="#cmd-executar" data-cmd="executar">gandr executar</a></li>
+              <li><a href="#cmd-rastrear" data-cmd="rastrear">gandr rastrear</a></li>
+              <li><a href="#cmd-testar" data-cmd="testar">gandr testar</a></li>
+              <li><a href="#cmd-formatar" data-cmd="formatar">gandr formatar</a></li>
+              <li><a href="#cmd-traduzir" data-cmd="traduzir">gandr traduzir</a></li>
+              <li><a href="#cmd-compilar" data-cmd="compilar">gandr compilar</a></li>
+              <li><a href="#cmd-explicar" data-cmd="explicar">gandr explicar</a></li>
+              </ul>
+              <a class="comandos-todos" href="https://github.com/gabrielandre-math/gandr#linha-de-comando">Lista completa de comandos</a>
+            </nav>
+            <div class="comandos-cartoes">
+            <article class="cmd-cartao" id="cmd-executar" data-cmd-cartao="executar">
+              <h3><code>gandr executar</code></h3>
+              <p>Roda o programa. Com <code>--medir</code>, conta comparações, trocas, atribuições e passos, para comparar dois algoritmos pelo que fazem e não só pelo tempo.</p>
+              <div class="cmd-arquivo">
+                <p class="cmd-arquivo-nome">notas.gandr</p>
+                <pre class="codigo" data-cmd-fonte="notas.gandr"></pre>
+              </div>
+              <pre class="terminal cmd-terminal" data-cmd-saida="1-executar"></pre>
+            </article>
+            <article class="cmd-cartao" id="cmd-rastrear" data-cmd-cartao="rastrear">
+              <h3><code>gandr rastrear</code></h3>
+              <p>Conta em português o que cada linha fez com a memória, como um teste de mesa escrito.</p>
+              <div class="cmd-arquivo">
+                <p class="cmd-arquivo-nome">soma.gandr</p>
+                <pre class="codigo" data-cmd-fonte="soma.gandr"></pre>
+              </div>
+              <pre class="terminal cmd-terminal" data-cmd-saida="2-rastrear"></pre>
+            </article>
+            <article class="cmd-cartao" id="cmd-testar" data-cmd-cartao="testar">
+              <h3><code>gandr testar</code></h3>
+              <p>Roda os testes do arquivo, como o JUnit no Java e o xUnit no C#, sem instalar mais nada.</p>
+              <div class="cmd-arquivo">
+                <p class="cmd-arquivo-nome">fatorial.teste.gandr</p>
+                <pre class="codigo" data-cmd-fonte="fatorial.teste.gandr"></pre>
+              </div>
+              <pre class="terminal cmd-terminal" data-cmd-saida="3-testar"></pre>
+            </article>
+            <article class="cmd-cartao" id="cmd-formatar" data-cmd-cartao="formatar">
+              <h3><code>gandr formatar</code></h3>
+              <p>Deixa o código no estilo padrão: espaços, chaves e recuo. Com <code>--verificar</code>, só aponta o que está fora.</p>
+              <div class="cmd-arquivo">
+                <p class="cmd-arquivo-nome">bagunca.gandr</p>
+                <pre class="codigo" data-cmd-fonte="bagunca.gandr"></pre>
+              </div>
+              <pre class="terminal cmd-terminal" data-cmd-saida="4-formatar"></pre>
+            </article>
+            <article class="cmd-cartao" id="cmd-traduzir" data-cmd-cartao="traduzir">
+              <h3><code>gandr traduzir</code></h3>
+              <p>Abre um algoritmo do VisuAlg (<code>.alg</code>) ou do Portugol Studio (<code>.por</code>) como Gandr. Também traduz Gandr para Python e JavaScript.</p>
+              <div class="cmd-arquivo">
+                <p class="cmd-arquivo-nome">media.alg</p>
+                <pre class="codigo" data-cmd-fonte="media.alg"></pre>
+              </div>
+              <pre class="terminal cmd-terminal" data-cmd-saida="5-traduzir"></pre>
+            </article>
+            <article class="cmd-cartao" id="cmd-compilar" data-cmd-cartao="compilar">
+              <h3><code>gandr compilar</code></h3>
+              <p>Gera um executável que roda em outra máquina sem o Gandr instalado.</p>
+              <div class="cmd-arquivo">
+                <p class="cmd-arquivo-nome">hanoi.gandr</p>
+                <pre class="codigo" data-cmd-fonte="hanoi.gandr"></pre>
+              </div>
+              <pre class="terminal cmd-terminal" data-cmd-saida="6-compilar"></pre>
+            </article>
+            <article class="cmd-cartao" id="cmd-explicar" data-cmd-cartao="explicar">
+              <h3><code>gandr explicar</code></h3>
+              <p>Mostra a explicação longa de cada código de erro, aviso e dica, com um exemplo errado e o mesmo exemplo certo.</p>
+              <pre class="terminal cmd-terminal" data-cmd-saida="7-explicar"></pre>
+            </article>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- Desempenho -->
       <section class="desempenho" id="desempenho">
         <div class="largura">
           <div class="secao-cabeca">
-            <p class="secao-indice">4.0 Desempenho</p>
+            <p class="secao-indice">5.0 Desempenho</p>
             <h2 class="secao-titulo" data-dividir>Escrito em Rust, <span class="apagado">num executável só.</span></h2>
             <p class="secao-sub" data-surgir>
               Analisador, verificador de tipos, máquina virtual, compilação para código de máquina, servidor de linguagem,
@@ -341,8 +437,8 @@
 
           <div class="desempenho-grade">
             <div class="medida medida-grande" data-surgir>
-              <span class="medida-valor">42<small>x</small></span>
-              <span class="medida-rotulo">mais rápido que o Python 3.13 num laço <code>enquanto</code> de 10 milhões de voltas: 15 ms contra 639 ms, com a mesma saída e a mesma contagem de passos do interpretador</span>
+              <span class="medida-valor">44<small>x</small></span>
+              <span class="medida-rotulo">mais rápido que o Python 3.13 num laço <code>enquanto</code> de 10 milhões de voltas: 18 ms contra 798 ms, com a mesma saída e a mesma contagem de passos do interpretador</span>
             </div>
             <div class="medida" data-surgir>
               <span class="medida-valor">3<small> ms</small></span>
@@ -353,26 +449,88 @@
               <span class="medida-rotulo">o executável inteiro, com compilação nativa, servidor de linguagem, depurador, corretor e 12 dialetos</span>
             </div>
             <div class="medida" data-surgir>
-              <span class="medida-valor">11<small> ms</small></span>
-              <span class="medida-rotulo">para o Fibonacci recursivo de 30, que leva 85 ms no Python 3.13 e 182 ms no interpretador do próprio Gandr</span>
+              <span class="medida-valor">12<small> ms</small></span>
+              <span class="medida-rotulo">para o Fibonacci recursivo de 30, que leva 103 ms no Python 3.13 e 226 ms no interpretador do próprio Gandr</span>
             </div>
           </div>
 
           <div class="grafico" data-surgir>
             <div class="grafico-cabeca">
-              <h3>Os 11 programas de <code>benchmarks/</code> no Gandr e no Python 3.13, com o mesmo algoritmo e a mesma saída</h3>
+              <h3>Os 11 programas de <code>benchmarks/</code> no Gandr e no Python 3.13, com o mesmo algoritmo e a mesma saída, no tempo que cada um levou</h3>
               <p class="grafico-legenda"><span class="leg leg-antes"></span>Python <span class="leg leg-depois"></span>Gandr</p>
+            </div>
+            <div class="corrida-barra">
+              <span class="corrida-relogio" aria-hidden="true">0 ms</span>
+              <button class="corrida-repetir" type="button">
+                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 8a5 5 0 1 0 1.6-3.7M3 2.5v2.8h2.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                Rodar de novo
+              </button>
             </div>
             <div class="barras" role="table" aria-label="Tempo mínimo em milissegundos, Python e Gandr"></div>
             <p class="nota">
-              Onde o trecho que mais roda é numérico, a compilação nativa deixa o Gandr de 7 a 42 vezes mais rápido que o
-              Python. Objetos, dicionários e textos ainda rodam no interpretador, e ali o Python vence; a máquina de
-              registradores é o próximo passo. Menor tempo de 5 execuções com <code>benchmarks/comparar.py --rodadas 5</code>,
-              cada uma num processo novo, contando a abertura do programa, em 16/12/2026, Intel Xeon 2,3 GHz com 4 núcleos,
-              Linux. Tabela completa e método em
+              Onde o trecho que mais roda é numérico, a compilação nativa deixa o Gandr de 8 a 44 vezes mais rápido que o
+              Python, e na ordenação ele ganha por 1,6 vez. Nos métodos de objeto os dois empatam. Com campos de objeto,
+              funções passadas a <code>mapear</code> e <code>filtrar</code>, textos, dicionários e o coletor de memória, o
+              Python ainda vence, de 1,3 a 3,6 vezes.
+            </p>
+            <p class="nota nota-metodo">
+              Linux x64, Intel Xeon 2,1 GHz com 4 núcleos, Python 3.13.18 e o Gandr da main de 16/12/2026. Menor tempo de
+              7 execuções, cada uma num processo novo, contando abrir e compilar o programa; a saída das duas linguagens é
+              conferida com o arquivo <code>.saida</code>. Para reproduzir:
+              <a href="https://github.com/gabrielandre-math/gandr/blob/main/benchmarks/comparar.py">benchmarks/comparar.py --rodadas 7</a>.
+              Histórico e método em
               <a href="https://github.com/gabrielandre-math/gandr/blob/main/benchmarks/RESULTADOS.md">benchmarks/RESULTADOS.md</a>.
             </p>
           </div>
+        </div>
+      </section>
+
+      <!-- Comparação -->
+      <section class="comparacao" id="comparacao">
+        <div class="largura">
+          <div class="secao-cabeca">
+            <p class="secao-indice">6.0 Comparação</p>
+            <h2 class="secao-titulo" data-dividir>Gandr, VisuAlg, Portugol Studio e Python, <span class="apagado">lado a lado.</span></h2>
+            <p class="secao-sub" data-surgir>
+              O VisuAlg e o Portugol Studio aparecem nas primeiras aulas de muitos cursos, e o Python costuma vir logo
+              depois. A tabela compara o que cada um tem hoje.
+            </p>
+          </div>
+          <div class="tabela-janela" data-surgir>
+            <table class="tabela">
+              <caption class="visualmente-oculto">Recursos do Gandr, do VisuAlg 3.0, do Portugol Studio e do Python 3.13</caption>
+              <thead>
+                <tr><th scope="col"><span class="visualmente-oculto">Recurso</span></th><th scope="col" class="tab-gandr">Gandr</th><th scope="col">VisuAlg 3.0</th><th scope="col">Portugol Studio</th><th scope="col">Python 3.13</th></tr>
+              </thead>
+              <tbody>
+                <tr class="tab-grupo"><th colspan="5" scope="colgroup">Para quem está começando</th></tr>
+                <tr><th scope="row">Palavras-chave em português</th><td class="tab-gandr"><span class="tab-sim"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Sim</span></td><td><span class="tab-sim"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Sim</span></td><td><span class="tab-sim"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Sim</span></td><td><span class="tab-nao">Não</span></td></tr>
+                <tr><th scope="row">Mensagens de erro em português</th><td class="tab-gandr"><span class="tab-sim"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Sim</span></td><td><span class="tab-sim"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Sim</span></td><td><span class="tab-sim"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Sim</span></td><td><span class="tab-nao">Não</span></td></tr>
+                <tr><th scope="row">Depurador passo a passo com as variáveis</th><td class="tab-gandr"><span class="tab-sim"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Sim</span></td><td><span class="tab-sim"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Sim</span></td><td><span class="tab-sim"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Sim</span></td><td><span class="tab-sim"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Sim, com o <code>pdb</code></span></td></tr>
+                <tr><th scope="row">Teste de mesa que o aluno preenche e o editor confere</th><td class="tab-gandr"><span class="tab-sim"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Sim</span></td><td><span class="tab-nao">Não</span></td><td><span class="tab-nao">Não</span></td><td><span class="tab-nao">Não</span></td></tr>
+                <tr class="tab-grupo"><th colspan="5" scope="colgroup">Linguagem</th></tr>
+                <tr><th scope="row">Funções</th><td class="tab-gandr"><span class="tab-sim"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Sim</span></td><td><span class="tab-sim"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Sim</span></td><td><span class="tab-sim"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Sim</span></td><td><span class="tab-sim"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Sim</span></td></tr>
+                <tr><th scope="row">Classes e herança</th><td class="tab-gandr"><span class="tab-sim"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Sim</span></td><td><span class="tab-nao">Não</span></td><td><span class="tab-nao">Não</span></td><td><span class="tab-sim"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Sim</span></td></tr>
+                <tr class="tab-extra"><th scope="row">Listas e dicionários que crescem</th><td class="tab-gandr"><span class="tab-sim"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Sim</span></td><td><span class="tab-nao">Vetores de 1 e 2 dimensões</span></td><td><span class="tab-nao">Vetores e matrizes</span></td><td><span class="tab-sim"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Sim</span></td></tr>
+                <tr class="tab-extra"><th scope="row">Testes automáticos sem instalar nada</th><td class="tab-gandr"><span class="tab-sim"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Sim, <code>gandr testar</code></span></td><td><span class="tab-nao">Não</span></td><td><span class="tab-nao">Não</span></td><td><span class="tab-sim"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Sim, o <code>unittest</code></span></td></tr>
+                <tr class="tab-grupo"><th colspan="5" scope="colgroup">Ferramentas</th></tr>
+                <tr class="tab-extra"><th scope="row">Diagramas UML gerados do código</th><td class="tab-gandr"><span class="tab-sim"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Sim, os 14 da UML 2.5</span></td><td><span class="tab-nao">Não</span></td><td><span class="tab-nao">Não</span></td><td><span class="tab-nao">Não</span></td></tr>
+                <tr class="tab-extra"><th scope="row">Gera um executável</th><td class="tab-gandr"><span class="tab-sim"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Sim</span></td><td><span class="tab-nao">Não, exporta para Pascal</span></td><td><span class="tab-nao">Não</span></td><td><span class="tab-nao">Só com ferramenta de fora</span></td></tr>
+                <tr class="tab-extra"><th scope="row">Abre programas do VisuAlg e do Portugol Studio</th><td class="tab-gandr"><span class="tab-sim"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Sim</span></td><td><span class="tab-nao">Só os dele</span></td><td><span class="tab-nao">Só os dele</span></td><td><span class="tab-nao">Não</span></td></tr>
+                <tr class="tab-extra"><th scope="row">Corretor de exercícios para a turma</th><td class="tab-gandr"><span class="tab-sim"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Sim, <code>gandr corrigir</code></span></td><td><span class="tab-nao">Não</span></td><td><span class="tab-nao">Não</span></td><td><span class="tab-nao">Não</span></td></tr>
+                <tr class="tab-extra"><th scope="row">Sistemas</th><td class="tab-gandr">Windows, macOS, Linux e navegador</td><td>Windows; Linux pelo Wine</td><td>Windows, macOS e Linux</td><td>Windows, macOS e Linux</td></tr>
+              </tbody>
+            </table>
+            <button class="tabela-mais" type="button" aria-expanded="false" hidden>Mostrar todas as linhas</button>
+          </div>
+          <p class="nota nota-metodo">
+            Fontes: o <a href="https://cin.ufpe.br/~rrbs/AC_/LinguagemPortuguesEstruturado/VisualG_Tutorial.pdf">tutorial do VisuAlg</a>
+            e a <a href="https://sourceforge.net/projects/visualg30">página da versão 3.0.7</a>; o artigo
+            <a href="https://sol.sbc.org.br/index.php/wei/article/view/10954">Portugol Studio: Uma IDE para Iniciantes em Programação</a>
+            (WEI 2014), que diz que a linguagem não tem orientação a objetos; a documentação do
+            <a href="https://docs.python.org/3/library/pdb.html">pdb</a> e do
+            <a href="https://docs.python.org/3/library/unittest.html">unittest</a>.
+          </p>
         </div>
       </section>
 
@@ -380,7 +538,7 @@
       <section class="professores" id="professores">
         <div class="largura">
           <div class="secao-cabeca">
-            <p class="secao-indice">5.0 Professores</p>
+            <p class="secao-indice">7.0 Professores</p>
             <h2 class="secao-titulo" data-dividir>Corretor automático <span class="apagado">e níveis por disciplina.</span></h2>
           </div>
 
@@ -420,7 +578,7 @@
       <section class="roteiro" id="roteiro">
         <div class="largura">
           <div class="secao-cabeca">
-            <p class="secao-indice">6.0 Roteiro</p>
+            <p class="secao-indice">8.0 Roteiro</p>
             <h2 class="secao-titulo" data-dividir>Pronto na versão atual <span class="apagado">e o próximo passo.</span></h2>
           </div>
           <ol class="roteiro-lista">
@@ -435,7 +593,14 @@
               <span class="roteiro-estado roteiro-pronto">pronto</span>
               <div>
                 <h3>Compilação nativa</h3>
-                <p>Funções numéricas e laços que dão muitas voltas viram código de máquina durante a execução, com os mesmos erros, mensagens e contadores do interpretador.</p>
+                <p>Funções numéricas, laços, vetores, métodos e campos de objetos e as funções passadas a <code>mapear</code> e <code>filtrar</code> viram código de máquina durante a execução, com os mesmos erros, mensagens e contadores do interpretador.</p>
+              </div>
+            </li>
+            <li data-surgir>
+              <span class="roteiro-estado roteiro-pronto">pronto</span>
+              <div>
+                <h3>Paralelismo</h3>
+                <p><code>tarefa</code>, <code>aguardar</code> e <code>paralelo para cada</code> dividem o trabalho entre os núcleos do computador, com a saída na ordem do laço comum. O verificador recusa gravar fora do corpo do laço. Com 4 núcleos, os três programas medidos ficaram de 2,6 a 2,8 vezes mais rápidos.</p>
               </div>
             </li>
             <li data-surgir>
@@ -449,7 +614,7 @@
               <span class="roteiro-estado">próximo passo</span>
               <div>
                 <h3>Máquina de registradores</h3>
-                <p>Objetos, vetores, dicionários e textos ainda rodam no interpretador de pilha. A próxima etapa de desempenho troca a máquina virtual por uma de registradores, com valores compactos.</p>
+                <p>Com campos de objeto, dicionários, textos e o coletor de memória, o Python ainda é mais rápido. A próxima etapa de desempenho troca a máquina virtual por uma de registradores, com valores compactos.</p>
               </div>
             </li>
           </ol>

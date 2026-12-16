@@ -1,0 +1,1 @@
+gandr traduzir media.alg

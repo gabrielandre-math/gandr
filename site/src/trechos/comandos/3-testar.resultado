@@ -1,0 +1,7 @@
+$ gandr testar fatorial.teste.gandr
+fatorial.teste.gandr
+  ✓ de 0 e de 1 (0,0 ms)
+  ✓ de 5 (0,0 ms)
+  ✓ de 10 (0,0 ms)
+
+3 testes, 3 passaram (1,4 ms)
