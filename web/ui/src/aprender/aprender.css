@@ -15,6 +15,22 @@
   outline: none;
 }
 
+/* Os botões daqui são texto: sem o fundo, a borda e o relevo que o sistema dá a um <button> (no app de
+ * computador o WebKit desenha um botão nativo cinza). :where() deixa a especificidade em zero, então
+ * as regras de cada parte valem por cima. */
+:where(.aprender button:not(.bt)) {
+  appearance: none;
+  -webkit-appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  text-align: inherit;
+  font: inherit;
+  color: inherit;
+}
+
 /* ----- barra de cima ----- */
 .ap-topo {
   display: grid;
@@ -57,6 +73,8 @@
   justify-self: center;
 }
 .ap-busca input {
+  appearance: none;
+  -webkit-appearance: none;
   width: 100%;
   height: 34px;
   padding: 0 36px 0 34px;
@@ -226,6 +244,7 @@
 .ap-indice-item[aria-current='page'] {
   color: var(--texto);
   font-weight: 580;
+  background: var(--superficie-2);
 }
 .ap-indice-item[aria-current='page']::before {
   content: '';
@@ -818,11 +837,14 @@ button.ap-arquivo:hover {
   margin: 0;
   padding: 0;
 }
+.ap-sumario li + li {
+  border-top: 1px solid var(--borda);
+}
 .ap-sumario li button {
   display: grid;
-  gap: 1px;
+  gap: 2px;
   width: 100%;
-  padding: 5px 0 7px;
+  padding: 10px 0 11px;
   text-align: left;
 }
 .ap-sumario-titulo {
