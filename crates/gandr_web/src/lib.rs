@@ -12,6 +12,8 @@
 //! certo mesmo com acentos e emojis.
 
 pub mod abi;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod despachar;
 pub mod entrada_web;
 pub mod projeto;
 pub mod terminal;
@@ -29,6 +31,8 @@ use gandr_sintaxe::ast::{InstrK, MembroK, Programa};
 use gandr_sintaxe::token::{ParteTexto, Tk};
 use gandr_vm::Captura;
 
+#[cfg(not(target_arch = "wasm32"))]
+pub use despachar::despachar;
 pub use entrada_web::executar_interativo;
 pub use projeto::{Mapa, ProjetoWeb};
 pub use terminal::{repl_avaliar, repl_reiniciar};
@@ -631,6 +635,8 @@ pub fn versao() -> &'static str {
 mod testes;
 #[cfg(test)]
 mod testes_desenhos;
+#[cfg(test)]
+mod testes_despachar;
 #[cfg(test)]
 mod testes_entrada;
 #[cfg(test)]

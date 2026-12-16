@@ -28,6 +28,24 @@ pub fn erro_arquivo(caminho: &str, e: &std::io::Error) -> ErroExec {
     )
 }
 
+thread_local! {
+    static CAIXA_FECHADA: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Fecha (ou abre) a caixa nesta thread: com ela fechada, os ambientes que
+/// usam o disco, os processos, as variáveis do sistema, a rede e as
+/// bibliotecas nativas do jeito padrão recusam tudo isso (E3064 e E3120), como
+/// no navegador. O app de computador fecha a caixa nas threads que rodam os
+/// programas dos alunos, para o programa fazer lá o mesmo que no editor web.
+pub fn fechar_caixa(fechada: bool) {
+    CAIXA_FECHADA.with(|c| c.set(fechada));
+}
+
+/// A caixa desta thread está fechada? (veja [`fechar_caixa`])
+pub fn caixa_fechada() -> bool {
+    CAIXA_FECHADA.with(|c| c.get())
+}
+
 /// Erro E3064: o ambiente não deixa usar o recurso.
 pub fn erro_bloqueado(recurso: &str) -> ErroExec {
     ErroExec::novo(

@@ -1,0 +1,189 @@
+//! As funções do [`crate::abi`] chamadas pelo nome, para quem roda o núcleo
+//! nativo (o app de computador em `desktop/`): os mesmos nomes, os mesmos
+//! argumentos na mesma ordem (textos primeiro, depois números) e o mesmo JSON
+//! de resposta. Assim o editor fala com o `gandr.wasm` no navegador e com o
+//! processo nativo no computador sem mudar nenhum painel.
+//!
+//! Fora do navegador o relógio vem do sistema. A semente do aleatório também,
+//! a não ser que quem chama fixe uma com [`com_semente`] (os testes de
+//! exercício usam 12345, como no navegador).
+
+use gandr_cli::json::Json;
+
+use crate::ProjetoWeb;
+
+fn numero(x: f64) -> Option<u64> {
+    if x.is_finite() && x >= 1.0 {
+        Some(x as u64)
+    } else {
+        None
+    }
+}
+
+fn lista_de_textos(texto: &str) -> Vec<String> {
+    Json::ler(texto)
+        .ok()
+        .and_then(|j| {
+            j.lista().map(|xs| {
+                xs.iter()
+                    .filter_map(|x| x.texto().map(String::from))
+                    .collect()
+            })
+        })
+        .unwrap_or_default()
+}
+
+fn erro_interno(mensagem: impl Into<String>) -> String {
+    Json::objeto()
+        .com("erro_interno", mensagem.into())
+        .escrever()
+}
+
+/// Roda `f` com a semente do aleatório fixa (`None`: a do relógio) e volta
+/// ao relógio depois, mesmo se `f` entrar em pânico.
+pub fn com_semente<R>(semente: Option<f64>, f: impl FnOnce() -> R) -> R {
+    struct Voltar;
+    impl Drop for Voltar {
+        fn drop(&mut self) {
+            gandr_vm::relogio::fixar_semente(None);
+        }
+    }
+    let _voltar = Voltar;
+    gandr_vm::relogio::fixar_semente(semente.filter(|s| s.is_finite()).map(|s| s.abs() as u64));
+    f()
+}
+
+/// Chama a função `nome` com os `textos` e os `numeros` (o que faltar vale
+/// texto vazio e zero) e devolve o texto JSON da resposta. Nome desconhecido
+/// ou projeto ilegível respondem `{"erro_interno": mensagem}`, como no abi.
+pub fn despachar(nome: &str, textos: &[String], numeros: &[f64]) -> String {
+    let t = |i: usize| textos.get(i).map(String::as_str).unwrap_or("");
+    let n = |i: usize| numeros.get(i).copied().unwrap_or(0.0);
+    let projeto = || ProjetoWeb::ler(t(0));
+    let r = match nome {
+        "versao" => return crate::versao().to_string(),
+        "verificar" => crate::verificar(t(0)),
+        "executar" => crate::executar(t(0), t(1), numero(n(0))),
+        "rastrear" => crate::rastrear(t(0), t(1), numero(n(0)).unwrap_or(0) as usize),
+        "formatar" => crate::formatar(t(0)),
+        "diagrama_classes" => crate::diagrama_classes(t(0)),
+        "fluxograma" => crate::fluxograma(t(0), t(1)),
+        "funcoes" => crate::funcoes(t(0)),
+        "traduzir" => crate::traduzir(t(0), t(1)),
+        "explicar" => crate::explicar(t(0)),
+        "usos_proibidos" => crate::usos_proibidos(t(0), &lista_de_textos(t(1))),
+        "repl_avaliar" => crate::repl_avaliar(t(0), numero(n(0))),
+        "repl_reiniciar" => {
+            crate::repl_reiniciar();
+            Json::objeto()
+        }
+        "verificar_projeto"
+        | "traduzir_projeto"
+        | "executar_projeto"
+        | "rastrear_projeto"
+        | "testar_projeto"
+        | "executar_interativo"
+        | "arvore_chamadas" => {
+            let p = match projeto() {
+                Ok(p) => p,
+                Err(e) => return erro_interno(e),
+            };
+            match nome {
+                "verificar_projeto" => crate::verificar_projeto(&p),
+                "traduzir_projeto" => crate::traduzir_para(&p, t(1)),
+                "executar_projeto" => crate::executar_projeto(&p, t(1), numero(n(0))),
+                "rastrear_projeto" => {
+                    crate::rastrear_projeto(&p, t(1), numero(n(0)).unwrap_or(0) as usize)
+                }
+                "testar_projeto" => crate::testar_projeto(&p, Some(t(1)), Some(t(2)), numero(n(0))),
+                "executar_interativo" => crate::executar_interativo(
+                    &p,
+                    t(1),
+                    &lista_de_textos(t(2)),
+                    n(0) >= 1.0,
+                    numero(n(1)),
+                ),
+                _ => crate::arvore_chamadas(&p, t(1), numero(n(0)).unwrap_or(0) as usize),
+            }
+        }
+        _ => return erro_interno(format!("operação desconhecida: {nome}")),
+    };
+    r.escrever()
+}
+
+/// Uma chamada vinda de fora do navegador: o que `web/chamadas.js` monta.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Chamada {
+    pub nome: String,
+    pub textos: Vec<String>,
+    pub numeros: Vec<f64>,
+    /// Semente pedida (`None`: a do relógio).
+    pub semente: Option<f64>,
+}
+
+impl Chamada {
+    /// Lê `{"nome", "textos", "numeros", "semente"}` (os três últimos são
+    /// opcionais).
+    pub fn de_json(texto: &str) -> Result<Chamada, String> {
+        let j = Json::ler(texto).map_err(|e| format!("pedido ilegível: {e}"))?;
+        let nome = j
+            .obter("nome")
+            .and_then(Json::texto)
+            .ok_or("pedido sem nome")?
+            .to_string();
+        let textos = j
+            .obter("textos")
+            .and_then(Json::lista)
+            .map(|xs| {
+                xs.iter()
+                    .map(|x| x.texto().unwrap_or("").to_string())
+                    .collect()
+            })
+            .unwrap_or_default();
+        let numeros = j
+            .obter("numeros")
+            .and_then(Json::lista)
+            .map(|xs| xs.iter().map(|x| x.numero().unwrap_or(0.0)).collect())
+            .unwrap_or_default();
+        let semente = j.obter("semente").and_then(Json::numero);
+        Ok(Chamada {
+            nome,
+            textos,
+            numeros,
+            semente,
+        })
+    }
+}
+
+/// Faz a chamada com a semente pedida e com `pagina` respondendo aos pedidos
+/// de linha do `leia` interativo (`None`: fim da entrada). O programa roda com
+/// a caixa fechada, como no navegador: sem disco, outros programas, rede nem
+/// bibliotecas nativas. Um defeito interno (pânico) vira `{"erro_interno"}` e
+/// a thread segue viva para a próxima.
+pub fn chamar(c: &Chamada, pagina: Option<crate::entrada_web::Pagina>) -> String {
+    use std::panic::{catch_unwind, AssertUnwindSafe};
+    struct Limpar;
+    impl Drop for Limpar {
+        fn drop(&mut self) {
+            crate::entrada_web::PAGINA.with(|p| *p.borrow_mut() = None);
+            gandr_vm::ambiente::fechar_caixa(false);
+        }
+    }
+    let _limpar = Limpar;
+    crate::entrada_web::PAGINA.with(|p| *p.borrow_mut() = pagina);
+    gandr_vm::ambiente::fechar_caixa(true);
+    let r = catch_unwind(AssertUnwindSafe(|| {
+        com_semente(c.semente, || despachar(&c.nome, &c.textos, &c.numeros))
+    }));
+    r.unwrap_or_else(|e| {
+        let m = e
+            .downcast_ref::<&str>()
+            .map(|s| s.to_string())
+            .or_else(|| e.downcast_ref::<String>().cloned())
+            .unwrap_or_else(|| "pânico sem mensagem".into());
+        erro_interno(format!(
+            "defeito interno do Gandr ao chamar {}: {m}",
+            c.nome
+        ))
+    })
+}

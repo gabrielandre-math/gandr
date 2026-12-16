@@ -110,6 +110,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "gandr_ponte"
+version = "0.2.0"
+dependencies = [
+ "gandr_cli",
+ "gandr_web",
+]
+
+[[package]]
 name = "gandr_semantica"
 version = "0.2.0"
 dependencies = [

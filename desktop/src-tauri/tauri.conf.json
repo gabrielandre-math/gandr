@@ -1,0 +1,68 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Gandr",
+  "version": "0.2.0",
+  "identifier": "io.github.gabrielandre-math.gandr",
+  "build": {
+    "frontendDist": "../../web/dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Gandr",
+        "width": 1280,
+        "height": 820,
+        "minWidth": 900,
+        "minHeight": 600,
+        "dragDropEnabled": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Education",
+    "shortDescription": "Editor da linguagem Gandr",
+    "longDescription": "Editor da linguagem Gandr para aprender algoritmos e programação orientada a objetos: escreva, rode, veja a memória passo a passo e resolva exercícios.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "fileAssociations": [
+      {
+        "ext": [
+          "gandr"
+        ],
+        "name": "Programa Gandr",
+        "description": "Programa na linguagem Gandr",
+        "role": "Editor",
+        "mimeType": "text/x-gandr"
+      },
+      {
+        "ext": [
+          "alg"
+        ],
+        "name": "Algoritmo do VisuAlg",
+        "description": "Algoritmo do VisuAlg, aberto traduzido para Gandr",
+        "role": "Editor",
+        "mimeType": "text/x-visualg"
+      },
+      {
+        "ext": [
+          "por"
+        ],
+        "name": "Programa em Portugol",
+        "description": "Programa em Portugol, aberto traduzido para Gandr",
+        "role": "Editor",
+        "mimeType": "text/x-portugol"
+      }
+    ]
+  }
+}

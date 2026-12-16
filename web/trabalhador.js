@@ -21,8 +21,8 @@
 // O canal: Int32 [0] = estado (0 esperando, 1 linha, 2 fim da entrada),
 // Int32 [1] = tamanho da linha em bytes, e a linha em UTF-8 a partir do byte 8.
 
-/* global GandrNucleo */
-importScripts('nucleo.js');
+/* global GandrNucleo, GandrChamadas */
+importScripts('chamadas.js', 'nucleo.js');
 
 let gandr = null;
 let canal = null;
@@ -70,28 +70,11 @@ async function carregar(modulo) {
   avisarPronto();
 }
 
-/**
- * Roda os testes públicos de um exercício. A saída precisa ser exatamente a
- * esperada (espaços e quebras de linha contam) e o programa não pode parar
- * com erro.
- */
+/** Roda os testes públicos de um exercício (veja chamadas.js). */
 function testar(codigo, testes, limite) {
-  return (testes || []).map((t, i) => {
-    const r = gandr.executar(codigo, t.entrada || '', limite || 0, 12345);
-    const esperado = String(t.saida ?? '');
-    const obtido = r.saida || '';
-    return {
-      nome: t.nome || `teste ${i + 1}`,
-      peso: Number.isFinite(Number(t.peso)) ? Number(t.peso) : 1,
-      entrada: t.entrada || '',
-      esperado,
-      obtido,
-      compilou: r.compilou,
-      erro: r.erro,
-      diagnosticos: (r.diagnosticos || []).filter((d) => d.severidade === 'erro'),
-      passou: r.compilou && !r.erro && obtido === esperado,
-    };
-  });
+  return (testes || []).map((t, i) =>
+    GandrChamadas.resultadoDoTeste(t, i, gandr.executar(codigo, t.entrada || '', limite || 0, GandrChamadas.SEMENTE_DOS_TESTES)),
+  );
 }
 
 onmessage = async (evento) => {

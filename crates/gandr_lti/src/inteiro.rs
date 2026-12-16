@@ -372,10 +372,10 @@ impl Montgomery {
         let mut r = t[..k].to_vec();
         if maior_ou_igual {
             let mut emp = 0u64;
-            for j in 0..k {
-                let (d1, b1) = r[j].overflowing_sub(self.m[j]);
+            for (rj, mj) in r.iter_mut().zip(&self.m[..k]) {
+                let (d1, b1) = rj.overflowing_sub(*mj);
                 let (d2, b2) = d1.overflowing_sub(emp);
-                r[j] = d2;
+                *rj = d2;
                 emp = (b1 || b2) as u64;
             }
         }

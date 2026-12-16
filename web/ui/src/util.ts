@@ -1,6 +1,14 @@
+import { NATIVO, salvarComo } from './nativo';
+
 export const semAcentos = (s: string) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '');
 
-export function baixar(nome: string, conteudo: BlobPart, tipo = 'text/plain;charset=utf-8') {
+/**
+ * Baixa o arquivo (no navegador) ou salva onde o aluno escolher (no app de
+ * computador). Devolve o nome ou o caminho com que ficou, ou null se o aluno
+ * cancelou a janela de salvar.
+ */
+export async function baixar(nome: string, conteudo: BlobPart, tipo = 'text/plain;charset=utf-8'): Promise<string | null> {
+  if (NATIVO) return salvarComo(nome, conteudo);
   const url = URL.createObjectURL(new Blob([conteudo], { type: tipo }));
   const a = document.createElement('a');
   a.href = url;
@@ -9,15 +17,22 @@ export function baixar(nome: string, conteudo: BlobPart, tipo = 'text/plain;char
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
+  return nome;
 }
 
-export function lerArquivo(arquivo: File): Promise<string> {
-  return new Promise((resolver, rejeitar) => {
-    const leitor = new FileReader();
-    leitor.onload = () => resolver(String(leitor.result).replace(/\r\n?/g, '\n'));
-    leitor.onerror = () => rejeitar(leitor.error);
-    leitor.readAsText(arquivo, 'utf-8');
-  });
+export async function lerArquivo(arquivo: File): Promise<string> {
+  return decodificar(new Uint8Array(await arquivo.arrayBuffer()));
+}
+
+/** Texto em UTF-8 ou, se não for, em Windows-1252 (o VisuAlg grava assim). */
+export function decodificar(bytes: Uint8Array): string {
+  let texto: string;
+  try {
+    texto = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    texto = new TextDecoder('windows-1252').decode(bytes);
+  }
+  return texto.replace(/\r\n?/g, '\n');
 }
 
 export function lembrar(chave: string, valor: string | null) {

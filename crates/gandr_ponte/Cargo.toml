@@ -1,0 +1,18 @@
+[package]
+name = "gandr_ponte"
+description = "O núcleo nativo do app de computador falando por linhas de JSON, para conferir que ele responde igual ao gandr.wasm"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "gandr-ponte"
+path = "src/main.rs"
+
+[dependencies]
+gandr_cli = { path = "../gandr_cli" }
+gandr_web = { path = "../gandr_web" }
+
+[lints]
+workspace = true
