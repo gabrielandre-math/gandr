@@ -217,6 +217,9 @@ pub fn gerar(
     g.b.ins().jump(alvo, &[]);
 
     let mut aberto = false;
+    // depois de uma saída, as posições seguintes até o próximo bloco só
+    // seriam alcançadas passando pela saída: não viram código
+    let mut depois_de_saida = false;
     for ip in 0..proto.codigo.len() {
         let Some(est) = an.estados[ip].as_ref() else {
             continue;
@@ -229,13 +232,15 @@ pub fn gerar(
             g.b.switch_to_block(bl);
             aberto = true;
         }
-        debug_assert!(aberto, "posição {ip} sem bloco");
+        debug_assert!(aberto || depois_de_saida, "posição {ip} sem bloco");
         if !aberto {
             continue;
         }
+        depois_de_saida = false;
         if an.saidas.contains(&ip) {
             g.saida(ip, est);
             aberto = false;
+            depois_de_saida = true;
             continue;
         }
         aberto = g.instrucao(ip, est);
