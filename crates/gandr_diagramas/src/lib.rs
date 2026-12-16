@@ -28,6 +28,7 @@ pub mod fluxo;
 mod fluxo_svg;
 mod svg;
 mod texto;
+pub mod uml;
 
 use gandr_sintaxe::ast::Programa;
 

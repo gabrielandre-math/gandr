@@ -87,6 +87,11 @@
     complexidadeFuncoes: (projeto) => chamada('complexidade_funcoes', [textoDoProjeto(projeto)]),
     complexidadeMedir: (projeto, funcao, caso) =>
       chamada('complexidade_medir', [textoDoProjeto(projeto), funcao, caso]),
+    // UML 2.5: os 14 diagramas e um diagrama gerado do código ou de uma
+    // execução (foco: método, Classe.método, sacar#2, classe ou Classe.campo)
+    umlTipos: () => chamada('uml_tipos', []),
+    umlGerar: (projeto, tipo, foco, entrada, semente) =>
+      chamada('uml_gerar', [textoDoProjeto(projeto), tipo, foco || '', entrada || ''], [], sorteio(semente)),
     // terminal: a sessão fica viva enquanto o trabalhador existir
     replAvaliar: (texto, limite) => chamada('repl_avaliar', [texto], [n(limite)], sorteio()),
     replReiniciar: () => chamada('repl_reiniciar', []),
