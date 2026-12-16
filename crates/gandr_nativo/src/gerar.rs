@@ -96,6 +96,9 @@ struct Gerador<'a, 'b> {
     /// vetor já mudou). Sem gravação, o erro desiste do laço inteiro, que
     /// custa menos no caminho quente.
     sai_no_erro: bool,
+    /// Para cada variável mista: o tipo da última escrita (0 se não foi
+    /// escrita, 1 inteiro, 2 real, 3 lógico) e o valor em 64 bits.
+    mistas: HashMap<usize, (Variable, Variable)>,
     conv: CallConv,
     sig_ler: Option<SigRef>,
     sig_guardar: Option<SigRef>,
@@ -159,6 +162,7 @@ pub fn gerar(
                 .iter()
                 .enumerate()
                 .any(|(ip, op)| *op == Op::GuardaIndice && an.estados[ip].is_some()),
+        mistas: HashMap::new(),
         conv: cfg.default_call_conv,
         sig_ler: None,
         sig_guardar: None,
@@ -290,6 +294,15 @@ impl Gerador<'_, '_> {
             self.b.def_var(v, z);
             self.pilha.insert(k, v);
         }
+        for &i in &self.an.mistas {
+            let tag = self.b.declare_var(types::I8);
+            let z = self.b.ins().iconst(types::I8, 0);
+            self.b.def_var(tag, z);
+            let bits = self.b.declare_var(types::I64);
+            let z = self.b.ins().iconst(types::I64, 0);
+            self.b.def_var(bits, z);
+            self.mistas.insert(i, (tag, bits));
+        }
     }
 
     fn zero(&mut self, t: T) -> Value {
@@ -404,9 +417,21 @@ impl Gerador<'_, '_> {
     }
 
     fn por_var(&mut self, i: usize, t: T, v: Value) {
-        if t.guardavel() {
-            let var = self.vars[&(i, t)];
+        // sem a variável declarada, nenhum estado a lê com esse tipo (ela
+        // vira Indef logo depois, ao juntar caminhos): só o tipo e os bits
+        // de uma mista importam
+        if let (true, Some(&var)) = (t.guardavel(), self.vars.get(&(i, t))) {
             self.b.def_var(var, v);
+        }
+        if let Some(&(tag, bits)) = self.mistas.get(&i) {
+            let (codigo, b) = match t {
+                T::Int => (1, v),
+                T::Real => (2, self.b.ins().bitcast(types::I64, self.flags, v)),
+                _ => (3, self.b.ins().uextend(types::I64, v)),
+            };
+            let c = self.b.ins().iconst(types::I8, codigo);
+            self.b.def_var(tag, c);
+            self.b.def_var(bits, b);
         }
     }
 
@@ -452,6 +477,13 @@ impl Gerador<'_, '_> {
             if matches!(t, T::Int | T::Real | T::Bool) {
                 let (v, _) = self.ler_var(e, i);
                 self.b.ins().store(self.flags, v, buf, (8 * i) as i32);
+            } else if let (T::Indef, Some(&(tag, bits))) = (t, self.mistas.get(&i)) {
+                let v = self.b.use_var(bits);
+                self.b.ins().store(self.flags, v, buf, (8 * i) as i32);
+                let tg = self.b.use_var(tag);
+                let tg = self.b.ins().uextend(types::I64, tg);
+                let pos = self.nvars + self.an.altura + 1 + i;
+                self.b.ins().store(self.flags, tg, buf, (8 * pos) as i32);
             }
         }
         for d in 0..e.pilha.len() {

@@ -450,3 +450,61 @@ fn ordenar_da_biblioteca_igual_com_e_sem_nativo() {
         medir { var w = [4, 2, 8, 6, 1]; w.ordenar(); escreva(w) }",
     );
 }
+
+#[test]
+fn variavel_escrita_so_num_caminho() {
+    // `t` só ganha valor dentro do `se`; `p` só quando o `para` dá volta
+    conferir(
+        "função ordenar_trocando(v: inteiro[]): vazio {
+            var i = 0
+            enquanto i < v.tamanho() - 1 {
+                se v[i] > v[i + 1] {
+                    var t = v[i]
+                    v[i] = v[i + 1]
+                    v[i + 1] = t
+                    i = 0
+                } senão {
+                    i += 1
+                }
+            }
+        }
+        var v = [5, 1, 4, 2, 3, 9, 0, 7]
+        ordenar_trocando(v)
+        escreva(v)
+        função copiar(de: inteiro[], para_: inteiro[], ini: inteiro, fim: inteiro) {
+            var k = ini
+            enquanto k < fim { para_[k] = de[k]; k += 1 }
+            para p de ini até fim - 1 { para_[p] = para_[p] * 2 }
+        }
+        var a = [1, 2, 3, 4, 5, 6]
+        var b = [0, 0, 0, 0, 0, 0]
+        para r de 0 até 40 { copiar(a, b, r % 6, r % 6) ; copiar(a, b, 0, r % 7) }
+        escreva(b)",
+    );
+    // inteiro num caminho, real no outro, e lido depois do laço
+    conferir(
+        "var x: qualquer = nulo
+        var s = 0
+        para i de 1 até 200 {
+            se i % 3 == 0 { x = i } senão se i % 3 == 1 { x = i * 0.5 } senão { s = s + 1 }
+            s = s + i
+        }
+        escreva(x, s)
+        var y: qualquer = nulo
+        para i de 1 até 100 {
+            se i > 1000 { y = i }
+            s = s + i
+        }
+        escreva(y, s)",
+    );
+    // erro depois de a variável mista mudar
+    let r = conferir(
+        "var v = [3, 2, 1]
+        var t: qualquer = nulo
+        para i de 0 até 5 {
+            se v[i] > 1 { t = v[i] }
+        }
+        escreva(t)",
+    );
+    assert!(r.erro.is_some());
+}
