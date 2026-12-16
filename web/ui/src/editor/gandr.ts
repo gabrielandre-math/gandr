@@ -241,7 +241,7 @@ const dobraDeChaves = foldService.of((estado, inicioLinha, fimLinha) => {
 
 // ----- autocompletar -------------------------------------------------------------------
 
-const TRECHOS: Completion[] = [
+export const TRECHOS: Completion[] = [
   snippetCompletion('se ${condição} {\n\t${}\n}', { label: 'se', detail: 'bloco', type: 'keyword', boost: 3 }),
   snippetCompletion('se ${condição} {\n\t${}\n} senão {\n\t\n}', { label: 'se senão', detail: 'bloco', type: 'keyword', boost: 2 }),
   snippetCompletion('enquanto ${condição} {\n\t${}\n}', { label: 'enquanto', detail: 'repetição', type: 'keyword', boost: 3 }),
@@ -286,7 +286,8 @@ function nomesDoPrograma(texto: string): Completion[] {
   return [...vistos.values()];
 }
 
-function completarGandr(cx: CompletionContext): CompletionResult | null {
+/** O autocompletar só pelo texto: o que vale enquanto o núcleo não responde. */
+export function completarGandr(cx: CompletionContext): CompletionResult | null {
   const antes = cx.state.sliceDoc(Math.max(0, cx.pos - 2000), cx.pos);
   // nada de sugestões dentro de comentários de linha
   const linha = antes.slice(antes.lastIndexOf('\n') + 1);
@@ -305,10 +306,12 @@ function completarGandr(cx: CompletionContext): CompletionResult | null {
   };
 }
 
-export function gandr() {
+type FonteDeSugestoes = (cx: CompletionContext) => CompletionResult | null | Promise<CompletionResult | null>;
+
+export function gandr(completar: FonteDeSugestoes = completarGandr) {
   return new LanguageSupport(gandrStream, [
     syntaxHighlighting(realceGandr),
     dobraDeChaves,
-    gandrStream.data.of({ autocomplete: completarGandr }),
+    gandrStream.data.of({ autocomplete: completar }),
   ]);
 }

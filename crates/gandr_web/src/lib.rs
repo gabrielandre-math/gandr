@@ -188,6 +188,23 @@ pub fn verificar(codigo: &str) -> Json {
     verificar_projeto(&ProjetoWeb::de_um(codigo))
 }
 
+/// O servidor de linguagem para o editor: completar (inclusive depois do
+/// ponto, pelo tipo), ajuda de assinatura, hover, ir para a definição e
+/// renomear, as mesmas respostas do `gandr lsp`. `ativo` é o arquivo do
+/// projeto onde está o cursor e `params` o JSON do pedido do protocolo sem o
+/// `textDocument`. Responde `{"resultado": ...}` ou `{"erro": mensagem}`, com
+/// os nomes dos arquivos do projeto no lugar dos endereços.
+pub fn lsp(p: &ProjetoWeb, ativo: &str, metodo: &str, params: &str) -> Json {
+    let arquivos: Vec<(String, String)> = p
+        .arquivos
+        .iter()
+        .map(|(n, t)| (n.clone(), t.clone()))
+        .collect();
+    let params = Json::ler(params).unwrap_or_else(|_| Json::objeto());
+    let ativo = projeto::normalizar_nome(ativo);
+    gandr_cli::lsp::sessao::consultar(&arquivos, &ativo, metodo, params)
+}
+
 /// Erros, avisos e dicas do arquivo principal do projeto e dos arquivos que
 /// ele importa (cada diagnóstico diz o `arquivo`).
 pub fn verificar_projeto(p: &ProjetoWeb) -> Json {
