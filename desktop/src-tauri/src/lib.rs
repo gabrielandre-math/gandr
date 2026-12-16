@@ -12,6 +12,7 @@ pub mod claude_code;
 mod e2e;
 pub mod ia;
 pub mod iniciais;
+pub mod painel;
 pub mod pastas;
 
 use std::path::PathBuf;
@@ -276,6 +277,49 @@ fn ia_chave_apagar(ia: State<'_, ia::Ia>, provedor: String) -> Result<(), String
     ia.cofre.apagar(&provedor)
 }
 
+// ===== painel do professor ===================================================
+
+/// Liga o app ao servidor do painel (endereço e chave no cofre).
+#[tauri::command]
+async fn painel_conectar(
+    ia: State<'_, ia::Ia>,
+    endereco: String,
+    chave: String,
+) -> Result<String, String> {
+    painel::conectar(ia.cofre.as_ref(), &endereco, &chave).await
+}
+
+#[tauri::command]
+fn painel_estado(ia: State<'_, ia::Ia>) -> String {
+    painel::estado(ia.cofre.as_ref())
+}
+
+#[tauri::command]
+fn painel_desconectar(ia: State<'_, ia::Ia>) -> Result<(), String> {
+    painel::desconectar(ia.cofre.as_ref())
+}
+
+#[tauri::command]
+async fn painel_chamar(
+    ia: State<'_, ia::Ia>,
+    metodo: String,
+    rota: String,
+    corpo: Option<String>,
+) -> Result<painel::Resposta, String> {
+    painel::chamar(ia.cofre.as_ref(), &metodo, &rota, corpo).await
+}
+
+#[tauri::command]
+async fn painel_baixar(ia: State<'_, ia::Ia>, rota: String) -> Result<Vec<u8>, String> {
+    painel::baixar(ia.cofre.as_ref(), &rota).await
+}
+
+/// Rascunho de exercício pela IA do app (também pela conta do plano).
+#[tauri::command]
+async fn painel_ia_exercicio(ia: State<'_, ia::Ia>, pedido: String) -> Result<String, String> {
+    Ok(painel::ia_exercicio(&ia, &pedido).await)
+}
+
 /// Pede a explicação ao provedor (recusa no modo prova, sem abrir conexão).
 #[tauri::command]
 async fn ia_pedir(ia: State<'_, ia::Ia>, pedido: String) -> Result<String, String> {
@@ -411,6 +455,12 @@ pub fn rodar() {
             ia_chatgpt_sair,
             ia_chatgpt_uso,
             ia_claude_code_estado,
+            painel_conectar,
+            painel_estado,
+            painel_desconectar,
+            painel_chamar,
+            painel_baixar,
+            painel_ia_exercicio,
             #[cfg(feature = "e2e")]
             e2e::e2e_capturar,
             #[cfg(feature = "e2e")]
