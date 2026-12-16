@@ -1,0 +1,3 @@
+// a barra invertida ainda funciona, com o aviso W0113
+var a = 7
+escreva(a \ 2)

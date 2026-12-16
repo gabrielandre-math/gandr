@@ -14,7 +14,7 @@ função gerar(n: inteiro): inteiro[] {
 função rapida(v: inteiro[], ini: inteiro, fim: inteiro): vazio {
     var i = ini
     var j = fim
-    var pivo = v[(ini + fim) \ 2]
+    var pivo = v[(ini + fim) / 2]
     enquanto i <= j {
         enquanto v[i] < pivo { i += 1 }
         enquanto v[j] > pivo { j -= 1 }
@@ -51,7 +51,7 @@ função intercalar(v: inteiro[], aux: inteiro[], ini: inteiro, meio: inteiro, f
 
 função porIntercalacao(v: inteiro[], aux: inteiro[], ini: inteiro, fim: inteiro): vazio {
     se fim - ini < 2 { retorna }
-    var meio = (ini + fim) \ 2
+    var meio = (ini + fim) / 2
     porIntercalacao(v, aux, ini, meio)
     porIntercalacao(v, aux, meio, fim)
     intercalar(v, aux, ini, meio, fim)
@@ -72,4 +72,4 @@ var aux = gerar(n)
 porIntercalacao(b, aux, 0, n)
 var c = gerar(n)
 c.ordenar()
-escreva(estaOrdenado(a), estaOrdenado(b), estaOrdenado(c), a[0], a[n - 1], b[n \ 2], c[n \ 3])
+escreva(estaOrdenado(a), estaOrdenado(b), estaOrdenado(c), a[0], a[n - 1], b[n / 2], c[n / 3])

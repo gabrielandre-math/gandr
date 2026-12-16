@@ -60,7 +60,7 @@ função testar(i: inteiro) {
     tente {
         escolha i {
             caso 0: escreva(v[5])
-            caso 1: escreva(10 \ (i - 1))
+            caso 1: escreva(10 / (i - 1))
             caso 2: escreva(d["z"])
             padrão: escreva("tudo certo")
         }
@@ -94,7 +94,7 @@ arquivo, por exemplo).
 ```gandr
 função dividir(a: inteiro, b: inteiro) {
     tente {
-        var r = a \ b
+        var r = a / b
         escreva("resultado:", r)
     } pegue (erro: ErroAritmético) {
         escreva("erro:", erro.mensagem)

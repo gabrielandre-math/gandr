@@ -57,7 +57,7 @@ uma função devolver mais de um valor.
 
 ```gandr
 função divisão(a: inteiro, b: inteiro): (inteiro, inteiro) {
-    retorna (a \ b, a % b)
+    retorna (a / b, a % b)
 }
 
 var (q, r) = divisão(17, 5)

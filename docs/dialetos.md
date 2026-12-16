@@ -138,7 +138,7 @@ escreva "Média: {soma / notas.tamanho}"
 | `tipo Ponto x: Real; y: Real fim` | classe com construtor nos campos |
 | `lista[1]` (começa em 1) | `lista[0]` |
 | `"{x}"` | `"${x}"` |
-| `div`, `mod`, `^`, `<>` | `\`, `%`, `**`, `!=` |
+| `div`, `mod`, `^`, `<>` | `/` (entre inteiros), `%`, `**`, `!=` |
 | `lista.tamanho`, `.cabeça`, `.cauda`, `.último`, `.inverta`, `.ordene` | funções e métodos do Gandr |
 | `texto.maiúsculo`, `.minúsculo`, `.inteiro`, `.real` | idem |
 | `contém`, `junte`, `divida`, `pegue`, `descarte`, `posição` | `inclui`, `juntar`, `dividir`, `fatiar`, `índice + 1` |
@@ -323,7 +323,7 @@ fim
 | `retorne`, `quebre`, `continue` | `retorna`, `pare`, `continue` |
 | `a .. b` | `texto(a) + texto(b)` |
 | `#x` | `tamanho(x)` |
-| `a /. b` | `a \ b` |
+| `a /. b` | `a / b` |
 | `c ? a ou b` | valor condicional |
 | `~=` | `!=` |
 | `-- ...`, `--[[ ... ]]` | comentários |

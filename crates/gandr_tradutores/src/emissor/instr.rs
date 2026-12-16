@@ -443,14 +443,21 @@ impl Emissor<'_> {
             return;
         }
         if self.py {
+            // `/=` como em C# e Java: entre dois inteiros é a divisão inteira
+            let op = if op == OpBin::Div && self.eh_inteiro(alvo) && self.eh_inteiro(valor) {
+                OpBin::DivInt
+            } else {
+                op
+            };
+            let div_aberta = op == OpBin::Div && !(self.eh_real(alvo) || self.eh_real(valor));
             match op {
-                OpBin::DivInt | OpBin::Resto => {
+                _ if div_aberta || op == OpBin::DivInt || op == OpBin::Resto => {
                     let a = self.ler_alvo(alvo);
                     let v = self.e(valor);
-                    let f = if op == OpBin::DivInt {
-                        "divint"
-                    } else {
-                        "resto"
+                    let f = match op {
+                        OpBin::Div => "div",
+                        OpBin::DivInt => "divint",
+                        _ => "resto",
                     };
                     self.atribuir(alvo, format!("gandr.{f}({a}, {v})"));
                 }
@@ -477,7 +484,7 @@ impl Emissor<'_> {
                 OpBin::Sub | OpBin::Mul | OpBin::Pot => {
                     (ti && self.eh_inteiro(valor)) || (tr && self.eh_numero(valor))
                 }
-                OpBin::Div => tr && self.eh_numero(valor),
+                OpBin::Div => (tr && self.eh_numero(valor)) || (ti && self.eh_inteiro(valor)),
                 OpBin::DivInt | OpBin::Resto => ti && self.eh_inteiro(valor),
                 OpBin::BitE | OpBin::BitOu | OpBin::BitXou | OpBin::DeslEsq | OpBin::DeslDir => ti,
                 OpBin::Coalescencia => false,

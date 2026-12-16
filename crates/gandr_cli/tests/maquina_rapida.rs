@@ -91,7 +91,7 @@ fn contas_com_locais_e_constantes() {
                 i += 1
             }
             var x = n * 3 - 7
-            x = x \\ 2
+            x = x / 2
             x = x & 255 | 16 ^ 3
             retorna a + b + x
         }
@@ -149,7 +149,7 @@ fn estouro_e_divisao_por_zero_dentro_do_grupo() {
         tente {
             var x = 1
             var y = 0
-            t = x \\ y
+            t = x / y
         } pegue (erro: Erro) {
             escreva(\"pegou:\", erro.mensagem)
         }

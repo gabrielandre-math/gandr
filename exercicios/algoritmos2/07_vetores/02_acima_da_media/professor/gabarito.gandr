@@ -3,7 +3,7 @@ var soma = 0
 para cada x em v {
     soma += x
 }
-var media = soma / tamanho(v)
+var media = real(soma) / tamanho(v)
 var acima = 0
 para cada x em v {
     se x > media {

@@ -181,7 +181,7 @@ função potênciaRápida(x: inteiro, n: inteiro): inteiro {
     se n == 0 {
         retorna 1
     }
-    var metade = potênciaRápida(x, n \ 2)
+    var metade = potênciaRápida(x, n / 2)
     se n % 2 == 0 {
         retorna metade * metade
     }
@@ -312,7 +312,7 @@ função buscaBinária(v: inteiro[], alvo: inteiro, ini: inteiro, fim: inteiro):
     se ini > fim {
         retorna -1
     }
-    var meio = (ini + fim) \ 2
+    var meio = (ini + fim) / 2
     se v[meio] == alvo {
         retorna meio
     }
@@ -365,7 +365,7 @@ função somaAlgarismos(n: inteiro): inteiro {
     se n < 10 {
         retorna n
     }
-    retorna n % 10 + somaAlgarismos(n \ 10)
+    retorna n % 10 + somaAlgarismos(n / 10)
 }
 
 escreva(somaAlgarismos(98765))

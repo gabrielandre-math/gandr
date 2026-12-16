@@ -1,0 +1,10 @@
+aviso[W0113]: `\` é a forma antiga da divisão inteira
+ --> divisao_barra_antiga.gandr:3:10
+  |
+3 | escreva(a \ 2)
+  |          ^^^ troque por `/`
+  |
+  = explicação: como em C# e Java, `/` entre dois inteiros já dá a divisão inteira (7 / 2 é 3)
+  = sugestão: escreva `/`; para o resultado real, converta um lado: real(a) / b
+  = saiba mais: gandr explicar W0113
+

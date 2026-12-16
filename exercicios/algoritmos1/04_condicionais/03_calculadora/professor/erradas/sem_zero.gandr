@@ -7,7 +7,7 @@ escolha op {
     caso "-": escreva(a - b)
     caso "*": escreva(a * b)
     caso "/": {
-        escreva(a \ b)
+        escreva(a / b)
     }
     padrão: escreva("operador inválido")
 }

@@ -264,14 +264,14 @@ Total a pagar: 50.0
 ```
 
 **R1.2** Uma variável `segundos` guarda 3725. Mostre quantas horas, minutos
-e segundos isso dá. Use `\` (divisão inteira, que descarta a parte
-fracionária) e `%` (o resto da divisão), que o capítulo 2 explica em detalhe.
+e segundos isso dá. Use `/` (entre dois inteiros é a divisão inteira, que
+descarta a parte fracionária) e `%` (o resto da divisão), que o capítulo 2 explica em detalhe.
 
 ```gandr
 var segundos = 3725
-var horas = segundos \ 3600
+var horas = segundos / 3600
 var resto = segundos % 3600
-var minutos = resto \ 60
+var minutos = resto / 60
 resto = resto % 60
 escreva(horas, "h", minutos, "min", resto, "s")
 ```

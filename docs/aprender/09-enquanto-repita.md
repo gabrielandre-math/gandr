@@ -41,7 +41,7 @@ var n = 37
 var passos = 0
 enquanto n != 1 faça
     se n % 2 == 0 {
-        n = n \ 2
+        n = n / 2
     } senão {
         n = 3 * n + 1
     }

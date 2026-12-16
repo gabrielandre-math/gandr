@@ -30,8 +30,18 @@ erro[E2001]: o operador `\` não funciona entre decimal e decimal
   |         |
   |         isto é decimal
   |
-  = explicação: `\` é a divisão inteira; para decimais use `/`
+  = explicação: `\` é a forma antiga da divisão inteira; com decimais use `/`
   = saiba mais: gandr explicar E2001
+
+aviso[W0113]: `\` é a forma antiga da divisão inteira
+ --> decimal_erros.gandr:3:19
+  |
+3 | var c = decimal(1) \ decimal(2)
+  |                   ^^^ troque por `/`
+  |
+  = explicação: como em C# e Java, `/` entre dois inteiros já dá a divisão inteira (7 / 2 é 3)
+  = sugestão: escreva `/`; para o resultado real, converta um lado: real(a) / b
+  = saiba mais: gandr explicar W0113
 
 erro[E2001]: o operador `**` não funciona entre decimal e real
  --> decimal_erros.gandr:4:9

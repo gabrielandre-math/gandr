@@ -10,30 +10,34 @@ livro: 02-tipos-e-operadores
 | Operador | Faz | Exemplo | Resultado |
 |---|---|---|---|
 | `+` `-` `*` | soma, subtração, multiplicação | `7 * 2` | `14` |
-| `/` | divisão, sempre real | `7 / 2` | `3.5` |
-| `\` | divisão inteira | `7 \ 2` | `3` |
+| `/` | divisão; entre dois inteiros, inteira | `7 / 2` | `3` |
+| `/` | divisão com um lado real | `7.0 / 2` | `3.5` |
 | `%` | resto da divisão | `7 % 2` | `1` |
 | `**` | potência | `2 ** 10` | `1024` |
 
 ```gandr
-escreva(10 / 2, 7 / 2, 7 \ 2, 7 % 2, 2 ** 10)
+escreva(10 / 2, 7 / 2, 7.0 / 2, 7 % 2, 2 ** 10)
 ```
 
 ```saida
-5.0 3.5 3 1 1024
+5 3 3.5 1 1024
 ```
 
-`\` e `%` resolvem muitos exercícios de algarismos e de tempo:
+Como em C# e Java, `/` entre dois inteiros corta a parte fracionária e basta
+um lado real para a conta dar real. Para a média de inteiros, converta um
+lado: `real(soma) / quantidade`.
+
+`/` e `%` entre inteiros resolvem muitos exercícios de algarismos e de tempo:
 
 ```gandr
 var segundos = 3725
-var horas = segundos \ 3600
-var minutos = (segundos % 3600) \ 60
+var horas = segundos / 3600
+var minutos = (segundos % 3600) / 60
 var resto = segundos % 60
 escreva(horas, "h", minutos, "min", resto, "s")
 
 var n = 4721
-escreva("último algarismo:", n % 10, "sem ele:", n \ 10)
+escreva("último algarismo:", n % 10, "sem ele:", n / 10)
 ```
 
 ```saida
@@ -43,7 +47,7 @@ escreva("último algarismo:", n % 10, "sem ele:", n \ 10)
 
 ## Precedência
 
-`**` vem antes de `*`, `/`, `\` e `%`, que vêm antes de `+` e `-`. Na dúvida,
+`**` vem antes de `*`, `/` e `%`, que vêm antes de `+` e `-`. Na dúvida,
 use parênteses. `**` agrupa da direita para a esquerda, como na matemática.
 
 ```gandr
@@ -124,14 +128,14 @@ Divisão inteira por zero para o programa com uma explicação:
 ```gandr erro
 var a = 10
 var b = 0
-escreva(a \ b)
+escreva(a / b)
 ```
 
 ```erro
 erro[E3002]: divisão por zero
  --> programa.gandr:3:9
   |
-3 | escreva(a \ b)
+3 | escreva(a / b)
   |         ^^^^^ o erro aconteceu aqui
   |
   = sugestão: confira se o divisor é diferente de zero antes de dividir

@@ -31,7 +31,7 @@
 <polygon points="189.3,172.0 263.7,199.0 189.3,226.0 114.8,199.0" fill="#ffffff" stroke="#1f9e66" stroke-width="1.6"/>
 <text x="189.3" y="203.0" text-anchor="middle" fill="#161614">inicio &lt;= fim?</text>
 <rect x="-0.0" y="270.0" width="199.4" height="32.0" rx="2" fill="#ffffff" stroke="#161614" stroke-width="1.2"/>
-<text x="99.7" y="290.0" text-anchor="middle" fill="#161614">var meio = (inicio + fim) \ 2</text>
+<text x="99.7" y="290.0" text-anchor="middle" fill="#161614">var meio = (inicio + fim) / 2</text>
 <polygon points="124.8,346.0 213.8,373.0 124.8,400.0 35.8,373.0" fill="#ffffff" stroke="#1f9e66" stroke-width="1.6"/>
 <text x="124.8" y="377.0" text-anchor="middle" fill="#161614">v[meio] == alvo?</text>
 <rect x="18.4" y="455.0" width="104.2" height="32.0" rx="2" fill="#ffffff" stroke="#161614" stroke-width="1.2"/>

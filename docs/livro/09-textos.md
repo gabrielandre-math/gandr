@@ -148,7 +148,7 @@ var binário = ""
 var n = 13
 enquanto n > 0 {
     binário = texto(n % 2) + binário
-    n = n \ 2
+    n = n / 2
 }
 escreva(binário)
 ```
