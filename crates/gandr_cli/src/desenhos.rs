@@ -113,7 +113,17 @@ pub fn cena_json(c: &Cena) -> Json {
         .com("altura", c.altura)
         .com(
             "pecas",
-            Json::Lista(c.pecas.iter().map(peca_json).collect()),
+            Json::Lista(
+                c.pecas
+                    .iter()
+                    .zip(&c.chaves)
+                    .map(|(p, k)| {
+                        let mut j = peca_json(p);
+                        j.inserir("chave", k.as_str());
+                        j
+                    })
+                    .collect(),
+            ),
         )
         .com(
             "legenda",

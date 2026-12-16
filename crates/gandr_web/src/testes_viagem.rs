@@ -5,7 +5,10 @@ use std::time::{Duration, Instant};
 use gandr_cli::json::Json;
 
 use crate::projeto::ProjetoWeb;
-use crate::{viagem_csv, viagem_fechar, viagem_gravar, viagem_mesa, viagem_passos};
+use crate::{
+    viagem_csv, viagem_fechar, viagem_fluxo, viagem_gravar, viagem_mesa, viagem_passos,
+    viagem_procurar,
+};
 
 fn gravar(codigo: &str) -> Json {
     gandr_vm::relogio::fixar_semente(Some(7));
@@ -179,4 +182,87 @@ fn um_milhao_de_passos_anda_para_tras() {
     // os dois, com folga, e um pedido nunca grava de novo a execução toda.
     eprintln!("total {total}, pior pedido {pior:?}");
     assert!(pior < Duration::from_secs(20), "pior pedido: {pior:?}");
+}
+
+const LACO: &str = "função soma(n: inteiro): inteiro {\n    var t = 0\n    para i de 1 até n {\n        t += i\n    }\n    retorna t\n}\nvar a = soma(3)\npausar()\nvar b = soma(2)\nescreva(a + b)\n";
+
+fn contagens(j: &Json, campo: &str) -> Vec<Option<u64>> {
+    lista(j, campo)
+        .iter()
+        .map(|x| x.numero().map(|n| n as u64))
+        .collect()
+}
+
+#[test]
+fn fluxograma_vivo_segue_a_funcao_e_so_manda_o_desenho_quando_muda() {
+    let r = gravar(LACO);
+    let total = numero(&r, "total");
+    let primeiro = viagem_fluxo(0, "", "");
+    assert_eq!(texto(&primeiro, "chave"), "programa.gandr:");
+    assert!(texto(&primeiro, "svg").starts_with("<svg"));
+    // mesma chave: sem desenho, só os números
+    let de_novo = viagem_fluxo(0, "", "programa.gandr:");
+    assert!(de_novo.obter("svg").is_none());
+    assert!(!contagens(&de_novo, "nos").is_empty());
+    // algum passo entra em soma e troca o desenho
+    let dentro = (0..total)
+        .map(|k| viagem_fluxo(k, "", "programa.gandr:"))
+        .find(|j| texto(j, "chave") == "programa.gandr:soma")
+        .expect("um passo dentro de soma");
+    assert!(texto(&dentro, "svg").contains("data-conta"));
+    assert!(dentro.obter("atual").and_then(Json::numero).is_some());
+    // fixada pela chave, a função vale do primeiro passo ao último, e as
+    // contagens no fim somam as duas chamadas
+    let fim = viagem_fluxo(total + 10, "programa.gandr:soma", "");
+    assert_eq!(numero(&fim, "passo"), total - 1);
+    let nos = contagens(&fim, "nos");
+    assert!(nos.contains(&Some(5)), "t += i rodou 3 + 2 vezes: {nos:?}");
+    assert!(nos.contains(&Some(2)), "var t = 0 rodou 2 vezes: {nos:?}");
+    assert_eq!(
+        contagens(&fim, "arestas").len(),
+        texto(&fim, "svg").matches("data-aresta=").count()
+    );
+    assert!(viagem_fluxo(0, "programa.gandr:nenhuma", "")
+        .obter("erro")
+        .is_some());
+}
+
+#[test]
+fn procura_a_proxima_linha_marcada_e_o_pausar() {
+    let r = gravar(LACO);
+    let total = numero(&r, "total");
+    let linha_de = |k: usize| numero(&lista(&viagem_passos(k, 1), "passos")[0], "linha");
+    // sem linhas marcadas, só o pausar() para
+    let p = viagem_procurar(0, false, "");
+    assert_eq!(texto(&p, "motivo"), "pausar");
+    let k = numero(&p, "passo");
+    assert_eq!(
+        linha_de(k),
+        10,
+        "o passo depois do pausar() é a linha seguinte"
+    );
+    let p = viagem_procurar(k, false, "");
+    assert_eq!(texto(&p, "motivo"), "fim");
+    assert_eq!(numero(&p, "passo"), total - 1);
+    // a linha 4 (t += i) para três vezes na primeira chamada
+    let mut vistos = Vec::new();
+    let mut de = 0;
+    loop {
+        let p = viagem_procurar(de, false, "4\tprograma.gandr\n99\tprograma.gandr\nlixo\n");
+        if texto(&p, "motivo") == "fim" {
+            break;
+        }
+        de = numero(&p, "passo");
+        vistos.push((texto(&p, "motivo").to_string(), linha_de(de)));
+    }
+    let linhas: Vec<usize> = vistos.iter().map(|(_, l)| *l).collect();
+    assert_eq!(linhas, vec![4, 4, 4, 10, 4, 4], "{vistos:?}");
+    // para trás, do fim até o começo
+    let p = viagem_procurar(total - 1, true, "4\tprograma.gandr");
+    assert_eq!(linha_de(numero(&p, "passo")), 4);
+    let p = viagem_procurar(1, true, "4\tprograma.gandr");
+    assert_eq!((numero(&p, "passo"), texto(&p, "motivo")), (0, "inicio"));
+    // outro arquivo não conta
+    let p = viagem_procurar(0, false, "4\toutro.gandr");
+    assert_eq!(texto(&p, "motivo"), "pausar");
 }

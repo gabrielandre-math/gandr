@@ -53,6 +53,8 @@ pub struct Desvio {
     /// Quantas vezes o desvio foi avaliado.
     pub avaliado: u64,
     pub ramos: Vec<Option<u64>>,
+    /// É um laço `para` (os ramos são as voltas e as entradas)?
+    pub laco: bool,
 }
 
 /// Cobertura de um arquivo.
@@ -343,7 +345,7 @@ fn funcoes_de(proto: &Proto, saida: &mut Vec<(Span, String, usize)>) {
 
 /// Apaga a linha `#nível nome` de um nível próprio da turma (mesmo tamanho),
 /// que o analisador da linguagem não conhece.
-fn sem_nivel_proprio(texto: &str) -> String {
+pub(crate) fn sem_nivel_proprio(texto: &str) -> String {
     texto
         .split_inclusive('\n')
         .map(|l| {
@@ -392,7 +394,7 @@ fn dois_ramos(total: u64, a: Option<u64>, b: Option<u64>) -> Vec<Option<u64>> {
     }
 }
 
-fn desvios_do_bloco(
+pub(crate) fn desvios_do_bloco(
     instrucoes: &[Instr],
     conta: &dyn Fn(u32) -> u64,
     saida: &mut Vec<(u32, Desvio)>,
@@ -416,7 +418,14 @@ fn desvios_da_instrucao(i: &Instr, conta: &dyn Fn(u32) -> u64, saida: &mut Vec<(
                 Some(_) => senao_conta,
             };
             let ramos = dois_ramos(avaliado, primeira(entao, conta), senao_conta);
-            saida.push((pos, Desvio { avaliado, ramos }));
+            saida.push((
+                pos,
+                Desvio {
+                    avaliado,
+                    ramos,
+                    laco: false,
+                },
+            ));
             desvios_do_bloco(&entao.instrucoes, conta, saida);
             if let Some(s) = senao {
                 desvios_da_instrucao(s, conta, saida);
@@ -426,7 +435,14 @@ fn desvios_da_instrucao(i: &Instr, conta: &dyn Fn(u32) -> u64, saida: &mut Vec<(
             // A marca do `enquanto` está no teste: uma vez por avaliação.
             let avaliado = conta(pos);
             let ramos = dois_ramos(avaliado, primeira(corpo, conta), None);
-            saida.push((pos, Desvio { avaliado, ramos }));
+            saida.push((
+                pos,
+                Desvio {
+                    avaliado,
+                    ramos,
+                    laco: false,
+                },
+            ));
             desvios_do_bloco(&corpo.instrucoes, conta, saida);
         }
         InstrK::ParaNumerico { corpo, .. } | InstrK::ParaCada { corpo, .. } => {
@@ -434,18 +450,25 @@ fn desvios_da_instrucao(i: &Instr, conta: &dyn Fn(u32) -> u64, saida: &mut Vec<(
             // voltas + saídas, com uma saída por entrada.
             let marcas = conta(pos);
             let voltas = primeira(corpo, conta);
-            let ramos = match voltas {
-                Some(v) => {
-                    let entradas = marcas.saturating_sub(v) / 2;
-                    vec![Some(v), Some(entradas)]
-                }
-                None => vec![None, None],
+            // Arredondado para cima: uma entrada sem saída marcada (o laço
+            // ainda rodando, ou saindo por `sustar` ou `retorna`) conta.
+            let entradas = voltas.map(|v| marcas.saturating_sub(v).div_ceil(2));
+            let ramos = match (voltas, entradas) {
+                (Some(v), Some(e)) => vec![Some(v), Some(e)],
+                _ => vec![None, None],
             };
-            let avaliado = match voltas {
-                Some(v) => marcas.saturating_sub(marcas.saturating_sub(v) / 2),
+            let avaliado = match entradas {
+                Some(e) => marcas.saturating_sub(e),
                 None => marcas,
             };
-            saida.push((pos, Desvio { avaliado, ramos }));
+            saida.push((
+                pos,
+                Desvio {
+                    avaliado,
+                    ramos,
+                    laco: true,
+                },
+            ));
             desvios_do_bloco(&corpo.instrucoes, conta, saida);
         }
         InstrK::ParaC {
@@ -458,7 +481,14 @@ fn desvios_da_instrucao(i: &Instr, conta: &dyn Fn(u32) -> u64, saida: &mut Vec<(
             if let Some(c) = cond {
                 let avaliado = conta(c.span.inicio);
                 let ramos = dois_ramos(avaliado, primeira(corpo, conta), None);
-                saida.push((pos, Desvio { avaliado, ramos }));
+                saida.push((
+                    pos,
+                    Desvio {
+                        avaliado,
+                        ramos,
+                        laco: false,
+                    },
+                ));
             }
             for x in [inicio, passo].into_iter().flatten() {
                 desvios_da_instrucao(x, conta, saida);
@@ -475,7 +505,14 @@ fn desvios_da_instrucao(i: &Instr, conta: &dyn Fn(u32) -> u64, saida: &mut Vec<(
             };
             let conhecidos: Option<u64> = ramos.iter().copied().sum();
             ramos.push(resto.or_else(|| conhecidos.map(|k| avaliado.saturating_sub(k))));
-            saida.push((pos, Desvio { avaliado, ramos }));
+            saida.push((
+                pos,
+                Desvio {
+                    avaliado,
+                    ramos,
+                    laco: false,
+                },
+            ));
             for c in casos {
                 desvios_do_bloco(&c.corpo.instrucoes, conta, saida);
             }

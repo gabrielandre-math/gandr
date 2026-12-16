@@ -42,6 +42,8 @@
 //! | `viagem_passos` | primeiro passo (`f64`), quantos (`f64`) |
 //! | `viagem_mesa` | primeiro passo (`f64`), máximo de linhas (`f64`) |
 //! | `viagem_csv` | (nada) |
+//! | `viagem_fluxo` | função (vazia: a que está rodando), chave do desenho que a página já tem, passo (`f64`) |
+//! | `viagem_procurar` | linhas marcadas (`linha\tarquivo` por linha), passo de partida (`f64`), para trás (`f64`, 1 = sim) |
 //! | `viagem_fechar` | (nada; responde `{}`) |
 //! | `arvore_chamadas` | projeto, entrada, máximo de chamadas (`f64`) |
 //! | `testar_projeto` | projeto, arquivo de testes (vazio: todos), filtro, limite por teste (`f64`) |
@@ -391,6 +393,34 @@ pub extern "C" fn viagem_passos(de: f64, quantos: f64) -> *mut u8 {
 #[no_mangle]
 pub extern "C" fn viagem_mesa(de: f64, maximo: f64) -> *mut u8 {
     responder_json(crate::viagem_mesa(indice(de), indice(maximo)))
+}
+
+/// # Safety
+/// Cada par `(ptr, n)` precisa apontar para `n` bytes válidos.
+#[no_mangle]
+pub unsafe extern "C" fn viagem_fluxo(
+    f: *const u8,
+    fl: usize,
+    t: *const u8,
+    tl: usize,
+    passo: f64,
+) -> *mut u8 {
+    responder_json(crate::viagem_fluxo(
+        indice(passo),
+        &texto(f, fl),
+        &texto(t, tl),
+    ))
+}
+
+/// # Safety
+/// `(a, an)` precisa apontar para `an` bytes válidos.
+#[no_mangle]
+pub unsafe extern "C" fn viagem_procurar(a: *const u8, an: usize, de: f64, tras: f64) -> *mut u8 {
+    responder_json(crate::viagem_procurar(
+        indice(de),
+        tras >= 1.0,
+        &texto(a, an),
+    ))
 }
 
 #[no_mangle]

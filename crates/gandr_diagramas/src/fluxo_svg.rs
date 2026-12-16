@@ -104,6 +104,13 @@ fn arestas_de_volta(g: &Grafo) -> (Vec<bool>, Vec<usize>) {
 }
 
 pub fn desenhar(g: &Grafo) -> String {
+    desenhar_com(g, false)
+}
+
+/// Com `vivo`, cada nó fica num grupo `data-no` com um texto vazio para a
+/// contagem, e cada aresta leva `data-aresta` e um texto vazio para a contagem
+/// dela: o editor preenche esses textos a cada passo sem desenhar de novo.
+pub fn desenhar_com(g: &Grafo, vivo: bool) -> String {
     let n = g.nos.len();
     let (volta, ordem_dfs) = arestas_de_volta(g);
 
@@ -315,11 +322,19 @@ pub fn desenhar(g: &Grafo) -> String {
         }
         let pts = simplificar(pts);
         todos.extend(&pts);
-        let _ = writeln!(
-            tracos,
-            "<path d=\"{}\" marker-end=\"url(#seta)\"/>",
-            svg::caminho(&pts)
-        );
+        if vivo {
+            let _ = writeln!(
+                tracos,
+                "<path data-aresta=\"{k}\" d=\"{}\" marker-end=\"url(#seta)\"/>",
+                svg::caminho(&pts)
+            );
+        } else {
+            let _ = writeln!(
+                tracos,
+                "<path d=\"{}\" marker-end=\"url(#seta)\"/>",
+                svg::caminho(&pts)
+            );
+        }
         if let Some(r) = &a.rotulo {
             let saidas_de_u = g.arestas.iter().filter(|b| b.de == u).count();
             let (x, y, ancora) = if saidas_de_u > 2 && !volta[k] {
@@ -336,6 +351,27 @@ pub fn desenhar(g: &Grafo) -> String {
             );
             todos.push((x - largura_texto(r, 11.0), y));
             todos.push((x + largura_texto(r, 11.0), y));
+            if vivo {
+                let dx = if ancora == "end" {
+                    0.0
+                } else {
+                    largura_texto(r, 11.0) + 4.0
+                };
+                let _ = writeln!(
+                    rotulos,
+                    "<text class=\"fx-conta-aresta\" data-conta-aresta=\"{k}\" x=\"{:.1}\" y=\"{y:.1}\" font-size=\"11\" fill=\"{TINTA}\" text-anchor=\"{ancora}\"></text>",
+                    x + dx
+                );
+                // espaço para uma contagem de até 7 algarismos
+                todos.push((x + dx + largura_texto("(0000000)", 11.0), y));
+            }
+        } else if vivo && !volta[k] {
+            let fim = pts[pts.len() - 1];
+            let (x, y) = (fim.0 + 5.0, fim.1 - 7.0);
+            let _ = writeln!(
+                rotulos,
+                "<text class=\"fx-conta-aresta\" data-conta-aresta=\"{k}\" x=\"{x:.1}\" y=\"{y:.1}\" font-size=\"11\" fill=\"{TINTA}\" text-anchor=\"start\"></text>"
+            );
         }
     }
 
@@ -344,6 +380,12 @@ pub fn desenhar(g: &Grafo) -> String {
         let m = &medidas[i];
         todos.push((xs[i] - m.largura / 2.0, topo(i)));
         todos.push((xs[i] + m.largura / 2.0, fundo(i)));
+        if vivo {
+            todos.push((
+                xs[i] + m.largura / 2.0 + 6.0 + largura_texto("0000000x", 11.0),
+                topo(i),
+            ));
+        }
     }
     let min_x = todos.iter().map(|p| p.0).fold(f64::INFINITY, f64::min);
     let max_x = todos.iter().map(|p| p.0).fold(f64::NEG_INFINITY, f64::max);
@@ -362,6 +404,9 @@ pub fn desenhar(g: &Grafo) -> String {
     s.push_str(&tracos);
     s.push_str("</g>\n");
     for i in 0..n {
+        if vivo {
+            let _ = writeln!(s, "<g class=\"fx-no\" data-no=\"{i}\">");
+        }
         no(
             &mut s,
             g.nos[i].forma,
@@ -370,6 +415,21 @@ pub fn desenhar(g: &Grafo) -> String {
             cy(i),
             &medidas[i],
         );
+        if vivo {
+            let m = &medidas[i];
+            // no losango, o canto de cima à direita é das saídas (sim, não):
+            // a conta vai à esquerda da ponta de cima
+            let (x, y, ancora) = if g.nos[i].forma == Forma::Decisao {
+                (xs[i] - 6.0, topo(i) - 4.0, "end")
+            } else {
+                (xs[i] + m.largura / 2.0 + 6.0, topo(i) + 10.0, "start")
+            };
+            let _ = writeln!(
+                s,
+                "<text class=\"fx-conta\" data-conta=\"{i}\" x=\"{x:.1}\" y=\"{y:.1}\" font-size=\"11\" fill=\"{TINTA}\" text-anchor=\"{ancora}\"></text>",
+            );
+            s.push_str("</g>\n");
+        }
     }
     s.push_str(&rotulos);
     s.push_str("</g>\n");

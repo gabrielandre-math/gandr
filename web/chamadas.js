@@ -55,6 +55,12 @@
     viagemPassos: (de, quantos) => chamada('viagem_passos', [], [n(de), n(quantos)]),
     viagemMesa: (de, maximo) => chamada('viagem_mesa', [], [n(de), n(maximo)]),
     viagemCsv: () => chamada('viagem_csv', []),
+    // fluxograma vivo: funcao vazia segue a que está rodando; tenho é a
+    // chave do desenho que a página já mostra (o svg só volta se mudar)
+    viagemFluxo: (passo, funcao, tenho) => chamada('viagem_fluxo', [funcao || '', tenho || ''], [n(passo)]),
+    // próxima parada (linha marcada ou pausar()); alvos: [{linha, arquivo}]
+    viagemProcurar: (de, paraTras, alvos) =>
+      chamada('viagem_procurar', [(alvos || []).map((a) => `${a.linha}\t${a.arquivo}`).join('\n')], [n(de), paraTras ? 1 : 0]),
     viagemFechar: () => chamada('viagem_fechar', []),
     // `leia` interativo. opcoes: { respostas (linhas já respondidas), pedirLinha
     // (quem responde aos pedidos; sem ela o programa não pergunta), semente,

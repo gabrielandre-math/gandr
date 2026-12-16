@@ -63,11 +63,23 @@ impl Reexecucao {
 /// Reexecuta o programa do início e devolve o trecho e o retrato de cada
 /// passo de `de` até `ate` (inclusive). A execução para logo depois de `ate`.
 pub fn retratos_entre(p: &Projeto, r: &Reexecucao, de: usize, ate: usize) -> Vec<(Span, Retrato)> {
+    retratos_numerados(p, r, de, ate, Numeracao::default()).0
+}
+
+/// Como [`retratos_entre`], continuando a numeração dos objetos de
+/// `numeracao`; devolve também a numeração ao fim, para a próxima.
+fn retratos_numerados(
+    p: &Projeto,
+    r: &Reexecucao,
+    de: usize,
+    ate: usize,
+    numeracao: Numeracao,
+) -> (Vec<(Span, Retrato)>, Numeracao) {
     struct Janela {
         k: usize,
         de: usize,
         ate: usize,
-        numeracao: Numeracao,
+        numeracao: Rc<RefCell<Numeracao>>,
         retratos: Rc<RefCell<Vec<(Span, Retrato)>>>,
         alteracoes: Vec<(usize, Alteracao)>,
     }
@@ -87,28 +99,31 @@ pub fn retratos_entre(p: &Projeto, r: &Reexecucao, de: usize, ate: usize) -> Vec
                 return Controle::Parar;
             }
             if k >= self.de {
-                let retrato = vm.retrato(&mut self.numeracao);
+                let retrato = vm.retrato(&mut self.numeracao.borrow_mut());
                 self.retratos.borrow_mut().push((trecho, retrato));
             }
             Controle::Continuar
         }
     }
     let retratos = Rc::new(RefCell::new(Vec::new()));
+    let numeracao = Rc::new(RefCell::new(numeracao));
     let mut vm = r.maquina(p, Rc::new(RefCell::new(String::new())));
     vm.observador = Some(Box::new(Janela {
         k: 0,
         de,
         ate,
-        numeracao: Numeracao::default(),
+        numeracao: numeracao.clone(),
         retratos: retratos.clone(),
         alteracoes: r.alteracoes.clone(),
     }));
     let _ = crate::executar_projeto(&mut vm, p);
     vm.observador = None;
     drop(vm);
-    Rc::try_unwrap(retratos)
+    let retratos = Rc::try_unwrap(retratos)
         .map(RefCell::into_inner)
-        .unwrap_or_else(|rc| rc.borrow().clone())
+        .unwrap_or_else(|rc| rc.borrow().clone());
+    let numeracao = numeracao.borrow().continuar();
+    (retratos, numeracao)
 }
 
 /// Opções da gravação.
@@ -158,6 +173,8 @@ pub struct Viagem<P: Deref<Target = Projeto>> {
     pub contadores: Contadores,
     /// O que o coletor de ciclos liberou, com o passo seguinte de cada coleta.
     pub coletas: Vec<ColetaGravada>,
+    /// Os passos logo depois de cada `pausar()`, em ordem.
+    pub pausas: Vec<usize>,
     /// Intervalo final entre os retratos guardados.
     pub retrato_cada: usize,
     retratos: BTreeMap<usize, Retrato>,
@@ -166,6 +183,9 @@ pub struct Viagem<P: Deref<Target = Projeto>> {
     recentes: RefCell<(usize, Vec<Retrato>)>,
     /// O último passo pedido (para saber se a pessoa anda para a frente).
     ultimo: Cell<Option<usize>>,
+    /// Os números dos objetos dados até agora, para que cada reexecução
+    /// mostre o mesmo objeto com o mesmo número (e o editor o anime).
+    numeracao: RefCell<Numeracao>,
     /// Quantas vezes o programa foi reexecutado (para os testes).
     pub reexecucoes: Cell<usize>,
 }
@@ -179,6 +199,7 @@ struct Gravacao {
     truncado: bool,
     numeracao: Numeracao,
     coletas: Vec<ColetaGravada>,
+    pausas: Vec<usize>,
 }
 
 struct Gravador {
@@ -205,6 +226,15 @@ impl Observador for Gravador {
                 let cada = d.cada;
                 d.retratos.retain(|k, _| k.is_multiple_of(cada));
             }
+        }
+        Controle::Continuar
+    }
+
+    fn pausa(&mut self, _vm: &Vm, _trecho: Span) -> Controle {
+        let mut d = self.dados.borrow_mut();
+        let k = d.marcos.len();
+        if !d.truncado && d.pausas.last() != Some(&k) {
+            d.pausas.push(k);
         }
         Controle::Continuar
     }
@@ -247,6 +277,7 @@ pub fn gravar<P: Deref<Target = Projeto>>(p: P, entrada: &str, opcoes: &OpcoesVi
         truncado: false,
         numeracao: Numeracao::default(),
         coletas: Vec::new(),
+        pausas: Vec::new(),
     }));
     let mut vm = reexecucao.maquina(&p, saida.clone());
     vm.observador = Some(Box::new(Gravador {
@@ -268,12 +299,14 @@ pub fn gravar<P: Deref<Target = Projeto>>(p: P, entrada: &str, opcoes: &OpcoesVi
         truncado: d.truncado,
         contadores,
         coletas: std::mem::take(&mut d.coletas),
+        pausas: std::mem::take(&mut d.pausas),
         retrato_cada: d.cada,
         retratos: std::mem::take(&mut d.retratos),
         janela: opcoes.janela.max(2),
         recentes: RefCell::new((0, Vec::new())),
         ultimo: Cell::new(None),
         reexecucoes: Cell::new(0),
+        numeracao: RefCell::new(d.numeracao.continuar()),
     }
 }
 
@@ -337,7 +370,10 @@ impl<P: Deref<Target = Projeto>> Viagem<P> {
     /// Reexecuta guardando a janela que começa em `de` e cobre `k`.
     fn reexecutar(&self, de: usize, k: usize) {
         let ate = (de + self.janela - 1).max(k).min(self.marcos.len() - 1);
-        let rs = retratos_entre(&self.projeto, &self.reexecucao, de, ate);
+        let numeracao = self.numeracao.borrow().continuar();
+        let (rs, numeracao) =
+            retratos_numerados(&self.projeto, &self.reexecucao, de, ate, numeracao);
+        *self.numeracao.borrow_mut() = numeracao;
         self.reexecucoes.set(self.reexecucoes.get() + 1);
         *self.recentes.borrow_mut() = (de, rs.into_iter().map(|(_, r)| r).collect());
     }
