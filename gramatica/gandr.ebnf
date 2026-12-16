@@ -38,18 +38,25 @@ alvos           = alvo { "," alvo } ;
 alvo            = IDENT | posfixa "[" expressao "]" | posfixa "." IDENT ;
 OP_ATRIB        = "+=" | "-=" | "*=" | "/=" | "\=" | "%=" | "**=" ;
 
-se              = "se" expressao bloco [ "senão" ( se | bloco ) ] ;
-enquanto        = "enquanto" expressao bloco ;
+se              = "se" expressao bloco [ "senão" ( se | bloco ) ]
+                | "se" expressao "então" { declaracao } [ "senão" { declaracao } ] "fimse" ;
+enquanto        = "enquanto" expressao corpo_laco("fimenquanto") ;
 fazer           = ( "fazer" | "faça" ) bloco "enquanto" expressao fim ;
-repita          = "repita" bloco "até" expressao fim ;
-para            = "para" IDENT "de" expressao "até" expressao [ "passo" expressao ] bloco
-                | "para" [ "cada" ] padrao_laco "em" expressao bloco
+repita          = "repita" bloco "até" expressao fim
+                | "repita" NOVA_LINHA { declaracao } "até" expressao fim ;
+para            = "para" IDENT "de" expressao "até" expressao [ "passo" expressao ] corpo_para
+                | "para" [ "cada" ] padrao_laco "em" expressao corpo_para
                 | "para" "(" [ decl_var_curta | instrucao_expr ] ";" [ expressao ] ";"
-                  [ instrucao_expr ] ")" bloco ;
+                  [ instrucao_expr ] ")" corpo_para ;
+corpo_para      = corpo_laco("fimpara") ;
+(* blocos no estilo do VisuAlg: a palavra que fecha faz o papel da "}" *)
+corpo_laco(f)   = bloco | "faça" { declaracao } f ;
 padrao_laco     = IDENT | "(" IDENT { "," IDENT } ")" ;
 decl_var_curta  = "var" IDENT [ ":" tipo ] "=" expressao ;
 escolha         = "escolha" expressao "{" { "caso" expressao { "," expressao } ":" corpo_caso }
-                  [ "padrão" ":" corpo_caso ] "}" ;
+                  [ "padrão" ":" corpo_caso ] "}"
+                | "escolha" expressao NOVA_LINHA { "caso" expressao { "," expressao } [ ":" ] corpo_caso }
+                  [ ( "padrão" | "outrocaso" ) [ ":" ] corpo_caso ] "fimescolha" ;
 corpo_caso      = bloco | { declaracao } ;
 rotulado        = IDENT ":" ( enquanto | para | fazer | repita ) ;
 bloco           = "{" { declaracao } "}" ;

@@ -132,10 +132,20 @@
     corpo: (bloco) @loop.inside)
   (instrucao_para_c
     corpo: (bloco) @loop.inside)
+  (instrucao_enquanto
+    corpo: (bloco_palavras) @loop.inside)
+  (instrucao_repita
+    corpo: (bloco_palavras) @loop.inside)
+  (instrucao_para
+    corpo: (bloco_palavras) @loop.inside)
+  (instrucao_para_cada
+    corpo: (bloco_palavras) @loop.inside)
+  (instrucao_para_c
+    corpo: (bloco_palavras) @loop.inside)
 ] @loop.around
 
 (instrucao_se
-  consequencia: (bloco) @conditional.inside) @conditional.around
+  consequencia: (_) @conditional.inside) @conditional.around
 
 (instrucao_escolha) @conditional.around
 

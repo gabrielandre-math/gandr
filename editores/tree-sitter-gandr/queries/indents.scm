@@ -24,6 +24,39 @@
 
 (caso) @indent.begin
 
+; Blocos no estilo do VisuAlg: `faça ... fimpara`, `então ... fimse`.
+(instrucao_para
+  "fimpara") @indent.begin
+
+(instrucao_para_cada
+  "fimpara") @indent.begin
+
+(instrucao_para_c
+  "fimpara") @indent.begin
+
+(instrucao_enquanto
+  "fimenquanto") @indent.begin
+
+(instrucao_se
+  "fimse") @indent.begin
+
+(instrucao_escolha
+  "fimescolha") @indent.begin
+
+(instrucao_repita
+  (bloco_palavras)) @indent.begin
+
+[
+  "fimpara"
+  "fimenquanto"
+  "fimse"
+  "fimescolha"
+] @indent.end @indent.branch
+
+(instrucao_repita
+  (bloco_palavras)
+  "até" @indent.branch)
+
 (caso_padrao) @indent.begin
 
 [

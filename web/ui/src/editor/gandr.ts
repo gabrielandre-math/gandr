@@ -17,7 +17,8 @@ const PALAVRAS = new Set([
   'novo', 'isto', 'super', 'herda', 'implementa', 'mescla', 'construtor', 'publico', 'privado',
   'protegido', 'estatico', 'abstrata', 'abstrato', 'operador', 'estrangeira', 'tente', 'tentar',
   'pegue', 'pegar', 'finalmente', 'falhar', 'tendo', 'importar', 'exportar', 'como', 'tudo',
-  'lanca', 'lancar', 'relanca', 'relancar', 'final', 'obter', 'definir',
+  'lanca', 'lancar', 'relanca', 'relancar', 'final', 'obter', 'definir', 'entao', 'fimse',
+  'fimpara', 'fimenquanto', 'fimescolha', 'outrocaso',
 ]);
 const LITERAIS = new Set(['verdadeiro', 'falso', 'nulo']);
 const TIPOS = new Set(['inteiro', 'real', 'texto', 'logico', 'caractere', 'vazio', 'qualquer', 'numero']);
@@ -29,6 +30,7 @@ const PALAVRAS_ESCRITAS = [
   'interface', 'enumeração', 'registro', 'extensão', 'módulo', 'novo', 'isto', 'super', 'herda', 'implementa',
   'construtor', 'público', 'privado', 'protegido', 'estático', 'abstrata', 'operador', 'tente', 'pegue',
   'finalmente', 'falhar', 'importar', 'exportar', 'como', 'tudo', 'lança', 'final', 'obter', 'definir',
+  'então', 'fimse', 'fimpara', 'fimenquanto', 'fimescolha', 'outrocaso',
 ];
 const LITERAIS_ESCRITOS = ['verdadeiro', 'falso', 'nulo'];
 const TIPOS_ESCRITOS = ['inteiro', 'real', 'texto', 'lógico', 'caractere', 'vazio', 'qualquer', 'número'];
@@ -107,7 +109,10 @@ function codigo(stream: StringStream, s: EstadoLexico) {
   if (m) {
     const palavra = m[0];
     const chave = semAcentos(palavra);
-    if (palavra === 'é' || PALAVRAS.has(chave)) return 'keyword';
+    if (palavra === 'é' || PALAVRAS.has(chave)) {
+      if (!emInterpolacao) recuoDePalavra(stream, s, chave);
+      return 'keyword';
+    }
     if (LITERAIS.has(chave)) return 'atom';
     if (TIPOS.has(chave)) return 'typeName';
     if (stream.match(/^ *\(/, false)) return 'function';
@@ -133,6 +138,28 @@ function codigo(stream: StringStream, s: EstadoLexico) {
   return 'punctuation';
 }
 
+/** O resto da linha começa com `{` (então a palavra abre um bloco com chaves). */
+const chaveAdiante = (stream: StringStream) => /^\s*\{/.test(stream.string.slice(stream.pos));
+
+/**
+ * Recuo dos blocos no estilo do VisuAlg: `faça`, `então`, `repita` e `escolha x`
+ * abrem um nível; `fimpara`, `fimenquanto`, `fimse`, `fimescolha` e o `até` no
+ * começo da linha fecham. Com chaves (`faça {`, `repita {`, `escolha x {`) quem
+ * conta é a própria `{`.
+ */
+function recuoDePalavra(stream: StringStream, s: EstadoLexico, chave: string) {
+  const comecoDaLinha = stream.string.slice(0, stream.start).trim() === '';
+  if (chave === 'entao') s.nivel++;
+  else if ((chave === 'faca' || chave === 'repita') && !chaveAdiante(stream)) s.nivel++;
+  else if (chave === 'escolha' && !stream.string.slice(stream.pos).includes('{')) s.nivel++;
+  else if (/^fim(para|enquanto|se|escolha)$/.test(chave) || (chave === 'ate' && comecoDaLinha)) {
+    s.nivel = Math.max(0, s.nivel - 1);
+  }
+}
+
+/** Linhas que voltam um nível: fechamentos e as palavras que fecham um bloco. */
+const RE_FECHA = /^\s*([}\])]|(fimpara|fimenquanto|fimse|fimescolha|outrocaso)(?![\p{L}\p{N}_])|sen[aã]o\s*$|at[eé](?![\p{L}\p{N}_]))/u;
+
 export const gandrStream = StreamLanguage.define<EstadoLexico>({
   name: 'gandr',
   startState: () => ({ pilha: [], chaves: [], comentario: 0, nivel: 0 }),
@@ -150,13 +177,13 @@ export const gandrStream = StreamLanguage.define<EstadoLexico>({
   },
   indent(s, textoDepois, cx) {
     if (s.comentario > 0) return null;
-    const fecha = /^\s*[}\])]/.test(textoDepois) ? 1 : 0;
+    const fecha = RE_FECHA.test(textoDepois) ? 1 : 0;
     return Math.max(0, s.nivel - fecha) * cx.unit;
   },
   languageData: {
     commentTokens: { line: '//', block: { open: '/*', close: '*/' } },
     closeBrackets: { brackets: ['(', '[', '{', '"', "'"] },
-    indentOnInput: /^\s*[}\])]$/,
+    indentOnInput: /^\s*([}\])]|fimpara|fimenquanto|fimse|fimescolha|senão|senao)$/,
   },
   tokenTable: { interpolacao, function: t.function(t.variableName) },
 });

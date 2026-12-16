@@ -33,10 +33,16 @@ Comentários de documentação alimentam `ajuda()`, o passar o mouse do editor e
 ### 2.3 Palavras reservadas
 Todas aceitam a forma sem acento. O lexador normaliza para um único token por conceito (a Delégua tem tokens duplicados como `FUNCAO` e `FUNÇÃO`, o que espalha `ou` pelo parser).
 
+Os nomes embutidos também dispensam acento e cedilha, como no VisuAlg: tipos (`logico`), módulos (`matematica`), funções nativas e métodos (`comecaCom`), classes de erro (`ErroDeIndice`), interfaces e registros embutidos (`Comparavel`, `Reflexao`, os campos `metodos` e `comparacoes`) e o que os módulos `estruturas` e `algoritmos` declaram (`ArvoreBinariaDeBusca`, `buscaBinaria`, `minimo`). Os nomes desses dois módulos só valem assim no arquivo que importa o módulo. As formas com acento continuam valendo, e as duas podem se misturar no mesmo arquivo.
+
+- O formatador não troca a grafia: o arquivo fica como o aluno escreveu.
+- As mensagens de erro e a ajuda mostram a grafia canônica, com acento (`ErroDeÍndice`), que é a da documentação.
+- Os nomes do próprio aluno valem como foram declarados: uma grafia que o arquivo declara (`var minimo`, um parâmetro `inicio: inteiro`) não vira o nome embutido. A exceção são `temPróximo` e `próximo`, que a classe que implementa `Iterador` precisa ter com a grafia da interface.
+
 | Grupo | Palavras |
 |---|---|
 | Declarações | `var`, `variável`, `const`, `constante`, `fixo`, `função`, `classe`, `interface`, `enumeração`, `registro`, `extensão`, `tipo` (apelido), `módulo` |
-| Controle | `se`, `senão`, `enquanto`, `fazer`/`faça`, `repita`, `até`, `para`, `cada`, `de`, `em`, `passo`, `escolha`, `caso`, `padrão`, `sustar`, `continua`, `retorna`, `tente`, `pegue`, `finalmente`, `falhar`, `tendo`, `como` |
+| Controle | `se`, `senão`, `então`, `fimse`, `enquanto`, `fimenquanto`, `fazer`/`faça`, `repita`, `até`, `para`, `fimpara`, `cada`, `de`, `em`, `passo`, `escolha`, `fimescolha`, `caso`, `padrão`/`outrocaso`, `sustar`, `continua`, `retorna`, `tente`, `pegue`, `finalmente`, `falhar`, `tendo`, `como` |
 | POO | `novo`, `isto`, `super`, `herda`, `implementa`, `mescla`, `construtor`, `público`, `privado`, `protegido`, `estático`, `abstrata`/`abstrato`, `final`, `operador`, `obter`, `definir`, `estrangeira` |
 | Operadores em palavra | `e`, `ou`, `não`, `contém`, `é`, `tipo de` (locução) |
 | Literais | `verdadeiro`, `falso`, `nulo` |
@@ -232,6 +238,50 @@ tendo arquivo = abrir("dados.txt") como f {    // gerenciador de contexto; final
 
 asserção x > 0, "x deve ser positivo"
 ```
+
+### 5.1 Blocos no estilo do VisuAlg
+
+Os blocos também podem ser escritos com palavras, como no VisuAlg, e as chaves continuam valendo. Os dois estilos convivem no mesmo arquivo e um bloco de um estilo pode ficar dentro de outro.
+
+```gandr
+para i de 1 até 10 passo 2 faça
+    escreva(i)
+fimpara
+
+enquanto n > 0 faça
+    n -= 1
+fimenquanto
+
+repita
+    tentativas += 1
+até acertou
+
+se nota >= 7 então
+    escreva("aprovado")
+senão
+    escreva("reprovado")
+fimse
+
+escolha dia
+    caso 1
+        escreva("domingo")
+    caso 2, 3
+        escreva("dia de aula")
+    outrocaso
+        escreva("outro dia")
+fimescolha
+
+para x em v faça escreva(x) fimpara      // numa linha só também vale
+```
+
+- `faça` abre o corpo de todos os `para` (contado, `em`, `cada` e a forma C) e do `enquanto`; o corpo fecha com `fimpara` ou `fimenquanto`. Todas as palavras aceitam a forma sem acento (`faca`, `ate`, `entao`, `senao`).
+- `repita` sem `{` precisa de uma quebra de linha logo depois; o bloco vai até o `até`.
+- No `se ... então`, o `senão` não encadeia: `senão se ... então ... fimse` é um `se` dentro do `senão`, com o próprio `fimse`, como no VisuAlg. Um `se` com chaves dentro de um `se ... então` só fica com um `senão` seguido de `{` ou de `se` (sem `então` na mesma linha); os outros `senão` são do `se ... então`.
+- No `escolha` sem chaves, os `:` depois do caso são opcionais quando a linha termina ali, e `outrocaso` é o mesmo que `padrão`. Guardas (`caso x se x > 0:`) e os demais padrões funcionam como no `escolha` com chaves.
+- Um bloco aberto sem a palavra que fecha dá `E1002` com a palavra que faltou ("faltou `fimpara` antes de `fimenquanto`", com o `para` marcado onde abriu); a palavra trocada dá "esperava `fimpara`, mas encontrei `fimenquanto`", e uma palavra de fechamento sem bloco aberto dá `E1001`.
+- `gandr formatar` preserva o estilo escolhido: recua os blocos de palavras como os de chaves e não troca um estilo pelo outro.
+
+### 5.2 Rótulos e `escolha`
 
 - `sustar` e `continua` aceitam rótulo: `sustar externo` com `externo: para i ...` (a Delégua não tem rótulos).
 - `escolha` com casamento de padrões. Sem queda para o próximo caso; vários valores separados por vírgula.

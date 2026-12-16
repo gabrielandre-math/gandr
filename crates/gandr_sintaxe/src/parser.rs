@@ -5,6 +5,7 @@
 //! os erros de uma vez, em ordem.
 
 use crate::ast::*;
+use crate::canonico::Canonizador;
 use crate::cst::construtor::MarcaNo;
 use crate::cst::TipoSintaxe;
 use crate::lexer::tokenizar;
@@ -61,11 +62,14 @@ fn analisar_tokens(
     fonte: &str,
     primeiro_id: Id,
     base: u32,
-    tokens: Vec<Token>,
+    mut tokens: Vec<Token>,
     mut diagnosticos: Vec<Diagnostico>,
     marcas: Option<Vec<MarcaNo>>,
 ) -> (Resultado, Option<Vec<MarcaNo>>) {
+    let canon = Canonizador::novo(&tokens);
+    canon.aplicar(&mut tokens);
     let mut p = Parser {
+        canon,
         fonte,
         base,
         tokens,
@@ -86,6 +90,7 @@ fn analisar_tokens(
         laco_como_valor: false,
         aninhamento_estourou: false,
         bloco_membros: (false, false),
+        fechos_abertos: Vec::new(),
     };
     let mut programa = p.programa();
     programa.dicas = std::mem::take(&mut p.dicas);
@@ -101,6 +106,8 @@ fn analisar_tokens(
 
 struct Parser<'a> {
     fonte: &'a str,
+    /// Troca os nomes embutidos escritos sem acento (veja `canonico`).
+    canon: Canonizador,
     base: u32,
     tokens: Vec<Token>,
     pos: usize,
@@ -130,6 +137,9 @@ struct Parser<'a> {
     aninhamento_estourou: bool,
     /// Dentro de um bloco `estático { }` ou `abstrato { }` de uma classe.
     bloco_membros: (bool, bool),
+    /// Palavras que fecham os blocos no estilo do VisuAlg abertos em volta
+    /// (`fimpara`, `fimse`, `senão`, `até`...), da mais externa à mais interna.
+    fechos_abertos: Vec<Tk>,
 }
 
 /// Quantos níveis a árvore do programa pode ter. Cada parêntese, bloco, tipo
@@ -298,9 +308,20 @@ impl<'a> Parser<'a> {
 
     fn sincronizar(&mut self) {
         let mut nivel = 0i32;
+        let comeco = self.pos;
         loop {
             match self.tokens[self.pos].tk {
                 Tk::Fim => break,
+                // a palavra que fecha um bloco no estilo do VisuAlg em volta fica
+                // para o bloco (a não ser que a própria instrução comece nela)
+                ref t
+                    if nivel <= 0
+                        && self.pos > comeco
+                        && eh_fecho_de_palavra(t)
+                        && self.fechos_abertos.contains(t) =>
+                {
+                    break
+                }
                 Tk::NovaLinha | Tk::PontoEVirgula if nivel <= 0 => {
                     self.pos += 1;
                     break;
@@ -320,7 +341,12 @@ impl<'a> Parser<'a> {
                 self.pular_nls();
                 Ok(())
             }
-            Tk::FechaChave | Tk::Fim => Ok(()),
+            Tk::FechaChave
+            | Tk::Fim
+            | Tk::FimPara
+            | Tk::FimEnquanto
+            | Tk::FimSe
+            | Tk::FimEscolha => Ok(()),
             _ => {
                 let span = self.tokens[self.pos].span;
                 let achado = self.descrever(self.pos);
@@ -582,6 +608,26 @@ impl<'a> Parser<'a> {
             Tk::Repita => return self.repita(None),
             Tk::Para => return self.para(None),
             Tk::Escolha => return self.escolha(),
+            Tk::FimPara | Tk::FimEnquanto | Tk::FimSe | Tk::FimEscolha => {
+                let i = self.pos;
+                let s = self.avancar().span;
+                let achado = self.descrever(i);
+                let (dono, abertura) = match tk {
+                    Tk::FimPara => ("laço `para`", "para ... faça"),
+                    Tk::FimEnquanto => ("laço `enquanto`", "enquanto ... faça"),
+                    Tk::FimSe => ("`se`", "se ... então"),
+                    _ => ("`escolha`", "escolha ... caso"),
+                };
+                self.marcar(TipoSintaxe::Erro, s);
+                self.diags.push(
+                    Diagnostico::erro("E1001", format!("{achado} sem bloco aberto"))
+                        .em(s, format!("este {achado} não fecha nenhum {dono}"))
+                        .sugerindo(format!(
+                            "apague esta linha ou abra o bloco antes com `{abertura}`"
+                        )),
+                );
+                return Err(());
+            }
             Tk::AbreChave => InstrK::Bloco(self.bloco()?),
             Tk::Retorna => {
                 let s = self.avancar().span;
@@ -1081,6 +1127,20 @@ impl<'a> Parser<'a> {
                     );
                     break;
                 }
+                ref t if eh_fecho_de_palavra(t) && self.fechos_abertos.contains(t) => {
+                    let s = self.tokens[self.pos].span;
+                    let achado = self.descrever(self.pos);
+                    self.diags.push(
+                        Diagnostico::erro("E1002", format!("faltou `}}` antes de {achado}"))
+                            .em(
+                                s,
+                                format!("o bloco de `{{` ainda estava aberto neste {achado}"),
+                            )
+                            .tambem(abre, "`{` aberto aqui")
+                            .sugerindo("acrescente `}` para fechar o bloco"),
+                    );
+                    break;
+                }
                 _ => {
                     instrucoes.push(self.declaracao());
                     self.pular_nls();
@@ -1091,6 +1151,140 @@ impl<'a> Parser<'a> {
         let span = self.desde(abre);
         self.marcar(TipoSintaxe::Bloco, span);
         Ok(Bloco { instrucoes, span })
+    }
+
+    /// Bloco no estilo do VisuAlg: as instruções depois de `abre` (o `faça`,
+    /// `então`, `senão` ou `repita` que acabou de ser lido) até uma das palavras
+    /// de `fechos`, que fica para quem chamou ler. `dono` é a palavra que abriu
+    /// a instrução (`para`, `se`...), para as mensagens.
+    ///
+    /// Devolve o bloco e se ele chegou ao fecho. Se não chegou, o erro já foi
+    /// dado e o próximo token é o fim do arquivo, um `}` ou o fecho de um bloco
+    /// de fora.
+    fn bloco_palavras(
+        &mut self,
+        abre: Span,
+        fechos: &[Tk],
+        dono: (&str, Span),
+    ) -> R<(Bloco, bool)> {
+        self.aninhado(|p| p.bloco_palavras_sem_limite(abre, fechos, dono))
+    }
+
+    fn bloco_palavras_sem_limite(
+        &mut self,
+        abre: Span,
+        fechos: &[Tk],
+        (dono, dono_span): (&str, Span),
+    ) -> R<(Bloco, bool)> {
+        let salvo = self.ignora_nl;
+        self.ignora_nl = 0;
+        let de_fora = self.fechos_abertos.len();
+        self.fechos_abertos.extend(fechos.iter().cloned());
+        // o fecho de cada bloco é o último da lista (`fimse` em `senão`/`fimse`)
+        let fecho = fechos.last().cloned().unwrap_or(Tk::Fim);
+        let nome_fecho = fecho.simbolo();
+        self.pular_nls();
+        let mut instrucoes = Vec::new();
+        let chegou = loop {
+            let tk = self.tokens[self.pos].tk.clone();
+            if fechos.contains(&tk) {
+                break true;
+            }
+            let s = self.tokens[self.pos].span;
+            let achado = self.descrever(self.pos);
+            let de_bloco_de_fora =
+                eh_fecho_de_palavra(&tk) && self.fechos_abertos[..de_fora].contains(&tk);
+            match tk {
+                Tk::Fim | Tk::FechaChave => {
+                    let onde = if tk == Tk::Fim {
+                        "o arquivo acabou aqui".to_string()
+                    } else {
+                        format!("este `}}` chegou antes do `{nome_fecho}`")
+                    };
+                    self.diags.push(
+                        Diagnostico::erro(
+                            "E1002",
+                            format!("faltou `{nome_fecho}` para fechar o `{dono}`"),
+                        )
+                        .em(s, onde)
+                        .tambem(dono_span, format!("`{dono}` aberto aqui"))
+                        .sugerindo(acrescente(&fecho, "no fim do bloco")),
+                    );
+                    break false;
+                }
+                _ if de_bloco_de_fora => {
+                    self.diags.push(
+                        Diagnostico::erro(
+                            "E1002",
+                            format!("faltou `{nome_fecho}` antes de {achado}"),
+                        )
+                        .em(s, format!("o `{dono}` ainda estava aberto aqui"))
+                        .tambem(dono_span, format!("`{dono}` aberto aqui"))
+                        .sugerindo(acrescente(&fecho, "antes desta linha")),
+                    );
+                    break false;
+                }
+                Tk::FimPara | Tk::FimEnquanto | Tk::FimSe | Tk::FimEscolha => {
+                    // fecho trocado que não fecha nada em volta: vale como o certo
+                    self.diags.push(
+                        Diagnostico::erro(
+                            "E1002",
+                            format!("esperava `{nome_fecho}`, mas encontrei {achado}"),
+                        )
+                        .em(s, format!("o `{dono}` fecha com `{nome_fecho}`"))
+                        .tambem(dono_span, format!("`{dono}` aberto aqui"))
+                        .sugerindo(format!("troque {achado} por `{nome_fecho}`")),
+                    );
+                    break true;
+                }
+                _ => {
+                    instrucoes.push(self.declaracao());
+                    self.pular_nls();
+                }
+            }
+        };
+        self.fechos_abertos.truncate(de_fora);
+        self.ignora_nl = salvo;
+        let span = self.desde(abre);
+        self.marcar(TipoSintaxe::Bloco, span);
+        Ok((Bloco { instrucoes, span }, chegou))
+    }
+
+    /// Corpo de `para` e `enquanto`: `{ ... }` ou `faça ... fimpara`
+    /// (`fimenquanto`). Lê também o fecho.
+    fn corpo_laco_ou_palavras(&mut self, fecho: Tk, dono: (&str, Span)) -> R<Bloco> {
+        if !self.eh(&Tk::Fazer) {
+            if !self.eh(&Tk::AbreChave) {
+                self.erro_esperava("`{` ou `faça` para abrir o corpo do laço");
+                return Err(());
+            }
+            return self.corpo_laco();
+        }
+        let abre = self.avancar().span;
+        self.em_laco += 1;
+        let r = self.bloco_palavras(abre, &[fecho], dono);
+        self.em_laco -= 1;
+        let (corpo, chegou) = r?;
+        if chegou {
+            self.avancar();
+        }
+        Ok(corpo)
+    }
+
+    /// A partir do `se` em `posicao`, a linha tem um `então` antes de abrir um bloco.
+    fn linha_tem_entao(&self, posicao: usize) -> bool {
+        let mut nivel = 0i32;
+        for t in &self.tokens[posicao..] {
+            match t.tk {
+                Tk::NovaLinha | Tk::Fim => return false,
+                Tk::Entao if nivel == 0 => return true,
+                Tk::AbreChave if nivel == 0 => return false,
+                Tk::AbreParen | Tk::AbreColchete | Tk::AbreChave => nivel += 1,
+                Tk::FechaParen | Tk::FechaColchete | Tk::FechaChave => nivel -= 1,
+                _ => {}
+            }
+        }
+        false
     }
 
     fn condicao(&mut self) -> R<Expr> {
@@ -1113,10 +1307,23 @@ impl<'a> Parser<'a> {
             return self.se_var(inicio);
         }
         let cond = self.condicao()?;
+        if self.eh(&Tk::Entao) {
+            return self.se_entao(inicio, cond);
+        }
         let entao = self.bloco()?;
         let salvo = self.pos;
         self.pular_quebras();
-        let senao = if self.eh(&Tk::Senao) {
+        // `senão {` ou `senão se` na mesma linha. Um `senão` sozinho na linha é
+        // de um `se ... então` em volta, e também `senão se ... então` quando há
+        // um `se ... então` aberto (lá o `se` é uma instrução dentro do `senão`).
+        let do_bloco = match self.olhar_adiante(1) {
+            Tk::AbreChave => true,
+            Tk::Se => {
+                !(self.fechos_abertos.contains(&Tk::Senao) && self.linha_tem_entao(self.pos + 1))
+            }
+            _ => false,
+        };
+        let senao = if self.eh(&Tk::Senao) && do_bloco {
             self.avancar();
             if self.eh(&Tk::Se) {
                 Some(Box::new(self.aninhado(Self::se)?))
@@ -1132,6 +1339,33 @@ impl<'a> Parser<'a> {
             self.pos = salvo;
             None
         };
+        self.pular_nls();
+        Ok(Instr {
+            tipo: InstrK::Se { cond, entao, senao },
+            span: self.desde(inicio),
+        })
+    }
+
+    /// `se cond então ... senão ... fimse`, com o `então` à frente. No `senão`, um
+    /// `se` é uma instrução como outra qualquer, com o próprio `fimse`.
+    fn se_entao(&mut self, inicio: Span, cond: Expr) -> R<Instr> {
+        let abre = self.avancar().span;
+        let (entao, chegou) = self.bloco_palavras(abre, &[Tk::Senao, Tk::FimSe], ("se", inicio))?;
+        let mut senao = None;
+        if chegou && self.eh(&Tk::Senao) {
+            let abre_senao = self.avancar().span;
+            let (b, chegou_fim) = self.bloco_palavras(abre_senao, &[Tk::FimSe], ("se", inicio))?;
+            if chegou_fim {
+                self.avancar();
+            }
+            let span = b.span;
+            senao = Some(Box::new(Instr {
+                tipo: InstrK::Bloco(b),
+                span,
+            }));
+        } else if chegou {
+            self.avancar();
+        }
         self.pular_nls();
         Ok(Instr {
             tipo: InstrK::Se { cond, entao, senao },
@@ -1304,7 +1538,7 @@ impl<'a> Parser<'a> {
             return self.enquanto_var(inicio, rotulo);
         }
         let cond = self.condicao()?;
-        let corpo = self.corpo_laco()?;
+        let corpo = self.corpo_laco_ou_palavras(Tk::FimEnquanto, ("enquanto", inicio))?;
         self.pular_nls();
         Ok(Instr {
             tipo: InstrK::Enquanto {
@@ -1346,10 +1580,39 @@ impl<'a> Parser<'a> {
             .map(|r| r.span)
             .unwrap_or_else(|| self.olhar_span());
         let como_valor = std::mem::take(&mut self.laco_como_valor);
-        self.avancar();
-        let corpo = self.corpo_laco()?;
-        self.pular_quebras();
-        self.esperar(Tk::Ate, "`até` depois do bloco de `repita`")?;
+        let abre = self.avancar().span;
+        let corpo = if self.eh(&Tk::AbreChave) {
+            let corpo = self.corpo_laco()?;
+            self.pular_quebras();
+            self.esperar(Tk::Ate, "`até` depois do bloco de `repita`")?;
+            corpo
+        } else {
+            // estilo do VisuAlg: `repita` sozinho na linha, `até cond` no fim
+            if !matches!(self.tokens[self.pos].tk, Tk::NovaLinha | Tk::PontoEVirgula) {
+                self.erro_esperava("`{` ou uma quebra de linha depois de `repita`");
+                return Err(());
+            }
+            self.em_laco += 1;
+            let r = self.bloco_palavras(abre, &[Tk::Ate], ("repita", inicio));
+            self.em_laco -= 1;
+            let (corpo, chegou) = r?;
+            if !chegou {
+                // o erro já foi dado; a instrução fica sem condição e o fecho
+                // de fora (ou o fim) fica para quem está em volta
+                let s = self.desde(inicio);
+                let cond = self.expr(ExprK::Invalida, s);
+                return Ok(Instr {
+                    tipo: InstrK::Repita {
+                        corpo,
+                        cond,
+                        rotulo,
+                    },
+                    span: s,
+                });
+            }
+            self.avancar();
+            corpo
+        };
         let cond = self.condicao()?;
         if !como_valor {
             self.fim_instrucao()?;
@@ -1407,7 +1670,7 @@ impl<'a> Parser<'a> {
                 }
             }
             let iteravel = self.expressao()?;
-            let corpo = self.corpo_laco()?;
+            let corpo = self.corpo_laco_ou_palavras(Tk::FimPara, ("para", inicio))?;
             self.pular_nls();
             return Ok(Instr {
                 tipo: InstrK::ParaCada {
@@ -1446,7 +1709,7 @@ impl<'a> Parser<'a> {
                 };
                 self.esperar_fecha(Tk::FechaParen, abre)?;
                 self.ignora_nl -= 1;
-                let corpo = self.corpo_laco()?;
+                let corpo = self.corpo_laco_ou_palavras(Tk::FimPara, ("para", inicio))?;
                 self.pular_nls();
                 return Ok(Instr {
                     tipo: InstrK::ParaC {
@@ -1462,7 +1725,7 @@ impl<'a> Parser<'a> {
             let alvo = self.alvo()?;
             self.esperar(Tk::Em, "`em` depois da tupla em `para`")?;
             let iteravel = self.expressao()?;
-            let corpo = self.corpo_laco()?;
+            let corpo = self.corpo_laco_ou_palavras(Tk::FimPara, ("para", inicio))?;
             self.pular_nls();
             return Ok(Instr {
                 tipo: InstrK::ParaCada {
@@ -1483,7 +1746,7 @@ impl<'a> Parser<'a> {
         };
         if self.veio(&Tk::Em) {
             let iteravel = self.expressao()?;
-            let corpo = self.corpo_laco()?;
+            let corpo = self.corpo_laco_ou_palavras(Tk::FimPara, ("para", inicio))?;
             self.pular_nls();
             return Ok(Instr {
                 tipo: InstrK::ParaCada {
@@ -1509,7 +1772,7 @@ impl<'a> Parser<'a> {
         } else {
             None
         };
-        let corpo = self.corpo_laco()?;
+        let corpo = self.corpo_laco_ou_palavras(Tk::FimPara, ("para", inicio))?;
         self.pular_nls();
         Ok(Instr {
             tipo: InstrK::ParaNumerico {
@@ -1527,23 +1790,43 @@ impl<'a> Parser<'a> {
     fn escolha(&mut self) -> R<Instr> {
         let inicio = self.avancar().span;
         let valor = self.expressao()?;
-        let abre = self.esperar(Tk::AbreChave, "`{` depois do valor de `escolha`")?;
+        // estilo do VisuAlg: `escolha x` sozinho na linha, `fimescolha` no fim,
+        // `outrocaso` no lugar de `padrão` e o `:` dos casos opcional
+        let palavras = !self.eh(&Tk::AbreChave);
+        let abre = if palavras {
+            if !matches!(self.tokens[self.pos].tk, Tk::NovaLinha | Tk::PontoEVirgula) {
+                self.erro_esperava("`{` ou uma quebra de linha depois do valor de `escolha`");
+                return Err(());
+            }
+            inicio
+        } else {
+            self.avancar().span
+        };
+        let fecho = if palavras {
+            Tk::FimEscolha
+        } else {
+            Tk::FechaChave
+        };
+        let nome_fecho = fecho.simbolo();
         let salvo = self.ignora_nl;
         self.ignora_nl = 0;
+        let de_fora = self.fechos_abertos.len();
+        self.fechos_abertos.push(fecho.clone());
         self.pular_nls();
         let mut casos = Vec::new();
         let mut padrao = None;
         loop {
-            match self.tokens[self.pos].tk.clone() {
-                Tk::FechaChave => {
-                    self.avancar();
-                    break;
-                }
+            let tk = self.tokens[self.pos].tk.clone();
+            if tk == fecho {
+                self.avancar();
+                break;
+            }
+            match tk {
                 Tk::Caso => {
                     let m = self.abrir();
                     let ini_caso = self.avancar().span;
                     let (padroes, guarda) = self.padroes_do_caso()?;
-                    self.esperar(Tk::DoisPontos, "`:` depois dos valores do `caso`")?;
+                    self.dois_pontos_do_caso(palavras, "`:` depois dos valores do `caso`")?;
                     let corpo = self.corpo_caso();
                     self.fechar(m, TipoSintaxe::CasoEscolha);
                     casos.push(Caso {
@@ -1555,33 +1838,73 @@ impl<'a> Parser<'a> {
                 }
                 Tk::Padrao => {
                     let m = self.abrir();
+                    let i = self.pos;
                     let s = self.avancar().span;
-                    self.esperar(Tk::DoisPontos, "`:` depois de `padrão`")?;
+                    let palavra = self.descrever(i);
+                    self.dois_pontos_do_caso(palavras, &format!("`:` depois de {palavra}"))?;
                     if padrao.is_some() {
                         self.diags.push(
-                            Diagnostico::erro("E1001", "`padrão` repetido")
-                                .em(s, "já existe um `padrão` neste `escolha`"),
+                            Diagnostico::erro("E1001", format!("{palavra} repetido"))
+                                .em(s, "este `escolha` já tem um caso padrão"),
                         );
                     }
                     padrao = Some(self.corpo_caso());
                     self.fechar(m, TipoSintaxe::CasoEscolha);
                 }
-                Tk::Fim => {
+                Tk::Fim | Tk::FechaChave => {
                     let s = self.tokens[self.pos].span;
-                    self.diags.push(
+                    let onde = if tk == Tk::Fim {
+                        "o arquivo acabou aqui".to_string()
+                    } else {
+                        format!("este `}}` chegou antes do `{nome_fecho}`")
+                    };
+                    let d = if palavras {
+                        Diagnostico::erro(
+                            "E1002",
+                            format!("faltou `{nome_fecho}` para fechar o `escolha`"),
+                        )
+                        .tambem(inicio, "`escolha` aberto aqui")
+                        .sugerindo(format!("acrescente `{nome_fecho}` depois do último caso"))
+                    } else {
                         Diagnostico::erro("E1002", "`escolha` não foi fechado")
-                            .em(s, "o arquivo acabou aqui")
-                            .tambem(abre, "`{` aberto aqui"),
+                            .tambem(abre, "`{` aberto aqui")
+                    };
+                    self.diags.push(d.em(s, onde));
+                    break;
+                }
+                ref t if eh_fecho_de_palavra(t) && self.fechos_abertos[..de_fora].contains(t) => {
+                    let s = self.tokens[self.pos].span;
+                    let achado = self.descrever(self.pos);
+                    self.diags.push(
+                        Diagnostico::erro(
+                            "E1002",
+                            format!("faltou `{nome_fecho}` antes de {achado}"),
+                        )
+                        .em(s, "o `escolha` ainda estava aberto aqui")
+                        .tambem(
+                            abre,
+                            if palavras {
+                                "`escolha` aberto aqui"
+                            } else {
+                                "`{` aberto aqui"
+                            },
+                        )
+                        .sugerindo(format!("acrescente `{nome_fecho}` antes desta linha")),
                     );
                     break;
                 }
                 _ => {
-                    self.erro_esperava("`caso`, `padrão` ou `}`");
+                    if palavras {
+                        self.erro_esperava("`caso`, `outrocaso` ou `fimescolha`");
+                    } else {
+                        self.erro_esperava("`caso`, `padrão` ou `}`");
+                    }
                     self.sincronizar();
                 }
             }
             self.pular_nls();
         }
+        self.fechos_abertos.truncate(de_fora);
         self.ignora_nl = salvo;
         self.pular_nls();
         Ok(Instr {
@@ -1594,14 +1917,28 @@ impl<'a> Parser<'a> {
         })
     }
 
+    /// O `:` de um caso. No estilo do VisuAlg ele é opcional se a linha acaba ali.
+    fn dois_pontos_do_caso(&mut self, palavras: bool, esperado: &str) -> R<()> {
+        if self.veio(&Tk::DoisPontos)
+            || (palavras && matches!(self.tokens[self.pos].tk, Tk::NovaLinha | Tk::PontoEVirgula))
+        {
+            return Ok(());
+        }
+        self.erro_esperava(esperado);
+        Err(())
+    }
+
     fn corpo_caso(&mut self) -> Bloco {
         let inicio = self.tokens[self.pos].span;
         self.pular_nls();
         let mut instrucoes = Vec::new();
-        while !matches!(
-            self.tokens[self.pos].tk,
-            Tk::Caso | Tk::Padrao | Tk::FechaChave | Tk::Fim
-        ) {
+        loop {
+            let tk = &self.tokens[self.pos].tk;
+            if matches!(tk, Tk::Caso | Tk::Padrao | Tk::FechaChave | Tk::Fim)
+                || (eh_fecho_de_palavra(tk) && self.fechos_abertos.contains(tk))
+            {
+                break;
+            }
             instrucoes.push(self.declaracao());
             self.pular_nls();
         }
@@ -2789,7 +3126,8 @@ impl<'a> Parser<'a> {
 
     /// Analisa o código de uma interpolação `${...}`.
     fn sub_expressao(&mut self, texto: &str, inicio: u32) -> R<Expr> {
-        let (tokens, mut diags) = tokenizar(texto, inicio);
+        let (mut tokens, mut diags) = tokenizar(texto, inicio);
+        self.canon.aplicar(&mut tokens);
         self.diags.append(&mut diags);
         let tokens_salvos = std::mem::replace(&mut self.tokens, tokens);
         let pos_salva = self.pos;
@@ -2821,6 +3159,24 @@ impl<'a> Parser<'a> {
 
 /// Acha os comentários de documentação (`///` e `/** */`) e a linha que cada
 /// um documenta (pulando as linhas de decoradores).
+/// Sugestão para um fecho que faltou (`até` precisa da condição).
+fn acrescente(fecho: &Tk, onde: &str) -> String {
+    if *fecho == Tk::Ate {
+        format!("acrescente `até` com a condição de parada {onde}")
+    } else {
+        format!("acrescente `{}` {onde}", fecho.simbolo())
+    }
+}
+
+/// As palavras que fecham um bloco no estilo do VisuAlg (`senão` e `até` também
+/// fecham: o bloco de `então` e o de `repita`).
+fn eh_fecho_de_palavra(tk: &Tk) -> bool {
+    matches!(
+        tk,
+        Tk::FimPara | Tk::FimEnquanto | Tk::FimSe | Tk::FimEscolha | Tk::Senao | Tk::Ate
+    )
+}
+
 fn documentacao(fonte: &str, base: u32) -> Vec<Documentacao> {
     let mut linhas: Vec<(usize, &str)> = Vec::new();
     let mut pos = 0;
