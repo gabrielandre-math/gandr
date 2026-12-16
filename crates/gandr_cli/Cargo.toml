@@ -27,6 +27,14 @@ gandr_tradutores = { path = "../gandr_tradutores" }
 gandr_c = { path = "../gandr_c" }
 gandr_lti = { path = "../gandr_lti" }
 
+# Acelerador nativo (Cranelift) do `gandr executar`; fica fora do WebAssembly.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+gandr_nativo = { path = "../gandr_nativo", optional = true }
+
+[features]
+default = ["nativo"]
+nativo = ["dep:gandr_nativo"]
+
 
 [dev-dependencies]
 # Medição com estatística (`cargo bench -p gandr_cli`); sem os gráficos.

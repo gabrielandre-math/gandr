@@ -114,6 +114,37 @@ pub fn nova_vm(ambiente: Box<dyn Ambiente>) -> Vm {
     gandr_padrao::nova_vm(ambiente)
 }
 
+/// Liga o acelerador nativo (Cranelift) na máquina: as funções e os laços
+/// numéricos quentes passam a rodar em código de máquina, com o mesmo
+/// resultado e os mesmos contadores. Devolve se ligou. Não liga sem a
+/// feature `nativo`, no WebAssembly nem com a variável `GANDR_SEM_NATIVO`;
+/// `GANDR_LIMIAR=n` muda quantas chamadas ou voltas esperar antes de
+/// compilar.
+pub fn ligar_nativo(vm: &mut Vm) -> bool {
+    #[cfg(all(feature = "nativo", not(target_arch = "wasm32")))]
+    {
+        if std::env::var_os("GANDR_SEM_NATIVO").is_some() {
+            return false;
+        }
+        let Some(n) = gandr_nativo::Nativo::novo() else {
+            return false;
+        };
+        vm.acelerador = Some(Box::new(n));
+        if let Some(l) = std::env::var("GANDR_LIMIAR")
+            .ok()
+            .and_then(|l| l.parse().ok())
+        {
+            vm.limiar_acelerador = l;
+        }
+        true
+    }
+    #[cfg(not(all(feature = "nativo", not(target_arch = "wasm32"))))]
+    {
+        let _ = vm;
+        false
+    }
+}
+
 /// Executa um programa já compilado.
 pub fn executar(vm: &mut Vm, c: &Compilado) -> Result<Valor, ErroExec> {
     if vm.nomes_globais.len() < c.nomes_globais.len() {

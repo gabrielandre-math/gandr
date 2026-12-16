@@ -117,7 +117,7 @@ pub(crate) fn soltar_todos(valores: Vec<Valor>) {
 /// Uma coleção que continua com outras referências vira candidata do
 /// coletor de ciclos (a contagem caiu para um valor maior que zero).
 #[inline]
-pub(crate) fn soltar(v: Valor) {
+pub fn soltar(v: Valor) {
     use std::rc::Rc;
     match &v {
         Valor::Vetor(x) if Rc::strong_count(x) == 1 => soltar_todos(vec![v]),
