@@ -35,8 +35,15 @@ pub(crate) struct Marcas {
     pub fatia: Vec<bool>,
     /// Rótulo de `sustar rótulo valor`: espaço antes do valor, mesmo um `(`.
     pub rotulo: Vec<bool>,
-    /// Índice do par de cada `(`, `[`, `{` e do seu fechamento.
+    /// Índice do par de cada `(`, `[`, `{` e do seu fechamento (e das palavras
+    /// dos blocos no estilo do VisuAlg).
     pub par: Vec<Option<usize>>,
+    /// Palavra que abre um bloco no estilo do VisuAlg: `faça`, `então`, `senão`,
+    /// `repita` e o `escolha` de `escolha x ... fimescolha`.
+    pub abre_fim: Vec<bool>,
+    /// Palavra que fecha um bloco no estilo do VisuAlg: `fimpara`, `fimenquanto`,
+    /// `fimse`, `fimescolha`, o `senão` que fecha o `então` e o `até` de `repita`.
+    pub fecha_fim: Vec<bool>,
 }
 
 pub(crate) fn marcar(tokens: &[Token], programa: &Programa) -> Marcas {
@@ -58,6 +65,8 @@ pub(crate) fn marcar(tokens: &[Token], programa: &Programa) -> Marcas {
             fatia: vec![false; n],
             rotulo: vec![false; n],
             par: pares(tokens),
+            abre_fim: vec![false; n],
+            fecha_fim: vec![false; n],
         },
     };
     m.marcas_por_token();
@@ -212,7 +221,8 @@ impl Marcador<'_> {
         }
     }
 
-    /// Marca a `{ ... }` de um bloco, se o bloco tiver chaves de verdade.
+    /// Marca a `{ ... }` de um bloco, se o bloco tiver chaves de verdade, ou a
+    /// palavra que abre e a que fecha um bloco no estilo do VisuAlg.
     fn bloco(&mut self, b: &Bloco) {
         if let (Some(a), Some(f)) = (self.comeca_em(b.span.inicio), self.termina_em(b.span.fim)) {
             if matches!(self.tk(a), Tk::AbreChave)
@@ -222,8 +232,40 @@ impl Marcador<'_> {
                 self.marcas.estrutural[a] = true;
             }
         }
+        if let Some(a) = self.comeca_em(b.span.inicio) {
+            if matches!(self.tk(a), Tk::Fazer | Tk::Entao | Tk::Senao | Tk::Repita) {
+                // o bloco vai da palavra até a última instrução; o fecho é o
+                // próximo token depois dele
+                let mut f = self.tokens.partition_point(|t| t.span.inicio < b.span.fim);
+                while f < self.tokens.len()
+                    && matches!(self.tk(f), Tk::NovaLinha | Tk::PontoEVirgula)
+                {
+                    f += 1;
+                }
+                if f < self.tokens.len()
+                    && matches!(
+                        self.tk(f),
+                        Tk::FimPara | Tk::FimEnquanto | Tk::FimSe | Tk::Senao | Tk::Ate
+                    )
+                {
+                    self.par_de_palavras(a, f);
+                    self.marcas.estrutural[a] = true;
+                }
+            }
+        }
         for i in &b.instrucoes {
             self.instr(i);
+        }
+    }
+
+    /// Casa a palavra que abre um bloco no estilo do VisuAlg com a que fecha.
+    fn par_de_palavras(&mut self, a: usize, f: usize) {
+        self.marcas.abre_fim[a] = true;
+        self.marcas.fecha_fim[f] = true;
+        self.marcas.par[a] = Some(f);
+        // o `senão` abre o próprio bloco: o par dele é o `fimse`
+        if !self.marcas.abre_fim[f] {
+            self.marcas.par[f] = Some(a);
         }
     }
 
@@ -239,7 +281,9 @@ impl Marcador<'_> {
         while j < self.tokens.len() && matches!(self.tk(j), Tk::NovaLinha) {
             j += 1;
         }
-        if j >= self.tokens.len() {
+        // o `senão` e o `até` que fecham um bloco no estilo do VisuAlg ficam na
+        // própria linha, mesmo depois de um `}` de dentro do bloco
+        if j >= self.tokens.len() || self.marcas.fecha_fim[j] {
             return;
         }
         let palavra = match self.tk(j) {
@@ -483,6 +527,14 @@ impl Marcador<'_> {
                 self.expr(valor);
                 if let Some(a) = self.chave_que_fecha_em(i.span.fim) {
                     self.marcas.escolha[a] = true;
+                } else if let (Some(a), Some(f)) =
+                    (self.comeca_em(i.span.inicio), self.termina_em(i.span.fim))
+                {
+                    // `escolha x ... fimescolha`: a linha do `escolha` abre o bloco
+                    if matches!(self.tk(f), Tk::FimEscolha) {
+                        self.par_de_palavras(a, f);
+                        self.marcas.escolha[a] = true;
+                    }
                 }
                 for c in casos {
                     for p in &c.padroes {

@@ -1,0 +1,12 @@
+erro[E1002]: faltou `fimpara` antes de `fimenquanto`
+ --> 111_bloco_visualg_nao_fechado.gandr:5:1
+  |
+3 |     para i de 1 ate 2 faca
+  |     ---- `para` aberto aqui
+...
+5 | fimenquanto
+  | ^^^^^^^^^^^ o `para` ainda estava aberto aqui
+  |
+  = sugestão: acrescente `fimpara` antes desta linha
+  = saiba mais: gandr explicar E1002
+

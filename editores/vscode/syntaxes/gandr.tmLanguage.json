@@ -420,7 +420,7 @@
         },
         {
           "name": "keyword.control.gandr",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:se|senão|senao|enquanto|fazer|faça|faca|repita|repetir|até|ate|para|cada|passo|escolha|escolher|caso|padrão|padrao|sustar|continua|continuar|retorna|retornar|tente|tentar|pegue|pegar|finalmente|falhar|tendo|asserção|assercao|aguardar|produzir)(?![\\p{L}\\p{M}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:se|senão|senao|então|entao|fimse|enquanto|fimenquanto|fazer|faça|faca|repita|repetir|até|ate|para|fimpara|cada|passo|escolha|escolher|fimescolha|caso|padrão|padrao|outrocaso|sustar|continua|continuar|retorna|retornar|tente|tentar|pegue|pegar|finalmente|falhar|tendo|asserção|assercao|aguardar|produzir)(?![\\p{L}\\p{M}\\p{N}_])"
         },
         {
           "name": "keyword.control.import.gandr",

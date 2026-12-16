@@ -232,6 +232,8 @@
   "repita"
   "até"
   "para"
+  "fimpara"
+  "fimenquanto"
   "cada"
   "passo"
   "sustar"
@@ -244,7 +246,10 @@
 [
   "se"
   "senão"
+  "então"
+  "fimse"
   "escolha"
+  "fimescolha"
   "caso"
 ] @keyword.conditional
 

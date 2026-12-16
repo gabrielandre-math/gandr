@@ -25,6 +25,7 @@ const ESPERADOS = new Set([
   'conformidade/08_erros_compilacao/078_atribuicao_em_condicao.gandr',
   'conformidade/08_erros_compilacao/079_bloco_nao_fechado.gandr',
   'conformidade/08_erros_compilacao/080_texto_nao_fechado.gandr',
+  'conformidade/08_erros_compilacao/111_bloco_visualg_nao_fechado.gandr',
   'conformidade/16_operadores_iteradores/operador_invalido.gandr',
   'conformidade/26_padroes_modulos/palavras_estrangeiras_sintaxe.gandr',
   'conformidade/26_padroes_modulos/tendo_sem_como.gandr',
