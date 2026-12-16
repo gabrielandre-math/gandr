@@ -1,0 +1,29 @@
+flowchart TD
+    n0(["Início: buscaBinaria(v, alvo)"])
+    n1["var inicio = 0<br/>var fim = tamanho(v) - 1"]
+    n2{"inicio #lt;= fim?"}
+    n3["var meio = (inicio + fim) \ 2"]
+    n4{"v[meio] == alvo?"}
+    n5["retorna meio"]
+    n6{"v[meio] #lt; alvo?"}
+    n7["inicio = meio + 1"]
+    n8["fim = meio - 1"]
+    n9["retorna -1"]
+    n10(["Fim"])
+    n0 --> n1
+    n1 --> n2
+    n2 -->|"sim"| n3
+    n3 --> n4
+    n4 -->|"sim"| n5
+    n4 -->|"não"| n6
+    n6 -->|"sim"| n7
+    n6 -->|"não"| n8
+    n7 --> n2
+    n8 --> n2
+    n2 -->|"não"| n9
+    n5 --> n10
+    n9 --> n10
+    classDef terminal fill:#1f9e66,stroke:#161614,color:#ffffff
+    class n0,n10 terminal
+    classDef decisao fill:#f4f2ee,stroke:#1f9e66,color:#161614
+    class n2,n4,n6 decisao
