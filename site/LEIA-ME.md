@@ -7,12 +7,20 @@ Página de apresentação do Gandr, separada do editor em `web/`. Vite, TypeScri
 ```sh
 cd site
 npm install
-npm run dev        # servidor local
-npm run build      # confere os tipos e monta em dist/
+npm run dev        # compila o Gandr para WebAssembly e abre o servidor local
+npm run build      # o mesmo WebAssembly, confere os tipos e monta em dist/
+npm run wasm       # só compila o Gandr para WebAssembly
 npm run verificar  # texto da página e trechos de código
 ```
 
+`npm run dev` e `npm run build` rodam `scripts/preparar-wasm.mjs`, que compila `crates/gandr_web` com
+`cargo build --target wasm32-unknown-unknown --profile web` e copia o resultado para `src/assets/gandr.wasm` (fora do
+git). Na primeira vez: `rustup target add wasm32-unknown-unknown`.
+
 `npm run verificar` precisa do Gandr compilado (`cargo build --release` na raiz) ou da variável `GANDR`.
+
+Para a prévia do link (WhatsApp, LinkedIn) mostrar a imagem, monte com o endereço final do site:
+`GANDR_SITE_URL=https://endereco-do-site npm run build`. Sem a variável, `og:image` fica com caminho relativo.
 
 ## De onde vem cada coisa
 
@@ -22,7 +30,14 @@ npm run verificar  # texto da página e trechos de código
   saída; os arquivos C# não foram compilados aqui.
 - `src/trechos/corretor.saida`: saída de `gandr corrigir exemplos/exercicios/soma`, com a linha do caminho das notas
   removida.
-- `src/assets/capturas/`: capturas da IDE das fases 1 a 4, em WebP.
+- Editor do topo: `src/motor.ts` fala com `src/gandr-trabalhador.ts`, um Web Worker que carrega o `gandr.wasm` e chama
+  `executar` e `uml_gerar` (`src/gandr-wasm.ts`). As mensagens de erro saem no mesmo formato do terminal.
+- `src/assets/capturas/`: capturas da IDE em WebP, 1440 de largura. UML 2.5 de `capturas-ide-fase-5/classes-largo-*`,
+  ajuda para entender o erro de `capturas-ide-fase-6/erro-*`.
+- `src/assets/fontes/Onest-wght-latin.woff2`: subconjunto latino da Onest (`Onest-wght.ttf`, mantida como fonte),
+  feito com `python3 scripts/subconjunto-fonte.py` (precisa de fonttools e brotli).
+- `public/`: favicon, ícone da tela inicial e `og.png`, gerados por `python3 scripts/gerar-icones.py` (Pillow e
+  fonttools).
 - Números da seção de desempenho: `python3 benchmarks/comparar.py --rodadas 5 --interpretado` rodado em 16/12/2026
   num Xeon 2,3 GHz com 4 núcleos (Python 3.13), com o Gandr da main daquele dia. O tempo do `escreva("olá")` é o
   menor de 7 execuções e o tamanho é o do executável de `cargo build --release` depois de `strip`. Os valores estão em
@@ -33,5 +48,5 @@ npm run verificar  # texto da página e trechos de código
 
 - Roteiro (`#roteiro` em `index.html`): UML 2.5, compilação nativa e ajuda para entender o erro estão como prontos; a
   máquina de registradores é o próximo passo descrito em `benchmarks/RESULTADOS.md`.
-- As capturas da galeria são das fases 1 a 4 da IDE. Faltam capturas do editor de UML 2.5 e da ajuda para entender o
-  erro; quando existirem, entram em `src/assets/capturas/` e na seção de ferramentas.
+- Ainda não existem capturas do Aprender gandr. nem da tela do VisuAlg com erro no tema escuro; quando existirem,
+  entram em `src/assets/capturas/` e na seção de ferramentas.
