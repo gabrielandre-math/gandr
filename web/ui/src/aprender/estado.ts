@@ -23,7 +23,16 @@ export interface EstadoAprender {
 
 export const useAprender = create<EstadoAprender>(() => ({ aberto: false, pagina: paginaGuardada(), secao: '', pedido: 0 }));
 
+let bloqueado = false;
+
+/** Na prova o Aprender fica fechado até a página recarregar. */
+export function bloquearAprender(sim: boolean) {
+  bloqueado = sim;
+  if (sim) useAprender.setState({ aberto: false });
+}
+
 export function abrirAprender(pagina?: string, secao = '') {
+  if (bloqueado) return;
   const atual = useAprender.getState();
   useAprender.setState({ aberto: true, pagina: pagina ?? atual.pagina, secao, pedido: atual.pedido + 1 });
   if (pagina) guardar(pagina);

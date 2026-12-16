@@ -251,6 +251,29 @@ export interface DadosExercicio {
   funcoes_proibidas: string[];
   /** Modo prova: nível travado, cada correção registrada e a IA desligada. */
   modo_prova?: boolean;
+  /** Até onde a IA pode ajudar neste exercício (o professor escolhe no painel). */
+  ia?: 'nada' | NivelIa;
+}
+
+/** Uma dica que o professor mandou pelo painel. */
+export interface DicaDoProfessor {
+  texto: string;
+  autor: string;
+  quando: number;
+}
+
+/** A prova aberta pelo Moodle, do lado do aluno. */
+export interface ProvaDoAluno {
+  titulo: string;
+  inicio: number;
+  fim: number;
+  /** Relógio do servidor menos o do navegador, em segundos. */
+  desvio: number;
+  bloquearColar: boolean;
+  situacao: 'espera' | 'aberta' | 'terminou';
+  questoes: { id: string; titulo: string; entregue: boolean }[];
+  atual: string | null;
+  entregando: boolean;
 }
 
 export interface UsoProibido {
@@ -341,6 +364,8 @@ export interface Estado {
   exRodando: boolean;
   exUsos: UsoProibido[];
   exEntrega: string;
+  exDicas: DicaDoProfessor[];
+  prova: ProvaDoAluno | null;
   lti: boolean;
 
   preferencias: Preferencias;
@@ -441,6 +466,8 @@ export const useEstado = create<Estado>(() => ({
   exRodando: false,
   exUsos: [],
   exEntrega: '',
+  exDicas: [],
+  prova: null,
   lti: false,
   preferencias: { ...PREFERENCIAS_PADRAO },
   exemplos: [],

@@ -52,9 +52,19 @@ export function provedorAtual(): ProvedorIa | undefined {
   return iaProvedores.find((p) => p.id === preferencias.iaProvedor);
 }
 
-/** A ajuda pode aparecer: ligada, sem modo prova e com um provedor conhecido. */
+/** A ajuda pode aparecer: ligada, sem modo prova, permitida no exercício e com um provedor conhecido. */
 export function iaDisponivel(s = ler()) {
-  return s.preferencias.iaLigada && !s.iaProva && s.iaProvedores.some((p) => p.id === s.preferencias.iaProvedor);
+  return s.preferencias.iaLigada && !s.iaProva && s.exercicio?.ia !== 'nada' && s.iaProvedores.some((p) => p.id === s.preferencias.iaProvedor);
+}
+
+const ORDEM_DOS_NIVEIS: NivelIa[] = ['pistas', 'medio', 'completo'];
+
+/** O nível que vale agora: o do aluno, limitado ao que o professor deixou no exercício aberto. */
+export function nivelIa(s = ler()): NivelIa {
+  const teto = s.exercicio?.ia;
+  const meu = s.preferencias.iaNivel;
+  if (!teto || teto === 'nada') return meu;
+  return ORDEM_DOS_NIVEIS.indexOf(meu) > ORDEM_DOS_NIVEIS.indexOf(teto) ? teto : meu;
 }
 
 // ===== chave =====================================================================================
@@ -215,12 +225,13 @@ let seq = 0;
 
 function pedidoBase(tipo: RespostaIa['tipo'], extra: Record<string, unknown>) {
   const p = ler().preferencias;
-  return { tipo, nivel: p.iaNivel, provedor: p.iaProvedor, endereco: p.iaEndereco, modelo: p.iaModelo, insistir: false, ...extra };
+  return { tipo, nivel: nivelIa(), provedor: p.iaProvedor, endereco: p.iaEndereco, modelo: p.iaModelo, insistir: false, ...extra };
 }
 
 /** Pede ao provedor e devolve o texto, ou lança `{erro}`. */
 async function pedir(pedido: Record<string, any>): Promise<string> {
   if (ler().iaProva) throw { erro: { codigo: 'modo_prova', mensagem: 'A IA fica desligada no modo prova.' } };
+  if (ler().exercicio?.ia === 'nada') throw { erro: { codigo: 'exercicio_sem_ia', mensagem: 'O professor desligou a ajuda da IA neste exercício.' } };
   if (NATIVO) {
     const r = JSON.parse(await invoke<string>('ia_pedir', { pedido: JSON.stringify(pedido) }));
     if (r.erro) throw r;
@@ -286,13 +297,13 @@ export async function pedirAjuda(tipo: RespostaIa['tipo'], titulo: string, lugar
   const p = provedorAtual()!;
   const pref = ler().preferencias;
   if (!pref.iaModelo.trim()) {
-    definir({ iaResposta: { tipo, titulo, lugar, estado: 'erro', texto: 'Escolha o modelo em Preferências, na parte Ajuda da IA.', origem: p.nome, nivel: pref.iaNivel, id: ++seq } });
+    definir({ iaResposta: { tipo, titulo, lugar, estado: 'erro', texto: 'Escolha o modelo em Preferências, na parte Ajuda da IA.', origem: p.nome, nivel: nivelIa(), id: ++seq } });
     return;
   }
   if (!(await avisarDestino(confirmarComTela))) return;
   const id = ++seq;
   const origem = `${p.nome}, ${pref.iaModelo.trim()}`;
-  definir({ iaResposta: { tipo, titulo, lugar, estado: 'pensando', texto: '', origem, nivel: pref.iaNivel, id } });
+  definir({ iaResposta: { tipo, titulo, lugar, estado: 'pensando', texto: '', origem, nivel: nivelIa(), id } });
   try {
     const texto = await pedir(pedidoBase(tipo, contexto));
     if (ler().iaResposta?.id === id) definir({ iaResposta: { ...ler().iaResposta!, estado: 'pronto', texto } });

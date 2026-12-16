@@ -12,6 +12,7 @@ import { GP, GE, GC, GD, type Projeto, type Arquivo, type Exemplo, type Trecho }
 import * as ed from './editor/editor';
 import { configurarIa, ligarTelaDaIa, ligarModoProva, pedirAjuda, iaDisponivel } from './ia';
 import { BufferSaida } from './terminal';
+import * as lti from './lti';
 import { baixar, lerArquivo, lembrar, recordar, nomeDeArquivo, hash, nomeBase, semAcentos, copiar, escolherArquivo, plural, teclaCtrl } from './util';
 
 /** Sem limite de passos: o programa roda até o fim, como numa IDE. Só um
@@ -940,6 +941,7 @@ export async function executar() {
     }
     definir({ saidaVersao: saidaDoPrograma.versao });
     marcarErroDeExecucao(r);
+    lti.aposExecucao(r);
   } catch (e) {
     if ((e as ErroParado).parado) definirRodando(false, 'Execução interrompida.');
     else definirRodando(false, `Falha: ${(e as Error).message}`, 'ruim');
@@ -1773,6 +1775,8 @@ export async function copiarTexto(texto: string, mensagem: string) {
 
 async function projetoDoLink() {
   if (!/(^#|&)p=/.test(location.hash)) return false;
+  // o painel do professor abre uma entrega com "&aba=Mesa" para repeti-la no teste de mesa
+  const aba = /(?:^#|&)aba=([A-Za-z]+)/.exec(location.hash)?.[1] as Aba | undefined;
   try {
     const d = await GC().projetoDoFragmento(location.hash);
     if (!d) return false;
@@ -1786,6 +1790,7 @@ async function projetoDoLink() {
     p.temporario = true;
     p.entrada = d.entrada;
     trocarProjeto(p);
+    if (aba && (ABAS as readonly string[]).includes(aba)) mostrarAba(aba);
     aviso(`Projeto do link aberto: ${p.nome}. Ele é guardado neste navegador quando você mudar algo.`, 6000);
     return true;
   } catch (e) {
@@ -1826,7 +1831,7 @@ function abrirExercicio(bruto: unknown, origem: string) {
   projetoExercicio = GP().novoProjeto(dados.titulo, [{ nome, texto: guardado !== null ? guardado : String(dados.arquivo_inicial || '') }]);
   extras = [];
   estados.clear();
-  definir({ exercicio: dados, exResultados: null, exUsos: [], exEntrega: '' });
+  definir({ exercicio: dados, exResultados: null, exUsos: [], exEntrega: '', exDicas: [] });
   // Modo prova: a IA some até o app fechar, mesmo depois de fechar o exercício.
   if (dados.modo_prova) ligarModoProva(dados.titulo);
   limparTestes();
@@ -1892,6 +1897,7 @@ export async function testarExercicio() {
     const r = await execucao.chamar('testar', ed.texto(), exercicioAtual.dados.testes, Number(exercicioAtual.dados.limite_passos) || 0);
     const ok = r.filter((x: { passou: boolean }) => x.passou).length;
     definir({ exResultados: r });
+    lti.registrar('teste');
     definirRodando(false, `Testes: ${ok} de ${r.length} passaram.`, ok === r.length ? 'bom' : 'ruim');
   } catch (e) {
     definir({ exResultados: null });
@@ -1944,17 +1950,18 @@ async function exercicioDaUrl() {
   }
 }
 
-const sessaoLti = new URLSearchParams(location.search).get('lti');
+const sessaoLti = lti.sessaoLti;
+lti.ligarLti({ aviso, abrir: abrirExercicio, chaveAtual: () => exercicioAtual?.chave || null, salvar: salvarAgora });
 
 export async function entregarLti() {
   if (!sessaoLti || !exercicioAtual || ler().rodando) return;
   definir({ exEntrega: 'Corrigindo a resposta...' });
   salvarAgora();
   try {
-    const url = new URL(`../lti/entregar?sessao=${encodeURIComponent(sessaoLti)}`, location.href);
-    const r = await fetch(url.href, { method: 'POST', headers: { 'Content-Type': 'text/plain; charset=utf-8' }, body: ed.texto() });
+    const r = await fetch(lti.urlLti('entregar'), { method: 'POST', headers: { 'Content-Type': 'text/plain; charset=utf-8' }, body: ed.texto() });
     const j = await r.json();
     if (!r.ok || j.erro) throw new Error(j.erro || `HTTP ${r.status}`);
+    lti.marcarEntregue();
     const nota = Number(j.nota).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
     const maximo = Number(j.maximo).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
     definir({ exEntrega: `Nota ${nota} de ${maximo}. ${j.resumo || ''} ${j.enviada ? 'A nota foi para o livro de notas.' : `A nota não foi para o livro de notas: ${j.mensagem}`}`.trim() });
@@ -2248,7 +2255,8 @@ export async function comecar() {
   projeto = GP().arrumar(projetoInicial());
   definir({ entrada: projeto.entrada || '' });
   const doLink = await projetoDoLink();
-  const veioDaUrl = !doLink && (await exercicioDaUrl());
+  const veioDaUrl = !doLink && ((await lti.comecarProva()) || (await exercicioDaUrl()));
+  if (veioDaUrl) lti.acompanharDicas();
   if (!veioDaUrl && !doLink) {
     carregarAtivo();
     salvarAgora();
