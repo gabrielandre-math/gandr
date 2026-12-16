@@ -316,6 +316,14 @@ export function texto() {
   return view ? view.state.doc.toString() : '';
 }
 
+/** O texto selecionado e a linha onde ele começa (null: nada selecionado). */
+export function selecao(): { texto: string; linha: number } | null {
+  if (!view) return null;
+  const { from, to } = view.state.selection.main;
+  if (from === to) return null;
+  return { texto: view.state.sliceDoc(from, to), linha: view.state.doc.lineAt(from).number };
+}
+
 /** Troca o arquivo do editor (sem disparar aoMudar). */
 export function trocarEstado(estado: EditorState) {
   if (!view) return;

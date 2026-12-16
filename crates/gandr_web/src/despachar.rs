@@ -81,6 +81,12 @@ pub fn despachar(nome: &str, textos: &[String], numeros: &[f64]) -> String {
         "funcoes" => crate::funcoes(t(0)),
         "traduzir" => crate::traduzir(t(0), t(1)),
         "explicar" => crate::explicar(t(0)),
+        "ia_provedores" => gandr_cli::ia::provedores_json(),
+        "ia_requisicao" => return gandr_cli::ia::requisicao_json(t(0)),
+        "ia_resposta" => return gandr_cli::ia::resposta_json(t(0), t(1), t(2), n(0), n(1) >= 1.0),
+        "ia_modelos_requisicao" => return gandr_cli::ia::requisicao_modelos_json(t(0), t(1)),
+        "ia_modelos_resposta" => return gandr_cli::ia::modelos_json(t(0), t(1), n(0)),
+        "ia_sem_conexao" => return gandr_cli::ia::sem_conexao_json(t(0), t(1), n(0) >= 1.0),
         "usos_proibidos" => crate::usos_proibidos(t(0), &lista_de_textos(t(1))),
         "repl_avaliar" => crate::repl_avaliar(t(0), numero(n(0))),
         "repl_reiniciar" => {

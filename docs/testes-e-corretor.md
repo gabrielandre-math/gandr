@@ -167,7 +167,8 @@ JSON para o editor web, sem os testes ocultos:
  "testes": [{"nome": "...", "entrada": "...", "saida": "...", "peso": 1}]}
 ```
 
-Campos opcionais ausentes viram `null` (ou lista vazia).
+Campos opcionais ausentes viram `null` (ou lista vazia). O campo `modo_prova`
+só aparece, como `true`, quando o exercício está em modo prova.
 
 ## `gandr corrigir`
 
@@ -263,7 +264,13 @@ Com `modo_prova = true` (e o `nivel`, que passa a ser obrigatório):
   saída: horário (UTC), aluno, arquivo, SHA-256 do arquivo entregue, nota e
   testes que passaram, separados por tabulação. O relatório de cada aluno
   mostra o mesmo SHA-256, para conferir depois que a resposta corrigida é a que
-  foi entregue (`sha256sum resposta.gandr`).
+  foi entregue (`sha256sum resposta.gandr`);
+- a ajuda da IA some da IDE e do editor web: os botões não são montados e o
+  app recusa qualquer envio antes de abrir conexão, até fechar. O JSON
+  empacotado leva `"modo_prova": true`, a IDE anota em `prova.log` (na pasta de
+  dados do app) o horário e o exercício com a IA desligada, e a resposta baixada
+  traz a linha `// ia: desligada (modo prova)`. O app também entra em modo prova
+  com `--prova` ou `GANDR_PROVA=1`, para o laboratório abrir assim.
 
 `exemplos/exercicios/prova_maior/` é uma prova de exemplo com oito respostas
 e rubrica.

@@ -63,7 +63,51 @@ terminar, use **Baixar resposta** e entregue o arquivo pelo ambiente da
 disciplina; o professor corrige todas as respostas de uma vez com
 `gandr corrigir`, que inclui os testes ocultos.
 
-## B.5 Limitações
+## B.5 Ajuda da IA
+
+A IA é opcional e vem desligada. Ela explica, não resolve: são três pedidos
+fixos, sem conversa livre.
+
+- **Explicar com IA**, embaixo da caixa de erro e da explicação do Gandr em
+  Problemas: o que o erro quer dizer neste programa.
+- **Explicar trecho** (no rodapé, com texto selecionado, ou Alt+E): o que
+  aquelas linhas fazem.
+- **Pedir uma dica**, no painel do exercício: o próximo passo, sem a
+  resposta.
+
+Em Preferências, na parte **Ajuda da IA**, escolha o provedor, o modelo e
+quanto a IA pode mostrar:
+
+| Nível | O que a resposta traz |
+|---|---|
+| Pistas | só perguntas e pistas, sem código |
+| Médio | a explicação e o caminho, com uma linha de código no máximo |
+| Completo | a explicação inteira, com o trecho corrigido quando ajudar |
+
+O nível é garantido também depois da resposta: no Pistas, qualquer bloco de
+código que o modelo mande é retirado antes de aparecer. Num exercício, a
+instrução proíbe a solução em qualquer nível.
+
+Os provedores são o **Ollama**, que roda no seu computador e não manda nada
+para fora, a **Anthropic** (Claude) e, pela API compatível com a da OpenAI, a
+**OpenAI**, o **Gemini**, a **Mistral**, a **DeepSeek**, o **Grok**, a
+**Groq**, o **OpenRouter** e qualquer outro serviço compatível com endereço
+próprio. O endereço precisa começar com `https://`, ou com `http://` só para
+um serviço neste computador (`127.0.0.1` ou `localhost`).
+
+Com um provedor de fora, antes do primeiro envio a tela diz o que sai do
+computador (o arquivo aberto e o erro, o trecho ou o enunciado) e para onde.
+No app de computador, a chave fica no cofre do sistema (Chaves do macOS,
+Gerenciador de Credenciais do Windows, o chaveiro do Linux) e o envio é feito
+pelo próprio app; no navegador, a chave fica só na memória da aba e some ao
+recarregar.
+
+Num exercício com `modo_prova = true` (apêndice F), a ajuda não existe: os
+botões não são montados, o app recusa qualquer envio antes de abrir conexão e
+anota em `prova.log` que a IA estava desligada. Um teste do app confirma que,
+no modo prova, nenhuma conexão sai dele.
+
+## B.6 Limitações
 
 - O módulo `arquivos` não lê o disco do computador no navegador.
 - Pacotes de terceiros (apêndice H) ainda não são resolvidos pelo editor web;
@@ -78,3 +122,5 @@ disciplina; o professor corrige todas as respostas de uma vez com
 - Passo a passo, painel de memória e desenhos são as ferramentas mais úteis
   para entender o que o programa faz.
 - Exercícios chegam por link e voltam como arquivo de resposta.
+- A ajuda da IA explica erros, trechos e dá dicas, com o nível escolhido, e
+  desaparece no modo prova.

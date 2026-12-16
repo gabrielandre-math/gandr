@@ -4,6 +4,7 @@ import { CircleAlert, Lightbulb } from 'lucide-react';
 import { useEstado, type CaixaDeErro, type Diagnostico } from '../estado';
 import * as c from '../controle';
 import { GD, type Trecho } from '../legado';
+import { BotaoIa } from './RespostaIa';
 
 export function LinkLinha({ linha, coluna, arquivo, children }: { linha: number; coluna?: number; arquivo?: string; children?: ReactNode }) {
   const n = useEstado((s) => s.arquivos.length);
@@ -42,6 +43,11 @@ export function CaixaErro({ caixa }: { caixa: CaixaDeErro }) {
             </li>
           ))}
         </ul>
+        {erros[0] && (
+          <div className="acoes-erro">
+            <BotaoIa id="btIaErro" aoClicar={() => c.explicarErroComIa(erros[0])}>Explicar com IA</BotaoIa>
+          </div>
+        )}
       </motion.div>
     );
   }
@@ -69,9 +75,12 @@ export function CaixaErro({ caixa }: { caixa: CaixaDeErro }) {
           ))}
         </p>
       )}
-      <button type="button" className="bt bt-fantasma bt-p" onClick={() => c.explicarCodigo(e.codigo)}>
-        <span className="bt-texto">Explicar {e.codigo}</span>
-      </button>
+      <div className="acoes-erro">
+        <button type="button" className="bt bt-fantasma bt-p" onClick={() => c.explicarCodigo(e.codigo)}>
+          <span className="bt-texto">Explicar {e.codigo}</span>
+        </button>
+        <BotaoIa id="btIaErro" aoClicar={() => c.explicarErroComIa({ ...e, explicacao: d?.explicacao, sugestao: d?.sugestao })}>Explicar com IA</BotaoIa>
+      </div>
     </motion.div>
   );
 }

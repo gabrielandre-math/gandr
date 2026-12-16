@@ -5178,3 +5178,135 @@ textarea.insp-entrada {
   color: var(--texto-3);
   font-size: 11.5px;
 }
+
+/* ===== ajuda da IA ======================================================================== */
+
+.acoes-erro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.bt-ia {
+  color: var(--texto-2);
+  border: 1px solid var(--borda);
+}
+.bt-ia:hover:not(:disabled) {
+  color: var(--texto);
+  border-color: var(--borda-forte, var(--borda));
+}
+.resposta-ia {
+  margin: 12px 0 14px;
+  padding: 12px 14px 10px;
+  border-radius: 14px 14px 14px 4px;
+  background: var(--superficie-2);
+  border: 1px solid var(--borda);
+  font-size: 13px;
+}
+.resposta-ia-cabeca {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.resposta-ia-cabeca h4 {
+  flex: 1;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--texto);
+}
+.resposta-ia-espera {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+  color: var(--texto-3);
+}
+.resposta-ia-erro {
+  margin: 8px 0;
+  color: var(--erro);
+}
+.resposta-ia-texto {
+  color: var(--texto-2);
+  line-height: 1.6;
+}
+.resposta-ia-texto p {
+  margin: 6px 0;
+}
+.resposta-ia-texto ul,
+.resposta-ia-texto ol {
+  margin: 6px 0;
+  padding-left: 20px;
+}
+.resposta-ia-texto li {
+  margin: 3px 0;
+}
+.resposta-ia-texto code {
+  font: 500 12px var(--mono);
+  color: var(--texto);
+  background: var(--superficie-3);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+.resposta-ia-texto pre.codigo-ia {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  font: 12px/1.55 var(--mono);
+  color: var(--texto);
+  overflow-x: auto;
+  white-space: pre;
+}
+.resposta-ia-rodape {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--borda);
+  font-size: 11.5px;
+  color: var(--texto-3);
+}
+.nota-pref {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--texto-3);
+}
+.nota-pref code {
+  font: 11.5px var(--mono);
+  color: var(--texto-2);
+  user-select: all;
+}
+.campo-pref {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+}
+.campo-pref .escolhas {
+  margin-bottom: 0;
+}
+.linha-chave-nova {
+  display: flex;
+  gap: 8px;
+}
+.linha-chave-nova .campo {
+  flex: 1;
+  min-width: 0;
+}
+.linha-chave-guardada {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--texto-2);
+}
+.linha-chave-guardada code {
+  font: 12px var(--mono);
+  color: var(--texto);
+}
+.nota-erro {
+  color: var(--erro);
+}

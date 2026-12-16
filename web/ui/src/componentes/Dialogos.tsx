@@ -9,10 +9,12 @@ import * as Radio from '@radix-ui/react-radio-group';
 import * as Select from '@radix-ui/react-select';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, Copy, Check, ChevronDown, FolderOpen, Trash2 } from 'lucide-react';
-import { useEstado, definir, type Dialogo } from '../estado';
+import { useEstado, definir, ler, type Dialogo } from '../estado';
 import * as c from '../controle';
 import { nomeDeArquivo } from '../util';
 import { Botao, BotaoIcone } from './ui';
+import { NIVEIS_IA, guardarChave, apagarChave, buscarModelos } from '../ia';
+import { NATIVO } from '../nativo';
 
 /** Guarda o último valor não nulo para a janela continuar desenhada enquanto fecha. */
 function useUltimo<T>(v: T | null | undefined): T | null {
@@ -355,11 +357,128 @@ function Escolha({ id, rotulo, valor, opcoes, aoMudar }: { id: string; rotulo: s
   );
 }
 
+// ----- ajuda da IA (dentro das preferências) ----------------------------------------------
+
+function GrupoIa() {
+  const p = useEstado((s) => s.preferencias);
+  const prova = useEstado((s) => s.iaProva);
+  const provedores = useEstado((s) => s.iaProvedores);
+  const finais = useEstado((s) => s.iaFinais);
+  const modelos = useEstado((s) => s.iaModelos);
+  const [chave, setChave] = useState('');
+  const [erroChave, setErroChave] = useState('');
+  const atual = provedores.find((x) => x.id === p.iaProvedor);
+  useEffect(() => {
+    setChave('');
+    setErroChave('');
+  }, [p.iaProvedor]);
+  if (prova) {
+    return (
+      <div className="grupo-pref">
+        <p className="nota-pref" id="notaIaProva">Modo prova ligado: a IA fica desligada até o app fechar.</p>
+      </div>
+    );
+  }
+  const final = atual ? finais[atual.id] : null;
+  const pedeEndereco = atual && (atual.id === 'ollama' || atual.id === 'compativel');
+  const lista = modelos.provedor === atual?.id ? modelos.lista : [];
+  return (
+    <>
+      <div className="grupo-pref grupo-chaves">
+        <Chave id="prefIaLigada" marcado={p.iaLigada} aoMudar={(v) => c.mudarPreferencias({ iaLigada: v })}>
+          Mostrar os botões da IA embaixo dos erros, no exercício e no trecho selecionado
+        </Chave>
+      </div>
+      {p.iaLigada && atual && (
+        <div className="grupo-pref" id="grupoIa">
+          <div className="linha-pref">
+            <span>Provedor</span>
+            <Escolha id="prefIaProvedor" rotulo="Provedor" valor={atual.id} opcoes={provedores.map((x) => ({ valor: x.id, rotulo: x.nome }))}
+              aoMudar={(v) => c.mudarPreferencias({ iaProvedor: v, iaModelo: '', iaEndereco: '' })} />
+          </div>
+          <p className="nota-pref">
+            {atual.descricao}
+            {atual.onde_criar && <> {atual.chave ? 'A chave se cria em' : 'Baixe em'} <code>{atual.onde_criar}</code>.</>}
+          </p>
+          {pedeEndereco && (
+            <div className="campo-pref">
+              <label htmlFor="prefIaEndereco" className="rotulo">Endereço</label>
+              <input id="prefIaEndereco" className="campo campo-mono" spellCheck={false} autoComplete="off"
+                placeholder={atual.endereco || 'https://'} value={p.iaEndereco}
+                onChange={(e) => c.mudarPreferencias({ iaEndereco: e.target.value })} />
+              <p className="nota">O endereço precisa começar com https://, ou com http:// quando o serviço roda neste computador (127.0.0.1 ou localhost).</p>
+            </div>
+          )}
+          {(atual.chave || atual.id === 'compativel') && (
+            <div className="campo-pref">
+              <span className="rotulo">Chave</span>
+              {final ? (
+                <div className="linha-chave-guardada">
+                  <span id="prefIaChaveFinal">Guardada, termina em <code>{final}</code></span>
+                  <Botao variante="fantasma" id="btIaApagarChave" onClick={() => void apagarChave(atual.id)}>Apagar</Botao>
+                </div>
+              ) : (
+                <form className="linha-chave-nova" onSubmit={async (e) => {
+                  e.preventDefault();
+                  const erro = await guardarChave(atual.id, chave);
+                  setErroChave(erro || '');
+                  if (!erro) setChave('');
+                }}>
+                  <input id="prefIaChave" className="campo campo-mono" type="password" autoComplete="off" spellCheck={false}
+                    aria-label={`Chave da ${atual.nome}`} value={chave} onChange={(e) => setChave(e.target.value)} />
+                  <Botao variante="secundario" type="submit" id="btIaGuardarChave" disabled={!chave.trim()}>Guardar</Botao>
+                </form>
+              )}
+              {erroChave && <p className="nota nota-erro" role="alert">{erroChave}</p>}
+              <p className="nota">
+                {NATIVO
+                  ? 'Fica no cofre do sistema (Chaves do macOS, Gerenciador de Credenciais do Windows ou o chaveiro do Linux), nunca num arquivo do projeto.'
+                  : 'No navegador, a chave fica só nesta aba e some ao recarregar a página.'}
+              </p>
+            </div>
+          )}
+          <div className="campo-pref">
+            <label htmlFor="prefIaModelo" className="rotulo">Modelo</label>
+            <div className="linha-chave-nova">
+              <input id="prefIaModelo" className="campo campo-mono" list="listaModelosIa" spellCheck={false} autoComplete="off"
+                value={p.iaModelo} onChange={(e) => c.mudarPreferencias({ iaModelo: e.target.value })} />
+              <datalist id="listaModelosIa">{lista.map((m) => <option key={m} value={m} />)}</datalist>
+              <Botao variante="secundario" id="btIaBuscarModelos" disabled={modelos.buscando} onClick={async () => {
+                const sugerido = await buscarModelos();
+                if (sugerido && !ler().preferencias.iaModelo) c.mudarPreferencias({ iaModelo: sugerido });
+              }}>{modelos.buscando ? 'Buscando...' : 'Buscar modelos'}</Botao>
+            </div>
+            {modelos.provedor === atual.id && modelos.erro && <p className="nota nota-erro" role="alert">{modelos.erro}</p>}
+            {lista.length > 0 && <p className="nota">{lista.length === 1 ? '1 modelo encontrado.' : `${lista.length} modelos encontrados.`} Escolha na lista do campo.</p>}
+          </div>
+          <div className="campo-pref">
+            <span className="rotulo" id="rotuloNivelIa">Quanto a IA pode mostrar</span>
+            <Radio.Root className="escolhas" value={p.iaNivel} onValueChange={(v) => c.mudarPreferencias({ iaNivel: v as typeof p.iaNivel })} aria-labelledby="rotuloNivelIa">
+              {NIVEIS_IA.map((n) => (
+                <label className="escolha" key={n.valor}>
+                  <Radio.Item value={n.valor} className="radio" id={`prefIaNivel-${n.valor}`}><Radio.Indicator className="radio-ponto" /></Radio.Item>
+                  <span>{n.rotulo} <span className="nota">{n.nota}</span></span>
+                </label>
+              ))}
+            </Radio.Root>
+          </div>
+          <p className="nota-pref" id="notaIaDestino">
+            {atual.local
+              ? 'Tudo fica neste computador: o código e a pergunta vão só para o Ollama.'
+              : `Antes do primeiro envio, a tela mostra o que sai do computador e vai para ${atual.nome}.`}
+            {' '}No exercício em modo prova, a IA não aparece.
+          </p>
+        </div>
+      )}
+    </>
+  );
+}
+
 function DialogoPreferencias() {
   const aberta = useEstado((s) => s.dialogo?.tipo === 'preferencias');
   const p = useEstado((s) => s.preferencias);
   return (
-    <Janela aberta={aberta} aoFechar={fechar} titulo="Preferências" id="dialogoPreferencias" descricao="Ficam guardadas neste navegador, junto com o último projeto aberto.">
+    <Janela aberta={aberta} aoFechar={fechar} titulo="Preferências" id="dialogoPreferencias" descricao="Ficam guardadas neste navegador, junto com o último projeto aberto. A chave da IA não fica aqui.">
       <h3 className="titulo-grupo-pref">Aparência</h3>
       <div className="grupo-pref">
         <div className="familias" role="radiogroup" aria-label="Família de cores">
@@ -449,6 +568,8 @@ function DialogoPreferencias() {
           Reduzir animações: as estruturas e os painéis mudam sem deslizar
         </Chave>
       </div>
+      <h3 className="titulo-grupo-pref">Ajuda da IA</h3>
+      <GrupoIa />
       <footer className="acoes-janela">
         <Botao variante="fantasma" id="btPreferenciasPadrao" onClick={c.preferenciasPadrao}>Voltar ao padrão</Botao>
         <Botao variante="primario" onClick={fechar}>Pronto</Botao>
