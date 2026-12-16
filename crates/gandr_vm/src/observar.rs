@@ -160,6 +160,9 @@ pub struct Retrato {
 pub struct Numeracao {
     ids: HashMap<usize, u64>,
     proximo: u64,
+    /// Uma referência fraca a cada valor numerado: enquanto a numeração
+    /// existir, o endereço não volta para outro valor (que herdaria o número).
+    presos: Vec<crate::coletor::Fraca>,
 }
 
 impl Numeracao {
@@ -168,12 +171,16 @@ impl Numeracao {
         self.ids.get(&endereco).copied()
     }
 
-    fn id(&mut self, endereco: usize) -> u64 {
-        let proximo = &mut self.proximo;
-        *self.ids.entry(endereco).or_insert_with(|| {
-            *proximo += 1;
-            *proximo
-        })
+    fn id(&mut self, endereco: usize, v: &Valor) -> u64 {
+        if let Some(id) = self.ids.get(&endereco) {
+            return *id;
+        }
+        self.proximo += 1;
+        self.ids.insert(endereco, self.proximo);
+        if let Some(f) = crate::coletor::Fraca::de(v) {
+            self.presos.push(f);
+        }
+        self.proximo
     }
 }
 
@@ -446,7 +453,7 @@ impl Vm {
         };
         match end {
             Some(e) => {
-                let id = numeracao.id(e);
+                let id = numeracao.id(e, &v);
                 pendentes.push((id, v));
                 Visto::Ref(id)
             }
