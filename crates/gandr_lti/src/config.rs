@@ -27,6 +27,19 @@ pub struct Plataforma {
     pub audiencia_token: Option<String>,
 }
 
+/// A IA do painel do professor, para criar exercícios: chave de API do
+/// provedor (lida de uma variável de ambiente) ou um Ollama da faculdade.
+#[derive(Debug, Clone, PartialEq)]
+pub struct IaConfig {
+    /// `ollama`, `anthropic`, `openai` ou outro da lista do editor.
+    pub provedor: String,
+    pub modelo: String,
+    /// Endereço do provedor (vazio: o padrão dele).
+    pub endereco: String,
+    /// Nome da variável de ambiente com a chave (vazio: sem chave).
+    pub chave_ambiente: Option<String>,
+}
+
 /// Um exercício oferecido: o identificador e o `exercicio.toml`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExercicioConfig {
@@ -51,6 +64,13 @@ pub struct Config {
     pub exercicio_padrao: Option<String>,
     pub plataformas: Vec<Plataforma>,
     pub exercicios: Vec<ExercicioConfig>,
+    /// Pasta do painel do professor: `painel.sqlite` e os exercícios criados
+    /// pelo painel (em `exercicios/`). Padrão `dados`.
+    pub dados: PathBuf,
+    /// Pastas com bancos de exercícios (cada `exercicio.toml` vira um
+    /// exercício, com o caminho da pasta como id).
+    pub bancos: Vec<PathBuf>,
+    pub ia: Option<IaConfig>,
 }
 
 fn texto(t: &Toml, secao: &str, chave: &str) -> Result<Option<String>, String> {
@@ -104,7 +124,11 @@ impl Config {
     /// Lê o texto de um `lti.toml`; `pasta` resolve os caminhos relativos.
     pub fn de_texto(texto_toml: &str, pasta: &Path) -> Result<Config, String> {
         let raiz = toml::ler(texto_toml).map_err(|e| e.to_string())?;
-        conferir_chaves(&raiz, "raiz", &["ferramenta", "plataforma", "exercicio"])?;
+        conferir_chaves(
+            &raiz,
+            "raiz",
+            &["ferramenta", "plataforma", "exercicio", "ia"],
+        )?;
         let caminho = |s: String| -> PathBuf {
             let p = PathBuf::from(s);
             if p.is_absolute() {
@@ -127,6 +151,8 @@ impl Config {
                 "entregas",
                 "nome",
                 "exercicio_padrao",
+                "dados",
+                "bancos",
             ],
         )?;
         let endereco = obrigatorio(f, "ferramenta", "endereco")?
@@ -237,7 +263,43 @@ impl Config {
                 ));
             }
         }
+        let bancos = match f.obter("bancos") {
+            None => Vec::new(),
+            Some(Toml::Lista(v)) => v
+                .iter()
+                .map(|x| match x {
+                    Toml::Texto(s) => Ok(caminho(s.clone())),
+                    _ => {
+                        Err("`bancos` em [ferramenta] precisa ser uma lista de pastas".to_string())
+                    }
+                })
+                .collect::<Result<_, _>>()?,
+            Some(Toml::Texto(s)) => vec![caminho(s.clone())],
+            Some(_) => {
+                return Err("`bancos` em [ferramenta] precisa ser uma lista de pastas".into())
+            }
+        };
+        let ia = match raiz.obter("ia") {
+            None => None,
+            Some(i) => {
+                conferir_chaves(
+                    i,
+                    "ia",
+                    &["provedor", "modelo", "endereco", "chave_ambiente"],
+                )?;
+                Some(IaConfig {
+                    provedor: obrigatorio(i, "ia", "provedor")?,
+                    modelo: obrigatorio(i, "ia", "modelo")?,
+                    endereco: texto(i, "ia", "endereco")?.unwrap_or_default(),
+                    chave_ambiente: texto(i, "ia", "chave_ambiente")?
+                        .filter(|s| !s.trim().is_empty()),
+                })
+            }
+        };
         Ok(Config {
+            dados: caminho(texto(f, "ferramenta", "dados")?.unwrap_or_else(|| "dados".into())),
+            bancos,
+            ia,
             endereco,
             escutar: texto(f, "ferramenta", "escutar")?.unwrap_or_else(|| "127.0.0.1:8080".into()),
             chave: caminho(
@@ -277,6 +339,11 @@ editor = "web/dist"
 entregas = "entregas"
 # exercício de um lançamento que não diz qual é (opcional)
 # exercicio_padrao = "soma"
+# pasta do painel do professor: o painel.sqlite (turmas, entregas, provas) e
+# os exercícios criados pelo painel; nada sai deste servidor
+dados = "dados"
+# bancos de exercícios inteiros (cada exercicio.toml vira um exercício)
+# bancos = ["/opt/gandr/exercicios"]
 
 [[plataforma]]
 nome = "Moodle da escola"
@@ -290,6 +357,15 @@ jwks = "https://moodle.escola.edu.br/mod/lti/certs.php"
 [[exercicio]]
 id = "soma"
 arquivo = "exercicios/soma/exercicio.toml"
+
+# IA do painel para criar exercícios (opcional). Pela chave de API do provedor,
+# lida de uma variável de ambiente, ou por um Ollama da faculdade. A entrada
+# pela conta do plano (ChatGPT ou Claude) só existe no app de computador.
+# [ia]
+# provedor = "ollama"
+# modelo = "qwen2.5-coder:14b"
+# endereco = "http://127.0.0.1:11434"
+# chave_ambiente = "GANDR_IA_CHAVE"
 "#;
 
 #[cfg(test)]

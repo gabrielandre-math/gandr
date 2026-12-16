@@ -14,6 +14,7 @@
 //! limite_memoria_mb = 256               # opcional: memória de cada teste (padrão 256 MiB)
 //! testes_gandr = "testes_resposta.gandr"   # opcional
 //! modo_prova = false                    # opcional: nível travado, registro em prova.log e IA desligada no editor
+//! ia = "pistas"                         # opcional: até onde a IA do editor ajuda (nada, pistas, medio ou completo)
 //! modulos_permitidos = ["matemática"]   # opcional: só estes módulos podem ser importados
 //! pacotes_permitidos = ["cores"]        # opcional: pacotes do pacote.toml do exercício que a
 //!                                       # resposta pode importar (sem a lista, nenhum)
@@ -90,6 +91,9 @@ pub struct Exercicio {
     /// Modo prova: o nível é travado (exatamente o do exercício) e cada
     /// correção é registrada em `prova.log` com horário e SHA-256.
     pub modo_prova: bool,
+    /// Até onde a IA do editor ajuda neste exercício: `nada`, `pistas`,
+    /// `medio` ou `completo` (`None`: o aluno escolhe).
+    pub ia: Option<String>,
     /// Módulos que a resposta pode importar (`None`: os da biblioteca padrão,
     /// menos os recusados pelo corretor).
     pub modulos_permitidos: Option<Vec<String>>,
@@ -118,6 +122,7 @@ const CHAVES: &[&str] = &[
     "testes_gandr",
     "peso_testes_gandr",
     "modo_prova",
+    "ia",
     "modulos_permitidos",
     "pacotes_permitidos",
     "criterio",
@@ -361,6 +366,15 @@ impl Exercicio {
             None => false,
             Some(v) => v.logico().ok_or("`modo_prova` é true ou false")?,
         };
+        let ia = match texto_opcional(&t, "ia")? {
+            None => None,
+            Some(n) if matches!(n.as_str(), "nada" | "pistas" | "medio" | "completo") => Some(n),
+            Some(n) => {
+                return Err(format!(
+                    "`ia` desconhecida `{n}` (use nada, pistas, medio ou completo)"
+                ))
+            }
+        };
         if modo_prova && nivel.is_none() {
             return Err("no modo prova o nível é travado: escreva o `nivel` do exercício".into());
         }
@@ -464,6 +478,7 @@ impl Exercicio {
             testes_gandr,
             peso_testes_gandr,
             modo_prova,
+            ia,
             modulos_permitidos,
             pacotes_permitidos,
             criterios,
@@ -506,6 +521,9 @@ impl Exercicio {
         // Só quando ligado, para os exercícios publicados antes não mudarem.
         if self.modo_prova {
             j.inserir("modo_prova", true);
+        }
+        if let Some(ia) = &self.ia {
+            j.inserir("ia", ia.as_str());
         }
         j
     }
