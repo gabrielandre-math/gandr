@@ -88,6 +88,17 @@ thread_local! {
 /// zero: `v` vira candidato a raiz de um ciclo.
 #[inline]
 pub(crate) fn candidato(v: &Valor) {
+    // Um objeto que agora não guarda nenhuma referência (só números, textos,
+    // lógicos) não está num ciclo: se um dia entrar num, a referência que
+    // sumir depois disso o põe na lista. Sem isso, cada chamada de método
+    // punha o receptor (`isto`) na lista ao voltar.
+    if let Valor::Objeto(o) = v {
+        if let Ok(campos) = o.campos.try_borrow() {
+            if !campos.iter().any(Valor::pode_ter_ciclo) {
+                return;
+            }
+        }
+    }
     let Some(f) = Fraca::de(v) else {
         return;
     };
