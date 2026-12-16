@@ -2033,15 +2033,9 @@ kbd,
   text-wrap: pretty;
 }
 .vazio-icone {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  margin-bottom: 4px;
-  border-radius: 13px 13px 13px 4px;
-  border: 1px solid var(--borda);
-  background: var(--superficie-2);
-  color: var(--texto-2);
+  display: inline-flex;
+  margin-bottom: 2px;
+  color: var(--texto-3);
 }
 .vazio .bloco-codigo {
   text-align: left;

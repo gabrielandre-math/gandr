@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from 'motion/react';
-import { CircleAlert, TriangleAlert, Info, CircleCheck, X } from 'lucide-react';
+import { CircleAlert, TriangleAlert, Info, Check, X } from 'lucide-react';
 import { useEstado, definir, type Diagnostico } from '../estado';
 import * as c from '../controle';
 import { Vazio } from './comum';
@@ -49,7 +49,7 @@ export function Problemas() {
           )}
         </AnimatePresence>
         {!todos.length ? (
-          <Vazio icone={<CircleCheck size={22} />} titulo="Nenhum problema">
+          <Vazio icone={<Check size={22} />} titulo="Nenhum problema">
             <p id="semProblemas">O Gandr verifica o código enquanto você digita. Erros e avisos aparecem aqui e sublinhados no editor.</p>
           </Vazio>
         ) : (
