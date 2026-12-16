@@ -78,6 +78,18 @@ export interface ProvedorIa {
   onde_criar: string;
   descricao: string;
   local: boolean;
+  /** Entra com a conta do plano (ChatGPT, Claude Code): só no app. */
+  conta: boolean;
+}
+
+/** As contas dos planos no app: a entrada com o ChatGPT e o Claude Code deste computador. */
+export interface ContasIa {
+  chatgpt: { conectado: boolean; email: string; plano: boolean } | null;
+  claude: { instalado: boolean; pronto: boolean; nota: string } | null;
+  /** Esperando a volta do navegador. */
+  entrando: boolean;
+  /** O que a última tentativa disse (erro ou aviso). */
+  nota: string;
 }
 
 /** O que a ajuda da IA mostra agora. */
@@ -349,6 +361,7 @@ export interface Estado {
   iaProva: boolean;
   /** Os modelos que o provedor listou (Preferências). */
   iaModelos: { provedor: string; lista: string[]; erro: string; buscando: boolean };
+  iaContas: ContasIa;
 }
 
 export const PREFERENCIAS_PADRAO: Preferencias = {
@@ -441,6 +454,7 @@ export const useEstado = create<Estado>(() => ({
   iaResposta: null,
   iaProva: false,
   iaModelos: { provedor: '', lista: [], erro: '', buscando: false },
+  iaContas: { chatgpt: null, claude: null, entrando: false, nota: '' },
 }));
 
 export const definir = useEstado.setState;
