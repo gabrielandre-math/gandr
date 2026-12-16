@@ -53,6 +53,8 @@ jobs:
         run: node web/testes/tema.mjs
       - name: Conferir a aparência, a logo e o guia de primeiros passos
         run: node web/testes/aparencia.mjs
+      - name: Conferir a saída grande e o terminal virtualizado
+        run: node web/testes/terminal.mjs
       - name: Testar o gandr-script.js no Node
         run: node web/testes/script.mjs
       - name: Guardar o site como artefato

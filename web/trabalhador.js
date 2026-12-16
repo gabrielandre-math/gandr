@@ -13,6 +13,10 @@
 // Respostas:
 //   {tipo: 'pronto', versao} | {tipo: 'falhou', erro}
 //   {id, ok: true, resultado} | {id, ok: false, erro}
+//   {tipo: 'pedacos', id, lista: [{tipo, bytes}]}
+//                               saída em fluxo (opcoes.transmitir): pedaços do
+//                               que o programa escreveu, com os bytes
+//                               transferidos sem cópia (0 texto, 1 eco, 2 figura)
 //   {tipo: 'pedirEntrada', id, saida}
 //                               o programa pediu uma linha (modo 'bloquear'):
 //                               o trabalhador fica parado em Atomics.wait até a
@@ -47,7 +51,10 @@ function executarInterativo(id, projeto, entrada, limite, opcoes = {}) {
   let pedirLinha = null;
   if (opcoes.modo === 'bloquear' && canal) pedirLinha = (saida) => esperarLinha(id, saida);
   else if (opcoes.modo === 'reexecutar') pedirLinha = () => undefined;
-  return gandr.executarInterativo(projeto, entrada, limite, { ...opcoes, pedirLinha });
+  const aoPedaco = opcoes.transmitir
+    ? (tipo, bytes) => postMessage({ tipo: 'pedacos', id, lista: [{ tipo, bytes }] }, [bytes.buffer])
+    : null;
+  return gandr.executarInterativo(projeto, entrada, limite, { ...opcoes, pedirLinha, aoPedaco });
 }
 let avisarPronto;
 const pronto = new Promise((resolver) => {

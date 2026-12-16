@@ -11,6 +11,8 @@
 //   relogio   hora fixa em milissegundos (null: a hora atual)
 //   texto     a resposta é texto puro, não JSON
 //   perguntar o programa pede linhas à página durante o `leia`
+//   transmitir a saída vem aos pedaços durante a execução (executarInterativo
+//             com opcoes.transmitir); a resposta volta sem a saída
 //
 // Serve à página (<script>), ao Web Worker (importScripts) e aos testes no
 // Node (require).
@@ -24,7 +26,7 @@
   const s = (x) => (x === undefined || x === null ? null : Number(x));
 
   function chamada(nome, textos, numeros, extra) {
-    return Object.assign({ nome, textos: textos.map((t) => String(t ?? '')), numeros: numeros || [], sorteia: false, semente: null, relogio: null, texto: false, perguntar: false }, extra || {});
+    return Object.assign({ nome, textos: textos.map((t) => String(t ?? '')), numeros: numeros || [], sorteia: false, semente: null, relogio: null, texto: false, perguntar: false, transmitir: false }, extra || {});
   }
   const sorteio = (semente, relogio) => ({ sorteia: true, semente: s(semente), relogio: s(relogio) });
 
@@ -64,13 +66,14 @@
     viagemFechar: () => chamada('viagem_fechar', []),
     // `leia` interativo. opcoes: { respostas (linhas já respondidas), pedirLinha
     // (quem responde aos pedidos; sem ela o programa não pergunta), semente,
-    // relogio (os dois fixos para a reexecução dar o mesmo resultado) }
+    // relogio (os dois fixos para a reexecução dar o mesmo resultado),
+    // transmitir (a saída vem aos pedaços para aoPedaco(tipo, bytes)) }
     executarInterativo: (projeto, entrada, limite, opcoes = {}) =>
       chamada(
         'executar_interativo',
         [textoDoProjeto(projeto), entrada, JSON.stringify(opcoes.respostas || [])],
         [opcoes.pedirLinha ? 1 : 0, n(limite)],
-        Object.assign(sorteio(opcoes.semente, opcoes.relogio), { perguntar: !!opcoes.pedirLinha }),
+        Object.assign(sorteio(opcoes.semente, opcoes.relogio), { perguntar: !!opcoes.pedirLinha, transmitir: !!opcoes.transmitir }),
       ),
     // árvore de chamadas de uma execução (SVG)
     arvoreChamadas: (projeto, entrada, maximo, semente) =>
@@ -100,7 +103,7 @@
       api[op] = (...args) => {
         const c = montar(...args);
         const opcoes = op === 'executarInterativo' ? args[3] || {} : {};
-        const r = transporte(c, opcoes.pedirLinha || null);
+        const r = transporte(c, opcoes.pedirLinha || null, opcoes.aoPedaco || null);
         return r && typeof r.then === 'function' ? r.then((t) => ler(c, t)) : ler(c, r);
       };
     }

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { GrupoDeExemplos, Trecho } from './legado';
+import type { GrupoDeExemplos } from './legado';
 
 export type Severidade = 'erro' | 'aviso' | 'dica';
 export interface Posicao {
@@ -181,7 +181,8 @@ export interface Estado {
   painel: Aba;
   rodando: boolean;
   situacao: { texto: string; tom: '' | 'bom' | 'ruim' };
-  saida: Trecho[];
+  /** Muda quando a saída do programa (controle.saidaDoPrograma) muda. */
+  saidaVersao: number;
   execucaoId: number;
   caixaErro: CaixaDeErro | null;
   pedindoEntrada: boolean;
@@ -272,7 +273,7 @@ export const useEstado = create<Estado>(() => ({
   painel: 'Saida',
   rodando: false,
   situacao: { texto: 'Pronto para executar.', tom: '' },
-  saida: [],
+  saidaVersao: 0,
   execucaoId: 0,
   caixaErro: null,
   pedindoEntrada: false,

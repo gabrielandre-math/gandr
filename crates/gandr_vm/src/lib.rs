@@ -122,6 +122,9 @@ pub trait Ambiente {
     fn ler_linha(&mut self) -> Option<String>;
     /// Garante que tudo o que foi escrito apareceu (antes de mostrar um erro, por exemplo).
     fn descarregar(&mut self) {}
+    /// Chamada a cada 1024 instruções: uma saída que junta o texto em lotes
+    /// (o editor web) aproveita para mandar o que estiver parado há tempo.
+    fn periodico(&mut self) {}
     /// Escreve na saída de erro (`sistema.escreverErro`).
     fn escrever_erro(&mut self, texto: &str) {
         self.descarregar();
@@ -1425,6 +1428,7 @@ impl Vm {
                         ip += 1;
                         erro!(ErroExec::novo("E3022", "a execução foi interrompida"));
                     }
+                    self.ambiente.periodico();
                 }
                 if self.observador.is_some() {
                     if let Some(Some(trecho)) = proto.marcas.get(ip).copied() {
