@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { ChevronDown, ChevronUp, Download, Eraser, Search, Send, TerminalSquare, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Download, Eraser, Search, Send, Terminal, X } from 'lucide-react';
 import { useEstado } from '../estado';
 import * as c from '../controle';
 import { baixar, teclaCtrl } from '../util';
@@ -392,7 +392,7 @@ export function Saida() {
               </div>
             ) : (
               <div className="rolagem">
-                <Vazio icone={<TerminalSquare size={22} />} titulo="Nada escrito ainda">
+                <Vazio icone={<Terminal size={22} />} titulo="Nada escrito ainda">
                   <p>
                     Rode o programa com <kbd>{teclaCtrl}</kbd> <kbd>Enter</kbd>. O que ele escrever aparece aqui, e o <code>leia()</code> pergunta aqui quando a entrada acaba.
                   </p>

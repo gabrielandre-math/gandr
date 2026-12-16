@@ -35,6 +35,14 @@ confere(barraSombra.length === 0, 'nenhuma sombra interna fazendo barra lateral 
 const diag = css.match(/\.cm-diagnostic\{[^}]*\}/);
 confere(diag && /border:0\s*!important/.test(diag[0]), 'o .cm-diagnostic tira a borda que o CodeMirror põe na esquerda', diag && diag[0]);
 
+// ----- ícones soltos, sem ladrilho ou disco de fundo em volta -----------------------------------
+const regrasDeIcone = (css.match(/[^{}]+\{[^}]*\}/g) || []).filter((regra) => {
+  const seletor = regra.slice(0, regra.indexOf('{'));
+  return /icone/.test(seletor) && !/bt-icone/.test(seletor);
+});
+const comFundo = regrasDeIcone.filter((regra) => /background(-color)?:(?!\s*(none|transparent))/.test(regra) || /(^|[{;])\s*border(-width)?:\s*(?!0|none)/.test(regra));
+confere(regrasDeIcone.length > 0 && comFundo.length === 0, 'nenhum ícone envolto em ladrilho ou disco com fundo ou borda', comFundo);
+
 // ----- o balão montado pelo editor --------------------------------------------------------------
 const entrada = `
   import { montarEditor, mostrarDiagnosticos, editor } from './editor/editor';
