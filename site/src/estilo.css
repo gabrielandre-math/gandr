@@ -1783,6 +1783,34 @@ section {
   color: var(--texto-2);
   font-size: 15px;
 }
+/* o painel da turma: a turma larga em cima, as outras duas telas lado a lado */
+.prof-painel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(28px, 4vw, 48px) clamp(20px, 3vw, 40px);
+  margin-top: clamp(64px, 8vw, 112px);
+}
+.prof-painel-cabeca {
+  grid-column: 1 / -1;
+  max-width: 640px;
+}
+.prof-painel-cabeca h3 {
+  margin: 0 0 10px;
+  font-size: 19px;
+  font-weight: 580;
+  letter-spacing: -0.02em;
+}
+.prof-painel-cabeca p {
+  margin: 0;
+  color: var(--texto-2);
+  font-size: 15px;
+}
+.prof-painel .tela {
+  width: auto;
+}
+.prof-painel-turma {
+  grid-column: 1 / -1;
+}
 .prof-corretor {
   grid-row: span 2;
   padding: 30px;
@@ -2037,7 +2065,8 @@ section {
   .lado-coluna .codigo {
     max-height: 440px;
   }
-  .prof-grade {
+  .prof-grade,
+  .prof-painel {
     grid-template-columns: 1fr;
   }
   .prof-corretor {
