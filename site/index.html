@@ -161,7 +161,7 @@
                 <code>gandr diagrama fluxo</code> monta o fluxograma da função a partir do código, com cada decisão no
                 lugar em que ela acontece.
               </p>
-              <p class="passo-detalhe">Fluxograma, diagrama de classes e árvore de chamadas saem em Mermaid, SVG ou PlantUML.</p>
+              <p class="passo-detalhe">Fluxograma, classes e árvore de chamadas saem em Mermaid, SVG ou PlantUML, e os 14 diagramas da UML 2.5 em SVG.</p>
             </li>
             <li class="passo" data-passo="1">
               <p class="passo-num">1.2</p>
@@ -305,40 +305,43 @@
             <p class="secao-indice">4.0 Desempenho</p>
             <h2 class="secao-titulo" data-dividir>Feito em Rust, de ponta a ponta. <span class="apagado">Um executável, nenhuma dependência.</span></h2>
             <p class="secao-sub" data-surgir>
-              Analisador, verificador de tipos, máquina virtual de bytecode, servidor de linguagem, depurador e corretor
-              estão no mesmo programa, escrito do zero, sem bibliotecas externas em tempo de execução.
+              Analisador, verificador de tipos, máquina virtual, compilação para código de máquina, servidor de linguagem,
+              depurador e corretor estão no mesmo programa, escrito do zero. A linguagem não depende de bibliotecas
+              externas; o Cranelift, que gera o código de máquina, fica num módulo opcional.
             </p>
           </div>
 
           <div class="desempenho-grade">
             <div class="medida medida-grande" data-surgir>
-              <span class="medida-valor">3,7<small>x</small></span>
-              <span class="medida-rotulo">mais rápido no laço <code>enquanto</code> desde a linha de base de 15/12/2026, com a mesma saída e a mesma contagem de passos</span>
+              <span class="medida-valor">42<small>x</small></span>
+              <span class="medida-rotulo">mais rápido que o Python 3.13 num laço <code>enquanto</code> de 10 milhões de voltas: 15 ms contra 639 ms, com a mesma saída e a mesma contagem de passos do interpretador</span>
             </div>
             <div class="medida" data-surgir>
-              <span class="medida-valor">9<small> ms</small></span>
-              <span class="medida-rotulo">para abrir, compilar e rodar um <code>escreva("olá")</code></span>
+              <span class="medida-valor">3<small> ms</small></span>
+              <span class="medida-rotulo">para abrir, verificar e rodar um <code>escreva("olá")</code></span>
             </div>
             <div class="medida" data-surgir>
-              <span class="medida-valor">11<small> MB</small></span>
-              <span class="medida-rotulo">o executável inteiro, com servidor de linguagem, depurador, corretor e 12 dialetos</span>
+              <span class="medida-valor">16<small> MB</small></span>
+              <span class="medida-rotulo">o executável inteiro, com compilação nativa, servidor de linguagem, depurador, corretor e 12 dialetos</span>
             </div>
             <div class="medida" data-surgir>
-              <span class="medida-valor">0,3<small> s</small></span>
-              <span class="medida-rotulo">para um laço de 10 milhões de voltas, compilado em modo release no Linux x86-64</span>
+              <span class="medida-valor">11<small> ms</small></span>
+              <span class="medida-rotulo">para o Fibonacci recursivo de 30, que leva 85 ms no Python 3.13 e 182 ms no interpretador do próprio Gandr</span>
             </div>
           </div>
 
           <div class="grafico" data-surgir>
             <div class="grafico-cabeca">
-              <h3>Tempo dos programas de <code>benchmarks/</code>, antes e depois das otimizações da máquina virtual</h3>
-              <p class="grafico-legenda"><span class="leg leg-antes"></span>15/12, linha de base <span class="leg leg-depois"></span>depois</p>
+              <h3>Os 11 programas de <code>benchmarks/</code> no Gandr e no Python 3.13, com o mesmo algoritmo e a mesma saída</h3>
+              <p class="grafico-legenda"><span class="leg leg-antes"></span>Python <span class="leg leg-depois"></span>Gandr</p>
             </div>
-            <div class="barras" role="table" aria-label="Tempo mínimo em milissegundos, antes e depois"></div>
+            <div class="barras" role="table" aria-label="Tempo mínimo em milissegundos, Python e Gandr"></div>
             <p class="nota">
-              Menor tempo de 7 execuções com <code>gandr medir-desempenho --rodadas 7</code>, Intel Xeon 2,3 GHz, Linux.
-              Os 9 ms do <code>escreva("olá")</code> foram medidos em 16/12/2026 num Xeon 2,1 GHz, contando a abertura do
-              processo. Tabela completa e método em
+              Onde o trecho que mais roda é numérico, a compilação nativa deixa o Gandr de 7 a 42 vezes mais rápido que o
+              Python. Objetos, dicionários e textos ainda rodam no interpretador, e ali o Python vence; a máquina de
+              registradores é o próximo passo. Menor tempo de 5 execuções com <code>benchmarks/comparar.py --rodadas 5</code>,
+              cada uma num processo novo, contando a abertura do programa, em 16/12/2026, Intel Xeon 2,3 GHz com 4 núcleos,
+              Linux. Tabela completa e método em
               <a href="https://github.com/gabrielandre-math/gandr/blob/main/benchmarks/RESULTADOS.md">benchmarks/RESULTADOS.md</a>.
             </p>
           </div>
@@ -390,28 +393,35 @@
         <div class="largura">
           <div class="secao-cabeca">
             <p class="secao-indice">6.0 Roteiro</p>
-            <h2 class="secao-titulo" data-dividir>O que está em construção.</h2>
+            <h2 class="secao-titulo" data-dividir>O que acabou de entrar. <span class="apagado">E o que vem depois.</span></h2>
           </div>
           <ol class="roteiro-lista">
             <li data-surgir>
-              <span class="roteiro-estado">em construção</span>
+              <span class="roteiro-estado roteiro-pronto">pronto</span>
               <div>
                 <h3>UML 2.5 completa</h3>
-                <p>Hoje o Gandr gera diagrama de classes, fluxograma e árvore de chamadas. Os 14 diagramas da UML 2.5 vão entrar na IDE, gerados a partir do código e editáveis.</p>
+                <p>Os 14 diagramas saem do código ou de uma execução, como a sequência de um saque no banco, e a aba Diagramas da IDE vira editor: mover, ligar, desfazer e gerar de novo sem perder o que foi arrumado à mão.</p>
               </div>
             </li>
             <li data-surgir>
-              <span class="roteiro-estado">em construção</span>
+              <span class="roteiro-estado roteiro-pronto">pronto</span>
               <div>
                 <h3>Compilação nativa</h3>
-                <p>A próxima etapa de desempenho compila o bytecode para código de máquina, para tirar o custo das chamadas e dos campos de objeto.</p>
+                <p>Funções numéricas e laços que dão muitas voltas viram código de máquina durante a execução, com os mesmos erros, mensagens e contadores do interpretador.</p>
               </div>
             </li>
-            <li data-recurso="assistente" hidden>
-              <span class="roteiro-estado">em construção</span>
+            <li data-surgir>
+              <span class="roteiro-estado roteiro-pronto">pronto</span>
               <div>
-                <h3>Assistente de estudo</h3>
-                <p>Explicação dos erros e ajuda na escrita do código, com o nível de ajuda escolhido pelo aluno e desligado no modo prova.</p>
+                <h3>Ajuda para entender o erro</h3>
+                <p>Três pedidos fixos: explicar o erro, explicar o trecho e dar uma dica sem a resposta, em três níveis escolhidos pelo aluno. É opcional, roda com um modelo no próprio computador ou com o serviço que o aluno escolher, e no modo prova os botões nem aparecem.</p>
+              </div>
+            </li>
+            <li data-surgir>
+              <span class="roteiro-estado">próximo passo</span>
+              <div>
+                <h3>Máquina de registradores</h3>
+                <p>Objetos, vetores, dicionários e textos ainda rodam no interpretador de pilha. A próxima etapa de desempenho troca a máquina virtual por uma de registradores, com valores compactos.</p>
               </div>
             </li>
           </ol>
