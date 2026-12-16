@@ -1,0 +1,30 @@
+#nível poo
+
+classe abstrata Animal {
+    nome: texto
+
+    construtor(nome: texto) {
+        isto.nome = nome
+    }
+
+    abstrato som(): texto
+
+    falar(): texto {
+        retorna "${isto.nome} faz ${isto.som()}"
+    }
+}
+
+classe Gato herda Animal {
+    @sobrescreve
+    som(): texto { retorna "miau" }
+}
+
+classe Cachorro herda Animal {
+    @sobrescreve
+    som(): texto { retorna "au au" }
+}
+
+var bichos: Animal[] = [novo Gato("Mimi"), novo Cachorro("Rex")]
+para cada bicho em bichos {
+    escreva(bicho.falar())
+}

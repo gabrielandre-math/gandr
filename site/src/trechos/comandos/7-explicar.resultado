@@ -1,0 +1,16 @@
+$ gandr explicar E2031
+E2031: membro não visível aqui
+
+O membro foi declarado `privado` ou `protegido`. Um membro privado só pode ser usado dentro da própria classe; um protegido, dentro da classe e das subclasses.
+
+Errado:
+    classe Conta { privado saldo: real = 0 }
+    var c = novo Conta()
+    escreva(c.saldo)
+
+Certo:
+    classe Conta {
+        privado saldo: real = 0
+        obter saldoAtual: real { retorna isto.saldo }
+    }
+    escreva(c.saldoAtual)
