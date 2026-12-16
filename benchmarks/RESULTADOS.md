@@ -232,6 +232,17 @@ iguais aos de antes nos 11 programas, com e sem o código nativo:
   programa a usa. Um programa vazio foi de 24,5 para 2,0 milhões de
   instruções (uns 3 ms a menos por execução, no editor e nos testes também);
   `fibonacci` foi de 16 para 14 ms e `laco_numerico` de 24 para 19 ms.
+- **Objetos no código nativo:** métodos e leituras de campo de objetos
+  (classes sem `obter`/`definir` no campo lido) passam a rodar nativos,
+  com o objeto recebido como argumento ou como `este`. O código confere a
+  classe e o tipo do campo a cada leitura e volta ao interpretador quando
+  algo muda; o coletor de ciclos recebe os mesmos avisos de antes, então
+  `coletarCiclos()` e o rastro não mudam. `poo_metodos` foi de 256 para
+  cerca de 150 ms (Python 118).
+- **Correção no nativo:** a conversão entre real e inteiro usava um
+  marcador de memória que o verificador do Cranelift recusa, e com isso
+  vetores de reais e variáveis reais escritas só num caminho nunca chegavam
+  a virar código nativo (rodavam certas, no interpretador).
 
 `ordenacao` foi de 591 para 330 ms (Python 402) e de 7,3 para 3,0 bilhões
 de instruções (callgrind); nenhum outro programa executa mais instruções.

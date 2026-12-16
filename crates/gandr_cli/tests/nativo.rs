@@ -531,3 +531,132 @@ fn funcoes_passadas_para_a_biblioteca() {
         escreva(v.mapear((x: inteiro) => 1000 / (200 - x)))",
     );
 }
+
+#[test]
+fn metodos_e_campos_de_objetos() {
+    // métodos próprios, herdados e sobrescritos, campos de objeto dentro de
+    // objeto, argumentos objeto, receptor temporário e a contagem de medir
+    conferir(
+        "#nível poo
+        classe Ponto {
+            x: real
+            y: real
+            construtor(x: real, y: real) { isto.x = x; isto.y = y }
+            norma2(): real { retorna isto.x * isto.x + isto.y * isto.y }
+            dist2(p: Ponto): real {
+                var dx = isto.x - p.x
+                var dy = isto.y - p.y
+                retorna dx * dx + dy * dy
+            }
+        }
+        classe Forma {
+            centro: Ponto
+            construtor() { isto.centro = novo Ponto(1, 2) }
+            área(): real { retorna 0.0 }
+            dobro(): real { retorna 2 * isto.área() + isto.centro.norma2() }
+            longe(p: Ponto, k: inteiro): lógico { retorna isto.centro.dist2(p) > k }
+        }
+        classe Retângulo herda Forma {
+            l: real
+            a: real
+            construtor(l: real, a: real) { super.construtor(); isto.l = l; isto.a = a }
+            @sobrescreve
+            área(): real { retorna isto.l * isto.a }
+        }
+        classe Círculo herda Forma {
+            r: real
+            construtor(r: real) { super.construtor(); isto.r = r }
+            @sobrescreve
+            área(): real { retorna 3.0 * isto.r * isto.r }
+        }
+        var formas: Forma[] = [novo Retângulo(2, 3), novo Círculo(1), novo Forma(), novo Círculo(2)]
+        var total = 0.0
+        var longes = 0
+        var q = novo Ponto(5, 5)
+        para i de 1 até 200 {
+            para cada f em formas {
+                total = total + f.dobro()
+                se f.longe(q, i % 20) { longes = longes + 1 }
+            }
+        }
+        escreva(total)
+        escreva(longes)
+        escreva(novo Ponto(3, 4).norma2())
+        medir { para cada f em formas { total = total + f.dobro() } }
+        escreva(total)",
+    );
+}
+
+#[test]
+fn objetos_com_erro_ou_tipo_trocado_no_meio() {
+    // campo que muda de tipo, divisão por zero e estouro dentro do método,
+    // recursão sem fim por método: tudo igual ao interpretador
+    conferir(
+        "#nível completo
+        classe Caixa {
+            v: qualquer
+            construtor(v: qualquer) { isto.v = v }
+            dobro(): qualquer { retorna isto.v * 2 }
+        }
+        var c = novo Caixa(1)
+        var s = 0.0
+        para i de 1 até 100 {
+            se i == 50 { c.v = 1.5 }
+            s = s + c.dobro()
+        }
+        escreva(s)",
+    );
+    let r = conferir(
+        "#nível poo
+        classe D {
+            k: inteiro
+            construtor(k: inteiro) { isto.k = k }
+            div(n: inteiro): inteiro { retorna n % isto.k }
+        }
+        var d = novo D(3)
+        var s = 0
+        para i de 1 até 100 {
+            se i == 60 { d.k = 0 }
+            s = s + d.div(i)
+        }
+        escreva(s)",
+    );
+    assert!(r.erro.is_some());
+    let r = conferir(
+        "#nível poo
+        classe G {
+            m: inteiro
+            construtor(m: inteiro) { isto.m = m }
+            cresce(x: inteiro): inteiro { retorna x * isto.m }
+        }
+        var g = novo G(1000)
+        var x = 1
+        para i de 1 até 40 { x = g.cresce(x) }
+        escreva(x)",
+    );
+    assert!(r.erro.is_some());
+    let r = conferir(
+        "#nível poo
+        classe R {
+            n: inteiro
+            construtor() { isto.n = 1 }
+            sem_fim(k: inteiro): inteiro { retorna isto.sem_fim(k + isto.n) }
+        }
+        escreva(novo R().sem_fim(0))",
+    );
+    assert!(r.erro.is_some());
+    // acessores e campos privados ficam no caminho geral
+    conferir(
+        "#nível poo
+        classe T {
+            privado _c: real = 0
+            obter c: real { retorna isto._c }
+            definir c(v: real) { isto._c = v }
+            f(): real { retorna isto.c * 9 / 5 + 32 }
+        }
+        var t = novo T()
+        var s = 0.0
+        para i de 1 até 100 { t.c = i; s = s + t.f() }
+        escreva(s)",
+    );
+}

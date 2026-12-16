@@ -122,6 +122,21 @@ pub(crate) fn candidato(v: &Valor) {
     entrar_na_lista(v);
 }
 
+/// Para o código nativo: o que [`candidato`] faria com o objeto `o`, solto
+/// por um quadro que retornou dentro do código nativo (a conta da hora da
+/// coleta e a entrada na lista, se ele ainda não está nela).
+pub fn objeto_solto(o: &std::rc::Rc<Objeto>) {
+    candidato(&Valor::Objeto(o.clone()));
+}
+
+/// Para o código nativo: `n` entradas repetidas de objetos que já passaram
+/// por [`objeto_solto`] (só contam para a hora da coleta).
+pub fn contar_eventos(n: u64) {
+    if n > 0 && !SOLTANDO.with(|s| s.get()) {
+        EVENTOS.with(|e| e.set(e.get() + n as usize));
+    }
+}
+
 /// Põe `v` na lista de candidatos. Fora de [`candidato`], que é chamada a
 /// cada referência solta e quase sempre só conta: assim a conta fica curta.
 #[inline(never)]
