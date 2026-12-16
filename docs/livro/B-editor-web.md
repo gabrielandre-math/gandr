@@ -38,6 +38,13 @@ detalhes e como hospedar.
 - **Ver em Python/JS**: mostra o arquivo traduzido (apêndice G).
 - **Formatar**, **Diagrama de classes**, **Fluxograma** e **Árvore de
   chamadas**: as mesmas ferramentas da linha de comando.
+- **Aprender**: a linguagem em tópicos curtos, do primeiro programa às
+  estruturas de dados, com busca (sem precisar de acento) e o livro inteiro
+  para consulta. Abre pelo botão Aprender no topo, pela tecla F1 ou pela
+  paleta (Ctrl+K). Cada exemplo tem **Rodar**, que executa ali mesmo e diz se
+  a saída bate com a do texto, e **Abrir no editor**, que copia o exemplo
+  para um projeto novo. Os exemplos de classes, de memória e de fluxo vêm com
+  o diagrama ao lado.
 
 ## B.3 Compartilhar
 

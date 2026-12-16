@@ -6,6 +6,8 @@ import {
 import { useEstado, definir } from '../estado';
 import * as c from '../controle';
 import { teclaCtrl } from '../util';
+import { abrirAprender } from '../aprender/estado';
+import { prepararAprender } from '../aprender/Casca';
 import { Botao, BotaoIcone, Dica, MenuRaiz, MenuGatilho, MenuConteudo, MenuItem, MenuSeparador, MenuSub, MenuRotulo } from './ui';
 
 export function Logo() {
@@ -128,6 +130,11 @@ export function Topo() {
       </div>
 
       <div className="topo-dir">
+        <Dica texto="Aprender gandr.: a linguagem em tópicos, com exemplos que rodam" teclas={['F1']}>
+          <Botao variante="fantasma" icone={<GraduationCap size={16} />} id="btAprender" aria-label="Aprender" onClick={() => abrirAprender()} onPointerEnter={prepararAprender} onFocus={prepararAprender}>
+            Aprender
+          </Botao>
+        </Dica>
         <MenuExemplos />
         <BotaoIcone rotulo="Formatar o código" teclas={['Shift', 'Alt', 'F']} icone={<WandSparkles size={16} />} id="btFormatar" onClick={c.formatar} disabled={!pronto} />
         <BotaoIcone rotulo="Compartilhar por link" icone={<Share2 size={16} />} id="btCompartilhar" onClick={() => definir({ dialogo: { tipo: 'compartilhar' } })} />

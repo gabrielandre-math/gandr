@@ -30,9 +30,30 @@ depois do laço, i vale 6
 
 Três coisas fazem um laço funcionar: a variável de controle começa com um
 valor (`i = 1`), a condição é testada (`i <= 5`) e o corpo muda a variável
-(`i += 1`). Esquecer a última dá um **laço infinito**. O Gandr limita o número
-de passos de um programa no corretor e no editor web, e explica quando o
-limite estoura, mas o melhor é conferir as três partes sempre.
+(`i += 1`). Esquecer a última dá um **laço infinito**. O Gandr avisa antes de
+rodar quando percebe que a condição nunca muda (veja a seção 5.6); no modo
+prova e no corretor há um limite de passos que interrompe o programa. Fora
+disso o programa roda até o fim, então o melhor é conferir as três partes
+sempre.
+
+### O estilo `enquanto ... faça ... fimenquanto`
+
+Com palavras, como no VisuAlg: `faça` abre o corpo e `fimenquanto` fecha.
+`faca` sem cedilha também vale.
+
+```gandr
+var i = 1
+enquanto i <= 3 faça
+    escreva("volta", i)
+    i += 1
+fimenquanto
+```
+
+```saida
+volta 1
+volta 2
+volta 3
+```
 
 ### Contadores e acumuladores
 
@@ -218,6 +239,23 @@ i = 1
 i = 2
 ```
 
+### O estilo `para ... faça ... fimpara`
+
+O `para` com `de ... até` também tem a forma com palavras. `ate` e `faca`
+sem acento valem.
+
+```gandr
+var soma = 0
+para i de 1 ate 100 faca
+    soma += i
+fimpara
+escreva("soma de 1 a 100:", soma)
+```
+
+```saida
+soma de 1 a 100: 5050
+```
+
 ### Percorrendo um texto
 
 `para cada` percorre os elementos de uma coleção, um por vez. Num texto, os
@@ -328,8 +366,9 @@ passou de mil voltas: falta mudar i
 
 Aqui o próprio programa se protegeu com um contador. Sem ele, o Gandr já
 avisa antes de rodar, com a dica D0005 ("o laço não altera a variável da
-condição"), e, no corretor automático ou com `gandr executar --passos 100000`,
-a execução para com o erro E3021 ("o programa passou de 100000 passos e foi
+condição"). No editor, o botão Parar interrompe o programa a qualquer
+momento. No corretor automático, no modo prova ou com
+`gandr executar --passos 100000`, a execução para com o erro E3021 ("o programa passou de 100000 passos e foi
 interrompido"), apontando a linha em que estava.
 
 ## Exercícios resolvidos
