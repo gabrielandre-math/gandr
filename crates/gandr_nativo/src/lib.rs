@@ -310,6 +310,8 @@ struct Regiao {
     globais: Vec<u32>,
     nlocais: usize,
     altura: usize,
+    /// Há variáveis mistas: o buffer leva o tipo de cada uma depois da pilha.
+    mistas: bool,
     id: FuncId,
     codigo: Option<Codigo>,
     saidas: Vec<Saida>,
@@ -633,6 +635,17 @@ impl Nativo {
         let analise = std::mem::take(&mut an.a);
         drop(an);
         let (mut deps, ids) = (s.deps, s.ids);
+        if std::env::var_os("GANDR_NATIVO_DEPURAR").is_some() {
+            let r = if ok.is_ok() {
+                "compila"
+            } else {
+                "fica no interpretador"
+            };
+            eprintln!(
+                "nativo: laço na posição {alvo} {r}; volta ao interpretador em {:?}",
+                analise.saidas
+            );
+        }
         ok.ok()?;
         if analise.saidas.contains(&alvo) {
             return None;
@@ -687,6 +700,7 @@ impl Nativo {
             globais: analise.globais.clone(),
             nlocais,
             altura: analise.altura,
+            mistas: !analise.mistas.is_empty(),
             id,
             codigo: None,
             saidas,
@@ -836,7 +850,8 @@ impl Acelerador for Nativo {
         let nvars = r.entrada.len();
         let mut buf = std::mem::take(&mut self.rascunho);
         buf.clear();
-        buf.resize(nvars + r.altura + 1, 0);
+        let tipos = nvars + r.altura + 1;
+        buf.resize(if r.mistas { tipos + nvars } else { tipos }, 0);
         for (b, v) in buf.iter_mut().zip(&vm.pilha[base..base + r.nlocais]) {
             *b = codificar(v);
         }
@@ -852,6 +867,16 @@ impl Acelerador for Nativo {
             return Resposta::Nunca;
         };
         for &(i, t) in &saida.vars {
+            // variável mista: o tipo da última escrita (0: não foi escrita)
+            let t = match t {
+                T::Indef => match buf[tipos + i] {
+                    1 => T::Int,
+                    2 => T::Real,
+                    3 => T::Bool,
+                    _ => continue,
+                },
+                t => t,
+            };
             let v = decodificar(buf[i], t);
             let lugar = if i < r.nlocais {
                 &mut vm.pilha[base + i]

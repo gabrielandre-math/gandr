@@ -110,6 +110,14 @@ pub struct Analise {
     pub retorno: Option<T>,
     /// Maior altura da pilha de operandos.
     pub altura: usize,
+    /// Variáveis que chegam a uma saída escritas num caminho e não noutro,
+    /// ou com tipos diferentes conforme o caminho (como `t` numa troca
+    /// dentro de um `se`): o código guarda o tipo da última escrita junto
+    /// com o valor e a saída devolve conforme o que de fato aconteceu.
+    pub mistas: BTreeSet<usize>,
+    /// Variáveis escritas com algo que não é inteiro, real nem lógico (não
+    /// podem ser mistas).
+    pub escrita_outra: BTreeSet<usize>,
 }
 
 pub struct Analisador<'a, C: Contexto> {
@@ -167,7 +175,10 @@ impl<'a, C: Contexto> Analisador<'a, C> {
         e.vars.get(i).copied().unwrap_or((self.a.entrada[i], false))
     }
 
-    fn por(&self, e: &mut Estado, i: usize, v: (T, bool)) {
+    fn por(&mut self, e: &mut Estado, i: usize, v: (T, bool)) {
+        if !matches!(v.0, T::Int | T::Real | T::Bool) {
+            self.a.escrita_outra.insert(i);
+        }
         while e.vars.len() <= i {
             let k = e.vars.len();
             e.vars.push((self.a.entrada[k], false));
@@ -259,12 +270,17 @@ impl<'a, C: Contexto> Analisador<'a, C> {
         }
         // uma variável escrita com tipo que depende do caminho não pode
         // voltar para o interpretador
+        // (a não ser que seja mista: escrita só com inteiro, real ou lógico,
+        // e o código guarda o tipo da última escrita)
         for &s in &self.a.saidas {
             let e = self.a.estados[s].as_ref().unwrap();
             for i in 0..self.a.entrada.len() {
                 let (t, d) = self.var(e, i);
                 if d && t == T::Indef {
-                    return Err(());
+                    if self.a.escrita_outra.contains(&i) {
+                        return Err(());
+                    }
+                    self.a.mistas.insert(i);
                 }
             }
         }
