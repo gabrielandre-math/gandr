@@ -37,7 +37,8 @@ cargo run                                     # o app, sem instalar
 ```
 
 A página entra no executável na compilação. Depois de montar de novo, `cargo run` recompila o app sozinho; sem `web/dist`, a
-compilação para com o aviso de rodar `sh web/montar.sh`. O `montar.sh` reinstala as dependências da interface quando o
+compilação para com o aviso de rodar `sh web/montar.sh`, e para também quando um fonte da interface (`web/*.js`, `web/ui/src`) mudou depois da
+última montagem, como depois de um `git pull`: sem isso o app levaria o núcleo novo com a página antiga. O `montar.sh` reinstala as dependências da interface quando o
 `package-lock.json` muda (por exemplo, ao trocar de branch).
 
 O workflow `instaladores.yml` monta os instaladores de Linux (deb, rpm, AppImage), macOS (dmg, arm64 e x86_64) e Windows (msi e
