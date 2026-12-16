@@ -44,6 +44,10 @@
     usosProibidos: (codigo, nomes) => chamada('usos_proibidos', [codigo, JSON.stringify(nomes || [])]),
     // projetos de vários arquivos: {principal, arquivos: {caminho: texto}}
     verificarProjeto: (projeto) => chamada('verificar_projeto', [textoDoProjeto(projeto)]),
+    // servidor de linguagem: completar, assinatura, hover, definição e
+    // renomear no arquivo ativo; params é o do protocolo sem textDocument
+    lsp: (projeto, ativo, metodo, params) =>
+      chamada('lsp', [textoDoProjeto(projeto), ativo, metodo, JSON.stringify(params || {})]),
     // tradução para outra linguagem: alvo é 'python' ou 'javascript'
     traduzirProjeto: (projeto, alvo) => chamada('traduzir_projeto', [textoDoProjeto(projeto), alvo]),
     executarProjeto: (projeto, entrada, limite, semente) =>

@@ -17,6 +17,7 @@ mod estrutura;
 pub mod indice;
 pub mod projeto;
 mod recursos;
+pub mod sessao;
 pub mod texto;
 pub mod transporte;
 

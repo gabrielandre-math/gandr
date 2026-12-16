@@ -33,6 +33,7 @@
 //! | `usos_proibidos` | código, lista JSON de nomes |
 //! | `versao` | (nada) |
 //! | `verificar_projeto` | projeto |
+//! | `lsp` | projeto, arquivo ativo, método do protocolo, parâmetros (JSON) |
 //! | `executar_projeto` | projeto, entrada, limite (`f64`) |
 //! | `rastrear_projeto` | projeto, entrada, máximo de passos (`f64`) |
 //! | `executar_interativo` | projeto, entrada, respostas (lista JSON), perguntar (`f64`, 1 = sim), limite (`f64`) |
@@ -286,6 +287,26 @@ unsafe fn projeto(p: *const u8, n: usize) -> Result<crate::ProjetoWeb, *mut u8> 
 pub unsafe extern "C" fn verificar_projeto(p: *const u8, pn: usize) -> *mut u8 {
     match projeto(p, pn) {
         Ok(pr) => responder_json(crate::verificar_projeto(&pr)),
+        Err(r) => r,
+    }
+}
+
+/// # Safety
+/// Cada par `(ptr, n)` precisa apontar para `n` bytes válidos.
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "C" fn lsp(
+    p: *const u8,
+    pn: usize,
+    a: *const u8,
+    an: usize,
+    m: *const u8,
+    mn: usize,
+    q: *const u8,
+    qn: usize,
+) -> *mut u8 {
+    match projeto(p, pn) {
+        Ok(pr) => responder_json(crate::lsp(&pr, &texto(a, an), &texto(m, mn), &texto(q, qn))),
         Err(r) => r,
     }
 }
