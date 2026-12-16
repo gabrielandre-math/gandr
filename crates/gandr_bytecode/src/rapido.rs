@@ -158,6 +158,12 @@ pub enum Ins {
     GuardaCache(u32, u32),
     /// `CHAMA_METODO_NOME` com cache inline: nome, argumentos e cache.
     ChamaCache(u32, u8, u32),
+    /// `L l; OBTEM_MEMBRO k` (2): campo de um objeto guardado numa local,
+    /// com o cache inline do `OBTEM_MEMBRO`.
+    ObtemLC(u16, u32, u32),
+    /// `L l; OBTEM_MEMBRO k1; OBTEM_MEMBRO k2` (3): campo do campo (como
+    /// `p.pos.x`), com os dois caches inline (nome e cache de cada um).
+    ObtemLCC(u16, u16, u16, u16, u16),
 }
 
 impl Ins {
@@ -169,13 +175,15 @@ impl Ins {
             | Ins::BinG(..)
             | Ins::BinGG(..)
             | Ins::CmpSalto(..)
-            | Ins::ParaIncrPula(..) => 2,
+            | Ins::ParaIncrPula(..)
+            | Ins::ObtemLC(..) => 2,
             Ins::BinLL(..)
             | Ins::BinLK(..)
             | Ins::CmpLSalto(..)
             | Ins::CmpKSalto(..)
             | Ins::IndiceLL(..)
-            | Ins::ParaTestaCopia(..) => 3,
+            | Ins::ParaTestaCopia(..)
+            | Ins::ObtemLCC(..) => 3,
             Ins::BinLLG(..) | Ins::BinLKG(..) | Ins::CmpLLSalto(..) | Ins::CmpLKSalto(..) => 4,
         }
     }
@@ -295,8 +303,30 @@ pub fn traduzir(p: &Proto) -> Rapido {
         }
     };
     let dinamico = |i: usize| p.dinamicos.binary_search(&(i as u32)).is_ok();
-    let mut ins = Vec::with_capacity(n);
+    // o cache inline de cada acesso a membro (só onde a máquina não confere
+    // a visibilidade), numerado antes para as instruções fundidas usarem o
+    // mesmo cache que a instrução sozinha
+    let mut caches: Vec<Option<u32>> = Vec::with_capacity(n);
     let mut ncaches = 0u32;
+    for (i, op) in c.iter().enumerate() {
+        let tem = matches!(
+            op,
+            Op::ObtemNome(_) | Op::GuardaNome(_) | Op::ChamaMetodoNome(..)
+        ) && !dinamico(i);
+        caches.push(tem.then(|| {
+            ncaches += 1;
+            ncaches - 1
+        }));
+    }
+    // `OBTEM_MEMBRO` com cache na posição `i`: nome e cache
+    let obtem = |i: usize| -> Option<(u32, u32)> {
+        match (c.get(i), caches.get(i)) {
+            (Some(Op::ObtemNome(k)), Some(Some(s))) => Some((*k, *s)),
+            _ => None,
+        }
+    };
+    let curto = |x: u32| u16::try_from(x).ok();
+    let mut ins = Vec::with_capacity(n);
     for i in 0..n {
         let r = (|| {
             // quatro instruções
@@ -337,6 +367,15 @@ pub fn traduzir(p: &Proto) -> Rapido {
                     return Ins::ParaTestaCopia(*s, *d, v);
                 }
             }
+            if let (Some(l), Some((k1, s1)), Some((k2, s2))) =
+                (local(i), obtem(i + 1), obtem(i + 2))
+            {
+                if let (Some(k1), Some(s1), Some(k2), Some(s2)) =
+                    (curto(k1), curto(s1), curto(k2), curto(s2))
+                {
+                    return Ins::ObtemLCC(l, k1, s1, k2, s2);
+                }
+            }
             if let (Some(b), Some(o), Some(d)) = (local(i), cmp(i + 1), salto(i + 2)) {
                 return Ins::CmpLSalto(o, b, d);
             }
@@ -359,21 +398,15 @@ pub fn traduzir(p: &Proto) -> Rapido {
             if let (Some(Op::ParaIncr(s)), Some(Op::Pulo(d))) = (c.get(i), c.get(i + 1)) {
                 return Ins::ParaIncrPula(*s, *d);
             }
-            // caches inline (só onde a máquina não confere a visibilidade)
-            match c[i] {
-                Op::ObtemNome(k) if !dinamico(i) => {
-                    ncaches += 1;
-                    Ins::ObtemCache(k, ncaches - 1)
-                }
-                Op::GuardaNome(k) if !dinamico(i) => {
-                    ncaches += 1;
-                    Ins::GuardaCache(k, ncaches - 1)
-                }
-                Op::ChamaMetodoNome(k, a) if !dinamico(i) => {
-                    ncaches += 1;
-                    Ins::ChamaCache(k, a, ncaches - 1)
-                }
-                op => Ins::Op(op),
+            if let (Some(l), Some((k, s))) = (local(i), obtem(i + 1)) {
+                return Ins::ObtemLC(l, k, s);
+            }
+            // caches inline
+            match (c[i], caches[i]) {
+                (Op::ObtemNome(k), Some(s)) => Ins::ObtemCache(k, s),
+                (Op::GuardaNome(k), Some(s)) => Ins::GuardaCache(k, s),
+                (Op::ChamaMetodoNome(k, a), Some(s)) => Ins::ChamaCache(k, a, s),
+                (op, _) => Ins::Op(op),
             }
         })();
         ins.push(r);
@@ -514,6 +547,29 @@ mod testes {
                 .count(),
             1
         );
+    }
+
+    #[test]
+    fn leitura_de_campo_de_local_funde_e_divide_o_cache() {
+        let p = proto(
+            &[
+                Op::CarregaLocal(0),
+                Op::ObtemNome(0),
+                Op::ObtemNome(1),
+                Op::CarregaLocal(1),
+                Op::ObtemNome(0),
+            ],
+            &[Constante::Texto("pos".into()), Constante::Texto("x".into())],
+        );
+        let r = traduzir(&p);
+        // cada acesso tem um cache só, usado pela instrução fundida e pela
+        // instrução sozinha (para onde um salto pode cair)
+        assert_eq!(r.caches.len(), 3);
+        assert_eq!(r.ins[0], Ins::ObtemLCC(0, 0, 0, 1, 1));
+        assert_eq!(r.ins[1], Ins::ObtemCache(0, 0));
+        assert_eq!(r.ins[2], Ins::ObtemCache(1, 1));
+        assert_eq!(r.ins[3], Ins::ObtemLC(1, 0, 2));
+        assert_eq!(r.ins[4], Ins::ObtemCache(0, 2));
     }
 
     #[test]

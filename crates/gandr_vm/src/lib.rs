@@ -1295,7 +1295,7 @@ impl Vm {
                     return None;
                 };
                 let i = self.posicao_campo(o, proto, k, slot)?;
-                let x = o.campos.borrow().get(i)?.clone();
+                let x = rapido::copia(o.campos.borrow().get(i)?);
                 let velho = std::mem::replace(self.pilha.last_mut()?, x);
                 drop(velho);
                 Some(ip)
@@ -1320,6 +1320,45 @@ impl Vm {
                 }
                 drop(alvo);
                 Some(ip)
+            }
+            Ins::ObtemLC(l, k, slot) => {
+                if self.modo_referencia || !self.cabe(1) {
+                    return None;
+                }
+                // o objeto fica na local: nada de copiá-lo para a pilha e
+                // soltá-lo logo depois
+                let x = {
+                    let Valor::Objeto(o) = &self.pilha[base + l as usize] else {
+                        return None;
+                    };
+                    let i = self.posicao_campo(o, proto, k, slot)?;
+                    let campos = o.campos.borrow();
+                    rapido::copia(campos.get(i)?)
+                };
+                self.contar_passos(1);
+                self.pilha.push(x);
+                Some(ip + 1)
+            }
+            Ins::ObtemLCC(l, k1, s1, k2, s2) => {
+                if self.modo_referencia || !self.cabe(2) {
+                    return None;
+                }
+                let x = {
+                    let Valor::Objeto(o) = &self.pilha[base + l as usize] else {
+                        return None;
+                    };
+                    let i = self.posicao_campo(o, proto, k1 as u32, s1 as u32)?;
+                    let campos = o.campos.borrow();
+                    let Valor::Objeto(o2) = campos.get(i)? else {
+                        return None;
+                    };
+                    let j = self.posicao_campo(o2, proto, k2 as u32, s2 as u32)?;
+                    let campos2 = o2.campos.borrow();
+                    rapido::copia(campos2.get(j)?)
+                };
+                self.contar_passos(2);
+                self.pilha.push(x);
+                Some(ip + 2)
             }
             Ins::Op(_) | Ins::ChamaCache(..) => None,
         }
@@ -1380,6 +1419,11 @@ impl Vm {
         let mut proto = closure.proto.clone();
         let mut ip = self.quadros.last().unwrap().ip;
         let mut base = self.quadros.last().unwrap().base;
+        // começo e tamanho do código rápido de `proto`, lidos uma vez por
+        // função em vez de a cada instrução (`restaurar!` troca os três
+        // juntos)
+        let mut rapido_ptr: *const Ins = proto.rapido().ins.as_ptr();
+        let mut rapido_len = proto.rapido().ins.len();
         macro_rules! salvar {
             () => {
                 let q = self.quadros.last_mut().unwrap();
@@ -1391,6 +1435,8 @@ impl Vm {
                 let q = self.quadros.last().unwrap();
                 closure = q.closure.clone();
                 proto = closure.proto.clone();
+                rapido_ptr = proto.rapido().ins.as_ptr();
+                rapido_len = proto.rapido().ins.len();
                 ip = q.ip;
                 base = q.base;
             };
@@ -1485,7 +1531,12 @@ impl Vm {
                 }
                 self.recalcular_eventos();
             }
-            let ins = proto.rapido().ins[ip];
+            assert!(ip < rapido_len, "posição fora do código");
+            // SAFETY: `rapido_ptr` aponta para `proto.rapido().ins`, que tem
+            // `rapido_len` instruções e vive enquanto `proto` (um `Rc` desta
+            // função) não for trocado; só `restaurar!` troca `proto`, e
+            // atualiza os dois junto. A posição foi conferida acima.
+            let ins = unsafe { *rapido_ptr.add(ip) };
             ip += 1;
             let op = match ins {
                 Ins::Op(op) => op,
