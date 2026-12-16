@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="pt-BR" data-tema="escuro">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Gandr: linguagem de programação em português para quem está aprendendo</title>
+    <meta
+      name="description"
+      content="Gandr é uma linguagem de programação em português para Algoritmos, Orientação a Objetos e Estruturas de Dados, feita em Rust, com erros que explicam o que aconteceu."
+    />
+    <meta name="theme-color" content="#0c0c0b" />
+    <link rel="icon" type="image/png" href="./src/assets/marca.png" />
+    <script>
+      // Tema antes da primeira pintura: o que a pessoa escolheu, senão o do sistema.
+      (function () {
+        try {
+          var t = localStorage.getItem('gandr-tema');
+          if (t !== 'claro' && t !== 'escuro') {
+            t = matchMedia('(prefers-color-scheme: light)').matches ? 'claro' : 'escuro';
+          }
+          document.documentElement.dataset.tema = t;
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <a class="pular" href="#conteudo">Pular para o conteúdo</a>
+
+    <header class="topo" id="topo">
+      <div class="topo-interno">
+        <a class="logo" href="#inicio" aria-label="gandr, início">gandr<span class="logo-ponto" aria-hidden="true"></span></a>
+        <nav class="topo-nav" aria-label="Seções">
+          <a href="#linguagem">Linguagem</a>
+          <a href="#lado">C# e Java</a>
+          <a href="#ferramentas">Ferramentas</a>
+          <a href="#desempenho">Desempenho</a>
+          <a href="#professores">Professores</a>
+        </nav>
+        <div class="topo-acoes">
+          <button class="tema" type="button" aria-label="Trocar entre tema claro e escuro">
+            <svg class="tema-sol" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.6" /><path d="M10 1.8v2.2M10 16v2.2M1.8 10H4M16 10h2.2M4.2 4.2l1.6 1.6M14.2 14.2l1.6 1.6M4.2 15.8l1.6-1.6M14.2 5.8l1.6-1.6" /></svg>
+            <svg class="tema-lua" viewBox="0 0 20 20" aria-hidden="true"><path d="M16.4 12.6A7 7 0 0 1 7.4 3.6a7 7 0 1 0 9 9Z" /></svg>
+          </button>
+          <a class="icone-link" href="https://github.com/gabrielandre-math/gandr" aria-label="Código do Gandr no GitHub">
+            <span class="marca-github" aria-hidden="true"></span>
+          </a>
+          <a class="botao botao-cheio botao-pequeno" href="https://github.com/gabrielandre-math/gandr/blob/main/docs/livro/LEIA-ME.md">Ler o livro</a>
+        </div>
+      </div>
+    </header>
+
+    <main id="conteudo">
+      <!-- Herói -->
+      <section class="heroi" id="inicio">
+        <div class="largura">
+          <h1 class="heroi-titulo" data-dividir>
+            Aprenda a pensar.<br />
+            <span class="apagado">A linguagem vem depois.</span>
+          </h1>
+          <div class="heroi-rodape">
+            <p class="heroi-sub" data-surgir>
+              Gandr é uma linguagem de programação em português para Algoritmos, Orientação a Objetos e Estruturas de
+              Dados. O aluno escreve, vê o que o programa faz e leva o raciocínio para C#, Java ou a linguagem que vier
+              depois.
+            </p>
+            <div class="heroi-acoes" data-surgir>
+              <a class="botao botao-cheio" href="https://github.com/gabrielandre-math/gandr/blob/main/docs/livro/LEIA-ME.md">Começar pelo livro</a>
+              <a class="botao botao-linha" href="https://github.com/gabrielandre-math/gandr">Ver o código</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="heroi-palco">
+          <div class="app" id="app-heroi" aria-label="Demonstração: uma classe sendo escrita no Gandr, com o diagrama de classes ao lado">
+            <div class="app-barra">
+              <span class="app-logo">gandr<span class="logo-ponto"></span></span>
+              <span class="app-projeto"><span class="apagado">projeto</span> banco</span>
+              <span class="app-botoes">
+                <span class="app-botao app-executar" data-executar>
+                  <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 2l7 4-7 4z" /></svg>
+                  Executar
+                </span>
+                <span class="app-botao app-botao-linha">Passo a passo</span>
+              </span>
+              <button class="app-repetir" type="button" hidden>Ver de novo</button>
+            </div>
+            <div class="app-corpo">
+              <div class="app-editor">
+                <div class="app-aba-arquivo">conta.gandr</div>
+                <pre class="codigo codigo-heroi" aria-hidden="true"></pre>
+              </div>
+              <div class="app-lado">
+                <div class="app-abas" aria-hidden="true">
+                  <span>Saída</span><span class="ativa">Diagramas</span><span>Memória</span><span>Teste de mesa</span><span>Big O</span>
+                </div>
+                <div class="app-diagrama"></div>
+                <div class="app-saida">
+                  <div class="app-saida-titulo">Saída do programa</div>
+                  <pre class="saida" aria-live="polite"></pre>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Números -->
+      <section class="numeros" aria-label="O Gandr em números">
+        <div class="largura numeros-grade">
+          <div class="numero" data-surgir>
+            <span class="numero-valor" data-contar="707">707</span>
+            <span class="numero-rotulo">programas de conformidade conferidos a cada mudança no código</span>
+          </div>
+          <div class="numero" data-surgir>
+            <span class="numero-valor" data-contar="188">188</span>
+            <span class="numero-rotulo">códigos de erro, cada um com explicação longa em <code>gandr explicar</code></span>
+          </div>
+          <div class="numero" data-surgir>
+            <span class="numero-valor" data-contar="29">29</span>
+            <span class="numero-rotulo">capítulos de livro, do primeiro <code>escreva</code> até grafos</span>
+          </div>
+          <div class="numero" data-surgir>
+            <span class="numero-valor" data-contar="120">120</span>
+            <span class="numero-rotulo">exercícios prontos para o corretor automático, com gabarito</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Ideia -->
+      <section class="ideia" aria-label="Por que o Gandr existe">
+        <div class="largura">
+          <p class="ideia-texto" data-palavras>
+            No primeiro período, o aluno precisa entender o que é uma variável, por que um laço termina e o que
+            acontece na memória quando um objeto nasce. Ele não precisa, na mesma semana, decorar ponto e vírgula e ler
+            erro em inglês. O Gandr tira a língua do caminho para o conceito aparecer. A sintaxe de C# e Java ele
+            aprende depois, em dias, porque o raciocínio já está pronto.
+          </p>
+        </div>
+      </section>
+
+      <!-- Linguagem: história fixada -->
+      <section class="historia" id="linguagem">
+        <div class="largura">
+          <div class="secao-cabeca">
+            <p class="secao-indice">1.0 Linguagem</p>
+            <h2 class="secao-titulo" data-dividir>Escreva o código. <span class="apagado">Veja o que ele faz.</span></h2>
+            <p class="secao-sub" data-surgir>
+              Todos os trechos desta página rodam no Gandr 0.2.0. O conteúdo dos diagramas é o que
+              <code>gandr diagrama</code> gera para cada trecho, e as saídas são as que o programa escreve.
+            </p>
+          </div>
+        </div>
+
+        <div class="largura historia-grade">
+          <ol class="historia-passos">
+            <li class="passo" data-passo="0">
+              <p class="passo-num">1.1</p>
+              <h3>Algoritmo do jeito que aparece no quadro</h3>
+              <p>
+                A busca binária corta o vetor ao meio a cada volta do <code>enquanto</code>. O comando
+                <code>gandr diagrama fluxo</code> monta o fluxograma da função a partir do código, com cada decisão no
+                lugar em que ela acontece.
+              </p>
+              <p class="passo-detalhe">Fluxograma, diagrama de classes e árvore de chamadas saem em Mermaid, SVG ou PlantUML.</p>
+            </li>
+            <li class="passo" data-passo="1">
+              <p class="passo-num">1.2</p>
+              <h3>Classe, herança e o diagrama ao lado</h3>
+              <p>
+                <code>Poupanca herda Conta</code>. O campo protegido aparece com <code>#</code> e os públicos com
+                <code>+</code>, como no diagrama de classes da UML. Construtor, propriedade com <code>obter</code> e
+                <code>super.construtor</code> funcionam do jeito que o aluno vai encontrar em C# e Java.
+              </p>
+              <p class="passo-detalhe">No nível <code>poo</code> há interfaces, classes abstratas, genéricos, exceções e casamento de padrões.</p>
+            </li>
+            <li class="passo" data-passo="2">
+              <p class="passo-num">1.3</p>
+              <h3>A pilha desenhada, não imaginada</h3>
+              <p>
+                <code>importar { Pilha } de estruturas</code> traz uma pilha escrita em Gandr legível. Depois de quatro
+                empilhamentos e um desempilhamento, <code>desenhar(p)</code> mostra o topo e cada elemento. No editor, o
+                desenho anda junto com o passo a passo.
+              </p>
+              <p class="passo-detalhe">O módulo tem filas, listas ligadas, heaps, árvores AVL, rubro-negra e B, tabelas hash e grafos.</p>
+            </li>
+            <li class="passo" data-passo="3">
+              <p class="passo-num">1.4</p>
+              <h3>O erro explica o que aconteceu</h3>
+              <p>
+                Antes de rodar, o Gandr confere os tipos. Aqui ele aponta as duas partes da soma, diz o tipo de cada uma
+                e sugere a interpolação. O código <code>E2001</code> leva à explicação longa, com exemplo do erro e da
+                correção.
+              </p>
+              <p class="passo-detalhe">Erros de execução trazem a linha e a pilha de chamadas, com dicas como "a última posição é 2, porque a contagem começa em 0".</p>
+            </li>
+          </ol>
+
+          <div class="historia-visual">
+            <div class="painel" data-painel="0">
+              <div class="painel-codigo"><div class="painel-arquivo">busca.gandr</div><pre class="codigo" data-trecho="busca.gandr" data-ling="gandr"></pre></div>
+              <div class="painel-figura" data-figura="fluxo"></div>
+            </div>
+            <div class="painel" data-painel="1">
+              <div class="painel-codigo"><div class="painel-arquivo">conta.gandr</div><pre class="codigo" data-trecho="conta.gandr" data-ling="gandr" data-ate="32"></pre></div>
+              <div class="painel-figura" data-figura="classes"></div>
+            </div>
+            <div class="painel" data-painel="2">
+              <div class="painel-codigo"><div class="painel-arquivo">pilha.gandr</div><pre class="codigo" data-trecho="pilha.gandr" data-ling="gandr"></pre></div>
+              <div class="painel-figura painel-pilha" data-figura="pilha"></div>
+            </div>
+            <div class="painel" data-painel="3">
+              <div class="painel-codigo"><div class="painel-arquivo">idade.gandr</div><pre class="codigo" data-trecho="idade.gandr" data-ling="gandr"></pre></div>
+              <div class="painel-figura painel-terminal" data-figura="erro"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Lado a lado -->
+      <section class="lado" id="lado">
+        <div class="largura">
+          <div class="secao-cabeca">
+            <p class="secao-indice">2.0 Transição</p>
+            <h2 class="secao-titulo" data-dividir>Os mesmos conceitos em C# e Java. <span class="apagado">Muda o vocabulário, fica o raciocínio.</span></h2>
+            <p class="secao-sub" data-surgir>
+              Quem aprendeu <code>enquanto</code>, <code>classe</code> e <code>herda</code> reconhece
+              <code>while</code>, <code>class</code> e <code>extends</code> no primeiro dia. Passe o mouse numa linha da
+              tabela para ver onde cada palavra aparece nos três programas.
+            </p>
+          </div>
+
+          <div class="lado-abas" role="tablist" aria-label="Exemplo">
+            <button role="tab" aria-selected="true" data-exemplo="busca">Busca binária</button>
+            <button role="tab" aria-selected="false" data-exemplo="conta">Classe com herança</button>
+          </div>
+
+          <div class="lado-grade" data-surgir>
+            <div class="lado-coluna lado-gandr">
+              <div class="lado-cabeca"><span class="marca-g" aria-hidden="true">g<span class="logo-ponto"></span></span><span>Gandr</span><span class="lado-arquivo" data-arquivo="gandr"></span></div>
+              <pre class="codigo" data-lado="gandr"></pre>
+            </div>
+            <div class="lado-coluna">
+              <div class="lado-cabeca"><img class="marca" src="./src/assets/marcas/csharp.svg" alt="" width="20" height="22" /><span>C#</span><span class="lado-arquivo" data-arquivo="csharp"></span></div>
+              <pre class="codigo" data-lado="csharp"></pre>
+            </div>
+            <div class="lado-coluna">
+              <div class="lado-cabeca"><img class="marca" src="./src/assets/marcas/java.svg" alt="" width="16" height="22" /><span>Java</span><span class="lado-arquivo" data-arquivo="java"></span></div>
+              <pre class="codigo" data-lado="java"></pre>
+            </div>
+          </div>
+
+          <div class="dicionario" data-surgir>
+            <table>
+              <thead>
+                <tr><th scope="col">Conceito</th><th scope="col">Gandr</th><th scope="col">C#</th><th scope="col">Java</th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Ferramentas -->
+      <section class="ferramentas" id="ferramentas">
+        <div class="largura">
+          <div class="secao-cabeca">
+            <p class="secao-indice">3.0 Ferramentas</p>
+            <h2 class="secao-titulo" data-dividir>Uma IDE pensada para a aula. <span class="apagado">O que acontece na memória fica na tela.</span></h2>
+            <p class="secao-sub" data-surgir>
+              O aplicativo de mesa e o editor no navegador rodam o mesmo Gandr. No navegador, o compilador inteiro roda
+              em WebAssembly, sem servidor. As telas abaixo são capturas da versão atual.
+            </p>
+          </div>
+        </div>
+        <div class="trilho-janela">
+          <div class="trilho">
+            <figure class="tela">
+              <div class="tela-moldura"><img loading="lazy" data-claro="mesa-claro" data-escuro="mesa-escuro" alt="Aba Teste de mesa: cada linha executada vira uma linha da tabela" width="1440" height="900" /></div>
+              <figcaption><strong>Teste de mesa.</strong> Cada linha executada vira uma linha da tabela, com as variáveis que mudaram. O aluno preenche a tabela e o editor confere.</figcaption>
+            </figure>
+            <figure class="tela">
+              <div class="tela-moldura"><img loading="lazy" data-claro="memoria-claro" data-escuro="memoria-escuro" alt="Aba Memória: lista ligada desenhada, com pilha e montão ligados por setas" width="1440" height="900" /></div>
+              <figcaption><strong>Memória.</strong> Pilha, montão e setas entre os objetos, a cada passo, com volta no tempo. A lista ligada aparece desenhada.</figcaption>
+            </figure>
+            <figure class="tela">
+              <div class="tela-moldura"><img loading="lazy" data-claro="fluxo-claro" data-escuro="fluxo-escuro" alt="Aba Fluxo: o fluxograma marca o passo que está rodando" width="1440" height="900" /></div>
+              <figcaption><strong>Fluxo.</strong> O fluxograma acompanha a execução e marca a caixa da linha que está rodando.</figcaption>
+            </figure>
+            <figure class="tela">
+              <div class="tela-moldura"><img loading="lazy" data-claro="bigo-claro" data-escuro="bigo-escuro" alt="Aba Big O: inserção comparada com O(n) e O(n²)" width="1440" height="900" /></div>
+              <figcaption><strong>Big O.</strong> A função roda com entradas crescentes e a aba estima a ordem de crescimento. Aqui, a inserção dá O(n²) com o vetor aleatório e O(n) com ele já ordenado.</figcaption>
+            </figure>
+            <figure class="tela">
+              <div class="tela-moldura"><img loading="lazy" data-claro="erro-claro" data-escuro="erro-claro" alt="Programa do VisuAlg traduzido para Gandr, com o erro de divisão por zero marcado na linha" width="1440" height="900" /></div>
+              <figcaption><strong>VisuAlg e Portugol.</strong> Um arquivo <code>.alg</code> abre traduzido para Gandr e herda as mensagens, o depurador e o visualizador.</figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <!-- Desempenho -->
+      <section class="desempenho" id="desempenho">
+        <div class="largura">
+          <div class="secao-cabeca">
+            <p class="secao-indice">4.0 Desempenho</p>
+            <h2 class="secao-titulo" data-dividir>Feito em Rust, de ponta a ponta. <span class="apagado">Um executável, nenhuma dependência.</span></h2>
+            <p class="secao-sub" data-surgir>
+              Analisador, verificador de tipos, máquina virtual de bytecode, servidor de linguagem, depurador e corretor
+              estão no mesmo programa, escrito do zero, sem bibliotecas externas em tempo de execução.
+            </p>
+          </div>
+
+          <div class="desempenho-grade">
+            <div class="medida medida-grande" data-surgir>
+              <span class="medida-valor">3,7<small>x</small></span>
+              <span class="medida-rotulo">mais rápido no laço <code>enquanto</code> desde a linha de base de 15/12/2026, com a mesma saída e a mesma contagem de passos</span>
+            </div>
+            <div class="medida" data-surgir>
+              <span class="medida-valor">9<small> ms</small></span>
+              <span class="medida-rotulo">para abrir, compilar e rodar um <code>escreva("olá")</code></span>
+            </div>
+            <div class="medida" data-surgir>
+              <span class="medida-valor">11<small> MB</small></span>
+              <span class="medida-rotulo">o executável inteiro, com servidor de linguagem, depurador, corretor e 12 dialetos</span>
+            </div>
+            <div class="medida" data-surgir>
+              <span class="medida-valor">0,3<small> s</small></span>
+              <span class="medida-rotulo">para um laço de 10 milhões de voltas, compilado em modo release no Linux x86-64</span>
+            </div>
+          </div>
+
+          <div class="grafico" data-surgir>
+            <div class="grafico-cabeca">
+              <h3>Tempo dos programas de <code>benchmarks/</code>, antes e depois das otimizações da máquina virtual</h3>
+              <p class="grafico-legenda"><span class="leg leg-antes"></span>15/12, linha de base <span class="leg leg-depois"></span>depois</p>
+            </div>
+            <div class="barras" role="table" aria-label="Tempo mínimo em milissegundos, antes e depois"></div>
+            <p class="nota">
+              Menor tempo de 7 execuções com <code>gandr medir-desempenho --rodadas 7</code>, Intel Xeon 2,3 GHz, Linux.
+              Os 9 ms do <code>escreva("olá")</code> foram medidos em 16/12/2026 num Xeon 2,1 GHz, contando a abertura do
+              processo. Tabela completa e método em
+              <a href="https://github.com/gabrielandre-math/gandr/blob/main/benchmarks/RESULTADOS.md">benchmarks/RESULTADOS.md</a>.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Professores -->
+      <section class="professores" id="professores">
+        <div class="largura">
+          <div class="secao-cabeca">
+            <p class="secao-indice">5.0 Professores</p>
+            <h2 class="secao-titulo" data-dividir>O professor decide o que a turma usa. <span class="apagado">O corretor faz o resto.</span></h2>
+          </div>
+
+          <div class="prof-grade">
+            <div class="prof-bloco prof-corretor" data-surgir>
+              <h3>Corretor automático</h3>
+              <p>
+                O exercício fica num <code>exercicio.toml</code> com enunciado, nível, testes públicos e ocultos e
+                funções proibidas. <code>gandr corrigir</code> roda a turma inteira numa caixa de areia e grava as notas
+                em <code>notas.csv</code>, com um relatório por aluno. Esta é a saída real das 40 respostas de
+                demonstração do repositório.
+              </p>
+              <pre class="terminal terminal-corretor" data-terminal="corretor"></pre>
+            </div>
+            <div class="prof-bloco prof-nivel" data-surgir>
+              <h3>Níveis por disciplina</h3>
+              <p>
+                Um arquivo com <code>#nível algoritmos1</code> recusa recursão, dicionários e funções anônimas, e diz em
+                que disciplina cada recurso entra.
+              </p>
+              <pre class="terminal" data-terminal="nivel"></pre>
+            </div>
+            <div class="prof-bloco prof-lista" data-surgir>
+              <h3>Onde a turma já está</h3>
+              <ul class="lista-fina">
+                <li><strong>Moodle, Canvas e Blackboard.</strong> O editor abre dentro da atividade por LTI 1.3 e a nota vai para o livro de notas.</li>
+                <li><strong>VisuAlg e Portugol Studio.</strong> Arquivos <code>.alg</code> e <code>.por</code> rodam direto, com mais dez dialetos em português.</li>
+                <li><strong>Editores.</strong> Pacotes para VS Code, Neovim, JetBrains, Zed, Helix, Sublime Text e Emacs, pelo servidor de linguagem.</li>
+                <li><strong>Similaridade.</strong> <code>gandr similaridade</code> lista os pares de respostas parecidas, mesmo com variáveis renomeadas.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Roteiro -->
+      <section class="roteiro" id="roteiro">
+        <div class="largura">
+          <div class="secao-cabeca">
+            <p class="secao-indice">6.0 Roteiro</p>
+            <h2 class="secao-titulo" data-dividir>O que está em construção.</h2>
+          </div>
+          <ol class="roteiro-lista">
+            <li data-surgir>
+              <span class="roteiro-estado">em construção</span>
+              <div>
+                <h3>UML 2.5 completa</h3>
+                <p>Hoje o Gandr gera diagrama de classes, fluxograma e árvore de chamadas. Os 14 diagramas da UML 2.5 vão entrar na IDE, gerados a partir do código e editáveis.</p>
+              </div>
+            </li>
+            <li data-surgir>
+              <span class="roteiro-estado">em construção</span>
+              <div>
+                <h3>Compilação nativa</h3>
+                <p>A próxima etapa de desempenho compila o bytecode para código de máquina, para tirar o custo das chamadas e dos campos de objeto.</p>
+              </div>
+            </li>
+            <li data-recurso="assistente" hidden>
+              <span class="roteiro-estado">em construção</span>
+              <div>
+                <h3>Assistente de estudo</h3>
+                <p>Explicação dos erros e ajuda na escrita do código, com o nível de ajuda escolhido pelo aluno e desligado no modo prova.</p>
+              </div>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- Começar -->
+      <section class="comecar" id="comecar">
+        <div class="largura comecar-grade">
+          <div>
+            <h2 class="comecar-titulo" data-dividir>Comece pelo capítulo 1.</h2>
+            <p class="secao-sub" data-surgir>
+              Com o Rust estável instalado, quatro comandos compilam o Gandr e rodam o primeiro programa. O apêndice A do
+              livro explica cada um.
+            </p>
+            <div class="heroi-acoes" data-surgir>
+              <a class="botao botao-cheio" href="https://github.com/gabrielandre-math/gandr/blob/main/docs/livro/LEIA-ME.md">Ler o livro</a>
+              <a class="botao botao-linha" href="https://github.com/gabrielandre-math/gandr/blob/main/docs/livro/A-instalacao.md">Instalação</a>
+            </div>
+          </div>
+          <div class="comecar-terminal" data-surgir>
+            <pre class="terminal"><span class="t-pon">$</span> git clone https://github.com/gabrielandre-math/gandr.git
+<span class="t-pon">$</span> cd gandr
+<span class="t-pon">$</span> cargo build --release
+<span class="t-pon">$</span> ./target/release/gandr exemplos/ola.gandr
+<span class="saida-ok">Olá, mundo!</span></pre>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="rodape">
+      <div class="largura">
+        <div class="rodape-grade">
+          <div class="rodape-marca">
+            <a class="logo" href="#inicio">gandr<span class="logo-ponto" aria-hidden="true"></span></a>
+            <p>Linguagem de programação em português para quem está aprendendo.</p>
+          </div>
+          <nav class="rodape-colunas" aria-label="Rodapé">
+            <div>
+              <h4>Linguagem</h4>
+              <a href="https://github.com/gabrielandre-math/gandr/blob/main/docs/especificacao.md">Especificação</a>
+              <a href="https://github.com/gabrielandre-math/gandr/tree/main/exemplos">Exemplos</a>
+              <a href="https://github.com/gabrielandre-math/gandr/blob/main/docs/dialetos.md">Dialetos</a>
+            </div>
+            <div>
+              <h4>Aprender</h4>
+              <a href="https://github.com/gabrielandre-math/gandr/blob/main/docs/livro/LEIA-ME.md">Livro</a>
+              <a href="https://github.com/gabrielandre-math/gandr/blob/main/exercicios/LEIA-ME.md">Exercícios</a>
+              <a href="https://github.com/gabrielandre-math/gandr/blob/main/docs/livro/D-mensagens-de-erro.md">Mensagens de erro</a>
+            </div>
+            <div>
+              <h4>Ferramentas</h4>
+              <a href="https://github.com/gabrielandre-math/gandr/blob/main/editores/LEIA-ME.md">Editores</a>
+              <a href="https://github.com/gabrielandre-math/gandr/blob/main/web/LEIA-ME.md">Editor web</a>
+              <a href="https://github.com/gabrielandre-math/gandr/blob/main/docs/compilacao.md">Compilação</a>
+            </div>
+            <div>
+              <h4>Projeto</h4>
+              <a href="https://github.com/gabrielandre-math/gandr">GitHub</a>
+              <a href="https://github.com/gabrielandre-math/gandr/blob/main/benchmarks/RESULTADOS.md">Desempenho</a>
+              <a href="https://github.com/gabrielandre-math/gandr/blob/main/docs/lti.md">LTI 1.3</a>
+            </div>
+          </nav>
+        </div>
+        <div class="rodape-base">
+          <p class="feito">
+            <img class="bandeira" src="./src/assets/marcas/brasil.svg" alt="Bandeira do Brasil" width="21" height="16" />
+            Feito no Brasil por
+            <a href="https://github.com/gabrielandre-math?tab=repositories">Gabriel André</a>
+          </p>
+          <p class="versao">Gandr 0.2.0</p>
+        </div>
+      </div>
+    </footer>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
