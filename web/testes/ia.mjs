@@ -1,0 +1,258 @@
+// Confere a ajuda da IA do editor e o modo prova.
+//
+// 1. O núcleo (gandr.wasm): a lista de provedores, a regra do endereço, a requisição de cada
+//    protocolo e a leitura da resposta com o filtro do nível.
+// 2. A tela (jsdom): os botões aparecem só com a IA ligada; no modo prova somem e nenhum dos três
+//    pedidos (nem a busca de modelos) chama o fetch; com a IA ligada o pedido sai uma vez, com a
+//    chave da aba e o aviso de envio antes do primeiro.
+//
+//   node web/testes/ia.mjs      (depois de sh web/montar.sh)
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const web = join(dirname(fileURLToPath(import.meta.url)), '..');
+const require = createRequire(import.meta.url);
+const requireUi = createRequire(join(web, 'ui', 'package.json'));
+const { build } = requireUi('esbuild');
+const { JSDOM, VirtualConsole } = requireUi('jsdom');
+
+let falhas = 0;
+let total = 0;
+function confere(cond, mensagem, detalhe) {
+  total++;
+  if (!cond) {
+    falhas++;
+    console.log(`FALHOU: ${mensagem}`);
+    if (detalhe !== undefined) console.log('  ' + (typeof detalhe === 'string' ? detalhe : JSON.stringify(detalhe).slice(0, 1200)));
+  }
+}
+
+// ----- núcleo --------------------------------------------------------------------------------
+const modulo = await WebAssembly.compile(readFileSync(join(web, 'dist', 'gandr.wasm')));
+for (const n of ['ia_provedores', 'ia_requisicao', 'ia_resposta', 'ia_modelos_requisicao', 'ia_modelos_resposta', 'ia_sem_conexao']) {
+  confere(WebAssembly.Module.exports(modulo).some((e) => e.name === n), `o .wasm exporta ${n}`);
+}
+const { criarGandr } = require(join(web, 'nucleo.js'));
+const g = criarGandr(modulo);
+
+const { provedores } = g.iaProvedores();
+const ids = provedores.map((p) => p.id);
+confere(
+  ids.join() === 'ollama,anthropic,openai,gemini,mistral,deepseek,grok,groq,openrouter,compativel',
+  'os provedores são os da Nullversity que funcionam com chave',
+  ids,
+);
+confere(provedores.find((p) => p.id === 'ollama').local === true && provedores.find((p) => p.id === 'openai').local === false, 'só o Ollama é local por padrão');
+
+const programa = 'var total = 3\nescreva("Total: " + total)\n';
+const base = { tipo: 'erro', nivel: 'medio', arquivo: 'principal.gandr', codigo: programa, erro: { codigo: 'E2001', mensagem: 'tipos diferentes', linha: 2 } };
+{
+  const r = g.iaRequisicao({ ...base, provedor: 'openai', endereco: '', modelo: 'gpt-teste' });
+  confere(r.url === 'https://api.openai.com/v1/chat/completions' && r.metodo === 'POST', 'OpenAI: /chat/completions', r.url);
+  confere(r.chave && r.chave.cabecalho === 'authorization' && r.chave.prefixo === 'Bearer ', 'OpenAI: chave no Authorization com Bearer', r.chave);
+  const corpo = JSON.parse(r.corpo);
+  confere(corpo.model === 'gpt-teste' && corpo.messages[0].role === 'system', 'OpenAI: modelo e instrução do sistema', corpo);
+  confere(/2 \| escreva/.test(corpo.messages[1].content) && /E2001/.test(corpo.messages[1].content), 'a mensagem leva o código numerado e o erro', corpo.messages[1].content.slice(0, 300));
+  confere(!/sk-/.test(r.corpo) && !r.cabecalhos.some(([k]) => /authorization|x-api-key/i.test(k)), 'a requisição do núcleo nunca leva a chave');
+}
+{
+  const r = g.iaRequisicao({ ...base, provedor: 'anthropic', endereco: '', modelo: 'claude-teste' });
+  confere(r.url === 'https://api.anthropic.com/v1/messages' && r.chave.cabecalho === 'x-api-key', 'Anthropic: /v1/messages com x-api-key', r);
+  confere(r.cabecalhos.some(([k, v]) => k === 'anthropic-version' && v === '2023-06-01'), 'Anthropic: anthropic-version');
+}
+{
+  const r = g.iaRequisicao({ ...base, provedor: 'ollama', endereco: '', modelo: 'qwen2.5-coder' });
+  confere(r.url === 'http://127.0.0.1:11434/api/chat' && r.local === true && r.chave === null, 'Ollama: /api/chat local, sem chave', r);
+}
+{
+  const ok = g.iaRequisicao({ ...base, provedor: 'compativel', endereco: 'http://localhost:1234/v1', modelo: 'm' });
+  confere(ok.url === 'http://localhost:1234/v1/chat/completions' && ok.local === true, 'compatível em localhost aceita http', ok);
+  const ruim = g.iaRequisicao({ ...base, provedor: 'compativel', endereco: 'http://servidor.exemplo/v1', modelo: 'm' });
+  confere(ruim.erro && ruim.erro.codigo === 'endereco_invalido', 'http fora deste computador é recusado', ruim);
+  const sem = g.iaRequisicao({ ...base, provedor: 'openai', endereco: '', modelo: '' });
+  confere(sem.erro, 'sem modelo não monta a requisição', sem);
+}
+{
+  const dica = g.iaRequisicao({ tipo: 'dica', nivel: 'pistas', provedor: 'openai', endereco: '', modelo: 'm', arquivo: 'a.gandr', codigo: 'escreva(1)\n', enunciado: 'Some dois números' });
+  const [sistema, aluno] = JSON.parse(dica.corpo).messages;
+  confere(/exercício avaliado: nunca escreva a solução/.test(sistema.content), 'no exercício a instrução proíbe a solução em qualquer nível', sistema.content.slice(0, 400));
+  confere(/sem a resposta/.test(aluno.content) && /Some dois números/.test(aluno.content), 'a dica pede o próximo passo sem a resposta e leva o enunciado', aluno.content.slice(0, 400));
+}
+{
+  const texto = 'Veja a linha 2.\n\n```gandr\nvar total = 3\nescreva("Total: " + texto(total))\n```\n\nO que muda?';
+  const corpo = JSON.stringify({ choices: [{ message: { content: texto } }] });
+  const pistas = g.iaResposta('openai', 'pistas', corpo, 200, false);
+  confere(pistas.texto && !/```/.test(pistas.texto) && /linha 2/.test(pistas.texto), 'nível Pistas tira o código da resposta', pistas);
+  const completo = g.iaResposta('openai', 'completo', corpo, 200, false);
+  confere(/```gandr/.test(completo.texto), 'nível Completo mantém o código', completo);
+  const ingles = g.iaResposta('openai', 'medio', JSON.stringify({ choices: [{ message: { content: 'The variable is a number and the text cannot be added without converting it first.' } }] }), 200, false);
+  confere(ingles.insistir === true, 'resposta em inglês pede uma segunda tentativa', ingles);
+  const recusa = g.iaResposta('openai', 'medio', '{"error":{"message":"bad key"}}', 401, false);
+  confere(recusa.erro && recusa.erro.codigo === 'chave_recusada', '401 vira chave recusada', recusa);
+  const modelos = g.iaModelosResposta('ollama', JSON.stringify({ models: [{ name: 'nomic-embed-text' }, { name: 'qwen2.5-coder:7b' }, { name: 'llama3.2' }] }), 200);
+  confere(!modelos.modelos.includes('nomic-embed-text') && modelos.sugerido === 'qwen2.5-coder:7b', 'a lista de modelos tira os de embedding e sugere um de código', modelos);
+}
+
+// ----- tela ----------------------------------------------------------------------------------
+const pacote = await build({
+  stdin: {
+    contents: `
+      import { createElement as h } from 'react';
+      import { createRoot } from 'react-dom/client';
+      import { flushSync } from 'react-dom';
+      import * as c from './controle';
+      import * as ia from './ia';
+      import { useEstado } from './estado';
+      import { CaixaErro } from './paineis/comum';
+      import { Exercicio } from './paineis/Exercicio';
+      import { RespostaIa } from './paineis/RespostaIa';
+      import { Rodape } from './componentes/Rodape';
+      window.__c = c;
+      window.__ia = ia;
+      window.__estado = useEstado;
+      window.__montar = (el, caixa) => {
+        const r = createRoot(el);
+        flushSync(() => r.render(h('div', null, h(CaixaErro, { caixa }), h(Exercicio), h(RespostaIa, { lugar: 'Problemas' }), h(RespostaIa, { lugar: 'Exercicio' }), h(Rodape))));
+        return r;
+      };
+    `,
+    resolveDir: join(web, 'ui', 'src'),
+    loader: 'tsx',
+  },
+  bundle: true,
+  format: 'iife',
+  write: false,
+  jsx: 'automatic',
+  absWorkingDir: join(web, 'ui'),
+  loader: { '.css': 'empty', '.woff2': 'empty', '.ttf': 'empty' },
+  define: { 'process.env.NODE_ENV': '"production"' },
+  logLevel: 'silent',
+});
+
+function janela() {
+  const consola = new VirtualConsole();
+  consola.on('error', (...a) => console.log('ERRO', ...a));
+  consola.on('jsdomError', (e) => { if (!/Not implemented/.test(e.message)) console.log('JSDOM', e.message); });
+  const dom = new JSDOM('<!doctype html><html data-tema="claro"><body><div id="raiz"></div></body></html>', {
+    runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/', virtualConsole: consola,
+  });
+  const w = dom.window;
+  const nada = () => {};
+  w.matchMedia = () => ({ matches: false, addEventListener: nada, removeEventListener: nada, addListener: nada, removeListener: nada });
+  w.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+  w.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} };
+  w.Worker = class { constructor() { throw new Error('sem Worker no teste'); } };
+  const rede = { chamadas: [] };
+  // Só conta o que sai da página: os arquivos do próprio editor (gandr.wasm) ficam de fora.
+  w.fetch = async (url, op) => {
+    if (new URL(String(url), w.location.href).origin === w.location.origin) return { ok: false, status: 404, text: async () => '', arrayBuffer: async () => new ArrayBuffer(0) };
+    rede.chamadas.push({ url: String(url), op });
+    return { status: 200, text: async () => JSON.stringify({ choices: [{ message: { content: 'O texto e o número não se somam direto. Qual função transforma o número em texto?' } }] }) };
+  };
+  for (const f of ['chamadas.js', 'projeto.js', 'compartilhar.js', 'exemplos.js', 'markdown.js', 'desenhos.js']) {
+    try { w.eval(readFileSync(join(web, 'dist', f), 'utf8')); } catch { /* opcional aqui */ }
+  }
+  w.eval(pacote.outputFiles[0].text);
+  // O núcleo de verdade (o mesmo .wasm), no lugar do trabalhador auxiliar.
+  w.__ia.configurarIa(async (op, ...args) => g[op](...args));
+  const avisos = [];
+  w.__ia.ligarTelaDaIa({
+    mudarAvisados: (iaAvisados) => w.__c.mudarPreferencias({ iaAvisados }),
+    confirmar: async (titulo, texto) => { avisos.push({ titulo, texto }); return true; },
+  });
+  return { w, rede, avisos };
+}
+
+const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+const caixa = { tipo: 'compilacao', titulo: '', erros: [{ codigo: 'E2001', mensagem: 'tipos diferentes', linha: 2, coluna: 9, severidade: 'erro' }] };
+const exercicio = (prova) => ({
+  formato: 'gandr-exercicio-1', titulo: 'Soma', enunciado: 'Leia dois números e escreva a soma.', nivel: 'algoritmos1',
+  funcoes_proibidas: [], testes: [{ nome: 'um', entrada: '1\n2\n', saida: '3\n', peso: 1 }], ...(prova ? { modo_prova: true } : {}),
+});
+const ligarIa = (w) => w.__c.mudarPreferencias({ iaLigada: true, iaProvedor: 'openai', iaModelo: 'gpt-teste', iaNivel: 'medio' });
+
+{
+  const { w, rede, avisos } = janela();
+  const d = w.document;
+  const est = w.__estado;
+  await espera(20);
+  confere(est.getState().iaProvedores.length === 10, 'a tela recebe os dez provedores do núcleo', est.getState().iaProvedores.length);
+  est.setState({ exercicio: exercicio(false), cursor: { linha: 1, coluna: 1, selecionados: 4 } });
+  w.__montar(d.getElementById('raiz'), caixa);
+  await espera(20);
+  confere(!d.getElementById('btIaErro') && !d.getElementById('btDicaIa') && !d.getElementById('btIaTrecho'), 'com a IA desligada (o padrão) nenhum botão aparece');
+
+  ligarIa(w);
+  await espera(20);
+  confere(d.getElementById('btIaErro') && d.getElementById('btDicaIa') && d.getElementById('btIaTrecho'), 'com a IA ligada aparecem Explicar com IA, Pedir uma dica e Explicar trecho');
+  confere(d.getElementById('btIaErro').textContent === 'Explicar com IA' && !d.getElementById('btIaErro').querySelector('svg'), 'o botão é só texto, sem ícone');
+
+  const erro = await w.__ia.guardarChave('openai', 'sk teste');
+  confere(/espaços/.test(erro || ''), 'chave com espaço é recusada', erro);
+  confere(!(await w.__ia.guardarChave('openai', 'sk-teste-9876')), 'a chave fica guardada na aba');
+  confere(est.getState().iaFinais.openai === '9876', 'a tela só mostra o final da chave', est.getState().iaFinais);
+  confere(!JSON.stringify(w.localStorage).includes('sk-teste'), 'a chave não vai para o localStorage');
+
+  await w.__ia.pedirAjuda('erro', 'Erro E2001', 'Problemas', { arquivo: 'principal.gandr', codigo: programa, erro: base.erro });
+  confere(rede.chamadas.length === 1, 'o pedido sai uma vez', rede.chamadas.length);
+  const ch = rede.chamadas[0] || { op: { headers: {} } };
+  confere(ch.url === 'https://api.openai.com/v1/chat/completions' && ch.op.headers.authorization === 'Bearer sk-teste-9876', 'vai para a OpenAI com a chave da aba', ch);
+  confere(avisos.length === 1 && /api\.openai\.com/.test(avisos[0].titulo + avisos[0].texto), 'antes do primeiro envio a tela diz o que sai e para onde', avisos);
+  const r = est.getState().iaResposta;
+  confere(r && r.estado === 'pronto' && /Qual função/.test(r.texto) && r.lugar === 'Problemas', 'a resposta aparece em Problemas', r);
+  await espera(20);
+  confere(/Resposta de OpenAI, gpt-teste, nível Médio/.test(d.getElementById('respostaIa')?.textContent || ''), 'o rodapé diz de onde veio e o nível', d.getElementById('respostaIa')?.textContent);
+
+  await w.__ia.pedirAjuda('dica', 'Dica', 'Exercicio', { arquivo: 'principal.gandr', codigo: programa, enunciado: 'Soma' });
+  confere(rede.chamadas.length === 2 && avisos.length === 1, 'o segundo envio ao mesmo destino não pergunta de novo', { rede: rede.chamadas.length, avisos: avisos.length });
+
+  // Ollama em 127.0.0.1: nada de aviso, nada de chave.
+  w.__c.mudarPreferencias({ iaProvedor: 'ollama', iaModelo: 'qwen2.5-coder' });
+  await w.__ia.pedirAjuda('trecho', 'Trecho', 'Problemas', { arquivo: 'principal.gandr', codigo: programa, trecho: 'var total = 3' });
+  confere(rede.chamadas[2] && rede.chamadas[2].url === 'http://127.0.0.1:11434/api/chat' && avisos.length === 1, 'o Ollama local não pede confirmação', rede.chamadas[2]);
+}
+
+{
+  const { w, rede, avisos } = janela();
+  const d = w.document;
+  const est = w.__estado;
+  await espera(20);
+  ligarIa(w);
+  await w.__ia.guardarChave('openai', 'sk-teste-1111');
+  est.setState({ exercicio: exercicio(true), cursor: { linha: 3, coluna: 1, selecionados: 6 } });
+  // O que abrirExercicio faz quando o exercicio.toml traz modo_prova = true.
+  w.__ia.ligarModoProva('Soma');
+  w.__montar(d.getElementById('raiz'), caixa);
+  await espera(20);
+  confere(est.getState().iaProva === true, 'o exercício em modo prova liga o modo prova');
+  confere(!d.getElementById('btIaErro') && !d.getElementById('btDicaIa') && !d.getElementById('btIaTrecho') && !d.getElementById('respostaIa'),
+    'no modo prova os botões da IA não são montados, mesmo com a IA ligada');
+  confere(/modo prova, sem ajuda da IA/.test(d.getElementById('exNivel')?.textContent || ''), 'o exercício avisa que está em modo prova', d.getElementById('exNivel')?.textContent);
+
+  await w.__ia.pedirAjuda('erro', 'Erro', 'Problemas', { arquivo: 'a.gandr', codigo: programa, erro: base.erro });
+  await w.__ia.pedirAjuda('trecho', 'Trecho', 'Problemas', { arquivo: 'a.gandr', codigo: programa, trecho: 'var total' });
+  await w.__ia.pedirAjuda('dica', 'Dica', 'Exercicio', { arquivo: 'a.gandr', codigo: programa });
+  await w.__ia.buscarModelos();
+  await w.__c.explicarErroComIa(base.erro);
+  await w.__c.explicarTrechoComIa();
+  await w.__c.pedirDica();
+  confere(rede.chamadas.length === 0, 'no modo prova nenhum pedido chama o fetch', rede.chamadas);
+  confere(avisos.length === 0 && est.getState().iaResposta === null, 'no modo prova nada pergunta nem aparece', { avisos, r: est.getState().iaResposta });
+
+  // Fechar o exercício não traz a IA de volta.
+  est.setState({ exercicio: null });
+  await espera(20);
+  confere(!d.getElementById('btIaErro') && est.getState().iaProva === true, 'o modo prova vale até a página fechar');
+}
+
+// O controle liga o modo prova ao abrir o exercício e marca a entrega.
+{
+  const fonte = readFileSync(join(web, 'ui', 'src', 'controle.ts'), 'utf8');
+  confere(/if \(dados\.modo_prova\) ligarModoProva\(dados\.titulo\)/.test(fonte), 'abrirExercicio liga o modo prova pelo exercicio.toml');
+  confere(/\/\/ ia: desligada \(modo prova\)/.test(fonte), 'a resposta entregue registra que a IA estava desligada');
+}
+
+console.log(`${total - falhas} de ${total} conferências passaram`);
+process.exit(falhas ? 1 : 0);

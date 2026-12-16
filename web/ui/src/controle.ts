@@ -10,6 +10,7 @@ import { definir, ler, PREFERENCIAS_PADRAO, ABAS, VELOCIDADES, type Aba, type Di
 import { TIPOS as TIPOS_UML, tipoDe as tipoUml } from './uml/modelo';
 import { GP, GE, GC, GD, type Projeto, type Arquivo, type Exemplo, type Trecho } from './legado';
 import * as ed from './editor/editor';
+import { configurarIa, ligarTelaDaIa, ligarModoProva, pedirAjuda, iaDisponivel } from './ia';
 import { BufferSaida } from './terminal';
 import { baixar, lerArquivo, lembrar, recordar, nomeDeArquivo, hash, nomeBase, semAcentos, copiar, escolherArquivo, plural, teclaCtrl } from './util';
 
@@ -91,6 +92,12 @@ export function mudarPreferencias(mudanca: Partial<Preferencias>) {
   const v = Number(p.velocidade);
   p.velocidade = (VELOCIDADES as readonly number[]).includes(v) ? v : PREFERENCIAS_PADRAO.velocidade;
   p.reduzirAnimacoes = !!p.reduzirAnimacoes;
+  p.iaLigada = !!p.iaLigada;
+  if (!['pistas', 'medio', 'completo'].includes(p.iaNivel)) p.iaNivel = 'medio';
+  p.iaProvedor = String(p.iaProvedor || 'ollama');
+  p.iaEndereco = String(p.iaEndereco || '');
+  p.iaModelo = String(p.iaModelo || '');
+  p.iaAvisados = Array.isArray(p.iaAvisados) ? p.iaAvisados.filter((x) => typeof x === 'string') : [];
   const mudouVelocidade = p.velocidade !== ler().preferencias.velocidade;
   definir({ preferencias: p });
   document.documentElement.dataset.movimento = p.reduzirAnimacoes ? 'reduzido' : '';
@@ -152,6 +159,9 @@ export function confirmar(titulo: string, texto: string, botao: string, perigo =
 
 const execucao = new Trabalhador('execução');
 const auxiliar = new Trabalhador('auxiliar');
+
+configurarIa((op, ...args) => auxiliar.chamar(op, ...args));
+ligarTelaDaIa({ mudarAvisados: (iaAvisados) => mudarPreferencias({ iaAvisados }), confirmar });
 
 auxiliar.carregado.then((r) => {
   if (r.ok) {
@@ -701,6 +711,66 @@ export async function explicarCodigo(codigo: string) {
   } catch (e) {
     aviso(`não consegui explicar: ${(e as Error).message}`);
   }
+}
+
+// ===== ajuda da IA ===========================================================================
+
+/** O enunciado do exercício aberto, para a IA saber o que não pode resolver. */
+function contextoDoExercicio() {
+  const ex = exercicioAtual?.dados;
+  if (!ex) return {};
+  const falhas = (ler().exResultados || [])
+    .filter((r) => !r.passou)
+    .slice(0, 3)
+    .map((r) => `${r.nome}: ${r.erro ? `parou com o erro ${r.erro.codigo}: ${r.erro.mensagem}` : !r.compilou ? 'não compilou' : primeiraDiferenca(r.esperado, r.obtido)}`)
+    .join('\n');
+  return { enunciado: `${ex.titulo}\n\n${ex.enunciado || ''}`.trim(), testes: falhas };
+}
+
+/** "Explicar com IA" embaixo do erro: vai junto o que o Gandr já explicou. */
+export async function explicarErroComIa(erro: { codigo: string; mensagem: string; linha?: number; explicacao?: string; sugestao?: string }) {
+  if (!iaDisponivel()) return;
+  let explicacao = erro.explicacao || '';
+  if (!explicacao && /^[EWD]\d{4}$/.test(erro.codigo)) {
+    try {
+      const r = await auxiliar.chamar('explicar', erro.codigo);
+      explicacao = [r.titulo, r.explicacao].filter(Boolean).join('. ');
+    } catch {
+      /* o núcleo põe a explicação do código sozinho */
+    }
+  }
+  const lugar = ler().painel === 'Exercicio' ? 'Exercicio' : 'Problemas';
+  if (lugar === 'Problemas') mostrarAba('Problemas');
+  await pedirAjuda('erro', `Erro ${erro.codigo}`, lugar, {
+    arquivo: ler().ativo,
+    codigo: ed.texto(),
+    erro: { codigo: erro.codigo, mensagem: erro.mensagem, linha: erro.linha || 0, explicacao, sugestao: erro.sugestao || '' },
+    ...contextoDoExercicio(),
+  });
+}
+
+/** "Explicar trecho": a seleção do editor (Alt+E ou a paleta). */
+export async function explicarTrechoComIa() {
+  if (!iaDisponivel()) return;
+  const s = ed.selecao();
+  if (!s || !s.texto.trim()) {
+    aviso('Selecione no editor o trecho que você quer entender.');
+    return;
+  }
+  const linhas = s.texto.split('\n').length;
+  mostrarAba('Problemas');
+  await pedirAjuda('trecho', linhas > 1 ? `Trecho das linhas ${s.linha} a ${s.linha + linhas - 1}` : `Trecho da linha ${s.linha}`, 'Problemas', {
+    arquivo: ler().ativo,
+    codigo: ed.texto(),
+    trecho: s.texto,
+    ...contextoDoExercicio(),
+  });
+}
+
+/** "Pedir uma dica" no painel do exercício: o próximo passo, sem a resposta. */
+export async function pedirDica() {
+  if (!iaDisponivel() || !exercicioAtual) return;
+  await pedirAjuda('dica', 'Dica', 'Exercicio', { arquivo: ler().ativo, codigo: ed.texto(), ...contextoDoExercicio() });
 }
 
 export function irPara(linha: number, coluna?: number, fim?: { linha: number; coluna: number }, arquivo?: string) {
@@ -1757,6 +1827,8 @@ function abrirExercicio(bruto: unknown, origem: string) {
   extras = [];
   estados.clear();
   definir({ exercicio: dados, exResultados: null, exUsos: [], exEntrega: '' });
+  // Modo prova: a IA some até o app fechar, mesmo depois de fechar o exercício.
+  if (dados.modo_prova) ligarModoProva(dados.titulo);
   limparTestes();
   carregarAtivo(true);
   definir({ entrada: dados.testes[0] ? dados.testes[0].entrada || '' : '' });
@@ -1832,8 +1904,10 @@ export async function testarExercicio() {
 
 function textoDaResposta(nome: string) {
   const limpar = (s: string) => String(s).replace(/[\r\n]+/g, ' ').trim();
-  const codigo = ed.texto().replace(/^\/\/ exercício: .*\n\/\/ aluno: .*\n/, '');
-  return `// exercício: ${limpar(exercicioAtual!.dados.titulo)}\n// aluno: ${limpar(nome)}\n${codigo}`;
+  const codigo = ed.texto().replace(/^\/\/ exercício: .*\n\/\/ aluno: .*\n(\/\/ ia: .*\n)?/, '');
+  // No modo prova a resposta registra que a ajuda da IA estava desligada.
+  const ia = ler().iaProva ? '// ia: desligada (modo prova)\n' : '';
+  return `// exercício: ${limpar(exercicioAtual!.dados.titulo)}\n// aluno: ${limpar(nome)}\n${ia}${codigo}`;
 }
 
 export const nomeDoAluno = () => recordar('gandr.aluno') || '';

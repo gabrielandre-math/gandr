@@ -92,6 +92,15 @@
     umlTipos: () => chamada('uml_tipos', []),
     umlGerar: (projeto, tipo, foco, entrada, semente) =>
       chamada('uml_gerar', [textoDoProjeto(projeto), tipo, foco || '', entrada || ''], [], sorteio(semente)),
+    // ajuda da IA: o núcleo monta o pedido HTTP e lê a resposta; quem envia
+    // é o transporte (fetch na página, Rust no app), que guarda a chave
+    iaProvedores: () => chamada('ia_provedores', []),
+    iaRequisicao: (pedido) => chamada('ia_requisicao', [typeof pedido === 'string' ? pedido : JSON.stringify(pedido)]),
+    iaResposta: (provedor, nivel, corpo, status, insistiu) =>
+      chamada('ia_resposta', [provedor, nivel, corpo], [n(status), insistiu ? 1 : 0]),
+    iaModelosRequisicao: (provedor, endereco) => chamada('ia_modelos_requisicao', [provedor, endereco || '']),
+    iaModelosResposta: (provedor, corpo, status) => chamada('ia_modelos_resposta', [provedor, corpo], [n(status)]),
+    iaSemConexao: (provedor, endereco, demorou) => chamada('ia_sem_conexao', [provedor, endereco || ''], [demorou ? 1 : 0]),
     // terminal: a sessão fica viva enquanto o trabalhador existir
     replAvaliar: (texto, limite) => chamada('repl_avaliar', [texto], [n(limite)], sorteio()),
     replReiniciar: () => chamada('repl_reiniciar', []),

@@ -51,6 +51,12 @@
 //! | `complexidade_medir` | projeto, função, caso (`aleatoria`, `ordenada`, `invertida`, `n`, `gerada`) |
 //! | `uml_tipos` | (nada) |
 //! | `uml_gerar` | projeto, diagrama (`sequencia`, `classes`...), foco (método, `Classe.método`, `sacar#2`, classe ou `Classe.campo`), entrada |
+//! | `ia_provedores` | (nada) |
+//! | `ia_requisicao` | pedido da ajuda da IA (JSON, ver `gandr_cli::ia`) |
+//! | `ia_resposta` | provedor, nível, corpo da resposta HTTP, status (`f64`), já insistiu (`f64`, 1: sim) |
+//! | `ia_modelos_requisicao` | provedor, endereço |
+//! | `ia_modelos_resposta` | provedor, corpo, status (`f64`) |
+//! | `ia_sem_conexao` | provedor, endereço, demorou (`f64`, 1: sim) |
 //! | `testar_projeto` | projeto, arquivo de testes (vazio: todos), filtro, limite por teste (`f64`) |
 //!
 //! Um "projeto" é o JSON `{"principal": caminho, "arquivos": {caminho: texto}}`
@@ -587,4 +593,88 @@ pub unsafe extern "C" fn uml_gerar(
         )),
         Err(r) => r,
     }
+}
+
+/// Os provedores da ajuda da IA.
+#[no_mangle]
+pub extern "C" fn ia_provedores() -> *mut u8 {
+    responder_json(gandr_cli::ia::provedores_json())
+}
+
+/// # Safety
+/// `(p, pn)` precisa apontar para `pn` bytes válidos.
+#[no_mangle]
+pub unsafe extern "C" fn ia_requisicao(p: *const u8, pn: usize) -> *mut u8 {
+    responder(&gandr_cli::ia::requisicao_json(&texto(p, pn)))
+}
+
+/// # Safety
+/// Cada par `(ptr, n)` precisa apontar para `n` bytes válidos.
+#[no_mangle]
+pub unsafe extern "C" fn ia_resposta(
+    p: *const u8,
+    pn: usize,
+    n: *const u8,
+    nn: usize,
+    c: *const u8,
+    cn: usize,
+    status: f64,
+    insistiu: f64,
+) -> *mut u8 {
+    responder(&gandr_cli::ia::resposta_json(
+        &texto(p, pn),
+        &texto(n, nn),
+        &texto(c, cn),
+        status,
+        insistiu >= 1.0,
+    ))
+}
+
+/// # Safety
+/// Cada par `(ptr, n)` precisa apontar para `n` bytes válidos.
+#[no_mangle]
+pub unsafe extern "C" fn ia_modelos_requisicao(
+    p: *const u8,
+    pn: usize,
+    e: *const u8,
+    en: usize,
+) -> *mut u8 {
+    responder(&gandr_cli::ia::requisicao_modelos_json(
+        &texto(p, pn),
+        &texto(e, en),
+    ))
+}
+
+/// # Safety
+/// Cada par `(ptr, n)` precisa apontar para `n` bytes válidos.
+#[no_mangle]
+pub unsafe extern "C" fn ia_modelos_resposta(
+    p: *const u8,
+    pn: usize,
+    c: *const u8,
+    cn: usize,
+    status: f64,
+) -> *mut u8 {
+    responder(&gandr_cli::ia::modelos_json(
+        &texto(p, pn),
+        &texto(c, cn),
+        status,
+    ))
+}
+
+/// # Safety
+/// Cada par `(ptr, n)` precisa apontar para `n` bytes válidos.
+#[no_mangle]
+pub unsafe extern "C" fn ia_sem_conexao(
+    p: *const u8,
+    pn: usize,
+    e: *const u8,
+    en: usize,
+    demorou: f64,
+) -> *mut u8 {
+    responder(&gandr_cli::ia::sem_conexao_json(
+        &texto(p, pn),
+        &texto(e, en),
+        demorou >= 1.0,
+    ))
 }

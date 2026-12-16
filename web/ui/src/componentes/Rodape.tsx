@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { CircleCheck, CircleAlert, TriangleAlert, Info, LoaderCircle } from 'lucide-react';
 import { useEstado } from '../estado';
 import * as c from '../controle';
+import { BotaoIa } from '../paineis/RespostaIa';
 
 const ICONE = { erro: CircleAlert, aviso: TriangleAlert, dica: Info } as const;
 
@@ -47,6 +48,7 @@ export function Rodape() {
         linha {cursor.linha}, coluna {cursor.coluna}
         {cursor.selecionados ? ` (${cursor.selecionados} selecionados)` : ''}
       </span>
+      {cursor.selecionados > 0 && <BotaoIa id="btIaTrecho" aoClicar={() => void c.explicarTrechoComIa()}>Explicar trecho</BotaoIa>}
       {versao && <span className="versao">gandr {versao}</span>}
     </footer>
   );

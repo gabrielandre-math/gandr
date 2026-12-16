@@ -55,7 +55,7 @@ oculto = true
 | `[[teste]]` | `nome`, `entrada` (o que `leia` lê), `saida` esperada, `peso` e `oculto` |
 | `testes_gandr` | um arquivo com testes em Gandr que importam a resposta e chamam as funções dela |
 | `[[criterio]]` | rubrica com critérios automáticos e manuais |
-| `modo_prova` | trava o nível e grava o SHA-256 de cada resposta |
+| `modo_prova` | trava o nível, grava o SHA-256 de cada resposta e desliga a ajuda da IA no editor |
 
 A saída é comparada exatamente, tolerando só espaços no fim das linhas e a
 quebra de linha final. O documento `docs/testes-e-corretor.md` do repositório

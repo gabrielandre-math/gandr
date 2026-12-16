@@ -8,6 +8,7 @@
 pub mod canais;
 #[cfg(feature = "e2e")]
 mod e2e;
+pub mod ia;
 pub mod iniciais;
 pub mod pastas;
 
@@ -241,6 +242,62 @@ fn arquivos_iniciais(
     iniciais::abrir(&caminhos, &mut permitidas.lock().unwrap())
 }
 
+// ===== ajuda da IA ===============================================================================
+
+/// Os últimos quatro caracteres da chave guardada para o provedor (nunca a chave).
+#[tauri::command]
+fn ia_chave(ia: State<'_, ia::Ia>, provedor: String) -> Result<Option<String>, String> {
+    Ok(ia.cofre.ler(&provedor)?.map(|c| ia::final_da_chave(&c)))
+}
+
+/// Guarda a chave no cofre do sistema.
+#[tauri::command]
+fn ia_chave_gravar(
+    ia: State<'_, ia::Ia>,
+    provedor: String,
+    chave: String,
+) -> Result<String, String> {
+    if gandr_cli::ia::provedor(&provedor).is_none() {
+        return Err("provedor desconhecido".into());
+    }
+    let chave = ia::chave_valida(&chave)?;
+    ia.cofre.gravar(&provedor, &chave)?;
+    Ok(ia::final_da_chave(&chave))
+}
+
+#[tauri::command]
+fn ia_chave_apagar(ia: State<'_, ia::Ia>, provedor: String) -> Result<(), String> {
+    ia.cofre.apagar(&provedor)
+}
+
+/// Pede a explicação ao provedor (recusa no modo prova, sem abrir conexão).
+#[tauri::command]
+async fn ia_pedir(ia: State<'_, ia::Ia>, pedido: String) -> Result<String, String> {
+    Ok(ia::pedir(&ia.prova, ia.cofre.as_ref(), &pedido).await)
+}
+
+#[tauri::command]
+async fn ia_modelos(
+    ia: State<'_, ia::Ia>,
+    provedor: String,
+    endereco: String,
+) -> Result<String, String> {
+    Ok(ia::modelos(&ia.prova, ia.cofre.as_ref(), &provedor, &endereco).await)
+}
+
+/// Liga o modo prova (a página chama ao abrir um exercício de prova).
+#[tauri::command]
+fn ia_prova(ia: State<'_, ia::Ia>, exercicio: String) -> bool {
+    ia.prova.ligar(&exercicio);
+    true
+}
+
+/// O modo prova está ligado (pela linha de comando, pelo ambiente ou por um exercício).
+#[tauri::command]
+fn ia_prova_estado(ia: State<'_, ia::Ia>) -> bool {
+    ia.prova.ativa()
+}
+
 pub fn rodar() {
     let construtor = tauri::Builder::default();
     #[cfg(feature = "e2e")]
@@ -265,6 +322,15 @@ pub fn rodar() {
                 .map(|d| d.join("pastas.json"));
             app.manage(Mutex::new(Permitidas::carregar(arquivo)));
             app.manage(DestinoDaSaida(Mutex::new(None)));
+            let registro = app.path().app_data_dir().ok().map(|d| d.join("prova.log"));
+            app.manage(ia::Ia {
+                prova: ia::Prova::pela_linha(
+                    std::env::args(),
+                    std::env::var("GANDR_PROVA").ok(),
+                    registro,
+                ),
+                cofre: Box::new(ia::CofreDoSistema),
+            });
             app.manage(Pendentes(Mutex::new(iniciais::caminhos_da_linha(
                 std::env::args(),
             ))));
@@ -283,6 +349,13 @@ pub fn rodar() {
             ler_pasta,
             gravar_pasta,
             arquivos_iniciais,
+            ia_chave,
+            ia_chave_gravar,
+            ia_chave_apagar,
+            ia_pedir,
+            ia_modelos,
+            ia_prova,
+            ia_prova_estado,
             #[cfg(feature = "e2e")]
             e2e::e2e_capturar,
             #[cfg(feature = "e2e")]
