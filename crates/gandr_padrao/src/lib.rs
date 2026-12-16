@@ -240,35 +240,85 @@ fn clonar_profundo(v: &Valor) -> Valor {
 }
 
 /// Ordenação estável (merge sort) com comparação que pode falhar.
+///
+/// Faz as mesmas comparações, na mesma ordem, que a intercalação de cima
+/// para baixo (metade esquerda, metade direita, depois junta tirando da
+/// direita só quando ela é menor), o que importa quando a comparação chama
+/// código do programa. Ordena posições num só vetor auxiliar e só no fim
+/// move os valores; num erro, `v` fica como estava.
 fn ordenar_por(
     v: &mut Vec<Valor>,
     cmp: &mut dyn FnMut(&Valor, &Valor) -> Resultado<Ordering>,
 ) -> Resultado<()> {
-    if v.len() < 2 {
+    let n = v.len();
+    if n < 2 {
         return Ok(());
     }
-    let meio = v.len() / 2;
-    let mut dir = v.split_off(meio);
-    ordenar_por(v, cmp)?;
-    ordenar_por(&mut dir, cmp)?;
-    let esq = std::mem::take(v);
-    let mut i = esq.into_iter().peekable();
-    let mut j = dir.into_iter().peekable();
-    loop {
-        match (i.peek(), j.peek()) {
-            (Some(a), Some(b)) => {
-                if cmp(b, a)? == Ordering::Less {
-                    v.push(j.next().unwrap());
-                } else {
-                    v.push(i.next().unwrap());
-                }
-            }
-            (Some(_), None) => v.push(i.next().unwrap()),
-            (None, Some(_)) => v.push(j.next().unwrap()),
-            (None, None) => break,
+    let mut pos: Vec<usize> = (0..n).collect();
+    let mut aux = vec![0usize; n];
+    intercalar_posicoes(&mut pos, &mut aux, v, cmp)?;
+    let mut tirar: Vec<Option<Valor>> = std::mem::take(v).into_iter().map(Some).collect();
+    *v = pos
+        .iter()
+        .map(|&i| tirar[i].take().expect("posição repetida na ordenação"))
+        .collect();
+    Ok(())
+}
+
+fn intercalar_posicoes(
+    pos: &mut [usize],
+    aux: &mut [usize],
+    v: &[Valor],
+    cmp: &mut dyn FnMut(&Valor, &Valor) -> Resultado<Ordering>,
+) -> Resultado<()> {
+    let n = pos.len();
+    if n < 2 {
+        return Ok(());
+    }
+    let meio = n / 2;
+    intercalar_posicoes(&mut pos[..meio], &mut aux[..meio], v, cmp)?;
+    intercalar_posicoes(&mut pos[meio..], &mut aux[meio..], v, cmp)?;
+    aux.copy_from_slice(pos);
+    let (esq, dir) = aux.split_at(meio);
+    let (mut i, mut j) = (0, 0);
+    for lugar in pos.iter_mut() {
+        let tira_dir = match (esq.get(i), dir.get(j)) {
+            (Some(&a), Some(&b)) => cmp(&v[b], &v[a])? == Ordering::Less,
+            (Some(_), None) => false,
+            _ => true,
+        };
+        if tira_dir {
+            *lugar = dir[j];
+            j += 1;
+        } else {
+            *lugar = esq[i];
+            i += 1;
         }
     }
     Ok(())
+}
+
+/// Ordena pela ordem natural dos valores (`<`). Vetores só de inteiros, só
+/// de reais sem NaN ou só de textos não chamam código do programa e vão
+/// pela ordenação do Rust, que dá o mesmo resultado que [`ordenar_por`];
+/// o resto (objetos com `comparar`, misturas) vai por ela.
+pub(crate) fn ordenar_natural(vm: &mut Vm, v: &mut Vec<Valor>) -> Resultado<()> {
+    if v.iter().all(|x| matches!(x, Valor::Inteiro(_))) {
+        v.sort_unstable_by_key(|x| match x {
+            Valor::Inteiro(n) => *n,
+            _ => 0,
+        });
+        return Ok(());
+    }
+    if v.iter().all(|x| matches!(x, Valor::Real(r) if !r.is_nan())) {
+        v.sort_by(|a, b| a.comparar(b).unwrap_or(Ordering::Equal));
+        return Ok(());
+    }
+    if v.iter().all(|x| matches!(x, Valor::Texto(_))) {
+        v.sort_by(|a, b| a.comparar(b).unwrap_or(Ordering::Equal));
+        return Ok(());
+    }
+    ordenar_por(v, &mut |a, b| modulos::comparar_vm(vm, a, b))
 }
 
 fn somar_valores(itens: &[Valor]) -> Resultado<Valor> {
@@ -585,7 +635,7 @@ fn nativa(nome: &str) -> Option<FnNativa> {
             let mut v = vetor(args, 0)?.borrow().clone();
             match arg(args, 1).cloned() {
                 Some(chave) => colecoes::ordenar_com_chave(vm, &mut v, &chave)?,
-                None => ordenar_por(&mut v, &mut |a, b| modulos::comparar_vm(vm, a, b))?,
+                None => ordenar_natural(vm, &mut v)?,
             }
             Ok(Valor::vetor(v))
         },
@@ -994,7 +1044,7 @@ fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             let v = vetor(a, 0)?;
             let mut itens = std::mem::take(&mut *v.borrow_mut());
             let r = match arg(a, 1).cloned() {
-                None => ordenar_por(&mut itens, &mut |x, y| modulos::comparar_vm(vm, x, y)),
+                None => ordenar_natural(vm, &mut itens),
                 Some(f) => ordenar_por(&mut itens, &mut |x, y| match vm
                     .chamar(&f, &[x.clone(), y.clone()])?
                 {
@@ -1210,6 +1260,102 @@ fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    /// A intercalação antiga, que movia os valores: a nova tem de fazer as
+    /// mesmas comparações, na mesma ordem, e chegar ao mesmo vetor.
+    fn ordenar_antigo(
+        v: &mut Vec<Valor>,
+        cmp: &mut dyn FnMut(&Valor, &Valor) -> Resultado<Ordering>,
+    ) -> Resultado<()> {
+        if v.len() < 2 {
+            return Ok(());
+        }
+        let mut dir = v.split_off(v.len() / 2);
+        ordenar_antigo(v, cmp)?;
+        ordenar_antigo(&mut dir, cmp)?;
+        let esq = std::mem::take(v);
+        let mut i = esq.into_iter().peekable();
+        let mut j = dir.into_iter().peekable();
+        loop {
+            match (i.peek(), j.peek()) {
+                (Some(a), Some(b)) => {
+                    if cmp(b, a)? == Ordering::Less {
+                        v.push(j.next().unwrap());
+                    } else {
+                        v.push(i.next().unwrap());
+                    }
+                }
+                (Some(_), None) => v.push(i.next().unwrap()),
+                (None, Some(_)) => v.push(j.next().unwrap()),
+                (None, None) => break,
+            }
+        }
+        Ok(())
+    }
+
+    fn par(chave: i64, ordem: i64) -> Valor {
+        Valor::Tupla(vec![Valor::Inteiro(chave), Valor::Inteiro(ordem)].into())
+    }
+
+    fn chave(v: &Valor) -> i64 {
+        match v {
+            Valor::Tupla(t) => match t[0] {
+                Valor::Inteiro(n) => n,
+                _ => 0,
+            },
+            _ => 0,
+        }
+    }
+
+    #[test]
+    fn ordenar_por_compara_na_mesma_ordem_que_antes() {
+        let mut semente: u64 = 7;
+        for n in [0usize, 1, 2, 3, 5, 8, 13, 64, 100, 257] {
+            let mut v = Vec::new();
+            for k in 0..n {
+                semente = semente
+                    .wrapping_mul(6364136223846793005)
+                    .wrapping_add(1442695040888963407);
+                v.push(par((semente >> 33) as i64 % 10, k as i64));
+            }
+            let mut a = v.clone();
+            let mut b = v;
+            let mut vistos_a = Vec::new();
+            let mut vistos_b = Vec::new();
+            ordenar_por(&mut a, &mut |x, y| {
+                vistos_a.push((x.exibir(&[]), y.exibir(&[])));
+                Ok(chave(x).cmp(&chave(y)))
+            })
+            .unwrap();
+            ordenar_antigo(&mut b, &mut |x, y| {
+                vistos_b.push((x.exibir(&[]), y.exibir(&[])));
+                Ok(chave(x).cmp(&chave(y)))
+            })
+            .unwrap();
+            assert_eq!(vistos_a, vistos_b, "n = {n}");
+            let ea: Vec<_> = a.iter().map(|x| x.exibir(&[])).collect();
+            let eb: Vec<_> = b.iter().map(|x| x.exibir(&[])).collect();
+            assert_eq!(ea, eb, "n = {n}");
+        }
+    }
+
+    #[test]
+    fn ordenar_por_com_erro_deixa_o_vetor_como_estava() {
+        let v: Vec<Valor> = (0..20).map(|k| par((k * 7) % 5, k)).collect();
+        let antes: Vec<_> = v.iter().map(|x| x.exibir(&[])).collect();
+        let mut w = v.clone();
+        let mut vezes = 0;
+        let r = ordenar_por(&mut w, &mut |x, y| {
+            vezes += 1;
+            if vezes == 15 {
+                return Err(ErroExec::new_tipo("falhou"));
+            }
+            Ok(chave(x).cmp(&chave(y)))
+        });
+        assert!(r.is_err());
+        let depois: Vec<_> = w.iter().map(|x| x.exibir(&[])).collect();
+        assert_eq!(depois, antes);
+    }
 
     #[test]
     fn toda_assinatura_tem_implementacao() {

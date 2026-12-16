@@ -9,7 +9,14 @@
 //! demais, pedido de parada) fazem o código nativo desistir sem mudar nada, e
 //! o interpretador refaz o trecho e dá o erro com a mesma mensagem.
 //!
-//! O que fica no interpretador: textos, vetores, dicionários, objetos,
+//! Num laço, também os vetores guardados em variáveis que o laço não troca,
+//! com elementos de um tipo só (inteiros, reais ou lógicos): `v[i]` e
+//! `v[i] = x` viram chamadas curtas ao Rust, que conferem a posição e o tipo
+//! do elemento. Qualquer coisa fora disso, ou um erro no meio do laço, é uma
+//! saída logo antes da instrução: o interpretador continua dali com tudo
+//! como estaria se tivesse executado o laço inteiro.
+//!
+//! O que fica no interpretador: textos, o resto dos vetores, dicionários, objetos,
 //! closures com capturas, funções da biblioteca, `escreva` e qualquer outra
 //! instrução fora da lista acima. Dentro de um laço, uma instrução assim é
 //! uma saída: o código nativo devolve as variáveis ao interpretador, que
@@ -23,7 +30,7 @@ pub mod analise;
 type Deps = Vec<(u32, usize)>;
 pub mod gerar;
 
-use analise::{Analisador, Contexto, T};
+use analise::{Analisador, Contexto, Elem, T};
 use cranelift_codegen::ir::{AbiParam, Signature};
 use cranelift_codegen::settings::{self, Configurable};
 use cranelift_frontend::FunctionBuilderContext;
@@ -34,6 +41,7 @@ use gandr_vm::acelerador::{Acelerador, Resposta};
 use gandr_vm::valor::{Closure, Valor};
 use gandr_vm::Vm;
 use gerar::{tipo_cl, Modo, Saida};
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};
 use std::rc::Rc;
@@ -104,6 +112,9 @@ pub struct Ctx {
     pub parada: *const u8,
     /// Diferente de zero: o código desistiu.
     pub erro: u64,
+    pub acessos: u64,
+    /// Onde [`ler_elemento`] deixa o elemento lido.
+    pub tmp: u64,
 }
 
 static SEM_PARADA: u8 = 0;
@@ -129,6 +140,8 @@ impl Ctx {
             limite: limite as i64,
             parada,
             erro: 0,
+            acessos: 0,
+            tmp: 0,
         }
     }
 
@@ -137,12 +150,68 @@ impl Ctx {
         vm.contadores.comparacoes += self.comparacoes;
         vm.contadores.atribuicoes += self.atribuicoes;
         vm.contadores.chamadas += self.chamadas;
+        vm.contadores.acessos += self.acessos;
     }
+}
+
+/// Lê `vet[k]` para o código nativo de um laço: devolve 1 e deixa o valor
+/// em `ctx.tmp` quando a posição existe e o elemento é do tipo `tipo`
+/// ([`Elem`]); senão devolve 0 e o laço sai para o interpretador.
+pub(crate) extern "C" fn ler_elemento(
+    ctx: *mut Ctx,
+    vet: *const RefCell<Vec<Valor>>,
+    k: i64,
+    tipo: u32,
+) -> u32 {
+    // SAFETY: `vet` é o endereço do vetor de uma variável que o laço não
+    // troca; a variável continua na pilha ou nas globais da máquina (e o
+    // vetor vivo) enquanto o código nativo roda. `ctx` é o do laço.
+    let (vet, ctx) = unsafe { (&*vet, &mut *ctx) };
+    let Ok(v) = vet.try_borrow() else {
+        return 0;
+    };
+    let Some(e) = usize::try_from(k).ok().and_then(|k| v.get(k)) else {
+        return 0;
+    };
+    ctx.tmp = match (e, tipo) {
+        (Valor::Inteiro(n), 0) => *n as u64,
+        (Valor::Real(x), 1) => x.to_bits(),
+        (Valor::Logico(b), 2) => *b as u64,
+        _ => return 0,
+    };
+    1
+}
+
+/// Escreve `vet[k] = x` para o código nativo de um laço (`x` com os bits do
+/// tipo `tipo`): devolve 1, ou 0 sem escrever nada se a posição não existe.
+pub(crate) extern "C" fn guardar_elemento(
+    vet: *const RefCell<Vec<Valor>>,
+    k: i64,
+    x: u64,
+    tipo: u32,
+) -> u32 {
+    // SAFETY: como em `ler_elemento`.
+    let vet = unsafe { &*vet };
+    let Ok(mut v) = vet.try_borrow_mut() else {
+        return 0;
+    };
+    let Some(lugar) = usize::try_from(k).ok().and_then(|k| v.get_mut(k)) else {
+        return 0;
+    };
+    let novo = match tipo {
+        0 => Valor::Inteiro(x as i64),
+        1 => Valor::Real(f64::from_bits(x)),
+        _ => Valor::Logico(x != 0),
+    };
+    let velho = std::mem::replace(lugar, novo);
+    drop(v);
+    drop(velho);
+    1
 }
 
 type Codigo = extern "C" fn(*mut Ctx, *mut u64) -> u32;
 
-/// Tipo de um valor da máquina no código nativo.
+/// Tipo de um valor da máquina no código nativo (sem vetores).
 fn tipo_de(v: &Valor) -> T {
     match v {
         Valor::Inteiro(_) => T::Int,
@@ -153,11 +222,47 @@ fn tipo_de(v: &Valor) -> T {
     }
 }
 
+/// Tipo da variável `i` de um laço: como [`tipo_de`], mais o vetor cujos
+/// elementos são todos do mesmo tipo (o vazio conta como de inteiros).
+fn tipo_de_variavel(v: &Valor, i: usize) -> T {
+    let Valor::Vetor(vet) = v else {
+        return tipo_de(v);
+    };
+    let Ok(itens) = vet.try_borrow() else {
+        return T::Indef;
+    };
+    let el = match itens.first().map(tipo_de) {
+        None => return T::Vet(i as u32, Elem::Int),
+        Some(t) => match Elem::de(t) {
+            Some(el) => el,
+            None => return T::Indef,
+        },
+    };
+    let t = el.tipo();
+    if itens.iter().all(|x| tipo_de(x) == t) {
+        T::Vet(i as u32, el)
+    } else {
+        T::Indef
+    }
+}
+
+/// A variável ainda tem o tipo com que o laço foi compilado? Para um vetor,
+/// só se confere que é vetor: o tipo dos elementos é conferido a cada
+/// leitura.
+fn confere(t: T, v: &Valor) -> bool {
+    match t {
+        T::Indef => true,
+        T::Vet(..) => matches!(v, Valor::Vetor(_)),
+        _ => t == tipo_de(v),
+    }
+}
+
 fn codificar(v: &Valor) -> u64 {
     match v {
         Valor::Inteiro(n) => *n as u64,
         Valor::Real(x) => x.to_bits(),
         Valor::Logico(b) => *b as u64,
+        Valor::Vetor(vet) => Rc::as_ptr(vet) as u64,
         _ => 0,
     }
 }
@@ -217,7 +322,6 @@ struct Regiao {
 
 impl Regiao {
     fn serve(&self, vm: &Vm, base: usize) -> bool {
-        let confere = |t: T, v: &Valor| t == T::Indef || t == tipo_de(v);
         for i in 0..self.nlocais {
             if !confere(self.entrada[i], &vm.pilha[base + i]) {
                 return false;
@@ -245,6 +349,8 @@ pub struct Nativo {
     regioes: Mapa<(usize, usize), Vec<Regiao>>,
     atalhos: Mapa<(usize, u64), Atalho>,
     falhas: Mapa<usize, u32>,
+    /// Compilações de laço que não deram, por laço.
+    falhas_laco: Mapa<(usize, usize), u32>,
     rascunho: Vec<u64>,
     vivos: Vec<Rc<Proto>>,
     pendente: bool,
@@ -264,7 +370,7 @@ impl Contexto for Sessao<'_> {
         self.vm
             .globais
             .get(g as usize)
-            .map(tipo_de)
+            .map(|v| tipo_de_variavel(v, 0))
             .unwrap_or(T::Indef)
     }
     fn funcao_global(&self, g: u32) -> Option<usize> {
@@ -302,6 +408,7 @@ impl Nativo {
             regioes: Mapa::default(),
             atalhos: Mapa::default(),
             falhas: Mapa::default(),
+            falhas_laco: Mapa::default(),
             rascunho: Vec::new(),
             vivos: Vec::new(),
             pendente: false,
@@ -510,7 +617,11 @@ impl Nativo {
         alvo: usize,
     ) -> Option<Regiao> {
         let nlocais = (proto.nlocais as usize).max(proto.aridade as usize);
-        let locais: Vec<T> = vm.pilha[base..base + nlocais].iter().map(tipo_de).collect();
+        let locais: Vec<T> = vm.pilha[base..base + nlocais]
+            .iter()
+            .enumerate()
+            .map(|(i, v)| tipo_de_variavel(v, i))
+            .collect();
         let mut s = Sessao {
             vm,
             nat: self,
@@ -685,11 +796,16 @@ impl Acelerador for Nativo {
             Some(k) if self.regioes[&chave][k].desligada => return Resposta::Nunca,
             Some(k) => k,
             None => {
+                // até três versões do laço (para tipos diferentes nas
+                // variáveis), contando as tentativas que não deram: cada
+                // tentativa analisa a função de novo
                 let ja = self.regioes.get(&chave).map_or(0, Vec::len);
-                if ja >= 3 {
+                let falhou = self.falhas_laco.get(&chave).copied().unwrap_or(0);
+                if ja + falhou as usize >= 3 {
                     return Resposta::Nunca;
                 }
                 let Some(r) = self.compilar_regiao(vm, proto, base, alvo) else {
+                    *self.falhas_laco.entry(chave).or_insert(0) += 1;
                     return if ja == 0 {
                         Resposta::Nunca
                     } else {
@@ -748,6 +864,8 @@ impl Acelerador for Nativo {
         for (d, &t) in saida.pilha.iter().enumerate() {
             let v = match t {
                 T::Func(g) => vm.globais[g as usize].clone(),
+                T::Vet(i, _) if (i as usize) < r.nlocais => vm.pilha[base + i as usize].clone(),
+                T::Vet(i, _) => vm.globais[r.globais[i as usize - r.nlocais] as usize].clone(),
                 _ => decodificar(buf[nvars + d], t),
             };
             vm.pilha.push(v);

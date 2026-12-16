@@ -260,7 +260,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             let v = vetor(a, 0)?;
             let mut itens = std::mem::take(&mut *v.borrow_mut());
             let r = match arg(a, 1).cloned() {
-                None => ordenar_por(&mut itens, &mut |x, y| modulos::comparar_vm(vm, x, y)),
+                None => crate::ordenar_natural(vm, &mut itens),
                 Some(f) => ordenar_por(&mut itens, &mut |x, y| comparar_por_funcao(vm, &f, x, y)),
             };
             *v.borrow_mut() = itens;
