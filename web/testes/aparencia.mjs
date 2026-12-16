@@ -43,7 +43,14 @@ confere(/\.logo \.ponto ?\{ ?color: ?var\(--marca\)/.test(css), 'o ponto do logo
 confere(/\[data-densidade=['"]?compacta['"]?\] \.topo ?\{/.test(css) && /\[data-densidade=['"]?compacta['"]?\] \.bt ?\{/.test(css), 'o modo compacto diminui a barra de cima e os botões');
 confere(/\[data-barra=['"]?icones['"]?\] \.topo \.bt-texto ?\{ ?display: ?none/.test(css), 'a barra só com ícones esconde o texto dos botões de cima');
 confere(/font-variant-ligatures: ?var\(--ligaduras/.test(css), 'as ligaduras do código seguem a preferência');
-confere(/\.topo \.logo:hover \.ponto ?\{ ?animation: ?ponto-pula/.test(css), 'o ponto do logo pula ao passar o mouse');
+{
+  const hover = (css.match(/\.topo \.logo:hover \.ponto ?\{([^}]*)\}/) || [])[1] || '';
+  confere(/transform: ?translateX?\(1\.5px\)/.test(hover) && !/animation/.test(hover), 'ao passar o mouse o ponto só se afasta 1,5px, sem animação que se repete');
+  const trans = (css.match(/\.logo \.ponto ?\{[^}]*transition: ?(transform[^;}]*)/) || [])[1] || '';
+  const ms = [...trans.matchAll(/(\d*\.?\d+)(ms|s)\b/g)].map((m) => (m[2] === 's' ? +m[1] * 1000 : +m[1])).filter((v) => v >= 1 && v < 5000);
+  confere(ms.length > 0 && ms.every((v) => v >= 150 && v <= 300), 'a transição do ponto dura entre 150 e 300 ms');
+  confere(!/ponto-pula|logo-letra/.test(css), 'o logo não tem mais letras pulando nem ponto quicando');
+}
 confere(/prefers-reduced-motion: ?reduce\) ?\{[^@]*\.topo \.logo:hover \.ponto/.test(css), 'com movimento reduzido o logo fica parado');
 confere(/\.abertura \.topo/.test(css) && /\.abertura-curta \.app/.test(css), 'a abertura tem a versão normal e a curta');
 const corDaSombra = /\.guia-foco ?\{[^}]*0 0 0 200vmax/.test(css);
@@ -154,8 +161,8 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
   est.setState({ carga: 'pronto' });
   w.__montar(d.getElementById('raiz'));
   const logo = d.querySelector('.logo');
-  confere(logo && logo.textContent === 'gandr.' && logo.getAttribute('aria-label') === 'gandr.', 'o logo continua lendo "gandr." com as letras separadas para animar');
-  confere(d.querySelectorAll('.logo-letra').length === 5, 'cada letra do logo tem seu próprio elemento');
+  confere(logo && logo.textContent === 'gandr.' && logo.getAttribute('aria-label') === 'gandr.', 'o logo continua lendo "gandr."');
+  confere(d.querySelectorAll('.logo-letra').length === 0 && logo.querySelector('.ponto'), 'o logo é a palavra inteira com o ponto separado');
 
   await espera(50);
   est.setState({ carga: 'pronto' }); // sem Worker no teste a carga falha; aqui finge que o núcleo abriu

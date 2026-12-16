@@ -11,9 +11,7 @@ import { Botao, BotaoIcone, Dica, MenuRaiz, MenuGatilho, MenuConteudo, MenuItem,
 export function Logo() {
   return (
     <span className="logo" aria-label="gandr." role="img">
-      {'gandr'.split('').map((l, i) => (
-        <span key={i} className="logo-letra" style={{ '--i': i } as React.CSSProperties} aria-hidden>{l}</span>
-      ))}
+      <span aria-hidden>gandr</span>
       <span className="ponto" aria-hidden>.</span>
     </span>
   );
