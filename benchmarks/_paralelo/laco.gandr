@@ -1,0 +1,25 @@
+// Escreve quantos primos há em cada bloco de 250 mil números, com as
+// voltas divididas entre os núcleos.
+função éPrimo(n: inteiro): lógico {
+    se n < 2 { retorna falso }
+    se n % 2 == 0 { retorna n == 2 }
+    var d = 3
+    enquanto d * d <= n {
+        se n % d == 0 { retorna falso }
+        d = d + 2
+    }
+    retorna verdadeiro
+}
+
+função contar(inicio: inteiro, fim: inteiro): inteiro {
+    var k = 0
+    para i de inicio até fim - 1 {
+        se éPrimo(i) { k = k + 1 }
+    }
+    retorna k
+}
+
+const BLOCO = 250000
+paralelo para cada b em 0..16 {
+    escreva("bloco ${b}: ${contar(b * BLOCO, (b + 1) * BLOCO)}")
+}

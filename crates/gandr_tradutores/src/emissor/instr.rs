@@ -62,6 +62,7 @@ impl Emissor<'_> {
                 iteravel,
                 corpo,
                 rotulo,
+                ..
             } => self.para_cada(alvo, iteravel, corpo, rotulo.as_ref(), false),
             InstrK::ParaC {
                 inicio,
@@ -1479,6 +1480,7 @@ impl Emissor<'_> {
                 iteravel,
                 corpo,
                 rotulo,
+                ..
             } => self.para_cada(alvo, iteravel, corpo, rotulo.as_ref(), true),
             InstrK::ParaC {
                 inicio,

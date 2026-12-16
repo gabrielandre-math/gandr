@@ -263,6 +263,102 @@ invertido:   9999 comparações
 Quando não se diz nada, a notação O se refere ao **pior caso**, que é a
 garantia.
 
+## 13.7 Usando todos os núcleos
+
+A notação O diz como o trabalho cresce; ela não muda quando o computador
+tem mais núcleos. Mas o tempo muda: um processador com 8 núcleos faz 8
+coisas ao mesmo tempo. O Gandr tem duas formas de dividir o trabalho entre
+eles.
+
+`tarefa` antes de uma chamada roda a função em outro núcleo, e o programa
+segue sem esperar. `aguardar` espera a tarefa terminar e devolve o
+resultado:
+
+```gandr
+função éPrimo(n: inteiro): lógico {
+    se n < 2 { retorna falso }
+    var d = 2
+    enquanto d * d <= n {
+        se n % d == 0 { retorna falso }
+        d += 1
+    }
+    retorna verdadeiro
+}
+
+função contarPrimos(início: inteiro, fim: inteiro): inteiro {
+    var total = 0
+    para n em início..fim {
+        se éPrimo(n) { total += 1 }
+    }
+    retorna total
+}
+
+var a = tarefa contarPrimos(0, 50000)
+var b = tarefa contarPrimos(50000, 100000)
+escreva("as duas metades estão rodando")
+escreva("primos abaixo de 100000:", aguardar a + aguardar b)
+```
+
+```saida
+as duas metades estão rodando
+primos abaixo de 100000: 9592
+```
+
+`paralelo para cada` divide as voltas de um laço entre os núcleos. O que as
+voltas escrevem aparece na mesma ordem do laço comum, então o programa
+escreve o mesmo com 1 núcleo ou com 16:
+
+```gandr
+função quadrado(n: inteiro): inteiro {
+    retorna n * n
+}
+
+paralelo para cada x em 1..6 {
+    escreva(x, "ao quadrado é", quadrado(x))
+}
+```
+
+```saida
+1 ao quadrado é 1
+2 ao quadrado é 4
+3 ao quadrado é 9
+4 ao quadrado é 16
+5 ao quadrado é 25
+```
+
+Usado como valor, o laço devolve o que o `sustar` levar. Vale o primeiro
+na ordem do laço, mesmo que outro núcleo ache um item depois dele antes:
+
+```gandr
+var nomes = ["Ana", "Bruno", "Carla", "Davi", "Elisa"]
+var primeiro = paralelo para cada nome em nomes {
+    se tamanho(nome) == 5 { sustar nome }
+} senão { "nenhum" }
+escreva(primeiro)
+```
+
+```saida
+Bruno
+```
+
+Cada núcleo trabalha com uma cópia dos dados. Por isso o corpo do laço pode
+ler variáveis de fora, mas não pode mudá-las: cada núcleo mudaria a sua
+cópia, e o resultado dependeria de qual terminou primeiro. O compilador
+recusa (E2210):
+
+```gandr erro
+var soma = 0
+paralelo para cada x em 1..101 {
+    soma += x
+}
+escreva(soma)
+```
+
+Para juntar resultados, divida o trabalho em tarefas e some o que cada uma
+devolve, como no primeiro exemplo. O ganho chega perto do número de núcleos
+quando cada parte faz bastante conta; com partes muito pequenas, o custo de
+copiar os dados entre os núcleos pode ser maior que o da conta.
+
 ## Exercícios resolvidos
 
 **R13.1** Use `contar operações` para descobrir a ordem de crescimento de um
@@ -349,3 +445,6 @@ Exercícios com correção automática: `exercicios/algoritmos2/13_complexidade`
   ordem; `complexidade(f, tamanhos)` devolve só a ordem.
 - O(1) < O(log n) < O(n) < O(n log n) < O(n²) < O(2ⁿ).
 - Laços aninhados multiplicam; em sequência, vale o maior.
+- `tarefa f(x)` e `aguardar` dividem o trabalho entre os núcleos;
+  `paralelo para cada` divide as voltas de um laço, sem mudar a ordem da
+  saída. O tempo cai; a ordem de crescimento continua a mesma.

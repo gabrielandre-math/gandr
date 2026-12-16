@@ -132,6 +132,11 @@ pub fn ligar_nativo(vm: &mut Vm) -> bool {
             return false;
         };
         vm.acelerador = Some(Box::new(n));
+        // as máquinas dos outros núcleos também compilam o que for quente
+        vm.fabrica_acelerador = Some(|| {
+            gandr_nativo::Nativo::novo()
+                .map(|n| Box::new(n) as Box<dyn gandr_vm::acelerador::Acelerador>)
+        });
         if let Some(l) = std::env::var("GANDR_LIMIAR")
             .ok()
             .and_then(|l| l.parse().ok())

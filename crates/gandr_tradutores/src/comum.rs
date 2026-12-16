@@ -713,6 +713,7 @@ impl Escopos<'_> {
     fn expr(&mut self, e: &Expr) {
         match &e.tipo {
             ExprK::Nome(n) => self.usar(e, n, false),
+            ExprK::Tarefa(x) | ExprK::Aguardar(x) => self.expr(x),
             ExprK::Interpolacao(partes) => {
                 for p in partes {
                     if let ParteInterp::Expr { expr, .. } = p {

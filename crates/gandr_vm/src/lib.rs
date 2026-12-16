@@ -19,6 +19,7 @@ pub mod fatia;
 pub mod grande;
 pub mod modulos;
 pub mod observar;
+pub mod paralelo;
 pub mod poo;
 mod rapido;
 pub mod rede;
@@ -130,6 +131,11 @@ pub trait Ambiente {
     fn escrever_erro(&mut self, texto: &str) {
         self.descarregar();
         eprint!("{texto}");
+    }
+    /// `tarefa` e `paralelo para cada` podem usar threads? Só o terminal
+    /// libera: nos testes, no editor e no corretor tudo roda numa máquina.
+    fn nucleos_permitidos(&self) -> bool {
+        false
     }
     /// Há uma pessoa no terminal (para `pausar()` esperar o Enter)?
     fn interativo(&self) -> bool {
@@ -352,6 +358,10 @@ impl Ambiente for Terminal {
         let _ = self.saida.flush();
     }
 
+    fn nucleos_permitidos(&self) -> bool {
+        true
+    }
+
     fn interativo(&self) -> bool {
         use std::io::IsTerminal;
         std::io::stdin().is_terminal() && std::io::stdout().is_terminal()
@@ -430,6 +440,7 @@ impl Ambiente for Captura {
     }
 }
 
+#[derive(Clone, Copy)]
 pub struct DefMetodo {
     pub receptor: u8,
     pub nome: &'static str,
@@ -550,6 +561,11 @@ pub struct Vm {
     /// Chamadas de uma função, ou voltas ao começo de um laço, antes de
     /// consultar o acelerador.
     pub limiar_acelerador: u32,
+    /// Cria o acelerador das máquinas dos outros núcleos (`tarefa` e
+    /// `paralelo para cada`); `None` deixa essas máquinas sem código nativo.
+    pub fabrica_acelerador: Option<paralelo::FabricaAcelerador>,
+    /// Estado de `tarefa` e `paralelo para cada` (criado no primeiro uso).
+    paralelo: Option<Box<paralelo::Estado>>,
 }
 
 thread_local! {
@@ -626,6 +642,8 @@ impl Vm {
             incremento_passos: 0,
             acelerador: None,
             limiar_acelerador: acelerador::LIMIAR_PADRAO,
+            fabrica_acelerador: None,
+            paralelo: None,
         }
     }
 
@@ -816,7 +834,9 @@ impl Vm {
         self.quadros.clear();
         let v = self.pilha.pop().unwrap_or(Valor::Nulo);
         memoria::soltar_todos(std::mem::take(&mut self.pilha));
-        r.map(|_| v)
+        // tarefas que ninguém aguardou terminam e escrevem antes do fim
+        let t = self.concluir_tarefas();
+        r.and(t).map(|_| v)
     }
 
     /// Chama uma função (usado pelas nativas de ordem superior).

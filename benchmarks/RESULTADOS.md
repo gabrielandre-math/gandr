@@ -247,6 +247,52 @@ iguais aos de antes nos 11 programas, com e sem o código nativo:
 `ordenacao` foi de 591 para 330 ms (Python 402) e de 7,3 para 3,0 bilhões
 de instruções (callgrind); nenhum outro programa executa mais instruções.
 
+## Todos os núcleos: `tarefa` e `paralelo para cada` (16/12/2026)
+
+Os programas de `benchmarks/_paralelo/` dividem contas pesadas entre os
+núcleos. A pasta começa com `_` para ficar fora dos testes de conformidade,
+que rodam tudo em modo de depuração. A saída é a mesma com 1 núcleo e com
+4 (conferida com `cmp` contra o `.saida`).
+
+```sh
+cargo build --release -p gandr_cli
+GANDR_NUCLEOS=1 ./target/release/gandr benchmarks/_paralelo/laco.gandr
+./target/release/gandr benchmarks/_paralelo/laco.gandr
+```
+
+Mesma máquina (Intel Xeon 2,10 GHz, 4 núcleos virtuais), tempo total do
+processo:
+
+| Programa | O que faz | 1 núcleo | 4 núcleos | Ganho |
+|---|---|---|---|---|
+| `tarefas` | 8 tarefas contam primos abaixo de 4 milhões | 0,80 s | 0,30 s | 2,7x |
+| `laco` | `paralelo para cada` em 16 blocos de 250 mil números | 0,76 s | 0,29 s | 2,6x |
+| `busca` | primeira quádrupla de primos acima de um trilhão, com `sustar` | 8,5 s | 3,0 s | 2,8x |
+
+O ganho fica abaixo de 4x porque os 4 núcleos são virtuais, de uma máquina
+de nuvem que divide o processador físico com outras, e porque o núcleo
+principal copia os valores para os outros e junta a saída na ordem. Cada núcleo usa o código
+nativo como o principal.
+
+Como funciona, em poucas linhas:
+
+- **Fila de trabalho:** um grupo fixo de fios (um por núcleo, menos o
+  principal) é criado na primeira tarefa e reaproveitado. Cada fio tem a sua
+  máquina virtual, criada uma vez.
+- **Cópias:** os valores vão num pacote sem `Rc` (textos em `Arc<str>`,
+  funções levam o bytecode serializado). O pacote guarda quem aponta para
+  quem, então ciclos e valores repetidos chegam iguais. Classes e funções já
+  enviadas ficam em cache no fio.
+- **Pedaços que crescem:** `paralelo para cada` manda primeiro pedaços de até
+  64 voltas e dobra o tamanho a cada rodada, até um oitavo da parte de cada
+  núcleo. Um laço curto termina cedo, e um longo não gasta tempo na fila.
+- **`sustar`:** a menor volta que parou fica num contador atômico; os
+  núcleos olham esse contador a cada 64 voltas e param se já passaram dele.
+- **Sem `unsafe`:** a troca entre os fios usa `Mutex`, `Condvar` e `Arc` da
+  biblioteca padrão.
+
+Nada da biblioteca escrita em Gandr mudou de lugar nesta etapa.
+
 ## Histórico da máquina virtual
 
 Medido com `gandr medir-desempenho --rodadas 5` (compilação em modo

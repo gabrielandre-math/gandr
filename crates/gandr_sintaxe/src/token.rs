@@ -339,8 +339,8 @@ pub fn palavra_reservada(texto: &str) -> Option<Tk> {
 /// frase "`palavra` faz parte da especificação do Gandr e chega na ...").
 pub fn fase_da_reservada(palavra: &str) -> &'static str {
     match gandr_diagnosticos::sem_acentos(palavra).as_str() {
-        "assincrona" | "aguardar" | "produzir" | "tarefa" => {
-            "versão que trouxer programação assíncrona (por enquanto a palavra só fica reservada)"
+        "assincrona" | "produzir" => {
+            "versão que trouxer funções assíncronas e geradores (por enquanto a palavra só fica reservada)"
         }
         "estrangeira" => "versão que trouxer classes estrangeiras, no nível completo",
         _ => "próxima versão do Gandr",

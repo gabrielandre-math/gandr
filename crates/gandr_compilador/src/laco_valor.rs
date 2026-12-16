@@ -94,3 +94,26 @@ impl Compilador<'_> {
         self.f().lacos_valor[iv].pulos.push(p);
     }
 }
+
+impl Compilador<'_> {
+    /// Depois da chamada de `(paralelo)`: o topo é nulo, ou `[valor]` quando
+    /// um `sustar` encerrou o laço. No laço usado como valor, `[valor]` vira o
+    /// valor do laço e pula o `senão`; senão o resultado é descartado.
+    pub(crate) fn resultado_paralelo(&mut self, span: Span) {
+        let indice = self.f().lacos.len();
+        let Some(iv) = self.laco_valor_de(indice) else {
+            self.emitir(Op::Pop, span);
+            return;
+        };
+        let achou = self.emitir(Op::PuloSeNaoNulo(0), span);
+        let segue = self.emitir(Op::Pulo(0), span);
+        self.remendar(achou);
+        self.constante(Constante::Inteiro(0), span);
+        self.emitir(Op::Indice, span);
+        let slot = self.f().lacos_valor[iv].slot;
+        self.emitir(Op::GuardaLocal(slot), span);
+        let p = self.emitir(Op::Pulo(0), span);
+        self.f().lacos_valor[iv].pulos.push(p);
+        self.remendar(segue);
+    }
+}

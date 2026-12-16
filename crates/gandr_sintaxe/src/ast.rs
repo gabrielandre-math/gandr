@@ -495,6 +495,8 @@ pub enum InstrK {
         iteravel: Expr,
         corpo: Bloco,
         rotulo: Option<Rotulo>,
+        /// `paralelo para cada`: as voltas se dividem entre os núcleos.
+        paralelo: bool,
     },
     ParaC {
         inicio: Option<Box<Instr>>,
@@ -925,6 +927,10 @@ pub enum ExprK {
         tipo: TipoAst,
         negado: bool,
     },
+    /// `tarefa f(args)`: a chamada roda em outro núcleo; o valor é a tarefa.
+    Tarefa(Box<Expr>),
+    /// `aguardar t`: espera a tarefa terminar e dá o resultado dela.
+    Aguardar(Box<Expr>),
     /// Expressão que não pôde ser analisada (o erro já foi registrado).
     Invalida,
 }
