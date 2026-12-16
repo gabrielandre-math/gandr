@@ -8,11 +8,12 @@ use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use gandr_cli::corretor;
-use gandr_cli::exercicio::Exercicio;
 use gandr_lti::json::Json;
 use gandr_lti::rsa::ChavePrivada;
-use gandr_lti::{Config, Exercicios, InfoExercicio, Nota, Servidor};
+use gandr_lti::{Config, Servidor};
+
+mod banco;
+use banco::ExerciciosDoGandr;
 
 use super::{posicionais, valor_de};
 
@@ -146,101 +147,6 @@ fn cmd_chaves(args: &[String]) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// Os exercícios do `lti.toml`, corrigidos pelo corretor do Gandr.
-struct ExerciciosDoGandr {
-    lista: Vec<(String, Exercicio)>,
-    temporaria: PathBuf,
-}
-
-impl ExerciciosDoGandr {
-    fn ler(config: &Config) -> Result<ExerciciosDoGandr, String> {
-        let mut lista = Vec::new();
-        for e in &config.exercicios {
-            let ex = Exercicio::ler(&e.arquivo).map_err(|m| {
-                format!(
-                    "erro E2133: exercício {:?} ({}): {m}",
-                    e.id,
-                    e.arquivo.display()
-                )
-            })?;
-            lista.push((e.id.clone(), ex));
-        }
-        let temporaria = std::env::temp_dir().join(format!("gandr-lti-{}", std::process::id()));
-        Ok(ExerciciosDoGandr { lista, temporaria })
-    }
-
-    fn achar(&self, id: &str) -> Option<&Exercicio> {
-        self.lista.iter().find(|(i, _)| i == id).map(|(_, e)| e)
-    }
-}
-
-impl Exercicios for ExerciciosDoGandr {
-    fn listar(&self) -> Vec<InfoExercicio> {
-        self.lista
-            .iter()
-            .map(|(id, e)| InfoExercicio {
-                id: id.clone(),
-                titulo: e.titulo.clone(),
-            })
-            .collect()
-    }
-
-    fn json_publico(&self, id: &str) -> Option<String> {
-        self.achar(id).map(|e| e.json_publico().escrever())
-    }
-
-    fn corrigir(&self, id: &str, codigo: &str, aluno: &str) -> Result<Nota, String> {
-        let ex = self
-            .achar(id)
-            .ok_or_else(|| format!("exercício {id:?} desconhecido"))?;
-        std::fs::create_dir_all(&self.temporaria).map_err(|e| e.to_string())?;
-        let nome = format!(
-            "{}-{}.gandr",
-            gandr_lti::servidor::nome_de_arquivo(aluno),
-            gandr_lti::aleatorio::identificador(12)?
-        );
-        let arquivo = self.temporaria.join(nome);
-        let limpo = aluno.replace(['\r', '\n'], " ");
-        std::fs::write(&arquivo, format!("// aluno: {limpo}\n{codigo}"))
-            .map_err(|e| e.to_string())?;
-        let correcao = std::thread::scope(|s| {
-            std::thread::Builder::new()
-                .stack_size(64 * 1024 * 1024)
-                .spawn_scoped(s, || corretor::corrigir_resposta(ex, &arquivo))
-                .map_err(|e| e.to_string())?
-                .join()
-                .map_err(|_| "erro interno ao corrigir a resposta".to_string())
-        });
-        let _ = std::fs::remove_file(&arquivo);
-        let c = correcao?;
-        Ok(Nota {
-            nota: c.nota,
-            maximo: 10.0,
-            resumo: resumo(&c),
-        })
-    }
-}
-
-/// "Passou em 3 de 4 testes. ..." para o aluno e para o livro de notas.
-fn resumo(c: &corretor::Correcao) -> String {
-    let mut partes = Vec::new();
-    if c.total() > 0 {
-        partes.push(format!(
-            "Passou em {} de {} {}.",
-            c.passados(),
-            c.total(),
-            if c.total() == 1 { "teste" } else { "testes" }
-        ));
-    }
-    for o in c.observacoes.iter().take(3) {
-        partes.push(format!("{}.", o.trim_end_matches('.')));
-    }
-    if partes.is_empty() {
-        partes.push(format!("Nota {}.", corretor::numero_br(c.nota)));
-    }
-    partes.join(" ")
-}
-
 fn cmd_servir(args: &[String]) -> ExitCode {
     if args.iter().any(|a| a == "--ajuda" || a == "-h") {
         print!("{AJUDA}");
@@ -287,6 +193,9 @@ fn cmd_servir(args: &[String]) -> ExitCode {
             return ExitCode::from(1);
         }
     };
+    for a in &exercicios.avisos {
+        eprintln!("aviso: {a}");
+    }
     if !config.editor.join("index.html").is_file() {
         eprintln!(
             "aviso: o editor web não está em {} (monte com `sh web/montar.sh`)",
@@ -323,7 +232,7 @@ fn cmd_servir(args: &[String]) -> ExitCode {
     let _ = writeln!(
         out,
         "  {} exercício(s), {} plataforma(s); Ctrl+C para parar",
-        config.exercicios.len(),
+        exercicios.quantos(),
         config.plataformas.len()
     );
     let _ = out.flush();
@@ -331,36 +240,4 @@ fn cmd_servir(args: &[String]) -> ExitCode {
     Servidor::novo(config, chave, Box::new(exercicios)).escutar(ouvinte);
     let _ = std::fs::remove_dir_all(temporaria);
     ExitCode::SUCCESS
-}
-
-#[cfg(test)]
-mod testes {
-    use super::*;
-
-    #[test]
-    fn corrige_com_o_corretor_do_gandr() {
-        let raiz = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let toml = format!(
-            "[ferramenta]\nendereco = \"https://gandr.exemplo.edu\"\n\n[[plataforma]]\nemissor = \"https://moodle.exemplo.edu\"\ncliente = \"c\"\nautorizacao = \"https://moodle.exemplo.edu/a\"\ntoken = \"https://moodle.exemplo.edu/t\"\njwks = \"https://moodle.exemplo.edu/j\"\n\n[[exercicio]]\nid = \"soma\"\narquivo = \"{}\"\n",
-            raiz.join("exemplos/exercicios/soma/exercicio.toml").display()
-        );
-        let config = Config::de_texto(&toml, &raiz).unwrap();
-        let ex = ExerciciosDoGandr::ler(&config).unwrap();
-        assert_eq!(ex.listar()[0].titulo, "Soma de uma lista de números");
-        assert!(ex
-            .json_publico("soma")
-            .unwrap()
-            .contains("gandr-exercicio-1"));
-        assert!(ex.json_publico("outro").is_none());
-        let certa = "var n = leia.inteiro()\nvar soma = 0\npara i de 1 até n {\n    soma += leia.inteiro()\n}\nescreva(soma)\n";
-        let n = ex.corrigir("soma", certa, "Ana Lima").unwrap();
-        assert_eq!(n.nota, 10.0, "{}", n.resumo);
-        assert!(n.resumo.starts_with("Passou em"), "{}", n.resumo);
-        let errada = ex.corrigir("soma", "escreva(0)\n", "Bruno").unwrap();
-        assert!(errada.nota < 5.0);
-        let proibida = ex
-            .corrigir("soma", "var n = leia.inteiro()\nvar v: inteiro[] = []\npara i de 1 até n { v.adicionar(leia.inteiro()) }\nescreva(somar(v))\n", "Carla")
-            .unwrap();
-        assert!(proibida.resumo.contains("somar"), "{}", proibida.resumo);
-    }
 }

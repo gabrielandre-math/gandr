@@ -1,0 +1,1177 @@
+//! A API do painel do professor (`/painel/api/...`), em JSON.
+//!
+//! Quem pode: uma sessão de professor aberta pela plataforma (o painel manda
+//! `Authorization: Painel <sessão>`) ou o app de computador do professor, com
+//! a chave que ele gerou no painel (`Authorization: Bearer <chave>`). A
+//! sessão de aluno recebe 403.
+//!
+//! - `GET inicio`: turma, professor, exercícios, provas e a IA do servidor;
+//! - `GET turma`: alunos x exercícios (nota, tentativas, tempo, última atividade);
+//! - `GET aluno?usuario=`: as entregas e as execuções de um aluno;
+//! - `GET travas?exercicio=`: erros mais comuns, testes ocultos que mais
+//!   falham, linhas com mais erros, quem travou e as dicas mandadas;
+//! - `POST dica`: dica para os alunos travados (sem a resposta);
+//! - `GET exercicio?id=`, `POST exercicio/validar`, `POST exercicio/salvar`;
+//! - `POST ia/exercicio`: rascunho da IA do servidor, conferido pelo corretor;
+//! - `GET provas`, `POST prova`, `GET prova?id=`;
+//! - `GET prova/relatorio.csv?id=` e `GET prova/relatorio.pdf?id=`;
+//! - `GET similaridade?exercicio=[&prova=]`;
+//! - `POST chave-app`: chave para o app de computador mandar exercícios.
+
+use super::*;
+use crate::banco::Prova;
+
+/// Quem está no painel.
+struct Professor {
+    turma: String,
+    usuario: String,
+    nome: String,
+}
+
+fn proibido(m: impl Into<String>) -> Falha {
+    Falha {
+        status: 403,
+        codigo: "E2201",
+        mensagem: m.into(),
+    }
+}
+
+fn pedido_ruim(m: impl Into<String>) -> Falha {
+    Falha {
+        status: 400,
+        codigo: "E2201",
+        mensagem: m.into(),
+    }
+}
+
+fn nao_achei(m: impl Into<String>) -> Falha {
+    Falha {
+        status: 404,
+        codigo: "E2201",
+        mensagem: m.into(),
+    }
+}
+
+fn corpo_json(p: &Pedido) -> Result<Json, Falha> {
+    Json::ler(&String::from_utf8_lossy(&p.corpo))
+        .map_err(|e| pedido_ruim(format!("JSON inválido: {e}")))
+}
+
+fn resumo_da_chave(chave: &str) -> String {
+    gandr_pacotes::soma::sha256_bytes(chave.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// O máximo de tentativas da IA até o gabarito passar nos testes.
+const TENTATIVAS_DA_IA: usize = 3;
+
+impl Servidor {
+    pub(super) fn painel(&self, p: &Pedido) -> Resposta {
+        let cors = |r: Resposta| {
+            r.com("Access-Control-Allow-Origin", "*")
+                .com(
+                    "Access-Control-Allow-Headers",
+                    "Authorization, Content-Type",
+                )
+                .com("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+                .com("Cache-Control", "no-store")
+        };
+        if p.metodo == "OPTIONS" {
+            return cors(Resposta::texto(204, ""));
+        }
+        let rota = p.caminho.trim_start_matches("/painel/api/");
+        let r = match self.professor(p) {
+            Err(f) => Err(f),
+            Ok(prof) => self.rota_do_painel(p, rota, &prof),
+        };
+        cors(match r {
+            Ok(r) => r,
+            Err(f) => Resposta::json(
+                f.status,
+                Json::objeto()
+                    .com("erro", f.mensagem.as_str())
+                    .com("codigo", f.codigo)
+                    .escrever(),
+            ),
+        })
+    }
+
+    fn professor(&self, p: &Pedido) -> Result<Professor, Falha> {
+        let b = self.interno.banco.as_ref().ok_or_else(|| {
+            nao_achei("o painel está desligado: o servidor não abriu o banco em `dados`")
+        })?;
+        let auth = p
+            .cabecalho("Authorization")
+            .unwrap_or_default()
+            .trim()
+            .to_string();
+        if let Some(chave) = auth.strip_prefix("Bearer ") {
+            let (turma, usuario, nome) = b
+                .dono_da_chave(&resumo_da_chave(chave.trim()))
+                .ok_or_else(|| recusa("chave do app desconhecida; gere outra no painel"))?;
+            return Ok(Professor {
+                turma,
+                usuario,
+                nome,
+            });
+        }
+        let token = auth
+            .strip_prefix("Painel ")
+            .map(|t| t.trim().to_string())
+            .or_else(|| p.parametro("painel"))
+            .unwrap_or_default();
+        let s = self
+            .estado()
+            .sessoes
+            .get(&token)
+            .cloned()
+            .filter(|s| s.expira > tempo::agora())
+            .ok_or_else(|| recusa("sessão expirada; abra o painel de novo pela plataforma"))?;
+        if s.papel != Papel::Professor {
+            return Err(proibido("o painel é só para professores da turma"));
+        }
+        let turma = s
+            .turma
+            .ok_or_else(|| proibido("a plataforma não mandou a turma (contexto) no lançamento"))?;
+        Ok(Professor {
+            turma,
+            usuario: s.usuario,
+            nome: s.nome,
+        })
+    }
+
+    fn banco(&self) -> &Banco {
+        self.interno
+            .banco
+            .as_ref()
+            .expect("conferido em professor()")
+    }
+
+    fn rota_do_painel(&self, p: &Pedido, rota: &str, prof: &Professor) -> Result<Resposta, Falha> {
+        let json = |j: Json| Ok(Resposta::json(200, j.escrever()));
+        match (p.metodo.as_str(), rota) {
+            ("GET", "inicio") => json(self.p_inicio(prof)?),
+            ("GET", "turma") => json(self.p_turma(prof)?),
+            ("GET", "aluno") => json(self.p_aluno(p, prof)?),
+            ("GET", "travas") => json(self.p_travas(p, prof)?),
+            ("POST", "dica") => json(self.p_dica(p, prof)?),
+            ("GET", "exercicio") => json(self.p_exercicio(p, prof)?),
+            ("POST", "exercicio/validar") => json(self.interno.exercicios.validar(&corpo_json(p)?)),
+            ("POST", "exercicio/salvar") => json(self.p_salvar(p, prof)?),
+            ("POST", "ia/exercicio") => json(self.p_ia(p)?),
+            ("GET", "provas") => json(self.p_provas(prof)?),
+            ("POST", "prova") => json(self.p_gravar_prova(p, prof)?),
+            ("GET", "prova") => json(self.p_prova(p, prof)?),
+            ("GET", "prova/relatorio.csv") => {
+                let (pv, linhas) = self.linhas_do_relatorio(p, prof)?;
+                Ok(
+                    Resposta::nova(200, "text/csv; charset=utf-8", relatorio_csv(&pv, &linhas))
+                        .com(
+                            "Content-Disposition",
+                            &format!("attachment; filename=\"prova-{}.csv\"", pv.id),
+                        ),
+                )
+            }
+            ("GET", "prova/relatorio.pdf") => {
+                let (pv, linhas) = self.linhas_do_relatorio(p, prof)?;
+                let turma = self
+                    .banco()
+                    .titulo_da_turma(&prof.turma)
+                    .unwrap_or_default();
+                Ok(
+                    Resposta::nova(200, "application/pdf", relatorio_pdf(&pv, &turma, &linhas))
+                        .com(
+                            "Content-Disposition",
+                            &format!("attachment; filename=\"prova-{}.pdf\"", pv.id),
+                        ),
+                )
+            }
+            ("GET", "similaridade") => json(self.p_similaridade(p, prof)?),
+            ("POST", "chave-app") => json(self.p_chave_app(prof)?),
+            _ => Err(nao_achei(format!(
+                "rota do painel desconhecida: {} {rota}",
+                p.metodo
+            ))),
+        }
+    }
+
+    fn titulos(&self) -> HashMap<String, String> {
+        self.interno
+            .exercicios
+            .listar()
+            .into_iter()
+            .map(|x| (x.id, x.titulo))
+            .collect()
+    }
+
+    /// Os exercícios que a turma enxerga: os do servidor e os da sua pasta
+    /// (os das outras turmas ficam de fora).
+    fn exercicios_visiveis(&self, turma: &str) -> Vec<Json> {
+        let minha = pasta_da_turma(turma);
+        self.interno
+            .exercicios
+            .listar()
+            .into_iter()
+            .filter(|x| !x.id.starts_with("turma-") || x.id.starts_with(&format!("{minha}/")))
+            .map(|x| {
+                let da_turma = x.id.starts_with(&format!("{minha}/"));
+                Json::objeto()
+                    .com("id", x.id.as_str())
+                    .com("titulo", x.titulo.as_str())
+                    .com("da_turma", da_turma)
+            })
+            .collect()
+    }
+
+    fn p_inicio(&self, prof: &Professor) -> Result<Json, Falha> {
+        let b = self.banco();
+        let provas = b.provas(&prof.turma).map_err(interno)?;
+        Ok(Json::objeto()
+            .com(
+                "turma",
+                Json::objeto()
+                    .com("titulo", b.titulo_da_turma(&prof.turma).unwrap_or_default())
+                    .com("pasta", pasta_da_turma(&prof.turma)),
+            )
+            .com("professor", prof.nome.as_str())
+            .com(
+                "exercicios",
+                Json::Lista(self.exercicios_visiveis(&prof.turma)),
+            )
+            .com(
+                "provas",
+                Json::Lista(provas.iter().map(Prova::json).collect()),
+            )
+            .com("ia", self.interno.exercicios.ia().unwrap_or(Json::Nulo))
+            .com("agora", tempo::agora()))
+    }
+
+    fn p_turma(&self, prof: &Professor) -> Result<Json, Falha> {
+        let b = self.banco();
+        let titulos = self.titulos();
+        let alunos = b.alunos(&prof.turma).map_err(interno)?;
+        let celulas = b.celulas(&prof.turma).map_err(interno)?;
+        let exercicios: Vec<Json> = b
+            .exercicios_da_turma(&prof.turma)
+            .map_err(interno)?
+            .into_iter()
+            .map(|id| {
+                let t = titulos.get(&id).cloned().unwrap_or_else(|| id.clone());
+                Json::objeto().com("id", id.as_str()).com("titulo", t)
+            })
+            .collect();
+        Ok(Json::objeto()
+            .com("alunos", Json::Lista(alunos))
+            .com("exercicios", Json::Lista(exercicios))
+            .com("celulas", Json::Lista(celulas)))
+    }
+
+    fn p_aluno(&self, p: &Pedido, prof: &Professor) -> Result<Json, Falha> {
+        let usuario = p
+            .parametro("usuario")
+            .ok_or_else(|| pedido_ruim("falta `usuario`"))?;
+        let b = self.banco();
+        let aluno = b
+            .alunos(&prof.turma)
+            .map_err(interno)?
+            .into_iter()
+            .find(|a| a.obter("usuario").and_then(|x| x.texto()) == Some(usuario.as_str()))
+            .ok_or_else(|| nao_achei("este aluno não abriu nenhuma atividade da turma"))?;
+        Ok(Json::objeto()
+            .com("aluno", aluno)
+            .com(
+                "entregas",
+                Json::Lista(
+                    b.entregas_do_aluno(&prof.turma, &usuario)
+                        .map_err(interno)?,
+                ),
+            )
+            .com(
+                "eventos",
+                Json::Lista(b.eventos_do_aluno(&prof.turma, &usuario).map_err(interno)?),
+            ))
+    }
+
+    fn p_travas(&self, p: &Pedido, prof: &Professor) -> Result<Json, Falha> {
+        let ex = p
+            .parametro("exercicio")
+            .ok_or_else(|| pedido_ruim("falta `exercicio`"))?;
+        let b = self.banco();
+        let t = &prof.turma;
+        let mut erros = Vec::new();
+        for e in b.erros_comuns(t, &ex, 5).map_err(interno)? {
+            let codigo = e
+                .obter("erro")
+                .and_then(|x| x.texto())
+                .unwrap_or_default()
+                .to_string();
+            let travados = b.travados(t, &ex, &codigo).map_err(interno)?;
+            erros.push(
+                Json::objeto()
+                    .com("codigo", codigo.as_str())
+                    .com(
+                        "titulo",
+                        gandr_diagnosticos::titulo_do_codigo(&codigo).unwrap_or(""),
+                    )
+                    .com("alunos", e.obter("alunos").cloned().unwrap_or(Json::Nulo))
+                    .com("vezes", e.obter("vezes").cloned().unwrap_or(Json::Nulo))
+                    .com("travados", Json::Lista(travados)),
+            );
+        }
+        // testes ocultos: em quantas das últimas entregas cada um falhou
+        let mut ocultos: Vec<(String, i64, i64)> = Vec::new();
+        let ultimas = b.detalhes_das_ultimas(t, &ex).map_err(interno)?;
+        for d in &ultimas {
+            for c in d.obter("casos").and_then(|x| x.lista()).unwrap_or_default() {
+                if c.obter("oculto").and_then(|x| x.logico()) != Some(true) {
+                    continue;
+                }
+                let nome = c
+                    .obter("nome")
+                    .and_then(|x| x.texto())
+                    .unwrap_or("?")
+                    .to_string();
+                let falhou = c.obter("passou").and_then(|x| x.logico()) != Some(true);
+                match ocultos.iter_mut().find(|o| o.0 == nome) {
+                    Some(o) => {
+                        o.2 += 1;
+                        o.1 += falhou as i64;
+                    }
+                    None => ocultos.push((nome, falhou as i64, 1)),
+                }
+            }
+        }
+        ocultos.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+        let fonte = self.interno.exercicios.fonte(&ex);
+        let codigo = fonte
+            .as_ref()
+            .and_then(|f| {
+                f.obter("arquivo_inicial")
+                    .and_then(|x| x.texto())
+                    .filter(|t| !t.trim().is_empty())
+            })
+            .unwrap_or_default()
+            .to_string();
+        let titulo = self
+            .titulos()
+            .get(&ex)
+            .cloned()
+            .unwrap_or_else(|| ex.clone());
+        Ok(Json::objeto()
+            .com(
+                "exercicio",
+                Json::objeto().com("id", ex.as_str()).com("titulo", titulo),
+            )
+            .com("erros", Json::Lista(erros))
+            .com(
+                "ocultos",
+                Json::Lista(
+                    ocultos
+                        .into_iter()
+                        .map(|(n, f, tot)| {
+                            Json::objeto()
+                                .com("nome", n)
+                                .com("falharam", f)
+                                .com("entregas", tot)
+                        })
+                        .collect(),
+                ),
+            )
+            .com(
+                "linhas",
+                Json::Lista(b.linhas_com_erro(t, &ex).map_err(interno)?),
+            )
+            .com("codigo", codigo)
+            .com(
+                "dicas",
+                Json::Lista(b.dicas_enviadas(t, &ex).map_err(interno)?),
+            ))
+    }
+
+    fn p_dica(&self, p: &Pedido, prof: &Professor) -> Result<Json, Falha> {
+        let j = corpo_json(p)?;
+        let ex = texto_de(&j, "exercicio").ok_or_else(|| pedido_ruim("falta `exercicio`"))?;
+        let texto = texto_de(&j, "texto").unwrap_or_default().trim();
+        if texto.is_empty() || texto.chars().count() > 600 {
+            return Err(pedido_ruim("a dica precisa ter de 1 a 600 letras"));
+        }
+        let alunos: Vec<String> = self
+            .banco()
+            .alunos(&prof.turma)
+            .map_err(interno)?
+            .iter()
+            .filter_map(|a| {
+                a.obter("usuario")
+                    .and_then(|x| x.texto())
+                    .map(str::to_string)
+            })
+            .collect();
+        let usuarios: Vec<String> = j
+            .obter("usuarios")
+            .and_then(|x| x.lista())
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|u| u.texto().map(str::to_string))
+            .filter(|u| alunos.contains(u))
+            .collect();
+        if usuarios.is_empty() {
+            return Err(pedido_ruim("escolha ao menos um aluno da turma"));
+        }
+        let n = self
+            .banco()
+            .mandar_dica(
+                &prof.turma,
+                ex,
+                &usuarios,
+                texto,
+                &prof.nome,
+                tempo::agora(),
+            )
+            .map_err(interno)?;
+        self.registrar(&format!(
+            "dica: {} mandou uma dica em {ex} para {n} aluno(s)",
+            prof.nome
+        ));
+        Ok(Json::objeto().com("enviadas", n as i64))
+    }
+
+    fn p_exercicio(&self, p: &Pedido, prof: &Professor) -> Result<Json, Falha> {
+        let id = p.parametro("id").ok_or_else(|| pedido_ruim("falta `id`"))?;
+        let minha = pasta_da_turma(&prof.turma);
+        if id.starts_with("turma-") && !id.starts_with(&format!("{minha}/")) {
+            return Err(proibido("este exercício é de outra turma"));
+        }
+        self.interno
+            .exercicios
+            .fonte(&id)
+            .ok_or_else(|| nao_achei(format!("o exercício {id:?} não pôde ser lido")))
+    }
+
+    fn p_salvar(&self, p: &Pedido, prof: &Professor) -> Result<Json, Falha> {
+        let j = corpo_json(p)?;
+        let rascunho = j.obter("rascunho").cloned().unwrap_or(j.clone());
+        let minha = pasta_da_turma(&prof.turma);
+        // só regrava os da própria pasta; os do servidor viram uma cópia da turma
+        let id = texto_de(&j, "id").filter(|id| id.starts_with(&format!("{minha}/")));
+        let conferido = self.interno.exercicios.validar(&rascunho);
+        if conferido.obter("ok").and_then(|x| x.logico()) != Some(true) {
+            return Ok(Json::objeto()
+                .com("salvo", false)
+                .com("validacao", conferido));
+        }
+        let novo = self
+            .interno
+            .exercicios
+            .salvar(&minha, &rascunho, id)
+            .map_err(|e| pedido_ruim(format!("não consegui salvar: {e}")))?;
+        self.registrar(&format!("painel: {} salvou o exercício {novo}", prof.nome));
+        Ok(Json::objeto()
+            .com("salvo", true)
+            .com("id", novo.as_str())
+            .com("validacao", conferido))
+    }
+
+    /// Pede o rascunho à IA do servidor e confere o gabarito no corretor;
+    /// se falhar, devolve o resultado à IA e pede de novo.
+    fn p_ia(&self, p: &Pedido) -> Result<Json, Falha> {
+        let mut pedido = corpo_json(p)?;
+        let mut ultimo = Json::Nulo;
+        let mut validacao = Json::Nulo;
+        for tentativa in 1..=TENTATIVAS_DA_IA {
+            let rascunho = self
+                .interno
+                .exercicios
+                .ia_gerar(&pedido)
+                .map_err(|e| Falha {
+                    status: 502,
+                    codigo: "E2201",
+                    mensagem: e,
+                })?;
+            validacao = self.interno.exercicios.validar(&rascunho);
+            let ok = validacao.obter("ok").and_then(|x| x.logico()) == Some(true);
+            ultimo = rascunho;
+            if ok {
+                return Ok(Json::objeto()
+                    .com("rascunho", ultimo)
+                    .com("validacao", validacao)
+                    .com("tentativas", tentativa as i64));
+            }
+            pedido.inserir("anterior", ultimo.clone());
+            pedido.inserir(
+                "problemas",
+                validacao.obter("erros").cloned().unwrap_or(Json::Nulo),
+            );
+        }
+        Ok(Json::objeto()
+            .com("rascunho", ultimo)
+            .com("validacao", validacao)
+            .com("tentativas", TENTATIVAS_DA_IA as i64))
+    }
+
+    fn p_provas(&self, prof: &Professor) -> Result<Json, Falha> {
+        let v = self.banco().provas(&prof.turma).map_err(interno)?;
+        Ok(Json::objeto().com("provas", Json::Lista(v.iter().map(Prova::json).collect())))
+    }
+
+    fn p_gravar_prova(&self, p: &Pedido, prof: &Professor) -> Result<Json, Falha> {
+        let j = corpo_json(p)?;
+        let titulo = texto_de(&j, "titulo")
+            .unwrap_or_default()
+            .trim()
+            .to_string();
+        let inicio = j.obter("inicio").and_then(|x| x.inteiro()).unwrap_or(0);
+        let fim = j.obter("fim").and_then(|x| x.inteiro()).unwrap_or(0);
+        let validos: Vec<String> = self
+            .exercicios_visiveis(&prof.turma)
+            .iter()
+            .filter_map(|x| x.obter("id").and_then(|i| i.texto()).map(str::to_string))
+            .collect();
+        let exercicios: Vec<String> = j
+            .obter("exercicios")
+            .and_then(|x| x.lista())
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|x| x.texto().map(str::to_string))
+            .collect();
+        if titulo.is_empty() {
+            return Err(pedido_ruim("dê um título à prova"));
+        }
+        if fim <= inicio {
+            return Err(pedido_ruim("o fim da prova precisa vir depois do início"));
+        }
+        if exercicios.is_empty() {
+            return Err(pedido_ruim("escolha ao menos uma questão"));
+        }
+        if let Some(x) = exercicios.iter().find(|x| !validos.contains(x)) {
+            return Err(pedido_ruim(format!(
+                "a questão {x:?} não está no banco da turma"
+            )));
+        }
+        let mut prova = Prova {
+            id: j.obter("id").and_then(|x| x.inteiro()).unwrap_or(0),
+            turma: prof.turma.clone(),
+            titulo,
+            inicio,
+            fim,
+            exercicios,
+            aleatoria: j
+                .obter("aleatoria")
+                .and_then(|x| x.logico())
+                .unwrap_or(true),
+            bloquear_colar: j
+                .obter("bloquear_colar")
+                .and_then(|x| x.logico())
+                .unwrap_or(true),
+        };
+        let b = self.banco();
+        if prova.id > 0 {
+            let antiga = b.prova(prova.id).map_err(interno)?;
+            if antiga.as_ref().map(|a| a.turma.as_str()) != Some(prof.turma.as_str()) {
+                return Err(nao_achei("prova não encontrada nesta turma"));
+            }
+            b.atualizar_prova(&prova).map_err(interno)?;
+        } else {
+            prova.id = b.criar_prova(&prova, tempo::agora()).map_err(interno)?;
+        }
+        self.registrar(&format!(
+            "painel: {} gravou a prova {}",
+            prof.nome, prova.titulo
+        ));
+        Ok(prova.json().com("atividade", format!("prova:{}", prova.id)))
+    }
+
+    fn prova_da_turma(&self, p: &Pedido, prof: &Professor) -> Result<Prova, Falha> {
+        let id = p
+            .parametro("id")
+            .or_else(|| p.parametro("prova"))
+            .and_then(|x| x.parse::<i64>().ok())
+            .ok_or_else(|| pedido_ruim("falta o `id` da prova"))?;
+        self.banco()
+            .prova(id)
+            .map_err(interno)?
+            .filter(|pv| pv.turma == prof.turma)
+            .ok_or_else(|| nao_achei("prova não encontrada nesta turma"))
+    }
+
+    /// Uma linha por aluno: notas por questão, total, tempos, colagens,
+    /// saídas e o par mais parecido (os casos suspeitos).
+    fn linhas_da_prova(&self, pv: &Prova) -> Result<Vec<LinhaDaProva>, Falha> {
+        let b = self.banco();
+        let mut parecidos: HashMap<String, (f64, String)> = HashMap::new();
+        for ex in &pv.exercicios {
+            let respostas: Vec<(String, String, String)> = b
+                .ultimas_entregas(&pv.turma, ex, Some(pv.id))
+                .map_err(interno)?
+                .iter()
+                .map(|e| {
+                    let t = |k: &str| {
+                        e.obter(k)
+                            .and_then(|x| x.texto())
+                            .unwrap_or_default()
+                            .to_string()
+                    };
+                    (t("usuario"), t("nome"), t("codigo"))
+                })
+                .collect();
+            if respostas.len() < 2 {
+                continue;
+            }
+            let sim = self.interno.exercicios.similaridade(ex, &respostas);
+            for par in sim
+                .obter("pares")
+                .and_then(|x| x.lista())
+                .unwrap_or_default()
+            {
+                let s = par
+                    .obter("semelhanca")
+                    .and_then(|x| x.numero())
+                    .unwrap_or(0.0);
+                let pessoa = |k: &str, campo: &str| {
+                    par.obter(k)
+                        .and_then(|x| x.obter(campo))
+                        .and_then(|x| x.texto())
+                        .unwrap_or_default()
+                        .to_string()
+                };
+                for (eu, outro) in [("a", "b"), ("b", "a")] {
+                    let u = pessoa(eu, "usuario");
+                    let atual = parecidos.entry(u).or_insert((0.0, String::new()));
+                    if s > atual.0 {
+                        *atual = (s, pessoa(outro, "nome"));
+                    }
+                }
+            }
+        }
+        let mut linhas = Vec::new();
+        for a in b.alunos_da_prova(pv.id).map_err(interno)? {
+            let t = |k: &str| {
+                a.obter(k)
+                    .and_then(|x| x.texto())
+                    .unwrap_or_default()
+                    .to_string()
+            };
+            let n = |k: &str| a.obter(k).and_then(|x| x.inteiro());
+            let usuario = t("usuario");
+            let notas = b.notas_da_prova(pv.id, &usuario).map_err(interno)?;
+            let por_questao: Vec<Option<(f64, f64)>> = pv
+                .exercicios
+                .iter()
+                .map(|ex| {
+                    notas
+                        .iter()
+                        .find(|(e, _, _)| e == ex)
+                        .map(|(_, n, m)| (*n, *m))
+                })
+                .collect();
+            let soma: f64 = por_questao
+                .iter()
+                .flatten()
+                .map(|(n, m)| if *m > 0.0 { n / m } else { 0.0 })
+                .sum();
+            let total = (soma / pv.exercicios.len().max(1) as f64 * 1000.0).round() / 100.0;
+            let (semelhanca, parecido_com) = parecidos
+                .get(&usuario)
+                .cloned()
+                .unwrap_or((0.0, String::new()));
+            linhas.push(LinhaDaProva {
+                usuario,
+                nome: t("nome"),
+                notas: por_questao,
+                total,
+                comecou: n("comecou"),
+                terminou: n("terminou"),
+                colagens: n("colagens").unwrap_or(0),
+                saidas: n("saidas").unwrap_or(0),
+                semelhanca,
+                parecido_com,
+            });
+        }
+        Ok(linhas)
+    }
+
+    fn p_prova(&self, p: &Pedido, prof: &Professor) -> Result<Json, Falha> {
+        let pv = self.prova_da_turma(p, prof)?;
+        let titulos = self.titulos();
+        let linhas = self.linhas_da_prova(&pv)?;
+        let questoes: Vec<Json> = pv
+            .exercicios
+            .iter()
+            .map(|e| {
+                Json::objeto().com("id", e.as_str()).com(
+                    "titulo",
+                    titulos.get(e).cloned().unwrap_or_else(|| e.clone()),
+                )
+            })
+            .collect();
+        Ok(Json::objeto()
+            .com(
+                "prova",
+                pv.json().com("atividade", format!("prova:{}", pv.id)),
+            )
+            .com("questoes", Json::Lista(questoes))
+            .com(
+                "alunos",
+                Json::Lista(linhas.iter().map(LinhaDaProva::json).collect()),
+            ))
+    }
+
+    fn linhas_do_relatorio(
+        &self,
+        p: &Pedido,
+        prof: &Professor,
+    ) -> Result<(Prova, Vec<LinhaDaProva>), Falha> {
+        let pv = self.prova_da_turma(p, prof)?;
+        let linhas = self.linhas_da_prova(&pv)?;
+        Ok((pv, linhas))
+    }
+
+    fn p_similaridade(&self, p: &Pedido, prof: &Professor) -> Result<Json, Falha> {
+        let ex = p
+            .parametro("exercicio")
+            .ok_or_else(|| pedido_ruim("falta `exercicio`"))?;
+        let prova = match p.parametro("prova") {
+            Some(_) => Some(self.prova_da_turma(p, prof)?.id),
+            None => None,
+        };
+        let respostas: Vec<(String, String, String)> = self
+            .banco()
+            .ultimas_entregas(&prof.turma, &ex, prova)
+            .map_err(interno)?
+            .iter()
+            .map(|e| {
+                let t = |k: &str| {
+                    e.obter(k)
+                        .and_then(|x| x.texto())
+                        .unwrap_or_default()
+                        .to_string()
+                };
+                (t("usuario"), t("nome"), t("codigo"))
+            })
+            .collect();
+        let mut j = self.interno.exercicios.similaridade(&ex, &respostas);
+        j.inserir("respostas", respostas.len() as i64);
+        Ok(j)
+    }
+
+    fn p_chave_app(&self, prof: &Professor) -> Result<Json, Falha> {
+        let chave = format!("gandr_{}", aleatorio::identificador(40).map_err(interno)?);
+        self.banco()
+            .guardar_chave_app(
+                &resumo_da_chave(&chave),
+                &prof.turma,
+                &prof.usuario,
+                &prof.nome,
+                tempo::agora(),
+            )
+            .map_err(interno)?;
+        Ok(Json::objeto()
+            .com("chave", chave)
+            .com("endereco", self.interno.config.endereco.as_str()))
+    }
+}
+
+/// Uma linha do resultado da prova.
+struct LinhaDaProva {
+    usuario: String,
+    nome: String,
+    notas: Vec<Option<(f64, f64)>>,
+    total: f64,
+    comecou: Option<i64>,
+    terminou: Option<i64>,
+    colagens: i64,
+    saidas: i64,
+    semelhanca: f64,
+    parecido_com: String,
+}
+
+/// A partir de quanto a semelhança com outra resposta entra nos suspeitos.
+const SEMELHANCA_SUSPEITA: f64 = 0.8;
+
+impl LinhaDaProva {
+    fn suspeitas(&self) -> Vec<String> {
+        let mut v = Vec::new();
+        if self.colagens > 0 {
+            v.push(format!("{} colagem(ns) de fora recusada(s)", self.colagens));
+        }
+        if self.saidas > 0 {
+            v.push(format!("saiu da janela {} vez(es)", self.saidas));
+        }
+        if self.semelhanca >= SEMELHANCA_SUSPEITA {
+            v.push(format!(
+                "resposta {}% parecida com a de {}",
+                (self.semelhanca * 100.0).round(),
+                self.parecido_com
+            ));
+        }
+        v
+    }
+
+    fn json(&self) -> Json {
+        Json::objeto()
+            .com("usuario", self.usuario.as_str())
+            .com("nome", self.nome.as_str())
+            .com(
+                "notas",
+                Json::Lista(
+                    self.notas
+                        .iter()
+                        .map(|n| match n {
+                            Some((n, m)) => Json::objeto().com("nota", *n).com("maximo", *m),
+                            None => Json::Nulo,
+                        })
+                        .collect(),
+                ),
+            )
+            .com("total", self.total)
+            .com("comecou", self.comecou)
+            .com("terminou", self.terminou)
+            .com("colagens", self.colagens)
+            .com("saidas", self.saidas)
+            .com("semelhanca", self.semelhanca)
+            .com("parecido_com", self.parecido_com.as_str())
+            .com(
+                "suspeitas",
+                Json::Lista(self.suspeitas().into_iter().map(Json::from).collect()),
+            )
+    }
+}
+
+fn numero_br(x: f64) -> String {
+    let t = format!("{:.2}", x);
+    let t = t.trim_end_matches('0').trim_end_matches('.');
+    t.replace('.', ",")
+}
+
+fn hora(t: Option<i64>) -> String {
+    t.map(|t| {
+        tempo::iso8601(t)
+            .replace('T', " ")
+            .trim_end_matches('Z')
+            .to_string()
+    })
+    .unwrap_or_default()
+}
+
+fn duracao(linha: &LinhaDaProva) -> String {
+    match (linha.comecou, linha.terminou) {
+        (Some(a), Some(b)) if b >= a => format!("{} min", (b - a + 59) / 60),
+        _ => String::new(),
+    }
+}
+
+fn campo_csv(t: &str) -> String {
+    if t.contains([';', '"', '\n']) {
+        format!("\"{}\"", t.replace('"', "\"\""))
+    } else {
+        t.to_string()
+    }
+}
+
+/// A planilha da prova (separada por ponto e vírgula, como o Excel em pt-BR abre).
+fn relatorio_csv(pv: &Prova, linhas: &[LinhaDaProva]) -> String {
+    let mut s = String::from("\u{feff}aluno");
+    for (i, _) in pv.exercicios.iter().enumerate() {
+        s.push_str(&format!(";questão {}", i + 1));
+    }
+    s.push_str(";nota de 0 a 10;começou (UTC);terminou (UTC);duração;colagens;saídas da janela;semelhança;parecida com;casos suspeitos\n");
+    for l in linhas {
+        s.push_str(&campo_csv(&l.nome));
+        for n in &l.notas {
+            s.push(';');
+            if let Some((n, m)) = n {
+                s.push_str(&format!("{} de {}", numero_br(*n), numero_br(*m)));
+            }
+        }
+        s.push_str(&format!(
+            ";{};{};{};{};{};{};{}%;{};{}\n",
+            numero_br(l.total),
+            hora(l.comecou),
+            hora(l.terminou),
+            duracao(l),
+            l.colagens,
+            l.saidas,
+            (l.semelhanca * 100.0).round(),
+            campo_csv(&l.parecido_com),
+            campo_csv(&l.suspeitas().join("; "))
+        ));
+    }
+    s
+}
+
+// ----- PDF ----------------------------------------------------------------------------
+//
+// PDF 1.4 escrito à mão: Helvetica com WinAnsiEncoding (cobre os acentos do
+// português), páginas A4 retratadas, uma tabela simples.
+
+fn texto_pdf(t: &str) -> String {
+    let mut s = String::new();
+    for ch in t.chars() {
+        let c = ch as u32;
+        match ch {
+            '(' | ')' | '\\' => {
+                s.push('\\');
+                s.push(ch);
+            }
+            _ if (32..127).contains(&c) => s.push(ch),
+            _ if (160..256).contains(&c) => s.push_str(&format!("\\{c:03o}")),
+            _ => s.push('?'),
+        }
+    }
+    s
+}
+
+/// Largura aproximada de um texto em Helvetica (em pontos).
+fn largura(t: &str, corpo: f64) -> f64 {
+    t.chars()
+        .map(|c| match c {
+            'i' | 'l' | 'j' | '.' | ',' | ':' | ';' | '\'' | '|' | ' ' => 0.28,
+            'm' | 'w' | 'M' | 'W' => 0.83,
+            c if c.is_uppercase() => 0.67,
+            c if c.is_ascii_digit() => 0.556,
+            _ => 0.52,
+        })
+        .sum::<f64>()
+        * corpo
+}
+
+fn cortar(t: &str, max: f64, corpo: f64) -> String {
+    if largura(t, corpo) <= max {
+        return t.to_string();
+    }
+    let mut s = String::new();
+    for c in t.chars() {
+        if largura(&format!("{s}{c}..."), corpo) > max {
+            break;
+        }
+        s.push(c);
+    }
+    format!("{}...", s.trim_end())
+}
+
+/// Escreve um texto na página: (página, x, y, tamanho, negrito, texto, cinza).
+type Escrita<'a> = dyn FnMut(&mut String, f64, f64, f64, bool, &str, bool) + 'a;
+
+fn relatorio_pdf(pv: &Prova, turma: &str, linhas: &[LinhaDaProva]) -> Vec<u8> {
+    const ALTURA: f64 = 842.0;
+    const MARGEM: f64 = 40.0;
+    let mut paginas: Vec<String> = Vec::new();
+    let mut atual = String::new();
+    let mut y = ALTURA - MARGEM;
+    let mut escrever =
+        |atual: &mut String, x: f64, y: f64, corpo: f64, negrito: bool, t: &str, cinza: bool| {
+            let cor = if cinza {
+                "0.42 0.42 0.4 rg"
+            } else {
+                "0.086 0.086 0.078 rg"
+            };
+            atual.push_str(&format!(
+                "BT {cor} /{} {corpo} Tf {x:.1} {y:.1} Td ({}) Tj ET\n",
+                if negrito { "F2" } else { "F1" },
+                texto_pdf(t)
+            ));
+        };
+    escrever(&mut atual, MARGEM, y, 18.0, true, &pv.titulo, false);
+    y -= 20.0;
+    let janela = format!(
+        "{}  {} a {} (UTC)",
+        turma,
+        hora(Some(pv.inicio)),
+        hora(Some(pv.fim))
+    );
+    escrever(&mut atual, MARGEM, y, 10.0, false, &janela, true);
+    y -= 14.0;
+    let media = if linhas.is_empty() {
+        0.0
+    } else {
+        linhas.iter().map(|l| l.total).sum::<f64>() / linhas.len() as f64
+    };
+    let resumo = format!(
+        "{} alunos, média {}, {} com casos para revisar",
+        linhas.len(),
+        numero_br(media),
+        linhas.iter().filter(|l| !l.suspeitas().is_empty()).count()
+    );
+    escrever(&mut atual, MARGEM, y, 10.0, false, &resumo, true);
+    y -= 26.0;
+    // colunas: aluno, nota, duração, colagens, saídas, semelhança
+    let colunas = [
+        (MARGEM, "Aluno"),
+        (250.0, "Nota"),
+        (300.0, "Duração"),
+        (360.0, "Colagens"),
+        (420.0, "Saídas"),
+        (470.0, "Semelhança"),
+    ];
+    let cabecalho = |atual: &mut String, y: f64, escrever: &mut Escrita| {
+        for (x, t) in colunas {
+            escrever(atual, x, y, 9.0, true, t, false);
+        }
+        atual.push_str(&format!(
+            "0.85 0.84 0.82 RG 0.6 w {MARGEM} {:.1} m {:.1} {:.1} l S\n",
+            y - 5.0,
+            595.0 - MARGEM,
+            y - 5.0
+        ));
+    };
+    cabecalho(&mut atual, y, &mut escrever);
+    y -= 20.0;
+    for l in linhas {
+        let suspeitas = l.suspeitas();
+        let altura = 16.0 + if suspeitas.is_empty() { 0.0 } else { 12.0 };
+        if y - altura < MARGEM {
+            paginas.push(std::mem::take(&mut atual));
+            y = ALTURA - MARGEM;
+            cabecalho(&mut atual, y, &mut escrever);
+            y -= 20.0;
+        }
+        escrever(
+            &mut atual,
+            colunas[0].0,
+            y,
+            10.0,
+            false,
+            &cortar(&l.nome, 200.0, 10.0),
+            false,
+        );
+        escrever(
+            &mut atual,
+            colunas[1].0,
+            y,
+            10.0,
+            true,
+            &numero_br(l.total),
+            false,
+        );
+        escrever(&mut atual, colunas[2].0, y, 10.0, false, &duracao(l), false);
+        escrever(
+            &mut atual,
+            colunas[3].0,
+            y,
+            10.0,
+            false,
+            &l.colagens.to_string(),
+            false,
+        );
+        escrever(
+            &mut atual,
+            colunas[4].0,
+            y,
+            10.0,
+            false,
+            &l.saidas.to_string(),
+            false,
+        );
+        let sim = if l.semelhanca > 0.0 {
+            format!("{}%", (l.semelhanca * 100.0).round())
+        } else {
+            String::new()
+        };
+        escrever(&mut atual, colunas[5].0, y, 10.0, false, &sim, false);
+        if !suspeitas.is_empty() {
+            y -= 12.0;
+            let t = cortar(
+                &format!("Revisar: {}", suspeitas.join("; ")),
+                595.0 - 2.0 * MARGEM - 10.0,
+                8.5,
+            );
+            escrever(&mut atual, MARGEM + 10.0, y, 8.5, false, &t, true);
+        }
+        y -= 16.0;
+    }
+    paginas.push(atual);
+    montar_pdf(&paginas)
+}
+
+fn montar_pdf(paginas: &[String]) -> Vec<u8> {
+    let mut objetos: Vec<String> = Vec::new();
+    // 1 catálogo, 2 páginas, 3 fonte normal, 4 fonte negrito, depois (página, conteúdo) por página
+    let n = paginas.len();
+    let filhos: Vec<String> = (0..n).map(|i| format!("{} 0 R", 5 + 2 * i)).collect();
+    objetos.push("<< /Type /Catalog /Pages 2 0 R >>".into());
+    objetos.push(format!(
+        "<< /Type /Pages /Kids [{}] /Count {n} >>",
+        filhos.join(" ")
+    ));
+    objetos.push(
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>".into(),
+    );
+    objetos.push(
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>"
+            .into(),
+    );
+    for (i, conteudo) in paginas.iter().enumerate() {
+        objetos.push(format!(
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents {} 0 R >>",
+            6 + 2 * i
+        ));
+        objetos.push(format!(
+            "<< /Length {} >>\nstream\n{conteudo}endstream",
+            conteudo.len()
+        ));
+    }
+    let mut pdf = b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n".to_vec();
+    let mut posicoes = Vec::new();
+    for (i, o) in objetos.iter().enumerate() {
+        posicoes.push(pdf.len());
+        pdf.extend_from_slice(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
+    }
+    let xref = pdf.len();
+    pdf.extend_from_slice(
+        format!("xref\n0 {}\n0000000000 65535 f \n", objetos.len() + 1).as_bytes(),
+    );
+    for p in posicoes {
+        pdf.extend_from_slice(format!("{p:010} 00000 n \n").as_bytes());
+    }
+    pdf.extend_from_slice(
+        format!(
+            "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n",
+            objetos.len() + 1
+        )
+        .as_bytes(),
+    );
+    pdf
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn pdf_com_acentos_e_varias_paginas() {
+        let pv = Prova {
+            id: 3,
+            turma: "t".into(),
+            titulo: "Prova 1 (laços)".into(),
+            inicio: 0,
+            fim: 3600,
+            exercicios: vec!["a".into()],
+            aleatoria: true,
+            bloquear_colar: true,
+        };
+        let linhas: Vec<LinhaDaProva> = (0..80)
+            .map(|i| LinhaDaProva {
+                usuario: format!("u{i}"),
+                nome: format!("Érica Paiva {i}"),
+                notas: vec![Some((7.5, 10.0))],
+                total: 7.5,
+                comecou: Some(10),
+                terminou: Some(1300),
+                colagens: (i % 7 == 0) as i64,
+                saidas: 0,
+                semelhanca: 0.0,
+                parecido_com: String::new(),
+            })
+            .collect();
+        let pdf = relatorio_pdf(&pv, "Algoritmos 1", &linhas);
+        let texto = String::from_utf8_lossy(&pdf);
+        assert!(texto.starts_with("%PDF-1.4"));
+        assert!(texto.contains("/Count 3"));
+        assert!(texto.contains("\\311rica")); // É em WinAnsi
+        assert!(texto.contains("la\\347os"));
+        let csv = relatorio_csv(&pv, &linhas[..2]);
+        assert!(csv.contains("Érica Paiva 0;7,5 de 10;7,5;"));
+        assert!(csv.contains("1 colagem(ns) de fora recusada(s)"));
+    }
+}
