@@ -4,10 +4,10 @@
 // primeira célula diferente e a linha de código que a mudou.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as Switch from '@radix-ui/react-switch';
-import { Table2, Download, CheckCheck, TriangleAlert } from 'lucide-react';
+import { Table2, Download, CheckCheck, TriangleAlert, ChevronUp, ChevronDown, ArrowRight } from 'lucide-react';
 import { useEstado, type CelulaMesa, type LinhaMesa } from '../estado';
 import * as c from '../controle';
-import { Botao } from '../componentes/ui';
+import { Botao, BotaoIcone } from '../componentes/ui';
 import { Vazio } from './comum';
 
 /** Linhas que o modo conferir pede para preencher. */
@@ -33,6 +33,97 @@ export function mesmoValor(esperado: string, digitado: string) {
 
 const chaveDe = (passo: number, coluna: string) => `${passo}|${coluna}`;
 const saidaDaLinha = (l: LinhaMesa) => l.saida.replace(/\n$/, '');
+
+/** "f.x" é a variável x dentro da função f. */
+function partes(coluna: string) {
+  const ponto = coluna.lastIndexOf('.');
+  return ponto < 0 ? { nome: coluna, funcao: '' } : { nome: coluna.slice(ponto + 1), funcao: coluna.slice(0, ponto) };
+}
+
+/** O texto da linha de código, sem o recuo. */
+function codigoDaLinha(arquivo: string, linha: number) {
+  const nome = arquivo || c.atual()?.principal;
+  const texto = nome ? c.textoDe(nome) : '';
+  return (texto.split('\n')[linha - 1] ?? '').trim();
+}
+
+/** As mudanças de uma linha da tabela, uma por variável (ou por casa do vetor). */
+type Mudanca = { alvo: string; funcao: string; antes: string | null; depois: string };
+function mudancas(l: LinhaMesa, antes: Map<string, CelulaMesa>): Mudanca[] {
+  const lista: Mudanca[] = [];
+  for (const v of l.valores) {
+    const { nome, funcao } = partes(v.coluna);
+    const a = antes.get(v.coluna);
+    const g = v.grade;
+    const ga = a?.grade;
+    if (g && ga && g.tipo === 'vetor' && ga.tipo === 'vetor' && g.itens.length === ga.itens.length) {
+      const trocas = g.itens.map((x, k) => (x !== ga.itens[k] ? k : -1)).filter((k) => k >= 0);
+      if (trocas.length && trocas.length <= 3) {
+        for (const k of trocas) lista.push({ alvo: `${nome}[${k}]`, funcao, antes: ga.itens[k], depois: g.itens[k] });
+        continue;
+      }
+    }
+    if (g && ga && g.tipo === 'matriz' && ga.tipo === 'matriz' && g.linhas.length === ga.linhas.length) {
+      const trocas: [number, number][] = [];
+      g.linhas.forEach((li, i) => li.forEach((x, j) => { if (ga.linhas[i]?.[j] !== x) trocas.push([i, j]); }));
+      if (trocas.length && trocas.length <= 3) {
+        for (const [i, j] of trocas) lista.push({ alvo: `${nome}[${i}][${j}]`, funcao, antes: ga.linhas[i]?.[j] ?? null, depois: g.linhas[i][j] });
+        continue;
+      }
+    }
+    lista.push({ alvo: nome, funcao, antes: a ? a.texto : null, depois: v.texto });
+  }
+  return lista;
+}
+
+/** O passo em foco: a linha de código, o que ela mudou (de quanto para quanto) e o que escreveu. */
+function PassoAtual({ linhas, atual, antes, variosArquivos }: { linhas: LinhaMesa[]; atual: number; antes: Map<string, CelulaMesa>[]; variosArquivos: boolean }) {
+  const foco = Math.max(0, atual);
+  const l = linhas[foco];
+  if (!l) return null;
+  const lista = mudancas(l, antes[foco]);
+  const codigo = codigoDaLinha(l.arquivo, l.linha);
+  const ir = (k: number) => linhas[k] && c.irParaLinhaDaMesa(linhas[k]);
+  return (
+    <section className="mesa-foco" id="mesaFoco" aria-live="polite">
+      <div className="mesa-foco-topo">
+        <span className="mesa-foco-onde">
+          Linha <strong>{l.linha}</strong>
+          {variosArquivos && <> de {l.arquivo.replace(/^.*\//, '')}</>}
+        </span>
+        <span className="mesa-foco-conta" id="mesaFocoConta">
+          mudança {(foco + 1).toLocaleString('pt-BR')} de {linhas.length.toLocaleString('pt-BR')}
+        </span>
+        <BotaoIcone rotulo="Mudança anterior" teclas={['↑']} icone={<ChevronUp size={15} />} onClick={() => ir(foco - 1)} disabled={atual <= 0} id="mesaAnterior" />
+        <BotaoIcone rotulo="Próxima mudança" teclas={['↓']} icone={<ChevronDown size={15} />} onClick={() => ir(atual < 0 ? 0 : foco + 1)} disabled={atual >= linhas.length - 1} id="mesaProxima" />
+      </div>
+      <pre className="mesa-foco-codigo"><code>{codigo || ' '}</code></pre>
+      <ul className="mesa-foco-mudancas">
+        {lista.map((m) => (
+          <li key={m.alvo + m.funcao}>
+            <code className="mesa-foco-alvo">{m.alvo}</code>
+            {m.funcao && <span className="mesa-funcao-inline">em {m.funcao}</span>}
+            {m.antes === null ? (
+              <span className="mesa-foco-novo">passa a existir com</span>
+            ) : (
+              <>
+                <code className="mesa-foco-antes">{m.antes}</code>
+                <ArrowRight size={13} className="mesa-foco-seta" aria-label="vira" />
+              </>
+            )}
+            <code className="mesa-foco-depois">{m.depois}</code>
+          </li>
+        ))}
+        {l.saida && (
+          <li>
+            <span className="mesa-foco-novo">escreve</span>
+            <code className="mesa-foco-depois">{saidaDaLinha(l)}</code>
+          </li>
+        )}
+      </ul>
+    </section>
+  );
+}
 
 function Cabecalho({ coluna }: { coluna: string }) {
   const ponto = coluna.lastIndexOf('.');
@@ -130,6 +221,16 @@ export function Mesa() {
     });
   }, [linhas]);
 
+  // o valor de cada coluna depois de cada linha: a tabela repete o valor que
+  // continua (mais claro) e destaca só o que mudou
+  const vigentes = useMemo(() => {
+    const agora = new Map<string, CelulaMesa>();
+    return linhas.map((l) => {
+      for (const v of l.valores) agora.set(v.coluna, v);
+      return new Map(agora);
+    });
+  }, [linhas]);
+
   // a linha da tabela do passo atual da linha do tempo
   const atual = useMemo(() => {
     let k = -1;
@@ -189,10 +290,26 @@ export function Mesa() {
   const celula = (l: LinhaMesa, i: number, coluna: string, esperado: CelulaMesa | null, textoEsperado: string) => {
     const chave = chaveDe(l.passo, coluna);
     if (!conferindo) {
-      if (!esperado) return <td key={coluna} className="mesa-vazia" />;
+      if (!esperado) {
+        const mantido = i > 0 ? vigentes[i - 1].get(coluna) : undefined;
+        if (!mantido) return <td key={coluna} className="mesa-vazia" />;
+        return (
+          <td key={coluna} className="mesa-mantido" title="não mudou nesta linha">
+            {mantido.grade ? <Grade cel={mantido} /> : <code>{mantido.texto}</code>}
+          </td>
+        );
+      }
+      const antigo = anteriores[i].get(coluna);
       return (
-        <td key={coluna} className="mesa-valor">
-          {esperado.grade ? <Grade cel={esperado} antes={anteriores[i].get(coluna)} /> : <code>{textoEsperado}</code>}
+        <td key={coluna} className="mesa-valor" title={antigo ? `antes: ${antigo.texto}` : 'primeiro valor'}>
+          {esperado.grade ? (
+            <Grade cel={esperado} antes={antigo} />
+          ) : (
+            <span className="mesa-troca">
+              {antigo && <s className="mesa-antigo">{antigo.texto}</s>}
+              <code>{textoEsperado}</code>
+            </span>
+          )}
         </td>
       );
     }
@@ -217,7 +334,19 @@ export function Mesa() {
   };
 
   return (
-    <div className="painel-mesa" id="mesaConteudo">
+    <div
+      className="painel-mesa"
+      id="mesaConteudo"
+      onKeyDown={(e) => {
+        if (conferindo || (e.target as HTMLElement).closest('input, [role="switch"]')) return;
+        const d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+        const alvo = linhas[atual < 0 ? 0 : atual + d];
+        if (!d || !alvo) return;
+        e.preventDefault();
+        e.stopPropagation();
+        c.irParaLinhaDaMesa(alvo);
+      }}
+    >
       <div className="mesa-barra">
         <span className="mesa-conta" id="mesaConta">
           {conferindo
@@ -273,11 +402,16 @@ export function Mesa() {
         </div>
       )}
 
+      {!conferindo && linhas.length > 0 && (
+        <PassoAtual linhas={linhas} atual={atual} antes={anteriores} variosArquivos={variosArquivos} />
+      )}
+
       <div className="mesa-rolagem">
         <table className="mesa-tabela" id="mesaTabela">
           <thead>
             <tr>
               <th scope="col" className="mesa-num">linha</th>
+              <th scope="col" className="mesa-codigo">código</th>
               {colunas.map((col) => (
                 <Cabecalho key={col} coluna={col} />
               ))}
@@ -291,7 +425,8 @@ export function Mesa() {
                 <tr
                   key={l.passo}
                   data-i={i}
-                  className={`${i === atual && !conferindo ? 'atual' : ''} ${erro?.passo === l.passo ? 'com-erro' : ''}`}
+                  className={`${i === atual && !conferindo ? 'atual' : ''} ${!conferindo && atual >= 0 && i > atual ? 'futura' : ''} ${erro?.passo === l.passo ? 'com-erro' : ''}`}
+                  aria-current={i === atual && !conferindo ? 'step' : undefined}
                   onClick={(e) => {
                     if ((e.target as HTMLElement).closest('input, button')) return;
                     c.irParaLinhaDaMesa(l);
@@ -302,6 +437,9 @@ export function Mesa() {
                       {l.linha}
                       {variosArquivos && <span className="mesa-arquivo">{nomeCurto(l.arquivo)}</span>}
                     </button>
+                  </td>
+                  <td className="mesa-codigo">
+                    <code>{codigoDaLinha(l.arquivo, l.linha)}</code>
                   </td>
                   {colunas.map((col) => {
                     const v = porColuna.get(col) ?? null;
