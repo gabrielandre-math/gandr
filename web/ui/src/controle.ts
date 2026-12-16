@@ -1,0 +1,1372 @@
+// O cérebro do editor: projetos, arquivos, verificação, execução, passo a
+// passo, diagramas, exercícios, terminal e testes. Os componentes React só
+// leem o estado (estado.ts) e chamam as funções daqui.
+import type { EditorState } from '@codemirror/state';
+import { toast } from 'sonner';
+import { Trabalhador, ENTRADA_BLOQUEANTE, type ErroParado } from './nucleo';
+import { definir, ler, PREFERENCIAS_PADRAO, ABAS, type Aba, type Diagnostico, type Preferencias, type DadosExercicio, type CaixaDeErro, type LinhaTerminal } from './estado';
+import { GP, GE, GC, GD, type Projeto, type Arquivo, type Exemplo, type Trecho } from './legado';
+import * as ed from './editor/editor';
+import { baixar, lerArquivo, lembrar, recordar, nomeDeArquivo, hash, nomeBase, semAcentos, copiar, escolherArquivo, plural } from './util';
+
+const MAX_PASSOS_RASTRO = 5000;
+const LIMITE_EXECUCAO = 200000000;
+export const NIVEIS = ['completo', 'algoritmos1', 'algoritmos2', 'poo', 'estruturas'];
+const PESO: Record<string, number> = { dica: 1, aviso: 2, erro: 3 };
+
+export function aviso(texto: string, ms = 3500) {
+  toast(texto, { duration: ms });
+}
+
+// ===== preferências =========================================================================
+
+function lerPreferencias(): Preferencias {
+  try {
+    const p = JSON.parse(recordar('gandr.preferencias') || '{}');
+    return Object.assign({}, PREFERENCIAS_PADRAO, p && typeof p === 'object' ? p : {});
+  } catch {
+    return { ...PREFERENCIAS_PADRAO };
+  }
+}
+
+function guardarPreferencias() {
+  lembrar('gandr.preferencias', JSON.stringify(ler().preferencias));
+}
+
+export function mudarPreferencias(mudanca: Partial<Preferencias>) {
+  const p = { ...ler().preferencias, ...mudanca };
+  p.tamanhoFonte = Math.min(24, Math.max(11, Math.round(Number(p.tamanhoFonte) || 14)));
+  if (!NIVEIS.includes(p.nivelPadrao)) p.nivelPadrao = 'completo';
+  definir({ preferencias: p });
+  const css = document.documentElement.style;
+  css.setProperty('--tam-codigo', `${p.tamanhoFonte}px`);
+  css.setProperty('--altura-linha', `${Math.round(p.tamanhoFonte * 1.5)}px`);
+  guardarPreferencias();
+}
+
+export function preferenciasPadrao() {
+  const { ultimoProjeto, painel } = ler().preferencias;
+  mudarPreferencias({ ...PREFERENCIAS_PADRAO, ultimoProjeto, painel });
+}
+
+// ===== diálogos ==============================================================================
+
+export function pedirTexto(o: { titulo: string; rotulo: string; valor: string; botao: string; validar?: (t: string) => { nome?: string; erro?: string } }) {
+  return new Promise<string | null>((resolver) => {
+    definir({ dialogo: { tipo: 'nome', ...o, resolver: (v) => { definir({ dialogo: null }); resolver(v); } } });
+  });
+}
+
+export function confirmar(titulo: string, texto: string, botao: string, perigo = true) {
+  return new Promise<boolean>((resolver) => {
+    definir({ confirmacao: { titulo, texto, botao, perigo, resolver: (sim) => { definir({ confirmacao: null }); resolver(sim); } } });
+  });
+}
+
+// ===== trabalhadores =========================================================================
+
+const execucao = new Trabalhador('execução');
+const auxiliar = new Trabalhador('auxiliar');
+
+auxiliar.carregado.then((r) => {
+  if (r.ok) {
+    definir({ carga: 'pronto', versao: r.versao || '', verificacao: { texto: '', tom: '' } });
+    agendarVerificacao(0);
+  } else {
+    definir({ carga: 'falhou', erroCarga: r.erro || '', verificacao: { texto: `O Gandr não carregou: ${r.erro}`, tom: 'ruim' } });
+  }
+});
+
+// ===== projeto ===============================================================================
+
+function armazenamento(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
+  try {
+    if (window.localStorage) return window.localStorage;
+  } catch {
+    /* bloqueado */
+  }
+  const m = new Map<string, string>();
+  return { getItem: (k) => (m.has(k) ? m.get(k)! : null), setItem: (k, v) => void m.set(k, String(v)), removeItem: (k) => void m.delete(k) };
+}
+
+const armazem = GP().criarArmazem(armazenamento());
+let projeto: Projeto = null as unknown as Projeto;
+let projetoExercicio: Projeto | null = null;
+let exercicioAtual: { dados: DadosExercicio; chave: string; origem: string } | null = null;
+const estados = new Map<string, EditorState>(); // arquivo -> estado do CodeMirror (texto, seleção, desfazer)
+let diagnosticos: Diagnostico[] = [];
+let extras: Diagnostico[] = []; // erro de execução e funções proibidas
+let arquivoDestacado: string | null = null;
+let versaoCodigo = 0;
+
+export const atual = () => projetoExercicio || projeto;
+export const listarProjetos = () => armazem.listar();
+export const idDoProjeto = () => (projetoExercicio ? null : projeto?.id);
+const arquivoAtivo = (): Arquivo | null => {
+  const p = atual();
+  return p ? GP().acharArquivo(p, p.ativo) : null;
+};
+const doAtivo = (d: Diagnostico) => !d.arquivo || d.arquivo === atual().ativo;
+export const ehArquivoDeTeste = (nome: string | undefined) => /\.teste\.gandr$/.test(nome || '');
+export const textoDe = (nome: string) => GP().acharArquivo(atual(), nome)?.texto ?? '';
+
+/** Copia o estado do projeto para a loja (o que os componentes desenham). */
+function publicarProjeto() {
+  const p = atual();
+  definir({
+    projetoNome: projetoExercicio ? 'exercício' : projeto.nome,
+    arquivos: p.arquivos.map((a) => a.nome),
+    ativo: p.ativo,
+    principal: p.principal,
+    emExercicio: !!projetoExercicio,
+  });
+}
+
+function guardarEstadoAba() {
+  const v = ed.editor();
+  const a = arquivoAtivo();
+  if (!v || !a) return;
+  a.texto = v.state.doc.toString();
+  estados.set(a.nome, v.state);
+}
+
+/** Mostra no editor o arquivo ativo do projeto atual. */
+function carregarAtivo(mudou = false) {
+  const a = arquivoAtivo();
+  if (!a) return;
+  let st = estados.get(a.nome);
+  if (!st || st.doc.toString() !== a.texto) st = ed.novoEstado(a.texto);
+  ed.trocarEstado(st);
+  diagnosticos = [];
+  if (arquivoDestacado !== a.nome) ed.destacarLinha(null);
+  publicarProjeto();
+  aoMudarCodigo({ troca: !mudou, mudou: false });
+  publicarDiagnosticos();
+  const sel = st.selection.main.head;
+  const l = st.doc.lineAt(sel);
+  definir({ cursor: { linha: l.number, coluna: sel - l.from + 1, selecionados: 0 } });
+}
+
+export function abrirAba(nome: string) {
+  const p = atual();
+  if (!nome || !GP().acharArquivo(p, nome)) return false;
+  if (p.ativo === nome) return true;
+  guardarEstadoAba();
+  p.ativo = nome;
+  carregarAtivo();
+  salvarDepois();
+  return true;
+}
+
+let temporizadorProjeto: ReturnType<typeof setTimeout> | undefined;
+function salvarDepois() {
+  clearTimeout(temporizadorProjeto);
+  temporizadorProjeto = setTimeout(salvarAgora, 500);
+}
+
+export function salvarAgora() {
+  clearTimeout(temporizadorProjeto);
+  const a = arquivoAtivo();
+  const v = ed.editor();
+  if (a && v) a.texto = v.state.doc.toString();
+  if (projetoExercicio) {
+    if (exercicioAtual) lembrar(exercicioAtual.chave, projetoExercicio.arquivos[0].texto);
+    return;
+  }
+  if (!projeto || projeto.temporario) return;
+  projeto.alterado = Date.now();
+  armazem.salvar(projeto);
+  if (ler().preferencias.ultimoProjeto !== projeto.id) mudarPreferencias({ ultimoProjeto: projeto.id });
+}
+
+function trocarProjeto(novo: Projeto) {
+  salvarAgora();
+  if (exercicioAtual) fecharExercicio(true);
+  projeto = GP().arrumar(novo);
+  estados.clear();
+  extras = [];
+  definir({ entrada: projeto.entrada || '' });
+  limparMemoria();
+  limparTestes();
+  carregarAtivo(true);
+  if (!projeto.temporario) salvarAgora();
+}
+
+const nivelInicial = () => GP().textoInicial(ler().preferencias.nivelPadrao);
+
+function soForaDoExercicio() {
+  if (projetoExercicio) {
+    aviso('Feche o exercício para mexer nos projetos.');
+    return false;
+  }
+  return true;
+}
+
+export async function novoProjeto() {
+  const nome = await pedirTexto({ titulo: 'Novo projeto', rotulo: 'Nome do projeto', valor: `Projeto ${armazem.listar().length + 1}`, botao: 'Criar' });
+  if (!nome) return;
+  trocarProjeto(GP().novoProjeto(nome, [{ nome: 'programa.gandr', texto: nivelInicial() }]));
+  aviso(`Projeto criado: ${nome}`);
+}
+
+export function abrirProjeto(id: string) {
+  const p = armazem.carregar(id);
+  definir({ dialogo: null });
+  if (!p) return aviso('Não consegui ler esse projeto.');
+  trocarProjeto(p);
+  aviso(`Projeto aberto: ${p.nome}`);
+}
+
+export function abrirListaDeProjetos() {
+  salvarAgora();
+  definir({ dialogo: { tipo: 'projetos' } });
+}
+
+export async function renomearProjeto() {
+  if (!soForaDoExercicio()) return;
+  const nome = await pedirTexto({ titulo: 'Renomear projeto', rotulo: 'Novo nome do projeto', valor: projeto.nome, botao: 'Renomear' });
+  if (!nome) return;
+  projeto.nome = nome;
+  delete projeto.temporario;
+  salvarAgora();
+  publicarProjeto();
+}
+
+export async function apagarProjeto(id: string, nome: string) {
+  if (!(await confirmar('Apagar projeto', `Apagar o projeto "${nome}" deste navegador? Isso não pode ser desfeito.`, 'Apagar'))) return false;
+  armazem.apagar(id);
+  if (projeto && projeto.id === id && !projetoExercicio) {
+    const outro = armazem.listar()[0];
+    const p = (outro && armazem.carregar(outro.id)) || GP().novoProjeto('Meu projeto', [{ nome: 'programa.gandr', texto: nivelInicial() }]);
+    trocarProjeto(p);
+  }
+  return true;
+}
+
+export async function apagarProjetoAtual() {
+  if (!soForaDoExercicio()) return;
+  const nome = projeto.nome;
+  if (!(await confirmar('Apagar projeto', `Apagar o projeto "${nome}" deste navegador? Isso não pode ser desfeito. Exporte antes se quiser guardar uma cópia.`, 'Apagar'))) return;
+  armazem.apagar(projeto.id);
+  const outro = armazem.listar()[0];
+  const p = (outro && armazem.carregar(outro.id)) || GP().novoProjeto('Meu projeto', [{ nome: 'programa.gandr', texto: nivelInicial() }]);
+  trocarProjeto(p);
+  aviso(`Projeto apagado: ${nome}`);
+}
+
+export async function novoArquivo() {
+  if (projetoExercicio) return aviso('O exercício tem um arquivo só.');
+  const nomes = projeto.arquivos.map((a) => a.nome);
+  const nome = await pedirTexto({
+    titulo: 'Novo arquivo',
+    rotulo: 'Nome do arquivo (por exemplo util.gandr ou modelos/pessoa.gandr)',
+    valor: 'novo.gandr',
+    validar: (t) => GP().validarNomeArquivo(t, nomes),
+    botao: 'Criar',
+  });
+  if (!nome) return;
+  guardarEstadoAba();
+  GP().criarArquivo(projeto, nome, nivelInicial());
+  delete projeto.temporario;
+  carregarAtivo();
+  salvarAgora();
+  ed.focar();
+}
+
+export async function renomearArquivo(antigo: string) {
+  if (projetoExercicio) return;
+  const nomes = projeto.arquivos.map((a) => a.nome);
+  const nome = await pedirTexto({
+    titulo: 'Renomear arquivo',
+    rotulo: 'Novo nome (os importar que usam o nome antigo não mudam sozinhos)',
+    valor: antigo,
+    validar: (t) => GP().validarNomeArquivo(t, nomes, antigo),
+    botao: 'Renomear',
+  });
+  if (!nome || nome === antigo) return;
+  guardarEstadoAba();
+  GP().renomearArquivo(projeto, antigo, nome);
+  const st = estados.get(antigo);
+  if (st) {
+    estados.set(nome, st);
+    estados.delete(antigo);
+  }
+  for (const d of extras) if (d.arquivo === antigo) d.arquivo = nome;
+  delete projeto.temporario;
+  publicarProjeto();
+  salvarAgora();
+  agendarVerificacao(0);
+}
+
+export async function apagarArquivo(nome: string) {
+  if (projetoExercicio) return;
+  if (projeto.arquivos.length <= 1) return aviso('O projeto precisa ter pelo menos um arquivo.');
+  if (!(await confirmar('Apagar arquivo', `Apagar o arquivo ${nome} do projeto? Isso não pode ser desfeito.`, 'Apagar'))) return;
+  guardarEstadoAba();
+  GP().apagarArquivo(projeto, nome);
+  estados.delete(nome);
+  extras = extras.filter((d) => d.arquivo !== nome);
+  delete projeto.temporario;
+  carregarAtivo();
+  salvarAgora();
+  aviso(`Arquivo apagado: ${nome}`);
+}
+
+export function definirPrincipal(nome: string) {
+  if (projetoExercicio) return;
+  projeto.principal = nome;
+  delete projeto.temporario;
+  publicarProjeto();
+  salvarAgora();
+  aviso(`${nome} agora é o arquivo principal: é ele que Executar e Passo a passo rodam.`);
+}
+
+export function exportarProjeto(tipo: 'zip' | 'json') {
+  salvarAgora();
+  const p = atual();
+  const base = nomeDeArquivo(p.nome || 'projeto');
+  if (tipo === 'zip') baixar(`${base}.zip`, GP().criarZip(p) as BlobPart, 'application/zip');
+  else baixar(`${base}.json`, GP().exportarJson(p), 'application/json;charset=utf-8');
+  aviso(`Projeto exportado como ${base}.${tipo}`);
+}
+
+export async function importarProjeto() {
+  const f = await escolherArquivo('.zip,.json,application/zip,application/json');
+  if (!f) return;
+  try {
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    const p = bytes[0] === 0x50 && bytes[1] === 0x4b ? await GP().importarZip(bytes) : GP().importarJson(new TextDecoder().decode(bytes));
+    trocarProjeto(p);
+    aviso(`Projeto importado: ${p.nome} (${plural(p.arquivos.length, 'arquivo', 'arquivos')})`);
+  } catch (e) {
+    aviso(`Não consegui importar o projeto: ${(e as Error).message}`, 7000);
+  }
+}
+
+export function mudarEntrada(texto: string) {
+  definir({ entrada: texto });
+  if (projetoExercicio || !projeto) return;
+  projeto.entrada = texto;
+  salvarDepois();
+}
+
+// ===== editor e verificação ==================================================================
+
+let temporizadorVerificacao: ReturnType<typeof setTimeout> | undefined;
+
+export const ganchosDoEditor: ed.Ganchos = {
+  aoMudar(texto) {
+    const a = arquivoAtivo();
+    if (a) a.texto = texto;
+    if (projeto && projeto.temporario && !projetoExercicio) delete projeto.temporario;
+    extras = extras.filter((d) => d.proibida || !doAtivo(d));
+    aoMudarCodigo({ mudou: true });
+  },
+  aoMoverCursor(linha, coluna, selecionados) {
+    definir({ cursor: { linha, coluna, selecionados } });
+    mostrarProblemaDaLinha(linha);
+  },
+  explicar: (c) => explicarCodigo(c),
+};
+
+function aoMudarCodigo(o: { troca?: boolean; mudou?: boolean }) {
+  versaoCodigo++;
+  agendarVerificacao(o.troca ? 0 : undefined);
+  salvarDepois();
+  if (o.mudou && ler().rastro) {
+    ed.destacarLinha(null);
+    definir({ avisoRastro: 'O código mudou depois desta gravação. Clique em Passo a passo de novo para ver o programa atual.' });
+  }
+}
+
+function agendarVerificacao(atraso = 450) {
+  clearTimeout(temporizadorVerificacao);
+  temporizadorVerificacao = setTimeout(verificarAgora, atraso);
+}
+
+function todos() {
+  return diagnosticos.concat(extras);
+}
+
+function publicarDiagnosticos() {
+  const ds = todos();
+  definir({ diagnosticos: ds });
+  ed.mostrarDiagnosticos(ds.filter(doAtivo));
+  mostrarProblemaDaLinha(ler().cursor.linha);
+}
+
+function mostrarProblemaDaLinha(linha: number) {
+  const daLinha = todos()
+    .filter((d) => d.linha && doAtivo(d) && d.linha <= linha && (d.fim ? d.fim.linha : d.linha) >= linha)
+    .sort((a, b) => (PESO[b.severidade] || 0) - (PESO[a.severidade] || 0));
+  const atualP = ler().problemaDaLinha;
+  const novo = daLinha[0] || null;
+  if (atualP !== novo) definir({ problemaDaLinha: novo });
+}
+
+async function verificarAgora() {
+  const versao = versaoCodigo;
+  const p = atual();
+  if (!p || ler().carga !== 'pronto') return;
+  const a = arquivoAtivo();
+  const codigo = a ? a.texto : '';
+  try {
+    const ds: Diagnostico[] = await auxiliar.chamar('verificarProjeto', GP().paraVm(p, p.ativo));
+    let proibidas: any[] = [];
+    if (exercicioAtual && exercicioAtual.dados.funcoes_proibidas.length) {
+      proibidas = await auxiliar.chamar('usosProibidos', codigo, exercicioAtual.dados.funcoes_proibidas);
+    }
+    if (versao !== versaoCodigo) return; // o código mudou enquanto verificava
+    diagnosticos = ds;
+    extras = extras
+      .filter((d) => !d.proibida)
+      .concat(
+        proibidas.map((u) => ({
+          proibida: true,
+          codigo: 'proibida',
+          severidade: 'aviso' as const,
+          mensagem: `este exercício não permite usar \`${u.nome}\``,
+          sugestao: 'resolva sem essa função: o exercício não aceita o uso dela',
+          linha: u.linha,
+          coluna: u.coluna,
+          fim: u.fim,
+        })),
+      );
+    definir({ exUsos: proibidas });
+    publicarDiagnosticos();
+    const erros = ds.filter((d) => d.severidade === 'erro' && doAtivo(d)).length;
+    const deOutros = ds.filter((d) => d.severidade === 'erro' && !doAtivo(d)).length;
+    definir({
+      verificacao: {
+        texto: (erros === 0 ? 'sem erros' : erros === 1 ? '1 erro' : `${erros} erros`) + (deOutros ? ` (e ${deOutros} em arquivos importados)` : ''),
+        tom: erros + deOutros === 0 ? 'bom' : 'ruim',
+      },
+    });
+  } catch (e) {
+    definir({ verificacao: { texto: `não consegui verificar: ${(e as Error).message}`, tom: 'ruim' } });
+  }
+}
+
+export async function explicarCodigo(codigo: string) {
+  try {
+    const r = await auxiliar.chamar('explicar', codigo);
+    definir({ explicacao: { codigo: r.codigo, titulo: r.titulo || 'código desconhecido', texto: r.explicacao || 'Não há explicação para este código.' } });
+    mostrarAba('Problemas');
+  } catch (e) {
+    aviso(`não consegui explicar: ${(e as Error).message}`);
+  }
+}
+
+export function irPara(linha: number, coluna?: number, fim?: { linha: number; coluna: number }, arquivo?: string) {
+  if (arquivo && !abrirAba(arquivo)) return;
+  ed.irPara(linha, coluna, fim);
+}
+
+// ===== painéis ===============================================================================
+
+export function mostrarAba(nome: Aba) {
+  const chave = semAcentos(nome) as Aba;
+  if (!ABAS.includes(chave)) return;
+  if (chave !== 'Exercicio' && ler().preferencias.painel !== chave) mudarPreferencias({ painel: chave });
+  definir({ painel: chave });
+  if (chave === 'Diagramas') desenharDiagrama();
+  if (chave === 'Terminal') abrirTerminal();
+}
+
+// ===== execução ==============================================================================
+
+function situacao(texto: string, tom: '' | 'bom' | 'ruim' = '') {
+  definir({ situacao: { texto, tom } });
+}
+
+function definirRodando(sim: boolean, texto?: string, tom: '' | 'bom' | 'ruim' = '') {
+  definir({ rodando: sim });
+  if (texto !== undefined) situacao(texto, tom);
+}
+
+let esperaEntrada: ((v: string | null | typeof PAROU) => void) | null = null;
+const PAROU = Symbol('parou');
+
+function acrescentarSaida(t: Trecho) {
+  definir((s) => ({ saida: [...s.saida, t] }));
+}
+
+function trechosDe(r: any): Trecho[] {
+  if (r.trechos && r.trechos.some((t: Trecho) => t.tipo === 'entrada' || t.tipo === 'figura')) return r.trechos;
+  if (r.figuras && r.figuras.length) return GD().pedacosDaSaida(r.saida, r.figuras);
+  return r.saida ? [{ tipo: 'saida', texto: r.saida }] : [];
+}
+
+function pedirRespostaAoAluno() {
+  definir({ pedindoEntrada: true });
+  situacao('O programa está esperando você digitar uma linha.');
+  return new Promise<string | null | typeof PAROU>((resolver) => {
+    esperaEntrada = resolver;
+  });
+}
+
+export function responderAoPrograma(valor: string | null | typeof PAROU) {
+  if (!esperaEntrada) return;
+  const r = esperaEntrada;
+  esperaEntrada = null;
+  definir({ pedindoEntrada: false });
+  if (valor !== PAROU) situacao('Executando...');
+  r(valor);
+}
+
+async function executarComPerguntas(p: Projeto, entrada: string) {
+  const opcoes = { semente: Math.floor(Math.random() * 2 ** 52), relogio: Date.now(), respostas: [] as string[] };
+  if (ENTRADA_BLOQUEANTE) {
+    execucao.aoPedirEntrada = async (m) => {
+      if (m.saida) acrescentarSaida({ tipo: 'saida', texto: m.saida });
+      const linha = await pedirRespostaAoAluno();
+      if (linha === PAROU) return;
+      if (linha !== null) acrescentarSaida({ tipo: 'entrada', texto: linha });
+      execucao.responderEntrada(linha);
+    };
+    try {
+      return await execucao.chamar('executarInterativo', GP().paraVm(p), entrada, LIMITE_EXECUCAO, { ...opcoes, modo: 'bloquear' });
+    } finally {
+      execucao.aoPedirEntrada = null;
+    }
+  }
+  for (;;) {
+    const r = await execucao.chamar('executarInterativo', GP().paraVm(p), entrada, LIMITE_EXECUCAO, { ...opcoes, modo: 'reexecutar' });
+    if (!r.falta_entrada) return r;
+    definir({ saida: r.trechos || [] });
+    const linha = await pedirRespostaAoAluno();
+    if (linha === PAROU) {
+      const erro: ErroParado = new Error('parado');
+      erro.parado = true;
+      throw erro;
+    }
+    if (linha === null) return execucao.chamar('executarInterativo', GP().paraVm(p), entrada, LIMITE_EXECUCAO, { ...opcoes, modo: 'nenhum' });
+    opcoes.respostas.push(linha);
+  }
+}
+
+function caixaDeExecucao(r: any): CaixaDeErro {
+  return { tipo: 'execucao', erro: r.erro, diagnosticos: r.diagnosticos || [] };
+}
+
+function marcarErroDeExecucao(r: any) {
+  extras = extras.filter((d) => d.proibida);
+  if (r.erro && r.erro.linha) {
+    const d = (r.diagnosticos || []).find((x: Diagnostico) => x.codigo === r.erro.codigo && x.linha);
+    if (d) extras.push({ ...d, execucao: true });
+  }
+  publicarDiagnosticos();
+}
+
+export async function executar() {
+  if (ler().rodando) return;
+  salvarAgora();
+  const p = atual();
+  const entrada = ler().entrada;
+  mostrarAba('Saida');
+  definir((s) => ({ saida: [], caixaErro: null, execucaoId: s.execucaoId + 1 }));
+  definirRodando(true, 'Executando...');
+  const inicio = performance.now();
+  try {
+    const r = ler().preferencias.entradaInterativa !== false
+      ? await executarComPerguntas(p, entrada)
+      : await execucao.chamar('executarProjeto', GP().paraVm(p), entrada, LIMITE_EXECUCAO);
+    const ms = Math.round(performance.now() - inicio);
+    let trechos = trechosDe(r);
+    if (!r.compilou) {
+      definir({ saida: trechos, caixaErro: { tipo: 'compilacao', erros: (r.diagnosticos || []).filter((d: Diagnostico) => d.severidade === 'erro') } });
+      definirRodando(false, 'O programa tem erros.', 'ruim');
+    } else if (r.erro) {
+      definir({ saida: trechos, caixaErro: caixaDeExecucao(r) });
+      definirRodando(false, `O programa parou com um erro (${ms} ms).`, 'ruim');
+    } else {
+      if (!r.saida && !(r.trechos || []).length) trechos = [{ tipo: 'saida', texto: '(o programa não escreveu nada)' }];
+      definir({ saida: trechos });
+      definirRodando(false, `Terminou sem erros em ${ms} ms.`, 'bom');
+    }
+    marcarErroDeExecucao(r);
+  } catch (e) {
+    if ((e as ErroParado).parado) definirRodando(false, 'Execução interrompida.');
+    else definirRodando(false, `Falha: ${(e as Error).message}`, 'ruim');
+  } finally {
+    responderAoPrograma(PAROU);
+  }
+}
+
+export function limparSaida() {
+  definir({ saida: [], caixaErro: null });
+}
+
+export function parar() {
+  responderAoPrograma(PAROU);
+  execucao.reiniciar();
+  definirRodando(false, 'Execução interrompida.');
+  aviso('Programa parado.');
+}
+
+// ===== passo a passo =========================================================================
+
+function passoFinal(r: any) {
+  const ultimo = r.passos[r.passos.length - 1];
+  const escrito = (r.saida || '').slice((ultimo.saida || '').length).replace(/\n$/, '');
+  const fatos: string[] = [];
+  if (escrito) {
+    const curto = escrito.length > 60 ? escrito.slice(0, 60) + '…' : escrito;
+    fatos.push(`escreveu "${curto.replace(/\n/g, '⏎')}"`);
+  }
+  if (r.erro) fatos.push(`o programa parou com o erro ${r.erro.codigo}: ${r.erro.mensagem}`);
+  else if (r.truncado) fatos.push('a gravação parou aqui (passos demais), mas o programa continuou até o fim');
+  else fatos.push('o programa terminou');
+  return {
+    ...ultimo,
+    fim: true,
+    linha: r.erro && r.erro.linha ? r.erro.linha : ultimo.linha,
+    saida: r.saida || '',
+    explicacao: `linha ${ultimo.linha}: ${fatos.join('; ')}`,
+  };
+}
+
+function limparMemoria() {
+  pararReproducao();
+  definir({ rastro: null, passo: 0, avisoRastro: '' });
+  ed.destacarLinha(null);
+}
+
+export async function passoAPasso() {
+  if (ler().rodando) return;
+  salvarAgora();
+  const p = atual();
+  definirRodando(true, 'Gravando os passos...');
+  definir({ avisoRastro: '' });
+  try {
+    const r = await execucao.chamar('rastrearProjeto', GP().paraVm(p), ler().entrada, MAX_PASSOS_RASTRO);
+    if (!r.compilou) {
+      mostrarAba('Saida');
+      definir({ saida: [], caixaErro: { tipo: 'compilacao', erros: (r.diagnosticos || []).filter((d: Diagnostico) => d.severidade === 'erro') } });
+      definirRodando(false, 'O programa tem erros.', 'ruim');
+      limparMemoria();
+      return;
+    }
+    definir({ saida: r.saida ? [{ tipo: 'saida', texto: r.saida }] : [], caixaErro: r.erro ? caixaDeExecucao(r) : null });
+    marcarErroDeExecucao(r);
+    const passos = Array.isArray(r.passos) ? r.passos.slice() : [];
+    if (passos.length) passos.push(passoFinal(r));
+    definir({
+      rastro: { passos, saida: r.saida, erro: r.erro, truncado: r.truncado, gravados: r.passos.length },
+      passo: 0,
+      avisoRastro: r.truncado ? `Só os primeiros ${r.passos.length} passos foram gravados. Para ver mais, diminua o programa ou a entrada.` : '',
+    });
+    if (passos.length) irParaPasso(0);
+    else aviso('O programa não tem passos para mostrar.');
+    definirRodando(false, `Gravados ${r.passos.length} passos. Use as setas para andar no tempo.`);
+    mostrarAba('Memoria');
+  } catch (e) {
+    if ((e as ErroParado).parado) definirRodando(false, 'Gravação interrompida.');
+    else definirRodando(false, `Falha: ${(e as Error).message}`, 'ruim');
+  }
+}
+
+export function irParaPasso(i: number) {
+  const r = ler().rastro;
+  if (!r || !r.passos.length) return;
+  const n = Math.max(0, Math.min(i, r.passos.length - 1));
+  definir({ passo: n });
+  const passo = r.passos[n];
+  if (passo.arquivo && passo.arquivo !== atual().ativo) abrirAba(passo.arquivo);
+  arquivoDestacado = passo.arquivo || atual().ativo;
+  if (!ler().avisoRastro.startsWith('O código mudou')) ed.destacarLinha(passo.linha || null);
+}
+
+export const andarPasso = (d: number) => irParaPasso(ler().passo + d);
+
+let relogioReproducao: ReturnType<typeof setInterval> | undefined;
+export function pararReproducao() {
+  clearInterval(relogioReproducao);
+  relogioReproducao = undefined;
+  if (ler().tocando) definir({ tocando: false });
+}
+
+/** Anda sozinho pelos passos, como um vídeo. */
+export function alternarReproducao() {
+  if (ler().tocando) return pararReproducao();
+  const r = ler().rastro;
+  if (!r) return;
+  if (ler().passo >= r.passos.length - 1) irParaPasso(0);
+  definir({ tocando: true });
+  relogioReproducao = setInterval(() => {
+    const rr = ler().rastro;
+    if (!rr || ler().passo >= rr.passos.length - 1) return pararReproducao();
+    andarPasso(1);
+  }, 650);
+}
+
+// ===== formatar ==============================================================================
+
+export async function formatar() {
+  try {
+    const texto = ed.texto();
+    const r = await auxiliar.chamar('formatar', texto);
+    if (r.codigo === null) {
+      aviso('Corrija os erros de sintaxe antes de formatar.');
+      mostrarAba('Problemas');
+      return;
+    }
+    if (r.codigo === texto) return aviso('O código já está formatado.');
+    const pos = ed.editor()?.state.selection.main.head ?? 0;
+    ed.substituirTexto(r.codigo, pos);
+    ed.focar();
+    aviso('Código formatado.');
+  } catch (e) {
+    aviso(`não consegui formatar: ${(e as Error).message}`);
+  }
+}
+
+// ===== diagramas =============================================================================
+
+let pedidoDiagrama = 0;
+
+function svgSeguro(svg: string) {
+  const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+  const raiz = doc.documentElement;
+  if (!raiz || raiz.nodeName !== 'svg' || doc.querySelector('parsererror')) throw new Error('SVG inválido');
+  for (const n of raiz.querySelectorAll('script, foreignObject')) n.remove();
+  for (const n of [raiz, ...raiz.querySelectorAll('*')]) {
+    for (const a of [...n.attributes]) if (/^on/i.test(a.name) || /^\s*javascript:/i.test(a.value)) n.removeAttribute(a.name);
+  }
+  return new XMLSerializer().serializeToString(raiz);
+}
+
+async function atualizarListaDiagramas() {
+  let funcoes: string[] = [];
+  try {
+    funcoes = await auxiliar.chamar('funcoes', ed.texto());
+  } catch {
+    /* sem lista */
+  }
+  const opcoes = [
+    { valor: 'classes', rotulo: 'Diagrama de classes' },
+    { valor: 'fluxo:', rotulo: 'Fluxograma do programa principal' },
+    ...funcoes.map((f) => ({ valor: `fluxo:${f}`, rotulo: `Fluxograma de ${f}` })),
+    { valor: 'chamadas', rotulo: 'Árvore de chamadas (roda o programa)' },
+  ];
+  const escolha = opcoes.some((o) => o.valor === ler().diagramaEscolha) ? ler().diagramaEscolha : 'classes';
+  definir({ diagramaOpcoes: opcoes, diagramaEscolha: escolha });
+}
+
+export function escolherDiagrama(valor: string) {
+  definir({ diagramaEscolha: valor });
+  desenharDiagrama();
+}
+
+function falhaDiagrama(texto: string, erros: Diagnostico[] = []) {
+  definir({ diagramaEstado: 'erro', diagramaErro: texto, diagramaErros: erros, diagramaSvg: '' });
+}
+
+async function desenharArvoreDeChamadas(pedido: number) {
+  definir({ diagramaNota: '' });
+  if (ler().rodando) return falhaDiagrama('Espere o programa terminar e clique em Atualizar.');
+  salvarAgora();
+  definir({ diagramaEstado: 'carregando' });
+  definirRodando(true, 'Desenhando a árvore de chamadas...');
+  try {
+    const r = await execucao.chamar('arvoreChamadas', GP().paraVm(atual()), ler().entrada, 0);
+    definirRodando(false, 'Árvore de chamadas pronta.');
+    if (pedido !== pedidoDiagrama) return;
+    if (!r.svg) return falhaDiagrama(r.erro || 'Não foi possível desenhar.', (r.diagnosticos || []).filter((d: Diagnostico) => d.severidade === 'erro'));
+    let nota = r.chamadas === 1 ? '1 chamada de função.' : `${r.chamadas} chamadas de funções.`;
+    if (r.omitidas) nota += ` Mais ${r.omitidas} não couberam no desenho.`;
+    if (!r.chamadas) nota = 'O programa não chamou nenhuma função escrita nele.';
+    nota += ' A árvore usa só o campo de entrada (não pergunta).';
+    definir({ diagramaSvg: svgSeguro(r.svg), diagramaEstado: 'pronto', diagramaNota: nota });
+  } catch (e) {
+    if ((e as ErroParado).parado) {
+      definirRodando(false, 'Execução interrompida.');
+      falhaDiagrama('Interrompido.');
+    } else {
+      definirRodando(false, `Falha: ${(e as Error).message}`, 'ruim');
+      falhaDiagrama(`não consegui desenhar: ${(e as Error).message}`);
+    }
+  }
+}
+
+export async function desenharDiagrama() {
+  const pedido = ++pedidoDiagrama;
+  if (ler().diagramaEstado !== 'pronto') definir({ diagramaEstado: 'carregando' });
+  await atualizarListaDiagramas();
+  if (pedido !== pedidoDiagrama) return;
+  const escolha = ler().diagramaEscolha || 'classes';
+  if (escolha === 'chamadas') return desenharArvoreDeChamadas(pedido);
+  definir({ diagramaNota: '' });
+  try {
+    const r = escolha === 'classes'
+      ? await auxiliar.chamar('diagramaClasses', ed.texto())
+      : await auxiliar.chamar('fluxograma', ed.texto(), escolha.slice('fluxo:'.length));
+    if (pedido !== pedidoDiagrama) return;
+    if (!r.svg) return falhaDiagrama(r.erro || 'Não foi possível desenhar.');
+    definir({ diagramaSvg: svgSeguro(r.svg), diagramaEstado: 'pronto', diagramaErros: [] });
+  } catch (e) {
+    falhaDiagrama(`não consegui desenhar: ${(e as Error).message}`);
+  }
+}
+
+export function baixarSvg() {
+  const { diagramaSvg, diagramaEscolha } = ler();
+  if (!diagramaSvg) return aviso('Desenhe um diagrama primeiro.');
+  const nome = diagramaEscolha.replace('fluxo:', 'fluxograma-').replace(/[^\w-]+/g, '-');
+  baixar(`${nome || 'diagrama'}.svg`, diagramaSvg, 'image/svg+xml');
+}
+
+// ===== exemplos ==============================================================================
+
+function prepararExemplos() {
+  definir({ exemplos: GE().grupos(null) });
+  fetch('exemplos/indice.txt')
+    .then((r) => (r.ok ? r.text() : Promise.reject(new Error(`HTTP ${r.status}`))))
+    .then((texto) => definir({ exemplos: GE().grupos(GE().lerIndice(texto)) }))
+    .catch(() => {});
+}
+
+export async function abrirExemplo(ex: Exemplo) {
+  if (exercicioAtual && !(await confirmar('Abrir exemplo', 'Abrir um exemplo fecha o exercício (sua resposta fica guardada neste navegador). Continuar?', 'Abrir', false))) return;
+  try {
+    const arquivos: Arquivo[] = [];
+    for (const { caminho, nome } of GE().nomesNoProjeto(ex)) {
+      const r = await fetch(`exemplos/${caminho}`);
+      if (!r.ok) throw new Error(`${caminho}: HTTP ${r.status}`);
+      arquivos.push({ nome, texto: (await r.text()).replace(/\r\n?/g, '\n') });
+    }
+    const p = GP().novoProjeto(`Exemplo: ${ex.titulo}`, arquivos);
+    p.temporario = true;
+    p.entrada = ex.entrada || '';
+    trocarProjeto(p);
+    aviso(`Exemplo aberto: ${ex.titulo}. Ele vira um projeto guardado quando você mudar algo.`);
+  } catch (e) {
+    aviso(`não consegui abrir o exemplo: ${(e as Error).message}`);
+  }
+}
+
+// ===== abrir e baixar arquivos ===============================================================
+
+const DIALETOS: Record<string, string> = { alg: 'visualg', por: 'portugol', delegua: 'delegua', egua: 'delegua' };
+
+export async function abrirArquivoDoComputador() {
+  const f = await escolherArquivo('.gandr,.txt,.alg,.por,.delegua,.egua');
+  if (!f) return;
+  try {
+    if (exercicioAtual) fecharExercicio(true);
+    const texto = await lerArquivo(f);
+    const ext = (f.name.split('.').pop() || '').toLowerCase();
+    const dialeto = DIALETOS[ext];
+    if (!dialeto) {
+      if (await adicionarAoProjeto(f.name, texto)) aviso(`Arquivo aberto no projeto: ${f.name}`);
+      return;
+    }
+    const r = await auxiliar.chamar('traduzir', dialeto, texto);
+    if (r.codigo === null) {
+      const primeiro = (r.diagnosticos || []).find((d: Diagnostico) => d.severidade === 'erro');
+      const onde = primeiro && primeiro.linha ? ` (linha ${primeiro.linha}: ${primeiro.mensagem})` : '';
+      aviso(`Não consegui traduzir ${f.name}${onde}.`, 6000);
+      return;
+    }
+    const nome = f.name.replace(/\.[^.]+$/, '') + '.gandr';
+    if (!(await adicionarAoProjeto(nome, r.codigo))) return;
+    const avisos = (r.diagnosticos || []).length;
+    aviso(`${f.name} (${r.dialeto}) traduzido para Gandr${avisos ? `, com ${avisos} observação(ões)` : ''}.`, 5000);
+  } catch (e) {
+    aviso(`não consegui abrir: ${(e as Error).message}`);
+  }
+}
+
+async function adicionarAoProjeto(nome: string, texto: string) {
+  const v = GP().validarNomeArquivo(nome.replace(/\.txt$/i, ''), []);
+  const n = v.nome || 'aberto.gandr';
+  guardarEstadoAba();
+  const existente = GP().acharArquivo(projeto, n);
+  if (existente) {
+    if (!(await confirmar('Substituir arquivo', `O projeto já tem um arquivo ${n}. Substituir o conteúdo dele?`, 'Substituir'))) return false;
+    existente.texto = texto;
+    projeto.ativo = n;
+  } else GP().criarArquivo(projeto, n, texto);
+  delete projeto.temporario;
+  estados.delete(n);
+  carregarAtivo(true);
+  salvarAgora();
+  return true;
+}
+
+export function baixarCodigo() {
+  const a = arquivoAtivo();
+  let nome = a ? nomeBase(a.nome) : 'programa.gandr';
+  if (!nome.endsWith('.gandr')) nome += '.gandr';
+  baixar(nome, ed.texto());
+}
+
+// ===== compartilhar e traduzir ===============================================================
+
+export async function gerarLink(soArquivo: boolean, comEntrada: boolean) {
+  salvarAgora();
+  const p = atual();
+  const frag = await GC().fragmentoDoProjeto(p, { arquivo: soArquivo ? p.ativo : null, entrada: comEntrada ? ler().entrada : '' });
+  const url = new URL(location.href);
+  url.search = '';
+  url.hash = frag;
+  const link = url.href;
+  const kb = (link.length / 1024).toFixed(1).replace('.', ',');
+  const nota = link.length > 8000
+    ? `O link tem ${kb} KB. Alguns aplicativos cortam links tão longos; se der problema, exporte o projeto como .zip.`
+    : `O link tem ${link.length} caracteres.`;
+  return { link, nota, arquivo: p.ativo, total: p.arquivos.length };
+}
+
+export async function traduzirPara(alvo: string) {
+  const p = atual();
+  const r = await auxiliar.chamar('traduzirProjeto', GP().paraVm(p, p.ativo), alvo);
+  if (r.erro) {
+    const ds = (r.diagnosticos || []).filter((d: Diagnostico) => d.severidade === 'erro');
+    const linhas = ds.map((d: Diagnostico) => `linha ${d.linha}: ${d.mensagem}${d.codigo ? ` [${d.codigo}]` : ''}`);
+    return { codigo: '', nota: [r.erro + '.', ...linhas].join(' ') };
+  }
+  const [principal, ...outros] = r.arquivos;
+  const apoio = outros.map((a: { caminho: string }) => a.caminho).join(', ');
+  return {
+    codigo: principal ? principal.conteudo : '',
+    nota: apoio ? `Para rodar, o código precisa também de: ${apoio} (gerado por gandr traduzir na linha de comando).` : '',
+  };
+}
+
+export async function copiarTexto(texto: string, mensagem: string) {
+  await copiar(texto);
+  aviso(mensagem);
+}
+
+async function projetoDoLink() {
+  if (!/(^#|&)p=/.test(location.hash)) return false;
+  try {
+    const d = await GC().projetoDoFragmento(location.hash);
+    if (!d) return false;
+    const arquivos: Arquivo[] = [];
+    for (const a of d.arquivos) {
+      const v = GP().validarNomeArquivo(a.nome, arquivos.map((x) => x.nome));
+      if (!v.erro && v.nome) arquivos.push({ nome: v.nome, texto: a.texto });
+    }
+    if (!arquivos.length) throw new Error('o link não tem arquivos válidos');
+    const p = GP().novoProjeto(d.nome, arquivos, d.principal);
+    p.temporario = true;
+    p.entrada = d.entrada;
+    trocarProjeto(p);
+    aviso(`Projeto do link aberto: ${p.nome}. Ele é guardado neste navegador quando você mudar algo.`, 6000);
+    return true;
+  } catch (e) {
+    aviso(`Não consegui abrir o link: ${(e as Error).message}`, 7000);
+    return false;
+  } finally {
+    const url = new URL(location.href);
+    url.hash = '';
+    history.replaceState(null, '', url.href.replace(/#$/, ''));
+  }
+}
+
+// ===== exercícios ============================================================================
+
+function chaveDoExercicio(d: DadosExercicio) {
+  return `gandr.exercicio.${hash(`${d.titulo}\n${d.arquivo_inicial || ''}`)}`;
+}
+
+function validarExercicio(dados: any): DadosExercicio {
+  if (!dados || typeof dados !== 'object') throw new Error('o arquivo não é um exercício');
+  if (dados.formato !== 'gandr-exercicio-1') {
+    throw new Error(`formato desconhecido (${dados.formato === undefined ? 'sem campo "formato"' : JSON.stringify(dados.formato)}); este editor lê "gandr-exercicio-1"`);
+  }
+  if (typeof dados.titulo !== 'string' || !dados.titulo.trim()) throw new Error('o exercício não tem título');
+  if (!Array.isArray(dados.testes)) dados.testes = [];
+  if (!Array.isArray(dados.funcoes_proibidas)) dados.funcoes_proibidas = [];
+  dados.funcoes_proibidas = dados.funcoes_proibidas.filter((f: unknown) => typeof f === 'string' && f.trim());
+  return dados;
+}
+
+function abrirExercicio(bruto: unknown, origem: string) {
+  const dados = validarExercicio(bruto);
+  salvarAgora();
+  guardarEstadoAba();
+  exercicioAtual = { dados, chave: chaveDoExercicio(dados), origem };
+  const guardado = recordar(exercicioAtual.chave);
+  const nome = `${nomeDeArquivo(dados.titulo)}.gandr`;
+  projetoExercicio = GP().novoProjeto(dados.titulo, [{ nome, texto: guardado !== null ? guardado : String(dados.arquivo_inicial || '') }]);
+  extras = [];
+  estados.clear();
+  definir({ exercicio: dados, exResultados: null, exUsos: [], exEntrega: '' });
+  limparTestes();
+  carregarAtivo(true);
+  definir({ entrada: dados.testes[0] ? dados.testes[0].entrada || '' : '' });
+  mostrarAba('Exercicio');
+  if (guardado !== null) aviso('Sua resposta guardada neste navegador foi recuperada.');
+}
+
+export async function abrirExercicioDoComputador() {
+  const f = await escolherArquivo('.json,application/json');
+  if (!f) return;
+  try {
+    abrirExercicio(JSON.parse(await lerArquivo(f)), f.name);
+    aviso(`Exercício aberto: ${exercicioAtual!.dados.titulo}`);
+  } catch (e) {
+    aviso(`Não consegui abrir o exercício: ${(e as Error).message}`, 6000);
+  }
+}
+
+export function fecharExercicio(silencioso = false) {
+  if (!exercicioAtual) return;
+  salvarAgora();
+  exercicioAtual = null;
+  projetoExercicio = null;
+  estados.clear();
+  limparTestes();
+  extras = extras.filter((d) => !d.proibida);
+  definir({ exercicio: null, exResultados: null, exUsos: [] });
+  if (ler().painel === 'Exercicio') definir({ painel: 'Saida' });
+  const url = new URL(location.href);
+  if (url.searchParams.has('exercicio')) {
+    url.searchParams.delete('exercicio');
+    history.replaceState(null, '', url);
+  }
+  if (!silencioso) {
+    definir({ entrada: projeto.entrada || '' });
+    carregarAtivo(true);
+    aviso('Exercício fechado. Sua resposta continua guardada neste navegador.');
+  }
+}
+
+export function primeiraDiferenca(esperado: string, obtido: string) {
+  const a = esperado.split('\n');
+  const b = obtido.split('\n');
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if (a[i] !== b[i]) {
+      if (a[i] === undefined) return `a saída tem linhas a mais a partir da linha ${i + 1}`;
+      if (b[i] === undefined || (b[i] === '' && i === b.length - 1)) return `faltou a linha ${i + 1}: "${a[i]}"`;
+      if (a[i].trim() === b[i].trim()) return `linha ${i + 1}: só os espaços são diferentes`;
+      return `linha ${i + 1}: esperava "${a[i]}" e saiu "${b[i]}"`;
+    }
+  }
+  return 'a diferença está nas quebras de linha';
+}
+
+export async function testarExercicio() {
+  if (!exercicioAtual || ler().rodando) return;
+  mostrarAba('Exercicio');
+  definirRodando(true, 'Rodando os testes...');
+  definir({ exRodando: true });
+  try {
+    const r = await execucao.chamar('testar', ed.texto(), exercicioAtual.dados.testes, Number(exercicioAtual.dados.limite_passos) || 0);
+    const ok = r.filter((x: { passou: boolean }) => x.passou).length;
+    definir({ exResultados: r });
+    definirRodando(false, `Testes: ${ok} de ${r.length} passaram.`, ok === r.length ? 'bom' : 'ruim');
+  } catch (e) {
+    definir({ exResultados: null });
+    if ((e as ErroParado).parado) definirRodando(false, 'Testes interrompidos.');
+    else definirRodando(false, `Falha: ${(e as Error).message}`, 'ruim');
+  } finally {
+    definir({ exRodando: false });
+  }
+}
+
+function textoDaResposta(nome: string) {
+  const limpar = (s: string) => String(s).replace(/[\r\n]+/g, ' ').trim();
+  const codigo = ed.texto().replace(/^\/\/ exercício: .*\n\/\/ aluno: .*\n/, '');
+  return `// exercício: ${limpar(exercicioAtual!.dados.titulo)}\n// aluno: ${limpar(nome)}\n${codigo}`;
+}
+
+export const nomeDoAluno = () => recordar('gandr.aluno') || '';
+
+export function entregar(nome: string) {
+  if (!exercicioAtual) return;
+  lembrar('gandr.aluno', nome);
+  salvarAgora();
+  baixar(`${nomeDeArquivo(nome)}.gandr`, textoDaResposta(nome));
+  aviso(`Resposta baixada: ${nomeDeArquivo(nome)}.gandr`);
+}
+
+async function exercicioDaUrl() {
+  const param = new URLSearchParams(location.search).get('exercicio');
+  if (!param) return false;
+  let url: URL;
+  try {
+    url = new URL(param, location.href);
+  } catch {
+    aviso('O endereço do exercício é inválido.', 6000);
+    return false;
+  }
+  if (url.origin !== location.origin) {
+    aviso('Por segurança, o exercício precisa estar no mesmo site do editor.', 7000);
+    return false;
+  }
+  try {
+    const r = await fetch(url.href, { cache: 'no-cache' });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    abrirExercicio(await r.json(), url.href);
+    return true;
+  } catch (e) {
+    aviso(`Não consegui abrir o exercício: ${(e as Error).message}`, 7000);
+    return false;
+  }
+}
+
+const sessaoLti = new URLSearchParams(location.search).get('lti');
+
+export async function entregarLti() {
+  if (!sessaoLti || !exercicioAtual || ler().rodando) return;
+  definir({ exEntrega: 'Corrigindo a resposta...' });
+  salvarAgora();
+  try {
+    const url = new URL(`../lti/entregar?sessao=${encodeURIComponent(sessaoLti)}`, location.href);
+    const r = await fetch(url.href, { method: 'POST', headers: { 'Content-Type': 'text/plain; charset=utf-8' }, body: ed.texto() });
+    const j = await r.json();
+    if (!r.ok || j.erro) throw new Error(j.erro || `HTTP ${r.status}`);
+    const nota = Number(j.nota).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+    const maximo = Number(j.maximo).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+    definir({ exEntrega: `Nota ${nota} de ${maximo}. ${j.resumo || ''} ${j.enviada ? 'A nota foi para o livro de notas.' : `A nota não foi para o livro de notas: ${j.mensagem}`}`.trim() });
+    aviso(j.enviada ? `Entregue: nota ${nota} de ${maximo}` : `Corrigido (nota ${nota}), mas a nota não foi enviada`, 6000);
+  } catch (e) {
+    definir({ exEntrega: `A entrega falhou: ${(e as Error).message}. Sua resposta continua guardada neste navegador; tente de novo.` });
+  }
+}
+
+// ===== terminal ==============================================================================
+
+let trabalhadorTerminal: Trabalhador | null = null;
+let seqLinha = 0;
+const historico: string[] = [];
+let posHistorico = 0;
+let rascunho = '';
+
+function linhaTerminal(classe: LinhaTerminal['classe'], texto: string) {
+  definir((s) => ({ terminalLinhas: [...s.terminalLinhas, { id: ++seqLinha, classe, texto }].slice(-800) }));
+}
+
+export function abrirTerminal() {
+  if (!trabalhadorTerminal) {
+    trabalhadorTerminal = new Trabalhador('terminal');
+    definir({ terminalIniciado: true });
+    linhaTerminal('info', 'Terminal do Gandr: o que você declarar aqui continua valendo nos comandos seguintes. Digite :ajuda para os comandos.');
+  }
+}
+
+const ocupado = (sim: boolean) => definir({ terminalOcupado: sim });
+
+export async function reiniciarTerminal() {
+  if (!trabalhadorTerminal) return;
+  if (ler().terminalOcupado) {
+    trabalhadorTerminal.reiniciar();
+    ocupado(false);
+  } else await trabalhadorTerminal.chamar('replReiniciar');
+  linhaTerminal('info', 'Sessão recomeçada: as declarações anteriores foram esquecidas.');
+}
+
+export const limparTelaTerminal = () => definir({ terminalLinhas: [] });
+
+export function pararTerminal() {
+  if (trabalhadorTerminal && ler().terminalOcupado) trabalhadorTerminal.reiniciar();
+}
+
+function comandoDoTerminal(t: string) {
+  if (t === ':ajuda') {
+    linhaTerminal('info', [
+      'Escreva declarações (var, const, função, classe...) e expressões; o valor de uma expressão aparece logo abaixo.',
+      'Blocos com { continuam na linha seguinte até fechar.',
+      ':limpar   esquece tudo o que foi declarado',
+      ':tela     limpa a tela',
+      'O terminal não lê a entrada: leia() aqui avisa que a entrada acabou.',
+    ].join('\n'));
+    return true;
+  }
+  if (t === ':limpar') {
+    reiniciarTerminal();
+    return true;
+  }
+  if (t === ':tela') {
+    limparTelaTerminal();
+    return true;
+  }
+  if (t === ':sair' || t === ':q') {
+    linhaTerminal('info', 'No navegador o terminal continua aberto; use :limpar para recomeçar.');
+    return true;
+  }
+  return false;
+}
+
+function lembrarComando(texto: string) {
+  if (historico[historico.length - 1] !== texto) historico.push(texto);
+  if (historico.length > 200) historico.shift();
+  posHistorico = historico.length;
+  rascunho = '';
+}
+
+/** Avalia o texto. Devolve o texto que deve ficar no campo (vazio, ou o bloco que continua). */
+export async function enviarTerminal(texto: string): Promise<string> {
+  if (ler().terminalOcupado || !texto.trim()) return texto;
+  if (texto.trim().startsWith(':')) {
+    linhaTerminal('comando', texto);
+    lembrarComando(texto);
+    if (!comandoDoTerminal(texto.trim())) linhaTerminal('erro', `comando desconhecido: ${texto.trim()} (veja :ajuda)`);
+    return '';
+  }
+  abrirTerminal();
+  ocupado(true);
+  try {
+    const r = await trabalhadorTerminal!.chamar('replAvaliar', texto, LIMITE_EXECUCAO);
+    ocupado(false);
+    if (r.incompleto) {
+      const recuo = (texto.split('\n').pop() || '').match(/^\s*/)![0];
+      return `${texto}\n${recuo}    `;
+    }
+    linhaTerminal('comando', texto);
+    lembrarComando(texto);
+    if (r.saida) linhaTerminal('', r.saida.replace(/\n$/, ''));
+    if (r.valor !== null && r.valor !== undefined) linhaTerminal('valor', r.valor);
+    for (const d of (r.diagnosticos || []).filter((x: Diagnostico) => x.severidade === 'erro')) {
+      const onde = texto.includes('\n') && d.linha ? `linha ${d.linha}: ` : '';
+      linhaTerminal('erro', `${onde}erro ${d.codigo}: ${d.mensagem}${d.sugestao ? `\n  dica: ${d.sugestao}` : ''}`);
+    }
+    for (const d of (r.diagnosticos || []).filter((x: Diagnostico) => x.severidade !== 'erro')) {
+      linhaTerminal('info', `${d.severidade} ${d.codigo}: ${d.mensagem}`);
+    }
+    return '';
+  } catch (e) {
+    ocupado(false);
+    if ((e as ErroParado).parado) linhaTerminal('erro', 'Parado. A sessão foi recomeçada (as declarações anteriores foram esquecidas).');
+    else linhaTerminal('erro', `Falha: ${(e as Error).message}`);
+    return texto;
+  }
+}
+
+/** Setas do histórico. Devolve o texto novo ou null quando não muda. */
+export function historicoTerminal(direcao: -1 | 1, atualTexto: string): string | null {
+  if (direcao < 0) {
+    if (posHistorico === 0) return null;
+    if (posHistorico === historico.length) rascunho = atualTexto;
+    posHistorico--;
+    return historico[posHistorico];
+  }
+  if (posHistorico >= historico.length) return null;
+  posHistorico++;
+  return posHistorico === historico.length ? rascunho : historico[posHistorico];
+}
+
+// ===== testes do projeto =====================================================================
+
+function limparTestes() {
+  definir({ testesResultado: null, testesTexto: '', testesTom: '' });
+}
+
+export async function rodarTestesDoProjeto(soEste: boolean, filtro: string) {
+  if (ler().rodando) return;
+  salvarAgora();
+  const p = atual();
+  if (!p) return;
+  mostrarAba('Testes');
+  const arquivo = soEste ? p.ativo : '';
+  if (soEste && !ehArquivoDeTeste(arquivo)) return aviso('Abra um arquivo .teste.gandr para rodar só ele.');
+  definirRodando(true, 'Rodando os testes...');
+  definir({ testesTexto: 'Rodando os testes...', testesTom: '' });
+  const inicio = performance.now();
+  try {
+    const r = await execucao.chamar('testarProjeto', GP().paraVm(p), arquivo, filtro.trim(), 0);
+    const total = r.passou + r.falhou + r.pulado;
+    const partes = [`${plural(r.passou, 'passou', 'passaram')} de ${plural(total, 'teste', 'testes')}`];
+    if (r.falhou) partes.push(plural(r.falhou, 'falhou', 'falharam'));
+    if (r.pulado) partes.push(plural(r.pulado, 'pulado', 'pulados'));
+    if (r.com_erro) partes.push(`${plural(r.com_erro, 'arquivo', 'arquivos')} com erro`);
+    const ok = !r.falhou && !r.com_erro;
+    definir({
+      testesResultado: r,
+      testesTexto: r.arquivos.length ? `${partes.join(', ')}.` : 'Nenhum arquivo de testes para rodar.',
+      testesTom: ok ? 'tudo-certo' : 'falhou',
+    });
+    const ms = Math.round(performance.now() - inicio);
+    definirRodando(false, `Testes: ${r.passou} passaram, ${r.falhou} falharam (${ms} ms).`, ok ? 'bom' : 'ruim');
+  } catch (e) {
+    const texto = (e as ErroParado).parado ? 'Testes interrompidos.' : `Falha: ${(e as Error).message}`;
+    definir({ testesTexto: texto, testesTom: '' });
+    definirRodando(false, texto);
+  }
+}
+
+export function criarArquivoDeTeste() {
+  if (projetoExercicio) return;
+  const base = projeto.principal.replace(/\.gandr$/, '');
+  const nomes = projeto.arquivos.map((a) => a.nome);
+  let nome = `${base}.teste.gandr`;
+  for (let i = 2; nomes.includes(nome); i++) nome = `${base}${i}.teste.gandr`;
+  const modulo = nomeBase(base);
+  const texto =
+    'importar { teste, afirmar } de testes\n' +
+    `// importar { minhaFunção } de "${modulo}"\n\n` +
+    'teste("um exemplo", função() {\n    afirmar.igual(1 + 1, 2)\n})\n';
+  guardarEstadoAba();
+  GP().criarArquivo(projeto, nome, texto);
+  delete projeto.temporario;
+  carregarAtivo();
+  salvarAgora();
+  aviso(`Arquivo criado: ${nome}`);
+}
+
+// ===== tema ==================================================================================
+
+export function alternarTema() {
+  const novo = ler().tema === 'escuro' ? 'claro' : 'escuro';
+  document.documentElement.dataset.tema = novo;
+  lembrar('gandr.tema', novo);
+  definir({ tema: novo });
+}
+
+// ===== começo ================================================================================
+
+const BOAS_VINDAS = `// Bem-vindo ao editor do Gandr! Tudo roda no seu navegador.
+// Executar (Ctrl+Enter) roda o programa; Passo a passo mostra a memória.
+
+função fatorial(n: inteiro): inteiro {
+    se n <= 1 {
+        retorna 1
+    }
+    retorna n * fatorial(n - 1)
+}
+
+var notas = [7, 9, 4]
+var soma = 0
+para cada nota em notas {
+    soma += nota
+}
+escreva("Soma das notas: \${soma}")
+escreva("5! = \${fatorial(5)}")
+`;
+
+function projetoInicial(): Projeto {
+  const ultimo = ler().preferencias.ultimoProjeto && armazem.carregar(ler().preferencias.ultimoProjeto!);
+  if (ultimo) return ultimo;
+  const primeiro = armazem.listar()[0];
+  const guardado = primeiro && armazem.carregar(primeiro.id);
+  if (guardado) return guardado;
+  const migrado = armazem.migrarAntigo();
+  if (migrado && migrado.arquivos[0].texto.trim()) return migrado;
+  return GP().novoProjeto('Meu projeto', [{ nome: 'programa.gandr', texto: BOAS_VINDAS }]);
+}
+
+let comecou = false;
+/** Chamado quando o editor já está montado na página. */
+export async function comecar() {
+  if (comecou) return;
+  comecou = true;
+  definir({ preferencias: lerPreferencias(), lti: !!sessaoLti });
+  mudarPreferencias({});
+  prepararExemplos();
+  projeto = GP().arrumar(projetoInicial());
+  definir({ entrada: projeto.entrada || '' });
+  const doLink = await projetoDoLink();
+  const veioDaUrl = !doLink && (await exercicioDaUrl());
+  if (!veioDaUrl && !doLink) {
+    carregarAtivo();
+    salvarAgora();
+  }
+  const painel = ler().preferencias.painel as Aba;
+  if (!veioDaUrl && ler().preferencias.lembrarPainel !== false && painel !== 'Saida' && painel !== 'Exercicio' && ABAS.includes(painel)) mostrarAba(painel);
+  window.addEventListener('hashchange', () => void projetoDoLink());
+  window.addEventListener('beforeunload', salvarAgora);
+}

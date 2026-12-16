@@ -1,0 +1,236 @@
+import { create } from 'zustand';
+import type { GrupoDeExemplos, Trecho } from './legado';
+
+export type Severidade = 'erro' | 'aviso' | 'dica';
+export interface Posicao {
+  linha: number;
+  coluna: number;
+}
+export interface Diagnostico {
+  codigo: string;
+  severidade: Severidade;
+  mensagem: string;
+  sugestao?: string;
+  explicacao?: string;
+  linha?: number;
+  coluna?: number;
+  fim?: Posicao;
+  arquivo?: string;
+  pilha?: { funcao: string; linha: number; coluna: number; arquivo?: string }[];
+  proibida?: boolean;
+  execucao?: boolean;
+}
+
+export interface ErroDoPrograma {
+  codigo: string;
+  mensagem: string;
+  linha?: number;
+  coluna?: number;
+  arquivo?: string;
+}
+
+/** O que a caixa de erro embaixo da saída mostra. */
+export type CaixaDeErro =
+  | { tipo: 'compilacao'; erros: Diagnostico[]; titulo?: string }
+  | { tipo: 'execucao'; erro: ErroDoPrograma; diagnosticos: Diagnostico[]; titulo?: string };
+
+export const ABAS = ['Saida', 'Problemas', 'Memoria', 'Diagramas', 'Terminal', 'Testes', 'Exercicio'] as const;
+export type Aba = (typeof ABAS)[number];
+
+export interface Preferencias {
+  ultimoProjeto: string | null;
+  nivelPadrao: string;
+  entradaInterativa: boolean;
+  tamanhoFonte: number;
+  mostrarEntrada: boolean;
+  lembrarPainel: boolean;
+  painel: string;
+}
+
+export interface Rastro {
+  passos: any[];
+  saida?: string;
+  erro?: ErroDoPrograma;
+  truncado?: boolean;
+  gravados: number;
+}
+
+export interface LinhaTerminal {
+  id: number;
+  classe: '' | 'comando' | 'valor' | 'erro' | 'info';
+  texto: string;
+}
+
+export interface ResultadoTesteExercicio {
+  nome: string;
+  peso: number;
+  entrada: string;
+  esperado: string;
+  obtido: string;
+  compilou: boolean;
+  erro?: ErroDoPrograma;
+  passou: boolean;
+}
+
+export interface DadosExercicio {
+  formato: string;
+  titulo: string;
+  enunciado?: string;
+  nivel?: string;
+  limite_passos?: number;
+  arquivo_inicial?: string;
+  testes: { nome?: string; entrada?: string; saida?: string; peso?: number }[];
+  funcoes_proibidas: string[];
+}
+
+export interface UsoProibido {
+  nome: string;
+  linha: number;
+  coluna: number;
+}
+
+export type Dialogo =
+  | { tipo: 'nome'; titulo: string; rotulo: string; valor: string; botao: string; validar?: (t: string) => { nome?: string; erro?: string }; resolver: (v: string | null) => void }
+  | { tipo: 'projetos' }
+  | { tipo: 'compartilhar' }
+  | { tipo: 'traducao' }
+  | { tipo: 'preferencias' }
+  | { tipo: 'aluno' }
+  | null;
+
+export interface Confirmacao {
+  titulo: string;
+  texto: string;
+  botao: string;
+  perigo?: boolean;
+  resolver: (sim: boolean) => void;
+}
+
+export interface Estado {
+  carga: 'carregando' | 'pronto' | 'falhou';
+  erroCarga: string;
+  versao: string;
+
+  projetoNome: string;
+  arquivos: string[];
+  ativo: string;
+  principal: string;
+  emExercicio: boolean;
+
+  painel: Aba;
+  rodando: boolean;
+  situacao: { texto: string; tom: '' | 'bom' | 'ruim' };
+  saida: Trecho[];
+  execucaoId: number;
+  caixaErro: CaixaDeErro | null;
+  pedindoEntrada: boolean;
+  entrada: string;
+
+  diagnosticos: Diagnostico[];
+  verificacao: { texto: string; tom: '' | 'bom' | 'ruim' };
+  problemaDaLinha: Diagnostico | null;
+  cursor: { linha: number; coluna: number; selecionados: number };
+  explicacao: { codigo: string; titulo: string; texto: string } | null;
+
+  rastro: Rastro | null;
+  passo: number;
+  avisoRastro: string;
+  tocando: boolean;
+
+  diagramaOpcoes: { valor: string; rotulo: string }[];
+  diagramaEscolha: string;
+  diagramaSvg: string;
+  diagramaNota: string;
+  diagramaEstado: 'vazio' | 'carregando' | 'pronto' | 'erro';
+  diagramaErro: string;
+  diagramaErros: Diagnostico[];
+
+  terminalIniciado: boolean;
+  terminalLinhas: LinhaTerminal[];
+  terminalOcupado: boolean;
+
+  testesResultado: any | null;
+  testesTexto: string;
+  testesTom: '' | 'tudo-certo' | 'falhou';
+
+  exercicio: DadosExercicio | null;
+  exResultados: ResultadoTesteExercicio[] | null;
+  exRodando: boolean;
+  exUsos: UsoProibido[];
+  exEntrega: string;
+  lti: boolean;
+
+  preferencias: Preferencias;
+  exemplos: GrupoDeExemplos[];
+  tema: 'claro' | 'escuro';
+
+  dialogo: Dialogo;
+  confirmacao: Confirmacao | null;
+  paleta: boolean;
+}
+
+export const PREFERENCIAS_PADRAO: Preferencias = {
+  ultimoProjeto: null, // id do projeto aberto por último (reaberto ao começar)
+  nivelPadrao: 'completo', // nível dos arquivos e projetos novos
+  entradaInterativa: true, // leia pergunta na Saída quando o campo de entrada acaba
+  tamanhoFonte: 14, // px do código, da saída e do terminal
+  mostrarEntrada: true, // campo de entrada embaixo do editor
+  lembrarPainel: true, // abrir no último painel usado
+  painel: 'Saida', // o último painel usado
+};
+
+export const useEstado = create<Estado>(() => ({
+  carga: 'carregando',
+  erroCarga: '',
+  versao: '',
+  projetoNome: '',
+  arquivos: [],
+  ativo: '',
+  principal: '',
+  emExercicio: false,
+  painel: 'Saida',
+  rodando: false,
+  situacao: { texto: 'Pronto para executar.', tom: '' },
+  saida: [],
+  execucaoId: 0,
+  caixaErro: null,
+  pedindoEntrada: false,
+  entrada: '',
+  diagnosticos: [],
+  verificacao: { texto: '', tom: '' },
+  problemaDaLinha: null,
+  cursor: { linha: 1, coluna: 1, selecionados: 0 },
+  explicacao: null,
+  rastro: null,
+  passo: 0,
+  avisoRastro: '',
+  tocando: false,
+  diagramaOpcoes: [],
+  diagramaEscolha: 'classes',
+  diagramaSvg: '',
+  diagramaNota: '',
+  diagramaEstado: 'vazio',
+  diagramaErro: '',
+  diagramaErros: [],
+  terminalIniciado: false,
+  terminalLinhas: [],
+  terminalOcupado: false,
+  testesResultado: null,
+  testesTexto: '',
+  testesTom: '',
+  exercicio: null,
+  exResultados: null,
+  exRodando: false,
+  exUsos: [],
+  exEntrega: '',
+  lti: false,
+  preferencias: { ...PREFERENCIAS_PADRAO },
+  exemplos: [],
+  tema: (document.documentElement.dataset.tema as 'claro' | 'escuro') || 'claro',
+  dialogo: null,
+  confirmacao: null,
+  paleta: false,
+}));
+
+export const definir = useEstado.setState;
+export const ler = useEstado.getState;

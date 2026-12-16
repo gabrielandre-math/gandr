@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>gandr. editor</title>
+  <meta name="description" content="Editor do Gandr no navegador: escreva, rode, veja a memória passo a passo e resolva exercícios.">
+  <link rel="icon" type="image/png" href="imagens/marca.png">
+  <script>
+    // Tema escolhido antes de desenhar a página (evita piscar no tema errado).
+    try {
+      const t = localStorage.getItem('gandr.tema');
+      const escuro = t ? t === 'escuro' : matchMedia('(prefers-color-scheme: dark)').matches;
+      document.documentElement.dataset.tema = escuro ? 'escuro' : 'claro';
+    } catch (_) { document.documentElement.dataset.tema = 'claro'; }
+  </script>
+  <!-- módulos de apoio, os mesmos que os testes no Node carregam -->
+  <script src="projeto.js"></script>
+  <script src="compartilhar.js"></script>
+  <script src="exemplos.js"></script>
+  <script src="markdown.js"></script>
+  <script src="desenhos.js"></script>
+</head>
+<body>
+  <div id="raiz">
+    <div class="partida" aria-live="polite">
+      <span class="logo">gandr<span class="ponto">.</span></span>
+      <span class="partida-texto">carregando o editor</span>
+    </div>
+  </div>
+  <noscript>O editor do Gandr precisa de JavaScript.</noscript>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+</html>
