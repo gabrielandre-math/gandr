@@ -25,6 +25,11 @@ O que o editor faz:
 - passo a passo com painel de memória: linha do tempo, voltar e avançar (setas do
   teclado), pilha de chamadas, variáveis globais, objetos, vetores e dicionários
   com setas para as referências e destaque do que mudou em cada passo;
+- teste de mesa: uma linha para cada linha de código que mudou uma variável ou
+  escreveu algo, com vetores e matrizes em grade e a casa que mudou destacada;
+  no modo Conferir o aluno preenche a tabela antes e o editor aponta a primeira
+  célula diferente e marca a linha de código que a mudou; Exportar CSV salva a
+  tabela inteira;
 - desenha as estruturas de dados: `desenhar(valor)` vira uma figura na Saída e
   as classes com `@visualizar` aparecem desenhadas no painel Memória a cada
   passo (veja Desenhos das estruturas);
@@ -505,7 +510,12 @@ de graça: autocompletar, várias seleções, minimapa e busca com substituiçã
   corretor: o navegador não carrega bibliotecas em C.
 - O relógio vem do navegador no momento em que o programa começa e `tempo.dormir`
   não espera de verdade: só avança o relógio do programa.
-- O passo a passo guarda até 5.000 passos; programas mais longos mostram um aviso
-  de que o rastro foi cortado.
+- O passo a passo grava até 2 milhões de passos (`gandr_web::viagem_web`). A
+  gravação guarda só onde está cada passo e quanto já foi escrito; a memória de
+  um passo sai de uma reexecução determinística quando a página pede, em
+  janelas de 64 passos, e só o último passo pedido é carregado. Num programa de
+  um milhão de passos, cada pedido leva menos de 0,1 s no app de computador.
+  A gravação fica no trabalhador de execução: Parar descarta a gravação, e o
+  painel pede para gravar de novo.
 - O botão "Parar" encerra o trabalhador que roda o programa e cria outro, então o
   que já foi escrito na saída até ali se perde.

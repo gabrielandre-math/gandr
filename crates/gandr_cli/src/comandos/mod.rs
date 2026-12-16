@@ -514,7 +514,7 @@ pub fn cmd_rastrear(args: &[String]) -> ExitCode {
     }
 }
 
-fn final_do_rastro(p: &Projeto, v: &Viagem) {
+fn final_do_rastro(p: &Projeto, v: &Viagem<&Projeto>) {
     if v.truncado {
         println!(
             "(parei de gravar depois de {} passos; o programa continuou até o fim)",
@@ -617,7 +617,7 @@ pub fn passo_a_passo(arquivo: &str, args: &[String]) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-fn mostrar_passo(p: &Projeto, v: &Viagem, k: usize) {
+fn mostrar_passo(p: &Projeto, v: &Viagem<&Projeto>, k: usize) {
     let marco = v.marcos[k];
     let retrato = v.retrato(k).unwrap_or_default();
     let (m, linha, _) = localizar(p, marco.trecho);
@@ -670,7 +670,7 @@ fn mostrar_passo(p: &Projeto, v: &Viagem, k: usize) {
 
 /// Desenha as estruturas marcadas com `@visualizar` que mudaram neste passo
 /// (no primeiro passo, todas).
-fn mostrar_desenhos(v: &Viagem, k: usize, retrato: &gandr_vm::Retrato) {
+fn mostrar_desenhos(v: &Viagem<&Projeto>, k: usize, retrato: &gandr_vm::Retrato) {
     use gandr_vm::desenho::desenhos_do_retrato;
     let atuais = desenhos_do_retrato(retrato);
     if atuais.is_empty() {

@@ -28,6 +28,7 @@ pub mod exercicio;
 pub mod grafico;
 pub mod json;
 pub mod lsp;
+pub mod mesa;
 pub mod pacote;
 pub mod panico;
 pub mod prova;

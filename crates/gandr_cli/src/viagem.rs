@@ -12,6 +12,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
+use std::ops::Deref;
 use std::rc::Rc;
 
 use gandr_diagnosticos::Span;
@@ -47,7 +48,7 @@ pub struct Reexecucao {
 
 impl Reexecucao {
     /// Uma máquina pronta para repetir a execução, com o observador dado.
-    fn maquina(&self, p: &Projeto, saida: Rc<RefCell<String>>) -> Vm {
+    pub(crate) fn maquina(&self, p: &Projeto, saida: Rc<RefCell<String>>) -> Vm {
         let mut captura = Captura::com_entrada(&self.entrada);
         captura.saida = saida;
         let mut vm = nova_vm(Box::new(captura));
@@ -143,9 +144,11 @@ impl Default for OpcoesViagem {
     }
 }
 
-/// Uma execução gravada para andar no tempo.
-pub struct Viagem<'p> {
-    projeto: &'p Projeto,
+/// Uma execução gravada para andar no tempo. `P` segura o projeto: um
+/// `&Projeto` no terminal, um `Rc<Projeto>` quando a viagem fica guardada
+/// entre chamadas (o editor).
+pub struct Viagem<P: Deref<Target = Projeto>> {
+    projeto: P,
     reexecucao: Reexecucao,
     pub marcos: Vec<Marco>,
     pub saida: String,
@@ -226,7 +229,7 @@ impl Observador for Gravador {
 }
 
 /// Executa o projeto gravando os passos.
-pub fn gravar<'p>(p: &'p Projeto, entrada: &str, opcoes: &OpcoesViagem) -> Viagem<'p> {
+pub fn gravar<P: Deref<Target = Projeto>>(p: P, entrada: &str, opcoes: &OpcoesViagem) -> Viagem<P> {
     let reexecucao = Reexecucao {
         entrada: entrada.to_string(),
         semente: opcoes.semente.unwrap_or_else(gandr_vm::relogio::semente),
@@ -245,12 +248,12 @@ pub fn gravar<'p>(p: &'p Projeto, entrada: &str, opcoes: &OpcoesViagem) -> Viage
         numeracao: Numeracao::default(),
         coletas: Vec::new(),
     }));
-    let mut vm = reexecucao.maquina(p, saida.clone());
+    let mut vm = reexecucao.maquina(&p, saida.clone());
     vm.observador = Some(Box::new(Gravador {
         dados: dados.clone(),
         saida: saida.clone(),
     }));
-    let r = crate::executar_projeto(&mut vm, p);
+    let r = crate::executar_projeto(&mut vm, &p);
     let contadores = vm.contadores;
     vm.observador = None;
     drop(vm);
@@ -274,7 +277,17 @@ pub fn gravar<'p>(p: &'p Projeto, entrada: &str, opcoes: &OpcoesViagem) -> Viage
     }
 }
 
-impl Viagem<'_> {
+impl<P: Deref<Target = Projeto>> Viagem<P> {
+    /// O projeto gravado.
+    pub fn projeto(&self) -> &Projeto {
+        &self.projeto
+    }
+
+    /// Como repetir a execução (para o teste de mesa, [`crate::mesa`]).
+    pub fn reexecucao(&self) -> &Reexecucao {
+        &self.reexecucao
+    }
+
     /// Quantos passos foram gravados.
     pub fn total(&self) -> usize {
         self.marcos.len()
@@ -324,7 +337,7 @@ impl Viagem<'_> {
     /// Reexecuta guardando a janela que começa em `de` e cobre `k`.
     fn reexecutar(&self, de: usize, k: usize) {
         let ate = (de + self.janela - 1).max(k).min(self.marcos.len() - 1);
-        let rs = retratos_entre(self.projeto, &self.reexecucao, de, ate);
+        let rs = retratos_entre(&self.projeto, &self.reexecucao, de, ate);
         self.reexecucoes.set(self.reexecucoes.get() + 1);
         *self.recentes.borrow_mut() = (de, rs.into_iter().map(|(_, r)| r).collect());
     }
@@ -360,7 +373,7 @@ impl Viagem<'_> {
                 trecho: m.trecho,
                 saida: m.saida,
             };
-            return explicar_entre(self.projeto, None, &atual, &self.saida);
+            return explicar_entre(&self.projeto, None, &atual, &self.saida);
         }
         let Some((ra, rd)) = self.par(k) else {
             return String::new();
@@ -376,7 +389,7 @@ impl Viagem<'_> {
             trecho: m.trecho,
             saida: m.saida,
         };
-        explicar_entre(self.projeto, Some(&antes), &atual, &self.saida)
+        explicar_entre(&self.projeto, Some(&antes), &atual, &self.saida)
     }
 
     /// A explicação de todos os passos, numa só reexecução (cada passo
@@ -419,7 +432,7 @@ impl Viagem<'_> {
         let fatos = Rc::new(RefCell::new(Vec::new()));
         let mut vm = self
             .reexecucao
-            .maquina(self.projeto, Rc::new(RefCell::new(String::new())));
+            .maquina(&self.projeto, Rc::new(RefCell::new(String::new())));
         vm.observador = Some(Box::new(Explicador {
             numeracao: Numeracao::default(),
             anterior: None,
@@ -428,18 +441,18 @@ impl Viagem<'_> {
             saida_completa: Rc::from(self.saida.as_str()),
             fatos: fatos.clone(),
         }));
-        let _ = crate::executar_projeto(&mut vm, self.projeto);
+        let _ = crate::executar_projeto(&mut vm, &self.projeto);
         vm.observador = None;
         drop(vm);
         self.reexecucoes.set(self.reexecucoes.get() + 1);
         let fatos = fatos.borrow();
         let mut frases = Vec::with_capacity(self.marcos.len());
         if let Some(m) = self.marcos.first() {
-            let (_, linha, _) = localizar(self.projeto, m.trecho);
+            let (_, linha, _) = localizar(&self.projeto, m.trecho);
             frases.push(format!("o programa começa na linha {linha}"));
         }
         for (k, f) in fatos.iter().enumerate() {
-            let (_, linha, _) = localizar(self.projeto, self.marcos[k].trecho);
+            let (_, linha, _) = localizar(&self.projeto, self.marcos[k].trecho);
             frases.push(frase_da_linha(linha, f));
         }
         frases

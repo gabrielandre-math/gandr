@@ -1504,6 +1504,227 @@ kbd,
   overflow: auto;
 }
 
+/* teste de mesa */
+.painel-mesa {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+.mesa-barra {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--borda);
+  background: var(--superficie);
+}
+.mesa-conta {
+  flex: 1;
+  font-size: 12.5px;
+  color: var(--texto-2);
+  font-variant-numeric: tabular-nums;
+}
+.mesa-modo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--texto-2);
+  cursor: pointer;
+}
+.mesa-veredito {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 16px 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.mesa-veredito.errado {
+  background: var(--erro-suave);
+  color: var(--erro);
+}
+.mesa-veredito.certo {
+  background: var(--verde-suave);
+  color: var(--verde-forte);
+}
+.mesa-revelar {
+  flex: none;
+  margin-left: auto;
+  white-space: nowrap;
+  padding: 2px 8px;
+  border: 1px solid currentColor;
+  border-radius: var(--r-controle);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.mesa-rolagem {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 0 16px;
+}
+.mesa-tabela {
+  border-collapse: separate;
+  border-spacing: 0;
+  min-width: 100%;
+  font-size: 13px;
+}
+.mesa-tabela th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 7px 14px;
+  border-bottom: 1px solid var(--borda-forte);
+  background: var(--superficie-2);
+  color: var(--texto-2);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+.mesa-funcao {
+  display: block;
+  font-family: var(--fonte);
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--texto-3);
+}
+.mesa-tabela td {
+  padding: 5px 14px;
+  border-bottom: 1px solid var(--borda);
+  vertical-align: top;
+  white-space: nowrap;
+}
+.mesa-tabela tbody tr {
+  cursor: pointer;
+}
+.mesa-tabela tbody tr:hover td {
+  background: var(--linha-atual);
+}
+.mesa-tabela tbody tr.atual td {
+  background: var(--linha-passo);
+}
+.mesa-tabela tbody tr.com-erro td {
+  background: var(--erro-suave);
+}
+.mesa-num {
+  width: 1%;
+  color: var(--texto-3);
+  font-variant-numeric: tabular-nums;
+}
+.mesa-ir {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-family: var(--mono);
+  cursor: pointer;
+}
+.mesa-ir:hover {
+  color: var(--verde-forte);
+  text-decoration: underline;
+}
+.mesa-valor code,
+.mesa-saida pre,
+.mesa-resposta {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 12.5px;
+}
+.mesa-saida pre {
+  color: var(--texto-2);
+  white-space: pre-wrap;
+}
+.mesa-vetor {
+  display: inline-flex;
+  border: 1px solid var(--borda-forte);
+  border-radius: 5px;
+  overflow: hidden;
+}
+.mesa-vetor .mesa-casa + .mesa-casa {
+  border-left: 1px solid var(--borda);
+}
+.mesa-matriz {
+  display: inline-grid;
+  gap: 1px;
+  border: 1px solid var(--borda-forte);
+  border-radius: 5px;
+  background: var(--borda);
+  overflow: hidden;
+}
+.mesa-casa {
+  position: relative;
+  min-width: 26px;
+  padding: 3px 7px 2px;
+  background: var(--superficie);
+  font-family: var(--mono);
+  font-size: 12px;
+  text-align: center;
+}
+.mesa-vetor .mesa-casa {
+  padding-top: 11px;
+}
+.mesa-indice {
+  position: absolute;
+  top: 1px;
+  left: 0;
+  right: 0;
+  font-size: 9px;
+  color: var(--texto-3);
+}
+.mesa-casa.mudou {
+  background: var(--mudou);
+}
+.mesa-entrada input {
+  width: 9em;
+  padding: 3px 7px;
+  border: 1px solid var(--borda-forte);
+  border-radius: 5px;
+  background: var(--superficie);
+  color: var(--texto);
+  font-family: var(--mono);
+  font-size: 12.5px;
+}
+.mesa-entrada input:focus {
+  outline: 2px solid var(--verde-borda);
+  outline-offset: 0;
+  border-color: var(--verde);
+}
+.mesa-entrada.conferida input {
+  border-color: var(--verde-borda);
+  background: var(--verde-suave);
+}
+.mesa-entrada.errada input {
+  border-color: var(--erro);
+  background: var(--erro-suave);
+}
+.mesa-resposta {
+  display: block;
+  margin-top: 3px;
+  color: var(--erro);
+}
+.mesa-mais {
+  display: flex;
+  justify-content: center;
+  padding: 12px;
+}
+.mesa-nota {
+  margin: 12px 16px;
+  font-size: 12.5px;
+  color: var(--texto-3);
+}
+.explicacao-passo.carregando {
+  opacity: 0.55;
+}
+
 /* vazio */
 .vazio {
   margin: auto;

@@ -269,6 +269,32 @@ confere(/^\d+\.\d+\.\d+/.test(g.versao()), `versão: ${g.versao()}`);
   confere(lancou, 'projeto inválido vira exceção no JavaScript');
 }
 
+// ----- linha do tempo aos pedaços e teste de mesa -----------------------------------------
+
+{
+  const prog = { arquivos: { 'p.gandr': 'var v = [3, 1, 2]\nvar t = v[0]\nv[0] = v[1]\nv[1] = t\nescreva(v)\n' } };
+  const r = g.viagemGravar(prog, '', 0);
+  igual(r.total, 5, 'viagem: total de passos gravados');
+  confere(r.compilou && !r.passos, 'viagem: a gravação não manda os passos', r);
+  const ps = g.viagemPassos(4, 10).passos;
+  confere(ps.length === 1 && ps[0].passo === 4 && ps[0].linha === 5, 'viagem: um passo pedido pelo número', ps);
+  const m = g.viagemMesa(0, 0);
+  igual(m.proximo, null, 'mesa: tudo num pedido');
+  igual(m.linhas.map((l) => l.linha).join(','), '1,2,3,4,5', 'mesa: uma linha por mudança');
+  const v3 = m.linhas[2].valores[0];
+  confere(v3.coluna === 'v' && v3.texto === '[1, 1, 2]' && v3.grade.tipo === 'vetor' && v3.grade.itens.join() === '1,1,2', 'mesa: vetor como grade', v3);
+  igual(m.linhas[4].saida, '[1, 3, 2]\n', 'mesa: a última linha traz a saída');
+  confere(g.viagemCsv().csv.startsWith('passo,linha,v,t,saída\n'), 'mesa: cabeçalho do CSV');
+  g.viagemFechar();
+  let lancou = false;
+  try {
+    g.viagemPassos(0, 1);
+  } catch (e) {
+    lancou = /não há gravação/.test(e.message);
+  }
+  confere(lancou, 'viagem: sem gravação vira exceção');
+}
+
 // ----- aba Testes: *.teste.gandr do projeto -------------------------------------------------
 
 {

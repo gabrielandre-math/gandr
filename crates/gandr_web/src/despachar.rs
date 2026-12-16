@@ -53,6 +53,15 @@ pub fn com_semente<R>(semente: Option<f64>, f: impl FnOnce() -> R) -> R {
     f()
 }
 
+/// Número da página como índice (negativo ou inválido vale 0).
+fn inteiro(x: f64) -> usize {
+    if x.is_finite() && x > 0.0 {
+        x as usize
+    } else {
+        0
+    }
+}
+
 /// Chama a função `nome` com os `textos` e os `numeros` (o que faltar vale
 /// texto vazio e zero) e devolve o texto JSON da resposta. Nome desconhecido
 /// ou projeto ilegível respondem `{"erro_interno": mensagem}`, como no abi.
@@ -77,7 +86,15 @@ pub fn despachar(nome: &str, textos: &[String], numeros: &[f64]) -> String {
             crate::repl_reiniciar();
             Json::objeto()
         }
+        "viagem_passos" => crate::viagem_passos(inteiro(n(0)), inteiro(n(1))),
+        "viagem_mesa" => crate::viagem_mesa(inteiro(n(0)), inteiro(n(1))),
+        "viagem_csv" => crate::viagem_csv(),
+        "viagem_fechar" => {
+            crate::viagem_fechar();
+            Json::objeto()
+        }
         "verificar_projeto"
+        | "viagem_gravar"
         | "traduzir_projeto"
         | "executar_projeto"
         | "rastrear_projeto"
@@ -91,6 +108,7 @@ pub fn despachar(nome: &str, textos: &[String], numeros: &[f64]) -> String {
             match nome {
                 "verificar_projeto" => crate::verificar_projeto(&p),
                 "traduzir_projeto" => crate::traduzir_para(&p, t(1)),
+                "viagem_gravar" => crate::viagem_gravar(&p, t(1), inteiro(n(0))),
                 "executar_projeto" => crate::executar_projeto(&p, t(1), numero(n(0))),
                 "rastrear_projeto" => {
                     crate::rastrear_projeto(&p, t(1), numero(n(0)).unwrap_or(0) as usize)

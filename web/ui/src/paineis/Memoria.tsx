@@ -274,14 +274,16 @@ function useSetas(area: React.RefObject<HTMLDivElement | null>, passo: number) {
 export function Memoria() {
   const rastro = useEstado((s) => s.rastro);
   const passo = useEstado((s) => s.passo);
+  const p = useEstado((s) => s.passoVisto);
+  const ant = useEstado((s) => s.passoAntes);
   const aviso = useEstado((s) => s.avisoRastro);
   const tocando = useEstado((s) => s.tocando);
   const rodando = useEstado((s) => s.rodando);
   const area = useRef<HTMLDivElement>(null);
   const [realce, setRealce] = useState<{ n: string; alvo: string } | null>(null);
-  const { setas, tam } = useSetas(area, rastro ? passo : -1);
+  const { setas, tam } = useSetas(area, rastro && p ? (p.passo ?? passo) : -1);
 
-  if (!rastro || !rastro.passos.length) {
+  if (!rastro || !rastro.total || !p) {
     return (
       <div className="painel-memoria" id="memoriaVazia">
         <Vazio icone={<Footprints size={22} />} titulo="Veja a memória mudar a cada linha">
@@ -294,15 +296,16 @@ export function Memoria() {
     );
   }
 
-  const passos = rastro.passos;
-  const i = Math.max(0, Math.min(passo, passos.length - 1));
-  const p = passos[i];
-  const ant = i > 0 ? passos[i - 1] : null;
+  const n = rastro.total;
+  const i = Math.max(0, Math.min(passo, n - 1));
   const antes = ant ? mapaDoPasso(ant) : null;
   const montao = p.montao || {};
   const ids = Object.keys(montao).sort((a, b) => Number(a) - Number(b));
-  const total = rastro.truncado ? `${passos.length - 1}+` : String(passos.length);
-  const rotulo = p.fim ? `Fim (passo ${i + 1} de ${total})` : `Passo ${i + 1} de ${total}${p.linha ? `, linha ${p.linha}` : ''}`;
+  const fmt = (x: number) => x.toLocaleString('pt-BR');
+  const total = rastro.truncado ? `${fmt(n - 1)}+` : fmt(n);
+  // o painel mostra o último passo carregado até o pedido chegar
+  const carregando = (p.passo ?? i) !== i;
+  const rotulo = i === n - 1 ? `Fim (passo ${fmt(i + 1)} de ${total})` : `Passo ${fmt(i + 1)} de ${total}${!carregando && p.linha ? `, linha ${p.linha}` : ''}`;
   const desenhos = Array.isArray(p.desenhos) ? p.desenhos : [];
   const desenhosAntes = new Map<string, string>((ant && Array.isArray(ant.desenhos) ? ant.desenhos : []).map((d: any) => [d.id, d.texto]));
 
@@ -319,10 +322,10 @@ export function Memoria() {
           <BotaoIcone rotulo="Primeiro passo" teclas={['Home']} icone={<SkipBack size={15} />} onClick={() => c.irParaPasso(0)} disabled={i === 0} id="mInicio" />
           <BotaoIcone rotulo="Passo anterior" teclas={['←']} icone={<StepBack size={15} />} onClick={() => c.andarPasso(-1)} disabled={i === 0} id="mVoltar" />
           <BotaoIcone rotulo={tocando ? 'Pausar' : 'Tocar os passos'} variante="secundario" className="bt-tocar" icone={tocando ? <Pause size={15} fill="currentColor" /> : <Play size={15} fill="currentColor" />} onClick={c.alternarReproducao} />
-          <BotaoIcone rotulo="Próximo passo" teclas={['→']} icone={<StepForward size={15} />} onClick={() => c.andarPasso(1)} disabled={i === passos.length - 1} id="mAvancar" />
-          <BotaoIcone rotulo="Último passo" teclas={['End']} icone={<SkipForward size={15} />} onClick={() => c.irParaPasso(passos.length - 1)} disabled={i === passos.length - 1} id="mFim" />
+          <BotaoIcone rotulo="Próximo passo" teclas={['→']} icone={<StepForward size={15} />} onClick={() => c.andarPasso(1)} disabled={i === n - 1} id="mAvancar" />
+          <BotaoIcone rotulo="Último passo" teclas={['End']} icone={<SkipForward size={15} />} onClick={() => c.irParaPasso(n - 1)} disabled={i === n - 1} id="mFim" />
         </div>
-        <Slider.Root className="trilha-tempo" min={0} max={passos.length - 1} step={1} value={[i]} onValueChange={([v]) => { c.pararReproducao(); c.irParaPasso(v); }} aria-label="Linha do tempo">
+        <Slider.Root className="trilha-tempo" min={0} max={n - 1} step={1} value={[i]} onValueChange={([v]) => { c.pararReproducao(); c.irParaPasso(v); }} aria-label="Linha do tempo">
           <Slider.Track className="trilha-fundo">
             <Slider.Range className="trilha-feita" />
           </Slider.Track>
@@ -332,7 +335,7 @@ export function Memoria() {
       </div>
 
       <AnimatePresence mode="wait" initial={false}>
-        <motion.p key={i} className="explicacao-passo" id="mExplicacao" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.14 }}>
+        <motion.p key={p.passo ?? i} className={`explicacao-passo ${carregando ? 'carregando' : ''}`} id="mExplicacao" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.14 }}>
           {p.explicacao || ' '}
         </motion.p>
       </AnimatePresence>
@@ -348,7 +351,7 @@ export function Memoria() {
             <h3>Pilha</h3>
             <AnimatePresence initial={false}>
               {(p.globais || []).length > 0 && (
-                <Quadro key="globais" titulo="globais" variaveis={p.globais} montao={montao} classe="global" prefixo="g" antes={antes} passo={i} />
+                <Quadro key="globais" titulo="globais" variaveis={p.globais} montao={montao} classe="global" prefixo="g" antes={antes} passo={p.passo ?? i} />
               )}
               {(p.quadros || []).map((q: any, k: number, todos: any[]) => (
                 <Quadro
@@ -360,7 +363,7 @@ export function Memoria() {
                   classe={k === todos.length - 1 ? 'atual' : ''}
                   prefixo={`${k}:${q.funcao}`}
                   antes={antes}
-                  passo={i}
+                  passo={p.passo ?? i}
                 />
               ))}
             </AnimatePresence>
@@ -378,7 +381,7 @@ export function Memoria() {
             {!ids.length && <div className="sem-variaveis">nenhum objeto ainda</div>}
             <AnimatePresence initial={false}>
               {ids.map((id) => (
-                <Caixa key={id} id={id} obj={montao[id]} montao={montao} antes={ant ? (ant.montao || {})[id] : undefined} temAntes={!!ant} passo={i} realce={realce?.alvo === id} />
+                <Caixa key={id} id={id} obj={montao[id]} montao={montao} antes={ant ? (ant.montao || {})[id] : undefined} temAntes={!!ant} passo={p.passo ?? i} realce={realce?.alvo === id} />
               ))}
             </AnimatePresence>
           </div>

@@ -14,7 +14,7 @@ import { Paleta } from './componentes/Paleta';
 
 function emCampo(el: EventTarget | null) {
   const e = el as HTMLElement | null;
-  if (!e) return false;
+  if (!e || typeof e.closest !== 'function') return false;
   return !!e.closest('input, textarea, select, [contenteditable="true"], .cm-editor, [role="slider"], [role="dialog"]');
 }
 
@@ -51,7 +51,7 @@ function useAtalhos() {
       }
       // setas da memória quando o painel está aberto e o foco não está num campo
       if (ler().painel === 'Memoria' && ler().rastro && !emCampo(e.target) && !mod && !e.altKey) {
-        const n = ler().rastro!.passos.length;
+        const n = ler().rastro!.total;
         if (e.key === 'ArrowRight') c.andarPasso(1);
         else if (e.key === 'ArrowLeft') c.andarPasso(-1);
         else if (e.key === 'Home') c.irParaPasso(0);

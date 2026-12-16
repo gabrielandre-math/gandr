@@ -1,0 +1,271 @@
+//! Linha do tempo e teste de mesa do editor, para programas de milhões de
+//! passos.
+//!
+//! `rastrear_projeto` devolve todos os passos de uma vez e por isso só grava
+//! os primeiros milhares. Aqui a execução é gravada uma vez
+//! ([`gandr_cli::viagem`]: onde está cada passo e o que já tinha sido escrito)
+//! e fica guardada numa variável de thread, como a sessão do terminal. A
+//! página pede só os passos que vai mostrar; a memória de cada um sai de uma
+//! reexecução determinística. No navegador, a gravação vive no trabalhador de
+//! execução; no app de computador, no canal de execução.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use gandr_cli::json::Json;
+use gandr_cli::mesa::{self, Celula, Grade, LinhaMesa};
+use gandr_cli::rastreio::{localizar, passo_json};
+use gandr_cli::viagem::{self, OpcoesViagem, Viagem};
+use gandr_cli::Projeto;
+
+use crate::projeto::ProjetoWeb;
+use crate::{compilar_web, diagnosticos_no_mapa, erro_json, Mapa, LIMITE_PADRAO};
+
+/// Passos gravados quando a página não diz quantos. Cada passo gravado ocupa
+/// poucos bytes (onde está e quanto já foi escrito).
+pub const PASSOS_VIAGEM: usize = 2_000_000;
+/// Máximo de passos devolvidos de uma vez por `viagem_passos`.
+pub const PASSOS_POR_PEDIDO: usize = 64;
+/// Máximo de linhas do teste de mesa por pedido.
+pub const LINHAS_POR_PEDIDO: usize = 500;
+/// Passos lidos por pedido do teste de mesa, mesmo sem achar linhas.
+pub const PASSOS_POR_PEDACO: usize = 100_000;
+/// Máximo de linhas do arquivo CSV.
+pub const LINHAS_CSV: usize = 100_000;
+
+struct Sessao {
+    viagem: Viagem<Rc<Projeto>>,
+}
+
+thread_local! {
+    static SESSAO: RefCell<Option<Sessao>> = const { RefCell::new(None) };
+}
+
+fn sem_gravacao() -> Json {
+    Json::objeto().com(
+        "erro_interno",
+        "não há gravação: rode o passo a passo de novo",
+    )
+}
+
+fn com_sessao(f: impl FnOnce(&Sessao) -> Json) -> Json {
+    SESSAO.with(|s| match &*s.borrow() {
+        Some(sessao) => f(sessao),
+        None => sem_gravacao(),
+    })
+}
+
+/// Grava a execução do arquivo principal do projeto e guarda a gravação.
+/// Responde como `rastrear_projeto`, sem os passos e com `total` (quantos
+/// passos foram gravados).
+pub fn viagem_gravar(p: &ProjetoWeb, entrada: &str, max_passos: usize) -> Json {
+    SESSAO.with(|s| *s.borrow_mut() = None);
+    let proj = match compilar_web(p) {
+        Ok(proj) => proj,
+        Err((mapa, ds)) => {
+            return Json::objeto()
+                .com("arquivo", p.principal.as_str())
+                .com("saida", "")
+                .com("erro", Json::Nulo)
+                .com("truncado", false)
+                .com("total", 0)
+                .com("compilou", false)
+                .com("diagnosticos", diagnosticos_no_mapa(&ds, &mapa))
+        }
+    };
+    let mapa = Mapa::de_modulos(&proj.modulos);
+    let opcoes = OpcoesViagem {
+        maximo_passos: if max_passos == 0 {
+            PASSOS_VIAGEM
+        } else {
+            max_passos
+        },
+        limite_instrucoes: Some(LIMITE_PADRAO),
+        janela: 256,
+        ..Default::default()
+    };
+    let v = viagem::gravar(Rc::new(proj), entrada, &opcoes);
+    let mut ds = v.projeto().avisos.clone();
+    if let Some(e) = &v.erro {
+        ds.push(e.para_diagnostico());
+    }
+    let c = &v.contadores;
+    let arquivo = v
+        .projeto()
+        .modulos
+        .last()
+        .map(|m| m.fonte.nome.clone())
+        .unwrap_or_default();
+    let j = Json::objeto()
+        .com("arquivo", arquivo)
+        .com("saida", v.saida.clone())
+        .com("erro", v.erro.as_ref().map(|e| erro_json(&mapa, e)))
+        .com("truncado", v.truncado)
+        .com("total", v.total())
+        .com(
+            "contadores",
+            Json::objeto()
+                .com("passos", c.passos)
+                .com("comparacoes", c.comparacoes)
+                .com("atribuicoes", c.atribuicoes)
+                .com("acessos", c.acessos)
+                .com("chamadas", c.chamadas)
+                .com("alocacoes", c.alocacoes),
+        )
+        .com("compilou", true)
+        .com("diagnosticos", diagnosticos_no_mapa(&ds, &mapa));
+    SESSAO.with(|s| *s.borrow_mut() = Some(Sessao { viagem: v }));
+    j
+}
+
+/// Os passos `de`, `de + 1`... (até [`PASSOS_POR_PEDIDO`]) no formato do
+/// painel de memória, cada um com o número `passo`.
+pub fn viagem_passos(de: usize, quantos: usize) -> Json {
+    com_sessao(|s| {
+        let v = &s.viagem;
+        let p = v.projeto();
+        let ate = de
+            .saturating_add(quantos.clamp(1, PASSOS_POR_PEDIDO))
+            .min(v.total());
+        let passos: Vec<Json> = (de..ate)
+            .filter_map(|k| {
+                let r = v.retrato(k)?;
+                let mut j = passo_json(p, v.marcos[k].trecho, v.saida_ate(k), v.explicar(k), &r);
+                j.inserir("passo", k);
+                Some(j)
+            })
+            .collect();
+        Json::objeto()
+            .com("total", v.total())
+            .com("passos", Json::Lista(passos))
+    })
+}
+
+fn celula_json(c: &Celula) -> Json {
+    let lista = |xs: &[String]| Json::Lista(xs.iter().map(|x| Json::from(x.as_str())).collect());
+    let mut j = Json::objeto().com("texto", c.texto.as_str());
+    match &c.grade {
+        Some(Grade::Vetor(xs)) => j.inserir(
+            "grade",
+            Json::objeto().com("tipo", "vetor").com("itens", lista(xs)),
+        ),
+        Some(Grade::Matriz(ls)) => j.inserir(
+            "grade",
+            Json::objeto()
+                .com("tipo", "matriz")
+                .com("linhas", Json::Lista(ls.iter().map(|l| lista(l)).collect())),
+        ),
+        None => {}
+    }
+    j
+}
+
+fn linha_json(p: &Projeto, l: &LinhaMesa) -> Json {
+    let (m, linha, _) = localizar(p, l.trecho);
+    Json::objeto()
+        .com("passo", l.passo)
+        .com("linha", linha)
+        .com(
+            "arquivo",
+            p.modulos
+                .get(m)
+                .map(|m| m.fonte.nome.clone())
+                .unwrap_or_default(),
+        )
+        .com(
+            "valores",
+            Json::Lista(
+                l.valores
+                    .iter()
+                    .map(|(n, c)| {
+                        let mut j = celula_json(c);
+                        j.inserir("coluna", n.as_str());
+                        j
+                    })
+                    .collect(),
+            ),
+        )
+        .com("saida", l.saida.as_str())
+}
+
+/// Linhas do teste de mesa a partir do passo `de` (até `maximo` linhas ou
+/// [`PASSOS_POR_PEDACO`] passos). `proximo` diz de onde pedir o resto
+/// (`null`: acabou).
+pub fn viagem_mesa(de: usize, maximo: usize) -> Json {
+    com_sessao(|s| {
+        let v = &s.viagem;
+        let p = v.projeto();
+        let ate = de.saturating_add(PASSOS_POR_PEDACO);
+        let maximo = if maximo == 0 {
+            LINHAS_POR_PEDIDO
+        } else {
+            maximo.min(LINHAS_POR_PEDIDO)
+        };
+        let pedaco = mesa::mesa_entre(p, v.reexecucao(), de, ate, maximo);
+        Json::objeto()
+            .com(
+                "linhas",
+                Json::Lista(pedaco.linhas.iter().map(|l| linha_json(p, l)).collect()),
+            )
+            .com(
+                "proximo",
+                pedaco.proximo.map(Json::from).unwrap_or(Json::Nulo),
+            )
+    })
+}
+
+/// Um campo do CSV, entre aspas quando precisa.
+fn campo(t: &str) -> String {
+    if t.contains([',', '"', '\n', '\r']) {
+        format!("\"{}\"", t.replace('"', "\"\""))
+    } else {
+        t.to_string()
+    }
+}
+
+/// O teste de mesa inteiro em CSV: `passo,linha,<variáveis>,saída`, cada
+/// valor só na linha em que mudou, como no papel. Responde
+/// `{"csv", "linhas", "completo"}`.
+pub fn viagem_csv() -> Json {
+    com_sessao(|s| {
+        let v = &s.viagem;
+        let p = v.projeto();
+        let pedaco = mesa::mesa_entre(p, v.reexecucao(), 0, usize::MAX, LINHAS_CSV);
+        let mut colunas: Vec<&str> = Vec::new();
+        for l in &pedaco.linhas {
+            for (n, _) in &l.valores {
+                if !colunas.contains(&n.as_str()) {
+                    colunas.push(n);
+                }
+            }
+        }
+        let mut csv = String::from("passo,linha");
+        for c in &colunas {
+            csv.push(',');
+            csv.push_str(&campo(c));
+        }
+        csv.push_str(",saída\n");
+        for l in &pedaco.linhas {
+            let (_, linha, _) = localizar(p, l.trecho);
+            csv.push_str(&format!("{},{linha}", l.passo));
+            for c in &colunas {
+                csv.push(',');
+                if let Some((_, cel)) = l.valores.iter().find(|(n, _)| n == c) {
+                    csv.push_str(&campo(&cel.texto));
+                }
+            }
+            csv.push(',');
+            csv.push_str(&campo(&l.saida));
+            csv.push('\n');
+        }
+        Json::objeto()
+            .com("csv", csv)
+            .com("linhas", pedaco.linhas.len())
+            .com("completo", pedaco.proximo.is_none())
+    })
+}
+
+/// Esquece a gravação.
+pub fn viagem_fechar() {
+    SESSAO.with(|s| *s.borrow_mut() = None);
+}

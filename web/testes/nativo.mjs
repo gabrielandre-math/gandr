@@ -131,6 +131,16 @@ await igualNosDois('testarProjeto', [projeto, '', '', 0, SEMENTE]);
 await igualNosDois('arvoreChamadas', [fib, '', 0, SEMENTE]);
 await igualNosDois('verificarProjeto', ['{'], 'projeto ilegível');
 
+// linha do tempo aos pedaços: a gravação fica em cada transporte
+await igualNosDois('viagemPassos', [0, 2], 'passos sem gravação');
+await igualNosDois('viagemGravar', [{ principal: 'o.gandr', arquivos: { 'o.gandr': ordenar } }, '', 0, SEMENTE]);
+await igualNosDois('viagemPassos', [0, 8]);
+await igualNosDois('viagemPassos', [40, 64], 'passos do meio');
+await igualNosDois('viagemMesa', [0, 30]);
+await igualNosDois('viagemMesa', [20, 5], 'teste de mesa do meio');
+await igualNosDois('viagemCsv', []);
+await igualNosDois('viagemFechar', []);
+
 // terminal: a sessão continua entre as chamadas e recomeça com replReiniciar
 for (const [i, t] of ['var x = 20', 'x + 1', 'função f(a: inteiro): inteiro { retorna a * x }', 'f(2)', 'naoExiste'].entries()) {
   await igualNosDois('replAvaliar', [t, 0], `terminal, linha ${i + 1}`);

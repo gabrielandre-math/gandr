@@ -1,0 +1,182 @@
+//! Linha do tempo aos pedaços e teste de mesa (viagem_web).
+
+use std::time::{Duration, Instant};
+
+use gandr_cli::json::Json;
+
+use crate::projeto::ProjetoWeb;
+use crate::{viagem_csv, viagem_fechar, viagem_gravar, viagem_mesa, viagem_passos};
+
+fn gravar(codigo: &str) -> Json {
+    gandr_vm::relogio::fixar_semente(Some(7));
+    viagem_gravar(&ProjetoWeb::de_um(codigo), "", 0)
+}
+
+fn numero(j: &Json, campo: &str) -> usize {
+    j.obter(campo).and_then(Json::numero).unwrap_or(-1.0) as usize
+}
+
+fn logico(j: &Json, campo: &str) -> Option<bool> {
+    match j.obter(campo) {
+        Some(Json::Logico(b)) => Some(*b),
+        _ => None,
+    }
+}
+
+fn lista<'a>(j: &'a Json, campo: &str) -> &'a [Json] {
+    match j.obter(campo) {
+        Some(Json::Lista(xs)) => xs,
+        _ => &[],
+    }
+}
+
+fn texto<'a>(j: &'a Json, campo: &str) -> &'a str {
+    j.obter(campo).and_then(Json::texto).unwrap_or("")
+}
+
+const TROCA: &str = "var a = 3\nvar b = 5\nvar t = a\na = b\nb = t\nescreva(a, b)\n";
+
+#[test]
+fn grava_e_devolve_os_passos_no_formato_da_memoria() {
+    let r = gravar(TROCA);
+    assert_eq!(logico(&r, "compilou"), Some(true));
+    let total = numero(&r, "total");
+    assert_eq!(total, 6, "{}", r.escrever());
+    assert_eq!(texto(&r, "saida"), "5 3\n");
+    let ps = viagem_passos(3, 2);
+    let passos = lista(&ps, "passos");
+    assert_eq!(passos.len(), 2);
+    assert_eq!(numero(&passos[0], "passo"), 3);
+    assert_eq!(numero(&passos[0], "linha"), 4);
+    assert!(!lista(&passos[0], "quadros").is_empty() || !lista(&passos[0], "globais").is_empty());
+    // passos fora do fim não existem
+    assert!(lista(&viagem_passos(total, 4), "passos").is_empty());
+}
+
+#[test]
+fn erro_de_compilacao_nao_grava() {
+    let r = gravar("var x = \n");
+    assert_eq!(logico(&r, "compilou"), Some(false));
+    assert!(viagem_passos(0, 1).obter("erro_interno").is_some());
+}
+
+#[test]
+fn teste_de_mesa_da_troca() {
+    gravar(TROCA);
+    let m = viagem_mesa(0, 0);
+    assert!(m.obter("proximo").is_some_and(|p| *p == Json::Nulo));
+    let linhas = lista(&m, "linhas");
+    let resumo: Vec<String> = linhas
+        .iter()
+        .map(|l| {
+            let vs: Vec<String> = lista(l, "valores")
+                .iter()
+                .map(|v| format!("{}={}", texto(v, "coluna"), texto(v, "texto")))
+                .collect();
+            format!(
+                "{}:{}|{}",
+                numero(l, "linha"),
+                vs.join(","),
+                texto(l, "saida")
+            )
+        })
+        .collect();
+    assert_eq!(
+        resumo,
+        ["1:a=3|", "2:b=5|", "3:t=3|", "4:a=5|", "5:b=3|", "6:|5 3\n"],
+        "{resumo:?}"
+    );
+}
+
+#[test]
+fn teste_de_mesa_mostra_vetor_e_matriz_como_grade() {
+    gravar("var v = [1, 2, 3]\nv[1] = 9\nvar m = [[1, 2], [3, 4]]\nm[0][1] = 7\n");
+    let m = viagem_mesa(0, 0);
+    let linhas = lista(&m, "linhas");
+    let valor = |i: usize| lista(&linhas[i], "valores")[0].clone();
+    let v1 = valor(1);
+    assert_eq!(texto(&v1, "texto"), "[1, 9, 3]");
+    let g = v1.obter("grade").unwrap();
+    assert_eq!(texto(g, "tipo"), "vetor");
+    assert_eq!(lista(g, "itens").len(), 3);
+    let m3 = valor(3);
+    assert_eq!(texto(&m3, "texto"), "[[1, 7], [3, 4]]");
+    let g = m3.obter("grade").unwrap();
+    assert_eq!(texto(g, "tipo"), "matriz");
+    assert_eq!(lista(g, "linhas").len(), 2);
+}
+
+#[test]
+fn teste_de_mesa_aos_pedacos_da_o_mesmo_que_inteiro() {
+    gravar("var s = 0\npara i de 1 até 30 {\n    s = s + i\n}\nescreva(s)\n");
+    let inteiro = lista(&viagem_mesa(0, 0), "linhas").to_vec();
+    let mut aos_pedacos = Vec::new();
+    let mut de = 0;
+    loop {
+        let m = viagem_mesa(de, 7);
+        aos_pedacos.extend(lista(&m, "linhas").iter().cloned());
+        match m.obter("proximo").and_then(Json::numero) {
+            Some(p) => de = p as usize,
+            None => break,
+        }
+    }
+    assert_eq!(inteiro, aos_pedacos);
+    assert_eq!(texto(inteiro.last().unwrap(), "saida"), "465\n");
+}
+
+#[test]
+fn csv_do_teste_de_mesa() {
+    gravar("var nome = \"Ana, B\"\nvar n = 2\nn = n * 3\nescreva(nome, n)\n");
+    let r = viagem_csv();
+    let csv = texto(&r, "csv");
+    let linhas: Vec<&str> = csv.lines().collect();
+    assert_eq!(linhas[0], "passo,linha,nome,n,saída");
+    assert_eq!(linhas[1], "1,1,\"\"\"Ana, B\"\"\",,");
+    assert_eq!(linhas[3], "3,3,,6,");
+    assert!(csv.ends_with("\"Ana, B 6\n\"\n"), "{csv}");
+    assert_eq!(logico(&r, "completo"), Some(true));
+    viagem_fechar();
+    assert!(viagem_csv().obter("erro_interno").is_some());
+}
+
+/// Um programa de um milhão de passos anda para trás sem que nenhum pedido
+/// demore: cada passo pedido sai de uma reexecução limitada, nunca da
+/// execução inteira guardada na página.
+#[test]
+fn um_milhao_de_passos_anda_para_tras() {
+    let r = gravar("var s = 0\npara i de 1 até 500000 {\n    s = s + 1\n}\nescreva(s)\n");
+    let total = numero(&r, "total");
+    assert!(total >= 1_000_000, "total {total}");
+    assert_eq!(logico(&r, "truncado"), Some(false));
+    let mut pior = Duration::ZERO;
+    let mut pedido = |k: usize| {
+        let t = Instant::now();
+        let ps = viagem_passos(k, 1);
+        pior = pior.max(t.elapsed());
+        lista(&ps, "passos")[0].clone()
+    };
+    // do fim para trás, um passo de cada vez
+    let mut anterior: Option<usize> = None;
+    for k in (total - 300..total).rev() {
+        let p = pedido(k);
+        assert_eq!(numero(&p, "passo"), k);
+        let s: usize = lista(&p, "globais")
+            .iter()
+            .find(|v| texto(v, "nome") == "s")
+            .and_then(|v| v.obter("valor"))
+            .map(|v| texto(v, "texto").parse().unwrap())
+            .unwrap();
+        if let Some(a) = anterior {
+            assert!(s <= a, "voltando no tempo, s não cresce");
+        }
+        anterior = Some(s);
+    }
+    // saltos pela barra
+    for k in [total / 2, 10, total - 1, total / 3] {
+        assert_eq!(numero(&pedido(k), "passo"), k);
+    }
+    // Em modo de depuração a máquina é bem mais lenta; o limite vale para
+    // os dois, com folga, e um pedido nunca grava de novo a execução toda.
+    eprintln!("total {total}, pior pedido {pior:?}");
+    assert!(pior < Duration::from_secs(20), "pior pedido: {pior:?}");
+}
