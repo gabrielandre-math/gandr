@@ -102,7 +102,9 @@ pub fn despachar(nome: &str, textos: &[String], numeros: &[f64]) -> String {
         | "rastrear_projeto"
         | "testar_projeto"
         | "executar_interativo"
-        | "arvore_chamadas" => {
+        | "arvore_chamadas"
+        | "complexidade_funcoes"
+        | "complexidade_medir" => {
             let p = match projeto() {
                 Ok(p) => p,
                 Err(e) => return erro_interno(e),
@@ -123,6 +125,8 @@ pub fn despachar(nome: &str, textos: &[String], numeros: &[f64]) -> String {
                     n(0) >= 1.0,
                     numero(n(1)),
                 ),
+                "complexidade_funcoes" => crate::complexidade_funcoes(&p),
+                "complexidade_medir" => crate::complexidade_medir(&p, t(1), t(2)),
                 _ => crate::arvore_chamadas(&p, t(1), numero(n(0)).unwrap_or(0) as usize),
             }
         }

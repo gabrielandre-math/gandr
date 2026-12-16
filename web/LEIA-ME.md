@@ -30,6 +30,14 @@ O que o editor faz:
   no modo Conferir o aluno preenche a tabela antes e o editor aponta a primeira
   célula diferente e marca a linha de código que a mudou; Exportar CSV salva a
   tabela inteira;
+- aba Big O: escolha uma função que recebe um vetor de inteiros ou um inteiro
+  e clique em Medir. A IDE roda a função com n de 10 a 100.000 em três
+  entradas (aleatória, já ordenada e invertida), conta comparações,
+  atribuições e acessos, mostra o gráfico em escala logarítmica, a ordem
+  ajustada de cada caso e as operações de cada função chamada, e põe ao lado o
+  palpite pela leitura dos laços. Para outros tipos de parâmetro o aluno
+  escreve `entradaNome(n, ordem)`, que devolve a entrada de tamanho n. As
+  operações são `complexidadeFuncoes` e `complexidadeMedir`;
 - desenha as estruturas de dados: `desenhar(valor)` vira uma figura na Saída e
   as classes com `@visualizar` aparecem desenhadas no painel Memória a cada
   passo (veja Desenhos das estruturas);
@@ -141,7 +149,7 @@ rodam no nível do grupo), a aba Testes, o terminal, a árvore de chamadas, o
 `leia` interativo nos dois modos (o de espera roda num `worker_threads` de
 verdade, com `Atomics`) e os campos das preferências.
 
-Hoje são 453 verificações no `testar.mjs`, com 609 programas de conformidade
+Hoje são 479 verificações no `testar.mjs`, com 614 programas de conformidade
 iguais pelo `.wasm` (30 pulados pelos motivos acima), e 26 no `script.mjs`.
 
 O CI monta o site e guarda `web/dist` como o artefato `editor-web` de cada

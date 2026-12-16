@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { flushSync } from 'react-dom';
 import { Trabalhador, ENTRADA_BLOQUEANTE, type ErroParado } from './nucleo';
 import { NATIVO, abrirPasta, lerPasta, gravarPasta, arquivosIniciais, aoAbrirDoSistema, type PastaAberta } from './nativo';
-import { definir, ler, PREFERENCIAS_PADRAO, ABAS, VELOCIDADES, type Aba, type Diagnostico, type Preferencias, type DadosExercicio, type CaixaDeErro, type LinhaTerminal } from './estado';
+import { definir, ler, PREFERENCIAS_PADRAO, ABAS, VELOCIDADES, type Aba, type Diagnostico, type Preferencias, type DadosExercicio, type CaixaDeErro, type LinhaTerminal, type FuncaoBigO, type MedidaBigO } from './estado';
 import { GP, GE, GC, GD, type Projeto, type Arquivo, type Exemplo, type Trecho } from './legado';
 import * as ed from './editor/editor';
 import { BufferSaida } from './terminal';
@@ -579,6 +579,7 @@ function aoMudarCodigo(o: { troca?: boolean; mudou?: boolean }) {
   versaoCodigo++;
   agendarVerificacao(o.troca ? 0 : undefined);
   salvarDepois();
+  if (o.mudou && ler().bigO.medidaDe && !ler().bigO.desatualizado) definir((st) => ({ bigO: { ...st.bigO, desatualizado: true } }));
   if (o.mudou && ler().rastro) {
     ed.destacarLinha(null);
     definir({ avisoRastro: 'O código mudou depois desta gravação. Clique em Passo a passo de novo para ver o programa atual.' });
@@ -623,6 +624,7 @@ async function verificarAgora() {
       proibidas = await auxiliar.chamar('usosProibidos', codigo, exercicioAtual.dados.funcoes_proibidas);
     }
     if (versao !== versaoCodigo) return; // o código mudou enquanto verificava
+    if (ler().painel === 'Complexidade') void listarComplexidade();
     diagnosticos = ds;
     extras = extras
       .filter((d) => !d.proibida)
@@ -679,6 +681,7 @@ export function mostrarAba(nome: Aba) {
   if (chave === 'Terminal') abrirTerminal();
   if (chave === 'Mesa') void carregarMesa();
   if (chave === 'Fluxo') void carregarFluxo();
+  if (chave === 'Complexidade') void listarComplexidade();
 }
 
 // ===== execução ==============================================================================
@@ -2046,5 +2049,64 @@ export async function comecar() {
   if (NATIVO) {
     void abrirDoSistema();
     void aoAbrirDoSistema(() => void abrirDoSistema());
+  }
+}
+
+// ===== aba Big O ===============================================================================
+
+let pedidoBigO = 0;
+
+/** Lê as funções do arquivo ativo com o palpite pela leitura dos laços (não roda nada). */
+export async function listarComplexidade() {
+  const p = atual();
+  if (!p || ler().carga !== 'pronto') return;
+  const pedido = ++pedidoBigO;
+  try {
+    const r = await auxiliar.chamar('complexidadeFuncoes', GP().paraVm(p, p.ativo));
+    if (pedido !== pedidoBigO) return;
+    const funcoes: FuncaoBigO[] = r.funcoes || [];
+    const b = ler().bigO;
+    const escolha = funcoes.some((f) => f.nome === b.escolha)
+      ? b.escolha
+      : (funcoes.find((f) => f.casos.length) || funcoes[0])?.nome || '';
+    definir({ bigO: { ...b, funcoes, escolha } });
+  } catch {
+    // o núcleo auxiliar reinicia sozinho; a lista fica como estava
+  }
+}
+
+export function escolherFuncaoBigO(nome: string) {
+  definir((s) => ({ bigO: { ...s.bigO, escolha: nome } }));
+}
+
+/** Mede a função escolhida nos casos que ela aceita, um de cada vez, para o painel ir enchendo. */
+export async function medirComplexidade() {
+  const b = ler().bigO;
+  const f = b.funcoes.find((x) => x.nome === b.escolha);
+  if (!f || !f.casos.length || ler().rodando) return;
+  const p = atual();
+  if (!p) return;
+  salvarAgora();
+  const projeto = GP().paraVm(p, p.ativo);
+  definir({ bigO: { ...b, medidaDe: f.nome, medidas: {}, medindo: f.casos[0].chave, erro: '', desatualizado: false } });
+  definirRodando(true, `Medindo ${f.nome}...`);
+  try {
+    for (const caso of f.casos) {
+      definir((s) => ({ bigO: { ...s.bigO, medindo: caso.chave } }));
+      if (f.casos.length > 1) situacao(`Medindo ${f.nome} com a entrada ${caso.rotulo}...`);
+      const r = await execucao.chamar('complexidadeMedir', projeto, f.nome, caso.chave);
+      if (r.erro) {
+        definir((s) => ({ bigO: { ...s.bigO, medindo: null, erro: r.erro } }));
+        definirRodando(false, `Não consegui medir ${f.nome}.`, 'ruim');
+        return;
+      }
+      definir((s) => ({ bigO: { ...s.bigO, medidas: { ...s.bigO.medidas, [caso.chave]: r as MedidaBigO } } }));
+    }
+    definir((s) => ({ bigO: { ...s.bigO, medindo: null } }));
+    definirRodando(false, `Medida de ${f.nome} pronta.`, 'bom');
+  } catch (e) {
+    definir((s) => ({ bigO: { ...s.bigO, medindo: null } }));
+    if ((e as ErroParado).parado) definirRodando(false, 'Medida interrompida.');
+    else definirRodando(false, `Falha: ${(e as Error).message}`, 'ruim');
   }
 }

@@ -198,6 +198,7 @@ fn inteiros(v: &[Valor]) -> Resultado<Vec<i64>> {
 
 // ----- estimativa da ordem de crescimento --------------------------------------------
 
+#[derive(Debug)]
 pub struct Ordem {
     pub notacao: &'static str,
     pub nome: &'static str,
@@ -275,6 +276,127 @@ pub fn estimar(pontos: &[(i64, u64)]) -> Option<&'static Ordem> {
         }
     }
     Some(&ORDENS[melhor.1])
+}
+
+/// O ajuste de [`ajustar`]: operações ≈ `a` vezes f(n) + `b`.
+#[derive(Debug, Clone, Copy)]
+pub struct Ajuste {
+    pub ordem: &'static Ordem,
+    /// Posição da ordem em [`ordens`] (para calcular f(n) com [`valor_da_ordem`]).
+    pub indice: usize,
+    pub a: f64,
+    pub b: f64,
+    /// Erro relativo médio do ajuste (0,05 é 5%).
+    pub erro: f64,
+}
+
+/// As sete ordens candidatas, da mais simples à que cresce mais rápido.
+pub fn ordens() -> &'static [Ordem] {
+    &ORDENS
+}
+
+/// f(n) da ordem de índice `k` em [`ordens`] (com log na base 2).
+pub fn valor_da_ordem(k: usize, n: f64) -> f64 {
+    let n = n.max(1.0);
+    match k {
+        0 => 1.0,
+        1 => n.log2().max(1.0),
+        2 => n,
+        3 => n * n.log2().max(1.0),
+        4 => n * n,
+        5 => n * n * n,
+        _ => 2f64.powf(n),
+    }
+}
+
+/// Ajusta operações ≈ a vezes f(n) + b para cada ordem candidata (mínimos
+/// quadrados com erro relativo, `a` > 0 e `b` ≥ 0) e escolhe a de menor erro.
+/// A constante `b` absorve o trabalho fixo, que pesa nos n pequenos e
+/// atrapalha a razão de [`estimar`]. Uma ordem mais complexa só ganha se
+/// errar claramente menos. O crescimento exponencial sai da inclinação em
+/// escala log-log, que só aumenta: passa de 4 nos últimos pontos.
+/// Precisa de pelo menos três tamanhos diferentes.
+pub fn ajustar(pontos: &[(i64, u64)]) -> Option<Ajuste> {
+    let mut ps: Vec<(f64, f64)> = pontos
+        .iter()
+        .map(|&(n, o)| (n.max(1) as f64, o.max(1) as f64))
+        .collect();
+    ps.sort_by(|x, y| x.0.total_cmp(&y.0));
+    ps.dedup_by(|x, y| x.0 == y.0);
+    if ps.len() < 3 {
+        return None;
+    }
+    // exponencial: a inclinação log-log cresce e passa de 4
+    let inclinacoes: Vec<f64> = ps
+        .windows(2)
+        .map(|w| (w[1].1.ln() - w[0].1.ln()) / (w[1].0.ln() - w[0].0.ln()))
+        .collect();
+    let k = inclinacoes.len();
+    if k >= 2 && inclinacoes[k - 1] > 4.0 && inclinacoes[k - 1] > inclinacoes[k - 2] {
+        let (n, o) = ps[ps.len() - 1];
+        return Some(Ajuste {
+            ordem: &ORDENS[6],
+            indice: 6,
+            a: o / 2f64.powf(n),
+            b: 0.0,
+            erro: 0.0,
+        });
+    }
+    let mut candidatos: Vec<Ajuste> = Vec::new();
+    for (k, ordem) in ORDENS.iter().enumerate().take(6) {
+        let f: Vec<f64> = ps.iter().map(|p| valor_da_ordem(k, p.0)).collect();
+        // pesos 1/o²: o erro de cada ponto conta em proporção ao seu tamanho
+        let (mut sww, mut swf, mut swff, mut swy, mut swfy) = (0.0, 0.0, 0.0, 0.0, 0.0);
+        for (fi, p) in f.iter().zip(&ps) {
+            let w = 1.0 / (p.1 * p.1);
+            sww += w;
+            swf += w * fi;
+            swff += w * fi * fi;
+            swy += w * p.1;
+            swfy += w * fi * p.1;
+        }
+        let det = sww * swff - swf * swf;
+        let (mut a, mut b) = if k == 0 || det.abs() < 1e-300 {
+            (0.0, swy / sww)
+        } else {
+            (
+                (sww * swfy - swf * swy) / det,
+                (swff * swy - swf * swfy) / det,
+            )
+        };
+        if b < 0.0 {
+            // sem constante negativa: refaz só com a
+            b = 0.0;
+            a = if swff > 0.0 { swfy / swff } else { 0.0 };
+        }
+        if k > 0 && a <= 0.0 {
+            continue;
+        }
+        let erro = (f
+            .iter()
+            .zip(&ps)
+            .map(|(fi, p)| ((p.1 - a * fi - b) / p.1).powi(2))
+            .sum::<f64>()
+            / ps.len() as f64)
+            .sqrt();
+        candidatos.push(Ajuste {
+            ordem,
+            indice: k,
+            a,
+            b,
+            erro,
+        });
+    }
+    let mut melhor: Option<Ajuste> = None;
+    for c in candidatos {
+        melhor = match melhor {
+            // a mais complexa precisa errar bem menos que a mais simples
+            Some(m) if c.erro < m.erro * 0.6 && m.erro - c.erro > 0.01 => Some(c),
+            Some(m) => Some(m),
+            None => Some(c),
+        };
+    }
+    melhor
 }
 
 fn tabela(linhas: &[(i64, Contadores)]) -> String {
@@ -456,5 +578,29 @@ mod testes {
         assert_eq!(ordem(|n| n * n * n, &[10, 50, 100]), "O(n³)");
         assert_eq!(ordem(|n| 2f64.powf(n), &[5, 10, 15, 20]), "O(2ⁿ)");
         assert!(estimar(&[(5, 10), (5, 12)]).is_none());
+    }
+
+    fn ajuste(f: impl Fn(f64) -> f64, ns: &[i64]) -> &'static str {
+        let p: Vec<(i64, u64)> = ns.iter().map(|&n| (n, f(n as f64) as u64)).collect();
+        ajustar(&p).unwrap().ordem.notacao
+    }
+
+    #[test]
+    fn ajusta_com_trabalho_fixo() {
+        let ns = [10, 30, 100, 300, 1000, 3000, 10000, 30000, 100000];
+        assert_eq!(ajuste(|_| 7.0, &ns), "O(1)");
+        assert_eq!(ajuste(|n| 6.0 * n.log2() + 9.0, &ns), "O(log n)");
+        assert_eq!(ajuste(|n| 3.0 * n + 40.0, &ns), "O(n)");
+        assert_eq!(
+            ajuste(|n| 4.0 * n * n.log2() + 12.0 * n + 30.0, &ns),
+            "O(n log n)"
+        );
+        assert_eq!(ajuste(|n| n * n / 4.0 + 9.0 * n + 20.0, &ns[..6]), "O(n²)");
+        assert_eq!(ajuste(|n| n * n * n / 6.0 + n * n, &ns[..4]), "O(n³)");
+        assert_eq!(
+            ajuste(|n| 1.618f64.powf(n) * 3.0, &[4, 8, 12, 16, 20, 24]),
+            "O(2ⁿ)"
+        );
+        assert!(ajustar(&[(5, 10), (6, 12)]).is_none());
     }
 }

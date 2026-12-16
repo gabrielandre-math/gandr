@@ -145,6 +145,16 @@ await igualNosDois('viagemProcurar', [0, false, [{ linha: 3, arquivo: 'o.gandr' 
 await igualNosDois('viagemProcurar', [40, true, []], 'próxima parada para trás');
 await igualNosDois('viagemFechar', []);
 
+// aba Big O: o tempo em ms depende da máquina; o resto tem de ser igual
+{
+  const busca = { principal: 'b.gandr', arquivos: { 'b.gandr': 'função buscaLinear(v: inteiro[], alvo: inteiro): inteiro {\n    para i de 0 até tamanho(v) - 1 {\n        se v[i] == alvo { retorna i }\n    }\n    retorna -1\n}\n' } };
+  await igualNosDois('complexidadeFuncoes', [busca]);
+  const semMs = (r) => JSON.stringify(r, (k, v) => (k === 'ms' ? 0 : v));
+  const a = semMs(g.complexidadeMedir(busca, 'buscaLinear', 'aleatoria'));
+  const b = semMs(await n.complexidadeMedir(busca, 'buscaLinear', 'aleatoria'));
+  confere(a === b, 'complexidadeMedir: o app de computador responde igual ao navegador', `navegador: ${a.slice(0, 900)}\napp:       ${b.slice(0, 900)}`);
+}
+
 // terminal: a sessão continua entre as chamadas e recomeça com replReiniciar
 for (const [i, t] of ['var x = 20', 'x + 1', 'função f(a: inteiro): inteiro { retorna a * x }', 'f(2)', 'naoExiste'].entries()) {
   await igualNosDois('replAvaliar', [t, 0], `terminal, linha ${i + 1}`);

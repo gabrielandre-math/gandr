@@ -46,6 +46,8 @@
 //! | `viagem_procurar` | linhas marcadas (`linha\tarquivo` por linha), passo de partida (`f64`), para trás (`f64`, 1 = sim) |
 //! | `viagem_fechar` | (nada; responde `{}`) |
 //! | `arvore_chamadas` | projeto, entrada, máximo de chamadas (`f64`) |
+//! | `complexidade_funcoes` | projeto |
+//! | `complexidade_medir` | projeto, função, caso (`aleatoria`, `ordenada`, `invertida`, `n`, `gerada`) |
 //! | `testar_projeto` | projeto, arquivo de testes (vazio: todos), filtro, limite por teste (`f64`) |
 //!
 //! Um "projeto" é o JSON `{"principal": caminho, "arquivos": {caminho: texto}}`
@@ -503,6 +505,33 @@ pub unsafe extern "C" fn arvore_chamadas(
             let max = numero(maximo).unwrap_or(0) as usize;
             responder_json(crate::arvore_chamadas(&pr, &texto(e, en), max))
         }
+        Err(r) => r,
+    }
+}
+
+/// # Safety
+/// `(p, pn)` precisa apontar para `pn` bytes válidos.
+#[no_mangle]
+pub unsafe extern "C" fn complexidade_funcoes(p: *const u8, pn: usize) -> *mut u8 {
+    match projeto(p, pn) {
+        Ok(pr) => responder_json(crate::complexidade_funcoes(&pr)),
+        Err(r) => r,
+    }
+}
+
+/// # Safety
+/// Cada par `(ptr, n)` precisa apontar para `n` bytes válidos.
+#[no_mangle]
+pub unsafe extern "C" fn complexidade_medir(
+    p: *const u8,
+    pn: usize,
+    f: *const u8,
+    fl: usize,
+    c: *const u8,
+    cl: usize,
+) -> *mut u8 {
+    match projeto(p, pn) {
+        Ok(pr) => responder_json(crate::complexidade_medir(&pr, &texto(f, fl), &texto(c, cl))),
         Err(r) => r,
     }
 }
