@@ -54,6 +54,13 @@ pub enum Tk {
     Nao,
     Contem,
     Assercao,
+    /// `então`, `fimpara`, `fimenquanto`, `fimse` e `fimescolha`: os blocos no
+    /// estilo do VisuAlg (`se x > 0 então ... fimse`), que valem junto com as chaves.
+    Entao,
+    FimPara,
+    FimEnquanto,
+    FimSe,
+    FimEscolha,
     /// Palavra reservada para fases seguintes (classe, tente, importar...).
     Reservada(String),
 
@@ -166,6 +173,11 @@ impl Tk {
             Tk::Nao => "não",
             Tk::Contem => "contém",
             Tk::Assercao => "asserção",
+            Tk::Entao => "então",
+            Tk::FimPara => "fimpara",
+            Tk::FimEnquanto => "fimenquanto",
+            Tk::FimSe => "fimse",
+            Tk::FimEscolha => "fimescolha",
             Tk::AbreParen => "(",
             Tk::FechaParen => ")",
             Tk::AbreColchete => "[",
@@ -253,6 +265,11 @@ impl Tk {
                 | Tk::Nao
                 | Tk::Contem
                 | Tk::Assercao
+                | Tk::Entao
+                | Tk::FimPara
+                | Tk::FimEnquanto
+                | Tk::FimSe
+                | Tk::FimEscolha
                 | Tk::Reservada(_)
         )
     }
@@ -286,7 +303,7 @@ pub fn palavra_reservada(texto: &str) -> Option<Tk> {
         "em" => Tk::Em,
         "escolha" | "escolher" => Tk::Escolha,
         "caso" => Tk::Caso,
-        "padrao" => Tk::Padrao,
+        "padrao" | "outrocaso" => Tk::Padrao,
         "sustar" => Tk::Sustar,
         "continua" | "continuar" => Tk::Continua,
         "verdadeiro" => Tk::Verdadeiro,
@@ -297,6 +314,11 @@ pub fn palavra_reservada(texto: &str) -> Option<Tk> {
         "nao" => Tk::Nao,
         "contem" => Tk::Contem,
         "assercao" => Tk::Assercao,
+        "entao" => Tk::Entao,
+        "fimpara" => Tk::FimPara,
+        "fimenquanto" => Tk::FimEnquanto,
+        "fimse" => Tk::FimSe,
+        "fimescolha" => Tk::FimEscolha,
         "classe" | "interface" | "enumeracao" | "registro" | "extensao" | "modulo" | "novo"
         | "isto" | "super" | "herda" | "implementa" | "mescla" | "construtor" | "publico"
         | "privado" | "protegido" | "estatico" | "abstrata" | "abstrato" | "operador"

@@ -25,3 +25,19 @@
 
 (programa
   (importacao)+ @fold)
+
+; Blocos no estilo do VisuAlg, da linha que abre até a palavra que fecha.
+[
+  (instrucao_para
+    "fimpara")
+  (instrucao_para_cada
+    "fimpara")
+  (instrucao_para_c
+    "fimpara")
+  (instrucao_enquanto
+    "fimenquanto")
+  (instrucao_se
+    "fimse")
+  (instrucao_repita
+    (bloco_palavras))
+] @fold

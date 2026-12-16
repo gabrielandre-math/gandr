@@ -83,6 +83,11 @@ const P = {
   retorna: () => pr('retorna', 'retornar'),
   se: () => 'se',
   senao: () => pr('senão', 'senao'),
+  entao: () => pr('então', 'entao'),
+  fimse: () => 'fimse',
+  fimpara: () => 'fimpara',
+  fimenquanto: () => 'fimenquanto',
+  fimescolha: () => 'fimescolha',
   enquanto: () => 'enquanto',
   fazer: () => pr('fazer', 'faça', 'faca'),
   repita: () => pr('repita', 'repetir'),
@@ -91,7 +96,7 @@ const P = {
   em: () => 'em',
   escolha: () => pr('escolha', 'escolher'),
   caso: () => 'caso',
-  padrao: () => pr('padrão', 'padrao'),
+  padrao: () => pr('padrão', 'padrao', 'outrocaso'),
   sustar: () => 'sustar',
   continua: () => pr('continua', 'continuar'),
   e: () => 'e',
@@ -150,8 +155,24 @@ const RESERVADAS = [
   'protegido', 'estático', 'estatico', 'abstrata', 'abstrato', 'operador',
   'estrangeira', 'tente', 'tentar', 'pegue', 'pegar', 'finalmente', 'falhar',
   'tendo', 'importar', 'exportar', 'é', 'módulo', 'modulo', 'assíncrona',
-  'assincrona', 'aguardar', 'produzir', 'tarefa',
+  'assincrona', 'aguardar', 'produzir', 'tarefa', 'então', 'entao', 'fimse',
+  'fimpara', 'fimenquanto', 'fimescolha', 'outrocaso',
 ];
+
+/**
+ * Corpo de um laço: `{ ... }` ou, no estilo do VisuAlg, `faça ... fimpara`
+ * (com `fecho` sendo a palavra que fecha).
+ *
+ * @param {GrammarSymbols<string>} $
+ * @param {RuleOrLiteral} fecho
+ * @returns {ChoiceRule}
+ */
+function corpoLaco($, fecho) {
+  return choice(
+    field('corpo', $.bloco),
+    seq(P.fazer(), optional(field('corpo', $.bloco_palavras)), fecho),
+  );
+}
 
 /**
  * Uma ou mais ocorrências de `regra` separadas por `sep`.
@@ -219,6 +240,10 @@ module.exports = grammar({
     [$.instrucao_sustar, $._nome_expressao],
     [$._nome_expressao, $.padrao_tupla],
     [$._nome_expressao, $.parametro, $.padrao_tupla],
+    // `senão` depois de um `se` ou `tente` com chaves dentro de `se ... então`:
+    // do bloco de dentro ou do `se` de fora.
+    [$.instrucao_tente],
+    [$.instrucao_se],
   ],
 
   rules: {
@@ -306,6 +331,10 @@ module.exports = grammar({
     ),
 
     bloco: ($) => prec.dynamic(1, seq('{', repeat($._instrucao), '}')),
+
+    // As instruções de um bloco no estilo do VisuAlg, entre a palavra que
+    // abre (`faça`, `então`, `senão`, `repita`) e a que fecha (`fimpara`...).
+    bloco_palavras: ($) => repeat1($._instrucao),
 
     // var x: inteiro = 1    const PI = 3.14    var a, b = 1, 2    var (q, r) = f()
     declaracao_variavel: ($) => seq(
@@ -443,28 +472,47 @@ module.exports = grammar({
 
     instrucao_expressao: ($) => $._expressao,
 
-    instrucao_se: ($) => prec.right(seq(
+    // se x > 0 { } senão { }    se x > 0 então ... senão ... fimse
+    instrucao_se: ($) => seq(
       P.se(),
       choice(
         field('condicao', $._expressao),
         $._casamento_var,
       ),
-      field('consequencia', $.bloco),
-      optional(field('alternativa', $.clausula_senao)),
-    )),
+      choice(
+        seq(
+          field('consequencia', $.bloco),
+          optional(field('alternativa', $.clausula_senao)),
+        ),
+        seq(
+          P.entao(),
+          optional(field('consequencia', $.bloco_palavras)),
+          optional(field('alternativa', alias($._senao_palavras, $.clausula_senao))),
+          P.fimse(),
+        ),
+      ),
+    ),
 
     clausula_senao: ($) => seq(
       P.senao(),
       choice($.instrucao_se, $.bloco),
     ),
 
+    // O `senão` de `se ... então`: num `se` com chaves dentro dele, um
+    // `senão` seguido de `se` ou `{` fica com o `se` de dentro.
+    _senao_palavras: ($) => prec.dynamic(-1, seq(
+      P.senao(),
+      optional($.bloco_palavras),
+    )),
+
+    // enquanto x > 0 { }    enquanto x > 0 faça ... fimenquanto
     instrucao_enquanto: ($) => seq(
       P.enquanto(),
       choice(
         field('condicao', $._expressao),
         $._casamento_var,
       ),
-      field('corpo', $.bloco),
+      corpoLaco($, P.fimenquanto()),
     ),
 
     // se var Ok(v) = resultado { }    enquanto var nó = atual { }
@@ -483,12 +531,14 @@ module.exports = grammar({
       field('condicao', $._expressao),
     ),
 
-    // repita { ... } até condição
+    // repita { ... } até condição    repita ... até condição
     instrucao_repita: ($) => seq(
       P.repita(),
-      field('corpo', $.bloco),
-      P.ate(),
-      field('condicao', $._expressao),
+      choice(
+        // `{` logo depois de `repita` abre o bloco com chaves
+        prec(1, seq(field('corpo', $.bloco), P.ate(), field('condicao', $._expressao))),
+        seq(field('corpo', $.bloco_palavras), P.ate(), field('condicao', $._expressao)),
+      ),
     ),
 
     // para i de 1 até 10 passo 2 { ... }
@@ -500,7 +550,7 @@ module.exports = grammar({
       P.ate(),
       field('fim', $._expressao),
       optional(seq('passo', field('passo', $._expressao))),
-      field('corpo', $.bloco),
+      corpoLaco($, P.fimpara()),
     ),
 
     // para x em v { }   para cada (k, v) em d { }   para cada x de v { }
@@ -511,7 +561,7 @@ module.exports = grammar({
         seq(field('padrao', $._padrao_laco), P.em()),
       ),
       field('iteravel', $._expressao),
-      field('corpo', $.bloco),
+      corpoLaco($, P.fimpara()),
     ),
 
     // para (var i = 0; i < n; i++) { }
@@ -533,7 +583,7 @@ module.exports = grammar({
         $._expressao,
       ))),
       ')',
-      field('corpo', $.bloco),
+      corpoLaco($, P.fimpara()),
     ),
 
     // externo: para i de 1 até 3 { ... }
@@ -554,12 +604,14 @@ module.exports = grammar({
       field('laco', choice($.instrucao_fazer, $.instrucao_repita)),
     ),
 
+    // escolha x { caso 1: ... }    escolha x  caso 1 ...  outrocaso ...  fimescolha
     instrucao_escolha: ($) => seq(
       P.escolha(),
       field('valor', $._expressao),
-      '{',
-      repeat(choice($.caso, $.caso_padrao)),
-      '}',
+      choice(
+        seq('{', repeat(choice($.caso, $.caso_padrao)), '}'),
+        seq(repeat(choice($.caso, $.caso_padrao)), P.fimescolha()),
+      ),
     ),
 
     // caso 1, 2: ...    caso Círculo(r): ...    caso 3..=5:
@@ -567,14 +619,17 @@ module.exports = grammar({
     caso: ($) => seq(
       P.caso(),
       sep1(field('padrao', $._padrao_caso), ','),
-      optional(seq(P.se(), field('guarda', $._expressao))),
-      ':',
+      // no estilo do VisuAlg a quebra de linha faz o papel dos `:`
+      choice(
+        seq(optional(seq(P.se(), field('guarda', $._expressao))), ':'),
+        $._fim,
+      ),
       repeat($._instrucao),
     ),
 
     caso_padrao: ($) => seq(
       P.padrao(),
-      ':',
+      choice(':', $._fim),
       repeat($._instrucao),
     ),
 

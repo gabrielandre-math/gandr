@@ -317,3 +317,16 @@ fn preserva_o_nivel_proprio_da_turma() {
         .unwrap()
         .starts_with("#nível poo\n"));
 }
+
+#[test]
+fn blocos_no_estilo_do_visualg_ficam_como_foram_escritos() {
+    let entrada = "para i de 1 ate 3 faca\nescreva(i)\n  se i==2 entao\n escreva(\"x\")\n   senao\nescreva(\"y\")\nfimse\nfimpara\nrepita\n escreva(1)\nate verdadeiro\nenquanto falso faca\nse verdadeiro { escreva(1) }\nfimenquanto\nescolha 2\ncaso 1, 2\nescreva(1)\noutrocaso\nescreva(2)\nfimescolha\n";
+    let esperado = "para i de 1 ate 3 faca\n    escreva(i)\n    se i == 2 entao\n        escreva(\"x\")\n    senao\n        escreva(\"y\")\n    fimse\nfimpara\nrepita\n    escreva(1)\nate verdadeiro\nenquanto falso faca\n    se verdadeiro { escreva(1) }\nfimenquanto\nescolha 2\n    caso 1, 2\n        escreva(1)\n    outrocaso\n        escreva(2)\nfimescolha\n";
+    assert_eq!(f(entrada), esperado);
+    assert_eq!(f(esperado), esperado);
+    // uma linha só continua numa linha só
+    assert_eq!(
+        f("para x em [1,2] faca escreva(x) fimpara"),
+        "para x em [1, 2] faca escreva(x) fimpara\n"
+    );
+}

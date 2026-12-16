@@ -8,6 +8,11 @@
 //! - blocos de uma linha que não cabem na largura são abertos em várias linhas;
 //! - `senão`, `pegue`, `finalmente`, o `enquanto` de `fazer` e o `até` de `repita`
 //!   sobem para a linha do `}` anterior.
+//!
+//! Os blocos no estilo do VisuAlg (`para ... faça ... fimpara`, `se ... então
+//! ... senão ... fimse`, `repita ... até`, `escolha ... fimescolha`) ficam no
+//! estilo em que foram escritos: a palavra que abre faz o papel da `{` e a
+//! que fecha, o da `}`.
 
 use crate::lacunas::{Comentario, ItemLacuna};
 use crate::marcas::Marcas;
@@ -213,11 +218,14 @@ impl Disposicao<'_> {
         matches!(
             self.tk(i),
             Tk::FechaParen | Tk::FechaColchete | Tk::FechaChave
-        )
+        ) || self.marcas.fecha_fim[i]
     }
 
+    /// `(`, `[`, `{` ou a palavra que abre um bloco no estilo do VisuAlg. O
+    /// `senão` de `se ... então` fecha um bloco e abre outro.
     fn eh_abertura(&self, i: usize) -> bool {
         matches!(self.tk(i), Tk::AbreParen | Tk::AbreColchete | Tk::AbreChave)
+            || self.marcas.abre_fim[i]
     }
 
     /// Uma linha que continua a expressão da linha anterior.
@@ -311,10 +319,11 @@ impl Disposicao<'_> {
             niveis[n] = nivel;
             for e in &l.elems {
                 if let Elem::Tok(i) = e {
+                    if self.eh_fechamento(*i) {
+                        pilha.pop();
+                    }
                     if self.eh_abertura(*i) {
                         pilha.push((*i, nivel));
-                    } else if self.eh_fechamento(*i) {
-                        pilha.pop();
                     }
                 }
             }

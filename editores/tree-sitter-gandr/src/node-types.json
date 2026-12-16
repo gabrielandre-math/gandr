@@ -1001,6 +1001,153 @@
     }
   },
   {
+    "type": "bloco_palavras",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "apelido_tipo",
+          "named": true
+        },
+        {
+          "type": "atribuicao",
+          "named": true
+        },
+        {
+          "type": "bloco",
+          "named": true
+        },
+        {
+          "type": "contar_operacoes",
+          "named": true
+        },
+        {
+          "type": "declaracao_classe",
+          "named": true
+        },
+        {
+          "type": "declaracao_enumeracao",
+          "named": true
+        },
+        {
+          "type": "declaracao_extensao",
+          "named": true
+        },
+        {
+          "type": "declaracao_externa",
+          "named": true
+        },
+        {
+          "type": "declaracao_funcao",
+          "named": true
+        },
+        {
+          "type": "declaracao_interface",
+          "named": true
+        },
+        {
+          "type": "declaracao_mescla",
+          "named": true
+        },
+        {
+          "type": "declaracao_modulo",
+          "named": true
+        },
+        {
+          "type": "declaracao_registro",
+          "named": true
+        },
+        {
+          "type": "declaracao_variavel",
+          "named": true
+        },
+        {
+          "type": "exportacao",
+          "named": true
+        },
+        {
+          "type": "importacao",
+          "named": true
+        },
+        {
+          "type": "incremento",
+          "named": true
+        },
+        {
+          "type": "instrucao_assercao",
+          "named": true
+        },
+        {
+          "type": "instrucao_continua",
+          "named": true
+        },
+        {
+          "type": "instrucao_enquanto",
+          "named": true
+        },
+        {
+          "type": "instrucao_escolha",
+          "named": true
+        },
+        {
+          "type": "instrucao_expressao",
+          "named": true
+        },
+        {
+          "type": "instrucao_falhar",
+          "named": true
+        },
+        {
+          "type": "instrucao_fazer",
+          "named": true
+        },
+        {
+          "type": "instrucao_para",
+          "named": true
+        },
+        {
+          "type": "instrucao_para_c",
+          "named": true
+        },
+        {
+          "type": "instrucao_para_cada",
+          "named": true
+        },
+        {
+          "type": "instrucao_repita",
+          "named": true
+        },
+        {
+          "type": "instrucao_retorna",
+          "named": true
+        },
+        {
+          "type": "instrucao_se",
+          "named": true
+        },
+        {
+          "type": "instrucao_sustar",
+          "named": true
+        },
+        {
+          "type": "instrucao_tendo",
+          "named": true
+        },
+        {
+          "type": "instrucao_tente",
+          "named": true
+        },
+        {
+          "type": "laco_rotulado",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "bloco_valor",
     "named": true,
     "fields": {},
@@ -1883,10 +2030,14 @@
     "fields": {},
     "children": {
       "multiple": false,
-      "required": true,
+      "required": false,
       "types": [
         {
           "type": "bloco",
+          "named": true
+        },
+        {
+          "type": "bloco_palavras",
           "named": true
         },
         {
@@ -3784,10 +3935,14 @@
       },
       "corpo": {
         "multiple": false,
-        "required": true,
+        "required": false,
         "types": [
           {
             "type": "bloco",
+            "named": true
+          },
+          {
+            "type": "bloco_palavras",
             "named": true
           }
         ]
@@ -3971,10 +4126,14 @@
     "fields": {
       "corpo": {
         "multiple": false,
-        "required": true,
+        "required": false,
         "types": [
           {
             "type": "bloco",
+            "named": true
+          },
+          {
+            "type": "bloco_palavras",
             "named": true
           }
         ]
@@ -4055,10 +4214,14 @@
       },
       "corpo": {
         "multiple": false,
-        "required": true,
+        "required": false,
         "types": [
           {
             "type": "bloco",
+            "named": true
+          },
+          {
+            "type": "bloco_palavras",
             "named": true
           }
         ]
@@ -4093,10 +4256,14 @@
     "fields": {
       "corpo": {
         "multiple": false,
-        "required": true,
+        "required": false,
         "types": [
           {
             "type": "bloco",
+            "named": true
+          },
+          {
+            "type": "bloco_palavras",
             "named": true
           }
         ]
@@ -4156,6 +4323,10 @@
           {
             "type": "bloco",
             "named": true
+          },
+          {
+            "type": "bloco_palavras",
+            "named": true
           }
         ]
       }
@@ -4207,10 +4378,14 @@
       },
       "consequencia": {
         "multiple": false,
-        "required": true,
+        "required": false,
         "types": [
           {
             "type": "bloco",
+            "named": true
+          },
+          {
+            "type": "bloco_palavras",
             "named": true
           }
         ]
@@ -6135,6 +6310,10 @@
     "named": false
   },
   {
+    "type": "então",
+    "named": false
+  },
+  {
     "type": "enumeração",
     "named": false
   },
@@ -6168,6 +6347,22 @@
   },
   {
     "type": "fazer",
+    "named": false
+  },
+  {
+    "type": "fimenquanto",
+    "named": false
+  },
+  {
+    "type": "fimescolha",
+    "named": false
+  },
+  {
+    "type": "fimpara",
+    "named": false
+  },
+  {
+    "type": "fimse",
     "named": false
   },
   {

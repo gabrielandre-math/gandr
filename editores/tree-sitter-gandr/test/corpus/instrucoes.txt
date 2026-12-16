@@ -359,3 +359,99 @@ asserção x > 0, "x deve ser positivo"
       (inteiro))
     (texto
       (conteudo_texto))))
+
+======================================================================
+Blocos no estilo do VisuAlg
+======================================================================
+
+para i de 1 até 3 faça
+  escreva(i)
+fimpara
+enquanto n > 0 faca
+  n--
+fimenquanto
+repita
+  n++
+ate n == 2
+se n == 2 entao
+  escreva(1)
+senão
+  escreva(2)
+fimse
+escolha n
+  caso 1, 2
+    escreva(1)
+  outrocaso
+    escreva(2)
+fimescolha
+para x em v faca escreva(x) fimpara
+
+----------------------------------------------------------------------
+
+(programa
+  (instrucao_para
+    (identificador)
+    (inteiro)
+    (inteiro)
+    (bloco_palavras
+      (instrucao_expressao
+        (chamada
+          (identificador)
+          (argumentos
+            (identificador))))))
+  (instrucao_enquanto
+    (expressao_binaria
+      (identificador)
+      (inteiro))
+    (bloco_palavras
+      (incremento
+        (identificador))))
+  (instrucao_repita
+    (bloco_palavras
+      (incremento
+        (identificador)))
+    (expressao_binaria
+      (identificador)
+      (inteiro)))
+  (instrucao_se
+    (expressao_binaria
+      (identificador)
+      (inteiro))
+    (bloco_palavras
+      (instrucao_expressao
+        (chamada
+          (identificador)
+          (argumentos
+            (inteiro)))))
+    (clausula_senao
+      (bloco_palavras
+        (instrucao_expressao
+          (chamada
+            (identificador)
+            (argumentos
+              (inteiro)))))))
+  (instrucao_escolha
+    (identificador)
+    (caso
+      (inteiro)
+      (inteiro)
+      (instrucao_expressao
+        (chamada
+          (identificador)
+          (argumentos
+            (inteiro)))))
+    (caso_padrao
+      (instrucao_expressao
+        (chamada
+          (identificador)
+          (argumentos
+            (inteiro))))))
+  (instrucao_para_cada
+    (identificador)
+    (identificador)
+    (bloco_palavras
+      (instrucao_expressao
+        (chamada
+          (identificador)
+          (argumentos
+            (identificador)))))))

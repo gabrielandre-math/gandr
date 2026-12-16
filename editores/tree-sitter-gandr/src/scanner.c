@@ -16,6 +16,7 @@
  */
 
 #include "tree_sitter/parser.h"
+#include <string.h>
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -144,6 +145,27 @@ static bool texto_multilinha(TSLexer *lexer) {
 
 /* Depois de uma quebra de linha, decide se a próxima linha continua a
  * instrução atual: só quando começa com `.` (sem ser `..`) ou com `?.`. */
+// A palavra adiante é `fimpara`, `fimenquanto`, `fimse` ou `fimescolha`
+// (o fim do token já foi marcado antes, então o que ela lê não é consumido).
+static bool comeca_fecho_de_palavra(TSLexer *lexer) {
+  static const char *const FECHOS[] = {"fimpara", "fimenquanto", "fimse", "fimescolha"};
+  char palavra[16];
+  int n = 0;
+  while (n < 15 && ((lexer->lookahead >= 'a' && lexer->lookahead <= 'z') ||
+                    (lexer->lookahead >= 'A' && lexer->lookahead <= 'Z') ||
+                    (lexer->lookahead >= '0' && lexer->lookahead <= '9') ||
+                    lexer->lookahead == '_')) {
+    palavra[n++] = (char)lexer->lookahead;
+    avancar(lexer);
+  }
+  if (n == 15 || lexer->lookahead >= 0x80) return false;
+  palavra[n] = '\0';
+  for (unsigned i = 0; i < sizeof(FECHOS) / sizeof(FECHOS[0]); i++) {
+    if (strcmp(palavra, FECHOS[i]) == 0) return true;
+  }
+  return false;
+}
+
 static bool proxima_linha_continua(TSLexer *lexer) {
   while (espaco(lexer->lookahead)) avancar(lexer);
   if (lexer->lookahead == '.') {
@@ -190,6 +212,16 @@ bool tree_sitter_gandr_external_scanner_scan(void *payload, TSLexer *lexer,
       lexer->mark_end(lexer);
       lexer->result_symbol = FIM_AUTOMATICO;
       return true;
+    }
+    // `fimpara`, `fimenquanto`, `fimse` e `fimescolha` também terminam a
+    // instrução, como a `}`: `para x em v faça escreva(x) fimpara`
+    if (lexer->lookahead == 'f') {
+      lexer->mark_end(lexer);
+      if (comeca_fecho_de_palavra(lexer)) {
+        lexer->result_symbol = FIM_AUTOMATICO;
+        return true;
+      }
+      return false;
     }
   }
 
