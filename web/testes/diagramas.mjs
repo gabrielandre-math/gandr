@@ -1,0 +1,337 @@
+// Confere as cores e a lousa do painel Diagramas.
+//
+// 1. Cores: desenha um diagrama de classes, um fluxograma e uma árvore de chamadas
+//    com o .wasm de verdade, põe cada SVG num DOM simulado (jsdom) com o estilo.css
+//    montado e confere, no tema escuro e no claro, a cor que o CSS dá a cada
+//    elemento: fundo do arquivo transparente, caixas escuras e texto claro no tema
+//    escuro, nenhuma cor clara fixa sobrando.
+// 2. Lousa: monta o componente com um SVG no estado e confere o zoom com
+//    Ctrl e a roda, o arrastar e as teclas.
+//
+//   node web/testes/diagramas.mjs      (depois de sh web/montar.sh)
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const web = join(dirname(fileURLToPath(import.meta.url)), '..');
+const require = createRequire(import.meta.url);
+const requireUi = createRequire(join(web, 'ui', 'package.json'));
+const { build } = requireUi('esbuild');
+const { JSDOM, VirtualConsole } = requireUi('jsdom');
+
+let falhas = 0;
+let total = 0;
+function confere(cond, mensagem, detalhe) {
+  total++;
+  if (!cond) {
+    falhas++;
+    console.log(`FALHOU: ${mensagem}`);
+    if (detalhe !== undefined) console.log('  ' + (typeof detalhe === 'string' ? detalhe : JSON.stringify(detalhe)));
+  }
+}
+
+// ----- os desenhos, pelo núcleo ----------------------------------------------------------------
+const modulo = await WebAssembly.compile(readFileSync(join(web, 'dist', 'gandr.wasm')));
+const { criarGandr } = require(join(web, 'nucleo.js'));
+const g = criarGandr(modulo);
+const banco = readFileSync(join(web, 'dist', 'exemplos', 'poo', 'banco.gandr'), 'utf8');
+const fib = 'função fib(n: inteiro): inteiro {\n    se n < 2 { retorna n }\n    retorna fib(n - 1) + fib(n - 2)\n}\nescreva(fib(4))\n';
+const desenhos = {
+  classes: g.diagramaClasses(banco).svg,
+  fluxograma: g.fluxograma(fib, 'fib').svg,
+  chamadas: g.arvoreChamadas({ arquivos: { 'f.gandr': fib } }, '', 0).svg,
+};
+for (const [nome, svg] of Object.entries(desenhos)) confere(typeof svg === 'string' && svg.startsWith('<svg'), `o núcleo desenha: ${nome}`);
+
+// ----- cores ------------------------------------------------------------------------------------
+const css = readFileSync(join(web, 'dist', 'estilo.css'), 'utf8');
+
+function rgb(cor) {
+  cor = String(cor).trim().toLowerCase();
+  if (cor === 'transparent' || cor === 'none' || cor === '') return null;
+  // o estilo.css montado sai minificado: transparent vira #0000, e há cores com alfa (#rgba, #rrggbbaa)
+  let m = cor.match(/^#([0-9a-f]{3,4})$/);
+  if (m) {
+    const p = m[1].split('').map((h) => parseInt(h + h, 16));
+    return p.length === 4 && p[3] === 0 ? null : p.slice(0, 3);
+  }
+  m = cor.match(/^#([0-9a-f]{6}|[0-9a-f]{8})$/);
+  if (m) {
+    const p = [0, 2, 4, 6].slice(0, m[1].length / 2).map((i) => parseInt(m[1].slice(i, i + 2), 16));
+    return p.length === 4 && p[3] === 0 ? null : p.slice(0, 3);
+  }
+  m = cor.match(/^rgba?\(([^)]+)\)$/);
+  if (m) {
+    const p = m[1].split(',').map((x) => parseFloat(x));
+    if (p.length > 3 && p[3] === 0) return null;
+    return p.slice(0, 3);
+  }
+  return undefined;
+}
+const luz = (c) => {
+  const l = c.map((v) => {
+    v /= 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2];
+};
+const contraste = (a, b) => {
+  const [x, y] = [luz(a), luz(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+};
+
+function lousa(tema, svg) {
+  const dom = new JSDOM(`<!doctype html><html data-tema="${tema}"><head><style>${css}</style></head><body><div class="diagrama lousa"><div class="diagrama-svg">${svg}</div></div></body></html>`);
+  const w = dom.window;
+  const raiz = w.getComputedStyle(w.document.documentElement);
+  // O jsdom não resolve var(): as variáveis do desenho moram na raiz, então a conta é feita aqui.
+  const resolver = (valor, n = 0) => {
+    const m = String(valor).trim().match(/^var\(\s*(--[\w-]+)\s*(?:,\s*(.+))?\)$/);
+    if (!m || n > 8) return String(valor).trim();
+    const v = raiz.getPropertyValue(m[1]).trim();
+    return resolver(v || m[2] || '', n + 1);
+  };
+  // fill e stroke herdam: sobe até achar quem define.
+  const efetiva = (el, prop) => {
+    for (let e = el; e && e.nodeType === 1; e = e.parentElement) {
+      const v = w.getComputedStyle(e).getPropertyValue(prop).trim();
+      const attr = e.getAttribute(prop);
+      if (v && v !== 'initial' && v !== 'inherit') return resolver(v);
+      if (attr) return attr;
+    }
+    return prop === 'fill' ? '#000000' : 'none';
+  };
+  return { w, doc: w.document, efetiva, resolver, superficie: rgb(resolver(raiz.getPropertyValue('--superficie'))) };
+}
+
+const CLARAS = ['#ffffff', '#fff', '#f4f2ee', '#fffefb'];
+for (const [nome, svg] of Object.entries(desenhos)) {
+  if (typeof svg !== 'string') continue;
+  // tema escuro
+  {
+    const { doc, efetiva, superficie } = lousa('escuro', svg);
+    const raiz = doc.querySelector('.diagrama-svg svg');
+    const fundo = raiz.querySelector(':scope > rect[x="0"][y="0"], :scope > rect[width="100%"]');
+    confere(fundo, `${nome}: o arquivo traz o retângulo de fundo`);
+    if (fundo) confere(rgb(efetiva(fundo, 'fill')) === null, `${nome}, escuro: o fundo do arquivo fica transparente`, efetiva(fundo, 'fill'));
+
+    const visiveis = [...raiz.querySelectorAll('rect, polygon, path, circle, line, text')].filter((e) => e !== fundo && !e.closest('defs'));
+    const sobraClara = visiveis.filter((e) => {
+      const f = efetiva(e, 'fill');
+      return e.tagName !== 'line' && f !== 'none' && CLARAS.includes(f.toLowerCase()) && e.tagName !== 'text';
+    });
+    confere(sobraClara.length === 0, `${nome}, escuro: nenhuma forma com miolo claro fixo`, sobraClara.slice(0, 3).map((e) => e.outerHTML.slice(0, 120)));
+
+    const caixas = visiveis.filter((e) => (e.tagName === 'rect' || e.tagName === 'polygon') && rgb(efetiva(e, 'fill')));
+    confere(caixas.length > 0, `${nome}, escuro: há caixas desenhadas`);
+    const caixasClaras = caixas.filter((e) => {
+      const f = rgb(efetiva(e, 'fill'));
+      const verde = /1f9e66|34c27f/i.test(e.getAttribute('fill') || '');
+      return !verde && luz(f) > 0.2;
+    });
+    confere(caixasClaras.length === 0, `${nome}, escuro: as caixas ficam escuras`, caixasClaras.slice(0, 3).map((e) => `${e.getAttribute('fill')} -> ${efetiva(e, 'fill')}`));
+
+    const textos = visiveis.filter((e) => e.tagName === 'text' && e.textContent.trim());
+    confere(textos.length > 0, `${nome}, escuro: há texto`);
+    const ilegiveis = textos.filter((t) => {
+      const cor = rgb(efetiva(t, 'fill'));
+      if (!cor) return true;
+      // o fundo do texto: a caixa embaixo dele, se for texto sobre o verde; senão a lousa ou a caixa escura
+      const sobreVerde = /ffffff/i.test(t.getAttribute('fill') || '');
+      const atras = sobreVerde ? rgb('#34c27f') : superficie;
+      return contraste(cor, atras) < 4.5;
+    });
+    confere(ilegiveis.length === 0, `${nome}, escuro: todo texto com contraste de pelo menos 4,5 contra o fundo`,
+      ilegiveis.slice(0, 3).map((t) => `${t.textContent} ${efetiva(t, 'fill')}`));
+
+    const tracos = visiveis.filter((e) => {
+      const s = efetiva(e, 'stroke');
+      return s !== 'none' && rgb(s) && e.tagName !== 'text';
+    });
+    confere(tracos.length > 0, `${nome}, escuro: há linhas`);
+    const tracosApagados = tracos.filter((e) => contraste(rgb(efetiva(e, 'stroke')), superficie) < 1.8);
+    confere(tracosApagados.length === 0, `${nome}, escuro: linhas e bordas visíveis contra a lousa`,
+      tracosApagados.slice(0, 3).map((e) => `${e.tagName} ${efetiva(e, 'stroke')}`));
+    const tintaFixa = tracos.filter((e) => /^#161614$/i.test(efetiva(e, 'stroke')));
+    confere(tintaFixa.length === 0, `${nome}, escuro: nenhuma linha com a tinta escura fixa`);
+
+    const pontas = [...raiz.querySelectorAll('marker path')];
+    for (const p of pontas) {
+      const f = rgb(efetiva(p, 'fill'));
+      const original = (p.getAttribute('fill') || '').toLowerCase();
+      if (!f || original === 'none') continue;
+      const id = p.closest('marker').id;
+      // a ponta oca tem a cor da lousa (a linha não aparece por dentro); a cheia, a cor das ligações
+      if (original === '#f4f2ee') confere(String(f) === String(superficie), `${nome}, escuro: ponta oca ${id} com a cor da lousa`, efetiva(p, 'fill'));
+      else confere(contraste(f, superficie) >= 3, `${nome}, escuro: ponta ${id} visível contra a lousa`, efetiva(p, 'fill'));
+    }
+  }
+  // tema claro: o desenho continua claro, mas sobre a lousa e sem o fundo fixo
+  {
+    const { doc, efetiva } = lousa('claro', svg);
+    const raiz = doc.querySelector('.diagrama-svg svg');
+    const fundo = raiz.querySelector(':scope > rect[x="0"][y="0"], :scope > rect[width="100%"]');
+    if (fundo) confere(rgb(efetiva(fundo, 'fill')) === null, `${nome}, claro: o fundo do arquivo fica transparente`);
+    const caixa = [...raiz.querySelectorAll('rect[fill="#ffffff"], polygon[fill="#ffffff"], rect[fill="#f4f2ee"][stroke="#1f9e66"]')].find((e) => e !== fundo);
+    if (caixa) confere(luz(rgb(efetiva(caixa, 'fill')) || [0, 0, 0]) > 0.8, `${nome}, claro: as caixas continuam claras`, efetiva(caixa, 'fill'));
+    const texto = [...raiz.querySelectorAll('text')].find((t) => !t.getAttribute('fill'));
+    if (texto) confere(luz(rgb(efetiva(texto, 'fill')) || [255, 255, 255]) < 0.05, `${nome}, claro: o texto continua escuro`, efetiva(texto, 'fill'));
+  }
+}
+// O "Baixar SVG" usa o texto do núcleo como veio: o arquivo continua claro e com fundo.
+confere(desenhos.classes.includes('fill="#f4f2ee"') && !desenhos.classes.includes('var(--'), 'o SVG do núcleo continua com as cores claras, para baixar');
+
+// ----- desenhos das estruturas (desenhar, @visualizar) -----------------------------------------
+{
+  const { doc, efetiva } = lousa('escuro', '');
+  doc.body.innerHTML = '<svg class="desenho-svg"><rect class="d-caixa"/><text class="d-texto">1</text><path class="d-linha"/></svg>';
+  const caixa = doc.querySelector('.d-caixa');
+  const texto = doc.querySelector('.d-texto');
+  confere(rgb(efetiva(caixa, 'fill')) && luz(rgb(efetiva(caixa, 'fill'))) < 0.1, 'estruturas, escuro: caixa escura', efetiva(caixa, 'fill'));
+  confere(rgb(efetiva(texto, 'fill')) && luz(rgb(efetiva(texto, 'fill'))) > 0.6, 'estruturas, escuro: texto claro', efetiva(texto, 'fill'));
+  confere(efetiva(doc.querySelector('.d-linha'), 'fill') === 'none', 'estruturas: linha sem miolo');
+}
+
+// ----- a lousa: zoom, arrastar e teclas ---------------------------------------------------------
+{
+  const entrada = `
+    import { createRoot } from 'react-dom/client';
+    import * as Tooltip from '@radix-ui/react-tooltip';
+    import { useEstado } from './estado';
+    import { Diagramas } from './paineis/Diagramas';
+    window.__estado = useEstado;
+    createRoot(document.getElementById('raiz')).render(<Tooltip.Provider><Diagramas /></Tooltip.Provider>);
+  `;
+  const pacote = await build({
+    stdin: { contents: entrada, resolveDir: join(web, 'ui', 'src'), loader: 'tsx' },
+    bundle: true,
+    format: 'iife',
+    write: false,
+    jsx: 'automatic',
+    absWorkingDir: join(web, 'ui'),
+    loader: { '.css': 'empty', '.woff2': 'empty', '.ttf': 'empty' },
+    define: { 'process.env.NODE_ENV': '"production"' },
+    logLevel: 'silent',
+  });
+  const erros = [];
+  const vc = new VirtualConsole();
+  vc.on('error', (...a) => erros.push(a.map(String).join(' ')));
+  vc.on('jsdomError', (e) => { if (!/Not implemented/.test(e.message)) erros.push(e.message); });
+  const dom = new JSDOM(`<!doctype html><html data-tema="escuro"><head><style>${css}</style></head><body><div id="raiz"></div></body></html>`,
+    { runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/', virtualConsole: vc });
+  const w = dom.window;
+  const nada = () => {};
+  w.matchMedia = () => ({ matches: false, addEventListener: nada, removeEventListener: nada, addListener: nada, removeListener: nada });
+  w.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+  w.Element.prototype.setPointerCapture = nada;
+  w.Element.prototype.releasePointerCapture = nada;
+  w.Worker = class { constructor() { throw new Error('sem Worker no teste'); } };
+  w.fetch = async () => ({ ok: false, status: 404, text: async () => '', json: async () => ({}) });
+  let baixado = null;
+  w.Blob = class { constructor(partes) { this.partes = partes; } };
+  w.URL.createObjectURL = (b) => { baixado = b.partes.join(''); return 'blob:teste'; };
+  w.URL.revokeObjectURL = nada;
+  w.HTMLAnchorElement.prototype.click = nada;
+  for (const f of ['projeto.js', 'compartilhar.js', 'exemplos.js', 'markdown.js', 'desenhos.js', 'realce.js']) {
+    try { w.eval(readFileSync(join(web, 'dist', f), 'utf8')); } catch { /* opcional aqui */ }
+  }
+  w.eval(pacote.outputFiles[0].text);
+  const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+  await espera(150);
+  w.__estado.setState({ diagramaSvg: desenhos.classes, diagramaEstado: 'pronto', diagramaEscolha: 'classes' });
+  await espera(700);
+
+  const caixa = w.document.getElementById('diagrama');
+  const mundo = () => w.document.querySelector('.diagrama-mundo');
+  const vista = () => {
+    const t = mundo()?.style.transform || '';
+    const m = t.match(/translate\(([-\d.]+)px,\s*([-\d.]+)px\)\s*scale\(([-\d.]+)\)/);
+    return m ? { x: +m[1], y: +m[2], z: +m[3] } : null;
+  };
+  confere(caixa && caixa.classList.contains('lousa'), 'lousa: o painel vira lousa quando há desenho');
+  confere(mundo() && mundo().querySelector('svg'), 'lousa: o SVG fica dentro do mundo com a transformação');
+  const v0 = vista();
+  confere(v0 && v0.z === 1, 'lousa: começa em 100% (sem tamanho de tela no jsdom)', mundo()?.style.transform);
+  const zoomTexto = () => w.document.querySelector('.zoom-valor')?.textContent;
+  confere(zoomTexto() === '100%', 'lousa: mostra o zoom', zoomTexto());
+
+  caixa.dispatchEvent(new w.WheelEvent('wheel', { deltaY: -100, ctrlKey: true, clientX: 200, clientY: 100, bubbles: true, cancelable: true }));
+  await espera(50);
+  const v1 = vista();
+  confere(v1 && v1.z > 1.5, 'lousa: Ctrl com a roda amplia', v1);
+  // o ponto sob o cursor fica parado
+  if (v1) {
+    const mx = (200 - v1.x) / v1.z;
+    const my = (100 - v1.y) / v1.z;
+    confere(Math.abs(mx - 200) < 0.5 && Math.abs(my - 100) < 0.5, 'lousa: o zoom é em torno do cursor', { mx, my });
+  }
+  confere(zoomTexto() !== '100%', 'lousa: o número do zoom acompanha', zoomTexto());
+
+  caixa.dispatchEvent(new w.WheelEvent('wheel', { deltaY: 40, deltaX: 10, clientX: 10, clientY: 10, bubbles: true, cancelable: true }));
+  await espera(50);
+  const v2 = vista();
+  confere(v2 && Math.abs(v2.y - (v1.y - 40)) < 0.01 && Math.abs(v2.x - (v1.x - 10)) < 0.01 && v2.z === v1.z, 'lousa: a roda sem Ctrl move a vista', { v1, v2 });
+
+  const ponteiro = (tipo, x, y) => {
+    const e = new w.MouseEvent(tipo, { clientX: x, clientY: y, button: 0, buttons: 1, bubbles: true, cancelable: true });
+    Object.defineProperty(e, 'pointerId', { value: 1 });
+    Object.defineProperty(e, 'pointerType', { value: 'mouse' });
+    caixa.dispatchEvent(e);
+  };
+  ponteiro('pointerdown', 100, 100);
+  await espera(20);
+  confere(caixa.classList.contains('arrastando'), 'lousa: mostra a mão fechada ao arrastar');
+  ponteiro('pointermove', 160, 130);
+  await espera(20);
+  ponteiro('pointerup', 160, 130);
+  await espera(20);
+  const v3 = vista();
+  confere(v3 && Math.abs(v3.x - (v2.x + 60)) < 0.01 && Math.abs(v3.y - (v2.y + 30)) < 0.01, 'lousa: arrastar move o desenho', { v2, v3 });
+  confere(!caixa.classList.contains('arrastando'), 'lousa: solta a mão ao terminar');
+
+  const grade = caixa.style.backgroundPosition;
+  confere(grade === `${v3.x}px ${v3.y}px`, 'lousa: a grade de pontos anda com a vista', grade);
+  confere(caixa.style.backgroundSize === `${18 * v3.z}px ${18 * v3.z}px`, 'lousa: a grade cresce com o zoom', caixa.style.backgroundSize);
+
+  caixa.dispatchEvent(new w.KeyboardEvent('keydown', { key: '-', bubbles: true, cancelable: true }));
+  await espera(20);
+  confere(vista().z < v3.z, 'lousa: a tecla - reduz', vista());
+  caixa.dispatchEvent(new w.KeyboardEvent('keydown', { key: '0', bubbles: true, cancelable: true }));
+  await espera(20);
+  confere(Math.abs(vista().z - 1) < 1e-9, 'lousa: a tecla 0 volta a 100%', vista());
+  for (let i = 0; i < 12; i++) { caixa.dispatchEvent(new w.WheelEvent('wheel', { deltaY: -200, ctrlKey: true, bubbles: true, cancelable: true })); await espera(5); }
+  await espera(20);
+  confere(Math.abs(vista().z - 4) < 1e-9, 'lousa: o zoom para em 400%', vista());
+
+  for (let i = 0; i < 12; i++) { caixa.dispatchEvent(new w.WheelEvent('wheel', { deltaY: 200, ctrlKey: true, bubbles: true, cancelable: true })); await espera(5); }
+  await espera(20);
+  confere(vista().z < 0.4 && caixa.style.backgroundImage === 'none', 'lousa: a grade some abaixo de 40%', { z: vista().z, bg: caixa.style.backgroundImage });
+  confere(Math.abs(vista().z - 0.1) < 1e-9, 'lousa: o zoom para em 10%', vista());
+  caixa.dispatchEvent(new w.KeyboardEvent('keydown', { key: '0', bubbles: true, cancelable: true }));
+  await espera(20);
+  confere(caixa.style.backgroundImage === '', 'lousa: a grade volta no zoom normal', caixa.style.backgroundImage);
+
+  // Baixar SVG: no escuro, o arquivo leva as cores da tela e o fundo da lousa; no claro, é o do núcleo.
+  w.document.getElementById('btBaixarSvg').click();
+  await espera(20);
+  confere(typeof baixado === 'string' && baixado.startsWith('<svg'), 'baixar no escuro: sai um SVG', String(baixado).slice(0, 40));
+  const arquivo = new w.DOMParser().parseFromString(baixado || '<svg/>', 'image/svg+xml');
+  const fundoArq = arquivo.querySelector('svg > rect[x="0"][y="0"]');
+  const lousaCor = w.getComputedStyle(caixa).backgroundColor;
+  confere(fundoArq && fundoArq.getAttribute('fill') === lousaCor, 'baixar no escuro: o fundo tem a cor da lousa', fundoArq?.getAttribute('fill'));
+  const clarasArq = [...arquivo.querySelectorAll('[fill]')].filter((e) => /^#(ffffff|f4f2ee)$/i.test(e.getAttribute('fill')));
+  confere(clarasArq.length === 0, 'baixar no escuro: nenhuma cor clara fixa sobra', clarasArq.length);
+  confere(!/class=/.test(baixado || ''), 'baixar no escuro: o arquivo não depende do estilo do editor');
+  w.document.documentElement.dataset.tema = 'claro';
+  baixado = null;
+  w.document.getElementById('btBaixarSvg').click();
+  await espera(20);
+  confere(baixado === desenhos.classes, 'baixar no claro: sai o arquivo do núcleo, sem mudança');
+
+  confere(erros.length === 0, 'lousa: sem erros na página', erros.slice(0, 3));
+  w.close();
+}
+
+console.log(`${total - falhas} de ${total} verificações dos diagramas passaram`);
+if (falhas) process.exit(1);

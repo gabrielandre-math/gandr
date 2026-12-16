@@ -1482,6 +1482,52 @@ kbd,
   display: block;
   margin: 8px 0;
 }
+/* Desenhos das estruturas (@visualizar, desenhar): as cores seguem o tema. */
+.desenho-svg {
+  display: block;
+  font-family: var(--fonte);
+  font-size: 13px;
+}
+.desenho-svg .d-caixa {
+  fill: var(--d-caixa);
+  stroke: var(--d-borda);
+  stroke-width: 1.2;
+}
+.desenho-svg .d-etiqueta {
+  fill: var(--d-caixa);
+}
+.desenho-svg .d-ponto,
+.desenho-svg .d-ponta {
+  fill: var(--d-ligacao);
+}
+.desenho-svg .d-linha {
+  fill: none;
+  stroke: var(--d-ligacao);
+  stroke-width: 1.3;
+}
+.desenho-svg .d-texto {
+  fill: var(--d-texto);
+}
+.desenho-svg .d-pequeno {
+  font-size: 11px;
+  fill: var(--texto-2);
+}
+.desenho-svg .d-sobre-destaque {
+  fill: #161614;
+}
+.desenho-svg .d-no-vermelho {
+  fill: #c0392b;
+  stroke: var(--d-borda);
+  stroke-width: 1.2;
+}
+.desenho-svg .d-no-preto {
+  fill: #222222;
+  stroke: var(--d-borda);
+  stroke-width: 1.2;
+}
+.desenho-svg .d-claro {
+  fill: #ffffff;
+}
 .figura-saida svg {
   max-width: 100%;
   height: auto;
@@ -2120,22 +2166,141 @@ kbd,
   color: var(--texto-2);
 }
 .diagrama {
+  position: relative;
   flex: 1;
   min-height: 0;
-  overflow: auto;
+  overflow: hidden;
   padding: 16px;
   background-color: var(--superficie);
-  background-image: radial-gradient(var(--borda) 1px, transparent 1px);
+  background-image: radial-gradient(circle, var(--d-grade) 1px, transparent 1.5px);
   background-size: 18px 18px;
   display: flex;
+  outline: none;
 }
 .diagrama > * {
   margin: auto;
+}
+/* Lousa: o desenho fica num mundo com translate e scale, e a grade de pontos anda junto (como na Nullversity). */
+.diagrama.lousa {
+  padding: 0;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.diagrama.lousa.arrastando {
+  cursor: grabbing;
+}
+.diagrama.lousa:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--verde-borda);
+}
+.diagrama-camada {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+}
+.diagrama-mundo {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.diagrama-mundo.suave {
+  transition: transform 0.28s var(--mola);
+}
+@media (prefers-reduced-motion: reduce) {
+  .diagrama-mundo.suave {
+    transition: none;
+  }
 }
 .diagrama-svg svg {
   display: block;
   max-width: none;
   height: auto;
+}
+
+/*
+ * Cores do desenho. O núcleo escreve o SVG com as cores fixas do tema claro (é assim que ele sai no "Baixar SVG"
+ * e na linha de comando); aqui cada cor vira um papel do tema atual. Regra de CSS vence atributo de apresentação,
+ * então o arquivo continua o mesmo e só a tela muda. Papéis: tinta #161614, verde #1f9e66, caixa #ffffff,
+ * fundo #f4f2ee e cinza #9a978f.
+ */
+:root {
+  --d-grade: var(--borda-forte);
+  --d-texto: var(--texto);
+  --d-caixa: #fffefb;
+  --d-oco: var(--superficie);
+  --d-borda: #2b2925;
+  --d-ligacao: #4a4740;
+  --d-verde: var(--verde);
+  --d-sobre-verde: #ffffff;
+  --d-sombra: drop-shadow(0 1px 1.5px rgba(22, 22, 20, 0.08));
+}
+[data-tema='escuro'] {
+  --d-grade: #2f2e2a;
+  --d-texto: #ece9e2;
+  --d-caixa: #1e1e1b;
+  --d-oco: var(--superficie);
+  --d-borda: #55524b;
+  --d-ligacao: #9a958b;
+  --d-verde: #34c27f;
+  --d-sobre-verde: #0e1a13;
+  --d-sombra: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45));
+}
+.diagrama-svg svg,
+.diagrama-svg [fill='#161614' i] {
+  fill: var(--d-texto);
+}
+.diagrama-svg [stroke='#161614' i] {
+  stroke: var(--d-ligacao);
+}
+.diagrama-svg rect[stroke='#161614' i],
+.diagrama-svg polygon[stroke='#161614' i],
+.diagrama-svg line[stroke='#161614' i] {
+  stroke: var(--d-borda);
+}
+.diagrama-svg [fill='#1f9e66' i] {
+  fill: var(--d-verde);
+}
+.diagrama-svg [stroke='#1f9e66' i] {
+  stroke: var(--d-verde);
+}
+.diagrama-svg [fill='#ffffff' i] {
+  fill: var(--d-caixa);
+}
+.diagrama-svg rect[fill='#ffffff' i],
+.diagrama-svg polygon[fill='#ffffff' i] {
+  filter: var(--d-sombra);
+}
+.diagrama-svg text[fill='#ffffff' i] {
+  fill: var(--d-sobre-verde);
+}
+.diagrama-svg [fill='#f4f2ee' i] {
+  fill: var(--d-oco);
+}
+.diagrama-svg marker [fill='#161614' i] {
+  fill: var(--d-ligacao);
+}
+/* Os nós da árvore de chamadas são caixas de miolo claro com borda verde. */
+.diagrama-svg rect[fill='#f4f2ee' i][stroke='#1f9e66' i] {
+  fill: var(--d-caixa);
+  filter: var(--d-sombra);
+}
+.diagrama-svg [stroke='#9a978f' i] {
+  stroke: var(--d-borda);
+}
+/* O retângulo de fundo do arquivo some: o desenho fica sobre a lousa do painel. */
+.diagrama-svg svg > rect[x='0'][y='0'],
+.diagrama-svg svg > rect[width='100%'] {
+  fill: transparent;
+  filter: none;
+}
+/* Rótulos sobre as ligações ganham um contorno da cor da lousa, para a linha não cortar o texto. */
+.diagrama-svg text[stroke='none' i] {
+  stroke: var(--superficie);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  paint-order: stroke;
 }
 .esqueleto-diagrama {
   display: grid;
