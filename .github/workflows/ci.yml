@@ -47,6 +47,8 @@ jobs:
         run: node web/testes/disposicao.mjs
       - name: Conferir as cores e a lousa dos diagramas
         run: node web/testes/diagramas.mjs
+      - name: Conferir o balão de aviso, erro e dica do editor
+        run: node web/testes/avisos.mjs
       - name: Testar o gandr-script.js no Node
         run: node web/testes/script.mjs
       - name: Guardar o site como artefato

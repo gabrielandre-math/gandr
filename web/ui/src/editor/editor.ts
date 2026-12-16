@@ -282,6 +282,56 @@ export function destacarLinha(linha: number | null) {
   view.dispatch({ effects: efeitos });
 }
 
+const ROTULO_SEV: Record<string, string> = { erro: 'erro', aviso: 'aviso', dica: 'dica' };
+
+/** Texto com `trechos de código` entre crases virando <code>. */
+function textoComCodigo(texto: string): DocumentFragment {
+  const frag = document.createDocumentFragment();
+  texto.split(/(`[^`]+`)/).forEach((parte) => {
+    if (!parte) return;
+    if (parte.length > 2 && parte.startsWith('`') && parte.endsWith('`')) {
+      const c = document.createElement('code');
+      c.textContent = parte.slice(1, -1);
+      frag.append(c);
+    } else frag.append(parte);
+  });
+  return frag;
+}
+
+/** O balão do diagnóstico: um ponto de cor e o nível no alto, o código à direita, a mensagem e a sugestão. */
+function corpoDiagnostico(d: Diagnostico): HTMLElement {
+  const raiz = document.createElement('div');
+  raiz.className = `diag diag-${d.severidade}`;
+  const topo = document.createElement('div');
+  topo.className = 'diag-topo';
+  const ponto = document.createElement('i');
+  ponto.className = 'diag-ponto';
+  ponto.setAttribute('aria-hidden', 'true');
+  const nivel = document.createElement('span');
+  nivel.className = 'diag-nivel';
+  nivel.textContent = ROTULO_SEV[d.severidade] || d.severidade;
+  topo.append(ponto, nivel);
+  if (d.codigo) {
+    const cod = document.createElement('span');
+    cod.className = 'diag-codigo';
+    cod.textContent = d.codigo;
+    topo.append(cod);
+  }
+  const msg = document.createElement('p');
+  msg.className = 'diag-msg';
+  msg.append(textoComCodigo(d.mensagem));
+  raiz.append(topo, msg);
+  if (d.sugestao) {
+    const sug = document.createElement('p');
+    sug.className = 'diag-sug';
+    const rot = document.createElement('span');
+    rot.textContent = 'Sugestão';
+    sug.append(rot, textoComCodigo(d.sugestao));
+    raiz.append(sug);
+  }
+  return raiz;
+}
+
 /** Mostra no editor os diagnósticos do arquivo aberto. */
 export function mostrarDiagnosticos(ds: Diagnostico[]) {
   if (!view) return;
@@ -295,14 +345,14 @@ export function mostrarDiagnosticos(ds: Diagnostico[]) {
     if (to <= from) to = Math.min(from + 1, doc.length);
     const sev = d.severidade === 'erro' ? 'error' : d.severidade === 'aviso' ? 'warning' : 'info';
     const acoes = /^[EWD]\d{4}$/.test(d.codigo) && ganchos
-      ? [{ name: `Explicar ${d.codigo}`, apply: () => ganchos?.explicar(d.codigo) }]
+      ? [{ name: 'Explicar', apply: () => ganchos?.explicar(d.codigo) }]
       : undefined;
     cm.push({
       from,
       to: Math.max(from, to),
       severity: sev,
-      source: d.codigo,
       message: d.mensagem + (d.sugestao ? `\nSugestão: ${d.sugestao}` : ''),
+      renderMessage: () => corpoDiagnostico(d),
       actions: acoes,
     });
     if (d.severidade === 'dica') continue;

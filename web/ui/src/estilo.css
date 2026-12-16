@@ -1033,27 +1033,31 @@ kbd,
 .cm-msg-linha {
   margin-left: 2.2em;
   padding: 1px 8px;
-  border-radius: 3px 8px 8px 3px;
+  border-radius: 3px 9px 9px 3px;
   font: 500 0.8em/1.4 var(--fonte);
   white-space: nowrap;
   vertical-align: 1px;
   pointer-events: none;
   animation: entrar-msg 0.3s var(--mola);
+  color: var(--texto-2);
+  background: var(--superficie-2);
+  box-shadow: 0 0 0 1px var(--borda);
 }
-.cm-msg-linha.erro {
-  color: var(--erro);
-  background: var(--erro-suave);
-  box-shadow: inset 2px 0 var(--erro);
+.cm-msg-linha::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  vertical-align: 1px;
+  background: var(--dica);
 }
-.cm-msg-linha.aviso {
-  color: var(--aviso);
-  background: var(--aviso-suave);
-  box-shadow: inset 2px 0 var(--aviso);
+.cm-msg-linha.erro::before {
+  background: var(--erro);
 }
-.cm-msg-linha.dica {
-  color: var(--dica);
-  background: var(--dica-suave);
-  box-shadow: inset 2px 0 var(--dica);
+.cm-msg-linha.aviso::before {
+  background: var(--aviso);
 }
 @keyframes entrar-msg {
   from {
@@ -1063,7 +1067,6 @@ kbd,
 }
 .cm-linha-passo {
   background: var(--linha-passo) !important;
-  box-shadow: inset 3px 0 var(--verde);
   animation: entrar-passo 0.35s var(--mola);
 }
 @keyframes entrar-passo {
@@ -1153,33 +1156,108 @@ kbd,
   font-size: 12.5px;
   max-width: 340px;
 }
+.cm-tooltip:has(> .cm-tooltip-lint) {
+  border-radius: 4px 14px 14px 14px !important;
+}
 .cm-tooltip-lint {
-  padding: 4px !important;
+  padding: 0 !important;
+  max-width: 440px;
 }
 .cm-diagnostic {
-  padding: 6px 10px 6px 12px !important;
-  border-left-width: 3px !important;
-  border-radius: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0 12px;
+  padding: 11px 12px 10px 14px !important;
+  border: 0 !important;
+  border-radius: 0;
   font-family: var(--fonte);
   font-size: 13px;
-  max-width: 460px;
+  white-space: normal !important;
 }
-.cm-diagnostic-error {
-  border-left-color: var(--erro) !important;
+.cm-diagnostic + .cm-diagnostic {
+  border-top: 1px solid var(--borda) !important;
 }
-.cm-diagnostic-warning {
-  border-left-color: var(--aviso) !important;
+.cm-diagnosticText {
+  flex: 1 1 260px;
+  min-width: 0;
 }
-.cm-diagnostic-info {
-  border-left-color: var(--dica) !important;
+.diag-topo {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 5px;
+  font-size: 11.5px;
+  color: var(--texto-3);
+}
+.diag-ponto {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--dica);
+}
+.diag-erro .diag-ponto {
+  background: var(--erro);
+}
+.diag-aviso .diag-ponto {
+  background: var(--aviso);
+}
+.diag-nivel {
+  font-weight: 550;
+  letter-spacing: 0.01em;
+}
+.diag-codigo {
+  margin-left: auto;
+  font: 500 11px var(--mono);
+  color: var(--texto-3);
+  padding: 1px 6px;
+  border-radius: 3px 6px 6px 3px;
+  background: var(--superficie-2);
+  border: 1px solid var(--borda);
+}
+.diag-msg {
+  margin: 0;
+  color: var(--texto);
+  font-weight: 500;
+  line-height: 1.45;
+}
+.diag-sug {
+  margin: 4px 0 0;
+  color: var(--texto-2);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.diag-sug > span {
+  margin-right: 6px;
+  color: var(--texto-3);
+  font-weight: 550;
+}
+.diag code {
+  font: 500 0.92em var(--mono);
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--superficie-3);
+  color: var(--texto);
 }
 .cm-diagnosticAction {
-  background: var(--tinta) !important;
-  color: #f4f2ee !important;
-  border-radius: 5px !important;
-  padding: 2px 8px !important;
+  flex: none;
+  margin: 8px 0 0 auto !important;
+  padding: 3px 10px !important;
+  border: 1px solid var(--borda-forte) !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  color: var(--texto) !important;
   font: 550 12px var(--fonte) !important;
-  margin-left: 10px !important;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.cm-diagnosticAction:hover {
+  background: var(--superficie-2) !important;
+  border-color: var(--texto-3) !important;
+}
+.cm-diagnosticSource {
+  display: none;
 }
 .cm-panels {
   background: var(--superficie-2) !important;
@@ -1623,22 +1701,23 @@ kbd,
 .caixa-erro {
   margin: 14px 0 4px;
   padding: 12px 14px;
-  border-radius: 4px 12px 12px 12px;
-  background: var(--erro-suave);
-  border: 1px solid color-mix(in srgb, var(--erro) 26%, transparent);
+  border-radius: 4px 14px 14px 14px;
+  background: var(--superficie-2);
+  border: 1px solid var(--borda);
   font-size: 13px;
 }
 .titulo-erro {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  color: var(--erro);
+  color: var(--texto);
   font-weight: 600;
   margin-bottom: 6px;
 }
 .titulo-erro svg {
   flex: none;
   margin-top: 2px;
+  color: var(--erro);
 }
 .lista-erros {
   margin: 0 0 6px;
@@ -2352,8 +2431,14 @@ kbd,
 .linha-terminal.valor {
   color: var(--c-num);
   padding-left: 1.6em;
-  border-left: 2px solid var(--borda);
-  margin-left: 2px;
+  text-indent: -1.1em;
+}
+.linha-terminal.valor::before {
+  content: '=';
+  display: inline-block;
+  width: 1.1em;
+  text-indent: 0;
+  color: var(--texto-3);
 }
 .linha-terminal.erro {
   color: var(--erro);
