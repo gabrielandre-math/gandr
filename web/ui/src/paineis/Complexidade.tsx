@@ -3,14 +3,14 @@
 // invertida para vetores de inteiros), conta comparações, atribuições e
 // acessos de cada chamada e ajusta uma ordem aos pontos. Ao lado fica o
 // palpite pela leitura dos laços; quando os dois discordam, a tela mostra os dois.
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { motion } from 'motion/react';
+import { Fragment, useEffect, useMemo } from 'react';
 import * as Select from '@radix-ui/react-select';
 import { ChevronDown, Check, Gauge, ChartSpline, TriangleAlert } from 'lucide-react';
 import { useEstado, type CasoBigO, type FuncaoBigO, type MedidaBigO } from '../estado';
 import * as c from '../controle';
 import { Botao } from '../componentes/ui';
 import { Vazio, LinkLinha } from './comum';
+import { GraficoBigO } from './GraficoBigO';
 
 /** Cor de cada caso no gráfico e nos títulos (variáveis do tema). */
 const COR: Record<string, string> = {
@@ -30,130 +30,15 @@ const PAPEL: Record<string, string> = {
 
 const milhar = (n: number) => Math.round(n).toLocaleString('pt-BR');
 
-/** Rótulo curto de uma potência de 10 no eixo. */
-function potencia(v: number) {
-  if (v >= 1e9) return `${milhar(v / 1e9)} bi`;
-  if (v >= 1e6) return `${milhar(v / 1e6)} mi`;
-  return milhar(v);
-}
-
 function ms(v: number) {
   if (v < 1) return `${v.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} ms`;
   if (v < 1000) return `${v.toLocaleString('pt-BR', { maximumFractionDigits: 0 })} ms`;
   return `${(v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} s`;
 }
 
-/** f(n) de cada ordem, na mesma numeração do núcleo. */
-function valorDaOrdem(k: number, n: number) {
-  const lg = Math.max(1, Math.log2(n));
-  return [1, lg, n, n * Math.log2(Math.max(2, n)), n * n, n * n * n, 2 ** n][k] ?? n;
-}
-
 /** Posição de cada ordem, para saber se a medida ficou abaixo ou acima do palpite. */
 const ORDENS = ['O(1)', 'O(log n)', 'O(n)', 'O(n log n)', 'O(n²)', 'O(n³)', 'O(2ⁿ)'];
 const posicao = (notacao: string) => ORDENS.indexOf(notacao);
-
-function useLargura<T extends HTMLElement>() {
-  const ref = useRef<T>(null);
-  const [largura, setLargura] = useState(640);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const medir = () => setLargura(Math.max(320, el.clientWidth));
-    medir();
-    if (typeof ResizeObserver !== 'function') return;
-    const ro = new ResizeObserver(medir);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return [ref, largura] as const;
-}
-
-/** Operações por n nos casos medidos, em escala logarítmica nos dois eixos. */
-function Grafico({ medidas, ordem }: { medidas: MedidaBigO[]; ordem: string[] }) {
-  const [ref, largura] = useLargura<HTMLDivElement>();
-  const altura = 250;
-  const m = { esq: 58, dir: 150, cima: 14, baixo: 30 };
-  const pontos = medidas.flatMap((x) => x.pontos);
-  if (!pontos.length) return <div ref={ref} className="bigo-grafico" />;
-  const nMin = Math.min(...pontos.map((p) => p.n));
-  const nMax = Math.max(...pontos.map((p) => p.n));
-  const oMin = Math.max(1, Math.min(...pontos.map((p) => p.operacoes)));
-  const oMax = Math.max(...pontos.map((p) => p.operacoes));
-  const x0 = Math.floor(Math.log10(nMin));
-  const x1 = Math.max(x0 + 1, Math.ceil(Math.log10(nMax)));
-  const y0 = Math.floor(Math.log10(oMin));
-  const y1 = Math.max(y0 + 1, Math.ceil(Math.log10(oMax)));
-  const w = largura - m.esq - m.dir;
-  const h = altura - m.cima - m.baixo;
-  const X = (n: number) => m.esq + ((Math.log10(n) - x0) / (x1 - x0)) * w;
-  const Y = (o: number) => m.cima + h - ((Math.log10(Math.max(1, o)) - y0) / (y1 - y0)) * h;
-  const passoY = Math.max(1, Math.ceil((y1 - y0) / 6));
-
-  // rótulos no fim de cada linha, afastados para não se encostarem
-  const fins = medidas
-    .filter((x) => x.pontos.length)
-    .map((x) => {
-      const u = x.pontos[x.pontos.length - 1];
-      return { chave: x.caso.chave, x: X(u.n), y: Y(u.operacoes), texto: `${x.caso.rotulo}${x.ajuste ? `, ${x.ajuste.notacao}` : ''}` };
-    })
-    .sort((a, b) => a.y - b.y);
-  for (let i = 1; i < fins.length; i++) if (fins[i].y - fins[i - 1].y < 15) fins[i].y = fins[i - 1].y + 15;
-
-  const ordenadas = ordem.map((k) => medidas.find((x) => x.caso.chave === k)).filter(Boolean) as MedidaBigO[];
-  return (
-    <div ref={ref} className="bigo-grafico">
-      <svg width={largura} height={altura} role="img" aria-label="Operações por tamanho da entrada, escala logarítmica">
-        {Array.from({ length: x1 - x0 + 1 }, (_, i) => x0 + i).map((e) => (
-          <g key={`x${e}`}>
-            <line className="bigo-grade" x1={X(10 ** e)} x2={X(10 ** e)} y1={m.cima} y2={m.cima + h} />
-            <text className="bigo-eixo" x={X(10 ** e)} y={altura - 10} textAnchor="middle">{potencia(10 ** e)}</text>
-          </g>
-        ))}
-        {Array.from({ length: y1 - y0 + 1 }, (_, i) => y0 + i)
-          .filter((e) => (e - y0) % passoY === 0)
-          .map((e) => (
-            <g key={`y${e}`}>
-              <line className="bigo-grade" x1={m.esq} x2={m.esq + w} y1={Y(10 ** e)} y2={Y(10 ** e)} />
-              <text className="bigo-eixo" x={m.esq - 8} y={Y(10 ** e) + 4} textAnchor="end">{potencia(10 ** e)}</text>
-            </g>
-          ))}
-        <text className="bigo-eixo bigo-eixo-nome" x={m.esq + w} y={altura - 10} textAnchor="start" dx={30}>n</text>
-        <text className="bigo-eixo bigo-eixo-nome" x={m.esq} y={m.cima - 2} textAnchor="start" dx={-50}>operações</text>
-        {ordenadas.map((x) => {
-          const cor = COR[x.caso.chave] || 'var(--verde)';
-          const linha = x.pontos.map((p, i) => `${i ? 'L' : 'M'}${X(p.n).toFixed(1)},${Y(p.operacoes).toFixed(1)}`).join(' ');
-          let curva = '';
-          const a = x.ajuste;
-          if (a && a.indice < 6 && x.pontos.length > 1) {
-            const n0 = x.pontos[0].n;
-            const n1 = x.pontos[x.pontos.length - 1].n;
-            curva = Array.from({ length: 41 }, (_, i) => {
-              const n = n0 * (n1 / n0) ** (i / 40);
-              return `${i ? 'L' : 'M'}${X(n).toFixed(1)},${Y(a.a * valorDaOrdem(a.indice, n) + a.b).toFixed(1)}`;
-            }).join(' ');
-          }
-          return (
-            <g key={x.caso.chave} style={{ color: cor }} data-caso={x.caso.chave}>
-              {curva && <path className="bigo-ajuste" d={curva} />}
-              <motion.path className="bigo-linha" d={linha} initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }} />
-              {x.pontos.map((p) => (
-                <circle key={p.n} className="bigo-ponto" cx={X(p.n)} cy={Y(p.operacoes)} r={3}>
-                  <title>{`n = ${milhar(p.n)}: ${milhar(p.operacoes)} operações`}</title>
-                </circle>
-              ))}
-            </g>
-          );
-        })}
-        {fins.map((f) => (
-          <text key={f.chave} className="bigo-rotulo" x={f.x + 8} y={f.y + 4} style={{ fill: COR[f.chave] || 'var(--verde)' }}>
-            {f.texto}
-          </text>
-        ))}
-      </svg>
-    </div>
-  );
-}
 
 /** Resumo curto de onde a medida parou, para caber na coluna do caso. */
 function paradaCurta(p: NonNullable<MedidaBigO['parada']>) {
@@ -458,8 +343,10 @@ export function Complexidade() {
 
           {daEscolha && (medidas.length > 0 || bigO.medindo) && (
             <>
-              <Grafico medidas={medidas} ordem={ordem} />
-              <p className="nota bigo-escala">Os dois eixos estão em escala logarítmica: cada potência de n vira uma reta, mais inclinada quanto maior a potência. A linha tracejada é a ordem ajustada; quando ela some, é porque passa por cima dos pontos medidos.</p>
+              <GraficoBigO medidas={medidas} ordem={ordem} cores={COR} chave={f.nome} />
+              <p className="nota bigo-escala">
+                Os pontos são as medidas e a curva forte é a ordem ajustada a eles. As curvas finas, O(1), O(log n), O(n), O(n log n) e O(n²), saem do primeiro ponto medido para comparar. Na escala logarítmica cada potência de n vira uma reta, mais inclinada quanto maior a potência; na linear dá para ver o quanto cada uma cresce.
+              </p>
               <div className={`bigo-casos casos-${f.casos.length}`} id="bigoCasos">
                 {f.casos.map((k) => (
                   <Caso key={k.chave} chave={k.chave} rotulo={k.rotulo} medida={bigO.medidas[k.chave]} medindo={bigO.medindo === k.chave} />
