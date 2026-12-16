@@ -1,12 +1,12 @@
 name: Instaladores do app
 
 # Monta os instaladores do app de computador (desktop/src-tauri) para Linux,
-# macOS e Windows. Os instaladores ficam só como artefatos da execução: nada é
+# macOS e Windows, na main e nos branches das fases da IDE. Os instaladores ficam só como artefatos da execução: nada é
 # publicado nem assinado.
 
 on:
   push:
-    branches: [main]
+    branches: [main, "ide-fase-*"]
     paths:
       - "desktop/**"
       - "web/**"
