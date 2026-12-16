@@ -14,6 +14,19 @@
       const escuro = t ? t === 'escuro' : matchMedia('(prefers-color-scheme: dark)').matches;
       document.documentElement.dataset.tema = escuro ? 'escuro' : 'claro';
     } catch (_) { document.documentElement.dataset.tema = 'claro'; }
+    // Família de cores e densidade também antes de desenhar.
+    try {
+      const p = JSON.parse(localStorage.getItem('gandr.preferencias') || '{}') || {};
+      const familias = ['gandr', 'grafite', 'areia', 'oceano', 'ameixa'];
+      document.documentElement.dataset.familia = familias.includes(p.familia) ? p.familia : 'gandr';
+      document.documentElement.dataset.densidade = p.densidade === 'compacta' ? 'compacta' : 'confortavel';
+      if (p.barraSoIcones) document.documentElement.dataset.barra = 'icones';
+      // primeira visita: abertura curta (o App tira a classe e chama o guia)
+      if (!p.guiaVisto && !/[?&](exercicio|lti)/.test(location.search)) {
+        const curta = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        document.documentElement.classList.add(curta ? 'abertura-curta' : 'abertura');
+      }
+    } catch (_) { document.documentElement.dataset.familia = 'gandr'; }
   </script>
   <!-- módulos de apoio, os mesmos que os testes no Node carregam -->
   <script src="chamadas.js"></script>

@@ -49,6 +49,10 @@ jobs:
         run: node web/testes/diagramas.mjs
       - name: Conferir o balão de aviso, erro e dica do editor
         run: node web/testes/avisos.mjs
+      - name: Conferir a troca de tema em círculo
+        run: node web/testes/tema.mjs
+      - name: Conferir a aparência, a logo e o guia de primeiros passos
+        run: node web/testes/aparencia.mjs
       - name: Testar o gandr-script.js no Node
         run: node web/testes/script.mjs
       - name: Guardar o site como artefato

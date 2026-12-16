@@ -11,6 +11,7 @@ import { Paineis } from './paineis/Paineis';
 import { Rodape } from './componentes/Rodape';
 import { Dialogos } from './componentes/Dialogos';
 import { Paleta } from './componentes/Paleta';
+import { Guia } from './componentes/Guia';
 
 function emCampo(el: EventTarget | null) {
   const e = el as HTMLElement | null;
@@ -66,6 +67,43 @@ function useAtalhos() {
   }, []);
 }
 
+/**
+ * Abertura da primeira visita: as partes do editor sobem e aparecem em sequência (cerca de 1,3 s), o ponto do
+ * logo dá um pulo e o botão Executar ganha um anel. Qualquer tecla ou clique encerra na hora. Depois vem o
+ * convite para o guia. Com movimento reduzido fica só um esmaecer curto.
+ */
+function useAbertura() {
+  useEffect(() => {
+    const raiz = document.documentElement;
+    const p = ler().preferencias;
+    if (p.guiaVisto || ler().lti || new URLSearchParams(location.search).has('exercicio')) {
+      raiz.classList.remove('abertura', 'abertura-curta');
+      return;
+    }
+    // a classe já vem do index.html, antes do primeiro desenho, para nada piscar
+    const reduzido = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (!raiz.classList.contains('abertura') && !raiz.classList.contains('abertura-curta')) raiz.classList.add(reduzido ? 'abertura-curta' : 'abertura');
+    let acabou = false;
+    const acabar = () => {
+      if (acabou) return;
+      acabou = true;
+      raiz.classList.remove('abertura', 'abertura-curta');
+      window.removeEventListener('keydown', acabar, true);
+      window.removeEventListener('pointerdown', acabar, true);
+      c.convidarParaGuia();
+    };
+    window.addEventListener('keydown', acabar, true);
+    window.addEventListener('pointerdown', acabar, true);
+    const t = window.setTimeout(acabar, reduzido ? 200 : 1400);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener('keydown', acabar, true);
+      window.removeEventListener('pointerdown', acabar, true);
+      raiz.classList.remove('abertura', 'abertura-curta');
+    };
+  }, []);
+}
+
 function useLargura() {
   const s = typeof window !== 'undefined' ? window.matchMedia('(max-width: 860px)') : null;
   return s?.matches ?? false;
@@ -73,6 +111,7 @@ function useLargura() {
 
 export function App() {
   useAtalhos();
+  useAbertura();
   const tema = useEstado((s) => s.tema);
   const carga = useEstado((s) => s.carga);
   const erroCarga = useEstado((s) => s.erroCarga);
@@ -103,6 +142,7 @@ export function App() {
       </div>
       <Dialogos />
       <Paleta />
+      <Guia />
       <Toaster theme={tema === 'escuro' ? 'dark' : 'light'} position="bottom-right" offset={44} toastOptions={{ className: 'torrada' }} />
     </Tooltip.Provider>
   );

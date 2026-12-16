@@ -45,6 +45,13 @@ export interface Preferencias {
   mostrarEntrada: boolean;
   lembrarPainel: boolean;
   painel: string;
+  familia: string;
+  fonteInterface: string;
+  fonteCodigo: string;
+  ligaduras: boolean;
+  densidade: 'confortavel' | 'compacta';
+  barraSoIcones: boolean;
+  guiaVisto: boolean;
 }
 
 /**
@@ -200,6 +207,8 @@ export interface Estado {
   dialogo: Dialogo;
   confirmacao: Confirmacao | null;
   paleta: boolean;
+  /** Guia de primeiros passos: null fechado, -1 convite, 0 a 4 o passo atual. */
+  guia: number | null;
 }
 
 export const PREFERENCIAS_PADRAO: Preferencias = {
@@ -210,6 +219,13 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   mostrarEntrada: true, // campo de entrada embaixo do editor
   lembrarPainel: true, // abrir no último painel usado
   painel: 'Saida', // o último painel usado
+  familia: 'gandr', // família de cores; cada uma tem versão clara e escura
+  fonteInterface: 'onest',
+  fonteCodigo: 'jetbrains',
+  ligaduras: true, // => e != juntos nas fontes que têm ligaduras
+  densidade: 'confortavel',
+  barraSoIcones: false, // barra de cima só com ícones
+  guiaVisto: false, // o guia de primeiros passos já foi visto ou pulado
 };
 
 export const useEstado = create<Estado>(() => ({
@@ -266,6 +282,7 @@ export const useEstado = create<Estado>(() => ({
   dialogo: null,
   confirmacao: null,
   paleta: false,
+  guia: null,
 }));
 
 export const definir = useEstado.setState;
