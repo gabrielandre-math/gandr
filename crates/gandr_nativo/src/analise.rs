@@ -27,6 +27,12 @@ pub enum T {
     /// leitura confere o elemento e sai para o interpretador se ele for de
     /// outro tipo.
     Vet(u32, Elem),
+    /// Um objeto comum (sem variante) da classe de número `u32` na lista de
+    /// classes do acelerador. Só numa função: vem de um parâmetro (a porta
+    /// confere a classe) ou de um campo (a leitura confere). O código guarda
+    /// o endereço sem contar referência: o objeto continua vivo no
+    /// interpretador enquanto a função roda, e a função não escreve em nada.
+    Obj(u32),
     /// Tipo desconhecido ou que depende do caminho: não pode ser lido.
     Indef,
 }
@@ -60,7 +66,11 @@ impl Elem {
 impl T {
     /// Pode ser lida de uma variável (as guardáveis e os vetores)?
     pub fn legivel(self) -> bool {
-        self.guardavel() || matches!(self, T::Vet(..))
+        self.guardavel() || matches!(self, T::Vet(..) | T::Obj(_))
+    }
+    /// Pode ser argumento de uma função compilada?
+    pub fn argumento(self) -> bool {
+        matches!(self, T::Int | T::Real | T::Bool | T::Obj(_))
     }
     pub fn numero(self) -> bool {
         matches!(self, T::Int | T::Real)
@@ -92,6 +102,16 @@ pub trait Contexto {
     /// Compila a função da global `g` para estes tipos de argumentos;
     /// devolve o tipo do resultado.
     fn chamar(&mut self, g: u32, args: &[T]) -> Option<T>;
+    /// O campo `nome` dos objetos da classe `classe`, quando o interpretador
+    /// o lê direto (sem acessor `obter`): a posição e o tipo que se espera
+    /// (inteiro, real, lógico ou objeto), que a leitura confere, e o número
+    /// de série da classe do objeto esperado (zero para os outros tipos).
+    fn campo(&mut self, classe: u32, nome: &str) -> Option<(u32, T, u64)>;
+    /// Compila o método `nome` da classe `classe` (uma função Gandr sem
+    /// capturas) para estes tipos de argumentos, com o receptor primeiro.
+    /// Devolve o identificador da função (o endereço do protótipo) e o tipo
+    /// do resultado.
+    fn metodo(&mut self, classe: u32, nome: &str, args: &[T]) -> Option<(usize, T)>;
 }
 
 /// Resultado da análise.
@@ -106,6 +126,12 @@ pub struct Analise {
     pub entrada: Vec<T>,
     /// Para cada `CHAMA`: global da função, tipos dos argumentos e do resultado.
     pub chamadas: HashMap<usize, (u32, Vec<T>, T)>,
+    /// Para cada leitura de campo: posição do campo, tipo esperado e o
+    /// número de série da classe dele quando é objeto.
+    pub campos: HashMap<usize, (u32, T, u64)>,
+    /// Para cada `CHAMA_METODO_NOME`: função (endereço do protótipo), tipos
+    /// dos argumentos com o receptor e tipo do resultado.
+    pub metodos: HashMap<usize, (usize, Vec<T>, T)>,
     /// Tipo devolvido (função).
     pub retorno: Option<T>,
     /// Maior altura da pilha de operandos.
@@ -169,6 +195,12 @@ impl<'a, C: Contexto> Analisador<'a, C> {
         self.a.entrada.push(t);
         self.indice_global.insert(g, i);
         i
+    }
+
+    /// A instrução acessa um membro de um valor `qualquer`? Aí a máquina
+    /// confere a visibilidade, e o caminho fica no interpretador.
+    fn dinamico(&self, ip: usize) -> bool {
+        self.proto.dinamicos.binary_search(&(ip as u32)).is_ok()
     }
 
     fn var(&self, e: &Estado, i: usize) -> (T, bool) {
@@ -302,9 +334,15 @@ impl<'a, C: Contexto> Analisador<'a, C> {
         let op = self.proto.codigo[ip];
         let prox = ip + 1;
         macro_rules! nao {
-            () => {
-                return Ok(None)
-            };
+            () => {{
+                if std::env::var_os("GANDR_NATIVO_DEPURAR").is_some() {
+                    eprintln!(
+                        "nativo: {} posição {ip}: {:?} sem tradução com {:?}",
+                        self.proto.nome, op, e.pilha
+                    );
+                }
+                return Ok(None);
+            }};
         }
         macro_rules! segue {
             () => {
@@ -343,8 +381,9 @@ impl<'a, C: Contexto> Analisador<'a, C> {
                 if !t.guardavel() || i as usize >= self.nlocais {
                     nao!();
                 }
-                // o vetor de uma variável não troca dentro do código nativo
-                if matches!(self.var(&e, i as usize).0, T::Vet(..)) {
+                // o vetor de uma variável não troca dentro do código nativo;
+                // o objeto de um parâmetro também não (ele é solto na volta)
+                if matches!(self.var(&e, i as usize).0, T::Vet(..) | T::Obj(_)) {
                     nao!();
                 }
                 e.pilha.pop();
@@ -384,7 +423,48 @@ impl<'a, C: Contexto> Analisador<'a, C> {
                 segue!()
             }
             Op::Pop => {
+                // descartar um objeto conta para o coletor no interpretador
+                if matches!(topo(&e, 0), T::Obj(_)) {
+                    nao!();
+                }
                 e.pilha.pop();
+                segue!()
+            }
+            Op::ObtemNome(c) => {
+                let T::Obj(classe) = topo(&e, 0) else { nao!() };
+                if self.dinamico(ip) {
+                    nao!();
+                }
+                let Some(Constante::Texto(nome)) = self.proto.constantes.get(c as usize) else {
+                    nao!()
+                };
+                let Some((k, t, serial)) = self.ctx.campo(classe, nome) else {
+                    nao!()
+                };
+                let n = e.pilha.len();
+                e.pilha[n - 1] = t;
+                self.a.campos.insert(ip, (k, t, serial));
+                segue!()
+            }
+            Op::ChamaMetodoNome(c, n) => {
+                let n = n as usize;
+                if e.pilha.len() < n + 1 || self.dinamico(ip) {
+                    nao!();
+                }
+                let T::Obj(classe) = topo(&e, n) else { nao!() };
+                let args: Vec<T> = e.pilha[e.pilha.len() - n - 1..].to_vec();
+                if !args.iter().all(|t| t.argumento()) {
+                    nao!();
+                }
+                let Some(Constante::Texto(nome)) = self.proto.constantes.get(c as usize) else {
+                    nao!()
+                };
+                let Some((f, r)) = self.ctx.metodo(classe, nome, &args) else {
+                    nao!()
+                };
+                e.pilha.truncate(e.pilha.len() - n - 1);
+                e.pilha.push(r);
+                self.a.metodos.insert(ip, (f, args, r));
                 segue!()
             }
             Op::Dup => {
@@ -497,7 +577,7 @@ impl<'a, C: Contexto> Analisador<'a, C> {
                 }
                 let T::Func(g) = topo(&e, n) else { nao!() };
                 let args: Vec<T> = e.pilha[e.pilha.len() - n..].to_vec();
-                if !args.iter().all(|t| matches!(t, T::Int | T::Real | T::Bool)) {
+                if !args.iter().all(|t| t.argumento()) {
                     nao!();
                 }
                 let Some(r) = self.ctx.chamar(g, &args) else {
@@ -526,7 +606,7 @@ impl<'a, C: Contexto> Analisador<'a, C> {
             Op::SePadrao(slot, d) => {
                 // os argumentos sempre chegam: o padrão nunca é calculado
                 let (t, _) = self.var(&e, slot as usize);
-                if !t.guardavel() {
+                if !t.guardavel() && !matches!(t, T::Obj(_)) {
                     nao!();
                 }
                 Ok(Some(vec![(d as usize, e)]))
