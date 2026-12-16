@@ -1,0 +1,69 @@
+// Interface do editor web do Gandr (React + CodeMirror + Motion).
+//
+// `npm run build` grava em ../dist/ o index.html, o app.js e o estilo.css; o
+// montar.sh, antes, apaga a pasta e, depois, copia o gandr.wasm, o
+// trabalhador, os módulos de apoio (projeto.js, compartilhar.js...), os
+// exemplos e as fontes. No `npm run dev` esses arquivos vêm de ../dist/ (rode
+// o montar.sh uma vez antes) e de ../.
+import { defineConfig, type Plugin } from 'vite';
+import react from '@vitejs/plugin-react';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { join, extname } from 'node:path';
+
+const web = join(import.meta.dirname, '..');
+const TIPOS: Record<string, string> = {
+  '.js': 'text/javascript; charset=utf-8',
+  '.wasm': 'application/wasm',
+  '.json': 'application/json; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
+  '.gandr': 'text/plain; charset=utf-8',
+  '.ttf': 'font/ttf',
+  '.png': 'image/png',
+  '.html': 'text/html; charset=utf-8',
+};
+
+function arquivosDoNucleo(): Plugin {
+  return {
+    name: 'gandr-arquivos-do-nucleo',
+    configureServer(servidor) {
+      servidor.middlewares.use((req, res, proximo) => {
+        const caminho = decodeURIComponent((req.url || '/').split('?')[0]);
+        if (caminho === '/' || caminho.startsWith('/@') || caminho.startsWith('/src/') || caminho.startsWith('/node_modules/')) return proximo();
+        for (const base of [join(web, 'dist'), web]) {
+          const p = join(base, caminho);
+          if (p.startsWith(base) && existsSync(p) && statSync(p).isFile() && !p.endsWith('index.html')) {
+            res.setHeader('Content-Type', TIPOS[extname(p)] || 'application/octet-stream');
+            res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+            res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
+            res.end(readFileSync(p));
+            return;
+          }
+        }
+        proximo();
+      });
+    },
+  };
+}
+
+export default defineConfig({
+  base: './',
+  plugins: [react(), arquivosDoNucleo()],
+  publicDir: false,
+  server: {
+    headers: { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' },
+  },
+  build: {
+    outDir: '../dist',
+    emptyOutDir: false,
+    assetsDir: 'assets',
+    cssCodeSplit: false,
+    chunkSizeWarningLimit: 2000,
+    rollupOptions: {
+      output: {
+        entryFileNames: 'app.js',
+        chunkFileNames: 'assets/[name]-[hash].js',
+        assetFileNames: (a) => (a.names?.some((n) => n.endsWith('.css')) ? 'estilo.css' : 'assets/[name]-[hash][extname]'),
+      },
+    },
+  },
+});

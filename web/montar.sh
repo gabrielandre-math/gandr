@@ -5,6 +5,7 @@
 #   web/montar.sh --rapido   usa o perfil release (compila mais rápido, .wasm maior)
 #
 # Precisa do alvo wasm32-unknown-unknown:  rustup target add wasm32-unknown-unknown
+# e do Node 20 ou mais novo (a interface fica em web/ui: TypeScript, React e Vite).
 set -eu
 
 aqui="$(cd "$(dirname "$0")" && pwd)"
@@ -24,8 +25,16 @@ dist="$aqui/dist"
 
 rm -rf "$dist"
 mkdir -p "$dist/fontes" "$dist/exemplos" "$dist/imagens"
+
+# interface (index.html, app.js, estilo.css e assets/)
+echo "montando a interface (web/ui)..."
+if [ ! -d "$aqui/ui/node_modules" ]; then
+    npm --prefix "$aqui/ui" ci --no-audit --no-fund
+fi
+npm --prefix "$aqui/ui" run build
+
 cp "$wasm" "$dist/gandr.wasm"
-cp "$aqui/index.html" "$aqui/estilo.css" "$aqui/app.js" "$aqui/memoria.js" "$aqui/desenhos.js" \
+cp "$aqui/desenhos.js" \
    "$aqui/markdown.js" "$aqui/realce.js" "$aqui/nucleo.js" "$aqui/trabalhador.js" \
    "$aqui/projeto.js" "$aqui/compartilhar.js" "$aqui/exemplos.js" "$dist/"
 cp "$aqui/exemplos/"*.json "$dist/exemplos/"

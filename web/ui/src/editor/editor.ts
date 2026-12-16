@@ -1,0 +1,318 @@
+// O editor de código: CodeMirror 6 com a linguagem Gandr, diagnósticos na
+// linha (sublinhado, ícone na calha, mensagem no fim da linha e régua à
+// direita), linha do passo a passo, dobra, busca e autocompletar. Cada
+// arquivo do projeto tem o próprio EditorState, para o desfazer e a seleção
+// de cada aba ficarem separados.
+import { EditorState, StateEffect, StateField, RangeSetBuilder, type Extension, type Text } from '@codemirror/state';
+import {
+  EditorView, keymap, lineNumbers, highlightActiveLineGutter, highlightSpecialChars, drawSelection, dropCursor,
+  rectangularSelection, crosshairCursor, highlightActiveLine, Decoration, WidgetType, ViewPlugin, type ViewUpdate, type DecorationSet,
+} from '@codemirror/view';
+import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
+import { indentOnInput, bracketMatching, foldGutter, foldKeymap, indentUnit } from '@codemirror/language';
+import { searchKeymap, highlightSelectionMatches } from '@codemirror/search';
+import { autocompletion, completionKeymap, closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
+import { setDiagnostics, lintGutter, lintKeymap, type Diagnostic as DiagCM } from '@codemirror/lint';
+import { gandr } from './gandr';
+import type { Diagnostico } from '../estado';
+
+export interface Ganchos {
+  aoMudar: (texto: string) => void;
+  aoMoverCursor: (linha: number, coluna: number, selecionados: number) => void;
+  explicar: (codigo: string) => void;
+}
+
+const PESO: Record<string, number> = { dica: 1, aviso: 2, erro: 3 };
+
+// ----- posições ---------------------------------------------------------------------------
+
+export function indiceDe(doc: Text, linha: number, coluna = 1) {
+  const l = doc.line(Math.max(1, Math.min(linha, doc.lines)));
+  return Math.min(l.from + Math.max(0, coluna - 1), l.to);
+}
+
+// ----- linha do passo a passo -------------------------------------------------------------
+
+const destacarEfeito = StateEffect.define<number | null>();
+const linhaPasso = Decoration.line({ class: 'cm-linha-passo' });
+
+const campoPasso = StateField.define<{ linha: number | null; deco: DecorationSet }>({
+  create: () => ({ linha: null, deco: Decoration.none }),
+  update(v, tr) {
+    let linha = v.linha;
+    for (const e of tr.effects) if (e.is(destacarEfeito)) linha = e.value;
+    if (linha !== null && linha > tr.state.doc.lines) linha = null;
+    if (linha === v.linha && !tr.docChanged) return v;
+    if (linha === null) return { linha, deco: Decoration.none };
+    const l = tr.state.doc.line(linha);
+    return { linha, deco: Decoration.set([linhaPasso.range(l.from)]) };
+  },
+  provide: (f) => EditorView.decorations.from(f, (v) => v.deco),
+});
+
+// ----- mensagem no fim da linha -----------------------------------------------------------
+
+interface Marca {
+  linha: number;
+  severidade: string;
+  texto: string;
+}
+
+class MensagemNaLinha extends WidgetType {
+  constructor(readonly m: Marca) {
+    super();
+  }
+  eq(o: MensagemNaLinha) {
+    return o.m.texto === this.m.texto && o.m.severidade === this.m.severidade;
+  }
+  toDOM() {
+    const s = document.createElement('span');
+    s.className = `cm-msg-linha ${this.m.severidade}`;
+    s.textContent = this.m.texto;
+    return s;
+  }
+  ignoreEvent() {
+    return true;
+  }
+}
+
+const marcasEfeito = StateEffect.define<Marca[]>();
+const campoMarcas = StateField.define<{ marcas: Marca[]; deco: DecorationSet }>({
+  create: () => ({ marcas: [], deco: Decoration.none }),
+  update(v, tr) {
+    let marcas = v.marcas;
+    let mudou = false;
+    for (const e of tr.effects) if (e.is(marcasEfeito)) {
+      marcas = e.value;
+      mudou = true;
+    }
+    if (!mudou && !tr.docChanged) return v;
+    if (tr.docChanged && !mudou) {
+      // enquanto o aluno digita, a mensagem só fica nas linhas que não mudaram de número
+      marcas = marcas.filter((m) => m.linha <= tr.state.doc.lines);
+    }
+    const b = new RangeSetBuilder<Decoration>();
+    for (const m of [...marcas].sort((a, b) => a.linha - b.linha)) {
+      const l = tr.state.doc.line(m.linha);
+      b.add(l.to, l.to, Decoration.widget({ widget: new MensagemNaLinha(m), side: 1 }));
+    }
+    return { marcas, deco: b.finish() };
+  },
+  provide: (f) => EditorView.decorations.from(f, (v) => v.deco),
+});
+
+// ----- régua à direita: onde estão os problemas e a linha do passo -------------------------
+
+const regua = ViewPlugin.fromClass(
+  class {
+    el: HTMLElement;
+    constructor(readonly view: EditorView) {
+      this.el = document.createElement('div');
+      this.el.className = 'cm-regua';
+      this.el.setAttribute('aria-hidden', 'true');
+      view.dom.appendChild(this.el);
+      this.el.addEventListener('mousedown', (e) => {
+        const alvo = (e.target as HTMLElement).closest('[data-linha]') as HTMLElement | null;
+        if (!alvo) return;
+        e.preventDefault();
+        const pos = view.state.doc.line(Number(alvo.dataset.linha)).from;
+        view.dispatch({ selection: { anchor: pos }, effects: EditorView.scrollIntoView(pos, { y: 'center' }) });
+        view.focus();
+      });
+      this.desenhar();
+    }
+    update(u: ViewUpdate) {
+      if (u.docChanged || u.transactions.some((t) => t.effects.some((e) => e.is(marcasEfeito) || e.is(destacarEfeito)))) this.desenhar();
+    }
+    desenhar() {
+      const st = this.view.state;
+      const total = Math.max(st.doc.lines, 1);
+      const partes: string[] = [];
+      for (const m of st.field(campoMarcas).marcas) {
+        partes.push(`<i class="${m.severidade}" data-linha="${m.linha}" style="top:${((m.linha - 0.5) / total) * 100}%"></i>`);
+      }
+      const passo = st.field(campoPasso).linha;
+      if (passo) partes.push(`<i class="passo" data-linha="${passo}" style="top:${((passo - 0.5) / total) * 100}%"></i>`);
+      this.el.innerHTML = partes.join('');
+    }
+    destroy() {
+      this.el.remove();
+    }
+  },
+);
+
+// ----- textos em português ---------------------------------------------------------------
+
+const frases = EditorState.phrases.of({
+  'Find': 'Procurar',
+  'Replace': 'Trocar',
+  'next': 'próximo',
+  'previous': 'anterior',
+  'all': 'todos',
+  'match case': 'maiúsculas',
+  'regexp': 'expressão regular',
+  'by word': 'palavra inteira',
+  'replace': 'trocar',
+  'replace all': 'trocar todos',
+  'close': 'fechar',
+  'current match': 'ocorrência atual',
+  'on line': 'na linha',
+  'Go to line': 'Ir para a linha',
+  'go': 'ir',
+  'Folded lines': 'Linhas dobradas',
+  'Unfolded lines': 'Linhas abertas',
+  'to': 'até',
+  'folded code': 'código dobrado',
+  'unfold': 'abrir',
+  'Fold line': 'Dobrar',
+  'Unfold line': 'Abrir',
+  'Diagnostics': 'Problemas',
+  'No diagnostics': 'Nenhum problema',
+  'Completions': 'Sugestões',
+  'Selection deleted': 'Seleção apagada',
+});
+
+// ----- montagem ---------------------------------------------------------------------------
+
+let ganchos: Ganchos | null = null;
+let view: EditorView | null = null;
+
+function marcadorDobra(aberto: boolean) {
+  const s = document.createElement('span');
+  s.className = `cm-dobra ${aberto ? 'aberta' : 'fechada'}`;
+  s.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 6.5 8 9l2.5-2.5"/></svg>';
+  return s;
+}
+
+function extensoes(): Extension[] {
+  return [
+    lineNumbers(),
+    foldGutter({ markerDOM: marcadorDobra }),
+    lintGutter(),
+    highlightActiveLineGutter(),
+    highlightSpecialChars(),
+    history(),
+    drawSelection(),
+    dropCursor(),
+    EditorState.allowMultipleSelections.of(true),
+    indentOnInput(),
+    indentUnit.of('    '),
+    EditorState.tabSize.of(4),
+    bracketMatching(),
+    closeBrackets(),
+    autocompletion({ icons: false, activateOnTypingDelay: 60 }),
+    rectangularSelection(),
+    crosshairCursor(),
+    highlightActiveLine(),
+    highlightSelectionMatches(),
+    keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...foldKeymap, ...completionKeymap, ...lintKeymap, indentWithTab]),
+    gandr(),
+    campoPasso,
+    campoMarcas,
+    regua,
+    frases,
+    EditorView.contentAttributes.of({ 'aria-label': 'Código do programa', spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off' }),
+    EditorView.updateListener.of((u) => {
+      if (!ganchos) return;
+      if (u.docChanged) ganchos.aoMudar(u.state.doc.toString());
+      if (u.docChanged || u.selectionSet || u.focusChanged) {
+        const sel = u.state.selection.main;
+        const l = u.state.doc.lineAt(sel.head);
+        ganchos.aoMoverCursor(l.number, sel.head - l.from + 1, Math.abs(sel.to - sel.from));
+      }
+    }),
+  ];
+}
+
+export function novoEstado(texto: string) {
+  return EditorState.create({ doc: texto, extensions: extensoes() });
+}
+
+export function montarEditor(pai: HTMLElement, g: Ganchos) {
+  ganchos = g;
+  view = new EditorView({ parent: pai, state: novoEstado('') });
+  return view;
+}
+
+export function desmontarEditor() {
+  view?.destroy();
+  view = null;
+}
+
+export const editor = () => view;
+
+export function texto() {
+  return view ? view.state.doc.toString() : '';
+}
+
+/** Troca o arquivo do editor (sem disparar aoMudar). */
+export function trocarEstado(estado: EditorState) {
+  if (!view) return;
+  const g = ganchos;
+  ganchos = null;
+  view.setState(estado);
+  ganchos = g;
+}
+
+/** Troca todo o texto como uma edição (o desfazer volta ao texto anterior). */
+export function substituirTexto(novo: string, cursor?: number) {
+  if (!view) return;
+  view.dispatch({
+    changes: { from: 0, to: view.state.doc.length, insert: novo },
+    selection: cursor !== undefined ? { anchor: Math.min(cursor, novo.length) } : undefined,
+  });
+}
+
+export function irPara(linha: number, coluna?: number, fim?: { linha: number; coluna: number }) {
+  if (!view) return;
+  const doc = view.state.doc;
+  const ini = indiceDe(doc, linha, coluna || 1);
+  const ate = fim ? Math.max(ini, indiceDe(doc, fim.linha, fim.coluna)) : ini;
+  view.dispatch({ selection: { anchor: ini, head: ate }, effects: EditorView.scrollIntoView(ini, { y: 'center' }) });
+  view.focus();
+}
+
+export function destacarLinha(linha: number | null) {
+  if (!view) return;
+  const efeitos: StateEffect<unknown>[] = [destacarEfeito.of(linha)];
+  if (linha && linha <= view.state.doc.lines) {
+    const pos = view.state.doc.line(linha).from;
+    efeitos.push(EditorView.scrollIntoView(pos, { y: 'nearest', yMargin: 60 }));
+  }
+  view.dispatch({ effects: efeitos });
+}
+
+/** Mostra no editor os diagnósticos do arquivo aberto. */
+export function mostrarDiagnosticos(ds: Diagnostico[]) {
+  if (!view) return;
+  const doc = view.state.doc;
+  const cm: DiagCM[] = [];
+  const porLinha = new Map<number, Marca>();
+  for (const d of ds) {
+    if (!d.linha) continue;
+    const from = indiceDe(doc, d.linha, d.coluna);
+    let to = d.fim ? indiceDe(doc, d.fim.linha, d.fim.coluna) : from + 1;
+    if (to <= from) to = Math.min(from + 1, doc.length);
+    const sev = d.severidade === 'erro' ? 'error' : d.severidade === 'aviso' ? 'warning' : 'info';
+    const acoes = /^[EWD]\d{4}$/.test(d.codigo) && ganchos
+      ? [{ name: `Explicar ${d.codigo}`, apply: () => ganchos?.explicar(d.codigo) }]
+      : undefined;
+    cm.push({
+      from,
+      to: Math.max(from, to),
+      severity: sev,
+      source: d.codigo,
+      message: d.mensagem + (d.sugestao ? `\nSugestão: ${d.sugestao}` : ''),
+      actions: acoes,
+    });
+    if (d.severidade === 'dica') continue;
+    const atual = porLinha.get(d.linha);
+    if (!atual || PESO[d.severidade] > PESO[atual.severidade]) porLinha.set(d.linha, { linha: d.linha, severidade: d.severidade, texto: d.mensagem });
+  }
+  const tr = setDiagnostics(view.state, cm);
+  view.dispatch({ ...tr, effects: [...(Array.isArray(tr.effects) ? tr.effects : tr.effects ? [tr.effects] : []), marcasEfeito.of([...porLinha.values()])] });
+}
+
+export function focar() {
+  view?.focus();
+}

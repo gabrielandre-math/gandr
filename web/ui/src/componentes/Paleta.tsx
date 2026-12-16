@@ -1,0 +1,105 @@
+// Paleta de comandos (Ctrl/Cmd+K): ações, arquivos, painéis e exemplos.
+import { Command } from 'cmdk';
+import * as D from '@radix-ui/react-dialog';
+import { Play, Footprints, Wand2, Share2, Languages, FilePlus, FolderPlus, FolderOpen, Download, Upload, FileText, SunMoon, SlidersHorizontal, PanelBottom, BookOpen, FlaskConical, Search, GraduationCap } from 'lucide-react';
+import { useEstado, definir, type Aba } from '../estado';
+import * as c from '../controle';
+import { Atalho } from './ui';
+import { teclaCtrl } from '../util';
+
+const NOMES_ABA: Record<Aba, string> = {
+  Saida: 'Saída',
+  Problemas: 'Problemas',
+  Memoria: 'Memória',
+  Diagramas: 'Diagramas',
+  Terminal: 'Terminal',
+  Testes: 'Testes',
+  Exercicio: 'Exercício',
+};
+
+export function Paleta() {
+  const aberta = useEstado((s) => s.paleta);
+  const arquivos = useEstado((s) => s.arquivos);
+  const exemplos = useEstado((s) => s.exemplos);
+  const emExercicio = useEstado((s) => s.emExercicio);
+  const fechar = () => definir({ paleta: false });
+  const fazer = (f: () => unknown) => () => {
+    fechar();
+    // espera a paleta fechar para o foco voltar ao editor antes da ação
+    setTimeout(() => f(), 0);
+  };
+  const ctrl = teclaCtrl;
+
+  const Item = ({ valor, icone, teclas, onSelect, children }: { valor: string; icone: React.ReactNode; teclas?: string[]; onSelect: () => void; children: React.ReactNode }) => (
+    <Command.Item value={valor} onSelect={onSelect} className="paleta-item">
+      <span className="menu-icone">{icone}</span>
+      <span className="menu-texto">{children}</span>
+      {teclas && <Atalho teclas={teclas} />}
+    </Command.Item>
+  );
+
+  return (
+    <D.Root open={aberta} onOpenChange={(v) => definir({ paleta: v })}>
+      <D.Portal>
+        <D.Overlay className="fundo-janela fundo-paleta" />
+        <D.Content className="paleta" aria-label="Paleta de comandos">
+          <D.Title className="so-leitor">Paleta de comandos</D.Title>
+          <D.Description className="so-leitor">Procure uma ação, um arquivo, um painel ou um exemplo.</D.Description>
+          <Command label="Comandos" loop>
+            <div className="paleta-busca">
+              <Search size={16} aria-hidden />
+              <Command.Input placeholder="O que você quer fazer?" autoFocus />
+              <kbd>Esc</kbd>
+            </div>
+            <Command.List className="paleta-lista">
+              <Command.Empty className="paleta-vazio">Nada encontrado.</Command.Empty>
+              <Command.Group heading="Programa">
+                <Item valor="executar rodar" icone={<Play size={15} />} teclas={[ctrl, 'Enter']} onSelect={fazer(c.executar)}>Executar</Item>
+                <Item valor="passo a passo memória" icone={<Footprints size={15} />} teclas={[ctrl, 'Shift', 'Enter']} onSelect={fazer(c.passoAPasso)}>Passo a passo</Item>
+                <Item valor="formatar código" icone={<Wand2 size={15} />} teclas={['Shift', 'Alt', 'F']} onSelect={fazer(c.formatar)}>Formatar o código</Item>
+                <Item valor="rodar testes do projeto" icone={<FlaskConical size={15} />} onSelect={fazer(() => c.rodarTestesDoProjeto(false, ''))}>Rodar os testes do projeto</Item>
+                {emExercicio && <Item valor="testar exercício" icone={<GraduationCap size={15} />} onSelect={fazer(c.testarExercicio)}>Testar o exercício</Item>}
+                <Item valor="compartilhar link" icone={<Share2 size={15} />} onSelect={fazer(() => definir({ dialogo: { tipo: 'compartilhar' } }))}>Compartilhar por link</Item>
+                <Item valor="traduzir python javascript" icone={<Languages size={15} />} onSelect={fazer(() => definir({ dialogo: { tipo: 'traducao' } }))}>Ver em Python ou JavaScript</Item>
+              </Command.Group>
+              <Command.Group heading="Projeto">
+                <Item valor="novo arquivo" icone={<FilePlus size={15} />} onSelect={fazer(c.novoArquivo)}>Novo arquivo</Item>
+                <Item valor="novo projeto" icone={<FolderPlus size={15} />} onSelect={fazer(c.novoProjeto)}>Novo projeto</Item>
+                <Item valor="abrir projeto guardado" icone={<FolderOpen size={15} />} onSelect={fazer(c.abrirListaDeProjetos)}>Abrir projeto guardado</Item>
+                <Item valor="abrir do computador" icone={<Upload size={15} />} onSelect={fazer(c.abrirArquivoDoComputador)}>Abrir arquivo do computador</Item>
+                <Item valor="baixar código" icone={<Download size={15} />} teclas={[ctrl, 'S']} onSelect={fazer(c.baixarCodigo)}>Baixar o arquivo aberto</Item>
+                <Item valor="exportar zip" icone={<Download size={15} />} onSelect={fazer(() => c.exportarProjeto('zip'))}>Exportar o projeto (.zip)</Item>
+                <Item valor="abrir exercício" icone={<GraduationCap size={15} />} onSelect={fazer(c.abrirExercicioDoComputador)}>Abrir exercício (.json)</Item>
+              </Command.Group>
+              {arquivos.length > 1 && (
+                <Command.Group heading="Arquivos">
+                  {arquivos.map((a) => (
+                    <Item key={a} valor={`arquivo ${a}`} icone={<FileText size={15} />} onSelect={fazer(() => c.abrirAba(a))}>{a}</Item>
+                  ))}
+                </Command.Group>
+              )}
+              <Command.Group heading="Painéis">
+                {(Object.keys(NOMES_ABA) as Aba[])
+                  .filter((a) => a !== 'Exercicio' || emExercicio)
+                  .map((a) => (
+                    <Item key={a} valor={`painel ${NOMES_ABA[a]}`} icone={<PanelBottom size={15} />} onSelect={fazer(() => c.mostrarAba(a))}>Ir para {NOMES_ABA[a]}</Item>
+                  ))}
+              </Command.Group>
+              <Command.Group heading="Editor">
+                <Item valor="tema claro escuro" icone={<SunMoon size={15} />} onSelect={fazer(c.alternarTema)}>Trocar tema claro e escuro</Item>
+                <Item valor="preferências" icone={<SlidersHorizontal size={15} />} onSelect={fazer(() => definir({ dialogo: { tipo: 'preferencias' } }))}>Preferências</Item>
+              </Command.Group>
+              {exemplos.map((g) => (
+                <Command.Group key={g.titulo} heading={`Exemplos: ${g.titulo}`}>
+                  {g.exemplos.map((ex) => (
+                    <Item key={ex.id} valor={`exemplo ${g.titulo} ${ex.titulo}`} icone={<BookOpen size={15} />} onSelect={fazer(() => c.abrirExemplo(ex))}>{ex.titulo}</Item>
+                  ))}
+                </Command.Group>
+              ))}
+            </Command.List>
+          </Command>
+        </D.Content>
+      </D.Portal>
+    </D.Root>
+  );
+}

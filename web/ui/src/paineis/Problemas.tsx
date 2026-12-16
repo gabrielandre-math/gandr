@@ -1,0 +1,100 @@
+import { motion, AnimatePresence } from 'motion/react';
+import { CircleAlert, TriangleAlert, Info, CircleCheck, X } from 'lucide-react';
+import { useEstado, definir, type Diagnostico } from '../estado';
+import * as c from '../controle';
+import { Vazio } from './comum';
+
+const ICONE = { erro: CircleAlert, aviso: TriangleAlert, dica: Info };
+
+export function Problemas() {
+  const ds = useEstado((s) => s.diagnosticos);
+  const ativo = useEstado((s) => s.ativo);
+  const explicacao = useEstado((s) => s.explicacao);
+  const doAtivo = (d: Diagnostico) => !d.arquivo || d.arquivo === ativo;
+  const todos = ds
+    .slice()
+    .sort((a, b) => Number(!doAtivo(a)) - Number(!doAtivo(b))
+      || String(a.arquivo || '').localeCompare(String(b.arquivo || ''))
+      || (a.linha || 1e9) - (b.linha || 1e9) || (a.coluna || 0) - (b.coluna || 0));
+  const erros = todos.filter((d) => d.severidade === 'erro').length;
+  const avisos = todos.filter((d) => d.severidade === 'aviso').length;
+
+  return (
+    <div className="painel-problemas">
+      <div className="barra-painel">
+        <span className="barra-titulo">
+          {todos.length ? `${erros} ${erros === 1 ? 'erro' : 'erros'}, ${avisos} ${avisos === 1 ? 'aviso' : 'avisos'}` : 'Problemas'}
+        </span>
+      </div>
+      <div className="rolagem">
+        <AnimatePresence>
+          {explicacao && (
+            <motion.div
+              className="explicacao-longa"
+              id="explicacaoLonga"
+              key={explicacao.codigo}
+              initial={{ opacity: 0, height: 0, y: -6 }}
+              animate={{ opacity: 1, height: 'auto', y: 0 }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ type: 'spring', stiffness: 360, damping: 34 }}
+            >
+              <div className="explicacao-cabeca">
+                <h4><code>{explicacao.codigo}</code> {explicacao.titulo}</h4>
+                <button type="button" className="fechar-explicacao" aria-label="Fechar explicação" onClick={() => definir({ explicacao: null })}>
+                  <X size={14} />
+                </button>
+              </div>
+              <p>{explicacao.texto}</p>
+            </motion.div>
+          )}
+        </AnimatePresence>
+        {!todos.length ? (
+          <Vazio icone={<CircleCheck size={22} />} titulo="Nenhum problema">
+            <p id="semProblemas">O Gandr verifica o código enquanto você digita. Erros e avisos aparecem aqui e sublinhados no editor.</p>
+          </Vazio>
+        ) : (
+          <ul className="lista-problemas" id="listaProblemas">
+            <AnimatePresence initial={false}>
+              {todos.map((d, i) => {
+                const Icone = ICONE[d.severidade];
+                const outro = d.arquivo && d.arquivo !== ativo ? `${d.arquivo}, ` : '';
+                const lugar = d.linha ? `${outro}linha ${d.linha}, coluna ${d.coluna}` : 'sem posição';
+                return (
+                  <motion.li
+                    key={`${d.arquivo || ''}:${d.linha}:${d.coluna}:${d.codigo}:${d.mensagem}`}
+                    layout
+                    initial={{ opacity: 0, x: -8 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: 8, transition: { duration: 0.12 } }}
+                    transition={{ type: 'spring', stiffness: 500, damping: 38, delay: Math.min(i, 10) * 0.02 }}
+                    className={`problema-item ${d.severidade}`}
+                  >
+                    <button
+                      type="button"
+                      className="problema"
+                      disabled={!d.linha}
+                      onClick={() => d.linha && c.irPara(d.linha, d.coluna, d.fim, d.arquivo)}
+                      aria-label={`${d.severidade} na ${lugar}: ${d.mensagem}`}
+                    >
+                      <Icone size={15} className="icone-sev" />
+                      <span className="problema-corpo">
+                        <span className="msg">{d.mensagem}</span>
+                        <span className="lugar">{lugar} · {d.codigo}</span>
+                        {(d.sugestao || d.explicacao) && <span className="sug">{d.sugestao ? `sugestão: ${d.sugestao}` : d.explicacao}</span>}
+                      </span>
+                    </button>
+                    {/^[EWD]\d{4}$/.test(d.codigo) && (
+                      <button type="button" className="bt bt-fantasma bt-p explicar" onClick={() => c.explicarCodigo(d.codigo)}>
+                        <span className="bt-texto">Explicar {d.codigo}</span>
+                      </button>
+                    )}
+                  </motion.li>
+                );
+              })}
+            </AnimatePresence>
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}

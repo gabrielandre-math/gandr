@@ -2,3 +2,4 @@
 **/*.rs.bk
 /web/dist
 /pacotes/*/alvo
+/web/ui/node_modules

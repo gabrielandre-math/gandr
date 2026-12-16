@@ -1,9 +1,10 @@
 # Editor web do Gandr
 
 Editor do Gandr que roda inteiro no navegador. O compilador e a máquina virtual
-são compilados para WebAssembly (`gandr.wasm`) e o resto é HTML, CSS e
-JavaScript sem bibliotecas de terceiros. Não há servidor: qualquer hospedagem de
-arquivos estáticos serve.
+são compilados para WebAssembly (`gandr.wasm`). A interface fica em `web/ui`:
+TypeScript, React, Vite, CodeMirror 6, Radix e Motion. A regra de zero
+dependências vale para a linguagem (o Rust), não para a interface web. Não há
+servidor: qualquer hospedagem de arquivos estáticos serve.
 
 O que o editor faz:
 
@@ -40,12 +41,42 @@ O que o editor faz:
 
 ## Montar
 
-Precisa do Rust estável com o alvo WebAssembly:
+Precisa do Rust estável com o alvo WebAssembly e do Node 20 ou mais novo:
 
 ```sh
 rustup target add wasm32-unknown-unknown
 sh web/montar.sh
 ```
+
+O `montar.sh` instala as dependências da interface (`npm ci` em `web/ui`) na
+primeira vez, monta a interface com o Vite (`index.html`, `app.js`,
+`estilo.css` e `assets/`) e copia o resto.
+
+### Mexer na interface
+
+```sh
+cd web/ui
+npm run dev        # Vite em http://localhost:5173, recarrega a cada mudança
+npm run tipos      # só confere os tipos
+```
+
+O `npm run dev` usa o `gandr.wasm` e os exemplos de `web/dist`, então monte o
+site uma vez antes. O código fica em `web/ui/src`:
+
+- `estado.ts`: o estado da página (zustand);
+- `controle.ts`: tudo o que o editor faz (rodar, passo a passo, projetos,
+  exercícios, terminal, testes, diagramas, compartilhar);
+- `nucleo.ts`: os trabalhadores (Web Workers) que rodam o `.wasm`;
+- `editor/`: o CodeMirror com o realce, a dobra de blocos, o completar e os
+  diagnósticos do Gandr;
+- `componentes/` e `paineis/`: a interface;
+- `estilo.css`: identidade gandr. (Onest, tinta `#161614`, verde `#1f9e66`;
+  no escuro `#f4f2ee` e `#34c27f`).
+
+Os módulos sem interface (`projeto.js`, `compartilhar.js`, `exemplos.js`,
+`markdown.js`, `desenhos.js`, `realce.js`, `nucleo.js`, `trabalhador.js`)
+continuam como scripts comuns em `web/`, porque os testes em Node usam os
+mesmos arquivos.
 
 O site fica em `web/dist/` (essa pasta não vai para o repositório). O
 `montar.sh` usa o perfil `web` do `Cargo.toml` (otimizado para tamanho). Para
@@ -89,7 +120,8 @@ node web/testes/script.mjs                         # o gandr-script.js numa pág
 
 O teste em Node (versão 22 ou mais nova) carrega o `.wasm`, chama as funções
 exportadas, roda o trabalhador do editor numa simulação, confere realce e
-Markdown e passa os programas de `conformidade/` pelo WebAssembly (ficam de
+Markdown, confere que os componentes da interface e o `app.js` montado
+concordam nos campos das preferências e passa os programas de `conformidade/` pelo WebAssembly (ficam de
 fora os que dependem do disco, do sistema operacional ou do relógio de
 verdade e os das pastas com `pacote.toml`). Também
 confere projetos (nomes, `.zip`, `.json`, guardar), o link de compartilhar (ida

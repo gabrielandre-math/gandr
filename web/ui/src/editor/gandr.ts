@@ -1,0 +1,287 @@
+// A linguagem Gandr no CodeMirror: realce (as mesmas regras do realce.js),
+// recuo pelas chaves, dobra de blocos e autocompletar com palavras
+// reservadas, funções do padrão, módulos, trechos prontos e os nomes do
+// próprio programa.
+import { StreamLanguage, HighlightStyle, syntaxHighlighting, foldService, LanguageSupport, type StringStream } from '@codemirror/language';
+import { tags as t, Tag } from '@lezer/highlight';
+import { snippetCompletion, type Completion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
+import { NATIVAS, MODULOS } from './nativas';
+
+const semAcentos = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+const PALAVRAS = new Set([
+  'var', 'variavel', 'const', 'constante', 'fixo', 'funcao', 'retorna', 'retornar', 'se', 'senao',
+  'enquanto', 'fazer', 'faca', 'repita', 'repetir', 'ate', 'para', 'em', 'cada', 'de', 'passo',
+  'escolha', 'escolher', 'caso', 'padrao', 'sustar', 'continua', 'continuar', 'e', 'ou', 'nao',
+  'contem', 'assercao', 'classe', 'interface', 'enumeracao', 'registro', 'extensao', 'modulo',
+  'novo', 'isto', 'super', 'herda', 'implementa', 'mescla', 'construtor', 'publico', 'privado',
+  'protegido', 'estatico', 'abstrata', 'abstrato', 'operador', 'estrangeira', 'tente', 'tentar',
+  'pegue', 'pegar', 'finalmente', 'falhar', 'tendo', 'importar', 'exportar', 'como', 'tudo',
+  'lanca', 'lancar', 'relanca', 'relancar', 'final', 'obter', 'definir',
+]);
+const LITERAIS = new Set(['verdadeiro', 'falso', 'nulo']);
+const TIPOS = new Set(['inteiro', 'real', 'texto', 'logico', 'caractere', 'vazio', 'qualquer', 'numero']);
+
+/** Formas escritas que o autocompletar oferece (com acento, como no manual). */
+const PALAVRAS_ESCRITAS = [
+  'var', 'const', 'função', 'retorna', 'se', 'senão', 'enquanto', 'faça', 'repita', 'até', 'para', 'em', 'cada', 'de',
+  'passo', 'escolha', 'caso', 'padrão', 'sustar', 'continua', 'e', 'ou', 'não', 'contém', 'asserção', 'classe',
+  'interface', 'enumeração', 'registro', 'extensão', 'módulo', 'novo', 'isto', 'super', 'herda', 'implementa',
+  'construtor', 'público', 'privado', 'protegido', 'estático', 'abstrata', 'operador', 'tente', 'pegue',
+  'finalmente', 'falhar', 'importar', 'exportar', 'como', 'tudo', 'lança', 'final', 'obter', 'definir',
+];
+const LITERAIS_ESCRITOS = ['verdadeiro', 'falso', 'nulo'];
+const TIPOS_ESCRITOS = ['inteiro', 'real', 'texto', 'lógico', 'caractere', 'vazio', 'qualquer', 'número'];
+
+const interpolacao = Tag.define();
+
+interface EstadoLexico {
+  pilha: ('"' | "'" | 'int')[];
+  chaves: number[]; // profundidade de { } dentro de cada interpolação
+  comentario: number; // profundidade de /* */ aninhados
+  nivel: number; // ( [ { abertos no código, para o recuo
+}
+
+const RE_NOME = /^[\p{L}_][\p{L}\p{N}_]*/u;
+const RE_NUMERO = /^(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?)/;
+
+function comentarioDeBloco(stream: StringStream, s: EstadoLexico) {
+  while (!stream.eol()) {
+    if (stream.match('/*')) s.comentario++;
+    else if (stream.match('*/')) {
+      s.comentario--;
+      if (s.comentario === 0) break;
+    } else stream.next();
+  }
+  return 'comment';
+}
+
+function dentroDeTexto(stream: StringStream, s: EstadoLexico, aspa: string) {
+  if (stream.match('${')) {
+    s.pilha.push('int');
+    s.chaves.push(0);
+    return 'interpolacao';
+  }
+  while (!stream.eol()) {
+    const c = stream.peek();
+    if (c === '\\') {
+      stream.next();
+      stream.next();
+      continue;
+    }
+    if (c === aspa) {
+      stream.next();
+      s.pilha.pop();
+      break;
+    }
+    if (c === '$' && stream.string.charAt(stream.pos + 1) === '{') break;
+    stream.next();
+  }
+  return 'string';
+}
+
+function codigo(stream: StringStream, s: EstadoLexico) {
+  if (stream.eatSpace()) return null;
+  const emInterpolacao = s.pilha[s.pilha.length - 1] === 'int';
+  if (stream.match('//')) {
+    stream.skipToEnd();
+    return 'comment';
+  }
+  if (stream.match('/*')) {
+    s.comentario = 1;
+    return comentarioDeBloco(stream, s);
+  }
+  const c = stream.peek() || '';
+  if (c === '"' || c === "'") {
+    stream.next();
+    s.pilha.push(c);
+    return dentroDeTexto(stream, s, c);
+  }
+  if (c === '#') {
+    stream.next();
+    if (stream.match(RE_NOME)) return 'meta';
+    return null;
+  }
+  if (/\d/.test(c) && stream.match(RE_NUMERO)) return 'number';
+  const m = stream.match(RE_NOME) as RegExpMatchArray | null;
+  if (m) {
+    const palavra = m[0];
+    const chave = semAcentos(palavra);
+    if (palavra === 'é' || PALAVRAS.has(chave)) return 'keyword';
+    if (LITERAIS.has(chave)) return 'atom';
+    if (TIPOS.has(chave)) return 'typeName';
+    if (stream.match(/^ *\(/, false)) return 'function';
+    if (/^\p{Lu}/u.test(palavra)) return 'className';
+    return 'variableName';
+  }
+  stream.next();
+  if (emInterpolacao) {
+    const i = s.chaves.length - 1;
+    if (c === '{') s.chaves[i]++;
+    else if (c === '}') {
+      if (s.chaves[i] === 0) {
+        s.pilha.pop();
+        s.chaves.pop();
+        return 'interpolacao';
+      }
+      s.chaves[i]--;
+    }
+  } else if (c === '{' || c === '(' || c === '[') s.nivel++;
+  else if (c === '}' || c === ')' || c === ']') s.nivel = Math.max(0, s.nivel - 1);
+  if (/[+\-*/%=<>!&|^~?:]/.test(c)) return 'operator';
+  if (/[{}()[\]]/.test(c)) return 'bracket';
+  return 'punctuation';
+}
+
+export const gandrStream = StreamLanguage.define<EstadoLexico>({
+  name: 'gandr',
+  startState: () => ({ pilha: [], chaves: [], comentario: 0, nivel: 0 }),
+  copyState: (s) => ({ pilha: s.pilha.slice(), chaves: s.chaves.slice(), comentario: s.comentario, nivel: s.nivel }),
+  token(stream, s) {
+    // texto sem fechar para no fim da linha (como no compilador)
+    if (stream.sol() && s.pilha.length) {
+      s.pilha = [];
+      s.chaves = [];
+    }
+    if (s.comentario > 0) return comentarioDeBloco(stream, s);
+    const topo = s.pilha[s.pilha.length - 1];
+    if (topo === '"' || topo === "'") return dentroDeTexto(stream, s, topo);
+    return codigo(stream, s);
+  },
+  indent(s, textoDepois, cx) {
+    if (s.comentario > 0) return null;
+    const fecha = /^\s*[}\])]/.test(textoDepois) ? 1 : 0;
+    return Math.max(0, s.nivel - fecha) * cx.unit;
+  },
+  languageData: {
+    commentTokens: { line: '//', block: { open: '/*', close: '*/' } },
+    closeBrackets: { brackets: ['(', '[', '{', '"', "'"] },
+    indentOnInput: /^\s*[}\])]$/,
+  },
+  tokenTable: { interpolacao, function: t.function(t.variableName) },
+});
+
+export const realceGandr = HighlightStyle.define([
+  { tag: t.comment, color: 'var(--c-com)', fontStyle: 'italic' },
+  { tag: t.string, color: 'var(--c-txt)' },
+  { tag: interpolacao, color: 'var(--c-int)', fontWeight: '600' },
+  { tag: t.number, color: 'var(--c-num)' },
+  { tag: t.keyword, color: 'var(--c-pal)', fontWeight: '550' },
+  { tag: t.atom, color: 'var(--c-lit)' },
+  { tag: t.typeName, color: 'var(--c-tip)' },
+  { tag: t.function(t.variableName), color: 'var(--c-fun)' },
+  { tag: t.className, color: 'var(--c-cls)' },
+  { tag: t.meta, color: 'var(--c-dir)' },
+  { tag: t.operator, color: 'var(--texto-2)' },
+  { tag: t.bracket, color: 'var(--texto-2)' },
+]);
+
+/** Dobra do `{` no fim da linha até a `}` que o fecha (pula textos e comentários). */
+const dobraDeChaves = foldService.of((estado, inicioLinha, fimLinha) => {
+  const linha = estado.doc.sliceString(inicioLinha, fimLinha);
+  const semComentario = linha.replace(/\/\/.*$/, '').trimEnd();
+  if (!semComentario.endsWith('{')) return null;
+  const doc = estado.doc;
+  let pos = inicioLinha + semComentario.length;
+  let nivel = 1;
+  const fim = doc.length;
+  const texto = doc.sliceString(pos, Math.min(fim, pos + 200000));
+  let aspa = '';
+  for (let i = 0; i < texto.length; i++) {
+    const c = texto[i];
+    if (aspa) {
+      if (c === '\\') i++;
+      else if (c === aspa || c === '\n') aspa = '';
+      continue;
+    }
+    if (c === '"' || c === "'") aspa = c;
+    else if (c === '/' && texto[i + 1] === '/') {
+      const n = texto.indexOf('\n', i);
+      if (n < 0) break;
+      i = n;
+    } else if (c === '{') nivel++;
+    else if (c === '}') {
+      nivel--;
+      if (nivel === 0) {
+        const fecha = pos + i;
+        if (doc.lineAt(fecha).number === doc.lineAt(inicioLinha).number) return null;
+        return { from: inicioLinha + semComentario.length, to: fecha };
+      }
+    }
+  }
+  return null;
+});
+
+// ----- autocompletar -------------------------------------------------------------------
+
+const TRECHOS: Completion[] = [
+  snippetCompletion('se ${condição} {\n\t${}\n}', { label: 'se', detail: 'bloco', type: 'keyword', boost: 3 }),
+  snippetCompletion('se ${condição} {\n\t${}\n} senão {\n\t\n}', { label: 'se senão', detail: 'bloco', type: 'keyword', boost: 2 }),
+  snippetCompletion('enquanto ${condição} {\n\t${}\n}', { label: 'enquanto', detail: 'repetição', type: 'keyword', boost: 3 }),
+  snippetCompletion('para cada ${item} em ${lista} {\n\t${}\n}', { label: 'para cada', detail: 'repetição', type: 'keyword', boost: 3 }),
+  snippetCompletion('para ${i} de ${0} até ${10} {\n\t${}\n}', { label: 'para de até', detail: 'repetição com contador', type: 'keyword', boost: 2 }),
+  snippetCompletion('função ${nome}(${}) {\n\t\n}', { label: 'função', detail: 'declaração', type: 'keyword', boost: 3 }),
+  snippetCompletion('classe ${Nome} {\n\tconstrutor(${}) {\n\t\t\n\t}\n}', { label: 'classe', detail: 'declaração', type: 'keyword', boost: 3 }),
+  snippetCompletion('tente {\n\t${}\n} pegue (${erro}) {\n\t\n}', { label: 'tente pegue', detail: 'tratar erro', type: 'keyword', boost: 2 }),
+  snippetCompletion('escolha ${valor} {\n\tcaso ${1}: ${}\n\tpadrão: \n}', { label: 'escolha', detail: 'vários casos', type: 'keyword', boost: 2 }),
+  snippetCompletion('importar ${nome}', { label: 'importar', detail: 'módulo', type: 'keyword', boost: 2 }),
+];
+
+const OPCOES_FIXAS: Completion[] = [
+  ...PALAVRAS_ESCRITAS.map((p): Completion => ({ label: p, type: 'keyword', boost: -1 })),
+  ...LITERAIS_ESCRITOS.map((p): Completion => ({ label: p, type: 'constant' })),
+  ...TIPOS_ESCRITOS.map((p): Completion => ({ label: p, type: 'type' })),
+  ...NATIVAS.map((n): Completion => ({
+    label: n.nome,
+    type: 'function',
+    detail: n.assinatura.length > 48 ? n.assinatura.slice(0, 46) + '…' : n.assinatura,
+    info: n.doc.replace(/`/g, ''),
+    apply: n.assinatura.startsWith('(') ? undefined : n.nome,
+    boost: 1,
+  })),
+];
+
+const RE_DECLARACAO = /(?:\bvar|\bconst|\bconstante|\bfun[cç][aã]o|\bclasse|\binterface|\benumera[cç][aã]o|\bregistro)\s+([\p{L}_][\p{L}\p{N}_]*)/gu;
+const RE_PARAMETRO = /fun[cç][aã]o\s*[\p{L}_]*\s*\(([^)]*)\)/gu;
+
+function nomesDoPrograma(texto: string): Completion[] {
+  const vistos = new Map<string, Completion>();
+  for (const m of texto.matchAll(RE_DECLARACAO)) {
+    const tipo = /clas|inter|regis|enum/.test(m[0]) ? 'class' : /fun/.test(m[0]) ? 'function' : 'variable';
+    if (!vistos.has(m[1])) vistos.set(m[1], { label: m[1], type: tipo, detail: 'neste arquivo', boost: 2 });
+  }
+  for (const m of texto.matchAll(RE_PARAMETRO)) {
+    for (const p of m[1].split(',')) {
+      const nome = p.trim().split(/[\s:=]/)[0];
+      if (nome && /^[\p{L}_]/u.test(nome) && !vistos.has(nome)) vistos.set(nome, { label: nome, type: 'variable', detail: 'parâmetro', boost: 1 });
+    }
+  }
+  return [...vistos.values()];
+}
+
+function completarGandr(cx: CompletionContext): CompletionResult | null {
+  const antes = cx.state.sliceDoc(Math.max(0, cx.pos - 2000), cx.pos);
+  // nada de sugestões dentro de comentários de linha
+  const linha = antes.slice(antes.lastIndexOf('\n') + 1);
+  if (/\/\//.test(linha.replace(/"(?:[^"\\]|\\.)*"/g, ''))) return null;
+  if (/importar\s+[\p{L}_]*$/u.test(linha)) {
+    const w = cx.matchBefore(/[\p{L}_][\p{L}\p{N}_]*/u);
+    return { from: w ? w.from : cx.pos, options: MODULOS.map((m) => ({ label: m, type: 'namespace', detail: 'módulo do padrão' })) };
+  }
+  const palavra = cx.matchBefore(/[\p{L}_][\p{L}\p{N}_]*/u);
+  if (!palavra || (palavra.from === palavra.to && !cx.explicit)) return null;
+  if (palavra.from > 0 && cx.state.sliceDoc(palavra.from - 1, palavra.from) === '.') return null;
+  return {
+    from: palavra.from,
+    options: [...TRECHOS, ...OPCOES_FIXAS, ...nomesDoPrograma(cx.state.doc.toString())],
+    validFor: /^[\p{L}_][\p{L}\p{N}_]*$/u,
+  };
+}
+
+export function gandr() {
+  return new LanguageSupport(gandrStream, [
+    syntaxHighlighting(realceGandr),
+    dobraDeChaves,
+    gandrStream.data.of({ autocomplete: completarGandr }),
+  ]);
+}

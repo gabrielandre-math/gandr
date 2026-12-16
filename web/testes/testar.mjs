@@ -54,7 +54,7 @@ const igual = (a, b, mensagem) => confere(a === b, `${mensagem}\n  esperado: ${J
 
 const wasm = await arquivoDoSite('gandr.wasm');
 if (base) confere(/application\/wasm/.test(wasm.tipo), `o servidor manda gandr.wasm como application/wasm (veio ${wasm.tipo})`);
-for (const f of ['index.html', 'estilo.css', 'app.js', 'memoria.js', 'desenhos.js', 'markdown.js', 'realce.js', 'nucleo.js', 'trabalhador.js', 'projeto.js', 'compartilhar.js', 'exemplos.js',
+for (const f of ['index.html', 'estilo.css', 'app.js', 'desenhos.js', 'markdown.js', 'realce.js', 'nucleo.js', 'trabalhador.js', 'projeto.js', 'compartilhar.js', 'exemplos.js',
   'exemplos/indice.txt', 'exemplos/poo/escola/modelos/pessoa.gandr',
   'fontes/Onest-wght.ttf', 'fontes/OFL.txt', 'imagens/marca.png', 'exemplos/soma.json', 'exemplos/ola.gandr']) {
   try {
@@ -683,19 +683,30 @@ const exercicio = JSON.parse(readFileSync(join(web, 'exemplos', 'soma.json'), 'u
 // ----- preferências ---------------------------------------------------------------------------
 
 {
-  // Sem navegador não dá para abrir o diálogo; confere que a página e o app.js
-  // concordam nos campos e que o app.js guarda tudo na mesma chave.
+  // Sem navegador não dá para abrir o diálogo; confere que os componentes do
+  // editor (web/ui/src) e o app.js montado concordam nos campos e que tudo
+  // fica guardado na mesma chave.
   const pagina = new TextDecoder().decode((await arquivoDoSite('index.html')).bytes);
   const app = new TextDecoder().decode((await arquivoDoSite('app.js')).bytes);
+  const fontesUi = [];
+  (function juntar(pasta) {
+    for (const n of readdirSync(pasta)) {
+      const c = join(pasta, n);
+      if (statSync(c).isDirectory()) juntar(c);
+      else if (/\.tsx?$/.test(n)) fontesUi.push(readFileSync(c, 'utf8'));
+    }
+  })(join(web, 'ui', 'src'));
+  const ui = fontesUi.join('\n');
+  confere(/<script type="module"[^>]*src="\.?\/?app\.js"/.test(pagina) && pagina.includes('estilo.css'), 'index.html carrega app.js como módulo e estilo.css');
   for (const id of ['btPreferencias', 'dialogoPreferencias', 'prefTamanho', 'prefNivel', 'prefEntradaInterativa',
     'prefMostrarEntrada', 'prefLembrarPainel', 'btPreferenciasPadrao', 'caixaEntrada']) {
-    confere(pagina.includes(`id="${id}"`), `index.html tem #${id}`);
-    confere(app.includes(`'${id}'`), `app.js usa #${id}`);
+    confere(ui.includes(`id="${id}"`), `os componentes têm #${id}`);
+    confere(new RegExp(`[\`'"]${id}[\`'"]`).test(app), `app.js usa #${id}`);
   }
   for (const chave of ['tamanhoFonte', 'nivelPadrao', 'entradaInterativa', 'mostrarEntrada', 'lembrarPainel', 'painel', 'ultimoProjeto']) {
-    confere(new RegExp(`\\b${chave}:`).test(app), `preferência ${chave} tem valor padrão`);
+    confere(new RegExp(`\\b${chave}:`).test(ui), `preferência ${chave} tem valor padrão`);
   }
-  confere(app.includes("'gandr.preferencias'"), 'preferências guardadas em gandr.preferencias');
+  confere(ui.includes("'gandr.preferencias'") && app.includes('gandr.preferencias'), 'preferências guardadas em gandr.preferencias');
 }
 
 // ----- realce e markdown --------------------------------------------------------------------
