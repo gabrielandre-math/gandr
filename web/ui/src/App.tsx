@@ -37,7 +37,7 @@ function useAtalhos() {
       }
       if (mod && k === 's') {
         e.preventDefault();
-        c.baixarCodigo();
+        c.salvarOuBaixar();
         return;
       }
       if (e.shiftKey && e.altKey && (k === 'f' || e.code === 'KeyF')) {

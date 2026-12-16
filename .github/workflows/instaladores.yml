@@ -1,0 +1,75 @@
+name: Instaladores do app
+
+# Monta os instaladores do app de computador (desktop/src-tauri) para Linux,
+# macOS e Windows. Os instaladores ficam só como artefatos da execução: nada é
+# publicado nem assinado.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "desktop/**"
+      - "web/**"
+      - "crates/**"
+      - ".github/workflows/instaladores.yml"
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  montar:
+    name: ${{ matrix.nome }}
+    runs-on: ${{ matrix.sistema }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nome: linux-x86_64
+            sistema: ubuntu-22.04
+            alvo: x86_64-unknown-linux-gnu
+          - nome: macos-arm64
+            sistema: macos-latest
+            alvo: aarch64-apple-darwin
+          - nome: macos-x86_64
+            sistema: macos-latest
+            alvo: x86_64-apple-darwin
+          - nome: windows-x86_64
+            sistema: windows-latest
+            alvo: x86_64-pc-windows-msvc
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust estável
+        shell: bash
+        run: |
+          rustup update stable
+          rustup default stable
+          rustup target add wasm32-unknown-unknown ${{ matrix.alvo }}
+      - name: Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Bibliotecas da WebKitGTK
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libsoup-3.0-dev libgtk-3-dev librsvg2-dev patchelf
+      - name: Montar a interface
+        shell: bash
+        run: sh web/montar.sh
+      - name: Montar os instaladores
+        shell: bash
+        working-directory: desktop/src-tauri
+        run: ../../web/ui/node_modules/.bin/tauri build --target ${{ matrix.alvo }}
+      - name: Guardar os instaladores
+        uses: actions/upload-artifact@v4
+        with:
+          name: gandr-app-${{ matrix.nome }}
+          path: |
+            desktop/src-tauri/target/${{ matrix.alvo }}/release/bundle/deb/*.deb
+            desktop/src-tauri/target/${{ matrix.alvo }}/release/bundle/rpm/*.rpm
+            desktop/src-tauri/target/${{ matrix.alvo }}/release/bundle/appimage/*.AppImage
+            desktop/src-tauri/target/${{ matrix.alvo }}/release/bundle/dmg/*.dmg
+            desktop/src-tauri/target/${{ matrix.alvo }}/release/bundle/msi/*.msi
+            desktop/src-tauri/target/${{ matrix.alvo }}/release/bundle/nsis/*.exe
+          if-no-files-found: error

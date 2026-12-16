@@ -36,10 +36,10 @@ fn negado(mensagem: &str, explicacao: &str, sugestao: &str) -> ErroExec {
 }
 
 fn conferir_permissao(vm: &Vm) -> Resultado<()> {
-    if cfg!(target_arch = "wasm32") {
+    if cfg!(target_arch = "wasm32") || gandr_vm::ambiente::caixa_fechada() {
         return Err(negado(
-            "o editor web não carrega bibliotecas nativas",
-            "no navegador o programa roda numa caixa fechada, sem acesso às bibliotecas do sistema",
+            "o editor do Gandr não carrega bibliotecas nativas",
+            "no editor (no navegador e no app de computador) o programa roda numa caixa fechada, sem acesso às bibliotecas do sistema",
             "rode o programa no terminal com gandr executar --permitir-ffi",
         ));
     }

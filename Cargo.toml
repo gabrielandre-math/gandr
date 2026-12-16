@@ -1,6 +1,8 @@
 [workspace]
 resolver = "2"
 members = ["crates/*"]
+# O app de computador (Tauri) tem o próprio workspace, com as dependências dele.
+exclude = ["desktop"]
 
 [workspace.package]
 version = "0.2.0"

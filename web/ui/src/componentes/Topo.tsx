@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Play, Footprints, Square, WandSparkles, BookOpen, Ellipsis, Sun, Moon, SlidersHorizontal, Search, FolderOpen, FilePlus,
-  Share2, Languages, Download, Upload, FileCode, GraduationCap, ChevronDown, Pencil, Trash2, FlaskConical, Archive, Braces,
+  Share2, Languages, Download, Upload, FileCode, GraduationCap, ChevronDown, Pencil, Trash2, FlaskConical, Archive, Braces, FolderInput,
 } from 'lucide-react';
 import { useEstado, definir } from '../estado';
 import * as c from '../controle';
@@ -32,6 +32,11 @@ function MenuProjeto() {
         <MenuRotulo>Projeto</MenuRotulo>
         <MenuItem icone={<FilePlus size={15} />} aoEscolher={c.novoProjeto}>Novo projeto</MenuItem>
         <MenuItem icone={<FolderOpen size={15} />} aoEscolher={c.abrirListaDeProjetos}>Abrir projeto guardado</MenuItem>
+        {c.noApp && (
+          <MenuItem icone={<FolderInput size={15} />} aoEscolher={c.abrirPastaDoComputador}>
+            Abrir pasta do computador
+          </MenuItem>
+        )}
         <MenuItem icone={<Pencil size={15} />} aoEscolher={c.renomearProjeto} desligado={emExercicio}>Renomear</MenuItem>
         <MenuSeparador />
         <MenuSub rotulo="Exportar" icone={<Archive size={15} />}>
@@ -42,7 +47,9 @@ function MenuProjeto() {
         <MenuSeparador />
         <MenuRotulo>Arquivo</MenuRotulo>
         <MenuItem icone={<FileCode size={15} />} aoEscolher={c.abrirArquivoDoComputador}>Abrir do computador (também VisuAlg, Portugol, Delégua)</MenuItem>
-        <MenuItem icone={<Download size={15} />} teclas={[teclaCtrl, 'S']} aoEscolher={c.baixarCodigo}>Baixar arquivo aberto</MenuItem>
+        <MenuItem icone={<Download size={15} />} teclas={[teclaCtrl, 'S']} aoEscolher={c.salvarOuBaixar}>
+          {c.noApp ? 'Salvar arquivo aberto' : 'Baixar arquivo aberto'}
+        </MenuItem>
         <MenuSeparador />
         <MenuItem icone={<GraduationCap size={15} />} aoEscolher={c.abrirExercicioDoComputador}>Abrir exercício (.json)</MenuItem>
         <MenuSeparador />

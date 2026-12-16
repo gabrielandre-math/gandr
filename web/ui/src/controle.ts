@@ -4,6 +4,7 @@
 import type { EditorState } from '@codemirror/state';
 import { toast } from 'sonner';
 import { Trabalhador, ENTRADA_BLOQUEANTE, type ErroParado } from './nucleo';
+import { NATIVO, abrirPasta, lerPasta, gravarPasta, arquivosIniciais, aoAbrirDoSistema, type PastaAberta } from './nativo';
 import { definir, ler, PREFERENCIAS_PADRAO, ABAS, type Aba, type Diagnostico, type Preferencias, type DadosExercicio, type CaixaDeErro, type LinhaTerminal } from './estado';
 import { GP, GE, GC, GD, type Projeto, type Arquivo, type Exemplo, type Trecho } from './legado';
 import * as ed from './editor/editor';
@@ -100,6 +101,8 @@ let arquivoDestacado: string | null = null;
 let versaoCodigo = 0;
 
 export const atual = () => projetoExercicio || projeto;
+/** O editor está no app de computador (abre pastas e salva com a janela do sistema). */
+export const noApp = NATIVO;
 export const listarProjetos = () => armazem.listar();
 export const idDoProjeto = () => (projetoExercicio ? null : projeto?.id);
 const arquivoAtivo = (): Arquivo | null => {
@@ -177,6 +180,115 @@ export function salvarAgora() {
   projeto.alterado = Date.now();
   armazem.salvar(projeto);
   if (ler().preferencias.ultimoProjeto !== projeto.id) mudarPreferencias({ ultimoProjeto: projeto.id });
+  if (NATIVO && projeto.pasta) void gravarNaPasta(projeto);
+}
+
+// ===== projetos numa pasta do computador (app de computador) ===================================
+
+/** Arquivo principal de uma pasta: principal.gandr, programa.gandr, main.gandr ou o primeiro .gandr. */
+function principalDaPasta(nomes: string[]) {
+  const gandr = nomes.filter((n) => n.endsWith('.gandr') && !ehArquivoDeTeste(n));
+  for (const preferido of ['principal.gandr', 'programa.gandr', 'main.gandr']) if (gandr.includes(preferido)) return preferido;
+  return gandr.find((n) => !n.includes('/')) || gandr[0] || nomes[0];
+}
+
+let gravacaoNaPasta: Promise<void> = Promise.resolve();
+const conflitosAvisados = new Set<string>();
+
+/** Grava na pasta o que mudou desde a última vez (o app confere o disco antes). */
+function gravarNaPasta(p: Projeto) {
+  gravacaoNaPasta = gravacaoNaPasta.then(async () => {
+    if (!p.pasta) return;
+    const disco = (p.disco ||= {});
+    const gravar = p.arquivos
+      .filter((a) => disco[a.nome] !== a.texto)
+      .map((a) => ({ caminho: a.nome, texto: a.texto, anterior: a.nome in disco ? disco[a.nome] : null }));
+    const remover = Object.keys(disco)
+      .filter((c) => !GP().acharArquivo(p, c))
+      .map((c) => ({ caminho: c, anterior: disco[c] }));
+    if (!gravar.length && !remover.length) return;
+    try {
+      const r = await gravarPasta(p.pasta, gravar, remover);
+      for (const c of r.gravados) disco[c] = gravar.find((g) => g.caminho === c)!.texto;
+      for (const c of r.removidos) delete disco[c];
+      const novos = r.conflitos.filter((c) => !conflitosAvisados.has(c));
+      novos.forEach((c) => conflitosAvisados.add(c));
+      if (novos.length)
+        aviso(`${novos.join(', ')} mudou no disco por fora do editor e ficou como estava. Abra a pasta de novo para ver a versão do disco.`, 8000);
+      if (r.erros.length) aviso(`Não consegui gravar na pasta: ${r.erros[0]}`, 7000);
+      if (p === projeto) armazem.salvar(p);
+    } catch (e) {
+      aviso(`Não consegui gravar na pasta: ${(e as Error)?.message || e}`, 7000);
+    }
+  });
+  return gravacaoNaPasta;
+}
+
+/**
+ * Traz para o projeto o que mudou no disco enquanto o app estava fechado: um
+ * arquivo que o editor não mexeu desde a última gravação fica igual ao disco.
+ */
+async function atualizarDaPasta(p: Projeto) {
+  if (!p.pasta) return;
+  let lida: PastaAberta;
+  try {
+    lida = await lerPasta(p.pasta);
+  } catch (e) {
+    aviso(`A pasta do projeto não abriu: ${(e as Error)?.message || e}`, 7000);
+    return;
+  }
+  if (p !== projeto) return;
+  const disco = (p.disco ||= {});
+  const doDisco = new Map(lida.arquivos.map((a) => [a.caminho, a.texto]));
+  let mudou = false;
+  for (const [c, texto] of doDisco) {
+    const a = GP().acharArquivo(p, c);
+    if (!a) {
+      if (!(c in disco)) {
+        GP().criarArquivo(p, c, texto);
+        mudou = true;
+      }
+    } else if (disco[c] === a.texto && a.texto !== texto) {
+      a.texto = texto;
+      estados.delete(c);
+      mudou = true;
+    }
+    disco[c] = texto;
+  }
+  for (const c of Object.keys(disco)) {
+    if (doDisco.has(c)) continue;
+    const a = GP().acharArquivo(p, c);
+    if (a && a.texto === disco[c] && p.arquivos.length > 1) {
+      GP().apagarArquivo(p, c);
+      estados.delete(c);
+      mudou = true;
+    }
+    delete disco[c];
+  }
+  if (mudou) carregarAtivo(true);
+  armazem.salvar(p);
+}
+
+export async function abrirPastaDoComputador() {
+  if (!NATIVO) return;
+  let lida: PastaAberta | null;
+  try {
+    lida = await abrirPasta();
+  } catch (e) {
+    aviso(`Não consegui abrir a pasta: ${(e as Error)?.message || e}`, 7000);
+    return;
+  }
+  if (lida) abrirPastaLida(lida);
+}
+
+function abrirPastaLida(lida: PastaAberta) {
+  const nomes = lida.arquivos.map((a) => a.caminho);
+  const p = GP().novoProjeto(lida.nome, lida.arquivos.map((a) => ({ nome: a.caminho, texto: a.texto })), principalDaPasta(nomes)) as Projeto;
+  p.pasta = lida.raiz;
+  p.disco = Object.fromEntries(lida.arquivos.map((a) => [a.caminho, a.texto]));
+  trocarProjeto(p);
+  const fora = lida.ignorados ? `; ${plural(lida.ignorados, 'arquivo ficou', 'arquivos ficaram')} de fora (grandes demais ou binários)` : '';
+  aviso(lida.arquivos.length ? `Pasta aberta: ${lida.nome} (${plural(lida.arquivos.length, 'arquivo', 'arquivos')})${fora}` : `Pasta aberta: ${lida.nome}. Ela não tinha programas; o primeiro arquivo vai ser gravado lá.`, 5000);
 }
 
 function trocarProjeto(novo: Projeto) {
@@ -190,6 +302,7 @@ function trocarProjeto(novo: Projeto) {
   limparTestes();
   carregarAtivo(true);
   if (!projeto.temporario) salvarAgora();
+  if (NATIVO && projeto.pasta) void atualizarDaPasta(projeto);
 }
 
 const nivelInicial = () => GP().textoInicial(ler().preferencias.nivelPadrao);
@@ -325,9 +438,18 @@ export function exportarProjeto(tipo: 'zip' | 'json') {
   salvarAgora();
   const p = atual();
   const base = nomeDeArquivo(p.nome || 'projeto');
-  if (tipo === 'zip') baixar(`${base}.zip`, GP().criarZip(p) as BlobPart, 'application/zip');
-  else baixar(`${base}.json`, GP().exportarJson(p), 'application/json;charset=utf-8');
-  aviso(`Projeto exportado como ${base}.${tipo}`);
+  const salvo = tipo === 'zip'
+    ? baixar(`${base}.zip`, GP().criarZip(p) as BlobPart, 'application/zip')
+    : baixar(`${base}.json`, GP().exportarJson(p), 'application/json;charset=utf-8');
+  avisarSalvo(salvo, (onde) => `Projeto exportado: ${onde}`);
+}
+
+/** Avisa onde o arquivo ficou (no app, o caminho escolhido) ou o erro ao gravar. */
+function avisarSalvo(salvo: Promise<string | null>, texto: (onde: string) => string) {
+  salvo.then(
+    (onde) => onde && aviso(texto(onde)),
+    (e) => aviso(`Não consegui salvar: ${(e as Error)?.message || e}`, 7000),
+  );
 }
 
 export async function importarProjeto() {
@@ -852,7 +974,7 @@ export function baixarSvg() {
   } catch {
     /* fica o arquivo do núcleo */
   }
-  baixar(`${nome || 'diagrama'}.svg`, conteudo, 'image/svg+xml');
+  avisarSalvo(baixar(`${nome || 'diagrama'}.svg`, conteudo, 'image/svg+xml'), (onde) => `Diagrama salvo: ${onde}`);
 }
 
 // ===== exemplos ==============================================================================
@@ -893,26 +1015,56 @@ export async function abrirArquivoDoComputador() {
   if (!f) return;
   try {
     if (exercicioAtual) fecharExercicio(true);
-    const texto = await lerArquivo(f);
-    const ext = (f.name.split('.').pop() || '').toLowerCase();
-    const dialeto = DIALETOS[ext];
-    if (!dialeto) {
-      if (await adicionarAoProjeto(f.name, texto)) aviso(`Arquivo aberto no projeto: ${f.name}`);
-      return;
-    }
-    const r = await auxiliar.chamar('traduzir', dialeto, texto);
-    if (r.codigo === null) {
-      const primeiro = (r.diagnosticos || []).find((d: Diagnostico) => d.severidade === 'erro');
-      const onde = primeiro && primeiro.linha ? ` (linha ${primeiro.linha}: ${primeiro.mensagem})` : '';
-      aviso(`Não consegui traduzir ${f.name}${onde}.`, 6000);
-      return;
-    }
-    const nome = f.name.replace(/\.[^.]+$/, '') + '.gandr';
-    if (!(await adicionarAoProjeto(nome, r.codigo))) return;
-    const avisos = (r.diagnosticos || []).length;
-    aviso(`${f.name} (${r.dialeto}) traduzido para Gandr${avisos ? `, com ${avisos} observação(ões)` : ''}.`, 5000);
+    const g = await paraGandr(f.name, await lerArquivo(f));
+    if (g && (await adicionarAoProjeto(g.nome, g.texto))) aviso(g.aviso, 5000);
   } catch (e) {
     aviso(`não consegui abrir: ${(e as Error).message}`);
+  }
+}
+
+/** O arquivo como Gandr: dialetos (VisuAlg, Portugol, Delégua) são traduzidos. */
+async function paraGandr(nomeArquivo: string, texto: string): Promise<{ nome: string; texto: string; aviso: string } | null> {
+  const ext = (nomeArquivo.split('.').pop() || '').toLowerCase();
+  const dialeto = DIALETOS[ext];
+  if (!dialeto) return { nome: nomeArquivo, texto, aviso: `Arquivo aberto: ${nomeArquivo}` };
+  const r = await auxiliar.chamar('traduzir', dialeto, texto);
+  if (r.codigo === null) {
+    const primeiro = (r.diagnosticos || []).find((d: Diagnostico) => d.severidade === 'erro');
+    const onde = primeiro && primeiro.linha ? ` (linha ${primeiro.linha}: ${primeiro.mensagem})` : '';
+    aviso(`Não consegui traduzir ${nomeArquivo}${onde}.`, 6000);
+    return null;
+  }
+  const avisos = (r.diagnosticos || []).length;
+  return {
+    nome: nomeArquivo.replace(/\.[^.]+$/, '') + '.gandr',
+    texto: r.codigo,
+    aviso: `${nomeArquivo} (${r.dialeto}) traduzido para Gandr${avisos ? `, com ${avisos} observação(ões)` : ''}.`,
+  };
+}
+
+/** Um arquivo aberto pelo sistema vira um projeto só dele, pronto para rodar. */
+async function abrirComoProjeto(nomeArquivo: string, texto: string) {
+  const g = await paraGandr(nomeArquivo, texto);
+  if (!g) return;
+  const nome = GP().validarNomeArquivo(g.nome.replace(/\.txt$/i, ''), []).nome || 'aberto.gandr';
+  const p = GP().novoProjeto(nomeArquivo, [{ nome, texto: g.texto }], nome) as Projeto;
+  p.temporario = true;
+  trocarProjeto(p);
+  aviso(`${g.aviso} Ele vira um projeto guardado quando você mudar algo.`, 5000);
+}
+
+/** Abre o que o sistema mandou abrir no app (linha de comando, "Abrir com"). */
+async function abrirDoSistema() {
+  const carga = await auxiliar.carregado;
+  if (!carga.ok) return;
+  for (const i of await arquivosIniciais()) {
+    try {
+      if (i.tipo === 'pasta') abrirPastaLida(i.pasta);
+      else if (i.tipo === 'arquivo') await abrirComoProjeto(i.nome, i.texto);
+      else aviso(`Não consegui abrir ${i.caminho}: ${i.mensagem}`, 7000);
+    } catch (e) {
+      aviso(`não consegui abrir: ${(e as Error).message}`);
+    }
   }
 }
 
@@ -937,7 +1089,17 @@ export function baixarCodigo() {
   const a = arquivoAtivo();
   let nome = a ? nomeBase(a.nome) : 'programa.gandr';
   if (!nome.endsWith('.gandr')) nome += '.gandr';
-  baixar(nome, ed.texto());
+  avisarSalvo(baixar(nome, ed.texto()), (onde) => (NATIVO ? `Arquivo salvo: ${onde}` : `Arquivo baixado: ${onde}`));
+}
+
+/** Ctrl+S: no app, um projeto de pasta já grava no disco; os outros salvam onde o aluno escolher. */
+export function salvarOuBaixar() {
+  if (NATIVO && !projetoExercicio && projeto?.pasta) {
+    salvarAgora();
+    void gravacaoNaPasta.then(() => aviso(`Gravado na pasta ${projeto.pasta!.split(/[\\/]/).pop()}`, 2000));
+    return;
+  }
+  baixarCodigo();
 }
 
 // ===== compartilhar e traduzir ===============================================================
@@ -1119,8 +1281,7 @@ export function entregar(nome: string) {
   if (!exercicioAtual) return;
   lembrar('gandr.aluno', nome);
   salvarAgora();
-  baixar(`${nomeDeArquivo(nome)}.gandr`, textoDaResposta(nome));
-  aviso(`Resposta baixada: ${nomeDeArquivo(nome)}.gandr`);
+  avisarSalvo(baixar(`${nomeDeArquivo(nome)}.gandr`, textoDaResposta(nome)), (onde) => (NATIVO ? `Resposta salva: ${onde}` : `Resposta baixada: ${onde}`));
 }
 
 async function exercicioDaUrl() {
@@ -1408,4 +1569,8 @@ export async function comecar() {
   if (!veioDaUrl && ler().preferencias.lembrarPainel !== false && painel !== 'Saida' && painel !== 'Exercicio' && ABAS.includes(painel)) mostrarAba(painel);
   window.addEventListener('hashchange', () => void projetoDoLink());
   window.addEventListener('beforeunload', salvarAgora);
+  if (NATIVO) {
+    void abrirDoSistema();
+    void aoAbrirDoSistema(() => void abrirDoSistema());
+  }
 }

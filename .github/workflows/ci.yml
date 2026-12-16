@@ -76,3 +76,46 @@ jobs:
       - name: Programas de conformidade e exemplos
         working-directory: editores/tree-sitter-gandr
         run: node test/conformidade.js
+
+  app-computador:
+    name: app de computador (Tauri, núcleo nativo)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust estável com o alvo wasm32
+        run: |
+          rustup update stable
+          rustup default stable
+          rustup target add wasm32-unknown-unknown
+          rustup component add rustfmt clippy
+      - name: Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Bibliotecas da WebKitGTK e tela virtual
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libsoup-3.0-dev libgtk-3-dev librsvg2-dev xvfb imagemagick
+      - name: Montar a interface
+        run: sh web/montar.sh
+      - name: Os dois transportes dão as mesmas respostas (wasm e nativo)
+        run: |
+          cargo build -p gandr_ponte
+          node web/testes/nativo.mjs
+      - name: Formatação, clippy e testes do app
+        working-directory: desktop/src-tauri
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets --features e2e -- -D warnings
+          cargo test
+      - name: Ponta a ponta no app de verdade
+        run: |
+          (cd desktop/src-tauri && cargo build --features e2e)
+          sh desktop/e2e/rodar.sh "" capturas-do-app
+      - name: Guardar as capturas do app
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas-do-app
+          path: capturas-do-app
+          if-no-files-found: ignore

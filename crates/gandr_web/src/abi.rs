@@ -242,21 +242,11 @@ pub extern "C" fn definir_relogio(ms: f64) {
     let _ = ms;
 }
 
-/// Espalha os bits da semente (splitmix64), para sementes vizinhas darem
-/// sequências bem diferentes.
-#[cfg(target_arch = "wasm32")]
-fn misturar(x: u64) -> u64 {
-    let mut z = x.wrapping_add(0x9E37_79B9_7F4A_7C15);
-    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-    z ^ (z >> 31)
-}
-
 /// Semente do aleatório das próximas execuções. No computador não faz nada.
 #[no_mangle]
 pub extern "C" fn definir_semente(s: f64) {
     #[cfg(target_arch = "wasm32")]
-    gandr_vm::relogio::definir_semente(misturar(s.abs() as u64));
+    gandr_vm::relogio::definir_semente(gandr_vm::relogio::misturar(s.abs() as u64));
     #[cfg(not(target_arch = "wasm32"))]
     let _ = s;
 }

@@ -411,6 +411,7 @@ Onde a implementação ainda difere da especificação:
 - [Livro-texto](docs/livro/LEIA-ME.md): Algoritmos 1 e 2, POO e Estruturas de Dados, com exercícios resolvidos e propostos.
 - [Banco de exercícios](exercicios/LEIA-ME.md): 120 exercícios para o corretor, por disciplina e assunto.
 - [Editor web](web/LEIA-ME.md): como montar o site, servir localmente e distribuir um exercício.
+- [App de computador](desktop/LEIA-ME.md): o mesmo editor com o núcleo nativo, pastas do computador e os instaladores.
 - [Editores](editores/LEIA-ME.md): VS Code, Neovim, Helix, Zed, JetBrains, Sublime Text e Emacs, com instalação e os comandos de publicação de cada pacote; [Linguist](docs/linguist.md): o que seria enviado para o GitHub reconhecer o Gandr.
 - [Conformidade](conformidade): 702 programas com a saída e as mensagens esperadas, que funcionam como referência do comportamento da linguagem.
 - `gandr explicar --todos`: o catálogo de erros, direto no terminal.
@@ -433,7 +434,9 @@ gandr/
 │  ├─ gandr_diagramas/      diagramas de classes e fluxogramas
 │  ├─ gandr_pacotes/        manifesto, versões, resolução, trava, registro e tar.gz dos pacotes
 │  ├─ gandr_cli/            o comando `gandr`: rastreio, testes, corretor, LSP e DAP
-│  └─ gandr_web/            o núcleo em WebAssembly do editor web
+│  ├─ gandr_web/            o núcleo do editor: WebAssembly no navegador, nativo no app
+│  └─ gandr_ponte/          o núcleo nativo por linhas JSON (testes de paridade com o WebAssembly)
+├─ desktop/                 o app de computador (Tauri 2), com o próprio workspace
 ├─ web/                     o editor web (site estático; a interface fica em web/ui, montada com Vite)
 ├─ editores/                gramática tree-sitter e pacotes para VS Code, Neovim, Helix, Zed, JetBrains, Sublime Text e Emacs
 ├─ terceiros/delegua/       testes da Delégua e dos seus dialetos, com a licença MIT original
@@ -444,7 +447,7 @@ gandr/
 └─ assets/                  logo e o script que a gera
 ```
 
-Um programa passa por texto, tokens, árvore sintática, árvore verificada (com tipos e escopos resolvidos), bytecode e execução na máquina virtual. Cada etapa produz diagnósticos no mesmo formato, e a execução só começa quando não há erros. Como o projeto não usa bibliotecas externas, a compilação é rápida e o mesmo código roda no navegador via WebAssembly.
+Um programa passa por texto, tokens, árvore sintática, árvore verificada (com tipos e escopos resolvidos), bytecode e execução na máquina virtual. Cada etapa produz diagnósticos no mesmo formato, e a execução só começa quando não há erros. Como o projeto não usa bibliotecas externas, a compilação é rápida e o mesmo código roda no navegador via WebAssembly. Só o app de computador usa bibliotecas de terceiros (o Tauri), e por isso fica num workspace à parte.
 
 ## Como contribuir
 

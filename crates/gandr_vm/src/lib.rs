@@ -151,66 +151,111 @@ pub trait Ambiente {
     }
     /// Conteúdo de um arquivo (`arquivos.ler`, `arquivos.linhas`).
     fn ler_arquivo(&mut self, caminho: &str) -> Resultado<String> {
+        if ambiente::caixa_fechada() {
+            return Err(ambiente::erro_bloqueado("os arquivos"));
+        }
         ambiente::ler_do_disco(caminho)
     }
     /// Grava (ou acrescenta ao fim de) um arquivo.
     fn gravar_arquivo(&mut self, caminho: &str, texto: &str, acrescentar: bool) -> Resultado<()> {
+        if ambiente::caixa_fechada() {
+            return Err(ambiente::erro_bloqueado("os arquivos"));
+        }
         ambiente::gravar_no_disco(caminho, texto, acrescentar)
     }
     /// Bytes de um arquivo binário (imagens PNG e Netpbm binárias).
     fn ler_bytes(&mut self, caminho: &str) -> Resultado<Vec<u8>> {
+        if ambiente::caixa_fechada() {
+            return Err(ambiente::erro_bloqueado("os arquivos"));
+        }
         std::fs::read(caminho).map_err(|e| ambiente::erro_arquivo(caminho, &e))
     }
     /// Grava os bytes de um arquivo binário (substitui o conteúdo).
     fn gravar_bytes(&mut self, caminho: &str, bytes: &[u8]) -> Resultado<()> {
+        if ambiente::caixa_fechada() {
+            return Err(ambiente::erro_bloqueado("os arquivos"));
+        }
         std::fs::write(caminho, bytes).map_err(|e| ambiente::erro_arquivo(caminho, &e))
     }
     /// O arquivo existe?
     fn existe_arquivo(&mut self, caminho: &str) -> Resultado<bool> {
+        if ambiente::caixa_fechada() {
+            return Err(ambiente::erro_bloqueado("os arquivos"));
+        }
         Ok(ambiente::existe_no_disco(caminho))
     }
     /// Apaga um arquivo.
     fn remover_arquivo(&mut self, caminho: &str) -> Resultado<()> {
+        if ambiente::caixa_fechada() {
+            return Err(ambiente::erro_bloqueado("os arquivos"));
+        }
         ambiente::remover_do_disco(caminho)
     }
     /// Nomes das entradas de uma pasta, em ordem (`arquivos.listar`).
     fn listar_pasta(&mut self, pasta: &str) -> Resultado<Vec<String>> {
+        if ambiente::caixa_fechada() {
+            return Err(ambiente::erro_bloqueado("os arquivos"));
+        }
         ambiente::listar_no_disco(pasta)
     }
     /// Apaga um arquivo ou uma pasta vazia (`arquivos.apagar`).
     fn apagar_caminho(&mut self, caminho: &str) -> Resultado<()> {
+        if ambiente::caixa_fechada() {
+            return Err(ambiente::erro_bloqueado("os arquivos"));
+        }
         ambiente::apagar_do_disco(caminho)
     }
     /// O caminho é uma pasta (`arquivos.éPasta`)?
     fn e_pasta(&mut self, caminho: &str) -> Resultado<bool> {
+        if ambiente::caixa_fechada() {
+            return Err(ambiente::erro_bloqueado("os arquivos"));
+        }
         Ok(std::path::Path::new(caminho).is_dir())
     }
     /// O caminho é um arquivo comum (`arquivos.éArquivo`)?
     fn e_arquivo(&mut self, caminho: &str) -> Resultado<bool> {
+        if ambiente::caixa_fechada() {
+            return Err(ambiente::erro_bloqueado("os arquivos"));
+        }
         Ok(std::path::Path::new(caminho).is_file())
     }
     /// Cria a pasta e as que faltarem no caminho (`arquivos.criarPasta`).
     fn criar_pasta(&mut self, caminho: &str) -> Resultado<()> {
+        if ambiente::caixa_fechada() {
+            return Err(ambiente::erro_bloqueado("os arquivos"));
+        }
         std::fs::create_dir_all(caminho).map_err(|e| ambiente::erro_arquivo(caminho, &e))
     }
     /// Tamanho do arquivo em bytes (`arquivos.tamanho`).
     fn tamanho_arquivo(&mut self, caminho: &str) -> Resultado<u64> {
+        if ambiente::caixa_fechada() {
+            return Err(ambiente::erro_bloqueado("os arquivos"));
+        }
         std::fs::metadata(caminho)
             .map(|m| m.len())
             .map_err(|e| ambiente::erro_arquivo(caminho, &e))
     }
     /// Copia um arquivo (`arquivos.copiar`).
     fn copiar_arquivo(&mut self, de: &str, para: &str) -> Resultado<()> {
+        if ambiente::caixa_fechada() {
+            return Err(ambiente::erro_bloqueado("os arquivos"));
+        }
         std::fs::copy(de, para)
             .map(|_| ())
             .map_err(|e| ambiente::erro_arquivo(de, &e))
     }
     /// Move ou renomeia (`arquivos.mover`).
     fn mover_arquivo(&mut self, de: &str, para: &str) -> Resultado<()> {
+        if ambiente::caixa_fechada() {
+            return Err(ambiente::erro_bloqueado("os arquivos"));
+        }
         std::fs::rename(de, para).map_err(|e| ambiente::erro_arquivo(de, &e))
     }
     /// Pasta de onde o programa roda (`arquivos.pastaAtual`, `arquivos.absoluto`).
     fn pasta_atual(&mut self) -> Resultado<String> {
+        if ambiente::caixa_fechada() {
+            return Err(ambiente::erro_bloqueado("os arquivos"));
+        }
         std::env::current_dir()
             .map(|p| p.to_string_lossy().into_owned())
             .map_err(|e| ambiente::erro_arquivo(".", &e))
@@ -221,17 +266,23 @@ pub trait Ambiente {
         programa: &str,
         args: &[String],
     ) -> Resultado<(i64, String, String)> {
+        if ambiente::caixa_fechada() {
+            return Err(ambiente::erro_bloqueado("outros programas"));
+        }
         ambiente::executar_no_sistema(programa, args)
     }
     /// Variável do sistema operacional (`sistema.variável`).
     fn variavel(&self, nome: &str) -> Option<String> {
+        if ambiente::caixa_fechada() {
+            return None;
+        }
         std::env::var(nome).ok()
     }
     /// Todas as variáveis do sistema, em ordem (`sistema.variáveis`).
     fn variaveis(&self) -> Vec<(String, String)> {
         // no navegador (wasm32) não há variáveis de ambiente, e a biblioteca
         // do Rust para lá não sabe listá-las
-        if cfg!(target_arch = "wasm32") {
+        if cfg!(target_arch = "wasm32") || ambiente::caixa_fechada() {
             return Vec::new();
         }
         let mut vs: Vec<(String, String)> = std::env::vars().collect();
@@ -243,12 +294,12 @@ pub trait Ambiente {
     /// testes e o editor web recusam. No WebAssembly (o editor web) não há
     /// rede de sistema, então a resposta padrão lá é não.
     fn rede_permitida(&self) -> bool {
-        cfg!(not(target_arch = "wasm32"))
+        cfg!(not(target_arch = "wasm32")) && !ambiente::caixa_fechada()
     }
     /// O ambiente deixa o programa carregar bibliotecas nativas (`externo`)?
     /// O ambiente isolado (corretor, testes, editor web) recusa sempre.
     fn ffi_permitida(&self) -> bool {
-        cfg!(not(target_arch = "wasm32"))
+        cfg!(not(target_arch = "wasm32")) && !ambiente::caixa_fechada()
     }
     /// Conecta a `host:porta` (`rede.conectar` e o cliente HTTP).
     fn conectar_tcp(
@@ -428,6 +479,9 @@ pub struct Vm {
     pub ambiente: Box<dyn Ambiente>,
     /// Máximo de instruções executadas (None: sem limite).
     pub limite_passos: Option<u64>,
+    /// Pedido de parada vindo de outra thread (o botão Parar do app de
+    /// computador): conferido a cada 1024 instruções, junto com o coletor.
+    pub parada: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     /// Instruções contadas para o limite (só contam enquanto há limite).
     pub passos: u64,
     pub limite_chamadas: usize,
@@ -488,7 +542,27 @@ pub struct Vm {
     incremento_passos: u64,
 }
 
+thread_local! {
+    /// Sinal de parada que as máquinas criadas nesta thread vão conferir.
+    static PARADA: RefCell<Option<std::sync::Arc<std::sync::atomic::AtomicBool>>> =
+        const { RefCell::new(None) };
+}
+
+/// Define o sinal de parada das próximas máquinas criadas nesta thread
+/// (`None` tira). Quem segura o outro lado do `Arc` liga o sinal com
+/// `store(true)` e a máquina para com E3022 em até 1024 instruções.
+pub fn definir_parada(sinal: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>) {
+    PARADA.with(|p| *p.borrow_mut() = sinal);
+}
+
 impl Vm {
+    /// O sinal de parada desta máquina foi ligado?
+    pub fn parada_pedida(&self) -> bool {
+        self.parada
+            .as_ref()
+            .is_some_and(|p| p.load(std::sync::atomic::Ordering::Relaxed))
+    }
+
     pub fn new(
         nativas: Vec<(&'static str, FnNativa)>,
         metodos: Vec<DefMetodo>,
@@ -512,6 +586,7 @@ impl Vm {
             metodos_por_nome: por_nome,
             ambiente,
             limite_passos: None,
+            parada: PARADA.with(|p| p.borrow().clone()),
             passos: 0,
             limite_chamadas: 10_000,
             aleatorio: semente | 1,
@@ -653,7 +728,21 @@ impl Vm {
             }
         }
         let antes = self.inicio_limites.elapsed();
-        self.ambiente.dormir(pedido.as_millis() as u64);
+        if self.parada.is_some() {
+            // Com sinal de parada (o editor), dorme em fatias para o Parar
+            // não esperar o fim de um `tempo.dormir` longo.
+            let mut falta = pedido.as_millis() as u64;
+            while falta > 0 {
+                if self.parada_pedida() {
+                    return Err(ErroExec::novo("E3022", "a execução foi interrompida"));
+                }
+                let fatia = falta.min(50);
+                self.ambiente.dormir(fatia);
+                falta -= fatia;
+            }
+        } else {
+            self.ambiente.dormir(pedido.as_millis() as u64);
+        }
         let passou = self.inicio_limites.elapsed().saturating_sub(antes);
         self.dormido += pedido.saturating_sub(passou);
         match estourou {
@@ -1331,6 +1420,10 @@ impl Vm {
                             ip += 1;
                             erro!(e);
                         }
+                    }
+                    if self.parada_pedida() {
+                        ip += 1;
+                        erro!(ErroExec::novo("E3022", "a execução foi interrompida"));
                     }
                 }
                 if self.observador.is_some() {

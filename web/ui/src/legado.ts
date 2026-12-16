@@ -16,6 +16,10 @@ export interface Projeto {
   alterado?: number;
   entrada?: string;
   temporario?: boolean;
+  /** App de computador: a pasta do projeto no disco. */
+  pasta?: string;
+  /** App de computador: o texto de cada arquivo como está no disco (o que o app leu ou gravou por último). */
+  disco?: Record<string, string>;
 }
 
 export interface ItemDoArmazem {

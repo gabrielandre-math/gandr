@@ -54,7 +54,7 @@ const igual = (a, b, mensagem) => confere(a === b, `${mensagem}\n  esperado: ${J
 
 const wasm = await arquivoDoSite('gandr.wasm');
 if (base) confere(/application\/wasm/.test(wasm.tipo), `o servidor manda gandr.wasm como application/wasm (veio ${wasm.tipo})`);
-for (const f of ['index.html', 'estilo.css', 'app.js', 'desenhos.js', 'markdown.js', 'realce.js', 'nucleo.js', 'trabalhador.js', 'projeto.js', 'compartilhar.js', 'exemplos.js',
+for (const f of ['index.html', 'estilo.css', 'app.js', 'desenhos.js', 'markdown.js', 'realce.js', 'chamadas.js', 'nucleo.js', 'trabalhador.js', 'projeto.js', 'compartilhar.js', 'exemplos.js',
   'exemplos/indice.txt', 'exemplos/poo/escola/modelos/pessoa.gandr',
   'fontes/Onest-wght.ttf', 'fontes/OFL.txt', 'imagens/marca.png', 'exemplos/soma.json', 'exemplos/ola.gandr']) {
   try {
@@ -555,8 +555,8 @@ async function trabalhadorSimulado() {
     postMessage: (m) => mensagens.push(m),
   };
   contexto.self = contexto;
-  contexto.importScripts = (arquivo) => {
-    vm.runInContext(readFileSync(join(web, arquivo), 'utf8'), contexto, { filename: arquivo });
+  contexto.importScripts = (...arquivos) => {
+    for (const arquivo of arquivos) vm.runInContext(readFileSync(join(web, arquivo), 'utf8'), contexto, { filename: arquivo });
   };
   vm.createContext(contexto);
   vm.runInContext(readFileSync(join(web, 'trabalhador.js'), 'utf8'), contexto, { filename: 'trabalhador.js' });
@@ -637,7 +637,7 @@ const exercicio = JSON.parse(readFileSync(join(web, 'exemplos', 'soma.json'), 'u
       Int32Array, Uint8Array, setTimeout, fetch: () => Promise.reject(new Error('sem rede')),
       postMessage: (m) => parentPort.postMessage(m) };
     ctx.self = ctx;
-    ctx.importScripts = (a) => vm.runInContext(fs.readFileSync(workerData.web + '/' + a, 'utf8'), ctx, { filename: a });
+    ctx.importScripts = (...as) => { for (const a of as) vm.runInContext(fs.readFileSync(workerData.web + '/' + a, 'utf8'), ctx, { filename: a }); };
     vm.createContext(ctx);
     vm.runInContext(fs.readFileSync(workerData.web + '/trabalhador.js', 'utf8'), ctx, { filename: 'trabalhador.js' });
     parentPort.on('message', (m) => ctx.onmessage({ data: m }));

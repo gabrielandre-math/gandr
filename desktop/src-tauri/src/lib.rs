@@ -1,0 +1,234 @@
+//! O editor do Gandr como app de computador.
+//!
+//! A janela mostra a mesma interface do editor web (web/dist). No navegador
+//! ela fala com o gandr.wasm em Web Workers; aqui fala com o núcleo nativo
+//! pelos comandos abaixo, com as mesmas operações (web/chamadas.js) e as
+//! mesmas respostas (gandr_web::despachar).
+
+pub mod canais;
+#[cfg(feature = "e2e")]
+mod e2e;
+pub mod iniciais;
+pub mod pastas;
+
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, Manager, State};
+use tauri_plugin_dialog::DialogExt;
+
+use canais::Canal;
+use gandr_web::despachar::Chamada;
+use iniciais::Inicial;
+use pastas::{Gravacao, Gravar, PastaAberta, Permitidas, Remover};
+
+/// Evento que avisa a página de que o programa pediu uma linha.
+pub const PEDIR_ENTRADA: &str = "gandr-pedir-entrada";
+/// Evento que avisa a página de que o sistema mandou abrir arquivos.
+pub const ABRIR: &str = "gandr-abrir";
+
+/// Caminhos que o sistema mandou abrir e a página ainda não pegou.
+struct Pendentes(Mutex<Vec<PathBuf>>);
+
+#[derive(Clone, Serialize)]
+struct PedidoDeEntrada<'a> {
+    canal: &'a str,
+    saida: &'a str,
+}
+
+pub struct Canais {
+    execucao: Canal,
+    auxiliar: Canal,
+    terminal: Canal,
+}
+
+impl Canais {
+    pub fn novos(avisar: canais::Avisar) -> Canais {
+        Canais {
+            execucao: Canal::novo("execução", avisar.clone()),
+            auxiliar: Canal::novo("auxiliar", avisar.clone()),
+            terminal: Canal::novo("terminal", avisar),
+        }
+    }
+
+    fn canal(&self, nome: &str) -> Result<&Canal, String> {
+        match nome {
+            "execução" => Ok(&self.execucao),
+            "auxiliar" => Ok(&self.auxiliar),
+            "terminal" => Ok(&self.terminal),
+            _ => Err(format!("canal desconhecido: {nome}")),
+        }
+    }
+}
+
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+async fn gandr_chamar(
+    canais: State<'_, Canais>,
+    canal: String,
+    nome: String,
+    textos: Vec<String>,
+    numeros: Vec<f64>,
+    semente: Option<f64>,
+    perguntar: bool,
+) -> Result<String, String> {
+    let resposta = canais.canal(&canal)?.enviar(
+        Chamada {
+            nome,
+            textos,
+            numeros,
+            semente,
+        },
+        perguntar,
+    );
+    tauri::async_runtime::spawn_blocking(move || resposta.recv())
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|_| "o canal fechou sem responder".to_string())?
+}
+
+#[tauri::command]
+fn gandr_parar(canais: State<'_, Canais>, canal: String) -> Result<(), String> {
+    canais.canal(&canal)?.parar();
+    Ok(())
+}
+
+#[tauri::command]
+fn gandr_responder_entrada(
+    canais: State<'_, Canais>,
+    canal: String,
+    linha: Option<String>,
+) -> Result<bool, String> {
+    Ok(canais.canal(&canal)?.responder_entrada(linha))
+}
+
+/// Salva um arquivo onde o aluno escolher (o "baixar" do navegador).
+/// Devolve o caminho, ou nada se ele cancelou.
+#[tauri::command]
+async fn salvar_como(
+    app: AppHandle,
+    nome: String,
+    conteudo: Vec<u8>,
+) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(destino) = app
+            .dialog()
+            .file()
+            .set_file_name(&nome)
+            .blocking_save_file()
+        else {
+            return Ok(None);
+        };
+        let caminho = destino.into_path().map_err(|e| e.to_string())?;
+        std::fs::write(&caminho, conteudo).map_err(|e| format!("{}: {e}", caminho.display()))?;
+        Ok(Some(caminho.to_string_lossy().into_owned()))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Abre uma pasta do computador como projeto.
+#[tauri::command]
+async fn abrir_pasta(
+    app: AppHandle,
+    permitidas: State<'_, Mutex<Permitidas>>,
+) -> Result<Option<PastaAberta>, String> {
+    let d = app.clone();
+    let escolhida =
+        tauri::async_runtime::spawn_blocking(move || d.dialog().file().blocking_pick_folder())
+            .await
+            .map_err(|e| e.to_string())?;
+    let Some(escolhida) = escolhida else {
+        return Ok(None);
+    };
+    let raiz = escolhida.into_path().map_err(|e| e.to_string())?;
+    permitidas.lock().unwrap().permitir(&raiz);
+    pastas::ler_pasta(&raiz).map(Some)
+}
+
+/// Lê de novo uma pasta já aberta (ao reabrir o projeto depois de fechar o app).
+#[tauri::command]
+fn ler_pasta(
+    permitidas: State<'_, Mutex<Permitidas>>,
+    raiz: String,
+) -> Result<PastaAberta, String> {
+    let raiz = permitidas.lock().unwrap().conferir(&raiz)?;
+    pastas::ler_pasta(&raiz)
+}
+
+#[tauri::command]
+fn gravar_pasta(
+    permitidas: State<'_, Mutex<Permitidas>>,
+    raiz: String,
+    gravar: Vec<Gravar>,
+    remover: Vec<Remover>,
+) -> Result<Gravacao, String> {
+    let raiz = permitidas.lock().unwrap().conferir(&raiz)?;
+    Ok(pastas::gravar_pasta(&raiz, &gravar, &remover))
+}
+
+/// Os arquivos e pastas que o sistema mandou abrir desde a última chamada.
+#[tauri::command]
+fn arquivos_iniciais(
+    pendentes: State<'_, Pendentes>,
+    permitidas: State<'_, Mutex<Permitidas>>,
+) -> Vec<Inicial> {
+    let caminhos = std::mem::take(&mut *pendentes.0.lock().unwrap());
+    iniciais::abrir(&caminhos, &mut permitidas.lock().unwrap())
+}
+
+pub fn rodar() {
+    let construtor = tauri::Builder::default();
+    #[cfg(feature = "e2e")]
+    let construtor = construtor.on_page_load(e2e::ao_carregar);
+    construtor
+        .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            let h = app.handle().clone();
+            let avisar: canais::Avisar = Arc::new(move |canal: &str, saida: &str| {
+                let _ = h.emit(PEDIR_ENTRADA, PedidoDeEntrada { canal, saida });
+            });
+            app.manage(Canais::novos(avisar));
+            let arquivo = app
+                .path()
+                .app_data_dir()
+                .ok()
+                .map(|d| d.join("pastas.json"));
+            app.manage(Mutex::new(Permitidas::carregar(arquivo)));
+            app.manage(Pendentes(Mutex::new(iniciais::caminhos_da_linha(
+                std::env::args(),
+            ))));
+            #[cfg(feature = "e2e")]
+            e2e::preparar(app);
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            gandr_chamar,
+            gandr_parar,
+            gandr_responder_entrada,
+            salvar_como,
+            abrir_pasta,
+            ler_pasta,
+            gravar_pasta,
+            arquivos_iniciais,
+            #[cfg(feature = "e2e")]
+            e2e::e2e_capturar,
+            #[cfg(feature = "e2e")]
+            e2e::e2e_fim
+        ])
+        .build(tauri::generate_context!())
+        .expect("o app do Gandr não abriu")
+        .run(|_app, _evento| {
+            // No macOS os arquivos abertos pelo Finder chegam com o app aberto.
+            #[cfg(any(target_os = "macos", target_os = "ios"))]
+            if let tauri::RunEvent::Opened { urls } = _evento {
+                let caminhos: Vec<PathBuf> =
+                    urls.iter().filter_map(|u| u.to_file_path().ok()).collect();
+                if !caminhos.is_empty() {
+                    _app.state::<Pendentes>().0.lock().unwrap().extend(caminhos);
+                    let _ = _app.emit(ABRIR, ());
+                }
+            }
+        });
+}

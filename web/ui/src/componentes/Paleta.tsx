@@ -1,7 +1,7 @@
 // Paleta de comandos (Ctrl/Cmd+K): ações, arquivos, painéis e exemplos.
 import { Command } from 'cmdk';
 import * as D from '@radix-ui/react-dialog';
-import { Play, Footprints, Wand2, Share2, Languages, FilePlus, FolderPlus, FolderOpen, Download, Upload, FileText, SunMoon, SlidersHorizontal, PanelBottom, BookOpen, FlaskConical, Search, GraduationCap } from 'lucide-react';
+import { Play, Footprints, Wand2, Share2, Languages, FilePlus, FolderPlus, FolderOpen, Download, Upload, FileText, SunMoon, SlidersHorizontal, PanelBottom, BookOpen, FlaskConical, Search, GraduationCap, FolderInput } from 'lucide-react';
 import { useEstado, definir, type Aba } from '../estado';
 import * as c from '../controle';
 import { Atalho } from './ui';
@@ -67,7 +67,8 @@ export function Paleta() {
                 <Item valor="novo projeto" icone={<FolderPlus size={15} />} onSelect={fazer(c.novoProjeto)}>Novo projeto</Item>
                 <Item valor="abrir projeto guardado" icone={<FolderOpen size={15} />} onSelect={fazer(c.abrirListaDeProjetos)}>Abrir projeto guardado</Item>
                 <Item valor="abrir do computador" icone={<Upload size={15} />} onSelect={fazer(c.abrirArquivoDoComputador)}>Abrir arquivo do computador</Item>
-                <Item valor="baixar código" icone={<Download size={15} />} teclas={[ctrl, 'S']} onSelect={fazer(c.baixarCodigo)}>Baixar o arquivo aberto</Item>
+                {c.noApp && <Item valor="abrir pasta do computador" icone={<FolderInput size={15} />} onSelect={fazer(c.abrirPastaDoComputador)}>Abrir pasta do computador</Item>}
+                <Item valor="baixar salvar código" icone={<Download size={15} />} teclas={[ctrl, 'S']} onSelect={fazer(c.salvarOuBaixar)}>{c.noApp ? 'Salvar o arquivo aberto' : 'Baixar o arquivo aberto'}</Item>
                 <Item valor="exportar zip" icone={<Download size={15} />} onSelect={fazer(() => c.exportarProjeto('zip'))}>Exportar o projeto (.zip)</Item>
                 <Item valor="abrir exercício" icone={<GraduationCap size={15} />} onSelect={fazer(c.abrirExercicioDoComputador)}>Abrir exercício (.json)</Item>
               </Command.Group>

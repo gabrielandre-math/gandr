@@ -1,10 +1,14 @@
 // Trabalhadores: o gandr.wasm roda num Web Worker (trabalhador.js), para a
 // página não travar. Um para executar (Parar encerra e recomeça), um auxiliar
 // para verificar, formatar e desenhar enquanto o aluno digita, e um do
-// terminal, criado quando a aba abre.
+// terminal, criado quando a aba abre. No app de computador cada trabalhador é
+// um canal do núcleo nativo (nativo.ts), com as mesmas operações.
+
+import { NATIVO, CanalNativo } from './nativo';
 
 let moduloWasm: WebAssembly.Module | null = null;
 const moduloPronto = (async () => {
+  if (NATIVO) return;
   try {
     if (WebAssembly.compileStreaming) moduloWasm = await WebAssembly.compileStreaming(fetch('gandr.wasm'));
     else moduloWasm = await WebAssembly.compile(await (await fetch('gandr.wasm')).arrayBuffer());
@@ -21,7 +25,7 @@ const moduloPronto = (async () => {
 // SharedArrayBuffer, que o navegador só libera com isolamento de origem
 // (cabeçalhos COOP e COEP; veja web/servir.py). Sem isso, o editor reexecuta.
 export const ENTRADA_BLOQUEANTE =
-  typeof SharedArrayBuffer === 'function' && typeof Atomics === 'object' && self.crossOriginIsolated === true;
+  NATIVO || (typeof SharedArrayBuffer === 'function' && typeof Atomics === 'object' && self.crossOriginIsolated === true);
 const TAMANHO_CANAL = 8 + 64 * 1024;
 
 export interface ErroParado extends Error {
@@ -40,6 +44,7 @@ export class Trabalhador {
   private w: Worker | null = null;
   private falha: string | null = null;
   private canal: SharedArrayBuffer | null = null;
+  private nativo: CanalNativo | null = null;
   carregado!: Promise<{ ok: boolean; versao?: string; erro?: string }>;
   private aoCarregar!: (r: { ok: boolean; versao?: string; erro?: string }) => void;
   aoPedirEntrada: ((m: { saida: string }) => void) | null = null;
@@ -53,6 +58,14 @@ export class Trabalhador {
     this.carregado = new Promise((r) => {
       this.aoCarregar = r;
     });
+    if (NATIVO) {
+      this.nativo ??= new CanalNativo(this.nome, (m) => {
+        if (this.aoPedirEntrada) this.aoPedirEntrada(m);
+        else this.responderEntrada(null);
+      });
+      this.nativo.carregar().then(this.aoCarregar);
+      return;
+    }
     try {
       this.w = new Worker('trabalhador.js');
       this.falha = null;
@@ -103,8 +116,16 @@ export class Trabalhador {
 
   chamar<T = any>(op: string, ...args: unknown[]): Promise<T> {
     return new Promise((resolver, rejeitar) => {
-      if (!this.w) return rejeitar(new Error(this.falha || 'trabalhador indisponível'));
       const id = ++this.seq;
+      if (this.nativo) {
+        this.pendentes.set(id, { resolver, rejeitar });
+        this.nativo.chamar(op, args).then(
+          (r) => this.receber({ id, ok: true, resultado: r }),
+          (e) => this.receber({ id, ok: false, erro: String((e as Error)?.message || e) }),
+        );
+        return;
+      }
+      if (!this.w) return rejeitar(new Error(this.falha || 'trabalhador indisponível'));
       this.pendentes.set(id, { resolver, rejeitar });
       this.w.postMessage({ id, op, args });
     });
@@ -112,6 +133,7 @@ export class Trabalhador {
 
   /** Responde a um pedido de linha (null: fim da entrada). */
   responderEntrada(linha: string | null) {
+    if (this.nativo) return this.nativo.responderEntrada(linha);
     if (!this.canal) return;
     const ctl = new Int32Array(this.canal, 0, 2);
     if (linha === null) Atomics.store(ctl, 0, 2);
@@ -126,9 +148,15 @@ export class Trabalhador {
 
   /** Encerra o que estiver rodando e começa um trabalhador novo. */
   reiniciar() {
-    this.w?.terminate();
     const erro: ErroParado = new Error('parado');
     erro.parado = true;
+    if (this.nativo) {
+      // o canal continua o mesmo: para o programa e descarta a fila
+      this.nativo.parar();
+      this.falharTodos(erro);
+      return;
+    }
+    this.w?.terminate();
     this.falharTodos(erro);
     this.iniciar();
   }

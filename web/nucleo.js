@@ -7,10 +7,13 @@
 //     devolvido com liberar(r, 4 + n);
 //   - números vão como f64 (0 ou negativo: use o padrão).
 //
+// As operações estão em chamadas.js (carregue antes desta ponte).
 // Serve ao Web Worker (importScripts) e aos testes no Node (require).
 
 (function (raiz) {
   'use strict';
+
+  const Chamadas = typeof module !== 'undefined' && module.exports ? require('./chamadas.js') : raiz.GandrChamadas;
 
   const codificador = new TextEncoder();
   const decodificador = new TextDecoder();
@@ -75,89 +78,28 @@
       }
     }
 
-    function chamar(nome, textos, numeros) {
-      const r = JSON.parse(chamarTexto(nome, textos, numeros));
-      if (r && typeof r === 'object' && !Array.isArray(r) && typeof r.erro_interno === 'string') {
-        throw new Error(r.erro_interno);
+    // As operações (nomes, argumentos e números) vêm de chamadas.js, as mesmas
+    // do app de computador; aqui só o transporte: relógio e semente, depois a
+    // exportação do .wasm com o pedirLinha da execução interativa.
+    function transporte(c, pedirLinha) {
+      if (c.sorteia) {
+        const e = instancia();
+        e.definir_relogio(c.relogio ?? Date.now());
+        e.definir_semente(c.semente ?? Math.floor(Math.random() * 2 ** 52));
       }
-      return r;
-    }
-
-    /** Projeto como texto JSON: aceita o objeto do editor ou um texto já pronto. */
-    const textoDoProjeto = (p) => (typeof p === 'string' ? p : JSON.stringify(p));
-
-    function prepararExecucao(semente, relogio) {
-      const e = instancia();
-      e.definir_relogio(relogio ?? Date.now());
-      e.definir_semente(semente ?? Math.floor(Math.random() * 2 ** 52));
-    }
-
-    return {
-      versao: () => {
+      if (c.nome === 'versao') {
         const e = instancia();
         return receber(e, e.versao());
-      },
-      verificar: (codigo) => chamar('verificar', [codigo]),
-      executar: (codigo, entrada, limite, semente) => {
-        prepararExecucao(semente);
-        return chamar('executar', [codigo, entrada], [limite || 0]);
-      },
-      rastrear: (codigo, entrada, maxPassos, semente) => {
-        prepararExecucao(semente);
-        return chamar('rastrear', [codigo, entrada], [maxPassos || 0]);
-      },
-      formatar: (codigo) => chamar('formatar', [codigo]),
-      diagramaClasses: (codigo) => chamar('diagrama_classes', [codigo]),
-      fluxograma: (codigo, funcao) => chamar('fluxograma', [codigo, funcao || '']),
-      funcoes: (codigo) => chamar('funcoes', [codigo]),
-      traduzir: (dialeto, codigo) => chamar('traduzir', [dialeto, codigo]),
-      explicar: (codigoErro) => chamar('explicar', [codigoErro]),
-      usosProibidos: (codigo, nomes) => chamar('usos_proibidos', [codigo, JSON.stringify(nomes || [])]),
-      // projetos de vários arquivos: {principal, arquivos: {caminho: texto}}
-      verificarProjeto: (projeto) => chamar('verificar_projeto', [textoDoProjeto(projeto)]),
-      // tradução para outra linguagem: alvo é 'python' ou 'javascript'
-      traduzirProjeto: (projeto, alvo) => chamar('traduzir_projeto', [textoDoProjeto(projeto), alvo]),
-      executarProjeto: (projeto, entrada, limite, semente) => {
-        prepararExecucao(semente);
-        return chamar('executar_projeto', [textoDoProjeto(projeto), entrada], [limite || 0]);
-      },
-      rastrearProjeto: (projeto, entrada, maxPassos, semente) => {
-        prepararExecucao(semente);
-        return chamar('rastrear_projeto', [textoDoProjeto(projeto), entrada], [maxPassos || 0]);
-      },
-      // `leia` interativo. opcoes: { respostas (linhas já respondidas),
-      // pedirLinha (veja pedirAtual; sem ela o programa não pergunta),
-      // semente, relogio (os dois fixos para a reexecução dar o mesmo resultado) }
-      executarInterativo: (projeto, entrada, limite, opcoes = {}) => {
-        prepararExecucao(opcoes.semente, opcoes.relogio);
-        pedirAtual = opcoes.pedirLinha || null;
-        try {
-          return chamar(
-            'executar_interativo',
-            [textoDoProjeto(projeto), entrada, JSON.stringify(opcoes.respostas || [])],
-            [opcoes.pedirLinha ? 1 : 0, limite || 0],
-          );
-        } finally {
-          pedirAtual = null;
-        }
-      },
-      // árvore de chamadas de uma execução (SVG)
-      arvoreChamadas: (projeto, entrada, maximo, semente) => {
-        prepararExecucao(semente);
-        return chamar('arvore_chamadas', [textoDoProjeto(projeto), entrada], [maximo || 0]);
-      },
-      // terminal: a sessão fica viva enquanto esta instância do .wasm existir
-      replAvaliar: (texto, limite) => {
-        prepararExecucao();
-        return chamar('repl_avaliar', [texto], [limite || 0]);
-      },
-      replReiniciar: () => chamar('repl_reiniciar', []),
-      // `arquivo` vazio roda todos os *.teste.gandr do projeto
-      testarProjeto: (projeto, arquivo, filtro, limite, semente) => {
-        prepararExecucao(semente);
-        return chamar('testar_projeto', [textoDoProjeto(projeto), arquivo || '', filtro || ''], [limite || 0]);
-      },
-    };
+      }
+      pedirAtual = c.perguntar ? pedirLinha : null;
+      try {
+        return chamarTexto(c.nome, c.textos, c.numeros);
+      } finally {
+        pedirAtual = null;
+      }
+    }
+
+    return Chamadas.criarApi(transporte);
   }
 
   const api = { criarGandr };

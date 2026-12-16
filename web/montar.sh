@@ -35,7 +35,7 @@ npm --prefix "$aqui/ui" run build
 
 cp "$wasm" "$dist/gandr.wasm"
 cp "$aqui/desenhos.js" \
-   "$aqui/markdown.js" "$aqui/realce.js" "$aqui/nucleo.js" "$aqui/trabalhador.js" \
+   "$aqui/markdown.js" "$aqui/realce.js" "$aqui/chamadas.js" "$aqui/nucleo.js" "$aqui/trabalhador.js" \
    "$aqui/projeto.js" "$aqui/compartilhar.js" "$aqui/exemplos.js" "$dist/"
 cp "$aqui/exemplos/"*.json "$dist/exemplos/"
 # Gandr em <script type="text/gandr"> numa página qualquer, e a página de exemplo
