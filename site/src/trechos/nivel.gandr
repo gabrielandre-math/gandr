@@ -1,0 +1,7 @@
+#nível algoritmos1
+
+funcao fatorial(n: inteiro): inteiro {
+    se n <= 1 { retorna 1 }
+    retorna n * fatorial(n - 1)
+}
+escreva(fatorial(5))

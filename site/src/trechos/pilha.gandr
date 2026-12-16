@@ -1,0 +1,9 @@
+#nível estruturas
+importar { Pilha } de estruturas
+
+var p = novo Pilha<inteiro>()
+para i de 1 ate 4 {
+    p.empilhar(i * 10)
+}
+escreva(p.desempilhar())
+desenhar(p)
