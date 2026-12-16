@@ -1066,11 +1066,16 @@ fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             };
             let v = vetor(a, 0)?;
             let itens = v.borrow().clone();
-            let mut partes = Vec::with_capacity(itens.len());
-            for x in &itens {
-                partes.push(vm.exibir_r(x)?);
+            let mut s = String::new();
+            for (i, x) in itens.iter().enumerate() {
+                if i > 0 {
+                    s.push_str(&sep);
+                }
+                if !gandr_vm::valor::exibir_simples_em(&mut s, x) {
+                    s.push_str(&vm.exibir_r(x)?);
+                }
             }
-            Ok(v_texto(partes.join(&sep)))
+            Ok(v_texto(s))
         },
         (Vetor, "primeiro") => |_, a| {
             vetor(a, 0)?

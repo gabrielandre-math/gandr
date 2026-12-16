@@ -854,6 +854,12 @@ impl Vm {
     }
 
     pub fn exibir_modo(&mut self, v: &Valor, literal: bool) -> Resultado<String> {
+        if !literal {
+            let mut s = String::new();
+            if crate::valor::exibir_simples_em(&mut s, v) {
+                return Ok(s);
+            }
+        }
         if !contem_objeto(v) {
             return Ok(if literal {
                 v.exibir_literal(&self.nomes_nativas)
@@ -1053,6 +1059,15 @@ fn iniciar_erro(o: &Objeto, args: &[Valor]) {
 /// lembra as coleções já vistas, então ciclos e aninhamentos fundos não
 /// usam a pilha do Rust.
 fn contem_objeto(v: &Valor) -> bool {
+    match v {
+        Valor::Objeto(_) => return true,
+        Valor::Vetor(_)
+        | Valor::Tupla(_)
+        | Valor::Dicionario(_)
+        | Valor::Conjunto(_)
+        | Valor::Celula(_) => {}
+        _ => return false,
+    }
     let mut pendentes = vec![v.clone()];
     let mut vistos = std::collections::HashSet::new();
     while let Some(x) = pendentes.pop() {
