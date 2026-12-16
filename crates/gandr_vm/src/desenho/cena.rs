@@ -1033,6 +1033,7 @@ mod testes {
             forma: "teste",
             titulo: String::new(),
             id: None,
+            inferida: false,
             corpo,
             legenda: Vec::new(),
         }

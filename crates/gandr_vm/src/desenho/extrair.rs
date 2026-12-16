@@ -76,9 +76,11 @@ pub(crate) fn desenho_do_objeto(r: &Retrato, id: u64) -> Option<Desenho> {
             .extend(valores.into_iter().map(|item| (i, item)));
     }
     let caixa = *ctx.montao.get(&id)?;
+    let mut inferida = false;
     let (forma, titulo, corpo) = match caixa {
         Caixa::Objeto { classe, .. } => {
             let f = *ctx.formas.get(&**classe)?;
+            inferida = f.inferida;
             let corpo = ctx.corpo_da_forma(f, caixa)?;
             (f.forma.nome, format!("{classe} #{id}"), corpo)
         }
@@ -132,6 +134,7 @@ pub(crate) fn desenho_do_objeto(r: &Retrato, id: u64) -> Option<Desenho> {
         forma,
         titulo,
         id: Some(id),
+        inferida,
         corpo,
         legenda: ctx.legenda,
     })

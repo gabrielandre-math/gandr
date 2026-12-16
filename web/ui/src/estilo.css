@@ -4679,3 +4679,11 @@ kbd,
     padding-left: 0;
   }
 }
+
+/* desenho de estrutura sem @visualizar, deduzido pelos nomes dos campos */
+.estrutura-inferida {
+  margin-left: 8px;
+  font-weight: 400;
+  color: var(--texto-3);
+  font-size: 11.5px;
+}
