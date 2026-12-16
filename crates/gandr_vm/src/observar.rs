@@ -167,7 +167,17 @@ pub struct Numeracao {
     proximo: u64,
     /// Uma referência fraca a cada valor numerado: enquanto a numeração
     /// existir, o endereço não volta para outro valor (que herdaria o número).
-    presos: Vec<crate::coletor::Fraca>,
+    presos: Vec<Preso>,
+}
+
+/// O que segura um endereço já numerado. Tuplas e funções sem capturas não
+/// passam pelo coletor, mas também não podem ceder o endereço a outro valor.
+#[derive(Debug)]
+#[allow(dead_code)] // os campos só seguram o endereço; ninguém os lê
+enum Preso {
+    Coletavel(crate::coletor::Fraca),
+    Tupla(std::rc::Weak<[Valor]>),
+    Funcao(std::rc::Weak<crate::valor::Closure>),
 }
 
 impl Numeracao {
@@ -204,7 +214,11 @@ impl Numeracao {
         };
         self.ids.insert(endereco, n);
         if let Some(f) = crate::coletor::Fraca::de(v) {
-            self.presos.push(f);
+            self.presos.push(Preso::Coletavel(f));
+        } else if let Valor::Tupla(t) = v {
+            self.presos.push(Preso::Tupla(Rc::downgrade(t)));
+        } else if let Valor::Funcao(f) = v {
+            self.presos.push(Preso::Funcao(Rc::downgrade(f)));
         }
         n
     }
