@@ -40,7 +40,7 @@ impl<'a> Parser<'a> {
             "isto" | "super" | "novo" => self.instrucao_expressao(true),
             "tente" | "tentar" => self.tente(),
             "falhar" => {
-                self.avancar();
+                self.pular();
                 let e = self.expressao()?;
                 self.fim_instrucao()?;
                 Ok(Instr {
@@ -54,7 +54,7 @@ impl<'a> Parser<'a> {
             "exportar" => self.exportar(),
             "modulo" => self.declaracao_modulo(),
             _ => {
-                let s = self.avancar().span;
+                let s = self.pular();
                 let palavra = p.to_string();
                 self.diags.push(
                     Diagnostico::erro("E1008", format!("`{palavra}` ainda não está implementado"))
@@ -73,23 +73,23 @@ impl<'a> Parser<'a> {
     pub(super) fn decoradores(&mut self) -> R<Vec<Decorador>> {
         let mut v = Vec::new();
         while self.eh(&Tk::Arroba) {
-            let inicio = self.avancar().span;
+            let inicio = self.pular();
             let (mut nome, _) = self.esperar_nome("o nome do decorador")?;
             while self.eh(&Tk::Ponto) {
-                self.avancar();
+                self.pular();
                 let (n, _) = self.esperar_nome("o nome do decorador")?;
                 nome.push('.');
                 nome.push_str(&n);
             }
             let mut args = Vec::new();
             if self.eh(&Tk::AbreParen) {
-                let abre = self.avancar().span;
+                let abre = self.pular();
                 self.ignora_nl += 1;
                 while !self.eh(&Tk::FechaParen) {
                     let nome_arg = match (self.olhar().clone(), self.olhar_adiante(1).clone()) {
                         (Tk::Nome(n), Tk::DoisPontos) | (Tk::Nome(n), Tk::Atribui) => {
-                            let s = self.avancar().span;
-                            self.avancar();
+                            let s = self.pular();
+                            self.pular();
                             Some((n, s))
                         }
                         _ => None,
@@ -122,7 +122,7 @@ impl<'a> Parser<'a> {
         let decs = self.decoradores()?;
         let exportar = self.eh_res("exportar");
         if exportar {
-            self.avancar();
+            self.pular();
         }
         let tipo = if self.eh(&Tk::Funcao) && matches!(self.olhar_adiante(1), Tk::Nome(_)) {
             let mut f = self.funcao(true)?;
@@ -151,7 +151,7 @@ impl<'a> Parser<'a> {
     }
 
     fn exportar(&mut self) -> R<Instr> {
-        let inicio = self.avancar().span;
+        let inicio = self.pular();
         if self.eh(&Tk::AbreChave) {
             return self.reexportar(inicio);
         }
@@ -175,7 +175,7 @@ impl<'a> Parser<'a> {
     }
 
     fn importar(&mut self) -> R<Instr> {
-        let inicio = self.avancar().span;
+        let inicio = self.pular();
         let forma;
         let modulo;
         if self.eh(&Tk::AbreChave) {
@@ -184,16 +184,16 @@ impl<'a> Parser<'a> {
                 self.erro_esperava("`de` e o nome do módulo");
                 return Err(());
             }
-            self.avancar();
+            self.pular();
             modulo = self.nome_modulo()?;
             forma = FormaImportacao::Nomes(nomes);
         } else if self.eh_palavra("tudo") {
-            self.avancar();
+            self.pular();
             if !self.eh_palavra("como") {
                 self.erro_esperava("`como` e um nome (importar tudo como g de modulo)");
                 return Err(());
             }
-            self.avancar();
+            self.pular();
             let (n, s) = self.esperar_nome("o nome do módulo importado")?;
             let decl = Decl {
                 id: self.novo_id(),
@@ -204,7 +204,7 @@ impl<'a> Parser<'a> {
                 self.erro_esperava("`de` e o nome do módulo");
                 return Err(());
             }
-            self.avancar();
+            self.pular();
             modulo = self.nome_modulo()?;
             forma = FormaImportacao::Tudo(decl);
         } else {
@@ -217,7 +217,7 @@ impl<'a> Parser<'a> {
                 .trim_end_matches(".gandr")
                 .to_string();
             let (nome, span) = if self.eh_palavra("como") {
-                self.avancar();
+                self.pular();
                 self.esperar_nome("o novo nome")?
             } else {
                 (nome, modulo.2)
@@ -243,11 +243,11 @@ impl<'a> Parser<'a> {
     pub(super) fn nome_modulo(&mut self) -> R<(String, bool, Span)> {
         match self.olhar().clone() {
             Tk::Texto(t) => {
-                let s = self.avancar().span;
+                let s = self.pular();
                 Ok((t, true, s))
             }
             Tk::Nome(n) => {
-                let s = self.avancar().span;
+                let s = self.pular();
                 Ok((n, false, s))
             }
             _ => {
@@ -258,7 +258,7 @@ impl<'a> Parser<'a> {
     }
 
     fn tente(&mut self) -> R<Instr> {
-        let inicio = self.avancar().span;
+        let inicio = self.pular();
         let corpo = self.bloco()?;
         let mut pegues = Vec::new();
         let mut senao = None;
@@ -267,9 +267,9 @@ impl<'a> Parser<'a> {
             let i = self.pos;
             self.pular_quebras();
             if self.eh_res("pegue") || self.eh_res("pegar") {
-                let ini = self.avancar().span;
+                let ini = self.pular();
                 let (decl, tipo, outros_tipos) = if self.eh(&Tk::AbreParen) {
-                    let abre = self.avancar().span;
+                    let abre = self.pular();
                     let (n, s) = self.esperar_nome("o nome do erro capturado")?;
                     let decl = Decl {
                         id: self.novo_id(),
@@ -300,10 +300,10 @@ impl<'a> Parser<'a> {
                     span: self.desde(ini),
                 });
             } else if self.eh(&Tk::Senao) && senao.is_none() && finalmente.is_none() {
-                self.avancar();
+                self.pular();
                 senao = Some(self.bloco()?);
             } else if self.eh_res("finalmente") && finalmente.is_none() {
-                self.avancar();
+                self.pular();
                 finalmente = Some(self.bloco()?);
             } else {
                 self.pos = i;
@@ -331,7 +331,7 @@ impl<'a> Parser<'a> {
     }
 
     fn tendo(&mut self) -> R<Instr> {
-        let inicio = self.avancar().span;
+        let inicio = self.pular();
         if matches!(self.olhar(), Tk::Nome(_)) && *self.olhar_adiante(1) == Tk::Atribui {
             return self.tendo_com_nome(inicio);
         }
@@ -340,7 +340,7 @@ impl<'a> Parser<'a> {
             self.erro_esperava("`como` e um nome (tendo valor como f { ... })");
             return Err(());
         }
-        self.avancar();
+        self.pular();
         let (n, s) = self.esperar_nome("um nome")?;
         let decl = Decl {
             id: self.novo_id(),
@@ -362,7 +362,7 @@ impl<'a> Parser<'a> {
         let mut abstrata = false;
         let mut final_ = false;
         if self.eh_res("abstrata") || self.eh_res("abstrato") {
-            self.avancar();
+            self.pular();
             abstrata = true;
         }
         let palavra = reservada(self.olhar()).unwrap_or_default();
@@ -378,13 +378,13 @@ impl<'a> Parser<'a> {
                 return Err(());
             }
         };
-        self.avancar();
+        self.pular();
         loop {
             if self.eh_res("abstrata") || self.eh_res("abstrato") {
-                self.avancar();
+                self.pular();
                 abstrata = true;
             } else if self.eh_palavra("final") {
-                self.avancar();
+                self.pular();
                 final_ = true;
             } else {
                 break;
@@ -420,7 +420,7 @@ impl<'a> Parser<'a> {
         let mut mesclas = Vec::new();
         loop {
             if self.eh_res("herda") {
-                self.avancar();
+                self.pular();
                 let n = self.tipo()?;
                 if pai.is_some() {
                     self.diags.push(
@@ -431,7 +431,7 @@ impl<'a> Parser<'a> {
                 }
                 pai = Some(n);
             } else if self.eh_res("implementa") {
-                self.avancar();
+                self.pular();
                 loop {
                     interfaces.push(self.tipo()?);
                     if !self.veio(&Tk::Virgula) {
@@ -439,7 +439,7 @@ impl<'a> Parser<'a> {
                     }
                 }
             } else if self.eh_res("mescla") {
-                self.avancar();
+                self.pular();
                 loop {
                     mesclas.push(self.tipo()?);
                     if !self.veio(&Tk::Virgula) {
@@ -486,7 +486,7 @@ impl<'a> Parser<'a> {
         if !self.eh(&Tk::Menor) {
             return Ok(v);
         }
-        self.avancar();
+        self.pular();
         loop {
             let (nome, span) = self.esperar_nome("o nome do parâmetro de tipo")?;
             let mut restricoes = Vec::new();
@@ -521,7 +521,7 @@ impl<'a> Parser<'a> {
         let (mut n, s) = self.esperar_nome(o_que)?;
         let mut span = s;
         while self.eh(&Tk::Ponto) {
-            self.avancar();
+            self.pular();
             let (m, sm) = self.esperar_nome(o_que)?;
             n.push('.');
             n.push_str(&m);
@@ -533,7 +533,7 @@ impl<'a> Parser<'a> {
     fn variantes(&mut self, v: &mut Vec<Variante>) -> R<()> {
         self.pular_nls();
         while let Tk::Nome(n) = self.olhar().clone() {
-            let s = self.avancar().span;
+            let s = self.pular();
             let nome = Decl {
                 id: self.novo_id(),
                 nome: n,
@@ -541,7 +541,7 @@ impl<'a> Parser<'a> {
             };
             let mut campos = Vec::new();
             if self.eh(&Tk::AbreParen) {
-                let abre = self.avancar().span;
+                let abre = self.pular();
                 self.ignora_nl += 1;
                 while !self.eh(&Tk::FechaParen) {
                     let (cn, cs) = self.esperar_nome("o nome do campo")?;
@@ -617,7 +617,7 @@ impl<'a> Parser<'a> {
         loop {
             match self.tokens[self.pos].tk {
                 Tk::FechaChave => {
-                    self.avancar();
+                    self.pular();
                     return Ok(());
                 }
                 Tk::Fim => {
@@ -689,11 +689,11 @@ impl<'a> Parser<'a> {
                     }
                 }
             }
-            self.avancar();
+            self.pular();
         }
         // bloco de visibilidade: privado { ... }
         if let (Some(v), true, false, false) = (vis, self.eh(&Tk::AbreChave), estatico, abstrato) {
-            let abre = self.avancar().span;
+            let abre = self.pular();
             return self.membros(tipo, v, membros, abre);
         }
         // bloco estático { ... } ou abstrato { ... }
@@ -711,19 +711,19 @@ impl<'a> Parser<'a> {
         let visibilidade = vis.unwrap_or(vis_bloco);
         let mut constante = false;
         if self.eh(&Tk::Var) {
-            self.avancar();
+            self.pular();
         } else if self.eh(&Tk::Const) {
-            self.avancar();
+            self.pular();
             constante = true;
         }
         // método especial ou acessor
         let mut tipo_metodo = TipoMetodo::Normal;
         let (mut nome, span_nome) = if self.eh_res("construtor") {
             tipo_metodo = TipoMetodo::Construtor;
-            let s = self.avancar().span;
+            let s = self.pular();
             ("construtor".to_string(), s)
         } else if self.eh_res("operador") {
-            let s = self.avancar().span;
+            let s = self.pular();
             tipo_metodo = TipoMetodo::Operador;
             let t = self.avancar();
             let mut fim = t.span;
@@ -740,7 +740,7 @@ impl<'a> Parser<'a> {
                 Tk::AbreColchete => {
                     fim = self.esperar(Tk::FechaColchete, "`]` em `operador []`")?;
                     if self.eh(&Tk::Atribui) {
-                        fim = self.avancar().span;
+                        fim = self.pular();
                         "[]="
                     } else {
                         "[]"
@@ -765,11 +765,11 @@ impl<'a> Parser<'a> {
             } else {
                 TipoMetodo::Definir
             };
-            self.avancar();
+            self.pular();
             self.esperar_nome("o nome do acessor")?
         } else if self.eh(&Tk::Contem) && matches!(self.olhar_adiante(1), Tk::AbreParen) {
             // `contém(x)` como nome de método, como em `vetor.contém(x)`
-            let s = self.avancar().span;
+            let s = self.pular();
             ("contém".to_string(), s)
         } else {
             self.esperar_nome("o nome de um campo ou método")?
@@ -901,7 +901,7 @@ impl<'a> Parser<'a> {
     }
 
     pub(super) fn conjunto(&mut self) -> R<Expr> {
-        let inicio = self.avancar().span; // #
+        let inicio = self.pular(); // #
         let abre = self.esperar(Tk::AbreChave, "`{` depois de `#`")?;
         self.ignora_nl += 1;
         let mut itens = Vec::new();
@@ -925,11 +925,11 @@ impl<'a> Parser<'a> {
 
     /// `novo Classe(args)`
     pub(super) fn novo(&mut self) -> R<Expr> {
-        let inicio = self.avancar().span;
+        let inicio = self.pular();
         let (classe, span_classe) = self.nome_qualificado("o nome da classe depois de `novo`")?;
         let mut tipos = Vec::new();
         if self.eh(&Tk::Menor) {
-            self.avancar();
+            self.pular();
             loop {
                 tipos.push(self.tipo()?);
                 if !self.veio(&Tk::Virgula) {
@@ -962,7 +962,7 @@ impl<'a> Parser<'a> {
     }
 
     pub(super) fn super_(&mut self) -> R<Expr> {
-        let inicio = self.avancar().span;
+        let inicio = self.pular();
         if !self.eh(&Tk::Ponto) {
             self.diags.push(
                 Diagnostico::erro("E1001", "`super` sozinho não é um valor")
@@ -970,7 +970,7 @@ impl<'a> Parser<'a> {
             );
             return Err(());
         }
-        self.avancar();
+        self.pular();
         let t = self.avancar();
         let nome = match t.tk {
             Tk::Nome(n) => n,
@@ -1006,14 +1006,14 @@ impl<'a> Parser<'a> {
             && (self.eh_res_adiante(1, "e")
                 || matches!(self.olhar_adiante(1), Tk::Reservada(p) if p == "é"))
         {
-            self.avancar();
+            self.pular();
             true
         } else if matches!(self.olhar(), Tk::Reservada(p) if p == "é") {
             false
         } else {
             return Ok(esq);
         };
-        self.avancar();
+        self.pular();
         let tipo = self.tipo()?;
         let span = esq.span.juntar(tipo.span());
         Ok(self.expr(
@@ -1030,7 +1030,7 @@ impl<'a> Parser<'a> {
     /// (como um `var`) e `f` vale o mesmo objeto dentro do bloco.
     fn tendo_com_nome(&mut self, inicio: Span) -> R<Instr> {
         let (n, s) = self.esperar_nome("um nome")?;
-        self.avancar(); // =
+        self.pular(); // =
         let valor = self.expressao()?;
         let x = Decl {
             id: self.novo_id(),
@@ -1041,7 +1041,7 @@ impl<'a> Parser<'a> {
             self.erro_esperava("`como` e um nome (tendo x = valor como f { ... })");
             return Err(());
         }
-        self.avancar();
+        self.pular();
         let (nf, sf) = self.esperar_nome("um nome")?;
         let f = Decl {
             id: self.novo_id(),
@@ -1094,7 +1094,7 @@ impl<'a> Parser<'a> {
         abstrato: bool,
         membros: &mut Vec<Membro>,
     ) -> R<()> {
-        let abre = self.avancar().span;
+        let abre = self.pular();
         let salvo = self.bloco_membros;
         self.bloco_membros = (salvo.0 || estatico, salvo.1 || abstrato);
         let r = self.membros(tipo, vis, membros, abre);

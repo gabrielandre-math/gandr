@@ -45,7 +45,7 @@ impl Parser<'_> {
             "imperativa" => true,
             "infinitiva" => false,
             "ambas" => {
-                self.avancar();
+                self.pular();
                 return;
             }
             _ => {
@@ -59,7 +59,7 @@ impl Parser<'_> {
                 return;
             }
         };
-        self.avancar();
+        self.pular();
         let mut erros = Vec::new();
         for t in &self.tokens {
             let palavra_reservada = matches!(
@@ -110,12 +110,12 @@ impl Parser<'_> {
     /// vale para todas as dicas D, que ficam todas ligadas.
     pub(super) fn dicas_gravidade(&mut self) {
         let erro = self.eh_palavra("erro");
-        self.avancar();
+        self.pular();
         let mut codigos = Vec::new();
         loop {
             match self.tokens[self.pos].tk.clone() {
                 Tk::Nome(c) => {
-                    let s = self.avancar().span;
+                    let s = self.pular();
                     let c = c.to_uppercase();
                     let conhecido = (c.starts_with('D') || c.starts_with('W'))
                         && gandr_diagnosticos::titulo_do_codigo(&c).is_some();
@@ -130,7 +130,7 @@ impl Parser<'_> {
                     }
                 }
                 Tk::Virgula => {
-                    self.avancar();
+                    self.pular();
                 }
                 _ => break,
             }

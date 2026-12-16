@@ -20,7 +20,7 @@ use std::rc::Rc;
 
 impl<'a> Parser<'a> {
     pub(super) fn externo(&mut self) -> R<Instr> {
-        let inicio = self.avancar().span; // `externo`
+        let inicio = self.pular(); // `externo`
         let t = self.avancar();
         let (biblioteca, span_biblioteca) = match t.tk {
             Tk::Texto(b) => (b, t.span),
@@ -74,7 +74,7 @@ impl<'a> Parser<'a> {
             return Err(());
         }
         let m = self.abrir();
-        let ini = self.avancar().span;
+        let ini = self.pular();
         let (nome, span_nome) = self.esperar_nome("o nome da função da biblioteca")?;
         let params = self.parametros()?;
         let retorno = if self.veio(&Tk::DoisPontos) {
@@ -125,13 +125,13 @@ impl<'a> Parser<'a> {
                 Tk::Fim => return false,
                 Tk::AbreChave => nivel += 1,
                 Tk::FechaChave if nivel == 0 => {
-                    self.avancar();
+                    self.pular();
                     return true;
                 }
                 Tk::FechaChave => nivel -= 1,
                 _ => {}
             }
-            self.avancar();
+            self.pular();
         }
     }
 }
