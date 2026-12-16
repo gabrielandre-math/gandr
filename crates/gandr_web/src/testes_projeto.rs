@@ -22,7 +22,7 @@ fn projeto(principal: &str, arquivos: &[(&str, &str)]) -> ProjetoWeb {
     ProjetoWeb::ler(&texto).expect("projeto válido")
 }
 
-const UTIL: &str = "exportar função dobro(x: inteiro): inteiro {\n    retorna x * 2\n}\n\nexportar função dividir(a: inteiro, b: inteiro): inteiro {\n    retorna a \\ b\n}\n";
+const UTIL: &str = "exportar função dobro(x: inteiro): inteiro {\n    retorna x * 2\n}\n\nexportar função dividir(a: inteiro, b: inteiro): inteiro {\n    retorna a / b\n}\n";
 
 #[test]
 fn le_projeto_em_objeto_ou_lista() {

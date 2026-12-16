@@ -74,33 +74,37 @@ erro[E2003]: tipo incompatível na atribuição
 | `+` | soma | `7 + 2` | `9` |
 | `-` | subtração | `7 - 2` | `5` |
 | `*` | multiplicação | `7 * 2` | `14` |
-| `/` | divisão (sempre real) | `7 / 2` | `3.5` |
-| `\` | divisão inteira | `7 \ 2` | `3` |
+| `/` | divisão (inteira entre dois inteiros) | `7 / 2` | `3` |
+| `/` | divisão com um lado real | `7.0 / 2` | `3.5` |
 | `%` | resto da divisão | `7 % 2` | `1` |
 | `**` | potência | `2 ** 10` | `1024` |
 
 ```gandr
-escreva(10 / 2, 7 / 2, 7 \ 2, 7 % 2, 2 ** 10)
-escreva(-7 \ 2, -7 % 2)
+escreva(10 / 2, 7 / 2, 7.0 / 2, 7 % 2, 2 ** 10)
+escreva(-7 / 2, -7 % 2)
 ```
 
 ```saida
-5.0 3.5 3 1 1024
+5 3 3.5 1 1024
 -3 -1
 ```
 
-A divisão `/` sempre dá real, mesmo quando a conta é exata (`10 / 2` dá
-`5.0`). Quando você quer o quociente inteiro, use `\`. A divisão inteira
-corta a parte fracionária em direção ao zero, e o resto tem o sinal do
-dividendo, por isso `-7 \ 2` é `-3` e `-7 % 2` é `-1`.
+A divisão funciona como em C# e Java: `/` entre dois inteiros dá o
+quociente inteiro (`7 / 2` é `3`) e basta um lado ser real para o resultado
+ser real (`7.0 / 2` é `3.5`). Para dividir duas variáveis inteiras com
+resultado real, converta uma delas: `real(soma) / quantidade`. A divisão
+inteira corta a parte fracionária em direção ao zero, e o resto tem o sinal
+do dividendo, por isso `-7 / 2` é `-3` e `-7 % 2` é `-1`. Programas antigos
+que usam `\` para a divisão inteira ainda funcionam, com o aviso W0113
+sugerindo `/`.
 
 O resto é muito usado: `n % 2 == 0` diz se `n` é par, `n % 10` é o último
-algarismo de `n` e `n \ 10` é `n` sem o último algarismo.
+algarismo de `n` e `n / 10` é `n` sem o último algarismo.
 
 ```gandr
 var n = 4721
 escreva("último algarismo:", n % 10)
-escreva("sem o último:", n \ 10)
+escreva("sem o último:", n / 10)
 escreva("é par?", n % 2 == 0)
 ```
 
@@ -200,14 +204,14 @@ Dividir por zero é erro. Com inteiros a mensagem é esta:
 ```gandr erro
 var a = 10
 var b = 0
-escreva(a \ b)
+escreva(a / b)
 ```
 
 ```erro
 erro[E3002]: divisão por zero
  --> programa.gandr:3:9
   |
-3 | escreva(a \ b)
+3 | escreva(a / b)
   |         ^^^^^ o erro aconteceu aqui
   |
   = sugestão: confira se o divisor é diferente de zero antes de dividir
@@ -390,8 +394,8 @@ escreva(celsius, "°C =", fahrenheit, "°F")
 
 ```gandr
 var n = 583
-var centenas = n \ 100
-var dezenas = (n \ 10) % 10
+var centenas = n / 100
+var dezenas = (n / 10) % 10
 var unidades = n % 10
 escreva("soma dos algarismos:", centenas + dezenas + unidades)
 ```
@@ -425,7 +429,7 @@ verdadeiro
    de 10 a 20.
 4. Calcule o valor de uma prestação com juros simples: `total = capital × (1 +
    taxa × meses)`, dividido pelo número de meses.
-5. Mostre quanto dá `inteiro.máximo \ 2` e explique por que `inteiro.máximo *
+5. Mostre quanto dá `inteiro.máximo / 2` e explique por que `inteiro.máximo *
    2` é um erro.
 
 Exercícios com correção automática: `exercicios/algoritmos1/02_tipos_e_operadores`.
@@ -433,7 +437,7 @@ Exercícios com correção automática: `exercicios/algoritmos1/02_tipos_e_opera
 ## Resumo
 
 - Tipos básicos: `inteiro`, `real`, `texto`, `caractere`, `lógico` e `nulo`.
-- `/` dá real; `\` é a divisão inteira e `%` o resto.
+- `/` entre dois inteiros é a divisão inteira, como em C# e Java; com um lado real, dá real. `%` é o resto.
 - Comparações dão lógico e podem ser encadeadas: `0 <= x <= 10`.
 - `e`, `ou` e `não` combinam condições, com curto-circuito.
 - Conversões são explícitas: `inteiro(...)`, `real(...)`, `texto(...)`.

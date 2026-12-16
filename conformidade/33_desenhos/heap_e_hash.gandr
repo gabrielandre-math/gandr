@@ -6,8 +6,8 @@ classe HeapMínimo {
     inserir(x: inteiro) {
         isto.itens.adicionar(x)
         var i = tamanho(isto.itens) - 1
-        enquanto i > 0 e isto.itens[(i - 1) \ 2] > isto.itens[i] {
-            var pai = (i - 1) \ 2
+        enquanto i > 0 e isto.itens[(i - 1) / 2] > isto.itens[i] {
+            var pai = (i - 1) / 2
             var t = isto.itens[pai]
             isto.itens[pai] = isto.itens[i]
             isto.itens[i] = t

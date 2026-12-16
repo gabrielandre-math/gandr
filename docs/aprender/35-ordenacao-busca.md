@@ -36,7 +36,7 @@ descarta a metade onde o alvo não pode estar.
 função buscaBinária(v: inteiro[], alvo: inteiro): inteiro {
     var ini, fim = 0, tamanho(v) - 1
     enquanto ini <= fim {
-        var meio = (ini + fim) \ 2
+        var meio = (ini + fim) / 2
         se v[meio] == alvo {
             retorna meio
         } senão se v[meio] < alvo {
@@ -74,7 +74,7 @@ função buscaLinear(v: inteiro[], alvo: inteiro): inteiro {
 função buscaBinária(v: inteiro[], alvo: inteiro): inteiro {
     var ini, fim = 0, tamanho(v) - 1
     enquanto ini <= fim {
-        var meio = (ini + fim) \ 2
+        var meio = (ini + fim) / 2
         se v[meio] == alvo {
             retorna meio
         } senão se v[meio] < alvo {
@@ -217,7 +217,7 @@ função ordenarPorIntercalação(v: inteiro[]): inteiro[] {
     se tamanho(v) <= 1 {
         retorna v
     }
-    var meio = tamanho(v) \ 2
+    var meio = tamanho(v) / 2
     var esquerda = ordenarPorIntercalação(v.fatiar(0, meio))
     var direita = ordenarPorIntercalação(v.fatiar(meio, tamanho(v)))
     retorna intercalar(esquerda, direita)

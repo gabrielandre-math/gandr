@@ -1,5 +1,5 @@
 função dividir(a: inteiro, b: inteiro): (inteiro, inteiro) {
-    retorna (a \ b, a % b)
+    retorna (a / b, a % b)
 }
 var (q, r) = dividir(17, 5)
 escreva(q, r)

@@ -250,7 +250,7 @@ classe Relógio {
 
     avançar(minutos: inteiro) {
         var total = (isto.horas * 60 + isto.minutos + minutos) % (24 * 60)
-        isto.horas = total \ 60
+        isto.horas = total / 60
         isto.minutos = total % 60
     }
 

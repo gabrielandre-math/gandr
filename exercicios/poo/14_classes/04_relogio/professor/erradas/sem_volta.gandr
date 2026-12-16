@@ -11,8 +11,8 @@ classe Relógio {
     }
 
     paraTexto(): texto {
-        var h = isto.total \ 3600
-        var m = isto.total % 3600 \ 60
+        var h = isto.total / 3600
+        var m = isto.total % 3600 / 60
         var s = isto.total % 60
         retorna "${dois(h)}:${dois(m)}:${dois(s)}"
     }

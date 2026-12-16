@@ -49,7 +49,7 @@ pub enum Entrada {
     Inicio,
     /// n - 1 (fim de um intervalo).
     Fim,
-    /// n \ 2 (uma posição no meio do vetor).
+    /// n / 2 (uma posição no meio do vetor).
     Meio,
     /// Um valor que não está no vetor (o pior caso de uma busca).
     Ausente,
@@ -62,7 +62,7 @@ impl Entrada {
             Entrada::Tamanho => "n",
             Entrada::Inicio => "0",
             Entrada::Fim => "n - 1",
-            Entrada::Meio => "n \\ 2",
+            Entrada::Meio => "n / 2",
             Entrada::Ausente => "-1, um valor que não está no vetor (pior caso)",
         }
     }
@@ -861,7 +861,7 @@ impl Leitor<'_> {
         let Some(corpo) = corpo_de(f) else {
             return r;
         };
-        // variáveis que guardam uma metade (meio = (ini + fim) \ 2)
+        // variáveis que guardam uma metade (meio = (ini + fim) / 2)
         let mut metades: HashSet<String> = HashSet::new();
         visitar_instrs(
             corpo,

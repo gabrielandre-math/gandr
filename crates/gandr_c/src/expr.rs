@@ -301,12 +301,13 @@ impl Gerador<'_> {
             OpBin::Soma if *ta == Tipo::Texto && *tb == Tipo::Texto => {
                 format!("gd_concat({a}, {b})")
             }
-            OpBin::Div if numeros => format!("gd_div_r({ra}, {rb}, {onde})"),
+            // como em C# e Java, `/` entre dois inteiros é a divisão inteira
+            OpBin::Div if numeros && !inteiros => format!("gd_div_r({ra}, {rb}, {onde})"),
             _ if inteiros && *tr != Tipo::Real => match op {
                 OpBin::Soma => format!("gd_soma_i({a}, {b}, {onde})"),
                 OpBin::Sub => format!("gd_sub_i({a}, {b}, {onde})"),
                 OpBin::Mul => format!("gd_mul_i({a}, {b}, {onde})"),
-                OpBin::DivInt => format!("gd_divint_i({a}, {b}, {onde})"),
+                OpBin::Div | OpBin::DivInt => format!("gd_divint_i({a}, {b}, {onde})"),
                 OpBin::Resto => format!("gd_resto_i({a}, {b}, {onde})"),
                 OpBin::Pot => format!("gd_pot_i({a}, {b}, {onde})"),
                 OpBin::BitE => format!("({a} & {b})"),

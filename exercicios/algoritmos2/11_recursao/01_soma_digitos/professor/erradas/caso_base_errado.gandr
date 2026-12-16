@@ -3,7 +3,7 @@ função somaDígitos(n: inteiro): inteiro {
     se n < 10 {
         retorna 0
     }
-    retorna n % 10 + somaDígitos(n \ 10)
+    retorna n % 10 + somaDígitos(n / 10)
 }
 
 escreva(somaDígitos(leia.inteiro()))

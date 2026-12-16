@@ -32,8 +32,8 @@ pub(super) fn tipo_conta(op: OpBin, a: &Tipo, b: &Tipo) -> Option<Option<Tipo>> 
     let exato = if decimal { Tipo::Decimal } else { Tipo::Grande };
     Some(match op {
         OpBin::Soma | OpBin::Sub | OpBin::Mul | OpBin::Resto => Some(exato),
-        // `/` entre inteiros (grandes ou não) dá real; com decimal, decimal
-        OpBin::Div => Some(if decimal { Tipo::Decimal } else { Tipo::Real }),
+        // `/` entre inteiros (grandes ou não) é a divisão inteira; com decimal, decimal
+        OpBin::Div => Some(exato),
         OpBin::DivInt if !decimal => Some(Tipo::Grande),
         // o expoente de um decimal é um inteiro comum
         OpBin::Pot if !decimal || *b == Tipo::Inteiro || b.eh_aberto() => Some(exato),
@@ -80,7 +80,9 @@ impl Verificador<'_> {
                 ));
         }
         match op {
-            OpBin::DivInt => d.explicando("`\\` é a divisão inteira; para decimais use `/`"),
+            OpBin::DivInt => {
+                d.explicando("`\\` é a forma antiga da divisão inteira; com decimais use `/`")
+            }
             OpBin::Pot => d.explicando("o expoente de um decimal precisa ser um inteiro"),
             OpBin::BitE | OpBin::BitOu | OpBin::BitXou | OpBin::DeslEsq | OpBin::DeslDir => {
                 d.explicando("os operadores de bits funcionam só com inteiros de 64 bits")

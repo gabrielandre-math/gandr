@@ -39,7 +39,7 @@ para i de 1 até n {
     var x = leia.inteiro("Número ${i}: ")
     soma += x
 }
-escreva("Média: ${formatar(soma / n, casas: 2)}")
+escreva("Média: ${formatar(real(soma) / n, casas: 2)}")
 ```
 
 O programa acima roda como está na versão atual. Se o aluno digitar `8,5` onde se espera um inteiro, o Gandr diz que aquilo não é um número inteiro e pede de novo, em vez de encerrar com um erro.
@@ -152,7 +152,7 @@ função fib(n: inteiro): inteiro {
 }
 
 função dividir(a: inteiro, b: inteiro): (inteiro, inteiro) {
-    retorna (a \ b, a % b)
+    retorna (a / b, a % b)
 }
 
 var (quociente, resto) = dividir(17, 5)
@@ -188,7 +188,7 @@ função buscaBinaria(v: inteiro[], alvo: inteiro): inteiro {
     var inicio = 0
     var fim = tamanho(v) - 1
     enquanto inicio <= fim {
-        var meio = (inicio + fim) \ 2
+        var meio = (inicio + fim) / 2
         se v[meio] == alvo { retorna meio }
         senão se v[meio] < alvo { inicio = meio + 1 }
         senão { fim = meio - 1 }

@@ -12,7 +12,7 @@ tente {
     escreva("chave pega")
 }
 tente {
-    escreva(10 \ 0)
+    escreva(10 / 0)
 } pegue (erro: ErroAritmético) {
     escreva("aritmético pego")
 }

@@ -10,7 +10,7 @@ função éPalíndromo(n: inteiro): lógico {
     var invertido = 0
     enquanto n > 0 {
         invertido = invertido * 10 + n % 10
-        n = n \ 10
+        n = n / 10
     }
     retorna invertido == original
 }

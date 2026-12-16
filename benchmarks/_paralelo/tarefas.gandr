@@ -22,7 +22,7 @@ const N = 4000000
 const PARTES = 8
 var tarefas: Tarefa<inteiro>[] = []
 para p de 0 até PARTES - 1 {
-    tarefas.adicionar(tarefa contar(N * p \ PARTES, N * (p + 1) \ PARTES))
+    tarefas.adicionar(tarefa contar(N * p / PARTES, N * (p + 1) / PARTES))
 }
 var total = 0
 para cada t em tarefas {

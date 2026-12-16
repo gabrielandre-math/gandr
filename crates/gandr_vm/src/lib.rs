@@ -2692,6 +2692,13 @@ pub fn aritmetica(op: Op, a: &Valor, b: &Valor) -> Resultado<Valor> {
             v.extend(y.borrow().iter().cloned());
             Valor::vetor(v)
         }
+        // `/` entre dois inteiros é a divisão inteira (trunca em direção a zero), como em C# e Java
+        (Op::Div | Op::DivInt, Inteiro(x), Inteiro(y)) => {
+            if *y == 0 {
+                return Err(divisao_por_zero());
+            }
+            Inteiro(x.checked_div(*y).ok_or_else(estouro)?)
+        }
         (Op::Div, _, _) => {
             let (Some(x), Some(y)) = (a.como_real(), b.como_real()) else {
                 return Err(erro_tipo());
@@ -2700,12 +2707,6 @@ pub fn aritmetica(op: Op, a: &Valor, b: &Valor) -> Resultado<Valor> {
                 return Err(divisao_por_zero());
             }
             Real(x / y)
-        }
-        (Op::DivInt, Inteiro(x), Inteiro(y)) => {
-            if *y == 0 {
-                return Err(divisao_por_zero());
-            }
-            Inteiro(x.checked_div(*y).ok_or_else(estouro)?)
         }
         (Op::Resto, Inteiro(x), Inteiro(y)) => {
             if *y == 0 {

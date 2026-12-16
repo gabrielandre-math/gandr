@@ -2,7 +2,7 @@ var a, b = 1, 2
 escreva(a, b)
 a, b = b, a
 escreva(a, b)
-var (q, r) = (17 \ 5, 17 % 5)
+var (q, r) = (17 / 5, 17 % 5)
 escreva(q, r)
 var t = (1, "um", 1.0)
 escreva(t, t.0, t.1, t.2)
