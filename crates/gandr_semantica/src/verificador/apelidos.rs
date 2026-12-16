@@ -8,6 +8,11 @@ thread_local! {
     static CHAMADAS_NUNCA: std::cell::RefCell<HashSet<Id>> = Default::default();
 }
 
+/// Põe `novas` no lugar das marcas atuais e devolve as que estavam (veja `MarcasIsoladas`).
+pub(super) fn trocar_chamadas_nunca(novas: HashSet<Id>) -> HashSet<Id> {
+    CHAMADAS_NUNCA.with(|c| std::mem::replace(&mut *c.borrow_mut(), novas))
+}
+
 /// A instrução é uma chamada a uma função que devolve `nunca`?
 pub(super) fn chama_nunca(e: &Expr) -> bool {
     CHAMADAS_NUNCA.with(|c| c.borrow().contains(&e.id))
