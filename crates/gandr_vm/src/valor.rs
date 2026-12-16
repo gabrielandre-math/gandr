@@ -126,6 +126,8 @@ pub struct Objeto {
     pub id: u64,
     pub variante: Option<u16>,
     pub campos: RefCell<Vec<Valor>>,
+    /// Já está na lista de candidatos do coletor de ciclos (não entra duas vezes).
+    pub(crate) na_lista: std::cell::Cell<bool>,
 }
 
 impl std::fmt::Debug for Objeto {

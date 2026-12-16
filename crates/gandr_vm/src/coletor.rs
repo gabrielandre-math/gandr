@@ -33,7 +33,8 @@ use std::collections::HashMap;
 use std::rc::{Rc, Weak};
 
 /// Referência fraca a um valor que pode estar num ciclo.
-enum Fraca {
+#[derive(Debug)]
+pub(crate) enum Fraca {
     Vetor(Weak<RefCell<Vec<Valor>>>),
     Dicionario(Weak<RefCell<Dic>>),
     Conjunto(Weak<RefCell<Dic>>),
@@ -45,7 +46,7 @@ enum Fraca {
 }
 
 impl Fraca {
-    fn de(v: &Valor) -> Option<Fraca> {
+    pub(crate) fn de(v: &Valor) -> Option<Fraca> {
         Some(match v {
             Valor::Vetor(x) => Fraca::Vetor(Rc::downgrade(x)),
             Valor::Dicionario(x) => Fraca::Dicionario(Rc::downgrade(x)),
@@ -93,6 +94,10 @@ pub(crate) fn candidato(v: &Valor) {
     // sumir depois disso o põe na lista. Sem isso, cada chamada de método
     // punha o receptor (`isto`) na lista ao voltar.
     if let Valor::Objeto(o) = v {
+        // já espera a próxima coleta: uma entrada basta
+        if o.na_lista.get() {
+            return;
+        }
         if let Ok(campos) = o.campos.try_borrow() {
             if !campos.iter().any(Valor::pode_ter_ciclo) {
                 return;
@@ -108,6 +113,9 @@ pub(crate) fn candidato(v: &Valor) {
     let _ = CANDIDATOS.try_with(|c| {
         if let Ok(mut c) = c.try_borrow_mut() {
             c.push(f);
+            if let Valor::Objeto(o) = v {
+                o.na_lista.set(true);
+            }
         }
     });
 }
@@ -328,6 +336,9 @@ pub(crate) fn coletar() -> Coleta {
     let mut fs = Vec::new();
     for f in fracas {
         if let Some(v) = f.subir() {
+            if let Valor::Objeto(o) = &v {
+                o.na_lista.set(false);
+            }
             fila.push(v);
         }
         while let Some(v) = fila.pop() {
