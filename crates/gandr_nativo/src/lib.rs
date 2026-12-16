@@ -92,8 +92,13 @@ fn tipos_dos_argumentos(args: &[Valor]) -> Option<u64> {
 struct Atalho {
     codigo: Codigo,
     retorno: T,
-    deps: Vec<(u32, usize)>,
+    deps: Rc<[(u32, usize)]>,
 }
+
+/// O último atalho usado, para a mesma função chamada muitas vezes seguidas
+/// (as funções passadas a `mapear`, `filtrar` e `reduzir`) não procurar no
+/// mapa a cada chamada. Atalhos nunca saem do mapa, então a cópia vale.
+type UltimoAtalho = Option<((usize, u64), Codigo, T, Rc<[(u32, usize)]>)>;
 
 /// Estado que o código nativo lê e escreve (a ordem dos campos é a de
 /// [`gerar`]: cada um ocupa 8 bytes).
@@ -286,6 +291,14 @@ fn funcao_da_global(vm: &Vm, g: u32) -> Option<&Rc<Closure>> {
 }
 
 /// As globais de que um código depende ainda guardam as mesmas funções?
+/// A mesma resposta, para quem devolve um valor com o `Feito`.
+fn sem_valor<V>(r: Resposta<()>) -> Resposta<V> {
+    match r {
+        Resposta::Feito(()) | Resposta::Depois => Resposta::Depois,
+        Resposta::Nunca => Resposta::Nunca,
+    }
+}
+
 fn dependencias_valem(vm: &Vm, deps: &[(u32, usize)]) -> bool {
     deps.iter()
         .all(|&(g, p)| funcao_da_global(vm, g).is_some_and(|c| Rc::as_ptr(&c.proto) as usize == p))
@@ -350,6 +363,7 @@ pub struct Nativo {
     compilando: Vec<(usize, Vec<T>)>,
     regioes: Mapa<(usize, usize), Vec<Regiao>>,
     atalhos: Mapa<(usize, u64), Atalho>,
+    ultimo: UltimoAtalho,
     falhas: Mapa<usize, u32>,
     /// Compilações de laço que não deram, por laço.
     falhas_laco: Mapa<(usize, usize), u32>,
@@ -409,6 +423,7 @@ impl Nativo {
             compilando: Vec::new(),
             regioes: Mapa::default(),
             atalhos: Mapa::default(),
+            ultimo: None,
             falhas: Mapa::default(),
             falhas_laco: Mapa::default(),
             rascunho: Vec::new(),
@@ -601,6 +616,81 @@ impl Nativo {
         Some(c)
     }
 
+    /// Executa `funcao` com `args` em código nativo, compilando-a na
+    /// primeira vez para esses tipos de argumento. Com `Feito`, devolve o
+    /// resultado e os contadores que a execução somou; não mexe na máquina.
+    fn executar_funcao(
+        &mut self,
+        vm: &Vm,
+        funcao: &Rc<Closure>,
+        args: &[Valor],
+    ) -> Resposta<(Valor, Ctx)> {
+        let proto = &funcao.proto;
+        if !funcao.capturas.is_empty() || proto.variadico || args.len() != proto.aridade as usize {
+            return Resposta::Nunca;
+        }
+        let Some(tipos) = tipos_dos_argumentos(args) else {
+            return sem_valor(self.desistir(proto));
+        };
+        let chave_atalho = (Rc::as_ptr(proto) as usize, tipos);
+        let (codigo, retorno, valem) = match &self.ultimo {
+            Some((k, c, r, d)) if *k == chave_atalho => {
+                (*c, *r, d.is_empty() || dependencias_valem(vm, d))
+            }
+            _ => {
+                if !self.atalhos.contains_key(&chave_atalho) {
+                    let tipos_args: Vec<T> = args.iter().map(tipo_de).collect();
+                    let Some((_, retorno, deps)) = self.compilar_funcao(vm, proto, &tipos_args)
+                    else {
+                        return sem_valor(self.desistir(proto));
+                    };
+                    let chave = (Rc::as_ptr(proto) as usize, tipos_args);
+                    let Some(codigo) = self.porta(&chave) else {
+                        return Resposta::Nunca;
+                    };
+                    self.atalhos.insert(
+                        chave_atalho,
+                        Atalho {
+                            codigo,
+                            retorno,
+                            deps: deps.into(),
+                        },
+                    );
+                }
+                let a = &self.atalhos[&chave_atalho];
+                let r = (
+                    a.codigo,
+                    a.retorno,
+                    a.deps.is_empty() || dependencias_valem(vm, &a.deps),
+                );
+                let d = a.deps.clone();
+                self.ultimo = Some((chave_atalho, r.0, r.1, d));
+                r
+            }
+        };
+        if !valem {
+            return Resposta::Depois;
+        }
+        // até 3 argumentos (o caso comum das funções passadas a `mapear`,
+        // `filtrar` e `reduzir`), sem zerar os 17 lugares
+        let mut pequeno = [0u64; 4];
+        let mut grande;
+        let buf: &mut [u64] = if args.len() < pequeno.len() {
+            &mut pequeno
+        } else {
+            grande = [0u64; 17];
+            &mut grande
+        };
+        for (i, v) in args.iter().enumerate() {
+            buf[i] = codificar(v);
+        }
+        let mut ctx = Ctx::novo(vm);
+        if codigo(&mut ctx, buf.as_mut_ptr()) != 0 {
+            return Resposta::Nunca;
+        }
+        Resposta::Feito((decodificar(buf[0], retorno), ctx))
+    }
+
     fn desistir(&mut self, proto: &Rc<Proto>) -> Resposta<()> {
         let n = self.falhas.entry(Rc::as_ptr(proto) as usize).or_insert(0);
         *n += 1;
@@ -744,49 +834,33 @@ impl Drop for Nativo {
 
 impl Acelerador for Nativo {
     fn chamada(&mut self, vm: &mut Vm, funcao: &Rc<Closure>, nargs: usize) -> Resposta<()> {
-        let proto = &funcao.proto;
-        if !funcao.capturas.is_empty() || proto.variadico || nargs != proto.aridade as usize {
-            return Resposta::Nunca;
-        }
         let n = vm.pilha.len();
-        let Some(tipos) = tipos_dos_argumentos(&vm.pilha[n - nargs..]) else {
-            return self.desistir(proto);
-        };
-        let chave_atalho = (Rc::as_ptr(proto) as usize, tipos);
-        if !self.atalhos.contains_key(&chave_atalho) {
-            let args: Vec<T> = vm.pilha[n - nargs..].iter().map(tipo_de).collect();
-            let Some((_, retorno, deps)) = self.compilar_funcao(vm, proto, &args) else {
-                return self.desistir(proto);
-            };
-            let chave = (Rc::as_ptr(proto) as usize, args);
-            let Some(codigo) = self.porta(&chave) else {
-                return Resposta::Nunca;
-            };
-            self.atalhos.insert(
-                chave_atalho,
-                Atalho {
-                    codigo,
-                    retorno,
-                    deps,
-                },
-            );
+        match self.executar_funcao(vm, funcao, &vm.pilha[n - nargs..]) {
+            Resposta::Feito((v, ctx)) => {
+                vm.pilha.truncate(n - nargs - 1);
+                vm.pilha.push(v);
+                ctx.somar_em(vm);
+                Resposta::Feito(())
+            }
+            Resposta::Depois => Resposta::Depois,
+            Resposta::Nunca => Resposta::Nunca,
         }
-        let a = &self.atalhos[&chave_atalho];
-        if !dependencias_valem(vm, &a.deps) {
-            return Resposta::Depois;
+    }
+
+    fn chamada_direta(
+        &mut self,
+        vm: &mut Vm,
+        funcao: &Rc<Closure>,
+        args: &[Valor],
+    ) -> Resposta<Valor> {
+        match self.executar_funcao(vm, funcao, args) {
+            Resposta::Feito((v, ctx)) => {
+                ctx.somar_em(vm);
+                Resposta::Feito(v)
+            }
+            Resposta::Depois => Resposta::Depois,
+            Resposta::Nunca => Resposta::Nunca,
         }
-        let mut buf = [0u64; 17];
-        for (i, v) in vm.pilha[n - nargs..].iter().enumerate() {
-            buf[i] = codificar(v);
-        }
-        let mut ctx = Ctx::novo(vm);
-        if (a.codigo)(&mut ctx, buf.as_mut_ptr()) != 0 {
-            return Resposta::Nunca;
-        }
-        vm.pilha.truncate(n - nargs - 1);
-        vm.pilha.push(decodificar(buf[0], a.retorno));
-        ctx.somar_em(vm);
-        Resposta::Feito(())
     }
 
     fn laco(
