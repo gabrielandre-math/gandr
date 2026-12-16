@@ -676,3 +676,204 @@ fn editor_nao_sai_da_pasta_e_canvas_json() {
     assert!(t.contains("\"kid\":\"ferramenta-1\"") && !t.contains("\"d\":"));
     let _ = std::fs::remove_dir_all(&plat.pasta);
 }
+
+/// Muda as declarações para outra pessoa da turma "Algoritmos I".
+fn na_turma(mut d: Json, sub: &str, nome: &str, papel: &str, exercicio: &str) -> Json {
+    d.inserir("sub", sub);
+    d.inserir("name", nome);
+    d.inserir(
+        &format!("{CLAIM}roles"),
+        vec![Json::from(format!(
+            "http://purl.imsglobal.org/vocab/lis/v2/membership#{papel}"
+        ))],
+    );
+    d.inserir(
+        &format!("{CLAIM}context"),
+        Json::objeto()
+            .com("id", "curso-7")
+            .com("title", "Algoritmos I"),
+    );
+    d.inserir(
+        &format!("{CLAIM}custom"),
+        Json::objeto().com("exercicio", exercicio),
+    );
+    d
+}
+
+/// Lança e devolve o destino do redirecionamento.
+fn entrar(plat: &Plataforma, sub: &str, nome: &str, papel: &str, exercicio: &str) -> String {
+    let l = login(plat);
+    let d = na_turma(
+        declaracoes(plat, &l, "LtiResourceLinkRequest"),
+        sub,
+        nome,
+        papel,
+        exercicio,
+    );
+    let r = lancar(plat, &l, &jwt::assinar(&d, &plat.chave));
+    assert_eq!(r.status, 303, "{}", r.corpo_texto());
+    r.cabecalho("location").unwrap().to_string()
+}
+
+fn chamar(metodo: &str, url: &str, auth: Option<&str>, corpo: &str) -> (u16, Json) {
+    let cab: Vec<(&str, &str)> = auth.map(|a| vec![("Authorization", a)]).unwrap_or_default();
+    let r = http::requisitar(metodo, url, &cab, corpo.as_bytes()).unwrap();
+    let j = Json::ler(&r.corpo_texto()).unwrap_or(Json::Nulo);
+    (r.status, j)
+}
+
+#[test]
+fn painel_do_professor_dicas_e_prova() {
+    let plat = montar("painel", "");
+    let f = plat.ferramenta.clone();
+    // o aluno entrega e erra
+    let destino = entrar(&plat, "aluno-1", "Bruno Souza", "Learner", "ola");
+    let aluno = valor(&parametros_de(&destino), "lti");
+    let (s, _) = chamar(
+        "POST",
+        &format!("{f}/lti/entregar?sessao={aluno}"),
+        None,
+        "escreva(1)\n",
+    );
+    assert_eq!(s, 200);
+    let (s, _) = chamar(
+        "POST",
+        &format!("{f}/lti/evento?sessao={aluno}"),
+        None,
+        r#"{"tipo":"erro","erro":"E3007","linha":2}"#,
+    );
+    assert_eq!(s, 200);
+    // o professor cai no painel
+    let destino = entrar(&plat, "prof-1", "Helena Prado", "Instructor", "ola");
+    assert!(
+        destino.starts_with(&format!("{f}/editor/painel.html?painel=")),
+        "{destino}"
+    );
+    let painel = format!("Painel {}", valor(&parametros_de(&destino), "painel"));
+    let api = |m: &str, rota: &str, corpo: &str| {
+        chamar(m, &format!("{f}/painel/api/{rota}"), Some(&painel), corpo)
+    };
+    let (s, j) = api("GET", "inicio", "");
+    assert_eq!(s, 200, "{}", j.escrever());
+    assert!(j.escrever().contains("Algoritmos I"), "{}", j.escrever());
+    let (_, j) = api("GET", "turma", "");
+    assert!(j.escrever().contains("Bruno Souza"), "{}", j.escrever());
+    let (_, j) = api("GET", "travas?exercicio=ola", "");
+    assert!(
+        j.escrever().contains("\"codigo\":\"E3007\""),
+        "{}",
+        j.escrever()
+    );
+    // a dica chega ao aluno uma vez
+    let (s, j) = api(
+        "POST",
+        "dica",
+        r#"{"exercicio":"ola","usuarios":["aluno-1"],"texto":"Confira o limite do laço."}"#,
+    );
+    assert_eq!(s, 200, "{}", j.escrever());
+    let (_, j) = chamar("GET", &format!("{f}/lti/dicas?sessao={aluno}"), None, "");
+    assert!(
+        j.escrever().contains("Confira o limite"),
+        "{}",
+        j.escrever()
+    );
+    let (_, j) = chamar("GET", &format!("{f}/lti/dicas?sessao={aluno}"), None, "");
+    assert!(
+        !j.escrever().contains("Confira o limite"),
+        "{}",
+        j.escrever()
+    );
+    // o aluno não abre o painel, nem com a própria sessão
+    let (s, _) = chamar(
+        "GET",
+        &format!("{f}/painel/api/turma"),
+        Some(&format!("Painel {aluno}")),
+        "",
+    );
+    assert_eq!(s, 403);
+    let (s, _) = chamar("GET", &format!("{f}/painel/api/turma"), None, "");
+    assert_eq!(s, 401);
+    // a prova: duas questões, aberta agora
+    let agora = tempo::agora();
+    let corpo = format!(
+        r#"{{"titulo":"Prova 1","inicio":{},"fim":{},"exercicios":["ola","soma"],"aleatoria":true,"bloquear_colar":true}}"#,
+        agora - 10,
+        agora + 600
+    );
+    let (s, j) = api("POST", "prova", &corpo);
+    assert_eq!(s, 200, "{}", j.escrever());
+    let atividade = texto(&j, "atividade").to_string();
+    assert!(atividade.starts_with("prova:"));
+    let destino = entrar(&plat, "aluno-1", "Bruno Souza", "Learner", &atividade);
+    assert!(destino.contains("prova="), "{destino}");
+    let sessao = valor(&parametros_de(&destino), "lti");
+    let (_, j) = chamar("GET", &format!("{f}/lti/prova?sessao={sessao}"), None, "");
+    assert_eq!(j.obter("ia").and_then(|x| x.logico()), Some(false));
+    assert_eq!(
+        j.obter("questoes").and_then(|x| x.lista()).map(|l| l.len()),
+        Some(2)
+    );
+    let (s, _) = chamar(
+        "GET",
+        &format!("{f}/lti/exercicio?sessao={sessao}&questao=soma"),
+        None,
+        "",
+    );
+    assert_eq!(s, 200);
+    let (s, _) = chamar(
+        "GET",
+        &format!("{f}/lti/exercicio?sessao={sessao}&questao=outra"),
+        None,
+        "",
+    );
+    assert_eq!(s, 404);
+    // uma questão certa de duas: 5 no livro de notas
+    let antes = plat.notas.lock().unwrap().len();
+    let (s, j) = chamar(
+        "POST",
+        &format!("{f}/lti/entregar?sessao={sessao}&questao=ola"),
+        None,
+        "escreva(\"olá\")\n",
+    );
+    assert_eq!(s, 200, "{}", j.escrever());
+    let notas = plat.notas.lock().unwrap().clone();
+    assert_eq!(notas.len(), antes + 1);
+    let n = Json::ler(&notas.last().unwrap().1).unwrap();
+    assert_eq!(n.obter("scoreGiven").and_then(|x| x.numero()), Some(5.0));
+    let (s, _) = chamar(
+        "POST",
+        &format!("{f}/lti/evento?sessao={sessao}&questao=ola"),
+        None,
+        r#"{"tipo":"colagem"}"#,
+    );
+    assert_eq!(s, 200);
+    let (s, _) = chamar(
+        "POST",
+        &format!("{f}/lti/prova/terminar?sessao={sessao}"),
+        None,
+        "",
+    );
+    assert_eq!(s, 200);
+    let (s, _) = chamar(
+        "POST",
+        &format!("{f}/lti/entregar?sessao={sessao}&questao=soma"),
+        None,
+        "escreva(1)\n",
+    );
+    assert_eq!(s, 403);
+    // o relatório da prova
+    let id = atividade.trim_start_matches("prova:");
+    let r = http::requisitar(
+        "GET",
+        &format!("{f}/painel/api/prova/relatorio.csv?id={id}"),
+        &[("Authorization", &painel)],
+        &[],
+    )
+    .unwrap();
+    assert_eq!(r.status, 200);
+    let csv = r.corpo_texto();
+    assert!(csv.contains("Bruno Souza"), "{csv}");
+    let (_, j) = api("GET", &format!("prova?id={id}"), "");
+    assert!(j.escrever().contains("colagem"), "{}", j.escrever());
+    let _ = std::fs::remove_dir_all(&plat.pasta);
+}

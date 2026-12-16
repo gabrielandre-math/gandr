@@ -9,6 +9,7 @@ repository.workspace = true
 [dependencies]
 gandr_diagnosticos = { path = "../gandr_diagnosticos" }
 gandr_pacotes = { path = "../gandr_pacotes" }
+rusqlite = { version = "0.44.0", features = ["bundled"] }
 
 [lints]
 workspace = true
