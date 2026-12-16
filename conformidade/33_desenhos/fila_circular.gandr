@@ -1,0 +1,19 @@
+#nível estruturas
+// A fila circular tem desenho próprio: os lugares do vetor, a frente e o fim,
+// e a volta do último lugar para o primeiro.
+importar { FilaCircular } de estruturas
+
+var c = novo FilaCircular<inteiro>(5)
+para x em [10, 20, 30, 40] { c.enfileirar(x) }
+c.desenfileirar()
+c.desenfileirar()
+c.enfileirar(50)
+c.enfileirar(60)
+desenhar(c)
+
+var vazia = novo FilaCircular<texto>(3)
+desenhar(vazia)
+
+var um = novo FilaCircular<texto>(3)
+um.enfileirar("Ana")
+desenhar(um)

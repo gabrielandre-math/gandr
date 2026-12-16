@@ -2304,22 +2304,46 @@ kbd,
   font-weight: 600;
 }
 .figura-saida {
+  position: relative;
   display: block;
   margin: 8px 0;
 }
-/* Desenhos das estruturas (@visualizar, desenhar): as cores seguem o tema. */
+/* Desenhos das estruturas (@visualizar, desenhar): as cores seguem o tema, sem fundo próprio. */
 .desenho-svg {
   display: block;
   font-family: var(--fonte);
   font-size: 13px;
 }
+.desenho-svg .d-fundo {
+  fill: transparent;
+}
 .desenho-svg .d-caixa {
-  fill: var(--d-caixa);
-  stroke: var(--d-borda);
+  fill: var(--d-celula);
+  stroke: var(--d-contorno);
   stroke-width: 1.2;
 }
+.desenho-svg .d-ativo {
+  fill: var(--d-ativo-fundo);
+  stroke: var(--d-ativo-borda);
+  stroke-width: 1.2;
+}
+.desenho-svg .d-livre:not(.d-destaque) {
+  fill: none;
+}
+.desenho-svg .d-livre {
+  stroke: var(--d-moldura);
+  stroke-dasharray: 4 3;
+}
+.desenho-svg .d-destaque:not(.d-livre) {
+  stroke: var(--d-contorno);
+}
+.desenho-svg .d-moldura {
+  fill: none;
+  stroke: var(--d-moldura);
+  stroke-width: 1.5;
+}
 .desenho-svg .d-etiqueta {
-  fill: var(--d-caixa);
+  fill: var(--d-oco);
 }
 .desenho-svg .d-ponto,
 .desenho-svg .d-ponta {
@@ -2330,28 +2354,61 @@ kbd,
   stroke: var(--d-ligacao);
   stroke-width: 1.3;
 }
+.desenho-svg .d-linha-destaque {
+  fill: none;
+}
 .desenho-svg .d-texto {
   fill: var(--d-texto);
 }
+.desenho-svg .d-valor {
+  font-family: var(--mono);
+  font-weight: 600;
+}
 .desenho-svg .d-pequeno {
   font-size: 11px;
-  fill: var(--texto-2);
+  fill: var(--texto-3);
+}
+.desenho-svg .d-rotulo {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  fill: var(--d-verde);
 }
 .desenho-svg .d-sobre-destaque {
   fill: #161614;
 }
 .desenho-svg .d-no-vermelho {
   fill: #c0392b;
-  stroke: var(--d-borda);
-  stroke-width: 1.2;
 }
 .desenho-svg .d-no-preto {
   fill: #222222;
-  stroke: var(--d-borda);
+}
+.desenho-svg .d-no-vermelho:not(.d-com-destaque),
+.desenho-svg .d-no-preto:not(.d-com-destaque) {
+  stroke: var(--d-contorno);
   stroke-width: 1.2;
 }
 .desenho-svg .d-claro {
   fill: #ffffff;
+}
+/* A cópia em texto da figura fica para copiar e para leitores de tela, com as quebras de linha. */
+.figura-texto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  -webkit-clip-path: inset(50%);
+  clip-path: inset(50%);
+  white-space: pre;
+  border: 0;
+}
+.figura-sem-imagem {
+  display: block;
+  font-family: var(--mono);
+  white-space: pre;
 }
 .figura-saida svg {
   max-width: 100%;
@@ -3556,6 +3613,11 @@ textarea.insp-entrada {
   --d-verde: var(--verde);
   --d-sobre-verde: #ffffff;
   --d-sombra: drop-shadow(0 1px 1.5px rgba(22, 22, 20, 0.08));
+  --d-celula: var(--superficie);
+  --d-contorno: rgba(22, 22, 20, 0.15);
+  --d-moldura: rgba(22, 22, 20, 0.3);
+  --d-ativo-fundo: rgba(31, 158, 102, 0.1);
+  --d-ativo-borda: rgba(31, 158, 102, 0.5);
 }
 [data-tema='escuro'] {
   --d-grade: #2f2e2a;
@@ -3567,15 +3629,22 @@ textarea.insp-entrada {
   --d-verde: #34c27f;
   --d-sobre-verde: #0e1a13;
   --d-sombra: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45));
+  --d-celula: #1c1c1a;
+  --d-contorno: rgba(244, 242, 238, 0.14);
+  --d-moldura: rgba(244, 242, 238, 0.26);
+  --d-ativo-fundo: rgba(52, 194, 127, 0.12);
+  --d-ativo-borda: rgba(52, 194, 127, 0.5);
 }
 /* nas outras famílias as cores do desenho saem das cores da própria família */
 [data-familia]:not([data-familia='gandr']) {
+  --d-celula: var(--superficie);
   --d-caixa: var(--superficie);
   --d-borda: var(--texto);
   --d-ligacao: var(--texto-2);
   --d-verde: var(--verde);
 }
 [data-familia]:not([data-familia='gandr'])[data-tema='escuro'] {
+  --d-celula: var(--superficie-2);
   --d-grade: var(--borda-forte);
   --d-texto: var(--texto);
   --d-caixa: var(--superficie-2);
