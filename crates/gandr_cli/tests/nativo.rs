@@ -334,3 +334,119 @@ fn conformidade_igual_com_nativo() {
     }
     assert!(diferentes.is_empty(), "{}", diferentes.join("\n"));
 }
+
+#[test]
+fn vetores_lidos_e_gravados_no_laco() {
+    // bolha, soma de reais e marcação de lógicos, com --medir
+    let r = conferir(
+        "var v = [9, 3, 7, 1, 8, 2, 6, 4, 5, 0]
+        para i de 0 até v.tamanho() - 2 {
+            para j de 0 até v.tamanho() - 2 - i {
+                se v[j] > v[j + 1] {
+                    var t = v[j]
+                    v[j] = v[j + 1]
+                    v[j + 1] = t
+                }
+            }
+        }
+        escreva(v)
+        var r = [0.5, 1.5, 2.25]
+        var s = 0.0
+        para k de 1 até 300 { s = s + r[k % 3]; r[k % 3] = r[k % 3] * 1.001 }
+        escreva(s, r)
+        var marcado = [falso, falso, falso, falso, falso, falso]
+        para k de 0 até 5 passo 2 { marcado[k] = verdadeiro }
+        escreva(marcado)
+        medir {
+            var w = [5, 4, 3, 2, 1]
+            para a de 0 até 3 {
+                para b de 0 até 3 - a {
+                    se w[b] > w[b + 1] { var t = w[b]; w[b] = w[b + 1]; w[b + 1] = t }
+                }
+            }
+            escreva(w)
+        }",
+    );
+    assert!(r.contadores.acessos > 100);
+    // o mesmo vetor em duas variáveis e um vetor passado a uma função
+    conferir(
+        "var a = [1, 2, 3, 4]
+        var b = a
+        para i de 0 até 3 { b[i] = a[i] * 10 }
+        escreva(a, b)
+        função total(v: vetor<inteiro>): inteiro {
+            var s = 0
+            para i de 0 até v.tamanho() - 1 { s = s + v[i] }
+            retorna s
+        }
+        var t = 0
+        para k de 1 até 100 { t = t + total(a) }
+        escreva(t)",
+    );
+}
+
+#[test]
+fn vetores_com_erro_ou_tipo_trocado_no_meio_do_laco() {
+    // índice fora do vetor na volta 6: mesmo erro, mesmos contadores
+    let r = conferir(
+        "var v = [1, 2, 3, 4, 5]
+        var s = 0
+        para i de 0 até 10 { s = s + v[i]; v[i] = s }
+        escreva(s)",
+    );
+    assert_eq!(r.erro.as_ref().map(|e| e.0.as_str()), Some("E3007"));
+    // gravação fora do vetor
+    let r = conferir(
+        "var v = [1, 2, 3]
+        para i de 0 até 5 { v[i] = i }",
+    );
+    assert!(r.erro.is_some());
+    // um texto aparece no vetor no meio do laço: volta para o interpretador
+    conferir(
+        "var v: qualquer[] = [1, 2, 3, 4, 5, 6]
+        var s = 0
+        para i de 0 até 5 {
+            se i == 3 { v[4] = \"x\" }
+            se i != 4 { s = s + v[i] } senão { escreva(v[i]) }
+        }
+        escreva(s, v)",
+    );
+    // o vetor cresce e encolhe dentro do laço
+    conferir(
+        "var v = [1, 2, 3]
+        var s = 0
+        para i de 0 até 50 {
+            se i % 5 == 0 { v.adicionar(i) }
+            s = s + v[i % v.tamanho()]
+        }
+        escreva(s, v.tamanho())",
+    );
+    // erro tratado no meio do laço com vetor
+    conferir(
+        "var v = [10, 20, 30]
+        var s = 0
+        para i de 0 até 9 {
+            tente { s = s + v[i] } pegue (erro: Erro) { s = s - 1 }
+        }
+        escreva(s)",
+    );
+}
+
+#[test]
+fn ordenar_da_biblioteca_igual_com_e_sem_nativo() {
+    conferir(
+        "var v = [5, 3, 9, 1, 5, 7, 2]
+        v.ordenar()
+        escreva(v)
+        var r = [2.5, -1.0, 3.25, 0.0]
+        r.ordenar()
+        escreva(r)
+        var t = [\"pera\", \"Uva\", \"abacaxi\", \"uva\"]
+        t.ordenar()
+        escreva(t)
+        var p = [(2, \"b\"), (1, \"z\"), (2, \"a\")]
+        p.ordenar()
+        escreva(p)
+        medir { var w = [4, 2, 8, 6, 1]; w.ordenar(); escreva(w) }",
+    );
+}
