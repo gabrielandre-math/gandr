@@ -4,9 +4,10 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "dev": "node scripts/preparar-wasm.mjs && vite",
+    "build": "node scripts/preparar-wasm.mjs && tsc --noEmit && vite build",
     "preview": "vite preview",
+    "wasm": "node scripts/preparar-wasm.mjs",
     "verificar": "node scripts/verificar-texto.mjs && node scripts/verificar-trechos.mjs"
   },
   "devDependencies": {
