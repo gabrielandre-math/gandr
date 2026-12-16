@@ -278,5 +278,27 @@ for (const [id, texto] of Object.entries(fontes)) {
   confere(erros.length === 0, 'tela: sem erros no console', erros.slice(0, 3));
 }
 
+// O app de computador fala com o núcleo por canais com nome (desktop/src-tauri/src/lib.rs). Todo
+// Trabalhador da interface precisa de um canal com o mesmo nome, ou o app responde "canal desconhecido".
+{
+  const lib = readFileSync(join(raiz, 'desktop', 'src-tauri', 'src', 'lib.rs'), 'utf8');
+  const nomes = new Set();
+  const varrer = (pasta) => {
+    for (const e of readdirSync(pasta, { withFileTypes: true })) {
+      const p = join(pasta, e.name);
+      if (e.isDirectory()) varrer(p);
+      else if (/\.tsx?$/.test(e.name)) for (const m of readFileSync(p, 'utf8').matchAll(/new Trabalhador\(\s*'([^']+)'/g)) nomes.add(m[1]);
+    }
+  };
+  varrer(join(web, 'ui', 'src'));
+  confere(nomes.has('aprender'), 'o Aprender usa um Trabalhador com nome');
+  for (const n of nomes) confere(lib.includes(`"${n}" => Ok(`), `o app de computador tem o canal "${n}"`);
+  // O WebKit dos Macs mais antigos só entende -webkit-appearance e não entende :where().
+  const css = readFileSync(join(web, 'dist', 'estilo.css'), 'utf8');
+  const regra = css.match(/\.ap-marca,\.ap-indice-item[^{]*\{([^}]*)\}/);
+  confere(regra && /-webkit-appearance:none/.test(regra[1]) && /border:0/.test(regra[1]) && /background:(0 0|transparent)/.test(regra[1]),
+    'estilo.css: os botões do Aprender perdem o botão nativo também no WebKit antigo', regra && regra[1]);
+}
+
 console.log(`${total - falhas}/${total} conferências passaram`);
 if (falhas) process.exit(1);

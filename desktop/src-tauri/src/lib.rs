@@ -55,6 +55,8 @@ pub struct Canais {
     execucao: Canal,
     auxiliar: Canal,
     terminal: Canal,
+    /// Os exemplos do Aprender rodam no próprio canal: rodar um deles não para o programa do editor.
+    aprender: Canal,
 }
 
 impl Canais {
@@ -66,7 +68,8 @@ impl Canais {
         Canais {
             execucao: Canal::com_transmissor("execução", avisar.clone(), transmitir),
             auxiliar: Canal::novo("auxiliar", avisar.clone()),
-            terminal: Canal::novo("terminal", avisar),
+            terminal: Canal::novo("terminal", avisar.clone()),
+            aprender: Canal::novo("aprender", avisar),
         }
     }
 
@@ -75,6 +78,7 @@ impl Canais {
             "execução" => Ok(&self.execucao),
             "auxiliar" => Ok(&self.auxiliar),
             "terminal" => Ok(&self.terminal),
+            "aprender" => Ok(&self.aprender),
             _ => Err(format!("canal desconhecido: {nome}")),
         }
     }
