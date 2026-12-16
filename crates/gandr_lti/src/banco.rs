@@ -347,7 +347,7 @@ impl Banco {
         let mut q = c
             .prepare(
                 "SELECT exercicio FROM abertura WHERE turma = ?1
-                 UNION SELECT exercicio FROM entrega WHERE turma = ?1 ORDER BY 1",
+                 UNION SELECT exercicio FROM entrega WHERE turma = ?1 AND prova IS NULL ORDER BY 1",
             )
             .map_err(erro)?;
         let v = q
@@ -358,15 +358,18 @@ impl Banco {
         Ok(v)
     }
 
-    /// Uma célula por aluno e exercício: melhor nota, tentativas, tempo até a
+    /// Uma célula por aluno e exercício: a nota da última entrega (a mesma que
+    /// foi para o livro de notas da plataforma), tentativas, tempo até a
     /// primeira entrega (segundos desde a primeira abertura) e última atividade.
+    /// As entregas feitas dentro de uma prova ficam fora: a prova tem a sua
+    /// própria coluna na plataforma e a sua própria tela no painel.
     pub fn celulas(&self, turma: &str) -> Result<Vec<Json>, String> {
         self.consulta(
             "SELECT a.usuario, a.exercicio,
-                    (SELECT MAX(e.nota) FROM entrega e WHERE e.turma = a.turma AND e.usuario = a.usuario AND e.exercicio = a.exercicio) AS nota,
-                    (SELECT e.maximo FROM entrega e WHERE e.turma = a.turma AND e.usuario = a.usuario AND e.exercicio = a.exercicio ORDER BY e.quando DESC LIMIT 1) AS maximo,
-                    (SELECT COUNT(*) FROM entrega e WHERE e.turma = a.turma AND e.usuario = a.usuario AND e.exercicio = a.exercicio) AS tentativas,
-                    (SELECT MIN(e.quando) FROM entrega e WHERE e.turma = a.turma AND e.usuario = a.usuario AND e.exercicio = a.exercicio) - a.primeira AS ate_entregar,
+                    (SELECT e.nota FROM entrega e WHERE e.turma = a.turma AND e.usuario = a.usuario AND e.exercicio = a.exercicio AND e.prova IS NULL ORDER BY e.quando DESC, e.id DESC LIMIT 1) AS nota,
+                    (SELECT e.maximo FROM entrega e WHERE e.turma = a.turma AND e.usuario = a.usuario AND e.exercicio = a.exercicio AND e.prova IS NULL ORDER BY e.quando DESC, e.id DESC LIMIT 1) AS maximo,
+                    (SELECT COUNT(*) FROM entrega e WHERE e.turma = a.turma AND e.usuario = a.usuario AND e.exercicio = a.exercicio AND e.prova IS NULL) AS tentativas,
+                    (SELECT MIN(e.quando) FROM entrega e WHERE e.turma = a.turma AND e.usuario = a.usuario AND e.exercicio = a.exercicio AND e.prova IS NULL) - a.primeira AS ate_entregar,
                     MAX(a.ultima, IFNULL((SELECT MAX(v.quando) FROM evento v WHERE v.turma = a.turma AND v.usuario = a.usuario AND v.exercicio = a.exercicio), 0),
                         IFNULL((SELECT MAX(e.quando) FROM entrega e WHERE e.turma = a.turma AND e.usuario = a.usuario AND e.exercicio = a.exercicio), 0)) AS ultima,
                     (SELECT COUNT(*) FROM evento v WHERE v.turma = a.turma AND v.usuario = a.usuario AND v.exercicio = a.exercicio) AS execucoes

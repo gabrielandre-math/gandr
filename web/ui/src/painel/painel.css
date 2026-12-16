@@ -593,11 +593,10 @@
 .pn-nome:hover {
   text-decoration-color: var(--texto);
 }
-.pn-celula {
-  white-space: nowrap;
-}
+/* a nota não quebra; as linhas de baixo quebram para a grade caber num Moodle estreito */
 .pn-celula strong {
   display: block;
+  white-space: nowrap;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
