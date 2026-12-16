@@ -914,7 +914,7 @@ function projetoDaPasta(principal) {
   for (const k of ['id', 'titulo', 'forma', 'texto', 'cena']) confere(k in d, `desenho tem o campo ${k}`);
   confere(d.cena.largura > 0 && d.cena.pecas.some((x) => x.tipo === 'caixa' && x.texto.includes('4')), 'a cena tem a caixa do item', d.cena);
   const svg = D.cenaParaSvg(d.cena, d.titulo);
-  confere(svg.startsWith('<svg') && svg.includes('class="d-caixa') && svg.includes('>4<'), 'a cena vira SVG com classes do tema', svg.slice(0, 300));
+  confere(svg.startsWith('<svg') && /class="d-(ativo|destaque)/.test(svg) && svg.includes('class="d-moldura') && svg.includes('>4<'), 'a cena vira SVG com classes do tema (o copo da pilha e o topo)', svg.slice(0, 300));
   confere(D.cenaParaSvg({ largura: 10, altura: 10, pecas: [{ tipo: 'texto', x: 0, y: 0, texto: '<b>', ancora: 'x' }] }).includes('&lt;b&gt;'), 'o texto da cena é escapado');
 }
 

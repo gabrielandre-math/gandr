@@ -29,6 +29,7 @@ function confere(cond, mensagem, detalhe) {
     console.log(`FALHOU: ${mensagem}`);
     if (detalhe !== undefined) console.log('  ' + (typeof detalhe === 'string' ? detalhe : JSON.stringify(detalhe)));
   }
+  return cond;
 }
 
 // ----- os desenhos, pelo núcleo ----------------------------------------------------------------
@@ -191,6 +192,79 @@ confere(desenhos.classes.includes('fill="#f4f2ee"') && !desenhos.classes.include
   confere(rgb(efetiva(caixa, 'fill')) && luz(rgb(efetiva(caixa, 'fill'))) < 0.1, 'estruturas, escuro: caixa escura', efetiva(caixa, 'fill'));
   confere(rgb(efetiva(texto, 'fill')) && luz(rgb(efetiva(texto, 'fill'))) > 0.6, 'estruturas, escuro: texto claro', efetiva(texto, 'fill'));
   confere(efetiva(doc.querySelector('.d-linha'), 'fill') === 'none', 'estruturas: linha sem miolo');
+}
+
+// ----- figuras de desenhar() na saída: todas as estruturas seguem o tema -----------------------
+// Cada programa de conformidade dos desenhos roda pelo .wasm; cada figura passa pelo
+// elementoDaFigura (a mesma limpeza da saída) e vai para um DOM com o estilo.css nos dois temas.
+{
+  const fonte = readFileSync(join(web, 'desenhos.js'), 'utf8');
+  const pasta = join(web, '..', 'conformidade', '33_desenhos');
+  const programas = ['estruturas_pilha_fila_lista', 'pilha_fila_deque', 'fila_circular', 'listas', 'estruturas_arvores', 'arvores', 'estruturas_heap_tabela', 'heap_e_hash', 'estruturas_grafo_uniao', 'grafos', 'vetores_e_outros'];
+  const figuras = [];
+  for (const nome of programas) {
+    const r = g.executar(readFileSync(join(pasta, `${nome}.gandr`), 'utf8'), '');
+    confere(r.erro === null && (r.figuras || []).length > 0, `figuras: ${nome} desenha`, r.erro);
+    for (const f of r.figuras || []) figuras.push({ nome, texto: r.saida.slice(f.inicio, f.fim), formato: f.formato, conteudo: f.conteudo });
+  }
+  confere(figuras.length >= 30, `figuras: estruturas desenhadas (${figuras.length})`);
+  const formas = new Set();
+  for (const tema of ['escuro', 'claro']) {
+    const dom = new JSDOM(`<!doctype html><html data-tema="${tema}"><head><style>${css}</style></head><body><pre class="terminal-figura"></pre></body></html>`, { runScripts: 'outside-only' });
+    const w = dom.window;
+    w.eval(fonte);
+    const raizCss = w.getComputedStyle(w.document.documentElement);
+    const resolver = (valor, n = 0) => {
+      const m = String(valor).trim().match(/^var\(\s*(--[\w-]+)\s*(?:,\s*(.+))?\)$/);
+      if (!m || n > 8) return String(valor).trim();
+      return resolver(raizCss.getPropertyValue(m[1]).trim() || m[2] || '', n + 1);
+    };
+    const efetiva = (el, prop) => {
+      for (let e = el; e && e.nodeType === 1; e = e.parentElement) {
+        const v = w.getComputedStyle(e).getPropertyValue(prop).trim();
+        if (v && v !== 'initial' && v !== 'inherit') return resolver(v);
+        const attr = e.getAttribute(prop);
+        if (attr) return attr;
+      }
+      return '';
+    };
+    const lugar = w.document.querySelector('.terminal-figura');
+    for (const f of figuras) {
+      lugar.textContent = '';
+      const el = w.GandrDesenhos.elementoDaFigura(w.document, f);
+      lugar.appendChild(el);
+      const svg = el.querySelector('svg');
+      if (!confere(svg, `figuras, ${tema}: ${f.nome} vira imagem`)) continue;
+      confere(svg.getAttribute('class') === 'desenho-svg', `figuras, ${tema}: ${f.nome} guarda a classe do tema depois da limpeza`);
+      const fundo = svg.querySelector('rect.d-fundo');
+      confere(fundo && rgb(efetiva(fundo, 'fill')) === null, `figuras, ${tema}: ${f.nome} sem fundo próprio (fica o da saída)`, fundo && efetiva(fundo, 'fill'));
+      const pecas = [...svg.querySelectorAll('rect, path, circle, text')].filter((e) => !e.closest('defs'));
+      const semClasse = pecas.filter((e) => !/^d-/.test(e.getAttribute('class') || ''));
+      confere(semClasse.length === 0, `figuras, ${tema}: ${f.nome} toda peça com classe do tema`, semClasse.slice(0, 2).map((e) => e.outerHTML.slice(0, 100)));
+      for (const c of svg.querySelectorAll('rect.d-caixa, circle.d-caixa')) {
+        const l = luz(rgb(efetiva(c, 'fill')) || [128, 128, 128]);
+        if (!confere(tema === 'escuro' ? l < 0.05 : l > 0.85, `figuras, ${tema}: ${f.nome} caixa na cor do tema`, efetiva(c, 'fill'))) break;
+      }
+      for (const t of svg.querySelectorAll('text.d-texto:not(.d-sobre-destaque):not(.d-claro):not(.d-rotulo):not(.d-pequeno)')) {
+        const l = luz(rgb(efetiva(t, 'fill')) || [128, 128, 128]);
+        if (!confere(tema === 'escuro' ? l > 0.6 : l < 0.05, `figuras, ${tema}: ${f.nome} texto legível no tema`, `${t.textContent} ${efetiva(t, 'fill')}`)) break;
+      }
+      for (const cls of ['d-moldura', 'd-ativo', 'd-livre', 'd-rotulo']) if (svg.querySelector(`.${cls}`)) formas.add(cls);
+      const copia = el.querySelector('.figura-texto');
+      confere(copia && copia.textContent === f.texto && f.texto.includes('\n'), `figuras: ${f.nome} guarda o texto com as quebras de linha`);
+      confere(copia && w.getComputedStyle(copia).whiteSpace === 'pre', `figuras: a cópia em texto de ${f.nome} não junta as linhas`, copia && w.getComputedStyle(copia).whiteSpace);
+      confere(copia && w.getComputedStyle(copia).position === 'absolute', `figuras: a cópia em texto de ${f.nome} fica escondida da tela`);
+    }
+    // um formato que o editor não desenha mostra o texto com as quebras
+    const texto = w.GandrDesenhos.elementoDaFigura(w.document, { formato: 'outro', conteudo: '', texto: 'a\nb\n' });
+    lugar.textContent = '';
+    lugar.appendChild(texto);
+    confere(texto.textContent === 'a\nb\n' && w.getComputedStyle(texto).whiteSpace === 'pre', `figuras, ${tema}: sem imagem, o texto mantém as quebras de linha`, w.getComputedStyle(texto).whiteSpace);
+    // a limpeza só deixa as classes do desenho
+    const sujo = w.GandrDesenhos.svgSeguro('<svg xmlns="http://www.w3.org/2000/svg"><rect class="d-caixa x-ruim"/><rect class="d-caixa d-ativo"/></svg>', w.document);
+    confere(!sujo.children[0].hasAttribute('class') && sujo.children[1].getAttribute('class') === 'd-caixa d-ativo', 'figuras: a limpeza aceita só as classes d-*');
+  }
+  for (const cls of ['d-moldura', 'd-ativo', 'd-livre', 'd-rotulo']) confere(formas.has(cls), `figuras: aparece ${cls} (copo da pilha, topo, lugar livre, rótulo verde)`);
 }
 
 // ----- a lousa: zoom, arrastar e teclas ---------------------------------------------------------

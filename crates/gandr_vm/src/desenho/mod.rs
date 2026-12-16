@@ -213,6 +213,13 @@ pub enum Corpo {
         itens: Vec<Elemento>,
         deque: bool,
     },
+    /// Fila circular: os lugares do vetor de capacidade fixa, a posição da
+    /// frente e quantos lugares, a partir dela e dando a volta, estão ocupados.
+    FilaCircular {
+        itens: Vec<Elemento>,
+        inicio: usize,
+        quantidade: usize,
+    },
     /// Lista ligada. `volta`: o último nó aponta de volta para este (ciclo).
     Lista {
         nos: Vec<Elemento>,
@@ -256,6 +263,17 @@ pub struct Desenho {
     pub corpo: Corpo,
     /// Rótulos de destaque, na ordem das marcas e cores.
     pub legenda: Vec<Rc<str>>,
+}
+
+/// Os lugares ocupados de uma fila circular com `capacidade` lugares.
+pub fn ocupados(capacidade: usize, inicio: usize, quantidade: usize) -> Vec<bool> {
+    let mut v = vec![false; capacidade];
+    if capacidade > 0 {
+        for k in 0..quantidade.min(capacidade) {
+            v[(inicio + k) % capacidade] = true;
+        }
+    }
+    v
 }
 
 impl Desenho {

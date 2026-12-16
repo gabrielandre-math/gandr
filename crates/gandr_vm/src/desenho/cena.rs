@@ -8,14 +8,37 @@ use std::fmt::Write as _;
 use super::disposicao::{camadas, circulo, dispor_arvore};
 use super::{cor, Aresta, Arvore, CorNo, Corpo, Desenho, Elemento};
 
+// Cores do SVG solto (arquivo, `desenhar(v, formato: "svg")`), as do tema
+// claro. Cada peça leva também uma classe (`d-caixa`, `d-ativo`...): no editor
+// e no app, o CSS do tema troca essas cores pelas do tema claro ou escuro.
 pub const TINTA: &str = "#161614";
 pub const FUNDO: &str = "#f4f2ee";
-pub const CAIXA: &str = "#ffffff";
-pub const CINZA: &str = "#77746c";
+pub const CAIXA: &str = "#fffefb";
+pub const CINZA: &str = "#8a857b";
+/// Contorno das células: fino e claro, como no site.
+pub const CONTORNO: &str = "#d6d1c7";
+/// Moldura da pilha e da fila.
+pub const MOLDURA: &str = "#bdb7ab";
+/// Ligações (setas e arestas).
+pub const LIGACAO: &str = "#6b675f";
+pub const VERDE: &str = "#1f9e66";
+pub const ATIVO_FUNDO: &str = "#e4f3eb";
+pub const ATIVO_BORDA: &str = "#86cbaa";
 pub const FONTE: &str = "Onest, sans-serif";
+pub const MONO: &str = "'JetBrains Mono', ui-monospace, Menlo, monospace";
 const TAMANHO: f64 = 13.0;
 const MARGEM: f64 = 16.0;
-const ALTURA: f64 = 32.0;
+const ALTURA: f64 = 34.0;
+/// Espaço entre as células da pilha, da fila e da fila circular.
+const VAO: f64 = 6.0;
+/// Espaço entre as células de vetores, matrizes e tabelas.
+const VAO_VETOR: f64 = 4.0;
+/// Espaço entre a parte do valor e a do ponteiro de um nó de lista.
+const EMENDA: f64 = 3.0;
+/// Folga entre a moldura e as células.
+const FOLGA: f64 = 6.0;
+/// Arredondamento das células.
+const RAIO: f64 = 7.0;
 
 /// Tipo de caixa.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -26,6 +49,10 @@ pub enum TipoCaixa {
     Ponteiro,
     /// Fundo de um texto pequeno sobre uma linha (peso de aresta).
     Etiqueta,
+    /// Célula em evidência: o topo da pilha, a frente da fila.
+    Ativo,
+    /// Lugar livre (tracejado), como os vagos da fila circular.
+    Livre,
 }
 
 impl TipoCaixa {
@@ -34,6 +61,8 @@ impl TipoCaixa {
             TipoCaixa::Valor => "valor",
             TipoCaixa::Ponteiro => "ponteiro",
             TipoCaixa::Etiqueta => "etiqueta",
+            TipoCaixa::Ativo => "ativo",
+            TipoCaixa::Livre => "livre",
         }
     }
 }
@@ -72,6 +101,17 @@ pub enum Peca {
         /// `"start"`, `"middle"` ou `"end"`.
         ancora: &'static str,
         pequeno: bool,
+        /// Rótulo em evidência (`← topo`, `frente`), na cor de destaque do tema.
+        ativo: bool,
+    },
+    /// O recipiente da estrutura: `abertura` `"cima"` é o copo da pilha,
+    /// `"lados"` o tubo da fila (só as linhas de cima e de baixo).
+    Moldura {
+        x: f64,
+        y: f64,
+        largura: f64,
+        altura: f64,
+        abertura: &'static str,
     },
 }
 
@@ -167,6 +207,11 @@ impl Montagem {
     }
 
     fn caixa(&mut self, x: f64, y: f64, l: f64, a: f64, el: &Elemento) {
+        self.caixa_tipo(x, y, l, a, el, TipoCaixa::Valor);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn caixa_tipo(&mut self, x: f64, y: f64, l: f64, a: f64, el: &Elemento, tipo: TipoCaixa) {
         self.ocupar(x + l, y + a);
         self.empurrar(Peca::Caixa {
             x,
@@ -175,7 +220,18 @@ impl Montagem {
             altura: a,
             texto: el.texto.clone(),
             marcas: el.marcas.clone(),
-            tipo: TipoCaixa::Valor,
+            tipo,
+        });
+    }
+
+    fn moldura(&mut self, x: f64, y: f64, l: f64, a: f64, abertura: &'static str) {
+        self.ocupar(x + l, y + a);
+        self.empurrar(Peca::Moldura {
+            x,
+            y,
+            largura: l,
+            altura: a,
+            abertura,
         });
     }
 
@@ -223,6 +279,23 @@ impl Montagem {
     }
 
     fn texto(&mut self, x: f64, y: f64, t: &str, ancora: &'static str, pequeno: bool) {
+        self.texto_de(x, y, t, ancora, pequeno, false);
+    }
+
+    /// Rótulo em evidência (`← topo`, `frente`).
+    fn rotulo(&mut self, x: f64, y: f64, t: &str, ancora: &'static str) {
+        self.texto_de(x, y, t, ancora, false, true);
+    }
+
+    fn texto_de(
+        &mut self,
+        x: f64,
+        y: f64,
+        t: &str,
+        ancora: &'static str,
+        pequeno: bool,
+        ativo: bool,
+    ) {
         let w = largura_texto(t, if pequeno { 11.0 } else { TAMANHO });
         let fim = match ancora {
             "middle" => x + w / 2.0,
@@ -236,6 +309,7 @@ impl Montagem {
             texto: t.to_string(),
             ancora,
             pequeno,
+            ativo,
         });
     }
 }
@@ -250,6 +324,11 @@ pub fn montar(d: &Desenho) -> Cena {
         }
         Corpo::Pilha(itens) => pilha(&mut m, x, y, itens),
         Corpo::Fila { itens, deque } => fila(&mut m, x, y, itens, *deque),
+        Corpo::FilaCircular {
+            itens,
+            inicio,
+            quantidade,
+        } => fila_circular(&mut m, x, y, itens, *inicio, *quantidade),
         Corpo::Lista {
             nos,
             dupla,
@@ -363,7 +442,7 @@ fn vetor(
     let textos: Vec<&str> = itens.iter().map(|e| e.texto.as_str()).collect();
     let w = largura_celula(&textos);
     for (i, e) in itens.iter().enumerate() {
-        let cx = x + i as f64 * w;
+        let cx = x + i as f64 * (w + VAO_VETOR);
         m.k(chaves[i].clone()).caixa(cx, y, w, ALTURA, e);
         if indices && !e.resto {
             m.k(format!("{prefixo}i{i}")).texto(
@@ -386,19 +465,39 @@ fn pilha(m: &mut Montagem, x: f64, y: f64, itens: &[Elemento]) {
     // Contadas da base para o topo: empilhar não muda a chave das de baixo.
     let chaves = chaves_de("", itens);
     let textos: Vec<&str> = itens.iter().map(|e| e.texto.as_str()).collect();
-    let w = largura_celula(&textos);
+    let w = largura_celula(&textos).max(56.0);
+    let passo = ALTURA + VAO;
+    let n = itens.len() as f64;
+    // O copo, aberto em cima, como a pilha do site.
+    m.k("moldura")
+        .moldura(x, y, w + 2.0 * FOLGA, n * passo - VAO + 2.0 * FOLGA, "cima");
     for (k, (e, c)) in itens.iter().zip(&chaves).rev().enumerate() {
-        m.k(c.clone()).caixa(x, y + k as f64 * ALTURA, w, ALTURA, e);
+        let tipo = if k == 0 {
+            TipoCaixa::Ativo
+        } else {
+            TipoCaixa::Valor
+        };
+        m.k(c.clone())
+            .caixa_tipo(x + FOLGA, y + FOLGA + k as f64 * passo, w, ALTURA, e, tipo);
     }
-    let meio = y + ALTURA / 2.0;
-    m.k("topo.l").linha(
-        vec![(x + w + 40.0, meio), (x + w + 6.0, meio)],
-        true,
-        false,
-        Vec::new(),
+    let meio = y + FOLGA + ALTURA / 2.0;
+    m.k("topo").rotulo(
+        x + w + 2.0 * FOLGA + 14.0,
+        meio + 4.5,
+        "\u{2190} topo",
+        "start",
     );
-    m.k("topo")
-        .texto(x + w + 46.0, meio + 4.0, "topo", "start", false);
+}
+
+/// Os rótulos embaixo de uma fila (`↑` e o nome), juntando os que caem na
+/// mesma célula. `marcas` traz o centro da célula, o nome e a chave.
+fn rotulos_embaixo(m: &mut Montagem, base: f64, marcas: &[(f64, String, &str)]) {
+    for (cx, nome, chave) in marcas {
+        m.k(format!("{chave}.l"))
+            .rotulo(*cx, base + 14.0, "\u{2191}", "middle");
+        m.k(chave.to_string())
+            .rotulo(*cx, base + 30.0, nome, "middle");
+    }
 }
 
 fn fila(m: &mut Montagem, x: f64, y: f64, itens: &[Elemento], deque: bool) {
@@ -406,33 +505,132 @@ fn fila(m: &mut Montagem, x: f64, y: f64, itens: &[Elemento], deque: bool) {
         vazio(m, x, y, if deque { "deque vazia" } else { "fila vazia" });
         return;
     }
-    vetor(m, x, y, itens, &chaves_de("", itens), false, "");
+    let chaves = chaves_de("", itens);
     let textos: Vec<&str> = itens.iter().map(|e| e.texto.as_str()).collect();
-    let w = largura_celula(&textos);
+    let w = largura_celula(&textos).max(44.0);
+    let passo = w + VAO;
+    let n = itens.len();
+    // O tubo: as linhas de cima e de baixo, abertas nas pontas.
+    m.k("moldura").moldura(
+        x,
+        y,
+        n as f64 * passo - VAO + 2.0 * FOLGA,
+        ALTURA + 2.0 * FOLGA,
+        "lados",
+    );
+    for (i, (e, c)) in itens.iter().zip(&chaves).enumerate() {
+        // Na fila, quem sai primeiro fica em evidência.
+        let tipo = if !deque && i == 0 {
+            TipoCaixa::Ativo
+        } else {
+            TipoCaixa::Valor
+        };
+        m.k(c.clone())
+            .caixa_tipo(x + FOLGA + i as f64 * passo, y + FOLGA, w, ALTURA, e, tipo);
+    }
     let (a, b) = if deque {
         ("início", "fim")
     } else {
         ("frente", "fim")
     };
-    let base = y + ALTURA;
-    let c0 = x + w / 2.0;
-    let c1 = x + (itens.len() as f64 - 0.5) * w;
-    m.k("frente.l").linha(
-        vec![(c0, base + 26.0), (c0, base + 4.0)],
-        true,
-        false,
-        Vec::new(),
-    );
-    m.k("frente").texto(c0, base + 40.0, a, "middle", false);
-    if itens.len() > 1 {
-        m.k("fim.l").linha(
-            vec![(c1, base + 26.0), (c1, base + 4.0)],
+    let centro = |i: usize| x + FOLGA + i as f64 * passo + w / 2.0;
+    let base = y + ALTURA + 2.0 * FOLGA;
+    if n == 1 {
+        rotulos_embaixo(m, base, &[(centro(0), format!("{a}, {b}"), "frente")]);
+    } else {
+        rotulos_embaixo(
+            m,
+            base,
+            &[
+                (centro(0), a.to_string(), "frente"),
+                (centro(n - 1), b.to_string(), "fim"),
+            ],
+        );
+    }
+}
+
+/// Fila circular: os lugares fixos do vetor, com os índices, os livres
+/// tracejados, a frente em evidência e uma seta de volta do último lugar
+/// para o primeiro.
+fn fila_circular(
+    m: &mut Montagem,
+    x: f64,
+    y: f64,
+    itens: &[Elemento],
+    inicio: usize,
+    quantidade: usize,
+) {
+    if itens.is_empty() {
+        vazio(m, x, y, "fila circular sem lugares");
+        return;
+    }
+    let cap = itens.len();
+    let ocupado = super::ocupados(cap, inicio, quantidade);
+    let frente = inicio % cap;
+    let ultimo = (cap - 1).to_string();
+    let mut textos: Vec<&str> = itens
+        .iter()
+        .zip(&ocupado)
+        .filter(|(_, &o)| o)
+        .map(|(e, _)| e.texto.as_str())
+        .collect();
+    textos.push(&ultimo);
+    let w = largura_celula(&textos).max(44.0);
+    let passo = w + VAO;
+    let topo = y + 26.0;
+    let centro = |i: usize| x + i as f64 * passo + w / 2.0;
+    if cap > 1 {
+        let alto = topo - 16.0;
+        m.k("volta").linha(
+            vec![
+                (centro(cap - 1), topo - 3.0),
+                (centro(cap - 1), alto),
+                (centro(0), alto),
+                (centro(0), topo - 3.0),
+            ],
             true,
             false,
             Vec::new(),
         );
-        m.k("fim").texto(c1, base + 40.0, b, "middle", false);
+        m.k("volta.t");
+        etiqueta(m, (centro(0) + centro(cap - 1)) / 2.0, alto, "volta ao 0");
     }
+    for (i, e) in itens.iter().enumerate() {
+        let (el, tipo) = if !ocupado[i] {
+            (
+                Elemento {
+                    marcas: e.marcas.clone(),
+                    ..Default::default()
+                },
+                TipoCaixa::Livre,
+            )
+        } else if i == frente {
+            (e.clone(), TipoCaixa::Ativo)
+        } else {
+            (e.clone(), TipoCaixa::Valor)
+        };
+        // Cada lugar tem posição fixa: a chave é o índice.
+        m.k(format!("c{i}"))
+            .caixa_tipo(x + i as f64 * passo, topo, w, ALTURA, &el, tipo);
+        m.k(format!("ci{i}")).texto(
+            centro(i),
+            topo + ALTURA + 15.0,
+            &i.to_string(),
+            "middle",
+            true,
+        );
+    }
+    let base = topo + ALTURA + 20.0;
+    let mut marcas = vec![(centro(frente), "frente".to_string(), "frente")];
+    if quantidade > 0 {
+        let fim = (inicio + quantidade.min(cap) - 1) % cap;
+        if fim == frente {
+            marcas[0].1 = "frente, fim".to_string();
+        } else {
+            marcas.push((centro(fim), "fim".to_string(), "fim"));
+        }
+    }
+    rotulos_embaixo(m, base, &marcas);
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -473,15 +671,15 @@ fn lista(
     for e in nos {
         let w = largura_celula(&[&e.texto]);
         caixas.push((cx, w));
-        cx += w + ponteiro + vao;
+        cx += w + EMENDA + ponteiro + vao;
     }
     for (i, e) in nos.iter().enumerate() {
         let c = &chaves[i];
         let (bx, w) = caixas[i];
         m.k(c.clone()).caixa(bx, topo, w, ALTURA, e);
         m.k(format!("{c}.p"))
-            .ponteiro(bx + w, topo, ponteiro, ALTURA);
-        let pc = bx + w + ponteiro / 2.0;
+            .ponteiro(bx + w + EMENDA, topo, ponteiro, ALTURA);
+        let pc = bx + w + EMENDA + ponteiro / 2.0;
         let meio = topo + ALTURA / 2.0;
         if i + 1 < nos.len() {
             let alvo = caixas[i + 1].0;
@@ -494,7 +692,10 @@ fn lista(
                     Vec::new(),
                 );
                 m.k(format!("{seguinte}>{c}")).linha(
-                    vec![(alvo + 4.0, meio + 6.0), (bx + w + ponteiro, meio + 6.0)],
+                    vec![
+                        (alvo + 4.0, meio + 6.0),
+                        (bx + w + EMENDA + ponteiro, meio + 6.0),
+                    ],
                     true,
                     false,
                     Vec::new(),
@@ -545,7 +746,7 @@ fn lista(
             let meio_caixa = bx + w / 2.0;
             let nome = nomes.join(", ");
             m.k(format!("nome:{nome}"))
-                .texto(meio_caixa, y + 10.0, &nome, "middle", false);
+                .rotulo(meio_caixa, y + 10.0, &nome, "middle");
             m.k(format!("nome:{nome}.l")).linha(
                 vec![(meio_caixa, y + 16.0), (meio_caixa, topo - 2.0)],
                 true,
@@ -771,9 +972,11 @@ fn matriz(m: &mut Montagem, x: f64, y: f64, linhas: &[Vec<Elemento>]) {
     let w = largura_celula(&textos);
     let x0 = x + 24.0;
     let y0 = y + 18.0;
+    let pw = w + VAO_VETOR;
+    let pa = ALTURA + VAO_VETOR;
     for j in 0..colunas {
         m.k(format!("mc{j}")).texto(
-            x0 + j as f64 * w + w / 2.0,
+            x0 + j as f64 * pw + w / 2.0,
             y + 10.0,
             &j.to_string(),
             "middle",
@@ -781,7 +984,7 @@ fn matriz(m: &mut Montagem, x: f64, y: f64, linhas: &[Vec<Elemento>]) {
         );
     }
     for (i, l) in linhas.iter().enumerate() {
-        let ly = y0 + i as f64 * ALTURA;
+        let ly = y0 + i as f64 * pa;
         m.k(format!("ml{i}")).texto(
             x + 16.0,
             ly + ALTURA / 2.0 + 4.0,
@@ -792,7 +995,7 @@ fn matriz(m: &mut Montagem, x: f64, y: f64, linhas: &[Vec<Elemento>]) {
         for j in 0..colunas {
             let el = l.get(j).cloned().unwrap_or_default();
             m.k(format!("m{i},{j}"))
-                .caixa(x0 + j as f64 * w, ly, w, ALTURA, &el);
+                .caixa(x0 + j as f64 * pw, ly, w, ALTURA, &el);
         }
     }
 }
@@ -807,10 +1010,10 @@ fn tabela(m: &mut Montagem, x: f64, y: f64, pares: &[(Elemento, Elemento)]) {
     let vs: Vec<&str> = pares.iter().map(|(_, v)| v.texto.as_str()).collect();
     let (wk, wv) = (largura_celula(&ks), largura_celula(&vs));
     for (i, (k, v)) in pares.iter().enumerate() {
-        let ly = y + i as f64 * ALTURA;
+        let ly = y + i as f64 * (ALTURA + VAO_VETOR);
         m.k(chaves[i].clone()).caixa(x, ly, wk, ALTURA, k);
         m.k(format!("{}.v", chaves[i]))
-            .caixa(x + wk, ly, wv, ALTURA, v);
+            .caixa(x + wk + EMENDA, ly, wv, ALTURA, v);
     }
 }
 
@@ -833,36 +1036,111 @@ pub fn xml(s: &str) -> String {
         .replace('"', "&quot;")
 }
 
-fn preenchimento(marcas: &[usize]) -> &'static str {
-    match marcas.last() {
-        Some(&i) => cor(i),
-        None => CAIXA,
+/// O caminho da moldura (`"cima"`: copo aberto em cima com o fundo
+/// arredondado; `"lados"`: as linhas de cima e de baixo; outro: retângulo).
+pub fn caminho_moldura(x: f64, y: f64, l: f64, a: f64, abertura: &str) -> String {
+    let r = 12.0_f64.min(l / 2.0).min(a / 2.0);
+    match abertura {
+        "cima" => format!(
+            "M{},{} L{},{} A{r},{r} 0 0 0 {},{} L{},{} A{r},{r} 0 0 0 {},{} L{},{}",
+            n(x),
+            n(y),
+            n(x),
+            n(y + a - r),
+            n(x + r),
+            n(y + a),
+            n(x + l - r),
+            n(y + a),
+            n(x + l),
+            n(y + a - r),
+            n(x + l),
+            n(y),
+            r = n(r)
+        ),
+        "lados" => format!(
+            "M{},{} L{},{} M{},{} L{},{}",
+            n(x),
+            n(y),
+            n(x + l),
+            n(y),
+            n(x),
+            n(y + a),
+            n(x + l),
+            n(y + a)
+        ),
+        _ => format!(
+            "M{},{} L{},{} A{r},{r} 0 0 1 {},{} L{},{} A{r},{r} 0 0 1 {},{} L{},{} A{r},{r} 0 0 1 {},{} L{},{} A{r},{r} 0 0 1 {},{} Z",
+            n(x + r),
+            n(y),
+            n(x + l - r),
+            n(y),
+            n(x + l),
+            n(y + r),
+            n(x + l),
+            n(y + a - r),
+            n(x + l - r),
+            n(y + a),
+            n(x + r),
+            n(y + a),
+            n(x),
+            n(y + a - r),
+            n(x),
+            n(y + r),
+            n(x + r),
+            n(y),
+            r = n(r)
+        ),
     }
 }
 
 impl Cena {
-    /// A cena em SVG (um documento completo).
+    /// A cena em SVG (um documento completo). As cores são as do tema claro,
+    /// para o arquivo solto; cada peça leva a classe que o editor e o app usam
+    /// para pintar com as cores do tema (claro ou escuro).
     pub fn em_svg(&self) -> String {
         let mut s = String::new();
         let _ = writeln!(
             s,
-            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}\" height=\"{h}\" viewBox=\"0 0 {w} {h}\" font-family=\"{FONTE}\" font-size=\"{t}\" fill=\"{TINTA}\">",
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"desenho-svg\" width=\"{w}\" height=\"{h}\" viewBox=\"0 0 {w} {h}\" font-family=\"{FONTE}\" font-size=\"{t}\" fill=\"{TINTA}\">",
             w = n(self.largura),
             h = n(self.altura),
             t = n(TAMANHO)
         );
         let _ = writeln!(
             s,
-            "<defs><marker id=\"ponta\" viewBox=\"0 0 10 10\" refX=\"10\" refY=\"5\" markerWidth=\"9\" markerHeight=\"9\" markerUnits=\"userSpaceOnUse\" orient=\"auto-start-reverse\"><path d=\"M0,0 L10,5 L0,10 Z\" fill=\"{TINTA}\"/></marker></defs>"
+            "<defs><marker id=\"ponta\" viewBox=\"0 0 10 10\" refX=\"10\" refY=\"5\" markerWidth=\"9\" markerHeight=\"9\" markerUnits=\"userSpaceOnUse\" orient=\"auto-start-reverse\"><path d=\"M0,0 L10,5 L0,10 Z\" class=\"d-ponta\" fill=\"{LIGACAO}\"/></marker></defs>"
         );
         let _ = writeln!(
             s,
-            "<rect x=\"0\" y=\"0\" width=\"{}\" height=\"{}\" fill=\"{FUNDO}\"/>",
+            "<rect class=\"d-fundo\" x=\"0\" y=\"0\" width=\"{}\" height=\"{}\" fill=\"{FUNDO}\"/>",
             n(self.largura),
             n(self.altura)
         );
+        // Texto de um valor: monoespaçado e um pouco mais forte, como no site.
+        let valor = |s: &mut String, cx: f64, cy: f64, t: &str, classe: &str, tinta: &str| {
+            let _ = writeln!(
+                s,
+                "<text class=\"d-texto d-valor{classe}\" x=\"{}\" y=\"{}\" text-anchor=\"middle\" font-family=\"{MONO}\" font-weight=\"600\" fill=\"{tinta}\">{}</text>",
+                n(cx),
+                n(cy + 4.5),
+                xml(t)
+            );
+        };
         for p in &self.pecas {
             match p {
+                Peca::Moldura {
+                    x,
+                    y,
+                    largura,
+                    altura,
+                    abertura,
+                } => {
+                    let _ = writeln!(
+                        s,
+                        "<path class=\"d-moldura\" d=\"{}\" fill=\"none\" stroke=\"{MOLDURA}\" stroke-width=\"1.5\" stroke-linecap=\"round\"/>",
+                        caminho_moldura(*x, *y, *largura, *altura, abertura)
+                    );
+                }
                 Peca::Caixa {
                     x,
                     y,
@@ -871,61 +1149,84 @@ impl Cena {
                     texto,
                     marcas,
                     tipo,
-                } => match tipo {
-                    TipoCaixa::Etiqueta => {
+                } => {
+                    let (cx, cy) = (x + largura / 2.0, y + altura / 2.0);
+                    let caixa = |s: &mut String,
+                                 classe: &str,
+                                 fundo: &str,
+                                 borda: &str,
+                                 extra: &str| {
                         let _ = writeln!(
                             s,
-                            "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" rx=\"3\" fill=\"{FUNDO}\"/>",
-                            n(*x),
-                            n(*y),
-                            n(*largura),
-                            n(*altura)
-                        );
-                        let _ = writeln!(
-                            s,
-                            "<text x=\"{}\" y=\"{}\" text-anchor=\"middle\" font-size=\"11\">{}</text>",
-                            n(x + largura / 2.0),
-                            n(y + altura / 2.0 + 4.0),
-                            xml(texto)
-                        );
-                    }
-                    TipoCaixa::Ponteiro => {
-                        let _ = writeln!(
-                            s,
-                            "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"{CAIXA}\" stroke=\"{TINTA}\" stroke-width=\"1.2\"/>",
-                            n(*x),
-                            n(*y),
-                            n(*largura),
-                            n(*altura)
-                        );
-                        let _ = writeln!(
-                            s,
-                            "<circle cx=\"{}\" cy=\"{}\" r=\"3\" fill=\"{TINTA}\"/>",
-                            n(x + largura / 2.0),
-                            n(y + altura / 2.0)
-                        );
-                    }
-                    TipoCaixa::Valor => {
-                        let _ = writeln!(
-                            s,
-                            "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" rx=\"2\" fill=\"{}\" stroke=\"{TINTA}\" stroke-width=\"1.2\"/>",
+                            "<rect class=\"{classe}\" x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" rx=\"{}\" fill=\"{fundo}\" stroke=\"{borda}\" stroke-width=\"1.2\"{extra}/>",
                             n(*x),
                             n(*y),
                             n(*largura),
                             n(*altura),
-                            preenchimento(marcas)
+                            n(RAIO)
                         );
-                        if !texto.is_empty() {
+                    };
+                    match (tipo, marcas.last()) {
+                        (TipoCaixa::Etiqueta, _) => {
                             let _ = writeln!(
                                 s,
-                                "<text x=\"{}\" y=\"{}\" text-anchor=\"middle\">{}</text>",
-                                n(x + largura / 2.0),
-                                n(y + altura / 2.0 + 4.5),
+                                "<rect class=\"d-etiqueta\" x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" rx=\"4\" fill=\"{FUNDO}\"/>",
+                                n(*x),
+                                n(*y),
+                                n(*largura),
+                                n(*altura)
+                            );
+                            let _ = writeln!(
+                                s,
+                                "<text class=\"d-texto d-pequeno\" x=\"{}\" y=\"{}\" text-anchor=\"middle\" font-size=\"11\" fill=\"{CINZA}\">{}</text>",
+                                n(cx),
+                                n(cy + 4.0),
                                 xml(texto)
                             );
                         }
+                        (TipoCaixa::Ponteiro, _) => {
+                            caixa(&mut s, "d-caixa", CAIXA, CONTORNO, "");
+                            let _ = writeln!(
+                                s,
+                                "<circle class=\"d-ponto\" cx=\"{}\" cy=\"{}\" r=\"3\" fill=\"{LIGACAO}\"/>",
+                                n(cx),
+                                n(cy)
+                            );
+                        }
+                        (_, Some(&i)) => {
+                            let (classe, borda) = if *tipo == TipoCaixa::Livre {
+                                ("d-destaque d-livre", " stroke-dasharray=\"4 3\"")
+                            } else {
+                                ("d-destaque", "")
+                            };
+                            caixa(&mut s, classe, cor(i), CONTORNO, borda);
+                            if !texto.is_empty() {
+                                valor(&mut s, cx, cy, texto, " d-sobre-destaque", TINTA);
+                            }
+                        }
+                        (TipoCaixa::Livre, None) => {
+                            caixa(
+                                &mut s,
+                                "d-livre",
+                                "none",
+                                MOLDURA,
+                                " stroke-dasharray=\"4 3\"",
+                            );
+                        }
+                        (TipoCaixa::Ativo, None) => {
+                            caixa(&mut s, "d-ativo", ATIVO_FUNDO, ATIVO_BORDA, "");
+                            if !texto.is_empty() {
+                                valor(&mut s, cx, cy, texto, "", TINTA);
+                            }
+                        }
+                        (TipoCaixa::Valor, None) => {
+                            caixa(&mut s, "d-caixa", CAIXA, CONTORNO, "");
+                            if !texto.is_empty() {
+                                valor(&mut s, cx, cy, texto, "", TINTA);
+                            }
+                        }
                     }
-                },
+                }
                 Peca::Circulo {
                     cx,
                     cy,
@@ -934,30 +1235,35 @@ impl Cena {
                     marcas,
                     cor: c,
                 } => {
-                    let (fundo, tinta) = match c {
-                        Some(CorNo::Vermelho) => ("#c0392b", "#ffffff"),
-                        Some(CorNo::Preto) => ("#222222", "#ffffff"),
-                        None => (preenchimento(marcas), TINTA),
-                    };
-                    let borda = if c.is_some() && !marcas.is_empty() {
-                        format!(" stroke-width=\"3.5\" stroke=\"{}\"", preenchimento(marcas))
-                    } else {
-                        format!(" stroke-width=\"1.2\" stroke=\"{TINTA}\"")
+                    let destaque = marcas.last().map(|&i| cor(i));
+                    let (classe, fundo, borda, largura) = match (c, destaque) {
+                        (Some(CorNo::Vermelho), Some(d)) => {
+                            ("d-no-vermelho d-com-destaque", "#c0392b", d, 3.5)
+                        }
+                        (Some(CorNo::Preto), Some(d)) => {
+                            ("d-no-preto d-com-destaque", "#222222", d, 3.5)
+                        }
+                        (Some(CorNo::Vermelho), None) => {
+                            ("d-no-vermelho", "#c0392b", CONTORNO, 1.2)
+                        }
+                        (Some(CorNo::Preto), None) => ("d-no-preto", "#222222", CONTORNO, 1.2),
+                        (None, Some(d)) => ("d-destaque", d, CONTORNO, 1.2),
+                        (None, None) => ("d-caixa", CAIXA, CONTORNO, 1.2),
                     };
                     let _ = writeln!(
                         s,
-                        "<circle cx=\"{}\" cy=\"{}\" r=\"{}\" fill=\"{fundo}\"{borda}/>",
+                        "<circle class=\"{classe}\" cx=\"{}\" cy=\"{}\" r=\"{}\" fill=\"{fundo}\" stroke=\"{borda}\" stroke-width=\"{}\"/>",
                         n(*cx),
                         n(*cy),
-                        n(*r)
+                        n(*r),
+                        n(largura)
                     );
-                    let _ = writeln!(
-                        s,
-                        "<text x=\"{}\" y=\"{}\" text-anchor=\"middle\" fill=\"{tinta}\">{}</text>",
-                        n(*cx),
-                        n(cy + 4.5),
-                        xml(texto)
-                    );
+                    let (extra, tinta) = match (c, destaque) {
+                        (Some(_), _) => (" d-claro", "#ffffff"),
+                        (None, Some(_)) => (" d-sobre-destaque", TINTA),
+                        (None, None) => ("", TINTA),
+                    };
+                    valor(&mut s, *cx, *cy, texto, extra, tinta);
                 }
                 Peca::Linha {
                     pontos,
@@ -973,12 +1279,17 @@ impl Cena {
                         })
                         .collect();
                     let traco = match marcas.last() {
-                        Some(&i) => format!("stroke=\"{}\" stroke-width=\"3\"", cor(i)),
-                        None => format!("stroke=\"{TINTA}\" stroke-width=\"1.3\""),
+                        Some(&i) => format!(
+                            "class=\"d-linha-destaque\" stroke=\"{}\" stroke-width=\"3\"",
+                            cor(i)
+                        ),
+                        None => {
+                            format!("class=\"d-linha\" stroke=\"{LIGACAO}\" stroke-width=\"1.3\"")
+                        }
                     };
                     let _ = writeln!(
                         s,
-                        "<path d=\"{}\" fill=\"none\" {traco}{}{}/>",
+                        "<path {traco} d=\"{}\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"{}{}/>",
                         d.join(" "),
                         if *seta {
                             " marker-end=\"url(#ponta)\""
@@ -998,11 +1309,20 @@ impl Cena {
                     texto,
                     ancora,
                     pequeno,
+                    ativo,
                 } => {
-                    let extra = if *pequeno {
-                        format!(" font-size=\"11\" fill=\"{CINZA}\"")
+                    let (classe, extra) = if *ativo {
+                        (
+                            "d-texto d-rotulo",
+                            format!(" font-family=\"{MONO}\" font-size=\"12\" font-weight=\"500\" fill=\"{VERDE}\""),
+                        )
+                    } else if *pequeno {
+                        (
+                            "d-texto d-pequeno",
+                            format!(" font-size=\"11\" fill=\"{CINZA}\""),
+                        )
                     } else {
-                        String::new()
+                        ("d-texto", String::new())
                     };
                     let ancora = if *ancora == "start" {
                         String::new()
@@ -1011,7 +1331,7 @@ impl Cena {
                     };
                     let _ = writeln!(
                         s,
-                        "<text x=\"{}\" y=\"{}\"{ancora}{extra}>{}</text>",
+                        "<text class=\"{classe}\" x=\"{}\" y=\"{}\"{ancora}{extra}>{}</text>",
                         n(*x),
                         n(*y),
                         xml(texto)
@@ -1049,6 +1369,53 @@ mod testes {
         assert!(svg.starts_with("<svg xmlns"));
         assert_eq!(svg.matches("<rect").count(), 3, "{svg}");
         assert!(svg.contains(">3</text>") && svg.contains(">1</text>"));
+    }
+
+    /// Toda peça do SVG leva a classe que o tema pinta, e o fundo claro fixo
+    /// é só o do arquivo solto: na tela ele fica transparente (d-fundo).
+    #[test]
+    fn svg_segue_o_tema_por_classes() {
+        let d = desenho(Corpo::Pilha(vec![Elemento::novo("1"), Elemento::novo("2")]));
+        let svg = d.em_svg();
+        assert!(svg.contains("class=\"desenho-svg\""), "{svg}");
+        assert!(svg.contains("<rect class=\"d-fundo\""), "{svg}");
+        for linha in svg.lines().filter(|l| {
+            l.starts_with("<rect")
+                || l.starts_with("<text")
+                || l.starts_with("<path")
+                || l.starts_with("<circle")
+        }) {
+            assert!(
+                linha.contains(" class=\"d-"),
+                "peça sem classe do tema: {linha}"
+            );
+        }
+        assert_eq!(
+            svg.matches("class=\"d-ativo\"").count(),
+            1,
+            "o topo em verde: {svg}"
+        );
+        assert!(
+            svg.contains("class=\"d-moldura\""),
+            "o copo da pilha: {svg}"
+        );
+        assert!(svg.contains("← topo"), "{svg}");
+    }
+
+    #[test]
+    fn fila_circular_marca_lugares_livres_e_a_volta() {
+        let d = desenho(Corpo::FilaCircular {
+            itens: vec![Elemento::novo(""), Elemento::novo("7"), Elemento::novo("8")],
+            inicio: 1,
+            quantidade: 2,
+        });
+        let svg = d.em_svg();
+        assert_eq!(svg.matches("class=\"d-livre\"").count(), 1, "{svg}");
+        assert_eq!(svg.matches("class=\"d-ativo\"").count(), 1, "{svg}");
+        assert!(
+            svg.contains("volta ao 0") && svg.contains(">frente<") && svg.contains(">fim<"),
+            "{svg}"
+        );
     }
 
     #[test]

@@ -34,6 +34,7 @@ fn compativel(t: &Tipo, papel: Papel) -> bool {
         Papel::No | Papel::LigacaoDoNo => matches!(t, Tipo::Objeto(_) | Tipo::Nulo),
         Papel::Dicionario => matches!(t, Tipo::Dicionario(..)),
         Papel::Logico => matches!(t, Tipo::Logico),
+        Papel::Inteiro => matches!(t, Tipo::Inteiro),
         Papel::VetorDeInteiros => {
             matches!(t, Tipo::Vetor(x) if livre(x) || matches!(**x, Tipo::Inteiro))
         }
