@@ -9,13 +9,13 @@ use gandr_diagnosticos::{Diagnostico, Span};
 impl<'a> Parser<'a> {
     /// `{ a, b como c }`: nomes de um `importar` ou de um `exportar`.
     pub(super) fn nomes_importados(&mut self, o_que: &str) -> R<Vec<(String, Span, Decl)>> {
-        let abre = self.avancar().span;
+        let abre = self.pular();
         self.ignora_nl += 1;
         let mut nomes = Vec::new();
         while !self.eh(&Tk::FechaChave) {
             let (n, s) = self.esperar_nome(o_que)?;
             let (apelido, sa) = if self.eh_palavra("como") {
-                self.avancar();
+                self.pular();
                 self.esperar_nome("o novo nome")?
             } else {
                 (n.clone(), s)
@@ -45,7 +45,7 @@ impl<'a> Parser<'a> {
     pub(super) fn reexportar(&mut self, inicio: Span) -> R<Instr> {
         let nomes = self.nomes_importados("o nome a exportar")?;
         let dentro = if self.eh_palavra("de") {
-            self.avancar();
+            self.pular();
             let (modulo, caminho, span_modulo) = self.nome_modulo()?;
             InstrK::Importar(Importacao {
                 modulo,
@@ -71,7 +71,7 @@ impl<'a> Parser<'a> {
 
     /// `módulo nome`: dá o nome do módulo (precisa ser o nome do arquivo).
     pub(super) fn declaracao_modulo(&mut self) -> R<Instr> {
-        let inicio = self.avancar().span;
+        let inicio = self.pular();
         let (nome, span) = self.esperar_nome("o nome do módulo")?;
         self.fim_instrucao()?;
         let decl = Decl {
@@ -87,7 +87,7 @@ impl<'a> Parser<'a> {
 
     /// `importar("nome")` como expressão: devolve o módulo carregado.
     pub(super) fn importar_dinamico(&mut self) -> R<Expr> {
-        let inicio = self.avancar().span;
+        let inicio = self.pular();
         if !self.eh(&Tk::AbreParen) {
             self.diags.push(
                 Diagnostico::erro(
@@ -101,7 +101,7 @@ impl<'a> Parser<'a> {
             );
             return Err(());
         }
-        let abre = self.avancar().span;
+        let abre = self.pular();
         self.ignora_nl += 1;
         let arg = self.expressao()?;
         self.esperar_fecha(Tk::FechaParen, abre)?;

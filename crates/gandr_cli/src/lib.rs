@@ -646,10 +646,11 @@ pub fn compilar_projeto_com(
         if varios {
             ctx.novo_modulo(&m.chave);
         }
-        let a = gandr_semantica::verificar(&m.arvore, &mut ctx);
-        ctx.modulos.insert(m.chave.clone(), a.exportados.clone());
         // avisos e dicas dos módulos embutidos não são do aluno
         let embutido = eh_modulo_embutido(m);
+        ctx.sem_dicas = embutido;
+        let a = gandr_semantica::verificar(&m.arvore, &mut ctx);
+        ctx.modulos.insert(m.chave.clone(), a.exportados.clone());
         diags.extend(
             a.diagnosticos
                 .iter()
