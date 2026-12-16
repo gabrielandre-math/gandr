@@ -34,6 +34,7 @@ Para a prévia do link (WhatsApp, LinkedIn) mostrar a imagem, monte com o endere
   `executar` e `uml_gerar` (`src/gandr-wasm.ts`). As mensagens de erro saem no mesmo formato do terminal.
 - `src/assets/capturas/`: capturas da IDE em WebP, 1440 de largura. UML 2.5 de `capturas-ide-fase-5/classes-largo-*`,
   ajuda para entender o erro de `capturas-ide-fase-6/erro-*`.
+  Painel do professor (`painel-*`) recortado das telas do Moodle 4.5 de teste, as mesmas de `docs/painel-do-professor/`.
 - `src/assets/fontes/Onest-wght-latin.woff2`: subconjunto latino da Onest (`Onest-wght.ttf`, mantida como fonte),
   feito com `python3 scripts/subconjunto-fonte.py` (precisa de fonttools e brotli).
 - `public/`: favicon, ícone da tela inicial e `og.png`, gerados por `python3 scripts/gerar-icones.py` (Pillow e
