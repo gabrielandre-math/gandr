@@ -111,20 +111,22 @@ impl ExerciciosDoGandr {
         l.iter().find(|(i, _)| i == id).map(|(_, e)| e.clone())
     }
 
-    /// Corrige `codigo` (de `aluno`) no exercício `ex`, numa pilha grande.
+    /// Corrige `codigo` (de `aluno`) no exercício `ex`, numa pilha grande. O arquivo
+    /// fica numa pasta só dele, com o nome do aluno e o código como veio, para que as
+    /// linhas dos diagnósticos sejam as do código que o professor vê no painel.
     fn correcao(&self, ex: &Exercicio, codigo: &str, aluno: &str) -> Result<Correcao, String> {
-        std::fs::create_dir_all(&self.temporaria).map_err(|e| e.to_string())?;
-        let nome = format!(
-            "{}-{}.gandr",
-            gandr_lti::servidor::nome_de_arquivo(aluno),
-            gandr_lti::aleatorio::identificador(12)?
-        );
-        let arquivo = self.temporaria.join(nome);
-        let limpo = aluno.replace(['\r', '\n'], " ");
-        std::fs::write(&arquivo, format!("// aluno: {limpo}\n{codigo}"))
-            .map_err(|e| e.to_string())?;
-        let c = pilha_grande(|| corretor::corrigir_resposta(ex, &arquivo));
-        let _ = std::fs::remove_file(&arquivo);
+        let pasta = self
+            .temporaria
+            .join(gandr_lti::aleatorio::identificador(12)?);
+        std::fs::create_dir_all(&pasta).map_err(|e| e.to_string())?;
+        let arquivo = pasta.join(format!(
+            "{}.gandr",
+            gandr_lti::servidor::nome_de_arquivo(aluno)
+        ));
+        let c = std::fs::write(&arquivo, codigo)
+            .map_err(|e| e.to_string())
+            .and_then(|_| pilha_grande(|| corretor::corrigir_resposta(ex, &arquivo)));
+        let _ = std::fs::remove_dir_all(&pasta);
         c
     }
 
@@ -407,8 +409,9 @@ impl Exercicios for ExerciciosDoGandr {
     }
 
     fn similaridade(&self, id: &str, respostas: &[(String, String, String)]) -> Json {
-        let base = self.achar(id).map(|e| e.arquivo_inicial);
-        let lista: Vec<similaridade::Resposta> = respostas
+        let ex = self.achar(id);
+        let base = ex.as_ref().map(|e| e.arquivo_inicial.clone());
+        let mut lista: Vec<similaridade::Resposta> = respostas
             .iter()
             .map(|(usuario, _, codigo)| similaridade::Resposta {
                 aluno: usuario.clone(),
@@ -416,11 +419,40 @@ impl Exercicios for ExerciciosDoGandr {
                 codigo: codigo.clone(),
             })
             .collect();
-        let mut pares = similaridade::comparar(&lista, base.as_deref(), 0.5);
+        // A solução de referência entra na comparação: duas respostas que se parecem
+        // tanto entre si quanto cada uma com ela só seguiram o caminho esperado.
+        let gabarito = ex
+            .as_ref()
+            .and_then(|e| std::fs::read_to_string(e.pasta.join("professor/gabarito.gandr")).ok())
+            .filter(|g| !g.trim().is_empty());
+        let n = respostas.len();
+        if let Some(g) = &gabarito {
+            lista.push(similaridade::Resposta {
+                aluno: String::new(),
+                arquivo: "gabarito.gandr".into(),
+                codigo: g.clone(),
+            });
+        }
+        let todos = similaridade::comparar(&lista, base.as_deref(), 0.0);
+        let mut com_gabarito = vec![0.0; n];
+        for p in todos.iter().filter(|p| p.b == n && p.a < n) {
+            com_gabarito[p.a] = p.semelhanca;
+        }
+        let mut pares: Vec<_> = todos
+            .into_iter()
+            .filter(|p| p.a < n && p.b < n && p.semelhanca >= 0.5)
+            .collect();
+        // tão perto da solução de referência quanto uma da outra (5 pontos de folga)
+        let como_gabarito = |p: &similaridade::Par| {
+            gabarito.is_some() && com_gabarito[p.a].min(com_gabarito[p.b]) + 0.05 >= p.semelhanca
+        };
+        // os pares que fogem do caminho esperado vêm primeiro
         pares.sort_by(|a, b| {
-            b.semelhanca
-                .partial_cmp(&a.semelhanca)
-                .unwrap_or(std::cmp::Ordering::Equal)
+            como_gabarito(a).cmp(&como_gabarito(b)).then(
+                b.semelhanca
+                    .partial_cmp(&a.semelhanca)
+                    .unwrap_or(std::cmp::Ordering::Equal),
+            )
         });
         let pessoa = |i: usize| {
             let (u, n, c) = &respostas[i];
@@ -454,6 +486,7 @@ impl Exercicios for ExerciciosDoGandr {
                     .com("a", pessoa(p.a))
                     .com("b", pessoa(p.b))
                     .com("semelhanca", p.semelhanca)
+                    .com("como_gabarito", como_gabarito(p))
                     .com("trechos", trechos)
             })
             .collect();
@@ -755,7 +788,12 @@ fn resumo(c: &Correcao) -> String {
         ));
     }
     for o in c.observacoes.iter().take(3) {
-        partes.push(format!("{}.", o.trim_end_matches('.')));
+        // cada observação vira uma frase: "Não compilou (...)."
+        let o = o.trim().trim_end_matches('.');
+        let mut letras = o.chars();
+        if let Some(primeira) = letras.next() {
+            partes.push(format!("{}{}.", primeira.to_uppercase(), letras.as_str()));
+        }
     }
     if partes.is_empty() {
         partes.push(format!("Nota {}.", corretor::numero_br(c.nota)));
@@ -1010,5 +1048,56 @@ mod testes {
         let pares = j.obter("pares").and_then(Json::lista).unwrap();
         assert_eq!(pares.len(), 1, "{}", j.escrever());
         assert!(pares[0].obter("semelhanca").and_then(Json::numero).unwrap() > 0.8);
+        // sem solução de referência no exercício, nenhum par passa por caminho esperado
+        assert_eq!(
+            pares[0].obter("como_gabarito").and_then(Json::logico),
+            Some(false),
+            "{}",
+            j.escrever()
+        );
+        // com a solução de referência (a do currículo de Algoritmos 1)
+        let raiz = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let toml = format!(
+            "[ferramenta]\nendereco = \"https://gandr.exemplo.edu\"\ndados = \"{}\"\n\n[[plataforma]]\nemissor = \"https://moodle.exemplo.edu\"\ncliente = \"c\"\nautorizacao = \"https://moodle.exemplo.edu/a\"\ntoken = \"https://moodle.exemplo.edu/t\"\njwks = \"https://moodle.exemplo.edu/j\"\n\n[[exercicio]]\nid = \"soma\"\narquivo = \"{}\"\n",
+            std::env::temp_dir().join("gandr-sem-dados").display(),
+            raiz.join("exercicios/algoritmos1/05_lacos/01_soma_1_a_n/exercicio.toml").display()
+        );
+        let ex = ExerciciosDoGandr::ler(&Config::de_texto(&toml, &raiz).unwrap()).unwrap();
+        let a = "var n = leia.inteiro()\nvar total = 0\npara i de 1 até n {\n    total += i\n}\nescreva(total)\n";
+        let b = "var n = leia.inteiro()\nvar acumulado = 0\npara k de 1 até n {\n    acumulado += k\n}\nescreva(acumulado)\n";
+        let r = vec![
+            ("u1".to_string(), "Ana".to_string(), a.to_string()),
+            ("u2".to_string(), "Bia".to_string(), b.to_string()),
+        ];
+        let j = ex.similaridade("soma", &r);
+        let pares = j.obter("pares").and_then(Json::lista).unwrap();
+        assert_eq!(pares.len(), 1, "{}", j.escrever());
+        // as duas seguem a solução de referência: o par aparece, mas não como suspeito
+        assert_eq!(
+            pares[0].obter("como_gabarito").and_then(Json::logico),
+            Some(true),
+            "{}",
+            j.escrever()
+        );
+        // um caminho incomum repetido por duas pessoas continua suspeito
+        let c = "var n = leia.inteiro()\nvar v: inteiro[] = []\nenquanto v.tamanho() < n {\n    v.adicionar(leia.inteiro())\n}\nvar t = 0\nvar j = v.tamanho() - 1\nenquanto j >= 0 {\n    t = t + v[j]\n    j = j - 1\n}\nescreva(t)\n";
+        let d = c
+            .replace("var t ", "var acc ")
+            .replace("t = t +", "acc = acc +")
+            .replace("escreva(t)", "escreva(acc)")
+            .replace("j", "k");
+        let r = vec![
+            ("u1".to_string(), "Ana".to_string(), c.to_string()),
+            ("u2".to_string(), "Bia".to_string(), d.clone()),
+        ];
+        let j = ex.similaridade("soma", &r);
+        let pares = j.obter("pares").and_then(Json::lista).unwrap();
+        assert_eq!(pares.len(), 1, "{}", j.escrever());
+        assert_eq!(
+            pares[0].obter("como_gabarito").and_then(Json::logico),
+            Some(false),
+            "{}",
+            j.escrever()
+        );
     }
 }
