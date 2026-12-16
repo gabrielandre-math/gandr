@@ -10,7 +10,6 @@ import { GP, GE, GC, GD, type Projeto, type Arquivo, type Exemplo, type Trecho }
 import * as ed from './editor/editor';
 import { baixar, lerArquivo, lembrar, recordar, nomeDeArquivo, hash, nomeBase, semAcentos, copiar, escolherArquivo, plural } from './util';
 
-const MAX_PASSOS_RASTRO = 5000;
 const LIMITE_EXECUCAO = 200000000;
 export const NIVEIS = ['completo', 'algoritmos1', 'algoritmos2', 'poo', 'estruturas'];
 const PESO: Record<string, number> = { dica: 1, aviso: 2, erro: 3 };
@@ -593,6 +592,7 @@ export function mostrarAba(nome: Aba) {
   definir({ painel: chave });
   if (chave === 'Diagramas') desenharDiagrama();
   if (chave === 'Terminal') abrirTerminal();
+  if (chave === 'Mesa') void carregarMesa();
 }
 
 // ===== execução ==============================================================================
@@ -728,8 +728,13 @@ export function parar() {
 
 // ===== passo a passo =========================================================================
 
-function passoFinal(r: any) {
-  const ultimo = r.passos[r.passos.length - 1];
+interface Gravacao {
+  saida?: string;
+  erro?: any;
+  truncado?: boolean;
+}
+
+function passoFinal(r: Gravacao, ultimo: any) {
   const escrito = (r.saida || '').slice((ultimo.saida || '').length).replace(/\n$/, '');
   const fatos: string[] = [];
   if (escrito) {
@@ -742,15 +747,98 @@ function passoFinal(r: any) {
   return {
     ...ultimo,
     fim: true,
+    passo: (ultimo.passo ?? 0) + 1,
     linha: r.erro && r.erro.linha ? r.erro.linha : ultimo.linha,
     saida: r.saida || '',
     explicacao: `linha ${ultimo.linha}: ${fatos.join('; ')}`,
   };
 }
 
+// Os passos ficam no núcleo, no trabalhador de execução; a página guarda só
+// os que já pediu. Cada pedido traz uma janela em volta do passo, para andar
+// com as setas sem esperar, e só o último passo pedido é carregado: arrastar
+// a barra num programa de milhões de passos não enfileira pedidos.
+const PASSOS_POR_PEDIDO = 64;
+const MAXIMO_GUARDADOS = 4096;
+let gravacao: (Gravacao & { id: number }) | null = null;
+let idGravacao = 0;
+const guardados = new Map<number, any>();
+let pedindoPassos = false;
+
+function guardar(k: number, passo: any) {
+  guardados.delete(k);
+  guardados.set(k, passo);
+  if (guardados.size > MAXIMO_GUARDADOS) guardados.delete(guardados.keys().next().value as number);
+}
+
+/** O passo `k` já carregado (o último, o final, é montado aqui). */
+function passoGuardado(k: number): any | undefined {
+  const r = ler().rastro;
+  if (!r || !gravacao || k < 0) return undefined;
+  if (k === r.gravados) {
+    const ultimo = guardados.get(k - 1);
+    return ultimo ? passoFinal(gravacao, ultimo) : undefined;
+  }
+  return guardados.get(k);
+}
+
+function gravacaoPerdida() {
+  pararReproducao();
+  definir({ avisoRastro: 'A gravação foi descartada (o programa foi parado ou o editor recomeçou). Clique em Passo a passo de novo.' });
+}
+
+/** Pede ao núcleo a janela que cobre o passo pedido, se faltar. */
+async function carregarPassos() {
+  if (pedindoPassos) return;
+  pedindoPassos = true;
+  try {
+    for (;;) {
+      const r = ler().rastro;
+      if (!r) return;
+      const k = ler().passo;
+      const precisa = [k, k - 1].filter((x) => x >= 0 && x < r.gravados && !guardados.has(x));
+      if (k === r.gravados && !guardados.has(k - 1)) precisa.push(k - 1);
+      if (!precisa.length) {
+        mostrarPassoGuardado();
+        return;
+      }
+      const alvo = Math.min(...precisa);
+      // andando para trás, a janela fica antes do passo; para a frente, depois
+      const paraTras = guardados.has(alvo + 1) || guardados.has(alvo + 2);
+      const de = paraTras ? Math.max(0, alvo - PASSOS_POR_PEDIDO + 2) : alvo;
+      const id = r.id;
+      let resposta: any;
+      try {
+        resposta = await execucao.chamar('viagemPassos', de, PASSOS_POR_PEDIDO);
+      } catch (e) {
+        if (ler().rastro?.id === id) gravacaoPerdida();
+        return;
+      }
+      if (ler().rastro?.id !== id) return;
+      const passos = Array.isArray(resposta.passos) ? resposta.passos : [];
+      if (!passos.length) return;
+      for (const p of passos) guardar(p.passo, p);
+    }
+  } finally {
+    pedindoPassos = false;
+  }
+}
+
+function mostrarPassoGuardado() {
+  const n = ler().passo;
+  const passo = passoGuardado(n);
+  if (!passo) return;
+  definir({ passoVisto: passo, passoAntes: n > 0 ? passoGuardado(n - 1) ?? null : null });
+  if (passo.arquivo && passo.arquivo !== atual().ativo) abrirAba(passo.arquivo);
+  arquivoDestacado = passo.arquivo || atual().ativo;
+  if (!ler().avisoRastro.startsWith('O código mudou')) ed.destacarLinha(passo.linha || null);
+}
+
 function limparMemoria() {
   pararReproducao();
-  definir({ rastro: null, passo: 0, avisoRastro: '' });
+  gravacao = null;
+  guardados.clear();
+  definir({ rastro: null, passo: 0, passoVisto: null, passoAntes: null, mesa: null, avisoRastro: '' });
   ed.destacarLinha(null);
 }
 
@@ -761,7 +849,7 @@ export async function passoAPasso() {
   definirRodando(true, 'Gravando os passos...');
   definir({ avisoRastro: '' });
   try {
-    const r = await execucao.chamar('rastrearProjeto', GP().paraVm(p), ler().entrada, MAX_PASSOS_RASTRO);
+    const r = await execucao.chamar('viagemGravar', GP().paraVm(p), ler().entrada, 0);
     if (!r.compilou) {
       mostrarAba('Saida');
       definir({ saida: [], caixaErro: { tipo: 'compilacao', erros: (r.diagnosticos || []).filter((d: Diagnostico) => d.severidade === 'erro') } });
@@ -769,19 +857,22 @@ export async function passoAPasso() {
       limparMemoria();
       return;
     }
+    limparMemoria();
     definir({ saida: r.saida ? [{ tipo: 'saida', texto: r.saida }] : [], caixaErro: r.erro ? caixaDeExecucao(r) : null });
     marcarErroDeExecucao(r);
-    const passos = Array.isArray(r.passos) ? r.passos.slice() : [];
-    if (passos.length) passos.push(passoFinal(r));
+    const gravados = Number(r.total) || 0;
+    const id = ++idGravacao;
+    gravacao = { id, saida: r.saida, erro: r.erro, truncado: r.truncado };
     definir({
-      rastro: { passos, saida: r.saida, erro: r.erro, truncado: r.truncado, gravados: r.passos.length },
+      rastro: { id, total: gravados ? gravados + 1 : 0, saida: r.saida, erro: r.erro, truncado: r.truncado, gravados },
       passo: 0,
-      avisoRastro: r.truncado ? `Só os primeiros ${r.passos.length} passos foram gravados. Para ver mais, diminua o programa ou a entrada.` : '',
+      avisoRastro: r.truncado ? `Só os primeiros ${gravados.toLocaleString('pt-BR')} passos foram gravados. Para ver mais, diminua o programa ou a entrada.` : '',
     });
-    if (passos.length) irParaPasso(0);
+    if (gravados) irParaPasso(0);
     else aviso('O programa não tem passos para mostrar.');
-    definirRodando(false, `Gravados ${r.passos.length} passos. Use as setas para andar no tempo.`);
-    mostrarAba('Memoria');
+    definirRodando(false, `Gravados ${gravados.toLocaleString('pt-BR')} passos. Use as setas para andar no tempo.`);
+    if (ler().painel !== 'Mesa') mostrarAba('Memoria');
+    else carregarMesa();
   } catch (e) {
     if ((e as ErroParado).parado) definirRodando(false, 'Gravação interrompida.');
     else definirRodando(false, `Falha: ${(e as Error).message}`, 'ruim');
@@ -790,13 +881,11 @@ export async function passoAPasso() {
 
 export function irParaPasso(i: number) {
   const r = ler().rastro;
-  if (!r || !r.passos.length) return;
-  const n = Math.max(0, Math.min(i, r.passos.length - 1));
+  if (!r || !r.total) return;
+  const n = Math.max(0, Math.min(Math.round(i), r.total - 1));
   definir({ passo: n });
-  const passo = r.passos[n];
-  if (passo.arquivo && passo.arquivo !== atual().ativo) abrirAba(passo.arquivo);
-  arquivoDestacado = passo.arquivo || atual().ativo;
-  if (!ler().avisoRastro.startsWith('O código mudou')) ed.destacarLinha(passo.linha || null);
+  if (passoGuardado(n) && (n === 0 || passoGuardado(n - 1))) mostrarPassoGuardado();
+  else void carregarPassos();
 }
 
 export const andarPasso = (d: number) => irParaPasso(ler().passo + d);
@@ -813,13 +902,69 @@ export function alternarReproducao() {
   if (ler().tocando) return pararReproducao();
   const r = ler().rastro;
   if (!r) return;
-  if (ler().passo >= r.passos.length - 1) irParaPasso(0);
+  if (ler().passo >= r.total - 1) irParaPasso(0);
   definir({ tocando: true });
   relogioReproducao = setInterval(() => {
     const rr = ler().rastro;
-    if (!rr || ler().passo >= rr.passos.length - 1) return pararReproducao();
+    if (!rr || ler().passo >= rr.total - 1) return pararReproducao();
     andarPasso(1);
   }, 650);
+}
+
+// ===== teste de mesa =========================================================================
+
+const LINHAS_POR_PEDIDO_MESA = 200;
+/** Linhas mostradas na tabela; o resto vai no CSV. */
+export const MAXIMO_LINHAS_MESA = 5000;
+
+/** Carrega as primeiras linhas do teste de mesa (ou as próximas). */
+export async function carregarMesa(mais = false) {
+  const r = ler().rastro;
+  if (!r || !r.gravados) return;
+  let m = ler().mesa;
+  if (m && m.rastro !== r.id) m = null;
+  if (m && (m.carregando || (mais ? m.proximo === null : true))) return;
+  if (m && m.linhas.length >= MAXIMO_LINHAS_MESA) return;
+  const de = m ? m.proximo ?? 0 : 0;
+  const base = m || { rastro: r.id, linhas: [], colunas: [], proximo: 0, carregando: false };
+  definir({ mesa: { ...base, carregando: true } });
+  try {
+    const resposta = await execucao.chamar('viagemMesa', de, LINHAS_POR_PEDIDO_MESA);
+    const atualM = ler().mesa;
+    if (!atualM || atualM.rastro !== r.id) return;
+    const linhas = atualM.linhas.concat(resposta.linhas || []);
+    const colunas = atualM.colunas.slice();
+    for (const l of resposta.linhas || []) for (const v of l.valores) if (!colunas.includes(v.coluna)) colunas.push(v.coluna);
+    const proximo = typeof resposta.proximo === 'number' ? resposta.proximo : null;
+    definir({ mesa: { rastro: r.id, linhas, colunas, proximo, carregando: false } });
+    // trechos longos sem mudanças: continua até achar linhas
+    if (proximo !== null && !(resposta.linhas || []).length) void carregarMesa(true);
+  } catch {
+    const atualM = ler().mesa;
+    if (atualM && atualM.rastro === r.id) definir({ mesa: { ...atualM, carregando: false } });
+    gravacaoPerdida();
+  }
+}
+
+/** Mostra no editor a linha que fez a mudança e anda até aquele passo. */
+export function irParaLinhaDaMesa(l: { passo: number; linha: number; arquivo: string }) {
+  irParaPasso(l.passo);
+  if (l.arquivo && l.arquivo !== atual().ativo) abrirAba(l.arquivo);
+  ed.destacarLinha(l.linha || null);
+}
+
+export async function exportarMesa() {
+  if (!ler().rastro) return aviso('Rode o passo a passo primeiro.');
+  try {
+    const r = await execucao.chamar('viagemCsv');
+    const nome = nomeDeArquivo(nomeBase(atual().principal || 'programa').replace(/\.gandr$/, ''));
+    // a marca no começo faz as planilhas lerem os acentos como UTF-8
+    avisarSalvo(baixar(`${nome}-teste-de-mesa.csv`, '\ufeff' + r.csv, 'text/csv;charset=utf-8'), (onde) =>
+      r.completo ? `Teste de mesa salvo: ${onde}` : `Teste de mesa salvo com as primeiras ${Number(r.linhas).toLocaleString('pt-BR')} linhas: ${onde}`,
+    );
+  } catch {
+    gravacaoPerdida();
+  }
 }
 
 // ===== formatar ==============================================================================

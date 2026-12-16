@@ -34,7 +34,7 @@ export type CaixaDeErro =
   | { tipo: 'compilacao'; erros: Diagnostico[]; titulo?: string }
   | { tipo: 'execucao'; erro: ErroDoPrograma; diagnosticos: Diagnostico[]; titulo?: string };
 
-export const ABAS = ['Saida', 'Problemas', 'Memoria', 'Diagramas', 'Terminal', 'Testes', 'Exercicio'] as const;
+export const ABAS = ['Saida', 'Problemas', 'Memoria', 'Mesa', 'Diagramas', 'Terminal', 'Testes', 'Exercicio'] as const;
 export type Aba = (typeof ABAS)[number];
 
 export interface Preferencias {
@@ -47,12 +47,41 @@ export interface Preferencias {
   painel: string;
 }
 
+/**
+ * A gravação do passo a passo. Os passos ficam no núcleo (no trabalhador de
+ * execução) e vêm aos pedaços: `total` conta os gravados mais o passo final.
+ */
 export interface Rastro {
-  passos: any[];
+  id: number;
+  total: number;
   saida?: string;
   erro?: ErroDoPrograma;
   truncado?: boolean;
   gravados: number;
+}
+
+/** Uma célula do teste de mesa: o valor como aparece no código. */
+export interface CelulaMesa {
+  coluna: string;
+  texto: string;
+  grade?: { tipo: 'vetor'; itens: string[] } | { tipo: 'matriz'; linhas: string[][] };
+}
+
+/** Uma linha do teste de mesa: o que a linha de código mudou ou escreveu. */
+export interface LinhaMesa {
+  passo: number;
+  linha: number;
+  arquivo: string;
+  valores: CelulaMesa[];
+  saida: string;
+}
+
+export interface Mesa {
+  rastro: number;
+  linhas: LinhaMesa[];
+  colunas: string[];
+  proximo: number | null;
+  carregando: boolean;
 }
 
 export interface LinhaTerminal {
@@ -134,6 +163,10 @@ export interface Estado {
 
   rastro: Rastro | null;
   passo: number;
+  /** O passo mostrado e o anterior (o painel compara os dois). */
+  passoVisto: any | null;
+  passoAntes: any | null;
+  mesa: Mesa | null;
   avisoRastro: string;
   tocando: boolean;
 
@@ -203,6 +236,9 @@ export const useEstado = create<Estado>(() => ({
   explicacao: null,
   rastro: null,
   passo: 0,
+  passoVisto: null,
+  passoAntes: null,
+  mesa: null,
   avisoRastro: '',
   tocando: false,
   diagramaOpcoes: [],

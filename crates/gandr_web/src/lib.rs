@@ -18,6 +18,7 @@ pub mod entrada_web;
 pub mod projeto;
 pub mod terminal;
 pub mod testador_web;
+pub mod viagem_web;
 
 use std::cell::RefCell;
 use std::path::Path;
@@ -37,6 +38,7 @@ pub use entrada_web::executar_interativo;
 pub use projeto::{Mapa, ProjetoWeb};
 pub use terminal::{repl_avaliar, repl_reiniciar};
 pub use testador_web::testar_projeto;
+pub use viagem_web::{viagem_csv, viagem_fechar, viagem_gravar, viagem_mesa, viagem_passos};
 
 /// Nome do arquivo do editor (aparece nas mensagens e no rastro).
 pub const NOME_ARQUIVO: &str = "programa.gandr";
@@ -645,3 +647,5 @@ mod testes_projeto;
 mod testes_terminal;
 #[cfg(test)]
 mod testes_testador;
+#[cfg(test)]
+mod testes_viagem;

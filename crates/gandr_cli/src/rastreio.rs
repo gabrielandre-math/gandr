@@ -406,6 +406,33 @@ pub fn retrato_json(p: &Projeto, r: &Retrato) -> (Json, Json, Json) {
     (quadros, globais, montao)
 }
 
+/// Um passo no formato do painel de memória: onde está, a explicação, a
+/// saída até ali e a memória.
+pub fn passo_json(p: &Projeto, trecho: Span, saida: &str, explicacao: String, r: &Retrato) -> Json {
+    let (m, linha, coluna) = localizar(p, trecho);
+    let (quadros, globais, montao) = retrato_json(p, r);
+    let mut j = Json::objeto()
+        .com("linha", linha)
+        .com("coluna", coluna)
+        .com(
+            "arquivo",
+            p.modulos
+                .get(m)
+                .map(|m| m.fonte.nome.clone())
+                .unwrap_or_default(),
+        )
+        .com("explicacao", explicacao)
+        .com("saida", saida)
+        .com("quadros", quadros)
+        .com("globais", globais)
+        .com("montao", montao);
+    // Estruturas marcadas com `@visualizar`, já desenhadas.
+    if let Some(ds) = crate::desenhos::desenhos_json(r) {
+        j.inserir("desenhos", ds);
+    }
+    j
+}
+
 /// O rastro inteiro em JSON:
 /// `{"arquivo", "saida", "erro", "truncado", "contadores", "passos": [...]}`.
 pub fn rastro_json(p: &Projeto, rastro: &Rastro) -> Json {
@@ -419,28 +446,13 @@ pub fn rastro_json(p: &Projeto, rastro: &Rastro) -> Json {
         .iter()
         .enumerate()
         .map(|(k, passo)| {
-            let (m, linha, coluna) = localizar(p, passo.trecho);
-            let (quadros, globais, montao) = retrato_json(p, &passo.retrato);
-            let mut j = Json::objeto()
-                .com("linha", linha)
-                .com("coluna", coluna)
-                .com(
-                    "arquivo",
-                    p.modulos
-                        .get(m)
-                        .map(|m| m.fonte.nome.clone())
-                        .unwrap_or_default(),
-                )
-                .com("explicacao", explicar(p, rastro, k))
-                .com("saida", rastro.saida.get(..passo.saida).unwrap_or(""))
-                .com("quadros", quadros)
-                .com("globais", globais)
-                .com("montao", montao);
-            // Estruturas marcadas com `@visualizar`, já desenhadas.
-            if let Some(ds) = crate::desenhos::desenhos_json(&passo.retrato) {
-                j.inserir("desenhos", ds);
-            }
-            j
+            passo_json(
+                p,
+                passo.trecho,
+                rastro.saida.get(..passo.saida).unwrap_or(""),
+                explicar(p, rastro, k),
+                &passo.retrato,
+            )
         })
         .collect();
     let erro = rastro.erro.as_ref().map(|e| {

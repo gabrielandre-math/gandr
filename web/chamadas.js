@@ -48,6 +48,14 @@
       chamada('executar_projeto', [textoDoProjeto(projeto), entrada], [n(limite)], sorteio(semente)),
     rastrearProjeto: (projeto, entrada, maxPassos, semente) =>
       chamada('rastrear_projeto', [textoDoProjeto(projeto), entrada], [n(maxPassos)], sorteio(semente)),
+    // linha do tempo de programas longos: grava uma vez e guarda no
+    // trabalhador de execução; os passos e o teste de mesa vêm aos pedaços
+    viagemGravar: (projeto, entrada, maxPassos, semente) =>
+      chamada('viagem_gravar', [textoDoProjeto(projeto), entrada], [n(maxPassos)], sorteio(semente)),
+    viagemPassos: (de, quantos) => chamada('viagem_passos', [], [n(de), n(quantos)]),
+    viagemMesa: (de, maximo) => chamada('viagem_mesa', [], [n(de), n(maximo)]),
+    viagemCsv: () => chamada('viagem_csv', []),
+    viagemFechar: () => chamada('viagem_fechar', []),
     // `leia` interativo. opcoes: { respostas (linhas já respondidas), pedirLinha
     // (quem responde aos pedidos; sem ela o programa não pergunta), semente,
     // relogio (os dois fixos para a reexecução dar o mesmo resultado) }

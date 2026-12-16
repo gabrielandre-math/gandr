@@ -107,6 +107,80 @@
     await esperar(executarPronto, 5000, 'o fim da execução');
     await capturar('4-leia-respondido');
     confere(true, 'o leia() recebeu "Ana" e o programa escreveu "Olá, Ana"');
+
+    // 5. Um programa de um milhão de passos anda para trás sem travar a tela:
+    // enquanto as setas voltam no tempo, a página continua desenhando.
+    trocarCodigo('var s = 0\npara i de 1 até 500000 {\n    s = s + 1\n}\nescreva(s)\n');
+    await dormir(300);
+    $('#btPasso').click();
+    await esperar(() => $('#mRotulo') && /de 1\.000\.00\d/.test($('#mRotulo').textContent), 60000, 'a gravação do milhão de passos');
+    confere(true, `gravou: ${$('#mRotulo').textContent}`);
+    let pior = 0;
+    let ultimo = performance.now();
+    let medindo = true;
+    const quadro = () => {
+      const agora = performance.now();
+      pior = Math.max(pior, agora - ultimo);
+      ultimo = agora;
+      if (medindo) requestAnimationFrame(quadro);
+    };
+    requestAnimationFrame(quadro);
+    const tecla = (key) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    document.activeElement && document.activeElement.blur && document.activeElement.blur();
+    tecla('End');
+    await esperar(() => /^Fim/.test($('#mRotulo').textContent) && $('#mExplicacao').textContent.includes('terminou'), 15000, 'o fim da linha do tempo');
+    const sDoPasso = () => {
+      const g = [...document.querySelectorAll('#mPilha .variavel, #mPilha [data-nome]')].find((el) => /\bs\b/.test(el.textContent));
+      return g ? g.textContent : '';
+    };
+    for (let k = 0; k < 150; k++) {
+      tecla('ArrowLeft');
+      await dormir(16);
+    }
+    await esperar(() => /Passo 999\.85\d de/.test($('#mRotulo').textContent) && !$('#mExplicacao').classList.contains('carregando'), 15000, 'o passo 150 atrás do fim');
+    // saltos longos pela barra (Home e End)
+    tecla('Home');
+    await esperar(() => /Passo 1 de/.test($('#mRotulo').textContent) && !$('#mExplicacao').classList.contains('carregando'), 15000, 'o primeiro passo');
+    tecla('End');
+    await esperar(() => /^Fim/.test($('#mRotulo').textContent), 15000, 'o fim de novo');
+    medindo = false;
+    confere(pior < 400, `a tela seguiu desenhando enquanto voltava no tempo (maior intervalo entre quadros: ${Math.round(pior)} ms)`, sDoPasso());
+    await capturar('5-milhao-de-passos');
+
+    // 6. Teste de mesa: tabela, grade do vetor e modo conferir.
+    trocarCodigo('var v = [5, 2, 8]\nvar t = v[0]\nv[0] = v[1]\nv[1] = t\nescreva(v)\n');
+    await dormir(300);
+    $('#btPasso').click();
+    await esperar(() => $('#mRotulo') && /de 6\b/.test($('#mRotulo').textContent), 15000, 'a gravação da troca');
+    $('#abaMesa').click();
+    await esperar(() => $('#mesaTabela') && $('#mesaTabela').querySelectorAll('tbody tr').length === 5, 10000, 'as 5 linhas do teste de mesa');
+    const casasMudadas = [...document.querySelectorAll('#mesaTabela .mesa-casa.mudou')].map((c) => c.textContent);
+    confere(casasMudadas.length === 2, `a grade do vetor destaca as casas trocadas (${casasMudadas.join(' | ')})`);
+    await capturar('6-mesa-claro');
+    $('#btTema').click();
+    await capturar('7-mesa-escuro');
+    $('#btTema').click();
+    $('#mesaConferir').click();
+    await esperar(() => $('#mesaTabela input'), 5000, 'as células para preencher');
+    const campos = [...document.querySelectorAll('#mesaTabela input')];
+    const respostas = ['[5, 2, 8]', '5', '[2, 2, 8]', '[2, 5, 8]', '[2, 5, 8]'];
+    const preencher = (el, valor) => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, valor);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    confere(campos.length === respostas.length, `uma célula para cada mudança e para a saída (${campos.length})`);
+    respostas.forEach((r, k) => preencher(campos[k], k === 3 ? '[2, 8, 5]' : r));
+    await dormir(100);
+    $('#btConferir').click();
+    await esperar(() => $('#mesaVeredito'), 5000, 'o veredito');
+    confere(/Linha 4 do código: v/.test($('#mesaVeredito').textContent), 'o conferir aponta a primeira célula errada e a linha que a mudou', $('#mesaVeredito').textContent);
+    confere(campos[3].closest('td').classList.contains('errada'), 'a célula errada fica marcada');
+    await capturar('8-mesa-conferir');
+    preencher(campos[3], '[2, 5, 8]');
+    await dormir(100);
+    $('#btConferir').click();
+    await esperar(() => $('#mesaVeredito') && /Tudo certo/.test($('#mesaVeredito').textContent), 5000, 'tudo certo');
+    confere(true, 'com a tabela corrigida, o conferir diz que está tudo certo');
   } catch (e) {
     confere(false, 'o roteiro parou', e && e.message ? e.message : String(e));
     linhas.push(`saída: ${JSON.stringify(saida())}`);
