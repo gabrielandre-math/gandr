@@ -391,6 +391,7 @@ code {
 }
 .app > .topo,
 .app > .faixa-erro,
+.app > .faixa-prova,
 .app > .rodape {
   flex: none;
 }
@@ -5657,4 +5658,131 @@ textarea.insp-entrada {
   font-weight: 650;
   color: var(--texto-3);
   letter-spacing: 0.05em;
+}
+
+/* ===== prova pelo Moodle e dicas do professor ===================================================== */
+
+.faixa-prova {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin: 0 8px 8px;
+  padding: 10px 12px 10px 16px;
+  border: 1px solid var(--borda);
+  border-radius: var(--r-superficie);
+  background: var(--superficie);
+}
+.faixa-prova-titulo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.faixa-prova-titulo strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--texto);
+}
+.faixa-prova-titulo span {
+  font-size: 12.5px;
+  color: var(--texto-2);
+}
+.faixa-prova-questoes {
+  display: flex;
+  gap: 2px;
+  margin: 0;
+  padding: 3px;
+  list-style: none;
+  border-radius: 10px;
+  background: var(--superficie-3);
+  flex: none;
+}
+.faixa-prova-questoes button {
+  -webkit-appearance: none;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 11px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--texto-2);
+  font: 500 13px/1.2 var(--fonte);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, color 0.15s;
+}
+.faixa-prova-questoes button:hover {
+  color: var(--texto);
+}
+.faixa-prova-questoes button.atual {
+  background: var(--superficie);
+  color: var(--texto);
+  box-shadow: 0 1px 2px rgba(22, 22, 20, 0.08);
+}
+.faixa-prova-questoes button:focus-visible {
+  outline: 2px solid var(--verde-borda);
+  outline-offset: 1px;
+}
+.faixa-prova-questoes .numero {
+  font-variant-numeric: tabular-nums;
+  color: var(--texto-3);
+}
+.faixa-prova-questoes svg {
+  color: var(--verde);
+}
+.faixa-prova-relogio {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex: none;
+  line-height: 1.1;
+}
+.faixa-prova-relogio span {
+  font-size: 11.5px;
+  color: var(--texto-3);
+}
+.faixa-prova-relogio strong {
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--texto);
+}
+.faixa-prova-relogio.pouco strong {
+  color: var(--erro);
+}
+@media (max-width: 860px) {
+  .faixa-prova {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .faixa-prova-questoes {
+    overflow-x: auto;
+    max-width: 100%;
+  }
+}
+
+.dicas-professor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+.dica-professor {
+  padding: 10px 14px;
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+  background: var(--superficie-2);
+}
+.dica-professor p {
+  margin: 0;
+  color: var(--texto);
+  line-height: 1.5;
+}
+.dica-professor .nota {
+  margin-bottom: 3px;
+  font-size: 12px;
+  color: var(--texto-3);
 }

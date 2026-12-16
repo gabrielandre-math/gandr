@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Play, Footprints, Square, WandSparkles, BookOpen, Ellipsis, Sun, Moon, SlidersHorizontal, Search, FolderOpen, FilePlus,
-  Share2, Languages, Download, Upload, FileCode, GraduationCap, ChevronDown, Pencil, Trash2, FlaskConical, Archive, Braces, FolderInput,
+  Share2, Languages, Download, Upload, FileCode, GraduationCap, ChevronDown, Pencil, Trash2, FlaskConical, Archive, Braces, FolderInput, Users,
 } from 'lucide-react';
 import { useEstado, definir } from '../estado';
 import * as c from '../controle';
@@ -55,6 +55,12 @@ function MenuProjeto() {
         </MenuItem>
         <MenuSeparador />
         <MenuItem icone={<GraduationCap size={15} />} aoEscolher={c.abrirExercicioDoComputador}>Abrir exercício (.json)</MenuItem>
+        {c.noApp && (
+          // o painel do professor, ligado ao servidor da faculdade pela chave do app
+          <MenuItem icone={<Users size={15} />} aoEscolher={() => location.assign('painel.html')}>
+            Painel do professor
+          </MenuItem>
+        )}
         <MenuSeparador />
         <MenuItem icone={<Trash2 size={15} />} aoEscolher={c.apagarProjetoAtual} perigo desligado={emExercicio}>Apagar projeto</MenuItem>
       </MenuConteudo>
@@ -91,6 +97,7 @@ export function Topo() {
   const tema = useEstado((s) => s.tema);
   const carga = useEstado((s) => s.carga);
   const exercicio = useEstado((s) => s.exercicio);
+  const emProva = useEstado((s) => s.prova !== null);
   const pronto = carga === 'pronto';
   return (
     <header className="topo">
@@ -130,11 +137,13 @@ export function Topo() {
       </div>
 
       <div className="topo-dir">
-        <Dica texto="Aprender gandr.: a linguagem em tópicos, com exemplos que rodam" teclas={['F1']}>
-          <Botao variante="fantasma" icone={<GraduationCap size={16} />} id="btAprender" aria-label="Aprender" onClick={() => abrirAprender()} onPointerEnter={prepararAprender} onFocus={prepararAprender}>
-            Aprender
-          </Botao>
-        </Dica>
+        {!emProva && (
+          <Dica texto="Aprender gandr.: a linguagem em tópicos, com exemplos que rodam" teclas={['F1']}>
+            <Botao variante="fantasma" icone={<GraduationCap size={16} />} id="btAprender" aria-label="Aprender" onClick={() => abrirAprender()} onPointerEnter={prepararAprender} onFocus={prepararAprender}>
+              Aprender
+            </Botao>
+          </Dica>
+        )}
         <MenuExemplos />
         <BotaoIcone rotulo="Formatar o código" teclas={['Shift', 'Alt', 'F']} icone={<WandSparkles size={16} />} id="btFormatar" onClick={c.formatar} disabled={!pronto} />
         <BotaoIcone rotulo="Compartilhar por link" icone={<Share2 size={16} />} id="btCompartilhar" onClick={() => definir({ dialogo: { tipo: 'compartilhar' } })} />

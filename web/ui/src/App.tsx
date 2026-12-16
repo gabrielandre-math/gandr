@@ -14,6 +14,7 @@ import { Dialogos } from './componentes/Dialogos';
 import { Paleta } from './componentes/Paleta';
 import { Guia } from './componentes/Guia';
 import { CascaAprender } from './aprender/Casca';
+import { FaixaProva } from './componentes/FaixaProva';
 
 function emCampo(el: EventTarget | null) {
   const e = el as HTMLElement | null;
@@ -140,6 +141,7 @@ export function App() {
     <Tooltip.Provider delayDuration={450} skipDelayDuration={250}>
       <div className="app">
         <Topo />
+        <FaixaProva />
         <AnimatePresence>
           {carga === 'falhou' && (
             <motion.div className="faixa-erro" role="alert" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}>
