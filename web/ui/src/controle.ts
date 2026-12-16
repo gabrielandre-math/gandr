@@ -3,12 +3,13 @@
 // leem o estado (estado.ts) e chamam as funções daqui.
 import type { EditorState } from '@codemirror/state';
 import { toast } from 'sonner';
+import { flushSync } from 'react-dom';
 import { Trabalhador, ENTRADA_BLOQUEANTE, type ErroParado } from './nucleo';
 import { NATIVO, abrirPasta, lerPasta, gravarPasta, arquivosIniciais, aoAbrirDoSistema, type PastaAberta } from './nativo';
 import { definir, ler, PREFERENCIAS_PADRAO, ABAS, type Aba, type Diagnostico, type Preferencias, type DadosExercicio, type CaixaDeErro, type LinhaTerminal } from './estado';
 import { GP, GE, GC, GD, type Projeto, type Arquivo, type Exemplo, type Trecho } from './legado';
 import * as ed from './editor/editor';
-import { baixar, lerArquivo, lembrar, recordar, nomeDeArquivo, hash, nomeBase, semAcentos, copiar, escolherArquivo, plural } from './util';
+import { baixar, lerArquivo, lembrar, recordar, nomeDeArquivo, hash, nomeBase, semAcentos, copiar, escolherArquivo, plural, teclaCtrl } from './util';
 
 const LIMITE_EXECUCAO = 200000000;
 export const NIVEIS = ['completo', 'algoritmos1', 'algoritmos2', 'poo', 'estruturas'];
@@ -33,20 +34,88 @@ function guardarPreferencias() {
   lembrar('gandr.preferencias', JSON.stringify(ler().preferencias));
 }
 
+/** Famílias de cores. Cada uma tem versão clara e escura no estilo.css ([data-familia]). */
+export const FAMILIAS: { valor: string; rotulo: string; nota: string }[] = [
+  { valor: 'gandr', rotulo: 'Gandr', nota: 'papel e tinta, verde da marca' },
+  { valor: 'grafite', rotulo: 'Grafite', nota: 'cinza frio, azul' },
+  { valor: 'areia', rotulo: 'Areia', nota: 'quente, terracota' },
+  { valor: 'oceano', rotulo: 'Oceano', nota: 'verde-azulado' },
+  { valor: 'ameixa', rotulo: 'Ameixa', nota: 'roxo discreto' },
+];
+
+export const FONTES_INTERFACE: { valor: string; rotulo: string; pilha: string }[] = [
+  { valor: 'onest', rotulo: 'Onest', pilha: "'Onest', system-ui, sans-serif" },
+  { valor: 'inter', rotulo: 'Inter', pilha: "'Inter Variable', system-ui, sans-serif" },
+  { valor: 'plex', rotulo: 'IBM Plex Sans', pilha: "'IBM Plex Sans Variable', system-ui, sans-serif" },
+  { valor: 'sistema', rotulo: 'Do sistema', pilha: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" },
+];
+
+export const FONTES_CODIGO: { valor: string; rotulo: string; pilha: string; ligaduras: boolean }[] = [
+  { valor: 'jetbrains', rotulo: 'JetBrains Mono', pilha: "'JetBrains Mono Variable', ui-monospace, monospace", ligaduras: true },
+  { valor: 'fira', rotulo: 'Fira Code', pilha: "'Fira Code Variable', ui-monospace, monospace", ligaduras: true },
+  { valor: 'source', rotulo: 'Source Code Pro', pilha: "'Source Code Pro Variable', ui-monospace, monospace", ligaduras: false },
+  { valor: 'plex-mono', rotulo: 'IBM Plex Mono', pilha: "'IBM Plex Mono', ui-monospace, monospace", ligaduras: false },
+  { valor: 'sistema', rotulo: 'Do sistema', pilha: "ui-monospace, 'SF Mono', 'Cascadia Code', Menlo, Consolas, monospace", ligaduras: false },
+];
+
+/** Põe as escolhas de aparência na página: família, fontes, ligaduras e densidade. */
+function aplicarAparencia(p: Preferencias) {
+  const raiz = document.documentElement;
+  raiz.dataset.familia = p.familia;
+  raiz.dataset.densidade = p.densidade;
+  if (p.barraSoIcones) raiz.dataset.barra = 'icones';
+  else delete raiz.dataset.barra;
+  const css = raiz.style;
+  css.setProperty('--fonte', FONTES_INTERFACE.find((f) => f.valor === p.fonteInterface)!.pilha);
+  css.setProperty('--mono', FONTES_CODIGO.find((f) => f.valor === p.fonteCodigo)!.pilha);
+  css.setProperty('--ligaduras', p.ligaduras ? 'normal' : 'none');
+}
+
 export function mudarPreferencias(mudanca: Partial<Preferencias>) {
   const p = { ...ler().preferencias, ...mudanca };
   p.tamanhoFonte = Math.min(24, Math.max(11, Math.round(Number(p.tamanhoFonte) || 14)));
   if (!NIVEIS.includes(p.nivelPadrao)) p.nivelPadrao = 'completo';
+  if (!FAMILIAS.some((f) => f.valor === p.familia)) p.familia = 'gandr';
+  if (!FONTES_INTERFACE.some((f) => f.valor === p.fonteInterface)) p.fonteInterface = 'onest';
+  if (!FONTES_CODIGO.some((f) => f.valor === p.fonteCodigo)) p.fonteCodigo = 'jetbrains';
+  if (p.densidade !== 'compacta') p.densidade = 'confortavel';
+  p.ligaduras = !!p.ligaduras;
+  p.barraSoIcones = !!p.barraSoIcones;
   definir({ preferencias: p });
   const css = document.documentElement.style;
   css.setProperty('--tam-codigo', `${p.tamanhoFonte}px`);
   css.setProperty('--altura-linha', `${Math.round(p.tamanhoFonte * 1.5)}px`);
+  aplicarAparencia(p);
   guardarPreferencias();
 }
 
 export function preferenciasPadrao() {
-  const { ultimoProjeto, painel } = ler().preferencias;
-  mudarPreferencias({ ...PREFERENCIAS_PADRAO, ultimoProjeto, painel });
+  const { ultimoProjeto, painel, guiaVisto } = ler().preferencias;
+  mudarPreferencias({ ...PREFERENCIAS_PADRAO, ultimoProjeto, painel, guiaVisto });
+}
+
+/** Abre o guia de primeiros passos no passo 1 (também pela paleta de comandos). */
+export function abrirGuia() {
+  definir({ guia: 0, dialogo: null, paleta: false });
+}
+
+/** Mostra o convite para o guia (na primeira vez, depois da abertura). */
+export function convidarParaGuia() {
+  if (ler().guia === null && !ler().preferencias.guiaVisto) definir({ guia: -1 });
+}
+
+/** Fecha o guia e lembra que já foi visto, para não aparecer de novo sozinho. */
+export function fecharGuia(concluido = false) {
+  definir({ guia: null });
+  if (!ler().preferencias.guiaVisto) mudarPreferencias({ guiaVisto: true });
+  if (concluido) toast.success('Pronto, esse é o essencial.', { description: `O guia continua em ${teclaCtrl}+K, "Mostrar o guia".` });
+  else toast('O guia fica na paleta de comandos', { description: `${teclaCtrl}+K e procure "guia".` });
+}
+
+/** Troca a família de cores com o mesmo círculo da troca de tema, nascendo de onde se clicou. */
+export function escolherFamilia(familia: string, e?: { clientX?: number; clientY?: number } | null) {
+  if (familia === ler().preferencias.familia) return;
+  trocarComCirculo(() => mudarPreferencias({ familia }), e);
 }
 
 // ===== diálogos ==============================================================================
@@ -1655,11 +1724,62 @@ export function criarArquivoDeTeste() {
 
 // ===== tema ==================================================================================
 
-export function alternarTema() {
+type ComTransicao = Document & {
+  startViewTransition?: (mudar: () => void) => { ready: Promise<void>; finished: Promise<void> };
+};
+
+/** De onde o círculo da troca de tema nasce: o ponto clicado, ou o botão do tema, ou o canto de cima. */
+function origemDoTema(e?: { clientX?: number; clientY?: number } | null) {
+  if (e && typeof e.clientX === 'number' && typeof e.clientY === 'number' && (e.clientX || e.clientY)) {
+    return { x: e.clientX, y: e.clientY };
+  }
+  const bt = document.getElementById('btTema');
+  const r = bt && bt.offsetParent !== null ? bt.getBoundingClientRect() : null;
+  if (r && r.width) return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  return { x: window.innerWidth - 40, y: 28 };
+}
+
+/**
+ * Faz uma troca de aparência. Onde o navegador tem View Transitions, a página nova entra num círculo que
+ * cresce a partir do ponto clicado até cobrir a janela; sem ela, ou com movimento reduzido, a troca é direta.
+ */
+function trocarComCirculo(aplicar: () => void, e?: { clientX?: number; clientY?: number } | null) {
+  const doc = document as ComTransicao;
+  const reduzido = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if (!doc.startViewTransition || reduzido) {
+    aplicar();
+    return;
+  }
+  const { x, y } = origemDoTema(e);
+  const raio = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+  document.documentElement.classList.add('trocando-tema');
+  let transicao: { ready: Promise<void>; finished: Promise<void> };
+  try {
+    transicao = doc.startViewTransition(() => flushSync(aplicar));
+  } catch {
+    document.documentElement.classList.remove('trocando-tema');
+    aplicar();
+    return;
+  }
+  transicao.ready
+    .then(() => {
+      document.documentElement.animate(
+        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${raio}px at ${x}px ${y}px)`] },
+        { duration: 560, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', pseudoElement: '::view-transition-new(root)' },
+      );
+    })
+    .catch(() => {});
+  transicao.finished.finally(() => document.documentElement.classList.remove('trocando-tema'));
+}
+
+/** Troca entre o claro e o escuro da família escolhida. */
+export function alternarTema(e?: { clientX?: number; clientY?: number } | null) {
   const novo = ler().tema === 'escuro' ? 'claro' : 'escuro';
-  document.documentElement.dataset.tema = novo;
-  lembrar('gandr.tema', novo);
-  definir({ tema: novo });
+  trocarComCirculo(() => {
+    document.documentElement.dataset.tema = novo;
+    lembrar('gandr.tema', novo);
+    definir({ tema: novo });
+  }, e);
 }
 
 // ===== começo ================================================================================

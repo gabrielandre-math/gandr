@@ -1,7 +1,7 @@
 // Paleta de comandos (Ctrl/Cmd+K): ações, arquivos, painéis e exemplos.
 import { Command } from 'cmdk';
 import * as D from '@radix-ui/react-dialog';
-import { Play, Footprints, Wand2, Share2, Languages, FilePlus, FolderPlus, FolderOpen, Download, Upload, FileText, SunMoon, SlidersHorizontal, PanelBottom, BookOpen, FlaskConical, Search, GraduationCap, FolderInput } from 'lucide-react';
+import { Play, Footprints, Wand2, Share2, Languages, FilePlus, FolderPlus, FolderOpen, Download, Upload, FileText, SunMoon, SlidersHorizontal, PanelBottom, BookOpen, FlaskConical, Search, GraduationCap, FolderInput, Palette, Rows3, PanelTop, Compass } from 'lucide-react';
 import { useEstado, definir, type Aba } from '../estado';
 import * as c from '../controle';
 import { Atalho } from './ui';
@@ -23,6 +23,7 @@ export function Paleta() {
   const arquivos = useEstado((s) => s.arquivos);
   const exemplos = useEstado((s) => s.exemplos);
   const emExercicio = useEstado((s) => s.emExercicio);
+  const pref = useEstado((s) => s.preferencias);
   const fechar = () => definir({ paleta: false });
   const fazer = (f: () => unknown) => () => {
     fechar();
@@ -90,6 +91,20 @@ export function Paleta() {
               <Command.Group heading="Editor">
                 <Item valor="tema claro escuro" icone={<SunMoon size={15} />} onSelect={fazer(c.alternarTema)}>Trocar tema claro e escuro</Item>
                 <Item valor="preferências" icone={<SlidersHorizontal size={15} />} onSelect={fazer(() => definir({ dialogo: { tipo: 'preferencias' } }))}>Preferências</Item>
+                <Item valor="modo compacto densidade" icone={<Rows3 size={15} />} onSelect={fazer(() => c.mudarPreferencias({ densidade: pref.densidade === 'compacta' ? 'confortavel' : 'compacta' }))}>
+                  {pref.densidade === 'compacta' ? 'Sair do modo compacto' : 'Modo compacto'}
+                </Item>
+                <Item valor="barra só ícones" icone={<PanelTop size={15} />} onSelect={fazer(() => c.mudarPreferencias({ barraSoIcones: !pref.barraSoIcones }))}>
+                  {pref.barraSoIcones ? 'Mostrar os nomes nos botões de cima' : 'Botões de cima só com ícones'}
+                </Item>
+                <Item valor="guia primeiros passos tour ajuda" icone={<Compass size={15} />} onSelect={fazer(() => c.abrirGuia())}>Mostrar o guia de primeiros passos</Item>
+              </Command.Group>
+              <Command.Group heading="Cores">
+                {c.FAMILIAS.map((f) => (
+                  <Item key={f.valor} valor={`cores família tema ${f.rotulo} ${f.nota}`} icone={<Palette size={15} />} onSelect={fazer(() => c.escolherFamilia(f.valor))}>
+                    {f.rotulo}{pref.familia === f.valor ? ' (atual)' : ''}
+                  </Item>
+                ))}
               </Command.Group>
               {exemplos.map((g) => (
                 <Command.Group key={g.titulo} heading={`Exemplos: ${g.titulo}`}>

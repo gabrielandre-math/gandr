@@ -331,11 +331,76 @@ function Chave({ id, marcado, aoMudar, children }: { id: string; marcado: boolea
   );
 }
 
+/** Lista de escolha curta (Radix Select) usada nas preferências. */
+function Escolha({ id, rotulo, valor, opcoes, aoMudar }: { id: string; rotulo: string; valor: string; opcoes: { valor: string; rotulo: string; pilha?: string }[]; aoMudar: (v: string) => void }) {
+  return (
+    <Select.Root value={valor} onValueChange={aoMudar}>
+      <Select.Trigger className="seletor" id={id} aria-label={rotulo}>
+        <Select.Value />
+        <Select.Icon className="seletor-seta"><ChevronDown size={14} /></Select.Icon>
+      </Select.Trigger>
+      <Select.Portal>
+        <Select.Content className="menu menu-select" position="popper" sideOffset={6}>
+          <Select.Viewport>
+            {opcoes.map((o) => (
+              <Select.Item key={o.valor} value={o.valor} className="menu-item">
+                <span className="menu-icone"><Select.ItemIndicator><Check size={14} /></Select.ItemIndicator></span>
+                <Select.ItemText><span style={o.pilha ? { fontFamily: o.pilha } : undefined}>{o.rotulo}</span></Select.ItemText>
+              </Select.Item>
+            ))}
+          </Select.Viewport>
+        </Select.Content>
+      </Select.Portal>
+    </Select.Root>
+  );
+}
+
 function DialogoPreferencias() {
   const aberta = useEstado((s) => s.dialogo?.tipo === 'preferencias');
   const p = useEstado((s) => s.preferencias);
   return (
     <Janela aberta={aberta} aoFechar={fechar} titulo="Preferências" id="dialogoPreferencias" descricao="Ficam guardadas neste navegador, junto com o último projeto aberto.">
+      <h3 className="titulo-grupo-pref">Aparência</h3>
+      <div className="grupo-pref">
+        <div className="familias" role="radiogroup" aria-label="Família de cores">
+          {c.FAMILIAS.map((f) => (
+            <button key={f.valor} type="button" role="radio" aria-checked={p.familia === f.valor} className="familia" id={`familia-${f.valor}`}
+              onClick={(e) => c.escolherFamilia(f.valor, e)}>
+              <span className="familia-amostras" aria-hidden>
+                {(['claro', 'escuro'] as const).map((t) => (
+                  <span key={t} className="familia-amostra" data-familia={f.valor} data-tema={t}>
+                    <span className="amostra-painel"><i /><i /><b /></span>
+                  </span>
+                ))}
+              </span>
+              <span className="familia-nome">{f.rotulo}</span>
+              <span className="familia-nota">{f.nota}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="grupo-pref">
+        <div className="linha-pref">
+          <span>Fonte da interface</span>
+          <Escolha id="prefFonteInterface" rotulo="Fonte da interface" valor={p.fonteInterface} opcoes={c.FONTES_INTERFACE} aoMudar={(v) => c.mudarPreferencias({ fonteInterface: v })} />
+        </div>
+        <div className="linha-pref">
+          <span>Fonte do código</span>
+          <Escolha id="prefFonteCodigo" rotulo="Fonte do código" valor={p.fonteCodigo} opcoes={c.FONTES_CODIGO} aoMudar={(v) => c.mudarPreferencias({ fonteCodigo: v })} />
+        </div>
+      </div>
+      <div className="grupo-pref grupo-chaves">
+        <Chave id="prefLigaduras" marcado={p.ligaduras} aoMudar={(v) => c.mudarPreferencias({ ligaduras: v })}>
+          Juntar símbolos como =&gt; e != no código (nas fontes que têm ligaduras)
+        </Chave>
+        <Chave id="prefCompacto" marcado={p.densidade === 'compacta'} aoMudar={(v) => c.mudarPreferencias({ densidade: v ? 'compacta' : 'confortavel' })}>
+          Modo compacto: botões e barras menores, mais espaço para o código
+        </Chave>
+        <Chave id="prefSoIcones" marcado={p.barraSoIcones} aoMudar={(v) => c.mudarPreferencias({ barraSoIcones: v })}>
+          Barra de cima só com ícones (o nome aparece ao passar o mouse)
+        </Chave>
+      </div>
+      <h3 className="titulo-grupo-pref">Editor</h3>
       <div className="grupo-pref">
         <div className="linha-pref">
           <span>Tamanho da letra do código</span>
