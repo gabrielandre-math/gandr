@@ -41,60 +41,87 @@ struct Entrada {
 /// Métodos das interfaces embutidas, trocados até nas declarações do aluno.
 const DA_INTERFACE: &[&str] = &["temPróximo", "próximo"];
 
+/// Os nomes que valem em todo arquivo (classes de erro, interfaces e
+/// registros embutidos). O primeiro que aparece fica.
 fn tabela() -> &'static HashMap<String, Entrada> {
     static T: OnceLock<HashMap<String, Entrada>> = OnceLock::new();
     T.get_or_init(|| {
         let mut t: HashMap<String, Entrada> = HashMap::new();
-        let mut por = |nome: &str, modulo: Option<&'static str>| {
-            let chave = sem_acentos(nome);
-            if chave == nome {
-                return;
-            }
-            let sempre = DA_INTERFACE.contains(&nome);
-            match t.get_mut(&chave) {
-                // o nome embutido vale em todo arquivo, mesmo se um módulo o repete
-                Some(e) if e.modulo.is_none() => {}
-                Some(e) if modulo.is_none() => {
-                    *e = Entrada {
-                        canonico: nome.to_string(),
-                        modulo,
-                        sempre,
-                    };
-                }
-                Some(_) => {}
-                None => {
-                    t.insert(
-                        chave,
-                        Entrada {
-                            canonico: nome.to_string(),
-                            modulo,
-                            sempre,
-                        },
-                    );
-                }
-            }
-        };
-        for (n, _) in CLASSES_ERRO {
-            por(n, None);
-        }
-        for n in CLASSES_EXTRAS
+        let nomes = CLASSES_ERRO
             .iter()
-            .chain(CAMPOS_REFLEXAO)
-            .chain(CAMPOS_MEDICAO)
-            .chain(DA_INTERFACE)
-        {
-            por(n, None);
+            .map(|(n, _)| *n)
+            .chain(CLASSES_EXTRAS.iter().copied())
+            .chain(CAMPOS_REFLEXAO.iter().copied())
+            .chain(CAMPOS_MEDICAO.iter().copied())
+            .chain(DA_INTERFACE.iter().copied());
+        for nome in nomes {
+            let chave = sem_acentos(nome);
+            if chave == nome || t.contains_key(&chave) {
+                continue;
+            }
+            t.insert(
+                chave,
+                Entrada {
+                    canonico: nome.to_string(),
+                    modulo: None,
+                    sempre: DA_INTERFACE.contains(&nome),
+                },
+            );
         }
-        for m in gandr_padrao_gandr::MODULOS {
-            let (tokens, _) = crate::lexer::tokenizar(m.codigo, 0);
-            for tk in tokens {
-                if let Tk::Nome(n) = tk.tk {
-                    por(&n, Some(m.nome));
+        t
+    })
+}
+
+/// Os nomes que o módulo embutido de posição `i` declara, sem acento para a
+/// grafia canônica (o primeiro que aparece fica). Cada módulo só é lido na
+/// primeira vez que um arquivo o importa, para que um programa que não
+/// importa nada não pague a leitura dos módulos ao começar.
+fn do_modulo(i: usize) -> &'static HashMap<String, String> {
+    static T: OnceLock<Vec<OnceLock<HashMap<String, String>>>> = OnceLock::new();
+    let todos = T.get_or_init(|| {
+        gandr_padrao_gandr::MODULOS
+            .iter()
+            .map(|_| OnceLock::new())
+            .collect()
+    });
+    todos[i].get_or_init(|| {
+        let mut t = HashMap::new();
+        let (tokens, _) = crate::lexer::tokenizar(gandr_padrao_gandr::MODULOS[i].codigo, 0);
+        for tk in tokens {
+            if let Tk::Nome(n) = tk.tk {
+                let chave = sem_acentos(&n);
+                if chave != n {
+                    t.entry(chave).or_insert(n);
                 }
             }
         }
         t
     })
+}
+
+/// A grafia canônica de `chave` e se ela vale neste arquivo. Os nomes de
+/// todo arquivo vêm primeiro; depois vale o primeiro módulo, na ordem de
+/// `MODULOS`, que declara o nome, e só se o arquivo o importa.
+fn procurar(chave: &str, importados: &[&'static str]) -> Option<Entrada> {
+    if let Some(e) = tabela().get(chave) {
+        return Some(e.clone());
+    }
+    // sem importar nenhum módulo, nome de módulo nenhum vale
+    if importados.is_empty() {
+        return None;
+    }
+    let mods = gandr_padrao_gandr::MODULOS;
+    let ultimo = mods.iter().rposition(|m| importados.contains(&m.nome))?;
+    for (i, m) in mods.iter().enumerate().take(ultimo + 1) {
+        if let Some(c) = do_modulo(i).get(chave) {
+            return Some(Entrada {
+                canonico: c.clone(),
+                modulo: Some(m.nome),
+                sempre: DA_INTERFACE.contains(&c.as_str()),
+            });
+        }
+    }
+    None
 }
 
 /// O que um arquivo declara e importa, para decidir o que trocar.
@@ -162,10 +189,9 @@ impl Canonizador {
 
     /// Troca as grafias sem acento dos nomes embutidos pela canônica.
     pub fn aplicar(&self, tokens: &mut [Token]) {
-        let t = tabela();
         for tk in tokens.iter_mut() {
             let Tk::Nome(n) = &tk.tk else { continue };
-            let Some(e) = t.get(&sem_acentos(n)) else {
+            let Some(e) = procurar(&sem_acentos(n), &self.modulos) else {
                 continue;
             };
             if *n == e.canonico {
