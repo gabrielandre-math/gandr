@@ -83,6 +83,10 @@ thread_local! {
     /// Itens olhados por `filhos` (inclusive números e textos dentro dos
     /// vetores): o custo real de uma coleta.
     static OLHADOS: Cell<usize> = const { Cell::new(0) };
+    /// Quantos valores teriam entrado na lista desde a última coleta, contando
+    /// os repetidos que ela dispensa. A hora da
+    /// coleta segue esta conta, para cair nos mesmos pontos de sempre.
+    static EVENTOS: Cell<usize> = const { Cell::new(0) };
     /// Ligado enquanto o coletor solta o lixo: o que sai dali já é lixo e não
     /// precisa voltar para a lista.
     static SOLTANDO: Cell<bool> = const { Cell::new(false) };
@@ -92,27 +96,32 @@ thread_local! {
 /// zero: `v` vira candidato a raiz de um ciclo.
 #[inline]
 pub(crate) fn candidato(v: &Valor) {
-    // Um objeto que agora não guarda nenhuma referência (só números, textos,
-    // lógicos) não está num ciclo: se um dia entrar num, a referência que
-    // sumir depois disso o põe na lista. Sem isso, cada chamada de método
-    // punha o receptor (`isto`) na lista ao voltar.
-    if let Valor::Objeto(o) = v {
-        // já espera a próxima coleta: uma entrada basta
-        if o.na_lista.get() {
-            return;
-        }
-        if let Ok(campos) = o.campos.try_borrow() {
-            if !campos.iter().any(Valor::pode_ter_ciclo) {
+    if SOLTANDO.with(|s| s.get()) {
+        return;
+    }
+    // A hora da coleta conta toda entrada, repetida ou não, como sempre.
+    // Um objeto que já espera a próxima coleta não entra de novo: a coleta
+    // percorre cada valor uma vez só, então a repetição não muda nada.
+    match v {
+        Valor::Objeto(o) => {
+            EVENTOS.with(|e| e.set(e.get() + 1));
+            if o.na_lista.get() {
                 return;
             }
         }
+        Valor::Funcao(x) if x.capturas.is_empty() => return,
+        Valor::Vetor(_)
+        | Valor::Dicionario(_)
+        | Valor::Conjunto(_)
+        | Valor::Celula(_)
+        | Valor::Funcao(_)
+        | Valor::Iter(_)
+        | Valor::Memo(_) => EVENTOS.with(|e| e.set(e.get() + 1)),
+        _ => return,
     }
     let Some(f) = Fraca::de(v) else {
         return;
     };
-    if SOLTANDO.with(|s| s.get()) {
-        return;
-    }
     let _ = CANDIDATOS.try_with(|c| {
         if let Ok(mut c) = c.try_borrow_mut() {
             c.push(f);
@@ -126,8 +135,7 @@ pub(crate) fn candidato(v: &Valor) {
 /// A lista de candidatos passou do limite?
 #[inline]
 pub(crate) fn hora_de_coletar() -> bool {
-    let n = CANDIDATOS.try_with(|c| c.try_borrow().map(|c| c.len()).unwrap_or(0));
-    n.unwrap_or(0) > LIMITE.with(|l| l.get())
+    EVENTOS.with(|e| e.get()) > LIMITE.with(|l| l.get())
 }
 
 /// Quantos candidatos esperam a próxima coleta.
@@ -327,6 +335,7 @@ impl std::hash::Hasher for HashEndereco {
 
 /// Coleta os ciclos que os candidatos alcançam. Devolve o que foi feito.
 pub(crate) fn coletar() -> Coleta {
+    EVENTOS.with(|e| e.set(0));
     let fracas: Vec<Fraca> = CANDIDATOS
         .try_with(|c| {
             c.try_borrow_mut()
