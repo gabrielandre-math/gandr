@@ -8,7 +8,7 @@ import { useEstado } from '../estado';
 import * as c from '../controle';
 import { Botao } from '../componentes/ui';
 import { LinhaDoTempo } from '../componentes/LinhaDoTempo';
-import { CenaAnimada } from './CenaAnimada';
+import { Estruturas } from './Estruturas';
 import { Vazio } from './comum';
 
 type Valor = any;
@@ -178,29 +178,6 @@ function Caixa({ id, obj, montao, antes, temAntes, passo, realce }: { id: string
   );
 }
 
-function Estrutura({ d, estado }: { d: any; estado: '' | 'mudou' | 'nova' }) {
-  const [texto, setTexto] = useState(false);
-  return (
-    <motion.figure layout className={`estrutura ${estado}`} data-desenho={d.id} title="Clique para ver em texto" onClick={() => setTexto(!texto)} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-      <figcaption className="cabecalho">
-        {d.titulo || d.forma || 'estrutura'}
-        {d.inferida && (
-          <span className="estrutura-inferida" title={`Desenhada como ${d.forma} pelos nomes dos campos. Para escolher outra forma, marque a classe com @visualizar.`}>
-            {d.forma}, pelos nomes dos campos
-          </span>
-        )}
-      </figcaption>
-      {texto ? (
-        <pre className="estrutura-texto">{d.texto || ''}</pre>
-      ) : (
-        <div className="estrutura-imagem">
-          <CenaAnimada cena={d.cena || {}} titulo={`${d.titulo}: ${d.texto || ''}`} />
-        </div>
-      )}
-    </motion.figure>
-  );
-}
-
 interface Seta {
   n: number;
   alvo: string;
@@ -314,8 +291,6 @@ export function Memoria() {
   const ids = Object.keys(montao).sort((a, b) => Number(a) - Number(b));
   // o painel mostra o último passo carregado até o pedido chegar
   const carregando = (p.passo ?? i) !== i;
-  const desenhos = Array.isArray(p.desenhos) ? p.desenhos : [];
-  const desenhosAntes = new Map<string, string>((ant && Array.isArray(ant.desenhos) ? ant.desenhos : []).map((d: any) => [d.id, d.texto]));
 
   const sobre = (e: React.MouseEvent, ligado: boolean) => {
     const ref = (e.target as Element).closest?.('.referencia') as HTMLElement | null;
@@ -341,14 +316,7 @@ export function Memoria() {
       <div className="desenho-memoria" id="mDesenho" ref={area} onMouseOver={(e) => sobre(e, true)} onMouseOut={(e) => sobre(e, false)}>
         <LayoutGroup id="memoria">
           {/* as estruturas ocupam a largura toda, para as peças ficarem legíveis */}
-          {desenhos.length > 0 && (
-            <div className="coluna-estruturas" id="mEstruturas">
-              <h3>Estruturas</h3>
-              {desenhos.map((d: any) => (
-                <Estrutura key={d.id} d={d} estado={ant && desenhosAntes.get(d.id) !== d.texto ? (desenhosAntes.has(d.id) ? 'mudou' : 'nova') : ''} />
-              ))}
-            </div>
-          )}
+          <Estruturas p={p} ant={ant} id="mEstruturas" />
           <div className="coluna-pilha" id="mPilha">
             <h3>Pilha</h3>
             <AnimatePresence initial={false}>
