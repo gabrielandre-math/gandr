@@ -119,6 +119,13 @@ pub(crate) fn candidato(v: &Valor) {
         | Valor::Memo(_) => EVENTOS.with(|e| e.set(e.get() + 1)),
         _ => return,
     }
+    entrar_na_lista(v);
+}
+
+/// Põe `v` na lista de candidatos. Fora de [`candidato`], que é chamada a
+/// cada referência solta e quase sempre só conta: assim a conta fica curta.
+#[inline(never)]
+fn entrar_na_lista(v: &Valor) {
     let Some(f) = Fraca::de(v) else {
         return;
     };
