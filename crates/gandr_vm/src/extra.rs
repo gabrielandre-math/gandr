@@ -7,7 +7,7 @@ use crate::{ErroExec, Resultado};
 use std::rc::Rc;
 
 /// O valor de `Valor::Extra`.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum Extra {
     /// `inicio..fim passo k` (ou `..=`), com passo diferente de 1.
     Passo(Passo),

@@ -53,6 +53,8 @@ pub enum Tipo {
     Grande,
     /// `decimal`: decimal exato de até 28 dígitos.
     Decimal,
+    /// Resultado de `tarefa f(x)`: o valor sai com `aguardar`.
+    Tarefa(Box<Tipo>),
 }
 
 impl Tipo {
@@ -83,7 +85,9 @@ impl Tipo {
     pub fn contem_var(&self) -> bool {
         match self {
             Tipo::Var(_) => true,
-            Tipo::Vetor(t) | Tipo::Opcional(t) | Tipo::Conjunto(t) => t.contem_var(),
+            Tipo::Vetor(t) | Tipo::Opcional(t) | Tipo::Conjunto(t) | Tipo::Tarefa(t) => {
+                t.contem_var()
+            }
             Tipo::Dicionario(k, v) => k.contem_var() || v.contem_var(),
             Tipo::Tupla(v) => v.iter().any(Tipo::contem_var),
             Tipo::Funcao(p, r) => p.iter().any(Tipo::contem_var) || r.contem_var(),
@@ -163,6 +167,10 @@ impl fmt::Display for Tipo {
             Tipo::Conjunto(t) => match **t {
                 Tipo::Var(_) => write!(f, "conjunto"),
                 _ => write!(f, "conjunto<{t}>"),
+            },
+            Tipo::Tarefa(t) => match **t {
+                Tipo::Var(_) => write!(f, "Tarefa"),
+                _ => write!(f, "Tarefa<{t}>"),
             },
             Tipo::Var(_) => write!(f, "qualquer"),
             Tipo::Erro => write!(f, "?"),

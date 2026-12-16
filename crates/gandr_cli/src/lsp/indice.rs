@@ -842,6 +842,8 @@ impl Coletor<'_> {
                 }
             }
             ExprK::Unaria(_, x)
+            | ExprK::Tarefa(x)
+            | ExprK::Aguardar(x)
             | ExprK::CampoTupla(x, _)
             | ExprK::Desembrulhar(x)
             | ExprK::ImportarDinamico(x)

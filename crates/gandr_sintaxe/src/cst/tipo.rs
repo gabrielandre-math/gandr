@@ -350,7 +350,7 @@ impl TipoSintaxe {
             ExprK::Vetor(_) => T::ExprVetor,
             ExprK::Dicionario(_) => T::ExprDicionario,
             ExprK::Tupla(_) => T::ExprTupla,
-            ExprK::Unaria(..) => T::ExprUnaria,
+            ExprK::Unaria(..) | ExprK::Tarefa(_) | ExprK::Aguardar(_) => T::ExprUnaria,
             ExprK::Binaria(..) => T::ExprBinaria,
             ExprK::Comparacao(..) => T::ExprComparacao,
             ExprK::Logica(..) => T::ExprLogica,
