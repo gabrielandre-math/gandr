@@ -448,6 +448,7 @@ struct Verificador<'c> {
 
 /// Verifica um programa inteiro.
 pub fn verificar(programa: &Programa, ctx: &mut Contexto) -> Analise {
+    let _marcas = MarcasIsoladas::novas();
     let docs = ctx
         .docs_modulos
         .iter()
@@ -3795,6 +3796,31 @@ fn nome_alvo(a: &Alvo) -> String {
 thread_local! {
     /// Trechos de `escolha` sobre enumeração que cobrem todas as variantes.
     static EXAUSTIVOS: std::cell::RefCell<HashSet<u32>> = Default::default();
+}
+
+/// Cada `verificar` começa com as marcas vazias e devolve as de quem o chamou ao terminar. Sem isso, uma
+/// verificação herdava as marcas da anterior na mesma thread (o editor web verifica um programa atrás do
+/// outro): um `escolha` completo num programa fazia outro, na mesma posição, parecer completo.
+struct MarcasIsoladas {
+    exaustivos: HashSet<u32>,
+    nunca: HashSet<Id>,
+}
+
+impl MarcasIsoladas {
+    fn novas() -> Self {
+        MarcasIsoladas {
+            exaustivos: EXAUSTIVOS.with(|e| std::mem::take(&mut *e.borrow_mut())),
+            nunca: apelidos::trocar_chamadas_nunca(HashSet::new()),
+        }
+    }
+}
+
+impl Drop for MarcasIsoladas {
+    fn drop(&mut self) {
+        let exaustivos = std::mem::take(&mut self.exaustivos);
+        EXAUSTIVOS.with(|e| *e.borrow_mut() = exaustivos);
+        apelidos::trocar_chamadas_nunca(std::mem::take(&mut self.nunca));
+    }
 }
 
 fn marcar_exaustivo(span: Span) {
