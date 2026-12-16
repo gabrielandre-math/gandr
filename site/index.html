@@ -9,7 +9,22 @@
       content="Gandr é uma linguagem de programação em português para Algoritmos, Orientação a Objetos e Estruturas de Dados, escrita em Rust, com mensagens de erro em português."
     />
     <meta name="theme-color" content="#0c0c0b" />
-    <link rel="icon" type="image/png" href="./src/assets/marca.png" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <link rel="preload" href="./src/assets/fontes/Onest-wght-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <!-- Prévia do link (WhatsApp, LinkedIn, X). Para os endereços absolutos que
+         esses sites pedem, monte com GANDR_SITE_URL=https://endereço-do-site -->
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:site_name" content="Gandr" />
+    <meta property="og:title" content="Gandr: algoritmos e orientação a objetos em português" />
+    <meta property="og:description" content="Linguagem de programação em português para quem está aprendendo, antes de C# e Java. Escrita em Rust, com IDE, teste de mesa, memória, fluxo, Big O e UML 2.5." />
+    <meta property="og:image" content="%GANDR_SITE_URL%/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="gandr. Algoritmos e orientação a objetos em português, antes de C# e Java." />
+    <meta name="twitter:card" content="summary_large_image" />
     <script>
       // Tema antes da primeira pintura: o que a pessoa escolheu, senão o do sistema.
       (function () {
@@ -71,15 +86,16 @@
         </div>
 
         <div class="heroi-palco">
-          <div class="app" id="app-heroi" aria-label="Demonstração: uma classe sendo escrita no Gandr, com o diagrama de classes ao lado">
+          <div class="app" id="app-heroi" aria-label="Editor do Gandr: uma classe sendo escrita, com o diagrama de classes ao lado. Depois da demonstração, o código pode ser editado e executado.">
             <div class="app-barra">
               <span class="app-logo">gandr<span class="logo-ponto"></span></span>
               <span class="app-projeto"><span class="apagado">projeto</span> banco</span>
               <span class="app-botoes">
-                <span class="app-botao app-executar" data-executar>
-                  <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 2l7 4-7 4z" /></svg>
-                  Executar
-                </span>
+                <button class="app-botao app-executar" type="button" data-executar>
+                  <svg class="icone-executar" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 2l7 4-7 4z" /></svg>
+                  <svg class="icone-parar" viewBox="0 0 12 12" aria-hidden="true"><rect x="2.5" y="2.5" width="7" height="7" rx="1" /></svg>
+                  <span class="executar-rotulo">Executar</span>
+                </button>
                 <span class="app-botao app-botao-linha">Passo a passo</span>
               </span>
               <button class="app-repetir" type="button" hidden>Ver de novo</button>
@@ -87,7 +103,11 @@
             <div class="app-corpo">
               <div class="app-editor">
                 <div class="app-aba-arquivo">conta.gandr</div>
-                <pre class="codigo codigo-heroi" aria-hidden="true"></pre>
+                <div class="editor-moldura">
+                  <pre class="codigo codigo-heroi" aria-hidden="true"></pre>
+                  <textarea class="editor-texto" data-lenis-prevent spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="Código em Gandr. Edite e use o botão Executar, ou Ctrl+Enter. Esc sai do editor." hidden></textarea>
+                </div>
+                <p class="editor-dica" hidden>Edite o código e clique em Executar (ou Ctrl+Enter). O Gandr roda aqui no seu navegador.</p>
               </div>
               <div class="app-lado">
                 <div class="app-abas" aria-hidden="true">
@@ -96,7 +116,7 @@
                 <div class="app-diagrama"></div>
                 <div class="app-saida">
                   <div class="app-saida-titulo">Saída do programa</div>
-                  <pre class="saida" aria-live="polite"></pre>
+                  <pre class="saida" aria-live="polite" data-lenis-prevent></pre>
                 </div>
               </div>
             </div>
@@ -265,7 +285,7 @@
         <div class="largura">
           <div class="secao-cabeca">
             <p class="secao-indice">3.0 Ferramentas</p>
-            <h2 class="secao-titulo" data-dividir>IDE de mesa e editor no navegador, <span class="apagado">com teste de mesa, memória, fluxo e Big O.</span></h2>
+            <h2 class="secao-titulo" data-dividir>IDE de mesa e editor no navegador, <span class="apagado">com teste de mesa, memória, fluxo, Big O e UML.</span></h2>
             <p class="secao-sub" data-surgir>
               O aplicativo de mesa e o editor no navegador rodam o mesmo Gandr. No navegador, o compilador inteiro roda
               em WebAssembly, sem servidor.
@@ -289,6 +309,14 @@
             <figure class="tela">
               <div class="tela-moldura"><img loading="lazy" data-claro="bigo-claro" data-escuro="bigo-escuro" alt="Aba Big O: inserção comparada com O(n) e O(n²)" width="1440" height="900" /></div>
               <figcaption><strong>Big O.</strong> A função roda com entradas crescentes e a aba estima a ordem de crescimento. Aqui, a inserção dá O(n²) com o vetor aleatório e O(n) com ele já ordenado.</figcaption>
+            </figure>
+            <figure class="tela">
+              <div class="tela-moldura"><img loading="lazy" data-claro="uml-claro" data-escuro="uml-escuro" alt="Aba Diagramas: diagrama de classes do projeto banco, com a classe Conta selecionada e o inspetor de atributos e operações" width="1440" height="857" /></div>
+              <figcaption><strong>UML 2.5.</strong> Os 14 diagramas saem do código e se editam como num editor de diagramas. Aqui, o diagrama de classes do projeto banco, com o inspetor da classe <code>Conta</code>.</figcaption>
+            </figure>
+            <figure class="tela">
+              <div class="tela-moldura"><img loading="lazy" data-claro="ajuda-claro" data-escuro="ajuda-escuro" alt="Erro E2001 marcado na linha 6, com a mensagem em português na saída e o botão que pede a explicação" width="1440" height="857" /></div>
+              <figcaption><strong>Ajuda para entender o erro.</strong> A mensagem aparece na linha e na saída, em português. Um botão pede uma explicação em três níveis, de pista a resposta completa, e o modo prova desliga essa ajuda.</figcaption>
             </figure>
             <figure class="tela">
               <div class="tela-moldura"><img loading="lazy" data-claro="erro-claro" data-escuro="erro-claro" alt="Programa do VisuAlg traduzido para Gandr, com o erro de divisão por zero marcado na linha" width="1440" height="900" /></div>

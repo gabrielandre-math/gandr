@@ -6,7 +6,8 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 
 import { blocoHtml, escapar, htmlComCursor, tokenizar, type Linguagem } from './realce';
-import { lerClasses, svgClasses, svgFluxoBusca } from './diagramas';
+import { lerClasses, svgClasses, svgFluxoBusca, type ClasseUml } from './diagramas';
+import { aquecer, classes as classesDoGandr, executar as executarNoGandr, formatarDiagnosticos, parar } from './motor';
 
 import heroCodigo from './trechos/hero/conta.gandr?raw';
 import heroSaida from './trechos/hero/conta.saida?raw';
@@ -237,6 +238,7 @@ function colorirDiagnostico(texto: string): string {
       const l = escapar(bruta);
       let m: RegExpExecArray | null;
       if ((m = /^(erro\[E\d+\])(:.*)$/.exec(l))) return `<span class="tl"><span class="te-erro">${m[1]}</span><span class="te-forte">${m[2]}</span></span>`;
+      if ((m = /^(aviso\[\w+\])(:.*)$/.exec(l))) return `<span class="tl"><span class="te-aviso">${m[1]}</span><span class="te-forte">${m[2]}</span></span>`;
       if ((m = /^(\s*--&gt;)(.*)$/.exec(l))) return `<span class="tl"><span class="te-sec">${m[1]}</span>${m[2]}</span>`;
       if ((m = /^(\s*\d+ \|)(.*)$/.exec(l))) return `<span class="tl"><span class="te-sec">${m[1]}</span><span class="te-forte">${m[2]}</span></span>`;
       if ((m = /^(\s*= )(sugestão:)(.*)$/.exec(l))) return `<span class="tl"><span class="te-sec">${m[1]}</span><span class="te-dica">${m[2]}</span>${m[3]}</span>`;
@@ -312,9 +314,17 @@ function iniciarHeroi() {
   const executar = $('[data-executar]', app);
   const repetir = $<HTMLButtonElement>('.app-repetir', app);
 
-  diagrama.innerHTML = svgClasses(lerClasses(heroClasses), 360);
+  const texto = $<HTMLTextAreaElement>('.editor-texto', app);
+  const moldura = $('.editor-moldura', app);
+  const dica = $('.editor-dica', app);
+  const tituloSaida = $('.app-saida-titulo', app);
+  const rotuloExecutar = $('.executar-rotulo', executar);
+
+  const diagramaOriginal = svgClasses(lerClasses(heroClasses), 360);
+  diagrama.innerHTML = diagramaOriginal;
   const partes = (nome: string) => $$(`[data-parte="${nome}"]`, diagrama);
-  const todasPartes = $$('[data-parte]', diagrama);
+  let todasPartes = $$('[data-parte]', diagrama);
+  let geracao = 0;
   const eventos = eventosDoDiagrama(heroErroCodigo);
 
   const alvoErro = linhasDe(heroErroCodigo);
@@ -386,14 +396,222 @@ function iniciarHeroi() {
     saida.innerHTML = `<span class="saida-ok">${escapar(heroSaida.trim())}</span>`;
   };
 
+  // ---------------------------------------------- editor que roda o Gandr em WebAssembly
+
+  let editando = false;
+  let rodando = false;
+  let aquecido = false;
+  let linhaErro: number | undefined;
+  let ultimoDiagrama = diagramaOriginal;
+  let pedidoDiagrama = 0;
+  let esperaDiagrama = 0;
+
+  const aquecerUmaVez = () => {
+    if (aquecido) return;
+    aquecido = true;
+    aquecer();
+  };
+
+  const desenharEdicao = () => {
+    const doc = tokenizar(texto.value, 'gandr');
+    pre.innerHTML = doc
+      .map((pedacos, i) => {
+        const cls = i === linhaErro ? 'ln com-erro' : 'ln';
+        return `<span class="${cls}" data-n="${i + 1}">${blocoInterno(pedacos) || ' '}</span>`;
+      })
+      .join('');
+    pre.scrollTop = texto.scrollTop;
+    pre.scrollLeft = texto.scrollLeft;
+  };
+
+  const entrarEdicao = (codigo: string) => {
+    geracao++; // para a demonstração, se ainda estiver rodando
+    gsap.killTweensOf(pre);
+    editando = true;
+    app.classList.add('editavel');
+    texto.hidden = false;
+    dica.hidden = false;
+    repetir.hidden = movimentoReduzido;
+    if (texto.value !== codigo) texto.value = codigo;
+    linhaErro = undefined;
+    desenharEdicao();
+    todasPartes.forEach((p) => p.dataset.parte && mostrarParte(p.dataset.parte, true));
+  };
+
+  const sairEdicao = () => {
+    if (rodando) parar();
+    editando = false;
+    pedidoDiagrama++;
+    app.classList.remove('editavel');
+    texto.hidden = true;
+    dica.hidden = true;
+    texto.value = '';
+    tituloSaida.textContent = 'Saída do programa';
+    diagrama.classList.remove('desatualizado');
+    diagrama.innerHTML = diagramaOriginal;
+    ultimoDiagrama = diagramaOriginal;
+    todasPartes = $$('[data-parte]', diagrama);
+  };
+
+  /** Diagrama de classes do código do editor, feito pelo próprio Gandr (UML 2.5). */
+  async function atualizarDiagrama(codigo: string) {
+    const meu = ++pedidoDiagrama;
+    const r = await classesDoGandr(codigo);
+    if (meu !== pedidoDiagrama || !editando || !r) return;
+    if (!r.compilou || !r.diagrama) {
+      diagrama.classList.add('desatualizado');
+      return;
+    }
+    diagrama.classList.remove('desatualizado');
+    const nos = r.diagrama.nos.filter((n) => Array.isArray(n.secoes));
+    let novo: string;
+    if (!nos.length) {
+      novo = '<p class="diagrama-vazio">Sem classes neste código. O diagrama aparece quando houver uma <code>classe</code>.</p>';
+    } else {
+      const porId = new Map(nos.map((n) => [n.id, n]));
+      const herancas: [string, string][] = r.diagrama.ligacoes
+        .filter((l) => l.tipo === 'heranca' && porId.has(l.de) && porId.has(l.para))
+        .map((l) => [porId.get(l.para)!.nome, porId.get(l.de)!.nome]);
+      // mães antes das filhas, para a seta de herança subir
+      const ordem: typeof nos = [];
+      const visitar = (n: (typeof nos)[number]) => {
+        if (ordem.includes(n)) return;
+        for (const [mae, filha] of herancas) {
+          const m = nos.find((x) => x.nome === mae);
+          if (filha === n.nome && m && m !== n) visitar(m);
+        }
+        if (!ordem.includes(n)) ordem.push(n);
+      };
+      nos.forEach(visitar);
+      const classes: ClasseUml[] = ordem.map((n) => ({
+        nome: n.nome,
+        atributos: (n.secoes[0] ?? []).map((m) => ({ texto: m.texto })),
+        metodos: (n.secoes[1] ?? []).map((m) => ({ texto: m.texto })),
+      }));
+      novo = svgClasses({ classes, herancas }, 360);
+    }
+    if (novo === ultimoDiagrama) return;
+    ultimoDiagrama = novo;
+    diagrama.innerHTML = novo;
+    todasPartes = $$('[data-parte]', diagrama);
+    if (!movimentoReduzido) gsap.fromTo(diagrama.firstElementChild, { autoAlpha: 0.35 }, { autoAlpha: 1, duration: 0.35 });
+  }
+
+  const marcarBotao = (agora: boolean) => {
+    rodando = agora;
+    executar.classList.toggle('rodando', agora);
+    rotuloExecutar.textContent = agora ? 'Parar' : 'Executar';
+  };
+
+  const duracao = (ms: number) => (ms < 1 ? 'menos de 1 ms' : `${Math.round(ms).toLocaleString('pt-BR')} ms`);
+
+  async function executarDeVerdade() {
+    const codigo = texto.value;
+    marcarBotao(true);
+    const primeira = !aquecido;
+    aquecido = true;
+    const aviso = setTimeout(() => {
+      saida.innerHTML = `<span class="apagado">${primeira ? 'Carregando o Gandr no navegador...' : 'Rodando...'}</span>`;
+    }, 120);
+    const r = await executarNoGandr(codigo);
+    clearTimeout(aviso);
+    marcarBotao(false);
+    if (r.parado) {
+      saida.innerHTML = '<span class="apagado">Programa parado.</span>';
+      tituloSaida.textContent = 'Saída do programa';
+      return;
+    }
+    if (!r.execucao) {
+      saida.innerHTML = '<span class="te-erro">Não consegui carregar o Gandr neste navegador.</span>';
+      return;
+    }
+    const e = r.execucao;
+    const erros = e.diagnosticos.filter((d) => d.severidade === 'erro');
+    const linha = erros[0]?.linha ?? e.erro?.linha ?? null;
+    linhaErro = linha ? linha - 1 : undefined;
+    desenharEdicao();
+    const diagnosticos = e.diagnosticos.length ? formatarDiagnosticos(e.diagnosticos, codigo, 'conta.gandr') : '';
+    if (!e.compilou) {
+      const n = erros.length;
+      const resumo = `${n} ${n === 1 ? 'erro encontrado' : 'erros encontrados'}; o programa não foi executado.`;
+      saida.innerHTML = colorirDiagnostico(`${diagnosticos}\n\n${resumo}`);
+      tituloSaida.textContent = 'Saída do programa';
+    } else {
+      const escrito = e.saida.replace(/\n$/, '');
+      let html = escrito ? `<span class="saida-ok">${escapar(escrito)}</span>` : '<span class="apagado">O programa não escreveu nada.</span>';
+      if (diagnosticos) html += `\n\n${colorirDiagnostico(diagnosticos)}`;
+      saida.innerHTML = html;
+      tituloSaida.textContent = `Saída do programa, em ${duracao(r.ms ?? 0)}`;
+    }
+    saida.scrollTop = 0;
+    if (!movimentoReduzido) gsap.fromTo(saida, { autoAlpha: 0.3, y: 4 }, { autoAlpha: 1, y: 0, duration: 0.3, ease: 'power2.out' });
+    void atualizarDiagrama(codigo);
+  }
+
+  const inserir = (t: string) => {
+    // execCommand mantém o desfazer (Ctrl+Z) do navegador
+    if (!document.execCommand('insertText', false, t)) {
+      texto.setRangeText(t, texto.selectionStart, texto.selectionEnd, 'end');
+      texto.dispatchEvent(new Event('input'));
+    }
+  };
+
+  texto.addEventListener('keydown', (ev) => {
+    if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter') {
+      ev.preventDefault();
+      executar.click();
+    } else if (ev.key === 'Escape') {
+      texto.blur();
+    } else if (ev.key === 'Tab' && !ev.shiftKey && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
+      ev.preventDefault();
+      inserir('    ');
+    } else if (ev.key === 'Enter' && !ev.shiftKey && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
+      const ini = texto.selectionStart;
+      const antes = texto.value.slice(0, ini);
+      const linhaAtual = antes.slice(antes.lastIndexOf('\n') + 1);
+      let recuo = /^ */.exec(linhaAtual)![0];
+      if (/[{(\[]\s*$/.test(linhaAtual)) recuo += '    ';
+      ev.preventDefault();
+      inserir(`\n${recuo}`);
+    }
+  });
+  texto.addEventListener('input', () => {
+    linhaErro = undefined;
+    desenharEdicao();
+    if (!aquecido) return;
+    clearTimeout(esperaDiagrama);
+    esperaDiagrama = window.setTimeout(() => atualizarDiagrama(texto.value), 450);
+  });
+  texto.addEventListener('scroll', () => {
+    pre.scrollTop = texto.scrollTop;
+    pre.scrollLeft = texto.scrollLeft;
+  });
+  texto.addEventListener('focus', aquecerUmaVez);
+  moldura.addEventListener('pointerdown', () => {
+    if (editando) return;
+    entrarEdicao(alvoFinal.join('\n'));
+    // a saída da demonstração interrompida passa a ser a do código final
+    saida.innerHTML = `<span class="saida-ok">${escapar(heroSaida.trim())}</span>`;
+    requestAnimationFrame(() => texto.focus());
+  });
+
+  executar.addEventListener('click', () => {
+    if (rodando) {
+      parar();
+      return;
+    }
+    if (!editando) entrarEdicao(alvoFinal.join('\n'));
+    void executarDeVerdade();
+  });
+
   if (movimentoReduzido) {
     estadoFinal();
+    entrarEdicao(alvoFinal.join('\n'));
     return;
   }
 
-  let geracao = 0;
-
   async function rodar() {
+    if (editando) sairEdicao();
     const g = ++geracao;
     const vivo = () => g === geracao;
     repetir.hidden = true;
@@ -448,6 +666,7 @@ function iniciarHeroi() {
     await espera(650);
     if (!vivo()) return;
     await apertar();
+    if (!vivo()) return;
     const ultima = alvoErro.length - 1;
     desenhar(alvoErro, null, { erro: ultima });
     saida.innerHTML = colorirDiagnostico(heroErroSaida);
@@ -488,13 +707,14 @@ function iniciarHeroi() {
     await espera(700);
     if (!vivo()) return;
     await apertar();
+    if (!vivo()) return;
     desenhar(alvoFinal, null);
     saida.innerHTML = `<span class="saida-ok">${escapar(heroSaida.trim())}</span>`;
     gsap.fromTo(saida.firstElementChild, { autoAlpha: 0, y: 6 }, { autoAlpha: 1, y: 0, duration: 0.45, ease: 'power3.out' });
     await espera(600);
     if (vivo()) {
-      repetir.hidden = false;
-      gsap.fromTo(repetir, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.4 });
+      entrarEdicao(alvoFinal.join('\n'));
+      gsap.fromTo([repetir, dica], { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.4 });
     }
   }
 
@@ -517,7 +737,7 @@ function iniciarHeroi() {
     (entradas) => {
       if (entradas.some((e) => e.isIntersecting)) {
         obs.disconnect();
-        setTimeout(rodar, 900);
+        setTimeout(() => editando || rodar(), 900);
       }
     },
     { threshold: 0.35 },
