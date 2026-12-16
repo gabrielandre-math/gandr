@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>gandr. painel do professor</title>
+    <meta name="description" content="Painel do professor do Gandr: a turma, onde ela trava, o banco de exercícios e as provas." />
+    <link rel="icon" type="image/png" href="imagens/marca.png" />
+    <script>
+      // Tema antes de desenhar, o mesmo guardado pelo editor.
+      try {
+        const t = localStorage.getItem('gandr.tema');
+        const escuro = t ? t === 'escuro' : matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.dataset.tema = escuro ? 'escuro' : 'claro';
+      } catch (_) {
+        document.documentElement.dataset.tema = 'claro';
+      }
+      document.documentElement.dataset.familia = 'gandr';
+    </script>
+    <!-- o link do teste de mesa usa o mesmo formato do editor -->
+    <script src="compartilhar.js"></script>
+  </head>
+  <body class="pn-corpo">
+    <div id="raiz"></div>
+    <script type="module" src="/src/painel/main.tsx"></script>
+  </body>
+</html>
