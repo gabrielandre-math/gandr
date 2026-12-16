@@ -57,6 +57,8 @@ jobs:
         run: node web/testes/terminal.mjs
       - name: Testar o gandr-script.js no Node
         run: node web/testes/script.mjs
+      - name: Aprender (todos os programas e a tela)
+        run: node web/testes/aprender.mjs
       - name: Guardar o site como artefato
         uses: actions/upload-artifact@v4
         with:
