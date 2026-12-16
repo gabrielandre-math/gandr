@@ -11,6 +11,7 @@ mod cripto;
 mod dados;
 mod desenhos;
 mod ensino;
+pub use ensino::{ajustar, estimar, ordens, valor_da_ordem, Ajuste, Ordem};
 mod estatistica;
 mod exatos;
 mod externo;

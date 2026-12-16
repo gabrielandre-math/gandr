@@ -12,6 +12,7 @@
 //! certo mesmo com acentos e emojis.
 
 pub mod abi;
+pub mod complexidade_web;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod despachar;
 pub mod entrada_web;
@@ -32,6 +33,7 @@ use gandr_sintaxe::ast::{InstrK, MembroK, Programa};
 use gandr_sintaxe::token::{ParteTexto, Tk};
 use gandr_vm::Captura;
 
+pub use complexidade_web::{complexidade_funcoes, complexidade_medir};
 #[cfg(not(target_arch = "wasm32"))]
 pub use despachar::despachar;
 pub use entrada_web::executar_interativo;

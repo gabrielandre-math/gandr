@@ -302,6 +302,23 @@ confere(/^\d+\.\d+\.\d+/.test(g.versao()), `versão: ${g.versao()}`);
   confere(lancou, 'viagem: sem gravação vira exceção');
 }
 
+// ----- aba Big O: palpite pela leitura e medida por caso -----------------------------------
+
+{
+  const prog = { arquivos: { 'p.gandr': 'função ordenarPorInsercao(v: inteiro[]) {\n    para i de 1 até tamanho(v) - 1 {\n        var chave = v[i]\n        var j = i - 1\n        enquanto j >= 0 e v[j] > chave {\n            v[j + 1] = v[j]\n            j -= 1\n        }\n        v[j + 1] = chave\n    }\n}\n' } };
+  const fs = g.complexidadeFuncoes(prog).funcoes;
+  igual(fs.length, 1, 'big o: uma função');
+  igual(fs[0].palpite.notacao, 'O(n²)', 'big o: palpite pelos laços');
+  igual(fs[0].casos.map((c) => c.chave).join(','), 'aleatoria,ordenada,invertida', 'big o: três casos para vetor de inteiro');
+  const ordenada = g.complexidadeMedir(prog, 'ordenarPorInsercao', 'ordenada');
+  igual(ordenada.ajuste.notacao, 'O(n)', 'big o: inserção num vetor já ordenado é linear');
+  igual(ordenada.pontos.at(-1).n, 100000, 'big o: mede até 100.000');
+  const invertida = g.complexidadeMedir(prog, 'ordenarPorInsercao', 'invertida');
+  igual(invertida.ajuste.notacao, 'O(n²)', 'big o: inserção num vetor invertido é quadrática');
+  confere(invertida.parada && invertida.parada.tipo === 'orcamento' && /passos/.test(invertida.parada.texto), 'big o: diz por que parou antes de 100.000', invertida.parada);
+  igual(invertida.funcoes[0].nome, 'ordenarPorInsercao', 'big o: operações por função');
+}
+
 // ----- aba Testes: *.teste.gandr do projeto -------------------------------------------------
 
 {
