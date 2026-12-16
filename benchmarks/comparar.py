@@ -9,10 +9,11 @@ mostra o menor tempo de cada linguagem numa tabela em Markdown.
 
 Uso:
     python3 benchmarks/comparar.py [--rodadas N] [--gandr CAMINHO]
-                                   [--nativo] [--só TRECHO]
+                                   [--interpretado] [--só TRECHO]
 
 --gandr     binário do Gandr (padrão: target/release/gandr)
---nativo    roda também `gandr executar --nativo`, com a compilação nativa
+--interpretado  roda também `gandr executar --sem-nativo`, tudo no
+                interpretador (a compilação nativa vem ligada por padrão)
 --só        só os programas cujo nome contém o trecho
 
 Lua é procurado como lua5.4, lua, lua5.3 e luajit; Python como python3. O
@@ -64,7 +65,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--rodadas", type=int, default=5)
     p.add_argument("--gandr", default=os.path.join(RAIZ, "target", "release", "gandr"))
-    p.add_argument("--nativo", action="store_true")
+    p.add_argument("--interpretado", action="store_true")
     p.add_argument("--só", "--so", dest="so", default="")
     args = p.parse_args()
 
@@ -74,8 +75,8 @@ def main():
     lua = achar("lua5.4", "lua", "lua5.3", "luajit")
 
     linguagens = [("Gandr", lambda n: [args.gandr, "executar", os.path.join(AQUI, n + ".gandr")])]
-    if args.nativo:
-        linguagens.append(("Gandr nativo", lambda n: [args.gandr, "executar", "--nativo", os.path.join(AQUI, n + ".gandr")]))
+    if args.interpretado:
+        linguagens.append(("Gandr interpretado", lambda n: [args.gandr, "executar", "--sem-nativo", os.path.join(AQUI, n + ".gandr")]))
     if python:
         linguagens.append(("Python", lambda n: [python, "-I", os.path.join(AQUI, "comparacao", "python", n + ".py")]))
     if lua:

@@ -99,6 +99,91 @@ Testado e deixado de fora:
   custo delas está na máquina (chamadas e campos), não no algoritmo, e a
   etapa 3 (compilação nativa) ataca isso.
 
+Correção feita na etapa 3: o primeiro item do coletor (objeto sem
+referências fora da lista) mudava a hora em que a coleta automática roda,
+o que muda o número que `coletarCiclos()` devolve e os pontos do rastro em
+que aparece "o coletor de ciclos liberou ..." (no `coletor`, a última
+coleta passou a liberar 20888 valores em vez de 1300). A etapa 3 desfez
+esse item: a hora da coleta volta a contar toda entrada, repetida ou não,
+e o rastro de todos os programas de conformidade é igual ao de antes da
+etapa 2. O ganho de `poo_campos` e `poo_metodos` vinha quase todo daí e
+deixou de existir. Ficou a regra de cada objeto entrar uma vez só na lista
+(a coleta já percorria cada valor uma vez) e a numeração do rastro que
+segura o endereço: um objeto novo não herda mais o número de um objeto já
+liberado no mesmo endereço, como acontecia antes.
+
+### Etapa 3: compilação nativa das partes quentes (16/12/2026)
+
+O `gandr executar` agora compila para código de máquina, com o Cranelift,
+as funções numéricas chamadas muitas vezes e os laços que dão muitas
+voltas. O interpretador conta as chamadas de cada função e as voltas de
+cada laço; passadas 64, pergunta ao compilador nativo (crate
+`gandr_nativo`) se ele roda aquele trecho.
+
+- **Função:** é compilada inteira para os tipos dos argumentos daquela
+  chamada (inteiro, real, lógico), com chamadas diretas entre funções já
+  compiladas e recursão.
+- **Laço:** é compilado a partir do começo, com os tipos que as variáveis
+  têm na hora. Uma instrução sem tradução (texto, vetor, objeto, função da
+  biblioteca, `escreva`) vira uma saída: o código nativo grava as variáveis
+  e a pilha de volta e o interpretador continua dali. Um laço que sai antes
+  de dar a primeira volta não é compilado, e um que sai cedo demais (menos
+  de 48 passos por entrada, em média, nas 64 primeiras) é desligado.
+- **Mesmo comportamento:** os erros (estouro de inteiro, divisão e resto
+  por zero, E3006, E3020 de pilha cheia), as mensagens, a pilha de chamadas
+  do erro e os contadores de `--medir` e `medir()` (passos, comparações,
+  atribuições, chamadas) saem iguais aos do interpretador. Quando o código
+  nativo encontra um erro, ele desiste do trecho sem tocar em nada e o
+  interpretador refaz aquele trecho do começo, então a mensagem e o lugar
+  do erro são sempre os do interpretador. Uma função trocada numa variável
+  global invalida o código que dependia dela. Interromper o programa
+  (Ctrl+C, botão parar do editor) também vale dentro do código nativo.
+- **Fica no interpretador:** tudo com o observador ligado (rastreio,
+  depurador, linha do tempo, teste de mesa), com limite de passos ou de
+  tempo e no modo referência; o editor web (WASM), o app de desktop e o
+  executável de `gandr compilar`. `--sem-nativo` (ou a variável
+  `GANDR_SEM_NATIVO`) desliga a compilação; `GANDR_NATIVO_RELATO` mostra no
+  fim o que foi compilado.
+- **Testes:** `crates/gandr_cli/tests/nativo.rs` roda programas de
+  recursão, laços com saídas no meio, erros, reais estranhos (NaN,
+  infinito, -0,0), tipos que mudam no meio e função trocada na global, e
+  todos os programas de conformidade e de `benchmarks/`, com e sem o
+  nativo e com limiares 0, 1, 3, 16 e 64, e exige saída, erro e contadores
+  iguais.
+- **Partida:** a tabela dos nomes sem acento lia todos os módulos
+  embutidos a cada execução; agora cada módulo só é lido quando o arquivo o
+  importa. Um programa que não importa nada começa com 24 milhões de
+  instruções em vez de 49 (de 9 para 7 ms).
+- **Dependência:** o Cranelift fica só no crate opcional `gandr_nativo`; a
+  linguagem continua sem dependências externas e
+  `cargo build -p gandr_cli --no-default-features` compila sem ele.
+
+Mesma máquina da linha de base, `comparar.py --rodadas 7 --interpretado`:
+
+| programa | Gandr (ms) | só interpretador (ms) | Python (ms) | Gandr / Python |
+|---|---:|---:|---:|---:|
+| coletor | 573 | 581 | 211 | 2,72 |
+| dicionarios | 631 | 633 | 294 | 2,14 |
+| estruturas | 483 | 451 | 121 | 3,98 |
+| fibonacci | 14 | 179 | 87 | 0,16 |
+| funcoes | 281 | 277 | 126 | 2,23 |
+| laco_enquanto | 18 | 459 | 711 | 0,03 |
+| laco_numerico | 19 | 295 | 639 | 0,03 |
+| ordenacao | 591 | 576 | 443 | 1,33 |
+| poo_campos | 273 | 270 | 134 | 2,04 |
+| poo_metodos | 279 | 260 | 145 | 1,92 |
+| textos | 205 | 201 | 111 | 1,85 |
+
+Onde o trecho quente é numérico, o Gandr passou a ser de 6 a 30 vezes
+mais rápido que o Python: `fibonacci` caiu de 220 para 14 ms e os dois
+laços de uns 400 para menos de 20 ms. Nos outros programas o trabalho está
+em objetos, vetores, dicionários e textos, que o código nativo não cobre, e
+o tempo ficou igual ao do interpretador (as diferenças da tabela estão
+dentro do ruído de 10% da máquina da medição). Em instruções executadas, o
+custo de contar chamadas e voltas nesses programas fica em cerca de 1%.
+Para eles, o próximo passo é a máquina de registradores com valores
+compactos.
+
 ## Histórico da máquina virtual
 
 Medido com `gandr medir-desempenho --rodadas 5` (compilação em modo
