@@ -1,0 +1,4 @@
+$ gandr executar notas.gandr --medir
+Média da turma: 6,9
+Aprovados: 3 de 5
+Medição: 5 comparações, 0 trocas, 22 atribuições, 0 acessos, 0 chamadas, 1 alocação, 127 passos, 0.073 ms

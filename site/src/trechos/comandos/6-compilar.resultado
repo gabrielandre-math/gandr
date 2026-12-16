@@ -1,0 +1,11 @@
+$ gandr compilar hanoi.gandr
+executável gravado em hanoi (19092 KiB, ELF (Linux); o programa ocupa 2 KiB)
+
+$ ./hanoi
+disco 1: A -> C
+disco 2: A -> B
+disco 1: C -> B
+disco 3: A -> C
+disco 1: B -> A
+disco 2: B -> C
+disco 1: A -> C

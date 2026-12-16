@@ -38,15 +38,23 @@ Para a prévia do link (WhatsApp, LinkedIn) mostrar a imagem, monte com o endere
   feito com `python3 scripts/subconjunto-fonte.py` (precisa de fonttools e brotli).
 - `public/`: favicon, ícone da tela inicial e `og.png`, gerados por `python3 scripts/gerar-icones.py` (Pillow e
   fonttools).
-- Números da seção de desempenho: `python3 benchmarks/comparar.py --rodadas 5 --interpretado` rodado em 16/12/2026
-  num Xeon 2,3 GHz com 4 núcleos (Python 3.13), com o Gandr da main daquele dia. O tempo do `escreva("olá")` é o
-  menor de 7 execuções e o tamanho é o do executável de `cargo build --release` depois de `strip`. Os valores estão em
-  `MEDIDAS` (`src/main.ts`) e no texto da seção; ao medir de novo, trocar os dois.
+- Números da seção de desempenho: `python3 benchmarks/comparar.py --rodadas 7` rodado em 16/12/2026 num Xeon 2,1 GHz
+  com 4 núcleos (Linux x64, Python 3.13.18), com o Gandr da main daquele dia; o Fibonacci no interpretador veio de
+  `--interpretado`. O tempo do `escreva("olá")` é o menor de 7 execuções e o tamanho é o do executável de
+  `cargo build --release` depois de `strip`. Os valores estão em `MEDIDAS` (`src/main.ts`), nos cartões e nas notas da
+  seção; ao medir de novo, trocar os três. A corrida do gráfico anda em tempo real, na mesma escala das medidas.
+- `src/trechos/exemplos/`: os programas das abas do editor do topo, cada um com a sua `.saida`.
+- `src/trechos/comandos/`: a seção Terminal. Cada `.cmd` tem os comandos de um cartão, e o `.resultado` ao lado é o que
+  o terminal mostrou. `verificar-trechos.mjs` roda os comandos numa cópia da pasta e compara, sem contar tempos em ms
+  e tamanhos em KiB; `node scripts/verificar-trechos.mjs --gravar` regrava os `.resultado`.
+- Tabela da seção Comparação: VisuAlg pelo tutorial da UFPE e pela página da versão 3.0.7 no SourceForge, Portugol
+  Studio pelo artigo do WEI 2014 (que diz que a linguagem não tem orientação a objetos), Python pela documentação do
+  `pdb` e do `unittest`. As fontes estão na nota abaixo da tabela.
 - Marcas: C# e Java da biblioteca svgl, Rust e GitHub do Simple Icons, bandeira do flag-icons.
 
 ## Pontos de atualização
 
-- Roteiro (`#roteiro` em `index.html`): UML 2.5, compilação nativa e ajuda para entender o erro estão como prontos; a
+- Roteiro (`#roteiro` em `index.html`): UML 2.5, compilação nativa, paralelismo e ajuda para entender o erro estão como prontos; a
   máquina de registradores é o próximo passo descrito em `benchmarks/RESULTADOS.md`.
 - Ainda não existem capturas do Aprender gandr. nem da tela do VisuAlg com erro no tema escuro; quando existirem,
   entram em `src/assets/capturas/` e na seção de ferramentas.

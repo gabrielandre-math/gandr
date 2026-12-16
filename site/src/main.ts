@@ -28,6 +28,19 @@ import idadeGandr from './trechos/idade.gandr?raw';
 import idadeSaida from './trechos/idade.saida?raw';
 import nivelSaida from './trechos/nivel.saida?raw';
 import corretorSaida from './trechos/corretor.saida?raw';
+import exemploAnimais from './trechos/exemplos/animais.gandr?raw';
+import exemploNotas from './trechos/exemplos/notas.gandr?raw';
+import exemploHanoi from './trechos/exemplos/hanoi.gandr?raw';
+import exemploPalavras from './trechos/exemplos/palavras.gandr?raw';
+
+// Os cartões da seção Terminal: arquivos de entrada e o que o terminal mostrou
+// (os .resultado são gravados e conferidos por scripts/verificar-trechos.mjs).
+const arquivosDosComandos = import.meta.glob<string>('./trechos/comandos/*', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
+const arquivoDoComando = (nome: string) => arquivosDosComandos[`./trechos/comandos/${nome}`] ?? '';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -406,6 +419,29 @@ function iniciarHeroi() {
   let pedidoDiagrama = 0;
   let esperaDiagrama = 0;
 
+  // abas de arquivos: cada exemplo guarda o que o visitante escreveu nele
+  const projetoNome = $('.app-projeto-nome', app);
+  const abas = $$<HTMLButtonElement>('.app-arquivo', app);
+  const EXEMPLOS_HEROI: Record<string, { projeto: string; codigo: () => string }> = {
+    conta: { projeto: 'banco', codigo: () => alvoFinal.join('\n') },
+    animais: { projeto: 'exemplos', codigo: () => exemploAnimais.trimEnd() },
+    notas: { projeto: 'exemplos', codigo: () => exemploNotas.trimEnd() },
+    hanoi: { projeto: 'exemplos', codigo: () => exemploHanoi.trimEnd() },
+    palavras: { projeto: 'exemplos', codigo: () => exemploPalavras.trimEnd() },
+  };
+  const rascunhos = new Map<string, string>();
+  let arquivoAtual = 'conta';
+  const nomeArquivo = () => `${arquivoAtual}.gandr`;
+  const marcarAba = (id: string) => {
+    arquivoAtual = id;
+    for (const a of abas) {
+      const ativa = a.dataset.arquivo === id;
+      a.classList.toggle('ativo', ativa);
+      a.setAttribute('aria-selected', String(ativa));
+    }
+    projetoNome.textContent = EXEMPLOS_HEROI[id].projeto;
+  };
+
   const aquecerUmaVez = () => {
     if (aquecido) return;
     aquecido = true;
@@ -440,6 +476,10 @@ function iniciarHeroi() {
 
   const sairEdicao = () => {
     if (rodando) parar();
+    execucaoAtual++; // a execução parada não escreve mais nada
+    marcarBotao(false);
+    rascunhos.delete('conta');
+    marcarAba('conta');
     editando = false;
     pedidoDiagrama++;
     app.classList.remove('editavel');
@@ -505,8 +545,10 @@ function iniciarHeroi() {
 
   const duracao = (ms: number) => (ms < 1 ? 'menos de 1 ms' : `${Math.round(ms).toLocaleString('pt-BR')} ms`);
 
+  let execucaoAtual = 0;
   async function executarDeVerdade() {
     const codigo = texto.value;
+    const minha = ++execucaoAtual;
     marcarBotao(true);
     const primeira = !aquecido;
     aquecido = true;
@@ -515,6 +557,8 @@ function iniciarHeroi() {
     }, 120);
     const r = await executarNoGandr(codigo);
     clearTimeout(aviso);
+    // outra execução começou depois desta (troca de aba): esta não mostra nada
+    if (minha !== execucaoAtual) return;
     marcarBotao(false);
     if (r.parado) {
       saida.innerHTML = '<span class="apagado">Programa parado.</span>';
@@ -530,7 +574,7 @@ function iniciarHeroi() {
     const linha = erros[0]?.linha ?? e.erro?.linha ?? null;
     linhaErro = linha ? linha - 1 : undefined;
     desenharEdicao();
-    const diagnosticos = e.diagnosticos.length ? formatarDiagnosticos(e.diagnosticos, codigo, 'conta.gandr') : '';
+    const diagnosticos = e.diagnosticos.length ? formatarDiagnosticos(e.diagnosticos, codigo, nomeArquivo()) : '';
     if (!e.compilou) {
       const n = erros.length;
       const resumo = `${n} ${n === 1 ? 'erro encontrado' : 'erros encontrados'}; o programa não foi executado.`;
@@ -594,6 +638,21 @@ function iniciarHeroi() {
     saida.innerHTML = `<span class="saida-ok">${escapar(heroSaida.trim())}</span>`;
     requestAnimationFrame(() => texto.focus());
   });
+
+  for (const aba of abas) {
+    aba.addEventListener('click', () => {
+      const id = aba.dataset.arquivo!;
+      if (editando && id === arquivoAtual) return;
+      if (rodando) parar();
+      if (editando) rascunhos.set(arquivoAtual, texto.value);
+      marcarAba(id);
+      entrarEdicao(rascunhos.get(id) ?? EXEMPLOS_HEROI[id].codigo());
+      texto.scrollTop = 0;
+      pre.scrollTop = 0;
+      tituloSaida.textContent = 'Saída do programa';
+      void executarDeVerdade();
+    });
+  }
 
   executar.addEventListener('click', () => {
     if (rodando) {
@@ -1162,22 +1221,24 @@ function montarFerramentas() {
 
 // ------------------------------------------------------------------ desempenho
 
-// benchmarks/RESULTADOS.md, "Depois das otimizações (15/12/2026)": menor tempo de 7 rodadas, em ms.
-// benchmarks/comparar.py --rodadas 5, 16/12/2026: [programa, Python (ms), Gandr (ms)]
+// benchmarks/comparar.py --rodadas 7, 16/12/2026, Gandr da main (compilação nativa ligada, o padrão):
+// [programa, Python (ms), Gandr (ms)], menor tempo de 7 execuções, em ordem de Gandr / Python.
 const MEDIDAS: [string, number, number][] = [
-  ['laco_enquanto', 639, 15],
-  ['laco_numerico', 564, 17],
-  ['fibonacci', 85, 11],
-  ['ordenacao', 438, 300],
-  ['funcoes', 146, 180],
-  ['poo_campos', 120, 153],
-  ['poo_metodos', 120, 223],
-  ['textos', 97, 180],
-  ['dicionarios', 337, 678],
-  ['coletor', 191, 531],
-  ['estruturas', 125, 425],
+  ['laco_enquanto', 798, 18],
+  ['laco_numerico', 681, 20],
+  ['fibonacci', 103, 12],
+  ['ordenacao', 523, 330],
+  ['poo_metodos', 155, 151],
+  ['poo_campos', 142, 187],
+  ['funcoes', 167, 248],
+  ['textos', 124, 208],
+  ['dicionarios', 375, 801],
+  ['coletor', 247, 657],
+  ['estruturas', 145, 524],
 ];
 
+// A corrida: cada barra cresce no tempo real que o programa levou. O Gandr e o
+// Python saem juntos, e cada barra para quando o seu programa termina.
 function montarDesempenho() {
   const max = Math.max(...MEDIDAS.map((m) => Math.max(m[1], m[2])));
   const fmt = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 0 });
@@ -1185,8 +1246,12 @@ function montarDesempenho() {
     const r = a / b;
     return r >= 10 ? String(Math.floor(r)) : r.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   };
-  const comparar = (py: number, g: number) =>
-    g <= py ? `<strong>${vezes(py, g)}x mais rápido</strong>` : `<span class="barra-lento">${vezes(g, py)}x mais lento</span>`;
+  const comparar = (py: number, g: number) => {
+    if (Math.abs(py - g) / Math.max(py, g) < 0.05) return '<span class="barra-lento">empate</span>';
+    return g < py ? `<strong>${vezes(py, g)}x mais rápido</strong>` : `<span class="barra-lento">${vezes(g, py)}x mais lento</span>`;
+  };
+  const final = (py: number, g: number) =>
+    `<span class="sr">Python </span>${fmt(py)} / <span class="sr">Gandr </span>${fmt(g)} ms ${comparar(py, g)}`;
   const caixa = $('.barras');
   caixa.innerHTML = MEDIDAS.map(
     ([nome, py, g]) => `
@@ -1196,25 +1261,163 @@ function montarDesempenho() {
         <span class="barra-antes" style="width:${((py / max) * 100).toFixed(2)}%"></span>
         <span class="barra-depois" style="width:${((g / max) * 100).toFixed(2)}%"></span>
       </span>
-      <span class="barra-valores" role="cell"><span class="sr">Python </span>${fmt(py)} / <span class="sr">Gandr </span>${fmt(g)} ms ${comparar(py, g)}</span>
+      <span class="barra-valores" role="cell">${final(py, g)}</span>
     </div>`,
   ).join('');
-  if (movimentoReduzido) return;
-  const tl = gsap.timeline({ scrollTrigger: { trigger: caixa, start: 'top 80%' } });
-  tl.fromTo($$('.barra-antes', caixa), { scaleX: 0 }, { scaleX: 1, duration: 0.9, stagger: 0.05, ease: 'power3.out' });
-  tl.fromTo($$('.barra-depois', caixa), { scaleX: 0 }, { scaleX: 1, duration: 0.9, stagger: 0.05, ease: 'power3.out' }, 0.35);
-  tl.fromTo($$('.barra-valores', caixa), { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.5, stagger: 0.05 }, 0.5);
 
-  // o 42 grande conta a partir de 1
+  const relogio = $('.corrida-relogio');
+  const botao = $('.corrida-repetir') as HTMLButtonElement;
+  const linhas = $$('.barra', caixa).map((el, i) => ({
+    py: MEDIDAS[i][1],
+    g: MEDIDAS[i][2],
+    antes: $('.barra-antes', el),
+    depois: $('.barra-depois', el),
+    valores: $('.barra-valores', el),
+    estado: 'fim',
+  }));
+  const estadoEm = (t: number, py: number, g: number) => {
+    if (t >= py && t >= g) return 'fim';
+    if (t >= g) return 'g';
+    if (t >= py) return 'py';
+    return 'rodando';
+  };
+  const mostrar = (t: number) => {
+    relogio.textContent = `${fmt(Math.min(t, max))} ms`;
+    for (const l of linhas) {
+      gsap.set(l.antes, { scaleX: Math.min(t, l.py) / l.py });
+      gsap.set(l.depois, { scaleX: Math.min(t, l.g) / l.g });
+      const e = estadoEm(t, l.py, l.g);
+      if (e === l.estado) continue;
+      l.estado = e;
+      l.valores.classList.toggle('rodando', e !== 'fim');
+      l.valores.innerHTML =
+        e === 'fim'
+          ? final(l.py, l.g)
+          : e === 'g'
+            ? `Gandr ${fmt(l.g)} ms, Python rodando...`
+            : e === 'py'
+              ? `Python ${fmt(l.py)} ms, Gandr rodando...`
+              : 'os dois rodando...';
+    }
+  };
+
+  if (movimentoReduzido) {
+    relogio.textContent = `${fmt(max)} ms`;
+    botao.hidden = true;
+  } else {
+    const tempo = { t: 0 };
+    let corrida: gsap.core.Tween | null = null;
+    const correr = () => {
+      corrida?.kill();
+      tempo.t = 0;
+      botao.disabled = true;
+      mostrar(0);
+      // um respiro antes da largada; depois o relógio anda em escala 1:1 com o tempo medido
+      corrida = gsap.to(tempo, {
+        t: max,
+        duration: max / 1000,
+        delay: 0.4,
+        ease: 'none',
+        onUpdate: () => mostrar(tempo.t),
+        onComplete: () => {
+          mostrar(max);
+          botao.disabled = false;
+        },
+      });
+    };
+    mostrar(0);
+    ScrollTrigger.create({ trigger: caixa, start: 'top 75%', once: true, onEnter: correr });
+    botao.addEventListener('click', correr);
+  }
+
+  if (movimentoReduzido) return;
+  // o 44 grande conta a partir de 1
   const valor = $('.medida-grande .medida-valor');
   const texto = valor.firstChild as Text;
   const obj = { v: 1 };
   gsap.to(obj, {
-    v: 42,
+    v: 44,
     duration: 1.4,
     ease: 'power2.out',
     scrollTrigger: { trigger: valor, start: 'top 85%' },
     onUpdate: () => (texto.data = String(Math.round(obj.v))),
+  });
+}
+
+// ------------------------------------------------------------------ terminal
+
+/** Cores de uma sessão de terminal com comandos do Gandr. */
+function colorirSessao(texto: string): string {
+  return linhasDe(texto)
+    .map((bruta) => {
+      const l = escapar(bruta);
+      let m: RegExpExecArray | null;
+      if ((m = /^\$ (\S+)(.*)$/.exec(l))) return `<span class="te-sec">$ </span><span class="te-forte">${m[1]}</span><span class="te-forte">${m[2]}</span>`;
+      if ((m = /^(\s*)(✓)(.*)$/.exec(l))) return `${m[1]}<span class="te-dica">${m[2]}</span>${m[3]}`;
+      if (/^Errado:$/.test(l)) return `<span class="te-erro">${l}</span>`;
+      if (/^Certo:$/.test(l)) return `<span class="te-dica">${l}</span>`;
+      if ((m = /^([EWD]\d{4})(:.*)$/.exec(l))) return `<span class="te-erro">${m[1]}</span><span class="te-forte">${m[2]}</span>`;
+      if ((m = /^(\s*\/\/.*)$/.exec(l))) return `<span class="te-sec">${m[1]}</span>`;
+      if ((m = /^(Medição:)(.*)$/.exec(l))) return `<span class="te-sec">${m[1]}</span>${m[2]}`;
+      if ((m = /^(\d+\.)( .*)$/.exec(l))) return `<span class="te-sec">${m[1]}</span>${m[2]}`;
+      return l;
+    })
+    .join('\n');
+}
+
+function montarComandos() {
+  const secao = document.querySelector<HTMLElement>('#terminal');
+  if (!secao) return;
+  for (const pre of $$<HTMLElement>('[data-cmd-fonte]', secao)) {
+    const nome = pre.dataset.cmdFonte!;
+    const codigo = arquivoDoComando(nome).replace(/\s+$/, '');
+    pre.innerHTML = nome.endsWith('.gandr')
+      ? blocoHtml(codigo, 'gandr')
+      : linhasDe(codigo)
+          .map((l, n) => `<span class="ln" data-n="${n + 1}">${escapar(l) || ' '}</span>`)
+          .join('');
+  }
+  for (const pre of $$<HTMLElement>('[data-cmd-saida]', secao)) {
+    pre.innerHTML = colorirSessao(arquivoDoComando(`${pre.dataset.cmdSaida}.resultado`));
+  }
+
+  // A lista da esquerda acompanha o cartão que está no meio da tela.
+  const links = $$<HTMLAnchorElement>('.comandos-lista a[data-cmd]', secao);
+  const marcar = (id: string) => {
+    for (const a of links) {
+      const ativo = a.dataset.cmd === id;
+      a.classList.toggle('ativo', ativo);
+      if (ativo) a.setAttribute('aria-current', 'true');
+      else a.removeAttribute('aria-current');
+    }
+  };
+  marcar(links[0]?.dataset.cmd ?? '');
+  for (const cartao of $$<HTMLElement>('[data-cmd-cartao]', secao)) {
+    ScrollTrigger.create({
+      trigger: cartao,
+      start: 'top 55%',
+      end: 'bottom 55%',
+      onToggle: (st) => {
+        if (st.isActive) marcar(cartao.dataset.cmdCartao!);
+      },
+    });
+  }
+}
+
+// ------------------------------------------------------------------ comparação
+
+function montarComparacao() {
+  const janela = document.querySelector<HTMLElement>('.tabela-janela');
+  const botao = janela?.querySelector<HTMLButtonElement>('.tabela-mais');
+  if (!janela || !botao) return;
+  // Sem script, a tabela fica inteira; com ele, começa nas seis primeiras linhas.
+  janela.classList.add('tabela-recolhida');
+  botao.hidden = false;
+  botao.addEventListener('click', () => {
+    const recolhida = janela.classList.toggle('tabela-recolhida');
+    botao.setAttribute('aria-expanded', String(!recolhida));
+    botao.textContent = recolhida ? 'Mostrar todas as linhas' : 'Mostrar menos linhas';
+    ScrollTrigger.refresh();
   });
 }
 
@@ -1223,7 +1426,9 @@ function montarDesempenho() {
 montarHistoria();
 montarLado();
 montarFerramentas();
+montarComandos();
 montarDesempenho();
+montarComparacao();
 prepararEntradas();
 iniciarHeroi();
 
