@@ -1,5 +1,54 @@
 # Desempenho da máquina virtual
 
+## Comparação com Python e Lua
+
+`benchmarks/comparar.py` roda cada programa de `benchmarks/` no Gandr e o
+mesmo algoritmo em Python 3 (`comparacao/python/`) e em Lua
+(`comparacao/lua/`), como processos novos, e confere as três saídas com o
+arquivo `.saida`. O tempo inclui abrir e compilar o programa nas três
+linguagens (no Gandr isso leva uns 7 ms). Vale o menor tempo das rodadas.
+
+```sh
+cargo build --release -p gandr_cli
+python3 benchmarks/comparar.py --rodadas 5
+```
+
+A coluna "Gandr / Python" é o tempo do Gandr dividido pelo do Python:
+abaixo de 1, o Gandr é mais rápido.
+
+O `cargo bench -p gandr_cli` mede os mesmos programas com o criterion
+(intervalo de confiança e comparação com a medição anterior);
+`GANDR_BENCH=fib cargo bench -p gandr_cli` mede só os que têm `fib` no nome.
+
+### Linha de base (16/12/2026)
+
+Intel Xeon 2,10 GHz (4 núcleos virtuais), Linux 6.18, rustc 1.97.0,
+Python 3.13.18. O Lua não estava instalado na máquina da medição; os
+programas em Lua estão prontos e entram na tabela onde houver `lua5.4`,
+`lua` ou `luajit` no caminho.
+
+| programa | Gandr (ms) | Python (ms) | Gandr / Python |
+|---|---:|---:|---:|
+| coletor | 660 | 235 | 2,81 |
+| dicionarios | 677 | 369 | 1,83 |
+| estruturas | 530 | 138 | 3,85 |
+| fibonacci | 220 | 99 | 2,22 |
+| funcoes | 340 | 164 | 2,07 |
+| laco_enquanto | 476 | 687 | 0,69 |
+| laco_numerico | 346 | 683 | 0,51 |
+| ordenacao | 598 | 492 | 1,21 |
+| poo_campos | 373 | 130 | 2,87 |
+| poo_metodos | 300 | 150 | 2,00 |
+| textos | 234 | 112 | 2,10 |
+
+O Gandr só passa o Python nos dois laços simples, onde as superinstruções
+já existentes juntam várias instruções numa só. Nas chamadas de função
+(`fibonacci`, `funcoes`), nos objetos (`poo_*`, `coletor`, `estruturas`) e
+nos textos, o Gandr leva de 2 a 4 vezes o tempo do Python 3.13. É aí que a
+próxima etapa mira.
+
+## Histórico da máquina virtual
+
 Medido com `gandr medir-desempenho --rodadas 5` (compilação em modo
 `release`: `cargo build --release -p gandr_cli`). Cada programa de
 `benchmarks/` é compilado uma vez e executado 5 vezes, cada vez numa

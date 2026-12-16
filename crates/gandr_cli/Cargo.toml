@@ -27,5 +27,14 @@ gandr_tradutores = { path = "../gandr_tradutores" }
 gandr_c = { path = "../gandr_c" }
 gandr_lti = { path = "../gandr_lti" }
 
+
+[dev-dependencies]
+# Medição com estatística (`cargo bench -p gandr_cli`); sem os gráficos.
+criterion = { version = "0.5", default-features = false, features = ["cargo_bench_support"] }
+
+[[bench]]
+name = "maquina"
+harness = false
+
 [lints]
 workspace = true
