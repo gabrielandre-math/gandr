@@ -59,6 +59,9 @@ export default defineConfig({
     emptyOutDir: false,
     assetsDir: 'assets',
     cssCodeSplit: false,
+    // O app de computador usa o WebKit do sistema, e o Tauri aceita macOS 10.15 (Safari 13): com este
+    // alvo o CSS final mantém os prefixos (como -webkit-appearance) de que esse WebKit precisa.
+    cssTarget: ['chrome87', 'edge88', 'firefox78', 'safari13'],
     chunkSizeWarningLimit: 2000,
     rollupOptions: {
       output: {
