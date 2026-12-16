@@ -76,6 +76,7 @@ pub fn despachar(nome: &str, textos: &[String], numeros: &[f64]) -> String {
         "rastrear" => crate::rastrear(t(0), t(1), numero(n(0)).unwrap_or(0) as usize),
         "formatar" => crate::formatar(t(0)),
         "diagrama_classes" => crate::diagrama_classes(t(0)),
+        "uml_tipos" => crate::uml_tipos(),
         "fluxograma" => crate::fluxograma(t(0), t(1)),
         "funcoes" => crate::funcoes(t(0)),
         "traduzir" => crate::traduzir(t(0), t(1)),
@@ -105,7 +106,8 @@ pub fn despachar(nome: &str, textos: &[String], numeros: &[f64]) -> String {
         | "arvore_chamadas"
         | "complexidade_funcoes"
         | "complexidade_medir"
-        | "lsp" => {
+        | "lsp"
+        | "uml_gerar" => {
             let p = match projeto() {
                 Ok(p) => p,
                 Err(e) => return erro_interno(e),
@@ -129,6 +131,7 @@ pub fn despachar(nome: &str, textos: &[String], numeros: &[f64]) -> String {
                 ),
                 "complexidade_funcoes" => crate::complexidade_funcoes(&p),
                 "complexidade_medir" => crate::complexidade_medir(&p, t(1), t(2)),
+                "uml_gerar" => crate::uml_gerar(&p, t(1), t(2), t(3)),
                 _ => crate::arvore_chamadas(&p, t(1), numero(n(0)).unwrap_or(0) as usize),
             }
         }

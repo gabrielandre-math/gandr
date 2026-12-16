@@ -35,6 +35,9 @@
    * Confere o nome de um arquivo novo ou renomeado. Sem extensão, ganha
    * ".gandr". Devolve { nome } ou { erro }.
    */
+  /** Arquivo de diagrama do editor UML: diagramas/<tipo>.uml.json. */
+  const ehDiagrama = (nome) => /^diagramas\/[\w-]+\.uml\.json$/.test(normalizarNome(String(nome || '')));
+
   function validarNomeArquivo(nome, existentes, atual) {
     let n = normalizarNome(String(nome || '').trim());
     if (!n) return { erro: 'Digite um nome para o arquivo.' };
@@ -164,6 +167,11 @@
     arquivos = arquivos.filter((a) => typeof a.nome === 'string' && normalizarNome(a.nome) && typeof a.texto === 'string');
     if (!arquivos.length) throw new Error('o projeto não tem arquivos');
     for (const a of arquivos) {
+      // diagramas do editor UML (diagramas/<tipo>.uml.json) vêm junto com o código
+      if (ehDiagrama(a.nome)) {
+        a.nome = normalizarNome(a.nome);
+        continue;
+      }
       const v = validarNomeArquivo(a.nome, []);
       if (v.erro) throw new Error(`${a.nome}: ${v.erro}`);
       a.nome = v.nome;
@@ -318,7 +326,7 @@
         try {
           manifesto = JSON.parse(dec.decode(e.dados));
         } catch (_) { /* manifesto ruim: ignora */ }
-      } else if (rel.endsWith('.gandr')) {
+      } else if (rel.endsWith('.gandr') || ehDiagrama(rel)) {
         arquivos.push({ nome: rel, texto: dec.decode(e.dados).replace(/\r\n?/g, '\n') });
       }
     }

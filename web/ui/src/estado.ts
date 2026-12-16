@@ -267,7 +267,9 @@ export interface Estado {
   fluxoFixo: string;
   bigO: BigO;
 
-  diagramaOpcoes: { valor: string; rotulo: string }[];
+  diagramaOpcoes: { valor: string; rotulo: string; grupo?: string }[];
+  /** Muda quando os arquivos do projeto podem ter mudado (o editor UML relê o seu). */
+  umlRevisao: number;
   diagramaEscolha: string;
   diagramaSvg: string;
   diagramaNota: string;
@@ -354,7 +356,8 @@ export const useEstado = create<Estado>(() => ({
   fluxoFixo: '',
   bigO: { funcoes: [], escolha: '', medidaDe: '', medidas: {}, medindo: null, erro: '', desatualizado: false },
   diagramaOpcoes: [],
-  diagramaEscolha: 'classes',
+  diagramaEscolha: 'uml:classes',
+  umlRevisao: 0,
   diagramaSvg: '',
   diagramaNota: '',
   diagramaEstado: 'vazio',

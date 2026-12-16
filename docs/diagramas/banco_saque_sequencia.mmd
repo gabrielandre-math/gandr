@@ -1,0 +1,44 @@
+sequenceDiagram
+    participant v0 as :programa
+    participant v2 as ana: ContaCorrente
+    participant v1 as :Dinheiro
+    v0->>v2: sacar(Dinheiro(centavos: 40000))
+    activate v2
+    v2->>v2: limiteDeSaque()
+    activate v2
+    v2->>v2: saldo()
+    activate v2
+    deactivate v2
+    v2->>v1: operador +(Dinheiro(centavos: 50000))
+    activate v1
+    v1-->>v2: Dinheiro(centavos: 20000)
+    deactivate v1
+    deactivate v2
+    v2->>v1: comparar(Dinheiro(centavos: 20000))
+    activate v1
+    v1-->>v2: 20000
+    deactivate v1
+    v2->>v2: limiteDeSaque()
+    activate v2
+    v2->>v2: saldo()
+    activate v2
+    deactivate v2
+    v2->>v1: operador +(Dinheiro(centavos: 50000))
+    activate v1
+    v1-->>v2: Dinheiro(centavos: 20000)
+    deactivate v1
+    deactivate v2
+    create participant v4 as :SaldoInsuficiente
+    v2->>v4: SaldoInsuficiente(Dinheiro(centavos: 40000), Dinheiro(centavos: 20000))
+    activate v4
+    v4->>v1: paraTexto()
+    activate v1
+    v1-->>v4: R$ 400,00
+    deactivate v1
+    v4->>v1: paraTexto()
+    activate v1
+    v1-->>v4: R$ 200,00
+    deactivate v1
+    deactivate v4
+    v2-->>v0: falha: SaldoInsuficiente
+    deactivate v2

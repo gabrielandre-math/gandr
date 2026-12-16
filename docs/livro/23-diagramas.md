@@ -1,9 +1,10 @@
-# Capítulo 23. Diagramas de classes e de fluxo
+# Capítulo 23. Diagramas: classes, fluxo e UML 2.5
 
 > **Objetivos.** Ler e desenhar diagramas de classes da UML (classes,
 > visibilidade, herança, interfaces, associação, agregação e composição);
-> gerar diagramas a partir do código com `gandr diagrama`; e usar fluxogramas
-> e árvores de chamadas para explicar algoritmos.
+> gerar diagramas a partir do código com `gandr diagrama`; usar fluxogramas
+> e árvores de chamadas para explicar algoritmos; e conhecer os 14 diagramas
+> da UML 2.5, gerados do código ou de uma execução e editados na IDE.
 
 ## 23.1 Para que servem
 
@@ -198,6 +199,84 @@ chamada de função como um nó, com os filhos embaixo. Para recursão é o
 diagrama mais esclarecedor (o capítulo 11 mostrou o do Fibonacci), e com
 `--formato svg` ele vira uma figura.
 
+## 23.8 Os 14 diagramas da UML 2.5
+
+A UML 2.5 tem sete diagramas de estrutura e sete de comportamento. O Gandr
+gera todos. Nove saem só da leitura do código; cinco precisam de uma
+execução, porque mostram o que aconteceu com os objetos enquanto o programa
+rodava.
+
+| Diagrama | De onde sai | Foco (opcional) |
+|---|---|---|
+| classes | código: classes, interfaces, enumerações e relações | |
+| objetos | execução: os objetos vivos e as referências entre eles | |
+| pacotes | código: um pacote por arquivo, importações como «importa» | |
+| componentes | código: um componente por arquivo, interfaces fornecidas e requeridas | |
+| estrutura | código: as partes de uma classe (campos cujo tipo é outra classe) | classe |
+| implantacao | código: a máquina virtual do Gandr e um artefato por arquivo | |
+| perfil | código: os decoradores como estereótipos do perfil Gandr | |
+| casos_de_uso | código: um rascunho com um caso por método público | |
+| atividade | código: o programa principal ou uma função | função |
+| estados | execução: as trocas de valor de um campo de enumeração | `Classe.campo` |
+| sequencia | execução: cada chamada de método vira uma mensagem | método |
+| comunicacao | execução: as mesmas mensagens, numeradas, sobre os objetos | método |
+| visao_geral | código: cada passo do programa principal como interação ou `ref` | |
+| tempo | execução: o estado de cada objeto ao longo das mensagens | |
+
+Na linha de comando, o tipo vem antes do arquivo e o foco depois:
+
+```
+gandr diagrama sequencia exemplos/poo/banco.gandr sacar --formato svg
+gandr diagrama estados exemplos/poo/biblioteca.gandr --formato mermaid
+gandr diagrama pacotes projeto/principal.gandr --formato json
+```
+
+Todos saem em SVG e em JSON (o formato `gandr-uml`, o mesmo que a IDE abre
+e salva); sequência e estados saem também em Mermaid. O diagrama de sequência
+de um saque no exemplo do banco fica assim (arquivo
+`docs/diagramas/banco_saque_sequencia.svg`):
+
+![Sequência do saque no exemplo do banco](../diagramas/banco_saque_sequencia.svg)
+
+Ele mostra o que o código esconde: `sacar` chama `limiteDeSaque`, que chama
+`saldo` e soma com o operador `+` de `Dinheiro`; como o pedido passa do
+limite, `sacar` cria um `SaldoInsuficiente` e a chamada termina em falha,
+na seta tracejada de volta ao programa. Os diagramas de execução usam a
+entrada do programa (`--entrada arquivo`) e avisam o que a execução não
+visitou, como um estado que nenhuma troca alcançou.
+
+## 23.9 O editor UML da IDE
+
+Na IDE, a aba **Diagramas** é também um editor. O seletor lista os 14
+diagramas e os fluxogramas; **Gerar do código** (ou **Gerar da execução**)
+desenha a partir do programa, e o desenho fica guardado no projeto em
+`diagramas/<tipo>.uml.json`, junto do código.
+
+- **Peças.** A barra à esquerda tem as peças do diagrama aberto: classe,
+  interface e enumeração no de classes; ator, caso de uso e fronteira no de
+  casos de uso; linha de vida e ativação no de sequência; estado, escolha e
+  histórico no de estados, e assim por diante. Clique na peça e depois na
+  lousa.
+- **Ligações.** Passe o mouse sobre uma peça e arraste de um dos círculos
+  das bordas até outra peça. O inspetor troca o tipo da ligação (herança,
+  realização, associação, agregação, composição, dependência, «inclui»,
+  «estende», mensagem, transição) e os rótulos das pontas.
+- **Inspetor.** À direita: nome, estereótipo, abstrata e as linhas de cada
+  compartimento. Os botões de cada linha marcam membro estático (sublinhado)
+  e abstrato (itálico), como pede a UML.
+- **Gestos.** Arrastar move com encaixe na grade; a alça do canto muda o
+  tamanho; arrastar no vazio seleciona uma área; as setas movem a seleção;
+  Ctrl+C, Ctrl+V e Delete copiam, colam e apagam; Ctrl+Z e Ctrl+Shift+Z
+  desfazem e refazem; Esc solta a ferramenta; a roda do mouse aproxima.
+- **Gerar de novo.** Depois de mexer no código, gerar outra vez mantém as
+  posições do que você arrumou à mão. O que foi desenhado e não existe no
+  código sai, e o aviso diz quantos elementos saíram; Ctrl+Z traz de volta.
+- **Arquivo.** Baixa o SVG claro (para trabalhos impressos) ou com as cores
+  da tela, baixa e abre o `.uml.json`, e apaga o diagrama.
+
+O desenho da IDE e o da linha de comando são o mesmo: os testes comparam o
+SVG das duas pontas para todos os exemplos e todos os tipos.
+
 ## Exercícios resolvidos
 
 **R23.1** Desenhe o diagrama de uma biblioteca: um `Livro` tem título e
@@ -301,3 +380,8 @@ Exercícios com correção automática: `exercicios/poo/23_diagramas`.
   linhas e losangos; a multiplicidade fica nas pontas.
 - `gandr diagrama classes`, `fluxo` e `chamadas` geram os diagramas a partir
   do código, em Mermaid, PlantUML ou SVG.
+- Os 14 diagramas da UML 2.5 saem do código ou de uma execução
+  (`gandr diagrama sequencia banco.gandr sacar`), em SVG, JSON e, para
+  sequência e estados, Mermaid.
+- A aba Diagramas da IDE gera e edita os mesmos diagramas e guarda cada um
+  em `diagramas/<tipo>.uml.json`, no projeto.

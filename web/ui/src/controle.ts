@@ -7,6 +7,7 @@ import { flushSync } from 'react-dom';
 import { Trabalhador, ENTRADA_BLOQUEANTE, type ErroParado } from './nucleo';
 import { NATIVO, abrirPasta, lerPasta, gravarPasta, arquivosIniciais, aoAbrirDoSistema, type PastaAberta } from './nativo';
 import { definir, ler, PREFERENCIAS_PADRAO, ABAS, VELOCIDADES, type Aba, type Diagnostico, type Preferencias, type DadosExercicio, type CaixaDeErro, type LinhaTerminal, type FuncaoBigO, type MedidaBigO } from './estado';
+import { TIPOS as TIPOS_UML, tipoDe as tipoUml } from './uml/modelo';
 import { GP, GE, GC, GD, type Projeto, type Arquivo, type Exemplo, type Trecho } from './legado';
 import * as ed from './editor/editor';
 import { BufferSaida } from './terminal';
@@ -205,6 +206,7 @@ function publicarProjeto() {
     ativo: p.ativo,
     principal: p.principal,
     emExercicio: !!projetoExercicio,
+    umlRevisao: ler().umlRevisao + 1,
   });
 }
 
@@ -236,6 +238,12 @@ function carregarAtivo(mudou = false) {
 export function abrirAba(nome: string) {
   const p = atual();
   if (!nome || !GP().acharArquivo(p, nome)) return false;
+  // o diagrama abre no editor UML, não no editor de código (que gravaria texto por cima do JSON)
+  if (ehArquivoUml(nome)) {
+    definir({ diagramaEscolha: `uml:${nome.slice('diagramas/'.length, -'.uml.json'.length)}` });
+    mostrarAba('Diagramas');
+    return true;
+  }
   if (p.ativo === nome) return true;
   guardarEstadoAba();
   p.ativo = nome;
@@ -1320,12 +1328,12 @@ async function atualizarListaDiagramas() {
     /* sem lista */
   }
   const opcoes = [
-    { valor: 'classes', rotulo: 'Diagrama de classes' },
-    { valor: 'fluxo:', rotulo: 'Fluxograma do programa principal' },
-    ...funcoes.map((f) => ({ valor: `fluxo:${f}`, rotulo: `Fluxograma de ${f}` })),
-    { valor: 'chamadas', rotulo: 'Árvore de chamadas (roda o programa)' },
+    ...TIPOS_UML.map((t) => ({ valor: `uml:${t.id}`, rotulo: t.nome, grupo: t.grupo === 'estrutura' ? 'Estrutura' : 'Comportamento' })),
+    { valor: 'fluxo:', rotulo: 'Fluxograma do programa principal', grupo: 'Outros desenhos' },
+    ...funcoes.map((f) => ({ valor: `fluxo:${f}`, rotulo: `Fluxograma de ${f}`, grupo: 'Outros desenhos' })),
+    { valor: 'chamadas', rotulo: 'Árvore de chamadas (roda o programa)', grupo: 'Outros desenhos' },
   ];
-  const escolha = opcoes.some((o) => o.valor === ler().diagramaEscolha) ? ler().diagramaEscolha : 'classes';
+  const escolha = opcoes.some((o) => o.valor === ler().diagramaEscolha) ? ler().diagramaEscolha : 'uml:classes';
   definir({ diagramaOpcoes: opcoes, diagramaEscolha: escolha });
 }
 
@@ -1370,7 +1378,8 @@ export async function desenharDiagrama() {
   if (ler().diagramaEstado !== 'pronto') definir({ diagramaEstado: 'carregando' });
   await atualizarListaDiagramas();
   if (pedido !== pedidoDiagrama) return;
-  const escolha = ler().diagramaEscolha || 'classes';
+  const escolha = ler().diagramaEscolha || 'uml:classes';
+  if (escolha.startsWith('uml:')) return definir({ diagramaEstado: 'vazio', diagramaNota: '' });
   if (escolha === 'chamadas') return desenharArvoreDeChamadas(pedido);
   definir({ diagramaNota: '' });
   try {
@@ -1429,6 +1438,90 @@ export function baixarSvg() {
     /* fica o arquivo do núcleo */
   }
   avisarSalvo(baixar(`${nome || 'diagrama'}.svg`, conteudo, 'image/svg+xml'), (onde) => `Diagrama salvo: ${onde}`);
+}
+
+// ===== editor UML ============================================================================
+// Cada diagrama do aluno é um arquivo do projeto, diagramas/<tipo>.uml.json, no formato gandr-uml.
+// Assim ele vai junto no armazenamento do navegador, na pasta do app, no zip e no JSON exportado.
+
+export const caminhoUml = (tipo: string) => `diagramas/${tipo}.uml.json`;
+export const ehArquivoUml = (nome: string | undefined) => /^diagramas\/[\w-]+\.uml\.json$/.test(nome || '');
+/** No exercício o projeto não é salvo: os diagramas ficam só na memória. */
+const umlDoExercicio = new Map<string, string>();
+
+/** O texto do diagrama guardado no projeto, ou null se o aluno ainda não fez esse. */
+export function textoUml(tipo: string): string | null {
+  if (projetoExercicio) return umlDoExercicio.get(tipo) ?? null;
+  const p = atual();
+  return p ? (GP().acharArquivo(p, caminhoUml(tipo))?.texto ?? null) : null;
+}
+
+/** Grava o diagrama no projeto (null apaga o arquivo). */
+export function guardarUml(tipo: string, texto: string | null) {
+  if (projetoExercicio) {
+    if (texto === null) umlDoExercicio.delete(tipo);
+    else umlDoExercicio.set(tipo, texto);
+    return;
+  }
+  const p = atual();
+  if (!p) return;
+  const nome = caminhoUml(tipo);
+  const i = p.arquivos.findIndex((a) => a.nome === nome);
+  if (texto === null) {
+    if (i < 0) return;
+    p.arquivos.splice(i, 1);
+  } else if (i >= 0) {
+    if (p.arquivos[i].texto === texto) return;
+    p.arquivos[i].texto = texto;
+  } else {
+    p.arquivos.push({ nome, texto });
+  }
+  publicarProjeto();
+  salvarDepois();
+}
+
+export type ResultadoUml = { diagrama: unknown; erro?: undefined } | { diagrama?: undefined; erro: string; erros: Diagnostico[] };
+
+/**
+ * Gera o diagrama pelo núcleo. Os de estrutura leem o código; os de execução (objetos, estados,
+ * sequência, comunicação e tempo) rodam o programa com o campo de entrada, e o Parar interrompe.
+ */
+export async function gerarUml(tipo: string, foco: string): Promise<ResultadoUml> {
+  const pelaExecucao = tipoUml(tipo).execucao;
+  if (pelaExecucao && ler().rodando) return { erro: 'Espere o programa terminar para gerar este diagrama.', erros: [] };
+  salvarAgora();
+  if (pelaExecucao) definirRodando(true, 'Rodando o programa para desenhar o diagrama...');
+  try {
+    const trabalhador = pelaExecucao ? execucao : auxiliar;
+    const r = await trabalhador.chamar('umlGerar', GP().paraVm(atual()), tipo, foco, ler().entrada);
+    if (!r.compilou) {
+      if (pelaExecucao) definirRodando(false, 'O programa tem erros.', 'ruim');
+      return { erro: 'O programa tem erros. Corrija antes de gerar o diagrama.', erros: (r.diagnosticos || []).filter((d: Diagnostico) => d.severidade === 'erro') };
+    }
+    if (!r.diagrama) {
+      if (pelaExecucao) definirRodando(false, r.erro || 'Não consegui gerar o diagrama.', 'ruim');
+      return { erro: r.erro || 'Não consegui gerar o diagrama.', erros: [] };
+    }
+    if (pelaExecucao) definirRodando(false, 'Diagrama gerado pela execução.');
+    return { diagrama: typeof r.diagrama === 'string' ? JSON.parse(r.diagrama) : r.diagrama };
+  } catch (e) {
+    if ((e as ErroParado).parado) {
+      definirRodando(false, 'Execução interrompida.');
+      return { erro: 'Interrompido.', erros: [] };
+    }
+    if (pelaExecucao) definirRodando(false, `Falha: ${(e as Error).message}`, 'ruim');
+    return { erro: `não consegui gerar o diagrama: ${(e as Error).message}`, erros: [] };
+  }
+}
+
+export function baixarArquivoUml(nome: string, conteudo: string, svg: boolean) {
+  avisarSalvo(baixar(nome, conteudo, svg ? 'image/svg+xml' : 'application/json'), (onde) => `Diagrama salvo: ${onde}`);
+}
+
+/** Abre um .json do computador e devolve o texto (o editor confere o formato). */
+export async function abrirArquivoUml(): Promise<string | null> {
+  const f = await escolherArquivo('.json,application/json');
+  return f ? lerArquivo(f) : null;
 }
 
 // ===== exemplos ==============================================================================

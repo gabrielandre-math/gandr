@@ -216,6 +216,16 @@ confere(/^\d+\.\d+\.\d+/.test(g.versao()), `versão: ${g.versao()}`);
   confere(semFuncao.svg === null && semFuncao.erro, 'fluxograma de função inexistente', semFuncao);
   confere(JSON.stringify(g.funcoes('função a() {}\nclasse C {\n    m() {}\n}\n')) === '["a","C.m"]', 'lista de funções');
 
+  const tiposUml = g.umlTipos().tipos;
+  confere(tiposUml.length === 14 && tiposUml[0].id === 'classes' && tiposUml.filter((t) => t.execucao).length === 5, 'os 14 diagramas da UML, cinco pela execução', tiposUml);
+  const uml = g.umlGerar({ arquivos: { 'a.gandr': 'classe Animal {\n    nome: texto = ""\n}\nclasse Cão herda Animal {\n}\n' } }, 'classes', '', '');
+  const dUml = uml.diagrama && JSON.parse(uml.diagrama);
+  confere(uml.compilou && dUml.formato === 'gandr-uml' && dUml.nos.length === 2 && dUml.ligacoes[0].tipo === 'heranca' && uml.svg.startsWith('<svg'), 'UML de classes com herança', uml);
+  const umlErro = g.umlGerar({ arquivos: { 'a.gandr': 'var x = \n' } }, 'classes', '', '');
+  confere(umlErro.compilou === false && umlErro.diagnosticos.length > 0 && !umlErro.diagrama, 'UML de programa com erro devolve os diagnósticos', umlErro);
+  const umlTipo = g.umlGerar({ arquivos: { 'a.gandr': 'escreva(1)\n' } }, 'naoExiste', '', '');
+  confere(umlTipo.erro && !umlTipo.diagrama, 'UML de tipo desconhecido', umlTipo);
+
   const alg = 'algoritmo "soma"\nvar\n   a, b: inteiro\ninicio\n   a <- 2\n   b <- 3\n   escreval(a + b)\nfimalgoritmo\n';
   const t = g.traduzir('visualg', alg);
   igual(t.dialeto, 'VisuAlg', 'dialeto traduzido');

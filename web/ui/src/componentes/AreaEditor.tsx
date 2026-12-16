@@ -8,7 +8,9 @@ import { montarEditor, desmontarEditor } from '../editor/editor';
 import { BotaoIcone, MenuRaiz, MenuGatilho, MenuConteudo, MenuItem, MenuSeparador, Dica } from './ui';
 
 function AbasArquivos() {
-  const arquivos = useEstado((s) => s.arquivos);
+  // os diagramas UML do projeto (diagramas/*.uml.json) abrem no painel Diagramas, não aqui
+  const todos = useEstado((s) => s.arquivos);
+  const arquivos = todos.filter((n) => !c.ehArquivoUml(n));
   const ativo = useEstado((s) => s.ativo);
   const principal = useEstado((s) => s.principal);
   const emExercicio = useEstado((s) => s.emExercicio);
@@ -16,7 +18,7 @@ function AbasArquivos() {
 
   useEffect(() => {
     caixa.current?.querySelector('[data-ativa="sim"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [ativo, arquivos.length]);
+  }, [ativo, todos.length]);
 
   const teclas = (e: React.KeyboardEvent, nome: string) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;

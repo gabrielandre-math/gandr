@@ -52,7 +52,7 @@ Nível correspondente: `poo` (apêndice E).
 20. [Exceções](20-excecoes.md)
 21. [Padrões de projeto](21-padroes-de-projeto.md)
 22. [Princípios SOLID](22-solid.md)
-23. [Diagramas de classes e de fluxo](23-diagramas.md)
+23. [Diagramas: classes, fluxo e UML 2.5](23-diagramas.md)
 
 ## Parte IV. Estruturas de Dados
 
