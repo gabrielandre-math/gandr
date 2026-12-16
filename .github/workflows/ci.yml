@@ -45,6 +45,8 @@ jobs:
         run: node web/testes/testar.mjs
       - name: Conferir a disposição da página
         run: node web/testes/disposicao.mjs
+      - name: Conferir as cores e a lousa dos diagramas
+        run: node web/testes/diagramas.mjs
       - name: Testar o gandr-script.js no Node
         run: node web/testes/script.mjs
       - name: Guardar o site como artefato

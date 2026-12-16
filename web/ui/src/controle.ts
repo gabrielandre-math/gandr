@@ -809,11 +809,50 @@ export async function desenharDiagrama() {
   }
 }
 
+/**
+ * O SVG como está na tela. No tema claro é o arquivo do núcleo, sem mudança. No escuro, as cores que o
+ * estilo.css dá a cada elemento são gravadas nele (como a exportação da Nullversity), e o fundo ganha a cor
+ * da lousa, para o arquivo abrir igual fora do editor.
+ */
+function svgDoTema(original: string): string {
+  if (document.documentElement.dataset.tema !== 'escuro') return original;
+  const tela = document.querySelector<SVGSVGElement>('#diagrama .diagrama-svg svg');
+  if (!tela) return original;
+  const copia = tela.cloneNode(true) as SVGSVGElement;
+  const deTela = [tela, ...tela.querySelectorAll('*')];
+  const daCopia = [copia, ...copia.querySelectorAll('*')];
+  deTela.forEach((el, i) => {
+    const alvo = daCopia[i];
+    if (!alvo || el.tagName === 'defs' || el.tagName === 'marker') return;
+    const cs = getComputedStyle(el);
+    if (el.hasAttribute('fill') || el === tela) alvo.setAttribute('fill', cs.fill);
+    if (el.hasAttribute('stroke')) alvo.setAttribute('stroke', cs.stroke);
+    if (el.tagName === 'text' && cs.paintOrder && cs.paintOrder !== 'normal') {
+      alvo.setAttribute('stroke', cs.stroke);
+      alvo.setAttribute('stroke-width', cs.strokeWidth);
+      alvo.setAttribute('paint-order', cs.paintOrder);
+      alvo.setAttribute('stroke-linejoin', 'round');
+    }
+    alvo.removeAttribute('class');
+    alvo.removeAttribute('pathLength');
+  });
+  const lousa = getComputedStyle(document.getElementById('diagrama')!).backgroundColor;
+  const fundo = copia.querySelector(':scope > rect[x="0"][y="0"], :scope > rect[width="100%"]');
+  if (fundo) fundo.setAttribute('fill', lousa);
+  return new XMLSerializer().serializeToString(copia);
+}
+
 export function baixarSvg() {
   const { diagramaSvg, diagramaEscolha } = ler();
   if (!diagramaSvg) return aviso('Desenhe um diagrama primeiro.');
   const nome = diagramaEscolha.replace('fluxo:', 'fluxograma-').replace(/[^\w-]+/g, '-');
-  baixar(`${nome || 'diagrama'}.svg`, diagramaSvg, 'image/svg+xml');
+  let conteudo = diagramaSvg;
+  try {
+    conteudo = svgDoTema(diagramaSvg);
+  } catch {
+    /* fica o arquivo do núcleo */
+  }
+  baixar(`${nome || 'diagrama'}.svg`, conteudo, 'image/svg+xml');
 }
 
 // ===== exemplos ==============================================================================
