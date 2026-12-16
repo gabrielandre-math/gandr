@@ -142,6 +142,7 @@ pub fn desenho_json(d: &Desenho) -> Json {
         .com("id", d.id)
         .com("titulo", d.titulo.clone())
         .com("forma", d.forma)
+        .com("inferida", d.inferida)
         .com("texto", d.em_texto())
         .com("cena", cena_json(&cena::montar(d)))
 }
