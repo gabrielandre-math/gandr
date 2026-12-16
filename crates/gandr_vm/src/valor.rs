@@ -398,6 +398,21 @@ impl Valor {
         Valor::Texto(Rc::from(s))
     }
 
+    /// `a` seguido de `b`, copiando cada um uma vez só, direto para o texto
+    /// novo (sem passar por um `String` intermediário).
+    pub fn texto_concatenado(a: &str, b: &str) -> Valor {
+        let mut r = Rc::<[u8]>::new_uninit_slice(a.len() + b.len());
+        let lugar = Rc::get_mut(&mut r).expect("acabou de ser criado");
+        let (inicio, fim) = lugar.split_at_mut(a.len());
+        inicio.write_copy_of_slice(a.as_bytes());
+        fim.write_copy_of_slice(b.as_bytes());
+        // SEGURANÇA: os dois trechos foram escritos acima, e dois textos
+        // UTF-8 seguidos formam um texto UTF-8; `str` e `[u8]` têm o mesmo
+        // formato na memória.
+        let bytes = unsafe { r.assume_init() };
+        Valor::Texto(unsafe { Rc::from_raw(Rc::into_raw(bytes) as *const str) })
+    }
+
     pub fn vetor(v: Vec<Valor>) -> Valor {
         Valor::Vetor(Rc::new(RefCell::new(v)))
     }
@@ -894,6 +909,25 @@ fn exibir_em(
     }
 }
 
+/// Escreve em `s` um valor simples (nulo, lógico, número, caractere ou
+/// texto) como `exibir` o mostraria, sem alocar nada além de `s`. Devolve
+/// `false`, sem escrever, para os outros valores.
+pub fn exibir_simples_em(s: &mut String, v: &Valor) -> bool {
+    match v {
+        Valor::Nulo
+        | Valor::Ausente
+        | Valor::Logico(_)
+        | Valor::Inteiro(_)
+        | Valor::Real(_)
+        | Valor::Caractere(_)
+        | Valor::Texto(_) => {
+            exibir_dentro(s, v, false, &[], &mut Vec::new(), &mut |_| None);
+            true
+        }
+        _ => false,
+    }
+}
+
 fn exibir_dentro(
     s: &mut String,
     v: &Valor,
@@ -1103,4 +1137,50 @@ pub fn texto_medicao(campos: &[Valor]) -> String {
 
 pub fn formatar_numero(x: f64, casas: usize) -> String {
     format!("{x:.casas$}").replace('.', ",")
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn texto_concatenado_igual_a_juntar_os_dois() {
+        let casos = [
+            ("", ""),
+            ("", "a"),
+            ("a", ""),
+            ("pão ", "de queijo"),
+            ("👩‍💻", "ção"),
+        ];
+        for (a, b) in casos {
+            let Valor::Texto(t) = Valor::texto_concatenado(a, b) else {
+                panic!("não é texto");
+            };
+            assert_eq!(&*t, format!("{a}{b}"));
+        }
+    }
+
+    #[test]
+    fn exibir_simples_igual_a_exibir() {
+        let valores = [
+            Valor::Nulo,
+            Valor::Logico(true),
+            Valor::Inteiro(-42),
+            Valor::Real(2.5),
+            Valor::Real(f64::NAN),
+            Valor::Caractere('ç'),
+            Valor::texto("olá"),
+        ];
+        for v in valores {
+            let mut s = String::new();
+            assert!(exibir_simples_em(&mut s, &v));
+            assert_eq!(s, v.exibir(&[]));
+        }
+        let mut s = String::new();
+        assert!(!exibir_simples_em(
+            &mut s,
+            &Valor::vetor(vec![Valor::Inteiro(1)])
+        ));
+        assert!(s.is_empty());
+    }
 }
