@@ -11,6 +11,7 @@ const NOMES_ABA: Record<Aba, string> = {
   Saida: 'Saída',
   Problemas: 'Problemas',
   Memoria: 'Memória',
+  Fluxo: 'Fluxograma vivo',
   Mesa: 'Teste de mesa',
   Diagramas: 'Diagramas',
   Terminal: 'Terminal',

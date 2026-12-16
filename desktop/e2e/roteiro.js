@@ -16,7 +16,7 @@
     });
   const $ = (s) => document.querySelector(s);
   const capturar = async (nome) => {
-    await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 400)));
+    await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 900)));
     try {
       await window.__TAURI_INTERNALS__.invoke('e2e_capturar', { nome });
     } catch (e) {
@@ -55,6 +55,9 @@
 
   try {
     await esperar(executarPronto, 60000, 'o núcleo carregar');
+    // o convite do guia de primeiros passos cobriria o editor nas capturas
+    for (let i = 0; i < 40 && !$('#guiaAgoraNao'); i++) await new Promise((r) => setTimeout(r, 100));
+    $('#guiaAgoraNao')?.click();
     confere(true, 'o núcleo nativo carregou e o botão Executar ficou pronto');
 
     // 1. O .alg passado na linha de comando abre traduzido e roda com o erro na linha certa.
@@ -181,6 +184,115 @@
     $('#btConferir').click();
     await esperar(() => $('#mesaVeredito') && /Tudo certo/.test($('#mesaVeredito').textContent), 5000, 'tudo certo');
     confere(true, 'com a tabela corrigida, o conferir diz que está tudo certo');
+
+    // 7. Visualizador: a lista ligada desliza de uma parada para a outra; com
+    // menos movimento, cada peça vai direto para o lugar novo.
+    const programa = [
+      '#nível estruturas',
+      'importar { ListaLigada } de estruturas',
+      'var l = novo ListaLigada<inteiro>()',
+      'para x em [1, 2, 3] { l.inserirNoFim(x) }',
+      'l.inserirNoInício(0)',
+      'pausar()',
+      'l.inverter()',
+      'pausar()',
+      'escreva(l)',
+      'escreva(l.tamanho())',
+      '',
+    ].join('\n');
+    trocarCodigo(programa);
+    await dormir(300);
+    $('#btPasso').click();
+    await dormir(300);
+    await esperar(executarPronto, 30000, 'a gravação da lista');
+    $('#abaMemoria').click();
+    await esperar(() => $('#mRotulo') && /de \d/.test($('#mRotulo').textContent), 10000, 'a linha do tempo da lista');
+    const teclar = (key, shiftKey = false) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey, bubbles: true }));
+    document.activeElement && document.activeElement.blur && document.activeElement.blur();
+    const pecas = () => [...document.querySelectorAll('.estrutura-imagem g[data-chave]')];
+    const lugares = () => new Map(pecas().map((g) => [g.dataset.chave, `${g.dataset.x},${g.dataset.y}`]));
+    // a maior distância entre onde a peça está e onde ela vai ficar
+    const longe = () => Math.max(0, ...pecas().map((g) => {
+      const t = getComputedStyle(g).transform;
+      const m = new DOMMatrixReadOnly(t && t !== 'none' ? t : undefined);
+      return Math.hypot(m.e - Number(g.dataset.x), m.f - Number(g.dataset.y));
+    }));
+    const mudou = (antes) => { const agora = lugares(); return [...antes].some(([k, v]) => agora.has(k) && agora.get(k) !== v); };
+    teclar('F8');
+    await esperar(() => rodape().includes('Parou depois do pausar().') && pecas().length >= 4, 15000, 'a primeira parada com a lista desenhada');
+    await dormir(1500);
+    confere(longe() < 0.5, 'na primeira parada, cada peça está no seu lugar', longe());
+    await capturar('9-lista-antes-claro');
+    let antes = lugares();
+    teclar('F8');
+    await esperar(() => mudou(antes), 15000, 'a lista invertida');
+    await dormir(60);
+    const noMeio = longe();
+    confere(noMeio > 2, `com animação, as peças deslizam (a ${Math.round(noMeio)} px do lugar logo depois da troca)`, noMeio);
+    await dormir(1500);
+    confere(longe() < 0.5, 'com animação, as peças terminam no lugar novo', longe());
+    const chavesIguais = [...antes.keys()].filter((k) => lugares().has(k)).length;
+    confere(chavesIguais >= 4, `os mesmos nós seguem com a mesma identidade depois da inversão (${chavesIguais})`);
+    await capturar('10-lista-invertida-claro');
+    $('#btTema').click();
+    await capturar('11-lista-invertida-escuro');
+    $('#btTema').click();
+
+    $('#btPreferencias').click();
+    const chaveReduzir = await esperar(() => $('#prefReduzirAnimacoes'), 5000, 'a chave Reduzir animações');
+    chaveReduzir.click();
+    await esperar(() => document.documentElement.dataset.movimento === 'reduzido', 5000, 'o modo com menos movimento');
+    [...$('#dialogoPreferencias').querySelectorAll('button')].find((b) => b.textContent.trim() === 'Pronto').click();
+    await esperar(() => !$('#dialogoPreferencias'), 5000, 'o diálogo fechar');
+    document.activeElement && document.activeElement.blur && document.activeElement.blur();
+    antes = lugares();
+    teclar('F8', true);
+    await esperar(() => mudou(antes), 15000, 'a volta para a primeira parada');
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    confere(longe() < 0.5, 'com menos movimento, as peças vão direto para o lugar', longe());
+
+    // 8. Fluxograma vivo do programa, com a caixa do passo acesa e as contagens.
+    $('#abaFluxo').click();
+    await esperar(() => $('#fluxoVivo g[data-no].atual'), 15000, 'o fluxograma com a caixa acesa');
+    const contas = [...document.querySelectorAll('#fluxoVivo .fx-conta')].map((t) => t.textContent).filter(Boolean);
+    confere(contas.some((t) => /^\d+×$/.test(t)), `as caixas mostram quantas vezes rodaram (${contas.slice(0, 6).join(' ')})`);
+    confere($('#fTitulo') && $('#fTitulo').textContent.length > 0, 'o painel diz de que função é o desenho', $('#fTitulo') && $('#fTitulo').textContent);
+    await capturar('12-fluxo-claro');
+    $('#btTema').click();
+    await capturar('13-fluxo-escuro');
+    $('#btTema').click();
+
+    // 9. Uma linha marcada (F9) para a execução nela.
+    const v = visao();
+    const linhaEscreva = v.state.doc.line(10);
+    v.dispatch({ selection: { anchor: linhaEscreva.from } });
+    v.focus();
+    $('.cm-content').dispatchEvent(new KeyboardEvent('keydown', { key: 'F9', bubbles: true }));
+    await esperar(() => document.querySelector('.cm-parada-marca'), 5000, 'a marca da linha');
+    v.contentDOM.blur();
+    teclar('Home');
+    await esperar(() => /Passo 1 de/.test($('#fRotulo').textContent), 10000, 'o primeiro passo');
+    const rotuloAntes = () => $('#fRotulo').textContent;
+    let r0 = rotuloAntes();
+    teclar('F8');
+    await esperar(() => rodape().includes('Parou depois do pausar().') && rotuloAntes() !== r0, 10000, 'a primeira pausa');
+    r0 = rotuloAntes();
+    teclar('F8');
+    await esperar(() => rodape().includes('Parou depois do pausar().') && rotuloAntes() !== r0, 10000, 'a segunda pausa');
+    teclar('F8');
+    await esperar(() => rodape().includes('Parou numa linha marcada.'), 10000, 'a linha marcada');
+    const linhaDoPasso = () => {
+      const atual = document.querySelector('.cm-linha-passo');
+      return atual ? visao().state.doc.lineAt(visao().posAtDOM(atual)).number : 0;
+    };
+    const linhaAtual = await esperar(() => (linhaDoPasso() === 10 ? 10 : 0), 3000, 'o destaque na linha marcada').catch(() => linhaDoPasso());
+    confere(linhaAtual === 10, `F8 parou na linha marcada (linha ${linhaAtual})`);
+    await capturar('14-linha-marcada');
+    $('#abaMesa').click();
+    await esperar(() => $('#mesaTabela .mesa-arquivo'), 10000, 'o teste de mesa com o arquivo de cada linha');
+    const arquivos = new Set([...document.querySelectorAll('#mesaTabela .mesa-arquivo')].map((e) => e.textContent));
+    confere(arquivos.has('divisao') && arquivos.has('estruturas'), `o teste de mesa diz de que arquivo é cada linha (${[...arquivos].join(', ')})`);
+    await capturar('15-mesa-com-biblioteca');
   } catch (e) {
     confere(false, 'o roteiro parou', e && e.message ? e.message : String(e));
     linhas.push(`saída: ${JSON.stringify(saida())}`);

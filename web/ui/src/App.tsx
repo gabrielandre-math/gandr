@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { Group, Panel, Separator } from 'react-resizable-panels';
 import { Toaster } from 'sonner';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import { useEstado, ler, definir } from './estado';
 import * as c from './controle';
 import { Topo } from './componentes/Topo';
@@ -50,8 +50,16 @@ function useAtalhos() {
         c.parar();
         return;
       }
-      // setas da memória quando o painel está aberto e o foco não está num campo
-      if (ler().painel === 'Memoria' && ler().rastro && !emCampo(e.target) && !mod && !e.altKey) {
+      // F8 vai à próxima parada (Shift+F8, à anterior) de qualquer lugar
+      if (e.key === 'F8' && ler().rastro && !mod && !e.altKey) {
+        e.preventDefault();
+        void c.irParaParada(e.shiftKey);
+        return;
+      }
+      // setas da linha do tempo quando a Memória ou o Fluxo está aberto e o
+      // foco não está num campo
+      const painel = ler().painel;
+      if ((painel === 'Memoria' || painel === 'Fluxo') && ler().rastro && !emCampo(e.target) && !mod && !e.altKey) {
         const n = ler().rastro!.total;
         if (e.key === 'ArrowRight') c.andarPasso(1);
         else if (e.key === 'ArrowLeft') c.andarPasso(-1);
@@ -116,7 +124,9 @@ export function App() {
   const carga = useEstado((s) => s.carga);
   const erroCarga = useEstado((s) => s.erroCarga);
   const estreito = useLargura();
+  const reduzir = useEstado((s) => s.preferencias.reduzirAnimacoes);
   return (
+    <MotionConfig reducedMotion={reduzir ? 'always' : 'user'}>
     <Tooltip.Provider delayDuration={450} skipDelayDuration={250}>
       <div className="app">
         <Topo />
@@ -145,5 +155,6 @@ export function App() {
       <Guia />
       <Toaster theme={tema === 'escuro' ? 'dark' : 'light'} position="bottom-right" offset={44} toastOptions={{ className: 'torrada' }} />
     </Tooltip.Provider>
+    </MotionConfig>
   );
 }

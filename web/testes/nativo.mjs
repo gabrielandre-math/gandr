@@ -139,6 +139,10 @@ await igualNosDois('viagemPassos', [40, 64], 'passos do meio');
 await igualNosDois('viagemMesa', [0, 30]);
 await igualNosDois('viagemMesa', [20, 5], 'teste de mesa do meio');
 await igualNosDois('viagemCsv', []);
+await igualNosDois('viagemFluxo', [30, '', ''], 'fluxograma vivo');
+await igualNosDois('viagemFluxo', [30, 'o.gandr:ordenar', ''], 'fluxograma vivo de uma função fixada');
+await igualNosDois('viagemProcurar', [0, false, [{ linha: 3, arquivo: 'o.gandr' }]], 'próxima linha marcada');
+await igualNosDois('viagemProcurar', [40, true, []], 'próxima parada para trás');
 await igualNosDois('viagemFechar', []);
 
 // terminal: a sessão continua entre as chamadas e recomeça com replReiniciar

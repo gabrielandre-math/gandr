@@ -519,5 +519,10 @@ de graça: autocompletar, várias seleções, minimapa e busca com substituiçã
   um milhão de passos, cada pedido leva menos de 0,1 s no app de computador.
   A gravação fica no trabalhador de execução: Parar descarta a gravação, e o
   painel pede para gravar de novo.
+- A aba Fluxo desenha o fluxograma da função do passo atual, com quantas vezes
+  cada caixa e cada ramo de decisão rodaram até ali (`viagemFluxo`); o alfinete
+  fixa uma função. F8 avança até o próximo `pausar()` ou linha marcada com F9,
+  Shift+F8 volta (`viagemProcurar`). Com "Reduzir animações" ligado, a memória
+  troca de estado sem movimento nenhum.
 - O botão "Parar" encerra o trabalhador que roda o programa e cria outro, então o
   que já foi escrito na saída até ali se perde.

@@ -4,6 +4,7 @@ import * as c from '../controle';
 import { Saida } from './Saida';
 import { Problemas } from './Problemas';
 import { Memoria } from './Memoria';
+import { Fluxo } from './Fluxo';
 import { Mesa } from './Mesa';
 import { Diagramas } from './Diagramas';
 import { Terminal } from './Terminal';
@@ -15,6 +16,7 @@ const ROTULOS: Record<Aba, string> = {
   Saida: 'Saída',
   Problemas: 'Problemas',
   Memoria: 'Memória',
+  Fluxo: 'Fluxo',
   Mesa: 'Teste de mesa',
   Diagramas: 'Diagramas',
   Terminal: 'Terminal',
@@ -26,6 +28,7 @@ const CONTEUDO: Record<Aba, () => React.ReactNode> = {
   Saida: () => <Saida />,
   Problemas: () => <Problemas />,
   Memoria: () => <Memoria />,
+  Fluxo: () => <Fluxo />,
   Mesa: () => <Mesa />,
   Diagramas: () => <Diagramas />,
   Terminal: () => <Terminal />,

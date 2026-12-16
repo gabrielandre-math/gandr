@@ -89,6 +89,8 @@ pub fn despachar(nome: &str, textos: &[String], numeros: &[f64]) -> String {
         "viagem_passos" => crate::viagem_passos(inteiro(n(0)), inteiro(n(1))),
         "viagem_mesa" => crate::viagem_mesa(inteiro(n(0)), inteiro(n(1))),
         "viagem_csv" => crate::viagem_csv(),
+        "viagem_fluxo" => crate::viagem_fluxo(inteiro(n(0)), t(0), t(1)),
+        "viagem_procurar" => crate::viagem_procurar(inteiro(n(0)), n(1) >= 1.0, t(0)),
         "viagem_fechar" => {
             crate::viagem_fechar();
             Json::objeto()

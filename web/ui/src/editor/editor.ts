@@ -3,10 +3,10 @@
 // direita), linha do passo a passo, dobra, busca e autocompletar. Cada
 // arquivo do projeto tem o próprio EditorState, para o desfazer e a seleção
 // de cada aba ficarem separados.
-import { EditorState, StateEffect, StateField, RangeSetBuilder, type Extension, type Text } from '@codemirror/state';
+import { EditorState, StateEffect, StateField, RangeSet, RangeSetBuilder, type Extension, type Text } from '@codemirror/state';
 import {
   EditorView, keymap, lineNumbers, highlightActiveLineGutter, highlightSpecialChars, drawSelection, dropCursor,
-  rectangularSelection, crosshairCursor, highlightActiveLine, Decoration, WidgetType, ViewPlugin, type ViewUpdate, type DecorationSet,
+  rectangularSelection, crosshairCursor, highlightActiveLine, Decoration, WidgetType, ViewPlugin, gutter, GutterMarker, type ViewUpdate, type DecorationSet,
 } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { indentOnInput, bracketMatching, foldGutter, foldKeymap, indentUnit } from '@codemirror/language';
@@ -18,6 +18,8 @@ import type { Diagnostico } from '../estado';
 
 export interface Ganchos {
   aoMudar: (texto: string) => void;
+  /** As linhas marcadas para parar mudaram (clique na calha ou F9). */
+  aoMudarParadas?: () => void;
   aoMoverCursor: (linha: number, coluna: number, selecionados: number) => void;
   explicar: (codigo: string) => void;
 }
@@ -49,6 +51,68 @@ const campoPasso = StateField.define<{ linha: number | null; deco: DecorationSet
   },
   provide: (f) => EditorView.decorations.from(f, (v) => v.deco),
 });
+
+// ----- linhas marcadas para parar (o "continuar até a próxima parada") ---------------------
+
+class MarcaParada extends GutterMarker {
+  toDOM() {
+    const s = document.createElement('span');
+    s.className = 'cm-parada-marca';
+    return s;
+  }
+}
+const marcaParada = new MarcaParada();
+/** Liga ou desliga a parada da linha que começa nesta posição. */
+const alternarParadaEfeito = StateEffect.define<number>();
+
+const campoParadas = StateField.define<RangeSet<GutterMarker>>({
+  create: () => RangeSet.empty,
+  update(set, tr) {
+    let r = set.map(tr.changes);
+    for (const e of tr.effects) {
+      if (!e.is(alternarParadaEfeito)) continue;
+      let tem = false;
+      r.between(e.value, e.value, (de) => {
+        if (de === e.value) tem = true;
+      });
+      r = tem ? r.update({ filter: (de) => de !== e.value }) : r.update({ add: [marcaParada.range(e.value)] });
+    }
+    return r;
+  },
+});
+
+function alternarNaLinha(v: EditorView, inicio: number) {
+  v.dispatch({ effects: alternarParadaEfeito.of(v.state.doc.lineAt(inicio).from) });
+}
+
+const calhaParadas = gutter({
+  class: 'cm-paradas',
+  markers: (v) => v.state.field(campoParadas),
+  initialSpacer: () => marcaParada,
+  domEventHandlers: {
+    mousedown(v, linha) {
+      alternarNaLinha(v, linha.from);
+      return true;
+    },
+  },
+});
+
+/** As linhas (a partir de 1) marcadas para parar neste estado do editor. */
+export function paradasDe(estado: EditorState): number[] {
+  const linhas = new Set<number>();
+  const it = estado.field(campoParadas, false)?.iter();
+  if (!it) return [];
+  for (; it.value; it.next()) linhas.add(estado.doc.lineAt(it.from).number);
+  return [...linhas].sort((a, b) => a - b);
+}
+
+/** Liga ou desliga a parada da linha (sem linha: a do cursor). */
+export function alternarParada(linha?: number) {
+  if (!view) return;
+  const doc = view.state.doc;
+  const pos = linha ? doc.line(Math.max(1, Math.min(linha, doc.lines))).from : view.state.selection.main.head;
+  alternarNaLinha(view, pos);
+}
 
 // ----- mensagem no fim da linha -----------------------------------------------------------
 
@@ -186,6 +250,7 @@ function marcadorDobra(aberto: boolean) {
 
 function extensoes(): Extension[] {
   return [
+    calhaParadas,
     lineNumbers(),
     foldGutter({ markerDOM: marcadorDobra }),
     lintGutter(),
@@ -209,12 +274,15 @@ function extensoes(): Extension[] {
     gandr(),
     campoPasso,
     campoMarcas,
+    campoParadas,
+    keymap.of([{ key: 'F9', run: (v) => { alternarNaLinha(v, v.state.selection.main.head); return true; } }]),
     regua,
     frases,
     EditorView.contentAttributes.of({ 'aria-label': 'Código do programa', spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off' }),
     EditorView.updateListener.of((u) => {
       if (!ganchos) return;
       if (u.docChanged) ganchos.aoMudar(u.state.doc.toString());
+      if (u.startState.field(campoParadas, false) !== u.state.field(campoParadas, false)) ganchos.aoMudarParadas?.();
       if (u.docChanged || u.selectionSet || u.focusChanged) {
         const sel = u.state.selection.main;
         const l = u.state.doc.lineAt(sel.head);

@@ -25,6 +25,7 @@ pub mod dialeto;
 pub mod doctest;
 pub mod executavel;
 pub mod exercicio;
+pub mod fluxo_vivo;
 pub mod grafico;
 pub mod json;
 pub mod lsp;
