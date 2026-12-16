@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import * as Tooltip from '@radix-ui/react-tooltip';
-import { Group, Panel, Separator } from 'react-resizable-panels';
+import { Group, Panel, Separator, useDefaultLayout } from 'react-resizable-panels';
 import { Toaster } from 'sonner';
 import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import { useEstado, ler, definir } from './estado';
@@ -126,6 +126,8 @@ export function App() {
   const erroCarga = useEstado((s) => s.erroCarga);
   const estreito = useLargura();
   const reduzir = useEstado((s) => s.preferencias.reduzirAnimacoes);
+  // A divisão entre o editor e os painéis volta como o aluno deixou, uma para cada orientação.
+  const disposicao = useDefaultLayout({ id: estreito ? 'gandr-principal-empilhado' : 'gandr-principal', onlySaveAfterUserInteractions: true });
   return (
     <MotionConfig reducedMotion={reduzir ? 'always' : 'user'}>
     <Tooltip.Provider delayDuration={450} skipDelayDuration={250}>
@@ -139,7 +141,7 @@ export function App() {
           )}
         </AnimatePresence>
         <main className="principal">
-          <Group orientation={estreito ? 'vertical' : 'horizontal'} id="gandr-principal">
+          <Group key={estreito ? 'v' : 'h'} orientation={estreito ? 'vertical' : 'horizontal'} id={estreito ? 'gandr-principal-empilhado' : 'gandr-principal'} defaultLayout={disposicao.defaultLayout} onLayoutChanged={disposicao.onLayoutChanged}>
             <Panel id="editor" defaultSize="56%" minSize="280px">
               <AreaEditor />
             </Panel>

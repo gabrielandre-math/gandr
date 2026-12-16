@@ -129,6 +129,13 @@ await igualNosDois('rastrearProjeto', [projeto, '', 2000, SEMENTE]);
 await igualNosDois('traduzirProjeto', [projeto, 'python']);
 await igualNosDois('testarProjeto', [projeto, '', '', 0, SEMENTE]);
 await igualNosDois('arvoreChamadas', [fib, '', 0, SEMENTE]);
+{
+  const banco = { principal: 'banco.gandr', arquivos: { 'banco.gandr': readFileSync(join(web, '..', 'exemplos', 'poo', 'banco.gandr'), 'utf8') } };
+  await igualNosDois('umlTipos', []);
+  await igualNosDois('umlGerar', [banco, 'classes', '', '', SEMENTE], 'UML de classes do banco');
+  await igualNosDois('umlGerar', [banco, 'sequencia', 'sacar', '', SEMENTE], 'UML do saque em sequência');
+  await igualNosDois('umlGerar', [{ principal: 'x.gandr', arquivos: { 'x.gandr': 'var x = \n' } }, 'classes', '', '', SEMENTE], 'UML de programa com erro');
+}
 await igualNosDois('verificarProjeto', ['{'], 'projeto ilegível');
 {
   const lspProj = {
