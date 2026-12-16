@@ -13,6 +13,7 @@ const NOMES_ABA: Record<Aba, string> = {
   Memoria: 'Memória',
   Fluxo: 'Fluxograma vivo',
   Mesa: 'Teste de mesa',
+  Complexidade: 'Big O: operações por tamanho da entrada',
   Diagramas: 'Diagramas',
   Terminal: 'Terminal',
   Testes: 'Testes',

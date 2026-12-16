@@ -6,6 +6,7 @@ import { Problemas } from './Problemas';
 import { Memoria } from './Memoria';
 import { Fluxo } from './Fluxo';
 import { Mesa } from './Mesa';
+import { Complexidade } from './Complexidade';
 import { Diagramas } from './Diagramas';
 import { Terminal } from './Terminal';
 import { Testes } from './Testes';
@@ -18,6 +19,7 @@ const ROTULOS: Record<Aba, string> = {
   Memoria: 'Memória',
   Fluxo: 'Fluxo',
   Mesa: 'Teste de mesa',
+  Complexidade: 'Big O',
   Diagramas: 'Diagramas',
   Terminal: 'Terminal',
   Testes: 'Testes',
@@ -30,6 +32,7 @@ const CONTEUDO: Record<Aba, () => React.ReactNode> = {
   Memoria: () => <Memoria />,
   Fluxo: () => <Fluxo />,
   Mesa: () => <Mesa />,
+  Complexidade: () => <Complexidade />,
   Diagramas: () => <Diagramas />,
   Terminal: () => <Terminal />,
   Testes: () => <Testes />,
