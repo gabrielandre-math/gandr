@@ -10,8 +10,10 @@
 //! execução; no app de computador, no canal de execução.
 
 use std::cell::RefCell;
+use std::collections::HashSet;
 use std::rc::Rc;
 
+use gandr_cli::fluxo_vivo::Fluxos;
 use gandr_cli::json::Json;
 use gandr_cli::mesa::{self, Celula, Grade, LinhaMesa};
 use gandr_cli::rastreio::{localizar, passo_json};
@@ -35,6 +37,8 @@ pub const LINHAS_CSV: usize = 100_000;
 
 struct Sessao {
     viagem: Viagem<Rc<Projeto>>,
+    /// Os fluxogramas vivos já montados, um por função.
+    fluxos: RefCell<Fluxos>,
 }
 
 thread_local! {
@@ -114,7 +118,12 @@ pub fn viagem_gravar(p: &ProjetoWeb, entrada: &str, max_passos: usize) -> Json {
         )
         .com("compilou", true)
         .com("diagnosticos", diagnosticos_no_mapa(&ds, &mapa));
-    SESSAO.with(|s| *s.borrow_mut() = Some(Sessao { viagem: v }));
+    SESSAO.with(|s| {
+        *s.borrow_mut() = Some(Sessao {
+            viagem: v,
+            fluxos: RefCell::new(Fluxos::default()),
+        })
+    });
     j
 }
 
@@ -262,6 +271,122 @@ pub fn viagem_csv() -> Json {
             .com("csv", csv)
             .com("linhas", pedaco.linhas.len())
             .com("completo", pedaco.proximo.is_none())
+    })
+}
+
+fn lista_de_contagens(xs: &[Option<u64>]) -> Json {
+    Json::Lista(
+        xs.iter()
+            .map(|x| x.map(Json::from).unwrap_or(Json::Nulo))
+            .collect(),
+    )
+}
+
+/// O fluxograma vivo no passo `passo`: o da função que está rodando, ou o
+/// da função `funcao` (`"Classe.método"`) do mesmo arquivo. Responde
+/// `{"passo", "chave", "titulo", "svg", "nos", "arestas", "atual"}`; o `svg`
+/// só vem quando a `chave` é outra que `tenho` (a página já tem o desenho).
+/// `nos` e `arestas` trazem as contagens na ordem dos `data-no` e
+/// `data-aresta` do desenho (`null`: sem contagem).
+pub fn viagem_fluxo(passo: usize, funcao: &str, tenho: &str) -> Json {
+    com_sessao(|s| {
+        let v = &s.viagem;
+        let p = v.projeto();
+        if v.marcos.is_empty() {
+            return Json::objeto().com("erro", "a execução não deu nenhum passo");
+        }
+        let k = passo.min(v.marcos.len() - 1);
+        let pos = v.marcos[k].trecho.inicio;
+        let forcada = Some(funcao).filter(|f| !f.is_empty());
+        let mut fluxos = s.fluxos.borrow_mut();
+        let f = match fluxos.de(p, pos, forcada) {
+            Ok(f) => f,
+            Err(e) => return Json::objeto().com("passo", k).com("erro", e),
+        };
+        let mut c = f.contar(&v.marcos, k);
+        // Depois do último passo (a página mostra o fim da execução como um
+        // passo a mais): o programa principal chegou ao Fim.
+        if passo >= v.marcos.len() && f.principal() && v.erro.is_none() && !v.truncado {
+            c.atual = f.fim();
+        }
+        let mut j = Json::objeto()
+            .com("passo", k)
+            .com("chave", f.chave.as_str())
+            .com("titulo", f.titulo.as_str());
+        if f.chave != tenho {
+            j.inserir("svg", f.svg.as_str());
+        }
+        j.com("nos", lista_de_contagens(&c.nos))
+            .com("arestas", lista_de_contagens(&c.arestas))
+            .com("atual", c.atual.map(Json::from).unwrap_or(Json::Nulo))
+    })
+}
+
+/// O próximo passo depois de `de` (ou o anterior, com `para_tras`) em que a
+/// execução para: uma linha marcada em `alvos` (uma por linha do texto,
+/// `"<linha>\t<arquivo>"`) ou logo depois de um `pausar()`. Sem parada no
+/// caminho, para no último passo (ou no primeiro). Responde
+/// `{"passo", "motivo"}`, com o motivo `linha`, `pausar`, `fim` ou `inicio`.
+pub fn viagem_procurar(de: usize, para_tras: bool, alvos: &str) -> Json {
+    com_sessao(|s| {
+        let v = &s.viagem;
+        let p = v.projeto();
+        let total = v.marcos.len();
+        if total == 0 {
+            return Json::objeto().com("passo", Json::Nulo).com("motivo", "fim");
+        }
+        // Cada linha marcada vira o intervalo de bytes que ela ocupa.
+        let mut faixas: Vec<(u32, u32)> = Vec::new();
+        for l in alvos.lines() {
+            let Some((linha, arquivo)) = l.split_once('\t') else {
+                continue;
+            };
+            let Ok(linha) = linha.trim().parse::<usize>() else {
+                continue;
+            };
+            for m in p.modulos.iter().filter(|m| m.fonte.nome == arquivo) {
+                if linha == 0 || linha > m.fonte.total_linhas() {
+                    continue;
+                }
+                let texto = &m.fonte.texto;
+                let inicio = texto
+                    .split_inclusive('\n')
+                    .take(linha - 1)
+                    .map(str::len)
+                    .sum::<usize>();
+                let fim = inicio + m.fonte.linha(linha).len();
+                faixas.push((m.base + inicio as u32, m.base + fim as u32));
+            }
+        }
+        let marcada = |k: usize| {
+            let q = v.marcos[k].trecho.inicio;
+            faixas.iter().any(|&(a, b)| a <= q && q <= b)
+        };
+        let pausas: HashSet<usize> = v.pausas.iter().copied().collect();
+        let parada = |k: usize| {
+            if pausas.contains(&k) {
+                Some("pausar")
+            } else if marcada(k) {
+                Some("linha")
+            } else {
+                None
+            }
+        };
+        // Voltando do passo final (o virtual, depois do último gravado), o
+        // último passo gravado também conta.
+        let achado = if para_tras {
+            (0..de.min(total))
+                .rev()
+                .find_map(|k| parada(k).map(|m| (k, m)))
+        } else {
+            (de.saturating_add(1)..total).find_map(|k| parada(k).map(|m| (k, m)))
+        };
+        let (k, motivo) = achado.unwrap_or(if para_tras {
+            (0, "inicio")
+        } else {
+            (total - 1, "fim")
+        });
+        Json::objeto().com("passo", k).com("motivo", motivo)
     })
 }
 

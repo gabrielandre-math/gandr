@@ -285,6 +285,13 @@ confere(/^\d+\.\d+\.\d+/.test(g.versao()), `versão: ${g.versao()}`);
   confere(v3.coluna === 'v' && v3.texto === '[1, 1, 2]' && v3.grade.tipo === 'vetor' && v3.grade.itens.join() === '1,1,2', 'mesa: vetor como grade', v3);
   igual(m.linhas[4].saida, '[1, 3, 2]\n', 'mesa: a última linha traz a saída');
   confere(g.viagemCsv().csv.startsWith('passo,linha,v,t,saída\n'), 'mesa: cabeçalho do CSV');
+  const fx = g.viagemFluxo(0, '', '');
+  confere(fx.chave === 'p.gandr:' && fx.svg.startsWith('<svg') && fx.nos.length > 0 && fx.atual !== null, 'fluxo vivo: desenho, contagens e caixa atual', fx);
+  confere(!('svg' in g.viagemFluxo(4, '', fx.chave)), 'fluxo vivo: mesma chave volta sem desenho');
+  const pr = g.viagemProcurar(0, false, [{ linha: 3, arquivo: 'p.gandr' }]);
+  confere(pr.passo === 2 && pr.motivo === 'linha', 'próxima parada: linha marcada', pr);
+  const pt = g.viagemProcurar(4, true, []);
+  confere(pt.passo === 0 && pt.motivo === 'inicio', 'próxima parada para trás sem marcas: o começo', pt);
   g.viagemFechar();
   let lancou = false;
   try {

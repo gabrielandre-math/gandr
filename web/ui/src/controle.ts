@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { flushSync } from 'react-dom';
 import { Trabalhador, ENTRADA_BLOQUEANTE, type ErroParado } from './nucleo';
 import { NATIVO, abrirPasta, lerPasta, gravarPasta, arquivosIniciais, aoAbrirDoSistema, type PastaAberta } from './nativo';
-import { definir, ler, PREFERENCIAS_PADRAO, ABAS, type Aba, type Diagnostico, type Preferencias, type DadosExercicio, type CaixaDeErro, type LinhaTerminal } from './estado';
+import { definir, ler, PREFERENCIAS_PADRAO, ABAS, VELOCIDADES, type Aba, type Diagnostico, type Preferencias, type DadosExercicio, type CaixaDeErro, type LinhaTerminal } from './estado';
 import { GP, GE, GC, GD, type Projeto, type Arquivo, type Exemplo, type Trecho } from './legado';
 import * as ed from './editor/editor';
 import { baixar, lerArquivo, lembrar, recordar, nomeDeArquivo, hash, nomeBase, semAcentos, copiar, escolherArquivo, plural, teclaCtrl } from './util';
@@ -81,7 +81,16 @@ export function mudarPreferencias(mudanca: Partial<Preferencias>) {
   if (p.densidade !== 'compacta') p.densidade = 'confortavel';
   p.ligaduras = !!p.ligaduras;
   p.barraSoIcones = !!p.barraSoIcones;
+  const v = Number(p.velocidade);
+  p.velocidade = (VELOCIDADES as readonly number[]).includes(v) ? v : PREFERENCIAS_PADRAO.velocidade;
+  p.reduzirAnimacoes = !!p.reduzirAnimacoes;
+  const mudouVelocidade = p.velocidade !== ler().preferencias.velocidade;
   definir({ preferencias: p });
+  document.documentElement.dataset.movimento = p.reduzirAnimacoes ? 'reduzido' : '';
+  if (mudouVelocidade && ler().tocando) {
+    pararReproducao();
+    alternarReproducao();
+  }
   const css = document.documentElement.style;
   css.setProperty('--tam-codigo', `${p.tamanhoFonte}px`);
   css.setProperty('--altura-linha', `${Math.round(p.tamanhoFonte * 1.5)}px`);
@@ -557,6 +566,7 @@ export const ganchosDoEditor: ed.Ganchos = {
     mostrarProblemaDaLinha(linha);
   },
   explicar: (c) => explicarCodigo(c),
+  aoMudarParadas: () => contarParadas(),
 };
 
 function aoMudarCodigo(o: { troca?: boolean; mudou?: boolean }) {
@@ -662,6 +672,7 @@ export function mostrarAba(nome: Aba) {
   if (chave === 'Diagramas') desenharDiagrama();
   if (chave === 'Terminal') abrirTerminal();
   if (chave === 'Mesa') void carregarMesa();
+  if (chave === 'Fluxo') void carregarFluxo();
 }
 
 // ===== execução ==============================================================================
@@ -898,6 +909,7 @@ function mostrarPassoGuardado() {
   const passo = passoGuardado(n);
   if (!passo) return;
   definir({ passoVisto: passo, passoAntes: n > 0 ? passoGuardado(n - 1) ?? null : null });
+  if (ler().painel === 'Fluxo') void carregarFluxo();
   if (passo.arquivo && passo.arquivo !== atual().ativo) abrirAba(passo.arquivo);
   arquivoDestacado = passo.arquivo || atual().ativo;
   if (!ler().avisoRastro.startsWith('O código mudou')) ed.destacarLinha(passo.linha || null);
@@ -907,7 +919,7 @@ function limparMemoria() {
   pararReproducao();
   gravacao = null;
   guardados.clear();
-  definir({ rastro: null, passo: 0, passoVisto: null, passoAntes: null, mesa: null, avisoRastro: '' });
+  definir({ rastro: null, passo: 0, passoVisto: null, passoAntes: null, mesa: null, avisoRastro: '', fluxo: null });
   ed.destacarLinha(null);
 }
 
@@ -940,8 +952,9 @@ export async function passoAPasso() {
     if (gravados) irParaPasso(0);
     else aviso('O programa não tem passos para mostrar.');
     definirRodando(false, `Gravados ${gravados.toLocaleString('pt-BR')} passos. Use as setas para andar no tempo.`);
-    if (ler().painel !== 'Mesa') mostrarAba('Memoria');
-    else carregarMesa();
+    const painel = ler().painel;
+    if (painel === 'Mesa') carregarMesa();
+    else if (painel !== 'Fluxo') mostrarAba('Memoria');
   } catch (e) {
     if ((e as ErroParado).parado) definirRodando(false, 'Gravação interrompida.');
     else definirRodando(false, `Falha: ${(e as Error).message}`, 'ruim');
@@ -966,18 +979,163 @@ export function pararReproducao() {
   if (ler().tocando) definir({ tocando: false });
 }
 
-/** Anda sozinho pelos passos, como um vídeo. */
+/**
+ * Anda sozinho pelos passos, como um vídeo, na velocidade das preferências.
+ * Para numa linha marcada (clique na calha do editor ou F9) e depois de um
+ * `pausar()`, como o botão Próxima parada.
+ */
 export function alternarReproducao() {
   if (ler().tocando) return pararReproducao();
   const r = ler().rastro;
   if (!r) return;
   if (ler().passo >= r.total - 1) irParaPasso(0);
   definir({ tocando: true });
+  // a próxima parada é procurada uma vez, no começo; quem marca uma linha
+  // durante a reprodução vê o efeito ao apertar Reproduzir de novo
+  let parada: { passo: number; motivo: string } | null = null;
+  const id = r.id;
+  void execucao
+    .chamar('viagemProcurar', ler().passo, false, paradasMarcadas())
+    .then((p: any) => {
+      if (ler().rastro?.id === id && typeof p.passo === 'number' && (p.motivo === 'linha' || p.motivo === 'pausar')) parada = p;
+    })
+    .catch(() => {});
   relogioReproducao = setInterval(() => {
     const rr = ler().rastro;
     if (!rr || ler().passo >= rr.total - 1) return pararReproducao();
     andarPasso(1);
-  }, 650);
+    if (parada && ler().passo >= parada.passo) {
+      pararReproducao();
+      aviso(FRASES_DE_PARADA[parada.motivo], 2500);
+    }
+  }, Math.round(1000 / ler().preferencias.velocidade));
+}
+
+const FRASES_DE_PARADA: Record<string, string> = {
+  linha: 'Parou numa linha marcada.',
+  pausar: 'Parou depois do pausar().',
+  inicio: 'Nenhuma parada antes deste passo.',
+};
+
+export function mudarVelocidade(v: number) {
+  mudarPreferencias({ velocidade: v });
+}
+
+// ===== paradas (linhas marcadas) =============================================================
+
+/** As linhas marcadas para parar em todos os arquivos do projeto. */
+export function paradasMarcadas(): { linha: number; arquivo: string }[] {
+  const p = atual();
+  if (!p) return [];
+  const ativo = ed.editor()?.state;
+  const r: { linha: number; arquivo: string }[] = [];
+  for (const a of p.arquivos) {
+    const st = a.nome === p.ativo ? ativo : estados.get(a.nome);
+    if (st) for (const linha of ed.paradasDe(st)) r.push({ linha, arquivo: a.nome });
+  }
+  return r;
+}
+
+function contarParadas() {
+  const n = paradasMarcadas().length;
+  if (n !== ler().paradas) definir({ paradas: n });
+}
+
+/** Liga ou desliga a parada da linha do cursor (o mesmo que F9). */
+export function alternarParadaDoCursor() {
+  ed.alternarParada();
+  ed.focar();
+}
+
+let procurando = false;
+/**
+ * Vai à próxima parada (ou à anterior): uma linha marcada ou o passo depois de
+ * um `pausar()`. Sem parada no caminho, vai ao fim (ou ao começo).
+ */
+export async function irParaParada(paraTras: boolean) {
+  const r = ler().rastro;
+  if (!r || !r.total || procurando) return;
+  pararReproducao();
+  procurando = true;
+  try {
+    const id = r.id;
+    const p: any = await execucao.chamar('viagemProcurar', ler().passo, paraTras, paradasMarcadas());
+    if (ler().rastro?.id !== id || typeof p.passo !== 'number') return;
+    const alvo = p.motivo === 'fim' ? r.total - 1 : p.passo;
+    irParaPasso(alvo);
+    const fim = paradasMarcadas().length
+      ? 'Nenhuma parada até o fim do programa.'
+      : 'Fim do programa. Para parar no meio, marque linhas clicando ao lado do número (ou com F9).';
+    const frase = p.motivo === 'fim' ? fim : FRASES_DE_PARADA[p.motivo];
+    if (frase) aviso(frase, p.motivo === 'fim' ? 5000 : 2500);
+  } catch {
+    if (ler().rastro?.id === r.id) gravacaoPerdida();
+  } finally {
+    procurando = false;
+  }
+}
+
+// ===== fluxograma vivo =======================================================================
+
+let pedindoFluxo = false;
+
+/** Carrega o fluxograma do passo atual (um pedido por vez; o último vale). */
+export async function carregarFluxo() {
+  if (pedindoFluxo) return;
+  pedindoFluxo = true;
+  try {
+    for (;;) {
+      const r = ler().rastro;
+      if (!r || !r.gravados) return;
+      const passo = ler().passo;
+      const fixo = ler().fluxoFixo;
+      const f = ler().fluxo;
+      if (f && f.rastro === r.id && f.passo === passo && (fixo ? f.chave === fixo : true) && !f.erro) return;
+      const tenho = f && f.rastro === r.id ? f.chave : '';
+      let j: any;
+      try {
+        j = await execucao.chamar('viagemFluxo', passo, fixo, tenho);
+      } catch {
+        if (ler().rastro?.id === r.id) gravacaoPerdida();
+        return;
+      }
+      if (ler().rastro?.id !== r.id) return;
+      if (j.erro) {
+        definir({ fluxo: { rastro: r.id, passo, chave: '', titulo: '', svg: '', nos: [], arestas: [], atual: null, erro: String(j.erro) } });
+        if (ler().passo === passo && ler().fluxoFixo === fixo) return;
+        continue;
+      }
+      let svg = f && f.chave === j.chave ? f.svg : '';
+      if (j.svg !== undefined) {
+        try {
+          svg = svgSeguro(j.svg);
+        } catch {
+          svg = '';
+        }
+      }
+      definir({
+        fluxo: {
+          rastro: r.id,
+          passo,
+          chave: j.chave,
+          titulo: j.titulo,
+          svg,
+          nos: j.nos || [],
+          arestas: j.arestas || [],
+          atual: typeof j.atual === 'number' ? j.atual : null,
+          erro: '',
+        },
+      });
+    }
+  } finally {
+    pedindoFluxo = false;
+  }
+}
+
+/** Fixa o desenho atual (ou volta a seguir a execução, com ''). */
+export function fixarFluxo(chave: string) {
+  definir({ fluxoFixo: chave });
+  void carregarFluxo();
 }
 
 // ===== teste de mesa =========================================================================
