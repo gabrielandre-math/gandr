@@ -12,6 +12,7 @@ import { Rodape } from './componentes/Rodape';
 import { Dialogos } from './componentes/Dialogos';
 import { Paleta } from './componentes/Paleta';
 import { Guia } from './componentes/Guia';
+import { CascaAprender } from './aprender/Casca';
 
 function emCampo(el: EventTarget | null) {
   const e = el as HTMLElement | null;
@@ -153,6 +154,7 @@ export function App() {
       <Dialogos />
       <Paleta />
       <Guia />
+      <CascaAprender />
       <Toaster theme={tema === 'escuro' ? 'dark' : 'light'} position="bottom-right" offset={44} toastOptions={{ className: 'torrada' }} />
     </Tooltip.Provider>
     </MotionConfig>

@@ -1460,6 +1460,20 @@ export async function abrirExemplo(ex: Exemplo) {
   }
 }
 
+/**
+ * Abre um programa do Aprender no editor, como um exemplo: projeto temporário, que vira guardado quando a
+ * pessoa muda algo. O primeiro arquivo é o principal; a entrada vai para o campo de entrada.
+ */
+export async function abrirTrechoNoEditor(titulo: string, arquivos: Arquivo[], entrada = '') {
+  if (exercicioAtual && !(await confirmar('Abrir no editor', 'Abrir este programa fecha o exercício (sua resposta fica guardada neste navegador). Continuar?', 'Abrir', false))) return false;
+  const p = GP().novoProjeto(`Aprender: ${titulo}`, arquivos);
+  p.temporario = true;
+  p.entrada = entrada;
+  trocarProjeto(p);
+  aviso(`Aberto no editor: ${titulo}. Ele vira um projeto guardado quando você mudar algo.`);
+  return true;
+}
+
 // ===== abrir e baixar arquivos ===============================================================
 
 const DIALETOS: Record<string, string> = { alg: 'visualg', por: 'portugol', delegua: 'delegua', egua: 'delegua' };

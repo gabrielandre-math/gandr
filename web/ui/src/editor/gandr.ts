@@ -35,7 +35,7 @@ const PALAVRAS_ESCRITAS = [
 const LITERAIS_ESCRITOS = ['verdadeiro', 'falso', 'nulo'];
 const TIPOS_ESCRITOS = ['inteiro', 'real', 'texto', 'lógico', 'caractere', 'vazio', 'qualquer', 'número'];
 
-const interpolacao = Tag.define();
+export const interpolacao = Tag.define();
 
 interface EstadoLexico {
   pilha: ('"' | "'" | 'int')[];

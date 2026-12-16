@@ -6,6 +6,18 @@ import { useEstado, definir, type Aba } from '../estado';
 import * as c from '../controle';
 import { Atalho } from './ui';
 import { teclaCtrl } from '../util';
+import { useEffect, useState } from 'react';
+import { abrirAprender } from '../aprender/estado';
+
+/** Os tópicos do Aprender, carregados na primeira vez que a paleta abre. */
+function useTopicosAprender(aberta: boolean) {
+  const [topicos, setTopicos] = useState<{ id: string; titulo: string; parte: string }[]>([]);
+  useEffect(() => {
+    if (!aberta || topicos.length) return;
+    import('../aprender/fontes').then((m) => setTopicos(m.TOPICOS.map((t) => ({ id: t.id, titulo: t.titulo, parte: t.parte }))), () => {});
+  }, [aberta, topicos.length]);
+  return topicos;
+}
 
 const NOMES_ABA: Record<Aba, string> = {
   Saida: 'Saída',
@@ -26,6 +38,7 @@ export function Paleta() {
   const exemplos = useEstado((s) => s.exemplos);
   const emExercicio = useEstado((s) => s.emExercicio);
   const pref = useEstado((s) => s.preferencias);
+  const topicos = useTopicosAprender(aberta);
   const fechar = () => definir({ paleta: false });
   const fazer = (f: () => unknown) => () => {
     fechar();
@@ -89,6 +102,14 @@ export function Paleta() {
                   .map((a) => (
                     <Item key={a} valor={`painel ${NOMES_ABA[a]}`} icone={<PanelBottom size={15} />} onSelect={fazer(() => c.mostrarAba(a))}>Ir para {NOMES_ABA[a]}</Item>
                   ))}
+              </Command.Group>
+              <Command.Group heading="Aprender">
+                <Item valor="aprender gandr ajuda tutorial documentação" icone={<GraduationCap size={15} />} teclas={['F1']} onSelect={fazer(() => abrirAprender(''))}>Aprender gandr.</Item>
+                {topicos.map((t) => (
+                  <Item key={t.id} valor={`aprender ${t.parte} ${t.titulo}`} icone={<GraduationCap size={15} />} onSelect={fazer(() => abrirAprender(t.id))}>
+                    Aprender: {t.titulo}
+                  </Item>
+                ))}
               </Command.Group>
               <Command.Group heading="Editor">
                 <Item valor="tema claro escuro" icone={<SunMoon size={15} />} onSelect={fazer(c.alternarTema)}>Trocar tema claro e escuro</Item>

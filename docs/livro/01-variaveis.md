@@ -115,7 +115,12 @@ começar com minúscula e marcar as palavras seguintes com maiúscula.
 
 Acentos são permitidos e o Gandr os trata com cuidado: `média` digitado com o
 acento já pronto ou com o acento "combinado" (como alguns teclados fazem) é o
-mesmo nome.
+mesmo nome. Um nome com acento e outro sem são nomes diferentes: `média` e
+`media` são duas variáveis.
+
+As palavras da linguagem são outra história: cada uma tem também a forma sem
+acento e sem cedilha, para quem digita num teclado sem esses sinais. `funcao`
+vale `função`, `senao` vale `senão`, `ate` vale `até` e `faca` vale `faça`.
 
 Algumas palavras são **reservadas** e não podem ser nomes, porque fazem parte
 da linguagem: `var`, `se`, `enquanto`, `para`, `função`, `classe`,

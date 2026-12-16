@@ -51,6 +51,8 @@ export default defineConfig({
   publicDir: false,
   server: {
     headers: { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' },
+    // o Aprender lê docs/aprender e docs/livro no `npm run dev`
+    fs: { allow: [import.meta.dirname, join(web, '..', 'docs')] },
   },
   build: {
     outDir: '../dist',
