@@ -128,10 +128,24 @@ fn atender_plataforma(p: &Pedido, plat: &Arc<Mutex<Option<Arc<Plataforma>>>>) ->
             {
                 return Resposta::texto(401, "sem token");
             }
-            plat.notas.lock().unwrap().push((
-                p.consulta.clone(),
-                String::from_utf8_lossy(&p.corpo).to_string(),
-            ));
+            let corpo = String::from_utf8_lossy(&p.corpo).to_string();
+            let mut notas = plat.notas.lock().unwrap();
+            // como o Moodle: recusa uma nota com o segundo igual ou anterior ao
+            // da última nota do mesmo aluno
+            let campo = |c: &str, k: &str| {
+                Json::ler(c)
+                    .ok()
+                    .and_then(|j| j.obter(k).and_then(|x| x.texto()).map(str::to_string))
+                    .unwrap_or_default()
+            };
+            let (aluno, quando) = (campo(&corpo, "userId"), campo(&corpo, "timestamp"));
+            if notas
+                .iter()
+                .any(|(_, c)| campo(c, "userId") == aluno && campo(c, "timestamp") >= quando)
+            {
+                return Resposta::texto(409, "Refusing score with an earlier timestamp");
+            }
+            notas.push((p.consulta.clone(), corpo));
             Resposta::json(200, "{}")
         }
         _ => Resposta::texto(404, "nada aqui"),
@@ -423,7 +437,13 @@ fn lancamento_entrega_e_nota_de_volta() {
     )
     .unwrap();
     assert!(r.corpo_texto().contains("\"nota\":4"));
-    assert_eq!(plat.notas.lock().unwrap().len(), 2);
+    // chegou no mesmo segundo da primeira: a plataforma (como o Moodle) recusa
+    // um `timestamp` repetido, então ela vai com o segundo seguinte
+    assert!(r.corpo_texto().contains("\"enviada\":true"));
+    let notas = plat.notas.lock().unwrap().clone();
+    assert_eq!(notas.len(), 2);
+    let segunda = Json::ler(&notas[1].1).unwrap();
+    assert!(texto(&segunda, "timestamp") > texto(&n, "timestamp"));
     // sessão inventada não entra
     let r = http::requisitar(
         "POST",
