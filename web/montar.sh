@@ -28,8 +28,13 @@ mkdir -p "$dist/fontes" "$dist/exemplos" "$dist/imagens"
 
 # interface (index.html, app.js, estilo.css e assets/)
 echo "montando a interface (web/ui)..."
-if [ ! -d "$aqui/ui/node_modules" ]; then
+# Reinstala as dependências quando faltam ou quando o package-lock.json mudou
+# desde a última instalação (por exemplo, depois de trocar de branch).
+marca="$aqui/ui/node_modules/.gandr-lock"
+trava=$(cksum < "$aqui/ui/package-lock.json")
+if [ ! -d "$aqui/ui/node_modules" ] || [ "$(cat "$marca" 2>/dev/null || true)" != "$trava" ]; then
     npm --prefix "$aqui/ui" ci --no-audit --no-fund
+    printf '%s\n' "$trava" > "$marca"
 fi
 npm --prefix "$aqui/ui" run build
 
