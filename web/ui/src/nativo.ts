@@ -15,7 +15,11 @@ interface Chamada {
   numeros: number[];
   semente: number | null;
   perguntar: boolean;
+  transmitir?: boolean;
 }
+
+/** Recebe um pedaço da saída em fluxo: 0 texto, 1 eco de entrada, 2 figura (JSON). */
+export type AoPedaco = (tipo: number, texto: string) => void;
 
 interface ApiDoNucleo {
   [op: string]: (...args: any[]) => Promise<any>;
@@ -29,13 +33,30 @@ interface Chamadas {
 
 const chamadas = (): Chamadas => (window as unknown as { GandrChamadas: Chamadas }).GandrChamadas;
 
-// Um ouvinte só para os pedidos de linha do `leia`, repassados ao canal certo.
+// Um ouvinte só para os pedidos de linha do `leia` e outro para a saída em
+// fluxo, repassados ao canal certo.
 const aoPedir = new Map<string, (m: { saida: string }) => void>();
+interface Fluxo {
+  aoPedaco: AoPedaco;
+  recebidos: number;
+  esperados: number | null;
+  terminou: () => void;
+}
+const fluxos = new Map<string, Fluxo>();
 let ouvindo: Promise<unknown> | null = null;
 function ouvirPedidos() {
-  ouvindo ??= listen<{ canal: string; saida: string }>('gandr-pedir-entrada', (e) => {
-    aoPedir.get(e.payload.canal)?.({ saida: e.payload.saida });
-  });
+  ouvindo ??= Promise.all([
+    listen<{ canal: string; saida: string }>('gandr-pedir-entrada', (e) => {
+      aoPedir.get(e.payload.canal)?.({ saida: e.payload.saida });
+    }),
+    listen<{ canal: string; tipo: number; texto: string }>('gandr-saida', (e) => {
+      const f = fluxos.get(e.payload.canal);
+      if (!f) return;
+      f.recebidos++;
+      f.aoPedaco(e.payload.tipo, e.payload.texto);
+      if (f.esperados !== null && f.recebidos >= f.esperados) f.terminou();
+    }),
+  ]);
   return ouvindo;
 }
 
@@ -55,6 +76,7 @@ export class CanalNativo {
         numeros: c.numeros,
         semente: c.semente,
         perguntar: c.perguntar,
+        transmitir: !!c.transmitir,
       }),
     );
     aoPedir.set(canal, aoPedirEntrada);
@@ -82,7 +104,29 @@ export class CanalNativo {
     if (op === 'executarInterativo') {
       // o canal espera cada resposta (como o trabalhador com SharedArrayBuffer)
       const [projeto, entrada, limite, opcoes = {}] = args as [unknown, string, number, any];
-      return this.api.executarInterativo(projeto, entrada, limite, { ...opcoes, pedirLinha: opcoes.modo === 'bloquear' });
+      const aoPedaco: AoPedaco | undefined = opcoes.aoPedaco;
+      const pedido = { ...opcoes, aoPedaco: undefined, transmitir: !!aoPedaco, pedirLinha: opcoes.modo === 'bloquear' };
+      if (!aoPedaco) return this.api.executarInterativo(projeto, entrada, limite, pedido);
+      // a resposta diz quantos pedaços saíram; espera todos chegarem (os
+      // eventos e a resposta andam por caminhos diferentes)
+      const canal = this.canal;
+      let terminou = () => {};
+      const todos = new Promise<void>((r) => (terminou = r));
+      const fluxo: Fluxo = { aoPedaco, recebidos: 0, esperados: null, terminou };
+      fluxos.set(canal, fluxo);
+      return this.api.executarInterativo(projeto, entrada, limite, pedido).then(
+        async (r: any) => {
+          fluxo.esperados = Number(r?.pedacos) || 0;
+          if (fluxo.recebidos >= fluxo.esperados) terminou();
+          await Promise.race([todos, new Promise((ok) => setTimeout(ok, 5000))]);
+          if (fluxos.get(canal) === fluxo) fluxos.delete(canal);
+          return r;
+        },
+        (e: unknown) => {
+          if (fluxos.get(canal) === fluxo) fluxos.delete(canal);
+          throw e;
+        },
+      );
     }
     const f = this.api[op];
     if (typeof f !== 'function') return Promise.reject(new Error(`operação desconhecida: ${op}`));
@@ -118,6 +162,15 @@ export interface Gravacao {
 export async function salvarComo(nome: string, conteudo: BlobPart): Promise<string | null> {
   const bytes = new Uint8Array(await new Blob([conteudo]).arrayBuffer());
   return invoke<string | null>('salvar_como', { nome, conteudo: Array.from(bytes) });
+}
+
+/** Salva um texto grande, em partes, onde o aluno escolher (sem juntar tudo
+ *  numa chamada só). Devolve o caminho, ou null se cancelou. */
+export async function salvarPartes(nome: string, partes: string[]): Promise<string | null> {
+  const caminho = await invoke<string | null>('escolher_destino_da_saida', { nome });
+  if (!caminho) return null;
+  for (const p of partes) for (let i = 0; i < p.length; i += 4 << 20) await invoke('gravar_saida', { texto: p.slice(i, i + (4 << 20)) });
+  return caminho;
 }
 
 export const abrirPasta = () => invoke<PastaAberta | null>('abrir_pasta');

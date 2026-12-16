@@ -9,9 +9,15 @@ import { NATIVO, abrirPasta, lerPasta, gravarPasta, arquivosIniciais, aoAbrirDoS
 import { definir, ler, PREFERENCIAS_PADRAO, ABAS, VELOCIDADES, type Aba, type Diagnostico, type Preferencias, type DadosExercicio, type CaixaDeErro, type LinhaTerminal } from './estado';
 import { GP, GE, GC, GD, type Projeto, type Arquivo, type Exemplo, type Trecho } from './legado';
 import * as ed from './editor/editor';
+import { BufferSaida } from './terminal';
 import { baixar, lerArquivo, lembrar, recordar, nomeDeArquivo, hash, nomeBase, semAcentos, copiar, escolherArquivo, plural, teclaCtrl } from './util';
 
-const LIMITE_EXECUCAO = 200000000;
+/** Sem limite de passos: o programa roda até o fim, como numa IDE. Só um
+ *  exercício cujo professor marcou limite_passos corta antes. */
+const SEM_LIMITE = Number.MAX_SAFE_INTEGER;
+function limiteDaExecucao(): number {
+  return Number(exercicioAtual?.dados.limite_passos) || SEM_LIMITE;
+}
 export const NIVEIS = ['completo', 'algoritmos1', 'algoritmos2', 'poo', 'estruturas'];
 const PESO: Record<string, number> = { dica: 1, aviso: 2, erro: 3 };
 
@@ -689,11 +695,32 @@ function definirRodando(sim: boolean, texto?: string, tom: '' | 'bom' | 'ruim' =
 let esperaEntrada: ((v: string | null | typeof PAROU) => void) | null = null;
 const PAROU = Symbol('parou');
 
+/** A saída do programa, inteira e fora do React (o terminal lê daqui). */
+export const saidaDoPrograma = new BufferSaida();
+let avisoPendente = 0;
+/** Avisa o terminal no próximo quadro (no máximo um aviso por quadro). */
+function avisarSaida() {
+  if (avisoPendente) return;
+  const quadro = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (f: () => void) => setTimeout(f, 16);
+  avisoPendente = quadro(() => {
+    avisoPendente = 0;
+    definir({ saidaVersao: saidaDoPrograma.versao });
+  }) as unknown as number || 1;
+}
+
 function acrescentarSaida(t: Trecho) {
-  definir((s) => ({ saida: [...s.saida, t] }));
+  saidaDoPrograma.trechos([t]);
+  avisarSaida();
+}
+
+function definirSaida(trechos: Trecho[]) {
+  saidaDoPrograma.limpar();
+  saidaDoPrograma.trechos(trechos);
+  definir({ saidaVersao: saidaDoPrograma.versao });
 }
 
 function trechosDe(r: any): Trecho[] {
+  if (r.transmitido) return [];
   if (r.trechos && r.trechos.some((t: Trecho) => t.tipo === 'entrada' || t.tipo === 'figura')) return r.trechos;
   if (r.figuras && r.figuras.length) return GD().pedacosDaSaida(r.saida, r.figuras);
   return r.saida ? [{ tipo: 'saida', texto: r.saida }] : [];
@@ -716,33 +743,47 @@ export function responderAoPrograma(valor: string | null | typeof PAROU) {
   r(valor);
 }
 
-async function executarComPerguntas(p: Projeto, entrada: string) {
+// A saída chega aos pedaços enquanto o programa roda e vai direto para o
+// buffer; cada nova execução (inclusive as repetições do modo 'reexecutar')
+// recomeça do zero.
+const aoPedaco = (tipo: number, texto: string) => {
+  saidaDoPrograma.pedaco(tipo, texto);
+  avisarSaida();
+};
+
+function rodarInterativo(p: Projeto, entrada: string, opcoes: Record<string, unknown>) {
+  saidaDoPrograma.limpar();
+  avisarSaida();
+  return execucao.chamar('executarInterativo', GP().paraVm(p), entrada, limiteDaExecucao(), { ...opcoes, aoPedaco });
+}
+
+async function executarComPerguntas(p: Projeto, entrada: string, perguntar: boolean) {
   const opcoes = { semente: Math.floor(Math.random() * 2 ** 52), relogio: Date.now(), respostas: [] as string[] };
+  if (!perguntar) return rodarInterativo(p, entrada, { ...opcoes, modo: 'nenhum' });
   if (ENTRADA_BLOQUEANTE) {
+    // o eco do que o aluno digita vem do núcleo, na ordem certa
     execucao.aoPedirEntrada = async (m) => {
       if (m.saida) acrescentarSaida({ tipo: 'saida', texto: m.saida });
       const linha = await pedirRespostaAoAluno();
       if (linha === PAROU) return;
-      if (linha !== null) acrescentarSaida({ tipo: 'entrada', texto: linha });
       execucao.responderEntrada(linha);
     };
     try {
-      return await execucao.chamar('executarInterativo', GP().paraVm(p), entrada, LIMITE_EXECUCAO, { ...opcoes, modo: 'bloquear' });
+      return await rodarInterativo(p, entrada, { ...opcoes, modo: 'bloquear' });
     } finally {
       execucao.aoPedirEntrada = null;
     }
   }
   for (;;) {
-    const r = await execucao.chamar('executarInterativo', GP().paraVm(p), entrada, LIMITE_EXECUCAO, { ...opcoes, modo: 'reexecutar' });
+    const r = await rodarInterativo(p, entrada, { ...opcoes, modo: 'reexecutar' });
     if (!r.falta_entrada) return r;
-    definir({ saida: r.trechos || [] });
     const linha = await pedirRespostaAoAluno();
     if (linha === PAROU) {
       const erro: ErroParado = new Error('parado');
       erro.parado = true;
       throw erro;
     }
-    if (linha === null) return execucao.chamar('executarInterativo', GP().paraVm(p), entrada, LIMITE_EXECUCAO, { ...opcoes, modo: 'nenhum' });
+    if (linha === null) return rodarInterativo(p, entrada, { ...opcoes, modo: 'nenhum' });
     opcoes.respostas.push(linha);
   }
 }
@@ -766,26 +807,27 @@ export async function executar() {
   const p = atual();
   const entrada = ler().entrada;
   mostrarAba('Saida');
-  definir((s) => ({ saida: [], caixaErro: null, execucaoId: s.execucaoId + 1 }));
+  saidaDoPrograma.limpar();
+  definir((s) => ({ saidaVersao: saidaDoPrograma.versao, caixaErro: null, execucaoId: s.execucaoId + 1 }));
   definirRodando(true, 'Executando...');
   const inicio = performance.now();
   try {
-    const r = ler().preferencias.entradaInterativa !== false
-      ? await executarComPerguntas(p, entrada)
-      : await execucao.chamar('executarProjeto', GP().paraVm(p), entrada, LIMITE_EXECUCAO);
+    const r = await executarComPerguntas(p, entrada, ler().preferencias.entradaInterativa !== false);
     const ms = Math.round(performance.now() - inicio);
-    let trechos = trechosDe(r);
+    const trechos = trechosDe(r);
+    if (trechos.length) saidaDoPrograma.trechos(trechos);
     if (!r.compilou) {
-      definir({ saida: trechos, caixaErro: { tipo: 'compilacao', erros: (r.diagnosticos || []).filter((d: Diagnostico) => d.severidade === 'erro') } });
+      definir({ caixaErro: { tipo: 'compilacao', erros: (r.diagnosticos || []).filter((d: Diagnostico) => d.severidade === 'erro') } });
       definirRodando(false, 'O programa tem erros.', 'ruim');
     } else if (r.erro) {
-      definir({ saida: trechos, caixaErro: caixaDeExecucao(r) });
-      definirRodando(false, `O programa parou com um erro (${ms} ms).`, 'ruim');
+      definir({ caixaErro: caixaDeExecucao(r) });
+      definirRodando(false, `O programa parou com um erro (${tempo(ms)}).`, 'ruim');
     } else {
-      if (!r.saida && !(r.trechos || []).length) trechos = [{ tipo: 'saida', texto: '(o programa não escreveu nada)' }];
-      definir({ saida: trechos });
-      definirRodando(false, `Terminou sem erros em ${ms} ms.`, 'bom');
+      if (saidaDoPrograma.vazio) saidaDoPrograma.escrever('(o programa não escreveu nada)');
+      const linhas = saidaDoPrograma.linhas;
+      definirRodando(false, `Terminou sem erros em ${tempo(ms)}${linhas > 1 ? `, ${linhas.toLocaleString('pt-BR')} linhas` : ''}.`, 'bom');
     }
+    definir({ saidaVersao: saidaDoPrograma.versao });
     marcarErroDeExecucao(r);
   } catch (e) {
     if ((e as ErroParado).parado) definirRodando(false, 'Execução interrompida.');
@@ -795,8 +837,13 @@ export async function executar() {
   }
 }
 
+function tempo(ms: number) {
+  return ms < 10000 ? `${ms} ms` : `${(ms / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} s`;
+}
+
 export function limparSaida() {
-  definir({ saida: [], caixaErro: null });
+  definirSaida([]);
+  definir({ caixaErro: null });
 }
 
 export function parar() {
@@ -933,13 +980,15 @@ export async function passoAPasso() {
     const r = await execucao.chamar('viagemGravar', GP().paraVm(p), ler().entrada, 0);
     if (!r.compilou) {
       mostrarAba('Saida');
-      definir({ saida: [], caixaErro: { tipo: 'compilacao', erros: (r.diagnosticos || []).filter((d: Diagnostico) => d.severidade === 'erro') } });
+      definirSaida([]);
+      definir({ caixaErro: { tipo: 'compilacao', erros: (r.diagnosticos || []).filter((d: Diagnostico) => d.severidade === 'erro') } });
       definirRodando(false, 'O programa tem erros.', 'ruim');
       limparMemoria();
       return;
     }
     limparMemoria();
-    definir({ saida: r.saida ? [{ tipo: 'saida', texto: r.saida }] : [], caixaErro: r.erro ? caixaDeExecucao(r) : null });
+    definirSaida(r.saida ? [{ tipo: 'saida', texto: r.saida }] : []);
+    definir({ caixaErro: r.erro ? caixaDeExecucao(r) : null });
     marcarErroDeExecucao(r);
     const gravados = Number(r.total) || 0;
     const id = ++idGravacao;
@@ -1783,7 +1832,7 @@ export async function enviarTerminal(texto: string): Promise<string> {
   abrirTerminal();
   ocupado(true);
   try {
-    const r = await trabalhadorTerminal!.chamar('replAvaliar', texto, LIMITE_EXECUCAO);
+    const r = await trabalhadorTerminal!.chamar('replAvaliar', texto, limiteDaExecucao());
     ocupado(false);
     if (r.incompleto) {
       const recuo = (texto.split('\n').pop() || '').match(/^\s*/)![0];

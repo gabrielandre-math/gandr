@@ -126,6 +126,7 @@ node web/testes/diagramas.mjs                      # cores dos diagramas no tema
 node web/testes/avisos.mjs                         # balão de aviso, erro e dica: ponto de cor, sem faixa lateral
 node web/testes/tema.mjs                           # troca de tema com o círculo que cresce do botão
 node web/testes/aparencia.mjs                      # famílias de cores, fontes, modo compacto, logo e guia
+node web/testes/terminal.mjs                       # saída grande em fluxo, buffer e terminal virtualizado
 ```
 
 O teste em Node (versão 22 ou mais nova) carrega o `.wasm`, chama as funções

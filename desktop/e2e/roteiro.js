@@ -111,6 +111,35 @@
     await capturar('4-leia-respondido');
     confere(true, 'o leia() recebeu "Ana" e o programa escreveu "Olá, Ana"');
 
+    // 4b. Saída grande: chega aos pedaços pelo evento gandr-saida, o terminal
+    // só desenha o que aparece e a tela segue respondendo.
+    trocarCodigo('var v: inteiro[] = []\npara i de 1 até 300000 {\n    v.adicionar(i)\n}\npara cada x em v {\n    escreva(x)\n}\nescreva("fim")\n');
+    await dormir(300);
+    {
+      let piorQuadro = 0;
+      let antes = performance.now();
+      let medir = true;
+      const q = () => {
+        const agora = performance.now();
+        piorQuadro = Math.max(piorQuadro, agora - antes);
+        antes = agora;
+        if (medir) requestAnimationFrame(q);
+      };
+      requestAnimationFrame(q);
+      const t0 = performance.now();
+      executarPronto().click();
+      await esperar(() => !executarPronto(), 5000, 'o começo da execução grande');
+      await esperar(executarPronto, 180000, 'o fim da saída de 300 mil linhas');
+      const ms = Math.round(performance.now() - t0);
+      medir = false;
+      await esperar(() => saida().includes('fim'), 5000, 'a última linha no terminal');
+      const desenhadas = document.querySelectorAll('#saida .terminal-linha').length;
+      confere(document.body.textContent.includes('300.001 linhas'), `as 300 mil linhas chegaram inteiras em ${ms} ms`, document.body.textContent.slice(-300));
+      confere(desenhadas > 0 && desenhadas < 200, `o terminal desenha só as linhas visíveis (${desenhadas})`);
+      confere(piorQuadro < 1500, `a tela seguiu respondendo durante a saída grande (maior intervalo entre quadros: ${Math.round(piorQuadro)} ms)`);
+      await capturar('4b-saida-grande');
+    }
+
     // 5. Um programa de um milhão de passos anda para trás sem travar a tela:
     // enquanto as setas voltam no tempo, a página continua desenhando.
     trocarCodigo('var s = 0\npara i de 1 até 500000 {\n    s = s + 1\n}\nescreva(s)\n');

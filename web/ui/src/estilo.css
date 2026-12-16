@@ -1949,6 +1949,108 @@ kbd,
 .trecho {
   display: inline;
 }
+/* terminal virtualizado da saída: só as linhas visíveis viram elementos */
+.area-saida {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.area-saida > .esqueleto {
+  padding: 14px 16px;
+}
+.terminal-saida {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.terminal-rolagem {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  outline: none;
+  overscroll-behavior: contain;
+}
+.terminal-rolagem:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--verde-borda);
+}
+.terminal-janela {
+  position: sticky;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  pointer-events: auto;
+}
+.terminal-linhas {
+  position: absolute;
+  inset: 0;
+  white-space: pre;
+  word-break: normal;
+  will-change: transform;
+}
+.terminal-linha {
+  position: absolute;
+  white-space: pre;
+  tab-size: 4;
+}
+.terminal-linha.achada {
+  background: var(--verde-suave);
+  border-radius: 3px 3px 3px 1px;
+}
+.terminal-linha mark {
+  background: var(--verde-borda);
+  color: inherit;
+  border-radius: 2px;
+}
+.terminal-figura {
+  position: absolute;
+  left: 0;
+  overflow: auto;
+  white-space: normal;
+}
+.terminal-sonda {
+  position: absolute;
+  visibility: hidden;
+  font: var(--tam-codigo) / var(--altura-linha) var(--mono);
+  white-space: pre;
+}
+.contagem-saida {
+  font: 11.5px var(--mono);
+  color: var(--texto-3);
+  font-variant-numeric: tabular-nums;
+}
+.busca-saida {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px 6px 14px;
+  border-bottom: 1px solid var(--borda);
+  color: var(--texto-3);
+  overflow: hidden;
+  flex: none;
+}
+.busca-saida input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--texto);
+  font: 13px var(--fonte);
+}
+.busca-resultado {
+  font: 11.5px var(--mono);
+  white-space: nowrap;
+}
+.erro-saida {
+  flex: none;
+  max-height: 45%;
+  overflow: auto;
+  padding: 0 16px 14px;
+  border-top: 1px solid var(--borda);
+}
+
 .eco-entrada {
   color: var(--verde-forte);
   font-weight: 600;

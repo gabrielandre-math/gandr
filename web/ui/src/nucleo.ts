@@ -4,7 +4,11 @@
 // terminal, criado quando a aba abre. No app de computador cada trabalhador é
 // um canal do núcleo nativo (nativo.ts), com as mesmas operações.
 
-import { NATIVO, CanalNativo } from './nativo';
+import { NATIVO, CanalNativo, type AoPedaco } from './nativo';
+
+export type { AoPedaco };
+let decodificador: TextDecoder | null = null;
+const decodificar = (bytes: Uint8Array) => (decodificador ??= new TextDecoder()).decode(bytes);
 
 let moduloWasm: WebAssembly.Module | null = null;
 const moduloPronto = (async () => {
@@ -41,6 +45,7 @@ export class Trabalhador {
   nome: string;
   private seq = 0;
   private pendentes = new Map<number, Pendente>();
+  private fluxos = new Map<number, AoPedaco>();
   private w: Worker | null = null;
   private falha: string | null = null;
   private canal: SharedArrayBuffer | null = null;
@@ -102,9 +107,15 @@ export class Trabalhador {
       else this.responderEntrada(null);
       return;
     }
+    if (m.tipo === 'pedacos') {
+      const f = this.fluxos.get(m.id);
+      if (f) for (const p of m.lista) f(p.tipo, decodificar(p.bytes));
+      return;
+    }
     const p = this.pendentes.get(m.id);
     if (!p) return;
     this.pendentes.delete(m.id);
+    this.fluxos.delete(m.id);
     if (m.ok) p.resolver(m.resultado);
     else p.rejeitar(new Error(m.erro));
   }
@@ -112,6 +123,7 @@ export class Trabalhador {
   private falharTodos(erro: Error) {
     for (const p of this.pendentes.values()) p.rejeitar(erro);
     this.pendentes.clear();
+    this.fluxos.clear();
   }
 
   chamar<T = any>(op: string, ...args: unknown[]): Promise<T> {
@@ -127,6 +139,13 @@ export class Trabalhador {
       }
       if (!this.w) return rejeitar(new Error(this.falha || 'trabalhador indisponível'));
       this.pendentes.set(id, { resolver, rejeitar });
+      // a função que recebe a saída em fluxo fica aqui; o trabalhador só sabe
+      // que deve transmitir
+      const opcoes = op === 'executarInterativo' ? (args[3] as { aoPedaco?: AoPedaco } | undefined) : undefined;
+      if (opcoes && typeof opcoes.aoPedaco === 'function') {
+        this.fluxos.set(id, opcoes.aoPedaco);
+        args = [...args.slice(0, 3), { ...opcoes, aoPedaco: undefined, transmitir: true }];
+      }
       this.w.postMessage({ id, op, args });
     });
   }

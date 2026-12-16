@@ -52,12 +52,15 @@
 //! descrito em [`crate::projeto`]. Se ele não puder ser lido, a resposta é
 //! `{"erro_interno": mensagem}`.
 //!
-//! `executar_interativo` é a única que usa uma função importada:
+//! `executar_interativo` é a única que usa funções importadas:
 //! `gandr.pedir_linha(texto, n, buf, cap) -> i32`, chamada quando o programa
 //! pede uma linha que não está na entrada (veja [`crate::entrada_web`]). A
 //! página recebe o que o programa escreveu desde o último pedido, escreve a
 //! resposta em `buf` (até `cap` bytes) e devolve o tamanho, ou -1 para "fim da
-//! entrada" e -2 para "ainda não há resposta" (modo de reexecução).
+//! entrada" e -2 para "ainda não há resposta" (modo de reexecução). Com
+//! `definir_transmissao(1)`, ela também chama `gandr.transmitir(tipo, texto,
+//! n)` com a saída aos pedaços (0 texto, 1 eco de resposta, 2 figura em JSON)
+//! e `gandr.agora_ms() -> f64` para saber há quanto tempo mandou o último.
 //!
 //! Antes de executar ou rastrear, a página informa a hora e a semente do
 //! aleatório com `definir_relogio(ms)` e `definir_semente(s)` (no navegador
@@ -247,6 +250,14 @@ pub extern "C" fn definir_relogio(ms: f64) {
     gandr_vm::relogio::definir_agora_ms(ms);
     #[cfg(not(target_arch = "wasm32"))]
     let _ = ms;
+}
+
+/// Liga (`1`) ou desliga (`0`) a saída em fluxo de `executar_interativo`: o
+/// que o programa escreve vai à página durante a execução pela função
+/// importada `gandr.transmitir(tipo, texto, n)` (veja `entrada_web`).
+#[no_mangle]
+pub extern "C" fn definir_transmissao(ligada: f64) {
+    crate::entrada_web::definir_transmissao(ligada >= 1.0);
 }
 
 /// Semente do aleatório das próximas execuções. No computador não faz nada.

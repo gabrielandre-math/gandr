@@ -29,6 +29,8 @@ const _MARCA_DA_PAGINA: &str = env!("GANDR_MARCA_DA_PAGINA");
 
 /// Evento que avisa a página de que o programa pediu uma linha.
 pub const PEDIR_ENTRADA: &str = "gandr-pedir-entrada";
+/// Evento que leva à página um pedaço da saída em fluxo.
+pub const SAIDA: &str = "gandr-saida";
 /// Evento que avisa a página de que o sistema mandou abrir arquivos.
 pub const ABRIR: &str = "gandr-abrir";
 
@@ -41,6 +43,13 @@ struct PedidoDeEntrada<'a> {
     saida: &'a str,
 }
 
+#[derive(Clone, Serialize)]
+struct PedacoDaSaida<'a> {
+    canal: &'a str,
+    tipo: u32,
+    texto: &'a str,
+}
+
 pub struct Canais {
     execucao: Canal,
     auxiliar: Canal,
@@ -49,8 +58,12 @@ pub struct Canais {
 
 impl Canais {
     pub fn novos(avisar: canais::Avisar) -> Canais {
+        Canais::com_transmissor(avisar, Arc::new(|_, _, _| {}))
+    }
+
+    pub fn com_transmissor(avisar: canais::Avisar, transmitir: canais::Transmitir) -> Canais {
         Canais {
-            execucao: Canal::novo("execução", avisar.clone()),
+            execucao: Canal::com_transmissor("execução", avisar.clone(), transmitir),
             auxiliar: Canal::novo("auxiliar", avisar.clone()),
             terminal: Canal::novo("terminal", avisar),
         }
@@ -76,8 +89,9 @@ async fn gandr_chamar(
     numeros: Vec<f64>,
     semente: Option<f64>,
     perguntar: bool,
+    transmitir: Option<bool>,
 ) -> Result<String, String> {
-    let resposta = canais.canal(&canal)?.enviar(
+    let resposta = canais.canal(&canal)?.enviar_transmitindo(
         Chamada {
             nome,
             textos,
@@ -85,6 +99,7 @@ async fn gandr_chamar(
             semente,
         },
         perguntar,
+        transmitir.unwrap_or(false),
     );
     tauri::async_runtime::spawn_blocking(move || resposta.recv())
         .await
@@ -130,6 +145,50 @@ async fn salvar_como(
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+/// Onde a saída do programa vai ser gravada (escolhido pelo aluno).
+struct DestinoDaSaida(Mutex<Option<PathBuf>>);
+
+/// Pergunta onde salvar a saída do programa. Ela vai depois aos pedaços por
+/// `gravar_saida`, que só escreve no arquivo escolhido aqui: uma saída de
+/// dezenas de megabytes não cabe bem numa chamada só.
+#[tauri::command]
+async fn escolher_destino_da_saida(
+    app: AppHandle,
+    nome: String,
+    destino: State<'_, DestinoDaSaida>,
+) -> Result<Option<String>, String> {
+    let d = app.clone();
+    let escolhido = tauri::async_runtime::spawn_blocking(move || {
+        d.dialog().file().set_file_name(&nome).blocking_save_file()
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    let Some(escolhido) = escolhido else {
+        *destino.0.lock().unwrap() = None;
+        return Ok(None);
+    };
+    let caminho = escolhido.into_path().map_err(|e| e.to_string())?;
+    std::fs::write(&caminho, b"").map_err(|e| format!("{}: {e}", caminho.display()))?;
+    let texto = caminho.to_string_lossy().into_owned();
+    *destino.0.lock().unwrap() = Some(caminho);
+    Ok(Some(texto))
+}
+
+/// Acrescenta um pedaço da saída ao arquivo escolhido.
+#[tauri::command]
+fn gravar_saida(texto: String, destino: State<'_, DestinoDaSaida>) -> Result<(), String> {
+    use std::io::Write;
+    let guardado = destino.0.lock().unwrap();
+    let Some(caminho) = guardado.as_ref() else {
+        return Err("nenhum arquivo escolhido".into());
+    };
+    std::fs::OpenOptions::new()
+        .append(true)
+        .open(caminho)
+        .and_then(|mut f| f.write_all(texto.as_bytes()))
+        .map_err(|e| format!("{}: {e}", caminho.display()))
 }
 
 /// Abre uma pasta do computador como projeto.
@@ -193,13 +252,19 @@ pub fn rodar() {
             let avisar: canais::Avisar = Arc::new(move |canal: &str, saida: &str| {
                 let _ = h.emit(PEDIR_ENTRADA, PedidoDeEntrada { canal, saida });
             });
-            app.manage(Canais::novos(avisar));
+            let h = app.handle().clone();
+            let transmitir: canais::Transmitir =
+                Arc::new(move |canal: &str, tipo: u32, texto: &str| {
+                    let _ = h.emit(SAIDA, PedacoDaSaida { canal, tipo, texto });
+                });
+            app.manage(Canais::com_transmissor(avisar, transmitir));
             let arquivo = app
                 .path()
                 .app_data_dir()
                 .ok()
                 .map(|d| d.join("pastas.json"));
             app.manage(Mutex::new(Permitidas::carregar(arquivo)));
+            app.manage(DestinoDaSaida(Mutex::new(None)));
             app.manage(Pendentes(Mutex::new(iniciais::caminhos_da_linha(
                 std::env::args(),
             ))));
@@ -212,6 +277,8 @@ pub fn rodar() {
             gandr_parar,
             gandr_responder_entrada,
             salvar_como,
+            escolher_destino_da_saida,
+            gravar_saida,
             abrir_pasta,
             ler_pasta,
             gravar_pasta,
