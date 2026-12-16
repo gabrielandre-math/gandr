@@ -1,0 +1,31 @@
+#nível poo
+
+classe Conta {
+    titular: texto
+    protegido saldo: real = 0.0
+
+    construtor(titular: texto) {
+        isto.titular = titular
+    }
+
+    depositar(valor: real) {
+        isto.saldo += valor
+    }
+
+    obter extrato: texto {
+        retorna "${isto.titular}: R$ ${formatar(isto.saldo, casas: 2)}"
+    }
+}
+
+classe Poupanca herda Conta {
+    taxa: real = 0.01
+
+    renderJuros() {
+        isto.saldo += isto.saldo * isto.taxa
+    }
+}
+
+var p = novo Poupanca("Ana")
+p.depositar(150.0)
+p.renderJuros()
+escreva(p.saldo)

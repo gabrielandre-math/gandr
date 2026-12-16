@@ -1,0 +1,13 @@
+classDiagram
+    class Conta["Conta"] {
+        +titular: texto
+        #saldo: real
+        +construtor(titular: texto)
+        +depositar(valor: real)
+        +obter extrato: texto
+    }
+    class Poupanca["Poupanca"] {
+        +taxa: real
+        +renderJuros()
+    }
+    Conta <|-- Poupanca

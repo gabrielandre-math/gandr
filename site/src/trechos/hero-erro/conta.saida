@@ -1,0 +1,11 @@
+erro[E2031]: `saldo` é protegido em `Conta`
+  --> conta.gandr:31:11
+   |
+31 | escreva(p.saldo)
+   |           ^^^^^ membro protegido
+   |
+   = explicação: só `Conta` e as classes que herdam dela podem usá-lo
+   = sugestão: use um método público da classe, ou um `obter`
+   = saiba mais: gandr explicar E2031
+
+1 erro encontrado; o programa não foi executado.
