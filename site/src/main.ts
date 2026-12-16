@@ -943,34 +943,40 @@ function montarFerramentas() {
 // ------------------------------------------------------------------ desempenho
 
 // benchmarks/RESULTADOS.md, "Depois das otimizações (15/12/2026)": menor tempo de 7 rodadas, em ms.
+// benchmarks/comparar.py --rodadas 5, 16/12/2026: [programa, Python (ms), Gandr (ms)]
 const MEDIDAS: [string, number, number][] = [
-  ['laco_enquanto', 1513.0, 408.4],
-  ['laco_numerico', 700.8, 295.0],
-  ['ordenacao', 1116.3, 561.3],
-  ['poo_campos', 603.3, 315.0],
-  ['fibonacci', 309.3, 173.1],
-  ['poo_metodos', 443.8, 300.8],
-  ['dicionarios', 689.3, 521.2],
-  ['estruturas', 594.8, 483.0],
-  ['funcoes', 331.1, 273.8],
-  ['coletor', 705.6, 592.3],
-  ['textos', 198.3, 170.9],
+  ['laco_enquanto', 639, 15],
+  ['laco_numerico', 564, 17],
+  ['fibonacci', 85, 11],
+  ['ordenacao', 438, 300],
+  ['funcoes', 146, 180],
+  ['poo_campos', 120, 153],
+  ['poo_metodos', 120, 223],
+  ['textos', 97, 180],
+  ['dicionarios', 337, 678],
+  ['coletor', 191, 531],
+  ['estruturas', 125, 425],
 ];
 
 function montarDesempenho() {
-  const max = Math.max(...MEDIDAS.map((m) => m[1]));
+  const max = Math.max(...MEDIDAS.map((m) => Math.max(m[1], m[2])));
   const fmt = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 0 });
-  const fator = (a: number, b: number) => (a / b).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const vezes = (a: number, b: number) => {
+    const r = a / b;
+    return r >= 10 ? String(Math.floor(r)) : r.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  };
+  const comparar = (py: number, g: number) =>
+    g <= py ? `<strong>${vezes(py, g)}x mais rápido</strong>` : `<span class="barra-lento">${vezes(g, py)}x mais lento</span>`;
   const caixa = $('.barras');
   caixa.innerHTML = MEDIDAS.map(
-    ([nome, antes, depois]) => `
+    ([nome, py, g]) => `
     <div class="barra" role="row">
       <span class="barra-nome" role="rowheader">${nome}</span>
       <span class="barra-trilhos" role="cell" aria-hidden="true">
-        <span class="barra-antes" style="width:${((antes / max) * 100).toFixed(2)}%"></span>
-        <span class="barra-depois" style="width:${((depois / max) * 100).toFixed(2)}%"></span>
+        <span class="barra-antes" style="width:${((py / max) * 100).toFixed(2)}%"></span>
+        <span class="barra-depois" style="width:${((g / max) * 100).toFixed(2)}%"></span>
       </span>
-      <span class="barra-valores" role="cell">${fmt(antes)} → ${fmt(depois)} ms <strong>${fator(antes, depois)}x</strong></span>
+      <span class="barra-valores" role="cell"><span class="sr">Python </span>${fmt(py)} / <span class="sr">Gandr </span>${fmt(g)} ms ${comparar(py, g)}</span>
     </div>`,
   ).join('');
   if (movimentoReduzido) return;
@@ -979,16 +985,16 @@ function montarDesempenho() {
   tl.fromTo($$('.barra-depois', caixa), { scaleX: 0 }, { scaleX: 1, duration: 0.9, stagger: 0.05, ease: 'power3.out' }, 0.35);
   tl.fromTo($$('.barra-valores', caixa), { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.5, stagger: 0.05 }, 0.5);
 
-  // o 3,7 grande conta a partir de 1
+  // o 42 grande conta a partir de 1
   const valor = $('.medida-grande .medida-valor');
   const texto = valor.firstChild as Text;
   const obj = { v: 1 };
   gsap.to(obj, {
-    v: 3.7,
+    v: 42,
     duration: 1.4,
     ease: 'power2.out',
     scrollTrigger: { trigger: valor, start: 'top 85%' },
-    onUpdate: () => (texto.data = obj.v.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })),
+    onUpdate: () => (texto.data = String(Math.round(obj.v))),
   });
 }
 
