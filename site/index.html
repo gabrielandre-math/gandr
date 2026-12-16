@@ -6,7 +6,7 @@
     <title>Gandr: linguagem de programação em português para quem está aprendendo</title>
     <meta
       name="description"
-      content="Gandr é uma linguagem de programação em português para Algoritmos, Orientação a Objetos e Estruturas de Dados, feita em Rust, com erros que explicam o que aconteceu."
+      content="Gandr é uma linguagem de programação em português para Algoritmos, Orientação a Objetos e Estruturas de Dados, escrita em Rust, com mensagens de erro em português."
     />
     <meta name="theme-color" content="#0c0c0b" />
     <link rel="icon" type="image/png" href="./src/assets/marca.png" />
@@ -54,14 +54,14 @@
       <section class="heroi" id="inicio">
         <div class="largura">
           <h1 class="heroi-titulo" data-dividir>
-            Aprenda a pensar.<br />
-            <span class="apagado">A linguagem vem depois.</span>
+            Algoritmos e orientação a objetos em português,<br />
+            <span class="apagado">antes de C# e Java.</span>
           </h1>
           <div class="heroi-rodape">
             <p class="heroi-sub" data-surgir>
-              Gandr é uma linguagem de programação em português para Algoritmos, Orientação a Objetos e Estruturas de
-              Dados. O aluno escreve, vê o que o programa faz e leva o raciocínio para C#, Java ou a linguagem que vier
-              depois.
+              Gandr é uma linguagem de programação para as disciplinas de Algoritmos, Orientação a Objetos e Estruturas
+              de Dados. O aluno escreve o programa em português, acompanha a execução passo a passo e depois encontra os
+              mesmos conceitos em C# e Java.
             </p>
             <div class="heroi-acoes" data-surgir>
               <a class="botao botao-cheio" href="https://github.com/gabrielandre-math/gandr/blob/main/docs/livro/LEIA-ME.md">Começar pelo livro</a>
@@ -130,10 +130,10 @@
       <section class="ideia" aria-label="Por que o Gandr existe">
         <div class="largura">
           <p class="ideia-texto" data-palavras>
-            No primeiro período, o aluno precisa entender o que é uma variável, por que um laço termina e o que
-            acontece na memória quando um objeto nasce. Ele não precisa, na mesma semana, decorar ponto e vírgula e ler
-            erro em inglês. O Gandr tira a língua do caminho para o conceito aparecer. A sintaxe de C# e Java ele
-            aprende depois, em dias, porque o raciocínio já está pronto.
+            No primeiro período, o aluno estuda o que é uma variável, quando um laço termina e o que acontece na
+            memória quando um objeto é criado. No Gandr as palavras-chave e as mensagens de erro estão em português,
+            sem ponto e vírgula. Quando chega a C# e Java, ele já conhece laço, função, classe e herança, e aprende a
+            sintaxe nova.
           </p>
         </div>
       </section>
@@ -143,7 +143,7 @@
         <div class="largura">
           <div class="secao-cabeca">
             <p class="secao-indice">1.0 Linguagem</p>
-            <h2 class="secao-titulo" data-dividir>Escreva o código. <span class="apagado">Veja o que ele faz.</span></h2>
+            <h2 class="secao-titulo" data-dividir>O código, o diagrama e a saída <span class="apagado">de cada conceito.</span></h2>
             <p class="secao-sub" data-surgir>
               Todos os trechos desta página rodam no Gandr 0.2.0. O conteúdo dos diagramas é o que
               <code>gandr diagrama</code> gera para cada trecho, e as saídas são as que o programa escreve.
@@ -155,7 +155,7 @@
           <ol class="historia-passos">
             <li class="passo" data-passo="0">
               <p class="passo-num">1.1</p>
-              <h3>Algoritmo do jeito que aparece no quadro</h3>
+              <h3>Busca binária e o fluxograma dela</h3>
               <p>
                 A busca binária corta o vetor ao meio a cada volta do <code>enquanto</code>. O comando
                 <code>gandr diagrama fluxo</code> monta o fluxograma da função a partir do código, com cada decisão no
@@ -175,9 +175,9 @@
             </li>
             <li class="passo" data-passo="2">
               <p class="passo-num">1.3</p>
-              <h3>A pilha desenhada, não imaginada</h3>
+              <h3>A pilha desenhada a cada operação</h3>
               <p>
-                <code>importar { Pilha } de estruturas</code> traz uma pilha escrita em Gandr legível. Depois de quatro
+                <code>importar { Pilha } de estruturas</code> traz uma pilha escrita em Gandr, que o aluno lê com <code>gandr fonte estruturas.Pilha</code>. Depois de quatro
                 empilhamentos e um desempilhamento, <code>desenhar(p)</code> mostra o topo e cada elemento. No editor, o
                 desenho anda junto com o passo a passo.
               </p>
@@ -185,9 +185,9 @@
             </li>
             <li class="passo" data-passo="3">
               <p class="passo-num">1.4</p>
-              <h3>O erro explica o que aconteceu</h3>
+              <h3>Erro de tipo antes de rodar</h3>
               <p>
-                Antes de rodar, o Gandr confere os tipos. Aqui ele aponta as duas partes da soma, diz o tipo de cada uma
+                O Gandr confere os tipos antes da execução. Aqui ele aponta as duas partes da soma, diz o tipo de cada uma
                 e sugere a interpolação. O código <code>E2001</code> leva à explicação longa, com exemplo do erro e da
                 correção.
               </p>
@@ -221,10 +221,10 @@
         <div class="largura">
           <div class="secao-cabeca">
             <p class="secao-indice">2.0 Transição</p>
-            <h2 class="secao-titulo" data-dividir>Os mesmos conceitos em C# e Java. <span class="apagado">Muda o vocabulário, fica o raciocínio.</span></h2>
+            <h2 class="secao-titulo" data-dividir>O mesmo programa em Gandr, <span class="apagado">C# e Java.</span></h2>
             <p class="secao-sub" data-surgir>
-              Quem aprendeu <code>enquanto</code>, <code>classe</code> e <code>herda</code> reconhece
-              <code>while</code>, <code>class</code> e <code>extends</code> no primeiro dia. Passe o mouse numa linha da
+              <code>enquanto</code> vira <code>while</code>, <code>classe</code> vira <code>class</code> e
+              <code>herda</code> vira <code>:</code> no C# e <code>extends</code> no Java. Passe o mouse numa linha da
               tabela para ver onde cada palavra aparece nos três programas.
             </p>
           </div>
@@ -265,10 +265,10 @@
         <div class="largura">
           <div class="secao-cabeca">
             <p class="secao-indice">3.0 Ferramentas</p>
-            <h2 class="secao-titulo" data-dividir>Uma IDE pensada para a aula. <span class="apagado">O que acontece na memória fica na tela.</span></h2>
+            <h2 class="secao-titulo" data-dividir>IDE de mesa e editor no navegador, <span class="apagado">com teste de mesa, memória, fluxo e Big O.</span></h2>
             <p class="secao-sub" data-surgir>
               O aplicativo de mesa e o editor no navegador rodam o mesmo Gandr. No navegador, o compilador inteiro roda
-              em WebAssembly, sem servidor. As telas abaixo são capturas da versão atual.
+              em WebAssembly, sem servidor.
             </p>
           </div>
         </div>
@@ -303,7 +303,7 @@
         <div class="largura">
           <div class="secao-cabeca">
             <p class="secao-indice">4.0 Desempenho</p>
-            <h2 class="secao-titulo" data-dividir>Feito em Rust, de ponta a ponta. <span class="apagado">Um executável, nenhuma dependência.</span></h2>
+            <h2 class="secao-titulo" data-dividir>Escrito em Rust, <span class="apagado">num executável só.</span></h2>
             <p class="secao-sub" data-surgir>
               Analisador, verificador de tipos, máquina virtual, compilação para código de máquina, servidor de linguagem,
               depurador e corretor estão no mesmo programa, escrito do zero. A linguagem não depende de bibliotecas
@@ -353,7 +353,7 @@
         <div class="largura">
           <div class="secao-cabeca">
             <p class="secao-indice">5.0 Professores</p>
-            <h2 class="secao-titulo" data-dividir>O professor decide o que a turma usa. <span class="apagado">O corretor faz o resto.</span></h2>
+            <h2 class="secao-titulo" data-dividir>Corretor automático <span class="apagado">e níveis por disciplina.</span></h2>
           </div>
 
           <div class="prof-grade">
@@ -362,7 +362,7 @@
               <p>
                 O exercício fica num <code>exercicio.toml</code> com enunciado, nível, testes públicos e ocultos e
                 funções proibidas. <code>gandr corrigir</code> roda a turma inteira numa caixa de areia e grava as notas
-                em <code>notas.csv</code>, com um relatório por aluno. Esta é a saída real das 40 respostas de
+                em <code>notas.csv</code>, com um relatório por aluno. Abaixo, a saída do comando nas 40 respostas de
                 demonstração do repositório.
               </p>
               <pre class="terminal terminal-corretor" data-terminal="corretor"></pre>
@@ -376,7 +376,7 @@
               <pre class="terminal" data-terminal="nivel"></pre>
             </div>
             <div class="prof-bloco prof-lista" data-surgir>
-              <h3>Onde a turma já está</h3>
+              <h3>Integrações</h3>
               <ul class="lista-fina">
                 <li><strong>Moodle, Canvas e Blackboard.</strong> O editor abre dentro da atividade por LTI 1.3 e a nota vai para o livro de notas.</li>
                 <li><strong>VisuAlg e Portugol Studio.</strong> Arquivos <code>.alg</code> e <code>.por</code> rodam direto, com mais dez dialetos em português.</li>
@@ -393,7 +393,7 @@
         <div class="largura">
           <div class="secao-cabeca">
             <p class="secao-indice">6.0 Roteiro</p>
-            <h2 class="secao-titulo" data-dividir>O que acabou de entrar. <span class="apagado">E o que vem depois.</span></h2>
+            <h2 class="secao-titulo" data-dividir>Pronto na versão atual <span class="apagado">e o próximo passo.</span></h2>
           </div>
           <ol class="roteiro-lista">
             <li data-surgir>
