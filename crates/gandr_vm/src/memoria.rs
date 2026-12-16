@@ -285,3 +285,31 @@ pub(crate) fn pilha_usada() -> usize {
     }
     base.saturating_sub(topo_pilha())
 }
+
+/// Faz o malloc do glibc guardar a memória liberada em vez de devolvê-la ao
+/// sistema a cada pico.
+///
+/// Um programa que cria e solta muitos objetos sobe e desce o topo do heap
+/// sem parar; com os limites padrão (128 KiB) o glibc devolve as páginas ao
+/// sistema e as pede de novo logo depois, e cada página pedida de novo é uma
+/// falta de página no núcleo. Em `benchmarks/coletor.gandr` isso eram 38 mil
+/// faltas e 60 ms de tempo de sistema; com estes limites, 3 mil e 4 ms. A
+/// memória guardada fica para o próprio programa reaproveitar.
+///
+/// Só existe no Linux com glibc; nos outros sistemas não faz nada.
+pub fn ajustar_alocador_do_sistema() {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    {
+        extern "C" {
+            fn mallopt(param: i32, valor: i32) -> i32;
+        }
+        const M_TRIM_THRESHOLD: i32 = -1;
+        const M_MMAP_THRESHOLD: i32 = -3;
+        // SAFETY: mallopt só muda dois parâmetros do glibc; é chamada uma vez,
+        // no começo de `main`, antes de qualquer outra linha existir.
+        unsafe {
+            mallopt(M_TRIM_THRESHOLD, 64 * 1024 * 1024);
+            mallopt(M_MMAP_THRESHOLD, 32 * 1024 * 1024);
+        }
+    }
+}

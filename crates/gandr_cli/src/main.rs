@@ -570,6 +570,7 @@ fn cmd_explicar(args: &[String]) -> ExitCode {
 const PILHA_PRINCIPAL: usize = 512 * 1024 * 1024;
 
 fn main() -> ExitCode {
+    gandr_vm::memoria::ajustar_alocador_do_sistema();
     gandr_cli::panico::instalar();
     let linha = std::thread::Builder::new()
         .name("gandr".into())
