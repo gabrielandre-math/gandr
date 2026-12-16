@@ -9,6 +9,7 @@ use crate::nativas::{metodo_por_nome, metodos_de, Receptor, ESPACOS, METODOS, NA
 use crate::tipos::Tipo;
 use gandr_diagnosticos::{mais_parecido, sem_acentos, Diagnostico, Span};
 use gandr_sintaxe::ast::*;
+use std::cell::OnceCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
@@ -92,8 +93,10 @@ pub struct Contexto {
     pub globais: Vec<InfoGlobal>,
     por_nome: HashMap<String, u32>,
     subst: Vec<Option<Tipo>>,
-    nativas: Vec<SigNativa>,
-    metodos: Vec<Rc<Assinatura>>,
+    /// Assinaturas da biblioteca, lidas na primeira vez que o programa usa
+    /// cada uma (ler todas na partida custava quase toda a partida).
+    nativas: Vec<OnceCell<SigNativa>>,
+    metodos: Vec<OnceCell<Rc<Assinatura>>>,
     /// No REPL, redeclarar um nome do topo substitui o anterior.
     pub modo_repl: bool,
     /// Pula as dicas pedagógicas (só avisos e dicas, nunca erros): os módulos
@@ -216,19 +219,19 @@ impl Contexto {
             docs_modulos: Vec::new(),
         };
         ctx.registrar_erros();
-        for n in NATIVAS {
-            let sig = if let Some(t) = n.assinatura.strip_prefix(':') {
-                SigNativa::Constante(ler_tipo(t.trim()))
-            } else {
-                SigNativa::Funcao(Rc::new(ler_assinatura(n.assinatura, n.variadico)))
-            };
-            ctx.nativas.push(sig);
-        }
-        for m in METODOS {
-            ctx.metodos
-                .push(Rc::new(ler_assinatura(m.assinatura, m.variadico)));
-        }
+        ctx.nativas.resize_with(NATIVAS.len(), OnceCell::new);
+        ctx.metodos.resize_with(METODOS.len(), OnceCell::new);
         ctx
+    }
+
+    /// Assinatura da função nativa `idx`, lida na primeira vez.
+    fn nativa(&self, idx: usize) -> &SigNativa {
+        self.nativas[idx].get_or_init(|| ler_nativa(idx))
+    }
+
+    /// Assinatura do método embutido `idx`, lida na primeira vez.
+    fn metodo_sig(&self, idx: usize) -> Rc<Assinatura> {
+        self.metodos[idx].get_or_init(|| ler_metodo(idx)).clone()
     }
 
     pub fn tipo_global(&self, nome: &str) -> Option<Tipo> {
@@ -239,6 +242,20 @@ impl Contexto {
     pub fn resolver(&self, t: &Tipo) -> Tipo {
         resolver_com(&self.subst, t)
     }
+}
+
+fn ler_nativa(idx: usize) -> SigNativa {
+    let n = &NATIVAS[idx];
+    if let Some(t) = n.assinatura.strip_prefix(':') {
+        SigNativa::Constante(ler_tipo(t.trim()))
+    } else {
+        SigNativa::Funcao(Rc::new(ler_assinatura(n.assinatura, n.variadico)))
+    }
+}
+
+fn ler_metodo(idx: usize) -> Rc<Assinatura> {
+    let m = &METODOS[idx];
+    Rc::new(ler_assinatura(m.assinatura, m.variadico))
 }
 
 fn ler_assinatura(texto: &str, variadico: Option<usize>) -> Assinatura {
@@ -2457,7 +2474,7 @@ impl<'c> Verificador<'c> {
             } => {
                 if let Some(idx) = self.nativa_de_espaco(objeto, nome) {
                     self.a.refs.insert(e.id, Ref::Nativa(idx as u32));
-                    let (t, funcao) = match &self.ctx.nativas[idx] {
+                    let (t, funcao) = match self.ctx.nativa(idx) {
                         SigNativa::Constante(t) => (t.clone(), false),
                         SigNativa::Funcao(s) => (s.tipo(), true),
                     };
@@ -2726,7 +2743,7 @@ impl<'c> Verificador<'c> {
                 if let Some(idx) = crate::nativas::nativa_por_nome(nome) {
                     if !NATIVAS[idx].nome.contains('.') {
                         self.a.refs.insert(e.id, Ref::Nativa(idx as u32));
-                        return match &self.ctx.nativas[idx] {
+                        return match self.ctx.nativa(idx) {
                             SigNativa::Funcao(s) => s.tipo(),
                             SigNativa::Constante(t) => t.clone(),
                         };
@@ -3162,7 +3179,7 @@ impl<'c> Verificador<'c> {
                         return self.chamada_nativa(e, idx, args, funcao.span);
                     }
                     if let Some(idx) = crate::nativas::nativa_por_nome(nome) {
-                        if matches!(self.ctx.nativas[idx], SigNativa::Funcao(_))
+                        if matches!(self.ctx.nativa(idx), SigNativa::Funcao(_))
                             && !NATIVAS[idx].nome.contains('.')
                         {
                             self.a.refs.insert(funcao.id, Ref::Nativa(idx as u32));
@@ -3246,7 +3263,7 @@ impl<'c> Verificador<'c> {
     }
 
     fn chamada_nativa(&mut self, e: &Expr, idx: usize, args: &[Arg], span: Span) -> Tipo {
-        let SigNativa::Funcao(sig) = &self.ctx.nativas[idx] else {
+        let SigNativa::Funcao(sig) = self.ctx.nativa(idx) else {
             let d = Diagnostico::erro(
                 "E2008",
                 format!("`{}` é uma constante, não uma função", NATIVAS[idx].nome),
@@ -3515,7 +3532,7 @@ impl<'c> Verificador<'c> {
         };
         self.a.metodos.insert(e.id, idx as u32);
         self.nivel_do_metodo_de_texto(rec, nome, span_nome);
-        let sig = self.ctx.metodos[idx].clone();
+        let sig = self.ctx.metodo_sig(idx);
         let mut ligados = HashMap::new();
         let g = |c: u8| BASE_GENERICO + (c - b'A') as u32;
         match &to {
@@ -3970,4 +3987,22 @@ fn posicoes_fatia(n: i64, inicio: Option<i64>, fim: Option<i64>, passo: i64) -> 
         }
     }
     saida
+}
+
+#[cfg(test)]
+mod testes_assinaturas {
+    use super::*;
+
+    /// As assinaturas agora são lidas só quando usadas: este teste lê todas,
+    /// como a partida fazia, para que uma assinatura errada não passe.
+    #[test]
+    fn todas_as_assinaturas_da_biblioteca_sao_validas() {
+        let ctx = Contexto::new();
+        for i in 0..NATIVAS.len() {
+            ctx.nativa(i);
+        }
+        for i in 0..METODOS.len() {
+            ctx.metodo_sig(i);
+        }
+    }
 }
