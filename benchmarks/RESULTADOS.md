@@ -147,7 +147,8 @@ cada laço; passadas 64, pergunta ao compilador nativo (crate
   tempo e no modo referência; o editor web (WASM), o app de desktop e o
   executável de `gandr compilar`. `--sem-nativo` (ou a variável
   `GANDR_SEM_NATIVO`) desliga a compilação; `GANDR_NATIVO_RELATO` mostra no
-  fim o que foi compilado.
+  fim o que foi compilado e `GANDR_NATIVO_DEPURAR` mostra, a cada laço
+  analisado, se ele compila e em que posições volta ao interpretador.
 - **Testes:** `crates/gandr_cli/tests/nativo.rs` roda programas de
   recursão, laços com saídas no meio, erros, reais estranhos (NaN,
   infinito, -0,0), tipos que mudam no meio e função trocada na global, e
@@ -206,7 +207,14 @@ iguais aos de antes nos 11 programas, com e sem o código nativo:
   mesmas comparações na mesma ordem de antes. Antes, um erro no meio da
   comparação deixava o vetor vazio; agora ele fica como estava.
 
-`ordenacao` foi de 591 para 421 ms (Python 402) e de 7,3 para 5,2 bilhões
+- **Variável escrita só num caminho:** um laço em que uma variável ganha
+  valor só dentro de um `se` (o `t` de uma troca) ou só quando um `para`
+  dá volta não virava código nativo, porque na saída não se sabia o tipo
+  dela. Agora o código guarda o tipo da última escrita junto com o valor e
+  a saída devolve o que de fato aconteceu. Os laços de `rapida` e de
+  `intercalar` passaram a rodar nativos.
+
+`ordenacao` foi de 591 para 330 ms (Python 402) e de 7,3 para 3,0 bilhões
 de instruções (callgrind); nenhum outro programa executa mais instruções.
 
 ## Histórico da máquina virtual
