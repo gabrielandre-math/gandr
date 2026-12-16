@@ -124,7 +124,11 @@ cada laço; passadas 64, pergunta ao compilador nativo (crate
   chamada (inteiro, real, lógico), com chamadas diretas entre funções já
   compiladas e recursão.
 - **Laço:** é compilado a partir do começo, com os tipos que as variáveis
-  têm na hora. Uma instrução sem tradução (texto, vetor, objeto, função da
+  têm na hora. Ler e gravar `v[i]` num vetor de inteiros, de reais ou de
+  lógicos guardado numa variável que o laço não troca roda no código nativo;
+  cada leitura confere o tipo do elemento e a posição, e qualquer surpresa
+  (posição fora, outro tipo no meio) devolve o laço ao interpretador naquela
+  instrução. Uma instrução sem tradução (texto, objeto, função da
   biblioteca, `escreva`) vira uma saída: o código nativo grava as variáveis
   e a pilha de volta e o interpretador continua dali. Um laço que sai antes
   de dar a primeira volta não é compilado, e um que sai cedo demais (menos
@@ -183,6 +187,27 @@ dentro do ruído de 10% da máquina da medição). Em instruções executadas, o
 custo de contar chamadas e voltas nesses programas fica em cerca de 1%.
 Para eles, o próximo passo é a máquina de registradores com valores
 compactos.
+
+## Vetores no código nativo e `ordenar()` mais rápido
+
+Dois passos depois da tabela de cima, com saída e contadores de `--medir`
+iguais aos de antes nos 11 programas, com e sem o código nativo:
+
+- **Campos de objeto sem cópia:** ler `p.pos` ou `p.pos.x` de um objeto
+  guardado numa variável não copia mais o objeto para a pilha.
+  `poo_campos` foi de 273 para 149 ms (Python 134).
+- **Vetores nos laços:** `v[i]` e `v[i] = x` em vetores de inteiros, reais
+  ou lógicos rodam no código nativo (ver acima). O laço de intercalação de
+  `ordenacao` deixou de voltar ao interpretador a cada volta.
+- **`ordenar()` e `ordenado()` da biblioteca** (já em Rust, nada saiu do
+  Gandr): vetores só de inteiros, só de reais ou só de textos vão pela
+  ordenação do Rust; o resto (objetos com `comparar`, misturas) segue pela
+  intercalação estável, agora sobre posições num só vetor auxiliar, com as
+  mesmas comparações na mesma ordem de antes. Antes, um erro no meio da
+  comparação deixava o vetor vazio; agora ele fica como estava.
+
+`ordenacao` foi de 591 para 421 ms (Python 402) e de 7,3 para 5,2 bilhões
+de instruções (callgrind); nenhum outro programa executa mais instruções.
 
 ## Histórico da máquina virtual
 

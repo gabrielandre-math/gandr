@@ -2,7 +2,9 @@
 //! partir da entrada, o tipo de cada valor da pilha e de cada variável.
 //!
 //! Só entram tipos que cabem num registrador: inteiro, real, lógico e nulo,
-//! mais a função guardada numa global (só na pilha, para ser chamada). Uma
+//! a função guardada numa global (só na pilha, para ser chamada) e, num laço,
+//! o vetor guardado numa variável que o laço não troca (lido e escrito
+//! posição a posição, com elementos de um tipo só). Uma
 //! variável cujo tipo depende do caminho fica `Indef` e não pode ser lida.
 //! Uma instrução que a compilação não cobre é uma **saída**: o código nativo
 //! devolve o controle ao interpretador ali (num laço) ou a compilação desiste
@@ -20,11 +22,46 @@ pub enum T {
     Nulo,
     /// A função guardada na global (só na pilha, antes de `CHAMA`).
     Func(u32),
+    /// O vetor guardado na variável (número da variável na análise), com o
+    /// tipo que se espera dos elementos. A variável não muda no laço; cada
+    /// leitura confere o elemento e sai para o interpretador se ele for de
+    /// outro tipo.
+    Vet(u32, Elem),
     /// Tipo desconhecido ou que depende do caminho: não pode ser lido.
     Indef,
 }
 
+/// Tipo dos elementos de um vetor no código nativo.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub enum Elem {
+    Int = 0,
+    Real = 1,
+    Bool = 2,
+}
+
+impl Elem {
+    pub fn tipo(self) -> T {
+        match self {
+            Elem::Int => T::Int,
+            Elem::Real => T::Real,
+            Elem::Bool => T::Bool,
+        }
+    }
+    pub fn de(t: T) -> Option<Elem> {
+        match t {
+            T::Int => Some(Elem::Int),
+            T::Real => Some(Elem::Real),
+            T::Bool => Some(Elem::Bool),
+            _ => None,
+        }
+    }
+}
+
 impl T {
+    /// Pode ser lida de uma variável (as guardáveis e os vetores)?
+    pub fn legivel(self) -> bool {
+        self.guardavel() || matches!(self, T::Vet(..))
+    }
     pub fn numero(self) -> bool {
         matches!(self, T::Int | T::Real)
     }
@@ -117,7 +154,11 @@ impl<'a, C: Contexto> Analisador<'a, C> {
         }
         let i = self.nlocais + self.a.globais.len();
         self.a.globais.push(g);
-        self.a.entrada.push(self.ctx.tipo_global(g));
+        let t = match self.ctx.tipo_global(g) {
+            T::Vet(_, el) => T::Vet(i as u32, el),
+            t => t,
+        };
+        self.a.entrada.push(t);
         self.indice_global.insert(g, i);
         i
     }
@@ -275,7 +316,7 @@ impl<'a, C: Contexto> Analisador<'a, C> {
             }
             Op::CarregaLocal(i) => {
                 let (t, _) = self.var(&e, i as usize);
-                if !t.guardavel() {
+                if !t.legivel() {
                     nao!();
                 }
                 e.pilha.push(t);
@@ -284,6 +325,10 @@ impl<'a, C: Contexto> Analisador<'a, C> {
             Op::GuardaLocal(i) => {
                 let t = topo(&e, 0);
                 if !t.guardavel() || i as usize >= self.nlocais {
+                    nao!();
+                }
+                // o vetor de uma variável não troca dentro do código nativo
+                if matches!(self.var(&e, i as usize).0, T::Vet(..)) {
                     nao!();
                 }
                 e.pilha.pop();
@@ -300,7 +345,7 @@ impl<'a, C: Contexto> Analisador<'a, C> {
                 }
                 let i = self.var_global(g);
                 let (t, _) = self.var(&e, i);
-                if !t.guardavel() {
+                if !t.legivel() {
                     nao!();
                 }
                 e.pilha.push(t);
@@ -315,6 +360,9 @@ impl<'a, C: Contexto> Analisador<'a, C> {
                     nao!();
                 }
                 let i = self.var_global(g);
+                if matches!(self.var(&e, i).0, T::Vet(..)) {
+                    nao!();
+                }
                 e.pilha.pop();
                 self.por(&mut e, i, (t, true));
                 segue!()
@@ -326,6 +374,30 @@ impl<'a, C: Contexto> Analisador<'a, C> {
             Op::Dup => {
                 let t = topo(&e, 0);
                 e.pilha.push(t);
+                segue!()
+            }
+            Op::Dup2 => {
+                let (a, b) = (topo(&e, 1), topo(&e, 0));
+                e.pilha.push(a);
+                e.pilha.push(b);
+                segue!()
+            }
+            Op::Indice => {
+                let (T::Vet(_, el), T::Int) = (topo(&e, 1), topo(&e, 0)) else {
+                    nao!()
+                };
+                e.pilha.truncate(e.pilha.len() - 2);
+                e.pilha.push(el.tipo());
+                segue!()
+            }
+            Op::GuardaIndice => {
+                let (T::Vet(..), T::Int) = (topo(&e, 2), topo(&e, 1)) else {
+                    nao!()
+                };
+                if Elem::de(topo(&e, 0)).is_none() {
+                    nao!();
+                }
+                e.pilha.truncate(e.pilha.len() - 3);
                 segue!()
             }
             Op::Soma | Op::Sub | Op::Mul => {
@@ -495,13 +567,16 @@ pub fn alvo(op: &Op) -> Option<usize> {
 }
 
 /// Quanto cada instrução soma aos contadores (passos, comparações,
-/// atribuições), exatamente como o interpretador.
-pub fn custo(op: &Op) -> (u64, u64, u64) {
+/// atribuições, chamadas, acessos), exatamente como o interpretador. As
+/// chamadas são contadas pela função chamada.
+pub fn custo(op: &Op) -> [u64; 5] {
     match op {
         Op::Igual | Op::Diferente | Op::Menor | Op::MenorIgual | Op::Maior | Op::MaiorIgual => {
-            (1, 1, 0)
+            [1, 1, 0, 0, 0]
         }
-        Op::GuardaLocal(_) | Op::GuardaGlobal(_) => (1, 0, 1),
-        _ => (1, 0, 0),
+        Op::GuardaLocal(_) | Op::GuardaGlobal(_) => [1, 0, 1, 0, 0],
+        Op::Indice => [1, 0, 0, 0, 1],
+        Op::GuardaIndice => [1, 0, 1, 0, 1],
+        _ => [1, 0, 0, 0, 0],
     }
 }

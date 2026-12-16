@@ -4,15 +4,21 @@
 //! Cranelift, uma para cada tipo que ela assume; o construtor do Cranelift
 //! monta o SSA. Os contadores (passos, comparações, atribuições, chamadas)
 //! ficam em registradores e só vão para o [`Ctx`](crate::Ctx) na volta ou
-//! numa saída. Qualquer erro (estouro, divisão por zero, chamadas demais,
-//! pedido de parada) marca `ctx.erro` e volta: quem chamou descarta tudo e o
-//! interpretador refaz o trecho.
+//! numa saída. Numa função, qualquer erro (estouro, divisão por zero,
+//! chamadas demais, pedido de parada) marca `ctx.erro` e volta: quem chamou
+//! descarta tudo e o interpretador refaz a chamada. Num laço, o erro é uma
+//! saída logo antes da instrução que falhou: as variáveis, a pilha e os
+//! contadores voltam ao interpretador como estavam ali, e ele executa a
+//! instrução e dá o erro. Assim o laço pode escrever em vetores (uma escrita
+//! já feita nunca é refeita).
 
-use crate::analise::{custo, Analise, Estado, T};
+use crate::analise::{custo, Analise, Elem, Estado, T};
 use cranelift_codegen::ir::condcodes::{FloatCC, IntCC};
 use cranelift_codegen::ir::{
-    types, Block, FuncRef, Function, InstBuilder, MemFlagsData, Type, Value,
+    types, AbiParam, Block, FuncRef, Function, InstBuilder, MemFlagsData, SigRef, Signature, Type,
+    Value,
 };
+use cranelift_codegen::isa::CallConv;
 use cranelift_codegen::isa::TargetFrontendConfig;
 use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext, Variable};
 use gandr_bytecode::{Constante, Op, Proto};
@@ -27,12 +33,25 @@ pub const OFS_PROF: i32 = 32;
 pub const OFS_LIMITE: i32 = 40;
 pub const OFS_PARADA: i32 = 48;
 pub const OFS_ERRO: i32 = 56;
+pub const OFS_ACESSOS: i32 = 64;
+pub const OFS_TMP: i32 = 72;
+
+/// Posição de cada contador no [`Ctx`](crate::Ctx), na ordem de
+/// [`custo`]: passos, comparações, atribuições, chamadas, acessos.
+const OFS_CONTADORES: [i32; 5] = [
+    OFS_PASSOS,
+    OFS_COMPARACOES,
+    OFS_ATRIBUICOES,
+    OFS_CHAMADAS,
+    OFS_ACESSOS,
+];
 
 /// Tipo do Cranelift que guarda um valor do tipo `t`.
 pub fn tipo_cl(t: T) -> Type {
     match t {
         T::Int => types::I64,
         T::Real => types::F64,
+        T::Vet(..) => types::I64,
         _ => types::I8,
     }
 }
@@ -67,8 +86,19 @@ struct Gerador<'a, 'b> {
     erro: Block,
     vars: HashMap<(usize, T), Variable>,
     pilha: HashMap<(usize, T), Variable>,
-    cont: [Variable; 4],
-    pend: [i64; 3],
+    cont: [Variable; 5],
+    pend: [i64; 5],
+    /// Instrução em geração e o que ela soma aos contadores (para sair
+    /// logo antes dela num erro).
+    atual: Option<(usize, [u64; 5])>,
+    /// Num laço que grava em vetor, um erro sai logo antes da instrução que
+    /// falhou (o interpretador não pode refazer o laço do começo, porque o
+    /// vetor já mudou). Sem gravação, o erro desiste do laço inteiro, que
+    /// custa menos no caminho quente.
+    sai_no_erro: bool,
+    conv: CallConv,
+    sig_ler: Option<SigRef>,
+    sig_guardar: Option<SigRef>,
     chamadas: &'a HashMap<usize, FuncRef>,
     saidas: Vec<Saida>,
     nvars: usize,
@@ -106,6 +136,7 @@ pub fn gerar(
         b.declare_var(types::I64),
         b.declare_var(types::I64),
         b.declare_var(types::I64),
+        b.declare_var(types::I64),
     ];
     let mut g = Gerador {
         b,
@@ -120,7 +151,17 @@ pub fn gerar(
         vars: HashMap::new(),
         pilha: HashMap::new(),
         cont,
-        pend: [0; 3],
+        pend: [0; 5],
+        atual: None,
+        sai_no_erro: matches!(modo, Modo::Regiao)
+            && proto
+                .codigo
+                .iter()
+                .enumerate()
+                .any(|(ip, op)| *op == Op::GuardaIndice && an.estados[ip].is_some()),
+        conv: cfg.default_call_conv,
+        sig_ler: None,
+        sig_guardar: None,
         chamadas,
         saidas: Vec::new(),
         nvars: an.entrada.len(),
@@ -160,7 +201,7 @@ pub fn gerar(
             g.buf = Some(buf);
             for i in 0..g.nvars {
                 let t = an.entrada[i];
-                if matches!(t, T::Int | T::Real | T::Bool) {
+                if matches!(t, T::Int | T::Real | T::Bool | T::Vet(..)) {
                     let v = g.b.ins().load(tipo_cl(t), flags, buf, (8 * i) as i32);
                     let var = g.vars[&(i, t)];
                     g.b.def_var(var, v);
@@ -221,13 +262,13 @@ impl Gerador<'_, '_> {
         let mut vars: BTreeMap<(usize, T), ()> = BTreeMap::new();
         let mut pilha: BTreeMap<(usize, T), ()> = BTreeMap::new();
         for (i, &t) in self.an.entrada.iter().enumerate() {
-            if t.guardavel() {
+            if t.legivel() {
                 vars.insert((i, t), ());
             }
         }
         for e in self.an.estados.iter().flatten() {
             for (i, &(t, _)) in e.vars.iter().enumerate() {
-                if t.guardavel() {
+                if t.legivel() {
                     vars.insert((i, t), ());
                 }
             }
@@ -254,16 +295,70 @@ impl Gerador<'_, '_> {
     fn zero(&mut self, t: T) -> Value {
         match t {
             T::Real => self.b.ins().f64const(0.0),
-            T::Int => self.b.ins().iconst(types::I64, 0),
+            T::Int | T::Vet(..) => self.b.ins().iconst(types::I64, 0),
             _ => self.b.ins().iconst(types::I8, 0),
         }
     }
 
-    /// Desvia para o bloco de erro quando `cond` é verdadeira.
+    /// Quando `cond` é verdadeira: numa função, desvia para o bloco de erro;
+    /// num laço, sai logo antes da instrução em geração.
     fn se_erro(&mut self, cond: Value) {
         let segue = self.b.create_block();
-        self.b.ins().brif(cond, self.erro, &[], segue, &[]);
+        if self.sai_no_erro && self.atual.is_some() {
+            let falha = self.b.create_block();
+            self.b.ins().brif(cond, falha, &[], segue, &[]);
+            self.b.switch_to_block(falha);
+            self.sair_antes();
+        } else {
+            self.b.ins().brif(cond, self.erro, &[], segue, &[]);
+        }
         self.b.switch_to_block(segue);
+    }
+
+    /// Fecha o bloco atual com uma saída para a instrução em geração, como
+    /// se ela ainda não tivesse começado (sem os contadores dela).
+    fn sair_antes(&mut self) {
+        let (ip, c) = self
+            .atual
+            .expect("saída antes de uma instrução fora de uma");
+        let pend = self.pend;
+        for (p, c) in self.pend.iter_mut().zip(c) {
+            *p -= c as i64;
+        }
+        let e = self.an.estados[ip].clone().expect("instrução sem estado");
+        self.saida(ip, &e);
+        self.pend = pend;
+    }
+
+    /// Chama uma função de [`crate`] que lê ou escreve um elemento de vetor
+    /// (devolve um `u32`: zero se não deu).
+    fn ajudante(&mut self, ler: bool, args: &[Value]) -> Value {
+        let sig = match (ler, self.sig_ler, self.sig_guardar) {
+            (true, Some(s), _) | (false, _, Some(s)) => s,
+            _ => {
+                let mut s = Signature::new(self.conv);
+                for _ in 0..3 {
+                    s.params.push(AbiParam::new(types::I64));
+                }
+                s.params.push(AbiParam::new(types::I32));
+                s.returns.push(AbiParam::new(types::I32));
+                let r = self.b.import_signature(s);
+                if ler {
+                    self.sig_ler = Some(r);
+                } else {
+                    self.sig_guardar = Some(r);
+                }
+                r
+            }
+        };
+        let f = if ler {
+            crate::ler_elemento as *const () as usize
+        } else {
+            crate::guardar_elemento as *const () as usize
+        };
+        let fp = self.b.ins().iconst(types::I64, f as i64);
+        let inst = self.b.ins().call_indirect(sig, fp, args);
+        self.b.inst_results(inst)[0]
     }
 
     fn conferir_parada(&mut self) {
@@ -277,7 +372,7 @@ impl Gerador<'_, '_> {
 
     /// Passa os contadores pendentes desta sequência para as variáveis.
     fn descarregar(&mut self) {
-        for k in 0..3 {
+        for k in 0..5 {
             if self.pend[k] != 0 {
                 let v = self.b.use_var(self.cont[k]);
                 let n = self.b.ins().iadd_imm_s(v, self.pend[k]);
@@ -290,8 +385,7 @@ impl Gerador<'_, '_> {
     /// Soma os contadores no `ctx` (na volta ou numa saída).
     fn gravar_contadores(&mut self) {
         self.descarregar();
-        let ofs = [OFS_PASSOS, OFS_COMPARACOES, OFS_ATRIBUICOES, OFS_CHAMADAS];
-        for (k, &o) in ofs.iter().enumerate() {
+        for (k, &o) in OFS_CONTADORES.iter().enumerate() {
             let v = self.b.use_var(self.cont[k]);
             let velho = self.b.ins().load(types::I64, self.flags, self.ctx, o);
             let n = self.b.ins().iadd(velho, v);
@@ -319,7 +413,7 @@ impl Gerador<'_, '_> {
     fn ler(&mut self, e: &Estado, d: usize) -> (Value, T) {
         let t = e.pilha[d];
         match t {
-            T::Int | T::Real | T::Bool => {
+            T::Int | T::Real | T::Bool | T::Vet(..) => {
                 let v = self.b.use_var(self.pilha[&(d, t)]);
                 (v, t)
             }
@@ -388,10 +482,11 @@ impl Gerador<'_, '_> {
     /// Emite uma instrução. Devolve se o bloco continua aberto.
     fn instrucao(&mut self, ip: usize, e: &Estado) -> bool {
         let op = self.proto.codigo[ip];
-        let (p, c, a) = custo(&op);
-        self.pend[0] += p as i64;
-        self.pend[1] += c as i64;
-        self.pend[2] += a as i64;
+        let c = custo(&op);
+        for (p, c) in self.pend.iter_mut().zip(c) {
+            *p += c as i64;
+        }
+        self.atual = Some((ip, c));
         let h = e.pilha.len();
         let prox = ip + 1;
         match op {
@@ -441,6 +536,45 @@ impl Gerador<'_, '_> {
             Op::Dup => {
                 let (v, t) = self.ler(e, h - 1);
                 self.por(h, t, v);
+            }
+            Op::Dup2 => {
+                let (a, ta) = self.ler(e, h - 2);
+                let (b, tb) = self.ler(e, h - 1);
+                self.por(h, ta, a);
+                self.por(h + 1, tb, b);
+            }
+            Op::Indice => {
+                let (vet, tv) = self.ler(e, h - 2);
+                let (k, _) = self.ler(e, h - 1);
+                let T::Vet(_, el) = tv else {
+                    unreachable!("índice fora de um vetor")
+                };
+                let tipo = self.b.ins().iconst(types::I32, el as i64);
+                let ok = self.ajudante(true, &[self.ctx, vet, k, tipo]);
+                let falhou = self.b.ins().icmp_imm_s(IntCC::Equal, ok, 0);
+                self.se_erro(falhou);
+                let bits = self.b.ins().load(types::I64, self.flags, self.ctx, OFS_TMP);
+                let v = match el {
+                    Elem::Int => bits,
+                    Elem::Real => self.b.ins().bitcast(types::F64, self.flags, bits),
+                    Elem::Bool => self.b.ins().ireduce(types::I8, bits),
+                };
+                self.por(h - 2, el.tipo(), v);
+            }
+            Op::GuardaIndice => {
+                let (vet, _) = self.ler(e, h - 3);
+                let (k, _) = self.ler(e, h - 2);
+                let (v, tv) = self.ler(e, h - 1);
+                let el = Elem::de(tv).expect("elemento que não cabe num registrador");
+                let bits = match el {
+                    Elem::Int => v,
+                    Elem::Real => self.b.ins().bitcast(types::I64, self.flags, v),
+                    Elem::Bool => self.b.ins().uextend(types::I64, v),
+                };
+                let tipo = self.b.ins().iconst(types::I32, el as i64);
+                let ok = self.ajudante(false, &[vet, k, bits, tipo]);
+                let falhou = self.b.ins().icmp_imm_s(IntCC::Equal, ok, 0);
+                self.se_erro(falhou);
             }
             Op::Soma | Op::Sub | Op::Mul => {
                 let (x, tx) = self.ler(e, h - 2);
@@ -594,6 +728,15 @@ impl Gerador<'_, '_> {
                     let (v, _) = self.ler(e, d);
                     args.push(v);
                 }
+                // num laço, guarda o que a função chamada pode somar no ctx
+                // antes de falhar, para desfazer e sair antes do CHAMA
+                let salvo: Option<Vec<Value>> = self.sai_no_erro.then(|| {
+                    OFS_CONTADORES
+                        .iter()
+                        .chain(&[OFS_PROF])
+                        .map(|&o| self.b.ins().load(types::I64, self.flags, self.ctx, o))
+                        .collect()
+                });
                 let f = self.chamadas[&ip];
                 let inst = self.b.ins().call(f, &args);
                 let res = self.b.inst_results(inst)[0];
@@ -601,7 +744,22 @@ impl Gerador<'_, '_> {
                     .b
                     .ins()
                     .load(types::I64, self.flags, self.ctx, OFS_ERRO);
-                self.se_erro(marca);
+                match salvo {
+                    Some(salvo) => {
+                        let segue = self.b.create_block();
+                        let falha = self.b.create_block();
+                        self.b.ins().brif(marca, falha, &[], segue, &[]);
+                        self.b.switch_to_block(falha);
+                        for (&v, &o) in salvo.iter().zip(OFS_CONTADORES.iter().chain(&[OFS_PROF])) {
+                            self.b.ins().store(self.flags, v, self.ctx, o);
+                        }
+                        let z = self.b.ins().iconst(types::I64, 0);
+                        self.b.ins().store(self.flags, z, self.ctx, OFS_ERRO);
+                        self.sair_antes();
+                        self.b.switch_to_block(segue);
+                    }
+                    None => self.se_erro(marca),
+                }
                 self.por(h - n - 1, r, res);
             }
             Op::Retorna | Op::RetornaNulo => {

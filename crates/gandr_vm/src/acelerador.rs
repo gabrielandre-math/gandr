@@ -19,9 +19,13 @@
 //!   coisa.
 //! - Quando não executa, não muda nada: a máquina segue como se não tivesse
 //!   perguntado. Um erro no meio (estouro, divisão por zero, chamadas demais,
-//!   pedido de parada) é sempre "não executei": o interpretador refaz o
-//!   trecho do começo e dá o erro com a mesma mensagem, o mesmo trecho e a
-//!   mesma pilha de chamadas.
+//!   pedido de parada) é "não executei": o interpretador refaz o trecho do
+//!   começo e dá o erro com a mesma mensagem, o mesmo trecho e a mesma pilha
+//!   de chamadas.
+//! - A exceção é o laço que grava em vetor, que não pode ser refeito porque
+//!   o vetor já mudou: nele, um erro vira [`Resposta::Feito`] na instrução
+//!   que falhou, com tudo como estaria logo antes dela, e o interpretador
+//!   executa essa instrução e dá o erro.
 
 use crate::valor::Closure;
 use crate::Vm;
