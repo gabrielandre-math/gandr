@@ -4,10 +4,17 @@
 // compara. Para cada .classes.mmd e .fluxo.mmd, gera o diagrama de novo. O
 // executável vem de GANDR ou de ../target/release/gandr (cargo build --release).
 //
-// Uso: node scripts/verificar-trechos.mjs
+// Em src/trechos/comandos, cada .cmd tem os comandos de um cartão da seção
+// Terminal (um por linha) e o .resultado ao lado guarda o que o terminal
+// mostra. Os comandos rodam numa cópia da pasta, fora de src. Tempos em ms e
+// tamanhos em KiB mudam de uma máquina para outra e não entram na comparação.
+//
+// Uso: node scripts/verificar-trechos.mjs [--gravar]
+//   --gravar  regrava os .resultado com a saída de agora
 
-import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdtempSync, rmSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -27,12 +34,18 @@ const arquivos = (pasta) =>
     return statSync(p).isDirectory() ? arquivos(p) : [p];
   });
 
-const rodar = (args, cwd) => {
+const rodar = (args, cwd, programa = gandr) => {
   try {
-    return execFileSync(gandr, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    return execFileSync(programa, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   } catch (e) {
     return (e.stdout ?? '') + (e.stderr ?? '');
   }
+};
+const gravar = process.argv.includes('--gravar');
+// No terminal aparecem as duas saídas, a normal e a de erro.
+const terminal = (args, cwd, programa) => {
+  const r = spawnSync(programa, args, { cwd, encoding: 'utf8' });
+  return (r.stdout ?? '') + (r.stderr ?? '');
 };
 const limpo = (s) => s.replace(/\r\n/g, '\n').replace(/\s+$/, '');
 
@@ -64,6 +77,32 @@ for (const arq of arquivos(trechos)) {
     conferidos++;
     if (obtido !== esperado) falhou(arq, esperado, obtido);
   }
+}
+
+// Os cartões da seção Terminal
+{
+  const origem = join(trechos, 'comandos');
+  const copia = mkdtempSync(join(tmpdir(), 'gandr-comandos-'));
+  cpSync(origem, copia, { recursive: true });
+  const variavel = (t) => t.replace(/\d+([.,]\d+)? ms\b/g, '? ms').replace(/\d+ KiB/g, '? KiB');
+  for (const nome of readdirSync(origem).filter((n) => n.endsWith('.cmd')).sort()) {
+    const comandos = readFileSync(join(origem, nome), 'utf8').trim().split('\n');
+    const partes = comandos.map((linha) => {
+      const [prog, ...args] = linha.trim().split(/\s+/);
+      const saida = terminal(args, copia, prog === 'gandr' ? gandr : join(copia, prog));
+      return `$ ${linha.trim()}\n${limpo(saida)}`;
+    });
+    const obtido = partes.join('\n\n');
+    const arqResultado = join(origem, nome.replace(/\.cmd$/, '.resultado'));
+    conferidos++;
+    if (gravar) {
+      writeFileSync(arqResultado, obtido + '\n');
+      continue;
+    }
+    const esperado = existsSync(arqResultado) ? limpo(readFileSync(arqResultado, 'utf8')) : '';
+    if (variavel(obtido) !== variavel(esperado)) falhou(arqResultado, esperado, obtido);
+  }
+  rmSync(copia, { recursive: true, force: true });
 }
 
 // A demonstração do topo digita hero-erro/conta.gandr e troca só a última

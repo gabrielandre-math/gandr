@@ -1,0 +1,22 @@
+$ gandr traduzir media.alg
+#nível algoritmos2
+// Traduzido automaticamente de media.alg (dialeto VisuAlg) pelo Gandr.
+
+// Funções auxiliares para o comportamento do dialeto original.
+função _g_texto_real(x: real): texto {
+    var t = texto(x)
+    se t.terminaCom(".0") { retorna t.fatiar(0, tamanho(t) - 2) }
+    retorna t
+}
+
+var n1: real = 0.0
+var n2: real = 0.0
+var media: real = 0.0
+n1 = 7.5
+n2 = 9
+media = (n1 + n2) / 2
+se media >= 6 {
+    escreva("Aprovado com ", _g_texto_real(media), separador: "")
+} senão {
+    escreva("Reprovado com ", _g_texto_real(media), separador: "")
+}

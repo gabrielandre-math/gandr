@@ -1,0 +1,12 @@
+$ gandr rastrear soma.gandr
+1. o programa começa na linha 1
+2. linha 1: criou a variável `total` com 0
+3. linha 2: executada sem mudar a memória
+4. linha 2: criou a variável `i` com 1
+5. linha 3: a variável `total` passou de 0 para 1
+6. linha 2: criou a variável `i` com 2
+7. linha 3: a variável `total` passou de 1 para 3
+8. linha 2: criou a variável `i` com 3
+9. linha 3: a variável `total` passou de 3 para 6
+10. linha 2: executada sem mudar a memória
+o programa terminou
