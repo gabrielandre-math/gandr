@@ -132,6 +132,7 @@ impl Vm {
             id: self.proximo_id,
             variante,
             campos: RefCell::new(campos),
+            na_lista: std::cell::Cell::new(false),
         }))
     }
 
