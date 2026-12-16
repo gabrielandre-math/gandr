@@ -60,7 +60,7 @@ fn precedencia(e: &Expr) -> u8 {
             OpBin::Coalescencia => 2,
         },
         ExprK::Intervalo { .. } => 11,
-        ExprK::Unaria(..) => 14,
+        ExprK::Unaria(..) | ExprK::Tarefa(_) | ExprK::Aguardar(_) => 14,
         _ => 17,
     }
 }
@@ -213,6 +213,8 @@ impl Impressor {
                     OpUn::BitNao => format!("~{dentro}"),
                 }
             }
+            ExprK::Tarefa(x) => format!("tarefa {}", self.sub(x, p)),
+            ExprK::Aguardar(x) => format!("aguardar {}", self.sub(x, p)),
             ExprK::Binaria(op, a, b) => {
                 // potência associa à direita; as outras, à esquerda
                 let (pa, pb) = if *op == OpBin::Pot {

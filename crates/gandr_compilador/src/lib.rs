@@ -16,6 +16,7 @@ mod compreensao;
 mod desestruturacao;
 mod laco_valor;
 mod padroes;
+mod paralelo;
 mod poo;
 use poo::Fin;
 
@@ -37,6 +38,9 @@ struct EstadoFuncao {
     /// Posições locais declaradas e ainda no escopo (para `Proto::vida`).
     abertos: Vec<u16>,
     lacos_valor: Vec<laco_valor::LacoValor>,
+    /// Corpo de `paralelo para cada` (com o rótulo do laço, se houver): o
+    /// `continua` do laço volta da função e o `sustar` volta com `[valor]`.
+    paralelo: Option<Option<String>>,
 }
 
 impl EstadoFuncao {
@@ -53,6 +57,7 @@ impl EstadoFuncao {
             protecoes: Vec::new(),
             abertos: Vec::new(),
             lacos_valor: Vec::new(),
+            paralelo: None,
         }
     }
 }
@@ -542,6 +547,14 @@ impl<'a> Compilador<'a> {
                 iteravel,
                 corpo,
                 rotulo,
+                paralelo: true,
+            } => self.para_cada_paralelo(alvo, iteravel, corpo, rotulo.as_ref(), span),
+            InstrK::ParaCada {
+                alvo,
+                iteravel,
+                corpo,
+                rotulo,
+                ..
             } => {
                 let it = self.novo_slot("(iterador)");
                 self.expr(iteravel);
@@ -686,6 +699,20 @@ impl<'a> Compilador<'a> {
                         self.emitir(Op::RetornaNulo, span);
                     }
                 }
+            }
+            InstrK::SustarValor { valor, rotulo } if self.mira_paralelo(rotulo.as_ref()) => {
+                self.expr(valor);
+                self.emitir(Op::NovoVetor(1), span);
+                self.sair_do_paralelo(span);
+            }
+            InstrK::Sustar(r) if self.mira_paralelo(r.as_ref()) => {
+                self.emitir(Op::Nulo, span);
+                self.emitir(Op::NovoVetor(1), span);
+                self.sair_do_paralelo(span);
+            }
+            InstrK::Continua(r) if self.mira_paralelo(r.as_ref()) => {
+                self.desfazer_protecoes(0, span);
+                self.emitir(Op::RetornaNulo, span);
             }
             InstrK::SustarValor { valor, rotulo } => {
                 self.sustar_valor(valor, rotulo.as_ref(), span);
@@ -1337,6 +1364,8 @@ impl<'a> Compilador<'a> {
                     }
                 }
             }
+            ExprK::Tarefa(c) => self.expr_tarefa(c, span),
+            ExprK::Aguardar(t) => self.expr_aguardar(t, span),
             ExprK::Invalida => {
                 self.emitir(Op::Nulo, span);
             }

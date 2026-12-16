@@ -456,6 +456,14 @@ fn expr(e: &Expr, s: &mut Vec<&'static str>) {
                 expr(v, s);
             }
         }
+        ExprK::Tarefa(x) => {
+            s.push("tarefa");
+            expr(x, s);
+        }
+        ExprK::Aguardar(x) => {
+            s.push("aguardar");
+            expr(x, s);
+        }
         ExprK::Unaria(o, x) => {
             s.push(match o {
                 OpUn::Neg => "neg",

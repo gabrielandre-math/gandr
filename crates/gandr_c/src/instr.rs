@@ -128,6 +128,7 @@ impl Gerador<'_> {
                 iteravel,
                 corpo,
                 rotulo,
+                ..
             } => self.para_cada(alvo, iteravel, corpo, rotulo.as_ref()),
             InstrK::ParaC {
                 inicio,

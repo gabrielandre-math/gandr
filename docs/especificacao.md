@@ -48,7 +48,8 @@ Os nomes embutidos também dispensam acento e cedilha, como no VisuAlg: tipos (`
 | Literais | `verdadeiro`, `falso`, `nulo` |
 | Módulos | `importar`, `exportar`, `tudo` |
 | E/S e utilidades | `escreva`, `leia`, `ajuda`, `asserção` |
-| Reservadas para o futuro | `assíncrona`, `aguardar`, `produzir`, `tarefa` |
+| Paralelismo | `tarefa`, `aguardar`, `paralelo` (em `paralelo para cada`) |
+| Reservadas para o futuro | `assíncrona`, `produzir` |
 
 Formas infinitivas aceitas: `escrever`, `ler`, `retornar`, `escolher`, `tentar`, `pegar`, `continuar`, `importar`, `repetir`. A configuração do projeto escolhe `ambas` (padrão), `imperativa` ou `infinitiva` (a Delégua tem esse filtro só pela metade).
 
@@ -327,6 +328,36 @@ escreva(somar(b: 3, a: 2))          // argumentos nomeados
   - Estado: o verificador recusa (E2065), numa função ou método `@pura`, mudar variável de fora dela, alterar o conteúdo de um parâmetro (`v[0] = 1`, `v.adicionar(x)`, `isto.campo = x`), chamar `escreva`, `leia`, `aleatório`, `tempo`, `arquivos`, `sistema`, `memória` ou `pausar`, e chamar uma função do arquivo que faça uma dessas coisas (as funções sem `@pura` são analisadas também, então um auxiliar sem efeitos pode ser chamado). Variáveis criadas dentro da função e o próprio parâmetro (`n -= 1`) podem mudar. Métodos de objetos de classes do usuário recebidos como parâmetro não são analisados.
 - Funções de bibliotecas nativas: `externo "m" { função cos(x: real): real }` declara funções de C com os tipos `inteiro` (`long long`), `inteiro32`, `real`, `lógico`, `texto` e `vazio`, até 6 parâmetros, chamadas depois como funções comuns.
   - Estado: a chamada não usa libffi (uma tabela fixa de formas de função, com `dlopen`/`dlsym` ou `LoadLibraryW`/`GetProcAddress` declarados à mão); os nomes `"c"` e `"m"` acham a libc e a libm de cada sistema e um nome com barra ou extensão é usado como caminho. É recusada por padrão (E3120) e liberada com `--permitir-ffi` ou `[permissões] ffi = true` no `pacote.toml`, nunca no ambiente isolado. Tipos inválidos dão E2190, bloco mal formado E2191, biblioteca ou função ausente E3121 e valor que não cabe no tipo de C E3122. Guia em `docs/compilacao.md`.
+
+### 6.1 Paralelismo
+
+O Gandr usa todos os núcleos do processador com duas formas, sem fios, travas nem memória compartilhada à vista do aluno:
+
+```gandr
+função contarPrimos(início: inteiro, fim: inteiro): inteiro { ... }
+
+var a = tarefa contarPrimos(0, 2000000)        // roda em outro núcleo; o programa segue
+var b = tarefa contarPrimos(2000000, 4000000)
+escreva(aguardar a + aguardar b)               // espera cada uma e usa o resultado
+
+paralelo para cada bloco em 0..16 {            // as voltas se dividem entre os núcleos
+    escreva("bloco", bloco, ":", contarPrimos(bloco * 250000, (bloco + 1) * 250000))
+}
+
+var achou = paralelo para cada n em 0..10000000 {
+    se éQuádrupla(n) { sustar n }              // o primeiro na ordem do laço, não o mais rápido
+} senão { -1 }
+```
+
+- **Tarefa:** `tarefa f(args)` só vale antes de uma chamada de função ou método e tem o tipo `Tarefa<T>`, em que `T` é o retorno da função. `aguardar t` espera e devolve o resultado; pode ser repetido e devolve o mesmo valor.
+- **Laço:** `paralelo para cada x em coleção` aceita intervalos, vetores, textos, dicionários, conjuntos e iteradores. As voltas são divididas em pedaços que começam pequenos e crescem, para equilibrar a carga entre os núcleos.
+- **Cópias:** a função da tarefa e o corpo do laço trabalham sobre cópias dos argumentos e das variáveis globais. O que eles mudam fica na cópia; o que volta é o resultado. Números, textos, vetores, dicionários, conjuntos, tuplas, objetos, classes e funções têm cópia. Um arquivo aberto, uma conexão, um iterador ou outra tarefa não têm, e passá-los dá E3130.
+- **Saída na ordem:** o que as voltas escrevem aparece na mesma ordem do laço comum, e o que uma tarefa escreve aparece quando ela é aguardada. Tarefas que ninguém aguardou terminam antes de o programa acabar, e a saída delas vem no fim. Assim o programa escreve o mesmo com 1 núcleo ou com 16.
+- **Erros:** um erro numa volta ou numa tarefa sobe como no laço comum, com a pilha de chamadas inteira (`em tarefa`, `em paralelo para cada`). Se mais de uma volta falha, vale a primeira na ordem do laço. `sustar` também vale pela ordem: as voltas posteriores à que parou são canceladas.
+- **O que o compilador recusa:** gravar fora do corpo do laço (uma variável de fora, um campo, um índice ou um método que muda um vetor de fora, e o conteúdo do próprio item da volta) dá E2210; `retorna`, ou `sustar` e `continua` para um laço de fora, dão E2211; `tarefa` sem chamada e `aguardar` sem tarefa dão E2212. Ler variáveis de fora é livre.
+- **Entrada:** `leia` dentro de uma tarefa ou de uma volta não lê o teclado (dá E3030), porque várias leituras ao mesmo tempo embaralhariam a entrada.
+- **Quantos núcleos:** todos os do processador. A variável de ambiente `GANDR_NUCLEOS` limita (com `1`, tudo roda no núcleo principal, na mesma ordem).
+- Estado: os núcleos de verdade valem no `gandr` do terminal (interpretador e código nativo, que cada núcleo também usa). O editor web, o depurador, o modo prova, o corretor, os testes embutidos e as execuções com limite de passos rodam tudo num núcleo só, com o mesmo resultado. As traduções para JavaScript e Python executam a tarefa na hora (`aguardar` devolve o valor guardado).
 
 ## 7. Orientação a objetos
 

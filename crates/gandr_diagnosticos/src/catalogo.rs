@@ -330,6 +330,15 @@ catalogo! {
     "E2202", "nota não enviada à plataforma",
     "A resposta foi corrigida, mas a nota não chegou ao livro de notas da plataforma. O envio usa o Assignment and Grade Services do LTI 1.3: o Gandr pede um token à plataforma assinando um JWT com a chave privada da ferramenta e depois manda a nota para a coluna da atividade.\n\nCausas comuns:\n    - a atividade foi criada sem coluna de nota (no Moodle, marque \"Aceitar notas da ferramenta\");\n    - o serviço de notas não foi liberado na ferramenta (no Moodle, \"IMS LTI Assignment and Grade Services\"; no Canvas, o escopo de notas na chave de desenvolvedor);\n    - a plataforma não tem a chave pública da ferramenta: informe o endereço /.well-known/jwks.json da ferramenta;\n    - o servidor do Gandr não consegue acessar a plataforma pela rede (endereços https precisam do programa curl instalado).\n\nA resposta do aluno fica guardada; depois de corrigir a configuração, o aluno pode entregar de novo.";
 
+    "E2210", "o corpo do `paralelo para cada` grava fora dele",
+    "As voltas de `paralelo para cada` rodam ao mesmo tempo, cada núcleo com a sua cópia dos valores. Se o corpo gravasse numa variável de fora (ou mudasse um vetor, dicionário ou objeto de fora), cada núcleo mudaria a sua cópia e o resultado dependeria de qual terminou primeiro. Por isso o compilador recusa.\n\nErrado:\n    var soma = 0\n    paralelo para cada x em v {\n        soma = soma + x\n    }\n\nCerto: o corpo calcula e escreve, e o resultado que interessa sai com `sustar`:\n    var primeiro = paralelo para cada x em v {\n        se éPrimo(x) { sustar x }\n    }\n\nPara juntar resultados, use tarefas: cada `tarefa` devolve o seu valor e `aguardar` entrega na ordem que você pedir.\n    var a = tarefa somar(v, 0, 500)\n    var b = tarefa somar(v, 500, 1000)\n    escreva(aguardar a + aguardar b)";
+
+    "E2211", "`retorna`, ou `sustar` de um laço de fora, dentro do `paralelo para cada`",
+    "O corpo do `paralelo para cada` roda em outros núcleos, como uma função à parte, então não dá para retornar da função de fora nem pular para um laço de fora lá de dentro. Para parar o laço use `sustar` (que pode levar um valor); para pular para a próxima volta, `continua`.\n\nErrado:\n    função achar(v: inteiro[]): inteiro {\n        paralelo para cada x em v {\n            se x > 10 { retorna x }\n        }\n        retorna -1\n    }\n\nCerto:\n    função achar(v: inteiro[]): inteiro {\n        var r = paralelo para cada x em v {\n            se x > 10 { sustar x }\n        }\n        retorna r ?? -1\n    }";
+
+    "E2212", "`tarefa` ou `aguardar` mal usado",
+    "`tarefa` vem antes de uma chamada de função e roda essa chamada em outro núcleo: o programa segue sem esperar. `aguardar` recebe a tarefa, espera ela terminar e devolve o resultado da função.\n\nErrado:\n    var t = tarefa 2 + 3        // não é uma chamada\n    var r = aguardar 10          // não é uma tarefa\n\nCerto:\n    var t = tarefa calcular(dados)\n    escreva(\"enquanto isso...\")\n    var r = aguardar t\n\nA função roda sobre cópias dos argumentos e das variáveis globais: o que ela mudar fica na cópia. O que volta é o resultado.";
+
     "E3001", "estouro de inteiro",
     "O resultado não cabe num `inteiro` de 64 bits (o maior é 9223372036854775807). Em vez de dar um número errado em silêncio, o Gandr para e avisa. Fatoriais passam do limite a partir de 21!.\n\nPara números maiores, use `inteiroGrande`, que não tem limite (literal com sufixo g, como `1g`, ou a conversão `inteiroGrande(n)`), ou `real` (aproximado).";
 
@@ -470,6 +479,9 @@ catalogo! {
 
     "E3122", "argumento que não cabe no tipo do C",
     "O valor passado para uma função `externo` não cabe no tipo de C declarado: um inteiro grande demais para um `inteiro32` (que vai de -2147483648 a 2147483647) ou um texto com o caractere nulo (\\0) no meio, que em C marcaria o fim do texto.\n\nErrado:\n    externo \"c\" { função abs(x: inteiro32): inteiro32 }\n    escreva(abs(5000000000))\n\nCerto: declare o parâmetro como `inteiro` (o `long long` do C) se a função aceitar, ou confira o valor antes de chamar.";
+
+    "E3130", "valor que não passa para outro núcleo",
+    "`tarefa` e `paralelo para cada` mandam para os outros núcleos cópias dos valores que a função usa: números, textos, vetores, dicionários, conjuntos, tuplas, objetos, classes e funções. Alguns valores não têm cópia, porque representam algo que só existe onde foi criado: um arquivo aberto, uma conexão, um iterador ou outra tarefa.\n\nErrado:\n    var arq = arquivos.abrir(\"dados.txt\", \"l\")\n    var t = tarefa contarLinhas(arq)\n\nCerto: passe o nome e abra dentro da função:\n    var t = tarefa contarLinhas(\"dados.txt\")";
 
     "E3099", "erro interno do Gandr",
     "Isto é um defeito do Gandr, não do seu programa. Por favor, relate em github.com/gabrielandre-math/gandr com o código que causou o erro.";

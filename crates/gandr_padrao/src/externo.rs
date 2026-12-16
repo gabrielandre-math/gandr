@@ -23,7 +23,13 @@ use std::rc::Rc;
 
 /// As implementações das funções ocultas, na ordem de `NATIVAS_OCULTAS`.
 pub fn ocultas() -> Vec<(&'static str, FnNativa)> {
-    let fs: [FnNativa; 2] = [carregar, chamar];
+    let fs: [FnNativa; 5] = [
+        carregar,
+        chamar,
+        gandr_vm::paralelo::nativa_tarefa,
+        gandr_vm::paralelo::nativa_aguardar,
+        gandr_vm::paralelo::nativa_paralelo,
+    ];
     NATIVAS_OCULTAS.iter().copied().zip(fs).collect()
 }
 
