@@ -47,6 +47,58 @@ já existentes juntam várias instruções numa só. Nas chamadas de função
 nos textos, o Gandr leva de 2 a 4 vezes o tempo do Python 3.13. É aí que a
 próxima etapa mira.
 
+### Etapa 2: ajustes na máquina sem mudar o comportamento (16/12/2026)
+
+Nada mudou na saída, nas mensagens de erro, na contagem de passos, no
+depurador, no rastreio, na linha do tempo nem no WASM; os testes e a
+conformidade passam inteiros.
+
+- **Coletor:** objeto sem referências nos campos não entra na lista de
+  candidatos (não pode estar num ciclo) e cada objeto entra uma vez só,
+  marcado por um bit. Como os objetos mortos não ficam mais presos na lista,
+  um endereço pode ser reaproveitado: a numeração de objetos da linha do
+  tempo agora segura o endereço de cada objeto que numerou.
+- **Partida:** os módulos embutidos (`estruturas`, `algoritmos`) não passam
+  pela busca de dicas pedagógicas, o analisador avança sem copiar o token e
+  as palavras reservadas em ASCII não são copiadas. Um programa que importa
+  `estruturas` começa com 20% menos instruções (165 para 132 milhões).
+- **Malloc:** no Linux com glibc, o `gandr` pede ao malloc que guarde a
+  memória liberada (limites de 64 MiB para devolver e 32 MiB para `mmap`).
+  Sem isso, criar e soltar objetos em massa devolvia e pedia páginas ao
+  sistema sem parar: no `coletor`, 38 mil faltas de página e 60 ms de tempo
+  de sistema, contra 3 mil e menos de 10 ms com o ajuste.
+
+Instruções executadas (callgrind, versões curtas dos programas), antes e
+depois:
+
+| programa | antes (milhões) | depois (milhões) | depois / antes |
+|---|---:|---:|---:|
+| coletor | 699 | 665 | 0,95 |
+| estruturas | 505 | 450 | 0,89 |
+| fibonacci | 70 | 66 | 0,94 |
+| poo_campos | 361 | 339 | 0,94 |
+| poo_metodos | 363 | 331 | 0,91 |
+| textos | 119 | 115 | 0,96 |
+| demais | | | 0,99 a 1,00 |
+
+Em tempo de relógio, medindo as duas versões alternadas na mesma máquina,
+`poo_metodos` caiu uns 20% e `estruturas` de 15% a 30%; nos outros a
+diferença ficou dentro do ruído da máquina virtual da medição (até 10%
+entre rodadas iguais).
+
+Testado e deixado de fora:
+
+- **LTO completo** (`lto = "fat"`): nenhum ganho acima do ruído; fica o
+  `thin`.
+- **`panic = "abort"`:** quebraria a recuperação do erro E3099 (a máquina
+  transforma um pânico interno num erro do programa); fica `unwind`.
+- **mimalloc e hash mais rápido:** exigiriam dependências externas, que a
+  linguagem não usa; um teste anterior com FxHash cortou 13% de instruções
+  sem mudar o tempo de relógio.
+- **Estruturas de `estruturas` em Rust:** continuam escritas em Gandr; o
+  custo delas está na máquina (chamadas e campos), não no algoritmo, e a
+  etapa 3 (compilação nativa) ataca isso.
+
 ## Histórico da máquina virtual
 
 Medido com `gandr medir-desempenho --rodadas 5` (compilação em modo
