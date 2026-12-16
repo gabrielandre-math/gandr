@@ -27,7 +27,7 @@
 //!   que falhou, com tudo como estaria logo antes dela, e o interpretador
 //!   executa essa instrução e dá o erro.
 
-use crate::valor::Closure;
+use crate::valor::{Closure, Valor};
 use crate::Vm;
 use std::rc::Rc;
 
@@ -53,6 +53,19 @@ pub trait Acelerador {
     /// função e os argumentos já saíram da pilha e o resultado entrou no
     /// lugar.
     fn chamada(&mut self, vm: &mut Vm, funcao: &Rc<Closure>, nargs: usize) -> Resposta<()>;
+
+    /// Como [`Acelerador::chamada`], para uma função da biblioteca (como
+    /// `mapear`) que chama `funcao` com `args` fora da pilha. Com
+    /// `Feito(v)`, `v` é o resultado e a pilha não mudou.
+    fn chamada_direta(
+        &mut self,
+        vm: &mut Vm,
+        funcao: &Rc<Closure>,
+        args: &[Valor],
+    ) -> Resposta<Valor> {
+        let _ = (vm, funcao, args);
+        Resposta::Nunca
+    }
 
     /// Um salto para trás vai voltar à posição `alvo` de `funcao`, cujo quadro
     /// começa em `base` na pilha. Com `Feito(ip)`, o interpretador continua
@@ -110,6 +123,40 @@ impl Vm {
             Resposta::Nunca => {
                 funcao.proto.rapido().chamadas.set(u32::MAX);
                 false
+            }
+        }
+    }
+
+    /// Como [`Vm::acelerar_chamada`], para [`Vm::chamar`]: a mesma contagem
+    /// e a mesma consulta, com os argumentos fora da pilha. Devolve o
+    /// resultado quando o acelerador executou a chamada.
+    #[inline(always)]
+    pub(crate) fn acelerar_chamada_direta(
+        &mut self,
+        funcao: &Rc<Closure>,
+        args: &[Valor],
+    ) -> Option<Valor> {
+        let r = funcao.proto.rapido();
+        let k = r.chamadas.get();
+        if k < self.limiar_acelerador {
+            r.chamadas.set(k + 1);
+            return None;
+        }
+        if k == u32::MAX || !self.pode_acelerar() {
+            return None;
+        }
+        let mut a = self.acelerador.take()?;
+        let resposta = a.chamada_direta(self, funcao, args);
+        self.acelerador = Some(a);
+        match resposta {
+            Resposta::Feito(v) => {
+                self.invalidar_eventos();
+                Some(v)
+            }
+            Resposta::Depois => None,
+            Resposta::Nunca => {
+                funcao.proto.rapido().chamadas.set(u32::MAX);
+                None
             }
         }
     }
