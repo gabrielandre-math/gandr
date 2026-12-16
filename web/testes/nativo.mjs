@@ -130,6 +130,22 @@ await igualNosDois('traduzirProjeto', [projeto, 'python']);
 await igualNosDois('testarProjeto', [projeto, '', '', 0, SEMENTE]);
 await igualNosDois('arvoreChamadas', [fib, '', 0, SEMENTE]);
 await igualNosDois('verificarProjeto', ['{'], 'projeto ilegível');
+{
+  const lspProj = {
+    principal: 'p.gandr',
+    arquivos: {
+      'p.gandr': 'importar { dobro } de "util"\nvar t = "oi"\nt.\nescreva(dobro(3))\n',
+      'util.gandr': 'exportar função dobro(x: inteiro): inteiro {\n    retorna x * 2\n}\n',
+    },
+  };
+  await igualNosDois('lsp', [lspProj, 'p.gandr', 'textDocument/completion', { position: { line: 2, character: 2 } }], 'servidor de linguagem: completar depois do ponto');
+  await igualNosDois('lsp', [lspProj, 'p.gandr', 'textDocument/definition', { position: { line: 3, character: 10 } }], 'servidor de linguagem: ir para a definição');
+  const r = await n.lsp(lspProj, 'p.gandr', 'textDocument/definition', { position: { line: 3, character: 10 } });
+  const alvo = JSON.stringify(r);
+  confere(alvo.includes('"util.gandr"') && !alvo.includes('file://'), 'servidor de linguagem no app: a definição aponta para util.gandr', alvo.slice(0, 300));
+  const itens = ((await n.lsp(lspProj, 'p.gandr', 'textDocument/completion', { position: { line: 2, character: 2 } })).resultado?.items || []).map((i) => i.label);
+  confere(itens.includes('maiúsculo'), 'servidor de linguagem no app: métodos de texto depois do ponto', itens.slice(0, 20));
+}
 
 // linha do tempo aos pedaços: a gravação fica em cada transporte
 await igualNosDois('viagemPassos', [0, 2], 'passos sem gravação');
