@@ -2,6 +2,7 @@
 import { useMemo } from 'react';
 import { motion } from 'motion/react';
 import { Play, Download, X, Send, Ban, CircleCheck, CircleX, Circle } from 'lucide-react';
+import { NIVEIS_IA } from '../ia';
 import { useEstado, definir } from '../estado';
 import * as c from '../controle';
 import { GM } from '../legado';
@@ -48,6 +49,7 @@ export function Exercicio() {
   const usos = useEstado((s) => s.exUsos);
   const entrega = useEstado((s) => s.exEntrega);
   const lti = useEstado((s) => s.lti);
+  const dicas = useEstado((s) => s.exDicas);
   const enunciado = useMemo(() => (ex ? GM().renderizarMarkdown(ex.enunciado || '') : ''), [ex]);
   if (!ex) return null;
 
@@ -55,6 +57,8 @@ export function Exercicio() {
   if (ex.nivel) partes.push(`nível ${ex.nivel}`);
   if (ex.limite_passos) partes.push(`limite de ${Number(ex.limite_passos).toLocaleString('pt-BR')} instruções por teste`);
   if (ex.modo_prova) partes.push('modo prova, sem ajuda da IA');
+  else if (ex.ia === 'nada') partes.push('sem ajuda da IA');
+  else if (ex.ia && ex.ia !== 'completo') partes.push(`ajuda da IA só até o nível ${(NIVEIS_IA.find((n) => n.valor === ex.ia)?.rotulo || ex.ia).toLowerCase()}`);
   const proibidas = ex.funcoes_proibidas.join(', ');
 
   let resumo: string;
@@ -103,6 +107,19 @@ export function Exercicio() {
         <motion.p id="exEntrega" className="nota entrega" aria-live="polite" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }}>
           {entrega}
         </motion.p>
+      )}
+
+      {dicas.length > 0 && (
+        <section id="exDicas" className="dicas-professor" aria-label="Dicas do professor">
+          {dicas.map((d, i) => (
+            <motion.div key={i} className="dica-professor" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }}>
+              <p className="nota">
+                Dica de {d.autor || 'professor'}, {new Date(d.quando * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+              </p>
+              <p>{d.texto}</p>
+            </motion.div>
+          ))}
+        </section>
       )}
 
       <RespostaIa lugar="Exercicio" />
