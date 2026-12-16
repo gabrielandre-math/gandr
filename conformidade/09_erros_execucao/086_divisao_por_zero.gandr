@@ -1,5 +1,5 @@
 var a = 10
 var b = 0
 escreva("antes")
-escreva(a \ b)
+escreva(a / b)
 escreva("depois")

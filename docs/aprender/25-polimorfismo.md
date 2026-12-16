@@ -114,7 +114,7 @@ classe Dinheiro {
     }
 
     paraTexto(): texto {
-        retorna "R$ " + formatar(isto.centavos / 100, casas: 2)
+        retorna "R$ " + formatar(real(isto.centavos) / 100, casas: 2)
     }
 }
 

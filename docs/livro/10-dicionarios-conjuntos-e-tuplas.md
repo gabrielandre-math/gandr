@@ -159,7 +159,7 @@ valor:
 
 ```gandr
 função divisão(a: inteiro, b: inteiro): (inteiro, inteiro) {
-    retorna (a \ b, a % b)
+    retorna (a / b, a % b)
 }
 
 função mínimoEMáximo(v: inteiro[]): (inteiro, inteiro) {

@@ -7,10 +7,10 @@ escreva(fatorial)
 escreva(2g ** 100, tipo de 2g)
 escreva(123_456_789_012_345_678_901_234_567_890g)
 
-// inteiro entra sozinho; `/` dá real, `\` e `%` ficam inteiros
+// inteiro entra sozinho; `/` e `%` ficam inteiros
 var x: longo = 17
-escreva(x + 3, x - 20, -x, x \ 5, x % 5, x / 4)
-escreva(-7g \ 2, -7g % 2)
+escreva(x + 3, x - 20, -x, x / 5, x % 5, real(x) / 4)
+escreva(-7g / 2, -7g % 2)
 x += 1
 x++
 escreva(x)

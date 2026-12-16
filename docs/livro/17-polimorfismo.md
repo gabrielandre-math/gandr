@@ -169,7 +169,7 @@ classe Dinheiro {
     paraTexto(): texto {
         var c = isto.centavos % 100
         var resto = se c < 10 { "0" + texto(c) } senão { texto(c) }
-        retorna "R$ ${isto.centavos \ 100},${resto}"
+        retorna "R$ ${isto.centavos / 100},${resto}"
     }
 }
 

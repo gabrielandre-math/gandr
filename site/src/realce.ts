@@ -173,7 +173,7 @@ const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"
 export const escapar = (s: string) => s.replace(/[&<>"]/g, (c) => ESC[c]);
 
 // Nomes soltos e pontuação viram um span por palavra ou sinal, para a tabela
-// do lado a lado conseguir marcar `length`, `;` ou `\` nos três programas.
+// do lado a lado conseguir marcar `length`, `;` ou `/` nos três programas.
 function pedacoHtml(c: Classe, t: string): string {
   if (c === 'nom') {
     return t

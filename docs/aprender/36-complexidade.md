@@ -82,7 +82,7 @@ Um laço que divide o problema por dois a cada volta cresce muito devagar:
 contar operações(n) para n em [16, 256, 4096] {
     var k = n
     enquanto k > 1 {
-        k = k \ 2
+        k = k / 2
     }
 }
 ```

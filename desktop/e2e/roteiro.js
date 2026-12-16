@@ -63,8 +63,8 @@
     // 1. O .alg passado na linha de comando abre traduzido e roda com o erro na linha certa.
     await esperar(() => [...document.querySelectorAll('#abasArquivos [role=tab]')].find((a) => a.textContent.includes('divisao.gandr')), 15000, 'a aba divisao.gandr');
     confere(true, 'o divisao.alg da linha de comando abriu como divisao.gandr');
-    await esperar(() => texto().includes('c = a \\ b'), 5000, 'o código traduzido no editor');
-    const linhaDaConta = texto().split('\n').findIndex((l) => l.includes('c = a \\ b')) + 1;
+    await esperar(() => texto().includes('c = a / b'), 5000, 'o código traduzido no editor');
+    const linhaDaConta = texto().split('\n').findIndex((l) => l.includes('c = a / b')) + 1;
     executarPronto().click();
     await esperar(() => linhasComErro().length > 0, 15000, 'a marca do erro no editor');
     await esperar(executarPronto, 15000, 'o fim da execução');

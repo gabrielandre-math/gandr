@@ -5,7 +5,7 @@
 // `leia.inteiro` pergunta de novo quando a pessoa digita outra coisa.
 //
 // Os inteiros do Gandr viram BigInt (5n) e os reais viram Number (5.0), para
-// que `7 \ 2` continue dando 3 e `7 / 2` continue dando 3,5.
+// que `7 / 2` continue dando 3 e `7.0 / 2` continue dando 3,5.
 //
 // Funciona no Node (lê a entrada padrão) e no navegador (usa prompt()).
 // Gerado por `gandr traduzir --para javascript`.
@@ -619,6 +619,11 @@ export function mul(a, b) {
 export function div(a, b) {
   if (a !== null && typeof a === "object" && typeof a.$div === "function") return a.$div(b);
   if (!_numerico(a) || !_numerico(b)) throw new ErroDeTipo(`o operador \`/\` não funciona entre ${tipo_de(a)} e ${tipo_de(b)}`);
+  // como em C# e Java: entre dois inteiros é a divisão inteira (BigInt já trunca)
+  if (typeof a === "bigint" && typeof b === "bigint") {
+    if (b === 0n) throw new ErroAritmético("divisão por zero");
+    return a / b;
+  }
   if (_num(b) === 0) throw new ErroAritmético("divisão por zero");
   return _num(a) / _num(b);
 }

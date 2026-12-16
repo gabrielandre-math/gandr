@@ -26,7 +26,8 @@ Nomes com acento continuam iguais (`média`, `ação`), porque Python 3 e JavaSc
 | Recurso | Python | JavaScript |
 |---|---|---|
 | `inteiro`, `real` | `int`, `float` | `BigInt` (`1n`), `Number` |
-| `\` e `%` | `gandr.divint`, `gandr.resto` (truncam para zero, como o Gandr) | `/` e `%` de `BigInt` |
+| `/` entre inteiros e `%` | `gandr.divint`, `gandr.resto` (truncam para zero, como o Gandr) | `/` e `%` de `BigInt` |
+| `/` com tipo só conhecido ao rodar | `gandr.div` (inteira se os dois forem `int`) | `gandr.div` (inteira se os dois forem `BigInt`) |
 | `texto`, `caractere` | `str` (caractere é uma subclasse de `str`) | `string`, `gandr.Caractere` |
 | interpolação `"${x}"` | f-string com `gandr.texto` quando o valor não é texto | template literal com `gandr.texto` |
 | `se`, `enquanto`, `faça ... enquanto`, `repita ... até` | `while True` com `break` quando preciso | `do ... while` e laços nativos |
@@ -109,12 +110,12 @@ classe Ponto {
 }
 
 função média(...valores: inteiro[]): real {
-    retorna valores.somar() / tamanho(valores)
+    retorna real(valores.somar()) / tamanho(valores)
 }
 
 var p = novo Ponto(1, 2) + novo Ponto(3, 4)
 escreva(p)
-escreva(7 \ 2, " ", formatar(média(1, 2, 4), 2))
+escreva(7 / 2, " ", formatar(média(1, 2, 4), 2))
 escreva([n * n para cada n em 1..=5 se n % 2 == 1])
 ```
 
@@ -125,7 +126,7 @@ import gandr_apoio as gandr
 
 def média(*valores):
     valores = list(valores)
-    return gandr.vetor_somar(valores) / gandr.tamanho(valores)
+    return gandr.real(gandr.vetor_somar(valores)) / gandr.tamanho(valores)
 
 class Ponto(gandr.Objeto):
     def _campos(self):
@@ -151,7 +152,7 @@ JavaScript (`gandr traduzir exemplo.gandr --para javascript`):
 import * as gandr from "./gandr_apoio.js";
 
 function média(...valores) {
-    return gandr.div(Number(gandr.vetor_somar(valores)), Number(gandr.tamanho(valores)));
+    return gandr.div(gandr.real(gandr.vetor_somar(valores)), Number(gandr.tamanho(valores)));
 }
 
 class Ponto extends gandr.Objeto {

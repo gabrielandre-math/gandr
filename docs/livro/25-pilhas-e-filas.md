@@ -314,7 +314,7 @@ função converter(n: inteiro, base: inteiro): texto {
     }
     enquanto n > 0 {
         pilha.adicionar(dígitos[n % base])
-        n = n \ base
+        n = n / base
     }
     var r = ""
     enquanto não pilha.vazio() {

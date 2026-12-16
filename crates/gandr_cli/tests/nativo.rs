@@ -111,7 +111,7 @@ fn lacos_com_globais_e_locais() {
             var i = 0
             var k = 0
             enquanto i < n {
-                k = k + (i \\ 7) - (i % 7)
+                k = k + (i / 7) - (i % 7)
                 i += 1
             }
             retorna k
@@ -162,7 +162,7 @@ fn erros_iguais_ao_interpretador() {
     assert!(r.erro.is_some());
     // divisão por zero dentro de uma função nativa chamada num laço
     let r = conferir(
-        "função f(a: inteiro, b: inteiro): inteiro { retorna a \\ b }
+        "função f(a: inteiro, b: inteiro): inteiro { retorna a / b }
         var s = 0
         para i de 1 até 200 { s = s + f(i, 100 - i) }
         escreva(s)",
@@ -187,7 +187,7 @@ fn erros_iguais_ao_interpretador() {
     assert_eq!(r.erro.as_ref().map(|e| e.0.as_str()), Some("E3020"));
     // erro tratado: o laço continua depois do erro
     conferir(
-        "função f(a: inteiro, b: inteiro): inteiro { retorna a \\ b }
+        "função f(a: inteiro, b: inteiro): inteiro { retorna a / b }
         var s = 0
         para i de 1 até 300 {
             tente { s = s + f(i, i % 10) } pegue (erro: Erro) { s = s - 1 }

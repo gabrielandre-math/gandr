@@ -1625,11 +1625,18 @@ impl Emissor {
             Bin::Div => {
                 if self.sabor.divisao_inteira() && ea.t == Tipo::Inteiro && eb.t == Tipo::Inteiro {
                     return e(
-                        format!("{} \\ {}", par(&ea, P_MUL), par(&eb, P_MUL + 1)),
+                        format!("{} / {}", par(&ea, P_MUL), par(&eb, P_MUL + 1)),
                         Tipo::Inteiro,
                         P_MUL,
                     );
                 }
+                // no Gandr, como em C# e Java, `/` entre inteiros é a divisão
+                // inteira; a divisão do dialeto dá real, então um lado vira real
+                let ea = if ea.t != Tipo::Real && eb.t != Tipo::Real {
+                    como_real(ea)
+                } else {
+                    ea
+                };
                 e(
                     format!("{} / {}", par(&ea, P_MUL), par(&eb, P_MUL + 1)),
                     Tipo::Real,
@@ -1640,7 +1647,7 @@ impl Emissor {
                 let ea = self.conv(ea, &Tipo::Inteiro);
                 let eb = self.conv(eb, &Tipo::Inteiro);
                 e(
-                    format!("{} \\ {}", par(&ea, P_MUL), par(&eb, P_MUL + 1)),
+                    format!("{} / {}", par(&ea, P_MUL), par(&eb, P_MUL + 1)),
                     Tipo::Inteiro,
                     P_MUL,
                 )
@@ -1808,4 +1815,12 @@ fn sem_quebra_final(s: &str) -> Option<String> {
         }
     }
     Some(format!("\"{corpo}\""))
+}
+
+/// O valor como real, para a divisão do dialeto continuar dando real no Gandr.
+fn como_real(x: E) -> E {
+    if !x.s.is_empty() && x.s.bytes().all(|c| c.is_ascii_digit()) {
+        return atomo(format!("{}.0", x.s), Tipo::Real);
+    }
+    atomo(format!("real({})", x.s), Tipo::Real)
 }

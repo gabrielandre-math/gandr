@@ -244,11 +244,11 @@ moedas de 1 real são necessárias, usando o menor número de cédulas.
 
 ```gandr
 var valor = leia.inteiro()
-var n50 = valor \ 50
+var n50 = valor / 50
 valor = valor % 50
-var n20 = valor \ 20
+var n20 = valor / 20
 valor = valor % 20
-var n10 = valor \ 10
+var n10 = valor / 10
 valor = valor % 10
 escreva("50:", n50, "| 20:", n20, "| 10:", n10, "| 1:", valor)
 ```

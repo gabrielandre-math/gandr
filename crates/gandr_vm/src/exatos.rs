@@ -127,14 +127,8 @@ fn conta_grande(op: Op, x: &Grande, y: &Grande) -> Resultado<Valor> {
         Op::Soma => x.soma(y),
         Op::Sub => x.sub(y),
         Op::Mul => x.mul(y),
-        // `/` entre inteiros dá real, como entre inteiros comuns
-        Op::Div => {
-            if y.eh_zero() {
-                return Err(divisao_por_zero());
-            }
-            return Ok(Valor::Real(x.para_f64() / y.para_f64()));
-        }
-        Op::DivInt => x.div_resto(y).ok_or_else(divisao_por_zero)?.0,
+        // `/` entre inteiros é a divisão inteira, como entre inteiros comuns
+        Op::Div | Op::DivInt => x.div_resto(y).ok_or_else(divisao_por_zero)?.0,
         Op::Resto => x.div_resto(y).ok_or_else(divisao_por_zero)?.1,
         Op::Pot => {
             if y.negativo() {

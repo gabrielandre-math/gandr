@@ -341,7 +341,7 @@ função mdc(a: inteiro, b: inteiro): inteiro {
 
 var numerador, denominador = 84, 36
 var d = mdc(numerador, denominador)
-escreva("${numerador}/${denominador} = ${numerador \ d}/${denominador \ d}")
+escreva("${numerador}/${denominador} = ${numerador / d}/${denominador / d}")
 ```
 
 ```saida

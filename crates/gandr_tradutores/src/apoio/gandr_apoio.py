@@ -792,6 +792,15 @@ leia.reais = _leia_reais
 # ----- números ------------------------------------------------------------------------
 
 
+def div(a, b):
+    """`a / b` do Gandr: como em C# e Java, entre dois inteiros é a divisão inteira (rumo ao zero)."""
+    if isinstance(a, int) and isinstance(b, int) and not isinstance(a, bool) and not isinstance(b, bool):
+        return divint(a, b)
+    if isinstance(b, (int, float)) and b == 0:
+        raise ErroAritmético("divisão por zero")
+    return a / b
+
+
 def divint(a, b):
     """`a \\ b` do Gandr: divisão inteira que corta a parte fracionária (rumo ao zero)."""
     if isinstance(a, int) and isinstance(b, int):

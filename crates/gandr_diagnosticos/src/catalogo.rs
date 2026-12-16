@@ -139,7 +139,7 @@ catalogo! {
     "A variável foi declarada com um tipo e recebeu um valor de outro tipo. Um `real` pode ter parte fracionária, e guardá-lo num `inteiro` perderia essa parte, por isso o Gandr não deixa (na Delégua isso passa em silêncio).\n\nErrado:\n    var total: inteiro = 7.5\n\nCerto:\n    var total: inteiro = truncar(7.5)\n    var total: real = 7.5";
 
     "E2004", "retorno de tipo incompatível",
-    "A função declara que devolve um tipo, mas o `retorna` entrega outro.\n\nErrado:\n    função metade(x: inteiro): inteiro { retorna x / 2 }   // `/` dá real\n\nCerto:\n    função metade(x: inteiro): inteiro { retorna x \\ 2 }   // divisão inteira\n    função metade(x: inteiro): real { retorna x / 2 }";
+    "A função declara que devolve um tipo, mas o `retorna` entrega outro.\n\nErrado:\n    função média(a: inteiro, b: inteiro): inteiro { retorna (a + b) / 2.0 }   // com 2.0 a conta dá real\n\nCerto:\n    função média(a: inteiro, b: inteiro): inteiro { retorna (a + b) / 2 }     // divisão inteira\n    função média(a: inteiro, b: inteiro): real { retorna (a + b) / 2.0 }";
 
     "E2005", "comparação entre tipos diferentes",
     "Comparar valores de tipos que nunca são iguais (como texto e inteiro) sempre dá falso, e quase sempre é engano. Converta um dos lados antes.\n\nErrado:\n    se leia() == 5 { ... }\n\nCerto:\n    se leia.inteiro() == 5 { ... }";
@@ -534,8 +534,11 @@ catalogo! {
     "W0112", "limite de tempo fora de teste",
     "`@limiteTempo` só é aplicado pelo `gandr testar`, nas funções marcadas com `@teste`. Numa função comum ele não muda nada: a função roda sem limite. Marque a função com `@teste` ou tire o decorador.\n\nCerto:\n    @teste\n    @limiteTempo(\"1s\")\n    função ordena_rapido() {\n        afirmar.igual(ordenado([3, 1, 2]), [1, 2, 3])\n    }";
 
+    "W0113", "divisão inteira com a barra invertida",
+    "Como em C# e Java, `/` entre dois inteiros já é a divisão inteira: corta a parte fracionária em direção a zero (7 / 2 é 3 e -7 / 2 é -3). Basta um dos lados ser real para o resultado ser real (7.0 / 2 é 3.5). A `\\` é a forma antiga da divisão inteira, herdada da Delégua e do VisuAlg; ela ainda funciona, mas vai sair da linguagem.\n\nAntes:\n    var meio = (início + fim) \\ 2\n\nAgora:\n    var meio = (início + fim) / 2\n\nPara o resultado real, converta um dos lados:\n    var média = real(soma) / quantidade";
+
     "W0150", "divisão da Delégua",
-    "Na Delégua, `/` divide e dá um número que pode não ter casas decimais (10 / 2 escreve 5). No Gandr, `/` sempre dá um real (10 / 2 é 5.0), e `\\` é a divisão inteira.\n\nDelégua:\n    escreva(10 / 2)\n\nGandr:\n    escreva(10 \\ 2)";
+    "Na Delégua, `/` divide e dá um número que pode ter casas decimais (7 / 2 escreve 3.5). No Gandr, como em C# e Java, `/` entre dois inteiros é a divisão inteira (7 / 2 é 3) e basta um lado real para o resultado ser real. Por isso a tradução converte um lado com `real(...)`.\n\nDelégua:\n    escreva(7 / 2)\n\nGandr:\n    escreva(real(7) / 2)\n\nPara a divisão inteira, escreva só `/` entre inteiros:\n    escreva(7 / 2)";
 
     "W0151", "objeto criado sem novo",
     "Na Delégua, um objeto é criado chamando a classe como função: `Pessoa(\"Ana\")`. No Gandr, a criação é sempre com `novo`.\n\nDelégua:\n    var p = Pessoa(\"Ana\")\n\nGandr:\n    var p = novo Pessoa(\"Ana\")";
@@ -595,7 +598,7 @@ catalogo! {
     "O `escolha` compara um inteiro, real, texto ou caractere, que podem ter infinitos valores, e não tem `padrão`. Para um valor que nenhum caso cobre, nada acontece, sem aviso.\n\nErrado:\n    escolha opção {\n        caso 1: escreva(\"novo jogo\")\n        caso 2: escreva(\"sair\")\n    }\n\nCerto:\n    escolha opção {\n        caso 1: escreva(\"novo jogo\")\n        caso 2: escreva(\"sair\")\n        padrão: escreva(\"opção inválida\")\n    }\n\nPara enumerações o Gandr confere se todas as variantes têm caso (W0105).";
 
     "D0011", "classe com muitos métodos estáticos",
-    "A classe só tem métodos estáticos e nada de cada objeto (nem campos, nem métodos comuns). Ela funciona como uma caixa de funções; criar objetos dela não serve para nada. Em Gandr, funções soltas num arquivo próprio, importadas com `importar`, fazem o mesmo papel com menos cerimônia.\n\nErrado:\n    classe Util {\n        estático dobro(n: inteiro): inteiro { retorna n * 2 }\n        estático triplo(n: inteiro): inteiro { retorna n * 3 }\n        estático metade(n: inteiro): inteiro { retorna n \\ 2 }\n    }\n\nCerto (arquivo util.gandr):\n    exportar função dobro(n: inteiro): inteiro { retorna n * 2 }\n    exportar função triplo(n: inteiro): inteiro { retorna n * 3 }\n    exportar função metade(n: inteiro): inteiro { retorna n \\ 2 }";
+    "A classe só tem métodos estáticos e nada de cada objeto (nem campos, nem métodos comuns). Ela funciona como uma caixa de funções; criar objetos dela não serve para nada. Em Gandr, funções soltas num arquivo próprio, importadas com `importar`, fazem o mesmo papel com menos cerimônia.\n\nErrado:\n    classe Util {\n        estático dobro(n: inteiro): inteiro { retorna n * 2 }\n        estático triplo(n: inteiro): inteiro { retorna n * 3 }\n        estático metade(n: inteiro): inteiro { retorna n / 2 }\n    }\n\nCerto (arquivo util.gandr):\n    exportar função dobro(n: inteiro): inteiro { retorna n * 2 }\n    exportar função triplo(n: inteiro): inteiro { retorna n * 3 }\n    exportar função metade(n: inteiro): inteiro { retorna n / 2 }";
 }
 
 pub fn titulo_do_codigo(codigo: &str) -> Option<&'static str> {

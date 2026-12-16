@@ -6,4 +6,4 @@ para i de 1 até n {
     var x = leia.inteiro("Número ${i}: ")
     soma += x
 }
-escreva("Média: ${formatar(soma / n, casas: 2)}")
+escreva("Média: ${formatar(real(soma) / n, casas: 2)}")
