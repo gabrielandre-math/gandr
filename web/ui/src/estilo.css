@@ -212,17 +212,28 @@ code {
 
 /* ===== estrutura ============================================================================ */
 
+/* Coluna flexível: a faixa de erro só existe quando o núcleo falha, então
+   uma grade com linhas fixas daria a altura toda ao rodapé quando ela some. */
 .app {
   height: 100%;
-  display: grid;
-  grid-template-rows: auto auto 1fr auto;
+  display: flex;
+  flex-direction: column;
+}
+.app > .topo,
+.app > .faixa-erro,
+.app > .rodape {
+  flex: none;
 }
 .principal {
+  flex: 1 1 0;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
   padding: 0 8px;
 }
 .principal > [data-group] {
-  height: 100%;
+  flex: 1 1 0;
+  min-height: 0;
 }
 .faixa-erro {
   margin: 0 8px 8px;

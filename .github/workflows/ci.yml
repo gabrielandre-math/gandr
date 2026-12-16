@@ -43,6 +43,8 @@ jobs:
         run: sh web/montar.sh
       - name: Testar o .wasm no Node
         run: node web/testes/testar.mjs
+      - name: Conferir a disposição da página
+        run: node web/testes/disposicao.mjs
       - name: Testar o gandr-script.js no Node
         run: node web/testes/script.mjs
       - name: Guardar o site como artefato
