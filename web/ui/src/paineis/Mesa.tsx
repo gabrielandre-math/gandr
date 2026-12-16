@@ -9,6 +9,7 @@ import { useEstado, type CelulaMesa, type LinhaMesa } from '../estado';
 import * as c from '../controle';
 import { Botao, BotaoIcone } from '../componentes/ui';
 import { Vazio } from './comum';
+import { Estruturas } from './Estruturas';
 
 /** Linhas que o modo conferir pede para preencher. */
 const LINHAS_CONFERIR = 40;
@@ -172,6 +173,8 @@ export function Mesa() {
   const passo = useEstado((s) => s.passo);
   const rodando = useEstado((s) => s.rodando);
   const aviso = useEstado((s) => s.avisoRastro);
+  const visto = useEstado((s) => s.passoVisto);
+  const vistoAntes = useEstado((s) => s.passoAntes);
   const [conferindo, setConferindo] = useState(false);
   const [respostas, setRespostas] = useState<Record<string, string>>({});
   const [erro, setErro] = useState<Erro | null>(null);
@@ -404,6 +407,14 @@ export function Mesa() {
 
       {!conferindo && linhas.length > 0 && (
         <PassoAtual linhas={linhas} atual={atual} antes={anteriores} variosArquivos={variosArquivos} />
+      )}
+
+      {/* as estruturas no passo da linha do tempo, com o que entrou e o que mudou marcado;
+          ao conferir ficam escondidas, porque mostrariam as respostas */}
+      {!conferindo && Array.isArray(visto?.desenhos) && visto.desenhos.length > 0 && (
+        <div className="mesa-estruturas">
+          <Estruturas p={visto} ant={vistoAntes} id="mesaEstruturas" titulo="Estruturas neste passo" />
+        </div>
       )}
 
       <div className="mesa-rolagem">

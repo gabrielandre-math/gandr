@@ -5620,3 +5620,41 @@ textarea.insp-entrada {
   color: var(--texto);
   font-weight: 600;
 }
+
+/* ===== estruturas no passo a passo ======================================================== */
+/* O que o passo fez na estrutura: o valor que entrou ganha o contorno verde, o que mudou de
+   valor ou de lugar ganha o contorno de aviso; a frase embaixo do nome diz o mesmo em palavras. */
+.estrutura-imagem .desenho-svg .d-nova {
+  fill: var(--d-ativo-fundo);
+  stroke: var(--d-verde);
+  stroke-width: 2.4;
+}
+.estrutura-imagem .desenho-svg .d-mudou {
+  stroke: var(--aviso);
+  stroke-width: 2.4;
+}
+.estrutura-passo {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--texto-2);
+}
+.estrutura.mudou .estrutura-passo,
+.estrutura.nova .estrutura-passo {
+  color: var(--texto);
+}
+.mesa-estruturas {
+  flex: 0 1 auto;
+  max-height: 45%;
+  overflow: auto;
+  padding: 10px 16px 12px;
+  border-bottom: 1px solid var(--borda);
+}
+.mesa-estruturas .coluna-estruturas h3 {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--texto-3);
+  letter-spacing: 0.05em;
+}
