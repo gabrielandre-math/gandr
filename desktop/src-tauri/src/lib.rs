@@ -6,6 +6,8 @@
 //! mesmas respostas (gandr_web::despachar).
 
 pub mod canais;
+pub mod chatgpt;
+pub mod claude_code;
 #[cfg(feature = "e2e")]
 mod e2e;
 pub mod ia;
@@ -277,7 +279,7 @@ fn ia_chave_apagar(ia: State<'_, ia::Ia>, provedor: String) -> Result<(), String
 /// Pede a explicação ao provedor (recusa no modo prova, sem abrir conexão).
 #[tauri::command]
 async fn ia_pedir(ia: State<'_, ia::Ia>, pedido: String) -> Result<String, String> {
-    Ok(ia::pedir(&ia.prova, ia.cofre.as_ref(), &pedido).await)
+    Ok(ia::pedir(&ia.prova, ia.cofre.as_ref(), &ia.chatgpt, &pedido).await)
 }
 
 #[tauri::command]
@@ -286,7 +288,49 @@ async fn ia_modelos(
     provedor: String,
     endereco: String,
 ) -> Result<String, String> {
-    Ok(ia::modelos(&ia.prova, ia.cofre.as_ref(), &provedor, &endereco).await)
+    Ok(ia::modelos(
+        &ia.prova,
+        ia.cofre.as_ref(),
+        &ia.chatgpt,
+        &provedor,
+        &endereco,
+    )
+    .await)
+}
+
+/// A conta do ChatGPT guardada, sem rede.
+#[tauri::command]
+fn ia_chatgpt_estado(ia: State<'_, ia::Ia>) -> String {
+    ia.chatgpt.estado(ia.cofre.as_ref())
+}
+
+/// Entra com a conta do ChatGPT pelo navegador do sistema.
+#[tauri::command]
+async fn ia_chatgpt_entrar(ia: State<'_, ia::Ia>, outra: bool) -> Result<String, String> {
+    Ok(ia.chatgpt.entrar(&ia.prova, ia.cofre.as_ref(), outra).await)
+}
+
+/// Para a espera da volta do navegador.
+#[tauri::command]
+fn ia_chatgpt_cancelar(ia: State<'_, ia::Ia>) {
+    ia.chatgpt.cancelar();
+}
+
+#[tauri::command]
+async fn ia_chatgpt_sair(ia: State<'_, ia::Ia>) -> Result<(), String> {
+    ia.chatgpt.sair(&ia.prova, ia.cofre.as_ref()).await
+}
+
+/// Abre a página de uso do plano nas configurações do ChatGPT.
+#[tauri::command]
+fn ia_chatgpt_uso() -> Result<(), String> {
+    chatgpt::abrir_no_navegador(chatgpt::GERENCIAR_USO)
+}
+
+/// Como o Claude Code deste computador entrou.
+#[tauri::command]
+async fn ia_claude_code_estado(ia: State<'_, ia::Ia>) -> Result<String, String> {
+    Ok(claude_code::estado(&ia.prova).await)
 }
 
 /// Liga o modo prova (a página chama ao abrir um exercício de prova).
@@ -334,6 +378,7 @@ pub fn rodar() {
                     registro,
                 ),
                 cofre: Box::new(ia::CofreDoSistema),
+                chatgpt: chatgpt::ChatGpt::da_openai(),
             });
             app.manage(Pendentes(Mutex::new(iniciais::caminhos_da_linha(
                 std::env::args(),
@@ -360,6 +405,12 @@ pub fn rodar() {
             ia_modelos,
             ia_prova,
             ia_prova_estado,
+            ia_chatgpt_estado,
+            ia_chatgpt_entrar,
+            ia_chatgpt_cancelar,
+            ia_chatgpt_sair,
+            ia_chatgpt_uso,
+            ia_claude_code_estado,
             #[cfg(feature = "e2e")]
             e2e::e2e_capturar,
             #[cfg(feature = "e2e")]
