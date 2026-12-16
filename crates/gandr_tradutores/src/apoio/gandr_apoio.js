@@ -558,6 +558,21 @@ export function desembrulhar(x) {
   return x;
 }
 
+// `tarefa f(x)`: a tradução roda a função na hora e guarda o resultado.
+export class Tarefa {
+  constructor(valor) {
+    this.valor = valor;
+  }
+}
+
+export function tarefa(f) {
+  return new Tarefa(f());
+}
+
+export function aguardar(t) {
+  return t.valor;
+}
+
 export function sem_tradução(nome) {
   throw new ErroNãoImplementado(nome + " não tem tradução para JavaScript");
 }

@@ -782,6 +782,7 @@ impl Marcador<'_> {
                     self.expr(v);
                 }
             }
+            ExprK::Tarefa(dentro) | ExprK::Aguardar(dentro) => self.expr(dentro),
             ExprK::Unaria(_, dentro) => {
                 if let Some(i) = self.primeiro_da_expr(e.span.inicio) {
                     if matches!(self.tk(i), Tk::Menos | Tk::Mais | Tk::Til | Tk::Exclamacao) {

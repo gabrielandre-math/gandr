@@ -18,7 +18,7 @@ const PALAVRAS = new Set([
   'protegido', 'estatico', 'abstrata', 'abstrato', 'operador', 'estrangeira', 'tente', 'tentar',
   'pegue', 'pegar', 'finalmente', 'falhar', 'tendo', 'importar', 'exportar', 'como', 'tudo',
   'lanca', 'lancar', 'relanca', 'relancar', 'final', 'obter', 'definir', 'entao', 'fimse',
-  'fimpara', 'fimenquanto', 'fimescolha', 'outrocaso',
+  'fimpara', 'fimenquanto', 'fimescolha', 'outrocaso', 'tarefa', 'aguardar', 'paralelo',
 ]);
 const LITERAIS = new Set(['verdadeiro', 'falso', 'nulo']);
 const TIPOS = new Set(['inteiro', 'real', 'texto', 'logico', 'caractere', 'vazio', 'qualquer', 'numero']);
@@ -26,7 +26,7 @@ const TIPOS = new Set(['inteiro', 'real', 'texto', 'logico', 'caractere', 'vazio
 /** Formas escritas que o autocompletar oferece (com acento, como no manual). */
 const PALAVRAS_ESCRITAS = [
   'var', 'const', 'função', 'retorna', 'se', 'senão', 'enquanto', 'faça', 'repita', 'até', 'para', 'em', 'cada', 'de',
-  'passo', 'escolha', 'caso', 'padrão', 'sustar', 'continua', 'e', 'ou', 'não', 'contém', 'asserção', 'classe',
+  'passo', 'escolha', 'caso', 'padrão', 'sustar', 'continua', 'tarefa', 'aguardar', 'paralelo', 'e', 'ou', 'não', 'contém', 'asserção', 'classe',
   'interface', 'enumeração', 'registro', 'extensão', 'módulo', 'novo', 'isto', 'super', 'herda', 'implementa',
   'construtor', 'público', 'privado', 'protegido', 'estático', 'abstrata', 'operador', 'tente', 'pegue',
   'finalmente', 'falhar', 'importar', 'exportar', 'como', 'tudo', 'lança', 'final', 'obter', 'definir',

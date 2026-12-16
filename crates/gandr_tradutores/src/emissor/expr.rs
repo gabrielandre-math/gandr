@@ -310,6 +310,20 @@ impl Emissor<'_> {
                     (t, P_PRIM)
                 }
             }
+            // a tradução roda a tarefa na hora, num núcleo só: o resultado
+            // é o mesmo, porque a tarefa trabalha sobre cópias
+            ExprK::Tarefa(c) => {
+                let s = self.e(c);
+                if py {
+                    (format!("gandr.tarefa(lambda: {s})"), P_PRIM)
+                } else {
+                    (format!("gandr.tarefa(() => {s})"), P_PRIM)
+                }
+            }
+            ExprK::Aguardar(t) => {
+                let s = self.e(t);
+                (format!("gandr.aguardar({s})"), P_PRIM)
+            }
             ExprK::Invalida => (self.nulo().into(), P_PRIM),
         }
     }

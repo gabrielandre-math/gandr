@@ -605,12 +605,14 @@ impl Construtor {
                 iteravel,
                 corpo,
                 rotulo,
+                paralelo,
             } => {
                 self.desvio(i.span.inicio, &["sim", "não"]);
                 let d = self.no(
                     Forma::Decisao,
                     vec![format!(
-                        "próximo {} de {}?",
+                        "{}próximo {} de {}?",
+                        if *paralelo { "(em paralelo) " } else { "" },
                         crate::texto::alvo_texto(alvo),
                         expr(iteravel)
                     )],

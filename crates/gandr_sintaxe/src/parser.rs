@@ -88,6 +88,7 @@ fn analisar_tokens(
         fundo: 0,
         rotulos_ativos: Vec::new(),
         laco_como_valor: false,
+        paralelo_pendente: None,
         aninhamento_estourou: false,
         bloco_membros: (false, false),
         fechos_abertos: Vec::new(),
@@ -133,6 +134,8 @@ struct Parser<'a> {
     /// O `fazer`/`repita` sendo lido é um valor: a instrução não termina na
     /// condição (pode vir `senão` depois).
     laco_como_valor: bool,
+    /// Início de um `paralelo` já lido: o próximo `para` é `paralelo para cada`.
+    paralelo_pendente: Option<Span>,
     /// O erro de aninhamento já foi dado (só sai uma vez por arquivo).
     aninhamento_estourou: bool,
     /// Dentro de um bloco `estático { }` ou `abstrato { }` de uma classe.
@@ -621,6 +624,10 @@ impl<'a> Parser<'a> {
             Tk::Fazer => return self.fazer(None),
             Tk::Repita => return self.repita(None),
             Tk::Para => return self.para(None),
+            Tk::Nome(ref n) if n == "paralelo" && *self.olhar_adiante(1) == Tk::Para => {
+                self.ler_paralelo();
+                return self.para(None);
+            }
             Tk::Escolha => return self.escolha(),
             Tk::FimPara | Tk::FimEnquanto | Tk::FimSe | Tk::FimEscolha => {
                 let i = self.pos;
@@ -736,15 +743,18 @@ impl<'a> Parser<'a> {
             }
             Tk::Nome(_)
                 if *self.olhar_adiante(1) == Tk::DoisPontos
-                    && matches!(
+                    && (matches!(
                         self.olhar_adiante(2),
                         Tk::Enquanto | Tk::Para | Tk::Fazer | Tk::Repita
-                    ) =>
+                    ) || self.eh_paralelo_para(2)) =>
             {
                 let (nome, span) = self.esperar_nome("um rótulo")?;
                 self.pular();
                 self.rotulos_ativos.push(nome.clone());
                 let rotulo = Some(Rotulo { nome, span });
+                if self.eh_paralelo_para(0) {
+                    self.ler_paralelo();
+                }
                 let r = match self.olhar().clone() {
                     Tk::Enquanto => self.enquanto(rotulo),
                     Tk::Para => self.para(rotulo),
@@ -1476,7 +1486,7 @@ impl<'a> Parser<'a> {
     /// `retorna`, o laço pode ter rótulo (`var x = externo: para ...`).
     fn laco_expressao(&mut self) -> R<Expr> {
         let inicio = self.olhar_span();
-        let rotulo = if matches!(self.olhar(), Tk::Nome(_)) {
+        let rotulo = if matches!(self.olhar(), Tk::Nome(_)) && !self.eh_paralelo_para(0) {
             let (nome, span) = self.esperar_nome("um rótulo")?;
             self.pular();
             self.rotulos_ativos.push(nome.clone());
@@ -1484,6 +1494,9 @@ impl<'a> Parser<'a> {
         } else {
             None
         };
+        if self.eh_paralelo_para(0) {
+            self.ler_paralelo();
+        }
         let rotulado = rotulo.is_some();
         self.laco_como_valor = matches!(self.olhar(), Tk::Fazer | Tk::Repita);
         let laco = match self.olhar() {
@@ -1524,13 +1537,25 @@ impl<'a> Parser<'a> {
         ))
     }
 
+    /// `paralelo para` a partir do token `k` adiante.
+    fn eh_paralelo_para(&self, k: usize) -> bool {
+        matches!(self.olhar_adiante(k), Tk::Nome(n) if n == "paralelo")
+            && *self.olhar_adiante(k + 1) == Tk::Para
+    }
+
+    /// Consome o `paralelo` de `paralelo para cada`.
+    fn ler_paralelo(&mut self) {
+        let s = self.pular();
+        self.paralelo_pendente = Some(s);
+    }
+
     /// `rótulo: para ...` logo depois de `=` ou de `retorna`.
     fn laco_rotulado_como_valor(&self) -> bool {
         *self.olhar_adiante(1) == Tk::DoisPontos
-            && matches!(
+            && (matches!(
                 self.olhar_adiante(2),
                 Tk::Enquanto | Tk::Para | Tk::Fazer | Tk::Repita
-            )
+            ) || self.eh_paralelo_para(2))
             && self.pos > 0
             && matches!(self.tokens[self.pos - 1].tk, Tk::Atribui | Tk::Retorna)
     }
@@ -1666,12 +1691,18 @@ impl<'a> Parser<'a> {
     }
 
     fn para(&mut self, rotulo: Option<Rotulo>) -> R<Instr> {
+        let paralelo = self.paralelo_pendente.take();
         let inicio = rotulo
             .as_ref()
             .map(|r| r.span)
+            .or(paralelo)
             .unwrap_or_else(|| self.olhar_span());
         self.pular();
 
+        if paralelo.is_some() && !self.eh_palavra("cada") {
+            self.erro_esperava("`cada` depois de `paralelo para`");
+            return Err(());
+        }
         if self.eh_palavra("cada") {
             self.pular();
             let alvo = self.alvo()?;
@@ -1692,6 +1723,7 @@ impl<'a> Parser<'a> {
                     iteravel,
                     corpo,
                     rotulo,
+                    paralelo: paralelo.is_some(),
                 },
                 span: self.desde(inicio),
             });
@@ -1747,6 +1779,7 @@ impl<'a> Parser<'a> {
                     iteravel,
                     corpo,
                     rotulo,
+                    paralelo: false,
                 },
                 span: self.desde(inicio),
             });
@@ -1768,6 +1801,7 @@ impl<'a> Parser<'a> {
                     iteravel,
                     corpo,
                     rotulo,
+                    paralelo: false,
                 },
                 span: self.desde(inicio),
             });
@@ -2651,6 +2685,20 @@ impl<'a> Parser<'a> {
     }
 
     fn unaria(&mut self) -> R<Expr> {
+        if let Tk::Reservada(p) = self.olhar() {
+            let palavra = gandr_diagnosticos::sem_acentos(p);
+            if palavra == "tarefa" || palavra == "aguardar" {
+                let s = self.pular();
+                let e = self.aninhado(Self::unaria)?;
+                let span = s.juntar(e.span);
+                let tipo = if palavra == "tarefa" {
+                    ExprK::Tarefa(Box::new(e))
+                } else {
+                    ExprK::Aguardar(Box::new(e))
+                };
+                return Ok(self.expr(tipo, span));
+            }
+        }
         let op = match self.olhar() {
             Tk::Menos => OpUn::Neg,
             Tk::Mais => OpUn::Pos,
@@ -2922,6 +2970,9 @@ impl<'a> Parser<'a> {
             Tk::Falso => ExprK::Logico(false),
             Tk::Nulo => ExprK::Nulo,
             Tk::Nome(_) if self.laco_rotulado_como_valor() => return self.laco_expressao(),
+            Tk::Nome(ref n) if n == "paralelo" && *self.olhar_adiante(1) == Tk::Para => {
+                return self.laco_expressao()
+            }
             Tk::TextoInterpolado(partes) => {
                 self.pular();
                 let mut saida = Vec::new();
@@ -3381,7 +3432,11 @@ mod testes {
 
     #[test]
     fn reservadas_futuras() {
-        assert_eq!(codigos("x = tarefa"), vec!["E1008"]);
+        assert_eq!(codigos("x = produzir"), vec!["E1008"]);
+        assert!(codigos("var t = tarefa f(1)\nvar r = aguardar t").is_empty());
+        assert!(codigos("paralelo para cada x em v { escreva(x) }").is_empty());
+        assert!(codigos("var x = rot: paralelo para cada y em v { sustar y }").is_empty());
+        assert_eq!(codigos("paralelo para i de 1 até 3 { }"), vec!["E1001"]);
         assert!(codigos("classe Conta { }").is_empty());
     }
 

@@ -308,6 +308,21 @@ def desembrulhar(x):
     return x
 
 
+class Tarefa:
+    """`tarefa f(x)`: a tradução roda a função na hora e guarda o resultado."""
+
+    def __init__(self, valor):
+        self.valor = valor
+
+
+def tarefa(f):
+    return Tarefa(f())
+
+
+def aguardar(t):
+    return t.valor
+
+
 class Regex:
     """O valor regex do Gandr: guarda o padrão e as opções como foram escritos."""
 

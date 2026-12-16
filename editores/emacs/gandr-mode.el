@@ -56,7 +56,7 @@
     "até" "ate" "para" "cada" "passo" "escolha" "escolher" "caso" "padrão"
     "padrao" "sustar" "continua" "continuar" "retorna" "retornar" "tente"
     "tentar" "pegue" "pegar" "finalmente" "falhar" "tendo" "asserção"
-    "assercao" "aguardar" "produzir" "contar" "operações" "operacoes"
+    "assercao" "aguardar" "produzir" "tarefa" "paralelo" "contar" "operações" "operacoes"
     "então" "entao" "fimse" "fimpara" "fimenquanto" "fimescolha" "outrocaso")
   "Palavras de controle de fluxo.")
 

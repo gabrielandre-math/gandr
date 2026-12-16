@@ -23,6 +23,7 @@ mod externo;
 mod laco_valor;
 mod modulos;
 mod padroes;
+mod paralelo;
 mod poo;
 mod poo_expr;
 mod redefinicoes;
@@ -355,6 +356,7 @@ fn resolver_com(subst: &[Option<Tipo>], t: &Tipo) -> Tipo {
         Tipo::Vetor(t) => Tipo::Vetor(Box::new(resolver_com(subst, t))),
         Tipo::Opcional(t) => Tipo::opcional(resolver_com(subst, t)),
         Tipo::Conjunto(t) => Tipo::Conjunto(Box::new(resolver_com(subst, t))),
+        Tipo::Tarefa(t) => Tipo::Tarefa(Box::new(resolver_com(subst, t))),
         Tipo::Dicionario(k, v) => Tipo::Dicionario(
             Box::new(resolver_com(subst, k)),
             Box::new(resolver_com(subst, v)),
@@ -415,6 +417,9 @@ struct CtxFuncao {
     teve_retorno: bool,
     decl: Option<Id>,
     nome: String,
+    /// Corpo de `paralelo para cada` ou chamada de `tarefa`: vira uma função
+    /// escondida que roda em outro núcleo.
+    implicita: bool,
 }
 
 struct Verificador<'c> {
@@ -423,6 +428,11 @@ struct Verificador<'c> {
     escopos: Vec<HashMap<String, Simb>>,
     locais: Vec<Local>,
     funcoes: Vec<CtxFuncao>,
+    /// `paralelo para cada` abertos: profundidade de função do corpo e posição
+    /// do laço em `rotulos` (as variáveis e os laços de fora ficam abaixo).
+    /// Corpos de `paralelo para cada` abertos: profundidade do corpo, quantos
+    /// rótulos havia fora e os locais que são o item da volta.
+    paralelos: Vec<(u32, usize, std::ops::Range<usize>)>,
     rotulos: Vec<Option<String>>,
     /// Laços usados como valor sendo verificados (`var r = para ... { sustar x }`).
     lacos_valor: Vec<laco_valor::LacoValor>,
@@ -478,6 +488,7 @@ pub fn verificar(programa: &Programa, ctx: &mut Contexto) -> Analise {
         escopos: vec![HashMap::new()],
         locais: Vec::new(),
         funcoes: Vec::new(),
+        paralelos: Vec::new(),
         rotulos: Vec::new(),
         lacos_valor: Vec::new(),
         apelidos_tipo: HashMap::new(),
@@ -613,7 +624,8 @@ impl<'c> Verificador<'c> {
             | (_, Tipo::Qualquer | Tipo::Erro | Tipo::Nunca) => true,
             (Tipo::Vetor(x), Tipo::Vetor(y))
             | (Tipo::Opcional(x), Tipo::Opcional(y))
-            | (Tipo::Conjunto(x), Tipo::Conjunto(y)) => self.unificar(x, y),
+            | (Tipo::Conjunto(x), Tipo::Conjunto(y))
+            | (Tipo::Tarefa(x), Tipo::Tarefa(y)) => self.unificar(x, y),
             (Tipo::Dicionario(k1, v1), Tipo::Dicionario(k2, v2)) => {
                 self.unificar(k1, k2) && self.unificar(v1, v2)
             }
@@ -666,6 +678,7 @@ impl<'c> Verificador<'c> {
             }
             (Tipo::Objeto(a), Tipo::Objeto(b)) => self.objeto_atribuivel(a, b),
             (Tipo::Conjunto(a), Tipo::Conjunto(b)) => self.unificar(a, b),
+            (Tipo::Tarefa(a), Tipo::Tarefa(b)) => self.atribuivel(a, b),
             (Tipo::Generico(..), _) | (_, Tipo::Generico(..)) => {
                 de == para || self.generico_atribuivel(&de, &para)
             }
@@ -713,6 +726,7 @@ impl<'c> Verificador<'c> {
             }
             Tipo::Vetor(t) => Tipo::vetor(self.instanciar(t, ligados)),
             Tipo::Conjunto(t) => Tipo::Conjunto(Box::new(self.instanciar(t, ligados))),
+            Tipo::Tarefa(t) => Tipo::Tarefa(Box::new(self.instanciar(t, ligados))),
             Tipo::Opcional(t) => Tipo::opcional(self.instanciar(t, ligados)),
             Tipo::Dicionario(k, v) => Tipo::Dicionario(
                 Box::new(self.instanciar(k, ligados)),
@@ -998,6 +1012,14 @@ impl<'c> Verificador<'c> {
                 }
                 if let Some(c) = self.classe_por_nome(nome) {
                     return self.tipo_classe_args(c, argumentos, *span);
+                }
+                if nome.as_str() == "Tarefa" {
+                    self.exigir_nivel(Nivel::Completo, *span, "tarefa");
+                    let t = match argumentos.first() {
+                        Some(a) => self.tipo_de_ast(a),
+                        None => self.nova_var(),
+                    };
+                    return Tipo::Tarefa(Box::new(t));
                 }
                 if !argumentos.is_empty() {
                     self.erro(
@@ -1319,7 +1341,11 @@ impl<'c> Verificador<'c> {
                 iteravel,
                 corpo,
                 rotulo,
+                paralelo,
             } => {
+                if *paralelo {
+                    self.exigir_nivel(Nivel::Completo, i.span, "paralelo para cada");
+                }
                 let t = self.valor(iteravel, None);
                 let t = self.res(&t);
                 let elem = match &t {
@@ -1350,10 +1376,19 @@ impl<'c> Verificador<'c> {
                         Tipo::Erro
                     }
                 };
-                self.abrir_escopo();
-                self.declarar_alvo(alvo, elem, false, true);
-                self.laco(corpo, rotulo);
-                self.fechar_escopo();
+                if *paralelo {
+                    self.abrir_implicita(true);
+                    let antes = self.locais.len();
+                    self.declarar_alvo(alvo, elem, false, true);
+                    self.marcar_itens_paralelos(antes);
+                    self.laco(corpo, rotulo);
+                    self.fechar_implicita();
+                } else {
+                    self.abrir_escopo();
+                    self.declarar_alvo(alvo, elem, false, true);
+                    self.laco(corpo, rotulo);
+                    self.fechar_escopo();
+                }
             }
             InstrK::ParaC {
                 inicio,
@@ -1436,6 +1471,7 @@ impl<'c> Verificador<'c> {
             }
             InstrK::Retorna(valor) => self.retorna(valor.as_ref(), i.span),
             InstrK::SustarValor { valor, rotulo } => {
+                self.saida_paralela(rotulo.as_ref(), "sustar", i.span);
                 self.sustar_com_valor(valor, rotulo.as_ref());
                 if let Some(r) = rotulo {
                     if !self
@@ -1453,6 +1489,12 @@ impl<'c> Verificador<'c> {
                 }
             }
             InstrK::Sustar(r) | InstrK::Continua(r) => {
+                let palavra = if matches!(i.tipo, InstrK::Sustar(_)) {
+                    "sustar"
+                } else {
+                    "continua"
+                };
+                self.saida_paralela(r.as_ref(), palavra, i.span);
                 if matches!(i.tipo, InstrK::Sustar(_)) {
                     self.sustar_sem_valor(r.as_ref());
                 }
@@ -1662,6 +1704,7 @@ impl<'c> Verificador<'c> {
     }
 
     fn alvo_atribuicao(&mut self, alvo: &Expr) -> Tipo {
+        self.conferir_gravacao_paralela(alvo);
         match &alvo.tipo {
             ExprK::Tupla(alvos) => {
                 let t = Tipo::Tupla(alvos.iter().map(|a| self.alvo_atribuicao(a)).collect());
@@ -1851,6 +1894,20 @@ impl<'c> Verificador<'c> {
             }
             return;
         };
+        if ctx.implicita {
+            let d = Diagnostico::erro(
+                "E2211",
+                "`retorna` não sai de dentro de `paralelo para cada`",
+            )
+            .em(span, "aqui")
+            .explicando("as voltas de um `paralelo para cada` rodam ao mesmo tempo em outros núcleos, então nenhuma delas pode encerrar a função de fora")
+            .sugerindo("use `sustar valor` com o laço usado como valor: `var achou = paralelo para cada x em v { se ok(x) { sustar x } } senão { -1 }`");
+            self.erro(d);
+            if let Some(v) = valor {
+                self.valor(v, None);
+            }
+            return;
+        }
         let (retorno, declarado, nome) = (ctx.retorno.clone(), ctx.declarado, ctx.nome.clone());
         self.funcoes.last_mut().unwrap().teve_retorno = true;
         if self.res(&retorno) == Tipo::Nunca {
@@ -2097,8 +2154,14 @@ impl<'c> Verificador<'c> {
             teve_retorno: false,
             decl: f.nome.as_ref().map(|d| d.id),
             nome: nome.clone(),
+            implicita: false,
         });
         let rotulos = std::mem::take(&mut self.rotulos);
+        // os laços de dentro desta função começam do zero em `rotulos`
+        let paralelos = self.paralelos.clone();
+        for p in &mut self.paralelos {
+            p.1 = 0;
+        }
         let lacos_valor = std::mem::take(&mut self.lacos_valor);
         self.abrir_escopo();
         for (p, ps) in f.params.iter().zip(&sig.params) {
@@ -2151,6 +2214,7 @@ impl<'c> Verificador<'c> {
         self.fechar_escopo();
         self.rotulos = rotulos;
         self.lacos_valor = lacos_valor;
+        self.paralelos = paralelos;
         self.funcoes.pop();
     }
 
@@ -2658,6 +2722,8 @@ impl<'c> Verificador<'c> {
             ExprK::Conjunto(itens) => self.expr_conjunto(e, itens, esperado),
             ExprK::Compreensao(c) => self.tipo_compreensao(e, c, esperado),
             ExprK::Laco { laco, senao } => self.tipo_laco(laco, senao.as_deref(), esperado),
+            ExprK::Tarefa(c) => self.expr_tarefa(e, c, esperado),
+            ExprK::Aguardar(t) => self.expr_aguardar(e, t, esperado),
             ExprK::Novo {
                 classe,
                 span_classe,
@@ -3531,6 +3597,7 @@ impl<'c> Verificador<'c> {
             return Tipo::Erro;
         };
         self.a.metodos.insert(e.id, idx as u32);
+        self.conferir_metodo_paralelo(objeto, rec, nome);
         self.nivel_do_metodo_de_texto(rec, nome, span_nome);
         let sig = self.ctx.metodo_sig(idx);
         let mut ligados = HashMap::new();
