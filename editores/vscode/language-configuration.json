@@ -131,8 +131,8 @@
     "flags": "u"
   },
   "indentationRules": {
-    "increaseIndentPattern": "^.*(\\{[^}\"'`]*|\\([^)\"'`]*|\\[[^\\]\"'`]*)$",
-    "decreaseIndentPattern": "^\\s*[}\\])].*$"
+    "increaseIndentPattern": "^.*(\\{[^}\"'`]*|\\([^)\"'`]*|\\[[^\\]\"'`]*)$|^\\s*(repita|sen[aã]o|outrocaso|escolha\\b[^{]*|caso\\b.*)\\s*$|\\b(ent[aã]o|fa[cç]a)\\s*$",
+    "decreaseIndentPattern": "^\\s*([}\\])]|fim(para|enquanto|se|escolha)\\b|sen[aã]o\\s*$|at[eé](\\s|$)|outrocaso\\b).*$"
   },
   "onEnterRules": [
     {

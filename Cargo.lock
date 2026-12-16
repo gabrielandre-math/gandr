@@ -269,6 +269,7 @@ name = "gandr_sintaxe"
 version = "0.2.0"
 dependencies = [
  "gandr_diagnosticos",
+ "gandr_padrao_gandr",
 ]
 
 [[package]]

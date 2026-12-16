@@ -46,11 +46,21 @@ palavras! {
         "se nota >= 7 {\n    escreva(\"aprovado\")\n} senão {\n    escreva(\"reprovado\")\n}";
     "senão" ["senao"] => "Parte do `se` que executa quando a condição é falsa.",
         "se x > 0 { escreva(\"positivo\") } senão se x < 0 { escreva(\"negativo\") } senão { escreva(\"zero\") }";
+    "então" ["entao"] => "Abre o bloco do `se` no estilo do VisuAlg, fechado com `fimse` (as chaves também valem).",
+        "se nota >= 7 então\n    escreva(\"aprovado\")\nsenão\n    escreva(\"reprovado\")\nfimse";
+    "fimse" => "Fecha o `se ... então` no estilo do VisuAlg.",
+        "se x > 0 então\n    escreva(\"positivo\")\nfimse";
+    "fimpara" => "Fecha o `para ... faça` no estilo do VisuAlg.",
+        "para i de 1 até 3 faça\n    escreva(i)\nfimpara";
+    "fimenquanto" => "Fecha o `enquanto ... faça` no estilo do VisuAlg.",
+        "var i = 0\nenquanto i < 3 faça\n    i += 1\nfimenquanto";
+    "fimescolha" => "Fecha o `escolha` no estilo do VisuAlg, sem chaves.",
+        "escolha dia\n    caso 1\n        escreva(\"domingo\")\n    outrocaso\n        escreva(\"outro dia\")\nfimescolha";
     "enquanto" => "Repete o bloco enquanto a condição for verdadeira (testa antes de cada volta).",
         "var i = 0\nenquanto i < 3 {\n    escreva(i)\n    i += 1\n}";
-    "fazer" ["faça", "faca"] => "Repete o bloco e testa a condição no fim: o bloco roda pelo menos uma vez.",
+    "fazer" ["faça", "faca"] => "Repete o bloco e testa a condição no fim: o bloco roda pelo menos uma vez. Depois de `para` e `enquanto`, abre o corpo no estilo do VisuAlg (`para i de 1 até 3 faça ... fimpara`).",
         "var x = 0\nfazer {\n    x = leia.inteiro(\"valor: \")\n} enquanto x < 0";
-    "repita" ["repetir"] => "Repete o bloco até a condição ficar verdadeira (testa no fim).",
+    "repita" ["repetir"] => "Repete o bloco até a condição ficar verdadeira (testa no fim). Sem chaves, como no VisuAlg: `repita ... até condição`.",
         "var i = 0\nrepita {\n    i += 1\n} até i == 5";
     "até" ["ate"] => "Fim do `para i de A até B` (incluído) e condição de parada do `repita`.",
         "para i de 1 até 10 { escreva(i) }";
@@ -68,7 +78,7 @@ palavras! {
         "escolha dia {\n    caso 1, 7: escreva(\"fim de semana\")\n    caso 2..=6: escreva(\"dia útil\")\n    padrão: escreva(\"inválido\")\n}";
     "caso" => "Um ramo do `escolha`: valores, intervalos ou variantes de enumeração.",
         "escolha resposta {\n    caso \"s\", \"S\": escreva(\"sim\")\n    padrão: escreva(\"não\")\n}";
-    "padrão" ["padrao"] => "Ramo do `escolha` que executa quando nenhum caso casou.",
+    "padrão" ["padrao", "outrocaso"] => "Ramo do `escolha` que executa quando nenhum caso casou (`outrocaso` no estilo do VisuAlg).",
         "escolha x {\n    caso 1: escreva(\"um\")\n    padrão: escreva(\"outro\")\n}";
     "sustar" => "Sai do laço imediatamente (o `break` de outras linguagens).",
         "para cada x em v {\n    se x < 0 { sustar }\n}";

@@ -202,7 +202,10 @@
 [
   "se"
   "senão"
+  "então"
+  "fimse"
   "escolha"
+  "fimescolha"
   "caso"
 ] @keyword.control.conditional
 
@@ -215,6 +218,8 @@
   "repita"
   "até"
   "para"
+  "fimpara"
+  "fimenquanto"
   "cada"
   "passo"
   "sustar"

@@ -436,6 +436,13 @@
         ]
       }
     },
+    "bloco_palavras": {
+      "type": "REPEAT1",
+      "content": {
+        "type": "SYMBOL",
+        "name": "_instrucao"
+      }
+    },
     "declaracao_variavel": {
       "type": "SEQ",
       "members": [
@@ -1622,58 +1629,132 @@
       "name": "_expressao"
     },
     "instrucao_se": {
-      "type": "PREC_RIGHT",
-      "value": 0,
-      "content": {
-        "type": "SEQ",
-        "members": [
-          {
-            "type": "STRING",
-            "value": "se"
-          },
-          {
-            "type": "CHOICE",
-            "members": [
-              {
-                "type": "FIELD",
-                "name": "condicao",
-                "content": {
-                  "type": "SYMBOL",
-                  "name": "_expressao"
-                }
-              },
-              {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "STRING",
+          "value": "se"
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "FIELD",
+              "name": "condicao",
+              "content": {
                 "type": "SYMBOL",
-                "name": "_casamento_var"
+                "name": "_expressao"
               }
-            ]
-          },
-          {
-            "type": "FIELD",
-            "name": "consequencia",
-            "content": {
+            },
+            {
               "type": "SYMBOL",
-              "name": "bloco"
+              "name": "_casamento_var"
             }
-          },
-          {
-            "type": "CHOICE",
-            "members": [
-              {
-                "type": "FIELD",
-                "name": "alternativa",
-                "content": {
-                  "type": "SYMBOL",
-                  "name": "clausula_senao"
+          ]
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "FIELD",
+                  "name": "consequencia",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "bloco"
+                  }
+                },
+                {
+                  "type": "CHOICE",
+                  "members": [
+                    {
+                      "type": "FIELD",
+                      "name": "alternativa",
+                      "content": {
+                        "type": "SYMBOL",
+                        "name": "clausula_senao"
+                      }
+                    },
+                    {
+                      "type": "BLANK"
+                    }
+                  ]
                 }
-              },
-              {
-                "type": "BLANK"
-              }
-            ]
-          }
-        ]
-      }
+              ]
+            },
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "CHOICE",
+                    "members": [
+                      {
+                        "type": "STRING",
+                        "value": "então"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": "então"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": "entao"
+                      }
+                    ]
+                  },
+                  "named": false,
+                  "value": "então"
+                },
+                {
+                  "type": "CHOICE",
+                  "members": [
+                    {
+                      "type": "FIELD",
+                      "name": "consequencia",
+                      "content": {
+                        "type": "SYMBOL",
+                        "name": "bloco_palavras"
+                      }
+                    },
+                    {
+                      "type": "BLANK"
+                    }
+                  ]
+                },
+                {
+                  "type": "CHOICE",
+                  "members": [
+                    {
+                      "type": "FIELD",
+                      "name": "alternativa",
+                      "content": {
+                        "type": "ALIAS",
+                        "content": {
+                          "type": "SYMBOL",
+                          "name": "_senao_palavras"
+                        },
+                        "named": true,
+                        "value": "clausula_senao"
+                      }
+                    },
+                    {
+                      "type": "BLANK"
+                    }
+                  ]
+                },
+                {
+                  "type": "STRING",
+                  "value": "fimse"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     },
     "clausula_senao": {
       "type": "SEQ",
@@ -1715,6 +1796,49 @@
         }
       ]
     },
+    "_senao_palavras": {
+      "type": "PREC_DYNAMIC",
+      "value": -1,
+      "content": {
+        "type": "SEQ",
+        "members": [
+          {
+            "type": "ALIAS",
+            "content": {
+              "type": "CHOICE",
+              "members": [
+                {
+                  "type": "STRING",
+                  "value": "senão"
+                },
+                {
+                  "type": "STRING",
+                  "value": "senão"
+                },
+                {
+                  "type": "STRING",
+                  "value": "senao"
+                }
+              ]
+            },
+            "named": false,
+            "value": "senão"
+          },
+          {
+            "type": "CHOICE",
+            "members": [
+              {
+                "type": "SYMBOL",
+                "name": "bloco_palavras"
+              },
+              {
+                "type": "BLANK"
+              }
+            ]
+          }
+        ]
+      }
+    },
     "instrucao_enquanto": {
       "type": "SEQ",
       "members": [
@@ -1740,12 +1864,68 @@
           ]
         },
         {
-          "type": "FIELD",
-          "name": "corpo",
-          "content": {
-            "type": "SYMBOL",
-            "name": "bloco"
-          }
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "FIELD",
+              "name": "corpo",
+              "content": {
+                "type": "SYMBOL",
+                "name": "bloco"
+              }
+            },
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "CHOICE",
+                    "members": [
+                      {
+                        "type": "STRING",
+                        "value": "fazer"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": "faça"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": "faça"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": "faca"
+                      }
+                    ]
+                  },
+                  "named": false,
+                  "value": "fazer"
+                },
+                {
+                  "type": "CHOICE",
+                  "members": [
+                    {
+                      "type": "FIELD",
+                      "name": "corpo",
+                      "content": {
+                        "type": "SYMBOL",
+                        "name": "bloco_palavras"
+                      }
+                    },
+                    {
+                      "type": "BLANK"
+                    }
+                  ]
+                },
+                {
+                  "type": "STRING",
+                  "value": "fimenquanto"
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -1873,42 +2053,99 @@
           "value": "repita"
         },
         {
-          "type": "FIELD",
-          "name": "corpo",
-          "content": {
-            "type": "SYMBOL",
-            "name": "bloco"
-          }
-        },
-        {
-          "type": "ALIAS",
-          "content": {
-            "type": "CHOICE",
-            "members": [
-              {
-                "type": "STRING",
-                "value": "até"
-              },
-              {
-                "type": "STRING",
-                "value": "até"
-              },
-              {
-                "type": "STRING",
-                "value": "ate"
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "PREC",
+              "value": 1,
+              "content": {
+                "type": "SEQ",
+                "members": [
+                  {
+                    "type": "FIELD",
+                    "name": "corpo",
+                    "content": {
+                      "type": "SYMBOL",
+                      "name": "bloco"
+                    }
+                  },
+                  {
+                    "type": "ALIAS",
+                    "content": {
+                      "type": "CHOICE",
+                      "members": [
+                        {
+                          "type": "STRING",
+                          "value": "até"
+                        },
+                        {
+                          "type": "STRING",
+                          "value": "até"
+                        },
+                        {
+                          "type": "STRING",
+                          "value": "ate"
+                        }
+                      ]
+                    },
+                    "named": false,
+                    "value": "até"
+                  },
+                  {
+                    "type": "FIELD",
+                    "name": "condicao",
+                    "content": {
+                      "type": "SYMBOL",
+                      "name": "_expressao"
+                    }
+                  }
+                ]
               }
-            ]
-          },
-          "named": false,
-          "value": "até"
-        },
-        {
-          "type": "FIELD",
-          "name": "condicao",
-          "content": {
-            "type": "SYMBOL",
-            "name": "_expressao"
-          }
+            },
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "FIELD",
+                  "name": "corpo",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "bloco_palavras"
+                  }
+                },
+                {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "CHOICE",
+                    "members": [
+                      {
+                        "type": "STRING",
+                        "value": "até"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": "até"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": "ate"
+                      }
+                    ]
+                  },
+                  "named": false,
+                  "value": "até"
+                },
+                {
+                  "type": "FIELD",
+                  "name": "condicao",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_expressao"
+                  }
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -1995,12 +2232,68 @@
           ]
         },
         {
-          "type": "FIELD",
-          "name": "corpo",
-          "content": {
-            "type": "SYMBOL",
-            "name": "bloco"
-          }
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "FIELD",
+              "name": "corpo",
+              "content": {
+                "type": "SYMBOL",
+                "name": "bloco"
+              }
+            },
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "CHOICE",
+                    "members": [
+                      {
+                        "type": "STRING",
+                        "value": "fazer"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": "faça"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": "faça"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": "faca"
+                      }
+                    ]
+                  },
+                  "named": false,
+                  "value": "fazer"
+                },
+                {
+                  "type": "CHOICE",
+                  "members": [
+                    {
+                      "type": "FIELD",
+                      "name": "corpo",
+                      "content": {
+                        "type": "SYMBOL",
+                        "name": "bloco_palavras"
+                      }
+                    },
+                    {
+                      "type": "BLANK"
+                    }
+                  ]
+                },
+                {
+                  "type": "STRING",
+                  "value": "fimpara"
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -2072,12 +2365,68 @@
           }
         },
         {
-          "type": "FIELD",
-          "name": "corpo",
-          "content": {
-            "type": "SYMBOL",
-            "name": "bloco"
-          }
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "FIELD",
+              "name": "corpo",
+              "content": {
+                "type": "SYMBOL",
+                "name": "bloco"
+              }
+            },
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "CHOICE",
+                    "members": [
+                      {
+                        "type": "STRING",
+                        "value": "fazer"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": "faça"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": "faça"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": "faca"
+                      }
+                    ]
+                  },
+                  "named": false,
+                  "value": "fazer"
+                },
+                {
+                  "type": "CHOICE",
+                  "members": [
+                    {
+                      "type": "FIELD",
+                      "name": "corpo",
+                      "content": {
+                        "type": "SYMBOL",
+                        "name": "bloco_palavras"
+                      }
+                    },
+                    {
+                      "type": "BLANK"
+                    }
+                  ]
+                },
+                {
+                  "type": "STRING",
+                  "value": "fimpara"
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -2183,12 +2532,68 @@
           "value": ")"
         },
         {
-          "type": "FIELD",
-          "name": "corpo",
-          "content": {
-            "type": "SYMBOL",
-            "name": "bloco"
-          }
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "FIELD",
+              "name": "corpo",
+              "content": {
+                "type": "SYMBOL",
+                "name": "bloco"
+              }
+            },
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "CHOICE",
+                    "members": [
+                      {
+                        "type": "STRING",
+                        "value": "fazer"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": "faça"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": "faça"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": "faca"
+                      }
+                    ]
+                  },
+                  "named": false,
+                  "value": "fazer"
+                },
+                {
+                  "type": "CHOICE",
+                  "members": [
+                    {
+                      "type": "FIELD",
+                      "name": "corpo",
+                      "content": {
+                        "type": "SYMBOL",
+                        "name": "bloco_palavras"
+                      }
+                    },
+                    {
+                      "type": "BLANK"
+                    }
+                  ]
+                },
+                {
+                  "type": "STRING",
+                  "value": "fimpara"
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -2298,28 +2703,63 @@
           }
         },
         {
-          "type": "STRING",
-          "value": "{"
-        },
-        {
-          "type": "REPEAT",
-          "content": {
-            "type": "CHOICE",
-            "members": [
-              {
-                "type": "SYMBOL",
-                "name": "caso"
-              },
-              {
-                "type": "SYMBOL",
-                "name": "caso_padrao"
-              }
-            ]
-          }
-        },
-        {
-          "type": "STRING",
-          "value": "}"
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "STRING",
+                  "value": "{"
+                },
+                {
+                  "type": "REPEAT",
+                  "content": {
+                    "type": "CHOICE",
+                    "members": [
+                      {
+                        "type": "SYMBOL",
+                        "name": "caso"
+                      },
+                      {
+                        "type": "SYMBOL",
+                        "name": "caso_padrao"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "type": "STRING",
+                  "value": "}"
+                }
+              ]
+            },
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "REPEAT",
+                  "content": {
+                    "type": "CHOICE",
+                    "members": [
+                      {
+                        "type": "SYMBOL",
+                        "name": "caso"
+                      },
+                      {
+                        "type": "SYMBOL",
+                        "name": "caso_padrao"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "type": "STRING",
+                  "value": "fimescolha"
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -2370,27 +2810,41 @@
               "type": "SEQ",
               "members": [
                 {
-                  "type": "STRING",
-                  "value": "se"
+                  "type": "CHOICE",
+                  "members": [
+                    {
+                      "type": "SEQ",
+                      "members": [
+                        {
+                          "type": "STRING",
+                          "value": "se"
+                        },
+                        {
+                          "type": "FIELD",
+                          "name": "guarda",
+                          "content": {
+                            "type": "SYMBOL",
+                            "name": "_expressao"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "BLANK"
+                    }
+                  ]
                 },
                 {
-                  "type": "FIELD",
-                  "name": "guarda",
-                  "content": {
-                    "type": "SYMBOL",
-                    "name": "_expressao"
-                  }
+                  "type": "STRING",
+                  "value": ":"
                 }
               ]
             },
             {
-              "type": "BLANK"
+              "type": "SYMBOL",
+              "name": "_fim"
             }
           ]
-        },
-        {
-          "type": "STRING",
-          "value": ":"
         },
         {
           "type": "REPEAT",
@@ -2420,6 +2874,10 @@
               {
                 "type": "STRING",
                 "value": "padrao"
+              },
+              {
+                "type": "STRING",
+                "value": "outrocaso"
               }
             ]
           },
@@ -2427,8 +2885,17 @@
           "value": "padrão"
         },
         {
-          "type": "STRING",
-          "value": ":"
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "STRING",
+              "value": ":"
+            },
+            {
+              "type": "SYMBOL",
+              "name": "_fim"
+            }
+          ]
         },
         {
           "type": "REPEAT",
@@ -4898,6 +5365,10 @@
               {
                 "type": "STRING",
                 "value": "padrao"
+              },
+              {
+                "type": "STRING",
+                "value": "outrocaso"
               }
             ]
           },
@@ -7385,6 +7856,38 @@
                       {
                         "type": "STRING",
                         "value": "tarefa"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": "então"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": "então"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": "entao"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": "fimse"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": "fimpara"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": "fimenquanto"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": "fimescolha"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": "outrocaso"
                       }
                     ]
                   },
@@ -9278,6 +9781,12 @@
       "_nome_expressao",
       "parametro",
       "padrao_tupla"
+    ],
+    [
+      "instrucao_tente"
+    ],
+    [
+      "instrucao_se"
     ]
   ],
   "precedences": [],

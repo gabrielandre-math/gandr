@@ -8,6 +8,7 @@ repository.workspace = true
 
 [dependencies]
 gandr_diagnosticos = { path = "../gandr_diagnosticos" }
+gandr_padrao_gandr = { path = "../gandr_padrao_gandr" }
 
 [lints]
 workspace = true

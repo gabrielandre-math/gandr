@@ -56,7 +56,8 @@
     "até" "ate" "para" "cada" "passo" "escolha" "escolher" "caso" "padrão"
     "padrao" "sustar" "continua" "continuar" "retorna" "retornar" "tente"
     "tentar" "pegue" "pegar" "finalmente" "falhar" "tendo" "asserção"
-    "assercao" "aguardar" "produzir" "contar" "operações" "operacoes")
+    "assercao" "aguardar" "produzir" "contar" "operações" "operacoes"
+    "então" "entao" "fimse" "fimpara" "fimenquanto" "fimescolha" "outrocaso")
   "Palavras de controle de fluxo.")
 
 (defconst gandr--palavras-declaracao
@@ -395,6 +396,14 @@ Com SO-O-ARQUIVO (prefixo C-u), só os testes do arquivo atual."
      ((node-is "}") parent-bol 0)
      ((node-is "]") parent-bol 0)
      ((node-is ")") parent-bol 0)
+     ;; blocos no estilo do VisuAlg: `faça ... fimpara', `então ... fimse'
+     ((node-is "fimpara") parent-bol 0)
+     ((node-is "fimenquanto") parent-bol 0)
+     ((node-is "fimse") parent-bol 0)
+     ((node-is "fimescolha") parent-bol 0)
+     ((node-is "clausula_senao") parent-bol 0)
+     ((node-is "até") parent-bol 0)
+     ((parent-is "bloco_palavras") grand-parent gandr-recuo)
      ((node-is "caso") parent-bol gandr-recuo)
      ((node-is "caso_padrao") parent-bol gandr-recuo)
      ((parent-is "caso") parent-bol gandr-recuo)

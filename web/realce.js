@@ -19,7 +19,8 @@
     'novo', 'isto', 'super', 'herda', 'implementa', 'mescla', 'construtor', 'publico', 'privado',
     'protegido', 'estatico', 'abstrata', 'abstrato', 'operador', 'estrangeira', 'tente', 'tentar',
     'pegue', 'pegar', 'finalmente', 'falhar', 'tendo', 'importar', 'exportar', 'como', 'tudo',
-    'lanca', 'lancar', 'relanca', 'relancar', 'final', 'obter', 'definir',
+    'lanca', 'lancar', 'relanca', 'relancar', 'final', 'obter', 'definir', 'entao', 'fimse',
+    'fimpara', 'fimenquanto', 'fimescolha', 'outrocaso',
   ]);
   const LITERAIS = new Set(['verdadeiro', 'falso', 'nulo']);
   const TIPOS = new Set([
