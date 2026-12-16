@@ -233,6 +233,12 @@ impl CacheMembro {
 pub struct Rapido {
     pub ins: Box<[Ins]>,
     pub caches: Box<[CacheMembro]>,
+    /// Quantas vezes a função foi chamada pelo interpretador, para o
+    /// acelerador nativo decidir quando compilá-la (`u32::MAX`: desistiu).
+    pub chamadas: Cell<u32>,
+    /// Para cada posição: quantas vezes um salto para trás voltou a ela (o
+    /// começo de um laço), com o mesmo uso de `chamadas`.
+    pub voltas: Box<[Cell<u32>]>,
 }
 
 impl Rapido {
@@ -375,6 +381,8 @@ pub fn traduzir(p: &Proto) -> Rapido {
     Rapido {
         ins: ins.into_boxed_slice(),
         caches: (0..ncaches).map(|_| CacheMembro::default()).collect(),
+        chamadas: Cell::new(0),
+        voltas: (0..p.codigo.len()).map(|_| Cell::new(0)).collect(),
     }
 }
 

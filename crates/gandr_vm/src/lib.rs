@@ -4,6 +4,7 @@
 //! usam a pilha do Rust (os quadros ficam num vetor), então recursão profunda
 //! só para no limite configurado, com o erro E3020.
 
+pub mod acelerador;
 pub mod ambiente;
 pub mod coletor;
 pub mod desenho;
@@ -543,6 +544,12 @@ pub struct Vm {
     /// Quanto `passos` (o contador do limite) anda por instrução no caminho
     /// rápido: 1 com limite de passos, 0 sem.
     incremento_passos: u64,
+    /// Quem executa em código de máquina as funções e os laços quentes (veja
+    /// [`acelerador`]); `None` deixa tudo no interpretador.
+    pub acelerador: Option<Box<dyn acelerador::Acelerador>>,
+    /// Chamadas de uma função, ou voltas ao começo de um laço, antes de
+    /// consultar o acelerador.
+    pub limiar_acelerador: u32,
 }
 
 thread_local! {
@@ -617,6 +624,8 @@ impl Vm {
             proximo_evento: 0,
             modo_referencia: false,
             incremento_passos: 0,
+            acelerador: None,
+            limiar_acelerador: acelerador::LIMIAR_PADRAO,
         }
     }
 
@@ -1401,6 +1410,20 @@ impl Vm {
                 }
             };
         }
+        // salto para a posição `$d`: se é para trás (o começo de um laço),
+        // o acelerador pode executar o laço
+        macro_rules! voltar {
+            ($d:expr) => {{
+                let d = $d;
+                let atual = ip;
+                ip = d;
+                if d < atual && self.acelerador.is_some() {
+                    if let Some(novo) = self.acelerar_laco(&closure, base, d) {
+                        ip = novo;
+                    }
+                }
+            }};
+        }
         // as funções da biblioteca e o código de fora podem ter mudado os
         // limites e o observador desde a última vez
         self.invalidar_eventos();
@@ -1489,7 +1512,7 @@ impl Vm {
                 }
                 outra => {
                     if let Some(d) = self.superinstrucao(outra, &proto, base, ip) {
-                        ip = d;
+                        voltar!(d);
                         continue;
                     }
                     // caso que não é o simples: só a primeira instrução original
@@ -1780,18 +1803,20 @@ impl Vm {
                     });
                     self.pilha.push(Valor::Logico(a && b));
                 }
-                Op::Pulo(d) => ip = d as usize,
+                Op::Pulo(d) => {
+                    voltar!(d as usize);
+                }
                 Op::PuloSeFalso(d) => {
                     let v = self.pop();
                     if let Valor::Logico(false) = v {
-                        ip = d as usize;
+                        voltar!(d as usize);
                     }
                     rapido::descartar(v);
                 }
                 Op::PuloSeVerdadeiro(d) => {
                     let v = self.pop();
                     if let Valor::Logico(true) = v {
-                        ip = d as usize;
+                        voltar!(d as usize);
                     }
                     rapido::descartar(v);
                 }
@@ -1946,6 +1971,9 @@ impl Vm {
                     // o caso comum, uma função Gandr, sem clonar o valor inteiro
                     if let Valor::Funcao(c) = &self.pilha[self.pilha.len() - n - 1] {
                         let c = c.clone();
+                        if self.acelerador.is_some() && self.acelerar_chamada(&c, n) {
+                            continue;
+                        }
                         salvar!();
                         tentar!(self.entrar(c, n));
                         restaurar!();
