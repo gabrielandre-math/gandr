@@ -74,7 +74,7 @@ for (const n of ['memory', 'alocar', 'liberar', 'verificar', 'executar', 'rastre
 }
 {
   const imports = WebAssembly.Module.imports(modulo).map((i) => `${i.module}.${i.name}:${i.kind}`);
-  igual(imports.join(), 'gandr.pedir_linha:function', 'o .wasm só importa a função do leia interativo');
+  igual(imports.slice().sort().join(), 'gandr.agora_ms:function,gandr.pedir_linha:function,gandr.transmitir:function', 'o .wasm só importa o leia interativo, a saída em fluxo e o relógio dela');
 }
 
 const { criarGandr } = require(join(web, 'nucleo.js'));

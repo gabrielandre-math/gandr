@@ -82,6 +82,85 @@ fn pedir(novo: &str) -> Resposta {
     })
 }
 
+// ----- saída em fluxo ------------------------------------------------------------------------
+//
+// Com a transmissão ligada, o que o programa escreve vai para a página durante
+// a execução, em lotes (até 256 KiB, ou o que estiver parado há mais de 33 ms),
+// em vez de voltar todo de uma vez no fim. A página guarda e mostra; o núcleo
+// não guarda a saída, então um programa que escreve milhões de linhas não
+// dobra a memória. Tipos dos pedaços: 0 texto, 1 linha respondida pelo aluno
+// (eco), 2 figura (JSON `{formato, conteudo, texto}`).
+
+/// Tamanho do lote de texto mandado de uma vez (bytes).
+pub const LOTE: usize = 256 * 1024;
+/// Texto parado há mais que isto (milissegundos) vai sem esperar o lote encher.
+pub const ESPERA_MS: f64 = 33.0;
+
+pub const PEDACO_TEXTO: u32 = 0;
+pub const PEDACO_ENTRADA: u32 = 1;
+pub const PEDACO_FIGURA: u32 = 2;
+
+thread_local! {
+    static TRANSMITIR: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Liga ou desliga a saída em fluxo das próximas execuções interativas.
+pub fn definir_transmissao(ligada: bool) {
+    TRANSMITIR.with(|t| t.set(ligada));
+}
+
+/// A saída em fluxo está ligada?
+pub fn transmissao_ligada() -> bool {
+    TRANSMITIR.with(|t| t.get())
+}
+
+#[cfg(target_arch = "wasm32")]
+fn transmitir(tipo: u32, texto: &str) {
+    #[link(wasm_import_module = "gandr")]
+    extern "C" {
+        fn transmitir(tipo: u32, texto: *const u8, n: usize);
+    }
+    // SAFETY: `texto` é válido durante a chamada; a página copia os bytes.
+    unsafe { transmitir(tipo, texto.as_ptr(), texto.len()) }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn agora_ms() -> f64 {
+    #[link(wasm_import_module = "gandr")]
+    extern "C" {
+        fn agora_ms() -> f64;
+    }
+    // SAFETY: função sem argumentos que só lê o relógio da página.
+    unsafe { agora_ms() }
+}
+
+/// Quem recebe os pedaços da saída fora do navegador (o app de computador e os testes).
+#[cfg(not(target_arch = "wasm32"))]
+pub type Transmissor = Box<dyn FnMut(u32, &str)>;
+
+#[cfg(not(target_arch = "wasm32"))]
+thread_local! {
+    /// Fora do navegador, quem recebe os pedaços quando a transmissão está ligada.
+    pub static TRANSMISSOR: RefCell<Option<Transmissor>> = RefCell::new(None);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn transmitir(tipo: u32, texto: &str) {
+    TRANSMISSOR.with(|t| {
+        if let Some(f) = t.borrow_mut().as_mut() {
+            f(tipo, texto)
+        }
+    })
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn agora_ms() -> f64 {
+    thread_local! {
+        static INICIO: std::time::Instant = std::time::Instant::now();
+    }
+    INICIO.with(|i| i.elapsed().as_secs_f64() * 1000.0)
+}
+
 /// Um pedaço da transcrição: o que o programa escreveu ou o que o aluno
 /// respondeu, ou uma figura (o desenho de `desenhar` ou o `mostrar()` de um
 /// gráfico ou imagem, com o texto dela).
@@ -108,10 +187,39 @@ struct Estado {
     /// Texto de uma figura que vai ser escrito em seguida (já está no trecho
     /// da figura, então não entra de novo na transcrição).
     figura_pendente: Option<String>,
+    /// Saída em fluxo: a saída vai para a página aos pedaços e não fica aqui.
+    transmitir: bool,
+    /// Texto escrito e ainda não mandado.
+    fluxo: String,
+    /// Quando o último lote foi mandado (milissegundos do relógio da página).
+    ultimo_envio: f64,
+}
+
+impl Estado {
+    /// Manda o texto parado.
+    fn esvaziar(&mut self) {
+        if !self.fluxo.is_empty() {
+            transmitir(PEDACO_TEXTO, &self.fluxo);
+            self.fluxo.clear();
+        }
+        self.ultimo_envio = agora_ms();
+    }
 }
 
 impl Estado {
     fn acrescentar(&mut self, entrada: bool, texto: &str) {
+        if self.transmitir {
+            self.esvaziar();
+            transmitir(
+                if entrada {
+                    PEDACO_ENTRADA
+                } else {
+                    PEDACO_TEXTO
+                },
+                texto,
+            );
+            return;
+        }
         match self.trechos.last_mut() {
             Some(t) if t.entrada == entrada && !entrada && t.figura.is_none() => {
                 t.texto.push_str(texto)
@@ -131,6 +239,21 @@ struct AmbienteWeb(Rc<RefCell<Estado>>);
 impl Ambiente for AmbienteWeb {
     fn escrever(&mut self, texto: &str) {
         let mut e = self.0.borrow_mut();
+        if e.transmitir {
+            // depois de um pedido sem resposta (reexecução) nada mais aconteceu
+            if e.faltou.is_some() {
+                return;
+            }
+            if e.figura_pendente.as_deref() == Some(texto) {
+                e.figura_pendente = None;
+                return;
+            }
+            e.fluxo.push_str(texto);
+            if e.fluxo.len() >= LOTE {
+                e.esvaziar();
+            }
+            return;
+        }
         e.saida.push_str(texto);
         if e.figura_pendente.as_deref() == Some(texto) {
             e.figura_pendente = None;
@@ -139,8 +262,44 @@ impl Ambiente for AmbienteWeb {
         }
     }
 
+    fn escrever_erro(&mut self, texto: &str) {
+        self.escrever(texto);
+    }
+
+    fn periodico(&mut self) {
+        let mut e = self.0.borrow_mut();
+        if e.transmitir && !e.fluxo.is_empty() && agora_ms() - e.ultimo_envio >= ESPERA_MS {
+            e.esvaziar();
+        }
+    }
+
+    fn descarregar(&mut self) {
+        let mut e = self.0.borrow_mut();
+        if e.transmitir {
+            e.esvaziar();
+        }
+    }
+
+    fn dormir(&mut self, ms: u64) {
+        self.descarregar();
+        gandr_vm::relogio::dormir(ms);
+    }
+
     fn figura(&mut self, tipo: &str, conteudo: &dyn Fn() -> String, texto: &str) {
         let mut e = self.0.borrow_mut();
+        if e.transmitir {
+            if e.faltou.is_some() {
+                return;
+            }
+            e.esvaziar();
+            let j = Json::objeto()
+                .com("formato", tipo)
+                .com("conteudo", conteudo())
+                .com("texto", texto);
+            transmitir(PEDACO_FIGURA, &j.escrever());
+            e.figura_pendente = Some(texto.to_string());
+            return;
+        }
         e.trechos.push(Trecho {
             entrada: false,
             texto: texto.to_string(),
@@ -164,7 +323,13 @@ impl Ambiente for AmbienteWeb {
         if !e.perguntar {
             return None;
         }
-        let novo = e.saida[e.enviado..].to_string();
+        let novo = if e.transmitir {
+            // o que foi escrito já está na página
+            e.esvaziar();
+            String::new()
+        } else {
+            e.saida[e.enviado..].to_string()
+        };
         e.enviado = e.saida.len();
         // a página pode demorar (o aluno digitando): nada fica emprestado
         drop(e);
@@ -217,6 +382,9 @@ fn trechos_json(ts: &[Trecho]) -> Json {
 /// formato, conteudo}` para cada figura, como o desenho de `desenhar`), `respostas_usadas` e
 /// `falta_entrada` (o programa parou esperando uma resposta, no modo de
 /// reexecução; aí `saida` e `trechos` vão até o pedido e não há erro).
+/// Com a saída em fluxo ligada ([`definir_transmissao`]), o que o programa
+/// escreve vai aos pedaços durante a execução, `saida` e `trechos` voltam
+/// vazios e `transmitido` é verdadeiro.
 pub fn executar_interativo(
     p: &ProjetoWeb,
     entrada: &str,
@@ -243,6 +411,8 @@ pub fn executar_interativo(
         previa: entrada.lines().map(String::from).collect(),
         respostas: respostas.iter().cloned().collect(),
         perguntar,
+        transmitir: transmissao_ligada(),
+        ultimo_envio: agora_ms(),
         ..Estado::default()
     }));
     let mut vm = gandr_cli::nova_vm(Box::new(AmbienteWeb(estado.clone())));
@@ -252,6 +422,9 @@ pub fn executar_interativo(
     let contadores = vm.contadores;
     drop(vm);
     let mut e = estado.borrow_mut();
+    if e.transmitir {
+        e.esvaziar();
+    }
     let falta = e.faltou.is_some();
     if let Some((n_saida, n_trechos, n_ultimo)) = e.faltou {
         // o que veio depois do pedido (um `tente` que pegou o E3030, por
@@ -278,4 +451,5 @@ pub fn executar_interativo(
         .com("trechos", trechos_json(&e.trechos))
         .com("respostas_usadas", usadas)
         .com("falta_entrada", falta)
+        .com("transmitido", e.transmitir)
 }
