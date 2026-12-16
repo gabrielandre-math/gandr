@@ -69,7 +69,7 @@ O que já funciona na versão atual:
 - **Controle de fluxo completo.** `se` como valor, `escolha`, `enquanto`, `fazer ... enquanto`, `repita ... até`, `para de ... até ... passo`, `para cada`, `para` no estilo C, rótulos, `sustar` e `continua`, intervalos com passo (`10..1 passo -1`) e laços como valor (`sustar valor` com `senão`).
 - **Coleções de verdade.** Vetores, matrizes, dicionários, tuplas e intervalos, com fatias (`v[i:j:k]`), compreensões (`[x * x para cada x em v se x > 0]`), desestruturação de tupla, vetor (`var [a, ...resto] = v`) e registro (`var {nome} = p`) e atribuição múltipla.
 - **Funções** com parâmetros padrão, nomeados e variádicos (`...valores: real[]`), funções anônimas, fechamentos e recursão.
-- **Máquina virtual de bytecode** sem dependências externas, com superinstruções e caches inline que não mudam a contagem de passos: um laço de 10 milhões de iterações roda em cerca de 0,3 segundo (build de release, Linux x86-64); `gandr medir-desempenho` mede os programas de [`benchmarks/`](benchmarks/RESULTADOS.md).
+- **Máquina virtual de bytecode** sem dependências externas, com superinstruções e caches inline que não mudam a contagem de passos, e **compilação nativa** das partes quentes: no `gandr executar`, as funções numéricas chamadas muitas vezes e os laços que dão muitas voltas viram código de máquina (Cranelift) com os mesmos resultados, erros e contadores do interpretador. Um laço de 10 milhões de iterações roda em cerca de 20 ms, umas 30 vezes mais rápido que o Python 3.13, e o `fibonacci` recursivo dos benchmarks em 16 ms, 5 vezes mais rápido (build de release, Linux x86-64); `--sem-nativo` roda tudo no interpretador e `gandr medir-desempenho` mede os programas de [`benchmarks/`](benchmarks/RESULTADOS.md).
 - **Saída para ferramentas.** `gandr verificar --json` entrega os diagnósticos em JSON para editores e corretores automáticos.
 
 Orientação a objetos completa, no nível `poo`:
@@ -284,7 +284,7 @@ Sem a diretiva, o arquivo não tem restrição de nível.
 
 ## Instalação
 
-Ainda não há binários prontos, então o Gandr é compilado a partir do código. Você precisa do [Rust](https://www.rust-lang.org/pt-BR/tools/install) estável; não há outras dependências.
+Ainda não há binários prontos, então o Gandr é compilado a partir do código. Você precisa do [Rust](https://www.rust-lang.org/pt-BR/tools/install) estável. A linguagem não tem dependências externas; a única é o Cranelift (gerador de código de máquina, baixado pelo Cargo), usado só pelo crate opcional `gandr_nativo` da compilação nativa. `cargo build --release -p gandr_cli --no-default-features` compila sem ele.
 
 ```sh
 git clone https://github.com/gabrielandre-math/gandr.git
@@ -391,7 +391,7 @@ Onde a implementação ainda difere da especificação:
 - A sobrecarga de métodos pelo número ou tipo dos parâmetros não existe; parâmetros padrão e nomeados cobrem os mesmos casos.
 - No editor web, `importar` funciona entre os arquivos do projeto aberto, mas o módulo `arquivos` não lê o disco no navegador.
 - Os módulos `estruturas` e `algoritmos` já existem, com um curso de exemplo em [`exemplos/estruturas`](exemplos/estruturas), e as estruturas se desenham com `desenhar` (`@visualizar`). No rastro do passo a passo valem só os destaques de `destacar`, porque o rastro não roda o método `destaques()`.
-- A compilação nativa não usa o Cranelift nem outro gerador de código de máquina, porque o projeto não tem dependências externas: o executável de `gandr compilar` leva a máquina virtual, e o back-end C cobre só um subconjunto (tipos básicos, controle de fluxo, funções, vetores e textos).
+- A compilação nativa do `gandr executar` cobre inteiros, reais, lógicos, variáveis locais e globais desses tipos, aritmética, comparações, `se`, `enquanto`, `para` e chamadas entre funções do usuário sem capturas. Textos, vetores, dicionários, objetos, fechamentos com capturas, funções da biblioteca e `escreva` ficam no interpretador: um laço que usa um deles sai do código nativo nesse ponto e volta ao interpretador. Com o observador ligado (rastreio, depurador, linha do tempo, teste de mesa), limite de passos ou de tempo, tudo roda no interpretador. O editor web (WASM), o app de desktop e o executável de `gandr compilar` ainda usam só o interpretador, e o back-end C cobre só um subconjunto (tipos básicos, controle de fluxo, funções, vetores e textos).
 - A ferramenta LTI foi testada contra uma plataforma falsa escrita nos testes, que segue o LTI 1.3, e ainda não contra um Moodle, Canvas ou Blackboard de verdade.
 - O plugin da JetBrains não foi compilado aqui (precisa do Gradle e do SDK da plataforma), e nenhum pacote de editor foi publicado; os comandos de publicação estão em [`editores/LEIA-ME.md`](editores/LEIA-ME.md).
 - O registro padrão de pacotes (um repositório GitHub de índice) ainda não foi criado: por enquanto valem registros locais (`GANDR_REGISTRO`), dependências de caminho e Git. Registros remotos são lidos com o `git` do sistema, e o editor web ainda não resolve pacotes.
