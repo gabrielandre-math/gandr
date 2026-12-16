@@ -5,6 +5,7 @@ import { Toaster } from 'sonner';
 import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import { useEstado, ler, definir } from './estado';
 import * as c from './controle';
+import { iaDisponivel } from './ia';
 import { Topo } from './componentes/Topo';
 import { AreaEditor } from './componentes/AreaEditor';
 import { Paineis } from './paineis/Paineis';
@@ -45,6 +46,12 @@ function useAtalhos() {
       if (e.shiftKey && e.altKey && (k === 'f' || e.code === 'KeyF')) {
         e.preventDefault();
         c.formatar();
+        return;
+      }
+      // Alt+E explica com a IA o trecho selecionado (só com a ajuda ligada)
+      if (e.altKey && !mod && !e.shiftKey && e.code === 'KeyE' && iaDisponivel()) {
+        e.preventDefault();
+        void c.explicarTrechoComIa();
         return;
       }
       if (e.key === 'Escape' && ler().rodando) {

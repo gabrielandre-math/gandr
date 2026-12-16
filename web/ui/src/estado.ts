@@ -56,6 +56,43 @@ export interface Preferencias {
   reduzirAnimacoes: boolean;
   /** Passos por segundo do botão Reproduzir. */
   velocidade: number;
+  /** Ajuda da IA: desligada até o aluno ligar e escolher um provedor. */
+  iaLigada: boolean;
+  iaProvedor: string;
+  /** Endereço escrito pelo aluno (vazio: o padrão do provedor). */
+  iaEndereco: string;
+  iaModelo: string;
+  iaNivel: NivelIa;
+  /** Provedores e destinos cujo aviso de envio o aluno já aceitou ("anthropic api.anthropic.com"). */
+  iaAvisados: string[];
+}
+
+export type NivelIa = 'pistas' | 'medio' | 'completo';
+
+/** Um provedor da ajuda da IA (a lista vem do núcleo, gandr_cli::ia). */
+export interface ProvedorIa {
+  id: string;
+  nome: string;
+  endereco: string;
+  chave: boolean;
+  onde_criar: string;
+  descricao: string;
+  local: boolean;
+}
+
+/** O que a ajuda da IA mostra agora. */
+export interface RespostaIa {
+  /** Qual pedido: explicar um erro, um trecho ou dar uma dica. */
+  tipo: 'erro' | 'trecho' | 'dica';
+  titulo: string;
+  /** Em que painel a resposta aparece. */
+  lugar: 'Problemas' | 'Exercicio';
+  estado: 'pensando' | 'pronto' | 'erro';
+  texto: string;
+  /** Quem respondeu, para o rodapé da resposta ("Ollama, qwen2.5-coder:7b"). */
+  origem: string;
+  nivel: NivelIa;
+  id: number;
 }
 
 /** As velocidades do botão Reproduzir, em passos por segundo. */
@@ -200,6 +237,8 @@ export interface DadosExercicio {
   arquivo_inicial?: string;
   testes: { nome?: string; entrada?: string; saida?: string; peso?: number }[];
   funcoes_proibidas: string[];
+  /** Modo prova: nível travado, cada correção registrada e a IA desligada. */
+  modo_prova?: boolean;
 }
 
 export interface UsoProibido {
@@ -301,6 +340,15 @@ export interface Estado {
   paleta: boolean;
   /** Guia de primeiros passos: null fechado, -1 convite, 0 a 4 o passo atual. */
   guia: number | null;
+
+  iaProvedores: ProvedorIa[];
+  /** Os últimos quatro caracteres da chave guardada, por provedor (null: nenhuma). */
+  iaFinais: Record<string, string | null>;
+  iaResposta: RespostaIa | null;
+  /** Modo prova: a IA não existe até o app fechar (ou a aba recarregar, no navegador). */
+  iaProva: boolean;
+  /** Os modelos que o provedor listou (Preferências). */
+  iaModelos: { provedor: string; lista: string[]; erro: string; buscando: boolean };
 }
 
 export const PREFERENCIAS_PADRAO: Preferencias = {
@@ -320,6 +368,12 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   guiaVisto: false, // o guia de primeiros passos já foi visto ou pulado
   reduzirAnimacoes: false, // sem movimento nas trocas de estrutura e de painel
   velocidade: 2, // passos por segundo do Reproduzir
+  iaLigada: false, // a ajuda da IA é opcional e começa desligada
+  iaProvedor: 'ollama', // local por padrão: nada sai do computador
+  iaEndereco: '',
+  iaModelo: '',
+  iaNivel: 'medio',
+  iaAvisados: [],
 };
 
 export const useEstado = create<Estado>(() => ({
@@ -382,6 +436,11 @@ export const useEstado = create<Estado>(() => ({
   confirmacao: null,
   paleta: false,
   guia: null,
+  iaProvedores: [],
+  iaFinais: {},
+  iaResposta: null,
+  iaProva: false,
+  iaModelos: { provedor: '', lista: [], erro: '', buscando: false },
 }));
 
 export const definir = useEstado.setState;

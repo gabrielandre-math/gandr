@@ -13,7 +13,7 @@
 //! limite_tempo_ms = 2000                # opcional: tempo de cada teste (padrão 2000 ms)
 //! limite_memoria_mb = 256               # opcional: memória de cada teste (padrão 256 MiB)
 //! testes_gandr = "testes_resposta.gandr"   # opcional
-//! modo_prova = false                    # opcional: nível travado e registro em prova.log
+//! modo_prova = false                    # opcional: nível travado, registro em prova.log e IA desligada no editor
 //! modulos_permitidos = ["matemática"]   # opcional: só estes módulos podem ser importados
 //! pacotes_permitidos = ["cores"]        # opcional: pacotes do pacote.toml do exercício que a
 //!                                       # resposta pode importar (sem a lista, nenhum)
@@ -486,7 +486,7 @@ impl Exercicio {
                     .com("peso", t.peso)
             })
             .collect();
-        Json::objeto()
+        let mut j = Json::objeto()
             .com("formato", "gandr-exercicio-1")
             .com("titulo", self.titulo.as_str())
             .com("nivel", self.nivel.map(|n| n.nome()))
@@ -502,7 +502,12 @@ impl Exercicio {
                 ),
             )
             .com("limite_passos", self.limite_passos)
-            .com("testes", Json::Lista(testes))
+            .com("testes", Json::Lista(testes));
+        // Só quando ligado, para os exercícios publicados antes não mudarem.
+        if self.modo_prova {
+            j.inserir("modo_prova", true);
+        }
+        j
     }
 }
 
@@ -705,6 +710,20 @@ mod testes {
         );
         assert_eq!(j.obter("arquivo_inicial").unwrap().texto(), Some(""));
         assert_eq!(e.testes[0].nome, "teste 1");
+        assert!(j.obter("modo_prova").is_none());
+    }
+
+    #[test]
+    fn modo_prova_vai_no_json_publico() {
+        let e = Exercicio::de_texto(
+            "titulo = \"T\"\nenunciado = \"E\"\nnivel = \"poo\"\nmodo_prova = true\n[[teste]]\nsaida = \"1\\n\"\n",
+            Path::new("."),
+        )
+        .unwrap();
+        assert_eq!(
+            e.json_publico().obter("modo_prova").and_then(Json::logico),
+            Some(true)
+        );
     }
 
     #[test]

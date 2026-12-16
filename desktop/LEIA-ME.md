@@ -12,6 +12,11 @@ O que muda em relação ao navegador:
 - **Abrir com.** `gandr-ide prova.alg` (ou "Abrir com" no sistema) abre o arquivo num projeto só dele. Arquivos do VisuAlg e do
   Portugol são traduzidos para Gandr ao abrir; os gravados em Windows-1252 são lidos certo.
 - **Parar.** O botão Parar interrompe o programa na hora, inclusive um `tempo.dormir` longo, sem recarregar o núcleo.
+- **Ajuda da IA.** Quem envia o pedido é o app (em Rust), não a página: a página não tem permissão de rede. A chave fica no cofre
+  do sistema (Chaves do macOS, Gerenciador de Credenciais do Windows ou o chaveiro do Linux), nunca num arquivo do projeto, e a
+  tela só mostra os quatro últimos caracteres. Um `http://` só é aceito para `127.0.0.1` ou `localhost`.
+- **Modo prova.** Um exercício com `modo_prova = true`, a opção `--prova` ou `GANDR_PROVA=1` desligam a IA até o app fechar: o
+  envio é recusado antes de abrir conexão, e `prova.log`, na pasta de dados do app, guarda o horário e o exercício.
 
 Os programas continuam numa caixa fechada, como no navegador: sem disco, sem rede, sem outros programas, sem variáveis do sistema
 e sem bibliotecas nativas.
@@ -38,7 +43,7 @@ exe) e guarda como artefatos. Eles não são assinados: o macOS e o Windows avis
 ## Testes
 
 ```sh
-cargo test                                    # canais, pastas e arquivos abertos pelo sistema
+cargo test                                    # canais, pastas, arquivos abertos pelo sistema, chave e modo prova
 cargo build -p gandr_ponte && node web/testes/nativo.mjs   # na raiz: os dois núcleos dão as mesmas respostas
 (cd desktop/src-tauri && cargo build --features e2e)
 sh desktop/e2e/rodar.sh "" capturas           # na raiz: o app de verdade, com capturas da tela
@@ -47,3 +52,7 @@ sh desktop/e2e/rodar.sh "" capturas           # na raiz: o app de verdade, com c
 O teste de ponta a ponta abre o app com um `.alg` do VisuAlg na linha de comando e roda `desktop/e2e/roteiro.js` dentro da
 janela: o arquivo abre traduzido, roda e o erro fica marcado na linha certa; Parar interrompe um laço sem fim; o `leia()` pergunta
 na Saída e o programa continua com a resposta. Sem tela, o script usa o `xvfb-run`.
+
+`cargo test` inclui `com_modo_prova_nenhuma_conexao_sai_do_app`: um servidor local conta as conexões recebidas enquanto o app,
+em modo prova, tenta pedir uma explicação, listar os modelos e enviar direto; o teste exige zero. Outro teste confere que a
+política de segurança da página só deixa falar com o próprio app.

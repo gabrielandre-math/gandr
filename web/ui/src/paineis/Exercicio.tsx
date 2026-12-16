@@ -8,6 +8,7 @@ import { GM } from '../legado';
 import { Botao } from '../componentes/ui';
 import { LinkLinha } from './comum';
 import { Detalhe } from './Testes';
+import { BotaoIa, RespostaIa } from './RespostaIa';
 
 const visivel = (s: string) => s.replace(/ /g, '·').replace(/\t/g, '→');
 
@@ -53,6 +54,7 @@ export function Exercicio() {
   const partes = [];
   if (ex.nivel) partes.push(`nível ${ex.nivel}`);
   if (ex.limite_passos) partes.push(`limite de ${Number(ex.limite_passos).toLocaleString('pt-BR')} instruções por teste`);
+  if (ex.modo_prova) partes.push('modo prova, sem ajuda da IA');
   const proibidas = ex.funcoes_proibidas.join(', ');
 
   let resumo: string;
@@ -73,12 +75,13 @@ export function Exercicio() {
       <header className="cabeca-exercicio">
         <div>
           <h2 id="exTitulo">{ex.titulo}</h2>
-          {partes.length > 0 && <p id="exNivel" className="nota">{partes.join(' · ')}</p>}
+          {partes.length > 0 && <p id="exNivel" className="nota">{partes.join(', ')}</p>}
         </div>
         <div className="acoes-exercicio">
           <Botao variante="primario" tamanho="p" icone={<Play size={13} fill="currentColor" />} carregando={rodandoEx} disabled={rodando} onClick={c.testarExercicio}>
             Testar
           </Botao>
+          <BotaoIa id="btDicaIa" aoClicar={() => void c.pedirDica()}>Pedir uma dica</BotaoIa>
           {lti ? (
             <Botao variante="primario" tamanho="p" id="btEntregarLti" icone={<Send size={14} />} disabled={rodando || entrega === 'Corrigindo a resposta...'} onClick={c.entregarLti}>
               Entregar
@@ -101,6 +104,8 @@ export function Exercicio() {
           {entrega}
         </motion.p>
       )}
+
+      <RespostaIa lugar="Exercicio" />
 
       {ex.funcoes_proibidas.length > 0 && (
         <motion.div id="exProibidas" layout className={`aviso-proibidas ${usos.length ? 'violado' : ''}`}>

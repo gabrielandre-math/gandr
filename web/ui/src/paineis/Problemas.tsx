@@ -3,6 +3,7 @@ import { CircleAlert, TriangleAlert, Info, Check, X } from 'lucide-react';
 import { useEstado, definir, type Diagnostico } from '../estado';
 import * as c from '../controle';
 import { Vazio } from './comum';
+import { BotaoIa, RespostaIa } from './RespostaIa';
 
 const ICONE = { erro: CircleAlert, aviso: TriangleAlert, dica: Info };
 
@@ -45,8 +46,17 @@ export function Problemas() {
                 </button>
               </div>
               <p>{explicacao.texto}</p>
+              <BotaoIa id="btIaExplicacao" aoClicar={() => {
+                const d = ds.find((x) => x.codigo === explicacao.codigo && (!x.arquivo || x.arquivo === ativo));
+                void c.explicarErroComIa({ codigo: explicacao.codigo, mensagem: d?.mensagem || explicacao.titulo, linha: d?.linha, explicacao: `${explicacao.titulo}. ${explicacao.texto}`, sugestao: d?.sugestao });
+              }}>
+                Explicar com IA neste programa
+              </BotaoIa>
             </motion.div>
           )}
+        </AnimatePresence>
+        <AnimatePresence>
+          <RespostaIa lugar="Problemas" />
         </AnimatePresence>
         {!todos.length ? (
           <Vazio icone={<Check size={22} />} titulo="Nenhum problema">
@@ -79,7 +89,7 @@ export function Problemas() {
                       <Icone size={15} className="icone-sev" />
                       <span className="problema-corpo">
                         <span className="msg">{d.mensagem}</span>
-                        <span className="lugar">{lugar} · {d.codigo}</span>
+                        <span className="lugar">{lugar}, {d.codigo}</span>
                         {(d.sugestao || d.explicacao) && <span className="sug">{d.sugestao ? `sugestão: ${d.sugestao}` : d.explicacao}</span>}
                       </span>
                     </button>
