@@ -1746,7 +1746,9 @@ function origemDoTema(e?: { clientX?: number; clientY?: number } | null) {
 function trocarComCirculo(aplicar: () => void, e?: { clientX?: number; clientY?: number } | null) {
   const doc = document as ComTransicao;
   const reduzido = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  if (!doc.startViewTransition || reduzido) {
+  // A WebKitGTK (app de computador no Linux) cai ao fazer a transição sem composição; lá a troca é direta.
+  const webkitGtk = /Linux/.test(navigator.userAgent) && /AppleWebKit/.test(navigator.userAgent) && !/Chrom/.test(navigator.userAgent);
+  if (!doc.startViewTransition || reduzido || webkitGtk) {
     aplicar();
     return;
   }
