@@ -1,0 +1,1364 @@
+//! A ajuda da IA na IDE: monta o pedido HTTP para o provedor escolhido e lê
+//! a resposta, sem tocar na rede. Quem envia é o transporte (o app de
+//! computador, em Rust, ou o editor web, com `fetch`), que também guarda a
+//! chave: ela nunca passa por aqui. Assim os dois lados mandam o mesmo texto
+//! e entendem os mesmos erros.
+//!
+//! A IA explica e não resolve. Só há três pedidos fixos (explicar um erro,
+//! explicar um trecho e dar uma dica sem a resposta), e o nível de ajuda que o
+//! aluno escolhe diz até onde a resposta pode ir:
+//!
+//! - `pistas`: só perguntas e pistas, sem código;
+//! - `medio`: a explicação e o caminho, com no máximo uma linha de código;
+//! - `completo`: a explicação inteira, com o trecho corrigido quando ajudar.
+//!
+//! No modo prova a IA não existe: o editor nem mostra os botões e o app recusa
+//! qualquer envio antes de abrir conexão.
+
+use crate::json::Json;
+
+/// Como o provedor fala: o formato do pedido e da resposta.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Protocolo {
+    /// `POST /api/chat` e `GET /api/tags` do Ollama.
+    Ollama,
+    /// `POST /v1/messages` e `GET /v1/models` da Anthropic.
+    Anthropic,
+    /// `POST /chat/completions` e `GET /models`, o formato da OpenAI que
+    /// Gemini, Mistral, DeepSeek, Grok, Groq e OpenRouter também aceitam.
+    OpenAi,
+}
+
+/// Um provedor da lista de Preferências.
+#[derive(Debug, Clone, Copy)]
+pub struct Provedor {
+    pub id: &'static str,
+    pub nome: &'static str,
+    pub protocolo: Protocolo,
+    /// Endereço base. Vazio no provedor compatível, em que o aluno escreve o dele.
+    pub endereco: &'static str,
+    /// Precisa de chave (o compatível pode ou não precisar).
+    pub chave: bool,
+    /// Onde a chave se cria, para a tela mostrar.
+    pub onde_criar: &'static str,
+    pub descricao: &'static str,
+}
+
+/// acessos por login de assinatura ficam de fora: só chave de API ou servidor local.
+/// acessos por login de assinatura (Claude Code e o plano do ChatGPT) ficam de fora.
+pub const PROVEDORES: &[Provedor] = &[
+    Provedor {
+        id: "ollama",
+        nome: "Ollama",
+        protocolo: Protocolo::Ollama,
+        endereco: "http://127.0.0.1:11434",
+        chave: false,
+        onde_criar: "https://ollama.com/download",
+        descricao: "Modelos abertos rodando no seu computador. Nada sai da máquina.",
+    },
+    Provedor {
+        id: "anthropic",
+        nome: "Claude",
+        protocolo: Protocolo::Anthropic,
+        endereco: "https://api.anthropic.com",
+        chave: true,
+        onde_criar: "https://platform.claude.com/settings/keys",
+        descricao: "Os modelos Claude, pela API da Anthropic, com a sua chave.",
+    },
+    Provedor {
+        id: "openai",
+        nome: "OpenAI",
+        protocolo: Protocolo::OpenAi,
+        endereco: "https://api.openai.com/v1",
+        chave: true,
+        onde_criar: "https://platform.openai.com/api-keys",
+        descricao: "Os modelos GPT, pela API da OpenAI, com a sua chave.",
+    },
+    Provedor {
+        id: "gemini",
+        nome: "Gemini",
+        protocolo: Protocolo::OpenAi,
+        endereco: "https://generativelanguage.googleapis.com/v1beta/openai",
+        chave: true,
+        onde_criar: "https://aistudio.google.com/apikey",
+        descricao: "Os modelos Gemini, pelo endereço compatível que o Google oferece.",
+    },
+    Provedor {
+        id: "mistral",
+        nome: "Mistral",
+        protocolo: Protocolo::OpenAi,
+        endereco: "https://api.mistral.ai/v1",
+        chave: true,
+        onde_criar: "https://console.mistral.ai/api-keys",
+        descricao: "Os modelos da Mistral AI.",
+    },
+    Provedor {
+        id: "deepseek",
+        nome: "DeepSeek",
+        protocolo: Protocolo::OpenAi,
+        endereco: "https://api.deepseek.com/v1",
+        chave: true,
+        onde_criar: "https://platform.deepseek.com/api_keys",
+        descricao: "Os modelos da DeepSeek.",
+    },
+    Provedor {
+        id: "grok",
+        nome: "Grok",
+        protocolo: Protocolo::OpenAi,
+        endereco: "https://api.x.ai/v1",
+        chave: true,
+        onde_criar: "https://console.x.ai",
+        descricao: "Os modelos Grok, da xAI.",
+    },
+    Provedor {
+        id: "groq",
+        nome: "Groq",
+        protocolo: Protocolo::OpenAi,
+        endereco: "https://api.groq.com/openai/v1",
+        chave: true,
+        onde_criar: "https://console.groq.com/keys",
+        descricao: "Modelos abertos servidos pela Groq.",
+    },
+    Provedor {
+        id: "openrouter",
+        nome: "OpenRouter",
+        protocolo: Protocolo::OpenAi,
+        endereco: "https://openrouter.ai/api/v1",
+        chave: true,
+        onde_criar: "https://openrouter.ai/settings/keys",
+        descricao: "Modelos de vários fornecedores com uma chave só.",
+    },
+    Provedor {
+        id: "compativel",
+        nome: "Outro compatível",
+        protocolo: Protocolo::OpenAi,
+        endereco: "",
+        chave: false,
+        onde_criar: "",
+        descricao: "Qualquer serviço no formato da OpenAI, num endereço seu (por exemplo, um servidor na sua máquina).",
+    },
+];
+
+pub fn provedor(id: &str) -> Option<&'static Provedor> {
+    PROVEDORES.iter().find(|p| p.id == id)
+}
+
+/// A regra do endereço, como a tela mostra.
+pub const REGRA_DO_ENDERECO: &str =
+    "O endereço precisa começar com https://, ou com http:// quando o serviço roda neste computador (127.0.0.1 ou localhost).";
+
+/// Até onde a resposta pode ir.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Nivel {
+    Pistas,
+    Medio,
+    Completo,
+}
+
+impl Nivel {
+    pub fn ler(t: &str) -> Nivel {
+        match t {
+            "pistas" => Nivel::Pistas,
+            "completo" => Nivel::Completo,
+            _ => Nivel::Medio,
+        }
+    }
+
+    fn regra(self) -> &'static str {
+        match self {
+            Nivel::Pistas => "Nível de ajuda: pistas. Não escreva código nenhum, nem uma linha, e não diga qual é a correção. Aponte onde olhar e faça de uma a três perguntas que levem o estudante a descobrir sozinho.",
+            Nivel::Medio => "Nível de ajuda: médio. Explique o que está acontecendo e o caminho para resolver, sem entregar o programa pronto. Se um exemplo ajudar, use no máximo uma linha de código Gandr, e que não seja a resposta copiável.",
+            Nivel::Completo => "Nível de ajuda: completo. Explique o motivo com clareza e, quando ajudar, mostre o trecho corrigido em Gandr num bloco ```gandr, dizendo o que mudou e por quê.",
+        }
+    }
+}
+
+/// Os três pedidos possíveis.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TipoDePedido {
+    ExplicarErro,
+    ExplicarTrecho,
+    Dica,
+}
+
+impl TipoDePedido {
+    pub fn ler(t: &str) -> Option<TipoDePedido> {
+        match t {
+            "erro" => Some(TipoDePedido::ExplicarErro),
+            "trecho" => Some(TipoDePedido::ExplicarTrecho),
+            "dica" => Some(TipoDePedido::Dica),
+            _ => None,
+        }
+    }
+}
+
+/// O erro que o aluno quer entender.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ErroDoPedido {
+    pub codigo: String,
+    pub mensagem: String,
+    pub linha: usize,
+    /// O que `gandr explicar` diz do código (o editor manda o que mostrou).
+    pub explicacao: String,
+    pub sugestao: String,
+}
+
+/// O que vai para a IA.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Pedido {
+    pub tipo: TipoDePedido,
+    pub nivel: Nivel,
+    pub provedor: String,
+    pub endereco: String,
+    pub modelo: String,
+    pub arquivo: String,
+    pub codigo: String,
+    pub erro: Option<ErroDoPedido>,
+    pub trecho: String,
+    pub enunciado: String,
+    /// Resumo dos testes do exercício (os que falharam), quando houver.
+    pub testes: String,
+    /// Segunda tentativa, depois de uma resposta em outra língua.
+    pub insistir: bool,
+}
+
+/// Um erro da ajuda, com um código estável para a tela e a mensagem pronta.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ErroDaIa {
+    pub codigo: &'static str,
+    pub mensagem: String,
+}
+
+impl ErroDaIa {
+    fn novo(codigo: &'static str, mensagem: impl Into<String>) -> ErroDaIa {
+        ErroDaIa {
+            codigo,
+            mensagem: mensagem.into(),
+        }
+    }
+
+    pub fn json(&self) -> Json {
+        Json::objeto().com(
+            "erro",
+            Json::objeto()
+                .com("codigo", self.codigo)
+                .com("mensagem", self.mensagem.as_str()),
+        )
+    }
+}
+
+fn texto_de(j: &Json, chave: &str) -> String {
+    j.obter(chave)
+        .and_then(Json::texto)
+        .unwrap_or("")
+        .to_string()
+}
+
+impl Pedido {
+    /// Lê o pedido do editor (JSON).
+    pub fn ler(texto: &str) -> Result<Pedido, ErroDaIa> {
+        let j = Json::ler(texto).map_err(|e| ErroDaIa::novo("pedido_invalido", e))?;
+        let tipo = TipoDePedido::ler(&texto_de(&j, "tipo")).ok_or_else(|| {
+            ErroDaIa::novo(
+                "pedido_invalido",
+                "O pedido precisa ser erro, trecho ou dica.",
+            )
+        })?;
+        let erro = j
+            .obter("erro")
+            .filter(|e| !e.eh_nulo())
+            .map(|e| ErroDoPedido {
+                codigo: texto_de(e, "codigo"),
+                mensagem: texto_de(e, "mensagem"),
+                linha: e
+                    .obter("linha")
+                    .and_then(Json::numero)
+                    .filter(|n| *n >= 1.0)
+                    .map(|n| n as usize)
+                    .unwrap_or(0),
+                explicacao: texto_de(e, "explicacao"),
+                sugestao: texto_de(e, "sugestao"),
+            });
+        let pedido = Pedido {
+            tipo,
+            nivel: Nivel::ler(&texto_de(&j, "nivel")),
+            provedor: texto_de(&j, "provedor"),
+            endereco: texto_de(&j, "endereco"),
+            modelo: texto_de(&j, "modelo"),
+            arquivo: texto_de(&j, "arquivo"),
+            codigo: texto_de(&j, "codigo"),
+            erro,
+            trecho: texto_de(&j, "trecho"),
+            enunciado: texto_de(&j, "enunciado"),
+            testes: texto_de(&j, "testes"),
+            insistir: j.obter("insistir").and_then(Json::logico).unwrap_or(false),
+        };
+        if pedido.tipo == TipoDePedido::ExplicarErro && pedido.erro.is_none() {
+            return Err(ErroDaIa::novo(
+                "pedido_invalido",
+                "Para explicar um erro, o pedido precisa trazer o erro.",
+            ));
+        }
+        if pedido.tipo == TipoDePedido::ExplicarTrecho && pedido.trecho.trim().is_empty() {
+            return Err(ErroDaIa::novo(
+                "pedido_invalido",
+                "Selecione o trecho que você quer entender.",
+            ));
+        }
+        Ok(pedido)
+    }
+}
+
+// ===== endereço ===================================================================================
+
+/// O endereço que vale para o provedor: o escrito pelo aluno ou o padrão,
+/// sem barra no fim. Recusa o que não for https fora deste computador.
+pub fn endereco_valido(p: &Provedor, escrito: &str) -> Result<String, ErroDaIa> {
+    let e = escrito.trim();
+    let e = if e.is_empty() { p.endereco } else { e };
+    if e.is_empty() {
+        return Err(ErroDaIa::novo(
+            "sem_endereco",
+            "Escreva o endereço do serviço compatível.",
+        ));
+    }
+    let e = e.trim_end_matches('/');
+    let (esquema, resto) = e
+        .split_once("://")
+        .ok_or_else(|| ErroDaIa::novo("endereco_invalido", REGRA_DO_ENDERECO))?;
+    let hospedeiro = hospedeiro_de(resto);
+    if hospedeiro.is_empty() || resto.contains('@') || e.chars().any(char::is_whitespace) {
+        return Err(ErroDaIa::novo("endereco_invalido", REGRA_DO_ENDERECO));
+    }
+    match esquema.to_ascii_lowercase().as_str() {
+        "https" => Ok(e.to_string()),
+        "http" if eh_local(&hospedeiro) => Ok(e.to_string()),
+        _ => Err(ErroDaIa::novo("endereco_invalido", REGRA_DO_ENDERECO)),
+    }
+}
+
+/// O hospedeiro de `resto` (o que vem depois de `://`), sem porta, minúsculo.
+fn hospedeiro_de(resto: &str) -> String {
+    let autoridade = resto.split(['/', '?', '#']).next().unwrap_or("");
+    let h = if let Some(r) = autoridade.strip_prefix('[') {
+        r.split(']').next().unwrap_or("")
+    } else {
+        autoridade.split(':').next().unwrap_or("")
+    };
+    h.to_ascii_lowercase()
+}
+
+/// Fica neste computador: `localhost`, `127.0.0.1` ou `::1`.
+pub fn eh_local(hospedeiro: &str) -> bool {
+    matches!(hospedeiro, "localhost" | "127.0.0.1" | "::1")
+}
+
+/// O hospedeiro de um endereço completo (para a tela dizer para onde vai).
+pub fn destino(endereco: &str) -> String {
+    endereco
+        .split_once("://")
+        .map(|(_, r)| hospedeiro_de(r))
+        .unwrap_or_default()
+}
+
+// ===== o texto do pedido ===========================================================================
+
+/// O resumo da linguagem que vai com todo pedido: o modelo não conhece o Gandr.
+pub const REFERENCIA_GANDR: &str = r#"Resumo do Gandr (linguagem de ensino com palavras em português; acentos opcionais nas palavras reservadas):
+- Variáveis: var idade: inteiro = 20; var nome = "Ana" (tipo inferido); const PI = 3.14. Tipos: inteiro, real, decimal, lógico, texto, caractere, vetores (inteiro[]), dicionários, nulo com tipo opcional (Nó?).
+- Saída e entrada: escreva("Olá", nome); escreva("sem quebra", fim: ""); leia("Nome: ") devolve texto; leia.inteiro("Idade: "), leia.real(...). Interpolação: "Total: ${x}".
+- Decisão: se cond { ... } senão se cond { ... } senão { ... }; escolha x { caso 1, 2: ... padrão: ... }.
+- Laços: enquanto cond { ... }; fazer { ... } enquanto cond; repita { ... } até cond; para i de 1 até 10 { ... } (inclusivo, passo opcional); para i em 0..n { ... }; para cada x em lista { ... }. A variável do laço não existe fora dele. sustar sai do laço, continuar pula para a próxima volta.
+- Lógica: e, ou, não; comparações ==, !=, <, <=, >, >=. Divisão inteira com \, resto com %, potência com **.
+- Funções: função somar(a: inteiro, b: inteiro): inteiro { retorna a + b }. Funções anônimas: (x: inteiro) => x * 2.
+- Classes: classe Conta { privado saldo: real = 0; construtor(titular: texto) { isto.titular = titular } depositar(v: real) { isto.saldo += v } }. Criar objeto exige novo: var c = novo Conta("Ana"). Herança com herda, interfaces com implementa, classe abstrata com métodos abstrato, sobrescrita marcada com @sobrescreve, chamada da mãe com super. Só existem as propriedades declaradas.
+- registro Ponto { x: real, y: real } cria valores com Ponto(x: 1, y: 2); enumeração Cor { Vermelho, Verde }.
+- Vetores: [1, 2, 3], índice a partir de 0, v.tamanho(), v.adicionar(x). Textos: t.tamanho(), t.maiúsculo().
+- Erros: tente { ... } pegue (erro: ErroDeValor) { ... } finalmente { ... }; falhar ErroDeValor("mensagem").
+- Os diagnósticos têm código: E para erro, W para aviso e D para dica didática (por exemplo E2001). O comando gandr explicar CÓDIGO mostra a explicação longa."#;
+
+fn com_numeros(codigo: &str, limite: usize) -> String {
+    let mut s = String::new();
+    for (i, linha) in codigo.lines().enumerate() {
+        if s.len() > limite {
+            s.push_str("(o resto do arquivo foi cortado)\n");
+            break;
+        }
+        s.push_str(&format!("{:>3} | {}\n", i + 1, linha));
+    }
+    s
+}
+
+/// O que vai como instrução de sistema.
+pub fn instrucao(p: &Pedido) -> String {
+    let mut s = String::from(
+        "Você é o monitor de programação da IDE do Gandr e ajuda estudantes universitários que estão aprendendo a programar. Seu papel é explicar e ensinar, nunca fazer o exercício pelo estudante.\n\
+         Responda sempre em português do Brasil, em texto simples, com frases curtas e diretas, sem saudação, sem elogio e sem encerrar com oferta de ajuda. Use no máximo três parágrafos curtos. Cite linhas pelo número (\"na linha 4\"). Escreva qualquer código em Gandr, nunca em outra linguagem, e só dentro de um bloco ```gandr.\n",
+    );
+    s.push_str(p.nivel.regra());
+    s.push('\n');
+    if p.tipo == TipoDePedido::Dica || !p.enunciado.trim().is_empty() {
+        s.push_str("Este é um exercício avaliado: nunca escreva a solução, nem partes dela que possam ser copiadas, qualquer que seja o nível.\n");
+    }
+    if p.insistir {
+        s.push_str("Atenção: a resposta anterior veio em outra língua. Responda inteiramente em português do Brasil.\n");
+    }
+    s.push('\n');
+    s.push_str(REFERENCIA_GANDR);
+    s
+}
+
+/// O pedido do estudante, com o código e o contexto.
+pub fn mensagem(p: &Pedido) -> String {
+    let mut s = String::new();
+    let arquivo = if p.arquivo.is_empty() {
+        "principal.gandr"
+    } else {
+        &p.arquivo
+    };
+    match p.tipo {
+        TipoDePedido::ExplicarErro => {
+            let e = p.erro.as_ref().cloned().unwrap_or_default();
+            s.push_str("Explique este erro para o estudante: o que ele significa e por que aconteceu neste programa.\n\n");
+            s.push_str(&format!("Erro {}: {}", e.codigo, e.mensagem));
+            if e.linha > 0 {
+                s.push_str(&format!(" (linha {})", e.linha));
+            }
+            s.push('\n');
+            let explicacao = if e.explicacao.trim().is_empty() {
+                gandr_semantica::ajuda::explicar_codigo(&e.codigo).unwrap_or_default()
+            } else {
+                e.explicacao.clone()
+            };
+            if !explicacao.trim().is_empty() {
+                s.push_str(&format!(
+                    "O que o Gandr já explicou ao estudante: {}\n",
+                    explicacao.trim()
+                ));
+            }
+            if !e.sugestao.trim().is_empty() {
+                s.push_str(&format!("Sugestão do Gandr: {}\n", e.sugestao.trim()));
+            }
+            s.push_str(
+                "Não repita essa explicação: vá além dela, ligando o erro ao código abaixo.\n",
+            );
+        }
+        TipoDePedido::ExplicarTrecho => {
+            s.push_str("Explique o que este trecho faz, linha por linha quando ajudar, e a sintaxe do Gandr que ele usa.\n\n");
+            s.push_str("Trecho selecionado:\n```gandr\n");
+            s.push_str(p.trecho.trim_end());
+            s.push_str("\n```\n");
+        }
+        TipoDePedido::Dica => {
+            s.push_str("Dê uma dica para o estudante avançar no exercício, sem a resposta. Diga o próximo passo a pensar, não o código.\n");
+        }
+    }
+    if !p.enunciado.trim().is_empty() {
+        s.push_str(&format!(
+            "\nEnunciado do exercício:\n{}\n",
+            p.enunciado.trim()
+        ));
+    }
+    if !p.testes.trim().is_empty() {
+        s.push_str(&format!("\nTestes do exercício:\n{}\n", p.testes.trim()));
+    }
+    if !p.codigo.trim().is_empty() {
+        s.push_str(&format!(
+            "\nArquivo {arquivo}, com o número de cada linha:\n{}",
+            com_numeros(&p.codigo, 16_000)
+        ));
+    }
+    s
+}
+
+// ===== a requisição HTTP ===========================================================================
+
+/// Um pedido HTTP pronto para o transporte enviar. A chave entra pelo
+/// transporte, no cabeçalho `chave_cabecalho`, depois de `chave_prefixo`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Requisicao {
+    pub metodo: &'static str,
+    pub url: String,
+    pub cabecalhos: Vec<(String, String)>,
+    pub corpo: String,
+    pub chave_cabecalho: Option<&'static str>,
+    pub chave_prefixo: &'static str,
+    pub destino: String,
+    pub local: bool,
+}
+
+impl Requisicao {
+    pub fn json(&self) -> Json {
+        let cabecalhos: Vec<Json> = self
+            .cabecalhos
+            .iter()
+            .map(|(k, v)| Json::Lista(vec![k.as_str().into(), v.as_str().into()]))
+            .collect();
+        Json::objeto()
+            .com("metodo", self.metodo)
+            .com("url", self.url.as_str())
+            .com("cabecalhos", cabecalhos)
+            .com("corpo", self.corpo.as_str())
+            .com(
+                "chave",
+                self.chave_cabecalho.map(|c| {
+                    Json::objeto()
+                        .com("cabecalho", c)
+                        .com("prefixo", self.chave_prefixo)
+                }),
+            )
+            .com("destino", self.destino.as_str())
+            .com("local", self.local)
+    }
+}
+
+fn base(
+    provedor_id: &str,
+    endereco: &str,
+) -> Result<(&'static Provedor, String, String, bool), ErroDaIa> {
+    let p = provedor(provedor_id).ok_or_else(|| {
+        ErroDaIa::novo("sem_provedor", "Escolha um provedor de IA em Preferências.")
+    })?;
+    let url = endereco_valido(p, endereco)?;
+    let destino = destino(&url);
+    let local = eh_local(&destino);
+    Ok((p, url, destino, local))
+}
+
+fn chave_do(p: &Provedor) -> (Option<&'static str>, &'static str) {
+    match p.protocolo {
+        Protocolo::Ollama => (None, ""),
+        Protocolo::Anthropic => (Some("x-api-key"), ""),
+        Protocolo::OpenAi => (Some("authorization"), "Bearer "),
+    }
+}
+
+/// O pedido de resposta para o provedor do pedido.
+pub fn requisicao(p: &Pedido) -> Result<Requisicao, ErroDaIa> {
+    let (prov, url, destino, local) = base(&p.provedor, &p.endereco)?;
+    let modelo = p.modelo.trim();
+    if modelo.is_empty() {
+        return Err(ErroDaIa::novo(
+            "sem_modelo",
+            "Escolha o modelo em Preferências.",
+        ));
+    }
+    let sistema = instrucao(p);
+    let usuario = mensagem(p);
+    let mut cabecalhos = vec![("content-type".to_string(), "application/json".to_string())];
+    let (url, corpo) = match prov.protocolo {
+        Protocolo::Ollama => (
+            format!("{url}/api/chat"),
+            Json::objeto()
+                .com("model", modelo)
+                .com(
+                    "messages",
+                    vec![
+                        Json::objeto().com("role", "system").com("content", sistema),
+                        Json::objeto().com("role", "user").com("content", usuario),
+                    ],
+                )
+                .com("stream", false)
+                .com("think", false)
+                .com("options", Json::objeto().com("temperature", 0.2)),
+        ),
+        Protocolo::Anthropic => {
+            cabecalhos.push(("anthropic-version".into(), "2023-06-01".into()));
+            (
+                format!("{url}/v1/messages"),
+                Json::objeto()
+                    .com("model", modelo)
+                    .com("max_tokens", 1200)
+                    .com("temperature", 0.2)
+                    .com("system", sistema)
+                    .com(
+                        "messages",
+                        vec![Json::objeto().com("role", "user").com("content", usuario)],
+                    ),
+            )
+        }
+        Protocolo::OpenAi => (
+            format!("{url}/chat/completions"),
+            Json::objeto().com("model", modelo).com(
+                "messages",
+                vec![
+                    Json::objeto().com("role", "system").com("content", sistema),
+                    Json::objeto().com("role", "user").com("content", usuario),
+                ],
+            ),
+        ),
+    };
+    let (chave_cabecalho, chave_prefixo) = chave_do(prov);
+    Ok(Requisicao {
+        metodo: "POST",
+        url,
+        cabecalhos,
+        corpo: corpo.escrever(),
+        chave_cabecalho,
+        chave_prefixo,
+        destino,
+        local,
+    })
+}
+
+/// O pedido da lista de modelos do provedor.
+pub fn requisicao_modelos(provedor_id: &str, endereco: &str) -> Result<Requisicao, ErroDaIa> {
+    let (prov, url, destino, local) = base(provedor_id, endereco)?;
+    let mut cabecalhos = Vec::new();
+    let url = match prov.protocolo {
+        Protocolo::Ollama => format!("{url}/api/tags"),
+        Protocolo::Anthropic => {
+            cabecalhos.push(("anthropic-version".to_string(), "2023-06-01".to_string()));
+            format!("{url}/v1/models?limit=100")
+        }
+        Protocolo::OpenAi => format!("{url}/models"),
+    };
+    let (chave_cabecalho, chave_prefixo) = chave_do(prov);
+    Ok(Requisicao {
+        metodo: "GET",
+        url,
+        cabecalhos,
+        corpo: String::new(),
+        chave_cabecalho,
+        chave_prefixo,
+        destino,
+        local,
+    })
+}
+
+// ===== a resposta ==================================================================================
+
+/// A mensagem de erro que o provedor mandou no corpo, se houver.
+fn mensagem_do_provedor(corpo: &Json) -> String {
+    match corpo.obter("error") {
+        Some(Json::Texto(t)) => t.clone(),
+        Some(e) => texto_de(e, "message"),
+        None => String::new(),
+    }
+}
+
+/// Um erro HTTP do provedor, em palavras do aluno.
+fn erro_http(prov: &Provedor, status: u16, corpo: &str) -> ErroDaIa {
+    let j = Json::ler(corpo).unwrap_or(Json::Nulo);
+    let dele = mensagem_do_provedor(&j);
+    let minusculo = dele.to_lowercase();
+    if prov.protocolo == Protocolo::Ollama
+        && (status == 404 || minusculo.contains("not found"))
+        && minusculo.contains("model")
+    {
+        return ErroDaIa::novo(
+            "modelo_ausente",
+            "Esse modelo não está instalado no Ollama. Instale com ollama pull e o nome do modelo, ou escolha outro em Preferências.",
+        );
+    }
+    if minusculo.contains("memory") {
+        return ErroDaIa::novo(
+            "sem_memoria",
+            "O computador não tem memória livre para esse modelo. Feche outros programas ou escolha um modelo menor.",
+        );
+    }
+    match status {
+        401 | 403 => ErroDaIa::novo(
+            "chave_recusada",
+            format!(
+                "O {} recusou a chave. Confira a chave em Preferências.",
+                prov.nome
+            ),
+        ),
+        404 => ErroDaIa::novo(
+            "modelo_ausente",
+            format!(
+                "O {} não encontrou esse modelo. Escolha outro em Preferências.",
+                prov.nome
+            ),
+        ),
+        429 => ErroDaIa::novo(
+            "limite",
+            format!(
+                "O {} disse que o limite de uso da sua conta foi atingido. Tente mais tarde.",
+                prov.nome
+            ),
+        ),
+        s if s >= 500 => ErroDaIa::novo(
+            "provedor_falhou",
+            format!(
+                "O {} está com problema agora (resposta {s}). Tente de novo em alguns minutos.",
+                prov.nome
+            ),
+        ),
+        s => ErroDaIa::novo(
+            "provedor_recusou",
+            if dele.is_empty() {
+                format!("O {} recusou o pedido (resposta {s}).", prov.nome)
+            } else {
+                format!("O {} recusou o pedido (resposta {s}): {dele}", prov.nome)
+            },
+        ),
+    }
+}
+
+/// A resposta do modelo já lida: o texto e se vale pedir de novo em português.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Resposta {
+    pub texto: String,
+    pub insistir: bool,
+}
+
+/// Lê a resposta HTTP do pedido de explicação.
+pub fn ler_resposta(
+    provedor_id: &str,
+    status: u16,
+    corpo: &str,
+    nivel: Nivel,
+    ja_insistiu: bool,
+) -> Result<Resposta, ErroDaIa> {
+    let prov = provedor(provedor_id)
+        .ok_or_else(|| ErroDaIa::novo("sem_provedor", "Provedor desconhecido."))?;
+    if !(200..300).contains(&status) {
+        return Err(erro_http(prov, status, corpo));
+    }
+    let j = Json::ler(corpo).map_err(|_| sem_resposta(prov))?;
+    let texto = match prov.protocolo {
+        Protocolo::Ollama => j.obter("message").map(|m| texto_de(m, "content")),
+        Protocolo::Anthropic => j.obter("content").and_then(Json::lista).map(|partes| {
+            partes
+                .iter()
+                .filter(|p| p.obter("type").and_then(Json::texto) == Some("text"))
+                .map(|p| texto_de(p, "text"))
+                .collect::<Vec<_>>()
+                .join("\n")
+        }),
+        Protocolo::OpenAi => j
+            .obter("choices")
+            .and_then(Json::lista)
+            .and_then(|c| c.first())
+            .and_then(|c| c.obter("message"))
+            .map(|m| texto_de(m, "content")),
+    }
+    .unwrap_or_default();
+    let texto = tirar_pensamento(&texto);
+    if texto.trim().is_empty() {
+        return Err(sem_resposta(prov));
+    }
+    let em_portugues = parece_portugues(&texto);
+    if !em_portugues && !ja_insistiu {
+        return Ok(Resposta {
+            texto: String::new(),
+            insistir: true,
+        });
+    }
+    Ok(Resposta {
+        texto: filtrar_pelo_nivel(texto.trim(), nivel),
+        insistir: false,
+    })
+}
+
+fn sem_resposta(prov: &Provedor) -> ErroDaIa {
+    ErroDaIa::novo(
+        "resposta_vazia",
+        format!(
+            "O {} respondeu sem texto. Tente de novo ou escolha outro modelo.",
+            prov.nome
+        ),
+    )
+}
+
+/// Tira o raciocínio que alguns modelos abertos escrevem entre `<think>` e `</think>`.
+fn tirar_pensamento(t: &str) -> String {
+    let mut s = t.to_string();
+    while let Some(i) = s.find("<think>") {
+        match s[i..].find("</think>") {
+            Some(f) => s.replace_range(i..i + f + "</think>".len(), ""),
+            None => s.truncate(i),
+        }
+    }
+    s
+}
+
+/// Os modelos que o provedor lista e o que a tela sugere.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Modelos {
+    pub modelos: Vec<String>,
+    pub sugerido: Option<String>,
+}
+
+pub fn ler_modelos(provedor_id: &str, status: u16, corpo: &str) -> Result<Modelos, ErroDaIa> {
+    let prov = provedor(provedor_id)
+        .ok_or_else(|| ErroDaIa::novo("sem_provedor", "Provedor desconhecido."))?;
+    if !(200..300).contains(&status) {
+        return Err(erro_http(prov, status, corpo));
+    }
+    let j = Json::ler(corpo).map_err(|_| sem_resposta(prov))?;
+    let (lista, campo) = match prov.protocolo {
+        Protocolo::Ollama => (j.obter("models"), "name"),
+        _ => (j.obter("data"), "id"),
+    };
+    let mut modelos: Vec<String> = lista
+        .and_then(Json::lista)
+        .unwrap_or(&[])
+        .iter()
+        .map(|m| texto_de(m, campo))
+        .filter(|m| !m.is_empty() && serve_para_conversa(m))
+        .collect();
+    modelos.dedup();
+    let sugerido = sugerir(prov, &modelos);
+    Ok(Modelos { modelos, sugerido })
+}
+
+/// Fora da lista: modelos de vetores, de imagem, de áudio e de moderação.
+fn serve_para_conversa(nome: &str) -> bool {
+    let n = nome.to_lowercase();
+    ![
+        "embed",
+        "embedding",
+        "whisper",
+        "tts",
+        "dall-e",
+        "image",
+        "moderation",
+        "transcribe",
+        "audio",
+        "realtime",
+        "rerank",
+    ]
+    .iter()
+    .any(|x| n.contains(x))
+}
+
+fn sugerir(prov: &Provedor, modelos: &[String]) -> Option<String> {
+    let leve = |m: &&String| {
+        let n = m.to_lowercase();
+        !(n.contains("mini") || n.contains("nano") || n.contains("lite"))
+    };
+    match prov.protocolo {
+        // No Ollama, um modelo de código pequeno responde rápido no notebook.
+        Protocolo::Ollama => modelos
+            .iter()
+            .find(|m| m.contains("coder"))
+            .or_else(|| modelos.first())
+            .cloned(),
+        _ => modelos
+            .iter()
+            .find(leve)
+            .or_else(|| modelos.first())
+            .cloned(),
+    }
+}
+
+/// A mensagem para quando o transporte nem conseguiu falar com o provedor.
+pub fn sem_conexao(provedor_id: &str, endereco: &str, demorou: bool) -> ErroDaIa {
+    let Some(prov) = provedor(provedor_id) else {
+        return ErroDaIa::novo("sem_provedor", "Provedor desconhecido.");
+    };
+    let onde = endereco_valido(prov, endereco)
+        .map(|u| destino(&u))
+        .unwrap_or_default();
+    if demorou {
+        return ErroDaIa::novo(
+            "demorou",
+            format!(
+                "O {} demorou demais para responder. Tente de novo; com o Ollama, um modelo menor responde mais rápido.",
+                prov.nome
+            ),
+        );
+    }
+    match prov.protocolo {
+        Protocolo::Ollama => ErroDaIa::novo(
+            "desconectado",
+            format!(
+                "O Ollama não respondeu em {}. Abra o Ollama neste computador e tente de novo.",
+                if onde.is_empty() { "127.0.0.1" } else { &onde }
+            ),
+        ),
+        _ => ErroDaIa::novo(
+            "desconectado",
+            format!(
+                "Não consegui falar com {}. Confira a conexão com a internet.",
+                if onde.is_empty() { prov.nome } else { &onde }
+            ),
+        ),
+    }
+}
+
+// ===== língua e nível ==============================================================================
+
+const PALAVRAS_PT: &[&str] = &[
+    "o",
+    "a",
+    "os",
+    "as",
+    "de",
+    "do",
+    "da",
+    "dos",
+    "das",
+    "que",
+    "não",
+    "nao",
+    "um",
+    "uma",
+    "para",
+    "com",
+    "por",
+    "se",
+    "na",
+    "no",
+    "nas",
+    "nos",
+    "é",
+    "e",
+    "em",
+    "ao",
+    "isso",
+    "você",
+    "voce",
+    "linha",
+    "variável",
+    "valor",
+    "função",
+    "quando",
+    "como",
+    "mas",
+    "porque",
+    "está",
+    "esta",
+];
+const PALAVRAS_EN: &[&str] = &[
+    "the", "is", "are", "of", "and", "to", "in", "that", "this", "it", "you", "your", "with",
+    "for", "on", "line", "variable", "value", "function", "when", "because", "should", "can", "be",
+    "an", "not", "but",
+];
+
+/// A resposta parece português (contando palavras comuns fora dos blocos de código).
+pub fn parece_portugues(t: &str) -> bool {
+    let mut pt = 0usize;
+    let mut en = 0usize;
+    let mut em_bloco = false;
+    for linha in t.lines() {
+        if linha.trim_start().starts_with("```") {
+            em_bloco = !em_bloco;
+            continue;
+        }
+        if em_bloco {
+            continue;
+        }
+        for palavra in linha
+            .split(|c: char| !c.is_alphabetic())
+            .filter(|p| !p.is_empty())
+        {
+            let p = palavra.to_lowercase();
+            if PALAVRAS_PT.contains(&p.as_str()) {
+                pt += 1;
+            }
+            if PALAVRAS_EN.contains(&p.as_str()) {
+                en += 1;
+            }
+        }
+    }
+    !(en >= 6 && en > pt * 2)
+}
+
+/// Corta o que passa do nível: em `pistas` nenhum bloco de código; em
+/// `medio`, blocos de mais de uma linha. O modelo é instruído a não mandar,
+/// mas a regra vale mesmo quando ele esquece.
+pub fn filtrar_pelo_nivel(t: &str, nivel: Nivel) -> String {
+    if nivel == Nivel::Completo {
+        return t.to_string();
+    }
+    let mut saida: Vec<String> = Vec::new();
+    let mut bloco: Option<Vec<&str>> = None;
+    let mut cortou = false;
+    for linha in t.lines() {
+        let cerca = linha.trim_start().starts_with("```");
+        match (&mut bloco, cerca) {
+            (None, true) => bloco = Some(vec![linha]),
+            (None, false) => saida.push(linha.to_string()),
+            (Some(b), false) => b.push(linha),
+            (Some(_), true) => {
+                let b = bloco.take().unwrap_or_default();
+                let corpo = b.len().saturating_sub(1);
+                if nivel == Nivel::Medio && corpo <= 1 {
+                    saida.extend(b.iter().map(|l| l.to_string()));
+                    saida.push(linha.to_string());
+                } else {
+                    cortou = true;
+                }
+            }
+        }
+    }
+    if let Some(b) = bloco {
+        // bloco sem fecho: conta como código longo
+        if nivel == Nivel::Medio && b.len() <= 2 {
+            saida.extend(b.iter().map(|l| l.to_string()));
+        } else {
+            cortou = true;
+        }
+    }
+    let mut s = saida.join("\n");
+    while s.contains("\n\n\n") {
+        s = s.replace("\n\n\n", "\n\n");
+    }
+    let mut s = s.trim().to_string();
+    if cortou {
+        if !s.is_empty() {
+            s.push_str("\n\n");
+        }
+        s.push_str(match nivel {
+            Nivel::Pistas => {
+                "(O código da resposta foi tirado porque o nível de ajuda está em Pistas.)"
+            }
+            _ => "(Um trecho de código longo foi tirado porque o nível de ajuda está em Médio.)",
+        });
+    }
+    s
+}
+
+// ===== JSON para o editor ==========================================================================
+
+/// A lista de provedores para a tela.
+pub fn provedores_json() -> Json {
+    let lista: Vec<Json> = PROVEDORES
+        .iter()
+        .map(|p| {
+            Json::objeto()
+                .com("id", p.id)
+                .com("nome", p.nome)
+                .com("endereco", p.endereco)
+                .com("chave", p.chave)
+                .com("onde_criar", p.onde_criar)
+                .com("descricao", p.descricao)
+                .com(
+                    "local",
+                    !p.endereco.is_empty() && eh_local(&destino(p.endereco)),
+                )
+        })
+        .collect();
+    Json::objeto()
+        .com("provedores", lista)
+        .com("regra_do_endereco", REGRA_DO_ENDERECO)
+}
+
+/// `ia_requisicao`: o pedido do editor vira a requisição HTTP.
+pub fn requisicao_json(pedido: &str) -> String {
+    Pedido::ler(pedido)
+        .and_then(|p| requisicao(&p))
+        .map(|r| r.json())
+        .unwrap_or_else(|e| e.json())
+        .escrever()
+}
+
+/// `ia_resposta`: lê a resposta HTTP.
+pub fn resposta_json(
+    provedor_id: &str,
+    nivel: &str,
+    corpo: &str,
+    status: f64,
+    ja_insistiu: bool,
+) -> String {
+    let status = if status.is_finite() && status > 0.0 {
+        status as u16
+    } else {
+        0
+    };
+    match ler_resposta(provedor_id, status, corpo, Nivel::ler(nivel), ja_insistiu) {
+        Ok(r) => Json::objeto()
+            .com("texto", r.texto)
+            .com("insistir", r.insistir)
+            .escrever(),
+        Err(e) => e.json().escrever(),
+    }
+}
+
+/// `ia_modelos_requisicao`.
+pub fn requisicao_modelos_json(provedor_id: &str, endereco: &str) -> String {
+    requisicao_modelos(provedor_id, endereco)
+        .map(|r| r.json())
+        .unwrap_or_else(|e| e.json())
+        .escrever()
+}
+
+/// `ia_modelos_resposta`.
+pub fn modelos_json(provedor_id: &str, corpo: &str, status: f64) -> String {
+    let status = if status.is_finite() && status > 0.0 {
+        status as u16
+    } else {
+        0
+    };
+    match ler_modelos(provedor_id, status, corpo) {
+        Ok(m) => Json::objeto()
+            .com(
+                "modelos",
+                m.modelos.into_iter().map(Json::from).collect::<Vec<_>>(),
+            )
+            .com("sugerido", m.sugerido)
+            .escrever(),
+        Err(e) => e.json().escrever(),
+    }
+}
+
+/// `ia_sem_conexao`.
+pub fn sem_conexao_json(provedor_id: &str, endereco: &str, demorou: bool) -> String {
+    sem_conexao(provedor_id, endereco, demorou)
+        .json()
+        .escrever()
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    fn pedido(provedor: &str, tipo: &str, nivel: &str) -> Pedido {
+        Pedido::ler(
+            &Json::objeto()
+                .com("tipo", tipo)
+                .com("nivel", nivel)
+                .com("provedor", provedor)
+                .com("modelo", "modelo-x")
+                .com("arquivo", "principal.gandr")
+                .com("codigo", "var x = 1\nescreva(y)\n")
+                .com(
+                    "erro",
+                    Json::objeto()
+                        .com("codigo", "E2001")
+                        .com("mensagem", "nome `y` não declarado")
+                        .com("linha", 2),
+                )
+                .com("trecho", "escreva(y)")
+                .escrever(),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn endereco_https_ou_local() {
+        let c = provedor("compativel").unwrap();
+        assert!(endereco_valido(c, "https://exemplo.dev/v1/").unwrap() == "https://exemplo.dev/v1");
+        assert!(endereco_valido(c, "http://127.0.0.1:8080/v1").is_ok());
+        assert!(endereco_valido(c, "http://localhost:1234").is_ok());
+        assert!(endereco_valido(c, "http://[::1]:1234/v1").is_ok());
+        for ruim in [
+            "http://exemplo.dev/v1",
+            "http://192.168.0.5:11434",
+            "http://localhost.exemplo.dev",
+            "ftp://127.0.0.1",
+            "127.0.0.1:11434",
+            "https://usuario@exemplo.dev",
+            "",
+        ] {
+            assert!(endereco_valido(c, ruim).is_err(), "{ruim}");
+        }
+        // sem escrever nada, o padrão do provedor vale
+        let o = provedor("ollama").unwrap();
+        assert_eq!(endereco_valido(o, "").unwrap(), "http://127.0.0.1:11434");
+        assert!(endereco_valido(o, "http://10.0.0.2:11434").is_err());
+    }
+
+    #[test]
+    fn requisicao_de_cada_protocolo() {
+        let r = requisicao(&pedido("ollama", "erro", "medio")).unwrap();
+        assert_eq!(r.url, "http://127.0.0.1:11434/api/chat");
+        assert!(r.local && r.chave_cabecalho.is_none());
+        let corpo = Json::ler(&r.corpo).unwrap();
+        assert_eq!(corpo.obter("stream").and_then(Json::logico), Some(false));
+        assert_eq!(corpo.obter("model").and_then(Json::texto), Some("modelo-x"));
+
+        let r = requisicao(&pedido("anthropic", "erro", "medio")).unwrap();
+        assert_eq!(r.url, "https://api.anthropic.com/v1/messages");
+        assert_eq!(r.chave_cabecalho, Some("x-api-key"));
+        assert_eq!(r.destino, "api.anthropic.com");
+        assert!(!r.local);
+        assert!(r
+            .cabecalhos
+            .iter()
+            .any(|(k, v)| k == "anthropic-version" && v == "2023-06-01"));
+        let corpo = Json::ler(&r.corpo).unwrap();
+        assert!(corpo
+            .obter("system")
+            .and_then(Json::texto)
+            .unwrap()
+            .contains("português do Brasil"));
+
+        let r = requisicao(&pedido("gemini", "erro", "medio")).unwrap();
+        assert_eq!(
+            r.url,
+            "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+        );
+        assert_eq!(
+            (r.chave_cabecalho, r.chave_prefixo),
+            (Some("authorization"), "Bearer ")
+        );
+
+        let mut p = pedido("compativel", "erro", "medio");
+        assert_eq!(requisicao(&p).unwrap_err().codigo, "sem_endereco");
+        p.endereco = "http://localhost:1234/v1".into();
+        assert_eq!(
+            requisicao(&p).unwrap().url,
+            "http://localhost:1234/v1/chat/completions"
+        );
+        p.modelo = " ".into();
+        assert_eq!(requisicao(&p).unwrap_err().codigo, "sem_modelo");
+    }
+
+    #[test]
+    fn o_texto_leva_o_erro_o_codigo_e_o_nivel() {
+        let p = pedido("ollama", "erro", "pistas");
+        let m = mensagem(&p);
+        assert!(m.contains("Erro E2001: nome `y` não declarado (linha 2)"));
+        assert!(m.contains("  2 | escreva(y)"));
+        // sem explicação do editor, vai a do gandr explicar
+        assert!(m.contains("O que o Gandr já explicou"));
+        let s = instrucao(&p);
+        assert!(s.contains("Não escreva código nenhum"));
+        assert!(s.contains("Resumo do Gandr"));
+        assert!(!s.contains("exercício avaliado"));
+        let d = pedido("ollama", "dica", "completo");
+        assert!(instrucao(&d).contains("nunca escreva a solução"));
+    }
+
+    #[test]
+    fn pedidos_incompletos() {
+        assert_eq!(Pedido::ler("{}").unwrap_err().codigo, "pedido_invalido");
+        assert_eq!(
+            Pedido::ler(r#"{"tipo":"erro"}"#).unwrap_err().codigo,
+            "pedido_invalido"
+        );
+        assert_eq!(
+            Pedido::ler(r#"{"tipo":"trecho","trecho":"  "}"#)
+                .unwrap_err()
+                .codigo,
+            "pedido_invalido"
+        );
+        assert!(Pedido::ler(r#"{"tipo":"dica"}"#).is_ok());
+    }
+
+    #[test]
+    fn respostas_de_cada_protocolo() {
+        let pt = "A variável y não foi declarada antes da linha 2. Confira o nome que você usou.";
+        let o = format!(r#"{{"message":{{"role":"assistant","content":"{pt}"}}}}"#);
+        assert_eq!(
+            ler_resposta("ollama", 200, &o, Nivel::Medio, false)
+                .unwrap()
+                .texto,
+            pt
+        );
+        let a = format!(r#"{{"content":[{{"type":"text","text":"{pt}"}}]}}"#);
+        assert_eq!(
+            ler_resposta("anthropic", 200, &a, Nivel::Medio, false)
+                .unwrap()
+                .texto,
+            pt
+        );
+        let c = format!(r#"{{"choices":[{{"message":{{"content":"<think>hmm</think>{pt}"}}}}]}}"#);
+        assert_eq!(
+            ler_resposta("groq", 200, &c, Nivel::Medio, false)
+                .unwrap()
+                .texto,
+            pt
+        );
+        assert_eq!(
+            ler_resposta("openai", 200, r#"{"choices":[]}"#, Nivel::Medio, false)
+                .unwrap_err()
+                .codigo,
+            "resposta_vazia"
+        );
+    }
+
+    #[test]
+    fn erros_do_provedor() {
+        let e = ler_resposta(
+            "ollama",
+            404,
+            r#"{"error":"model 'qwen' not found, try pulling it first"}"#,
+            Nivel::Medio,
+            false,
+        )
+        .unwrap_err();
+        assert_eq!(e.codigo, "modelo_ausente");
+        let e = ler_resposta(
+            "anthropic",
+            401,
+            r#"{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}"#,
+            Nivel::Medio,
+            false,
+        )
+        .unwrap_err();
+        assert_eq!(e.codigo, "chave_recusada");
+        assert!(e.mensagem.contains("Claude"));
+        assert_eq!(
+            ler_resposta("openai", 429, "{}", Nivel::Medio, false)
+                .unwrap_err()
+                .codigo,
+            "limite"
+        );
+        let e = ler_resposta(
+            "mistral",
+            400,
+            r#"{"error":{"message":"bad"}}"#,
+            Nivel::Medio,
+            false,
+        )
+        .unwrap_err();
+        assert!(e.mensagem.ends_with(": bad"));
+        assert_eq!(sem_conexao("ollama", "", false).codigo, "desconectado");
+        assert!(sem_conexao("ollama", "", false)
+            .mensagem
+            .contains("127.0.0.1"));
+        assert_eq!(sem_conexao("openai", "", true).codigo, "demorou");
+    }
+
+    #[test]
+    fn insiste_uma_vez_quando_vem_em_ingles() {
+        let en = "The variable y is not declared. You should declare it before you use it in the function, because the value is not known.";
+        let c = format!(r#"{{"choices":[{{"message":{{"content":"{en}"}}}}]}}"#);
+        let r = ler_resposta("openai", 200, &c, Nivel::Medio, false).unwrap();
+        assert!(r.insistir && r.texto.is_empty());
+        // na segunda vez a resposta passa como veio
+        let r = ler_resposta("openai", 200, &c, Nivel::Medio, true).unwrap();
+        assert!(!r.insistir && r.texto == en);
+        assert!(parece_portugues(
+            "Use `para i de 1 até n` no lugar do while do C."
+        ));
+    }
+
+    #[test]
+    fn o_nivel_corta_o_codigo() {
+        let t = "Falta declarar.\n\n```gandr\nvar y = 0\nescreva(y)\n```\n\nE depois:\n```gandr\nvar z = 1\n```";
+        let p = filtrar_pelo_nivel(t, Nivel::Pistas);
+        assert!(!p.contains("```") && p.contains("Falta declarar.") && p.contains("Pistas"));
+        let m = filtrar_pelo_nivel(t, Nivel::Medio);
+        assert!(!m.contains("escreva(y)") && m.contains("var z = 1") && m.contains("Médio"));
+        assert_eq!(filtrar_pelo_nivel(t, Nivel::Completo), t);
+        assert_eq!(filtrar_pelo_nivel("Só texto.", Nivel::Pistas), "Só texto.");
+    }
+
+    #[test]
+    fn modelos_e_sugestao() {
+        let o = r#"{"models":[{"name":"nomic-embed-text"},{"name":"llama3.2:3b"},{"name":"qwen2.5-coder:7b"}]}"#;
+        let m = ler_modelos("ollama", 200, o).unwrap();
+        assert_eq!(m.modelos, vec!["llama3.2:3b", "qwen2.5-coder:7b"]);
+        assert_eq!(m.sugerido.as_deref(), Some("qwen2.5-coder:7b"));
+        let a =
+            r#"{"data":[{"id":"modelo-mini"},{"id":"modelo-grande"},{"id":"text-embedding-3"}]}"#;
+        let m = ler_modelos("openai", 200, a).unwrap();
+        assert_eq!(m.modelos, vec!["modelo-mini", "modelo-grande"]);
+        assert_eq!(m.sugerido.as_deref(), Some("modelo-grande"));
+        assert_eq!(
+            ler_modelos("anthropic", 401, "{}").unwrap_err().codigo,
+            "chave_recusada"
+        );
+        let r = requisicao_modelos("anthropic", "").unwrap();
+        assert_eq!(r.url, "https://api.anthropic.com/v1/models?limit=100");
+        assert_eq!(r.metodo, "GET");
+    }
+
+    #[test]
+    fn json_para_o_editor() {
+        let j = Json::ler(&provedores_json().escrever()).unwrap();
+        let lista = j.obter("provedores").and_then(Json::lista).unwrap();
+        assert_eq!(lista.len(), PROVEDORES.len());
+        assert_eq!(lista[0].obter("local").and_then(Json::logico), Some(true));
+        assert_eq!(lista[1].obter("local").and_then(Json::logico), Some(false));
+        let e = requisicao_json(r#"{"tipo":"dica","provedor":"nada"}"#);
+        assert!(e.contains("\"sem_provedor\""));
+    }
+}

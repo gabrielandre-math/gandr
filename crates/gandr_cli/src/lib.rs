@@ -28,6 +28,7 @@ pub mod executavel;
 pub mod exercicio;
 pub mod fluxo_vivo;
 pub mod grafico;
+pub mod ia;
 pub mod json;
 pub mod lsp;
 pub mod mesa;

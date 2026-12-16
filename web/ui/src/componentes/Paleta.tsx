@@ -1,13 +1,14 @@
 // Paleta de comandos (Ctrl/Cmd+K): ações, arquivos, painéis e exemplos.
 import { Command } from 'cmdk';
 import * as D from '@radix-ui/react-dialog';
-import { Play, Footprints, Wand2, Share2, Languages, FilePlus, FolderPlus, FolderOpen, Download, Upload, FileText, SunMoon, SlidersHorizontal, PanelBottom, BookOpen, FlaskConical, Search, GraduationCap, FolderInput, Palette, Rows3, PanelTop, Compass } from 'lucide-react';
+import { Play, Footprints, Wand2, Share2, Languages, FilePlus, FolderPlus, FolderOpen, Download, Upload, FileText, SunMoon, SlidersHorizontal, PanelBottom, BookOpen, FlaskConical, Search, GraduationCap, FolderInput, Palette, Rows3, PanelTop, Compass, MessageCircleQuestion } from 'lucide-react';
 import { useEstado, definir, type Aba } from '../estado';
 import * as c from '../controle';
 import { Atalho } from './ui';
 import { teclaCtrl } from '../util';
 import { useEffect, useState } from 'react';
 import { abrirAprender } from '../aprender/estado';
+import { iaDisponivel } from '../ia';
 
 /** Os tópicos do Aprender, carregados na primeira vez que a paleta abre. */
 function useTopicosAprender(aberta: boolean) {
@@ -38,6 +39,7 @@ export function Paleta() {
   const exemplos = useEstado((s) => s.exemplos);
   const emExercicio = useEstado((s) => s.emExercicio);
   const pref = useEstado((s) => s.preferencias);
+  const ia = useEstado((s) => iaDisponivel(s));
   const topicos = useTopicosAprender(aberta);
   const fechar = () => definir({ paleta: false });
   const fazer = (f: () => unknown) => () => {
@@ -76,6 +78,8 @@ export function Paleta() {
                 <Item valor="formatar código" icone={<Wand2 size={15} />} teclas={['Shift', 'Alt', 'F']} onSelect={fazer(c.formatar)}>Formatar o código</Item>
                 <Item valor="rodar testes do projeto" icone={<FlaskConical size={15} />} onSelect={fazer(() => c.rodarTestesDoProjeto(false, ''))}>Rodar os testes do projeto</Item>
                 {emExercicio && <Item valor="testar exercício" icone={<GraduationCap size={15} />} onSelect={fazer(c.testarExercicio)}>Testar o exercício</Item>}
+                {ia && <Item valor="explicar trecho selecionado ia" icone={<MessageCircleQuestion size={15} />} teclas={['Alt', 'E']} onSelect={fazer(c.explicarTrechoComIa)}>Explicar com IA o trecho selecionado</Item>}
+                {ia && emExercicio && <Item valor="dica exercício ia" icone={<MessageCircleQuestion size={15} />} onSelect={fazer(c.pedirDica)}>Pedir uma dica do exercício à IA</Item>}
                 <Item valor="compartilhar link" icone={<Share2 size={15} />} onSelect={fazer(() => definir({ dialogo: { tipo: 'compartilhar' } }))}>Compartilhar por link</Item>
                 <Item valor="traduzir python javascript" icone={<Languages size={15} />} onSelect={fazer(() => definir({ dialogo: { tipo: 'traducao' } }))}>Ver em Python ou JavaScript</Item>
               </Command.Group>
