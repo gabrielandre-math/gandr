@@ -2305,9 +2305,8 @@ impl Vm {
                     let mut s = String::new();
                     salvar!();
                     for p in &partes {
-                        match p {
-                            Valor::Texto(t) => s.push_str(t),
-                            v => s.push_str(&tentar!(self.exibir_r(v))),
+                        if !valor::exibir_simples_em(&mut s, p) {
+                            s.push_str(&tentar!(self.exibir_r(p)));
                         }
                     }
                     self.pilha.push(Valor::texto(&s));
@@ -2664,12 +2663,7 @@ pub fn aritmetica(op: Op, a: &Valor, b: &Valor) -> Resultado<Valor> {
         (Op::Soma, Inteiro(x), Inteiro(y)) => Inteiro(x.checked_add(*y).ok_or_else(estouro)?),
         (Op::Sub, Inteiro(x), Inteiro(y)) => Inteiro(x.checked_sub(*y).ok_or_else(estouro)?),
         (Op::Mul, Inteiro(x), Inteiro(y)) => Inteiro(x.checked_mul(*y).ok_or_else(estouro)?),
-        (Op::Soma, Texto(x), Texto(y)) => {
-            let mut s = String::with_capacity(x.len() + y.len());
-            s.push_str(x);
-            s.push_str(y);
-            Valor::texto(&s)
-        }
+        (Op::Soma, Texto(x), Texto(y)) => Valor::texto_concatenado(x, y),
         (Op::Soma, Vetor(x), Vetor(y)) => {
             let mut v = x.borrow().clone();
             v.extend(y.borrow().iter().cloned());

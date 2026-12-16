@@ -219,6 +219,13 @@ iguais aos de antes nos 11 programas, com e sem o código nativo:
   chamada comum, sem pôr a função e os argumentos na pilha. Closures que
   capturam variáveis seguem no interpretador. `funcoes` foi de 330 para
   210 ms e de 2,96 para 1,73 bilhão de instruções.
+- **Textos:** `a + b` copia cada texto uma vez só, direto para o texto
+  novo; números, lógicos e textos dentro de `"${...}"` e em `juntar()` são
+  escritos sem textos intermediários; e `para cada c em texto` separa um
+  texto só de ASCII sem passar pelas regras de grafemas. `textos` foi de
+  207 para 191 ms e de 2,70 para 2,23 bilhões de instruções. O que resta é
+  sobretudo a cópia de `s = s + ...` num laço, que cresce com o quadrado do
+  tamanho, como em toda linguagem de textos imutáveis.
 
 `ordenacao` foi de 591 para 330 ms (Python 402) e de 7,3 para 3,0 bilhões
 de instruções (callgrind); nenhum outro programa executa mais instruções.

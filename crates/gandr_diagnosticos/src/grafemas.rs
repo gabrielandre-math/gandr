@@ -302,6 +302,23 @@ fn categoria(ch: char) -> Cat {
 
 /// Posições (em bytes) onde cada grafema começa, mais o tamanho do texto no fim.
 pub fn limites(texto: &str) -> Vec<usize> {
+    if texto.is_ascii() {
+        // em ASCII cada caractere é um grafema, menos o par CR LF (GB3)
+        let b = texto.as_bytes();
+        let mut r = Vec::with_capacity(b.len() + 1);
+        for i in 0..b.len() {
+            if !(b[i] == b'\n' && i > 0 && b[i - 1] == b'\r') {
+                r.push(i);
+            }
+        }
+        r.push(b.len());
+        return r;
+    }
+    limites_unicode(texto)
+}
+
+/// [`limites`] pelas regras completas, para qualquer texto.
+fn limites_unicode(texto: &str) -> Vec<usize> {
     let mut r = Vec::with_capacity(texto.len() + 1);
     let mut anterior: Option<Cat> = None;
     // GB11: estamos dentro de "Pictográfico Estende*" (e talvez ZWJ no fim)?
@@ -376,6 +393,20 @@ pub fn posicao_do_byte(texto: &str, byte: usize) -> usize {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn ascii_pelo_atalho_igual_as_regras_completas() {
+        let pedacos = ["a", "\r", "\n", "\t", " ", "~", "\u{7f}", "0"];
+        for a in pedacos {
+            for b in pedacos {
+                for c in pedacos {
+                    let t = format!("{a}{b}{c}");
+                    assert_eq!(limites(&t), limites_unicode(&t), "{t:?}");
+                }
+            }
+        }
+        assert_eq!(limites(""), limites_unicode(""));
+    }
 
     #[test]
     fn exemplos_da_especificacao() {
