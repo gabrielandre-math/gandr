@@ -8,7 +8,7 @@
 
 import { invoke } from '@tauri-apps/api/core';
 import { NATIVO } from './nativo';
-import { definir, ler, type NivelIa, type ProvedorIa, type RespostaIa } from './estado';
+import { definir, ler, type ContasIa, type NivelIa, type ProvedorIa, type RespostaIa } from './estado';
 
 type ChamarNucleo = (op: string, ...args: unknown[]) => Promise<any>;
 let nucleo: ChamarNucleo | null = null;
@@ -28,8 +28,13 @@ async function carregarProvedores() {
   if (!nucleo) return;
   try {
     const r = await nucleo('iaProvedores');
-    definir({ iaProvedores: r.provedores as ProvedorIa[] });
-    if (NATIVO) for (const p of r.provedores as ProvedorIa[]) if (p.chave || p.id === 'compativel') void lerFinalDaChave(p.id);
+    // a conta do plano precisa do app: a página não recebe a volta da entrada
+    const lista = (r.provedores as ProvedorIa[]).filter((p) => NATIVO || !p.conta);
+    definir({ iaProvedores: lista });
+    if (NATIVO) {
+      for (const p of lista) if (p.chave || p.id === 'compativel') void lerFinalDaChave(p.id);
+      void lerContaChatGpt();
+    }
   } catch {
     /* sem núcleo, sem lista: a parte da IA em Preferências fica vazia */
   }
@@ -84,6 +89,76 @@ export async function apagarChave(provedor: string) {
   if (NATIVO) await invoke('ia_chave_apagar', { provedor }).catch(() => {});
   chavesDaAba.delete(provedor);
   definir({ iaFinais: { ...ler().iaFinais, [provedor]: null } });
+}
+
+// ===== contas dos planos (só no app) =============================================================
+
+function contas(mudar: Partial<ContasIa>) {
+  definir({ iaContas: { ...ler().iaContas, ...mudar } });
+}
+
+async function lerContaChatGpt() {
+  try {
+    contas({ chatgpt: JSON.parse(await invoke<string>('ia_chatgpt_estado')) });
+  } catch {
+    contas({ chatgpt: null });
+  }
+}
+
+const RESULTADOS_DA_ENTRADA: Record<string, string> = {
+  'sem-plano': 'A conta entrou, mas o uso do plano não foi liberado para o gandr. Entre de novo e aceite o uso do plano.',
+  recusado: 'A entrada foi recusada no navegador.',
+  cancelado: '',
+  expirado: 'A entrada passou do tempo. Tente de novo.',
+  'outra-conta': 'O navegador entrou com outra conta. Use Entrar com outra conta.',
+  incompleto: 'A entrada não terminou. Tente de novo.',
+  erro: 'A entrada não deu certo. Tente de novo.',
+};
+
+/** Entra com a conta do ChatGPT pelo navegador do sistema. */
+export async function entrarChatGpt(outra = false) {
+  if (!NATIVO || ler().iaProva) return;
+  contas({ entrando: true, nota: '' });
+  try {
+    const r = JSON.parse(await invoke<string>('ia_chatgpt_entrar', { outra }));
+    const nota = r.erro ? r.erro.mensagem : r.resultado === 'ok' ? '' : (RESULTADOS_DA_ENTRADA[r.resultado] ?? RESULTADOS_DA_ENTRADA.erro);
+    contas({ entrando: false, nota });
+  } catch (e) {
+    contas({ entrando: false, nota: String(e) });
+  }
+  await lerContaChatGpt();
+}
+
+export function cancelarEntrada() {
+  if (NATIVO) void invoke('ia_chatgpt_cancelar').catch(() => {});
+}
+
+export async function sairChatGpt() {
+  if (!NATIVO) return;
+  try {
+    await invoke('ia_chatgpt_sair');
+    contas({ nota: '' });
+  } catch (e) {
+    contas({ nota: String(e) });
+  }
+  definir({ iaModelos: { provedor: '', lista: [], erro: '', buscando: false } });
+  await lerContaChatGpt();
+}
+
+export function abrirUsoDoChatGpt() {
+  if (NATIVO) void invoke('ia_chatgpt_uso').catch(() => {});
+}
+
+/** Pergunta ao Claude Code deste computador como ele entrou. */
+export async function conferirClaudeCode() {
+  if (!NATIVO || ler().iaProva) return;
+  contas({ claude: null });
+  try {
+    const r = JSON.parse(await invoke<string>('ia_claude_code_estado'));
+    contas({ claude: r.erro ? { instalado: false, pronto: false, nota: r.erro.mensagem } : r });
+  } catch (e) {
+    contas({ claude: { instalado: false, pronto: false, nota: String(e) } });
+  }
 }
 
 // ===== modo prova ================================================================================
@@ -179,13 +254,13 @@ async function avisarDestino(confirmar: (titulo: string, texto: string, botao: s
   const p = provedorAtual();
   if (!p) return false;
   const endereco = ler().preferencias.iaEndereco.trim() || p.endereco;
-  const destino = hospedeiro(endereco);
+  const destino = p.id === 'claude-plano' ? 'api.anthropic.com' : hospedeiro(endereco);
   if (['127.0.0.1', 'localhost', '::1'].includes(destino)) return true;
   const marca = `${p.id} ${destino}`;
   if (ler().preferencias.iaAvisados.includes(marca)) return true;
   const sim = await confirmar(
     `Enviar para ${destino || p.nome}?`,
-    `O arquivo aberto e o erro (ou o trecho, ou o enunciado do exercício) vão para ${destino || 'o endereço escolhido'}, do provedor ${p.nome}, com a sua chave. Nada mais sai do computador. Com o Ollama, tudo fica nesta máquina.`,
+    `O arquivo aberto e o erro (ou o trecho, ou o enunciado do exercício) vão para ${destino || 'o endereço escolhido'}, do provedor ${p.nome}, ${p.conta ? 'pelo seu plano' : 'com a sua chave'}. Nada mais sai do computador. Com o Ollama, tudo fica nesta máquina.`,
     'Enviar',
     false,
   );

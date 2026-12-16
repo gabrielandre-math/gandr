@@ -15,6 +15,9 @@ O que muda em relação ao navegador:
 - **Ajuda da IA.** Quem envia o pedido é o app (em Rust), não a página: a página não tem permissão de rede. A chave fica no cofre
   do sistema (Chaves do macOS, Gerenciador de Credenciais do Windows ou o chaveiro do Linux), nunca num arquivo do projeto, e a
   tela só mostra os quatro últimos caracteres. Um `http://` só é aceito para `127.0.0.1` ou `localhost`.
+- **Plano em vez de chave.** O ChatGPT entra pela página da OpenAI no navegador (PKCE, volta em `127.0.0.1`); só o token de
+  renovação vai para o cofre. O Claude vai pelo Claude Code instalado, com o login da pessoa, rodado numa pasta vazia sem
+  ferramentas; o app não guarda token do Claude.
 - **Modo prova.** Um exercício com `modo_prova = true`, a opção `--prova` ou `GANDR_PROVA=1` desligam a IA até o app fechar: o
   envio é recusado antes de abrir conexão, e `prova.log`, na pasta de dados do app, guarda o horário e o exercício.
 

@@ -5536,3 +5536,18 @@ textarea.insp-entrada {
 .nota-erro {
   color: var(--erro);
 }
+.linha-conta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-size: 13px;
+  color: var(--texto-2);
+}
+.linha-conta > span:first-child {
+  margin-right: auto;
+}
+.linha-conta strong {
+  color: var(--texto);
+  font-weight: 600;
+}

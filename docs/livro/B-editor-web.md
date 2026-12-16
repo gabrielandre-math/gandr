@@ -102,6 +102,18 @@ Gerenciador de Credenciais do Windows, o chaveiro do Linux) e o envio é feito
 pelo próprio app; no navegador, a chave fica só na memória da aba e some ao
 recarregar.
 
+No app de computador também dá para usar o plano que você já paga, sem chave:
+
+- **ChatGPT**: o botão **Continuar com o ChatGPT** abre o navegador na página
+  de entrada da OpenAI. Depois que você entra, o app guarda só o token de
+  renovação no cofre do sistema; o de acesso fica na memória. **Sair** revoga
+  a entrada, e **Gerenciar uso** abre a página de uso do seu plano.
+- **Claude Code**: o app chama o Claude Code instalado no seu computador, com
+  o login que você fez nele (`claude` e depois `/login`). O app não vê nem
+  guarda o token do Claude; o uso conta no limite do seu plano.
+
+No navegador, só a chave de API e o Ollama.
+
 Num exercício com `modo_prova = true` (apêndice F), a ajuda não existe: os
 botões não são montados, o app recusa qualquer envio antes de abrir conexão e
 anota em `prova.log` que a IA estava desligada. Um teste do app confirma que,

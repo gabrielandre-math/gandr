@@ -43,6 +43,9 @@ serde_json = "1"
 # núcleo (gandr_cli::ia), sem dependências.
 gandr_cli = { path = "../../crates/gandr_cli" }
 reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
+# Entrada com a conta do ChatGPT: o desafio do PKCE e os valores aleatórios.
+sha2 = "0.10"
+getrandom = "0.3"
 keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
 
 [profile.release]
