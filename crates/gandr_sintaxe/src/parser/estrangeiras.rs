@@ -36,7 +36,7 @@ impl Parser<'_> {
         if !eh {
             return None;
         }
-        self.avancar();
+        self.pular();
         let i = self.declaracao();
         let id = match &i.tipo {
             InstrK::Var {

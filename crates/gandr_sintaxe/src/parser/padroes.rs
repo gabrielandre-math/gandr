@@ -45,11 +45,11 @@ impl<'a> Parser<'a> {
         let inicio = self.olhar_span();
         match self.olhar().clone() {
             Tk::Nome(n) if n == "_" => {
-                self.avancar();
+                self.pular();
                 Ok(Padrao::Curinga(inicio))
             }
             Tk::AbreParen => {
-                let abre = self.avancar().span;
+                let abre = self.pular();
                 self.ignora_nl += 1;
                 let mut itens = Vec::new();
                 let mut virgula = false;
@@ -75,20 +75,20 @@ impl<'a> Parser<'a> {
 
     /// `[a, b, ...resto]`
     fn padrao_vetor(&mut self) -> R<Padrao> {
-        let abre = self.avancar().span;
+        let abre = self.pular();
         self.ignora_nl += 1;
         let mut itens = Vec::new();
         let mut resto: Option<RestoPadrao> = None;
         while !self.eh(&Tk::FechaColchete) {
             if self.eh(&Tk::Reticencias) {
-                let s = self.avancar().span;
+                let s = self.pular();
                 let decl = match self.olhar().clone() {
                     Tk::Nome(n) if n == "_" => {
-                        self.avancar();
+                        self.pular();
                         None
                     }
                     Tk::Nome(n) => {
-                        let sn = self.avancar().span;
+                        let sn = self.pular();
                         Some(Decl {
                             id: self.novo_id(),
                             nome: n,
@@ -144,7 +144,7 @@ impl<'a> Parser<'a> {
             // `texto t`, `Gato g`, `Gato _`
             Some(Tk::Nome(n)) => {
                 let tipo = self.tipo_padrao(j)?;
-                let s = self.avancar().span;
+                let s = self.pular();
                 let decl = if n == "_" {
                     None
                 } else {
@@ -218,14 +218,14 @@ impl<'a> Parser<'a> {
                     .join("."),
             )
         };
-        let abre = self.avancar().span;
+        let abre = self.pular();
         self.ignora_nl += 1;
         let mut campos = Vec::new();
         while !self.eh(&Tk::FechaParen) {
             let nome_campo = match (self.olhar().clone(), self.olhar_adiante(1).clone()) {
                 (Tk::Nome(n), Tk::DoisPontos) if n != "_" => {
-                    let s = self.avancar().span;
-                    self.avancar();
+                    let s = self.pular();
+                    self.pular();
                     Some((n, s))
                 }
                 _ => None,
@@ -258,7 +258,7 @@ impl<'a> Parser<'a> {
             Tk::PontoPontoIgual => true,
             _ => return Ok(Padrao::Valor(a)),
         };
-        self.avancar();
+        self.pular();
         let b = self.aditiva()?;
         let span = a.span.juntar(b.span);
         Ok(Padrao::Intervalo {
@@ -271,7 +271,7 @@ impl<'a> Parser<'a> {
 
     /// `se var padrão = valor { } senão { }`, depois do `se`.
     pub(super) fn se_var(&mut self, inicio: Span) -> R<Instr> {
-        self.avancar(); // var
+        self.pular(); // var
         let padrao = self.padrao()?;
         self.esperar(Tk::Atribui, "`=` e o valor a casar com o padrão")?;
         let valor = self.expressao()?;
@@ -279,7 +279,7 @@ impl<'a> Parser<'a> {
         let salvo = self.pos;
         self.pular_quebras();
         let senao = if self.eh(&Tk::Senao) {
-            self.avancar();
+            self.pular();
             if self.eh(&Tk::Se) {
                 Some(Box::new(self.se()?))
             } else {
@@ -308,7 +308,7 @@ impl<'a> Parser<'a> {
 
     /// `enquanto var padrão = valor { }`, depois do `enquanto`.
     pub(super) fn enquanto_var(&mut self, inicio: Span, rotulo: Option<Rotulo>) -> R<Instr> {
-        self.avancar(); // var
+        self.pular(); // var
         let padrao = self.padrao()?;
         self.esperar(Tk::Atribui, "`=` e o valor a casar com o padrão")?;
         let valor = self.expressao()?;
