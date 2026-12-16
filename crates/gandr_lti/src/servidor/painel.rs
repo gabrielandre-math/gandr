@@ -624,6 +624,10 @@ impl Servidor {
                 .and_then(|x| x.lista())
                 .unwrap_or_default()
             {
+                // duas respostas que só seguem a solução de referência não são um caso para olhar
+                if par.obter("como_gabarito").and_then(|x| x.logico()) == Some(true) {
+                    continue;
+                }
                 let s = par
                     .obter("semelhanca")
                     .and_then(|x| x.numero())
@@ -793,10 +797,16 @@ impl LinhaDaProva {
     fn suspeitas(&self) -> Vec<String> {
         let mut v = Vec::new();
         if self.colagens > 0 {
-            v.push(format!("{} colagem(ns) de fora recusada(s)", self.colagens));
+            v.push(match self.colagens {
+                1 => "tentou colar texto de fora 1 vez".to_string(),
+                n => format!("tentou colar texto de fora {n} vezes"),
+            });
         }
         if self.saidas > 0 {
-            v.push(format!("saiu da janela {} vez(es)", self.saidas));
+            v.push(match self.saidas {
+                1 => "saiu da janela 1 vez".to_string(),
+                n => format!("saiu da janela {n} vezes"),
+            });
         }
         if self.semelhanca >= SEMELHANCA_SUSPEITA {
             v.push(format!(
@@ -1172,6 +1182,6 @@ mod testes {
         assert!(texto.contains("la\\347os"));
         let csv = relatorio_csv(&pv, &linhas[..2]);
         assert!(csv.contains("Érica Paiva 0;7,5 de 10;7,5;"));
-        assert!(csv.contains("1 colagem(ns) de fora recusada(s)"));
+        assert!(csv.contains("tentou colar texto de fora 1 vez"));
     }
 }
