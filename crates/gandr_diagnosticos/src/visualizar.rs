@@ -210,6 +210,8 @@ pub struct Visualizar {
     pub forma: &'static Forma,
     /// Opção (nome sem acento) e o campo que ela nomeia.
     pub campos: Vec<(&'static str, String)>,
+    /// A forma veio dos nomes dos campos (sem `@visualizar` na classe).
+    pub inferida: bool,
 }
 
 impl Visualizar {
@@ -238,7 +240,11 @@ impl Visualizar {
             campos.retain(|(x, _)| *x != o.nome);
             campos.push((o.nome, v.clone()));
         }
-        Ok(Visualizar { forma: f, campos })
+        Ok(Visualizar {
+            forma: f,
+            campos,
+            inferida: false,
+        })
     }
 
     /// Lê o texto de um decorador como a reflexão guarda:
@@ -302,6 +308,130 @@ impl Visualizar {
         Visualizar::de_pares(&pares).ok()
     }
 
+    /// A forma de uma classe sem `@visualizar`, pelos nomes dela e dos
+    /// campos: o nó de uma lista ou árvore (`valor` e `próximo`, `esquerda`,
+    /// `direita`...), a lista ligada (`cabeça`), a árvore (`raiz`), a pilha, a
+    /// fila, o deque e o heap (um vetor `itens` numa classe com esse nome), a
+    /// tabela hash (`baldes`), o grafo (`adjacência`) e a união e busca. Sem
+    /// sinal claro, nada: um desenho errado ensina mais errado que nenhum.
+    pub fn inferir(classe: &str, campos: &[&str]) -> Option<Visualizar> {
+        let junto = |s: &str| normal(s).replace('_', "");
+        let nome = junto(classe);
+        let achar = |opcoes: &[&str]| -> Option<String> {
+            campos
+                .iter()
+                .find(|c| opcoes.contains(&junto(c).as_str()))
+                .map(|c| c.to_string())
+        };
+        let monta = |forma_: &str, pares: Vec<(&str, String)>| -> Option<Visualizar> {
+            let mut todos: Vec<(String, String)> = vec![("como".into(), forma_.into())];
+            todos.extend(pares.into_iter().map(|(o, c)| (o.to_string(), c)));
+            let mut v = Visualizar::de_pares(&todos).ok()?;
+            v.inferida = true;
+            Some(v)
+        };
+        let tem_no_nome = |partes: &[&str]| partes.iter().any(|p| nome.contains(p));
+
+        // nó: pelo menos uma ligação para outro nó
+        let proximo = achar(&["proximo", "prox", "next", "seguinte", "sucessor"]);
+        let anterior = achar(&["anterior", "ant", "prev", "previous", "antecessor"]);
+        let esquerda = achar(&["esquerda", "esq", "left", "filhoesquerdo", "filhoesq"]);
+        let direita = achar(&["direita", "dir", "right", "filhodireito", "filhodir"]);
+        let filhos = achar(&["filhos", "children"]);
+        let ligacoes = [&proximo, &anterior, &esquerda, &direita, &filhos];
+        if ligacoes.iter().any(|l| l.is_some()) {
+            let valor = achar(&[
+                "valor", "dado", "dados", "info", "chave", "item", "elemento", "conteudo", "val",
+                "data", "key", "value",
+            ])
+            .or_else(|| {
+                campos
+                    .iter()
+                    .find(|c| !ligacoes.iter().any(|l| l.as_deref() == Some(**c)))
+                    .map(|c| c.to_string())
+            });
+            let mut pares = Vec::new();
+            for (o, c) in [
+                ("valor", valor),
+                ("proximo", proximo),
+                ("anterior", anterior),
+                ("esquerda", esquerda),
+                ("direita", direita),
+                ("filhos", filhos),
+            ] {
+                if let Some(c) = c {
+                    pares.push((o, c));
+                }
+            }
+            return monta("nó", pares);
+        }
+
+        if let Some(raiz) = achar(&["raiz", "root"]) {
+            return monta("árvore", vec![("raiz", raiz)]);
+        }
+        let lista = tem_no_nome(&["lista", "list", "encadead", "ligada"]);
+        let cabeca = achar(&["cabeca", "head"]).or_else(|| {
+            lista
+                .then(|| achar(&["inicio", "primeiro", "first"]))
+                .flatten()
+        });
+        if let Some(cabeca) = cabeca {
+            if tem_no_nome(&["dupla", "duplamente", "double", "doubly"]) {
+                let mut pares = vec![("inicio", cabeca)];
+                if let Some(fim) = achar(&["cauda", "tail", "fim", "ultimo", "last"]) {
+                    pares.push(("fim", fim));
+                }
+                return monta("lista_dupla", pares);
+            }
+            return monta("lista", vec![("inicio", cabeca)]);
+        }
+        if let Some(itens) = achar(&[
+            "itens",
+            "elementos",
+            "dados",
+            "valores",
+            "vetor",
+            "array",
+            "items",
+            "elements",
+        ]) {
+            let forma_ = if tem_no_nome(&["pilha", "stack"]) {
+                "pilha"
+            } else if tem_no_nome(&["deque"]) {
+                "deque"
+            } else if tem_no_nome(&["heap", "prioridade", "priority"]) {
+                "heap"
+            } else if tem_no_nome(&["fila", "queue"]) {
+                "fila"
+            } else {
+                return None;
+            };
+            return monta(forma_, vec![("itens", itens)]);
+        }
+        if let Some(baldes) = achar(&["baldes", "buckets"]) {
+            return monta("tabela_hash", vec![("baldes", baldes)]);
+        }
+        if let Some(adj) = achar(&[
+            "adjacencia",
+            "adj",
+            "vizinhos",
+            "listaadjacencia",
+            "adjacency",
+        ]) {
+            let mut pares = vec![("adjacencia", adj)];
+            if let Some(d) = achar(&["dirigido", "direcionado", "orientado", "directed"]) {
+                pares.push(("dirigido", d));
+            }
+            return monta("grafo", pares);
+        }
+        if tem_no_nome(&["uniao", "union", "disjunt"]) {
+            if let Some(pai) = achar(&["pai", "pais", "parent"]) {
+                return monta("união_busca", vec![("pai", pai)]);
+            }
+        }
+        None
+    }
+
     /// O nome do campo da opção, se houver.
     pub fn campo(&self, opcao: &str) -> Option<&str> {
         self.campos
@@ -335,5 +465,83 @@ mod testes {
             Visualizar::de_pares(&[("como".into(), "pilha".into()), ("raiz".into(), "x".into())])
                 .unwrap_err();
         assert!(e.contains("não tem a opção"), "{e}");
+    }
+
+    #[test]
+    fn infere_pelos_nomes_dos_campos() {
+        let no = Visualizar::inferir("No", &["valor", "esquerda", "direita"]).unwrap();
+        assert_eq!(no.forma.nome, "nó");
+        assert!(no.inferida);
+        assert_eq!(no.campo("esquerda"), Some("esquerda"));
+        let cel = Visualizar::inferir("Celula", &["dado", "prox"]).unwrap();
+        assert_eq!(
+            (cel.campo("valor"), cel.campo("proximo")),
+            (Some("dado"), Some("prox"))
+        );
+        let arv = Visualizar::inferir("ArvoreBusca", &["raiz", "tamanho"]).unwrap();
+        assert_eq!(
+            (arv.forma.nome, arv.campo("raiz")),
+            ("árvore", Some("raiz"))
+        );
+        assert_eq!(
+            Visualizar::inferir("MinhaLista", &["cabeça"])
+                .unwrap()
+                .forma
+                .nome,
+            "lista"
+        );
+        assert_eq!(
+            Visualizar::inferir("ListaDupla", &["inicio", "fim"])
+                .unwrap()
+                .forma
+                .nome,
+            "lista_dupla"
+        );
+        assert_eq!(
+            Visualizar::inferir("PilhaDeTexto", &["itens"])
+                .unwrap()
+                .forma
+                .nome,
+            "pilha"
+        );
+        assert_eq!(
+            Visualizar::inferir("FilaDeEspera", &["elementos"])
+                .unwrap()
+                .forma
+                .nome,
+            "fila"
+        );
+        assert_eq!(
+            Visualizar::inferir("HeapMinimo", &["dados"])
+                .unwrap()
+                .forma
+                .nome,
+            "heap"
+        );
+        assert_eq!(
+            Visualizar::inferir("Tabela", &["baldes", "n"])
+                .unwrap()
+                .forma
+                .nome,
+            "tabela_hash"
+        );
+        assert_eq!(
+            Visualizar::inferir("Mapa", &["adjacência"])
+                .unwrap()
+                .forma
+                .nome,
+            "grafo"
+        );
+        assert_eq!(
+            Visualizar::inferir("UniaoBusca", &["pai"])
+                .unwrap()
+                .forma
+                .nome,
+            "união_busca"
+        );
+        // sem sinal claro, nada
+        assert!(Visualizar::inferir("Evento", &["inicio", "fim"]).is_none());
+        assert!(Visualizar::inferir("Pessoa", &["nome", "pai"]).is_none());
+        assert!(Visualizar::inferir("Carrinho", &["itens"]).is_none());
     }
 }

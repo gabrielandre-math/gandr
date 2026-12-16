@@ -182,7 +182,14 @@ function Estrutura({ d, estado }: { d: any; estado: '' | 'mudou' | 'nova' }) {
   const [texto, setTexto] = useState(false);
   return (
     <motion.figure layout className={`estrutura ${estado}`} data-desenho={d.id} title="Clique para ver em texto" onClick={() => setTexto(!texto)} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-      <figcaption className="cabecalho">{d.titulo || d.forma || 'estrutura'}</figcaption>
+      <figcaption className="cabecalho">
+        {d.titulo || d.forma || 'estrutura'}
+        {d.inferida && (
+          <span className="estrutura-inferida" title={`Desenhada como ${d.forma} pelos nomes dos campos. Para escolher outra forma, marque a classe com @visualizar.`}>
+            {d.forma}, pelos nomes dos campos
+          </span>
+        )}
+      </figcaption>
       {texto ? (
         <pre className="estrutura-texto">{d.texto || ''}</pre>
       ) : (
