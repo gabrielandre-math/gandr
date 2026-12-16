@@ -63,6 +63,11 @@ pub fn desenhar(d: &Desenho) -> String {
         Corpo::Vetor { itens, indices } => vetor(itens, *indices, "vazio"),
         Corpo::Pilha(itens) => pilha(itens),
         Corpo::Fila { itens, deque } => fila(itens, *deque),
+        Corpo::FilaCircular {
+            itens,
+            inicio,
+            quantidade,
+        } => fila_circular(itens, *inicio, *quantidade),
         Corpo::Lista {
             nos,
             dupla,
@@ -227,6 +232,59 @@ fn fila(itens: &[Elemento], deque: bool) -> String {
     let depois = x + textos.len() * (w + 1) + 1;
     t.escrever(depois, 1, &format!(" ← {fim}"));
     t.texto()
+}
+
+/// A fila circular: os lugares do vetor com os índices, os livres em branco,
+/// e embaixo onde estão a frente e o fim.
+fn fila_circular(itens: &[Elemento], inicio: usize, quantidade: usize) -> String {
+    if itens.is_empty() {
+        return "(fila circular sem lugares)\n".to_string();
+    }
+    let cap = itens.len();
+    let ocupado = super::ocupados(cap, inicio, quantidade);
+    let textos: Vec<String> = itens
+        .iter()
+        .zip(&ocupado)
+        .map(|(e, &o)| if o { e.texto_marcado() } else { String::new() })
+        .collect();
+    let w = textos
+        .iter()
+        .map(|s| largura(s))
+        .max()
+        .unwrap_or(1)
+        .max(largura(&(cap - 1).to_string()))
+        + 2;
+    let mut t = Tela::default();
+    let centros = fila_de_caixas(&mut t, 0, 0, &textos, w);
+    for (i, c) in centros.iter().enumerate() {
+        let n = i.to_string();
+        t.escrever(c.saturating_sub(largura(&n).saturating_sub(1) / 2), 3, &n);
+    }
+    let frente = inicio % cap;
+    let mut marcas: Vec<(usize, String)> = vec![(frente, "frente".to_string())];
+    if quantidade > 0 {
+        let fim = (inicio + quantidade.min(cap) - 1) % cap;
+        if fim == frente {
+            marcas[0].1 = "frente, fim".to_string();
+        } else {
+            marcas.push((fim, "fim".to_string()));
+        }
+    }
+    marcas.sort();
+    let mut livre = 0;
+    for (i, rotulo) in &marcas {
+        let c = centros[*i];
+        t.por(c, 4, '↑');
+        let x = c.saturating_sub(largura(rotulo) / 2).max(livre);
+        t.escrever(x, 5, rotulo);
+        livre = x + largura(rotulo) + 1;
+    }
+    let mut s = t.texto();
+    s.push_str(&format!(
+        "{quantidade} de {cap} lugares ocupados; depois do lugar {} vem o 0\n",
+        cap - 1
+    ));
+    s
 }
 
 // ----- lista ligada -------------------------------------------------------------------

@@ -96,13 +96,28 @@ fn peca_json(p: &Peca) -> Json {
             texto,
             ancora,
             pequeno,
+            ativo,
         } => Json::objeto()
             .com("tipo", "texto")
             .com("x", *x)
             .com("y", *y)
             .com("texto", texto)
             .com("ancora", *ancora)
-            .com("pequeno", *pequeno),
+            .com("pequeno", *pequeno)
+            .com("ativo", *ativo),
+        Peca::Moldura {
+            x,
+            y,
+            largura,
+            altura,
+            abertura,
+        } => Json::objeto()
+            .com("tipo", "moldura")
+            .com("x", *x)
+            .com("y", *y)
+            .com("largura", *largura)
+            .com("altura", *altura)
+            .com("abertura", *abertura),
     }
 }
 

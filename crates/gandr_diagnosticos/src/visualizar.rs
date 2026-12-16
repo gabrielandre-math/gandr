@@ -18,6 +18,8 @@ pub enum Papel {
     Dicionario,
     /// Campo da estrutura com um lógico (`dirigido`).
     Logico,
+    /// Campo da estrutura com um inteiro (`início` da fila circular).
+    Inteiro,
     /// Campo da estrutura com um vetor de inteiros (`pai` da união e busca).
     VetorDeInteiros,
     /// Campo da estrutura com um vetor de vetores (`dados` da matriz).
@@ -46,6 +48,7 @@ impl Papel {
             Papel::No => "um nó (objeto) ou nulo",
             Papel::Dicionario => "um dicionário",
             Papel::Logico => "um lógico",
+            Papel::Inteiro => "um inteiro",
             Papel::VetorDeInteiros => "um vetor de inteiros",
             Papel::Matriz => "um vetor de vetores",
             Papel::ValorDoNo => "um valor",
@@ -103,6 +106,15 @@ pub const FORMAS: &[Forma] = &[
         nome: "deque",
         opcoes: ITENS,
         descricao: "vetor `itens` deitado, com início e fim",
+    },
+    Forma {
+        nome: "fila_circular",
+        opcoes: &[
+            op("itens", "itens", true, Papel::Vetor),
+            op("inicio", "início", true, Papel::Inteiro),
+            op("quantidade", "quantidade", true, Papel::Inteiro),
+        ],
+        descricao: "vetor de capacidade fixa `itens`, com a frente em `início` e `quantidade` lugares ocupados que dão a volta no fim",
     },
     Forma {
         nome: "lista",

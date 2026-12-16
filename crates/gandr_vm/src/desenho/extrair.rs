@@ -438,6 +438,14 @@ impl<'a> Ctx<'a> {
                 itens: self.itens(campo("itens"), true),
                 deque: true,
             },
+            "fila_circular" => {
+                let numero = |o: &str| campo(o).and_then(inteiro).unwrap_or(0).max(0) as usize;
+                Corpo::FilaCircular {
+                    itens: self.itens(campo("itens"), true),
+                    inicio: numero("inicio"),
+                    quantidade: numero("quantidade"),
+                }
+            }
             "heap" => Corpo::Heap(self.itens(campo("itens"), true)),
             "lista" | "lista_dupla" => self.lista(f, c),
             "árvore" => Corpo::Arvore(self.arvore(f, campo("raiz"))),

@@ -4,7 +4,7 @@ erro[E2160]: forma de desenho desconhecida "arvore_b"
 2 | @visualizar(como: "arvore_b")
   |             ^^^^^^^^^^^^^^^^ forma desconhecida
   |
-  = nota: formas: "pilha", "fila", "deque", "lista", "lista_dupla", "árvore", "heap", "tabela_hash", "grafo", "união_busca", "matriz", "nó"
+  = nota: formas: "pilha", "fila", "deque", "fila_circular", "lista", "lista_dupla", "árvore", "heap", "tabela_hash", "grafo", "união_busca", "matriz", "nó"
   = sugestão: você quis dizer "árvore"?
   = saiba mais: gandr explicar E2160
 
@@ -32,7 +32,7 @@ erro[E2160]: falta a forma do desenho em `@visualizar`
 17 | @visualizar
    | ^^^^^^^^^^^ sem `como`
    |
-   = nota: formas: "pilha", "fila", "deque", "lista", "lista_dupla", "árvore", "heap", "tabela_hash", "grafo", "união_busca", "matriz", "nó"
+   = nota: formas: "pilha", "fila", "deque", "fila_circular", "lista", "lista_dupla", "árvore", "heap", "tabela_hash", "grafo", "união_busca", "matriz", "nó"
    = sugestão: diga a forma, como `@visualizar(como: "lista")`
    = saiba mais: gandr explicar E2160
 
