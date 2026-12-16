@@ -218,3 +218,43 @@ fn aba_big_o_lista_e_mede() {
     assert_eq!(crate::complexidade_web::milhar(1234567), "1.234.567");
     assert_eq!(crate::complexidade_web::milhar(999), "999");
 }
+
+#[test]
+fn uml_lista_os_14_e_gera_o_saque() {
+    let tipos = ler(&despachar("uml_tipos", &[], &[]));
+    let lista = tipos.obter("tipos").and_then(Json::lista).unwrap();
+    assert_eq!(lista.len(), 14);
+    let banco = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../exemplos/poo/banco.gandr"
+    ))
+    .unwrap();
+    let p = Json::objeto()
+        .com("principal", "banco.gandr")
+        .com(
+            "arquivos",
+            Json::objeto().com("banco.gandr", banco.as_str()),
+        )
+        .escrever();
+    let r = ler(&despachar(
+        "uml_gerar",
+        &textos(&[&p, "sequencia", "sacar", ""]),
+        &[],
+    ));
+    assert_eq!(
+        r.obter("compilou"),
+        Some(&Json::Logico(true)),
+        "{}",
+        r.escrever()
+    );
+    let svg = r.obter("svg").and_then(Json::texto).unwrap();
+    assert!(svg.starts_with("<svg") && svg.contains("sacar("));
+    let d = ler(r.obter("diagrama").and_then(Json::texto).unwrap());
+    assert_eq!(d.obter("origem").and_then(Json::texto), Some("execucao"));
+    let ruim = ler(&despachar(
+        "uml_gerar",
+        &textos(&[&p, "naoExiste", "", ""]),
+        &[],
+    ));
+    assert!(ruim.obter("erro").and_then(Json::texto).is_some());
+}

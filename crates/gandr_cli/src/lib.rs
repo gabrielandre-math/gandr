@@ -39,6 +39,7 @@ pub mod similaridade;
 pub mod testes;
 pub use gandr_pacotes::toml;
 pub mod traducao;
+pub mod uml;
 pub mod viagem;
 
 pub use gandr_bytecode::Proto;

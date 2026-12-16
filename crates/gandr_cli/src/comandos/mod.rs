@@ -306,14 +306,25 @@ pub(crate) fn posicionais(args: &[String], com_valor: &[&str]) -> Vec<String> {
 }
 
 pub fn cmd_diagrama(args: &[String]) -> ExitCode {
-    const USO: &str = "uso: gandr diagrama classes|fluxo|chamadas <arquivo> [função] [--formato mermaid|plantuml|svg|texto] [--saida arquivo] [--entrada arquivo]";
+    const USO: &str = "uso: gandr diagrama <tipo> <arquivo> [foco] [--formato mermaid|plantuml|svg|json|texto] [--saida arquivo] [--entrada arquivo]\n\ntipos: classes, fluxo, chamadas e os 14 da UML 2.5 (objetos, pacotes, componentes, estrutura, implantacao, perfil, casos_de_uso, atividade, estados, sequencia, comunicacao, visao_geral, tempo)";
     let com_valor = ["--formato", "--saida", "--saída", "--entrada"];
     let pos = posicionais(args, &com_valor);
     let (Some(tipo), Some(arquivo)) = (pos.first(), pos.get(1)) else {
         eprintln!("{USO}");
         return ExitCode::from(64);
     };
-    let formato = valor_de(args, &["--formato"]).unwrap_or_else(|| "mermaid".into());
+    // Os diagramas da UML que não têm Mermaid saem em SVG quando ninguém pede formato.
+    let padrao = match gandr_diagramas::uml::Tipo::de_id(tipo) {
+        Some(
+            gandr_diagramas::uml::Tipo::Classes
+            | gandr_diagramas::uml::Tipo::Sequencia
+            | gandr_diagramas::uml::Tipo::Estados,
+        )
+        | None => "mermaid",
+        Some(_) if tipo == "fluxo" => "mermaid",
+        Some(_) => "svg",
+    };
+    let formato = valor_de(args, &["--formato"]).unwrap_or_else(|| padrao.into());
     let texto = match ler_arquivo(arquivo) {
         Ok(t) => t.replace("\r\n", "\n"),
         Err(c) => return c,
@@ -322,7 +333,65 @@ pub fn cmd_diagrama(args: &[String]) -> ExitCode {
         Ok(t) => t,
         Err(c) => return c,
     };
+    let uml = gandr_diagramas::uml::Tipo::de_id(tipo).filter(|t| {
+        *t != gandr_diagramas::uml::Tipo::Classes || formato == "json" || formato == "svg"
+    });
     let saida = match tipo.as_str() {
+        _ if uml.is_some() && tipo != "fluxo" => {
+            let p = match carregar_texto(arquivo, &texto) {
+                Ok(p) => p,
+                Err(c) => return c,
+            };
+            let entrada = match valor_de(args, &["--entrada"]) {
+                Some(c) => match ler_arquivo(&c) {
+                    Ok(t) => t,
+                    Err(e) => return e,
+                },
+                None => String::new(),
+            };
+            let pedido = gandr_cli::uml::Pedido {
+                foco: pos.get(2).cloned(),
+                entrada,
+                maximo: 0,
+            };
+            let tipo_uml = uml.unwrap();
+            let d = match gandr_cli::uml::gerar(&p, tipo_uml, &pedido) {
+                Ok(d) => d,
+                Err(e) => {
+                    eprintln!("erro: {e}");
+                    return ExitCode::from(1);
+                }
+            };
+            for a in &d.avisos {
+                eprintln!("aviso: {a}");
+            }
+            match formato.as_str() {
+                "json" => d.json(),
+                "svg" => gandr_diagramas::uml::desenhar(&d, true),
+                "mermaid" if tipo_uml == gandr_diagramas::uml::Tipo::Sequencia => {
+                    gandr_cli::uml::sequencia_mermaid(&d)
+                }
+                "mermaid" if tipo_uml == gandr_diagramas::uml::Tipo::Estados => {
+                    gandr_cli::uml::estados_mermaid(&d)
+                }
+                f => {
+                    eprintln!(
+                        "erro: o {} sai em svg ou json{}, não {f:?}",
+                        tipo_uml.nome().to_lowercase(),
+                        if matches!(
+                            tipo_uml,
+                            gandr_diagramas::uml::Tipo::Sequencia
+                                | gandr_diagramas::uml::Tipo::Estados
+                        ) {
+                            " ou mermaid"
+                        } else {
+                            ""
+                        }
+                    );
+                    return ExitCode::from(64);
+                }
+            }
+        }
         "classes" | "fluxo" | "fluxograma" => {
             let Some(f) = gandr_diagramas::Formato::de_nome(&formato) else {
                 eprintln!("erro: formato desconhecido {formato:?} (use mermaid, plantuml ou svg)");

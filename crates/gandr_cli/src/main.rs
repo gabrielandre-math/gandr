@@ -58,7 +58,11 @@ Uso:
   gandr diagrama classes <arquivo>   diagrama de classes UML
   gandr diagrama fluxo <arquivo> [função]  fluxograma do programa ou de uma função
   gandr diagrama chamadas <arquivo>  árvore de chamadas de uma execução (recursão)
-        --formato <f>                mermaid (padrão), plantuml, svg ou texto
+  gandr diagrama <tipo UML> <arquivo> [foco]  um dos 14 diagramas da UML 2.5 (objetos,
+                                     pacotes, componentes, estrutura, implantacao, perfil,
+                                     casos_de_uso, atividade, estados, sequencia, comunicacao,
+                                     visao_geral, tempo), em svg ou json
+        --formato <f>                mermaid (padrão), plantuml, svg, json ou texto
         --saida <arquivo>            grava num arquivo em vez da tela
   gandr traduzir <arquivo>           traduz VisuAlg (.alg), Portugol Studio (.por)
                                      ou Delégua (.delegua) para Gandr

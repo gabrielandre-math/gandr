@@ -49,6 +49,8 @@
 //! | `arvore_chamadas` | projeto, entrada, máximo de chamadas (`f64`) |
 //! | `complexidade_funcoes` | projeto |
 //! | `complexidade_medir` | projeto, função, caso (`aleatoria`, `ordenada`, `invertida`, `n`, `gerada`) |
+//! | `uml_tipos` | (nada) |
+//! | `uml_gerar` | projeto, diagrama (`sequencia`, `classes`...), foco (método, `Classe.método`, `sacar#2`, classe ou `Classe.campo`), entrada |
 //! | `testar_projeto` | projeto, arquivo de testes (vazio: todos), filtro, limite por teste (`f64`) |
 //!
 //! Um "projeto" é o JSON `{"principal": caminho, "arquivos": {caminho: texto}}`
@@ -553,6 +555,36 @@ pub unsafe extern "C" fn complexidade_medir(
 ) -> *mut u8 {
     match projeto(p, pn) {
         Ok(pr) => responder_json(crate::complexidade_medir(&pr, &texto(f, fl), &texto(c, cl))),
+        Err(r) => r,
+    }
+}
+
+/// Os 14 diagramas da UML 2.5.
+#[no_mangle]
+pub extern "C" fn uml_tipos() -> *mut u8 {
+    responder_json(crate::uml_tipos())
+}
+
+/// # Safety
+/// Cada par `(ptr, n)` precisa apontar para `n` bytes válidos.
+#[no_mangle]
+pub unsafe extern "C" fn uml_gerar(
+    p: *const u8,
+    pn: usize,
+    t: *const u8,
+    tl: usize,
+    f: *const u8,
+    fl: usize,
+    e: *const u8,
+    el: usize,
+) -> *mut u8 {
+    match projeto(p, pn) {
+        Ok(pr) => responder_json(crate::uml_gerar(
+            &pr,
+            &texto(t, tl),
+            &texto(f, fl),
+            &texto(e, el),
+        )),
         Err(r) => r,
     }
 }

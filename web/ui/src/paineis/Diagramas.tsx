@@ -1,6 +1,7 @@
-// Diagramas: classes, fluxogramas e árvore de chamadas, numa lousa com zoom no cursor e arrastar.
-// O desenho vem do núcleo com as cores do tema claro; o estilo.css troca essas cores pelas do tema
-// atual, então o "Baixar SVG" continua exportando o arquivo claro, que abre igual fora do editor.
+// Diagramas: os 14 diagramas da UML 2.5 no editor UML (uml/EditorUml.tsx) e, em "Outros desenhos",
+// os fluxogramas e a árvore de chamadas, numa lousa com zoom no cursor e arrastar. Esses vêm do núcleo
+// com as cores do tema claro; o estilo.css troca essas cores pelas do tema atual, então o "Baixar SVG"
+// continua exportando o arquivo claro, que abre igual fora do editor.
 import { motion, AnimatePresence } from 'motion/react';
 import * as Select from '@radix-ui/react-select';
 import { ChevronDown, Check, RefreshCw, Download, Minus, Plus, Maximize2, Shapes } from 'lucide-react';
@@ -9,10 +10,70 @@ import * as c from '../controle';
 import { Botao, BotaoIcone } from '../componentes/ui';
 import { Vazio, CaixaErro } from './comum';
 import { useLousa } from './lousa';
+import { EditorUml } from '../uml/EditorUml';
+import { TIPOS } from '../uml/modelo';
 
+const PADRAO = TIPOS.map((t) => ({ valor: `uml:${t.id}`, rotulo: t.nome, grupo: t.grupo === 'estrutura' ? 'Estrutura' : 'Comportamento' }));
+
+/** O seletor dos diagramas, em grupos: estrutura, comportamento e outros desenhos. */
+export function SeletorDiagrama() {
+  const opcoes = useEstado((s) => s.diagramaOpcoes);
+  const escolha = useEstado((s) => s.diagramaEscolha);
+  const lista = opcoes.length ? opcoes : PADRAO;
+  const grupos: { nome: string; itens: typeof lista }[] = [];
+  for (const o of lista) {
+    const nome = o.grupo ?? '';
+    let g = grupos.find((x) => x.nome === nome);
+    if (!g) grupos.push((g = { nome, itens: [] }));
+    g.itens.push(o);
+  }
+  // um valor fora da lista (o diagrama de classes antigo) ainda aparece no gatilho
+  const fora = !lista.some((o) => o.valor === escolha);
+  return (
+    <Select.Root value={escolha} onValueChange={c.escolherDiagrama}>
+      <Select.Trigger className="seletor" id="selDiagrama" aria-label="Diagrama">
+        <Select.Value />
+        <Select.Icon className="seletor-seta"><ChevronDown size={14} /></Select.Icon>
+      </Select.Trigger>
+      <Select.Portal>
+        <Select.Content className="menu menu-select" position="popper" sideOffset={6} collisionPadding={10}>
+          <Select.Viewport>
+            {fora && (
+              <Select.Item value={escolha} className="menu-item">
+                <span className="menu-icone"><Select.ItemIndicator><Check size={14} /></Select.ItemIndicator></span>
+                <Select.ItemText>{escolha === 'classes' ? 'Diagrama de classes' : escolha}</Select.ItemText>
+              </Select.Item>
+            )}
+            {grupos.map((g, i) => (
+              <Select.Group key={g.nome || i}>
+                {i > 0 && <Select.Separator className="menu-sep" />}
+                {g.nome && <Select.Label className="menu-rotulo">{g.nome}</Select.Label>}
+                {g.itens.map((o) => (
+                  <Select.Item key={o.valor} value={o.valor} className="menu-item">
+                    <span className="menu-icone"><Select.ItemIndicator><Check size={14} /></Select.ItemIndicator></span>
+                    <Select.ItemText>{o.rotulo}</Select.ItemText>
+                  </Select.Item>
+                ))}
+              </Select.Group>
+            ))}
+          </Select.Viewport>
+        </Select.Content>
+      </Select.Portal>
+    </Select.Root>
+  );
+}
 
 export function Diagramas() {
-  const opcoes = useEstado((s) => s.diagramaOpcoes);
+  const escolha = useEstado((s) => s.diagramaEscolha);
+  if (escolha.startsWith('uml:')) {
+    const tipo = escolha.slice(4);
+    return <EditorUml key={tipo} tipo={tipo} seletor={<SeletorDiagrama />} />;
+  }
+  return <DesenhoDoNucleo />;
+}
+
+
+function DesenhoDoNucleo() {
   const escolha = useEstado((s) => s.diagramaEscolha);
   const svg = useEstado((s) => s.diagramaSvg);
   const nota = useEstado((s) => s.diagramaNota);
@@ -21,28 +82,10 @@ export function Diagramas() {
   const erros = useEstado((s) => s.diagramaErros);
   const { caixa, refMundo, vista, suave, arrastando, fundo, eventos, zoomEm, caber, centro } = useLousa(!!svg, escolha);
 
-  const lista = opcoes.length ? opcoes : [{ valor: 'classes', rotulo: 'Diagrama de classes' }];
   return (
     <div className="painel-diagramas">
       <div className="cabeca-painel">
-        <Select.Root value={escolha} onValueChange={c.escolherDiagrama}>
-          <Select.Trigger className="seletor" id="selDiagrama" aria-label="Diagrama">
-            <Select.Value />
-            <Select.Icon className="seletor-seta"><ChevronDown size={14} /></Select.Icon>
-          </Select.Trigger>
-          <Select.Portal>
-            <Select.Content className="menu menu-select" position="popper" sideOffset={6} collisionPadding={10}>
-              <Select.Viewport>
-                {lista.map((o) => (
-                  <Select.Item key={o.valor} value={o.valor} className="menu-item">
-                    <span className="menu-icone"><Select.ItemIndicator><Check size={14} /></Select.ItemIndicator></span>
-                    <Select.ItemText>{o.rotulo}</Select.ItemText>
-                  </Select.Item>
-                ))}
-              </Select.Viewport>
-            </Select.Content>
-          </Select.Portal>
-        </Select.Root>
+        <SeletorDiagrama />
         <Botao variante="fantasma" tamanho="p" id="btAtualizarDiagrama" icone={<RefreshCw size={14} className={estado === 'carregando' ? 'girando' : ''} />} onClick={c.desenharDiagrama}>
           Atualizar
         </Botao>
@@ -105,7 +148,7 @@ export function Diagramas() {
             </motion.div>
           ) : (
             <Vazio key="vazio" icone={<Shapes size={22} />} titulo="Desenhe o seu código">
-              <p>Classes e heranças, o fluxograma de cada função ou a árvore das chamadas de uma execução.</p>
+              <p>O fluxograma de cada função ou a árvore das chamadas de uma execução.</p>
             </Vazio>
           )}
         </AnimatePresence>

@@ -219,7 +219,7 @@ o formato do `exercicio.toml` em detalhe.
 - `01_aberto_fechado`: Aberto para extensão
 - `02_responsabilidade_unica`: Uma responsabilidade por classe
 
-**`poo/23_diagramas`** (capítulo 23: Diagramas de classes e de fluxo)
+**`poo/23_diagramas`** (capítulo 23: Diagramas: classes, fluxo e UML 2.5)
 
 - `01_do_diagrama_ao_codigo`: Do diagrama ao código
 
