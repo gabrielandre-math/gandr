@@ -251,6 +251,8 @@ pub struct Desenho {
     pub titulo: String,
     /// Número do objeto desenhado no retrato.
     pub id: Option<u64>,
+    /// A forma veio dos nomes dos campos (a classe não tem `@visualizar`).
+    pub inferida: bool,
     pub corpo: Corpo,
     /// Rótulos de destaque, na ordem das marcas e cores.
     pub legenda: Vec<Rc<str>>,
@@ -279,14 +281,27 @@ pub(crate) fn anotar_forma(classe: &Rc<ClasseRt>, lista: &mut Vec<(Rc<str>, Rc<V
     }
 }
 
-/// A forma de `@visualizar` de uma classe; sem decorador próprio, a da mãe.
+/// A forma de `@visualizar` de uma classe; sem decorador próprio, a da mãe;
+/// sem nenhum dos dois, a que os nomes da classe e dos campos indicam
+/// (`Visualizar::inferir`), para a estrutura que o aluno escreveu aparecer
+/// desenhada mesmo sem o decorador.
 pub fn forma_da_classe(classe: &ClasseRt) -> Option<Visualizar> {
+    declarada(classe).or_else(|| {
+        if !matches!(classe.tipo, 0 | 2) {
+            return None;
+        }
+        let campos: Vec<&str> = classe.campos.iter().map(|c| &**c).collect();
+        Visualizar::inferir(&classe.nome, &campos)
+    })
+}
+
+fn declarada(classe: &ClasseRt) -> Option<Visualizar> {
     for d in &classe.decoradores {
         if d.starts_with("@visualizar") {
             return Visualizar::de_texto(d);
         }
     }
-    classe.pai.as_deref().and_then(forma_da_classe)
+    classe.pai.as_deref().and_then(declarada)
 }
 
 /// Pode desenhar este valor? Vetores, tuplas, conjuntos, dicionários e
