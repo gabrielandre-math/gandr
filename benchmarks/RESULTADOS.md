@@ -213,6 +213,12 @@ iguais aos de antes nos 11 programas, com e sem o código nativo:
   dela. Agora o código guarda o tipo da última escrita junto com o valor e
   a saída devolve o que de fato aconteceu. Os laços de `rapida` e de
   `intercalar` passaram a rodar nativos.
+- **Funções passadas à biblioteca:** `mapear`, `filtrar`, `reduzir`,
+  `ordenar` com comparador e as outras funções da biblioteca que chamam
+  uma função do programa passam a usar o código nativo dela, como uma
+  chamada comum, sem pôr a função e os argumentos na pilha. Closures que
+  capturam variáveis seguem no interpretador. `funcoes` foi de 330 para
+  210 ms e de 2,96 para 1,73 bilhão de instruções.
 
 `ordenacao` foi de 591 para 330 ms (Python 402) e de 7,3 para 3,0 bilhões
 de instruções (callgrind); nenhum outro programa executa mais instruções.
