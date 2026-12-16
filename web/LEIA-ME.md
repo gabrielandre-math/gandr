@@ -124,6 +124,8 @@ node web/testes/script.mjs                         # o gandr-script.js numa pág
 node web/testes/disposicao.mjs                     # a página montada num DOM simulado: alturas do editor e dos painéis
 node web/testes/diagramas.mjs                      # cores dos diagramas no tema escuro e claro, zoom e arrastar da lousa
 node web/testes/avisos.mjs                         # balão de aviso, erro e dica: ponto de cor, sem faixa lateral
+node web/testes/tema.mjs                           # troca de tema com o círculo que cresce do botão
+node web/testes/aparencia.mjs                      # famílias de cores, fontes, modo compacto, logo e guia
 ```
 
 O teste em Node (versão 22 ou mais nova) carrega o `.wasm`, chama as funções

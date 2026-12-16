@@ -10,8 +10,11 @@ import { Botao, BotaoIcone, Dica, MenuRaiz, MenuGatilho, MenuConteudo, MenuItem,
 
 export function Logo() {
   return (
-    <span className="logo" aria-label="gandr.">
-      gandr<span className="ponto">.</span>
+    <span className="logo" aria-label="gandr." role="img">
+      {'gandr'.split('').map((l, i) => (
+        <span key={i} className="logo-letra" style={{ '--i': i } as React.CSSProperties} aria-hidden>{l}</span>
+      ))}
+      <span className="ponto" aria-hidden>.</span>
     </span>
   );
 }
@@ -64,7 +67,7 @@ function MenuExemplos() {
   return (
     <MenuRaiz>
       <MenuGatilho asChild>
-        <Botao variante="fantasma" icone={<BookOpen size={16} />} id="btExemplos">
+        <Botao variante="fantasma" icone={<BookOpen size={16} />} id="btExemplos" aria-label="Exemplos">
           Exemplos
         </Botao>
       </MenuGatilho>
@@ -99,18 +102,18 @@ export function Topo() {
 
       <div className="topo-meio" role="toolbar" aria-label="Rodar o programa">
         <Dica texto="Executar o arquivo principal" teclas={[teclaCtrl, 'Enter']}>
-          <Botao variante="primario" id="btExecutar" icone={<Play size={15} fill="currentColor" />} carregando={rodando} disabled={rodando || !pronto} onClick={c.executar}>
+          <Botao variante="primario" id="btExecutar" aria-label="Executar" icone={<Play size={15} fill="currentColor" />} carregando={rodando} disabled={rodando || !pronto} onClick={c.executar}>
             Executar
           </Botao>
         </Dica>
         <Dica texto="Gravar a execução e ver a memória" teclas={[teclaCtrl, 'Shift', 'Enter']}>
-          <Botao id="btPasso" icone={<Footprints size={15} />} disabled={rodando || !pronto} onClick={c.passoAPasso}>
+          <Botao id="btPasso" aria-label="Passo a passo" icone={<Footprints size={15} />} disabled={rodando || !pronto} onClick={c.passoAPasso}>
             Passo a passo
           </Botao>
         </Dica>
         {exercicio && (
           <Dica texto="Rodar os testes do exercício">
-            <Botao id="btTestar" icone={<FlaskConical size={15} />} disabled={rodando || !pronto} onClick={c.testarExercicio}>
+            <Botao id="btTestar" aria-label="Testar" icone={<FlaskConical size={15} />} disabled={rodando || !pronto} onClick={c.testarExercicio}>
               Testar
             </Botao>
           </Dica>
@@ -118,7 +121,7 @@ export function Topo() {
         <AnimatePresence>
           {rodando && (
             <motion.span initial={{ opacity: 0, scale: 0.8, width: 0 }} animate={{ opacity: 1, scale: 1, width: 'auto' }} exit={{ opacity: 0, scale: 0.8, width: 0 }} transition={{ type: 'spring', stiffness: 500, damping: 32 }} className="parar-caixa">
-              <Botao variante="perigo" id="btParar" icone={<Square size={13} fill="currentColor" />} onClick={c.parar}>
+              <Botao variante="perigo" id="btParar" aria-label="Parar" icone={<Square size={13} fill="currentColor" />} onClick={c.parar}>
                 Parar
               </Botao>
             </motion.span>
