@@ -188,3 +188,15 @@ fn avisos_didaticos() {
     tem("var a = 0.1\nescreva(a == 0.3)", "D0001");
     sem_erros("var _ignorada = 1");
 }
+
+#[test]
+fn verificacoes_seguidas_nao_herdam_marcas() {
+    // O editor web verifica um programa atrás do outro na mesma thread. Um `escolha` completo num
+    // programa não pode fazer outro, na mesma posição, parecer completo.
+    let completo = "enumeração Naipe { Copas, Espadas, Ouros, Paus }\n\nfunção cor(n: Naipe): texto {\n    escolha n {\n        caso Naipe.Copas, Naipe.Ouros: retorna \"vermelho\"\n        caso Naipe.Espadas, Naipe.Paus: retorna \"preto\"\n    }\n}\n\nescreva(cor(Naipe.Ouros))\n";
+    let incompleto = "enumeração Sinal { Verde, Amarelo, Vermelho }\n\nfunção ação(s: Sinal): texto {\n    escolha s {\n        caso Sinal.Verde: retorna \"siga\"\n        caso Sinal.Vermelho: retorna \"pare\"\n    }\n}\n\nescreva(ação(Sinal.Verde))\n";
+    tem(incompleto, "E2017");
+    let c = codigos(completo);
+    assert!(!c.iter().any(|x| x == "E2017"), "{c:?}");
+    tem(incompleto, "E2017");
+}
