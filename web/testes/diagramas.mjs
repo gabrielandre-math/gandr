@@ -407,5 +407,110 @@ confere(desenhos.classes.includes('fill="#f4f2ee"') && !desenhos.classes.include
   w.close();
 }
 
+// ----- estruturas no passo a passo: o desenho acompanha cada passo ---------------------------
+// O rastro de um programa com pilha e fila passa, passo a passo, pelo componente das
+// estruturas (o mesmo da Memória e do Teste de mesa): o valor que entrou fica marcado,
+// a frase diz o que o passo fez e as peças que ficam mantêm a chave para deslizar.
+{
+  const codigo = '#nível estruturas\nimportar { Pilha, Fila } de estruturas\nvar p = novo Pilha<inteiro>()\np.empilhar(3)\np.empilhar(7)\np.desempilhar()\nvar f = novo Fila<texto>()\nf.enfileirar("Ana")\nf.enfileirar("Bia")\nf.desenfileirar()\nescreva(f.tamanho())\n';
+  const r = g.rastrear(codigo, '', 0);
+  confere(r.erro === null && r.passos.length > 8, 'passo a passo: o rastro da pilha e da fila', r.erro);
+  const entrada = `
+    import { createRoot } from 'react-dom/client';
+    import { flushSync } from 'react-dom';
+    import { Estruturas } from './paineis/Estruturas';
+    import { mudancasDaCena } from './paineis/mudancasDaCena';
+    const raiz = createRoot(document.getElementById('raiz'));
+    window.__mudancas = mudancasDaCena;
+    window.__mostrar = (p, ant) => flushSync(() => raiz.render(<Estruturas p={p} ant={ant} id="tEstruturas" />));
+  `;
+  const pacote = await build({
+    stdin: { contents: entrada, resolveDir: join(web, 'ui', 'src'), loader: 'tsx' },
+    bundle: true,
+    format: 'iife',
+    write: false,
+    jsx: 'automatic',
+    absWorkingDir: join(web, 'ui'),
+    loader: { '.css': 'empty', '.woff2': 'empty', '.ttf': 'empty' },
+    define: { 'process.env.NODE_ENV': '"production"' },
+    logLevel: 'silent',
+  });
+  const erros = [];
+  const vc = new VirtualConsole();
+  vc.on('error', (...a) => erros.push(a.map(String).join(' ')));
+  vc.on('jsdomError', (e) => { if (!/Not implemented/.test(e.message)) erros.push(e.message); });
+  const dom = new JSDOM(`<!doctype html><html data-tema="escuro"><head><style>${css}</style></head><body><div class="estrutura-imagem"></div><div id="raiz"></div></body></html>`,
+    { runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/', virtualConsole: vc });
+  const w = dom.window;
+  const nada = () => {};
+  w.matchMedia = () => ({ matches: false, addEventListener: nada, removeEventListener: nada, addListener: nada, removeListener: nada });
+  w.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+  w.eval(pacote.outputFiles[0].text);
+  const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+  // os passos em que a pilha ou a fila mudou, na ordem do programa
+  const frases = [];
+  const marcas = [];
+  const chavesQueFicam = [];
+  let ant = null;
+  for (const p of r.passos) {
+    w.__mostrar(p, ant);
+    await espera(5);
+    for (const fig of w.document.querySelectorAll('#tEstruturas .estrutura.mudou')) {
+      const frase = fig.querySelector('.estrutura-passo')?.textContent || '';
+      frases.push(frase);
+      marcas.push({ frase, novas: [...fig.querySelectorAll('.d-nova')].map((e) => e.parentElement.textContent), mudaram: fig.querySelectorAll('.d-mudou').length });
+    }
+    const antes = new Map((ant?.desenhos || []).map((d) => [d.id, d]));
+    for (const d of p.desenhos || []) {
+      const v = antes.get(d.id);
+      if (!v || v.texto === d.texto) continue;
+      const chaves = new Set((v.cena.pecas || []).map((x) => x.chave));
+      chavesQueFicam.push((d.cena.pecas || []).filter((x) => x.tipo === 'caixa' && chaves.has(x.chave)).length);
+    }
+    ant = p;
+  }
+  for (const esperada of ['Entrou 3.', 'Entrou 7.', 'Saiu 7.', 'Entrou "Ana".', 'Entrou "Bia".']) {
+    confere(frases.includes(esperada), `passo a passo: a estrutura diz "${esperada}"`, frases);
+  }
+  const sete = marcas.find((m) => m.frase === 'Entrou 7.');
+  confere(sete && sete.novas.length === 1 && sete.novas[0] === '7', 'passo a passo: no desenho, só o 7 empilhado fica marcado como novo', sete);
+  const saiu = marcas.find((m) => m.frase === 'Saiu 7.');
+  confere(saiu && saiu.novas.length === 0 && saiu.mudaram === 0, 'passo a passo: ao desempilhar nada fica marcado à toa', saiu);
+  confere(chavesQueFicam.some((n) => n > 0), 'passo a passo: as peças que ficam têm a mesma chave (deslizam, não piscam)', chavesQueFicam);
+  // sem passo anterior (o primeiro passo ou o Teste de mesa recém-aberto), nada marcado
+  w.__mostrar(r.passos.at(-1), null);
+  await espera(5);
+  confere(!w.document.querySelector('#tEstruturas .d-nova, #tEstruturas .d-mudou, #tEstruturas .estrutura-passo'), 'passo a passo: sem o passo anterior, nada fica marcado');
+
+  // vetor: um valor trocado no mesmo lugar e uma troca de lugar (como na ordenação)
+  const cx = (chave, x, texto) => ({ tipo: 'caixa', chave, x, y: 10, largura: 40, altura: 34, texto, papel: 'valor' });
+  const antesV = { pecas: [cx('v4#0', 0, '4'), cx('v8#0', 44, '8'), cx('v2#0', 88, '2'), { tipo: 'texto', chave: 'p3', x: 0, y: 60, texto: '0' }] };
+  const troca = w.__mudancas({ pecas: [cx('v4#0', 0, '4'), cx('v5#0', 44, '5'), cx('v2#0', 88, '2')] }, antesV);
+  confere(troca.resumo === '8 virou 5.' && troca.mudaram.has('v5#0') && troca.novas.size === 0, 'passo a passo: no vetor, um valor novo no mesmo lugar é "8 virou 5"', { ...troca, novas: [...troca.novas], mudaram: [...troca.mudaram] });
+  const ordem = w.__mudancas({ pecas: [cx('v4#0', 0, '4'), cx('v2#0', 44, '2'), cx('v8#0', 88, '8')] }, antesV);
+  confere(ordem.resumo === '2 e 8 trocaram de lugar.' && ordem.mudaram.size === 2, 'passo a passo: a troca de dois valores aparece como troca de lugar', ordem.resumo);
+  const igualV = w.__mudancas(antesV, antesV);
+  confere(igualV.resumo === '' && igualV.novas.size === 0 && igualV.mudaram.size === 0, 'passo a passo: sem mudança, sem frase');
+
+  // as marcas seguem o tema: o novo com o verde do tema, o que mudou com a cor de aviso
+  const raizCss = w.getComputedStyle(w.document.documentElement);
+  const svg = w.document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'desenho-svg');
+  const nova = w.document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+  nova.setAttribute('class', 'd-caixa d-nova');
+  const mudou = w.document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+  mudou.setAttribute('class', 'd-destaque d-mudou');
+  svg.append(nova, mudou);
+  w.document.querySelector('.estrutura-imagem').appendChild(svg);
+  for (const tema of ['escuro', 'claro']) {
+    w.document.documentElement.dataset.tema = tema;
+    confere(w.getComputedStyle(nova).stroke === 'var(--d-verde)' && raizCss.getPropertyValue('--d-verde').trim() !== '', `passo a passo, ${tema}: o valor novo usa o verde do tema`, w.getComputedStyle(nova).stroke);
+    confere(w.getComputedStyle(mudou).stroke === 'var(--aviso)', `passo a passo, ${tema}: o valor que mudou usa a cor de aviso, mesmo com destaque`, w.getComputedStyle(mudou).stroke);
+  }
+  confere(erros.length === 0, 'passo a passo: sem erros na página', erros.slice(0, 3));
+  w.close();
+}
+
 console.log(`${total - falhas} de ${total} verificações dos diagramas passaram`);
 if (falhas) process.exit(1);

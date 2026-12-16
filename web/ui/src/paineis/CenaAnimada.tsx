@@ -3,8 +3,10 @@
 // do núcleo com uma chave que segue o mesmo valor de um passo para o outro.
 // Numa troca, as duas caixas deslizam até o lugar novo; o que entra aparece e
 // o que sai some. Com menos movimento, tudo vai direto para o lugar.
+import { useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useMovimentoReduzido } from '../movimento';
+import { mudancasDaCena, type CenaDoPasso } from './mudancasDaCena';
 
 interface Peca {
   tipo: 'caixa' | 'circulo' | 'linha' | 'texto' | 'moldura';
@@ -51,7 +53,10 @@ function classeDaCaixa(papel: string | undefined, destaque: string | null) {
   return 'd-caixa';
 }
 
-function corpo(p: Peca) {
+/** A marca do passo: o valor que entrou (verde) ou o que mudou de valor ou de lugar. */
+type Marca = '' | ' d-nova' | ' d-mudou';
+
+function corpo(p: Peca, marca: Marca) {
   const destaque = cor(p.destaque);
   const w = arred(p.largura);
   const h = arred(p.altura);
@@ -75,7 +80,7 @@ function corpo(p: Peca) {
     }
     return (
       <>
-        <rect width={w} height={h} rx={7} className={classeDaCaixa(p.papel, destaque)} style={destaque ? { fill: destaque } : undefined} />
+        <rect width={w} height={h} rx={7} className={classeDaCaixa(p.papel, destaque) + marca} style={destaque ? { fill: destaque } : undefined} />
         {p.texto ? (
           <text x={w / 2} y={h / 2 + 4.5} textAnchor="middle" className={`d-texto d-valor${destaque ? ' d-sobre-destaque' : ''}`}>{p.texto}</text>
         ) : null}
@@ -89,7 +94,7 @@ function corpo(p: Peca) {
     const tinta = p.cor ? ' d-claro' : destaque ? ' d-sobre-destaque' : '';
     return (
       <>
-        <circle r={arred(p.r)} className={classe} style={estilo} />
+        <circle r={arred(p.r)} className={classe + marca} style={estilo} />
         <text y={4.5} textAnchor="middle" className={`d-texto d-valor${tinta}`}>{p.texto}</text>
       </>
     );
@@ -104,8 +109,9 @@ function lugar(p: Peca) {
   return { x: arred(p.x), y: arred(p.y) };
 }
 
-export function CenaAnimada({ cena, titulo }: { cena: { largura?: number; altura?: number; pecas?: Peca[] }; titulo: string }) {
+export function CenaAnimada({ cena, titulo, antes }: { cena: { largura?: number; altura?: number; pecas?: Peca[] }; titulo: string; antes?: CenaDoPasso | null }) {
   const reduzido = useMovimentoReduzido();
+  const { novas, mudaram } = useMemo(() => mudancasDaCena(cena, antes), [cena, antes]);
   const w = arred(cena.largura);
   const h = arred(cena.altura);
   const mola = reduzido ? { duration: 0 } : { type: 'spring' as const, stiffness: 260, damping: 30 };
@@ -159,7 +165,7 @@ export function CenaAnimada({ cena, titulo }: { cena: { largura?: number; altura
               exit={{ opacity: 0, transition: suave }}
               transition={{ x: mola, y: mola, opacity: suave }}
             >
-              {corpo(p)}
+              {corpo(p, novas.has(chave) ? ' d-nova' : mudaram.has(chave) ? ' d-mudou' : '')}
             </motion.g>
           );
         })}
