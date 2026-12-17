@@ -13,6 +13,13 @@
 //! - `GET convites` e `POST convites` `{papel}`: convites de um professor;
 //! - `GET senha/link?codigo=` e `POST senha/link` `{codigo, senha}`: o link de
 //!   primeiro acesso ou de senha nova, que o terminal gera;
+//! - `POST senha/esqueci` `{email}`: manda por e-mail um link de senha nova
+//!   (responde igual exista a conta ou não; 503 sem `[email]`);
+//! - `GET servidor`: nome, se manda e-mail, versão dos termos e contato;
+//! - `GET termos` e `POST termos/aceitar` `{aceito}`: termos de uso e
+//!   política de privacidade;
+//! - `GET dados`: tudo o que o servidor guarda da conta, em JSON;
+//! - `POST excluir` `{senha}`: o aluno exclui a própria conta;
 //! - `turmas`, `turma/...` e `convite/usar`: as turmas da plataforma (veja o
 //!   módulo `turma`).
 //!
@@ -30,6 +37,10 @@ const FALHAS_POR_EMAIL: usize = 5;
 const FALHAS_POR_ENDERECO: usize = 30;
 
 const ERRO_DE_ENTRADA: &str = "E-mail ou senha incorretos.";
+const PEDIDOS_DE_SENHA_POR_EMAIL: usize = 3;
+const PEDIDOS_DE_SENHA_POR_ENDERECO: usize = 20;
+pub(super) const SEM_ACEITE: &str =
+    "para criar a conta, leia e aceite os termos de uso e a política de privacidade";
 
 fn corpo(p: &Pedido) -> Result<Json, Falha> {
     Json::ler(&String::from_utf8_lossy(&p.corpo))
@@ -225,9 +236,129 @@ impl Servidor {
                 let (_, conta, csrf) = self
                     .sessao_da_conta(p)
                     .ok_or_else(|| falha(401, "entre com sua conta"))?;
+                let versao = self.versao_dos_termos();
+                let pendentes = b.termos_da_conta(conta.id).as_deref() != Some(versao);
+                let instituicao = b
+                    .nome_da_instituicao_da_conta(conta.id)
+                    .unwrap_or_else(|| self.interno.config.nome.clone());
                 ok(Json::objeto()
                     .com("conta", conta.json())
-                    .com("csrf", csrf.as_str()))
+                    .com("csrf", csrf.as_str())
+                    .com("instituicao", instituicao)
+                    .com("termos_pendentes", pendentes))
+            }
+            ("GET", "servidor") => {
+                let pv = &self.interno.config.privacidade;
+                ok(Json::objeto()
+                    .com("nome", self.interno.config.nome.as_str())
+                    .com("email", self.email_ligado())
+                    .com("termos_versao", pv.versao.as_str())
+                    .com(
+                        "contato",
+                        pv.contato.as_deref().map(Json::from).unwrap_or(Json::Nulo),
+                    ))
+            }
+            ("GET", "termos") => {
+                let pv = &self.interno.config.privacidade;
+                let (termos, politica) = self.textos_de_privacidade();
+                ok(Json::objeto()
+                    .com("versao", pv.versao.as_str())
+                    .com("termos", termos)
+                    .com("politica", politica)
+                    .com(
+                        "contato",
+                        pv.contato.as_deref().map(Json::from).unwrap_or(Json::Nulo),
+                    ))
+            }
+            ("POST", "termos/aceitar") => {
+                let (_, conta) = self.exigir_sessao(p)?;
+                let j = corpo(p)?;
+                if j.obter("aceito").and_then(Json::logico) != Some(true) {
+                    return Err(falha(400, "marque que leu e aceita os termos"));
+                }
+                b.aceitar_termos(conta.id, self.versao_dos_termos(), agora)
+                    .map_err(|e| falha(500, e))?;
+                ok(Json::objeto().com("ok", true))
+            }
+            ("POST", "senha/esqueci") => {
+                if !self.email_ligado() {
+                    return Err(falha(
+                        503,
+                        "este servidor não manda e-mail; peça um link de senha nova ao professor ou a quem cuida do servidor",
+                    ));
+                }
+                let j = corpo(p)?;
+                let Ok(email) = contas::normalizar_email(&campo(&j, "email")) else {
+                    return Err(falha(400, "confira o e-mail"));
+                };
+                let chaves = [
+                    (format!("esqueci:{email}"), PEDIDOS_DE_SENHA_POR_EMAIL),
+                    (
+                        format!("esqueci-rede:{}", Self::endereco_de(p)),
+                        PEDIDOS_DE_SENHA_POR_ENDERECO,
+                    ),
+                ];
+                if self.bloqueado(&chaves) {
+                    return Err(falha(
+                        429,
+                        "muitos pedidos de senha nova; espere 15 minutos e confira a caixa de entrada e o spam",
+                    ));
+                }
+                self.anotar_falha(&chaves);
+                if let Some((conta, _)) = b.conta_por_email(&email) {
+                    let codigo = contas::segredo().map_err(|e| falha(500, e))?;
+                    b.criar_link_de_senha(
+                        &contas::resumo(&codigo),
+                        conta.id,
+                        "redefinir",
+                        agora,
+                        agora + contas::VALIDADE_REDEFINICAO,
+                    )
+                    .map_err(|e| falha(500, e))?;
+                    let link =
+                        contas::link_da_tela(&self.interno.config.endereco, "senha", &codigo);
+                    self.mandar_email(
+                        &conta.email,
+                        "Senha nova",
+                        &format!(
+                            "Olá, {}.\n\nAlguém pediu uma senha nova para a sua conta. Para escolher a senha, abra o link abaixo. Ele vale por 1 hora e funciona uma vez só:\n\n{link}\n\nSe não foi você, ignore esta mensagem: a senha atual continua valendo.",
+                            hospedagem::primeiro_nome(&conta.nome)
+                        ),
+                        "senha",
+                    );
+                }
+                ok(Json::objeto().com("ok", true))
+            }
+            ("GET", "dados") => {
+                let (_, conta) = self.exigir_sessao(p)?;
+                let d = b.dados_da_conta(conta.id).map_err(|e| falha(500, e))?;
+                let d = Json::objeto()
+                    .com("servidor", self.interno.config.endereco.as_str())
+                    .com("gerado", tempo::iso8601(agora))
+                    .com("dados", d);
+                Ok(Resposta::json(200, d.escrever()).com(
+                    "Content-Disposition",
+                    "attachment; filename=\"meus-dados.json\"",
+                ))
+            }
+            ("POST", "excluir") => {
+                let (_, conta) = self.exigir_sessao(p)?;
+                if conta.professor() {
+                    return Err(falha(
+                        403,
+                        "a conta de professor é excluída por quem cuida do servidor (gandr turmas conta excluir)",
+                    ));
+                }
+                let j = corpo(p)?;
+                let phc = b.senha_da_conta(conta.id).unwrap_or_default();
+                if !contas::conferir_senha(&campo(&j, "senha"), &phc) {
+                    return Err(falha(400, "a senha não confere"));
+                }
+                self.excluir_conta(&conta).map_err(|e| falha(500, e))?;
+                Ok(
+                    Resposta::json(200, Json::objeto().com("ok", true).escrever())
+                        .com("Set-Cookie", &self.cookie("", 0)),
+                )
             }
             ("POST", "entrar") => {
                 let j = corpo(p)?;
@@ -302,6 +433,9 @@ impl Servidor {
             }
             ("POST", "convite/aceitar") => {
                 let j = corpo(p)?;
+                if j.obter("aceito").and_then(Json::logico) != Some(true) {
+                    return Err(falha(400, SEM_ACEITE));
+                }
                 let nome = contas::validar_nome(&campo(&j, "nome")).map_err(|e| falha(400, e))?;
                 let email =
                     contas::normalizar_email(&campo(&j, "email")).map_err(|e| falha(400, e))?;
@@ -318,6 +452,8 @@ impl Servidor {
                 let id = b
                     .aceitar_convite(&resumo, &nome, &email, &phc, agora)
                     .map_err(|e| falha(409, e))?;
+                b.aceitar_termos(id, self.versao_dos_termos(), agora)
+                    .map_err(|e| falha(500, e))?;
                 let conta = b.conta(id).ok_or_else(|| falha(500, "conta sumiu"))?;
                 self.abrir_sessao_de(&conta)
             }
@@ -341,15 +477,31 @@ impl Servidor {
                 };
                 let codigo = contas::segredo().map_err(|e| falha(500, e))?;
                 let expira = agora + contas::VALIDADE_CONVITE;
+                let para = match campo(&j, "email").trim() {
+                    "" => None,
+                    e => Some(contas::normalizar_email(e).map_err(|e| falha(400, e))?),
+                };
                 b.criar_convite(&contas::resumo(&codigo), papel, conta.id, agora, expira)
                     .map_err(|e| falha(500, e))?;
+                let link = contas::link_da_tela(&self.interno.config.endereco, "convite", &codigo);
+                let enviado = para.as_deref().is_some_and(|para| {
+                    self.mandar_email(
+                        para,
+                        &format!("Convite de {}", conta.nome),
+                        &format!(
+                            "Olá.\n\n{} convidou você para criar uma conta de {papel} em {}. Para criar a conta, abra o link abaixo. Ele vale até {}:\n\n{link}",
+                            conta.nome,
+                            self.interno.config.nome,
+                            self.data(expira)
+                        ),
+                        "convite",
+                    )
+                });
                 ok(Json::objeto()
                     .com("papel", papel)
                     .com("expira", expira)
-                    .com(
-                        "link",
-                        contas::link_da_tela(&self.interno.config.endereco, "convite", &codigo),
-                    ))
+                    .com("link", link)
+                    .com("enviado", enviado))
             }
             ("GET", "senha/link") => {
                 let codigo = p.parametro("codigo").unwrap_or_default();

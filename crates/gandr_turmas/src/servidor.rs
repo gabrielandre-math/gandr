@@ -7,7 +7,9 @@
 //! - `/atividade/api/...`: o aluno abrindo e entregando uma atividade no
 //!   editor web (veja `atividade.rs`);
 //! - `/painel/api/...`: o painel do professor (veja `painel.rs`);
-//! - `GET /editor/...`: o editor web (arquivos de `web/dist`).
+//! - `GET /editor/...`: o editor web (arquivos de `web/dist`);
+//! - `GET /saude`: banco, fila de correções, e-mails e última cópia de
+//!   segurança (veja `hospedagem.rs`).
 //!
 //! Tudo fica num SQLite na pasta `dados` do servidor. As correções passam por
 //! uma fila com `corretores` vagas (o `[servidor]` do turmas.toml), para que
@@ -15,8 +17,11 @@
 
 mod atividade;
 mod conta;
+mod hospedagem;
 mod notas;
 mod painel;
+
+pub use hospedagem::apagar_respostas;
 
 use crate::banco::{Banco, NovaEntrega, Prova};
 use crate::config::Config;
@@ -97,6 +102,10 @@ pub trait Exercicios: Send + Sync {
 struct Estado {
     /// Tentativas que falharam (senha ou código), por chave.
     tentativas: HashMap<String, Vec<i64>>,
+    /// Quando o zelador procurou prazos para avisar pela última vez.
+    ultimos_avisos: i64,
+    /// O erro da última cópia de segurança, se ela falhou.
+    erro_do_backup: Option<String>,
 }
 
 impl Estado {
@@ -153,6 +162,8 @@ struct Interno {
     /// O banco (`dados/turmas.sqlite`); sem ele, sem contas nem painel.
     banco: Option<Banco>,
     fila: Fila,
+    /// Quando o servidor subiu.
+    inicio: i64,
 }
 
 /// O servidor (barato de clonar: as cópias dividem o estado).
@@ -208,6 +219,7 @@ impl Servidor {
                 registrar: true,
                 banco,
                 fila,
+                inicio: tempo::agora(),
             }),
         }
     }
@@ -246,6 +258,7 @@ impl Servidor {
 
     /// Atende as conexões, uma linha de execução por conexão (não volta).
     pub fn escutar(&self, ouvinte: TcpListener) {
+        self.ligar_zelador();
         for conexao in ouvinte.incoming() {
             let Ok(mut c) = conexao else { continue };
             let s = self.clone();
@@ -267,6 +280,7 @@ impl Servidor {
         let rota = p.caminho.as_str();
         match (p.metodo.as_str(), rota) {
             ("GET", "/") => Resposta::redirecionar(303, "/editor/turmas.html"),
+            ("GET", "/saude") => self.saude(),
             (_, r) if r.starts_with("/conta/api/") => self.conta(p),
             (_, r) if r.starts_with("/atividade/api/") => self.atividade(p),
             (_, r) if r.starts_with("/painel/api/") => self.painel(p),
