@@ -433,7 +433,7 @@
     ]
   },
   "scripts": {
-    "verificar": "node --check extension.js && node --check lib/painel-memoria.js && node --check lib/painel-explicacao.js && node --check lib/trechos.js && node --check media/memoria.js && node lib/trechos.teste.js",
+    "verificar": "node --check extension.js && node --check lib/painel-memoria.js && node --check lib/painel-explicacao.js && node --check lib/trechos.js && node --check lib/testes.js && node --check media/memoria.js && node lib/trechos.teste.js",
     "empacotar": "vsce package --skip-license"
   },
   "dependencies": {

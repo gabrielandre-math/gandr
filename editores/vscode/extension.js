@@ -28,6 +28,7 @@ const {
 const { PainelMemoria } = require('./lib/painel-memoria');
 const { PainelExplicacao } = require('./lib/painel-explicacao');
 const trechos = require('./lib/trechos');
+const { criarTestes } = require('./lib/testes');
 
 const IDIOMAS = ['gandr', 'visualg', 'portugol', 'delegua'];
 const CODIGO_VALIDO = /^[EWD]\d{4}$/;
@@ -628,6 +629,7 @@ async function activate(contexto) {
   registrar('gandr.formatar', () => comandoFormatar());
   registrar('gandr.mostrarMemoria', (uri) => comandoMostrarMemoria(uri));
   registrar('gandr.reiniciarServidor', () => reiniciarCliente());
+  criarTestes(contexto, caminhoGandr, canal);
 
   contexto.subscriptions.push(
     vscode.tasks.registerTaskProvider('gandr', provedorTarefas),

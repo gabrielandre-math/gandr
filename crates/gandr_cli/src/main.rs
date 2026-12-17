@@ -81,7 +81,8 @@ Uso:
         --saida <pasta>              grava os arquivos e o módulo de apoio na pasta
         --forçar                     traduz mesmo o que não tem tradução fiel
   gandr testar [arquivos ou pastas]  roda os testes (arquivos *.teste.gandr)
-        --filtro <texto>             só os testes cujo nome contém o texto
+        --filtro <texto>             só os testes cujo nome contém o texto (pode
+                                     repetir; =nome exige o nome completo)
         --formato <f>                texto (padrão), tap, junit ou json
         --saida <arquivo>            grava o resultado num arquivo
         --cobertura                  cobertura por linha (e cobertura.lcov)

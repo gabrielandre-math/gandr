@@ -7331,3 +7331,135 @@ textarea.insp-entrada {
   color: var(--texto);
   white-space: pre-wrap;
 }
+
+/* Árvore dos testes: arquivo, grupos e testes, com rodar em cada nível. */
+.arvore-testes,
+.arvore-testes ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.arvore-testes {
+  margin-top: 6px;
+}
+.arvore-testes ol {
+  padding-left: 18px;
+  border-left: 1px solid var(--borda);
+  margin-left: 9px;
+}
+.linha-no {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 2px 6px 2px 2px;
+  border-radius: 6px;
+}
+.linha-no:hover {
+  background: var(--superficie-2, var(--superficie));
+}
+.alternar-no {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--texto-3);
+  cursor: pointer;
+  flex: none;
+}
+.alternar-no.vazio {
+  cursor: default;
+}
+.alternar-no svg {
+  transition: transform 0.15s ease;
+}
+.alternar-no svg.girado {
+  transform: rotate(90deg);
+}
+.arquivo-testes .alternar-no {
+  margin-right: 2px;
+}
+.nome-no {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 550;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+button.ir-teste {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--texto);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 450;
+  cursor: pointer;
+}
+button.ir-teste:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.tempo-no {
+  font-size: 11.5px;
+  color: var(--texto-3);
+  font-variant-numeric: tabular-nums;
+}
+.rodar-no {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--verde);
+  cursor: pointer;
+  opacity: 0;
+  flex: none;
+}
+.linha-no:hover .rodar-no,
+.arquivo-testes:hover .rodar-no,
+.rodar-no:focus-visible {
+  opacity: 1;
+}
+.rodar-no:hover {
+  color: var(--verde-forte);
+}
+.rodar-no:disabled {
+  opacity: 0;
+  cursor: default;
+}
+.no-teste.passou > .linha-no > .icone-teste,
+.no-grupo.passou > .linha-no > .icone-teste {
+  color: var(--verde);
+}
+.no-teste.falhou > .linha-no > .icone-teste,
+.no-grupo.falhou > .linha-no > .icone-teste {
+  color: var(--erro);
+}
+.no-teste.pulado > .linha-no > .icone-teste,
+.no-grupo.pulado > .linha-no > .icone-teste {
+  color: var(--texto-3);
+}
+.no-teste > .mensagem-teste,
+.no-teste > .nota,
+.no-teste > .detalhe {
+  margin-left: 50px;
+}
+.no-teste > .nota {
+  margin-top: 2px;
+  margin-bottom: 4px;
+}
+.icone-teste .girando {
+  animation: girar 0.9s linear infinite;
+}

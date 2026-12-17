@@ -172,6 +172,14 @@ impl Mapa {
 
     /// Arquivo, linha (a partir de 1) e coluna em UTF-16 (a partir de 1) de
     /// uma posição do projeto.
+    /// O texto de um arquivo do mapa.
+    pub fn texto_de(&self, nome: &str) -> Option<&str> {
+        self.arquivos
+            .iter()
+            .find(|a| a.0 == nome)
+            .map(|a| a.2.as_str())
+    }
+
     pub fn local(&self, byte: u32) -> (&str, usize, usize) {
         let achado = self
             .arquivos

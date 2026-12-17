@@ -353,6 +353,11 @@ confere(/^\d+\.\d+\.\d+/.test(g.versao()), `versão: ${g.versao()}`);
   const errado = r.arquivos[0].testes.find((t) => t.nome === 'errado');
   confere(errado && errado.situacao === 'falhou' && errado.linha === 5 && errado.arquivo === 'contas.teste.gandr', 'teste que falhou diz arquivo e linha', errado);
   igual(g.testarProjeto(p, '', 'certo', 0).falhou, 0, 'filtro de testes');
+  igual(errado.local_linha, 4, 'teste diz a linha onde está escrito');
+  igual(r.arquivos[0].testes.find((t) => t.nome === 'certo').local_linha, 3, 'teste de uma linha diz a própria linha');
+  const repetido = g.testarProjeto(p, 'contas.teste.gandr', '=errado\n=outro', 0);
+  confere(repetido.falhou === 1 && repetido.passou === 0 && repetido.arquivos[0].testes.length === 1, 'filtro com nomes exatos repete só as falhas', repetido);
+  igual(g.testarProjeto(p, '', '=err', 0).arquivos[0].testes.length, 0, 'nome exato não aceita pedaço');
   igual(g.testarProjeto({ arquivos: { 'a.gandr': 'escreva(1);\n' } }, '', '', 0).arquivos.length, 0, 'projeto sem testes');
 }
 
