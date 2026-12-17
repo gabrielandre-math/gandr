@@ -40,7 +40,19 @@ confere(!/@keyframes tinta-surge \{[^@]*transform/.test(css.slice(css.indexOf('@
 // ----- o editor montado -----------------------------------------------------------------------
 const entrada = `
   import { montarEditor, editor, novoEstado, trocarEstado } from './editor/editor';
-  import { tocarTecla, ganhoDoVolume, teclaDaTransacao, DURACAO_TINTA } from './editor/digitacao';
+  import { tocarTecla, tocarAmostra, TIMBRES, ganhoDoVolume, teclaDaTransacao, DURACAO_TINTA } from './editor/digitacao';
+  import { createElement as h } from 'react';
+  import { createRoot } from 'react-dom/client';
+  import { flushSync } from 'react-dom';
+  import { Dialogos } from './componentes/Dialogos';
+  import * as Dica from '@radix-ui/react-tooltip';
+  window.__amostra = tocarAmostra;
+  window.__timbres = TIMBRES;
+  window.__montarDialogos = (el) => {
+    const r = createRoot(el);
+    flushSync(() => r.render(h(Dica.Provider, null, h(Dialogos))));
+    return r;
+  };
   import * as c from './controle';
   import { useEstado, definir } from './estado';
   window.__montar = (pai) => montarEditor(pai, { aoMudar() {}, aoMoverCursor() {}, explicar() {} });
@@ -55,7 +67,8 @@ const entrada = `
   window.__duracao = DURACAO_TINTA;
 `;
 const pacote = await build({
-  stdin: { contents: entrada, resolveDir: join(web, 'ui', 'src'), loader: 'ts' },
+  stdin: { contents: entrada, resolveDir: join(web, 'ui', 'src'), loader: 'tsx' },
+  jsx: 'automatic',
   bundle: true,
   format: 'iife',
   write: false,
@@ -64,12 +77,13 @@ const pacote = await build({
   define: { 'process.env.NODE_ENV': '"production"' },
   logLevel: 'silent',
 });
-const dom = new JSDOM('<!doctype html><html data-tema="claro"><body><div id="ed"></div></body></html>',
+const dom = new JSDOM('<!doctype html><html data-tema="claro"><body><div id="ed"></div><div id="raiz"></div></body></html>',
   { runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/' });
 const w = dom.window;
 let menosMovimento = false;
 w.matchMedia = (q) => ({ matches: /reduce/.test(q) ? menosMovimento : false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
 w.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+w.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} };
 w.Worker = class { constructor() { throw new Error('sem Worker no teste'); } };
 w.document.createRange = () => {
   const r = new w.Range();
@@ -79,7 +93,7 @@ w.document.createRange = () => {
 };
 
 // um Web Audio de mentira que conta os sons tocados
-const audio = { contextos: 0, sons: 0, picos: [] };
+const audio = { contextos: 0, sons: 0, tons: 0, picos: [] };
 class Param {
   constructor() { this.value = 0; }
   setValueAtTime(v) { this.value = v; }
@@ -97,7 +111,7 @@ w.AudioContext = class {
   createBuffer(_c, n) { const d = new Float32Array(n); return { getChannelData: () => d }; }
   createGain() { return new No(); }
   createBiquadFilter() { return new No(); }
-  createOscillator() { return new No(); }
+  createOscillator() { audio.tons++; return new No(); }
   createBufferSource() { audio.sons++; return new No(); }
 };
 
@@ -204,6 +218,72 @@ await espera(30);
 w.__tocar('letra', true);
 confere(audio.sons === 3, 'o teste do volume nas Preferências toca mesmo com o som desligado');
 confere(audio.contextos === 1, 'um só contexto de áudio para todos os sons', audio.contextos);
+
+// os cinco timbres: cada um toca, diferente dos outros, e nenhum passa do teto
+confere(w.__estado.getState().preferencias.timbreDigitacao === 'suave', 'o som padrão é o Suave');
+c.mudarPreferencias({ timbreDigitacao: 'sirene' });
+confere(w.__estado.getState().preferencias.timbreDigitacao === 'suave', 'um som que não existe volta para o Suave');
+const ids = w.__timbres.map((t) => t.id);
+confere(ids.join() === 'suave,mecanico,madeira,maquina,gota', 'cinco sons para escolher', ids);
+confere(w.__timbres.every((t) => t.nome && t.descricao && !/[\u2014\u2013\u00b7]/.test(t.nome + t.descricao)), 'cada som tem nome e descrição, sem travessão');
+c.mudarPreferencias({ volumeDigitacao: 100 });
+const assinatura = {};
+for (const id of ids) {
+  for (const tecla of ['letra', 'espaco', 'enter', 'apagar']) {
+    audio.picos = [];
+    const antes = [audio.sons, audio.tons];
+    await espera(25);
+    w.__tocar(tecla, true, id);
+    const feito = [audio.sons - antes[0], audio.tons - antes[1]];
+    if (tecla === 'letra' || tecla === 'enter') assinatura[`${id}-${tecla}`] = feito.join('+');
+    confere(feito[0] + feito[1] > 0, `o som ${id} toca ${tecla}`, feito);
+    confere(audio.picos.length > 0 && audio.picos.every((x) => x > 0 && x <= 0.35), `o som ${id} em ${tecla} fica abaixo do teto mesmo no volume máximo`, audio.picos);
+  }
+}
+const formas = new Set(ids.map((id) => assinatura[`${id}-letra`]));
+confere(formas.size >= 4, 'os sons são feitos de jeitos diferentes (estalos e tons em quantidades distintas)', assinatura);
+confere(assinatura['maquina-enter'] !== assinatura['maquina-letra'], 'na máquina de escrever o Enter toca a campainha', assinatura);
+c.mudarPreferencias({ timbreDigitacao: 'madeira', somDigitacao: true });
+audio.tons = 0;
+await espera(25);
+digitar('z');
+confere(audio.tons >= 2, 'digitar usa o som escolhido (Madeira toca tons)', audio.tons);
+await espera(30);
+const antesAmostra = audio.sons + audio.tons;
+w.__amostra('mecanico');
+await espera(700);
+confere(audio.sons + audio.tons - antesAmostra >= 6 * 3, 'a amostra toca uma frase curta de seis teclas com o som escolhido', audio.sons + audio.tons - antesAmostra);
+c.mudarPreferencias({ volumeDigitacao: 35, timbreDigitacao: 'suave', somDigitacao: false });
+
+// a janela de Preferências: larga, com as seções à esquerda e os sons para escolher
+w.__definir({ dialogo: { tipo: 'preferencias' } });
+w.__montarDialogos(w.document.getElementById('raiz'));
+await espera(40);
+const doc = w.document;
+const janelaPref = doc.getElementById('dialogoPreferencias');
+confere(janelaPref?.classList.contains('janela-xg'), 'as Preferências abrem na janela larga');
+const links = [...doc.querySelectorAll('.secoes-pref .secao-pref-link')].map((b) => b.textContent);
+confere(links.join() === 'Aparência,Editor,Ao digitar,Ajuda da IA', 'a coluna da esquerda lista as quatro seções', links);
+confere(['secaoAparencia', 'secaoEditor', 'secaoDigitar', 'secaoIa'].every((id) => doc.getElementById(id)?.closest('.conteudo-pref')), 'cada seção está no conteúdo que rola');
+confere(doc.querySelector('.secao-pref-link[aria-current="true"]')?.textContent === 'Aparência', 'a primeira seção começa marcada');
+doc.querySelectorAll('.secao-pref-link')[2].click();
+await espera(20);
+confere(doc.querySelector('.secao-pref-link[aria-current="true"]')?.textContent === 'Ao digitar', 'clicar numa seção marca ela');
+confere(!!doc.getElementById('btPreferenciasPadrao')?.closest('.rodape-pref'), 'Voltar ao padrão fica no rodapé fixo');
+confere(!doc.getElementById('escolhaSomDigitacao'), 'com o som desligado a escolha do som fica escondida');
+c.mudarPreferencias({ somDigitacao: true });
+await espera(30);
+const itens = [...doc.querySelectorAll('#escolhaSomDigitacao [role="radio"]')];
+confere(itens.length === 5 && itens[0].id === 'som-suave' && itens[0].getAttribute('aria-checked') === 'true', 'com o som ligado aparecem os cinco sons, o Suave escolhido', itens.map((b) => b.id));
+const antesClique = audio.sons + audio.tons;
+doc.getElementById('som-maquina').click();
+await espera(700);
+confere(w.__estado.getState().preferencias.timbreDigitacao === 'maquina' && doc.getElementById('som-maquina').getAttribute('aria-checked') === 'true', 'clicar num som escolhe ele');
+confere(audio.sons + audio.tons > antesClique, 'clicar num som toca a amostra');
+confere(JSON.parse(w.localStorage.getItem('gandr.preferencias') || '{}').timbreDigitacao === 'maquina', 'o som escolhido fica guardado');
+c.mudarPreferencias({ timbreDigitacao: 'suave', somDigitacao: false });
+w.__definir({ dialogo: null });
+await espera(30);
 
 // que som cada transação pede
 const tr = (insert, evento) => v.state.update({ changes: { from: 0, insert }, userEvent: evento });
