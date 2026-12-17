@@ -1,0 +1,269 @@
+//! A biblioteca do Gandr no Java e no C#.
+//!
+//! As funções e os métodos que têm uma forma direta no alvo (`escreva`,
+//! `matemática.seno`) saem nela. O resto chama a biblioteca de apoio, que
+//! segue a do Python e a do JavaScript: `texto.maiúsculo` vira
+//! `Gandr.texto_maiúsculo(t)`, `leia.inteiro` vira `Gandr.leia_inteiro()`.
+
+use super::*;
+use crate::biblioteca::{funcao_metodo, implementada};
+
+impl<'a> Emissor<'a> {
+    fn apoio(&self, f: &str) -> String {
+        format!("Gandr.{f}")
+    }
+
+    /// Um argumento para um parâmetro do apoio (sempre em caixa: o apoio é genérico).
+    fn arg_apoio(&mut self, x: &Expr) -> String {
+        self.ecx(x)
+    }
+
+    /// Os argumentos, com `null` no lugar dos ausentes do meio e sem os do fim.
+    fn args_apoio(&mut self, v: &[Option<&Expr>]) -> Vec<String> {
+        let mut fim = v.len();
+        while fim > 0 && v[fim - 1].is_none() {
+            fim -= 1;
+        }
+        let mut r = Vec::new();
+        for x in &v[..fim] {
+            match x {
+                Some(x) => {
+                    let s = self.arg_apoio(x);
+                    r.push(s);
+                }
+                None => r.push("null".into()),
+            }
+        }
+        r
+    }
+
+    fn chamar_apoio(&mut self, f: &str, pre: Option<String>, v: &[Option<&Expr>]) -> Cod {
+        let mut a = Vec::new();
+        if let Some(p) = pre {
+            a.push(p);
+        }
+        a.extend(self.args_apoio(v));
+        Cod::prim(format!("{}({})", self.apoio(f), a.join(", ")))
+    }
+
+    fn eh_grande_vetor(&self, x: &Expr) -> bool {
+        matches!(self.tipo(x), Tipo::Vetor(e) if matches!(*e, Tipo::Grande))
+    }
+
+    fn eh_real_vetor(&self, x: &Expr) -> bool {
+        match self.tipo(x) {
+            Tipo::Vetor(e) => matches!(*e, Tipo::Real),
+            _ => false,
+        }
+    }
+
+    fn escreva(&mut self, v: &[Option<&Expr>], args: &[Arg]) -> Cod {
+        let java = self.java();
+        let mut sep = None;
+        let mut fim = None;
+        for a in args {
+            if let Some((n, _)) = &a.nome {
+                match n.as_str() {
+                    "separador" => sep = Some(&a.valor),
+                    "fim" => fim = Some(&a.valor),
+                    _ => {}
+                }
+            }
+        }
+        let sep = match sep {
+            Some(s) => self.exp(s, P_SOMA + 1),
+            None => "\" \"".into(),
+        };
+        let mut partes = Vec::new();
+        for x in v.iter().flatten() {
+            let c = self.como_texto(x);
+            partes.push(c);
+        }
+        let saida = if java { "System.out" } else { "Console" };
+        let (println, print) = if java {
+            ("println", "print")
+        } else {
+            ("WriteLine", "Write")
+        };
+        let corpo = match partes.len() {
+            0 => String::new(),
+            1 => {
+                let c = partes.remove(0);
+                // `println(char)` e `println(long)` escrevem como o Gandr
+                c.s
+            }
+            _ => {
+                let t: Vec<String> = partes.iter().map(|c| c.em(P_SOMA + 1)).collect();
+                let primeira_texto = v
+                    .iter()
+                    .flatten()
+                    .next()
+                    .is_some_and(|x| matches!(self.tipo(x), Tipo::Texto));
+                let j = t.join(&format!(" + {sep} + "));
+                if primeira_texto || sep.starts_with('"') {
+                    j
+                } else {
+                    format!("\"\" + {j}")
+                }
+            }
+        };
+        match fim {
+            None => Cod::prim(format!("{saida}.{println}({corpo})")),
+            Some(f) => {
+                let f = self.exp(f, P_SOMA + 1);
+                if corpo.is_empty() {
+                    Cod::prim(format!("{saida}.{print}({f})"))
+                } else {
+                    Cod::prim(format!("{saida}.{print}({corpo} + {f})"))
+                }
+            }
+        }
+    }
+
+    /// Uma função da biblioteca (`escreva`, `leia.inteiro`, `matemática.seno`).
+    pub fn nativa(
+        &mut self,
+        e: &Expr,
+        nome: &str,
+        v: &[Option<&Expr>],
+        args: &[Arg],
+    ) -> Option<Cod> {
+        let _ = e;
+        let java = self.java();
+        let a0 = v.first().copied().flatten();
+        let a1 = v.get(1).copied().flatten();
+        let m = |f: &str| -> String {
+            if java {
+                format!("Math.{f}")
+            } else {
+                format!("Math.{}", super::poo::pascal(f))
+            }
+        };
+        let um = |s: &mut Self, f: &str| -> Option<Cod> {
+            let x = a0?;
+            let a = s.para(x, &Tipo::Real);
+            Some(Cod::prim(format!("{f}({a})")))
+        };
+        match nome {
+            "escreva" => return Some(self.escreva(v, args)),
+            "matemática.raiz" | "raiz" => return um(self, &m("sqrt")),
+            "matemática.seno" => return um(self, &m("sin")),
+            "matemática.cosseno" => return um(self, &m("cos")),
+            "matemática.tangente" => return um(self, &m("tan")),
+            "matemática.arcoSeno" => return um(self, &m("asin")),
+            "matemática.arcoCosseno" => return um(self, &m("acos")),
+            "matemática.arcoTangente" => return um(self, &m("atan")),
+            "matemática.exp" => return um(self, &m("exp")),
+            "matemática.log10" => return um(self, &m("log10")),
+            "matemática.radianos" if java => return um(self, "Math.toRadians"),
+            "matemática.graus" if java => return um(self, "Math.toDegrees"),
+            "matemática.arcoTangente2" => {
+                let a = self.para(a0?, &Tipo::Real);
+                let b = self.para(a1?, &Tipo::Real);
+                return Some(Cod::prim(format!("{}({a}, {b})", m("atan2"))));
+            }
+            "absoluto" | "matemática.absoluto"
+                if matches!(self.tipo(a0?), Tipo::Inteiro | Tipo::Real) =>
+            {
+                let a = self.e(a0?);
+                return Some(Cod::prim(format!("{}({a})", m("abs"))));
+            }
+            "absoluto" | "matemática.absoluto" if matches!(self.tipo(a0?), Tipo::Grande) => {
+                let a = self.exp(a0?, super::P_PRIM);
+                return Some(Cod::prim(if self.java() {
+                    format!("{a}.abs()")
+                } else {
+                    format!("BigInteger.Abs({a})")
+                }));
+            }
+            "somar" if self.eh_grande_vetor(a0?) => {
+                return Some(self.chamar_apoio("somarGrandes", None, v));
+            }
+            "somar" if self.eh_real_vetor(a0?) => {
+                return Some(self.chamar_apoio("somarReais", None, v));
+            }
+            "tamanho" => {
+                return Some(self.chamar_apoio("tamanho", None, v));
+            }
+            "potência" | "matemática.potência" => {
+                let ta = self.tipo(a0?);
+                let tb = self.tipo(a1?);
+                let reais = self.a.para_real.contains(&a0?.id)
+                    || matches!(ta, Tipo::Real)
+                    || matches!(tb, Tipo::Real);
+                if reais {
+                    let a = self.para(a0?, &Tipo::Real);
+                    let b = self.para(a1?, &Tipo::Real);
+                    return Some(Cod::prim(format!("{}({a}, {b})", m("pow"))));
+                }
+                let a = self.e(a0?);
+                let b = self.e(a1?);
+                let f = if java {
+                    "Gandr.potencia"
+                } else {
+                    "Gandr.Potencia"
+                };
+                return Some(Cod::prim(format!("{f}({a}, {b})")));
+            }
+            _ => {}
+        }
+        if !implementada(nome) {
+            return None;
+        }
+        let f = funcao_metodo(nome).replace('.', "_");
+        Some(self.chamar_apoio(&f, None, v))
+    }
+
+    /// Um método da biblioteca (`t.maiúsculo()`, `v.adicionar(x)`); `chave`
+    /// é `receptor.nome`.
+    pub fn metodo(
+        &mut self,
+        e: &Expr,
+        chave: &str,
+        objeto: &Expr,
+        v: &[Option<&Expr>],
+    ) -> Option<Cod> {
+        let _ = e;
+        if !implementada(chave) {
+            return None;
+        }
+        let (rec, nome) = chave.split_once('.')?;
+        let obj = self.ecx(objeto);
+        let f = match (rec, nome) {
+            ("vetor", "somar") if self.eh_real_vetor(objeto) => "vetor_somarReais".to_string(),
+            ("vetor", "somar") if self.eh_grande_vetor(objeto) => "somarGrandes".to_string(),
+            ("vetor", "média") if self.eh_real_vetor(objeto) => "vetor_médiaReais".to_string(),
+            _ => funcao_metodo(chave),
+        };
+        Some(self.chamar_apoio(&f, Some(obj), v))
+    }
+
+    /// Uma função da biblioteca usada como valor (`matemática.pi`, `escreva`
+    /// passado para `paraCada`).
+    pub fn nativa_valor(&mut self, nome: &str) -> Option<Cod> {
+        let java = self.java();
+        match nome {
+            "matemática.pi" => return Some(Cod::prim("Math.PI")),
+            "matemática.e" => return Some(Cod::prim("Math.E")),
+            "matemática.infinito" => {
+                return Some(Cod::prim(if java {
+                    "Double.POSITIVE_INFINITY"
+                } else {
+                    "double.PositiveInfinity"
+                }))
+            }
+            "escreva" if java => return Some(Cod::prim("Gandr::escreva")),
+            "escreva" => return Some(Cod::prim("Gandr.escreva")),
+            _ => {}
+        }
+        if !implementada(nome) {
+            return None;
+        }
+        let f = funcao_metodo(nome).replace('.', "_");
+        if java {
+            Some(Cod::prim(format!("Gandr::{f}")))
+        } else {
+            Some(Cod::prim(format!("Gandr.{f}")))
+        }
+    }
+}

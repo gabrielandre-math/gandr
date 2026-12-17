@@ -1,10 +1,11 @@
-# Tradução para Python e JavaScript
+# Tradução para Python, JavaScript e Java
 
-`gandr traduzir` converte um programa Gandr em Python 3 ou em JavaScript (ES2020, para Node e navegador). A ideia é o aluno ver o mesmo algoritmo escrito na linguagem que vai encontrar depois da disciplina, com a mesma saída.
+`gandr traduzir` converte um programa Gandr em Python 3, em JavaScript (ES2020, para Node e navegador) ou em Java (17 ou mais novo). A ideia é o aluno ver o mesmo algoritmo escrito na linguagem que vai encontrar depois da disciplina, com a mesma saída.
 
 ```
 gandr traduzir programa.gandr --para python                 # grava em programa.py, ao lado
 gandr traduzir programa.gandr --para javascript --saida js  # grava na pasta js/
+gandr traduzir programa.gandr --para java --saida java      # grava Programa.java e Gandr.java na pasta java/
 gandr traduzir programa.gandr --para python --forçar        # traduz até o que não tem tradução fiel
 gandr traduzir programa.alg                                 # sem --para: dialeto para Gandr, como antes
 ```
@@ -13,7 +14,7 @@ No editor web, o botão **Ver em Python/JS** mostra o arquivo aberto traduzido, 
 
 ## Como funciona
 
-A tradução fica na crate `gandr_tradutores`, com o trait `Tradutor` e duas implementações (`Python` e `JavaScript`). Ela trabalha sobre a árvore já verificada: o verificador diz o tipo de cada expressão, a que declaração cada nome se refere e qual função da biblioteca cada chamada usa. Por isso o tradutor sabe, por exemplo, que `a / b` com dois inteiros é uma divisão real, que `v == w` entre vetores compara o conteúdo e que `t.tamanho()` num texto conta grafemas.
+A tradução fica na crate `gandr_tradutores`, com o trait `Tradutor` e três implementações (`Python`, `JavaScript` e `Java`). Ela trabalha sobre a árvore já verificada: o verificador diz o tipo de cada expressão, a que declaração cada nome se refere e qual função da biblioteca cada chamada usa. Por isso o tradutor sabe, por exemplo, que `a / b` com dois inteiros é uma divisão real, que `v == w` entre vetores compara o conteúdo e que `t.tamanho()` num texto conta grafemas.
 
 Cada tradução gera, além dos arquivos do programa, um módulo de apoio (`gandr_apoio.py` ou `gandr_apoio.js`, mais um `package.json` com `"type": "module"` no JavaScript). Ele tem as funções da biblioteca do Gandr com os mesmos nomes e o mesmo comportamento: `escreva`, `leia`, `formatar` (com vírgula decimal), os métodos de texto, vetor, dicionário e conjunto, `matemática`, `formatos`, `tempo`, `sistema`, regex, as classes de erro e a exibição de valores (`[1, 2]`, `{"a": 1}`, `(1, 2)`, `1..=5`, `verdadeiro`, reais com vírgula quando o Gandr usa vírgula).
 
@@ -56,6 +57,48 @@ Nomes com acento continuam iguais (`média`, `ação`), porque Python 3 e JavaSc
 
 A tradução cobre bem mais do que os tradutores da Delégua: o tradutor de Python dela não traduz `fazer ... enquanto`, `falhar` nem `importar`, e nenhum dos dela traduz interfaces, extensões ou compreensões de lista.
 
+## Java
+
+O Java é o destino mais próximo do Gandr: os tipos continuam escritos, e as classes, registros, interfaces e enumerações viram as construções do próprio Java. O tradutor do Java (`crates/gandr_tradutores/src/tipado/`) gera um arquivo com uma classe pública por programa, com o nome do arquivo em PascalCase (`notas_finais.gandr` vira `NotasFinais.java`), mais o apoio `Gandr.java`, que tem a biblioteca do Gandr como métodos estáticos (`Gandr.texto`, `Gandr.formatar`, `Gandr.vetor_somar`...), as classes de erro, as tuplas, os intervalos e o regex.
+
+```
+gandr traduzir notas.gandr --para java --saida java
+cd java
+javac -encoding UTF-8 *.java && java Notas
+```
+
+Os nomes com acento continuam iguais nos arquivos traduzidos (`média`, `Termômetro`), e por isso o `-encoding UTF-8` no `javac` é obrigatório. Num sistema cujo idioma não é UTF-8, rode também com `LANG=C.UTF-8` (ou `LC_ALL=C.UTF-8`), porque o `javac` grava `Termômetro.class` com o nome que o sistema consegue escrever.
+
+| Recurso | Java |
+|---|---|
+| `inteiro`, `real`, `lógico`, `texto`, `caractere` | `long`, `double`, `boolean`, `String`, `char` (e `Long`, `Double`... dentro de coleções e genéricos) |
+| tipos com tamanho (`int`, `byte`, `short`...), `inteiroGrande`, `decimal` | `long`, com a faixa conferida ao guardar e nas conversões (`Gandr.faixa("byte", x)`, mesmo erro do Gandr), `BigInteger`, `BigDecimal` |
+| `/` e `%` entre inteiros | `/` e `%` do `long` (truncam para zero, como o Gandr) |
+| interpolação `"${x}"` | concatenação com `Gandr.texto` quando o valor não é texto |
+| `se`, `enquanto`, `faça ... enquanto`, `repita ... até`, `para`, `para cada` | `if`, `while`, `do ... while`, `for` clássico e `for (T x : coleção)` |
+| rótulos, `sustar`, `continua` | rótulos do Java, `break` e `continue` |
+| `escolha` com valores, faixas, registros e variantes | cadeia de `if` com `instanceof` e os campos tirados do registro |
+| funções, parâmetros padrão, nomeados e variádicos | métodos `static`; a chamada recebe os argumentos na ordem dos parâmetros, com o valor padrão no lugar do que faltou; o variádico vira `List` |
+| funções anônimas e closures | lambdas (`Function`, `BiFunction`, `Supplier`... e `Funcao3`, `Funcao4` do apoio) |
+| `memorizar` | a função guarda os resultados num `HashMap` |
+| vetores, dicionários, conjuntos, tuplas | `ArrayList`, `LinkedHashMap`, `LinkedHashSet` (a ordem de inserção continua), `Tupla2`... `Tupla6` |
+| intervalos, compreensões | `LongStream.rangeClosed` e `Stream` com `filter`, `map` e `collect` |
+| opcionais, `?.`, `??` | `null`, `Optional.ofNullable(...).map(...)` e `Objects.requireNonNullElse` |
+| classes, herança, `super`, visibilidade | `static class` com `public`, `private` e `protected` |
+| propriedades (`obter`/`definir`) | `getX()` e `setX(...)` |
+| interfaces, genéricos | `interface` com métodos `default`; genéricos do Java |
+| sobrecarga de métodos e de operadores | sobrecarga do Java; operadores viram métodos (`somar`, `igual`, `comparar`, `noIndice`...) |
+| registros | `record` |
+| enumerações | `enum`; com dados, `sealed interface` com um `record` por variante |
+| exceções, hierarquia, `finalmente` | `Erro extends RuntimeException` e as subclasses do Gandr; `try`, `catch` e `finally` |
+| erros da própria máquina | `pegue (ErroDeÍndice)` também pega `IndexOutOfBoundsException`, `ErroAritmético` pega `ArithmeticException`, `ErroDeEstouroDePilha` pega `StackOverflowError` |
+| módulos (`importar`, `exportar`, `como`) | um arquivo `.java` por módulo, com uma classe que guarda as funções e o estado do módulo |
+| os módulos `estruturas` e `algoritmos` da biblioteca | traduzidos junto: `Estruturas.java` e `Algoritmos.java` vão para a pasta com o programa |
+
+No Java, o desenho que os módulos `estruturas` e `algoritmos` fazem para o editor (`destacar`, `pausar` e `desenhar` dentro deles) vira um comentário, e as estruturas funcionam iguais. O passo a passo dos algoritmos (`algoritmos.mostrarPassos`) desenha cada troca, por isso dá E4001 como os outros desenhos.
+
+O tradutor do C# usa o mesmo código e entra quando o apoio `Gandr.cs` estiver completo.
+
 ## O que não é traduzido
 
 Algumas construções só fazem sentido dentro do Gandr, porque dependem do contador de operações, do depurador ou da própria máquina. Elas dão o erro **E4001** e o programa não é traduzido:
@@ -76,23 +119,23 @@ Algumas partes da biblioteca ainda não têm versão no módulo de apoio e dão 
 - `tempo.criarData`, datas, fusos, `duração` e `cronômetro`;
 - `sistema.argumento`, `argumentosNomeados`, `arquitetura`, `executar`, `variáveis`;
 - `decimal`;
-- os módulos `estruturas` e `algoritmos`, escritos em Gandr (o programa que os importa não é traduzido; escreva as classes no próprio programa);
+- no Python e no JavaScript, os módulos `estruturas` e `algoritmos`, escritos em Gandr (o programa que os importa não é traduzido; escreva as classes no próprio programa, ou traduza para Java, que leva os dois módulos junto);
 - as funções de `rede`, `estatística`, `cripto`, `brasil`, `dados`, `imagens` e `gráfico` que ainda não estão no apoio.
 
-A lista exata do que tem tradução fica em `crates/gandr_tradutores/src/biblioteca.rs` (`IMPLEMENTADAS`), e um teste confere que cada nome da lista existe nos dois módulos de apoio.
+A lista exata do que tem tradução fica em `crates/gandr_tradutores/src/biblioteca.rs` (`IMPLEMENTADAS`), e um teste confere que cada nome da lista existe nos dois módulos de apoio. No Java, a lista é a das funções de `Gandr.java`; uma função da biblioteca que não está nele dá E4002 com o nome da função.
 
 ## Diferenças de comportamento
 
 A tradução procura dar a mesma saída do Gandr, mas algumas diferenças são da própria linguagem de destino:
 
-- **Inteiros sem limite.** No Gandr, passar de 64 bits é o erro E3001. Os inteiros do Python e o `BigInt` do JavaScript crescem sem limite, então o programa traduzido segue com o número grande. O cabeçalho do arquivo traduzido avisa isso.
+- **Inteiros sem limite.** No Gandr, passar de 64 bits é o erro E3001. Os inteiros do Python e o `BigInt` do JavaScript crescem sem limite, então o programa traduzido segue com o número grande. O cabeçalho do arquivo traduzido avisa isso. No Java é o contrário: o `long` dá a volta (`9223372036854775807 + 1` vira `-9223372036854775808`) sem erro, e o cabeçalho avisa também.
 - **Índices negativos.** As leituras `v[i]` passam por `gandr.índice`, que dá o mesmo erro de posição fora dos limites do Gandr. Já a escrita `v[i] = x` no Python usa a lista direto, e `v[-1] = x` muda o último elemento em vez de dar erro.
-- **Visibilidade.** `privado` e `protegido` são conferidos pelo verificador antes da tradução, mas não durante a execução. Um acesso que só aparece com um valor `qualquer` passa no código traduzido.
+- **Visibilidade.** `privado` e `protegido` são conferidos pelo verificador antes da tradução, mas não durante a execução. No Python e no JavaScript, um acesso que só aparece com um valor `qualquer` passa no código traduzido; no Java, esse acesso passa pelo apoio, que confere a visibilidade e dá o mesmo erro do Gandr.
 - **Registros imutáveis.** O verificador do Gandr impede mudar um campo de registro; o código traduzido não impede.
 - **Números aleatórios.** O gerador do apoio é próprio e reproduzível com a mesma semente, mas não dá a mesma sequência do Gandr.
-- **Grafemas.** Os textos contam grafemas, como no Gandr. As regras do apoio cobrem acentos combinados, emoji com tom de pele, sequências com junção e bandeiras, mas não a tabela Unicode inteira.
+- **Grafemas.** Os textos contam grafemas, como no Gandr. As regras do apoio cobrem acentos combinados, emoji com tom de pele, sequências com junção e bandeiras, mas não a tabela Unicode inteira. No Java, `caractere` vira `char`, que guarda uma unidade UTF-16: um emoji não cabe num `char`, então percorrer um texto com emoji caractere a caractere dá pedaços do emoji. `texto.tamanho()` continua contando grafemas, pelo apoio.
 - **Regex.** As expressões passam para o motor da linguagem de destino, com `\w` e `\b` valendo para letras acentuadas e posições contadas em grafemas. Recursos que só um dos motores tem podem se comportar diferente.
-- **Pilha.** A recursão muito profunda estoura antes no Python (limite de chamadas) e no Node do que no Gandr; o erro vira `ErroDeEstouroDePilha` no `pegue`.
+- **Pilha.** A recursão muito profunda estoura antes no Python (limite de chamadas), no Node e no Java (pilha da JVM, que cresce com `java -Xss64m`) do que no Gandr; o erro vira `ErroDeEstouroDePilha` no `pegue`.
 - **Entrada.** No JavaScript, `leia` lê a entrada padrão de forma síncrona no Node; no navegador, usa `prompt`.
 
 ## Lado a lado
@@ -186,7 +229,43 @@ gandr.escreva((() => {
 })());
 ```
 
-Os três imprimem:
+Java (`gandr traduzir exemplo.gandr --para java`):
+
+```java
+public class Exemplo {
+    public static void main(String[] args) {
+        Ponto p = new Ponto(1, 2).somar(new Ponto(3, 4));
+        System.out.println(Gandr.texto(p));
+        System.out.println(7L / 2 + " " + " " + " " + Gandr.formatar(média(new ArrayList<>(List.of(1L, 2L, 4L))), 2L));
+        System.out.println(Gandr.texto(LongStream.rangeClosed(1, 5).boxed().filter(n -> n % 2 == 1).map(n -> n * n).collect(Collectors.toList())));
+    }
+
+    static double média(List<Long> valores) {
+        return Gandr.real(Gandr.vetor_somar(valores)) / Gandr.tamanho(valores);
+    }
+
+    static class Ponto {
+        public long x;
+        public long y;
+
+        public Ponto(long x, long y) {
+            this.x = x;
+            this.y = y;
+        }
+
+        public Ponto somar(Ponto o) {
+            return new Ponto(this.x + o.x, this.y + o.y);
+        }
+
+        @Override
+        public String toString() {
+            return "(" + this.x + ", " + this.y + ")";
+        }
+    }
+}
+```
+
+Os quatro imprimem:
 
 ```
 (4, 6)
@@ -196,18 +275,22 @@ Os três imprimem:
 
 ## Testes
 
-O teste `crates/gandr_cli/tests/tradutores.rs` traduz os programas de `conformidade/` que não têm erro esperado, roda cada um com `python3` e com `node` (com a `.entrada` do programa, quando houver) e compara com a `.saida`. Sem `python3` ou sem `node` no sistema, aquela metade é pulada com um aviso. O teste falha se menos de 98% dos programas traduzidos derem a mesma saída. `GANDR_TRADUCAO_FILTRO=parte_do_nome` roda só os programas cujo caminho contém o texto.
+O teste `crates/gandr_cli/tests/tradutores.rs` traduz os programas de `conformidade/` que não têm erro esperado, roda cada um com `python3` e com `node` (com a `.entrada` do programa, quando houver) e compara com a `.saida`. O teste `traducoes_para_java` faz o mesmo com `javac` e `java`: compila o `Gandr.java` uma vez, compila cada programa contra ele e roda com `LANG=C.UTF-8`, até oito programas ao mesmo tempo. Sem `python3`, `node` ou `javac` no sistema, aquela parte é pulada com um aviso. O teste falha se menos de 98% dos programas traduzidos (99% no Java) derem a mesma saída. `GANDR_TRADUCAO_FILTRO=parte_do_nome` roda só os programas cujo caminho contém o texto.
 
-Resultado atual: dos 418 programas sem erro esperado, 303 são traduzidos (os outros 115 usam o que está em "O que não é traduzido": 50 com E4001 e 65 com E4002). Dos 303:
+Resultado atual, dos 441 programas sem erro esperado:
 
-| Destino | Mesma saída | Percentual |
-|---|---|---|
-| Python 3 | 302 | 99,7% |
-| JavaScript (Node) | 302 | 99,7% |
+| Destino | Traduzidos | Mesma saída | Percentual |
+|---|---|---|---|
+| Python 3 | 317 | 316 | 99,7% |
+| JavaScript (Node) | 317 | 316 | 99,7% |
+| Java 21 | 321 | 320 | 99,7% |
 
-O programa que falha nos dois é `25_maquina/visibilidade.gandr`: ele acessa um campo privado por um valor `qualquer` e espera o erro de execução do Gandr, que o código traduzido não confere (veja "Visibilidade" acima).
+O programa que falha no Python e no JavaScript é `25_maquina/visibilidade.gandr`: ele acessa um campo privado por um valor `qualquer` e espera o erro de execução do Gandr, que o código traduzido não confere (veja "Visibilidade" acima). No Java ele dá a mesma saída do Gandr, porque o acesso por `qualquer` passa pelo apoio, que confere a visibilidade. O que falha no Java é `27_biblioteca/grafemas.gandr`, que percorre um texto com emoji caractere a caractere (veja "Grafemas" acima).
+
+O Java traduz mais programas que os outros dois porque leva junto os módulos `estruturas` e `algoritmos`: os programas de `31_estruturas` e `32_algoritmos` que só usam as classes passam todos.
 
 Programas recusados, por motivo:
 
-- E4001 (sem tradução fiel): `refletir` em `17_excecoes/hierarquia_embutida`, nos seis de `20_reflexao_decoradores` e em dois de `21_projetos_e_padroes`; o corretor (`testes`, `teste`, `afirmar`) nos nove de `23_testes` e em `26_padroes_modulos/decoradores_ensino`; `ajuda` em `24_ensino/ajuda`, `24_ensino/ajuda_classe`, `27_biblioteca/ajuda_biblioteca` e nos dois de `30_ajuda_de_erros`; `complexidade`, `contarOperações`, `medir`, `memória`/`pausar` nos programas de `24_ensino` com esses nomes; `coletarCiclos` em `25_maquina/coletor_ciclos`; `importar(...)` em `26_padroes_modulos/importar_dinamico`; `medir` e `contarOperações` em seis programas de `32_algoritmos`; `desenhar` nos onze programas de `33_desenhos` que desenham; `ajuda` em `36_dados_imagens_grafico/ajuda_modulos`.
-- E4002 (biblioteca ainda sem apoio): `19_biblioteca_padrao/arquivo_inexistente_pego` e `arquivos_ida_e_volta`, `27_biblioteca/arquivos_abrir_tendo` e `arquivos_caminhos` (arquivos); `27_biblioteca/formatos_csv_yaml_toml`; `27_biblioteca/matematica_fracoes`; `27_biblioteca/sistema_processo`; `27_biblioteca/tempo_datas` e `tempo_duracao_cronometro`; `29_expressoes/decimal`; os módulos `estruturas` e `algoritmos` nos outros programas de `31_estruturas`, `32_algoritmos` e `33_desenhos`; `rede`, `estatística`, `cripto` e `brasil` em 18 programas de `34_modulos_rede_estatistica_cripto_brasil`; `dados`, `imagens` e `gráfico` em 9 programas de `36_dados_imagens_grafico`.
+- E4001 (sem tradução fiel), nos três destinos: `refletir` em `17_excecoes/hierarquia_embutida`, nos seis de `20_reflexao_decoradores` e em dois de `21_projetos_e_padroes`; o corretor (`testes`, `teste`, `afirmar`) nos nove de `23_testes` e em `26_padroes_modulos/decoradores_ensino`; `ajuda` em `24_ensino/ajuda`, `24_ensino/ajuda_classe`, `27_biblioteca/ajuda_biblioteca` e nos dois de `30_ajuda_de_erros`; `complexidade`, `contarOperações`, `medir`, `memória`/`pausar` nos programas de `24_ensino` com esses nomes; `coletarCiclos` em `25_maquina/coletor_ciclos`; `importar(...)` em `26_padroes_modulos/importar_dinamico`; `medir` e `contarOperações` em seis programas de `32_algoritmos`; `mostrarPassos` em dois de `32_algoritmos` (só no Java, que traduz o resto do módulo); `desenhar` nos programas de `33_desenhos` que desenham; `ajuda` em `36_dados_imagens_grafico/ajuda_modulos`.
+- E4002 (biblioteca ainda sem apoio): arquivos, `formatos.csv`, `yaml` e `toml`, `matemática.fração`, `sistema.executar`, datas e cronômetro, `decimal`, `rede`, `estatística`, `cripto`, `brasil`, `dados`, `imagens` e `gráfico`, nos programas de `19_biblioteca_padrao`, `27_biblioteca`, `29_expressoes`, `34_modulos_rede_estatistica_cripto_brasil` e `36_dados_imagens_grafico` que os usam; no Python e no JavaScript, também os módulos `estruturas` e `algoritmos`.
+- No Java, ainda sem tradução (E4002 com o nome da construção): `tendo`, mesclas, extensões, o `senão` do `tente`, chamar um valor cujo tipo de função não é conhecido e métodos da biblioteca num valor de tipo aberto. Essas construções entram nas próximas versões do tradutor.

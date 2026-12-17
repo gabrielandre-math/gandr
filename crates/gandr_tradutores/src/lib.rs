@@ -20,10 +20,13 @@ use std::collections::HashMap;
 mod biblioteca;
 mod comum;
 mod emissor;
+mod java;
 mod javascript;
 mod python;
+mod tipado;
 
 pub use biblioteca::{implementada, IMPLEMENTADAS};
+pub use java::{CSharp, Java};
 pub use javascript::JavaScript;
 pub use python::Python;
 
@@ -87,6 +90,11 @@ pub trait Tradutor {
     fn extensao(&self) -> &'static str;
     /// O módulo de apoio, com as funções da biblioteca do Gandr.
     fn apoio(&self) -> ArquivoGerado;
+    /// O alvo traduz também os módulos da biblioteca escritos em Gandr
+    /// (`estruturas`, `algoritmos`), como os módulos do aluno.
+    fn traduz_biblioteca(&self) -> bool {
+        false
+    }
     /// Arquivos extras que o alvo precisa (o `package.json` do JavaScript).
     fn extras(&self) -> Vec<ArquivoGerado> {
         Vec::new()
@@ -110,6 +118,9 @@ pub fn tradutor(nome: &str) -> Option<Box<dyn Tradutor>> {
     {
         "python" | "py" | "python3" => Some(Box::new(Python)),
         "javascript" | "js" | "node" => Some(Box::new(JavaScript)),
+        "java" => Some(Box::new(Java)),
+        // o C# entra quando o apoio (`Gandr.cs`) estiver completo
+        "csharp" | "c#" | "cs" | "c-sharp" if cfg!(test) => Some(Box::new(CSharp)),
         _ => None,
     }
 }

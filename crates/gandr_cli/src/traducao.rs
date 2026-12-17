@@ -82,12 +82,13 @@ pub fn traduzir_arquivo(
         let r = p.strip_prefix(&raiz).unwrap_or(p).with_extension("");
         r.to_string_lossy().replace('\\', "/")
     };
-    // os módulos da biblioteca escritos em Gandr não são traduzidos: o
+    // os módulos da biblioteca escritos em Gandr (`estruturas`, `algoritmos`)
+    // são traduzidos junto só nos alvos que sabem (o Java); nos outros o
     // `importar` deles dá E4002 no código do aluno
     let entradas: Vec<ModuloEntrada> = modulos
         .iter()
         .zip(analises.iter())
-        .filter(|(m, _)| !crate::eh_modulo_embutido(m))
+        .filter(|(m, _)| alvo.traduz_biblioteca() || !crate::eh_modulo_embutido(m))
         .map(|(m, a)| ModuloEntrada {
             caminho: relativo(&m.chave),
             programa: &m.arvore,
