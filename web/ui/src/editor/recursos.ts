@@ -266,6 +266,8 @@ interface BuscaDeUsos {
   nome: string;
   itens: UsoEncontrado[];
   escolhido: number;
+  /** O que a lista conta, no singular e no plural (padrão: uso e usos). */
+  conta?: [string, string];
 }
 
 let painelAberto: BuscaDeUsos | null = null;
@@ -327,12 +329,14 @@ function irParaUso(view: EditorView, u: UsoEncontrado) {
 function painelUsos(view: EditorView, b: BuscaDeUsos): Panel {
   const dom = document.createElement('section');
   dom.className = 'sem-usos';
-  dom.setAttribute('aria-label', `Usos de ${b.nome}`);
+  const [um, varios] = b.conta ?? ['uso', 'usos'];
+  const rotulo = `${varios[0].toUpperCase()}${varios.slice(1)} de ${b.nome}`;
+  dom.setAttribute('aria-label', rotulo);
   const topo = document.createElement('header');
   topo.className = 'sem-usos-topo';
   const titulo = document.createElement('h3');
   const arquivos = new Set(b.itens.map((u) => u.arquivo)).size;
-  titulo.append(`${b.itens.length} ${b.itens.length === 1 ? 'uso' : 'usos'} de `);
+  titulo.append(`${b.itens.length} ${b.itens.length === 1 ? um : varios} de `);
   const cod = document.createElement('code');
   cod.textContent = b.nome;
   titulo.append(cod);
@@ -343,14 +347,14 @@ function painelUsos(view: EditorView, b: BuscaDeUsos): Panel {
   const fechar = document.createElement('button');
   fechar.type = 'button';
   fechar.className = 'sem-usos-fechar';
-  fechar.setAttribute('aria-label', 'Fechar os usos');
+  fechar.setAttribute('aria-label', `Fechar a lista de ${varios}`);
   fechar.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
   topo.append(titulo, dica, fechar);
   const lista = document.createElement('div');
   lista.className = 'sem-usos-lista';
   lista.tabIndex = 0;
   lista.setAttribute('role', 'listbox');
-  lista.setAttribute('aria-label', `Usos de ${b.nome}`);
+  lista.setAttribute('aria-label', rotulo);
   const linhas: HTMLElement[] = [];
   let grupo = '';
   b.itens.forEach((u, i) => {
@@ -449,6 +453,31 @@ async function encontrarUsos(view: EditorView) {
   const nome = palavra ? view.state.sliceDoc(palavra.from, palavra.to) : itens[0]?.nome || '';
   const daqui = itens.findIndex((u) => u.arquivo === f.ativo() && deLsp(doc, u.trecho.start) <= pos && pos <= deLsp(doc, u.trecho.end));
   painelAberto = { nome, itens, escolhido: Math.max(0, daqui) };
+  painelFocado = true;
+  view.dispatch({ effects: usosEfeito.of(painelAberto) });
+  return true;
+}
+
+/** Ctrl+Alt+B: as classes que estendem ou implementam o tipo, ou os métodos que sobrescrevem o do cursor. */
+async function irParaImplementacao(view: EditorView) {
+  const f = fonteSemantica();
+  if (!f) return false;
+  const pos = view.state.selection.main.head;
+  const palavra = view.state.wordAt(pos);
+  const doc = view.state.doc;
+  const texto = doc.toString();
+  const r = await consultar(texto, 'textDocument/implementation', { position: paraLsp(doc, pos) });
+  if (!Array.isArray(r) || !r.length) {
+    avisar(view, 'Nenhuma implementação encontrada para este nome.');
+    return true;
+  }
+  const itens = montarUsos(r, f.ativo(), texto, (n) => f.textoDe(n));
+  if (itens.length === 1) {
+    irParaUso(view, itens[0]);
+    return true;
+  }
+  const nome = palavra ? view.state.sliceDoc(palavra.from, palavra.to) : '';
+  painelAberto = { nome, itens, escolhido: 0, conta: ['implementação', 'implementações'] };
   painelFocado = true;
   view.dispatch({ effects: usosEfeito.of(painelAberto) });
   return true;
@@ -797,6 +826,7 @@ export function recursos(): Extension[] {
         { key: 'Mod-Alt-Shift-t', run: (v) => (fonteSemantica() ? (void abrirAcoes(v, 'refatorar'), true) : false) },
         { key: 'Alt-Insert', run: (v) => (fonteSemantica() ? (void abrirAcoes(v, 'gerar'), true) : false) },
         { key: 'Mod-F6', run: mudarAssinaturaAqui },
+        { key: 'Mod-Alt-b', run: (v) => (fonteSemantica() ? (void irParaImplementacao(v), true) : false) },
       ]),
     ),
   ];
@@ -808,4 +838,5 @@ export const acoesDoEditor = {
   corrigir: (v: EditorView) => void abrirCorrecoes(v),
   acoes: (v: EditorView, modo: ModoAcoes) => void abrirAcoes(v, modo),
   mudarAssinatura: (v: EditorView) => void mudarAssinaturaAqui(v),
+  implementacao: (v: EditorView) => void irParaImplementacao(v),
 };
