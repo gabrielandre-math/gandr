@@ -1,0 +1,20 @@
+[
+  {
+    "produto": "Caneta",
+    "preço": 2.5,
+    "estoque": 100,
+    "ativo": true
+  },
+  {
+    "produto": "Lápis; preto",
+    "preço": 1.0,
+    "estoque": null,
+    "ativo": false
+  },
+  {
+    "produto": "Caderno",
+    "preço": 15.9,
+    "estoque": 30,
+    "ativo": true
+  }
+]
