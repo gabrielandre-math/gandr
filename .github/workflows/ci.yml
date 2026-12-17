@@ -73,6 +73,8 @@ jobs:
         run: node web/testes/completar.mjs
       - name: Refatorações no editor
         run: node web/testes/refatorar.mjs
+      - name: Projeto inteiro no editor
+        run: node web/testes/projeto.mjs
       - name: Guardar o site como artefato
         uses: actions/upload-artifact@v4
         with:

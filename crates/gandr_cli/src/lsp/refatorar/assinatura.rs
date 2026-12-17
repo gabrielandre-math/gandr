@@ -963,6 +963,18 @@ pub fn sobras(c: &Ctx, la: usize, lb: usize) -> Vec<Acao> {
     v
 }
 
+/// A declaração que uma refatoração no cursor mudaria (a função dona de um
+/// parâmetro, por exemplo), para saber se outros arquivos a usam.
+pub fn decl_afetada(doc: &Documento, est: &Estado, a: usize) -> Option<u32> {
+    let c = Ctx::novo(doc, est);
+    if let Some((d, _)) = dona_no_cursor(&c, a) {
+        if let Some(n) = &d.f.nome {
+            return Some(n.span.inicio);
+        }
+    }
+    c.decl_em(a as u32).map(|(p, _)| p)
+}
+
 /// A ação que abre o diálogo de mudar a assinatura (um comando do editor).
 pub fn comando(c: &Ctx, a: usize) -> Option<Json> {
     let (d, _) = dona_no_cursor(c, a)?;
@@ -1046,7 +1058,7 @@ pub fn assinatura_atual(_s: &Servidor, doc: &Documento, p: &Json) -> Resposta {
 }
 
 /// `gandr/mudarAssinatura`: as edições do projeto para a assinatura nova.
-pub fn mudar_assinatura(_s: &Servidor, doc: &Documento, p: &Json) -> Resposta {
+pub fn mudar_assinatura(s: &Servidor, doc: &Documento, p: &Json) -> Resposta {
     let Some(est) = doc.estado.as_deref() else {
         return Err((RECUSADO, "o arquivo ainda não foi analisado".into()));
     };
@@ -1058,6 +1070,15 @@ pub fn mudar_assinatura(_s: &Servidor, doc: &Documento, p: &Json) -> Resposta {
             "o cursor não está numa função, método ou construtor".into(),
         ));
     };
+    if let Some(n) = &d.f.nome {
+        let fora = super::super::uso::outros_arquivos(s, doc, est, n.span.inicio);
+        if !fora.is_empty() {
+            return Err((
+                RECUSADO,
+                super::super::acoes::motivo_usado_fora(est, n.span.inicio, &fora),
+            ));
+        }
+    }
     let Some(lista) = p.obter("parametros").and_then(Json::lista) else {
         return Err((PARAMETROS_INVALIDOS, "falta a lista de parâmetros".into()));
     };
