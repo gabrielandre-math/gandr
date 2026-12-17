@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { flushSync } from 'react-dom';
 import { Trabalhador, ENTRADA_BLOQUEANTE, type ErroParado } from './nucleo';
 import { NATIVO, abrirPasta, lerPasta, gravarPasta, arquivosIniciais, aoAbrirDoSistema, type PastaAberta } from './nativo';
-import { definir, ler, PREFERENCIAS_PADRAO, ABAS, VELOCIDADES, type Aba, type Diagnostico, type Preferencias, type DadosExercicio, type CaixaDeErro, type LinhaTerminal, type FuncaoBigO, type MedidaBigO } from './estado';
+import { definir, ler, PREFERENCIAS_PADRAO, ABAS, VELOCIDADES, type Aba, type Diagnostico, type Preferencias, type DadosExercicio, type CaixaDeErro, type LinhaTerminal, type FuncaoBigO, type MedidaBigO, type CartaoFluxo } from './estado';
 import { TIPOS as TIPOS_UML, tipoDe as tipoUml } from './uml/modelo';
 import { GP, GE, GC, GD, type Projeto, type Arquivo, type Exemplo, type Trecho } from './legado';
 import * as ed from './editor/editor';
@@ -1241,7 +1241,7 @@ export async function irParaParada(paraTras: boolean) {
 
 let pedindoFluxo = false;
 
-/** Carrega o fluxograma do passo atual (um pedido por vez; o último vale). */
+/** Carrega o quadro de fluxogramas do passo atual (um pedido por vez; o último vale). */
 export async function carregarFluxo() {
   if (pedindoFluxo) return;
   pedindoFluxo = true;
@@ -1250,41 +1250,51 @@ export async function carregarFluxo() {
       const r = ler().rastro;
       if (!r || !r.gravados) return;
       const passo = ler().passo;
-      const fixo = ler().fluxoFixo;
       const f = ler().fluxo;
-      if (f && f.rastro === r.id && f.passo === passo && (fixo ? f.chave === fixo : true) && !f.erro) return;
-      const tenho = f && f.rastro === r.id ? f.chave : '';
+      if (f && f.rastro === r.id && f.passo === passo && !f.erro) return;
+      // os desenhos não mudam durante a gravação: só os números vêm de novo
+      const antes = new Map<string, string>();
+      if (f && f.rastro === r.id) for (const k of f.cartoes) if (k.svg) antes.set(k.chave, k.svg);
       let j: any;
       try {
-        j = await execucao.chamar('viagemFluxo', passo, fixo, tenho);
+        j = await execucao.chamar('viagemFluxos', passo, [...antes.keys()]);
       } catch {
         if (ler().rastro?.id === r.id) gravacaoPerdida();
         return;
       }
       if (ler().rastro?.id !== r.id) return;
       if (j.erro) {
-        definir({ fluxo: { rastro: r.id, passo, chave: '', titulo: '', svg: '', nos: [], arestas: [], atual: null, erro: String(j.erro) } });
-        if (ler().passo === passo && ler().fluxoFixo === fixo) return;
+        definir({ fluxo: { rastro: r.id, passo, ativa: '', pilha: [], cartoes: [], erro: String(j.erro) } });
+        if (ler().passo === passo) return;
         continue;
       }
-      let svg = f && f.chave === j.chave ? f.svg : '';
-      if (j.svg !== undefined) {
-        try {
-          svg = svgSeguro(j.svg);
-        } catch {
-          svg = '';
+      const cartoes: CartaoFluxo[] = (j.fluxos || []).map((k: any) => {
+        let svg = antes.get(k.chave) || '';
+        if (typeof k.svg === 'string') {
+          try {
+            svg = svgSeguro(k.svg);
+          } catch {
+            svg = '';
+          }
         }
-      }
+        return {
+          chave: String(k.chave),
+          titulo: String(k.titulo || k.chave),
+          svg,
+          nos: k.nos || [],
+          arestas: k.arestas || [],
+          atual: typeof k.atual === 'number' ? k.atual : null,
+          esperando: Array.isArray(k.esperando) ? k.esperando : [],
+          erro: k.erro ? String(k.erro) : '',
+        };
+      });
       definir({
         fluxo: {
           rastro: r.id,
           passo,
-          chave: j.chave,
-          titulo: j.titulo,
-          svg,
-          nos: j.nos || [],
-          arestas: j.arestas || [],
-          atual: typeof j.atual === 'number' ? j.atual : null,
+          ativa: String(j.ativa || ''),
+          pilha: (j.pilha || []).map((d: any) => ({ chave: String(d.chave), no: typeof d.no === 'number' ? d.no : null, vezes: Number(d.vezes) || 1 })),
+          cartoes,
           erro: '',
         },
       });
@@ -1292,12 +1302,6 @@ export async function carregarFluxo() {
   } finally {
     pedindoFluxo = false;
   }
-}
-
-/** Fixa o desenho atual (ou volta a seguir a execução, com ''). */
-export function fixarFluxo(chave: string) {
-  definir({ fluxoFixo: chave });
-  void carregarFluxo();
 }
 
 // ===== teste de mesa =========================================================================

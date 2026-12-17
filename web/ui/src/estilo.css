@@ -5053,17 +5053,131 @@ textarea.insp-entrada {
   padding: 8px 12px 8px 16px;
 }
 .titulo-fluxo {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--texto-2);
+  /* com muitas chamadas abertas, o que some é o começo: a função que roda fica à vista */
+  justify-content: flex-end;
+}
+/* A pilha de chamadas do passo: o programa principal à esquerda, a função que roda à direita. */
+.degrau-pilha {
+  flex: none;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: var(--r-controle);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.degrau-pilha:hover {
+  color: var(--texto);
+  background: var(--superficie-3);
+}
+.degrau-pilha.ativo {
+  color: var(--verde-forte);
+  font-weight: 600;
+}
+.vezes-pilha {
+  color: var(--texto-3);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.separa-pilha {
+  flex: none;
+  color: var(--texto-3);
+}
+/* O quadro: um cartão por função, todos no mesmo mundo da lousa. */
+.quadro-fluxos .cartao-fluxo {
+  position: absolute;
+  border: 1px solid var(--borda);
+  border-radius: var(--r-superficie);
+  background: var(--superficie);
+  box-shadow: var(--sombra-1);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.quadro-fluxos .cartao-fluxo.ativo {
+  border-color: var(--verde-borda);
+  box-shadow: 0 0 0 1px var(--verde-borda), var(--sombra-2);
+}
+.cabeca-cartao {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--borda);
+  white-space: nowrap;
+}
+.nome-cartao {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--texto);
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.nome-cartao:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.cartao-fluxo.ativo .nome-cartao {
+  color: var(--verde-forte);
+}
+.arquivo-cartao {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--texto);
+  color: var(--texto-3);
+  font-size: 12px;
 }
-#fFixar.ligado {
-  --bt-texto: var(--verde-forte);
-  --bt-fundo: var(--verde-suave);
+.estado-cartao {
+  flex: none;
+  color: var(--texto-2);
+  font-size: 12px;
+}
+.cartao-fluxo.ativo .estado-cartao {
+  color: var(--verde-forte);
+  font-weight: 600;
+}
+.quadro-fluxos .cartao-fluxo .diagrama-svg {
+  position: absolute;
+}
+.erro-cartao {
+  margin: 12px 14px;
+  color: var(--erro);
+  font-size: 12.5px;
+  white-space: normal;
+}
+/* As chamadas que ainda não voltaram: da caixa que chamou ao cartão da função chamada. */
+.setas-chamada {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.setas-chamada path {
+  fill: none;
+  stroke: var(--verde);
+  stroke-width: 1.6;
+  stroke-dasharray: 5 5;
+  opacity: 0.85;
+}
+.setas-chamada marker path {
+  fill: var(--verde);
+  stroke: none;
+  stroke-dasharray: none;
+  opacity: 1;
 }
 .painel-fluxo .aviso-memoria {
   margin: 0 16px 8px;
@@ -5094,6 +5208,15 @@ textarea.insp-entrada {
   font-variant-numeric: tabular-nums;
 }
 .fluxo-vivo .diagrama-svg g.fx-no.atual text.fx-conta {
+  fill: var(--verde-forte);
+}
+/* Caixa de uma chamada que ainda não voltou: a execução está dentro da função chamada. */
+.fluxo-vivo .diagrama-svg g.fx-no.esperando :is(rect, polygon, ellipse, path) {
+  stroke: var(--verde);
+  stroke-width: 1.8;
+  stroke-dasharray: 5 4;
+}
+.fluxo-vivo .diagrama-svg g.fx-no.esperando text.fx-conta {
   fill: var(--verde-forte);
 }
 .fluxo-vivo .diagrama-svg path.percorrida {

@@ -6,8 +6,8 @@ use gandr_cli::json::Json;
 
 use crate::projeto::ProjetoWeb;
 use crate::{
-    viagem_csv, viagem_fechar, viagem_fluxo, viagem_gravar, viagem_mesa, viagem_passos,
-    viagem_procurar,
+    viagem_csv, viagem_fechar, viagem_fluxo, viagem_fluxos, viagem_gravar, viagem_mesa,
+    viagem_passos, viagem_procurar,
 };
 
 fn gravar(codigo: &str) -> Json {
@@ -225,6 +225,95 @@ fn fluxograma_vivo_segue_a_funcao_e_so_manda_o_desenho_quando_muda() {
     assert!(viagem_fluxo(0, "programa.gandr:nenhuma", "")
         .obter("erro")
         .is_some());
+}
+
+const RECURSAO: &str = "função fat(n: inteiro): inteiro {\n    se n <= 1 { retorna 1 }\n    retorna n * fat(n - 1)\n}\nfunção dobro(x: inteiro): inteiro {\n    retorna 2 * x\n}\nvar a = dobro(2)\nvar b = fat(3)\nescreva(a + b)\n";
+
+#[test]
+fn quadro_traz_todas_as_funcoes_com_a_pilha() {
+    let r = gravar(RECURSAO);
+    let total = numero(&r, "total");
+    let chaves = |j: &Json| {
+        lista(j, "fluxos")
+            .iter()
+            .map(|f| texto(f, "chave").to_string())
+            .collect::<Vec<_>>()
+    };
+    let primeiro = viagem_fluxos(0, "");
+    // as funções na ordem em que a execução entra nelas, todas desde o início
+    assert_eq!(
+        chaves(&primeiro),
+        [
+            "programa.gandr:",
+            "programa.gandr:dobro",
+            "programa.gandr:fat"
+        ]
+    );
+    assert_eq!(texto(&primeiro, "ativa"), "programa.gandr:");
+    for f in lista(&primeiro, "fluxos") {
+        assert!(texto(f, "svg").starts_with("<svg"));
+    }
+    // quem já tem o desenho não recebe de novo
+    let sem = viagem_fluxos(0, "programa.gandr:\nprograma.gandr:fat");
+    let svgs: Vec<bool> = lista(&sem, "fluxos")
+        .iter()
+        .map(|f| f.obter("svg").is_some())
+        .collect();
+    assert_eq!(svgs, [false, true, false]);
+    // o passo mais fundo da recursão: três quadros de fat seguidos
+    let fundo = (0..total)
+        .map(|k| viagem_fluxos(k, ""))
+        .find(|j| {
+            lista(j, "pilha")
+                .iter()
+                .any(|q| texto(q, "chave") == "programa.gandr:fat" && numero(q, "vezes") == 3)
+        })
+        .expect("um passo com fat(1) rodando");
+    assert_eq!(texto(&fundo, "ativa"), "programa.gandr:fat");
+    let pilha = lista(&fundo, "pilha");
+    assert_eq!(pilha.len(), 2);
+    assert_eq!(texto(&pilha[0], "chave"), "programa.gandr:");
+    // o programa principal espera em var b = fat(3); a entrada de fat também
+    // espera (a chamada recursiva), e só a função ativa tem a caixa acesa
+    assert!(pilha[0].obter("no").and_then(Json::numero).is_some());
+    assert!(matches!(pilha[1].obter("no"), Some(Json::Nulo)));
+    let fluxos = lista(&fundo, "fluxos");
+    let de = |c: &str| fluxos.iter().find(|f| texto(f, "chave") == c).unwrap();
+    assert_eq!(lista(de("programa.gandr:"), "esperando").len(), 1);
+    assert_eq!(lista(de("programa.gandr:fat"), "esperando").len(), 1);
+    assert!(de("programa.gandr:fat")
+        .obter("atual")
+        .and_then(Json::numero)
+        .is_some());
+    assert!(matches!(
+        de("programa.gandr:").obter("atual"),
+        Some(Json::Nulo)
+    ));
+    assert!(matches!(
+        de("programa.gandr:dobro").obter("quadro"),
+        Some(Json::Nulo)
+    ));
+    assert_eq!(numero(de("programa.gandr:"), "quadro"), 0);
+    assert_eq!(numero(de("programa.gandr:fat"), "quadro"), 3);
+    // dobro já rodou uma vez e as contagens batem com as do desenho sozinho
+    let k = numero(&fundo, "passo");
+    let so = viagem_fluxo(k, "programa.gandr:dobro", "");
+    assert_eq!(
+        contagens(de("programa.gandr:dobro"), "nos"),
+        contagens(&so, "nos")
+    );
+    // no passo final, o programa principal chega ao Fim e a pilha esvazia
+    let fim = viagem_fluxos(total, "");
+    assert_eq!(lista(&fim, "pilha").len(), 1);
+    let principal = &lista(&fim, "fluxos")[0];
+    assert!(principal.obter("atual").and_then(Json::numero).is_some());
+    // para trás e para a frente, os números são os mesmos
+    let ida: Vec<String> = (0..total)
+        .map(|k| format!("{:?}", viagem_fluxos(k, "")))
+        .collect();
+    for k in (0..total).rev() {
+        assert_eq!(format!("{:?}", viagem_fluxos(k, "")), ida[k], "passo {k}");
+    }
 }
 
 #[test]

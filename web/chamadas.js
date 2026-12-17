@@ -64,6 +64,9 @@
     // fluxograma vivo: funcao vazia segue a que está rodando; tenho é a
     // chave do desenho que a página já mostra (o svg só volta se mudar)
     viagemFluxo: (passo, funcao, tenho) => chamada('viagem_fluxo', [funcao || '', tenho || ''], [n(passo)]),
+    // o quadro com todos os fluxogramas: tenho são as chaves dos desenhos
+    // que a página já tem (o svg delas não volta)
+    viagemFluxos: (passo, tenho) => chamada('viagem_fluxos', [(tenho || []).join('\n')], [n(passo)]),
     // próxima parada (linha marcada ou pausar()); alvos: [{linha, arquivo}]
     viagemProcurar: (de, paraTras, alvos) =>
       chamada('viagem_procurar', [(alvos || []).map((a) => `${a.linha}\t${a.arquivo}`).join('\n')], [n(de), paraTras ? 1 : 0]),

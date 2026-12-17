@@ -32,6 +32,16 @@ pub struct FluxoVivo {
     /// Os nós de cada posição marcada (um laço `para` tem três: o começo, o
     /// teste e o passo).
     nos_da_posicao: HashMap<u32, Vec<usize>>,
+    /// As contagens de quando este desenho é contado sozinho ([`FluxoVivo::contar`]).
+    contador: Contador,
+}
+
+/// Quantas vezes cada posição marcada apareceu até um passo da gravação.
+/// Um só contador serve a todos os desenhos de uma gravação
+/// ([`FluxoVivo::contar_com`]): as marcas são as mesmas, cada desenho só
+/// olha as suas.
+#[derive(Default)]
+pub struct Contador {
     /// Quantas vezes cada marca apareceu em `marcos[..ate]`.
     contagens: HashMap<u32, u64>,
     /// Quantas dessas marcas foram seguidas de outra no mesmo lugar: num
@@ -96,6 +106,41 @@ impl Fluxos {
         }
         Ok(self.prontos.get_mut(&chave).expect("acabou de entrar"))
     }
+
+    /// A chave do desenho da função que contém `pos` (`"<arquivo>:<função>"`),
+    /// sem montar o desenho.
+    pub fn chave_de(&mut self, p: &Projeto, pos: u32) -> Option<String> {
+        let modulo = modulo_de(&p.modulos, pos)?;
+        let programa = self
+            .programas
+            .entry(modulo.base)
+            .or_insert_with(|| Rc::new(analisar(modulo)));
+        let funcao = fluxo::funcao_em(programa, pos);
+        Some(format!(
+            "{}:{}",
+            modulo.fonte.nome,
+            funcao.unwrap_or_default()
+        ))
+    }
+
+    /// As chaves das funções por onde a gravação passa, na ordem em que a
+    /// execução entra em cada uma (o programa principal costuma vir antes).
+    pub fn ordem(&mut self, p: &Projeto, marcos: &[Marco]) -> Vec<String> {
+        let mut vistas: std::collections::HashSet<u32> = std::collections::HashSet::new();
+        let mut chaves: Vec<String> = Vec::new();
+        for m in marcos {
+            let q = m.trecho.inicio;
+            if !vistas.insert(q) {
+                continue;
+            }
+            if let Some(c) = self.chave_de(p, q) {
+                if !chaves.contains(&c) {
+                    chaves.push(c);
+                }
+            }
+        }
+        chaves
+    }
 }
 
 /// O módulo e a função do desenho: os de `fixo` (`"<arquivo>:<função>"`) ou,
@@ -123,6 +168,40 @@ fn alvo<'p>(
             modulo_de(&p.modulos, pos).ok_or("posição fora do programa")?,
             None,
         )),
+    }
+}
+
+impl Contador {
+    /// Leva as contagens a `marcos[..ate]`, andando só a diferença desde o
+    /// último pedido (a linha do tempo costuma andar de passo em passo).
+    fn ir_ate(&mut self, marcos: &[Marco], ate: usize) {
+        let ate = ate.min(marcos.len());
+        let repetida = |j: usize| {
+            marcos
+                .get(j + 1)
+                .is_some_and(|m| m.trecho.inicio == marcos[j].trecho.inicio)
+        };
+        let (faixa, sinal): (std::ops::Range<usize>, i64) = if ate >= self.ate {
+            (self.ate..ate, 1)
+        } else if ate < self.ate / 2 {
+            self.contagens.clear();
+            self.repetidas.clear();
+            (0..ate, 1)
+        } else {
+            (ate..self.ate, -1)
+        };
+        for j in faixa {
+            let q = marcos[j].trecho.inicio;
+            let somar = |m: &mut HashMap<u32, u64>| {
+                let c = m.entry(q).or_insert(0);
+                *c = c.saturating_add_signed(sinal);
+            };
+            somar(&mut self.contagens);
+            if repetida(j) {
+                somar(&mut self.repetidas);
+            }
+        }
+        self.ate = ate;
     }
 }
 
@@ -176,9 +255,7 @@ impl FluxoVivo {
             funcao,
             programa,
             nos_da_posicao,
-            contagens: HashMap::new(),
-            repetidas: HashMap::new(),
-            ate: 0,
+            contador: Contador::default(),
         })
     }
 
@@ -198,6 +275,16 @@ impl FluxoVivo {
         funcao == self.funcao
     }
 
+    /// O nó da instrução que contém a posição `pos` desta função (a chamada
+    /// que ainda não voltou, num quadro de baixo da pilha).
+    pub fn no_em(&self, pos: u32) -> Option<usize> {
+        self.nos_da_posicao
+            .iter()
+            .filter(|(&q, _)| q <= pos)
+            .max_by_key(|(&q, _)| q)
+            .and_then(|(_, nos)| nos.first().copied())
+    }
+
     /// É o desenho do programa principal (não de uma função)?
     pub fn principal(&self) -> bool {
         self.funcao.is_none()
@@ -210,41 +297,19 @@ impl FluxoVivo {
         })
     }
 
-    /// Leva as contagens a `marcos[..ate]`, andando só a diferença desde o
-    /// último pedido (a linha do tempo costuma andar de passo em passo).
-    fn ir_ate(&mut self, marcos: &[Marco], ate: usize) {
-        let ate = ate.min(marcos.len());
-        let repetida = |j: usize| {
-            marcos
-                .get(j + 1)
-                .is_some_and(|m| m.trecho.inicio == marcos[j].trecho.inicio)
-        };
-        let (faixa, sinal): (std::ops::Range<usize>, i64) = if ate >= self.ate {
-            (self.ate..ate, 1)
-        } else if ate < self.ate / 2 {
-            self.contagens.clear();
-            self.repetidas.clear();
-            (0..ate, 1)
-        } else {
-            (ate..self.ate, -1)
-        };
-        for j in faixa {
-            let q = marcos[j].trecho.inicio;
-            let somar = |m: &mut HashMap<u32, u64>| {
-                let c = m.entry(q).or_insert(0);
-                *c = c.saturating_add_signed(sinal);
-            };
-            somar(&mut self.contagens);
-            if repetida(j) {
-                somar(&mut self.repetidas);
-            }
-        }
-        self.ate = ate;
-    }
-
     /// As contagens até o passo `k`, inclusive (a instrução que vai rodar
     /// em `k` já chegou à sua caixa).
     pub fn contar(&mut self, marcos: &[Marco], k: usize) -> Contagem {
+        let mut c = std::mem::take(&mut self.contador);
+        let r = self.contar_com(&mut c, marcos, k);
+        self.contador = c;
+        r
+    }
+
+    /// Como [`FluxoVivo::contar`], com um contador dividido entre os
+    /// desenhos da mesma gravação (andar no tempo conta cada passo uma vez,
+    /// e não uma vez por desenho).
+    pub fn contar_com(&self, cont: &mut Contador, marcos: &[Marco], k: usize) -> Contagem {
         // Quando a posição do passo tem mais de um nó (o começo, o teste e o
         // passo de um `para`), acende o nó que este passo fez contar.
         let candidatos = marcos
@@ -253,14 +318,14 @@ impl FluxoVivo {
             .cloned()
             .unwrap_or_default();
         let antes = if candidatos.len() > 1 {
-            self.ir_ate(marcos, k);
-            Some(self.valores_dos_nos(&self.desvios()))
+            cont.ir_ate(marcos, k);
+            Some(self.valores_dos_nos(cont, &self.desvios(cont)))
         } else {
             None
         };
-        self.ir_ate(marcos, k.saturating_add(1));
-        let desvios = self.desvios();
-        let nos = self.valores_dos_nos(&desvios);
+        cont.ir_ate(marcos, k.saturating_add(1));
+        let desvios = self.desvios(cont);
+        let nos = self.valores_dos_nos(cont, &desvios);
         let mut saidas = vec![0usize; self.grafo.nos.len()];
         for a in &self.grafo.arestas {
             saidas[a.de] += 1;
@@ -298,8 +363,8 @@ impl FluxoVivo {
         }
     }
 
-    fn desvios(&self) -> HashMap<u32, Desvio> {
-        let contagens = &self.contagens;
+    fn desvios(&self, cont: &Contador) -> HashMap<u32, Desvio> {
+        let contagens = &cont.contagens;
         let conta = |q: u32| contagens.get(&q).copied().unwrap_or(0);
         let mut achados: Vec<(u32, Desvio)> = Vec::new();
         // só o corpo desenhado: andar o módulo inteiro a cada passo pesa
@@ -330,7 +395,7 @@ impl FluxoVivo {
         // nos laços `para`, as entradas contadas pela sequência dos passos
         for (q, d) in &mut achados {
             if let (true, Some(Some(_))) = (d.laco, d.ramos.first()) {
-                let e = self.repetidas.get(q).copied().unwrap_or(0);
+                let e = cont.repetidas.get(q).copied().unwrap_or(0);
                 d.ramos[1] = Some(e);
                 d.avaliado = conta(*q).saturating_sub(e);
             }
@@ -339,8 +404,8 @@ impl FluxoVivo {
     }
 
     /// As contagens dos nós com as marcas somadas até agora (`ir_ate`).
-    fn valores_dos_nos(&self, desvios: &HashMap<u32, Desvio>) -> Vec<Option<u64>> {
-        let conta = |q: u32| self.contagens.get(&q).copied().unwrap_or(0);
+    fn valores_dos_nos(&self, cont: &Contador, desvios: &HashMap<u32, Desvio>) -> Vec<Option<u64>> {
+        let conta = |q: u32| cont.contagens.get(&q).copied().unwrap_or(0);
         self.grafo
             .nos
             .iter()
