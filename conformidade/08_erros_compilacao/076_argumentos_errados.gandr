@@ -1,7 +1,7 @@
 função área(largura: real, altura: real): real {
-    retorna largura * altura
+    retorna largura * altura;
 }
-escreva(área(2.0))
-escreva(área(2.0, 3.0, 4.0))
-escreva(área("2", 3.0))
-escreva(área(largura: 2.0, comprimento: 3.0))
+escreva(área(2.0));
+escreva(área(2.0, 3.0, 4.0));
+escreva(área("2", 3.0));
+escreva(área(largura: 2.0, comprimento: 3.0));

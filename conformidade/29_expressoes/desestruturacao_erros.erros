@@ -1,7 +1,7 @@
 erro[E2062]: Ponto não pode ser separado com `[ ]`
  --> desestruturacao_erros.gandr:6:5
   |
-6 | var [a, b] = pt
+6 | var [a, b] = pt;
   |     ^^^^^^ isto separa um vetor
   |
   = explicação: `var [a, b, ...resto] = v` pega os primeiros elementos de um vetor
@@ -11,7 +11,7 @@ erro[E2062]: Ponto não pode ser separado com `[ ]`
 erro[E2009]: `Ponto` não tem o campo `z`
  --> desestruturacao_erros.gandr:7:9
   |
-7 | var {x, z} = pt
+7 | var {x, z} = pt;
   |         ^ campo desconhecido
   |
   = sugestão: você quis dizer `x`?
@@ -20,7 +20,7 @@ erro[E2009]: `Ponto` não tem o campo `z`
 erro[E2062]: inteiro[] não tem campos para separar com `{ }`
  --> desestruturacao_erros.gandr:8:5
   |
-8 | var {tamanho} = [1, 2]
+8 | var {tamanho} = [1, 2];
   |     ^^^^^^^^^ isto separa campos de um registro ou objeto
   |
   = explicação: `var {nome, idade} = pessoa` lê os campos `nome` e `idade` de `pessoa`
@@ -30,7 +30,7 @@ erro[E2062]: inteiro[] não tem campos para separar com `{ }`
 erro[E2062]: (inteiro, inteiro) não pode ser separado com `[ ]`
  --> desestruturacao_erros.gandr:9:5
   |
-9 | var [c, d] = (1, 2)
+9 | var [c, d] = (1, 2);
   |     ^^^^^^ isto separa um vetor
   |
   = explicação: `var [a, b, ...resto] = v` pega os primeiros elementos de um vetor

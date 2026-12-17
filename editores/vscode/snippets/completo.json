@@ -2,7 +2,7 @@
   "qualquer": {
     "prefix": "qualquer",
     "body": [
-      "var ${1:x}: qualquer = ${0:nulo}"
+      "var ${1:x}: qualquer = ${0:nulo};"
     ],
     "description": "Variável sem verificação de tipo (só no nível completo)"
   }

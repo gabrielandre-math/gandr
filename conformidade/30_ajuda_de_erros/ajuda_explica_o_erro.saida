@@ -16,8 +16,8 @@ Erro (classe de erro embutida)
   A classe mãe de todos os erros. Classes de erro do programa herdam dela.
   Campos: mensagem, causa, pilha
   Exemplo:
-    falhar Erro("mensagem")
-    tente { ... } pegue (e: Erro) { escreva(e.mensagem) }
+    falhar Erro("mensagem");
+    tente { ... } pegue (e: Erro) { escreva(e.mensagem); }
 E3007: índice fora dos limites
 
 Vetores e textos começam no índice 0 e vão até tamanho - 1. Um vetor de 3 elementos tem os índices 0, 1 e 2.

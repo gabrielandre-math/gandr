@@ -1,8 +1,8 @@
 #nível poo
 classe Círculo {
-    raio: real
-    construtor(r: real) { isto.raio = r }
-    obter diâmetro: real { retorna isto.raio * 2 }
+    raio: real;
+    construtor(r: real) { isto.raio = r; }
+    obter diâmetro: real { retorna isto.raio * 2; }
 }
-var c = novo Círculo(1)
-c.diâmetro = 10
+var c = novo Círculo(1);
+c.diâmetro = 10;

@@ -21,15 +21,15 @@ fn rodar(texto: &str) -> String {
 #[cfg(unix)]
 #[test]
 fn processos_de_verdade() {
-    let prog = r#"importar sistema
-var r = sistema.executar("echo", ["olá", "Gandr"])
-escreva(r["código"], r["saída"].aparar(), r["erro"])
-escreva(sistema.executar("false")["código"] != 0)
-escreva(sistema.arquitetura().tamanho() > 0, sistema.variáveis().tamanho() > 0)
+    let prog = r#"importar sistema;
+var r = sistema.executar("echo", ["olá", "Gandr"]);
+escreva(r["código"], r["saída"].aparar(), r["erro"]);
+escreva(sistema.executar("false")["código"] != 0);
+escreva(sistema.arquitetura().tamanho() > 0, sistema.variáveis().tamanho() > 0);
 tente {
-    sistema.executar("programa_que_nao_existe_gandr")
+    sistema.executar("programa_que_nao_existe_gandr");
 } pegue (erro: Erro) {
-    escreva(erro.mensagem)
+    escreva(erro.mensagem);
 }
 "#;
     assert_eq!(
@@ -43,23 +43,23 @@ fn pastas_no_disco() {
     let base = std::env::temp_dir().join(format!("gandr_sistema_{}", std::process::id()));
     let base = base.to_string_lossy().replace('\\', "/");
     let prog = format!(
-        r#"importar arquivos
-var pasta = arquivos.caminho("{base}", "sub")
-arquivos.criarPasta(pasta)
-var c = arquivos.caminho(pasta, "a.txt")
-arquivos.escrever(c, "abc")
-escreva(arquivos.tamanho(c), arquivos.éPasta(pasta), arquivos.éArquivo(c))
-arquivos.copiar(c, arquivos.caminho(pasta, "b.txt"))
-escreva(arquivos.listar(pasta))
+        r#"importar arquivos;
+var pasta = arquivos.caminho("{base}", "sub");
+arquivos.criarPasta(pasta);
+var c = arquivos.caminho(pasta, "a.txt");
+arquivos.escrever(c, "abc");
+escreva(arquivos.tamanho(c), arquivos.éPasta(pasta), arquivos.éArquivo(c));
+arquivos.copiar(c, arquivos.caminho(pasta, "b.txt"));
+escreva(arquivos.listar(pasta));
 tendo arquivos.abrir(c, "a") como f {{
-    f.escreverLinha("def")
+    f.escreverLinha("def");
 }}
-escreva(arquivos.ler(c))
-arquivos.apagar(arquivos.caminho(pasta, "b.txt"))
-arquivos.apagar(c)
-arquivos.apagar(pasta)
-arquivos.apagar("{base}")
-escreva(arquivos.existe("{base}"))
+escreva(arquivos.ler(c));
+arquivos.apagar(arquivos.caminho(pasta, "b.txt"));
+arquivos.apagar(c);
+arquivos.apagar(pasta);
+arquivos.apagar("{base}");
+escreva(arquivos.existe("{base}"));
 "#
     );
     assert_eq!(

@@ -1,17 +1,17 @@
 #nível estruturas
 // `contar operações` com um algoritmo da biblioteca: a inserção cresce como n².
-importar { ordenarPorInserção, ordenarPorIntercalação } de algoritmos
+importar { ordenarPorInserção, ordenarPorIntercalação } de algoritmos;
 
 função invertido(n: inteiro): inteiro[] {
-    var v: inteiro[] = []
-    para i de n até 1 passo -1 { v.adicionar(i) }
-    retorna v
+    var v: inteiro[] = [];
+    para i de n até 1 passo -1 { v.adicionar(i); }
+    retorna v;
 }
 contar operações(n) para n em [10, 20, 40] {
-    ordenarPorInserção(invertido(n))
+    ordenarPorInserção(invertido(n));
 }
-var a = invertido(64)
-var b = invertido(64)
-var mi = medir { ordenarPorInserção(a) }
-var mm = medir { ordenarPorIntercalação(b) }
-escreva(a == b, mi.comparações > mm.comparações)
+var a = invertido(64);
+var b = invertido(64);
+var mi = medir { ordenarPorInserção(a); };
+var mm = medir { ordenarPorIntercalação(b); };
+escreva(a == b, mi.comparações > mm.comparações);

@@ -2,76 +2,76 @@
 // da classe e dos campos (raiz, esquerda/direita, cabeça/próximo, itens numa
 // classe Pilha). Uma classe sem sinal claro (Evento) continua sem desenho.
 classe No {
-    valor: inteiro
-    esquerda: No? = nulo
-    direita: No? = nulo
-    construtor(v: inteiro) { isto.valor = v }
+    valor: inteiro;
+    esquerda: No? = nulo;
+    direita: No? = nulo;
+    construtor(v: inteiro) { isto.valor = v; }
 }
 
 classe ArvoreBusca {
-    privado raiz: No? = nulo
+    privado raiz: No? = nulo;
     inserir(v: inteiro) {
         se isto.raiz == nulo {
-            isto.raiz = novo No(v)
-            retorna
+            isto.raiz = novo No(v);
+            retorna;
         }
-        var atual = isto.raiz!
+        var atual = isto.raiz!;
         enquanto verdadeiro {
             se v < atual.valor {
                 se atual.esquerda == nulo {
-                    atual.esquerda = novo No(v)
-                    retorna
+                    atual.esquerda = novo No(v);
+                    retorna;
                 }
-                atual = atual.esquerda!
+                atual = atual.esquerda!;
             } senão {
                 se atual.direita == nulo {
-                    atual.direita = novo No(v)
-                    retorna
+                    atual.direita = novo No(v);
+                    retorna;
                 }
-                atual = atual.direita!
+                atual = atual.direita!;
             }
         }
     }
 }
 
 classe Celula {
-    dado: texto
-    prox: Celula? = nulo
-    construtor(d: texto) { isto.dado = d }
+    dado: texto;
+    prox: Celula? = nulo;
+    construtor(d: texto) { isto.dado = d; }
 }
 
 classe MinhaLista {
-    privado cabeca: Celula? = nulo
+    privado cabeca: Celula? = nulo;
     inserirNoInicio(d: texto) {
-        var c = novo Celula(d)
-        c.prox = isto.cabeca
-        isto.cabeca = c
+        var c = novo Celula(d);
+        c.prox = isto.cabeca;
+        isto.cabeca = c;
     }
 }
 
 classe PilhaDeTexto {
-    privado itens: texto[] = []
-    empilhar(t: texto) { isto.itens.adicionar(t) }
+    privado itens: texto[] = [];
+    empilhar(t: texto) { isto.itens.adicionar(t); }
 }
 
 classe Evento {
-    inicio: inteiro = 0
+    inicio: inteiro = 0;
 }
 
-var a = novo ArvoreBusca()
-para x em [50, 30, 70, 20, 40, 60] { a.inserir(x) }
-desenhar(a)
-var l = novo MinhaLista()
-l.inserirNoInicio("c")
-l.inserirNoInicio("b")
-l.inserirNoInicio("a")
-desenhar(l)
-var p = novo PilhaDeTexto()
-p.empilhar("x")
-p.empilhar("y")
-desenhar(p)
+var a = novo ArvoreBusca();
+para x em [50, 30, 70, 20, 40, 60] { a.inserir(x); }
+desenhar(a);
+var l = novo MinhaLista();
+l.inserirNoInicio("c");
+l.inserirNoInicio("b");
+l.inserirNoInicio("a");
+desenhar(l);
+var p = novo PilhaDeTexto();
+p.empilhar("x");
+p.empilhar("y");
+desenhar(p);
 tente {
-    desenhar(novo Evento())
+    desenhar(novo Evento());
 } pegue (erro) {
-    escreva("Evento: ${erro.mensagem}")
+    escreva("Evento: ${erro.mensagem}");
 }

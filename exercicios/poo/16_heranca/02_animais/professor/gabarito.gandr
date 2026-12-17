@@ -1,58 +1,58 @@
 classe abstrata Animal {
-    nome: texto
+    nome: texto;
 
     construtor(nome: texto) {
-        isto.nome = nome
+        isto.nome = nome;
     }
 
-    abstrato som(): texto
+    abstrato som(): texto;
 
     falar(): texto {
-        retorna "${isto.nome} faz ${isto.som()}"
+        retorna "${isto.nome} faz ${isto.som()}";
     }
 }
 
 classe Cachorro herda Animal {
     construtor(nome: texto) {
-        super.construtor(nome)
+        super.construtor(nome);
     }
 
     @sobrescreve
     som(): texto {
-        retorna "au au"
+        retorna "au au";
     }
 }
 
 classe Gato herda Animal {
     construtor(nome: texto) {
-        super.construtor(nome)
+        super.construtor(nome);
     }
 
     @sobrescreve
     som(): texto {
-        retorna "miau"
+        retorna "miau";
     }
 }
 
 classe Vaca herda Animal {
     construtor(nome: texto) {
-        super.construtor(nome)
+        super.construtor(nome);
     }
 
     @sobrescreve
     som(): texto {
-        retorna "muu"
+        retorna "muu";
     }
 }
 
-var n = leia.inteiro()
+var n = leia.inteiro();
 para i de 1 até n {
-    var p = leia().dividir(" ")
-    var a: Animal = novo Cachorro(p[1])
+    var p = leia().dividir(" ");
+    var a: Animal = novo Cachorro(p[1]);
     se p[0] == "gato" {
-        a = novo Gato(p[1])
+        a = novo Gato(p[1]);
     } senão se p[0] == "vaca" {
-        a = novo Vaca(p[1])
+        a = novo Vaca(p[1]);
     }
-    escreva(a.falar())
+    escreva(a.falar());
 }

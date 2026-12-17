@@ -15,12 +15,12 @@ pedaço menor dele. Toda recursão precisa de duas partes:
 ```gandr
 função fatorial(n: inteiro): inteiro {
     se n <= 1 {
-        retorna 1          // caso base
+        retorna 1;          // caso base
     }
-    retorna n * fatorial(n - 1)   // passo
+    retorna n * fatorial(n - 1);   // passo
 }
 
-escreva(fatorial(5), fatorial(10))
+escreva(fatorial(5), fatorial(10));
 ```
 
 ```saida
@@ -39,12 +39,12 @@ nó: dá para ver que `fib(2)` é calculado várias vezes.
 ```gandr diagrama=chamadas
 função fib(n: inteiro): inteiro {
     se n < 2 {
-        retorna n
+        retorna n;
     }
-    retorna fib(n - 1) + fib(n - 2)
+    retorna fib(n - 1) + fib(n - 2);
 }
 
-escreva(fib(5))
+escreva(fib(5));
 ```
 
 ```saida
@@ -59,12 +59,12 @@ milhões. Guardar os resultados já calculados resolve: o decorador
 @memorizar
 função fib(n: inteiro): inteiro {
     se n < 2 {
-        retorna n
+        retorna n;
     }
-    retorna fib(n - 1) + fib(n - 2)
+    retorna fib(n - 1) + fib(n - 2);
 }
 
-escreva(fib(80))
+escreva(fib(80));
 ```
 
 ```saida
@@ -79,20 +79,20 @@ primeiro item mais o problema de tamanho n - 1.
 ```gandr
 função deTrásParaFrente(t: texto): texto {
     se tamanho(t) <= 1 {
-        retorna t
+        retorna t;
     }
-    retorna deTrásParaFrente(t.fatiar(1, tamanho(t))) + texto(t[0])
+    retorna deTrásParaFrente(t.fatiar(1, tamanho(t))) + texto(t[0]);
 }
 
 função somarTodos(v: inteiro[], i: inteiro = 0): inteiro {
     se i == tamanho(v) {
-        retorna 0
+        retorna 0;
     }
-    retorna v[i] + somarTodos(v, i + 1)
+    retorna v[i] + somarTodos(v, i + 1);
 }
 
-escreva(deTrásParaFrente("recursão"))
-escreva(somarTodos([4, 8, 15, 16, 23, 42]))
+escreva(deTrásParaFrente("recursão"));
+escreva(somarTodos([4, 8, 15, 16, 23, 42]));
 ```
 
 ```saida
@@ -107,14 +107,14 @@ O exemplo clássico em que a recursão é a solução mais natural:
 ```gandr
 função hanói(n: inteiro, origem: texto, destino: texto, auxiliar: texto) {
     se n == 0 {
-        retorna
+        retorna;
     }
-    hanói(n - 1, origem, auxiliar, destino)
-    escreva("disco", n, "de", origem, "para", destino)
-    hanói(n - 1, auxiliar, destino, origem)
+    hanói(n - 1, origem, auxiliar, destino);
+    escreva("disco", n, "de", origem, "para", destino);
+    hanói(n - 1, auxiliar, destino, origem);
 }
 
-hanói(3, "A", "C", "B")
+hanói(3, "A", "C", "B");
 ```
 
 ```saida
@@ -135,10 +135,10 @@ mostra onde:
 
 ```gandr erro
 função contagem(n: inteiro): inteiro {
-    retorna contagem(n - 1)
+    retorna contagem(n - 1);
 }
 
-escreva(contagem(3))
+escreva(contagem(3));
 ```
 
 ```erro
@@ -147,7 +147,7 @@ dica[D0006]: a recursão em `contagem` não tem caso base
   |
 1 | função contagem(n: inteiro): inteiro {
   |        -------- não há `se` que pare a recursão
-2 |     retorna contagem(n - 1)
+2 |     retorna contagem(n - 1);
   |             ^^^^^^^^^^^^^^^ chama a si mesma sempre
   |
   = explicação: toda chamada faz outra chamada, até a pilha estourar (E3020)
@@ -157,7 +157,7 @@ dica[D0006]: a recursão em `contagem` não tem caso base
 erro[E3020]: estouro de pilha: mais de 10000 chamadas aninhadas
  --> programa.gandr:2:13
   |
-2 |     retorna contagem(n - 1)
+2 |     retorna contagem(n - 1);
   |             ^^^^^^^^^^^^^^^ o erro aconteceu aqui
   |
   = pilha de chamadas (a mais recente primeiro):

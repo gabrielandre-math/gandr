@@ -1,18 +1,18 @@
 #nível poo
 classe Pilha<T> {
-    privado itens: T[] = []
-    empilhar(x: T) { isto.itens.adicionar(x) }
+    privado itens: T[] = [];
+    empilhar(x: T) { isto.itens.adicionar(x); }
     desempilhar(): T? {
-        se isto.itens.vazio() { retorna nulo }
-        retorna isto.itens.removerÚltimo()
+        se isto.itens.vazio() { retorna nulo; }
+        retorna isto.itens.removerÚltimo();
     }
-    obter tamanho: inteiro { retorna isto.itens.tamanho() }
+    obter tamanho: inteiro { retorna isto.itens.tamanho(); }
 }
-var p = novo Pilha<texto>()
-p.empilhar("a")
-p.empilhar("b")
-p.empilhar("c")
-escreva(p.tamanho)
-escreva(p.desempilhar())
-escreva(p.desempilhar())
-escreva(p.tamanho)
+var p = novo Pilha<texto>();
+p.empilhar("a");
+p.empilhar("b");
+p.empilhar("c");
+escreva(p.tamanho);
+escreva(p.desempilhar());
+escreva(p.desempilhar());
+escreva(p.tamanho);

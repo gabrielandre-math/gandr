@@ -1,6 +1,6 @@
 #nível poo
 classe Idade {
-    anos: inteiro = 0
+    anos: inteiro = 0;
 }
-var i = novo Idade()
-i.anos = "dez"
+var i = novo Idade();
+i.anos = "dez";

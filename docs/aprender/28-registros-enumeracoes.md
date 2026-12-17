@@ -13,17 +13,17 @@ são iguais.
 
 ```gandr
 registro Ponto {
-    x: real
-    y: real
+    x: real;
+    y: real;
 }
 
-var p = Ponto(x: 1, y: 2)
-var q = Ponto(x: 1, y: 2)
-escreva(p, p.x)
-escreva(p == q)
+var p = Ponto(x: 1, y: 2);
+var q = Ponto(x: 1, y: 2);
+escreva(p, p.x);
+escreva(p == q);
 
-var r = p.com(y: 5)
-escreva(r, p)
+var r = p.com(y: 5);
+escreva(r, p);
 ```
 
 ```saida
@@ -46,12 +46,12 @@ enumeração Naipe { Copas, Espadas, Ouros, Paus }
 
 função cor(n: Naipe): texto {
     escolha n {
-        caso Naipe.Copas, Naipe.Ouros: retorna "vermelho"
-        caso Naipe.Espadas, Naipe.Paus: retorna "preto"
+        caso Naipe.Copas, Naipe.Ouros: retorna "vermelho";
+        caso Naipe.Espadas, Naipe.Paus: retorna "preto";
     }
 }
 
-escreva(Naipe.Ouros, cor(Naipe.Ouros), cor(Naipe.Paus))
+escreva(Naipe.Ouros, cor(Naipe.Ouros), cor(Naipe.Paus));
 ```
 
 ```saida
@@ -72,15 +72,15 @@ enumeração Forma {
 
 função área(f: Forma): real {
     escolha f {
-        caso Círculo(r): retorna 3.14159 * r * r
-        caso Retângulo(l, a): retorna l * a
-        caso Ponto: retorna 0
+        caso Círculo(r): retorna 3.14159 * r * r;
+        caso Retângulo(l, a): retorna l * a;
+        caso Ponto: retorna 0;
     }
 }
 
-var formas = [Forma.Círculo(raio: 1), Forma.Retângulo(largura: 2, altura: 3), Forma.Ponto]
+var formas = [Forma.Círculo(raio: 1), Forma.Retângulo(largura: 2, altura: 3), Forma.Ponto];
 para cada f em formas {
-    escreva(f, "->", área(f))
+    escreva(f, "->", área(f));
 }
 ```
 
@@ -99,19 +99,19 @@ Mudar um campo de registro:
 
 ```gandr erro
 registro Ponto {
-    x: real
-    y: real
+    x: real;
+    y: real;
 }
 
-var p = Ponto(x: 1, y: 2)
-p.x = 10
+var p = Ponto(x: 1, y: 2);
+p.x = 10;
 ```
 
 ```erro
 erro[E2008]: os campos de um registro não mudam (`x`)
  --> programa.gandr:7:3
   |
-7 | p.x = 10
+7 | p.x = 10;
   |   ^ registro é imutável
   |
   = sugestão: crie uma cópia alterada: `p.com(x: novoValor)`
@@ -127,12 +127,12 @@ enumeração Sinal { Verde, Amarelo, Vermelho }
 
 função ação(s: Sinal): texto {
     escolha s {
-        caso Sinal.Verde: retorna "siga"
-        caso Sinal.Vermelho: retorna "pare"
+        caso Sinal.Verde: retorna "siga";
+        caso Sinal.Vermelho: retorna "pare";
     }
 }
 
-escreva(ação(Sinal.Verde))
+escreva(ação(Sinal.Verde));
 ```
 
 ```erro

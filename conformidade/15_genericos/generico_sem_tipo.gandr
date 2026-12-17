@@ -1,7 +1,7 @@
 #nível poo
 classe Caixa<T> {
-    c: T
-    construtor(c: T) { isto.c = c }
+    c: T;
+    construtor(c: T) { isto.c = c; }
 }
-var x: Caixa = novo Caixa<inteiro>(1)
-escreva(x)
+var x: Caixa = novo Caixa<inteiro>(1);
+escreva(x);

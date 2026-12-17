@@ -191,30 +191,30 @@ function carregarNaPagina(documento) {
 // ----- a página ---------------------------------------------------------------------
 
 const ola = script({ type: 'text/gandr', 'data-mostrar-codigo': '' }, `
-    escreva("Olá, mundo!")
+    escreva("Olá, mundo!");
     para i de 1 até 2 {
-        escreva(i)
+        escreva(i);
     }
 `);
 const comEntrada = script({ type: 'text/gandr', 'data-entrada': 'Ana\\n7' }, `
-    var nome = leia()
-    var n = inteiro(leia())
-    escreva(nome + " tem " + texto(n * 2))
+    var nome = leia();
+    var n = inteiro(leia());
+    escreva(nome + " tem " + texto(n * 2));
 `);
 const destino = new Elemento('pre');
 destino.id = 'aqui';
-const comDestino = script({ type: 'text/gandr', 'data-saida': '#aqui' }, 'escreva("no destino")');
-const comBotao = script({ type: 'text/gandr', 'data-botao': 'Rodar' }, 'escreva("clicou")');
+const comDestino = script({ type: 'text/gandr', 'data-saida': '#aqui' }, 'escreva("no destino");');
+const comBotao = script({ type: 'text/gandr', 'data-botao': 'Rodar' }, 'escreva("clicou");');
 const errado = script({ type: 'text/gandr' }, `
-    var total = 10
-    escreva(totl)
+    var total = 10;
+    escreva(totl);
 `);
 const divisao = script({ type: 'text/gandr' }, `
-    var zero = 0
-    escreva("antes")
-    escreva(1 / zero)
+    var zero = 0;
+    escreva("antes");
+    escreva(1 / zero);
 `);
-const outroTipo = script({ type: 'text/javascript' }, 'escreva("não sou Gandr")');
+const outroTipo = script({ type: 'text/javascript' }, 'escreva("não sou Gandr");');
 const doc = pagina([ola, comEntrada, comDestino, destino, comBotao, errado, divisao, outroTipo]);
 const ctx = carregarNaPagina(doc);
 const resultados = await ctx.Gandr.pronto;
@@ -226,7 +226,7 @@ const erroDe = (s) => blocoDe(s).querySelector('.gandr-erro');
 confere(pedidos[0] === 'http://exemplo.test/gandr/gandr.wasm', 'o .wasm vem de perto do gandr-script.js', pedidos);
 confere(resultados.length === 6, 'seis scripts Gandr encontrados (o de JavaScript fica de fora)', resultados.length);
 confere(saidaDe(ola).textContent === 'Olá, mundo!\n1\n2\n', 'saída no lugar, sem o recuo do HTML', saidaDe(ola).textContent);
-confere(blocoDe(ola).querySelector('.gandr-codigo').textContent.startsWith('escreva("Olá, mundo!")\npara i'), 'data-mostrar-codigo mostra o código sem recuo');
+confere(blocoDe(ola).querySelector('.gandr-codigo').textContent.startsWith('escreva("Olá, mundo!");\npara i'), 'data-mostrar-codigo mostra o código sem recuo');
 confere(saidaDe(comEntrada).textContent === 'Ana tem 14\n', 'data-entrada com \\n entre as linhas', saidaDe(comEntrada).textContent);
 confere(destino.textContent === 'no destino\n', 'data-saida escreve no elemento indicado', destino.textContent);
 confere(saidaDe(comDestino) === null, 'com data-saida nenhum <pre> é criado');
@@ -235,7 +235,7 @@ confere(outroTipo.nextSibling === null, 'scripts de outro tipo ficam como estão
 // erro de compilação: código, trecho com ^^^ e sugestão
 const e1 = erroDe(errado) ? erroDe(errado).textContent : '';
 confere(/^erro\[E2101\]: .*totl/.test(e1), 'erro de compilação com o código do catálogo', e1);
-confere(e1.includes('--> linha 2, coluna 9') && e1.includes('2 | escreva(totl)') && e1.includes('  |         ^^^^'), 'erro mostra o trecho com ^^^', e1);
+confere(e1.includes('--> linha 2, coluna 9') && e1.includes('2 | escreva(totl);') && e1.includes('  |         ^^^^'), 'erro mostra o trecho com ^^^', e1);
 confere(e1.includes('total'), 'erro sugere o nome parecido', e1);
 confere(e1.includes('gandr explicar E2101'), 'erro aponta o gandr explicar', e1);
 
@@ -259,7 +259,7 @@ confere(doc.body.querySelectorAll('.gandr-bloco').length === 6, 'rodarScripts de
 confere(doc.head.querySelectorAll('style').length === 1, 'o estilo entra uma vez');
 
 // a função global
-const r = await ctx.Gandr.executar('escreva(leia() + "!")', 'oi\n');
+const r = await ctx.Gandr.executar('escreva(leia() + "!");', 'oi\n');
 confere(r.saida === 'oi!\n' && r.compilou === true, 'Gandr.executar devolve a saída', JSON.stringify(r));
 
 // os programas da página de exemplo rodam sem erro

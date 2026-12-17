@@ -1,15 +1,15 @@
 // espera: saída diferente da esperada, na linha 1: esperava "não primo", veio "primo"
-var n = leia.inteiro()
-var primo = verdadeiro
-var d = 2
+var n = leia.inteiro();
+var primo = verdadeiro;
+var d = 2;
 enquanto d * d <= n e primo {
     se n % d == 0 {
-        primo = falso
+        primo = falso;
     }
-    d += 1
+    d += 1;
 }
 se primo {
-    escreva("primo")
+    escreva("primo");
 } senão {
-    escreva("não primo")
+    escreva("não primo");
 }

@@ -1,8 +1,8 @@
-var v = leia().dividir(" ").mapear(x => inteiro(x))
-var k = leia.inteiro()
-var n = tamanho(v)
-var r = vetor(n, 0)
+var v = leia().dividir(" ").mapear(x => inteiro(x));
+var k = leia.inteiro();
+var n = tamanho(v);
+var r = vetor(n, 0);
 para i em 0..n {
-    r[(i + k) % n] = v[i]
+    r[(i + k) % n] = v[i];
 }
-escreva(r)
+escreva(r);

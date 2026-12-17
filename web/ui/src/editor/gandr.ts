@@ -251,7 +251,7 @@ export const TRECHOS: Completion[] = [
   snippetCompletion('classe ${Nome} {\n\tconstrutor(${}) {\n\t\t\n\t}\n}', { label: 'classe', detail: 'declaração', type: 'keyword', boost: 3 }),
   snippetCompletion('tente {\n\t${}\n} pegue (${erro}) {\n\t\n}', { label: 'tente pegue', detail: 'tratar erro', type: 'keyword', boost: 2 }),
   snippetCompletion('escolha ${valor} {\n\tcaso ${1}: ${}\n\tpadrão: \n}', { label: 'escolha', detail: 'vários casos', type: 'keyword', boost: 2 }),
-  snippetCompletion('importar ${nome}', { label: 'importar', detail: 'módulo', type: 'keyword', boost: 2 }),
+  snippetCompletion('importar ${nome};', { label: 'importar', detail: 'módulo', type: 'keyword', boost: 2 }),
 ];
 
 const OPCOES_FIXAS: Completion[] = [

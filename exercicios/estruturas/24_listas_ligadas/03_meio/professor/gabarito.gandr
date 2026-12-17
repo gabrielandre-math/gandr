@@ -1,48 +1,48 @@
 classe Nó {
-    valor: inteiro
-    próximo: Nó? = nulo
+    valor: inteiro;
+    próximo: Nó? = nulo;
 
     construtor(valor: inteiro) {
-        isto.valor = valor
+        isto.valor = valor;
     }
 }
 
 função daLinha(v: inteiro[]): Nó? {
-    var cabeça: Nó? = nulo
-    var i = tamanho(v) - 1
+    var cabeça: Nó? = nulo;
+    var i = tamanho(v) - 1;
     enquanto i >= 0 {
-        var n = novo Nó(v[i])
-        n.próximo = cabeça
-        cabeça = n
-        i -= 1
+        var n = novo Nó(v[i]);
+        n.próximo = cabeça;
+        cabeça = n;
+        i -= 1;
     }
-    retorna cabeça
+    retorna cabeça;
 }
 
 função mostrar(cabeça: Nó?) {
-    var partes: texto[] = []
-    var atual = cabeça
+    var partes: texto[] = [];
+    var atual = cabeça;
     enquanto var nó = atual {
-        partes.adicionar(texto(nó.valor))
-        atual = nó.próximo
+        partes.adicionar(texto(nó.valor));
+        atual = nó.próximo;
     }
-    partes.adicionar("nulo")
-    escreva(partes.juntar(" -> "))
+    partes.adicionar("nulo");
+    escreva(partes.juntar(" -> "));
 }
 
 função meio(cabeça: Nó): inteiro {
-    var lento = cabeça
-    var rápido: Nó? = cabeça
+    var lento = cabeça;
+    var rápido: Nó? = cabeça;
     enquanto var r = rápido {
         se var r2 = r.próximo {
-            lento = lento.próximo!
-            rápido = r2.próximo
+            lento = lento.próximo!;
+            rápido = r2.próximo;
         } senão {
-            sustar
+            sustar;
         }
     }
-    retorna lento.valor
+    retorna lento.valor;
 }
 
-var v = leia().dividir(" ").mapear(x => inteiro(x))
-escreva(meio(daLinha(v)!))
+var v = leia().dividir(" ").mapear(x => inteiro(x));
+escreva(meio(daLinha(v)!));

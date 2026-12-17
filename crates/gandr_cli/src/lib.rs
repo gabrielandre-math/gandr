@@ -86,6 +86,11 @@ pub fn compilar_com(
 ) -> Result<(Compilado, u32), Vec<Diagnostico>> {
     let r = gandr_sintaxe::analisar_a_partir(texto, primeiro_id);
     let mut diags = r.diagnosticos;
+    if repl {
+        // no modo interativo cada entrada já é uma instrução: o `;` é opcional,
+        // como no `csharp` interativo
+        diags.retain(|d| d.codigo != gandr_sintaxe::E_PONTO_E_VIRGULA);
+    }
     if diags.iter().any(|d| d.eh_erro()) {
         ordenar(&mut diags);
         return Err(diags);

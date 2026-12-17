@@ -113,12 +113,12 @@ function Fora({ titulo, texto, children }: { titulo: string; texto?: ReactNode; 
   );
 }
 
-const CODIGO = `var n = leia.inteiro()
-var soma = 0
+const CODIGO = `var n = leia.inteiro();
+var soma = 0;
 para i de 1 até n {
-    soma += leia.inteiro()
+    soma += leia.inteiro();
 }
-escreva(soma)`;
+escreva(soma);`;
 
 const TESTES: [string, string][] = [
   ['dois números', '2 3 4'],

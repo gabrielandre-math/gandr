@@ -1,9 +1,9 @@
-var nomes = ["Carla", "ana", "Bruno", "Davi"]
-nomes.ordenar()
-escreva(nomes)
-nomes.ordenar((a, b) => tamanho(a) - tamanho(b))
-escreva(nomes)
-var pares = [(3, "c"), (1, "a"), (2, "b"), (1, "z")]
-pares.ordenar((x, y) => x.0 - y.0)
-escreva(pares)
-escreva(ordenado([3, 1, 2]))
+var nomes = ["Carla", "ana", "Bruno", "Davi"];
+nomes.ordenar();
+escreva(nomes);
+nomes.ordenar((a, b) => tamanho(a) - tamanho(b));
+escreva(nomes);
+var pares = [(3, "c"), (1, "a"), (2, "b"), (1, "z")];
+pares.ordenar((x, y) => x.0 - y.0);
+escreva(pares);
+escreva(ordenado([3, 1, 2]));

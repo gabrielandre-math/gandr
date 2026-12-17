@@ -1,6 +1,6 @@
 // espera: saída diferente da esperada, na linha 1: esperava "8,30", veio "27,67"
-var n1 = leia.real()
-var n2 = leia.real()
-var n3 = leia.real()
-var media = (n1 * 2 + n2 * 3 + n3 * 5) / 3
-escreva("${media:.2}")
+var n1 = leia.real();
+var n2 = leia.real();
+var n3 = leia.real();
+var media = (n1 * 2 + n2 * 3 + n3 * 5) / 3;
+escreva("${media:.2}");

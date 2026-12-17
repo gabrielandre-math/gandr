@@ -23,6 +23,9 @@ mod poo;
 
 type R<T> = Result<T, ()>;
 
+/// Código do erro de `;` faltando no fim de uma instrução.
+pub const E_PONTO_E_VIRGULA: &str = "E1011";
+
 pub struct Resultado {
     pub programa: Programa,
     pub diagnosticos: Vec<Diagnostico>,
@@ -75,6 +78,7 @@ fn analisar_tokens(
         tokens,
         pos: 0,
         ignora_nl: 0,
+        membro_apos_virgula: false,
         proximo_id: primeiro_id,
         diags: Vec::new(),
         em_funcao: 0,
@@ -131,6 +135,8 @@ struct Parser<'a> {
     fundo: u32,
     /// Rótulos dos laços em volta (para separar `sustar rótulo` de `sustar valor`).
     rotulos_ativos: Vec<String>,
+    /// O membro anterior da classe terminou com vírgula (`x: real, y: real }`).
+    membro_apos_virgula: bool,
     /// O `fazer`/`repita` sendo lido é um valor: a instrução não termina na
     /// condição (pode vir `senão` depois).
     laco_como_valor: bool,
@@ -354,7 +360,12 @@ impl<'a> Parser<'a> {
 
     fn fim_instrucao(&mut self) -> R<()> {
         match self.tokens[self.pos].tk {
-            Tk::NovaLinha | Tk::PontoEVirgula => {
+            Tk::PontoEVirgula => {
+                self.pular_nls();
+                Ok(())
+            }
+            Tk::NovaLinha => {
+                self.falta_ponto_e_virgula();
                 self.pular_nls();
                 Ok(())
             }
@@ -363,7 +374,10 @@ impl<'a> Parser<'a> {
             | Tk::FimPara
             | Tk::FimEnquanto
             | Tk::FimSe
-            | Tk::FimEscolha => Ok(()),
+            | Tk::FimEscolha => {
+                self.falta_ponto_e_virgula();
+                Ok(())
+            }
             _ => {
                 let span = self.tokens[self.pos].span;
                 let achado = self.descrever(self.pos);
@@ -381,6 +395,20 @@ impl<'a> Parser<'a> {
                 Err(())
             }
         }
+    }
+
+    /// Toda instrução simples termina em `;`, como em C# e Java. O erro aponta o
+    /// último símbolo da instrução e o `;` entra logo depois dele (é o que a
+    /// correção rápida do editor e `gandr migrar` fazem).
+    pub(super) fn falta_ponto_e_virgula(&mut self) {
+        let s = self.anterior;
+        self.diags.push(
+            Diagnostico::erro(E_PONTO_E_VIRGULA, "falta `;` no fim da instrução")
+                .em(s, "a instrução termina aqui")
+                .sugerindo(
+                    "ponha `;` logo depois; `gandr migrar` coloca em todos os arquivos de uma vez",
+                ),
+        );
     }
 
     // ----- programa e instruções --------------------------------------------
@@ -3194,6 +3222,7 @@ impl<'a> Parser<'a> {
         let pos_salva = self.pos;
         let nl_salvo = self.ignora_nl;
         let seta_salva = self.seta_e_atribuicao;
+        let anterior_salvo = self.anterior;
         self.pos = 0;
         self.ignora_nl = 1;
         self.seta_e_atribuicao = false;
@@ -3210,6 +3239,7 @@ impl<'a> Parser<'a> {
         self.pos = pos_salva;
         self.ignora_nl = nl_salvo;
         self.seta_e_atribuicao = seta_salva;
+        self.anterior = anterior_salvo;
         if sobra {
             Err(())
         } else {
@@ -3336,7 +3366,7 @@ mod testes {
 
     #[test]
     fn precedencia_potencia_e_negativo() {
-        let p = ok("var x = -2 ** 2");
+        let p = ok("var x = -2 ** 2;");
         match &p.instrucoes[0].tipo {
             InstrK::Var { valor: Some(e), .. } => match &e.tipo {
                 ExprK::Unaria(OpUn::Neg, dentro) => {
@@ -3350,7 +3380,7 @@ mod testes {
 
     #[test]
     fn comparacao_encadeada() {
-        let p = ok("escreva(0 <= i < n)");
+        let p = ok("escreva(0 <= i < n);");
         match &p.instrucoes[0].tipo {
             InstrK::Expr(Expr {
                 tipo: ExprK::Chamada { args, .. },
@@ -3364,33 +3394,33 @@ mod testes {
 
     #[test]
     fn instrucoes_de_controle() {
-        ok("se x > 1 {\n escreva(1)\n} senão se x < 0 {\n} senão {\n}\n\
-            enquanto i < 10 { i += 1 }\n\
-            fazer { i-- } enquanto i > 0\n\
-            repita { i++ } até i == 3\n\
+        ok("se x > 1 {\n escreva(1);\n} senão se x < 0 {\n} senão {\n}\n\
+            enquanto i < 10 { i += 1; }\n\
+            fazer { i--; } enquanto i > 0;\n\
+            repita { i++; } até i == 3;\n\
             para i de 10 até 1 passo -1 { }\n\
             para cada x em v { }\n\
             para cada (k, v) em d { }\n\
             para (var j = 0; j < 3; j++) { }\n\
-            escolha x {\n caso 1, 2: escreva(\"a\")\n caso 3..=5:\n  escreva(\"b\")\n padrão: escreva(\"c\")\n}");
+            escolha x {\n caso 1, 2: escreva(\"a\");\n caso 3..=5:\n  escreva(\"b\");\n padrão: escreva(\"c\");\n}");
     }
 
     #[test]
     fn funcoes_e_lambdas() {
-        ok("função f(a: inteiro, b = 2): inteiro {\n retorna a + b\n}\n\
-            var g = (x) => x * 2\n var h = x => x + 1\n var k = função(x: real): real { retorna x }\n\
-            var t = (x: inteiro): inteiro => x");
+        ok("função f(a: inteiro, b = 2): inteiro {\n retorna a + b;\n}\n\
+            var g = (x) => x * 2;\n var h = x => x + 1;\n var k = função(x: real): real { retorna x; };\n\
+            var t = (x: inteiro): inteiro => x;");
     }
 
     #[test]
     fn seta_dentro_de_condicao_e_menor_menos() {
-        let p = ok("x <- 3\nse x<-1 { }");
+        let p = ok("x <- 3;\nse x<-1 { }");
         assert!(matches!(p.instrucoes[0].tipo, InstrK::Atribuicao { .. }));
     }
 
     #[test]
     fn continuacao_de_linha() {
-        ok("var x = 1 +\n 2\nvar v = [\n 1,\n 2,\n]\nvar d = {\n \"a\": 1\n}\nescreva(\n x\n)");
+        ok("var x = 1 +\n 2;\nvar v = [\n 1,\n 2,\n];\nvar d = {\n \"a\": 1\n};\nescreva(\n x\n);");
     }
 
     #[test]
@@ -3406,8 +3436,8 @@ mod testes {
 
     #[test]
     fn retorna_fora_de_funcao() {
-        assert_eq!(codigos("retorna 1"), vec!["E1006"]);
-        assert_eq!(codigos("sustar"), vec!["E1006"]);
+        assert_eq!(codigos("retorna 1;"), vec!["E1006"]);
+        assert_eq!(codigos("sustar;"), vec!["E1006"]);
     }
 
     #[test]
@@ -3416,13 +3446,13 @@ mod testes {
         std::thread::Builder::new()
             .stack_size(256 * 1024 * 1024)
             .spawn(|| {
-                let fundo = format!("x = {}1{}", "(".repeat(5000), ")".repeat(5000));
+                let fundo = format!("x = {}1{};", "(".repeat(5000), ")".repeat(5000));
                 assert_eq!(codigos(&fundo), vec!["E1020"]);
-                let soma = format!("x = {}", vec!["1"; 5000].join(" + "));
+                let soma = format!("x = {};", vec!["1"; 5000].join(" + "));
                 assert_eq!(codigos(&soma), vec!["E1020"]);
-                let menos = format!("x = {}1", "- ".repeat(5000));
+                let menos = format!("x = {}1;", "- ".repeat(5000));
                 assert_eq!(codigos(&menos), vec!["E1020"]);
-                let ok = format!("x = {}1{}", "(".repeat(100), ")".repeat(100));
+                let ok = format!("x = {}1{};", "(".repeat(100), ")".repeat(100));
                 assert!(codigos(&ok).is_empty());
             })
             .unwrap()
@@ -3433,9 +3463,9 @@ mod testes {
     #[test]
     fn reservadas_futuras() {
         assert_eq!(codigos("x = produzir"), vec!["E1008"]);
-        assert!(codigos("var t = tarefa f(1)\nvar r = aguardar t").is_empty());
-        assert!(codigos("paralelo para cada x em v { escreva(x) }").is_empty());
-        assert!(codigos("var x = rot: paralelo para cada y em v { sustar y }").is_empty());
+        assert!(codigos("var t = tarefa f(1);\nvar r = aguardar t;").is_empty());
+        assert!(codigos("paralelo para cada x em v { escreva(x); }").is_empty());
+        assert!(codigos("var x = rot: paralelo para cada y em v { sustar y; };").is_empty());
         assert_eq!(codigos("paralelo para i de 1 até 3 { }"), vec!["E1001"]);
         assert!(codigos("classe Conta { }").is_empty());
     }
@@ -3450,7 +3480,7 @@ mod testes {
 
     #[test]
     fn diretiva_de_nivel() {
-        let p = ok("#nível algoritmos1\nescreva(1)");
+        let p = ok("#nível algoritmos1\nescreva(1);");
         assert_eq!(p.nivel.unwrap().0, Nivel::Algoritmos1);
     }
 }

@@ -1,7 +1,7 @@
 erro[E3009]: ErroDeEstrutura: desempilhar de uma pilha vazia
  --> pilha_vazia.gandr:8:9
   |
-8 | escreva(p.desempilhar())
+8 | escreva(p.desempilhar());
   |         ^^^^^^^^^^^^^^^ o erro aconteceu aqui
   |
   = pilha de chamadas (a mais recente primeiro):

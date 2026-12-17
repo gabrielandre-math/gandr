@@ -1,8 +1,8 @@
-var t = leia().minúsculo().semAcentos()
-var vogais = 0
+var t = leia().minúsculo().semAcentos();
+var vogais = 0;
 para cada c em t {
     se "aeiou".contém(texto(c)) {
-        vogais += 1
+        vogais += 1;
     }
 }
-escreva(vogais)
+escreva(vogais);

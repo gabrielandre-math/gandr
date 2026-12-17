@@ -1,7 +1,7 @@
 // aluno: Daniel Moreira
-var n = leia.inteiro()
-var soma = ""
+var n = leia.inteiro();
+var soma = "";
 para i de 1 até n {
-    soma = soma + leia()
+    soma = soma + leia();
 }
-escreva(soma)
+escreva(soma);

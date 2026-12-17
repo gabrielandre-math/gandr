@@ -110,7 +110,7 @@ se_valor        = "se" expressao bloco_valor "senão" ( bloco_valor | se_valor )
 bloco_valor     = "{" expressao "}" ;
 lambda          = ( IDENT | "(" [ params ] ")" [ ":" tipo ] ) "=>" ( expressao | bloco ) ;
 
-fim             = ";" | NOVA_LINHA | (* antes de "}" ou do fim do arquivo *) ;
+fim             = ";" ;   (* obrigatório, como em C# e Java; sem ele, E1011 *)
 
 (* Continuação de linha: dentro de ( ), [ ] e { } de expressão, as quebras
    de linha são ignoradas; uma linha que termina em operador binário ou em

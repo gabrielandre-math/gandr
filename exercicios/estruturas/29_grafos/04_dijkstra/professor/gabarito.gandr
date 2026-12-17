@@ -1,44 +1,44 @@
-importar { FilaDePrioridade } de estruturas
+importar { FilaDePrioridade } de estruturas;
 
-var cab = leia().dividir(" ")
-var n = inteiro(cab[0])
-var m = inteiro(cab[1])
-var adj: inteiro[][][] = []
+var cab = leia().dividir(" ");
+var n = inteiro(cab[0]);
+var m = inteiro(cab[1]);
+var adj: inteiro[][][] = [];
 para i de 1 até n {
-    adj.adicionar([])
+    adj.adicionar([]);
 }
 para i de 1 até m {
-    var a = leia().dividir(" ").mapear(x => inteiro(x))
-    adj[a[0]].adicionar([a[1], a[2]])
-    adj[a[1]].adicionar([a[0], a[2]])
+    var a = leia().dividir(" ").mapear(x => inteiro(x));
+    adj[a[0]].adicionar([a[1], a[2]]);
+    adj[a[1]].adicionar([a[0], a[2]]);
 }
-var st = leia().dividir(" ").mapear(x => inteiro(x))
-var infinito = 1000000000
-var dist = vetor(n, infinito)
-var anterior = vetor(n, -1)
-dist[st[0]] = 0
-var fila = novo FilaDePrioridade<inteiro>()
-fila.enfileirar(st[0], 0)
+var st = leia().dividir(" ").mapear(x => inteiro(x));
+var infinito = 1000000000;
+var dist = vetor(n, infinito);
+var anterior = vetor(n, -1);
+dist[st[0]] = 0;
+var fila = novo FilaDePrioridade<inteiro>();
+fila.enfileirar(st[0], 0);
 enquanto não fila.vazio() {
-    var u = fila.desenfileirar()
+    var u = fila.desenfileirar();
     para cada aresta em adj[u] {
-        var w = aresta[0]
+        var w = aresta[0];
         se dist[u] + aresta[1] < dist[w] {
-            dist[w] = dist[u] + aresta[1]
-            anterior[w] = u
-            fila.enfileirar(w, dist[w])
+            dist[w] = dist[u] + aresta[1];
+            anterior[w] = u;
+            fila.enfileirar(w, dist[w]);
         }
     }
 }
 se dist[st[1]] == infinito {
-    escreva("inalcançável")
+    escreva("inalcançável");
 } senão {
-    escreva(dist[st[1]])
-    var caminho: texto[] = []
-    var v = st[1]
+    escreva(dist[st[1]]);
+    var caminho: texto[] = [];
+    var v = st[1];
     enquanto v != -1 {
-        caminho.inserir(0, texto(v))
-        v = anterior[v]
+        caminho.inserir(0, texto(v));
+        v = anterior[v];
     }
-    escreva(caminho.juntar(" -> "))
+    escreva(caminho.juntar(" -> "));
 }

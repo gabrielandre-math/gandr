@@ -1,8 +1,8 @@
 #nível poo
 função maior<T: Comparável<T>>(v: T[]): T {
-    var m = v[0]
-    para x em v { se x > m { m = x } }
-    retorna m
+    var m = v[0];
+    para x em v { se x > m { m = x; } }
+    retorna m;
 }
-escreva(maior([3, 9, 4]))
-escreva(maior(["pera", "uva", "abacaxi"]))
+escreva(maior([3, 9, 4]));
+escreva(maior(["pera", "uva", "abacaxi"]));

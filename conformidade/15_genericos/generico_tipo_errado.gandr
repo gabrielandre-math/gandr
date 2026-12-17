@@ -1,8 +1,8 @@
 #nível poo
 classe Caixa<T> {
-    privado c: T
-    construtor(c: T) { isto.c = c }
-    trocar(n: T) { isto.c = n }
+    privado c: T;
+    construtor(c: T) { isto.c = c; }
+    trocar(n: T) { isto.c = n; }
 }
-var cx = novo Caixa<inteiro>(1)
-cx.trocar("dois")
+var cx = novo Caixa<inteiro>(1);
+cx.trocar("dois");

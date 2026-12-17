@@ -1,9 +1,9 @@
 dica[D0002]: `soma` é lida antes de receber um valor
   --> antes_de_atribuir.gandr:47:8
    |
-46 | var soma: inteiro
+46 | var soma: inteiro;
    |     ---- declarada sem valor
-47 | soma = soma + 1
+47 | soma = soma + 1;
    |        ^^^^ lida aqui
    |
    = explicação: `soma` começa com o valor padrão do tipo, mas o programa não diz qual valor espera; isso costuma esconder um esquecimento

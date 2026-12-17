@@ -2,10 +2,10 @@
 @tabela("alunos")
 classe Aluno {
     @coluna("nome_completo")
-    nome: texto = ""
+    nome: texto = "";
     @rota("/aprovar")
     aprovar() { }
 }
-var r = refletir(novo Aluno())
-escreva(r.decoradores)
-escreva(r.decoradoresDe["aprovar"])
+var r = refletir(novo Aluno());
+escreva(r.decoradores);
+escreva(r.decoradoresDe["aprovar"]);

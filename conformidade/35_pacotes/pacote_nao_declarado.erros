@@ -1,7 +1,7 @@
 erro[E2170]: o pacote `base` não está declarado no pacote.toml
  --> pacote_nao_declarado.gandr:2:33
   |
-2 | importar { entre_colchetes } de "base"
+2 | importar { entre_colchetes } de "base";
   |                                 ^^^^^^ pacote não declarado
   |
   = explicação: para importar um pacote, o projeto precisa declarar `base` na seção [dependencias] do pacote.toml (ele só está instalado por ser dependência de outro pacote)

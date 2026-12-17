@@ -1,43 +1,43 @@
 // afirmar.igual compara coleções pelo conteúdo e mostra onde estão diferentes.
-importar { teste, afirmar } de testes
+importar { teste, afirmar } de testes;
 
 classe Ponto {
-    x: inteiro
-    y: inteiro
+    x: inteiro;
+    y: inteiro;
     construtor(x: inteiro, y: inteiro) {
-        isto.x = x
-        isto.y = y
+        isto.x = x;
+        isto.y = y;
     }
 }
 
 teste("vetores iguais", função() {
-    afirmar.igual([[1, 2], [3, 4]], [[1, 2], [3, 4]])
-})
+    afirmar.igual([[1, 2], [3, 4]], [[1, 2], [3, 4]]);
+});
 
 teste("vetor com uma posição diferente", função() {
-    afirmar.igual([1, 2, 3, 4], [1, 2, 5, 4])
-})
+    afirmar.igual([1, 2, 3, 4], [1, 2, 5, 4]);
+});
 
 teste("vetor com elementos a mais", função() {
-    afirmar.igual([1, 2, 3], [1, 2])
-})
+    afirmar.igual([1, 2, 3], [1, 2]);
+});
 
 teste("dicionários", função() {
-    afirmar.igual({"ana": 9, "bia": 7}, {"ana": 9, "bia": 8, "caio": 5})
-})
+    afirmar.igual({"ana": 9, "bia": 7}, {"ana": 9, "bia": 8, "caio": 5});
+});
 
 teste("tuplas", função() {
-    afirmar.igual((1, "dois"), (1, "três"))
-})
+    afirmar.igual((1, "dois"), (1, "três"));
+});
 
 teste("textos de várias linhas", função() {
-    afirmar.igual("um\ndois\ntrês", "um\nDois\ntrês")
-})
+    afirmar.igual("um\ndois\ntrês", "um\nDois\ntrês");
+});
 
 teste("objetos campo a campo", função() {
-    afirmar.igual(novo Ponto(1, 2), novo Ponto(1, 3))
-})
+    afirmar.igual(novo Ponto(1, 2), novo Ponto(1, 3));
+});
 
 teste("objetos iguais", função() {
-    afirmar.igual(novo Ponto(1, 2), novo Ponto(1, 2))
-})
+    afirmar.igual(novo Ponto(1, 2), novo Ponto(1, 2));
+});

@@ -3,16 +3,16 @@
 /// O conceito de A a E de uma nota de 0 a 10.
 exportar função conceito(nota: real): texto {
     se nota >= 9.0 {
-        retorna "A"
+        retorna "A";
     }
     se nota >= 7.0 {
-        retorna "B"
+        retorna "B";
     }
     se nota >= 5.0 {
-        retorna "C"
+        retorna "C";
     }
     se nota >= 3.0 {
-        retorna "D"
+        retorna "D";
     }
-    retorna "E"
+    retorna "E";
 }

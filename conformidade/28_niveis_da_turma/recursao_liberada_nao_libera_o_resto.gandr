@@ -1,4 +1,4 @@
 #nível com-recursao
 // O nível libera a recursão, mas o dicionário continua de Algoritmos 2.
-var d = {"a": 1}
-escreva(d)
+var d = {"a": 1};
+escreva(d);

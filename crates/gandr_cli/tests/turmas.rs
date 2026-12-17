@@ -112,7 +112,7 @@ fn corrigir_um_escreve_a_nota_em_json() {
     let resposta = p.join("ana.gandr");
     std::fs::write(
         &resposta,
-        "var n = leia.inteiro()\nvar soma = 0\npara i de 1 até n {\n    soma += leia.inteiro()\n}\nescreva(soma)\n",
+        "var n = leia.inteiro();\nvar soma = 0;\npara i de 1 até n {\n    soma += leia.inteiro();\n}\nescreva(soma);\n",
     )
     .unwrap();
     let saida = gandr()

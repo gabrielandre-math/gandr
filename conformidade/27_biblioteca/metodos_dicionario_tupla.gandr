@@ -1,19 +1,19 @@
 // Dicionário e tupla: obter com valor opcional, mescla e nomes ordinais.
-var idades = {"ana": 20, "bia": 30}
-var x: inteiro = idades.obter("caio", 0)
-escreva(x, idades.obter("ana", 0), idades.obter("caio"))
-var talvez = idades.obter("bia")
+var idades = {"ana": 20, "bia": 30};
+var x: inteiro = idades.obter("caio", 0);
+escreva(x, idades.obter("ana", 0), idades.obter("caio"));
+var talvez = idades.obter("bia");
 se talvez != nulo {
-    escreva("bia tem", talvez)
+    escreva("bia tem", talvez);
 }
-escreva(idades.mesclar({"caio": 40, "ana": 21}), idades)
-escreva(idades.concatenar({"dani": 1}))
-escreva(idades.definirSeAusente("eva", 50), idades.definirSeAusente("ana", 99), idades)
-escreva({"a": 1, "b": 2, "c": 1}.contar(1))
+escreva(idades.mesclar({"caio": 40, "ana": 21}), idades);
+escreva(idades.concatenar({"dani": 1}));
+escreva(idades.definirSeAusente("eva", 50), idades.definirSeAusente("ana", 99), idades);
+escreva({"a": 1, "b": 2, "c": 1}.contar(1));
 
-var t = ("Ana", 20, verdadeiro)
-escreva(t.primeiro, t.segundo, t.terceiro)
-escreva(t.paraVetor(), t.paraTexto(), t.tamanho())
-var ponto = (3, 4)
-var soma: inteiro = ponto.primeiro + ponto.segundo
-escreva(soma)
+var t = ("Ana", 20, verdadeiro);
+escreva(t.primeiro, t.segundo, t.terceiro);
+escreva(t.paraVetor(), t.paraTexto(), t.tamanho());
+var ponto = (3, 4);
+var soma: inteiro = ponto.primeiro + ponto.segundo;
+escreva(soma);

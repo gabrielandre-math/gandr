@@ -1,7 +1,7 @@
 erro[E2050]: dicionário não faz parte de Algoritmos 1
  --> nivel_padrao_da_turma.gandr:2:13
   |
-2 | var notas = {"Ana": 9}
+2 | var notas = {"Ana": 9};
   |             ^^^^^^^^^^ recurso de Algoritmos 2
   |
   = explicação: o arquivo declara `#nível algoritmos1`; dicionário existe no Gandr e faz parte de Algoritmos 2

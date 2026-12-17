@@ -5,13 +5,13 @@ use crate::entrada_web::executar_interativo;
 
 const PILHA: &str = "@visualizar(como: \"pilha\")
 classe Pilha {
-    itens: inteiro[] = []
+    itens: inteiro[] = [];
 }
-var p = novo Pilha()
-p.itens.adicionar(4)
-escreva(\"antes é\")
-desenhar(p)
-escreva(\"depois\")
+var p = novo Pilha();
+p.itens.adicionar(4);
+escreva(\"antes é\");
+desenhar(p);
+escreva(\"depois\");
 ";
 
 fn lista(j: &Json, chave: &str) -> Vec<Json> {

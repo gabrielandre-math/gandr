@@ -23,20 +23,20 @@ No editor web, o botão **Ver em Python/JS** faz o mesmo com o arquivo aberto.
 
 ```gandr
 função média(notas: real[]): real {
-    var soma = 0.0
+    var soma = 0.0;
     para cada n em notas {
-        soma += n
+        soma += n;
     }
-    retorna soma / tamanho(notas)
+    retorna soma / tamanho(notas);
 }
 
-var turma = {"Ana": [8.5, 9.0], "Bia": [6.0, 7.5]}
+var turma = {"Ana": [8.5, 9.0], "Bia": [6.0, 7.5]};
 para cada (nome, notas) em turma {
-    var m = média(notas)
+    var m = média(notas);
     se m >= 7 {
-        escreva("${nome}: ${m:.1} aprovada")
+        escreva("${nome}: ${m:.1} aprovada");
     } senão {
-        escreva("${nome}: ${m:.1} em recuperação")
+        escreva("${nome}: ${m:.1} em recuperação");
     }
 }
 ```
@@ -133,28 +133,28 @@ reais (`Number`), como o Gandr.
 
 ```gandr
 classe Conta {
-    privado saldo: real = 0.0
+    privado saldo: real = 0.0;
 
     depositar(valor: real) {
         se valor <= 0 {
-            falhar ErroDeValor("depósito precisa ser positivo")
+            falhar ErroDeValor("depósito precisa ser positivo");
         }
-        isto.saldo += valor
+        isto.saldo += valor;
     }
 
     obterSaldo(): real {
-        retorna isto.saldo
+        retorna isto.saldo;
     }
 }
 
-var c = novo Conta()
-c.depositar(150.0)
+var c = novo Conta();
+c.depositar(150.0);
 tente {
-    c.depositar(-5.0)
+    c.depositar(-5.0);
 } pegue (erro) {
-    escreva("recusado:", erro.mensagem)
+    escreva("recusado:", erro.mensagem);
 }
-escreva("saldo:", c.obterSaldo())
+escreva("saldo:", c.obterSaldo());
 ```
 
 ```saida

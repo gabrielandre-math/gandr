@@ -1,7 +1,7 @@
 erro[E2039]: `_modulos/geometria` não exporta `áreaQuadrado`
  --> nome_inexistente_no_modulo.gandr:2:12
   |
-2 | importar { áreaQuadrado } de "_modulos/geometria"
+2 | importar { áreaQuadrado } de "_modulos/geometria";
   |            ^^^^^^^^^^^^ nome não exportado
   |
   = nota: o módulo exporta: PI_APROX, áreaCírculo, Ponto

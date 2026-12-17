@@ -1,17 +1,17 @@
 // espera: laço infinito ou lento demais em 1 teste
-var v = leia().dividir(" ").mapear(x => inteiro(x))
-var acumulada = vetor(tamanho(v) + 1, 0)
+var v = leia().dividir(" ").mapear(x => inteiro(x));
+var acumulada = vetor(tamanho(v) + 1, 0);
 para i em 0..tamanho(v) {
-    acumulada[i + 1] = acumulada[i] + v[i]
+    acumulada[i + 1] = acumulada[i] + v[i];
 }
-var q = leia.inteiro()
+var q = leia.inteiro();
 para k de 1 até q {
-    var p = leia().dividir(" ")
-    var i = inteiro(p[0])
-    var j = inteiro(p[1])
-    var s = 0
+    var p = leia().dividir(" ");
+    var i = inteiro(p[0]);
+    var j = inteiro(p[1]);
+    var s = 0;
     para t de i até j {
-        s += v[t]
+        s += v[t];
     }
-    escreva(s)
+    escreva(s);
 }

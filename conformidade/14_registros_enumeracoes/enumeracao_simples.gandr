@@ -1,7 +1,7 @@
 #nível poo
 enumeração Dia { Segunda, Terça, Quarta, Quinta, Sexta, Sábado, Domingo }
-var d = Dia.Quarta
-escreva(d)
-escreva(d == Dia.Quarta)
-escreva(d.ordinal())
-escreva(d.nome())
+var d = Dia.Quarta;
+escreva(d);
+escreva(d == Dia.Quarta);
+escreva(d.ordinal());
+escreva(d.nome());

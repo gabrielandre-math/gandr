@@ -1,6 +1,6 @@
-var n = leia.inteiro()
+var n = leia.inteiro();
 se n % 2 == 0 {
-    escreva("par")
+    escreva("par");
 } senão {
-    escreva("ímpar")
+    escreva("ímpar");
 }

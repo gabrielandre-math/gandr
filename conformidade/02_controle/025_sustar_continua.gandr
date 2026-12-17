@@ -1,12 +1,12 @@
 para i de 1 até 10 {
-    se i % 2 == 0 { continua }
-    se i > 7 { sustar }
-    escreva(i, fim: " ")
+    se i % 2 == 0 { continua; }
+    se i > 7 { sustar; }
+    escreva(i, fim: " ");
 }
-escreva()
-var k = 0
+escreva();
+var k = 0;
 enquanto verdadeiro {
-    k += 1
-    se k == 4 { sustar }
+    k += 1;
+    se k == 4 { sustar; }
 }
-escreva(k)
+escreva(k);

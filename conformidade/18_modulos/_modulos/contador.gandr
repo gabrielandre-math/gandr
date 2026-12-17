@@ -1,7 +1,7 @@
 #nível poo
-escreva("carregando contador")
-var total = 0
+escreva("carregando contador");
+var total = 0;
 exportar função incrementar(): inteiro {
-    total += 1
-    retorna total
+    total += 1;
+    retorna total;
 }

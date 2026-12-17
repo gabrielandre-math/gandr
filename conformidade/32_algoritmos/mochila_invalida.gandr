@@ -1,5 +1,5 @@
 #nível estruturas
 // Pesos e valores de tamanhos diferentes são o erro E3081.
-importar { mochila } de algoritmos
+importar { mochila } de algoritmos;
 
-escreva(mochila([1, 2, 3], [10, 20], 5))
+escreva(mochila([1, 2, 3], [10, 20], 5));

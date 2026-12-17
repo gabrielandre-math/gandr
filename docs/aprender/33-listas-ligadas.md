@@ -11,26 +11,26 @@ nó. O último aponta para `nulo`.
 
 ```gandr diagrama=memoria
 classe Nó {
-    valor: inteiro
-    próximo: Nó? = nulo
+    valor: inteiro;
+    próximo: Nó? = nulo;
 
     construtor(valor: inteiro) {
-        isto.valor = valor
+        isto.valor = valor;
     }
 }
 
-var a = novo Nó(1)
-var b = novo Nó(2)
-var c = novo Nó(3)
-a.próximo = b
-b.próximo = c
+var a = novo Nó(1);
+var b = novo Nó(2);
+var c = novo Nó(3);
+a.próximo = b;
+b.próximo = c;
 
-var atual: Nó? = a
+var atual: Nó? = a;
 enquanto var nó = atual {
-    escreva(nó.valor, fim: " -> ")
-    atual = nó.próximo
+    escreva(nó.valor, fim: " -> ");
+    atual = nó.próximo;
 }
-escreva("nulo")
+escreva("nulo");
 ```
 
 ```saida
@@ -47,66 +47,66 @@ início é trocar a cabeça; inserir no fim exige andar até o último.
 
 ```gandr diagrama=classes
 classe Nó {
-    valor: inteiro
-    próximo: Nó? = nulo
+    valor: inteiro;
+    próximo: Nó? = nulo;
 
     construtor(valor: inteiro) {
-        isto.valor = valor
+        isto.valor = valor;
     }
 }
 
 classe Lista {
-    privado cabeça: Nó? = nulo
-    tamanho: inteiro = 0
+    privado cabeça: Nó? = nulo;
+    tamanho: inteiro = 0;
 
     inserirNoInício(x: inteiro) {
-        var n = novo Nó(x)
-        n.próximo = isto.cabeça
-        isto.cabeça = n
-        isto.tamanho += 1
+        var n = novo Nó(x);
+        n.próximo = isto.cabeça;
+        isto.cabeça = n;
+        isto.tamanho += 1;
     }
 
     inserirNoFim(x: inteiro) {
-        var n = novo Nó(x)
+        var n = novo Nó(x);
         se var c = isto.cabeça {
-            var atual = c
+            var atual = c;
             enquanto var próx = atual.próximo {
-                atual = próx
+                atual = próx;
             }
-            atual.próximo = n
+            atual.próximo = n;
         } senão {
-            isto.cabeça = n
+            isto.cabeça = n;
         }
-        isto.tamanho += 1
+        isto.tamanho += 1;
     }
 
     contém(x: inteiro): lógico {
-        var atual = isto.cabeça
+        var atual = isto.cabeça;
         enquanto var nó = atual {
             se nó.valor == x {
-                retorna verdadeiro
+                retorna verdadeiro;
             }
-            atual = nó.próximo
+            atual = nó.próximo;
         }
-        retorna falso
+        retorna falso;
     }
 
     paraTexto(): texto {
-        var partes: texto[] = []
-        var atual = isto.cabeça
+        var partes: texto[] = [];
+        var atual = isto.cabeça;
         enquanto var nó = atual {
-            partes.adicionar(texto(nó.valor))
-            atual = nó.próximo
+            partes.adicionar(texto(nó.valor));
+            atual = nó.próximo;
         }
-        retorna "[" + partes.juntar(" -> ") + "]"
+        retorna "[" + partes.juntar(" -> ") + "]";
     }
 }
 
-var l = novo Lista()
-l.inserirNoFim(2)
-l.inserirNoFim(3)
-l.inserirNoInício(1)
-escreva(l, l.tamanho, l.contém(3), l.contém(9))
+var l = novo Lista();
+l.inserirNoFim(2);
+l.inserirNoFim(3);
+l.inserirNoInício(1);
+escreva(l, l.tamanho, l.contém(3), l.contém(9));
 ```
 
 ```saida
@@ -128,23 +128,23 @@ Ler um campo de um `Nó?` sem conferir se é nulo:
 
 ```gandr erro
 classe Nó {
-    valor: inteiro
-    próximo: Nó? = nulo
+    valor: inteiro;
+    próximo: Nó? = nulo;
 
     construtor(valor: inteiro) {
-        isto.valor = valor
+        isto.valor = valor;
     }
 }
 
-var a = novo Nó(1)
-escreva(a.próximo.valor)
+var a = novo Nó(1);
+escreva(a.próximo.valor);
 ```
 
 ```erro
 erro[E2009]: o valor pode ser nulo (Nó?)
   --> programa.gandr:11:9
    |
-11 | escreva(a.próximo.valor)
+11 | escreva(a.próximo.valor);
    |         ^^^^^^^^^ isto é Nó?
    |
    = explicação: antes de ler `.valor`, é preciso saber que o valor não é nulo

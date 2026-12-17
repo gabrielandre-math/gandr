@@ -89,33 +89,33 @@ async function igualNosDois(op, args, rotulo) {
 // ----- operações, uma a uma --------------------------------------------------------------------
 
 const SEMENTE = 42;
-const ola = 'escreva("Olá, mundo!")\n';
+const ola = 'escreva("Olá, mundo!");\n';
 const classes =
   'classe Conta {\n    saldo: real = 0\n    função depositar(v: real) {\n        este.saldo += v\n    }\n}\nvar c = novo Conta()\nc.depositar(10)\nescreva(c.saldo)\n';
 const ordenar =
-  'função ordenar(v: inteiro[]) {\n    para i de 1 até v.tamanho() - 1 {\n        var j = i\n        enquanto j > 0 e v[j - 1] > v[j] {\n            var t = v[j]\n            v[j] = v[j - 1]\n            v[j - 1] = t\n            j -= 1\n        }\n    }\n}\nvar v = [5, 2, 9, 1]\nordenar(v)\nescreva(v)\n';
+  'função ordenar(v: inteiro[]) {\n    para i de 1 até v.tamanho() - 1 {\n        var j = i;\n        enquanto j > 0 e v[j - 1] > v[j] {\n            var t = v[j];\n            v[j] = v[j - 1];\n            v[j - 1] = t;\n            j -= 1;\n        }\n    }\n}\nvar v = [5, 2, 9, 1];\nordenar(v);\nescreva(v);\n';
 const alg = 'algoritmo "soma"\nvar\n   a: inteiro\ninicio\n   a <- 2\n   escreval(a +)\nfimalgoritmo\n';
 const algCerto = 'algoritmo "dobro"\nvar\n   x: inteiro\ninicio\n   leia(x)\n   escreval(x * 2)\nfimalgoritmo\n';
 const projeto = {
   principal: 'main.gandr',
   arquivos: {
-    'main.gandr': 'importar { dobro } de "util"\nescreva(dobro(21))\n',
-    'util.gandr': 'função dobro(x: inteiro): inteiro {\n    retorna x * 2\n}\n',
+    'main.gandr': 'importar { dobro } de "util";\nescreva(dobro(21));\n',
+    'util.gandr': 'função dobro(x: inteiro): inteiro {\n    retorna x * 2;\n}\n',
     'util.teste.gandr': 'importar { dobro } de "util"\nteste "dobro" {\n    afirmar(dobro(2) == 4)\n}\nteste "errado" {\n    afirmar(dobro(2) == 5)\n}\n',
   },
 };
-const fib = { principal: 'f.gandr', arquivos: { 'f.gandr': 'função fib(n: inteiro): inteiro {\n    se n < 2 { retorna n }\n    retorna fib(n - 1) + fib(n - 2)\n}\nescreva(fib(5))\n' } };
+const fib = { principal: 'f.gandr', arquivos: { 'f.gandr': 'função fib(n: inteiro): inteiro {\n    se n < 2 { retorna n; }\n    retorna fib(n - 1) + fib(n - 2);\n}\nescreva(fib(5));\n' } };
 
 await igualNosDois('versao', []);
-await igualNosDois('verificar', ['var total = 3\nescreva("Total: " + total)\n']);
-await igualNosDois('verificar', ['var s = "😀" + 1\n'], 'verificar com colunas UTF-16');
+await igualNosDois('verificar', ['var total = 3;\nescreva("Total: " + total);\n']);
+await igualNosDois('verificar', ['var s = "😀" + 1;\n'], 'verificar com colunas UTF-16');
 await igualNosDois('executar', [ola, '', 0, SEMENTE]);
-await igualNosDois('executar', ['var a = inteiro(leia())\nvar b = inteiro(leia())\nescreva(a + b)\n', '2\n3\n', 0, SEMENTE], 'executar com entrada');
-await igualNosDois('executar', ['var a = 10\nvar b = 0\nescreva(a / b)\n', '', 0, SEMENTE], 'executar com erro de execução');
-await igualNosDois('executar', ['var i = 0\nenquanto verdadeiro { i += 1 }\n', '', 100000, SEMENTE], 'executar até o limite');
-await igualNosDois('executar', ['importar aleatório\nescreva(aleatório.inteiro(1, 1000000))\n', '', 0, SEMENTE], 'executar com a mesma semente');
+await igualNosDois('executar', ['var a = inteiro(leia());\nvar b = inteiro(leia());\nescreva(a + b);\n', '2\n3\n', 0, SEMENTE], 'executar com entrada');
+await igualNosDois('executar', ['var a = 10;\nvar b = 0;\nescreva(a / b);\n', '', 0, SEMENTE], 'executar com erro de execução');
+await igualNosDois('executar', ['var i = 0;\nenquanto verdadeiro { i += 1; }\n', '', 100000, SEMENTE], 'executar até o limite');
+await igualNosDois('executar', ['importar aleatório;\nescreva(aleatório.inteiro(1, 1000000));\n', '', 0, SEMENTE], 'executar com a mesma semente');
 await igualNosDois('rastrear', [ordenar, '', 5000, SEMENTE]);
-await igualNosDois('formatar', ['var   x=1\nse x>0{escreva(x)}\n']);
+await igualNosDois('formatar', ['var   x=1;\nse x>0{escreva(x);}\n']);
 await igualNosDois('diagramaClasses', [classes]);
 await igualNosDois('fluxograma', [ordenar, 'ordenar']);
 await igualNosDois('funcoes', [ordenar]);
@@ -124,7 +124,7 @@ await igualNosDois('traduzir', ['visualg', algCerto], 'traduzir VisuAlg');
 await igualNosDois('explicar', ['E3002']);
 await igualNosDois('usosProibidos', [ordenar, ['ordenar', 'escreva']]);
 await igualNosDois('iaProvedores', []);
-await igualNosDois('iaRequisicao', [{ tipo: 'erro', nivel: 'pistas', provedor: 'openai', endereco: '', modelo: 'm', arquivo: 'a.gandr', codigo: 'var total = 3\nescreva("Total: " + total)\n', erro: { codigo: 'E2001', mensagem: 'tipos', linha: 2 } }]);
+await igualNosDois('iaRequisicao', [{ tipo: 'erro', nivel: 'pistas', provedor: 'openai', endereco: '', modelo: 'm', arquivo: 'a.gandr', codigo: 'var total = 3;\nescreva("Total: " + total);\n', erro: { codigo: 'E2001', mensagem: 'tipos', linha: 2 } }]);
 await igualNosDois('iaRequisicao', [{ tipo: 'dica', nivel: 'medio', provedor: 'compativel', endereco: 'http://servidor.exemplo/v1', modelo: 'm', codigo: '' }], 'iaRequisicao com endereço recusado');
 await igualNosDois('iaResposta', ['anthropic', 'pistas', JSON.stringify({ content: [{ type: 'text', text: 'Olhe a linha 2.\n\n```gandr\nescreva(1)\n```' }] }), 200, false]);
 await igualNosDois('iaModelosRequisicao', ['ollama', '']);
@@ -149,7 +149,7 @@ await igualNosDois('verificarProjeto', ['{'], 'projeto ilegível');
     principal: 'p.gandr',
     arquivos: {
       'p.gandr': 'importar { dobro } de "util"\nvar t = "oi"\nt.\nescreva(dobro(3))\n',
-      'util.gandr': 'exportar função dobro(x: inteiro): inteiro {\n    retorna x * 2\n}\n',
+      'util.gandr': 'exportar função dobro(x: inteiro): inteiro {\n    retorna x * 2;\n}\n',
     },
   };
   await igualNosDois('lsp', [lspProj, 'p.gandr', 'textDocument/completion', { position: { line: 2, character: 2 } }], 'servidor de linguagem: completar depois do ponto');
@@ -179,7 +179,7 @@ await igualNosDois('viagemFechar', []);
 
 // aba Big O: o tempo em ms depende da máquina; o resto tem de ser igual
 {
-  const busca = { principal: 'b.gandr', arquivos: { 'b.gandr': 'função buscaLinear(v: inteiro[], alvo: inteiro): inteiro {\n    para i de 0 até tamanho(v) - 1 {\n        se v[i] == alvo { retorna i }\n    }\n    retorna -1\n}\n' } };
+  const busca = { principal: 'b.gandr', arquivos: { 'b.gandr': 'função buscaLinear(v: inteiro[], alvo: inteiro): inteiro {\n    para i de 0 até tamanho(v) - 1 {\n        se v[i] == alvo { retorna i; }\n    }\n    retorna -1;\n}\n' } };
   await igualNosDois('complexidadeFuncoes', [busca]);
   const semMs = (r) => JSON.stringify(r, (k, v) => (k === 'ms' ? 0 : v));
   const a = semMs(g.complexidadeMedir(busca, 'buscaLinear', 'aleatoria'));
@@ -188,14 +188,14 @@ await igualNosDois('viagemFechar', []);
 }
 
 // terminal: a sessão continua entre as chamadas e recomeça com replReiniciar
-for (const [i, t] of ['var x = 20', 'x + 1', 'função f(a: inteiro): inteiro { retorna a * x }', 'f(2)', 'naoExiste'].entries()) {
+for (const [i, t] of ['var x = 20;', 'x + 1', 'função f(a: inteiro): inteiro { retorna a * x; }', 'f(2)', 'naoExiste'].entries()) {
   await igualNosDois('replAvaliar', [t, 0], `terminal, linha ${i + 1}`);
 }
 await igualNosDois('replReiniciar', []);
 await igualNosDois('replAvaliar', ['x'], 'terminal depois de reiniciar');
 
 // leia interativo: a página responde na hora, encerra a entrada ou ainda não tem resposta
-const soma = { arquivos: { 'p.gandr': 'var a = leia.inteiro("a? ")\nvar b = leia.inteiro("b? ")\nescreva("soma: ${a + b}")\n' } };
+const soma = { arquivos: { 'p.gandr': 'var a = leia.inteiro("a? ");\nvar b = leia.inteiro("b? ");\nescreva("soma: ${a + b}");\n' } };
 {
   const pedidosA = [];
   const pedidosB = [];
@@ -214,7 +214,7 @@ await igualNosDois('executarInterativo', [soma, '', 0, { semente: SEMENTE, pedir
     { nome: 'dobro de 0', entrada: '0\n', saida: '0\n' },
     { nome: 'errado', entrada: '1\n', saida: '3\n' },
   ];
-  const codigo = 'var x = inteiro(leia())\nescreva(x * 2)\n';
+  const codigo = 'var x = inteiro(leia());\nescreva(x * 2);\n';
   const rodar = async (api) =>
     Promise.all(testes.map(async (t, i) => Chamadas.resultadoDoTeste(t, i, await api.executar(codigo, t.entrada, 0, Chamadas.SEMENTE_DOS_TESTES))));
   const a = await rodar(g);

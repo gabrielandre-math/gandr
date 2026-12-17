@@ -1,9 +1,9 @@
 #nível poo
 função mínimoEMáximo(v: inteiro[]): (inteiro, inteiro) {
-    retorna (v.mínimo(), v.máximo())
+    retorna (v.mínimo(), v.máximo());
 }
-var (menor, maior) = mínimoEMáximo([5, 3, 9, 1])
-escreva("${menor} ${maior}")
-var t = mínimoEMáximo([2, 2])
-escreva(t)
-escreva(t.0 + t.1)
+var (menor, maior) = mínimoEMáximo([5, 3, 9, 1]);
+escreva("${menor} ${maior}");
+var t = mínimoEMáximo([2, 2]);
+escreva(t);
+escreva(t.0 + t.1);

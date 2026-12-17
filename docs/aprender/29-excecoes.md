@@ -12,13 +12,13 @@ algo falhar lá dentro, o programa pula para o `pegue` em vez de parar.
 ```gandr
 para cada t em ["42", "abc", "7"] {
     tente {
-        var n = inteiro(t)
-        escreva("o dobro de", n, "é", n * 2)
+        var n = inteiro(t);
+        escreva("o dobro de", n, "é", n * 2);
     } pegue (erro) {
-        escreva("não consegui converter", t, ":", erro.mensagem)
+        escreva("não consegui converter", t, ":", erro.mensagem);
     }
 }
-escreva("o programa continua")
+escreva("o programa continua");
 ```
 
 ```saida
@@ -35,24 +35,24 @@ aceita mais de um tipo.
 
 ```gandr
 função testar(i: inteiro) {
-    var v = [10, 20, 30]
-    var d = {"a": 1}
+    var v = [10, 20, 30];
+    var d = {"a": 1};
     tente {
         escolha i {
-            caso 0: escreva(v[5])
-            caso 1: escreva(10 / (i - 1))
-            caso 2: escreva(d["z"])
-            padrão: escreva("tudo certo")
+            caso 0: escreva(v[5]);
+            caso 1: escreva(10 / (i - 1));
+            caso 2: escreva(d["z"]);
+            padrão: escreva("tudo certo");
         }
     } pegue (erro: ErroDeÍndice | ErroDeChave) {
-        escreva("busca falhou:", tipo de erro)
+        escreva("busca falhou:", tipo de erro);
     } pegue (erro: ErroAritmético) {
-        escreva("conta falhou:", erro.mensagem)
+        escreva("conta falhou:", erro.mensagem);
     }
 }
 
 para i em 0..4 {
-    testar(i)
+    testar(i);
 }
 ```
 
@@ -71,18 +71,18 @@ sem, e é o lugar de fechar o que foi aberto.
 ```gandr
 função dividir(a: inteiro, b: inteiro) {
     tente {
-        escreva("resultado:", a / b)
+        escreva("resultado:", a / b);
     } pegue (erro: ErroAritmético) {
-        escreva("erro:", erro.mensagem)
+        escreva("erro:", erro.mensagem);
     } senão {
-        escreva("conta feita sem problemas")
+        escreva("conta feita sem problemas");
     } finalmente {
-        escreva("fim da tentativa")
+        escreva("fim da tentativa");
     }
 }
 
-dividir(10, 2)
-dividir(1, 0)
+dividir(10, 2);
+dividir(1, 0);
 ```
 
 ```saida
@@ -101,16 +101,16 @@ Uma função que recebe um valor que não faz sentido avisa quem chamou com
 ```gandr
 função raizQuadrada(x: real): real {
     se x < 0 {
-        falhar ErroDeValor("não existe raiz real de número negativo")
+        falhar ErroDeValor("não existe raiz real de número negativo");
     }
-    retorna raiz(x)
+    retorna raiz(x);
 }
 
-escreva(raizQuadrada(16))
+escreva(raizQuadrada(16));
 tente {
-    escreva(raizQuadrada(-4))
+    escreva(raizQuadrada(-4));
 } pegue (erro: ErroDeValor) {
-    escreva("valor recusado:", erro.mensagem)
+    escreva("valor recusado:", erro.mensagem);
 }
 ```
 
@@ -125,32 +125,32 @@ Uma classe que herda de `Erro` pode carregar dados além da mensagem.
 
 ```gandr
 classe SaldoInsuficiente herda Erro {
-    faltam: real
+    faltam: real;
 
     construtor(faltam: real) {
-        super.construtor("saldo insuficiente: faltam R$ ${faltam:.2}")
-        isto.faltam = faltam
+        super.construtor("saldo insuficiente: faltam R$ ${faltam:.2}");
+        isto.faltam = faltam;
     }
 }
 
 classe Conta {
-    privado saldo: real = 100
+    privado saldo: real = 100;
 
     sacar(valor: real) {
         se valor > isto.saldo {
-            falhar novo SaldoInsuficiente(valor - isto.saldo)
+            falhar novo SaldoInsuficiente(valor - isto.saldo);
         }
-        isto.saldo -= valor
+        isto.saldo -= valor;
     }
 }
 
-var c = novo Conta()
+var c = novo Conta();
 tente {
-    c.sacar(30)
-    c.sacar(100)
+    c.sacar(30);
+    c.sacar(100);
 } pegue (erro: SaldoInsuficiente) {
-    escreva(erro.mensagem)
-    escreva("dá para sacar até", 70)
+    escreva(erro.mensagem);
+    escreva("dá para sacar até", 70);
 }
 ```
 
@@ -177,24 +177,24 @@ passou:
 ```gandr erro
 função validarIdade(idade: inteiro) {
     se idade < 0 {
-        falhar ErroDeValor("idade negativa: ${idade}")
+        falhar ErroDeValor("idade negativa: ${idade}");
     }
 }
 
 função cadastrar(nome: texto, idade: inteiro) {
-    validarIdade(idade)
-    escreva("cadastrado:", nome)
+    validarIdade(idade);
+    escreva("cadastrado:", nome);
 }
 
-cadastrar("Ana", 20)
-cadastrar("Bia", -3)
+cadastrar("Ana", 20);
+cadastrar("Bia", -3);
 ```
 
 ```erro
 erro[E3050]: ErroDeValor: idade negativa: -3
  --> programa.gandr:3:9
   |
-3 |         falhar ErroDeValor("idade negativa: ${idade}")
+3 |         falhar ErroDeValor("idade negativa: ${idade}");
   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
   |
   = pilha de chamadas (a mais recente primeiro):

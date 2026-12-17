@@ -1,19 +1,19 @@
 // Um erro inesperado dentro do teste vira falha; o programa segue.
-importar { teste, afirmar, resumo } de testes
+importar { teste, afirmar, resumo } de testes;
 
 teste("índice fora do vetor", função() {
-    var v = [1, 2, 3]
-    escreva(v[10])
-})
+    var v = [1, 2, 3];
+    escreva(v[10]);
+});
 
 teste("divisão por zero", função() {
-    var zero = 0
-    escreva(10 / zero)
-})
+    var zero = 0;
+    escreva(10 / zero);
+});
 
 teste("depois dos erros os testes continuam", função() {
-    afirmar.igual("gandr".maiúsculo(), "GANDR")
-})
+    afirmar.igual("gandr".maiúsculo(), "GANDR");
+});
 
-resumo()
-escreva("fim do programa")
+resumo();
+escreva("fim do programa");

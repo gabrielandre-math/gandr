@@ -1,14 +1,14 @@
-var n = leia.inteiro()
-var a = 0
-var b = 1
-var linha = ""
+var n = leia.inteiro();
+var a = 0;
+var b = 1;
+var linha = "";
 para i de 1 até n {
     se i > 1 {
-        linha += " "
+        linha += " ";
     }
-    linha += texto(a)
-    var proximo = a + b
-    a = b
-    b = proximo
+    linha += texto(a);
+    var proximo = a + b;
+    a = b;
+    b = proximo;
 }
-escreva(linha)
+escreva(linha);

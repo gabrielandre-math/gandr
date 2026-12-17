@@ -79,7 +79,7 @@ fn diretiva_escolhe_o_dialeto() {
         dialeto_do_arquivo("a.por", "programa {}"),
         Some(Dialeto::PortugolStudio)
     );
-    assert_eq!(dialeto_do_arquivo("a.txt", "imprima(1)"), None);
+    assert_eq!(dialeto_do_arquivo("a.txt", "imprima(1);"), None);
     confere(Dialeto::Pitugues, t, "", "1\n");
     // nome desconhecido na diretiva é erro
     let r = traduzir(Dialeto::Pitugues, "a", "#dialeto klingon\nimprima(1)\n");
@@ -592,19 +592,19 @@ fn delegua_aleatorio_entre() {
     // o maior limite fica de fora; com limites iguais o sorteio dá o limite
     confere(
         Dialeto::Delegua,
-        r#"escreva(aleatorioEntre(1, 1))
-var n = 3
-escreva(aleatorioEntre(n, n))
-escreva(aleatorioEntre(n, n + 1))
-escreva(aleatorioEntre(1))
-var ok = verdadeiro
+        r#"escreva(aleatorioEntre(1, 1));
+var n = 3;
+escreva(aleatorioEntre(n, n));
+escreva(aleatorioEntre(n, n + 1));
+escreva(aleatorioEntre(1));
+var ok = verdadeiro;
 para (var i = 0; i < 200; i++) {
-    var a = aleatorioEntre(2, 5)
-    var b = aleatorioEntre(5, 2)
-    var c = aleatorioEntre(n, 0)
-    se (a < 2 ou a > 4 ou b < 2 ou b > 4 ou c < 0 ou c > 2) { ok = falso }
+    var a = aleatorioEntre(2, 5);
+    var b = aleatorioEntre(5, 2);
+    var c = aleatorioEntre(n, 0);
+    se (a < 2 ou a > 4 ou b < 2 ou b > 4 ou c < 0 ou c > 2) { ok = falso; }
 }
-escreva(ok)
+escreva(ok);
 "#,
         "",
         "1\n3\n3\n0\nverdadeiro\n",
@@ -615,7 +615,7 @@ escreva(ok)
 fn delegua_leia() {
     confere(
         Dialeto::Delegua,
-        "var nome = leia()\nvar idade = inteiro(leia())\nescreva(nome + \" tem \" + texto(idade + 1))\n",
+        "var nome = leia();\nvar idade = inteiro(leia());\nescreva(nome + \" tem \" + texto(idade + 1));\n",
         "Ana\n20\n",
         "Ana tem 21\n",
     );
@@ -626,7 +626,7 @@ fn delegua_recurso_nao_suportado() {
     let t = traduzir(
         Dialeto::Delegua,
         "x.delegua",
-        "interface Forma {\n    area()\n}\n",
+        "interface Forma {\n    area();\n}\n",
     );
     assert!(t.diagnosticos.iter().any(|d| d.codigo == "E1506"));
 }
@@ -660,17 +660,17 @@ fn traducao_enxuta() {
     // variáveis que só guardam inteiros ficam inteiras, sem conversão nem parênteses
     let (t, saida) = rodar(
         Dialeto::Delegua,
-        "var soma = 0\npara (var i = 0; i < 4; i++) {\n    soma = soma + i * 2\n}\nescreva(soma)\nvar x = 1\nx = x / 2\nescreva(x, verdadeiro)\nescreva((1 + 2) * 3)\n",
+        "var soma = 0;\npara (var i = 0; i < 4; i++) {\n    soma = soma + i * 2;\n}\nescreva(soma);\nvar x = 1;\nx = x / 2;\nescreva(x, verdadeiro);\nescreva((1 + 2) * 3);\n",
         "",
     );
     assert_eq!(saida, "12\n0.5 verdadeiro\n9\n");
     for linha in [
-        "var soma: inteiro = 0",
+        "var soma: inteiro = 0;",
         "soma = soma + (i * 2)",
-        "escreva(soma)",
-        "var x: qualquer = 1",
-        "escreva(_g_dl_texto(x), verdadeiro)",
-        "escreva((1 + 2) * 3)",
+        "escreva(soma);",
+        "var x: qualquer = 1;",
+        "escreva(_g_dl_texto(x), verdadeiro);",
+        "escreva((1 + 2) * 3);",
     ] {
         assert!(
             t.codigo.contains(linha),
@@ -687,13 +687,13 @@ fn traducao_enxuta() {
     );
     assert_eq!(saida, "n = 3\nfim\n\\n");
     assert!(
-        t.codigo.contains("escreva(\"n = \", n, separador: \"\")"),
+        t.codigo.contains("escreva(\"n = \", n, separador: \"\");"),
         "{}",
         t.codigo
     );
-    assert!(t.codigo.contains("escreva(\"fim\")"), "{}", t.codigo);
+    assert!(t.codigo.contains("escreva(\"fim\");"), "{}", t.codigo);
     assert!(
-        t.codigo.contains("escreva(\"\\\\n\", fim: \"\")"),
+        t.codigo.contains("escreva(\"\\\\n\", fim: \"\");"),
         "{}",
         t.codigo
     );

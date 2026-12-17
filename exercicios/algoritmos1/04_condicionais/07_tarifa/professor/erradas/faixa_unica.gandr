@@ -1,11 +1,11 @@
 // espera: saída diferente da esperada, na linha 1: esperava "85,00", veio "105,00"
-var kwh = leia.inteiro()
-var valor = 0.0
+var kwh = leia.inteiro();
+var valor = 0.0;
 se kwh <= 100 {
-    valor = kwh * 0.5
+    valor = kwh * 0.5;
 } senão se kwh <= 200 {
-    valor = kwh * 0.7
+    valor = kwh * 0.7;
 } senão {
-    valor = 100 * 0.5 + 100 * 0.7 + (kwh - 200) * 0.9
+    valor = 100 * 0.5 + 100 * 0.7 + (kwh - 200) * 0.9;
 }
-escreva("${valor:.2}")
+escreva("${valor:.2}");

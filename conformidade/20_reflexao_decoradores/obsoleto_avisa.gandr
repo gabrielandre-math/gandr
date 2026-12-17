@@ -1,7 +1,7 @@
 #nível poo
 classe Api {
     @obsoleto("use buscarTudo()")
-    buscar(): texto { retorna "dados" }
-    buscarTudo(): texto { retorna "todos" }
+    buscar(): texto { retorna "dados"; }
+    buscarTudo(): texto { retorna "todos"; }
 }
-escreva(novo Api().buscar())
+escreva(novo Api().buscar());

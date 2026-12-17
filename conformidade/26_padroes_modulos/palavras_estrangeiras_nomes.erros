@@ -1,7 +1,7 @@
 erro[E2101]: `continue` não foi definido
  --> palavras_estrangeiras_nomes.gandr:6:9
   |
-6 |         continue
+6 |         continue;
   |         ^^^^^^^^ nome desconhecido
   |
   = sugestão: em Gandr a próxima volta do laço começa com `continua`
@@ -10,7 +10,7 @@ erro[E2101]: `continue` não foi definido
 erro[E2101]: `quebrar` não foi definido
  --> palavras_estrangeiras_nomes.gandr:9:9
   |
-9 |         quebrar
+9 |         quebrar;
   |         ^^^^^^^ nome desconhecido
   |
   = sugestão: em Gandr o laço é interrompido com `sustar`
@@ -19,7 +19,7 @@ erro[E2101]: `quebrar` não foi definido
 erro[E2101]: `print` não foi definido
   --> palavras_estrangeiras_nomes.gandr:12:1
    |
-12 | print(x)
+12 | print(x);
    | ^^^^^ nome desconhecido
    |
    = sugestão: para mostrar algo na tela use escreva(...); sem quebrar linha: escreva(..., fim: "")
@@ -28,7 +28,7 @@ erro[E2101]: `print` não foi definido
 erro[E2101]: `true` não foi definido
   --> palavras_estrangeiras_nomes.gandr:13:13
    |
-13 | var achou = true
+13 | var achou = true;
    |             ^^^^ nome desconhecido
    |
    = sugestão: em Gandr é `verdadeiro`
@@ -37,7 +37,7 @@ erro[E2101]: `true` não foi definido
 erro[E2101]: `len` não foi definido
   --> palavras_estrangeiras_nomes.gandr:15:9
    |
-15 | escreva(len([1, 2]))
+15 | escreva(len([1, 2]));
    |         ^^^ nome desconhecido
    |
    = sugestão: para o tamanho use tamanho(x) ou x.tamanho()

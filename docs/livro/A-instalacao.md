@@ -32,7 +32,7 @@ editor web do apêndice B: ele roda inteiro no navegador.
 Crie um arquivo `ola.gandr` com qualquer editor de texto:
 
 ```gandr
-escreva("Olá, mundo!")
+escreva("Olá, mundo!");
 ```
 
 ```saida
@@ -46,9 +46,9 @@ Um programa que lê dados do teclado funciona do mesmo jeito. Para não digitar
 a entrada toda vez, guarde-a num arquivo e use `--entrada`:
 
 ```gandr
-var nome = leia("Seu nome: ")
-var idade = leia.inteiro("Sua idade: ")
-escreva("${nome} fará ${idade + 1} anos no próximo aniversário.")
+var nome = leia("Seu nome: ");
+var idade = leia.inteiro("Sua idade: ");
+escreva("${nome} fará ${idade + 1} anos no próximo aniversário.");
 ```
 
 ```entrada

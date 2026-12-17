@@ -15,19 +15,19 @@ programa para com a mensagem.
 
 ```gandr erro
 função média(v: real[]): real {
-    asserção tamanho(v) > 0, "média de vetor vazio"
-    retorna somar(v) / tamanho(v)
+    asserção tamanho(v) > 0, "média de vetor vazio";
+    retorna somar(v) / tamanho(v);
 }
 
-escreva(média([7.0, 8.0]))
-escreva(média([]))
+escreva(média([7.0, 8.0]));
+escreva(média([]));
 ```
 
 ```erro
 erro[E3040]: asserção falhou: média de vetor vazio
  --> programa.gandr:2:5
   |
-2 |     asserção tamanho(v) > 0, "média de vetor vazio"
+2 |     asserção tamanho(v) > 0, "média de vetor vazio";
   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
   |
   = pilha de chamadas (a mais recente primeiro):
@@ -48,10 +48,10 @@ vira um teste que `gandr testar` confere.
 /// escreva(maior(3, 8))
 /// => 8
 função maior(a: inteiro, b: inteiro): inteiro {
-    retorna se a > b { a } senão { b }
+    retorna se a > b { a } senão { b };
 }
 
-escreva(maior(10, 4))
+escreva(maior(10, 4));
 ```
 
 ```saida

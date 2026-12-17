@@ -1,12 +1,12 @@
 // A ajuda embutida explica as funções novas.
-ajuda("vetor.ordenarPor")
-ajuda("texto.corresponde")
-ajuda("regex")
-ajuda("regex.substituirTodos")
-ajuda("data.formatar")
-ajuda("duração.formatar")
-ajuda("fração.misto")
-ajuda("arquivo.lerLinha")
-ajuda("dicionário.obter")
-ajuda("aleatórioEntre")
-ajuda("tempo")
+ajuda("vetor.ordenarPor");
+ajuda("texto.corresponde");
+ajuda("regex");
+ajuda("regex.substituirTodos");
+ajuda("data.formatar");
+ajuda("duração.formatar");
+ajuda("fração.misto");
+ajuda("arquivo.lerLinha");
+ajuda("dicionário.obter");
+ajuda("aleatórioEntre");
+ajuda("tempo");

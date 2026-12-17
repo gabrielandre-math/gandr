@@ -1,3 +1,3 @@
 #nível poo
-importar { Ponto } de "_modulos/geometria"
+importar { Ponto } de "_modulos/geometria";
 classe Ponto { }

@@ -195,24 +195,24 @@ export function geradorDeExemplo(nome: string, parametros: { nome: string; tipo:
   const tipo = (t: string) => t.replace(/\s/g, '');
   const conhecidos = parametros.length > 0 && parametros.every((p) => tipo(p.tipo) === 'inteiro[]' || tipo(p.tipo) === 'inteiro');
   if (!conhecidos) {
-    return [...cabeca, '    // monte aqui os argumentos para o tamanho n', `    retorna ${parametros.length > 1 ? `(${parametros.map((p) => p.nome).join(', ')})` : parametros[0]?.nome ?? '0'}`, '}'].join('\n');
+    return [...cabeca, '    // monte aqui os argumentos para o tamanho n', `    retorna ${parametros.length > 1 ? `(${parametros.map((p) => p.nome).join(', ')})` : parametros[0]?.nome ?? '0'};`, '}'].join('\n');
   }
   const corpo: string[] = [];
   let primeiroVetor = true;
   const valores = parametros.map((p) => {
     if (tipo(p.tipo) === 'inteiro[]') {
-      corpo.push(`    var ${p.nome}: inteiro[] = []`);
+      corpo.push(`    var ${p.nome}: inteiro[] = [];`);
       if (primeiroVetor) {
         corpo.push(
           '    para i de 0 até n - 1 {',
-          `        se ordem == "ordenada" { ${p.nome}.adicionar(i) }`,
-          `        senão se ordem == "invertida" { ${p.nome}.adicionar(n - i) }`,
-          `        senão { ${p.nome}.adicionar((i * 7919) % n) }`,
+          `        se ordem == "ordenada" { ${p.nome}.adicionar(i); }`,
+          `        senão se ordem == "invertida" { ${p.nome}.adicionar(n - i); }`,
+          `        senão { ${p.nome}.adicionar((i * 7919) % n); }`,
           '    }',
         );
         primeiroVetor = false;
       } else {
-        corpo.push(`    para i de 0 até n - 1 { ${p.nome}.adicionar(0) }`);
+        corpo.push(`    para i de 0 até n - 1 { ${p.nome}.adicionar(0); }`);
       }
       return p.nome;
     }
@@ -222,5 +222,5 @@ export function geradorDeExemplo(nome: string, parametros: { nome: string; tipo:
     if (/^(meio|m)$/.test(k)) return '(n - 1) / 2';
     return 'n';
   });
-  return [...cabeca, ...corpo, `    retorna ${valores.length > 1 ? `(${valores.join(', ')})` : valores[0]}`, '}'].join('\n');
+  return [...cabeca, ...corpo, `    retorna ${valores.length > 1 ? `(${valores.join(', ')})` : valores[0]};`, '}'].join('\n');
 }

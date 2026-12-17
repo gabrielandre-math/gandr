@@ -1,7 +1,7 @@
 #nível poo
 classe Conta {
-    saldo = 0.0
-    titular = "Ana"
-    estático total = 0
+    saldo = 0.0;
+    titular = "Ana";
+    estático total = 0;
 }
-escreva(novo Conta().saldo)
+escreva(novo Conta().saldo);

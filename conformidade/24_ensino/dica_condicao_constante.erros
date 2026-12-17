@@ -21,7 +21,7 @@ dica[D0004]: laço sem fim: a condição nunca muda
 erro[E3021]: o programa passou de 2000 passos e foi interrompido
   --> dica_condicao_constante.gandr:12:10
    |
-12 |     n += 1
+12 |     n += 1;
    |          ^ o erro aconteceu aqui
    |
    = explicação: isto costuma ser um laço infinito: a condição de parada nunca fica falsa

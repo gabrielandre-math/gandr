@@ -1,13 +1,13 @@
 #nível poo
 classe Termômetro {
-    privado celsius: real = 0
-    obter temperatura: real { retorna isto.celsius }
+    privado celsius: real = 0;
+    obter temperatura: real { retorna isto.celsius; }
     definir temperatura(v: real) {
-        se v < -273.15 { isto.celsius = -273.15 } senão { isto.celsius = v }
+        se v < -273.15 { isto.celsius = -273.15; } senão { isto.celsius = v; }
     }
 }
-var t = novo Termômetro()
-t.temperatura = 25
-escreva(t.temperatura)
-t.temperatura = -500
-escreva(t.temperatura)
+var t = novo Termômetro();
+t.temperatura = 25;
+escreva(t.temperatura);
+t.temperatura = -500;
+escreva(t.temperatura);

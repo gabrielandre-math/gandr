@@ -2,41 +2,41 @@
 #nível poo
 
 classe Editor {
-    texto_: texto = ""
+    texto_: texto = "";
 }
 
 interface Comando {
-    executar()
-    desfazer()
+    executar();
+    desfazer();
 }
 
 classe Escrever implementa Comando {
-    privado editor: Editor
-    privado trecho: texto
-    construtor(editor: Editor, trecho: texto) { isto.editor = editor; isto.trecho = trecho }
-    executar() { isto.editor.texto_ += isto.trecho }
+    privado editor: Editor;
+    privado trecho: texto;
+    construtor(editor: Editor, trecho: texto) { isto.editor = editor; isto.trecho = trecho; }
+    executar() { isto.editor.texto_ += isto.trecho; }
     desfazer() {
-        var t = isto.editor.texto_
-        isto.editor.texto_ = t.fatiar(0, t.tamanho() - isto.trecho.tamanho())
+        var t = isto.editor.texto_;
+        isto.editor.texto_ = t.fatiar(0, t.tamanho() - isto.trecho.tamanho());
     }
 }
 
 classe Histórico {
-    privado feitos: Comando[] = []
-    rodar(c: Comando) { c.executar(); isto.feitos.adicionar(c) }
+    privado feitos: Comando[] = [];
+    rodar(c: Comando) { c.executar(); isto.feitos.adicionar(c); }
     voltar() {
-        se isto.feitos.vazio() { escreva("nada para desfazer"); retorna }
-        isto.feitos.removerÚltimo().desfazer()
+        se isto.feitos.vazio() { escreva("nada para desfazer"); retorna; }
+        isto.feitos.removerÚltimo().desfazer();
     }
 }
 
-var ed = novo Editor()
-var h = novo Histórico()
-h.rodar(novo Escrever(ed, "Olá"))
-h.rodar(novo Escrever(ed, ", mundo"))
-escreva(ed.texto_)
-h.voltar()
-escreva(ed.texto_)
-h.voltar()
-h.voltar()
-escreva("[${ed.texto_}]")
+var ed = novo Editor();
+var h = novo Histórico();
+h.rodar(novo Escrever(ed, "Olá"));
+h.rodar(novo Escrever(ed, ", mundo"));
+escreva(ed.texto_);
+h.voltar();
+escreva(ed.texto_);
+h.voltar();
+h.voltar();
+escreva("[${ed.texto_}]");

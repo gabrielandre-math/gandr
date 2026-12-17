@@ -1,11 +1,11 @@
 #nível poo
 classe Pessoa {
-    nome: texto
-    construtor(nome: texto) { isto.nome = nome }
+    nome: texto;
+    construtor(nome: texto) { isto.nome = nome; }
 }
 classe Aluno herda Pessoa {
-    matrícula: inteiro
+    matrícula: inteiro;
     construtor(m: inteiro) {
-        isto.matrícula = m
+        isto.matrícula = m;
     }
 }

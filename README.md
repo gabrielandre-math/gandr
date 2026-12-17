@@ -33,13 +33,13 @@ O Gandr é uma linguagem de programação com sintaxe em português, verificaç�
 ```gandr
 #nível algoritmos1
 
-var n = leia.inteiro("Quantos números? ")
-var soma = 0
+var n = leia.inteiro("Quantos números? ");
+var soma = 0;
 para i de 1 até n {
-    var x = leia.inteiro("Número ${i}: ")
-    soma += x
+    var x = leia.inteiro("Número ${i}: ");
+    soma += x;
 }
-escreva("Média: ${formatar(real(soma) / n, casas: 2)}")
+escreva("Média: ${formatar(real(soma) / n, casas: 2)}");
 ```
 
 O programa acima roda como está na versão atual. Se o aluno digitar `8,5` onde se espera um inteiro, o Gandr diz que aquilo não é um número inteiro e pede de novo, em vez de encerrar com um erro.
@@ -130,13 +130,13 @@ Todos os trechos desta seção foram executados com a versão 1.0.0, e a saída 
 ### Variáveis, laços e interpolação
 
 ```gandr
-var nome = "Ana"
-var notas = [8.5, 7.0, 9.0]
-escreva("${nome} tirou média ${formatar(notas.média(), casas: 1)}")
+var nome = "Ana";
+var notas = [8.5, 7.0, 9.0];
+escreva("${nome} tirou média ${formatar(notas.média(), casas: 1)}");
 // Ana tirou média 8,2
 
 para i de 10 até 0 passo -2 {
-    escreva(i, fim: " ")
+    escreva(i, fim: " ");
 }
 // 10 8 6 4 2 0
 ```
@@ -147,16 +147,16 @@ para i de 10 até 0 passo -2 {
 #nível algoritmos2
 
 função fib(n: inteiro): inteiro {
-    se n < 2 { retorna n }
-    retorna fib(n - 1) + fib(n - 2)
+    se n < 2 { retorna n; }
+    retorna fib(n - 1) + fib(n - 2);
 }
 
 função dividir(a: inteiro, b: inteiro): (inteiro, inteiro) {
-    retorna (a / b, a % b)
+    retorna (a / b, a % b);
 }
 
-var (quociente, resto) = dividir(17, 5)
-escreva(fib(20), quociente, resto)
+var (quociente, resto) = dividir(17, 5);
+escreva(fib(20), quociente, resto);
 // 6765 3 2
 ```
 
@@ -165,19 +165,19 @@ escreva(fib(20), quociente, resto)
 ```gandr
 #nível algoritmos2
 
-var frase = "o tempo perguntou ao tempo quanto tempo o tempo tem"
-var contagem: dicionário<texto, inteiro> = {:}
+var frase = "o tempo perguntou ao tempo quanto tempo o tempo tem";
+var contagem: dicionário<texto, inteiro> = {:};
 para cada palavra em frase.dividir() {
-    contagem[palavra] = contagem.obter(palavra, 0) + 1
+    contagem[palavra] = contagem.obter(palavra, 0) + 1;
 }
 para cada (palavra, vezes) em contagem {
-    escreva("${palavra}: ${"*".repetir(vezes)}")
+    escreva("${palavra}: ${"*".repetir(vezes)}");
 }
 // o: **
 // tempo: ****
 // ...
 
-escreva(mapear([1, 2, 3, 4], x => x * x))
+escreva(mapear([1, 2, 3, 4], x => x * x));
 // [1, 4, 9, 16]
 ```
 
@@ -185,25 +185,25 @@ escreva(mapear([1, 2, 3, 4], x => x * x))
 
 ```gandr
 função buscaBinaria(v: inteiro[], alvo: inteiro): inteiro {
-    var inicio = 0
-    var fim = tamanho(v) - 1
+    var inicio = 0;
+    var fim = tamanho(v) - 1;
     enquanto inicio <= fim {
-        var meio = (inicio + fim) / 2
-        se v[meio] == alvo { retorna meio }
-        senão se v[meio] < alvo { inicio = meio + 1 }
-        senão { fim = meio - 1 }
+        var meio = (inicio + fim) / 2;
+        se v[meio] == alvo { retorna meio; }
+        senão se v[meio] < alvo { inicio = meio + 1; }
+        senão { fim = meio - 1; }
     }
-    retorna -1
+    retorna -1;
 }
 
 função mdc(a: inteiro, b: inteiro): inteiro {
     enquanto b != 0 {
-        a, b = b, a % b
+        a, b = b, a % b;
     }
-    retorna a
+    retorna a;
 }
 
-escreva(buscaBinaria([2, 3, 5, 7, 11, 13], 11), mdc(84, 36))
+escreva(buscaBinaria([2, 3, 5, 7, 11, 13], 11), mdc(84, 36));
 // 4 12
 ```
 

@@ -1,13 +1,13 @@
 // espera: erro de execução em 1 teste (E3002)
-var a = leia.inteiro()
-var op = leia()
-var b = leia.inteiro()
+var a = leia.inteiro();
+var op = leia();
+var b = leia.inteiro();
 escolha op {
-    caso "+": escreva(a + b)
-    caso "-": escreva(a - b)
-    caso "*": escreva(a * b)
+    caso "+": escreva(a + b);
+    caso "-": escreva(a - b);
+    caso "*": escreva(a * b);
     caso "/": {
-        escreva(a / b)
+        escreva(a / b);
     }
-    padrão: escreva("operador inválido")
+    padrão: escreva("operador inválido");
 }

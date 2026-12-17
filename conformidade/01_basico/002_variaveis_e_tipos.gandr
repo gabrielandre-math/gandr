@@ -1,7 +1,7 @@
-var idade: inteiro = 20
-var nome = "Ana"
-var altura = 1.68
-var aprovado = verdadeiro
-var inicial = `A`
-escreva(nome, idade, altura, aprovado, inicial)
-escreva(tipo de idade, tipo de nome, tipo de altura, tipo de aprovado, tipo de inicial)
+var idade: inteiro = 20;
+var nome = "Ana";
+var altura = 1.68;
+var aprovado = verdadeiro;
+var inicial = `A`;
+escreva(nome, idade, altura, aprovado, inicial);
+escreva(tipo de idade, tipo de nome, tipo de altura, tipo de aprovado, tipo de inicial);

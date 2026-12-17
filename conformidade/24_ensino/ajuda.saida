@@ -1,8 +1,8 @@
 para (palavra-chave)
   Repete para cada número de um intervalo ou para cada elemento de uma coleção.
   Exemplo:
-    para i de 1 até 10 passo 2 { escreva(i) }
-    para cada nome em nomes { escreva(nome) }
+    para i de 1 até 10 passo 2 { escreva(i); }
+    para cada nome em nomes { escreva(nome); }
 vetor.ordenar(comparador: função(T, T): inteiro = nulo): vazio (método de vetor)
   Ordena o próprio vetor (merge sort, estável, O(n log n)). O comparador devolve negativo, zero ou positivo.
 texto.dividir(separador: qualquer = nulo): texto[] (método de texto)
@@ -17,16 +17,16 @@ ErroDeValor (classe de erro embutida)
   Herda de Erro.
   Campos: mensagem, causa, pilha
   Exemplo:
-    falhar ErroDeValor("mensagem")
-    tente { ... } pegue (e: ErroDeValor) { escreva(e.mensagem) }
+    falhar ErroDeValor("mensagem");
+    tente { ... } pegue (e: ErroDeValor) { escreva(e.mensagem); }
 Medição (embutido)
   Registro devolvido por `medir { }`. Os contadores são inteiros e `tempo` é em milissegundos (real).
   Membros: comparações, trocas, atribuições, acessos, chamadas, alocações, passos, tempo
 vetor (tipo)
   Lista de elementos do mesmo tipo, com posições a partir de 0. Escrito `T[]` nas anotações. Também é a função vetor(tamanho, valor).
   Exemplo:
-    var v: inteiro[] = [5, 3, 8]
-    v.adicionar(1)
-    escreva(v[0], v.tamanho())
+    var v: inteiro[] = [5, 3, 8];
+    v.adicionar(1);
+    escreva(v[0], v.tamanho());
   Métodos: tamanho, vazio, adicionar, inserir, remover, removerÚltimo, removerPrimeiro, inclui, contém, índice, contar, inverter, ordenar, juntar, primeiro, último, copiar, limpar, fatiar, mapear, filtrar, reduzir, somar, máximo, mínimo, média, enumerar, algum, todos, trocar, empilhar, concatenar, encaixar, filtrarPor, paraTupla, ordenarPor, embaralhar, buscaBinária, únicos, agrupar, janelas, pedaços, zipar, encontrar, encontrarÍndice, encontrarÚltimo, encontrarÚltimoÍndice, paraCada
   Veja um deles com ajuda("vetor.tamanho").

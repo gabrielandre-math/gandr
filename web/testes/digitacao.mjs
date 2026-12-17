@@ -124,7 +124,7 @@ const c = w.__c;
 const raiz = w.document.documentElement;
 w.__montar(w.document.getElementById('ed'));
 const v = w.__editor();
-w.__novo('escreva("oi")\n');
+w.__novo('escreva("oi");\n');
 
 const digitar = (texto, evento = 'input.type') => {
   for (const ch of texto) {

@@ -213,8 +213,8 @@ mod testes {
 
     #[test]
     fn nomes_literais_comentarios_e_espacos_nao_contam() {
-        let a = "#nível algoritmos1\nvar total = 0\npara i de 1 até 10 {\n    total += i * 2\n}\nescreva(\"soma: ${total}\")\n";
-        let b = "// outra pessoa\nvar   acumulado = 7 ;\npara k de 3 até 99 { acumulado += k * 5 }   /* fim */\nescreva(\"resultado\")\n";
+        let a = "#nível algoritmos1\nvar total = 0;\npara i de 1 até 10 {\n    total += i * 2;\n}\nescreva(\"soma: ${total}\");\n";
+        let b = "// outra pessoa\nvar   acumulado = 7 ;\npara k de 3 até 99 { acumulado += k * 5; }   /* fim */\nescreva(\"resultado\");\n";
         assert_eq!(simbolos(a), simbolos(b));
     }
 
@@ -227,8 +227,8 @@ mod testes {
     #[test]
     fn ladrilhos_acham_trechos_fora_de_ordem() {
         let f =
-            "função f(a) {\n    var s = 0\n    para i de 1 até a { s += i }\n    retorna s\n}\n";
-        let g = "função g(v) {\n    se v > 0 { escreva(v * 2) } senão { escreva(-v) }\n}\n";
+            "função f(a) {\n    var s = 0;\n    para i de 1 até a { s += i; }\n    retorna s;\n}\n";
+        let g = "função g(v) {\n    se v > 0 { escreva(v * 2); } senão { escreva(-v); }\n}\n";
         let a = tokens(&format!("{f}{g}"));
         let b = tokens(&format!("{g}{f}"));
         let mut ua = vec![false; a.len()];
@@ -240,7 +240,7 @@ mod testes {
 
     #[test]
     fn marcados_ficam_de_fora() {
-        let a = tokens("escreva(1)\nescreva(2)\nescreva(3)\n");
+        let a = tokens("escreva(1);\nescreva(2);\nescreva(3);\n");
         let b = a.clone();
         let mut ua = vec![true; a.len()];
         let mut ub = vec![false; b.len()];
