@@ -9,6 +9,7 @@ import { teclaCtrl } from '../util';
 import { useEffect, useState } from 'react';
 import { abrirAprender } from '../aprender/estado';
 import { iaDisponivel } from '../ia';
+import { TIMBRES, tocarAmostra } from '../editor/digitacao';
 
 /** Os tópicos do Aprender, carregados na primeira vez que a paleta abre. */
 function useTopicosAprender(aberta: boolean) {
@@ -139,6 +140,14 @@ export function Paleta() {
                 <Item valor="som teclado digitação volume" icone={<Volume2 size={15} />} onSelect={fazer(() => c.mudarPreferencias({ somDigitacao: !pref.somDigitacao }))}>
                   {pref.somDigitacao ? 'Desligar o som de teclado' : 'Ligar o som de teclado'}
                 </Item>
+                {pref.somDigitacao && TIMBRES.filter((t) => t.id !== pref.timbreDigitacao).map((t) => (
+                  <Item key={t.id} valor={`som teclado timbre ${t.nome}`} icone={<Volume2 size={15} />} onSelect={fazer(() => {
+                    c.mudarPreferencias({ timbreDigitacao: t.id });
+                    tocarAmostra(t.id);
+                  })}>
+                    Som de teclado: {t.nome}
+                  </Item>
+                ))}
                 <Item valor="guia primeiros passos tour ajuda" icone={<Compass size={15} />} onSelect={fazer(() => c.abrirGuia())}>Mostrar o guia de primeiros passos</Item>
               </Command.Group>
               <Command.Group heading="Cores">

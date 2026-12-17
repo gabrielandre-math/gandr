@@ -37,6 +37,10 @@ export type CaixaDeErro =
 export const ABAS = ['Saida', 'Problemas', 'Memoria', 'Fluxo', 'Mesa', 'Complexidade', 'Diagramas', 'Terminal', 'Testes', 'Exercicio'] as const;
 export type Aba = (typeof ABAS)[number];
 
+/** Os sons de teclado que dá para escolher (nomes e receitas em editor/digitacao.ts). */
+export const TIMBRES_DIGITACAO = ['suave', 'mecanico', 'madeira', 'maquina', 'gota'] as const;
+export type TimbreDigitacao = (typeof TIMBRES_DIGITACAO)[number];
+
 export interface Preferencias {
   ultimoProjeto: string | null;
   nivelPadrao: string;
@@ -62,6 +66,8 @@ export interface Preferencias {
   somDigitacao: boolean;
   /** Volume do som de teclado, de 0 a 100. */
   volumeDigitacao: number;
+  /** Qual som de teclado toca (Suave, Mecânico, Madeira, Máquina de escrever, Gota). */
+  timbreDigitacao: TimbreDigitacao;
   /** Passos por segundo do botão Reproduzir. */
   velocidade: number;
   /** Ajuda da IA: desligada até o aluno ligar e escolher um provedor. */
@@ -438,6 +444,7 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   animarDigitacao: true, // letras novas com fade curto e cursor que desliza
   somDigitacao: false, // som de teclado: opcional, começa desligado
   volumeDigitacao: 35, // de 0 a 100; a curva é quadrática, então 35 já é baixo
+  timbreDigitacao: 'suave', // o estalo abafado; os outros sons ficam nas Preferências
   velocidade: 2, // passos por segundo do Reproduzir
   iaLigada: false, // a ajuda da IA é opcional e começa desligada
   iaProvedor: 'ollama', // local por padrão: nada sai do computador
