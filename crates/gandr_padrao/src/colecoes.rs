@@ -52,7 +52,7 @@ fn encontrar(vm: &mut Vm, v: &Valor, f: &Valor, do_fim: bool, indice: bool) -> R
 
 fn para_cada(vm: &mut Vm, v: &Valor, f: &Valor) -> Resultado<Valor> {
     let itens = match v {
-        Valor::Vetor(x) => x.borrow().clone(),
+        Valor::Vetor(x) => x.borrow().to_vec(),
         Valor::Conjunto(d) => d.borrow().entradas.iter().map(|(k, _)| k.clone()).collect(),
         Valor::Tupla(t) => t.to_vec(),
         v => return Err(tipo_errado("esperava vetor", v)),
@@ -219,7 +219,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             None => Err(ErroExec::novo("E3010", "lógico() de um valor nulo")),
         },
         "tupla" => |_, a| match arg(a, 0) {
-            Some(Valor::Vetor(v)) => Ok(Valor::tupla(v.borrow().clone())),
+            Some(Valor::Vetor(v)) => Ok(Valor::tupla(v.borrow().to_vec())),
             Some(Valor::Tupla(t)) => Ok(Valor::Tupla(t.clone())),
             Some(v) => Err(tipo_errado("tupla() recebe um vetor", v)),
             None => Ok(Valor::tupla(Vec::new())),
@@ -260,8 +260,10 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             let v = vetor(a, 0)?;
             let mut itens = std::mem::take(&mut *v.borrow_mut());
             let r = match arg(a, 1).cloned() {
-                None => crate::ordenar_natural(vm, &mut itens),
-                Some(f) => ordenar_por(&mut itens, &mut |x, y| comparar_por_funcao(vm, &f, x, y)),
+                None => crate::ordenar_natural(vm, itens.como_vec()),
+                Some(f) => ordenar_por(itens.como_vec(), &mut |x, y| {
+                    comparar_por_funcao(vm, &f, x, y)
+                }),
             };
             *v.borrow_mut() = itens;
             r.map(|_| Valor::Vetor(v))
@@ -327,7 +329,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
         "longo" => |vm, a| crate::nativa("inteiro").expect("inteiro existe")(vm, a),
         "número" => |vm, a| crate::nativa("real").expect("real existe")(vm, a),
         "aleatório.amostra" => |vm, a| {
-            let mut itens = vetor(a, 0)?.borrow().clone();
+            let mut itens = vetor(a, 0)?.borrow().to_vec();
             let k = int(a, 1)?;
             if k < 0 || k as usize > itens.len() {
                 return Err(invalida(format!(
@@ -370,7 +372,7 @@ pub(crate) fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             Ok(Valor::Vetor(v))
         },
         (Vetor, "concatenar") => |_, a| {
-            let mut r = vetor(a, 0)?.borrow().clone();
+            let mut r = vetor(a, 0)?.borrow().to_vec();
             for (i, x) in a[1..].iter().enumerate() {
                 match x {
                     Valor::Vetor(o) => r.extend(o.borrow().iter().cloned()),
@@ -406,7 +408,7 @@ pub(crate) fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             Ok(Valor::vetor(removidos))
         },
         (Vetor, "filtrarPor") => |vm, a| {
-            let itens = vetor(a, 0)?.borrow().clone();
+            let itens = vetor(a, 0)?.borrow().to_vec();
             let f = funcao(a, 1);
             let mut r = Vec::new();
             for x in itens {
@@ -416,11 +418,11 @@ pub(crate) fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             }
             Ok(Valor::vetor(r))
         },
-        (Vetor, "paraTupla") => |_, a| Ok(Valor::tupla(vetor(a, 0)?.borrow().clone())),
+        (Vetor, "paraTupla") => |_, a| Ok(Valor::tupla(vetor(a, 0)?.borrow().to_vec())),
         (Vetor, "ordenarPor") => |vm, a| {
             let v = vetor(a, 0)?;
             let mut itens = std::mem::take(&mut *v.borrow_mut());
-            let r = ordenar_com_chave(vm, &mut itens, &funcao(a, 1));
+            let r = ordenar_com_chave(vm, itens.como_vec(), &funcao(a, 1));
             *v.borrow_mut() = itens;
             r.map(|_| Valor::Nulo)
         },

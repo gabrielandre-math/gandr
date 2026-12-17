@@ -19,7 +19,7 @@ fn invalida(msg: impl Into<String>) -> ErroExec {
 /// Os itens de um vetor (ou tupla) de números, como valores.
 fn itens(a: &[Valor], i: usize, o_que: &str) -> Resultado<Vec<Valor>> {
     let v = match arg(a, i) {
-        Some(Valor::Vetor(x)) => x.borrow().clone(),
+        Some(Valor::Vetor(x)) => x.borrow().to_vec(),
         Some(Valor::Tupla(t)) => t.to_vec(),
         Some(v) => {
             return Err(tipo_errado(
@@ -372,7 +372,7 @@ fn limite_contagem(k: i64, o_que: &str) -> Resultado<()> {
 /// frequências também servem para dados que não são números ("azul", "verde").
 fn itens_quaisquer(a: &[Valor], i: usize) -> Resultado<Vec<Valor>> {
     match arg(a, i) {
-        Some(Valor::Vetor(x)) => Ok(x.borrow().clone()),
+        Some(Valor::Vetor(x)) => Ok(x.borrow().to_vec()),
         Some(Valor::Tupla(t)) => Ok(t.to_vec()),
         Some(v) => Err(tipo_errado("os valores precisam vir num vetor", v)),
         None => Err(ErroExec::new_tipo("faltou o vetor de valores")),

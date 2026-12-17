@@ -34,8 +34,8 @@ mod texto;
 
 use gandr_semantica::{Receptor, METODOS, NATIVAS};
 use gandr_vm::{
-    exibir_real, formatar_numero, Ambiente, Chave, DefMetodo, Dic, ErroExec, FnNativa, Resultado,
-    Valor, Vm,
+    exibir_real, formatar_numero, Ambiente, Chave, DefMetodo, Dic, ErroExec, FnNativa, Lista,
+    Resultado, Valor, Vm,
 };
 use std::cell::RefCell;
 use std::cmp::Ordering;
@@ -151,7 +151,7 @@ fn texto(args: &[Valor], i: usize) -> Resultado<Txt> {
     }
 }
 
-fn vetor(args: &[Valor], i: usize) -> Resultado<Rc<RefCell<Vec<Valor>>>> {
+fn vetor(args: &[Valor], i: usize) -> Resultado<Rc<RefCell<Lista>>> {
     match arg(args, i) {
         Some(Valor::Vetor(v)) => Ok(v.clone()),
         Some(v) => Err(tipo_errado("esperava vetor", v)),
@@ -633,7 +633,7 @@ fn nativa(nome: &str) -> Option<FnNativa> {
         },
         "intervalo" => |_, args| Ok(Valor::intervalo(int(args, 0)?, int(args, 1)?, false)),
         "ordenado" => |vm, args| {
-            let mut v = vetor(args, 0)?.borrow().clone();
+            let mut v = vetor(args, 0)?.borrow().to_vec();
             match arg(args, 1).cloned() {
                 Some(chave) => colecoes::ordenar_com_chave(vm, &mut v, &chave)?,
                 None => ordenar_natural(vm, &mut v)?,
@@ -767,7 +767,7 @@ fn extremos(vm: &mut Vm, args: &[Valor], maior: bool) -> Resultado<Valor> {
     extremo(vm, args, maior, nome)
 }
 
-fn mapear(vm: &mut Vm, v: &Rc<RefCell<Vec<Valor>>>, f: &Valor) -> Resultado<Valor> {
+fn mapear(vm: &mut Vm, v: &Rc<RefCell<Lista>>, f: &Valor) -> Resultado<Valor> {
     let itens = v.borrow().clone();
     let mut r = Vec::with_capacity(itens.len());
     for x in &itens {
@@ -776,7 +776,7 @@ fn mapear(vm: &mut Vm, v: &Rc<RefCell<Vec<Valor>>>, f: &Valor) -> Resultado<Valo
     Ok(Valor::vetor(r))
 }
 
-fn filtrar(vm: &mut Vm, v: &Rc<RefCell<Vec<Valor>>>, f: &Valor) -> Resultado<Valor> {
+fn filtrar(vm: &mut Vm, v: &Rc<RefCell<Lista>>, f: &Valor) -> Resultado<Valor> {
     let itens = v.borrow().clone();
     let mut r = Vec::new();
     for x in itens {
@@ -787,12 +787,7 @@ fn filtrar(vm: &mut Vm, v: &Rc<RefCell<Vec<Valor>>>, f: &Valor) -> Resultado<Val
     Ok(Valor::vetor(r))
 }
 
-fn reduzir(
-    vm: &mut Vm,
-    v: &Rc<RefCell<Vec<Valor>>>,
-    f: &Valor,
-    inicial: Valor,
-) -> Resultado<Valor> {
+fn reduzir(vm: &mut Vm, v: &Rc<RefCell<Lista>>, f: &Valor, inicial: Valor) -> Resultado<Valor> {
     let itens = v.borrow().clone();
     let mut acc = inicial;
     for x in itens {
@@ -1045,8 +1040,8 @@ fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             let v = vetor(a, 0)?;
             let mut itens = std::mem::take(&mut *v.borrow_mut());
             let r = match arg(a, 1).cloned() {
-                None => ordenar_natural(vm, &mut itens),
-                Some(f) => ordenar_por(&mut itens, &mut |x, y| match vm
+                None => ordenar_natural(vm, itens.como_vec()),
+                Some(f) => ordenar_por(itens.como_vec(), &mut |x, y| match vm
                     .chamar(&f, &[x.clone(), y.clone()])?
                 {
                     Valor::Inteiro(n) => Ok(n.cmp(&0)),
@@ -1092,7 +1087,7 @@ fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
                 .cloned()
                 .ok_or_else(|| vazia("último"))
         },
-        (Vetor, "copiar") => |_, a| Ok(Valor::vetor(vetor(a, 0)?.borrow().clone())),
+        (Vetor, "copiar") => |_, a| Ok(Valor::vetor(vetor(a, 0)?.borrow().to_vec())),
         (Vetor, "limpar") => |_, a| {
             vetor(a, 0)?.borrow_mut().clear();
             ok_vazio()

@@ -79,7 +79,7 @@ impl Vm {
             }
             Valor::Vetor(_) | Valor::Tupla(_) if self.operador(item, "operador ==").is_some() => {
                 let itens: Vec<Valor> = match colecao {
-                    Valor::Vetor(v) => v.borrow().clone(),
+                    Valor::Vetor(v) => v.borrow().to_vec(),
                     Valor::Tupla(t) => t.to_vec(),
                     _ => Vec::new(),
                 };
