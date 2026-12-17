@@ -1,3 +1,3 @@
 // Primeiro programa da turma. Rode com: gandr exemplos/ola.gandr
-var nome = leia("Qual é o seu nome? ")
-escreva("Olá, ${nome}!")
+var nome = leia("Qual é o seu nome? ");
+escreva("Olá, ${nome}!");

@@ -1,7 +1,7 @@
 erro[E2042]: `T` precisa ser Comparável<Caixa>, mas aqui é Caixa
  --> restricao_violada.gandr:7:9
   |
-7 | escreva(maior(novo Caixa(), novo Caixa()))
+7 | escreva(maior(novo Caixa(), novo Caixa()));
   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ não atende à restrição
   |
   = sugestão: faça Caixa implementar Comparável<Caixa>

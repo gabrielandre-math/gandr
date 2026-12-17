@@ -1782,7 +1782,7 @@ mod testes {
     fn nome_do_aluno_vem_do_comentario() {
         let p = Path::new("respostas/ana_souza.gandr");
         assert_eq!(
-            nome_do_aluno("// aluno: Ana Souza\nescreva(1)", p),
+            nome_do_aluno("// aluno: Ana Souza\nescreva(1);", p),
             "Ana Souza"
         );
         assert_eq!(
@@ -1803,7 +1803,7 @@ mod testes {
     #[test]
     fn acha_chamadas_e_metodos_proibidos() {
         let r = gandr_sintaxe::analisar(
-            "var v = [3, 1]\nv.ordenar()\nvar w = ordenado(v)\nfunção f() { escreva(\"${máximo(1, 2)}\") }\nvar x = ordenar\nfunção somar(a: inteiro): inteiro { retorna a }\nescreva(somar(2))\n",
+            "var v = [3, 1];\nv.ordenar();\nvar w = ordenado(v);\nfunção f() { escreva(\"${máximo(1, 2)}\"); }\nvar x = ordenar;\nfunção somar(a: inteiro): inteiro { retorna a; }\nescreva(somar(2));\n",
         );
         let usos = usos_proibidos(
             &r.programa,

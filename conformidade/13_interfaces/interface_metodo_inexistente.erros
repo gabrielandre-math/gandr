@@ -1,7 +1,7 @@
 erro[E2009]: `Animal` não tem o método `buscar`
  --> interface_metodo_inexistente.gandr:8:11
   |
-8 | escreva(a.buscar())
+8 | escreva(a.buscar());
   |           ^^^^^^ método desconhecido
   |
   = explicação: a variável é do tipo `Animal`; mesmo que o objeto seja um `Cão`, só os métodos de `Animal` podem ser chamados por ela

@@ -1,8 +1,8 @@
 // aluno: Fábio Lins
-var n = leia.inteiro()
-var maior = 0
+var n = leia.inteiro();
+var maior = 0;
 para i de 1 até n {
-    var x = leia.inteiro()
-    se x > maior { maior = x }
+    var x = leia.inteiro();
+    se x > maior { maior = x; }
 }
-escreva(maior)
+escreva(maior);

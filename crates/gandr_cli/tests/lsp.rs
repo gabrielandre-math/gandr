@@ -205,34 +205,34 @@ fn uri_de(p: &std::path::Path) -> String {
 const UTIL: &str = "\
 /** Soma dois números. */
 exportar função somar(a: inteiro, b: inteiro): inteiro {
-    retorna a + b
+    retorna a + b;
 }
 
 exportar classe Ponto {
-    x: inteiro
-    y: inteiro
+    x: inteiro;
+    y: inteiro;
 
     construtor(x: inteiro, y: inteiro) {
-        isto.x = x
-        isto.y = y
+        isto.x = x;
+        isto.y = y;
     }
 
     // Distância ao quadrado até a origem.
     norma(): inteiro {
-        retorna isto.x * isto.x + isto.y * isto.y
+        retorna isto.x * isto.x + isto.y * isto.y;
     }
 }
 ";
 
 const PRINCIPAL: &str = "\
-importar { somar, Ponto } de \"util\"
+importar { somar, Ponto } de \"util\";
 
 // Saudação do aluno.
-var ação: texto = \"olá\"
-var nota = somar(1, 2)
-var p = novo Ponto(3, 4)
-escreva(p.norma(), ação.maiúsculo(), nota)
-var conta: inteiro = \"é texto\"
+var ação: texto = \"olá\";
+var nota = somar(1, 2);
+var p = novo Ponto(3, 4);
+escreva(p.norma(), ação.maiúsculo(), nota);
+var conta: inteiro = \"é texto\";
 ";
 
 #[test]
@@ -291,7 +291,7 @@ fn diagnosticos_com_acentos_em_utf16() {
     let mut c = Conversa::nova(Json::objeto());
     c.abrir(&uri, PRINCIPAL);
     // uma linha com acentos antes do erro: as colunas contam unidades UTF-16
-    let texto2 = "var cão = \"ação\"; var x: inteiro = \"não\"\n";
+    let texto2 = "var cão = \"ação\"; var x: inteiro = \"não\";\n";
     let uri2 = "untitled:Sem%20t%C3%ADtulo-1";
     c.abrir(uri2, texto2);
     let (_, r) = c.terminar();
@@ -329,10 +329,10 @@ fn diagnosticos_com_acentos_em_utf16() {
 
 #[test]
 fn erro_em_modulo_importado_aparece_no_importar() {
-    let ruim = "exportar função f(): inteiro {\n    retorna \"x\"\n}\n";
+    let ruim = "exportar função f(): inteiro {\n    retorna \"x\";\n}\n";
     let dir = pasta("modulo", &[("ruim.gandr", ruim)]);
     let uri = uri_de(&dir.join("principal.gandr"));
-    let texto = "importar { f } de \"ruim\"\nescreva(f())\n";
+    let texto = "importar { f } de \"ruim\";\nescreva(f());\n";
     let mut c = Conversa::nova(Json::objeto());
     c.abrir(&uri, texto);
     let (_, r) = c.terminar();
@@ -546,7 +546,7 @@ fn assinatura_simbolos_dobras_e_tokens() {
 fn formatar_e_documento_pela_metade() {
     let uri = "untitled:rascunho";
     let mut c = Conversa::nova(Json::objeto());
-    c.abrir(uri, "var   x=1\nse x>0 {escreva( x )}\n");
+    c.abrir(uri, "var   x=1;\nse x>0 {escreva( x );}\n");
     let fmt = c.pedido(
         "textDocument/formatting",
         Json::objeto()
@@ -583,7 +583,7 @@ fn formatar_e_documento_pela_metade() {
     let (codigo, r) = c.terminar();
     assert_eq!(codigo, 0);
     let e = r.resultado(fmt).lista().unwrap();
-    assert!(texto_de(&e[0], &["newText"]).starts_with("var x = 1\nse x > 0 {"));
+    assert!(texto_de(&e[0], &["newText"]).starts_with("var x = 1;\nse x > 0 {"));
     for id in ids {
         r.resultado(id);
     }
@@ -667,7 +667,7 @@ fn acoes_dicas_lentes_e_simbolos() {
     );
     let uri = uri_de(&dir.join("principal.gandr"));
     let uri_teste = uri_de(&dir.join("contas.teste.gandr"));
-    let texto = format!("{PRINCIPAL}escreva(tamnho([1]))\n");
+    let texto = format!("{PRINCIPAL}escreva(tamnho([1]));\n");
     let mut c = conversa_na_pasta(&dir);
     c.abrir(&uri, &texto);
     c.abrir(
@@ -759,7 +759,10 @@ fn renomear_arquivo_atualiza_os_imports() {
         &[
             ("util.gandr", UTIL),
             ("principal.gandr", PRINCIPAL),
-            ("outro.gandr", "importar util\nescreva(util.somar(1, 2))\n"),
+            (
+                "outro.gandr",
+                "importar util;\nescreva(util.somar(1, 2));\n",
+            ),
         ],
     );
     std::fs::create_dir_all(dir.join("lib")).unwrap();
@@ -813,10 +816,10 @@ fn definicao_dentro_de_um_pacote_e_erro_de_pacote_nao_declarado() {
     .unwrap();
     std::fs::create_dir_all(dir.join("base")).unwrap();
     std::fs::write(dir.join("base/pacote.toml"), "[pacote]\nnome = \"base\"\n").unwrap();
-    std::fs::write(dir.join("base/principal.gandr"), "exportar const x = 1\n").unwrap();
+    std::fs::write(dir.join("base/principal.gandr"), "exportar const x = 1;\n").unwrap();
     std::fs::write(
         dir.join("cores/principal.gandr"),
-        "// Cores.\n\nexportar função vermelho(): texto {\n    retorna \"vermelho\"\n}\n",
+        "// Cores.\n\nexportar função vermelho(): texto {\n    retorna \"vermelho\";\n}\n",
     )
     .unwrap();
     let uri = uri_de(&dir.join("principal.gandr"));
@@ -825,10 +828,10 @@ fn definicao_dentro_de_um_pacote_e_erro_de_pacote_nao_declarado() {
     let mut c = conversa_na_pasta(&dir);
     c.abrir(
         &uri,
-        "importar { vermelho } de \"cores\"\nescreva(vermelho())\n",
+        "importar { vermelho } de \"cores\";\nescreva(vermelho());\n",
     );
     // `base` é dependência de `cores`, não do projeto
-    c.abrir(&uri_ruim, "importar { x } de \"base\"\nescreva(x)\n");
+    c.abrir(&uri_ruim, "importar { x } de \"base\";\nescreva(x);\n");
     let def = c.em("textDocument/definition", &uri, 1, 10);
     let (_, r) = c.terminar();
     assert!(
@@ -846,40 +849,40 @@ fn definicao_dentro_de_um_pacote_e_erro_de_pacote_nao_declarado() {
 
 const FORMAS: &str = "\
 exportar interface Forma {
-    area(): real
+    area(): real;
 }
 
 exportar função dobro(x: real): real {
-    retorna x * 2.0
+    retorna x * 2.0;
 }
 ";
 
 const QUADRADO: &str = "\
-importar { Forma, dobro } de \"formas\"
+importar { Forma, dobro } de \"formas\";
 
 exportar classe Quadrado implementa Forma {
-    lado: real
+    lado: real;
 
     construtor(lado: real) {
-        isto.lado = lado
+        isto.lado = lado;
     }
 
     area(): real {
-        retorna dobro(isto.lado) * isto.lado / 2.0
+        retorna dobro(isto.lado) * isto.lado / 2.0;
     }
 }
 ";
 
 const USA_FORMAS: &str = "\
-importar { Forma, dobro } de \"formas\"
-importar { Quadrado } de \"quadrado\"
+importar { Forma, dobro } de \"formas\";
+importar { Quadrado } de \"quadrado\";
 
 função mostrar(f: Forma) {
-    escreva(f.area())
+    escreva(f.area());
 }
 
-mostrar(novo Quadrado(2.0))
-escreva(dobro(3.0))
+mostrar(novo Quadrado(2.0));
+escreva(dobro(3.0));
 ";
 
 /// Item de hierarquia apontando para um nome de um arquivo da pasta.

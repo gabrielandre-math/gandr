@@ -1,12 +1,12 @@
-var idade = leia.inteiro()
+var idade = leia.inteiro();
 se idade < 0 {
-    escreva("idade inválida")
+    escreva("idade inválida");
 } senão se idade <= 11 {
-    escreva("criança")
+    escreva("criança");
 } senão se idade <= 17 {
-    escreva("adolescente")
+    escreva("adolescente");
 } senão se idade <= 59 {
-    escreva("adulto")
+    escreva("adulto");
 } senão {
-    escreva("idoso")
+    escreva("idoso");
 }

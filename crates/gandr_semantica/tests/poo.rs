@@ -36,19 +36,19 @@ fn classes_e_heranca() {
     sem_erros(
         r#"
 classe abstrata Animal {
-    protegido nome: texto
-    construtor(nome: texto) { isto.nome = nome }
-    abstrato som(): texto
-    falar(): texto { retorna isto.nome + " faz " + isto.som() }
+    protegido nome: texto;
+    construtor(nome: texto) { isto.nome = nome; }
+    abstrato som(): texto;
+    falar(): texto { retorna isto.nome + " faz " + isto.som(); }
 }
 classe Cachorro herda Animal {
-    construtor(nome: texto) { super.construtor(nome) }
+    construtor(nome: texto) { super.construtor(nome); }
     @sobrescreve
-    som(): texto { retorna "au" }
+    som(): texto { retorna "au"; }
 }
-var c: Animal = novo Cachorro("Rex")
-escreva(c.falar())
-se c é Cachorro { escreva(c.som()) }
+var c: Animal = novo Cachorro("Rex");
+escreva(c.falar());
+se c é Cachorro { escreva(c.som()); }
 "#,
     );
 }
@@ -56,19 +56,19 @@ se c é Cachorro { escreva(c.som()) }
 #[test]
 fn erros_de_classe() {
     tem(
-        "classe A { f(): inteiro { retorna 1 } }\nclasse B herda A { f(): inteiro { retorna 2 } }",
+        "classe A { f(): inteiro { retorna 1; } }\nclasse B herda A { f(): inteiro { retorna 2; } }",
         "E2034",
     );
     tem(
-        "classe abstrata A { abstrato f(): inteiro }\nclasse B herda A { }",
+        "classe abstrata A { abstrato f(): inteiro; }\nclasse B herda A { }",
         "E2033",
     );
     tem(
-        "classe A { privado x: inteiro = 1 }\nvar a = novo A()\nescreva(a.x)",
+        "classe A { privado x: inteiro = 1; }\nvar a = novo A();\nescreva(a.x);",
         "E2031",
     );
-    tem("classe A { }\nvar a = A()", "E2035");
-    tem("interface I { f(): inteiro }\nvar a = novo I()", "E2035");
+    tem("classe A { }\nvar a = A();", "E2035");
+    tem("interface I { f(): inteiro; }\nvar a = novo I();", "E2035");
     tem(
         "classe A { construtor(x: inteiro) { } }\nclasse B herda A { construtor() { } }",
         "E2036",
@@ -79,10 +79,10 @@ fn erros_de_classe() {
 fn registros_enumeracoes() {
     sem_erros(
         r#"
-registro Ponto { x: real, y: real }
-var p = Ponto(x: 1, y: 2)
-var q = p.com(y: 5)
-escreva(q.x)
+registro Ponto { x: real, y: real; }
+var p = Ponto(x: 1, y: 2);
+var q = p.com(y: 5);
+escreva(q.x);
 enumeração Forma {
     Círculo(raio: real)
     Quadrado(lado: real)
@@ -90,18 +90,18 @@ enumeração Forma {
 }
 função area(f: Forma): real {
     escolha f {
-        caso Círculo(r): retorna 3.14 * r * r
-        caso Quadrado(l): retorna l * l
-        caso Vazia: retorna 0.0
+        caso Círculo(r): retorna 3.14 * r * r;
+        caso Quadrado(l): retorna l * l;
+        caso Vazia: retorna 0.0;
     }
 }
-escreva(area(Forma.Círculo(2.0)))
-escreva(area(Quadrado(3.0)))
-escreva(area(Forma.Vazia))
+escreva(area(Forma.Círculo(2.0)));
+escreva(area(Quadrado(3.0)));
+escreva(area(Forma.Vazia));
 "#,
     );
     tem(
-        "registro P { x: inteiro }\nvar p = P(x: 1)\np.x = 2",
+        "registro P { x: inteiro; }\nvar p = P(x: 1);\np.x = 2;",
         "E2008",
     );
 }
@@ -112,16 +112,16 @@ fn excecoes() {
         r#"
 classe SaldoInsuficiente herda Erro { }
 função sacar(v: real) {
-    se v > 10 { falhar SaldoInsuficiente("sem saldo") }
+    se v > 10 { falhar SaldoInsuficiente("sem saldo"); }
 }
 tente {
-    sacar(20)
+    sacar(20);
 } pegue (ex: SaldoInsuficiente) {
-    escreva(ex.mensagem)
+    escreva(ex.mensagem);
 } pegue (ex) {
-    escreva(ex)
+    escreva(ex);
 } finalmente {
-    escreva("fim")
+    escreva("fim");
 }
 "#,
     );
@@ -132,17 +132,17 @@ fn genericos() {
     sem_erros(
         r#"
 classe Caixa<T> {
-    valor: T
-    construtor(valor: T) { isto.valor = valor }
-    obter(): T { retorna isto.valor }
+    valor: T;
+    construtor(valor: T) { isto.valor = valor; }
+    obter(): T { retorna isto.valor; }
 }
-var c = novo Caixa<inteiro>(5)
-var n: inteiro = c.obter()
+var c = novo Caixa<inteiro>(5);
+var n: inteiro = c.obter();
 função maior<T: Comparável>(a: T, b: T): T {
-    se a > b { retorna a }
-    retorna b
+    se a > b { retorna a; }
+    retorna b;
 }
-escreva(maior(3, 4) + n)
+escreva(maior(3, 4) + n);
 "#,
     );
 }

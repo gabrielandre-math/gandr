@@ -1,7 +1,7 @@
 #nível poo
 classe Util {
-    estático dobro(n: inteiro): inteiro { retorna n * 2 }
-    estático triplo(n: inteiro): inteiro { retorna n * 3 }
-    estático metade(n: inteiro): inteiro { retorna n / 2 }
+    estático dobro(n: inteiro): inteiro { retorna n * 2; }
+    estático triplo(n: inteiro): inteiro { retorna n * 3; }
+    estático metade(n: inteiro): inteiro { retorna n / 2; }
 }
-escreva(Util.dobro(4), Util.triplo(4), Util.metade(4))
+escreva(Util.dobro(4), Util.triplo(4), Util.metade(4));

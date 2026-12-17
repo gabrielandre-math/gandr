@@ -1,8 +1,8 @@
-var v = leia().dividir(" ").mapear(x => inteiro(x))
-var r: inteiro[] = []
+var v = leia().dividir(" ").mapear(x => inteiro(x));
+var r: inteiro[] = [];
 para cada x em v {
     se não r.contém(x) {
-        r.adicionar(x)
+        r.adicionar(x);
     }
 }
-escreva(r)
+escreva(r);

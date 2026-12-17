@@ -1,5 +1,5 @@
-const LIMITE = 10
-LIMITE = 20
+const LIMITE = 10;
+LIMITE = 20;
 para i de 1 até 3 {
-    i = 5
+    i = 5;
 }

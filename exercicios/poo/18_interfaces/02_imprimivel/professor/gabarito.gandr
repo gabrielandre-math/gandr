@@ -1,49 +1,49 @@
 interface Imprimível {
-    linha(): texto
+    linha(): texto;
 }
 
 classe Livro implementa Imprimível {
-    título: texto
-    autor: texto
+    título: texto;
+    autor: texto;
 
     construtor(título: texto, autor: texto) {
-        isto.título = título
-        isto.autor = autor
+        isto.título = título;
+        isto.autor = autor;
     }
 
     linha(): texto {
-        retorna "Livro: ${isto.título}, de ${isto.autor}"
+        retorna "Livro: ${isto.título}, de ${isto.autor}";
     }
 }
 
 classe Revista implementa Imprimível {
-    título: texto
-    número: inteiro
+    título: texto;
+    número: inteiro;
 
     construtor(título: texto, número: inteiro) {
-        isto.título = título
-        isto.número = número
+        isto.título = título;
+        isto.número = número;
     }
 
     linha(): texto {
-        retorna "Revista: ${isto.título} nº ${isto.número}"
+        retorna "Revista: ${isto.título} nº ${isto.número}";
     }
 }
 
 função relatório(itens: Imprimível[]) {
     para cada (i, item) em itens.enumerar() {
-        escreva("${i + 1}. ${item.linha()}")
+        escreva("${i + 1}. ${item.linha()}");
     }
 }
 
-var n = leia.inteiro()
-var itens: Imprimível[] = []
+var n = leia.inteiro();
+var itens: Imprimível[] = [];
 para i de 1 até n {
-    var p = leia().dividir(";")
+    var p = leia().dividir(";");
     se p[0] == "livro" {
-        itens.adicionar(novo Livro(p[1], p[2]))
+        itens.adicionar(novo Livro(p[1], p[2]));
     } senão {
-        itens.adicionar(novo Revista(p[1], inteiro(p[2])))
+        itens.adicionar(novo Revista(p[1], inteiro(p[2])));
     }
 }
-relatório(itens)
+relatório(itens);

@@ -1,2 +1,2 @@
-importar { algo } de "perdido"
-escreva(algo())
+importar { algo } de "perdido";
+escreva(algo());

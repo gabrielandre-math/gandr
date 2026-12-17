@@ -4,5 +4,5 @@
 
 /// Uma saudação para `nome`.
 exportar função saudação(nome: texto): texto {
-    retorna "Olá, ${nome}!"
+    retorna "Olá, ${nome}!";
 }

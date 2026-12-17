@@ -1,19 +1,19 @@
 #nível poo
 classe Fibonacci implementa Iterador<inteiro> {
-    privado a: inteiro = 0
-    privado b: inteiro = 1
-    privado restam: inteiro
-    construtor(n: inteiro) { isto.restam = n }
-    temPróximo(): lógico { retorna isto.restam > 0 }
+    privado a: inteiro = 0;
+    privado b: inteiro = 1;
+    privado restam: inteiro;
+    construtor(n: inteiro) { isto.restam = n; }
+    temPróximo(): lógico { retorna isto.restam > 0; }
     próximo(): inteiro {
-        var v = isto.a
-        var t = isto.a + isto.b
-        isto.a = isto.b
-        isto.b = t
-        isto.restam -= 1
-        retorna v
+        var v = isto.a;
+        var t = isto.a + isto.b;
+        isto.a = isto.b;
+        isto.b = t;
+        isto.restam -= 1;
+        retorna v;
     }
 }
-var r: inteiro[] = []
-para f em novo Fibonacci(10) { r.adicionar(f) }
-escreva(r)
+var r: inteiro[] = [];
+para f em novo Fibonacci(10) { r.adicionar(f); }
+escreva(r);

@@ -9,10 +9,10 @@ O que não é de uso diário fica em **módulos**, que entram no programa com
 `importar`. O nome do módulo vira um prefixo.
 
 ```gandr
-importar matemática
+importar matemática;
 
-escreva(formatar(matemática.pi, casas: 4))
-escreva(matemática.fatorial(5), matemática.mdc(12, 18))
+escreva(formatar(matemática.pi, casas: 4));
+escreva(matemática.fatorial(5), matemática.mdc(12, 18));
 ```
 
 ```saida
@@ -23,9 +23,9 @@ escreva(matemática.fatorial(5), matemática.mdc(12, 18))
 Também dá para trazer só alguns nomes, sem prefixo:
 
 ```gandr
-importar { fatorial, mdc } de matemática
+importar { fatorial, mdc } de matemática;
 
-escreva(fatorial(6), mdc(40, 64))
+escreva(fatorial(6), mdc(40, 64));
 ```
 
 ```saida
@@ -38,21 +38,21 @@ Um programa grande fica melhor dividido. Cada arquivo é um módulo, e só o que
 tem `exportar` fica visível para quem importa. O resto é interno do arquivo.
 
 ```gandr modulo=geometria.gandr
-const PI_APROX = 3.14159
+const PI_APROX = 3.14159;
 
 exportar função áreaDoCírculo(r: real): real {
-    retorna PI_APROX * r * r
+    retorna PI_APROX * r * r;
 }
 
 exportar função áreaDoRetângulo(l: real, a: real): real {
-    retorna l * a
+    retorna l * a;
 }
 ```
 
 ```gandr
-importar { áreaDoCírculo, áreaDoRetângulo } de "geometria.gandr"
+importar { áreaDoCírculo, áreaDoRetângulo } de "geometria.gandr";
 
-escreva(áreaDoCírculo(2), áreaDoRetângulo(3, 4))
+escreva(áreaDoCírculo(2), áreaDoRetângulo(3, 4));
 ```
 
 ```saida
@@ -83,24 +83,24 @@ módulo oferece.
 Usar um nome que o arquivo não exportou:
 
 ```gandr modulo=geometria.gandr
-const PI_APROX = 3.14159
+const PI_APROX = 3.14159;
 
 exportar função áreaDoCírculo(r: real): real {
-    retorna PI_APROX * r * r
+    retorna PI_APROX * r * r;
 }
 ```
 
 ```gandr erro
-importar { PI_APROX } de "geometria.gandr"
+importar { PI_APROX } de "geometria.gandr";
 
-escreva(PI_APROX)
+escreva(PI_APROX);
 ```
 
 ```erro
 erro[E2039]: `geometria.gandr` não exporta `PI_APROX`
  --> programa.gandr:1:12
   |
-1 | importar { PI_APROX } de "geometria.gandr"
+1 | importar { PI_APROX } de "geometria.gandr";
   |            ^^^^^^^^ nome não exportado
   |
   = nota: o módulo exporta: áreaDoCírculo
@@ -109,7 +109,7 @@ erro[E2039]: `geometria.gandr` não exporta `PI_APROX`
 erro[E2101]: `PI_APROX` não foi definido
  --> programa.gandr:3:9
   |
-3 | escreva(PI_APROX)
+3 | escreva(PI_APROX);
   |         ^^^^^^^^ nome desconhecido
   |
   = saiba mais: gandr explicar E2101

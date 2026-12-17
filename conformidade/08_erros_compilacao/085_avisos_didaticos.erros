@@ -1,7 +1,7 @@
 aviso[W0101]: a variável `não_usada` nunca é usada
  --> 085_avisos_didaticos.gandr:1:5
   |
-1 | var não_usada = 3
+1 | var não_usada = 3;
   |     ^^^^^^^^^ declarada aqui
   |
   = sugestão: se for proposital, comece o nome com _

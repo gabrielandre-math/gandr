@@ -1,6 +1,6 @@
-var pontos = {(0, 0): "origem", (1, 2): "P"}
-escreva(pontos[(1, 2)])
-var quadrados = {1: 1, 2: 4, 3: 9}
-escreva(quadrados[3], quadrados.itens())
-var flags = {verdadeiro: "sim", falso: "não"}
-escreva(flags[1 < 2])
+var pontos = {(0, 0): "origem", (1, 2): "P"};
+escreva(pontos[(1, 2)]);
+var quadrados = {1: 1, 2: 4, 3: 9};
+escreva(quadrados[3], quadrados.itens());
+var flags = {verdadeiro: "sim", falso: "não"};
+escreva(flags[1 < 2]);

@@ -1,10 +1,10 @@
 // Exemplo 16.1 da especificação: média de n números lidos do teclado.
 #nível algoritmos1
 
-var n = leia.inteiro("Quantos números? ")
-var soma = 0
+var n = leia.inteiro("Quantos números? ");
+var soma = 0;
 para i de 1 até n {
-    var x = leia.inteiro("Número ${i}: ")
-    soma += x
+    var x = leia.inteiro("Número ${i}: ");
+    soma += x;
 }
-escreva("Média: ${formatar(real(soma) / n, casas: 2)}")
+escreva("Média: ${formatar(real(soma) / n, casas: 2)}");

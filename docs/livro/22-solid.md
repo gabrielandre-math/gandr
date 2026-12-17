@@ -22,31 +22,31 @@ quando a forma de envio muda. Separando, cada classe tem um só motivo:
 
 ```gandr
 classe Boletim {
-    notas: real[]
+    notas: real[];
 
     construtor(notas: real[]) {
-        isto.notas = notas
+        isto.notas = notas;
     }
 
     média(): real {
-        retorna somar(isto.notas) / tamanho(isto.notas)
+        retorna somar(isto.notas) / tamanho(isto.notas);
     }
 }
 
 classe RegraDeAprovação {
     situação(b: Boletim): texto {
-        retorna se b.média() >= 7 { "aprovado" } senão { "reprovado" }
+        retorna se b.média() >= 7 { "aprovado" } senão { "reprovado" };
     }
 }
 
 classe FormatadorDeBoletim {
     formatar(aluno: texto, b: Boletim, regra: RegraDeAprovação): texto {
-        retorna "${aluno}: média ${b.média():.1} (${regra.situação(b)})"
+        retorna "${aluno}: média ${b.média():.1} (${regra.situação(b)})";
     }
 }
 
-var b = novo Boletim([8.0, 6.5, 9.0])
-escreva(novo FormatadorDeBoletim().formatar("Ana", b, novo RegraDeAprovação()))
+var b = novo Boletim([8.0, 6.5, 9.0]);
+escreva(novo FormatadorDeBoletim().formatar("Ana", b, novo RegraDeAprovação()));
 ```
 
 ```saida
@@ -64,13 +64,13 @@ A violação típica é um `escolha` sobre o tipo:
 // violação: para cada forma nova, esta função precisa ser editada
 função áreaRuim(tipo: texto, medida: real): real {
     escolha tipo {
-        caso "quadrado": retorna medida * medida
-        caso "círculo": retorna 3.14159 * medida * medida
-        padrão: retorna 0
+        caso "quadrado": retorna medida * medida;
+        caso "círculo": retorna 3.14159 * medida * medida;
+        padrão: retorna 0;
     }
 }
 
-escreva(áreaRuim("quadrado", 2))
+escreva(áreaRuim("quadrado", 2));
 ```
 
 ```saida
@@ -82,44 +82,44 @@ muda:
 
 ```gandr
 interface Forma {
-    área(): real
+    área(): real;
 }
 
 classe Quadrado implementa Forma {
-    lado: real
+    lado: real;
 
     construtor(lado: real) {
-        isto.lado = lado
+        isto.lado = lado;
     }
 
     área(): real {
-        retorna isto.lado * isto.lado
+        retorna isto.lado * isto.lado;
     }
 }
 
 classe Triângulo implementa Forma {
-    base: real
-    altura: real
+    base: real;
+    altura: real;
 
     construtor(base: real, altura: real) {
-        isto.base = base
-        isto.altura = altura
+        isto.base = base;
+        isto.altura = altura;
     }
 
     área(): real {
-        retorna isto.base * isto.altura / 2
+        retorna isto.base * isto.altura / 2;
     }
 }
 
 função áreaTotal(formas: Forma[]): real {
-    var total = 0.0
+    var total = 0.0;
     para cada f em formas {
-        total += f.área()
+        total += f.área();
     }
-    retorna total
+    retorna total;
 }
 
-escreva(áreaTotal([novo Quadrado(2), novo Triângulo(3, 4)]))
+escreva(áreaTotal([novo Quadrado(2), novo Triângulo(3, 4)]));
 ```
 
 ```saida
@@ -137,43 +137,43 @@ herda de `Retângulo` e muda os dois lados juntos:
 
 ```gandr
 classe Retângulo {
-    largura: real
-    altura: real
+    largura: real;
+    altura: real;
 
     construtor(l: real, a: real) {
-        isto.largura = l
-        isto.altura = a
+        isto.largura = l;
+        isto.altura = a;
     }
 
     mudarLargura(l: real) {
-        isto.largura = l
+        isto.largura = l;
     }
 
     área(): real {
-        retorna isto.largura * isto.altura
+        retorna isto.largura * isto.altura;
     }
 }
 
 classe Quadrado herda Retângulo {
     construtor(lado: real) {
-        super.construtor(lado, lado)
+        super.construtor(lado, lado);
     }
 
     @sobrescreve
     mudarLargura(l: real) {
-        isto.largura = l
-        isto.altura = l
+        isto.largura = l;
+        isto.altura = l;
     }
 }
 
 função dobrarLargura(r: Retângulo): real {
-    var esperada = r.área() * 2
-    r.mudarLargura(r.largura * 2)
-    retorna r.área() - esperada
+    var esperada = r.área() * 2;
+    r.mudarLargura(r.largura * 2);
+    retorna r.área() - esperada;
 }
 
-escreva("diferença no retângulo:", dobrarLargura(novo Retângulo(2, 3)))
-escreva("diferença no quadrado:", dobrarLargura(novo Quadrado(2)))
+escreva("diferença no retângulo:", dobrarLargura(novo Retângulo(2, 3)));
+escreva("diferença no quadrado:", dobrarLargura(novo Quadrado(2)));
 ```
 
 ```saida
@@ -196,32 +196,32 @@ sentido:
 
 ```gandr
 interface Trabalhador {
-    trabalhar(): texto
+    trabalhar(): texto;
 }
 
 interface QueSeAlimenta {
-    almoçar(): texto
+    almoçar(): texto;
 }
 
 classe Pessoa implementa Trabalhador, QueSeAlimenta {
     trabalhar(): texto {
-        retorna "pessoa trabalhando"
+        retorna "pessoa trabalhando";
     }
 
     almoçar(): texto {
-        retorna "pessoa almoçando"
+        retorna "pessoa almoçando";
     }
 }
 
 classe Robô implementa Trabalhador {
     trabalhar(): texto {
-        retorna "robô trabalhando"
+        retorna "robô trabalhando";
     }
 }
 
-var equipe: Trabalhador[] = [novo Pessoa(), novo Robô()]
+var equipe: Trabalhador[] = [novo Pessoa(), novo Robô()];
 para cada t em equipe {
-    escreva(t.trabalhar())
+    escreva(t.trabalhar());
 }
 ```
 
@@ -245,42 +245,42 @@ implementação serve, inclusive uma falsa para testes:
 
 ```gandr
 interface Repositório {
-    salvar(item: texto)
-    todos(): texto[]
+    salvar(item: texto);
+    todos(): texto[];
 }
 
 classe RepositórioEmMemória implementa Repositório {
-    privado itens: texto[] = []
+    privado itens: texto[] = [];
 
     salvar(item: texto) {
-        isto.itens.adicionar(item)
+        isto.itens.adicionar(item);
     }
 
     todos(): texto[] {
-        retorna isto.itens
+        retorna isto.itens;
     }
 }
 
 classe CadastroDeAlunos {
-    repositório: Repositório
+    repositório: Repositório;
 
     construtor(repositório: Repositório) {
-        isto.repositório = repositório
+        isto.repositório = repositório;
     }
 
     matricular(nome: texto) {
         se nome.aparar() == "" {
-            falhar ErroDeValor("nome vazio")
+            falhar ErroDeValor("nome vazio");
         }
-        isto.repositório.salvar(nome.aparar())
+        isto.repositório.salvar(nome.aparar());
     }
 }
 
-var repo = novo RepositórioEmMemória()
-var cadastro = novo CadastroDeAlunos(repo)
-cadastro.matricular("  Ana ")
-cadastro.matricular("Bia")
-escreva(repo.todos())
+var repo = novo RepositórioEmMemória();
+var cadastro = novo CadastroDeAlunos(repo);
+cadastro.matricular("  Ana ");
+cadastro.matricular("Bia");
+escreva(repo.todos());
 ```
 
 ```saida
@@ -305,37 +305,37 @@ para aceitar vários formatos, respeitando o aberto e fechado.
 
 ```gandr
 interface Formato {
-    linha(campo: texto, valor: texto): texto
+    linha(campo: texto, valor: texto): texto;
 }
 
 classe FormatoTexto implementa Formato {
     linha(campo: texto, valor: texto): texto {
-        retorna campo + ": " + valor
+        retorna campo + ": " + valor;
     }
 }
 
 classe FormatoCsv implementa Formato {
     linha(campo: texto, valor: texto): texto {
-        retorna campo + ";" + valor
+        retorna campo + ";" + valor;
     }
 }
 
 classe FormatoJson implementa Formato {
     linha(campo: texto, valor: texto): texto {
-        retorna "{\"" + campo + "\": \"" + valor + "\"}"
+        retorna "{\"" + campo + "\": \"" + valor + "\"}";
     }
 }
 
 função relatório(dados: dicionário<texto, texto>, f: Formato) {
     para cada (campo, valor) em dados {
-        escreva(f.linha(campo, valor))
+        escreva(f.linha(campo, valor));
     }
 }
 
-var dados = {"aluno": "Ana", "curso": "Computação"}
-relatório(dados, novo FormatoTexto())
-relatório(dados, novo FormatoCsv())
-relatório(dados, novo FormatoJson())
+var dados = {"aluno": "Ana", "curso": "Computação"};
+relatório(dados, novo FormatoTexto());
+relatório(dados, novo FormatoCsv());
+relatório(dados, novo FormatoJson());
 ```
 
 ```saida

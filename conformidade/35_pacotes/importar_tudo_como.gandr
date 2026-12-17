@@ -1,3 +1,3 @@
-importar tudo como c de "cores"
-escreva(c.misturar("amarelo", "azul"))
-escreva(tamanho(c.PRIMARIAS))
+importar tudo como c de "cores";
+escreva(c.misturar("amarelo", "azul"));
+escreva(tamanho(c.PRIMARIAS));

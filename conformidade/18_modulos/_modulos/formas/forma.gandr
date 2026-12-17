@@ -1,5 +1,5 @@
 #nível poo
 exportar classe abstrata Forma {
-    abstrato área(): real
-    descrever(): texto { retorna "forma de área ${isto.área()}" }
+    abstrato área(): real;
+    descrever(): texto { retorna "forma de área ${isto.área()}"; }
 }

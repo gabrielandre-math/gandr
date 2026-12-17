@@ -1,13 +1,13 @@
 função somaQuadrática(n: inteiro): inteiro {
-    var s = 0
+    var s = 0;
     para i de 1 até n {
-        para j de 1 até n { s += 1 }
+        para j de 1 até n { s += 1; }
     }
-    retorna s
+    retorna s;
 }
-escreva(complexidade(somaQuadrática, [10, 20, 40, 80]))
-escreva(complexidade((n) => n * 2))
+escreva(complexidade(somaQuadrática, [10, 20, 40, 80]));
+escreva(complexidade((n) => n * 2));
 escreva(complexidade(função(n: inteiro) {
-    var x = 0
-    para i de 1 até n { x += i }
-}, [100, 1000, 10000]))
+    var x = 0;
+    para i de 1 até n { x += i; }
+}, [100, 1000, 10000]));

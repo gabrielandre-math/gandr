@@ -1,10 +1,10 @@
 #nível poo
 classe Produto {
-    const código: texto
-    preço: real
-    construtor(código: texto, preço: real) { isto.código = código; isto.preço = preço }
+    const código: texto;
+    preço: real;
+    construtor(código: texto, preço: real) { isto.código = código; isto.preço = preço; }
 }
-var p = novo Produto("A1", 9.9)
-p.preço = 10.5
-escreva(p.preço)
-p.código = "B2"
+var p = novo Produto("A1", 9.9);
+p.preço = 10.5;
+escreva(p.preço);
+p.código = "B2";

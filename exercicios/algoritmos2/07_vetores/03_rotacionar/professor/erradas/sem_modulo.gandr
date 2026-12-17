@@ -1,9 +1,9 @@
 // espera: saída diferente da esperada, na linha 1: esperava "[4, 5, 1, 2, 3]", veio "[3, 4, 5, 1, 2]"
-var v = leia().dividir(" ").mapear(x => inteiro(x))
-var k = leia.inteiro()
-var n = tamanho(v)
-var r = vetor(n, 0)
+var v = leia().dividir(" ").mapear(x => inteiro(x));
+var k = leia.inteiro();
+var n = tamanho(v);
+var r = vetor(n, 0);
 para i em 0..n {
-    r[i] = v[(i + k) % n]
+    r[i] = v[(i + k) % n];
 }
-escreva(r)
+escreva(r);

@@ -1,7 +1,7 @@
 erro[E3081]: ErroDeEstrutura: a ordenação radix recebeu o número negativo -1
  --> radix_negativo.gandr:6:1
   |
-6 | ordenarPorRadix(v)
+6 | ordenarPorRadix(v);
   | ^^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
   |
   = pilha de chamadas (a mais recente primeiro):

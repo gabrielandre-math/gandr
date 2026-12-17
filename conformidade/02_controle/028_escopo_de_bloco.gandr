@@ -1,11 +1,11 @@
-var x = 1
+var x = 1;
 {
-    var y = 2
-    escreva(x + y)
+    var y = 2;
+    escreva(x + y);
 }
 para i de 1 até 2 {
-    var dentro = i * 10
-    escreva(dentro)
+    var dentro = i * 10;
+    escreva(dentro);
 }
-var i = "o i do laço não vazou"
-escreva(i)
+var i = "o i do laço não vazou";
+escreva(i);

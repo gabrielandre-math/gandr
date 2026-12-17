@@ -1,7 +1,7 @@
 erro[E2171]: o pacote `perdido` não está instalado
  --> pacote_nao_instalado.gandr:1:22
   |
-1 | importar { algo } de "perdido"
+1 | importar { algo } de "perdido";
   |                      ^^^^^^^^^ pacote não instalado
   |
   = explicação: o pacote.toml declara `perdido`. A pacote.trava ainda não tem este pacote.

@@ -1,7 +1,7 @@
 erro[E2006]: `Ponto` precisa de 2 argumentos, mas recebeu 1
  --> registro_campo_faltando.gandr:3:9
   |
-3 | var p = Ponto(x: 1)
+3 | var p = Ponto(x: 1);
   |         ^^^^^^^^^^^ falta `y`
   |
   = saiba mais: gandr explicar E2006

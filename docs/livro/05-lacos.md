@@ -11,12 +11,12 @@ testada **antes** de cada volta; se for falsa logo de início, o bloco não roda
 nenhuma vez.
 
 ```gandr
-var i = 1
+var i = 1;
 enquanto i <= 5 {
-    escreva("volta", i)
-    i += 1
+    escreva("volta", i);
+    i += 1;
 }
-escreva("depois do laço, i vale", i)
+escreva("depois do laço, i vale", i);
 ```
 
 ```saida
@@ -42,10 +42,10 @@ Com palavras, como no VisuAlg: `faça` abre o corpo e `fimenquanto` fecha.
 `faca` sem cedilha também vale.
 
 ```gandr
-var i = 1
+var i = 1;
 enquanto i <= 3 faça
-    escreva("volta", i)
-    i += 1
+    escreva("volta", i);
+    i += 1;
 fimenquanto
 ```
 
@@ -61,17 +61,17 @@ Um **contador** soma 1 a cada vez que algo acontece; um **acumulador** soma
 valores. Os dois começam em zero, fora do laço.
 
 ```gandr
-var n = 1
-var soma = 0
-var pares = 0
+var n = 1;
+var soma = 0;
+var pares = 0;
 enquanto n <= 10 {
-    soma += n
+    soma += n;
     se n % 2 == 0 {
-        pares += 1
+        pares += 1;
     }
-    n += 1
+    n += 1;
 }
-escreva("soma:", soma, "pares:", pares)
+escreva("soma:", soma, "pares:", pares);
 ```
 
 ```saida
@@ -85,18 +85,18 @@ Quando não se sabe quantos valores virão, combina-se um valor especial, a
 negativo:
 
 ```gandr
-var soma = 0.0
-var quantidade = 0
-var nota = leia.real()
+var soma = 0.0;
+var quantidade = 0;
+var nota = leia.real();
 enquanto nota >= 0 {
-    soma += nota
-    quantidade += 1
-    nota = leia.real()
+    soma += nota;
+    quantidade += 1;
+    nota = leia.real();
 }
 se quantidade > 0 {
-    escreva("média de", quantidade, "notas:", formatar(soma / quantidade, casas: 2))
+    escreva("média de", quantidade, "notas:", formatar(soma / quantidade, casas: 2));
 } senão {
-    escreva("nenhuma nota")
+    escreva("nenhuma nota");
 }
 ```
 
@@ -121,12 +121,12 @@ ele ser válido. `fazer { } enquanto condição` testa a condição **depois** d
 bloco:
 
 ```gandr
-var idade = 0
+var idade = 0;
 fazer {
-    idade = leia.inteiro("Idade (0 a 120): ")
-    escreva()
-} enquanto idade < 0 ou idade > 120
-escreva("Idade aceita:", idade)
+    idade = leia.inteiro("Idade (0 a 120): ");
+    escreva();
+} enquanto idade < 0 ou idade > 120;
+escreva("Idade aceita:", idade);
 ```
 
 ```entrada
@@ -146,14 +146,14 @@ Idade aceita: 42
 a condição ficar verdadeira (é o contrário do `enquanto`).
 
 ```gandr
-var tentativas = 0
-var segredo = 7
-var palpite = 0
+var tentativas = 0;
+var segredo = 7;
+var palpite = 0;
 repita {
-    palpite = leia.inteiro()
-    tentativas += 1
-} até palpite == segredo
-escreva("Acertou em", tentativas, "tentativas")
+    palpite = leia.inteiro();
+    tentativas += 1;
+} até palpite == segredo;
+escreva("Acertou em", tentativas, "tentativas");
 ```
 
 ```entrada
@@ -174,7 +174,7 @@ pseudocódigo:
 
 ```gandr
 para i de 1 até 5 {
-    escreva(i, "ao quadrado é", i * i)
+    escreva(i, "ao quadrado é", i * i);
 }
 ```
 
@@ -192,9 +192,9 @@ um `enquanto`.
 
 ```gandr
 para i de 10 até 0 passo -2 {
-    escreva(i, fim: " ")
+    escreva(i, fim: " ");
 }
-escreva()
+escreva();
 ```
 
 ```saida
@@ -207,13 +207,13 @@ começam em 0 (capítulo 7).
 
 ```gandr
 para i em 0..5 {
-    escreva(i, fim: " ")
+    escreva(i, fim: " ");
 }
-escreva()
+escreva();
 para i em 1..=3 {
-    escreva(i, fim: " ")
+    escreva(i, fim: " ");
 }
-escreva()
+escreva();
 ```
 
 ```saida
@@ -229,7 +229,7 @@ parênteses:
 
 ```gandr
 para (var i = 0; i < 3; i++) {
-    escreva("i =", i)
+    escreva("i =", i);
 }
 ```
 
@@ -245,11 +245,11 @@ O `para` com `de ... até` também tem a forma com palavras. `ate` e `faca`
 sem acento valem.
 
 ```gandr
-var soma = 0
+var soma = 0;
 para i de 1 ate 100 faca
-    soma += i
+    soma += i;
 fimpara
-escreva("soma de 1 a 100:", soma)
+escreva("soma de 1 a 100:", soma);
 ```
 
 ```saida
@@ -262,13 +262,13 @@ soma de 1 a 100: 5050
 elementos são os caracteres:
 
 ```gandr
-var vogais = 0
+var vogais = 0;
 para cada letra em "programação" {
     se letra == `a` ou letra == `e` ou letra == `i` ou letra == `o` ou letra == `u` ou letra == `ã` {
-        vogais += 1
+        vogais += 1;
     }
 }
-escreva("vogais:", vogais)
+escreva("vogais:", vogais);
 ```
 
 ```saida
@@ -281,23 +281,23 @@ vogais: 5
 
 ```gandr
 // o primeiro múltiplo de 7 maior que 50
-var n = 51
+var n = 51;
 enquanto verdadeiro {
     se n % 7 == 0 {
-        sustar
+        sustar;
     }
-    n += 1
+    n += 1;
 }
-escreva(n)
+escreva(n);
 
 // os números de 1 a 10 que não são múltiplos de 3
 para i de 1 até 10 {
     se i % 3 == 0 {
-        continua
+        continua;
     }
-    escreva(i, fim: " ")
+    escreva(i, fim: " ");
 }
-escreva()
+escreva();
 ```
 
 ```saida
@@ -313,9 +313,9 @@ A tabuada é o exemplo clássico:
 ```gandr
 para i de 1 até 4 {
     para j de 1 até 4 {
-        escreva("{:>4}".formatar(i * j), fim: "")
+        escreva("{:>4}".formatar(i * j), fim: "");
     }
-    escreva()
+    escreva();
 }
 ```
 
@@ -333,8 +333,8 @@ de uma vez, dê um **rótulo** ao laço de fora:
 externo: para i de 1 até 9 {
     para j de 1 até 9 {
         se i * j == 42 {
-            escreva("achei:", i, "x", j)
-            sustar externo
+            escreva("achei:", i, "x", j);
+            sustar externo;
         }
     }
 }
@@ -349,13 +349,13 @@ achei: 6 x 7
 Este programa esquece de mudar `i` dentro do laço:
 
 ```gandr
-var i = 0
-var voltas = 0
+var i = 0;
+var voltas = 0;
 enquanto i < 10 {
-    voltas += 1
+    voltas += 1;
     se voltas == 1000 {
-        escreva("passou de mil voltas: falta mudar i")
-        sustar
+        escreva("passou de mil voltas: falta mudar i");
+        sustar;
     }
 }
 ```
@@ -376,19 +376,19 @@ interrompido"), apontando a linha em que estava.
 **R5.1** Leia um número inteiro positivo e diga se ele é primo.
 
 ```gandr
-var n = leia.inteiro()
-var primo = n >= 2
-var d = 2
+var n = leia.inteiro();
+var primo = n >= 2;
+var d = 2;
 enquanto primo e d * d <= n {
     se n % d == 0 {
-        primo = falso
+        primo = falso;
     }
-    d += 1
+    d += 1;
 }
 se primo {
-    escreva(n, "é primo")
+    escreva(n, "é primo");
 } senão {
-    escreva(n, "não é primo")
+    escreva(n, "não é primo");
 }
 ```
 
@@ -406,12 +406,12 @@ Basta testar divisores até a raiz de `n`: se `n = a × b` com `a <= b`, então
 **R5.2** Mostre os 10 primeiros termos da sequência de Fibonacci.
 
 ```gandr
-var a, b = 0, 1
+var a, b = 0, 1;
 para i de 1 até 10 {
-    escreva(a, fim: " ")
-    a, b = b, a + b
+    escreva(a, fim: " ");
+    a, b = b, a + b;
 }
-escreva()
+escreva();
 ```
 
 ```saida
@@ -421,13 +421,13 @@ escreva()
 **R5.3** Leia um número e mostre-o com os algarismos invertidos.
 
 ```gandr
-var n = leia.inteiro()
-var invertido = 0
+var n = leia.inteiro();
+var invertido = 0;
 enquanto n > 0 {
-    invertido = invertido * 10 + n % 10
-    n = n / 10
+    invertido = invertido * 10 + n % 10;
+    n = n / 10;
 }
-escreva(invertido)
+escreva(invertido);
 ```
 
 ```entrada
@@ -441,9 +441,9 @@ escreva(invertido)
 **R5.4** Desenhe um triângulo de asteriscos com a altura lida.
 
 ```gandr
-var altura = leia.inteiro()
+var altura = leia.inteiro();
 para linha de 1 até altura {
-    escreva("*".repetir(linha))
+    escreva("*".repetir(linha));
 }
 ```
 

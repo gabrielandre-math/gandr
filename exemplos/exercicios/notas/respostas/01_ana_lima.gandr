@@ -2,39 +2,39 @@
 // aluno: Ana Lima
 
 função média(notas: real[]): real {
-    var soma = 0.0
+    var soma = 0.0;
     para i de 0 até tamanho(notas) - 1 {
-        soma += notas[i]
+        soma += notas[i];
     }
-    retorna soma / tamanho(notas)
+    retorna soma / tamanho(notas);
 }
 
 função maior(notas: real[]): real {
-    var m = notas[0]
+    var m = notas[0];
     para i de 1 até tamanho(notas) - 1 {
         se notas[i] > m {
-            m = notas[i]
+            m = notas[i];
         }
     }
-    retorna m
+    retorna m;
 }
 
 função acimaDe(notas: real[], limite: real): inteiro {
-    var conta = 0
+    var conta = 0;
     para i de 0 até tamanho(notas) - 1 {
         se notas[i] > limite {
-            conta += 1
+            conta += 1;
         }
     }
-    retorna conta
+    retorna conta;
 }
 
-var n = leia.inteiro()
-var notas: real[] = []
+var n = leia.inteiro();
+var notas: real[] = [];
 para i de 1 até n {
-    notas.adicionar(leia.real())
+    notas.adicionar(leia.real());
 }
-var m = média(notas)
-escreva("média: ${m}")
-escreva("maior: ${maior(notas)}")
-escreva("acima da média: ${acimaDe(notas, m)}")
+var m = média(notas);
+escreva("média: ${m}");
+escreva("maior: ${maior(notas)}");
+escreva("acima da média: ${acimaDe(notas, m)}");

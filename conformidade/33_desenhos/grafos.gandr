@@ -1,60 +1,60 @@
 // Grafos: dirigido, não dirigido (aresta nos dois sentidos) e com pesos.
 @visualizar(como: "grafo")
 classe Grafo {
-    adjacência: dicionário<texto, texto[]> = {}
-    dirigido: lógico = verdadeiro
+    adjacência: dicionário<texto, texto[]> = {};
+    dirigido: lógico = verdadeiro;
 
     ligar(a: texto, b: texto) {
         se não isto.adjacência.contém(a) {
-            isto.adjacência[a] = []
+            isto.adjacência[a] = [];
         }
         se não isto.adjacência.contém(b) {
-            isto.adjacência[b] = []
+            isto.adjacência[b] = [];
         }
-        isto.adjacência[a].adicionar(b)
+        isto.adjacência[a].adicionar(b);
         se não isto.dirigido {
-            isto.adjacência[b].adicionar(a)
+            isto.adjacência[b].adicionar(a);
         }
     }
 }
 
-var g = novo Grafo()
-g.ligar("A", "B")
-g.ligar("A", "C")
-g.ligar("B", "D")
-g.ligar("C", "D")
-desenhar(g)
+var g = novo Grafo();
+g.ligar("A", "B");
+g.ligar("A", "C");
+g.ligar("B", "D");
+g.ligar("C", "D");
+desenhar(g);
 
-var ciclo = novo Grafo()
-ciclo.dirigido = falso
-ciclo.ligar("1", "2")
-ciclo.ligar("2", "3")
-ciclo.ligar("3", "4")
-ciclo.ligar("4", "1")
-destacar(ciclo, "visitados", ["1", "2"])
-destacar(ciclo, "atual", "3")
-desenhar(ciclo)
+var ciclo = novo Grafo();
+ciclo.dirigido = falso;
+ciclo.ligar("1", "2");
+ciclo.ligar("2", "3");
+ciclo.ligar("3", "4");
+ciclo.ligar("4", "1");
+destacar(ciclo, "visitados", ["1", "2"]);
+destacar(ciclo, "atual", "3");
+desenhar(ciclo);
 
 // Pesos: vizinhos como pares (vértice, peso). Sem o campo `dirigido`, o
 // desenho vê que toda aresta tem a volta e trata o grafo como não dirigido.
 @visualizar(como: "grafo", adjacencia: "vizinhos")
 classe Mapa {
-    vizinhos: dicionário<texto, (texto, inteiro)[]> = {}
+    vizinhos: dicionário<texto, (texto, inteiro)[]> = {};
 }
 
-var m = novo Mapa()
+var m = novo Mapa();
 m.vizinhos = {
     "Rio": [("Niterói", 13), ("Petrópolis", 68)],
     "Niterói": [("Rio", 13)],
     "Petrópolis": [("Rio", 68)]
-}
-destacar(m, "caminho", [("Rio", "Niterói")])
-desenhar(m)
+};
+destacar(m, "caminho", [("Rio", "Niterói")]);
+desenhar(m);
 
 // Muitos vértices: só a lista de adjacência.
-var grande = novo Grafo()
+var grande = novo Grafo();
 para i de 1 até 5 {
-    grande.ligar("v${i}", "v${(i % 5) + 1}")
-    grande.ligar("v${i}", "v${((i + 1) % 5) + 1}")
+    grande.ligar("v${i}", "v${(i % 5) + 1}");
+    grande.ligar("v${i}", "v${((i + 1) % 5) + 1}");
 }
-desenhar(grande)
+desenhar(grande);

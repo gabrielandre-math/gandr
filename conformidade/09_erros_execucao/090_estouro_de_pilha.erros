@@ -3,7 +3,7 @@ dica[D0006]: a recursão em `contar` não tem caso base
   |
 1 | função contar(n: inteiro): inteiro {
   |        ------ não há `se` que pare a recursão
-2 |     retorna contar(n + 1)
+2 |     retorna contar(n + 1);
   |             ^^^^^^^^^^^^^ chama a si mesma sempre
   |
   = explicação: toda chamada faz outra chamada, até a pilha estourar (E3020)
@@ -13,7 +13,7 @@ dica[D0006]: a recursão em `contar` não tem caso base
 erro[E3020]: estouro de pilha: mais de 10000 chamadas aninhadas
  --> 090_estouro_de_pilha.gandr:2:13
   |
-2 |     retorna contar(n + 1)
+2 |     retorna contar(n + 1);
   |             ^^^^^^^^^^^^^ o erro aconteceu aqui
   |
   = pilha de chamadas (a mais recente primeiro):

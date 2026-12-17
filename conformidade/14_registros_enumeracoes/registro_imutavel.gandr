@@ -1,4 +1,4 @@
 #nível poo
-registro Ponto { x: real, y: real }
-var p = Ponto(x: 1, y: 2)
-p.x = 5
+registro Ponto { x: real, y: real; }
+var p = Ponto(x: 1, y: 2);
+p.x = 5;

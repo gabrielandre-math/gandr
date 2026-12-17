@@ -1,13 +1,13 @@
 // espera: saída diferente da esperada, na linha 1: esperava "não é triângulo", veio "escaleno"
-var a = leia.inteiro()
-var b = leia.inteiro()
-var c = leia.inteiro()
+var a = leia.inteiro();
+var b = leia.inteiro();
+var c = leia.inteiro();
 se a <= 0 {
-    escreva("não é triângulo")
+    escreva("não é triângulo");
 } senão se a == b e b == c {
-    escreva("equilátero")
+    escreva("equilátero");
 } senão se a == b ou b == c ou a == c {
-    escreva("isósceles")
+    escreva("isósceles");
 } senão {
-    escreva("escaleno")
+    escreva("escaleno");
 }

@@ -1,8 +1,8 @@
 função fatorial(n: inteiro): inteiro {
-    retorna n * fatorial(n - 1)
+    retorna n * fatorial(n - 1);
 }
 função fatorialCerto(n: inteiro): inteiro {
-    se n <= 1 { retorna 1 }
-    retorna n * fatorialCerto(n - 1)
+    se n <= 1 { retorna 1; }
+    retorna n * fatorialCerto(n - 1);
 }
-escreva(fatorialCerto(5))
+escreva(fatorialCerto(5));

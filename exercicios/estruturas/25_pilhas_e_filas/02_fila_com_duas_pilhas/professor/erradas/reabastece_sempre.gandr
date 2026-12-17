@@ -1,45 +1,45 @@
 // espera: saída diferente da esperada, na linha 2: esperava "2", veio "3"
 classe FilaDuasPilhas {
-    privado entrada: inteiro[] = []
-    privado saída: inteiro[] = []
+    privado entrada: inteiro[] = [];
+    privado saída: inteiro[] = [];
 
     entrar(x: inteiro) {
-        isto.entrada.adicionar(x)
+        isto.entrada.adicionar(x);
     }
 
     privado reabastecer() {
         enquanto não isto.entrada.vazio() {
-            isto.saída.adicionar(isto.entrada.removerÚltimo())
+            isto.saída.adicionar(isto.entrada.removerÚltimo());
         }
     }
 
     vazia(): lógico {
-        retorna isto.entrada.vazio() e isto.saída.vazio()
+        retorna isto.entrada.vazio() e isto.saída.vazio();
     }
 
     sair(): inteiro {
-        isto.reabastecer()
-        retorna isto.saída.removerÚltimo()
+        isto.reabastecer();
+        retorna isto.saída.removerÚltimo();
     }
 
     frente(): inteiro {
-        isto.reabastecer()
-        retorna isto.saída[tamanho(isto.saída) - 1]
+        isto.reabastecer();
+        retorna isto.saída[tamanho(isto.saída) - 1];
     }
 }
 
-var f = novo FilaDuasPilhas()
-var linha = leia()
+var f = novo FilaDuasPilhas();
+var linha = leia();
 enquanto linha != "fim" {
-    var p = linha.dividir(" ")
+    var p = linha.dividir(" ");
     se p[0] == "entra" {
-        f.entrar(inteiro(p[1]))
+        f.entrar(inteiro(p[1]));
     } senão se f.vazia() {
-        escreva("vazia")
+        escreva("vazia");
     } senão se p[0] == "sai" {
-        escreva(f.sair())
+        escreva(f.sair());
     } senão {
-        escreva(f.frente())
+        escreva(f.frente());
     }
-    linha = leia()
+    linha = leia();
 }

@@ -1,7 +1,7 @@
 erro[E3012]: o dia 30 não existe em fevereiro de 2026
  --> tempo_data_invalida.gandr:3:9
   |
-3 | escreva(tempo.criarData(2026, 2, 30))
+3 | escreva(tempo.criarData(2026, 2, 30));
   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
   |
   = sugestão: fevereiro de 2026 tem 28 dias

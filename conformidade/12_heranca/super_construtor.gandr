@@ -1,14 +1,14 @@
 #nível poo
 classe Pessoa {
-    nome: texto
-    construtor(nome: texto) { isto.nome = nome }
+    nome: texto;
+    construtor(nome: texto) { isto.nome = nome; }
 }
 classe Funcionário herda Pessoa {
-    salário: real
+    salário: real;
     construtor(nome: texto, salário: real) {
-        super.construtor(nome)
-        isto.salário = salário
+        super.construtor(nome);
+        isto.salário = salário;
     }
-    resumo(): texto { retorna "${isto.nome} ganha ${isto.salário}" }
+    resumo(): texto { retorna "${isto.nome} ganha ${isto.salário}"; }
 }
-escreva(novo Funcionário("Lia", 3500).resumo())
+escreva(novo Funcionário("Lia", 3500).resumo());

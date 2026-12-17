@@ -1,10 +1,10 @@
 #nível poo
 classe Conversor {
     estático paraVetor<T>(x: T, vezes: inteiro): T[] {
-        var r: T[] = []
-        para i em 0..vezes { r.adicionar(x) }
-        retorna r
+        var r: T[] = [];
+        para i em 0..vezes { r.adicionar(x); }
+        retorna r;
     }
 }
-escreva(Conversor.paraVetor("ha", 3))
-escreva(Conversor.paraVetor(7, 2))
+escreva(Conversor.paraVetor("ha", 3));
+escreva(Conversor.paraVetor(7, 2));

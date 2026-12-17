@@ -1,7 +1,7 @@
 erro[E2005]: objetos de `Caixa` não podem ser comparados com < e >
  --> comparacao_sem_ordem.gandr:3:9
   |
-3 | escreva(novo Caixa() < novo Caixa())
+3 | escreva(novo Caixa() < novo Caixa());
   |         ^^^^^^^^^^^^ isto é Caixa
   |
   = explicação: para ordenar objetos, a classe implementa `Comparável<T>` ou define `operador <`

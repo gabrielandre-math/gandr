@@ -1,11 +1,11 @@
 função elevar(base: inteiro, expoente: inteiro): inteiro {
-    var r = 1
+    var r = 1;
     para i de 1 até expoente {
-        r *= base
+        r *= base;
     }
-    retorna r
+    retorna r;
 }
 
-var b = leia.inteiro()
-var e2 = leia.inteiro()
-escreva(elevar(b, e2))
+var b = leia.inteiro();
+var e2 = leia.inteiro();
+escreva(elevar(b, e2));

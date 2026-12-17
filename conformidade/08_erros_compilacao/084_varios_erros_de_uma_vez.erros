@@ -1,7 +1,7 @@
 erro[E2003]: tipo incompatível na atribuição
  --> 084_varios_erros_de_uma_vez.gandr:1:18
   |
-1 | var b: inteiro = "x"
+1 | var b: inteiro = "x";
   |        -------   ^^^ este valor é texto
   |        |
   |        a variável é inteiro
@@ -12,7 +12,7 @@ erro[E2003]: tipo incompatível na atribuição
 erro[E2101]: `c` não foi definido
  --> 084_varios_erros_de_uma_vez.gandr:2:9
   |
-2 | escreva(c)
+2 | escreva(c);
   |         ^ nome desconhecido
   |
   = sugestão: você quis dizer `b`?
@@ -21,7 +21,7 @@ erro[E2101]: `c` não foi definido
 erro[E2001]: o operador `+` não funciona entre inteiro e lógico
  --> 084_varios_erros_de_uma_vez.gandr:3:9
   |
-3 | var d = 1 + verdadeiro
+3 | var d = 1 + verdadeiro;
   |         ^   ---------- isto é lógico
   |         |
   |         isto é inteiro

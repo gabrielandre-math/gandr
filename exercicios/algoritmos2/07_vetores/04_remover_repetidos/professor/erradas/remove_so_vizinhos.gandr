@@ -1,9 +1,9 @@
 // espera: saída diferente da esperada, na linha 1: esperava "[1, 2, 3]", veio "[1, 2, 1, 3, 2]"
-var v = leia().dividir(" ").mapear(x => inteiro(x))
-var r: inteiro[] = []
+var v = leia().dividir(" ").mapear(x => inteiro(x));
+var r: inteiro[] = [];
 para cada x em v {
     se r.vazio() ou r[tamanho(r) - 1] != x {
-        r.adicionar(x)
+        r.adicionar(x);
     }
 }
-escreva(r)
+escreva(r);

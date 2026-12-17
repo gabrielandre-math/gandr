@@ -3,7 +3,7 @@
   "titulo": "Soma de dois números",
   "nivel": "algoritmos1",
   "enunciado": "# O que fazer\n\nLeia **dois números inteiros**, um por linha, e escreva a soma deles.\n\n## Exemplo\n\nCom a entrada:\n\n```\n2\n3\n```\n\no programa deve escrever:\n\n```\n5\n```\n\n## Regras\n\n- Use `leia()` duas vezes e converta cada linha com `inteiro(...)`.\n- Escreva *só* o resultado, sem texto antes.\n- Não use a função `somar`: faça a conta com `+`.\n",
-  "arquivo_inicial": "#nível algoritmos1\n\n// Leia os dois números e escreva a soma.\nvar a = inteiro(leia())\n\n",
+  "arquivo_inicial": "#nível algoritmos1\n\n// Leia os dois números e escreva a soma.\nvar a = inteiro(leia());\n\n",
   "funcoes_proibidas": ["somar"],
   "limite_passos": 1000000,
   "testes": [

@@ -1,22 +1,22 @@
 #nível estruturas
 // Tabela hash com encadeamento: cada balde é um vetor de pares (chave, valor).
-importar { TabelaHash } de estruturas
+importar { TabelaHash } de estruturas;
 
-var t = novo TabelaHash<texto, inteiro>(4)
-t["um"] = 1
-t["dois"] = 2
-t["três"] = 3
-t.inserir("um", 10)
-escreva(t, t.tamanho(), t.capacidade(), t.fatorDeCarga())
-escreva(t["um"], t.obter("três"), t.obterOu("cinco", 0), t.contém("dois"))
-escreva(t.baldeDe("um"), t.baldes)
-escreva(t.remover("dois"), t.remover("dois"), t.tamanho())
+var t = novo TabelaHash<texto, inteiro>(4);
+t["um"] = 1;
+t["dois"] = 2;
+t["três"] = 3;
+t.inserir("um", 10);
+escreva(t, t.tamanho(), t.capacidade(), t.fatorDeCarga());
+escreva(t["um"], t.obter("três"), t.obterOu("cinco", 0), t.contém("dois"));
+escreva(t.baldeDe("um"), t.baldes);
+escreva(t.remover("dois"), t.remover("dois"), t.tamanho());
 // passar de 0,75 pares por balde dobra a tabela
-t["quatro"] = 4
-t["cinco"] = 5
-escreva(t.capacidade(), t.tamanho(), t.chaves(), t.valores())
-para k em t { escreva(k, t[k]) }
+t["quatro"] = 4;
+t["cinco"] = 5;
+escreva(t.capacidade(), t.tamanho(), t.chaves(), t.valores());
+para k em t { escreva(k, t[k]); }
 
-var quadrados = novo TabelaHash<inteiro, inteiro>()
-para i de 1 até 20 { quadrados[i] = i * i }
-escreva(quadrados.tamanho(), quadrados.capacidade(), quadrados[17], quadrados.colisões)
+var quadrados = novo TabelaHash<inteiro, inteiro>();
+para i de 1 até 20 { quadrados[i] = i * i; }
+escreva(quadrados.tamanho(), quadrados.capacidade(), quadrados[17], quadrados.colisões);

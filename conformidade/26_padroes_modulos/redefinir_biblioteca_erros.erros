@@ -1,7 +1,7 @@
 erro[E2070]: `tamanho` é uma função da biblioteca
  --> redefinir_biblioteca_erros.gandr:1:5
   |
-1 | var tamanho = 3
+1 | var tamanho = 3;
   |     ^^^^^^^ redefine a função da biblioteca
   |
   = explicação: depois desta declaração, `tamanho(...)` deixaria de chamar a função da biblioteca em todo o arquivo

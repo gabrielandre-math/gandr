@@ -7,19 +7,19 @@ especificação.
 ## O módulo `testes`
 
 ```gandr
-importar { teste, grupo, afirmar, antesDeCada } de testes
-importar { fatorial } de "calculadora"
+importar { teste, grupo, afirmar, antesDeCada } de testes;
+importar { fatorial } de "calculadora";
 
 grupo("fatorial", função() {
-    teste("de 0", função() { afirmar.igual(fatorial(0), 1) })
+    teste("de 0", função() { afirmar.igual(fatorial(0), 1); });
     teste.parametrizado("conhecidos", [(3, 6), (5, 120)], função(n, esperado) {
-        afirmar.igual(fatorial(n), esperado)
-    })
-})
+        afirmar.igual(fatorial(n), esperado);
+    });
+});
 
 @teste
 função testeRaiz() {
-    afirmar.aproximado(raiz(2), 1.41421, tolerância: 1e-5)
+    afirmar.aproximado(raiz(2), 1.41421, tolerância: 1e-5);
 }
 ```
 

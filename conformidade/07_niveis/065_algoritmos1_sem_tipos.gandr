@@ -1,10 +1,10 @@
 #nível algoritmos1
 
 função dobro(x) {
-    retorna x * 2
+    retorna x * 2;
 }
-var total = 0
+var total = 0;
 para i de 1 até 3 {
-    total += dobro(i)
+    total += dobro(i);
 }
-escreva(total)
+escreva(total);

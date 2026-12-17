@@ -521,18 +521,18 @@ mod testes {
 
     #[test]
     fn expressoes_voltam_a_texto() {
-        assert_eq!(primeira_expr("var x = (1 + 2) * 3"), "(1 + 2) * 3");
-        assert_eq!(primeira_expr("var x = 2 ** 3 ** 2"), "2 ** 3 ** 2");
-        assert_eq!(primeira_expr("var x = a?.b.c ?? 0"), "a?.b.c ?? 0");
-        assert_eq!(primeira_expr("var x = \"oi ${n:.2}\""), "\"oi ${n:.2}\"");
+        assert_eq!(primeira_expr("var x = (1 + 2) * 3;"), "(1 + 2) * 3");
+        assert_eq!(primeira_expr("var x = 2 ** 3 ** 2;"), "2 ** 3 ** 2");
+        assert_eq!(primeira_expr("var x = a?.b.c ?? 0;"), "a?.b.c ?? 0");
+        assert_eq!(primeira_expr("var x = \"oi ${n:.2}\";"), "\"oi ${n:.2}\"");
         assert_eq!(
-            primeira_expr("var x = v.mapear(y => y * 2)"),
+            primeira_expr("var x = v.mapear(y => y * 2);"),
             "v.mapear(y => y * 2)"
         );
         assert_eq!(
-            primeira_expr("var x = 0 <= i < n e não ok"),
+            primeira_expr("var x = 0 <= i < n e não ok;"),
             "0 <= i < n e não ok"
         );
-        assert_eq!(primeira_expr("var x = 1..=n"), "1..=n");
+        assert_eq!(primeira_expr("var x = 1..=n;"), "1..=n");
     }
 }

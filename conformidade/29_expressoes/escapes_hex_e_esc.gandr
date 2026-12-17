@@ -1,7 +1,7 @@
 // \xNN escreve o caractere de código NN (hexadecimal); \e é o caractere de escape
-escreva("\x41\x42\x43")
-escreva("caf\xE9 com p\xE3o")
-var esc = "\e"
-escreva(esc.tamanho(), esc == "\u{1b}")
-escreva(`\x21`, `\x7A`)
-escreva("cor: ${"\e[1m".tamanho()} caracteres")
+escreva("\x41\x42\x43");
+escreva("caf\xE9 com p\xE3o");
+var esc = "\e";
+escreva(esc.tamanho(), esc == "\u{1b}");
+escreva(`\x21`, `\x7A`);
+escreva("cor: ${"\e[1m".tamanho()} caracteres");

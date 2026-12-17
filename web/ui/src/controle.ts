@@ -2236,9 +2236,9 @@ export function criarArquivoDeTeste() {
   for (let i = 2; nomes.includes(nome); i++) nome = `${base}${i}.teste.gandr`;
   const modulo = nomeBase(base);
   const texto =
-    'importar { teste, afirmar } de testes\n' +
+    'importar { teste, afirmar } de testes;\n' +
     `// importar { minhaFunção } de "${modulo}"\n\n` +
-    'teste("um exemplo", função() {\n    afirmar.igual(1 + 1, 2)\n})\n';
+    'teste("um exemplo", função() {\n    afirmar.igual(1 + 1, 2);\n});\n';
   guardarEstadoAba();
   GP().criarArquivo(projeto, nome, texto);
   delete projeto.temporario;
@@ -2316,18 +2316,18 @@ const BOAS_VINDAS = `// Bem-vindo ao editor do Gandr! Tudo roda no seu navegador
 
 função fatorial(n: inteiro): inteiro {
     se n <= 1 {
-        retorna 1
+        retorna 1;
     }
-    retorna n * fatorial(n - 1)
+    retorna n * fatorial(n - 1);
 }
 
-var notas = [7, 9, 4]
-var soma = 0
+var notas = [7, 9, 4];
+var soma = 0;
 para cada nota em notas {
-    soma += nota
+    soma += nota;
 }
-escreva("Soma das notas: \${soma}")
-escreva("5! = \${fatorial(5)}")
+escreva("Soma das notas: \${soma}");
+escreva("5! = \${fatorial(5)}");
 `;
 
 function projetoInicial(): Projeto {

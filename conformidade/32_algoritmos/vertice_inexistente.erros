@@ -1,7 +1,7 @@
 erro[E3081]: ErroDeEstrutura: o grafo não tem o vértice Z
  --> vertice_inexistente.gandr:8:9
   |
-8 | escreva(buscaEmLargura(g, "Z"))
+8 | escreva(buscaEmLargura(g, "Z"));
   |         ^^^^^^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
   |
   = pilha de chamadas (a mais recente primeiro):

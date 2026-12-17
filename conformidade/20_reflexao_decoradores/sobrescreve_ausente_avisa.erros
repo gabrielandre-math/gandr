@@ -1,7 +1,7 @@
 erro[E2034]: `falar` redefine o método de `A` e precisa de `@sobrescreve`
  --> sobrescreve_ausente_avisa.gandr:3:20
   |
-3 | classe B herda A { falar(): texto { retorna "b" } }
+3 | classe B herda A { falar(): texto { retorna "b"; } }
   |                    ^^^^^ redefinição sem @sobrescreve
   |
   = explicação: a marca deixa claro que a redefinição é proposital e protege contra erros de digitação

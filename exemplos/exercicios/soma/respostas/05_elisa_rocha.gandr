@@ -1,9 +1,9 @@
 // aluno: Elisa Rocha
 função somaRestante(k: inteiro): inteiro {
     se k == 0 {
-        retorna 0
+        retorna 0;
     }
-    var x = leia.inteiro()
-    retorna x + somaRestante(k - 1)
+    var x = leia.inteiro();
+    retorna x + somaRestante(k - 1);
 }
-escreva(somaRestante(leia.inteiro()))
+escreva(somaRestante(leia.inteiro()));

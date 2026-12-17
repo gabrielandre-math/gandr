@@ -1,11 +1,11 @@
 // Ponto de entrada do pacote `cores`.
-importar { entre_colchetes } de "base"
+importar { entre_colchetes } de "base";
 
-exportar const PRIMARIAS = ["vermelho", "amarelo", "azul"]
+exportar const PRIMARIAS = ["vermelho", "amarelo", "azul"];
 
 exportar função misturar(a: texto, b: texto): texto {
     se a == "azul" e b == "amarelo" ou a == "amarelo" e b == "azul" {
-        retorna entre_colchetes("verde")
+        retorna entre_colchetes("verde");
     }
-    retorna entre_colchetes(a + " com " + b)
+    retorna entre_colchetes(a + " com " + b);
 }

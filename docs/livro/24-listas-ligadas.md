@@ -26,25 +26,25 @@ e ajustar uma referência (O(1)), mas chegar à posição `i` exige andar `i` n�
 
 ```gandr
 classe Nó {
-    valor: inteiro
-    próximo: Nó? = nulo
+    valor: inteiro;
+    próximo: Nó? = nulo;
 
     construtor(valor: inteiro) {
-        isto.valor = valor
+        isto.valor = valor;
     }
 }
 
-var a = novo Nó(1)
-var b = novo Nó(2)
-var c = novo Nó(3)
-a.próximo = b
-b.próximo = c
-var atual: Nó? = a
+var a = novo Nó(1);
+var b = novo Nó(2);
+var c = novo Nó(3);
+a.próximo = b;
+b.próximo = c;
+var atual: Nó? = a;
 enquanto var nó = atual {
-    escreva(nó.valor, fim: " -> ")
-    atual = nó.próximo
+    escreva(nó.valor, fim: " -> ");
+    atual = nó.próximo;
 }
-escreva("nulo")
+escreva("nulo");
 ```
 
 ```saida
@@ -59,23 +59,23 @@ mais comum com listas, e o Gandr o pega antes de rodar:
 
 ```gandr erro
 classe Nó {
-    valor: inteiro
-    próximo: Nó? = nulo
+    valor: inteiro;
+    próximo: Nó? = nulo;
 
     construtor(valor: inteiro) {
-        isto.valor = valor
+        isto.valor = valor;
     }
 }
 
-var a = novo Nó(1)
-escreva(a.próximo.valor)
+var a = novo Nó(1);
+escreva(a.próximo.valor);
 ```
 
 ```erro
 erro[E2009]: o valor pode ser nulo (Nó?)
   --> programa.gandr:11:9
    |
-11 | escreva(a.próximo.valor)
+11 | escreva(a.próximo.valor);
    |         ^^^^^^^^^ isto é Nó?
    |
    = explicação: antes de ler `.valor`, é preciso saber que o valor não é nulo
@@ -93,82 +93,82 @@ ele procura os campos `cabeça`, `valor` e `próximo`.
 
 ```gandr
 classe Nó {
-    valor: inteiro
-    próximo: Nó? = nulo
+    valor: inteiro;
+    próximo: Nó? = nulo;
 
     construtor(valor: inteiro) {
-        isto.valor = valor
+        isto.valor = valor;
     }
 }
 
 @visualizar(como: "lista")
 classe Lista {
-    cabeça: Nó? = nulo
-    tamanho: inteiro = 0
+    cabeça: Nó? = nulo;
+    tamanho: inteiro = 0;
 
     inserirNoInício(x: inteiro) {
-        var n = novo Nó(x)
-        n.próximo = isto.cabeça
-        isto.cabeça = n
-        isto.tamanho += 1
+        var n = novo Nó(x);
+        n.próximo = isto.cabeça;
+        isto.cabeça = n;
+        isto.tamanho += 1;
     }
 
     inserirNoFim(x: inteiro) {
-        var n = novo Nó(x)
+        var n = novo Nó(x);
         se isto.cabeça == nulo {
-            isto.cabeça = n
+            isto.cabeça = n;
         } senão {
-            var atual = isto.cabeça!
+            var atual = isto.cabeça!;
             enquanto var próx = atual.próximo {
-                atual = próx
+                atual = próx;
             }
-            atual.próximo = n
+            atual.próximo = n;
         }
-        isto.tamanho += 1
+        isto.tamanho += 1;
     }
 
     contém(x: inteiro): lógico {
-        var atual = isto.cabeça
+        var atual = isto.cabeça;
         enquanto var nó = atual {
             se nó.valor == x {
-                retorna verdadeiro
+                retorna verdadeiro;
             }
-            atual = nó.próximo
+            atual = nó.próximo;
         }
-        retorna falso
+        retorna falso;
     }
 
     remover(x: inteiro): lógico {
         se var c = isto.cabeça {
             se c.valor == x {
-                isto.cabeça = c.próximo
-                isto.tamanho -= 1
-                retorna verdadeiro
+                isto.cabeça = c.próximo;
+                isto.tamanho -= 1;
+                retorna verdadeiro;
             }
-            var anterior = c
+            var anterior = c;
             enquanto var nó = anterior.próximo {
                 se nó.valor == x {
-                    anterior.próximo = nó.próximo
-                    isto.tamanho -= 1
-                    retorna verdadeiro
+                    anterior.próximo = nó.próximo;
+                    isto.tamanho -= 1;
+                    retorna verdadeiro;
                 }
-                anterior = nó
+                anterior = nó;
             }
         }
-        retorna falso
+        retorna falso;
     }
 }
 
-var l = novo Lista()
-l.inserirNoFim(2)
-l.inserirNoFim(3)
-l.inserirNoInício(1)
-l.inserirNoFim(4)
-desenhar(l)
-escreva(l.contém(3), l.contém(9), l.tamanho)
-l.remover(3)
-l.remover(1)
-desenhar(l)
+var l = novo Lista();
+l.inserirNoFim(2);
+l.inserirNoFim(3);
+l.inserirNoInício(1);
+l.inserirNoFim(4);
+desenhar(l);
+escreva(l.contém(3), l.contém(9), l.tamanho);
+l.remover(3);
+l.remover(1);
+desenhar(l);
 ```
 
 ```saida
@@ -194,27 +194,27 @@ para mostrar onde um algoritmo está:
 
 ```gandr
 classe Nó {
-    valor: inteiro
-    próximo: Nó? = nulo
+    valor: inteiro;
+    próximo: Nó? = nulo;
 
     construtor(valor: inteiro) {
-        isto.valor = valor
+        isto.valor = valor;
     }
 }
 
 @visualizar(como: "lista")
 classe Lista {
-    cabeça: Nó? = nulo
+    cabeça: Nó? = nulo;
 }
 
-var l = novo Lista()
+var l = novo Lista();
 para cada x em [30, 20, 10] {
-    var n = novo Nó(x)
-    n.próximo = l.cabeça
-    l.cabeça = n
+    var n = novo Nó(x);
+    n.próximo = l.cabeça;
+    l.cabeça = n;
 }
-destacar(l, "atual", l.cabeça!.próximo)
-desenhar(l)
+destacar(l, "atual", l.cabeça!.próximo);
+desenhar(l);
 ```
 
 ```saida
@@ -233,40 +233,40 @@ três referências (`anterior`, `atual` e `próximo`).
 
 ```gandr
 classe Nó {
-    valor: inteiro
-    próximo: Nó? = nulo
+    valor: inteiro;
+    próximo: Nó? = nulo;
 
     construtor(valor: inteiro) {
-        isto.valor = valor
+        isto.valor = valor;
     }
 }
 
 @visualizar(como: "lista")
 classe Lista {
-    cabeça: Nó? = nulo
+    cabeça: Nó? = nulo;
 
     inverter() {
-        var anterior: Nó? = nulo
-        var atual = isto.cabeça
+        var anterior: Nó? = nulo;
+        var atual = isto.cabeça;
         enquanto var nó = atual {
-            var seguinte = nó.próximo
-            nó.próximo = anterior
-            anterior = nó
-            atual = seguinte
+            var seguinte = nó.próximo;
+            nó.próximo = anterior;
+            anterior = nó;
+            atual = seguinte;
         }
-        isto.cabeça = anterior
+        isto.cabeça = anterior;
     }
 }
 
-var l = novo Lista()
+var l = novo Lista();
 para cada x em [4, 3, 2, 1] {
-    var n = novo Nó(x)
-    n.próximo = l.cabeça
-    l.cabeça = n
+    var n = novo Nó(x);
+    n.próximo = l.cabeça;
+    l.cabeça = n;
 }
-desenhar(l)
-l.inverter()
-desenhar(l)
+desenhar(l);
+l.inverter();
+desenhar(l);
 ```
 
 ```saida
@@ -294,22 +294,22 @@ Em `#nível estruturas`, o módulo `estruturas` traz `ListaLigada`,
 
 ```gandr
 #nível estruturas
-importar { ListaLigada, ListaDuplamenteLigada } de estruturas
+importar { ListaLigada, ListaDuplamenteLigada } de estruturas;
 
-var l = novo ListaLigada<inteiro>()
+var l = novo ListaLigada<inteiro>();
 para cada x em [1, 2, 3] {
-    l.inserirNoFim(x)
+    l.inserirNoFim(x);
 }
-l.inserirNoInício(0)
-escreva(l, "tamanho", l.tamanho(), "l[2] =", l[2])
-desenhar(l)
+l.inserirNoInício(0);
+escreva(l, "tamanho", l.tamanho(), "l[2] =", l[2]);
+desenhar(l);
 
-var d = novo ListaDuplamenteLigada<texto>()
+var d = novo ListaDuplamenteLigada<texto>();
 para cada dia em ["seg", "ter", "qua"] {
-    d.adicionar(dia)
+    d.adicionar(dia);
 }
-desenhar(d)
-escreva(d.paraVetorInvertido())
+desenhar(d);
+escreva(d.paraVetorInvertido());
 ```
 
 ```saida
@@ -338,40 +338,40 @@ ponteiros: um anda de um em um, o outro de dois em dois.
 
 ```gandr
 classe Nó {
-    valor: inteiro
-    próximo: Nó? = nulo
+    valor: inteiro;
+    próximo: Nó? = nulo;
 
     construtor(valor: inteiro) {
-        isto.valor = valor
+        isto.valor = valor;
     }
 }
 
 função criar(valores: inteiro[]): Nó? {
-    var cabeça: Nó? = nulo
+    var cabeça: Nó? = nulo;
     para i de tamanho(valores) - 1 até 0 passo -1 {
-        var n = novo Nó(valores[i])
-        n.próximo = cabeça
-        cabeça = n
+        var n = novo Nó(valores[i]);
+        n.próximo = cabeça;
+        cabeça = n;
     }
-    retorna cabeça
+    retorna cabeça;
 }
 
 função meio(cabeça: Nó): inteiro {
-    var lento = cabeça
-    var rápido = cabeça
+    var lento = cabeça;
+    var rápido = cabeça;
     enquanto var r1 = rápido.próximo {
         se var r2 = r1.próximo {
-            rápido = r2
-            lento = lento.próximo!
+            rápido = r2;
+            lento = lento.próximo!;
         } senão {
-            sustar
+            sustar;
         }
     }
-    retorna lento.valor
+    retorna lento.valor;
 }
 
-escreva(meio(criar([1, 2, 3, 4, 5])!))
-escreva(meio(criar([10, 20, 30, 40, 50, 60, 70])!))
+escreva(meio(criar([1, 2, 3, 4, 5])!));
+escreva(meio(criar([10, 20, 30, 40, 50, 60, 70])!));
 ```
 
 ```saida

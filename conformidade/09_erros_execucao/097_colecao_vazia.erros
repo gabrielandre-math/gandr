@@ -1,7 +1,7 @@
 erro[E3009]: máximo: a coleção está vazia
  --> 097_colecao_vazia.gandr:2:24
   |
-2 | escreva("maior nota:", notas.máximo())
+2 | escreva("maior nota:", notas.máximo());
   |                        ^^^^^^^^^^^^^^ o erro aconteceu aqui
   |
   = sugestão: confira com `.vazio()` antes

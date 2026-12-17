@@ -16,8 +16,8 @@ escritos no próprio código. Agora eles virão de quem usa o programa.
 texto. O texto entre parênteses é a pergunta mostrada antes (o **prompt**):
 
 ```gandr
-var nome = leia("Qual é o seu nome? ")
-escreva("Olá,", nome)
+var nome = leia("Qual é o seu nome? ");
+escreva("Olá,", nome);
 ```
 
 ```entrada
@@ -38,12 +38,12 @@ foi digitado e, se o usuário digitar algo que não é número, explicam o erro
 e perguntam de novo:
 
 ```gandr
-var idade = leia.inteiro("Idade: ")
-escreva()
-var altura = leia.real("Altura em metros: ")
-escreva()
-escreva("Daqui a 10 anos você terá", idade + 10, "anos")
-escreva("Sua altura em centímetros:", altura * 100)
+var idade = leia.inteiro("Idade: ");
+escreva();
+var altura = leia.real("Altura em metros: ");
+escreva();
+escreva("Daqui a 10 anos você terá", idade + 10, "anos");
+escreva("Sua altura em centímetros:", altura * 100);
 ```
 
 ```entrada
@@ -70,10 +70,10 @@ no Brasil (o ponto também vale).
 separados por espaço e devolvem um vetor (capítulo 7):
 
 ```gandr
-var notas = leia.reais("Digite as notas: ")
-escreva()
-escreva("Você digitou", tamanho(notas), "notas")
-escreva("A primeira é", notas[0], "e a soma é", somar(notas))
+var notas = leia.reais("Digite as notas: ");
+escreva();
+escreva("Você digitou", tamanho(notas), "notas");
+escreva("A primeira é", notas[0], "e a soma é", somar(notas));
 ```
 
 ```entrada
@@ -93,9 +93,9 @@ a entrada vem de um arquivo com linhas de menos), o Gandr para com uma
 mensagem clara:
 
 ```gandr erro
-var a = leia.inteiro()
-var b = leia.inteiro()
-escreva(a + b)
+var a = leia.inteiro();
+var b = leia.inteiro();
+escreva(a + b);
 ```
 
 ```entrada
@@ -106,7 +106,7 @@ escreva(a + b)
 erro[E3030]: a entrada acabou: o programa pediu um valor, mas não há mais nada para ler
  --> programa.gandr:2:9
   |
-2 | var b = leia.inteiro()
+2 | var b = leia.inteiro();
   |         ^^^^^^^^^^^^^^ o erro aconteceu aqui
   |
   = sugestão: se estiver rodando com entrada de arquivo, confira se ele tem uma linha para cada leitura
@@ -119,10 +119,10 @@ erro[E3030]: a entrada acabou: o programa pediu um valor, mas não há mais nada
 podem ser trocadas com os parâmetros nomeados `separador` e `fim`:
 
 ```gandr
-escreva("10", "12", "2025", separador: "/")
-escreva("Carregando", fim: "")
-escreva("...", fim: "")
-escreva(" pronto")
+escreva("10", "12", "2025", separador: "/");
+escreva("Carregando", fim: "");
+escreva("...", fim: "");
+escreva(" pronto");
 ```
 
 ```saida
@@ -136,10 +136,10 @@ Um real é escrito com todas as casas necessárias, e com ponto. Para mostrar
 dinheiro ou médias, use `formatar`, que arredonda e usa vírgula:
 
 ```gandr
-var média = 20.0 / 3
-escreva(média)
-escreva(formatar(média, casas: 2))
-escreva(formatar(1234567.891, casas: 2))
+var média = 20.0 / 3;
+escreva(média);
+escreva(formatar(média, casas: 2));
+escreva(formatar(1234567.891, casas: 2));
 ```
 
 ```saida
@@ -154,10 +154,10 @@ Dentro de um texto, `${expressão}` é trocado pelo valor da expressão. Depois
 de dois pontos vem o formato: `.2` pede duas casas decimais.
 
 ```gandr
-var item = "café"
-var quantidade = 3
-var preço = 4.5
-escreva("${quantidade} x ${item} = R$ ${quantidade * preço:.2}")
+var item = "café";
+var quantidade = 3;
+var preço = 4.5;
+escreva("${quantidade} x ${item} = R$ ${quantidade * preço:.2}");
 ```
 
 ```saida
@@ -171,10 +171,10 @@ das chaves, `>8` alinha à direita numa largura de 8 caracteres, `<8` à
 esquerda e `^8` no centro. É o jeito de fazer tabelas que ficam alinhadas:
 
 ```gandr
-escreva("{:<10}{:>8}".formatar("Produto", "Preço"))
-escreva("{:<10}{:>8.2}".formatar("Arroz", 23.9))
-escreva("{:<10}{:>8.2}".formatar("Feijão", 8.5))
-escreva("{:<10}{:>8.2}".formatar("Café", 17.25))
+escreva("{:<10}{:>8}".formatar("Produto", "Preço"));
+escreva("{:<10}{:>8.2}".formatar("Arroz", 23.9));
+escreva("{:<10}{:>8.2}".formatar("Feijão", 8.5));
+escreva("{:<10}{:>8.2}".formatar("Café", 17.25));
 ```
 
 ```saida
@@ -203,10 +203,10 @@ textos a mais.
 **R3.1** Leia duas notas e mostre a média com uma casa decimal.
 
 ```gandr
-var n1 = leia.real()
-var n2 = leia.real()
-var média = (n1 + n2) / 2
-escreva("Média: ${média:.1}")
+var n1 = leia.real();
+var n2 = leia.real();
+var média = (n1 + n2) / 2;
+escreva("Média: ${média:.1}");
 ```
 
 ```entrada
@@ -222,11 +222,11 @@ Média: 7,8
 valor do desconto e o preço final.
 
 ```gandr
-var preço = leia.real()
-var percentual = leia.real()
-var desconto = preço * percentual / 100
-escreva("Desconto: R$ ${desconto:.2}")
-escreva("A pagar: R$ ${preço - desconto:.2}")
+var preço = leia.real();
+var percentual = leia.real();
+var desconto = preço * percentual / 100;
+escreva("Desconto: R$ ${desconto:.2}");
+escreva("A pagar: R$ ${preço - desconto:.2}");
 ```
 
 ```entrada
@@ -243,14 +243,14 @@ A pagar: R$ 68,00
 moedas de 1 real são necessárias, usando o menor número de cédulas.
 
 ```gandr
-var valor = leia.inteiro()
-var n50 = valor / 50
-valor = valor % 50
-var n20 = valor / 20
-valor = valor % 20
-var n10 = valor / 10
-valor = valor % 10
-escreva("50:", n50, "| 20:", n20, "| 10:", n10, "| 1:", valor)
+var valor = leia.inteiro();
+var n50 = valor / 50;
+valor = valor % 50;
+var n20 = valor / 20;
+valor = valor % 20;
+var n10 = valor / 10;
+valor = valor % 10;
+escreva("50:", n50, "| 20:", n20, "| 10:", n10, "| 1:", valor);
 ```
 
 ```entrada

@@ -1,22 +1,22 @@
 // A igualdade de coleções com ciclos termina.
-var a: qualquer[] = [1, 2]
-a.adicionar(a)
-var b: qualquer[] = [1, 2]
-b.adicionar(b)
-escreva(a == a)
-escreva(a == b)
-var c: qualquer[] = [1, 3]
-c.adicionar(c)
-escreva(a == c)
-escreva(a != c)
+var a: qualquer[] = [1, 2];
+a.adicionar(a);
+var b: qualquer[] = [1, 2];
+b.adicionar(b);
+escreva(a == a);
+escreva(a == b);
+var c: qualquer[] = [1, 3];
+c.adicionar(c);
+escreva(a == c);
+escreva(a != c);
 
-var d1: dicionário<texto, qualquer> = {"k": 1}
-d1["eu"] = d1
-var d2: dicionário<texto, qualquer> = {"k": 1}
-d2["eu"] = d2
-escreva(d1 == d2)
+var d1: dicionário<texto, qualquer> = {"k": 1};
+d1["eu"] = d1;
+var d2: dicionário<texto, qualquer> = {"k": 1};
+d2["eu"] = d2;
+escreva(d1 == d2);
 
 // contém e índice também terminam
-escreva(a.contém(b))
-var lista: qualquer[] = [5, a]
-escreva(lista.índice(b))
+escreva(a.contém(b));
+var lista: qualquer[] = [5, a];
+escreva(lista.índice(b));

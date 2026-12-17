@@ -1,11 +1,11 @@
-var a = leia.inteiro()
-var b = leia.inteiro()
-var c = leia.inteiro()
-var maior = a
+var a = leia.inteiro();
+var b = leia.inteiro();
+var c = leia.inteiro();
+var maior = a;
 se b > maior {
-    maior = b
+    maior = b;
 }
 se c > maior {
-    maior = c
+    maior = c;
 }
-escreva(maior)
+escreva(maior);

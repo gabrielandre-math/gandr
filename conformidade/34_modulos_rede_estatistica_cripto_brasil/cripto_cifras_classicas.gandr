@@ -1,20 +1,20 @@
 // Cifras clássicas: só para aprender, nenhuma protege um segredo de verdade.
-importar cripto
+importar cripto;
 
-escreva(cripto.césar("Olá, Mundo!"), "|", cripto.césar("abc xyz", 1), "|", cripto.decifrarCésar("Rod, Pxqgr!"))
-escreva(cripto.rot13("Gandr"), cripto.rot13(cripto.rot13("Gandr")))
-escreva(cripto.vigenère("ATACARBASESUL", "LIMAO"), cripto.decifrarVigenère("LBMCOCJMSSDCX", "LIMAO"))
-escreva(cripto.vigenère("Ataque ao amanhecer!", "chave"))
-escreva(cripto.atbash("Abc Xyz"), cripto.atbash(cripto.atbash("Gandr")))
-escreva(cripto.transposição("WEAREDISCOVEREDFLEEATONCE", "ZEBRAS"))
-escreva(cripto.decifrarTransposição("EVLNACDTESEAROFODEECWIREE", "ZEBRAS"))
-escreva(cripto.decifrarTransposição(cripto.transposição("ataque ao amanhecer", "chave"), "chave"))
-escreva(cripto.xor("Gandr", "k"), cripto.deXor("2c0a050f19", "k"))
+escreva(cripto.césar("Olá, Mundo!"), "|", cripto.césar("abc xyz", 1), "|", cripto.decifrarCésar("Rod, Pxqgr!"));
+escreva(cripto.rot13("Gandr"), cripto.rot13(cripto.rot13("Gandr")));
+escreva(cripto.vigenère("ATACARBASESUL", "LIMAO"), cripto.decifrarVigenère("LBMCOCJMSSDCX", "LIMAO"));
+escreva(cripto.vigenère("Ataque ao amanhecer!", "chave"));
+escreva(cripto.atbash("Abc Xyz"), cripto.atbash(cripto.atbash("Gandr")));
+escreva(cripto.transposição("WEAREDISCOVEREDFLEEATONCE", "ZEBRAS"));
+escreva(cripto.decifrarTransposição("EVLNACDTESEAROFODEECWIREE", "ZEBRAS"));
+escreva(cripto.decifrarTransposição(cripto.transposição("ataque ao amanhecer", "chave"), "chave"));
+escreva(cripto.xor("Gandr", "k"), cripto.deXor("2c0a050f19", "k"));
 // o "menino do Acre" da Delégua: letras viram runas ou símbolos alquímicos
-escreva(cripto.meninoDoAcre("ola mundo"), "|", cripto.meninoDoAcre("ola", "alquímico"), "|", cripto.meninoDoAcre("ola", "híbrido"))
-escreva(cripto.deMeninoDoAcre(cripto.meninoDoAcre("Gandr", "híbrido")))
+escreva(cripto.meninoDoAcre("ola mundo"), "|", cripto.meninoDoAcre("ola", "alquímico"), "|", cripto.meninoDoAcre("ola", "híbrido"));
+escreva(cripto.deMeninoDoAcre(cripto.meninoDoAcre("Gandr", "híbrido")));
 tente {
-    cripto.vigenère("texto", "123")
+    cripto.vigenère("texto", "123");
 } pegue (erro: Erro) {
-    escreva(erro.mensagem)
+    escreva(erro.mensagem);
 }

@@ -1,13 +1,13 @@
 // `/` segue C# e Java: entre dois inteiros corta em direção a zero
-escreva(7 / 2, -7 / 2, 7 / -2, 6 / 3)
-escreva(7.0 / 2, 7 / 2.0, real(7) / 2)
-var a = 17
-var b = 5
-escreva(a / b, a % b, b * (a / b) + a % b)
-var x = 10
-x /= 4
-escreva(x)
-escreva(inteiroGrande("100000000000000000000") / 7)
-escreva(decimal("10") / 4)
-escreva(0 / 5)
-escreva(1 / 0)
+escreva(7 / 2, -7 / 2, 7 / -2, 6 / 3);
+escreva(7.0 / 2, 7 / 2.0, real(7) / 2);
+var a = 17;
+var b = 5;
+escreva(a / b, a % b, b * (a / b) + a % b);
+var x = 10;
+x /= 4;
+escreva(x);
+escreva(inteiroGrande("100000000000000000000") / 7);
+escreva(decimal("10") / 4);
+escreva(0 / 5);
+escreva(1 / 0);

@@ -10,36 +10,36 @@ um responder do seu jeito. Quem chama não precisa saber qual classe é.
 
 ```gandr diagrama=classes
 classe abstrata Animal {
-    nome: texto
+    nome: texto;
 
     construtor(nome: texto) {
-        isto.nome = nome
+        isto.nome = nome;
     }
 
-    abstrato som(): texto
+    abstrato som(): texto;
 
     falar(): texto {
-        retorna isto.nome + " faz " + isto.som()
+        retorna isto.nome + " faz " + isto.som();
     }
 }
 
 classe Cachorro herda Animal {
     @sobrescreve
     som(): texto {
-        retorna "au au"
+        retorna "au au";
     }
 }
 
 classe Gato herda Animal {
     @sobrescreve
     som(): texto {
-        retorna "miau"
+        retorna "miau";
     }
 }
 
-var bichos: Animal[] = [novo Cachorro("Rex"), novo Gato("Mimi")]
+var bichos: Animal[] = [novo Cachorro("Rex"), novo Gato("Mimi")];
 para cada b em bichos {
-    escreva(b.falar())
+    escreva(b.falar());
 }
 ```
 
@@ -61,13 +61,13 @@ como a filha.
 ```gandr
 classe Animal {
     som(): texto {
-        retorna "..."
+        retorna "...";
     }
 }
 
 classe Gato herda Animal {
     ronronar(): texto {
-        retorna "rrrr"
+        retorna "rrrr";
     }
 }
 
@@ -76,9 +76,9 @@ classe Peixe herda Animal {
 
 para cada a em [novo Gato(), novo Peixe()] {
     se a é Gato {
-        escreva("gato:", a.ronronar())
+        escreva("gato:", a.ronronar());
     } senão {
-        escreva("não é gato:", tipo de a)
+        escreva("não é gato:", tipo de a);
     }
 }
 ```
@@ -95,34 +95,34 @@ de `==` e `<`, e `ordenado` passa a funcionar com os objetos.
 
 ```gandr
 classe Dinheiro {
-    centavos: inteiro
+    centavos: inteiro;
 
     construtor(reais: inteiro, centavos: inteiro = 0) {
-        isto.centavos = reais * 100 + centavos
+        isto.centavos = reais * 100 + centavos;
     }
 
     operador +(outro: Dinheiro): Dinheiro {
-        retorna novo Dinheiro(0, isto.centavos + outro.centavos)
+        retorna novo Dinheiro(0, isto.centavos + outro.centavos);
     }
 
     operador ==(outro: Dinheiro): lógico {
-        retorna isto.centavos == outro.centavos
+        retorna isto.centavos == outro.centavos;
     }
 
     operador <(outro: Dinheiro): lógico {
-        retorna isto.centavos < outro.centavos
+        retorna isto.centavos < outro.centavos;
     }
 
     paraTexto(): texto {
-        retorna "R$ " + formatar(real(isto.centavos) / 100, casas: 2)
+        retorna "R$ " + formatar(real(isto.centavos) / 100, casas: 2);
     }
 }
 
-var a = novo Dinheiro(10, 50)
-var b = novo Dinheiro(5, 75)
-escreva(a + b)
-escreva(a == novo Dinheiro(10, 50), a < b, a >= b)
-escreva(ordenado([novo Dinheiro(3), a, b]))
+var a = novo Dinheiro(10, 50);
+var b = novo Dinheiro(5, 75);
+escreva(a + b);
+escreva(a == novo Dinheiro(10, 50), a < b, a >= b);
+escreva(ordenado([novo Dinheiro(3), a, b]));
 ```
 
 ```saida
@@ -138,25 +138,25 @@ Chamar pela variável da mãe um método que só a filha tem:
 ```gandr erro
 classe Animal {
     som(): texto {
-        retorna "..."
+        retorna "...";
     }
 }
 
 classe Gato herda Animal {
     ronronar(): texto {
-        retorna "rrrr"
+        retorna "rrrr";
     }
 }
 
-var a: Animal = novo Gato()
-escreva(a.ronronar())
+var a: Animal = novo Gato();
+escreva(a.ronronar());
 ```
 
 ```erro
 erro[E2009]: `Animal` não tem o método `ronronar`
   --> programa.gandr:14:11
    |
-14 | escreva(a.ronronar())
+14 | escreva(a.ronronar());
    |           ^^^^^^^^ método desconhecido
    |
    = explicação: a variável é do tipo `Animal`; mesmo que o objeto seja um `Gato`, só os métodos de `Animal` podem ser chamados por ela
@@ -170,17 +170,17 @@ Criar objeto de classe abstrata:
 
 ```gandr erro
 classe abstrata Forma {
-    abstrato área(): real
+    abstrato área(): real;
 }
 
-escreva(novo Forma())
+escreva(novo Forma());
 ```
 
 ```erro
 erro[E2035]: a classe `Forma` é abstrata e não cria objetos
  --> programa.gandr:5:14
   |
-5 | escreva(novo Forma())
+5 | escreva(novo Forma());
   |              ^^^^^ criação inválida
   |
   = sugestão: crie um objeto de uma classe que herda de `Forma`

@@ -9,9 +9,9 @@ Uma função também é um valor: pode ir para uma variável, ser passada para
 outra função ou ser devolvida. A forma curta usa `=>`.
 
 ```gandr
-var dobro = (x: inteiro) => x * 2
-var éPar = (x: inteiro) => x % 2 == 0
-escreva(dobro(21), éPar(7))
+var dobro = (x: inteiro) => x * 2;
+var éPar = (x: inteiro) => x % 2 == 0;
+escreva(dobro(21), éPar(7));
 ```
 
 ```saida
@@ -23,11 +23,11 @@ Quando o corpo tem várias linhas, use `função` sem nome:
 ```gandr
 var classificar = função(nota: real): texto {
     se nota >= 7 {
-        retorna "aprovado"
+        retorna "aprovado";
     }
-    retorna "reprovado"
-}
-escreva(classificar(8.5), classificar(3))
+    retorna "reprovado";
+};
+escreva(classificar(8.5), classificar(3));
 ```
 
 ```saida
@@ -43,10 +43,10 @@ Os três métodos mais usados com funções anônimas:
 - `reduzir(v, f, inicial)` junta todos os itens num valor só.
 
 ```gandr
-var números = [3, 8, 5, 12, 7]
-escreva(números.mapear((x) => x * x))
-escreva(números.filtrar((x) => x > 5))
-escreva(reduzir(números, (soma: inteiro, x: inteiro) => soma + x, 0))
+var números = [3, 8, 5, 12, 7];
+escreva(números.mapear((x) => x * x));
+escreva(números.filtrar((x) => x > 5));
+escreva(reduzir(números, (soma: inteiro, x: inteiro) => soma + x, 0));
 ```
 
 ```saida
@@ -61,10 +61,10 @@ escreva(reduzir(números, (soma: inteiro, x: inteiro) => soma + x, 0))
 vetor original não muda.
 
 ```gandr
-var nomes = ["bia", "Ana", "caio", "Bruno"]
-escreva(ordenado(nomes))
-escreva(ordenado(nomes, chave: (n: texto) => n.minúsculo()))
-escreva(ordenado(nomes, chave: (n: texto) => tamanho(n)))
+var nomes = ["bia", "Ana", "caio", "Bruno"];
+escreva(ordenado(nomes));
+escreva(ordenado(nomes, chave: (n: texto) => n.minúsculo()));
+escreva(ordenado(nomes, chave: (n: texto) => tamanho(n)));
 ```
 
 ```saida
@@ -77,11 +77,11 @@ escreva(ordenado(nomes, chave: (n: texto) => tamanho(n)))
 
 ```gandr
 função aplicarDuasVezes(f: (inteiro) => inteiro, x: inteiro): inteiro {
-    retorna f(f(x))
+    retorna f(f(x));
 }
 
-escreva(aplicarDuasVezes((n) => n + 3, 10))
-escreva(aplicarDuasVezes((n) => n * n, 3))
+escreva(aplicarDuasVezes((n) => n + 3, 10));
+escreva(aplicarDuasVezes((n) => n * n, 3));
 ```
 
 ```saida
@@ -96,20 +96,20 @@ depois que a de fora terminou. Isso se chama fechamento.
 
 ```gandr
 função criarContador(): () => inteiro {
-    var total = 0
+    var total = 0;
     retorna função(): inteiro {
-        total += 1
-        retorna total
-    }
+        total += 1;
+        retorna total;
+    };
 }
 
-var próximo = criarContador()
-próximo()
-próximo()
-escreva(próximo())
+var próximo = criarContador();
+próximo();
+próximo();
+escreva(próximo());
 
-var outro = criarContador()
-escreva(outro())
+var outro = criarContador();
+escreva(outro());
 ```
 
 ```saida
@@ -127,15 +127,15 @@ O tipo dos parâmetros vem do uso quando dá para deduzir, como em
 uma chamada com o tipo errado é recusada antes de rodar.
 
 ```gandr erro
-var dobro = (x: inteiro) => x * 2
-escreva(dobro("dez"))
+var dobro = (x: inteiro) => x * 2;
+escreva(dobro("dez"));
 ```
 
 ```erro
 erro[E2002]: o argumento de `dobro` espera inteiro, mas recebeu texto
  --> programa.gandr:2:15
   |
-2 | escreva(dobro("dez"))
+2 | escreva(dobro("dez"));
   |               ^^^^^ isto é texto
   |
   = sugestão: para converter texto em número use inteiro(valor)

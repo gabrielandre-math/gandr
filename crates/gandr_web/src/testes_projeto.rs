@@ -22,7 +22,7 @@ fn projeto(principal: &str, arquivos: &[(&str, &str)]) -> ProjetoWeb {
     ProjetoWeb::ler(&texto).expect("projeto válido")
 }
 
-const UTIL: &str = "exportar função dobro(x: inteiro): inteiro {\n    retorna x * 2\n}\n\nexportar função dividir(a: inteiro, b: inteiro): inteiro {\n    retorna a / b\n}\n";
+const UTIL: &str = "exportar função dobro(x: inteiro): inteiro {\n    retorna x * 2;\n}\n\nexportar função dividir(a: inteiro, b: inteiro): inteiro {\n    retorna a / b;\n}\n";
 
 #[test]
 fn le_projeto_em_objeto_ou_lista() {
@@ -57,7 +57,7 @@ fn importar_entre_arquivos_do_projeto() {
         &[
             (
                 "programa.gandr",
-                "importar { dobro } de \"util/contas\"\nescreva(dobro(21))\n",
+                "importar { dobro } de \"util/contas\";\nescreva(dobro(21));\n",
             ),
             ("util/contas.gandr", UTIL),
         ],
@@ -75,7 +75,7 @@ fn erro_de_execucao_em_outro_arquivo_diz_o_arquivo() {
         &[
             (
                 "programa.gandr",
-                "importar { dividir } de \"util\"\nescreva(\"antes\")\nescreva(dividir(1, 0))\n",
+                "importar { dividir } de \"util\";\nescreva(\"antes\");\nescreva(dividir(1, 0));\n",
             ),
             ("util.gandr", UTIL),
         ],
@@ -106,11 +106,11 @@ fn erro_de_compilacao_em_arquivo_importado() {
         &[
             (
                 "programa.gandr",
-                "importar { f } de \"lib\"\nescreva(f())\n",
+                "importar { f } de \"lib\";\nescreva(f());\n",
             ),
             (
                 "lib.gandr",
-                "exportar função f(): inteiro {\n    retorna \"texto\"\n}\n",
+                "exportar função f(): inteiro {\n    retorna \"texto\";\n}\n",
             ),
         ],
     );
@@ -126,7 +126,7 @@ fn erro_de_compilacao_em_arquivo_importado() {
 fn modulo_que_nao_esta_no_projeto() {
     let p = projeto(
         "a.gandr",
-        &[("a.gandr", "importar { x } de \"nao_tem\"\nescreva(x)\n")],
+        &[("a.gandr", "importar { x } de \"nao_tem\";\nescreva(x);\n")],
     );
     let ds = verificar_projeto(&p);
     let d = &ds.lista().unwrap()[0];
@@ -139,10 +139,10 @@ fn verificar_outro_arquivo_como_principal() {
     let p = projeto(
         "programa.gandr",
         &[
-            ("programa.gandr", "escreva(1)\n"),
+            ("programa.gandr", "escreva(1);\n"),
             (
                 "util.gandr",
-                "exportar função f(): inteiro {\n    retorna y\n}\n",
+                "exportar função f(): inteiro {\n    retorna y;\n}\n",
             ),
         ],
     );
@@ -158,7 +158,7 @@ fn rastro_passa_pelos_dois_arquivos() {
         &[
             (
                 "programa.gandr",
-                "importar { dobro } de \"util\"\nvar n = dobro(3)\nescreva(n)\n",
+                "importar { dobro } de \"util\";\nvar n = dobro(3);\nescreva(n);\n",
             ),
             ("util.gandr", UTIL),
         ],
@@ -176,7 +176,7 @@ fn rastro_passa_pelos_dois_arquivos() {
 
 #[test]
 fn abi_de_projeto() {
-    let pj = r#"{"principal": "p.gandr", "arquivos": {"p.gandr": "escreva(7)"}}"#;
+    let pj = r#"{"principal": "p.gandr", "arquivos": {"p.gandr": "escreva(7);"}}"#;
     let ruim = "{";
     unsafe {
         let ler = |r: *mut u8| {
@@ -207,7 +207,7 @@ fn arvore_de_chamadas_em_svg() {
         "fib.gandr",
         &[(
             "fib.gandr",
-            "função fib(n: inteiro): inteiro {\n    se n < 2 { retorna n }\n    retorna fib(n - 1) + fib(n - 2)\n}\nescreva(fib(4))\n",
+            "função fib(n: inteiro): inteiro {\n    se n < 2 { retorna n; }\n    retorna fib(n - 1) + fib(n - 2);\n}\nescreva(fib(4));\n",
         )],
     );
     let r = arvore_chamadas(&p, "", 0);
@@ -219,7 +219,7 @@ fn arvore_de_chamadas_em_svg() {
     let r = arvore_chamadas(&p, "", 3);
     assert!(numero_de(&r, "omitidas") > 0, "{}", r.escrever());
     // com erro de compilação não executa
-    let ruim = projeto("a.gandr", &[("a.gandr", "var x: inteiro = \"a\"\n")]);
+    let ruim = projeto("a.gandr", &[("a.gandr", "var x: inteiro = \"a\";\n")]);
     let r = arvore_chamadas(&ruim, "", 0);
     assert!(r.obter("svg").is_some_and(Json::eh_nulo));
     assert!(!r
@@ -228,13 +228,13 @@ fn arvore_de_chamadas_em_svg() {
         .unwrap_or(&[])
         .is_empty());
     // erro de execução
-    let para = projeto("b.gandr", &[("b.gandr", "var v = [1]\nescreva(v[3])\n")]);
+    let para = projeto("b.gandr", &[("b.gandr", "var v = [1];\nescreva(v[3]);\n")]);
     assert!(texto_de(&arvore_chamadas(&para, "", 0), "erro").contains("parou"));
 }
 
 #[test]
 fn executar_projeto_emite_figuras_do_grafico_no_lugar_do_texto() {
-    let codigo = "importar gráfico\ngráfico.barras({\"a\": 2, \"b\": 1}).título(\"T\").mostrar()\nescreva(\"fim\")\n";
+    let codigo = "importar gráfico;\ngráfico.barras({\"a\": 2, \"b\": 1}).título(\"T\").mostrar();\nescreva(\"fim\");\n";
     let r = executar_projeto(&projeto("main.gandr", &[("main.gandr", codigo)]), "", None);
     // a saída continua em texto, como no terminal (conformidade e exercícios comparam isto)
     let saida = texto_de(&r, "saida");

@@ -1,7 +1,7 @@
 erro[E2035]: `Voo` é uma mescla e não cria objetos
  --> mescla_nao_instancia.gandr:3:14
   |
-3 | var v = novo Voo()
+3 | var v = novo Voo();
   |              ^^^ criação inválida
   |
   = sugestão: use `mescla Voo` numa classe

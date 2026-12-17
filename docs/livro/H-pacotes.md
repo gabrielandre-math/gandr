@@ -10,13 +10,13 @@ O resto da biblioteca fica em **módulos**, que o programa importa. Há três
 formas de importar:
 
 ```gandr
-importar matemática
-importar { mdc, éPrimo } de matemática
-importar estatística como est
+importar matemática;
+importar { mdc, éPrimo } de matemática;
+importar estatística como est;
 
-escreva(matemática.raiz(2.0))
-escreva(mdc(84, 36), éPrimo(97))
-escreva(est.média([7.0, 8.0, 9.5]), est.mediana([3.0, 1.0, 2.0]))
+escreva(matemática.raiz(2.0));
+escreva(mdc(84, 36), éPrimo(97));
+escreva(est.média([7.0, 8.0, 9.5]), est.mediana([3.0, 1.0, 2.0]));
 ```
 
 ```saida

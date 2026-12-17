@@ -3,33 +3,33 @@
 // O heap é uma árvore completa guardada num vetor: os filhos de i ficam em
 // 2i + 1 e 2i + 2. O topo é sempre o menor (ou o maior), e inserir ou tirar
 // custa O(log n).
-importar { Heap, FilaDePrioridade } de estruturas
-importar { ordenarPorHeap } de algoritmos
+importar { Heap, FilaDePrioridade } de estruturas;
+importar { ordenarPorHeap } de algoritmos;
 
-var h = novo Heap<inteiro>()
+var h = novo Heap<inteiro>();
 para x em [7, 2, 9, 4, 1, 8] {
-    h.inserir(x)
-    escreva("inseriu", x, "->", h.itens)
+    h.inserir(x);
+    escreva("inseriu", x, "->", h.itens);
 }
-escreva("topo:", h.topo())
-desenhar(h)
-escreva("tirando em ordem:", h.emOrdem())
+escreva("topo:", h.topo());
+desenhar(h);
+escreva("tirando em ordem:", h.emOrdem());
 
 // construir de baixo para cima é O(n)
-var máx = novo Heap<inteiro>("máximo")
-máx.construir([7, 2, 9, 4, 1, 8])
-escreva("heap máximo:", máx)
+var máx = novo Heap<inteiro>("máximo");
+máx.construir([7, 2, 9, 4, 1, 8]);
+escreva("heap máximo:", máx);
 
 // fila de prioridade: pronto-socorro
-var pronto = novo FilaDePrioridade<texto>()
-pronto.enfileirar("corte leve", 4)
-pronto.enfileirar("febre alta", 1)
-pronto.enfileirar("fratura", 2)
+var pronto = novo FilaDePrioridade<texto>();
+pronto.enfileirar("corte leve", 4);
+pronto.enfileirar("febre alta", 1);
+pronto.enfileirar("fratura", 2);
 enquanto não pronto.vazio() {
-    escreva("atender:", pronto.desenfileirar())
+    escreva("atender:", pronto.desenfileirar());
 }
 
 // heapsort: O(n log n) sem memória extra
-var v = [7, 2, 9, 4, 1, 8]
-ordenarPorHeap(v)
-escreva("heapsort:", v)
+var v = [7, 2, 9, 4, 1, 8];
+ordenarPorHeap(v);
+escreva("heapsort:", v);

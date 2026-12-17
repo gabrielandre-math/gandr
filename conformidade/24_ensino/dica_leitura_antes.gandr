@@ -1,8 +1,8 @@
-var soma: inteiro
+var soma: inteiro;
 para i de 1 até 3 {
-    soma = soma + i
+    soma = soma + i;
 }
-escreva(soma)
-var nome: texto
-nome = "Ana"
-escreva(nome)
+escreva(soma);
+var nome: texto;
+nome = "Ana";
+escreva(nome);

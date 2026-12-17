@@ -62,23 +62,23 @@ const esperar = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 const conta = [
   'exportar classe Conta {',
-  '    titular: texto',
-  '    saldo: real',
+  '    titular: texto;',
+  '    saldo: real;',
   '    depositar(valor: real) {',
-  '        isto.saldo = isto.saldo + valor',
+  '        isto.saldo = isto.saldo + valor;',
   '    }',
   '}',
   '',
 ].join('\n');
 const programa = [
-  'importar { Conta } de "conta"',
+  'importar { Conta } de "conta";',
   'função preco(base: real, taxa: real): real {',
-  '    retorna base + base * taxa',
+  '    retorna base + base * taxa;',
   '}',
-  'var total = preco(100.0, 0.1)',
-  'escreva(total)',
-  'var c = novo Conta()',
-  'c.depositar(total)',
+  'var total = preco(100.0, 0.1);',
+  'escreva(total);',
+  'var c = novo Conta();',
+  'c.depositar(total);',
   '',
 ].join('\n');
 const arquivos = { 'p.gandr': programa, 'conta.gandr': conta };
@@ -156,7 +156,7 @@ confere(v.dom.querySelector('.sem-correcoes')?.getAttribute('aria-label') === 'R
 escolher('Extrair variável');
 await esperar(150);
 let texto = v.state.doc.toString();
-confere(/var \w+ = base \* taxa\n\s+retorna base \+ \w+/.test(texto), 'extrair variável troca o código', texto.split('\n').slice(1, 5));
+confere(/var \w+ = base \* taxa;\n\s+retorna base \+ \w+;/.test(texto), 'extrair variável troca o código', texto.split('\n').slice(1, 5));
 const s = v.state.selection.main;
 const nomeNovo = v.state.sliceDoc(s.from, s.to);
 confere(/^\w+$/.test(nomeNovo) && texto.includes(`var ${nomeNovo} = base * taxa`), 'o nome novo fica selecionado', nomeNovo);
@@ -165,14 +165,14 @@ v.dom.querySelector('.sem-renomear input')?.dispatchEvent(new w.KeyboardEvent('k
 await esperar(50);
 
 // Envolver com: a linha do escreva dentro de um se
-selecionar('escreva(total)');
+selecionar('escreva(total);');
 T.acoesAqui('envolver');
 await esperar(120);
 confere(menu()[0] === 'Envolver com se' && menu().includes('Envolver com tente / pegue'), 'Envolver com lista se, laços e tente', menu());
 escolher('Envolver com se');
 await esperar(100);
 texto = v.state.doc.toString();
-confere(/se \(?verdadeiro\)? \{\n\s+escreva\(total\)\n\}/.test(texto) || /se [^\n]*\{\n\s+escreva\(total\)\n\}/.test(texto), 'envolver com se põe a linha dentro do bloco', texto.split('\n').slice(4, 9));
+confere(/se \(?verdadeiro\)? \{\n\s+escreva\(total\);\n\}/.test(texto) || /se [^\n]*\{\n\s+escreva\(total\);\n\}/.test(texto), 'envolver com se põe a linha dentro do bloco', texto.split('\n').slice(4, 9));
 const sel2 = v.state.selection.main;
 confere(sel2.from !== sel2.to, 'a condição do se fica selecionada para digitar', v.state.sliceDoc(sel2.from, sel2.to));
 
@@ -183,7 +183,7 @@ await esperar(120);
 confere(v.dom.querySelector('.sem-correcao') === null, 'sem nada para envolver o menu não abre');
 
 // Alt+Enter: correções e refatorações separadas por uma linha
-T.substituirTexto(programa + 'var dobro = calcular(total)\n', 0);
+T.substituirTexto(programa + 'var dobro = calcular(total);\n', 0);
 await esperar(200);
 selecionar('calcular', 0, 2);
 T.corrigirAqui();
@@ -196,7 +196,7 @@ texto = v.state.doc.toString();
 confere(/função calcular\(total: real\)/.test(texto), 'criar função a partir do uso escreve a função com o parâmetro tipado', texto.split('\n').slice(-6));
 
 // Alt+Enter mostra a divisa quando há correção e refatoração juntas
-T.substituirTexto('var x = 1 + 2\nescreva(x + y)\n', 0);
+T.substituirTexto('var x = 1 + 2;\nescreva(x + y);\n', 0);
 await esperar(200);
 selecionar('x + y', 1, 4);
 T.corrigirAqui();
@@ -217,14 +217,14 @@ confere(menu().includes('Gerar construtor') && menu().includes('Gerar paraTexto(
 escolher('Gerar construtor');
 await esperar(100);
 texto = v.state.doc.toString();
-confere(/construtor\(titular: texto, saldo: real\) \{\n\s+isto\.titular = titular\n\s+isto\.saldo = saldo/.test(texto), 'gerar construtor escreve os campos no construtor', texto);
+confere(/construtor\(titular: texto, saldo: real\) \{\n\s+isto\.titular = titular;\n\s+isto\.saldo = saldo;/.test(texto), 'gerar construtor escreve os campos no construtor', texto);
 v.dispatch({ selection: { anchor: 0 } });
 
 // Gerar fora de classe só avisa
 ativo = 'p.gandr';
 T.substituirTexto(programa, 0);
 await esperar(200);
-selecionar('escreva(total)', 0);
+selecionar('escreva(total);', 0);
 T.acoesAqui('gerar');
 await esperar(120);
 confere(v.dom.querySelector('.sem-correcao') === null, 'fora de classe Gerar não abre menu');

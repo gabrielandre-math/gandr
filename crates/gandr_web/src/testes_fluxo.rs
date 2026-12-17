@@ -40,7 +40,7 @@ fn texto_de(p: &Pedacos) -> String {
 #[test]
 fn milhoes_de_linhas_vao_em_lotes_e_a_resposta_volta_sem_a_saida() {
     let p = ouvir();
-    let codigo = "var v: inteiro[] = []\npara i de 1 até 200000 {\n    v.adicionar(i)\n}\npara cada x em v {\n    escreva(x)\n}\nescreva(\"fim\")\n";
+    let codigo = "var v: inteiro[] = [];\npara i de 1 até 200000 {\n    v.adicionar(i);\n}\npara cada x em v {\n    escreva(x);\n}\nescreva(\"fim\");\n";
     let r = executar_interativo(&ProjetoWeb::de_um(codigo), "", &[], false, None);
     desligar();
     assert!(
@@ -70,7 +70,7 @@ fn eco_da_resposta_e_texto_vao_na_ordem() {
             Resposta::Linha("Ana".into())
         }))
     });
-    let codigo = "escreva(\"nome? \")\nvar n = leia()\nescreva(\"oi, ${n}\")\n";
+    let codigo = "escreva(\"nome? \");\nvar n = leia();\nescreva(\"oi, ${n}\");\n";
     let r = executar_interativo(&ProjetoWeb::de_um(codigo), "", &[], true, None);
     desligar();
     assert!(
@@ -92,7 +92,7 @@ fn eco_da_resposta_e_texto_vao_na_ordem() {
 #[test]
 fn erro_no_meio_manda_o_que_foi_escrito_antes() {
     let p = ouvir();
-    let codigo = "escreva(\"antes\")\nvar v = [1]\nescreva(v[5])\n";
+    let codigo = "escreva(\"antes\");\nvar v = [1];\nescreva(v[5]);\n";
     let r = executar_interativo(&ProjetoWeb::de_um(codigo), "", &[], false, None);
     desligar();
     assert!(r.obter("erro").is_some_and(|e| !e.eh_nulo()));
@@ -102,7 +102,7 @@ fn erro_no_meio_manda_o_que_foi_escrito_antes() {
 #[test]
 fn desligada_continua_como_antes() {
     desligar();
-    let r = executar_interativo(&ProjetoWeb::de_um("escreva(1)\n"), "", &[], false, None);
+    let r = executar_interativo(&ProjetoWeb::de_um("escreva(1);\n"), "", &[], false, None);
     assert_eq!(r.obter("saida").and_then(Json::texto), Some("1\n"));
     assert_eq!(r.obter("transmitido").and_then(Json::logico), Some(false));
 }
@@ -110,7 +110,7 @@ fn desligada_continua_como_antes() {
 #[test]
 fn figura_vai_como_pedaco_proprio() {
     let p = ouvir();
-    let codigo = "escreva(\"a\")\ndesenhar([3, 1, 2])\nescreva(\"b\")\n";
+    let codigo = "escreva(\"a\");\ndesenhar([3, 1, 2]);\nescreva(\"b\");\n";
     let r = executar_interativo(&ProjetoWeb::de_um(codigo), "", &[], false, None);
     desligar();
     assert!(
