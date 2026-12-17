@@ -452,6 +452,37 @@ const banco = readFileSync(join(web, 'dist', 'exemplos', 'poo', 'banco.gandr'), 
   confere(posConta && posConta.x === m1.x && posConta.y === m1.y && posConta.l >= m1.l, 'Conta fica onde o aluno deixou e cresce para caber os membros', { conta: posConta, antes: m1 });
   confere(!!doc.querySelector('.uml-conteudo .uml-italico'), 'Conta abstrata sai em itálico');
 
+  // diagrama de classes automático (ao executar, salvar e abrir a aba)
+  principal.texto = banco + '\nclasse Agencia {\n    nome: texto;\n}\n';
+  await c.atualizarClasses();
+  d = await guardado();
+  confere(d.nos.some((n) => n.nome === 'Agencia'), 'automático: a classe nova do código aparece sem apertar Gerar', d.nos.map((n) => n.nome));
+  const contaAuto = d.nos.find((n) => n.nome === 'Conta');
+  confere(contaAuto && contaAuto.x === posConta.x && contaAuto.y === posConta.y, 'automático: as posições arrumadas à mão ficam', contaAuto);
+  ferramenta('classe').click();
+  await espera(30);
+  await clicar(lousa(), 40, 900);
+  d = await guardado();
+  const aMao = d.nos.find((n) => n.forma === 'classe' && !['Agencia', 'Conta', 'ContaCorrente', 'ContaPoupanca', 'Dinheiro', 'Banco'].includes(n.nome) && !banco.includes(`classe ${n.nome}`));
+  confere(!!aMao, 'automático: pôr uma classe à mão', d.nos.map((n) => n.nome));
+  principal.texto = banco + '\nclasse Agencia {\n    nome: texto;\n';
+  await c.atualizarClasses();
+  const comErro = await guardado();
+  confere(comErro.nos.some((n) => n.nome === 'Agencia') && comErro.nos.length === d.nos.length, 'automático: com erro de sintaxe o último diagrama fica', comErro.nos.map((n) => n.nome));
+  confere(!doc.querySelector('.erro-diagrama'), 'automático: o erro não abre aviso na aba');
+  principal.texto = banco;
+  await c.atualizarClasses();
+  d = await guardado();
+  confere(!d.nos.some((n) => n.nome === 'Agencia'), 'automático: a classe que saiu do código sai do diagrama', d.nos.map((n) => n.nome));
+  confere(aMao && d.nos.some((n) => n.nome === aMao.nome), 'automático: a classe desenhada à mão fica', d.nos.map((n) => n.nome));
+  // com a aba fechada o diagrama também acompanha
+  est.setState({ diagramaEscolha: 'uml:sequencia' });
+  await espera(150);
+  principal.texto = banco + '\nclasse Agencia {\n    nome: texto;\n}\n';
+  await c.atualizarClasses();
+  confere((c.textoUml('classes') || '').includes('"Agencia"'), 'automático: com a aba fechada o diagrama de classes também acompanha');
+  principal.texto = banco;
+
   // diagrama de sequência pela execução, com foco no saque
   est.setState({ diagramaEscolha: 'uml:sequencia' });
   await espera(150);

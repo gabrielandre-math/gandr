@@ -590,6 +590,56 @@ export function juntar(antigo: Diagrama | null, novo: Diagrama): Diagrama {
   return r;
 }
 
+export const chaveDoNo = (n: No) => `${n.forma}\u0000${n.nome}`;
+
+/**
+ * Atualização automática (ao executar, salvar ou abrir a aba): junta como o
+ * `juntar`, mas o que a pessoa desenhou à mão e não veio de nenhum gerar
+ * (`gerados` são as chaves do último gerar) fica, com as ligações dele.
+ * Só sai o que veio do código e deixou de existir nele.
+ */
+export function juntarAuto(antigo: Diagrama | null, novo: Diagrama, gerados: Set<string>): Diagrama {
+  const r = juntar(antigo, novo);
+  if (!antigo || antigo.tipo !== novo.tipo) return r;
+  const ficam = new Set(r.nos.map(chaveDoNo));
+  const manuais = antigo.nos.filter((n) => !ficam.has(chaveDoNo(n)) && !gerados.has(chaveDoNo(n)));
+  if (!manuais.length) return r;
+  // ids do antigo para os do resultado: os gerados pela chave, os manuais com id novo se colidir
+  const ids = new Map<string, string>();
+  const porChave = new Map(r.nos.map((n) => [chaveDoNo(n), n.id]));
+  for (const n of antigo.nos) {
+    const id = porChave.get(chaveDoNo(n));
+    if (id) ids.set(n.id, id);
+  }
+  for (const n of manuais) {
+    const c = structuredClone(n);
+    if (r.nos.some((x) => x.id === c.id) || r.ligacoes.some((g) => g.id === c.id)) c.id = novoId(r, 'e');
+    ids.set(n.id, c.id);
+    r.nos.push(c);
+  }
+  for (const n of manuais) {
+    const novoNo = r.nos.find((x) => x.id === ids.get(n.id))!;
+    if (novoNo.pai) {
+      const p = ids.get(novoNo.pai);
+      if (p) novoNo.pai = p;
+      else delete novoNo.pai;
+    }
+  }
+  const ehManual = new Set(manuais.map((n) => n.id));
+  for (const g of antigo.ligacoes) {
+    if (!ehManual.has(g.de) && !ehManual.has(g.para)) continue;
+    const de = ids.get(g.de);
+    const para = ids.get(g.para);
+    if (!de || !para) continue;
+    const c = structuredClone(g);
+    c.de = de;
+    c.para = para;
+    if (r.nos.some((x) => x.id === c.id) || r.ligacoes.some((x) => x.id === c.id)) c.id = novoId(r, 'r');
+    r.ligacoes.push(c);
+  }
+  return r;
+}
+
 // ===== JSON =========================================================================================
 
 const texto = (v: unknown, padrao = '') => (typeof v === 'string' ? v : padrao);
