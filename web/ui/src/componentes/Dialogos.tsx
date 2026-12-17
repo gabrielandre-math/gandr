@@ -12,6 +12,8 @@ import { X, Copy, Check, ChevronDown, FolderOpen, Trash2, Palette, SquareCode, B
 import { useEstado, definir, ler, type Dialogo, type ProvedorIa, type ContasIa, type TimbreDigitacao } from '../estado';
 import * as c from '../controle';
 import { nomeDeArquivo } from '../util';
+import { comparar, contar, ladoALado, type LinhaLado } from '../diferenca';
+import type { Versao } from '../historico';
 import { Botao, BotaoIcone, Escolha } from './ui';
 import { NIVEIS_IA, guardarChave, apagarChave, buscarModelos, garantirModelo, provedorPronto, esforcosDoModelo, esforcoAtual, mudarModelo, mudarEsforco, opcoesDeModelo, ROTULO_ESFORCO, entrarChatGpt, cancelarEntrada, sairChatGpt, abrirUsoDoChatGpt, conferirClaudeCode } from '../ia';
 import { NATIVO } from '../nativo';
@@ -1159,11 +1161,120 @@ function DialogoAssinatura() {
   );
 }
 
+// ----- histórico local --------------------------------------------------------------------
+
+function quandoFoi(ms: number) {
+  const d = new Date(ms);
+  const hoje = new Date();
+  const ontem = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - 1);
+  const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  if (d.toDateString() === hoje.toDateString()) return `hoje, ${hora}`;
+  if (d.toDateString() === ontem.toDateString()) return `ontem, ${hora}`;
+  return `${d.toLocaleDateString('pt-BR')}, ${hora}`;
+}
+
+/** Linhas lado a lado com só 3 linhas iguais em volta de cada mudança. */
+function comContexto(linhas: LinhaLado[], contexto = 3) {
+  const mostrar = linhas.map(() => false);
+  linhas.forEach((l, i) => {
+    if (l.tipo === 'igual') return;
+    for (let j = Math.max(0, i - contexto); j <= Math.min(linhas.length - 1, i + contexto); j++) mostrar[j] = true;
+  });
+  const saida: (LinhaLado | { pulo: number })[] = [];
+  let pulo = 0;
+  linhas.forEach((l, i) => {
+    if (mostrar[i]) {
+      if (pulo) saida.push({ pulo });
+      pulo = 0;
+      saida.push(l);
+    } else pulo++;
+  });
+  if (pulo) saida.push({ pulo });
+  return saida;
+}
+
+function DialogoHistorico() {
+  const atual = useEstado((s) => (s.dialogo?.tipo === 'historico' ? s.dialogo : null));
+  const d = useUltimo(atual) as Extract<Dialogo, { tipo: 'historico' }> | null;
+  const [versoes, setVersoes] = useState<Versao[] | null>(null);
+  const [escolhida, setEscolhida] = useState(0);
+  const [inteiro, setInteiro] = useState(false);
+  const [textoAgora, setTextoAgora] = useState('');
+  useEffect(() => {
+    if (!atual) return;
+    setVersoes(null);
+    setEscolhida(0);
+    setTextoAgora(c.textoDoArquivo(atual.arquivo));
+    void c.listarHistorico(atual.arquivo).then((v) => {
+      const agora = c.textoDoArquivo(atual.arquivo);
+      // a versão igual ao texto de agora não ajuda a comparar
+      const lista = v.filter((x, i) => !(i === 0 && x.texto === agora));
+      setVersoes(lista);
+    });
+  }, [atual?.arquivo, !!atual]);
+  const v = versoes?.[escolhida];
+  const trechos = useMemo(() => (v ? comparar(v.texto, textoAgora) : []), [v, textoAgora]);
+  const linhas = useMemo(() => ladoALado(trechos), [trechos]);
+  const vistas = useMemo(() => (inteiro ? linhas : comContexto(linhas)), [linhas, inteiro]);
+  const conta = contar(trechos);
+  return (
+    <Janela aberta={!!atual} aoFechar={fechar} titulo={`Histórico local de ${d?.arquivo ?? ''}`} largura="xg" id="janelaHistorico" descricao="Uma versão a cada vez que o arquivo muda (as mudanças de um mesmo minuto ficam juntas). À esquerda a versão escolhida, à direita o arquivo agora.">
+      {versoes && versoes.length === 0 && <p className="nota" id="historicoVazio">Ainda não há versões antigas deste arquivo. Elas aparecem aqui conforme você edita.</p>}
+      {versoes && versoes.length > 0 && (
+        <div className="historico">
+          <ol className="historico-lista" aria-label="Versões">
+            {versoes.map((x, i) => {
+              const cx = i === escolhida ? conta : null;
+              return (
+                <li key={x.id ?? i}>
+                  <button type="button" className={`historico-versao ${i === escolhida ? 'escolhida' : ''}`} aria-current={i === escolhida} onClick={() => setEscolhida(i)}>
+                    <span className="historico-quando">{quandoFoi(x.quando)}</span>
+                    {x.rotulo && <span className="historico-rotulo">{x.rotulo}</span>}
+                    {cx && (
+                      <span className="historico-conta">
+                        <span className="posto">+{cx.postas}</span> <span className="tirado">-{cx.tiradas}</span>
+                      </span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+          <div className="historico-comparacao">
+            <div className="historico-barra">
+              <span className="nota">
+                {conta.postas || conta.tiradas ? `${conta.postas} ${conta.postas === 1 ? 'linha entrou' : 'linhas entraram'} e ${conta.tiradas} ${conta.tiradas === 1 ? 'saiu' : 'saíram'} desde esta versão.` : 'Igual ao arquivo de agora.'}
+              </span>
+              <Botao variante="fantasma" tamanho="p" aria-pressed={inteiro} onClick={() => setInteiro(!inteiro)}>{inteiro ? 'Só as mudanças' : 'Arquivo inteiro'}</Botao>
+              <Botao variante="primario" tamanho="p" id="btRestaurarVersao" disabled={!v || (!conta.postas && !conta.tiradas)} onClick={() => d && v && c.restaurarVersao(d.arquivo, v)}>Restaurar esta versão</Botao>
+            </div>
+            <div className="historico-diff" role="table" aria-label="Comparação">
+              {vistas.map((l, i) =>
+                'pulo' in l ? (
+                  <div key={i} className="diff-pulo" role="row">{l.pulo} {l.pulo === 1 ? 'linha igual' : 'linhas iguais'}</div>
+                ) : (
+                  <div key={i} className={`diff-linha ${l.tipo}`} role="row">
+                    <span className="diff-n">{l.a?.n ?? ''}</span>
+                    <span className="diff-lado a">{l.a?.texto ?? ''}</span>
+                    <span className="diff-n">{l.b?.n ?? ''}</span>
+                    <span className="diff-lado b">{l.b?.texto ?? ''}</span>
+                  </div>
+                ),
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </Janela>
+  );
+}
+
 export function Dialogos() {
   return (
     <>
       <DialogoNome />
       <DialogoProjetos />
+      <DialogoHistorico />
       <DialogoCompartilhar />
       <DialogoTraducao />
       <DialogoPreferencias />

@@ -30,6 +30,10 @@ vai até a próxima; `Shift+F8` volta. Com o botão direito na marca, ou
 Observar, no painel de memória, as expressões que você escrever mostram o
 valor a cada passo, e o mouse parado num nome mostra o valor dele.
 
+Cada arquivo guarda as versões salvas no próprio navegador. Em Histórico
+local, no menu da aba, você compara qualquer versão com o texto atual, lado a
+lado, e restaura a que quiser; `Ctrl+Z` desfaz a restauração.
+
 ## Memória
 
 A aba Memória desenha a pilha de chamadas à esquerda e o montão à direita,
