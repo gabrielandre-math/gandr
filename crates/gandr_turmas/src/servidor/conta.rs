@@ -13,13 +13,16 @@
 //! - `GET convites` e `POST convites` `{papel}`: convites de um professor;
 //! - `GET senha/link?codigo=` e `POST senha/link` `{codigo, senha}`: o link de
 //!   primeiro acesso ou de senha nova, que o terminal gera;
-//! - `GET turmas`: as turmas da conta.
+//! - `turmas`, `turma/...` e `convite/usar`: as turmas da plataforma (veja o
+//!   módulo `turma`).
 //!
 //! Errar a senha 5 vezes com o mesmo e-mail, ou 30 vezes do mesmo endereço de
 //! rede, bloqueia novas tentativas por 15 minutos (429).
 
 use super::*;
 use crate::contas::{self, Conta};
+
+mod turma;
 
 /// A janela das tentativas de entrar que falharam, em segundos.
 pub(super) const JANELA_DE_TENTATIVAS: i64 = 15 * 60;
@@ -297,10 +300,7 @@ impl Servidor {
                         "o convite expirou ou já foi usado; peça outro a quem convidou",
                     )
                 })?;
-                ok(Json::objeto()
-                    .com("papel", c.papel.as_str())
-                    .com("convidado_por", c.convidado_por.as_str())
-                    .com("expira", c.expira))
+                ok(c.json())
             }
             ("POST", "convite/aceitar") => {
                 let j = corpo(p)?;
@@ -381,11 +381,7 @@ impl Servidor {
                     .remove(&format!("email:{}", conta.email));
                 self.abrir_sessao_de(&conta)
             }
-            ("GET", "turmas") => {
-                self.exigir_sessao(p)?;
-                ok(Json::objeto().com("turmas", Vec::<Json>::new()))
-            }
-            _ => Err(falha(404, "rota desconhecida")),
+            _ => self.rota_de_turma(p, rota),
         }
     }
 }

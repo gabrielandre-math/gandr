@@ -144,7 +144,7 @@ fn erro(e: rusqlite::Error) -> String {
     format!("banco das contas: {e}")
 }
 
-fn conta_da_linha(r: &rusqlite::Row) -> rusqlite::Result<Conta> {
+pub(crate) fn conta_da_linha(r: &rusqlite::Row) -> rusqlite::Result<Conta> {
     Ok(Conta {
         id: r.get(0)?,
         nome: r.get(1)?,
@@ -168,6 +168,27 @@ pub struct Convite {
     pub papel: String,
     pub convidado_por: String,
     pub expira: i64,
+    /// A turma do Gandr em que o convite põe a pessoa (convite de turma).
+    pub turma: Option<String>,
+    pub turma_titulo: Option<String>,
+    /// O e-mail para quem o convite foi feito (lista de alunos), se houver.
+    pub email: Option<String>,
+    pub nome: Option<String>,
+    pub matricula: Option<String>,
+}
+
+impl Convite {
+    pub fn json(&self) -> Json {
+        let opcional = |v: &Option<String>| v.as_deref().map(Json::from).unwrap_or(Json::Nulo);
+        Json::objeto()
+            .com("papel", self.papel.as_str())
+            .com("convidado_por", self.convidado_por.as_str())
+            .com("expira", self.expira)
+            .com("turma", opcional(&self.turma))
+            .com("turma_titulo", opcional(&self.turma_titulo))
+            .com("email", opcional(&self.email))
+            .com("nome", opcional(&self.nome))
+    }
 }
 
 const CONTA: &str = "SELECT id, nome, email, papel FROM conta";
@@ -347,18 +368,27 @@ impl Banco {
             .map_err(erro)
     }
 
-    /// Um convite que ainda vale e não foi usado.
+    /// Um convite que ainda vale e não foi usado (o de turma, só se a turma
+    /// não estiver arquivada).
     pub fn convite(&self, resumo: &str, agora: i64) -> Option<Convite> {
         self.c()
             .query_row(
-                "SELECT v.papel, c.nome, v.expira FROM convite v JOIN conta c ON c.id = v.criado_por
-                 WHERE v.resumo = ?1 AND v.usado IS NULL AND v.expira > ?2",
+                "SELECT v.papel, c.nome, v.expira, v.turma, t.titulo, v.email, v.nome, v.matricula
+                 FROM convite v JOIN conta c ON c.id = v.criado_por
+                 LEFT JOIN turma t ON t.id = v.turma
+                 WHERE v.resumo = ?1 AND v.usado IS NULL AND v.expira > ?2
+                   AND (v.turma IS NULL OR (t.id IS NOT NULL AND t.arquivada IS NULL))",
                 params![resumo, agora],
                 |r| {
                     Ok(Convite {
                         papel: r.get(0)?,
                         convidado_por: r.get(1)?,
                         expira: r.get(2)?,
+                        turma: r.get(3)?,
+                        turma_titulo: r.get(4)?,
+                        email: r.get(5)?,
+                        nome: r.get(6)?,
+                        matricula: r.get(7)?,
                     })
                 },
             )
@@ -367,7 +397,9 @@ impl Banco {
             .flatten()
     }
 
-    /// Cria a conta do convite e gasta o convite, tudo ou nada.
+    /// Cria a conta do convite e gasta o convite, tudo ou nada. O convite de
+    /// turma já põe a conta na turma; o de lista de alunos só vale para o
+    /// e-mail da lista.
     pub fn aceitar_convite(
         &self,
         resumo: &str,
@@ -376,36 +408,52 @@ impl Banco {
         senha: &str,
         agora: i64,
     ) -> Result<i64, String> {
+        let convite = self
+            .convite(resumo, agora)
+            .ok_or("o convite expirou ou já foi usado; peça outro a quem convidou")?;
+        if let Some(e) = &convite.email {
+            if e != email {
+                return Err(format!(
+                    "este convite é para o e-mail {e}; use esse e-mail ou peça outro convite"
+                ));
+            }
+        }
         let mut c = self.c();
         let t = c.transaction().map_err(erro)?;
-        let papel: String = t
-            .query_row(
-                "SELECT papel FROM convite WHERE resumo = ?1 AND usado IS NULL AND expira > ?2",
-                params![resumo, agora],
-                |r| r.get(0),
-            )
-            .optional()
-            .map_err(erro)?
-            .ok_or("o convite expirou ou já foi usado; peça outro a quem convidou")?;
         let existe: bool = t
             .query_row("SELECT 1 FROM conta WHERE email = ?1", [email], |_| Ok(()))
             .optional()
             .map_err(erro)?
             .is_some();
         if existe {
-            return Err("este e-mail já tem conta; entre com ele".into());
+            return Err("este e-mail já tem conta; entre com ele e abra o convite de novo".into());
         }
         t.execute(
             "INSERT INTO conta (nome, email, senha, papel, criada) VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![nome, email, senha, papel, agora],
+            params![nome, email, senha, convite.papel, agora],
         )
         .map_err(erro)?;
         let id = t.last_insert_rowid();
-        t.execute(
-            "UPDATE convite SET usado = ?2 WHERE resumo = ?1",
-            params![resumo, id],
-        )
-        .map_err(erro)?;
+        let gasto = t
+            .execute(
+                "UPDATE convite SET usado = ?2 WHERE resumo = ?1 AND usado IS NULL",
+                params![resumo, id],
+            )
+            .map_err(erro)?;
+        if gasto != 1 {
+            return Err("o convite expirou ou já foi usado; peça outro a quem convidou".into());
+        }
+        if let Some(turma) = &convite.turma {
+            crate::turmas::por_na_turma(
+                &t,
+                turma,
+                id,
+                nome,
+                &convite.papel,
+                convite.matricula.as_deref(),
+                agora,
+            )?;
+        }
         t.commit().map_err(erro)?;
         Ok(id)
     }
@@ -415,7 +463,8 @@ impl Banco {
         let c = self.c();
         let Ok(mut q) = c.prepare(
             "SELECT papel, criado, expira FROM convite
-             WHERE criado_por = ?1 AND usado IS NULL AND expira > ?2 ORDER BY criado DESC",
+             WHERE criado_por = ?1 AND turma IS NULL AND usado IS NULL AND expira > ?2
+             ORDER BY criado DESC",
         ) else {
             return Vec::new();
         };
