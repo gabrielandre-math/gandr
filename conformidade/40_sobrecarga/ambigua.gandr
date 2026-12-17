@@ -1,0 +1,10 @@
+#nível poo
+classe Conta {
+    somar(a: inteiro, b: real): real {
+        retorna a + b;
+    }
+    somar(a: real, b: inteiro): real {
+        retorna a + b;
+    }
+}
+escreva(novo Conta().somar(1, 2));

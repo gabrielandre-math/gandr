@@ -415,6 +415,15 @@ impl Emissor<'_> {
     }
 
     /// Nome de um método no alvo (operadores viram os métodos especiais).
+    /// Nome traduzido de um método: o das versões extras de uma sobrecarga
+    /// vira `area_real`, porque Python e JavaScript não têm sobrecarga.
+    pub fn nome_metodo_de(&self, f: &Funcao, nome: &str) -> String {
+        match self.a.metodos_internos.get(&f.id) {
+            Some(interno) => self.atributo(&nome_de_versao(interno)),
+            None => self.nome_metodo(nome),
+        }
+    }
+
     pub fn nome_metodo(&self, nome: &str) -> String {
         if nome == "construtor" {
             return if self.py {
@@ -1304,6 +1313,23 @@ impl Emissor<'_> {
                 }
             }
         }
+        // versão de um método sobrecarregado: cada versão tem um nome próprio
+        if let Some(interno) = self.a.sobrecargas.get(&e.id).cloned() {
+            let nome = self.atributo(&nome_de_versao(&interno));
+            match &funcao.tipo {
+                ExprK::Membro { objeto, .. } => {
+                    let o = self.exp(objeto, P_PRIM);
+                    let a = self.argumentos(e.id, args, true);
+                    return (format!("{o}.{nome}({})", a.join(", ")), P_PRIM);
+                }
+                ExprK::Super { .. } if !interno.starts_with("construtor") => {
+                    let a = self.argumentos(e.id, args, true);
+                    let s = if self.py { "super()" } else { "super" };
+                    return (format!("{s}.{nome}({})", a.join(", ")), P_PRIM);
+                }
+                _ => {}
+            }
+        }
         // classe chamada como função: construção
         let construcao = matches!(self.tipo(funcao), Tipo::Classe(_));
         let f = match &funcao.tipo {
@@ -1671,4 +1697,17 @@ pub fn nomes_params(assinatura: &str) -> Vec<String> {
             (!n.is_empty()).then(|| n.to_string())
         })
         .collect()
+}
+
+/// `area(real, inteiro)` vira `area_real_inteiro`.
+pub(crate) fn nome_de_versao(interno: &str) -> String {
+    let mut s = String::new();
+    for ch in interno.chars() {
+        if ch.is_alphanumeric() {
+            s.push(ch);
+        } else if !s.ends_with('_') {
+            s.push('_');
+        }
+    }
+    s.trim_end_matches('_').to_string()
 }

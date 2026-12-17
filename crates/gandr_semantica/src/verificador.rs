@@ -27,6 +27,7 @@ mod paralelo;
 mod poo;
 mod poo_expr;
 mod redefinicoes;
+mod sobrecarga;
 mod visualizar;
 pub use padroes::{chave_padrao, padrao_de_caso, InfoPadrao};
 pub use poo::{
@@ -180,6 +181,15 @@ pub struct Analise {
     pub memorizar: HashSet<Id>,
     /// Construtores que precisam chamar o da classe mãe antes do corpo (pelo id da função).
     pub super_implicito: HashMap<Id, u32>,
+    /// Nome interno do construtor da mãe chamado sozinho, quando não é o
+    /// `construtor` (a versão sem parâmetros de um construtor sobrecarregado).
+    pub super_implicito_nome: HashMap<Id, String>,
+    /// Nome interno do método ou construtor escolhido entre as versões de uma
+    /// sobrecarga, pelo id da chamada (ou do `novo`).
+    pub sobrecargas: HashMap<Id, String>,
+    /// Nome interno de cada método declarado que é uma versão extra de uma
+    /// sobrecarga, pelo id da função.
+    pub metodos_internos: HashMap<Id, String>,
     /// Métodos de extensão declarados: global da função, pelo id da função.
     pub extensoes: HashMap<Id, u32>,
     /// Chamadas de métodos de extensão: global da função, pelo id da chamada.

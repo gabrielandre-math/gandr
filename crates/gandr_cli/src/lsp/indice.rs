@@ -177,6 +177,21 @@ pub fn membro_do_tipo(
     }
 }
 
+/// Declaração da versão de um método sobrecarregado pelo nome interno escolhido.
+fn versao_do_tipo(ctx: &Contexto, t: &Tipo, interno: &str) -> Option<Span> {
+    let info = match t {
+        Tipo::Objeto(rc) | Tipo::Classe(rc) => ctx.classes.get(rc.id as usize)?,
+        Tipo::Opcional(t) => return versao_do_tipo(ctx, t, interno),
+        _ => return None,
+    };
+    let lista = if matches!(t, Tipo::Classe(_)) {
+        &info.metodos_estaticos
+    } else {
+        &info.metodos
+    };
+    lista.iter().find(|m| m.interno == interno).map(|m| m.span)
+}
+
 /// Receptor dos métodos embutidos para um tipo.
 pub fn receptor_de(t: &Tipo) -> Option<Receptor> {
     Some(match t {
@@ -234,6 +249,8 @@ struct Coletor<'a> {
     apelidos: HashMap<u32, String>,
     /// Fim do bloco atual (para o escopo das variáveis).
     fins: Vec<u32>,
+    /// Versão escolhida pela sobrecarga para o membro chamado a seguir.
+    versao: Option<String>,
 }
 
 impl Coletor<'_> {
@@ -908,7 +925,11 @@ impl Coletor<'_> {
                 self.expr(c);
             }
             ExprK::Chamada { funcao, args } => {
+                if matches!(funcao.tipo, ExprK::Membro { .. }) {
+                    self.versao = self.a.sobrecargas.get(&e.id).cloned();
+                }
                 self.expr(funcao);
+                self.versao = None;
                 self.args(args);
             }
             ExprK::Membro {
@@ -916,6 +937,7 @@ impl Coletor<'_> {
                 nome,
                 span_nome,
             } => {
+                let versao = self.versao.take();
                 self.expr(objeto);
                 if let Some(t) = self.tipo_expr(objeto.id) {
                     self.receptores.insert(span_nome.inicio, t);
@@ -935,7 +957,11 @@ impl Coletor<'_> {
                 let Some(t) = self.tipo_expr(objeto.id) else {
                     return;
                 };
-                if let Some((span, ..)) = membro_do_tipo(self.ctx, &t, nome) {
+                if let Some(span) = versao.and_then(|v| versao_do_tipo(self.ctx, &t, &v)) {
+                    if valido(span) {
+                        self.usar(*span_nome, Alvo::Decl(span.inicio));
+                    }
+                } else if let Some((span, ..)) = membro_do_tipo(self.ctx, &t, nome) {
                     if valido(span) {
                         self.usar(*span_nome, Alvo::Decl(span.inicio));
                     }
@@ -1024,6 +1050,7 @@ pub fn indexar(an: &Analisado) -> Indice {
             receptores: HashMap::new(),
             apelidos: HashMap::new(),
             fins: Vec::new(),
+            versao: None,
         };
         let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             for i in &m.arvore.instrucoes {

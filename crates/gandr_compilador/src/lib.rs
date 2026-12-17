@@ -959,7 +959,13 @@ impl<'a> Compilador<'a> {
         if let (Some(&g), Some(isto)) = (self.a.super_implicito.get(&f.id), f.params.first()) {
             self.emitir(Op::CarregaGlobal(g), f.span);
             self.carregar_local(isto.decl.id, f.span);
-            self.chama_super_construtor(f.span);
+            let nome = self
+                .a
+                .super_implicito_nome
+                .get(&f.id)
+                .cloned()
+                .unwrap_or_else(|| "construtor".to_string());
+            self.chama_super_construtor(&nome, f.span);
         }
         match &f.corpo {
             CorpoFuncao::Bloco(b) => {
@@ -1034,11 +1040,8 @@ impl<'a> Compilador<'a> {
         self.emitir(Op::Pop, span);
     }
 
-    fn chama_super_construtor(&mut self, span: Span) {
-        let c = self
-            .f()
-            .proto
-            .constante(Constante::Texto(Txt::from("construtor")));
+    fn chama_super_construtor(&mut self, nome: &str, span: Span) {
+        let c = self.f().proto.constante(Constante::Texto(Txt::from(nome)));
         self.emitir(Op::ChamaSuper(c, 0), span);
         self.emitir(Op::Pop, span);
     }
@@ -1286,7 +1289,16 @@ impl<'a> Compilador<'a> {
                     _ => self.expr(funcao),
                 }
                 let n = self.argumentos(e.id, args);
-                self.emitir(Op::Chama(n as u8), span);
+                // `Classe(args)` com o construtor sobrecarregado
+                match self.a.sobrecargas.get(&e.id).cloned() {
+                    Some(nome) if nome != "construtor" => {
+                        let c = self.f().proto.constante(Constante::Texto(Txt::from(nome)));
+                        self.emitir(Op::ChamaConstrutor(c, n as u8), span);
+                    }
+                    _ => {
+                        self.emitir(Op::Chama(n as u8), span);
+                    }
+                }
             }
             ExprK::Membro { objeto, nome, .. } => self.membro(e, objeto, nome),
             ExprK::Conjunto(_) | ExprK::Novo { .. } | ExprK::Super { .. } | ExprK::Eh { .. } => {
