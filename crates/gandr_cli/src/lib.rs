@@ -25,6 +25,7 @@ pub mod desempenho;
 pub mod desenhos;
 pub mod dialeto;
 pub mod doctest;
+pub mod documentar;
 pub mod executavel;
 pub mod exercicio;
 pub mod fluxo_vivo;
