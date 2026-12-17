@@ -1,37 +1,37 @@
 #nível poo
 
 classe Conta {
-    titular: texto
-    protegido saldo: real = 0.0
+    titular: texto;
+    protegido saldo: real = 0.0;
 
     construtor(titular: texto) {
-        isto.titular = titular
+        isto.titular = titular;
     }
 
     depositar(valor: real) {
-        se valor <= 0 { falhar novo ErroDeValor("valor inválido") }
-        isto.saldo += valor
+        se valor <= 0 { falhar novo ErroDeValor("valor inválido"); }
+        isto.saldo += valor;
     }
 
     obter extrato: texto {
-        retorna "${isto.titular}: R$ ${formatar(isto.saldo, casas: 2)}"
+        retorna "${isto.titular}: R$ ${formatar(isto.saldo, casas: 2)}";
     }
 }
 
 classe Poupanca herda Conta {
-    taxa: real
+    taxa: real;
 
     construtor(titular: texto, taxa: real) {
-        super.construtor(titular)
-        isto.taxa = taxa
+        super.construtor(titular);
+        isto.taxa = taxa;
     }
 
     renderJuros() {
-        isto.saldo += isto.saldo * isto.taxa
+        isto.saldo += isto.saldo * isto.taxa;
     }
 }
 
-var p = novo Poupanca("Ana", 0.01)
-p.depositar(150.0)
-p.renderJuros()
-escreva(p.extrato)
+var p = novo Poupanca("Ana", 0.01);
+p.depositar(150.0);
+p.renderJuros();
+escreva(p.extrato);

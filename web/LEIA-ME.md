@@ -489,8 +489,8 @@ no `gandr.wasm`, no navegador, e a saída aparece logo depois dele.
 <script src="gandr-script.js"></script>
 
 <script type="text/gandr" data-entrada="Ana">
-  var nome = leia()
-  escreva("Olá, " + nome + "!")
+  var nome = leia();
+  escreva("Olá, " + nome + "!");
 </script>
 ```
 

@@ -794,7 +794,8 @@ pub(super) fn instrucoes_selecionadas<'a>(
             melhor = Some((prof, p.to_vec(), total));
         }
     });
-    let (_, p, total) = melhor?;
+    let (_, p, mut total) = melhor?;
+    total.fim = com_ponto_e_virgula(c.texto, total.fim as usize) as u32;
     // A seleção não pode ter nada além dessas instruções (comentários à parte).
     let (ai, bi) = aparado(c.texto, a, b);
     if (total.inicio as usize) > ai.max(la) && !c.texto[ai..total.inicio as usize].trim().is_empty()
@@ -891,6 +892,7 @@ fn funcao_das_instrucoes(c: &Ctx, a: usize, b: usize) -> Vec<Acao> {
         }
         _ => (cham, pre),
     };
+    let linha = format!("{linha}{FIM}");
     let titulo = if l.classe.is_some() {
         "Extrair método"
     } else {

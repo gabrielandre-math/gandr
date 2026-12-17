@@ -1,3 +1,3 @@
 // espera: saída diferente da esperada, na linha 1: esperava "Olá, Ana!", veio "Olá, Ana"
-var nome = leia()
-escreva("Olá, ${nome}")
+var nome = leia();
+escreva("Olá, ${nome}");

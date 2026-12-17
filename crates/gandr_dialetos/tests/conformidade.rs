@@ -52,7 +52,7 @@ fn com_semente(codigo: &str) -> String {
     let mut s = String::new();
     for (i, l) in linhas.iter().enumerate() {
         if i == pos {
-            s.push_str("aleatório.semente(2026)\n");
+            s.push_str("aleatório.semente(2026);\n");
         }
         s.push_str(l);
         s.push('\n');

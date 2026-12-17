@@ -1,6 +1,6 @@
-var produto = leia()
-var quantidade = leia.inteiro()
-var preco = leia.real()
-var total = quantidade * preco
-escreva("Produto: ${produto}")
-escreva("Total: R$ ${total:.2}")
+var produto = leia();
+var quantidade = leia.inteiro();
+var preco = leia.real();
+var total = quantidade * preco;
+escreva("Produto: ${produto}");
+escreva("Total: R$ ${total:.2}");

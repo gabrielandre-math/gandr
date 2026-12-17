@@ -1,7 +1,7 @@
 erro[E2003]: tipo incompatível na atribuição
  --> atribuir_subclasse.gandr:5:15
   |
-5 | var g: Gato = a
+5 | var g: Gato = a;
   |        ----   ^ este valor é Animal
   |        |
   |        a variável é Gato

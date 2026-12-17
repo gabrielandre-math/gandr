@@ -1,33 +1,33 @@
 // Um arquivo que não é PNG nem Netpbm dá E3088; um pixel fora da imagem, E3007.
-importar imagens
-importar arquivos
-var img = imagens.Imagem(3, 2)
+importar imagens;
+importar arquivos;
+var img = imagens.Imagem(3, 2);
 tente {
-    img.obter(3, 0)
+    img.obter(3, 0);
 } pegue (erro: Erro) {
-    escreva(erro.mensagem)
+    escreva(erro.mensagem);
 }
 tente {
-    imagens.deTexto("P2 2 1 255 0 300")
+    imagens.deTexto("P2 2 1 255 0 300");
 } pegue (erro: Erro) {
-    escreva(erro.mensagem)
+    escreva(erro.mensagem);
 }
 tente {
-    imagens.Imagem(0, 5)
+    imagens.Imagem(0, 5);
 } pegue (erro: Erro) {
-    escreva(erro.mensagem)
+    escreva(erro.mensagem);
 }
 tente {
-    img.definir(0, 0, "azul piscina")
+    img.definir(0, 0, "azul piscina");
 } pegue (erro: Erro) {
-    escreva(erro.mensagem)
+    escreva(erro.mensagem);
 }
-arquivos.escrever("falso.png", "isto não é uma imagem")
+arquivos.escrever("falso.png", "isto não é uma imagem");
 tente {
-    imagens.ler("falso.png")
+    imagens.ler("falso.png");
 } pegue (erro: Erro) {
-    escreva(erro.mensagem)
+    escreva(erro.mensagem);
 }
-arquivos.remover("falso.png")
+arquivos.remover("falso.png");
 // sem tente, o erro para o programa
-imagens.deTexto("P5 2 2 255 ab")
+imagens.deTexto("P5 2 2 255 ab");

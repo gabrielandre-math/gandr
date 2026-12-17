@@ -23,34 +23,34 @@ pilha em pé:
 ```gandr
 @visualizar(como: "pilha")
 classe Pilha<T> {
-    itens: T[] = []
+    itens: T[] = [];
 
     empilhar(x: T) {
-        isto.itens.adicionar(x)
+        isto.itens.adicionar(x);
     }
 
     desempilhar(): T {
         se isto.itens.vazio() {
-            falhar ErroDeValor("pilha vazia")
+            falhar ErroDeValor("pilha vazia");
         }
-        retorna isto.itens.removerÚltimo()
+        retorna isto.itens.removerÚltimo();
     }
 
     topo(): T {
-        retorna isto.itens.último()
+        retorna isto.itens.último();
     }
 
     vazia(): lógico {
-        retorna isto.itens.vazio()
+        retorna isto.itens.vazio();
     }
 }
 
-var p = novo Pilha<texto>()
-p.empilhar("a")
-p.empilhar("b")
-p.empilhar("c")
-desenhar(p)
-escreva(p.desempilhar(), p.topo())
+var p = novo Pilha<texto>();
+p.empilhar("a");
+p.empilhar("b");
+p.empilhar("c");
+desenhar(p);
+escreva(p.desempilhar(), p.topo());
 ```
 
 ```saida
@@ -70,22 +70,22 @@ Cada abertura é empilhada; cada fechamento precisa casar com o topo.
 
 ```gandr
 função balanceado(expr: texto): lógico {
-    var pilha: caractere[] = []
-    var pares = {`)`: `(`, `]`: `[`, `}`: `{`}
+    var pilha: caractere[] = [];
+    var pares = {`)`: `(`, `]`: `[`, `}`: `{`};
     para cada c em expr {
         se c == `(` ou c == `[` ou c == `{` {
-            pilha.adicionar(c)
+            pilha.adicionar(c);
         } senão se pares.contém(c) {
             se pilha.vazio() ou pilha.removerÚltimo() != pares[c] {
-                retorna falso
+                retorna falso;
             }
         }
     }
-    retorna pilha.vazio()
+    retorna pilha.vazio();
 }
 
 para cada ex em ["(a + b) * [c - d]", "((x)", "{[()]}", "(]"] {
-    escreva(ex, "->", balanceado(ex))
+    escreva(ex, "->", balanceado(ex));
 }
 ```
 
@@ -103,27 +103,27 @@ Na notação pós-fixa (polonesa reversa), o operador vem depois dos operandos:
 
 ```gandr
 função avaliar(expr: texto): real {
-    var pilha: real[] = []
+    var pilha: real[] = [];
     para cada símbolo em expr.dividir(" ") {
         escolha símbolo {
             caso "+", "-", "*", "/": {
-                var b = pilha.removerÚltimo()
-                var a = pilha.removerÚltimo()
+                var b = pilha.removerÚltimo();
+                var a = pilha.removerÚltimo();
                 escolha símbolo {
-                    caso "+": pilha.adicionar(a + b)
-                    caso "-": pilha.adicionar(a - b)
-                    caso "*": pilha.adicionar(a * b)
-                    padrão: pilha.adicionar(a / b)
+                    caso "+": pilha.adicionar(a + b);
+                    caso "-": pilha.adicionar(a - b);
+                    caso "*": pilha.adicionar(a * b);
+                    padrão: pilha.adicionar(a / b);
                 }
             }
-            padrão: pilha.adicionar(real(símbolo))
+            padrão: pilha.adicionar(real(símbolo));
         }
     }
-    retorna pilha.removerÚltimo()
+    retorna pilha.removerÚltimo();
 }
 
-escreva(avaliar("3 4 + 2 *"))
-escreva(avaliar("5 1 2 + 4 * + 3 -"))
+escreva(avaliar("3 4 + 2 *"));
+escreva(avaliar("5 1 2 + 4 * + 3 -"));
 ```
 
 ```saida
@@ -147,47 +147,47 @@ formas de fazer melhor:
 
 ```gandr
 classe FilaCircular {
-    itens: inteiro[]
-    início: inteiro = 0
-    quantidade: inteiro = 0
+    itens: inteiro[];
+    início: inteiro = 0;
+    quantidade: inteiro = 0;
 
     construtor(capacidade: inteiro) {
-        isto.itens = vetor(capacidade, 0)
+        isto.itens = vetor(capacidade, 0);
     }
 
     entrar(x: inteiro) {
         se isto.quantidade == tamanho(isto.itens) {
-            falhar ErroDeValor("fila cheia")
+            falhar ErroDeValor("fila cheia");
         }
-        var fim = (isto.início + isto.quantidade) % tamanho(isto.itens)
-        isto.itens[fim] = x
-        isto.quantidade += 1
+        var fim = (isto.início + isto.quantidade) % tamanho(isto.itens);
+        isto.itens[fim] = x;
+        isto.quantidade += 1;
     }
 
     sair(): inteiro {
         se isto.quantidade == 0 {
-            falhar ErroDeValor("fila vazia")
+            falhar ErroDeValor("fila vazia");
         }
-        var x = isto.itens[isto.início]
-        isto.início = (isto.início + 1) % tamanho(isto.itens)
-        isto.quantidade -= 1
-        retorna x
+        var x = isto.itens[isto.início];
+        isto.início = (isto.início + 1) % tamanho(isto.itens);
+        isto.quantidade -= 1;
+        retorna x;
     }
 }
 
-var f = novo FilaCircular(3)
-f.entrar(1)
-f.entrar(2)
-f.entrar(3)
-escreva(f.sair(), f.sair())
-f.entrar(4)
-f.entrar(5)
-escreva(f.itens, "início:", f.início)
-escreva(f.sair(), f.sair(), f.sair())
+var f = novo FilaCircular(3);
+f.entrar(1);
+f.entrar(2);
+f.entrar(3);
+escreva(f.sair(), f.sair());
+f.entrar(4);
+f.entrar(5);
+escreva(f.itens, "início:", f.início);
+escreva(f.sair(), f.sair(), f.sair());
 tente {
-    f.sair()
+    f.sair();
 } pegue (erro: ErroDeValor) {
-    escreva(erro.mensagem)
+    escreva(erro.mensagem);
 }
 ```
 
@@ -204,16 +204,16 @@ tinham ficado livres. As duas operações custam O(1).
 ### Aplicação: simulação de atendimento
 
 ```gandr
-var fila: texto[] = []
-var eventos = ["chega Ana", "chega Bia", "atende", "chega Caio", "atende", "atende", "atende"]
+var fila: texto[] = [];
+var eventos = ["chega Ana", "chega Bia", "atende", "chega Caio", "atende", "atende", "atende"];
 para cada ev em eventos {
     se ev.começaCom("chega") {
-        fila.adicionar(ev.fatiar(6, tamanho(ev)))
-        escreva(ev, "| fila:", fila)
+        fila.adicionar(ev.fatiar(6, tamanho(ev)));
+        escreva(ev, "| fila:", fila);
     } senão se fila.vazio() {
-        escreva("ninguém para atender")
+        escreva("ninguém para atender");
     } senão {
-        escreva("atendendo", fila.remover(0), "| fila:", fila)
+        escreva("atendendo", fila.remover(0), "| fila:", fila);
     }
 }
 ```
@@ -237,27 +237,27 @@ erro E3009, com explicação:
 
 ```gandr
 #nível estruturas
-importar { Pilha, Fila, Deque } de estruturas
+importar { Pilha, Fila, Deque } de estruturas;
 
-var p = novo Pilha<inteiro>()
-p.empilhar(1)
-p.empilhar(2)
-p.empilhar(3)
-desenhar(p)
-escreva(p.desempilhar(), p.tamanho())
+var p = novo Pilha<inteiro>();
+p.empilhar(1);
+p.empilhar(2);
+p.empilhar(3);
+desenhar(p);
+escreva(p.desempilhar(), p.tamanho());
 
-var f = novo Fila<texto>()
-f.enfileirar("Ana")
-f.enfileirar("Bia")
-desenhar(f)
-escreva(f.desenfileirar(), f.tamanho())
+var f = novo Fila<texto>();
+f.enfileirar("Ana");
+f.enfileirar("Bia");
+desenhar(f);
+escreva(f.desenfileirar(), f.tamanho());
 
-var d = novo Deque<inteiro>()
-d.inserirNoFim(2)
-d.inserirNoInício(1)
-d.inserirNoFim(3)
-escreva(d)
-escreva(d.removerDoInício(), d.removerDoFim(), d)
+var d = novo Deque<inteiro>();
+d.inserirNoFim(2);
+d.inserirNoInício(1);
+d.inserirNoFim(3);
+escreva(d);
+escreva(d.removerDoInício(), d.removerDoFim(), d);
 ```
 
 ```saida
@@ -279,17 +279,17 @@ Deque[1, 2, 3]
 
 ```gandr erro
 #nível estruturas
-importar { Pilha } de estruturas
+importar { Pilha } de estruturas;
 
-var p = novo Pilha<inteiro>()
-escreva(p.desempilhar())
+var p = novo Pilha<inteiro>();
+escreva(p.desempilhar());
 ```
 
 ```erro
 erro[E3009]: ErroDeEstrutura: desempilhar de uma pilha vazia
  --> programa.gandr:5:9
   |
-5 | escreva(p.desempilhar())
+5 | escreva(p.desempilhar());
   |         ^^^^^^^^^^^^^^^ o erro aconteceu aqui
   |
   = pilha de chamadas (a mais recente primeiro):
@@ -307,23 +307,23 @@ uma pilha para os restos.
 
 ```gandr
 função converter(n: inteiro, base: inteiro): texto {
-    var dígitos = "0123456789ABCDEF"
-    var pilha: caractere[] = []
+    var dígitos = "0123456789ABCDEF";
+    var pilha: caractere[] = [];
     se n == 0 {
-        retorna "0"
+        retorna "0";
     }
     enquanto n > 0 {
-        pilha.adicionar(dígitos[n % base])
-        n = n / base
+        pilha.adicionar(dígitos[n % base]);
+        n = n / base;
     }
-    var r = ""
+    var r = "";
     enquanto não pilha.vazio() {
-        r += texto(pilha.removerÚltimo())
+        r += texto(pilha.removerÚltimo());
     }
-    retorna r
+    retorna r;
 }
 
-escreva(converter(10, 2), converter(255, 16), converter(64, 8))
+escreva(converter(10, 2), converter(255, 16), converter(64, 8));
 ```
 
 ```saida

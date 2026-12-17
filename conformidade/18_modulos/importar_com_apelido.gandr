@@ -1,4 +1,4 @@
 #nível poo
-importar { áreaCírculo como área, Ponto como P } de "_modulos/geometria"
-escreva(área(10))
-escreva(novo P(1, 2).x)
+importar { áreaCírculo como área, Ponto como P } de "_modulos/geometria";
+escreva(área(10));
+escreva(novo P(1, 2).x);

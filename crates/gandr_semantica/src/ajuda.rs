@@ -35,133 +35,133 @@ macro_rules! palavras {
 
 palavras! {
     "var" ["variável"] => "Declara uma variável. O tipo pode ser escrito ou deduzido do valor.",
-        "var idade: inteiro = 20\nvar nome = \"Ana\"";
+        "var idade: inteiro = 20;\nvar nome = \"Ana\";";
     "const" ["constante", "fixo"] => "Declara uma constante: o valor não pode mudar depois.",
-        "const PI = 3.14159";
+        "const PI = 3.14159;";
     "função" ["funcao"] => "Declara uma função (com nome) ou cria uma função anônima.",
-        "função dobro(x: inteiro): inteiro {\n    retorna x * 2\n}\nvar triplo = (x) => x * 3";
+        "função dobro(x: inteiro): inteiro {\n    retorna x * 2;\n}\nvar triplo = (x) => x * 3;";
     "retorna" ["retornar"] => "Termina a função e devolve um valor para quem chamou.",
-        "função maior(a: inteiro, b: inteiro): inteiro {\n    se a > b { retorna a }\n    retorna b\n}";
+        "função maior(a: inteiro, b: inteiro): inteiro {\n    se a > b { retorna a; }\n    retorna b;\n}";
     "se" => "Executa o bloco só se a condição for verdadeira. Pode ter `senão` e `senão se`.",
-        "se nota >= 7 {\n    escreva(\"aprovado\")\n} senão {\n    escreva(\"reprovado\")\n}";
+        "se nota >= 7 {\n    escreva(\"aprovado\");\n} senão {\n    escreva(\"reprovado\");\n}";
     "senão" ["senao"] => "Parte do `se` que executa quando a condição é falsa.",
-        "se x > 0 { escreva(\"positivo\") } senão se x < 0 { escreva(\"negativo\") } senão { escreva(\"zero\") }";
+        "se x > 0 { escreva(\"positivo\"); } senão se x < 0 { escreva(\"negativo\"); } senão { escreva(\"zero\"); }";
     "então" ["entao"] => "Abre o bloco do `se` no estilo do VisuAlg, fechado com `fimse` (as chaves também valem).",
-        "se nota >= 7 então\n    escreva(\"aprovado\")\nsenão\n    escreva(\"reprovado\")\nfimse";
+        "se nota >= 7 então\n    escreva(\"aprovado\");\nsenão\n    escreva(\"reprovado\");\nfimse";
     "fimse" => "Fecha o `se ... então` no estilo do VisuAlg.",
-        "se x > 0 então\n    escreva(\"positivo\")\nfimse";
+        "se x > 0 então\n    escreva(\"positivo\");\nfimse";
     "fimpara" => "Fecha o `para ... faça` no estilo do VisuAlg.",
-        "para i de 1 até 3 faça\n    escreva(i)\nfimpara";
+        "para i de 1 até 3 faça\n    escreva(i);\nfimpara";
     "fimenquanto" => "Fecha o `enquanto ... faça` no estilo do VisuAlg.",
-        "var i = 0\nenquanto i < 3 faça\n    i += 1\nfimenquanto";
+        "var i = 0;\nenquanto i < 3 faça\n    i += 1;\nfimenquanto";
     "fimescolha" => "Fecha o `escolha` no estilo do VisuAlg, sem chaves.",
-        "escolha dia\n    caso 1\n        escreva(\"domingo\")\n    outrocaso\n        escreva(\"outro dia\")\nfimescolha";
+        "escolha dia\n    caso 1\n        escreva(\"domingo\");\n    outrocaso\n        escreva(\"outro dia\");\nfimescolha";
     "enquanto" => "Repete o bloco enquanto a condição for verdadeira (testa antes de cada volta).",
-        "var i = 0\nenquanto i < 3 {\n    escreva(i)\n    i += 1\n}";
+        "var i = 0;\nenquanto i < 3 {\n    escreva(i);\n    i += 1;\n}";
     "fazer" ["faça", "faca"] => "Repete o bloco e testa a condição no fim: o bloco roda pelo menos uma vez. Depois de `para` e `enquanto`, abre o corpo no estilo do VisuAlg (`para i de 1 até 3 faça ... fimpara`).",
-        "var x = 0\nfazer {\n    x = leia.inteiro(\"valor: \")\n} enquanto x < 0";
+        "var x = 0;\nfazer {\n    x = leia.inteiro(\"valor: \");\n} enquanto x < 0;";
     "repita" ["repetir"] => "Repete o bloco até a condição ficar verdadeira (testa no fim). Sem chaves, como no VisuAlg: `repita ... até condição`.",
-        "var i = 0\nrepita {\n    i += 1\n} até i == 5";
+        "var i = 0;\nrepita {\n    i += 1;\n} até i == 5;";
     "até" ["ate"] => "Fim do `para i de A até B` (incluído) e condição de parada do `repita`.",
-        "para i de 1 até 10 { escreva(i) }";
+        "para i de 1 até 10 { escreva(i); }";
     "para" => "Repete para cada número de um intervalo ou para cada elemento de uma coleção.",
-        "para i de 1 até 10 passo 2 { escreva(i) }\npara cada nome em nomes { escreva(nome) }";
+        "para i de 1 até 10 passo 2 { escreva(i); }\npara cada nome em nomes { escreva(nome); }";
     "cada" => "Usado em `para cada x em coleção`: percorre os elementos.",
-        "para cada (chave, valor) em notas { escreva(chave, valor) }";
+        "para cada (chave, valor) em notas { escreva(chave, valor); }";
     "em" => "Percorre uma coleção no `para` e testa pertinência numa expressão.",
-        "para x em [1, 2, 3] { escreva(x) }\nse 3 em v { escreva(\"tem 3\") }";
+        "para x em [1, 2, 3] { escreva(x); }\nse 3 em v { escreva(\"tem 3\"); }";
     "de" => "Começo do `para i de A até B` e origem do `importar { ... } de módulo`.",
-        "para i de 0 até 9 { }\nimportar { raiz } de matemática";
+        "para i de 0 até 9 { }\nimportar { raiz } de matemática;";
     "passo" => "Quanto o `para` soma ao contador a cada volta (1 se omitido; pode ser negativo).",
-        "para i de 10 até 0 passo -2 { escreva(i) }";
+        "para i de 10 até 0 passo -2 { escreva(i); }";
     "escolha" ["escolher"] => "Compara um valor com vários casos e executa o primeiro que casar.",
-        "escolha dia {\n    caso 1, 7: escreva(\"fim de semana\")\n    caso 2..=6: escreva(\"dia útil\")\n    padrão: escreva(\"inválido\")\n}";
+        "escolha dia {\n    caso 1, 7: escreva(\"fim de semana\");\n    caso 2..=6: escreva(\"dia útil\");\n    padrão: escreva(\"inválido\");\n}";
     "caso" => "Um ramo do `escolha`: valores, intervalos ou variantes de enumeração.",
-        "escolha resposta {\n    caso \"s\", \"S\": escreva(\"sim\")\n    padrão: escreva(\"não\")\n}";
+        "escolha resposta {\n    caso \"s\", \"S\": escreva(\"sim\");\n    padrão: escreva(\"não\");\n}";
     "padrão" ["padrao", "outrocaso"] => "Ramo do `escolha` que executa quando nenhum caso casou (`outrocaso` no estilo do VisuAlg).",
-        "escolha x {\n    caso 1: escreva(\"um\")\n    padrão: escreva(\"outro\")\n}";
+        "escolha x {\n    caso 1: escreva(\"um\");\n    padrão: escreva(\"outro\");\n}";
     "sustar" => "Sai do laço imediatamente (o `break` de outras linguagens).",
-        "para cada x em v {\n    se x < 0 { sustar }\n}";
+        "para cada x em v {\n    se x < 0 { sustar; }\n}";
     "continua" ["continuar"] => "Pula o resto desta volta do laço e vai para a próxima.",
-        "para i de 1 até 10 {\n    se i % 2 == 0 { continua }\n    escreva(i)\n}";
-    "verdadeiro" => "Valor lógico verdadeiro.", "var pronto = verdadeiro";
-    "falso" => "Valor lógico falso.", "var pronto = falso";
+        "para i de 1 até 10 {\n    se i % 2 == 0 { continua; }\n    escreva(i);\n}";
+    "verdadeiro" => "Valor lógico verdadeiro.", "var pronto = verdadeiro;";
+    "falso" => "Valor lógico falso.", "var pronto = falso;";
     "nulo" => "Ausência de valor. Só cabe em tipos opcionais (`T?`).",
-        "var achado: inteiro? = nulo\nescreva(achado ?? 0)";
+        "var achado: inteiro? = nulo;\nescreva(achado ?? 0);";
     "e" => "E lógico: verdadeiro se os dois lados forem verdadeiros (o segundo só é avaliado se preciso).",
-        "se idade >= 18 e temCarteira { escreva(\"pode dirigir\") }";
+        "se idade >= 18 e temCarteira { escreva(\"pode dirigir\"); }";
     "ou" => "Ou lógico: verdadeiro se algum lado for verdadeiro.",
-        "se dia == 1 ou dia == 7 { escreva(\"fim de semana\") }";
+        "se dia == 1 ou dia == 7 { escreva(\"fim de semana\"); }";
     "não" ["nao"] => "Negação lógica. Também forma `não em`, `não contém` e `não é`.",
-        "se não lista.vazio() { escreva(lista[0]) }";
+        "se não lista.vazio() { escreva(lista[0]); }";
     "contém" ["contem"] => "Testa se uma coleção ou texto contém um elemento.",
-        "se nomes contém \"Ana\" { escreva(\"achei\") }";
+        "se nomes contém \"Ana\" { escreva(\"achei\"); }";
     "é" => "Testa o tipo de um valor (`x é Tipo`, `x não é Tipo`).",
-        "se forma é Círculo { escreva(forma.raio) }";
+        "se forma é Círculo { escreva(forma.raio); }";
     "tipo de" => "Devolve o nome do tipo de um valor, como texto.",
-        "escreva(tipo de 3.5)   // real";
+        "escreva(tipo de 3.5);   // real";
     "asserção" ["assercao"] => "Para o programa com erro se a condição for falsa.",
-        "asserção total >= 0, \"o total não pode ser negativo\"";
+        "asserção total >= 0, \"o total não pode ser negativo\";";
     "classe" => "Declara uma classe: campos (dados) e métodos (comportamento).",
-        "classe Conta {\n    privado saldo: real = 0\n    depositar(valor: real) { isto.saldo += valor }\n}";
+        "classe Conta {\n    privado saldo: real = 0;\n    depositar(valor: real) { isto.saldo += valor; }\n}";
     "interface" => "Declara um contrato: métodos que as classes que a implementam precisam ter.",
-        "interface Forma {\n    área(): real\n}";
+        "interface Forma {\n    área(): real;\n}";
     "registro" => "Classe só de dados, imutável, com igualdade por valor.",
-        "registro Ponto { x: real, y: real }\nvar p = novo Ponto(1, 2)";
+        "registro Ponto { x: real, y: real }\nvar p = novo Ponto(1, 2);";
     "enumeração" ["enumeracao"] => "Tipo com um conjunto fixo de variantes, que podem carregar dados.",
         "enumeração Cor { Vermelho, Verde, Azul }";
     "mescla" => "Grupo de métodos que várias classes podem incluir (`classe A mescla M`).",
-        "mescla Saudável {\n    saudar() { escreva(\"olá\") }\n}";
+        "mescla Saudável {\n    saudar() { escreva(\"olá\"); }\n}";
     "extensão" ["extensao"] => "Acrescenta métodos a um tipo que já existe.",
-        "extensão texto {\n    gritar(): texto { retorna isto.maiúsculo() + \"!\" }\n}";
+        "extensão texto {\n    gritar(): texto { retorna isto.maiúsculo() + \"!\"; }\n}";
     "novo" => "Cria um objeto de uma classe, chamando o construtor.",
-        "var c = novo Conta(\"Ana\")";
+        "var c = novo Conta(\"Ana\");";
     "isto" => "Dentro de um método, o objeto cujo método está rodando.",
-        "classe Conta {\n    saldo: real = 0\n    depositar(valor: real) { isto.saldo += valor }\n}";
+        "classe Conta {\n    saldo: real = 0;\n    depositar(valor: real) { isto.saldo += valor; }\n}";
     "super" => "Chama a versão da classe mãe de um método ou construtor.",
-        "classe Cachorro herda Animal {\n    construtor(nome: texto) { super.construtor(nome) }\n}";
+        "classe Cachorro herda Animal {\n    construtor(nome: texto) { super.construtor(nome); }\n}";
     "herda" => "Diz de qual classe mãe a classe herda campos e métodos.",
         "classe Cachorro herda Animal { }";
     "implementa" => "Diz quais interfaces a classe cumpre.",
-        "classe Quadrado implementa Forma {\n    lado: real = 1\n    área(): real { retorna isto.lado * isto.lado }\n}";
+        "classe Quadrado implementa Forma {\n    lado: real = 1;\n    área(): real { retorna isto.lado * isto.lado; }\n}";
     "construtor" => "Método que prepara um objeto novo; roda no `novo`.",
-        "classe Conta {\n    titular: texto\n    construtor(titular: texto) { isto.titular = titular }\n}";
-    "público" ["publico"] => "Membro visível em qualquer lugar (é o padrão).", "classe Conta {\n    público titular: texto = \"\"\n}";
-    "privado" => "Membro visível só dentro da própria classe.", "classe Conta {\n    privado saldo: real = 0\n}";
-    "protegido" => "Membro visível na classe e nas classes filhas.", "classe Conta {\n    protegido nível: inteiro = 1\n}";
+        "classe Conta {\n    titular: texto;\n    construtor(titular: texto) { isto.titular = titular; }\n}";
+    "público" ["publico"] => "Membro visível em qualquer lugar (é o padrão).", "classe Conta {\n    público titular: texto = \"\";\n}";
+    "privado" => "Membro visível só dentro da própria classe.", "classe Conta {\n    privado saldo: real = 0;\n}";
+    "protegido" => "Membro visível na classe e nas classes filhas.", "classe Conta {\n    protegido nível: inteiro = 1;\n}";
     "estático" ["estatico"] => "Membro da classe, não de cada objeto.",
-        "classe Conta {\n    estático total: inteiro = 0\n}\nescreva(Conta.total)";
+        "classe Conta {\n    estático total: inteiro = 0;\n}\nescreva(Conta.total);";
     "abstrata" ["abstrato"] => "Classe que não pode ser criada com `novo`, ou método sem corpo que as filhas precisam escrever.",
-        "classe abstrata Forma {\n    abstrato área(): real\n}";
+        "classe abstrata Forma {\n    abstrato área(): real;\n}";
     "final" => "Classe que não pode ter filhas, ou método que as filhas não podem redefinir.",
         "classe final Moeda { }";
     "operador" => "Redefine um operador para objetos da classe.",
-        "registro Vetor2 {\n    x: real, y: real\n    operador +(o: Vetor2): Vetor2 { retorna novo Vetor2(isto.x + o.x, isto.y + o.y) }\n}";
+        "registro Vetor2 {\n    x: real, y: real;\n    operador +(o: Vetor2): Vetor2 { retorna novo Vetor2(isto.x + o.x, isto.y + o.y); }\n}";
     "obter" => "Acessor: um campo calculado, lido como se fosse campo.",
-        "classe Conta {\n    privado saldo: real = 0\n    obter saldoAtual: real { retorna isto.saldo }\n}";
+        "classe Conta {\n    privado saldo: real = 0;\n    obter saldoAtual: real { retorna isto.saldo; }\n}";
     "definir" => "Acessor de escrita: roda quando alguém atribui ao campo.",
-        "classe Conta {\n    privado lim: real = 0\n    obter limite: real { retorna isto.lim }\n    definir limite(v: real) { se v >= 0 { isto.lim = v } }\n}";
+        "classe Conta {\n    privado lim: real = 0;\n    obter limite: real { retorna isto.lim; }\n    definir limite(v: real) { se v >= 0 { isto.lim = v; } }\n}";
     "tente" ["tentar"] => "Executa um bloco e, se acontecer um erro, desvia para o `pegue`.",
-        "tente {\n    var n = inteiro(leia())\n} pegue (erro: ErroDeConversão) {\n    escreva(\"não é número\")\n}";
+        "tente {\n    var n = inteiro(leia());\n} pegue (erro: ErroDeConversão) {\n    escreva(\"não é número\");\n}";
     "pegue" ["pegar"] => "Trata um erro lançado dentro do `tente`.",
-        "tente { usar() } pegue (erro) { escreva(erro.mensagem) }";
+        "tente { usar(); } pegue (erro) { escreva(erro.mensagem); }";
     "finalmente" => "Bloco do `tente` que sempre roda, com ou sem erro.",
-        "tente { usar() } finalmente { fechar() }";
-    "falhar" => "Lança um erro.", "falhar ErroDeValor(\"valor inválido\")";
+        "tente { usar(); } finalmente { fechar(); }";
+    "falhar" => "Lança um erro.", "falhar ErroDeValor(\"valor inválido\");";
     "tendo" => "Usa um recurso e chama `finalizar()` dele no fim, mesmo com erro.",
-        "tendo novo Conexão(\"banco\") como c {\n    c.enviar(\"olá\")\n}   // c.finalizar() roda no fim";
+        "tendo novo Conexão(\"banco\") como c {\n    c.enviar(\"olá\");\n}   // c.finalizar() roda no fim";
     "como" => "Dá outro nome numa importação ou no `tendo`.",
-        "importar tudo como m de matemática";
+        "importar tudo como m de matemática;";
     "importar" => "Traz nomes de outro arquivo ou de um módulo padrão.",
-        "importar { raiz, pi } de matemática\nimportar \"geometria.gandr\"";
+        "importar { raiz, pi } de matemática;\nimportar \"geometria.gandr\";";
     "exportar" => "Torna uma declaração visível para quem importar o arquivo.",
-        "exportar função área(r: real): real { retorna 3.14 * r * r }";
+        "exportar função área(r: real): real { retorna 3.14 * r * r; }";
     "tudo" => "Importa todos os nomes exportados por um módulo.",
-        "importar tudo como g de geometria";
+        "importar tudo como g de geometria;";
     "medir" => "Roda o bloco e devolve um registro `Medição` com o que ele fez: comparações, trocas, atribuições, acessos, chamadas, alocações, passos e tempo (ms).",
-        "var r = medir {\n    v.ordenar()\n}\nescreva(r.comparações, r.trocas, r.passos)";
+        "var r = medir {\n    v.ordenar();\n};\nescreva(r.comparações, r.trocas, r.passos);";
     "contar operações" ["contar"] => "Roda o bloco para cada tamanho, escreve a tabela n x operações com um gráfico de barras e estima a ordem de crescimento.",
-        "contar operações(n) para n em [100, 1000, 10000] {\n    buscaLinear(gerarVetor(n), -1)\n}";
+        "contar operações(n) para n em [100, 1000, 10000] {\n    buscaLinear(gerarVetor(n), -1);\n}";
     "#nível" ["nivel", "nível"] => "Diretiva do topo do arquivo: escolhe o nível da disciplina (algoritmos1, algoritmos2, poo, estruturas, completo).",
         "#nível algoritmos1";
     "#dicas" ["dicas"] => "Diretiva do topo do arquivo: liga ou desliga dicas pedagógicas pelo código, ou muda a gravidade delas (erro ou aviso).",
@@ -169,13 +169,13 @@ palavras! {
     "#formas" ["formas"] => "Diretiva do topo do arquivo: aceita só a forma imperativa das palavras (retorna, escolha, tente), só a infinitiva (retornar, escolher, tentar) ou as duas (ambas, o padrão).",
         "#formas imperativa";
     "@pura" ["pura"] => "Decorador de função ou método: o verificador recusa mudar variáveis de fora, alterar o conteúdo dos parâmetros, escrever, ler e depender do relógio ou de sorteio.",
-        "@pura\nfunção dobro(x: inteiro): inteiro { retorna x * 2 }";
+        "@pura\nfunção dobro(x: inteiro): inteiro { retorna x * 2; }";
     "@complexidade" => "Decorador de função ou método: anota a complexidade (notação O entre aspas), que aparece na `ajuda` da função.",
-        "@complexidade(\"O(n)\")\nfunção soma(v: inteiro[]): inteiro { retorna v.somar() }";
+        "@complexidade(\"O(n)\")\nfunção soma(v: inteiro[]): inteiro { retorna v.somar(); }";
     "@visualizar" ["visualizar"] => "Decorador de classe: diz como `desenhar`, `memória()`, o passo a passo e o painel Memória desenham os objetos da classe (pilha, fila, deque, lista, lista_dupla, árvore, heap, tabela_hash, grafo, união_busca, matriz ou nó). As opções nomeadas trocam os nomes dos campos.",
-        "@visualizar(como: \"lista\", inicio: \"primeiro\")\nclasse Lista {\n    primeiro: Nó? = nulo\n}";
+        "@visualizar(como: \"lista\", inicio: \"primeiro\")\nclasse Lista {\n    primeiro: Nó? = nulo;\n}";
     "@limiteTempo" ["limiteTempo"] => "Decorador de teste: no `gandr testar`, o teste falha se o corpo levar mais do que o limite (\"2s\", \"500ms\" ou um número de segundos).",
-        "@teste\n@limiteTempo(\"1s\")\nfunção ordena() { afirmar.igual(ordenado([2, 1]), [1, 2]) }";
+        "@teste\n@limiteTempo(\"1s\")\nfunção ordena() { afirmar.igual(ordenado([2, 1]), [1, 2]); }";
 }
 
 /// Tipos embutidos: explicação e exemplo. O receptor (se houver) lista os métodos.
@@ -190,46 +190,46 @@ struct TipoAjuda {
 static TIPOS: &[TipoAjuda] = &[
     TipoAjuda { nome: "inteiro", outras: &[], receptor: Some(Receptor::Inteiro),
         explicacao: "Número inteiro de 64 bits, com sinal. Estouro é erro (E3001). Também é a função que converte para inteiro.",
-        exemplo: "var idade: inteiro = 20\nvar n = inteiro(\"42\")" },
+        exemplo: "var idade: inteiro = 20;\nvar n = inteiro(\"42\");" },
     TipoAjuda { nome: "real", outras: &["número", "numero"], receptor: Some(Receptor::Real),
         explicacao: "Número com parte fracionária (ponto flutuante de 64 bits). Com um lado real, `/` dá real; entre dois inteiros é a divisão inteira, como em C# e Java. Também é a função que converte para real.",
-        exemplo: "var média: real = 7.5\nescreva(10 / 4)   // 2.5" },
+        exemplo: "var média: real = 7.5;\nescreva(10 / 4);   // 2.5" },
     TipoAjuda { nome: "inteiroGrande", outras: &["longo", "inteirogrande"], receptor: None,
         explicacao: "Inteiro sem limite de tamanho; o literal leva o sufixo g (10g). Mistura com inteiro (que vira inteiroGrande), mas não com real. `/` e `%` ficam inteiros. `longo` é apelido. Também é a função que converte.",
-        exemplo: "var f: inteiroGrande = 1\npara i em 1..=30 { f = f * i }\nescreva(f, 2g ** 100)" },
+        exemplo: "var f: inteiroGrande = 1;\npara i em 1..=30 { f = f * i; }\nescreva(f, 2g ** 100);" },
     TipoAjuda { nome: "decimal", outras: &[], receptor: None,
         explicacao: "Número exato com até 28 dígitos, bom para dinheiro: 0.1 + 0.2 dá exatamente 0.3. Mistura com inteiro, mas não com real; crie com decimal(\"19.90\"). As casas aparecem como foram escritas e a divisão arredonda a 28 dígitos. Também é a função que converte.",
-        exemplo: "var preço = decimal(\"19.90\")\nescreva(preço * 3)   // 59.70" },
+        exemplo: "var preço = decimal(\"19.90\");\nescreva(preço * 3);   // 59.70" },
     TipoAjuda { nome: "lógico", outras: &["logico"], receptor: None,
         explicacao: "verdadeiro ou falso. Condições de `se` e `enquanto` precisam ser lógicas.",
-        exemplo: "var aprovado: lógico = nota >= 7" },
+        exemplo: "var aprovado: lógico = nota >= 7;" },
     TipoAjuda { nome: "caractere", outras: &[], receptor: Some(Receptor::Caractere),
         explicacao: "Um único símbolo, escrito entre crases.",
-        exemplo: "var letra: caractere = `a`\nescreva(letra.maiúsculo())" },
+        exemplo: "var letra: caractere = `a`;\nescreva(letra.maiúsculo());" },
     TipoAjuda { nome: "texto", outras: &[], receptor: Some(Receptor::Texto),
         explicacao: "Sequência de caracteres, imutável, entre aspas. Aceita interpolação: \"Olá, ${nome}\". Também é a função que converte qualquer valor em texto.",
-        exemplo: "var nome = \"Ana\"\nescreva(nome.maiúsculo(), nome.tamanho())" },
+        exemplo: "var nome = \"Ana\";\nescreva(nome.maiúsculo(), nome.tamanho());" },
     TipoAjuda { nome: "vetor", outras: &[], receptor: Some(Receptor::Vetor),
         explicacao: "Lista de elementos do mesmo tipo, com posições a partir de 0. Escrito `T[]` nas anotações. Também é a função vetor(tamanho, valor).",
-        exemplo: "var v: inteiro[] = [5, 3, 8]\nv.adicionar(1)\nescreva(v[0], v.tamanho())" },
+        exemplo: "var v: inteiro[] = [5, 3, 8];\nv.adicionar(1);\nescreva(v[0], v.tamanho());" },
     TipoAjuda { nome: "dicionário", outras: &["dicionario"], receptor: Some(Receptor::Dicionario),
         explicacao: "Pares chave e valor, na ordem de inserção.",
-        exemplo: "var notas = {\"Ana\": 9, \"Rui\": 7}\nnotas[\"Bia\"] = 8" },
+        exemplo: "var notas = {\"Ana\": 9, \"Rui\": 7};\nnotas[\"Bia\"] = 8;" },
     TipoAjuda { nome: "conjunto", outras: &[], receptor: Some(Receptor::Conjunto),
         explicacao: "Coleção sem repetições, escrita #{...}.",
-        exemplo: "var c = #{1, 2, 3}\nc.adicionar(2)   // nada muda" },
+        exemplo: "var c = #{1, 2, 3};\nc.adicionar(2);   // nada muda" },
     TipoAjuda { nome: "tupla", outras: &[], receptor: Some(Receptor::Tupla),
         explicacao: "Grupo fixo de valores, que podem ter tipos diferentes. Acesso por posição (t.0, t.1) ou pelo nome ordinal (t.primeiro, t.segundo, até t.décimo).",
-        exemplo: "var p = (\"Ana\", 20)\nescreva(p.0, p.1)" },
+        exemplo: "var p = (\"Ana\", 20);\nescreva(p.0, p.1);" },
     TipoAjuda { nome: "intervalo", outras: &[], receptor: Some(Receptor::Intervalo),
         explicacao: "Sequência de inteiros: 1..10 (sem o 10) ou 1..=10 (com o 10).",
-        exemplo: "para i em 0..5 { escreva(i) }" },
+        exemplo: "para i em 0..5 { escreva(i); }" },
     TipoAjuda { nome: "qualquer", outras: &[], receptor: None,
         explicacao: "Desliga a verificação de tipos para o valor; os erros só aparecem na execução.",
-        exemplo: "var x: qualquer = 3\nx = \"agora texto\"" },
+        exemplo: "var x: qualquer = 3;\nx = \"agora texto\";" },
     TipoAjuda { nome: "vazio", outras: &[], receptor: None,
         explicacao: "Tipo de retorno de uma função que não devolve valor.",
-        exemplo: "função saudar(): vazio { escreva(\"oi\") }" },
+        exemplo: "função saudar(): vazio { escreva(\"oi\"); }" },
 ];
 
 fn igual(a: &str, b: &str) -> bool {
@@ -373,7 +373,7 @@ fn texto_classe_embutida(nome: &str) -> Option<String> {
         }
         s.push_str(&format!("  Campos: {}\n", CAMPOS_ERRO.join(", ")));
         s.push_str(&format!(
-            "  Exemplo:\n    falhar {n}(\"mensagem\")\n    tente {{ ... }} pegue (e: {n}) {{ escreva(e.mensagem) }}"
+            "  Exemplo:\n    falhar {n}(\"mensagem\");\n    tente {{ ... }} pegue (e: {n}) {{ escreva(e.mensagem); }}"
         ));
         return Some(s);
     }

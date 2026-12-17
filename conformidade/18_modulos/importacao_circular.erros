@@ -1,7 +1,7 @@
 erro[E2039]: importação circular
  --> _modulos/ciclo_b.gandr:2:19
   |
-2 | importar { a } de "ciclo_a"
+2 | importar { a } de "ciclo_a";
   |                   ^^^^^^^^^ este import fecha um ciclo
   |
   = explicação: os módulos dependem uns dos outros em círculo: _modulos/ciclo_a.gandr -> _modulos/ciclo_b.gandr -> _modulos/ciclo_a.gandr

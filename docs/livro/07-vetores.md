@@ -12,12 +12,12 @@ sequência de valores do mesmo tipo, guardados lado a lado e acessados pela
 **posição** (ou **índice**), que começa em 0:
 
 ```gandr
-var notas = [7.5, 9.0, 6.0, 8.5]
-escreva(notas)
-escreva(notas[0], notas[3])
-escreva("quantidade:", tamanho(notas))
-notas[2] = 6.5
-escreva(notas)
+var notas = [7.5, 9.0, 6.0, 8.5];
+escreva(notas);
+escreva(notas[0], notas[3]);
+escreva("quantidade:", tamanho(notas));
+notas[2] = 6.5;
+escreva(notas);
 ```
 
 ```saida
@@ -31,8 +31,8 @@ quantidade: 4
 embaixo. Use-o sempre que estiver em dúvida sobre o conteúdo de um vetor:
 
 ```gandr
-var v = [3, 1, 4, 1, 5]
-desenhar(v)
+var v = [3, 1, 4, 1, 5];
+desenhar(v);
 ```
 
 ```saida
@@ -46,10 +46,10 @@ O tipo de um vetor de inteiros se escreve `inteiro[]`. Um vetor vazio
 precisa do tipo escrito, porque o Gandr não tem como deduzi-lo:
 
 ```gandr
-var nomes: texto[] = []
-nomes.adicionar("Ana")
-nomes.adicionar("Bia", "Caio")
-escreva(nomes, tamanho(nomes))
+var nomes: texto[] = [];
+nomes.adicionar("Ana");
+nomes.adicionar("Bia", "Caio");
+escreva(nomes, tamanho(nomes));
 ```
 
 ```saida
@@ -59,9 +59,9 @@ escreva(nomes, tamanho(nomes))
 Para criar um vetor com `n` posições iguais, use `vetor(n, valor)`:
 
 ```gandr
-var contagem = vetor(5, 0)
-contagem[2] += 1
-escreva(contagem)
+var contagem = vetor(5, 0);
+contagem[2] += 1;
+escreva(contagem);
 ```
 
 ```saida
@@ -75,15 +75,15 @@ o erro mais comum com vetores, e o Gandr para e explica, em vez de ler lixo da
 memória como C faria:
 
 ```gandr erro
-var v = [10, 20, 30]
-escreva(v[3])
+var v = [10, 20, 30];
+escreva(v[3]);
 ```
 
 ```erro
 erro[E3007]: posição 3 fora dos limites: o vetor tem 3 elementos (posições 0 a 2)
  --> programa.gandr:2:9
   |
-2 | escreva(v[3])
+2 | escreva(v[3]);
   |         ^^^^ o erro aconteceu aqui
   |
   = sugestão: a última posição é 2, porque a contagem começa em 0
@@ -95,12 +95,12 @@ erro[E3007]: posição 3 fora dos limites: o vetor tem 3 elementos (posições 0
 Há duas formas. Quando só os valores interessam, `para cada`:
 
 ```gandr
-var temperaturas = [22.5, 25.0, 19.5, 28.0]
-var soma = 0.0
+var temperaturas = [22.5, 25.0, 19.5, 28.0];
+var soma = 0.0;
 para cada t em temperaturas {
-    soma += t
+    soma += t;
 }
-escreva("média:", soma / tamanho(temperaturas))
+escreva("média:", soma / tamanho(temperaturas));
 ```
 
 ```saida
@@ -111,14 +111,14 @@ Quando a posição também importa, percorra os índices de `0` até
 `tamanho - 1` com um intervalo:
 
 ```gandr
-var v = [4, 8, 15, 16, 23, 42]
-var posMaior = 0
+var v = [4, 8, 15, 16, 23, 42];
+var posMaior = 0;
 para i em 1..tamanho(v) {
     se v[i] > v[posMaior] {
-        posMaior = i
+        posMaior = i;
     }
 }
-escreva("maior:", v[posMaior], "na posição", posMaior)
+escreva("maior:", v[posMaior], "na posição", posMaior);
 ```
 
 ```saida
@@ -128,9 +128,9 @@ maior: 42 na posição 5
 `enumerar` dá as duas coisas de uma vez, como pares (posição, valor):
 
 ```gandr
-var frutas = ["maçã", "banana", "uva"]
+var frutas = ["maçã", "banana", "uva"];
 para cada (i, fruta) em frutas.enumerar() {
-    escreva(i + 1, fruta)
+    escreva(i + 1, fruta);
 }
 ```
 
@@ -146,14 +146,14 @@ O padrão mais comum em exercícios: ler a quantidade e depois os valores, um
 por linha. Ou, com `leia.inteiros()`, todos de uma linha.
 
 ```gandr
-var n = leia.inteiro()
-var valores: inteiro[] = []
+var n = leia.inteiro();
+var valores: inteiro[] = [];
 para i de 1 até n {
-    valores.adicionar(leia.inteiro())
+    valores.adicionar(leia.inteiro());
 }
-escreva("lidos:", valores)
-var outros = leia.inteiros()
-escreva("da mesma linha:", outros)
+escreva("lidos:", valores);
+var outros = leia.inteiros();
+escreva("da mesma linha:", outros);
 ```
 
 ```entrada
@@ -190,17 +190,17 @@ Vetores trazem muitas operações prontas. As mais usadas:
 | `v.mínimo()`, `v.máximo()`, `v.média()` | estatísticas simples |
 
 ```gandr
-var v = [3, 1, 4, 1, 5, 9, 2, 6]
-escreva(v.inclui(9), v.índice(4), v.contar(1))
-escreva(v.fatiar(2, 5), v.primeiro(), v.último())
-escreva(v.mínimo(), v.máximo(), v.média(), somar(v))
-v.inserir(0, 100)
-var removido = v.remover(1)
-escreva(v, "removido:", removido)
-escreva(v.juntar(" - "))
-escreva(ordenado(v), v)
-v.ordenar()
-escreva(v)
+var v = [3, 1, 4, 1, 5, 9, 2, 6];
+escreva(v.inclui(9), v.índice(4), v.contar(1));
+escreva(v.fatiar(2, 5), v.primeiro(), v.último());
+escreva(v.mínimo(), v.máximo(), v.média(), somar(v));
+v.inserir(0, 100);
+var removido = v.remover(1);
+escreva(v, "removido:", removido);
+escreva(v.juntar(" - "));
+escreva(ordenado(v), v);
+v.ordenar();
+escreva(v);
 ```
 
 ```saida
@@ -225,19 +225,19 @@ outra variável ou passado a uma função: as duas variáveis passam a apontar
 para o **mesmo** vetor.
 
 ```gandr
-var a = [1, 2, 3]
-var b = a
-b[0] = 99
-escreva(a, b)
+var a = [1, 2, 3];
+var b = a;
+b[0] = 99;
+escreva(a, b);
 
 função dobrarTodos(v: inteiro[]) {
     para i em 0..tamanho(v) {
-        v[i] *= 2
+        v[i] *= 2;
     }
 }
 
-dobrarTodos(a)
-escreva(a)
+dobrarTodos(a);
+escreva(a);
 ```
 
 ```saida
@@ -249,10 +249,10 @@ Quando é preciso uma cópia independente, use `v.copiar()` (ou `clonar(v)`,
 que copia também o que estiver dentro):
 
 ```gandr
-var original = [1, 2, 3]
-var cópia = original.copiar()
-cópia[0] = 99
-escreva(original, cópia)
+var original = [1, 2, 3];
+var cópia = original.copiar();
+cópia[0] = 99;
+escreva(original, cópia);
 ```
 
 ```saida
@@ -263,9 +263,9 @@ escreva(original, cópia)
 o mesmo objeto.
 
 ```gandr
-var a = [1, 2]
-var b = a
-memória()
+var a = [1, 2];
+var b = a;
+memória();
 ```
 
 ```saida
@@ -285,10 +285,10 @@ Uma **compreensão de lista** cria um vetor a partir de outro, numa linha:
 "os quadrados de n, para cada n de 1 a 5", "os pares de v".
 
 ```gandr
-var quadrados = [n * n para cada n em 1..=5]
-var v = [7, 2, 9, 4, 6]
-var pares = [x para cada x em v se x % 2 == 0]
-escreva(quadrados, pares)
+var quadrados = [n * n para cada n em 1..=5];
+var v = [7, 2, 9, 4, 6];
+var pares = [x para cada x em v se x % 2 == 0];
+escreva(quadrados, pares);
 ```
 
 ```saida
@@ -300,12 +300,12 @@ escreva(quadrados, pares)
 **R7.1** Leia 5 números e mostre os que estão acima da média.
 
 ```gandr
-var v = leia.reais()
-var média = v.média()
-escreva("média:", média)
+var v = leia.reais();
+var média = v.média();
+escreva("média:", média);
 para cada x em v {
     se x > média {
-        escreva(x)
+        escreva(x);
     }
 }
 ```
@@ -325,15 +325,15 @@ média: 13.2
 último, o segundo com o penúltimo e assim por diante.
 
 ```gandr
-var v = [1, 2, 3, 4, 5, 6]
-var i = 0
-var j = tamanho(v) - 1
+var v = [1, 2, 3, 4, 5, 6];
+var i = 0;
+var j = tamanho(v) - 1;
 enquanto i < j {
-    v[i], v[j] = v[j], v[i]
-    i += 1
-    j -= 1
+    v[i], v[j] = v[j], v[i];
+    i += 1;
+    j -= 1;
 }
-escreva(v)
+escreva(v);
 ```
 
 ```saida
@@ -344,13 +344,13 @@ escreva(v)
 contadores indexado pela face.
 
 ```gandr
-var lançamentos = [3, 6, 1, 3, 3, 5, 6, 2, 3, 1]
-var contagem = vetor(7, 0)
+var lançamentos = [3, 6, 1, 3, 3, 5, 6, 2, 3, 1];
+var contagem = vetor(7, 0);
 para cada face em lançamentos {
-    contagem[face] += 1
+    contagem[face] += 1;
 }
 para face de 1 até 6 {
-    escreva(face, ":", "*".repetir(contagem[face]))
+    escreva(face, ":", "*".repetir(contagem[face]));
 }
 ```
 

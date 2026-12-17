@@ -75,7 +75,7 @@
 
     // 2. Parar interrompe um laço sem fim (com espera, para não bater no
     // limite de passos antes do clique).
-    trocarCodigo('importar tempo\nvar n = 0\nenquanto verdadeiro {\n    n += 1\n    tempo.dormir(20)\n}\n');
+    trocarCodigo('importar tempo;\nvar n = 0;\nenquanto verdadeiro {\n    n += 1;\n    tempo.dormir(20);\n}\n');
     await dormir(300);
     executarPronto().click();
     const parar = await esperar(() => $('#btParar'), 5000, 'o botão Parar');
@@ -89,7 +89,7 @@
     confere(rodape().includes('Programa parado'), 'o aviso diz que o programa parou', rodape().slice(-300));
 
     // 3. Depois de parar, o núcleo continua respondendo.
-    trocarCodigo('escreva("de volta")\n');
+    trocarCodigo('escreva("de volta");\n');
     await dormir(300);
     executarPronto().click();
     await esperar(() => saida().includes('de volta'), 10000, 'a saída depois de parar');
@@ -97,7 +97,7 @@
     confere(true, 'o programa seguinte rodou normalmente');
 
     // 4. leia() pergunta na Saída e o programa continua com a resposta.
-    trocarCodigo('var nome = leia()\nescreva("Olá, " + nome)\n');
+    trocarCodigo('var nome = leia();\nescreva("Olá, " + nome);\n');
     await dormir(300);
     executarPronto().click();
     const campo = await esperar(() => $('#campoLeia'), 10000, 'o campo do leia');
@@ -113,7 +113,7 @@
 
     // 4b. Saída grande: chega aos pedaços pelo evento gandr-saida, o terminal
     // só desenha o que aparece e a tela segue respondendo.
-    trocarCodigo('var v: inteiro[] = []\npara i de 1 até 300000 {\n    v.adicionar(i)\n}\npara cada x em v {\n    escreva(x)\n}\nescreva("fim")\n');
+    trocarCodigo('var v: inteiro[] = [];\npara i de 1 até 300000 {\n    v.adicionar(i);\n}\npara cada x em v {\n    escreva(x);\n}\nescreva("fim");\n');
     await dormir(300);
     {
       let piorQuadro = 0;
@@ -142,7 +142,7 @@
 
     // 5. Um programa de um milhão de passos anda para trás sem travar a tela:
     // enquanto as setas voltam no tempo, a página continua desenhando.
-    trocarCodigo('var s = 0\npara i de 1 até 500000 {\n    s = s + 1\n}\nescreva(s)\n');
+    trocarCodigo('var s = 0;\npara i de 1 até 500000 {\n    s = s + 1;\n}\nescreva(s);\n');
     await dormir(300);
     $('#btPasso').click();
     await esperar(() => $('#mRotulo') && /de 1\.000\.00\d/.test($('#mRotulo').textContent), 60000, 'a gravação do milhão de passos');
@@ -180,7 +180,7 @@
     await capturar('5-milhao-de-passos');
 
     // 6. Teste de mesa: tabela, grade do vetor e modo conferir.
-    trocarCodigo('var v = [5, 2, 8]\nvar t = v[0]\nv[0] = v[1]\nv[1] = t\nescreva(v)\n');
+    trocarCodigo('var v = [5, 2, 8];\nvar t = v[0];\nv[0] = v[1];\nv[1] = t;\nescreva(v);\n');
     await dormir(300);
     $('#btPasso').click();
     await esperar(() => $('#mRotulo') && /de 6\b/.test($('#mRotulo').textContent), 15000, 'a gravação da troca');
@@ -218,15 +218,15 @@
     // menos movimento, cada peça vai direto para o lugar novo.
     const programa = [
       '#nível estruturas',
-      'importar { ListaLigada } de estruturas',
-      'var l = novo ListaLigada<inteiro>()',
-      'para x em [1, 2, 3] { l.inserirNoFim(x) }',
-      'l.inserirNoInício(0)',
-      'pausar()',
-      'l.inverter()',
-      'pausar()',
-      'escreva(l)',
-      'escreva(l.tamanho())',
+      'importar { ListaLigada } de estruturas;',
+      'var l = novo ListaLigada<inteiro>();',
+      'para x em [1, 2, 3] { l.inserirNoFim(x); }',
+      'l.inserirNoInício(0);',
+      'pausar();',
+      'l.inverter();',
+      'pausar();',
+      'escreva(l);',
+      'escreva(l.tamanho());',
       '',
     ].join('\n');
     trocarCodigo(programa);

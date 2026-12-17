@@ -289,7 +289,7 @@ impl Traducao {
 /// (usado nos testes para conferir que todas compilam).
 #[doc(hidden)]
 pub fn codigo_das_auxiliares() -> String {
-    auxiliares::todas()
+    gandr_sintaxe::com_pontos_e_virgulas(&auxiliares::todas())
 }
 
 /// Traduz um programa de um dialeto para Gandr.
@@ -297,6 +297,16 @@ pub fn codigo_das_auxiliares() -> String {
 /// Uma diretiva `#dialeto nome` na primeira linha é tirada antes da análise
 /// (a linha fica em branco, para as posições dos erros não mudarem).
 pub fn traduzir(d: Dialeto, nome: &str, texto: &str) -> Traducao {
+    let mut t = traduzir_sem_ponto_e_virgula(d, nome, texto);
+    // os tradutores escrevem uma instrução por linha; o `;` de cada uma entra
+    // aqui, de uma vez, sem mudar o número de linhas (o mapa continua valendo)
+    if !t.codigo.is_empty() {
+        t.codigo = gandr_sintaxe::com_pontos_e_virgulas(&t.codigo);
+    }
+    t
+}
+
+fn traduzir_sem_ponto_e_virgula(d: Dialeto, nome: &str, texto: &str) -> Traducao {
     if let Some(erro) = erro_da_diretiva(texto) {
         return Traducao {
             codigo: String::new(),

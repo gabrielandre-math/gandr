@@ -4,18 +4,18 @@ enumeração Forma {
     Retângulo(largura: real, altura: real)
     Ponto
 }
-var formas = [Forma.Círculo(2.0), Forma.Retângulo(2.0, 3.0), Forma.Ponto]
+var formas = [Forma.Círculo(2.0), Forma.Retângulo(2.0, 3.0), Forma.Ponto];
 para cada f em formas {
     se f é Círculo {
-        escreva("círculo de raio", f.raio)
+        escreva("círculo de raio", f.raio);
     } senão se f é Forma.Retângulo {
-        escreva("retângulo", f.largura, "x", f.altura)
+        escreva("retângulo", f.largura, "x", f.altura);
     } senão {
-        escreva("outra forma:", f)
+        escreva("outra forma:", f);
     }
     se f não é Ponto {
-        escreva("tem área")
+        escreva("tem área");
     }
 }
-var x: qualquer = Forma.Ponto
-escreva(x é Forma.Ponto, 3 é Forma.Ponto)
+var x: qualquer = Forma.Ponto;
+escreva(x é Forma.Ponto, 3 é Forma.Ponto);

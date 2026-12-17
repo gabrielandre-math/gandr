@@ -1,7 +1,7 @@
 erro[E3010]: o valor é nulo
  --> 092_desembrulhar_nulo.gandr:3:9
   |
-3 | escreva(posição! + 1)
+3 | escreva(posição! + 1);
   |         ^^^^^^^^ o erro aconteceu aqui
   |
   = explicação: `!` afirma que o valor não é nulo, mas aqui ele era

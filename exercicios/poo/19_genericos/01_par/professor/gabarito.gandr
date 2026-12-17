@@ -1,27 +1,27 @@
 classe Par<A, B> {
-    primeiro: A
-    segundo: B
+    primeiro: A;
+    segundo: B;
 
     construtor(primeiro: A, segundo: B) {
-        isto.primeiro = primeiro
-        isto.segundo = segundo
+        isto.primeiro = primeiro;
+        isto.segundo = segundo;
     }
 
     trocado(): Par<B, A> {
-        retorna novo Par<B, A>(isto.segundo, isto.primeiro)
+        retorna novo Par<B, A>(isto.segundo, isto.primeiro);
     }
 
     paraTexto(): texto {
-        retorna "(${isto.primeiro}, ${isto.segundo})"
+        retorna "(${isto.primeiro}, ${isto.segundo})";
     }
 }
 
-var n = leia.inteiro()
-var pares: Par<texto, inteiro>[] = []
+var n = leia.inteiro();
+var pares: Par<texto, inteiro>[] = [];
 para i de 1 até n {
-    var p = leia().dividir(" ")
-    pares.adicionar(novo Par<texto, inteiro>(p[0], inteiro(p[1])))
+    var p = leia().dividir(" ");
+    pares.adicionar(novo Par<texto, inteiro>(p[0], inteiro(p[1])));
 }
 para cada p em pares {
-    escreva(p.paraTexto(), p.trocado().paraTexto())
+    escreva(p.paraTexto(), p.trocado().paraTexto());
 }

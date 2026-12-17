@@ -1,7 +1,7 @@
 erro[E2006]: `área` precisa de 2 argumentos, mas recebeu 1
  --> 076_argumentos_errados.gandr:4:9
   |
-4 | escreva(área(2.0))
+4 | escreva(área(2.0));
   |         ^^^^^^^^^ falta `altura`
   |
   = saiba mais: gandr explicar E2006
@@ -9,7 +9,7 @@ erro[E2006]: `área` precisa de 2 argumentos, mas recebeu 1
 erro[E2006]: `área` recebe no máximo 2 argumentos, mas recebeu 3
  --> 076_argumentos_errados.gandr:5:24
   |
-5 | escreva(área(2.0, 3.0, 4.0))
+5 | escreva(área(2.0, 3.0, 4.0));
   |                        ^^^ argumento a mais
   |
   = saiba mais: gandr explicar E2006
@@ -17,7 +17,7 @@ erro[E2006]: `área` recebe no máximo 2 argumentos, mas recebeu 3
 erro[E2002]: o parâmetro `largura` de `área` espera real, mas recebeu texto
  --> 076_argumentos_errados.gandr:6:14
   |
-6 | escreva(área("2", 3.0))
+6 | escreva(área("2", 3.0));
   |              ^^^ isto é texto
   |
   = sugestão: para converter texto em número use real(valor)
@@ -26,7 +26,7 @@ erro[E2002]: o parâmetro `largura` de `área` espera real, mas recebeu texto
 erro[E2007]: `área` não tem parâmetro chamado `comprimento`
  --> 076_argumentos_errados.gandr:7:28
   |
-7 | escreva(área(largura: 2.0, comprimento: 3.0))
+7 | escreva(área(largura: 2.0, comprimento: 3.0));
   |                            ^^^^^^^^^^^ nome desconhecido
   |
   = nota: parâmetros: largura, altura

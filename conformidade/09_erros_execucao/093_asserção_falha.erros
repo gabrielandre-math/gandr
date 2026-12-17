@@ -1,7 +1,7 @@
 erro[E3040]: asserção falhou: a lista de notas não pode estar vazia
  --> 093_asserção_falha.gandr:2:5
   |
-2 |     asserção tamanho(v) > 0, "a lista de notas não pode estar vazia"
+2 |     asserção tamanho(v) > 0, "a lista de notas não pode estar vazia";
   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
   |
   = pilha de chamadas (a mais recente primeiro):

@@ -1,7 +1,7 @@
 // espera: erro de execução em 1 teste (E3007)
-var palavras = leia().dividir(" ")
-var r = ""
+var palavras = leia().dividir(" ");
+var r = "";
 para cada p em palavras {
-    r += texto(p[0]).maiúsculo() + "."
+    r += texto(p[0]).maiúsculo() + ".";
 }
-escreva(r)
+escreva(r);

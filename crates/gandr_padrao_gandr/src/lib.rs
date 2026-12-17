@@ -164,10 +164,10 @@ mod testes {
 
     #[test]
     fn trecho_de_uma_classe_com_a_documentacao() {
-        let c = "var x = 1\n/// Doc.\n@visualizar(como: \"pilha\")\nexportar classe Pilha<T> {\n    f() { escreva(\"}\") }\n}\nclasse Outra { }\n";
+        let c = "var x = 1;\n/// Doc.\n@visualizar(como: \"pilha\")\nexportar classe Pilha<T> {\n    f() { escreva(\"}\"); }\n}\nclasse Outra { }\n";
         assert_eq!(
             trecho(c, "Pilha").unwrap(),
-            "/// Doc.\n@visualizar(como: \"pilha\")\nexportar classe Pilha<T> {\n    f() { escreva(\"}\") }\n}\n"
+            "/// Doc.\n@visualizar(como: \"pilha\")\nexportar classe Pilha<T> {\n    f() { escreva(\"}\"); }\n}\n"
         );
         assert_eq!(trecho(c, "Outra").unwrap(), "classe Outra { }\n");
         assert!(trecho(c, "Nada").is_none());

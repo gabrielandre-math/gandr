@@ -4,12 +4,12 @@ enumeração Resultado {
     Falha(motivo: texto)
 }
 função dividir(a: inteiro, b: inteiro): Resultado {
-    se b == 0 { retorna Resultado.Falha("divisão por zero") }
-    retorna Resultado.Ok(a / b)
+    se b == 0 { retorna Resultado.Falha("divisão por zero"); }
+    retorna Resultado.Ok(a / b);
 }
 para par em [(10, 2), (7, 0)] {
     escolha dividir(par.0, par.1) {
-        caso Ok(v): escreva("resultado ${v}")
-        caso Falha(m): escreva("falhou: ${m}")
+        caso Ok(v): escreva("resultado ${v}");
+        caso Falha(m): escreva("falhou: ${m}");
     }
 }

@@ -465,7 +465,7 @@ mod testes {
         c.arestas[k]
     }
 
-    const SOMA: &str = "função soma(n: inteiro): inteiro {\n    var t = 0\n    para i de 1 até n {\n        se i % 2 == 0 { t += i }\n    }\n    retorna t\n}\nescreva(soma(4))\n";
+    const SOMA: &str = "função soma(n: inteiro): inteiro {\n    var t = 0;\n    para i de 1 até n {\n        se i % 2 == 0 { t += i; }\n    }\n    retorna t;\n}\nescreva(soma(4));\n";
 
     #[test]
     fn conta_caixas_e_setas_como_a_cobertura() {
@@ -543,7 +543,7 @@ mod testes {
 
     #[test]
     fn laco_numerico_conta_entradas_voltas_e_saidas() {
-        let v = gravar("var t = 0\npara i de 1 até 3 {\n    t += i\n}\nescreva(t)\n");
+        let v = gravar("var t = 0;\npara i de 1 até 3 {\n    t += i;\n}\nescreva(t);\n");
         let ultimo = v.marcos.len() - 1;
         let mut f = FluxoVivo::montar(v.projeto(), v.marcos[0].trecho.inicio, None).unwrap();
         let c = f.contar(&v.marcos, ultimo);

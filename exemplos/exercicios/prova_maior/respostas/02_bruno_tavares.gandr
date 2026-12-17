@@ -1,11 +1,11 @@
 // aluno: Bruno Tavares
 // guarda o primeiro e compara com os outros
-var quantidade = leia.inteiro()
-var resposta = leia.inteiro()
+var quantidade = leia.inteiro();
+var resposta = leia.inteiro();
 para k de 2 até quantidade {
-    var numero = leia.inteiro()   // próximo valor
+    var numero = leia.inteiro();   // próximo valor
     se numero > resposta {
-        resposta = numero
+        resposta = numero;
     }
 }
-escreva(resposta)
+escreva(resposta);

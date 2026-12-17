@@ -1,17 +1,17 @@
 // Dicionários: inserção, leitura, atualização e contagem com chaves de
 // inteiro e de texto.
-var quadrados: dicionário<inteiro, inteiro> = {}
+var quadrados: dicionário<inteiro, inteiro> = {};
 para i de 0 até 399999 {
-    quadrados[i] = i * i
+    quadrados[i] = i * i;
 }
-var soma = 0
+var soma = 0;
 para i de 0 até 399999 {
-    soma = soma + quadrados[i] % 1000
+    soma = soma + quadrados[i] % 1000;
 }
-var contagem: dicionário<texto, inteiro> = {}
-var palavras = ["sol", "mar", "céu", "rio", "lua", "sal", "pão", "chá"]
+var contagem: dicionário<texto, inteiro> = {};
+var palavras = ["sol", "mar", "céu", "rio", "lua", "sal", "pão", "chá"];
 para i de 0 até 1399999 {
-    var p = palavras[(i * 7 + i / 3) % 8]
-    contagem[p] = contagem.obter(p, 0) + 1
+    var p = palavras[(i * 7 + i / 3) % 8];
+    contagem[p] = contagem.obter(p, 0) + 1;
 }
-escreva(soma, tamanho(quadrados), contagem["sol"], contagem["chá"], "mar" em contagem)
+escreva(soma, tamanho(quadrados), contagem["sol"], contagem["chá"], "mar" em contagem);

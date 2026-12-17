@@ -2,9 +2,9 @@
 enumeração Cor { Vermelho, Verde, Azul, Amarelo }
 função quente(c: Cor): lógico {
     escolha c {
-        caso Vermelho, Amarelo: retorna verdadeiro
-        padrão: retorna falso
+        caso Vermelho, Amarelo: retorna verdadeiro;
+        padrão: retorna falso;
     }
 }
-escreva(quente(Cor.Amarelo))
-escreva(quente(Cor.Azul))
+escreva(quente(Cor.Amarelo));
+escreva(quente(Cor.Azul));

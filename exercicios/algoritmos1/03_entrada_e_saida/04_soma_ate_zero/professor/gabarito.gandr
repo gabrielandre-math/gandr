@@ -1,7 +1,7 @@
-var soma = 0
-var n = leia.inteiro()
+var soma = 0;
+var n = leia.inteiro();
 enquanto n != 0 {
-    soma += n
-    n = leia.inteiro()
+    soma += n;
+    n = leia.inteiro();
 }
-escreva(soma)
+escreva(soma);

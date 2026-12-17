@@ -1,4 +1,4 @@
-var ok = regex("a+", "i")
-escreva(ok)
-var ruim = regex("a+", "g")
-escreva(ruim)
+var ok = regex("a+", "i");
+escreva(ok);
+var ruim = regex("a+", "g");
+escreva(ruim);

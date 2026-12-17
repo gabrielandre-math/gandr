@@ -1,7 +1,7 @@
 erro[E3070]: expressão regular inválida: opção desconhecida `g`: as opções são i, m e s (não existe `g`: use buscarTodos para achar todas as ocorrências)
  --> regex_opcao_g.gandr:2:9
   |
-2 | escreva(regex("a", "g"))
+2 | escreva(regex("a", "g"));
   |         ^^^^^^^^^^^^^^^ o erro aconteceu aqui
   |
   = sugestão: escreva só as letras das opções, juntas: regex("olá", "im")

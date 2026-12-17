@@ -1,10 +1,10 @@
 #nível poo
 classe Config {
-    tema: texto = "claro"
-    fonte: inteiro = 12
-    idioma: texto = "pt-BR"
+    tema: texto = "claro";
+    fonte: inteiro = 12;
+    idioma: texto = "pt-BR";
 }
-var c = novo Config()
-escreva("${c.tema} ${c.fonte} ${c.idioma}")
-c.fonte += 2
-escreva(c.fonte)
+var c = novo Config();
+escreva("${c.tema} ${c.fonte} ${c.idioma}");
+c.fonte += 2;
+escreva(c.fonte);

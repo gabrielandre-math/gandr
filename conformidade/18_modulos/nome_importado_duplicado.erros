@@ -1,7 +1,7 @@
 erro[E2102]: `Ponto` já foi importado
  --> nome_importado_duplicado.gandr:3:8
   |
-2 | importar { Ponto } de "_modulos/geometria"
+2 | importar { Ponto } de "_modulos/geometria";
   |            ----- importado aqui
 3 | classe Ponto { }
   |        ^^^^^ declarado de novo aqui

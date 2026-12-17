@@ -17,33 +17,33 @@ o tipo como parâmetro.
 
 ```gandr
 classe Pilha<T> {
-    privado itens: T[] = []
+    privado itens: T[] = [];
 
     empilhar(x: T) {
-        isto.itens.adicionar(x)
+        isto.itens.adicionar(x);
     }
 
     desempilhar(): T {
-        retorna isto.itens.removerÚltimo()
+        retorna isto.itens.removerÚltimo();
     }
 
     vazia(): lógico {
-        retorna isto.itens.vazio()
+        retorna isto.itens.vazio();
     }
 
     obter tamanho: inteiro {
-        retorna isto.itens.tamanho()
+        retorna isto.itens.tamanho();
     }
 }
 
-var números = novo Pilha<inteiro>()
-números.empilhar(10)
-números.empilhar(20)
-escreva(números.desempilhar() + 1)
+var números = novo Pilha<inteiro>();
+números.empilhar(10);
+números.empilhar(20);
+escreva(números.desempilhar() + 1);
 
-var palavras = novo Pilha<texto>()
-palavras.empilhar("gandr")
-escreva(palavras.desempilhar().maiúsculo(), palavras.vazia())
+var palavras = novo Pilha<texto>();
+palavras.empilhar("gandr");
+escreva(palavras.desempilhar().maiúsculo(), palavras.vazia());
 ```
 
 ```saida
@@ -58,22 +58,22 @@ recusa empilhar um texto nela:
 
 ```gandr erro
 classe Pilha<T> {
-    privado itens: T[] = []
+    privado itens: T[] = [];
 
     empilhar(x: T) {
-        isto.itens.adicionar(x)
+        isto.itens.adicionar(x);
     }
 }
 
-var números = novo Pilha<inteiro>()
-números.empilhar("dez")
+var números = novo Pilha<inteiro>();
+números.empilhar("dez");
 ```
 
 ```erro
 erro[E2002]: o parâmetro `x` de `empilhar` espera inteiro, mas recebeu texto
   --> programa.gandr:10:18
    |
-10 | números.empilhar("dez")
+10 | números.empilhar("dez");
    |                  ^^^^^ isto é texto
    |
    = sugestão: para converter texto em número use inteiro(valor)
@@ -86,16 +86,16 @@ Quando os argumentos do construtor já dizem o tipo, ele pode ser omitido:
 
 ```gandr
 classe Caixa<T> {
-    valor: T
+    valor: T;
 
     construtor(valor: T) {
-        isto.valor = valor
+        isto.valor = valor;
     }
 }
 
-var a = novo Caixa(5)
-var b = novo Caixa("presente")
-escreva(a.valor * 2, b.valor.tamanho())
+var a = novo Caixa(5);
+var b = novo Caixa("presente");
+escreva(a.valor * 2, b.valor.tamanho());
 ```
 
 ```saida
@@ -106,25 +106,25 @@ escreva(a.valor * 2, b.valor.tamanho())
 
 ```gandr
 classe Par<A, B> {
-    primeiro: A
-    segundo: B
+    primeiro: A;
+    segundo: B;
 
     construtor(primeiro: A, segundo: B) {
-        isto.primeiro = primeiro
-        isto.segundo = segundo
+        isto.primeiro = primeiro;
+        isto.segundo = segundo;
     }
 
     trocado(): Par<B, A> {
-        retorna novo Par(isto.segundo, isto.primeiro)
+        retorna novo Par(isto.segundo, isto.primeiro);
     }
 
     paraTexto(): texto {
-        retorna "(" + texto(isto.primeiro) + ", " + texto(isto.segundo) + ")"
+        retorna "(" + texto(isto.primeiro) + ", " + texto(isto.segundo) + ")";
     }
 }
 
-var p = novo Par("idade", 19)
-escreva(p, p.trocado())
+var p = novo Par("idade", 19);
+escreva(p, p.trocado());
 ```
 
 ```saida
@@ -137,19 +137,19 @@ Funções também podem ter parâmetros de tipo:
 
 ```gandr
 função primeiro<T>(v: T[]): T {
-    retorna v[0]
+    retorna v[0];
 }
 
 função replicar<T>(x: T, vezes: inteiro): T[] {
-    var r: T[] = []
+    var r: T[] = [];
     para i em 0..vezes {
-        r.adicionar(x)
+        r.adicionar(x);
     }
-    retorna r
+    retorna r;
 }
 
-escreva(primeiro([3, 4, 5]), primeiro(["x", "y"]))
-escreva(replicar("ha", 3), replicar(0, 4))
+escreva(primeiro([3, 4, 5]), primeiro(["x", "y"]));
+escreva(replicar("ha", 3), replicar(0, 4));
 ```
 
 ```saida
@@ -165,21 +165,21 @@ achar o maior de dois valores, eles precisam ser comparáveis. A **restrição**
 
 ```gandr
 função maior<T: Comparável<T>>(a: T, b: T): T {
-    retorna se a > b { a } senão { b }
+    retorna se a > b { a } senão { b };
 }
 
 função máximoDe<T: Comparável<T>>(v: T[]): T {
-    var m = v[0]
+    var m = v[0];
     para cada x em v {
         se x > m {
-            m = x
+            m = x;
         }
     }
-    retorna m
+    retorna m;
 }
 
-escreva(maior(3, 9), maior("abacate", "banana"))
-escreva(máximoDe([4.5, 9.25, 1.0]))
+escreva(maior(3, 9), maior("abacate", "banana"));
+escreva(máximoDe([4.5, 9.25, 1.0]));
 ```
 
 ```saida
@@ -192,32 +192,32 @@ animais, e dentro dela os métodos de `Animal` podem ser chamados em `T`.
 
 ```gandr
 classe abstrata Animal {
-    abstrato som(): texto
+    abstrato som(): texto;
 }
 
 classe Gato herda Animal {
     @sobrescreve
     som(): texto {
-        retorna "miau"
+        retorna "miau";
     }
 }
 
 classe Recinto<T: Animal> {
-    moradores: T[] = []
+    moradores: T[] = [];
 
     abrigar(a: T) {
-        isto.moradores.adicionar(a)
+        isto.moradores.adicionar(a);
     }
 
     coro(): texto {
-        retorna [a.som() para cada a em isto.moradores].juntar(" ")
+        retorna [a.som() para cada a em isto.moradores].juntar(" ");
     }
 }
 
-var gatil = novo Recinto<Gato>()
-gatil.abrigar(novo Gato())
-gatil.abrigar(novo Gato())
-escreva(gatil.coro())
+var gatil = novo Recinto<Gato>();
+gatil.abrigar(novo Gato());
+gatil.abrigar(novo Gato());
+escreva(gatil.coro());
 ```
 
 ```saida
@@ -238,31 +238,31 @@ estudadas na parte IV.
 
 ```gandr
 classe Fila<T> {
-    privado itens: T[] = []
+    privado itens: T[] = [];
 
     entrar(x: T) {
-        isto.itens.adicionar(x)
+        isto.itens.adicionar(x);
     }
 
     sair(): T {
-        retorna isto.itens.remover(0)
+        retorna isto.itens.remover(0);
     }
 
     vazia(): lógico {
-        retorna isto.itens.vazio()
+        retorna isto.itens.vazio();
     }
 }
 
-var atendimento = novo Fila<texto>()
+var atendimento = novo Fila<texto>();
 para cada nome em ["Ana", "Bia", "Caio"] {
-    atendimento.entrar(nome)
+    atendimento.entrar(nome);
 }
 enquanto não atendimento.vazia() {
-    escreva("atendendo", atendimento.sair())
+    escreva("atendendo", atendimento.sair());
 }
-var senhas = novo Fila<inteiro>()
-senhas.entrar(101)
-escreva(senhas.sair() + 1)
+var senhas = novo Fila<inteiro>();
+senhas.entrar(101);
+escreva(senhas.sair() + 1);
 ```
 
 ```saida

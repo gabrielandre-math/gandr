@@ -1,6 +1,6 @@
 #nível poo
 
 função dobro(x) {
-    retorna x * 2
+    retorna x * 2;
 }
-escreva(dobro(2))
+escreva(dobro(2));

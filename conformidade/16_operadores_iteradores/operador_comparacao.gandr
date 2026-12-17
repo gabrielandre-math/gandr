@@ -1,18 +1,18 @@
 #nível poo
 classe Versão {
-    maior: inteiro
-    menor: inteiro
-    construtor(a: inteiro, b: inteiro) { isto.maior = a; isto.menor = b }
+    maior: inteiro;
+    menor: inteiro;
+    construtor(a: inteiro, b: inteiro) { isto.maior = a; isto.menor = b; }
     operador <(o: Versão): lógico {
-        retorna isto.maior < o.maior ou (isto.maior == o.maior e isto.menor < o.menor)
+        retorna isto.maior < o.maior ou (isto.maior == o.maior e isto.menor < o.menor);
     }
-    paraTexto(): texto { retorna "${isto.maior}.${isto.menor}" }
+    paraTexto(): texto { retorna "${isto.maior}.${isto.menor}"; }
 }
-var v1 = novo Versão(1, 2)
-var v2 = novo Versão(1, 10)
-escreva(v1 < v2)
-escreva(v1 > v2)
-escreva(v2 >= v1)
-var vs = [novo Versão(2, 0), v2, v1]
-vs.ordenar()
-escreva(vs)
+var v1 = novo Versão(1, 2);
+var v2 = novo Versão(1, 10);
+escreva(v1 < v2);
+escreva(v1 > v2);
+escreva(v2 >= v1);
+var vs = [novo Versão(2, 0), v2, v1];
+vs.ordenar();
+escreva(vs);

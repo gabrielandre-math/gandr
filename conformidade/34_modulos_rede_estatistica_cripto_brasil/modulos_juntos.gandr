@@ -1,22 +1,22 @@
 // Os quatro módulos juntos: o recibo de uma cantina escolar.
-importar brasil
-importar estatística
-importar cripto
-importar rede
+importar brasil;
+importar estatística;
+importar cripto;
+importar rede;
 
-var itens: dicionário<texto, real> = {"suco": 4.5, "pão de queijo": 3.25, "salada de frutas": 7.0, "sanduíche": 9.9}
-var precos: real[] = []
-var recibo = ""
+var itens: dicionário<texto, real> = {"suco": 4.5, "pão de queijo": 3.25, "salada de frutas": 7.0, "sanduíche": 9.9};
+var precos: real[] = [];
+var recibo = "";
 para nome em itens.chaves() {
-    var preço = itens[nome]
-    precos.adicionar(preço)
-    recibo += nome + ": " + brasil.moeda(preço) + "\n"
+    var preço = itens[nome];
+    precos.adicionar(preço);
+    recibo += nome + ": " + brasil.moeda(preço) + "\n";
 }
-var total = estatística.soma(precos)
-recibo += "total: " + brasil.moeda(total) + " (" + brasil.moedaPorExtenso(total) + ")"
-escreva(recibo)
-escreva("preço médio:", brasil.moeda(estatística.média(precos)), "| mediana:", brasil.moeda(estatística.mediana(precos)))
-escreva("conferência:", cripto.sha256(recibo).fatiar(0, 16))
-escreva("vence em:", brasil.somarDiasÚteis("18/12/2026", 3).formatar("dd/mm/aaaa"))
-var consulta: dicionário<texto, qualquer> = {"total": total, "itens": tamanho(itens)}
-escreva("http://cantina.local/recibo?" + rede.codificarFormulário(consulta))
+var total = estatística.soma(precos);
+recibo += "total: " + brasil.moeda(total) + " (" + brasil.moedaPorExtenso(total) + ")";
+escreva(recibo);
+escreva("preço médio:", brasil.moeda(estatística.média(precos)), "| mediana:", brasil.moeda(estatística.mediana(precos)));
+escreva("conferência:", cripto.sha256(recibo).fatiar(0, 16));
+escreva("vence em:", brasil.somarDiasÚteis("18/12/2026", 3).formatar("dd/mm/aaaa"));
+var consulta: dicionário<texto, qualquer> = {"total": total, "itens": tamanho(itens)};
+escreva("http://cantina.local/recibo?" + rede.codificarFormulário(consulta));

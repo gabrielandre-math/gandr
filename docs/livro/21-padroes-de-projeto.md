@@ -21,44 +21,44 @@ que usa o algoritmo recebe a estratégia de fora.
 
 ```gandr
 interface CálculoDeFrete {
-    calcular(pesoKg: real): real
+    calcular(pesoKg: real): real;
 }
 
 classe FretePadrão implementa CálculoDeFrete {
     calcular(pesoKg: real): real {
-        retorna 10 + pesoKg * 2
+        retorna 10 + pesoKg * 2;
     }
 }
 
 classe FreteExpresso implementa CálculoDeFrete {
     calcular(pesoKg: real): real {
-        retorna 25 + pesoKg * 3.5
+        retorna 25 + pesoKg * 3.5;
     }
 }
 
 classe FreteGrátis implementa CálculoDeFrete {
     calcular(pesoKg: real): real {
-        retorna 0
+        retorna 0;
     }
 }
 
 classe Pedido {
-    peso: real
-    frete: CálculoDeFrete
+    peso: real;
+    frete: CálculoDeFrete;
 
     construtor(peso: real, frete: CálculoDeFrete) {
-        isto.peso = peso
-        isto.frete = frete
+        isto.peso = peso;
+        isto.frete = frete;
     }
 
     custoDoFrete(): real {
-        retorna isto.frete.calcular(isto.peso)
+        retorna isto.frete.calcular(isto.peso);
     }
 }
 
 para cada estratégia em [novo FretePadrão(), novo FreteExpresso(), novo FreteGrátis()] {
-    var p = novo Pedido(4, estratégia)
-    escreva(tipo de estratégia, p.custoDoFrete())
+    var p = novo Pedido(4, estratégia);
+    escreva(tipo de estratégia, p.custoDoFrete());
 }
 ```
 
@@ -80,51 +80,51 @@ todos a cada mudança.
 
 ```gandr
 interface Observador {
-    atualizar(evento: texto)
+    atualizar(evento: texto);
 }
 
 classe CanalDeNotícias {
-    privado inscritos: Observador[] = []
+    privado inscritos: Observador[] = [];
 
     inscrever(o: Observador) {
-        isto.inscritos.adicionar(o)
+        isto.inscritos.adicionar(o);
     }
 
     publicar(notícia: texto) {
         para cada o em isto.inscritos {
-            o.atualizar(notícia)
+            o.atualizar(notícia);
         }
     }
 }
 
 classe Leitor implementa Observador {
-    nome: texto
+    nome: texto;
 
     construtor(nome: texto) {
-        isto.nome = nome
+        isto.nome = nome;
     }
 
     atualizar(evento: texto) {
-        escreva(isto.nome, "leu:", evento)
+        escreva(isto.nome, "leu:", evento);
     }
 }
 
 classe Contador implementa Observador {
-    total: inteiro = 0
+    total: inteiro = 0;
 
     atualizar(evento: texto) {
-        isto.total += 1
+        isto.total += 1;
     }
 }
 
-var canal = novo CanalDeNotícias()
-var contador = novo Contador()
-canal.inscrever(novo Leitor("Ana"))
-canal.inscrever(novo Leitor("Bia"))
-canal.inscrever(contador)
-canal.publicar("Gandr chega à versão 1.0")
-canal.publicar("Prova adiada")
-escreva("notícias publicadas:", contador.total)
+var canal = novo CanalDeNotícias();
+var contador = novo Contador();
+canal.inscrever(novo Leitor("Ana"));
+canal.inscrever(novo Leitor("Bia"));
+canal.inscrever(contador);
+canal.publicar("Gandr chega à versão 1.0");
+canal.publicar("Prova adiada");
+escreva("notícias publicadas:", contador.total);
 ```
 
 ```saida
@@ -143,51 +143,51 @@ dado (um texto lido, uma configuração), e não quer espalhar essa decisão.
 
 ```gandr
 classe abstrata Forma {
-    abstrato área(): real
+    abstrato área(): real;
 }
 
 classe Quadrado herda Forma {
-    lado: real
+    lado: real;
 
     construtor(lado: real) {
-        isto.lado = lado
+        isto.lado = lado;
     }
 
     @sobrescreve
     área(): real {
-        retorna isto.lado * isto.lado
+        retorna isto.lado * isto.lado;
     }
 }
 
 classe Círculo herda Forma {
-    raio: real
+    raio: real;
 
     construtor(raio: real) {
-        isto.raio = raio
+        isto.raio = raio;
     }
 
     @sobrescreve
     área(): real {
-        retorna 3.14159 * isto.raio * isto.raio
+        retorna 3.14159 * isto.raio * isto.raio;
     }
 }
 
 função criarForma(descrição: texto): Forma {
-    var partes = descrição.dividir(" ")
-    var medida = real(partes[1])
+    var partes = descrição.dividir(" ");
+    var medida = real(partes[1]);
     escolha partes[0] {
-        caso "quadrado": retorna novo Quadrado(medida)
-        caso "círculo": retorna novo Círculo(medida)
-        padrão: falhar ErroDeValor("forma desconhecida: " + partes[0])
+        caso "quadrado": retorna novo Quadrado(medida);
+        caso "círculo": retorna novo Círculo(medida);
+        padrão: falhar ErroDeValor("forma desconhecida: " + partes[0]);
     }
 }
 
 para cada linha em ["quadrado 3", "círculo 1", "triângulo 2"] {
     tente {
-        var f = criarForma(linha)
-        escreva(linha, "->", formatar(f.área(), casas: 2))
+        var f = criarForma(linha);
+        escreva(linha, "->", formatar(f.área(), casas: 2));
     } pegue (erro: ErroDeValor) {
-        escreva(erro.mensagem)
+        escreva(erro.mensagem);
     }
 }
 ```
@@ -207,21 +207,21 @@ cria na primeira vez.
 
 ```gandr
 classe Configuração {
-    privado estático instância: Configuração? = nulo
-    idioma: texto = "pt-BR"
+    privado estático instância: Configuração? = nulo;
+    idioma: texto = "pt-BR";
 
     estático obter(): Configuração {
         se Configuração.instância == nulo {
-            Configuração.instância = novo Configuração()
+            Configuração.instância = novo Configuração();
         }
-        retorna Configuração.instância!
+        retorna Configuração.instância!;
     }
 }
 
-var a = Configuração.obter()
-var b = Configuração.obter()
-a.idioma = "pt-PT"
-escreva(b.idioma, a == b)
+var a = Configuração.obter();
+var b = Configuração.obter();
+a.idioma = "pt-PT";
+escreva(b.idioma, a == b);
 ```
 
 ```saida
@@ -242,54 +242,54 @@ original e acrescenta o comportamento antes ou depois de repassar a chamada.
 
 ```gandr
 interface Bebida {
-    descrição(): texto
-    preço(): real
+    descrição(): texto;
+    preço(): real;
 }
 
 classe Café implementa Bebida {
     descrição(): texto {
-        retorna "café"
+        retorna "café";
     }
 
     preço(): real {
-        retorna 5
+        retorna 5;
     }
 }
 
 classe ComLeite implementa Bebida {
-    base: Bebida
+    base: Bebida;
 
     construtor(base: Bebida) {
-        isto.base = base
+        isto.base = base;
     }
 
     descrição(): texto {
-        retorna isto.base.descrição() + " com leite"
+        retorna isto.base.descrição() + " com leite";
     }
 
     preço(): real {
-        retorna isto.base.preço() + 1.5
+        retorna isto.base.preço() + 1.5;
     }
 }
 
 classe ComChantilly implementa Bebida {
-    base: Bebida
+    base: Bebida;
 
     construtor(base: Bebida) {
-        isto.base = base
+        isto.base = base;
     }
 
     descrição(): texto {
-        retorna isto.base.descrição() + " com chantilly"
+        retorna isto.base.descrição() + " com chantilly";
     }
 
     preço(): real {
-        retorna isto.base.preço() + 2.5
+        retorna isto.base.preço() + 2.5;
     }
 }
 
-var pedido: Bebida = novo ComChantilly(novo ComLeite(novo Café()))
-escreva(pedido.descrição(), "custa", formatar(pedido.preço(), casas: 2))
+var pedido: Bebida = novo ComChantilly(novo ComLeite(novo Café()));
+escreva(pedido.descrição(), "custa", formatar(pedido.preço(), casas: 2));
 ```
 
 ```saida
@@ -306,41 +306,41 @@ os passos variáveis abstratos.
 ```gandr
 classe abstrata Relatório {
     gerar(): texto {
-        retorna isto.cabeçalho() + "\n" + isto.corpo() + "\n" + isto.rodapé()
+        retorna isto.cabeçalho() + "\n" + isto.corpo() + "\n" + isto.rodapé();
     }
 
     cabeçalho(): texto {
-        retorna "=== RELATÓRIO ==="
+        retorna "=== RELATÓRIO ===";
     }
 
-    abstrato corpo(): texto
+    abstrato corpo(): texto;
 
     rodapé(): texto {
-        retorna "=== fim ==="
+        retorna "=== fim ===";
     }
 }
 
 classe RelatórioDeVendas herda Relatório {
     @sobrescreve
     corpo(): texto {
-        retorna "vendas do mês: 42"
+        retorna "vendas do mês: 42";
     }
 }
 
 classe RelatórioDeEstoque herda Relatório {
     @sobrescreve
     corpo(): texto {
-        retorna "itens em falta: 3"
+        retorna "itens em falta: 3";
     }
 
     @sobrescreve
     rodapé(): texto {
-        retorna "=== confira os pedidos ==="
+        retorna "=== confira os pedidos ===";
     }
 }
 
-escreva(novo RelatórioDeVendas().gerar())
-escreva(novo RelatórioDeEstoque().gerar())
+escreva(novo RelatórioDeVendas().gerar());
+escreva(novo RelatórioDeEstoque().gerar());
 ```
 
 ```saida
@@ -361,33 +361,33 @@ traduz as chamadas para a classe pronta.
 
 ```gandr
 interface Termômetro {
-    celsius(): real
+    celsius(): real;
 }
 
 // classe de uma biblioteca antiga, que não podemos mudar
 classe SensorAmericano {
     lerFahrenheit(): real {
-        retorna 98.6
+        retorna 98.6;
     }
 }
 
 classe AdaptadorDeSensor implementa Termômetro {
-    sensor: SensorAmericano
+    sensor: SensorAmericano;
 
     construtor(sensor: SensorAmericano) {
-        isto.sensor = sensor
+        isto.sensor = sensor;
     }
 
     celsius(): real {
-        retorna (isto.sensor.lerFahrenheit() - 32) * 5 / 9
+        retorna (isto.sensor.lerFahrenheit() - 32) * 5 / 9;
     }
 }
 
 função mostrar(t: Termômetro) {
-    escreva("temperatura:", formatar(t.celsius(), casas: 1), "°C")
+    escreva("temperatura:", formatar(t.celsius(), casas: 1), "°C");
 }
 
-mostrar(novo AdaptadorDeSensor(novo SensorAmericano()))
+mostrar(novo AdaptadorDeSensor(novo SensorAmericano()));
 ```
 
 ```saida
@@ -417,49 +417,49 @@ Fábrica a partir de um código de cupom.
 
 ```gandr
 interface Desconto {
-    aplicar(valor: real): real
+    aplicar(valor: real): real;
 }
 
 classe SemDesconto implementa Desconto {
     aplicar(valor: real): real {
-        retorna valor
+        retorna valor;
     }
 }
 
 classe Percentual implementa Desconto {
-    taxa: real
+    taxa: real;
 
     construtor(taxa: real) {
-        isto.taxa = taxa
+        isto.taxa = taxa;
     }
 
     aplicar(valor: real): real {
-        retorna valor * (1 - isto.taxa / 100)
+        retorna valor * (1 - isto.taxa / 100);
     }
 }
 
 classe ValorFixo implementa Desconto {
-    abatimento: real
+    abatimento: real;
 
     construtor(abatimento: real) {
-        isto.abatimento = abatimento
+        isto.abatimento = abatimento;
     }
 
     aplicar(valor: real): real {
-        retorna máximo(0.0, valor - isto.abatimento)
+        retorna máximo(0.0, valor - isto.abatimento);
     }
 }
 
 função descontoDoCupom(cupom: texto): Desconto {
     escolha cupom {
-        caso "DEZ": retorna novo Percentual(10)
-        caso "VINTE": retorna novo ValorFixo(20)
-        padrão: retorna novo SemDesconto()
+        caso "DEZ": retorna novo Percentual(10);
+        caso "VINTE": retorna novo ValorFixo(20);
+        padrão: retorna novo SemDesconto();
     }
 }
 
 para cada cupom em ["DEZ", "VINTE", "XYZ"] {
-    escreva(cupom, formatar(descontoDoCupom(cupom).aplicar(150), casas: 2))
+    escreva(cupom, formatar(descontoDoCupom(cupom).aplicar(150), casas: 2));
 }
 ```
 

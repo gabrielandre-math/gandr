@@ -86,7 +86,7 @@ fn locais_antes_dos_globais_e_das_palavras() {
     let v = completar(
         &[],
         "p.gandr",
-        "var global = 1\nfunção f(param: inteiro) {\n    var perto = 2\n    escreva(‸)\n}\n",
+        "var global = 1;\nfunção f(param: inteiro) {\n    var perto = 2;\n    escreva(‸);\n}\n",
     );
     let o = em_ordem(&v);
     let i = |n: &str| o.iter().position(|x| x == n).unwrap();
@@ -97,20 +97,20 @@ fn locais_antes_dos_globais_e_das_palavras() {
 
 #[test]
 fn argumento_pelo_tipo_e_argumentos_nomeados() {
-    let base = "função frete(valor: real, taxa: real = 0, urgente: lógico = falso): real {\n    retorna valor + taxa\n}\nvar preço = 2.5\nvar rótulo = \"x\"\n";
-    let v = completar(&[], "p.gandr", &format!("{base}escreva(frete(‸))\n"));
+    let base = "função frete(valor: real, taxa: real = 0, urgente: lógico = falso): real {\n    retorna valor + taxa;\n}\nvar preço = 2.5;\nvar rótulo = \"x\";\n";
+    let v = completar(&[], "p.gandr", &format!("{base}escreva(frete(‸));\n"));
     assert_eq!(categoria(&v, "preço"), '0');
     assert_ne!(categoria(&v, "rótulo"), '0');
     for n in ["valor:", "taxa:", "urgente:"] {
         assert_eq!(txt(achar(&v, n), "insertText"), format!("{} ", n));
     }
-    let v = completar(&[], "p.gandr", &format!("{base}escreva(frete(1, ‸))\n"));
+    let v = completar(&[], "p.gandr", &format!("{base}escreva(frete(1, ‸));\n"));
     assert!(v.iter().all(|j| txt(j, "label") != "valor:"));
     achar(&v, "urgente:");
     let v = completar(
         &[],
         "p.gandr",
-        &format!("{base}var ok = verdadeiro\nescreva(frete(1, urgente: ‸))\n"),
+        &format!("{base}var ok = verdadeiro;\nescreva(frete(1, urgente: ‸));\n"),
     );
     assert_eq!(categoria(&v, "ok"), '0');
     assert_eq!(categoria(&v, "verdadeiro"), '0');
@@ -121,7 +121,7 @@ fn retorna_e_condicao() {
     let v = completar(
         &[],
         "p.gandr",
-        "função g(): texto {\n    var t = \"a\"\n    var n = 1\n    retorna ‸\n}\n",
+        "função g(): texto {\n    var t = \"a\";\n    var n = 1;\n    retorna ‸\n}\n",
     );
     assert_eq!(categoria(&v, "t"), '0');
     assert_ne!(categoria(&v, "n"), '0');
@@ -131,7 +131,7 @@ fn retorna_e_condicao() {
     assert_ne!(categoria(&v, "n"), '0');
 }
 
-const UTIL: &str = "exportar função dobro(x: inteiro): inteiro {\n    retorna x * 2\n}\n\nexportar função triplo(x: inteiro): inteiro {\n    retorna x * 3\n}\n\nexportar classe Desenho {\n}\n";
+const UTIL: &str = "exportar função dobro(x: inteiro): inteiro {\n    retorna x * 2;\n}\n\nexportar função triplo(x: inteiro): inteiro {\n    retorna x * 3;\n}\n\nexportar classe Desenho {\n}\n";
 
 fn edicao(j: &Json) -> (i64, String) {
     let e = &j
@@ -152,21 +152,21 @@ fn importa_de_outro_arquivo_sozinho() {
     let v = completar(
         &[("util.gandr", UTIL)],
         "p.gandr",
-        "#nível poo\n\nvar a = do‸\n",
+        "#nível poo\n\nvar a = do‸;\n",
     );
     let d = achar(&v, "dobro");
     assert_eq!(categoria(&v, "dobro"), '7');
-    assert_eq!(edicao(d), (1, "importar { dobro } de \"util\"\n".into()));
+    assert_eq!(edicao(d), (1, "importar { dobro } de \"util\";\n".into()));
     let v = completar(
         &[("util.gandr", UTIL)],
         "p.gandr",
-        "importar { triplo } de \"util\"\n\nvar a = triplo(1) + do‸\n",
+        "importar { triplo } de \"util\";\n\nvar a = triplo(1) + do‸;\n",
     );
     assert_eq!(edicao(achar(&v, "dobro")), (0, ", dobro".into()));
     let v = completar(
         &[("util.gandr", UTIL)],
         "p.gandr",
-        "importar { triplo } de \"util\"\n\nvar a = triplo(1) + tr‸\n",
+        "importar { triplo } de \"util\";\n\nvar a = triplo(1) + tr‸;\n",
     );
     let t: Vec<String> = v
         .iter()
@@ -180,7 +180,7 @@ fn importa_de_outro_arquivo_sozinho() {
     let v = completar(
         &[("util.gandr", UTIL)],
         "p.gandr",
-        "importar tudo como u de \"util\"\n\nvar a = do‸\n",
+        "importar tudo como u de \"util\";\n\nvar a = do‸;\n",
     );
     let d = achar(&v, "dobro");
     assert_eq!(txt(d, "insertText"), "u.dobro");
@@ -189,11 +189,11 @@ fn importa_de_outro_arquivo_sozinho() {
 
 #[test]
 fn importa_da_biblioteca_padrao() {
-    let v = completar(&[], "p.gandr", "var r = md‸\n");
+    let v = completar(&[], "p.gandr", "var r = md‸;\n");
     let m = achar(&v, "mdc");
     assert_eq!(txt(m, "insertText"), "matemática.mdc");
-    assert_eq!(edicao(m), (0, "importar matemática\n".into()));
-    let v = completar(&[], "p.gandr", "importar matemática\nvar r = md‸\n");
+    assert_eq!(edicao(m), (0, "importar matemática;\n".into()));
+    let v = completar(&[], "p.gandr", "importar matemática;\nvar r = md‸;\n");
     let m = achar(&v, "mdc");
     assert_eq!(txt(m, "insertText"), "matemática.mdc");
     assert!(m.obter("additionalTextEdits").is_none());
@@ -206,13 +206,13 @@ fn importa_da_biblioteca_padrao() {
 
 #[test]
 fn sobrescrever_implementar_e_construtor() {
-    let fonte = "interface Desenhável {\n    desenhar(): texto\n}\n\nclasse Animal {\n    nome: texto\n\n    construtor(nome: texto) {\n        isto.nome = nome\n    }\n\n    falar(volume: inteiro): texto {\n        retorna isto.nome\n    }\n}\n\nclasse Cão herda Animal implementa Desenhável {\n    raça: texto\n\n    ‸\n}\n";
+    let fonte = "interface Desenhável {\n    desenhar(): texto;\n}\n\nclasse Animal {\n    nome: texto;\n\n    construtor(nome: texto) {\n        isto.nome = nome;\n    }\n\n    falar(volume: inteiro): texto {\n        retorna isto.nome;\n    }\n}\n\nclasse Cão herda Animal implementa Desenhável {\n    raça: texto;\n\n    ‸\n}\n";
     let v = completar(&[], "p.gandr", fonte);
     let f = achar(&v, "falar(volume: inteiro): texto");
     assert_eq!(txt(f, "filterText"), "falar");
     assert_eq!(
         txt(f, "insertText"),
-        "@sobrescreve\n    falar(volume: inteiro): texto {\n        ${1:retorna super.falar(volume)}\n    }"
+        "@sobrescreve\n    falar(volume: inteiro): texto {\n        ${1:retorna super.falar(volume)};\n    }"
     );
     assert_eq!(f.obter("insertTextFormat").and_then(Json::inteiro), Some(2));
     let d = achar(&v, "desenhar(): texto");
@@ -223,7 +223,7 @@ fn sobrescrever_implementar_e_construtor() {
     let c = achar(&v, "construtor(nome: texto, raça: texto)");
     assert_eq!(
         txt(c, "insertText"),
-        "construtor(nome: texto, raça: texto) {\n        super.construtor(nome)\n        isto.raça = raça${0}\n    }"
+        "construtor(nome: texto, raça: texto) {\n        super.construtor(nome);\n        isto.raça = raça;${0}\n    }"
     );
     assert_eq!(categoria(&v, "falar(volume: inteiro): texto"), '0');
 }
@@ -231,7 +231,7 @@ fn sobrescrever_implementar_e_construtor() {
 #[test]
 fn codigo_gerado_compila() {
     // o texto que os itens escrevem passa pela verificação
-    let antes = "interface Desenhável {\n    desenhar(): texto\n}\n\nclasse Animal {\n    nome: texto\n\n    construtor(nome: texto) {\n        isto.nome = nome\n    }\n\n    falar(volume: inteiro): texto {\n        retorna isto.nome\n    }\n}\n\nclasse Cão herda Animal implementa Desenhável {\n    raça: texto\n\n    ";
+    let antes = "interface Desenhável {\n    desenhar(): texto;\n}\n\nclasse Animal {\n    nome: texto;\n\n    construtor(nome: texto) {\n        isto.nome = nome;\n    }\n\n    falar(volume: inteiro): texto {\n        retorna isto.nome;\n    }\n}\n\nclasse Cão herda Animal implementa Desenhável {\n    raça: texto;\n\n    ";
     let depois = "\n}\n";
     let v = completar(&[], "p.gandr", &format!("{antes}‸{depois}"));
     let mut corpo = String::new();
@@ -245,14 +245,14 @@ fn codigo_gerado_compila() {
             .replace("${1:", "")
             .replace(")}", ")");
         let t = if r.starts_with("desenhar") {
-            t.replace("{\n        \n", "{\n        retorna \"cão\"\n")
+            t.replace("{\n        \n", "{\n        retorna \"cão\";\n")
         } else {
             t
         };
         corpo.push_str(&t);
         corpo.push_str("\n\n    ");
     }
-    let fonte = format!("{antes}{corpo}{depois}var c = novo Cão(\"Rex\", \"vira-lata\")\nescreva(c.falar(1), c.desenhar())\n");
+    let fonte = format!("{antes}{corpo}{depois}var c = novo Cão(\"Rex\", \"vira-lata\");\nescreva(c.falar(1), c.desenhar());\n");
     let dir = std::env::temp_dir().join(format!("gandr-completar-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let arq = dir.join("gerado.gandr");
@@ -291,5 +291,5 @@ fn posfixos_pelo_tipo() {
         "função obterNome(): texto {\n    retorna \"a\"\n}\nobterNome().‸\n",
     );
     let e = achar(&v, "var").obter("textEdit").unwrap();
-    assert_eq!(txt(e, "newText"), "var ${1:nome} = obterNome()");
+    assert_eq!(txt(e, "newText"), "var ${1:nome} = obterNome();");
 }

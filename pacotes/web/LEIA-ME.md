@@ -25,23 +25,23 @@ Depois, `gandr pacote instalar` na pasta do projeto.
 ## Primeiro exemplo
 
 ```gandr
-importar { Aplicação, Requisição, Resposta, html, json, textoSimples } de "web"
+importar { Aplicação, Requisição, Resposta, html, json, textoSimples } de "web";
 
-var app = novo Aplicação()
+var app = novo Aplicação();
 
-app.obter("/", req => textoSimples("Olá, mundo!"))
+app.obter("/", req => textoSimples("Olá, mundo!"));
 
 app.obter("/olá/:nome", função(req: Requisição): Resposta {
-    retorna html("<h1>Olá, ${req.parâmetro("nome")}!</h1>")
-})
+    retorna html("<h1>Olá, ${req.parâmetro("nome")}!</h1>");
+});
 
 app.obter("/api/soma", função(req: Requisição): Resposta {
-    var a = inteiro(req.valorDaConsulta("a", "0"))
-    var b = inteiro(req.valorDaConsulta("b", "0"))
-    retorna json({"a": a, "b": b, "soma": a + b})
-})
+    var a = inteiro(req.valorDaConsulta("a", "0"));
+    var b = inteiro(req.valorDaConsulta("b", "0"));
+    retorna json({"a": a, "b": b, "soma": a + b});
+});
 
-app.ouvir(8080)
+app.ouvir(8080);
 ```
 
 `gandr principal.gandr` sobe o servidor em `http://127.0.0.1:8080`. Ctrl+C
@@ -70,7 +70,7 @@ Os métodos de rota devolvem a própria aplicação, então dá para encadear:
 
 ```gandr
 app.obter("/", inicio)
-   .obter("/sobre", sobre)
+   .obter("/sobre", sobre);
 ```
 
 ## A requisição
@@ -118,10 +118,10 @@ vira a página 500 com a mensagem do erro, e o servidor continua de pé.
 | `{{! comentário }}` | nada |
 
 ```gandr
-importar { modelo } de "web/modelos"
+importar { modelo } de "web/modelos";
 
-var página = "<ul>{{# alunos }}<li>{{ nome }}: {{ nota }}</li>{{/ alunos }}</ul>"
-escreva(modelo(página, {"alunos": [{"nome": "Ana", "nota": 9.5}]}))
+var página = "<ul>{{# alunos }}<li>{{ nome }}: {{ nota }}</li>{{/ alunos }}</ul>";
+escreva(modelo(página, {"alunos": [{"nome": "Ana", "nota": 9.5}]}));
 // <ul><li>Ana: 9.5</li></ul>
 ```
 
@@ -132,7 +132,7 @@ o próprio programa montou.
 ## Arquivos estáticos
 
 ```gandr
-app.servirEstáticos("/estatico", "publico")
+app.servirEstáticos("/estatico", "publico");
 ```
 
 responde `/estatico/estilo.css` com o arquivo `publico/estilo.css`. A pasta é
@@ -148,16 +148,16 @@ fila (ou a rota, no fim dela):
 
 ```gandr
 app.usar(função(req: Requisição, próximo: função(): Resposta): Resposta {
-    var r = próximo()                  // roda o resto da fila
-    retorna r.comCabeçalho("X-Feito-Com", "Gandr")
-})
+    var r = próximo();                  // roda o resto da fila
+    retorna r.comCabeçalho("X-Feito-Com", "Gandr");
+});
 
 app.usar(função(req: Requisição, próximo: função(): Resposta): Resposta {
     se req.caminho.começaCom("/admin") e req.sessão.obter("usuário", nulo) == nulo {
-        retorna redirecionar("/entrar")  // responde sem chamar o próximo
+        retorna redirecionar("/entrar");  // responde sem chamar o próximo
     }
-    retorna próximo()
-})
+    retorna próximo();
+});
 ```
 
 Eles rodam na ordem em que foram acrescentados. `app.registrar = verdadeiro`
@@ -166,12 +166,12 @@ escreve uma linha por requisição (método, caminho e estado).
 ## Sessões
 
 ```gandr
-app.usarSessões()
+app.usarSessões();
 app.obter("/visitas", função(req: Requisição): Resposta {
-    var n: inteiro = req.sessão.obter("n", 0)
-    req.sessão["n"] = n + 1
-    retorna textoSimples("visita número ${n + 1}")
-})
+    var n: inteiro = req.sessão.obter("n", 0);
+    req.sessão["n"] = n + 1;
+    retorna textoSimples("visita número ${n + 1}");
+});
 ```
 
 `req.sessão` é um dicionário que fica na memória do servidor, um por
@@ -187,8 +187,8 @@ sessões, intermediários e rotas que uma requisição de verdade, sem abrir
 porta nenhuma:
 
 ```gandr
-var r = app.simular("POST", "/notas", "aluno=Ana&nota=9.5")
-escreva(r.estado, r.cabeçalhos, r.texto())
+var r = app.simular("POST", "/notas", "aluno=Ana&nota=9.5");
+escreva(r.estado, r.cabeçalhos, r.texto());
 ```
 
 É assim que os testes deste pacote rodam (`gandr testar` nesta pasta) e que

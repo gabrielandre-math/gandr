@@ -1,38 +1,38 @@
 // `se ... então ... senão ... fimse` e `escolha ... fimescolha`, como no VisuAlg.
 função classificar(nota: real): texto {
     se nota >= 7 então
-        retorna "aprovado"
+        retorna "aprovado";
     senão
         se nota >= 5 entao
-            retorna "recuperação"
+            retorna "recuperação";
         fimse
     fimse
-    retorna "reprovado"
+    retorna "reprovado";
 }
 
-escreva(classificar(8.5))
-escreva(classificar(6))
-escreva(classificar(2))
+escreva(classificar(8.5));
+escreva(classificar(6));
+escreva(classificar(2));
 
 para dia de 1 ate 4 faca
     escolha dia
         caso 1
-            escreva("domingo")
+            escreva("domingo");
         caso 2, 3
-            escreva("dia de aula")
+            escreva("dia de aula");
         outrocaso
-            escreva("outro dia")
+            escreva("outro dia");
     fimescolha
 fimpara
 
-var x = 5
+var x = 5;
 se x > 3 entao
-    escreva("maior que 3")
+    escreva("maior que 3");
 fimse
 
 // um `se` com chaves dentro de um `se ... então`
 se x > 0 entao
-    se x == 5 { escreva("cinco") }
+    se x == 5 { escreva("cinco"); }
 senao
-    escreva("não positivo")
+    escreva("não positivo");
 fimse

@@ -1,12 +1,12 @@
 #nível poo
 classe Fração {
-    num: inteiro
-    den: inteiro
-    construtor(num: inteiro, den: inteiro) { isto.num = num; isto.den = den }
-    paraTexto(): texto { retorna "${isto.num}/${isto.den}" }
+    num: inteiro;
+    den: inteiro;
+    construtor(num: inteiro, den: inteiro) { isto.num = num; isto.den = den; }
+    paraTexto(): texto { retorna "${isto.num}/${isto.den}"; }
 }
-var f = novo Fração(3, 4)
-escreva(f)
-escreva("metade de ${f}")
-escreva(texto(f) + "!")
-escreva([novo Fração(1, 2), novo Fração(2, 3)])
+var f = novo Fração(3, 4);
+escreva(f);
+escreva("metade de ${f}");
+escreva(texto(f) + "!");
+escreva([novo Fração(1, 2), novo Fração(2, 3)]);

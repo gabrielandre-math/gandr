@@ -1,7 +1,7 @@
-var a = leia.real()
-var b = leia.real()
+var a = leia.real();
+var b = leia.real();
 se absoluto(a - b) < 0.001 {
-    escreva("iguais")
+    escreva("iguais");
 } senão {
-    escreva("diferentes")
+    escreva("diferentes");
 }

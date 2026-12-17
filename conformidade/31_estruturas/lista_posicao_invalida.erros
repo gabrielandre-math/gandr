@@ -1,7 +1,7 @@
 erro[E3007]: ErroDeEstrutura: posição 2 fora da lista, que tem 2 elementos
  --> lista_posicao_invalida.gandr:9:9
   |
-9 | escreva(l[2])
+9 | escreva(l[2]);
   |         ^^^^ o erro aconteceu aqui
   |
   = pilha de chamadas (a mais recente primeiro):

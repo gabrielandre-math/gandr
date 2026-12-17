@@ -1,12 +1,12 @@
 #nível poo
 tente {
     tente {
-        falhar novo ErroDeValor("dentro")
+        falhar novo ErroDeValor("dentro");
     } pegue (erro: ErroDeChave) {
-        escreva("não é este")
+        escreva("não é este");
     } finalmente {
-        escreva("finalmente de dentro")
+        escreva("finalmente de dentro");
     }
 } pegue (erro: ErroDeValor) {
-    escreva("pego fora: ${erro.mensagem}")
+    escreva("pego fora: ${erro.mensagem}");
 }

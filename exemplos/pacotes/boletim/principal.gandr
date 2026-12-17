@@ -4,22 +4,22 @@
 /// A média aritmética das notas (0 se a lista estiver vazia).
 exportar função média(notas: real[]): real {
     se tamanho(notas) == 0 {
-        retorna 0.0
+        retorna 0.0;
     }
-    var soma = 0.0
+    var soma = 0.0;
     para n em notas {
-        soma = soma + n
+        soma = soma + n;
     }
-    retorna soma / tamanho(notas)
+    retorna soma / tamanho(notas);
 }
 
 /// "aprovado" com média 7 ou mais, "recuperação" de 5 a 7, senão "reprovado".
 exportar função situação(m: real): texto {
     se m >= 7.0 {
-        retorna "aprovado"
+        retorna "aprovado";
     }
     se m >= 5.0 {
-        retorna "recuperação"
+        retorna "recuperação";
     }
-    retorna "reprovado"
+    retorna "reprovado";
 }

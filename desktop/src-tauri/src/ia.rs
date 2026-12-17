@@ -399,7 +399,7 @@ mod testes {
             .com("provedor", "compativel")
             .com("endereco", endereco)
             .com("modelo", "modelo-local")
-            .com("codigo", "escreva(y)\n")
+            .com("codigo", "escreva(y);\n")
             .com(
                 "erro",
                 Json::objeto()

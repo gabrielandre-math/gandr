@@ -1,11 +1,11 @@
 #nível poo
 classe Cofre {
-    moedas: inteiro = 0
-    guardar(n: inteiro) { isto.moedas += n }
+    moedas: inteiro = 0;
+    guardar(n: inteiro) { isto.moedas += n; }
 }
-var a = novo Cofre()
-var b = novo Cofre()
-a.guardar(5)
-b.guardar(2)
-a.guardar(1)
-escreva("a=${a.moedas} b=${b.moedas}")
+var a = novo Cofre();
+var b = novo Cofre();
+a.guardar(5);
+b.guardar(2);
+a.guardar(1);
+escreva("a=${a.moedas} b=${b.moedas}");

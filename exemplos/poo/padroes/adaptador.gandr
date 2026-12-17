@@ -2,25 +2,25 @@
 #nível poo
 
 interface Termômetro {
-    celsius(): real
+    celsius(): real;
 }
 
 classe SensorAmericano {
-    lerFahrenheit(): real { retorna 98.6 }
+    lerFahrenheit(): real { retorna 98.6; }
 }
 
 classe AdaptadorDeSensor implementa Termômetro {
-    privado sensor: SensorAmericano
-    construtor(s: SensorAmericano) { isto.sensor = s }
-    celsius(): real { retorna (isto.sensor.lerFahrenheit() - 32) * 5 / 9 }
+    privado sensor: SensorAmericano;
+    construtor(s: SensorAmericano) { isto.sensor = s; }
+    celsius(): real { retorna (isto.sensor.lerFahrenheit() - 32) * 5 / 9; }
 }
 
 classe SensorNacional implementa Termômetro {
-    celsius(): real { retorna 36.5 }
+    celsius(): real { retorna 36.5; }
 }
 
 função mostrar(t: Termômetro) {
-    escreva("Temperatura: ${t.celsius()} °C")
+    escreva("Temperatura: ${t.celsius()} °C");
 }
-mostrar(novo SensorNacional())
-mostrar(novo AdaptadorDeSensor(novo SensorAmericano()))
+mostrar(novo SensorNacional());
+mostrar(novo AdaptadorDeSensor(novo SensorAmericano()));

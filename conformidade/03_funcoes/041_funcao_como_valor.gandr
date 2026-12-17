@@ -1,8 +1,8 @@
-substituir função somar(a: inteiro, b: inteiro): inteiro { retorna a + b }
-função multiplicar(a: inteiro, b: inteiro): inteiro { retorna a * b }
-var operações = {"+": somar, "*": multiplicar}
+substituir função somar(a: inteiro, b: inteiro): inteiro { retorna a + b; }
+função multiplicar(a: inteiro, b: inteiro): inteiro { retorna a * b; }
+var operações = {"+": somar, "*": multiplicar};
 para cada (símbolo, op) em operações {
-    escreva("6 ${símbolo} 7 =", op(6, 7))
+    escreva("6 ${símbolo} 7 =", op(6, 7));
 }
-var f = somar
-escreva(f(1, 1))
+var f = somar;
+escreva(f(1, 1));

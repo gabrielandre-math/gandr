@@ -14,15 +14,15 @@ disciplina será visto.
 
 ```gandr erro
 #nível algoritmos1
-var v = [3, 1, 2]
-escreva(v.mapear(x => x * 2))
+var v = [3, 1, 2];
+escreva(v.mapear(x => x * 2));
 ```
 
 ```erro
 erro[E2050]: função anônima não faz parte de Algoritmos 1
  --> programa.gandr:3:18
   |
-3 | escreva(v.mapear(x => x * 2))
+3 | escreva(v.mapear(x => x * 2));
   |                  ^^^^^^^^^^ recurso de Algoritmos 2
   |
   = explicação: o arquivo declara `#nível algoritmos1`; função anônima existe no Gandr e faz parte de Algoritmos 2
@@ -55,19 +55,19 @@ Recursão é de Algoritmos 2:
 #nível algoritmos1
 função soma(n: inteiro): inteiro {
     se n == 0 {
-        retorna 0
+        retorna 0;
     }
-    retorna n + soma(n - 1)
+    retorna n + soma(n - 1);
 }
 
-escreva(soma(4))
+escreva(soma(4));
 ```
 
 ```erro
 erro[E2050]: recursão não faz parte de Algoritmos 1
  --> programa.gandr:6:17
   |
-6 |     retorna n + soma(n - 1)
+6 |     retorna n + soma(n - 1);
   |                 ^^^^ recurso de Algoritmos 2
   |
   = explicação: o arquivo declara `#nível algoritmos1`; recursão existe no Gandr e faz parte de Algoritmos 2
@@ -80,15 +80,15 @@ Texto avançado também:
 
 ```gandr erro
 #nível algoritmos1
-var s = "maçã,banana,uva"
-escreva(s.dividir(","))
+var s = "maçã,banana,uva";
+escreva(s.dividir(","));
 ```
 
 ```erro
 erro[E2050]: o método de texto `dividir` não faz parte de Algoritmos 1
  --> programa.gandr:3:11
   |
-3 | escreva(s.dividir(","))
+3 | escreva(s.dividir(","));
   |           ^^^^^^^ recurso de Algoritmos 2
   |
   = explicação: o arquivo declara `#nível algoritmos1`; o método de texto `dividir` existe no Gandr e faz parte de Algoritmos 2
@@ -102,12 +102,12 @@ Classes são de POO:
 ```gandr erro
 #nível algoritmos2
 classe Ponto {
-    x: inteiro = 0
-    y: inteiro = 0
+    x: inteiro = 0;
+    y: inteiro = 0;
 }
 
-var p = novo Ponto()
-escreva(p.x, p.y)
+var p = novo Ponto();
+escreva(p.x, p.y);
 ```
 
 ```erro
@@ -123,7 +123,7 @@ erro[E2050]: classe não faz parte de Algoritmos 2
 erro[E2050]: `novo` não faz parte de Algoritmos 2
  --> programa.gandr:7:14
   |
-7 | var p = novo Ponto()
+7 | var p = novo Ponto();
   |              ^^^^^ recurso de Programação Orientada a Objetos
   |
   = explicação: o arquivo declara `#nível algoritmos2`; `novo` existe no Gandr e faz parte de Programação Orientada a Objetos
@@ -138,10 +138,10 @@ cobra:
 ```gandr erro
 #nível poo
 função dobro(n) {
-    retorna n * 2
+    retorna n * 2;
 }
 
-escreva(dobro(4))
+escreva(dobro(4));
 ```
 
 ```erro
@@ -163,18 +163,18 @@ o aluno escreva a sua própria pilha antes de usar a da biblioteca:
 
 ```gandr erro
 #nível poo
-importar { Pilha } de estruturas
+importar { Pilha } de estruturas;
 
-var p = novo Pilha<inteiro>()
-p.empilhar(1)
-escreva(p.tamanho())
+var p = novo Pilha<inteiro>();
+p.empilhar(1);
+escreva(p.tamanho());
 ```
 
 ```erro
 erro[E2050]: o módulo `estruturas` não faz parte de Programação Orientada a Objetos
  --> programa.gandr:2:23
   |
-2 | importar { Pilha } de estruturas
+2 | importar { Pilha } de estruturas;
   |                       ^^^^^^^^^^ recurso de Estruturas de Dados
   |
   = explicação: o arquivo declara `#nível poo`; o módulo `estruturas` existe no Gandr e entra na disciplina de Estruturas de Dados, depois que a turma já implementou essas estruturas à mão
@@ -188,11 +188,11 @@ O mesmo programa, no nível certo:
 
 ```gandr
 #nível estruturas
-importar { Pilha } de estruturas
+importar { Pilha } de estruturas;
 
-var p = novo Pilha<inteiro>()
-p.empilhar(1)
-escreva(p.tamanho())
+var p = novo Pilha<inteiro>();
+p.empilhar(1);
+escreva(p.tamanho());
 ```
 
 ```saida

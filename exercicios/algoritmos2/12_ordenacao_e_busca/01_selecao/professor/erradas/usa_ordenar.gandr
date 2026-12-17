@@ -1,4 +1,4 @@
 // espera: usa função proibida: `ordenar` (linha 3)
-var v = leia().dividir(" ").mapear(x => inteiro(x))
-v.ordenar()
-escreva(v)
+var v = leia().dividir(" ").mapear(x => inteiro(x));
+v.ordenar();
+escreva(v);

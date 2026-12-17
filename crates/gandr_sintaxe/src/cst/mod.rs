@@ -20,7 +20,7 @@
 //! ```
 //! use gandr_sintaxe::cst::{analisar_cst, TipoSintaxe};
 //!
-//! let fonte = "var x = 1 // um\n";
+//! let fonte = "var x = 1; // um\n";
 //! let (cst, diags) = analisar_cst(fonte);
 //! assert!(diags.is_empty());
 //! assert_eq!(cst.texto(), fonte);
@@ -28,7 +28,9 @@
 //! assert_eq!(decl.tipo(), TipoSintaxe::DeclVar);
 //! let um = cst.token_em(8).unwrap();
 //! assert_eq!(um.texto(), "1");
-//! assert_eq!(um.trivia_depois()[1].texto(), "// um");
+//! let fim = cst.token_em(9).unwrap();
+//! assert_eq!(fim.texto(), ";");
+//! assert_eq!(fim.trivia_depois()[1].texto(), "// um");
 //! ```
 
 pub(crate) mod construtor;

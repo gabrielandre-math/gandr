@@ -1,9 +1,9 @@
-ajuda("para")
-ajuda("vetor.ordenar")
-ajuda("texto.dividir")
-ajuda(tamanho)
-ajuda("enquato")
-ajuda("matemática")
-ajuda("ErroDeValor")
-ajuda("Medição")
-ajuda([1, 2])
+ajuda("para");
+ajuda("vetor.ordenar");
+ajuda("texto.dividir");
+ajuda(tamanho);
+ajuda("enquato");
+ajuda("matemática");
+ajuda("ErroDeValor");
+ajuda("Medição");
+ajuda([1, 2]);

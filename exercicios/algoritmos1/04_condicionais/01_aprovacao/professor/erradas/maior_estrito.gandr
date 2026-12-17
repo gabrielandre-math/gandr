@@ -1,9 +1,9 @@
 // espera: saída diferente da esperada, na linha 1: esperava "aprovado", veio "recuperação"
-var media = leia.real()
+var media = leia.real();
 se media > 7 {
-    escreva("aprovado")
+    escreva("aprovado");
 } senão se media >= 4 {
-    escreva("recuperação")
+    escreva("recuperação");
 } senão {
-    escreva("reprovado")
+    escreva("reprovado");
 }

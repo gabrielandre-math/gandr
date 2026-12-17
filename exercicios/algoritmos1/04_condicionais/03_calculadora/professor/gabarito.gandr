@@ -1,16 +1,16 @@
-var a = leia.inteiro()
-var op = leia()
-var b = leia.inteiro()
+var a = leia.inteiro();
+var op = leia();
+var b = leia.inteiro();
 escolha op {
-    caso "+": escreva(a + b)
-    caso "-": escreva(a - b)
-    caso "*": escreva(a * b)
+    caso "+": escreva(a + b);
+    caso "-": escreva(a - b);
+    caso "*": escreva(a * b);
     caso "/": {
         se b == 0 {
-            escreva("divisão por zero")
+            escreva("divisão por zero");
         } senão {
-            escreva(a / b)
+            escreva(a / b);
         }
     }
-    padrão: escreva("operador inválido")
+    padrão: escreva("operador inválido");
 }

@@ -1,19 +1,19 @@
 #nível poo
 classe Temperatura {
-    privado _celsius: real = 0
-    obter celsius: real { retorna isto._celsius }
+    privado _celsius: real = 0;
+    obter celsius: real { retorna isto._celsius; }
     definir celsius(v: real) {
-        se v < -273.15 { falhar novo ErroDeValor("abaixo do zero absoluto") }
-        isto._celsius = v
+        se v < -273.15 { falhar novo ErroDeValor("abaixo do zero absoluto"); }
+        isto._celsius = v;
     }
-    obter fahrenheit: real { retorna isto._celsius * 9 / 5 + 32 }
+    obter fahrenheit: real { retorna isto._celsius * 9 / 5 + 32; }
 }
-var t = novo Temperatura()
-t.celsius = 100
-escreva(t.fahrenheit)
+var t = novo Temperatura();
+t.celsius = 100;
+escreva(t.fahrenheit);
 tente {
-    t.celsius = -300
+    t.celsius = -300;
 } pegue (erro: ErroDeValor) {
-    escreva("recusado: ${erro.mensagem}")
+    escreva("recusado: ${erro.mensagem}");
 }
-escreva(t.celsius)
+escreva(t.celsius);

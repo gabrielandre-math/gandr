@@ -1,28 +1,28 @@
 // espera: saída diferente da esperada, na linha 2: esperava "perfeito", veio "não perfeito"
 função divisores(n: inteiro): inteiro {
-    var c = 0
+    var c = 0;
     para d de 1 até n {
         se n % d == 0 {
-            c += 1
+            c += 1;
         }
     }
-    retorna c
+    retorna c;
 }
 
 função somaDosDivisoresPróprios(n: inteiro): inteiro {
-    var s = 0
+    var s = 0;
     para d de 1 até n {
         se n % d == 0 {
-            s += d
+            s += d;
         }
     }
-    retorna s
+    retorna s;
 }
 
-var n = leia.inteiro()
-escreva(divisores(n))
+var n = leia.inteiro();
+escreva(divisores(n));
 se somaDosDivisoresPróprios(n) == n {
-    escreva("perfeito")
+    escreva("perfeito");
 } senão {
-    escreva("não perfeito")
+    escreva("não perfeito");
 }

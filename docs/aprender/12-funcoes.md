@@ -11,11 +11,11 @@ nome.
 
 ```gandr
 função saudar(nome) {
-    escreva("Olá,", nome + "!")
+    escreva("Olá,", nome + "!");
 }
 
-saudar("Ana")
-saudar("Bruno")
+saudar("Ana");
+saudar("Bruno");
 ```
 
 ```saida
@@ -29,11 +29,11 @@ Olá, Bruno!
 
 ```gandr
 função área(largura, altura) {
-    retorna largura * altura
+    retorna largura * altura;
 }
 
-var a = área(3, 4)
-escreva(a, área(2, 5) + área(1, 1))
+var a = área(3, 4);
+escreva(a, área(2, 5) + área(1, 1));
 ```
 
 ```saida
@@ -47,14 +47,14 @@ tipo errado e confere se todos os caminhos retornam.
 
 ```gandr
 função média(a: real, b: real): real {
-    retorna (a + b) / 2
+    retorna (a + b) / 2;
 }
 
 função éPar(n: inteiro): lógico {
-    retorna n % 2 == 0
+    retorna n % 2 == 0;
 }
 
-escreva(média(7, 8.5), éPar(10))
+escreva(média(7, 8.5), éPar(10));
 ```
 
 ```saida
@@ -68,13 +68,13 @@ dizer o nome do parâmetro, o que permite pular os do meio e trocar a ordem.
 
 ```gandr
 função preçoFinal(preço: real, desconto: real = 0, frete: real = 10): real {
-    retorna preço - preço * desconto / 100 + frete
+    retorna preço - preço * desconto / 100 + frete;
 }
 
-escreva(preçoFinal(100))
-escreva(preçoFinal(100, 20))
-escreva(preçoFinal(100, frete: 0))
-escreva(preçoFinal(frete: 5, preço: 50, desconto: 10))
+escreva(preçoFinal(100));
+escreva(preçoFinal(100, 20));
+escreva(preçoFinal(100, frete: 0));
+escreva(preçoFinal(frete: 5, preço: 50, desconto: 10));
 ```
 
 ```saida
@@ -92,13 +92,13 @@ variável de quem chamou.
 
 ```gandr
 função zerar(x: inteiro) {
-    x = 0
-    escreva("dentro:", x)
+    x = 0;
+    escreva("dentro:", x);
 }
 
-var n = 5
-zerar(n)
-escreva("fora:", n)
+var n = 5;
+zerar(n);
+escreva("fora:", n);
 ```
 
 ```saida
@@ -117,29 +117,29 @@ testar e de ler.
 ```gandr
 função éPrimo(n: inteiro): lógico {
     se n < 2 {
-        retorna falso
+        retorna falso;
     }
-    var d = 2
+    var d = 2;
     enquanto d * d <= n {
         se n % d == 0 {
-            retorna falso
+            retorna falso;
         }
-        d += 1
+        d += 1;
     }
-    retorna verdadeiro
+    retorna verdadeiro;
 }
 
 função contarPrimos(limite: inteiro): inteiro {
-    var quantos = 0
+    var quantos = 0;
     para n de 2 até limite {
         se éPrimo(n) {
-            quantos += 1
+            quantos += 1;
         }
     }
-    retorna quantos
+    retorna quantos;
 }
 
-escreva(contarPrimos(10), contarPrimos(100))
+escreva(contarPrimos(10), contarPrimos(100));
 ```
 
 ```saida
@@ -158,10 +158,10 @@ mouse sobre o nome). As linhas `=>` de um `@exemplo` viram teste no
 /// escreva(maior(3, 8))
 /// => 8
 função maior(a: inteiro, b: inteiro): inteiro {
-    retorna se a > b { a } senão { b }
+    retorna se a > b { a } senão { b };
 }
 
-escreva(maior(10, 4))
+escreva(maior(10, 4));
 ```
 
 ```saida
@@ -174,17 +174,17 @@ Chamar com um argumento do tipo errado:
 
 ```gandr erro
 função dobro(n: inteiro): inteiro {
-    retorna n * 2
+    retorna n * 2;
 }
 
-escreva(dobro("cinco"))
+escreva(dobro("cinco"));
 ```
 
 ```erro
 erro[E2002]: o parâmetro `n` de `dobro` espera inteiro, mas recebeu texto
  --> programa.gandr:5:15
   |
-5 | escreva(dobro("cinco"))
+5 | escreva(dobro("cinco"));
   |               ^^^^^^^ isto é texto
   |
   = sugestão: para converter texto em número use inteiro(valor)
@@ -198,13 +198,13 @@ Uma função com tipo de retorno precisa retornar em todos os caminhos:
 ```gandr erro
 função classificar(nota: real): texto {
     se nota >= 7 {
-        retorna "aprovado"
+        retorna "aprovado";
     } senão se nota >= 5 {
-        retorna "final"
+        retorna "final";
     }
 }
 
-escreva(classificar(4))
+escreva(classificar(4));
 ```
 
 ```erro
@@ -225,17 +225,17 @@ Chamar com argumentos a menos:
 
 ```gandr erro
 função área(largura: real, altura: real): real {
-    retorna largura * altura
+    retorna largura * altura;
 }
 
-escreva(área(3))
+escreva(área(3));
 ```
 
 ```erro
 erro[E2006]: `área` precisa de 2 argumentos, mas recebeu 1
  --> programa.gandr:5:9
   |
-5 | escreva(área(3))
+5 | escreva(área(3));
   |         ^^^^^^^ falta `altura`
   |
   = saiba mais: gandr explicar E2006

@@ -139,8 +139,8 @@ fn trechos_coincidentes_apontam_os_dois_codigos() {
 fn codigo_do_professor_e_descontado() {
     // o professor deu as três funções prontas; as respostas só mudam o fim
     let base = &ORIGINAL[..ORIGINAL.find("var n = leia").unwrap()];
-    let resto_a = "var n = leia.inteiro()\nvar notas: real[] = []\npara i de 1 até n { notas.adicionar(leia.real()) }\nescreva(média(notas))\n";
-    let resto_b = "var quantos = leia.inteiro()\nvar v: real[] = []\nenquanto tamanho(v) < quantos {\n    var x = leia.real()\n    se x >= 0 { v.adicionar(x) } senão { escreva(\"nota inválida\") }\n}\nescreva(\"maior: ${maior(v)}\")\nescreva(\"acima: ${acimaDe(v, média(v))}\")\n";
+    let resto_a = "var n = leia.inteiro();\nvar notas: real[] = [];\npara i de 1 até n { notas.adicionar(leia.real()); }\nescreva(média(notas));\n";
+    let resto_b = "var quantos = leia.inteiro();\nvar v: real[] = [];\nenquanto tamanho(v) < quantos {\n    var x = leia.real();\n    se x >= 0 { v.adicionar(x); } senão { escreva(\"nota inválida\"); }\n}\nescreva(\"maior: ${maior(v)}\");\nescreva(\"acima: ${acimaDe(v, média(v))}\");\n";
     let t = vec![
         resposta("A", &format!("{base}{resto_a}")),
         resposta("B", &format!("{base}{resto_b}")),

@@ -1,4 +1,4 @@
 // Erros em compreensões: o que se percorre e a condição do `se`.
-var n = 5
-escreva([x para cada x em n])
-escreva([x para cada x em 0..3 se x])
+var n = 5;
+escreva([x para cada x em n]);
+escreva([x para cada x em 0..3 se x]);

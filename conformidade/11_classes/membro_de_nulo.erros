@@ -1,7 +1,7 @@
 erro[E3010]: o valor é nulo
  --> membro_de_nulo.gandr:7:9
   |
-7 | escreva(n.próximo!.valor)
+7 | escreva(n.próximo!.valor);
   |         ^^^^^^^^^^ o erro aconteceu aqui
   |
   = explicação: `!` afirma que o valor não é nulo, mas aqui ele era

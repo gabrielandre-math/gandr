@@ -1,9 +1,9 @@
 // aluno: Diego Alves
-var n = leia.inteiro()
-var soma = 0
-var i = 0
+var n = leia.inteiro();
+var soma = 0;
+var i = 0;
 fazer {
-    soma += leia.inteiro()
-    i++
-} enquanto i < n
-escreva(soma)
+    soma += leia.inteiro();
+    i++;
+} enquanto i < n;
+escreva(soma);

@@ -5,27 +5,27 @@ classe ErroDeLimite herda ErroDeEntrada { }
 
 função ler_idade(texto_idade: texto): inteiro {
     se texto_idade == "" {
-        falhar ErroDeValor("vazio")
+        falhar ErroDeValor("vazio");
     }
     se texto_idade == "abc" {
-        falhar ErroDeFormato("não é número")
+        falhar ErroDeFormato("não é número");
     }
     se texto_idade == "200" {
-        falhar ErroDeLimite("idade grande demais")
+        falhar ErroDeLimite("idade grande demais");
     }
     se texto_idade == "x" {
-        falhar ErroDeEntrada("entrada estranha")
+        falhar ErroDeEntrada("entrada estranha");
     }
-    retorna 30
+    retorna 30;
 }
 
 para cada t em ["30", "abc", "200", "", "x"] {
     tente {
-        escreva("idade:", ler_idade(t))
+        escreva("idade:", ler_idade(t));
     } pegue (erro: ErroDeFormato | ErroDeLimite) {
         // a variável tem o tipo da classe mãe comum: ErroDeEntrada
-        escreva("entrada inválida:", erro.mensagem)
+        escreva("entrada inválida:", erro.mensagem);
     } pegue (erro: ErroDeValor | ErroDeEntrada) {
-        escreva("outro problema:", erro.mensagem)
+        escreva("outro problema:", erro.mensagem);
     }
 }

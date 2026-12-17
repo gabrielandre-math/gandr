@@ -1,7 +1,7 @@
 erro[E3009]: ErroDeEstrutura: pedir o mínimo de uma árvore vazia
  --> arvore_vazia.gandr:7:9
   |
-7 | escreva(abb.mínimo())
+7 | escreva(abb.mínimo());
   |         ^^^^^^^^^^^^ o erro aconteceu aqui
   |
   = pilha de chamadas (a mais recente primeiro):

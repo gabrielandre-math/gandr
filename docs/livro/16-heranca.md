@@ -14,36 +14,36 @@ chama **mãe** (ou superclasse); a particular, **filha** (ou subclasse).
 
 ```gandr
 classe Pessoa {
-    nome: texto
-    idade: inteiro
+    nome: texto;
+    idade: inteiro;
 
     construtor(nome: texto, idade: inteiro) {
-        isto.nome = nome
-        isto.idade = idade
+        isto.nome = nome;
+        isto.idade = idade;
     }
 
     apresentar(): texto {
-        retorna "Sou ${isto.nome}, tenho ${isto.idade} anos"
+        retorna "Sou ${isto.nome}, tenho ${isto.idade} anos";
     }
 }
 
 classe Estudante herda Pessoa {
-    curso: texto
+    curso: texto;
 
     construtor(nome: texto, idade: inteiro, curso: texto) {
-        super.construtor(nome, idade)
-        isto.curso = curso
+        super.construtor(nome, idade);
+        isto.curso = curso;
     }
 
     estudar(): texto {
-        retorna isto.nome + " está estudando " + isto.curso
+        retorna isto.nome + " está estudando " + isto.curso;
     }
 }
 
-var ana = novo Estudante("Ana", 19, "Computação")
-escreva(ana.apresentar())
-escreva(ana.estudar())
-escreva(ana.nome, ana é Pessoa, ana é Estudante)
+var ana = novo Estudante("Ana", 19, "Computação");
+escreva(ana.apresentar());
+escreva(ana.estudar());
+escreva(ana.nome, ana é Pessoa, ana é Estudante);
 ```
 
 ```saida
@@ -70,33 +70,33 @@ nada for sobrescrito, o Gandr acusa.
 
 ```gandr
 classe Pessoa {
-    nome: texto
+    nome: texto;
 
     construtor(nome: texto) {
-        isto.nome = nome
+        isto.nome = nome;
     }
 
     apresentar(): texto {
-        retorna "Sou " + isto.nome
+        retorna "Sou " + isto.nome;
     }
 }
 
 classe Professor herda Pessoa {
-    disciplina: texto
+    disciplina: texto;
 
     construtor(nome: texto, disciplina: texto) {
-        super.construtor(nome)
-        isto.disciplina = disciplina
+        super.construtor(nome);
+        isto.disciplina = disciplina;
     }
 
     @sobrescreve
     apresentar(): texto {
-        retorna super.apresentar() + " e ensino " + isto.disciplina
+        retorna super.apresentar() + " e ensino " + isto.disciplina;
     }
 }
 
-escreva(novo Pessoa("Bia").apresentar())
-escreva(novo Professor("Carlos", "Algoritmos").apresentar())
+escreva(novo Pessoa("Bia").apresentar());
+escreva(novo Professor("Carlos", "Algoritmos").apresentar());
 ```
 
 ```saida
@@ -111,17 +111,17 @@ Esquecendo a marca:
 ```gandr erro
 classe A {
     falar(): texto {
-        retorna "A"
+        retorna "A";
     }
 }
 
 classe B herda A {
     falar(): texto {
-        retorna "B"
+        retorna "B";
     }
 }
 
-escreva(novo B().falar())
+escreva(novo B().falar());
 ```
 
 ```erro
@@ -143,18 +143,18 @@ E errando o nome:
 ```gandr erro
 classe A {
     falar(): texto {
-        retorna "A"
+        retorna "A";
     }
 }
 
 classe B herda A {
     @sobrescreve
     fala(): texto {
-        retorna "B"
+        retorna "B";
     }
 }
 
-escreva(novo B().fala())
+escreva(novo B().fala());
 ```
 
 ```erro
@@ -179,53 +179,53 @@ filha é obrigada a escrever:
 
 ```gandr
 classe abstrata Forma {
-    abstrato área(): real
+    abstrato área(): real;
 
-    abstrato nome(): texto
+    abstrato nome(): texto;
 
     descrever(): texto {
-        retorna "${isto.nome()} de área ${formatar(isto.área(), casas: 2)}"
+        retorna "${isto.nome()} de área ${formatar(isto.área(), casas: 2)}";
     }
 }
 
 classe Círculo herda Forma {
-    raio: real
+    raio: real;
 
     construtor(raio: real) {
-        isto.raio = raio
+        isto.raio = raio;
     }
 
     @sobrescreve
     área(): real {
-        retorna 3.14159 * isto.raio * isto.raio
+        retorna 3.14159 * isto.raio * isto.raio;
     }
 
     @sobrescreve
     nome(): texto {
-        retorna "círculo"
+        retorna "círculo";
     }
 }
 
 classe Quadrado herda Forma {
-    lado: real
+    lado: real;
 
     construtor(lado: real) {
-        isto.lado = lado
+        isto.lado = lado;
     }
 
     @sobrescreve
     área(): real {
-        retorna isto.lado * isto.lado
+        retorna isto.lado * isto.lado;
     }
 
     @sobrescreve
     nome(): texto {
-        retorna "quadrado"
+        retorna "quadrado";
     }
 }
 
-escreva(novo Círculo(1).descrever())
-escreva(novo Quadrado(3).descrever())
+escreva(novo Círculo(1).descrever());
+escreva(novo Quadrado(3).descrever());
 ```
 
 ```saida
@@ -239,18 +239,18 @@ polimorfismo (capítulo 17).
 
 ```gandr erro
 classe abstrata Forma {
-    abstrato área(): real
+    abstrato área(): real;
 }
 
-var f: Forma = novo Forma()
-escreva(f.área())
+var f: Forma = novo Forma();
+escreva(f.área());
 ```
 
 ```erro
 erro[E2035]: a classe `Forma` é abstrata e não cria objetos
  --> programa.gandr:5:21
   |
-5 | var f: Forma = novo Forma()
+5 | var f: Forma = novo Forma();
   |                     ^^^^^ criação inválida
   |
   = sugestão: crie um objeto de uma classe que herda de `Forma`
@@ -266,36 +266,36 @@ e `super` sempre se refere à mãe imediata:
 
 ```gandr
 classe Veículo {
-    rodas: inteiro
+    rodas: inteiro;
 
     construtor(rodas: inteiro) {
-        isto.rodas = rodas
+        isto.rodas = rodas;
     }
 
     descrição(): texto {
-        retorna "veículo com ${isto.rodas} rodas"
+        retorna "veículo com ${isto.rodas} rodas";
     }
 }
 
 classe Carro herda Veículo {
     construtor() {
-        super.construtor(4)
+        super.construtor(4);
     }
 
     @sobrescreve
     descrição(): texto {
-        retorna "carro, " + super.descrição()
+        retorna "carro, " + super.descrição();
     }
 }
 
 classe Táxi herda Carro {
     @sobrescreve
     descrição(): texto {
-        retorna "táxi, " + super.descrição()
+        retorna "táxi, " + super.descrição();
     }
 }
 
-escreva(novo Táxi().descrição())
+escreva(novo Táxi().descrição());
 ```
 
 ```saida
@@ -317,32 +317,32 @@ Liskov).
 
 ```gandr
 classe Motor {
-    potência: inteiro
+    potência: inteiro;
 
     construtor(potência: inteiro) {
-        isto.potência = potência
+        isto.potência = potência;
     }
 
     ligar(): texto {
-        retorna "motor de ${isto.potência} cv ligado"
+        retorna "motor de ${isto.potência} cv ligado";
     }
 }
 
 classe Carro {
-    modelo: texto
-    motor: Motor
+    modelo: texto;
+    motor: Motor;
 
     construtor(modelo: texto, motor: Motor) {
-        isto.modelo = modelo
-        isto.motor = motor
+        isto.modelo = modelo;
+        isto.motor = motor;
     }
 
     partir(): texto {
-        retorna isto.modelo + ": " + isto.motor.ligar()
+        retorna isto.modelo + ": " + isto.motor.ligar();
     }
 }
 
-escreva(novo Carro("Fusca", novo Motor(50)).partir())
+escreva(novo Carro("Fusca", novo Motor(50)).partir());
 ```
 
 ```saida
@@ -356,41 +356,41 @@ recebe um bônus de 20%, e o vendedor, 5% das vendas.
 
 ```gandr
 classe Funcionário {
-    nome: texto
-    salárioBase: real
+    nome: texto;
+    salárioBase: real;
 
     construtor(nome: texto, salárioBase: real) {
-        isto.nome = nome
-        isto.salárioBase = salárioBase
+        isto.nome = nome;
+        isto.salárioBase = salárioBase;
     }
 
     salário(): real {
-        retorna isto.salárioBase
+        retorna isto.salárioBase;
     }
 }
 
 classe Gerente herda Funcionário {
     @sobrescreve
     salário(): real {
-        retorna isto.salárioBase * 1.2
+        retorna isto.salárioBase * 1.2;
     }
 }
 
 classe Vendedor herda Funcionário {
-    vendas: real = 0
+    vendas: real = 0;
 
     @sobrescreve
     salário(): real {
-        retorna isto.salárioBase + isto.vendas * 0.05
+        retorna isto.salárioBase + isto.vendas * 0.05;
     }
 }
 
-var g = novo Gerente("Ana", 5000)
-var v = novo Vendedor("Bruno", 2000)
-v.vendas = 30000
-var f = novo Funcionário("Caio", 3000)
+var g = novo Gerente("Ana", 5000);
+var v = novo Vendedor("Bruno", 2000);
+v.vendas = 30000;
+var f = novo Funcionário("Caio", 3000);
 para cada pessoa em [g, v, f] {
-    escreva("{:<6} R$ {:>9.2}".formatar(pessoa.nome, pessoa.salário()))
+    escreva("{:<6} R$ {:>9.2}".formatar(pessoa.nome, pessoa.salário()));
 }
 ```
 

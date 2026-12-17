@@ -1,8 +1,8 @@
-var palavras = leia().dividir(" ")
-var r = ""
+var palavras = leia().dividir(" ");
+var r = "";
 para cada p em palavras {
     se não p.vazio() {
-        r += texto(p[0]).maiúsculo() + "."
+        r += texto(p[0]).maiúsculo() + ".";
     }
 }
-escreva(r)
+escreva(r);

@@ -1,12 +1,12 @@
 #nível poo
-interface Identificável { id(): inteiro }
+interface Identificável { id(): inteiro; }
 classe Entidade {
-    protegido código: inteiro
-    construtor(c: inteiro) { isto.código = c }
+    protegido código: inteiro;
+    construtor(c: inteiro) { isto.código = c; }
 }
 classe Cliente herda Entidade implementa Identificável {
-    construtor(c: inteiro) { super.construtor(c) }
-    id(): inteiro { retorna isto.código }
+    construtor(c: inteiro) { super.construtor(c); }
+    id(): inteiro { retorna isto.código; }
 }
-var c: Identificável = novo Cliente(7)
-escreva(c.id())
+var c: Identificável = novo Cliente(7);
+escreva(c.id());

@@ -28,12 +28,12 @@ juntos:
 ```gandr
 @visualizar(como: "heap")
 classe Heap {
-    itens: inteiro[] = []
+    itens: inteiro[] = [];
 }
 
-var h = novo Heap()
-h.itens = [1, 3, 2, 7, 4, 9, 5]
-desenhar(h)
+var h = novo Heap();
+h.itens = [1, 3, 2, 7, 4, 9, 5];
+desenhar(h);
 ```
 
 ```saida
@@ -63,62 +63,62 @@ menor dos filhos enquanto for maior que ele.
 ```gandr
 @visualizar(como: "heap")
 classe HeapMínimo {
-    itens: inteiro[] = []
+    itens: inteiro[] = [];
 
     inserir(x: inteiro) {
-        isto.itens.adicionar(x)
-        var i = tamanho(isto.itens) - 1
+        isto.itens.adicionar(x);
+        var i = tamanho(isto.itens) - 1;
         enquanto i > 0 {
-            var pai = (i - 1) / 2
+            var pai = (i - 1) / 2;
             se isto.itens[i] >= isto.itens[pai] {
-                sustar
+                sustar;
             }
-            isto.itens.trocar(i, pai)
-            i = pai
+            isto.itens.trocar(i, pai);
+            i = pai;
         }
     }
 
     removerTopo(): inteiro {
-        var topo = isto.itens[0]
-        var último = isto.itens.removerÚltimo()
+        var topo = isto.itens[0];
+        var último = isto.itens.removerÚltimo();
         se não isto.itens.vazio() {
-            isto.itens[0] = último
-            var i = 0
-            var n = tamanho(isto.itens)
+            isto.itens[0] = último;
+            var i = 0;
+            var n = tamanho(isto.itens);
             enquanto verdadeiro {
-                var menor = i
-                var esq, dir = 2 * i + 1, 2 * i + 2
+                var menor = i;
+                var esq, dir = 2 * i + 1, 2 * i + 2;
                 se esq < n e isto.itens[esq] < isto.itens[menor] {
-                    menor = esq
+                    menor = esq;
                 }
                 se dir < n e isto.itens[dir] < isto.itens[menor] {
-                    menor = dir
+                    menor = dir;
                 }
                 se menor == i {
-                    sustar
+                    sustar;
                 }
-                isto.itens.trocar(i, menor)
-                i = menor
+                isto.itens.trocar(i, menor);
+                i = menor;
             }
         }
-        retorna topo
+        retorna topo;
     }
 
     vazio(): lógico {
-        retorna isto.itens.vazio()
+        retorna isto.itens.vazio();
     }
 }
 
-var h = novo HeapMínimo()
+var h = novo HeapMínimo();
 para cada x em [5, 3, 8, 1, 9, 2] {
-    h.inserir(x)
+    h.inserir(x);
 }
-desenhar(h)
-var saída: inteiro[] = []
+desenhar(h);
+var saída: inteiro[] = [];
 enquanto não h.vazio() {
-    saída.adicionar(h.removerTopo())
+    saída.adicionar(h.removerTopo());
 }
-escreva(saída)
+escreva(saída);
 ```
 
 ```saida
@@ -154,20 +154,20 @@ uma prioridade:
 
 ```gandr
 #nível estruturas
-importar { Heap, FilaDePrioridade } de estruturas
+importar { Heap, FilaDePrioridade } de estruturas;
 
-var h = novo Heap<inteiro>("máximo")
-h.construir([4, 10, 3, 5, 1])
-desenhar(h)
-escreva(h.removerTopo(), h.removerTopo())
+var h = novo Heap<inteiro>("máximo");
+h.construir([4, 10, 3, 5, 1]);
+desenhar(h);
+escreva(h.removerTopo(), h.removerTopo());
 
-var pronto = novo FilaDePrioridade<texto>()
-pronto.enfileirar("torção no tornozelo", 3)
-pronto.enfileirar("parada cardíaca", 1)
-pronto.enfileirar("febre alta", 2)
-pronto.enfileirar("corte pequeno", 4)
+var pronto = novo FilaDePrioridade<texto>();
+pronto.enfileirar("torção no tornozelo", 3);
+pronto.enfileirar("parada cardíaca", 1);
+pronto.enfileirar("febre alta", 2);
+pronto.enfileirar("corte pequeno", 4);
 enquanto não pronto.vazio() {
-    escreva("atendendo:", pronto.desenfileirar())
+    escreva("atendendo:", pronto.desenfileirar());
 }
 ```
 
@@ -199,22 +199,22 @@ mínimo de tamanho `k`: quem não for maior que o topo não entra.
 
 ```gandr
 #nível estruturas
-importar { Heap } de estruturas
+importar { Heap } de estruturas;
 
 função maiores(v: inteiro[], k: inteiro): inteiro[] {
-    var h = novo Heap<inteiro>()
+    var h = novo Heap<inteiro>();
     para cada x em v {
         se h.tamanho() < k {
-            h.inserir(x)
+            h.inserir(x);
         } senão se x > h.topo() {
-            h.removerTopo()
-            h.inserir(x)
+            h.removerTopo();
+            h.inserir(x);
         }
     }
-    retorna h.emOrdem()
+    retorna h.emOrdem();
 }
 
-escreva(maiores([12, 3, 45, 7, 89, 23, 56, 1, 34, 67], 3))
+escreva(maiores([12, 3, 45, 7, 89, 23, 56, 1, 34, 67], 3));
 ```
 
 ```saida

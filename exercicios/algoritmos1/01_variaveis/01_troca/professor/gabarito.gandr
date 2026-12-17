@@ -1,6 +1,6 @@
-var a = leia.inteiro()
-var b = leia.inteiro()
-var aux = a
-a = b
-b = aux
-escreva(a, b)
+var a = leia.inteiro();
+var b = leia.inteiro();
+var aux = a;
+a = b;
+b = aux;
+escreva(a, b);

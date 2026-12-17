@@ -1,7 +1,7 @@
 erro[E3081]: ErroDeEstrutura: a ordenação topológica precisa de um grafo dirigido
   --> ordenacao_topologica.gandr:18:1
    |
-18 | ordenaçãoTopológica(novo Grafo<texto>())
+18 | ordenaçãoTopológica(novo Grafo<texto>());
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
    |
    = pilha de chamadas (a mais recente primeiro):

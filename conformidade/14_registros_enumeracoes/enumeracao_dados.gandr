@@ -6,10 +6,10 @@ enumeração Forma {
 }
 função área(f: Forma): real {
     escolha f {
-        caso Círculo(r): retorna 3.14 * r * r
-        caso Retângulo(l, a): retorna l * a
-        caso Ponto: retorna 0
+        caso Círculo(r): retorna 3.14 * r * r;
+        caso Retângulo(l, a): retorna l * a;
+        caso Ponto: retorna 0;
     }
 }
-var formas = [Forma.Círculo(1), Forma.Retângulo(2, 3), Forma.Ponto]
-para f em formas { escreva("${f}: ${área(f)}") }
+var formas = [Forma.Círculo(1), Forma.Retângulo(2, 3), Forma.Ponto];
+para f em formas { escreva("${f}: ${área(f)}"); }

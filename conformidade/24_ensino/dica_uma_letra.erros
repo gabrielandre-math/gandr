@@ -1,7 +1,7 @@
 dica[D0009]: o nome `x` não diz o que a variável guarda
  --> dica_uma_letra.gandr:2:5
   |
-2 | var x = 10
+2 | var x = 10;
   |     ^ nome de uma letra
   |
   = explicação: nomes de uma letra são comuns para contadores de laço (i, j); fora disso, um nome descritivo deixa o programa mais fácil de ler

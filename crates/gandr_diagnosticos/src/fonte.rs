@@ -105,7 +105,7 @@ mod testes {
 
     #[test]
     fn colunas_contam_caracteres() {
-        let f = Fonte::new("t", "var ação = 1\nescreva(ação)\n");
+        let f = Fonte::new("t", "var ação = 1;\nescreva(ação);\n");
         let pos = f.posicao(f.texto.find('=').unwrap() as u32);
         assert_eq!(
             pos,
@@ -122,6 +122,6 @@ mod testes {
                 coluna: 1
             }
         );
-        assert_eq!(f.linha(2), "escreva(ação)");
+        assert_eq!(f.linha(2), "escreva(ação);");
     }
 }

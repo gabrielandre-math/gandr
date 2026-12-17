@@ -2,19 +2,19 @@
 // um trilhão, dividindo a busca entre os núcleos. O resultado é o mesmo do
 // laço comum: o primeiro na ordem, não o primeiro que um núcleo achar.
 função éPrimo(n: inteiro): lógico {
-    se n < 2 { retorna falso }
-    se n % 2 == 0 { retorna n == 2 }
-    var d = 3
+    se n < 2 { retorna falso; }
+    se n % 2 == 0 { retorna n == 2; }
+    var d = 3;
     enquanto d * d <= n {
-        se n % d == 0 { retorna falso }
-        d = d + 2
+        se n % d == 0 { retorna falso; }
+        d = d + 2;
     }
-    retorna verdadeiro
+    retorna verdadeiro;
 }
 
-const INICIO = 1000000000000
+const INICIO = 1000000000000;
 var achado = paralelo para cada i em 0..10000000 {
-    var p = INICIO + 2 * i + 1
-    se éPrimo(p) e éPrimo(p + 2) e éPrimo(p + 6) e éPrimo(p + 8) { sustar p }
-}
-escreva(achado)
+    var p = INICIO + 2 * i + 1;
+    se éPrimo(p) e éPrimo(p + 2) e éPrimo(p + 6) e éPrimo(p + 8) { sustar p; }
+};
+escreva(achado);

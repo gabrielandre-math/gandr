@@ -14,22 +14,22 @@
 // cada vértice visitado de uma busca, cada distância melhorada), com
 // `destacar` marcando as posições ou os vértices do passo.
 
-importar { Grafo, GrafoMatriz, FilaDePrioridade, UniãoBusca, ErroDeEstrutura } de estruturas
-importar matemática
+importar { Grafo, GrafoMatriz, FilaDePrioridade, UniãoBusca, ErroDeEstrutura } de estruturas;
+importar matemática;
 
-var passos = falso
+var passos = falso;
 
 /// Liga ou desliga o passo a passo: com ele ligado, os algoritmos desenham
 /// a estrutura (com `desenhar`) a cada passo importante.
 @complexidade("O(1)")
-exportar função mostrarPassos(ligado: lógico) { passos = ligado }
+exportar função mostrarPassos(ligado: lógico) { passos = ligado; }
 
 /// O passo a passo está ligado?
 @complexidade("O(1)")
-exportar função passosLigados(): lógico { retorna passos }
+exportar função passosLigados(): lógico { retorna passos; }
 
 função entradaInválida(mensagem: texto, explicação: texto, sugestão: texto): ErroDeEstrutura {
-    retorna novo ErroDeEstrutura(mensagem, "E3081", explicação, sugestão)
+    retorna novo ErroDeEstrutura(mensagem, "E3081", explicação, sugestão);
 }
 
 // ----- ordenação ---------------------------------------------------------------------
@@ -38,9 +38,9 @@ função entradaInválida(mensagem: texto, explicação: texto, sugestão: texto
 @complexidade("O(n)")
 exportar função estáOrdenado<T: Comparável<T>>(v: T[]): lógico {
     para i de 1 até v.tamanho() - 1 {
-        se v[i] < v[i - 1] { retorna falso }
+        se v[i] < v[i - 1] { retorna falso; }
     }
-    retorna verdadeiro
+    retorna verdadeiro;
 }
 
 /// Ordenação por bolha (bubble sort): compara vizinhos e troca os que estão
@@ -48,20 +48,20 @@ exportar função estáOrdenado<T: Comparável<T>>(v: T[]): lógico {
 /// quando uma passada não troca nada, então um vetor já ordenado custa O(n).
 @complexidade("O(n²)")
 exportar função ordenarPorBolha<T: Comparável<T>>(v: T[]) {
-    var n = v.tamanho()
+    var n = v.tamanho();
     para i de 0 até n - 2 {
-        var trocou = falso
+        var trocou = falso;
         para j de 0 até n - 2 - i {
             se v[j + 1] < v[j] {
-                v.trocar(j, j + 1)
-                trocou = verdadeiro
+                v.trocar(j, j + 1);
+                trocou = verdadeiro;
                 se passos {
-                    destacar(v, "j", j + 1)
-                    desenhar(v)
+                    destacar(v, "j", j + 1);
+                    desenhar(v);
                 }
             }
         }
-        se não trocou { retorna }
+        se não trocou { retorna; }
     }
 }
 
@@ -70,17 +70,17 @@ exportar função ordenarPorBolha<T: Comparável<T>>(v: T[]) {
 /// de n²/2 comparações, mas no máximo n - 1 trocas.
 @complexidade("O(n²)")
 exportar função ordenarPorSeleção<T: Comparável<T>>(v: T[]) {
-    var n = v.tamanho()
+    var n = v.tamanho();
     para i de 0 até n - 2 {
-        var menor = i
+        var menor = i;
         para j de i + 1 até n - 1 {
-            se v[j] < v[menor] { menor = j }
+            se v[j] < v[menor] { menor = j; }
         }
         se menor != i {
-            v.trocar(i, menor)
+            v.trocar(i, menor);
             se passos {
-                destacar(v, "i", i)
-                desenhar(v)
+                destacar(v, "i", i);
+                desenhar(v);
             }
         }
     }
@@ -93,16 +93,16 @@ exportar função ordenarPorSeleção<T: Comparável<T>>(v: T[]) {
 @complexidade("O(n²)")
 exportar função ordenarPorInserção<T: Comparável<T>>(v: T[]) {
     para i de 1 até v.tamanho() - 1 {
-        var x = v[i]
-        var j = i - 1
+        var x = v[i];
+        var j = i - 1;
         enquanto j >= 0 e x < v[j] {
-            v[j + 1] = v[j]
-            j -= 1
+            v[j + 1] = v[j];
+            j -= 1;
         }
-        v[j + 1] = x
+        v[j + 1] = x;
         se passos {
-            destacar(v, "i", j + 1)
-            desenhar(v)
+            destacar(v, "i", j + 1);
+            desenhar(v);
         }
     }
 }
@@ -113,21 +113,21 @@ exportar função ordenarPorInserção<T: Comparável<T>>(v: T[]) {
 /// encontra o vetor quase ordenado.
 @complexidade("O(n²)")
 exportar função ordenarPorShell<T: Comparável<T>>(v: T[]) {
-    var salto = v.tamanho() / 2
+    var salto = v.tamanho() / 2;
     enquanto salto > 0 {
         para i de salto até v.tamanho() - 1 {
-            var x = v[i]
-            var j = i
+            var x = v[i];
+            var j = i;
             enquanto j >= salto e x < v[j - salto] {
-                v[j] = v[j - salto]
-                j -= salto
+                v[j] = v[j - salto];
+                j -= salto;
             }
-            v[j] = x
+            v[j] = x;
         }
         se passos {
-            desenhar(v)
+            desenhar(v);
         }
-        salto = salto / 2
+        salto = salto / 2;
     }
 }
 
@@ -137,40 +137,40 @@ exportar função ordenarPorShell<T: Comparável<T>>(v: T[]) {
 /// É estável (iguais mantêm a ordem).
 @complexidade("O(n log n)")
 exportar função ordenarPorIntercalação<T: Comparável<T>>(v: T[]) {
-    se v.tamanho() < 2 { retorna }
-    intercalarDe(v, 0, v.tamanho() - 1)
+    se v.tamanho() < 2 { retorna; }
+    intercalarDe(v, 0, v.tamanho() - 1);
 }
 
 função intercalarDe<T: Comparável<T>>(v: T[], início: inteiro, fim: inteiro) {
-    se início >= fim { retorna }
-    var meio = (início + fim) / 2
-    intercalarDe(v, início, meio)
-    intercalarDe(v, meio + 1, fim)
-    var aux: T[] = []
-    var i = início
-    var j = meio + 1
+    se início >= fim { retorna; }
+    var meio = (início + fim) / 2;
+    intercalarDe(v, início, meio);
+    intercalarDe(v, meio + 1, fim);
+    var aux: T[] = [];
+    var i = início;
+    var j = meio + 1;
     enquanto i <= meio e j <= fim {
         se v[j] < v[i] {
-            aux.adicionar(v[j])
-            j += 1
+            aux.adicionar(v[j]);
+            j += 1;
         } senão {
-            aux.adicionar(v[i])
-            i += 1
+            aux.adicionar(v[i]);
+            i += 1;
         }
     }
     enquanto i <= meio {
-        aux.adicionar(v[i])
-        i += 1
+        aux.adicionar(v[i]);
+        i += 1;
     }
     enquanto j <= fim {
-        aux.adicionar(v[j])
-        j += 1
+        aux.adicionar(v[j]);
+        j += 1;
     }
-    para k de 0 até aux.tamanho() - 1 { v[início + k] = aux[k] }
+    para k de 0 até aux.tamanho() - 1 { v[início + k] = aux[k]; }
     se passos {
-        destacar(v, "início", início)
-        destacar(v, "fim", fim)
-        desenhar(v)
+        destacar(v, "início", início);
+        destacar(v, "fim", fim);
+        desenhar(v);
     }
 }
 
@@ -182,48 +182,48 @@ função intercalarDe<T: Comparável<T>>(v: T[], início: inteiro, fim: inteiro)
 /// ordenado; a mediana de três evita esse caso.
 @complexidade("O(n log n)")
 exportar função ordenarRápido<T: Comparável<T>>(v: T[], pivô: texto = "último") {
-    var p = pivô.semAcentos().minúsculo()
+    var p = pivô.semAcentos().minúsculo();
     se p != "ultimo" e p != "primeiro" e p != "meio" e p != "mediana" {
         falhar entradaInválida(
             "não conheço a escolha de pivô \"${pivô}\"",
             "o pivô da ordenação rápida pode ser \"último\", \"primeiro\", \"meio\" ou \"mediana\" (mediana de três)",
             "escreva, por exemplo, `ordenarRápido(v, pivô: \"mediana\")`"
-        )
+        );
     }
-    rápidoDe(v, 0, v.tamanho() - 1, p)
+    rápidoDe(v, 0, v.tamanho() - 1, p);
 }
 
 função rápidoDe<T: Comparável<T>>(v: T[], início: inteiro, fim: inteiro, pivô: texto) {
-    se início >= fim { retorna }
+    se início >= fim { retorna; }
     // leva o pivô escolhido para o fim e particiona como Lomuto
-    var escolhido = fim
+    var escolhido = fim;
     se pivô == "primeiro" {
-        escolhido = início
+        escolhido = início;
     } senão se pivô == "meio" {
-        escolhido = (início + fim) / 2
+        escolhido = (início + fim) / 2;
     } senão se pivô == "mediana" {
-        var meio = (início + fim) / 2
-        se v[meio] < v[início] { v.trocar(meio, início) }
-        se v[fim] < v[início] { v.trocar(fim, início) }
-        se v[fim] < v[meio] { v.trocar(fim, meio) }
-        escolhido = meio
+        var meio = (início + fim) / 2;
+        se v[meio] < v[início] { v.trocar(meio, início); }
+        se v[fim] < v[início] { v.trocar(fim, início); }
+        se v[fim] < v[meio] { v.trocar(fim, meio); }
+        escolhido = meio;
     }
-    se escolhido != fim { v.trocar(escolhido, fim) }
-    var p = v[fim]
-    var i = início
+    se escolhido != fim { v.trocar(escolhido, fim); }
+    var p = v[fim];
+    var i = início;
     para j de início até fim - 1 {
         se v[j] < p {
-            se i != j { v.trocar(i, j) }
-            i += 1
+            se i != j { v.trocar(i, j); }
+            i += 1;
         }
     }
-    se i != fim { v.trocar(i, fim) }
+    se i != fim { v.trocar(i, fim); }
     se passos {
-        destacar(v, "pivô", i)
-        desenhar(v)
+        destacar(v, "pivô", i);
+        desenhar(v);
     }
-    rápidoDe(v, início, i - 1, pivô)
-    rápidoDe(v, i + 1, fim, pivô)
+    rápidoDe(v, início, i - 1, pivô);
+    rápidoDe(v, i + 1, fim, pivô);
 }
 
 /// Ordenação por heap (heapsort): transforma o vetor num heap máximo (de
@@ -232,29 +232,29 @@ função rápidoDe<T: Comparável<T>>(v: T[], início: inteiro, fim: inteiro, pi
 /// memória extra.
 @complexidade("O(n log n)")
 exportar função ordenarPorHeap<T: Comparável<T>>(v: T[]) {
-    var n = v.tamanho()
-    para i de n / 2 - 1 até 0 passo -1 { descerNoHeap(v, i, n) }
+    var n = v.tamanho();
+    para i de n / 2 - 1 até 0 passo -1 { descerNoHeap(v, i, n); }
     para fim de n - 1 até 1 passo -1 {
-        v.trocar(0, fim)
+        v.trocar(0, fim);
         se passos {
-            destacar(v, "fim", fim)
-            desenhar(v)
+            destacar(v, "fim", fim);
+            desenhar(v);
         }
-        descerNoHeap(v, 0, fim)
+        descerNoHeap(v, 0, fim);
     }
 }
 
 função descerNoHeap<T: Comparável<T>>(v: T[], posição: inteiro, n: inteiro) {
-    var i = posição
+    var i = posição;
     enquanto verdadeiro {
-        var maior = i
-        var esquerdo = 2 * i + 1
-        var direito = 2 * i + 2
-        se esquerdo < n e v[maior] < v[esquerdo] { maior = esquerdo }
-        se direito < n e v[maior] < v[direito] { maior = direito }
-        se maior == i { retorna }
-        v.trocar(i, maior)
-        i = maior
+        var maior = i;
+        var esquerdo = 2 * i + 1;
+        var direito = 2 * i + 2;
+        se esquerdo < n e v[maior] < v[esquerdo] { maior = esquerdo; }
+        se direito < n e v[maior] < v[direito] { maior = direito; }
+        se maior == i { retorna; }
+        v.trocar(i, maior);
+        i = maior;
     }
 }
 
@@ -264,25 +264,25 @@ função descerNoHeap<T: Comparável<T>>(v: T[], posição: inteiro, n: inteiro)
 /// compensa quando os valores estão num intervalo pequeno.
 @complexidade("O(n + k)")
 exportar função ordenarPorContagem(v: inteiro[]) {
-    se v.tamanho() < 2 { retorna }
-    var menor = v[0]
-    var maior = v[0]
+    se v.tamanho() < 2 { retorna; }
+    var menor = v[0];
+    var maior = v[0];
     para x em v {
-        se x < menor { menor = x }
-        se x > maior { maior = x }
+        se x < menor { menor = x; }
+        se x > maior { maior = x; }
     }
-    var contagem: inteiro[] = []
-    para i de menor até maior { contagem.adicionar(0) }
-    para x em v { contagem[x - menor] += 1 }
-    var k = 0
+    var contagem: inteiro[] = [];
+    para i de menor até maior { contagem.adicionar(0); }
+    para x em v { contagem[x - menor] += 1; }
+    var k = 0;
     para (i, c) em contagem.enumerar() {
         para vez de 1 até c {
-            v[k] = i + menor
-            k += 1
+            v[k] = i + menor;
+            k += 1;
         }
     }
     se passos {
-        desenhar(v)
+        desenhar(v);
     }
 }
 
@@ -292,34 +292,34 @@ exportar função ordenarPorContagem(v: inteiro[]) {
 /// Só aceita inteiros não negativos (E3081).
 @complexidade("O(d · n)")
 exportar função ordenarPorRadix(v: inteiro[]) {
-    se v.tamanho() < 2 { retorna }
-    var maior = 0
+    se v.tamanho() < 2 { retorna; }
+    var maior = 0;
     para x em v {
         se x < 0 {
             falhar entradaInválida(
                 "a ordenação radix recebeu o número negativo ${x}",
                 "esta ordenação radix separa os números pelos dígitos em base 10 e só trata inteiros não negativos",
                 "use `ordenarPorContagem` ou some uma constante aos valores antes"
-            )
+            );
         }
-        se x > maior { maior = x }
+        se x > maior { maior = x; }
     }
-    var peso = 1
+    var peso = 1;
     enquanto maior / peso > 0 {
-        var baldes: inteiro[][] = []
-        para d de 0 até 9 { baldes.adicionar([]) }
-        para x em v { baldes[(x / peso) % 10].adicionar(x) }
-        var k = 0
+        var baldes: inteiro[][] = [];
+        para d de 0 até 9 { baldes.adicionar([]); }
+        para x em v { baldes[(x / peso) % 10].adicionar(x); }
+        var k = 0;
         para balde em baldes {
             para x em balde {
-                v[k] = x
-                k += 1
+                v[k] = x;
+                k += 1;
             }
         }
         se passos {
-            desenhar(v)
+            desenhar(v);
         }
-        peso *= 10
+        peso *= 10;
     }
 }
 
@@ -329,31 +329,31 @@ exportar função ordenarPorRadix(v: inteiro[]) {
 /// cada balde tem poucos elementos e o custo médio é O(n).
 @complexidade("O(n + k)")
 exportar função ordenarPorBaldes(v: real[]) {
-    var n = v.tamanho()
-    se n < 2 { retorna }
-    var menor = v[0]
-    var maior = v[0]
+    var n = v.tamanho();
+    se n < 2 { retorna; }
+    var menor = v[0];
+    var maior = v[0];
     para x em v {
-        se x < menor { menor = x }
-        se x > maior { maior = x }
+        se x < menor { menor = x; }
+        se x > maior { maior = x; }
     }
-    se menor == maior { retorna }
-    var baldes: real[][] = []
-    para i de 1 até n { baldes.adicionar([]) }
+    se menor == maior { retorna; }
+    var baldes: real[][] = [];
+    para i de 1 até n { baldes.adicionar([]); }
     para x em v {
-        var b = inteiro((x - menor) / (maior - menor) * (n - 1))
-        baldes[b].adicionar(x)
+        var b = inteiro((x - menor) / (maior - menor) * (n - 1));
+        baldes[b].adicionar(x);
     }
-    var k = 0
+    var k = 0;
     para balde em baldes {
-        ordenarPorInserção(balde)
+        ordenarPorInserção(balde);
         para x em balde {
-            v[k] = x
-            k += 1
+            v[k] = x;
+            k += 1;
         }
     }
     se passos {
-        desenhar(v)
+        desenhar(v);
     }
 }
 
@@ -365,12 +365,12 @@ exportar função ordenarPorBaldes(v: real[]) {
 exportar função buscaLinear<T>(v: T[], x: T): inteiro {
     para i de 0 até v.tamanho() - 1 {
         se passos {
-            destacar(v, "i", i)
-            desenhar(v)
+            destacar(v, "i", i);
+            desenhar(v);
         }
-        se v[i] == x { retorna i }
+        se v[i] == x { retorna i; }
     }
-    retorna -1
+    retorna -1;
 }
 
 /// Busca binária (iterativa) num vetor em ordem crescente: compara `x` com o
@@ -378,35 +378,35 @@ exportar função buscaLinear<T>(v: T[], x: T): inteiro {
 /// posição de `x`, ou -1. Num vetor fora de ordem, o resultado não vale.
 @complexidade("O(log n)")
 exportar função buscaBinária<T: Comparável<T>>(v: T[], x: T): inteiro {
-    var início = 0
-    var fim = v.tamanho() - 1
+    var início = 0;
+    var fim = v.tamanho() - 1;
     enquanto início <= fim {
-        var meio = (início + fim) / 2
+        var meio = (início + fim) / 2;
         se passos {
-            destacar(v, "início", início)
-            destacar(v, "meio", meio)
-            destacar(v, "fim", fim)
-            desenhar(v)
+            destacar(v, "início", início);
+            destacar(v, "meio", meio);
+            destacar(v, "fim", fim);
+            desenhar(v);
         }
-        se v[meio] == x { retorna meio }
-        se v[meio] < x { início = meio + 1 } senão { fim = meio - 1 }
+        se v[meio] == x { retorna meio; }
+        se v[meio] < x { início = meio + 1; } senão { fim = meio - 1; }
     }
-    retorna -1
+    retorna -1;
 }
 
 /// Busca binária recursiva: a mesma ideia de `buscaBinária`, com cada metade
 /// procurada por uma nova chamada. Usa O(log n) de pilha de chamadas.
 @complexidade("O(log n)")
 exportar função buscaBináriaRecursiva<T: Comparável<T>>(v: T[], x: T): inteiro {
-    retorna binariaDe(v, x, 0, v.tamanho() - 1)
+    retorna binariaDe(v, x, 0, v.tamanho() - 1);
 }
 
 função binariaDe<T: Comparável<T>>(v: T[], x: T, início: inteiro, fim: inteiro): inteiro {
-    se início > fim { retorna -1 }
-    var meio = (início + fim) / 2
-    se v[meio] == x { retorna meio }
-    se v[meio] < x { retorna binariaDe(v, x, meio + 1, fim) }
-    retorna binariaDe(v, x, início, meio - 1)
+    se início > fim { retorna -1; }
+    var meio = (início + fim) / 2;
+    se v[meio] == x { retorna meio; }
+    se v[meio] < x { retorna binariaDe(v, x, meio + 1, fim); }
+    retorna binariaDe(v, x, início, meio - 1);
 }
 
 /// Busca por interpolação num vetor de inteiros em ordem crescente: em vez
@@ -416,21 +416,21 @@ função binariaDe<T: Comparável<T>>(v: T[], x: T, início: inteiro, fim: intei
 /// caso, O(n). Devolve a posição de `x`, ou -1.
 @complexidade("O(n)")
 exportar função buscaPorInterpolação(v: inteiro[], x: inteiro): inteiro {
-    var início = 0
-    var fim = v.tamanho() - 1
+    var início = 0;
+    var fim = v.tamanho() - 1;
     enquanto início <= fim e v[início] <= x e x <= v[fim] {
         se v[fim] == v[início] {
-            retorna v[início] == x ? início : -1
+            retorna v[início] == x ? início : -1;
         }
-        var pos = início + (x - v[início]) * (fim - início) / (v[fim] - v[início])
+        var pos = início + (x - v[início]) * (fim - início) / (v[fim] - v[início]);
         se passos {
-            destacar(v, "estimativa", pos)
-            desenhar(v)
+            destacar(v, "estimativa", pos);
+            desenhar(v);
         }
-        se v[pos] == x { retorna pos }
-        se v[pos] < x { início = pos + 1 } senão { fim = pos - 1 }
+        se v[pos] == x { retorna pos; }
+        se v[pos] < x { início = pos + 1; } senão { fim = pos - 1; }
     }
-    retorna -1
+    retorna -1;
 }
 
 // ----- grafos ------------------------------------------------------------------------
@@ -441,7 +441,7 @@ função conferirVértice<V>(g: Grafo<V>, v: V) {
             "o grafo não tem o vértice ${v}",
             "o algoritmo começa (ou termina) num vértice que precisa estar no grafo",
             "confira com `g.temVértice(v)` ou acrescente-o com `g.adicionarVértice(v)`"
-        )
+        );
     }
 }
 
@@ -450,26 +450,26 @@ função conferirVértice<V>(g: Grafo<V>, v: V) {
 /// os vértices na ordem da visita (só os alcançáveis).
 @complexidade("O(V + E)")
 exportar função buscaEmLargura<V>(g: Grafo<V>, início: V): V[] {
-    conferirVértice(g, início)
-    var ordem: V[] = []
-    var visitados: conjunto<V> = #{início}
-    var fila: V[] = [início]
+    conferirVértice(g, início);
+    var ordem: V[] = [];
+    var visitados: conjunto<V> = #{início};
+    var fila: V[] = [início];
     enquanto não fila.vazio() {
-        var u = fila.removerPrimeiro()
-        ordem.adicionar(u)
+        var u = fila.removerPrimeiro();
+        ordem.adicionar(u);
         se passos {
-            destacar(g, "atual", u)
-            destacar(g, "visitados", ordem)
-            desenhar(g)
+            destacar(g, "atual", u);
+            destacar(g, "visitados", ordem);
+            desenhar(g);
         }
         para w em g.vizinhos(u) {
             se não visitados.contém(w) {
-                visitados.adicionar(w)
-                fila.adicionar(w)
+                visitados.adicionar(w);
+                fila.adicionar(w);
             }
         }
     }
-    retorna ordem
+    retorna ordem;
 }
 
 /// Busca em profundidade (DFS) a partir de `início`: segue um caminho até
@@ -477,24 +477,24 @@ exportar função buscaEmLargura<V>(g: Grafo<V>, início: V): V[] {
 /// Devolve os vértices na ordem da visita (só os alcançáveis).
 @complexidade("O(V + E)")
 exportar função buscaEmProfundidade<V>(g: Grafo<V>, início: V): V[] {
-    conferirVértice(g, início)
-    var ordem: V[] = []
-    var visitados: conjunto<V> = #{}
-    profundidadeDe(g, início, visitados, ordem)
-    retorna ordem
+    conferirVértice(g, início);
+    var ordem: V[] = [];
+    var visitados: conjunto<V> = #{};
+    profundidadeDe(g, início, visitados, ordem);
+    retorna ordem;
 }
 
 função profundidadeDe<V>(g: Grafo<V>, u: V, visitados: conjunto<V>, ordem: V[]) {
-    se visitados.contém(u) { retorna }
-    visitados.adicionar(u)
-    ordem.adicionar(u)
+    se visitados.contém(u) { retorna; }
+    visitados.adicionar(u);
+    ordem.adicionar(u);
     se passos {
-        destacar(g, "atual", u)
-        destacar(g, "visitados", ordem)
-        desenhar(g)
+        destacar(g, "atual", u);
+        destacar(g, "visitados", ordem);
+        desenhar(g);
     }
     para w em g.vizinhos(u) {
-        profundidadeDe(g, w, visitados, ordem)
+        profundidadeDe(g, w, visitados, ordem);
     }
 }
 
@@ -503,33 +503,33 @@ função profundidadeDe<V>(g: Grafo<V>, u: V, visitados: conjunto<V>, ordem: V[]
 /// vazio se não há caminho.
 @complexidade("O(V + E)")
 exportar função caminhoEmLargura<V>(g: Grafo<V>, origem: V, destino: V): V[] {
-    conferirVértice(g, origem)
-    conferirVértice(g, destino)
-    var anterior: dicionário<V, V> = {}
-    var visitados: conjunto<V> = #{origem}
-    var fila: V[] = [origem]
+    conferirVértice(g, origem);
+    conferirVértice(g, destino);
+    var anterior: dicionário<V, V> = {};
+    var visitados: conjunto<V> = #{origem};
+    var fila: V[] = [origem];
     enquanto não fila.vazio() {
-        var u = fila.removerPrimeiro()
-        se u == destino { retorna refazerCaminho(anterior, origem, destino) }
+        var u = fila.removerPrimeiro();
+        se u == destino { retorna refazerCaminho(anterior, origem, destino); }
         para w em g.vizinhos(u) {
             se não visitados.contém(w) {
-                visitados.adicionar(w)
-                anterior[w] = u
-                fila.adicionar(w)
+                visitados.adicionar(w);
+                anterior[w] = u;
+                fila.adicionar(w);
             }
         }
     }
-    retorna []
+    retorna [];
 }
 
 função refazerCaminho<V>(anterior: dicionário<V, V>, origem: V, destino: V): V[] {
-    var caminho: V[] = [destino]
-    var atual = destino
+    var caminho: V[] = [destino];
+    var atual = destino;
     enquanto atual != origem {
-        atual = anterior[atual]
-        caminho.inserir(0, atual)
+        atual = anterior[atual];
+        caminho.inserir(0, atual);
     }
-    retorna caminho
+    retorna caminho;
 }
 
 /// Ordenação topológica de um grafo dirigido sem ciclos (algoritmo de Kahn):
@@ -543,24 +543,24 @@ exportar função ordenaçãoTopológica<V>(g: Grafo<V>): V[] {
             "a ordenação topológica precisa de um grafo dirigido",
             "a ordem topológica põe a origem de cada aresta antes do destino, e isso só faz sentido quando as arestas têm sentido",
             "crie o grafo com `novo Grafo<V>(dirigido: verdadeiro)`"
-        )
+        );
     }
-    var entrada: dicionário<V, inteiro> = {}
-    para v em g.vértices() { entrada[v] = 0 }
+    var entrada: dicionário<V, inteiro> = {};
+    para v em g.vértices() { entrada[v] = 0; }
     para v em g.vértices() {
-        para w em g.vizinhos(v) { entrada[w] += 1 }
+        para w em g.vizinhos(v) { entrada[w] += 1; }
     }
-    var prontos: V[] = []
+    var prontos: V[] = [];
     para v em g.vértices() {
-        se entrada[v] == 0 { prontos.adicionar(v) }
+        se entrada[v] == 0 { prontos.adicionar(v); }
     }
-    var ordem: V[] = []
+    var ordem: V[] = [];
     enquanto não prontos.vazio() {
-        var u = prontos.removerPrimeiro()
-        ordem.adicionar(u)
+        var u = prontos.removerPrimeiro();
+        ordem.adicionar(u);
         para w em g.vizinhos(u) {
-            entrada[w] -= 1
-            se entrada[w] == 0 { prontos.adicionar(w) }
+            entrada[w] -= 1;
+            se entrada[w] == 0 { prontos.adicionar(w); }
         }
     }
     se ordem.tamanho() < g.númeroDeVértices() {
@@ -568,9 +568,9 @@ exportar função ordenaçãoTopológica<V>(g: Grafo<V>): V[] {
             "o grafo tem um ciclo, então não tem ordem topológica",
             "num ciclo, cada vértice precisaria vir antes do seguinte, o que é impossível; ${g.númeroDeVértices() - ordem.tamanho()} vértices ficaram sem lugar",
             "confira antes com `temCiclo(g)`"
-        )
+        );
     }
-    retorna ordem
+    retorna ordem;
 }
 
 /// Os componentes conexos de um grafo não dirigido: grupos de vértices
@@ -579,35 +579,35 @@ exportar função ordenaçãoTopológica<V>(g: Grafo<V>): V[] {
 /// (componentes fracamente conexos).
 @complexidade("O(V + E)")
 exportar função componentesConexos<V>(g: Grafo<V>): V[][] {
-    var vizinhança: dicionário<V, V[]> = {}
-    para v em g.vértices() { vizinhança[v] = g.vizinhos(v) }
+    var vizinhança: dicionário<V, V[]> = {};
+    para v em g.vértices() { vizinhança[v] = g.vizinhos(v); }
     se g.dirigido {
         para v em g.vértices() {
             para w em g.vizinhos(v) {
-                se não vizinhança[w].contém(v) { vizinhança[w].adicionar(v) }
+                se não vizinhança[w].contém(v) { vizinhança[w].adicionar(v); }
             }
         }
     }
-    var componentes: V[][] = []
-    var visitados: conjunto<V> = #{}
+    var componentes: V[][] = [];
+    var visitados: conjunto<V> = #{};
     para v em g.vértices() {
-        se visitados.contém(v) { continuar }
-        var componente: V[] = []
-        var fila: V[] = [v]
-        visitados.adicionar(v)
+        se visitados.contém(v) { continuar; }
+        var componente: V[] = [];
+        var fila: V[] = [v];
+        visitados.adicionar(v);
         enquanto não fila.vazio() {
-            var u = fila.removerPrimeiro()
-            componente.adicionar(u)
+            var u = fila.removerPrimeiro();
+            componente.adicionar(u);
             para w em vizinhança[u] {
                 se não visitados.contém(w) {
-                    visitados.adicionar(w)
-                    fila.adicionar(w)
+                    visitados.adicionar(w);
+                    fila.adicionar(w);
                 }
             }
         }
-        componentes.adicionar(componente)
+        componentes.adicionar(componente);
     }
-    retorna componentes
+    retorna componentes;
 }
 
 /// O grafo tem ciclo? No dirigido, uma busca em profundidade que encontra
@@ -615,45 +615,45 @@ exportar função componentesConexos<V>(g: Grafo<V>): V[][] {
 /// achar um vértice já visitado que não seja o pai também.
 @complexidade("O(V + E)")
 exportar função temCiclo<V>(g: Grafo<V>): lógico {
-    var cor: dicionário<V, inteiro> = {}
-    para v em g.vértices() { cor[v] = 0 }
+    var cor: dicionário<V, inteiro> = {};
+    para v em g.vértices() { cor[v] = 0; }
     para v em g.vértices() {
         se cor[v] == 0 {
             se g.dirigido {
-                se cicloDirigido(g, v, cor) { retorna verdadeiro }
+                se cicloDirigido(g, v, cor) { retorna verdadeiro; }
             } senão {
-                se cicloNãoDirigido(g, v, v, cor) { retorna verdadeiro }
+                se cicloNãoDirigido(g, v, v, cor) { retorna verdadeiro; }
             }
         }
     }
-    retorna falso
+    retorna falso;
 }
 
 // cor: 0 = não visitado, 1 = em andamento, 2 = terminado
 função cicloDirigido<V>(g: Grafo<V>, u: V, cor: dicionário<V, inteiro>): lógico {
-    cor[u] = 1
+    cor[u] = 1;
     para w em g.vizinhos(u) {
-        se cor[w] == 1 { retorna verdadeiro }
-        se cor[w] == 0 e cicloDirigido(g, w, cor) { retorna verdadeiro }
+        se cor[w] == 1 { retorna verdadeiro; }
+        se cor[w] == 0 e cicloDirigido(g, w, cor) { retorna verdadeiro; }
     }
-    cor[u] = 2
-    retorna falso
+    cor[u] = 2;
+    retorna falso;
 }
 
 função cicloNãoDirigido<V>(g: Grafo<V>, u: V, pai: V, cor: dicionário<V, inteiro>): lógico {
-    cor[u] = 1
-    var voltouAoPai = falso
+    cor[u] = 1;
+    var voltouAoPai = falso;
     para w em g.vizinhos(u) {
-        se w == u { retorna verdadeiro }
+        se w == u { retorna verdadeiro; }
         se w == pai e u != pai e não voltouAoPai {
-            voltouAoPai = verdadeiro
-            continuar
+            voltouAoPai = verdadeiro;
+            continuar;
         }
-        se cor[w] != 0 { retorna verdadeiro }
-        se cicloNãoDirigido(g, w, u, cor) { retorna verdadeiro }
+        se cor[w] != 0 { retorna verdadeiro; }
+        se cicloNãoDirigido(g, w, u, cor) { retorna verdadeiro; }
     }
-    cor[u] = 2
-    retorna falso
+    cor[u] = 2;
+    retorna falso;
 }
 
 /// Algoritmo de Dijkstra: as menores distâncias de `origem` a todos os
@@ -663,57 +663,57 @@ função cicloNãoDirigido<V>(g: Grafo<V>, u: V, pai: V, cor: dicionário<V, int
 /// (E3081): use `bellmanFord`.
 @complexidade("O((V + E) log V)")
 exportar função dijkstra<V>(g: Grafo<V>, origem: V): dicionário<V, real> {
-    retorna dijkstraCompleto(g, origem).0
+    retorna dijkstraCompleto(g, origem).0;
 }
 
 /// O caminho mais curto (pela soma dos pesos) de `origem` a `destino`, pelo
 /// algoritmo de Dijkstra, ou um vetor vazio se não há caminho.
 @complexidade("O((V + E) log V)")
 exportar função caminhoMínimo<V>(g: Grafo<V>, origem: V, destino: V): V[] {
-    conferirVértice(g, destino)
-    var (dist, anterior) = dijkstraCompleto(g, origem)
-    se dist[destino] == matemática.infinito { retorna [] }
-    retorna refazerCaminho(anterior, origem, destino)
+    conferirVértice(g, destino);
+    var (dist, anterior) = dijkstraCompleto(g, origem);
+    se dist[destino] == matemática.infinito { retorna []; }
+    retorna refazerCaminho(anterior, origem, destino);
 }
 
 função dijkstraCompleto<V>(g: Grafo<V>, origem: V): (dicionário<V, real>, dicionário<V, V>) {
-    conferirVértice(g, origem)
-    var dist: dicionário<V, real> = {}
-    var anterior: dicionário<V, V> = {}
+    conferirVértice(g, origem);
+    var dist: dicionário<V, real> = {};
+    var anterior: dicionário<V, V> = {};
     para v em g.vértices() {
-        dist[v] = matemática.infinito
+        dist[v] = matemática.infinito;
         para (w, p) em g.arestasDe(v) {
             se p < 0 {
                 falhar entradaInválida(
                     "o algoritmo de Dijkstra não aceita a aresta ${v} -> ${w} com peso negativo (${p})",
                     "Dijkstra fecha cada vértice na primeira vez em que ele sai da fila, contando que nenhum caminho por arestas negativas vai melhorar a distância depois",
                     "use `bellmanFord(g, origem)`, que aceita pesos negativos"
-                )
+                );
             }
         }
     }
-    dist[origem] = 0.0
-    var fechados: conjunto<V> = #{}
-    var fila = novo FilaDePrioridade<V>()
-    fila.enfileirar(origem, 0)
+    dist[origem] = 0.0;
+    var fechados: conjunto<V> = #{};
+    var fila = novo FilaDePrioridade<V>();
+    fila.enfileirar(origem, 0);
     enquanto não fila.vazio() {
-        var u = fila.desenfileirar()
-        se fechados.contém(u) { continuar }
-        fechados.adicionar(u)
+        var u = fila.desenfileirar();
+        se fechados.contém(u) { continuar; }
+        fechados.adicionar(u);
         para (w, p) em g.arestasDe(u) {
             se dist[u] + p < dist[w] {
-                dist[w] = dist[u] + p
-                anterior[w] = u
-                fila.enfileirar(w, dist[w])
+                dist[w] = dist[u] + p;
+                anterior[w] = u;
+                fila.enfileirar(w, dist[w]);
                 se passos {
-                    destacar(g, "atual", u)
-                    destacar(g, "melhorado", w)
-                    desenhar(g)
+                    destacar(g, "atual", u);
+                    destacar(g, "melhorado", w);
+                    desenhar(g);
                 }
             }
         }
     }
-    retorna (dist, anterior)
+    retorna (dist, anterior);
 }
 
 /// Algoritmo de Bellman-Ford: as menores distâncias de `origem`, aceitando
@@ -722,27 +722,27 @@ função dijkstraCompleto<V>(g: Grafo<V>, origem: V): (dicionário<V, real>, dic
 /// isso é erro (E3081), porque a distância não tem mínimo.
 @complexidade("O(V · E)")
 exportar função bellmanFord<V>(g: Grafo<V>, origem: V): dicionário<V, real> {
-    conferirVértice(g, origem)
-    var dist: dicionário<V, real> = {}
-    para v em g.vértices() { dist[v] = matemática.infinito }
-    dist[origem] = 0.0
-    var arestas = g.arestas()
+    conferirVértice(g, origem);
+    var dist: dicionário<V, real> = {};
+    para v em g.vértices() { dist[v] = matemática.infinito; }
+    dist[origem] = 0.0;
+    var arestas = g.arestas();
     para rodada de 1 até g.númeroDeVértices() - 1 {
-        var mudou = falso
+        var mudou = falso;
         para (u, w, p) em arestas {
             se dist[u] + p < dist[w] {
-                dist[w] = dist[u] + p
-                mudou = verdadeiro
+                dist[w] = dist[u] + p;
+                mudou = verdadeiro;
             }
             se não g.dirigido e dist[w] + p < dist[u] {
-                dist[u] = dist[w] + p
-                mudou = verdadeiro
+                dist[u] = dist[w] + p;
+                mudou = verdadeiro;
             }
         }
         se passos {
-            desenhar(g)
+            desenhar(g);
         }
-        se não mudou { retorna dist }
+        se não mudou { retorna dist; }
     }
     para (u, w, p) em arestas {
         se dist[u] + p < dist[w] ou (não g.dirigido e dist[w] + p < dist[u]) {
@@ -750,10 +750,10 @@ exportar função bellmanFord<V>(g: Grafo<V>, origem: V): dicionário<V, real> {
                 "o grafo tem um ciclo de peso negativo alcançável a partir de ${origem}",
                 "dar mais uma volta num ciclo negativo sempre diminui a distância, então não existe caminho mínimo",
                 "confira os pesos negativos; num grafo não dirigido, uma aresta negativa sozinha já forma um ciclo negativo"
-            )
+            );
         }
     }
-    retorna dist
+    retorna dist;
 }
 
 /// Algoritmo de Floyd-Warshall: as menores distâncias entre todos os pares de
@@ -762,32 +762,32 @@ exportar função bellmanFord<V>(g: Grafo<V>, origem: V): dicionário<V, real> {
 /// onde não há caminho), na ordem dos rótulos.
 @complexidade("O(V³)")
 exportar função floydWarshall(g: GrafoMatriz): real[][] {
-    var n = g.tamanho()
-    var d: real[][] = []
+    var n = g.tamanho();
+    var d: real[][] = [];
     para i de 0 até n - 1 {
-        var linha: real[] = []
+        var linha: real[] = [];
         para j de 0 até n - 1 {
             se i == j {
-                linha.adicionar(0.0)
+                linha.adicionar(0.0);
             } senão se g.dados[i][j] != 0 {
-                linha.adicionar(g.dados[i][j])
+                linha.adicionar(g.dados[i][j]);
             } senão {
-                linha.adicionar(matemática.infinito)
+                linha.adicionar(matemática.infinito);
             }
         }
-        d.adicionar(linha)
+        d.adicionar(linha);
     }
     para k de 0 até n - 1 {
         para i de 0 até n - 1 {
             para j de 0 até n - 1 {
-                se d[i][k] + d[k][j] < d[i][j] { d[i][j] = d[i][k] + d[k][j] }
+                se d[i][k] + d[k][j] < d[i][j] { d[i][j] = d[i][k] + d[k][j]; }
             }
         }
         se passos {
-            desenhar(d)
+            desenhar(d);
         }
     }
-    retorna d
+    retorna d;
 }
 
 função exigirNãoDirigido<V>(g: Grafo<V>, algoritmo: texto) {
@@ -796,7 +796,7 @@ função exigirNãoDirigido<V>(g: Grafo<V>, algoritmo: texto) {
             "o algoritmo de ${algoritmo} precisa de um grafo não dirigido",
             "a árvore geradora mínima liga todos os vértices com arestas sem sentido; num grafo dirigido o problema é outro (arborescência)",
             "crie o grafo com `novo Grafo<V>()`, sem `dirigido`"
-        )
+        );
     }
 }
 
@@ -808,32 +808,32 @@ função exigirNãoDirigido<V>(g: Grafo<V>, algoritmo: texto) {
 /// omitido).
 @complexidade("O(E log V)")
 exportar função prim<V>(g: Grafo<V>, início: V? = nulo): (V, V, real)[] {
-    exigirNãoDirigido(g, "Prim")
-    var árvore: (V, V, real)[] = []
-    se g.vazio() { retorna árvore }
-    var raiz = g.vértices()[0]
+    exigirNãoDirigido(g, "Prim");
+    var árvore: (V, V, real)[] = [];
+    se g.vazio() { retorna árvore; }
+    var raiz = g.vértices()[0];
     se var r = início {
-        conferirVértice(g, r)
-        raiz = r
+        conferirVértice(g, r);
+        raiz = r;
     }
-    var dentro: conjunto<V> = #{raiz}
-    var fila = novo FilaDePrioridade<(V, V)>()
-    para (w, p) em g.arestasDe(raiz) { fila.enfileirar((raiz, w), p) }
+    var dentro: conjunto<V> = #{raiz};
+    var fila = novo FilaDePrioridade<(V, V)>();
+    para (w, p) em g.arestasDe(raiz) { fila.enfileirar((raiz, w), p); }
     enquanto não fila.vazio() {
-        var p = fila.prioridadeDaFrente()
-        var (u, w) = fila.desenfileirar()
-        se dentro.contém(w) { continuar }
-        dentro.adicionar(w)
-        árvore.adicionar((u, w, p))
+        var p = fila.prioridadeDaFrente();
+        var (u, w) = fila.desenfileirar();
+        se dentro.contém(w) { continuar; }
+        dentro.adicionar(w);
+        árvore.adicionar((u, w, p));
         se passos {
-            destacar(g, "árvore", árvore)
-            desenhar(g)
+            destacar(g, "árvore", árvore);
+            desenhar(g);
         }
         para (x, q) em g.arestasDe(w) {
-            se não dentro.contém(x) { fila.enfileirar((w, x), q) }
+            se não dentro.contém(x) { fila.enfileirar((w, x), q); }
         }
     }
-    retorna árvore
+    retorna árvore;
 }
 
 /// Algoritmo de Kruskal: uma árvore (ou floresta) geradora mínima de um grafo
@@ -842,30 +842,30 @@ exportar função prim<V>(g: Grafo<V>, início: V? = nulo): (V, V, real)[] {
 /// tempo quase constante. Devolve as arestas aceitas, em ordem de peso.
 @complexidade("O(E log E)")
 exportar função kruskal<V>(g: Grafo<V>): (V, V, real)[] {
-    exigirNãoDirigido(g, "Kruskal")
-    var posição: dicionário<V, inteiro> = {}
-    para (i, v) em g.vértices().enumerar() { posição[v] = i }
-    var conjuntos = novo UniãoBusca(g.númeroDeVértices())
-    var árvore: (V, V, real)[] = []
+    exigirNãoDirigido(g, "Kruskal");
+    var posição: dicionário<V, inteiro> = {};
+    para (i, v) em g.vértices().enumerar() { posição[v] = i; }
+    var conjuntos = novo UniãoBusca(g.númeroDeVértices());
+    var árvore: (V, V, real)[] = [];
     para (u, w, p) em ordenado(g.arestas(), (a: (V, V, real)) => a.2) {
         se conjuntos.unir(posição[u], posição[w]) {
-            árvore.adicionar((u, w, p))
+            árvore.adicionar((u, w, p));
             se passos {
-                destacar(g, "árvore", árvore)
-                desenhar(g)
+                destacar(g, "árvore", árvore);
+                desenhar(g);
             }
         }
     }
-    retorna árvore
+    retorna árvore;
 }
 
 /// A soma dos pesos de uma lista de arestas (por exemplo, de uma árvore
 /// geradora).
 @complexidade("O(E)")
 exportar função pesoTotal<V>(arestas: (V, V, real)[]): real {
-    var total = 0.0
-    para (u, w, p) em arestas { total += p }
-    retorna total
+    var total = 0.0;
+    para (u, w, p) em arestas { total += p; }
+    retorna total;
 }
 
 // ----- programação dinâmica ----------------------------------------------------------
@@ -876,40 +876,40 @@ função conferirMochila(pesos: inteiro[], valores: inteiro[], capacidade: intei
             "a mochila recebeu ${pesos.tamanho()} pesos e ${valores.tamanho()} valores",
             "cada item tem um peso e um valor, nas mesmas posições dos dois vetores",
             "confira se os dois vetores têm o mesmo tamanho"
-        )
+        );
     }
     se capacidade < 0 {
         falhar entradaInválida(
             "a capacidade da mochila não pode ser negativa (${capacidade})",
             "a capacidade é o peso máximo que cabe na mochila",
             "use uma capacidade de 0 para cima"
-        )
+        );
     }
 }
 
 // tabela[i][c] = melhor valor com os i primeiros itens e capacidade c
 função tabelaDaMochila(pesos: inteiro[], valores: inteiro[], capacidade: inteiro): inteiro[][] {
-    conferirMochila(pesos, valores, capacidade)
-    var n = pesos.tamanho()
-    var tabela: inteiro[][] = []
+    conferirMochila(pesos, valores, capacidade);
+    var n = pesos.tamanho();
+    var tabela: inteiro[][] = [];
     para i de 0 até n {
-        var linha: inteiro[] = []
-        para c de 0 até capacidade { linha.adicionar(0) }
-        tabela.adicionar(linha)
+        var linha: inteiro[] = [];
+        para c de 0 até capacidade { linha.adicionar(0); }
+        tabela.adicionar(linha);
     }
     para i de 1 até n {
         para c de 0 até capacidade {
-            tabela[i][c] = tabela[i - 1][c]
+            tabela[i][c] = tabela[i - 1][c];
             se pesos[i - 1] <= c {
-                var comItem = tabela[i - 1][c - pesos[i - 1]] + valores[i - 1]
-                se comItem > tabela[i][c] { tabela[i][c] = comItem }
+                var comItem = tabela[i - 1][c - pesos[i - 1]] + valores[i - 1];
+                se comItem > tabela[i][c] { tabela[i][c] = comItem; }
             }
         }
         se passos {
-            desenhar(tabela)
+            desenhar(tabela);
         }
     }
-    retorna tabela
+    retorna tabela;
 }
 
 /// Mochila 0/1: o maior valor total que cabe numa mochila de `capacidade`,
@@ -918,23 +918,23 @@ função tabelaDaMochila(pesos: inteiro[], valores: inteiro[], capacidade: intei
 /// decide entre levar ou não o item da linha.
 @complexidade("O(n · C)")
 exportar função mochila(pesos: inteiro[], valores: inteiro[], capacidade: inteiro): inteiro {
-    retorna tabelaDaMochila(pesos, valores, capacidade)[pesos.tamanho()][capacidade]
+    retorna tabelaDaMochila(pesos, valores, capacidade)[pesos.tamanho()][capacidade];
 }
 
 /// As posições dos itens de uma escolha ótima da mochila 0/1, em ordem
 /// crescente (refaz o caminho na tabela de `mochila`, de baixo para cima).
 @complexidade("O(n · C)")
 exportar função itensDaMochila(pesos: inteiro[], valores: inteiro[], capacidade: inteiro): inteiro[] {
-    var tabela = tabelaDaMochila(pesos, valores, capacidade)
-    var itens: inteiro[] = []
-    var c = capacidade
+    var tabela = tabelaDaMochila(pesos, valores, capacidade);
+    var itens: inteiro[] = [];
+    var c = capacidade;
     para i de pesos.tamanho() até 1 passo -1 {
         se tabela[i][c] != tabela[i - 1][c] {
-            itens.inserir(0, i - 1)
-            c -= pesos[i - 1]
+            itens.inserir(0, i - 1);
+            c -= pesos[i - 1];
         }
     }
-    retorna itens
+    retorna itens;
 }
 
 /// A maior subsequência comum de dois textos (LCS): a maior sequência de
@@ -943,42 +943,42 @@ exportar função itensDaMochila(pesos: inteiro[], valores: inteiro[], capacidad
 /// caracteres de `a` e dos j primeiros de `b`.
 @complexidade("O(n · m)")
 exportar função maiorSubsequênciaComum(a: texto, b: texto): texto {
-    var x = a.caracteres()
-    var y = b.caracteres()
-    var n = x.tamanho()
-    var m = y.tamanho()
-    var t: inteiro[][] = []
+    var x = a.caracteres();
+    var y = b.caracteres();
+    var n = x.tamanho();
+    var m = y.tamanho();
+    var t: inteiro[][] = [];
     para i de 0 até n {
-        var linha: inteiro[] = []
-        para j de 0 até m { linha.adicionar(0) }
-        t.adicionar(linha)
+        var linha: inteiro[] = [];
+        para j de 0 até m { linha.adicionar(0); }
+        t.adicionar(linha);
     }
     para i de 1 até n {
         para j de 1 até m {
             se x[i - 1] == y[j - 1] {
-                t[i][j] = t[i - 1][j - 1] + 1
+                t[i][j] = t[i - 1][j - 1] + 1;
             } senão se t[i - 1][j] >= t[i][j - 1] {
-                t[i][j] = t[i - 1][j]
+                t[i][j] = t[i - 1][j];
             } senão {
-                t[i][j] = t[i][j - 1]
+                t[i][j] = t[i][j - 1];
             }
         }
     }
-    var r = ""
-    var i = n
-    var j = m
+    var r = "";
+    var i = n;
+    var j = m;
     enquanto i > 0 e j > 0 {
         se x[i - 1] == y[j - 1] {
-            r = texto(x[i - 1]) + r
-            i -= 1
-            j -= 1
+            r = texto(x[i - 1]) + r;
+            i -= 1;
+            j -= 1;
         } senão se t[i - 1][j] >= t[i][j - 1] {
-            i -= 1
+            i -= 1;
         } senão {
-            j -= 1
+            j -= 1;
         }
     }
-    retorna r
+    retorna r;
 }
 
 /// Troco com o menor número de moedas: as moedas usadas para formar `valor`
@@ -992,7 +992,7 @@ exportar função troco(moedas: inteiro[], valor: inteiro): inteiro[]? {
             "não há troco para um valor negativo (${valor})",
             "o troco soma moedas de valores positivos",
             "use um valor de 0 para cima"
-        )
+        );
     }
     para m em moedas {
         se m <= 0 {
@@ -1000,52 +1000,52 @@ exportar função troco(moedas: inteiro[], valor: inteiro): inteiro[]? {
                 "a moeda ${m} não serve para troco",
                 "cada moeda precisa ter valor positivo",
                 "tire do vetor as moedas de valor 0 ou negativo"
-            )
+            );
         }
     }
-    var semSolução = valor + 1
-    var mínimo: inteiro[] = [0]
-    var última: inteiro[] = [0]
+    var semSolução = valor + 1;
+    var mínimo: inteiro[] = [0];
+    var última: inteiro[] = [0];
     para v de 1 até valor {
-        mínimo.adicionar(semSolução)
-        última.adicionar(0)
+        mínimo.adicionar(semSolução);
+        última.adicionar(0);
         para m em moedas {
             se m <= v e mínimo[v - m] + 1 < mínimo[v] {
-                mínimo[v] = mínimo[v - m] + 1
-                última[v] = m
+                mínimo[v] = mínimo[v - m] + 1;
+                última[v] = m;
             }
         }
     }
-    se mínimo[valor] >= semSolução { retorna nulo }
-    var usadas: inteiro[] = []
-    var v = valor
+    se mínimo[valor] >= semSolução { retorna nulo; }
+    var usadas: inteiro[] = [];
+    var v = valor;
     enquanto v > 0 {
-        usadas.adicionar(última[v])
-        v -= última[v]
+        usadas.adicionar(última[v]);
+        v -= última[v];
     }
-    retorna ordenado(usadas, (x: inteiro) => -x)
+    retorna ordenado(usadas, (x: inteiro) => -x);
 }
 
 /// Distância de edição (Levenshtein): o menor número de inserções, remoções
 /// e substituições de um caractere para transformar `a` em `b`.
 @complexidade("O(n · m)")
 exportar função distânciaDeEdição(a: texto, b: texto): inteiro {
-    var x = a.caracteres()
-    var y = b.caracteres()
-    var anterior: inteiro[] = []
-    para j de 0 até y.tamanho() { anterior.adicionar(j) }
+    var x = a.caracteres();
+    var y = b.caracteres();
+    var anterior: inteiro[] = [];
+    para j de 0 até y.tamanho() { anterior.adicionar(j); }
     para i de 1 até x.tamanho() {
-        var atual: inteiro[] = [i]
+        var atual: inteiro[] = [i];
         para j de 1 até y.tamanho() {
-            var custo = x[i - 1] == y[j - 1] ? 0 : 1
-            var melhor = anterior[j - 1] + custo
-            se anterior[j] + 1 < melhor { melhor = anterior[j] + 1 }
-            se atual[j - 1] + 1 < melhor { melhor = atual[j - 1] + 1 }
-            atual.adicionar(melhor)
+            var custo = x[i - 1] == y[j - 1] ? 0 : 1;
+            var melhor = anterior[j - 1] + custo;
+            se anterior[j] + 1 < melhor { melhor = anterior[j] + 1; }
+            se atual[j - 1] + 1 < melhor { melhor = atual[j - 1] + 1; }
+            atual.adicionar(melhor);
         }
-        anterior = atual
+        anterior = atual;
     }
-    retorna anterior[y.tamanho()]
+    retorna anterior[y.tamanho()];
 }
 
 /// O n-ésimo número de Fibonacci (fib(0) = 0, fib(1) = 1) com memorização:
@@ -1058,18 +1058,18 @@ exportar função fibonacci(n: inteiro): inteiro {
             "Fibonacci não está definido para ${n}",
             "a sequência de Fibonacci começa em fib(0) = 0",
             "use n de 0 para cima"
-        )
+        );
     }
-    var memo: dicionário<inteiro, inteiro> = {}
-    retorna fibonacciDe(n, memo)
+    var memo: dicionário<inteiro, inteiro> = {};
+    retorna fibonacciDe(n, memo);
 }
 
 função fibonacciDe(n: inteiro, memo: dicionário<inteiro, inteiro>): inteiro {
-    se n < 2 { retorna n }
-    se memo.contém(n) { retorna memo[n] }
-    var r = fibonacciDe(n - 1, memo) + fibonacciDe(n - 2, memo)
-    memo[n] = r
-    retorna r
+    se n < 2 { retorna n; }
+    se memo.contém(n) { retorna memo[n]; }
+    var r = fibonacciDe(n - 1, memo) + fibonacciDe(n - 2, memo);
+    memo[n] = r;
+    retorna r;
 }
 
 /// O n-ésimo número de Fibonacci pela recursão direta, sem memorização: as
@@ -1077,8 +1077,8 @@ função fibonacciDe(n: inteiro, memo: dicionário<inteiro, inteiro>): inteiro {
 /// Existe para comparar com `fibonacci`.
 @complexidade("O(2ⁿ)")
 exportar função fibonacciIngênuo(n: inteiro): inteiro {
-    se n < 2 { retorna n }
-    retorna fibonacciIngênuo(n - 1) + fibonacciIngênuo(n - 2)
+    se n < 2 { retorna n; }
+    retorna fibonacciIngênuo(n - 1) + fibonacciIngênuo(n - 2);
 }
 
 // ----- backtracking ------------------------------------------------------------------
@@ -1089,33 +1089,33 @@ exportar função fibonacciIngênuo(n: inteiro): inteiro {
 /// atrás (backtracking) quando nenhuma serve.
 @complexidade("O(n!)")
 exportar função nRainhas(n: inteiro): inteiro[][] {
-    var soluções: inteiro[][] = []
-    var colunas: inteiro[] = []
-    rainhasDe(n, colunas, soluções)
-    retorna soluções
+    var soluções: inteiro[][] = [];
+    var colunas: inteiro[] = [];
+    rainhasDe(n, colunas, soluções);
+    retorna soluções;
 }
 
 função rainhasDe(n: inteiro, colunas: inteiro[], soluções: inteiro[][]) {
-    var linha = colunas.tamanho()
+    var linha = colunas.tamanho();
     se linha == n {
-        soluções.adicionar(colunas.copiar())
-        retorna
+        soluções.adicionar(colunas.copiar());
+        retorna;
     }
     para c de 0 até n - 1 {
-        var livre = verdadeiro
+        var livre = verdadeiro;
         para (l, outra) em colunas.enumerar() {
             se outra == c ou (outra - c).absoluto() == linha - l {
-                livre = falso
-                sustar
+                livre = falso;
+                sustar;
             }
         }
         se livre {
-            colunas.adicionar(c)
+            colunas.adicionar(c);
             se passos {
-                desenhar(colunas)
+                desenhar(colunas);
             }
-            rainhasDe(n, colunas, soluções)
-            colunas.removerÚltimo()
+            rainhasDe(n, colunas, soluções);
+            colunas.removerÚltimo();
         }
     }
 }
@@ -1125,26 +1125,26 @@ função rainhasDe(n: inteiro, colunas: inteiro[], soluções: inteiro[][]) {
 /// é desfeita na volta. São n! permutações.
 @complexidade("O(n · n!)")
 exportar função permutações<T>(v: T[]): T[][] {
-    var r: T[][] = []
-    var atual: T[] = []
-    var usado: lógico[] = []
-    para x em v { usado.adicionar(falso) }
-    permutaçõesDe(v, atual, usado, r)
-    retorna r
+    var r: T[][] = [];
+    var atual: T[] = [];
+    var usado: lógico[] = [];
+    para x em v { usado.adicionar(falso); }
+    permutaçõesDe(v, atual, usado, r);
+    retorna r;
 }
 
 função permutaçõesDe<T>(v: T[], atual: T[], usado: lógico[], r: T[][]) {
     se atual.tamanho() == v.tamanho() {
-        r.adicionar(atual.copiar())
-        retorna
+        r.adicionar(atual.copiar());
+        retorna;
     }
     para i de 0 até v.tamanho() - 1 {
         se não usado[i] {
-            usado[i] = verdadeiro
-            atual.adicionar(v[i])
-            permutaçõesDe(v, atual, usado, r)
-            atual.removerÚltimo()
-            usado[i] = falso
+            usado[i] = verdadeiro;
+            atual.adicionar(v[i]);
+            permutaçõesDe(v, atual, usado, r);
+            atual.removerÚltimo();
+            usado[i] = falso;
         }
     }
 }
@@ -1153,19 +1153,19 @@ função permutaçõesDe<T>(v: T[], atual: T[], usado: lógico[], r: T[][]) {
 /// primeiro sem ele e depois com ele.
 @complexidade("O(n · 2ⁿ)")
 exportar função subconjuntos<T>(v: T[]): T[][] {
-    var r: T[][] = []
-    var atual: T[] = []
-    subconjuntosDe(v, 0, atual, r)
-    retorna r
+    var r: T[][] = [];
+    var atual: T[] = [];
+    subconjuntosDe(v, 0, atual, r);
+    retorna r;
 }
 
 função subconjuntosDe<T>(v: T[], i: inteiro, atual: T[], r: T[][]) {
     se i == v.tamanho() {
-        r.adicionar(atual.copiar())
-        retorna
+        r.adicionar(atual.copiar());
+        retorna;
     }
-    subconjuntosDe(v, i + 1, atual, r)
-    atual.adicionar(v[i])
-    subconjuntosDe(v, i + 1, atual, r)
-    atual.removerÚltimo()
+    subconjuntosDe(v, i + 1, atual, r);
+    atual.adicionar(v[i]);
+    subconjuntosDe(v, i + 1, atual, r);
+    atual.removerÚltimo();
 }

@@ -1,6 +1,6 @@
-var a = "Olá"
-var b = 'mundo'
-escreva(a + ", " + b + "!")
-escreva(tamanho(a), a.tamanho())
-escreva("ab".repetir(3))
-escreva("linha1\nlinha2\ttab \"aspas\" \\ fim")
+var a = "Olá";
+var b = 'mundo';
+escreva(a + ", " + b + "!");
+escreva(tamanho(a), a.tamanho());
+escreva("ab".repetir(3));
+escreva("linha1\nlinha2\ttab \"aspas\" \\ fim");

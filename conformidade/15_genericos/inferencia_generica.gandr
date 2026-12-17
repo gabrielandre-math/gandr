@@ -1,12 +1,12 @@
 #nível poo
 classe Par<A, B> {
-    primeiro: A
-    segundo: B
-    construtor(a: A, b: B) { isto.primeiro = a; isto.segundo = b }
-    trocado(): Par<B, A> { retorna novo Par<B, A>(isto.segundo, isto.primeiro) }
-    paraTexto(): texto { retorna "(${isto.primeiro}, ${isto.segundo})" }
+    primeiro: A;
+    segundo: B;
+    construtor(a: A, b: B) { isto.primeiro = a; isto.segundo = b; }
+    trocado(): Par<B, A> { retorna novo Par<B, A>(isto.segundo, isto.primeiro); }
+    paraTexto(): texto { retorna "(${isto.primeiro}, ${isto.segundo})"; }
 }
-var p = novo Par("um", 1)
-escreva(p)
-escreva(p.trocado())
-escreva(p.segundo + 1)
+var p = novo Par("um", 1);
+escreva(p);
+escreva(p.trocado());
+escreva(p.segundo + 1);

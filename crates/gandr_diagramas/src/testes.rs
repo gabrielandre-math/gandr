@@ -20,7 +20,7 @@ fn fluxo(fonte: &str) -> String {
 
 #[test]
 fn heranca_simples() {
-    let m = classes("classe Animal { nome: texto }\nclasse Gato herda Animal { }\n");
+    let m = classes("classe Animal { nome: texto; }\nclasse Gato herda Animal { }\n");
     assert!(m.contains("Animal <|-- Gato"), "{m}");
     assert!(m.contains("+nome: texto"), "{m}");
 }
@@ -32,13 +32,13 @@ fn composicao_agregacao_e_associacao_pelos_campos() {
          classe Roda { }\n\
          classe Dono { }\n\
          classe Carro {\n\
-             motor: Motor\n\
-             rodas: Roda[] = []\n\
-             dono: Dono?\n\
-             garagem: Garagem\n\
+             motor: Motor;\n\
+             rodas: Roda[] = [];\n\
+             dono: Dono?;\n\
+             garagem: Garagem;\n\
              construtor(g: Garagem) {\n\
-                 isto.motor = novo Motor()\n\
-                 isto.garagem = g\n\
+                 isto.motor = novo Motor();\n\
+                 isto.garagem = g;\n\
              }\n\
          }\n\
          classe Garagem { }\n",
@@ -53,8 +53,8 @@ fn composicao_agregacao_e_associacao_pelos_campos() {
 fn genericos_e_colecoes() {
     let m = classes(
         "classe Item { }\n\
-         classe Pilha<T> { privado itens: T[] = [] }\n\
-         classe Catalogo { porNome: dicionário<texto, Item> = {:} }\n",
+         classe Pilha<T> { privado itens: T[] = []; }\n\
+         classe Catalogo { porNome: dicionário<texto, Item> = {:}; }\n",
     );
     assert!(m.contains("class Pilha[\"Pilha&lt;T&gt;\"]"), "{m}");
     assert!(m.contains("-itens: T[]"), "{m}");
@@ -74,7 +74,7 @@ fn enumeracao_com_variantes() {
 
 #[test]
 fn programa_sem_classes() {
-    let p = programa("escreva(1)\n");
+    let p = programa("escreva(1);\n");
     assert_eq!(diagrama_classes(&p, Formato::Mermaid), "classDiagram\n");
     let s = diagrama_classes(&p, Formato::Svg);
     assert!(s.starts_with("<svg") && s.ends_with("</svg>\n"));
@@ -83,20 +83,20 @@ fn programa_sem_classes() {
 #[test]
 fn fluxograma_com_todas_as_construcoes() {
     let m = fluxo(
-        "função dobro(x: inteiro): inteiro { retorna x * 2 }\n\
-         var n = leia.inteiro(\"Quantos? \")\n\
-         var total = 0\n\
-         faça {\n    total += n\n    n--\n} enquanto n > 0\n\
-         repita {\n    n++\n} até n >= 3\n\
-         escolha n {\n    caso 1, 2: escreva(\"pouco\")\n    caso 3: escreva(\"três\")\n    padrão: escreva(\"muito\")\n}\n\
-         para cada x em [1, 2, 3] {\n    se x == 2 { continua }\n    escreva(x)\n}\n\
-         para i de 10 até 1 passo -1 {\n    se i < 5 { sustar }\n}\n\
-         tente {\n    se total < 0 { falhar novo Erro(\"negativo\") }\n    dobro(2)\n\
-         } pegue (erro: ErroDeValor) {\n    escreva(\"valor\")\n\
-         } pegue (erro) {\n    escreva(\"outro\")\n\
-         } finalmente {\n    escreva(\"fim\")\n}\n\
-         asserção total >= 0\n\
-         se n == 1 {\n    escreva(1)\n} senão se n == 2 {\n    escreva(2)\n} senão {\n    escreva(3)\n}\n",
+        "função dobro(x: inteiro): inteiro { retorna x * 2; }\n\
+         var n = leia.inteiro(\"Quantos? \");\n\
+         var total = 0;\n\
+         faça {\n    total += n;\n    n--;\n} enquanto n > 0;\n\
+         repita {\n    n++;\n} até n >= 3;\n\
+         escolha n {\n    caso 1, 2: escreva(\"pouco\");\n    caso 3: escreva(\"três\");\n    padrão: escreva(\"muito\");\n}\n\
+         para cada x em [1, 2, 3] {\n    se x == 2 { continua; }\n    escreva(x);\n}\n\
+         para i de 10 até 1 passo -1 {\n    se i < 5 { sustar; }\n}\n\
+         tente {\n    se total < 0 { falhar novo Erro(\"negativo\"); }\n    dobro(2);\n\
+         } pegue (erro: ErroDeValor) {\n    escreva(\"valor\");\n\
+         } pegue (erro) {\n    escreva(\"outro\");\n\
+         } finalmente {\n    escreva(\"fim\");\n}\n\
+         asserção total >= 0;\n\
+         se n == 1 {\n    escreva(1);\n} senão se n == 2 {\n    escreva(2);\n} senão {\n    escreva(3);\n}\n",
     );
     for esperado in [
         "n0([\"Início\"])",
@@ -133,7 +133,7 @@ fn fluxograma_com_todas_as_construcoes() {
 #[test]
 fn sustar_e_continua_com_rotulo() {
     let p = programa(
-        "externo: para i de 1 até 3 {\n    para j de 1 até 3 {\n        se j == 2 { continua externo }\n        se i == 3 { sustar externo }\n        escreva(i * j)\n    }\n}\nescreva(\"fim\")\n",
+        "externo: para i de 1 até 3 {\n    para j de 1 até 3 {\n        se j == 2 { continua externo; }\n        se i == 3 { sustar externo; }\n        escreva(i * j);\n    }\n}\nescreva(\"fim\");\n",
     );
     let m = fluxograma(&p, None, Formato::Mermaid).unwrap();
     let id = |rotulo: &str| {
@@ -159,7 +159,7 @@ fn sustar_e_continua_com_rotulo() {
 #[test]
 fn fluxograma_de_funcao_e_metodo() {
     let p = programa(
-        "função dobro(x: inteiro): inteiro { retorna x * 2 }\nclasse Conta {\n    saldo: real = 0.0\n    depositar(v: real) {\n        se v <= 0 { falhar novo ErroDeValor(\"inválido\") }\n        isto.saldo += v\n    }\n}\n",
+        "função dobro(x: inteiro): inteiro { retorna x * 2; }\nclasse Conta {\n    saldo: real = 0.0;\n    depositar(v: real) {\n        se v <= 0 { falhar novo ErroDeValor(\"inválido\"); }\n        isto.saldo += v;\n    }\n}\n",
     );
     let m = fluxograma(&p, Some("dobro"), Formato::Mermaid).unwrap();
     assert!(m.contains("[\"retorna x * 2\"]"), "{m}");

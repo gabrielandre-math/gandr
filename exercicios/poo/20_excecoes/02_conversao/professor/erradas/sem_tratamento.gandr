@@ -1,8 +1,8 @@
 // espera: erro de execução em 2 testes (E3003)
-var soma = 0
-var linha = leia()
+var soma = 0;
+var linha = leia();
 enquanto linha != "fim" {
-    soma += inteiro(linha)
-    linha = leia()
+    soma += inteiro(linha);
+    linha = leia();
 }
-escreva("soma: ${soma}")
+escreva("soma: ${soma}");

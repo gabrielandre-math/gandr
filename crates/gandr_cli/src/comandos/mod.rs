@@ -7,6 +7,7 @@ pub mod depurar;
 pub mod desenhar;
 pub mod livro;
 pub mod lsp;
+pub mod migrar;
 pub mod novo;
 pub mod pacotes;
 pub mod similaridade;

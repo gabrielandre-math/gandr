@@ -15,43 +15,43 @@ objeto, decidido na hora da execução.
 
 ```gandr
 classe abstrata Animal {
-    nome: texto
+    nome: texto;
 
     construtor(nome: texto) {
-        isto.nome = nome
+        isto.nome = nome;
     }
 
-    abstrato som(): texto
+    abstrato som(): texto;
 
     falar(): texto {
-        retorna isto.nome + " faz " + isto.som()
+        retorna isto.nome + " faz " + isto.som();
     }
 }
 
 classe Cachorro herda Animal {
     @sobrescreve
     som(): texto {
-        retorna "au au"
+        retorna "au au";
     }
 }
 
 classe Gato herda Animal {
     @sobrescreve
     som(): texto {
-        retorna "miau"
+        retorna "miau";
     }
 }
 
 classe Vaca herda Animal {
     @sobrescreve
     som(): texto {
-        retorna "muuu"
+        retorna "muuu";
     }
 }
 
-var bichos: Animal[] = [novo Cachorro("Rex"), novo Gato("Mimi"), novo Vaca("Mimosa")]
+var bichos: Animal[] = [novo Cachorro("Rex"), novo Gato("Mimi"), novo Vaca("Mimosa")];
 para cada b em bichos {
-    escreva(b.falar())
+    escreva(b.falar());
 }
 ```
 
@@ -76,25 +76,25 @@ o tipo antes:
 ```gandr erro
 classe Animal {
     som(): texto {
-        retorna "..."
+        retorna "...";
     }
 }
 
 classe Gato herda Animal {
     ronronar(): texto {
-        retorna "rrrr"
+        retorna "rrrr";
     }
 }
 
-var a: Animal = novo Gato()
-escreva(a.ronronar())
+var a: Animal = novo Gato();
+escreva(a.ronronar());
 ```
 
 ```erro
 erro[E2009]: `Animal` não tem o método `ronronar`
   --> programa.gandr:14:11
    |
-14 | escreva(a.ronronar())
+14 | escreva(a.ronronar());
    |           ^^^^^^^^ método desconhecido
    |
    = explicação: a variável é do tipo `Animal`; mesmo que o objeto seja um `Gato`, só os métodos de `Animal` podem ser chamados por ela
@@ -110,13 +110,13 @@ métodos dele (o tipo é **estreitado**):
 ```gandr
 classe Animal {
     som(): texto {
-        retorna "..."
+        retorna "...";
     }
 }
 
 classe Gato herda Animal {
     ronronar(): texto {
-        retorna "rrrr"
+        retorna "rrrr";
     }
 }
 
@@ -125,9 +125,9 @@ classe Peixe herda Animal {
 
 para cada a em [novo Gato(), novo Peixe()] {
     se a é Gato {
-        escreva("gato:", a.ronronar())
+        escreva("gato:", a.ronronar());
     } senão {
-        escreva("não é gato:", tipo de a)
+        escreva("não é gato:", tipo de a);
     }
 }
 ```
@@ -148,37 +148,37 @@ definidos, `!=`, `>`, `<=` e `>=` vêm de graça:
 
 ```gandr
 classe Dinheiro {
-    centavos: inteiro
+    centavos: inteiro;
 
     construtor(reais: inteiro, centavos: inteiro = 0) {
-        isto.centavos = reais * 100 + centavos
+        isto.centavos = reais * 100 + centavos;
     }
 
     operador +(outro: Dinheiro): Dinheiro {
-        retorna novo Dinheiro(0, isto.centavos + outro.centavos)
+        retorna novo Dinheiro(0, isto.centavos + outro.centavos);
     }
 
     operador ==(outro: Dinheiro): lógico {
-        retorna isto.centavos == outro.centavos
+        retorna isto.centavos == outro.centavos;
     }
 
     operador <(outro: Dinheiro): lógico {
-        retorna isto.centavos < outro.centavos
+        retorna isto.centavos < outro.centavos;
     }
 
     paraTexto(): texto {
-        var c = isto.centavos % 100
-        var resto = se c < 10 { "0" + texto(c) } senão { texto(c) }
-        retorna "R$ ${isto.centavos / 100},${resto}"
+        var c = isto.centavos % 100;
+        var resto = se c < 10 { "0" + texto(c) } senão { texto(c) };
+        retorna "R$ ${isto.centavos / 100},${resto}";
     }
 }
 
-var a = novo Dinheiro(10, 50)
-var b = novo Dinheiro(5, 75)
-escreva(a + b)
-escreva(a == novo Dinheiro(10, 50), a < b, a >= b)
-var carteira = [novo Dinheiro(3), a, b]
-escreva(ordenado(carteira))
+var a = novo Dinheiro(10, 50);
+var b = novo Dinheiro(5, 75);
+escreva(a + b);
+escreva(a == novo Dinheiro(10, 50), a < b, a >= b);
+var carteira = [novo Dinheiro(3), a, b];
+escreva(ordenado(carteira));
 ```
 
 ```saida
@@ -199,20 +199,20 @@ polimorfismo, sem classes: uma função que recebe "o que fazer" como
 parâmetro.
 
 ```gandr
-var dobro = (x: inteiro) => x * 2
-var éPar = (x: inteiro) => x % 2 == 0
+var dobro = (x: inteiro) => x * 2;
+var éPar = (x: inteiro) => x % 2 == 0;
 
-var números = [1, 2, 3, 4, 5, 6]
-escreva(números.mapear(dobro))
-escreva(números.filtrar(éPar))
-escreva(reduzir(números, (a: inteiro, b: inteiro) => a + b, 0))
+var números = [1, 2, 3, 4, 5, 6];
+escreva(números.mapear(dobro));
+escreva(números.filtrar(éPar));
+escreva(reduzir(números, (a: inteiro, b: inteiro) => a + b, 0));
 
 função aplicarDuasVezes(f: função(inteiro): inteiro, x: inteiro): inteiro {
-    retorna f(f(x))
+    retorna f(f(x));
 }
 
-escreva(aplicarDuasVezes(dobro, 5))
-escreva(aplicarDuasVezes((x: inteiro) => x + 10, 5))
+escreva(aplicarDuasVezes(dobro, 5));
+escreva(aplicarDuasVezes((x: inteiro) => x + 10, 5));
 ```
 
 ```saida
@@ -233,18 +233,18 @@ mesmo depois que a de fora terminou. Isso se chama **fechamento**:
 
 ```gandr
 função criarContador(): função(): inteiro {
-    var n = 0
+    var n = 0;
     retorna função(): inteiro {
-        n += 1
-        retorna n
-    }
+        n += 1;
+        retorna n;
+    };
 }
 
-var c1 = criarContador()
-var c2 = criarContador()
-c1()
-c1()
-escreva(c1(), c2())
+var c1 = criarContador();
+var c2 = criarContador();
+c1();
+c1();
+escreva(c1(), c2());
 ```
 
 ```saida
@@ -258,46 +258,46 @@ somada por polimorfismo.
 
 ```gandr
 classe abstrata Funcionário {
-    nome: texto
+    nome: texto;
 
     construtor(nome: texto) {
-        isto.nome = nome
+        isto.nome = nome;
     }
 
-    abstrato pagamento(): real
+    abstrato pagamento(): real;
 }
 
 classe Mensalista herda Funcionário {
-    salário: real = 0
+    salário: real = 0;
 
     @sobrescreve
     pagamento(): real {
-        retorna isto.salário
+        retorna isto.salário;
     }
 }
 
 classe Horista herda Funcionário {
-    horas: inteiro = 0
-    valorHora: real = 0
+    horas: inteiro = 0;
+    valorHora: real = 0;
 
     @sobrescreve
     pagamento(): real {
-        retorna isto.horas * isto.valorHora
+        retorna isto.horas * isto.valorHora;
     }
 }
 
-var ana = novo Mensalista("Ana")
-ana.salário = 4500
-var beto = novo Horista("Beto")
-beto.horas = 120
-beto.valorHora = 25
-var folha: Funcionário[] = [ana, beto]
-var total = 0.0
+var ana = novo Mensalista("Ana");
+ana.salário = 4500;
+var beto = novo Horista("Beto");
+beto.horas = 120;
+beto.valorHora = 25;
+var folha: Funcionário[] = [ana, beto];
+var total = 0.0;
 para cada f em folha {
-    escreva("{:<5} {:>9.2}".formatar(f.nome, f.pagamento()))
-    total += f.pagamento()
+    escreva("{:<5} {:>9.2}".formatar(f.nome, f.pagamento()));
+    total += f.pagamento();
 }
-escreva("total {:>9.2}".formatar(total))
+escreva("total {:>9.2}".formatar(total));
 ```
 
 ```saida
@@ -310,21 +310,21 @@ total   7500,00
 funções.
 
 ```gandr
-tipo Operação = função(real, real): real
+tipo Operação = função(real, real): real;
 
 var operações: dicionário<texto, Operação> = {
     "+": (a: real, b: real) => a + b,
     "-": (a: real, b: real) => a - b,
     "*": (a: real, b: real) => a * b,
     "/": (a: real, b: real) => a / b,
-}
+};
 
 para cada expressão em ["6 * 7", "10 - 4", "9 / 2", "2 ^ 3"] {
-    var p = expressão.dividir(" ")
+    var p = expressão.dividir(" ");
     se operações.contém(p[1]) {
-        escreva(expressão, "=", operações[p[1]](real(p[0]), real(p[2])))
+        escreva(expressão, "=", operações[p[1]](real(p[0]), real(p[2])));
     } senão {
-        escreva(expressão, ": operação desconhecida")
+        escreva(expressão, ": operação desconhecida");
     }
 }
 ```

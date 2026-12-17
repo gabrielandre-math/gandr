@@ -1,6 +1,6 @@
 #nível poo
 classe Conta {
-    saldo: real = 0
+    saldo: real = 0;
 }
-var c = novo Conta()
-c.sado = 10
+var c = novo Conta();
+c.sado = 10;

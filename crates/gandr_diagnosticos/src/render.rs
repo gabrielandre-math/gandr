@@ -332,7 +332,7 @@ mod testes {
     fn desenha_formato_esperado() {
         let fonte = Fonte::new(
             "exemplo.gandr",
-            "var total = 3\nescreva(\"Total: \" + total)\n",
+            "var total = 3;\nescreva(\"Total: \" + total);\n",
         );
         let ini = fonte.texto.find("\"Total").unwrap();
         let fim = fonte.texto.find("total)").unwrap() + 5;
@@ -344,7 +344,7 @@ mod testes {
 erro[E2001]: a operação `+` não aceita `texto` e `inteiro`
  --> exemplo.gandr:2:9
   |
-2 | escreva(\"Total: \" + total)
+2 | escreva(\"Total: \" + total);
   |         ^^^^^^^^^^^^^^^^^ `texto` + `inteiro`
   |
   = sugestão: use interpolação: \"Total: ${total}\"

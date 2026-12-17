@@ -1,13 +1,13 @@
 #nível poo
 classe Coleção<T> {
-    protegido itens: T[] = []
-    adicionar(x: T) { isto.itens.adicionar(x) }
-    tamanho(): inteiro { retorna isto.itens.tamanho() }
+    protegido itens: T[] = [];
+    adicionar(x: T) { isto.itens.adicionar(x); }
+    tamanho(): inteiro { retorna isto.itens.tamanho(); }
 }
 classe ColeçãoDeNúmeros herda Coleção<inteiro> {
-    soma(): inteiro { retorna isto.itens.somar() }
+    soma(): inteiro { retorna isto.itens.somar(); }
 }
-var c = novo ColeçãoDeNúmeros()
-c.adicionar(4)
-c.adicionar(6)
-escreva("${c.tamanho()} itens, soma ${c.soma()}")
+var c = novo ColeçãoDeNúmeros();
+c.adicionar(4);
+c.adicionar(6);
+escreva("${c.tamanho()} itens, soma ${c.soma()}");

@@ -1,10 +1,10 @@
 #nível algoritmos2
 
-var frase = "o tempo perguntou ao tempo quanto tempo o tempo tem"
-var contagem: dicionário<texto, inteiro> = {:}
+var frase = "o tempo perguntou ao tempo quanto tempo o tempo tem";
+var contagem: dicionário<texto, inteiro> = {:};
 para cada palavra em frase.dividir() {
-    contagem[palavra] = contagem.obter(palavra, 0) + 1
+    contagem[palavra] = contagem.obter(palavra, 0) + 1;
 }
 para cada (palavra, vezes) em contagem {
-    escreva("${palavra}: ${"*".repetir(vezes)}")
+    escreva("${palavra}: ${"*".repetir(vezes)}");
 }

@@ -2,13 +2,13 @@
 enumeração Semáforo { Verde, Amarelo, Vermelho }
 função próximo(s: Semáforo): Semáforo {
     escolha s {
-        caso Verde: retorna Semáforo.Amarelo
-        caso Amarelo: retorna Semáforo.Vermelho
-        caso Vermelho: retorna Semáforo.Verde
+        caso Verde: retorna Semáforo.Amarelo;
+        caso Amarelo: retorna Semáforo.Vermelho;
+        caso Vermelho: retorna Semáforo.Verde;
     }
 }
-var s = Semáforo.Verde
+var s = Semáforo.Verde;
 para i em 1..4 {
-    escreva(s)
-    s = próximo(s)
+    escreva(s);
+    s = próximo(s);
 }
