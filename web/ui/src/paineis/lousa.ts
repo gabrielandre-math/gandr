@@ -1,6 +1,7 @@
 // A lousa dos desenhos: zoom no cursor, arrastar com o mouse ou dois dedos,
 // teclas e enquadrar. Usada pelos Diagramas e pelo fluxograma vivo.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ouvirPinca } from './pinca';
 
 const ZOOM_MIN = 0.1;
 const ZOOM_MAX = 4;
@@ -44,6 +45,8 @@ export function useLousa(temDesenho: boolean, chave: string, medida?: () => { w:
   medidaRef.current = medida;
 
   const mudar = useCallback((v: Vista, animar = false) => {
+    // Eventos seguidos (roda, pinça) chegam antes do próximo desenho: a vista nova vale já.
+    vistaRef.current = v;
     setSuave(animar);
     setVista(v);
   }, []);
@@ -130,12 +133,26 @@ export function useLousa(temDesenho: boolean, chave: string, medida?: () => { w:
   }, [temDesenho]);
 
   // A roda precisa de preventDefault, e o React registra onWheel como passivo.
+  // A pinça chega como roda com ctrlKey no Chrome e no Firefox, e como gesto no WebKit do macOS.
   useEffect(() => {
     const el = caixa.current;
     if (!el) return;
+    const temSvg = () => !!mundo.current?.querySelector('svg');
+    let partida = vistaRef.current;
+    const pinca = ouvirPinca(el, {
+      pode: temSvg,
+      comecar: () => { partida = vistaRef.current; },
+      ampliar: (escala, x, y) => {
+        const z = limitar(partida.z * escala);
+        const v = vistaRef.current;
+        zoomEm(x, y, z / v.z);
+      },
+    });
     const roda = (e: WheelEvent) => {
-      if (!mundo.current?.querySelector('svg')) return;
+      if (!temSvg()) return;
       e.preventDefault();
+      // Durante o gesto do WebKit a pinça já está sendo aplicada; a roda junto ampliaria duas vezes.
+      if (pinca.ativa() && (e.ctrlKey || e.metaKey)) return;
       const r = el.getBoundingClientRect();
       const fator = e.deltaMode === 1 ? 16 : 1;
       if (e.ctrlKey || e.metaKey) {
@@ -149,7 +166,10 @@ export function useLousa(temDesenho: boolean, chave: string, medida?: () => { w:
       }
     };
     el.addEventListener('wheel', roda, { passive: false });
-    return () => el.removeEventListener('wheel', roda);
+    return () => {
+      el.removeEventListener('wheel', roda);
+      pinca.desligar();
+    };
   }, [zoomEm, mudar]);
 
   const local = (e: { clientX: number; clientY: number }) => {

@@ -10,6 +10,7 @@ import * as c from '../controle';
 import { useEstado, type Diagnostico } from '../estado';
 import { Botao, BotaoIcone, Dica, MenuRaiz, MenuGatilho, MenuConteudo, MenuItem, MenuSeparador } from '../componentes/ui';
 import { CaixaErro } from '../paineis/comum';
+import { ouvirPinca } from '../paineis/pinca';
 import { lembrar, recordar } from '../util';
 import {
   type Diagrama,
@@ -296,7 +297,10 @@ export function EditorUml({ tipo, seletor }: { tipo: string; seletor: ReactNode 
     const z = limitar(v.z * fator);
     const mx = (px - v.x) / v.z;
     const my = (py - v.y) / v.z;
-    setVista({ x: px - mx * z, y: py - my * z, z });
+    const nova = { x: px - mx * z, y: py - my * z, z };
+    // a roda e a pinça mandam eventos seguidos antes do próximo desenho
+    vistaRef.current = nova;
+    setVista(nova);
   }, []);
   const centro = () => ({ x: (caixa.current?.clientWidth || 0) / 2, y: (caixa.current?.clientHeight || 0) / 2 });
   const caber = useCallback(() => {
@@ -323,12 +327,19 @@ export function EditorUml({ tipo, seletor }: { tipo: string; seletor: ReactNode 
     caber();
   });
 
-  // a roda: anda, e com Ctrl ou Cmd dá o zoom no cursor (precisa ser passiva: false para segurar a página)
+  // a roda: anda, e com Ctrl ou Cmd dá o zoom no cursor (precisa ser passiva: false para segurar a página);
+  // a pinça do trackpad chega assim no Chrome e no Firefox, e como gesto no WebKit do macOS
   useEffect(() => {
     const el = caixa.current;
     if (!el) return;
+    let partida = vistaRef.current.z;
+    const pinca = ouvirPinca(el, {
+      comecar: () => { partida = vistaRef.current.z; },
+      ampliar: (escala, x, y) => zoomEm(x, y, limitar(partida * escala) / vistaRef.current.z),
+    });
     const roda = (e: WheelEvent) => {
       e.preventDefault();
+      if (pinca.ativa() && (e.ctrlKey || e.metaKey)) return;
       const r = el.getBoundingClientRect();
       if (e.ctrlKey || e.metaKey) {
         zoomEm(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0022)));
@@ -341,7 +352,10 @@ export function EditorUml({ tipo, seletor }: { tipo: string; seletor: ReactNode 
       }
     };
     el.addEventListener('wheel', roda, { passive: false });
-    return () => el.removeEventListener('wheel', roda);
+    return () => {
+      el.removeEventListener('wheel', roda);
+      pinca.desligar();
+    };
   }, [zoomEm]);
 
   const mundo = (e: { clientX: number; clientY: number }) => {

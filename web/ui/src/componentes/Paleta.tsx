@@ -1,7 +1,7 @@
 // Paleta de comandos (Ctrl/Cmd+K): ações, arquivos, painéis e exemplos.
 import { Command } from 'cmdk';
 import * as D from '@radix-ui/react-dialog';
-import { Play, Footprints, Wand2, Share2, Languages, FilePlus, FolderPlus, FolderOpen, Download, Upload, FileText, SunMoon, SlidersHorizontal, PanelBottom, BookOpen, FlaskConical, Search, GraduationCap, FolderInput, Palette, Rows3, PanelTop, Compass, MessageCircleQuestion, Keyboard, Volume2 } from 'lucide-react';
+import { Play, Footprints, Wand2, Share2, Languages, FilePlus, FolderPlus, FolderOpen, Download, Upload, FileText, SunMoon, SlidersHorizontal, PanelBottom, BookOpen, FlaskConical, Search, GraduationCap, FolderInput, Palette, Rows3, PanelTop, Compass, MessageCircleQuestion, Keyboard, Volume2, ListTree, Crosshair, Lightbulb, Type } from 'lucide-react';
 import { useEstado, definir, type Aba } from '../estado';
 import * as c from '../controle';
 import { Atalho } from './ui';
@@ -9,6 +9,7 @@ import { teclaCtrl } from '../util';
 import { useEffect, useState } from 'react';
 import { abrirAprender } from '../aprender/estado';
 import { iaDisponivel } from '../ia';
+import { TIMBRES, tocarAmostra } from '../editor/digitacao';
 
 /** Os tópicos do Aprender, carregados na primeira vez que a paleta abre. */
 function useTopicosAprender(aberta: boolean) {
@@ -83,6 +84,15 @@ export function Paleta() {
                 <Item valor="compartilhar link" icone={<Share2 size={15} />} onSelect={fazer(() => definir({ dialogo: { tipo: 'compartilhar' } }))}>Compartilhar por link</Item>
                 <Item valor="traduzir python javascript" icone={<Languages size={15} />} onSelect={fazer(() => definir({ dialogo: { tipo: 'traducao' } }))}>Ver em Python ou JavaScript</Item>
               </Command.Group>
+              <Command.Group heading="Código">
+                <Item valor="encontrar usos referências onde é usado" icone={<Crosshair size={15} />} teclas={['Shift', 'F12']} onSelect={fazer(c.encontrarUsos)}>Encontrar os usos do nome sob o cursor</Item>
+                <Item valor="correções rápidas consertar lâmpada" icone={<Lightbulb size={15} />} teclas={['Alt', 'Enter']} onSelect={fazer(c.corrigirAqui)}>Correções da linha</Item>
+                <Item valor="estrutura do arquivo símbolos funções classes" icone={<ListTree size={15} />} teclas={[ctrl, 'F12']} onSelect={fazer(() => c.abrirSimbolos('arquivo'))}>Estrutura do arquivo</Item>
+                <Item valor="ir para símbolo do projeto procurar função classe" icone={<Search size={15} />} teclas={['Shift', 'Shift']} onSelect={fazer(() => c.abrirSimbolos('projeto'))}>Ir para símbolo do projeto</Item>
+                <Item valor="dicas no código tipo nome do parâmetro" icone={<Type size={15} />} onSelect={fazer(() => c.mudarPreferencias({ dicasNoCodigo: !pref.dicasNoCodigo }))}>
+                  {pref.dicasNoCodigo ? 'Esconder as dicas no código (tipo e nome do parâmetro)' : 'Mostrar as dicas no código (tipo e nome do parâmetro)'}
+                </Item>
+              </Command.Group>
               <Command.Group heading="Projeto">
                 <Item valor="novo arquivo" icone={<FilePlus size={15} />} onSelect={fazer(c.novoArquivo)}>Novo arquivo</Item>
                 <Item valor="novo projeto" icone={<FolderPlus size={15} />} onSelect={fazer(c.novoProjeto)}>Novo projeto</Item>
@@ -130,6 +140,14 @@ export function Paleta() {
                 <Item valor="som teclado digitação volume" icone={<Volume2 size={15} />} onSelect={fazer(() => c.mudarPreferencias({ somDigitacao: !pref.somDigitacao }))}>
                   {pref.somDigitacao ? 'Desligar o som de teclado' : 'Ligar o som de teclado'}
                 </Item>
+                {pref.somDigitacao && TIMBRES.filter((t) => t.id !== pref.timbreDigitacao).map((t) => (
+                  <Item key={t.id} valor={`som teclado timbre ${t.nome}`} icone={<Volume2 size={15} />} onSelect={fazer(() => {
+                    c.mudarPreferencias({ timbreDigitacao: t.id });
+                    tocarAmostra(t.id);
+                  })}>
+                    Som de teclado: {t.nome}
+                  </Item>
+                ))}
                 <Item valor="guia primeiros passos tour ajuda" icone={<Compass size={15} />} onSelect={fazer(() => c.abrirGuia())}>Mostrar o guia de primeiros passos</Item>
               </Command.Group>
               <Command.Group heading="Cores">

@@ -32,6 +32,8 @@ export interface Semantica {
   abrirEm(nome: string, trecho: IntervaloLsp): void;
   /** Aplica as trocas num arquivo que não está aberto. */
   editarArquivo(nome: string, trocas: TrocaLsp[]): void;
+  /** Texto de outro arquivo do projeto (para mostrar a linha de um uso). */
+  textoDe(nome: string): string | null;
 }
 
 let fonte: Semantica | null = null;
@@ -39,6 +41,9 @@ let fonte: Semantica | null = null;
 export function ligarSemantica(s: Semantica | null) {
   fonte = s;
 }
+
+/** Quem atende os pedidos agora (null: editor sem o núcleo). */
+export const fonteSemantica = () => fonte;
 
 // ----- posições (linha e coluna do protocolo contam de 0, em UTF-16, como o CodeMirror) -----
 
@@ -61,7 +66,7 @@ export function mudancasDe(doc: Text, trocas: TrocaLsp[]) {
 
 const ESPERA_MAXIMA = 1500;
 
-async function consultar(texto: string, metodo: string, params: object): Promise<any> {
+export async function consultar(texto: string, metodo: string, params: object): Promise<any> {
   if (!fonte) return null;
   try {
     return await Promise.race([fonte.consultar(metodo, params, texto), new Promise((ok) => setTimeout(() => ok(null), ESPERA_MAXIMA))]);
@@ -213,7 +218,7 @@ function criarAviso(pos: number, texto: string): Tooltip {
 }
 
 let temporizadorAviso: ReturnType<typeof setTimeout> | undefined;
-function avisar(view: EditorView, texto: string) {
+export function avisar(view: EditorView, texto: string) {
   view.dispatch({ effects: avisoEfeito.of({ pos: view.state.selection.main.head, texto }) });
   clearTimeout(temporizadorAviso);
   temporizadorAviso = setTimeout(() => {
