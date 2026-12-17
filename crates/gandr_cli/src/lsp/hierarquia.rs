@@ -179,10 +179,11 @@ struct Cl {
 
 /// As classes (de todo tipo) dos módulos do usuário de uma análise.
 fn classes_de(est: &Estado, a: usize, saida: &mut Vec<Cl>, vistas: &mut HashSet<Chave>) {
-    for m in &est.an.modulos {
+    for (k, m) in est.an.modulos.iter().enumerate() {
         if crate::eh_modulo_embutido(m) {
             continue;
         }
+        let analise = est.an.analises.get(k).and_then(Option::as_ref);
         visitar(&m.arvore.instrucoes, &mut |pilha| {
             let Some(No::C(c)) = pilha.last() else {
                 return;
@@ -213,7 +214,12 @@ fn classes_de(est: &Estado, a: usize, saida: &mut Vec<Cl>, vistas: &mut HashSet<
                 .filter_map(|mb| match &mb.k {
                     MembroK::Metodo { funcao, .. } => {
                         let n = funcao.nome.as_ref()?;
-                        Some((n.nome.clone(), n.span.inicio))
+                        // o nome interno distingue as versões de um método sobrecarregado
+                        let interno = analise
+                            .and_then(|x| x.metodos_internos.get(&funcao.id))
+                            .cloned()
+                            .unwrap_or_else(|| n.nome.clone());
+                        Some((interno, n.span.inicio))
                     }
                     _ => None,
                 })
@@ -348,6 +354,14 @@ pub fn implementacao(s: &Servidor, doc: &Documento, p: &Json) -> Resposta {
     };
     let nome = est.indice.decls[&cd].nome.clone();
     let (ests, cls) = universo(s, (est.clone(), Some(doc.uri.clone())), &nome);
+    // a versão exata do método no cursor (pelo nome interno, quando sobrecarregado)
+    let metodo = metodo.map(|n| {
+        cls.iter()
+            .flat_map(|c| c.metodos.iter())
+            .find(|(_, p)| *p == info.span.inicio)
+            .map(|(m, _)| m.clone())
+            .unwrap_or(n)
+    });
     let mut v = Vec::new();
     for c in descendentes(&cls, &raiz, false) {
         let (e, uri) = &ests[c.a];

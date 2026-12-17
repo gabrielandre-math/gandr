@@ -706,16 +706,8 @@ fn membros_do_tipo(est: &Estado, t: &Tipo) -> Vec<Json> {
                         ));
                     }
                 }
-                for m in info.metodos.iter().chain(&info.obter) {
-                    if vistos.insert(m.nome.clone()) {
-                        v.push(item(
-                            &m.nome,
-                            2,
-                            Some(ctx.resolver(&m.sig.tipo()).to_string()),
-                            None,
-                        ));
-                    }
-                }
+                let ms: Vec<_> = info.metodos.iter().chain(&info.obter).collect();
+                metodos_com_versoes(ctx, &ms, &mut vistos, &mut v);
             }
         }
         Tipo::Classe(rc) => {
@@ -730,16 +722,8 @@ fn membros_do_tipo(est: &Estado, t: &Tipo) -> Vec<Json> {
                         ));
                     }
                 }
-                for m in &info.metodos_estaticos {
-                    if vistos.insert(m.nome.clone()) {
-                        v.push(item(
-                            &m.nome,
-                            2,
-                            Some(ctx.resolver(&m.sig.tipo()).to_string()),
-                            None,
-                        ));
-                    }
-                }
+                let ms: Vec<_> = info.metodos_estaticos.iter().collect();
+                metodos_com_versoes(ctx, &ms, &mut vistos, &mut v);
                 for va in &info.variantes {
                     v.push(item(&va.nome, 20, None, None));
                 }
@@ -761,6 +745,40 @@ fn membros_do_tipo(est: &Estado, t: &Tipo) -> Vec<Json> {
         }
     }
     v
+}
+
+/// Um item por nome de método; quando há sobrecarga, o detalhe diz quantas versões
+/// existem e a documentação lista todas.
+fn metodos_com_versoes(
+    ctx: &gandr_semantica::Contexto,
+    ms: &[&gandr_semantica::InfoMetodo],
+    vistos: &mut HashSet<String>,
+    v: &mut Vec<Json>,
+) {
+    for m in ms {
+        if !vistos.insert(m.nome.clone()) {
+            continue;
+        }
+        let versoes: Vec<&&gandr_semantica::InfoMetodo> =
+            ms.iter().filter(|o| o.nome == m.nome).collect();
+        let tipo = ctx.resolver(&m.sig.tipo()).to_string();
+        if versoes.len() == 1 {
+            v.push(item(&m.nome, 2, Some(tipo), None));
+            continue;
+        }
+        let extra = versoes.len() - 1;
+        let detalhe = if extra == 1 {
+            format!("{tipo} (+1 versão)")
+        } else {
+            format!("{tipo} (+{extra} versões)")
+        };
+        let lista: Vec<String> = versoes
+            .iter()
+            .map(|o| format!("- `{}{}`", o.nome, assinatura_de(&o.sig)))
+            .collect();
+        let doc = format!("Versões:\n{}", lista.join("\n"));
+        v.push(item(&m.nome, 2, Some(detalhe), Some(doc)));
+    }
 }
 
 /// Funções e constantes de um módulo ou espaço da biblioteca padrão.
@@ -1486,11 +1504,7 @@ pub fn assinatura(_s: &Servidor, doc: &Documento, p: &Json) -> Resposta {
         if let Some(est) = est {
             if let Some(c) = classe_por_nome(&est.an.ctx, nome) {
                 let info = &est.an.ctx.classes[c as usize];
-                let assin = match &info.construtor {
-                    Some(m) => assinatura_de(&m.sig),
-                    None => "()".into(),
-                };
-                return Ok(assinatura_json(nome, &assin, None, ativo, false));
+                return Ok(assinaturas_json(nome, &construtores_de(info), None, ativo));
             }
         }
         return Ok(Json::Nulo);
@@ -1537,14 +1551,12 @@ pub fn assinatura(_s: &Servidor, doc: &Documento, p: &Json) -> Resposta {
                     d.inteiro.inicio.saturating_sub(m.base) as usize,
                 )
             });
-            if let Some(info) = metodo_info(&est.an.ctx, &t, nome) {
-                return Ok(assinatura_json(
-                    nome,
-                    &assinatura_de(&info),
-                    doc_m.as_deref(),
-                    ativo,
-                    false,
-                ));
+            let versoes: Vec<String> = metodo_info(&est.an.ctx, &t, nome)
+                .iter()
+                .map(assinatura_de)
+                .collect();
+            if !versoes.is_empty() {
+                return Ok(assinaturas_json(nome, &versoes, doc_m.as_deref(), ativo));
             }
             let _ = tm;
             return Ok(Json::Nulo);
@@ -1629,6 +1641,62 @@ pub fn assinatura(_s: &Servidor, doc: &Documento, p: &Json) -> Resposta {
     Ok(Json::Nulo)
 }
 
+/// Várias versões (sobrecarga): uma assinatura para cada, com a ativa sendo a primeira
+/// que ainda aceita o parâmetro em que o cursor está.
+fn assinaturas_json(nome: &str, assins: &[String], doc: Option<&str>, ativo: usize) -> Json {
+    if assins.len() <= 1 {
+        let a = assins.first().map(String::as_str).unwrap_or("()");
+        return assinatura_json(nome, a, doc, ativo, false);
+    }
+    let mut lista = Vec::new();
+    let mut ativa = None;
+    for (i, a) in assins.iter().enumerate() {
+        let (params, retorno) = partes_da_assinatura(a);
+        if ativa.is_none() && (params.len() > ativo || (ativo == 0 && params.is_empty())) {
+            ativa = Some(i);
+        }
+        let rotulo = if retorno.is_empty() {
+            format!("{nome}({})", params.join(", "))
+        } else {
+            format!("{nome}({}): {retorno}", params.join(", "))
+        };
+        let mut j = Json::objeto().com("label", rotulo).com(
+            "parameters",
+            Json::Lista(
+                params
+                    .iter()
+                    .map(|p| Json::objeto().com("label", p.as_str()))
+                    .collect(),
+            ),
+        );
+        if let Some(d) = doc {
+            j = j.com(
+                "documentation",
+                Json::objeto().com("kind", "markdown").com("value", d),
+            );
+        }
+        lista.push(j);
+    }
+    Json::objeto()
+        .com("signatures", Json::Lista(lista))
+        .com("activeSignature", ativa.unwrap_or(0))
+        .com("activeParameter", ativo)
+}
+
+/// As assinaturas de todos os construtores da classe, na ordem em que foram declarados.
+fn construtores_de(info: &gandr_semantica::InfoClasse) -> Vec<String> {
+    let mut v: Vec<String> = info
+        .construtor
+        .iter()
+        .chain(info.outros_construtores.iter())
+        .map(|m| assinatura_de(&m.sig))
+        .collect();
+    if v.is_empty() {
+        v.push("()".into());
+    }
+    v
+}
+
 fn assinatura_do_alvo(est: &Estado, alvo: &Alvo, nome: &str, ativo: usize) -> Option<Json> {
     match alvo {
         Alvo::Nativa(i) => {
@@ -1662,7 +1730,22 @@ fn assinatura_do_alvo(est: &Estado, alvo: &Alvo, nome: &str, ativo: usize) -> Op
             let fim = (d.inteiro.fim.saturating_sub(m.base) as usize).min(texto.len());
             let doc = comentario_doc(texto, ini);
             match d.especie {
-                Especie::Funcao | Especie::Metodo | Especie::Construtor => {
+                Especie::Metodo | Especie::Construtor => {
+                    let versoes = versoes_na_classe(est, d.inteiro.inicio, &d.nome, d.especie);
+                    if versoes.len() > 1 {
+                        return Some(assinaturas_json(nome, &versoes, doc.as_deref(), ativo));
+                    }
+                    let cab = cabecalho(texto.get(ini..fim)?);
+                    let a = cab.find('(')?;
+                    Some(assinatura_json(
+                        nome,
+                        &cab[a..],
+                        doc.as_deref(),
+                        ativo,
+                        false,
+                    ))
+                }
+                Especie::Funcao => {
                     let cab = cabecalho(texto.get(ini..fim)?);
                     let a = cab.find('(')?;
                     Some(assinatura_json(
@@ -1676,11 +1759,12 @@ fn assinatura_do_alvo(est: &Estado, alvo: &Alvo, nome: &str, ativo: usize) -> Op
                 Especie::Classe(_) => {
                     let c = classe_por_nome(&est.an.ctx, &d.nome)?;
                     let info = &est.an.ctx.classes[c as usize];
-                    let assin = match &info.construtor {
-                        Some(m) => assinatura_de(&m.sig),
-                        None => "()".into(),
-                    };
-                    Some(assinatura_json(nome, &assin, doc.as_deref(), ativo, false))
+                    Some(assinaturas_json(
+                        nome,
+                        &construtores_de(info),
+                        doc.as_deref(),
+                        ativo,
+                    ))
                 }
                 _ => match &d.tipo {
                     // variável que guarda uma função
@@ -1712,15 +1796,22 @@ fn tipo_de_isto(est: &Estado, pos: u32) -> Option<Tipo> {
         .map(|c| est.an.ctx.tipo_objeto(c))
 }
 
+/// Todas as versões do método (mais de uma quando ele é sobrecarregado).
 fn metodo_info(
     ctx: &gandr_semantica::Contexto,
     t: &Tipo,
     nome: &str,
-) -> Option<gandr_semantica::Assinatura> {
+) -> Vec<gandr_semantica::Assinatura> {
     let (lista, estatico) = match t {
-        Tipo::Objeto(rc) => (ctx.classes.get(rc.id as usize)?, false),
-        Tipo::Classe(rc) => (ctx.classes.get(rc.id as usize)?, true),
-        _ => return None,
+        Tipo::Objeto(rc) => match ctx.classes.get(rc.id as usize) {
+            Some(c) => (c, false),
+            None => return Vec::new(),
+        },
+        Tipo::Classe(rc) => match ctx.classes.get(rc.id as usize) {
+            Some(c) => (c, true),
+            None => return Vec::new(),
+        },
+        _ => return Vec::new(),
     };
     let ms = if estatico {
         &lista.metodos_estaticos
@@ -1728,8 +1819,37 @@ fn metodo_info(
         &lista.metodos
     };
     ms.iter()
-        .find(|m| m.nome == nome || sem_acentos(&m.nome) == sem_acentos(nome))
+        .filter(|m| m.nome == nome || sem_acentos(&m.nome) == sem_acentos(nome))
         .map(|m| (*m.sig).clone())
+        .collect()
+}
+
+/// As versões de um método ou construtor declarado dentro de uma classe.
+fn versoes_na_classe(est: &Estado, pos: u32, nome: &str, especie: Especie) -> Vec<String> {
+    let Some(Tipo::Objeto(rc)) = tipo_de_isto(est, pos) else {
+        return Vec::new();
+    };
+    let Some(info) = est.an.ctx.classes.get(rc.id as usize) else {
+        return Vec::new();
+    };
+    if especie == Especie::Construtor {
+        return construtores_de(info);
+    }
+    let alvo = sem_acentos(nome);
+    let de_instancia: Vec<String> = info
+        .metodos
+        .iter()
+        .filter(|m| sem_acentos(&m.nome) == alvo)
+        .map(|m| assinatura_de(&m.sig))
+        .collect();
+    if !de_instancia.is_empty() {
+        return de_instancia;
+    }
+    info.metodos_estaticos
+        .iter()
+        .filter(|m| sem_acentos(&m.nome) == alvo)
+        .map(|m| assinatura_de(&m.sig))
+        .collect()
 }
 
 fn assinatura_de(a: &gandr_semantica::Assinatura) -> String {

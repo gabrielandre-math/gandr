@@ -428,6 +428,7 @@ classe Serviço herda Base mescla Registrável { ... }
 - Sobrescrita exige anotação `@sobrescreve`, com erro se nada for sobrescrito (pega erro de digitação no nome).
 - Interfaces podem ser declaradas depois do uso e importadas de outros módulos (limitações documentadas da Delégua).
 - `x é Círculo` testa tipo e estreita o tipo dentro do `se`. `tipo de x` devolve o nome do tipo (como na Delégua).
+- **Sobrecarga de métodos e construtores**: uma classe pode declarar várias versões de um método, de um método estático ou do construtor, desde que os tipos dos parâmetros sejam diferentes (o retorno não conta). A versão é escolhida na verificação, como em C#: cada argumento custa 0 se o tipo é o mesmo, pouco se a conversão é de filha para mãe ou de `inteiro` para `real`, e mais para opcional, genérico e `qualquer`; vence a versão que não perde em nenhum argumento e ganha em algum, e no empate a que usa menos valores padrão. Sem versão que sirva é `E2104`; duas igualmente boas, `E2103`; duas declarações com os mesmos tipos, `E2102`. `@sobrescreve` numa filha sobrescreve a versão de mesmos tipos, e uma interface pode exigir várias versões. Na tradução para Python e JavaScript cada versão extra vira um método com os tipos no nome (`escalar_real_real`); construtores sobrecarregados não são traduzidos (`E4001`).
 - **Sobrecarga de operadores**: `operador +(outro: Vetor2): Vetor2`, também `-`, `*`, `/`, `\`, `%`, `**`, `==`, `<` (ou `comparar` de `Comparável<T>`), `[]` (leitura por índice), `[]=` (escrita por índice) e `chamar` (o objeto usado como função). `!=`, `>`, `<=` e `>=` vêm de `==` e `<`; `contém`, `índice` e `contar` dos vetores usam o `operador ==` da classe.
 - **Dois métodos padrão com o mesmo nome** vindos de interfaces diferentes são um erro (`E2043`): a classe escreve a sua versão. Um método herdado da classe mãe tem prioridade sobre o padrão de uma interface.
 - **Polimorfismo**: chamar pela variável da mãe um método que só a filha tem é erro, com a dica de testar o tipo antes (`se a é Gato { a.ronronar() }`).
@@ -663,7 +664,7 @@ Declarados no topo do arquivo (`#nível algoritmos1`) ou no `pacote.toml` da tur
 |---|---|
 | `algoritmos1` | variáveis, tipos básicos, operadores, `se`, `escolha` simples, laços, `escreva`/`leia`, vetores, funções simples; tipos podem ser omitidos |
 | `algoritmos2` | matrizes, dicionários, conjuntos, tuplas, recursão, funções de ordem superior, texto avançado, arquivos |
-| `poo` | a orientação a objetos inteira: classes, `novo`, visibilidade, herança, interfaces, abstratas, polimorfismo, mesclas, extensões, genéricos, sobrecarga de operadores, iteradores próprios, decoradores com reflexão, exceções, registros, enumerações, módulos; anotações obrigatórias em parâmetros e propriedades |
+| `poo` | a orientação a objetos inteira: classes, `novo`, visibilidade, herança, interfaces, abstratas, polimorfismo, mesclas, extensões, genéricos, sobrecarga de métodos, construtores e operadores, iteradores próprios, decoradores com reflexão, exceções, registros, enumerações, módulos; anotações obrigatórias em parâmetros e propriedades |
 | `estruturas` | módulos `estruturas` e `algoritmos`, opcionais avançados |
 | `completo` | tudo: FFI, importação dinâmica, `qualquer` |
 

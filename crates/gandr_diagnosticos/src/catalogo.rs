@@ -214,7 +214,7 @@ catalogo! {
     "Uma classe abstrata ou interface não pode ser criada com `novo`; ela existe para ser herdada. E toda classe concreta precisa implementar os métodos abstratos herdados e os métodos das interfaces que declara.\n\nErrado:\n    classe abstrata Forma { abstrato área(): real }\n    classe Quadrado herda Forma { lado: real = 1 }\n\nCerto:\n    classe Quadrado herda Forma {\n        lado: real = 1\n        @sobrescreve\n        área(): real { retorna isto.lado * isto.lado }\n    }";
 
     "E2034", "sobrescrita inválida",
-    "Ao redefinir um método herdado, marque-o com `@sobrescreve`, e mantenha os mesmos parâmetros e o mesmo tipo de retorno. Se `@sobrescreve` aparece num método que não existe na classe mãe, provavelmente o nome está errado. Métodos `final` não podem ser redefinidos.\n\nErrado:\n    classe Cachorro herda Animal {\n        @sobrescreve\n        falr(): texto { retorna \"au\" }\n    }\n\nCerto:\n    classe Cachorro herda Animal {\n        @sobrescreve\n        falar(): texto { retorna \"au\" }\n    }";
+    "Ao redefinir um método herdado, marque-o com `@sobrescreve`, e mantenha os mesmos parâmetros e o mesmo tipo de retorno. Se `@sobrescreve` aparece num método que não existe na classe mãe, provavelmente o nome está errado. Métodos `final` não podem ser redefinidos. Um método com o mesmo nome e outros tipos de parâmetro, sem `@sobrescreve`, não redefine: é mais uma versão (sobrecarga).\n\nErrado:\n    classe Cachorro herda Animal {\n        @sobrescreve\n        falr(): texto { retorna \"au\" }\n    }\n\nCerto:\n    classe Cachorro herda Animal {\n        @sobrescreve\n        falar(): texto { retorna \"au\" }\n    }";
 
     "E2035", "criação de objeto inválida",
     "Objetos de classe são criados com `novo`. Registros e erros são criados chamando o nome direto: `Ponto(x: 1, y: 2)`, `ErroDeValor(\"mensagem\")`. Enumerações têm seus valores fixos: `Cor.Vermelho`.\n\nErrado:\n    var c = Conta(\"Ana\")\n\nCerto:\n    var c = novo Conta(\"Ana\")";
@@ -280,7 +280,13 @@ catalogo! {
     "O nome não foi declarado antes de ser usado, ou foi declarado num bloco que já fechou. Confira a grafia: o Gandr diferencia `media` de `média` e sugere o nome mais parecido.";
 
     "E2102", "nome já declarado",
-    "Já existe uma variável, constante ou função com este nome neste mesmo bloco. Escolha outro nome ou remova a declaração repetida (para mudar o valor, use só `nome = valor`, sem `var`).";
+    "Já existe uma variável, constante ou função com este nome neste mesmo bloco. Escolha outro nome ou remova a declaração repetida (para mudar o valor, use só `nome = valor`, sem `var`).\n\nNuma classe, métodos e construtores podem ter várias versões com o mesmo nome (sobrecarga), como em C# e Java, desde que difiram na quantidade ou nos tipos dos parâmetros. Duas versões com os mesmos tipos de parâmetro são uma declaração repetida, mesmo que os nomes dos parâmetros ou o tipo de retorno mudem.\n\nErrado:\n    área(lado: real): real { retorna lado * lado; }\n    área(raio: real): real { retorna 3.14 * raio * raio; }\n\nCerto:\n    área(lado: real): real { retorna lado * lado; }\n    área(largura: real, altura: real): real { retorna largura * altura; }";
+
+    "E2103", "chamada ambígua",
+    "O método (ou construtor) tem várias versões, e os argumentos servem igualmente bem a duas delas. O Gandr escolhe a versão como o C#: ganha a que casa com cada argumento pelo menos tão bem quanto as outras e melhor em algum; o tipo igual vence uma conversão (`inteiro` para `real`), e a classe mais próxima vence a mãe. Quando nenhuma ganha, a escolha fica com você: converta um argumento para o tipo da versão desejada.\n\nErrado:\n    classe Conta {\n        soma(a: inteiro, b: real): real { retorna a + b; }\n        soma(a: real, b: inteiro): real { retorna a + b; }\n    }\n    novo Conta().soma(1, 2);\n\nCerto:\n    novo Conta().soma(1, real(2));";
+
+    "E2104", "nenhuma versão serve",
+    "O método (ou construtor) tem várias versões, e nenhuma recebe esses argumentos: a quantidade ou algum tipo não bate. A mensagem lista as versões que existem.\n\nErrado:\n    classe Forma {\n        área(): real { retorna 0.0; }\n        área(escala: real): real { retorna escala; }\n    }\n    novo Forma().área(\"grande\");\n\nCerto:\n    novo Forma().área(2.0);";
 
     "E2130", "função proibida no exercício",
     "O exercício pede que a solução seja escrita sem esta função (ou método), para treinar a lógica que ela esconde. O corretor procura chamadas e métodos com este nome na resposta. Sem desconto definido pelo professor, a nota é zero; com desconto (`desconto_funcao_proibida` no exercicio.toml), a nota perde esse valor.\n\nReescreva a parte que usa a função com laços, comparações e variáveis.";

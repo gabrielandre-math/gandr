@@ -1,0 +1,24 @@
+erro[E2102]: a classe já tem um construtor com esses tipos de parâmetro
+ --> repetida.gandr:7:5
+  |
+4 |     construtor(x: real) {
+  |     ---------- primeiro construtor
+...
+7 |     construtor(valor: real) {
+  |     ^^^^^^^^^^ segundo construtor
+  |
+  = explicação: as versões de um construtor precisam diferir na quantidade ou nos tipos dos parâmetros
+  = saiba mais: gandr explicar E2102
+
+erro[E2102]: o método `mover` já foi declarado com esses tipos de parâmetro
+  --> repetida.gandr:13:5
+   |
+10 |     mover(dx: real) {
+   |     ----- primeira declaração
+...
+13 |     mover(passo: real): real {
+   |     ^^^^^ de novo
+   |
+   = explicação: as versões de um método precisam diferir na quantidade ou nos tipos dos parâmetros
+   = saiba mais: gandr explicar E2102
+
