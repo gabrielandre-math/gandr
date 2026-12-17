@@ -1,35 +1,32 @@
 # Painel do professor
 
-O painel do professor é servido pelo mesmo `gandr lti servir` que leva o
-editor aos alunos (veja [docs/lti.md](lti.md)). O professor abre uma
-atividade do Gandr no Moodle, no Canvas ou no Blackboard e cai no painel da
-turma; o aluno que abre a mesma atividade cai no editor, com o exercício. Os
-dados ficam num SQLite no servidor da faculdade (`dados/painel.sqlite`) e
-nada sai dele.
+O painel do professor é servido pelo mesmo `gandr turmas servir` que leva o
+editor aos alunos (veja [turmas.md](turmas.md)). O professor entra na tela de
+turmas com e-mail e senha, abre a turma e usa **Painel da turma**
+(`/editor/painel.html?turma=ID`); o aluno abre as atividades da mesma turma
+no editor. Os dados ficam num SQLite no servidor da faculdade
+(`dados/turmas.sqlite`) e nada sai dele.
 
-As imagens deste guia são do Moodle 4.5 de teste que sobe em contêineres
-(`testes-moodle/`), com uma turma de exemplo de dez alunos.
-
-![O painel aberto dentro de uma atividade do Moodle](painel-do-professor/moodle-painel.png)
+As imagens deste guia são de uma turma de exemplo de dez alunos.
 
 ## Para o TI: o que muda no servidor
 
-Nada além do `lti.toml` de [docs/lti.md](lti.md). O painel liga sozinho
+Nada além do `turmas.toml` de [turmas.md](turmas.md). O painel liga sozinho
 quando a pasta `dados` existe ou pode ser criada:
 
 ```toml
-[ferramenta]
-# o painel.sqlite (turmas, entregas, provas, dicas) e os exercícios criados
-# pelo painel
+[servidor]
+# o turmas.sqlite (contas, turmas, entregas, provas, dicas) e os exercícios
+# criados pelo painel
 dados = "/var/lib/gandr/dados"
-# bancos de exercícios inteiros (cada exercicio.toml vira um exercício na
-# lista do Deep Linking e no painel)
+# bancos de exercícios inteiros (cada exercicio.toml vira um exercício no
+# banco da turma e no painel)
 bancos = ["/opt/gandr/exercicios"]
 ```
 
-Faça backup da pasta `dados`: é nela que estão as entregas, as provas e os
-exercícios que os professores criaram. Uma cópia de cada resposta entregue
-continua indo também para a pasta `entregas`.
+Faça backup da pasta `dados`: é nela que estão as contas, as entregas, as
+provas e os exercícios que os professores criaram. Uma cópia de cada resposta
+entregue continua indo também para a pasta `entregas`.
 
 ### IA para criar exercícios (opcional)
 
@@ -53,25 +50,10 @@ Quem prefere usar a própria conta do ChatGPT ou do Claude usa o app de
 computador (veja [App de computador](#app-de-computador)); a entrada pela
 conta do plano só existe lá, nunca no servidor.
 
-### Testar com um Moodle de verdade
-
-Com Docker e Node 22, na raiz do Gandr:
-
-```
-sh web/montar.sh
-sh testes-moodle/rodar.sh /caminho/do/codigo/do/moodle
-```
-
-O script sobe o Moodle e o banco dele em contêineres, cadastra o Gandr como
-ferramenta LTI 1.3, cria um curso com uma professora e dez alunos e confere o
-caminho inteiro: lançamento, entrega, nota no livro de notas, painel, Deep
-Linking, prova e relatório. Com `GANDR_EXEMPLO=1`, em vez do teste ele monta
-a turma de exemplo destas imagens e deixa tudo no ar.
-
 ## Turma
 
 Um aluno por linha e um exercício por coluna. Cada célula mostra a nota da
-última entrega (a mesma que está no livro de notas da plataforma), quantas
+última entrega, quantas
 tentativas, quanto tempo da primeira abertura até a primeira entrega e quando
 foi a última atividade. As barras do topo de cada coluna mostram quantos já
 têm a nota máxima.
@@ -83,9 +65,9 @@ têm a nota máxima.
 Um clique no nome abre as entregas do aluno, com o código de cada uma, o
 resultado de cada teste e o botão para rever a resposta no teste de mesa.
 
-O livro de notas do Moodle fica com as mesmas notas:
-
-![O livro de notas do Moodle com as atividades do Gandr](painel-do-professor/moodle-notas.png)
+A nota de cada atividade, com prazo, desconto do atraso e limite de
+tentativas, aparece para o aluno na página da turma (veja
+[turmas.md](turmas.md#atividades)).
 
 ## Onde a turma trava
 
@@ -112,8 +94,8 @@ ajuda da IA que o aluno pode pedir: Nada, Pistas, Médio ou Completo.
 
 **Conferir no corretor** roda o gabarito nos testes. **Salvar na turma** só
 grava se ele passar em todos; o exercício vai para a pasta da turma em
-`dados` e já aparece na lista do Deep Linking ("Selecionar conteúdo", no
-Moodle) quando o professor cria uma atividade. Os exercícios dos `bancos` do
+`dados` e já aparece na lista de exercícios quando o professor publica uma
+atividade na turma. Os exercícios dos `bancos` do
 servidor aparecem na lista do lado; editar um deles salva uma cópia na turma.
 
 **Escrever com IA** pede um rascunho a partir de uma descrição curta ("ler n
@@ -127,10 +109,10 @@ a ordem das questões diferente para cada aluno e recusar colagem de texto de
 fora do editor. Durante a prova a ajuda da IA e o Aprender ficam desligados,
 e a resposta de cada questão é entregue sozinha quando o tempo acaba.
 
-No Moodle, a prova é uma atividade do Gandr como outra qualquer: escolha a
-prova na lista do Deep Linking ou ponha o parâmetro `exercicio=prova:1` (o
-painel mostra o número). A nota da prova vai para a coluna dessa atividade;
-as colunas dos exercícios não mudam.
+Cada prova criada aqui vira uma atividade da turma, com a mesma janela de
+horário e nota máxima 10; na página da turma o professor muda o título, as
+datas e a nota. Uma prova também pode nascer na própria página da turma, em
+Nova atividade.
 
 ![A prova pelo lado do aluno](painel-do-professor/aluno-prova-claro.png)
 
@@ -157,7 +139,7 @@ mandar à coordenação.
 O app do Gandr tem o mesmo painel (no menu do projeto, o nome ao lado do
 logo, **Painel do professor**), ligado ao servidor da faculdade:
 
-1. Abra o painel pela plataforma e clique em **Ligar o app do computador**.
+1. Na página da turma, em **Chave do app**, clique em **Gerar chave**.
    O painel mostra o endereço do servidor e uma chave, que aparece só
    naquela hora.
 2. No app, cole o endereço e a chave. A chave fica no cofre do sistema (o
@@ -170,7 +152,5 @@ do próprio professor. O rascunho passa pelo corretor do mesmo jeito.
 
 ## O que o aluno vê
 
-Só o editor, dentro da atividade. O professor que abre a mesma atividade vê o
-painel.
-
-![O editor do Gandr dentro de uma atividade do Moodle](painel-do-professor/moodle-aluno.png)
+As atividades na página da turma e, ao abrir uma, o editor com o exercício,
+o prazo, as tentativas que restam e o botão **Entregar**.

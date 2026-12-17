@@ -40,7 +40,6 @@ fn montar(nome: &str) -> (Servidor, String) {
         "[servidor]\nendereco = \"{ENDERECO}\"\neditor = \"editor\"\nentregas = \"entregas\"\ndados = \"dados\"\n"
     );
     let config = Config::de_texto(&toml, &pasta).unwrap();
-    assert!(config.chave.is_none(), "sem plataforma LTI, sem chave");
     let link = {
         let b = Banco::abrir_dados(&config.dados).unwrap();
         contas::criar_professor(&b, ENDERECO, "Ana Lima", "Ana@Escola.br", tempo::agora()).unwrap()
@@ -48,7 +47,7 @@ fn montar(nome: &str) -> (Servidor, String) {
     assert!(link.starts_with("https://turmas.exemplo.br/editor/turmas.html#senha="));
     let codigo = link.rsplit_once('=').unwrap().1.to_string();
     (
-        Servidor::novo(config, None, Box::new(SemExercicios)).silencioso(),
+        Servidor::novo(config, Box::new(SemExercicios)).silencioso(),
         codigo,
     )
 }

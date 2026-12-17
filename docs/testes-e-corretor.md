@@ -330,12 +330,13 @@ Semelhança não é prova de cópia: em exercícios curtos, soluções escritas
 separadamente costumam ficar parecidas, e todos os relatórios dizem isso. A
 lista é um indício para o professor olhar, nunca uma conclusão.
 
-### Na plataforma de ensino (LTI 1.3)
+### Nas turmas do Gandr
 
-`gandr lti servir` coloca o editor e o corretor dentro do Moodle, do Canvas ou
-do Blackboard: o aluno abre a atividade, resolve, clica em Entregar e a nota
-vai para o livro de notas. O guia passo a passo está em [`lti.md`](lti.md).
-As entregas ficam guardadas em `entregas/<exercício>/`, prontas para o
+`gandr turmas servir` leva o editor e o corretor para as turmas do próprio
+Gandr: o aluno abre a atividade na página da turma, resolve, clica em
+Entregar e a nota sai na hora, com prazo, tentativas e desconto do atraso. O
+guia passo a passo está em [`turmas.md`](turmas.md). Com `entregas` no
+`turmas.toml`, as entregas ficam guardadas em `entregas/<exercício>/`, prontas para o
 `gandr corrigir` e o `gandr similaridade`.
 
 As respostas são corrigidas em paralelo. As 40 respostas de

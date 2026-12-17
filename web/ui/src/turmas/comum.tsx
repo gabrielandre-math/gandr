@@ -1,6 +1,6 @@
 // Peças comuns das telas de turmas: o tema, o campo de senha, o envio de
 // formulário com o erro do servidor e o botão de copiar.
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Moon, Sun } from 'lucide-react';
 
@@ -90,7 +90,6 @@ export function Erro({ texto }: { texto: string }) {
   );
 }
 
-
 /** Copia um texto; o rótulo vira "Copiado" por 2 segundos. */
 export function BotaoCopiar({ texto, rotulo = 'Copiar', primario }: { texto: string; rotulo?: string; primario?: boolean }) {
   const [copiado, setCopiado] = useState(false);
@@ -107,5 +106,21 @@ export function BotaoCopiar({ texto, rotulo = 'Copiar', primario }: { texto: str
     >
       {copiado ? 'Copiado' : rotulo}
     </button>
+  );
+}
+
+/** Um bloco da página da turma: título, texto curto, ação à direita. */
+export function Secao({ titulo, texto, acao, children }: { titulo: string; texto?: ReactNode; acao?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="tm-bloco">
+      <div className="tm-bloco-cabeca">
+        <div>
+          <h2 className="tm-h2">{titulo}</h2>
+          {texto && <p className="pn-texto-2">{texto}</p>}
+        </div>
+        {acao}
+      </div>
+      {children}
+    </section>
   );
 }

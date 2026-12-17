@@ -1,5 +1,5 @@
 //! As contas da plataforma de turmas: professores e alunos entram com e-mail
-//! e senha, sem Moodle nem outra plataforma no meio.
+//! e senha, sem outra plataforma no meio.
 //!
 //! - a senha fica cifrada com Argon2id (os parâmetros recomendados do crate
 //!   `argon2`: 19 MiB de memória, 2 passadas), no formato PHC, com sal próprio;

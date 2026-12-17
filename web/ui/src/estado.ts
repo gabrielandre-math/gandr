@@ -324,7 +324,29 @@ export interface DicaDoProfessor {
   quando: number;
 }
 
-/** A prova aberta pelo Moodle, do lado do aluno. */
+/** A atividade da turma aberta no editor (`?atividade=ID`). */
+export interface AtividadeAberta {
+  id: number;
+  tipo: 'exercicio' | 'prova';
+  titulo: string;
+  turma: string;
+  turmaId: string;
+  /** O professor da turma abrindo para testar: a nota não fica guardada. */
+  professor: boolean;
+  momento: 'antes' | 'no_prazo' | 'atrasada' | 'encerrada';
+  prazo: number | null;
+  /** Relógio do servidor menos o do navegador, em segundos. */
+  desvio: number;
+  notaMaxima: number;
+  /** 0 é sem limite. */
+  tentativas: number;
+  restantes: number | null;
+  aceitaAtraso: boolean;
+  desconto: number;
+  melhor: number | null;
+}
+
+/** A prova de uma atividade da turma, do lado do aluno. */
 export interface ProvaDoAluno {
   titulo: string;
   inicio: number;
@@ -426,7 +448,7 @@ export interface Estado {
   exEntrega: string;
   exDicas: DicaDoProfessor[];
   prova: ProvaDoAluno | null;
-  lti: boolean;
+  atividade: AtividadeAberta | null;
 
   preferencias: Preferencias;
   exemplos: GrupoDeExemplos[];
@@ -550,7 +572,7 @@ export const useEstado = create<Estado>(() => ({
   exEntrega: '',
   exDicas: [],
   prova: null,
-  lti: false,
+  atividade: null,
   preferencias: { ...PREFERENCIAS_PADRAO },
   exemplos: [],
   tema: (document.documentElement.dataset.tema as 'claro' | 'escuro') || 'claro',

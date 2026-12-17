@@ -5,6 +5,8 @@
 //! - `GET turmas`: as turmas da conta;
 //! - `GET turmas/{id}`: a turma, com a lista de alunos, o código, os convites
 //!   e as chaves do app quando quem pede é professor dela;
+//! - `GET turmas/{id}/atividades`: as atividades; para o aluno, com o que
+//!   ele já fez e quantas tentativas restam;
 //! - `POST turma/entrar` `{codigo}`: entra como aluno pelo código;
 //! - `POST convite/usar` `{codigo}`: usa um convite de turma já tendo conta.
 //!
@@ -28,12 +30,20 @@
 //! - `POST turmas/{id}/alunos/matricula` `{conta, matricula}`;
 //! - `POST turmas/{id}/alunos/senha` `{conta}`: link de senha nova (1 hora);
 //! - `POST turmas/{id}/arquivar` `{arquivada}`;
-//! - `POST turmas/{id}/chave-app` e `POST turmas/{id}/chave-app/apagar` `{id}`.
+//! - `POST turmas/{id}/chave-app` e `POST turmas/{id}/chave-app/apagar` `{id}`;
+//! - `GET turmas/{id}/catalogo`: os exercícios que a turma pode usar;
+//! - `POST turmas/{id}/atividades` `{tipo, exercicio | questoes, titulo, abre,
+//!   prazo, nota_maxima, tentativas, aceita_atraso, desconto}`: publica uma
+//!   atividade; na prova, `{questoes, inicio, fim, aleatoria,
+//!   bloquear_colar}` criam a prova junto;
+//! - `POST turmas/{id}/atividades/{n}/editar` (mesmos campos) e
+//!   `POST turmas/{id}/atividades/{n}/apagar`.
 //!
 //! Errar o código 30 vezes do mesmo endereço de rede bloqueia novas tentativas
 //! por 15 minutos (429).
 
 use super::*;
+use crate::atividades::{Alvo, Atividade};
 use crate::turmas::{self as t, Importado, Turma};
 
 const FALHAS_DE_CODIGO: usize = 30;
@@ -84,6 +94,21 @@ impl Servidor {
                 let (turma, papel) = self.turma_de(b, &conta, id)?;
                 b.marcar_visto(id, conta.id, agora);
                 ok(self.detalhes(b, &turma, &papel, &conta, agora))
+            }
+            ("GET", ["turmas", id, "atividades"]) => {
+                let (_, conta) = self.exigir_sessao(p)?;
+                let (turma, papel) = self.turma_de(b, &conta, id)?;
+                ok(Json::objeto().com(
+                    "atividades",
+                    self.atividades_json(b, &turma, &papel, &conta, agora),
+                ))
+            }
+            ("GET", ["turmas", id, "catalogo"]) => {
+                let (_, conta) = self.exigir_sessao(p)?;
+                let turma = self.turma_do_professor(b, &conta, id)?;
+                ok(Json::objeto()
+                    .com("exercicios", self.exercicios_visiveis(&turma.id))
+                    .com("pasta", pasta_da_turma(&turma.id)))
             }
             ("POST", ["turmas", id, resto @ ..]) => {
                 let (_, conta) = self.exigir_sessao(p)?;
@@ -217,7 +242,14 @@ impl Servidor {
 
     fn detalhes(&self, b: &Banco, turma: &Turma, papel: &str, conta: &Conta, agora: i64) -> Json {
         let membros = b.membros(&turma.id);
-        let mut j = turma.json().com("papel", papel);
+        let mut j = turma
+            .json()
+            .com("papel", papel)
+            .com(
+                "atividades",
+                self.atividades_json(b, turma, papel, conta, agora),
+            )
+            .com("agora", agora);
         if papel == "professor" {
             j.inserir(
                 "membros",
@@ -427,8 +459,263 @@ impl Servidor {
                 }
                 feito()
             }
-            _ => Err(falha(404, "rota desconhecida")),
+            "atividades" => {
+                aberta()?;
+                self.criar_atividade(b, turma, conta, j, agora)
+            }
+            _ => match acao.split('/').collect::<Vec<_>>().as_slice() {
+                ["atividades", n, "editar"] => {
+                    aberta()?;
+                    let antiga = self.atividade_da_turma(b, turma, n)?;
+                    self.editar_atividade(b, turma, &antiga, j)
+                }
+                ["atividades", n, "apagar"] => {
+                    let antiga = self.atividade_da_turma(b, turma, n)?;
+                    b.apagar_atividade(antiga.id).map_err(|e| falha(500, e))?;
+                    feito()
+                }
+                _ => Err(falha(404, "rota desconhecida")),
+            },
         }
+    }
+
+    /// As atividades da turma; para o aluno, com o que ele já fez.
+    fn atividades_json(
+        &self,
+        b: &Banco,
+        turma: &Turma,
+        papel: &str,
+        conta: &Conta,
+        agora: i64,
+    ) -> Vec<Json> {
+        let titulos = self.titulos();
+        let usuario = t::usuario_da_conta(conta.id);
+        b.atividades_da_turma(&turma.id)
+            .iter()
+            .map(|a| {
+                let mut j = a.json().com(
+                    "momento",
+                    match a.momento(agora) {
+                        crate::atividades::Momento::AntesDeAbrir => "antes",
+                        crate::atividades::Momento::NoPrazo => "no_prazo",
+                        crate::atividades::Momento::Atrasada => "atrasada",
+                        crate::atividades::Momento::Encerrada => "encerrada",
+                    },
+                );
+                if let Some(e) = a.exercicio() {
+                    j.inserir(
+                        "titulo_do_exercicio",
+                        titulos.get(e).cloned().unwrap_or_else(|| e.to_string()),
+                    );
+                }
+                if let Some(pv) = a.prova().and_then(|id| b.prova(id).ok().flatten()) {
+                    j.inserir("questoes", pv.exercicios.len() as i64);
+                }
+                if papel != "professor" {
+                    let sit = b.situacao(a, &usuario);
+                    j.inserir(
+                        "restantes",
+                        if a.tentativas == 0 {
+                            Json::Nulo
+                        } else {
+                            Json::from((a.tentativas - sit.tentativas).max(0))
+                        },
+                    );
+                    j.inserir("situacao", sit.json());
+                }
+                j
+            })
+            .collect()
+    }
+
+    fn atividade_da_turma(&self, b: &Banco, turma: &Turma, n: &str) -> Result<Atividade, Falha> {
+        n.parse::<i64>()
+            .ok()
+            .and_then(|id| b.atividade(id))
+            .filter(|a| a.turma == turma.id)
+            .ok_or_else(|| falha(404, "atividade não encontrada nesta turma"))
+    }
+
+    /// Os campos comuns da atividade, lidos do corpo.
+    fn dados_da_atividade(&self, j: &Json, base: Atividade) -> Atividade {
+        let data = |nome: &str, antiga: Option<i64>| match j.obter(nome) {
+            Some(Json::Nulo) => None,
+            Some(x) => x.inteiro().or(antiga),
+            None => antiga,
+        };
+        Atividade {
+            titulo: j
+                .obter("titulo")
+                .and_then(Json::texto)
+                .map(|x| x.trim().to_string())
+                .unwrap_or(base.titulo.clone()),
+            abre: data("abre", base.abre),
+            prazo: data("prazo", base.prazo),
+            nota_maxima: j
+                .obter("nota_maxima")
+                .and_then(Json::numero)
+                .unwrap_or(base.nota_maxima),
+            tentativas: numero(j, "tentativas").unwrap_or(base.tentativas),
+            aceita_atraso: j
+                .obter("aceita_atraso")
+                .and_then(Json::logico)
+                .unwrap_or(base.aceita_atraso),
+            desconto: numero(j, "desconto").unwrap_or(base.desconto),
+            ..base
+        }
+    }
+
+    /// A prova descrita no corpo (questões do catálogo da turma).
+    fn prova_do_corpo(
+        &self,
+        turma: &Turma,
+        j: &Json,
+        titulo: &str,
+        base: Option<&Prova>,
+    ) -> Result<Prova, Falha> {
+        let inteiro = |nome: &str, antigo: Option<i64>| {
+            numero(j, nome)
+                .or(antigo)
+                .ok_or_else(|| falha(400, format!("falta `{nome}` da prova")))
+        };
+        let logico =
+            |nome: &str, antigo: bool| j.obter(nome).and_then(Json::logico).unwrap_or(antigo);
+        let questoes: Vec<String> = match j.obter("questoes").and_then(Json::lista) {
+            Some(v) => v
+                .iter()
+                .filter_map(|x| x.texto().map(str::to_string))
+                .collect(),
+            None => base.map(|p| p.exercicios.clone()).unwrap_or_default(),
+        };
+        let prova = Prova {
+            id: base.map(|p| p.id).unwrap_or(0),
+            turma: turma.id.clone(),
+            titulo: titulo.to_string(),
+            inicio: inteiro("inicio", base.map(|p| p.inicio))?,
+            fim: inteiro("fim", base.map(|p| p.fim))?,
+            exercicios: questoes,
+            aleatoria: logico("aleatoria", base.map(|p| p.aleatoria).unwrap_or(true)),
+            bloquear_colar: logico(
+                "bloquear_colar",
+                base.map(|p| p.bloquear_colar).unwrap_or(true),
+            ),
+        };
+        if prova.fim <= prova.inicio {
+            return Err(falha(400, "o fim da prova precisa vir depois do início"));
+        }
+        if prova.exercicios.is_empty() {
+            return Err(falha(400, "escolha ao menos uma questão"));
+        }
+        if let Some(x) = prova
+            .exercicios
+            .iter()
+            .find(|x| !self.exercicio_visivel(&turma.id, x))
+        {
+            return Err(falha(
+                400,
+                format!("a questão {x:?} não está no banco da turma"),
+            ));
+        }
+        Ok(prova)
+    }
+
+    fn criar_atividade(
+        &self,
+        b: &Banco,
+        turma: &Turma,
+        conta: &Conta,
+        j: &Json,
+        agora: i64,
+    ) -> Result<Json, Falha> {
+        let tipo = campo(j, "tipo");
+        let alvo = match tipo.as_str() {
+            "prova" => Alvo::Prova(0),
+            "exercicio" | "" => {
+                let e = campo(j, "exercicio");
+                if !self.exercicio_visivel(&turma.id, &e) {
+                    return Err(falha(
+                        400,
+                        format!("o exercício {e:?} não está no banco da turma"),
+                    ));
+                }
+                Alvo::Exercicio(e)
+            }
+            outro => {
+                return Err(falha(
+                    400,
+                    format!("tipo de atividade desconhecido: {outro:?}"),
+                ))
+            }
+        };
+        let titulo_padrao = match &alvo {
+            Alvo::Exercicio(e) => self.titulos().get(e).cloned().unwrap_or_default(),
+            Alvo::Prova(_) => String::new(),
+        };
+        let base = Atividade {
+            id: 0,
+            turma: turma.id.clone(),
+            alvo,
+            titulo: titulo_padrao,
+            abre: None,
+            prazo: None,
+            nota_maxima: 10.0,
+            tentativas: 0,
+            aceita_atraso: false,
+            desconto: 0,
+            criada: agora,
+        };
+        let a = self.dados_da_atividade(j, base);
+        let id = if matches!(a.alvo, Alvo::Prova(_)) {
+            crate::atividades::validar(&Atividade {
+                alvo: Alvo::Exercicio("prova".into()),
+                abre: None,
+                prazo: None,
+                ..a.clone()
+            })
+            .map_err(|e| falha(400, e))?;
+            let prova = self.prova_do_corpo(turma, j, &a.titulo, None)?;
+            b.criar_prova_e_atividade(&prova, &a, conta.id, agora)
+        } else {
+            b.criar_atividade(&a, conta.id, agora)
+        }
+        .map_err(|e| falha(400, e))?;
+        self.registrar(&format!(
+            "turma {}: {} publicou a atividade {}",
+            turma.id, conta.nome, a.titulo
+        ));
+        let criada = b
+            .atividade(id)
+            .ok_or_else(|| falha(500, "atividade sumiu"))?;
+        Ok(criada.json())
+    }
+
+    fn editar_atividade(
+        &self,
+        b: &Banco,
+        turma: &Turma,
+        antiga: &Atividade,
+        j: &Json,
+    ) -> Result<Json, Falha> {
+        let mut a = self.dados_da_atividade(j, antiga.clone());
+        if let Some(id) = antiga.prova() {
+            let base = b.prova(id).map_err(|e| falha(500, e))?;
+            crate::atividades::validar(&Atividade {
+                alvo: Alvo::Exercicio("prova".into()),
+                abre: None,
+                prazo: None,
+                ..a.clone()
+            })
+            .map_err(|e| falha(400, e))?;
+            let prova = self.prova_do_corpo(turma, j, &a.titulo, base.as_ref())?;
+            a.abre = Some(prova.inicio);
+            a.prazo = Some(prova.fim);
+            b.atualizar_prova(&prova).map_err(|e| falha(500, e))?;
+        }
+        b.editar_atividade(&a).map_err(|e| falha(400, e))?;
+        let nova = b
+            .atividade(a.id)
+            .ok_or_else(|| falha(500, "atividade sumiu"))?;
+        Ok(nova.json())
     }
 
     /// Uma pessoa da lista: entra direto se já tem conta de aluno, senão ganha
