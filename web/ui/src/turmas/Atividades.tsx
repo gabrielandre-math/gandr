@@ -3,7 +3,7 @@
 // tem para fazer, quanto tempo resta e a nota que já tirou, e abre no editor.
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { conta, dataHora, type Atividade, type Catalogo, type DetalhesDaTurma } from './api';
+import { dataHora, type Atividade, type Catalogo, type ChamarTurma, type DetalhesDaTurma } from './api';
 import { Erro, Secao, useEnvio } from './comum';
 import { Interruptor, Segmentos } from '../painel/comum';
 
@@ -109,14 +109,32 @@ export function AtividadesDoAluno({ t }: { t: DetalhesDaTurma }) {
 
 // ----- professor -----------------------------------------------------------------------------
 
-export function AtividadesDoProfessor({ t, recarregar }: { t: DetalhesDaTurma; recarregar: () => void }) {
+/** Pesos na média: "peso 2", e "fora da média" para o peso 0. */
+export const textoDoPeso = (p: number) => (p > 0 ? `peso ${nota(p)}` : 'fora da média');
+
+/**
+ * As atividades para o professor. Serve à página da turma e ao painel:
+ * `chamar` leva a rota relativa à turma (`atividades/3/editar`).
+ */
+export function AtividadesDoProfessor({
+  atividades,
+  arquivada,
+  chamar,
+  recarregar,
+  linkDoPainel,
+}: {
+  atividades: Atividade[];
+  arquivada: boolean;
+  chamar: ChamarTurma;
+  recarregar: () => void;
+  /** Na página da turma, o endereço do painel; no painel, nada. */
+  linkDoPainel?: string;
+}) {
   const [editando, setEditando] = useState<Atividade | 'nova' | null>(null);
   const [apagando, setApagando] = useState<number | null>(null);
   const [erro, setErro] = useState('');
-  const atividades = t.atividades ?? [];
-  const arquivada = !!t.arquivada;
   const apagar = (a: Atividade) =>
-    conta('POST', `turmas/${t.id}/atividades/${a.id}/apagar`, {}).then(
+    chamar('POST', `atividades/${a.id}/apagar`, {}).then(
       () => {
         setApagando(null);
         recarregar();
@@ -129,9 +147,11 @@ export function AtividadesDoProfessor({ t, recarregar }: { t: DetalhesDaTurma; r
       texto="Exercício com prazo, nota e tentativas, ou prova com questões do banco da turma. O aluno abre no editor e a nota sai pelos testes ocultos."
       acao={
         <div className="tm-linha">
-          <a className="bt bt-p bt-fantasma" href={`painel.html?turma=${encodeURIComponent(t.id)}`}>
-            Painel da turma
-          </a>
+          {linkDoPainel && (
+            <a className="bt bt-p bt-fantasma" href={linkDoPainel}>
+              Painel da turma
+            </a>
+          )}
           {!arquivada && editando === null && (
             <button type="button" className="bt bt-p bt-primario" onClick={() => setEditando('nova')}>
               Nova atividade
@@ -144,7 +164,7 @@ export function AtividadesDoProfessor({ t, recarregar }: { t: DetalhesDaTurma; r
         {editando !== null && (
           <motion.div key="form" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="tm-secao">
             <FormularioDaAtividade
-              turma={t.id}
+              chamar={chamar}
               atividade={editando === 'nova' ? null : editando}
               pronto={() => {
                 setEditando(null);
@@ -165,7 +185,7 @@ export function AtividadesDoProfessor({ t, recarregar }: { t: DetalhesDaTurma; r
               <tr>
                 <th>Atividade</th>
                 <th>Situação</th>
-                <th>Nota</th>
+                <th>Nota e peso</th>
                 <th>Tentativas</th>
                 <th aria-label="Ações" />
               </tr>
@@ -178,7 +198,9 @@ export function AtividadesDoProfessor({ t, recarregar }: { t: DetalhesDaTurma; r
                     <span className="tm-atv-sub">{oQue(a)}</span>
                   </td>
                   <td className="pn-texto-2">{situacaoDaAtividade(a)}</td>
-                  <td>{nota(a.nota_maxima)}</td>
+                  <td>
+                    {nota(a.nota_maxima)} <span className="pn-texto-3">{textoDoPeso(a.peso ?? 1)}</span>
+                  </td>
                   <td>{a.tipo === 'prova' ? 'Uma' : a.tentativas === 0 ? 'Sem limite' : a.tentativas}</td>
                   <td className="tm-acoes-linha">
                     {apagando === a.id ? (
@@ -220,7 +242,17 @@ export function AtividadesDoProfessor({ t, recarregar }: { t: DetalhesDaTurma; r
 
 type Tipo = 'exercicio' | 'prova';
 
-function FormularioDaAtividade({ turma, atividade, pronto, cancelar }: { turma: string; atividade: Atividade | null; pronto: () => void; cancelar: () => void }) {
+export function FormularioDaAtividade({
+  chamar,
+  atividade,
+  pronto,
+  cancelar,
+}: {
+  chamar: ChamarTurma;
+  atividade: Atividade | null;
+  pronto: () => void;
+  cancelar: () => void;
+}) {
   const editar = atividade !== null;
   const [catalogo, setCatalogo] = useState<Catalogo | null>(null);
   const [tipo, setTipo] = useState<Tipo>(atividade?.tipo ?? 'exercicio');
@@ -231,6 +263,7 @@ function FormularioDaAtividade({ turma, atividade, pronto, cancelar }: { turma: 
   const [abre, setAbre] = useState(paraCampo(atividade?.abre ?? null));
   const [prazo, setPrazo] = useState(paraCampo(atividade?.prazo ?? null));
   const [notaMaxima, setNotaMaxima] = useState(String(atividade?.nota_maxima ?? 10));
+  const [peso, setPeso] = useState(String(atividade?.peso ?? 1).replace('.', ','));
   const [tentativas, setTentativas] = useState(String(atividade?.tentativas ?? 0));
   const [atraso, setAtraso] = useState(atividade?.aceita_atraso ?? false);
   const [desconto, setDesconto] = useState(String(atividade?.desconto ?? 20));
@@ -241,8 +274,8 @@ function FormularioDaAtividade({ turma, atividade, pronto, cancelar }: { turma: 
 
   useEffect(() => {
     if (editar) return;
-    conta<Catalogo>('GET', `turmas/${encodeURIComponent(turma)}/catalogo`).then(setCatalogo, (e: Error) => setErroCatalogo(e.message));
-  }, [turma, editar]);
+    chamar<Catalogo>('GET', 'catalogo').then(setCatalogo, (e: Error) => setErroCatalogo(e.message));
+  }, [chamar, editar]);
 
   const filtrados = useMemo(() => {
     const termo = busca.trim().toLowerCase();
@@ -255,6 +288,7 @@ function FormularioDaAtividade({ turma, atividade, pronto, cancelar }: { turma: 
     const comum = {
       titulo: titulo.trim(),
       nota_maxima: Number(notaMaxima.replace(',', '.')),
+      peso: Number(peso.replace(',', '.')),
     };
     const corpo = prova
       ? { ...comum, tipo, inicio: doCampo(abre), fim: doCampo(prazo), ...(editar ? {} : { questoes, aleatoria, bloquear_colar: bloquearColar }) }
@@ -268,7 +302,7 @@ function FormularioDaAtividade({ turma, atividade, pronto, cancelar }: { turma: 
           aceita_atraso: atraso,
           desconto: atraso ? Number(desconto) || 0 : 0,
         };
-    await conta('POST', editar ? `turmas/${turma}/atividades/${atividade.id}/editar` : `turmas/${turma}/atividades`, corpo);
+    await chamar('POST', editar ? `atividades/${atividade.id}/editar` : 'atividades', corpo);
     pronto();
   };
 
@@ -352,6 +386,10 @@ function FormularioDaAtividade({ turma, atividade, pronto, cancelar }: { turma: 
         <label className="pn-campo">
           <span>Nota máxima</span>
           <input inputMode="decimal" value={notaMaxima} onChange={(e) => setNotaMaxima(e.target.value)} required />
+        </label>
+        <label className="pn-campo">
+          <span>Peso na média, 0 deixa fora</span>
+          <input inputMode="decimal" value={peso} onChange={(e) => setPeso(e.target.value)} required />
         </label>
         {!prova && (
           <label className="pn-campo">

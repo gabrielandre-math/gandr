@@ -320,3 +320,72 @@ export interface Par {
   como_gabarito: boolean;
   trechos: Trecho[];
 }
+
+// ===== livro de notas ========================================================
+
+/** Uma atividade no livro de notas, com a média de quem tem nota nela (na escala da atividade). */
+export interface AtividadeDoLivro {
+  id: number;
+  tipo: 'exercicio' | 'prova';
+  titulo: string;
+  abre: number | null;
+  prazo: number | null;
+  nota_maxima: number;
+  peso: number;
+  momento: 'antes' | 'no_prazo' | 'atrasada' | 'encerrada';
+  media: number | null;
+}
+
+export interface AlunoDoLivro {
+  conta: number;
+  nome: string;
+  email: string;
+  matricula: string | null;
+  media: number | null;
+}
+
+export interface CelulaDoLivro {
+  /** A nota que vale: a dada à mão, se houver, senão a do corretor. */
+  nota: number | null;
+  calculada: number | null;
+  manual: { nota: number; motivo: string; autor: string; quando: number } | null;
+  tentativas: number;
+  ultima: number | null;
+  /** A entrega que deu a nota do corretor, para abrir no teste de mesa. */
+  entrega: number | null;
+}
+
+export interface NotaAlterada {
+  atividade: number;
+  titulo: string;
+  usuario: string;
+  aluno: string;
+  antes: number | null;
+  depois: number | null;
+  motivo: string;
+  autor: string;
+  quando: number;
+}
+
+/** `GET notas`: alunos nas linhas, atividades nas colunas. */
+export interface LivroDeNotas {
+  atividades: AtividadeDoLivro[];
+  alunos: AlunoDoLivro[];
+  celulas: CelulaDoLivro[][];
+  media: number | null;
+  agora: number;
+  alteracoes: NotaAlterada[];
+}
+
+/** `GET entrega?id=N`: uma entrega com o código. */
+export interface EntregaDoLivro {
+  id: number;
+  usuario: string;
+  exercicio: string;
+  quando: number;
+  codigo: string;
+  nota: number | null;
+  maximo: number | null;
+  resumo: string | null;
+  atividade: number | null;
+}

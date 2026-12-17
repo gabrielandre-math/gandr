@@ -7,6 +7,7 @@ import {
   codigoDoLink,
   conta,
   data,
+  dataHora,
   ErroDaConta,
   esquecerSessao,
   limparCodigo,
@@ -14,6 +15,7 @@ import {
   type Convite,
   type ConviteAberto,
   type LinkDeSenha,
+  type Prazo,
   type Sessao,
   type TurmaDaConta,
   type TurmaDoCodigo,
@@ -549,6 +551,7 @@ function MinhasTurmas({ professor, abrir }: { professor: boolean; abrir: (id: st
         </div>
       ) : (
         <>
+          {abertas.some((t) => t.papel === 'aluno') && <ProximosPrazos />}
           <ListaDeTurmas turmas={abertas} abrir={abrir} />
           {arquivadas.length > 0 && (
             <>
@@ -558,6 +561,89 @@ function MinhasTurmas({ professor, abrir }: { professor: boolean; abrir: (id: st
           )}
         </>
       )}
+    </section>
+  );
+}
+
+const notaBr = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+
+/** O que ainda aceita entrega nas turmas em que a conta é aluna, pelo prazo. */
+function ProximosPrazos() {
+  const [prazos, setPrazos] = useState<Prazo[] | null>(null);
+  const [erro, setErro] = useState('');
+  useEffect(() => {
+    conta<{ prazos: Prazo[] }>('GET', 'prazos').then(
+      (r) => setPrazos(r.prazos),
+      (e: ErroDaConta) => setErro(e.message),
+    );
+  }, []);
+  if (erro) return <p className="pn-erro">{erro}</p>;
+  if (!prazos || prazos.length === 0) return null;
+  return (
+    <section className="tm-prazos" aria-labelledby="tm-prazos-titulo">
+      <h2 className="tm-h2" id="tm-prazos-titulo">
+        Próximos prazos
+      </h2>
+      <div className="pn-tabela-rolagem">
+        <table className="tm-tabela">
+          <thead>
+            <tr>
+              <th>Atividade</th>
+              <th>Prazo</th>
+              <th>Você</th>
+              <th aria-label="Abrir" />
+            </tr>
+          </thead>
+          <tbody>
+            {prazos.map((a) => {
+              const s = a.situacao;
+              const esgotou = a.restantes === 0 || (a.tipo === 'prova' && !!s?.terminou);
+              return (
+                <tr key={a.id}>
+                  <td>
+                    <strong className="tm-atv-titulo">{a.titulo}</strong>
+                    <span className="tm-atv-sub">
+                      {a.turma_titulo}, {a.tipo === 'prova' ? 'prova' : 'exercício'}
+                    </span>
+                  </td>
+                  <td className={a.momento === 'atrasada' ? 'tm-atrasada' : 'pn-texto-2'}>
+                    {a.momento === 'antes'
+                      ? a.abre
+                        ? `Abre ${dataHora(a.abre)}`
+                        : 'Ainda fechada'
+                      : a.momento === 'atrasada'
+                        ? a.desconto > 0
+                          ? `Passou, vale ${100 - a.desconto}%`
+                          : 'Passou, ainda aceita'
+                        : a.prazo
+                          ? `Até ${dataHora(a.prazo)}`
+                          : 'Sem prazo'}
+                  </td>
+                  <td>
+                    {s?.nota != null ? (
+                      <>
+                        <strong>{notaBr(s.nota)}</strong> <span className="pn-texto-3">de {notaBr(a.nota_maxima)}</span>
+                      </>
+                    ) : (
+                      <span className="pn-texto-3">Sem entrega</span>
+                    )}
+                    {a.tipo !== 'prova' && a.restantes != null && <span className="tm-atv-sub">{a.restantes === 1 ? '1 tentativa' : `${a.restantes} tentativas`}</span>}
+                  </td>
+                  <td className="tm-acoes-linha">
+                    {a.momento === 'antes' || esgotou ? (
+                      <span className="pn-texto-3">{a.momento === 'antes' ? 'Fechada' : 'Entregue'}</span>
+                    ) : (
+                      <a className="bt bt-p bt-primario" href={`index.html?atividade=${a.id}`}>
+                        Abrir
+                      </a>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }

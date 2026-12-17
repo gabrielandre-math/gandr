@@ -15,6 +15,8 @@ use rusqlite::{params, OptionalExtension};
 pub const NOTA_MAXIMA_LIMITE: f64 = 1000.0;
 /// O maior número de tentativas que o professor pode dar (0 é sem limite).
 pub const TENTATIVAS_LIMITE: i64 = 100;
+/// O maior peso de uma atividade na média (0 é fora da média).
+pub const PESO_LIMITE: f64 = 100.0;
 
 /// O que a atividade abre.
 #[derive(Debug, Clone, PartialEq)]
@@ -40,6 +42,8 @@ pub struct Atividade {
     pub aceita_atraso: bool,
     /// Desconto da entrega atrasada, em porcentagem da nota.
     pub desconto: i64,
+    /// O peso na média da turma (0: fica fora da média).
+    pub peso: f64,
     pub criada: i64,
 }
 
@@ -119,6 +123,7 @@ impl Atividade {
             .com("tentativas", self.tentativas)
             .com("aceita_atraso", self.aceita_atraso)
             .com("desconto", self.desconto)
+            .com("peso", self.peso)
             .com("criada", self.criada);
         j = match &self.alvo {
             Alvo::Exercicio(e) => j.com("exercicio", e.as_str()).com("prova", Json::Nulo),
@@ -150,7 +155,7 @@ impl Situacao {
 }
 
 const ATIVIDADE: &str = "SELECT id, turma, exercicio, prova, titulo, abre, prazo, nota_maxima,
-    tentativas, aceita_atraso, desconto, criada FROM atividade";
+    tentativas, aceita_atraso, desconto, criada, peso FROM atividade";
 
 fn atividade_da_linha(r: &rusqlite::Row) -> rusqlite::Result<Atividade> {
     let exercicio: Option<String> = r.get(2)?;
@@ -172,6 +177,7 @@ fn atividade_da_linha(r: &rusqlite::Row) -> rusqlite::Result<Atividade> {
         aceita_atraso: r.get(9)?,
         desconto: r.get(10)?,
         criada: r.get(11)?,
+        peso: r.get::<_, Option<f64>>(12)?.unwrap_or(1.0),
     })
 }
 
@@ -196,6 +202,9 @@ pub fn validar(a: &Atividade) -> Result<(), String> {
     if !(0..=100).contains(&a.desconto) {
         return Err("o desconto do atraso vai de 0 a 100%".into());
     }
+    if !(a.peso >= 0.0 && a.peso <= PESO_LIMITE) {
+        return Err(format!("o peso vai de 0 (fora da média) a {PESO_LIMITE}"));
+    }
     if let (Some(abre), Some(prazo)) = (a.abre, a.prazo) {
         if prazo <= abre {
             return Err("o prazo precisa vir depois da abertura".into());
@@ -215,8 +224,8 @@ impl Banco {
         let c = self.c();
         c.execute(
             "INSERT INTO atividade (turma, exercicio, prova, titulo, abre, prazo, nota_maxima,
-                 tentativas, aceita_atraso, desconto, criada, criador)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                 tentativas, aceita_atraso, desconto, criada, criador, peso)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
             params![
                 a.turma,
                 a.exercicio(),
@@ -229,7 +238,8 @@ impl Banco {
                 a.aceita_atraso,
                 a.desconto,
                 agora,
-                criador
+                criador,
+                a.peso
             ],
         )
         .map_err(erro)?;
@@ -267,7 +277,7 @@ impl Banco {
         self.c()
             .execute(
                 "UPDATE atividade SET titulo = ?2, abre = ?3, prazo = ?4, nota_maxima = ?5,
-                     tentativas = ?6, aceita_atraso = ?7, desconto = ?8
+                     tentativas = ?6, aceita_atraso = ?7, desconto = ?8, peso = ?9
                  WHERE id = ?1",
                 params![
                     a.id,
@@ -277,15 +287,17 @@ impl Banco {
                     a.nota_maxima,
                     a.tentativas,
                     a.aceita_atraso,
-                    a.desconto
+                    a.desconto,
+                    a.peso
                 ],
             )
             .map_err(erro)?;
         Ok(())
     }
 
-    /// Apaga a atividade. As entregas ficam no banco (o painel ainda as
-    /// mostra por exercício); a prova de uma atividade de prova também fica.
+    /// Apaga a atividade e as notas dadas à mão nela. As entregas ficam no
+    /// banco (o painel ainda as mostra por exercício); a prova de uma
+    /// atividade de prova também fica.
     pub fn apagar_atividade(&self, id: i64) -> Result<bool, String> {
         let c = self.c();
         let n = c
@@ -296,6 +308,10 @@ impl Banco {
             [id],
         )
         .map_err(erro)?;
+        c.execute("DELETE FROM nota_manual WHERE atividade = ?1", [id])
+            .map_err(erro)?;
+        c.execute("DELETE FROM nota_alterada WHERE atividade = ?1", [id])
+            .map_err(erro)?;
         Ok(n > 0)
     }
 
@@ -427,6 +443,7 @@ mod testes {
             tentativas: 3,
             aceita_atraso: true,
             desconto: 20,
+            peso: 1.0,
             criada: 0,
         }
     }

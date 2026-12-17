@@ -161,9 +161,30 @@ CREATE TABLE IF NOT EXISTS atividade (
     aceita_atraso INTEGER NOT NULL,
     desconto INTEGER NOT NULL,
     criada INTEGER NOT NULL,
-    criador INTEGER NOT NULL
+    criador INTEGER NOT NULL,
+    peso REAL NOT NULL DEFAULT 1
 );
 CREATE INDEX IF NOT EXISTS atividade_turma ON atividade (turma);
+CREATE TABLE IF NOT EXISTS nota_manual (
+    atividade INTEGER NOT NULL,
+    usuario TEXT NOT NULL,
+    nota REAL NOT NULL,
+    motivo TEXT NOT NULL,
+    autor TEXT NOT NULL,
+    quando INTEGER NOT NULL,
+    PRIMARY KEY (atividade, usuario)
+);
+CREATE TABLE IF NOT EXISTS nota_alterada (
+    id INTEGER PRIMARY KEY,
+    atividade INTEGER NOT NULL,
+    usuario TEXT NOT NULL,
+    antes REAL,
+    depois REAL,
+    motivo TEXT NOT NULL,
+    autor TEXT NOT NULL,
+    quando INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS nota_alterada_atividade ON nota_alterada (atividade);
 CREATE TABLE IF NOT EXISTS chave_app (
     resumo TEXT PRIMARY KEY,
     turma TEXT NOT NULL,
@@ -257,6 +278,7 @@ const COLUNAS_NOVAS: &[(&str, &str, &str)] = &[
     ("convite", "matricula", "TEXT"),
     ("entrega", "atividade", "INTEGER"),
     ("entrega", "nota_final", "REAL"),
+    ("atividade", "peso", "REAL NOT NULL DEFAULT 1"),
 ];
 
 /// Colunas que saíram: a `enviada` da entrega dizia se a nota tinha ido ao
@@ -350,7 +372,7 @@ impl Banco {
         self.conexao.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    fn consulta(
+    pub(crate) fn consulta(
         &self,
         sql: &str,
         parametros: &[&dyn rusqlite::ToSql],

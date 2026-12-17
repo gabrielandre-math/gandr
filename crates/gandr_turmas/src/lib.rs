@@ -9,6 +9,9 @@
 //! - [`turmas`]: turmas, código de entrada, lista de alunos;
 //! - [`atividades`]: exercícios e provas publicados para a turma, com datas,
 //!   nota máxima, tentativas e desconto do atraso;
+//! - [`notas`]: o livro de notas, com peso por atividade, nota dada à mão
+//!   com o motivo e as médias;
+//! - [`planilha`]: a planilha `.xlsx` e o `.zip` das exportações;
 //! - [`banco`]: o SQLite com entregas, eventos, dicas e provas;
 //! - [`http`]: servidor HTTP/1.1 (uma linha de execução por conexão);
 //! - [`config`]: o `turmas.toml`;
@@ -25,6 +28,8 @@ pub mod config;
 pub mod contas;
 pub mod http;
 pub mod json;
+pub mod notas;
+pub mod planilha;
 pub mod servidor;
 pub mod tempo;
 pub mod turmas;

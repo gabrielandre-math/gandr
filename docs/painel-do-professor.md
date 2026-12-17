@@ -69,6 +69,26 @@ A nota de cada atividade, com prazo, desconto do atraso e limite de
 tentativas, aparece para o aluno na página da turma (veja
 [turmas.md](turmas.md#atividades)).
 
+## Notas
+
+O livro de notas da turma: um aluno por linha, uma atividade por coluna (com
+a nota máxima, o peso e se está aberta ou encerrada), a média de cada aluno
+de 0 a 10 e a média da turma em cada atividade. Um clique numa nota abre a
+mudança à mão, que pede o motivo e fica no histórico logo abaixo, e o botão
+para abrir no teste de mesa a entrega que deu a nota. O asterisco marca nota
+mudada à mão.
+
+Os botões do topo baixam a planilha do Excel, o CSV, o PDF para imprimir e o
+backup da turma num `.zip`. A conta da média e o que vai em cada arquivo
+estão em [turmas.md](turmas.md#notas).
+
+## Atividades e Alunos
+
+As mesmas seções da página da turma: publicar, mudar e apagar atividades
+(com o peso na média), e a lista de alunos com matrícula, link de senha,
+remover e importar a lista da secretaria. No app do computador elas falam
+com o servidor pela chave do app.
+
 ## Onde a turma trava
 
 Para um exercício: os erros que mais aparecem quando os alunos rodam o
@@ -153,4 +173,7 @@ do próprio professor. O rascunho passa pelo corretor do mesmo jeito.
 ## O que o aluno vê
 
 As atividades na página da turma e, ao abrir uma, o editor com o exercício,
-o prazo, as tentativas que restam e o botão **Entregar**.
+o prazo, as tentativas que restam e o botão **Entregar**. Na mesma página:
+Minhas notas (a média, cada nota e o motivo de uma nota mudada à mão), Minhas
+entregas (que abrem no teste de mesa) e as dicas do professor. Em Minhas
+turmas, os próximos prazos de todas as turmas.

@@ -13,7 +13,7 @@ está pronto:
 | 1 | contas, entrar e sair, senha, convites e a tela de entrada | pronta |
 | 2 | turmas, alunos, código de entrada e importação da lista | pronta |
 | 3 | atividades e entregas, painel aberto pela turma; o LTI saiu | pronta |
-| 4 | painel por turma, notas e área do aluno | depois |
+| 4 | livro de notas com pesos, nota à mão, exportação, backup e área do aluno | pronta |
 | 5 | e-mail (SMTP), cópia de segurança, saúde do servidor e LGPD | depois |
 
 ## Começar
@@ -84,7 +84,7 @@ Na seção Atividades da turma, o professor publica:
 - **Exercício**: um exercício do banco da turma (os `[[exercicio]]` do
   `turmas.toml` e os que o professor cria no painel), com título, abertura,
   prazo, nota máxima (até 1000) e limite de tentativas (0 é sem limite, até
-  100). Depois do prazo, a atividade fecha ou aceita entrega atrasada com um
+  100) e peso na média (0 deixa fora, até 100). Depois do prazo, a atividade fecha ou aceita entrega atrasada com um
   desconto de 0 a 100% da nota. Vale a melhor tentativa: a nota é a fração
   dos testes ocultos que passaram vezes a nota máxima, menos o desconto
   quando a entrega veio atrasada.
@@ -93,9 +93,9 @@ Na seção Atividades da turma, o professor publica:
   de cada questão; a nota é a média das questões vezes a nota máxima. O aluno
   termina a prova quando quiser, e depois dela não entrega mais.
 
-O título, as datas, a nota, as tentativas e o atraso mudam depois de
+O título, as datas, a nota, o peso, as tentativas e o atraso mudam depois de
 publicada; trocar o exercício pede outra atividade. Apagar a atividade apaga
-as entregas dela. Abrir como aluno mostra a atividade como o aluno vê; o que
+as entregas dela e as notas dadas à mão nela, com o histórico. Abrir como aluno mostra a atividade como o aluno vê; o que
 o professor entrega ali corrige, mas não fica guardado.
 
 O aluno vê as atividades na página da turma, com a situação (abre em, aberta
@@ -108,11 +108,54 @@ As correções entram numa fila com `corretores` vagas ao mesmo tempo (seção
 `[servidor]`, de 1 a 256; sem a linha, os núcleos do computador menos um). Quem chega com a fila
 cheia espera a vez, sem derrubar o servidor.
 
+## Notas
+
+Cada aluno tem uma média de 0 a 10. Cada atividade entra com o peso que o
+professor deu (1 por padrão; 0 deixa fora): a média é a soma de
+`peso × nota / nota máxima` dividida pela soma dos pesos, vezes 10, com duas
+casas. Uma atividade conta quando o aluno já tem nota nela ou quando ela
+encerrou; encerrada sem entrega conta zero. Atividade aberta e ainda sem
+entrega não puxa a média para baixo.
+
+O professor muda uma nota à mão na aba Notas do painel, com um motivo de 3
+a 300 caracteres. A nota à mão vale no lugar da do corretor até ele voltar à
+nota do corretor (também com motivo). Cada mudança fica no histórico com a
+nota de antes, a nova, o motivo, quem mudou e quando. O aluno vê a nota que
+vale e o motivo.
+
+Da aba Notas saem:
+
+- **Planilha do Excel** (`.xlsx`), com a aba Notas e a aba Notas mudadas à mão.
+- **CSV** com ponto e vírgula e vírgula decimal, que o Excel em português abre
+  direto: uma linha por aluno, uma coluna por atividade com o peso e a nota
+  máxima no cabeçalho, a média no fim e a média da turma na última linha.
+- **PDF** em A4 deitado, para imprimir e assinar; o asterisco marca a nota
+  mudada à mão.
+- **Backup da turma**: um `.zip` com `turma.json` (turma, membros,
+  atividades, provas, notas, histórico, dicas), `entregas.json` com o código
+  de cada entrega, as notas em CSV e na planilha, os exercícios da turma e um
+  `LEIA-ME.txt`.
+
+## Área do aluno
+
+Na página da turma o aluno vê, além das atividades:
+
+- **Minhas notas**: a média, a nota de cada atividade, o peso, se já conta
+  na média e, quando o professor mudou a nota, o motivo.
+- **Minhas entregas**: cada envio com a nota, que abre no teste de mesa do
+  editor com o código entregue.
+- **Dicas do professor**, quando houver.
+
+Em Minhas turmas, **Próximos prazos** junta as atividades que ainda aceitam
+entrega em todas as turmas em que a conta é aluna, pela data do prazo.
+
 ## Painel da turma
 
 O botão Painel da turma abre `/editor/painel.html?turma=ID` com a sessão da
-conta: notas por aluno e por atividade, onde os alunos travam, dicas, banco
-de exercícios, provas, relatórios e similaridade entre respostas. Só
+conta: livro de notas, atividades, alunos, onde os alunos travam, dicas,
+banco de exercícios, provas, relatórios e similaridade entre respostas. As
+abas Atividades e Alunos são as mesmas telas da página da turma, e funcionam
+também no app do computador. Só
 professores da turma entram; o app do Gandr no computador continua entrando
 pela chave do app.
 
@@ -179,8 +222,11 @@ A tela usa a API em `/conta/api/`, em JSON:
 | `GET turmas`, `POST turmas` `{titulo, disciplina, periodo}` | turmas da conta; cria uma turma |
 | `GET turmas/{id}` | detalhes e atividades: o professor recebe membros, código, convites e chaves |
 | `GET turmas/{id}/atividades` | atividades; para o aluno, tentativas e nota |
+| `GET turmas/{id}/minhas` | o aluno: média, notas com motivo, entregas sem o código e dicas |
+| `GET turmas/{id}/entregas/{n}` | o aluno: uma entrega dele com o código (404 para a de outro) |
+| `GET prazos` | atividades que ainda aceitam entrega nas turmas em que a conta é aluna |
 | `GET turmas/{id}/catalogo` | exercícios que a turma pode usar (professor) |
-| `POST turmas/{id}/atividades` `{tipo, exercicio, titulo, abre, prazo, nota_maxima, tentativas, aceita_atraso, desconto}` | publica; na prova, `{questoes, inicio, fim, aleatoria, bloquear_colar}` |
+| `POST turmas/{id}/atividades` `{tipo, exercicio, titulo, abre, prazo, nota_maxima, peso, tentativas, aceita_atraso, desconto}` | publica; na prova, `{questoes, inicio, fim, aleatoria, bloquear_colar}` |
 | `POST turmas/{id}/atividades/{n}/editar`, `.../apagar` | muda ou apaga a atividade |
 | `POST turmas/{id}/dados` | muda nome, disciplina e período |
 | `POST turmas/{id}/codigo` `{dias}`, `POST turmas/{id}/codigo/ativo` `{ativo}` | gera outro código; liga ou desliga |
