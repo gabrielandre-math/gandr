@@ -1,8 +1,8 @@
 //! O painel do professor no app.
 //!
-//! No servidor LTI o painel abre pela plataforma (Moodle e outras) e fala com
-//! o servidor com a sessão do lançamento. No app ele fala com o mesmo servidor
-//! com a chave que o professor gera no painel web ("Ligar o app"): a chave
+//! No navegador o painel abre pela página da turma e fala com o servidor com a
+//! sessão da conta. No app ele fala com o mesmo servidor com a chave que o
+//! professor gera na página da turma (Chave do app): a chave
 //! fica no cofre do sistema e as chamadas saem daqui (a página do app só fala
 //! com o próprio app). Assim o professor cria exercícios com a IA da conta do
 //! plano, que só existe no app, e grava direto no banco da turma.
@@ -239,7 +239,7 @@ mod testes {
         assert!(chave_valida("gandr_abcdefghijklmnopqrstuvwxyz0123456789ABCD").is_ok());
         assert!(chave_valida("abc").is_err());
         assert_eq!(rota_valida("/turma").unwrap(), "turma");
-        assert!(rota_valida("../lti/entregar").is_err());
+        assert!(rota_valida("../conta/api/eu").is_err());
         assert!(rota_valida("http://outro").is_err());
         assert!(rota_valida("prova/relatorio.pdf?id=3").is_ok());
     }

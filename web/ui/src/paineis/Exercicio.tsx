@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { motion } from 'motion/react';
 import { Play, Download, X, Send, Ban, CircleCheck, CircleX, Circle } from 'lucide-react';
 import { NIVEIS_IA } from '../ia';
-import { useEstado, definir } from '../estado';
+import { useEstado, definir, type AtividadeAberta } from '../estado';
 import * as c from '../controle';
 import { GM } from '../legado';
 import { Botao } from '../componentes/ui';
@@ -41,6 +41,26 @@ function Comparacao({ esperado, obtido }: { esperado: string; obtido: string }) 
   );
 }
 
+const fmt = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+
+/** A turma, o prazo, a nota e as tentativas da atividade, numa linha. */
+function linhaDaAtividade(a: AtividadeAberta) {
+  const partes = [a.turma];
+  if (a.tipo === 'exercicio') {
+    if (a.prazo) {
+      const d = new Date(a.prazo * 1000);
+      const dia = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+      const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      partes.push(a.momento === 'atrasada' ? `prazo foi ${dia} às ${hora}, entrega atrasada vale ${100 - a.desconto}%` : a.momento === 'encerrada' ? `prazo acabou em ${dia} às ${hora}` : `prazo ${dia} às ${hora}`);
+    }
+    partes.push(`nota até ${fmt(a.notaMaxima)}`);
+    if (!a.professor && a.restantes !== null) partes.push(a.restantes === 1 ? '1 tentativa restante' : `${a.restantes} tentativas restantes`);
+    if (!a.professor && a.melhor !== null) partes.push(`melhor nota ${fmt(a.melhor)}`);
+  }
+  if (a.professor) partes.push('você é professor da turma: as entregas aqui não ficam guardadas');
+  return partes.join(', ');
+}
+
 export function Exercicio() {
   const ex = useEstado((s) => s.exercicio);
   const resultados = useEstado((s) => s.exResultados);
@@ -48,7 +68,7 @@ export function Exercicio() {
   const rodando = useEstado((s) => s.rodando);
   const usos = useEstado((s) => s.exUsos);
   const entrega = useEstado((s) => s.exEntrega);
-  const lti = useEstado((s) => s.lti);
+  const atividade = useEstado((s) => s.atividade);
   const dicas = useEstado((s) => s.exDicas);
   const enunciado = useMemo(() => (ex ? GM().renderizarMarkdown(ex.enunciado || '') : ''), [ex]);
   if (!ex) return null;
@@ -80,14 +100,22 @@ export function Exercicio() {
         <div>
           <h2 id="exTitulo">{ex.titulo}</h2>
           {partes.length > 0 && <p id="exNivel" className="nota">{partes.join(', ')}</p>}
+          {atividade && <p id="exAtividade" className="nota">{linhaDaAtividade(atividade)}</p>}
         </div>
         <div className="acoes-exercicio">
           <Botao variante="primario" tamanho="p" icone={<Play size={13} fill="currentColor" />} carregando={rodandoEx} disabled={rodando} onClick={c.testarExercicio}>
             Testar
           </Botao>
           <BotaoIa id="btDicaIa" aoClicar={() => void c.pedirDica()}>Pedir uma dica</BotaoIa>
-          {lti ? (
-            <Botao variante="primario" tamanho="p" id="btEntregarLti" icone={<Send size={14} />} disabled={rodando || entrega === 'Corrigindo a resposta...'} onClick={c.entregarLti}>
+          {atividade ? (
+            <Botao
+              variante="primario"
+              tamanho="p"
+              id="btEntregar"
+              icone={<Send size={14} />}
+              disabled={rodando || entrega === 'Corrigindo a resposta...' || (!atividade.professor && atividade.tipo === 'exercicio' && (atividade.restantes === 0 || atividade.momento === 'encerrada'))}
+              onClick={c.entregarAtividade}
+            >
               Entregar
             </Botao>
           ) : (

@@ -22,7 +22,7 @@
       document.documentElement.dataset.densidade = p.densidade === 'compacta' ? 'compacta' : 'confortavel';
       if (p.barraSoIcones) document.documentElement.dataset.barra = 'icones';
       // primeira visita: abertura curta (o App tira a classe e chama o guia)
-      if (!p.guiaVisto && !/[?&](exercicio|lti)/.test(location.search)) {
+      if (!p.guiaVisto && !/[?&](exercicio|atividade)/.test(location.search)) {
         const curta = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         document.documentElement.classList.add(curta ? 'abertura-curta' : 'abertura');
       }

@@ -70,9 +70,50 @@ export interface ChaveDoApp {
   criada: number;
 }
 
+/** O que o aluno já fez numa atividade. */
+export interface SituacaoNaAtividade {
+  tentativas: number;
+  nota: number | null;
+  ultima: number | null;
+  terminou: boolean;
+}
+
+/** Uma atividade da turma: um exercício com prazo ou uma prova. */
+export interface Atividade {
+  id: number;
+  tipo: 'exercicio' | 'prova';
+  titulo: string;
+  abre: number | null;
+  prazo: number | null;
+  nota_maxima: number;
+  /** 0 é sem limite. */
+  tentativas: number;
+  aceita_atraso: boolean;
+  /** Desconto da entrega atrasada, em porcentagem. */
+  desconto: number;
+  criada: number;
+  exercicio: string | null;
+  prova: number | null;
+  momento: 'antes' | 'no_prazo' | 'atrasada' | 'encerrada';
+  titulo_do_exercicio?: string;
+  questoes?: number;
+  /** Só para o aluno. */
+  restantes?: number | null;
+  situacao?: SituacaoNaAtividade;
+}
+
+/** `GET turmas/{id}/catalogo`: os exercícios que a turma pode usar. */
+export interface Catalogo {
+  exercicios: { id: string; titulo: string; da_turma: boolean }[];
+  pasta: string;
+}
+
 /** `GET turmas/{id}`: o professor recebe tudo, o aluno só o básico. */
 export interface DetalhesDaTurma extends Turma {
   papel: 'professor' | 'aluno';
+  atividades: Atividade[];
+  /** A hora do servidor, em segundos. */
+  agora: number;
   membros?: Membro[];
   codigo?: CodigoDaTurma | null;
   convites?: ConviteDaTurma[];

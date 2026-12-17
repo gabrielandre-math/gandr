@@ -31,14 +31,6 @@ const FALHAS_POR_ENDERECO: usize = 30;
 
 const ERRO_DE_ENTRADA: &str = "E-mail ou senha incorretos.";
 
-fn falha(status: u16, m: impl Into<String>) -> Falha {
-    Falha {
-        status,
-        codigo: "E2201",
-        mensagem: m.into(),
-    }
-}
-
 fn corpo(p: &Pedido) -> Result<Json, Falha> {
     Json::ler(&String::from_utf8_lossy(&p.corpo))
         .map_err(|e| falha(400, format!("JSON inválido: {e}")))
@@ -118,6 +110,7 @@ impl Servidor {
     fn anotar_falha(&self, chaves: &[(String, usize)]) {
         let agora = tempo::agora();
         let mut e = self.estado();
+        e.limpar(agora);
         for (k, _) in chaves {
             e.tentativas.entry(k.clone()).or_default().push(agora);
         }
@@ -143,7 +136,7 @@ impl Servidor {
     }
 
     /// A sessão do cookie: o resumo, a conta e o token anti-CSRF.
-    fn sessao_da_conta(&self, p: &Pedido) -> Option<(String, Conta, String)> {
+    pub(super) fn sessao_da_conta(&self, p: &Pedido) -> Option<(String, Conta, String)> {
         let b = self.interno.banco.as_ref()?;
         let valor = p.cookie(self.cookie_de_sessao())?;
         if valor.is_empty() || valor.len() > 128 {
@@ -171,7 +164,7 @@ impl Servidor {
         .com("Set-Cookie", &self.cookie(&valor, contas::VALIDADE_SESSAO)))
     }
 
-    fn banco_das_contas(&self) -> Result<&Banco, Falha> {
+    pub(super) fn banco_das_contas(&self) -> Result<&Banco, Falha> {
         self.interno
             .banco
             .as_ref()
@@ -184,6 +177,11 @@ impl Servidor {
         if !tipo.to_ascii_lowercase().starts_with("application/json") {
             return Err(falha(415, "mande o corpo em JSON (application/json)"));
         }
+        self.conferir_origem(p)
+    }
+
+    /// Recusa pedidos de outro site ou de outra origem.
+    pub(super) fn conferir_origem(&self, p: &Pedido) -> Result<(), Falha> {
         if p.cabecalho("sec-fetch-site") == Some("cross-site") {
             return Err(falha(403, "pedido de outro site recusado"));
         }
@@ -197,7 +195,7 @@ impl Servidor {
 
     /// A conta da sessão, para rotas que pedem login; num `POST`, também o
     /// token anti-CSRF.
-    fn exigir_sessao(&self, p: &Pedido) -> Result<(String, Conta), Falha> {
+    pub(super) fn exigir_sessao(&self, p: &Pedido) -> Result<(String, Conta), Falha> {
         let (resumo, conta, csrf) = self
             .sessao_da_conta(p)
             .ok_or_else(|| falha(401, "entre com sua conta"))?;

@@ -1,9 +1,10 @@
 //! A API do painel do professor (`/painel/api/...`), em JSON.
 //!
-//! Quem pode: uma sessão de professor aberta pela plataforma (o painel manda
-//! `Authorization: Painel <sessão>`) ou o app de computador do professor, com
-//! a chave que ele gerou no painel (`Authorization: Bearer <chave>`). A
-//! sessão de aluno recebe 403.
+//! Quem pode: um professor da turma com a sessão da conta (o cookie da tela de
+//! turmas, a turma em `?turma=` ou no cabeçalho `X-Gandr-Turma` e, num
+//! `POST`, o cabeçalho `X-Gandr-Csrf`) ou o app de computador do professor,
+//! com a chave que ele gerou (`Authorization: Bearer <chave>`). Quem não é
+//! professor da turma recebe 403.
 //!
 //! - `GET inicio`: turma, professor, exercícios, provas e a IA do servidor;
 //! - `GET turma`: alunos x exercícios (nota, tentativas, tempo, última atividade);
@@ -29,27 +30,15 @@ struct Professor {
 }
 
 fn proibido(m: impl Into<String>) -> Falha {
-    Falha {
-        status: 403,
-        codigo: "E2201",
-        mensagem: m.into(),
-    }
+    falha(403, m)
 }
 
 fn pedido_ruim(m: impl Into<String>) -> Falha {
-    Falha {
-        status: 400,
-        codigo: "E2201",
-        mensagem: m.into(),
-    }
+    falha(400, m)
 }
 
 fn nao_achei(m: impl Into<String>) -> Falha {
-    Falha {
-        status: 404,
-        codigo: "E2201",
-        mensagem: m.into(),
-    }
+    falha(404, m)
 }
 
 fn corpo_json(p: &Pedido) -> Result<Json, Falha> {
@@ -69,6 +58,8 @@ const TENTATIVAS_DA_IA: usize = 3;
 
 impl Servidor {
     pub(super) fn painel(&self, p: &Pedido) -> Resposta {
+        // o app de computador chama de outra origem, só com a chave (sem
+        // cookie), então a resposta libera qualquer origem sem credenciais
         let cors = |r: Resposta| {
             r.com("Access-Control-Allow-Origin", "*")
                 .com(
@@ -110,9 +101,10 @@ impl Servidor {
         if let Some(chave) = auth.strip_prefix("Bearer ") {
             let (turma, usuario, nome) = b
                 .dono_da_chave(&resumo_da_chave(chave.trim()))
-                .ok_or_else(|| recusa("chave do app desconhecida; gere outra no painel"))?;
+                .ok_or_else(|| falha(401, "chave do app desconhecida; gere outra na turma"))?;
             if !b.chave_vale(&turma, &usuario) {
-                return Err(recusa(
+                return Err(falha(
+                    401,
                     "esta chave não vale mais: a turma foi arquivada ou você saiu dela",
                 ));
             }
@@ -122,28 +114,28 @@ impl Servidor {
                 nome,
             });
         }
-        let token = auth
-            .strip_prefix("Painel ")
-            .map(|t| t.trim().to_string())
-            .or_else(|| p.parametro("painel"))
+        // pela tela de turmas: a sessão da conta e a turma no pedido
+        if p.metodo == "POST" {
+            self.conferir_origem(p)?;
+        }
+        let (_, conta) = self.exigir_sessao(p)?;
+        let turma = p
+            .parametro("turma")
+            .or_else(|| p.cabecalho("x-gandr-turma").map(str::to_string))
             .unwrap_or_default();
-        let s = self
-            .estado()
-            .sessoes
-            .get(&token)
-            .cloned()
-            .filter(|s| s.expira > tempo::agora())
-            .ok_or_else(|| recusa("sessão expirada; abra o painel de novo pela plataforma"))?;
-        if s.papel != Papel::Professor {
+        if turma.is_empty() {
+            return Err(pedido_ruim("falta a turma (`turma`)"));
+        }
+        let papel = b
+            .papel_na_turma(&turma, conta.id)
+            .ok_or_else(|| nao_achei("turma não encontrada"))?;
+        if papel != "professor" || !conta.professor() {
             return Err(proibido("o painel é só para professores da turma"));
         }
-        let turma = s
-            .turma
-            .ok_or_else(|| proibido("a plataforma não mandou a turma (contexto) no lançamento"))?;
         Ok(Professor {
             turma,
-            usuario: s.usuario,
-            nome: s.nome,
+            usuario: crate::turmas::usuario_da_conta(conta.id),
+            nome: conta.nome,
         })
     }
 
@@ -200,34 +192,6 @@ impl Servidor {
                 p.metodo
             ))),
         }
-    }
-
-    fn titulos(&self) -> HashMap<String, String> {
-        self.interno
-            .exercicios
-            .listar()
-            .into_iter()
-            .map(|x| (x.id, x.titulo))
-            .collect()
-    }
-
-    /// Os exercícios que a turma enxerga: os do servidor e os da sua pasta
-    /// (os das outras turmas ficam de fora).
-    fn exercicios_visiveis(&self, turma: &str) -> Vec<Json> {
-        let minha = pasta_da_turma(turma);
-        self.interno
-            .exercicios
-            .listar()
-            .into_iter()
-            .filter(|x| !x.id.starts_with("turma-") || x.id.starts_with(&format!("{minha}/")))
-            .map(|x| {
-                let da_turma = x.id.starts_with(&format!("{minha}/"));
-                Json::objeto()
-                    .com("id", x.id.as_str())
-                    .com("titulo", x.titulo.as_str())
-                    .com("da_turma", da_turma)
-            })
-            .collect()
     }
 
     fn p_inicio(&self, prof: &Professor) -> Result<Json, Falha> {
@@ -491,7 +455,7 @@ impl Servidor {
                 .ia_gerar(&pedido)
                 .map_err(|e| Falha {
                     status: 502,
-                    codigo: "E2201",
+                    codigo: CODIGO,
                     mensagem: e,
                 })?;
             validacao = self.interno.exercicios.validar(&rascunho);
@@ -577,14 +541,41 @@ impl Servidor {
                 return Err(nao_achei("prova não encontrada nesta turma"));
             }
             b.atualizar_prova(&prova).map_err(interno)?;
+            b.datas_da_prova_nas_atividades(&prova).map_err(interno)?;
         } else {
-            prova.id = b.criar_prova(&prova, tempo::agora()).map_err(interno)?;
+            // a prova nova já sai publicada como atividade da turma
+            let agora = tempo::agora();
+            let atividade = crate::atividades::Atividade {
+                id: 0,
+                turma: prof.turma.clone(),
+                alvo: crate::atividades::Alvo::Prova(0),
+                titulo: prova.titulo.clone(),
+                abre: None,
+                prazo: None,
+                nota_maxima: 10.0,
+                tentativas: 0,
+                aceita_atraso: false,
+                desconto: 0,
+                criada: agora,
+            };
+            let criador = prof
+                .usuario
+                .strip_prefix("conta:")
+                .and_then(|x| x.parse::<i64>().ok())
+                .unwrap_or(0);
+            let id = b
+                .criar_prova_e_atividade(&prova, &atividade, criador, agora)
+                .map_err(pedido_ruim)?;
+            prova.id = b
+                .atividade(id)
+                .and_then(|a| a.prova())
+                .ok_or_else(|| interno("a prova não foi gravada".into()))?;
         }
         self.registrar(&format!(
             "painel: {} gravou a prova {}",
             prof.nome, prova.titulo
         ));
-        Ok(prova.json().com("atividade", format!("prova:{}", prova.id)))
+        Ok(prova.json())
     }
 
     fn prova_da_turma(&self, p: &Pedido, prof: &Professor) -> Result<Prova, Falha> {

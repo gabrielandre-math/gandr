@@ -1,7 +1,8 @@
 // Conversa com a API do painel (/painel/api/...). No navegador o painel abre
-// pela plataforma com a sessão do lançamento na URL (?painel=, ou ?escolha=
-// quando vem do Deep Linking). No app de computador a chamada sai pelo Rust,
-// com a chave do app guardada no cofre do sistema.
+// pela página da turma (`painel.html?turma=ID`) com a sessão da conta da tela
+// de turmas: o cookie vai sozinho e cada POST leva o token da sessão. No app
+// de computador a chamada sai pelo Rust, com a chave do app guardada no cofre
+// do sistema.
 
 import { invoke } from '@tauri-apps/api/core';
 
@@ -9,14 +10,12 @@ import { invoke } from '@tauri-apps/api/core';
 const NATIVO = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
 const q = new URLSearchParams(location.search);
-/** A sessão do lançamento: a do painel ou a da escolha do Deep Linking. */
-export const SESSAO = q.get('painel') || q.get('escolha') || '';
-/** Veio do Deep Linking: no fim, volta à escolha do exercício. */
-export const ESCOLHA = q.get('escolha') || '';
-/** A atividade de onde o professor abriu (o rótulo do exercício). */
+/** A turma do painel (o id que a página da turma passa). */
+export const TURMA = q.get('turma') || '';
+/** O que abrir primeiro: o id de um exercício ou `prova:ID`. */
 export const ABRIR = q.get('abrir') || '';
-/** No app sem sessão: o painel fala com o servidor pela chave do app. */
-export const PELO_APP = NATIVO && !SESSAO;
+/** No app sem turma no endereço: o painel fala com o servidor pela chave do app. */
+export const PELO_APP = NATIVO && !TURMA;
 
 export class ErroDoPainel extends Error {
   constructor(
@@ -40,6 +39,31 @@ function ler(status: number, texto: string) {
   return j;
 }
 
+/** O endereço de uma rota do painel, com a turma. */
+function enderecoDaApi(rota: string) {
+  const url = new URL(`/painel/api/${rota}`, location.origin);
+  url.searchParams.set('turma', TURMA);
+  return url;
+}
+
+let token: Promise<string> | null = null;
+
+/** O token da sessão da conta (`GET /conta/api/eu`), lido uma vez. */
+function tokenDaSessao(): Promise<string> {
+  token ??= fetch('/conta/api/eu', { credentials: 'same-origin', cache: 'no-store' })
+    .then(async (r) => {
+      if (r.status === 401) location.href = 'turmas.html';
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new ErroDoPainel(j.erro || `o servidor respondeu ${r.status}`, r.status);
+      return String(j.csrf || '');
+    })
+    .catch((e) => {
+      token = null;
+      throw e instanceof ErroDoPainel ? e : new ErroDoPainel('sem conexão com o servidor do Gandr');
+    });
+  return token;
+}
+
 export async function api<T = any>(metodo: 'GET' | 'POST', rota: string, corpo?: unknown): Promise<T> {
   const texto = corpo === undefined ? undefined : JSON.stringify(corpo);
   if (PELO_APP) {
@@ -52,19 +76,16 @@ export async function api<T = any>(metodo: 'GET' | 'POST', rota: string, corpo?:
     });
     return ler(r.status, r.corpo);
   }
+  const cabecalhos: Record<string, string> = { 'X-Gandr-Turma': TURMA };
+  if (texto) cabecalhos['Content-Type'] = 'application/json; charset=utf-8';
+  if (metodo === 'POST') cabecalhos['X-Gandr-Csrf'] = await tokenDaSessao();
   let r: Response;
   try {
-    r = await fetch(new URL(`../painel/api/${rota}`, location.href), {
-      method: metodo,
-      headers: {
-        Authorization: `Painel ${SESSAO}`,
-        ...(texto ? { 'Content-Type': 'application/json; charset=utf-8' } : {}),
-      },
-      body: texto,
-    });
+    r = await fetch(enderecoDaApi(rota), { method: metodo, headers: cabecalhos, body: texto, credentials: 'same-origin' });
   } catch {
     throw new ErroDoPainel('sem conexão com o servidor do Gandr');
   }
+  if (r.status === 401) location.href = 'turmas.html';
   return ler(r.status, await r.text());
 }
 
@@ -74,8 +95,7 @@ export async function baixar(rota: string, nome: string) {
     const bytes = await invoke<number[]>('painel_baixar', { rota });
     return invoke<string | null>('salvar_como', { nome, conteudo: bytes });
   }
-  const url = new URL(`../painel/api/${rota}`, location.href);
-  url.searchParams.set('painel', SESSAO);
+  const url = enderecoDaApi(rota);
   const a = document.createElement('a');
   a.href = url.href;
   a.download = nome;

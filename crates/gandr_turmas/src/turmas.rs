@@ -2,10 +2,10 @@
 //! entram pelo código de 6 letras, pelo link do código ou por um convite da
 //! lista de alunos, e outro professor entra por um convite de professor.
 //!
-//! As turmas ficam na mesma tabela `turma` das turmas que vêm do LTI (com
-//! `plataforma = 'gandr'`), e quem está nelas na tabela `pessoa`, com o
-//! usuário `conta:<id>`. Assim o painel do professor, as entregas e as provas
-//! servem para as duas sem mudar.
+//! As turmas ficam na tabela `turma` (com `plataforma = 'gandr'`; as antigas,
+//! de antes das contas, ficam só para consulta), e quem está nelas na tabela
+//! `pessoa`, com o usuário `conta:<id>`. O painel do professor, as entregas e
+//! as provas leem as mesmas tabelas.
 //!
 //! O código de entrada fica guardado como está, porque o professor precisa
 //! vê-lo para passar à turma; o servidor limita as tentativas de código
@@ -241,7 +241,7 @@ impl Banco {
         self.turma_gandr(&id).ok_or_else(|| "a turma sumiu".into())
     }
 
-    /// Uma turma da plataforma do Gandr (não as que vêm do LTI).
+    /// Uma turma da plataforma do Gandr (não as antigas, só de consulta).
     pub fn turma_gandr(&self, id: &str) -> Option<Turma> {
         self.c()
             .query_row(
@@ -839,7 +839,7 @@ mod testes {
         assert_eq!(b.chaves_da_turma(&t.id, ana.id).len(), 1);
         b.arquivar_turma(&t.id, Some(2)).unwrap();
         assert!(!b.chave_vale(&t.id, &u));
-        assert!(b.chave_vale(&t.id, "moodle-123"));
+        assert!(b.chave_vale(&t.id, "chave-errada-123"));
         assert!(b.apagar_chave(&t.id, ana.id, "ab12cd34ef56").unwrap());
         assert!(b.chaves_da_turma(&t.id, ana.id).is_empty());
     }

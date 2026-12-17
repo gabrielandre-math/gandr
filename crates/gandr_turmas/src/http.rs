@@ -1,6 +1,6 @@
 //! HTTP/1.1 mínimo sobre a biblioteca padrão: leitura de pedidos e escrita
-//! de respostas para o servidor, e um cliente para buscar o JWKS da
-//! plataforma, pedir o token OAuth2 e enviar a nota.
+//! de respostas para o servidor das turmas, e um cliente para a IA do
+//! servidor (o `[ia]` do turmas.toml) criar exercícios.
 //!
 //! O cliente fala `http://` direto pelo TCP e manda os endereços `https://`
 //! ao programa `curl` do sistema, como o módulo `rede` faz (o Gandr não tem
@@ -327,7 +327,7 @@ pub fn requisitar_com_prazo(
         .map_err(|e| format!("não consegui conectar a {endereco}: {e}"))?;
     let _ = c.set_read_timeout(Some(prazo));
     let _ = c.set_write_timeout(Some(prazo));
-    let mut s = format!("{metodo} {alvo} HTTP/1.1\r\nHost: {hospedeiro}\r\nConnection: close\r\nUser-Agent: gandr-lti\r\n");
+    let mut s = format!("{metodo} {alvo} HTTP/1.1\r\nHost: {hospedeiro}\r\nConnection: close\r\nUser-Agent: gandr-turmas\r\n");
     for (k, v) in cabecalhos {
         s.push_str(&format!("{k}: {v}\r\n"));
     }
@@ -432,7 +432,7 @@ fn via_curl(
         "-H".into(),
         "Expect:".into(),
         "-H".into(),
-        "User-Agent: gandr-lti".into(),
+        "User-Agent: gandr-turmas".into(),
     ];
     // o token de acesso não vai na linha de comando (que outros usuários da
     // máquina veem no `ps`): vai num arquivo só do dono, apagado no fim
@@ -449,7 +449,7 @@ fn via_curl(
         ApagarAoSair(None)
     } else {
         let caminho = std::env::temp_dir().join(format!(
-            "gandr-lti-{}-{}.cab",
+            "gandr-turmas-{}-{}.cab",
             std::process::id(),
             crate::aleatorio::identificador(12)?
         ));
@@ -556,7 +556,8 @@ mod testes {
             .flatten()
             .any(|e| {
                 let n = e.file_name().to_string_lossy().to_string();
-                n.starts_with(&format!("gandr-lti-{}-", std::process::id())) && n.ends_with(".cab")
+                n.starts_with(&format!("gandr-turmas-{}-", std::process::id()))
+                    && n.ends_with(".cab")
             });
         assert!(!sobrou, "o arquivo com o token ficou no disco");
     }

@@ -1,32 +1,9 @@
 //! O arquivo `turmas.toml`: o servidor das turmas, os exercícios oferecidos
 //! e a IA do painel. Caminhos relativos são relativos à pasta do próprio
-//! arquivo. O `lti.toml` antigo ainda é lido: a seção se chamava
-//! `[ferramenta]` e trazia as `[[plataforma]]` do LTI 1.3.
+//! arquivo.
 
 use gandr_pacotes::toml::{self, Toml};
 use std::path::{Path, PathBuf};
-
-/// Uma plataforma LTI registrada (um Moodle, um Canvas...).
-#[derive(Debug, Clone, PartialEq)]
-pub struct Plataforma {
-    pub nome: String,
-    /// `iss` dos tokens da plataforma.
-    pub emissor: String,
-    /// `client_id` que a plataforma deu à ferramenta.
-    pub cliente: String,
-    /// `deployment_id` aceitos (vazio: qualquer um).
-    pub implantacoes: Vec<String>,
-    /// Endereço de autorização OIDC (para onde o login redireciona).
-    pub autorizacao: String,
-    /// Endereço do token OAuth2 (para enviar notas).
-    pub token: String,
-    /// JWKS da plataforma (as chaves públicas que assinam os tokens).
-    pub jwks: Option<String>,
-    /// Ou a chave pública em PEM, num arquivo (no lugar do JWKS).
-    pub chave_publica: Option<PathBuf>,
-    /// `aud` do JWT que pede o token (padrão: o endereço do token).
-    pub audiencia_token: Option<String>,
-}
 
 /// A IA do painel do professor, para criar exercícios: chave de API do
 /// provedor (lida de uma variável de ambiente) ou um Ollama da faculdade.
@@ -50,23 +27,20 @@ pub struct ExercicioConfig {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Config {
-    /// Endereço público da ferramenta, sem `/` no fim (o do proxy reverso).
+    /// Endereço público do servidor, sem `/` no fim (o do proxy reverso).
     pub endereco: String,
     /// Onde o servidor escuta (padrão `127.0.0.1:8080`).
     pub escutar: String,
-    /// Arquivo da chave privada da ferramenta LTI (JWK, de `gandr lti
-    /// chaves`); só existe com alguma `[[plataforma]]`.
-    pub chave: Option<PathBuf>,
+    /// Correções ao mesmo tempo (padrão: os núcleos da máquina menos um).
+    /// As entregas que passam disso esperam a vez na fila.
+    pub corretores: usize,
     /// Pasta do editor web montado (`web/dist`).
     pub editor: PathBuf,
     /// Pasta onde guardar as respostas entregues (opcional).
     pub entregas: Option<PathBuf>,
     pub nome: String,
-    /// Exercício de um lançamento que não diz qual é.
-    pub exercicio_padrao: Option<String>,
-    pub plataformas: Vec<Plataforma>,
     pub exercicios: Vec<ExercicioConfig>,
-    /// Pasta do painel do professor: `painel.sqlite` e os exercícios criados
+    /// Pasta dos dados: `turmas.sqlite` e os exercícios criados
     /// pelo painel (em `exercicios/`). Padrão `dados`.
     pub dados: PathBuf,
     /// Pastas com bancos de exercícios (cada `exercicio.toml` vira um
@@ -115,7 +89,7 @@ fn endereco_valido(url: &str, campo: &str) -> Result<(), String> {
 }
 
 impl Config {
-    /// Lê o `turmas.toml` (ou o `lti.toml` antigo) do disco.
+    /// Lê o `turmas.toml` do disco.
     pub fn ler(caminho: &Path) -> Result<Config, String> {
         let t = std::fs::read_to_string(caminho)
             .map_err(|e| format!("não consegui ler {}: {e}", caminho.display()))?;
@@ -126,19 +100,15 @@ impl Config {
     /// Lê o texto de um `turmas.toml`; `pasta` resolve os caminhos relativos.
     pub fn de_texto(texto_toml: &str, pasta: &Path) -> Result<Config, String> {
         let raiz = toml::ler(texto_toml).map_err(|e| e.to_string())?;
-        conferir_chaves(
-            &raiz,
-            "raiz",
-            &["servidor", "ferramenta", "plataforma", "exercicio", "ia"],
-        )?;
-        if raiz.obter("servidor").is_some() && raiz.obter("ferramenta").is_some() {
-            return Err("use só [servidor] (a seção [ferramenta] é o nome antigo dela)".into());
+        if raiz.obter("plataforma").is_some() || raiz.obter("ferramenta").is_some() {
+            return Err(
+                "o Gandr não usa mais o LTI (Moodle, Canvas): troque [ferramenta] por \
+[servidor] e apague as [[plataforma]]; as turmas agora ficam no próprio servidor (docs/turmas.md)"
+                    .into(),
+            );
         }
-        let nome_secao = if raiz.obter("ferramenta").is_some() {
-            "ferramenta"
-        } else {
-            "servidor"
-        };
+        conferir_chaves(&raiz, "raiz", &["servidor", "exercicio", "ia"])?;
+        let nome_secao = "servidor";
         let caminho = |s: String| -> PathBuf {
             let p = PathBuf::from(s);
             if p.is_absolute() {
@@ -154,11 +124,10 @@ impl Config {
             &[
                 "endereco",
                 "escutar",
-                "chave",
+                "corretores",
                 "editor",
                 "entregas",
                 "nome",
-                "exercicio_padrao",
                 "dados",
                 "bancos",
             ],
@@ -167,72 +136,6 @@ impl Config {
             .trim_end_matches('/')
             .to_string();
         endereco_valido(&endereco, "endereco")?;
-        let mut plataformas = Vec::new();
-        for (i, p) in raiz
-            .obter("plataforma")
-            .and_then(|x| x.lista())
-            .unwrap_or_default()
-            .iter()
-            .enumerate()
-        {
-            let secao = format!("[plataforma] número {}", i + 1);
-            conferir_chaves(
-                p,
-                &secao,
-                &[
-                    "nome",
-                    "emissor",
-                    "cliente",
-                    "implantacoes",
-                    "autorizacao",
-                    "token",
-                    "jwks",
-                    "chave_publica",
-                    "audiencia_token",
-                ],
-            )?;
-            let implantacoes = match p.obter("implantacoes") {
-                None => Vec::new(),
-                Some(Toml::Lista(v)) => v
-                    .iter()
-                    .map(|x| match x {
-                        Toml::Texto(s) => Ok(s.clone()),
-                        Toml::Inteiro(n) => Ok(n.to_string()),
-                        _ => Err(format!(
-                            "`implantacoes` em {secao} precisa ser uma lista de textos"
-                        )),
-                    })
-                    .collect::<Result<_, _>>()?,
-                Some(Toml::Texto(s)) => vec![s.clone()],
-                Some(_) => {
-                    return Err(format!(
-                        "`implantacoes` em {secao} precisa ser uma lista de textos"
-                    ))
-                }
-            };
-            let pl = Plataforma {
-                nome: texto(p, &secao, "nome")?.unwrap_or_else(|| format!("plataforma {}", i + 1)),
-                emissor: obrigatorio(p, &secao, "emissor")?,
-                cliente: obrigatorio(p, &secao, "cliente")?,
-                implantacoes,
-                autorizacao: obrigatorio(p, &secao, "autorizacao")?,
-                token: obrigatorio(p, &secao, "token")?,
-                jwks: texto(p, &secao, "jwks")?,
-                chave_publica: texto(p, &secao, "chave_publica")?.map(caminho),
-                audiencia_token: texto(p, &secao, "audiencia_token")?,
-            };
-            endereco_valido(&pl.autorizacao, "autorizacao")?;
-            endereco_valido(&pl.token, "token")?;
-            if let Some(j) = &pl.jwks {
-                endereco_valido(j, "jwks")?;
-            }
-            if pl.jwks.is_none() && pl.chave_publica.is_none() {
-                return Err(format!(
-                    "{secao} precisa de `jwks` (o endereço das chaves da plataforma) ou de `chave_publica`"
-                ));
-            }
-            plataformas.push(pl);
-        }
         let mut exercicios: Vec<ExercicioConfig> = Vec::new();
         for (i, e) in raiz
             .obter("exercicio")
@@ -260,14 +163,13 @@ impl Config {
                 arquivo: caminho(obrigatorio(e, &secao, "arquivo")?),
             });
         }
-        let exercicio_padrao = texto(f, nome_secao, "exercicio_padrao")?;
-        if let Some(p) = &exercicio_padrao {
-            if !exercicios.iter().any(|x| &x.id == p) {
-                return Err(format!(
-                    "`exercicio_padrao` = {p:?}, mas nenhum [[exercicio]] tem esse id"
-                ));
+        let corretores = match f.obter("corretores") {
+            None => corretores_padrao(),
+            Some(Toml::Inteiro(n)) if (1..=256).contains(n) => *n as usize,
+            Some(_) => {
+                return Err("`corretores` em [servidor] precisa ser um inteiro de 1 a 256".into())
             }
-        }
+        };
         let bancos = match f.obter("bancos") {
             None => Vec::new(),
             Some(Toml::Lista(v)) => v
@@ -309,26 +211,22 @@ impl Config {
             ia,
             endereco,
             escutar: texto(f, nome_secao, "escutar")?.unwrap_or_else(|| "127.0.0.1:8080".into()),
-            chave: match texto(f, nome_secao, "chave")? {
-                Some(c) => Some(caminho(c)),
-                None if plataformas.is_empty() => None,
-                None => Some(caminho("chaves/ferramenta.json".into())),
-            },
+            corretores,
             editor: caminho(texto(f, nome_secao, "editor")?.unwrap_or_else(|| "web/dist".into())),
             entregas: texto(f, nome_secao, "entregas")?.map(caminho),
             nome: texto(f, nome_secao, "nome")?.unwrap_or_else(|| "Gandr".into()),
-            exercicio_padrao,
-            plataformas,
             exercicios,
         })
     }
+}
 
-    /// A plataforma de um emissor (e do `client_id`, quando vem).
-    pub fn plataforma(&self, emissor: &str, cliente: Option<&str>) -> Option<&Plataforma> {
-        self.plataformas
-            .iter()
-            .find(|p| p.emissor == emissor && cliente.is_none_or(|c| c == p.cliente))
-    }
+/// Os núcleos da máquina menos um (pelo menos um), para sobrar um para o
+/// servidor atender os pedidos enquanto as correções rodam.
+pub fn corretores_padrao() -> usize {
+    std::thread::available_parallelism()
+        .map(|n| n.get().saturating_sub(1))
+        .unwrap_or(1)
+        .max(1)
 }
 
 /// Um `turmas.toml` de exemplo, comentado (`gandr turmas exemplo`).
@@ -340,6 +238,9 @@ pub const EXEMPLO: &str = r#"# Configuração do servidor de turmas do Gandr (ga
 endereco = "https://gandr.escola.edu.br"
 # onde o servidor escuta; o proxy repassa para cá
 escutar = "127.0.0.1:8080"
+# correções ao mesmo tempo; as outras entregas esperam a vez na fila
+# (padrão: os núcleos da máquina menos um)
+# corretores = 3
 # o editor web montado (sh web/montar.sh)
 editor = "web/dist"
 # cópia de cada resposta entregue (dá para rodar gandr similaridade nela)
@@ -364,52 +265,6 @@ arquivo = "exercicios/soma/exercicio.toml"
 # chave_ambiente = "GANDR_IA_CHAVE"
 "#;
 
-/// O `lti.toml` antigo, com uma plataforma LTI 1.3 (`gandr lti exemplo`).
-pub const EXEMPLO_LTI: &str = r#"# Configuração da ferramenta LTI 1.3 do Gandr (gandr lti servir --config lti.toml).
-# Guia passo a passo para o Moodle e o Canvas: docs/lti.md.
-
-[ferramenta]
-# endereço público, o do proxy reverso com HTTPS (nginx ou Caddy)
-endereco = "https://gandr.escola.edu.br"
-# onde o servidor escuta; o proxy repassa para cá
-escutar = "127.0.0.1:8080"
-# chave privada da ferramenta (gandr lti chaves); nunca compartilhe este arquivo
-chave = "chaves/ferramenta.json"
-# o editor web montado (sh web/montar.sh)
-editor = "web/dist"
-# cópia de cada resposta entregue (dá para rodar gandr similaridade nela)
-entregas = "entregas"
-# exercício de um lançamento que não diz qual é (opcional)
-# exercicio_padrao = "soma"
-# pasta do painel do professor: o painel.sqlite (turmas, entregas, provas) e
-# os exercícios criados pelo painel; nada sai deste servidor
-dados = "dados"
-# bancos de exercícios inteiros (cada exercicio.toml vira um exercício)
-# bancos = ["/opt/gandr/exercicios"]
-
-[[plataforma]]
-nome = "Moodle da escola"
-emissor = "https://moodle.escola.edu.br"
-cliente = "cole aqui o ID do cliente"
-implantacoes = ["1"]
-autorizacao = "https://moodle.escola.edu.br/mod/lti/auth.php"
-token = "https://moodle.escola.edu.br/mod/lti/token.php"
-jwks = "https://moodle.escola.edu.br/mod/lti/certs.php"
-
-[[exercicio]]
-id = "soma"
-arquivo = "exercicios/soma/exercicio.toml"
-
-# IA do painel para criar exercícios (opcional). Pela chave de API do provedor,
-# lida de uma variável de ambiente, ou por um Ollama da faculdade. A entrada
-# pela conta do plano (ChatGPT ou Claude) só existe no app de computador.
-# [ia]
-# provedor = "ollama"
-# modelo = "qwen2.5-coder:14b"
-# endereco = "http://127.0.0.1:11434"
-# chave_ambiente = "GANDR_IA_CHAVE"
-"#;
-
 #[cfg(test)]
 mod testes {
     use super::*;
@@ -418,52 +273,35 @@ mod testes {
     fn le_o_exemplo() {
         let c = Config::de_texto(EXEMPLO, Path::new("/srv/gandr")).unwrap();
         assert_eq!(c.endereco, "https://gandr.escola.edu.br");
-        assert_eq!(c.chave, None);
-        assert!(c.plataformas.is_empty());
         assert_eq!(c.dados, PathBuf::from("/srv/gandr/dados"));
         assert_eq!(c.exercicios[0].id, "soma");
-        assert!(Config::de_texto(
-            &format!("{EXEMPLO}\n[ferramenta]\nendereco = \"http://x\"\n"),
-            Path::new(".")
-        )
-        .unwrap_err()
-        .contains("use só [servidor]"));
+        assert!(c.corretores >= 1);
+        let tres = EXEMPLO.replace("# corretores = 3", "corretores = 3");
+        assert_eq!(
+            Config::de_texto(&tres, Path::new(".")).unwrap().corretores,
+            3
+        );
     }
 
     #[test]
-    fn le_o_exemplo_lti() {
-        let c = Config::de_texto(EXEMPLO_LTI, Path::new("/srv/gandr")).unwrap();
-        assert_eq!(c.endereco, "https://gandr.escola.edu.br");
-        assert_eq!(
-            c.chave,
-            Some(PathBuf::from("/srv/gandr/chaves/ferramenta.json"))
-        );
-        assert_eq!(c.plataformas[0].implantacoes, vec!["1".to_string()]);
-        assert_eq!(c.exercicios[0].id, "soma");
-        assert!(c.plataforma("https://moodle.escola.edu.br", None).is_some());
-        assert!(c
-            .plataforma("https://moodle.escola.edu.br", Some("outro"))
-            .is_none());
+    fn lti_antigo_explica_a_troca() {
+        let antigo = "[ferramenta]\nendereco = \"http://x\"\n\n[[plataforma]]\nnome = \"Moodle\"\n";
+        let e = Config::de_texto(antigo, Path::new(".")).unwrap_err();
+        assert!(e.contains("não usa mais o LTI"), "{e}");
     }
 
     #[test]
     fn erros_dizem_o_campo() {
-        let sem = |trecho: &str| EXEMPLO_LTI.replace(trecho, "");
+        let sem = |trecho: &str| EXEMPLO.replace(trecho, "");
         let erro = |t: &str| Config::de_texto(t, Path::new(".")).unwrap_err();
         assert!(
             erro(&sem("endereco = \"https://gandr.escola.edu.br\"\n")).contains("falta `endereco`")
         );
-        assert!(erro(&EXEMPLO_LTI.replace("jwks = ", "chave_secreta = "))
-            .contains("campo desconhecido `chave_secreta`"));
-        assert!(erro(&sem(
-            "jwks = \"https://moodle.escola.edu.br/mod/lti/certs.php\"\n"
-        ))
-        .contains("`jwks`"));
-        assert!(erro(&EXEMPLO_LTI.replace(
-            "# exercicio_padrao = \"soma\"",
-            "exercicio_padrao = \"outro\""
-        ))
-        .contains("nenhum [[exercicio]]"));
+        assert!(erro(&EXEMPLO.replace("editor = ", "editora = "))
+            .contains("campo desconhecido `editora`"));
+        assert!(
+            erro(&EXEMPLO.replace("# corretores = 3", "corretores = 0")).contains("`corretores`")
+        );
         assert!(erro("[servidor]\nendereco = \"ftp://x\"\n").contains("http://"));
         assert!(erro("[servidor]\n").contains("falta `endereco`"));
         assert!(erro("x = ").contains("linha 1"));

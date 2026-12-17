@@ -564,7 +564,7 @@
             <div class="prof-bloco prof-lista" data-surgir>
               <h3>Integrações</h3>
               <ul class="lista-fina">
-                <li><strong>Moodle, Canvas e Blackboard.</strong> O editor abre dentro da atividade por LTI 1.3, a nota vai para o livro de notas e o professor vê o painel da turma.</li>
+                <li><strong>Turmas próprias.</strong> <code>gandr turmas servir</code> sobe as turmas no servidor da faculdade: contas com e-mail e senha, código de entrada, atividades com prazo e tentativas, nota na hora e o painel da turma.</li>
                 <li><strong>VisuAlg e Portugol Studio.</strong> Arquivos <code>.alg</code> e <code>.por</code> rodam direto, com mais dez dialetos em português.</li>
                 <li><strong>Editores.</strong> Pacotes para VS Code, Neovim, JetBrains, Zed, Helix, Sublime Text e Emacs, pelo servidor de linguagem.</li>
                 <li><strong>Similaridade.</strong> <code>gandr similaridade</code> lista os pares de respostas parecidas, mesmo com variáveis renomeadas.</li>
@@ -574,15 +574,15 @@
 
           <div class="prof-painel">
             <div class="prof-painel-cabeca" data-surgir>
-              <h3>Painel da turma, dentro do Moodle</h3>
+              <h3>Painel da turma</h3>
               <p>
-                O professor abre a mesma atividade que o aluno e cai no painel. Notas, erros e entregas ficam num SQLite no
-                servidor da faculdade. As telas abaixo são de um Moodle 4.5 de teste com dez alunos.
+                O professor entra na turma com e-mail e senha e abre o painel. Notas, erros e entregas ficam num SQLite no
+                servidor da faculdade. As telas abaixo são de uma turma de exemplo com dez alunos.
               </p>
             </div>
             <figure class="tela prof-painel-turma" data-surgir>
               <div class="tela-moldura"><img loading="lazy" data-claro="painel-turma-claro" data-escuro="painel-turma-escuro" alt="Painel da turma: um aluno por linha e um exercício por coluna, com nota, tentativas e tempo até a primeira entrega" width="1440" height="900" /></div>
-              <figcaption><strong>Turma.</strong> A nota de cada aluno em cada exercício, a mesma do livro de notas do Moodle, com as tentativas e o tempo até a primeira entrega. Um clique no nome abre as entregas e o teste de mesa de cada uma.</figcaption>
+              <figcaption><strong>Turma.</strong> A nota de cada aluno em cada exercício, com as tentativas e o tempo até a primeira entrega. Um clique no nome abre as entregas e o teste de mesa de cada uma.</figcaption>
             </figure>
             <figure class="tela" data-surgir>
               <div class="tela-moldura"><img loading="lazy" data-claro="painel-travas-claro" data-escuro="painel-travas-escuro" alt="Onde a turma trava no número primo: o erro E3007 em 3 alunos, os testes ocultos que mais falham e a dica para os alunos travados" width="1440" height="900" /></div>
@@ -608,7 +608,7 @@
               <span class="roteiro-estado roteiro-pronto">pronto</span>
               <div>
                 <h3>Painel do professor</h3>
-                <p>Turma, onde ela trava, dicas para quem travou, exercícios novos conferidos pelo corretor e provas com janela de horário, tudo dentro da atividade do Moodle. O caminho inteiro é testado num Moodle 4.5 montado em contêineres.</p>
+                <p>Turma, onde ela trava, dicas para quem travou, exercícios novos conferidos pelo corretor e provas com janela de horário, aberto pela página da turma. Atividades com prazo, tentativas e desconto do atraso, com a nota na hora.</p>
               </div>
             </li>
             <li data-surgir>
@@ -705,7 +705,7 @@
               <h4>Projeto</h4>
               <a href="https://github.com/gabrielandre-math/gandr">GitHub</a>
               <a href="https://github.com/gabrielandre-math/gandr/blob/main/benchmarks/RESULTADOS.md">Desempenho</a>
-              <a href="https://github.com/gabrielandre-math/gandr/blob/main/docs/lti.md">LTI 1.3</a>
+              <a href="https://github.com/gabrielandre-math/gandr/blob/main/docs/turmas.md">Turmas</a>
             </div>
           </nav>
         </div>
