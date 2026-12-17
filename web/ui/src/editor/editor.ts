@@ -18,6 +18,7 @@ import { gandr } from './gandr';
 import { completarSemantico, semantica } from './semantica';
 import { digitacao } from './digitacao';
 import { acoesDoEditor, calhaDasCorrecoes, recursos } from './recursos';
+import { ancorar, explicarNaSelecao, type Flutuante } from './selecao';
 import type { Diagnostico } from '../estado';
 
 export interface Ganchos {
@@ -26,6 +27,10 @@ export interface Ganchos {
   aoMudarParadas?: () => void;
   aoMoverCursor: (linha: number, coluna: number, selecionados: number) => void;
   explicar: (codigo: string) => void;
+  /** Onde ficam o botão Explicar e o balão da explicação (editor/selecao.ts). */
+  aoFlutuar?: (f: Flutuante) => void;
+  /** Esc no editor sem botão na tela: fecha o balão, se houver (true: fechou). */
+  aoEsc?: () => boolean;
 }
 
 const PESO: Record<string, number> = { dica: 1, aviso: 2, erro: 3 };
@@ -286,6 +291,7 @@ function extensoes(): Extension[] {
     campoParadas,
     keymap.of([{ key: 'F9', run: (v) => { alternarNaLinha(v, v.state.selection.main.head); return true; } }]),
     regua,
+    explicarNaSelecao({ aoFlutuar: (f) => ganchos?.aoFlutuar?.(f), aoEsc: () => ganchos?.aoEsc?.() ?? false }),
     digitacao(),
     frases,
     EditorView.contentAttributes.of({ 'aria-label': 'Código do programa', spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off' }),
@@ -329,6 +335,18 @@ export function selecao(): { texto: string; linha: number } | null {
   const { from, to } = view.state.selection.main;
   if (from === to) return null;
   return { texto: view.state.sliceDoc(from, to), linha: view.state.doc.lineAt(from).number };
+}
+
+/** Marca a seleção como o trecho que a IA vai explicar: o balão fica junto dele e o botão some. */
+export function ancorarSelecao() {
+  if (!view) return;
+  const { from, to } = view.state.selection.main;
+  view.dispatch({ effects: ancorar.of(from === to ? null : { from, to }) });
+}
+
+/** Tira a marca do trecho explicado. */
+export function soltarAncora() {
+  view?.dispatch({ effects: ancorar.of(null) });
 }
 
 /** Troca o arquivo do editor (sem disparar aoMudar). */
@@ -465,5 +483,6 @@ export function corrigirAqui() {
 }
 
 export { ligarDicasNoCodigo } from './recursos';
+export type { Flutuante } from './selecao';
 
 export { ligarSemantica, mudancasDe, type Semantica, type TrocaLsp, type IntervaloLsp } from './semantica';

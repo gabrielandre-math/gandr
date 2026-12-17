@@ -122,7 +122,17 @@ const pacote = await build({
       import { Rodape } from './componentes/Rodape';
       import { Dialogos } from './componentes/Dialogos';
       import * as Dica from '@radix-ui/react-tooltip';
+      import { montarEditor, editor, novoEstado, trocarEstado } from './editor/editor';
+      import { ExplicarSelecao } from './componentes/ExplicarSelecao';
       window.__c = c;
+      window.__editor = editor;
+      window.__montarEditor = (el, camada, texto) => {
+        montarEditor(el, c.ganchosDoEditor);
+        trocarEstado(novoEstado(texto));
+        const r = createRoot(camada);
+        flushSync(() => r.render(h(ExplicarSelecao)));
+        return editor();
+      };
       window.__ia = ia;
       window.__estado = useEstado;
       window.__montar = (el, caixa) => {
@@ -162,6 +172,15 @@ function janela() {
   w.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
   w.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} };
   w.Worker = class { constructor() { throw new Error('sem Worker no teste'); } };
+  // jsdom não mede texto: as posições vêm zeradas, o que basta para o editor
+  w.document.createRange = () => {
+    const r = new w.Range();
+    r.getBoundingClientRect = () => ({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 });
+    r.getClientRects = () => ({ length: 0, item: () => null, [Symbol.iterator]: [][Symbol.iterator] });
+    return r;
+  };
+  w.Range.prototype.getClientRects = () => ({ length: 0, item: () => null, [Symbol.iterator]: [][Symbol.iterator] });
+  w.Range.prototype.getBoundingClientRect = () => ({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 });
   const rede = { chamadas: [] };
   // Só conta o que sai da página: os arquivos do próprio editor (gandr.wasm) ficam de fora.
   w.fetch = async (url, op) => {
@@ -329,6 +348,97 @@ const ligarIa = (w) => w.__c.mudarPreferencias({ iaLigada: true, iaProvedor: 'op
   const fonte = readFileSync(join(web, 'ui', 'src', 'controle.ts'), 'utf8');
   confere(/if \(dados\.modo_prova\) ligarModoProva\(dados\.titulo\)/.test(fonte), 'abrirExercicio liga o modo prova pelo exercicio.toml');
   confere(/\/\/ ia: desligada \(modo prova\)/.test(fonte), 'a resposta entregue registra que a IA estava desligada');
+}
+
+// O botão Explicar junto da seleção e o balão ao lado do trecho.
+{
+  const { w, rede } = janela();
+  const d = w.document;
+  const est = w.__estado;
+  await espera(20);
+  d.body.insertAdjacentHTML('beforeend', '<div id="ed"></div><div id="camada"></div>');
+  const v = w.__montarEditor(d.getElementById('ed'), d.getElementById('camada'), 'var total = 3\nescreva("Total: " + total)\nvar   a = 1\n');
+  v.focus();
+  const botao = () => d.getElementById('btExplicarSelecao');
+  const selecionar = (anchor, head) => v.dispatch({ selection: { anchor, head }, userEvent: 'select.pointer' });
+  const assentar = () => espera(450);
+
+  selecionar(0, 9);
+  await assentar();
+  confere(est.getState().flutuante?.botao && !botao(), 'com a IA desligada o editor mede, mas o botão não existe', est.getState().flutuante);
+
+  ligarIa(w);
+  await w.__ia.guardarChave('openai', 'sk-teste-1111');
+  selecionar(0, 13);
+  await espera(160);
+  confere(!botao(), 'logo depois de selecionar o botão ainda não aparece (a seleção precisa assentar)');
+  await assentar();
+  confere(botao() && /Explicar/.test(botao().textContent), 'com a IA ligada, a seleção assentada mostra o botão Explicar', d.getElementById('camada').innerHTML.slice(0, 300));
+  confere(botao()?.dataset.lado === 'abaixo', 'seleção feita para baixo: o botão fica embaixo da ponta');
+  selecionar(13, 0);
+  await assentar();
+  confere(botao()?.dataset.lado === 'acima', 'seleção feita para cima: o botão fica em cima');
+
+  selecionar(4, 6);
+  await assentar();
+  confere(!botao(), 'duas letras são seleção acidental: nada aparece');
+  selecionar(43, 46);
+  await assentar();
+  confere(!botao(), 'só espaços também não contam', JSON.stringify(v.state.sliceDoc(43, 46)));
+  const EditorSelection = v.state.selection.constructor;
+  v.dispatch({ selection: EditorSelection.create([EditorSelection.range(0, 3), EditorSelection.range(14, 21)]) });
+  await assentar();
+  confere(!botao(), 'várias seleções (vários cursores) não mostram o botão');
+
+  // arrastando o mouse: só aparece depois que o botão do mouse sobe
+  v.contentDOM.dispatchEvent(new w.MouseEvent('mousedown', { button: 0, bubbles: true }));
+  selecionar(0, 13);
+  await assentar();
+  confere(!botao(), 'enquanto o mouse está apertado o botão não aparece');
+  d.dispatchEvent(new w.MouseEvent('mouseup', { button: 0, bubbles: true }));
+  selecionar(0, 13);
+  await assentar();
+  confere(botao(), 'quando o mouse sobe e a seleção assenta, o botão aparece');
+
+  v.dispatch({ changes: { from: v.state.doc.length, insert: 'x' }, userEvent: 'input.type' });
+  await espera(20);
+  confere(est.getState().flutuante.botao === null, 'digitar esconde o botão na hora');
+  await espera(200);
+  confere(!botao(), 'e ele sai da tela');
+  selecionar(0, 13);
+  await assentar();
+  v.contentDOM.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  await espera(20);
+  confere(est.getState().flutuante.botao === null && v.state.selection.main.to === 13, 'Esc esconde o botão e mantém a seleção');
+  await espera(200);
+
+  selecionar(0, 13);
+  await assentar();
+  const antes = rede.chamadas.length;
+  botao().dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  await espera(250);
+  const r = est.getState().iaResposta;
+  confere(rede.chamadas.length === antes + 1, 'o clique em Explicar faz um pedido', rede.chamadas.length - antes);
+  confere(r && r.lugar === 'Editor' && r.tipo === 'trecho' && r.estado === 'pronto', 'a explicação vem para o editor, não para Problemas', r);
+  confere(JSON.parse(rede.chamadas.at(-1).op.body).messages[1].content.includes('var total = 3'), 'o pedido leva o trecho selecionado');
+  confere(d.getElementById('balaoExplicacao')?.querySelector('#respostaIa') && /Qual função/.test(d.getElementById('balaoExplicacao').textContent), 'a resposta abre no balão junto do trecho', d.getElementById('camada').innerHTML.slice(0, 400));
+  confere(est.getState().flutuante?.ancora && !botao(), 'o balão fica preso ao trecho e o botão sai da frente', est.getState().flutuante);
+  confere(v.state.selection.main.from === 0 && v.state.selection.main.to === 13, 'a seleção continua a mesma depois do clique');
+  v.dispatch({ changes: { from: 0, insert: '// nota\n' } });
+  await espera(40);
+  confere(d.getElementById('balaoExplicacao') && est.getState().flutuante.ancora, 'escrever acima do trecho não fecha o balão (ele acompanha o trecho)');
+  v.contentDOM.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  await espera(40);
+  confere(est.getState().iaResposta === null && !d.getElementById('balaoExplicacao'), 'Esc fecha o balão');
+
+  // modo prova: nem botão nem balão, e nada sai
+  w.__ia.ligarModoProva('Prova');
+  selecionar(8, 21);
+  await assentar();
+  const antesProva = rede.chamadas.length;
+  await w.__c.explicarTrechoComIa();
+  await espera(40);
+  confere(!botao() && !d.getElementById('balaoExplicacao') && rede.chamadas.length === antesProva, 'no modo prova não há botão, nem balão, nem pedido');
 }
 
 console.log(`${total - falhas} de ${total} conferências passaram`);
