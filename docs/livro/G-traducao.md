@@ -276,8 +276,9 @@ antes de traduzir.
 - **Caractere.** No Java, `caractere` vira `char`, que guarda uma unidade
   de 16 bits: um emoji não cabe num `char`.
 - **Recursos do ambiente de ensino** (`medir`, `contar operações`,
-  `desenhar`, o módulo `testes`) não existem nas outras linguagens: a
-  tradução recusa com E4001, explicando o motivo. Os módulos `estruturas` e
+  `desenhar`) não existem nas outras linguagens: a tradução recusa com
+  E4001, explicando o motivo. O módulo `testes` vai junto para o Java, com
+  a mesma saída; no Python e no JavaScript ele também dá E4001. Os módulos `estruturas` e
   `algoritmos` são traduzidos junto para Java (sem os desenhos) e dão E4002
   no Python e no JavaScript. Com `--forçar`, cada uso vira um comentário e o resto é
   traduzido.
