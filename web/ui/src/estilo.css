@@ -1093,6 +1093,57 @@ kbd,
 .cm-cursor {
   border-left: 2px solid var(--verde) !important;
 }
+
+/* Ao digitar (preferência "Animar o que você digita"): a letra nova sobe 1,5 px
+   e aparece com um brilho verde curto (240 ms, o mesmo DURACAO_TINTA de
+   editor/digitacao.ts); o cursor desliza até a posição nova e pisca suave, sem
+   apagar de uma vez. Nada disso roda com movimento reduzido. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-digitar='animado'] .cm-tinta {
+    animation: tinta-surge 0.24s cubic-bezier(0.2, 0.8, 0.25, 1) both;
+  }
+  [data-digitar='animado'] .cm-tinta-sobe {
+    display: inline-block;
+    animation-name: tinta-sobe;
+  }
+  [data-digitar='animado'] .cm-cursor-primary {
+    transition: left 0.08s cubic-bezier(0.25, 0.8, 0.3, 1), top 0.08s cubic-bezier(0.25, 0.8, 0.3, 1);
+  }
+  [data-digitar='animado'] .cm-editor.cm-focused > .cm-scroller > .cm-cursorLayer {
+    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1) !important;
+  }
+}
+@keyframes tinta-surge {
+  from {
+    opacity: 0.2;
+    text-shadow: 0 0 0.55em color-mix(in srgb, var(--verde) 65%, transparent);
+  }
+  55% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    text-shadow: 0 0 0 transparent;
+  }
+}
+@keyframes tinta-sobe {
+  from {
+    opacity: 0.2;
+    transform: translateY(1.5px);
+    text-shadow: 0 0 0.55em color-mix(in srgb, var(--verde) 65%, transparent);
+  }
+  55% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    text-shadow: 0 0 0 transparent;
+  }
+}
+[data-movimento='reduzido'] .cm-cursor-primary {
+  transition: none;
+}
 .cm-activeLine {
   background: var(--linha-atual);
 }
@@ -5692,6 +5743,12 @@ textarea.insp-entrada {
   font-size: 12.5px;
   line-height: 1.5;
   color: var(--texto-3);
+}
+.grupo-chaves > .nota-pref {
+  margin: -2px 0 4px;
+}
+.volume-digitacao {
+  padding: 4px 0 2px;
 }
 .nota-pref code {
   font: 11.5px var(--mono);
