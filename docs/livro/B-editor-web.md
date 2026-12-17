@@ -70,8 +70,12 @@ fixos, sem conversa livre.
 
 - **Explicar com IA**, embaixo da caixa de erro e da explicação do Gandr em
   Problemas: o que o erro quer dizer neste programa.
-- **Explicar trecho** (no rodapé, com texto selecionado, ou Alt+E): o que
-  aquelas linhas fazem.
+- **Explicar**, junto da seleção: selecione um trecho com pelo menos três
+  letras e, quando o mouse sobe, aparece o botão Explicar na ponta da
+  seleção. A explicação abre num balão ao lado das linhas e acompanha o
+  trecho enquanto você escreve; Esc fecha. O botão some ao digitar, ao mexer
+  na seleção e com Esc, e não aparece com várias seleções. Alt+E, o
+  Explicar trecho do rodapé e a paleta fazem o mesmo.
 - **Pedir uma dica**, no painel do exercício: o próximo passo, sem a
   resposta.
 

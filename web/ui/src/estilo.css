@@ -1070,6 +1070,10 @@ kbd,
   flex: none;
 }
 
+.codigo-caixa {
+  height: 100%;
+  position: relative;
+}
 .codigo {
   height: 100%;
   position: relative;
@@ -6802,4 +6806,71 @@ textarea.insp-entrada {
 .simbolo-linha {
   font: 500 11.5px var(--mono);
   font-variant-numeric: tabular-nums;
+}
+
+/* ===== Explicar junto da seleção ============================================================ */
+
+/* O botão aponta para a seleção pelo canto menos arredondado, como os balões do Gandr. */
+.explicar-selecao {
+  position: absolute;
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 6px 0 11px;
+  border: 0;
+  border-radius: 4px 10px 10px 10px;
+  background: var(--tinta);
+  color: #f4f2ee;
+  font: 600 12px/1 var(--fonte);
+  box-shadow: var(--sombra-2);
+  white-space: nowrap;
+}
+.explicar-selecao[data-lado='acima'] {
+  border-radius: 10px 10px 10px 4px;
+}
+.explicar-selecao kbd {
+  height: 18px;
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.72);
+}
+.explicar-selecao:hover {
+  background: color-mix(in srgb, var(--tinta) 88%, var(--verde));
+}
+[data-tema='escuro'] .explicar-selecao {
+  background: #f4f2ee;
+  color: #161614;
+}
+[data-tema='escuro'] .explicar-selecao kbd {
+  background: rgba(22, 22, 20, 0.06);
+  border-color: rgba(22, 22, 20, 0.14);
+  color: rgba(22, 22, 20, 0.6);
+}
+[data-tema='escuro'] .explicar-selecao:hover {
+  background: #ffffff;
+}
+
+.balao-explicacao {
+  position: absolute;
+  z-index: 31;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 4px 14px 14px 14px;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  box-shadow: var(--sombra-3);
+}
+.balao-explicacao[data-lado='acima'] {
+  border-radius: 14px 14px 14px 4px;
+}
+.balao-explicacao .resposta-ia {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  padding: 12px 14px 10px;
 }
