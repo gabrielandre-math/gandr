@@ -1,4 +1,4 @@
-//! `gandr traduzir arquivo.gandr --para python|javascript [--saida pasta] [--forçar]`.
+//! `gandr traduzir arquivo.gandr --para python|javascript|java [--saida pasta] [--forçar]`.
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -39,11 +39,13 @@ pub fn cmd_traduzir_para(args: &[String]) -> ExitCode {
         return ExitCode::from(64);
     };
     let Some(nome_alvo) = alvo else {
-        eprintln!("erro: --para precisa da linguagem: python ou javascript");
+        eprintln!("erro: --para precisa da linguagem: python, javascript ou java");
         return ExitCode::from(64);
     };
     let Some(t) = tradutor(&nome_alvo) else {
-        eprintln!("erro: não sei traduzir para {nome_alvo:?}; as opções são python e javascript");
+        eprintln!(
+            "erro: não sei traduzir para {nome_alvo:?}; as opções são python, javascript e java"
+        );
         return ExitCode::from(64);
     };
     let caminho = Path::new(&arquivo);
@@ -115,14 +117,24 @@ pub fn cmd_traduzir_para(args: &[String]) -> ExitCode {
         .map(|p| p.caminho.clone())
         .unwrap_or_default();
     eprintln!(
-        "traduzido para {} em {destino} ({} arquivos; rode com: {} {principal})",
+        "traduzido para {} em {destino} ({} arquivos; rode com: {})",
         t.nome(),
         r.traducao.arquivos.len(),
-        if t.extensao() == "py" {
-            "python3"
-        } else {
-            "node"
-        }
+        como_rodar(t.extensao(), &principal)
     );
     ExitCode::SUCCESS
+}
+
+/// O comando que roda a tradução, dentro da pasta de saída.
+fn como_rodar(extensao: &str, principal: &str) -> String {
+    let classe = Path::new(principal)
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    match extensao {
+        "py" => format!("python3 {principal}"),
+        "java" => format!("javac -encoding UTF-8 *.java && java {classe}"),
+        "cs" => "dotnet run".to_string(),
+        _ => format!("node {principal}"),
+    }
 }
