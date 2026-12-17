@@ -32,6 +32,7 @@ import {
   apagar,
   limites,
   juntar,
+  juntarAuto,
   conteinerPara,
   tamanhoPedido,
 } from './modelo';
@@ -383,6 +384,7 @@ export function EditorUml({ tipo, seletor }: { tipo: string; seletor: ReactNode 
       setFalha({ erro: `O núcleo devolveu um diagrama que não pôde ser lido: ${(e as Error).message}`, erros: [] });
       return;
     }
+    if (tipo === 'classes') c.marcarClassesGeradas(novo);
     const antes = dRef.current;
     const juntado = juntar(antes, novo);
     if (!antes.nos.length) enquadrar.current = true;
@@ -400,6 +402,23 @@ export function EditorUml({ tipo, seletor }: { tipo: string; seletor: ReactNode 
     );
     aplicar(juntado, antes);
   }, [gerando, tipo, foco, aplicar]);
+
+  // ----- classes automáticas: ao executar, salvar e abrir a aba (controle.atualizarClasses) -----
+  useEffect(() => {
+    if (tipo !== 'classes') return;
+    c.receberClasses((novo, gerados) => {
+      if (temporizador.current) gravarAgora();
+      const antes = dRef.current;
+      const juntado = juntarAuto(antes, novo, gerados);
+      if (gravar(juntado) === gravar(antes)) return;
+      if (!antes.nos.length) enquadrar.current = true;
+      setSel((s) => s.filter((id) => juntado.nos.some((n) => n.id === id) || juntado.ligacoes.some((g) => g.id === id)));
+      setFalha(null);
+      aplicar(juntado, antes);
+    });
+    void c.atualizarClasses();
+    return () => c.receberClasses(null);
+  }, [tipo, aplicar, gravarAgora]);
 
   // ----- arquivos ---------------------------------------------------------------------------
   const nomeArquivo = (ext: string) => `${tipo.replace(/_/g, '-')}.${ext}`;
