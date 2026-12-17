@@ -31,7 +31,7 @@ fn funcoes_java() -> &'static std::collections::HashSet<String> {
 impl<'a> Emissor<'a> {
     /// O apoio do alvo tem esta função ou este método? No Java vale a lista
     /// das funções de `Gandr.java`, que vai além da comum aos três apoios.
-    fn tem_apoio(&self, nome: &str) -> bool {
+    pub(crate) fn tem_apoio(&self, nome: &str) -> bool {
         implementada(nome)
             || (self.java() && funcoes_java().contains(&funcao_metodo(nome).replace('.', "_")))
     }
@@ -42,7 +42,25 @@ impl<'a> Emissor<'a> {
 
     /// Um argumento para um parâmetro do apoio (sempre em caixa: o apoio é genérico).
     fn arg_apoio(&mut self, x: &Expr) -> String {
-        self.ecx(x)
+        // uma classe usada como valor (como em `afirmar.lança(f, ErroDeSaldo)`)
+        if self.java() {
+            if let ExprK::Nome(n) = &x.tipo {
+                let local = matches!(self.a.refs.get(&x.id), Some(Ref::Local(_)));
+                if !local
+                    && (self.classes.contains_key(n.as_str()) || ERROS_JAVA.contains(&n.as_str()))
+                {
+                    return format!("{}.class", self.nome_classe(n));
+                }
+            }
+        }
+        let c = self.ecx(x);
+        // uma função anônima solta como `Object` precisa do tipo
+        if self.java() && matches!(x.tipo, ExprK::Lambda(_)) {
+            let tx = self.tipo(x);
+            let tc = self.tjc(&tx);
+            return format!("(({tc}) {c})");
+        }
+        c
     }
 
     /// Os argumentos, com `null` no lugar dos ausentes do meio e sem os do fim.
@@ -70,6 +88,10 @@ impl<'a> Emissor<'a> {
             a.push(p);
         }
         a.extend(self.args_apoio(v));
+        // um `null` sozinho num `Object...` viraria o próprio vetor de argumentos
+        if self.java() && a.len() == 1 && a[0] == "null" {
+            a[0] = "(Object) null".into();
+        }
         Cod::prim(format!("{}({})", self.apoio(f), a.join(", ")))
     }
 
@@ -305,3 +327,18 @@ impl<'a> Emissor<'a> {
         }
     }
 }
+
+/// As classes de erro da biblioteca, que o apoio do Java define.
+const ERROS_JAVA: &[&str] = &[
+    "Erro",
+    "ErroDeValor",
+    "ErroDeTipo",
+    "ErroDeÍndice",
+    "ErroDeChave",
+    "ErroDeConversão",
+    "ErroAritmético",
+    "ErroDeNulo",
+    "ErroDeArquivo",
+    "ErroDeAsserção",
+    "ErroNãoImplementado",
+];

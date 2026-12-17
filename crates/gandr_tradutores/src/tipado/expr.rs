@@ -2743,7 +2743,10 @@ impl<'a> Emissor<'a> {
             let c = self.sem_traducao(nome, motivo, e.span);
             return Cod::prim(format!("null /* {c} */"));
         }
-        if nome.starts_with("testes.") || nome.starts_with("teste.") || nome.starts_with("afirmar.")
+        if (nome.starts_with("testes.")
+            || nome.starts_with("teste.")
+            || nome.starts_with("afirmar."))
+            && !(java && self.tem_apoio(nome))
         {
             let c = self.sem_traducao(
                 nome,
