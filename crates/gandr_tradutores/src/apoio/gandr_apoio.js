@@ -2007,6 +2007,66 @@ export function vetor_agrupar(v, chave) {
   }
   return d;
 }
+export const vetor_agruparPor = (v, chave) => vetor_agrupar(v, chave);
+export const vetor_distintos = (v) => vetor_únicos(v);
+export function vetor_distintosPor(v, chave) {
+  const r = [];
+  const vistos = [];
+  for (const x of v) {
+    const k = chave(x);
+    if (!vistos.some((y) => igual(y, k))) {
+      vistos.push(k);
+      r.push(x);
+    }
+  }
+  return r;
+}
+export const vetor_união = (v, outro) => vetor_únicos([...v, ...outro]);
+export const vetor_interseção = (v, outro) => vetor_únicos(v.filter((x) => outro.some((y) => igual(x, y))));
+export const vetor_exceto = (v, outro) => vetor_únicos(v.filter((x) => !outro.some((y) => igual(x, y))));
+export function vetor_ordenadoPor(v, chave) {
+  const c = _comparador(null);
+  return [...v].sort((a, b) => c(chave(a), chave(b)));
+}
+export function vetor_ordenadoPorDecrescente(v, chave) {
+  const c = _comparador(null);
+  return [...v].sort((a, b) => c(chave(b), chave(a)));
+}
+function _quantidade(n, nome) {
+  if (n < 0) throw new ErroDeValor(`${nome}: a quantidade não pode ser negativa, mas é ${n}`);
+  return Number(n);
+}
+export const vetor_pegar = (v, n) => v.slice(0, _quantidade(n, "pegar"));
+export const vetor_pular = (v, n) => v.slice(_quantidade(n, "pular"));
+function _prefixo(v, f) {
+  let n = 0;
+  while (n < v.length && f(v[n])) n++;
+  return n;
+}
+export const vetor_pegarEnquanto = (v, f) => v.slice(0, _prefixo(v, f));
+export const vetor_pularEnquanto = (v, f) => v.slice(_prefixo(v, f));
+export const vetor_máximoPor = (v, chave) => _extremo([v], chave, true);
+export const vetor_mínimoPor = (v, chave) => _extremo([v], chave, false);
+export const vetor_contarQuando = (v, f) => BigInt(v.filter((x) => f(x)).length);
+export const vetor_achatar = (v) => v.flatMap((x) => (Array.isArray(x) ? x : [x]));
+export function vetor_mapearEAchatar(v, f) {
+  const r = [];
+  for (const x of v) {
+    const y = f(x);
+    if (!Array.isArray(y)) throw new ErroDeTipo("mapearEAchatar: a função precisa devolver um vetor, mas recebeu " + tipo_de(y));
+    r.push(...y);
+  }
+  return r;
+}
+export function vetor_paraDicionário(v, chave, valor = null) {
+  const d = new Dicionario();
+  for (const x of v) {
+    const k = chave(x);
+    if (d.has(k)) throw new ErroDeValor("paraDicionário: a chave `" + texto(k) + "` aparece mais de uma vez");
+    d.set(k, valor ? valor(x) : x);
+  }
+  return d;
+}
 export function vetor_janelas(v, n) {
   const r = [];
   for (let i = 0; i + Number(n) <= v.length; i++) r.push(v.slice(i, i + Number(n)));

@@ -1,0 +1,4 @@
+var v: inteiro[] = [1, 2];
+escreva(v.Where(x => x > 1));
+escreva(v.GroupBy(x => x));
+escreva(v.sum());

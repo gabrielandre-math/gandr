@@ -76,3 +76,54 @@ pub fn estrangeira(palavra: &str) -> Option<Estrangeira> {
         _ => return None,
     })
 }
+
+/// Nome de método de outra linguagem (LINQ do C#, streams do Java, Python e
+/// JavaScript) com o método do Gandr que faz o mesmo. A verificação usa a
+/// tabela quando um método não existe: `v.Where(...)` sugere `v.filtrar(...)`.
+pub fn metodo_estrangeiro(nome: &str) -> Option<&'static str> {
+    Some(match nome.to_lowercase().as_str() {
+        "where" | "filter" => "filtrar",
+        "select" | "map" => "mapear",
+        "selectmany" | "flatmap" => "mapearEAchatar",
+        "flat" | "flatten" => "achatar",
+        "orderby" | "sorted" | "sortedby" | "tosorted" => "ordenadoPor",
+        "orderbydescending" => "ordenadoPorDecrescente",
+        "sort" | "sortby" => "ordenar",
+        "groupby" | "groupingby" => "agruparPor",
+        "distinct" | "unique" => "distintos",
+        "distinctby" => "distintosPor",
+        "take" | "limit" => "pegar",
+        "skip" | "drop" => "pular",
+        "takewhile" => "pegarEnquanto",
+        "skipwhile" | "dropwhile" => "pularEnquanto",
+        "maxby" => "máximoPor",
+        "minby" => "mínimoPor",
+        "count" => "contarQuando",
+        "union" => "união",
+        "intersect" | "intersection" => "interseção",
+        "except" | "difference" => "exceto",
+        "todictionary" | "tomap" => "paraDicionário",
+        "any" | "some" | "anymatch" => "algum",
+        "all" | "every" | "allmatch" => "todos",
+        "aggregate" | "reduce" | "fold" => "reduzir",
+        "sum" => "somar",
+        "max" => "máximo",
+        "min" => "mínimo",
+        "average" => "média",
+        "first" => "primeiro",
+        "last" => "último",
+        "firstordefault" | "find" | "findfirst" => "encontrar",
+        "findindex" => "encontrarÍndice",
+        "contains" | "includes" => "contém",
+        "indexof" => "índice",
+        "reverse" | "reversed" => "inverter",
+        "zip" => "zipar",
+        "chunk" => "pedaços",
+        "concat" => "concatenar",
+        "tolist" | "toarray" | "copy" => "copiar",
+        "foreach" => "paraCada",
+        "add" | "push" | "append" => "adicionar",
+        "join" | "joining" => "juntar",
+        _ => return None,
+    })
+}

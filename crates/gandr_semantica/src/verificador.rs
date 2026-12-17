@@ -3926,7 +3926,11 @@ impl<'c> Verificador<'c> {
             let mut d =
                 Diagnostico::erro("E2009", format!("{} não tem o método `{nome}`", rec.nome()))
                     .em(span_nome, "método desconhecido");
-            if let Some(s) = mais_parecido(nome, opcoes.iter().copied()) {
+            let do_gandr = gandr_sintaxe::estrangeiras::metodo_estrangeiro(nome)
+                .filter(|g| opcoes.contains(g));
+            if let Some(g) = do_gandr {
+                d = d.sugerindo(format!("em Gandr este método se chama `{g}`"));
+            } else if let Some(s) = mais_parecido(nome, opcoes.iter().copied()) {
                 d = d.sugerindo(format!("você quis dizer `{s}`?"));
             } else {
                 d = d.com_nota(format!("métodos de {}: {}", rec.nome(), opcoes.join(", ")));

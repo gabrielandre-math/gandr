@@ -331,6 +331,79 @@ escreva(c1(), c2());
 3 1
 ```
 
+**Consultas em cadeia.** Os métodos de vetor que recebem uma função
+devolvem um vetor novo, então dá para encadear uma consulta inteira, como no
+LINQ do C# e nas streams do Java:
+
+```gandr
+classe Aluno {
+    nome: texto;
+    turma: texto;
+    nota: real;
+
+    construtor(nome: texto, turma: texto, nota: real) {
+        isto.nome = nome;
+        isto.turma = turma;
+        isto.nota = nota;
+    }
+}
+
+var alunos = [
+    novo Aluno("Ana", "A", 9.5),
+    novo Aluno("Bruno", "B", 6.0),
+    novo Aluno("Carla", "A", 7.5),
+    novo Aluno("Davi", "B", 8.0),
+    novo Aluno("Eva", "A", 5.5)
+];
+
+var aprovados = alunos
+    .filtrar(a => a.nota >= 7)
+    .ordenadoPorDecrescente(a => a.nota)
+    .mapear(a => a.nome);
+escreva(aprovados);
+
+var porTurma = alunos.agruparPor(a => a.turma);
+para cada turma em porTurma.chaves() {
+    var notas = porTurma[turma].mapear(a => a.nota);
+    escreva(turma, notas.média());
+}
+
+escreva(alunos.máximoPor(a => a.nota).nome);
+escreva(alunos.contarQuando(a => a.nota < 7), "abaixo de 7");
+escreva(alunos.mapear(a => a.turma).distintos());
+```
+
+```saida
+["Ana", "Davi", "Carla"]
+A 7.5
+B 7.0
+Ana
+2 abaixo de 7
+["A", "B"]
+```
+
+| C# (LINQ) | Java (streams) | Gandr |
+|---|---|---|
+| `Where` | `filter` | `filtrar` |
+| `Select` | `map` | `mapear` |
+| `SelectMany` | `flatMap` | `mapearEAchatar` |
+| `OrderBy`, `OrderByDescending` | `sorted` | `ordenadoPor`, `ordenadoPorDecrescente` |
+| `GroupBy` | `groupingBy` | `agruparPor` |
+| `Distinct`, `DistinctBy` | `distinct` | `distintos`, `distintosPor` |
+| `Take`, `Skip` | `limit`, `skip` | `pegar`, `pular` |
+| `TakeWhile`, `SkipWhile` | `takeWhile`, `dropWhile` | `pegarEnquanto`, `pularEnquanto` |
+| `MaxBy`, `MinBy` | `max`, `min` com comparador | `máximoPor`, `mínimoPor` |
+| `Count(f)` | `filter(f).count()` | `contarQuando` |
+| `Any`, `All` | `anyMatch`, `allMatch` | `algum`, `todos` |
+| `Union`, `Intersect`, `Except` | sem equivalente direto | `união`, `interseção`, `exceto` |
+| `ToDictionary` | `toMap` | `paraDicionário` |
+| `Aggregate` | `reduce` | `reduzir` |
+
+`ordenadoPor` devolve uma cópia ordenada; `ordenarPor` ordena o próprio vetor.
+Se você escrever o nome do C# ou do Java, o verificador diz qual é o do Gandr:
+`v.Where(...)` dá E2009 com a sugestão `filtrar`, e o editor troca com um
+clique.
+
 ## Exercícios resolvidos
 
 **R17.1** Uma folha de pagamento com tipos diferentes de funcionários,

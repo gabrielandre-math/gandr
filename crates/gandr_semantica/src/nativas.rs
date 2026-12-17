@@ -989,6 +989,30 @@ metodos! {
     Vetor."buscaBinária" => "(item: T): inteiro?", "Posição do elemento num vetor já ordenado, em O(log n), ou nulo.";
     Vetor."únicos" => "(): T[]", "Os elementos sem repetição, na ordem em que aparecem.";
     Vetor."agrupar" => "(chave: função(T): K): dicionário<K, T[]>", "Dicionário da chave para os elementos que a têm.";
+    Vetor."agruparPor" => "(chave: função(T): K): dicionário<K, T[]>",
+        "Dicionário da chave para os elementos que a têm, na ordem em que aparecem (o GroupBy do C#).";
+    Vetor."distintos" => "(): T[]", "Os elementos sem repetição, na ordem em que aparecem (o Distinct do C#).";
+    Vetor."distintosPor" => "(chave: função(T): K): T[]",
+        "O primeiro elemento de cada chave, na ordem em que aparecem: pessoas.distintosPor(p => p.cidade).";
+    Vetor."união" => "(outro: T[]): T[]", "Os elementos dos dois vetores, sem repetição.";
+    Vetor."interseção" => "(outro: T[]): T[]", "Os elementos que também estão em `outro`, sem repetição.";
+    Vetor."exceto" => "(outro: T[]): T[]", "Os elementos que não estão em `outro`, sem repetição.";
+    Vetor."ordenadoPor" => "(chave: função(T): U): T[]",
+        "Cópia ordenada pela chave, sem mexer no vetor (estável): notas.ordenadoPor(n => n.valor).";
+    Vetor."ordenadoPorDecrescente" => "(chave: função(T): U): T[]",
+        "Cópia ordenada pela chave, da maior para a menor (estável).";
+    Vetor."pegar" => "(n: inteiro): T[]", "Os `n` primeiros elementos (todos, se houver menos).";
+    Vetor."pular" => "(n: inteiro): T[]", "O vetor sem os `n` primeiros elementos.";
+    Vetor."pegarEnquanto" => "(f: função(T): lógico): T[]", "Os elementos do começo enquanto f devolve verdadeiro.";
+    Vetor."pularEnquanto" => "(f: função(T): lógico): T[]", "O vetor a partir do primeiro elemento em que f devolve falso.";
+    Vetor."máximoPor" => "(chave: função(T): U): T", "O elemento de maior chave (o primeiro, se houver empate).";
+    Vetor."mínimoPor" => "(chave: função(T): U): T", "O elemento de menor chave (o primeiro, se houver empate).";
+    Vetor."contarQuando" => "(f: função(T): lógico): inteiro", "Quantos elementos fazem f devolver verdadeiro.";
+    Vetor."achatar" => "(): qualquer[]", "Um vetor de vetores vira um vetor só: [[1, 2], [3]].achatar() dá [1, 2, 3].";
+    Vetor."mapearEAchatar" => "(f: função(T): U[]): U[]",
+        "Aplica f (que devolve um vetor) a cada elemento e junta os resultados (o SelectMany do C#).";
+    Vetor."paraDicionário" => "(chave: função(T): K, valor: função(T): V = nulo): dicionário<K, V>",
+        "Dicionário com uma entrada por elemento; uma chave repetida é erro (use agruparPor).";
     Vetor."janelas" => "(tamanho: inteiro): T[][]", "Todos os trechos seguidos de `tamanho` elementos: [1, 2, 3].janelas(2) dá [[1, 2], [2, 3]].";
     Vetor."pedaços" => "(tamanho: inteiro): T[][]", "O vetor cortado em pedaços de `tamanho` (o último pode ser menor).";
     Vetor."zipar" => "(outro: U[]): (T, U)[]", "Pares formados pelos elementos de mesma posição.";
