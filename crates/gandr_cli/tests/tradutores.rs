@@ -319,8 +319,18 @@ fn estouro_de_tipo_com_tamanho_para_igual() {
     }
 }
 
-/// Compila a tradução para Java da pasta e roda a classe que tem o `main`.
+/// Compila a tradução para Java da pasta e roda a classe que tem o `main`,
+/// no ambiente isolado (arquivos em memória e rede recusada, como no corretor).
 fn rodar_java(pasta: &Path, apoio: &Path, entrada: &str) -> Result<String, String> {
+    rodar_java_em(pasta, apoio, entrada, true)
+}
+
+fn rodar_java_em(
+    pasta: &Path,
+    apoio: &Path,
+    entrada: &str,
+    isolado: bool,
+) -> Result<String, String> {
     let mut fontes = Vec::new();
     let mut principal = None;
     for e in std::fs::read_dir(pasta)
@@ -365,7 +375,8 @@ fn rodar_java(pasta: &Path, apoio: &Path, entrada: &str) -> Result<String, Strin
         .arg(&principal)
         .current_dir(pasta)
         .env("LC_ALL", "C.UTF-8")
-        .env("LANG", "C.UTF-8");
+        .env("LANG", "C.UTF-8")
+        .env("GANDR_ISOLADO", if isolado { "1" } else { "0" });
     rodar_comando(java, entrada)
 }
 
@@ -497,4 +508,243 @@ fn traducoes_para_java() {
         filtro.is_some() || pct >= 99.0,
         "java: só {pct:.1}% das traduções deram a mesma saída"
     );
+}
+
+/// Traduz `fonte` para Java numa pasta nova e compila o `Gandr.java` ao lado.
+fn preparar_java(nome: &str, fonte: &str) -> (PathBuf, PathBuf) {
+    let base = std::env::temp_dir().join(format!("gandr_java_{nome}_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let arquivo = base.join(format!("{nome}.gandr"));
+    std::fs::create_dir_all(&base).unwrap();
+    std::fs::write(&arquivo, fonte).unwrap();
+    let t = tradutor("java").unwrap();
+    let tr = gandr_cli::traducao::traduzir_arquivo(
+        &arquivo,
+        t.as_ref(),
+        &Opcoes::default(),
+        &|c: &Path| ler(c),
+    );
+    assert!(!tr.traducao.tem_erros(), "a tradução de {nome} teve erros");
+    let pasta = base.join("prog");
+    for a in &tr.traducao.arquivos {
+        let c = pasta.join(&a.caminho);
+        std::fs::create_dir_all(c.parent().unwrap()).unwrap();
+        std::fs::write(&c, &a.conteudo).unwrap();
+    }
+    let apoio = base.join("apoio");
+    std::fs::create_dir_all(&apoio).unwrap();
+    let a = t.apoio();
+    std::fs::write(apoio.join(&a.caminho), &a.conteudo).unwrap();
+    let c = Command::new("javac")
+        .args(["-encoding", "UTF-8", "-nowarn", "-d"])
+        .arg(&apoio)
+        .arg(apoio.join(&a.caminho))
+        .env("LC_ALL", "C.UTF-8")
+        .env("LANG", "C.UTF-8")
+        .output()
+        .unwrap();
+    assert!(c.status.success(), "o Gandr.java não compilou");
+    (pasta, apoio)
+}
+
+fn porta_livre() -> u16 {
+    std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port()
+}
+
+/// Lê uma requisição HTTP inteira (cabeçalhos e o corpo do `Content-Length`).
+fn ler_requisicao(s: &mut std::net::TcpStream) -> String {
+    use std::io::Read;
+    let mut dados = Vec::new();
+    let mut buf = [0u8; 4096];
+    loop {
+        let n = s.read(&mut buf).unwrap();
+        if n == 0 {
+            break;
+        }
+        dados.extend_from_slice(&buf[..n]);
+        let t = String::from_utf8_lossy(&dados).to_string();
+        if let Some(fim) = t.find("\r\n\r\n") {
+            let tamanho = t[..fim]
+                .lines()
+                .find_map(|l| {
+                    l.to_ascii_lowercase()
+                        .strip_prefix("content-length:")
+                        .map(|v| v.trim().parse::<usize>().unwrap())
+                })
+                .unwrap_or(0);
+            if dados.len() >= fim + 4 + tamanho {
+                break;
+            }
+        }
+    }
+    String::from_utf8(dados).unwrap()
+}
+
+/// A rede do `Gandr.java` de verdade, fora do ambiente isolado: TCP, o cliente
+/// HTTP contra um servidor feito à mão aqui (pedaços, JSON, redirecionamento) e
+/// o `servirHttp` atendendo requisições cruas.
+#[test]
+fn java_rede_de_verdade() {
+    use std::io::{Read, Write};
+    if !tem_interpretador("javac") || !tem_interpretador("java") {
+        eprintln!("aviso: o JDK não está instalado; a rede do Java não foi testada");
+        return;
+    }
+    // TCP num programa só: o connect completa antes do aceitar.
+    let (pasta, apoio) = preparar_java(
+        "tcp",
+        r#"importar rede;
+var srv = rede.ouvir(0);
+var c = rede.conectar("127.0.0.1", srv.porta());
+var s = srv.aceitar();
+c.escreverLinha("olá, servidor");
+escreva(s.lerLinha());
+s.escrever("ção\nfim");
+s.fechar();
+escreva(c.lerLinha(), c.lerTudo(), c.lerLinha());
+escreva(c.fechada(), s.fechada());
+srv.fechar();
+tente {
+    srv.aceitar();
+} pegue (erro: Erro) {
+    escreva(erro.mensagem.contém("já foi fechado"));
+}
+"#,
+    );
+    assert_eq!(
+        rodar_java_em(&pasta, &apoio, "", false).unwrap(),
+        "olá, servidor\nção fim nulo\nfalso verdadeiro\nverdadeiro\n"
+    );
+
+    // Cliente: um servidor de quatro respostas aqui mesmo.
+    let ouvinte = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let porta = ouvinte.local_addr().unwrap().port();
+    let servidor = std::thread::spawn(move || {
+        let mut pedidos = Vec::new();
+        let respostas = [
+            "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nX-Um: 1\r\n\r\n4\r\nolá\r\n2\r\n, \r\n3\r\nAna\r\n0\r\n\r\n".to_string(),
+            String::new(),
+            "HTTP/1.1 303 See Other\r\nLocation: /fim\r\nContent-Length: 0\r\n\r\n".to_string(),
+            "HTTP/1.1 404 Not Found\r\nContent-Length: 6\r\n\r\nsumiu!".to_string(),
+        ];
+        for r in respostas {
+            let (mut s, _) = ouvinte.accept().unwrap();
+            let pedido = ler_requisicao(&mut s);
+            let r = if r.is_empty() {
+                let corpo = pedido.split("\r\n\r\n").nth(1).unwrap().to_string();
+                format!("HTTP/1.1 201 Created\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{corpo}", corpo.len())
+            } else {
+                r
+            };
+            s.write_all(r.as_bytes()).unwrap();
+            pedidos.push(pedido);
+        }
+        pedidos
+    });
+    let (pasta, apoio) = preparar_java(
+        "cliente",
+        &format!(
+            r#"importar rede;
+var r = rede.obter("http://127.0.0.1:{porta}/ola?n=1", {{"Accept": "text/plain"}});
+escreva(r.estado, r.mensagem, r.ok, r.texto(), r.cabeçalho("x-um"));
+var j = rede.enviar("http://127.0.0.1:{porta}/dados", {{"nota": 9.5, "nomes": ["Ana", "Bia"]}});
+escreva(j.estado, j.json()["nomes"][1], j.cabeçalhos["content-type"]);
+var f = rede.enviar("http://127.0.0.1:{porta}/vai", "x");
+escreva(f.estado, f.ok, f.corpo, f.url);
+"#
+        ),
+    );
+    let saida = rodar_java_em(&pasta, &apoio, "", false).unwrap();
+    let pedidos = servidor.join().unwrap();
+    assert_eq!(
+        saida,
+        format!(
+            "200 ok verdadeiro olá, Ana 1\n201 Bia application/json\n404 falso sumiu! http://127.0.0.1:{porta}/fim\n"
+        )
+    );
+    assert!(
+        pedidos[0].starts_with("GET /ola?n=1 HTTP/1.1\r\n"),
+        "{}",
+        pedidos[0]
+    );
+    assert!(
+        pedidos[0].contains("Accept: text/plain\r\n"),
+        "{}",
+        pedidos[0]
+    );
+    assert!(
+        pedidos[0].contains("User-Agent: gandr\r\n"),
+        "{}",
+        pedidos[0]
+    );
+    assert!(
+        pedidos[1].contains("Content-Type: application/json\r\n"),
+        "{}",
+        pedidos[1]
+    );
+    assert!(
+        pedidos[1].ends_with("{\"nota\": 9.5, \"nomes\": [\"Ana\", \"Bia\"]}"),
+        "{}",
+        pedidos[1]
+    );
+    // o 303 vira GET sem corpo
+    assert!(
+        pedidos[3].starts_with("GET /fim HTTP/1.1\r\n"),
+        "{}",
+        pedidos[3]
+    );
+
+    // Servidor: o servirHttp do Java atende requisições cruas.
+    let porta = porta_livre();
+    let (pasta, apoio) = preparar_java(
+        "servidor",
+        &format!(
+            r#"importar rede;
+função tratar(req: dicionário<texto, qualquer>): qualquer {{
+    se req["caminho"] == "/ola" {{
+        retorna "olá, " + req["parâmetros"]["nome"];
+    }}
+    var r: dicionário<texto, qualquer> = {{"estado": 404, "cabeçalhos": {{"X-Gandr": "sim"}}, "corpo": "não achei " + req["caminho"]}};
+    retorna r;
+}}
+escreva(rede.servirHttp({porta}, tratar, 2));
+"#
+        ),
+    );
+    let cliente = std::thread::spawn(move || {
+        let mut respostas = Vec::new();
+        for pedido in [
+            "GET /ola?nome=Ana%20Maria HTTP/1.1\r\nHost: x\r\n\r\n",
+            "GET /falta HTTP/1.1\r\nHost: x\r\n\r\n",
+        ] {
+            let mut s = (0..500)
+                .find_map(|_| {
+                    std::net::TcpStream::connect(("127.0.0.1", porta))
+                        .map_err(|_| std::thread::sleep(Duration::from_millis(20)))
+                        .ok()
+                })
+                .expect("o servidor em Java não abriu a porta");
+            s.write_all(pedido.as_bytes()).unwrap();
+            let mut r = String::new();
+            s.read_to_string(&mut r).unwrap();
+            respostas.push(r);
+        }
+        respostas
+    });
+    assert_eq!(rodar_java_em(&pasta, &apoio, "", false).unwrap(), "2\n");
+    let r = cliente.join().unwrap();
+    assert!(r[0].starts_with("HTTP/1.1 200 OK\r\n"), "{}", r[0]);
+    assert!(
+        r[0].contains("Content-Type: text/plain; charset=utf-8\r\n"),
+        "{}",
+        r[0]
+    );
+    assert!(r[0].ends_with("\r\n\r\nolá, Ana Maria"), "{}", r[0]);
+    assert!(r[1].starts_with("HTTP/1.1 404 Not Found\r\n"), "{}", r[1]);
+    assert!(r[1].contains("X-Gandr: sim\r\n"), "{}", r[1]);
+    assert!(r[1].ends_with("não achei /falta"), "{}", r[1]);
 }

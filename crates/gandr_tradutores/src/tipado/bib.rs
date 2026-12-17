@@ -8,7 +8,34 @@
 use super::*;
 use crate::biblioteca::{funcao_metodo, implementada};
 
+/// As funções públicas do `Gandr.java` (`rede_obter`, `texto_maiúsculo`).
+fn funcoes_java() -> &'static std::collections::HashSet<String> {
+    static F: std::sync::OnceLock<std::collections::HashSet<String>> = std::sync::OnceLock::new();
+    F.get_or_init(|| {
+        let mut r = std::collections::HashSet::new();
+        for l in crate::java::APOIO_JAVA.lines() {
+            let l = l.trim_start();
+            if !l.starts_with("public static ") {
+                continue;
+            }
+            if let Some(i) = l.find('(') {
+                if let Some(nome) = l[..i].split_whitespace().last() {
+                    r.insert(nome.to_string());
+                }
+            }
+        }
+        r
+    })
+}
+
 impl<'a> Emissor<'a> {
+    /// O apoio do alvo tem esta função ou este método? No Java vale a lista
+    /// das funções de `Gandr.java`, que vai além da comum aos três apoios.
+    fn tem_apoio(&self, nome: &str) -> bool {
+        implementada(nome)
+            || (self.java() && funcoes_java().contains(&funcao_metodo(nome).replace('.', "_")))
+    }
+
     fn apoio(&self, f: &str) -> String {
         format!("Gandr.{f}")
     }
@@ -218,7 +245,7 @@ impl<'a> Emissor<'a> {
             }
             _ => {}
         }
-        if !implementada(nome) {
+        if !self.tem_apoio(nome) {
             return None;
         }
         let f = funcao_metodo(nome).replace('.', "_");
@@ -235,7 +262,7 @@ impl<'a> Emissor<'a> {
         v: &[Option<&Expr>],
     ) -> Option<Cod> {
         let _ = e;
-        if !implementada(chave) {
+        if !self.tem_apoio(chave) {
             return None;
         }
         let (rec, nome) = chave.split_once('.')?;
@@ -267,7 +294,7 @@ impl<'a> Emissor<'a> {
             "escreva" => return Some(Cod::prim("Gandr.escreva")),
             _ => {}
         }
-        if !implementada(nome) {
+        if !self.tem_apoio(nome) {
             return None;
         }
         let f = funcao_metodo(nome).replace('.', "_");
