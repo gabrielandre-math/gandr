@@ -18,6 +18,7 @@ import { gandr } from './gandr';
 import { completarSemantico, paraLsp, semantica } from './semantica';
 import { digitacao } from './digitacao';
 import { acoesDoEditor, aplicarEdicao, calhaDasCorrecoes, recursos, trocasDaEdicao, type ModoAcoes } from './recursos';
+import { acoesDoProjeto, projeto, type ModoHierarquia } from './projeto';
 import { ancorar, explicarNaSelecao, type Flutuante } from './selecao';
 import type { Diagnostico } from '../estado';
 
@@ -286,6 +287,7 @@ function extensoes(): Extension[] {
     gandr(completarSemantico),
     semantica(),
     recursos(),
+    projeto(),
     campoPasso,
     campoMarcas,
     campoParadas,
@@ -490,6 +492,21 @@ export function acoesAqui(modo: ModoAcoes) {
 /** Ctrl+F6: mudar a assinatura da função no cursor. */
 export function mudarAssinaturaAqui() {
   if (view) acoesDoEditor.mudarAssinatura(view);
+}
+
+/** Ctrl+Alt+B: ir para a implementação do nome sob o cursor. */
+export function irParaImplementacao() {
+  if (view) acoesDoEditor.implementacao(view);
+}
+
+/** Ctrl+H e Ctrl+Alt+H: hierarquia de tipos ou de chamadas do nome sob o cursor. */
+export function abrirHierarquia(modo: ModoHierarquia) {
+  if (view) acoesDoProjeto.hierarquia(view, modo);
+}
+
+/** Ctrl+Shift+F e Ctrl+Shift+R: buscar (e substituir) em todos os arquivos do projeto. */
+export function buscarEmArquivos(substituir: boolean) {
+  if (view) acoesDoProjeto.buscar(view, substituir);
 }
 
 /** Aplica uma edição do servidor de linguagem (WorkspaceEdit) no projeto; devolve quantas trocas. */

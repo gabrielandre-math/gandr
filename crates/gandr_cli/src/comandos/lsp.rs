@@ -10,9 +10,6 @@ pub fn cmd_lsp(args: &[String]) -> ExitCode {
         );
         return ExitCode::from(64);
     }
-    let entrada = std::io::stdin();
-    let mut entrada = entrada.lock();
-    let mut saida = std::io::stdout();
-    let codigo = gandr_cli::lsp::servir(&mut entrada, &mut saida);
+    let codigo = gandr_cli::lsp::servir_stdio();
     ExitCode::from(codigo as u8)
 }

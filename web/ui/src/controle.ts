@@ -648,6 +648,7 @@ const fonteDoEditor: ed.Semantica = {
     const p = atual();
     return (p && GP().acharArquivo(p, nome)?.texto) ?? null;
   },
+  arquivos: () => atual()?.arquivos.map((x) => x.nome) ?? [],
 };
 ed.ligarSemantica(fonteDoEditor);
 
@@ -672,6 +673,10 @@ export const corrigirAqui = () => ed.corrigirAqui();
 export const acoesAqui = (modo: ed.ModoAcoes) => ed.acoesAqui(modo);
 /** Ctrl+F6: mudar a assinatura da função no cursor. */
 export const mudarAssinaturaAqui = () => ed.mudarAssinaturaAqui();
+/** Ctrl+Alt+B, Ctrl+H, Ctrl+Alt+H, Ctrl+Shift+F e Ctrl+Shift+R, para a paleta. */
+export const irParaImplementacao = () => ed.irParaImplementacao();
+export const abrirHierarquia = (modo: 'tipos' | 'chamadas') => ed.abrirHierarquia(modo);
+export const buscarEmArquivos = (substituir: boolean) => ed.buscarEmArquivos(substituir);
 
 /** Como consultarLsp, mas o erro do servidor volta como { erro } para o diálogo mostrar. */
 export async function consultarLspComErro(metodo: string, params: object): Promise<any> {
