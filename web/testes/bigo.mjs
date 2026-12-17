@@ -55,6 +55,21 @@ const modulo = { exports: {} };
 new Function('module', 'exports', contas.outputFiles[0].text)(modulo, modulo.exports);
 const a = modulo.exports;
 
+// o gerador de exemplo que a tela mostra compila e deixa medir as que não davam
+for (const nome of ['ordenarIntervalo', 'intercalar']) {
+  const f = funcoes.find((x) => x.nome === nome);
+  confere(f && !f.casos.length && f.motivo, `${nome}: não dá para medir sozinha e diz o motivo`, f?.motivo);
+  const exemplo = a.geradorDeExemplo(nome, f.parametros);
+  const comGerador = { arquivos: { 'p.gandr': prog.arquivos['p.gandr'] + '\n' + exemplo + '\n' } };
+  const lista = g.complexidadeFuncoes(comGerador).funcoes;
+  confere(lista.find((x) => x.nome === nome)?.casos.length === 3, `${nome}: com o gerador de exemplo ganha as três entradas`, exemplo);
+  const m = g.complexidadeMedir(comGerador, nome, 'invertida');
+  confere(Array.isArray(m.pontos) && m.pontos.length > 3, `${nome}: medida com o gerador de exemplo`, m.erro || m.diagnosticos?.[0]?.mensagem);
+}
+confere(a.redondo(1.8e12) === '2 trilhões' && a.redondo(136) === '140' && a.redondo(290e6) === '300 milhões', 'números redondos', [a.redondo(1.8e12), a.redondo(136), a.redondo(290e6)]);
+confere(a.operacoesRedondas(1.8e12) === '2 trilhões de operações' && a.operacoesRedondas(3000) === '3 mil operações', 'operações por extenso', a.operacoesRedondas(3000));
+confere(a.duracaoPorExtenso(15 * 3600e3) === '15 horas' && a.duracaoPorExtenso(0.3) === 'menos de 1 milissegundo' && a.duracaoPorExtenso(1000) === '1 segundo', 'duração por extenso', a.duracaoPorExtenso(15 * 3600e3));
+
 const k = Object.fromEntries(nomes.map((n) => [n, a.expoente(medidas[n].pontos)]));
 confere(perto(k.buscaLinear, 0.97, 1.03), 'busca linear: expoente perto de 1', k.buscaLinear);
 confere(perto(k.buscaBinaria, -0.05, 0.3), 'busca binária: expoente perto de 0', k.buscaBinaria);
@@ -139,7 +154,10 @@ const proibidos = /[\u2014\u2013\u00b7]/;
   const d = w.document;
   confere(d.querySelectorAll('.bigo-grafico path.bigo-linha').length === 3, 'uma função: uma curva por caso', d.querySelectorAll('.bigo-grafico path.bigo-linha').length);
   confere(d.getElementById('bigoAjustes')?.querySelectorAll('tbody tr').length === 3, 'uma função: uma linha da análise por caso');
-  confere(/a entrada (já )?ordenada/.test(d.getElementById('bigoConclusoes')?.textContent || ''), 'uma função: as conclusões falam das entradas', d.getElementById('bigoConclusoes')?.textContent);
+  const resumo1 = d.getElementById('bigoConclusoes')?.textContent || '';
+  confere(/^O pior caso é a entrada invertida, que cresce como O\(n²\)\. O melhor é a entrada já ordenada, que cresce como O\(n\)\./.test(resumo1), 'uma função: o resumo começa pelo pior e pelo melhor caso', resumo1);
+  confere(/As medidas com as entradas aleatória e invertida pararam em n = 3\.000/.test(resumo1), 'uma função: as medidas que pararam, juntas', resumo1);
+  confere(d.getElementById('bigoMetodo')?.tagName === 'DETAILS' && !d.getElementById('bigoMetodo').open, 'uma função: o método fica fechado');
   confere(d.getElementById('bigoModo-uma')?.getAttribute('aria-checked') === 'true', 'começa no modo de uma função');
   confere(semNaN(d), 'uma função: nenhum caminho com NaN');
   confere(!proibidos.test(d.querySelector('.painel-bigo').textContent), 'uma função: sem travessão nem ponto médio no texto');
@@ -168,10 +186,16 @@ const proibidos = /[\u2014\u2013\u00b7]/;
   confere(d.querySelectorAll('#bigoLadoALado tbody tr').length >= 9, 'comparar: tabela lado a lado por n');
   confere(d.querySelectorAll('#bigoLadoALado .bigo-menor').length >= 9, 'comparar: a menor de cada n em destaque');
   const conc = d.getElementById('bigoConclusoes')?.textContent || '';
-  confere(/Da que cresce mais devagar para a que cresce mais rápido: buscaBinaria.*buscaLinear.*ordenarPorIntercalacao.*ordenarPorInsercao/.test(conc), 'comparar: o ranking pela ordem', conc);
-  confere(/Até n ≈ \d+, ordenarPorInsercao faz menos operações que ordenarPorIntercalacao/.test(conc), 'comparar: até onde a inserção ganha', conc);
-  confere(/com n = 1\.000\.000/.test(conc) && /trilh/.test(conc), 'comparar: a projeção para n = 1 milhão', conc);
-  confere(/expoente k/.test(d.getElementById('bigoMetodo')?.textContent || ''), 'comparar: a nota explica o método');
+  confere(/^A que cresce mais rápido é ordenarPorInsercao, como O\(n²\)\. A que cresce mais devagar é buscaBinaria, como O\(log n\)\./.test(conc), 'comparar: o resumo começa por quem cresce mais rápido', conc);
+  confere(/Com n até uns \d+, ordenarPorInsercao faz menos operações que ordenarPorIntercalacao\. Acima disso, ordenarPorIntercalacao ganha: com n = 3\.000, faz \d+ vezes menos\./.test(conc), 'comparar: a partir de que n vale trocar', conc);
+  confere(/Com n = 1 milhão, ordenarPorInsercao faria cerca de 2 trilhões de operações, e buscaBinaria, cerca de \d+\./.test(conc), 'comparar: a distância com n = 1 milhão, em números redondos', conc);
+  confere(d.querySelectorAll('#bigoConclusoes li').length <= 4, 'comparar: no máximo quatro frases no resumo', d.querySelectorAll('#bigoConclusoes li').length);
+  confere(!d.querySelector('#bigoConclusoes svg, #bigoConclusoes code'), 'comparar: o resumo sem traço nem código em cada nome');
+  confere(d.getElementById('bigoMetodo')?.tagName === 'DETAILS' && /expoente k/.test(d.getElementById('bigoMetodo').textContent), 'comparar: o método fechado em Como isso é calculado');
+  confere(d.getElementById('bigoNumeros')?.tagName === 'DETAILS', 'comparar: os números por n num bloco que abre');
+  const fora = d.getElementById('bigoForaDaMedida')?.textContent || '';
+  confere(/intercalar/.test(fora) && /ordenarIntervalo/.test(fora) && /recebe 2 vetores/.test(fora), 'comparar: o motivo das que não dá para medir aparece', fora);
+  confere(/função entradaIntercalar\(n: inteiro, ordem: texto\)/.test(fora), 'comparar: o exemplo de gerador aparece', fora);
   confere(semNaN(d), 'comparar: nenhum caminho com NaN');
   confere(!proibidos.test(texto), 'comparar: sem travessão nem ponto médio no texto');
   // trocar a escala não quebra nada
