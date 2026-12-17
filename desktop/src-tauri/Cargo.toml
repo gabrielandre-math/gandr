@@ -1,7 +1,7 @@
 [package]
 name = "gandr_desktop"
 description = "O editor do Gandr como app de computador (Tauri 2): a mesma interface do editor web, com o núcleo nativo"
-version = "0.2.0"
+version = "1.0.0"
 edition = "2021"
 authors = ["Gabriel André de Lima Silva"]
 repository = "https://github.com/gabrielandre-math/gandr"
