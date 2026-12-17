@@ -31,7 +31,7 @@ impl<'a> Emissor<'a> {
     }
 
     /// A instrução sempre sai do bloco.
-    fn termina(&self, i: &Instr) -> bool {
+    pub fn termina(&self, i: &Instr) -> bool {
         match &i.tipo {
             InstrK::Retorna(_)
             | InstrK::Falhar(_)
@@ -587,7 +587,7 @@ impl<'a> Emissor<'a> {
                 fim,
                 passo.as_ref(),
                 true,
-                corpo,
+                &mut |s: &mut Self| s.bloco(corpo),
                 rotulo.as_ref(),
             ),
             InstrK::ParaCada {
@@ -598,7 +598,12 @@ impl<'a> Emissor<'a> {
                 paralelo,
             } => {
                 let _ = paralelo;
-                self.para_cada(alvo, iteravel, corpo, rotulo.as_ref());
+                self.para_cada(
+                    alvo,
+                    iteravel,
+                    &mut |s: &mut Self| s.bloco(corpo),
+                    rotulo.as_ref(),
+                );
             }
             InstrK::ParaC {
                 inicio,
@@ -658,16 +663,40 @@ impl<'a> Emissor<'a> {
                 };
                 self.linha(format!("return {s};"));
             }
-            InstrK::Sustar(r) => match r {
-                Some(r) => self.linha(format!("break {};", nome_rotulo(&r.nome))),
-                None => self.linha("break;"),
-            },
+            InstrK::Sustar(r) => {
+                // `sustar` do laço usado como valor: o valor é nulo
+                let do_valor = self.lacos_valor.last().is_some_and(|(base, rot)| match r {
+                    Some(r) => rot.as_deref() == Some(r.nome.as_str()),
+                    None => self.lacos.len() == base + 1,
+                });
+                if do_valor {
+                    self.linha("return null;");
+                } else {
+                    match r {
+                        Some(r) => self.linha(format!("break {};", nome_rotulo(&r.nome))),
+                        None => self.linha("break;"),
+                    }
+                }
+            }
             InstrK::Continua(r) => match r {
                 Some(r) => self.linha(format!("continue {};", nome_rotulo(&r.nome))),
                 None => self.linha("continue;"),
             },
-            InstrK::SustarValor { .. } => {
-                self.ainda_nao("o `sustar` com valor", i.span);
+            InstrK::SustarValor { valor, .. } => {
+                if self.lacos_valor.is_empty() {
+                    self.ainda_nao(
+                        "o `sustar` com valor fora de um laço usado como valor",
+                        i.span,
+                    );
+                } else {
+                    let t = self
+                        .abertas
+                        .last()
+                        .map(|a| a.retorno.clone())
+                        .unwrap_or(Tipo::Qualquer);
+                    let v = self.elemento(valor, &t);
+                    self.linha(format!("return {v};"));
+                }
             }
             InstrK::Assercao { cond, mensagem } => {
                 let c = self.e(cond);
@@ -713,8 +742,24 @@ impl<'a> Emissor<'a> {
                     self.linha(format!("throw {s};"));
                 }
             }
-            InstrK::Tendo { .. } => {
-                self.ainda_nao("o `tendo`", i.span);
+            InstrK::Tendo { valor, decl, corpo } => {
+                // `tendo v como f { ... }` chama `f.finalizar()` na saída do bloco,
+                // com ou sem erro: um `try`/`finally` dentro de um bloco próprio
+                let t = self.tipo_decl(decl.id);
+                let t = if t.eh_aberto() { self.tipo(valor) } else { t };
+                let tj = self.tj(&t);
+                let v = self.valor_decl(valor, &t, false);
+                let n = self.nome_decl(decl);
+                let fim = self.nome_metodo_chamado("finalizar");
+                self.linha("{");
+                self.ind += 1;
+                self.linha(format!("{tj} {n} = {v};"));
+                self.abrir("try");
+                self.bloco(corpo);
+                self.emendar("finally");
+                self.linha(format!("{n}.{fim}();"));
+                self.fechar();
+                self.fechar();
             }
             InstrK::Importar(imp) => self.importar(imp, i.span),
             InstrK::Exportar(x) => self.instr(x),
@@ -1193,6 +1238,16 @@ impl<'a> Emissor<'a> {
                 let to = self.tipo(obj);
                 let o = self.exp(obj, P_PRIM);
                 match &to {
+                    Tipo::Qualquer | Tipo::Generico(..) => {
+                        // o apoio olha na hora o que o valor é
+                        let k = self.ecx(i);
+                        let f = if java {
+                            "Gandr.definirValor"
+                        } else {
+                            "Gandr.DefinirValor"
+                        };
+                        self.linha(format!("{f}({o}, {k}, {valor});"));
+                    }
                     Tipo::Dicionario(k, _) => {
                         let k = (**k).clone();
                         let ki = self.elemento(i, &k);
@@ -1260,7 +1315,7 @@ impl<'a> Emissor<'a> {
         fim: &Expr,
         passo: Option<&Expr>,
         inclusivo: bool,
-        corpo: &Bloco,
+        corpo: &mut dyn FnMut(&mut Self),
         rotulo: Option<&Rotulo>,
     ) {
         let java = self.java();
@@ -1308,7 +1363,7 @@ impl<'a> Emissor<'a> {
             }
             self.troca.insert(var.id, c);
         }
-        self.bloco(corpo);
+        corpo(self);
         if copia {
             self.troca.remove(&var.id);
         }
@@ -1316,7 +1371,13 @@ impl<'a> Emissor<'a> {
         self.fechar();
     }
 
-    fn para_cada(&mut self, alvo: &Alvo, iteravel: &Expr, corpo: &Bloco, rotulo: Option<&Rotulo>) {
+    pub fn para_cada(
+        &mut self,
+        alvo: &Alvo,
+        iteravel: &Expr,
+        corpo: &mut dyn FnMut(&mut Self),
+        rotulo: Option<&Rotulo>,
+    ) {
         let java = self.java();
         // `para i em 0..n`: o `for` de contagem
         if let (
@@ -1358,7 +1419,7 @@ impl<'a> Emissor<'a> {
                     self.desestruturar(&itens[0], &format!("{par}.Key"), k);
                     self.desestruturar(&itens[1], &format!("{par}.Value"), v);
                 }
-                self.bloco(corpo);
+                corpo(self);
                 self.lacos.pop();
                 self.fechar();
                 return;
@@ -1386,7 +1447,7 @@ impl<'a> Emissor<'a> {
                             self.desestruturar(&itens[0], &format!("{par}.Key"), &k);
                             self.desestruturar(&itens[1], &format!("{par}.Value"), &v);
                         }
-                        self.bloco(corpo);
+                        corpo(self);
                         self.lacos.pop();
                         self.fechar();
                         return;
@@ -1417,6 +1478,13 @@ impl<'a> Emissor<'a> {
                     format!("{o}.Keys")
                 }
             }
+            Tipo::Qualquer => {
+                if java {
+                    format!("Gandr.iteravel({o})")
+                } else {
+                    format!("Gandr.Iteravel({o})")
+                }
+            }
             _ => o,
         };
         match alvo {
@@ -1436,7 +1504,7 @@ impl<'a> Emissor<'a> {
                 self.desestruturar(alvo, &tmp, &el);
             }
         }
-        self.bloco(corpo);
+        corpo(self);
         self.lacos.pop();
         self.fechar();
     }
@@ -1449,15 +1517,12 @@ impl<'a> Emissor<'a> {
         pegues: &[Pegue],
         senao: Option<&Bloco>,
         finalmente: Option<&Bloco>,
-        span: Span,
+        _span: Span,
     ) {
         let java = self.java();
-        if senao.is_some() {
-            self.ainda_nao("o `senão` de um `tente`", span);
-            return;
-        }
-        self.abrir("try");
-        self.bloco(corpo);
+        // os `catch` que entram: um `pegue` cujos erros já foram pegos acima
+        // nunca roda (W0106); o Java e o C# recusam esse `catch`
+        let mut catches: Vec<(Vec<String>, String, &Bloco)> = Vec::new();
         let mut pegos: Vec<String> = Vec::new();
         for p in pegues {
             let mut tipos = Vec::new();
@@ -1465,8 +1530,6 @@ impl<'a> Emissor<'a> {
                 tipos.push(t);
             }
             tipos.extend(p.outros_tipos.iter());
-            // um `pegue` cujos erros já foram pegos acima nunca roda (W0106);
-            // o Java e o C# recusam esse `catch`, então ele fica de fora
             let gandr: Vec<String> = if tipos.is_empty() {
                 vec!["Erro".into()]
             } else {
@@ -1504,27 +1567,70 @@ impl<'a> Emissor<'a> {
                 Some(d) => self.nome_decl(d),
                 None => self.novo_temp("erro"),
             };
-            if java {
-                self.emendar(format!("catch ({} {var})", nomes.join(" | ")));
-            } else if nomes.len() == 1 {
-                self.emendar(format!("catch ({} {var})", nomes[0]));
-            } else {
-                self.emendar(format!(
-                    "catch (Exception {var}) when ({})",
-                    nomes
-                        .iter()
-                        .map(|n| format!("{var} is {n}"))
-                        .collect::<Vec<_>>()
-                        .join(" || ")
-                ));
+            catches.push((nomes, var, &p.corpo));
+        }
+        // `senão` roda quando o corpo termina sem erro, e um erro dentro dele não
+        // passa pelos `pegue`: o corpo e os `catch` ficam num `try` de dentro, e o
+        // `senão` depois dele, só se nenhum `catch` rodou
+        let falhou = senao.map(|_| self.novo_temp("falhou"));
+        if let Some(f) = &falhou {
+            let tb = if java { "boolean" } else { "bool" };
+            self.linha(format!("{tb} {f} = false;"));
+        }
+        let por_fora = senao.is_some() && finalmente.is_some();
+        if por_fora {
+            self.abrir("try");
+        }
+        if catches.is_empty() && (senao.is_some() || finalmente.is_none()) {
+            // nada a pegar: o corpo roda direto
+            self.bloco(corpo);
+        } else {
+            self.abrir("try");
+            self.bloco(corpo);
+            for (nomes, var, bloco) in &catches {
+                if java {
+                    self.emendar(format!("catch ({} {var})", nomes.join(" | ")));
+                } else if nomes.len() == 1 {
+                    self.emendar(format!("catch ({} {var})", nomes[0]));
+                } else {
+                    self.emendar(format!(
+                        "catch (Exception {var}) when ({})",
+                        nomes
+                            .iter()
+                            .map(|n| format!("{var} is {n}"))
+                            .collect::<Vec<_>>()
+                            .join(" || ")
+                    ));
+                }
+                if let Some(f) = &falhou {
+                    self.linha(format!("{f} = true;"));
+                }
+                self.bloco(bloco);
             }
-            self.bloco(&p.corpo);
+            if !por_fora {
+                if let (Some(f), None) = (finalmente, senao) {
+                    self.emendar("finally");
+                    self.bloco(f);
+                }
+            }
+            self.fechar();
         }
-        if let Some(f) = finalmente {
+        if let (Some(s), Some(f)) = (senao, &falhou) {
+            if catches.is_empty() {
+                self.bloco(s);
+            } else {
+                self.abrir(format!("if (!{f})"));
+                self.bloco(s);
+                self.fechar();
+            }
+        }
+        if por_fora {
             self.emendar("finally");
-            self.bloco(f);
+            if let Some(f) = finalmente {
+                self.bloco(f);
+            }
+            self.fechar();
         }
-        self.fechar();
     }
 
     /// `filho` é `ancestral` ou herda dele (todos os erros herdam de `Erro`).
