@@ -318,9 +318,14 @@
     confere(linhaAtual === 10, `F8 parou na linha marcada (linha ${linhaAtual})`);
     await capturar('14-linha-marcada');
     $('#abaMesa').click();
-    await esperar(() => $('#mesaTabela .mesa-arquivo'), 10000, 'o teste de mesa com o arquivo de cada linha');
-    const arquivos = new Set([...document.querySelectorAll('#mesaTabela .mesa-arquivo')].map((e) => e.textContent));
-    confere(arquivos.has('divisao') && arquivos.has('estruturas'), `o teste de mesa diz de que arquivo é cada linha (${[...arquivos].join(', ')})`);
+    // Os passos de dentro da biblioteca não viram linhas: o efeito de cada
+    // operação aparece na linha do aluno que a chamou.
+    const codigosDaMesa = () => [...document.querySelectorAll('#mesaTabela td.mesa-codigo')].map((e) => e.textContent);
+    await esperar(() => codigosDaMesa().some((t) => t.includes('l.inverter()')), 10000, 'o teste de mesa com a linha da inversão');
+    const codigos = codigosDaMesa();
+    confere(!$('#mesaTabela .mesa-arquivo') && !codigos.some((t) => /\bisto\./.test(t)), `o teste de mesa só tem linhas do programa, sem as de dentro da biblioteca (${codigos.join(' | ')})`);
+    const linhaInverter = [...document.querySelectorAll('#mesaTabela tbody tr')].find((tr) => tr.querySelector('td.mesa-codigo')?.textContent.includes('l.inverter()'));
+    confere(linhaInverter && /3/.test(linhaInverter.querySelector('td.mesa-valor')?.textContent || ''), 'a lista invertida aparece na linha do l.inverter()', linhaInverter && linhaInverter.textContent);
     await capturar('15-mesa-com-biblioteca');
 
     // 10. Aba Big O: a inserção nos três casos (no vetor já ordenado ela é
