@@ -325,6 +325,43 @@ falhar novo ErroDeValor("x")
           (conteudo_texto))))))
 
 ======================================================================
+Pegue com filtro quando
+======================================================================
+
+tente {
+    a()
+} pegue (erro: ErroDeRede) quando erro.codigo >= 500 {
+} pegue quando ligado {
+}
+var quando = 1
+
+----------------------------------------------------------------------
+
+(programa
+  (instrucao_tente
+    (bloco
+      (instrucao_expressao
+        (chamada
+          (identificador)
+          (argumentos))))
+    (clausula_pegue
+      (identificador)
+      (tipo_simples
+        (identificador))
+      (expressao_binaria
+        (acesso_membro
+          (identificador)
+          (identificador))
+        (inteiro))
+      (bloco))
+    (clausula_pegue
+      (identificador)
+      (bloco)))
+  (declaracao_variavel
+    (identificador)
+    (inteiro)))
+
+======================================================================
 Tendo e asserção
 ======================================================================
 

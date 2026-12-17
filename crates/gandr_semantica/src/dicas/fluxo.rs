@@ -313,6 +313,9 @@ impl Fluxo<'_> {
                 // o erro pode acontecer antes de qualquer atribuição do `tente`
                 let mut r = ok;
                 for p in pegues {
+                    if let Some(f) = &p.filtro {
+                        self.ler(f, &st);
+                    }
                     let fim = self.bloco(&p.corpo, st.clone(), excluir);
                     r = juntar_caso(r, fim);
                 }

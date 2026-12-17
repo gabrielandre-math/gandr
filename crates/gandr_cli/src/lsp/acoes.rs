@@ -147,6 +147,9 @@ fn instrucao<'a>(i: &'a Instr, f: &mut dyn FnMut(No<'a>)) {
         } => {
             bloco(corpo, f);
             for p in pegues {
+                if let Some(x) = &p.filtro {
+                    expr(x, f);
+                }
                 bloco(&p.corpo, f);
             }
             for b in [senao, finalmente].into_iter().flatten() {

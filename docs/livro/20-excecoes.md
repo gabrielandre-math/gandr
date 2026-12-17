@@ -224,6 +224,45 @@ saldo insuficiente: faltam R$ 30,00
 sugestão: sacar até 70 ou depositar 30.0
 ```
 
+Às vezes o tipo não basta para decidir: um erro de rede com código 503 vale
+uma nova tentativa, um com código 404 não. `quando`, depois do `pegue`, filtra
+o erro por uma condição (como o `when` do C#). Se a condição for falsa, o
+`pegue` é pulado e o erro segue para o próximo, como se aquele bloco não
+existisse:
+
+```gandr
+classe ErroDeRede herda Erro {
+    codigo: inteiro;
+
+    construtor(codigo: inteiro) {
+        super.construtor("código ${codigo}");
+        isto.codigo = codigo;
+    }
+}
+
+para codigo em [503, 404, 401] {
+    tente {
+        falhar novo ErroDeRede(codigo);
+    } pegue (erro: ErroDeRede) quando erro.codigo >= 500 {
+        escreva("servidor fora do ar, tentar de novo");
+    } pegue (erro: ErroDeRede) quando erro.codigo == 404 {
+        escreva("endereço não existe");
+    } pegue (erro) {
+        escreva("outro erro:", erro.mensagem);
+    }
+}
+```
+
+```saida
+servidor fora do ar, tentar de novo
+endereço não existe
+outro erro: código 401
+```
+
+O filtro já enxerga `erro` com o tipo do `pegue`, por isso `erro.codigo` vale
+ali. Um `pegue` com `quando` não esconde os de baixo, porque pode deixar o erro
+passar.
+
 ## 20.6 Asserções
 
 `asserção condição, "mensagem"` confere uma condição que **deve** ser sempre
@@ -346,5 +385,7 @@ Exercícios com correção automática: `exercicios/poo/20_excecoes`.
 - `falhar ErroDeValor("...")` lança um erro; sem tratamento, ele sobe até
   encerrar o programa com a pilha de chamadas.
 - Classes que herdam de `Erro` criam erros próprios com dados extras.
+- `pegue (erro: Classe) quando condição` só pega o erro quando a condição é
+  verdadeira; senão ele segue para o próximo `pegue`.
 - `asserção` confere erros de programação; opcionais (`T?`, `??`,
   `se var`) servem para ausências normais.

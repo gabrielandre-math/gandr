@@ -278,6 +278,9 @@
   "asserção"
 ] @keyword.exception
 
+(clausula_pegue
+  "quando" @keyword.exception)
+
 [
   "importar"
   "exportar"

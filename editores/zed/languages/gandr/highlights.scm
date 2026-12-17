@@ -181,6 +181,9 @@
   "como"
 ] @keyword
 
+(clausula_pegue
+  "quando" @keyword)
+
 [
   "tente"
   "pegue"

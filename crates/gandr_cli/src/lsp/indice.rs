@@ -621,6 +621,9 @@ impl Coletor<'_> {
                         let t = self.tipo_decl(d.id);
                         self.declarar(d, Especie::Variavel, t, p.span, p.span, None, false);
                     }
+                    if let Some(f) = &p.filtro {
+                        self.expr(f);
+                    }
                     self.bloco(&p.corpo);
                 }
                 if let Some(b) = senao {

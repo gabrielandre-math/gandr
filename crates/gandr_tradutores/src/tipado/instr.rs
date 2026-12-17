@@ -1565,7 +1565,7 @@ impl<'a> Emissor<'a> {
         let java = self.java();
         // os `catch` que entram: um `pegue` cujos erros já foram pegos acima
         // nunca roda (W0106); o Java e o C# recusam esse `catch`
-        let mut catches: Vec<(Vec<String>, String, &Bloco)> = Vec::new();
+        let mut catches: Vec<(Vec<String>, String, &Bloco, Option<&Expr>)> = Vec::new();
         let mut pegos: Vec<String> = Vec::new();
         for p in pegues {
             let mut tipos = Vec::new();
@@ -1587,7 +1587,10 @@ impl<'a> Emissor<'a> {
             {
                 continue;
             }
-            pegos.extend(gandr);
+            // um `pegue ... quando` pode deixar o erro passar: não cobre os de baixo
+            if p.filtro.is_none() {
+                pegos.extend(gandr);
+            }
             let nomes: Vec<String> = if tipos.is_empty() {
                 vec![if java {
                     "RuntimeException".into()
@@ -1610,7 +1613,7 @@ impl<'a> Emissor<'a> {
                 Some(d) => self.nome_decl(d),
                 None => self.novo_temp("erro"),
             };
-            catches.push((nomes, var, &p.corpo));
+            catches.push((nomes, var, &p.corpo, p.filtro.as_ref()));
         }
         // `senão` roda quando o corpo termina sem erro, e um erro dentro dele não
         // passa pelos `pegue`: o corpo e os `catch` ficam num `try` de dentro, e o
@@ -1630,20 +1633,32 @@ impl<'a> Emissor<'a> {
         } else {
             self.abrir("try");
             self.bloco(corpo);
-            for (nomes, var, bloco) in &catches {
+            if java && catches.iter().any(|c| c.3.is_some()) {
+                self.catches_com_filtro(&catches, falhou.as_deref());
+            }
+            for (nomes, var, bloco, filtro) in &catches {
+                if java && catches.iter().any(|c| c.3.is_some()) {
+                    break;
+                }
+                let quando = filtro.map(|f| self.e(f));
                 if java {
                     self.emendar(format!("catch ({} {var})", nomes.join(" | ")));
                 } else if nomes.len() == 1 {
-                    self.emendar(format!("catch ({} {var})", nomes[0]));
+                    match &quando {
+                        Some(q) => self.emendar(format!("catch ({} {var}) when ({q})", nomes[0])),
+                        None => self.emendar(format!("catch ({} {var})", nomes[0])),
+                    }
                 } else {
-                    self.emendar(format!(
-                        "catch (Exception {var}) when ({})",
-                        nomes
-                            .iter()
-                            .map(|n| format!("{var} is {n}"))
-                            .collect::<Vec<_>>()
-                            .join(" || ")
-                    ));
+                    let tipos = nomes
+                        .iter()
+                        .map(|n| format!("{var} is {n}"))
+                        .collect::<Vec<_>>()
+                        .join(" || ");
+                    match &quando {
+                        Some(q) => self
+                            .emendar(format!("catch (Exception {var}) when (({tipos}) && ({q}))")),
+                        None => self.emendar(format!("catch (Exception {var}) when ({tipos})")),
+                    }
                 }
                 if let Some(f) = &falhou {
                     self.linha(format!("{f} = true;"));
@@ -1674,6 +1689,66 @@ impl<'a> Emissor<'a> {
             }
             self.fechar();
         }
+    }
+
+    /// Os `catch` do Java quando algum `pegue` tem `quando`: o Java não filtra um
+    /// `catch`, então um só `catch (Throwable)` escolhe o `pegue` numa cadeia de `if`,
+    /// testando o tipo e o filtro em ordem, e devolve o erro que nenhum pegou.
+    fn catches_com_filtro(
+        &mut self,
+        catches: &[(Vec<String>, String, &Bloco, Option<&Expr>)],
+        falhou: Option<&str>,
+    ) {
+        let erro = self.novo_temp("erro");
+        let qual = self.novo_temp("qual");
+        self.emendar(format!("catch (Throwable {erro})"));
+        self.linha(format!("int {qual} = -1;"));
+        let tipo_var = |nomes: &[String]| -> String {
+            if nomes.len() == 1 {
+                nomes[0].clone()
+            } else if nomes.iter().any(|n| n == "StackOverflowError") {
+                "Throwable".into()
+            } else {
+                "RuntimeException".into()
+            }
+        };
+        for (k, (nomes, var, _, filtro)) in catches.iter().enumerate() {
+            let teste = nomes
+                .iter()
+                .map(|n| format!("{erro} instanceof {n}"))
+                .collect::<Vec<_>>()
+                .join(" || ");
+            let guarda = if k == 0 {
+                teste
+            } else {
+                format!("{qual} < 0 && ({teste})")
+            };
+            match filtro {
+                Some(f) => {
+                    self.abrir(format!("if ({guarda})"));
+                    self.linha(format!("{t} {var} = ({t}) {erro};", t = tipo_var(nomes)));
+                    let c = self.e(f);
+                    self.linha(format!("if ({c}) {qual} = {k};"));
+                    self.fechar();
+                }
+                None => self.linha(format!("if ({guarda}) {qual} = {k};")),
+            }
+        }
+        for (k, (nomes, var, bloco, _)) in catches.iter().enumerate() {
+            if k == 0 {
+                self.abrir(format!("if ({qual} == {k})"));
+            } else {
+                self.emendar(format!("else if ({qual} == {k})"));
+            }
+            self.linha(format!("{t} {var} = ({t}) {erro};", t = tipo_var(nomes)));
+            if let Some(f) = falhou {
+                self.linha(format!("{f} = true;"));
+            }
+            self.bloco(bloco);
+        }
+        self.emendar("else");
+        self.linha(format!("throw {erro};"));
+        self.fechar();
     }
 
     /// `filho` é `ancestral` ou herda dele (todos os erros herdam de `Erro`).

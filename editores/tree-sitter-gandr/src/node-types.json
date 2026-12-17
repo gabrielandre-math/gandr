@@ -1986,6 +1986,16 @@
           }
         ]
       },
+      "filtro": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      },
       "nome": {
         "multiple": false,
         "required": false,
@@ -6495,6 +6505,10 @@
   },
   {
     "type": "público",
+    "named": false
+  },
+  {
+    "type": "quando",
     "named": false
   },
   {

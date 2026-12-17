@@ -146,3 +146,17 @@ escreva(maior(3, 4) + n);
 "#,
     );
 }
+
+#[test]
+fn pegue_quando_filtra_e_nao_cobre_os_de_baixo() {
+    // com filtro, o `pegue` pode deixar o erro passar: o de baixo segue alcançável
+    sem_erros(
+        "tente { falhar novo ErroDeValor(\"x\"); } pegue (erro: Erro) quando erro.mensagem == \"y\" { escreva(1); } pegue (erro: ErroDeValor) { escreva(2); }",
+    );
+    // o filtro vê o erro já com o tipo do `pegue`
+    sem_erros(
+        "classe E herda Erro { c: inteiro; construtor(c: inteiro) { super.construtor(\"e\"); isto.c = c; } } tente { falhar novo E(3); } pegue (erro: E) quando erro.c > 2 { escreva(erro.c); }",
+    );
+    tem("tente { } pegue (erro) quando 5 { }", "E2010");
+    tem("tente { } pegue (erro) quando naoExiste { }", "E2101");
+}
