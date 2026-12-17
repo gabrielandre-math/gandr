@@ -1,7 +1,7 @@
 // Paleta de comandos (Ctrl/Cmd+K): ações, arquivos, painéis e exemplos.
 import { Command } from 'cmdk';
 import * as D from '@radix-ui/react-dialog';
-import { Play, Footprints, Wand2, Share2, Languages, FilePlus, FolderPlus, FolderOpen, Download, Upload, FileText, SunMoon, SlidersHorizontal, PanelBottom, BookOpen, FlaskConical, Search, GraduationCap, FolderInput, Palette, Rows3, PanelTop, Compass, MessageCircleQuestion, Keyboard, Volume2 } from 'lucide-react';
+import { Play, Footprints, Wand2, Share2, Languages, FilePlus, FolderPlus, FolderOpen, Download, Upload, FileText, SunMoon, SlidersHorizontal, PanelBottom, BookOpen, FlaskConical, Search, GraduationCap, FolderInput, Palette, Rows3, PanelTop, Compass, MessageCircleQuestion, Keyboard, Volume2, ListTree, Crosshair, Lightbulb, Type } from 'lucide-react';
 import { useEstado, definir, type Aba } from '../estado';
 import * as c from '../controle';
 import { Atalho } from './ui';
@@ -82,6 +82,15 @@ export function Paleta() {
                 {ia && emExercicio && <Item valor="dica exercício ia" icone={<MessageCircleQuestion size={15} />} onSelect={fazer(c.pedirDica)}>Pedir uma dica do exercício à IA</Item>}
                 <Item valor="compartilhar link" icone={<Share2 size={15} />} onSelect={fazer(() => definir({ dialogo: { tipo: 'compartilhar' } }))}>Compartilhar por link</Item>
                 <Item valor="traduzir python javascript" icone={<Languages size={15} />} onSelect={fazer(() => definir({ dialogo: { tipo: 'traducao' } }))}>Ver em Python ou JavaScript</Item>
+              </Command.Group>
+              <Command.Group heading="Código">
+                <Item valor="encontrar usos referências onde é usado" icone={<Crosshair size={15} />} teclas={['Shift', 'F12']} onSelect={fazer(c.encontrarUsos)}>Encontrar os usos do nome sob o cursor</Item>
+                <Item valor="correções rápidas consertar lâmpada" icone={<Lightbulb size={15} />} teclas={['Alt', 'Enter']} onSelect={fazer(c.corrigirAqui)}>Correções da linha</Item>
+                <Item valor="estrutura do arquivo símbolos funções classes" icone={<ListTree size={15} />} teclas={[ctrl, 'F12']} onSelect={fazer(() => c.abrirSimbolos('arquivo'))}>Estrutura do arquivo</Item>
+                <Item valor="ir para símbolo do projeto procurar função classe" icone={<Search size={15} />} teclas={['Shift', 'Shift']} onSelect={fazer(() => c.abrirSimbolos('projeto'))}>Ir para símbolo do projeto</Item>
+                <Item valor="dicas no código tipo nome do parâmetro" icone={<Type size={15} />} onSelect={fazer(() => c.mudarPreferencias({ dicasNoCodigo: !pref.dicasNoCodigo }))}>
+                  {pref.dicasNoCodigo ? 'Esconder as dicas no código (tipo e nome do parâmetro)' : 'Mostrar as dicas no código (tipo e nome do parâmetro)'}
+                </Item>
               </Command.Group>
               <Command.Group heading="Projeto">
                 <Item valor="novo arquivo" icone={<FilePlus size={15} />} onSelect={fazer(c.novoArquivo)}>Novo arquivo</Item>

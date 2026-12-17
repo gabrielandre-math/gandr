@@ -709,8 +709,8 @@ fn acoes_dicas_lentes_e_simbolos() {
         .unwrap();
     assert_eq!(texto_de(&edicoes[0], &["newText"]), "tamanho");
     assert_eq!(faixa(edicoes[0].obter("range").unwrap()), (8, 8, 8, 14));
-    // Dicas: o tipo de `nota` e de `p`; os nomes `a:`/`b:` em `somar(1, 2)`
-    // e `x:`/`y:` em `novo Ponto(3, 4)`.
+    // Dicas: o tipo de `nota`; os nomes `a:`/`b:` em `somar(1, 2)` e
+    // `x:`/`y:` em `novo Ponto(3, 4)`. O tipo de `p` já está no `novo Ponto`.
     let dicas: Vec<String> = r
         .resultado(dicas)
         .lista()
@@ -718,10 +718,15 @@ fn acoes_dicas_lentes_e_simbolos() {
         .iter()
         .map(|d| texto_de(d, &["label"]))
         .collect();
-    for d in [": inteiro", ": Ponto", "a:", "b:", "x:", "y:"] {
+    for d in [": inteiro", "a:", "b:", "x:", "y:"] {
         assert!(dicas.iter().any(|x| x == d), "faltou a dica {d}: {dicas:?}");
     }
-    assert!(!dicas.iter().any(|x| x == ": texto"), "{dicas:?}");
+    for d in [": texto", ": Ponto", "valores:"] {
+        assert!(
+            !dicas.iter().any(|x| x == d),
+            "sobrou a dica {d}: {dicas:?}"
+        );
+    }
     // Lentes.
     let l = r.resultado(lentes).lista().unwrap();
     assert_eq!(texto_de(&l[0], &["command", "command"]), "gandr.executar");

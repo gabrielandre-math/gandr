@@ -446,16 +446,16 @@ fn nomes_da_assinatura(assinatura: &str) -> Vec<String> {
 }
 
 /// Os parâmetros de quem é chamado no trecho `pos` (o nome da função).
-fn parametros_do_alvo(est: &Estado, pos: u32) -> Option<(Vec<String>, bool)> {
+fn parametros_do_alvo(est: &Estado, pos: u32) -> Option<(Vec<String>, Option<usize>)> {
     let o = est.indice.no_ponto(pos)?;
     match &o.alvo {
         Alvo::Nativa(i) => {
             let n = NATIVAS.get(*i)?;
-            Some((nomes_da_assinatura(n.assinatura), n.variadico.is_some()))
+            Some((nomes_da_assinatura(n.assinatura), n.variadico))
         }
         Alvo::MetodoNativo(i) => {
             let m = METODOS.get(*i)?;
-            Some((nomes_da_assinatura(m.assinatura), m.variadico.is_some()))
+            Some((nomes_da_assinatura(m.assinatura), m.variadico))
         }
         Alvo::Decl(p) => {
             let d = est.indice.decls.get(p)?;
@@ -467,13 +467,13 @@ fn parametros_do_alvo(est: &Estado, pos: u32) -> Option<(Vec<String>, bool)> {
                         (d.inteiro.fim.saturating_sub(m.base) as usize).min(m.fonte.texto.len());
                     let texto = m.fonte.texto.get(ini..fim)?;
                     let a = texto.find('(')?;
-                    Some((nomes_da_assinatura(&texto[a..]), false))
+                    Some((nomes_da_assinatura(&texto[a..]), None))
                 }
                 Especie::Classe(_) => {
                     let c = super::indice::classe_por_nome(&est.an.ctx, &d.nome)?;
                     let info = &est.an.ctx.classes[c as usize];
                     let sig = &info.construtor.as_ref()?.sig;
-                    Some((sig.params.iter().map(|p| p.nome.clone()).collect(), false))
+                    Some((sig.params.iter().map(|p| p.nome.clone()).collect(), None))
                 }
                 _ => None,
             }
@@ -504,6 +504,21 @@ fn dica(doc: &Documento, pos: usize, rotulo: String, tipo: i64, antes: bool) -> 
     j
 }
 
+/// O tipo da variável já está escrito no valor: `novo Conta()`, um literal
+/// ou um vetor de literais.
+fn tipo_evidente(valor: &Expr) -> bool {
+    match &valor.tipo {
+        ExprK::Novo { .. } => true,
+        ExprK::Vetor(v) => !v.is_empty() && v.iter().all(tipo_evidente),
+        _ => valor.eh_literal() && !matches!(valor.tipo, ExprK::Nulo | ExprK::Vetor(_)),
+    }
+}
+
+/// Argumento que não mostra o que é: literal, `nulo` ou função anônima.
+fn arg_sem_nome_obvio(valor: &Expr) -> bool {
+    valor.eh_literal() || matches!(valor.tipo, ExprK::Lambda(_))
+}
+
 /// `textDocument/inlayHint`: o tipo inferido de cada `var` sem tipo
 /// escrito e o nome do parâmetro antes de cada argumento sem nome.
 pub fn dicas_no_texto(_s: &Servidor, doc: &Documento, p: &Json) -> Resposta {
@@ -522,10 +537,14 @@ pub fn dicas_no_texto(_s: &Servidor, doc: &Documento, p: &Json) -> Resposta {
             if let InstrK::Var {
                 alvo,
                 anotacao: None,
-                valor: Some(_),
+                valor: Some(valor),
                 ..
             } = &i.tipo
             {
+                // Tipo evidente no próprio texto (`novo Conta()`, `3`, `"oi"`): sem dica.
+                if tipo_evidente(valor) {
+                    return;
+                }
                 for d in alvo.nomes() {
                     if !dentro(d.span) || d.nome.starts_with('_') {
                         continue;
@@ -558,8 +577,8 @@ pub fn dicas_no_texto(_s: &Servidor, doc: &Documento, p: &Json) -> Resposta {
             let Some((nomes, variadico)) = parametros_do_alvo(est, pos_nome) else {
                 return;
             };
-            // Um só parâmetro óbvio (como `escreva(x)`) não ganha dica.
-            if nomes.len() < 2 && !variadico {
+            // Um só parâmetro óbvio (como `dobro(x)`) não ganha dica.
+            if nomes.len() < 2 {
                 return;
             }
             for (k, arg) in args.iter().enumerate() {
@@ -567,8 +586,14 @@ pub fn dicas_no_texto(_s: &Servidor, doc: &Documento, p: &Json) -> Resposta {
                     break;
                 }
                 let Some(nome) = nomes.get(k) else { break };
-                if variadico && k + 1 >= nomes.len() {
+                // `escreva(a, b, c)`: os valores soltos não têm nome a mostrar.
+                if variadico.is_some_and(|v| k >= v) {
                     break;
+                }
+                // Como no Rider: o nome aparece onde o argumento não diz o que
+                // é (um literal, `nulo` ou uma função anônima).
+                if !arg_sem_nome_obvio(&arg.valor) {
+                    continue;
                 }
                 let escrito = doc
                     .texto
