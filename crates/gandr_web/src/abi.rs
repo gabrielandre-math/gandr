@@ -28,7 +28,7 @@
 //! | `fluxograma` | código, função (vazia: programa principal) |
 //! | `funcoes` | código |
 //! | `traduzir` | dialeto, código |
-//! | `traduzir_projeto` | projeto, linguagem (`python` ou `javascript`) |
+//! | `traduzir_projeto` | projeto, linguagem (`python`, `javascript` ou `java`) |
 //! | `explicar` | código do erro |
 //! | `usos_proibidos` | código, lista JSON de nomes |
 //! | `versao` | (nada) |

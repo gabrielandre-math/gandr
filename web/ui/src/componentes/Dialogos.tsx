@@ -283,7 +283,7 @@ function DialogoTraducao() {
           <Select.Portal>
             <Select.Content className="menu menu-select" position="popper" sideOffset={6}>
               <Select.Viewport>
-                {[['python', 'Python 3'], ['javascript', 'JavaScript']].map(([v, t]) => (
+                {[['python', 'Python 3'], ['javascript', 'JavaScript'], ['java', 'Java 21']].map(([v, t]) => (
                   <Select.Item key={v} value={v} className="menu-item">
                     <span className="menu-icone"><Select.ItemIndicator><Check size={14} /></Select.ItemIndicator></span>
                     <Select.ItemText>{t}</Select.ItemText>

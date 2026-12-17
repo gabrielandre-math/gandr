@@ -563,7 +563,7 @@ pub fn traduzir_para(p: &ProjetoWeb, nome_alvo: &str) -> Json {
     };
     let Some(alvo) = gandr_tradutores::tradutor(nome_alvo) else {
         return vazio(
-            format!("linguagem desconhecida {nome_alvo:?} (use python ou javascript)"),
+            format!("linguagem desconhecida {nome_alvo:?} (use python, javascript ou java)"),
             Json::Lista(Vec::new()),
         );
     };
