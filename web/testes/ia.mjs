@@ -120,12 +120,19 @@ const pacote = await build({
       import { Exercicio } from './paineis/Exercicio';
       import { RespostaIa } from './paineis/RespostaIa';
       import { Rodape } from './componentes/Rodape';
+      import { Dialogos } from './componentes/Dialogos';
+      import * as Dica from '@radix-ui/react-tooltip';
       window.__c = c;
       window.__ia = ia;
       window.__estado = useEstado;
       window.__montar = (el, caixa) => {
         const r = createRoot(el);
         flushSync(() => r.render(h('div', null, h(CaixaErro, { caixa }), h(Exercicio), h(RespostaIa, { lugar: 'Problemas' }), h(RespostaIa, { lugar: 'Exercicio' }), h(Rodape))));
+        return r;
+      };
+      window.__montarDialogos = (el) => {
+        const r = createRoot(el);
+        flushSync(() => r.render(h(Dica.Provider, null, h(Dialogos))));
         return r;
       };
     `,
@@ -256,6 +263,65 @@ const ligarIa = (w) => w.__c.mudarPreferencias({ iaLigada: true, iaProvedor: 'op
   est.setState({ exercicio: null });
   await espera(20);
   confere(!d.getElementById('btIaErro') && est.getState().iaProva === true, 'o modo prova vale até a página fechar');
+}
+
+// A escolha do provedor nas Preferências: marcas oficiais, o plano primeiro (só no app), a chave como opção.
+{
+  const { w } = janela();
+  const d = w.document;
+  const est = w.__estado;
+  await espera(20);
+  w.__c.mudarPreferencias({ iaLigada: true, iaProvedor: 'ollama' });
+  est.setState({ dialogo: { tipo: 'preferencias' } });
+  w.__montarDialogos(d.getElementById('raiz'));
+  await espera(30);
+  const radios = () => [...d.querySelectorAll('#escolhaProvedor [role="radio"]')];
+  confere(radios().length === 10 && !d.getElementById('tituloPlanos'), 'no navegador a escolha mostra os dez provedores, sem o grupo do plano', radios().map((b) => b.id));
+  confere(radios()[0].id === 'provedor-ollama' && radios()[0].getAttribute('aria-checked') === 'true', 'o Ollama vem antes das chaves e começa escolhido');
+  confere(!d.getElementById('prefIaProvedor'), 'a lista de escolha antiga saiu');
+  d.getElementById('provedor-anthropic').click();
+  await espera(20);
+  confere(est.getState().preferencias.iaProvedor === 'anthropic' && d.getElementById('provedor-anthropic').getAttribute('aria-checked') === 'true', 'clicar no cartão escolhe o provedor');
+  confere(!!d.getElementById('prefIaChave'), 'com um provedor de chave aparece o campo da chave');
+  confere(d.getElementById('provedor-compativel')?.textContent.includes('Outro endereço'), 'o compatível aparece como outro endereço');
+
+  // No app chegam as contas dos planos: vêm primeiro, com o estado de cada uma.
+  const doApp = [
+    { id: 'chatgpt', nome: 'ChatGPT', endereco: '', chave: false, onde_criar: '', descricao: 'pelo plano', local: false, conta: true },
+    { id: 'claude-plano', nome: 'Claude Code', endereco: '', chave: false, onde_criar: '', descricao: 'pelo plano', local: false, conta: true },
+  ];
+  est.setState({
+    iaProvedores: [...doApp, ...est.getState().iaProvedores],
+    iaContas: { chatgpt: { conectado: true, email: 'gab@gandr.dev', plano: true }, claude: { instalado: true, pronto: false, nota: 'Falta entrar no Claude Code.' }, entrando: false, nota: '' },
+  });
+  await espera(20);
+  confere(!!d.getElementById('tituloPlanos') && radios()[0].id === 'provedor-chatgpt' && radios()[1].id === 'provedor-claude-plano', 'no app o plano vem primeiro', radios().map((b) => b.id));
+  const cg = d.getElementById('provedor-chatgpt').textContent;
+  confere(/Plano do ChatGPT/.test(cg) && /Entrou como gab@gandr\.dev/.test(cg) && /conectado/.test(cg), 'o cartão do ChatGPT diz com que conta entrou', cg);
+  const cl = d.getElementById('provedor-claude-plano').textContent;
+  confere(/Plano do Claude/.test(cl) && /Falta entrar/.test(cl) && !/conectado/.test(cl), 'o cartão do Claude mostra o que falta', cl);
+  d.getElementById('provedor-chatgpt').click();
+  await espera(20);
+  confere(!!d.getElementById('contaChatGpt') && !d.getElementById('prefIaChave'), 'o plano do ChatGPT mostra a conta, sem campo de chave');
+  est.setState({ iaContas: { ...est.getState().iaContas, chatgpt: { conectado: false, email: '', plano: false } } });
+  await espera(20);
+  confere(!!d.getElementById('btIaEntrarChatGpt')?.querySelector('.marca-ia') && d.querySelectorAll('.passos-conta li').length === 3, 'sem conta: o botão Continuar com o ChatGPT leva a marca e os três passos aparecem');
+  d.getElementById('provedor-claude-plano').click();
+  await espera(20);
+  confere(/\/login/.test(d.getElementById('contaClaudeCode')?.textContent || ''), 'o Claude explica a entrada pelo Claude Code');
+}
+
+// As marcas são os SVGs oficiais do pacote da LobeHub, sem ladrilho em volta.
+{
+  const pasta = join(web, 'ui', 'src', 'marcas', 'ia');
+  const fonte = readFileSync(join(web, 'ui', 'src', 'marcas', 'ia.ts'), 'utf8');
+  const bloco = fonte.slice(fonte.indexOf('POR_PROVEDOR'), fonte.indexOf('};', fonte.indexOf('POR_PROVEDOR')));
+  const usados = [...bloco.matchAll(/:\s*'([a-z-]+)',/g)].map((m) => m[1]);
+  const faltam = [...new Set(usados)].filter((f) => { try { return !/^<svg[\s>]/.test(readFileSync(join(pasta, `${f}.svg`), 'utf8')); } catch { return true; } });
+  confere(usados.length === 11 && faltam.length === 0, 'cada provedor tem o SVG oficial na pasta de marcas', faltam);
+  const css = readFileSync(join(web, 'ui', 'src', 'estilo.css'), 'utf8');
+  const marca = css.slice(css.indexOf('.marca-ia {'), css.indexOf('}', css.indexOf('.marca-ia {')));
+  confere(!/background|border/.test(marca), 'a marca fica solta, sem fundo nem borda em volta', marca);
 }
 
 // O controle liga o modo prova ao abrir o exercício e marca a entrega.
