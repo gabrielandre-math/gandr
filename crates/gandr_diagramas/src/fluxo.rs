@@ -729,14 +729,18 @@ impl Construtor {
                     for (k, p) in pegues.iter().enumerate() {
                         let ultimo = k + 1 == pegues.len();
                         let nome = p.decl.as_ref().map(|d| d.nome.clone());
-                        match &p.tipo {
-                            Some(t) => {
-                                let alvo = nome.clone().unwrap_or_else(|| "erro".into());
-                                let d = self.no(
-                                    Forma::Decisao,
-                                    vec![format!("{alvo} é {}?", tipo(t))],
-                                    chegada,
-                                );
+                        let alvo = nome.clone().unwrap_or_else(|| "erro".into());
+                        let pergunta = match (&p.tipo, &p.filtro) {
+                            (Some(t), Some(f)) => {
+                                Some(format!("{alvo} é {} e {}?", tipo(t), expr(f)))
+                            }
+                            (Some(t), None) => Some(format!("{alvo} é {}?", tipo(t))),
+                            (None, Some(f)) => Some(format!("{}?", expr(f))),
+                            (None, None) => None,
+                        };
+                        match pergunta {
+                            Some(pergunta) => {
+                                let d = self.no(Forma::Decisao, vec![pergunta], chegada);
                                 saidas.extend(self.bloco(&p.corpo.instrucoes, vec![(d, sim())]));
                                 if ultimo {
                                     self.lancar(vec![(d, nao())]);

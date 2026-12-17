@@ -190,6 +190,9 @@ impl<'a> Visita<'a, '_> {
             } => {
                 self.bloco(corpo);
                 for p in pegues {
+                    if let Some(f) = &p.filtro {
+                        self.expr(f);
+                    }
                     self.bloco(&p.corpo);
                 }
                 for b in [senao, finalmente].into_iter().flatten() {

@@ -617,6 +617,29 @@ pub fn renomear(s: &Servidor, doc: &Documento, p: &Json) -> Resposta {
 
 // ----- autocompletar ---------------------------------------------------------------------
 
+/// O cursor vem logo depois de `pegue` ou de `pegue (erro: T)`, onde cabe o filtro
+/// `quando`.
+fn depois_do_pegue(antes: &str) -> bool {
+    let linha = antes.rsplit('\n').next().unwrap_or("").trim_end();
+    let fim_pegue = |t: &str| {
+        (t.ends_with("pegue") || t.ends_with("pegar"))
+            && !t[..t.len() - 5]
+                .chars()
+                .next_back()
+                .is_some_and(|c| c.is_alphanumeric() || c == '_')
+    };
+    if fim_pegue(linha) {
+        return true;
+    }
+    let Some(sem) = linha.strip_suffix(')') else {
+        return false;
+    };
+    match sem.rfind('(') {
+        Some(i) => fim_pegue(sem[..i].trim_end()),
+        None => false,
+    }
+}
+
 const PALAVRAS: &[&str] = &[
     "var",
     "const",
@@ -1037,6 +1060,18 @@ pub fn completar(s: &Servidor, doc: &Documento, p: &Json, opcoes: &Opcoes) -> Js
     // espera a nova para completar): as posições dela vêm de `no_estado`
     let palavra_e = est.map_or(palavra, |e| no_estado(e, texto, palavra));
     let pos_e = est.map_or(pos, |e| no_estado(e, texto, pos));
+    if depois_do_pegue(antes_palavra) {
+        // `pegue (erro: T) quando ...`: o filtro é o que mais cabe aqui
+        let doc_q = "Só pega o erro quando a condição for verdadeira; se não, o erro segue para o próximo `pegue` (como o `when` do C#).";
+        let j = item(
+            "quando",
+            14,
+            Some("filtro do pegue".into()),
+            Some(doc_q.into()),
+        );
+        vistos.insert("quando".to_string());
+        v.push(c::ordenado(j, c::TIPO_EXATO, 0));
+    }
     if !depois_de_novo && !depois_de_dois_pontos {
         v.extend(c::membros_a_gerar(doc, est, palavra, snippets));
         v.extend(c::argumentos_nomeados(s, doc, p, palavra));

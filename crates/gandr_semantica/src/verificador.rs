@@ -1214,7 +1214,7 @@ impl<'c> Verificador<'c> {
         self.fechar_escopo();
     }
 
-    fn condicao(&mut self, e: &Expr, onde: &str) {
+    pub(crate) fn condicao(&mut self, e: &Expr, onde: &str) {
         let t = self.valor(e, Some(&Tipo::Logico));
         let t = self.res(&t);
         if t != Tipo::Logico && !t.eh_aberto() {

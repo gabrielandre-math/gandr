@@ -299,6 +299,7 @@ Estado da implementação do casamento de padrões (`conformidade/26_padroes_mod
 - Padrão que não combina com o valor (tupla contra inteiro, campo inexistente, quantidade de campos errada, variante desconhecida com sugestão) é `E2037`.
 - `se var padrão = valor { } senão { }` e `enquanto var padrão = valor { }` aceitam os mesmos padrões (sem guarda). Um nome sozinho casa com qualquer valor não nulo e desembrulha o opcional: `se var nome = procurar(x) { ... }`. Quando o padrão sempre casa, o aviso é `W0110`.
 - `pegue (erro: A | B)` trata vários tipos de erro no mesmo bloco; `erro` tem o tipo da classe de erro ancestral comum mais próxima (`Erro`, se não houver outra). Um tipo repetido ou já tratado num `pegue` anterior dá `W0106`.
+- `pegue (erro: T) quando condição { }` filtra o erro, como o `when` do C#: a condição é avaliada com `erro` já ligado e com o tipo de `T`; se for falsa, o erro segue para o próximo `pegue` (ou sobe, se não houver outro), sem passar pelo bloco. A condição precisa ser `lógico` (`E2010`), e um `pegue` com filtro não conta como tratado para o `W0106` dos de baixo. `quando` só é palavra ali e continua valendo como nome no resto do código. Na tradução, o Python e o JavaScript escolhem o `pegue` numa cadeia de `if`, o C# usa `catch ... when` e o Java usa um `catch (Throwable)` que testa o tipo e o filtro em ordem e devolve o erro que nenhum pegou.
 - `tendo` aceita as duas formas: `tendo valor como f { }` e `tendo nome = valor como f { }`. Na segunda, `nome` e `f` são o mesmo objeto e valem só dentro do bloco.
 - `x é Variante` (ou `x é Forma.Círculo`) testa a variante de uma enumeração; dentro do `se`, os campos da variante podem ser lidos direto (`x.raio`). Fora dele, ler um campo de variante continua sendo `E2009`.
 - **Laços e `se` como expressão** (cobre o "laço como construto" da Delégua de forma mais clara): `var m = se a > b { a } senão { b }`. Para laços, o valor é dado por `sustar valor`: `var achou = para cada x em v { se x > 10 { sustar x } } senão { -1 }`.
@@ -880,7 +881,7 @@ para            = "para" IDENT "de" expressao "até" expressao [ "passo" express
                 | "para" "(" [ decl_var | expressao ] ";" [ expressao ] ";" [ expressao ] ")" bloco ;
 escolha         = "escolha" expressao "{" { "caso" padrao { "," padrao } [ "se" expressao ] ":" corpo_caso }
                   [ "padrão" ":" corpo_caso ] "}" ;
-tente           = "tente" bloco { "pegue" [ "(" IDENT [ ":" tipo { "|" tipo } ] ")" ] bloco }
+tente           = "tente" bloco { "pegue" [ "(" IDENT [ ":" tipo { "|" tipo } ] ")" ] [ "quando" expressao ] bloco }
                   [ "senão" bloco ] [ "finalmente" bloco ] ;
 tendo           = "tendo" [ IDENT "=" ] expressao "como" IDENT bloco ;
 rotulado        = IDENT ":" ( enquanto | para | repita | fazer ) ;

@@ -3315,6 +3315,31 @@
           ]
         },
         {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "STRING",
+                  "value": "quando"
+                },
+                {
+                  "type": "FIELD",
+                  "name": "filtro",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_expressao"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        },
+        {
           "type": "FIELD",
           "name": "corpo",
           "content": {
@@ -9715,6 +9740,10 @@
               {
                 "type": "STRING",
                 "value": "externo"
+              },
+              {
+                "type": "STRING",
+                "value": "quando"
               }
             ]
           },

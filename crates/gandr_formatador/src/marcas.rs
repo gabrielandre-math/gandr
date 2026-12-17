@@ -600,6 +600,9 @@ impl Marcador<'_> {
                     for t in &p.outros_tipos {
                         self.tipo(t);
                     }
+                    if let Some(f) = &p.filtro {
+                        self.expr(f);
+                    }
                     self.bloco(&p.corpo);
                     self.juntar_depois(&p.corpo, &seguintes);
                 }

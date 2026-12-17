@@ -228,7 +228,10 @@ fn partes(i: &Instr) -> (Vec<&Expr>, Vec<&[Instr]>) {
             bs.extend(pegues.iter().map(|p| b(&p.corpo)));
             bs.extend(senao.iter().map(b));
             bs.extend(finalmente.iter().map(b));
-            (vec![], bs)
+            (
+                pegues.iter().filter_map(|p| p.filtro.as_ref()).collect(),
+                bs,
+            )
         }
         InstrK::Tendo { valor, corpo, .. } => (vec![valor], vec![b(corpo)]),
         InstrK::Exportar(x) => (vec![], vec![std::slice::from_ref(&**x)]),

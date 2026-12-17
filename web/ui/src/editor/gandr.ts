@@ -113,6 +113,10 @@ function codigo(stream: StringStream, s: EstadoLexico) {
       if (!emInterpolacao) recuoDePalavra(stream, s, chave);
       return 'keyword';
     }
+    // `quando` só é palavra no filtro do `pegue`: `pegue (erro: T) quando ...`
+    if (chave === 'quando' && /(?:\)|(?<![\p{L}\p{N}_])peg(?:ue|ar))\s*$/u.test(stream.string.slice(0, stream.start))) {
+      return 'keyword';
+    }
     if (LITERAIS.has(chave)) return 'atom';
     if (TIPOS.has(chave)) return 'typeName';
     if (stream.match(/^ *\(/, false)) return 'function';

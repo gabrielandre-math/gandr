@@ -589,6 +589,9 @@ pub struct Pegue {
     pub tipo: Option<TipoAst>,
     /// Os outros tipos de `pegue (erro: A | B | C)` (depois do primeiro).
     pub outros_tipos: Vec<TipoAst>,
+    /// Filtro `quando cond` (como o `when` do C#): o `pegue` só trata o erro
+    /// se a condição der verdadeiro; senão o erro segue para o próximo.
+    pub filtro: Option<Expr>,
     pub corpo: Bloco,
     pub span: Span,
 }

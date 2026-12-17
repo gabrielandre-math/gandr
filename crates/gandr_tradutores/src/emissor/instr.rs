@@ -1188,6 +1188,19 @@ impl Emissor<'_> {
             .collect()
     }
 
+    /// O filtro de `pegue ... quando`, já com o erro ligado ao nome do `pegue`: a
+    /// condição roda antes de o bloco escolher este `pegue`, então o nome vem de uma
+    /// função de um parâmetro, sem vazar para os outros `pegue`.
+    fn filtro_pegue(&mut self, p: &Pegue, var: Option<&str>) -> Option<String> {
+        let f = p.filtro.as_ref()?;
+        let fe = self.e(f);
+        Some(match (var, self.py) {
+            (Some(v), true) => format!("(lambda {v}: {fe})(gandr.erro_de(_erro))"),
+            (Some(v), false) => format!("(({v}) => {fe})(gandr.erro_de(_erro))"),
+            (None, _) => format!("({fe})"),
+        })
+    }
+
     fn tente_py(
         &mut self,
         corpo: &Bloco,
@@ -1209,6 +1222,10 @@ impl Emissor<'_> {
             "ErroDeEstouroDePilha",
         ];
         let geral = pegues.iter().any(|p| {
+            if p.filtro.is_some() {
+                // `except` não tem filtro: a escolha vira uma cadeia de `if`
+                return true;
+            }
             let t = self.tipos_pegue(p);
             t.is_empty() || t.iter().any(|n| nativos.contains(&n.as_str()))
         });
@@ -1230,6 +1247,10 @@ impl Emissor<'_> {
                             format!("({})", ts.join(", "))
                         };
                         Some(format!("isinstance(gandr.erro_de(_erro), {alvo})"))
+                    };
+                    let cond = match (cond, self.filtro_pegue(p, var.as_deref())) {
+                        (Some(c), Some(f)) => Some(format!("{c} and {f}")),
+                        (c, f) => c.or(f),
                     };
                     match (cond, cadeia) {
                         (Some(c), None) => {
@@ -1334,6 +1355,12 @@ impl Emissor<'_> {
                         .map(|t| format!("gandr.erro_de(_erro) instanceof {}", self.nome_classe(t)))
                         .collect();
                     Some(cs.join(" || "))
+                };
+                let var = p.decl.as_ref().map(|d| self.nome_decl(d));
+                let cond = match (cond, self.filtro_pegue(p, var.as_deref())) {
+                    (Some(c), Some(f)) if c.contains(" || ") => Some(format!("({c}) && {f}")),
+                    (Some(c), Some(f)) => Some(format!("{c} && {f}")),
+                    (c, f) => c.or(f),
                 };
                 match (cond, cadeia) {
                     (Some(c), None) => {

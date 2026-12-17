@@ -151,6 +151,9 @@ pub(crate) fn instr<'x>(i: &'x Instr, nivel: usize, f: &mut dyn FnMut(No<'x>, us
         } => {
             bloco(corpo, nivel, f);
             for p in pegues {
+                if let Some(x) = &p.filtro {
+                    expr(x, nivel, f);
+                }
                 bloco(&p.corpo, nivel, f);
             }
             if let Some(b) = senao {

@@ -1,0 +1,69 @@
+#nível poo
+classe ErroDeRede herda Erro {
+    codigo: inteiro;
+    construtor(codigo: inteiro, texto: texto) {
+        super.construtor(texto);
+        isto.codigo = codigo;
+    }
+}
+
+classe Cliente {
+    privado tentativas: inteiro = 0;
+    limite: inteiro;
+    construtor(limite: inteiro) {
+        isto.limite = limite;
+    }
+    pedir(codigo: inteiro): texto {
+        tente {
+            falhar novo ErroDeRede(codigo, "código ${codigo}");
+        } pegue (erro: ErroDeRede) quando erro.codigo >= 500 e isto.tentativas < isto.limite {
+            isto.tentativas += 1;
+            retorna "tentar de novo (${isto.tentativas})";
+        } pegue (erro: ErroDeRede) quando erro.codigo == 404 {
+            retorna "não achou";
+        }
+    }
+}
+
+var c = novo Cliente(2);
+escreva(c.pedir(503));
+escreva(c.pedir(500));
+escreva(c.pedir(404));
+tente {
+    escreva(c.pedir(502));
+} pegue (erro: ErroDeRede) {
+    escreva("subiu: ${erro.mensagem}, ${erro.codigo}");
+}
+tente {
+    escreva(c.pedir(401));
+} pegue (erro) {
+    escreva("subiu de novo: ${erro.mensagem}");
+}
+
+função dividir(a: inteiro, b: inteiro): inteiro {
+    retorna a / b;
+}
+var zeros = 0;
+para d em [2, 0, 0, 5] {
+    tente {
+        escreva(dividir(10, d));
+    } pegue (erro: ErroAritmético) quando zeros == 0 {
+        zeros += 1;
+        escreva("primeiro zero");
+    } pegue (erro: ErroAritmético | ErroDeValor) {
+        escreva("outro zero");
+    } senão {
+        escreva("sem erro");
+    } finalmente {
+        escreva("fim de ${d}");
+    }
+}
+
+var ligado = falso;
+tente {
+    falhar "simples";
+} pegue quando ligado {
+    escreva("não chega");
+} pegue (erro) quando erro.mensagem.tamanho() > 3 {
+    escreva("pegou: ${erro.mensagem}");
+}

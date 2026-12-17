@@ -161,6 +161,7 @@ e põe o programa dentro de uma classe com `main`.
 | `novo A()` | `A()` | `new A()` | `new A()` |
 | `isto` | `self` | `this` | `this` |
 | `tente { } pegue (erro) { }` | `try: ... except Exception as erro:` | `try { } catch (erro) { }` | `try { } catch (RuntimeException erro) { }` |
+| `pegue (erro: T) quando c { }` | `if isinstance(...) and c:` dentro do `except` | `if (... instanceof T && c)` dentro do `catch` | `catch (Throwable)` com `instanceof T` e `c` em ordem |
 | `falhar ErroDeValor("...")` | `raise ValueError("...")` | `throw new Error("...")` | `throw new IllegalArgumentException("...")` |
 | `nulo` | `None` | `null` | `null` |
 

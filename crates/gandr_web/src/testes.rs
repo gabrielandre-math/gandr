@@ -248,7 +248,7 @@ fn traduz_para_python_e_javascript() {
     assert!(lista_de(&recusado, "arquivos").is_empty());
     assert!(!lista_de(&recusado, "diagnosticos").is_empty());
     let desconhecida = traduzir_para(&p, "cobol");
-    assert!(texto_de(&desconhecida, "erro").contains("python ou javascript"));
+    assert!(texto_de(&desconhecida, "erro").contains("python, javascript ou java"));
 }
 
 #[test]

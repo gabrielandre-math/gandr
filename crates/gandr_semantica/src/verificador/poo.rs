@@ -2362,7 +2362,7 @@ impl<'c> Verificador<'c> {
                     let t = self.ctx.tipo_objeto(classe);
                     self.declarar(d, t, false, true, false, None);
                 }
-                self.bloco(&p.corpo);
+                self.pegue_corpo(p);
                 self.fechar_escopo();
                 continue;
             }
@@ -2373,7 +2373,10 @@ impl<'c> Verificador<'c> {
                     .sugerindo("coloque os `pegue` mais específicos primeiro");
                 self.erro(d);
             }
-            vistos.push((classe, p.span));
+            // com filtro, o `pegue` pode deixar passar o erro: os de baixo ainda servem
+            if p.filtro.is_none() {
+                vistos.push((classe, p.span));
+            }
             self.a
                 .pegues
                 .insert(p.span.inicio, self.ctx.classes[classe as usize].global);
@@ -2382,7 +2385,7 @@ impl<'c> Verificador<'c> {
                 let t = self.ctx.tipo_objeto(classe);
                 self.declarar(d, t, false, true, false, None);
             }
-            self.bloco(&p.corpo);
+            self.pegue_corpo(p);
             self.fechar_escopo();
         }
         if let Some(b) = senao {
@@ -2391,6 +2394,18 @@ impl<'c> Verificador<'c> {
         if let Some(b) = finalmente {
             self.bloco(b);
         }
+    }
+
+    /// O filtro `quando` (uma condição, que estreita como a do `se`) e o corpo do `pegue`.
+    fn pegue_corpo(&mut self, p: &Pegue) {
+        let Some(f) = &p.filtro else {
+            self.bloco(&p.corpo);
+            return;
+        };
+        self.condicao(f, "pegue ... quando");
+        let n = self.estreitar(f, true);
+        self.bloco(&p.corpo);
+        self.estreitos.truncate(self.estreitos.len() - n);
     }
 
     pub(super) fn instr_falhar(&mut self, e: &Expr, span: Span) {

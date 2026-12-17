@@ -3365,6 +3365,22 @@ mod testes {
     }
 
     #[test]
+    fn pegue_com_filtro_quando() {
+        let p = ok("tente { x(); } pegue (erro: ErroDeValor) quando erro.mensagem == \"a\" { } pegue quando verdadeiro { }");
+        match &p.instrucoes[0].tipo {
+            InstrK::Tente { pegues, .. } => {
+                assert!(pegues[0].decl.is_some() && pegues[0].filtro.is_some());
+                assert!(pegues[1].decl.is_none() && pegues[1].filtro.is_some());
+            }
+            outro => panic!("{outro:?}"),
+        }
+        // `quando` segue livre como nome fora do `pegue`
+        ok("var quando = 3; escreva(quando);");
+        // o filtro é condição: `=` ali é engano de `==`
+        assert!(!codigos("tente { } pegue quando x = 1 { }").is_empty());
+    }
+
+    #[test]
     fn precedencia_potencia_e_negativo() {
         let p = ok("var x = -2 ** 2;");
         match &p.instrucoes[0].tipo {
