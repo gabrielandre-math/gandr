@@ -12415,6 +12415,13 @@ public final class Gandr {
         return r;
     }
 
+    /** `f(...x)` com `x` de tipo aberto: a cópia da lista, ou o erro do Gandr. */
+    @SuppressWarnings("unchecked")
+    public static <T> List<T> espalhar(Object v) {
+        if (v instanceof List<?> l) return new ArrayList<>((List<T>) l);
+        throw new ErroDeTipo("`...` espalha um vetor, mas recebeu " + tipoDe(v));
+    }
+
     public static String tipoDe(Object v) {
         if (v == null) return "nulo";
         if (v instanceof Nativo n) return n.tipoGandr();

@@ -592,6 +592,22 @@
     }
   },
   {
+    "type": "argumento_espalhado",
+    "named": true,
+    "fields": {
+      "valor": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "argumento_nomeado",
     "named": true,
     "fields": {
@@ -627,6 +643,10 @@
       "types": [
         {
           "type": "_expressao",
+          "named": true
+        },
+        {
+          "type": "argumento_espalhado",
           "named": true
         },
         {

@@ -160,3 +160,18 @@ fn pegue_quando_filtra_e_nao_cobre_os_de_baixo() {
     tem("tente { } pegue (erro) quando 5 { }", "E2010");
     tem("tente { } pegue (erro) quando naoExiste { }", "E2101");
 }
+
+#[test]
+fn espalhar_em_construtor_metodo_e_sobrecarga() {
+    sem_erros(
+        "classe C { v: inteiro[]; construtor(...v: inteiro[]) { isto.v = v; } m(...x: inteiro[]): inteiro { retorna x.tamanho() + isto.v.tamanho(); } }\nvar c = novo C(...[1, 2]);\nescreva(c.m(...c.v));",
+    );
+    // a sobrecarga variádica aceita a lista espalhada; a de texto não
+    sem_erros(
+        "classe C { n: inteiro = 0; f(a: texto): inteiro { retorna isto.n; } f(...v: inteiro[]): inteiro { retorna isto.n + 2; } }\nvar c = novo C();\nescreva(c.f(...[1, 2]));",
+    );
+    tem(
+        "classe C { construtor(a: inteiro) { } }\nvar c = novo C(...[1]);",
+        "E2007",
+    );
+}
