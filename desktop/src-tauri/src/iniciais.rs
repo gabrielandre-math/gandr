@@ -141,7 +141,7 @@ mod testes {
             r[0],
             Inicial::Arquivo {
                 nome: "conta.alg".into(),
-                texto: "escreval(\"não\");\n".into()
+                texto: "escreval(\"não\")\n".into()
             }
         );
         match &r[1] {
