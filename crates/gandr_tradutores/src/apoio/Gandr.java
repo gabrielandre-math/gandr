@@ -5318,7 +5318,11 @@ public final class Gandr {
             ((BiConsumer<Object, Object>) c).accept(args[0], args[1]);
             return null;
         }
-        for (java.lang.reflect.Method m : f.getClass().getMethods()) {
+        // as interfaces de função do apoio não são públicas, então os métodos vêm delas
+        List<java.lang.reflect.Method> metodos = new ArrayList<>();
+        for (Class<?> i : f.getClass().getInterfaces()) metodos.addAll(List.of(i.getDeclaredMethods()));
+        metodos.addAll(List.of(f.getClass().getMethods()));
+        for (java.lang.reflect.Method m : metodos) {
             if (!m.isDefault() && !java.lang.reflect.Modifier.isStatic(m.getModifiers())
                 && m.getDeclaringClass().isInterface() && aceita(m.getParameterTypes(), false, args)) {
                 try {
@@ -11110,6 +11114,737 @@ public final class Gandr {
         long dias = diasArgBr(a, 0);
         while (!diaUtilBr(dias)) dias++;
         return dataDeDiasBr(dias);
+    }
+
+    // ----- testes: teste, grupo, ganchos e afirmações (seção 13) ---------------------
+    // O programa traduzido roda como `gandr executar`: um `teste` no topo roda na
+    // hora, um `grupo` no topo roda inteiro ao terminar, e o resultado aparece na
+    // saída (`✓ nome`, `✗ nome` e a mensagem da falha).
+
+    private static final class TesteDecl {
+        final String nome;
+        final Object corpo;
+        final Object[] args;
+        final int modo; // 0 normal, 1 pular, 2 apenas
+        final String falha;
+
+        TesteDecl(String nome, Object corpo, Object[] args, int modo, String falha) {
+            this.nome = nome;
+            this.corpo = corpo;
+            this.args = args;
+            this.modo = modo;
+            this.falha = falha;
+        }
+    }
+
+    private static final class GrupoDecl {
+        final String nome;
+        final List<Object> itens = new ArrayList<>();
+        final List<Object> antesTodos = new ArrayList<>();
+        final List<Object> depoisTodos = new ArrayList<>();
+        final List<Object> antesCada = new ArrayList<>();
+        final List<Object> depoisCada = new ArrayList<>();
+
+        GrupoDecl(String nome) {
+            this.nome = nome;
+        }
+    }
+
+    private static final class ExecucaoTestes {
+        final List<String> caminho = new ArrayList<>();
+        final List<List<Object>[]> cada = new ArrayList<>();
+        boolean foco;
+    }
+
+    /** Uma falha de teste já descrita: o código do erro e a mensagem. */
+    private record FalhaTeste(String codigo, String mensagem) {
+    }
+
+    private static final List<GrupoDecl> PILHA_TESTES = new ArrayList<>();
+    private static GrupoDecl TOPO_TESTES = new GrupoDecl("");
+    /** 0 passou, 1 falhou, 2 pulado. */
+    private static final List<Integer> RESULTADOS_TESTES = new ArrayList<>();
+    private static int RECUO_TESTES = 0;
+
+    /** O código de erro do Gandr para uma exceção do Java. */
+    private static String codigoDoErro(Throwable t) {
+        Class<?> c = t.getClass();
+        if (t instanceof ErroDeAsserção) return "E3040";
+        if (c == ErroDeÍndice.class || t instanceof IndexOutOfBoundsException) return "E3007";
+        if (c == ErroDeChave.class) return "E3008";
+        if (c == ErroDeNulo.class || t instanceof NullPointerException) return "E3010";
+        if (c == ErroDeTipo.class || t instanceof ClassCastException) return "E3011";
+        if (c == ErroDeConversão.class || t instanceof NumberFormatException) return "E3003";
+        if (c == ErroDeArquivo.class) return "E3060";
+        if (t instanceof StackOverflowError) return "E3020";
+        if (c == ErroAritmético.class || t instanceof ArithmeticException) {
+            String m = String.valueOf(mensagem(t));
+            if (m.startsWith("estouro")) return "E3001";
+            if (m.startsWith("divisão por zero")) return "E3002";
+            if (m.startsWith("expoente negativo")) return "E3004";
+            if (m.startsWith("passo zero")) return "E3006";
+            return "E3012";
+        }
+        return "E3050";
+    }
+
+    /** A mensagem do erro como o Gandr mostra: a do erro da biblioteca, ou `Classe: mensagem`. */
+    private static String mensagemDoErroTeste(Throwable t) {
+        if (codigoDoErro(t).equals("E3050")) return t instanceof Erro ? t.toString() : "Erro: " + t.getMessage();
+        if (t instanceof Erro e) return e.mensagem;
+        if (t instanceof StackOverflowError) return "estouro de pilha: recursão profunda demais";
+        if (t instanceof NullPointerException) return "o valor é nulo";
+        return String.valueOf(mensagem(t));
+    }
+
+    private static FalhaTeste falhaDe(Throwable t) {
+        return new FalhaTeste(codigoDoErro(t), mensagemDoErroTeste(t));
+    }
+
+    private static String textoDaFalha(FalhaTeste f) {
+        if (f.codigo().equals("E3040") || f.codigo().equals("E3074")) return f.mensagem();
+        return "erro inesperado " + f.codigo() + ": " + f.mensagem();
+    }
+
+    /** Roda uma função do programa e devolve o erro que ela lançou (ou nulo). */
+    private static FalhaTeste rodarTeste(Object f, Object... args) {
+        try {
+            chamarValor(f, args);
+            return null;
+        } catch (RuntimeException | StackOverflowError e) {
+            return falhaDe(e);
+        }
+    }
+
+    private static void escreverLinhaTeste(String texto) {
+        StringBuilder s = new StringBuilder();
+        texto.lines().forEach(l -> s.append("  ".repeat(RECUO_TESTES)).append(l).append('\n'));
+        System.out.print(s);
+        System.out.flush();
+    }
+
+    private static boolean temApenas(GrupoDecl g) {
+        for (Object i : g.itens) {
+            if (i instanceof TesteDecl t && t.modo == 2) return true;
+            if (i instanceof GrupoDecl s && temApenas(s)) return true;
+        }
+        return false;
+    }
+
+    private static boolean pularTeste(TesteDecl t, ExecucaoTestes ctx) {
+        return t.modo == 1 || (ctx.foco && t.modo != 2);
+    }
+
+    /** O grupo tem algum teste (que vai rodar, se `soRodar`)? */
+    private static boolean grupoVisivel(GrupoDecl g, ExecucaoTestes ctx, boolean soRodar) {
+        for (Object i : g.itens) {
+            if (i instanceof TesteDecl t && (!soRodar || !pularTeste(t, ctx))) return true;
+            if (i instanceof GrupoDecl s && grupoVisivel(s, ctx, soRodar)) return true;
+        }
+        return false;
+    }
+
+    private static void anotarTeste(String nome, int situacao, String mensagem) {
+        String linha = switch (situacao) {
+            case 0 -> "✓ " + nome;
+            case 2 -> "○ " + nome + " (pulado)";
+            default -> {
+                StringBuilder s = new StringBuilder("✗ " + nome);
+                if (mensagem != null) mensagem.lines().forEach(l -> s.append("\n    ").append(l));
+                yield s.toString();
+            }
+        };
+        escreverLinhaTeste(linha);
+        RESULTADOS_TESTES.add(situacao);
+    }
+
+    private static void executarGrupo(GrupoDecl g, ExecucaoTestes ctx) {
+        if (!grupoVisivel(g, ctx, false)) return;
+        boolean vaiRodar = grupoVisivel(g, ctx, true);
+        int caminhoAntes = ctx.caminho.size();
+        ctx.caminho.add(g.nome);
+        escreverLinhaTeste(g.nome);
+        RECUO_TESTES++;
+        String falhaAntes = null;
+        if (vaiRodar) {
+            for (Object h : g.antesTodos) {
+                FalhaTeste f = rodarTeste(h);
+                if (f != null) {
+                    falhaAntes = "o gancho antesDeTodos falhou: " + textoDaFalha(f);
+                    break;
+                }
+            }
+        }
+        @SuppressWarnings("unchecked")
+        List<Object>[] par = new List[] {g.antesCada, g.depoisCada};
+        ctx.cada.add(par);
+        for (Object item : g.itens) {
+            if (item instanceof TesteDecl t) {
+                if (pularTeste(t, ctx)) {
+                    anotarTeste(t.nome, 2, null);
+                } else if (falhaAntes != null) {
+                    anotarTeste(t.nome, 1, falhaAntes);
+                } else {
+                    rodarTesteDecl(t, ctx);
+                }
+            } else {
+                executarGrupo((GrupoDecl) item, ctx);
+            }
+        }
+        ctx.cada.remove(ctx.cada.size() - 1);
+        if (vaiRodar) {
+            for (Object h : g.depoisTodos) {
+                FalhaTeste f = rodarTeste(h);
+                if (f != null) {
+                    anotarTeste("depoisDeTodos", 1, "o gancho depoisDeTodos falhou: " + textoDaFalha(f));
+                    break;
+                }
+            }
+        }
+        RECUO_TESTES = Math.max(0, RECUO_TESTES - 1);
+        while (ctx.caminho.size() > caminhoAntes) ctx.caminho.remove(ctx.caminho.size() - 1);
+    }
+
+    private static void rodarTesteDecl(TesteDecl t, ExecucaoTestes ctx) {
+        if (t.falha != null) {
+            anotarTeste(t.nome, 1, t.falha);
+            return;
+        }
+        FalhaTeste erro = null;
+        fora:
+        for (List<Object>[] par : ctx.cada) {
+            for (Object h : par[0]) {
+                FalhaTeste f = rodarTeste(h);
+                if (f != null) {
+                    erro = new FalhaTeste("E3040", "o gancho antesDeCada falhou: " + textoDaFalha(f));
+                    break fora;
+                }
+            }
+        }
+        if (erro == null) erro = rodarTeste(t.corpo, t.args);
+        for (int i = ctx.cada.size() - 1; i >= 0; i--) {
+            for (Object h : ctx.cada.get(i)[1]) {
+                FalhaTeste f = rodarTeste(h);
+                if (f != null && erro == null) {
+                    erro = new FalhaTeste("E3040", "o gancho depoisDeCada falhou: " + textoDaFalha(f));
+                }
+            }
+        }
+        if (erro == null) anotarTeste(t.nome, 0, null);
+        else anotarTeste(t.nome, 1, textoDaFalha(erro));
+    }
+
+    private static String nomeDoTeste(Object[] a) {
+        Object v = argumento(a, 0);
+        if (v instanceof String s) return s;
+        if (v == null) throw new ErroDeTipo("faltou o nome do teste");
+        throw new ErroDeTipo("o nome do teste precisa ser um texto, mas recebeu " + tipoDe(v));
+    }
+
+    private static Object funcaoDoTeste(Object v, String oQue) {
+        if (v == null) throw new ErroDeTipo("faltou " + oQue);
+        if (v instanceof String || v instanceof Number || v instanceof Boolean || v instanceof Character
+            || v instanceof Collection<?> || v instanceof Map<?, ?> || v instanceof Tupla || v instanceof Class<?>) {
+            throw new ErroDeTipo(oQue + " precisa ser uma função, mas recebeu " + tipoDe(v));
+        }
+        return v;
+    }
+
+    private static void declararTeste(TesteDecl t) {
+        if (!PILHA_TESTES.isEmpty()) {
+            PILHA_TESTES.get(PILHA_TESTES.size() - 1).itens.add(t);
+            return;
+        }
+        ExecucaoTestes ctx = new ExecucaoTestes();
+        @SuppressWarnings("unchecked")
+        List<Object>[] par = new List[] {TOPO_TESTES.antesCada, TOPO_TESTES.depoisCada};
+        ctx.cada.add(par);
+        if (pularTeste(t, ctx)) anotarTeste(t.nome, 2, null);
+        else rodarTesteDecl(t, ctx);
+    }
+
+    private static void testeSimples(Object[] a, int modo) {
+        String nome = nomeDoTeste(a);
+        Object corpo = funcaoDoTeste(argumento(a, 1), "o corpo do teste");
+        declararTeste(new TesteDecl(nome, corpo, new Object[0], modo, null));
+    }
+
+    public static void testes_teste(Object... a) {
+        testeSimples(a, 0);
+    }
+
+    public static void testes_pularTeste(Object... a) {
+        testeSimples(a, 1);
+    }
+
+    public static void teste_pular(Object... a) {
+        testeSimples(a, 1);
+    }
+
+    public static void testes_apenasTeste(Object... a) {
+        testeSimples(a, 2);
+    }
+
+    public static void teste_apenas(Object... a) {
+        testeSimples(a, 2);
+    }
+
+    public static void testes_testeParametrizado(Object... a) {
+        teste_parametrizado(a);
+    }
+
+    public static void teste_parametrizado(Object... a) {
+        String nome = nomeDoTeste(a);
+        Object c = argumento(a, 1);
+        List<Object> casos;
+        if (c instanceof List<?> l) casos = new ArrayList<>(l);
+        else if (c instanceof Tupla t) casos = new ArrayList<>(t.itens());
+        else if (c == null) throw new ErroDeTipo("faltaram os casos do teste");
+        else throw new ErroDeTipo("os casos de teste.parametrizado precisam estar num vetor, mas recebeu " + tipoDe(c));
+        Object corpo = funcaoDoTeste(argumento(a, 2), "o corpo do teste");
+        for (Object caso : casos) {
+            String texto = mostrarTeste(caso);
+            if (caso instanceof Tupla t) {
+                declararTeste(new TesteDecl(nome + " " + texto, corpo, t.itens().toArray(), 0, null));
+            } else {
+                declararTeste(new TesteDecl(nome + " (" + texto + ")", corpo, new Object[] {caso}, 0, null));
+            }
+        }
+    }
+
+    public static void testes_grupo(Object... a) {
+        String nome = nomeDoTeste(a);
+        Object corpo = funcaoDoTeste(argumento(a, 1), "o corpo do grupo");
+        GrupoDecl g = new GrupoDecl(nome);
+        PILHA_TESTES.add(g);
+        FalhaTeste f;
+        try {
+            f = rodarTeste(corpo);
+        } finally {
+            PILHA_TESTES.remove(PILHA_TESTES.size() - 1);
+        }
+        if (f != null) {
+            // o erro ao montar o grupo vira um teste falho, e o resto continua
+            g.itens.add(new TesteDecl("(ao montar o grupo)", null, new Object[0], 0, textoDaFalha(f)));
+        }
+        if (!PILHA_TESTES.isEmpty()) {
+            PILHA_TESTES.get(PILHA_TESTES.size() - 1).itens.add(g);
+            return;
+        }
+        ExecucaoTestes ctx = new ExecucaoTestes();
+        @SuppressWarnings("unchecked")
+        List<Object>[] par = new List[] {TOPO_TESTES.antesCada, TOPO_TESTES.depoisCada};
+        ctx.cada.add(par);
+        ctx.foco = temApenas(g);
+        executarGrupo(g, ctx);
+    }
+
+    private static void ganchoTeste(Object[] a, int qual) {
+        Object f = funcaoDoTeste(argumento(a, 0), "o gancho");
+        GrupoDecl alvo;
+        if (!PILHA_TESTES.isEmpty()) {
+            alvo = PILHA_TESTES.get(PILHA_TESTES.size() - 1);
+        } else if (qual == 0) {
+            chamarValor(f);
+            return;
+        } else {
+            alvo = TOPO_TESTES;
+        }
+        switch (qual) {
+            case 0 -> alvo.antesTodos.add(f);
+            case 1 -> alvo.depoisTodos.add(f);
+            case 2 -> alvo.antesCada.add(f);
+            default -> alvo.depoisCada.add(f);
+        }
+    }
+
+    public static void testes_antesDeTodos(Object... a) {
+        ganchoTeste(a, 0);
+    }
+
+    public static void testes_depoisDeTodos(Object... a) {
+        ganchoTeste(a, 1);
+    }
+
+    public static void testes_antesDeCada(Object... a) {
+        ganchoTeste(a, 2);
+    }
+
+    public static void testes_depoisDeCada(Object... a) {
+        ganchoTeste(a, 3);
+    }
+
+    /** `3 testes, 2 passaram, 1 falhou, 1 pulado`. */
+    private static String textoResumoTestes() {
+        int total = RESULTADOS_TESTES.size();
+        long passaram = RESULTADOS_TESTES.stream().filter(x -> x == 0).count();
+        long falharam = RESULTADOS_TESTES.stream().filter(x -> x == 1).count();
+        long pulados = RESULTADOS_TESTES.stream().filter(x -> x == 2).count();
+        StringBuilder s = new StringBuilder(total + (total == 1 ? " teste" : " testes") + ", " + passaram
+            + (passaram == 1 ? " passou" : " passaram"));
+        if (falharam > 0) s.append(", ").append(falharam).append(falharam == 1 ? " falhou" : " falharam");
+        if (pulados > 0) s.append(", ").append(pulados).append(pulados == 1 ? " pulado" : " pulados");
+        return s.toString();
+    }
+
+    public static long testes_resumo(Object... a) {
+        List<Object> depois = new ArrayList<>(TOPO_TESTES.depoisTodos);
+        TOPO_TESTES.depoisTodos.clear();
+        for (Object h : depois) chamarValor(h);
+        System.out.println(textoResumoTestes());
+        return RESULTADOS_TESTES.stream().filter(x -> x == 1).count();
+    }
+
+    // ----- afirmações -----------------------------------------------------------------
+
+    private static String mostrarTeste(Object v) {
+        return exibir(v, true, new IdentityHashMap<>());
+    }
+
+    private static String mensagemArg(Object[] a, int i) {
+        return argumento(a, i) instanceof String s ? s : null;
+    }
+
+    /** O erro de uma afirmação que falhou (com a mensagem personalizada antes, se houver). */
+    private static ErroDeAsserção falhaAfirmacao(String detalhe, String mensagem) {
+        String texto;
+        if (mensagem != null && detalhe.isEmpty()) texto = mensagem;
+        else if (mensagem != null) texto = mensagem + "\n" + detalhe;
+        else texto = detalhe;
+        return new ErroDeAsserção(texto);
+    }
+
+    /** Um objeto de uma classe do programa, sem `==` próprio (compara campo a campo). */
+    private static boolean objetoSemIgualdade(Object v) {
+        if (v == null || v instanceof Throwable || v instanceof Enum<?> || v instanceof Record || v instanceof Nativo
+            || v instanceof Tupla || v instanceof Intervalo || camposDoObjeto(v) == null) {
+            return false;
+        }
+        try {
+            return v.getClass().getMethod("equals", Object.class).getDeclaringClass() == Object.class
+                && v.getClass().getInterfaces().length == 0;
+        } catch (NoSuchMethodException e) {
+            return false;
+        }
+    }
+
+    private static boolean ehColecaoTeste(Object v) {
+        return v instanceof List<?> || v instanceof Tupla || v instanceof Map<?, ?> || v instanceof Set<?>
+            || v instanceof Erro || objetoSemIgualdade(v) || (v != null && temParaTexto(v)
+                && !v.getClass().getName().startsWith("java.") && !(v instanceof Nativo));
+    }
+
+    /** A primeira diferença entre `obtido` e `esperado` (e o caminho até ela), ou nulo. */
+    private static String diferencaTeste(Object obtido, Object esperado, List<String> caminho) {
+        boolean listas = obtido instanceof List<?> && esperado instanceof List<?>;
+        boolean tuplas = obtido instanceof Tupla && esperado instanceof Tupla;
+        if (listas || tuplas) {
+            List<?> a = listas ? (List<?>) obtido : ((Tupla) obtido).itens();
+            List<?> b = listas ? (List<?>) esperado : ((Tupla) esperado).itens();
+            for (int i = 0; i < Math.min(a.size(), b.size()); i++) {
+                caminho.add("na posição " + i);
+                String d = diferencaTeste(a.get(i), b.get(i), caminho);
+                if (d != null) return d;
+                caminho.remove(caminho.size() - 1);
+            }
+            if (a.size() != b.size()) {
+                String el = b.size() == 1 ? "elemento" : "elementos";
+                if (a.size() > b.size()) {
+                    return "esperava " + b.size() + " " + el + ", veio " + a.size() + " (a mais na posição " + b.size()
+                        + ": " + mostrarTeste(a.get(b.size())) + ")";
+                }
+                return "esperava " + b.size() + " " + el + ", veio " + a.size() + " (faltou a posição " + a.size() + ": "
+                    + mostrarTeste(b.get(a.size())) + ")";
+            }
+            return null;
+        }
+        if (obtido instanceof Map<?, ?> x && esperado instanceof Map<?, ?> y) {
+            for (Map.Entry<?, ?> e : y.entrySet()) {
+                String nome = mostrarTeste(e.getKey());
+                if (!x.containsKey(e.getKey())) return "faltou a chave " + nome;
+                caminho.add("na chave " + nome);
+                String d = diferencaTeste(x.get(e.getKey()), e.getValue(), caminho);
+                if (d != null) return d;
+                caminho.remove(caminho.size() - 1);
+            }
+            for (Object k : x.keySet()) {
+                if (!y.containsKey(k)) return "a chave " + mostrarTeste(k) + " não era esperada";
+            }
+            return null;
+        }
+        if (obtido instanceof Set<?> x && esperado instanceof Set<?> y) {
+            for (Object k : y) if (!x.contains(k)) return "faltou o elemento " + mostrarTeste(k);
+            for (Object k : x) if (!y.contains(k)) return "o elemento " + mostrarTeste(k) + " não era esperado";
+            return null;
+        }
+        if (obtido != esperado && objetoSemIgualdade(obtido) && objetoSemIgualdade(esperado)) {
+            if (obtido.getClass() != esperado.getClass()) {
+                return "esperava um objeto " + esperado.getClass().getSimpleName() + ", veio um objeto "
+                    + obtido.getClass().getSimpleName();
+            }
+            Map<String, Object> ca = camposDoObjeto(obtido);
+            Map<String, Object> cb = camposDoObjeto(esperado);
+            for (Map.Entry<String, Object> e : ca.entrySet()) {
+                caminho.add("no campo `" + nomeDoMembro(e.getKey()) + "`");
+                String d = diferencaTeste(e.getValue(), cb.get(e.getKey()), caminho);
+                if (d != null) return d;
+                caminho.remove(caminho.size() - 1);
+            }
+            return null;
+        }
+        if (obtido instanceof String a && esperado instanceof String b && !a.equals(b)
+            && (a.contains("\n") || b.contains("\n"))) {
+            String[] la = a.split("\n", -1);
+            String[] lb = b.split("\n", -1);
+            for (int i = 0; i < Math.max(la.length, lb.length); i++) {
+                String u = i < la.length ? la[i] : null;
+                String w = i < lb.length ? lb[i] : null;
+                if (!Objects.equals(u, w)) {
+                    caminho.add("na linha " + (i + 1) + " do texto");
+                    return "esperava " + (w == null ? "o fim do texto" : aspas(w)) + ", veio "
+                        + (u == null ? "o fim do texto" : aspas(u));
+                }
+            }
+            return null;
+        }
+        if (igual(obtido, esperado)) return null;
+        return "esperava " + mostrarTeste(esperado) + ", veio " + mostrarTeste(obtido);
+    }
+
+    public static void afirmar_igual(Object... a) {
+        Object obtido = argumento(a, 0);
+        Object esperado = argumento(a, 1);
+        List<String> caminho = new ArrayList<>();
+        String d = diferencaTeste(obtido, esperado, caminho);
+        if (d == null) return;
+        StringBuilder texto = new StringBuilder(caminho.isEmpty() ? d : String.join(", ", caminho) + ": " + d);
+        if (!caminho.isEmpty() || (ehColecaoTeste(obtido) && ehColecaoTeste(esperado))) {
+            String x = mostrarTeste(esperado);
+            String y = mostrarTeste(obtido);
+            Predicate<String> generico = t -> t.startsWith("<") && t.endsWith(">") && t.contains(" #");
+            if (!generico.test(x) && !generico.test(y)) {
+                texto.append("\n  esperado: ").append(x).append("\n  obtido:   ").append(y);
+            }
+        }
+        throw falhaAfirmacao(texto.toString(), mensagemArg(a, 2));
+    }
+
+    public static void afirmar_diferente(Object... a) {
+        Object obtido = argumento(a, 0);
+        if (diferencaTeste(obtido, argumento(a, 1), new ArrayList<>()) == null) {
+            throw falhaAfirmacao("esperava valores diferentes, mas os dois são " + mostrarTeste(obtido), mensagemArg(a, 2));
+        }
+    }
+
+    private static void afirmarLogico(Object[] a, boolean quer) {
+        Object v = argumento(a, 0);
+        if (!(v instanceof Boolean b && b == quer)) {
+            throw falhaAfirmacao("esperava " + (quer ? "verdadeiro" : "falso") + ", veio " + mostrarTeste(v),
+                mensagemArg(a, 1));
+        }
+    }
+
+    public static void afirmar_verdadeiro(Object... a) {
+        afirmarLogico(a, true);
+    }
+
+    public static void afirmar_falso(Object... a) {
+        afirmarLogico(a, false);
+    }
+
+    public static void afirmar_nulo(Object... a) {
+        Object v = argumento(a, 0);
+        if (v != null) throw falhaAfirmacao("esperava nulo, veio " + mostrarTeste(v), mensagemArg(a, 1));
+    }
+
+    public static void afirmar_nãoNulo(Object... a) {
+        if (argumento(a, 0) == null) throw falhaAfirmacao("esperava um valor, veio nulo", mensagemArg(a, 1));
+    }
+
+    private static double numeroAproximado(Object[] a, int i) {
+        Object v = argumento(a, i);
+        if (v instanceof Number n && !(v instanceof BigDecimal)) return n.doubleValue();
+        throw new ErroDeTipo("afirmar.aproximado compara números, mas recebeu " + (i < a.length ? tipoDe(v) : "nada"));
+    }
+
+    public static void afirmar_aproximado(Object... a) {
+        double x = numeroAproximado(a, 0);
+        double y = numeroAproximado(a, 1);
+        double tol = argumento(a, 2) instanceof Number n ? Math.abs(n.doubleValue()) : 1e-6;
+        boolean ok = Math.abs(x - y) <= tol || (Double.isInfinite(x) && x == y);
+        if (!ok) {
+            double dif = Math.abs(x - y) * 1e12;
+            dif = (dif < 9e18 ? Math.floor(dif + 0.5) : dif) / 1e12;
+            throw falhaAfirmacao("esperava " + mostrarTeste(a[1]) + " (com tolerância " + texto(tol) + "), veio "
+                + mostrarTeste(a[0]) + " (diferença de " + texto(dif) + ")", mensagemArg(a, 3));
+        }
+    }
+
+    public static void afirmar_contém(Object... a) {
+        Object col = argumento(a, 0);
+        Object item = argumento(a, 1);
+        boolean contem;
+        if (col instanceof String t) {
+            if (item instanceof String p) contem = t.contains(p);
+            else if (item instanceof Character c) contem = t.indexOf(c) >= 0;
+            else throw new ErroDeTipo("para procurar num texto, o item precisa ser texto ou caractere, mas recebeu "
+                + tipoDe(item));
+        } else if (col instanceof List<?> || col instanceof Tupla) {
+            List<?> l = col instanceof List<?> x ? x : ((Tupla) col).itens();
+            contem = false;
+            for (Object x : l) {
+                if (igual(x, item)) {
+                    contem = true;
+                    break;
+                }
+            }
+        } else if (col instanceof Set<?> s) {
+            contem = s.contains(item);
+        } else if (col instanceof Map<?, ?> m) {
+            contem = m.containsKey(item);
+        } else {
+            throw new ErroDeTipo("afirmar.contém procura em textos, vetores, tuplas, conjuntos e dicionários, mas recebeu "
+                + tipoDe(col));
+        }
+        if (!contem) {
+            throw falhaAfirmacao("esperava que " + mostrarTeste(col) + " contivesse "
+                + (col instanceof Map<?, ?> ? "a chave " : "") + mostrarTeste(item), mensagemArg(a, 2));
+        }
+    }
+
+    private static String chaveDeTipo(String t) {
+        return texto_semAcentos(t).toLowerCase(Locale.ROOT);
+    }
+
+    public static void afirmar_tipo(Object... a) {
+        Object v = argumento(a, 0);
+        Object tipo = argumento(a, 1);
+        boolean ok;
+        String nome;
+        if (tipo instanceof Class<?> k) {
+            ok = k.isInstance(v) && !(v instanceof String) && !(v instanceof Number);
+            nome = k.getSimpleName();
+        } else if (tipo instanceof String t) {
+            List<String> nomes = new ArrayList<>();
+            nomes.add(tipoDe(v));
+            if (v instanceof Number && !(v instanceof BigDecimal) && !(v instanceof BigInteger)) nomes.add("número");
+            if (v != null && !v.getClass().getName().startsWith("java.")) {
+                for (Class<?> k = v.getClass(); k != null && k != Object.class && k != RuntimeException.class
+                    && k != Exception.class && k != Throwable.class; k = k.getSuperclass()) {
+                    nomes.add(k.getSimpleName());
+                }
+            }
+            String alvo = chaveDeTipo(t);
+            ok = nomes.stream().anyMatch(n -> chaveDeTipo(n).equals(alvo));
+            nome = t;
+        } else if (tipo == null) {
+            throw new ErroDeTipo("faltou o tipo esperado");
+        } else {
+            throw new ErroDeTipo("afirmar.tipo espera o nome do tipo (texto) ou uma classe, mas recebeu " + tipoDe(tipo));
+        }
+        if (!ok) {
+            throw falhaAfirmacao("esperava um valor do tipo " + nome + ", veio " + tipoDe(v) + " (" + mostrarTeste(v) + ")",
+                mensagemArg(a, 2));
+        }
+    }
+
+    private static void afirmarOrdem(Object[] a, int quer) {
+        Object x = argumento(a, 0);
+        Object y = argumento(a, 1);
+        int c;
+        try {
+            if (x == null || y == null) throw new ClassCastException();
+            c = Integer.signum(comparar(x, y));
+        } catch (ClassCastException | ErroDeTipo e) {
+            throw falhaAfirmacao("não dá para comparar " + mostrarTeste(x) + " com " + mostrarTeste(y), mensagemArg(a, 2));
+        }
+        if (c != quer) {
+            throw falhaAfirmacao("esperava um valor " + (quer > 0 ? "maior" : "menor") + " que " + mostrarTeste(y)
+                + ", veio " + mostrarTeste(x), mensagemArg(a, 2));
+        }
+    }
+
+    public static void afirmar_maiorQue(Object... a) {
+        afirmarOrdem(a, 1);
+    }
+
+    public static void afirmar_menorQue(Object... a) {
+        afirmarOrdem(a, -1);
+    }
+
+    /** O erro do Gandr que corresponde a uma exceção do Java. */
+    private static Erro erroDoGandr(Throwable t) {
+        if (t instanceof Erro e) return e;
+        String m = mensagemDoErroTeste(t);
+        return switch (codigoDoErro(t)) {
+            case "E3007" -> new ErroDeÍndice(m);
+            case "E3010" -> new ErroDeNulo(m);
+            case "E3011" -> new ErroDeTipo(m);
+            case "E3003" -> new ErroDeConversão(m);
+            case "E3001", "E3002", "E3004", "E3006", "E3012" -> new ErroAritmético(m);
+            default -> new Erro(m);
+        };
+    }
+
+    public static Object afirmar_lança(Object... a) {
+        Object f = argumento(a, 0);
+        Object classe = argumento(a, 1);
+        if (f instanceof Class<?> || f instanceof String) {
+            Object t = f;
+            f = classe;
+            classe = t;
+        }
+        f = funcaoDoTeste(f, "o primeiro argumento de afirmar.lança");
+        String mensagem = mensagemArg(a, 2);
+        Throwable erro = null;
+        try {
+            chamarValor(f);
+        } catch (RuntimeException | StackOverflowError e) {
+            erro = e;
+        }
+        if (erro == null) {
+            String oQue = classe instanceof Class<?> k ? k.getSimpleName() : classe instanceof String s ? s : "um erro";
+            throw falhaAfirmacao("esperava que a função lançasse " + oQue + ", mas ela terminou sem erro", mensagem);
+        }
+        Erro valor = erroDoGandr(erro);
+        boolean ok;
+        if (classe == null) {
+            ok = true;
+        } else if (classe instanceof Class<?> k) {
+            ok = k.isInstance(valor);
+        } else if (classe instanceof String s) {
+            String alvo = chaveDeTipo(s);
+            ok = false;
+            for (Class<?> k = valor.getClass(); k != null && k != RuntimeException.class; k = k.getSuperclass()) {
+                if (chaveDeTipo(k.getSimpleName()).equals(alvo)) {
+                    ok = true;
+                    break;
+                }
+            }
+        } else {
+            throw new ErroDeTipo("afirmar.lança espera uma classe de erro, mas recebeu " + tipoDe(classe));
+        }
+        if (!ok) {
+            String esperado = classe instanceof Class<?> k ? k.getSimpleName() : (String) classe;
+            throw falhaAfirmacao("esperava que a função lançasse " + esperado + ", mas ela lançou "
+                + valor.getClass().getSimpleName() + ": " + mensagemDoErroTeste(erro), mensagem);
+        }
+        return valor;
+    }
+
+    public static void afirmar_erro(Object... a) {
+        String m = mensagemArg(a, 0);
+        throw falhaAfirmacao("", m == null ? "o teste foi marcado como falho" : m);
+    }
+
+    public static void afirmar_saída(Object... a) {
+        for (int i = 0; i < 3; i++) {
+            Object v = argumento(a, i);
+            String oQue = i == 0 ? "o caminho do programa" : i == 1 ? "a entrada" : "a saída esperada";
+            if (v == null) throw new ErroDeTipo("faltou " + oQue);
+            if (!(v instanceof String)) throw new ErroDeTipo(oQue + " precisa ser um texto, mas recebeu " + tipoDe(v));
+        }
+        throw new ErroDeAsserção("afirmar.saída precisa rodar outro programa, o que só funciona em `gandr testar`");
     }
 }
 
