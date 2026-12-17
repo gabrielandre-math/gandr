@@ -80,6 +80,14 @@ export interface Preferencias {
   iaNivel: NivelIa;
   /** Provedores e destinos cujo aviso de envio o aluno já aceitou ("anthropic api.anthropic.com"). */
   iaAvisados: string[];
+  /** Trechos do usuário: o gatilho aparece no autocompletar e expande o corpo com campos. */
+  trechos: TrechoUsuario[];
+}
+
+export interface TrechoUsuario {
+  gatilho: string;
+  corpo: string;
+  descricao?: string;
 }
 
 export type NivelIa = 'pistas' | 'medio' | 'completo';
@@ -473,6 +481,10 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   iaModelo: '',
   iaNivel: 'medio',
   iaAvisados: [],
+  trechos: [
+    { gatilho: 'leia', corpo: 'var ${1:nome} = leia("${2:Digite}: ")\n$0', descricao: 'ler um valor' },
+    { gatilho: 'esc', corpo: 'escreva(${1:valor})$0', descricao: 'escrever na saída' },
+  ],
 };
 
 export const useEstado = create<Estado>(() => ({

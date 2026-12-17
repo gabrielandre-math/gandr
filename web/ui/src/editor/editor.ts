@@ -484,5 +484,6 @@ export function corrigirAqui() {
 
 export { ligarDicasNoCodigo } from './recursos';
 export type { Flutuante } from './selecao';
+export { definirTrechos } from './semantica';
 
 export { ligarSemantica, mudancasDe, type Semantica, type TrocaLsp, type IntervaloLsp } from './semantica';

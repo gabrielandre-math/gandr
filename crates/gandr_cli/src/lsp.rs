@@ -13,6 +13,7 @@
 //! `.compat`) recebem os diagnósticos da tradução.
 
 pub mod acoes;
+mod completar;
 mod estrutura;
 pub mod indice;
 pub mod projeto;

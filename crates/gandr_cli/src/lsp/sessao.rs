@@ -31,7 +31,11 @@ fn nova() -> Servidor<'static> {
     Servidor {
         saida,
         docs: HashMap::new(),
-        opcoes: Opcoes::default(),
+        // os editores do Gandr aplicam trechos com campos
+        opcoes: Opcoes {
+            snippets: true,
+            ..Opcoes::default()
+        },
         iniciado: true,
         desligando: false,
         raizes: Vec::new(),
