@@ -6,8 +6,8 @@ use gandr_cli::json::Json;
 
 use crate::projeto::ProjetoWeb;
 use crate::{
-    viagem_csv, viagem_fechar, viagem_fluxo, viagem_fluxos, viagem_gravar, viagem_mesa,
-    viagem_passos, viagem_procurar,
+    viagem_avaliar, viagem_csv, viagem_fechar, viagem_fluxo, viagem_fluxos, viagem_gravar,
+    viagem_mesa, viagem_passos, viagem_procurar,
 };
 
 fn gravar(codigo: &str) -> Json {
@@ -354,6 +354,66 @@ fn procura_a_proxima_linha_marcada_e_o_pausar() {
     // outro arquivo não conta
     let p = viagem_procurar(0, false, "4\toutro.gandr");
     assert_eq!(texto(&p, "motivo"), "pausar");
+}
+
+#[test]
+fn paradas_com_condicao_contagem_e_registro() {
+    gravar(LACO);
+    let linha_de = |k: usize| numero(&lista(&viagem_passos(k, 1), "passos")[0], "linha");
+    let valor = |k: usize, e: &str| {
+        let r = viagem_avaliar(k, e);
+        let v = &lista(&r, "valores")[0];
+        v.obter("valor")
+            .or_else(|| v.obter("erro"))
+            .and_then(Json::texto)
+            .unwrap_or("")
+            .to_string()
+    };
+    // condição: só para quando i vale 2 (uma vez em cada chamada)
+    let p = viagem_procurar(0, false, "4\tprograma.gandr\ti == 2");
+    assert_eq!(texto(&p, "motivo"), "linha");
+    let k = numero(&p, "passo");
+    assert_eq!((linha_de(k), valor(k, "i")), (4, "2".to_string()));
+    assert_eq!(valor(k, "t + i * 10"), "21");
+    let p = viagem_procurar(k, false, "4\tprograma.gandr\ti == 2");
+    assert_eq!(
+        texto(&p, "motivo"),
+        "pausar",
+        "o pausar() vem antes da 2ª chamada"
+    );
+    let p = viagem_procurar(numero(&p, "passo"), false, "4\tprograma.gandr\ti == 2");
+    assert_eq!(valor(numero(&p, "passo"), "n"), "2");
+    // contagem: a 4ª passagem pela linha 4 (a primeira da segunda chamada,
+    // depois do pausar)
+    let p = viagem_procurar(0, false, "4\tprograma.gandr\t\t== 4");
+    assert_eq!(texto(&p, "motivo"), "pausar");
+    let p = viagem_procurar(numero(&p, "passo"), false, "4\tprograma.gandr\t\t== 4");
+    let k4 = numero(&p, "passo");
+    assert_eq!(
+        (valor(k4, "n"), valor(k4, "i")),
+        ("2".to_string(), "1".to_string())
+    );
+    // a partir de um passo depois dela, a contagem continua valendo desde o começo
+    let p = viagem_procurar(k4, false, "4\tprograma.gandr\t\t== 4");
+    assert_eq!(texto(&p, "motivo"), "fim");
+    // para trás, a mesma parada
+    let total = numero(&viagem_passos(0, 1), "total");
+    let p = viagem_procurar(total - 1, true, "4\tprograma.gandr\t\t== 4");
+    assert_eq!(numero(&p, "passo"), k4);
+    // registro: escreve e não para (só o pausar para no caminho)
+    let p = viagem_procurar(0, false, "4\tprograma.gandr\t\t\ti = {i}, t = {t}");
+    assert_eq!(texto(&p, "motivo"), "pausar");
+    let textos: Vec<&str> = lista(&p, "registros")
+        .iter()
+        .filter_map(|r| r.obter("texto").and_then(Json::texto))
+        .collect();
+    assert_eq!(textos, vec!["i = 1, t = 0", "i = 2, t = 1", "i = 3, t = 3"]);
+    // condição que não dá para avaliar para com a mensagem
+    let p = viagem_procurar(0, false, "4\tprograma.gandr\tnada > 1");
+    assert_eq!(texto(&p, "motivo"), "erro");
+    assert!(texto(&p, "mensagem").contains("nada"), "{p:?}");
+    // a observação mostra o erro de um nome que não existe
+    assert!(valor(0, "nada").contains("nada"));
 }
 
 /// Linha, colunas e saída de cada linha do teste de mesa, com o arquivo.

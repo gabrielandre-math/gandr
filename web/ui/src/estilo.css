@@ -7198,3 +7198,136 @@ textarea.insp-entrada {
   margin: 4px 6px;
   background: var(--borda);
 }
+
+/* paradas com condição (um traço no meio) e pontos de registro (losango) */
+.cm-parada-marca.condicional {
+  background: radial-gradient(circle, var(--superficie) 0 1.6px, var(--erro) 1.8px);
+}
+.cm-parada-marca.registro {
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
+  transform: rotate(45deg);
+  background: var(--aviso);
+}
+.editar-parada-titulo {
+  font-weight: 600;
+  color: var(--texto);
+}
+.editar-parada-tirar {
+  padding: 3px 10px;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--texto-2);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.editar-parada-tirar:hover {
+  color: var(--erro);
+  border-color: var(--erro);
+}
+
+/* observação e registros do passo a passo */
+.observacao {
+  margin: 10px 16px 0;
+  font-size: 13px;
+}
+.observacao h3 {
+  margin: 8px 0 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--texto-3);
+}
+.observacao-lista {
+  width: 100%;
+  border-collapse: collapse;
+  font: 13px var(--mono);
+}
+.observacao-lista tr {
+  border-top: 1px solid var(--borda);
+}
+.observacao-lista tr:first-child {
+  border-top: 0;
+}
+.observacao-lista th {
+  width: 1%;
+  padding: 4px 12px 4px 0;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+  color: var(--texto);
+}
+.observacao-lista td {
+  padding: 4px 0;
+  color: var(--c-num, var(--texto));
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.observacao-lista td.erro {
+  color: var(--texto-3);
+  font-family: inherit;
+  font-style: italic;
+}
+.observacao-tirar {
+  width: 1%;
+  text-align: right;
+}
+.observacao-tirar button,
+.observacao-registros button {
+  border: 0;
+  background: none;
+  padding: 0 0 0 8px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--texto-3);
+  cursor: pointer;
+}
+.observacao-tirar button:hover,
+.observacao-registros button:hover {
+  color: var(--texto);
+  text-decoration: underline;
+}
+.observacao-nova input {
+  width: 100%;
+  margin-top: 4px;
+  padding: 4px 8px;
+  border: 1px solid var(--borda);
+  border-radius: 4px 8px 8px 4px;
+  background: var(--superficie);
+  color: var(--texto);
+  font: 13px var(--mono);
+  outline: none;
+}
+.observacao-nova input:focus {
+  border-color: var(--verde-borda);
+  box-shadow: 0 0 0 3px var(--verde-suave);
+}
+.observacao-registros {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 140px;
+  overflow: auto;
+  font: 12.5px var(--mono);
+}
+.observacao-registros li {
+  display: flex;
+  gap: 10px;
+  padding: 2px 0;
+}
+.observacao-registros li button {
+  padding: 0;
+  flex: none;
+  min-width: 64px;
+  text-align: left;
+}
+.observacao-registros li span {
+  color: var(--texto);
+  white-space: pre-wrap;
+}
