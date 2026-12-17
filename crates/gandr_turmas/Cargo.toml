@@ -1,6 +1,6 @@
 [package]
-name = "gandr_lti"
-description = "LTI 1.3 do Gandr: lançamento OIDC, JWT RS256 (RSA à mão), notas de volta pelo Assignment and Grade Services e Deep Linking, num servidor HTTP sobre a biblioteca padrão"
+name = "gandr_turmas"
+description = "Turmas do Gandr: contas, sessões e o painel do professor num servidor HTTP sobre a biblioteca padrão (e, até sair, o LTI 1.3)"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
@@ -10,6 +10,7 @@ repository.workspace = true
 gandr_diagnosticos = { path = "../gandr_diagnosticos" }
 gandr_pacotes = { path = "../gandr_pacotes" }
 rusqlite = { version = "0.44.0", features = ["bundled"] }
+argon2 = { version = "0.5.3", features = ["std"] }
 
 [lints]
 workspace = true

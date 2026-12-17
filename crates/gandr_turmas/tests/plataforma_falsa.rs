@@ -3,10 +3,10 @@
 //! assinado, entrega com nota de volta pelo Assignment and Grade Services,
 //! Deep Linking e as recusas (nonce, aud, exp, implantação, state, chave).
 
-use gandr_lti::http::{self, Pedido, Resposta};
-use gandr_lti::json::Json;
-use gandr_lti::rsa::{ChavePrivada, ChavePublica};
-use gandr_lti::{jwt, tempo, Config, Exercicios, InfoExercicio, Nota, Servidor};
+use gandr_turmas::http::{self, Pedido, Resposta};
+use gandr_turmas::json::Json;
+use gandr_turmas::rsa::{ChavePrivada, ChavePublica};
+use gandr_turmas::{jwt, tempo, Config, Exercicios, InfoExercicio, Nota, Servidor};
 use std::net::TcpListener;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -206,10 +206,11 @@ arquivo = "soma/exercicio.toml"
 "#
     );
     let config = Config::de_texto(&toml, &pasta).unwrap();
+    let arquivo = config.chave.clone().unwrap();
     let chave =
-        ChavePrivada::de_jwk(&Json::ler(&std::fs::read_to_string(&config.chave).unwrap()).unwrap())
+        ChavePrivada::de_jwk(&Json::ler(&std::fs::read_to_string(&arquivo).unwrap()).unwrap())
             .unwrap();
-    let servidor = Servidor::novo(config, chave, Box::new(Corretor)).silencioso();
+    let servidor = Servidor::novo(config, Some(chave), Box::new(Corretor)).silencioso();
     std::thread::spawn(move || servidor.escutar(ouvinte_ferr));
     let plat = Arc::new(Plataforma {
         endereco: endereco.clone(),
@@ -361,7 +362,7 @@ fn lancar(plat: &Plataforma, l: &Login, id_token: &str) -> Resposta {
 fn lancamento_entrega_e_nota_de_volta() {
     let plat = montar("lancamento", "");
     // a página inicial e o JWKS da ferramenta
-    let r = http::requisitar("GET", &format!("{}/", plat.ferramenta), &[], &[]).unwrap();
+    let r = http::requisitar("GET", &format!("{}/lti", plat.ferramenta), &[], &[]).unwrap();
     assert!(r.corpo_texto().contains("/lti/login"));
     let l = login(&plat);
     let token = jwt::assinar(

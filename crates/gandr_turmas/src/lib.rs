@@ -1,16 +1,18 @@
-//! LTI 1.3 do Gandr: o editor web dentro do Moodle, do Canvas, do
-//! Blackboard ou de qualquer plataforma LTI 1.3, com a nota de volta no
-//! livro de notas.
+//! Turmas do Gandr: a plataforma própria da faculdade, com contas de
+//! professor e aluno, o painel do professor e o editor web. Até a fase 3 do
+//! plano, o mesmo servidor ainda atende o LTI 1.3 (Moodle, Canvas).
 //!
-//! Tudo é feito à mão, sobre a biblioteca padrão do Rust:
+//! Feito sobre a biblioteca padrão do Rust, com o SQLite (`rusqlite`) e o
+//! Argon2id das senhas (`argon2`):
 //!
+//! - [`contas`]: contas, sessões, convites e links de senha;
 //! - [`inteiro`] e [`rsa`]: inteiros grandes, geração de chaves RSA e
 //!   assinaturas RS256 (o SHA-256 vem de `gandr_pacotes::soma`);
 //! - [`jwt`]: JSON Web Tokens assinados e conferidos;
 //! - [`http`]: servidor HTTP/1.1 (uma linha de execução por conexão) e
 //!   cliente HTTP (endereços `https://` vão pelo programa `curl` do sistema,
 //!   como no módulo `rede`);
-//! - [`config`]: o `lti.toml`;
+//! - [`config`]: o `turmas.toml`;
 //! - [`servidor`]: o fluxo de lançamento OIDC, a entrega do editor com o
 //!   exercício, o envio da nota (Assignment and Grade Services) e o Deep
 //!   Linking.
@@ -22,6 +24,7 @@ pub mod aleatorio;
 pub mod banco;
 pub mod base64;
 pub mod config;
+pub mod contas;
 pub mod http;
 pub mod inteiro;
 pub mod json;

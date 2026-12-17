@@ -1,8 +1,10 @@
-//! O servidor da ferramenta LTI 1.3.
+//! O servidor das turmas do Gandr (e, até sair, da ferramenta LTI 1.3).
 //!
 //! Rotas:
 //!
-//! - `GET /`: página com os endereços para cadastrar a ferramenta;
+//! - `GET /`: leva às turmas (`/editor/turmas.html`);
+//! - `/conta/api/...`: contas, sessões, convites e senhas (veja `conta.rs`);
+//! - `GET /lti`: página com os endereços para cadastrar a ferramenta LTI;
 //! - `GET /.well-known/jwks.json`: a chave pública da ferramenta;
 //! - `GET|POST /lti/login`: início do login OIDC (a plataforma chama);
 //! - `POST /lti/lancar`: o lançamento (id_token assinado pela plataforma);
@@ -20,6 +22,7 @@
 //! ContentDeveloper ou TeachingAssistant) cai no painel; o aluno, no editor.
 //! Os dados do painel ficam num SQLite na pasta `dados` do servidor.
 
+mod conta;
 mod painel;
 
 use crate::banco::{Banco, NovaEntrega, Prova};
@@ -179,6 +182,8 @@ struct Estado {
     /// recusa (HTTP 409) uma nota com o mesmo segundo da anterior, então duas
     /// entregas no mesmo segundo vão com segundos seguidos.
     ultimas_notas: HashMap<(usize, String, String), i64>,
+    /// Tentativas de entrar que falharam, por e-mail e por endereço de rede.
+    tentativas: HashMap<String, Vec<i64>>,
 }
 
 impl Estado {
@@ -188,12 +193,17 @@ impl Estado {
         self.sessoes.retain(|_, s| s.expira > agora);
         self.tokens.retain(|_, (_, e)| *e > agora);
         self.ultimas_notas.retain(|_, q| *q + 60 > agora);
+        self.tentativas.retain(|_, v| {
+            v.retain(|t| *t + conta::JANELA_DE_TENTATIVAS > agora);
+            !v.is_empty()
+        });
     }
 }
 
 struct Interno {
     config: Config,
-    chave: ChavePrivada,
+    /// A chave da ferramenta LTI (só com alguma `[[plataforma]]`).
+    chave: Option<ChavePrivada>,
     exercicios: Box<dyn Exercicios>,
     estado: Mutex<Estado>,
     registrar: bool,
@@ -257,15 +267,17 @@ fn dl<'a>(j: &'a Json, nome: &str) -> Option<&'a Json> {
 }
 
 impl Servidor {
-    pub fn novo(config: Config, chave: ChavePrivada, exercicios: Box<dyn Exercicios>) -> Servidor {
-        let banco = std::fs::create_dir_all(&config.dados)
-            .map_err(|e| e.to_string())
-            .and_then(|_| Banco::abrir(&config.dados.join("painel.sqlite")));
+    pub fn novo(
+        config: Config,
+        chave: Option<ChavePrivada>,
+        exercicios: Box<dyn Exercicios>,
+    ) -> Servidor {
+        let banco = Banco::abrir_dados(&config.dados);
         let banco = match banco {
             Ok(b) => Some(b),
             Err(e) => {
                 eprintln!(
-                    "aviso: o painel do professor fica desligado, sem o banco em {}: {e}",
+                    "aviso: as contas e o painel ficam desligados, sem o banco em {}: {e}",
                     config.dados.display()
                 );
                 None
@@ -322,7 +334,10 @@ impl Servidor {
             let s = self.clone();
             std::thread::spawn(move || {
                 let r = match http::ler_pedido(&mut c) {
-                    Ok(p) => s.atender(&p),
+                    Ok(mut p) => {
+                        p.remoto = c.peer_addr().ok().map(|a| a.ip().to_string());
+                        s.atender(&p)
+                    }
                     Err(e) => Resposta::texto(400, format!("pedido inválido: {e}\n")),
                 };
                 let _ = http::escrever_resposta(&mut c, &r);
@@ -334,7 +349,9 @@ impl Servidor {
     pub fn atender(&self, p: &Pedido) -> Resposta {
         let rota = p.caminho.as_str();
         let r = match (p.metodo.as_str(), rota) {
-            ("GET", "/") => Ok(self.inicio()),
+            ("GET", "/") => Ok(Resposta::redirecionar(303, "/editor/turmas.html")),
+            ("GET", "/lti") => Ok(self.inicio()),
+            (_, r) if r.starts_with("/conta/api/") => return self.conta(p),
             ("GET", "/.well-known/jwks.json") => Ok(self.jwks()),
             ("GET" | "POST", "/lti/login") => self.login(p),
             ("POST", "/lti/lancar") => self.lancar(p),
@@ -462,7 +479,10 @@ button:hover{{color:var(--marca)}}a.acao{{display:inline-block;-webkit-appearanc
     }
 
     fn jwks(&self) -> Resposta {
-        let j = Json::objeto().com("keys", vec![self.interno.chave.publica.jwk()]);
+        let Some(chave) = &self.interno.chave else {
+            return Resposta::texto(404, "este servidor não tem ferramenta LTI\n");
+        };
+        let j = Json::objeto().com("keys", vec![chave.publica.jwk()]);
         Resposta::json(200, j.escrever())
     }
 
@@ -1048,7 +1068,12 @@ button:hover{{color:var(--marca)}}a.acao{{display:inline-block;-webkit-appearanc
         if let Some(dados) = dados {
             d = d.com(format!("{CLAIM_DL}data").as_str(), dados.clone());
         }
-        let jwt = jwt::assinar(&d, &self.interno.chave);
+        let chave = self
+            .interno
+            .chave
+            .as_ref()
+            .ok_or_else(|| interno("o servidor não tem a chave da ferramenta LTI".into()))?;
+        let jwt = jwt::assinar(&d, chave);
         self.registrar(&format!(
             "deep linking: {} escolheu {}",
             sessao.nome, info.id
@@ -1503,6 +1528,11 @@ button:hover{{color:var(--marca)}}a.acao{{display:inline-block;-webkit-appearanc
             return Ok(t.clone());
         }
         let p = &self.interno.config.plataformas[indice];
+        let chave = self
+            .interno
+            .chave
+            .as_ref()
+            .ok_or("o servidor não tem a chave da ferramenta LTI")?;
         let audiencia = p.audiencia_token.clone().unwrap_or_else(|| p.token.clone());
         let afirmacao = jwt::assinar(
             &Json::objeto()
@@ -1512,7 +1542,7 @@ button:hover{{color:var(--marca)}}a.acao{{display:inline-block;-webkit-appearanc
                 .com("iat", agora)
                 .com("exp", agora + 300)
                 .com("jti", aleatorio::identificador(24)?),
-            &self.interno.chave,
+            chave,
         );
         let corpo = http::formulario(&[
             ("grant_type", "client_credentials"),

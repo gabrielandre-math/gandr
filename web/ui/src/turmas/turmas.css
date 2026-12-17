@@ -1,0 +1,333 @@
+/* Turmas: a entrada (formulário à esquerda, um exercício corrigido de verdade
+ * à direita) e a página da conta. Mesmas variáveis do editor e do painel,
+ * sem ladrilhos, sem barras laterais coloridas. */
+
+.tm-carregando {
+  min-height: 100vh;
+}
+
+/* ===== fora da conta ====================================================== */
+
+.tm-fora {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  min-height: 100vh;
+}
+.tm-lado {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  padding: 22px clamp(24px, 5vw, 64px) 26px;
+}
+.tm-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.tm-form {
+  width: 100%;
+  max-width: 380px;
+  margin: auto 0;
+  padding: 48px 0;
+}
+.tm-form h1 {
+  margin: 0 0 10px;
+  font-weight: 650;
+  font-size: 30px;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+.tm-texto {
+  margin: 0 0 28px;
+  color: var(--texto-2);
+  font-size: 14.5px;
+  line-height: 1.55;
+}
+.tm-texto strong {
+  color: var(--texto);
+  font-weight: 600;
+}
+.tm-aviso {
+  margin: -12px 0 22px;
+  color: var(--verde-forte);
+  font-size: 13.5px;
+}
+.tm-form input {
+  height: 40px;
+  font-size: 14.5px;
+}
+.tm-senha {
+  position: relative;
+  display: block;
+}
+.tm-senha input {
+  padding-right: 84px !important;
+}
+.tm-ver {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  height: 28px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--texto-2);
+  font: inherit;
+  font-weight: 550;
+  font-size: 12.5px;
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+.tm-ver:hover {
+  background: var(--superficie-3);
+  color: var(--texto);
+}
+.tm-erro {
+  margin: -4px 0 14px;
+  font-size: 13.5px;
+}
+.tm-enviar {
+  width: 100%;
+  height: 40px;
+  margin-top: 4px;
+  font-size: 14.5px;
+}
+.tm-ajuda {
+  margin: 22px 0 0;
+  padding-top: 18px;
+  border-top: 1px solid var(--borda);
+  color: var(--texto-3);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.tm-rodape {
+  font-size: 13px;
+}
+.tm-rodape a {
+  color: var(--texto-2);
+  text-decoration: none;
+}
+.tm-rodape a:hover {
+  color: var(--texto);
+  text-decoration: underline;
+}
+
+/* o exercício de exemplo, do lado direito */
+.tm-vitrine {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px clamp(24px, 4vw, 56px);
+  border-left: 1px solid var(--borda);
+  background: var(--superficie-2);
+}
+.tm-exercicio {
+  width: 100%;
+  max-width: 470px;
+}
+.tm-ex-topo {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 18px;
+}
+.tm-ex-topo span {
+  color: var(--texto-3);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.tm-ex-topo strong {
+  font-weight: 600;
+  font-size: 19px;
+  letter-spacing: -0.02em;
+}
+.tm-codigo {
+  margin: 0 0 18px;
+  padding: 14px 0;
+  overflow: auto;
+  border: 1px solid var(--borda);
+  border-radius: 12px;
+  background: var(--superficie);
+  color: var(--texto);
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.75;
+}
+.tm-codigo > span {
+  display: block;
+  padding-right: 16px;
+}
+.tm-codigo i {
+  display: inline-block;
+  width: 40px;
+  padding-right: 14px;
+  color: var(--texto-3);
+  font-style: normal;
+  text-align: right;
+  user-select: none;
+}
+.tm-testes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--borda);
+}
+.tm-testes li {
+  display: grid;
+  grid-template-columns: 62px 1fr auto;
+  align-items: baseline;
+  gap: 10px;
+  padding: 9px 2px;
+  border-bottom: 1px solid var(--borda);
+  font-size: 13.5px;
+}
+.tm-testes code {
+  color: var(--texto-3);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.tm-passou {
+  color: var(--verde-forte);
+  font-weight: 600;
+  font-size: 12.5px;
+}
+.tm-nota {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 18px;
+}
+.tm-nota strong {
+  font-weight: 650;
+  font-size: 40px;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.tm-nota span {
+  color: var(--texto-2);
+  font-size: 13.5px;
+}
+
+@media (max-width: 900px) {
+  .tm-fora {
+    grid-template-columns: 1fr;
+  }
+  .tm-vitrine {
+    display: none;
+  }
+}
+
+/* ===== dentro da conta ==================================================== */
+
+.tm-dentro {
+  max-width: 880px;
+}
+.tm-turmas h1 {
+  margin: 12px 0 18px;
+  font-weight: 650;
+  font-size: 28px;
+  letter-spacing: -0.03em;
+}
+.tm-vazio {
+  padding: 26px 0 30px;
+  border-top: 1px solid var(--borda);
+  border-bottom: 1px solid var(--borda);
+}
+.tm-vazio p {
+  margin: 0 0 6px;
+  max-width: 560px;
+  line-height: 1.55;
+}
+.tm-vazio p:first-child {
+  font-weight: 600;
+  font-size: 16px;
+}
+.tm-vazio .bt {
+  margin-top: 12px;
+  text-decoration: none;
+}
+.tm-h2 {
+  margin: 0 0 4px;
+  font-weight: 600;
+  font-size: 16px;
+  letter-spacing: -0.01em;
+}
+.tm-convites {
+  margin-top: 40px;
+}
+.tm-convites .pn-texto-2 {
+  margin: 0;
+  font-size: 13.5px;
+}
+.tm-cabeca {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 14px;
+}
+.tm-link {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 18px;
+  padding: 12px 12px 12px 14px;
+  border: 1px solid var(--borda-forte);
+  border-radius: 10px;
+  background: var(--superficie);
+}
+.tm-link code {
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tm-link p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.tm-tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+.tm-tabela th {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--borda-forte);
+  color: var(--texto-3);
+  font-weight: 550;
+  font-size: 12px;
+  text-align: left;
+}
+.tm-tabela td {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--borda);
+  font-variant-numeric: tabular-nums;
+}
+.tm-secao {
+  overflow: hidden;
+}
+.tm-secao-dentro {
+  margin-bottom: 28px;
+  padding: 20px 0 24px;
+  border-bottom: 1px solid var(--borda);
+}
+.tm-form-curto {
+  max-width: 380px;
+  margin-top: 14px;
+}
+.tm-linha {
+  display: flex;
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .tm-cabeca {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
