@@ -12,8 +12,9 @@ import { AbaExercicios } from './Exercicios';
 import { AbaProvas } from './Provas';
 import { AbaNotas } from './Notas';
 import { AbaAlunos, AbaAtividades } from './Gestao';
+import { AbaRegistro } from './Registro';
 
-type Aba = 'turma' | 'notas' | 'atividades' | 'alunos' | 'travas' | 'exercicios' | 'provas';
+type Aba = 'turma' | 'notas' | 'atividades' | 'alunos' | 'travas' | 'exercicios' | 'provas' | 'registro';
 const ABAS: { id: Aba; rotulo: string }[] = [
   { id: 'turma', rotulo: 'Turma' },
   { id: 'notas', rotulo: 'Notas' },
@@ -22,6 +23,7 @@ const ABAS: { id: Aba; rotulo: string }[] = [
   { id: 'travas', rotulo: 'Onde trava' },
   { id: 'exercicios', rotulo: 'Exercícios' },
   { id: 'provas', rotulo: 'Provas' },
+  { id: 'registro', rotulo: 'Registro' },
 ];
 
 function trocarTema() {
@@ -197,6 +199,7 @@ function Conectado({ sair }: { sair?: () => void }) {
                 {aba === 'travas' && <AbaTravas inicio={i} />}
                 {aba === 'exercicios' && <AbaExercicios inicio={i} recarregar={inicio.recarregar} />}
                 {aba === 'provas' && <AbaProvas inicio={i} recarregar={inicio.recarregar} />}
+                {aba === 'registro' && <AbaRegistro />}
               </motion.div>
             </AnimatePresence>
           )}

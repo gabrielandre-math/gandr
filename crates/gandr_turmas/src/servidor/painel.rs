@@ -81,7 +81,7 @@ impl Servidor {
         let rota = p.caminho.trim_start_matches("/painel/api/");
         let r = match self.professor(p) {
             Err(f) => Err(f),
-            Ok(prof) => self.rota_do_painel(p, rota, &prof),
+            Ok(prof) => self.rota_registrada(p, rota, &prof),
         };
         cors(match r {
             Ok(r) => r,
@@ -152,6 +152,35 @@ impl Servidor {
             .expect("conferido em professor()")
     }
 
+    /// Atende a rota e, se for uma mudança que deu certo, anota no registro da
+    /// turma. As de atividades e alunos já são anotadas pela tela de turmas.
+    fn rota_registrada(&self, p: &Pedido, rota: &str, prof: &Professor) -> Result<Resposta, Falha> {
+        let r = self.rota_do_painel(p, rota, prof);
+        let anotar = p.metodo == "POST"
+            && !matches!(rota, "exercicio/validar" | "ia/exercicio")
+            && !rota.starts_with("atividades")
+            && !rota.starts_with("alunos/");
+        if anotar && r.as_ref().is_ok_and(|r| r.status < 300) {
+            if let Some(id) = prof
+                .usuario
+                .strip_prefix("conta:")
+                .and_then(|n| n.parse::<i64>().ok())
+            {
+                let j = Json::ler(&String::from_utf8_lossy(&p.corpo)).unwrap_or(Json::Nulo);
+                let detalhe = super::hospedagem::detalhe_da_acao(&j);
+                let _ = self.banco().anotar_acao(
+                    crate::tempo::agora(),
+                    id,
+                    &prof.nome,
+                    Some(&prof.turma),
+                    rota,
+                    &detalhe,
+                );
+            }
+        }
+        r
+    }
+
     fn rota_do_painel(&self, p: &Pedido, rota: &str, prof: &Professor) -> Result<Resposta, Falha> {
         let json = |j: Json| Ok(Resposta::json(200, j.escrever()));
         match (p.metodo.as_str(), rota) {
@@ -190,6 +219,13 @@ impl Servidor {
                             &format!("attachment; filename=\"prova-{}.pdf\"", pv.id),
                         ),
                 )
+            }
+            ("GET", "registro") => {
+                let acoes = self
+                    .banco()
+                    .acoes_da_turma(&prof.turma, 300)
+                    .map_err(interno)?;
+                json(Json::objeto().com("acoes", Json::Lista(acoes)))
             }
             ("GET", "similaridade") => json(self.p_similaridade(p, prof)?),
             ("POST", "chave-app") => json(self.p_chave_app(prof)?),

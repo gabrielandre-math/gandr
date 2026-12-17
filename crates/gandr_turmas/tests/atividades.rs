@@ -264,12 +264,15 @@ fn cena(nome: &str) -> Cena {
         &s,
         "POST",
         "turma/criar-conta",
-        Some(obj(&[
-            ("codigo", &entrada),
-            ("nome", "Bruno Rocha"),
-            ("email", "bruno@aluno.br"),
-            ("senha", "senha do bruno 123"),
-        ])),
+        Some(
+            obj(&[
+                ("codigo", &entrada),
+                ("nome", "Bruno Rocha"),
+                ("email", "bruno@aluno.br"),
+                ("senha", "senha do bruno 123"),
+            ])
+            .com("aceito", true),
+        ),
     );
     assert_eq!(st, 200, "{}", j.escrever());
     Cena {
@@ -585,12 +588,15 @@ fn prazo_atraso_e_quem_nao_esta_na_turma() {
         &c.s,
         "POST",
         "turma/criar-conta",
-        Some(obj(&[
-            ("codigo", &entrada),
-            ("nome", "Carla Dias"),
-            ("email", "carla@aluno.br"),
-            ("senha", "senha da carla 123"),
-        ])),
+        Some(
+            obj(&[
+                ("codigo", &entrada),
+                ("nome", "Carla Dias"),
+                ("email", "carla@aluno.br"),
+                ("senha", "senha da carla 123"),
+            ])
+            .com("aceito", true),
+        ),
     );
     assert_eq!(st, 200);
     let (st, _) = carla.bruto(

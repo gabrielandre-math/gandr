@@ -1,10 +1,66 @@
 // Peças comuns das telas de turmas: o tema, o campo de senha, o envio de
 // formulário com o erro do servidor e o botão de copiar.
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Moon, Sun } from 'lucide-react';
 
+import { conta, infoDoServidor, type InfoDoServidor, type Termos } from './api';
+
 export const SENHA_MINIMA = 8;
+
+/** O que o servidor diz de si (`GET servidor`); `null` enquanto carrega. */
+export function useServidor(): InfoDoServidor | null {
+  const [s, setS] = useState<InfoDoServidor | null>(null);
+  useEffect(() => {
+    infoDoServidor().then(setS);
+  }, []);
+  return s;
+}
+
+/** A caixa de aceite dos termos de uso e da política de privacidade, com o
+ *  texto dos dois aberto ali mesmo para ler antes de marcar. */
+export function AceiteDosTermos({ aceito, mudar }: { aceito: boolean; mudar: (v: boolean) => void }) {
+  const [aberto, setAberto] = useState(false);
+  const [termos, setTermos] = useState<Termos | null>(null);
+  const [erro, setErro] = useState('');
+  const abrir = () => {
+    setAberto((a) => !a);
+    if (!termos) conta<Termos>('GET', 'termos').then(setTermos, (e: Error) => setErro(e.message));
+  };
+  return (
+    <div className="tm-aceite">
+      <label className="tm-aceite-linha">
+        <input type="checkbox" checked={aceito} onChange={(e) => mudar(e.target.checked)} required />
+        <span>Li e aceito os termos de uso e a política de privacidade deste servidor.</span>
+      </label>
+      <button type="button" className="tm-aceite-ler" aria-expanded={aberto} onClick={abrir}>
+        {aberto ? 'Fechar os termos' : 'Ler os termos e a política'}
+      </button>
+      <AnimatePresence>
+        {aberto && (
+          <motion.div className="tm-termos" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}>
+            {erro ? (
+              <p className="pn-erro">{erro}</p>
+            ) : !termos ? (
+              <p className="pn-texto-3">Carregando...</p>
+            ) : (
+              <div className="tm-termos-texto" tabIndex={0}>
+                <h3>Termos de uso</h3>
+                <p>{termos.termos}</p>
+                <h3>Política de privacidade</h3>
+                <p>{termos.politica}</p>
+                <p className="pn-texto-3">
+                  Versão {termos.versao}
+                  {termos.contato ? `. Dúvidas sobre os seus dados: ${termos.contato}.` : '.'}
+                </p>
+              </div>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
 
 function trocarTema() {
   const el = document.documentElement;

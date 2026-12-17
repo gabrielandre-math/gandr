@@ -1,0 +1,522 @@
+//! O e-mail das turmas: convites, links de senha nova e avisos de prazo.
+//!
+//! Cada mensagem entra numa fila no banco (tabela `email`) e uma linha de
+//! execução do servidor manda as que estão na vez. Quem manda é o `curl` da
+//! máquina, por SMTP: a senha nunca vai na linha de comando, e sim num
+//! arquivo de configuração temporário que só o dono lê, apagado em seguida.
+//! No modo `arquivo`, cada mensagem vira um `.eml` numa pasta (testes e
+//! servidores sem SMTP).
+//!
+//! Quem não recebeu continua na fila: a mesma mensagem é tentada de novo
+//! depois de 1, 5, 15, 60 e 240 minutos; depois disso, fica como falha.
+
+use crate::banco::{erro, Banco};
+use crate::config::{EmailConfig, ModoEmail};
+use crate::json::Json;
+use crate::tempo;
+use rusqlite::params;
+use std::io::Write;
+use std::path::Path;
+use std::process::{Command, Stdio};
+
+/// Minutos de espera antes de cada nova tentativa.
+const ESPERAS: [i64; 5] = [1, 5, 15, 60, 240];
+
+/// Uma mensagem para mandar.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Mensagem {
+    pub para: String,
+    pub assunto: String,
+    pub corpo: String,
+    /// `convite`, `senha`, `prazo`, `turma`: para o painel de saúde e para
+    /// apagar as de uma conta excluída.
+    pub tipo: String,
+}
+
+/// Base64 padrão (RFC 4648), com `=` no fim.
+pub fn base64(dados: &[u8]) -> String {
+    const LETRAS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut s = String::with_capacity(dados.len().div_ceil(3) * 4);
+    for bloco in dados.chunks(3) {
+        let b = [
+            bloco[0],
+            bloco.get(1).copied().unwrap_or(0),
+            bloco.get(2).copied().unwrap_or(0),
+        ];
+        let n = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8) | u32::from(b[2]);
+        for i in 0..4 {
+            if i <= bloco.len() {
+                s.push(LETRAS[(n >> (18 - 6 * i) & 63) as usize] as char);
+            } else {
+                s.push('=');
+            }
+        }
+    }
+    s
+}
+
+/// Um cabeçalho com acentos vira `=?UTF-8?B?...?=` (RFC 2047); só ASCII
+/// fica como está.
+pub fn cabecalho(texto: &str) -> String {
+    let limpo: String = texto.chars().filter(|c| !c.is_control()).collect();
+    if limpo.is_ascii() {
+        limpo
+    } else {
+        format!("=?UTF-8?B?{}?=", base64(limpo.as_bytes()))
+    }
+}
+
+/// O endereço de `Nome <a@b.br>` (ou o texto todo, se não tiver `<`).
+pub fn endereco(remetente: &str) -> &str {
+    match (remetente.rfind('<'), remetente.rfind('>')) {
+        (Some(a), Some(b)) if a < b => remetente[a + 1..b].trim(),
+        _ => remetente.trim(),
+    }
+}
+
+/// `Turmas do Gandr <t@x.br>` com o nome em RFC 2047 se tiver acento.
+fn remetente_codificado(remetente: &str) -> String {
+    match remetente.rfind('<') {
+        Some(i) if i > 0 => {
+            let nome = remetente[..i].trim().trim_matches('"');
+            format!("{} <{}>", cabecalho(nome), endereco(remetente))
+        }
+        _ => endereco(remetente).to_string(),
+    }
+}
+
+/// A mensagem inteira no formato de e-mail (RFC 5322), com o corpo em UTF-8
+/// e Base64.
+pub fn montar(remetente: &str, m: &Mensagem, quando: i64, id: &str) -> String {
+    let dominio = endereco(remetente)
+        .rsplit('@')
+        .next()
+        .unwrap_or("gandr.local")
+        .to_string();
+    let corpo = base64(
+        m.corpo
+            .replace("\r\n", "\n")
+            .replace('\n', "\r\n")
+            .as_bytes(),
+    );
+    let mut linhas: Vec<String> = vec![
+        format!("From: {}", remetente_codificado(remetente)),
+        format!("To: {}", m.para),
+        format!("Subject: {}", cabecalho(&m.assunto)),
+        format!("Date: {}", tempo::rfc2822(quando)),
+        format!("Message-ID: <{id}@{dominio}>"),
+        "MIME-Version: 1.0".into(),
+        "Content-Type: text/plain; charset=utf-8".into(),
+        "Content-Transfer-Encoding: base64".into(),
+        "Auto-Submitted: auto-generated".into(),
+        String::new(),
+    ];
+    for i in (0..corpo.len()).step_by(76) {
+        linhas.push(corpo[i..(i + 76).min(corpo.len())].to_string());
+    }
+    linhas.join("\r\n") + "\r\n"
+}
+
+/// Uma linha da configuração do curl, com aspas e barras escapadas.
+fn opcao(nome: &str, valor: &str) -> String {
+    let v = valor
+        .replace('\\', "\\\\")
+        .replace('"', "\\\"")
+        .replace(['\r', '\n'], "");
+    format!("{nome} = \"{v}\"\n")
+}
+
+/// A configuração do curl para mandar uma mensagem (sem a mensagem).
+pub fn configuracao_do_curl(c: &EmailConfig, para: &str, senha: Option<&str>) -> String {
+    let ModoEmail::Smtp {
+        servidor,
+        porta,
+        seguranca,
+        usuario,
+        ..
+    } = &c.modo
+    else {
+        return String::new();
+    };
+    let esquema = if seguranca == "tls" { "smtps" } else { "smtp" };
+    let mut s = opcao("url", &format!("{esquema}://{servidor}:{porta}"));
+    s += &opcao("mail-from", endereco(&c.remetente));
+    s += &opcao("mail-rcpt", para);
+    if seguranca == "starttls" {
+        s += "ssl-reqd\n";
+    }
+    if let Some(u) = usuario {
+        s += &opcao("user", &format!("{u}:{}", senha.unwrap_or("")));
+    }
+    s += "upload-file = \"-\"\nsilent\nshow-error\nconnect-timeout = 20\nmax-time = 60\n";
+    s
+}
+
+/// Manda uma mensagem já montada pelo modo do turmas.toml.
+pub fn enviar(c: &EmailConfig, para: &str, texto: &str, id: &str) -> Result<(), String> {
+    match &c.modo {
+        ModoEmail::Arquivo(pasta) => {
+            std::fs::create_dir_all(pasta)
+                .map_err(|e| format!("não consegui criar {}: {e}", pasta.display()))?;
+            let arquivo = pasta.join(format!("{id}.eml"));
+            std::fs::write(&arquivo, texto)
+                .map_err(|e| format!("não consegui gravar {}: {e}", arquivo.display()))
+        }
+        ModoEmail::Smtp { senha_ambiente, .. } => {
+            let senha = match senha_ambiente {
+                Some(v) => Some(std::env::var(v).map_err(|_| {
+                    format!("a variável de ambiente {v} (senha do SMTP) não está definida")
+                })?),
+                None => None,
+            };
+            let conf = configuracao_do_curl(c, para, senha.as_deref());
+            let arquivo = std::env::temp_dir().join(format!("gandr-smtp-{id}.conf"));
+            gravar_privado(&arquivo, &conf)?;
+            let r = rodar_curl(&arquivo, texto);
+            let _ = std::fs::remove_file(&arquivo);
+            r
+        }
+    }
+}
+
+/// Grava um arquivo que só o dono lê (0600 no Unix).
+fn gravar_privado(arquivo: &Path, texto: &str) -> Result<(), String> {
+    let mut o = std::fs::OpenOptions::new();
+    o.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        o.mode(0o600);
+    }
+    let mut f = o
+        .open(arquivo)
+        .map_err(|e| format!("não consegui criar {}: {e}", arquivo.display()))?;
+    f.write_all(texto.as_bytes()).map_err(|e| e.to_string())
+}
+
+fn rodar_curl(configuracao: &Path, mensagem: &str) -> Result<(), String> {
+    let mut filho = Command::new("curl")
+        .arg("-K")
+        .arg(configuracao)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("não consegui rodar o curl (ele está instalado?): {e}"))?;
+    if let Some(mut entrada) = filho.stdin.take() {
+        entrada
+            .write_all(mensagem.as_bytes())
+            .map_err(|e| format!("o curl fechou a entrada: {e}"))?;
+    }
+    let saida = filho.wait_with_output().map_err(|e| e.to_string())?;
+    if saida.status.success() {
+        Ok(())
+    } else {
+        let erro = String::from_utf8_lossy(&saida.stderr).trim().to_string();
+        Err(if erro.is_empty() {
+            format!("o curl terminou com {}", saida.status)
+        } else {
+            erro.chars().take(300).collect()
+        })
+    }
+}
+
+/// Uma mensagem da fila, pronta para mandar.
+#[derive(Debug, Clone)]
+pub struct NaFila {
+    pub id: i64,
+    pub mensagem: Mensagem,
+    pub criado: i64,
+    pub tentativas: i64,
+}
+
+impl Banco {
+    /// Põe uma mensagem na fila.
+    pub fn enfileirar_email(&self, m: &Mensagem, agora: i64) -> Result<i64, String> {
+        let c = self.c();
+        c.execute(
+            "INSERT INTO email (para, assunto, corpo, tipo, criado, tentativas, proxima)
+             VALUES (?1, ?2, ?3, ?4, ?5, 0, ?5)",
+            params![m.para, m.assunto, m.corpo, m.tipo, agora],
+        )
+        .map_err(erro)?;
+        Ok(c.last_insert_rowid())
+    }
+
+    /// As mensagens na vez (no máximo `limite`).
+    pub fn emails_na_vez(&self, agora: i64, limite: i64) -> Result<Vec<NaFila>, String> {
+        let c = self.c();
+        let mut q = c
+            .prepare(
+                "SELECT id, para, assunto, corpo, tipo, criado, tentativas FROM email
+                 WHERE enviado IS NULL AND proxima IS NOT NULL AND proxima <= ?1
+                 ORDER BY proxima, id LIMIT ?2",
+            )
+            .map_err(erro)?;
+        let linhas = q
+            .query_map(params![agora, limite], |r| {
+                Ok(NaFila {
+                    id: r.get(0)?,
+                    mensagem: Mensagem {
+                        para: r.get(1)?,
+                        assunto: r.get(2)?,
+                        corpo: r.get(3)?,
+                        tipo: r.get(4)?,
+                    },
+                    criado: r.get(5)?,
+                    tentativas: r.get(6)?,
+                })
+            })
+            .map_err(erro)?;
+        linhas.collect::<Result<_, _>>().map_err(erro)
+    }
+
+    pub fn email_enviado(&self, id: i64, agora: i64) -> Result<(), String> {
+        self.c()
+            .execute(
+                "UPDATE email SET enviado = ?2, tentativas = tentativas + 1, erro = NULL, proxima = NULL WHERE id = ?1",
+                params![id, agora],
+            )
+            .map(|_| ())
+            .map_err(erro)
+    }
+
+    /// Anota a falha e marca a próxima tentativa (ou desiste).
+    pub fn email_falhou(
+        &self,
+        id: i64,
+        tentativas: i64,
+        motivo: &str,
+        agora: i64,
+    ) -> Result<(), String> {
+        let proxima = ESPERAS
+            .get(tentativas as usize)
+            .map(|minutos| agora + minutos * 60);
+        self.c()
+            .execute(
+                "UPDATE email SET tentativas = tentativas + 1, erro = ?2, proxima = ?3 WHERE id = ?1",
+                params![id, motivo, proxima],
+            )
+            .map(|_| ())
+            .map_err(erro)
+    }
+
+    /// Quantas estão na fila, quantas desistiram e o último erro.
+    pub fn situacao_dos_emails(&self) -> Json {
+        let c = self.c();
+        let conta = |sql: &str| -> i64 { c.query_row(sql, [], |r| r.get(0)).unwrap_or(0) };
+        let pendentes =
+            conta("SELECT COUNT(*) FROM email WHERE enviado IS NULL AND proxima IS NOT NULL");
+        let falhas = conta("SELECT COUNT(*) FROM email WHERE enviado IS NULL AND proxima IS NULL");
+        let enviados = conta("SELECT COUNT(*) FROM email WHERE enviado IS NOT NULL");
+        let ultimo: Option<String> = c
+            .query_row(
+                "SELECT erro FROM email WHERE erro IS NOT NULL AND enviado IS NULL ORDER BY id DESC LIMIT 1",
+                [],
+                |r| r.get(0),
+            )
+            .ok();
+        Json::objeto()
+            .com("pendentes", pendentes)
+            .com("falhas", falhas)
+            .com("enviados", enviados)
+            .com("ultimo_erro", ultimo.map(Json::from).unwrap_or(Json::Nulo))
+    }
+
+    /// Apaga as mensagens ainda não mandadas para um endereço.
+    pub fn apagar_emails_de(&self, para: &str) -> Result<(), String> {
+        self.c()
+            .execute(
+                "DELETE FROM email WHERE para = ?1 AND enviado IS NULL",
+                [para],
+            )
+            .map(|_| ())
+            .map_err(erro)
+    }
+
+    /// Apaga as mensagens já mandadas há mais de 90 dias (o texto tem links
+    /// que já não valem, mas também nomes e endereços).
+    pub fn limpar_emails(&self, agora: i64) {
+        let _ = self.c().execute(
+            "DELETE FROM email WHERE (enviado IS NOT NULL AND enviado < ?1) OR (proxima IS NULL AND criado < ?1)",
+            [agora - 90 * 86_400],
+        );
+    }
+}
+
+/// Manda as mensagens na vez. Devolve quantas foram e quantas falharam.
+pub fn enviar_da_fila(b: &Banco, c: &EmailConfig, agora: i64) -> (usize, usize) {
+    let Ok(lista) = b.emails_na_vez(agora, 50) else {
+        return (0, 0);
+    };
+    let (mut foram, mut falharam) = (0, 0);
+    for m in lista {
+        let id = format!("gandr-{}-{}", m.criado, m.id);
+        let texto = montar(&c.remetente, &m.mensagem, agora, &id);
+        match enviar(c, &m.mensagem.para, &texto, &id) {
+            Ok(()) => {
+                let _ = b.email_enviado(m.id, agora);
+                foram += 1;
+            }
+            Err(e) => {
+                let _ = b.email_falhou(m.id, m.tentativas, &e, agora);
+                falharam += 1;
+            }
+        }
+    }
+    (foram, falharam)
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn decodificar64(s: &str) -> Vec<u8> {
+        let mut bits = 0u32;
+        let mut n = 0;
+        let mut saida = Vec::new();
+        for c in s.bytes().filter(|c| !c.is_ascii_whitespace() && *c != b'=') {
+            let v = match c {
+                b'A'..=b'Z' => c - b'A',
+                b'a'..=b'z' => c - b'a' + 26,
+                b'0'..=b'9' => c - b'0' + 52,
+                b'+' => 62,
+                _ => 63,
+            };
+            bits = (bits << 6) | u32::from(v);
+            n += 6;
+            if n >= 8 {
+                n -= 8;
+                saida.push((bits >> n) as u8);
+            }
+        }
+        saida
+    }
+
+    #[test]
+    fn base64_da_rfc() {
+        for (de, para) in [
+            ("", ""),
+            ("f", "Zg=="),
+            ("fo", "Zm8="),
+            ("foo", "Zm9v"),
+            ("foob", "Zm9vYg=="),
+            ("fooba", "Zm9vYmE="),
+            ("foobar", "Zm9vYmFy"),
+        ] {
+            assert_eq!(base64(de.as_bytes()), para);
+        }
+        assert_eq!(decodificar64(&base64("ação".as_bytes())), "ação".as_bytes());
+    }
+
+    #[test]
+    fn cabecalhos_com_acento() {
+        assert_eq!(cabecalho("Turma ok"), "Turma ok");
+        assert_eq!(
+            cabecalho("Ação"),
+            format!("=?UTF-8?B?{}?=", base64("Ação".as_bytes()))
+        );
+        // quebra de linha não entra no cabeçalho
+        assert_eq!(cabecalho("a\r\nBcc: x@y.br"), "aBcc: x@y.br");
+        assert_eq!(endereco("Turmas <t@x.br>"), "t@x.br");
+        assert_eq!(endereco("t@x.br"), "t@x.br");
+        assert_eq!(remetente_codificado("Turmas <t@x.br>"), "Turmas <t@x.br>");
+        assert!(remetente_codificado("Faculdade São <t@x.br>").starts_with("=?UTF-8?B?"));
+    }
+
+    #[test]
+    fn mensagem_montada() {
+        let m = Mensagem {
+            para: "ana@escola.br".into(),
+            assunto: "Convite para a turma Algoritmos".into(),
+            corpo: "Olá, Ana.\nLinha dois com acentuação.".into(),
+            tipo: "convite".into(),
+        };
+        let t = montar("Turmas <turmas@escola.br>", &m, 0, "gandr-0-1");
+        assert!(t.starts_with("From: Turmas <turmas@escola.br>\r\nTo: ana@escola.br\r\n"));
+        assert!(t.contains("Message-ID: <gandr-0-1@escola.br>\r\n"));
+        assert!(t.contains("Date: Thu, 01 Jan 1970 00:00:00 +0000\r\n"));
+        let corpo = t.split("\r\n\r\n").nth(1).unwrap();
+        assert!(corpo.lines().all(|l| l.len() <= 76));
+        assert_eq!(
+            String::from_utf8(decodificar64(corpo)).unwrap(),
+            "Olá, Ana.\r\nLinha dois com acentuação."
+        );
+    }
+
+    #[test]
+    fn curl_sem_senha_na_linha_de_comando() {
+        let c = EmailConfig {
+            modo: ModoEmail::Smtp {
+                servidor: "smtp.escola.br".into(),
+                porta: 587,
+                seguranca: "starttls".into(),
+                usuario: Some("turmas".into()),
+                senha_ambiente: Some("X".into()),
+            },
+            remetente: "Turmas <turmas@escola.br>".into(),
+            aviso_de_prazo_horas: 24,
+        };
+        let conf = configuracao_do_curl(&c, "ana@escola.br", Some("se\"nh\\a"));
+        assert!(conf.contains("url = \"smtp://smtp.escola.br:587\"\n"));
+        assert!(conf.contains("mail-from = \"turmas@escola.br\"\n"));
+        assert!(conf.contains("mail-rcpt = \"ana@escola.br\"\n"));
+        assert!(conf.contains("ssl-reqd\n"));
+        assert!(conf.contains("user = \"turmas:se\\\"nh\\\\a\"\n"));
+        let mut tls = c.clone();
+        if let ModoEmail::Smtp {
+            seguranca, porta, ..
+        } = &mut tls.modo
+        {
+            *seguranca = "tls".into();
+            *porta = 465;
+        }
+        let conf = configuracao_do_curl(&tls, "ana@escola.br", None);
+        assert!(conf.contains("smtps://smtp.escola.br:465"));
+        assert!(!conf.contains("ssl-reqd"));
+    }
+
+    #[test]
+    fn fila_tenta_de_novo_e_desiste() {
+        let b = Banco::em_memoria().unwrap();
+        let pasta: PathBuf = std::env::temp_dir().join(format!(
+            "gandr-email-{}",
+            crate::aleatorio::identificador(6).unwrap()
+        ));
+        let c = EmailConfig {
+            modo: ModoEmail::Arquivo(pasta.clone()),
+            remetente: "t@x.br".into(),
+            aviso_de_prazo_horas: 24,
+        };
+        let m = Mensagem {
+            para: "ana@escola.br".into(),
+            assunto: "a".into(),
+            corpo: "b".into(),
+            tipo: "senha".into(),
+        };
+        b.enfileirar_email(&m, 100).unwrap();
+        assert_eq!(enviar_da_fila(&b, &c, 100), (1, 0));
+        assert_eq!(std::fs::read_dir(&pasta).unwrap().count(), 1);
+        assert_eq!(enviar_da_fila(&b, &c, 200), (0, 0));
+        // uma que falha: tenta 6 vezes e desiste
+        let id = b.enfileirar_email(&m, 100).unwrap();
+        let mut agora = 100;
+        for t in 0..6 {
+            let na_vez = b.emails_na_vez(agora, 10).unwrap();
+            assert_eq!(na_vez.len(), 1, "tentativa {t}");
+            b.email_falhou(id, na_vez[0].tentativas, "recusado", agora)
+                .unwrap();
+            agora += 300 * 60;
+        }
+        assert!(b.emails_na_vez(agora, 10).unwrap().is_empty());
+        let s = b.situacao_dos_emails();
+        assert_eq!(s.obter("falhas").and_then(Json::inteiro), Some(1));
+        assert_eq!(s.obter("enviados").and_then(Json::inteiro), Some(1));
+        assert_eq!(
+            s.obter("ultimo_erro").and_then(Json::texto),
+            Some("recusado")
+        );
+        let _ = std::fs::remove_dir_all(&pasta);
+    }
+}

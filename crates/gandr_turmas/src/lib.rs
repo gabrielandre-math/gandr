@@ -11,8 +11,11 @@
 //!   nota máxima, tentativas e desconto do atraso;
 //! - [`notas`]: o livro de notas, com peso por atividade, nota dada à mão
 //!   com o motivo e as médias;
+//! - [`email`]: a fila de e-mail, mandado por SMTP pelo `curl`;
+//! - [`backup`]: a cópia diária do banco e dos exercícios;
 //! - [`planilha`]: a planilha `.xlsx` e o `.zip` das exportações;
 //! - [`banco`]: o SQLite com entregas, eventos, dicas e provas;
+//! - [`isolamento`]: a correção num processo à parte, com limites do sistema;
 //! - [`http`]: servidor HTTP/1.1 (uma linha de execução por conexão);
 //! - [`config`]: o `turmas.toml`;
 //! - [`servidor`]: as rotas das contas, das atividades, do painel e do
@@ -23,13 +26,18 @@
 
 pub mod aleatorio;
 pub mod atividades;
+pub mod backup;
 pub mod banco;
 pub mod config;
 pub mod contas;
+pub mod email;
 pub mod http;
+pub mod instituicoes;
+pub mod isolamento;
 pub mod json;
 pub mod notas;
 pub mod planilha;
+pub mod privacidade;
 pub mod servidor;
 pub mod tempo;
 pub mod turmas;

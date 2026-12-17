@@ -11,6 +11,26 @@ export interface Conta {
 export interface Sessao {
   conta: Conta;
   csrf: string;
+  /** `GET eu`: o nome da instituição (ou do servidor) e se há termos novos para aceitar. */
+  instituicao?: string;
+  termos_pendentes?: boolean;
+}
+
+/** `GET servidor`: o que a tela de entrada precisa saber antes da conta. */
+export interface InfoDoServidor {
+  nome: string;
+  /** Se o servidor manda e-mail (convites, senha nova, avisos de prazo). */
+  email: boolean;
+  termos_versao: string;
+  contato: string | null;
+}
+
+/** `GET termos`: os termos de uso e a política de privacidade em texto. */
+export interface Termos {
+  versao: string;
+  termos: string;
+  politica: string;
+  contato: string | null;
 }
 
 export interface Convite {
@@ -205,7 +225,7 @@ export interface Prazo extends Atividade {
 }
 
 export interface Importacao {
-  pessoas: { linha: number; nome: string; email: string; situacao: 'convite' | 'entrou' | 'ja_estava'; link: string | null }[];
+  pessoas: { linha: number; nome: string; email: string; situacao: 'convite' | 'entrou' | 'ja_estava'; link: string | null; enviado?: boolean }[];
   erros: { linha: number; erro: string }[];
 }
 
@@ -254,6 +274,15 @@ export async function conta<T>(metodo: 'GET' | 'POST', rota: string, corpo?: unk
   if (!r.ok) throw new ErroDaConta(j.erro || `O servidor respondeu ${r.status}.`, r.status);
   if (typeof j.csrf === 'string') csrf = j.csrf;
   return j as T;
+}
+
+let servidor: Promise<InfoDoServidor> | null = null;
+
+/** `GET servidor`, pedido uma vez só por página. Sem resposta, vale como
+ *  servidor sem e-mail. */
+export function infoDoServidor(): Promise<InfoDoServidor> {
+  servidor ??= conta<InfoDoServidor>('GET', 'servidor').catch(() => ({ nome: '', email: false, termos_versao: '', contato: null }));
+  return servidor;
 }
 
 export const esquecerSessao = () => {

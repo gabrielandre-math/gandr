@@ -173,6 +173,9 @@ impl Servidor {
             }
             ("POST", ["turma", "criar-conta"]) => {
                 let j = corpo(p)?;
+                if j.obter("aceito").and_then(Json::logico) != Some(true) {
+                    return Err(falha(400, super::SEM_ACEITE));
+                }
                 let codigo = t::normalizar_codigo(&campo(&j, "codigo"));
                 let nome = contas::validar_nome(&campo(&j, "nome")).map_err(|e| falha(400, e))?;
                 let email =
@@ -190,6 +193,8 @@ impl Servidor {
                 let id = b
                     .criar_conta(&nome, &email, "aluno", Some(&phc), agora)
                     .map_err(|e| falha(409, e))?;
+                b.aceitar_termos(id, self.versao_dos_termos(), agora)
+                    .map_err(|e| falha(500, e))?;
                 let conta = b.conta(id).ok_or_else(|| falha(500, "conta sumiu"))?;
                 b.entrar_na_turma(&turma.id, &conta, "aluno", None, agora)
                     .map_err(|e| falha(500, e))?;
@@ -340,7 +345,24 @@ impl Servidor {
         j
     }
 
+    /// Uma ação do professor na turma; as que dão certo vão para o registro.
     fn acao_do_professor(
+        &self,
+        b: &Banco,
+        turma: &Turma,
+        conta: &Conta,
+        acao: &str,
+        j: &Json,
+        agora: i64,
+    ) -> Result<Json, Falha> {
+        let r = self.fazer_acao_do_professor(b, turma, conta, acao, j, agora);
+        if r.is_ok() {
+            self.anotar_acao(conta, Some(&turma.id), acao, j);
+        }
+        r
+    }
+
+    fn fazer_acao_do_professor(
         &self,
         b: &Banco,
         turma: &Turma,
@@ -390,6 +412,10 @@ impl Servidor {
             }
             "convite-professor" => {
                 aberta()?;
+                let para = match campo(j, "email").trim() {
+                    "" => None,
+                    e => Some(contas::normalizar_email(e).map_err(|e| falha(400, e))?),
+                };
                 let codigo = contas::segredo().map_err(|e| falha(500, e))?;
                 let expira = agora + contas::VALIDADE_CONVITE;
                 b.criar_convite_de_turma(
@@ -404,9 +430,24 @@ impl Servidor {
                     expira,
                 )
                 .map_err(|e| falha(500, e))?;
+                let link = contas::link_da_tela(endereco, "convite", &codigo);
+                let enviado = para.as_deref().is_some_and(|para| {
+                    self.mandar_email(
+                        para,
+                        &format!("Convite para a turma {}", turma.titulo),
+                        &format!(
+                            "Olá.\n\n{} convidou você para ser professor da turma {}. Para aceitar, abra o link abaixo. Ele vale até {}:\n\n{link}",
+                            conta.nome,
+                            turma.titulo,
+                            self.data(expira)
+                        ),
+                        "convite",
+                    )
+                });
                 Ok(Json::objeto()
                     .com("expira", expira)
-                    .com("link", contas::link_da_tela(endereco, "convite", &codigo)))
+                    .com("link", link)
+                    .com("enviado", enviado))
             }
             "alunos/importar" => {
                 aberta()?;
@@ -419,9 +460,11 @@ impl Servidor {
                     .into_iter()
                     .map(|(n, e)| Json::objeto().com("linha", n as i64).com("erro", e))
                     .collect();
+                let enviar = j.obter("enviar").and_then(Json::logico) == Some(true);
                 for l in linhas {
                     match self.importar_um(b, turma, conta, &l, agora) {
                         Ok((r, link)) => {
+                            let enviado = enviar && self.avisar_importado(turma, conta, &l, &r);
                             let situacao = match r {
                                 Importado::Convite(_) => "convite",
                                 Importado::Entrou => "entrou",
@@ -433,7 +476,8 @@ impl Servidor {
                                     .com("nome", l.nome.as_str())
                                     .com("email", l.email.as_str())
                                     .com("situacao", situacao)
-                                    .com("link", link.map(Json::from).unwrap_or(Json::Nulo)),
+                                    .com("link", link.map(Json::from).unwrap_or(Json::Nulo))
+                                    .com("enviado", enviado),
                             );
                         }
                         Err(e) => {
@@ -481,10 +525,24 @@ impl Servidor {
                     expira,
                 )
                 .map_err(|e| falha(500, e))?;
+                let link = contas::link_da_tela(endereco, "senha", &codigo);
+                let enviado = j.obter("enviar").and_then(Json::logico) == Some(true)
+                    && self.mandar_email(
+                        &aluno.email,
+                        "Senha nova",
+                        &format!(
+                            "Olá, {}.\n\n{}, da turma {}, gerou um link para você escolher uma senha nova. Ele vale por 1 hora e funciona uma vez só:\n\n{link}",
+                            super::super::hospedagem::primeiro_nome(&aluno.nome),
+                            conta.nome,
+                            turma.titulo
+                        ),
+                        "senha",
+                    );
                 Ok(Json::objeto()
                     .com("nome", aluno.nome.as_str())
                     .com("expira", expira)
-                    .com("link", contas::link_da_tela(endereco, "senha", &codigo)))
+                    .com("link", link)
+                    .com("enviado", enviado))
             }
             "arquivar" => {
                 let arquivar = j.obter("arquivada").and_then(Json::logico).unwrap_or(true);
@@ -819,5 +877,38 @@ impl Servidor {
         )?;
         let link = contas::link_da_tela(&self.interno.config.endereco, "convite", &codigo);
         Ok((Importado::Convite(link.clone()), Some(link)))
+    }
+
+    /// O e-mail para quem veio na lista: o convite, ou o aviso de que entrou.
+    fn avisar_importado(
+        &self,
+        turma: &Turma,
+        professor: &Conta,
+        l: &t::LinhaDaLista,
+        r: &Importado,
+    ) -> bool {
+        let ola = super::super::hospedagem::primeiro_nome(&l.nome);
+        let endereco = &self.interno.config.endereco;
+        match r {
+            Importado::Convite(link) => self.mandar_email(
+                &l.email,
+                &format!("Convite para a turma {}", turma.titulo),
+                &format!(
+                    "Olá, {ola}.\n\n{} pôs você na lista da turma {}. Para criar a sua conta e entrar na turma, abra o link abaixo. Ele vale por 30 dias:\n\n{link}",
+                    professor.nome, turma.titulo
+                ),
+                "convite",
+            ),
+            Importado::Entrou => self.mandar_email(
+                &l.email,
+                &format!("Você entrou na turma {}", turma.titulo),
+                &format!(
+                    "Olá, {ola}.\n\n{} pôs você na turma {}. Ela já aparece quando você entra com a sua conta em {endereco}/editor/turmas.html.",
+                    professor.nome, turma.titulo
+                ),
+                "turma",
+            ),
+            Importado::JaEstava => false,
+        }
     }
 }

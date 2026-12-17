@@ -428,9 +428,14 @@ impl Banco {
         if existe {
             return Err("este e-mail já tem conta; entre com ele e abra o convite de novo".into());
         }
+        // a instituição vem da turma do convite ou de quem convidou
         t.execute(
-            "INSERT INTO conta (nome, email, senha, papel, criada) VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![nome, email, senha, convite.papel, agora],
+            "INSERT INTO conta (nome, email, senha, papel, criada, instituicao)
+             VALUES (?1, ?2, ?3, ?4, ?5, (SELECT COALESCE(
+                 (SELECT x.instituicao FROM turma x WHERE x.id = v.turma),
+                 (SELECT k.instituicao FROM conta k WHERE k.id = v.criado_por))
+              FROM convite v WHERE v.resumo = ?6))",
+            params![nome, email, senha, convite.papel, agora, resumo],
         )
         .map_err(erro)?;
         let id = t.last_insert_rowid();

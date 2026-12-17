@@ -16,7 +16,7 @@ import {
   type Importacao,
   type Membro,
 } from './api';
-import { BotaoCopiar, Erro, Secao, useEnvio } from './comum';
+import { BotaoCopiar, Erro, Secao, useEnvio, useServidor } from './comum';
 import { AtividadesDoAluno, AtividadesDoProfessor } from './Atividades';
 import { AreaDoAluno } from './Aluno';
 import { Interruptor, quando } from '../painel/comum';
@@ -196,19 +196,24 @@ function CodigoDeEntrada({ id, codigo: inicial }: { id: string; codigo: CodigoDa
 /** A lista de alunos. Serve à página da turma e ao painel, pelo `chamar`. */
 export function Alunos({ chamar, alunos, arquivada, recarregar }: { chamar: ChamarTurma; alunos: Membro[]; arquivada: boolean; recarregar: () => void }) {
   const [importar, setImportar] = useState(false);
-  const [link, setLink] = useState<{ nome: string; link: string; expira: number } | null>(null);
+  const [link, setLink] = useState<{ nome: string; link: string; expira: number; enviado?: boolean } | null>(null);
   const [erro, setErro] = useState('');
   const [busca, setBusca] = useState('');
+  const servidor = useServidor();
   const termo = busca.trim().toLowerCase();
   const lista = termo ? alunos.filter((a) => `${a.nome} ${a.email} ${a.matricula ?? ''}`.toLowerCase().includes(termo)) : alunos;
   const linkDeSenha = (m: Membro) => {
     setErro('');
-    chamar<{ nome: string; link: string; expira: number }>('POST', 'alunos/senha', { conta: m.conta }).then(setLink, (e: Error) => setErro(e.message));
+    chamar<{ nome: string; link: string; expira: number; enviado?: boolean }>('POST', 'alunos/senha', { conta: m.conta, enviar: !!servidor?.email }).then(setLink, (e: Error) => setErro(e.message));
   };
   return (
     <Secao
       titulo="Alunos"
-      texto="Matrícula, último acesso e o link de senha nova para quem esqueceu. O link vale uma hora e só serve para aquele aluno."
+      texto={
+        servidor?.email
+          ? 'Matrícula, último acesso e o link de senha nova para quem esqueceu, que também vai para o e-mail do aluno. O link vale uma hora e só serve para aquele aluno.'
+          : 'Matrícula, último acesso e o link de senha nova para quem esqueceu. O link vale uma hora e só serve para aquele aluno.'
+      }
       acao={
         !arquivada && (
           <button type="button" className="bt bt-p" aria-expanded={importar} onClick={() => setImportar((a) => !a)}>
@@ -229,7 +234,9 @@ export function Alunos({ chamar, alunos, arquivada, recarregar }: { chamar: Cham
               </button>
             </div>
             <p className="pn-texto-3">
-              Link de senha nova de {link.nome}, até {dataHora(link.expira)}. Mande só para o aluno; quem abrir escolhe a senha da conta.
+              {link.enviado
+                ? `Link de senha nova de ${link.nome}, até ${dataHora(link.expira)}. Já foi para o e-mail do aluno; se não chegar, copie e mande você.`
+                : `Link de senha nova de ${link.nome}, até ${dataHora(link.expira)}. Mande só para o aluno; quem abrir escolhe a senha da conta.`}
             </p>
           </motion.div>
         )}
@@ -346,6 +353,8 @@ function ImportarLista({ chamar, importou }: { chamar: ChamarTurma; importou: ()
   const [csv, setCsv] = useState('');
   const [arquivo, setArquivo] = useState('');
   const [r, setR] = useState<Importacao | null>(null);
+  const servidor = useServidor();
+  const [porEmail, setPorEmail] = useState(true);
   const entrada = useRef<HTMLInputElement>(null);
   const { indo, erro, setErro, enviar } = useEnvio();
   const ler = (f: File | undefined) => {
@@ -367,7 +376,7 @@ function ImportarLista({ chamar, importou }: { chamar: ChamarTurma; importou: ()
         {!r ? (
           <form
             onSubmit={enviar(async () => {
-              setR(await chamar<Importacao>('POST', 'alunos/importar', { csv }));
+              setR(await chamar<Importacao>('POST', 'alunos/importar', { csv, enviar: !!servidor?.email && porEmail }));
               importou();
             })}
           >
@@ -385,6 +394,13 @@ function ImportarLista({ chamar, importou }: { chamar: ChamarTurma; importou: ()
               rows={7}
               spellCheck={false}
             />
+            {servidor?.email && (
+              <div className="tm-por-email">
+                <Interruptor ligado={porEmail} mudar={setPorEmail}>
+                  Mandar por e-mail o convite de quem não tem conta e o aviso de quem já tinha e entrou
+                </Interruptor>
+              </div>
+            )}
             <Erro texto={erro} />
             <div className="tm-linha">
               <button type="submit" className="bt bt-primario" disabled={indo || !csv.trim()}>
@@ -403,6 +419,7 @@ function ImportarLista({ chamar, importou }: { chamar: ChamarTurma; importou: ()
               {r.pessoas.length} {r.pessoas.length === 1 ? 'pessoa importada' : 'pessoas importadas'}
               {r.erros.length > 0 && `, ${r.erros.length} ${r.erros.length === 1 ? 'linha recusada' : 'linhas recusadas'}`}.
               {convites.length > 0 && ' Cada convite vale 30 dias, uma vez, só para o e-mail da lista.'}
+              {r.pessoas.some((p) => p.enviado) && ` ${r.pessoas.filter((p) => p.enviado).length} e-mail(s) na fila de envio.`}
             </p>
             {r.pessoas.length > 0 && (
               <div className="pn-tabela-rolagem">
@@ -425,7 +442,10 @@ function ImportarLista({ chamar, importou }: { chamar: ChamarTurma; importou: ()
                             <span>{p.email}</span>
                           </span>
                         </td>
-                        <td>{SITUACAO[p.situacao]}</td>
+                        <td>
+                          {SITUACAO[p.situacao]}
+                          {p.enviado ? ', e-mail mandado' : ''}
+                        </td>
                         <td className="tm-acoes-linha">{p.link && <BotaoCopiar texto={p.link} rotulo="Copiar convite" />}</td>
                       </tr>
                     ))}
@@ -465,7 +485,9 @@ function ImportarLista({ chamar, importou }: { chamar: ChamarTurma; importou: ()
 }
 
 function Professores({ id, professores, arquivada, recarregar }: { id: string; professores: Membro[]; arquivada: boolean; recarregar: () => void }) {
-  const [link, setLink] = useState<{ link: string; expira: number } | null>(null);
+  const [link, setLink] = useState<{ link: string; expira: number; enviado?: boolean } | null>(null);
+  const [email, setEmail] = useState('');
+  const servidor = useServidor();
   const { indo, erro, enviar } = useEnvio();
   return (
     <Secao
@@ -473,10 +495,17 @@ function Professores({ id, professores, arquivada, recarregar }: { id: string; p
       texto="Todos os professores da turma veem e mudam tudo nesta página. Para chamar mais um, gere um convite: ele entra como professor desta turma, com conta nova ou com a que já tem."
       acao={
         !arquivada && (
-          <form onSubmit={enviar(async () => {
-            setLink(await conta('POST', `turmas/${id}/convite-professor`, {}));
-            recarregar();
-          })}>
+          <form
+            className="tm-convidar"
+            onSubmit={enviar(async () => {
+              setLink(await conta('POST', `turmas/${id}/convite-professor`, servidor?.email && email.trim() ? { email } : {}));
+              setEmail('');
+              recarregar();
+            })}
+          >
+            {servidor?.email && (
+              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="E-mail do professor (opcional)" aria-label="E-mail do professor convidado" inputMode="email" />
+            )}
             <button type="submit" className="bt bt-p" disabled={indo}>
               {indo ? 'Gerando...' : 'Convidar professor'}
             </button>
@@ -490,7 +519,9 @@ function Professores({ id, professores, arquivada, recarregar }: { id: string; p
           <motion.div className="tm-link" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
             <code>{link.link}</code>
             <BotaoCopiar texto={link.link} primario />
-            <p className="pn-texto-3">Vale uma vez, até {data(link.expira)}. Quem abrir entra como professor desta turma.</p>
+            <p className="pn-texto-3">
+              Vale uma vez, até {data(link.expira)}. Quem abrir entra como professor desta turma.{link.enviado ? ' O convite também foi por e-mail.' : ''}
+            </p>
           </motion.div>
         )}
       </AnimatePresence>

@@ -1206,3 +1206,15 @@
     grid-template-columns: 1fr;
   }
 }
+
+.pn-registro > p {
+  margin: 0 0 14px;
+}
+.pn-registro-detalhe {
+  max-width: 420px;
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
