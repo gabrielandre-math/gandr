@@ -6919,3 +6919,8 @@ textarea.insp-entrada {
   background: none;
   padding: 12px 14px 10px;
 }
+/* trechos do usuário nas Preferências */
+.trecho-pref { display: grid; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--borda); }
+.trecho-pref:last-of-type { border-bottom: 0; }
+.linha-trecho-pref { display: grid; grid-template-columns: 120px 1fr auto; gap: 6px; align-items: center; }
+.trecho-pref textarea { resize: vertical; min-height: 56px; }
