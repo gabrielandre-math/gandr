@@ -97,6 +97,8 @@ jobs:
           node-version: 22
       - name: Cópias das consultas e da gramática do Sublime em dia
         run: node editores/gerar-consultas.js --conferir
+      - name: Gramática formal (gramatica/gandr.ebnf) em dia
+        run: node editores/gerar-ebnf.js --conferir
       - name: tree-sitter-cli
         working-directory: editores/tree-sitter-gandr
         run: npm install

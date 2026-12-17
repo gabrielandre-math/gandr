@@ -5,6 +5,7 @@ mod compilar_c;
 pub mod dap;
 pub mod depurar;
 pub mod desenhar;
+pub mod documentar;
 pub mod livro;
 pub mod lsp;
 pub mod migrar;
