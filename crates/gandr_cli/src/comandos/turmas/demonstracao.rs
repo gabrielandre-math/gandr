@@ -113,81 +113,81 @@ const SEGUNDAS: [(usize, i64, bool, Refeita); 6] = [
 /// Respostas da prova além das 8 de `prova_maior/respostas`.
 const PROVA_EXTRAS: [&str; 7] = [
     "função maiorDe(n: inteiro): inteiro {
-    var m = leia.inteiro()
+    var m = leia.inteiro();
     para i de 2 até n {
-        var x = leia.inteiro()
+        var x = leia.inteiro();
         se x > m {
-            m = x
+            m = x;
         }
     }
-    retorna m
+    retorna m;
 }
 
-var n = leia.inteiro()
-escreva(maiorDe(n))
+var n = leia.inteiro();
+escreva(maiorDe(n));
 ",
-    "var total = leia.inteiro()
-var maior = leia.inteiro()
-var lidos = 1
+    "var total = leia.inteiro();
+var maior = leia.inteiro();
+var lidos = 1;
 enquanto lidos < total {
-    var atual = leia.inteiro()
+    var atual = leia.inteiro();
     se atual > maior {
-        maior = atual
+        maior = atual;
     }
-    lidos += 1
+    lidos += 1;
 }
-escreva(maior)
+escreva(maior);
 ",
-    "var n = leia.inteiro()
-var numeros: inteiro[] = []
+    "var n = leia.inteiro();
+var numeros: inteiro[] = [];
 para i de 1 até n {
-    numeros.adicionar(leia.inteiro())
+    numeros.adicionar(leia.inteiro());
 }
-var maior = numeros[0]
+var maior = numeros[0];
 para i de 1 até n - 1 {
     se numeros[i] > maior {
-        maior = numeros[i]
+        maior = numeros[i];
     }
 }
-escreva(maior)
+escreva(maior);
 ",
-    "var n = leia.inteiro()
-var resultado = leia.inteiro()
+    "var n = leia.inteiro();
+var resultado = leia.inteiro();
 para i de 2 até n {
-    var v = leia.inteiro()
+    var v = leia.inteiro();
     se v < resultado {
-        resultado = v
+        resultado = v;
     }
 }
-escreva(resultado)
+escreva(resultado);
 ",
-    "var n = leia.inteiro()
-var maior = leia.inteiro()
+    "var n = leia.inteiro();
+var maior = leia.inteiro();
 para i de 2 até n - 1 {
-    var x = leia.inteiro()
+    var x = leia.inteiro();
     se x > maior {
-        maior = x
+        maior = x;
     }
 }
-escreva(maior)
+escreva(maior);
 ",
-    "var n = leia.inteiro()
-var maior = leia.inteiro()
+    "var n = leia.inteiro();
+var maior = leia.inteiro();
 para i de 2 até n {
-    var x = leia.inteiro()
+    var x = leia.inteiro();
     se x > maoir {
-        maior = x
+        maior = x;
     }
 }
-escreva(maior)
+escreva(maior);
 ",
-    "var quantos = leia.inteiro()
-var topo = leia.inteiro()
+    "var quantos = leia.inteiro();
+var topo = leia.inteiro();
 para i de 2 até quantos {
-    var lido = leia.inteiro()
-    se lido > topo { topo = lido }
+    var lido = leia.inteiro();
+    se lido > topo { topo = lido; }
 }
-escreva(topo)
+escreva(topo);
 ",
 ];
 
@@ -316,6 +316,7 @@ pub(super) struct Montado {
     pub senha: String,
     pub atividades: usize,
     pub entregas: usize,
+    pub certas: usize,
     pub notas_a_mao: usize,
     pub dicas: usize,
 }
@@ -326,6 +327,7 @@ struct Montagem<'a> {
     turma: String,
     professor: &'a Conta,
     entregas: usize,
+    certas: usize,
 }
 
 impl Montagem<'_> {
@@ -404,6 +406,9 @@ impl Montagem<'_> {
         self.b
             .registrar_abertura(&self.turma, &aluno.1, exercicio, quando)?;
         self.entregas += 1;
+        if nota.nota >= nota.maximo {
+            self.certas += 1;
+        }
         Ok(nota)
     }
 
@@ -549,6 +554,7 @@ fn montar(
         turma: turma.id.clone(),
         professor,
         entregas: 0,
+        certas: 0,
     };
     m.acao(
         criada + HORA,
@@ -839,6 +845,7 @@ fn montar(
         senha,
         atividades: 3,
         entregas,
+        certas: m.certas,
         notas_a_mao,
         dicas: 5,
     })
@@ -850,10 +857,11 @@ fn mostrar(config: &Config, professor: &Conta, r: &Montado, apagado: &demonstrac
     }
     println!("turma de demonstração pronta: {}", r.turma);
     println!(
-        "  {} alunos, {} atividades, {} entregas corrigidas, {} mudanças de nota à mão e {} dicas",
+        "  {} alunos, {} atividades, {} entregas corrigidas ({} com a nota cheia), {} mudanças de nota à mão e {} dicas",
         r.alunos.len(),
         r.atividades,
         r.entregas,
+        r.certas,
         r.notas_a_mao,
         r.dicas
     );
