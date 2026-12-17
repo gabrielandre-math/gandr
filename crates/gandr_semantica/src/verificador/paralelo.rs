@@ -34,6 +34,7 @@ impl<'c> Verificador<'c> {
             faixa_retorno: None,
             declarado: false,
             teve_retorno: false,
+            gerador: None,
             decl: None,
             nome: if paralelo {
                 "paralelo para cada".into()

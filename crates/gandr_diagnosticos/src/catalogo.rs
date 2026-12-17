@@ -64,7 +64,7 @@ catalogo! {
     "No Gandr, atribuir (=) é uma instrução, não um valor. Isso evita o erro clássico de escrever = no lugar de == dentro de uma condição.\n\nErrado:\n    se x = 3 { ... }\n\nCerto:\n    se x == 3 { ... }";
 
     "E1006", "instrução fora do lugar",
-    "`sustar` e `continua` só existem dentro de um laço, e `retorna` só existe dentro de uma função. Fora deles não há para onde sair.";
+    "`sustar` e `continua` só existem dentro de um laço, e `retorna` e `produzir` só existem dentro de uma função. Fora deles não há para onde sair.";
 
     "E1007", "diretiva desconhecida",
     "Diretivas começam com # no topo do arquivo. Há três: #nível, com os níveis algoritmos1, algoritmos2, poo, estruturas e completo; #dicas, que liga ou desliga avisos e dicas pelo código (sem códigos, vale para todas as dicas D) ou muda a gravidade deles (`#dicas erro D0003`, `#dicas aviso D0005`); e #formas, que aceita só as palavras no imperativo (imperativa), só no infinitivo (infinitiva) ou as duas (ambas).\n\nExemplo:\n    #nível algoritmos1\n    #dicas desligar D0003, D0010\n    #dicas ligar D0009\n    #dicas erro W0101\n    #formas imperativa";
@@ -348,6 +348,9 @@ catalogo! {
     "E2212", "`tarefa` ou `aguardar` mal usado",
     "`tarefa` vem antes de uma chamada de função e roda essa chamada em outro núcleo: o programa segue sem esperar. `aguardar` recebe a tarefa, espera ela terminar e devolve o resultado da função.\n\nErrado:\n    var t = tarefa 2 + 3        // não é uma chamada\n    var r = aguardar 10          // não é uma tarefa\n\nCerto:\n    var t = tarefa calcular(dados)\n    escreva(\"enquanto isso...\")\n    var r = aguardar t\n\nA função roda sobre cópias dos argumentos e das variáveis globais: o que ela mudar fica na cópia. O que volta é o resultado.";
 
+    "E2213", "gerador mal formado",
+    "Uma função com `produzir` é um gerador: cada `produzir` entrega um item e pausa a função até o próximo pedido. Por isso o tipo de retorno é `Iterável<T>` (ou `Iterador<T>`), e o `retorna` só encerra, sem valor.\n\nErrado:\n    função pares(n: inteiro): inteiro {\n        para i de 0 até n { produzir i * 2; }\n        retorna 0;\n    }\n\nCerto:\n    função pares(n: inteiro): Iterável<inteiro> {\n        para i de 0 até n { produzir i * 2; }\n    }\n    para cada p em pares(5) { escreva(p); }\n\nUm gerador também não roda em `paralelo` nem dentro de uma função de uma linha.";
+
     "E3001", "estouro de inteiro",
     "O resultado não cabe num `inteiro` de 64 bits (o maior é 9223372036854775807). Em vez de dar um número errado em silêncio, o Gandr para e avisa. Fatoriais passam do limite a partir de 21!.\n\nPara números maiores, use `inteiroGrande`, que não tem limite (literal com sufixo g, como `1g`, ou a conversão `inteiroGrande(n)`), ou `real` (aproximado).";
 
@@ -482,6 +485,9 @@ catalogo! {
 
     "E3090", "gráfico com dados inválidos",
     "O gráfico recebeu dados que não dá para desenhar: rótulos e valores de tamanhos diferentes, valores que não são números, uma pizza com valor negativo ou sem nenhum valor positivo, ou uma série de outro tipo de gráfico.\n\nErrado:\n    gráfico.barras([\"jan\", \"fev\"], [10])\n\nCerto:\n    gráfico.barras([\"jan\", \"fev\"], [10, 12])";
+
+    "E3091", "gerador esgotado ou reentrante",
+    "O gerador já entregou todos os itens e recebeu outro pedido de `próximo()`, ou pediu o próximo item a si mesmo enquanto ainda rodava.\n\nConfira antes de pedir:\n    var it = pares(3).iterador();\n    enquanto it.temPróximo() { escreva(it.próximo()); }\n\nOu percorra com `para cada`, que para sozinho no fim.";
 
     "E3120", "biblioteca nativa sem permissão",
     "O programa usa um bloco `externo`, que chama funções de uma biblioteca em C. Uma função em C roda fora das proteções do Gandr: pode ler e apagar arquivos, travar o programa ou corromper a memória se for declarada com os tipos errados. Por isso essa porta vem fechada.\n\nNo terminal, quem roda o programa abre a porta:\n    gandr executar --permitir-ffi programa.gandr\n    gandr compilar --permitir-ffi programa.gandr -o programa\n\nNum projeto com pacote.toml, a permissão pode ficar no arquivo:\n    [permissões]\n    ffi = true\n\nO corretor automático, os testes, o modo isolado e o editor web recusam sempre, mesmo com permissão.";

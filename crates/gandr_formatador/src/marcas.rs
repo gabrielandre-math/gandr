@@ -562,6 +562,7 @@ impl Marcador<'_> {
                     self.expr(e);
                 }
             }
+            InstrK::Produzir(e) => self.expr(e),
             InstrK::Sustar(_) | InstrK::Continua(_) | InstrK::Importar(_) | InstrK::Invalida => {}
             InstrK::ApelidoTipo { tipo, .. } => self.tipo(tipo),
             InstrK::Externo(e) => {

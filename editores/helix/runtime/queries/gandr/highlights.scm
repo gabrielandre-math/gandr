@@ -200,6 +200,7 @@
 
 [
   "retorna"
+  "produzir"
 ] @keyword.control.return
 
 [

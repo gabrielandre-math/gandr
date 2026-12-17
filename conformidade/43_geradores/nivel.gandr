@@ -1,0 +1,4 @@
+#nível algoritmos2
+função a(): Iterável<inteiro> {
+    produzir 1;
+}

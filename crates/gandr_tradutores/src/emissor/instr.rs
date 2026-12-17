@@ -91,6 +91,11 @@ impl Emissor<'_> {
                 let f = self.fim_instr();
                 self.linha(format!("{s}{f}"));
             }
+            InstrK::Produzir(e) => {
+                let s = format!("yield {}", self.e(e));
+                let f = self.fim_instr();
+                self.linha(format!("{s}{f}"));
+            }
             InstrK::Sustar(rot) => self.sustar(rot.as_ref(), None),
             InstrK::SustarValor { valor, rotulo } => self.sustar(rotulo.as_ref(), Some(valor)),
             InstrK::Continua(rot) => self.continua(rot.as_ref()),

@@ -19,7 +19,7 @@ Objetivo: uma linguagem em português para ensinar Algoritmos, Programação Ori
 ### 2.1 Arquivo e codificação
 - Código-fonte em UTF-8. Fim de linha `\n` ou `\r\n`.
 - Identificadores: letras Unicode (inclui acentuadas e `ç`), dígitos e `_`, sem começar por dígito. Normalização NFC antes de comparar, para que `ação` digitado de formas diferentes seja o mesmo nome.
-- `;` fecha cada instrução simples, como em C# e Java: declaração (`var`, `const`), expressão, atribuição, `retorna`, `pare`, `continua`, `falhar`, `importar`, `exportar` de valor, `++`/`--`, asserções e campos de classe. Blocos (`se`, `enquanto`, `para`, funções, classes) não levam `;` depois da `}`. Sem `;` o analisador dá E1011 apontando o fim da instrução; a correção rápida e `gandr migrar` põem o `;` (o REPL e os exemplos dos comentários de documentação aceitam uma linha sem `;`). Os dialetos mantêm as próprias regras. Uma expressão continua na linha seguinte quando a linha termina em operador binário, vírgula ou parêntese, colchete ou chave aberta. Regra única e documentada (na Delégua `(` na linha seguinte vira chamada mas `++` não vira pós-fixo).
+- `;` fecha cada instrução simples, como em C# e Java: declaração (`var`, `const`), expressão, atribuição, `retorna`, `produzir`, `pare`, `continua`, `falhar`, `importar`, `exportar` de valor, `++`/`--`, asserções e campos de classe. Blocos (`se`, `enquanto`, `para`, funções, classes) não levam `;` depois da `}`. Sem `;` o analisador dá E1011 apontando o fim da instrução; a correção rápida e `gandr migrar` põem o `;` (o REPL e os exemplos dos comentários de documentação aceitam uma linha sem `;`). Os dialetos mantêm as próprias regras. Uma expressão continua na linha seguinte quando a linha termina em operador binário, vírgula ou parêntese, colchete ou chave aberta. Regra única e documentada (na Delégua `(` na linha seguinte vira chamada mas `++` não vira pós-fixo).
 
 ### 2.2 Comentários
 ```gandr
@@ -42,14 +42,14 @@ Os nomes embutidos também dispensam acento e cedilha, como no VisuAlg: tipos (`
 | Grupo | Palavras |
 |---|---|
 | Declarações | `var`, `variável`, `const`, `constante`, `fixo`, `função`, `classe`, `interface`, `enumeração`, `registro`, `extensão`, `tipo` (apelido), `módulo` |
-| Controle | `se`, `senão`, `então`, `fimse`, `enquanto`, `fimenquanto`, `fazer`/`faça`, `repita`, `até`, `para`, `fimpara`, `cada`, `de`, `em`, `passo`, `escolha`, `fimescolha`, `caso`, `padrão`/`outrocaso`, `sustar`, `continua`, `retorna`, `tente`, `pegue`, `finalmente`, `falhar`, `tendo`, `como` |
+| Controle | `se`, `senão`, `então`, `fimse`, `enquanto`, `fimenquanto`, `fazer`/`faça`, `repita`, `até`, `para`, `fimpara`, `cada`, `de`, `em`, `passo`, `escolha`, `fimescolha`, `caso`, `padrão`/`outrocaso`, `sustar`, `continua`, `retorna`, `produzir`, `tente`, `pegue`, `finalmente`, `falhar`, `tendo`, `como` |
 | POO | `novo`, `isto`, `super`, `herda`, `implementa`, `mescla`, `construtor`, `público`, `privado`, `protegido`, `estático`, `abstrata`/`abstrato`, `final`, `operador`, `obter`, `definir`, `estrangeira` |
 | Operadores em palavra | `e`, `ou`, `não`, `contém`, `é`, `tipo de` (locução) |
 | Literais | `verdadeiro`, `falso`, `nulo` |
 | Módulos | `importar`, `exportar`, `tudo` |
 | E/S e utilidades | `escreva`, `leia`, `ajuda`, `asserção` |
 | Paralelismo | `tarefa`, `aguardar`, `paralelo` (em `paralelo para cada`) |
-| Reservadas para o futuro | `assíncrona`, `produzir` |
+| Reservadas para o futuro | `assíncrona` |
 
 Formas infinitivas aceitas: `escrever`, `ler`, `retornar`, `escolher`, `tentar`, `pegar`, `continuar`, `importar`, `repetir`. A configuração do projeto escolhe `ambas` (padrão), `imperativa` ou `infinitiva` (a Delégua tem esse filtro só pela metade).
 
@@ -441,6 +441,7 @@ classe Serviço herda Base mescla Registrável { ... }
 - **Dois métodos padrão com o mesmo nome** vindos de interfaces diferentes são um erro (`E2043`): a classe escreve a sua versão. Um método herdado da classe mãe tem prioridade sobre o padrão de uma interface.
 - **Polimorfismo**: chamar pela variável da mãe um método que só a filha tem é erro, com a dica de testar o tipo antes (`se a é Gato { a.ronronar() }`).
 - **Iteradores próprios**: a classe que implementa `Iterável<T>` (método `iterador()`) ou `Iterador<T>` (`temPróximo()` e `próximo()`) funciona em `para x em objeto`.
+- **Geradores**: uma função ou um método com `produzir expr;` devolve `Iterável<T>` (ou `Iterador<T>`): cada `produzir` entrega um item e pausa a função até o próximo pedido, guardando as variáveis e os `tente` abertos. Sem tipo de retorno escrito, o verificador infere `Iterável<T>` pelo que é produzido. `retorna;` encerra sem valor; `retorna x`, outro tipo de retorno e `produzir` dentro de `paralelo` são `E2213`; um item de outro tipo é `E2004`; `produzir` fora de função é `E1006`. Pedir `próximo()` depois do fim, ou pedir um item ao próprio gerador enquanto ele roda, é `E3091`. Nível POO. Tradução: `yield` no Python, `function*` no JavaScript, `Gerador<T>` no Java (o corpo roda numa linha de execução virtual que entrega um item por vez).
 - **Cadeias fluentes**: uma linha que começa com `.` ou `?.` continua a expressão da linha anterior, para escrever `biblioteca.adicionar(a)` e, abaixo, `.adicionar(b)`.
 - **Extensões** (como na Delégua): `extensão texto { gritar(): texto { retorna isto.maiúsculo() + "!" } }`, visíveis só onde o módulo da extensão é importado.
 - **Classe estrangeira** (FFI, como na Delégua): `classe estrangeira Janela @biblioteca("gtk") { ... }`, liberada só no nível Completo e fora do modo sandbox.
@@ -873,7 +874,8 @@ item_imp        = IDENT [ "como" IDENT ] ;
 exportar        = "exportar" ( declaracao | "{" item_imp { "," item_imp } "}" [ "de" ( nome_pontuado | TEXTO ) ] ) ;
 
 instrucao       = se | enquanto | fazer | repita | para | escolha | tente | tendo | rotulado
-                | "retorna" [ expressao ] fim | "sustar" [ IDENT ] [ expressao ] fim
+                | "retorna" [ expressao ] fim | "produzir" expressao fim
+                | "sustar" [ IDENT ] [ expressao ] fim
                 | "continua" [ IDENT ] fim | "falhar" expressao fim
                 | "asserção" expressao [ "," expressao ] fim | expressao fim | bloco ;
 se              = "se" ( expressao | "var" padrao "=" expressao ) bloco [ "senão" ( se | bloco ) ] ;

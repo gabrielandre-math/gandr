@@ -582,6 +582,7 @@ impl Coletor<'_> {
                     self.expr(e);
                 }
             }
+            InstrK::Produzir(e) => self.expr(e),
             InstrK::Sustar(_) | InstrK::Continua(_) | InstrK::Invalida => {}
             InstrK::ApelidoTipo { .. } => {}
             InstrK::Externo(e) => {

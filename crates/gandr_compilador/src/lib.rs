@@ -700,6 +700,10 @@ impl<'a> Compilador<'a> {
                     }
                 }
             }
+            InstrK::Produzir(v) => {
+                self.expr(v);
+                self.emitir(Op::Produzir, span);
+            }
             InstrK::SustarValor { valor, rotulo } if self.mira_paralelo(rotulo.as_ref()) => {
                 self.expr(valor);
                 self.emitir(Op::NovoVetor(1), span);
@@ -942,6 +946,9 @@ impl<'a> Compilador<'a> {
             .count() as u16;
         est.proto.variadico = f.params.last().is_some_and(|p| p.variadico);
         self.funcs.push(est);
+        if gandr_semantica::dicas::tem_produzir(f) {
+            self.emitir(Op::Gerador, f.span);
+        }
         for p in &f.params {
             let s = self.slot_de(&p.decl);
             self.nascer(s);

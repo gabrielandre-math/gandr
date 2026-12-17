@@ -29,6 +29,7 @@
 
 use crate::valor::{Closure, Valor};
 use crate::Vm;
+use gandr_bytecode::Op;
 use std::rc::Rc;
 
 /// Limiar padrão de chamadas e de voltas antes de consultar o acelerador.
@@ -104,6 +105,9 @@ impl Vm {
     /// laço do interpretador; só a consulta sai dele.
     #[inline(always)]
     pub(crate) fn acelerar_chamada(&mut self, funcao: &Rc<Closure>, nargs: usize) -> bool {
+        if matches!(funcao.proto.codigo.first(), Some(Op::Gerador)) {
+            return false;
+        }
         let r = funcao.proto.rapido();
         let k = r.chamadas.get();
         if k < self.limiar_acelerador {
@@ -164,6 +168,9 @@ impl Vm {
         funcao: &Rc<Closure>,
         args: &[Valor],
     ) -> Option<Valor> {
+        if matches!(funcao.proto.codigo.first(), Some(Op::Gerador)) {
+            return None;
+        }
         let r = funcao.proto.rapido();
         let k = r.chamadas.get();
         if k < self.limiar_acelerador {

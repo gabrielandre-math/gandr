@@ -115,6 +115,12 @@ pub enum Op {
     Closure(u32),
     Retorna,
     RetornaNulo,
+    /// Primeira instrução de um gerador (função com `produzir`): chamar a
+    /// função cria o gerador em vez de rodar o corpo. Rodando, não faz nada.
+    Gerador,
+    /// valor -> (nada): entrega o valor a quem pediu o próximo item e pausa
+    /// o gerador logo depois desta instrução.
+    Produzir,
     /// Se a posição local recebeu `Ausente`, segue para calcular o padrão;
     /// senão salta.
     SePadrao(u16, u32),
@@ -392,6 +398,8 @@ fn nome_op(op: &Op) -> (&'static str, String) {
         Closure(p) => ("CLOSURE", format!("função {p}")),
         Retorna => ("RETORNA", s("")),
         RetornaNulo => ("RETORNA_NULO", s("")),
+        Gerador => ("GERADOR", s("")),
+        Produzir => ("PRODUZIR", s("")),
         SePadrao(l, d) => ("SE_PADRAO", format!("{l} -> {d}")),
         IterInicio(l) => ("ITER_INICIO", format!("{l}")),
         IterProximo(l, d) => ("ITER_PROXIMO", format!("{l} -> {d}")),

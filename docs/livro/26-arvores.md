@@ -219,6 +219,56 @@ verdadeiro falso
 O percurso em ordem de uma ABB sai **ordenado**: inserir tudo numa ABB e
 percorrer em ordem é um método de ordenação.
 
+O `emOrdem` acima monta o vetor inteiro antes de devolver. Com um gerador
+(capítulo 18), o percurso entrega um valor de cada vez, e quem percorre pode
+parar no meio sem visitar o resto da árvore:
+
+```gandr
+classe Nó {
+    valor: inteiro;
+    esquerda: Nó? = nulo;
+    direita: Nó? = nulo;
+
+    construtor(valor: inteiro) {
+        isto.valor = valor;
+    }
+}
+
+função inserir(n: Nó?, x: inteiro): Nó {
+    se var nó = n {
+        se x < nó.valor {
+            nó.esquerda = inserir(nó.esquerda, x);
+        } senão {
+            nó.direita = inserir(nó.direita, x);
+        }
+        retorna nó;
+    }
+    retorna novo Nó(x);
+}
+
+função emOrdem(n: Nó?): Iterável<inteiro> {
+    se var nó = n {
+        para cada x em emOrdem(nó.esquerda) { produzir x; }
+        produzir nó.valor;
+        para cada x em emOrdem(nó.direita) { produzir x; }
+    }
+}
+
+var árvore: Nó? = nulo;
+para cada x em [50, 30, 70, 20, 40, 60, 80, 35] {
+    árvore = inserir(árvore, x);
+}
+para cada x em emOrdem(árvore) {
+    se x > 50 { sustar; }
+    escreva(x, fim: " ");
+}
+escreva();
+```
+
+```saida
+20 30 35 40 50 
+```
+
 ### Remoção
 
 Remover uma folha é fácil; um nó com um filho só é trocado pelo filho. Um nó

@@ -1,0 +1,39 @@
+classe Nó {
+    valor: inteiro;
+    esquerda: Nó? = nulo;
+    direita: Nó? = nulo;
+
+    construtor(valor: inteiro) {
+        isto.valor = valor;
+    }
+}
+
+função inserir(n: Nó?, x: inteiro): Nó {
+    se var nó = n {
+        se x < nó.valor {
+            nó.esquerda = inserir(nó.esquerda, x);
+        } senão {
+            nó.direita = inserir(nó.direita, x);
+        }
+        retorna nó;
+    }
+    retorna novo Nó(x);
+}
+
+função emOrdem(n: Nó?): Iterável<inteiro> {
+    se var nó = n {
+        para cada x em emOrdem(nó.esquerda) { produzir x; }
+        produzir nó.valor;
+        para cada x em emOrdem(nó.direita) { produzir x; }
+    }
+}
+
+var árvore: Nó? = nulo;
+para cada x em [50, 30, 70, 20, 40, 60, 80, 35] {
+    árvore = inserir(árvore, x);
+}
+para cada x em emOrdem(árvore) {
+    se x > 50 { sustar; }
+    escreva(x, fim: " ");
+}
+escreva();

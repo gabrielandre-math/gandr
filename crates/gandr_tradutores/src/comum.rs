@@ -561,7 +561,7 @@ impl Escopos<'_> {
                     self.expr(e);
                 }
             }
-            InstrK::SustarValor { valor, .. } => self.expr(valor),
+            InstrK::SustarValor { valor, .. } | InstrK::Produzir(valor) => self.expr(valor),
             InstrK::Sustar(_) | InstrK::Continua(_) => {}
             InstrK::Assercao { cond, mensagem } => {
                 self.expr(cond);

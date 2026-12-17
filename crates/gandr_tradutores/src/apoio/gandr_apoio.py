@@ -105,6 +105,47 @@ class Iterável(Objeto):
     pass
 
 
+_FIM = object()
+
+
+class Gerador(Iterador, Iterável):
+    """O que uma função com `produzir` devolve: percorre com `para cada` ou
+    com `temPróximo()` e `próximo()`, como na máquina do Gandr."""
+
+    def __init__(self, passos):
+        self._passos = passos
+        self._espiado = _FIM
+
+    def temPróximo(self):
+        if self._espiado is _FIM:
+            self._espiado = next(self._passos, _FIM)
+        return self._espiado is not _FIM
+
+    def próximo(self):
+        if not self.temPróximo():
+            raise Erro("o gerador já entregou todos os itens")
+        v, self._espiado = self._espiado, _FIM
+        return v
+
+    def iterador(self):
+        return self
+
+    def __iter__(self):
+        while self.temPróximo():
+            yield self.próximo()
+
+
+def gerador(f):
+    """`@gandr.gerador`: a função com `produzir` passa a devolver um `Gerador`."""
+    import functools
+
+    @functools.wraps(f)
+    def novo(*args, **kwargs):
+        return Gerador(f(*args, **kwargs))
+
+    return novo
+
+
 def ordenável(cls):
     """Completa `>`, `<=` e `>=` a partir de `<` (como o Gandr faz)."""
     cls.__gt__ = lambda a, b: b < a

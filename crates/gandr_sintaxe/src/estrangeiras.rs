@@ -43,6 +43,7 @@ pub fn estrangeira(palavra: &str) -> Option<Estrangeira> {
             c("sustar", "em Gandr o laço é interrompido com `sustar`")
         }
         "continue" => c("continua", "em Gandr a próxima volta do laço começa com `continua`"),
+        "yield" => c("produzir", "em Gandr o gerador entrega cada item com `produzir`: `produzir x;` numa função que devolve `Iterável<T>`"),
         "function" | "func" | "def" | "fn" | "fun" => {
             c("função", "em Gandr a função é declarada com `função`: `função dobro(x: inteiro): inteiro { retorna x * 2 }`")
         }

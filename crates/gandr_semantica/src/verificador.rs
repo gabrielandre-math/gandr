@@ -463,6 +463,8 @@ struct CtxFuncao {
     /// Corpo de `paralelo para cada` ou chamada de `tarefa`: vira uma função
     /// escondida que roda em outro núcleo.
     implicita: bool,
+    /// Gerador (tem `produzir`): o tipo de cada item produzido.
+    gerador: Option<Tipo>,
 }
 
 struct Verificador<'c> {
@@ -1547,6 +1549,7 @@ impl<'c> Verificador<'c> {
                 }
             }
             InstrK::Retorna(valor) => self.retorna(valor.as_ref(), i.span),
+            InstrK::Produzir(valor) => self.produzir(valor, i.span),
             InstrK::SustarValor { valor, rotulo } => {
                 self.saida_paralela(rotulo.as_ref(), "sustar", i.span);
                 self.sustar_com_valor(valor, rotulo.as_ref());
@@ -2006,6 +2009,81 @@ impl<'c> Verificador<'c> {
         }
     }
 
+    /// `Iterável<T>`.
+    fn tipo_iteravel(&self, t: Tipo) -> Tipo {
+        Tipo::Objeto(crate::tipos::RefClasse {
+            id: poo::ITERAVEL,
+            nome: "Iterável".into(),
+            args: vec![t],
+        })
+    }
+
+    /// Tipo de cada item de um gerador, tirado do retorno `Iterável<T>` ou
+    /// `Iterador<T>` (E2213 com outro retorno).
+    fn item_do_gerador(&mut self, f: &Funcao, sig: &Assinatura, nome: &str) -> Tipo {
+        match self.res(&sig.retorno) {
+            Tipo::Objeto(r)
+                if (r.id == poo::ITERAVEL || r.id == poo::ITERADOR) && r.args.len() == 1 =>
+            {
+                r.args[0].clone()
+            }
+            Tipo::Erro | Tipo::Qualquer => Tipo::Qualquer,
+            r => {
+                let span = f
+                    .retorno
+                    .as_ref()
+                    .map(|t| t.span())
+                    .or(f.nome.as_ref().map(|d| d.span))
+                    .unwrap_or_default();
+                let d = Diagnostico::erro(
+                    "E2213",
+                    format!("`{nome}` tem `produzir`, então devolve `Iterável<T>`, não {r}"),
+                )
+                .em(span, "tipo de retorno de um gerador")
+                .explicando("uma função com `produzir` entrega os itens um de cada vez para quem a percorre com `para cada`")
+                .sugerindo("declare o retorno como `Iterável<inteiro>` (com o tipo dos itens)");
+                self.erro(d);
+                Tipo::Erro
+            }
+        }
+    }
+
+    fn produzir(&mut self, valor: &Expr, span: Span) {
+        self.exigir_nivel(Nivel::Poo, span, "gerador (`produzir`)");
+        let Some(ctx) = self.funcoes.last() else {
+            self.valor(valor, None);
+            return;
+        };
+        if ctx.implicita {
+            let d = Diagnostico::erro("E2213", "`produzir` não sai de dentro de `paralelo para cada`")
+                .em(span, "aqui")
+                .explicando("as voltas de um `paralelo para cada` rodam ao mesmo tempo em outros núcleos, numa função à parte")
+                .sugerindo("percorra com um `para cada` comum para produzir os itens em ordem");
+            self.erro(d);
+            self.valor(valor, None);
+            return;
+        }
+        let item = ctx.gerador.clone().unwrap_or(Tipo::Qualquer);
+        let nome = ctx.nome.clone();
+        let t = self.valor(valor, Some(&item));
+        match self.res(&item) {
+            Tipo::Var(_) => {
+                self.unificar(&item, &t);
+            }
+            _ if self.atribuivel(&t, &item) => self.coagir(valor, &t, &item),
+            r => {
+                let tr = self.res(&t);
+                let mut d = Diagnostico::erro(
+                    "E2004",
+                    format!("o gerador `{nome}` produz {r}, mas este valor é {tr}"),
+                )
+                .em(valor.span, format!("isto é {tr}"));
+                d = self.sugestao_conversao(d, &tr, &r);
+                self.erro(d);
+            }
+        }
+    }
+
     fn retorna(&mut self, valor: Option<&Expr>, span: Span) {
         let Some(ctx) = self.funcoes.last() else {
             if let Some(v) = valor {
@@ -2023,6 +2101,20 @@ impl<'c> Verificador<'c> {
             .sugerindo("use `sustar valor` com o laço usado como valor: `var achou = paralelo para cada x em v { se ok(x) { sustar x } } senão { -1 }`");
             self.erro(d);
             if let Some(v) = valor {
+                self.valor(v, None);
+            }
+            return;
+        }
+        if ctx.gerador.is_some() {
+            if let Some(v) = valor {
+                let d = Diagnostico::erro(
+                    "E2213",
+                    format!("`{}` é um gerador: `retorna` encerra sem valor", ctx.nome),
+                )
+                .em(v.span, "um gerador não devolve valor com `retorna`")
+                .explicando("quem usa o gerador recebe os itens de cada `produzir`; `retorna;` só avisa que acabaram")
+                .sugerindo("troque por `produzir valor;` e, se quiser parar ali, escreva `retorna;` na linha seguinte");
+                self.erro(d);
                 self.valor(v, None);
             }
             return;
@@ -2198,6 +2290,10 @@ impl<'c> Verificador<'c> {
                 // sem nenhum `retorna valor` no corpo, a função não devolve
                 // nada: assim uma chamada recursiva antes do fim do corpo já
                 // sabe o tipo (não precisa de E2023)
+                _ if crate::dicas::tem_produzir(f) => {
+                    let t = self.nova_var();
+                    self.tipo_iteravel(t)
+                }
                 _ if crate::dicas::sem_retorno_com_valor(f) => Tipo::Vazio,
                 _ => self.nova_var(),
             },
@@ -2283,6 +2379,7 @@ impl<'c> Verificador<'c> {
         if let Some(fr) = faixa_retorno {
             self.a.faixas_retorno.insert(f.id, fr);
         }
+        let gerador = crate::dicas::tem_produzir(f).then(|| self.item_do_gerador(f, sig, &nome));
         self.funcoes.push(CtxFuncao {
             retorno: sig.retorno.clone(),
             faixa_retorno,
@@ -2291,6 +2388,7 @@ impl<'c> Verificador<'c> {
             decl: f.nome.as_ref().map(|d| d.id),
             nome: nome.clone(),
             implicita: false,
+            gerador: gerador.clone(),
         });
         let rotulos = std::mem::take(&mut self.rotulos);
         // os laços de dentro desta função começam do zero em `rotulos`
@@ -2314,7 +2412,9 @@ impl<'c> Verificador<'c> {
                 self.declarar_funcoes(&b.instrucoes);
                 self.instrucoes(&b.instrucoes);
                 let r = self.res(&sig.retorno);
-                if let Tipo::Var(v) = r {
+                if gerador.is_some() {
+                    // o gerador termina quando o corpo chega ao fim
+                } else if let Tipo::Var(v) = r {
                     self.ligar(v, Tipo::Vazio);
                 } else if r == Tipo::Nunca {
                     self.conferir_corpo_nunca(&nome, b);

@@ -163,3 +163,37 @@ escreva(soma(...v), ...[1, 2], fim: "x");
           (identificador)
           (texto
             (conteudo_texto)))))))
+
+======================================================================
+Gerador com produzir
+======================================================================
+
+função pares(n: inteiro): Iterável<inteiro> {
+  para i de 0 até n { produzir i * 2; }
+}
+
+----------------------------------------------------------------------
+
+(programa
+  (declaracao_funcao
+    (identificador)
+    (parametros
+      (parametro
+        (identificador)
+        (tipo_simples
+          (identificador))))
+    (tipo_simples
+      (identificador)
+      (argumentos_tipo
+        (tipo_simples
+          (identificador))))
+    (bloco
+      (instrucao_para
+        (identificador)
+        (inteiro)
+        (identificador)
+        (bloco
+          (instrucao_produzir
+            (expressao_binaria
+              (identificador)
+              (inteiro))))))))
