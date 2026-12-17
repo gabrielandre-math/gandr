@@ -1,4 +1,4 @@
 // O passo de um intervalo precisa ser inteiro.
 para cada i em 1..5 passo 0.5 {
-    escreva(i)
+    escreva(i);
 }

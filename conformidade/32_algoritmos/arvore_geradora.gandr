@@ -1,24 +1,24 @@
 #nível estruturas
 // Prim e Kruskal chegam ao mesmo peso total por caminhos diferentes.
-importar { Grafo } de estruturas
-importar tudo como alg de algoritmos
+importar { Grafo } de estruturas;
+importar tudo como alg de algoritmos;
 
-var g = novo Grafo<texto>()
-g.adicionarAresta("A", "B", 4)
-g.adicionarAresta("A", "C", 2)
-g.adicionarAresta("B", "C", 1)
-g.adicionarAresta("B", "D", 5)
-g.adicionarAresta("C", "D", 8)
-g.adicionarAresta("D", "E", 3)
-g.adicionarAresta("C", "E", 9)
-var p = alg.prim(g)
-escreva(p, alg.pesoTotal(p))
-escreva(alg.prim(g, "E"))
-var k = alg.kruskal(g)
-escreva(k, alg.pesoTotal(k))
+var g = novo Grafo<texto>();
+g.adicionarAresta("A", "B", 4);
+g.adicionarAresta("A", "C", 2);
+g.adicionarAresta("B", "C", 1);
+g.adicionarAresta("B", "D", 5);
+g.adicionarAresta("C", "D", 8);
+g.adicionarAresta("D", "E", 3);
+g.adicionarAresta("C", "E", 9);
+var p = alg.prim(g);
+escreva(p, alg.pesoTotal(p));
+escreva(alg.prim(g, "E"));
+var k = alg.kruskal(g);
+escreva(k, alg.pesoTotal(k));
 // num grafo desconexo, Kruskal devolve uma floresta
-g.adicionarAresta("X", "Y", 6)
-escreva(alg.kruskal(g).tamanho(), alg.prim(g).tamanho())
-var d = novo Grafo<texto>(dirigido: verdadeiro)
-d.adicionarAresta("a", "b")
-escreva(alg.kruskal(d))
+g.adicionarAresta("X", "Y", 6);
+escreva(alg.kruskal(g).tamanho(), alg.prim(g).tamanho());
+var d = novo Grafo<texto>(dirigido: verdadeiro);
+d.adicionarAresta("a", "b");
+escreva(alg.kruskal(d));

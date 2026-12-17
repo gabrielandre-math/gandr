@@ -32,7 +32,7 @@ pub use arvore::{visitar, No};
 pub use assinatura::{assinatura_atual, decl_afetada, mudar_assinatura};
 
 /// Fim de uma instrução gerada (o ponto e vírgula entra aqui quando ficar obrigatório).
-pub const FIM: &str = "";
+pub const FIM: &str = ";";
 
 /// O que a refatoração precisa saber do arquivo aberto.
 pub struct Ctx<'a> {
@@ -344,6 +344,7 @@ pub fn comeca_linha(texto: &str, pos: usize) -> bool {
 /// Só espaços entre `pos` e o fim da linha (comentário de linha conta como vazio)?
 pub fn termina_linha(texto: &str, pos: usize) -> bool {
     let resto = texto[pos..fim_da_linha(texto, pos)].trim();
+    let resto = resto.strip_prefix(';').unwrap_or(resto).trim_start();
     resto.is_empty() || resto.starts_with("//")
 }
 
@@ -387,11 +388,24 @@ pub fn aparado(texto: &str, a: usize, b: usize) -> (usize, usize) {
     (ini, fim.max(ini))
 }
 
+/// Fim da instrução com o `;` que a fecha, se houver (espaços no meio valem).
+pub fn com_ponto_e_virgula(texto: &str, fim: usize) -> usize {
+    let resto = &texto[fim..];
+    let t = resto.trim_start_matches([' ', '\t']);
+    if t.starts_with(';') {
+        fim + (resto.len() - t.len()) + 1
+    } else {
+        fim
+    }
+}
+
 /// Troca que apaga as linhas inteiras de `ini..fim` (com a quebra de linha).
 pub fn apagar_linhas(texto: &str, ini: usize, fim: usize) -> Troca {
+    // O `;` que fecha a instrução vai junto.
+    let mut f = com_ponto_e_virgula(texto, fim);
     let a = inicio_da_linha(texto, ini);
-    let mut b = fim_da_linha(texto, fim);
-    if comeca_linha(texto, ini) && termina_linha(texto, fim) {
+    let mut b = fim_da_linha(texto, f);
+    if comeca_linha(texto, ini) && termina_linha(texto, f) {
         if b < texto.len() {
             b += 1;
         }
@@ -401,15 +415,9 @@ pub fn apagar_linhas(texto: &str, ini: usize, fim: usize) -> Troca {
             novo: String::new(),
         }
     } else {
-        // Divide a linha com outra coisa: apaga só o trecho (e um `;` logo depois).
-        let mut f = fim;
-        let resto = &texto[fim..];
-        let t = resto.trim_start_matches([' ', '\t']);
-        if t.starts_with(';') {
-            f = fim + (resto.len() - t.len()) + 1;
-            let depois = &texto[f..];
-            f += depois.len() - depois.trim_start_matches([' ', '\t']).len();
-        }
+        // Divide a linha com outra coisa: apaga só o trecho e os espaços depois.
+        let depois = &texto[f..];
+        f += depois.len() - depois.trim_start_matches([' ', '\t']).len();
         Troca {
             ini,
             fim: f,

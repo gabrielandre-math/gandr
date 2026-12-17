@@ -1,7 +1,7 @@
 // aluno: Júlio César
-var n = leia.inteiro()
-var soma = 0
+var n = leia.inteiro();
+var soma = 0;
 para i de 0 até n - 1 {
-    soma += leia.inteiro()
+    soma += leia.inteiro();
 }
-escreva(soma)
+escreva(soma);

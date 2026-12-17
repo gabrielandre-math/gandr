@@ -269,7 +269,16 @@ pub fn correcoes(d: &Diagnostico, texto: &str) -> Vec<(String, Vec<Troca>)> {
     };
     let mut v = Vec::new();
     let trocar = |novo: String| Troca { ini, fim, novo };
-    if let Some(resto) = sug.strip_prefix("você quis dizer ") {
+    if d.codigo == gandr_sintaxe::E_PONTO_E_VIRGULA {
+        v.push((
+            "Pôr `;` no fim da instrução".into(),
+            vec![Troca {
+                ini: fim,
+                fim,
+                novo: ";".into(),
+            }],
+        ));
+    } else if let Some(resto) = sug.strip_prefix("você quis dizer ") {
         if let Some(alvo) = entre_crases(resto) {
             // `modulo.nome` ou `super.nome` quando o trecho é só o nome.
             let alvo = if !atual.contains('.') && alvo.contains('.') {
@@ -326,7 +335,7 @@ pub fn correcoes(d: &Diagnostico, texto: &str) -> Vec<(String, Vec<Troca>)> {
                 vec![Troca {
                     ini: 0,
                     fim: 0,
-                    novo: format!("importar {modulo}\n"),
+                    novo: format!("importar {modulo};\n"),
                 }],
             ));
         }
@@ -1215,23 +1224,23 @@ mod testes {
     fn correcoes_das_sugestoes() {
         let casos = [
             (
-                "escreva(tamnho(v))",
+                "escreva(tamnho(v));",
                 "tamnho",
                 "você quis dizer `tamanho`?",
-                "escreva(tamanho(v))",
+                "escreva(tamanho(v));",
             ),
             ("se x = 1 { }", "=", "para comparar use ==", "se x == 1 { }"),
             (
-                "var y = 0\n",
+                "var y = 0;\n",
                 "y",
                 "se for proposital, comece o nome com _",
-                "var _y = 0\n",
+                "var _y = 0;\n",
             ),
             (
-                "total = 3\n",
+                "total = 3;\n",
                 "total",
                 "para criar a variável, escreva `var total = ...`",
-                "var total = 3\n",
+                "var total = 3;\n",
             ),
             (
                 "v.tamanh()",
@@ -1240,10 +1249,10 @@ mod testes {
                 "v.tamanho()",
             ),
             (
-                "escreva(raiz(2))",
+                "escreva(raiz(2));",
                 "raiz",
                 "escreva `importar matemática` no começo do arquivo",
-                "importar matemática\nescreva(raiz(2))",
+                "importar matemática;\nescreva(raiz(2));",
             ),
         ];
         for (texto, trecho, sug, esperado) in casos {
@@ -1254,6 +1263,26 @@ mod testes {
         }
         let (d, t) = diag("x", "x", "use uma condição que mude");
         assert!(correcoes(&d, &t).is_empty());
+    }
+
+    #[test]
+    fn lampada_poe_o_ponto_e_virgula() {
+        let texto = "var x = 1\nescreva(x)\n";
+        let r = gandr_sintaxe::analisar(texto);
+        let mut t = texto.to_string();
+        let mut ds: Vec<_> = r
+            .diagnosticos
+            .iter()
+            .filter(|d| d.codigo == gandr_sintaxe::E_PONTO_E_VIRGULA)
+            .collect();
+        assert_eq!(ds.len(), 2);
+        ds.reverse();
+        for d in ds {
+            let c = correcoes(d, &t);
+            assert_eq!(c[0].0, "Pôr `;` no fim da instrução");
+            t = aplicar(&t, &c[0].1);
+        }
+        assert_eq!(t, "var x = 1;\nescreva(x);\n");
     }
 
     #[test]
@@ -1273,7 +1302,7 @@ mod testes {
     fn imports_seguem_o_arquivo() {
         let raiz = PathBuf::from("/p");
         let principal = raiz.join("principal.gandr");
-        let texto = "importar { a } de \"util\"\nimportar geo\nimportar matemática\nimportar tudo como x de \"sub/y.gandr\"\n";
+        let texto = "importar { a } de \"util\";\nimportar geo;\nimportar matemática;\nimportar tudo como x de \"sub/y.gandr\";\n";
         let mudancas = vec![
             (raiz.join("util.gandr"), raiz.join("lib/util.gandr")),
             (raiz.join("geo.gandr"), raiz.join("geometria.gandr")),
@@ -1283,14 +1312,14 @@ mod testes {
         let novo = aplicar(texto, &t);
         assert_eq!(
             novo,
-            "importar { a } de \"lib/util\"\nimportar tudo como geo de \"geometria\"\nimportar matemática\nimportar tudo como x de \"y.gandr\"\n"
+            "importar { a } de \"lib/util\";\nimportar tudo como geo de \"geometria\";\nimportar matemática;\nimportar tudo como x de \"y.gandr\";\n"
         );
         // O próprio arquivo muda de pasta: os imports relativos são refeitos.
         let mudancas = vec![(principal.clone(), raiz.join("app/principal.gandr"))];
-        let t = trocas_de_imports(&principal, "importar { a } de \"util\"\n", &mudancas);
+        let t = trocas_de_imports(&principal, "importar { a } de \"util\";\n", &mudancas);
         assert_eq!(
-            aplicar("importar { a } de \"util\"\n", &t),
-            "importar { a } de \"../util\"\n"
+            aplicar("importar { a } de \"util\";\n", &t),
+            "importar { a } de \"../util\";\n"
         );
         assert_eq!(
             relativo(Path::new("/a/b"), Path::new("/a/c/d.gandr")),
@@ -1303,7 +1332,7 @@ mod testes {
         assert!(bate("calcularMédia", "media"));
         assert!(bate("calcularMédia", "cm"));
         assert!(!bate("soma", "x"));
-        let s = simbolos_do_texto("função soma(a: inteiro): inteiro { retorna a }\nclasse Conta {\n    saldo: real\n    depositar(v: real) { }\n}\n");
+        let s = simbolos_do_texto("função soma(a: inteiro): inteiro { retorna a; }\nclasse Conta {\n    saldo: real;\n    depositar(v: real) { }\n}\n");
         let nomes: Vec<&str> = s.iter().map(|x| x.nome.as_str()).collect();
         assert_eq!(nomes, vec!["soma", "Conta", "saldo", "depositar"]);
         assert_eq!(s[3].dono.as_deref(), Some("Conta"));

@@ -1,7 +1,7 @@
 erro[E2050]: matriz (vetor de vetores) não faz parte de Algoritmos 1
  --> 068_algoritmos1_bloqueia_lambda_e_matriz.gandr:3:9
   |
-3 | var m = [[1, 2], [3, 4]]
+3 | var m = [[1, 2], [3, 4]];
   |         ^^^^^^^^^^^^^^^^ recurso de Algoritmos 2
   |
   = explicação: o arquivo declara `#nível algoritmos1`; matriz (vetor de vetores) existe no Gandr e faz parte de Algoritmos 2
@@ -10,7 +10,7 @@ erro[E2050]: matriz (vetor de vetores) não faz parte de Algoritmos 1
 erro[E2050]: função anônima não faz parte de Algoritmos 1
  --> 068_algoritmos1_bloqueia_lambda_e_matriz.gandr:4:13
   |
-4 | var dobro = (x: inteiro) => x * 2
+4 | var dobro = (x: inteiro) => x * 2;
   |             ^^^^^^^^^^^^^^^^^^^^^ recurso de Algoritmos 2
   |
   = explicação: o arquivo declara `#nível algoritmos1`; função anônima existe no Gandr e faz parte de Algoritmos 2

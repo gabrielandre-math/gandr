@@ -1,11 +1,11 @@
-var soma = 0
-var linha = leia()
+var soma = 0;
+var linha = leia();
 enquanto linha != "fim" {
     tente {
-        soma += inteiro(linha)
+        soma += inteiro(linha);
     } pegue (erro: ErroDeConversão) {
-        escreva("ignorado: ${linha}")
+        escreva("ignorado: ${linha}");
     }
-    linha = leia()
+    linha = leia();
 }
-escreva("soma: ${soma}")
+escreva("soma: ${soma}");

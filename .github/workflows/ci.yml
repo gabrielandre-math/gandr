@@ -24,6 +24,8 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Testes e conformidade
         run: cargo test --workspace
+      - name: Todo código do repositório com `;` no fim das instruções
+        run: git ls-files -z '*.gandr' '*.md' | xargs -0 cargo run -q -p gandr_cli --bin gandr -- migrar --verificar
 
   editor-web:
     name: editor web (WebAssembly)

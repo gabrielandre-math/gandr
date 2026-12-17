@@ -18,35 +18,35 @@
 
   <h2>Olá, mundo</h2>
   <script type="text/gandr" data-mostrar-codigo>
-    escreva("Olá, mundo!")
+    escreva("Olá, mundo!");
     para i de 1 até 3 {
-        escreva("contando: " + texto(i))
+        escreva("contando: " + texto(i));
     }
   </script>
 
   <h2>Com entrada</h2>
   <p>O atributo <code>data-entrada</code> faz o papel do teclado: uma linha por <code>leia</code>.</p>
   <script type="text/gandr" data-entrada="Ana\n7\n8.5" data-mostrar-codigo>
-    var nome = leia()
-    var n1 = real(leia())
-    var n2 = real(leia())
-    escreva("Média de " + nome + ": " + texto((n1 + n2) / 2))
+    var nome = leia();
+    var n1 = real(leia());
+    var n2 = real(leia());
+    escreva("Média de " + nome + ": " + texto((n1 + n2) / 2));
   </script>
 
   <h2>Com botão</h2>
   <p>Com <code>data-botao</code>, o programa só roda quando o botão é clicado. A saída vai para
     o elemento indicado em <code>data-saida</code>.</p>
   <script type="text/gandr" data-botao="Sortear um dado" data-saida="#dado">
-    importar aleatório
-    escreva("Saiu " + texto(aleatório.inteiro(1, 6)))
+    importar aleatório;
+    escreva("Saiu " + texto(aleatório.inteiro(1, 6)));
   </script>
   <pre id="dado" class="gandr-saida"></pre>
 
   <h2>Erros didáticos</h2>
   <p>Um erro aparece como no terminal, com o código, o trecho e a sugestão.</p>
   <script type="text/gandr" data-mostrar-codigo>
-    var total = 10
-    escreva(totl)
+    var total = 10;
+    escreva(totl);
   </script>
 </body>
 </html>

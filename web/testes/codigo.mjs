@@ -29,24 +29,24 @@ function confere(cond, mensagem, detalhe) {
 const { criarGandr } = require(join(web, 'nucleo.js'));
 const g = criarGandr(new WebAssembly.Module(readFileSync(join(web, 'dist', 'gandr.wasm'))));
 
-const util = 'exportar função dobro(x: inteiro): inteiro {\n    retorna x * 2\n}\n';
+const util = 'exportar função dobro(x: inteiro): inteiro {\n    retorna x * 2;\n}\n';
 const programa = [
-  'importar { dobro } de "util"',
-  'constante LIMITE = 10',
+  'importar { dobro } de "util";',
+  'constante LIMITE = 10;',
   'classe Conta {',
-  '    saldo: real = 0.0',
+  '    saldo: real = 0.0;',
   '    depositar(valor: real) {',
-  '        isto.saldo = isto.saldo + valor',
+  '        isto.saldo = isto.saldo + valor;',
   '    }',
   '}',
   'função soma(a: inteiro, b: inteiro): inteiro {',
-  '    retorna a + b',
+  '    retorna a + b;',
   '}',
-  'var c = novo Conta()',
-  'c.depositar(2.5)',
-  'var total = soma(1, 2)',
-  'var naoUso = 3',
-  'escreva(dobro(total), LIMITE)',
+  'var c = novo Conta();',
+  'c.depositar(2.5);',
+  'var total = soma(1, 2);',
+  'var naoUso = 3;',
+  'escreva(dobro(total), LIMITE);',
   '',
 ].join('\n');
 const arquivos = { 'p.gandr': programa, 'util.gandr': util };
@@ -113,13 +113,13 @@ const esperar = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 // partes puras
 {
-  const doc = T.Text.of(['var x = 1', 'escreva(x)']);
+  const doc = T.Text.of(['var x = 1;', 'escreva(x);']);
   const deco = T.decodificarTokens(doc, [0, 4, 1, 6, 1, 1, 8, 1, 6, 0]);
   const marcas = [];
   deco.between(0, doc.length, (de, ate, d) => {
     marcas.push([de, ate, d.spec.class]);
   });
-  confere(marcas.length === 2 && marcas[0][0] === 4 && marcas[1][0] === 18 && /cm-s-var cm-s-decl/.test(marcas[0][2]), 'tokens relativos viram marcas nas posições certas', marcas);
+  confere(marcas.length === 2 && marcas[0][0] === 4 && marcas[1][0] === 19 && /cm-s-var cm-s-decl/.test(marcas[0][2]), 'tokens relativos viram marcas nas posições certas', marcas);
   const usos = T.montarUsos([
     { uri: 'util.gandr', range: { start: { line: 0, character: 16 }, end: { line: 0, character: 21 } } },
     { uri: 'p.gandr', range: { start: { line: 1, character: 8 }, end: { line: 1, character: 13 } } },
@@ -216,7 +216,7 @@ const menu = [...v.dom.querySelectorAll('.sem-correcao')];
 confere(menu.length >= 1 && /_naoUso/.test(menu[0].textContent), 'Alt+Enter mostra as correções da linha', menu.map((m) => m.textContent));
 confere(!/`/.test(menu[0]?.textContent || ''), 'o menu mostra os nomes sem crases', menu[0]?.textContent);
 menu[0]?.dispatchEvent(new w.MouseEvent('mousedown', { bubbles: true }));
-confere(v.state.doc.toString().includes('var _naoUso = 3'), 'escolher a correção troca o código', v.state.doc.line(15).text);
+confere(v.state.doc.toString().includes('var _naoUso = 3;'), 'escolher a correção troca o código', v.state.doc.line(15).text);
 confere(v.dom.querySelector('.sem-correcao') === null, 'o menu fecha depois da correção');
 v.dispatch({ selection: { anchor: programa.indexOf('escreva') } });
 T.corrigirAqui();

@@ -1,7 +1,7 @@
 #nível poo
-importar arquivos
+importar arquivos;
 tente {
-    escreva(arquivos.ler("nao/existe/mesmo.txt"))
+    escreva(arquivos.ler("nao/existe/mesmo.txt"));
 } pegue (erro: ErroDeArquivo) {
-    escreva("arquivo não existe, tratado")
+    escreva("arquivo não existe, tratado");
 }

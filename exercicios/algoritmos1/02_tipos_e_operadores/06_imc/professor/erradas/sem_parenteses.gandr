@@ -1,5 +1,5 @@
 // espera: saída diferente da esperada, na linha 1: esperava "22,9", veio "70,0"
-var peso = leia.real()
-var altura = leia.real()
-var imc = peso / altura * altura
-escreva("${imc:.1}")
+var peso = leia.real();
+var altura = leia.real();
+var imc = peso / altura * altura;
+escreva("${imc:.1}");

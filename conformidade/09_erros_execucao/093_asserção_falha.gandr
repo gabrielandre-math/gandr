@@ -1,6 +1,6 @@
 função média(v: real[]): real {
-    asserção tamanho(v) > 0, "a lista de notas não pode estar vazia"
-    retorna v.somar() / tamanho(v)
+    asserção tamanho(v) > 0, "a lista de notas não pode estar vazia";
+    retorna v.somar() / tamanho(v);
 }
-escreva(média([8.0, 6.0]))
-escreva(média([]))
+escreva(média([8.0, 6.0]));
+escreva(média([]));

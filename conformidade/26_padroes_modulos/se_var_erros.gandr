@@ -3,18 +3,18 @@ enumeração Forma {
     Círculo(raio: real)
     Ponto
 }
-var n = 3
+var n = 3;
 se var x = n {
-    escreva(x)
+    escreva(x);
 }
-var f = Forma.Ponto
+var f = Forma.Ponto;
 se var Círculo(r, s) = f {
-    escreva(r)
+    escreva(r);
 }
 se var [a] = n {
-    escreva(a)
+    escreva(a);
 }
 se f é Círculo {
-    escreva(f.lado)
+    escreva(f.lado);
 }
-escreva(f.raio)
+escreva(f.raio);

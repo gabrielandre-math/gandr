@@ -127,42 +127,42 @@ fn servidor_http() -> u16 {
 fn cliente_http() {
     let porta = servidor_http();
     let prog = format!(
-        r#"importar rede
-var base = "http://127.0.0.1:{porta}"
-var r = rede.obter(base + "/ola")
-escreva(r.estado, r.ok, r.mensagem, r.texto())
-escreva(r.cabeçalho("x-teste"), r.cabeçalhos["content-type"], r.url == base + "/ola")
-escreva(r)
-var dados: dicionário<texto, qualquer> = {{"nome": "Ana", "nota": 9.5}}
-var env = rede.enviar(base + "/eco", dados)
-escreva(env.estado, env.json()["metodo"], env.json()["tipo"], env.json()["corpo"])
-escreva(rede.enviar(base + "/eco", "texto puro").json()["tipo"])
-escreva(rede.atualizar(base + "/metodo", "x").texto(), rede.modificar(base + "/metodo").texto(), rede.remover(base + "/metodo").texto())
-escreva(rede.requisição("options", base + "/metodo").texto())
-escreva(rede.obter(base + "/cab", {{"X-Token": "abc123"}}).texto())
-escreva(rede.obter(base + "/host").texto() == "127.0.0.1:{porta}")
-var d = rede.obter(base + "/redir")
-escreva(d.estado, d.texto(), d.url == base + "/ola")
-escreva(rede.obter(base + "/redir", redirecionamentos: 0).estado)
-escreva(rede.enviar(base + "/redir303", "dados").texto())
-escreva(rede.obter(base + "/pedacos").texto())
-escreva(rede.obter(base + "/nada").estado, rede.obter(base + "/nada").ok)
-escreva(rede.obter(base + "/consulta?q=a%20b&n=2").texto())
+        r#"importar rede;
+var base = "http://127.0.0.1:{porta}";
+var r = rede.obter(base + "/ola");
+escreva(r.estado, r.ok, r.mensagem, r.texto());
+escreva(r.cabeçalho("x-teste"), r.cabeçalhos["content-type"], r.url == base + "/ola");
+escreva(r);
+var dados: dicionário<texto, qualquer> = {{"nome": "Ana", "nota": 9.5}};
+var env = rede.enviar(base + "/eco", dados);
+escreva(env.estado, env.json()["metodo"], env.json()["tipo"], env.json()["corpo"]);
+escreva(rede.enviar(base + "/eco", "texto puro").json()["tipo"]);
+escreva(rede.atualizar(base + "/metodo", "x").texto(), rede.modificar(base + "/metodo").texto(), rede.remover(base + "/metodo").texto());
+escreva(rede.requisição("options", base + "/metodo").texto());
+escreva(rede.obter(base + "/cab", {{"X-Token": "abc123"}}).texto());
+escreva(rede.obter(base + "/host").texto() == "127.0.0.1:{porta}");
+var d = rede.obter(base + "/redir");
+escreva(d.estado, d.texto(), d.url == base + "/ola");
+escreva(rede.obter(base + "/redir", redirecionamentos: 0).estado);
+escreva(rede.enviar(base + "/redir303", "dados").texto());
+escreva(rede.obter(base + "/pedacos").texto());
+escreva(rede.obter(base + "/nada").estado, rede.obter(base + "/nada").ok);
+escreva(rede.obter(base + "/consulta?q=a%20b&n=2").texto());
 tente {{
-    rede.obter(base + "/lento", tempoLimite: 200)
+    rede.obter(base + "/lento", tempoLimite: 200);
 }} pegue (erro: Erro) {{
-    escreva(erro.mensagem contém "tempo limite de 200 ms")
+    escreva(erro.mensagem contém "tempo limite de 200 ms");
 }}
 tente {{
-    rede.obter(base + "/ciclo")
+    rede.obter(base + "/ciclo");
 }} pegue (erro: Erro) {{
-    escreva(erro.mensagem contém "redirecionamentos demais")
+    escreva(erro.mensagem contém "redirecionamentos demais");
 }}
-var c = rede.cliente(base, {{"X-Token": "do-cliente"}})
-escreva(c.obter("/cab").texto(), c.obter("ola").texto())
-c.cabeçalho("X-Token", "trocado")
-escreva(c.obter("/cab").texto(), c.enviar("/eco", [1, 2]).json()["corpo"])
-escreva(rede.disponível())
+var c = rede.cliente(base, {{"X-Token": "do-cliente"}});
+escreva(c.obter("/cab").texto(), c.obter("ola").texto());
+c.cabeçalho("X-Token", "trocado");
+escreva(c.obter("/cab").texto(), c.enviar("/eco", [1, 2]).json()["corpo"]);
+escreva(rede.disponível());
 "#
     );
     assert_eq!(
@@ -199,16 +199,16 @@ fn conexao_recusada_da_erro_claro() {
         .unwrap()
         .port();
     let prog = format!(
-        r#"importar rede
+        r#"importar rede;
 tente {{
-    rede.obter("http://127.0.0.1:{porta}/")
+    rede.obter("http://127.0.0.1:{porta}/");
 }} pegue (erro: Erro) {{
-    escreva(erro.mensagem)
+    escreva(erro.mensagem);
 }}
 tente {{
-    rede.obter("ftp://exemplo.com")
+    rede.obter("ftp://exemplo.com");
 }} pegue (erro: Erro) {{
-    escreva(erro.mensagem)
+    escreva(erro.mensagem);
 }}
 "#
     );
@@ -239,15 +239,15 @@ fn tcp_cliente() {
         }
     });
     let prog = format!(
-        r#"importar rede
+        r#"importar rede;
 tendo rede.conectar("127.0.0.1", {porta}, tempoLimite: 5000) como c {{
-    c.escreverLinha("olá")
-    escreva(c.lerLinha())
-    c.escrever("mundo\n")
-    escreva(c.lerLinha())
-    c.escreverLinha("fim")
-    escreva(c.lerTudo())
-    escreva(c.lerLinha(), c.fechada(), c.remoto() == "127.0.0.1:{porta}")
+    c.escreverLinha("olá");
+    escreva(c.lerLinha());
+    c.escrever("mundo\n");
+    escreva(c.lerLinha());
+    c.escreverLinha("fim");
+    escreva(c.lerTudo());
+    escreva(c.lerLinha(), c.fechada(), c.remoto() == "127.0.0.1:{porta}");
 }}
 "#
     );
@@ -287,14 +287,14 @@ fn tcp_servidor() {
         resposta
     });
     let prog = format!(
-        r#"importar rede
+        r#"importar rede;
 tendo rede.ouvir({porta}) como srv {{
-    escreva(srv.porta())
-    var c = srv.aceitar()
-    var pedido = c.lerLinha()
-    c.escreverLinha("recebi " + pedido)
-    c.fechar()
-    escreva(pedido, c.fechada())
+    escreva(srv.porta());
+    var c = srv.aceitar();
+    var pedido = c.lerLinha();
+    c.escreverLinha("recebi " + pedido);
+    c.fechar();
+    escreva(pedido, c.fechada());
 }}
 "#
     );
@@ -326,19 +326,19 @@ fn servidor_http_didatico() {
         (a, b, c)
     });
     let prog = format!(
-        r#"importar rede
+        r#"importar rede;
 função tratar(req: dicionário<texto, qualquer>): qualquer {{
     se req["caminho"] == "/ola" {{
-        retorna "olá, " + req["parâmetros"]["nome"]
+        retorna "olá, " + req["parâmetros"]["nome"];
     }}
     se req["método"] == "POST" {{
-        var r: dicionário<texto, qualquer> = {{"recebi": req["corpo"], "tamanho": req["corpo"].tamanho()}}
-        retorna r
+        var r: dicionário<texto, qualquer> = {{"recebi": req["corpo"], "tamanho": req["corpo"].tamanho()}};
+        retorna r;
     }}
-    var resposta: dicionário<texto, qualquer> = {{"estado": 404, "cabeçalhos": {{"X-Gandr": "sim"}}, "corpo": "não achei " + req["caminho"]}}
-    retorna resposta
+    var resposta: dicionário<texto, qualquer> = {{"estado": 404, "cabeçalhos": {{"X-Gandr": "sim"}}, "corpo": "não achei " + req["caminho"]}};
+    retorna resposta;
 }}
-escreva(rede.servirHttp({porta}, tratar, 3))
+escreva(rede.servirHttp({porta}, tratar, 3));
 "#
     );
     assert_eq!(rodar(&prog), "3\n");
@@ -365,11 +365,11 @@ fn servidor_http_atende_o_proprio_cliente() {
     let porta = porta_livre();
     let servidor = thread::spawn(move || {
         rodar(&format!(
-            r#"importar rede
+            r#"importar rede;
 função eco(req: dicionário<texto, qualquer>): qualquer {{
-    retorna {{"eco": req["corpo"], "método": req["método"]}}
+    retorna {{"eco": req["corpo"], "método": req["método"]}};
 }}
-escreva(rede.servirHttp({porta}, eco, 1))
+escreva(rede.servirHttp({porta}, eco, 1));
 "#
         ))
     });
@@ -381,9 +381,9 @@ escreva(rede.servirHttp({porta}, eco, 1))
         }
     }
     let saida = rodar(&format!(
-        r#"importar rede
-var r = rede.enviar("http://127.0.0.1:{porta}/", {{"a": 1}})
-escreva(r.estado, r.json()["método"], r.json()["eco"])
+        r#"importar rede;
+var r = rede.enviar("http://127.0.0.1:{porta}/", {{"a": 1}});
+escreva(r.estado, r.json()["método"], r.json()["eco"]);
 "#
     ));
     assert_eq!(saida, "200 POST {\"a\": 1}\n");

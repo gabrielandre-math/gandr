@@ -13,11 +13,11 @@ chamado quantas vezes for preciso. Você já usou várias: `escreva`, `leia`,
 
 ```gandr
 função saudar(nome) {
-    escreva("Olá,", nome + "!")
+    escreva("Olá,", nome + "!");
 }
 
-saudar("Ana")
-saudar("Bruno")
+saudar("Ana");
+saudar("Bruno");
 ```
 
 ```saida
@@ -35,11 +35,11 @@ o valor como qualquer outro:
 
 ```gandr
 função área(largura, altura) {
-    retorna largura * altura
+    retorna largura * altura;
 }
 
-var a = área(3, 4)
-escreva(a, área(2, 5) + área(1, 1))
+var a = área(3, 4);
+escreva(a, área(2, 5) + área(1, 1));
 ```
 
 ```saida
@@ -52,15 +52,15 @@ em cada caminho:
 ```gandr
 função sinal(x) {
     se x > 0 {
-        retorna "positivo"
+        retorna "positivo";
     }
     se x < 0 {
-        retorna "negativo"
+        retorna "negativo";
     }
-    retorna "zero"
+    retorna "zero";
 }
 
-escreva(sinal(5), sinal(-2), sinal(0))
+escreva(sinal(5), sinal(-2), sinal(0));
 ```
 
 ```saida
@@ -78,10 +78,10 @@ depois dos parênteses:
 
 ```gandr
 função média(a: real, b: real): real {
-    retorna (a + b) / 2
+    retorna (a + b) / 2;
 }
 
-escreva(média(7, 8.5))
+escreva(média(7, 8.5));
 ```
 
 ```saida
@@ -93,17 +93,17 @@ contas). O contrário não acontece:
 
 ```gandr erro
 função dobro(n: inteiro): inteiro {
-    retorna n * 2
+    retorna n * 2;
 }
 
-escreva(dobro("cinco"))
+escreva(dobro("cinco"));
 ```
 
 ```erro
 erro[E2002]: o parâmetro `n` de `dobro` espera inteiro, mas recebeu texto
  --> programa.gandr:5:15
   |
-5 | escreva(dobro("cinco"))
+5 | escreva(dobro("cinco"));
   |               ^^^^^^^ isto é texto
   |
   = sugestão: para converter texto em número use inteiro(valor)
@@ -117,13 +117,13 @@ Esquecer um `retorna` num dos caminhos também é detectado:
 ```gandr erro
 função classificar(nota: real): texto {
     se nota >= 7 {
-        retorna "aprovado"
+        retorna "aprovado";
     } senão se nota >= 5 {
-        retorna "final"
+        retorna "final";
     }
 }
 
-escreva(classificar(4))
+escreva(classificar(4));
 ```
 
 ```erro
@@ -150,13 +150,13 @@ Na chamada, os argumentos podem ser passados pelo nome, em qualquer ordem:
 
 ```gandr
 função preçoFinal(preço: real, desconto: real = 0, frete: real = 10): real {
-    retorna preço - preço * desconto / 100 + frete
+    retorna preço - preço * desconto / 100 + frete;
 }
 
-escreva(preçoFinal(100))
-escreva(preçoFinal(100, 20))
-escreva(preçoFinal(100, frete: 0))
-escreva(preçoFinal(frete: 5, preço: 50, desconto: 10))
+escreva(preçoFinal(100));
+escreva(preçoFinal(100, 20));
+escreva(preçoFinal(100, frete: 0));
+escreva(preçoFinal(frete: 5, preço: 50, desconto: 10));
 ```
 
 ```saida
@@ -174,15 +174,15 @@ mesmo nome sem conflito:
 
 ```gandr
 função somaAté(n: inteiro): inteiro {
-    var total = 0
+    var total = 0;
     para i de 1 até n {
-        total += i
+        total += i;
     }
-    retorna total
+    retorna total;
 }
 
-var total = 1000
-escreva(somaAté(4), total)
+var total = 1000;
+escreva(somaAté(4), total);
 ```
 
 ```saida
@@ -201,13 +201,13 @@ cópia, e mudar o parâmetro não muda a variável de quem chamou.
 
 ```gandr
 função zerar(x: inteiro) {
-    x = 0
-    escreva("dentro:", x)
+    x = 0;
+    escreva("dentro:", x);
 }
 
-var n = 5
-zerar(n)
-escreva("fora:", n)
+var n = 5;
+zerar(n);
+escreva("fora:", n);
 ```
 
 ```saida
@@ -226,29 +226,29 @@ grandes:
 ```gandr
 função éPrimo(n: inteiro): lógico {
     se n < 2 {
-        retorna falso
+        retorna falso;
     }
-    var d = 2
+    var d = 2;
     enquanto d * d <= n {
         se n % d == 0 {
-            retorna falso
+            retorna falso;
         }
-        d += 1
+        d += 1;
     }
-    retorna verdadeiro
+    retorna verdadeiro;
 }
 
 função contarPrimos(limite: inteiro): inteiro {
-    var quantos = 0
+    var quantos = 0;
     para n de 2 até limite {
         se éPrimo(n) {
-            quantos += 1
+            quantos += 1;
         }
     }
-    retorna quantos
+    retorna quantos;
 }
 
-escreva(contarPrimos(10), contarPrimos(100))
+escreva(contarPrimos(10), contarPrimos(100));
 ```
 
 ```saida
@@ -261,11 +261,11 @@ Funções prontas que não são de uso geral ficam em **módulos**, que precisam
 ser importados. O módulo `matemática` tem constantes e funções de cálculo:
 
 ```gandr
-importar matemática
+importar matemática;
 
-escreva(formatar(matemática.pi, casas: 4))
-escreva(matemática.fatorial(5), matemática.mdc(12, 18))
-escreva(formatar(matemática.seno(matemática.pi / 2), casas: 1))
+escreva(formatar(matemática.pi, casas: 4));
+escreva(matemática.fatorial(5), matemática.mdc(12, 18));
+escreva(formatar(matemática.seno(matemática.pi / 2), casas: 1));
 ```
 
 ```saida
@@ -291,10 +291,10 @@ comando `gandr testar` confere:
 /// escreva(maior(3, 8))
 /// => 8
 função maior(a: inteiro, b: inteiro): inteiro {
-    retorna se a > b { a } senão { b }
+    retorna se a > b { a } senão { b };
 }
 
-escreva(maior(10, 4))
+escreva(maior(10, 4));
 ```
 
 ```saida
@@ -307,15 +307,15 @@ escreva(maior(10, 4))
 
 ```gandr
 função fatorial(n: inteiro): inteiro {
-    var resultado = 1
+    var resultado = 1;
     para i de 2 até n {
-        resultado *= i
+        resultado *= i;
     }
-    retorna resultado
+    retorna resultado;
 }
 
 para n de 0 até 5 {
-    escreva(n, "! =", fatorial(n))
+    escreva(n, "! =", fatorial(n));
 }
 ```
 
@@ -334,14 +334,14 @@ simplificar a fração 84/36.
 ```gandr
 função mdc(a: inteiro, b: inteiro): inteiro {
     enquanto b != 0 {
-        a, b = b, a % b
+        a, b = b, a % b;
     }
-    retorna a
+    retorna a;
 }
 
-var numerador, denominador = 84, 36
-var d = mdc(numerador, denominador)
-escreva("${numerador}/${denominador} = ${numerador / d}/${denominador / d}")
+var numerador, denominador = 84, 36;
+var d = mdc(numerador, denominador);
+escreva("${numerador}/${denominador} = ${numerador / d}/${denominador / d}");
 ```
 
 ```saida
@@ -353,16 +353,16 @@ perguntando de novo enquanto o valor estiver fora.
 
 ```gandr
 função lerEntre(mínimo: inteiro, máximo: inteiro): inteiro {
-    var valor = leia.inteiro()
+    var valor = leia.inteiro();
     enquanto valor < mínimo ou valor > máximo {
-        escreva("Digite um valor entre", mínimo, "e", máximo)
-        valor = leia.inteiro()
+        escreva("Digite um valor entre", mínimo, "e", máximo);
+        valor = leia.inteiro();
     }
-    retorna valor
+    retorna valor;
 }
 
-var mês = lerEntre(1, 12)
-escreva("Mês escolhido:", mês)
+var mês = lerEntre(1, 12);
+escreva("Mês escolhido:", mês);
 ```
 
 ```entrada

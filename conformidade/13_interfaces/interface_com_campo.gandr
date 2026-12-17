@@ -1,4 +1,4 @@
 #nível poo
 interface Nomeado {
-    nome: texto
+    nome: texto;
 }

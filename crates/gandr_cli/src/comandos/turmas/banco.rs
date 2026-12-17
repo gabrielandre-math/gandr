@@ -1055,8 +1055,8 @@ mod testes {
 
     fn rascunho() -> Json {
         Json::ler(
-            r#"{"titulo":"Dobro \"rápido\"","enunciado":"Leia n e\nescreva o dobro.","arquivo_inicial":"var n = leia.inteiro()\n",
-            "gabarito":"var n = leia.inteiro()\nescreva(n * 2)\n","funcoes_proibidas":["ordenar"],"ia":"pistas","limite_tempo_ms":1500,
+            r#"{"titulo":"Dobro \"rápido\"","enunciado":"Leia n e\nescreva o dobro.","arquivo_inicial":"var n = leia.inteiro();\n",
+            "gabarito":"var n = leia.inteiro();\nescreva(n * 2);\n","funcoes_proibidas":["ordenar"],"ia":"pistas","limite_tempo_ms":1500,
             "testes":[{"nome":"um","entrada":"1\n","saida":"2\n"},{"nome":"grande","entrada":"50\n","saida":"100\n","oculto":true}]}"#,
         )
         .unwrap()
@@ -1075,7 +1075,7 @@ mod testes {
             v.escrever()
         );
         let mut ruim = rascunho();
-        ruim.inserir("gabarito", "escreva(0)\n");
+        ruim.inserir("gabarito", "escreva(0);\n");
         let v = ex.validar(&ruim);
         assert_eq!(v.obter("ok").and_then(Json::logico), Some(false));
         assert!(
@@ -1098,7 +1098,7 @@ mod testes {
         );
         assert_eq!(
             f.obter("gabarito").and_then(Json::texto),
-            Some("var n = leia.inteiro()\nescreva(n * 2)\n")
+            Some("var n = leia.inteiro();\nescreva(n * 2);\n")
         );
         assert_eq!(f.obter("editavel").and_then(Json::logico), Some(true));
         // o aluno não vê o teste oculto nem o gabarito
@@ -1111,7 +1111,7 @@ mod testes {
         let de_novo = ExerciciosDoGandr::ler(&config(&dados)).unwrap();
         assert!(de_novo.listar().iter().any(|x| x.id == id));
         let (n, det) = de_novo
-            .corrigir_detalhado(&id, "var v = [1]\nescreva(v[5])\n", "Bruno")
+            .corrigir_detalhado(&id, "var v = [1];\nescreva(v[5]);\n", "Bruno")
             .unwrap();
         assert!(n.nota < 1.0);
         assert!(
@@ -1132,18 +1132,18 @@ mod testes {
             .unwrap()
             .contains("gandr-exercicio-1"));
         assert!(ex.json_publico("outro").is_none());
-        let certa = "var n = leia.inteiro()\nvar soma = 0\npara i de 1 até n {\n    soma += leia.inteiro()\n}\nescreva(soma)\n";
+        let certa = "var n = leia.inteiro();\nvar soma = 0;\npara i de 1 até n {\n    soma += leia.inteiro();\n}\nescreva(soma);\n";
         let n = ex.corrigir("soma", certa, "Ana Lima").unwrap();
         assert_eq!(n.nota, 10.0, "{}", n.resumo);
         assert!(n.resumo.starts_with("Passou em"), "{}", n.resumo);
-        let errada = ex.corrigir("soma", "escreva(0)\n", "Bruno").unwrap();
+        let errada = ex.corrigir("soma", "escreva(0);\n", "Bruno").unwrap();
         assert!(errada.nota < 5.0);
         let proibida = ex
-            .corrigir("soma", "var n = leia.inteiro()\nvar v: inteiro[] = []\npara i de 1 até n { v.adicionar(leia.inteiro()) }\nescreva(somar(v))\n", "Carla")
+            .corrigir("soma", "var n = leia.inteiro();\nvar v: inteiro[] = [];\npara i de 1 até n { v.adicionar(leia.inteiro()); }\nescreva(somar(v));\n", "Carla")
             .unwrap();
         assert!(proibida.resumo.contains("somar"), "{}", proibida.resumo);
         let (_, det) = ex
-            .corrigir_detalhado("soma", "escreva(y)\n", "Diego")
+            .corrigir_detalhado("soma", "escreva(y);\n", "Diego")
             .unwrap();
         assert!(det.escrever().contains("E2101"), "{}", det.escrever());
     }
@@ -1170,7 +1170,7 @@ mod testes {
                 tempo_segundos: 60,
             },
         );
-        let certa = "var n = leia.inteiro()\nvar soma = 0\npara i de 1 até n {\n    soma += leia.inteiro()\n}\nescreva(soma)\n";
+        let certa = "var n = leia.inteiro();\nvar soma = 0;\npara i de 1 até n {\n    soma += leia.inteiro();\n}\nescreva(soma);\n";
         let (n, det) = ex.corrigir_detalhado("soma", certa, "Ana Lima").unwrap();
         assert_eq!(n.nota, 10.0, "{}", n.resumo);
         assert!(
@@ -1179,7 +1179,7 @@ mod testes {
             det.escrever()
         );
         let (_, det) = ex
-            .corrigir_detalhado("soma", "escreva(y)\n", "Diego")
+            .corrigir_detalhado("soma", "escreva(y);\n", "Diego")
             .unwrap();
         assert!(det.escrever().contains("E2101"), "{}", det.escrever());
         // um processo que passa do tempo de relógio leva zero com o motivo
@@ -1198,8 +1198,8 @@ mod testes {
     fn semelhanca_entre_respostas() {
         let ex =
             ExerciciosDoGandr::ler(&config(&std::env::temp_dir().join("gandr-sem-dados"))).unwrap();
-        let a = "var n = leia.inteiro()\nvar total = 0\npara i de 1 até n {\n    total += leia.inteiro()\n}\nescreva(total)\n";
-        let b = "var n = leia.inteiro()\nvar acumulado = 0\npara k de 1 até n {\n    acumulado += leia.inteiro()\n}\nescreva(acumulado)\n";
+        let a = "var n = leia.inteiro();\nvar total = 0;\npara i de 1 até n {\n    total += leia.inteiro();\n}\nescreva(total);\n";
+        let b = "var n = leia.inteiro();\nvar acumulado = 0;\npara k de 1 até n {\n    acumulado += leia.inteiro();\n}\nescreva(acumulado);\n";
         let r = vec![
             ("u1".to_string(), "Ana".to_string(), a.to_string()),
             ("u2".to_string(), "Bia".to_string(), b.to_string()),
@@ -1223,8 +1223,8 @@ mod testes {
             raiz.join("exercicios/algoritmos1/05_lacos/01_soma_1_a_n/exercicio.toml").display()
         );
         let ex = ExerciciosDoGandr::ler(&Config::de_texto(&toml, &raiz).unwrap()).unwrap();
-        let a = "var n = leia.inteiro()\nvar total = 0\npara i de 1 até n {\n    total += i\n}\nescreva(total)\n";
-        let b = "var n = leia.inteiro()\nvar acumulado = 0\npara k de 1 até n {\n    acumulado += k\n}\nescreva(acumulado)\n";
+        let a = "var n = leia.inteiro();\nvar total = 0;\npara i de 1 até n {\n    total += i;\n}\nescreva(total);\n";
+        let b = "var n = leia.inteiro();\nvar acumulado = 0;\npara k de 1 até n {\n    acumulado += k;\n}\nescreva(acumulado);\n";
         let r = vec![
             ("u1".to_string(), "Ana".to_string(), a.to_string()),
             ("u2".to_string(), "Bia".to_string(), b.to_string()),
@@ -1240,11 +1240,11 @@ mod testes {
             j.escrever()
         );
         // um caminho incomum repetido por duas pessoas continua suspeito
-        let c = "var n = leia.inteiro()\nvar v: inteiro[] = []\nenquanto v.tamanho() < n {\n    v.adicionar(leia.inteiro())\n}\nvar t = 0\nvar j = v.tamanho() - 1\nenquanto j >= 0 {\n    t = t + v[j]\n    j = j - 1\n}\nescreva(t)\n";
+        let c = "var n = leia.inteiro();\nvar v: inteiro[] = [];\nenquanto v.tamanho() < n {\n    v.adicionar(leia.inteiro());\n}\nvar t = 0;\nvar j = v.tamanho() - 1;\nenquanto j >= 0 {\n    t = t + v[j];\n    j = j - 1;\n}\nescreva(t);\n";
         let d = c
             .replace("var t ", "var acc ")
             .replace("t = t +", "acc = acc +")
-            .replace("escreva(t)", "escreva(acc)")
+            .replace("escreva(t);", "escreva(acc);")
             .replace("j", "k");
         let r = vec![
             ("u1".to_string(), "Ana".to_string(), c.to_string()),

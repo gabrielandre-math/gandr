@@ -1,11 +1,11 @@
 // espera: saída diferente da esperada em 2 testes
-var d = leia.inteiro()
+var d = leia.inteiro();
 escolha d {
-    caso 1: escreva("domingo")
-    caso 2: escreva("segunda")
-    caso 3: escreva("terça")
-    caso 4: escreva("quarta")
-    caso 5: escreva("quinta")
-    caso 6: escreva("sexta")
-    caso 7: escreva("sábado")
+    caso 1: escreva("domingo");
+    caso 2: escreva("segunda");
+    caso 3: escreva("terça");
+    caso 4: escreva("quarta");
+    caso 5: escreva("quinta");
+    caso 6: escreva("sexta");
+    caso 7: escreva("sábado");
 }

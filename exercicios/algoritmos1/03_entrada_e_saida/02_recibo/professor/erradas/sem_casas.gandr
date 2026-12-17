@@ -1,7 +1,7 @@
 // espera: saída diferente da esperada, na linha 2: esperava "Total: R$ 37,50", veio "Total: R$ 37.5"
-var produto = leia()
-var quantidade = leia.inteiro()
-var preco = leia.real()
-var total = quantidade * preco
-escreva("Produto: ${produto}")
-escreva("Total: R$ ${total}")
+var produto = leia();
+var quantidade = leia.inteiro();
+var preco = leia.real();
+var total = quantidade * preco;
+escreva("Produto: ${produto}");
+escreva("Total: R$ ${total}");

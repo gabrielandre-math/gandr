@@ -1,12 +1,12 @@
 // Processos externos, arquitetura e argumentos nomeados. A conformidade roda
 // isolada, como o corretor: `sistema.executar` é recusado e não há variáveis
 // do sistema. O caso com processos de verdade está em gandr_cli/tests/sistema.rs.
-importar sistema
+importar sistema;
 tente {
-    sistema.executar("echo", ["olá", "Gandr"])
+    sistema.executar("echo", ["olá", "Gandr"]);
 } pegue (erro: Erro) {
-    escreva(erro.mensagem)
+    escreva(erro.mensagem);
 }
-escreva(sistema.arquitetura().tamanho() > 0, sistema.variáveis().tamanho())
-escreva(sistema.argumentosNomeados(), sistema.argumento("modo"), sistema.argumento("modo", "normal"))
-sistema.escreverErro("isto vai para a saída de erro")
+escreva(sistema.arquitetura().tamanho() > 0, sistema.variáveis().tamanho());
+escreva(sistema.argumentosNomeados(), sistema.argumento("modo"), sistema.argumento("modo", "normal"));
+sistema.escreverErro("isto vai para a saída de erro");

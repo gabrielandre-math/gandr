@@ -1,7 +1,7 @@
 erro[E3081]: ErroDeEstrutura: a mochila recebeu 3 pesos e 2 valores
  --> mochila_invalida.gandr:5:9
   |
-5 | escreva(mochila([1, 2, 3], [10, 20], 5))
+5 | escreva(mochila([1, 2, 3], [10, 20], 5));
   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
   |
   = pilha de chamadas (a mais recente primeiro):

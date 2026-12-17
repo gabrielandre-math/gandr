@@ -1,8 +1,8 @@
 // aluno: Breno Cavalcanti
-var n = leia.inteiro()
-var soma = 0
+var n = leia.inteiro();
+var soma = 0;
 para i de 1 até n {
-    soma += leia.inteiro()
+    soma += leia.inteiro();
 }
-var resto = soma % n
-escreva(soma)
+var resto = soma % n;
+escreva(soma);

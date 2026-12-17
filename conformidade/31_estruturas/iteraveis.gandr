@@ -1,26 +1,26 @@
 #nível estruturas
 // Toda estrutura se percorre com `para` e tem `tamanho()`, `vazio()` e `paraTexto()`.
-importar { Pilha, Fila, Deque, ListaLigada, Heap, ÁrvoreAVL, TabelaHash, Trie } de estruturas
+importar { Pilha, Fila, Deque, ListaLigada, Heap, ÁrvoreAVL, TabelaHash, Trie } de estruturas;
 
-var p = novo Pilha<inteiro>()
-var f = novo Fila<inteiro>()
-var d = novo Deque<inteiro>()
-var l = novo ListaLigada<inteiro>()
-var h = novo Heap<inteiro>()
-var a = novo ÁrvoreAVL<inteiro>()
+var p = novo Pilha<inteiro>();
+var f = novo Fila<inteiro>();
+var d = novo Deque<inteiro>();
+var l = novo ListaLigada<inteiro>();
+var h = novo Heap<inteiro>();
+var a = novo ÁrvoreAVL<inteiro>();
 para x em [3, 1, 2] {
-    p.empilhar(x)
-    f.enfileirar(x)
-    d.inserirNoInício(x)
-    l.adicionar(x)
-    h.inserir(x)
-    a.inserir(x)
+    p.empilhar(x);
+    f.enfileirar(x);
+    d.inserirNoInício(x);
+    l.adicionar(x);
+    h.inserir(x);
+    a.inserir(x);
 }
 função juntar(it: Iterável<inteiro>): texto {
-    var s = ""
-    para x em it { s += texto(x) }
-    retorna s
+    var s = "";
+    para x em it { s += texto(x); }
+    retorna s;
 }
-escreva(juntar(p), juntar(f), juntar(d), juntar(l), juntar(h), juntar(a))
-escreva(p.tamanho() + f.tamanho() + d.tamanho() + l.tamanho() + h.tamanho() + a.tamanho())
-escreva(texto(p), texto(a))
+escreva(juntar(p), juntar(f), juntar(d), juntar(l), juntar(h), juntar(a));
+escreva(p.tamanho() + f.tamanho() + d.tamanho() + l.tamanho() + h.tamanho() + a.tamanho());
+escreva(texto(p), texto(a));

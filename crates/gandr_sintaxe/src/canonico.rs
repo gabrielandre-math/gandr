@@ -260,20 +260,20 @@ mod testes {
 
     #[test]
     fn nomes_dos_modulos_so_valem_com_o_importar() {
-        let sem = nomes("var a = estruturas.ArvoreBinariaDeBusca()");
+        let sem = nomes("var a = estruturas.ArvoreBinariaDeBusca();");
         assert!(sem.contains(&"ArvoreBinariaDeBusca".to_string()));
         let com = nomes(
-            "importar estruturas\nvar a = novo estruturas.ArvoreBinariaDeBusca()\na.minimo()",
+            "importar estruturas;\nvar a = novo estruturas.ArvoreBinariaDeBusca();\na.minimo();",
         );
         assert!(com.contains(&"ÁrvoreBináriaDeBusca".to_string()));
         assert!(com.contains(&"mínimo".to_string()));
-        let lista = nomes("importar { buscaBinaria } de algoritmos\nbuscaBinaria([1], 1)");
+        let lista = nomes("importar { buscaBinaria } de algoritmos;\nbuscaBinaria([1], 1);");
         assert_eq!(lista.iter().filter(|n| *n == "buscaBinária").count(), 2);
     }
 
     #[test]
     fn nomes_declarados_pelo_aluno_ficam_como_estao() {
-        let n = nomes("importar estruturas\nvar minimo = 1\nfunção inicio(ultimo: inteiro) { }\nescreva(minimo)");
+        let n = nomes("importar estruturas;\nvar minimo = 1;\nfunção inicio(ultimo: inteiro) { }\nescreva(minimo);");
         assert!(n.contains(&"minimo".to_string()));
         assert!(n.contains(&"inicio".to_string()));
         assert!(n.contains(&"ultimo".to_string()));
@@ -284,7 +284,7 @@ mod testes {
 
     #[test]
     fn metodos_do_iterador_seguem_a_interface() {
-        let n = nomes("classe C implementa Iterador<inteiro> {\n    temProximo(): logico { retorna falso }\n    proximo(): inteiro { retorna 0 }\n}");
+        let n = nomes("classe C implementa Iterador<inteiro> {\n    temProximo(): logico { retorna falso; }\n    proximo(): inteiro { retorna 0; }\n}");
         assert!(n.contains(&"temPróximo".to_string()));
         assert!(n.contains(&"próximo".to_string()));
         assert!(n.contains(&"Iterador".to_string()));

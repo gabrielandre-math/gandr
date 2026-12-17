@@ -1,6 +1,6 @@
 #nível poo
 // Abaixo de Estruturas de Dados a turma ainda escreve as próprias estruturas.
-importar { Pilha } de estruturas
-importar tudo como alg de algoritmos
+importar { Pilha } de estruturas;
+importar tudo como alg de algoritmos;
 
-escreva(novo Pilha<inteiro>())
+escreva(novo Pilha<inteiro>());

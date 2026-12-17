@@ -1,15 +1,15 @@
 // nomes de outras linguagens que chegam até a verificação
-var x = 0
+var x = 0;
 enquanto x < 5 {
-    x += 1
+    x += 1;
     se x == 2 {
-        continue
+        continue;
     }
     se x == 4 {
-        quebrar
+        quebrar;
     }
 }
-print(x)
-var achou = true
-escreva(achou)
-escreva(len([1, 2]))
+print(x);
+var achou = true;
+escreva(achou);
+escreva(len([1, 2]));

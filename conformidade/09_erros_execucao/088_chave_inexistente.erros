@@ -1,7 +1,7 @@
 erro[E3008]: a chave "uva" não existe no dicionário
  --> 088_chave_inexistente.gandr:2:9
   |
-2 | escreva(estoque["uva"])
+2 | escreva(estoque["uva"]);
   |         ^^^^^^^^^^^^^^ o erro aconteceu aqui
   |
   = sugestão: confira antes com `chave em d`, ou use `d.obter(chave, padrão)`

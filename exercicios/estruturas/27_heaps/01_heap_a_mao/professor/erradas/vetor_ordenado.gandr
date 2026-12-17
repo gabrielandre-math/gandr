@@ -1,66 +1,66 @@
 // espera: laço infinito ou lento demais em 1 teste
 classe HeapMínimo {
-    privado a: inteiro[] = []
+    privado a: inteiro[] = [];
 
     vazio(): lógico {
-        retorna isto.a.vazio()
+        retorna isto.a.vazio();
     }
 
     topo(): inteiro {
-        retorna isto.a[0]
+        retorna isto.a[0];
     }
 
     inserir(x: inteiro) {
-        isto.a.adicionar(x)
-        var i = tamanho(isto.a) - 1
+        isto.a.adicionar(x);
+        var i = tamanho(isto.a) - 1;
         enquanto i > 0 e isto.a[i - 1] > isto.a[i] {
-            isto.a.trocar(i, i - 1)
-            i -= 1
+            isto.a.trocar(i, i - 1);
+            i -= 1;
         }
     }
 
     removerMínimo(): inteiro {
-        var mínimo = isto.a[0]
-        var último = isto.a.removerÚltimo()
+        var mínimo = isto.a[0];
+        var último = isto.a.removerÚltimo();
         se não isto.a.vazio() {
-            isto.a[0] = último
-            var i = 0
-            var n = tamanho(isto.a)
-            var descendo = verdadeiro
+            isto.a[0] = último;
+            var i = 0;
+            var n = tamanho(isto.a);
+            var descendo = verdadeiro;
             enquanto descendo {
-                var menor = i
-                var esq = 2 * i + 1
-                var dir = 2 * i + 2
+                var menor = i;
+                var esq = 2 * i + 1;
+                var dir = 2 * i + 2;
                 se esq < n e isto.a[esq] < isto.a[menor] {
-                    menor = esq
+                    menor = esq;
                 }
                 se dir < n e isto.a[dir] < isto.a[menor] {
-                    menor = dir
+                    menor = dir;
                 }
                 se menor == i {
-                    descendo = falso
+                    descendo = falso;
                 } senão {
-                    isto.a.trocar(i, menor)
-                    i = menor
+                    isto.a.trocar(i, menor);
+                    i = menor;
                 }
             }
         }
-        retorna mínimo
+        retorna mínimo;
     }
 }
 
-var h = novo HeapMínimo()
-var linha = leia()
+var h = novo HeapMínimo();
+var linha = leia();
 enquanto linha != "fim" {
-    var p = linha.dividir(" ")
+    var p = linha.dividir(" ");
     se p[0] == "insere" {
-        h.inserir(inteiro(p[1]))
+        h.inserir(inteiro(p[1]));
     } senão se h.vazio() {
-        escreva("vazio")
+        escreva("vazio");
     } senão se p[0] == "remove" {
-        escreva(h.removerMínimo())
+        escreva(h.removerMínimo());
     } senão {
-        escreva(h.topo())
+        escreva(h.topo());
     }
-    linha = leia()
+    linha = leia();
 }

@@ -1,5 +1,5 @@
-var n = 0
+var n = 0;
 enquanto n < 3 faca
     para i de 1 ate 2 faca
-        escreva(i)
+        escreva(i);
 fimenquanto

@@ -33,7 +33,7 @@ fn pagina(respostas: Vec<Resposta>) -> Rc<RefCell<Vec<String>>> {
 }
 
 const SOMA: &str =
-    "var a = leia.inteiro(\"a? \")\nvar b = leia.inteiro(\"b? \")\nescreva(\"soma: ${a + b}\")\n";
+    "var a = leia.inteiro(\"a? \");\nvar b = leia.inteiro(\"b? \");\nescreva(\"soma: ${a + b}\");\n";
 
 fn projeto(codigo: &str) -> ProjetoWeb {
     ProjetoWeb::de_um(codigo)
@@ -98,7 +98,7 @@ fn reexecucao_com_respostas_acumuladas() {
 #[test]
 fn reexecucao_nao_mostra_o_que_um_tente_fez_depois_do_pedido() {
     pagina(vec![Resposta::Falta]);
-    let codigo = "escreva(\"nome?\")\ntente {\n    var n = leia()\n    escreva(n)\n} pegue (erro: Erro) {\n    escreva(\"pegou\")\n}\nescreva(\"fim\")\n";
+    let codigo = "escreva(\"nome?\");\ntente {\n    var n = leia();\n    escreva(n);\n} pegue (erro: Erro) {\n    escreva(\"pegou\");\n}\nescreva(\"fim\");\n";
     let r = executar_interativo(&projeto(codigo), "", &[], true, None);
     assert_eq!(r.obter("falta_entrada").and_then(Json::logico), Some(true));
     assert_eq!(texto(&r, "saida"), "nome?\n", "{}", r.escrever());
@@ -108,7 +108,7 @@ fn reexecucao_nao_mostra_o_que_um_tente_fez_depois_do_pedido() {
 #[test]
 fn abi_de_executar_interativo() {
     pagina(vec![Resposta::Linha("10".into())]);
-    let p = r#"{"arquivos": {"a.gandr": "escreva(leia.inteiro() * 2)\n"}}"#;
+    let p = r#"{"arquivos": {"a.gandr": "escreva(leia.inteiro() * 2);\n"}}"#;
     let respostas = "[]";
     // SAFETY: os ponteiros apontam para textos válidos durante a chamada.
     let s = unsafe {

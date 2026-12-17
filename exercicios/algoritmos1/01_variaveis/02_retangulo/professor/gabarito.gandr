@@ -1,4 +1,4 @@
-var base = leia.inteiro()
-var altura = leia.inteiro()
-escreva(base * altura)
-escreva(2 * (base + altura))
+var base = leia.inteiro();
+var altura = leia.inteiro();
+escreva(base * altura);
+escreva(2 * (base + altura));

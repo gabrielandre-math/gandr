@@ -1,60 +1,60 @@
 classe abstrata Pagamento {
-    valor: real
+    valor: real;
 
     construtor(valor: real) {
-        isto.valor = valor
+        isto.valor = valor;
     }
 
-    abstrato total(): real
+    abstrato total(): real;
 }
 
 classe Pix herda Pagamento {
     construtor(valor: real) {
-        super.construtor(valor)
+        super.construtor(valor);
     }
 
     @sobrescreve
     total(): real {
-        retorna isto.valor * 0.95
+        retorna isto.valor * 0.95;
     }
 }
 
 classe Cartão herda Pagamento {
-    parcelas: inteiro
+    parcelas: inteiro;
 
     construtor(valor: real, parcelas: inteiro) {
-        super.construtor(valor)
-        isto.parcelas = parcelas
+        super.construtor(valor);
+        isto.parcelas = parcelas;
     }
 
     @sobrescreve
     total(): real {
         se isto.parcelas <= 3 {
-            retorna isto.valor
+            retorna isto.valor;
         }
-        retorna isto.valor * (1 + 0.02 * isto.parcelas)
+        retorna isto.valor * (1 + 0.02 * isto.parcelas);
     }
 }
 
 classe Boleto herda Pagamento {
     construtor(valor: real) {
-        super.construtor(valor)
+        super.construtor(valor);
     }
 
     @sobrescreve
     total(): real {
-        retorna isto.valor + 3
+        retorna isto.valor + 3;
     }
 }
 
-var n = leia.inteiro()
+var n = leia.inteiro();
 para i de 1 até n {
-    var p = leia().dividir(" ")
-    var pg: Pagamento = novo Boleto(real(p[1]))
+    var p = leia().dividir(" ");
+    var pg: Pagamento = novo Boleto(real(p[1]));
     se p[0] == "pix" {
-        pg = novo Pix(real(p[1]))
+        pg = novo Pix(real(p[1]));
     } senão se p[0] == "cartão" {
-        pg = novo Cartão(real(p[1]), inteiro(p[2]))
+        pg = novo Cartão(real(p[1]), inteiro(p[2]));
     }
-    escreva("${pg.total():.2}")
+    escreva("${pg.total():.2}");
 }

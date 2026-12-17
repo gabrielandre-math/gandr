@@ -1,7 +1,7 @@
 #nível poo
 classe Coisa { }
 tente {
-    escreva(1)
+    escreva(1);
 } pegue (x: Coisa) {
-    escreva(2)
+    escreva(2);
 }

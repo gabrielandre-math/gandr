@@ -1,8 +1,8 @@
 #nível poo
 classe Base {
-    privado x: inteiro = 1
+    privado x: inteiro = 1;
 }
 classe Derivada herda Base {
-    ler(): inteiro { retorna isto.x }
+    ler(): inteiro { retorna isto.x; }
 }
-escreva(novo Derivada().ler())
+escreva(novo Derivada().ler());

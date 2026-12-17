@@ -1,7 +1,7 @@
 erro[E2035]: objetos de `Ponto3` são criados com `novo`
  --> novo_obrigatorio.gandr:5:9
   |
-5 | var p = Ponto3()
+5 | var p = Ponto3();
   |         ^^^^^^ criação inválida
   |
   = sugestão: escreva `novo Ponto3(...)`

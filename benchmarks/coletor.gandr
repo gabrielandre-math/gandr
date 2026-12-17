@@ -2,31 +2,31 @@
 // Coletor de ciclos: cria muitos objetos ligados em ciclo (pares que apontam
 // um para o outro e anéis de nós) e os abandona, para o coletor liberar.
 classe Nó {
-    valor: inteiro
-    próximo: Nó? = nulo
-    construtor(v: inteiro) { isto.valor = v }
+    valor: inteiro;
+    próximo: Nó? = nulo;
+    construtor(v: inteiro) { isto.valor = v; }
 }
-var vivos: Nó[] = []
-var soma = 0
+var vivos: Nó[] = [];
+var soma = 0;
 para rodada de 1 até 1000 {
     // um anel de 500 nós, abandonado no fim da rodada
-    var primeiro = novo Nó(0)
-    var atual = primeiro
+    var primeiro = novo Nó(0);
+    var atual = primeiro;
     para i de 1 até 499 {
-        var n = novo Nó(i)
-        atual.próximo = n
-        atual = n
+        var n = novo Nó(i);
+        atual.próximo = n;
+        atual = n;
     }
-    atual.próximo = primeiro
+    atual.próximo = primeiro;
     // pares que apontam um para o outro
     para i de 1 até 200 {
-        var a = novo Nó(i)
-        var b = novo Nó(-i)
-        a.próximo = b
-        b.próximo = a
-        soma = soma + a.próximo!.valor
+        var a = novo Nó(i);
+        var b = novo Nó(-i);
+        a.próximo = b;
+        b.próximo = a;
+        soma = soma + a.próximo!.valor;
     }
-    se rodada % 250 == 0 { vivos.adicionar(primeiro) }
+    se rodada % 250 == 0 { vivos.adicionar(primeiro); }
 }
-var liberados = coletarCiclos()
-escreva(soma, liberados, tamanho(vivos), vivos[0].próximo!.valor)
+var liberados = coletarCiclos();
+escreva(soma, liberados, tamanho(vivos), vivos[0].próximo!.valor);

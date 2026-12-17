@@ -1,12 +1,12 @@
 #nível estruturas
 // Trie: palavras com o mesmo prefixo dividem o caminho a partir da raiz.
-importar { Trie } de estruturas
+importar { Trie } de estruturas;
 
-var t = novo Trie()
-para p em ["casa", "casco", "sol", "casa", "so", "carro"] { t.inserir(p) }
-escreva(t, t.tamanho())
-escreva(t.contém("casa"), t.contém("cas"), t.temPrefixo("cas"), t.temPrefixo("x"))
-escreva(t.comPrefixo("ca"), t.comPrefixo("cas"), t.comPrefixo("z"))
-escreva(t.raiz.filhos.tamanho(), t.raiz.filho("c")!.filhos.tamanho())
-escreva(t.remover("so"), t.remover("so"), t.contém("sol"), t)
-para p em t { escreva(p) }
+var t = novo Trie();
+para p em ["casa", "casco", "sol", "casa", "so", "carro"] { t.inserir(p); }
+escreva(t, t.tamanho());
+escreva(t.contém("casa"), t.contém("cas"), t.temPrefixo("cas"), t.temPrefixo("x"));
+escreva(t.comPrefixo("ca"), t.comPrefixo("cas"), t.comPrefixo("z"));
+escreva(t.raiz.filhos.tamanho(), t.raiz.filho("c")!.filhos.tamanho());
+escreva(t.remover("so"), t.remover("so"), t.contém("sol"), t);
+para p em t { escreva(p); }

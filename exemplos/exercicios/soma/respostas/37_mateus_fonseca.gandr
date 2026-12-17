@@ -1,7 +1,7 @@
 // aluno: Mateus Fonseca
-var n = leia.inteiro()
-var contagem = {"soma": 0}
+var n = leia.inteiro();
+var contagem = {"soma": 0};
 para i de 1 até n {
-    contagem["soma"] = contagem["soma"] + leia.inteiro()
+    contagem["soma"] = contagem["soma"] + leia.inteiro();
 }
-escreva(contagem["soma"])
+escreva(contagem["soma"]);

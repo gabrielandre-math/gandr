@@ -1,7 +1,7 @@
 erro[E2037]: `Círculo` tem 1 campo(s), mas o padrão dá 2 nome(s)
  --> enumeracao_campos_errados.gandr:5:14
   |
-5 |         caso Círculo(r, s): retorna r
+5 |         caso Círculo(r, s): retorna r;
   |              ^^^^^^^ quantidade de nomes
   |
   = sugestão: escreva `caso Círculo(raio):`
@@ -10,7 +10,7 @@ erro[E2037]: `Círculo` tem 1 campo(s), mas o padrão dá 2 nome(s)
 erro[E2101]: `r` não foi definido
  --> enumeracao_campos_errados.gandr:5:37
   |
-5 |         caso Círculo(r, s): retorna r
+5 |         caso Círculo(r, s): retorna r;
   |                                     ^ nome desconhecido
   |
   = sugestão: você quis dizer `x`?

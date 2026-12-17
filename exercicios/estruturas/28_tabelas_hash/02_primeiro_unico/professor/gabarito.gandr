@@ -1,18 +1,18 @@
 função primeiroÚnico(s: texto): texto {
-    var contagem: dicionário<caractere, inteiro> = {:}
+    var contagem: dicionário<caractere, inteiro> = {:};
     para cada c em s {
-        contagem[c] = contagem.obter(c, 0) + 1
+        contagem[c] = contagem.obter(c, 0) + 1;
     }
     para cada c em s {
         se contagem[c] == 1 {
-            retorna texto(c)
+            retorna texto(c);
         }
     }
-    retorna "nenhum"
+    retorna "nenhum";
 }
 
-var linha = leia()
+var linha = leia();
 enquanto linha != "fim" {
-    escreva(primeiroÚnico(linha))
-    linha = leia()
+    escreva(primeiroÚnico(linha));
+    linha = leia();
 }

@@ -1,7 +1,7 @@
 erro[E2050]: o método de texto `dividir` não faz parte de Algoritmos 1
  --> texto_nivel_erros.gandr:4:22
   |
-4 | var palavras = frase.dividir(" ")
+4 | var palavras = frase.dividir(" ");
   |                      ^^^^^^^ recurso de Algoritmos 2
   |
   = explicação: o arquivo declara `#nível algoritmos1`; o método de texto `dividir` existe no Gandr e faz parte de Algoritmos 2
@@ -10,7 +10,7 @@ erro[E2050]: o método de texto `dividir` não faz parte de Algoritmos 1
 erro[E2050]: o método de texto `inverter` não faz parte de Algoritmos 1
  --> texto_nivel_erros.gandr:5:15
   |
-5 | escreva(frase.inverter(), frase.encontrar("rato"), frase.substituir("rato", "gato"))
+5 | escreva(frase.inverter(), frase.encontrar("rato"), frase.substituir("rato", "gato"));
   |               ^^^^^^^^ recurso de Algoritmos 2
   |
   = explicação: o arquivo declara `#nível algoritmos1`; o método de texto `inverter` existe no Gandr e faz parte de Algoritmos 2
@@ -19,7 +19,7 @@ erro[E2050]: o método de texto `inverter` não faz parte de Algoritmos 1
 erro[E2050]: o método de texto `encontrar` não faz parte de Algoritmos 1
  --> texto_nivel_erros.gandr:5:33
   |
-5 | escreva(frase.inverter(), frase.encontrar("rato"), frase.substituir("rato", "gato"))
+5 | escreva(frase.inverter(), frase.encontrar("rato"), frase.substituir("rato", "gato"));
   |                                 ^^^^^^^^^ recurso de Algoritmos 2
   |
   = explicação: o arquivo declara `#nível algoritmos1`; o método de texto `encontrar` existe no Gandr e faz parte de Algoritmos 2
@@ -28,7 +28,7 @@ erro[E2050]: o método de texto `encontrar` não faz parte de Algoritmos 1
 erro[E2050]: o método de texto `substituir` não faz parte de Algoritmos 1
  --> texto_nivel_erros.gandr:5:58
   |
-5 | escreva(frase.inverter(), frase.encontrar("rato"), frase.substituir("rato", "gato"))
+5 | escreva(frase.inverter(), frase.encontrar("rato"), frase.substituir("rato", "gato"));
   |                                                          ^^^^^^^^^^ recurso de Algoritmos 2
   |
   = explicação: o arquivo declara `#nível algoritmos1`; o método de texto `substituir` existe no Gandr e faz parte de Algoritmos 2

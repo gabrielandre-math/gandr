@@ -1,10 +1,10 @@
 // aluno: Alice Nogueira
-var n = leia.inteiro()
-var maior = leia.inteiro()
+var n = leia.inteiro();
+var maior = leia.inteiro();
 para i de 2 até n {
-    var x = leia.inteiro()
+    var x = leia.inteiro();
     se x > maior {
-        maior = x
+        maior = x;
     }
 }
-escreva(maior)
+escreva(maior);

@@ -113,7 +113,7 @@ mod testes {
             .contains("palavra-chave"));
         let erro = texto("enquato", None).unwrap_err();
         assert!(erro.contains("Você quis dizer `enquanto`?"));
-        let fonte = "/// Uma conta bancária.\nclasse Conta {\n    privado saldo: real = 0\n    depositar(v: real) { isto.saldo += v }\n}\n";
+        let fonte = "/// Uma conta bancária.\nclasse Conta {\n    privado saldo: real = 0;\n    depositar(v: real) { isto.saldo += v; }\n}\n";
         let t = texto("Conta", Some(fonte)).unwrap();
         assert!(t.contains("Uma conta bancária."), "{t}");
         assert!(t.contains("privado saldo: real"), "{t}");

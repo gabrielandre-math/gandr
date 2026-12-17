@@ -1,49 +1,49 @@
 // CPF, CNPJ (também o alfanumérico), CNH, PIS, título de eleitor, RENAVAM,
 // passaporte e processo judicial: validar, formatar, limpar e gerar.
 // As funções gerar* sorteiam (números aleatórios) documentos válidos, para testes.
-importar brasil
+importar brasil;
 
-escreva("CPF")
-escreva(brasil.cpfVálido("529.982.247-25"), brasil.cpfVálido("52998224725"))
-escreva(brasil.cpfVálido("529.982.247-24"), brasil.cpfVálido("111.111.111-11"), brasil.cpfVálido("123"))
-escreva(brasil.formatarCpf("52998224725"), brasil.limparCpf("529.982.247-25"))
-escreva(brasil.cpfRegião("529.982.247-25"), "|", brasil.cpfRegião("000.000.001-91"))
-var gerados = 0
+escreva("CPF");
+escreva(brasil.cpfVálido("529.982.247-25"), brasil.cpfVálido("52998224725"));
+escreva(brasil.cpfVálido("529.982.247-24"), brasil.cpfVálido("111.111.111-11"), brasil.cpfVálido("123"));
+escreva(brasil.formatarCpf("52998224725"), brasil.limparCpf("529.982.247-25"));
+escreva(brasil.cpfRegião("529.982.247-25"), "|", brasil.cpfRegião("000.000.001-91"));
+var gerados = 0;
 para i em 0..20 {
     se brasil.cpfVálido(brasil.gerarCpf()) e brasil.cpfVálido(brasil.gerarCpf(verdadeiro)) {
-        gerados += 1
+        gerados += 1;
     }
 }
-escreva("CPFs gerados válidos:", gerados)
+escreva("CPFs gerados válidos:", gerados);
 
-escreva("CNPJ")
-escreva(brasil.cnpjVálido("11.222.333/0001-81"), brasil.cnpjVálido("11222333000180"))
-escreva(brasil.formatarCnpj("11222333000181"), brasil.limparCnpj("11.222.333/0001-81"))
+escreva("CNPJ");
+escreva(brasil.cnpjVálido("11.222.333/0001-81"), brasil.cnpjVálido("11222333000180"));
+escreva(brasil.formatarCnpj("11222333000181"), brasil.limparCnpj("11.222.333/0001-81"));
 // o CNPJ alfanumérico: letras valem o código ASCII menos 48
-escreva(brasil.cnpjVálido("12.ABC.345/01DE-35"), brasil.cnpjVálido("12.abc.345/01de-35"), brasil.cnpjVálido("12.ABC.345/01DE-36"))
-escreva(brasil.formatarCnpj("12abc34501de35"), brasil.limparCnpj("12.abc.345/01de-35"))
-var alfa = 0
+escreva(brasil.cnpjVálido("12.ABC.345/01DE-35"), brasil.cnpjVálido("12.abc.345/01de-35"), brasil.cnpjVálido("12.ABC.345/01DE-36"));
+escreva(brasil.formatarCnpj("12abc34501de35"), brasil.limparCnpj("12.abc.345/01de-35"));
+var alfa = 0;
 para i em 0..20 {
     se brasil.cnpjVálido(brasil.gerarCnpj()) e brasil.cnpjVálido(brasil.gerarCnpj(verdadeiro, verdadeiro)) {
-        alfa += 1
+        alfa += 1;
     }
 }
-escreva("CNPJs gerados válidos:", alfa)
+escreva("CNPJs gerados válidos:", alfa);
 
-escreva("outros documentos")
-escreva(brasil.cnhVálida("07222993730"), brasil.cnhVálida("07222993731"), brasil.cnhVálida(brasil.gerarCnh()))
-escreva(brasil.pisVálido(brasil.gerarPis()), brasil.formatarPis("12056342349"))
-escreva(brasil.tituloVálido("3474 3341 0230"), brasil.tituloVálido("3474 3341 0231"), brasil.formatarTítulo("347433410230"))
-escreva(brasil.gerarTítulo("SP").fatiar(8, 10), brasil.tituloVálido(brasil.gerarTítulo("SP")))
-escreva(brasil.renavamVálido("49232469221"), brasil.renavamVálido(brasil.gerarRenavam()))
-escreva(brasil.passaporteVálido("AB123456"), brasil.passaporteVálido("A1234567"))
-escreva(brasil.processoVálido("9745577-85.2026.8.19.0001"), brasil.processoVálido("9745577-86.2026.8.19.0001"))
-escreva(brasil.formatarProcesso("97455778520268190001"))
-var p = brasil.gerarProcesso(2025, 8, 26, 100)
-escreva(p.fatiar(10), brasil.processoVálido(p))
+escreva("outros documentos");
+escreva(brasil.cnhVálida("07222993730"), brasil.cnhVálida("07222993731"), brasil.cnhVálida(brasil.gerarCnh()));
+escreva(brasil.pisVálido(brasil.gerarPis()), brasil.formatarPis("12056342349"));
+escreva(brasil.tituloVálido("3474 3341 0230"), brasil.tituloVálido("3474 3341 0231"), brasil.formatarTítulo("347433410230"));
+escreva(brasil.gerarTítulo("SP").fatiar(8, 10), brasil.tituloVálido(brasil.gerarTítulo("SP")));
+escreva(brasil.renavamVálido("49232469221"), brasil.renavamVálido(brasil.gerarRenavam()));
+escreva(brasil.passaporteVálido("AB123456"), brasil.passaporteVálido("A1234567"));
+escreva(brasil.processoVálido("9745577-85.2026.8.19.0001"), brasil.processoVálido("9745577-86.2026.8.19.0001"));
+escreva(brasil.formatarProcesso("97455778520268190001"));
+var p = brasil.gerarProcesso(2025, 8, 26, 100);
+escreva(p.fatiar(10), brasil.processoVálido(p));
 
 tente {
-    brasil.formatarCpf("123.456")
+    brasil.formatarCpf("123.456");
 } pegue (erro: Erro) {
-    escreva(erro.mensagem)
+    escreva(erro.mensagem);
 }

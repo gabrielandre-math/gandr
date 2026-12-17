@@ -1,8 +1,8 @@
 // espera: saída diferente da esperada, na linha 1: esperava "o: 2", veio "o: 1"
-var freq: dicionário<texto, inteiro> = {}
+var freq: dicionário<texto, inteiro> = {};
 para cada p em leia().dividir(" ") {
-    freq[p] = 1
+    freq[p] = 1;
 }
 para cada (p, n) em freq {
-    escreva("${p}: ${n}")
+    escreva("${p}: ${n}");
 }

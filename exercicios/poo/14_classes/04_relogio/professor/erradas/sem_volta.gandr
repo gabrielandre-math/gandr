@@ -1,31 +1,31 @@
 // espera: saída diferente da esperada, na linha 1: esperava "00:00:00", veio "24:00:00"
 classe Relógio {
-    privado total: inteiro
+    privado total: inteiro;
 
     construtor(h: inteiro, m: inteiro, s: inteiro) {
-        isto.total = h * 3600 + m * 60 + s
+        isto.total = h * 3600 + m * 60 + s;
     }
 
     avançar(segundos: inteiro) {
-        isto.total = isto.total + segundos
+        isto.total = isto.total + segundos;
     }
 
     paraTexto(): texto {
-        var h = isto.total / 3600
-        var m = isto.total % 3600 / 60
-        var s = isto.total % 60
-        retorna "${dois(h)}:${dois(m)}:${dois(s)}"
+        var h = isto.total / 3600;
+        var m = isto.total % 3600 / 60;
+        var s = isto.total % 60;
+        retorna "${dois(h)}:${dois(m)}:${dois(s)}";
     }
 }
 
 função dois(n: inteiro): texto {
     se n < 10 {
-        retorna "0" + texto(n)
+        retorna "0" + texto(n);
     }
-    retorna texto(n)
+    retorna texto(n);
 }
 
-var p = leia().dividir(" ")
-var r = novo Relógio(inteiro(p[0]), inteiro(p[1]), inteiro(p[2]))
-r.avançar(leia.inteiro())
-escreva(r)
+var p = leia().dividir(" ");
+var r = novo Relógio(inteiro(p[0]), inteiro(p[1]), inteiro(p[2]));
+r.avançar(leia.inteiro());
+escreva(r);

@@ -1,7 +1,7 @@
 erro[E3008]: ErroDeEstrutura: a tabela hash não tem `Bia`
  --> tabela_hash_chave_ausente.gandr:8:9
   |
-8 | escreva(idades["Bia"])
+8 | escreva(idades["Bia"]);
   |         ^^^^^^^^^^^^^ o erro aconteceu aqui
   |
   = pilha de chamadas (a mais recente primeiro):

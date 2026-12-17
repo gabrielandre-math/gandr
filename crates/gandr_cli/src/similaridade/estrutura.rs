@@ -642,21 +642,21 @@ mod testes {
 
     #[test]
     fn para_e_enquanto_dao_a_mesma_arvore() {
-        let a = "var s = 0\npara i de 1 até 10 {\n    s += i * i\n}\nescreva(s)\n";
+        let a = "var s = 0;\npara i de 1 até 10 {\n    s += i * i;\n}\nescreva(s);\n";
         let b =
-            "var s = 0\nvar i = 1\nenquanto i <= 10 {\n    s = s + i * i\n    i++\n}\nescreva(s)\n";
+            "var s = 0;\nvar i = 1;\nenquanto i <= 10 {\n    s = s + i * i;\n    i++;\n}\nescreva(s);\n";
         assert_eq!(arvore(a).unwrap().unidades, arvore(b).unwrap().unidades);
         assert!((sem(a, b) - 1.0).abs() < 1e-9);
     }
 
     #[test]
     fn ordem_das_funcoes_nao_importa() {
-        let f = "função f(n: inteiro): inteiro {\n    se n < 2 { retorna 1 }\n    retorna n * f(n - 1)\n}\n";
-        let g = "função g(v: inteiro[]): inteiro {\n    var m = v[0]\n    para cada x em v { se x > m { m = x } }\n    retorna m\n}\n";
+        let f = "função f(n: inteiro): inteiro {\n    se n < 2 { retorna 1; }\n    retorna n * f(n - 1);\n}\n";
+        let g = "função g(v: inteiro[]): inteiro {\n    var m = v[0];\n    para cada x em v { se x > m { m = x; } }\n    retorna m;\n}\n";
         assert!(
             (sem(
-                &format!("{f}{g}escreva(f(3))\n"),
-                &format!("{g}{f}escreva(f(3))\n")
+                &format!("{f}{g}escreva(f(3));\n"),
+                &format!("{g}{f}escreva(f(3));\n")
             ) - 1.0)
                 .abs()
                 < 1e-9

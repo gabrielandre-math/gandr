@@ -643,25 +643,25 @@ oculto = true
 const EXEMPLO_TESTES: &str = r#"// Testes em Gandr para exercícios em que o aluno escreve funções.
 // Para usar, escreva `testes_gandr = "testes_resposta.gandr"` no exercicio.toml e
 // peça no enunciado uma função `maior(a, b)`.
-importar { teste, afirmar } de testes
-importar { maior } de "resposta.gandr"
+importar { teste, afirmar } de testes;
+importar { maior } de "resposta.gandr";
 
 teste("maior de dois positivos", função() {
-    afirmar.igual(maior(4, 9), 9)
-})
+    afirmar.igual(maior(4, 9), 9);
+});
 
 teste("maior com negativos", função() {
-    afirmar.igual(maior(-3, -8), -3)
-})
+    afirmar.igual(maior(-3, -8), -3);
+});
 "#;
 
 const EXEMPLO_RESPOSTA: &str = r#"// aluno: Exemplo de Resposta
-var a = leia.inteiro()
-var b = leia.inteiro()
+var a = leia.inteiro();
+var b = leia.inteiro();
 se a > b {
-    escreva(a)
+    escreva(a);
 } senão {
-    escreva(b)
+    escreva(b);
 }
 "#;
 

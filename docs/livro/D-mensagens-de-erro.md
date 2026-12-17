@@ -10,15 +10,15 @@ O Gandr verifica o programa inteiro antes de executar. Quando acha um
 problema, a mensagem tem sempre as mesmas partes:
 
 ```gandr erro
-var idade = 20
-escreva("Ano que vem: " + idade + 1)
+var idade = 20;
+escreva("Ano que vem: " + idade + 1);
 ```
 
 ```erro
 erro[E2001]: o operador `+` não funciona entre texto e inteiro
  --> programa.gandr:2:9
   |
-2 | escreva("Ano que vem: " + idade + 1)
+2 | escreva("Ano que vem: " + idade + 1);
   |         ^^^^^^^^^^^^^^^   ----- isto é inteiro
   |         |
   |         isto é texto
@@ -91,16 +91,16 @@ não impedem a execução.
 **Nome digitado errado.** O Gandr sugere o nome parecido que existe:
 
 ```gandr erro
-var nome = "Ana"
-escreva("Olá,", nome)
-escreva("Tchau, " + nomee)
+var nome = "Ana";
+escreva("Olá,", nome);
+escreva("Tchau, " + nomee);
 ```
 
 ```erro
 erro[E2101]: `nomee` não foi definido
  --> programa.gandr:3:21
   |
-3 | escreva("Tchau, " + nomee)
+3 | escreva("Tchau, " + nomee);
   |                     ^^^^^ nome desconhecido
   |
   = sugestão: você quis dizer `nome`?
@@ -113,15 +113,15 @@ erro[E2101]: `nomee` não foi definido
 `const`):
 
 ```gandr erro
-total = 10
-escreva(total)
+total = 10;
+escreva(total);
 ```
 
 ```erro
 erro[E2101]: `total` não foi definido
  --> programa.gandr:1:1
   |
-1 | total = 10
+1 | total = 10;
   | ^^^^^ nome desconhecido
   |
   = sugestão: para criar a variável, escreva `var total = ...`
@@ -130,7 +130,7 @@ erro[E2101]: `total` não foi definido
 erro[E2101]: `total` não foi definido
  --> programa.gandr:2:9
   |
-2 | escreva(total)
+2 | escreva(total);
   |         ^^^^^ nome desconhecido
   |
   = saiba mais: gandr explicar E2101
@@ -142,9 +142,9 @@ erro[E2101]: `total` não foi definido
 caractere de um texto (`s[0]`) é um caractere:
 
 ```gandr erro
-var s = "casa"
+var s = "casa";
 se s[0] == "c" {
-    escreva("começa com c")
+    escreva("começa com c");
 }
 ```
 
@@ -168,17 +168,17 @@ erro[E2005]: comparação entre tipos diferentes: caractere e texto
 
 ```gandr erro
 função área(base: real, altura: real): real {
-    retorna base * altura / 2
+    retorna base * altura / 2;
 }
 
-escreva(área(3))
+escreva(área(3));
 ```
 
 ```erro
 erro[E2006]: `área` precisa de 2 argumentos, mas recebeu 1
  --> programa.gandr:5:9
   |
-5 | escreva(área(3))
+5 | escreva(área(3));
   |         ^^^^^^^ falta `altura`
   |
   = saiba mais: gandr explicar E2006
@@ -192,13 +192,13 @@ retornar em todos os caminhos:
 ```gandr erro
 função sinal(n: inteiro): texto {
     se n > 0 {
-        retorna "positivo"
+        retorna "positivo";
     } senão se n < 0 {
-        retorna "negativo"
+        retorna "negativo";
     }
 }
 
-escreva(sinal(0))
+escreva(sinal(0));
 ```
 
 ```erro
@@ -220,17 +220,17 @@ de chamadas até ali:
 
 ```gandr erro
 função último(v: inteiro[]): inteiro {
-    retorna v[tamanho(v)]
+    retorna v[tamanho(v)];
 }
 
-escreva(último([4, 8, 15]))
+escreva(último([4, 8, 15]));
 ```
 
 ```erro
 erro[E3007]: posição 3 fora dos limites: o vetor tem 3 elementos (posições 0 a 2)
  --> programa.gandr:2:13
   |
-2 |     retorna v[tamanho(v)]
+2 |     retorna v[tamanho(v)];
   |             ^^^^^^^^^^^^^ o erro aconteceu aqui
   |
   = pilha de chamadas (a mais recente primeiro):
@@ -243,16 +243,16 @@ erro[E3007]: posição 3 fora dos limites: o vetor tem 3 elementos (posições 0
 **Divisão por zero:**
 
 ```gandr erro
-var notas: real[] = []
-var média = notas.somar() / tamanho(notas)
-escreva(média)
+var notas: real[] = [];
+var média = notas.somar() / tamanho(notas);
+escreva(média);
 ```
 
 ```erro
 erro[E3002]: divisão por zero
  --> programa.gandr:2:13
   |
-2 | var média = notas.somar() / tamanho(notas)
+2 | var média = notas.somar() / tamanho(notas);
   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
   |
   = sugestão: confira se o divisor é diferente de zero antes de dividir
@@ -267,19 +267,19 @@ que a disciplina já viu (apêndice E):
 
 função fatorial(n: inteiro): inteiro {
     se n <= 1 {
-        retorna 1
+        retorna 1;
     }
-    retorna n * fatorial(n - 1)
+    retorna n * fatorial(n - 1);
 }
 
-escreva(fatorial(5))
+escreva(fatorial(5));
 ```
 
 ```erro
 erro[E2050]: recursão não faz parte de Algoritmos 1
  --> programa.gandr:7:17
   |
-7 |     retorna n * fatorial(n - 1)
+7 |     retorna n * fatorial(n - 1);
   |                 ^^^^^^^^ recurso de Algoritmos 2
   |
   = explicação: o arquivo declara `#nível algoritmos1`; recursão existe no Gandr e faz parte de Algoritmos 2
@@ -293,9 +293,9 @@ erro[E2050]: recursão não faz parte de Algoritmos 1
 Avisos e dicas aparecem na saída de erro, mas o programa roda normalmente:
 
 ```gandr
-var lado = 4
-var altura = 7
-escreva(lado * lado)
+var lado = 4;
+var altura = 7;
+escreva(lado * lado);
 ```
 
 ```saida
@@ -306,7 +306,7 @@ escreva(lado * lado)
 aviso[W0101]: a variável `altura` nunca é usada
  --> programa.gandr:2:5
   |
-2 | var altura = 7
+2 | var altura = 7;
   |     ^^^^^^ declarada aqui
   |
   = sugestão: se for proposital, comece o nome com _
@@ -314,11 +314,11 @@ aviso[W0101]: a variável `altura` nunca é usada
 ```
 
 ```gandr
-var total = 0.1 + 0.2
+var total = 0.1 + 0.2;
 se total == 0.3 {
-    escreva("igual")
+    escreva("igual");
 } senão {
-    escreva("diferente")
+    escreva("diferente");
 }
 ```
 
@@ -347,11 +347,11 @@ Erros de execução podem ser tratados com `tente` e `pegue` (capítulo 20). O
 objeto do erro tem a `mensagem`, a mesma que apareceria no terminal:
 
 ```gandr
-var v = [1, 2, 3]
+var v = [1, 2, 3];
 tente {
-    escreva(v[5])
+    escreva(v[5]);
 } pegue (erro) {
-    escreva("deu errado:", erro.mensagem)
+    escreva("deu errado:", erro.mensagem);
 }
 ```
 

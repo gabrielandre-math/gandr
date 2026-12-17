@@ -653,6 +653,7 @@ fn como_importa_em(linhas: &[(usize, usize, &str)], modulo: &str) -> JaImporta {
     let alvo = nome_de_modulo(modulo);
     for &(ini, _, l) in linhas {
         let resto = l.trim_start().trim_start_matches("importar ").trim();
+        let resto = resto.strip_suffix(';').unwrap_or(resto).trim_end();
         if let Some(lista) = resto.strip_prefix('{') {
             if let Some((dentro, depois)) = lista.split_once('}') {
                 if let Some(m) = depois.trim().strip_prefix("de ") {
@@ -725,7 +726,7 @@ fn edicao_de_importar(
             } else {
                 ""
             };
-            (p, format!("{quebra}importar {{ {n} }} de {modulo}\n"))
+            (p, format!("{quebra}importar {{ {n} }} de {modulo};\n"))
         }
         (_, None) => {
             let p = ponto;
@@ -734,7 +735,7 @@ fn edicao_de_importar(
             } else {
                 ""
             };
-            (p, format!("{quebra}importar {modulo}\n"))
+            (p, format!("{quebra}importar {modulo};\n"))
         }
     };
     Json::objeto()
@@ -1008,9 +1009,9 @@ pub fn membros_a_gerar(
         } else {
             let chamada = format!("super.{}({})", m.nome, nomes.join(", "));
             if vazio {
-                format!("${{1:{}}}", literal(&chamada))
+                format!("${{1:{}}};", literal(&chamada))
             } else {
-                format!("${{1:retorna {}}}", literal(&chamada))
+                format!("${{1:retorna {}}};", literal(&chamada))
             }
         };
         let marca = if ja_marcado {
@@ -1067,14 +1068,14 @@ pub fn membros_a_gerar(
                     }
                     args.push(p.nome.clone());
                 }
-                linhas.push(format!("super.construtor({})", args.join(", ")));
+                linhas.push(format!("super.construtor({});", args.join(", ")));
             }
         }
         for c in info.campos.iter().filter(|c| c.dona == id && !c.tem_valor) {
             if usados.insert(c.nome.clone()) {
                 params.push(format!("{}: {}", c.nome, tipo_em_texto(est, &c.tipo)));
             }
-            linhas.push(format!("isto.{} = {}", c.nome, c.nome));
+            linhas.push(format!("isto.{} = {};", c.nome, c.nome));
         }
         let cab = format!("({})", params.join(", "));
         let corpo = if linhas.is_empty() {
@@ -1250,12 +1251,12 @@ pub fn posfixos(
     let nome = sugestao_de_nome(expr, tipo);
     por(
         "var",
-        "var nome = expr",
-        format!("var ${{1:{nome}}} = {e}"),
+        "var nome = expr;",
+        format!("var ${{1:{nome}}} = {e};"),
         true,
     );
-    por("escreva", "escreva(expr)", format!("escreva({e})"), true);
-    por("retorna", "retorna expr", format!("retorna {e}"), true);
+    por("escreva", "escreva(expr);", format!("escreva({e});"), true);
+    por("retorna", "retorna expr;", format!("retorna {e};"), true);
     v
 }
 
@@ -1303,27 +1304,27 @@ mod testes {
     #[test]
     fn campos_saem_do_trecho() {
         assert_eq!(sem_campos("se x {\n    ${0}\n}"), "se x {\n    \n}");
-        assert_eq!(sem_campos("var ${1:nome} = x"), "var nome = x");
+        assert_eq!(sem_campos("var ${1:nome} = x;"), "var nome = x;");
         assert_eq!(sem_campos("${1:retorna super.f(a)}"), "retorna super.f(a)");
         assert_eq!(sem_campos("a \\$ b $0"), "a $ b ");
     }
 
     #[test]
     fn exportacoes_do_arquivo() {
-        let t = "exportar função dobro(x: inteiro): inteiro {\n}\nexportar classe Ponto {\n}\nexportar const LIMITE: inteiro = 3\nexportar { a, b como c }\n";
+        let t = "exportar função dobro(x: inteiro): inteiro {\n}\nexportar classe Ponto {\n}\nexportar const LIMITE: inteiro = 3;\nexportar { a, b como c };\n";
         let v: Vec<String> = exportacoes(t).into_iter().map(|x| x.0).collect();
         assert_eq!(v, ["dobro", "Ponto", "LIMITE", "a", "c"]);
     }
 
     #[test]
     fn importacao_existente() {
-        let t = "#nível poo\nimportar { a } de \"util\"\nimportar matemática\n\nvar x = 1\n";
+        let t = "#nível poo\nimportar { a } de \"util\";\nimportar matemática;\n\nvar x = 1;\n";
         assert!(matches!(como_importa(t, "\"util\""), JaImporta::Nomes(_, ref n) if n == &["a"]));
         assert!(
             matches!(como_importa(t, "matemática"), JaImporta::Tudo(ref a) if a == "matemática")
         );
         assert!(matches!(como_importa(t, "texto"), JaImporta::Nada));
-        assert_eq!(&t[ponto_de_importacao(t)..], "\nvar x = 1\n");
+        assert_eq!(&t[ponto_de_importacao(t)..], "\nvar x = 1;\n");
     }
 
     #[test]

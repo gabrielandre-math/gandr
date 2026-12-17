@@ -1,11 +1,11 @@
-var v = leia().dividir(" ").mapear(x => inteiro(x))
+var v = leia().dividir(" ").mapear(x => inteiro(x));
 para i em 1..tamanho(v) {
-    var atual = v[i]
-    var j = i - 1
+    var atual = v[i];
+    var j = i - 1;
     enquanto j >= 0 e v[j] < atual {
-        v[j + 1] = v[j]
-        j -= 1
+        v[j + 1] = v[j];
+        j -= 1;
     }
-    v[j + 1] = atual
+    v[j + 1] = atual;
 }
-escreva(v)
+escreva(v);

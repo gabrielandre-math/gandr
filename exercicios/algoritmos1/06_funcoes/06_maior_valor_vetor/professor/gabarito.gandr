@@ -1,16 +1,16 @@
 função maiorDe(v: inteiro[]): inteiro {
-    var m = v[0]
+    var m = v[0];
     para cada x em v {
         se x > m {
-            m = x
+            m = x;
         }
     }
-    retorna m
+    retorna m;
 }
 
-var n = leia.inteiro()
-var v: inteiro[] = []
+var n = leia.inteiro();
+var v: inteiro[] = [];
 para i de 1 até n {
-    v.adicionar(leia.inteiro())
+    v.adicionar(leia.inteiro());
 }
-escreva(maiorDe(v))
+escreva(maiorDe(v));

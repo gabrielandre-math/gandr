@@ -16,16 +16,16 @@ operações e o crescimento estimado.
 
 ```gandr
 função somarVetor(v: inteiro[]): inteiro {
-    var s = 0
+    var s = 0;
     para i em 0..tamanho(v) {
-        s += v[i]
+        s += v[i];
     }
-    retorna s
+    retorna s;
 }
 
-var vetores = {10: vetor(10, 1), 100: vetor(100, 1), 1000: vetor(1000, 1)}
+var vetores = {10: vetor(10, 1), 100: vetor(100, 1), 1000: vetor(1000, 1)};
 contar operações(n) para n em [10, 100, 1000] {
-    somarVetor(vetores[n])
+    somarVetor(vetores[n]);
 }
 ```
 
@@ -51,16 +51,16 @@ função temRepetido(v: inteiro[]): lógico {
     para i em 0..tamanho(v) {
         para j em i + 1..tamanho(v) {
             se v[i] == v[j] {
-                retorna verdadeiro
+                retorna verdadeiro;
             }
         }
     }
-    retorna falso
+    retorna falso;
 }
 
-var vetores = {10: [i para cada i em 0..10], 100: [i para cada i em 0..100], 1000: [i para cada i em 0..1000]}
+var vetores = {10: [i para cada i em 0..10], 100: [i para cada i em 0..100], 1000: [i para cada i em 0..1000]};
 contar operações(n) para n em [10, 100, 1000] {
-    temRepetido(vetores[n])
+    temRepetido(vetores[n]);
 }
 ```
 
@@ -80,9 +80,9 @@ Um laço que divide o problema por dois a cada volta cresce muito devagar:
 
 ```gandr
 contar operações(n) para n em [16, 256, 4096] {
-    var k = n
+    var k = n;
     enquanto k > 1 {
-        k = k / 2
+        k = k / 2;
     }
 }
 ```
@@ -106,26 +106,26 @@ função comLaços(v: inteiro[]): lógico {
     para i em 0..tamanho(v) {
         para j em i + 1..tamanho(v) {
             se v[i] == v[j] {
-                retorna verdadeiro
+                retorna verdadeiro;
             }
         }
     }
-    retorna falso
+    retorna falso;
 }
 
 função comConjunto(v: inteiro[]): lógico {
-    var vistos: conjunto<inteiro> = conjunto([])
+    var vistos: conjunto<inteiro> = conjunto([]);
     para cada x em v {
         se vistos.contém(x) {
-            retorna verdadeiro
+            retorna verdadeiro;
         }
-        vistos.adicionar(x)
+        vistos.adicionar(x);
     }
-    retorna falso
+    retorna falso;
 }
 
-escreva(complexidade((n: inteiro) => comLaços([i para cada i em 0..n]), [10, 100, 1000]))
-escreva(complexidade((n: inteiro) => comConjunto([i para cada i em 0..n]), [10, 100, 1000]))
+escreva(complexidade((n: inteiro) => comLaços([i para cada i em 0..n]), [10, 100, 1000]));
+escreva(complexidade((n: inteiro) => comConjunto([i para cada i em 0..n]), [10, 100, 1000]));
 ```
 
 ```saida

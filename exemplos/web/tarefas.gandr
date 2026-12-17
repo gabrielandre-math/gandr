@@ -1,155 +1,155 @@
 // A aplicação da lista de tarefas: páginas HTML com formulários, uma API em
 // JSON, um intermediário que conta as requisições, sessões para o aviso de
 // "tarefa adicionada" e os arquivos da pasta publico/.
-importar { Aplicação, Requisição, Resposta, html, json, textoSimples, redirecionar, páginaDeErro, modelo } de "web"
-importar { PÁGINA_INICIAL } de "paginas"
+importar { Aplicação, Requisição, Resposta, html, json, textoSimples, redirecionar, páginaDeErro, modelo } de "web";
+importar { PÁGINA_INICIAL } de "paginas";
 
 exportar classe Tarefa {
-    id: inteiro
-    título: texto
-    feita: lógico = falso
+    id: inteiro;
+    título: texto;
+    feita: lógico = falso;
 
     construtor(id: inteiro, título: texto) {
-        isto.id = id
-        isto.título = título
+        isto.id = id;
+        isto.título = título;
     }
 
     paraDicionário(): dicionário<texto, qualquer> {
-        retorna {"id": isto.id, "título": isto.título, "feita": isto.feita}
+        retorna {"id": isto.id, "título": isto.título, "feita": isto.feita};
     }
 }
 
 /// As tarefas ficam na memória do servidor, na ordem em que foram criadas.
 exportar classe Lista {
-    tarefas: Tarefa[] = []
-    privado próximoId: inteiro = 1
+    tarefas: Tarefa[] = [];
+    privado próximoId: inteiro = 1;
 
     adicionar(título: texto): Tarefa {
-        var t = novo Tarefa(isto.próximoId, título)
-        isto.próximoId += 1
-        isto.tarefas.adicionar(t)
-        retorna t
+        var t = novo Tarefa(isto.próximoId, título);
+        isto.próximoId += 1;
+        isto.tarefas.adicionar(t);
+        retorna t;
     }
 
     procurar(id: inteiro): Tarefa? {
-        retorna isto.tarefas.encontrar(t => t.id == id)
+        retorna isto.tarefas.encontrar(t => t.id == id);
     }
 
     remover(id: inteiro): lógico {
         se var i = isto.tarefas.encontrarÍndice(t => t.id == id) {
-            isto.tarefas.remover(i)
-            retorna verdadeiro
+            isto.tarefas.remover(i);
+            retorna verdadeiro;
         }
-        retorna falso
+        retorna falso;
     }
 
     pendentes(): inteiro {
-        retorna isto.tarefas.filtrar(t => não t.feita).tamanho()
+        retorna isto.tarefas.filtrar(t => não t.feita).tamanho();
     }
 }
 
 // O id da rota ("/tarefas/:id"), ou -1 se não for um número.
 função idDaRota(req: Requisição): inteiro {
-    var t = req.parâmetro("id")
+    var t = req.parâmetro("id");
     se t.éDígito() {
-        retorna inteiro(t)
+        retorna inteiro(t);
     }
-    retorna -1
+    retorna -1;
 }
 
 /// Monta a aplicação com uma lista que já tem algumas tarefas.
 exportar função criarAplicação(dono: texto): Aplicação {
-    var lista = novo Lista()
-    lista.adicionar("estudar recursão")
-    lista.adicionar("ler o capítulo de grafos")
-    var atendidas = 0
+    var lista = novo Lista();
+    lista.adicionar("estudar recursão");
+    lista.adicionar("ler o capítulo de grafos");
+    var atendidas = 0;
 
-    var app = novo Aplicação()
-    app.usarSessões()
-    app.servirEstáticos("/estatico", "publico")
+    var app = novo Aplicação();
+    app.usarSessões();
+    app.servirEstáticos("/estatico", "publico");
 
     // intermediário: conta as requisições e marca cada resposta
     app.usar(função(req: Requisição, próximo: função(): Resposta): Resposta {
-        atendidas += 1
-        req.dados["número"] = atendidas
-        var r = próximo()
-        retorna r.comCabeçalho("X-Requisicao", texto(atendidas))
-    })
+        atendidas += 1;
+        req.dados["número"] = atendidas;
+        var r = próximo();
+        retorna r.comCabeçalho("X-Requisicao", texto(atendidas));
+    });
 
     // ----- páginas -----
     app.obter("/", função(req: Requisição): Resposta {
-        var aviso: texto = req.sessão.obter("aviso", "")
-        req.sessão.remover("aviso")
+        var aviso: texto = req.sessão.obter("aviso", "");
+        req.sessão.remover("aviso");
         var dados: dicionário<texto, qualquer> = {
             "dono": dono,
             "aviso": aviso,
             "tarefas": lista.tarefas.mapear(t => t.paraDicionário()),
             "pendentes": lista.pendentes(),
             "total": lista.tarefas.tamanho()
-        }
-        retorna html(modelo(PÁGINA_INICIAL, dados))
-    })
+        };
+        retorna html(modelo(PÁGINA_INICIAL, dados));
+    });
 
     app.enviar("/tarefas", função(req: Requisição): Resposta {
-        var título = req.formulário().obter("título", "").aparar()
+        var título = req.formulário().obter("título", "").aparar();
         se título == "" {
-            retorna páginaDeErro(400, "a tarefa precisa de um título")
+            retorna páginaDeErro(400, "a tarefa precisa de um título");
         }
-        lista.adicionar(título)
-        req.sessão["aviso"] = "Tarefa \"${título}\" adicionada."
-        retorna redirecionar("/")
-    })
+        lista.adicionar(título);
+        req.sessão["aviso"] = "Tarefa \"${título}\" adicionada.";
+        retorna redirecionar("/");
+    });
 
     app.enviar("/tarefas/:id/concluir", função(req: Requisição): Resposta {
         se var t = lista.procurar(idDaRota(req)) {
-            t.feita = verdadeiro
-            retorna redirecionar("/")
+            t.feita = verdadeiro;
+            retorna redirecionar("/");
         }
-        retorna páginaDeErro(404, "essa tarefa não existe")
-    })
+        retorna páginaDeErro(404, "essa tarefa não existe");
+    });
 
     app.enviar("/tarefas/:id/remover", função(req: Requisição): Resposta {
         se lista.remover(idDaRota(req)) {
-            retorna redirecionar("/")
+            retorna redirecionar("/");
         }
-        retorna páginaDeErro(404, "essa tarefa não existe")
-    })
+        retorna páginaDeErro(404, "essa tarefa não existe");
+    });
 
     // ----- API em JSON -----
     app.obter("/api/tarefas", função(req: Requisição): Resposta {
-        var só = req.valorDaConsulta("feita")
-        var escolhidas = lista.tarefas
+        var só = req.valorDaConsulta("feita");
+        var escolhidas = lista.tarefas;
         se só == "sim" {
-            escolhidas = escolhidas.filtrar(t => t.feita)
+            escolhidas = escolhidas.filtrar(t => t.feita);
         } senão se só == "não" {
-            escolhidas = escolhidas.filtrar(t => não t.feita)
+            escolhidas = escolhidas.filtrar(t => não t.feita);
         }
-        retorna json(escolhidas.mapear(t => t.paraDicionário()))
-    })
+        retorna json(escolhidas.mapear(t => t.paraDicionário()));
+    });
 
     app.obter("/api/tarefas/:id", função(req: Requisição): Resposta {
         se var t = lista.procurar(idDaRota(req)) {
-            retorna json(t.paraDicionário())
+            retorna json(t.paraDicionário());
         }
-        retorna json({"erro": "tarefa não encontrada"}, 404)
-    })
+        retorna json({"erro": "tarefa não encontrada"}, 404);
+    });
 
     app.enviar("/api/tarefas", função(req: Requisição): Resposta {
-        var dados: qualquer = req.json()
+        var dados: qualquer = req.json();
         se tipo de dados != "dicionário" ou não dados.contém("título") {
-            retorna json({"erro": "mande um objeto com o campo título"}, 400)
+            retorna json({"erro": "mande um objeto com o campo título"}, 400);
         }
-        var t = lista.adicionar(texto(dados["título"]))
-        retorna json(t.paraDicionário(), 201)
-    })
+        var t = lista.adicionar(texto(dados["título"]));
+        retorna json(t.paraDicionário(), 201);
+    });
 
     app.remover("/api/tarefas/:id", função(req: Requisição): Resposta {
         se lista.remover(idDaRota(req)) {
-            retorna json({"removida": idDaRota(req)})
+            retorna json({"removida": idDaRota(req)});
         }
-        retorna json({"erro": "tarefa não encontrada"}, 404)
-    })
+        retorna json({"erro": "tarefa não encontrada"}, 404);
+    });
 
-    app.obter("/saude", req => textoSimples("ok"))
-    retorna app
+    app.obter("/saude", req => textoSimples("ok"));
+    retorna app;
 }

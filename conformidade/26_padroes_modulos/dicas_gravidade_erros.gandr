@@ -1,8 +1,8 @@
 #dicas erro D0003, W0101
 // com `erro`, a dica e o aviso impedem a execução
-var a = 1
-var b = 2
-var sobra = 0
-a = b
-b = a
-escreva(a, b)
+var a = 1;
+var b = 2;
+var sobra = 0;
+a = b;
+b = a;
+escreva(a, b);

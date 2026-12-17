@@ -11,7 +11,7 @@ erro[E2064]: a função `f` é `nunca`, mas pode chegar ao fim
 erro[E2064]: a função `g` é `nunca` e não pode ter `retorna`
  --> nunca_erros.gandr:5:5
   |
-5 |     retorna
+5 |     retorna;
   |     ^^^^^^^ este `retorna` voltaria para quem chamou
   |
   = sugestão: troque por `falhar`, ou declare outro tipo de retorno, como `vazio`
@@ -20,7 +20,7 @@ erro[E2064]: a função `g` é `nunca` e não pode ter `retorna`
 aviso[W0101]: a variável `x` nunca é usada
  --> nunca_erros.gandr:7:5
   |
-7 | var x: nunca = 1
+7 | var x: nunca = 1;
   |     ^ declarada aqui
   |
   = sugestão: se for proposital, comece o nome com _
@@ -29,7 +29,7 @@ aviso[W0101]: a variável `x` nunca é usada
 erro[E2064]: `nunca` só serve como tipo de retorno de função
  --> nunca_erros.gandr:7:8
   |
-7 | var x: nunca = 1
+7 | var x: nunca = 1;
   |        ^^^^^ aqui não cabe `nunca`
   |
   = explicação: `nunca` diz que a função não volta: ela sempre falha ou fica num laço sem fim; nenhum valor tem esse tipo

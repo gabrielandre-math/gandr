@@ -1,7 +1,7 @@
 erro[E3021]: o programa passou de 5000 passos e foi interrompido
  --> 096_laco_infinito_com_limite.gandr:5:12
   |
-5 |     se i < -2 { i = -1 }
+5 |     se i < -2 { i = -1; }
   |            ^^ o erro aconteceu aqui
   |
   = explicação: isto costuma ser um laço infinito: a condição de parada nunca fica falsa

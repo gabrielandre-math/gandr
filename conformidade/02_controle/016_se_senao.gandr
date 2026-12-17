@@ -1,12 +1,12 @@
 função situação(nota: real): texto {
     se nota >= 7 {
-        retorna "aprovado"
+        retorna "aprovado";
     } senão se nota >= 5 {
-        retorna "prova final"
+        retorna "prova final";
     } senão {
-        retorna "reprovado"
+        retorna "reprovado";
     }
 }
-escreva(situação(8.5))
-escreva(situação(5))
-escreva(situação(2.0))
+escreva(situação(8.5));
+escreva(situação(5));
+escreva(situação(2.0));
