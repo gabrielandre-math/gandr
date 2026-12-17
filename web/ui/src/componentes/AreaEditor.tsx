@@ -5,6 +5,7 @@ import { Plus, Ellipsis, Star, Pencil, Trash2, ChevronDown, CornerDownLeft } fro
 import { useEstado } from '../estado';
 import * as c from '../controle';
 import { montarEditor, desmontarEditor } from '../editor/editor';
+import { ExplicarSelecao } from './ExplicarSelecao';
 import { BotaoIcone, MenuRaiz, MenuGatilho, MenuConteudo, MenuItem, MenuSeparador, Dica } from './ui';
 
 function AbasArquivos() {
@@ -101,7 +102,12 @@ function Codigo() {
     c.comecar();
     return () => desmontarEditor();
   }, []);
-  return <div className="codigo" ref={pai} />;
+  return (
+    <div className="codigo-caixa">
+      <div className="codigo" ref={pai} />
+      <ExplicarSelecao />
+    </div>
+  );
 }
 
 function Entrada({ painel }: { painel: React.RefObject<PanelImperativeHandle | null> }) {
