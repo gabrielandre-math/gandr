@@ -85,6 +85,14 @@ impl<'a> Emissor<'a> {
                 if let Some(p) = prim {
                     return self.tipo_alvo(&p, caixa);
                 }
+                // objeto da biblioteca (`Arquivo`, `Resposta`): no alvo é um
+                // valor do apoio, salvo se o programa tem uma classe com o nome
+                if argumentos.is_empty()
+                    && !self.classes.contains_key(nome.as_str())
+                    && gandr_semantica::nativas::Receptor::por_nome_tipo(nome).is_some()
+                {
+                    return self.tipo_alvo(&Tipo::Qualquer, caixa);
+                }
                 let args: Vec<String> = argumentos.iter().map(|a| self.tipo_ast(a, true)).collect();
                 let base = match (nome.as_str(), self.java()) {
                     ("Comparável" | "Comparavel", true) => "Comparable".to_string(),
@@ -191,8 +199,8 @@ impl<'a> Emissor<'a> {
             .nome
             .as_ref()
             .and_then(|n| self.a.tipos_decl.get(&n.id))
-            .cloned()
-            .or_else(|| self.a.tipos.get(&f.id).cloned());
+            .map(Tipo::sem_nativos)
+            .or_else(|| self.a.tipos.get(&f.id).map(Tipo::sem_nativos));
         let retorno = match tf {
             Some(Tipo::Funcao(_, r)) => *r,
             _ => match &f.retorno {

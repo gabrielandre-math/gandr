@@ -772,6 +772,13 @@ fn membros_do_tipo(est: &Estado, t: &Tipo) -> Vec<Json> {
             }
         }
         Tipo::Opcional(t) => return membros_do_tipo(est, t),
+        Tipo::Nativo(r) => {
+            for (nome, tc) in gandr_semantica::nativas::campos_nativos(*r) {
+                if vistos.insert(nome.to_string()) {
+                    v.push(item(nome, 5, Some(tc.to_string()), None));
+                }
+            }
+        }
         _ => {}
     }
     if let Some(r) = receptor_de(t) {

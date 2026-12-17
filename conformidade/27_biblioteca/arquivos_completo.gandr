@@ -28,7 +28,7 @@ tendo arquivos.abrir("gandr_completo/x.txt") como f {
     provar("escrever em leitura", () => { f.escrever("x"); });
 }
 var g = arquivos.abrir("gandr_completo/novo.txt", "a");
-g.escrever(1, 2);
+g.escrever(1);
 g.escreverLinha(nulo);
 g.escreverLinha([1, 2]);
 g.fechar();

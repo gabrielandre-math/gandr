@@ -342,7 +342,11 @@ impl<'a> Emissor<'a> {
     // ----- tipos -----------------------------------------------------------------------
 
     pub fn tipo(&self, e: &Expr) -> Tipo {
-        self.a.tipos.get(&e.id).cloned().unwrap_or(Tipo::Erro)
+        self.a
+            .tipos
+            .get(&e.id)
+            .map(Tipo::sem_nativos)
+            .unwrap_or(Tipo::Erro)
     }
 
     pub fn eh_inteiro(&self, e: &Expr) -> bool {
@@ -449,7 +453,7 @@ impl<'a> Emissor<'a> {
     }
 
     pub fn tipo_decl(&self, id: Id) -> Option<Tipo> {
-        self.a.tipos_decl.get(&id).cloned()
+        self.a.tipos_decl.get(&id).map(Tipo::sem_nativos)
     }
 
     // ----- nomes -----------------------------------------------------------------------
