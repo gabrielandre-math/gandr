@@ -49,6 +49,8 @@ export interface Preferencias {
   fonteInterface: string;
   fonteCodigo: string;
   ligaduras: boolean;
+  /** Tipo depois de `var` e nome do parâmetro no meio do código, em cinza. */
+  dicasNoCodigo: boolean;
   densidade: 'confortavel' | 'compacta';
   barraSoIcones: boolean;
   guiaVisto: boolean;
@@ -400,6 +402,8 @@ export interface Estado {
   dialogo: Dialogo;
   confirmacao: Confirmacao | null;
   paleta: boolean;
+  /** Estrutura do arquivo ou símbolos do projeto (null: fechado). */
+  simbolos: 'arquivo' | 'projeto' | null;
   /** Guia de primeiros passos: null fechado, -1 convite, 0 a 4 o passo atual. */
   guia: number | null;
 
@@ -426,6 +430,7 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   fonteInterface: 'onest',
   fonteCodigo: 'jetbrains',
   ligaduras: true, // => e != juntos nas fontes que têm ligaduras
+  dicasNoCodigo: true, // tipo de var e nome do parâmetro em cinza no código
   densidade: 'confortavel',
   barraSoIcones: false, // barra de cima só com ícones
   guiaVisto: false, // o guia de primeiros passos já foi visto ou pulado
@@ -502,6 +507,7 @@ export const useEstado = create<Estado>(() => ({
   dialogo: null,
   confirmacao: null,
   paleta: false,
+  simbolos: null,
   guia: null,
   iaProvedores: [],
   iaFinais: {},
