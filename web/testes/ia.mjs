@@ -350,6 +350,92 @@ const ligarIa = (w) => w.__c.mudarPreferencias({ iaLigada: true, iaProvedor: 'op
   confere(/\/\/ ia: desligada \(modo prova\)/.test(fonte), 'a resposta entregue registra que a IA estava desligada');
 }
 
+// Sem modelo escolhido, o pedido usa o recomendado do provedor; a lista e o esforço ficam no cartão e no balão.
+{
+  const { w, rede } = janela();
+  const d = w.document;
+  const est = w.__estado;
+  await espera(20);
+  let listaDaOpenAi = [{ id: 'gpt-4o-mini' }, { id: 'gpt-5' }, { id: 'gpt-5-mini' }];
+  const fetchBase = w.fetch;
+  w.fetch = async (url, op) => {
+    if (String(url).endsWith('/v1/models')) {
+      rede.chamadas.push({ url: String(url), op });
+      return { status: 200, text: async () => JSON.stringify({ data: listaDaOpenAi }) };
+    }
+    return fetchBase(url, op);
+  };
+  const corpo = () => JSON.parse(rede.chamadas.filter((c) => c.url.endsWith('/chat/completions')).at(-1)?.op.body || '{}');
+  w.__c.mudarPreferencias({ iaLigada: true, iaProvedor: 'openai', iaModelo: '', iaNivel: 'medio' });
+  await w.__ia.guardarChave('openai', 'sk-teste-2222');
+  est.setState({ exercicio: exercicio(false), cursor: { linha: 1, coluna: 1, selecionados: 4 } });
+  w.__montar(d.getElementById('raiz'), caixa);
+  await espera(20);
+
+  await w.__ia.pedirAjuda('erro', 'Erro E2001', 'Problemas', { arquivo: 'principal.gandr', codigo: programa, erro: base.erro });
+  const p0 = est.getState().preferencias;
+  confere(rede.chamadas.length === 2 && rede.chamadas[0].url.endsWith('/v1/models'), 'sem modelo, o pedido busca a lista do provedor antes', rede.chamadas.map((c) => c.url));
+  confere(p0.iaModelo === 'gpt-5' && corpo().model === 'gpt-5', 'e usa o modelo recomendado, sem passar por Preferências', { modelo: p0.iaModelo, corpo: corpo().model });
+  confere(est.getState().iaResposta?.estado === 'pronto', 'a resposta chega normalmente', est.getState().iaResposta);
+  confere(corpo().reasoning_effort === 'medium', 'o gpt-5 vai com o esforço padrão (médio)', corpo().reasoning_effort);
+  await espera(20);
+  confere(d.getElementById('respostaIaModelo')?.textContent.includes('gpt-5') && d.getElementById('respostaIaEsforco'), 'o rodapé do balão traz o modelo e o esforço para trocar ali');
+
+  w.__ia.mudarEsforco('alto');
+  await w.__ia.refazerPedido();
+  confere(corpo().reasoning_effort === 'high' && corpo().model === 'gpt-5', 'trocar o esforço pede de novo, agora com esforço alto', corpo());
+  w.__ia.mudarModelo('gpt-4o-mini');
+  await w.__ia.refazerPedido();
+  confere(corpo().model === 'gpt-4o-mini' && !('reasoning_effort' in corpo()), 'num modelo sem esforço o campo não vai', corpo());
+  confere(est.getState().preferencias.iaEsforco === '', 'e o esforço guardado volta ao padrão', est.getState().preferencias.iaEsforco);
+  await espera(20);
+  confere(!d.getElementById('respostaIaEsforco'), 'o balão esconde o esforço quando o modelo não aceita');
+
+  // provedor sem modelos: o balão mostra o motivo e um botão que abre Preferências na parte da IA
+  listaDaOpenAi = [];
+  w.__c.mudarPreferencias({ iaModelo: '' });
+  est.setState({ iaModelos: { provedor: '', lista: [], sugerido: '', erro: '', buscando: false } });
+  await w.__ia.pedirAjuda('erro', 'Erro E2001', 'Problemas', { arquivo: 'principal.gandr', codigo: programa, erro: base.erro });
+  const rErro = est.getState().iaResposta;
+  confere(rErro?.estado === 'erro' && rErro.acao === 'preferencias', 'sem modelo nenhum, o erro aponta para Preferências', rErro);
+  await espera(30);
+  const bt = d.getElementById('btAbrirPreferenciasIa');
+  confere(bt && /Abrir Preferências da IA/.test(bt.textContent), 'o balão mostra o botão Abrir Preferências da IA');
+  bt?.click();
+  confere(est.getState().dialogo?.tipo === 'preferencias' && est.getState().dialogo.secao === 'secaoIa', 'o botão abre Preferências direto na parte da IA', est.getState().dialogo);
+}
+
+// No cartão do provedor conectado: o modelo numa lista, com o recomendado marcado, e o esforço quando o modelo aceita.
+{
+  const { w } = janela();
+  const d = w.document;
+  const est = w.__estado;
+  await espera(20);
+  w.fetch = async (url) => {
+    if (String(url).includes('/v1/models')) return { status: 200, text: async () => JSON.stringify({ data: [{ id: 'claude-sonnet-4-5' }, { id: 'claude-opus-4-1' }, { id: 'claude-3-5-haiku-20241022' }] }) };
+    return { status: 404, text: async () => '' };
+  };
+  w.__c.mudarPreferencias({ iaLigada: true, iaProvedor: 'anthropic', iaModelo: '' });
+  est.setState({ dialogo: { tipo: 'preferencias' } });
+  w.__montarDialogos(d.getElementById('raiz'));
+  await espera(30);
+  confere(d.getElementById('prefIaModeloTexto') && !d.getElementById('prefIaModelo'), 'sem chave guardada não há lista: só o campo para digitar');
+  await w.__ia.guardarChave('anthropic', 'sk-ant-teste-3333');
+  await espera(60);
+  const pr = est.getState().preferencias;
+  confere(est.getState().iaModelos.lista.length === 3 && pr.iaModelo === est.getState().iaModelos.sugerido && pr.iaModelo, 'ao guardar a chave a lista vem sozinha e o recomendado fica escolhido', { lista: est.getState().iaModelos, modelo: pr.iaModelo });
+  const gatilho = d.getElementById('prefIaModelo');
+  confere(gatilho && gatilho.getAttribute('role') === 'combobox' && gatilho.textContent.includes(pr.iaModelo), 'o modelo aparece numa lista de escolha', gatilho?.outerHTML.slice(0, 200));
+  const esforco = d.getElementById('prefIaEsforco');
+  confere(esforco && /Sem pensar antes/.test(esforco.textContent), 'o Claude Sonnet 4.5 mostra o esforço, com o padrão sem pensar antes', { modelo: est.getState().preferencias.iaModelo, txt: esforco?.textContent });
+  w.__ia.mudarModelo('claude-3-5-haiku-20241022');
+  await espera(30);
+  confere(!d.getElementById('prefIaEsforco'), 'num modelo que não pensa antes, o esforço some');
+  const ops = w.__ia.opcoesDeModelo(est.getState().iaModelos.lista, 'claude-sonnet-4-5', 'meu-modelo');
+  confere(ops[0].valor === 'meu-modelo' && ops[0].nota === 'digitado' && ops.find((o) => o.valor === 'claude-sonnet-4-5').nota === 'recomendado', 'a lista marca o recomendado e mantém um modelo digitado à mão', ops);
+  confere(JSON.stringify(w.__ia.esforcosDoModelo('chatgpt', 'gpt-5-codex')) === JSON.stringify({ opcoes: ['baixo', 'medio', 'alto'], padrao: 'medio' }) && w.__ia.esforcosDoModelo('ollama', 'qwen2.5-coder') === null, 'o esforço segue a mesma regra do núcleo (ChatGPT sim, Ollama não)');
+}
+
 // O botão Explicar junto da seleção e o balão ao lado do trecho.
 {
   const { w, rede } = janela();

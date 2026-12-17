@@ -3,9 +3,10 @@
 // montar qualquer coisa.
 import type { ReactNode } from 'react';
 import { motion } from 'motion/react';
-import { X, LoaderCircle } from 'lucide-react';
+import { X, LoaderCircle, Settings2 } from 'lucide-react';
 import { useEstado, type RespostaIa as Resposta } from '../estado';
-import { iaDisponivel, fecharResposta, NIVEIS_IA } from '../ia';
+import { iaDisponivel, fecharResposta, NIVEIS_IA, abrirPreferenciasDaIa, esforcosDoModelo, esforcoAtual, mudarModelo, mudarEsforco, refazerPedido, buscarModelos, opcoesDeModelo, ROTULO_ESFORCO } from '../ia';
+import { Escolha } from '../componentes/ui';
 
 /** A ajuda pode aparecer agora (reage a Preferências e ao modo prova). */
 export function useIaDisponivel() {
@@ -58,6 +59,30 @@ function TextoIa({ texto }: { texto: string }) {
 
 const NOME_NIVEL = Object.fromEntries(NIVEIS_IA.map((n) => [n.valor, n.rotulo]));
 
+/** Trocar o modelo e o esforço ali mesmo; a troca pede de novo a mesma ajuda. */
+function AjustesDaResposta({ pensando }: { pensando: boolean }) {
+  const p = useEstado((s) => s.preferencias);
+  const modelos = useEstado((s) => s.iaModelos);
+  const lista = modelos.provedor === p.iaProvedor ? modelos.lista : [];
+  const esforcos = esforcosDoModelo(p.iaProvedor, p.iaModelo);
+  if (!p.iaModelo && !esforcos) return null;
+  const opcoes = opcoesDeModelo(lista, modelos.sugerido, p.iaModelo);
+  return (
+    <div className="resposta-ia-ajustes">
+      {p.iaModelo && (
+        <Escolha id="respostaIaModelo" rotulo="Modelo da resposta" compacta desligada={pensando} valor={p.iaModelo} opcoes={opcoes}
+          aoAbrir={() => { if (modelos.provedor !== p.iaProvedor && !modelos.buscando) void buscarModelos(); }}
+          aoMudar={(v) => { if (v !== p.iaModelo) { mudarModelo(v); void refazerPedido(); } }} />
+      )}
+      {esforcos && (
+        <Escolha id="respostaIaEsforco" rotulo="Esforço do modelo" compacta desligada={pensando} valor={esforcoAtual()}
+          opcoes={esforcos.opcoes.map((e) => ({ valor: e, rotulo: e === 'desligado' ? 'Sem pensar antes' : `Esforço ${ROTULO_ESFORCO[e].toLowerCase()}`, nota: e === esforcos.padrao ? 'padrão' : undefined }))}
+          aoMudar={(v) => { if (v !== esforcoAtual()) { mudarEsforco(v); void refazerPedido(); } }} />
+      )}
+    </div>
+  );
+}
+
 /** A resposta da IA, no painel em que foi pedida. */
 export function RespostaIa({ lugar }: { lugar: Resposta['lugar'] }) {
   const r = useEstado((s) => s.iaResposta);
@@ -86,12 +111,21 @@ export function RespostaIa({ lugar }: { lugar: Resposta['lugar'] }) {
           Esperando a resposta de {r.origem}
         </p>
       ) : r.estado === 'erro' ? (
-        <p className="resposta-ia-erro" role="alert">{r.texto}</p>
+        <div className="resposta-ia-falha">
+          <p className="resposta-ia-erro" role="alert">{r.texto}</p>
+          {r.acao === 'preferencias' && (
+            <button type="button" className="bt bt-secundario bt-p" id="btAbrirPreferenciasIa" onClick={abrirPreferenciasDaIa}>
+              <Settings2 size={13} aria-hidden />
+              <span className="bt-texto">Abrir Preferências da IA</span>
+            </button>
+          )}
+        </div>
       ) : (
         <div className="resposta-ia-texto"><TextoIa texto={r.texto} /></div>
       )}
       <footer className="resposta-ia-rodape">
-        Resposta de {r.origem}, nível {NOME_NIVEL[r.nivel]}. A IA pode errar: confira com o código e com o Gandr.
+        <AjustesDaResposta pensando={r.estado === 'pensando'} />
+        <span>Resposta de {r.origem}, nível {NOME_NIVEL[r.nivel]}. A IA pode errar: confira com o código e com o Gandr.</span>
       </footer>
     </motion.section>
   );

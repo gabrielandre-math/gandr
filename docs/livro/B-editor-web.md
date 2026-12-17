@@ -79,8 +79,18 @@ fixos, sem conversa livre.
 - **Pedir uma dica**, no painel do exercício: o próximo passo, sem a
   resposta.
 
-Em Preferências, na parte **Ajuda da IA**, escolha o provedor, o modelo e
-quanto a IA pode mostrar:
+Em Preferências, na parte **Ajuda da IA**, escolha o provedor e quanto a IA
+pode mostrar. Assim que o provedor está pronto (chave guardada, conta
+conectada ou Ollama aberto), a lista de modelos vem sozinha e o recomendado
+fica escolhido; se nenhum modelo foi escolhido ainda, o primeiro pedido faz o
+mesmo, sem passar por Preferências. Na lista, **Outro modelo...** abre um
+campo para digitar o nome. Nos modelos que pensam antes de responder (a linha
+GPT-5 e o3 no ChatGPT e na OpenAI, os Claude a partir da linha 3.7 na
+Anthropic), aparece também o **Esforço do modelo**: mais esforço demora mais e
+gasta mais do plano ou da conta. O modelo e o esforço também mudam no rodapé
+do balão da resposta, e a troca pede a mesma ajuda de novo. Quando falta algo
+que só Preferências resolve, o balão mostra o motivo e o botão **Abrir
+Preferências da IA**, que já abre nessa parte.
 
 | Nível | O que a resposta traz |
 |---|---|

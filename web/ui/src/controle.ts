@@ -104,6 +104,7 @@ export function mudarPreferencias(mudanca: Partial<Preferencias>) {
   p.iaProvedor = String(p.iaProvedor || 'ollama');
   p.iaEndereco = String(p.iaEndereco || '');
   p.iaModelo = String(p.iaModelo || '');
+  p.iaEsforco = ['', 'desligado', 'baixo', 'medio', 'alto'].includes(p.iaEsforco) ? p.iaEsforco : '';
   p.iaAvisados = Array.isArray(p.iaAvisados) ? p.iaAvisados.filter((x) => typeof x === 'string') : [];
   p.trechos = Array.isArray(p.trechos)
     ? p.trechos
@@ -177,7 +178,7 @@ const execucao = new Trabalhador('execução');
 const auxiliar = new Trabalhador('auxiliar');
 
 configurarIa((op, ...args) => auxiliar.chamar(op, ...args));
-ligarTelaDaIa({ mudarAvisados: (iaAvisados) => mudarPreferencias({ iaAvisados }), confirmar });
+ligarTelaDaIa({ mudarAvisados: (iaAvisados) => mudarPreferencias({ iaAvisados }), confirmar, mudarPreferencias });
 
 auxiliar.carregado.then((r) => {
   if (r.ok) {
