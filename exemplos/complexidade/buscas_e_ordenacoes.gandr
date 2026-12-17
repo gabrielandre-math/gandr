@@ -3,6 +3,8 @@
 // Abra o arquivo, vá na aba Big O, escolha uma função e clique em Medir:
 // a IDE roda a função com vetores de 10 a 100.000 inteiros (aleatório,
 // já ordenado e invertido) e conta as comparações, atribuições e acessos.
+// Em Comparar funções as quatro entram no mesmo gráfico: dá para ver até
+// que n a inserção ganha da intercalação e quanto cada uma cresce.
 
 // Olha um por um até achar. Pior caso: o alvo não está no vetor.
 função buscaLinear(v: inteiro[], alvo: inteiro): inteiro {

@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { flushSync } from 'react-dom';
 import { Trabalhador, ENTRADA_BLOQUEANTE, type ErroParado } from './nucleo';
 import { NATIVO, abrirPasta, lerPasta, gravarPasta, arquivosIniciais, aoAbrirDoSistema, type PastaAberta } from './nativo';
-import { definir, ler, PREFERENCIAS_PADRAO, ABAS, VELOCIDADES, type Aba, type Diagnostico, type Preferencias, type DadosExercicio, type CaixaDeErro, type LinhaTerminal, type FuncaoBigO, type MedidaBigO, type CartaoFluxo } from './estado';
+import { definir, ler, PREFERENCIAS_PADRAO, TIMBRES_DIGITACAO, ABAS, VELOCIDADES, type Aba, type Diagnostico, type Preferencias, type DadosExercicio, type CaixaDeErro, type LinhaTerminal, type FuncaoBigO, type MedidaBigO, type ComparacaoBigO, type CartaoFluxo } from './estado';
 import { TIPOS as TIPOS_UML, tipoDe as tipoUml } from './uml/modelo';
 import { GP, GE, GC, GD, type Projeto, type Arquivo, type Exemplo, type Trecho } from './legado';
 import * as ed from './editor/editor';
@@ -89,6 +89,7 @@ export function mudarPreferencias(mudanca: Partial<Preferencias>) {
   if (!FONTES_CODIGO.some((f) => f.valor === p.fonteCodigo)) p.fonteCodigo = 'jetbrains';
   if (p.densidade !== 'compacta') p.densidade = 'confortavel';
   p.ligaduras = !!p.ligaduras;
+  p.dicasNoCodigo = p.dicasNoCodigo !== false;
   p.barraSoIcones = !!p.barraSoIcones;
   const v = Number(p.velocidade);
   p.velocidade = (VELOCIDADES as readonly number[]).includes(v) ? v : PREFERENCIAS_PADRAO.velocidade;
@@ -97,6 +98,7 @@ export function mudarPreferencias(mudanca: Partial<Preferencias>) {
   p.somDigitacao = !!p.somDigitacao;
   const vol = Math.round(Number(p.volumeDigitacao));
   p.volumeDigitacao = Number.isFinite(vol) ? Math.min(100, Math.max(0, vol)) : PREFERENCIAS_PADRAO.volumeDigitacao;
+  if (!(TIMBRES_DIGITACAO as readonly string[]).includes(p.timbreDigitacao)) p.timbreDigitacao = PREFERENCIAS_PADRAO.timbreDigitacao;
   p.iaLigada = !!p.iaLigada;
   if (!['pistas', 'medio', 'completo'].includes(p.iaNivel)) p.iaNivel = 'medio';
   p.iaProvedor = String(p.iaProvedor || 'ollama');
@@ -115,6 +117,7 @@ export function mudarPreferencias(mudanca: Partial<Preferencias>) {
   css.setProperty('--tam-codigo', `${p.tamanhoFonte}px`);
   css.setProperty('--altura-linha', `${Math.round(p.tamanhoFonte * 1.5)}px`);
   aplicarAparencia(p);
+  ed.ligarDicasNoCodigo(p.dicasNoCodigo);
   guardarPreferencias();
 }
 
@@ -601,7 +604,7 @@ export const ganchosDoEditor: ed.Ganchos = {
 
 // O servidor de linguagem do núcleo (o mesmo do `gandr lsp`) no trabalhador
 // auxiliar: sugestões pelo tipo, assinatura, explicação, definição e renomear.
-ed.ligarSemantica({
+const fonteDoEditor: ed.Semantica = {
   async consultar(metodo, params, texto) {
     const p = atual();
     const a = arquivoAtivo();
@@ -627,13 +630,45 @@ ed.ligarSemantica({
     arq.texto = st.doc.toString();
     aoMudarCodigo({ mudou: true });
   },
-});
+  textoDe(nome) {
+    const p = atual();
+    return (p && GP().acharArquivo(p, nome)?.texto) ?? null;
+  },
+};
+ed.ligarSemantica(fonteDoEditor);
+
+/** Um pedido ao servidor de linguagem sobre o arquivo aberto (null: sem resposta). */
+export async function consultarLsp(metodo: string, params: object): Promise<any> {
+  try {
+    return await fonteDoEditor.consultar(metodo, params, ed.texto());
+  } catch {
+    return null;
+  }
+}
+
+/** Abre o arquivo do projeto no trecho (o de agora ou outro). */
+export function irParaTrecho(nome: string, trecho: ed.IntervaloLsp) {
+  fonteDoEditor.abrirEm(nome, trecho);
+}
+
+/** Shift+F12 e Alt+Enter do editor, para a paleta. */
+export const encontrarUsos = () => ed.encontrarUsos();
+export const corrigirAqui = () => ed.corrigirAqui();
+
+/** Estrutura do arquivo (Ctrl+F12) ou símbolos do projeto (Shift duas vezes). */
+export function abrirSimbolos(modo: 'arquivo' | 'projeto') {
+  if (ler().carga !== 'pronto') return;
+  definir({ simbolos: modo, paleta: false });
+}
 
 function aoMudarCodigo(o: { troca?: boolean; mudou?: boolean }) {
   versaoCodigo++;
   agendarVerificacao(o.troca ? 0 : undefined);
   salvarDepois();
   if (o.mudou && ler().bigO.medidaDe && !ler().bigO.desatualizado) definir((st) => ({ bigO: { ...st.bigO, desatualizado: true } }));
+  if (o.mudou && Object.keys(ler().bigO.comparar.medidas).length && !ler().bigO.comparar.desatualizado) {
+    definir((st) => ({ bigO: { ...st.bigO, comparar: { ...st.bigO.comparar, desatualizado: true } } }));
+  }
   if (o.mudou && ler().rastro) {
     ed.destacarLinha(null);
     definir({ avisoRastro: 'O código mudou depois desta gravação. Clique em Passo a passo de novo para ver o programa atual.' });
@@ -2297,7 +2332,11 @@ export async function listarComplexidade() {
     const escolha = funcoes.some((f) => f.nome === b.escolha)
       ? b.escolha
       : (funcoes.find((f) => f.casos.length) || funcoes[0])?.nome || '';
-    definir({ bigO: { ...b, funcoes, escolha } });
+    // as funções marcadas para comparar: as que ainda existem, ou todas as que dá para medir
+    const mediveis = funcoes.filter((f) => f.casos.length).map((f) => f.nome);
+    const ficam = mediveis.filter((n) => b.comparar.nomes.includes(n));
+    const nomes = ficam.length ? ficam : mediveis.slice(0, MAXIMO_COMPARAR);
+    definir({ bigO: { ...b, funcoes, escolha, comparar: { ...b.comparar, nomes } } });
   } catch {
     // o núcleo auxiliar reinicia sozinho; a lista fica como estava
   }
@@ -2305,6 +2344,69 @@ export async function listarComplexidade() {
 
 export function escolherFuncaoBigO(nome: string) {
   definir((s) => ({ bigO: { ...s.bigO, escolha: nome } }));
+}
+
+/** Quantas funções cabem lado a lado no gráfico da comparação. */
+export const MAXIMO_COMPARAR = 6;
+
+export function escolherModoBigO(modo: 'uma' | 'comparar') {
+  definir((s) => ({ bigO: { ...s.bigO, modo } }));
+}
+
+/** Marca ou desmarca uma função na comparação, mantendo a ordem do arquivo. */
+export function alternarComparacaoBigO(nome: string) {
+  definir((s) => {
+    const cmp = s.bigO.comparar;
+    const marcada = cmp.nomes.includes(nome);
+    if (!marcada && cmp.nomes.length >= MAXIMO_COMPARAR) return {};
+    const nomes = s.bigO.funcoes.map((f) => f.nome).filter((n) => (n === nome ? !marcada : cmp.nomes.includes(n)));
+    return { bigO: { ...s.bigO, comparar: { ...cmp, nomes } } };
+  });
+}
+
+export function escolherCasoComparacao(caso: string) {
+  definir((s) => ({ bigO: { ...s.bigO, comparar: { ...s.bigO.comparar, caso } } }));
+}
+
+/** O caso de uma função na comparação: o escolhido, se ela aceita; se não, o único que ela tem. */
+export function casoNaComparacao(f: FuncaoBigO, caso: string) {
+  return f.casos.some((k) => k.chave === caso) ? caso : f.casos[0]?.chave ?? '';
+}
+
+/** Mede as funções marcadas, uma de cada vez, com a mesma entrada. */
+export async function medirComparacao() {
+  const b = ler().bigO;
+  const fs = b.funcoes.filter((f) => f.casos.length && b.comparar.nomes.includes(f.nome));
+  if (!fs.length || ler().rodando) return;
+  const p = atual();
+  if (!p) return;
+  salvarAgora();
+  const projeto = GP().paraVm(p, p.ativo);
+  const caso = b.comparar.caso;
+  const casos = Object.fromEntries(fs.map((f) => [f.nome, casoNaComparacao(f, caso)]));
+  definir({ bigO: { ...b, comparar: { ...b.comparar, medidas: {}, casos, medindo: fs[0].nome, erro: '', desatualizado: false } } });
+  const mudar = (m: Partial<ComparacaoBigO>) => definir((s) => ({ bigO: { ...s.bigO, comparar: { ...s.bigO.comparar, ...m } } }));
+  definirRodando(true, `Medindo ${fs.length} funções...`);
+  try {
+    for (const [i, f] of fs.entries()) {
+      mudar({ medindo: f.nome });
+      situacao(`Medindo ${f.nome} (${i + 1} de ${fs.length})...`);
+      const r = await execucao.chamar('complexidadeMedir', projeto, f.nome, casos[f.nome]);
+      const erro = r.erro || (!r.pontos ? r.diagnosticos?.[0]?.mensagem || 'o programa não compilou' : '');
+      if (erro) {
+        mudar({ medindo: null, erro: `${f.nome}: ${erro}` });
+        definirRodando(false, `Não consegui medir ${f.nome}.`, 'ruim');
+        return;
+      }
+      definir((s) => ({ bigO: { ...s.bigO, comparar: { ...s.bigO.comparar, medidas: { ...s.bigO.comparar.medidas, [f.nome]: r as MedidaBigO } } } }));
+    }
+    mudar({ medindo: null });
+    definirRodando(false, `Comparação de ${fs.length} funções pronta.`, 'bom');
+  } catch (e) {
+    mudar({ medindo: null });
+    if ((e as ErroParado).parado) definirRodando(false, 'Medida interrompida.');
+    else definirRodando(false, `Falha: ${(e as Error).message}`, 'ruim');
+  }
 }
 
 /** Mede a função escolhida nos casos que ela aceita, um de cada vez, para o painel ir enchendo. */

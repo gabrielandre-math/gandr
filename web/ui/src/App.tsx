@@ -12,6 +12,7 @@ import { Paineis } from './paineis/Paineis';
 import { Rodape } from './componentes/Rodape';
 import { Dialogos } from './componentes/Dialogos';
 import { Paleta } from './componentes/Paleta';
+import { Simbolos } from './componentes/Simbolos';
 import { Guia } from './componentes/Guia';
 import { CascaAprender } from './aprender/Casca';
 import { FaixaProva } from './componentes/FaixaProva';
@@ -32,7 +33,19 @@ function useAtalhos() {
         definir({ paleta: !ler().paleta });
         return;
       }
-      if (ler().dialogo || ler().confirmacao || ler().paleta) return;
+      if (ler().dialogo || ler().confirmacao || ler().paleta || ler().simbolos) return;
+      // Ctrl/Cmd+F12: a estrutura do arquivo aberto
+      if (mod && e.key === 'F12' && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        c.abrirSimbolos('arquivo');
+        return;
+      }
+      // Ctrl/Cmd+Alt+Shift+N: símbolo do projeto (o mesmo do Shift duas vezes)
+      if (mod && e.altKey && e.shiftKey && e.code === 'KeyN') {
+        e.preventDefault();
+        c.abrirSimbolos('projeto');
+        return;
+      }
       if (mod && e.key === 'Enter') {
         e.preventDefault();
         if (e.shiftKey) c.passoAPasso();
@@ -79,8 +92,29 @@ function useAtalhos() {
         e.preventDefault();
       }
     };
+    // Shift duas vezes, sozinho e rápido, procura um símbolo no projeto inteiro (como no Rider)
+    let ultimoShift = 0;
+    let outraTecla = false;
+    const aoApertar = (e: KeyboardEvent) => {
+      if (e.key !== 'Shift') outraTecla = true;
+      else if (!e.repeat) outraTecla = false;
+    };
+    const aoSoltar = (e: KeyboardEvent) => {
+      if (e.key !== 'Shift' || outraTecla) return;
+      const agora = performance.now();
+      if (agora - ultimoShift < 380) {
+        ultimoShift = 0;
+        if (!ler().dialogo && !ler().confirmacao && !ler().paleta) c.abrirSimbolos('projeto');
+      } else ultimoShift = agora;
+    };
     window.addEventListener('keydown', aoTeclar);
-    return () => window.removeEventListener('keydown', aoTeclar);
+    window.addEventListener('keydown', aoApertar, true);
+    window.addEventListener('keyup', aoSoltar, true);
+    return () => {
+      window.removeEventListener('keydown', aoTeclar);
+      window.removeEventListener('keydown', aoApertar, true);
+      window.removeEventListener('keyup', aoSoltar, true);
+    };
   }, []);
 }
 
@@ -164,6 +198,7 @@ export function App() {
       </div>
       <Dialogos />
       <Paleta />
+      <Simbolos />
       <Guia />
       <CascaAprender />
       <Toaster theme={tema === 'escuro' ? 'dark' : 'light'} position="bottom-right" offset={44} toastOptions={{ className: 'torrada' }} />
