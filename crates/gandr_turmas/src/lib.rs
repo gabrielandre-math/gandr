@@ -30,6 +30,7 @@ pub mod backup;
 pub mod banco;
 pub mod config;
 pub mod contas;
+pub mod demonstracao;
 pub mod email;
 pub mod http;
 pub mod instituicoes;

@@ -1,0 +1,60 @@
+# Exercício das notas da turma. As respostas em respostas/ servem para o
+# detector de semelhança (veja modelo.gandr) e para a turma de demonstração:
+#   gandr corrigir exercicio.toml respostas/
+#   gandr turmas demonstracao --config turmas.toml --professor ana@faculdade.br
+
+titulo = "Média, maior nota e quantos ficaram acima"
+nivel = "algoritmos1"
+
+enunciado = """
+# Média, maior nota e quantos ficaram acima
+
+Leia um inteiro `n` (pelo menos 1) e, em seguida, as `n` notas da turma, uma
+por linha (números reais). Escreva três linhas:
+
+    média: <a média das notas>
+    maior: <a maior nota>
+    acima da média: <quantas notas ficaram acima da média>
+
+| Entrada                 | Saída                                          |
+|-------------------------|------------------------------------------------|
+| 4, 7.5, 8, 6 e 9.5      | média: 7.75, maior: 9.5, acima da média: 2     |
+"""
+
+arquivo_inicial = """
+var n = leia.inteiro()
+var notas: real[] = []
+para i de 1 até n {
+    notas.adicionar(leia.real())
+}
+// escreva a média, a maior nota e quantas ficaram acima da média
+"""
+
+limite_passos = 100000
+
+[[teste]]
+nome = "quatro notas"
+entrada = "4\n7.5\n8\n6\n9.5\n"
+saida = "média: 7.75\nmaior: 9.5\nacima da média: 2\n"
+
+[[teste]]
+nome = "uma nota só"
+entrada = "1\n5\n"
+saida = "média: 5.0\nmaior: 5.0\nacima da média: 0\n"
+
+[[teste]]
+nome = "notas iguais"
+entrada = "3\n6\n6\n6\n"
+saida = "média: 6.0\nmaior: 6.0\nacima da média: 0\n"
+
+[[teste]]
+nome = "uma nota bem acima"
+entrada = "4\n5\n6\n7\n10\n"
+saida = "média: 7.0\nmaior: 10.0\nacima da média: 1\n"
+oculto = true
+
+[[teste]]
+nome = "com zero"
+entrada = "5\n10\n0\n8\n2\n5\n"
+saida = "média: 5.0\nmaior: 10.0\nacima da média: 2\n"
+oculto = true

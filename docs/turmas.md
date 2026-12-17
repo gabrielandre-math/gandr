@@ -63,6 +63,45 @@ do servidor e vale por uma hora:
 gandr turmas senha --config turmas.toml --email ana@faculdade.br
 ```
 
+## Turma de demonstração
+
+Para ver as telas cheias antes de ter uma turma de verdade, monte a turma de
+demonstração. O dono é um professor que já tem conta:
+
+```sh
+gandr turmas demonstracao --config turmas.toml --professor ana@faculdade.br
+```
+
+Ela se chama "Algoritmos I, turma A (demonstração)" e usa os exercícios de
+`exemplos/exercicios` (soma, prova_maior e notas), copiados para a pasta da
+turma. Rode o comando da raiz do repositório ou diga a pasta em
+`--exercicios`. Vêm 16 alunos fictícios e três atividades:
+
+- **Lista 1, soma de uma lista:** encerrada, 3 tentativas e 20% de desconto
+  no atraso. Tem respostas certas, erros de compilação, laço infinito, função
+  proibida, segundas tentativas e uma entrega atrasada;
+- **Prova 1, maior número:** peso 2, com 15 alunos, uma falta, tentativa de
+  colar e saída da janela;
+- **Lista 2, média da turma:** aberta, com algumas entregas e alunos travados
+  no mesmo erro.
+
+As entregas passam pelo mesmo corretor do servidor. Também ficam notas dadas
+à mão com o histórico, dicas e o registro da turma.
+
+Os alunos entram com os e-mails `@demonstracao.invalid` que o comando mostra
+e com uma senha que ele sorteia e imprime só nesse modo; o domínio
+`.invalid` nunca recebe e-mail. Rodar de novo troca a demonstração anterior
+por uma nova (com outra senha), sem duplicar. Para só apagar:
+
+```sh
+gandr turmas demonstracao --config turmas.toml --apagar
+```
+
+O comando só mexe na turma com "(demonstração)" no título e nas contas
+`@demonstracao.invalid`, e se recusa a apagar se alguém de verdade entrou
+nela. Se o servidor já estava rodando, suba de novo para ele ler os
+exercícios da turma.
+
 ## Turmas
 
 O professor cria a turma com nome, disciplina e período. Ela já sai com um

@@ -278,3 +278,180 @@ fn exemplo_local_sobe_na_raiz_do_repositorio() {
     assert!(texto(&errado).contains("http://"), "{}", texto(&errado));
     let _ = std::fs::remove_dir_all(&p);
 }
+
+/// `demonstracao` monta a turma cheia, roda de novo sem duplicar, deixa a
+/// turma de verdade do professor como está, o aluno entra com a senha
+/// impressa e `--apagar` limpa só o que é da demonstração.
+#[test]
+fn demonstracao_roda_de_novo_sem_duplicar_e_apaga() {
+    use gandr_turmas::banco::Banco;
+    let p = pasta("demonstracao");
+    let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let exemplo = gandr()
+        .args(["turmas", "exemplo", "--endereco", "http://localhost:8099"])
+        .output()
+        .unwrap();
+    let exercicios = repo.join("exemplos/exercicios");
+    let toml = String::from_utf8(exemplo.stdout).unwrap().replace(
+        "exemplos/exercicios/soma/exercicio.toml",
+        &exercicios.join("soma/exercicio.toml").display().to_string(),
+    );
+    let config = p.join("turmas.toml");
+    std::fs::write(&config, toml).unwrap();
+    let demonstracao = |extra: &[&str]| {
+        gandr()
+            .args(["turmas", "demonstracao", "--config"])
+            .arg(&config)
+            .arg("--exercicios")
+            .arg(&exercicios)
+            .args(extra)
+            .output()
+            .unwrap()
+    };
+
+    let sem_conta = demonstracao(&["--professor", "gab@teste.br"]);
+    assert!(!sem_conta.status.success());
+    assert!(
+        texto(&sem_conta).contains("gandr turmas professor"),
+        "{}",
+        texto(&sem_conta)
+    );
+    let criar = gandr()
+        .args(["turmas", "professor", "--config"])
+        .arg(&config)
+        .args(["--nome", "Gabriel André", "--email", "gab@teste.br"])
+        .output()
+        .unwrap();
+    assert!(criar.status.success(), "{}", texto(&criar));
+
+    // uma turma de verdade do professor, com um aluno de verdade
+    let real = {
+        let b = Banco::abrir_dados(&p.join("dados")).unwrap();
+        let (prof, _) = b.conta_por_email("gab@teste.br").unwrap();
+        let t = b
+            .criar_turma("Estruturas de Dados", None, None, &prof, 1)
+            .unwrap();
+        let id = b
+            .criar_conta("Paula Neri", "paula@escola.br", "aluno", None, 1)
+            .unwrap();
+        let paula = b.conta(id).unwrap();
+        assert!(b.entrar_na_turma(&t.id, &paula, "aluno", None, 1).unwrap());
+        t.id
+    };
+
+    let primeira = demonstracao(&["--professor", "gab@teste.br"]);
+    assert!(primeira.status.success(), "{}", texto(&primeira));
+    let saida = texto(&primeira);
+    assert!(
+        saida.contains("16 alunos, 3 atividades, 42 entregas"),
+        "{saida}"
+    );
+    assert!(saida.contains("ana.souza@demonstracao.invalid"), "{saida}");
+    let senha_velha = saida
+        .split("senha dos alunos da demonstração: ")
+        .nth(1)
+        .and_then(|r| r.lines().next())
+        .unwrap()
+        .to_string();
+    let segunda = demonstracao(&["--professor", "gab@teste.br"]);
+    assert!(segunda.status.success(), "{}", texto(&segunda));
+    let saida = texto(&segunda);
+    assert!(
+        saida.contains("a demonstração anterior foi apagada"),
+        "{saida}"
+    );
+    let senha = saida
+        .split("senha dos alunos da demonstração: ")
+        .nth(1)
+        .and_then(|r| r.lines().next())
+        .unwrap()
+        .to_string();
+    assert_ne!(senha, senha_velha);
+    {
+        let b = Banco::abrir_dados(&p.join("dados")).unwrap();
+        let demo = b.turmas_de_demonstracao().unwrap();
+        assert_eq!(demo.len(), 1, "{demo:?}");
+        assert_eq!(b.membros(&demo[0]).len(), 17);
+        assert_eq!(b.membros(&real).len(), 2);
+        let pastas: Vec<_> = std::fs::read_dir(p.join("dados/exercicios"))
+            .unwrap()
+            .flatten()
+            .collect();
+        assert_eq!(pastas.len(), 1);
+    }
+
+    // o aluno entra com a senha impressa
+    let mut filho = gandr()
+        .args(["turmas", "servir", "--config"])
+        .arg(&config)
+        .args(["--escutar", "127.0.0.1:0"])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut leitor = BufReader::new(filho.stdout.take().unwrap());
+    let mut linha = String::new();
+    leitor.read_line(&mut linha).unwrap();
+    std::thread::spawn(move || std::io::copy(&mut leitor, &mut std::io::sink()));
+    let endereco = linha
+        .split("http://")
+        .nth(1)
+        .and_then(|r| r.split_whitespace().next())
+        .unwrap_or_else(|| panic!("saída inesperada: {linha:?}"))
+        .to_string();
+    let entrar = |senha: &str| {
+        gandr_turmas::http::requisitar(
+            "POST",
+            &format!("http://{endereco}/conta/api/entrar"),
+            &[("content-type", "application/json")],
+            format!(r#"{{"email":"isabela.costa@demonstracao.invalid","senha":"{senha}"}}"#)
+                .as_bytes(),
+        )
+        .unwrap()
+    };
+    let velha = entrar(&senha_velha);
+    let r = entrar(&senha);
+    let cookie = r
+        .cabecalho("Set-Cookie")
+        .and_then(|c| c.split(';').next())
+        .unwrap_or_default()
+        .to_string();
+    let turmas = gandr_turmas::http::requisitar(
+        "GET",
+        &format!("http://{endereco}/conta/api/turmas"),
+        &[("cookie", &cookie)],
+        &[],
+    );
+    let _ = filho.kill();
+    let _ = filho.wait();
+    assert_eq!(velha.status, 401);
+    assert_eq!(r.status, 200, "{}", r.corpo_texto());
+    let turmas = turmas.unwrap().corpo_texto();
+    assert!(
+        turmas.contains("Algoritmos I, turma A (demonstração)"),
+        "{turmas}"
+    );
+
+    let apagar = demonstracao(&["--apagar"]);
+    assert!(apagar.status.success(), "{}", texto(&apagar));
+    assert!(
+        texto(&apagar).contains("1 turma(s) e 16 conta(s)"),
+        "{}",
+        texto(&apagar)
+    );
+    let b = Banco::abrir_dados(&p.join("dados")).unwrap();
+    assert!(b.turmas_de_demonstracao().unwrap().is_empty());
+    assert!(b
+        .conta_por_email("ana.souza@demonstracao.invalid")
+        .is_none());
+    assert_eq!(b.membros(&real).len(), 2);
+    assert!(b.conta_por_email("gab@teste.br").is_some());
+    assert_eq!(
+        std::fs::read_dir(p.join("dados/exercicios"))
+            .unwrap()
+            .count(),
+        0
+    );
+    drop(b);
+    let _ = std::fs::remove_dir_all(&p);
+}
