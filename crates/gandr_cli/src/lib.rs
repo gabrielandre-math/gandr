@@ -8,6 +8,7 @@ use gandr_diagnosticos::{
 };
 use gandr_semantica::{Contexto, METODOS};
 use gandr_sintaxe::ast::{InstrK, Programa as Arvore};
+use gandr_vm::Txt;
 use gandr_vm::{Ambiente, Captura, ErroExec, Valor, Vm};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -52,18 +53,18 @@ pub struct Compilado {
     /// Avisos e dicas (não impedem a execução).
     pub avisos: Vec<Diagnostico>,
     /// Nome de cada global (para os retratos da memória).
-    pub nomes_globais: Vec<Option<Rc<str>>>,
+    pub nomes_globais: Vec<Option<Txt>>,
 }
 
 /// Nomes das globais que o aluno declarou, na ordem dos índices.
-pub fn nomes_globais(ctx: &Contexto) -> Vec<Option<Rc<str>>> {
+pub fn nomes_globais(ctx: &Contexto) -> Vec<Option<Txt>> {
     ctx.globais
         .iter()
         .map(|g| {
             if g.nome.is_empty() || g.nome.starts_with('(') {
                 None
             } else {
-                Some(Rc::from(g.nome.as_str()))
+                Some(Txt::from(g.nome.as_str()))
             }
         })
         .collect()
@@ -284,19 +285,19 @@ pub struct Projeto {
     pub protos: Vec<Rc<Proto>>,
     pub nglobais: usize,
     pub avisos: Vec<Diagnostico>,
-    pub nomes_globais: Vec<Option<Rc<str>>>,
+    pub nomes_globais: Vec<Option<Txt>>,
     /// Módulos pedidos por `importar("nome")`.
     pub dinamicos: Vec<Dinamico>,
 }
 
 /// Um módulo que `importar("nome")` pode pedir durante a execução.
 pub struct Dinamico {
-    chave: Rc<str>,
-    nome: Rc<str>,
+    chave: Txt,
+    nome: Txt,
     /// Índice do proto do módulo em `Projeto::protos`.
     proto: usize,
     so_dinamico: bool,
-    exportados: Vec<(Rc<str>, u32)>,
+    exportados: Vec<(Txt, u32)>,
 }
 
 /// Os módulos de `importar("nome")`, com o que a execução precisa deles.
@@ -306,8 +307,8 @@ fn modulos_dinamicos(modulos: &[Modulo], ctx: &Contexto) -> Vec<Dinamico> {
         .enumerate()
         .filter(|(_, m)| m.alvo_dinamico)
         .map(|(i, m)| Dinamico {
-            chave: Rc::from(m.chave.as_str()),
-            nome: Rc::from(
+            chave: Txt::from(m.chave.as_str()),
+            nome: Txt::from(
                 m.fonte
                     .nome
                     .rsplit('/')
@@ -320,7 +321,7 @@ fn modulos_dinamicos(modulos: &[Modulo], ctx: &Contexto) -> Vec<Dinamico> {
             exportados: ctx
                 .modulos
                 .get(&m.chave)
-                .map(|e| e.iter().map(|(n, g)| (Rc::from(n.as_str()), *g)).collect())
+                .map(|e| e.iter().map(|(n, g)| (Txt::from(n.as_str()), *g)).collect())
                 .unwrap_or_default(),
         })
         .collect()

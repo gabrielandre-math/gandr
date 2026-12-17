@@ -124,7 +124,7 @@ pub fn soltar(v: Valor) {
         Valor::Dicionario(x) | Valor::Conjunto(x) if Rc::strong_count(x) == 1 => {
             soltar_todos(vec![v])
         }
-        Valor::Tupla(x) if Rc::strong_count(x) == 1 => soltar_todos(vec![v]),
+        Valor::Tupla(x) if crate::Fina::contagem(x) == 1 => soltar_todos(vec![v]),
         Valor::Celula(x) if Rc::strong_count(x) == 1 => soltar_todos(vec![v]),
         Valor::Vetor(_)
         | Valor::Dicionario(_)
@@ -151,7 +151,7 @@ fn unico(v: &Valor) -> bool {
         Valor::Celula(x) => Rc::strong_count(x) == 1,
         Valor::Funcao(x) => Rc::strong_count(x) == 1,
         Valor::Memo(x) => Rc::strong_count(x) == 1,
-        Valor::Tupla(x) => Rc::strong_count(x) == 1,
+        Valor::Tupla(x) => crate::Fina::contagem(x) == 1,
         Valor::Iter(x) => Rc::strong_count(x) == 1,
         _ => true,
     }
@@ -188,7 +188,7 @@ fn desmontar(v: Valor) {
     };
     let mut v = v;
     let mais: Vec<Valor> = match &mut v {
-        Valor::Tupla(t) => match Rc::get_mut(t) {
+        Valor::Tupla(t) => match crate::Fina::get_mut(t) {
             Some(itens) => itens
                 .iter_mut()
                 .map(|x| std::mem::replace(x, Valor::Nulo))

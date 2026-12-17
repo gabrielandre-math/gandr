@@ -9,8 +9,11 @@ pub mod ambiente;
 pub mod coletor;
 pub mod desenho;
 pub mod dispersao;
+pub mod fina;
 pub mod memoria;
 pub mod nativo;
+pub use fina::Fina;
+pub use gandr_bytecode::Txt;
 pub use nativo::ValorNativo;
 pub mod desestruturar;
 pub mod exatos;
@@ -523,7 +526,7 @@ pub struct Vm {
     /// Contadores de operações (para `medir` e o corretor).
     pub contadores: Contadores,
     /// Nome de cada global que o aluno declarou (para os retratos da memória).
-    pub nomes_globais: Vec<Option<Rc<str>>>,
+    pub nomes_globais: Vec<Option<Txt>>,
     /// Máximo de bytes que o programa pode ocupar além do que já estava em uso
     /// quando a execução começou (None: sem limite). Erro E3023.
     pub limite_memoria: Option<usize>,
@@ -542,10 +545,10 @@ pub struct Vm {
     /// corretor só adianta o relógio): contam para o limite de tempo.
     dormido: std::time::Duration,
     /// Módulos que `importar("nome")` pode pedir, pela chave do carregador.
-    pub modulos_dinamicos: HashMap<Rc<str>, modulos::ModuloDinamico>,
+    pub modulos_dinamicos: HashMap<Txt, modulos::ModuloDinamico>,
     /// Destaques guardados por `destacar(estrutura, rótulo, valor)` para o
     /// próximo desenho da estrutura.
-    pub destaques: Vec<(Valor, Rc<str>, Valor)>,
+    pub destaques: Vec<(Valor, Txt, Valor)>,
     /// Valor de `contadores.passos` em que a próxima instrução precisa do
     /// caminho lento (coletor, limites, observador, limite de passos). Zero
     /// obriga a próxima instrução a passar por ele e a recalcular.
@@ -1973,7 +1976,7 @@ impl Vm {
                     let a = self.pop();
                     match (a, b) {
                         (Valor::Inteiro(a), Valor::Inteiro(b)) => {
-                            self.pilha.push(Valor::Intervalo(a, b, inc))
+                            self.pilha.push(Valor::intervalo(a, b, inc))
                         }
                         (a, b) => erro!(ErroExec::new_tipo(format!(
                             "intervalos são de inteiros, não de {} e {}",
@@ -2246,7 +2249,7 @@ impl Vm {
                                 .collect(),
                             0,
                         ),
-                        Valor::Intervalo(a, b, inc) => Iterador::Intervalo(a, b, inc),
+                        Valor::Intervalo(ref f) => Iterador::Intervalo(f.0, f.1, f.2),
                         Valor::Extra(ref e) if matches!(**e, extra::Extra::Passo(_)) => {
                             match &**e {
                                 extra::Extra::Passo(p) => Iterador::Passo(*p, 0),
@@ -2589,10 +2592,10 @@ impl Drop for Vm {
     }
 }
 
-fn texto_constante(proto: &Proto, c: u32) -> Rc<str> {
+fn texto_constante(proto: &Proto, c: u32) -> Txt {
     match &proto.constantes[c as usize] {
         Constante::Texto(t) => t.clone(),
-        _ => Rc::from(""),
+        _ => Txt::from(""),
     }
 }
 
@@ -2795,8 +2798,11 @@ pub fn contem(colecao: &Valor, item: &Valor) -> Resultado<bool> {
         Valor::Dicionario(d) | Valor::Conjunto(d) => {
             Chave::de(item).is_some_and(|k| d.borrow().contem(&k))
         }
-        Valor::Intervalo(a, b, inc) => match item {
-            Valor::Inteiro(n) => *n >= *a && if *inc { *n <= *b } else { *n < *b },
+        Valor::Intervalo(f) => match item {
+            Valor::Inteiro(n) => {
+                let (a, b, inc) = **f;
+                *n >= a && if inc { *n <= b } else { *n < b }
+            }
             _ => false,
         },
         Valor::Extra(e) => match (&**e, item) {

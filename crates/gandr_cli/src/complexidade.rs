@@ -20,6 +20,7 @@ use gandr_sintaxe::ast::{
     Arg, Bloco, CorpoFuncao, Expr, ExprK, Funcao, Instr, InstrK, OpBin, Param, Programa, TipoAst,
 };
 use gandr_vm::relogio::Instante as Instant;
+use gandr_vm::Txt;
 use gandr_vm::{Captura, Contadores, Controle, Valor, Vm};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -1209,11 +1210,11 @@ fn argumentos(f: &FuncaoMedivel, n: i64, caso: Caso) -> Vec<Valor> {
 }
 
 /// Por função: operações próprias, com as chamadas e quantas chamadas.
-type Totais = Rc<RefCell<HashMap<Rc<str>, (Contadores, Contadores, u64)>>>;
+type Totais = Rc<RefCell<HashMap<Txt, (Contadores, Contadores, u64)>>>;
 
 /// Atribui as operações a cada função do programa chamada.
 struct Perfil {
-    pilha: Vec<(Rc<str>, Contadores, Contadores)>,
+    pilha: Vec<(Txt, Contadores, Contadores)>,
     totais: Totais,
 }
 
@@ -1332,7 +1333,7 @@ pub fn medir(
         };
     let totais: Totais = Rc::default();
     let mut pontos: Vec<Ponto> = Vec::new();
-    let mut por_ponto: Vec<HashMap<Rc<str>, (Contadores, Contadores, u64)>> = Vec::new();
+    let mut por_ponto: Vec<HashMap<Txt, (Contadores, Contadores, u64)>> = Vec::new();
     let mut parada = None;
     for &n in tamanhos {
         if let Some(ultimo) = pontos.last() {
@@ -1420,7 +1421,7 @@ pub fn medir(
         por_ponto.push(totais.borrow().clone());
     }
     // por função, na ordem do mais pesado no último ponto
-    let mut nomes: Vec<Rc<str>> = Vec::new();
+    let mut nomes: Vec<Txt> = Vec::new();
     for m in &por_ponto {
         for k in m.keys() {
             if !nomes.contains(k) {
@@ -1431,7 +1432,7 @@ pub fn medir(
     let mut por_funcao: Vec<PorFuncao> = nomes
         .iter()
         .map(|k| {
-            let pega = |m: &HashMap<Rc<str>, (Contadores, Contadores, u64)>, i: usize| {
+            let pega = |m: &HashMap<Txt, (Contadores, Contadores, u64)>, i: usize| {
                 m.get(k).map_or(0, |e| match i {
                     0 => operacoes(&e.0),
                     1 => operacoes(&e.1),

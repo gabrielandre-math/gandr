@@ -16,7 +16,7 @@ pub(crate) fn nativo<T: 'static>(
     args: &[Valor],
     i: usize,
     o_que: &str,
-) -> Resultado<Rc<dyn ValorNativo>> {
+) -> Resultado<Rc<Box<dyn ValorNativo>>> {
     match args.get(i) {
         Some(Valor::Nativo(n)) if n.como_any().is::<T>() => Ok(n.clone()),
         Some(v) => Err(ErroExec::new_tipo(format!(
@@ -302,5 +302,5 @@ impl ValorNativo for FracaoV {
 }
 
 pub(crate) fn valor<T: ValorNativo + 'static>(x: T) -> Valor {
-    Valor::Nativo(Rc::new(x))
+    Valor::nativo(x)
 }
