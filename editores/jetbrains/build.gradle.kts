@@ -51,7 +51,7 @@ intellijPlatform {
     buildSearchableOptions = false
 
     pluginConfiguration {
-        id = "gandr.intellij"
+        id = providers.gradleProperty("idPlugin")
         name = "Gandr"
         version = providers.gradleProperty("versaoPlugin")
         ideaVersion {
@@ -109,6 +109,14 @@ tasks {
         // pasta do sistema da IDE ao iniciar (o TextMate lê pastas, não .jar)
         from(pacoteTextMate) {
             into("textmate/gandr")
+        }
+    }
+
+    test {
+        testLogging {
+            events("passed", "skipped", "failed")
+            showStandardStreams = true
+            exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
         }
     }
 
