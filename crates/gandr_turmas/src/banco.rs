@@ -1,8 +1,8 @@
 //! Os dados da plataforma de turmas, num arquivo SQLite no servidor da
 //! faculdade (`dados/turmas.sqlite`). Nada sai da máquina.
 //!
-//! - `turma`: uma turma da plataforma do Gandr ou um curso de uma plataforma
-//!   LTI (o `context`);
+//! - `turma`: uma turma da plataforma do Gandr (as antigas, de antes das
+//!   contas, continuam no arquivo, só para consulta);
 //! - `pessoa`: quem está na turma, com o papel (aluno ou professor); nas
 //!   turmas do Gandr o usuário é `conta:<id>`;
 //! - `abertura`: a primeira e a última vez que cada aluno abriu cada exercício;
@@ -10,6 +10,8 @@
 //! - `evento`: cada execução no editor, com o código do erro e a linha;
 //! - `dica`: o recado que o professor mandou para quem está travado;
 //! - `prova` e `prova_aluno`: a janela, as regras e o que cada aluno fez;
+//! - `atividade`: o exercício ou a prova publicada para a turma, com as
+//!   datas, a nota máxima e as tentativas (ver o módulo `atividades`);
 //! - `conta`, `sessao`, `convite` e `link_senha`: as contas da plataforma
 //!   (ver o módulo `contas`);
 //! - `codigo_turma`: o código de entrada de cada turma da plataforma (as
@@ -58,8 +60,9 @@ CREATE TABLE IF NOT EXISTS entrega (
     maximo REAL NOT NULL,
     resumo TEXT NOT NULL,
     detalhes TEXT NOT NULL,
-    enviada INTEGER NOT NULL,
-    prova INTEGER
+    prova INTEGER,
+    atividade INTEGER,
+    nota_final REAL
 );
 CREATE INDEX IF NOT EXISTS entrega_turma ON entrega (turma, exercicio, usuario);
 CREATE TABLE IF NOT EXISTS evento (
@@ -145,6 +148,22 @@ CREATE TABLE IF NOT EXISTS codigo_turma (
     expira INTEGER NOT NULL,
     ativo INTEGER NOT NULL DEFAULT 1
 );
+CREATE TABLE IF NOT EXISTS atividade (
+    id INTEGER PRIMARY KEY,
+    turma TEXT NOT NULL,
+    exercicio TEXT,
+    prova INTEGER,
+    titulo TEXT NOT NULL,
+    abre INTEGER,
+    prazo INTEGER,
+    nota_maxima REAL NOT NULL,
+    tentativas INTEGER NOT NULL,
+    aceita_atraso INTEGER NOT NULL,
+    desconto INTEGER NOT NULL,
+    criada INTEGER NOT NULL,
+    criador INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS atividade_turma ON atividade (turma);
 CREATE TABLE IF NOT EXISTS chave_app (
     resumo TEXT PRIMARY KEY,
     turma TEXT NOT NULL,
@@ -166,8 +185,11 @@ pub struct NovaEntrega<'a> {
     pub maximo: f64,
     pub resumo: &'a str,
     pub detalhes: &'a Json,
-    pub enviada: bool,
     pub prova: Option<i64>,
+    /// A atividade da entrega (as de versões antigas não têm).
+    pub atividade: Option<i64>,
+    /// A nota na escala da atividade, com o desconto do atraso.
+    pub nota_final: Option<f64>,
 }
 
 /// Uma prova.
@@ -233,19 +255,33 @@ const COLUNAS_NOVAS: &[(&str, &str, &str)] = &[
     ("convite", "email", "TEXT"),
     ("convite", "nome", "TEXT"),
     ("convite", "matricula", "TEXT"),
+    ("entrega", "atividade", "INTEGER"),
+    ("entrega", "nota_final", "REAL"),
 ];
+
+/// Colunas que saíram: a `enviada` da entrega dizia se a nota tinha ido ao
+/// livro de notas de uma plataforma de fora.
+const COLUNAS_QUE_SAIRAM: &[(&str, &str)] = &[("entrega", "enviada")];
+
+fn tem_coluna(c: &Connection, tabela: &str, coluna: &str) -> Result<bool, String> {
+    c.prepare(&format!("PRAGMA table_info({tabela})"))
+        .and_then(|mut q| {
+            let nomes = q.query_map([], |r| r.get::<_, String>(1))?;
+            Ok(nomes.filter_map(Result::ok).any(|n| n == coluna))
+        })
+        .map_err(erro)
+}
 
 fn migrar(c: &Connection) -> Result<(), String> {
     for (tabela, coluna, tipo) in COLUNAS_NOVAS {
-        let existe = c
-            .prepare(&format!("PRAGMA table_info({tabela})"))
-            .and_then(|mut q| {
-                let nomes = q.query_map([], |r| r.get::<_, String>(1))?;
-                Ok(nomes.filter_map(Result::ok).any(|n| n == *coluna))
-            })
-            .map_err(erro)?;
-        if !existe {
+        if !tem_coluna(c, tabela, coluna)? {
             c.execute_batch(&format!("ALTER TABLE {tabela} ADD COLUMN {coluna} {tipo}"))
+                .map_err(erro)?;
+        }
+    }
+    for (tabela, coluna) in COLUNAS_QUE_SAIRAM {
+        if tem_coluna(c, tabela, coluna)? {
+            c.execute_batch(&format!("ALTER TABLE {tabela} DROP COLUMN {coluna}"))
                 .map_err(erro)?;
         }
     }
@@ -273,7 +309,7 @@ impl Banco {
     }
 
     /// O banco da pasta `dados` do servidor (`turmas.sqlite`). O
-    /// `painel.sqlite` de antes, do tempo do LTI, muda de nome na primeira vez.
+    /// `painel.sqlite` de versões antigas muda de nome na primeira vez.
     pub fn abrir_dados(pasta: &Path) -> Result<Banco, String> {
         let novo = pasta.join("turmas.sqlite");
         let velho = pasta.join("painel.sqlite");
@@ -328,11 +364,29 @@ impl Banco {
         linhas.collect::<Result<Vec<_>, _>>().map_err(erro)
     }
 
-    // ----- lançamentos ------------------------------------------------------------------
+    // ----- pessoas e aberturas -----------------------------------------------------------
+
+    /// A primeira e a última vez que o aluno abriu o exercício.
+    pub fn registrar_abertura(
+        &self,
+        turma: &str,
+        usuario: &str,
+        exercicio: &str,
+        agora: i64,
+    ) -> Result<(), String> {
+        self.c()
+            .execute(
+                "INSERT INTO abertura (turma, usuario, exercicio, primeira, ultima) VALUES (?1, ?2, ?3, ?4, ?4)
+                 ON CONFLICT(turma, usuario, exercicio) DO UPDATE SET ultima = excluded.ultima",
+                params![turma, usuario, exercicio, agora],
+            )
+            .map_err(erro)?;
+        Ok(())
+    }
 
     /// Registra a turma, a pessoa e (para alunos) a abertura do exercício.
     #[allow(clippy::too_many_arguments)]
-    pub fn registrar_lancamento(
+    pub fn registrar_pessoa(
         &self,
         turma: &str,
         plataforma: &str,
@@ -382,8 +436,8 @@ impl Banco {
     pub fn gravar_entrega(&self, e: &NovaEntrega) -> Result<i64, String> {
         let c = self.c();
         c.execute(
-            "INSERT INTO entrega (turma, usuario, exercicio, quando, codigo, nota, maximo, resumo, detalhes, enviada, prova)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+            "INSERT INTO entrega (turma, usuario, exercicio, quando, codigo, nota, maximo, resumo, detalhes, prova, atividade, nota_final)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
             params![
                 e.turma,
                 e.usuario,
@@ -394,8 +448,9 @@ impl Banco {
                 e.maximo,
                 e.resumo,
                 e.detalhes.escrever(),
-                e.enviada,
-                e.prova
+                e.prova,
+                e.atividade,
+                e.nota_final
             ],
         )
         .map_err(erro)?;
@@ -461,11 +516,10 @@ impl Banco {
         Ok(v)
     }
 
-    /// Uma célula por aluno e exercício: a nota da última entrega (a mesma que
-    /// foi para o livro de notas da plataforma), tentativas, tempo até a
-    /// primeira entrega (segundos desde a primeira abertura) e última atividade.
-    /// As entregas feitas dentro de uma prova ficam fora: a prova tem a sua
-    /// própria coluna na plataforma e a sua própria tela no painel.
+    /// Uma célula por aluno e exercício: a nota da última entrega,
+    /// tentativas, tempo até a primeira entrega (segundos desde a primeira
+    /// abertura) e última atividade. As entregas feitas dentro de uma prova
+    /// ficam fora: a prova tem a sua própria tela no painel.
     pub fn celulas(&self, turma: &str) -> Result<Vec<Json>, String> {
         self.consulta(
             "SELECT a.usuario, a.exercicio,
@@ -484,7 +538,7 @@ impl Banco {
 
     pub fn entregas_do_aluno(&self, turma: &str, usuario: &str) -> Result<Vec<Json>, String> {
         let mut v = self.consulta(
-            "SELECT id, exercicio, quando, codigo, nota, maximo, resumo, detalhes, enviada, prova
+            "SELECT id, exercicio, quando, codigo, nota, maximo, resumo, detalhes, prova, atividade, nota_final
              FROM entrega WHERE turma = ?1 AND usuario = ?2 ORDER BY quando DESC",
             &[&turma, &usuario],
             &[
@@ -496,8 +550,9 @@ impl Banco {
                 "maximo",
                 "resumo",
                 "detalhes",
-                "enviada",
                 "prova",
+                "atividade",
+                "nota_final",
             ],
         )?;
         for e in &mut v {
@@ -530,7 +585,7 @@ impl Banco {
             "SELECT e.usuario, p.nome, e.codigo, e.nota, e.maximo, e.quando
              FROM entrega e JOIN pessoa p ON p.turma = e.turma AND p.usuario = e.usuario
              WHERE e.turma = ?1 AND e.exercicio = ?2 AND (?3 IS NULL OR e.prova = ?3)
-               AND e.quando = (SELECT MAX(x.quando) FROM entrega x WHERE x.turma = e.turma AND x.usuario = e.usuario AND x.exercicio = e.exercicio AND (?3 IS NULL OR x.prova = ?3))
+               AND e.id = (SELECT MAX(x.id) FROM entrega x WHERE x.turma = e.turma AND x.usuario = e.usuario AND x.exercicio = e.exercicio AND (?3 IS NULL OR x.prova = ?3))
              ORDER BY p.nome",
             &[&turma, &exercicio, &prova],
             &["usuario", "nome", "codigo", "nota", "maximo", "quando"],
@@ -589,7 +644,7 @@ impl Banco {
             .consulta(
                 "SELECT e.detalhes FROM entrega e
                  WHERE e.turma = ?1 AND e.exercicio = ?2
-                   AND e.quando = (SELECT MAX(x.quando) FROM entrega x WHERE x.turma = e.turma AND x.usuario = e.usuario AND x.exercicio = e.exercicio)",
+                   AND e.id = (SELECT MAX(x.id) FROM entrega x WHERE x.turma = e.turma AND x.usuario = e.usuario AND x.exercicio = e.exercicio)",
                 &[&turma, &exercicio],
                 &["detalhes"],
             )?
@@ -845,7 +900,7 @@ impl Banco {
             .prepare(
                 "SELECT e.exercicio, e.nota, e.maximo FROM entrega e
                  WHERE e.prova = ?1 AND e.usuario = ?2
-                   AND e.quando = (SELECT MAX(x.quando) FROM entrega x WHERE x.prova = e.prova AND x.usuario = e.usuario AND x.exercicio = e.exercicio)
+                   AND e.id = (SELECT MAX(x.id) FROM entrega x WHERE x.prova = e.prova AND x.usuario = e.usuario AND x.exercicio = e.exercicio)
                  GROUP BY e.exercicio",
             )
             .map_err(erro)?;
@@ -912,7 +967,7 @@ mod testes {
     #[test]
     fn turma_entregas_erros_e_dicas() {
         let b = Banco::em_memoria().unwrap();
-        b.registrar_lancamento(
+        b.registrar_pessoa(
             "t",
             "Moodle",
             "Algoritmos 1",
@@ -923,7 +978,7 @@ mod testes {
             100,
         )
         .unwrap();
-        b.registrar_lancamento(
+        b.registrar_pessoa(
             "t",
             "Moodle",
             "Algoritmos 1",
@@ -951,8 +1006,9 @@ mod testes {
             maximo: 10.0,
             resumo: "ok",
             detalhes: &det,
-            enviada: true,
             prova: None,
+            atividade: None,
+            nota_final: None,
         })
         .unwrap();
         let erros = b.erros_comuns("t", "soma", 5).unwrap();
@@ -1020,7 +1076,12 @@ mod testes {
                 "CREATE TABLE turma (id TEXT PRIMARY KEY, plataforma TEXT NOT NULL, titulo TEXT NOT NULL);
                  CREATE TABLE pessoa (turma TEXT NOT NULL, usuario TEXT NOT NULL, nome TEXT NOT NULL,
                      papel TEXT NOT NULL, visto INTEGER NOT NULL, PRIMARY KEY (turma, usuario));
-                 INSERT INTO turma VALUES ('t1', 'moodle', 'Turma antiga');",
+                 CREATE TABLE entrega (id INTEGER PRIMARY KEY, turma TEXT NOT NULL, usuario TEXT NOT NULL,
+                     exercicio TEXT NOT NULL, quando INTEGER NOT NULL, codigo TEXT NOT NULL, nota REAL NOT NULL,
+                     maximo REAL NOT NULL, resumo TEXT NOT NULL, detalhes TEXT NOT NULL,
+                     enviada INTEGER NOT NULL, prova INTEGER);
+                 INSERT INTO turma VALUES ('t1', 'moodle', 'Turma antiga');
+                 INSERT INTO entrega VALUES (1, 't1', 'u', 'soma', 1, '', 5, 10, '', '{}', 1, NULL);",
             )
             .unwrap();
         }
@@ -1035,6 +1096,11 @@ mod testes {
             .map(Result::unwrap)
             .collect();
         assert!(colunas.contains(&"matricula".to_string()));
+        let c = b.c();
+        assert!(tem_coluna(&c, "entrega", "nota_final").unwrap());
+        assert!(!tem_coluna(&c, "entrega", "enviada").unwrap());
+        drop(c);
+        assert_eq!(b.entregas_do_aluno("t1", "u").unwrap().len(), 1);
         drop(b);
         // abrir de novo não tenta criar as colunas outra vez
         Banco::abrir(&arquivo).unwrap();

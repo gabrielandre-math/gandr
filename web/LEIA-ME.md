@@ -472,11 +472,12 @@ que o aluno não conhece, rode a resposta recebida com os seus próprios testes.
 5. Entregue esse arquivo ao professor pelo canal combinado (e-mail, ambiente da
    turma etc.).
 
-Quando o editor é aberto por uma atividade do Moodle, do Canvas ou do
-Blackboard (`gandr lti servir`, guia em [`docs/lti.md`](../docs/lti.md)), o
-endereço traz `?lti=<sessão>` e o botão "Baixar resposta" vira **Entregar**: a
-resposta vai direto para o servidor, que corrige, mostra a nota e o resumo na
-aba Exercício e manda a nota para o livro de notas da plataforma.
+Quando o editor é aberto por uma atividade das turmas do Gandr (`gandr turmas
+servir`, guia em [`docs/turmas.md`](../docs/turmas.md)), o endereço traz
+`?atividade=<número>` e o botão "Baixar resposta" vira **Entregar**: a
+resposta vai direto para o servidor, que corrige e mostra na aba Exercício a
+nota, os testes ocultos que passaram, a melhor nota e as tentativas que
+restam. A aba também mostra a turma, o prazo e a nota máxima.
 
 ## Gandr numa página HTML qualquer (`<script type="text/gandr">`)
 

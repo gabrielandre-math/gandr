@@ -12,7 +12,7 @@ import { GP, GE, GC, GD, type Projeto, type Arquivo, type Exemplo, type Trecho }
 import * as ed from './editor/editor';
 import { configurarIa, ligarTelaDaIa, ligarModoProva, pedirAjuda, iaDisponivel, fecharResposta } from './ia';
 import { BufferSaida } from './terminal';
-import * as lti from './lti';
+import * as turma from './turma';
 import { baixar, lerArquivo, lembrar, recordar, nomeDeArquivo, hash, nomeBase, semAcentos, copiar, escolherArquivo, plural, teclaCtrl } from './util';
 
 /** Sem limite de passos: o programa roda até o fim, como numa IDE. Só um
@@ -994,7 +994,7 @@ export async function executar() {
     }
     definir({ saidaVersao: saidaDoPrograma.versao });
     marcarErroDeExecucao(r);
-    lti.aposExecucao(r);
+    turma.aposExecucao(r);
   } catch (e) {
     if ((e as ErroParado).parado) definirRodando(false, 'Execução interrompida.');
     else definirRodando(false, `Falha: ${(e as Error).message}`, 'ruim');
@@ -1954,7 +1954,7 @@ export async function testarExercicio() {
     const r = await execucao.chamar('testar', ed.texto(), exercicioAtual.dados.testes, Number(exercicioAtual.dados.limite_passos) || 0);
     const ok = r.filter((x: { passou: boolean }) => x.passou).length;
     definir({ exResultados: r });
-    lti.registrar('teste');
+    turma.registrar('teste');
     definirRodando(false, `Testes: ${ok} de ${r.length} passaram.`, ok === r.length ? 'bom' : 'ruim');
   } catch (e) {
     definir({ exResultados: null });
@@ -2007,24 +2007,33 @@ async function exercicioDaUrl() {
   }
 }
 
-const sessaoLti = lti.sessaoLti;
-lti.ligarLti({ aviso, abrir: abrirExercicio, chaveAtual: () => exercicioAtual?.chave || null, salvar: salvarAgora });
+turma.ligarTurma({ aviso, abrir: abrirExercicio, chaveAtual: () => exercicioAtual?.chave || null, salvar: salvarAgora });
 
-export async function entregarLti() {
-  if (!sessaoLti || !exercicioAtual || ler().rodando) return;
+const fmtNota = (n: number) => Number(n).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+
+/** O que sobra de tentativas, numa frase (sem limite: nada). */
+function frasesDasTentativas(restantes: number | null | undefined) {
+  if (restantes === null || restantes === undefined) return '';
+  if (restantes === 0) return 'Acabaram as tentativas.';
+  return restantes === 1 ? 'Resta 1 tentativa.' : `Restam ${restantes} tentativas.`;
+}
+
+/** Entrega a resposta da tela na atividade da turma e mostra a nota. */
+export async function entregarAtividade() {
+  if (!turma.atividade || !exercicioAtual || ler().rodando) return;
   definir({ exEntrega: 'Corrigindo a resposta...' });
   salvarAgora();
   try {
-    const r = await fetch(lti.urlLti('entregar'), { method: 'POST', headers: { 'Content-Type': 'text/plain; charset=utf-8' }, body: ed.texto() });
-    const j = await r.json();
-    if (!r.ok || j.erro) throw new Error(j.erro || `HTTP ${r.status}`);
-    lti.marcarEntregue();
-    const nota = Number(j.nota).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
-    const maximo = Number(j.maximo).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
-    definir({ exEntrega: `Nota ${nota} de ${maximo}. ${j.resumo || ''} ${j.enviada ? 'A nota foi para o livro de notas.' : `A nota não foi para o livro de notas: ${j.mensagem}`}`.trim() });
-    aviso(j.enviada ? `Entregue: nota ${nota} de ${maximo}` : `Corrigido (nota ${nota}), mas a nota não foi enviada`, 6000);
+    const j = await turma.entregar(ed.texto());
+    turma.marcarEntregue();
+    const nota = `Nota ${fmtNota(j.nota)} de ${fmtNota(j.maximo)}`;
+    const ocultos = j.ocultos && j.ocultos.total ? ` Testes ocultos: ${j.ocultos.passaram} de ${j.ocultos.total}.` : '';
+    const melhor = j.melhor !== null && j.melhor !== undefined && j.melhor > j.nota ? ` Sua melhor nota continua ${fmtNota(j.melhor)}.` : '';
+    const partes = [`${nota}, ${j.mensagem}.`, `${(j.resumo || '').trim()}${j.resumo && !/[.!?]$/.test(j.resumo.trim()) ? '.' : ''}${ocultos}`, melhor.trim(), frasesDasTentativas(j.restantes)];
+    definir({ exEntrega: partes.filter(Boolean).join(' ') });
+    aviso(j.guardada ? `${nota}, ${j.mensagem}` : `${nota} (teste do professor, não guardada)`, 6000);
   } catch (e) {
-    definir({ exEntrega: `A entrega falhou: ${(e as Error).message}. Sua resposta continua guardada neste navegador; tente de novo.` });
+    definir({ exEntrega: `A entrega não foi aceita: ${(e as Error).message}. Sua resposta continua guardada neste navegador.` });
   }
 }
 
@@ -2306,14 +2315,14 @@ let comecou = false;
 export async function comecar() {
   if (comecou) return;
   comecou = true;
-  definir({ preferencias: lerPreferencias(), lti: !!sessaoLti });
+  definir({ preferencias: lerPreferencias() });
   mudarPreferencias({});
   prepararExemplos();
   projeto = GP().arrumar(projetoInicial());
   definir({ entrada: projeto.entrada || '' });
   const doLink = await projetoDoLink();
-  const veioDaUrl = !doLink && ((await lti.comecarProva()) || (await exercicioDaUrl()));
-  if (veioDaUrl) lti.acompanharDicas();
+  const veioDaUrl = !doLink && (turma.atividade ? await turma.abrirAtividade() : await exercicioDaUrl());
+  if (veioDaUrl) turma.acompanharDicas();
   if (!veioDaUrl && !doLink) {
     carregarAtivo();
     salvarAgora();

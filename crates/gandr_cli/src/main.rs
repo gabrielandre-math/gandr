@@ -628,7 +628,6 @@ fn principal() -> ExitCode {
         Some("corrigir") => comandos::cmd_corrigir(&args[1..]),
         Some("similaridade") => comandos::similaridade::cmd_similaridade(&args[1..]),
         Some("turmas") => comandos::turmas::cmd_turmas(&args[1..]),
-        Some("lti") => comandos::turmas::cmd_lti(&args[1..]),
         Some("lsp") => comandos::lsp::cmd_lsp(&args[1..]),
         Some("dap") => comandos::dap::cmd_dap(&args[1..]),
         Some("novo") => comandos::novo::cmd_novo(&args[1..]),

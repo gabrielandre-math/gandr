@@ -127,7 +127,7 @@ function useAbertura() {
   useEffect(() => {
     const raiz = document.documentElement;
     const p = ler().preferencias;
-    if (p.guiaVisto || ler().lti || new URLSearchParams(location.search).has('exercicio')) {
+    if (p.guiaVisto || new URLSearchParams(location.search).has('atividade') || new URLSearchParams(location.search).has('exercicio')) {
       raiz.classList.remove('abertura', 'abertura-curta');
       return;
     }

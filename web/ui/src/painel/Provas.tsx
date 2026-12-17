@@ -198,7 +198,7 @@ function DetalheDaProvaVista({ prova, agora, editar }: { prova: Prova; agora: nu
                 {prova.aleatoria ? ' em ordem aleatória' : ''}.
               </p>
               <p className="pn-texto-3">
-                No Moodle, adicione uma atividade do Gandr e escolha esta prova na lista, ou ponha o parâmetro <code>exercicio=prova:{prova.id}</code>.
+                Os alunos veem esta prova nas atividades da turma. Nota, título e datas também mudam por lá.
               </p>
             </div>
             <div className="pn-linha-acoes">

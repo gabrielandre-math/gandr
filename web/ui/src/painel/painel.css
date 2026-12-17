@@ -593,7 +593,7 @@
 .pn-nome:hover {
   text-decoration-color: var(--texto);
 }
-/* a nota não quebra; as linhas de baixo quebram para a grade caber num Moodle estreito */
+/* a nota não quebra; as linhas de baixo quebram para a grade caber numa janela estreita */
 .pn-celula strong {
   display: block;
   white-space: nowrap;
@@ -1081,4 +1081,22 @@
   flex: none;
   flex-wrap: nowrap;
   gap: 8px;
+}
+
+/* sem turma no endereço: um aviso só, alinhado ao topo */
+.pn-sem-turma {
+  max-width: 520px;
+  padding-top: 72px;
+}
+.pn-sem-turma h1 {
+  margin: 0 0 8px;
+  font-weight: 650;
+  font-size: 24px;
+  letter-spacing: -0.02em;
+}
+.pn-sem-turma p {
+  margin: 0 0 20px;
+  color: var(--texto-2);
+  font-size: 14px;
+  line-height: 1.55;
 }
