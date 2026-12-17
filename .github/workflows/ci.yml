@@ -101,6 +101,65 @@ jobs:
         working-directory: editores/tree-sitter-gandr
         run: node test/conformidade.js
 
+  plugin-jetbrains:
+    name: plugin para Rider e IntelliJ
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Gradle
+        uses: gradle/actions/setup-gradle@v4
+      - name: Rust estável
+        run: |
+          rustup update stable
+          rustup default stable
+      - name: Executável gandr (para o teste com o servidor de linguagem de verdade)
+        run: cargo build --release -p gandr_cli
+      - name: Compilar, testar e montar o .zip
+        working-directory: editores/jetbrains
+        env:
+          GANDR_EXECUTAVEL: ${{ github.workspace }}/target/release/gandr
+        run: ./gradlew buildPlugin test --stacktrace
+      - name: Guardar o plugin como artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: plugin-jetbrains
+          path: editores/jetbrains/build/distributions/*.zip
+      - name: Últimas versões do Rider e do IntelliJ IDEA
+        id: ides
+        run: |
+          json=$(curl -fsSL 'https://data.services.jetbrains.com/products/releases?code=RD,IIU&latest=true&type=release')
+          rd=$(echo "$json" | jq -r '.RD[0].version')
+          iu=$(echo "$json" | jq -r '.IIU[0].version')
+          echo "Rider $rd, IntelliJ IDEA $iu"
+          echo "lista=IC:2024.3.5,RD:$rd,IU:$iu" >> "$GITHUB_OUTPUT"
+      - name: Liberar espaço para as IDEs do verifyPlugin
+        run: |
+          rm -rf target
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+      - name: Compatibilidade com o Rider e o IntelliJ (verifyPlugin)
+        working-directory: editores/jetbrains
+        run: ./gradlew verifyPlugin -PidesVerificar=${{ steps.ides.outputs.lista }}
+      - name: Relatório do verifyPlugin
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verificacao-plugin-jetbrains
+          path: editores/jetbrains/build/reports/pluginVerifier
+          if-no-files-found: ignore
+      - name: Relatório dos testes do plugin
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: testes-plugin-jetbrains
+          path: editores/jetbrains/build/reports/tests
+          if-no-files-found: ignore
+
   app-computador:
     name: app de computador (Tauri, núcleo nativo)
     runs-on: ubuntu-22.04
