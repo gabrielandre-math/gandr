@@ -43,8 +43,8 @@ pub use terminal::{repl_avaliar, repl_reiniciar};
 pub use testador_web::testar_projeto;
 pub use uml_web::{uml_gerar, uml_tipos};
 pub use viagem_web::{
-    viagem_csv, viagem_fechar, viagem_fluxo, viagem_gravar, viagem_mesa, viagem_passos,
-    viagem_procurar,
+    viagem_csv, viagem_fechar, viagem_fluxo, viagem_fluxos, viagem_gravar, viagem_mesa,
+    viagem_passos, viagem_procurar,
 };
 
 /// Nome do arquivo do editor (aparece nas mensagens e no rastro).

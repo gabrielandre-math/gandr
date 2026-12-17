@@ -111,12 +111,11 @@ export interface RespostaIa {
 export const VELOCIDADES = [1, 2, 4, 8, 16] as const;
 
 /**
- * O fluxograma vivo: o desenho da função que está rodando no passo, com
- * quantas vezes cada caixa e cada seta rodou até ali.
+ * Um fluxograma do quadro: o desenho de uma função por onde a execução
+ * passa, com quantas vezes cada caixa e cada seta rodou até o passo.
  */
-export interface FluxoVivo {
-  rastro: number;
-  passo: number;
+export interface CartaoFluxo {
+  /** `"<arquivo>:<função>"` (função vazia: o programa principal). */
   chave: string;
   titulo: string;
   svg: string;
@@ -124,7 +123,29 @@ export interface FluxoVivo {
   nos: (number | null)[];
   /** Uma contagem por `data-aresta` do desenho. */
   arestas: (number | null)[];
+  /** A caixa que vai rodar (só na função ativa). */
   atual: number | null;
+  /** As caixas das chamadas que ainda não voltaram. */
+  esperando: number[];
+  erro: string;
+}
+
+/** Um degrau da pilha de chamadas no quadro (recursões juntas em `vezes`). */
+export interface DegrauFluxo {
+  chave: string;
+  /** A caixa da chamada que ainda não voltou (`null` na função ativa). */
+  no: number | null;
+  vezes: number;
+}
+
+/** O quadro do fluxograma vivo: todas as funções lado a lado. */
+export interface FluxoVivo {
+  rastro: number;
+  passo: number;
+  /** A chave da função que está rodando no passo. */
+  ativa: string;
+  pilha: DegrauFluxo[];
+  cartoes: CartaoFluxo[];
   erro: string;
 }
 
@@ -337,8 +358,6 @@ export interface Estado {
   /** Linhas marcadas para parar (contagem, para os botões mostrarem o estado). */
   paradas: number;
   fluxo: FluxoVivo | null;
-  /** A chave do fluxograma fixado ('' segue a execução). */
-  fluxoFixo: string;
   bigO: BigO;
 
   diagramaOpcoes: { valor: string; rotulo: string; grupo?: string }[];
@@ -445,7 +464,6 @@ export const useEstado = create<Estado>(() => ({
   tocando: false,
   paradas: 0,
   fluxo: null,
-  fluxoFixo: '',
   bigO: { funcoes: [], escolha: '', medidaDe: '', medidas: {}, medindo: null, erro: '', desatualizado: false },
   diagramaOpcoes: [],
   diagramaEscolha: 'uml:classes',

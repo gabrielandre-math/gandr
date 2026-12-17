@@ -44,6 +44,7 @@
 //! | `viagem_mesa` | primeiro passo (`f64`), máximo de linhas (`f64`) |
 //! | `viagem_csv` | (nada) |
 //! | `viagem_fluxo` | função (vazia: a que está rodando), chave do desenho que a página já tem, passo (`f64`) |
+//! | `viagem_fluxos` | chaves dos desenhos que a página já tem (uma por linha), passo (`f64`) |
 //! | `viagem_procurar` | linhas marcadas (`linha\tarquivo` por linha), passo de partida (`f64`), para trás (`f64`, 1 = sim) |
 //! | `viagem_fechar` | (nada; responde `{}`) |
 //! | `arvore_chamadas` | projeto, entrada, máximo de chamadas (`f64`) |
@@ -452,6 +453,13 @@ pub unsafe extern "C" fn viagem_fluxo(
         &texto(f, fl),
         &texto(t, tl),
     ))
+}
+
+/// # Safety
+/// `(t, tl)` precisa apontar para `tl` bytes válidos.
+#[no_mangle]
+pub unsafe extern "C" fn viagem_fluxos(t: *const u8, tl: usize, passo: f64) -> *mut u8 {
+    responder_json(crate::viagem_fluxos(indice(passo), &texto(t, tl)))
 }
 
 /// # Safety
