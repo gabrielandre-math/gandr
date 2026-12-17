@@ -12,8 +12,8 @@ import { X, Copy, Check, ChevronDown, FolderOpen, Trash2, Palette, SquareCode, B
 import { useEstado, definir, ler, type Dialogo, type ProvedorIa, type ContasIa, type TimbreDigitacao } from '../estado';
 import * as c from '../controle';
 import { nomeDeArquivo } from '../util';
-import { Botao, BotaoIcone } from './ui';
-import { NIVEIS_IA, guardarChave, apagarChave, buscarModelos, entrarChatGpt, cancelarEntrada, sairChatGpt, abrirUsoDoChatGpt, conferirClaudeCode } from '../ia';
+import { Botao, BotaoIcone, Escolha } from './ui';
+import { NIVEIS_IA, guardarChave, apagarChave, buscarModelos, garantirModelo, provedorPronto, esforcosDoModelo, esforcoAtual, mudarModelo, mudarEsforco, opcoesDeModelo, ROTULO_ESFORCO, entrarChatGpt, cancelarEntrada, sairChatGpt, abrirUsoDoChatGpt, conferirClaudeCode } from '../ia';
 import { NATIVO } from '../nativo';
 import { marcaDoProvedor } from '../marcas/ia';
 import { tocarAmostra, TIMBRES } from '../editor/digitacao';
@@ -335,30 +335,6 @@ function Chave({ id, marcado, aoMudar, children }: { id: string; marcado: boolea
   );
 }
 
-/** Lista de escolha curta (Radix Select) usada nas preferências. */
-function Escolha({ id, rotulo, valor, opcoes, aoMudar }: { id: string; rotulo: string; valor: string; opcoes: { valor: string; rotulo: string; pilha?: string }[]; aoMudar: (v: string) => void }) {
-  return (
-    <Select.Root value={valor} onValueChange={aoMudar}>
-      <Select.Trigger className="seletor" id={id} aria-label={rotulo}>
-        <Select.Value />
-        <Select.Icon className="seletor-seta"><ChevronDown size={14} /></Select.Icon>
-      </Select.Trigger>
-      <Select.Portal>
-        <Select.Content className="menu menu-select" position="popper" sideOffset={6}>
-          <Select.Viewport>
-            {opcoes.map((o) => (
-              <Select.Item key={o.valor} value={o.valor} className="menu-item">
-                <span className="menu-icone"><Select.ItemIndicator><Check size={14} /></Select.ItemIndicator></span>
-                <Select.ItemText><span style={o.pilha ? { fontFamily: o.pilha } : undefined}>{o.rotulo}</span></Select.ItemText>
-              </Select.Item>
-            ))}
-          </Select.Viewport>
-        </Select.Content>
-      </Select.Portal>
-    </Select.Root>
-  );
-}
-
 // ----- ajuda da IA (dentro das preferências) ----------------------------------------------
 
 /** A marca oficial do provedor, no tamanho pedido, sem fundo em volta. */
@@ -388,7 +364,7 @@ function Provedor({ x, escolhido, titulo, linha, pronto, tamanho, classe }: {
 }) {
   return (
     <button type="button" role="radio" aria-checked={escolhido} className={`provedor ${classe}`} id={`provedor-${x.id}`}
-      onClick={() => { if (!escolhido) c.mudarPreferencias({ iaProvedor: x.id, iaModelo: '', iaEndereco: '' }); }}>
+      onClick={() => { if (!escolhido) c.mudarPreferencias({ iaProvedor: x.id, iaModelo: '', iaEndereco: '', iaEsforco: '' }); }}>
       <Marca id={x.id} tamanho={tamanho} />
       <span className="provedor-texto">
         <span className="provedor-nome">{titulo}</span>
@@ -501,12 +477,71 @@ function ContaClaudeCode() {
   );
 }
 
+const OUTRO = '__outro__';
+
+/** Modelo do provedor conectado e, quando o modelo aceita, o esforço de raciocínio. */
+function CampoModelo() {
+  const p = useEstado((s) => s.preferencias);
+  const modelos = useEstado((s) => s.iaModelos);
+  const [digitando, setDigitando] = useState(false);
+  const lista = modelos.provedor === p.iaProvedor ? modelos.lista : [];
+  const esforcos = esforcosDoModelo(p.iaProvedor, p.iaModelo);
+  const manual = digitando || lista.length === 0;
+  useEffect(() => setDigitando(false), [p.iaProvedor]);
+  return (
+    <>
+      <div className="campo-pref">
+        <label htmlFor={manual ? 'prefIaModeloTexto' : 'prefIaModelo'} className="rotulo">Modelo</label>
+        {!manual ? (
+          <div className="linha-modelo">
+            <Escolha id="prefIaModelo" rotulo="Modelo" valor={p.iaModelo}
+              opcoes={[...opcoesDeModelo(lista, modelos.sugerido, p.iaModelo), { valor: OUTRO, rotulo: 'Outro modelo...' }]}
+              aoMudar={(v) => (v === OUTRO ? setDigitando(true) : mudarModelo(v))} vazio="Escolha um modelo" />
+            <Botao variante="fantasma" id="btIaBuscarModelos" disabled={modelos.buscando} onClick={() => void buscarModelos()}>
+              {modelos.buscando ? 'Buscando...' : 'Atualizar lista'}
+            </Botao>
+          </div>
+        ) : (
+          <div className="linha-chave-nova">
+            <input id="prefIaModeloTexto" className="campo campo-mono" spellCheck={false} autoComplete="off" autoFocus={digitando}
+              placeholder={modelos.sugerido || 'nome do modelo'} value={p.iaModelo} onChange={(e) => mudarModelo(e.target.value)} />
+            {lista.length > 0 ? (
+              <Botao variante="secundario" id="btIaVoltarLista" onClick={() => setDigitando(false)}>Ver a lista</Botao>
+            ) : (
+              <Botao variante="secundario" id="btIaBuscarModelos" disabled={modelos.buscando} onClick={() => void garantirModeloOuLista(p.iaModelo)}>
+                {modelos.buscando ? 'Buscando...' : 'Buscar modelos'}
+              </Botao>
+            )}
+          </div>
+        )}
+        {modelos.provedor === p.iaProvedor && modelos.erro && <p className="nota nota-erro" role="alert">{modelos.erro}</p>}
+        {!manual && modelos.sugerido && <p className="nota">{lista.length === 1 ? 'O provedor aceita 1 modelo.' : `O provedor aceita ${lista.length} modelos.`} O recomendado responde bem sem gastar demais.</p>}
+      </div>
+      {esforcos && (
+        <div className="campo-pref">
+          <label htmlFor="prefIaEsforco" className="rotulo">Esforço do modelo</label>
+          <div className="linha-modelo">
+            <Escolha id="prefIaEsforco" rotulo="Esforço do modelo" valor={esforcoAtual()}
+              opcoes={esforcos.opcoes.map((e) => ({ valor: e, rotulo: ROTULO_ESFORCO[e], nota: e === esforcos.padrao ? 'padrão' : undefined }))}
+              aoMudar={mudarEsforco} />
+          </div>
+          <p className="nota">Mais esforço faz o modelo pensar antes de responder: a resposta demora mais e gasta mais do plano ou da conta.</p>
+        </div>
+      )}
+    </>
+  );
+}
+
+async function garantirModeloOuLista(modelo: string) {
+  if (modelo.trim()) await buscarModelos();
+  else await garantirModelo();
+}
+
 function GrupoIa() {
   const p = useEstado((s) => s.preferencias);
   const prova = useEstado((s) => s.iaProva);
   const provedores = useEstado((s) => s.iaProvedores);
   const finais = useEstado((s) => s.iaFinais);
-  const modelos = useEstado((s) => s.iaModelos);
   const [chave, setChave] = useState('');
   const [erroChave, setErroChave] = useState('');
   const atual = provedores.find((x) => x.id === p.iaProvedor);
@@ -514,6 +549,13 @@ function GrupoIa() {
     setChave('');
     setErroChave('');
   }, [p.iaProvedor]);
+  // provedor pronto: a lista de modelos vem sozinha e, sem modelo escolhido, fica o recomendado
+  const pronto = useEstado((s) => provedorPronto(s));
+  useEffect(() => {
+    if (!p.iaLigada || prova || !pronto || !atual) return;
+    if (ler().iaModelos.provedor === atual.id || ler().iaModelos.buscando) return;
+    void (p.iaModelo.trim() ? buscarModelos() : garantirModelo());
+  }, [p.iaLigada, prova, pronto, atual?.id]);
   if (prova) {
     return (
       <div className="grupo-pref">
@@ -523,7 +565,6 @@ function GrupoIa() {
   }
   const final = atual ? finais[atual.id] : null;
   const pedeEndereco = atual && (atual.id === 'ollama' || atual.id === 'compativel');
-  const lista = modelos.provedor === atual?.id ? modelos.lista : [];
   return (
     <>
       <div className="grupo-pref grupo-chaves">
@@ -577,20 +618,7 @@ function GrupoIa() {
               </p>
             </div>
           )}
-          <div className="campo-pref">
-            <label htmlFor="prefIaModelo" className="rotulo">Modelo</label>
-            <div className="linha-chave-nova">
-              <input id="prefIaModelo" className="campo campo-mono" list="listaModelosIa" spellCheck={false} autoComplete="off"
-                value={p.iaModelo} onChange={(e) => c.mudarPreferencias({ iaModelo: e.target.value })} />
-              <datalist id="listaModelosIa">{lista.map((m) => <option key={m} value={m} />)}</datalist>
-              <Botao variante="secundario" id="btIaBuscarModelos" disabled={modelos.buscando} onClick={async () => {
-                const sugerido = await buscarModelos();
-                if (sugerido && !ler().preferencias.iaModelo) c.mudarPreferencias({ iaModelo: sugerido });
-              }}>{modelos.buscando ? 'Buscando...' : 'Buscar modelos'}</Botao>
-            </div>
-            {modelos.provedor === atual.id && modelos.erro && <p className="nota nota-erro" role="alert">{modelos.erro}</p>}
-            {lista.length > 0 && <p className="nota">{lista.length === 1 ? '1 modelo encontrado.' : `${lista.length} modelos encontrados.`} Escolha na lista do campo.</p>}
-          </div>
+          <CampoModelo />
           <div className="campo-pref">
             <span className="rotulo" id="rotuloNivelIa">Quanto a IA pode mostrar</span>
             <Radio.Root className="escolhas" value={p.iaNivel} onValueChange={(v) => c.mudarPreferencias({ iaNivel: v as typeof p.iaNivel })} aria-labelledby="rotuloNivelIa">
@@ -665,6 +693,14 @@ function CorpoPreferencias({ children }: { children: ReactNode }) {
     else r.scrollTop = topo;
     setAtual(id);
   };
+  // aberta por um atalho (o botão do balão da IA): já na seção pedida
+  useEffect(() => {
+    const d = ler().dialogo;
+    const secao = d?.tipo === 'preferencias' ? d.secao : undefined;
+    if (!secao) return;
+    const t = setTimeout(() => ir(secao), 60);
+    return () => clearTimeout(t);
+  }, []);
   return (
     <div className="corpo-pref">
       <nav className="secoes-pref" aria-label="Seções das Preferências">
