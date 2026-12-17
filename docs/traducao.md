@@ -113,6 +113,7 @@ Também estão inteiros no Java:
 - `cripto`: SHA-1, SHA-256, SHA-512, MD5, HMAC, Base64, hexadecimal, UUID, sortear com segurança, César, Vigenère e o RSA de brinquedo;
 - `brasil`: CPF, CNPJ, CNH, PIS, título de eleitor, RENAVAM, passaporte, processo, CEP (com a consulta ao ViaCEP), telefone e DDD, placa, boleto, e-mail, moeda e valor por extenso, estados e regiões (com os municípios do IBGE), Páscoa, feriados e dias úteis;
 - `formatos`: além de `json` e `lerJson`, `csv`, `lerCsv` (com `cabeçalho` e `números`), `yaml`, `lerYaml`, `toml` e `lerToml`, com as mesmas mensagens de erro ("YAML mal formatado na linha 3: recuo inesperado").
+- `testes`, `teste` e `afirmar`: `teste`, `grupo`, os ganchos (`antesDeTodos`, `depoisDeTodos`, `antesDeCada`, `depoisDeCada`), `teste.parametrizado`, `teste.pular`, `teste.apenas`, `testes.resumo` e todas as afirmações, com a mesma saída do `gandr executar` ("✓ nome", "✗ nome" com o motivo, o recuo dos grupos e o resumo) e as mesmas diferenças campo a campo, posição a posição e linha a linha. Uma classe passada como valor (`afirmar.lança(f, ErroDeSaldo)`) vira `ErroDeSaldo.class`. O `afirmar.saída`, que roda outro programa, só funciona no `gandr testar`, e a falha diz isso, como no `gandr executar`.
 
 Com a variável de ambiente `GANDR_ISOLADO=1` (ou `java -Dgandr.isolado=true`), o programa traduzido roda como no corretor, nos testes e no editor web: a rede e os programas externos são recusados com a mesma mensagem ("este ambiente não deixa usar a rede"), os arquivos ficam na memória e somem no fim, as variáveis de ambiente aparecem vazias e o `sistema.escreverErro` sai junto com a saída. Os testes de conformidade rodam o Java assim, para dar a mesma saída do Gandr.
 
@@ -122,7 +123,7 @@ Algumas construções só fazem sentido dentro do Gandr, porque dependem do cont
 
 - `medir`, `contarOperações`, `complexidade`, `memória()`, `coletarCiclos()`, `pausar()`;
 - `ajuda()` e `refletir()`;
-- os módulos `testes`, `teste` e `afirmar` (o corretor do Gandr);
+- os módulos `testes`, `teste` e `afirmar` (o corretor do Gandr), no Python e no JavaScript;
 - os desenhos (`desenhar`, `destacar` e o decorador `@visualizar`);
 - `importar(...)` calculado durante a execução.
 
@@ -298,7 +299,7 @@ Resultado atual, dos 443 programas sem erro esperado (o Python e o JavaScript ai
 |---|---|---|---|
 | Python 3 | 317 | 316 | 99,7% |
 | JavaScript (Node) | 317 | 316 | 99,7% |
-| Java 21 | 376 | 375 | 99,7% |
+| Java 21 | 385 | 384 | 99,7% |
 
 O programa que falha no Python e no JavaScript é `25_maquina/visibilidade.gandr`: ele acessa um campo privado por um valor `qualquer` e espera o erro de execução do Gandr, que o código traduzido não confere (veja "Visibilidade" acima). No Java ele dá a mesma saída do Gandr, porque o acesso por `qualquer` passa pelo apoio, que confere a visibilidade. O que falha no Java é `27_biblioteca/grafemas.gandr`, que percorre um texto com emoji caractere a caractere (veja "Grafemas" acima).
 
@@ -306,6 +307,6 @@ O Java traduz mais programas que os outros dois porque leva junto os módulos `e
 
 Programas recusados, por motivo:
 
-- E4001 (sem tradução fiel), nos três destinos: `refletir` em `17_excecoes/hierarquia_embutida`, nos seis de `20_reflexao_decoradores` e em dois de `21_projetos_e_padroes`; o corretor (`testes`, `teste`, `afirmar`) nos nove de `23_testes` e em `26_padroes_modulos/decoradores_ensino`; `ajuda` em `24_ensino/ajuda`, `24_ensino/ajuda_classe`, `27_biblioteca/ajuda_biblioteca` e nos dois de `30_ajuda_de_erros`; `complexidade`, `contarOperações`, `medir`, `memória`/`pausar` nos programas de `24_ensino` com esses nomes; `coletarCiclos` em `25_maquina/coletor_ciclos`; `importar(...)` em `26_padroes_modulos/importar_dinamico`; `medir` e `contarOperações` em seis programas de `32_algoritmos`; `mostrarPassos` em dois de `32_algoritmos` (só no Java, que traduz o resto do módulo); `desenhar` nos programas de `33_desenhos` que desenham; `ajuda` em `36_dados_imagens_grafico/ajuda_modulos`.
+- E4001 (sem tradução fiel), nos três destinos: `refletir` em `17_excecoes/hierarquia_embutida`, nos seis de `20_reflexao_decoradores` e em dois de `21_projetos_e_padroes`; o corretor (`testes`, `teste`, `afirmar`), no Python e no JavaScript, nos nove de `23_testes` e em `26_padroes_modulos/decoradores_ensino` (no Java este último para no `ajuda`); `ajuda` em `24_ensino/ajuda`, `24_ensino/ajuda_classe`, `27_biblioteca/ajuda_biblioteca` e nos dois de `30_ajuda_de_erros`; `complexidade`, `contarOperações`, `medir`, `memória`/`pausar` nos programas de `24_ensino` com esses nomes; `coletarCiclos` em `25_maquina/coletor_ciclos`; `importar(...)` em `26_padroes_modulos/importar_dinamico`; `medir` e `contarOperações` em seis programas de `32_algoritmos`; `mostrarPassos` em dois de `32_algoritmos` (só no Java, que traduz o resto do módulo); `desenhar` nos programas de `33_desenhos` que desenham; `ajuda` em `36_dados_imagens_grafico/ajuda_modulos`.
 - E4002 (biblioteca ainda sem apoio): no Python e no JavaScript, `formatos.csv`, `yaml` e `toml`, `matemática.fração`, datas e cronômetro, `decimal`, `rede`, `arquivos`, `sistema.executar`, `estatística`, `cripto`, `brasil` e os módulos `estruturas` e `algoritmos`, nos programas de `19_biblioteca_padrao`, `27_biblioteca`, `29_expressoes` e `34_modulos_rede_estatistica_cripto_brasil` que os usam; nos três destinos, `dados`, `imagens` e `gráfico`, nos programas de `36_dados_imagens_grafico`.
 - No Java, `tendo`, mesclas, extensões, o `senão` do `tente`, fatias com passo, compreensões com vários `para`, desestruturação ou dicionário, `operador chamar`, o literal `r/.../`, métodos da biblioteca num valor de tipo aberto (o apoio procura o método pelo tipo do valor na hora) e laços que devolvem valor já têm tradução. Ainda dão E4002 com o nome da construção: a tarefa assíncrona (`tarefa`, `aguardar`), o `importar` dinâmico, uma classe declarada dentro de uma função e o método de extensão de outro arquivo.
