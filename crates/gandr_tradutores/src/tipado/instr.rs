@@ -1529,6 +1529,13 @@ impl<'a> Emissor<'a> {
                 let td = if td.eh_aberto() { el.clone() } else { td };
                 let n = self.nome_decl(d);
                 let tj = self.tj(&td);
+                // `Gandr.iteravel` dá `Object`; a variável tem o tipo das linhas
+                let it = if java && matches!(t, Tipo::Qualquer) && !td.eh_aberto() {
+                    let tc = self.tjc(&td);
+                    format!("(Iterable<{tc}>) (Iterable<?>) {it}")
+                } else {
+                    it
+                };
                 self.abrir(format!("{r}{fe} ({tj} {n} {sep} {it})"));
                 self.lacos.push(Laco);
             }
