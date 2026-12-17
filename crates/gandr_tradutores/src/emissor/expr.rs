@@ -1385,16 +1385,27 @@ impl Emissor<'_> {
     }
 
     /// Argumentos de uma chamada de função do programa, na ordem dos parâmetros.
+    /// Um argumento: `*lista` no Python e `...lista` no JavaScript quando
+    /// a chamada espalha a lista (`f(...lista)`).
+    fn arg(&mut self, a: &Arg) -> String {
+        let v = self.e(&a.valor);
+        match (a.espalhar, self.py) {
+            (None, _) => v,
+            (Some(_), true) => format!("*{v}"),
+            (Some(_), false) => format!("...{v}"),
+        }
+    }
+
     pub fn argumentos(&mut self, id: Id, args: &[Arg], _usuario: bool) -> Vec<String> {
         let Some(ordem) = self.a.args.get(&id).cloned() else {
-            return args.iter().map(|a| self.e(&a.valor)).collect();
+            return args.iter().map(|a| self.arg(a)).collect();
         };
         let mut r = Vec::new();
         let mut nomeados = false;
         for (k, f) in ordem.iter().enumerate() {
             match f {
                 FonteArg::Arg(i) => {
-                    let v = self.e(&args[*i].valor);
+                    let v = self.arg(&args[*i]);
                     if nomeados && self.py {
                         match &args[*i].nome {
                             Some((n, _)) => {
@@ -1439,14 +1450,14 @@ impl Emissor<'_> {
             return self.argumentos(id, args, false);
         }
         if args.iter().all(|a| a.nome.is_none()) {
-            return args.iter().map(|a| self.e(&a.valor)).collect();
+            return args.iter().map(|a| self.arg(a)).collect();
         }
         // variádica com nomeados: posicionais e depois os nomeados pelo nome canônico
         let nomes = nomes_params(assinatura);
         let mut pos = Vec::new();
         let mut nom = Vec::new();
         for a in args {
-            let v = self.e(&a.valor);
+            let v = self.arg(a);
             match &a.nome {
                 None => pos.push(v),
                 Some((n, _)) => {

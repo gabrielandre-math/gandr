@@ -139,6 +139,9 @@ pub(crate) struct Emissor<'a> {
     pub em_ref: HashSet<Id>,
     /// Variáveis de `para` numérico capturadas: cada volta usa uma cópia.
     pub copias_laco: HashSet<Id>,
+    /// Valores espalhados numa chamada da biblioteca (`v.adicionar(...lista)`),
+    /// com `true` quando o parâmetro variádico é `qualquer` (`Object...`).
+    pub espalhados: HashMap<Id, bool>,
     /// Nomes trocados por um tempo (a cópia da variável do laço).
     pub troca: HashMap<Id, String>,
     /// Funções do programa pela declaração do nome.
@@ -368,6 +371,7 @@ impl<'a> Emissor<'a> {
             estaticos: HashSet::new(),
             em_ref: HashSet::new(),
             copias_laco: HashSet::new(),
+            espalhados: HashMap::new(),
             troca: HashMap::new(),
             funcoes,
             diags: Vec::new(),

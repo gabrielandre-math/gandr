@@ -26,6 +26,10 @@ pub enum Constante {
     Caractere(char),
 }
 
+/// Bit na contagem de argumentos de uma chamada com `...lista`: a contagem
+/// de verdade é a dos outros bits somada aos itens que [`Op::Espalha`] pôs na pilha.
+pub const ESPALHADA: u8 = 0x80;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Op {
     // valores
@@ -103,6 +107,9 @@ pub enum Op {
     GuardaIndice,
     CampoTupla(u32),
     // funções
+    /// vetor -> os itens do vetor, um por vez (`f(...lista)`). A chamada
+    /// seguinte leva o bit [`ESPALHADA`] na contagem e soma os itens a ela.
+    Espalha,
     Chama(u8),
     ChamaMetodo(u32, u8),
     Closure(u32),
@@ -405,6 +412,7 @@ fn nome_op(op: &Op) -> (&'static str, String) {
         ChamaMetodoNome(c, n) => ("CHAMA_METODO_NOME", format!("#{c} {n}")),
         ChamaSuper(c, n) => ("CHAMA_SUPER", format!("#{c} {n}")),
         ChamaConstrutor(c, n) => ("CHAMA_CONSTRUTOR", format!("#{c} {n}")),
+        Espalha => ("ESPALHA", s("")),
         ConfereFaixa(l, p) => (
             "CONFERE_FAIXA",
             format!(

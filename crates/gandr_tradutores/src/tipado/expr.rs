@@ -2848,12 +2848,41 @@ impl<'a> Emissor<'a> {
                         t => t,
                     };
                     let mut v = Vec::new();
+                    let mut espalhada = None;
                     for fa in &ordem[k..k + n_extras] {
                         if let FonteArg::Arg(i) = fa {
-                            v.push(self.elemento(&args[*i].valor, &el));
+                            if args[*i].espalhar.is_some() {
+                                let x = &args[*i].valor;
+                                let tv = Tipo::Vetor(Box::new(el.clone()));
+                                espalhada = Some(if self.tipo(x).eh_aberto() {
+                                    // de tipo aberto: confere que é vetor ao rodar
+                                    // e já devolve a cópia
+                                    let c = self.e(x);
+                                    let t = self.tjc(&el);
+                                    if self.java() {
+                                        (format!("Gandr.<{t}>espalhar({c})"), true)
+                                    } else {
+                                        (format!("((IEnumerable<object>) {c}).Cast<{t}>()"), false)
+                                    }
+                                } else {
+                                    (self.para(x, &tv), false)
+                                });
+                            } else {
+                                v.push(self.elemento(&args[*i].valor, &el));
+                            }
                         }
                     }
-                    if self.java() {
+                    if let Some((lista, copiada)) = espalhada {
+                        // `f(...lista)`: a função recebe uma cópia da lista
+                        if copiada {
+                            r.push(lista);
+                        } else if self.java() {
+                            r.push(format!("new ArrayList<>({lista})"));
+                        } else {
+                            let t = self.tjc(&el);
+                            r.push(format!("new List<{t}>({lista})"));
+                        }
+                    } else if self.java() {
                         if v.is_empty() {
                             r.push("new ArrayList<>()".into());
                         } else {
@@ -3007,7 +3036,11 @@ impl<'a> Emissor<'a> {
                 return self.com_faixa(f, c, e.span);
             }
         }
-        // os argumentos na ordem dos parâmetros
+        // os argumentos na ordem dos parâmetros; `máximo(...v)` é o mesmo
+        // que `máximo(v)`
+        if !matches!(nome, "máximo" | "mínimo") {
+            self.marcar_espalhados(args, def.assinatura, def.variadico);
+        }
         let ordem = self.a.args.get(&e.id).cloned();
         let mut v: Vec<Option<&Expr>> = Vec::new();
         match (&ordem, def.variadico) {
@@ -3051,10 +3084,32 @@ impl<'a> Emissor<'a> {
         }
     }
 
+    /// Guarda os valores espalhados (`...lista`) de uma chamada da biblioteca,
+    /// que viram o vetor do parâmetro variádico.
+    fn marcar_espalhados(&mut self, args: &[Arg], assinatura: &str, variadico: Option<usize>) {
+        // `(partes: qualquer): texto`: o parâmetro variádico é `Object...`
+        let qualquer = variadico.is_some_and(|k| {
+            let dentro = assinatura
+                .strip_prefix('(')
+                .and_then(|r| r.split_once("):"))
+                .map_or("", |(d, _)| d);
+            dentro
+                .split(", ")
+                .nth(k)
+                .is_some_and(|p| p.ends_with(": qualquer"))
+        });
+        for a in args {
+            if a.espalhar.is_some() {
+                self.espalhados.insert(a.valor.id, qualquer);
+            }
+        }
+    }
+
     fn metodo_biblioteca(&mut self, e: &Expr, m: u32, objeto: &Expr, args: &[Arg]) -> Cod {
         let def = &gandr_semantica::METODOS[m as usize];
         let rec = def.receptor.nome();
         let chave = format!("{rec}.{}", def.nome);
+        self.marcar_espalhados(args, def.assinatura, def.variadico);
         let ordem = self.a.args.get(&e.id).cloned();
         let mut v: Vec<Option<&Expr>> = Vec::new();
         match (&ordem, def.variadico) {

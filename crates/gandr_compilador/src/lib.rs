@@ -5,7 +5,7 @@
 //! refere, quais variáveis são capturadas por funções internas, a ordem dos
 //! argumentos de cada chamada, o método escolhido e onde inteiro vira real.
 
-use gandr_bytecode::{Captura, Constante, Op, Proto, Txt};
+use gandr_bytecode::{Captura, Constante, Op, Proto, Txt, ESPALHADA};
 use gandr_diagnosticos::Span;
 use gandr_semantica::{externo, Analise, FonteArg, Ref, Tipo, NATIVAS};
 use gandr_sintaxe::ast::*;
@@ -1421,19 +1421,36 @@ impl<'a> Compilador<'a> {
         }
     }
 
+    /// Põe os argumentos na pilha e devolve a contagem da chamada: com
+    /// `...lista`, os itens só se conhecem ao executar, e a contagem leva o
+    /// bit `ESPALHADA` (os itens são somados a ela pela máquina).
     fn argumentos(&mut self, id: Id, args: &[Arg]) -> usize {
         match self.a.args.get(&id) {
             Some(ordem) => {
                 let ordem = ordem.clone();
+                let mut n = 0;
+                let mut espalhada = false;
                 for f in &ordem {
                     match f {
-                        FonteArg::Arg(i) => self.expr(&args[*i].valor),
+                        FonteArg::Arg(i) => {
+                            self.expr(&args[*i].valor);
+                            if let Some(s) = args[*i].espalhar {
+                                self.emitir(Op::Espalha, s);
+                                espalhada = true;
+                                continue;
+                            }
+                        }
                         FonteArg::Ausente => {
                             self.emitir(Op::Ausente, Span::default());
                         }
                     }
+                    n += 1;
                 }
-                ordem.len()
+                if espalhada {
+                    n | ESPALHADA as usize
+                } else {
+                    n
+                }
             }
             None => {
                 for a in args {

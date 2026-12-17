@@ -447,6 +447,7 @@ codec_ops! {
     96 => ImportarModulo;
     97 => ChamaConstrutor(a: u32, b: u8);
     98 => ConfereFaixa(a: u8, b: u8);
+    99 => Espalha;
 }
 
 fn gravar_constante(e: &mut Escritor, c: &Constante) {

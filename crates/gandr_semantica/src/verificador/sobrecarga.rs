@@ -12,6 +12,8 @@ struct ArgVisto {
     nome: Option<String>,
     tipo: Tipo,
     lambda: bool,
+    /// `...lista`: só cabe inteira no parâmetro variádico.
+    espalhado: bool,
 }
 
 impl<'c> Verificador<'c> {
@@ -112,6 +114,7 @@ impl<'c> Verificador<'c> {
                 nome: a.nome.as_ref().map(|(n, _)| n.clone()),
                 tipo,
                 lambda,
+                espalhado: a.espalhar.is_some(),
             });
         }
         self.a.diagnosticos.truncate(n_diag);
@@ -128,6 +131,18 @@ impl<'c> Verificador<'c> {
         let mut extras: Vec<usize> = Vec::new();
         let mut posicional = 0usize;
         for (i, a) in args.iter().enumerate() {
+            if a.espalhado {
+                match sig.variadico {
+                    Some(v) if posicional == v && extras.is_empty() && a.nome.is_none() => {
+                        extras.push(i);
+                        continue;
+                    }
+                    _ => return None,
+                }
+            }
+            if extras.iter().any(|&k| args[k].espalhado) && a.nome.is_none() {
+                return None;
+            }
             match &a.nome {
                 None => match sig.variadico {
                     Some(v) if posicional >= v => extras.push(i),
@@ -166,7 +181,12 @@ impl<'c> Verificador<'c> {
             // o tipo do variádico na assinatura já é o de cada valor
             let el = sig.params[v].tipo.clone();
             for i in extras {
-                custos.push(self.custo(&args[i], &el)?);
+                let para = if args[i].espalhado {
+                    Tipo::Vetor(Box::new(el.clone()))
+                } else {
+                    el.clone()
+                };
+                custos.push(self.custo(&args[i], &para)?);
             }
         }
         custos.push(padroes);

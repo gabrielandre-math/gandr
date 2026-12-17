@@ -419,7 +419,9 @@ pub fn traduzir(p: &Proto) -> Rapido {
             match (c[i], caches[i]) {
                 (Op::ObtemNome(k), Some(s)) => Ins::ObtemCache(k, s),
                 (Op::GuardaNome(k), Some(s)) => Ins::GuardaCache(k, s),
-                (Op::ChamaMetodoNome(k, a), Some(s)) => Ins::ChamaCache(k, a, s),
+                (Op::ChamaMetodoNome(k, a), Some(s)) if a & crate::ESPALHADA == 0 => {
+                    Ins::ChamaCache(k, a, s)
+                }
                 (op, _) => Ins::Op(op),
             }
         })();

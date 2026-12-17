@@ -354,3 +354,26 @@ fn tabela_series_campos_e_comparacoes() {
     sem_erros("importar tempo;\nvar a = tempo.duração(horas: 1);\nvar b = tempo.duração(horas: 2);\nescreva(a < b);");
     tem("importar tempo;\nvar a = tempo.duração(horas: 1);\nvar b = tempo.dataHora();\nescreva(a < b);", "E2005");
 }
+
+#[test]
+fn argumentos_espalhados() {
+    let soma = "função soma(...n: inteiro[]): inteiro { retorna n.tamanho(); }\n";
+    let rotulo = "função rotulo(p: texto, ...r: texto[]): texto { retorna p + r.juntar(\"\"); }\n";
+    sem_erros(&format!(
+        "{soma}var v = [1, 2];\nescreva(soma(...v), soma(...[]));"
+    ));
+    sem_erros(&format!("{rotulo}escreva(rotulo(\"a\", ...[\"b\"]));"));
+    sem_erros("var v = [1, 2];\nescreva(...v, separador: \"-\");\nescreva(máximo(...v));\nv.adicionar(...[3]);");
+    sem_erros("escreva(\"{} {}\".formatar(...[\"a\", \"b\"]));");
+    // o tipo do elemento vale para a lista inteira
+    tem(&format!("{soma}var t = [\"a\"];\nsoma(...t);"), "E2002");
+    // sem variádico, com valores soltos antes, dois `...`, antes dos comuns
+    tem("função f(a: inteiro) {}\nf(...[1]);", "E2007");
+    tem(&format!("{soma}soma(1, ...[2]);"), "E2007");
+    tem(&format!("{soma}soma(...[1], ...[2]);"), "E2007");
+    tem(&format!("{soma}soma(...[1], 2);"), "E2007");
+    tem(&format!("{rotulo}rotulo(...[\"a\"]);"), "E2007");
+    tem(&format!("{rotulo}rotulo(p: \"a\", ...[\"b\"]);"), "E2007");
+    tem("var v = [1];\nescreva(máximo(...v, 2));", "E2007");
+    tem("var v = [1];\nescreva(v.tamanho(...v));", "E2007");
+}
