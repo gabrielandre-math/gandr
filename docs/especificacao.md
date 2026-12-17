@@ -28,7 +28,7 @@ Objetivo: uma linguagem em português para ensinar Algoritmos, Programação Ori
 /** comentário de documentação: @parametro, @retorna, @exemplo, @lança, @obsoleto, @veja, @complexidade */
 /// comentário de documentação de uma linha (várias linhas `///` seguidas formam um só texto)
 ```
-Comentários de documentação alimentam `ajuda()`, o passar o mouse do editor e o gerador de documentação; blocos `@exemplo` viram testes executáveis (como os doctests do Rust). Um comentário de documentação vale para a declaração da linha seguinte (classe, campo, método ou função; linhas de decorador `@...` no meio são puladas). Se a linha seguinte estiver em branco, o comentário não documenta nada.
+Comentários de documentação alimentam `ajuda()`, o passar o mouse do editor e o gerador de documentação (`gandr documentar`: uma página HTML ou Markdown por arquivo, com assinatura, parâmetros, retorno, erros, complexidade, exemplos e links de `@veja`; membros `privado` só com `--privados`); blocos `@exemplo` viram testes executáveis (como os doctests do Rust). Um comentário de documentação vale para a declaração da linha seguinte (classe, campo, método ou função; linhas de decorador `@...` no meio são puladas). Se a linha seguinte estiver em branco, o comentário não documenta nada.
 
 ### 2.3 Palavras reservadas
 Todas aceitam a forma sem acento. O lexador normaliza para um único token por conceito (a Delégua tem tokens duplicados como `FUNCAO` e `FUNÇÃO`, o que espalha `ou` pelo parser).
@@ -912,7 +912,7 @@ primario        = literal | IDENT | "isto" | "super" | "(" expressao ")" | tupla
 fim             = ";" ;   (* obrigatório, como em C# e Java; sem ele, E1011 *)
 ```
 
-A gramática completa (com todos os níveis de expressão e as regras de continuação de linha) mora no repositório como `gramatica/gandr.ebnf`; o parser é testado contra o corpus de programas em `conformidade/`.
+A gramática completa (173 regras, com todos os níveis de expressão, padrões, classes, módulos, exceções, geradores e as diretivas) mora no repositório como `gramatica/gandr.ebnf`. Ela é gerada da gramática tree-sitter do editor por `node editores/gerar-ebnf.js`, e o CI confere que está em dia; a gramática tree-sitter e o parser são testados contra o mesmo corpus de programas em `conformidade/`, e um teste confere que toda palavra reservada aparece na gramática.
 
 Estado da implementação (fase 3): por baixo da AST há uma árvore sintática concreta sem perdas (módulo `cst` de `gandr_sintaxe`, no estilo do rowan), com nós tipados para declarações, classes, membros, funções, parâmetros, tipos, blocos, comandos e expressões, e com toda a trivia (espaços, quebras de linha e comentários). O texto da árvore é sempre igual à fonte, mesmo com erros de sintaxe; os testes conferem a ida e volta em todos os programas de `conformidade/` e `exemplos/`. O formatador lê dela os comentários, o servidor de linguagem as dobras e a seleção por intervalo, e `gandr cst programa.gandr` mostra a árvore.
 

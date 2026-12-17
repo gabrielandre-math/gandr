@@ -352,6 +352,21 @@ escreva(maior(10, 4));
 10
 ```
 
+As outras marcas descrevem a função para quem vai usá-la: `@parametro nome
+texto` para cada parâmetro, `@retorna`, `@lança TipoDoErro quando`,
+`@complexidade`, `@veja outraFunção` e `@obsoleto`. Com elas, o comando
+
+```text
+gandr documentar . --saida docs-gandr
+```
+
+gera uma página por arquivo, no estilo da documentação do C# e do Java: a
+assinatura de cada função, classe, campo e método, o texto do comentário, a
+tabela de parâmetros, os exemplos com a saída e links para o que `@veja`
+cita. O índice (`docs-gandr/index.html`) tem uma busca por nome. Com
+`--formato markdown`, as páginas saem em Markdown; os membros `privado` só
+entram com `--privados`.
+
 ## Exercícios resolvidos
 
 **R6.1** Escreva a função `fatorial(n)` e mostre os fatoriais de 0 a 5.

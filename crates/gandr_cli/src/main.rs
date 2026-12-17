@@ -57,6 +57,12 @@ Uso:
         --largura <n>                largura máxima da linha (padrão 100)
   gandr migrar <arquivos ou pastas>    põe `;` no fim das instruções (código anterior à regra)
         --verificar                  só diz quais arquivos precisam de `;`
+  gandr documentar [arquivos ou pastas]  páginas de referência a partir dos
+                                     comentários /// e /** */ (padrão: a pasta atual)
+        --saida <pasta>              onde gravar (padrão: docs-gandr/)
+        --formato <f>                html (padrão) ou markdown
+        --titulo <texto>             título do índice
+        --privados                   inclui os membros privados
   gandr diagrama classes <arquivo>   diagrama de classes UML
   gandr diagrama fluxo <arquivo> [função]  fluxograma do programa ou de uma função
   gandr diagrama chamadas <arquivo>  árvore de chamadas de uma execução (recursão)
@@ -69,9 +75,9 @@ Uso:
   gandr traduzir <arquivo>           traduz VisuAlg (.alg), Portugol Studio (.por)
                                      ou Delégua (.delegua) para Gandr
                                      (esses arquivos também rodam direto com gandr)
-  gandr traduzir <arquivo.gandr> --para python|javascript
+  gandr traduzir <arquivo.gandr> --para python|javascript|java
                                      traduz um programa Gandr (e os módulos que ele
-                                     importa) para Python 3 ou JavaScript
+                                     importa) para Python 3, JavaScript ou Java
         --saida <pasta>              grava os arquivos e o módulo de apoio na pasta
         --forçar                     traduz mesmo o que não tem tradução fiel
   gandr testar [arquivos ou pastas]  roda os testes (arquivos *.teste.gandr)
@@ -161,7 +167,7 @@ fn estilo() -> Estilo {
     }
 }
 
-fn mostrar(diags: &[Diagnostico], fonte: &Fonte) {
+pub(crate) fn mostrar(diags: &[Diagnostico], fonte: &Fonte) {
     let e = estilo();
     let mut err = std::io::stderr().lock();
     for d in diags {
@@ -623,6 +629,7 @@ fn principal() -> ExitCode {
         Some("traduzir") => comandos::cmd_traduzir(&args[1..]),
         Some("formatar") => comandos::cmd_formatar(&args[1..]),
         Some("migrar") => comandos::migrar::cmd_migrar(&args[1..]),
+        Some("documentar") => comandos::documentar::cmd_documentar(&args[1..]),
         Some("diagrama") => comandos::cmd_diagrama(&args[1..]),
         Some("rastrear") => comandos::cmd_rastrear(&args[1..]),
         Some("desenhar") => comandos::desenhar::cmd_desenhar(&args[1..]),

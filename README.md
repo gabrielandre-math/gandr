@@ -328,8 +328,9 @@ gandr exemplos/notas.gandr
 | `gandr diagrama classes\|fluxo\|chamadas programa.gandr` | gera diagramas (`--formato mermaid\|plantuml\|svg`) |
 | `gandr diagrama sequencia programa.gandr [método]` | gera um dos 14 diagramas da UML 2.5 (`objetos`, `pacotes`, `componentes`, `estrutura`, `implantacao`, `perfil`, `casos_de_uso`, `atividade`, `estados`, `sequencia`, `comunicacao`, `visao_geral`, `tempo`; `--formato svg\|json`, e `mermaid` para sequência e estados) |
 | `gandr formatar arquivos ou pastas` | formata o código (`--verificar` só confere) |
+| `gandr documentar [arquivos ou pastas]` | gera páginas de referência (HTML com busca, ou `--formato markdown`) a partir dos comentários `///` e `/** */`; `--saida pasta`, `--titulo`, `--privados` |
 | `gandr traduzir programa.alg` | traduz um programa de dialeto (VisuAlg, Portugol Studio, Delégua, Potigol, BIRL...) para Gandr; `--de potigol` escolhe o dialeto de um arquivo com outra extensão |
-| `gandr traduzir programa.gandr --para python\|javascript` | traduz o programa e os módulos dele para Python 3 ou JavaScript (`--saida pasta`, `--forçar`) |
+| `gandr traduzir programa.gandr --para python\|javascript\|java` | traduz o programa e os módulos dele para Python 3, JavaScript ou Java (`--saida pasta`, `--forçar`) |
 | `gandr compilar programa.gandr [-o saída]` | gera um executável que roda sem o Gandr instalado (`--runtime gandr-de-outro-sistema`, `--permitir-ffi`) |
 | `gandr compilar programa.gandr --para c [--construir]` | traduz um subconjunto da linguagem para C legível; com `--construir`, compila com o `cc` |
 | `gandr executar programa.gandr --permitir-ffi` | deixa os blocos `externo` chamarem bibliotecas nativas |
@@ -402,7 +403,7 @@ Onde a implementação ainda difere da especificação:
 
 - [Notas das versões](CHANGELOG.md): o que entrou em cada versão e o que muda para quem vem da anterior.
 - [Especificação da linguagem](docs/especificacao.md): sintaxe, tipos, biblioteca, níveis, mensagens e o que cada fase entrega.
-- [Gramática](gramatica/gandr.ebnf): o que o parser aceita hoje, em EBNF.
+- [Gramática](gramatica/gandr.ebnf): a gramática formal completa, em EBNF (ISO 14977), gerada da gramática tree-sitter por `node editores/gerar-ebnf.js`.
 - [Exemplos](exemplos): programas completos, executados pelos testes.
 - [Testes e corretor](docs/testes-e-corretor.md): módulo `testes`, `gandr testar`, cobertura, formato de exercício e `gandr corrigir`.
 - [Turmas](docs/turmas.md): a plataforma de turmas do Gandr, contas, atividades, notas e segurança.
@@ -446,7 +447,7 @@ gandr/
 ├─ terceiros/delegua/       testes da Delégua e dos seus dialetos, com a licença MIT original
 ├─ conformidade/            programas com a saída e as mensagens esperadas
 ├─ exemplos/                programas de exemplo, testados
-├─ gramatica/gandr.ebnf     gramática do que o parser aceita hoje
+├─ gramatica/gandr.ebnf     gramática formal completa (EBNF)
 ├─ docs/especificacao.md    especificação completa da linguagem
 └─ assets/                  logo e o script que a gera
 ```
