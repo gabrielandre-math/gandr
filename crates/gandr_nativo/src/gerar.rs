@@ -36,6 +36,8 @@ pub const OFS_PARADA: i32 = 48;
 pub const OFS_ERRO: i32 = 56;
 pub const OFS_ACESSOS: i32 = 64;
 pub const OFS_TMP: i32 = 72;
+pub const OFS_EVENTOS: i32 = 80;
+pub const OFS_NSOLTOS: i32 = 88;
 
 /// Posição de cada contador no [`Ctx`](crate::Ctx), na ordem de
 /// [`custo`]: passos, comparações, atribuições, chamadas, acessos.
@@ -52,8 +54,23 @@ pub fn tipo_cl(t: T) -> Type {
     match t {
         T::Int => types::I64,
         T::Real => types::F64,
-        T::Vet(..) | T::Obj(_) => types::I64,
+        T::Vet(..) | T::Obj(_) | T::Mix(_) | T::VetObj(..) | T::IterVet(_) | T::IterObj(_) => {
+            types::I64
+        }
         _ => types::I8,
+    }
+}
+
+/// Variável do código para a variável `i` com tipo `t`: todos os objetos
+/// (de qualquer classe) usam a mesma, e todos os iteradores também, para o
+/// valor de entrada seguir valendo quando o tipo junta classes no caminho.
+fn chave(t: T) -> T {
+    if t.objeto() {
+        T::Obj(u32::MAX)
+    } else if t.iterador() {
+        T::IterObj(u32::MAX)
+    } else {
+        t
     }
 }
 
@@ -105,7 +122,7 @@ struct Gerador<'a, 'b> {
     sig_guardar: Option<SigRef>,
     sig_campo: Option<SigRef>,
     sig_evento: Option<SigRef>,
-    chamadas: &'a HashMap<usize, FuncRef>,
+    chamadas: &'a HashMap<usize, Vec<FuncRef>>,
     saidas: Vec<Saida>,
     nvars: usize,
     flags: MemFlagsData,
@@ -121,7 +138,7 @@ pub fn gerar(
     an: &Analise,
     modo: Modo,
     inicio: usize,
-    chamadas: &HashMap<usize, FuncRef>,
+    chamadas: &HashMap<usize, Vec<FuncRef>>,
 ) -> Vec<Saida> {
     let mut b = FunctionBuilder::new(func, fbc);
     let entrada = b.create_block();
@@ -160,11 +177,12 @@ pub fn gerar(
         pend: [0; 5],
         atual: None,
         sai_no_erro: matches!(modo, Modo::Regiao)
-            && proto
-                .codigo
-                .iter()
-                .enumerate()
-                .any(|(ip, op)| *op == Op::GuardaIndice && an.estados[ip].is_some()),
+            && proto.codigo.iter().enumerate().any(|(ip, op)| {
+                matches!(
+                    op,
+                    Op::GuardaIndice | Op::GuardaNome(_) | Op::IterProximo(..) | Op::IterInicio(_)
+                ) && an.estados[ip].is_some()
+            }),
         mistas: HashMap::new(),
         conv: cfg.default_call_conv,
         sig_ler: None,
@@ -200,7 +218,7 @@ pub fn gerar(
             for (i, &v) in params[1..].iter().enumerate() {
                 let t = an.entrada[i];
                 if t.guardavel() || matches!(t, T::Obj(_)) {
-                    let var = g.vars[&(i, t)];
+                    let var = g.vars[&(i, chave(t))];
                     g.b.def_var(var, v);
                 }
             }
@@ -210,9 +228,12 @@ pub fn gerar(
             g.buf = Some(buf);
             for i in 0..g.nvars {
                 let t = an.entrada[i];
-                if matches!(t, T::Int | T::Real | T::Bool | T::Vet(..)) {
+                if matches!(t, T::Int | T::Real | T::Bool | T::Vet(..) | T::VetObj(..))
+                    || t.objeto()
+                    || t.iterador()
+                {
                     let v = g.b.ins().load(tipo_cl(t), flags, buf, (8 * i) as i32);
-                    let var = g.vars[&(i, t)];
+                    let var = g.vars[&(i, chave(t))];
                     g.b.def_var(var, v);
                 }
             }
@@ -278,14 +299,14 @@ impl Gerador<'_, '_> {
         let mut vars: BTreeMap<(usize, T), ()> = BTreeMap::new();
         let mut pilha: BTreeMap<(usize, T), ()> = BTreeMap::new();
         for (i, &t) in self.an.entrada.iter().enumerate() {
-            if t.legivel() {
-                vars.insert((i, t), ());
+            if t.legivel() || t.iterador() {
+                vars.insert((i, chave(t)), ());
             }
         }
         for e in self.an.estados.iter().flatten() {
             for (i, &(t, _)) in e.vars.iter().enumerate() {
-                if t.legivel() {
-                    vars.insert((i, t), ());
+                if t.legivel() || t.iterador() {
+                    vars.insert((i, chave(t)), ());
                 }
             }
             for (d, &t) in e.pilha.iter().enumerate() {
@@ -320,8 +341,8 @@ impl Gerador<'_, '_> {
     fn zero(&mut self, t: T) -> Value {
         match t {
             T::Real => self.b.ins().f64const(0.0),
-            T::Int | T::Vet(..) | T::Obj(_) => self.b.ins().iconst(types::I64, 0),
-            _ => self.b.ins().iconst(types::I8, 0),
+            T::Bool | T::Nulo | T::Func(_) | T::Indef => self.b.ins().iconst(types::I8, 0),
+            _ => self.b.ins().iconst(types::I64, 0),
         }
     }
 
@@ -436,7 +457,7 @@ impl Gerador<'_, '_> {
     /// no interpretador, o quadro dela os solta na volta.
     fn eventos(&mut self, e: &Estado, de: usize, ate: usize) {
         for d in de..ate {
-            if !matches!(e.pilha[d], T::Obj(_)) {
+            if !e.pilha[d].objeto() {
                 continue;
             }
             let sig = match self.sig_evento {
@@ -457,6 +478,74 @@ impl Gerador<'_, '_> {
                 .iconst(types::I64, crate::anotar_solto as *const () as usize as i64);
             self.b.ins().call_indirect(sig, fp, &[self.ctx, obj]);
         }
+    }
+
+    /// Chama uma função de [`crate`] pelo endereço, com parâmetros e
+    /// resultado destes tipos.
+    fn rust(&mut self, f: usize, params: &[Type], ret: Option<Type>, args: &[Value]) -> Value {
+        let mut s = Signature::new(self.conv);
+        for &p in params {
+            s.params.push(AbiParam::new(p));
+        }
+        if let Some(r) = ret {
+            s.returns.push(AbiParam::new(r));
+        }
+        let sig = self.b.import_signature(s);
+        let fp = self.b.ins().iconst(types::I64, f as i64);
+        let inst = self.b.ins().call_indirect(sig, fp, args);
+        match ret {
+            Some(_) => self.b.inst_results(inst)[0],
+            None => fp,
+        }
+    }
+
+    /// Chama uma função compilada. Num laço que não refaz do começo, se ela
+    /// desistir, desfaz o que ela somou no `ctx` e sai antes da instrução.
+    fn chamar_salvo(&mut self, f: FuncRef, args: &[Value]) -> Value {
+        const OFS: [i32; 8] = [
+            OFS_PASSOS,
+            OFS_COMPARACOES,
+            OFS_ATRIBUICOES,
+            OFS_CHAMADAS,
+            OFS_ACESSOS,
+            OFS_PROF,
+            OFS_EVENTOS,
+            OFS_NSOLTOS,
+        ];
+        let salvo: Option<Vec<Value>> = self.sai_no_erro.then(|| {
+            OFS.iter()
+                .map(|&o| self.b.ins().load(types::I64, self.flags, self.ctx, o))
+                .collect()
+        });
+        let inst = self.b.ins().call(f, args);
+        let res = self.b.inst_results(inst)[0];
+        let marca = self
+            .b
+            .ins()
+            .load(types::I64, self.flags, self.ctx, OFS_ERRO);
+        match salvo {
+            Some(salvo) => {
+                let segue = self.b.create_block();
+                let falha = self.b.create_block();
+                self.b.ins().brif(marca, falha, &[], segue, &[]);
+                self.b.switch_to_block(falha);
+                for (&v, &o) in salvo.iter().zip(&OFS[..6]) {
+                    self.b.ins().store(self.flags, v, self.ctx, o);
+                }
+                let z = self.b.ins().iconst(types::I64, 0);
+                self.b.ins().store(self.flags, z, self.ctx, OFS_ERRO);
+                self.rust(
+                    crate::voltar_eventos as *const () as usize,
+                    &[types::I64; 3],
+                    None,
+                    &[self.ctx, salvo[6], salvo[7]],
+                );
+                self.sair_antes();
+                self.b.switch_to_block(segue);
+            }
+            None => self.se_erro(marca),
+        }
+        res
     }
 
     fn conferir_parada(&mut self) {
@@ -497,7 +586,7 @@ impl Gerador<'_, '_> {
 
     fn ler_var(&mut self, e: &Estado, i: usize) -> (Value, T) {
         let t = self.tipo_var(e, i);
-        let v = self.b.use_var(self.vars[&(i, t)]);
+        let v = self.b.use_var(self.vars[&(i, chave(t))]);
         (v, t)
     }
 
@@ -505,7 +594,8 @@ impl Gerador<'_, '_> {
         // sem a variável declarada, nenhum estado a lê com esse tipo (ela
         // vira Indef logo depois, ao juntar caminhos): só o tipo e os bits
         // de uma mista importam
-        if let (true, Some(&var)) = (t.guardavel(), self.vars.get(&(i, t))) {
+        let guarda = t.guardavel() || t.objeto() || t.iterador();
+        if let (true, Some(&var)) = (guarda, self.vars.get(&(i, chave(t)))) {
             self.b.def_var(var, v);
         }
         if let Some(&(tag, bits)) = self.mistas.get(&i) {
@@ -523,7 +613,7 @@ impl Gerador<'_, '_> {
     fn ler(&mut self, e: &Estado, d: usize) -> (Value, T) {
         let t = e.pilha[d];
         match t {
-            T::Int | T::Real | T::Bool | T::Vet(..) | T::Obj(_) => {
+            T::Int | T::Real | T::Bool | T::Vet(..) | T::Obj(_) | T::Mix(_) | T::VetObj(..) => {
                 let v = self.b.use_var(self.pilha[&(d, t)]);
                 (v, t)
             }
@@ -559,7 +649,7 @@ impl Gerador<'_, '_> {
                 continue;
             }
             vars.push((i, t));
-            if matches!(t, T::Int | T::Real | T::Bool) {
+            if matches!(t, T::Int | T::Real | T::Bool) || t.objeto() || t.iterador() {
                 let (v, _) = self.ler_var(e, i);
                 self.b.ins().store(self.flags, v, buf, (8 * i) as i32);
             } else if let (T::Indef, Some(&(tag, bits))) = (t, self.mistas.get(&i)) {
@@ -573,7 +663,7 @@ impl Gerador<'_, '_> {
         }
         for d in 0..e.pilha.len() {
             let t = e.pilha[d];
-            if matches!(t, T::Int | T::Real | T::Bool) {
+            if matches!(t, T::Int | T::Real | T::Bool) || t.objeto() {
                 let (v, _) = self.ler(e, d);
                 self.b
                     .ins()
@@ -629,7 +719,88 @@ impl Gerador<'_, '_> {
             }
             Op::GuardaLocal(i) => {
                 let (v, t) = self.ler(e, h - 1);
+                if t.objeto() {
+                    // o objeto que sai da variável conta para o coletor
+                    let (velho, _) = self.ler_var(e, i as usize);
+                    self.rust(
+                        crate::anotar_solto as *const () as usize,
+                        &[types::I64; 2],
+                        None,
+                        &[self.ctx, velho],
+                    );
+                }
                 self.por_var(i as usize, t, v);
+            }
+            Op::GuardaNome(_) => {
+                let (obj, _) = self.ler(e, h - 2);
+                let (v, t) = self.ler(e, h - 1);
+                let (k, _) = self.an.guardas[&ip];
+                let (tipo, bits) = match t {
+                    T::Int => (0, v),
+                    T::Real => (1, self.b.ins().bitcast(types::I64, MemFlagsData::new(), v)),
+                    _ => (2, self.b.ins().uextend(types::I64, v)),
+                };
+                let k = self.b.ins().iconst(types::I64, k as i64);
+                let tipo = self.b.ins().iconst(types::I32, tipo);
+                let ok = self.rust(
+                    crate::guardar_campo as *const () as usize,
+                    &[types::I64, types::I64, types::I32, types::I64],
+                    Some(types::I32),
+                    &[obj, k, tipo, bits],
+                );
+                let falhou = self.b.ins().icmp_imm_s(IntCC::Equal, ok, 0);
+                self.se_erro(falhou);
+            }
+            Op::IterInicio(slot) => {
+                let s = slot as usize;
+                let (vet, _) = self.ler(e, h - 1);
+                let velho = if self.tipo_var(e, s).iterador() {
+                    self.ler_var(e, s).0
+                } else {
+                    self.b.ins().iconst(types::I64, 0)
+                };
+                let it = self.rust(
+                    crate::iter_novo as *const () as usize,
+                    &[types::I64; 3],
+                    Some(types::I64),
+                    &[self.ctx, vet, velho],
+                );
+                let novo = self.an.estados[prox]
+                    .as_ref()
+                    .and_then(|s2| s2.vars.get(s).map(|v| v.0))
+                    .unwrap_or(T::IterObj(u32::MAX));
+                self.por_var(s, novo, it);
+            }
+            Op::IterProximo(slot, d) => {
+                let d = d as usize;
+                let (it, _) = self.ler_var(e, slot as usize);
+                let (tipo, tab) = &self.an.iters[&ip];
+                let (tipo, n, tab) = (*tipo, tab.len() as i64, tab.as_ptr() as i64);
+                let tipo_v = self.b.ins().iconst(types::I32, tipo as i64);
+                let tab = self.b.ins().iconst(types::I64, tab);
+                let n = self.b.ins().iconst(types::I64, n);
+                let r = self.rust(
+                    crate::proximo_iter as *const () as usize,
+                    &[types::I64, types::I64, types::I32, types::I64, types::I64],
+                    Some(types::I32),
+                    &[self.ctx, it, tipo_v, tab, n],
+                );
+                let falhou = self.b.ins().icmp_imm_s(IntCC::Equal, r, 0);
+                self.se_erro(falhou);
+                let el = self.an.estados[prox].as_ref().expect("sem estado").pilha[h];
+                let bits = self.b.ins().load(types::I64, self.flags, self.ctx, OFS_TMP);
+                let v = match el {
+                    T::Real => self.b.ins().bitcast(types::F64, MemFlagsData::new(), bits),
+                    T::Bool => self.b.ins().ireduce(types::I8, bits),
+                    _ => bits,
+                };
+                self.por(h, el, v);
+                let fim = self.b.ins().icmp_imm_s(IntCC::Equal, r, 2);
+                self.salto(ip, d);
+                self.descarregar();
+                let (bd, bp) = (self.blocos[&d], self.blocos[&prox]);
+                self.b.ins().brif(fim, bd, &[], bp, &[]);
+                return false;
             }
             Op::CarregaGlobal(g) => {
                 if let T::Func(_) = self.an.estados[prox]
@@ -844,6 +1015,40 @@ impl Gerador<'_, '_> {
                 let v = self.ler_campo(obj, k, t, serial);
                 self.por(h - 1, t, v);
             }
+            Op::ChamaMetodoNome(_, n) if self.an.despachos.contains_key(&ip) => {
+                // a versão da classe do receptor
+                let n = n as usize + 1;
+                let (alvos, r) = self.an.despachos[&ip].clone();
+                let fs = self.chamadas[&ip].clone();
+                let mut args = vec![self.ctx];
+                for d in h - n..h {
+                    let (v, _) = self.ler(e, d);
+                    args.push(v);
+                }
+                let serial = self.rust(
+                    crate::serial_de as *const () as usize,
+                    &[types::I64],
+                    Some(types::I64),
+                    &[args[1]],
+                );
+                let junta = self.b.create_block();
+                self.b.append_block_param(junta, tipo_cl(r));
+                for (&(s, _, _), &f) in alvos.iter().zip(&fs) {
+                    let sim = self.b.create_block();
+                    let outra = self.b.create_block();
+                    let igual = self.b.ins().icmp_imm_u(IntCC::Equal, serial, s as i64);
+                    self.b.ins().brif(igual, sim, &[], outra, &[]);
+                    self.b.switch_to_block(sim);
+                    let res = self.chamar_salvo(f, &args);
+                    self.b.ins().jump(junta, &[res.into()]);
+                    self.b.switch_to_block(outra);
+                }
+                self.sair_antes();
+                self.b.switch_to_block(junta);
+                let res = self.b.block_params(junta)[0];
+                self.eventos(e, h - n, h);
+                self.por(h - n, r, res);
+            }
             Op::ChamaMetodoNome(_, n) => {
                 // como `CHAMA`, com o receptor no lugar da função
                 let n = n as usize + 1;
@@ -853,14 +1058,8 @@ impl Gerador<'_, '_> {
                     let (v, _) = self.ler(e, d);
                     args.push(v);
                 }
-                let f = self.chamadas[&ip];
-                let inst = self.b.ins().call(f, &args);
-                let res = self.b.inst_results(inst)[0];
-                let marca = self
-                    .b
-                    .ins()
-                    .load(types::I64, self.flags, self.ctx, OFS_ERRO);
-                self.se_erro(marca);
+                let f = self.chamadas[&ip][0];
+                let res = self.chamar_salvo(f, &args);
                 self.eventos(e, h - n, h);
                 self.por(h - n, r, res);
             }
@@ -872,38 +1071,8 @@ impl Gerador<'_, '_> {
                     let (v, _) = self.ler(e, d);
                     args.push(v);
                 }
-                // num laço, guarda o que a função chamada pode somar no ctx
-                // antes de falhar, para desfazer e sair antes do CHAMA
-                let salvo: Option<Vec<Value>> = self.sai_no_erro.then(|| {
-                    OFS_CONTADORES
-                        .iter()
-                        .chain(&[OFS_PROF])
-                        .map(|&o| self.b.ins().load(types::I64, self.flags, self.ctx, o))
-                        .collect()
-                });
-                let f = self.chamadas[&ip];
-                let inst = self.b.ins().call(f, &args);
-                let res = self.b.inst_results(inst)[0];
-                let marca = self
-                    .b
-                    .ins()
-                    .load(types::I64, self.flags, self.ctx, OFS_ERRO);
-                match salvo {
-                    Some(salvo) => {
-                        let segue = self.b.create_block();
-                        let falha = self.b.create_block();
-                        self.b.ins().brif(marca, falha, &[], segue, &[]);
-                        self.b.switch_to_block(falha);
-                        for (&v, &o) in salvo.iter().zip(OFS_CONTADORES.iter().chain(&[OFS_PROF])) {
-                            self.b.ins().store(self.flags, v, self.ctx, o);
-                        }
-                        let z = self.b.ins().iconst(types::I64, 0);
-                        self.b.ins().store(self.flags, z, self.ctx, OFS_ERRO);
-                        self.sair_antes();
-                        self.b.switch_to_block(segue);
-                    }
-                    None => self.se_erro(marca),
-                }
+                let f = self.chamadas[&ip][0];
+                let res = self.chamar_salvo(f, &args);
                 self.eventos(e, h - n, h);
                 self.por(h - n - 1, r, res);
             }
