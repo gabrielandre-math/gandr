@@ -15,11 +15,11 @@
 //! com `--permitir-ffi` ou com a permissão no `pacote.toml` (E3120).
 
 use gandr_semantica::externo::{TipoC, NATIVAS_OCULTAS};
+use gandr_vm::Txt;
 use gandr_vm::{ErroExec, FnNativa, Resultado, Valor, Vm};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::ffi::{c_void, CStr, CString};
-use std::rc::Rc;
 
 /// As implementações das funções ocultas, na ordem de `NATIVAS_OCULTAS`.
 pub fn ocultas() -> Vec<(&'static str, FnNativa)> {
@@ -295,9 +295,9 @@ fn chamar(vm: &mut Vm, a: &[Valor]) -> Resultado<Valor> {
                 let r = chamar_i64(p, &args) as usize as *const std::ffi::c_char;
                 if r.is_null() {
                     // o tipo do Gandr é texto (sem nulo): o ponteiro nulo vira ""
-                    Valor::Texto(Rc::from(""))
+                    Valor::Texto(Txt::from(""))
                 } else {
-                    Valor::Texto(Rc::from(CStr::from_ptr(r).to_string_lossy().as_ref()))
+                    Valor::Texto(Txt::from(CStr::from_ptr(r).to_string_lossy().as_ref()))
                 }
             }
             TipoC::Vazio => {

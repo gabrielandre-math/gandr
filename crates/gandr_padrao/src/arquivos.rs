@@ -19,7 +19,7 @@ fn texto_de(p: &Path) -> String {
 }
 
 fn com_arquivo<R>(a: &[Valor], f: impl FnOnce(&mut EstadoArquivo) -> Resultado<R>) -> Resultado<R> {
-    let n: Rc<dyn ValorNativo> = nativo::<ArquivoV>(a, 0, "um arquivo")?;
+    let n: Rc<Box<dyn ValorNativo>> = nativo::<ArquivoV>(a, 0, "um arquivo")?;
     let arq = n.como_any().downcast_ref::<ArquivoV>().unwrap();
     let mut e = arq.0.borrow_mut();
     f(&mut e)
