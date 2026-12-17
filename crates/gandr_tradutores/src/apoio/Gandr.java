@@ -5512,6 +5512,1581 @@ public final class Gandr {
         return new Cor(misturarCor(c, px(0, 0, 0, pxA(c)), k));
     }
 
+    // ----- gráfico -------------------------------------------------------------------
+
+    /** Uma forma do desenho: 0 linha, 1 polígono, 2 elipse, 3 texto. */
+    static final class FormaG {
+        int tipo;
+        double[][] pts;
+        Integer traco;
+        Integer fundo;
+        int cor;
+        double esp;
+        double cx;
+        double cy;
+        double rx;
+        double ry;
+        String t;
+        double tam;
+        String ancora;
+        boolean vertical;
+        boolean negrito;
+
+        static FormaG linha(double[][] pts, int cor, double esp) {
+            FormaG f = new FormaG();
+            f.tipo = 0;
+            f.pts = pts;
+            f.cor = cor;
+            f.esp = esp;
+            return f;
+        }
+
+        static FormaG poligono(double[][] pts, Integer traco, double esp, Integer fundo) {
+            FormaG f = new FormaG();
+            f.tipo = 1;
+            f.pts = pts;
+            f.traco = traco;
+            f.esp = esp;
+            f.fundo = fundo;
+            return f;
+        }
+
+        static FormaG elipse(double cx, double cy, double rx, double ry, Integer traco, double esp, Integer fundo) {
+            FormaG f = new FormaG();
+            f.tipo = 2;
+            f.cx = cx;
+            f.cy = cy;
+            f.rx = rx;
+            f.ry = ry;
+            f.traco = traco;
+            f.esp = esp;
+            f.fundo = fundo;
+            return f;
+        }
+
+        static FormaG texto(double x, double y, String t, int cor, double tam, String ancora, boolean vertical,
+            boolean negrito) {
+            FormaG f = new FormaG();
+            f.tipo = 3;
+            f.cx = x;
+            f.cy = y;
+            f.t = t;
+            f.cor = cor;
+            f.tam = tam;
+            f.ancora = ancora;
+            f.vertical = vertical;
+            f.negrito = negrito;
+            return f;
+        }
+    }
+
+    /** Tira o ruído de ponto flutuante das contas com seno e cosseno (e o -0.0). */
+    static double limparRuido(double v) {
+        double r = arredondarLonge(v * 1e9) / 1e9;
+        return r == 0.0 ? 0.0 : r;
+    }
+
+    static Erro erroGrafico(String m) {
+        return new Erro(m);
+    }
+
+    /** O número com `casas` casas, arredondado como o Rust (valor binário exato, empate para o par). */
+    static String fixo(double v, int casas) {
+        return new java.math.BigDecimal(v).setScale(casas, java.math.RoundingMode.HALF_EVEN).toPlainString();
+    }
+
+    static String numG(double x) {
+        double r = arredondarLonge(x * 100.0) / 100.0;
+        String s = fixo(r, 2);
+        if (s.startsWith("-") && r == 0.0) s = s.substring(1);
+        while (s.endsWith("0")) s = s.substring(0, s.length() - 1);
+        if (s.endsWith(".")) s = s.substring(0, s.length() - 1);
+        return s.equals("-0") ? "0" : s;
+    }
+
+    static String escaparXml(String t) {
+        return t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
+    }
+
+    static String pintura(String nome, Integer c) {
+        if (c == null) return " " + nome + "=\"none\"";
+        if (pxA(c) == 255) return " " + nome + "=\"" + hexDe(c) + "\"";
+        return " " + nome + "=\"" + hexDe(c) + "\" " + nome + "-opacity=\"" + numG(pxA(c) / 255.0) + "\"";
+    }
+
+    static String pontosSvg(double[][] pts) {
+        StringBuilder s = new StringBuilder();
+        for (double[] p : pts) {
+            if (s.length() > 0) s.append(' ');
+            s.append(numG(p[0])).append(',').append(numG(p[1]));
+        }
+        return s.toString();
+    }
+
+    static double[][] elipsePts(double cx, double cy, double rx, double ry) {
+        int n = (int) Math.max(24, Math.min(180, Math.max(0.0, Math.floor(Math.max(rx, ry) * 0.8))));
+        double[][] r = new double[n][];
+        for (int i = 0; i < n; i++) {
+            double t = (double) i / n * 2.0 * Math.PI;
+            r[i] = new double[] {cx + rx * StrictMath.cos(t), cy + ry * StrictMath.sin(t)};
+        }
+        return r;
+    }
+
+    static int contarChars(String t) {
+        return t.codePointCount(0, t.length());
+    }
+
+    static String espacos(int n) {
+        return n <= 0 ? "" : " ".repeat(n);
+    }
+
+    static double remEuclid360(double v) {
+        double r = v % 360.0;
+        return r < 0 ? r + 360.0 : r;
+    }
+
+    /** A lista de formas, em pixels, com y crescendo para baixo. */
+    static final class DesenhoG {
+        double l;
+        double a;
+        Integer fundo;
+        List<FormaG> formas = new ArrayList<>();
+
+        DesenhoG(double l, double a, Integer fundo) {
+            this.l = l;
+            this.a = a;
+            this.fundo = fundo;
+        }
+
+        DesenhoG copia() {
+            DesenhoG d = new DesenhoG(l, a, fundo);
+            d.formas = new ArrayList<>(formas);
+            return d;
+        }
+
+        void texto(double x, double y, String t, double tam, String ancora) {
+            formas.add(FormaG.texto(x, y, t, px(51, 51, 51, 255), tam, ancora, false, false));
+        }
+
+        String svg() {
+            String sl = numG(l), sa = numG(a);
+            StringBuilder s = new StringBuilder("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" + sl + "\" height=\""
+                + sa + "\" viewBox=\"0 0 " + sl + " " + sa + "\" font-family=\"sans-serif\">");
+            if (fundo != null) {
+                s.append("<rect width=\"").append(sl).append("\" height=\"").append(sa).append('"')
+                    .append(pintura("fill", fundo)).append("/>");
+            }
+            for (FormaG f : formas) {
+                switch (f.tipo) {
+                    case 0 -> s.append("<polyline points=\"").append(pontosSvg(f.pts)).append("\" fill=\"none\"")
+                        .append(pintura("stroke", f.cor)).append(" stroke-width=\"").append(numG(f.esp))
+                        .append("\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>");
+                    case 1 -> s.append("<polygon points=\"").append(pontosSvg(f.pts)).append('"')
+                        .append(pintura("fill", f.fundo)).append(pintura("stroke", f.traco))
+                        .append(f.traco != null ? " stroke-width=\"" + numG(f.esp) + "\" stroke-linejoin=\"round\"" : "")
+                        .append("/>");
+                    case 2 -> s.append("<ellipse cx=\"").append(numG(f.cx)).append("\" cy=\"").append(numG(f.cy))
+                        .append("\" rx=\"").append(numG(f.rx)).append("\" ry=\"").append(numG(f.ry)).append('"')
+                        .append(pintura("fill", f.fundo)).append(pintura("stroke", f.traco))
+                        .append(f.traco != null ? " stroke-width=\"" + numG(f.esp) + "\"" : "").append("/>");
+                    default -> {
+                        String giro = f.vertical
+                            ? " transform=\"rotate(-90 " + numG(f.cx) + " " + numG(f.cy) + ")\""
+                            : "";
+                        s.append("<text x=\"").append(numG(f.cx)).append("\" y=\"").append(numG(f.cy))
+                            .append("\" font-size=\"").append(numG(f.tam)).append("\" text-anchor=\"").append(f.ancora)
+                            .append('"').append(pintura("fill", f.cor)).append(f.negrito ? " font-weight=\"bold\"" : "")
+                            .append(giro).append('>').append(escaparXml(f.t)).append("</text>");
+                    }
+                }
+            }
+            s.append("</svg>");
+            return s.toString();
+        }
+
+        private static void contorno(Imagem img, double[][] pts, boolean fechar, int cor, double esp) {
+            int n = pts.length;
+            int fim = fechar ? n : Math.max(n - 1, 0);
+            for (int i = 0; i < fim; i++) {
+                double[] p = pts[i], q = pts[(i + 1) % n];
+                img.linhaGrossa(p[0], p[1], q[0], q[1], esp, cor);
+            }
+            if (esp > 2.0) {
+                for (double[] p : pts) img.disco(p[0], p[1], esp / 2.0, cor);
+            }
+        }
+
+        /** A imagem do desenho (os textos ficam de fora). */
+        Imagem imagem() {
+            long il = (long) Math.max(1.0, arredondarLonge(l)), ia = (long) Math.max(1.0, arredondarLonge(a));
+            Imagem img = Imagem.nova(il, ia, fundo != null ? fundo : px(255, 255, 255, 0));
+            img.formato = "png";
+            for (FormaG f : formas) {
+                switch (f.tipo) {
+                    case 0 -> contorno(img, f.pts, false, f.cor, f.esp);
+                    case 1 -> {
+                        if (f.fundo != null) img.poligono(f.pts, f.fundo);
+                        if (f.traco != null) contorno(img, f.pts, true, f.traco, f.esp);
+                    }
+                    case 2 -> {
+                        double[][] pts = elipsePts(f.cx, f.cy, f.rx, f.ry);
+                        if (f.fundo != null) img.poligono(pts, f.fundo);
+                        if (f.traco != null) contorno(img, pts, true, f.traco, f.esp);
+                    }
+                    default -> {
+                    }
+                }
+            }
+            return img;
+        }
+
+        /** Os limites de todas as formas (para recortar o desenho da tartaruga), ou null. */
+        double[] limites() {
+            List<double[]> pts = new ArrayList<>();
+            for (FormaG f : formas) {
+                switch (f.tipo) {
+                    case 0, 1 -> pts.addAll(Arrays.asList(f.pts));
+                    case 2 -> {
+                        pts.add(new double[] {f.cx - f.rx, f.cy - f.ry});
+                        pts.add(new double[] {f.cx + f.rx, f.cy + f.ry});
+                    }
+                    default -> {
+                        pts.add(new double[] {f.cx, f.cy});
+                        pts.add(new double[] {f.cx + contarChars(f.t) * f.tam * 0.6, f.cy - f.tam});
+                    }
+                }
+            }
+            if (pts.isEmpty()) return null;
+            double[] r = {pts.get(0)[0], pts.get(0)[1], pts.get(0)[0], pts.get(0)[1]};
+            for (double[] p : pts) {
+                r[0] = Math.min(r[0], p[0]);
+                r[1] = Math.min(r[1], p[1]);
+                r[2] = Math.max(r[2], p[0]);
+                r[3] = Math.max(r[3], p[1]);
+            }
+            return r;
+        }
+
+        /** O desenho em pontos braille, até `colunas` caracteres de largura. */
+        String braille(int colunas, boolean recortar) {
+            double ox, oy, tl, ta;
+            if (recortar) {
+                double[] lim = limites();
+                if (lim == null) return "";
+                double m = 2.0;
+                ox = lim[0] - m;
+                oy = lim[1] - m;
+                tl = (lim[2] - lim[0]) + 2.0 * m;
+                ta = (lim[3] - lim[1]) + 2.0 * m;
+            } else {
+                ox = 0;
+                oy = 0;
+                tl = l;
+                ta = a;
+            }
+            double pontosX = colunas * 2;
+            double escala = Math.min(Math.min(pontosX / Math.max(tl, 1.0), 1.0), 160.0 / Math.max(ta, 1.0));
+            int w = Math.max((int) Math.max(0.0, Math.ceil(tl * escala)), 2);
+            int h = Math.max((int) Math.max(0.0, Math.ceil(ta * escala)), 4);
+            BrailleG b = new BrailleG(w, h);
+            List<Object[]> textos = new ArrayList<>();
+            for (FormaG f : formas) {
+                switch (f.tipo) {
+                    case 0 -> b.caminho(mapa(f.pts, ox, oy, escala), false);
+                    case 1 -> {
+                        double[][] q = mapa(f.pts, ox, oy, escala);
+                        if (f.fundo != null) b.encher(q);
+                        b.caminho(q, true);
+                    }
+                    case 2 -> {
+                        double[][] q = mapa(elipsePts(f.cx, f.cy, f.rx, f.ry), ox, oy, escala);
+                        if (f.fundo != null) b.encher(q);
+                        b.caminho(q, true);
+                    }
+                    default -> {
+                        double x = (f.cx - ox) * escala, y = (f.cy - oy) * escala;
+                        textos.add(new Object[] {(int) Math.max(0.0, x / 2.0), (int) Math.max(0.0, y / 4.0), f.t});
+                    }
+                }
+            }
+            List<int[]> linhas = new ArrayList<>();
+            for (String s : b.linhas()) linhas.add(s.codePoints().toArray());
+            int ultima = Math.max((h + 3) / 4 - 1, 0);
+            for (Object[] t : textos) {
+                int cx = (Integer) t[0], cy = Math.min((Integer) t[1], ultima);
+                if (cy < linhas.size()) {
+                    int[] l = linhas.get(cy);
+                    int[] cps = ((String) t[2]).codePoints().toArray();
+                    for (int i = 0; i < cps.length; i++) {
+                        if (cx + i < l.length) l[cx + i] = cps[i];
+                    }
+                }
+            }
+            StringBuilder s = new StringBuilder();
+            for (int i = 0; i < linhas.size(); i++) {
+                if (i > 0) s.append('\n');
+                int[] l = linhas.get(i);
+                s.append(semEspacoNoFim(new String(l, 0, l.length)));
+            }
+            return s.toString();
+        }
+
+        private static double[][] mapa(double[][] pts, double ox, double oy, double escala) {
+            double[][] r = new double[pts.length][];
+            for (int i = 0; i < pts.length; i++) r[i] = new double[] {(pts[i][0] - ox) * escala, (pts[i][1] - oy) * escala};
+            return r;
+        }
+    }
+
+    /** Como o trim_end do Rust: tira o espaço em branco Unicode do fim. */
+    static String semEspacoNoFim(String s) {
+        int fim = s.length();
+        while (fim > 0) {
+            int c = s.codePointBefore(fim);
+            if (!Character.isWhitespace(c) && !Character.isSpaceChar(c)) break;
+            fim -= Character.charCount(c);
+        }
+        return s.substring(0, fim);
+    }
+
+    static final class BrailleG {
+        final int w;
+        final int h;
+        final boolean[] pontos;
+
+        BrailleG(int w, int h) {
+            this.w = w;
+            this.h = h;
+            pontos = new boolean[w * h];
+        }
+
+        void marcar(double x, double y) {
+            if (x >= 0.0 && y >= 0.0) {
+                long xi = (long) x, yi = (long) y;
+                if (xi < w && yi < h) pontos[(int) yi * w + (int) xi] = true;
+            }
+        }
+
+        void linha(double[] p, double[] q) {
+            int n = (int) Math.max(1.0, Math.ceil(Math.max(Math.abs(q[0] - p[0]), Math.abs(q[1] - p[1]))));
+            for (int i = 0; i <= n; i++) {
+                double t = (double) i / n;
+                marcar(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t);
+            }
+        }
+
+        void caminho(double[][] pts, boolean fechar) {
+            for (int i = 0; i + 1 < pts.length; i++) linha(pts[i], pts[i + 1]);
+            if (fechar && pts.length > 2) linha(pts[pts.length - 1], pts[0]);
+            if (pts.length == 1) marcar(pts[0][0], pts[0][1]);
+        }
+
+        void encher(double[][] pts) {
+            if (pts.length < 3) return;
+            for (int y = 0; y < h; y++) {
+                double yc = y + 0.5;
+                List<Double> xs = new ArrayList<>();
+                for (int i = 0; i < pts.length; i++) {
+                    double[] a = pts[i], b = pts[(i + 1) % pts.length];
+                    if ((a[1] <= yc) != (b[1] <= yc)) xs.add(a[0] + (yc - a[1]) / (b[1] - a[1]) * (b[0] - a[0]));
+                }
+                xs.sort(Double::compare);
+                for (int k = 0; k + 1 < xs.size(); k += 2) {
+                    double x = Math.max(arredondarLonge(xs.get(k)), 0.0);
+                    while (x < xs.get(k + 1)) {
+                        marcar(x, y);
+                        x += 1.0;
+                    }
+                }
+            }
+        }
+
+        List<String> linhas() {
+            int[][] bits = {{0x01, 0x08}, {0x02, 0x10}, {0x04, 0x20}, {0x40, 0x80}};
+            List<String> r = new ArrayList<>();
+            for (int cy = 0; cy < (h + 3) / 4; cy++) {
+                StringBuilder s = new StringBuilder();
+                for (int cx = 0; cx < (w + 1) / 2; cx++) {
+                    int v = 0;
+                    for (int dy = 0; dy < 4; dy++) {
+                        for (int dx = 0; dx < 2; dx++) {
+                            int x = cx * 2 + dx, y = cy * 4 + dy;
+                            if (x < w && y < h && pontos[y * w + x]) v |= bits[dy][dx];
+                        }
+                    }
+                    s.append(v == 0 ? ' ' : (char) (0x2800 + v));
+                }
+                r.add(s.toString());
+            }
+            return r;
+        }
+    }
+
+    // saídas comuns
+
+    static void salvarDesenho(String caminho, DesenhoG d) {
+        int p = caminho.lastIndexOf('.');
+        String ext = p < 0 ? "" : caminho.substring(p + 1).toLowerCase(Locale.ROOT);
+        switch (ext) {
+            case "svg" -> gravarArquivo(caminho, d.svg(), false);
+            case "png" -> gravarBytes(caminho, d.imagem().png());
+            default -> throw erroGrafico("não sei gravar desenhos com a extensão \"" + ext + "\"");
+        }
+    }
+
+    static void mostrarTexto(String t) {
+        if (!t.isEmpty()) {
+            System.out.print(t + "\n");
+            System.out.flush();
+        }
+    }
+
+    static double espessuraArg(Object[] a, int i, double padrao) {
+        return Math.max(argumento(a, i) == null ? padrao : realArgImg(a, i), 0.1);
+    }
+
+    static Integer corOpcional(Object[] a, int i) {
+        Object v = argumento(a, i);
+        return v == null ? null : corDe(v);
+    }
+
+    static double tamanhoGrafico(Object[] a, int i, double padrao, String oQue) {
+        long v = argumento(a, i) == null ? (long) padrao : inteiroArg(a[i]);
+        if (v < 1 || v > 4000) throw erroGrafico(oQue + " precisa ficar entre 1 e 4000 (recebeu " + v + ")");
+        return v;
+    }
+
+    static double realOuPadrao(Object[] a, int i, double padrao) {
+        return argumento(a, i) == null ? padrao : realArgImg(a, i);
+    }
+
+    // tartaruga
+
+    static final class Tartaruga implements Nativo {
+        double x;
+        double y;
+        double ang;
+        boolean caneta = true;
+        int cor = PRETO_PX;
+        double esp = 1.0;
+        DesenhoG des;
+        Integer preCor;
+        List<double[]> prePts;
+        int prePos;
+
+        Tartaruga(double l, double a) {
+            des = new DesenhoG(l, a, px(255, 255, 255, 255));
+        }
+
+        public String tipoGandr() {
+            return "tartaruga";
+        }
+
+        @Override
+        public String toString() {
+            return "<tartaruga em (" + numG(x) + ", " + numG(y) + ") virada para " + numG(ang) + " graus>";
+        }
+
+        double[] tela(double px, double py) {
+            return new double[] {des.l / 2.0 + px, des.a / 2.0 - py};
+        }
+
+        void ir(double nx, double ny) {
+            double[] p = tela(x, y), q = tela(nx, ny);
+            if (caneta) {
+                boolean junta = false;
+                if (!des.formas.isEmpty()) {
+                    FormaG u = des.formas.get(des.formas.size() - 1);
+                    if (u.tipo == 0 && u.cor == cor && u.esp == esp) {
+                        double[] ult = u.pts[u.pts.length - 1];
+                        if (ult[0] == p[0] && ult[1] == p[1]) {
+                            double[][] n = Arrays.copyOf(u.pts, u.pts.length + 1);
+                            n[u.pts.length] = q;
+                            u.pts = n;
+                            junta = true;
+                        }
+                    }
+                }
+                if (!junta) des.formas.add(FormaG.linha(new double[][] {p, q}, cor, esp));
+            }
+            if (prePts != null) prePts.add(q);
+            x = nx;
+            y = ny;
+        }
+
+        void frente(double d) {
+            double r = Math.toRadians(ang);
+            double nx = x + d * StrictMath.cos(r), ny = y + d * StrictMath.sin(r);
+            ir(limpar(nx), limpar(ny));
+        }
+
+        private static double limpar(double v) {
+            double r = arredondarLonge(v);
+            return Math.abs(v - r) < 1e-9 ? r : v;
+        }
+
+        void circulo(double raio, double extensao) {
+            if (raio == 0.0) return;
+            double normal = Math.toRadians(ang + 90.0);
+            double ccx = x + raio * StrictMath.cos(normal), ccy = y + raio * StrictMath.sin(normal);
+            double total = Math.signum(raio) * extensao;
+            int passos = Math.max((int) Math.max(0.0, Math.ceil(Math.abs(extensao) / 5.0)), 4);
+            double inicio = ang;
+            for (int i = 1; i <= passos; i++) {
+                double g = inicio + total * i / (double) passos;
+                double r = Math.toRadians(g - 90.0);
+                ang = g;
+                ir(ccx + raio * StrictMath.cos(r), ccy + raio * StrictMath.sin(r));
+            }
+            ang = remEuclid360(inicio + total);
+        }
+
+        void comecarPreenchimento(int c) {
+            preCor = c;
+            prePts = new ArrayList<>();
+            prePts.add(tela(x, y));
+            prePos = des.formas.size();
+        }
+
+        void terminarPreenchimento() {
+            if (prePts != null) {
+                if (prePts.size() >= 3) {
+                    des.formas.add(prePos, FormaG.poligono(prePts.toArray(new double[0][]), null, 0.0, preCor));
+                }
+                prePts = null;
+                preCor = null;
+            }
+        }
+    }
+
+    static Tartaruga tartArg(Object v) {
+        if (v instanceof Tartaruga t) return t;
+        throw new ErroDeTipo("esperava tartaruga, mas recebeu " + tipoDe(v));
+    }
+
+    public static Object gráfico_Tartaruga(Object... a) {
+        double l = tamanhoGrafico(a, 0, 400, "a largura");
+        double h = tamanhoGrafico(a, 1, 400, "a altura");
+        return new Tartaruga(l, h);
+    }
+
+    public static Object tartaruga_frente(Object t, Object... a) {
+        double d = realArgImg(a, 0);
+        tartArg(t).frente(d);
+        return null;
+    }
+
+    public static Object tartaruga_trás(Object t, Object... a) {
+        double d = realArgImg(a, 0);
+        tartArg(t).frente(-d);
+        return null;
+    }
+
+    public static Object tartaruga_esquerda(Object t, Object... a) {
+        double g = realArgImg(a, 0);
+        Tartaruga x = tartArg(t);
+        x.ang = remEuclid360(x.ang + g);
+        return null;
+    }
+
+    public static Object tartaruga_direita(Object t, Object... a) {
+        double g = realArgImg(a, 0);
+        Tartaruga x = tartArg(t);
+        x.ang = remEuclid360(x.ang - g);
+        return null;
+    }
+
+    public static Object tartaruga_levantar(Object t, Object... a) {
+        tartArg(t).caneta = false;
+        return null;
+    }
+
+    public static Object tartaruga_abaixar(Object t, Object... a) {
+        tartArg(t).caneta = true;
+        return null;
+    }
+
+    public static Object tartaruga_cor(Object t, Object... a) {
+        int c = corDe(argumento(a, 0));
+        tartArg(t).cor = c;
+        return null;
+    }
+
+    public static Object tartaruga_espessura(Object t, Object... a) {
+        double e = espessuraArg(a, 0, 1.0);
+        tartArg(t).esp = e;
+        return null;
+    }
+
+    public static Object tartaruga_irPara(Object t, Object... a) {
+        double x = realArgImg(a, 0), y = realArgImg(a, 1);
+        tartArg(t).ir(x, y);
+        return null;
+    }
+
+    public static Object tartaruga_apontar(Object t, Object... a) {
+        double g = realArgImg(a, 0);
+        tartArg(t).ang = remEuclid360(g);
+        return null;
+    }
+
+    public static Object tartaruga_casa(Object t, Object... a) {
+        Tartaruga x = tartArg(t);
+        x.ir(0.0, 0.0);
+        x.ang = 0.0;
+        return null;
+    }
+
+    public static Object tartaruga_círculo(Object t, Object... a) {
+        double r = realArgImg(a, 0);
+        double ext = realOuPadrao(a, 1, 360.0);
+        tartArg(t).circulo(r, ext);
+        return null;
+    }
+
+    public static Object tartaruga_começarPreenchimento(Object t, Object... a) {
+        Integer c = corOpcional(a, 0);
+        Tartaruga x = tartArg(t);
+        x.comecarPreenchimento(c != null ? c : x.cor);
+        return null;
+    }
+
+    public static Object tartaruga_terminarPreenchimento(Object t, Object... a) {
+        tartArg(t).terminarPreenchimento();
+        return null;
+    }
+
+    public static Object tartaruga_preencher(Object t, Object... a) {
+        int c = corDe(argumento(a, 0));
+        Object f = argumento(a, 1);
+        tartArg(t).comecarPreenchimento(c);
+        chamarValor(f);
+        tartArg(t).terminarPreenchimento();
+        return null;
+    }
+
+    public static Object tartaruga_escrever(Object t, Object... a) {
+        String s = textoArg(argumento(a, 0));
+        double tam = realOuPadrao(a, 1, 14.0);
+        Tartaruga x = tartArg(t);
+        double[] p = x.tela(x.x, x.y);
+        x.des.formas.add(FormaG.texto(p[0], p[1], s, x.cor, tam, "start", false, false));
+        return null;
+    }
+
+    public static Object tartaruga_ponto(Object t, Object... a) {
+        Double d = argumento(a, 0) == null ? null : realArgImg(a, 0);
+        Integer c = corOpcional(a, 1);
+        Tartaruga x = tartArg(t);
+        double dd = d != null ? d : Math.max(x.esp + 4.0, x.esp * 2.0);
+        double[] p = x.tela(x.x, x.y);
+        x.des.formas.add(FormaG.elipse(p[0], p[1], dd / 2.0, dd / 2.0, null, 0.0, c != null ? c : x.cor));
+        return null;
+    }
+
+    public static Object tartaruga_posição(Object t, Object... a) {
+        Tartaruga x = tartArg(t);
+        return tupla(limparRuido(x.x), limparRuido(x.y));
+    }
+
+    public static Object tartaruga_direção(Object t, Object... a) {
+        return limparRuido(tartArg(t).ang);
+    }
+
+    public static Object tartaruga_velocidade(Object t, Object... a) {
+        tartArg(t);
+        return null;
+    }
+
+    public static Object tartaruga_fundo(Object t, Object... a) {
+        int c = corDe(argumento(a, 0));
+        tartArg(t).des.fundo = c;
+        return null;
+    }
+
+    public static Object tartaruga_limpar(Object t, Object... a) {
+        Tartaruga x = tartArg(t);
+        x.des.formas.clear();
+        x.prePts = null;
+        x.preCor = null;
+        return null;
+    }
+
+    public static Object tartaruga_paraSvg(Object t, Object... a) {
+        return tartArg(t).des.svg();
+    }
+
+    public static Object tartaruga_paraTexto(Object t, Object... a) {
+        return tartArg(t).des.braille(60, true);
+    }
+
+    public static Object tartaruga_paraImagem(Object t, Object... a) {
+        return tartArg(t).des.imagem();
+    }
+
+    public static Object tartaruga_salvar(Object t, Object... a) {
+        String c = textoArg(argumento(a, 0));
+        salvarDesenho(c, tartArg(t).des.copia());
+        return null;
+    }
+
+    public static Object tartaruga_mostrar(Object t, Object... a) {
+        mostrarTexto(tartArg(t).des.braille(60, true));
+        return null;
+    }
+
+    // tela
+
+    static final class Tela implements Nativo {
+        final DesenhoG d;
+
+        Tela(DesenhoG d) {
+            this.d = d;
+        }
+
+        public String tipoGandr() {
+            return "tela";
+        }
+
+        @Override
+        public String toString() {
+            int n = d.formas.size();
+            return "<tela " + numG(d.l) + "x" + numG(d.a) + " com " + n + " forma" + (n == 1 ? "" : "s") + ">";
+        }
+    }
+
+    static DesenhoG telaArg(Object v) {
+        if (v instanceof Tela t) return t.d;
+        throw new ErroDeTipo("esperava tela, mas recebeu " + tipoDe(v));
+    }
+
+    static Object porForma(Object t, FormaG f) {
+        telaArg(t).formas.add(f);
+        return null;
+    }
+
+    static double[][] pontosGrafico(Object v) {
+        Erro ruim = erroGrafico("os pontos do polígono são um vetor de pares (x, y)");
+        List<Object> lista = v == null ? null : valoresDe(v);
+        if (lista == null) throw ruim;
+        double[][] r = new double[lista.size()][];
+        for (int i = 0; i < r.length; i++) {
+            List<Object> par = lista.get(i) == null ? null : valoresDe(lista.get(i));
+            if (par == null || par.size() != 2) throw ruim;
+            r[i] = new double[] {comoRealG(par.get(0), ruim), comoRealG(par.get(1), ruim)};
+        }
+        return r;
+    }
+
+    static double comoRealG(Object v, Erro ruim) {
+        if (v instanceof Long || v instanceof Integer || v instanceof Double) return ((Number) v).doubleValue();
+        throw ruim;
+    }
+
+    public static Object gráfico_Tela(Object... a) {
+        double l = tamanhoGrafico(a, 0, 400, "a largura");
+        double h = tamanhoGrafico(a, 1, 300, "a altura");
+        int fundo = corArg(a, 2, px(255, 255, 255, 255));
+        return new Tela(new DesenhoG(l, h, fundo));
+    }
+
+    public static Object tela_linha(Object t, Object... a) {
+        double[] p = {realArgImg(a, 0), realArgImg(a, 1)};
+        double[] q = {realArgImg(a, 2), realArgImg(a, 3)};
+        int cor = corArg(a, 4, PRETO_PX);
+        double esp = espessuraArg(a, 5, 1.0);
+        return porForma(t, FormaG.linha(new double[][] {p, q}, cor, esp));
+    }
+
+    public static Object tela_retângulo(Object t, Object... a) {
+        double x = realArgImg(a, 0), y = realArgImg(a, 1), l = realArgImg(a, 2), h = realArgImg(a, 3);
+        int traco = corArg(a, 4, PRETO_PX);
+        Integer fundo = corOpcional(a, 5);
+        return porForma(t, FormaG.poligono(new double[][] {{x, y}, {x + l, y}, {x + l, y + h}, {x, y + h}}, traco, 1.0,
+            fundo));
+    }
+
+    public static Object tela_círculo(Object t, Object... a) {
+        double cx = realArgImg(a, 0), cy = realArgImg(a, 1), r = realArgImg(a, 2);
+        int traco = corArg(a, 3, PRETO_PX);
+        Integer fundo = corOpcional(a, 4);
+        return porForma(t, FormaG.elipse(cx, cy, Math.abs(r), Math.abs(r), traco, 1.0, fundo));
+    }
+
+    public static Object tela_elipse(Object t, Object... a) {
+        double cx = realArgImg(a, 0), cy = realArgImg(a, 1), rx = realArgImg(a, 2), ry = realArgImg(a, 3);
+        int traco = corArg(a, 4, PRETO_PX);
+        Integer fundo = corOpcional(a, 5);
+        return porForma(t, FormaG.elipse(cx, cy, Math.abs(rx), Math.abs(ry), traco, 1.0, fundo));
+    }
+
+    public static Object tela_polígono(Object t, Object... a) {
+        double[][] pts = pontosGrafico(argumento(a, 0));
+        int traco = corArg(a, 1, PRETO_PX);
+        Integer fundo = corOpcional(a, 2);
+        return porForma(t, FormaG.poligono(pts, traco, 1.0, fundo));
+    }
+
+    public static Object tela_texto(Object t, Object... a) {
+        double x = realArgImg(a, 0), y = realArgImg(a, 1);
+        String s = textoArg(argumento(a, 2));
+        int cor = corArg(a, 3, PRETO_PX);
+        double tam = realOuPadrao(a, 4, 14.0);
+        return porForma(t, FormaG.texto(x, y, s, cor, tam, "start", false, false));
+    }
+
+    public static Object tela_ponto(Object t, Object... a) {
+        double x = realArgImg(a, 0), y = realArgImg(a, 1);
+        int cor = corArg(a, 2, PRETO_PX);
+        return porForma(t, FormaG.elipse(x, y, 1.5, 1.5, null, 0.0, cor));
+    }
+
+    public static Object tela_fundo(Object t, Object... a) {
+        int c = corDe(argumento(a, 0));
+        telaArg(t).fundo = c;
+        return null;
+    }
+
+    public static Object tela_limpar(Object t, Object... a) {
+        telaArg(t).formas.clear();
+        return null;
+    }
+
+    public static Object tela_largura(Object t, Object... a) {
+        return (long) telaArg(t).l;
+    }
+
+    public static Object tela_altura(Object t, Object... a) {
+        return (long) telaArg(t).a;
+    }
+
+    public static Object tela_paraSvg(Object t, Object... a) {
+        return telaArg(t).svg();
+    }
+
+    public static Object tela_paraTexto(Object t, Object... a) {
+        return telaArg(t).braille(60, false);
+    }
+
+    public static Object tela_paraImagem(Object t, Object... a) {
+        return telaArg(t).imagem();
+    }
+
+    public static Object tela_salvar(Object t, Object... a) {
+        String c = textoArg(argumento(a, 0));
+        salvarDesenho(c, telaArg(t).copia());
+        return null;
+    }
+
+    public static Object tela_mostrar(Object t, Object... a) {
+        mostrarTexto(telaArg(t).braille(60, false));
+        return null;
+    }
+
+    // gráficos de dados
+
+    static final int[] PALETA_G = {px(0x42, 0x69, 0xd0, 255), px(0xef, 0xb1, 0x18, 255), px(0xff, 0x72, 0x5c, 255),
+        px(0x6c, 0xc5, 0xb0, 255), px(0x3c, 0xa9, 0x51, 255), px(0xff, 0x8a, 0xb7, 255), px(0xa4, 0x63, 0xf2, 255),
+        px(0x97, 0xbb, 0xf5, 255)};
+
+    static final class SerieG {
+        String nome;
+        double[] x;
+        double[] y;
+
+        SerieG(String nome, double[] x, double[] y) {
+            this.nome = nome;
+            this.x = x;
+            this.y = y;
+        }
+    }
+
+    static double[] indices(int n) {
+        double[] r = new double[n];
+        for (int i = 0; i < n; i++) r[i] = i;
+        return r;
+    }
+
+    /** Um gráfico de dados: barras, linhas, dispersão, pizza ou histograma. */
+    static final class Figura implements Nativo {
+        String tipo;
+        List<String> rotulos = new ArrayList<>();
+        double[] bordas = new double[0];
+        List<SerieG> series = new ArrayList<>();
+        String titulo = "";
+        String eixoX = "";
+        String eixoY = "";
+        Boolean legenda;
+        List<Integer> cores = new ArrayList<>();
+        double l = 640.0;
+        double a = 400.0;
+
+        Figura(String tipo) {
+            this.tipo = tipo;
+        }
+
+        public String tipoGandr() {
+            return "figura";
+        }
+
+        @Override
+        public String toString() {
+            return "<gráfico de " + tipo + (titulo.isEmpty() ? "" : " \"" + titulo + "\"") + ">";
+        }
+
+        int cor(int i) {
+            if (cores.isEmpty()) return PALETA_G[i % PALETA_G.length];
+            return cores.get(i % cores.size());
+        }
+
+        boolean mostraLegenda() {
+            return legenda != null ? legenda : series.size() > 1 || tipo.equals("pizza");
+        }
+
+        boolean xy() {
+            return tipo.equals("linhas") || tipo.equals("dispersão");
+        }
+    }
+
+    /** Marcas "redondas" de um eixo (1, 2 ou 5 vezes uma potência de 10): início, fim e passo. */
+    static double[] marcasEixo(double min, double max, int quantas) {
+        if (Math.abs(max - min) < 1e-12) {
+            if (min == 0.0) {
+                min = 0.0;
+                max = 1.0;
+            } else {
+                double a = min - Math.abs(min) * 0.5, b = max + Math.abs(max) * 0.5;
+                min = a;
+                max = b;
+            }
+        }
+        double bruto = (max - min) / Math.max(quantas, 1);
+        double pot = StrictMath.pow(10.0, Math.floor(StrictMath.log10(bruto)));
+        double passo = 10.0 * pot;
+        for (double m : new double[] {1.0, 2.0, 5.0, 10.0}) {
+            if (m * pot >= bruto * 0.999) {
+                passo = m * pot;
+                break;
+            }
+        }
+        return new double[] {Math.floor(min / passo) * passo, Math.ceil(max / passo) * passo, passo};
+    }
+
+    static String rotuloMarca(double v, double passo) {
+        String p = fixo(passo, 6);
+        while (p.endsWith("0")) p = p.substring(0, p.length() - 1);
+        int ponto = p.indexOf('.');
+        int casas = ponto < 0 ? 0 : p.length() - ponto - 1;
+        String s = fixo(v, casas);
+        if (v < 0 || (v == 0 && 1 / v < 0)) {
+            if (!s.startsWith("-")) s = "-" + s;
+        }
+        if (s.startsWith("-") && s.substring(1).chars().allMatch(c -> c == '0' || c == '.')) return s.substring(1);
+        return s;
+    }
+
+    static double larguraTexto(String t, double tam) {
+        return contarChars(t) * tam * 0.6;
+    }
+
+    static double[] minMax(double[] vs) {
+        double a = Double.POSITIVE_INFINITY, b = Double.NEGATIVE_INFINITY;
+        for (double v : vs) {
+            a = Math.min(a, v);
+            b = Math.max(b, v);
+        }
+        return new double[] {a, b};
+    }
+
+    static double[] todosY(Figura f) {
+        int n = 0;
+        for (SerieG s : f.series) n += s.y.length;
+        double[] r = new double[n];
+        int k = 0;
+        for (SerieG s : f.series) {
+            for (double v : s.y) r[k++] = v;
+        }
+        return r;
+    }
+
+    static double[] todosX(Figura f) {
+        int n = 0;
+        for (SerieG s : f.series) n += s.x.length;
+        double[] r = new double[n];
+        int k = 0;
+        for (SerieG s : f.series) {
+            for (double v : s.x) r[k++] = v;
+        }
+        return r;
+    }
+
+    static DesenhoG figuraDesenho(Figura f) {
+        DesenhoG d = new DesenhoG(f.l, f.a, px(255, 255, 255, 255));
+        double topo = f.titulo.isEmpty() ? 20.0 : 44.0;
+        if (!f.titulo.isEmpty()) {
+            d.formas.add(FormaG.texto(f.l / 2.0, 28.0, f.titulo, px(34, 34, 34, 255), 18.0, "middle", false, true));
+        }
+        List<String> nomesLegenda = new ArrayList<>();
+        if (f.tipo.equals("pizza")) {
+            double total = 0;
+            double[] ys = f.series.isEmpty() ? new double[0] : f.series.get(0).y;
+            for (double v : ys) total += v;
+            for (int i = 0; i < Math.min(f.rotulos.size(), ys.length); i++) {
+                nomesLegenda.add(f.rotulos.get(i) + " (" + numG(ys[i] / total * 100.0) + "%)");
+            }
+        } else {
+            for (SerieG s : f.series) nomesLegenda.add(s.nome);
+        }
+        double larguraLegenda = 0.0;
+        if (f.mostraLegenda()) {
+            double m = 0.0;
+            for (String n : nomesLegenda) m = Math.max(m, larguraTexto(n, 12.0));
+            larguraLegenda = m + 40.0;
+            double x = f.l - larguraLegenda + 10.0;
+            for (int i = 0; i < nomesLegenda.size(); i++) {
+                double y = topo + 10.0 + i * 20.0;
+                d.formas.add(FormaG.poligono(new double[][] {{x, y}, {x + 12.0, y}, {x + 12.0, y + 12.0}, {x, y + 12.0}},
+                    null, 0.0, f.cor(i)));
+                d.texto(x + 18.0, y + 10.5, nomesLegenda.get(i), 12.0, "start");
+            }
+        }
+        double direita = f.l - larguraLegenda - 20.0;
+        if (f.tipo.equals("pizza")) {
+            pizzaDesenho(f, d, topo, direita);
+            return d;
+        }
+        double base = f.a - (f.eixoX.isEmpty() ? 36.0 : 56.0);
+        double[] ty = todosY(f);
+        double[] mm = minMax(ty);
+        double ymin = mm[0], ymax = mm[1];
+        if (ty.length == 0) {
+            ymin = 0.0;
+            ymax = 1.0;
+        }
+        if (f.tipo.equals("barras") || f.tipo.equals("histograma")) {
+            ymin = Math.min(ymin, 0.0);
+            ymax = Math.max(ymax, 0.0);
+        }
+        double[] my = marcasEixo(ymin, ymax, 5);
+        double y0 = my[0], y1 = my[1], py = my[2];
+        List<String> rotulosY = new ArrayList<>();
+        for (double t = y0; t <= y1 + py * 0.5; t += py) rotulosY.add(rotuloMarca(t, py));
+        double maiorRot = 0.0;
+        for (String r : rotulosY) maiorRot = Math.max(maiorRot, larguraTexto(r, 12.0));
+        double esquerda = maiorRot + (f.eixoY.isEmpty() ? 18.0 : 38.0);
+        double largura = Math.max(direita - esquerda, 10.0), altura = Math.max(base - topo, 10.0);
+        java.util.function.DoubleUnaryOperator vy = v -> base - (v - y0) / (y1 - y0) * altura;
+        for (int i = 0; i < rotulosY.size(); i++) {
+            double v = y0 + i * py;
+            double y = vy.applyAsDouble(v);
+            d.formas.add(FormaG.linha(new double[][] {{esquerda, y}, {esquerda + largura, y}}, px(224, 224, 224, 255), 1.0));
+            d.texto(esquerda - 6.0, y + 4.0, rotulosY.get(i), 12.0, "end");
+        }
+        double x0, x1, pxx;
+        boolean categorias;
+        if (f.tipo.equals("barras")) {
+            x0 = 0.0;
+            x1 = Math.max(f.rotulos.size(), 1);
+            pxx = 1.0;
+            categorias = true;
+        } else if (f.tipo.equals("histograma")) {
+            double a = f.bordas.length > 0 ? f.bordas[0] : 0.0;
+            double b = f.bordas.length > 0 ? f.bordas[f.bordas.length - 1] : 1.0;
+            pxx = marcasEixo(a, b, 6)[2];
+            x0 = a;
+            x1 = b > a ? b : a + 1.0;
+            categorias = false;
+        } else {
+            double[] tx = todosX(f);
+            double[] m = tx.length == 0 ? new double[] {0.0, 1.0} : minMax(tx);
+            double[] mx = marcasEixo(m[0], m[1], 6);
+            x0 = mx[0];
+            x1 = mx[1];
+            pxx = mx[2];
+            categorias = false;
+        }
+        final double fx0 = x0, fx1 = x1;
+        java.util.function.DoubleUnaryOperator vx = v -> esquerda + (v - fx0) / (fx1 - fx0) * largura;
+        if (categorias) {
+            double banda = largura / Math.max(f.rotulos.size(), 1);
+            for (int i = 0; i < f.rotulos.size(); i++) {
+                d.texto(esquerda + banda * (i + 0.5), base + 18.0, f.rotulos.get(i), 12.0, "middle");
+            }
+        } else {
+            for (double t = Math.ceil(x0 / pxx) * pxx; t <= x1 + pxx * 1e-9; t += pxx) {
+                double x = vx.applyAsDouble(t);
+                if (!f.tipo.equals("histograma")) {
+                    d.formas.add(FormaG.linha(new double[][] {{x, topo}, {x, base}}, px(240, 240, 240, 255), 1.0));
+                }
+                d.formas.add(FormaG.linha(new double[][] {{x, base}, {x, base + 5.0}}, px(51, 51, 51, 255), 1.0));
+                d.texto(x, base + 18.0, rotuloMarca(t, pxx), 12.0, "middle");
+            }
+        }
+        switch (f.tipo) {
+            case "barras" -> {
+                double banda = largura / Math.max(f.rotulos.size(), 1);
+                double ns = Math.max(f.series.size(), 1);
+                double larg = banda * 0.8 / ns;
+                for (int k = 0; k < f.series.size(); k++) {
+                    double[] ys = f.series.get(k).y;
+                    for (int i = 0; i < ys.length; i++) {
+                        double x = esquerda + banda * i + banda * 0.1 + larg * k;
+                        double ya = vy.applyAsDouble(0.0), yb = vy.applyAsDouble(ys[i]);
+                        double tb = Math.min(ya, yb), baixo = Math.max(ya, yb);
+                        d.formas.add(FormaG.poligono(new double[][] {{x, tb}, {x + larg, tb}, {x + larg, baixo},
+                            {x, baixo}}, null, 0.0, f.cor(k)));
+                    }
+                }
+            }
+            case "histograma" -> {
+                if (!f.series.isEmpty()) {
+                    double[] ys = f.series.get(0).y;
+                    for (int i = 0; i < ys.length; i++) {
+                        double xa = vx.applyAsDouble(f.bordas[i]), xb = vx.applyAsDouble(f.bordas[i + 1]);
+                        double ya = vy.applyAsDouble(0.0), yb = vy.applyAsDouble(ys[i]);
+                        d.formas.add(FormaG.poligono(new double[][] {{xa, yb}, {xb, yb}, {xb, ya}, {xa, ya}},
+                            px(255, 255, 255, 255), 1.0, f.cor(0)));
+                    }
+                }
+            }
+            case "linhas", "dispersão" -> {
+                for (int k = 0; k < f.series.size(); k++) {
+                    SerieG s = f.series.get(k);
+                    int n = Math.min(s.x.length, s.y.length);
+                    double[][] pts = new double[n][];
+                    for (int i = 0; i < n; i++) pts[i] = new double[] {vx.applyAsDouble(s.x[i]), vy.applyAsDouble(s.y[i])};
+                    if (f.tipo.equals("linhas") && pts.length > 1) d.formas.add(FormaG.linha(pts.clone(), f.cor(k), 2.0));
+                    double r = f.tipo.equals("linhas") ? 3.0 : 4.0;
+                    int alfa = f.tipo.equals("linhas") ? 255 : 210;
+                    int c = (f.cor(k) & 0xFFFFFF00) | alfa;
+                    for (double[] p : pts) d.formas.add(FormaG.elipse(p[0], p[1], r, r, null, 0.0, c));
+                }
+            }
+            default -> {
+            }
+        }
+        d.formas.add(FormaG.linha(new double[][] {{esquerda, topo}, {esquerda, base}, {esquerda + largura, base}},
+            px(51, 51, 51, 255), 1.0));
+        if (!f.eixoX.isEmpty()) d.texto(esquerda + largura / 2.0, f.a - 12.0, f.eixoX, 13.0, "middle");
+        if (!f.eixoY.isEmpty()) {
+            d.formas.add(FormaG.texto(16.0, topo + altura / 2.0, f.eixoY, px(51, 51, 51, 255), 13.0, "middle", true, false));
+        }
+        return d;
+    }
+
+    static void pizzaDesenho(Figura f, DesenhoG d, double topo, double direita) {
+        if (f.series.isEmpty()) return;
+        double[] ys = f.series.get(0).y;
+        double total = 0;
+        for (double v : ys) total += v;
+        double r = Math.max(Math.min((direita - 20.0) / 2.0, (f.a - topo - 20.0) / 2.0), 10.0);
+        double cx = 20.0 + (direita - 20.0) / 2.0, cy = topo + (f.a - topo) / 2.0;
+        double ang = -90.0;
+        for (int i = 0; i < ys.length; i++) {
+            double v = ys[i];
+            double fatia = v / total * 360.0;
+            if (fatia <= 0.0) continue;
+            int passos = Math.max((int) Math.max(0.0, Math.ceil(fatia / 2.0)), 2);
+            List<double[]> pts = new ArrayList<>();
+            pts.add(new double[] {cx, cy});
+            for (int k = 0; k <= passos; k++) {
+                double t = Math.toRadians(ang + fatia * k / (double) passos);
+                pts.add(new double[] {cx + r * StrictMath.cos(t), cy + r * StrictMath.sin(t)});
+            }
+            if (fatia >= 359.999) pts.remove(0);
+            d.formas.add(FormaG.poligono(pts.toArray(new double[0][]), px(255, 255, 255, 255), 1.5, f.cor(i)));
+            if (fatia >= 18.0) {
+                double meio = Math.toRadians(ang + fatia / 2.0);
+                d.formas.add(FormaG.texto(cx + r * 0.65 * StrictMath.cos(meio), cy + r * 0.65 * StrictMath.sin(meio) + 4.0,
+                    numG(v / total * 100.0) + "%", px(255, 255, 255, 255), 12.0, "middle", false, true));
+            }
+            ang += fatia;
+        }
+    }
+
+    static final String[] OITAVOS_G = {" ", "▏", "▎", "▍", "▌", "▋", "▊", "▉"};
+
+    static String barraG(double v, double max, int largura) {
+        if (max <= 0.0 || v <= 0.0) return "";
+        long oitavos = (long) Math.max(0.0, arredondarLonge(v / max * largura * 8.0));
+        StringBuilder s = new StringBuilder("█".repeat((int) (oitavos / 8)));
+        if (oitavos % 8 != 0) s.append(OITAVOS_G[(int) (oitavos % 8)]);
+        return s.toString();
+    }
+
+    static String textoBarras(List<String> rotulos, List<SerieG> series) {
+        double max = 0.0;
+        for (SerieG s : series) {
+            for (double v : s.y) max = Math.max(max, Math.abs(v));
+        }
+        int lr = 0;
+        for (String r : rotulos) lr = Math.max(lr, contarChars(r));
+        boolean varias = series.size() > 1;
+        int ln = 0;
+        if (varias) {
+            for (SerieG s : series) ln = Math.max(ln, contarChars(s.nome));
+        }
+        List<String> linhas = new ArrayList<>();
+        for (int i = 0; i < rotulos.size(); i++) {
+            for (int k = 0; k < series.size(); k++) {
+                SerieG s = series.get(k);
+                double v = i < s.y.length ? s.y[i] : 0.0;
+                String rot = k == 0 ? rotulos.get(i) : "";
+                StringBuilder l = new StringBuilder(rot + espacos(lr - contarChars(rot)));
+                if (varias) l.append(' ').append(s.nome).append(espacos(ln - contarChars(s.nome)));
+                l.append(" │").append(barraG(Math.abs(v), max, 40)).append(' ').append(numG(v));
+                linhas.add(l.toString());
+            }
+        }
+        return String.join("\n", linhas);
+    }
+
+    static String textoXy(Figura f) {
+        int w = 50, h = 12;
+        double[] tx = todosX(f), ty = todosY(f);
+        List<double[]> todos = new ArrayList<>();
+        for (SerieG s : f.series) {
+            for (int i = 0; i < Math.min(s.x.length, s.y.length); i++) todos.add(new double[] {s.x[i], s.y[i]});
+        }
+        if (todos.isEmpty()) return "(sem dados)";
+        double xmin = Double.POSITIVE_INFINITY, xmax = Double.NEGATIVE_INFINITY;
+        double ymin = Double.POSITIVE_INFINITY, ymax = Double.NEGATIVE_INFINITY;
+        for (double[] p : todos) {
+            xmin = Math.min(xmin, p[0]);
+            xmax = Math.max(xmax, p[0]);
+            ymin = Math.min(ymin, p[1]);
+            ymax = Math.max(ymax, p[1]);
+        }
+        double[] my = marcasEixo(ymin, ymax, 4);
+        double y0 = my[0], y1 = my[1];
+        double x0 = xmax > xmin ? xmin : xmin - 1.0, x1 = xmax > xmin ? xmax : xmax + 1.0;
+        BrailleG b = new BrailleG(w * 2, h * 4);
+        for (SerieG s : f.series) {
+            int n = Math.min(s.x.length, s.y.length);
+            double[][] pts = new double[n][];
+            for (int i = 0; i < n; i++) {
+                pts[i] = new double[] {(s.x[i] - x0) / (x1 - x0) * (w * 2 - 1),
+                    (h * 4 - 1) - (s.y[i] - y0) / (y1 - y0) * (h * 4 - 1)};
+            }
+            if (f.tipo.equals("linhas")) {
+                b.caminho(pts, false);
+            } else {
+                for (double[] p : pts) {
+                    b.marcar(p[0], p[1]);
+                    b.marcar(p[0] + 1.0, p[1]);
+                    b.marcar(p[0], p[1] + 1.0);
+                    b.marcar(p[0] + 1.0, p[1] + 1.0);
+                }
+            }
+        }
+        List<String> linhas = b.linhas();
+        int[] pos = {0, h / 2, h - 1};
+        String[] rots = {numG(y1), numG((y0 + y1) / 2.0), numG(y0)};
+        int lr = 0;
+        for (String r : rots) lr = Math.max(lr, contarChars(r));
+        List<String> s = new ArrayList<>();
+        for (int i = 0; i < linhas.size(); i++) {
+            String r = "";
+            for (int k = 0; k < 3; k++) {
+                if (pos[k] == i) {
+                    r = rots[k];
+                    break;
+                }
+            }
+            char marca = r.isEmpty() ? '│' : '┤';
+            s.add(semEspacoNoFim(espacos(lr - contarChars(r)) + r + " " + marca + linhas.get(i)));
+        }
+        s.add(espacos(lr) + " └" + "─".repeat(w));
+        String a = numG(x0), b2 = numG(x1);
+        int espaco = Math.max(w + 1 - (contarChars(a) + contarChars(b2)), 1);
+        s.add(espacos(lr) + "  " + a + espacos(espaco) + b2);
+        return String.join("\n", s);
+    }
+
+    static String textoPizza(Figura f) {
+        if (f.series.isEmpty()) return "";
+        double[] ys = f.series.get(0).y;
+        double total = 0;
+        for (double v : ys) total += v;
+        int lr = 0;
+        for (String r : f.rotulos) lr = Math.max(lr, contarChars(r));
+        List<String> linhas = new ArrayList<>();
+        for (int i = 0; i < Math.min(f.rotulos.size(), ys.length); i++) {
+            String r = f.rotulos.get(i);
+            double p = ys[i] / total * 100.0;
+            linhas.add(r + espacos(lr - contarChars(r)) + " │" + barraG(p, 100.0, 30) + " " + numG(p) + "% (" + numG(ys[i])
+                + ")");
+        }
+        return String.join("\n", linhas);
+    }
+
+    static String figuraTexto(Figura f) {
+        List<String> partes = new ArrayList<>();
+        if (!f.titulo.isEmpty()) partes.add(f.titulo);
+        if (!f.eixoY.isEmpty() && f.xy()) partes.add("↑ " + f.eixoY);
+        switch (f.tipo) {
+            case "barras" -> partes.add(textoBarras(f.rotulos, f.series));
+            case "histograma" -> {
+                List<String> rot = new ArrayList<>();
+                for (int i = 0; i + 1 < f.bordas.length; i++) {
+                    String fecha = i + 2 == f.bordas.length ? "]" : ")";
+                    rot.add("[" + numG(f.bordas[i]) + ", " + numG(f.bordas[i + 1]) + fecha);
+                }
+                partes.add(textoBarras(rot, f.series));
+            }
+            case "pizza" -> partes.add(textoPizza(f));
+            default -> partes.add(textoXy(f));
+        }
+        if (!f.eixoX.isEmpty() && (f.xy() || f.tipo.equals("histograma"))) partes.add("→ " + f.eixoX);
+        if (f.mostraLegenda() && f.xy()) {
+            List<String> nomes = new ArrayList<>();
+            for (SerieG s : f.series) nomes.add(s.nome);
+            partes.add("séries: " + String.join(", ", nomes));
+        }
+        return String.join("\n", partes);
+    }
+
+    static Figura figArg(Object v) {
+        if (v instanceof Figura f) return f;
+        throw new ErroDeTipo("esperava gráfico, mas recebeu " + tipoDe(v));
+    }
+
+    static double[] numerosG(Object v, String oQue) {
+        if (v == null) throw erroGrafico("faltam " + oQue);
+        List<Object> vals = valoresDe(v);
+        if (vals == null) throw erroGrafico(oQue + " precisam ser um vetor de números, mas recebeu " + tipoDe(v));
+        double[] r = new double[vals.size()];
+        for (int i = 0; i < r.length; i++) {
+            Object x = vals.get(i);
+            if ((x instanceof Long || x instanceof Double) && Double.isFinite(((Number) x).doubleValue())) {
+                r[i] = ((Number) x).doubleValue();
+            } else {
+                throw erroGrafico(oQue + ": a posição " + i + " tem " + exibir(x, true, new IdentityHashMap<>())
+                    + ", que não é um número");
+            }
+        }
+        return r;
+    }
+
+    static void mesmoTamanho(int a, int b, String oQue) {
+        if (a != b) throw erroGrafico(oQue + " têm tamanhos diferentes: " + a + " e " + b);
+    }
+
+    static String nomeRotulo(Object v) {
+        return v instanceof String t ? t : texto(v);
+    }
+
+    /** Rótulos e valores de barras e pizza: dois vetores ou um dicionário. */
+    static Object[] rotulosValores(Object[] a) {
+        if (a.length > 0 && a[0] instanceof Map<?, ?> d && argumento(a, 1) == null) {
+            List<String> rot = new ArrayList<>();
+            List<Object> vals = new ArrayList<>();
+            for (Map.Entry<?, ?> e : d.entrySet()) {
+                rot.add(nomeRotulo(e.getKey()));
+                vals.add(e.getValue());
+            }
+            return new Object[] {rot, numerosG(vals, "os valores")};
+        }
+        if (a.length > 0 && argumento(a, 1) != null) {
+            List<Object> r = a[0] == null ? null : valoresDe(a[0]);
+            if (r == null) throw erroGrafico("os rótulos precisam ser um vetor");
+            List<String> rot = new ArrayList<>();
+            for (Object x : r) rot.add(nomeRotulo(x));
+            double[] vals = numerosG(argumento(a, 1), "os valores");
+            mesmoTamanho(rot.size(), vals.length, "os rótulos e os valores");
+            return new Object[] {rot, vals};
+        }
+        throw erroGrafico("o gráfico precisa dos rótulos e dos valores");
+    }
+
+    @SuppressWarnings("unchecked")
+    public static Object gráfico_barras(Object... a) {
+        Object[] rv = rotulosValores(a);
+        double[] vals = (double[]) rv[1];
+        Figura f = new Figura("barras");
+        f.series.add(new SerieG("valores", indices(vals.length), vals));
+        f.rotulos = (List<String>) rv[0];
+        return f;
+    }
+
+    @SuppressWarnings("unchecked")
+    public static Object gráfico_pizza(Object... a) {
+        Object[] rv = rotulosValores(a);
+        double[] vals = (double[]) rv[1];
+        double soma = 0;
+        boolean negativo = false;
+        for (double v : vals) {
+            soma += v;
+            negativo |= v < 0.0;
+        }
+        if (negativo || soma <= 0.0) {
+            throw erroGrafico("as fatias da pizza precisam de valores positivos (e a soma maior que zero)");
+        }
+        Figura f = new Figura("pizza");
+        f.series.add(new SerieG("valores", new double[0], vals));
+        f.rotulos = (List<String>) rv[0];
+        return f;
+    }
+
+    public static Object gráfico_linhas(Object... a) {
+        double[] x, y;
+        if (argumento(a, 1) != null) {
+            x = numerosG(argumento(a, 0), "os valores de x");
+            y = numerosG(argumento(a, 1), "os valores de y");
+        } else {
+            y = numerosG(argumento(a, 0), "os valores");
+            x = indices(y.length);
+        }
+        mesmoTamanho(x.length, y.length, "x e y");
+        Figura f = new Figura("linhas");
+        f.series.add(new SerieG("y", x, y));
+        return f;
+    }
+
+    public static Object gráfico_dispersão(Object... a) {
+        double[] x = numerosG(argumento(a, 0), "os valores de x");
+        double[] y = numerosG(argumento(a, 1), "os valores de y");
+        mesmoTamanho(x.length, y.length, "x e y");
+        Figura f = new Figura("dispersão");
+        f.series.add(new SerieG("y", x, y));
+        return f;
+    }
+
+    public static Object gráfico_histograma(Object... a) {
+        double[] vals = numerosG(argumento(a, 0), "os valores");
+        if (vals.length == 0) throw erroGrafico("o histograma precisa de pelo menos um valor");
+        long faixas = argumento(a, 1) == null ? 10 : inteiroArg(a[1]);
+        if (faixas < 1 || faixas > 1000) {
+            throw erroGrafico("o número de faixas precisa ficar entre 1 e 1000 (recebeu " + faixas + ")");
+        }
+        int n = (int) faixas;
+        double[] mm = minMax(vals);
+        double min = mm[0], max = mm[1];
+        if (!(max > min)) {
+            min -= 0.5;
+            max += 0.5;
+        }
+        double passo = (max - min) / n;
+        double[] bordas = new double[n + 1];
+        for (int i = 0; i <= n; i++) bordas[i] = min + passo * i;
+        double[] cont = new double[n];
+        for (double v : vals) cont[(int) Math.min((long) Math.max(0.0, (v - min) / passo), n - 1)] += 1.0;
+        Figura f = new Figura("histograma");
+        f.series.add(new SerieG("contagem", new double[0], cont));
+        f.bordas = bordas;
+        return f;
+    }
+
+    public static Object figura_título(Object t, Object... a) {
+        String s = textoArg(argumento(a, 0));
+        figArg(t).titulo = s;
+        return t;
+    }
+
+    public static Object figura_eixos(Object t, Object... a) {
+        String x = textoArg(argumento(a, 0));
+        String y = argumento(a, 1) == null ? null : textoArg(a[1]);
+        Figura f = figArg(t);
+        f.eixoX = x;
+        if (y != null) f.eixoY = y;
+        return t;
+    }
+
+    public static Object figura_legenda(Object t, Object... a) {
+        Object v = argumento(a, 0);
+        Figura f = figArg(t);
+        if (v == null) {
+            f.legenda = true;
+        } else if (v instanceof Boolean b) {
+            f.legenda = b;
+        } else {
+            List<Object> nomes = valoresDe(v);
+            if (nomes == null) throw erroGrafico("legenda recebe um lógico ou um vetor com os nomes das séries");
+            for (int i = 0; i < Math.min(nomes.size(), f.series.size()); i++) f.series.get(i).nome = nomeRotulo(nomes.get(i));
+            f.legenda = true;
+        }
+        return t;
+    }
+
+    public static Object figura_série(Object t, Object... a) {
+        String nome = textoArg(argumento(a, 0));
+        Object va = argumento(a, 1), vb = argumento(a, 2);
+        Figura f = figArg(t);
+        SerieG s;
+        switch (f.tipo) {
+            case "barras" -> {
+                double[] y = numerosG(va, "os valores");
+                mesmoTamanho(f.rotulos.size(), y.length, "os rótulos e os valores");
+                s = new SerieG(nome, indices(y.length), y);
+            }
+            case "linhas", "dispersão" -> {
+                double[] x, y;
+                if (vb != null) {
+                    x = numerosG(va, "os valores de x");
+                    y = numerosG(vb, "os valores de y");
+                } else if (f.tipo.equals("linhas")) {
+                    y = numerosG(va, "os valores");
+                    x = !f.series.isEmpty() && f.series.get(0).x.length == y.length ? f.series.get(0).x.clone()
+                        : indices(y.length);
+                } else {
+                    throw erroGrafico("a série da dispersão precisa de x e de y");
+                }
+                mesmoTamanho(x.length, y.length, "x e y");
+                s = new SerieG(nome, x, y);
+            }
+            default -> throw erroGrafico("o gráfico de " + f.tipo + " tem uma série só");
+        }
+        if (f.series.size() == 1 && (f.series.get(0).nome.equals("y") || f.series.get(0).nome.equals("valores"))) {
+            f.series.get(0).nome = "série 1";
+        }
+        f.series.add(s);
+        return t;
+    }
+
+    public static Object figura_cores(Object t, Object... a) {
+        Object v = argumento(a, 0);
+        Figura f = figArg(t);
+        List<Object> lista = v == null ? null : valoresDe(v);
+        if (lista == null) throw erroGrafico("cores recebe um vetor de cores");
+        List<Integer> cs = new ArrayList<>();
+        for (Object c : lista) cs.add(corDe(c));
+        f.cores = cs;
+        return t;
+    }
+
+    public static Object figura_tamanho(Object t, Object... a) {
+        double l = tamanhoGrafico(a, 0, 640, "a largura");
+        double h = tamanhoGrafico(a, 1, 400, "a altura");
+        Figura f = figArg(t);
+        f.l = l;
+        f.a = h;
+        return t;
+    }
+
+    public static Object figura_paraSvg(Object t, Object... a) {
+        return figuraDesenho(figArg(t)).svg();
+    }
+
+    public static Object figura_paraTexto(Object t, Object... a) {
+        return figuraTexto(figArg(t));
+    }
+
+    public static Object figura_paraImagem(Object t, Object... a) {
+        return figuraDesenho(figArg(t)).imagem();
+    }
+
+    public static Object figura_salvar(Object t, Object... a) {
+        String c = textoArg(argumento(a, 0));
+        salvarDesenho(c, figuraDesenho(figArg(t)));
+        return null;
+    }
+
+    public static Object figura_mostrar(Object t, Object... a) {
+        mostrarTexto(figuraTexto(figArg(t)));
+        return null;
+    }
+
     public static String tempo_data() {
         return formatarData(new Data(System.currentTimeMillis(), 0), "dd/mm/aaaa");
     }
