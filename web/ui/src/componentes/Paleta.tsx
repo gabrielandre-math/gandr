@@ -1,7 +1,7 @@
 // Paleta de comandos (Ctrl/Cmd+K): ações, arquivos, painéis e exemplos.
 import { Command } from 'cmdk';
 import * as D from '@radix-ui/react-dialog';
-import { Play, Footprints, Wand2, Share2, Languages, FilePlus, FolderPlus, FolderOpen, Download, Upload, FileText, SunMoon, SlidersHorizontal, PanelBottom, BookOpen, FlaskConical, Search, GraduationCap, FolderInput, Palette, Rows3, PanelTop, Compass, MessageCircleQuestion } from 'lucide-react';
+import { Play, Footprints, Wand2, Share2, Languages, FilePlus, FolderPlus, FolderOpen, Download, Upload, FileText, SunMoon, SlidersHorizontal, PanelBottom, BookOpen, FlaskConical, Search, GraduationCap, FolderInput, Palette, Rows3, PanelTop, Compass, MessageCircleQuestion, Keyboard, Volume2 } from 'lucide-react';
 import { useEstado, definir, type Aba } from '../estado';
 import * as c from '../controle';
 import { Atalho } from './ui';
@@ -123,6 +123,12 @@ export function Paleta() {
                 </Item>
                 <Item valor="barra só ícones" icone={<PanelTop size={15} />} onSelect={fazer(() => c.mudarPreferencias({ barraSoIcones: !pref.barraSoIcones }))}>
                   {pref.barraSoIcones ? 'Mostrar os nomes nos botões de cima' : 'Botões de cima só com ícones'}
+                </Item>
+                <Item valor="animar digitação animação letras cursor flow" icone={<Keyboard size={15} />} onSelect={fazer(() => c.mudarPreferencias({ animarDigitacao: !pref.animarDigitacao }))}>
+                  {pref.animarDigitacao ? 'Desligar a animação ao digitar' : 'Ligar a animação ao digitar'}
+                </Item>
+                <Item valor="som teclado digitação volume" icone={<Volume2 size={15} />} onSelect={fazer(() => c.mudarPreferencias({ somDigitacao: !pref.somDigitacao }))}>
+                  {pref.somDigitacao ? 'Desligar o som de teclado' : 'Ligar o som de teclado'}
                 </Item>
                 <Item valor="guia primeiros passos tour ajuda" icone={<Compass size={15} />} onSelect={fazer(() => c.abrirGuia())}>Mostrar o guia de primeiros passos</Item>
               </Command.Group>
