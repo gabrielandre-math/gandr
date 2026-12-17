@@ -283,7 +283,7 @@ Resultado atual, dos 441 programas sem erro esperado:
 |---|---|---|---|
 | Python 3 | 317 | 316 | 99,7% |
 | JavaScript (Node) | 317 | 316 | 99,7% |
-| Java 21 | 321 | 320 | 99,7% |
+| Java 21 | 343 | 342 | 99,7% |
 
 O programa que falha no Python e no JavaScript é `25_maquina/visibilidade.gandr`: ele acessa um campo privado por um valor `qualquer` e espera o erro de execução do Gandr, que o código traduzido não confere (veja "Visibilidade" acima). No Java ele dá a mesma saída do Gandr, porque o acesso por `qualquer` passa pelo apoio, que confere a visibilidade. O que falha no Java é `27_biblioteca/grafemas.gandr`, que percorre um texto com emoji caractere a caractere (veja "Grafemas" acima).
 
@@ -293,4 +293,4 @@ Programas recusados, por motivo:
 
 - E4001 (sem tradução fiel), nos três destinos: `refletir` em `17_excecoes/hierarquia_embutida`, nos seis de `20_reflexao_decoradores` e em dois de `21_projetos_e_padroes`; o corretor (`testes`, `teste`, `afirmar`) nos nove de `23_testes` e em `26_padroes_modulos/decoradores_ensino`; `ajuda` em `24_ensino/ajuda`, `24_ensino/ajuda_classe`, `27_biblioteca/ajuda_biblioteca` e nos dois de `30_ajuda_de_erros`; `complexidade`, `contarOperações`, `medir`, `memória`/`pausar` nos programas de `24_ensino` com esses nomes; `coletarCiclos` em `25_maquina/coletor_ciclos`; `importar(...)` em `26_padroes_modulos/importar_dinamico`; `medir` e `contarOperações` em seis programas de `32_algoritmos`; `mostrarPassos` em dois de `32_algoritmos` (só no Java, que traduz o resto do módulo); `desenhar` nos programas de `33_desenhos` que desenham; `ajuda` em `36_dados_imagens_grafico/ajuda_modulos`.
 - E4002 (biblioteca ainda sem apoio): arquivos, `formatos.csv`, `yaml` e `toml`, `matemática.fração`, `sistema.executar`, datas e cronômetro, `decimal`, `rede`, `estatística`, `cripto`, `brasil`, `dados`, `imagens` e `gráfico`, nos programas de `19_biblioteca_padrao`, `27_biblioteca`, `29_expressoes`, `34_modulos_rede_estatistica_cripto_brasil` e `36_dados_imagens_grafico` que os usam; no Python e no JavaScript, também os módulos `estruturas` e `algoritmos`.
-- No Java, ainda sem tradução (E4002 com o nome da construção): `tendo`, mesclas, extensões, o `senão` do `tente`, chamar um valor cujo tipo de função não é conhecido e métodos da biblioteca num valor de tipo aberto. Essas construções entram nas próximas versões do tradutor.
+- No Java, `tendo`, mesclas, extensões, o `senão` do `tente`, fatias com passo, compreensões com vários `para`, desestruturação ou dicionário, `operador chamar`, o literal `r/.../`, métodos da biblioteca num valor de tipo aberto (o apoio procura o método pelo tipo do valor na hora) e laços que devolvem valor já têm tradução. Ainda dão E4002 com o nome da construção: a tarefa assíncrona (`tarefa`, `aguardar`), o `importar` dinâmico, uma classe declarada dentro de uma função e o método de extensão de outro arquivo.

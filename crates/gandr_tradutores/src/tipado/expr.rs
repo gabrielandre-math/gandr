@@ -205,10 +205,8 @@ impl<'a> Emissor<'a> {
                 fim,
                 passo,
             } => {
-                if passo.is_some() {
-                    return self.ainda_nao("a fatia com passo", e.span);
-                }
                 let o = self.e(objeto);
+                let tupla = matches!(self.tipo(objeto), Tipo::Tupla(_));
                 let i = match inicio {
                     Some(x) => self.ecx(x),
                     None => "null".into(),
@@ -217,10 +215,22 @@ impl<'a> Emissor<'a> {
                     Some(x) => self.ecx(x),
                     None => "null".into(),
                 };
-                if java {
-                    Cod::prim(format!("Gandr.fatia({o}, {i}, {f})"))
+                let p = match passo {
+                    Some(x) => Some(self.ecx(x)),
+                    None if tupla => Some("null".into()),
+                    None => None,
+                };
+                let resto = match p {
+                    Some(p) => format!("{i}, {f}, {p}"),
+                    None => format!("{i}, {f}"),
+                };
+                if java && tupla {
+                    let tj = self.tj(&self.tipo(e));
+                    Cod::prim(format!("(({tj}) Gandr.fatia({o}, {resto}))"))
+                } else if java {
+                    Cod::prim(format!("Gandr.fatia({o}, {resto})"))
                 } else {
-                    Cod::prim(format!("Gandr.Fatia({o}, {i}, {f})"))
+                    Cod::prim(format!("Gandr.Fatia({o}, {resto})"))
                 }
             }
             ExprK::CampoTupla(x, k) => {
@@ -299,8 +309,13 @@ impl<'a> Emissor<'a> {
                     Cod::prim(format!("base.{}", self.nome_membro(nome)))
                 }
             }
+            ExprK::Regex { padrao, opcoes } if self.java() => Cod::prim(format!(
+                "Gandr.regex({}, {})",
+                literal_texto(padrao),
+                literal_texto(opcoes)
+            )),
             ExprK::Regex { .. } => self.ainda_nao("a expressão regular", e.span),
-            ExprK::Laco { .. } => self.ainda_nao("o laço usado como valor", e.span),
+            ExprK::Laco { laco, senao } => self.laco_valor(e, laco, senao.as_deref()),
             ExprK::Tarefa(_) | ExprK::Aguardar(_) => self.ainda_nao("a tarefa assíncrona", e.span),
             ExprK::ImportarDinamico(..) => self.ainda_nao("o `importar` dinâmico", e.span),
             ExprK::Invalida => Cod::prim("null"),
@@ -333,6 +348,14 @@ impl<'a> Emissor<'a> {
             return Cod::prim(format!("{en}.{var}"));
         }
         if n == "isto" {
+            // numa `extensão`, `isto` é o primeiro parâmetro da função
+            if let Some(Ref::Local(d)) = self.a.refs.get(&e.id).copied() {
+                if let Some(x) = self.nomes.get(&d) {
+                    if x != "this" {
+                        return Cod::prim(x.clone());
+                    }
+                }
+            }
             return Cod::prim("this");
         }
         match self.a.refs.get(&e.id).copied() {
@@ -1517,6 +1540,59 @@ impl<'a> Emissor<'a> {
 
     // ----- funções anônimas ----------------------------------------------------------
 
+    /// Laço usado como valor: uma função anônima chamada na hora; `sustar v`
+    /// vira `return v` e, sem `sustar`, vale o `senão` (ou nulo).
+    fn laco_valor(&mut self, e: &Expr, laco: &Instr, senao: Option<&Expr>) -> Cod {
+        let java = self.java();
+        let t = self.tipo(e);
+        let rotulo = match &laco.tipo {
+            InstrK::Enquanto { rotulo, .. }
+            | InstrK::Fazer { rotulo, .. }
+            | InstrK::Repita { rotulo, .. }
+            | InstrK::ParaNumerico { rotulo, .. }
+            | InstrK::ParaCada { rotulo, .. }
+            | InstrK::ParaC { rotulo, .. } => rotulo.as_ref().map(|r| r.nome.clone()),
+            _ => None,
+        };
+        self.lacos_valor.push((self.lacos.len(), rotulo));
+        self.abertas.push(FuncaoAberta {
+            retorno: t.clone(),
+            anonima: true,
+        });
+        // o Java recusa o `return` do `senão` quando o laço nunca termina
+        // sozinho (`fazer { sustar x; } enquanto falso`): o `if (true)` deixa
+        let preso = java
+            && match &laco.tipo {
+                InstrK::Fazer { corpo, .. } | InstrK::Repita { corpo, .. } => {
+                    corpo.instrucoes.last().is_some_and(|i| self.termina(i))
+                }
+                InstrK::Enquanto { cond, .. } => matches!(cond.tipo, ExprK::Logico(true)),
+                _ => false,
+            };
+        let corpo = self.bloco_inline(|s| {
+            if preso {
+                s.abrir("if (true)");
+            }
+            s.instr(laco);
+            if preso {
+                s.fechar();
+            }
+            let v = match senao {
+                Some(x) => s.elemento(x, &t),
+                None => "null".into(),
+            };
+            s.linha(format!("return {v};"));
+        });
+        self.abertas.pop();
+        self.lacos_valor.pop();
+        let tc = self.tjc(&t);
+        if java {
+            Cod::prim(format!("((Supplier<{tc}>) () -> {corpo}).get()"))
+        } else {
+            Cod::prim(format!("((Func<{tc}>) (() => {corpo}))()"))
+        }
+    }
+
     pub fn lambda(&mut self, f: &Funcao, t: &Tipo) -> Cod {
         let java = self.java();
         let ps: Vec<String> = f.params.iter().map(|p| self.nome_decl(&p.decl)).collect();
@@ -1558,6 +1634,22 @@ impl<'a> Emissor<'a> {
     fn compreensao(&mut self, e: &Expr, c: &Compreensao) -> Cod {
         let java = self.java();
         let t = self.tipo(e);
+        // com desestruturação ou mais de um `para`, a compreensão vira os
+        // próprios laços dentro de uma função anônima
+        let paras = c
+            .clausulas
+            .iter()
+            .filter(|cl| matches!(cl, Clausula::Para { .. }))
+            .count();
+        let desestrutura = c
+            .clausulas
+            .iter()
+            .any(|cl| matches!(cl, Clausula::Para { alvo, .. } if !matches!(alvo, Alvo::Nome(_))));
+        // o dicionário também: o `Collectors.toMap` perde o tipo quando a
+        // compreensão é argumento de um método com sobrecarga
+        if paras > 1 || desestrutura || c.colecao == TipoColecao::Dicionario {
+            return self.compreensao_lacos(c, &t);
+        }
         // fonte: a primeira cláusula `para`
         let mut fonte = String::new();
         let mut v: Vec<String> = Vec::new();
@@ -1605,7 +1697,11 @@ impl<'a> Emissor<'a> {
                 };
                 let identidade = x == n;
                 if !identidade {
-                    if java {
+                    if java && matches!(el_t, Tipo::Funcao(..)) {
+                        // uma função anônima como elemento precisa do tipo
+                        let tc = self.tjc(&el_t);
+                        v.push(format!(".<{tc}>map({n} -> {x})"));
+                    } else if java {
                         v.push(format!(".map({n} -> {x})"));
                     } else {
                         v.push(format!(".Select({n} => {x})"));
@@ -1617,6 +1713,11 @@ impl<'a> Emissor<'a> {
                     (TipoColecao::Vetor, false) => ".ToList()",
                     (_, false) => ".ToHashSet()",
                 };
+                if java && c.colecao == TipoColecao::Conjunto {
+                    // o `toCollection` só acha o tipo com um alvo: o molde dá
+                    let tj = self.tj(&t);
+                    return Cod::prim(format!("(({tj}) {fonte}{}{fim})", v.join("")));
+                }
                 Cod::prim(format!("{fonte}{}{fim}", v.join("")))
             }
             TipoColecao::Dicionario => {
@@ -1641,6 +1742,95 @@ impl<'a> Emissor<'a> {
                     ))
                 }
             }
+        }
+    }
+
+    fn compreensao_lacos(&mut self, c: &Compreensao, t: &Tipo) -> Cod {
+        let java = self.java();
+        let tj = self.tj(t);
+        let r = self.novo_temp("colecao");
+        let novo = if java {
+            match c.colecao {
+                TipoColecao::Vetor => "new ArrayList<>()".to_string(),
+                TipoColecao::Conjunto => "new LinkedHashSet<>()".to_string(),
+                TipoColecao::Dicionario => "new LinkedHashMap<>()".to_string(),
+            }
+        } else {
+            format!("new {tj}()")
+        };
+        let corpo = self.bloco_inline(|s| {
+            s.linha(format!("{tj} {r} = {novo};"));
+            s.clausulas(c, 0, &r, t);
+            s.linha(format!("return {r};"));
+        });
+        let tc = self.tjc(t);
+        if java {
+            Cod::prim(format!("((Supplier<{tc}>) () -> {corpo}).get()"))
+        } else {
+            Cod::prim(format!("((Func<{tc}>) (() => {corpo}))()"))
+        }
+    }
+
+    /// As cláusulas da compreensão a partir de `i`, uma dentro da outra; no
+    /// fim, o elemento entra na coleção `r`.
+    fn clausulas(&mut self, c: &Compreensao, i: usize, r: &str, t: &Tipo) {
+        let java = self.java();
+        match c.clausulas.get(i) {
+            Some(Clausula::Para { alvo, iteravel }) => {
+                self.para_cada(
+                    alvo,
+                    iteravel,
+                    &mut |s: &mut Self| s.clausulas(c, i + 1, r, t),
+                    None,
+                );
+            }
+            Some(Clausula::Se(cond)) => {
+                let sc = self.e(cond);
+                self.abrir(format!("if ({sc})"));
+                self.clausulas(c, i + 1, r, t);
+                self.fechar();
+            }
+            None => match (c.colecao, t) {
+                (TipoColecao::Dicionario, Tipo::Dicionario(kt, vt)) => {
+                    let (kt, vt) = ((**kt).clone(), (**vt).clone());
+                    let (k, v) = if java {
+                        let k = self.elemento(&c.elemento, &kt);
+                        let v = match &c.valor {
+                            Some(x) => self.elemento(x, &vt),
+                            None => "null".into(),
+                        };
+                        (k, v)
+                    } else {
+                        let k = self.para(&c.elemento, &kt);
+                        let v = match &c.valor {
+                            Some(x) => self.para(x, &vt),
+                            None => "null".into(),
+                        };
+                        (k, v)
+                    };
+                    if java {
+                        self.linha(format!("{r}.put({k}, {v});"));
+                    } else {
+                        self.linha(format!("{r}[{k}] = {v};"));
+                    }
+                }
+                _ => {
+                    let el = match t {
+                        Tipo::Vetor(x) | Tipo::Conjunto(x) => (**x).clone(),
+                        _ => Tipo::Qualquer,
+                    };
+                    let x = if java {
+                        self.elemento(&c.elemento, &el)
+                    } else {
+                        self.para(&c.elemento, &el)
+                    };
+                    if java {
+                        self.linha(format!("{r}.add({x});"));
+                    } else {
+                        self.linha(format!("{r}.Add({x});"));
+                    }
+                }
+            },
         }
     }
 
@@ -1669,6 +1859,13 @@ impl<'a> Emissor<'a> {
             Tipo::Texto => {
                 if java {
                     format!("Gandr.caracteres({o}).stream()")
+                } else {
+                    o
+                }
+            }
+            Tipo::Intervalo => {
+                if java {
+                    format!("{o}.paraVetor().stream()")
                 } else {
                     o
                 }
@@ -1823,8 +2020,31 @@ impl<'a> Emissor<'a> {
                 return self.metodo_biblioteca(e, m, objeto, args);
             }
         }
-        if self.a.chamadas_extensao.contains_key(&e.id) {
-            return self.ainda_nao("o método de extensão", e.span);
+        if let Some(g) = self.a.chamadas_extensao.get(&e.id).copied() {
+            let (Some(f), ExprK::Membro { objeto, .. }) =
+                (self.extensoes.get(&g).copied(), &funcao.tipo)
+            else {
+                return self.ainda_nao("o método de extensão de outro arquivo", e.span);
+            };
+            let nome = f
+                .nome
+                .as_ref()
+                .map(|n| self.nome_decl(n))
+                .unwrap_or_default();
+            let nome = if self.java() {
+                nome
+            } else {
+                super::poo::pascal_se(&nome, false)
+            };
+            let tisto = f
+                .params
+                .iter()
+                .find(|p| p.decl.nome == "isto")
+                .map(|p| self.tipo_decl(p.decl.id))
+                .unwrap_or(Tipo::Qualquer);
+            let mut a = vec![self.para(objeto, &tisto)];
+            a.extend(self.argumentos(e.id, args, Some(f)));
+            return Cod::prim(format!("{nome}({})", a.join(", ")));
         }
         // variante com dados: `Forma.Círculo(2.0)`
         if let Some((_, var)) = self.a.variantes_nome.get(&funcao.id).cloned() {
@@ -1962,6 +2182,15 @@ impl<'a> Emissor<'a> {
                 let mut todos = vec![f];
                 todos.extend(a);
                 Cod::prim(format!("{fx}({})", todos.join(", "))).caixa()
+            }
+            // objeto com `operador chamar`: `dobro(21)` -> `dobro.chamar(21)`
+            Tipo::Objeto(_)
+                if self
+                    .classe_de(funcao)
+                    .is_some_and(|c| self.tem_operador(&c, "chamar")) =>
+            {
+                let m = super::poo::pascal_se(super::poo::metodo_operador("chamar"), java);
+                Cod::prim(format!("{f}.{m}({})", a.join(", ")))
             }
             _ => self.ainda_nao("a chamada de um valor sem tipo de função", e.span),
         }
@@ -2560,14 +2789,70 @@ impl<'a> Emissor<'a> {
             }
         }
         if self.tipo(objeto).eh_aberto() || matches!(self.tipo(objeto), Tipo::Generico(..)) {
-            return self.ainda_nao(
-                &format!("o método `{}` num valor de tipo aberto", def.nome),
-                e.span,
-            );
+            return self.metodo_aberto(e, def.nome, def.assinatura, objeto, &v);
         }
         match self.metodo(e, &chave, objeto, &v) {
             Some(c) => c,
             None => self.ainda_nao(&format!("o método `{}` de {rec}", def.nome), e.span),
+        }
+    }
+
+    /// Método da biblioteca num valor de tipo aberto: quem escolhe a forma é
+    /// o tipo que o valor tem quando o programa roda.
+    fn metodo_aberto(
+        &mut self,
+        e: &Expr,
+        nome: &str,
+        assin: &str,
+        objeto: &Expr,
+        v: &[Option<&Expr>],
+    ) -> Cod {
+        let java = self.java();
+        let o = self.e(objeto);
+        let mut todos = vec![o, format!("\"{nome}\"")];
+        for x in v {
+            todos.push(match x {
+                None => "null".into(),
+                Some(x) => {
+                    let tx = self.tipo(x);
+                    let c = self.e(x);
+                    // uma função anônima solta como `Object` precisa do tipo
+                    if matches!(x.tipo, ExprK::Lambda(_)) && java {
+                        let tc = self.tjc(&tx);
+                        format!("({tc}) {c}")
+                    } else {
+                        c
+                    }
+                }
+            });
+        }
+        let fx = if java {
+            "Gandr.metodoAberto"
+        } else {
+            "Gandr.MetodoAberto"
+        };
+        let chamada = format!("{fx}({})", todos.join(", "));
+        let mut t = self.tipo(e);
+        if t.eh_aberto() {
+            // o tipo do resultado não depende do receptor: vem da assinatura
+            let ret = assin.rsplit_once("):").map(|(_, r)| r.trim()).unwrap_or("");
+            t = match ret {
+                "lógico" => Tipo::Logico,
+                "inteiro" => Tipo::Inteiro,
+                "real" => Tipo::Real,
+                "texto" => Tipo::Texto,
+                "caractere" => Tipo::Caractere,
+                _ => t,
+            };
+        }
+        if t.eh_aberto() || matches!(t, Tipo::Vazio) {
+            return Cod::prim(chamada).caixa();
+        }
+        let tc = self.tjc(&t);
+        if java {
+            Cod::prim(format!("(({tc}) {chamada})")).caixa()
+        } else {
+            Cod::prim(format!("(({tc}) {chamada})"))
         }
     }
 
