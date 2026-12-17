@@ -1,20 +1,23 @@
-// A análise abaixo do gráfico do Big O: para cada curva, a ordem ajustada, o
-// expoente medido, o R², quanto cresce quando n cresce 10 vezes e a projeção
-// para n = 1 milhão; com duas ou mais curvas, a tabela lado a lado e as
-// conclusões (quem cresce mais rápido, onde as curvas se cruzam, a distância
-// entre elas no maior n medido).
-import { Fragment } from 'react';
+// A análise abaixo do gráfico do Big O. Primeiro o resumo, em poucas frases
+// curtas: qual cresce mais rápido, a partir de que n uma passa a outra e a
+// distância entre elas com n = 1 milhão. Depois a tabela com a ordem de cada
+// curva. As operações por n e as contas (expoente, R²) ficam em blocos que o
+// aluno abre quando quiser.
+import { Fragment, type ReactNode } from 'react';
 import type { MedidaBigO } from '../estado';
 import {
   ORDENS,
   arredondar,
   cruzamentos,
   duracao,
+  duracaoPorExtenso,
   expoente,
   fatorDez,
   grandeza,
+  operacoesRedondas,
   projecao,
   r2,
+  redondo,
   tempoEstimado,
   type Cruzamento,
 } from './contasBigO';
@@ -36,20 +39,23 @@ const PROJETAR = 1_000_000;
 const milhar = (n: number) => Math.round(n).toLocaleString('pt-BR');
 const decimal = (v: number, casas = 2) => v.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
 const vezes = (v: number) => (v >= 100 ? grandeza(arredondar(v)) : v.toLocaleString('pt-BR', { maximumSignificantDigits: 2 }));
-/** "1,8 trilhão de operações", "4.500 operações". */
-const operacoes = (v: number) => `${grandeza(v)}${/milh|bilh|trilh|quatrilh/.test(grandeza(v)) ? ' de' : ''} operações`;
+/** Quantas vezes, redondo para uma frase: 31 vira 30, 2.600 vira 3 mil. */
+const vezesRedondo = (v: number) => (v < 10 ? v.toLocaleString('pt-BR', { maximumSignificantDigits: 2 }) : redondo(Number(v.toPrecision(1))));
 
-/** Ordena da curva que cresce mais devagar para a mais rápida: pela ordem ajustada e, no empate, por quantas operações faz no maior n. */
+/** Posição da ordem ajustada na lista, da que cresce mais devagar para a mais rápida. */
+const posicao = (s: SerieBigO) => {
+  const i = s.medida.ajuste ? ORDENS.indexOf(s.medida.ajuste.notacao) : -1;
+  return i < 0 ? 2.5 : i;
+};
+
+/** Ordena da curva que cresce mais devagar para a mais rápida: pela ordem ajustada e, no empate, por quantas operações faria com n grande. */
 function compararCrescimento(a: SerieBigO, b: SerieBigO) {
-  const pos = (s: SerieBigO) => {
-    const i = s.medida.ajuste ? ORDENS.indexOf(s.medida.ajuste.notacao) : -1;
-    return i < 0 ? 2.5 : i;
-  };
-  if (pos(a) !== pos(b)) return pos(a) - pos(b);
+  if (posicao(a) !== posicao(b)) return posicao(a) - posicao(b);
   const fim = (s: SerieBigO) => projecao(s.medida, PROJETAR) ?? s.medida.pontos[s.medida.pontos.length - 1]?.operacoes ?? 0;
   return fim(a) - fim(b);
 }
 
+/** O nome com o traço da cor: a legenda, nas tabelas. */
 function Nome({ s }: { s: SerieBigO }) {
   return (
     <span className="bigo-serie" style={{ color: s.cor }}>
@@ -61,17 +67,19 @@ function Nome({ s }: { s: SerieBigO }) {
   );
 }
 
-/** O nome dentro de uma frase, com o prefixo. */
+/** O nome dentro de uma frase: só a cor, sem o traço, com o prefixo antes. */
 function Ref({ s }: { s: SerieBigO }) {
   return (
     <>
       {s.prefixo}
-      <Nome s={s} />
+      <strong className={s.codigo ? 'bigo-nome bigo-nome-codigo' : 'bigo-nome'} style={{ color: s.cor }}>
+        {s.nome}
+      </strong>
     </>
   );
 }
 
-/** Os cruzamentos de todos os pares, para marcar no gráfico e contar nas conclusões. */
+/** Os cruzamentos de todos os pares, para marcar no gráfico e contar no resumo. */
 export function todosCruzamentos(series: SerieBigO[]) {
   const lista: (Cruzamento & { a: SerieBigO; b: SerieBigO })[] = [];
   for (let i = 0; i < series.length; i++) {
@@ -91,98 +99,89 @@ export function marcasDosCruzamentos(series: SerieBigO[]): MarcaBigO[] {
     .map((c) => ({ n: c.n, operacoes: c.operacoes, texto: `cruzam em n ≈ ${milhar(arredondar(c.n))}` }));
 }
 
-function Conclusoes({ series }: { series: SerieBigO[] }) {
+/** O maior n que as duas mediram e a razão entre as operações delas nele. */
+function distancia(a: SerieBigO, b: SerieBigO) {
+  const comuns = a.medida.pontos.filter((p) => b.medida.pontos.some((q) => q.n === p.n && q.operacoes > 0));
+  const u = comuns[comuns.length - 1];
+  const q = u && b.medida.pontos.find((x) => x.n === u.n);
+  return u && q ? { n: u.n, razao: u.operacoes / q.operacoes } : null;
+}
+
+/** O resumo: poucas frases curtas, a conclusão principal primeiro. */
+function Resumo({ series }: { series: SerieBigO[] }) {
+  const casos = series.some((s) => s.prefixo);
   const porChave = new Map(series.map((s) => [s.chave, s]));
   const ranking = [...series].sort(compararCrescimento);
-  const cruz = todosCruzamentos(series);
-  const linhas: React.ReactNode[] = [];
+  const devagar = ranking[0];
+  const rapido = ranking[ranking.length - 1];
+  const linhas: ReactNode[] = [];
 
-  linhas.push(
-    <li key="ranking">
-      Da que cresce mais devagar para a que cresce mais rápido:{' '}
-      {ranking.map((s, i) => (
-        <Fragment key={s.chave}>
-          {i > 0 && (i === ranking.length - 1 ? ' e ' : ', ')}
-          <Ref s={s} /> ({s.medida.ajuste?.notacao ?? 'sem ordem'})
-        </Fragment>
-      ))}
-      .
-    </li>,
-  );
-
-  // cruzamentos: até quando a mais rápida para n grande ainda perde
-  for (const c of cruz.slice(0, 3)) {
-    const antes = porChave.get(c.antes)!;
-    const depois = porChave.get(c.depois)!;
-    const comuns = antes.medida.pontos.filter((p) => depois.medida.pontos.some((q) => q.n === p.n));
-    const ultimo = comuns[comuns.length - 1];
-    const outro = ultimo && depois.medida.pontos.find((q) => q.n === ultimo.n);
-    const razao = ultimo && outro && outro.operacoes > 0 ? ultimo.operacoes / outro.operacoes : null;
+  // 1. quem cresce mais rápido e quem cresce mais devagar
+  if (posicao(devagar) !== posicao(rapido)) {
     linhas.push(
-      <li key={`c${c.antes}${c.depois}${c.n}`}>
-        Até n ≈ {milhar(arredondar(c.n))}, <Ref s={antes} /> faz menos operações que <Ref s={depois} />. Daí em diante é o contrário
-        {razao && razao > 1 ? (
+      casos ? (
+        <li key="ordem">
+          O pior caso é <Ref s={rapido} />, que cresce como {rapido.medida.ajuste?.notacao}. O melhor é <Ref s={devagar} />, que cresce como{' '}
+          {devagar.medida.ajuste?.notacao}.
+        </li>
+      ) : (
+        <li key="ordem">
+          A que cresce mais rápido é <Ref s={rapido} />, como {rapido.medida.ajuste?.notacao}. A que cresce mais devagar é <Ref s={devagar} />, como{' '}
+          {devagar.medida.ajuste?.notacao}.
+        </li>
+      ),
+    );
+  } else {
+    const d = distancia(rapido, devagar);
+    const quantas = series.length === 2 ? 'As duas' : series.length === 3 ? 'As três' : 'Todas';
+    linhas.push(
+      <li key="ordem">
+        {quantas} crescem do mesmo jeito, como {devagar.medida.ajuste?.notacao ?? 'a mesma ordem'}.
+        {d && d.razao > 1.05 ? (
           <>
-            : com n = {milhar(ultimo.n)}, <Ref s={antes} /> já faz {vezes(razao)} vezes mais.
+            {' '}
+            Muda só a quantidade: com n = {milhar(d.n)}, <Ref s={rapido} /> faz {vezesRedondo(d.razao)} vezes mais operações que <Ref s={devagar} />.
           </>
         ) : (
-          '.'
+          ' Fazem quase o mesmo número de operações.'
         )}
       </li>,
     );
   }
 
-  // vizinhos no ranking que não se cruzam: a distância no maior n que os dois mediram
-  for (let i = 1; i < ranking.length; i++) {
-    const lento = ranking[i];
-    const rapido = ranking[i - 1];
-    if (cruz.some((c) => (c.antes === lento.chave && c.depois === rapido.chave) || (c.antes === rapido.chave && c.depois === lento.chave))) continue;
-    const comuns = lento.medida.pontos.filter((p) => rapido.medida.pontos.some((q) => q.n === p.n));
-    const u = comuns[comuns.length - 1];
-    const q = u && rapido.medida.pontos.find((x) => x.n === u.n);
-    if (!u || !q || q.operacoes <= 0) continue;
-    const razao = u.operacoes / q.operacoes;
-    if (razao < 1.05 && razao > 1 / 1.05) {
-      linhas.push(
-        <li key={`v${i}`}>
-          Com n = {milhar(u.n)}, <Ref s={lento} /> e <Ref s={rapido} /> fazem quase o mesmo número de operações.
-        </li>,
-      );
-    } else {
-      const [mais, menos] = razao >= 1 ? [lento, rapido] : [rapido, lento];
-      linhas.push(
-        <li key={`v${i}`}>
-          Com n = {milhar(u.n)}, <Ref s={mais} /> faz {vezes(Math.max(razao, 1 / razao))} vezes mais operações que <Ref s={menos} />
-          {comuns.length > 1 && mais === lento ? ', e a diferença só aumenta com n.' : '.'}
-        </li>,
-      );
-    }
-  }
-
-  // projeção para um n que não foi medido
-  const proj = ranking
-    .map((s) => ({ s, v: projecao(s.medida, PROJETAR) }))
-    .filter((x): x is { s: SerieBigO; v: number } => x.v !== null && x.v > 0);
-  if (proj.length) {
+  // 2. onde uma passa a outra: a partir de que n vale trocar
+  for (const c of todosCruzamentos(series).slice(0, 2)) {
+    const antes = porChave.get(c.antes)!;
+    const depois = porChave.get(c.depois)!;
+    const d = distancia(antes, depois);
     linhas.push(
-      <li key="proj">
-        Pelas curvas ajustadas, com n = {milhar(PROJETAR)}:{' '}
-        {proj.map(({ s, v }, i) => {
-          const t = tempoEstimado(s.medida, v);
-          return (
-            <Fragment key={s.chave}>
-              {i > 0 && (i === proj.length - 1 ? ' e ' : '; ')}
-              <Ref s={s} /> faria cerca de {operacoes(v)}
-              {t !== null && <> (uns {duracao(t)} nesta máquina)</>}
-            </Fragment>
-          );
-        })}
-        .
+      <li key={`c${c.antes}${c.depois}${c.n}`}>
+        Com n até uns {milhar(arredondar(c.n))}, <Ref s={antes} /> faz menos operações que <Ref s={depois} />. Acima disso, <Ref s={depois} /> ganha
+        {d && d.razao > 1.5 ? `: com n = ${milhar(d.n)}, faz ${vezesRedondo(d.razao)} vezes menos.` : '.'}
       </li>,
     );
   }
 
-  // medidas que pararam antes de 100.000, juntas quando pararam no mesmo n
+  // 3. a distância concreta entre a mais rápida e a mais lenta, com n = 1 milhão
+  const vr = projecao(rapido.medida, PROJETAR);
+  const vd = projecao(devagar.medida, PROJETAR);
+  if (rapido !== devagar && vr !== null && vd !== null && vr > 0 && vd > 0 && vr / vd > 1.5) {
+    const tr = tempoEstimado(rapido.medida, vr);
+    const td = tempoEstimado(devagar.medida, vd);
+    linhas.push(
+      tr !== null && td !== null && tr >= 1000 ? (
+        <li key="milhao">
+          Com n = 1 milhão, <Ref s={rapido} /> levaria cerca de {duracaoPorExtenso(tr)} nesta máquina, e <Ref s={devagar} />, {duracaoPorExtenso(td)}.
+        </li>
+      ) : (
+        <li key="milhao">
+          Com n = 1 milhão, <Ref s={rapido} /> faria cerca de {operacoesRedondas(vr)}, e <Ref s={devagar} />, cerca de {redondo(vd)}.
+        </li>
+      ),
+    );
+  }
+
+  // 4. medidas que pararam cedo, juntas quando pararam no mesmo n: o resto vem da curva
   const pararam = new Map<number, SerieBigO[]>();
   for (const s of series) {
     const u = s.medida.pontos[s.medida.pontos.length - 1];
@@ -190,16 +189,18 @@ function Conclusoes({ series }: { series: SerieBigO[] }) {
     pararam.set(u.n, [...(pararam.get(u.n) ?? []), s]);
   }
   for (const [n, lista] of pararam) {
+    const varias = lista.length > 1;
+    const nomes = lista.map((s, i) => (
+      <Fragment key={s.chave}>
+        {i > 0 && (i === lista.length - 1 ? ' e ' : ', ')}
+        <Ref s={varias ? { ...s, prefixo: undefined } : s} />
+      </Fragment>
+    ));
     linhas.push(
       <li key={`p${n}`}>
-        Com{' '}
-        {lista.map((s, i) => (
-          <Fragment key={s.chave}>
-            {i > 0 && (i === lista.length - 1 ? ' e ' : ', ')}
-            <Ref s={s} />
-          </Fragment>
-        ))}
-        , a medida foi até n = {milhar(n)}; acima disso os números vêm da curva ajustada, não da medida.
+        {varias ? 'As medidas ' : 'A medida '}
+        {casos ? (varias ? 'com as entradas ' : 'com ') : 'de '}
+        {nomes} {varias ? 'pararam' : 'parou'} em n = {milhar(n)} para não demorar. Daí para cima, os números são estimados pela curva.
       </li>,
     );
   }
@@ -252,28 +253,83 @@ function LadoALado({ series }: { series: SerieBigO[] }) {
   );
 }
 
+/** Como as contas são feitas, com o expoente e o R² de cada curva. Fechado até o aluno abrir. */
+function Metodo({ series }: { series: SerieBigO[] }) {
+  return (
+    <details className="bigo-detalhes" id="bigoMetodo">
+      <summary>Como isso é calculado</summary>
+      <div className="bigo-detalhes-corpo">
+        <p>
+          Para cada n, a função roda de verdade e o editor conta as operações: comparações, atribuições, acessos ao vetor e chamadas. Depois ele procura
+          a ordem que melhor explica esses números.
+        </p>
+        <p>
+          <strong>Expoente k.</strong> Na escala logarítmica do gráfico, cada curva vira quase uma reta, e k é a inclinação dela. Perto de 0 é O(1) ou
+          O(log n), perto de 1 é O(n), um pouco acima de 1 é O(n log n) e perto de 2 é O(n²).
+        </p>
+        <p>
+          <strong>R².</strong> Vai de 0 a 1 e diz o quanto a ordem escolhida encaixa nos pontos medidos. Perto de 1, encaixa bem.
+        </p>
+        <p>
+          <strong>n 10 vezes maior.</strong> Compara duas medidas: em O(n) as operações crescem 10 vezes, em O(n²) crescem 100 vezes e em O(log n)
+          quase não mudam. O tempo nesta máquina usa a velocidade da última medida, então é uma estimativa.
+        </p>
+        <div className="bigo-rolagem">
+          <table className="bigo-tabela bigo-ajustes-tecnico">
+            <thead>
+              <tr>
+                <th scope="col">{series.some((s) => s.prefixo) ? 'entrada' : 'função'}</th>
+                <th scope="col">expoente k</th>
+                <th scope="col">R²</th>
+              </tr>
+            </thead>
+            <tbody>
+              {series.map((s) => {
+                const k = expoente(s.medida.pontos);
+                const r = r2(s.medida);
+                return (
+                  <tr key={s.chave}>
+                    <td>
+                      <Nome s={s} />
+                    </td>
+                    <td>{k === null ? '' : decimal(k)}</td>
+                    <td>{r === null ? '' : decimal(r, 3)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </details>
+  );
+}
+
 export function AnaliseBigO({ series, ladoALado }: { series: SerieBigO[]; ladoALado: boolean }) {
   const medidas = series.filter((s) => s.medida.pontos.length > 0);
   if (!medidas.length) return null;
+  const casos = medidas.some((s) => s.prefixo);
   return (
     <section className="bigo-analise" id="bigoAnalise">
+      {medidas.length > 1 && (
+        <>
+          <h3>O que dá para concluir</h3>
+          <Resumo series={medidas} />
+        </>
+      )}
       <h3>Como cada uma cresce</h3>
       <div className="bigo-rolagem">
         <table className="bigo-tabela bigo-ajustes" id="bigoAjustes">
           <thead>
             <tr>
-              <th scope="col">curva</th>
-              <th scope="col">ordem ajustada</th>
-              <th scope="col" title="inclinação da reta que passa pelos pontos na escala logarítmica">expoente k</th>
-              <th scope="col" title="quanto a ordem ajustada explica dos pontos, na escala logarítmica">R²</th>
-              <th scope="col">n × 10 dá operações ×</th>
+              <th scope="col">{casos ? 'entrada' : 'função'}</th>
+              <th scope="col">ordem</th>
+              <th scope="col">com n 10 vezes maior, as operações</th>
               <th scope="col">com n = 1 milhão</th>
             </tr>
           </thead>
           <tbody>
             {medidas.map((s) => {
-              const k = expoente(s.medida.pontos);
-              const r = r2(s.medida);
               const f = fatorDez(s.medida.pontos);
               const v = projecao(s.medida, PROJETAR);
               const t = v !== null && v > 0 ? tempoEstimado(s.medida, v) : null;
@@ -285,12 +341,12 @@ export function AnaliseBigO({ series, ladoALado }: { series: SerieBigO[]; ladoAL
                   <td>
                     <strong>{s.medida.ajuste?.notacao ?? 'sem ordem'}</strong>
                   </td>
-                  <td>{k === null ? '' : decimal(k)}</td>
-                  <td>{r === null ? '' : decimal(r, 3)}</td>
-                  <td title={f ? `de n = ${milhar(f.de)} para n = ${milhar(f.ate)}` : undefined}>{f ? `${vezes(f.fator)}×` : ''}</td>
+                  <td title={f ? `de n = ${milhar(f.de)} para n = ${milhar(f.ate)}` : undefined}>
+                    {f ? (f.fator < 1.5 ? 'quase não mudam' : `crescem ${vezes(f.fator)} vezes`) : ''}
+                  </td>
                   <td>
-                    {v !== null && v > 0 ? grandeza(v) : ''}
-                    {t !== null && <span className="bigo-tempo-estimado"> uns {duracao(t)}</span>}
+                    {v !== null && v > 0 ? operacoesRedondas(v) : ''}
+                    {t !== null && <span className="bigo-tempo-estimado">uns {duracao(t)}</span>}
                   </td>
                 </tr>
               );
@@ -298,14 +354,15 @@ export function AnaliseBigO({ series, ladoALado }: { series: SerieBigO[]; ladoAL
           </tbody>
         </table>
       </div>
-      {ladoALado && medidas.length > 1 && <LadoALado series={medidas} />}
-      {medidas.length > 1 ? <Conclusoes series={medidas} /> : null}
-      <p className="nota bigo-metodo" id="bigoMetodo">
-        O expoente k é a inclinação da reta que passa pelos pontos na escala logarítmica (mínimos quadrados de log das operações contra log n, nos
-        maiores tamanhos medidos). Perto de 0 indica O(1) ou O(log n), perto de 1 indica O(n), um pouco acima de 1 indica O(n log n) e perto de 2
-        indica O(n²). O R² diz quanto a ordem ajustada explica dos pontos na mesma escala: 1 é encaixe perfeito. Quando n cresce 10 vezes, O(n) faz
-        10 vezes mais operações, O(n²) faz 100 vezes mais e O(log n) quase não muda. O tempo estimado usa a velocidade do último tamanho medido.
-      </p>
+      {ladoALado && medidas.length > 1 && (
+        <details className="bigo-detalhes" id="bigoNumeros">
+          <summary>Operações medidas em cada n</summary>
+          <div className="bigo-detalhes-corpo">
+            <LadoALado series={medidas} />
+          </div>
+        </details>
+      )}
+      <Metodo series={medidas} />
     </section>
   );
 }
