@@ -33,7 +33,7 @@ fn exemplo_professor_senha_e_servidor() {
     let soma = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../exemplos/exercicios/soma/exercicio.toml");
     let toml = exemplo.replace(
-        "exercicios/soma/exercicio.toml",
+        "exemplos/exercicios/soma/exercicio.toml",
         &soma.display().to_string(),
     );
     let config = p.join("turmas.toml");
@@ -215,4 +215,66 @@ fn turmas_sem_comando_mostra_a_ajuda() {
     let saida = gandr().args(["turmas"]).output().unwrap();
     assert_eq!(saida.status.code(), Some(64));
     assert!(String::from_utf8_lossy(&saida.stderr).contains("gandr turmas professor"));
+}
+
+/// `exemplo --endereco http://localhost:PORTA` com o turmas.toml na raiz do
+/// repositório sobe como está, com o exercício soma que vem no repositório.
+#[cfg(unix)]
+#[test]
+fn exemplo_local_sobe_na_raiz_do_repositorio() {
+    let p = pasta("local");
+    let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    std::os::unix::fs::symlink(repo.join("exemplos"), p.join("exemplos")).unwrap();
+    let exemplo = gandr()
+        .args(["turmas", "exemplo", "--endereco", "http://localhost:8099/"])
+        .output()
+        .unwrap();
+    assert!(exemplo.status.success(), "{}", texto(&exemplo));
+    let toml = String::from_utf8(exemplo.stdout).unwrap();
+    assert!(
+        toml.contains("endereco = \"http://localhost:8099\""),
+        "{toml}"
+    );
+    assert!(toml.contains("escutar = \"127.0.0.1:8099\""), "{toml}");
+    let config = p.join("turmas.toml");
+    std::fs::write(&config, toml).unwrap();
+
+    let criar = gandr()
+        .args(["turmas", "professor", "--config"])
+        .arg(&config)
+        .args(["--nome", "Gabriel André", "--email", "gab@teste.br"])
+        .output()
+        .unwrap();
+    assert!(criar.status.success(), "{}", texto(&criar));
+    assert!(
+        texto(&criar).contains("http://localhost:8099/editor/turmas.html#senha="),
+        "{}",
+        texto(&criar)
+    );
+
+    let mut filho = gandr()
+        .args(["turmas", "servir", "--config"])
+        .arg(&config)
+        .args(["--escutar", "127.0.0.1:0"])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut leitor = BufReader::new(filho.stdout.take().unwrap());
+    let mut saida = String::new();
+    for _ in 0..3 {
+        leitor.read_line(&mut saida).unwrap();
+    }
+    let _ = filho.kill();
+    let _ = filho.wait();
+    assert!(saida.contains("escutando em http://127.0.0.1:"), "{saida}");
+    assert!(saida.contains("1 exercício(s)"), "{saida}");
+
+    let errado = gandr()
+        .args(["turmas", "exemplo", "--endereco", "localhost:8080"])
+        .output()
+        .unwrap();
+    assert!(!errado.status.success());
+    assert!(texto(&errado).contains("http://"), "{}", texto(&errado));
+    let _ = std::fs::remove_dir_all(&p);
 }
