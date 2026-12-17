@@ -11,6 +11,7 @@
 
 pub mod avaliar;
 
+use gandr_vm::Txt;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::io::{BufReader, Read, Write};
@@ -58,7 +59,7 @@ struct Escritor {
 type Saida = Rc<RefCell<Escritor>>;
 
 /// Uma variável como aparece num retrato da memória: o nome e o valor.
-type Variavel = (Rc<str>, Visto);
+type Variavel = (Txt, Visto);
 
 impl Escritor {
     fn enviar(&mut self, tipo: &str, resto: Json) {
@@ -277,14 +278,14 @@ struct QuadroDap {
     arquivo: Option<usize>,
     linha: usize,
     coluna: usize,
-    locais: Vec<(Rc<str>, Visto)>,
+    locais: Vec<(Txt, Visto)>,
 }
 
 /// O que o editor pode consultar enquanto o programa está parado.
 struct Parada {
     /// Do mais interno ao mais externo.
     quadros: Vec<QuadroDap>,
-    globais: Vec<(Rc<str>, Visto)>,
+    globais: Vec<(Txt, Visto)>,
     montao: HashMap<u64, Caixa>,
     profundidade: usize,
     trecho: Span,
@@ -761,13 +762,7 @@ impl Depuracao {
         }
     }
 
-    fn quadro(
-        &self,
-        funcao: &str,
-        t: Span,
-        locais: Vec<(Rc<str>, Visto)>,
-        externo: bool,
-    ) -> QuadroDap {
+    fn quadro(&self, funcao: &str, t: Span, locais: Vec<(Txt, Visto)>, externo: bool) -> QuadroDap {
         let (arquivo, linha, coluna) = match self.local(t.inicio) {
             Some((a, l, c)) => (Some(a), l, c),
             None => (None, 1, 1),
@@ -1061,7 +1056,7 @@ impl Depuracao {
         let n = q.quadros.len();
         let mudanca = Alteracao {
             quadro: quadro.map(|k| n - 1 - k),
-            nome: Rc::from(nome),
+            nome: Txt::from(nome),
             valor,
         };
         let q = self.parada.as_mut().ok_or("o programa não está parado")?;
@@ -1508,7 +1503,7 @@ fn valor_simples(nome: &str, v: &Val, atual: &Visto) -> Result<Valor, String> {
         Val::Inteiro(n) if *tipo == "real" => Valor::Real(*n as f64),
         Val::Inteiro(n) => Valor::Inteiro(*n),
         Val::Real(r) => Valor::Real(*r),
-        Val::Texto(t) => Valor::Texto(Rc::from(t.as_str())),
+        Val::Texto(t) => Valor::Texto(Txt::from(t.as_str())),
         Val::Caractere(c) => Valor::Caractere(*c),
         Val::Logico(b) => Valor::Logico(*b),
         Val::Nulo => Valor::Nulo,

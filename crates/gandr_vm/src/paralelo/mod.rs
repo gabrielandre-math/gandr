@@ -52,7 +52,9 @@ pub(crate) struct Estado {
     caches: Caches,
     config: Option<Arc<Config>>,
     /// Tarefas criadas e ainda não aguardadas, na ordem de criação.
-    pendentes: Vec<Rc<TarefaRt>>,
+    /// As tarefas como o programa as vê (o `Valor::Nativo`), para comparar
+    /// pela identidade em `aguardar`.
+    pendentes: Vec<Rc<Box<dyn ValorNativo>>>,
     /// Esta máquina roda num núcleo da fila (tarefas dentro dela rodam nela mesma).
     trabalhador: bool,
     usar_nucleos: Option<bool>,
@@ -765,7 +767,10 @@ impl Vm {
                 Some(e) if !e.pendentes.is_empty() => std::mem::take(&mut e.pendentes),
                 _ => break,
             };
-            for t in pendentes {
+            for n in pendentes {
+                let Some(t) = n.como_any().downcast_ref::<TarefaRt>() else {
+                    continue;
+                };
                 if let Err(e) = t.concluir(self) {
                     primeiro.get_or_insert(e);
                 }
@@ -815,9 +820,9 @@ pub fn nativa_tarefa(vm: &mut Vm, args: &[Valor]) -> Resultado<Valor> {
         let seg = std::mem::take(&mut *segmentos.borrow_mut());
         EstadoTarefa::Pronta(seg, r)
     };
-    let t = Rc::new(TarefaRt {
+    let t: Rc<Box<dyn ValorNativo>> = Rc::new(Box::new(TarefaRt {
         estado: RefCell::new(estado),
-    });
+    }));
     vm.paralelo
         .get_or_insert_with(Default::default)
         .pendentes
@@ -840,8 +845,7 @@ pub fn nativa_aguardar(vm: &mut Vm, args: &[Valor]) -> Resultado<Valor> {
         )));
     };
     if let Some(e) = vm.paralelo.as_mut() {
-        e.pendentes
-            .retain(|p| !std::ptr::eq(Rc::as_ptr(p), t as *const TarefaRt));
+        e.pendentes.retain(|p| !Rc::ptr_eq(p, n));
     }
     t.concluir(vm)
 }
@@ -855,9 +859,10 @@ enum Itens {
 fn itens(vm: &mut Vm, colecao: &Valor) -> Resultado<Itens> {
     use crate::Iterador;
     let lista = match colecao {
-        Valor::Intervalo(a, b, inclusivo) => {
-            let fim = if *inclusivo { b.saturating_add(1) } else { *b };
-            return Ok(Itens::Faixa(*a, fim.max(*a)));
+        Valor::Intervalo(f) => {
+            let (a, b, inclusivo) = **f;
+            let fim = if inclusivo { b.saturating_add(1) } else { b };
+            return Ok(Itens::Faixa(a, fim.max(a)));
         }
         Valor::Vetor(v) => v.borrow().clone(),
         Valor::Texto(t) => gandr_diagnosticos::grafemas::grafemas(t)
@@ -1008,7 +1013,7 @@ fn pedacos(total: usize, nucleos: usize) -> Vec<(usize, usize)> {
 /// O começo do intervalo, quando a coleção é um intervalo de inteiros.
 fn itens_faixa(colecao: &Valor) -> Option<i64> {
     match colecao {
-        Valor::Intervalo(a, ..) => Some(*a),
+        Valor::Intervalo(f) => Some(f.0),
         _ => None,
     }
 }

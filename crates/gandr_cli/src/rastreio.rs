@@ -2,6 +2,7 @@
 //! e saída até ali) para o passo a passo do terminal, o painel de memória do
 //! editor web e do VS Code, e a explicação em texto de cada passo.
 
+use gandr_vm::Txt;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -298,7 +299,7 @@ pub(crate) fn fatos_entre(antes: &Instante, atual: &Instante, saida: &str) -> Ve
         fatos.push(format!("`{}` terminou e a execução voltou", saiu.funcao));
     }
     // Variáveis do quadro que continua no topo e das globais.
-    let comparar = |va: &[(Rc<str>, Visto)], vd: &[(Rc<str>, Visto)], fatos: &mut Vec<String>| {
+    let comparar = |va: &[(Txt, Visto)], vd: &[(Txt, Visto)], fatos: &mut Vec<String>| {
         for (n, v) in vd {
             let novo = texto_de(v, &md, 0);
             match va.iter().find(|(m, _)| m == n) {
@@ -343,7 +344,7 @@ fn visto_json(v: &Visto) -> Json {
     }
 }
 
-fn variaveis_json(vs: &[(Rc<str>, Visto)]) -> Json {
+fn variaveis_json(vs: &[(Txt, Visto)]) -> Json {
     Json::Lista(
         vs.iter()
             .map(|(n, v)| Json::objeto().com("nome", &**n).com("valor", visto_json(v)))
