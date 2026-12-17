@@ -15,9 +15,9 @@ import { searchKeymap, highlightSelectionMatches } from '@codemirror/search';
 import { autocompletion, completionKeymap, closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
 import { setDiagnostics, lintGutter, lintKeymap, type Diagnostic as DiagCM } from '@codemirror/lint';
 import { gandr } from './gandr';
-import { completarSemantico, semantica } from './semantica';
+import { completarSemantico, paraLsp, semantica } from './semantica';
 import { digitacao } from './digitacao';
-import { acoesDoEditor, calhaDasCorrecoes, recursos } from './recursos';
+import { acoesDoEditor, aplicarEdicao, calhaDasCorrecoes, recursos, trocasDaEdicao, type ModoAcoes } from './recursos';
 import { ancorar, explicarNaSelecao, type Flutuante } from './selecao';
 import type { Diagnostico } from '../estado';
 
@@ -482,7 +482,31 @@ export function corrigirAqui() {
   if (view) acoesDoEditor.corrigir(view);
 }
 
-export { ligarDicasNoCodigo } from './recursos';
+/** Envolver com, Refatorar e Gerar, como os atalhos do editor. */
+export function acoesAqui(modo: ModoAcoes) {
+  if (view) acoesDoEditor.acoes(view, modo);
+}
+
+/** Ctrl+F6: mudar a assinatura da função no cursor. */
+export function mudarAssinaturaAqui() {
+  if (view) acoesDoEditor.mudarAssinatura(view);
+}
+
+/** Aplica uma edição do servidor de linguagem (WorkspaceEdit) no projeto; devolve quantas trocas. */
+export function aplicarEdicaoDoServidor(edit: any): number {
+  if (!view) return 0;
+  const n = aplicarEdicao(view, trocasDaEdicao(edit));
+  view.focus();
+  return n;
+}
+
+/** Posição do cursor no protocolo (linha e coluna de 0). */
+export function cursorLsp() {
+  if (!view) return { line: 0, character: 0 };
+  return paraLsp(view.state.doc, view.state.selection.main.head);
+}
+
+export { ligarDicasNoCodigo, ligarMudarAssinatura, type ModoAcoes } from './recursos';
 export type { Flutuante } from './selecao';
 export { definirTrechos } from './semantica';
 

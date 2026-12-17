@@ -668,6 +668,30 @@ export function irParaTrecho(nome: string, trecho: ed.IntervaloLsp) {
 /** Shift+F12 e Alt+Enter do editor, para a paleta. */
 export const encontrarUsos = () => ed.encontrarUsos();
 export const corrigirAqui = () => ed.corrigirAqui();
+/** Envolver com (Ctrl+Alt+T), Refatorar (Ctrl+Alt+Shift+T) e Gerar (Alt+Insert). */
+export const acoesAqui = (modo: ed.ModoAcoes) => ed.acoesAqui(modo);
+/** Ctrl+F6: mudar a assinatura da função no cursor. */
+export const mudarAssinaturaAqui = () => ed.mudarAssinaturaAqui();
+
+/** Como consultarLsp, mas o erro do servidor volta como { erro } para o diálogo mostrar. */
+export async function consultarLspComErro(metodo: string, params: object): Promise<any> {
+  try {
+    return await fonteDoEditor.consultar(metodo, params, ed.texto());
+  } catch (e) {
+    return { erro: String((e as Error)?.message || e) };
+  }
+}
+
+/** Texto do arquivo aberto agora (para o diálogo saber se o código mudou no meio). */
+export const textoDoEditor = () => ed.texto();
+
+/** Aplica no projeto a edição que o servidor devolveu; devolve quantas trocas. */
+export const aplicarEdicao = (edit: any) => ed.aplicarEdicaoDoServidor(edit);
+
+ed.ligarMudarAssinatura((posicao) => {
+  if (ler().carga !== 'pronto') return;
+  definir({ dialogo: { tipo: 'assinatura', posicao, texto: ed.texto() }, paleta: false });
+});
 
 /** Estrutura do arquivo (Ctrl+F12) ou símbolos do projeto (Shift duas vezes). */
 export function abrirSimbolos(modo: 'arquivo' | 'projeto') {

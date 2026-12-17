@@ -1199,7 +1199,7 @@ pub fn posfixos(
 }
 
 /// Nome para a variável de `x.var`: `obterNome()` dá `nome`, `pessoas[0]` dá `pessoa`.
-fn sugestao_de_nome(expr: &str, tipo: Option<&Tipo>) -> String {
+pub(super) fn sugestao_de_nome(expr: &str, tipo: Option<&Tipo>) -> String {
     let base: String = expr
         .rsplit('.')
         .next()

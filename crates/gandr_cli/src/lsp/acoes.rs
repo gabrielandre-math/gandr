@@ -362,6 +362,22 @@ pub fn acoes(_s: &Servidor, doc: &Documento, p: &Json) -> Resposta {
         return Ok(Json::Lista(Vec::new()));
     };
     let (a, b) = intervalo_em_bytes(doc, p);
+    let only: Vec<String> = p
+        .obter("context")
+        .and_then(|c| c.obter("only"))
+        .and_then(Json::lista)
+        .map(|l| l.iter().filter_map(Json::texto).map(String::from).collect())
+        .unwrap_or_default();
+    let quer_correcao = only.is_empty() || only.iter().any(|o| o == "quickfix");
+    // Só o cursor: as correções valem para a linha inteira.
+    let (da, db) = if a == b {
+        (
+            super::refatorar::inicio_da_linha(&doc.texto, a),
+            super::refatorar::fim_da_linha(&doc.texto, a),
+        )
+    } else {
+        (a, b)
+    };
     let do_cliente: Vec<&Json> = p
         .obter("context")
         .and_then(|c| c.obter("diagnostics"))
@@ -369,7 +385,10 @@ pub fn acoes(_s: &Servidor, doc: &Documento, p: &Json) -> Resposta {
         .map(|l| l.iter().collect())
         .unwrap_or_default();
     let principal = est.an.principal();
+    // As correções de erro vêm primeiro, depois as de criar a partir do uso e
+    // por fim as de aviso e dica (a variável sem uso não passa à frente do erro).
     let mut v = Vec::new();
+    let mut de_aviso = Vec::new();
     for d in &est.an.diagnosticos {
         let Some(s) = d.span_principal() else {
             continue;
@@ -377,7 +396,7 @@ pub fn acoes(_s: &Servidor, doc: &Documento, p: &Json) -> Resposta {
         if est.an.indice_do_modulo(s.inicio) != Some(principal) {
             continue;
         }
-        if (s.fim as usize) < a || (s.inicio as usize) > b {
+        if !quer_correcao || (s.fim as usize) < da || (s.inicio as usize) > db {
             continue;
         }
         let ligados: Vec<Json> = do_cliente
@@ -396,9 +415,22 @@ pub fn acoes(_s: &Servidor, doc: &Documento, p: &Json) -> Resposta {
             if !ligados.is_empty() {
                 acao = acao.com("diagnostics", Json::Lista(ligados.clone()));
             }
-            v.push(acao);
+            if d.severidade == gandr_diagnosticos::Severidade::Erro {
+                v.push(acao);
+            } else {
+                de_aviso.push(acao);
+            }
         }
     }
+    let mut refat = super::refatorar::acoes(doc, est, a, b, &only);
+    let n_correcoes = refat
+        .iter()
+        .take_while(|j| j.obter("kind").and_then(Json::texto) == Some("quickfix"))
+        .count();
+    let resto = refat.split_off(n_correcoes);
+    v.extend(refat);
+    v.extend(de_aviso);
+    v.extend(resto);
     Ok(Json::Lista(v))
 }
 
