@@ -1,6 +1,6 @@
 // Todas as janelas do editor sobre Radix Dialog. As animações de entrada e
 // saída ficam no CSS ([data-state]); o Radix espera a saída terminar.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import * as D from '@radix-ui/react-dialog';
 import * as A from '@radix-ui/react-alert-dialog';
 import * as Slider from '@radix-ui/react-slider';
@@ -9,12 +9,13 @@ import * as Radio from '@radix-ui/react-radio-group';
 import * as Select from '@radix-ui/react-select';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, Copy, Check, ChevronDown, FolderOpen, Trash2 } from 'lucide-react';
-import { useEstado, definir, ler, type Dialogo } from '../estado';
+import { useEstado, definir, ler, type Dialogo, type ProvedorIa, type ContasIa } from '../estado';
 import * as c from '../controle';
 import { nomeDeArquivo } from '../util';
 import { Botao, BotaoIcone } from './ui';
 import { NIVEIS_IA, guardarChave, apagarChave, buscarModelos, entrarChatGpt, cancelarEntrada, sairChatGpt, abrirUsoDoChatGpt, conferirClaudeCode } from '../ia';
 import { NATIVO } from '../nativo';
+import { marcaDoProvedor } from '../marcas/ia';
 
 /** Guarda o último valor não nulo para a janela continuar desenhada enquanto fecha. */
 function useUltimo<T>(v: T | null | undefined): T | null {
@@ -359,6 +360,92 @@ function Escolha({ id, rotulo, valor, opcoes, aoMudar }: { id: string; rotulo: s
 
 // ----- ajuda da IA (dentro das preferências) ----------------------------------------------
 
+/** A marca oficial do provedor, no tamanho pedido, sem fundo em volta. */
+function Marca({ id, tamanho }: { id: string; tamanho: number }) {
+  const html = useMemo(() => marcaDoProvedor(id), [id]);
+  return <span className="marca-ia" data-provedor={id} style={{ width: tamanho, height: tamanho }} dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
+const TITULO_DO_PLANO: Record<string, string> = { chatgpt: 'Plano do ChatGPT', 'claude-plano': 'Plano do Claude' };
+
+/** A linha de estado de cada conta de plano e se ela já está pronta para uso. */
+function estadoDoPlano(id: string, contas: ContasIa): { linha: string; pronto: boolean } {
+  if (id === 'chatgpt') {
+    const g = contas.chatgpt;
+    if (contas.entrando) return { linha: 'Esperando você entrar no navegador', pronto: false };
+    if (g?.conectado && g.plano) return { linha: g.email ? `Entrou como ${g.email}` : 'Conta conectada', pronto: true };
+    if (g?.conectado) return { linha: 'Entrou, sem liberar o uso do plano', pronto: false };
+    return { linha: 'Entra pela página da OpenAI', pronto: false };
+  }
+  const cl = contas.claude;
+  if (!cl) return { linha: 'Conferindo o Claude Code deste computador', pronto: false };
+  return { linha: cl.pronto ? 'Pelo Claude Code deste computador' : cl.nota, pronto: cl.pronto };
+}
+
+function Provedor({ x, escolhido, titulo, linha, pronto, tamanho, classe }: {
+  x: ProvedorIa; escolhido: boolean; titulo: string; linha?: string; pronto?: boolean; tamanho: number; classe: string;
+}) {
+  return (
+    <button type="button" role="radio" aria-checked={escolhido} className={`provedor ${classe}`} id={`provedor-${x.id}`}
+      onClick={() => { if (!escolhido) c.mudarPreferencias({ iaProvedor: x.id, iaModelo: '', iaEndereco: '' }); }}>
+      <Marca id={x.id} tamanho={tamanho} />
+      <span className="provedor-texto">
+        <span className="provedor-nome">{titulo}</span>
+        {linha && <span className="provedor-linha">{linha}</span>}
+      </span>
+      {pronto && <span className="provedor-pronto"><i aria-hidden />conectado</span>}
+    </button>
+  );
+}
+
+/** Os provedores em três grupos: o plano primeiro (só no app), depois o Ollama e, por último, as chaves de API. */
+function EscolhaDoProvedor({ atual }: { atual: string }) {
+  const provedores = useEstado((s) => s.iaProvedores);
+  const contas = useEstado((s) => s.iaContas);
+  const finais = useEstado((s) => s.iaFinais);
+  const planos = provedores.filter((x) => x.conta);
+  const locais = provedores.filter((x) => x.local && !x.conta);
+  const chaves = provedores.filter((x) => !x.local && !x.conta);
+  useEffect(() => {
+    if (planos.length > 0) void conferirClaudeCode();
+  }, [planos.length]);
+  return (
+    <div className="escolha-provedor" role="radiogroup" aria-label="Provedor da IA" id="escolhaProvedor">
+      {planos.length > 0 && (
+        <section className="grupo-provedores" aria-labelledby="tituloPlanos">
+          <h4 id="tituloPlanos">Pelo seu plano, sem chave</h4>
+          <p className="nota">A entrada é na página ou no programa da própria empresa, e o uso sai do plano que você já paga.</p>
+          <div className="provedores-planos">
+            {planos.map((x) => {
+              const e = estadoDoPlano(x.id, contas);
+              return <Provedor key={x.id} x={x} escolhido={atual === x.id} titulo={TITULO_DO_PLANO[x.id] || x.nome} linha={e.linha} pronto={e.pronto} tamanho={30} classe="provedor-plano" />;
+            })}
+          </div>
+        </section>
+      )}
+      {locais.length > 0 && (
+        <section className="grupo-provedores" aria-labelledby="tituloLocal">
+          <h4 id="tituloLocal">Neste computador</h4>
+          {locais.map((x) => (
+            <Provedor key={x.id} x={x} escolhido={atual === x.id} titulo={x.nome} linha="O código e a pergunta não saem do computador" tamanho={24} classe="provedor-local" />
+          ))}
+        </section>
+      )}
+      {chaves.length > 0 && (
+        <section className="grupo-provedores" aria-labelledby="tituloChaves">
+          <h4 id="tituloChaves">Com chave de API</h4>
+          <p className="nota">A chave se cria na página de cada provedor, e o uso é cobrado por lá.</p>
+          <div className="provedores-chave">
+            {chaves.map((x) => (
+              <Provedor key={x.id} x={x} escolhido={atual === x.id} titulo={x.id === 'compativel' ? 'Outro endereço' : x.nome} pronto={!!finais[x.id]} tamanho={18} classe="provedor-chave" />
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
 function ContaChatGpt() {
   const { chatgpt, entrando, nota } = useEstado((s) => s.iaContas);
   return (
@@ -376,10 +463,17 @@ function ContaChatGpt() {
           <Botao variante="fantasma" id="btIaSairChatGpt" onClick={() => void sairChatGpt()}>Sair</Botao>
         </div>
       ) : (
+        <>
+        <ol className="passos-conta">
+          <li>O botão abre a página da OpenAI no navegador.</li>
+          <li>Lá você escolhe a conta e libera o uso do plano para o gandr.</li>
+          <li>De volta ao gandr, a conta aparece aqui, pronta.</li>
+        </ol>
         <div className="linha-conta">
-          <Botao variante="secundario" id="btIaEntrarChatGpt" onClick={() => void entrarChatGpt(false)}>Continuar com o ChatGPT</Botao>
+          <Botao variante="primario" id="btIaEntrarChatGpt" icone={<Marca id="chatgpt" tamanho={16} />} onClick={() => void entrarChatGpt(false)}>Continuar com o ChatGPT</Botao>
           {chatgpt?.email && <Botao variante="fantasma" id="btIaOutraConta" onClick={() => void entrarChatGpt(true)}>Entrar com outra conta</Botao>}
         </div>
+        </>
       )}
       {nota && <p className="nota nota-erro" role="alert">{nota}</p>}
       <p className="nota">
@@ -393,9 +487,6 @@ function ContaChatGpt() {
 
 function ContaClaudeCode() {
   const claude = useEstado((s) => s.iaContas.claude);
-  useEffect(() => {
-    void conferirClaudeCode();
-  }, []);
   return (
     <div className="campo-pref" id="contaClaudeCode">
       <span className="rotulo">Claude Code</span>
@@ -404,6 +495,7 @@ function ContaClaudeCode() {
         <Botao variante="fantasma" id="btIaConferirClaude" disabled={!claude} onClick={() => void conferirClaudeCode()}>Conferir de novo</Botao>
       </div>
       <p className="nota">O gandr roda o Claude Code com o login que você fez nele, sem ver nem guardar o token. O uso conta no limite do seu plano.</p>
+      <p className="nota">A Anthropic não deixa um app de terceiro ter um botão próprio de entrar com o Claude. A entrada é no Claude Code: no terminal, rode <code>claude</code> e use <code>/login</code>.</p>
     </div>
   );
 }
@@ -440,11 +532,7 @@ function GrupoIa() {
       </div>
       {p.iaLigada && atual && (
         <div className="grupo-pref" id="grupoIa">
-          <div className="linha-pref">
-            <span>Provedor</span>
-            <Escolha id="prefIaProvedor" rotulo="Provedor" valor={atual.id} opcoes={provedores.map((x) => ({ valor: x.id, rotulo: x.nome }))}
-              aoMudar={(v) => c.mudarPreferencias({ iaProvedor: v, iaModelo: '', iaEndereco: '' })} />
-          </div>
+          <EscolhaDoProvedor atual={atual.id} />
           <p className="nota-pref">
             {atual.descricao}
             {atual.onde_criar && <> {atual.chave ? 'A chave se cria em' : atual.conta ? 'Instale em' : 'Baixe em'} <code>{atual.onde_criar}</code>.</>}
