@@ -8,6 +8,7 @@ pub mod acelerador;
 pub mod ambiente;
 pub mod coletor;
 pub mod desenho;
+pub mod diario;
 pub mod dispersao;
 pub mod fina;
 pub mod lista;

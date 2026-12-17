@@ -473,6 +473,8 @@ impl<'a> Emissor<'a> {
                 }
                 let s = self.e(x);
                 if !s.is_empty() {
+                    // `((T) chamada)` não vale como instrução: fica só a chamada
+                    let s = sem_conversao(&s).unwrap_or(&s).to_string();
                     self.linha(format!("{s};"));
                 }
                 // chamada de uma função `nunca`: o compilador do alvo não sabe
@@ -757,7 +759,17 @@ impl<'a> Emissor<'a> {
                 self.abrir("try");
                 self.bloco(corpo);
                 self.emendar("finally");
-                self.linha(format!("{n}.{fim}();"));
+                if t.eh_aberto() {
+                    // um arquivo ou uma conexão chega como `Object`: o apoio acha o método
+                    let fx = if self.java() {
+                        "Gandr.metodoAberto"
+                    } else {
+                        "Gandr.MetodoAberto"
+                    };
+                    self.linha(format!("{fx}({n}, \"finalizar\");"));
+                } else {
+                    self.linha(format!("{n}.{fim}();"));
+                }
                 self.fechar();
                 self.fechar();
             }
@@ -1842,4 +1854,32 @@ fn sai_instr(i: &Instr, rotulo: Option<&str>, interno: bool) -> bool {
         | InstrK::EnquantoVar { corpo, .. } => b(corpo, true),
         _ => false,
     }
+}
+
+/// `((T) x)` → `x`, quando o texto todo é uma conversão entre parênteses:
+/// Java e C# não aceitam uma conversão sozinha como instrução.
+fn sem_conversao(s: &str) -> Option<&str> {
+    let dentro = s.strip_prefix('(')?.strip_suffix(')')?;
+    // os parênteses de fora fecham no fim?
+    let mut nivel = 0i32;
+    for (i, c) in s.char_indices() {
+        match c {
+            '(' => nivel += 1,
+            ')' => {
+                nivel -= 1;
+                if nivel == 0 && i + 1 != s.len() {
+                    return None;
+                }
+            }
+            _ => {}
+        }
+    }
+    let resto = dentro.strip_prefix('(')?;
+    let fim = resto.find(')')?;
+    let tipo = &resto[..fim];
+    if tipo.is_empty() || tipo.contains('(') {
+        return None;
+    }
+    let x = resto[fim + 1..].trim();
+    (x.ends_with(')') && !x.starts_with('(')).then_some(x)
 }
