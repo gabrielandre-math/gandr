@@ -10,7 +10,7 @@ import { definir, ler, PREFERENCIAS_PADRAO, TIMBRES_DIGITACAO, ABAS, VELOCIDADES
 import { TIPOS as TIPOS_UML, tipoDe as tipoUml } from './uml/modelo';
 import { GP, GE, GC, GD, type Projeto, type Arquivo, type Exemplo, type Trecho } from './legado';
 import * as ed from './editor/editor';
-import { configurarIa, ligarTelaDaIa, ligarModoProva, pedirAjuda, iaDisponivel } from './ia';
+import { configurarIa, ligarTelaDaIa, ligarModoProva, pedirAjuda, iaDisponivel, fecharResposta } from './ia';
 import { BufferSaida } from './terminal';
 import * as lti from './lti';
 import { baixar, lerArquivo, lembrar, recordar, nomeDeArquivo, hash, nomeBase, semAcentos, copiar, escolherArquivo, plural, teclaCtrl } from './util';
@@ -600,6 +600,12 @@ export const ganchosDoEditor: ed.Ganchos = {
   },
   explicar: (c) => explicarCodigo(c),
   aoMudarParadas: () => contarParadas(),
+  aoFlutuar: (f) => definir({ flutuante: f }),
+  aoEsc() {
+    if (ler().iaResposta?.lugar !== 'Editor') return false;
+    fecharResposta();
+    return true;
+  },
 };
 
 // O servidor de linguagem do núcleo (o mesmo do `gandr lsp`) no trabalhador
@@ -790,7 +796,7 @@ export async function explicarErroComIa(erro: { codigo: string; mensagem: string
   });
 }
 
-/** "Explicar trecho": a seleção do editor (Alt+E ou a paleta). */
+/** "Explicar": a seleção do editor (o botão junto dela, Alt+E, o rodapé ou a paleta). A resposta abre num balão ao lado do trecho. */
 export async function explicarTrechoComIa() {
   if (!iaDisponivel()) return;
   const s = ed.selecao();
@@ -799,8 +805,8 @@ export async function explicarTrechoComIa() {
     return;
   }
   const linhas = s.texto.split('\n').length;
-  mostrarAba('Problemas');
-  await pedirAjuda('trecho', linhas > 1 ? `Trecho das linhas ${s.linha} a ${s.linha + linhas - 1}` : `Trecho da linha ${s.linha}`, 'Problemas', {
+  ed.ancorarSelecao();
+  await pedirAjuda('trecho', linhas > 1 ? `Trecho das linhas ${s.linha} a ${s.linha + linhas - 1}` : `Trecho da linha ${s.linha}`, 'Editor', {
     arquivo: ler().ativo,
     codigo: ed.texto(),
     trecho: s.texto,
