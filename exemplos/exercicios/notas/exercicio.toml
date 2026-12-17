@@ -22,10 +22,10 @@ por linha (números reais). Escreva três linhas:
 """
 
 arquivo_inicial = """
-var n = leia.inteiro()
-var notas: real[] = []
+var n = leia.inteiro();
+var notas: real[] = [];
 para i de 1 até n {
-    notas.adicionar(leia.real())
+    notas.adicionar(leia.real());
 }
 // escreva a média, a maior nota e quantas ficaram acima da média
 """
