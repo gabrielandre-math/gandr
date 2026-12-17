@@ -2136,6 +2136,115 @@ def vetor_agrupar(v, chave):
     return d
 
 
+def vetor_agruparPor(v, chave):
+    return vetor_agrupar(v, chave)
+
+
+def vetor_distintos(v):
+    return vetor_únicos(v)
+
+
+def vetor_distintosPor(v, chave):
+    r, vistos = [], []
+    for x in v:
+        k = chave(x)
+        if k not in vistos:
+            vistos.append(k)
+            r.append(x)
+    return r
+
+
+def vetor_união(v, outro):
+    return vetor_únicos(list(v) + list(outro))
+
+
+def vetor_interseção(v, outro):
+    return vetor_únicos([x for x in v if x in outro])
+
+
+def vetor_exceto(v, outro):
+    return vetor_únicos([x for x in v if x not in outro])
+
+
+def vetor_ordenadoPor(v, chave):
+    return sorted(v, key=lambda x: _Ordem(chave(x)))
+
+
+def vetor_ordenadoPorDecrescente(v, chave):
+    return sorted(v, key=lambda x: _Ordem(chave(x)), reverse=True)
+
+
+def _quantidade(n, nome):
+    if n < 0:
+        raise ErroDeValor(f"{nome}: a quantidade não pode ser negativa, mas é {n}")
+    return n
+
+
+def vetor_pegar(v, n):
+    return v[: _quantidade(n, "pegar")]
+
+
+def vetor_pular(v, n):
+    return v[_quantidade(n, "pular") :]
+
+
+def _prefixo(v, f):
+    n = 0
+    while n < len(v) and f(v[n]):
+        n += 1
+    return n
+
+
+def vetor_pegarEnquanto(v, f):
+    return v[: _prefixo(v, f)]
+
+
+def vetor_pularEnquanto(v, f):
+    return v[_prefixo(v, f) :]
+
+
+def vetor_máximoPor(v, chave):
+    return _extremo([v], chave, True)
+
+
+def vetor_mínimoPor(v, chave):
+    return _extremo([v], chave, False)
+
+
+def vetor_contarQuando(v, f):
+    return sum(1 for x in v if f(x))
+
+
+def vetor_achatar(v):
+    r = []
+    for x in v:
+        if isinstance(x, list):
+            r.extend(x)
+        else:
+            r.append(x)
+    return r
+
+
+def vetor_mapearEAchatar(v, f):
+    r = []
+    for x in v:
+        y = f(x)
+        if not isinstance(y, list):
+            raise ErroDeTipo("mapearEAchatar: a função precisa devolver um vetor, mas recebeu " + tipo_de(y))
+        r.extend(y)
+    return r
+
+
+def vetor_paraDicionário(v, chave, valor=None):
+    d = {}
+    for x in v:
+        k = chave(x)
+        if k in d:
+            raise ErroDeValor(f"paraDicionário: a chave `{texto(k)}` aparece mais de uma vez")
+        d[k] = valor(x) if valor else x
+    return d
+
+
 def vetor_janelas(v, n):
     return [v[i : i + n] for i in range(len(v) - n + 1)]
 

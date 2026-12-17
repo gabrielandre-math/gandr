@@ -1,0 +1,8 @@
+erro[E3012]: pular: a quantidade não pode ser negativa, mas é -1
+ --> quantidade_negativa.gandr:3:9
+  |
+3 | escreva(v.pular(-1));
+  |         ^^^^^^^^^^^ o erro aconteceu aqui
+  |
+  = saiba mais: gandr explicar E3012
+

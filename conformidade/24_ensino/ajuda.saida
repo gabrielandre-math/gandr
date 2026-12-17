@@ -28,5 +28,5 @@ vetor (tipo)
     var v: inteiro[] = [5, 3, 8];
     v.adicionar(1);
     escreva(v[0], v.tamanho());
-  Métodos: tamanho, vazio, adicionar, inserir, remover, removerÚltimo, removerPrimeiro, inclui, contém, índice, contar, inverter, ordenar, juntar, primeiro, último, copiar, limpar, fatiar, mapear, filtrar, reduzir, somar, máximo, mínimo, média, enumerar, algum, todos, trocar, empilhar, concatenar, encaixar, filtrarPor, paraTupla, ordenarPor, embaralhar, buscaBinária, únicos, agrupar, janelas, pedaços, zipar, encontrar, encontrarÍndice, encontrarÚltimo, encontrarÚltimoÍndice, paraCada
+  Métodos: tamanho, vazio, adicionar, inserir, remover, removerÚltimo, removerPrimeiro, inclui, contém, índice, contar, inverter, ordenar, juntar, primeiro, último, copiar, limpar, fatiar, mapear, filtrar, reduzir, somar, máximo, mínimo, média, enumerar, algum, todos, trocar, empilhar, concatenar, encaixar, filtrarPor, paraTupla, ordenarPor, embaralhar, buscaBinária, únicos, agrupar, agruparPor, distintos, distintosPor, união, interseção, exceto, ordenadoPor, ordenadoPorDecrescente, pegar, pular, pegarEnquanto, pularEnquanto, máximoPor, mínimoPor, contarQuando, achatar, mapearEAchatar, paraDicionário, janelas, pedaços, zipar, encontrar, encontrarÍndice, encontrarÚltimo, encontrarÚltimoÍndice, paraCada
   Veja um deles com ajuda("vetor.tamanho").

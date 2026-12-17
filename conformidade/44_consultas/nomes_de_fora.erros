@@ -1,0 +1,27 @@
+erro[E2009]: vetor não tem o método `Where`
+ --> nomes_de_fora.gandr:2:11
+  |
+2 | escreva(v.Where(x => x > 1));
+  |           ^^^^^ método desconhecido
+  |
+  = sugestão: em Gandr este método se chama `filtrar`
+  = saiba mais: gandr explicar E2009
+
+erro[E2009]: vetor não tem o método `GroupBy`
+ --> nomes_de_fora.gandr:3:11
+  |
+3 | escreva(v.GroupBy(x => x));
+  |           ^^^^^^^ método desconhecido
+  |
+  = sugestão: em Gandr este método se chama `agruparPor`
+  = saiba mais: gandr explicar E2009
+
+erro[E2009]: vetor não tem o método `sum`
+ --> nomes_de_fora.gandr:4:11
+  |
+4 | escreva(v.sum());
+  |           ^^^ método desconhecido
+  |
+  = sugestão: em Gandr este método se chama `somar`
+  = saiba mais: gandr explicar E2009
+
