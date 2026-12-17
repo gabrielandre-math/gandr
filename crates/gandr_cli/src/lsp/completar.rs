@@ -4,7 +4,8 @@
 //! implementar, construtor e argumentos nomeados) e os modelos pós-fixos
 //! (`x.se`, `x.para`, `x.var`, `x.nulo`).
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
 
 use gandr_diagnosticos::sem_acentos;
 use gandr_semantica::nativas::MODULOS_PADRAO;
@@ -260,6 +261,7 @@ pub fn tipo_esperado(
     p: &Json,
     est: Option<&Estado>,
     palavra: usize,
+    pos_est: usize,
 ) -> Option<String> {
     let texto = &doc.texto;
     let ini_linha = texto[..palavra].rfind('\n').map(|i| i + 1).unwrap_or(0);
@@ -308,7 +310,7 @@ pub fn tipo_esperado(
             .decls
             .values()
             .filter(|d| matches!(d.especie, Especie::Funcao | Especie::Metodo))
-            .filter(|d| d.inteiro.inicio as usize <= palavra && palavra <= d.inteiro.fim as usize)
+            .filter(|d| d.inteiro.inicio as usize <= pos_est && pos_est <= d.inteiro.fim as usize)
             .min_by_key(|d| d.inteiro.fim - d.inteiro.inicio)?;
         return match &d.tipo {
             Some(Tipo::Funcao(_, r)) if !matches!(**r, Tipo::Vazio | Tipo::Erro) => {
@@ -336,7 +338,7 @@ pub fn tipo_esperado(
         if let Some(esq) = t.strip_suffix(op) {
             let esq = esq.trim_end();
             let ini = inicio_da_palavra(esq, esq.len());
-            return est.and_then(|e| tipo_do_nome(e, &esq[ini..], palavra));
+            return est.and_then(|e| tipo_do_nome(e, &esq[ini..], pos_est));
         }
     }
 
@@ -357,7 +359,7 @@ pub fn tipo_esperado(
             }
         }
         if decl.chars().all(eh_letra) {
-            return est.and_then(|e| tipo_do_nome(e, decl, palavra));
+            return est.and_then(|e| tipo_do_nome(e, decl, pos_est));
         }
     }
     None
@@ -512,6 +514,32 @@ pub fn argumentos_nomeados(s: &Servidor, doc: &Documento, p: &Json, palavra: usi
 // ----- importação automática -------------------------------------------------------------
 
 /// Um nome exportado por um arquivo: (nome, espécie do item, detalhe).
+type Exportadas = std::sync::Arc<Vec<(String, i64, String)>>;
+
+/// As exportações de um arquivo do disco, guardadas enquanto o arquivo não
+/// muda (o autocompletar olha a pasta inteira a cada letra).
+fn exportacoes_do_disco(caminho: &Path) -> Option<Exportadas> {
+    use std::sync::{Mutex, OnceLock};
+    type Guardadas = HashMap<PathBuf, (std::time::SystemTime, u64, Exportadas)>;
+    static CACHE: OnceLock<Mutex<Guardadas>> = OnceLock::new();
+    let meta = std::fs::metadata(caminho).ok()?;
+    let marca = (meta.modified().ok()?, meta.len());
+    let cache = CACHE.get_or_init(Default::default);
+    if let Ok(c) = cache.lock() {
+        if let Some((m, n, e)) = c.get(caminho) {
+            if (*m, *n) == marca {
+                return Some(e.clone());
+            }
+        }
+    }
+    let texto = std::fs::read_to_string(caminho).ok()?;
+    let e: Exportadas = std::sync::Arc::new(exportacoes(&texto));
+    if let Ok(mut c) = cache.lock() {
+        c.insert(caminho.to_path_buf(), (marca.0, marca.1, e.clone()));
+    }
+    Some(e)
+}
+
 fn exportacoes(texto: &str) -> Vec<(String, i64, String)> {
     let mut v = Vec::new();
     for l in texto.lines() {
@@ -614,9 +642,16 @@ enum JaImporta {
     Nada,
 }
 
+#[cfg(test)]
 fn como_importa(texto: &str, modulo: &str) -> JaImporta {
+    como_importa_em(&linhas_de_importar(texto), modulo)
+}
+
+/// `como_importa` sobre as linhas de `importar` já separadas (o arquivo pode
+/// ser grande: são separadas uma vez por pedido).
+fn como_importa_em(linhas: &[(usize, usize, &str)], modulo: &str) -> JaImporta {
     let alvo = nome_de_modulo(modulo);
-    for (ini, _, l) in linhas_de_importar(texto) {
+    for &(ini, _, l) in linhas {
         let resto = l.trim_start().trim_start_matches("importar ").trim();
         if let Some(lista) = resto.strip_prefix('{') {
             if let Some((dentro, depois)) = lista.split_once('}') {
@@ -673,12 +708,18 @@ fn ponto_de_importacao(texto: &str) -> usize {
 }
 
 /// Edição que traz `nome` de `modulo` (aspas para os arquivos do projeto).
-fn edicao_de_importar(doc: &Documento, modulo: &str, nome: Option<&str>) -> Json {
+fn edicao_de_importar(
+    doc: &Documento,
+    importacoes: &[(usize, usize, &str)],
+    ponto: usize,
+    modulo: &str,
+    nome: Option<&str>,
+) -> Json {
     let texto = &doc.texto;
-    let (ini, novo) = match (como_importa(texto, modulo), nome) {
+    let (ini, novo) = match (como_importa_em(importacoes, modulo), nome) {
         (JaImporta::Nomes(fecha, _), Some(n)) => (fecha, format!(", {n}")),
         (_, Some(n)) => {
-            let p = ponto_de_importacao(texto);
+            let p = ponto;
             let quebra = if p > 0 && !texto[..p].ends_with('\n') {
                 "\n"
             } else {
@@ -687,7 +728,7 @@ fn edicao_de_importar(doc: &Documento, modulo: &str, nome: Option<&str>) -> Json
             (p, format!("{quebra}importar {{ {n} }} de {modulo}\n"))
         }
         (_, None) => {
-            let p = ponto_de_importacao(texto);
+            let p = ponto;
             let quebra = if p > 0 && !texto[..p].ends_with('\n') {
                 "\n"
             } else {
@@ -725,6 +766,8 @@ pub fn importaveis(
     }
     let mut v = Vec::new();
     let mut ja = HashSet::new();
+    let importacoes = linhas_de_importar(texto);
+    let ponto = ponto_de_importacao(texto);
 
     // arquivos do projeto
     let caminho = doc.caminho();
@@ -732,7 +775,7 @@ pub fn importaveis(
         .parent()
         .map(|p| p.to_path_buf())
         .unwrap_or_default();
-    let mut fontes: Vec<(String, String)> = Vec::new();
+    let mut fontes: Vec<(String, Exportadas)> = Vec::new();
     let mut nomes_vistos = HashSet::new();
     for d in s.docs.values() {
         if d.uri == doc.uri || d.idioma != Idioma::Gandr {
@@ -744,22 +787,22 @@ pub fn importaveis(
         };
         let rel = rel.with_extension("").to_string_lossy().replace('\\', "/");
         if nomes_vistos.insert(rel.clone()) {
-            fontes.push((rel, d.texto.clone()));
+            fontes.push((rel, std::sync::Arc::new(exportacoes(&d.texto))));
         }
     }
     for rel in arquivos_vizinhos(doc) {
         if nomes_vistos.contains(&rel) {
             continue;
         }
-        if let Ok(t) = std::fs::read_to_string(pasta.join(format!("{rel}.gandr"))) {
+        if let Some(e) = exportacoes_do_disco(&pasta.join(format!("{rel}.gandr"))) {
             nomes_vistos.insert(rel.clone());
-            fontes.push((rel, t));
+            fontes.push((rel, e));
         }
     }
-    for (rel, fonte) in fontes {
+    for (rel, exportadas) in fontes {
         let modulo = format!("\"{rel}\"");
-        let ja_importa = como_importa(texto, &modulo);
-        for (nome, k, det) in exportacoes(&fonte) {
+        let ja_importa = como_importa_em(&importacoes, &modulo);
+        for (nome, k, det) in exportadas.iter().cloned() {
             if vistos.contains(&nome) || !comeca_parecido(&nome, digitado) {
                 continue;
             }
@@ -791,7 +834,13 @@ pub fn importaveis(
                     }
                     j = j.com(
                         "additionalTextEdits",
-                        Json::Lista(vec![edicao_de_importar(doc, &modulo, Some(&nome))]),
+                        Json::Lista(vec![edicao_de_importar(
+                            doc,
+                            &importacoes,
+                            ponto,
+                            &modulo,
+                            Some(&nome),
+                        )]),
                     );
                     v.push(ordenado(j, IMPORTAR, 0));
                 }
@@ -802,7 +851,7 @@ pub fn importaveis(
     // módulos da biblioteca padrão
     for m in MODULOS_PADRAO {
         let prefixo = format!("{m}.");
-        let ja_importa = como_importa(texto, m);
+        let ja_importa = como_importa_em(&importacoes, m);
         for n in NATIVAS.iter() {
             let Some(nome) = n.nome.strip_prefix(&prefixo) else {
                 continue;
@@ -826,7 +875,13 @@ pub fn importaveis(
                 JaImporta::Nomes(..) => {
                     j = j.com(
                         "additionalTextEdits",
-                        Json::Lista(vec![edicao_de_importar(doc, m, Some(nome))]),
+                        Json::Lista(vec![edicao_de_importar(
+                            doc,
+                            &importacoes,
+                            ponto,
+                            m,
+                            Some(nome),
+                        )]),
                     );
                     v.push(ordenado(j, IMPORTAR, 0));
                 }
@@ -836,7 +891,13 @@ pub fn importaveis(
                         .com("filterText", nome)
                         .com(
                             "additionalTextEdits",
-                            Json::Lista(vec![edicao_de_importar(doc, m, None)]),
+                            Json::Lista(vec![edicao_de_importar(
+                                doc,
+                                &importacoes,
+                                ponto,
+                                m,
+                                None,
+                            )]),
                         );
                     v.push(ordenado(j, IMPORTAR, 1));
                 }
