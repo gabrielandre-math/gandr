@@ -11,6 +11,7 @@ import { definir, ler, PREFERENCIAS_PADRAO, TIMBRES_DIGITACAO, ABAS, VELOCIDADES
 import { TIPOS as TIPOS_UML, tipoDe as tipoUml } from './uml/modelo';
 import { GP, GE, GC, GD, type Projeto, type Arquivo, type Exemplo, type Trecho } from './legado';
 import * as ed from './editor/editor';
+import * as historicoLocal from './historico';
 import { configurarIa, ligarTelaDaIa, ligarModoProva, pedirAjuda, iaDisponivel, fecharResposta } from './ia';
 import { BufferSaida } from './terminal';
 import * as turma from './turma';
@@ -298,8 +299,67 @@ export function salvarAgora() {
   if (!projeto || projeto.temporario) return;
   projeto.alterado = Date.now();
   armazem.salvar(projeto);
+  guardarHistorico();
   if (ler().preferencias.ultimoProjeto !== projeto.id) mudarPreferencias({ ultimoProjeto: projeto.id });
   if (NATIVO && projeto.pasta) void gravarNaPasta(projeto);
+}
+
+// ===== histórico local dos arquivos ============================================================
+
+/** Último texto guardado de cada arquivo, para só ir ao IndexedDB quando muda. */
+const ultimoGuardado = new Map<string, string>();
+/** Arquivos maiores que isso (dados, imagens) ficam fora do histórico. */
+const TEXTO_MAXIMO_HISTORICO = 2 * 1024 * 1024;
+
+function guardarHistorico() {
+  if (!projeto || projeto.temporario || projetoExercicio) return;
+  for (const a of projeto.arquivos) {
+    if (typeof a.texto !== 'string' || a.texto.length > TEXTO_MAXIMO_HISTORICO) continue;
+    const k = historicoLocal.chaveDe(projeto.id, a.nome);
+    if (ultimoGuardado.get(k) === a.texto) continue;
+    ultimoGuardado.set(k, a.texto);
+    void historicoLocal.guardar(projeto.id, a.nome, a.texto);
+  }
+}
+
+/** Abre o histórico local de um arquivo (o aberto, sem nome). */
+export function abrirHistorico(nome?: string) {
+  if (projetoExercicio || !projeto) return aviso('O histórico local é dos arquivos do projeto.');
+  const arquivo = nome ?? arquivoAtivo()?.nome;
+  if (!arquivo) return;
+  salvarAgora();
+  definir({ dialogo: { tipo: 'historico', arquivo } });
+}
+
+export function listarHistorico(nome: string) {
+  return projeto ? historicoLocal.listar(projeto.id, nome) : Promise.resolve([]);
+}
+
+/** Texto atual de um arquivo do projeto (o do editor, se for o aberto). */
+export function textoDoArquivo(nome: string) {
+  if (arquivoAtivo()?.nome === nome) return ed.editor()?.state.doc.toString() ?? '';
+  return projeto?.arquivos.find((a) => a.nome === nome)?.texto ?? '';
+}
+
+/** Volta o arquivo para uma versão; o texto de agora fica guardado antes. */
+export async function restaurarVersao(nome: string, versao: historicoLocal.Versao) {
+  if (!projeto) return;
+  const agora = textoDoArquivo(nome);
+  if (agora === versao.texto) return aviso('O arquivo já está igual a essa versão.');
+  await historicoLocal.guardar(projeto.id, nome, agora, 'antes de restaurar');
+  ultimoGuardado.delete(historicoLocal.chaveDe(projeto.id, nome));
+  if (arquivoAtivo()?.nome === nome) {
+    ed.substituirTexto(versao.texto);
+  } else {
+    const a = projeto.arquivos.find((x) => x.nome === nome);
+    if (!a) return;
+    a.texto = versao.texto;
+    estados.delete(nome);
+  }
+  salvarAgora();
+  definir({ dialogo: null });
+  const d = new Date(versao.quando);
+  aviso(`${nome} voltou para a versão de ${d.toLocaleDateString('pt-BR')} às ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}. Ctrl+Z desfaz.`);
 }
 
 // ===== projetos numa pasta do computador (app de computador) ===================================

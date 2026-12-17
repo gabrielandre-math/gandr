@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { motion, AnimatePresence, LayoutGroup } from 'motion/react';
 import { Group, Panel, Separator, type PanelImperativeHandle } from 'react-resizable-panels';
-import { Plus, Ellipsis, Star, Pencil, Trash2, ChevronDown, CornerDownLeft } from 'lucide-react';
+import { Plus, Ellipsis, Star, Pencil, Trash2, ChevronDown, CornerDownLeft, History } from 'lucide-react';
 import { useEstado } from '../estado';
 import * as c from '../controle';
 import { montarEditor, desmontarEditor } from '../editor/editor';
@@ -78,6 +78,7 @@ function AbasArquivos() {
                       <MenuConteudo>
                         <MenuItem icone={<Pencil size={15} />} aoEscolher={() => c.renomearArquivo(nome)}>Renomear</MenuItem>
                         <MenuItem icone={<Star size={15} />} aoEscolher={() => c.definirPrincipal(nome)} desligado={nome === principal}>Definir como principal</MenuItem>
+                        <MenuItem icone={<History size={15} />} aoEscolher={() => c.abrirHistorico(nome)}>Histórico local</MenuItem>
                         <MenuSeparador />
                         <MenuItem icone={<Trash2 size={15} />} aoEscolher={() => c.apagarArquivo(nome)} perigo desligado={arquivos.length <= 1}>Apagar</MenuItem>
                       </MenuConteudo>
