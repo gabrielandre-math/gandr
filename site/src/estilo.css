@@ -1816,81 +1816,6 @@ section[id] {
   outline-offset: 2px;
 }
 
-/* ------------------------------------------------------------------ professores */
-
-.professores {
-  padding: clamp(80px, 10vw, 140px) 0;
-  border-top: 1px solid var(--linha);
-}
-.prof-grade {
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  grid-template-rows: auto auto;
-  gap: 16px;
-}
-.prof-bloco h3 {
-  margin: 0 0 10px;
-  font-size: 19px;
-  font-weight: 580;
-  letter-spacing: -0.02em;
-}
-.prof-bloco > p {
-  margin: 0 0 20px;
-  color: var(--texto-2);
-  font-size: 15px;
-}
-/* o painel da turma: a turma larga em cima, as outras duas telas lado a lado */
-.prof-painel {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: clamp(28px, 4vw, 48px) clamp(20px, 3vw, 40px);
-  margin-top: clamp(64px, 8vw, 112px);
-}
-.prof-painel-cabeca {
-  grid-column: 1 / -1;
-  max-width: 640px;
-}
-.prof-painel-cabeca h3 {
-  margin: 0 0 10px;
-  font-size: 19px;
-  font-weight: 580;
-  letter-spacing: -0.02em;
-}
-.prof-painel-cabeca p {
-  margin: 0;
-  color: var(--texto-2);
-  font-size: 15px;
-}
-.prof-painel .tela {
-  width: auto;
-}
-.prof-painel-turma {
-  grid-column: 1 / -1;
-}
-.prof-corretor {
-  grid-row: span 2;
-  padding: 30px;
-  border-radius: 22px;
-  background: var(--sup);
-  box-shadow: var(--sombra);
-}
-.terminal-corretor {
-  max-height: 520px;
-  overflow: auto;
-  font-size: 11.8px;
-}
-.prof-nivel {
-  padding: 30px;
-  border-radius: 12px;
-  border: 1px solid var(--linha);
-}
-.prof-nivel .terminal {
-  font-size: 11.4px;
-  white-space: pre-wrap;
-}
-.prof-lista {
-  padding: 8px 4px 0;
-}
 .lista-fina {
   list-style: none;
   margin: 0;
@@ -2121,13 +2046,6 @@ section[id] {
   .lado-coluna .codigo {
     max-height: 440px;
   }
-  .prof-grade,
-  .prof-painel {
-    grid-template-columns: 1fr;
-  }
-  .prof-corretor {
-    grid-row: auto;
-  }
 }
 
 @media (max-width: 860px) {
@@ -2234,10 +2152,6 @@ section[id] {
   }
   .numero-rotulo {
     font-size: 13px;
-  }
-  .prof-corretor,
-  .prof-nivel {
-    padding: 20px;
   }
 }
 
