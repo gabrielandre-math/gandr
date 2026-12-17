@@ -60,7 +60,7 @@ jobs:
           path: editores/jetbrains/build/reports/pluginVerifier
           if-no-files-found: ignore
       - name: Relatório dos testes do plugin
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: testes-plugin-jetbrains

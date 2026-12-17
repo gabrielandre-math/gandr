@@ -1,9 +1,11 @@
 <idea-plugin>
-    <id>gandr.intellij</id>
+    <id>io.github.gabrielandremath.gandr</id>
     <name>Gandr</name>
     <vendor url="https://github.com/gabrielandre-math/gandr">gabrielandre-math</vendor>
 
     <description><![CDATA[
+    <p>Gandr language support: syntax highlighting, language server with completion, quick fixes and
+    refactorings, run configurations. Works in Rider, IntelliJ IDEA and the other JetBrains IDEs.</p>
     <p>Suporte à linguagem <b>Gandr</b>, uma linguagem de programação em português para o ensino.</p>
     <ul>
       <li>Realce de sintaxe dos arquivos <code>.gandr</code> e dos dialetos VisuAlg (<code>.alg</code>),
