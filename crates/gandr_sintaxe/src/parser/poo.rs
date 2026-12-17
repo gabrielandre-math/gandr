@@ -94,10 +94,12 @@ impl<'a> Parser<'a> {
                         }
                         _ => None,
                     };
+                    let espalhar = self.reticencias_do_argumento();
                     let valor = self.expressao()?;
                     args.push(Arg {
                         nome: nome_arg,
                         valor,
+                        espalhar,
                     });
                     if !self.veio(&Tk::Virgula) {
                         break;

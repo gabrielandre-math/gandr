@@ -1,0 +1,8 @@
+erro[E3011]: `...` espalha um vetor, mas recebeu inteiro
+ --> espalhar_nao_vetor.gandr:8:14
+  |
+8 | escreva(soma(...x));
+  |              ^^^ o erro aconteceu aqui
+  |
+  = saiba mais: gandr explicar E3011
+

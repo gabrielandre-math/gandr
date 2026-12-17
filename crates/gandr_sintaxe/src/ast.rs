@@ -821,6 +821,9 @@ pub enum OpLogico {
 pub struct Arg {
     pub nome: Option<(String, Span)>,
     pub valor: Expr,
+    /// `f(...lista)`: os itens da lista vão como os valores do parâmetro com `...`.
+    /// Guarda a posição das reticências.
+    pub espalhar: Option<Span>,
 }
 
 #[derive(Debug, Clone)]

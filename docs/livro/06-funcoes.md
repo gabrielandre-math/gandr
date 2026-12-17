@@ -166,6 +166,38 @@ escreva(preçoFinal(frete: 5, preço: 50, desconto: 10));
 50.0
 ```
 
+### Quantos argumentos quiser
+
+O último parâmetro pode começar com `...`: ele recebe num vetor todos os
+argumentos que sobram, como o `params` do C# e o `...` do Java. Quando os
+valores já estão num vetor, `...` na chamada espalha o vetor nesse
+parâmetro:
+
+```gandr
+função média(...notas: real[]): real {
+    se notas.vazio() {
+        retorna 0;
+    }
+    retorna notas.somar() / notas.tamanho();
+}
+
+escreva(média(7, 8.5, 10));
+var turma = [6.0, 9.0];
+escreva(média(...turma));
+escreva(média());
+```
+
+```saida
+8.5
+7.5
+0.0
+```
+
+A lista espalhada ocupa o parâmetro com `...` inteiro: ela vem por último
+entre os argumentos sem nome, depois dos parâmetros comuns, e não pode ter
+valores soltos antes dela. Para juntar valores e uma lista, junte antes:
+`média(...[5.0].concatenar(turma))`.
+
 ## 6.5 Escopo
 
 Uma variável criada dentro de uma função só existe ali dentro, e cada chamada

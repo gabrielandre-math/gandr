@@ -1,0 +1,8 @@
+// `...` só espalha vetores; um valor de tipo aberto é conferido ao executar.
+função soma(...n: inteiro[]): inteiro {
+    retorna n.tamanho();
+}
+var x: qualquer = [1, 2];
+escreva(soma(...x));
+x = 3;
+escreva(soma(...x));

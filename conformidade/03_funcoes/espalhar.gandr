@@ -1,0 +1,53 @@
+// Argumentos espalhados: `...v` passa os itens de um vetor para o parâmetro variádico.
+#nível poo
+função soma(...numeros: inteiro[]): inteiro {
+    var t = 0;
+    para cada n em numeros {
+        t += n;
+    }
+    retorna t;
+}
+
+função rotulo(prefixo: texto, ...partes: texto[]): texto {
+    retorna prefixo + ": " + partes.juntar(", ");
+}
+
+classe Caixa {
+    itens: inteiro[];
+    construtor(...itens: inteiro[]) {
+        isto.itens = itens;
+    }
+    total(...extra: inteiro[]): inteiro {
+        retorna soma(...isto.itens) + soma(...extra);
+    }
+}
+
+var v = [1, 2, 3, 4];
+escreva(soma(...v));
+escreva(soma(...[]));
+escreva(rotulo("frutas", ...["maçã", "uva"]));
+escreva(rotulo("vazio", ...[]));
+
+// a função recebe uma cópia: mexer no vetor dela não muda o de fora
+função zerar(...w: inteiro[]): inteiro {
+    w[0] = 0;
+    retorna w.tamanho();
+}
+escreva(zerar(...v), v);
+
+// funções e métodos da biblioteca
+escreva(...["a", "b", "c"], separador: "-");
+escreva(...v, fim: "!\n");
+escreva(máximo(...v), mínimo(...v));
+var nomes = ["ana", "bia"];
+escreva("oi ".concatenar(...nomes));
+escreva("{} e {}".formatar(...nomes));
+var w = [5];
+w.adicionar(...[6, 7]);
+w.encaixar(1, 1, ...[9, 9]);
+escreva(w);
+escreva([1].concatenar(...[[2], [3, 4]]));
+
+var c = novo Caixa(...v);
+escreva(c.total(...[10, 20]));
+escreva(soma(...v.mapear((x) => x * 10)));

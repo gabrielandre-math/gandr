@@ -1155,9 +1155,12 @@ module.exports = grammar({
 
     argumentos: ($) => seq(
       '(',
-      lista(choice($._expressao, $.argumento_nomeado, $.laco_valor)),
+      lista(choice($._expressao, $.argumento_espalhado, $.argumento_nomeado, $.laco_valor)),
       ')',
     ),
+
+    // soma(...valores): a lista entra no parâmetro com `...`
+    argumento_espalhado: ($) => seq('...', field('valor', $._expressao)),
 
     // formatar(x, casas: 2)
     argumento_nomeado: ($) => seq(

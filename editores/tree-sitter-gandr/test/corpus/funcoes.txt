@@ -136,3 +136,30 @@ var g: dicionário<texto, vetor<inteiro>> = {:}
             (tipo_simples
               (identificador))))))
     (dicionario)))
+
+======================================================================
+Argumentos espalhados
+======================================================================
+
+escreva(soma(...v), ...[1, 2], fim: "x");
+
+----------------------------------------------------------------------
+
+(programa
+  (instrucao_expressao
+    (chamada
+      (identificador)
+      (argumentos
+        (chamada
+          (identificador)
+          (argumentos
+            (argumento_espalhado
+              (identificador))))
+        (argumento_espalhado
+          (vetor
+            (inteiro)
+            (inteiro)))
+        (argumento_nomeado
+          (identificador)
+          (texto
+            (conteudo_texto)))))))
