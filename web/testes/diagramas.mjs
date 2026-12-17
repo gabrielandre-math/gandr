@@ -386,6 +386,45 @@ confere(desenhos.classes.includes('fill="#f4f2ee"') && !desenhos.classes.include
   await espera(20);
   confere(caixa.style.backgroundImage === '', 'lousa: a grade volta no zoom normal', caixa.style.backgroundImage);
 
+  // A pinça do trackpad no Safari e no app do macOS (WKWebView) chega como gesto, com a escala
+  // acumulada desde o começo, e não como roda com ctrlKey.
+  const gesto = (tipo, scale, x, y) => {
+    const e = new w.Event(tipo, { bubbles: true, cancelable: true });
+    Object.assign(e, { scale, clientX: x, clientY: y });
+    caixa.dispatchEvent(e);
+    return e;
+  };
+  const g0 = vista();
+  const ini = gesto('gesturestart', 1, 200, 100);
+  confere(ini.defaultPrevented, 'pinça do macOS: segura o zoom da página');
+  gesto('gesturechange', 1.5, 200, 100);
+  await espera(5);
+  const g1 = gesto('gesturechange', 2, 200, 100);
+  await espera(20);
+  const gv = vista();
+  confere(g1.defaultPrevented && gv && Math.abs(gv.z - g0.z * 2) < 1e-9, 'pinça do macOS: a escala é a do gesto, sem acumular os passos', { g0, gv });
+  if (gv) {
+    const mx0 = (200 - g0.x) / g0.z;
+    const mx1 = (200 - gv.x) / gv.z;
+    confere(Math.abs(mx0 - mx1) < 0.5, 'pinça do macOS: amplia em torno do cursor', { mx0, mx1 });
+  }
+  // o WebKit pode mandar a roda com ctrlKey junto com o gesto: não amplia duas vezes
+  caixa.dispatchEvent(new w.WheelEvent('wheel', { deltaY: -100, ctrlKey: true, clientX: 200, clientY: 100, bubbles: true, cancelable: true }));
+  await espera(20);
+  confere(Math.abs(vista().z - gv.z) < 1e-9, 'pinça do macOS: a roda com Ctrl durante o gesto não amplia de novo', vista());
+  gesto('gesturechange', 0.5, 200, 100);
+  gesto('gestureend', 0.5, 200, 100);
+  await espera(20);
+  confere(Math.abs(vista().z - g0.z * 0.5) < 1e-9, 'pinça do macOS: fechar os dedos reduz', vista());
+  const solto = gesto('gesturechange', 3, 200, 100);
+  await espera(20);
+  confere(!solto.defaultPrevented && Math.abs(vista().z - g0.z * 0.5) < 1e-9, 'pinça do macOS: depois do fim, nada muda', vista());
+  caixa.dispatchEvent(new w.WheelEvent('wheel', { deltaY: -100, ctrlKey: true, clientX: 200, clientY: 100, bubbles: true, cancelable: true }));
+  await espera(20);
+  confere(vista().z > g0.z * 0.5 * 1.5, 'lousa: o Ctrl com a roda continua ampliando depois do gesto', vista());
+  caixa.dispatchEvent(new w.KeyboardEvent('keydown', { key: '0', bubbles: true, cancelable: true }));
+  await espera(20);
+
   // Baixar SVG: no escuro, o arquivo leva as cores da tela e o fundo da lousa; no claro, é o do núcleo.
   w.document.getElementById('btBaixarSvg').click();
   await espera(20);
