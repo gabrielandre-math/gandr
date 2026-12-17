@@ -165,6 +165,42 @@ fn no_app_a_caixa_fica_fechada_como_no_navegador() {
 }
 
 #[test]
+fn no_app_os_nucleos_tambem_ficam_com_a_caixa_fechada() {
+    use crate::despachar::{chamar, Chamada};
+    // o botão Executar: executar_interativo sem limite de passos, que liga os
+    // núcleos
+    let c = |codigo: &str| Chamada {
+        nome: "executar_interativo".into(),
+        textos: textos(&[
+            &format!(
+                "{{\"arquivos\":{{\"p.gandr\":{}}}}}",
+                Json::from(codigo).escrever()
+            ),
+            "",
+            "[]",
+        ]),
+        numeros: vec![0.0, crate::SEM_LIMITE as f64],
+        semente: None,
+    };
+    let laco = chamar(
+        &c("importar arquivos\nparalelo para cada i em 0..8 {\n    escreva(arquivos.ler(\"Cargo.toml\"))\n}\n"),
+        None,
+    );
+    assert!(laco.contains("E3064"), "{laco}");
+    let tarefa = chamar(
+        &c("importar sistema\nvar t = tarefa sistema.executar(\"ls\", [])\nescreva(aguardar t)\n"),
+        None,
+    );
+    assert!(tarefa.contains("E3064"), "{tarefa}");
+    let soma = chamar(
+        &c("paralelo para cada i em 0..1000 {\n    var x = i * 2\n}\nescreva(\"ok\")\n"),
+        None,
+    );
+    assert!(soma.contains("ok"), "{soma}");
+    assert!(!gandr_vm::ambiente::caixa_fechada());
+}
+
+#[test]
 fn panico_vira_erro_interno() {
     use crate::despachar::{chamar, Chamada};
     let c = Chamada {

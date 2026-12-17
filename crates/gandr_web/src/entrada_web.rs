@@ -25,9 +25,7 @@ use std::rc::Rc;
 use gandr_cli::json::Json;
 use gandr_vm::Ambiente;
 
-use crate::{
-    compilar_web, contadores_json, diagnosticos_no_mapa, erro_json, Mapa, ProjetoWeb, LIMITE_PADRAO,
-};
+use crate::{compilar_web, contadores_json, diagnosticos_no_mapa, erro_json, Mapa, ProjetoWeb};
 
 /// Maior linha que a página pode mandar de uma vez (bytes).
 pub const MAIOR_LINHA: usize = 64 * 1024;
@@ -237,6 +235,12 @@ impl Estado {
 struct AmbienteWeb(Rc<RefCell<Estado>>);
 
 impl Ambiente for AmbienteWeb {
+    /// O botão Executar usa todos os núcleos fora do navegador (no app);
+    /// no WebAssembly a máquina já roda numa só.
+    fn nucleos_permitidos(&self) -> bool {
+        true
+    }
+
     fn escrever(&mut self, texto: &str) {
         let mut e = self.0.borrow_mut();
         if e.transmitir {
@@ -416,7 +420,7 @@ pub fn executar_interativo(
         ..Estado::default()
     }));
     let mut vm = gandr_cli::nova_vm(Box::new(AmbienteWeb(estado.clone())));
-    vm.limite_passos = Some(limite.unwrap_or(LIMITE_PADRAO));
+    crate::preparar_execucao(&mut vm, limite);
     let mut ds = proj.avisos.clone();
     let r = gandr_cli::executar_projeto(&mut vm, &proj);
     let contadores = vm.contadores;

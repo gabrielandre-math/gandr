@@ -23,6 +23,7 @@ pub mod paralelo;
 pub mod poo;
 mod rapido;
 pub mod rede;
+mod registros;
 pub mod relogio;
 pub mod valor;
 
@@ -132,8 +133,9 @@ pub trait Ambiente {
         self.descarregar();
         eprint!("{texto}");
     }
-    /// `tarefa` e `paralelo para cada` podem usar threads? Só o terminal
-    /// libera: nos testes, no editor e no corretor tudo roda numa máquina.
+    /// `tarefa` e `paralelo para cada` podem usar threads? O terminal e o
+    /// botão Executar do app liberam; nos testes, no depurador e no corretor
+    /// tudo roda numa máquina.
     fn nucleos_permitidos(&self) -> bool {
         false
     }
@@ -558,6 +560,9 @@ pub struct Vm {
     /// Quem executa em código de máquina as funções e os laços quentes (veja
     /// [`acelerador`]); `None` deixa tudo no interpretador.
     pub acelerador: Option<Box<dyn acelerador::Acelerador>>,
+    /// Os registradores dos blocos, guardados entre um uso e outro para
+    /// não serem zerados a cada bloco.
+    registradores: Option<Box<registros::Cache>>,
     /// Chamadas de uma função, ou voltas ao começo de um laço, antes de
     /// consultar o acelerador.
     pub limiar_acelerador: u32,
@@ -641,6 +646,7 @@ impl Vm {
             modo_referencia: false,
             incremento_passos: 0,
             acelerador: None,
+            registradores: None,
             limiar_acelerador: acelerador::LIMIAR_PADRAO,
             fabrica_acelerador: None,
             paralelo: None,
@@ -1387,7 +1393,8 @@ impl Vm {
                 self.pilha.push(x);
                 Some(ip + 2)
             }
-            Ins::Op(_) | Ins::ChamaCache(..) => None,
+            // o bloco é executado antes, em `laco_interno`
+            Ins::Op(_) | Ins::ChamaCache(..) | Ins::Bloco(_) => None,
         }
     }
 
@@ -1592,6 +1599,16 @@ impl Vm {
                     }
                 }
                 outra => {
+                    let outra = match outra {
+                        Ins::Bloco(b) => match self.bloco(b, &proto, base, ip) {
+                            Ok(d) => {
+                                ip = d;
+                                continue;
+                            }
+                            Err(antes) => antes,
+                        },
+                        o => o,
+                    };
                     if let Some(d) = self.superinstrucao(outra, &proto, base, ip) {
                         voltar!(d);
                         continue;

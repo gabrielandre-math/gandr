@@ -54,6 +54,25 @@ pub const NOME_ARQUIVO: &str = "programa.gandr";
 /// (o botão Parar do editor encerra antes, se o aluno quiser).
 pub const LIMITE_PADRAO: u64 = 200_000_000;
 
+/// A partir deste limite a execução é sem limite: o editor manda
+/// `Number.MAX_SAFE_INTEGER` (2^53 - 1) quando o exercício não marca um.
+pub const SEM_LIMITE: u64 = 1 << 52;
+
+/// Prepara a máquina de uma execução: o limite de passos (sem número, o
+/// padrão; de [`SEM_LIMITE`] para cima, nenhum, como numa IDE) e, sem limite,
+/// o código nativo (Cranelift) fora do WebAssembly, como no `gandr executar`.
+/// Os resultados e os contadores são os mesmos com ou sem ele.
+pub fn preparar_execucao(vm: &mut gandr_vm::Vm, limite: Option<u64>) {
+    vm.limite_passos = match limite {
+        None => Some(LIMITE_PADRAO),
+        Some(l) if l >= SEM_LIMITE => None,
+        Some(l) => Some(l),
+    };
+    if vm.limite_passos.is_none() {
+        gandr_cli::ligar_nativo(vm);
+    }
+}
+
 /// Passos gravados no rastro quando a página não diz outro número.
 pub const PASSOS_PADRAO: usize = 5_000;
 
@@ -277,7 +296,7 @@ pub fn executar_projeto(p: &ProjetoWeb, entrada: &str, limite: Option<u64>) -> J
     let figuras = Rc::new(RefCell::new(Vec::new()));
     captura.figuras = Some(figuras.clone());
     let mut vm = gandr_cli::nova_vm(Box::new(captura));
-    vm.limite_passos = Some(limite.unwrap_or(LIMITE_PADRAO));
+    preparar_execucao(&mut vm, limite);
     let mut ds = proj.avisos.clone();
     let r = gandr_cli::executar_projeto(&mut vm, &proj);
     let contadores = vm.contadores;
