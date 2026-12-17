@@ -28,8 +28,13 @@ fn programas(dir: &Path, saida: &mut Vec<PathBuf>) {
     }
 }
 
+/// Os testes que rodam a conformidade no disco de verdade, um de cada vez:
+/// os programas de `arquivos` criam e apagam pastas com o mesmo nome.
+static DISCO: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 #[test]
 fn observar_nao_muda_a_saida() {
+    let _vez = DISCO.lock().unwrap_or_else(|e| e.into_inner());
     let raiz = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformidade");
     let mut lista = Vec::new();
     programas(&raiz, &mut lista);
@@ -145,6 +150,7 @@ fn locais_so_no_escopo_e_chamadas() {
 /// história que o rastreio com retrato a cada passo.
 #[test]
 fn viagem_no_tempo_igual_ao_rastreio() {
+    let _vez = DISCO.lock().unwrap_or_else(|e| e.into_inner());
     use gandr_cli::viagem::{gravar, OpcoesViagem};
     let raiz = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformidade");
     let mut lista = Vec::new();
@@ -317,4 +323,42 @@ fn rastro_json_leva_os_desenhos() {
         legenda[0].obter("rotulo").and_then(|r| r.texto()),
         Some("atual")
     );
+}
+
+/// Voltar no tempo reexecuta o programa, mas não grava o disco de novo nem
+/// lê o que a primeira execução deixou: o passo mostrado é o que aconteceu.
+#[test]
+fn voltar_no_tempo_nao_mexe_no_disco_de_novo() {
+    use gandr_cli::viagem::{gravar, OpcoesViagem};
+    let pasta = std::env::temp_dir().join(format!("gandr_viagem_disco_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&pasta);
+    std::fs::create_dir_all(&pasta).unwrap();
+    let arq = pasta.join("contagem.txt");
+    let c = arq.to_string_lossy().replace('\\', "/");
+    let codigo = format!(
+        "importar arquivos;\nvar antes = arquivos.existe(\"{c}\");\narquivos.acrescentar(\"{c}\", \"a\");\nvar lido = arquivos.ler(\"{c}\");\nescreva(antes, lido);\n"
+    );
+    let proj = compilar_projeto(
+        Path::new("disco.gandr"),
+        "disco.gandr",
+        &codigo,
+        &ler_do_disco,
+    )
+    .ok()
+    .unwrap();
+    let opcoes = OpcoesViagem {
+        retrato_cada: 1000,
+        ..Default::default()
+    };
+    let v = gravar(&proj, "", &opcoes);
+    assert_eq!(v.saida, "falso a\n");
+    let antes = v.reexecucoes.get();
+    for k in (0..v.total()).rev() {
+        let r = v.retrato(k).unwrap().em_texto();
+        assert!(!r.contains("verdadeiro"), "passo {k}: {r}");
+        assert!(!r.contains("\"aa\""), "passo {k}: {r}");
+    }
+    assert!(v.reexecucoes.get() > antes, "o teste precisa reexecutar");
+    assert_eq!(std::fs::read_to_string(&arq).unwrap(), "a");
+    let _ = std::fs::remove_dir_all(&pasta);
 }
