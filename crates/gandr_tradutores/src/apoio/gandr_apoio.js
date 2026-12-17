@@ -1163,7 +1163,7 @@ function _extremo(valores, chave, maior_) {
   if (valores.length === 1 && valores[0] !== null && typeof valores[0] === "object" && !(valores[0] instanceof Caractere)) {
     valores = Array.from(iterar(valores[0]));
   }
-  if (valores.length === 0) throw new ErroDeValor(maior_ ? "máximo de um vetor vazio" : "mínimo de um vetor vazio");
+  if (valores.length === 0) throw new ErroDeValor((maior_ ? "máximo" : "mínimo") + ": a coleção está vazia");
   let melhor = valores[0];
   let km = chave ? chave(melhor) : melhor;
   for (const v of valores.slice(1)) {

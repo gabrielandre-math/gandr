@@ -990,7 +990,7 @@ def _extremo(valores, chave, maior):
     if len(valores) == 1 and isinstance(valores[0], (list, tuple, Conjunto, Intervalo)):
         valores = list(valores[0])
     if not valores:
-        raise ErroDeValor("máximo de um vetor vazio" if maior else "mínimo de um vetor vazio")
+        raise ErroDeValor(("máximo" if maior else "mínimo") + ": a coleção está vazia")
     melhor = valores[0]
     k_melhor = chave(melhor) if chave else melhor
     for v in valores[1:]:
