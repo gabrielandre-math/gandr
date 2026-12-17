@@ -1,8 +1,8 @@
-#nível poo
+#nivel poo
 classe Animal {
     falar(): texto { retorna "..."; }
 }
-classe Cão herda Animal {
+classe Cao herda Animal {
     @sobrescreve
     fala(): texto { retorna "au"; }
 }

@@ -114,8 +114,8 @@ impl<'a> Emissor<'a> {
                     ("Comparável" | "Comparavel", false) => "IComparable".to_string(),
                     ("vetor", true) => "List".into(),
                     ("vetor", false) => "List".into(),
-                    ("dicionário", true) => "Map".into(),
-                    ("dicionário", false) => "Dictionary".into(),
+                    ("dicionario", true) => "Map".into(),
+                    ("dicionario", false) => "Dictionary".into(),
                     ("conjunto", true) => "Set".into(),
                     ("conjunto", false) => "HashSet".into(),
                     _ => self.nome_classe(nome),
@@ -293,7 +293,7 @@ impl<'a> Emissor<'a> {
                             .iter()
                             .find(|(_, c)| c.nome == n)
                             .map(|(id, _)| *id)
-                            .or(matches!(n, "Iterador" | "Iterável").then_some(u32::MAX));
+                            .or(matches!(n, "Iterador" | "Iteravel").then_some(u32::MAX));
                         match id {
                             Some(id) => Tipo::Objeto(gandr_semantica::tipos::RefClasse {
                                 id,
@@ -1840,12 +1840,12 @@ impl<'a> Emissor<'a> {
         let extra: &[&str] = match (nome, java) {
             ("Erro", true) => return vec!["RuntimeException".into()],
             ("Erro", false) => return vec!["Exception".into()],
-            ("ErroDeÍndice", true) => &["IndexOutOfBoundsException"],
-            ("ErroDeÍndice", false) => &["ArgumentOutOfRangeException"],
-            ("ErroAritmético", true) => &["ArithmeticException"],
-            ("ErroAritmético", false) => &["DivideByZeroException"],
-            ("ErroDeConversão", true) => &["NumberFormatException"],
-            ("ErroDeConversão", false) => &["FormatException"],
+            ("ErroDeIndice", true) => &["IndexOutOfBoundsException"],
+            ("ErroDeIndice", false) => &["ArgumentOutOfRangeException"],
+            ("ErroAritmetico", true) => &["ArithmeticException"],
+            ("ErroAritmetico", false) => &["DivideByZeroException"],
+            ("ErroDeConversao", true) => &["NumberFormatException"],
+            ("ErroDeConversao", false) => &["FormatException"],
             ("ErroDeNulo", true) => &["NullPointerException"],
             ("ErroDeNulo", false) => &["NullReferenceException"],
             ("ErroDeChave", false) => &["KeyNotFoundException"],

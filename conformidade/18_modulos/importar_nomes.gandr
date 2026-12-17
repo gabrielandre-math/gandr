@@ -1,5 +1,5 @@
-#nível poo
-importar { áreaCírculo, Ponto, PI_APROX } de "_modulos/geometria";
+#nivel poo
+importar { areaCirculo, Ponto, PI_APROX } de "_modulos/geometria";
 escreva(PI_APROX);
-escreva(áreaCírculo(2));
-escreva(novo Ponto(0, 0).distância(novo Ponto(3, 4)));
+escreva(areaCirculo(2));
+escreva(novo Ponto(0, 0).distancia(novo Ponto(3, 4)));

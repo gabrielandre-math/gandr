@@ -10,18 +10,18 @@ outra função ou ser devolvida. A forma curta usa `=>`.
 
 ```gandr
 var dobro = (x: inteiro) => x * 2;
-var éPar = (x: inteiro) => x % 2 == 0;
-escreva(dobro(21), éPar(7));
+var ePar = (x: inteiro) => x % 2 == 0;
+escreva(dobro(21), ePar(7));
 ```
 
 ```saida
 42 falso
 ```
 
-Quando o corpo tem várias linhas, use `função` sem nome:
+Quando o corpo tem várias linhas, use `funcao` sem nome:
 
 ```gandr
-var classificar = função(nota: real): texto {
+var classificar = funcao(nota: real): texto {
     se nota >= 7 {
         retorna "aprovado";
     }
@@ -43,10 +43,10 @@ Os três métodos mais usados com funções anônimas:
 - `reduzir(v, f, inicial)` junta todos os itens num valor só.
 
 ```gandr
-var números = [3, 8, 5, 12, 7];
-escreva(números.mapear((x) => x * x));
-escreva(números.filtrar((x) => x > 5));
-escreva(reduzir(números, (soma: inteiro, x: inteiro) => soma + x, 0));
+var numeros = [3, 8, 5, 12, 7];
+escreva(numeros.mapear((x) => x * x));
+escreva(numeros.filtrar((x) => x > 5));
+escreva(reduzir(numeros, (soma: inteiro, x: inteiro) => soma + x, 0));
 ```
 
 ```saida
@@ -63,7 +63,7 @@ vetor original não muda.
 ```gandr
 var nomes = ["bia", "Ana", "caio", "Bruno"];
 escreva(ordenado(nomes));
-escreva(ordenado(nomes, chave: (n: texto) => n.minúsculo()));
+escreva(ordenado(nomes, chave: (n: texto) => n.minusculo()));
 escreva(ordenado(nomes, chave: (n: texto) => tamanho(n)));
 ```
 
@@ -76,7 +76,7 @@ escreva(ordenado(nomes, chave: (n: texto) => tamanho(n)));
 ## Funções que recebem funções
 
 ```gandr
-função aplicarDuasVezes(f: (inteiro) => inteiro, x: inteiro): inteiro {
+funcao aplicarDuasVezes(f: (inteiro) => inteiro, x: inteiro): inteiro {
     retorna f(f(x));
 }
 
@@ -95,18 +95,18 @@ Uma função criada dentro de outra lembra as variáveis de onde nasceu, mesmo
 depois que a de fora terminou. Isso se chama fechamento.
 
 ```gandr
-função criarContador(): () => inteiro {
+funcao criarContador(): () => inteiro {
     var total = 0;
-    retorna função(): inteiro {
+    retorna funcao(): inteiro {
         total += 1;
         retorna total;
     };
 }
 
-var próximo = criarContador();
-próximo();
-próximo();
-escreva(próximo());
+var proximo = criarContador();
+proximo();
+proximo();
+escreva(proximo());
 
 var outro = criarContador();
 escreva(outro());
@@ -123,7 +123,7 @@ contadores não se misturam.
 ## Erros comuns
 
 O tipo dos parâmetros vem do uso quando dá para deduzir, como em
-`números.mapear((x) => x * 2)`. Numa variável solta, escreva o tipo: com ele,
+`numeros.mapear((x) => x * 2)`. Numa variável solta, escreva o tipo: com ele,
 uma chamada com o tipo errado é recusada antes de rodar.
 
 ```gandr erro

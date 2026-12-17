@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 // Quem pode mudar uma propriedade automática.
 classe Conta {
     titular: texto { obter; }

@@ -7,19 +7,19 @@ classe Pilha {
     }
 
     desempilhar(): inteiro {
-        retorna isto.itens.removerÚltimo();
+        retorna isto.itens.removerUltimo();
     }
 
     topo(): inteiro {
         retorna isto.itens[tamanho(isto.itens) - 1];
     }
 
-    vazia(): lógico {
+    vazia(): logico {
         retorna isto.itens.vazio();
     }
 }
 
-função avaliar(linha: texto): texto {
+funcao avaliar(linha: texto): texto {
     var p = novo Pilha();
     var n = 0;
     para cada s em linha.dividir(" ") {
@@ -34,9 +34,9 @@ função avaliar(linha: texto): texto {
                 caso "+": p.empilhar(a + b);
                 caso "-": p.empilhar(a - b);
                 caso "*": p.empilhar(a * b);
-                padrão: p.empilhar(a / b);
+                padrao: p.empilhar(a / b);
             }
-        } senão {
+        } senao {
             p.empilhar(inteiro(s));
             n += 1;
         }

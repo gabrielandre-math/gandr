@@ -1,6 +1,6 @@
-#nível com-recursao
+#nivel com-recursao
 // Algoritmos 1 com recursão liberada pelo nível da turma.
-função soma(n: inteiro): inteiro {
+funcao soma(n: inteiro): inteiro {
     se n == 0 {
         retorna 0;
     }

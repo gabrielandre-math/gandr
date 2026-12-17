@@ -1,7 +1,7 @@
 // Padrão Adaptador: faz uma classe antiga caber numa interface nova.
-#nível poo
+#nivel poo
 
-interface Termômetro {
+interface Termometro {
     celsius(): real;
 }
 
@@ -9,17 +9,17 @@ classe SensorAmericano {
     lerFahrenheit(): real { retorna 98.6; }
 }
 
-classe AdaptadorDeSensor implementa Termômetro {
+classe AdaptadorDeSensor implementa Termometro {
     privado sensor: SensorAmericano;
     construtor(s: SensorAmericano) { isto.sensor = s; }
     celsius(): real { retorna (isto.sensor.lerFahrenheit() - 32) * 5 / 9; }
 }
 
-classe SensorNacional implementa Termômetro {
+classe SensorNacional implementa Termometro {
     celsius(): real { retorna 36.5; }
 }
 
-função mostrar(t: Termômetro) {
+funcao mostrar(t: Termometro) {
     escreva("Temperatura: ${t.celsius()} °C");
 }
 mostrar(novo SensorNacional());

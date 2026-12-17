@@ -1,4 +1,4 @@
-#nível poo
-função f() {
+#nivel poo
+funcao f() {
     exportar const X = 1;
 }

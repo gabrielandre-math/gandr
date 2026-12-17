@@ -11,10 +11,10 @@ erro[E2061]: `sustar` com valor só funciona num laço usado como valor
 erro[E2061]: o laço dá valores de tipos diferentes: inteiro e texto
  --> laco_valor_erros.gandr:5:62
   |
-5 | var a = para cada x em v { se x > 10 { sustar x; } } senão { "nenhum" };
+5 | var a = para cada x em v { se x > 10 { sustar x; } } senao { "nenhum" };
   |                                                              ^^^^^^^^ isto é texto
   |
-  = explicação: todos os `sustar valor` e o `senão` de um laço usado como valor precisam dar o mesmo tipo
+  = explicação: todos os `sustar valor` e o `senao` de um laço usado como valor precisam dar o mesmo tipo
   = saiba mais: gandr explicar E2061
 
 erro[E2001]: o operador `+` não funciona entre inteiro? e inteiro

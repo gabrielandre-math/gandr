@@ -180,7 +180,7 @@ fn tipo_texto(t: &TipoAst) -> String {
             let a: Vec<String> = ts.iter().map(tipo_texto).collect();
             format!("({})", a.join(", "))
         }
-        TipoAst::Funcao(..) => "função".into(),
+        TipoAst::Funcao(..) => "funcao".into(),
     }
 }
 
@@ -1063,8 +1063,8 @@ impl Leitor<'_> {
         );
         // operações baratas que não escondem laço (tamanho, conversões)
         const BARATAS: [&str; 10] = [
-            "tamanho", "inteiro", "real", "texto", "escreva", "escrever", "abs", "mínimo",
-            "máximo", "trocar",
+            "tamanho", "inteiro", "real", "texto", "escreva", "escrever", "abs", "minimo",
+            "maximo", "trocar",
         ];
         for n in chamados {
             if let Some(g) = self.funcoes.get(&n) {
@@ -1079,10 +1079,10 @@ impl Leitor<'_> {
             "ordenado",
             "inverter",
             "invertido",
-            "contém",
+            "contem",
             "contem",
             "procurar",
-            "índiceDe",
+            "indiceDe",
             "indiceDe",
             "remover",
             "inserir",

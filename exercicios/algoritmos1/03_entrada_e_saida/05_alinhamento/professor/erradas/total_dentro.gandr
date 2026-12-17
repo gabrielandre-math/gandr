@@ -1,7 +1,7 @@
 // espera: saída diferente da esperada, na linha 2: esperava "Feijão: R$ 8,50", veio "Total: R$ 25,90"
 var n = leia.inteiro();
 var total = 0.0;
-para i de 1 até n {
+para i de 1 ate n {
     var nome = leia();
     var preco = leia.real();
     total += preco;

@@ -28,9 +28,9 @@ var degrau = imagens.deMatriz([[0, 0, 0, 255, 255, 255], [0, 0, 0, 255, 255, 255
 escreva(degrau.desfocar().cinzas()[1]);
 escreva(degrau.nitidez().cinzas()[1]);
 escreva(degrau.bordas().cinzas()[1]);
-escreva(degrau.convoluir(imagens.núcleo("sobelX")).cinzas()[1]);
+escreva(degrau.convoluir(imagens.nucleo("sobelX")).cinzas()[1]);
 escreva(degrau.convoluir([[0, 0, 0], [0, 0, 1], [0, 0, 0]]).cinzas()[1]);
-escreva(imagens.núcleo("desfoque")[0]);
+escreva(imagens.nucleo("desfoque")[0]);
 
 // histograma
 var h = degrau.histograma();
@@ -39,22 +39,22 @@ escreva(img.histograma("vermelho")[255], img.histograma("azul")[200]);
 
 // desenho: linha, retângulo, círculo e balde de tinta
 var tela = imagens.Imagem(9, 9, "branco");
-tela.retângulo(0, 0, 9, 9, "preto");
+tela.retangulo(0, 0, 9, 9, "preto");
 tela.linha(0, 0, 8, 8, "preto");
-tela.círculo(4, 4, 3, "preto");
+tela.circulo(4, 4, 3, "preto");
 tela.preencher(1, 6, "cinza");
-tela.retângulo(6, 1, 2, 2, "preto", verdadeiro);
+tela.retangulo(6, 1, 2, 2, "preto", verdadeiro);
 escreva(tela.limiarizar(200).paraTexto("pbm"));
 var disco = imagens.Imagem(7, 7, "branco");
-disco.círculo(3, 3, 2, "preto", verdadeiro);
+disco.circulo(3, 3, 2, "preto", verdadeiro);
 escreva(disco.paraTexto("pbm"));
 
 // polígono vazado e cheio, e linha grossa
 var tri = imagens.Imagem(7, 5, "branco");
-tri.polígono([(0, 4), (3, 0), (6, 4)], "preto");
+tri.poligono([(0, 4), (3, 0), (6, 4)], "preto");
 escreva(tri.paraTexto("pbm"));
 var cheio = imagens.Imagem(7, 5, "branco");
-cheio.polígono([(0, 4), (3, 0), (6, 4)], "preto", verdadeiro);
+cheio.poligono([(0, 4), (3, 0), (6, 4)], "preto", verdadeiro);
 cheio.linha(0, 0, 6, 0, (255, 0, 0, 128), 3);
 escreva(cheio.paraTexto("pbm"));
 escreva(cheio.obter(0, 0), cheio.obter(3, 1));

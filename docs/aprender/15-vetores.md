@@ -103,7 +103,7 @@ valores. Ou todos os valores numa linha só, com `leia.inteiros()`.
 ```gandr
 var n = leia.inteiro();
 var valores: inteiro[] = [];
-para i de 1 até n {
+para i de 1 ate n {
     valores.adicionar(leia.inteiro());
 }
 escreva("lidos:", valores);
@@ -132,19 +132,19 @@ da mesma linha: [5, 6, 7]
 | `v.adicionar(x)` | acrescenta no fim |
 | `v.inserir(i, x)` | insere na posição `i` |
 | `v.remover(i)` | remove a posição `i` e devolve o valor |
-| `v.removerÚltimo()` | remove e devolve o último |
+| `v.removerUltimo()` | remove e devolve o último |
 | `v.inclui(x)` | diz se `x` está no vetor |
-| `v.índice(x)` | posição da primeira ocorrência, ou `nulo` |
+| `v.indice(x)` | posição da primeira ocorrência, ou `nulo` |
 | `v.contar(x)` | quantas vezes `x` aparece |
 | `v.fatiar(i, j)` | vetor novo com as posições de `i` a `j - 1` |
 | `v.ordenar()`, `v.inverter()` | mudam o próprio vetor |
 | `v.juntar(sep)` | texto com os elementos separados por `sep` |
-| `v.mínimo()`, `v.máximo()`, `v.média()` | estatísticas simples |
+| `v.minimo()`, `v.maximo()`, `v.media()` | estatísticas simples |
 
 ```gandr
 var v = [3, 1, 4, 1, 5, 9, 2, 6];
-escreva(v.inclui(9), v.índice(4), v.contar(1));
-escreva(v.fatiar(2, 5), v.mínimo(), v.máximo(), somar(v));
+escreva(v.inclui(9), v.indice(4), v.contar(1));
+escreva(v.fatiar(2, 5), v.minimo(), v.maximo(), somar(v));
 
 v.inserir(0, 100);
 var removido = v.remover(1);
@@ -186,9 +186,9 @@ Para ter um vetor independente, copie com `v.copiar()`.
 
 ```gandr diagrama=memoria
 var original = [1, 2, 3];
-var cópia = original.copiar();
-cópia[0] = 99;
-escreva(original, cópia);
+var copia = original.copiar();
+copia[0] = 99;
+escreva(original, copia);
 ```
 
 ```saida
@@ -198,15 +198,15 @@ escreva(original, cópia);
 Uma função que recebe um vetor pode mudá-lo de verdade:
 
 ```gandr
-função dobrarTodos(v: inteiro[]) {
+funcao dobrarTodos(v: inteiro[]) {
     para i em 0..tamanho(v) {
         v[i] *= 2;
     }
 }
 
-var números = [1, 2, 3];
-dobrarTodos(números);
-escreva(números);
+var numeros = [1, 2, 3];
+dobrarTodos(numeros);
+escreva(numeros);
 ```
 
 ```saida

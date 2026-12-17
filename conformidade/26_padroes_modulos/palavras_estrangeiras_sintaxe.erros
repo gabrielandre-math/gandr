@@ -13,7 +13,7 @@ erro[E1024]: `for` não é palavra do Gandr
 6 | for i in [1, 2, 3] {
   | ^^^ use `para`
   |
-  = sugestão: em Gandr o laço contado é `para`: `para i de 1 até 10 { ... }` ou `para cada x em v { ... }`
+  = sugestão: em Gandr o laço contado é `para`: `para i de 1 ate 10 { ... }` ou `para cada x em v { ... }`
   = saiba mais: gandr explicar E1024
 
 erro[E1024]: `if` não é palavra do Gandr
@@ -22,16 +22,16 @@ erro[E1024]: `if` não é palavra do Gandr
 9 | if x > 1 {
   | ^^ use `se`
   |
-  = sugestão: em Gandr a condição é `se`: `se x > 0 { ... } senão { ... }`
+  = sugestão: em Gandr a condição é `se`: `se x > 0 { ... } senao { ... }`
   = saiba mais: gandr explicar E1024
 
 erro[E1024]: `function` não é palavra do Gandr
   --> palavras_estrangeiras_sintaxe.gandr:12:1
    |
 12 | function dobro(n: inteiro): inteiro {
-   | ^^^^^^^^ use `função`
+   | ^^^^^^^^ use `funcao`
    |
-   = sugestão: em Gandr a função é declarada com `função`: `função dobro(x: inteiro): inteiro { retorna x * 2 }`
+   = sugestão: em Gandr a função é declarada com `funcao`: `funcao dobro(x: inteiro): inteiro { retorna x * 2 }`
    = saiba mais: gandr explicar E1024
 
 erro[E1024]: `return` não é palavra do Gandr

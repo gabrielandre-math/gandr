@@ -1,53 +1,53 @@
 // padrões de variante: literais nos campos, campos pelo nome, guardas e aninhamento
-enumeração Forma {
-    Círculo(raio: inteiro)
-    Retângulo(largura: inteiro, altura: inteiro)
+enumeracao Forma {
+    Circulo(raio: inteiro)
+    Retangulo(largura: inteiro, altura: inteiro)
     Ponto
 }
 
-função descrever(f: Forma): texto {
+funcao descrever(f: Forma): texto {
     escolha f {
-        caso Círculo(0):
+        caso Circulo(0):
             retorna "círculo vazio";
-        caso Círculo(r) se r > 10:
+        caso Circulo(r) se r > 10:
             retorna "círculo grande";
-        caso Círculo(_):
+        caso Circulo(_):
             retorna "círculo";
-        caso Retângulo(largura: l, altura: a) se l == a:
+        caso Retangulo(largura: l, altura: a) se l == a:
             retorna "quadrado de lado ${l}";
-        caso Forma.Retângulo(_, 1):
+        caso Forma.Retangulo(_, 1):
             retorna "faixa";
-        caso Retângulo(_, _):
+        caso Retangulo(_, _):
             retorna "retângulo";
         caso Ponto:
             retorna "ponto";
     }
 }
 
-escreva(descrever(Forma.Círculo(0)));
-escreva(descrever(Forma.Círculo(20)));
-escreva(descrever(Forma.Círculo(2)));
-escreva(descrever(Forma.Retângulo(3, 3)));
-escreva(descrever(Forma.Retângulo(8, 1)));
-escreva(descrever(Forma.Retângulo(3, 4)));
+escreva(descrever(Forma.Circulo(0)));
+escreva(descrever(Forma.Circulo(20)));
+escreva(descrever(Forma.Circulo(2)));
+escreva(descrever(Forma.Retangulo(3, 3)));
+escreva(descrever(Forma.Retangulo(8, 1)));
+escreva(descrever(Forma.Retangulo(3, 4)));
 escreva(descrever(Forma.Ponto));
 
-enumeração Árvore {
+enumeracao Arvore {
     Folha(valor: inteiro)
-    Nó(esquerda: Árvore, direita: Árvore)
+    No(esquerda: Arvore, direita: Arvore)
 }
 
-função soma(a: Árvore): inteiro {
+funcao soma(a: Arvore): inteiro {
     escolha a {
         caso Folha(v):
             retorna v;
-        caso Nó(Folha(0), d):
+        caso No(Folha(0), d):
             escreva("pulei uma folha zero");
             retorna soma(d);
-        caso Nó(esq, dir):
+        caso No(esq, dir):
             retorna soma(esq) + soma(dir);
     }
 }
 
-var arvore = Árvore.Nó(Árvore.Folha(0), Árvore.Nó(Árvore.Folha(2), Árvore.Folha(3)));
+var arvore = Arvore.No(Arvore.Folha(0), Arvore.No(Arvore.Folha(2), Arvore.Folha(3)));
 escreva(soma(arvore));

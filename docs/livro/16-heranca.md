@@ -179,16 +179,16 @@ filha é obrigada a escrever:
 
 ```gandr
 classe abstrata Forma {
-    abstrato área(): real;
+    abstrato area(): real;
 
     abstrato nome(): texto;
 
     descrever(): texto {
-        retorna "${isto.nome()} de área ${formatar(isto.área(), casas: 2)}";
+        retorna "${isto.nome()} de área ${formatar(isto.area(), casas: 2)}";
     }
 }
 
-classe Círculo herda Forma {
+classe Circulo herda Forma {
     raio: real;
 
     construtor(raio: real) {
@@ -196,7 +196,7 @@ classe Círculo herda Forma {
     }
 
     @sobrescreve
-    área(): real {
+    area(): real {
         retorna 3.14159 * isto.raio * isto.raio;
     }
 
@@ -214,7 +214,7 @@ classe Quadrado herda Forma {
     }
 
     @sobrescreve
-    área(): real {
+    area(): real {
         retorna isto.lado * isto.lado;
     }
 
@@ -224,7 +224,7 @@ classe Quadrado herda Forma {
     }
 }
 
-escreva(novo Círculo(1).descrever());
+escreva(novo Circulo(1).descrever());
 escreva(novo Quadrado(3).descrever());
 ```
 
@@ -233,17 +233,17 @@ círculo de área 3,14
 quadrado de área 9,00
 ```
 
-Repare que `descrever` foi escrito uma vez só, na mãe, e chama `área` e
+Repare que `descrever` foi escrito uma vez só, na mãe, e chama `area` e
 `nome`, que cada filha implementa do seu jeito. Esse é o começo do
 polimorfismo (capítulo 17).
 
 ```gandr erro
 classe abstrata Forma {
-    abstrato área(): real;
+    abstrato area(): real;
 }
 
 var f: Forma = novo Forma();
-escreva(f.área());
+escreva(f.area());
 ```
 
 ```erro
@@ -265,37 +265,37 @@ Uma filha pode ser mãe de outra. Os campos e métodos se acumulam pela cadeia,
 e `super` sempre se refere à mãe imediata:
 
 ```gandr
-classe Veículo {
+classe Veiculo {
     rodas: inteiro;
 
     construtor(rodas: inteiro) {
         isto.rodas = rodas;
     }
 
-    descrição(): texto {
+    descricao(): texto {
         retorna "veículo com ${isto.rodas} rodas";
     }
 }
 
-classe Carro herda Veículo {
+classe Carro herda Veiculo {
     construtor() {
         super.construtor(4);
     }
 
     @sobrescreve
-    descrição(): texto {
-        retorna "carro, " + super.descrição();
+    descricao(): texto {
+        retorna "carro, " + super.descricao();
     }
 }
 
-classe Táxi herda Carro {
+classe Taxi herda Carro {
     @sobrescreve
-    descrição(): texto {
-        retorna "táxi, " + super.descrição();
+    descricao(): texto {
+        retorna "táxi, " + super.descricao();
     }
 }
 
-escreva(novo Táxi().descrição());
+escreva(novo Taxi().descricao());
 ```
 
 ```saida
@@ -317,14 +317,14 @@ Liskov).
 
 ```gandr
 classe Motor {
-    potência: inteiro;
+    potencia: inteiro;
 
-    construtor(potência: inteiro) {
-        isto.potência = potência;
+    construtor(potencia: inteiro) {
+        isto.potencia = potencia;
     }
 
     ligar(): texto {
-        retorna "motor de ${isto.potência} cv ligado";
+        retorna "motor de ${isto.potencia} cv ligado";
     }
 }
 
@@ -355,42 +355,42 @@ Fusca: motor de 50 cv ligado
 recebe um bônus de 20%, e o vendedor, 5% das vendas.
 
 ```gandr
-classe Funcionário {
+classe Funcionario {
     nome: texto;
-    salárioBase: real;
+    salarioBase: real;
 
-    construtor(nome: texto, salárioBase: real) {
+    construtor(nome: texto, salarioBase: real) {
         isto.nome = nome;
-        isto.salárioBase = salárioBase;
+        isto.salarioBase = salarioBase;
     }
 
-    salário(): real {
-        retorna isto.salárioBase;
+    salario(): real {
+        retorna isto.salarioBase;
     }
 }
 
-classe Gerente herda Funcionário {
+classe Gerente herda Funcionario {
     @sobrescreve
-    salário(): real {
-        retorna isto.salárioBase * 1.2;
+    salario(): real {
+        retorna isto.salarioBase * 1.2;
     }
 }
 
-classe Vendedor herda Funcionário {
+classe Vendedor herda Funcionario {
     vendas: real = 0;
 
     @sobrescreve
-    salário(): real {
-        retorna isto.salárioBase + isto.vendas * 0.05;
+    salario(): real {
+        retorna isto.salarioBase + isto.vendas * 0.05;
     }
 }
 
 var g = novo Gerente("Ana", 5000);
 var v = novo Vendedor("Bruno", 2000);
 v.vendas = 30000;
-var f = novo Funcionário("Caio", 3000);
+var f = novo Funcionario("Caio", 3000);
 para cada pessoa em [g, v, f] {
-    escreva("{:<6} R$ {:>9.2}".formatar(pessoa.nome, pessoa.salário()));
+    escreva("{:<6} R$ {:>9.2}".formatar(pessoa.nome, pessoa.salario()));
 }
 ```
 
@@ -400,8 +400,8 @@ Bruno  R$   3500,00
 Caio   R$   3000,00
 ```
 
-O vetor `[g, v, f]` tem o tipo `Funcionário[]`, e cada elemento responde a
-`salário()` com a versão da sua própria classe.
+O vetor `[g, v, f]` tem o tipo `Funcionario[]`, e cada elemento responde a
+`salario()` com a versão da sua própria classe.
 
 ## Exercícios propostos
 
@@ -409,7 +409,7 @@ O vetor `[g, v, f]` tem o tipo `Funcionário[]`, e cada elemento responde a
 2. Crie `ContaBancária` e a filha `ContaEspecial`, que permite saldo negativo
    até um limite.
 3. Crie a hierarquia abstrata `Forma` com `Triângulo`, `Retângulo` e
-   `Círculo` e calcule a área total de um vetor de formas.
+   `Circulo` e calcule a área total de um vetor de formas.
 4. Crie `Produto` e a filha `ProdutoPerecível`, com data de validade e um
    desconto quando faltar pouco para vencer.
 5. Reescreva um exemplo de herança deste capítulo usando composição e compare.
@@ -420,7 +420,7 @@ Exercícios com correção automática: `exercicios/poo/16_heranca`.
 
 - `classe Filha herda Mãe` reaproveita campos e métodos; a herança é
   simples.
-- `super.construtor(...)` e `super.método()` chamam a versão da mãe.
+- `super.construtor(...)` e `super.metodo()` chamam a versão da mãe.
 - `@sobrescreve` é obrigatório ao trocar um método da mãe e pega erros de
   nome.
 - `classe abstrata` não é instanciada; `abstrato` obriga as filhas a

@@ -1086,7 +1086,7 @@ impl<'a> Emissor<'a> {
                     Tipo::Intervalo => {
                         let sx = self.e(x);
                         if java {
-                            format!("{sc}.contém({sx})")
+                            format!("{sc}.contem({sx})")
                         } else {
                             format!("{sc}.Contem({sx})")
                         }
@@ -1568,7 +1568,10 @@ impl<'a> Emissor<'a> {
                 "{}.class, {}, {}, {pai}, {}, {}, {}, new String[][] {{ {} }}",
                 self.nome_classe(&n),
                 literal_texto(&c.nome.nome),
-                literal_texto(c.tipo.nome()),
+                literal_texto(match c.tipo.nome() {
+                    "enumeracao" => "enumeração",
+                    t => t,
+                }),
                 textos(&self.campos_da_classe(c, 0)),
                 textos(&metodos_da_classe(c, |id| self.metodo_interno(id))),
                 textos(&decs),
@@ -1576,7 +1579,7 @@ impl<'a> Emissor<'a> {
             ));
         }
         self.campo_estatico(format!(
-            "static final boolean {campo} = Gandr.registrarReflexões(new Object[] {{ {} }});",
+            "static final boolean {campo} = Gandr.registrarReflexoes(new Object[] {{ {} }});",
             itens.join(", ")
         ));
     }
@@ -1712,10 +1715,10 @@ impl<'a> Emissor<'a> {
         let n = match &t {
             Tipo::Inteiro => "inteiro",
             Tipo::Real => "real",
-            Tipo::Logico => "lógico",
+            Tipo::Logico => "logico",
             Tipo::Caractere => "caractere",
             Tipo::Vetor(_) => "vetor",
-            Tipo::Dicionario(..) => "dicionário",
+            Tipo::Dicionario(..) => "dicionario",
             Tipo::Tupla(_) => "tupla",
             Tipo::Conjunto(_) => "conjunto",
             Tipo::Intervalo => "intervalo",
@@ -2997,8 +3000,8 @@ impl<'a> Emissor<'a> {
             t => Largura::do_nome(t)?,
         };
         let maximo = match ponta {
-            "máximo" => true,
-            "mínimo" => false,
+            "maximo" => true,
+            "minimo" => false,
             _ => return None,
         };
         Some(match l {
@@ -3103,7 +3106,7 @@ impl<'a> Emissor<'a> {
         }
         // os argumentos na ordem dos parâmetros; `máximo(...v)` é o mesmo
         // que `máximo(v)`
-        if !matches!(nome, "máximo" | "mínimo") {
+        if !matches!(nome, "maximo" | "minimo") {
             self.marcar_espalhados(args, def.assinatura, def.variadico);
         }
         let ordem = self.a.args.get(&e.id).cloned();
@@ -3120,7 +3123,7 @@ impl<'a> Emissor<'a> {
             _ => {
                 // variádica: os posicionais na ordem; os nomeados ficam de fora,
                 // salvo a `chave:` de `máximo` e `mínimo`, que vem depois do vetor
-                let com_chave = matches!(nome, "máximo" | "mínimo")
+                let com_chave = matches!(nome, "maximo" | "minimo")
                     && args.iter().filter(|a| a.nome.is_none()).count() == 1
                     && args
                         .iter()
@@ -3247,7 +3250,7 @@ impl<'a> Emissor<'a> {
             // o tipo do resultado não depende do receptor: vem da assinatura
             let ret = assin.rsplit_once("):").map(|(_, r)| r.trim()).unwrap_or("");
             t = match ret {
-                "lógico" => Tipo::Logico,
+                "logico" => Tipo::Logico,
                 "inteiro" => Tipo::Inteiro,
                 "real" => Tipo::Real,
                 "texto" => Tipo::Texto,
@@ -3365,14 +3368,14 @@ const CLASSES_DE_ERRO_JAVA: &[&str] = &[
     "Erro",
     "ErroDeValor",
     "ErroDeTipo",
-    "ErroDeÍndice",
+    "ErroDeIndice",
     "ErroDeChave",
-    "ErroDeConversão",
-    "ErroAritmético",
+    "ErroDeConversao",
+    "ErroAritmetico",
     "ErroDeNulo",
     "ErroDeArquivo",
-    "ErroDeAsserção",
-    "ErroNãoImplementado",
+    "ErroDeAssercao",
+    "ErroNaoImplementado",
 ];
 
 /// Os métodos que a própria classe declara, na ordem da máquina: os de
@@ -3397,7 +3400,7 @@ fn metodos_da_classe(c: &Classe, interno: impl Fn(Id) -> Option<String>) -> Vec<
                 .nome
                 .as_ref()
                 .map(|d| d.nome.clone())
-                .unwrap_or_else(|| "método".into())
+                .unwrap_or_else(|| "metodo".into())
         });
         if mb.estatico {
             est.push(nome);

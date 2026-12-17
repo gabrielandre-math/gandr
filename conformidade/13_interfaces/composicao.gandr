@@ -1,8 +1,8 @@
-#nível poo
+#nivel poo
 classe Motor {
-    potência: inteiro;
-    construtor(p: inteiro) { isto.potência = p; }
-    ligar(): texto { retorna "motor de ${isto.potência} cv ligado"; }
+    potencia: inteiro;
+    construtor(p: inteiro) { isto.potencia = p; }
+    ligar(): texto { retorna "motor de ${isto.potencia} cv ligado"; }
 }
 classe Roda {
     aro: inteiro;

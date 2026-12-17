@@ -81,7 +81,7 @@ fn chave_vigenere(chave: &str) -> Resultado<Vec<i64>> {
     if k.is_empty() {
         return Err(
             erro("a chave da cifra de Vigenère precisa ter pelo menos uma letra")
-                .sugerindo("use uma palavra como chave: cripto.vigenère(t, \"limão\")"),
+                .sugerindo("use uma palavra como chave: cripto.vigenere(t, \"limão\")"),
         );
     }
     Ok(k)
@@ -125,7 +125,7 @@ fn ordem_colunas(chave: &str) -> Resultado<Vec<usize>> {
         .collect();
     if letras.is_empty() {
         return Err(erro("a chave da transposição não pode ser vazia")
-            .sugerindo("use uma palavra como chave: cripto.transposição(t, \"zebra\")"));
+            .sugerindo("use uma palavra como chave: cripto.transposicao(t, \"zebra\")"));
     }
     let mut idx: Vec<usize> = (0..letras.len()).collect();
     idx.sort_by(|a, b| letras[*a].cmp(&letras[*b]));
@@ -741,18 +741,14 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             })?;
             utf8(b, "deHex")
         },
-        "cripto.césar" => |_, a| Ok(v_texto(cesar(&texto(a, 0)?, opcional_int(a, 1, 3)?))),
-        "cripto.decifrarCésar" => {
-            |_, a| Ok(v_texto(cesar(&texto(a, 0)?, -opcional_int(a, 1, 3)?)))
-        }
+        "cripto.cesar" => |_, a| Ok(v_texto(cesar(&texto(a, 0)?, opcional_int(a, 1, 3)?))),
+        "cripto.decifrarCesar" => |_, a| Ok(v_texto(cesar(&texto(a, 0)?, -opcional_int(a, 1, 3)?))),
         "cripto.rot13" => |_, a| Ok(v_texto(cesar(&texto(a, 0)?, 13))),
-        "cripto.vigenère" => |_, a| vigenere(&texto(a, 0)?, &texto(a, 1)?, 1).map(v_texto),
-        "cripto.decifrarVigenère" => {
-            |_, a| vigenere(&texto(a, 0)?, &texto(a, 1)?, -1).map(v_texto)
-        }
+        "cripto.vigenere" => |_, a| vigenere(&texto(a, 0)?, &texto(a, 1)?, 1).map(v_texto),
+        "cripto.decifrarVigenere" => |_, a| vigenere(&texto(a, 0)?, &texto(a, 1)?, -1).map(v_texto),
         "cripto.atbash" => |_, a| Ok(v_texto(atbash(&texto(a, 0)?))),
-        "cripto.transposição" => |_, a| transpor(&texto(a, 0)?, &texto(a, 1)?).map(v_texto),
-        "cripto.decifrarTransposição" => {
+        "cripto.transposicao" => |_, a| transpor(&texto(a, 0)?, &texto(a, 1)?).map(v_texto),
+        "cripto.decifrarTransposicao" => {
             |_, a| destranspor(&texto(a, 0)?, &texto(a, 1)?).map(v_texto)
         }
         "cripto.xor" => |_, a| {
@@ -842,14 +838,14 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             ]))
         },
         "cripto.inversoModular" => |_, a| inverso(int(a, 0)?, int(a, 1)?).map(Valor::Inteiro),
-        "cripto.potênciaModular" => {
+        "cripto.potenciaModular" => {
             |_, a| potencia_modular(int(a, 0)?, int(a, 1)?, int(a, 2)?).map(Valor::Inteiro)
         }
-        "cripto.éPrimo" => |_, a| {
+        "cripto.ePrimo" => |_, a| {
             let n = int(a, 0)?;
             Ok(Valor::Logico(n > 1 && miller_rabin(n as u64)))
         },
-        "cripto.próximoPrimo" => |_, a| {
+        "cripto.proximoPrimo" => |_, a| {
             let mut n = int(a, 0)?.max(1) as u64 + 1;
             while !miller_rabin(n) {
                 n += 1;
@@ -859,19 +855,19 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             }
             Ok(Valor::Inteiro(n as i64))
         },
-        "cripto.bytesAleatórios" => |vm, a| {
+        "cripto.bytesAleatorios" => |vm, a| {
             let n = bytes_validos(a, 0, 16)?;
             let b = vm.ambiente.bytes_aleatorios(n);
             Ok(Valor::vetor(
                 b.into_iter().map(|x| Valor::Inteiro(x as i64)).collect(),
             ))
         },
-        "cripto.textoAleatório" | "cripto.sal" => |vm, a| {
+        "cripto.textoAleatorio" | "cripto.sal" => |vm, a| {
             let n = bytes_validos(a, 0, 16)?;
             let b = vm.ambiente.bytes_aleatorios(n);
             Ok(v_texto(hashes::hex(&b)))
         },
-        "cripto.inteiroAleatório" => {
+        "cripto.inteiroAleatorio" => {
             |vm, a| inteiro_aleatorio(vm, int(a, 0)?, int(a, 1)?).map(Valor::Inteiro)
         }
         "cripto.uuid" => |vm, _| Ok(v_texto(uuid(vm))),

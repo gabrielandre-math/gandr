@@ -1,6 +1,6 @@
 # Capítulo 20. Exceções
 
-> **Objetivos.** Tratar erros com `tente`, `pegue`, `senão` e `finalmente`;
+> **Objetivos.** Tratar erros com `tente`, `pegue`, `senao` e `finalmente`;
 > lançar erros com `falhar`; conhecer a hierarquia de erros da biblioteca;
 > criar classes de erro próprias; e decidir quando usar exceções e quando
 > usar valores de retorno.
@@ -43,9 +43,9 @@ Todo erro é um objeto de uma classe que herda de `Erro`. As mais comuns:
 
 | Classe | Quando acontece |
 |---|---|
-| `ErroDeConversão` | `inteiro("abc")` |
-| `ErroAritmético` | divisão por zero, estouro |
-| `ErroDeÍndice` | posição fora do vetor |
+| `ErroDeConversao` | `inteiro("abc")` |
+| `ErroAritmetico` | divisão por zero, estouro |
+| `ErroDeIndice` | posição fora do vetor |
 | `ErroDeChave` | chave ausente no dicionário |
 | `ErroDeValor` | valor inválido para a operação |
 | `ErroDeTipo` | valor do tipo errado |
@@ -54,7 +54,7 @@ Um `pegue` pode escolher a classe; vários `pegue` são testados em ordem, e o
 primeiro compatível trata o erro:
 
 ```gandr
-função testar(i: inteiro) {
+funcao testar(i: inteiro) {
     var v = [10, 20, 30];
     var d = {"a": 1};
     tente {
@@ -62,11 +62,11 @@ função testar(i: inteiro) {
             caso 0: escreva(v[5]);
             caso 1: escreva(10 / (i - 1));
             caso 2: escreva(d["z"]);
-            padrão: escreva("tudo certo");
+            padrao: escreva("tudo certo");
         }
-    } pegue (erro: ErroDeÍndice | ErroDeChave) {
+    } pegue (erro: ErroDeIndice | ErroDeChave) {
         escreva("busca falhou:", tipo de erro);
-    } pegue (erro: ErroAritmético) {
+    } pegue (erro: ErroAritmetico) {
         escreva("conta falhou:", erro.mensagem);
     }
 }
@@ -77,7 +77,7 @@ para i em 0..4 {
 ```
 
 ```saida
-busca falhou: ErroDeÍndice
+busca falhou: ErroDeIndice
 conta falhou: divisão por zero
 busca falhou: ErroDeChave
 tudo certo
@@ -85,20 +85,20 @@ tudo certo
 
 `pegue (erro: A | B)` trata duas classes no mesmo bloco.
 
-## 20.3 `senão` e `finalmente`
+## 20.3 `senao` e `finalmente`
 
-O bloco `senão` roda quando o `tente` termina **sem** erro; o `finalmente`
+O bloco `senao` roda quando o `tente` termina **sem** erro; o `finalmente`
 roda **sempre**, com ou sem erro, e é o lugar de liberar recursos (fechar um
 arquivo, por exemplo).
 
 ```gandr
-função dividir(a: inteiro, b: inteiro) {
+funcao dividir(a: inteiro, b: inteiro) {
     tente {
         var r = a / b;
         escreva("resultado:", r);
-    } pegue (erro: ErroAritmético) {
+    } pegue (erro: ErroAritmetico) {
         escreva("erro:", erro.mensagem);
-    } senão {
+    } senao {
         escreva("conta feita sem problemas");
     } finalmente {
         escreva("fim da tentativa");
@@ -124,7 +124,7 @@ aceitar. Lançar um erro é melhor do que devolver um valor "estranho" que quem
 chamou pode esquecer de conferir:
 
 ```gandr
-função raizQuadrada(x: real): real {
+funcao raizQuadrada(x: real): real {
     se x < 0 {
         falhar ErroDeValor("não existe raiz real de número negativo");
     }
@@ -148,13 +148,13 @@ Um erro que ninguém captura sobe pelas funções até o programa principal e
 encerra o programa, com a mensagem e a pilha de chamadas:
 
 ```gandr erro
-função validarIdade(idade: inteiro) {
+funcao validarIdade(idade: inteiro) {
     se idade < 0 {
         falhar ErroDeValor("idade negativa: ${idade}");
     }
 }
 
-função cadastrar(nome: texto, idade: inteiro) {
+funcao cadastrar(nome: texto, idade: inteiro) {
     validarIdade(idade);
     escreva("cadastrado:", nome);
 }
@@ -265,18 +265,18 @@ passar.
 
 ## 20.6 Asserções
 
-`asserção condição, "mensagem"` confere uma condição que **deve** ser sempre
+`assercao condicao, "mensagem"` confere uma condição que **deve** ser sempre
 verdadeira se o programa estiver certo. Se não for, é um erro de programação,
 e o programa para:
 
 ```gandr erro
-função média(v: real[]): real {
-    asserção tamanho(v) > 0, "média de vetor vazio";
+funcao media(v: real[]): real {
+    assercao tamanho(v) > 0, "média de vetor vazio";
     retorna somar(v) / tamanho(v);
 }
 
-escreva(média([7.0, 8.0]));
-escreva(média([]));
+escreva(media([7.0, 8.0]));
+escreva(media([]));
 ```
 
 ```saida
@@ -287,11 +287,11 @@ escreva(média([]));
 erro[E3040]: asserção falhou: média de vetor vazio
  --> programa.gandr:2:5
   |
-2 |     asserção tamanho(v) > 0, "média de vetor vazio";
+2 |     assercao tamanho(v) > 0, "média de vetor vazio";
   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
   |
   = pilha de chamadas (a mais recente primeiro):
-      em média (programa.gandr:2:5)
+      em media (programa.gandr:2:5)
       em principal (programa.gandr:7:9)
   = saiba mais: gandr explicar E3040
 ```
@@ -307,7 +307,7 @@ resultado normal, um valor opcional (`inteiro?`, que pode ser `nulo`) costuma
 ser mais claro:
 
 ```gandr
-função procurar(nomes: texto[], alvo: texto): inteiro? {
+funcao procurar(nomes: texto[], alvo: texto): inteiro? {
     para i em 0..tamanho(nomes) {
         se nomes[i] == alvo {
             retorna i;
@@ -344,7 +344,7 @@ var linha = leia();
 enquanto linha != "fim" {
     tente {
         soma += inteiro(linha);
-    } pegue (erro: ErroDeConversão) {
+    } pegue (erro: ErroDeConversao) {
         ignoradas += 1;
     }
     linha = leia();
@@ -372,7 +372,7 @@ soma: 15 ignoradas: 2
    classe `Boletim`.
 3. Escreva uma função que divide dois números lidos e trata separadamente a
    conversão inválida e a divisão por zero.
-4. Mostre a ordem em que `tente`, `pegue`, `senão` e `finalmente` rodam em
+4. Mostre a ordem em que `tente`, `pegue`, `senao` e `finalmente` rodam em
    três cenários: sem erro, com erro tratado e com erro não tratado.
 5. Reescreva uma função que devolve `-1` para "não achei" usando `inteiro?`.
 
@@ -380,12 +380,12 @@ Exercícios com correção automática: `exercicios/poo/20_excecoes`.
 
 ## Resumo
 
-- `tente { } pegue (erro: Classe) { } senão { } finalmente { }` trata erros;
+- `tente { } pegue (erro: Classe) { } senao { } finalmente { }` trata erros;
   `finalmente` roda sempre.
 - `falhar ErroDeValor("...")` lança um erro; sem tratamento, ele sobe até
   encerrar o programa com a pilha de chamadas.
 - Classes que herdam de `Erro` criam erros próprios com dados extras.
-- `pegue (erro: Classe) quando condição` só pega o erro quando a condição é
+- `pegue (erro: Classe) quando condicao` só pega o erro quando a condição é
   verdadeira; senão ele segue para o próximo `pegue`.
-- `asserção` confere erros de programação; opcionais (`T?`, `??`,
+- `assercao` confere erros de programação; opcionais (`T?`, `??`,
   `se var`) servem para ausências normais.

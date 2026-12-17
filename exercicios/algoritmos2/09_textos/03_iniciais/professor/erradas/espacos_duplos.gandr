@@ -2,6 +2,6 @@
 var palavras = leia().dividir(" ");
 var r = "";
 para cada p em palavras {
-    r += texto(p[0]).maiúsculo() + ".";
+    r += texto(p[0]).maiusculo() + ".";
 }
 escreva(r);

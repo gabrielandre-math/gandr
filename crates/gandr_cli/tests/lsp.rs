@@ -385,7 +385,7 @@ fn hover_de_variavel_funcao_metodo_e_nativa() {
         "{a}"
     );
     assert!(valor(nativa).contains("função escreva("));
-    assert!(valor(metodo_nativo).contains("maiúsculo"));
+    assert!(valor(metodo_nativo).contains("maiusculo"));
     assert!(r.resultado(nada).eh_nulo());
 }
 
@@ -456,7 +456,7 @@ fn completar_nomes_metodos_modulos_e_importacoes() {
     );
     let t = rotulos(r.resultado(texto));
     assert!(
-        t.contains(&"maiúsculo".into()) && t.contains(&"tamanho".into()),
+        t.contains(&"maiusculo".into()) && t.contains(&"tamanho".into()),
         "{t:?}"
     );
     let m = rotulos(r.resultado(modulo));
@@ -466,7 +466,7 @@ fn completar_nomes_metodos_modulos_e_importacoes() {
     );
     let n = rotulos(r.resultado(nomes));
     // só o que tem as letras digitadas, na ordem (funções, nativas, palavras)
-    for esperado in ["somar", "seno", "senão", "isto"] {
+    for esperado in ["somar", "seno", "senao", "isto"] {
         assert!(n.contains(&esperado.into()), "faltou {esperado} em {n:?}");
     }
     for fora in ["escreva", "enquanto", "ação"] {
@@ -474,7 +474,7 @@ fn completar_nomes_metodos_modulos_e_importacoes() {
     }
     let i = rotulos(r.resultado(importar));
     assert!(
-        i.contains(&"matemática".into()) && i.contains(&"util".into()),
+        i.contains(&"matematica".into()) && i.contains(&"util".into()),
         "{i:?}"
     );
 }
@@ -1152,5 +1152,5 @@ fn tipos_com_tamanho_no_hover_e_no_completar() {
     let t = rotulos(r.resultado(tipos));
     assert!(t.contains(&"byte".into()), "{t:?}");
     let m = rotulos(r.resultado(metodos));
-    assert!(m.contains(&"éPar".into()), "{m:?}");
+    assert!(m.contains(&"ePar".into()), "{m:?}");
 }

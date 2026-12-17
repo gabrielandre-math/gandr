@@ -1,5 +1,5 @@
-#nível poo
-função dividirConta(total: real, pessoas: inteiro): real {
+#nivel poo
+funcao dividirConta(total: real, pessoas: inteiro): real {
     se pessoas <= 0 { falhar novo ErroDeValor("número de pessoas deve ser positivo"); }
     retorna total / pessoas;
 }

@@ -1,4 +1,4 @@
-#nível estruturas
+#nivel estruturas
 // Mochila 0/1, LCS, troco, distância de edição e Fibonacci com memorização.
 importar tudo como alg de algoritmos;
 
@@ -6,10 +6,10 @@ var pesos = [1, 3, 4, 5];
 var valores = [1, 4, 5, 7];
 escreva(alg.mochila(pesos, valores, 7), alg.itensDaMochila(pesos, valores, 7));
 escreva(alg.mochila(pesos, valores, 0), alg.itensDaMochila(pesos, valores, 0), alg.mochila([], [], 10));
-escreva(alg.maiorSubsequênciaComum("ABCBDAB", "BDCABA"), alg.maiorSubsequênciaComum("açaí", "caju"));
-escreva(alg.distânciaDeEdição("gato", "rato"), alg.distânciaDeEdição("casa", "cansado"), alg.distânciaDeEdição("", "abc"));
+escreva(alg.maiorSubsequenciaComum("ABCBDAB", "BDCABA"), alg.maiorSubsequenciaComum("açaí", "caju"));
+escreva(alg.distanciaDeEdicao("gato", "rato"), alg.distanciaDeEdicao("casa", "cansado"), alg.distanciaDeEdicao("", "abc"));
 escreva(alg.troco([1, 5, 10, 25], 63), alg.troco([2], 3), alg.troco([1, 3, 4], 6), alg.troco([5], 0));
 escreva(alg.fibonacci(0), alg.fibonacci(1), alg.fibonacci(10), alg.fibonacci(50));
 var memo = medir { alg.fibonacci(20); };
-var ingênuo = medir { alg.fibonacciIngênuo(20); };
-escreva(alg.fibonacciIngênuo(20), memo.chamadas, ingênuo.chamadas);
+var ingenuo = medir { alg.fibonacciIngenuo(20); };
+escreva(alg.fibonacciIngenuo(20), memo.chamadas, ingenuo.chamadas);

@@ -57,7 +57,7 @@ dela. No diagrama, a seta com ponta vazada aponta da filha para a mãe.
 A filha pode trocar um método herdado por uma versão sua. O `@sobrescreve`
 é obrigatório: ele deixa claro que a troca é de propósito, e o compilador
 avisa se o nome não bater com nenhum método da mãe. Dentro da versão nova,
-`super.método()` chama a original.
+`super.metodo()` chama a original.
 
 ```gandr
 classe Pessoa {

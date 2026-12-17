@@ -1,4 +1,4 @@
-função maiorDe(v: inteiro[]): inteiro {
+funcao maiorDe(v: inteiro[]): inteiro {
     var m = v[0];
     para cada x em v {
         se x > m {
@@ -10,7 +10,7 @@ função maiorDe(v: inteiro[]): inteiro {
 
 var n = leia.inteiro();
 var v: inteiro[] = [];
-para i de 1 até n {
+para i de 1 ate n {
     v.adicionar(leia.inteiro());
 }
 escreva(maiorDe(v));

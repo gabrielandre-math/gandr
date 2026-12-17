@@ -1,5 +1,5 @@
-#nível poo
-função arriscada() {
+#nivel poo
+funcao arriscada() {
     tente {
         falhar novo ErroDeValor("interno");
     } finalmente {

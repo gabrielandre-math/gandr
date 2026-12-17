@@ -1,4 +1,4 @@
-#nível poo
-importar { raiz, potência } de matemática;
+#nivel poo
+importar { raiz, potencia } de matematica;
 escreva(raiz(49));
-escreva(potência(2, 10));
+escreva(potencia(2, 10));

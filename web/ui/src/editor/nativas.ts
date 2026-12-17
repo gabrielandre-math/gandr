@@ -32,7 +32,7 @@ export const NATIVAS: { nome: string; assinatura: string; doc: string }[] = [
  },
  {
   "nome": "caractere",
-  "assinatura": "(código: inteiro): caractere",
+  "assinatura": "(codigo: inteiro): caractere",
   "doc": "Caractere com o código Unicode dado: caractere(65) é `A`."
  },
  {
@@ -41,12 +41,12 @@ export const NATIVAS: { nome: string; assinatura: string; doc: string }[] = [
   "doc": "Número em texto no formato brasileiro, com vírgula: formatar(3.14159, casas: 2) dá \"3,14\"."
  },
  {
-  "nome": "máximo",
+  "nome": "maximo",
   "assinatura": "(valores: T): T",
   "doc": "Maior entre os valores, ou maior elemento de um vetor. Com `chave:`, compara pelo resultado da função: máximo(nomes, chave: n => n.tamanho())."
  },
  {
-  "nome": "mínimo",
+  "nome": "minimo",
   "assinatura": "(valores: T): T",
   "doc": "Menor entre os valores, ou menor elemento de um vetor. Com `chave:`, compara pelo resultado da função: mínimo(nomes, chave: n => n.tamanho())."
  },
@@ -71,7 +71,7 @@ export const NATIVAS: { nome: string; assinatura: string; doc: string }[] = [
   "doc": "Raiz quadrada. Falha com E3003 para números negativos."
  },
  {
-  "nome": "potência",
+  "nome": "potencia",
   "assinatura": "(base: real, expoente: real): real",
   "doc": "base elevada ao expoente, como real."
  },
@@ -82,37 +82,37 @@ export const NATIVAS: { nome: string; assinatura: string; doc: string }[] = [
  },
  {
   "nome": "intervalo",
-  "assinatura": "(início: inteiro, fim: inteiro): intervalo",
+  "assinatura": "(inicio: inteiro, fim: inteiro): intervalo",
   "doc": "O mesmo que início..fim (sem incluir o fim)."
  },
  {
   "nome": "ordenado",
-  "assinatura": "(valores: T[], chave: função(T): U = nulo): T[]",
+  "assinatura": "(valores: T[], chave: funcao(T): U = nulo): T[]",
   "doc": "Cópia ordenada do vetor, sem alterar o original. Com `chave:`, ordena pelo resultado da função (estável)."
  },
  {
   "nome": "mapear",
-  "assinatura": "(valores: T[], f: função(T): U): U[]",
+  "assinatura": "(valores: T[], f: funcao(T): U): U[]",
   "doc": "Vetor com f aplicada a cada elemento."
  },
  {
   "nome": "filtrar",
-  "assinatura": "(valores: T[], f: função(T): lógico): T[]",
+  "assinatura": "(valores: T[], f: funcao(T): logico): T[]",
   "doc": "Elementos para os quais f devolve verdadeiro."
  },
  {
   "nome": "reduzir",
-  "assinatura": "(valores: T[], f: função(U, T): U, inicial: U): U",
+  "assinatura": "(valores: T[], f: funcao(U, T): U, inicial: U): U",
   "doc": "Combina os elementos da esquerda para a direita, começando por `inicial`."
  },
  {
   "nome": "algum",
-  "assinatura": "(valores: T[], f: função(T): lógico): lógico",
+  "assinatura": "(valores: T[], f: funcao(T): logico): logico",
   "doc": "Verdadeiro se f vale para algum elemento."
  },
  {
   "nome": "todos",
-  "assinatura": "(valores: T[], f: função(T): lógico): lógico",
+  "assinatura": "(valores: T[], f: funcao(T): logico): logico",
   "doc": "Verdadeiro se f vale para todos os elementos."
  },
  {
@@ -132,7 +132,7 @@ export const NATIVAS: { nome: string; assinatura: string; doc: string }[] = [
  },
  {
   "nome": "mesmo",
-  "assinatura": "(a: qualquer, b: qualquer): lógico",
+  "assinatura": "(a: qualquer, b: qualquer): logico",
   "doc": "Verdadeiro se a e b são o mesmo objeto na memória (não apenas iguais)."
  },
  {
@@ -146,8 +146,8 @@ export const NATIVAS: { nome: string; assinatura: string; doc: string }[] = [
   "doc": "Conjunto com os elementos do vetor, sem repetições."
  },
  {
-  "nome": "lógico",
-  "assinatura": "(valor: qualquer): lógico",
+  "nome": "logico",
+  "assinatura": "(valor: qualquer): logico",
   "doc": "Converte para lógico: de inteiro, zero é falso; de texto, aceita \"verdadeiro\", \"falso\", \"sim\" e \"não\"."
  },
  {
@@ -156,38 +156,38 @@ export const NATIVAS: { nome: string; assinatura: string; doc: string }[] = [
   "doc": "Tupla com os elementos do vetor: tupla([1, 2]) dá (1, 2)."
  },
  {
-  "nome": "dicionário",
-  "assinatura": "(pares: (K, V)[] = nulo): dicionário<K, V>",
+  "nome": "dicionario",
+  "assinatura": "(pares: (K, V)[] = nulo): dicionario<K, V>",
   "doc": "Dicionário com os pares (chave, valor) do vetor, ou vazio: dicionário([(\"a\", 1)])."
  },
  {
   "nome": "ordenar",
-  "assinatura": "(valores: T[], comparador: função(T, T): inteiro = nulo): T[]",
+  "assinatura": "(valores: T[], comparador: funcao(T, T): inteiro = nulo): T[]",
   "doc": "Ordena o próprio vetor (merge sort, estável) e o devolve. O comparador devolve negativo, zero ou positivo."
  },
  {
   "nome": "encontrar",
-  "assinatura": "(valores: T[], f: função(T): lógico): T?",
+  "assinatura": "(valores: T[], f: funcao(T): logico): T?",
   "doc": "O primeiro elemento para o qual f devolve verdadeiro, ou nulo."
  },
  {
-  "nome": "encontrarÍndice",
-  "assinatura": "(valores: T[], f: função(T): lógico): inteiro?",
+  "nome": "encontrarIndice",
+  "assinatura": "(valores: T[], f: funcao(T): logico): inteiro?",
   "doc": "A posição do primeiro elemento para o qual f devolve verdadeiro, ou nulo."
  },
  {
-  "nome": "encontrarÚltimo",
-  "assinatura": "(valores: T[], f: função(T): lógico): T?",
+  "nome": "encontrarUltimo",
+  "assinatura": "(valores: T[], f: funcao(T): logico): T?",
   "doc": "O último elemento para o qual f devolve verdadeiro, ou nulo."
  },
  {
-  "nome": "encontrarÚltimoÍndice",
-  "assinatura": "(valores: T[], f: função(T): lógico): inteiro?",
+  "nome": "encontrarUltimoIndice",
+  "assinatura": "(valores: T[], f: funcao(T): logico): inteiro?",
   "doc": "A posição do último elemento para o qual f devolve verdadeiro, ou nulo."
  },
  {
   "nome": "paraCada",
-  "assinatura": "(valores: T[], f: função(T): U): vazio",
+  "assinatura": "(valores: T[], f: funcao(T): U): vazio",
   "doc": "Chama f com cada elemento, em ordem."
  },
  {
@@ -197,27 +197,27 @@ export const NATIVAS: { nome: string; assinatura: string; doc: string }[] = [
  },
  {
   "nome": "filtrarPor",
-  "assinatura": "(valores: T[], f: função(T): lógico): T[]",
+  "assinatura": "(valores: T[], f: funcao(T): logico): T[]",
   "doc": "O mesmo que filtrar (nome da Delégua)."
  },
  {
-  "nome": "incluído",
-  "assinatura": "(valores: T[], item: T): lógico",
+  "nome": "incluido",
+  "assinatura": "(valores: T[], item: T): logico",
   "doc": "Verdadeiro se o vetor tem o elemento (nome da Delégua)."
  },
  {
-  "nome": "primeiroEmCondição",
-  "assinatura": "(valores: T[], f: função(T): lógico): T?",
+  "nome": "primeiroEmCondicao",
+  "assinatura": "(valores: T[], f: funcao(T): logico): T?",
   "doc": "O mesmo que encontrar (nome da Delégua)."
  },
  {
-  "nome": "todosEmCondição",
-  "assinatura": "(valores: T[], f: função(T): lógico): lógico",
+  "nome": "todosEmCondicao",
+  "assinatura": "(valores: T[], f: funcao(T): logico): logico",
   "doc": "O mesmo que todos (nome da Delégua)."
  },
  {
-  "nome": "aleatórioEntre",
-  "assinatura": "(mínimo: inteiro, máximo: inteiro): inteiro",
+  "nome": "aleatorioEntre",
+  "assinatura": "(minimo: inteiro, maximo: inteiro): inteiro",
   "doc": "Inteiro sorteado entre mínimo e máximo, incluindo os dois (nome da Delégua para aleatório.inteiro)."
  },
  {
@@ -226,13 +226,13 @@ export const NATIVAS: { nome: string; assinatura: string; doc: string }[] = [
   "doc": "O mesmo que inteiro (nome da Delégua)."
  },
  {
-  "nome": "número",
+  "nome": "numero",
   "assinatura": "(valor: qualquer): real",
   "doc": "O mesmo que real (nome da Delégua)."
  },
  {
   "nome": "regex",
-  "assinatura": "(expressão: texto, opções: texto = nulo): qualquer",
+  "assinatura": "(expressao: texto, opcoes: texto = nulo): qualquer",
   "doc": "Expressão regular. Opções: i (ignora maiúsculas), m (^ e $ em cada linha), s (o ponto pega quebra de linha). Aceita classes [a-z], \\d \\w \\s \\b, quantificadores gulosos e preguiçosos (*?), grupos (...), grupos nomeados (?<nome>...) e alternativas a|b. regex(\"a+\", \"i\") é o mesmo valor que o literal r/a+/i."
  },
  {
@@ -297,21 +297,21 @@ export const NATIVAS: { nome: string; assinatura: string; doc: string }[] = [
  },
  {
   "nome": "medir",
-  "assinatura": "(bloco: função(): T): Medição",
+  "assinatura": "(bloco: funcao(): T): Medicao",
   "doc": "Roda o bloco e conta o que ele fez: comparações, trocas, atribuições, acessos, chamadas, alocações, passos e tempo (ms). A forma `medir { ... }` é o mesmo que medir(função() { ... })."
  },
  {
   "nome": "complexidade",
-  "assinatura": "(f: função(inteiro): T, tamanhos: inteiro[] = nulo): texto",
+  "assinatura": "(f: funcao(inteiro): T, tamanhos: inteiro[] = nulo): texto",
   "doc": "Roda f(n) para cada tamanho (10, 100 e 1000 se omitidos), conta as operações e devolve a ordem de crescimento estimada: O(1), O(log n), O(n), O(n log n), O(n²), O(n³) ou O(2ⁿ)."
  },
  {
-  "nome": "contarOperações",
-  "assinatura": "(tamanhos: inteiro[], bloco: função(inteiro): T, tamanho: função(inteiro): inteiro = nulo): vazio",
+  "nome": "contarOperacoes",
+  "assinatura": "(tamanhos: inteiro[], bloco: funcao(inteiro): T, tamanho: funcao(inteiro): inteiro = nulo): vazio",
   "doc": "Roda o bloco para cada tamanho e escreve a tabela n x operações, um gráfico de barras e a ordem de crescimento estimada. É o que a instrução `contar operações(n) para n em [...] { ... }` faz."
  },
  {
-  "nome": "memória",
+  "nome": "memoria",
   "assinatura": "(): vazio",
   "doc": "Escreve o estado atual da memória: a pilha de chamadas com as variáveis de cada função, as globais e os objetos do montão."
  },
@@ -327,7 +327,7 @@ export const NATIVAS: { nome: string; assinatura: string; doc: string }[] = [
  },
  {
   "nome": "destacar",
-  "assinatura": "(estrutura: qualquer, rótulo: texto, valor: qualquer): vazio",
+  "assinatura": "(estrutura: qualquer, rotulo: texto, valor: qualquer): vazio",
   "doc": "Guarda um destaque para o próximo desenho da estrutura: destacar(v, \"i\", 2) pinta a posição 2 do vetor; destacar(árvore, \"atual\", nó) pinta o nó. Valor nulo apaga o rótulo."
  },
  {

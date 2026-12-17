@@ -355,7 +355,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
 pub(crate) fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
     use Receptor::*;
     Some(match (rec, nome) {
-        (Texto, "apararInício") => |_, a| Ok(v_texto(texto(a, 0)?.trim_start())),
+        (Texto, "apararInicio") => |_, a| Ok(v_texto(texto(a, 0)?.trim_start())),
         (Texto, "apararFim") => |_, a| Ok(v_texto(texto(a, 0)?.trim_end())),
         (Texto, "concatenar") => |vm, a| {
             let mut s = texto(a, 0)?.to_string();
@@ -364,7 +364,7 @@ pub(crate) fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             }
             Ok(v_texto(s))
         },
-        (Texto, "encontrarÚltimo") => |_, a| {
+        (Texto, "encontrarUltimo") => |_, a| {
             let t = texto(a, 0)?;
             let p = texto(a, 1)?;
             Ok(match t.rfind(&*p) {
@@ -376,9 +376,9 @@ pub(crate) fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             let fim = arg(a, 2).map(|_| int(a, 2)).transpose()?;
             Ok(v_texto(fatiar_texto(&texto(a, 0)?, int(a, 1)?, fim)))
         },
-        (Texto, "tudoMaiúsculo") => |_, a| Ok(v_texto(texto(a, 0)?.to_uppercase())),
-        (Texto, "tudoMinúsculo") => |_, a| Ok(v_texto(texto(a, 0)?.to_lowercase())),
-        (Texto, "partição") => |_, a| {
+        (Texto, "tudoMaiusculo") => |_, a| Ok(v_texto(texto(a, 0)?.to_uppercase())),
+        (Texto, "tudoMinusculo") => |_, a| Ok(v_texto(texto(a, 0)?.to_lowercase())),
+        (Texto, "particao") => |_, a| {
             let t = texto(a, 0)?;
             let sep = texto(a, 1)?;
             if sep.is_empty() {
@@ -422,7 +422,7 @@ pub(crate) fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
         (Texto, "centralizar") => |_, a| preencher(a, true, true),
         (Texto, "preencherEsquerda") => |_, a| preencher(a, true, false),
         (Texto, "preencherDireita") => |_, a| preencher(a, false, true),
-        (Texto, "éLetra") => |_, a| {
+        (Texto, "eLetra") => |_, a| {
             let t = texto(a, 0)?;
             let ok = !t.is_empty()
                 && grafemas::grafemas(&t)
@@ -430,8 +430,8 @@ pub(crate) fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
                     .all(|g| g.chars().next().is_some_and(|c| c.is_alphabetic()));
             Ok(Valor::Logico(ok))
         },
-        (Texto, "éDígito") => |_, a| todos(a, |c| c.is_ascii_digit()),
-        (Texto, "éEspaço") => |_, a| todos(a, char::is_whitespace),
+        (Texto, "eDigito") => |_, a| todos(a, |c| c.is_ascii_digit()),
+        (Texto, "eEspaco") => |_, a| todos(a, char::is_whitespace),
         (Texto, "bytes") => |_, a| {
             Ok(Valor::vetor(
                 texto(a, 0)?
@@ -478,8 +478,8 @@ pub(crate) fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             substituir_regex(vm, &texto(a, 1)?, &re, &novo)
         },
         (Regex, "dividir") => |_, a| dividir_regex(&texto(a, 1)?, &regex_de(a, 0)?),
-        (Regex, "padrão") => |_, a| Ok(v_texto(regex_de(a, 0)?.padrao())),
-        (Regex, "opções") => |_, a| Ok(v_texto(regex_de(a, 0)?.opcoes().texto())),
+        (Regex, "padrao") => |_, a| Ok(v_texto(regex_de(a, 0)?.padrao())),
+        (Regex, "opcoes") => |_, a| Ok(v_texto(regex_de(a, 0)?.opcoes().texto())),
         (Regex, "nomes") => |_, a| {
             Ok(Valor::vetor(
                 regex_de(a, 0)?
@@ -493,7 +493,7 @@ pub(crate) fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
         (Correspondencia, "texto") => {
             |_, a| nativos::com::<CorrespV, _>(a, 0, "correspondência", |m| Ok(v_texto(&m.texto)))
         }
-        (Correspondencia, "início") => |_, a| {
+        (Correspondencia, "inicio") => |_, a| {
             nativos::com::<CorrespV, _>(a, 0, "correspondência", |m| {
                 Ok(Valor::Inteiro(m.inicio as i64))
             })

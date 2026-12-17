@@ -25,7 +25,7 @@ escreva(imagens.cor(1, 2, 3) == imagens.cor("#010203"));
 var xadrez = imagens.deMatriz([["preto", "branco"], ["branco", "preto"]]);
 escreva(xadrez.paraTexto("pbm"));
 var lido = imagens.deTexto("P2\n# comentário\n3 2\n10\n0 5 10\n10 5 0\n");
-escreva(lido.formato(), lido.valorMáximo(), lido.cinzas());
+escreva(lido.formato(), lido.valorMaximo(), lido.cinzas());
 escreva(imagens.deTexto("P3 2 1 255 255 0 0 0 0 255").pixels());
 escreva(imagens.deTexto("P1 4 1 0101").cinzas());
 escreva(img.paraTexto());

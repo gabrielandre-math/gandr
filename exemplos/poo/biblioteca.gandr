@@ -1,67 +1,67 @@
 // Sistema de biblioteca: herança, interfaces, enumerações, exceções e coleções.
-#nível poo
+#nivel poo
 
-enumeração Situação {
-    Disponível,
+enumeracao Situacao {
+    Disponivel,
     Emprestado(leitor: texto),
     Perdido
 
-    descrição(): texto {
+    descricao(): texto {
         escolha isto {
-            caso Situação.Disponível: retorna "disponível";
-            caso Situação.Emprestado(leitor): retorna "com ${leitor}";
-            caso Situação.Perdido: retorna "perdido";
+            caso Situacao.Disponivel: retorna "disponível";
+            caso Situacao.Emprestado(leitor): retorna "com ${leitor}";
+            caso Situacao.Perdido: retorna "perdido";
         }
     }
 }
 
-classe ItemIndisponível herda Erro {
-    construtor(título: texto, motivo: texto) {
-        super.construtor("\"${título}\" não pode ser emprestado: ${motivo}");
+classe ItemIndisponivel herda Erro {
+    construtor(titulo: texto, motivo: texto) {
+        super.construtor("\"${titulo}\" não pode ser emprestado: ${motivo}");
     }
 }
 
-interface Emprestável {
+interface Emprestavel {
     emprestarPara(leitor: texto);
     devolver();
     prazoEmDias(): inteiro { retorna 7; }
 }
 
-classe abstrata Item implementa Emprestável {
-    privado estático próximoCódigo: inteiro = 1;
-    código: inteiro;
-    título: texto;
-    protegido situação: Situação = Situação.Disponível;
+classe abstrata Item implementa Emprestavel {
+    privado estatico proximoCodigo: inteiro = 1;
+    codigo: inteiro;
+    titulo: texto;
+    protegido situacao: Situacao = Situacao.Disponivel;
 
-    construtor(título: texto) {
-        isto.código = Item.próximoCódigo;
-        Item.próximoCódigo += 1;
-        isto.título = título;
+    construtor(titulo: texto) {
+        isto.codigo = Item.proximoCodigo;
+        Item.proximoCodigo += 1;
+        isto.titulo = titulo;
     }
 
     abstrato tipo(): texto;
 
     emprestarPara(leitor: texto) {
-        escolha isto.situação {
-            caso Situação.Disponível: isto.situação = Situação.Emprestado(leitor);
-            caso Situação.Emprestado(outro): falhar novo ItemIndisponível(isto.título, "já está com ${outro}");
-            caso Situação.Perdido: falhar novo ItemIndisponível(isto.título, "está perdido");
+        escolha isto.situacao {
+            caso Situacao.Disponivel: isto.situacao = Situacao.Emprestado(leitor);
+            caso Situacao.Emprestado(outro): falhar novo ItemIndisponivel(isto.titulo, "já está com ${outro}");
+            caso Situacao.Perdido: falhar novo ItemIndisponivel(isto.titulo, "está perdido");
         }
     }
 
-    devolver() { isto.situação = Situação.Disponível; }
+    devolver() { isto.situacao = Situacao.Disponivel; }
 
-    marcarPerdido() { isto.situação = Situação.Perdido; }
+    marcarPerdido() { isto.situacao = Situacao.Perdido; }
 
     paraTexto(): texto {
-        retorna "#${isto.código} ${isto.tipo()} \"${isto.título}\" (${isto.situação.descrição()})";
+        retorna "#${isto.codigo} ${isto.tipo()} \"${isto.titulo}\" (${isto.situacao.descricao()})";
     }
 }
 
 classe Livro herda Item {
     autor: texto;
-    construtor(título: texto, autor: texto) {
-        super.construtor(título);
+    construtor(titulo: texto, autor: texto) {
+        super.construtor(titulo);
         isto.autor = autor;
     }
     @sobrescreve
@@ -71,13 +71,13 @@ classe Livro herda Item {
 }
 
 classe Revista herda Item {
-    edição: inteiro;
-    construtor(título: texto, edição: inteiro) {
-        super.construtor(título);
-        isto.edição = edição;
+    edicao: inteiro;
+    construtor(titulo: texto, edicao: inteiro) {
+        super.construtor(titulo);
+        isto.edicao = edicao;
     }
     @sobrescreve
-    tipo(): texto { retorna "revista nº ${isto.edição}"; }
+    tipo(): texto { retorna "revista nº ${isto.edicao}"; }
 }
 
 classe Biblioteca {
@@ -91,23 +91,23 @@ classe Biblioteca {
     buscar(trecho: texto): Item[] {
         var achados: Item[] = [];
         para item em isto.acervo {
-            se item.título.minúsculo().contém(trecho.minúsculo()) { achados.adicionar(item); }
+            se item.titulo.minusculo().contem(trecho.minusculo()) { achados.adicionar(item); }
         }
         retorna achados;
     }
 
-    emprestar(código: inteiro, leitor: texto) {
+    emprestar(codigo: inteiro, leitor: texto) {
         para item em isto.acervo {
-            se item.código == código {
+            se item.codigo == codigo {
                 item.emprestarPara(leitor);
-                escreva("${leitor} levou \"${item.título}\" por ${item.prazoEmDias()} dias");
+                escreva("${leitor} levou \"${item.titulo}\" por ${item.prazoEmDias()} dias");
                 retorna;
             }
         }
-        falhar novo ErroDeChave("não há item com código ${código}");
+        falhar novo ErroDeChave("não há item com código ${codigo}");
     }
 
-    relatório() {
+    relatorio() {
         para item em isto.acervo { escreva("  ${item}"); }
     }
 }
@@ -123,7 +123,7 @@ b.emprestar(3, "Bruno");
 para tentativa em [1, 9] {
     tente {
         b.emprestar(tentativa, "Carla");
-    } pegue (erro: ItemIndisponível) {
+    } pegue (erro: ItemIndisponivel) {
         escreva("Aviso: ${erro.mensagem}");
     } pegue (erro: ErroDeChave) {
         escreva("Aviso: ${erro.mensagem}");
@@ -132,4 +132,4 @@ para tentativa em [1, 9] {
 
 escreva("Busca por \"secas\": ${b.buscar("secas").tamanho()} item");
 escreva("Acervo:");
-b.relatório();
+b.relatorio();

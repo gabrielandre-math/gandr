@@ -65,9 +65,9 @@ tree-sitter-gandr/
 └── package.json
 ```
 
-A gramática cobre a linguagem inteira da especificação (`docs/especificacao.md`) e do parser em `crates/gandr_sintaxe`: diretivas `#nível` (inclusive níveis do professor com hífen), `#paradigma`, `#dicas` e `#formas`, declarações de variáveis e constantes (inclusive múltiplas e com desestruturação), funções, funções de seta (`x => x * 2`, `(a: inteiro, b) => a + b`), funções anônimas, classes, interfaces, mesclas, registros, enumerações com variantes e métodos, extensões, genéricos, decoradores, acessores `obter`/`definir`, sobrecarga de operadores (incluindo `[]`, `[]=` e `chamar`), blocos `privado { }`, importação e exportação, módulos (`módulo nome`, `importar(...)` dinâmico), apelidos de tipo (`tipo Par = (inteiro, inteiro)`), `substituir`, todas as instruções (`se`, `enquanto`, `fazer`, `repita`, `para`, `para cada`, `para` no estilo C, `escolha` com casamento de padrões, `se var` e `enquanto var` com padrão, `tente`, `tendo`, laços rotulados, laço como valor com `senão`, `sustar`, `continua`, `asserção`, `falhar`, `contar operações`) e as expressões com a precedência da seção 2.5 (comparações encadeadas, `em`, `não em`, `contém`, `é`, `tipo de`, `??`, `?:`, `?.`, `!`, intervalos com `passo`, fatias `v[1:3]`, compreensões de vetor, dicionário e conjunto, `medir { }`, ternário e `se` como valor). Padrões de desestruturação e de `caso`: tuplas, vetores com `...resto`, registros, construtores (`Círculo(r)`), tipos (`inteiro n`), intervalos, alternativas com `|` e guardas `se`. Regex literal `r/.../i`, com o padrão injetado como `regex`. Textos aceitam interpolação `${expressão}` com formato (`${x:.2}`), sequências de escape, textos de três aspas, texto cru `c"..."` e caracteres entre crases. Comentários `//` e `/* */` aninhados.
+A gramática cobre a linguagem inteira da especificação (`docs/especificacao.md`) e do parser em `crates/gandr_sintaxe`: diretivas `#nivel` (inclusive níveis do professor com hífen), `#paradigma`, `#dicas` e `#formas`, declarações de variáveis e constantes (inclusive múltiplas e com desestruturação), funções, funções de seta (`x => x * 2`, `(a: inteiro, b) => a + b`), funções anônimas, classes, interfaces, mesclas, registros, enumerações com variantes e métodos, extensões, genéricos, decoradores, acessores `obter`/`definir`, sobrecarga de operadores (incluindo `[]`, `[]=` e `chamar`), blocos `privado { }`, importação e exportação, módulos (`módulo nome`, `importar(...)` dinâmico), apelidos de tipo (`tipo Par = (inteiro, inteiro)`), `substituir`, todas as instruções (`se`, `enquanto`, `fazer`, `repita`, `para`, `para cada`, `para` no estilo C, `escolha` com casamento de padrões, `se var` e `enquanto var` com padrão, `tente`, `tendo`, laços rotulados, laço como valor com `senao`, `sustar`, `continua`, `assercao`, `falhar`, `contar operações`) e as expressões com a precedência da seção 2.5 (comparações encadeadas, `em`, `nao em`, `contem`, `é`, `tipo de`, `??`, `?:`, `?.`, `!`, intervalos com `passo`, fatias `v[1:3]`, compreensões de vetor, dicionário e conjunto, `medir { }`, ternário e `se` como valor). Padrões de desestruturação e de `caso`: tuplas, vetores com `...resto`, registros, construtores (`Círculo(r)`), tipos (`inteiro n`), intervalos, alternativas com `|` e guardas `se`. Regex literal `r/.../i`, com o padrão injetado como `regex`. Textos aceitam interpolação `${expressao}` com formato (`${x:.2}`), sequências de escape, textos de três aspas, texto cru `c"..."` e caracteres entre crases. Comentários `//` e `/* */` aninhados.
 
-Palavras reservadas com variantes sem acento ou no infinitivo (`função`/`funcao`, `senão`/`senao`, `retorna`/`retornar`, `faça`/`faca`/`fazer`...) viram o mesmo nó, com o nome da forma canônica, e palavras contextuais (`de`, `cada`, `passo`, `tipo`, `obter`, `definir`, `final`...) continuam valendo como nomes fora do seu contexto, como no compilador.
+Palavras reservadas com variantes sem acento ou no infinitivo (`funcao`/`funcao`, `senao`/`senao`, `retorna`/`retornar`, `faça`/`faca`/`fazer`...) viram o mesmo nó, com o nome da forma canônica, e palavras contextuais (`de`, `cada`, `passo`, `tipo`, `obter`, `definir`, `final`...) continuam valendo como nomes fora do seu contexto, como no compilador.
 
 Os nomes dos nós e dos campos estão em português (`declaracao_funcao`, `instrucao_se`, `expressao_binaria`, campos `nome`, `condicao`, `consequencia`, `alternativa`...). As consultas usam os nomes de captura usuais do Neovim e do Helix (`@keyword.conditional`, `@function.call`, `@variable.member`...).
 
@@ -172,7 +172,7 @@ Para testar sem empacotar, abra `vscode/` no VS Code e aperte F5 (configuração
 | Executar | `gandr executar ARQUIVO` (também para `.alg`, `.por` e `.delegua`) |
 | Passo a passo | `gandr executar --passo-a-passo ARQUIVO` |
 | Testes | `gandr testar` na pasta do projeto, ou `gandr testar CAMINHO` |
-| Explicar erro | `gandr explicar CÓDIGO` e `gandr explicar --todos` (linhas `CÓDIGO  título`) |
+| Explicar erro | `gandr explicar CÓDIGO` e `gandr explicar --todos` (linhas `CÓDIGO  titulo`) |
 | Painel de memória | `gandr rastrear --json ARQUIVO`, imprimindo o rastro na saída padrão |
 | Verificação do executável | `gandr --versão` |
 
@@ -210,7 +210,7 @@ Sincronização: documento inteiro (`didOpen`, `didChange`, `didClose`, `didSave
 { "nivel": "algoritmos1", "dicas": { "ativas": true }, "linkExplicacao": "https://exemplo/erros#{codigo}" }
 ```
 
-`nivel` vale para arquivos sem a diretiva `#nível`; `dicas.ativas` falso esconde as dicas; `linkExplicacao` troca o endereço do link de cada diagnóstico (`{codigo}` vira o código em minúsculas, `{CODIGO}` em maiúsculas).
+`nivel` vale para arquivos sem a diretiva `#nivel`; `dicas.ativas` falso esconde as dicas; `linkExplicacao` troca o endereço do link de cada diagnóstico (`{codigo}` vira o código em minúsculas, `{CODIGO}` em maiúsculas).
 
 ### O que o depurador faz
 

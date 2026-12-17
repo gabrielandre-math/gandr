@@ -42,7 +42,7 @@ quem lê e faz o compilador recusar um valor de outro tipo:
 ```gandr
 var altura: real = 1.72;
 var curso: texto = "Computação";
-var matriculado: lógico = verdadeiro;
+var matriculado: logico = verdadeiro;
 escreva(curso, altura, matriculado);
 ```
 
@@ -55,10 +55,10 @@ depois. Se ela for lida antes disso, vale o padrão do tipo (`0`, `""` ou
 `falso`), e o editor mostra uma dica, porque quase sempre é esquecimento.
 
 ```gandr
-var média: real;
+var media: real;
 var nota1, nota2 = 7.0, 9.0;
-média = (nota1 + nota2) / 2;
-escreva("média:", média);
+media = (nota1 + nota2) / 2;
+escreva("média:", media);
 ```
 
 ```saida
@@ -114,7 +114,7 @@ escreva("Área do círculo:", PI * raio * raio);
 ## Nomes
 
 Um nome começa com letra ou `_` e pode ter letras, algarismos e `_`. Acentos
-valem (`preço`, `ação`). Maiúsculas e minúsculas são diferentes: `nota` e
+valem (`preço`, `acao`). Maiúsculas e minúsculas são diferentes: `nota` e
 `Nota` são duas variáveis. O costume é escrever variáveis e funções em
 `camelCase` (`notaFinal`) e classes com a primeira letra maiúscula
 (`ContaCorrente`).

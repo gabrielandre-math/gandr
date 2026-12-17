@@ -1,11 +1,11 @@
-#nível poo
-função executar(falha: lógico) {
+#nivel poo
+funcao executar(falha: logico) {
     tente {
         se falha { falhar novo ErroDeValor("falhou"); }
         escreva("corpo ok");
     } pegue (erro) {
         escreva("pegue: ${erro.mensagem}");
-    } senão {
+    } senao {
         escreva("senão: nenhum erro");
     } finalmente {
         escreva("finalmente sempre roda");

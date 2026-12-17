@@ -1,10 +1,10 @@
-dica[D0010]: `escolha` sem `padrão`
+dica[D0010]: `escolha` sem `padrao`
  --> dica_escolha_sem_padrao.gandr:2:9
   |
-2 | escolha opção {
+2 | escolha opcao {
   |         ^^^^^ um inteiro pode ter valores que nenhum caso cobre; para eles, nada acontece
   |
   = explicação: com valores fora dos casos, o `escolha` não faz nada, e isso costuma passar despercebido
-  = sugestão: acrescente `padrão: ...` para tratar (ou avisar sobre) os outros valores
+  = sugestão: acrescente `padrao: ...` para tratar (ou avisar sobre) os outros valores
   = saiba mais: gandr explicar D0010
 

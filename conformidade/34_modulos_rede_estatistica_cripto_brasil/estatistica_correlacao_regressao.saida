@@ -8,4 +8,4 @@
 1.0
 2.0 [-1.0, 0.0, 1.0]
 [0.0, 0.5, 1.0] [-1.0, 0.0, 1.0]
-estatística.correlação: x tem 3 valores e y tem 2; precisam ter o mesmo tamanho
+estatística.correlacao: x tem 3 valores e y tem 2; precisam ter o mesmo tamanho

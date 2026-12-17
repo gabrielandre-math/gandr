@@ -1,5 +1,5 @@
 // se var e enquanto var desembrulham opcionais e casam padrões
-função procurar(nomes: vetor<texto>, inicial: caractere): texto? {
+funcao procurar(nomes: vetor<texto>, inicial: caractere): texto? {
     para cada n em nomes {
         se n[0] == inicial {
             retorna n;
@@ -12,13 +12,13 @@ var nomes = ["Ana", "Bruno", "Carla"];
 para cada letra em [`B`, `Z`] {
     se var achado = procurar(nomes, letra) {
         escreva("achei", achado, "com", achado.tamanho(), "letras");
-    } senão {
+    } senao {
         escreva("ninguém começa com", letra);
     }
 }
 
 var fila = ["a", "b", "c"];
-função tirar(): texto? {
+funcao tirar(): texto? {
     se fila.vazio() {
         retorna nulo;
     }
@@ -29,14 +29,14 @@ enquanto var item = tirar() {
 }
 
 // com padrões: só entra quando o padrão casa
-enumeração Resultado {
+enumeracao Resultado {
     Ok(valor: inteiro)
     Falha(motivo: texto)
 }
 para cada r em [Resultado.Ok(10), Resultado.Falha("sem rede")] {
     se var Ok(v) = r {
         escreva("valor", v);
-    } senão se var Falha(m) = r {
+    } senao se var Falha(m) = r {
         escreva("falhou:", m);
     }
 }

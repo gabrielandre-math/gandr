@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 classe Senha {
     privado valor: texto = "1234";
 }

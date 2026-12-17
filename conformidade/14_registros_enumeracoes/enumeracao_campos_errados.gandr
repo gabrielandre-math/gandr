@@ -1,8 +1,8 @@
-#nível poo
-enumeração Forma { Círculo(raio: real), Ponto }
-função f(x: Forma): real {
+#nivel poo
+enumeracao Forma { Circulo(raio: real), Ponto }
+funcao f(x: Forma): real {
     escolha x {
-        caso Círculo(r, s): retorna r;
+        caso Circulo(r, s): retorna r;
         caso Ponto: retorna 0;
     }
 }

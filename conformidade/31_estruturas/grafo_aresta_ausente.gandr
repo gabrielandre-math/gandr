@@ -1,4 +1,4 @@
-#nível estruturas
+#nivel estruturas
 // O peso de uma aresta que não existe é o erro E3008.
 importar { Grafo } de estruturas;
 

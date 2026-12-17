@@ -1,30 +1,30 @@
 // Testes parametrizados, pulados e focados (apenas), com os nomes alternativos.
 importar { teste, grupo, afirmar, testeParametrizado, pularTeste, apenasTeste } de testes;
 
-teste.parametrizado("soma", [(1, 2, 3), (2, 2, 4), (5, 5, 11)], função(a, b, esperado) {
+teste.parametrizado("soma", [(1, 2, 3), (2, 2, 4), (5, 5, 11)], funcao(a, b, esperado) {
     afirmar.igual(a + b, esperado);
 });
 
-testeParametrizado("par", [2, 4, 7], função(n) {
+testeParametrizado("par", [2, 4, 7], funcao(n) {
     afirmar.igual(n % 2, 0, "${n} deveria ser par");
 });
 
-teste.pular("ainda não implementado", função() {
+teste.pular("ainda não implementado", funcao() {
     afirmar.erro("não roda");
 });
 
-pularTeste("também pulado", função() {
+pularTeste("também pulado", funcao() {
     afirmar.erro("não roda");
 });
 
-grupo("foco", função() {
-    teste("este não roda por causa do apenas", função() {
+grupo("foco", funcao() {
+    teste("este não roda por causa do apenas", funcao() {
         afirmar.erro("não roda");
     });
-    teste.apenas("só este roda", função() {
+    teste.apenas("só este roda", funcao() {
         afirmar.igual(2 * 2, 4);
     });
-    apenasTeste("e este também", função() {
+    apenasTeste("e este também", funcao() {
         afirmar.igual(3 * 3, 9);
     });
 });

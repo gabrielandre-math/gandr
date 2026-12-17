@@ -1,7 +1,7 @@
-classe HeapMínimo {
+classe HeapMinimo {
     privado a: inteiro[] = [];
 
-    vazio(): lógico {
+    vazio(): logico {
         retorna isto.a.vazio();
     }
 
@@ -18,11 +18,11 @@ classe HeapMínimo {
         }
     }
 
-    removerMínimo(): inteiro {
-        var mínimo = isto.a[0];
-        var último = isto.a.removerÚltimo();
-        se não isto.a.vazio() {
-            isto.a[0] = último;
+    removerMinimo(): inteiro {
+        var minimo = isto.a[0];
+        var ultimo = isto.a.removerUltimo();
+        se nao isto.a.vazio() {
+            isto.a[0] = ultimo;
             var i = 0;
             var n = tamanho(isto.a);
             var descendo = verdadeiro;
@@ -38,27 +38,27 @@ classe HeapMínimo {
                 }
                 se menor == i {
                     descendo = falso;
-                } senão {
+                } senao {
                     isto.a.trocar(i, menor);
                     i = menor;
                 }
             }
         }
-        retorna mínimo;
+        retorna minimo;
     }
 }
 
-var h = novo HeapMínimo();
+var h = novo HeapMinimo();
 var linha = leia();
 enquanto linha != "fim" {
     var p = linha.dividir(" ");
     se p[0] == "insere" {
         h.inserir(inteiro(p[1]));
-    } senão se h.vazio() {
+    } senao se h.vazio() {
         escreva("vazio");
-    } senão se p[0] == "remove" {
-        escreva(h.removerMínimo());
-    } senão {
+    } senao se p[0] == "remove" {
+        escreva(h.removerMinimo());
+    } senao {
         escreva(h.topo());
     }
     linha = leia();

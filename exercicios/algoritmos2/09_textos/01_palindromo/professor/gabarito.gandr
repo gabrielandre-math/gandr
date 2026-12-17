@@ -1,4 +1,4 @@
-var frase = leia().minúsculo().substituir(" ", "");
+var frase = leia().minusculo().substituir(" ", "");
 var ok = verdadeiro;
 var n = tamanho(frase);
 para i em 0..n / 2 {
@@ -6,4 +6,4 @@ para i em 0..n / 2 {
         ok = falso;
     }
 }
-escreva(se ok { "sim" } senão { "não" });
+escreva(se ok { "sim" } senao { "não" });

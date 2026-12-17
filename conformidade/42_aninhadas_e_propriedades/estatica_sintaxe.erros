@@ -1,7 +1,7 @@
-erro[E1010]: enumeração não pode ser estática
+erro[E1010]: enumeracao não pode ser estatica
  --> estatica_sintaxe.gandr:3:1
   |
-3 | estático enumeração Cor { A, B }
+3 | estatico enumeracao Cor { A, B }
   | ^^^^^^^^^^^^^^^^^^^ só classes podem ser estáticas
   |
   = saiba mais: gandr explicar E1010
@@ -9,7 +9,7 @@ erro[E1010]: enumeração não pode ser estática
 erro[E1010]: uma classe estática não pode ser final
  --> estatica_sintaxe.gandr:4:1
   |
-4 | estático classe final Util { }
+4 | estatico classe final Util { }
   | ^^^^^^^^^^^^^^^^^^^^^ estática já não cria objetos nem tem filhas
   |
   = sugestão: tire `final`
@@ -18,16 +18,16 @@ erro[E1010]: uma classe estática não pode ser final
 erro[E1010]: uma classe estática não pode ser abstrata
  --> estatica_sintaxe.gandr:5:1
   |
-5 | estático abstrata classe Base { }
+5 | estatico abstrata classe Base { }
   | ^^^^^^^^^^^^^^^^^^^^^^^^ estática já não cria objetos nem tem filhas
   |
   = sugestão: tire `abstrata`
   = saiba mais: gandr explicar E1010
 
-erro[E1010]: registro não pode ser estático
+erro[E1010]: registro não pode ser estatico
  --> estatica_sintaxe.gandr:6:1
   |
-6 | estático registro Ponto { x: real; }
+6 | estatico registro Ponto { x: real; }
   | ^^^^^^^^^^^^^^^^^ só classes podem ser estáticas
   |
   = saiba mais: gandr explicar E1010

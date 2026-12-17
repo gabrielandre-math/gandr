@@ -1,8 +1,8 @@
 // Funções de bibliotecas em C: o modo isolado (corretor, testes) recusa
 // sempre, mesmo que o programa esteja certo.
 externo "m" {
-    função cos(x: real): real;
-    função pow(base: real, expoente: real): real;
+    funcao cos(x: real): real;
+    funcao pow(base: real, expoente: real): real;
 }
 
 escreva(cos(0.0));

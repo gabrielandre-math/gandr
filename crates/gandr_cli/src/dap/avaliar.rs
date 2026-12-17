@@ -66,7 +66,7 @@ pub fn de_visto(v: &Visto) -> Val {
                 .parse()
                 .map(Val::Real)
                 .unwrap_or_else(|_| Val::Outro(texto.clone(), tipo.to_string())),
-            "lógico" => Val::Logico(texto == "verdadeiro"),
+            "logico" => Val::Logico(texto == "verdadeiro"),
             "nulo" => Val::Nulo,
             "texto" => Val::Texto(sem_aspas(texto, '"')),
             "caractere" => sem_aspas(texto, '\'')

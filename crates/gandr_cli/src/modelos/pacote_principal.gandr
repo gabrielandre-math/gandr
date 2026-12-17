@@ -3,6 +3,6 @@
 // submódulos: `importar { x } de "<<nome>>/outro"` carrega outro.gandr.
 
 /// Uma saudação para `nome`.
-exportar função saudação(nome: texto): texto {
+exportar funcao saudacao(nome: texto): texto {
     retorna "Olá, ${nome}!";
 }

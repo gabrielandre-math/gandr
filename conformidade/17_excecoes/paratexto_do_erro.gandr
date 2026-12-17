@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 tente {
     falhar novo ErroDeValor("idade negativa");
 } pegue (erro) {

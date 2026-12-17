@@ -20,7 +20,7 @@ enquanto verdadeiro {
 escreva(n);
 
 // de 1 a 10, sem os múltiplos de 3
-para i de 1 até 10 {
+para i de 1 ate 10 {
     se i % 3 == 0 {
         continua;
     }
@@ -40,8 +40,8 @@ Um `sustar` sozinho sai só do laço mais de dentro. Para sair dos dois, dê um
 nome ao laço de fora e use `sustar nome`:
 
 ```gandr
-externo: para i de 1 até 9 {
-    para j de 1 até 9 {
+externo: para i de 1 ate 9 {
+    para j de 1 ate 9 {
         se i * j == 42 {
             escreva("achei:", i, "x", j);
             sustar externo;
@@ -88,7 +88,7 @@ Quem vem de outras linguagens escreve `break`. O gandr. aponta a palavra
 certa:
 
 ```gandr erro
-para i de 1 até 3 {
+para i de 1 ate 3 {
     break;
 }
 ```

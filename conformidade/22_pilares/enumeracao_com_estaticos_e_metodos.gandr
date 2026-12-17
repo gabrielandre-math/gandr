@@ -1,16 +1,16 @@
-#nível poo
-enumeração Planeta {
-    Mercúrio, Terra, Júpiter
+#nivel poo
+enumeracao Planeta {
+    Mercurio, Terra, Jupiter
 
     gravidade(): real {
         escolha isto {
-            caso Planeta.Mercúrio: retorna 3.7;
+            caso Planeta.Mercurio: retorna 3.7;
             caso Planeta.Terra: retorna 9.8;
-            caso Planeta.Júpiter: retorna 24.8;
+            caso Planeta.Jupiter: retorna 24.8;
         }
     }
     pesoDe(massa: real): real { retorna massa * isto.gravidade(); }
 }
-para p em [Planeta.Mercúrio, Planeta.Terra, Planeta.Júpiter] {
+para p em [Planeta.Mercurio, Planeta.Terra, Planeta.Jupiter] {
     escreva("${p}: ${p.pesoDe(10)} N");
 }

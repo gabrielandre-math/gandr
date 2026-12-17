@@ -8,13 +8,13 @@ aviso[W0110]: este `se var` sempre casa
   = sugestão: para só dar um nome ao valor, use `var`
   = saiba mais: gandr explicar W0110
 
-erro[E2037]: `Círculo` tem 1 campo(s), mas o padrão dá 2
+erro[E2037]: `Circulo` tem 1 campo(s), mas o padrão dá 2
   --> se_var_erros.gandr:11:8
    |
-11 | se var Círculo(r, s) = f {
+11 | se var Circulo(r, s) = f {
    |        ^^^^^^^ quantidade de campos
    |
-   = sugestão: escreva `Círculo(raio)` ou dê os campos pelo nome: `Círculo(raio: ...)`
+   = sugestão: escreva `Circulo(raio)` ou dê os campos pelo nome: `Circulo(raio: ...)`
    = saiba mais: gandr explicar E2037
 
 erro[E2037]: o padrão é um vetor, mas o valor é inteiro
@@ -25,13 +25,13 @@ erro[E2037]: o padrão é um vetor, mas o valor é inteiro
    |
    = saiba mais: gandr explicar E2037
 
-erro[E2009]: a variante `Círculo` não tem o campo `lado`
+erro[E2009]: a variante `Circulo` não tem o campo `lado`
   --> se_var_erros.gandr:18:15
    |
 18 |     escreva(f.lado);
    |               ^^^^ campo desconhecido
    |
-   = nota: campos de `Círculo`: raio
+   = nota: campos de `Circulo`: raio
    = saiba mais: gandr explicar E2009
 
 erro[E2009]: os campos de uma variante de `Forma` são lidos com `escolha`
@@ -40,6 +40,6 @@ erro[E2009]: os campos de uma variante de `Forma` são lidos com `escolha`
 20 | escreva(f.raio);
    |           ^^^^ campo de variante
    |
-   = sugestão: por exemplo `escolha forma { caso Círculo(r): ... }`, ou teste antes com `se forma é Círculo { ... }`
+   = sugestão: por exemplo `escolha forma { caso Circulo(r): ... }`, ou teste antes com `se forma é Circulo { ... }`
    = saiba mais: gandr explicar E2009
 

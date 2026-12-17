@@ -1,5 +1,5 @@
 // espera: saída diferente da esperada, na linha 2: esperava "14,00", veio "7,00"
-classe Retângulo {
+classe Retangulo {
     largura: real;
     altura: real;
 
@@ -8,15 +8,15 @@ classe Retângulo {
         isto.altura = altura;
     }
 
-    área(): real {
+    area(): real {
         retorna isto.largura * isto.altura;
     }
 
-    perímetro(): real {
+    perimetro(): real {
         retorna isto.largura + isto.altura;
     }
 }
 
-var r = novo Retângulo(leia.real(), leia.real());
-escreva("${r.área():.2}");
-escreva("${r.perímetro():.2}");
+var r = novo Retangulo(leia.real(), leia.real());
+escreva("${r.area():.2}");
+escreva("${r.perimetro():.2}");

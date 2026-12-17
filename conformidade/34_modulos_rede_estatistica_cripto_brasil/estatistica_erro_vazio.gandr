@@ -1,4 +1,4 @@
 // A variância amostral de um valor só divide por zero: é recusada.
-importar estatística;
-escreva(estatística.variância([5], população: verdadeiro));
-escreva(estatística.variância([5]));
+importar estatistica;
+escreva(estatistica.variancia([5], populacao: verdadeiro));
+escreva(estatistica.variancia([5]));

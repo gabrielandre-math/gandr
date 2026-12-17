@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 classe Contador {
     valor: inteiro = 0;
     incrementar() { isto.valor += 1; }

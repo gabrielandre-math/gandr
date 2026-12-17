@@ -276,7 +276,7 @@ fn tipo_do_valor(e: &Expr) -> Option<String> {
         ExprK::Inteiro(_) => Some("inteiro".into()),
         ExprK::Real(_) => Some("real".into()),
         ExprK::Texto(_) | ExprK::Interpolacao(_) => Some("texto".into()),
-        ExprK::Logico(_) => Some("lógico".into()),
+        ExprK::Logico(_) => Some("logico".into()),
         ExprK::Caractere(_) => Some("caractere".into()),
         ExprK::Novo { classe, tipos, .. } => {
             if tipos.is_empty() {

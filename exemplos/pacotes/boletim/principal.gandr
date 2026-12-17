@@ -2,7 +2,7 @@
 // importar { média, situação } de "boletim"
 
 /// A média aritmética das notas (0 se a lista estiver vazia).
-exportar função média(notas: real[]): real {
+exportar funcao media(notas: real[]): real {
     se tamanho(notas) == 0 {
         retorna 0.0;
     }
@@ -14,7 +14,7 @@ exportar função média(notas: real[]): real {
 }
 
 /// "aprovado" com média 7 ou mais, "recuperação" de 5 a 7, senão "reprovado".
-exportar função situação(m: real): texto {
+exportar funcao situacao(m: real): texto {
     se m >= 7.0 {
         retorna "aprovado";
     }

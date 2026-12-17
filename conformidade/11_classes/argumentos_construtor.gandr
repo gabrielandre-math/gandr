@@ -1,7 +1,7 @@
-#nível poo
+#nivel poo
 classe Livro {
-    título: texto;
-    construtor(título: texto) { isto.título = título; }
+    titulo: texto;
+    construtor(titulo: texto) { isto.titulo = titulo; }
 }
 var l = novo Livro();
 escreva(l);

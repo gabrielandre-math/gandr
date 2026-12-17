@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 classe Cofre {
     moedas: inteiro = 0;
     guardar(n: inteiro) { isto.moedas += n; }

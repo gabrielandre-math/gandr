@@ -1,11 +1,11 @@
 // `nunca`: a função não volta para quem chamou.
-função falhe(msg: texto): nunca {
+funcao falhe(msg: texto): nunca {
     falhar Erro(msg);
 }
 
 // depois de uma chamada `nunca`, o resto do bloco não roda: a função não
 // precisa de `retorna` no fim
-função sinal(n: inteiro): texto {
+funcao sinal(n: inteiro): texto {
     se n > 0 { retorna "positivo"; }
     se n < 0 { retorna "negativo"; }
     falhe("zero não tem sinal");
@@ -18,7 +18,7 @@ tente {
 }
 
 // um laço sem fim também conta
-função servidor(): nunca {
+funcao servidor(): nunca {
     var n = 0;
     enquanto verdadeiro {
         n += 1;

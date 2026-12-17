@@ -5,6 +5,6 @@ erro[E3016]: estouro de decimal: o resultado passa de 28 dígitos
   |         ^^^^^^^^^ o erro aconteceu aqui
   |
   = explicação: um decimal guarda até 28 dígitos exatos; as casas depois da vírgula são arredondadas, mas a parte inteira não pode ser cortada
-  = sugestão: para números inteiros maiores use inteiroGrande; para valores aproximados use real
+  = sugestão: para numeros inteiros maiores use inteiroGrande; para valores aproximados use real
   = saiba mais: gandr explicar E3016
 

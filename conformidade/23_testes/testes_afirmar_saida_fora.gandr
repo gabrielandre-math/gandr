@@ -1,6 +1,6 @@
 // afirmar.saída roda outro programa: só funciona em `gandr testar`.
 importar { teste, afirmar } de testes;
 
-teste("saída de outro programa", função() {
-    afirmar.saída("ola.gandr", "", "Olá, mundo!\n");
+teste("saída de outro programa", funcao() {
+    afirmar.saida("ola.gandr", "", "Olá, mundo!\n");
 });

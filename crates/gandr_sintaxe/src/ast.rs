@@ -634,9 +634,9 @@ impl TipoClasse {
             TipoClasse::Classe => "classe",
             TipoClasse::Interface => "interface",
             TipoClasse::Registro => "registro",
-            TipoClasse::Enumeracao => "enumeração",
+            TipoClasse::Enumeracao => "enumeracao",
             TipoClasse::Mescla => "mescla",
-            TipoClasse::Extensao => "extensão",
+            TipoClasse::Extensao => "extensao",
         }
     }
 }
@@ -651,7 +651,7 @@ pub enum Visibilidade {
 impl Visibilidade {
     pub fn nome(self) -> &'static str {
         match self {
-            Visibilidade::Publico => "público",
+            Visibilidade::Publico => "publico",
             Visibilidade::Protegido => "protegido",
             Visibilidade::Privado => "privado",
         }
@@ -832,7 +832,7 @@ impl OpCmp {
             OpCmp::MaiorIgual => ">=",
             OpCmp::Em => "em",
             OpCmp::NaoEm => "não em",
-            OpCmp::Contem => "contém",
+            OpCmp::Contem => "contem",
             OpCmp::NaoContem => "não contém",
         }
     }

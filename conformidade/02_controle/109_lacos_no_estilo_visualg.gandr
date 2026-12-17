@@ -1,6 +1,6 @@
 // Os laços também aceitam o estilo do VisuAlg, com ou sem acento.
 var soma = 0;
-para i de 1 até 10 passo 3 faça
+para i de 1 ate 10 passo 3 faca
     soma = soma + i;
 fimpara
 escreva("soma: ${soma}");
@@ -10,7 +10,7 @@ para i de 3 ate 1 passo -1 faca
 fimpara
 
 var n = 3;
-enquanto n > 0 faça
+enquanto n > 0 faca
     escreva("n = ${n}");
     n--;
 fimenquanto
@@ -18,7 +18,7 @@ fimenquanto
 var tentativas = 0;
 repita
     tentativas++;
-até tentativas == 2;
+ate tentativas == 2;
 escreva("tentativas: ${tentativas}");
 
 // chaves e palavras podem conviver no mesmo programa

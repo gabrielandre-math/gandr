@@ -1036,8 +1036,8 @@ const NAO_CASO: &[&str] = &[
     "igual",
     "hash",
     "iterador",
-    "temPróximo",
-    "próximo",
+    "temProximo",
+    "proximo",
 ];
 
 fn maiuscula(s: &str) -> String {

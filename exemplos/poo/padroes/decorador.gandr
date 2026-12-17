@@ -1,14 +1,14 @@
 // Padrão Decorador: acrescenta comportamento embrulhando o objeto, sem herança em cascata.
-#nível poo
+#nivel poo
 
 interface Bebida {
-    descrição(): texto;
-    preço(): real;
+    descricao(): texto;
+    preco(): real;
 }
 
-classe Café implementa Bebida {
-    descrição(): texto { retorna "café"; }
-    preço(): real { retorna 5; }
+classe Cafe implementa Bebida {
+    descricao(): texto { retorna "café"; }
+    preco(): real { retorna 5; }
 }
 
 classe abstrata Adicional implementa Bebida {
@@ -17,16 +17,16 @@ classe abstrata Adicional implementa Bebida {
 }
 
 classe Leite herda Adicional {
-    descrição(): texto { retorna isto.base.descrição() + " com leite"; }
-    preço(): real { retorna isto.base.preço() + 1.5; }
+    descricao(): texto { retorna isto.base.descricao() + " com leite"; }
+    preco(): real { retorna isto.base.preco() + 1.5; }
 }
 
 classe Chantilly herda Adicional {
-    descrição(): texto { retorna isto.base.descrição() + " e chantilly"; }
-    preço(): real { retorna isto.base.preço() + 2.25; }
+    descricao(): texto { retorna isto.base.descricao() + " e chantilly"; }
+    preco(): real { retorna isto.base.preco() + 2.25; }
 }
 
-var pedido: Bebida = novo Chantilly(novo Leite(novo Café()));
-escreva("${pedido.descrição()}: R$ ${pedido.preço()}");
-var duplo: Bebida = novo Leite(novo Leite(novo Café()));
-escreva("${duplo.descrição()}: R$ ${duplo.preço()}");
+var pedido: Bebida = novo Chantilly(novo Leite(novo Cafe()));
+escreva("${pedido.descricao()}: R$ ${pedido.preco()}");
+var duplo: Bebida = novo Leite(novo Leite(novo Cafe()));
+escreva("${duplo.descricao()}: R$ ${duplo.preco()}");

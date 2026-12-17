@@ -4,6 +4,6 @@ erro[E2050]: a importação dinâmica não faz parte de Programação Orientada 
 2 | var _m = importar("_modulos/saudacao");
   |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ recurso de o nível completo
   |
-  = explicação: o arquivo declara `#nível poo`; a importação dinâmica existe no Gandr e faz parte de o nível completo
+  = explicação: o arquivo declara `#nivel poo`; a importação dinâmica existe no Gandr e faz parte de o nível completo
   = saiba mais: gandr explicar E2050
 

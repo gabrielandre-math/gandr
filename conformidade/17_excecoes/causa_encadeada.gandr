@@ -1,13 +1,13 @@
-#nível poo
-função lerConfiguração(t: texto): inteiro {
+#nivel poo
+funcao lerConfiguracao(t: texto): inteiro {
     tente {
         retorna inteiro(t);
-    } pegue (erro: ErroDeConversão) {
+    } pegue (erro: ErroDeConversao) {
         falhar novo ErroDeValor("configuração inválida", erro);
     }
 }
 tente {
-    lerConfiguração("abc");
+    lerConfiguracao("abc");
 } pegue (erro) {
     escreva(erro.mensagem);
     escreva(erro.causa != nulo);

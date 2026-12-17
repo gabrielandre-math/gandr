@@ -21,7 +21,7 @@ escreva(copia);
 escreva(par);
 
 // dicionário que contém a si mesmo
-var d: dicionário<texto, qualquer> = {"n": 1};
+var d: dicionario<texto, qualquer> = {"n": 1};
 d["eu"] = d;
 var copiaD = clonar(d);
 escreva(copiaD);

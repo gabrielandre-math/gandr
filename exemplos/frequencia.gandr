@@ -1,8 +1,8 @@
 // Dicionários: contar palavras de uma frase.
-#nível algoritmos2
+#nivel algoritmos2
 
 var frase = "o tempo perguntou ao tempo quanto tempo o tempo tem";
-var contagem: dicionário<texto, inteiro> = {:};
+var contagem: dicionario<texto, inteiro> = {:};
 para cada palavra em frase.dividir() {
     contagem[palavra] = contagem.obter(palavra, 0) + 1;
 }

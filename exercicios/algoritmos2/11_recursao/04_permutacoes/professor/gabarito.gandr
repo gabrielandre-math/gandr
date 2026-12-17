@@ -1,8 +1,8 @@
-var saída: texto[] = [];
+var saida: texto[] = [];
 
-função permutar(prefixo: texto, resto: texto) {
+funcao permutar(prefixo: texto, resto: texto) {
     se resto.vazio() {
-        saída.adicionar(prefixo);
+        saida.adicionar(prefixo);
         retorna;
     }
     para i em 0..tamanho(resto) {
@@ -12,7 +12,7 @@ função permutar(prefixo: texto, resto: texto) {
 }
 
 permutar("", leia());
-saída.ordenar();
-para cada p em saída {
+saida.ordenar();
+para cada p em saida {
     escreva(p);
 }

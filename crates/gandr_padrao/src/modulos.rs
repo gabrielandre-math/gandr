@@ -299,7 +299,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             let itens = vetor(a, 0)?.borrow().to_vec();
             conjunto_com(vm, itens)
         },
-        "aleatório.embaralhar" => |vm, a| {
+        "aleatorio.embaralhar" => |vm, a| {
             let v = vetor(a, 0)?;
             let n = v.borrow().len();
             for i in (1..n).rev() {
@@ -308,10 +308,10 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             }
             Ok(Valor::Nulo)
         },
-        "matemática.pi" => |_, _| Ok(Valor::Real(std::f64::consts::PI)),
-        "matemática.e" => |_, _| Ok(Valor::Real(std::f64::consts::E)),
-        "matemática.infinito" => |_, _| Ok(Valor::Real(f64::INFINITY)),
-        "matemática.raiz" => |_, a| {
+        "matematica.pi" => |_, _| Ok(Valor::Real(std::f64::consts::PI)),
+        "matematica.e" => |_, _| Ok(Valor::Real(std::f64::consts::E)),
+        "matematica.infinito" => |_, _| Ok(Valor::Real(f64::INFINITY)),
+        "matematica.raiz" => |_, a| {
             let x = real(a, 0)?;
             if x < 0.0 {
                 return Err(ErroExec::novo(
@@ -321,31 +321,31 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             }
             Ok(Valor::Real(x.sqrt()))
         },
-        "matemática.potência" => |_, a| real_ou_erro(real(a, 0)?.powf(real(a, 1)?), "potência"),
-        "matemática.seno" => |_, a| Ok(Valor::Real(real(a, 0)?.sin())),
-        "matemática.cosseno" => |_, a| Ok(Valor::Real(real(a, 0)?.cos())),
-        "matemática.tangente" => |_, a| Ok(Valor::Real(real(a, 0)?.tan())),
-        "matemática.arcoSeno" => |_, a| real_ou_erro(real(a, 0)?.asin(), "arcoSeno"),
-        "matemática.arcoCosseno" => |_, a| real_ou_erro(real(a, 0)?.acos(), "arcoCosseno"),
-        "matemática.arcoTangente" => |_, a| Ok(Valor::Real(real(a, 0)?.atan())),
-        "matemática.arcoTangente2" => |_, a| Ok(Valor::Real(real(a, 0)?.atan2(real(a, 1)?))),
-        "matemática.log" => |_, a| real_ou_erro(real(a, 0)?.ln(), "log"),
-        "matemática.log10" => |_, a| real_ou_erro(real(a, 0)?.log10(), "log10"),
-        "matemática.log2" => |_, a| real_ou_erro(real(a, 0)?.log2(), "log2"),
-        "matemática.exp" => |_, a| Ok(Valor::Real(real(a, 0)?.exp())),
-        "matemática.piso" => |_, a| {
+        "matematica.potencia" => |_, a| real_ou_erro(real(a, 0)?.powf(real(a, 1)?), "potencia"),
+        "matematica.seno" => |_, a| Ok(Valor::Real(real(a, 0)?.sin())),
+        "matematica.cosseno" => |_, a| Ok(Valor::Real(real(a, 0)?.cos())),
+        "matematica.tangente" => |_, a| Ok(Valor::Real(real(a, 0)?.tan())),
+        "matematica.arcoSeno" => |_, a| real_ou_erro(real(a, 0)?.asin(), "arcoSeno"),
+        "matematica.arcoCosseno" => |_, a| real_ou_erro(real(a, 0)?.acos(), "arcoCosseno"),
+        "matematica.arcoTangente" => |_, a| Ok(Valor::Real(real(a, 0)?.atan())),
+        "matematica.arcoTangente2" => |_, a| Ok(Valor::Real(real(a, 0)?.atan2(real(a, 1)?))),
+        "matematica.log" => |_, a| real_ou_erro(real(a, 0)?.ln(), "log"),
+        "matematica.log10" => |_, a| real_ou_erro(real(a, 0)?.log10(), "log10"),
+        "matematica.log2" => |_, a| real_ou_erro(real(a, 0)?.log2(), "log2"),
+        "matematica.exp" => |_, a| Ok(Valor::Real(real(a, 0)?.exp())),
+        "matematica.piso" => |_, a| {
             Ok(Valor::Inteiro(crate::para_inteiro(
                 real(a, 0)?.floor(),
                 "piso",
             )?))
         },
-        "matemática.teto" => |_, a| {
+        "matematica.teto" => |_, a| {
             Ok(Valor::Inteiro(crate::para_inteiro(
                 real(a, 0)?.ceil(),
                 "teto",
             )?))
         },
-        "matemática.arredondar" => |_, a| {
+        "matematica.arredondar" => |_, a| {
             let x = real(a, 0)?;
             let casas = arg(a, 1)
                 .map(|_| int(a, 1))
@@ -355,11 +355,11 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             let f = 10f64.powi(casas as i32);
             Ok(Valor::Real((x * f).round() / f))
         },
-        "matemática.absoluto" => |_, a| Ok(Valor::Real(real(a, 0)?.abs())),
-        "matemática.radianos" => |_, a| Ok(Valor::Real(real(a, 0)?.to_radians())),
-        "matemática.graus" => |_, a| Ok(Valor::Real(real(a, 0)?.to_degrees())),
-        "matemática.mdc" => |_, a| Ok(Valor::Inteiro(mdc(int(a, 0)?, int(a, 1)?))),
-        "matemática.mmc" => |_, a| {
+        "matematica.absoluto" => |_, a| Ok(Valor::Real(real(a, 0)?.abs())),
+        "matematica.radianos" => |_, a| Ok(Valor::Real(real(a, 0)?.to_radians())),
+        "matematica.graus" => |_, a| Ok(Valor::Real(real(a, 0)?.to_degrees())),
+        "matematica.mdc" => |_, a| Ok(Valor::Inteiro(mdc(int(a, 0)?, int(a, 1)?))),
+        "matematica.mmc" => |_, a| {
             let (x, y) = (int(a, 0)?, int(a, 1)?);
             if x == 0 || y == 0 {
                 return Ok(Valor::Inteiro(0));
@@ -369,7 +369,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
                 .map(|n| Valor::Inteiro(n.abs()))
                 .ok_or_else(gandr_vm::estouro)
         },
-        "matemática.fatorial" => |_, a| {
+        "matematica.fatorial" => |_, a| {
             let n = int(a, 0)?;
             if n < 0 {
                 return Err(ErroExec::novo("E3012", "fatorial de número negativo"));
@@ -427,7 +427,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             let c = arg(a, 0).map(|_| int(a, 0)).transpose()?.unwrap_or(0);
             Err(ErroExec::novo("E0000", c.to_string()))
         },
-        "sistema.variável" => |vm, a| {
+        "sistema.variavel" => |vm, a| {
             Ok(vm
                 .ambiente
                 .variavel(&texto(a, 0)?)
@@ -504,35 +504,35 @@ pub(crate) fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             let r = d.borrow_mut().remover(&k).is_some();
             Ok(Valor::Logico(r))
         },
-        (Conjunto, "contém") => |vm, a| {
+        (Conjunto, "contem") => |vm, a| {
             let d = conjunto_arg(a, 0)?;
             Ok(Valor::Logico(
                 vm.dic_contem(&d, a.get(1).unwrap_or(&Valor::Nulo))?,
             ))
         },
-        (Conjunto, "união") => |vm, a| {
+        (Conjunto, "uniao") => |vm, a| {
             let (x, y) = (conjunto_arg(a, 0)?, conjunto_arg(a, 1)?);
             let mut itens = itens_de(&x);
             itens.extend(itens_de(&y));
             conjunto_com(vm, itens)
         },
-        (Conjunto, "interseção") => |vm, a| {
+        (Conjunto, "intersecao") => |vm, a| {
             let (x, y) = (conjunto_arg(a, 0)?, conjunto_arg(a, 1)?);
             let itens = filtrar(vm, &x, &y, true)?;
             conjunto_com(vm, itens)
         },
-        (Conjunto, "diferença") => |vm, a| {
+        (Conjunto, "diferenca") => |vm, a| {
             let (x, y) = (conjunto_arg(a, 0)?, conjunto_arg(a, 1)?);
             let itens = filtrar(vm, &x, &y, false)?;
             conjunto_com(vm, itens)
         },
-        (Conjunto, "diferençaSimétrica") => |vm, a| {
+        (Conjunto, "diferencaSimetrica") => |vm, a| {
             let (x, y) = (conjunto_arg(a, 0)?, conjunto_arg(a, 1)?);
             let mut itens = filtrar(vm, &x, &y, false)?;
             itens.extend(filtrar(vm, &y, &x, false)?);
             conjunto_com(vm, itens)
         },
-        (Conjunto, "éSubconjunto") => |vm, a| {
+        (Conjunto, "eSubconjunto") => |vm, a| {
             let (x, y) = (conjunto_arg(a, 0)?, conjunto_arg(a, 1)?);
             let fora = filtrar(vm, &x, &y, false)?;
             Ok(Valor::Logico(fora.is_empty()))

@@ -1,55 +1,55 @@
 // espera: saída diferente da esperada, na linha 1: esperava "3", veio "4"
-classe Nó {
+classe No {
     valor: inteiro;
-    esquerda: Nó? = nulo;
-    direita: Nó? = nulo;
+    esquerda: No? = nulo;
+    direita: No? = nulo;
 
     construtor(valor: inteiro) {
         isto.valor = valor;
     }
 }
 
-função inserir(n: Nó?, x: inteiro): Nó {
-    se var nó = n {
-        se x < nó.valor {
-            nó.esquerda = inserir(nó.esquerda, x);
-        } senão se x > nó.valor {
-            nó.direita = inserir(nó.direita, x);
+funcao inserir(n: No?, x: inteiro): No {
+    se var no = n {
+        se x < no.valor {
+            no.esquerda = inserir(no.esquerda, x);
+        } senao se x > no.valor {
+            no.direita = inserir(no.direita, x);
         }
-        retorna nó;
+        retorna no;
     }
-    retorna novo Nó(x);
+    retorna novo No(x);
 }
 
-função altura(n: Nó?): inteiro {
-    se var nó = n {
-        retorna 1 + máximo(altura(nó.esquerda), altura(nó.direita));
+funcao altura(n: No?): inteiro {
+    se var no = n {
+        retorna 1 + maximo(altura(no.esquerda), altura(no.direita));
     }
     retorna 0;
 }
 
-função folhas(n: Nó?): inteiro {
-    se var nó = n {
-        se nó.esquerda == nulo e nó.direita == nulo {
+funcao folhas(n: No?): inteiro {
+    se var no = n {
+        se no.esquerda == nulo e no.direita == nulo {
             retorna 1;
         }
-        retorna folhas(nó.esquerda) + folhas(nó.direita);
+        retorna folhas(no.esquerda) + folhas(no.direita);
     }
     retorna 0;
 }
 
-função umFilho(n: Nó?): inteiro {
-    se var nó = n {
-        var aqui = se (nó.esquerda == nulo) != (nó.direita == nulo) { 1 } senão { 0 };
-        retorna aqui + umFilho(nó.esquerda) + umFilho(nó.direita);
+funcao umFilho(n: No?): inteiro {
+    se var no = n {
+        var aqui = se (no.esquerda == nulo) != (no.direita == nulo) { 1 } senao { 0 };
+        retorna aqui + umFilho(no.esquerda) + umFilho(no.direita);
     }
     retorna 0;
 }
 
-var árvore: Nó? = nulo;
+var arvore: No? = nulo;
 para cada x em leia().dividir(" ").mapear(s => inteiro(s)) {
-    árvore = inserir(árvore, x);
+    arvore = inserir(arvore, x);
 }
-escreva(altura(árvore));
-escreva(folhas(árvore));
-escreva(umFilho(árvore));
+escreva(altura(arvore));
+escreva(folhas(arvore));
+escreva(umFilho(arvore));

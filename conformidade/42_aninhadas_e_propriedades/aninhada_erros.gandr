@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 // Um tipo aninhado privado só existe dentro da classe de fora.
 classe Pilha {
     privado classe No {

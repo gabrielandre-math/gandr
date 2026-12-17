@@ -1,16 +1,16 @@
-#nível poo
+#nivel poo
 classe SerVivo {
-    respira(): lógico { retorna verdadeiro; }
+    respira(): logico { retorna verdadeiro; }
 }
 classe Animal herda SerVivo {
-    move(): lógico { retorna verdadeiro; }
+    move(): logico { retorna verdadeiro; }
 }
-classe Mamífero herda Animal {
-    mama(): lógico { retorna verdadeiro; }
+classe Mamifero herda Animal {
+    mama(): logico { retorna verdadeiro; }
 }
-classe Baleia herda Mamífero {
+classe Baleia herda Mamifero {
     @sobrescreve
-    move(): lógico { retorna verdadeiro; }
+    move(): logico { retorna verdadeiro; }
     nada(): texto { retorna "nadando"; }
 }
 var b = novo Baleia();

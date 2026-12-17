@@ -1,5 +1,5 @@
 var frase = "o rato roeu a roupa do rei de roma o rato fugiu";
-var contagem: dicionário<texto, inteiro> = {:};
+var contagem: dicionario<texto, inteiro> = {:};
 para cada palavra em frase.dividir(" ") {
     contagem[palavra] = contagem.obter(palavra, 0) + 1;
 }

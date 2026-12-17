@@ -8,19 +8,19 @@ livro: 06-funcoes
 Testar é escrever, em código, o que a função deveria fazer, e deixar o
 computador conferir sempre que algo mudar.
 
-## `asserção`
+## `assercao`
 
 A forma mais simples: uma condição que precisa ser verdadeira. Se não for, o
 programa para com a mensagem.
 
 ```gandr erro
-função média(v: real[]): real {
-    asserção tamanho(v) > 0, "média de vetor vazio";
+funcao media(v: real[]): real {
+    assercao tamanho(v) > 0, "média de vetor vazio";
     retorna somar(v) / tamanho(v);
 }
 
-escreva(média([7.0, 8.0]));
-escreva(média([]));
+escreva(media([7.0, 8.0]));
+escreva(media([]));
 ```
 
 ```erro
@@ -47,8 +47,8 @@ vira um teste que `gandr testar` confere.
 /// @exemplo
 /// escreva(maior(3, 8))
 /// => 8
-função maior(a: inteiro, b: inteiro): inteiro {
-    retorna se a > b { a } senão { b };
+funcao maior(a: inteiro, b: inteiro): inteiro {
+    retorna se a > b { a } senao { b };
 }
 
 escreva(maior(10, 4));
@@ -102,6 +102,6 @@ marca cada teste em verde ou vermelho.
 | `afirmar.igual(a, b)` | `a == b`, comparando vetores e registros pelo conteúdo |
 | `afirmar.diferente(a, b)` | `a != b` |
 | `afirmar.verdadeiro(x)`, `afirmar.falso(x)` | o lógico esperado |
-| `afirmar.aproximado(a, b, tolerância: t)` | reais próximos |
-| `afirmar.contém(coleção, x)` | `x` está na coleção |
-| `afirmar.lança(Tipo, f)` | chamar `f` falha com o tipo de erro |
+| `afirmar.aproximado(a, b, tolerancia: t)` | reais próximos |
+| `afirmar.contem(colecao, x)` | `x` está na coleção |
+| `afirmar.lanca(Tipo, f)` | chamar `f` falha com o tipo de erro |

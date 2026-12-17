@@ -1,3 +1,3 @@
-#nível algoritmos1
-importar { áreaCírculo } de "_modulos/geometria";
-escreva(áreaCírculo(1));
+#nivel algoritmos1
+importar { areaCirculo } de "_modulos/geometria";
+escreva(areaCirculo(1));

@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 classe Arquivo {
     finalizar() { escreva("arquivo fechado mesmo com erro"); }
     ler(): texto { falhar novo ErroDeArquivo("disco cheio"); }

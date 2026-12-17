@@ -28,25 +28,25 @@ classe Boletim {
         isto.notas = notas;
     }
 
-    média(): real {
+    media(): real {
         retorna somar(isto.notas) / tamanho(isto.notas);
     }
 }
 
-classe RegraDeAprovação {
-    situação(b: Boletim): texto {
-        retorna se b.média() >= 7 { "aprovado" } senão { "reprovado" };
+classe RegraDeAprovacao {
+    situacao(b: Boletim): texto {
+        retorna se b.media() >= 7 { "aprovado" } senao { "reprovado" };
     }
 }
 
 classe FormatadorDeBoletim {
-    formatar(aluno: texto, b: Boletim, regra: RegraDeAprovação): texto {
-        retorna "${aluno}: média ${b.média():.1} (${regra.situação(b)})";
+    formatar(aluno: texto, b: Boletim, regra: RegraDeAprovacao): texto {
+        retorna "${aluno}: média ${b.media():.1} (${regra.situacao(b)})";
     }
 }
 
 var b = novo Boletim([8.0, 6.5, 9.0]);
-escreva(novo FormatadorDeBoletim().formatar("Ana", b, novo RegraDeAprovação()));
+escreva(novo FormatadorDeBoletim().formatar("Ana", b, novo RegraDeAprovacao()));
 ```
 
 ```saida
@@ -62,15 +62,15 @@ A violação típica é um `escolha` sobre o tipo:
 
 ```gandr
 // violação: para cada forma nova, esta função precisa ser editada
-função áreaRuim(tipo: texto, medida: real): real {
+funcao areaRuim(tipo: texto, medida: real): real {
     escolha tipo {
         caso "quadrado": retorna medida * medida;
         caso "círculo": retorna 3.14159 * medida * medida;
-        padrão: retorna 0;
+        padrao: retorna 0;
     }
 }
 
-escreva(áreaRuim("quadrado", 2));
+escreva(areaRuim("quadrado", 2));
 ```
 
 ```saida
@@ -82,7 +82,7 @@ muda:
 
 ```gandr
 interface Forma {
-    área(): real;
+    area(): real;
 }
 
 classe Quadrado implementa Forma {
@@ -92,12 +92,12 @@ classe Quadrado implementa Forma {
         isto.lado = lado;
     }
 
-    área(): real {
+    area(): real {
         retorna isto.lado * isto.lado;
     }
 }
 
-classe Triângulo implementa Forma {
+classe Triangulo implementa Forma {
     base: real;
     altura: real;
 
@@ -106,20 +106,20 @@ classe Triângulo implementa Forma {
         isto.altura = altura;
     }
 
-    área(): real {
+    area(): real {
         retorna isto.base * isto.altura / 2;
     }
 }
 
-função áreaTotal(formas: Forma[]): real {
+funcao areaTotal(formas: Forma[]): real {
     var total = 0.0;
     para cada f em formas {
-        total += f.área();
+        total += f.area();
     }
     retorna total;
 }
 
-escreva(áreaTotal([novo Quadrado(2), novo Triângulo(3, 4)]));
+escreva(areaTotal([novo Quadrado(2), novo Triangulo(3, 4)]));
 ```
 
 ```saida
@@ -131,12 +131,12 @@ escreva(áreaTotal([novo Quadrado(2), novo Triângulo(3, 4)]));
 > Objetos de uma subclasse devem poder substituir objetos da classe mãe sem
 > quebrar o programa.
 
-Se uma função funciona com um `Retângulo`, ela deve funcionar com qualquer
-filha de `Retângulo`. O exemplo clássico de violação é o `Quadrado` que
-herda de `Retângulo` e muda os dois lados juntos:
+Se uma função funciona com um `Retangulo`, ela deve funcionar com qualquer
+filha de `Retangulo`. O exemplo clássico de violação é o `Quadrado` que
+herda de `Retangulo` e muda os dois lados juntos:
 
 ```gandr
-classe Retângulo {
+classe Retangulo {
     largura: real;
     altura: real;
 
@@ -149,12 +149,12 @@ classe Retângulo {
         isto.largura = l;
     }
 
-    área(): real {
+    area(): real {
         retorna isto.largura * isto.altura;
     }
 }
 
-classe Quadrado herda Retângulo {
+classe Quadrado herda Retangulo {
     construtor(lado: real) {
         super.construtor(lado, lado);
     }
@@ -166,13 +166,13 @@ classe Quadrado herda Retângulo {
     }
 }
 
-função dobrarLargura(r: Retângulo): real {
-    var esperada = r.área() * 2;
+funcao dobrarLargura(r: Retangulo): real {
+    var esperada = r.area() * 2;
     r.mudarLargura(r.largura * 2);
-    retorna r.área() - esperada;
+    retorna r.area() - esperada;
 }
 
-escreva("diferença no retângulo:", dobrarLargura(novo Retângulo(2, 3)));
+escreva("diferença no retângulo:", dobrarLargura(novo Retangulo(2, 3)));
 escreva("diferença no quadrado:", dobrarLargura(novo Quadrado(2)));
 ```
 
@@ -200,7 +200,7 @@ interface Trabalhador {
 }
 
 interface QueSeAlimenta {
-    almoçar(): texto;
+    almocar(): texto;
 }
 
 classe Pessoa implementa Trabalhador, QueSeAlimenta {
@@ -208,18 +208,18 @@ classe Pessoa implementa Trabalhador, QueSeAlimenta {
         retorna "pessoa trabalhando";
     }
 
-    almoçar(): texto {
+    almocar(): texto {
         retorna "pessoa almoçando";
     }
 }
 
-classe Robô implementa Trabalhador {
+classe Robo implementa Trabalhador {
     trabalhar(): texto {
         retorna "robô trabalhando";
     }
 }
 
-var equipe: Trabalhador[] = [novo Pessoa(), novo Robô()];
+var equipe: Trabalhador[] = [novo Pessoa(), novo Robo()];
 para cada t em equipe {
     escreva(t.trabalhar());
 }
@@ -230,8 +230,8 @@ pessoa trabalhando
 robô trabalhando
 ```
 
-Com uma interface única com os dois métodos, o `Robô` teria de implementar
-um `almoçar` vazio ou que falha. Interfaces pequenas e específicas evitam
+Com uma interface única com os dois métodos, o `Robo` teria de implementar
+um `almocar` vazio ou que falha. Interfaces pequenas e específicas evitam
 isso.
 
 ## 22.5 Inversão de dependência
@@ -244,12 +244,12 @@ pode ser testada sem elas. Recebendo-as de fora, por uma interface, qualquer
 implementação serve, inclusive uma falsa para testes:
 
 ```gandr
-interface Repositório {
+interface Repositorio {
     salvar(item: texto);
     todos(): texto[];
 }
 
-classe RepositórioEmMemória implementa Repositório {
+classe RepositorioEmMemoria implementa Repositorio {
     privado itens: texto[] = [];
 
     salvar(item: texto) {
@@ -262,21 +262,21 @@ classe RepositórioEmMemória implementa Repositório {
 }
 
 classe CadastroDeAlunos {
-    repositório: Repositório;
+    repositorio: Repositorio;
 
-    construtor(repositório: Repositório) {
-        isto.repositório = repositório;
+    construtor(repositorio: Repositorio) {
+        isto.repositorio = repositorio;
     }
 
     matricular(nome: texto) {
         se nome.aparar() == "" {
             falhar ErroDeValor("nome vazio");
         }
-        isto.repositório.salvar(nome.aparar());
+        isto.repositorio.salvar(nome.aparar());
     }
 }
 
-var repo = novo RepositórioEmMemória();
+var repo = novo RepositorioEmMemoria();
 var cadastro = novo CadastroDeAlunos(repo);
 cadastro.matricular("  Ana ");
 cadastro.matricular("Bia");
@@ -326,16 +326,16 @@ classe FormatoJson implementa Formato {
     }
 }
 
-função relatório(dados: dicionário<texto, texto>, f: Formato) {
+funcao relatorio(dados: dicionario<texto, texto>, f: Formato) {
     para cada (campo, valor) em dados {
         escreva(f.linha(campo, valor));
     }
 }
 
 var dados = {"aluno": "Ana", "curso": "Computação"};
-relatório(dados, novo FormatoTexto());
-relatório(dados, novo FormatoCsv());
-relatório(dados, novo FormatoJson());
+relatorio(dados, novo FormatoTexto());
+relatorio(dados, novo FormatoCsv());
+relatorio(dados, novo FormatoJson());
 ```
 
 ```saida

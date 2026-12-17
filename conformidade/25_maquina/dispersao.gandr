@@ -1,20 +1,20 @@
-#nível poo
+#nivel poo
 // Objetos com `==` e `dispersão()` entram em conjuntos e viram chave de
 // dicionário pela igualdade de valor.
 classe Ponto {
     x: inteiro;
     y: inteiro;
     construtor(x: inteiro, y: inteiro) { isto.x = x; isto.y = y; }
-    operador ==(o: Ponto): lógico { retorna isto.x == o.x e isto.y == o.y; }
-    dispersão(): inteiro { retorna isto.x * 31 + isto.y; }
+    operador ==(o: Ponto): logico { retorna isto.x == o.x e isto.y == o.y; }
+    dispersao(): inteiro { retorna isto.x * 31 + isto.y; }
 }
 
 // Dispersão de propósito ruim: "azul" e "rosa" caem na mesma e o `==` separa.
 classe Cor {
     nome: texto;
     construtor(n: texto) { isto.nome = n; }
-    operador ==(o: Cor): lógico { retorna isto.nome == o.nome; }
-    dispersão(): inteiro { retorna isto.nome.tamanho(); }
+    operador ==(o: Cor): logico { retorna isto.nome == o.nome; }
+    dispersao(): inteiro { retorna isto.nome.tamanho(); }
 }
 
 // Sem `dispersão()`: continua pela identidade.
@@ -25,7 +25,7 @@ classe Caixa {
 
 var visitados = conjunto([novo Ponto(1, 2), novo Ponto(3, 4), novo Ponto(1, 2)]);
 escreva(visitados.tamanho());
-escreva(visitados.contém(novo Ponto(3, 4)));
+escreva(visitados.contem(novo Ponto(3, 4)));
 escreva(novo Ponto(1, 2) em visitados);
 escreva(novo Ponto(9, 9) em visitados);
 visitados.adicionar(novo Ponto(3, 4));
@@ -33,22 +33,22 @@ escreva(visitados.tamanho());
 escreva(visitados.remover(novo Ponto(1, 2)));
 escreva(visitados.tamanho());
 
-var nomes: dicionário<Ponto, texto> = {};
+var nomes: dicionario<Ponto, texto> = {};
 nomes[novo Ponto(0, 0)] = "origem";
 nomes[novo Ponto(0, 0)] = "centro";
 escreva(nomes.tamanho());
 escreva(nomes[novo Ponto(0, 0)]);
 escreva(nomes.obter(novo Ponto(5, 5), "nada"));
-escreva(nomes.contém(novo Ponto(0, 0)));
+escreva(nomes.contem(novo Ponto(0, 0)));
 
 var cores = conjunto([novo Cor("azul"), novo Cor("verde"), novo Cor("azul"), novo Cor("rosa")]);
 escreva(cores.tamanho());
 cores.remover(novo Cor("azul"));
-escreva(cores.contém(novo Cor("verde")), cores.contém(novo Cor("rosa")), cores.contém(novo Cor("azul")));
+escreva(cores.contem(novo Cor("verde")), cores.contem(novo Cor("rosa")), cores.contem(novo Cor("azul")));
 
 var a = conjunto([novo Ponto(1, 1), novo Ponto(2, 2)]);
 var b = conjunto([novo Ponto(2, 2), novo Ponto(3, 3)]);
-escreva(a.união(b).tamanho(), a.interseção(b).tamanho(), a.diferença(b).tamanho());
+escreva(a.uniao(b).tamanho(), a.intersecao(b).tamanho(), a.diferenca(b).tamanho());
 
 var caixas = conjunto([novo Caixa(1), novo Caixa(1)]);
 escreva(caixas.tamanho());

@@ -1,8 +1,8 @@
-#nível poo
-classe Veículo {
+#nivel poo
+classe Veiculo {
     rodas: inteiro;
     construtor(rodas: inteiro) { isto.rodas = rodas; }
 }
-classe Moto herda Veículo { }
+classe Moto herda Veiculo { }
 var m = novo Moto(2);
 escreva(m.rodas);

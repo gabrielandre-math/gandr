@@ -1,7 +1,7 @@
 dica[D0006]: a recursão em `contar` não tem caso base
  --> 090_estouro_de_pilha.gandr:2:13
   |
-1 | função contar(n: inteiro): inteiro {
+1 | funcao contar(n: inteiro): inteiro {
   |        ------ não há `se` que pare a recursão
 2 |     retorna contar(n + 1);
   |             ^^^^^^^^^^^^^ chama a si mesma sempre

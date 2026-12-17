@@ -1349,13 +1349,13 @@ fn afirmar_ordem(vm: &mut Vm, a: &[Valor], quer: Ordering) -> Resultado<Valor> {
 /// Classe de erro da máquina para cada código (a mesma tabela da VM).
 fn classe_do_codigo(codigo: &str) -> &'static str {
     match codigo {
-        "E3001" | "E3002" | "E3004" | "E3012" | "E3005" | "E3006" => "ErroAritmético",
-        "E3007" => "ErroDeÍndice",
+        "E3001" | "E3002" | "E3004" | "E3012" | "E3005" | "E3006" => "ErroAritmetico",
+        "E3007" => "ErroDeIndice",
         "E3008" => "ErroDeChave",
         "E3010" => "ErroDeNulo",
         "E3011" => "ErroDeTipo",
-        "E3003" => "ErroDeConversão",
-        "E3040" => "ErroDeAsserção",
+        "E3003" => "ErroDeConversao",
+        "E3040" => "ErroDeAssercao",
         "E3020" => "ErroDeEstouroDePilha",
         "E3060" => "ErroDeArquivo",
         _ => "Erro",
@@ -1497,20 +1497,20 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
         "afirmar.verdadeiro" => |vm, a| afirmar_logico(vm, a, true),
         "afirmar.falso" => |vm, a| afirmar_logico(vm, a, false),
         "afirmar.nulo" => |vm, a| afirmar_nulo(vm, a, true),
-        "afirmar.nãoNulo" => |vm, a| afirmar_nulo(vm, a, false),
+        "afirmar.naoNulo" => |vm, a| afirmar_nulo(vm, a, false),
         "afirmar.aproximado" => afirmar_aproximado,
-        "afirmar.contém" => afirmar_contem,
+        "afirmar.contem" => afirmar_contem,
         "afirmar.tipo" => afirmar_tipo,
         "afirmar.maiorQue" => |vm, a| afirmar_ordem(vm, a, Ordering::Greater),
         "afirmar.menorQue" => |vm, a| afirmar_ordem(vm, a, Ordering::Less),
-        "afirmar.lança" => afirmar_lanca,
+        "afirmar.lanca" => afirmar_lanca,
         "afirmar.erro" => |_, a| {
             Err(falha(
                 String::new(),
                 Some(mensagem_arg(a, 0).unwrap_or_else(|| "o teste foi marcado como falho".into())),
             ))
         },
-        "afirmar.saída" => afirmar_saida,
+        "afirmar.saida" => afirmar_saida,
         _ => return None,
     })
 }

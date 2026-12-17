@@ -2,9 +2,9 @@
 importar brasil;
 
 escreva(tamanho(brasil.estados()), brasil.siglas());
-escreva(brasil.regiões());
-para r em brasil.regiões() {
-    escreva(r, brasil.estadosDaRegião(r));
+escreva(brasil.regioes());
+para r em brasil.regioes() {
+    escreva(r, brasil.estadosDaRegiao(r));
 }
 // estado() devolve nulo para o que não é estado: `se var` desembrulha
 se var rj = brasil.estado("RJ") {
@@ -12,11 +12,11 @@ se var rj = brasil.estado("RJ") {
 }
 escreva(brasil.estado("sao paulo")!["sigla"], brasil.estado("Paraíba")!["capital"], brasil.estado("XX"));
 escreva(brasil.capital("TO"), brasil.capital("Espírito Santo"));
-var porRegião: dicionário<texto, inteiro> = {};
+var porRegiao: dicionario<texto, inteiro> = {};
 para uf em brasil.estados() {
-    porRegião[uf["região"]] = porRegião.obter(uf["região"], 0) + 1;
+    porRegiao[uf["região"]] = porRegiao.obter(uf["região"], 0) + 1;
 }
-escreva(porRegião);
+escreva(porRegiao);
 tente {
     brasil.capital("Atlântida");
 } pegue (erro: Erro) {

@@ -1,15 +1,15 @@
 // os membros de um bloco abstrato precisam ser implementados nas filhas
 abstrata classe Forma {
     abstrato {
-        área(): real;
+        area(): real;
         nome(): texto;
     }
 }
 classe Incompleto herda Forma {
-    área(): real { retorna 1.0; }
+    area(): real { retorna 1.0; }
 }
 classe Contador {
-    privado estático {
+    privado estatico {
         total: inteiro = 0;
     }
 }

@@ -118,6 +118,17 @@ impl ClasseRt {
         }
     }
 
+    /// Método de instância pelo nome; aceita o nome com ou sem acento.
+    pub fn metodo(&self, nome: &str) -> Option<&Valor> {
+        self.metodos.get(nome).or_else(|| {
+            let alvo = gandr_diagnosticos::sem_acentos(nome);
+            self.metodos
+                .iter()
+                .find(|(k, _)| gandr_diagnosticos::sem_acentos(k) == alvo)
+                .map(|(_, v)| v)
+        })
+    }
+
     /// Campo estático procurado nesta classe e nas mães.
     pub fn estatico(&self, nome: &str) -> Option<Valor> {
         if let Some(v) = self.estaticos.borrow().get(nome) {
@@ -190,6 +201,16 @@ impl Objeto {
                 .position(|c| &**c == nome),
             None => self.classe.indice.get(nome).copied(),
         }
+        .or_else(|| {
+            let alvo = gandr_diagnosticos::sem_acentos(nome);
+            let campos: &[Txt] = match self.variante {
+                Some(v) => &self.classe.variantes[v as usize].1,
+                None => &self.classe.campos,
+            };
+            campos
+                .iter()
+                .position(|c| gandr_diagnosticos::sem_acentos(c) == alvo)
+        })
     }
 
     pub fn campo(&self, nome: &str) -> Option<Valor> {
@@ -1120,11 +1141,11 @@ fn exibir_dentro(
 pub fn eh_medicao(c: &ClasseRt) -> bool {
     let k = gandr_diagnosticos::CLASSES_EXTRAS
         .iter()
-        .position(|n| *n == "Medição")
+        .position(|n| *n == "Medicao")
         .unwrap_or(usize::MAX);
     c.tipo == 2
         && c.global as usize == gandr_diagnosticos::CLASSES_ERRO.len() + k
-        && &*c.nome == "Medição"
+        && &*c.nome == "Medicao"
 }
 
 /// Um dos registros embutidos de `CLASSES_EXTRAS`, pelo nome.
@@ -1139,12 +1160,12 @@ pub fn eh_embutida(c: &ClasseRt, nome: &str) -> bool {
 /// Texto de uma medição: "Medição: 3 comparações, 1 troca, ..., 0,012 ms".
 pub fn texto_medicao(campos: &[Valor]) -> String {
     const NOMES: [(&str, &str); 7] = [
-        ("comparação", "comparações"),
+        ("comparação", "comparacoes"),
         ("troca", "trocas"),
-        ("atribuição", "atribuições"),
+        ("atribuição", "atribuicoes"),
         ("acesso", "acessos"),
         ("chamada", "chamadas"),
-        ("alocação", "alocações"),
+        ("alocação", "alocacoes"),
         ("passo", "passos"),
     ];
     let mut partes = Vec::new();

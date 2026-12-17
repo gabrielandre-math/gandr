@@ -5,7 +5,7 @@ erro[E2010]: a condição do `se` precisa ser lógica, mas é inteiro[]
   |    ^^^^^ isto é inteiro[]
   |
   = explicação: no Gandr, só verdadeiro e falso servem de condição; números, textos e vetores não viram lógico sozinhos
-  = sugestão: para testar se tem elementos use `não x.vazio()`
+  = sugestão: para testar se tem elementos use `nao x.vazio()`
   = saiba mais: gandr explicar E2010
 
 erro[E2010]: a condição do `enquanto` precisa ser lógica, mas é inteiro

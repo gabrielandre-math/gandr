@@ -2,7 +2,7 @@
 // guarda o primeiro e compara com os outros
 var quantidade = leia.inteiro();
 var resposta = leia.inteiro();
-para k de 2 até quantidade {
+para k de 2 ate quantidade {
     var numero = leia.inteiro();   // próximo valor
     se numero > resposta {
         resposta = numero;

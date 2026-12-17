@@ -1,12 +1,12 @@
-#nível poo
-classe Pontuação implementa Comparável<Pontuação> {
+#nivel poo
+classe Pontuacao implementa Comparavel<Pontuacao> {
     valor: inteiro;
     construtor(v: inteiro) { isto.valor = v; }
-    comparar(o: Pontuação): inteiro { retorna isto.valor - o.valor; }
+    comparar(o: Pontuacao): inteiro { retorna isto.valor - o.valor; }
     paraTexto(): texto { retorna "${isto.valor} pts"; }
 }
-var lista = [novo Pontuação(30), novo Pontuação(10), novo Pontuação(20)];
+var lista = [novo Pontuacao(30), novo Pontuacao(10), novo Pontuacao(20)];
 lista.ordenar();
 escreva(lista);
-escreva(novo Pontuação(5) < novo Pontuação(8));
-escreva(máximo(lista));
+escreva(novo Pontuacao(5) < novo Pontuacao(8));
+escreva(maximo(lista));

@@ -1,7 +1,7 @@
 // aluno: Carla Dias
 var n = leia.inteiro();
 var numeros: inteiro[] = [];
-para i de 1 até n {
+para i de 1 ate n {
     numeros.adicionar(leia.inteiro());
 }
 var total = 0;

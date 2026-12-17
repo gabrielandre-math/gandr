@@ -56,16 +56,16 @@ fn eh_marca(l: &str) -> bool {
 fn nome_declarado(linha: &str) -> Option<String> {
     let mut palavras = linha.split(|c: char| !(c.is_alphanumeric() || c == '_'));
     let chaves = [
-        "função",
+        "funcao",
         "classe",
         "interface",
         "registro",
-        "enumeração",
+        "enumeracao",
         "var",
         "const",
     ];
     while let Some(p) = palavras.next() {
-        if chaves.contains(&p) {
+        if chaves.contains(&gandr_diagnosticos::sem_acentos(p).as_str()) {
             return palavras.find(|p| !p.is_empty()).map(str::to_string);
         }
     }

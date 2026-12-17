@@ -1,4 +1,4 @@
-#nível algoritmos1
+#nivel algoritmos1
 // texto avançado fica para Algoritmos 2
 var frase = "o rato roeu a roupa";
 var palavras = frase.dividir(" ");

@@ -5,34 +5,34 @@ classe ErroDeSaldo herda Erro {
     construtor(mensagem: texto) { super.construtor(mensagem); }
 }
 
-função sacar(saldo: inteiro, valor: inteiro): inteiro {
+funcao sacar(saldo: inteiro, valor: inteiro): inteiro {
     se valor > saldo {
         falhar novo ErroDeSaldo("saldo insuficiente");
     }
     retorna saldo - valor;
 }
 
-teste("qualquer erro", função() {
-    afirmar.lança(função() { var v = [1, 2]; escreva(v[5]); });
+teste("qualquer erro", funcao() {
+    afirmar.lanca(funcao() { var v = [1, 2]; escreva(v[5]); });
 });
 
-teste("erro da biblioteca pela classe", função() {
-    afirmar.lança(função() { escreva(inteiro("abc")); }, ErroDeConversão);
+teste("erro da biblioteca pela classe", funcao() {
+    afirmar.lanca(funcao() { escreva(inteiro("abc")); }, ErroDeConversao);
 });
 
-teste("erro do aluno pela classe e pela mensagem", função() {
-    var erro = afirmar.lança(função() { sacar(10, 50); }, ErroDeSaldo);
+teste("erro do aluno pela classe e pela mensagem", funcao() {
+    var erro = afirmar.lanca(funcao() { sacar(10, 50); }, ErroDeSaldo);
     afirmar.igual(erro.mensagem, "saldo insuficiente");
 });
 
-teste("a classe mãe também serve", função() {
-    afirmar.lança(função() { sacar(10, 50); }, Erro);
+teste("a classe mãe também serve", funcao() {
+    afirmar.lanca(funcao() { sacar(10, 50); }, Erro);
 });
 
-teste("não lançou (falha)", função() {
-    afirmar.lança(função() { sacar(100, 50); });
+teste("não lançou (falha)", funcao() {
+    afirmar.lanca(funcao() { sacar(100, 50); });
 });
 
-teste("lançou outro erro (falha)", função() {
-    afirmar.lança(função() { escreva(1 / 0); }, ErroDeSaldo);
+teste("lançou outro erro (falha)", funcao() {
+    afirmar.lanca(funcao() { escreva(1 / 0); }, ErroDeSaldo);
 });

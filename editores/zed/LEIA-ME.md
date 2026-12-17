@@ -97,7 +97,7 @@ Os campos aceitos (`program`, `entrada`, `arquivoEntrada`, `stopOnEntry`,
 
 Na margem aparecem botões de executar: na primeira linha do arquivo
 (`gandr executar` e `gandr executar --passo-a-passo`) e em cada teste, tanto
-nas funções marcadas com `@teste` quanto em `teste("nome", função() { ... })`
+nas funções marcadas com `@teste` quanto em `teste("nome", funcao() { ... })`
 (`gandr testar ARQUIVO --filtro NOME`). A tarefa "gandr testar (projeto)" roda
 todos os testes da pasta do projeto.
 

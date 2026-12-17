@@ -29,7 +29,7 @@ Atribuir a uma chave nova cria o par; a uma chave existente, troca o valor.
 O dicionário guarda a ordem em que as chaves foram inseridas.
 
 Ler uma chave que não existe é erro, e a mensagem sugere as duas maneiras de
-se prevenir: testar antes com `contém` (ou `chave em d`) ou usar `obter` com
+se prevenir: testar antes com `contem` (ou `chave em d`) ou usar `obter` com
 um valor padrão.
 
 ```gandr erro
@@ -44,13 +44,13 @@ erro[E3008]: a chave "lápis" não existe no dicionário
 2 | escreva(estoque["lápis"]);
   |         ^^^^^^^^^^^^^^^^ o erro aconteceu aqui
   |
-  = sugestão: confira antes com `chave em d`, ou use `d.obter(chave, padrão)`
+  = sugestão: confira antes com `chave em d`, ou use `d.obter(chave, padrao)`
   = saiba mais: gandr explicar E3008
 ```
 
 ```gandr
 var estoque = {"caneta": 10, "caderno": 4};
-escreva(estoque.contém("lápis"), "caneta" em estoque);
+escreva(estoque.contem("lápis"), "caneta" em estoque);
 escreva(estoque.obter("lápis", 0));
 ```
 
@@ -65,14 +65,14 @@ falso verdadeiro
 dão vetores.
 
 ```gandr
-var preços = {"arroz": 23.9, "feijão": 8.5, "café": 17.25};
-para cada (produto, preço) em preços {
-    escreva("{:<8}{:>7.2}".formatar(produto, preço));
+var precos = {"arroz": 23.9, "feijão": 8.5, "café": 17.25};
+para cada (produto, preco) em precos {
+    escreva("{:<8}{:>7.2}".formatar(produto, preco));
 }
-escreva(preços.chaves());
-escreva("total:", formatar(somar(preços.valores()), casas: 2));
-preços.remover("café");
-escreva(preços);
+escreva(precos.chaves());
+escreva("total:", formatar(somar(precos.valores()), casas: 2));
+precos.remover("café");
+escreva(precos);
 ```
 
 ```saida
@@ -90,7 +90,7 @@ O uso mais comum de um dicionário é contar ocorrências:
 
 ```gandr
 var texto1 = "o gato e o rato e o pato";
-var contagem: dicionário<texto, inteiro> = {};
+var contagem: dicionario<texto, inteiro> = {};
 para cada palavra em texto1.dividir(" ") {
     contagem[palavra] = contagem.obter(palavra, 0) + 1;
 }
@@ -101,7 +101,7 @@ escreva(contagem);
 {"o": 3, "gato": 1, "e": 2, "rato": 1, "pato": 1}
 ```
 
-Um dicionário vazio precisa do tipo, `dicionário<texto, inteiro>`, pelo mesmo
+Um dicionário vazio precisa do tipo, `dicionario<texto, inteiro>`, pelo mesmo
 motivo que o vetor vazio. Escrito sem tipo, o dicionário vazio é `{:}`.
 
 ## 10.2 Conjuntos
@@ -111,11 +111,11 @@ valor está nele. As operações da matemática estão todas lá:
 
 ```gandr
 var c = conjunto([3, 1, 3, 2, 1]);
-escreva(c, tamanho(c), c.contém(2));
+escreva(c, tamanho(c), c.contem(2));
 c.adicionar(10);
 var a = conjunto([1, 2, 3]);
 var b = conjunto([2, 3, 4]);
-escreva(a.união(b), a.interseção(b), a.diferença(b));
+escreva(a.uniao(b), a.intersecao(b), a.diferenca(b));
 ```
 
 ```saida
@@ -127,8 +127,8 @@ Para tirar as repetições de um vetor, passe-o por um conjunto:
 
 ```gandr
 var visitas = ["Ana", "Bia", "Ana", "Caio", "Bia"];
-var únicos = conjunto(visitas);
-escreva(tamanho(únicos), "pessoas diferentes");
+var unicos = conjunto(visitas);
+escreva(tamanho(unicos), "pessoas diferentes");
 ```
 
 ```saida
@@ -158,11 +158,11 @@ três variáveis de uma vez. É o jeito natural de uma função devolver mais de
 valor:
 
 ```gandr
-função divisão(a: inteiro, b: inteiro): (inteiro, inteiro) {
+funcao divisao(a: inteiro, b: inteiro): (inteiro, inteiro) {
     retorna (a / b, a % b);
 }
 
-função mínimoEMáximo(v: inteiro[]): (inteiro, inteiro) {
+funcao minimoEMaximo(v: inteiro[]): (inteiro, inteiro) {
     var menor, maior = v[0], v[0];
     para cada x em v {
         se x < menor {
@@ -175,9 +175,9 @@ função mínimoEMáximo(v: inteiro[]): (inteiro, inteiro) {
     retorna (menor, maior);
 }
 
-var (q, r) = divisão(17, 5);
+var (q, r) = divisao(17, 5);
 escreva("17 = 5 *", q, "+", r);
-var (menor, maior) = mínimoEMáximo([7, 3, 9, 1, 4]);
+var (menor, maior) = minimoEMaximo([7, 3, 9, 1, 4]);
 escreva(menor, maior);
 ```
 
@@ -193,13 +193,13 @@ valores fixos: intervalos, condições extras (a **guarda**, com `se`), tuplas e
 vetores.
 
 ```gandr
-função conceito(nota: inteiro): texto {
+funcao conceito(nota: inteiro): texto {
     escolha nota {
         caso 9..=10: retorna "A";
         caso 7..=8: retorna "B";
         caso 5..=6: retorna "C";
         caso n se n < 0 ou n > 10: retorna "inválida";
-        padrão: retorna "D";
+        padrao: retorna "D";
     }
 }
 
@@ -211,16 +211,16 @@ A B D inválida
 ```
 
 ```gandr
-função descrever(ponto: (inteiro, inteiro)): texto {
+funcao descrever(ponto: (inteiro, inteiro)): texto {
     escolha ponto {
         caso (0, 0): retorna "origem";
         caso (0, y): retorna "no eixo y, altura " + texto(y);
         caso (x, 0): retorna "no eixo x, em " + texto(x);
-        padrão: retorna "fora dos eixos";
+        padrao: retorna "fora dos eixos";
     }
 }
 
-função resumir(v: inteiro[]): texto {
+funcao resumir(v: inteiro[]): texto {
     escolha v {
         caso []: retorna "vazio";
         caso [x]: retorna "só o " + texto(x);
@@ -243,8 +243,8 @@ vazio | só o 7 | começa com 1 e tem mais 2
 espaços).
 
 ```gandr
-var frase = leia().minúsculo();
-var contagem: dicionário<caractere, inteiro> = {};
+var frase = leia().minusculo();
+var contagem: dicionario<caractere, inteiro> = {};
 para cada c em frase {
     se c != ` ` {
         contagem[c] = contagem.obter(c, 0) + 1;
@@ -271,14 +271,14 @@ a 5
 **R10.2** Uma agenda: leia comandos `add nome telefone`, `ver nome` e `fim`.
 
 ```gandr
-var agenda: dicionário<texto, texto> = {};
+var agenda: dicionario<texto, texto> = {};
 var linha = leia();
 enquanto linha != "fim" {
     var partes = linha.dividir(" ");
     escolha partes[0] {
         caso "add": agenda[partes[1]] = partes[2];
         caso "ver": escreva(partes[1], "->", agenda.obter(partes[1], "não cadastrado"));
-        padrão: escreva("comando inválido");
+        padrao: escreva("comando inválido");
     }
     linha = leia();
 }
@@ -307,10 +307,10 @@ alguma, usando conjuntos.
 ```gandr
 var prova1 = conjunto(["Ana", "Bia", "Caio", "Davi"]);
 var prova2 = conjunto(["Bia", "Davi", "Eva"]);
-var duas = [nome para cada nome em prova1.interseção(prova2)];
-var umaSó = [nome para cada nome em prova1.diferençaSimétrica(prova2)];
+var duas = [nome para cada nome em prova1.intersecao(prova2)];
+var umaSo = [nome para cada nome em prova1.diferencaSimetrica(prova2)];
 escreva("as duas:", ordenado(duas));
-escreva("só uma:", ordenado(umaSó));
+escreva("só uma:", ordenado(umaSo));
 ```
 
 ```saida
@@ -326,14 +326,14 @@ só uma: ["Ana", "Caio", "Eva"]
    usando um conjunto dos já vistos.
 4. Escreva uma função que devolva a média, o menor e o maior de um vetor numa
    tupla.
-5. Agrupe palavras pela primeira letra num `dicionário<caractere, texto[]>`.
+5. Agrupe palavras pela primeira letra num `dicionario<caractere, texto[]>`.
 
 Exercícios com correção automática: `exercicios/algoritmos2/10_dicionarios`.
 
 ## Resumo
 
 - `{"chave": valor}` cria um dicionário; `d[chave]` lê e escreve; `obter`
-  e `contém` evitam o erro de chave ausente.
+  e `contem` evitam o erro de chave ausente.
 - `conjunto(v)` guarda valores sem repetição, com união, interseção e
   diferença.
 - Tuplas agrupam valores fixos; `var (a, b) = f()` recebe vários retornos.

@@ -4,8 +4,8 @@ var k = leia.inteiro();
 var r = "";
 para cada c em t {
     se c >= `a` e c <= `z` {
-        r += texto(caractere(c.código() + k));
-    } senão {
+        r += texto(caractere(c.codigo() + k));
+    } senao {
         r += texto(c);
     }
 }

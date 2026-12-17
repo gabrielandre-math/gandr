@@ -5,8 +5,8 @@ var vistos: conjunto<inteiro> = conjunto([]);
 var achou = falso;
 para cada x em v {
     vistos.adicionar(x);
-    se vistos.contém(alvo - x) {
+    se vistos.contem(alvo - x) {
         achou = verdadeiro;
     }
 }
-escreva(se achou { "sim" } senão { "não" });
+escreva(se achou { "sim" } senao { "não" });

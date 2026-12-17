@@ -1,5 +1,5 @@
-#nível poo
-função testar(n: inteiro) {
+#nivel poo
+funcao testar(n: inteiro) {
     tente {
         se n == 1 { falhar novo ErroDeValor("valor ruim"); }
         se n == 2 { falhar novo ErroDeChave("chave ruim"); }

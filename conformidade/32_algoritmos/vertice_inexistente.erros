@@ -5,7 +5,7 @@ erro[E3081]: ErroDeEstrutura: o grafo não tem o vértice Z
   |         ^^^^^^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
   |
   = pilha de chamadas (a mais recente primeiro):
-      em conferirVértice (biblioteca/algoritmos.gandr:440:9)
+      em conferirVertice (biblioteca/algoritmos.gandr:440:9)
       em buscaEmLargura (biblioteca/algoritmos.gandr:453:5)
       em principal (vertice_inexistente.gandr:8:9)
   = explicação: o algoritmo começa (ou termina) num vértice que precisa estar no grafo

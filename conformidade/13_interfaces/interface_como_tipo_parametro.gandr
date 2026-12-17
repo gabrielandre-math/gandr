@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 interface Notificador { enviar(msg: texto): texto; }
 classe Email implementa Notificador {
     enviar(msg: texto): texto { retorna "email: ${msg}"; }
@@ -6,7 +6,7 @@ classe Email implementa Notificador {
 classe Sms implementa Notificador {
     enviar(msg: texto): texto { retorna "sms: ${msg}"; }
 }
-função avisar(canais: Notificador[], msg: texto) {
+funcao avisar(canais: Notificador[], msg: texto) {
     para c em canais { escreva(c.enviar(msg)); }
 }
 avisar([novo Email(), novo Sms()], "pedido enviado");

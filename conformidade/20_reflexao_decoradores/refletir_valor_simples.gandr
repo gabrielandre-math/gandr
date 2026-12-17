@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 escreva(refletir(42).nome);
 escreva(refletir("oi").nome);
 escreva(refletir([1, 2]).nome);

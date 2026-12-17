@@ -1,7 +1,7 @@
-#nível poo
+#nivel poo
 escreva("carregando contador");
 var total = 0;
-exportar função incrementar(): inteiro {
+exportar funcao incrementar(): inteiro {
     total += 1;
     retorna total;
 }

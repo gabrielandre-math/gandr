@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 classe Forma {
     nome(): texto { retorna "forma"; }
     descrever(): texto { retorna "sou: ${isto.nome()}"; }

@@ -1,5 +1,5 @@
-função externa(n: inteiro): inteiro {
-    função interna(x: inteiro): inteiro {
+funcao externa(n: inteiro): inteiro {
+    funcao interna(x: inteiro): inteiro {
         retorna x * n;
     }
     retorna interna(3) + interna(4);

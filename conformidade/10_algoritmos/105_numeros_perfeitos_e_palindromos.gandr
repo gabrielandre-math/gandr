@@ -1,11 +1,11 @@
-função somaDivisores(n: inteiro): inteiro {
+funcao somaDivisores(n: inteiro): inteiro {
     var soma = 0;
-    para d de 1 até n - 1 {
+    para d de 1 ate n - 1 {
         se n % d == 0 { soma += d; }
     }
     retorna soma;
 }
-função éPalíndromo(n: inteiro): lógico {
+funcao ePalindromo(n: inteiro): logico {
     var original = n;
     var invertido = 0;
     enquanto n > 0 {
@@ -14,8 +14,8 @@ função éPalíndromo(n: inteiro): lógico {
     }
     retorna invertido == original;
 }
-para n de 2 até 500 {
+para n de 2 ate 500 {
     se somaDivisores(n) == n { escreva(n, fim: " "); }
 }
 escreva();
-escreva(éPalíndromo(12321), éPalíndromo(1231));
+escreva(ePalindromo(12321), ePalindromo(1231));

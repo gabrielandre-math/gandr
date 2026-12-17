@@ -1,10 +1,10 @@
-#nível poo
-interface Relatório {
-    título(): texto;
-    padrão cabeçalho(): texto { retorna "== ${isto.título()} =="; }
-    padrão completo(): texto { retorna isto.cabeçalho() + "\nfim"; }
+#nivel poo
+interface Relatorio {
+    titulo(): texto;
+    padrao cabecalho(): texto { retorna "== ${isto.titulo()} =="; }
+    padrao completo(): texto { retorna isto.cabecalho() + "\nfim"; }
 }
-classe Vendas implementa Relatório {
-    título(): texto { retorna "Vendas"; }
+classe Vendas implementa Relatorio {
+    titulo(): texto { retorna "Vendas"; }
 }
 escreva(novo Vendas().completo());

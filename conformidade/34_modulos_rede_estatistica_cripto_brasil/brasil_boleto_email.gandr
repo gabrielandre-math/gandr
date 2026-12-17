@@ -5,7 +5,7 @@
 importar brasil;
 
 var linha = brasil.gerarBoleto(150.75, 341, "10/01/2027");
-escreva(brasil.boletoVálido(linha), tamanho(linha));
+escreva(brasil.boletoValido(linha), tamanho(linha));
 var info = brasil.infoBoleto(linha);
 escreva(info["banco"], info["moeda"], info["valor"], info["vencimento"].formatar("dd/mm/aaaa"), tamanho(info["códigoDeBarras"]));
 var antigo = brasil.gerarBoleto(99.9, 1, "20/01/2025");
@@ -16,8 +16,8 @@ var trocado = "1";
 se linha[10] == `1` {
     trocado = "2";
 }
-escreva(brasil.boletoVálido(linha.fatiar(0, 10) + trocado + linha.fatiar(11)));
+escreva(brasil.boletoValido(linha.fatiar(0, 10) + trocado + linha.fatiar(11)));
 escreva(brasil.formatarBoleto(linha).fatiar(0, 4), tamanho(brasil.formatarBoleto(linha)));
 
-escreva(brasil.emailVálido("ana.silva@escola.edu.br"), brasil.emailVálido("joao+turma@exemplo.com"));
-escreva(brasil.emailVálido("ana@@exemplo.com"), brasil.emailVálido("ana@exemplo"), brasil.emailVálido(".ana@exemplo.com"), brasil.emailVálido("ana@-exemplo.com"));
+escreva(brasil.emailValido("ana.silva@escola.edu.br"), brasil.emailValido("joao+turma@exemplo.com"));
+escreva(brasil.emailValido("ana@@exemplo.com"), brasil.emailValido("ana@exemplo"), brasil.emailValido(".ana@exemplo.com"), brasil.emailValido("ana@-exemplo.com"));

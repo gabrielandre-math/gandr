@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 interface Impressora {
     imprimir(x: inteiro): texto;
     imprimir(x: texto): texto;
@@ -19,23 +19,23 @@ classe Placar {
         isto.pontos.adicionar(p);
     }
     adicionar(p: inteiro, vezes: inteiro) {
-        para i de 1 até vezes {
+        para i de 1 ate vezes {
             isto.adicionar(p);
         }
     }
     melhor(): inteiro {
-        retorna Placar.máximo(isto.pontos);
+        retorna Placar.maximo(isto.pontos);
     }
-    estático máximo(a: inteiro, b: inteiro): inteiro {
+    estatico maximo(a: inteiro, b: inteiro): inteiro {
         retorna a > b ? a : b;
     }
-    estático máximo(a: inteiro, b: inteiro, c: inteiro): inteiro {
-        retorna Placar.máximo(Placar.máximo(a, b), c);
+    estatico maximo(a: inteiro, b: inteiro, c: inteiro): inteiro {
+        retorna Placar.maximo(Placar.maximo(a, b), c);
     }
-    estático máximo(v: inteiro[]): inteiro {
+    estatico maximo(v: inteiro[]): inteiro {
         var m = v[0];
         para cada x em v {
-            m = Placar.máximo(m, x);
+            m = Placar.maximo(m, x);
         }
         retorna m;
     }
@@ -44,9 +44,9 @@ classe Placar {
 var i: Impressora = novo Console();
 escreva(i.imprimir(42));
 escreva(i.imprimir("oi"));
-escreva(Placar.máximo(3, 9));
-escreva(Placar.máximo(3, 9, 4));
-escreva(Placar.máximo([5, 1, 8, 2]));
+escreva(Placar.maximo(3, 9));
+escreva(Placar.maximo(3, 9, 4));
+escreva(Placar.maximo([5, 1, 8, 2]));
 var p = novo Placar();
 p.adicionar(3);
 p.adicionar(7, 2);

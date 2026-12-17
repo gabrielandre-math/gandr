@@ -1,7 +1,7 @@
-função fatorial(n: inteiro): inteiro {
+funcao fatorial(n: inteiro): inteiro {
     retorna n * fatorial(n - 1);
 }
-função fatorialCerto(n: inteiro): inteiro {
+funcao fatorialCerto(n: inteiro): inteiro {
     se n <= 1 { retorna 1; }
     retorna n * fatorialCerto(n - 1);
 }

@@ -1,19 +1,19 @@
 // `x é Variante` testa a variante; dentro do `se`, os campos dela podem ser lidos
-enumeração Forma {
-    Círculo(raio: real)
-    Retângulo(largura: real, altura: real)
+enumeracao Forma {
+    Circulo(raio: real)
+    Retangulo(largura: real, altura: real)
     Ponto
 }
-var formas = [Forma.Círculo(2.0), Forma.Retângulo(2.0, 3.0), Forma.Ponto];
+var formas = [Forma.Circulo(2.0), Forma.Retangulo(2.0, 3.0), Forma.Ponto];
 para cada f em formas {
-    se f é Círculo {
+    se f é Circulo {
         escreva("círculo de raio", f.raio);
-    } senão se f é Forma.Retângulo {
+    } senao se f é Forma.Retangulo {
         escreva("retângulo", f.largura, "x", f.altura);
-    } senão {
+    } senao {
         escreva("outra forma:", f);
     }
-    se f não é Ponto {
+    se f nao é Ponto {
         escreva("tem área");
     }
 }

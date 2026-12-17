@@ -1,14 +1,14 @@
-#nível estruturas
+#nivel estruturas
 // Endereçamento aberto com sondagem linear e lápides (x) ao remover.
 importar { TabelaHashAberta } de estruturas;
 
 var a = novo TabelaHashAberta<inteiro, texto>(8);
 para x em [1, 9, 17, 4] { a[x] = "v${x}"; }
 escreva(a);
-escreva(a.colisões, a.tamanho(), a.fatorDeCarga());
+escreva(a.colisoes, a.tamanho(), a.fatorDeCarga());
 escreva(a.remover(9), a);
 // a busca do 17 passa pela lápide e continua
-escreva(a.contém(17), a[17], a.contém(9), a.obterOu(9, "nada"));
+escreva(a.contem(17), a[17], a.contem(9), a.obterOu(9, "nada"));
 a[25] = "v25";
 a[1] = "um";
 escreva(a, a.chaves(), a.valores());

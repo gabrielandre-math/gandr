@@ -1,6 +1,6 @@
-#nível poo
-enumeração Cor { Vermelho, Verde, Azul }
-função nome(c: Cor): texto {
+#nivel poo
+enumeracao Cor { Vermelho, Verde, Azul }
+funcao nome(c: Cor): texto {
     escolha c {
         caso Vermelho: retorna "vermelho";
         caso Verde: retorna "verde";

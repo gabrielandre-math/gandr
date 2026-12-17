@@ -12,7 +12,7 @@ Muitas definições da matemática usam a própria coisa que definem. O fatorial
 vira código quase sem mudar:
 
 ```gandr
-função fatorial(n: inteiro): inteiro {
+funcao fatorial(n: inteiro): inteiro {
     se n == 0 {
         retorna 1;
     }
@@ -39,7 +39,7 @@ de rodar, quando não acha um caso base, e para com uma mensagem quando a
 pilha estoura:
 
 ```gandr erro
-função fatorial(n: inteiro): inteiro {
+funcao fatorial(n: inteiro): inteiro {
     retorna n * fatorial(n - 1);
 }
 
@@ -50,7 +50,7 @@ escreva(fatorial(5));
 dica[D0006]: a recursão em `fatorial` não tem caso base
  --> programa.gandr:2:17
   |
-1 | função fatorial(n: inteiro): inteiro {
+1 | funcao fatorial(n: inteiro): inteiro {
   |        -------- não há `se` que pare a recursão
 2 |     retorna n * fatorial(n - 1);
   |                 ^^^^^^^^^^^^^^^ chama a si mesma sempre
@@ -83,7 +83,7 @@ erro[E3020]: estouro de pilha: mais de 10000 chamadas aninhadas
   = saiba mais: gandr explicar E3020
 ```
 
-Recursão faz parte de Algoritmos 2: num arquivo com `#nível algoritmos1`, ela
+Recursão faz parte de Algoritmos 2: num arquivo com `#nivel algoritmos1`, ela
 é recusada com o erro E2050.
 
 ## 11.2 A pilha de chamadas
@@ -95,12 +95,12 @@ na ordem inversa. Mostrar a entrada e a saída de cada chamada, com recuo,
 deixa isso visível:
 
 ```gandr
-função fatorial(n: inteiro, nível: inteiro = 0): inteiro {
-    var recuo = "  ".repetir(nível);
+funcao fatorial(n: inteiro, nivel: inteiro = 0): inteiro {
+    var recuo = "  ".repetir(nivel);
     escreva(recuo + "fatorial(" + texto(n) + ")");
     var resultado = 1;
     se n > 0 {
-        resultado = n * fatorial(n - 1, nível + 1);
+        resultado = n * fatorial(n - 1, nivel + 1);
     }
     escreva(recuo + "devolve " + texto(resultado));
     retorna resultado;
@@ -120,7 +120,7 @@ fatorial(3)
 devolve 6
 ```
 
-Duas ferramentas mostram o mesmo sem mudar o código: `memória()` dentro da
+Duas ferramentas mostram o mesmo sem mudar o código: `memoria()` dentro da
 função escreve todos os quadros da pilha naquele momento, e
 `gandr diagrama chamadas programa.gandr` desenha a árvore de chamadas da
 execução. Para o Fibonacci da seção 11.4, com `fib(4)`, o diagrama em texto
@@ -139,9 +139,9 @@ fib(4) = 3
 ```
 
 ```gandr
-função contagem(n: inteiro) {
+funcao contagem(n: inteiro) {
     se n == 0 {
-        memória();
+        memoria();
         retorna;
     }
     contagem(n - 1);
@@ -169,19 +169,19 @@ menor, e só pensar em como usar a resposta dela. Alguns exemplos:
 
 ```gandr
 // soma dos elementos: o primeiro mais a soma do resto
-função somaVetor(v: inteiro[], início: inteiro = 0): inteiro {
-    se início == tamanho(v) {
+funcao somaVetor(v: inteiro[], inicio: inteiro = 0): inteiro {
+    se inicio == tamanho(v) {
         retorna 0;
     }
-    retorna v[início] + somaVetor(v, início + 1);
+    retorna v[inicio] + somaVetor(v, inicio + 1);
 }
 
 // potência rápida: x^n = (x^(n/2))^2, vezes x se n for ímpar
-função potênciaRápida(x: inteiro, n: inteiro): inteiro {
+funcao potenciaRapida(x: inteiro, n: inteiro): inteiro {
     se n == 0 {
         retorna 1;
     }
-    var metade = potênciaRápida(x, n / 2);
+    var metade = potenciaRapida(x, n / 2);
     se n % 2 == 0 {
         retorna metade * metade;
     }
@@ -189,7 +189,7 @@ função potênciaRápida(x: inteiro, n: inteiro): inteiro {
 }
 
 // texto invertido: o último caractere seguido do resto invertido
-função inverterTexto(t: texto): texto {
+funcao inverterTexto(t: texto): texto {
     se tamanho(t) <= 1 {
         retorna t;
     }
@@ -197,7 +197,7 @@ função inverterTexto(t: texto): texto {
 }
 
 escreva(somaVetor([4, 8, 15, 16, 23, 42]));
-escreva(potênciaRápida(2, 30), potênciaRápida(3, 5));
+escreva(potenciaRapida(2, 30), potenciaRapida(3, 5));
 escreva(inverterTexto("recursão"));
 ```
 
@@ -207,7 +207,7 @@ escreva(inverterTexto("recursão"));
 oãsrucer
 ```
 
-`potênciaRápida` faz só cerca de log₂(n) chamadas, porque divide o expoente por 2 a
+`potenciaRapida` faz só cerca de log₂(n) chamadas, porque divide o expoente por 2 a
 cada vez. Para `n = 30`, são 5 níveis em vez de 30 multiplicações.
 
 ## 11.4 Quando a recursão desperdiça
@@ -220,7 +220,7 @@ mostra (`fib(2)` aparece duas vezes já para `n = 4`). Contando as chamadas:
 ```gandr
 var chamadas = 0;
 
-função fib(n: inteiro): inteiro {
+funcao fib(n: inteiro): inteiro {
     chamadas += 1;
     se n < 2 {
         retorna n;
@@ -245,13 +245,13 @@ O número de chamadas cresce exponencialmente. A correção é guardar os valore
 já calculados (**memorização**) num dicionário:
 
 ```gandr
-var memo: dicionário<inteiro, inteiro> = {};
+var memo: dicionario<inteiro, inteiro> = {};
 
-função fib(n: inteiro): inteiro {
+funcao fib(n: inteiro): inteiro {
     se n < 2 {
         retorna n;
     }
-    se memo.contém(n) {
+    se memo.contem(n) {
         retorna memo[n];
     }
     var resultado = fib(n - 1) + fib(n - 2);
@@ -277,16 +277,16 @@ recursiva cabe em três linhas: mova `n - 1` discos para B, mova o maior para
 C, e mova os `n - 1` de B para C.
 
 ```gandr
-função hanói(n: inteiro, origem: texto, destino: texto, apoio: texto) {
+funcao hanoi(n: inteiro, origem: texto, destino: texto, apoio: texto) {
     se n == 0 {
         retorna;
     }
-    hanói(n - 1, origem, apoio, destino);
+    hanoi(n - 1, origem, apoio, destino);
     escreva("mova o disco", n, "de", origem, "para", destino);
-    hanói(n - 1, apoio, destino, origem);
+    hanoi(n - 1, apoio, destino, origem);
 }
 
-hanói(3, "A", "C", "B");
+hanoi(3, "A", "C", "B");
 ```
 
 ```saida
@@ -308,7 +308,7 @@ procure só na metade esquerda; se for maior, só na direita. Cada passo
 descarta metade do vetor.
 
 ```gandr
-função buscaBinária(v: inteiro[], alvo: inteiro, ini: inteiro, fim: inteiro): inteiro {
+funcao buscaBinaria(v: inteiro[], alvo: inteiro, ini: inteiro, fim: inteiro): inteiro {
     se ini > fim {
         retorna -1;
     }
@@ -317,14 +317,14 @@ função buscaBinária(v: inteiro[], alvo: inteiro, ini: inteiro, fim: inteiro):
         retorna meio;
     }
     se alvo < v[meio] {
-        retorna buscaBinária(v, alvo, ini, meio - 1);
+        retorna buscaBinaria(v, alvo, ini, meio - 1);
     }
-    retorna buscaBinária(v, alvo, meio + 1, fim);
+    retorna buscaBinaria(v, alvo, meio + 1, fim);
 }
 
 var v = [2, 5, 8, 12, 16, 23, 38, 56, 72, 91];
-escreva(buscaBinária(v, 23, 0, tamanho(v) - 1));
-escreva(buscaBinária(v, 7, 0, tamanho(v) - 1));
+escreva(buscaBinaria(v, 23, 0, tamanho(v) - 1));
+escreva(buscaBinaria(v, 7, 0, tamanho(v) - 1));
 ```
 
 ```saida
@@ -337,21 +337,21 @@ escreva(buscaBinária(v, 7, 0, tamanho(v) - 1));
 **R11.1** Gere todas as permutações das letras de um texto.
 
 ```gandr
-função permutações(t: texto): texto[] {
+funcao permutacoes(t: texto): texto[] {
     se tamanho(t) <= 1 {
         retorna [t];
     }
     var resultado: texto[] = [];
     para i em 0..tamanho(t) {
         var resto = t.fatiar(0, i) + t.fatiar(i + 1, tamanho(t));
-        para cada p em permutações(resto) {
+        para cada p em permutacoes(resto) {
             resultado.adicionar(texto(t[i]) + p);
         }
     }
     retorna resultado;
 }
 
-escreva(permutações("abc"));
+escreva(permutacoes("abc"));
 ```
 
 ```saida
@@ -361,7 +361,7 @@ escreva(permutações("abc"));
 **R11.2** Some os algarismos de um número recursivamente.
 
 ```gandr
-função somaAlgarismos(n: inteiro): inteiro {
+funcao somaAlgarismos(n: inteiro): inteiro {
     se n < 10 {
         retorna n;
     }
@@ -379,13 +379,13 @@ escreva(somaAlgarismos(98765));
 dando passos de 1 ou 2 degraus.
 
 ```gandr
-var memo: dicionário<inteiro, inteiro> = {};
+var memo: dicionario<inteiro, inteiro> = {};
 
-função maneiras(n: inteiro): inteiro {
+funcao maneiras(n: inteiro): inteiro {
     se n <= 1 {
         retorna 1;
     }
-    se não memo.contém(n) {
+    se nao memo.contem(n) {
         memo[n] = maneiras(n - 1) + maneiras(n - 2);
     }
     retorna memo[n];
@@ -425,7 +425,7 @@ Exercícios com correção automática: `exercicios/algoritmos2/11_recursao`.
   aproxima do caso base.
 - Cada chamada ocupa um quadro na pilha; recursão sem fim estoura a pilha
   (E3020).
-- `memória()` e `gandr diagrama chamadas` mostram a pilha e a árvore de
+- `memoria()` e `gandr diagrama chamadas` mostram a pilha e a árvore de
   chamadas.
 - Recursão que recalcula os mesmos valores fica exponencial; memorização ou
   um laço resolvem.

@@ -15,7 +15,7 @@ se segundo == maior {
             primeiro = falso;
         }
     }
-} senão {
+} senao {
     para cada x em v {
         se x != maior e x > segundo {
             segundo = x;

@@ -1,14 +1,14 @@
-função selecao(v: inteiro[]) {
-    para i de 0 até tamanho(v) - 2 {
+funcao selecao(v: inteiro[]) {
+    para i de 0 ate tamanho(v) - 2 {
         var menor = i;
-        para j de i + 1 até tamanho(v) - 1 {
+        para j de i + 1 ate tamanho(v) - 1 {
             se v[j] < v[menor] { menor = j; }
         }
         v[i], v[menor] = v[menor], v[i];
     }
 }
-função insercao(v: inteiro[]) {
-    para i de 1 até tamanho(v) - 1 {
+funcao insercao(v: inteiro[]) {
+    para i de 1 ate tamanho(v) - 1 {
         var chave = v[i];
         var j = i - 1;
         enquanto j >= 0 e v[j] > chave {

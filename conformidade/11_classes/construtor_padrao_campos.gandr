@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 classe Config {
     tema: texto = "claro";
     fonte: inteiro = 12;

@@ -2,7 +2,7 @@
 // Variáveis criadas dentro dela podem mudar à vontade.
 
 @pura
-função somar_tudo(v: inteiro[]): inteiro {
+funcao somar_tudo(v: inteiro[]): inteiro {
     var total = 0;
     para cada x em v {
         total += x;
@@ -11,12 +11,12 @@ função somar_tudo(v: inteiro[]): inteiro {
 }
 
 // sem @pura, mas sem efeitos: pode ser chamada de uma função pura
-função quadrado(x: inteiro): inteiro {
+funcao quadrado(x: inteiro): inteiro {
     retorna x * x;
 }
 
 @pura
-função quadrados(v: inteiro[]): inteiro[] {
+funcao quadrados(v: inteiro[]): inteiro[] {
     var copia = v.copiar();
     copia.adicionar(4);
     copia.ordenar();
@@ -27,7 +27,7 @@ função quadrados(v: inteiro[]): inteiro[] {
 }
 
 @pura
-função fatorial(n: inteiro): inteiro {
+funcao fatorial(n: inteiro): inteiro {
     se n <= 1 {
         retorna 1;
     }
@@ -35,7 +35,7 @@ função fatorial(n: inteiro): inteiro {
 }
 
 @pura
-função contar_pares(n: inteiro): inteiro {
+funcao contar_pares(n: inteiro): inteiro {
     // trocar o valor do parâmetro é local à função
     var pares = 0;
     enquanto n > 0 {

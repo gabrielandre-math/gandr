@@ -3,10 +3,10 @@ var b = leia.inteiro();
 var c = leia.inteiro();
 se a >= b + c ou b >= a + c ou c >= a + b {
     escreva("não é triângulo");
-} senão se a == b e b == c {
+} senao se a == b e b == c {
     escreva("equilátero");
-} senão se a == b ou b == c ou a == c {
+} senao se a == b ou b == c ou a == c {
     escreva("isósceles");
-} senão {
+} senao {
     escreva("escaleno");
 }

@@ -1,10 +1,10 @@
-#nível poo
+#nivel poo
 classe Forma {
-    área(): real {
+    area(): real {
         retorna 0.0;
     }
-    área(escala: real): real {
-        retorna isto.área() * escala;
+    area(escala: real): real {
+        retorna isto.area() * escala;
     }
     nome(): texto {
         retorna "forma";
@@ -22,12 +22,12 @@ classe Quadrado herda Forma {
     }
     // redefine a versão sem parâmetros; a versão com escala vem da mãe
     @sobrescreve
-    área(): real {
+    area(): real {
         retorna isto.lado * isto.lado;
     }
     // outra versão de `nome`, que não redefine a da mãe
-    nome(maiúsculas: lógico): texto {
-        se maiúsculas {
+    nome(maiusculas: logico): texto {
+        se maiusculas {
             retorna "QUADRADO";
         }
         retorna "quadrado";
@@ -42,19 +42,19 @@ classe Cubo herda Quadrado {
         super.construtor(lado, "cm");
     }
     @sobrescreve
-    área(escala: real): real {
-        retorna 6 * super.área(escala);
+    area(escala: real): real {
+        retorna 6 * super.area(escala);
     }
 }
 
 var q = novo Quadrado(3.0);
-escreva(q.área(), q.área(2.0));
+escreva(q.area(), q.area(2.0));
 escreva(q.nome(), q.nome(verdadeiro));
 var f: Forma = q;
-escreva(f.área());
+escreva(f.area());
 var c = novo Cubo(2);
-escreva(c.área(), c.área(1.0));
+escreva(c.area(), c.area(1.0));
 var formas: Forma[] = [novo Quadrado(1.0), novo Cubo(1.0)];
 para cada x em formas {
-    escreva(x.área(10.0));
+    escreva(x.area(10.0));
 }

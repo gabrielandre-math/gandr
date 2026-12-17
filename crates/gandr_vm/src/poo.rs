@@ -17,13 +17,13 @@ pub const ERRO: usize = 0;
 
 fn nome_classe_erro(codigo: &str) -> &'static str {
     match codigo {
-        "E3001" | "E3002" | "E3004" | "E3012" | "E3005" | "E3006" => "ErroAritmético",
-        "E3007" => "ErroDeÍndice",
+        "E3001" | "E3002" | "E3004" | "E3012" | "E3005" | "E3006" => "ErroAritmetico",
+        "E3007" => "ErroDeIndice",
         "E3008" => "ErroDeChave",
         "E3010" => "ErroDeNulo",
         "E3011" => "ErroDeTipo",
-        "E3003" => "ErroDeConversão",
-        "E3040" => "ErroDeAsserção",
+        "E3003" => "ErroDeConversao",
+        "E3040" => "ErroDeAssercao",
         "E3020" => "ErroDeEstouroDePilha",
         "E3060" => "ErroDeArquivo",
         _ => "Erro",
@@ -50,13 +50,13 @@ fn didatico_do_erro(v: &Valor) -> (Option<&'static str>, Option<String>, Option<
             _ => None,
         }
     };
-    let codigo = campo("código").and_then(|c| {
+    let codigo = campo("codigo").and_then(|c| {
         gandr_diagnosticos::CODIGOS
             .iter()
             .find(|e| e.codigo == c && c.starts_with("E3"))
             .map(|e| e.codigo)
     });
-    (codigo, campo("explicação"), campo("sugestão"))
+    (codigo, campo("explicacao"), campo("sugestao"))
 }
 
 pub(crate) fn erro_membro(o_que: &str, nome: &str) -> ErroExec {
@@ -86,9 +86,9 @@ impl Vm {
             }
             for (k, nome) in CLASSES_EXTRAS.iter().enumerate() {
                 let g = (CLASSES_ERRO.len() + k) as u32;
-                let (tipo, campos) = if *nome == "Reflexão" {
+                let (tipo, campos) = if *nome == "Reflexao" {
                     (2, CAMPOS_REFLEXAO.iter().map(|c| Txt::from(*c)).collect())
-                } else if *nome == "Medição" {
+                } else if *nome == "Medicao" {
                     (2, CAMPOS_MEDICAO.iter().map(|c| Txt::from(*c)).collect())
                 } else {
                     (1, Vec::new())
@@ -422,7 +422,7 @@ impl Vm {
             self.pilha.push(obj);
             return Ok(());
         }
-        match c.metodos.get(construtor).cloned() {
+        match c.metodo(construtor).cloned() {
             Some(Valor::Funcao(f)) => {
                 self.pilha.push(Valor::Funcao(f.clone()));
                 self.pilha.push(obj.clone());
@@ -544,7 +544,7 @@ impl Vm {
             self.pilha.push(Valor::Nulo);
             return Ok(());
         };
-        if let Some(Valor::Funcao(f)) = pai.metodos.get(nome).cloned() {
+        if let Some(Valor::Funcao(f)) = pai.metodo(nome).cloned() {
             self.pilha[inicio] = Valor::Funcao(f.clone());
             return self.entrar(f, n + 1);
         }
@@ -670,7 +670,10 @@ impl Vm {
                 Some(i) => Err(crate::indice_fora(i as i64, t.len(), "tupla")),
                 None => Err(erro_membro("tupla", nome)),
             },
-            Valor::Nativo(n) => match n.campo(nome) {
+            Valor::Nativo(n) => match n
+                .campo(nome)
+                .or_else(|| n.campo(&gandr_diagnosticos::sem_acentos(nome)))
+            {
                 Some(x) => {
                     self.pilha.push(x);
                     Ok(())
@@ -750,7 +753,7 @@ impl Vm {
         let alvo = self.pilha[inicio].clone();
         match &alvo {
             Valor::Objeto(o) => {
-                if let Some(f) = o.classe.metodos.get(nome).cloned() {
+                if let Some(f) = o.classe.metodo(nome).cloned() {
                     self.pilha.insert(inicio, f.clone());
                     return self.chamar_valor(f, n + 1);
                 }
@@ -869,7 +872,7 @@ impl Vm {
     /// Método de operador definido pela classe do objeto.
     pub(crate) fn operador(&self, v: &Valor, nome: &str) -> Option<Valor> {
         match v {
-            Valor::Objeto(o) => o.classe.metodos.get(nome).cloned(),
+            Valor::Objeto(o) => o.classe.metodo(nome).cloned(),
             _ => None,
         }
     }
@@ -992,14 +995,14 @@ impl Vm {
                 )),
             };
         }
-        if metodo_flex(o, "temPróximo").is_some() {
+        if metodo_flex(o, "temProximo").is_some() {
             return Ok(Iterador::Objeto(v.clone()));
         }
         Err(ErroExec::new_tipo(format!(
             "não dá para percorrer um objeto de {} com `para cada`",
             o.classe.nome
         ))
-        .sugerindo("implemente a interface Iterável (método `iterador()`) ou Iterador (`temPróximo()` e `próximo()`)"))
+        .sugerindo("implemente a interface Iterável (método `iterador()`) ou Iterador (`temProximo()` e `proximo()`)"))
     }
 
     pub(crate) fn proximo_objeto(&mut self, it: &Valor) -> Resultado<Option<Valor>> {
@@ -1009,10 +1012,10 @@ impl Vm {
         if let Some(n) = self.gerador_de(o) {
             return self.gerador_proximo(&n);
         }
-        let tem = metodo_flex(o, "temPróximo")
-            .ok_or_else(|| erro_membro(&o.classe.nome, "temPróximo"))?;
+        let tem = metodo_flex(o, "temProximo")
+            .ok_or_else(|| erro_membro(&o.classe.nome, "temProximo"))?;
         let prox =
-            metodo_flex(o, "próximo").ok_or_else(|| erro_membro(&o.classe.nome, "próximo"))?;
+            metodo_flex(o, "proximo").ok_or_else(|| erro_membro(&o.classe.nome, "proximo"))?;
         if !matches!(
             self.chamar(&tem, std::slice::from_ref(it))?,
             Valor::Logico(true)
@@ -1061,7 +1064,7 @@ impl Vm {
             n(c.passos),
             Valor::Real(tempo_ms),
         ];
-        let r = self.embutida("Medição");
+        let r = self.embutida("Medicao");
         self.novo_objeto(&r, None, campos)
     }
 
@@ -1114,13 +1117,13 @@ impl Vm {
                 Valor::Dicionario(Rc::default()),
             ],
         };
-        let r = self.embutida("Reflexão");
+        let r = self.embutida("Reflexao");
         self.novo_objeto(&r, None, campos)
     }
 }
 
 fn metodo_flex(o: &Objeto, nome: &str) -> Option<Valor> {
-    if let Some(f) = o.classe.metodos.get(nome) {
+    if let Some(f) = o.classe.metodo(nome) {
         return Some(f.clone());
     }
     let alvo = sem_acentos(nome);

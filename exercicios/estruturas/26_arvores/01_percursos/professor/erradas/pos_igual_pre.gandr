@@ -1,60 +1,60 @@
 // espera: saída diferente da esperada, na linha 3: esperava "1 4 7 6 3 13 14 10 8", veio "8 3 1 6 4 7 10 14 13"
-classe Nó {
+classe No {
     valor: inteiro;
-    esquerda: Nó? = nulo;
-    direita: Nó? = nulo;
+    esquerda: No? = nulo;
+    direita: No? = nulo;
 
     construtor(valor: inteiro) {
         isto.valor = valor;
     }
 }
 
-função inserir(n: Nó?, x: inteiro): Nó {
-    se var nó = n {
-        se x < nó.valor {
-            nó.esquerda = inserir(nó.esquerda, x);
-        } senão se x > nó.valor {
-            nó.direita = inserir(nó.direita, x);
+funcao inserir(n: No?, x: inteiro): No {
+    se var no = n {
+        se x < no.valor {
+            no.esquerda = inserir(no.esquerda, x);
+        } senao se x > no.valor {
+            no.direita = inserir(no.direita, x);
         }
-        retorna nó;
+        retorna no;
     }
-    retorna novo Nó(x);
+    retorna novo No(x);
 }
 
-função préOrdem(n: Nó?, saída: texto[]) {
-    se var nó = n {
-        saída.adicionar(texto(nó.valor));
-        préOrdem(nó.esquerda, saída);
-        préOrdem(nó.direita, saída);
-    }
-}
-
-função emOrdem(n: Nó?, saída: texto[]) {
-    se var nó = n {
-        emOrdem(nó.esquerda, saída);
-        saída.adicionar(texto(nó.valor));
-        emOrdem(nó.direita, saída);
+funcao preOrdem(n: No?, saida: texto[]) {
+    se var no = n {
+        saida.adicionar(texto(no.valor));
+        preOrdem(no.esquerda, saida);
+        preOrdem(no.direita, saida);
     }
 }
 
-função pósOrdem(n: Nó?, saída: texto[]) {
-    se var nó = n {
-        saída.adicionar(texto(nó.valor));
-        pósOrdem(nó.esquerda, saída);
-        pósOrdem(nó.direita, saída);
+funcao emOrdem(n: No?, saida: texto[]) {
+    se var no = n {
+        emOrdem(no.esquerda, saida);
+        saida.adicionar(texto(no.valor));
+        emOrdem(no.direita, saida);
     }
 }
 
-var árvore: Nó? = nulo;
+funcao posOrdem(n: No?, saida: texto[]) {
+    se var no = n {
+        saida.adicionar(texto(no.valor));
+        posOrdem(no.esquerda, saida);
+        posOrdem(no.direita, saida);
+    }
+}
+
+var arvore: No? = nulo;
 para cada x em leia().dividir(" ").mapear(s => inteiro(s)) {
-    árvore = inserir(árvore, x);
+    arvore = inserir(arvore, x);
 }
 var a: texto[] = [];
 var b: texto[] = [];
 var c: texto[] = [];
-préOrdem(árvore, a);
-emOrdem(árvore, b);
-pósOrdem(árvore, c);
+preOrdem(arvore, a);
+emOrdem(arvore, b);
+posOrdem(arvore, c);
 escreva(a.juntar(" "));
 escreva(b.juntar(" "));
 escreva(c.juntar(" "));

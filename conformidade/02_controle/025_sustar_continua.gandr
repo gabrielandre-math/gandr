@@ -1,4 +1,4 @@
-para i de 1 até 10 {
+para i de 1 ate 10 {
     se i % 2 == 0 { continua; }
     se i > 7 { sustar; }
     escreva(i, fim: " ");

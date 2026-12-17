@@ -76,23 +76,23 @@ static int64_t fatorial(int64_t n) {
 
 | Recurso | Em C |
 |---|---|
-| `inteiro`, `real`, `lógico` | `int64_t`, `double`, `bool` |
+| `inteiro`, `real`, `logico` | `int64_t`, `double`, `bool` |
 | `caractere`, `texto` | `gd_car` (código Unicode), `gd_texto` (UTF-8, `const char *`) |
 | vetores desses tipos, vetores de vetores | `gd_vetor *` (elementos numa união de 8 bytes) |
 | `+ - * /` de inteiros, `%`, `**` | funções `gd_soma_i` etc., que dão E3001 no estouro, como a máquina virtual |
-| `/` com um lado real (E3002 na divisão por zero), comparações encadeadas, `e`, `ou`, `não`, ternário | expressões de C |
+| `/` com um lado real (E3002 na divisão por zero), comparações encadeadas, `e`, `ou`, `nao`, ternário | expressões de C |
 | interpolação `"${x}"` e `"${x:.2}"` | `gd_juntar` com a mesma escrita de valores |
-| `se`/`senão`, `enquanto`, `faça ... enquanto`, `repita ... até` | `if`, `while`, `do ... while` |
-| `para i de a até b passo p`, `para i em a..b`, `para cada` em vetor e texto, `para` estilo C | `for` (passo zero dá E3006) |
+| `se`/`senao`, `enquanto`, `faça ... enquanto`, `repita ... ate` | `if`, `while`, `do ... while` |
+| `para i de a ate b passo p`, `para i em a..b`, `para cada` em vetor e texto, `para` estilo C | `for` (passo zero dá E3006) |
 | `escolha` com valores e faixas, `sustar`, `continua`, rótulos | cadeia de `if`, `break`, `goto` para o fim do laço |
 | funções, recursão, valores padrão literais, argumentos nomeados | funções `static`, com os argumentos na ordem dos parâmetros |
 | `a, b = b, a % b` | os valores em temporários, depois as atribuições |
 | `afirme` | E3040 com a mesma mensagem |
 | `escreva` (com `separador:` e `fim:`), `leia`, `leia.inteiro`, `leia.real` | apoio em C, com as mesmas mensagens de repetição |
-| `tamanho`, `texto`, `inteiro`, `real`, `absoluto`, `raiz`, `potência`, `máximo`, `mínimo`, `caractere`, `vetor(n, valor)` | apoio em C |
-| `matemática`: `pi`, `e`, `infinito`, `seno`, `cosseno`, `tangente`, `log`, `log10`, `exp`, `piso`, `teto` | `math.h` |
-| métodos de vetor: `tamanho`, `vazio`, `adicionar`, `removerÚltimo`, `primeiro`, `último`, `trocar`, `contém` | apoio em C |
-| métodos de texto: `tamanho`, `vazio`, `repetir`, `maiúsculo`, `minúsculo`, `contém`, `começaCom`, `terminaCom` | apoio em C |
+| `tamanho`, `texto`, `inteiro`, `real`, `absoluto`, `raiz`, `potencia`, `maximo`, `minimo`, `caractere`, `vetor(n, valor)` | apoio em C |
+| `matematica`: `pi`, `e`, `infinito`, `seno`, `cosseno`, `tangente`, `log`, `log10`, `exp`, `piso`, `teto` | `math.h` |
+| métodos de vetor: `tamanho`, `vazio`, `adicionar`, `removerUltimo`, `primeiro`, `ultimo`, `trocar`, `contem` | apoio em C |
+| métodos de texto: `tamanho`, `vazio`, `repetir`, `maiusculo`, `minusculo`, `contem`, `comecaCom`, `terminaCom` | apoio em C |
 | `==` entre vetores, `tipo de` em tipos básicos | comparação item a item gerada; o nome do tipo |
 
 Os erros de execução saem como na máquina virtual: `erro[E3007]: ...` com o arquivo, a linha e a coluna, e o programa termina com o código 2.
@@ -100,12 +100,12 @@ Os erros de execução saem como na máquina virtual: `erro[E3007]: ...` com o a
 O que fica de fora dá um diagnóstico com código e o trecho, e nenhum arquivo é gravado:
 
 - **E4101**, construção fora do subconjunto: classes, registros, enumerações e interfaces, dicionários, conjuntos, tuplas, opcionais e `nulo`, funções anônimas e funções guardadas em variáveis, funções dentro de funções, genéricos, decoradores, exceções (`tente`, `falhar`), módulos do programa e pacotes (os módulos padrão podem ser importados), `externo`, fatias, compreensões e laços como valor;
-- **E4102**, tipo sem representação em C (`qualquer`, `inteiro?`, `dicionário<...>`, tuplas, funções, objetos);
+- **E4102**, tipo sem representação em C (`qualquer`, `inteiro?`, `dicionario<...>`, tuplas, funções, objetos);
 - **E4103**, função ou método da biblioteca que ainda não tem versão no apoio em C.
 
 Nesses casos, `gandr compilar programa.gandr` (sem `--para c`) gera o executável com a linguagem inteira.
 
-Diferenças conhecidas, todas documentadas no próprio apoio: textos e vetores nunca são liberados (o C gerado serve para programas que rodam e terminam); `tamanho` de um texto conta códigos Unicode, não grafemas, então uma letra com acento combinante conta como duas; `maiúsculo` e `minúsculo` tratam as letras ASCII e as acentuadas do Latin-1 (o português inteiro), não todo o Unicode; a mensagem de `afirme` só é calculada quando a asserção falha.
+Diferenças conhecidas, todas documentadas no próprio apoio: textos e vetores nunca são liberados (o C gerado serve para programas que rodam e terminam); `tamanho` de um texto conta códigos Unicode, não grafemas, então uma letra com acento combinante conta como duas; `maiusculo` e `minusculo` tratam as letras ASCII e as acentuadas do Latin-1 (o português inteiro), não todo o Unicode; a mensagem de `afirme` só é calculada quando a asserção falha.
 
 O teste `conformidade_no_subconjunto_compila_e_roda_igual` traduz todos os programas da conformidade que não terminam em erro, compila os que cabem no subconjunto com o `cc` do sistema, roda cada um com o `.entrada` e compara a saída com o `.saida`. Sem compilador de C, a compilação é pulada com um aviso e só a tradução é conferida. Hoje 56 programas cabem no subconjunto e dão a mesma saída.
 
@@ -115,12 +115,12 @@ Um bloco `externo` declara funções de uma biblioteca nativa com os tipos do Ga
 
 ```gandr
 externo "m" {
-    função cos(x: real): real;
-    função pow(base: real, expoente: real): real;
+    funcao cos(x: real): real;
+    funcao pow(base: real, expoente: real): real;
 }
 externo "c" {
-    função strlen(s: texto): inteiro;
-    função abs(x: inteiro32): inteiro32;
+    funcao strlen(s: texto): inteiro;
+    funcao abs(x: inteiro32): inteiro32;
 }
 
 escreva(cos(0.0), pow(2.0, 10.0));   // 1.0 1024.0
@@ -140,7 +140,7 @@ gandr compilar programa.gandr --permitir-ffi
 | `inteiro` | `long long` (64 bits) | |
 | `inteiro32` | `int` | um valor fora de -2147483648 a 2147483647 dá E3122 |
 | `real` | `double` | |
-| `lógico` | `int` (0 ou 1) | |
+| `logico` | `int` (0 ou 1) | |
 | `texto` | `const char *` (UTF-8, terminado em zero) | um texto com o caractere nulo no meio dá E3122; um retorno nulo vira `""` |
 | `vazio` (retorno) | `void` | |
 

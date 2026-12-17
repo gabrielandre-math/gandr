@@ -26,22 +26,22 @@ Se a sua versão do `gandr` ainda não tiver algum desses comandos, só o recurs
 
 ### Realce e edição
 
-- Realce completo para arquivos `.gandr`: palavras reservadas com e sem acento (`função`/`funcao`, `senão`/`senao`), textos com interpolação `${expressão}` e formato `${x:.2}`, textos de três aspas, texto cru `c"..."`, caracteres entre crases, comentários `//` e `/* */` aninhados, comentários de documentação com `@parametro` e afins, decoradores como `@teste` e a diretiva `#nível`.
+- Realce completo para arquivos `.gandr`: palavras reservadas com e sem acento (`funcao`/`funcao`, `senao`/`senao`), textos com interpolação `${expressao}` e formato `${x:.2}`, textos de três aspas, texto cru `c"..."`, caracteres entre crases, comentários `//` e `/* */` aninhados, comentários de documentação com `@parametro` e afins, decoradores como `@teste` e a diretiva `#nivel`.
 - Realce simples para os dialetos que o mesmo `gandr` executa: VisuAlg (`.alg`), Portugol (`.por`) e Delégua (`.delegua`).
-- Fechamento automático de chaves, parênteses, colchetes, aspas, crases e `/**`; recuo automático; dobras por chaves e por marcadores `// região` ... `// fim região`.
-- Trechos de código em português, separados por nível da disciplina: a lista mostra só os trechos do nível do arquivo e dos níveis de baixo. O nível vem da diretiva `#nível` do arquivo, da configuração `gandr.nivel` ou do `pacote.toml` da turma (um nível próprio da turma vale pelo `base` dele); sem nada disso, todos aparecem. Digite o começo e escolha na lista:
+- Fechamento automático de chaves, parênteses, colchetes, aspas, crases e `/**`; recuo automático; dobras por chaves e por marcadores `// regiao` ... `// fim regiao`.
+- Trechos de código em português, separados por nível da disciplina: a lista mostra só os trechos do nível do arquivo e dos níveis de baixo. O nível vem da diretiva `#nivel` do arquivo, da configuração `gandr.nivel` ou do `pacote.toml` da turma (um nível próprio da turma vale pelo `base` dele); sem nada disso, todos aparecem. Digite o começo e escolha na lista:
 
 | Nível | Prefixo | Gera |
 |---|---|---|
-| `algoritmos1` | `função` | declaração de função com tipos |
-| `algoritmos1` | `se`, `sesenão` | `se` e `se ... senão` |
-| `algoritmos1` | `para`, `paracada` | `para i de 1 até 10` e `para cada item em lista` |
+| `algoritmos1` | `funcao` | declaração de função com tipos |
+| `algoritmos1` | `se`, `sesenão` | `se` e `se ... senao` |
+| `algoritmos1` | `para`, `paracada` | `para i de 1 ate 10` e `para cada item em lista` |
 | `algoritmos1` | `enquanto`, `fazer`, `repita` | os laços correspondentes |
-| `algoritmos1` | `escolha` | `escolha` com `caso` e `padrão` |
+| `algoritmos1` | `escolha` | `escolha` com `caso` e `padrao` |
 | `algoritmos1` | `leia`, `vetor` | leitura de um número e declaração de vetor |
-| `algoritmos1` | `@teste`, `importar`, `escreva`, `#nível` | função de teste, importação, escrita e diretiva de nível |
+| `algoritmos1` | `@teste`, `importar`, `escreva`, `#nivel` | função de teste, importação, escrita e diretiva de nível |
 | `algoritmos2` | `seta`, `recursiva` | função de seta `(x) => x` e função recursiva |
-| `algoritmos2` | `matriz`, `dicionário` | as declarações correspondentes |
+| `algoritmos2` | `matriz`, `dicionario` | as declarações correspondentes |
 | `algoritmos2` | `teste`, `grupo` | testes com a biblioteca `testes` |
 | `poo` | `classe`, `herda`, `estatica`, `aninhada`, `prop`, `propp` | classe com construtor, classe com herança, classe estática, classe aninhada, propriedade automática, propriedade que só a classe altera |
 | `poo` | `interface`, `registro`, `enumeração` | as declarações correspondentes |
@@ -57,10 +57,10 @@ O servidor também oferece:
 - **informações ao passar o mouse**: o tipo de uma variável, a assinatura e a descrição de uma função ou método da biblioteca padrão e, para os nomes do seu programa, a declaração com o comentário de documentação logo acima dela (`/** ... */` ou linhas `//`);
 - **ir para a definição** (F12) de variáveis, funções, classes, métodos e campos, inclusive em outros arquivos importados;
 - **encontrar referências** (Shift+F12) e **renomear** (F2);
-- **autocompletar**: palavras reservadas, funções da biblioteca com assinatura, nomes visíveis, métodos e campos depois do ponto conforme o tipo (`texto.`, `vetor.`, um objeto de classe sua), funções de um módulo (`matemática.`) e módulos depois de `importar ... de`;
+- **autocompletar**: palavras reservadas, funções da biblioteca com assinatura, nomes visíveis, métodos e campos depois do ponto conforme o tipo (`texto.`, `vetor.`, um objeto de classe sua), funções de um módulo (`matematica.`) e módulos depois de `importar ... de`;
 - **ajuda de assinatura** ao digitar `(` e `,`;
 - **estrutura do arquivo** (Ctrl+Shift+O): funções, classes com métodos e campos, variáveis globais;
-- **dobras** de blocos, comentários, importações e regiões (`// região` ... `// fim região`);
+- **dobras** de blocos, comentários, importações e regiões (`// regiao` ... `// fim regiao`);
 - **realce semântico** (funções, métodos, parâmetros, campos, constantes e nomes da biblioteca padrão).
 
 Arquivos de VisuAlg, Portugol Studio e Delégua também recebem diagnósticos: o servidor traduz o arquivo e aponta os erros na linha original.
@@ -117,13 +117,13 @@ Abra um arquivo `.gandr` (ou `.alg`, `.por`, `.delegua`) e aperte F5: sem `launc
 | `entrada` | texto que o programa lê com `leia()`, uma linha por leitura (`"5\n7"` dá duas linhas) |
 | `arquivoEntrada` | arquivo cujas linhas o programa lê com `leia()` (vem depois de `entrada`, se houver os dois) |
 | `stopOnEntry` | para na primeira instrução |
-| `nivel` | nível da linguagem quando o arquivo não tem `#nível` (sem ele, vale `gandr.nivel`) |
+| `nivel` | nível da linguagem quando o arquivo não tem `#nivel` (sem ele, vale `gandr.nivel`) |
 | `args` | argumentos do programa (`sistema.argumentos()`) |
 | `cwd` | pasta de trabalho |
 
 O que dá para fazer:
 
-- **pontos de parada** por linha (um ponto numa linha sem instrução vai para a próxima linha que tem uma), com **condição** (`i == 3`, `v[i] > max e não achou`), **contagem de passagens** (`3`, `>= 3`, `== 3`, `% 2`) e **pontos de registro** que só escrevem uma mensagem (`i vale {i}`) sem parar;
+- **pontos de parada** por linha (um ponto numa linha sem instrução vai para a próxima linha que tem uma), com **condição** (`i == 3`, `v[i] > max e nao achou`), **contagem de passagens** (`3`, `>= 3`, `== 3`, `% 2`) e **pontos de registro** que só escrevem uma mensagem (`i vale {i}`) sem parar;
 - **continuar**, **passar por cima** (F10), **entrar** (F11), **sair** (Shift+F11) e **pausar** um programa que está rodando;
 - a **pilha de chamadas**, com a função, o arquivo e a linha de cada quadro;
 - as **variáveis** locais e globais; vetores, dicionários, conjuntos, tuplas e objetos se abrem para mostrar o que têm dentro;
@@ -181,7 +181,7 @@ O passo mostra a memória antes de executar a linha dele. Os quadros vêm do mai
 | Configuração | Padrão | Descrição |
 |---|---|---|
 | `gandr.caminho` | `"gandr"` | Caminho do executável. Aceita `~` e `${workspaceFolder}`. |
-| `gandr.nivel` | `""` | Nível da linguagem enviado ao servidor (`algoritmos1`, `algoritmos2`, `poo`, `estruturas`, `completo` ou um nível da turma). Vazio usa a diretiva `#nível` do arquivo. |
+| `gandr.nivel` | `""` | Nível da linguagem enviado ao servidor (`algoritmos1`, `algoritmos2`, `poo`, `estruturas`, `completo` ou um nível da turma). Vazio usa a diretiva `#nivel` do arquivo. |
 | `gandr.dicas.ativas` | `true` | Mostra as dicas didáticas (códigos `D0000`) além de erros e avisos. |
 | `gandr.trace.server` | `"off"` | Registra a conversa com o servidor de linguagem no canal de saída **Gandr**. |
 

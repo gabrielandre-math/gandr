@@ -3,7 +3,7 @@ var x = 1;
     var y = 2;
     escreva(x + y);
 }
-para i de 1 até 2 {
+para i de 1 ate 2 {
     var dentro = i * 10;
     escreva(dentro);
 }

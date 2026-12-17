@@ -10,12 +10,12 @@ registro Ponto {
 tipo Pontos = Ponto[];
 
 // funções declaradas antes ou depois usam o apelido do mesmo jeito
-função identidade(n: inteiro): Matriz {
+funcao identidade(n: inteiro): Matriz {
     var m: Matriz = [];
     para cada i em 0..n {
         var linha: real[] = [];
         para cada j em 0..n {
-            linha.adicionar(se i == j { 1.0 } senão { 0.0 });
+            linha.adicionar(se i == j { 1.0 } senao { 0.0 });
         }
         m.adicionar(linha);
     }

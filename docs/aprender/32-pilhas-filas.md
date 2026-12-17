@@ -23,21 +23,21 @@ classe Pilha<T> {
         se isto.itens.vazio() {
             falhar ErroDeValor("pilha vazia");
         }
-        retorna isto.itens.removerÚltimo();
+        retorna isto.itens.removerUltimo();
     }
 
-    vazia(): lógico {
+    vazia(): logico {
         retorna isto.itens.vazio();
     }
 }
 
-função balanceado(expressão: texto): lógico {
+funcao balanceado(expressao: texto): logico {
     var abertos = novo Pilha<caractere>();
     var par = {`)`: `(`, `]`: `[`, `}`: `{`};
-    para cada c em expressão {
+    para cada c em expressao {
         se c == `(` ou c == `[` ou c == `{` {
             abertos.empilhar(c);
-        } senão se c em par {
+        } senao se c em par {
             se abertos.vazia() ou abertos.desempilhar() != par[c] {
                 retorna falso;
             }
@@ -70,7 +70,7 @@ classe Fila<T> {
         retorna isto.itens.remover(0);
     }
 
-    vazia(): lógico {
+    vazia(): logico {
         retorna isto.itens.vazio();
     }
 }
@@ -79,7 +79,7 @@ var atendimento = novo Fila<texto>();
 para cada nome em ["Ana", "Bia", "Caio"] {
     atendimento.entrar(nome);
 }
-enquanto não atendimento.vazia() {
+enquanto nao atendimento.vazia() {
     escreva("atendendo", atendimento.sair());
 }
 ```
@@ -96,11 +96,11 @@ custo.
 
 ## As prontas
 
-Com `#nível estruturas`, o módulo `estruturas` traz `Pilha`, `Fila`, `Deque`
+Com `#nivel estruturas`, o módulo `estruturas` traz `Pilha`, `Fila`, `Deque`
 e `FilaCircular`, genéricas e desenháveis.
 
 ```gandr
-#nível estruturas
+#nivel estruturas
 importar { Pilha, Fila } de estruturas;
 
 var p = novo Pilha<inteiro>();
@@ -137,7 +137,7 @@ Ana 1
 Tirar de uma estrutura vazia:
 
 ```gandr erro
-#nível estruturas
+#nivel estruturas
 importar { Pilha } de estruturas;
 
 var p = novo Pilha<inteiro>();

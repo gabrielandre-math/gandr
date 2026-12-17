@@ -3,9 +3,9 @@
 importar cripto;
 
 escreva(cripto.mdcEstendido(240, 46), cripto.inversoModular(3, 11), cripto.inversoModular(17, 3120));
-escreva(cripto.potênciaModular(4, 13, 497), cripto.potênciaModular(2, 10, 1000), cripto.potênciaModular(3, -1, 11));
-escreva(cripto.éPrimo(2), cripto.éPrimo(97), cripto.éPrimo(561), cripto.éPrimo(2147483647), cripto.éPrimo(1));
-escreva(cripto.próximoPrimo(100), cripto.próximoPrimo(7919));
+escreva(cripto.potenciaModular(4, 13, 497), cripto.potenciaModular(2, 10, 1000), cripto.potenciaModular(3, -1, 11));
+escreva(cripto.ePrimo(2), cripto.ePrimo(97), cripto.ePrimo(561), cripto.ePrimo(2147483647), cripto.ePrimo(1));
+escreva(cripto.proximoPrimo(100), cripto.proximoPrimo(7919));
 // o exemplo clássico: p = 61, q = 53, n = 3233, e = 17, d = 2753
 var c = cripto.rsaCifrar(65, 17, 3233);
 escreva(c, cripto.rsaDecifrar(c, 2753, 3233));

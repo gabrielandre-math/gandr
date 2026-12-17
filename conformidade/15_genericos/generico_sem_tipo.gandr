@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 classe Caixa<T> {
     c: T;
     construtor(c: T) { isto.c = c; }

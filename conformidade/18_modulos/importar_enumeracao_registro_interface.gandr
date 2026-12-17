@@ -1,6 +1,6 @@
-#nível poo
-importar { Cor, Pixel, Pintável } de "_modulos/cores";
-classe Tela implementa Pintável {
+#nivel poo
+importar { Cor, Pixel, Pintavel } de "_modulos/cores";
+classe Tela implementa Pintavel {
     pintar(): texto { retorna "tela pintada"; }
 }
 var px = Pixel(x: 1, y: 2, cor: Cor.Verde);

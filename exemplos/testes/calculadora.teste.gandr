@@ -1,37 +1,37 @@
 // Testes do módulo calculadora: gandr testar exemplos/testes
 importar { teste, grupo, afirmar, antesDeCada } de testes;
-importar { fatorial, média, situação, pares } de "calculadora";
+importar { fatorial, media, situacao, pares } de "calculadora";
 
-grupo("fatorial", função() {
-    teste("de 0 e de 1", função() {
+grupo("fatorial", funcao() {
+    teste("de 0 e de 1", funcao() {
         afirmar.igual(fatorial(0), 1);
         afirmar.igual(fatorial(1), 1);
     });
-    teste.parametrizado("valores conhecidos", [(3, 6), (5, 120), (10, 3628800)], função(n, esperado) {
+    teste.parametrizado("valores conhecidos", [(3, 6), (5, 120), (10, 3628800)], funcao(n, esperado) {
         afirmar.igual(fatorial(n), esperado);
     });
 });
 
-grupo("média", função() {
+grupo("média", funcao() {
     var notas: real[] = [];
-    antesDeCada(função() { notas = [7.0, 8.5, 9.0]; });
+    antesDeCada(funcao() { notas = [7.0, 8.5, 9.0]; });
 
-    teste("de três notas", função() {
-        afirmar.aproximado(média(notas), 8.1666667, tolerância: 0.0001);
+    teste("de três notas", funcao() {
+        afirmar.aproximado(media(notas), 8.1666667, tolerancia: 0.0001);
     });
-    teste("sem notas é um erro", função() {
-        var erro = afirmar.lança(função() { média([]); }, ErroDeValor);
-        afirmar.contém(erro.mensagem, "não há notas");
-    });
-});
-
-grupo("situação", função() {
-    teste.parametrizado("faixas", [(9.5, "aprovado"), (7.0, "aprovado"), (5.0, "recuperação"), (2.0, "reprovado")], função(nota, esperado) {
-        afirmar.igual(situação(nota), esperado, "nota ${nota}");
+    teste("sem notas é um erro", funcao() {
+        var erro = afirmar.lanca(funcao() { media([]); }, ErroDeValor);
+        afirmar.contem(erro.mensagem, "não há notas");
     });
 });
 
-teste("pares de um vetor", função() {
+grupo("situação", funcao() {
+    teste.parametrizado("faixas", [(9.5, "aprovado"), (7.0, "aprovado"), (5.0, "recuperação"), (2.0, "reprovado")], funcao(nota, esperado) {
+        afirmar.igual(situacao(nota), esperado, "nota ${nota}");
+    });
+});
+
+teste("pares de um vetor", funcao() {
     afirmar.igual(pares([1, 2, 3, 4, 6, 7]), [2, 4, 6]);
     afirmar.igual(pares([1, 3]), []);
 });

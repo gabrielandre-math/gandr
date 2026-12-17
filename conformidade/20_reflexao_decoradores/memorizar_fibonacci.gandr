@@ -1,7 +1,7 @@
-#nível poo
+#nivel poo
 var chamadas = 0;
 @memorizar
-função fib(n: inteiro): inteiro {
+funcao fib(n: inteiro): inteiro {
     chamadas += 1;
     se n < 2 { retorna n; }
     retorna fib(n - 1) + fib(n - 2);

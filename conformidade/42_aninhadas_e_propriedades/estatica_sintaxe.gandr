@@ -1,6 +1,6 @@
-#nível poo
+#nivel poo
 // `estático` vale só para classes, e não junta com abstrata nem final.
-estático enumeração Cor { A, B }
-estático classe final Util { }
-estático abstrata classe Base { }
-estático registro Ponto { x: real; }
+estatico enumeracao Cor { A, B }
+estatico classe final Util { }
+estatico abstrata classe Base { }
+estatico registro Ponto { x: real; }

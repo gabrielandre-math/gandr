@@ -1,12 +1,12 @@
 // Métodos de texto da seção 11.2.
-escreva("[" + "  oi  ".apararInício() + "]", "[" + "  oi  ".apararFim() + "]");
+escreva("[" + "  oi  ".apararInicio() + "]", "[" + "  oi  ".apararFim() + "]");
 escreva("Gan".concatenar("dr", 2, verdadeiro));
-escreva("banana".encontrarÚltimo("an"), "banana".subtexto(1, 3));
-escreva("Olá".tudoMaiúsculo(), "OLÁ".tudoMinúsculo());
-escreva("chave=valor=x".partição("="), "sem".partição("="));
+escreva("banana".encontrarUltimo("an"), "banana".subtexto(1, 3));
+escreva("Olá".tudoMaiusculo(), "OLÁ".tudoMinusculo());
+escreva("chave=valor=x".particao("="), "sem".particao("="));
 escreva("a.b.c".substituirTodos(".", "-"));
 escreva("[" + "oi".centralizar(6, "*") + "]", "7".preencherEsquerda(3, "0"), "ab".preencherDireita(4, "."));
-escreva("Ação".éLetra(), "123".éDígito(), "12a".éDígito(), " \t".éEspaço(), "".éLetra());
+escreva("Ação".eLetra(), "123".eDigito(), "12a".eDigito(), " \t".eEspaco(), "".eLetra());
 escreva("é".bytes(), "e\u{301}".escalares().tamanho());
 escreva("{} tem {} anos".formatar("Ana", 20));
 escreva("{1} e {0}".formatar("x", "y"), "pi = {:.2}".formatar(3.14159));

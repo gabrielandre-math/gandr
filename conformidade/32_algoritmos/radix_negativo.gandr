@@ -1,4 +1,4 @@
-#nível estruturas
+#nivel estruturas
 // A ordenação radix em base 10 só trata inteiros não negativos (E3081).
 importar { ordenarPorRadix } de algoritmos;
 

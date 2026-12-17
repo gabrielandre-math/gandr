@@ -1,6 +1,6 @@
 // erros e avisos de se var, enquanto var e x é Variante
-enumeração Forma {
-    Círculo(raio: real)
+enumeracao Forma {
+    Circulo(raio: real)
     Ponto
 }
 var n = 3;
@@ -8,13 +8,13 @@ se var x = n {
     escreva(x);
 }
 var f = Forma.Ponto;
-se var Círculo(r, s) = f {
+se var Circulo(r, s) = f {
     escreva(r);
 }
 se var [a] = n {
     escreva(a);
 }
-se f é Círculo {
+se f é Circulo {
     escreva(f.lado);
 }
 escreva(f.raio);

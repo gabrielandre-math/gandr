@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 importar { Quadrado } de "_modulos/formas/quadrado";
 importar { Forma } de "_modulos/formas/forma";
 var f: Forma = novo Quadrado(3);

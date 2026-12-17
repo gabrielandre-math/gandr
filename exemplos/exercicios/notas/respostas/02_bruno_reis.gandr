@@ -1,10 +1,10 @@
-#nível algoritmos1
+#nivel algoritmos1
 // aluno: Bruno Reis
 // trabalho feito sozinho
 
-função calcularMedia(valores: real[]): real {
+funcao calcularMedia(valores: real[]): real {
     var total = 0.0;   // acumulador
-    para k de 0 até tamanho(valores) - 1 {
+    para k de 0 ate tamanho(valores) - 1 {
         total += valores[k];
     }
 
@@ -12,9 +12,9 @@ função calcularMedia(valores: real[]): real {
 }
 
 /* devolve o maior */
-função maiorValor(valores: real[]): real {
+funcao maiorValor(valores: real[]): real {
     var resposta = valores[0];
-    para k de 1 até tamanho(valores) - 1 {
+    para k de 1 ate tamanho(valores) - 1 {
         se valores[k] > resposta {
             resposta = valores[k];
         }
@@ -22,9 +22,9 @@ função maiorValor(valores: real[]): real {
     retorna resposta;
 }
 
-função quantosAcima(valores: real[], corte: real): inteiro {
+funcao quantosAcima(valores: real[], corte: real): inteiro {
     var qtd = 0;
-    para k de 0 até tamanho(valores) - 1 {
+    para k de 0 ate tamanho(valores) - 1 {
         se valores[k] > corte {
             qtd += 1;
         }
@@ -34,7 +34,7 @@ função quantosAcima(valores: real[], corte: real): inteiro {
 
 var quantidade = leia.inteiro();
 var lista: real[] = [];
-para j de 1 até quantidade {
+para j de 1 ate quantidade {
     lista.adicionar(leia.real());
 }
 var med = calcularMedia(lista);

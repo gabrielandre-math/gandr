@@ -4,12 +4,12 @@ classe Pilha {
     item: inteiro[] = [];
 }
 
-classe Nó {
+classe No {
     valor: inteiro = 0;
-    seguinte: Nó? = nulo;
+    seguinte: No? = nulo;
 }
 
 @visualizar(como: "lista")
 classe Lista {
-    cabeça: Nó? = nulo;
+    cabeca: No? = nulo;
 }

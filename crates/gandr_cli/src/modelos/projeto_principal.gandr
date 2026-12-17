@@ -1,4 +1,4 @@
 // Programa principal. Rode com: gandr principal.gandr
-importar { saudação } de "util";
+importar { saudacao } de "util";
 
-escreva(saudação("mundo"));
+escreva(saudacao("mundo"));

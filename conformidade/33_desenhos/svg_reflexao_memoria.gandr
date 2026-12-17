@@ -9,7 +9,7 @@ var p = novo Pilha();
 p.itens.adicionar(1);
 p.itens.adicionar(2);
 
-função mostrarSvg(pilha: Pilha) {
+funcao mostrarSvg(pilha: Pilha) {
     escreva(desenhar(pilha, formato: "svg"));
 }
 mostrarSvg(p);
@@ -17,4 +17,4 @@ mostrarSvg(p);
 var r = refletir(Pilha);
 escreva(r.decoradores);
 
-memória();
+memoria();

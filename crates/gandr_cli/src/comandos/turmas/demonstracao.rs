@@ -112,9 +112,9 @@ const SEGUNDAS: [(usize, i64, bool, Refeita); 6] = [
 
 /// Respostas da prova além das 8 de `prova_maior/respostas`.
 const PROVA_EXTRAS: [&str; 7] = [
-    "função maiorDe(n: inteiro): inteiro {
+    "funcao maiorDe(n: inteiro): inteiro {
     var m = leia.inteiro();
-    para i de 2 até n {
+    para i de 2 ate n {
         var x = leia.inteiro();
         se x > m {
             m = x;
@@ -140,11 +140,11 @@ escreva(maior);
 ",
     "var n = leia.inteiro();
 var numeros: inteiro[] = [];
-para i de 1 até n {
+para i de 1 ate n {
     numeros.adicionar(leia.inteiro());
 }
 var maior = numeros[0];
-para i de 1 até n - 1 {
+para i de 1 ate n - 1 {
     se numeros[i] > maior {
         maior = numeros[i];
     }
@@ -153,7 +153,7 @@ escreva(maior);
 ",
     "var n = leia.inteiro();
 var resultado = leia.inteiro();
-para i de 2 até n {
+para i de 2 ate n {
     var v = leia.inteiro();
     se v < resultado {
         resultado = v;
@@ -163,7 +163,7 @@ escreva(resultado);
 ",
     "var n = leia.inteiro();
 var maior = leia.inteiro();
-para i de 2 até n - 1 {
+para i de 2 ate n - 1 {
     var x = leia.inteiro();
     se x > maior {
         maior = x;
@@ -173,7 +173,7 @@ escreva(maior);
 ",
     "var n = leia.inteiro();
 var maior = leia.inteiro();
-para i de 2 até n {
+para i de 2 ate n {
     var x = leia.inteiro();
     se x > maoir {
         maior = x;
@@ -183,7 +183,7 @@ escreva(maior);
 ",
     "var quantos = leia.inteiro();
 var topo = leia.inteiro();
-para i de 2 até quantos {
+para i de 2 ate quantos {
     var lido = leia.inteiro();
     se lido > topo { topo = lido; }
 }

@@ -191,8 +191,8 @@ fn importa_de_outro_arquivo_sozinho() {
 fn importa_da_biblioteca_padrao() {
     let v = completar(&[], "p.gandr", "var r = md‸;\n");
     let m = achar(&v, "mdc");
-    assert_eq!(txt(m, "insertText"), "matemática.mdc");
-    assert_eq!(edicao(m), (0, "importar matemática;\n".into()));
+    assert_eq!(txt(m, "insertText"), "matematica.mdc");
+    assert_eq!(edicao(m), (0, "importar matematica;\n".into()));
     let v = completar(&[], "p.gandr", "importar matemática;\nvar r = md‸;\n");
     let m = achar(&v, "mdc");
     assert_eq!(txt(m, "insertText"), "matemática.mdc");

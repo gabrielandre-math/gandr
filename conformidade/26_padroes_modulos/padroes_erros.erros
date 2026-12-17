@@ -1,10 +1,10 @@
-erro[E2037]: `Retângulo` tem 2 campo(s), mas o padrão dá 1
+erro[E2037]: `Retangulo` tem 2 campo(s), mas o padrão dá 1
   --> padroes_erros.gandr:10:10
    |
-10 |     caso Retângulo(l):
+10 |     caso Retangulo(l):
    |          ^^^^^^^^^ quantidade de campos
    |
-   = sugestão: escreva `Retângulo(largura, altura)` ou dê os campos pelo nome: `Retângulo(largura: ...)`
+   = sugestão: escreva `Retangulo(largura, altura)` ou dê os campos pelo nome: `Retangulo(largura: ...)`
    = saiba mais: gandr explicar E2037
 
 erro[E2037]: `Triangulo` não é variante, registro nem classe
@@ -13,7 +13,7 @@ erro[E2037]: `Triangulo` não é variante, registro nem classe
 12 |     caso Triangulo(x):
    |          ^^^^^^^^^ padrão desconhecido
    |
-   = sugestão: você quis dizer `Retângulo`?
+   = sugestão: você quis dizer `Retangulo`?
    = saiba mais: gandr explicar E2037
 
 erro[E2037]: padrões alternativos (com `|`) não podem dar nomes aos valores
@@ -57,7 +57,7 @@ erro[E2037]: depois de um campo com nome, os outros também precisam de nome
 34 |     caso Par(a: 1, 2):
    |                    ^ campo sem nome
    |
-   = sugestão: escreva `campo: padrão`; os campos de `Par` são a, b
+   = sugestão: escreva `campo: padrao`; os campos de `Par` são a, b
    = saiba mais: gandr explicar E2037
 
 erro[E2037]: o campo `a` aparece duas vezes

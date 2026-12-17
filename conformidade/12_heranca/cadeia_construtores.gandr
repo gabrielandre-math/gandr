@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 classe A {
     construtor() { escreva("construindo A"); }
 }

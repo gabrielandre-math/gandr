@@ -3,10 +3,10 @@ var cab = leia().dividir(" ");
 var n = inteiro(cab[0]);
 var m = inteiro(cab[1]);
 var adj: inteiro[][] = [];
-para i de 1 até n {
+para i de 1 ate n {
     adj.adicionar([]);
 }
-para i de 1 até m {
+para i de 1 ate m {
     var a = leia().dividir(" ");
     var u = inteiro(a[0]);
     var w = inteiro(a[1]);
@@ -16,16 +16,16 @@ para i de 1 até m {
 var visto = vetor(n, falso);
 var tamanhos: inteiro[] = [];
 para s em 0..n {
-    se não visto[s] {
+    se nao visto[s] {
         visto[s] = verdadeiro;
         var pilha = [s];
         var t = 0;
-        enquanto não pilha.vazio() {
-            var u = pilha.removerÚltimo();
+        enquanto nao pilha.vazio() {
+            var u = pilha.removerUltimo();
             visto[u] = verdadeiro;
             t += 1;
             para cada w em adj[u] {
-                se não visto[w] {
+                se nao visto[w] {
                     pilha.adicionar(w);
                 }
             }

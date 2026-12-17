@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 classe MeuErro herda Erro {
     construtor(m: texto) {
         super(m)

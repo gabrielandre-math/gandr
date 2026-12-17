@@ -1,28 +1,28 @@
 // Literal regex `r/padrão/opções` e a função `regex`, que dá o mesmo valor.
 var cep = r/\d{5}-\d{3}/;
 escreva(cep);
-escreva(cep.padrão());
-escreva(cep.opções() == "");
+escreva(cep.padrao());
+escreva(cep.opcoes() == "");
 
 var nome = r/^ana( maria)?$/i;
-escreva(nome, nome.opções());
+escreva(nome, nome.opcoes());
 
 // a `/` dentro do padrão é escrita `\/`; num colchete ela pode ficar sozinha
 var data = r/\d{2}\/\d{2}\/[0-9\/]+/;
-escreva(data.padrão(), data);
+escreva(data.padrao(), data);
 
 // regex(fonte, opções): num texto comum a barra invertida é escape
 var palavra = regex("[a-z]+", "im");
 escreva(palavra);
 escreva(regex(c"\d+"));
-escreva(regex("\\s*").padrão());
+escreva(regex("\\s*").padrao());
 escreva(regex("a+", "i") == r/a+/i);
 
 // o valor do literal é o regex da biblioteca padrão
 var r = r/a|b/;
 escreva(tipo de r);
-função descreva(x: qualquer): texto {
-    retorna "padrão ${x.padrão()} com opções [${x.opções()}]";
+funcao descreva(x: qualquer): texto {
+    retorna "padrão ${x.padrao()} com opções [${x.opcoes()}]";
 }
 escreva(descreva(r/x+/s));
 

@@ -123,12 +123,12 @@ var m = [
 ];
 
 var principal = 0;
-var secundária = 0;
+var secundaria = 0;
 para i em 0..3 {
     principal += m[i][i];
-    secundária += m[i][2 - i];
+    secundaria += m[i][2 - i];
 }
-escreva("diagonais:", principal, secundária);
+escreva("diagonais:", principal, secundaria);
 
 var t = vetor(3, vetor(3, 0));
 para i em 0..3 {

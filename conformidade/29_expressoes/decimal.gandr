@@ -1,6 +1,6 @@
 // `decimal`: número exato de até 28 dígitos, bom para dinheiro.
-var preço = decimal("19.90");
-var total = preço * 3;
+var preco = decimal("19.90");
+var total = preco * 3;
 escreva(total, tipo de total);
 
 // 0.1 + 0.2 é exatamente 0.3
@@ -19,7 +19,7 @@ escreva(decimal(2) / 3);
 escreva(decimal(10) / 4, decimal("7.5") % 2, decimal("1.1") ** 2, decimal(2) ** -2);
 
 // parâmetro e retorno
-função comTaxa(valor: decimal): decimal {
+funcao comTaxa(valor: decimal): decimal {
     retorna valor * decimal("1.05");
 }
 escreva(comTaxa(200));

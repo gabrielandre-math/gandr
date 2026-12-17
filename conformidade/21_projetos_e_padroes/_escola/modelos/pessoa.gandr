@@ -1,5 +1,5 @@
 // Módulo com as classes de pessoas da escola.
-#nível poo
+#nivel poo
 
 exportar classe abstrata Pessoa {
     nome: texto;
@@ -10,11 +10,11 @@ exportar classe abstrata Pessoa {
 
 exportar classe Estudante herda Pessoa {
     privado notas: real[] = [];
-    lançar(nota: real) {
+    lancar(nota: real) {
         se nota < 0 ou nota > 10 { falhar novo ErroDeValor("nota ${nota} fora de 0 a 10"); }
         isto.notas.adicionar(nota);
     }
-    média(): real {
+    media(): real {
         se isto.notas.vazio() { retorna 0; }
         var s = 0.0;
         para n em isto.notas { s += n; }

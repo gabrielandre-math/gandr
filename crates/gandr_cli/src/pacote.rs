@@ -171,7 +171,7 @@ impl Pacote {
             if let Some(f) = t.obter("ffi") {
                 p.ffi = f
                     .logico()
-                    .ok_or("`permissões.ffi` precisa ser verdadeiro ou falso (true ou false)")?;
+                    .ok_or("`permissoes.ffi` precisa ser verdadeiro ou falso (true ou false)")?;
             }
         }
         if let Some(t) = raiz.obter("testes") {

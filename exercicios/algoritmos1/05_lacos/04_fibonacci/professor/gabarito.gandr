@@ -2,7 +2,7 @@ var n = leia.inteiro();
 var a = 0;
 var b = 1;
 var linha = "";
-para i de 1 até n {
+para i de 1 ate n {
     se i > 1 {
         linha += " ";
     }

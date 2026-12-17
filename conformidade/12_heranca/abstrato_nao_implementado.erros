@@ -1,10 +1,10 @@
-erro[E2033]: a classe `Círculo` não implementa: `perímetro` (de Forma)
+erro[E2033]: a classe `Circulo` não implementa: `perimetro` (de Forma)
  --> abstrato_nao_implementado.gandr:6:8
   |
-6 | classe Círculo herda Forma {
+6 | classe Circulo herda Forma {
   |        ^^^^^^^ métodos sem implementação
   |
   = explicação: uma classe concreta precisa implementar os métodos abstratos herdados e os das interfaces
-  = sugestão: implemente os métodos, ou declare `classe abstrata Círculo`
+  = sugestão: implemente os métodos, ou declare `classe abstrata Circulo`
   = saiba mais: gandr explicar E2033
 

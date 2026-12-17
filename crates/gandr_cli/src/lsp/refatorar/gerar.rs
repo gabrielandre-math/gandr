@@ -270,7 +270,7 @@ pub fn acoes(c: &Ctx, a: usize) -> Vec<Acao> {
         ));
     }
 
-    if !tem_igualdade(c, cl) && !tem_metodo(cl, "dispersão") && !fs.is_empty() {
+    if !tem_igualdade(c, cl) && !tem_metodo(cl, "dispersao") && !fs.is_empty() {
         let mut linhas = Vec::new();
         let cmp: Vec<String> = fs
             .iter()
@@ -280,7 +280,7 @@ pub fn acoes(c: &Ctx, a: usize) -> Vec<Acao> {
         linhas.push(format!("{u}retorna {}{FIM}", cmp.join(" e ")));
         linhas.push("}".into());
         linhas.push(String::new());
-        if pai_tem(c, cl, "dispersão") {
+        if pai_tem(c, cl, "dispersao") {
             linhas.push("@sobrescreve".to_string());
         }
         linhas.push("dispersão(): inteiro {".into());

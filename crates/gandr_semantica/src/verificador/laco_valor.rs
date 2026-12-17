@@ -53,7 +53,7 @@ impl<'c> Verificador<'c> {
                             format!("o laço dá valores de tipos diferentes: {a} e {b}"),
                         )
                         .em(*span, format!("isto é {b}"))
-                        .explicando("todos os `sustar valor` e o `senão` de um laço usado como valor precisam dar o mesmo tipo");
+                        .explicando("todos os `sustar valor` e o `senao` de um laço usado como valor precisam dar o mesmo tipo");
                         self.erro(d);
                         return Tipo::Erro;
                     }

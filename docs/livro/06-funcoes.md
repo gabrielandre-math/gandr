@@ -2,7 +2,7 @@
 
 > **Objetivos.** Dividir um programa em funções; declarar parâmetros, tipos e
 > valores de retorno; usar valores padrão e argumentos nomeados; entender o
-> escopo das variáveis; e usar funções prontas de módulos como `matemática`.
+> escopo das variáveis; e usar funções prontas de módulos como `matematica`.
 
 ## 6.1 Por que funções
 
@@ -12,7 +12,7 @@ chamado quantas vezes for preciso. Você já usou várias: `escreva`, `leia`,
 `raiz`, `tamanho`. Agora vai escrever as suas.
 
 ```gandr
-função saudar(nome) {
+funcao saudar(nome) {
     escreva("Olá,", nome + "!");
 }
 
@@ -34,12 +34,12 @@ Uma função pode calcular um valor e devolvê-lo com `retorna`. Quem chamou usa
 o valor como qualquer outro:
 
 ```gandr
-função área(largura, altura) {
+funcao area(largura, altura) {
     retorna largura * altura;
 }
 
-var a = área(3, 4);
-escreva(a, área(2, 5) + área(1, 1));
+var a = area(3, 4);
+escreva(a, area(2, 5) + area(1, 1));
 ```
 
 ```saida
@@ -50,7 +50,7 @@ escreva(a, área(2, 5) + área(1, 1));
 em cada caminho:
 
 ```gandr
-função sinal(x) {
+funcao sinal(x) {
     se x > 0 {
         retorna "positivo";
     }
@@ -77,11 +77,11 @@ função e deixa o Gandr achar erros antes de rodar. O tipo do retorno vem
 depois dos parênteses:
 
 ```gandr
-função média(a: real, b: real): real {
+funcao media(a: real, b: real): real {
     retorna (a + b) / 2;
 }
 
-escreva(média(7, 8.5));
+escreva(media(7, 8.5));
 ```
 
 ```saida
@@ -92,7 +92,7 @@ Repare que `7` foi aceito num parâmetro real (o inteiro vira real, como nas
 contas). O contrário não acontece:
 
 ```gandr erro
-função dobro(n: inteiro): inteiro {
+funcao dobro(n: inteiro): inteiro {
     retorna n * 2;
 }
 
@@ -115,10 +115,10 @@ erro[E2002]: o parâmetro `n` de `dobro` espera inteiro, mas recebeu texto
 Esquecer um `retorna` num dos caminhos também é detectado:
 
 ```gandr erro
-função classificar(nota: real): texto {
+funcao classificar(nota: real): texto {
     se nota >= 7 {
         retorna "aprovado";
-    } senão se nota >= 5 {
+    } senao se nota >= 5 {
         retorna "final";
     }
 }
@@ -134,7 +134,7 @@ erro[E2017]: a função `classificar` pode terminar sem devolver texto
   | ^ a função pode chegar aqui sem `retorna`
   |
   = explicação: todo caminho de uma função que devolve valor precisa terminar num `retorna`
-  = sugestão: acrescente um `retorna` no fim ou um `senão` que também retorne
+  = sugestão: acrescente um `retorna` no fim ou um `senao` que também retorne
   = saiba mais: gandr explicar E2017
 
 1 erro encontrado; o programa não foi executado.
@@ -149,14 +149,14 @@ Um parâmetro pode ter um valor padrão, usado quando o argumento é omitido.
 Na chamada, os argumentos podem ser passados pelo nome, em qualquer ordem:
 
 ```gandr
-função preçoFinal(preço: real, desconto: real = 0, frete: real = 10): real {
-    retorna preço - preço * desconto / 100 + frete;
+funcao precoFinal(preco: real, desconto: real = 0, frete: real = 10): real {
+    retorna preco - preco * desconto / 100 + frete;
 }
 
-escreva(preçoFinal(100));
-escreva(preçoFinal(100, 20));
-escreva(preçoFinal(100, frete: 0));
-escreva(preçoFinal(frete: 5, preço: 50, desconto: 10));
+escreva(precoFinal(100));
+escreva(precoFinal(100, 20));
+escreva(precoFinal(100, frete: 0));
+escreva(precoFinal(frete: 5, preco: 50, desconto: 10));
 ```
 
 ```saida
@@ -174,17 +174,17 @@ valores já estão num vetor, `...` na chamada espalha o vetor nesse
 parâmetro:
 
 ```gandr
-função média(...notas: real[]): real {
+funcao media(...notas: real[]): real {
     se notas.vazio() {
         retorna 0;
     }
     retorna notas.somar() / notas.tamanho();
 }
 
-escreva(média(7, 8.5, 10));
+escreva(media(7, 8.5, 10));
 var turma = [6.0, 9.0];
-escreva(média(...turma));
-escreva(média());
+escreva(media(...turma));
+escreva(media());
 ```
 
 ```saida
@@ -196,7 +196,7 @@ escreva(média());
 A lista espalhada ocupa o parâmetro com `...` inteiro: ela vem por último
 entre os argumentos sem nome, depois dos parâmetros comuns, e não pode ter
 valores soltos antes dela. Para juntar valores e uma lista, junte antes:
-`média(...[5.0].concatenar(turma))`.
+`media(...[5.0].concatenar(turma))`.
 
 ## 6.5 Escopo
 
@@ -205,16 +205,16 @@ tem as suas. Parâmetros também são locais. Por isso duas funções podem usar
 mesmo nome sem conflito:
 
 ```gandr
-função somaAté(n: inteiro): inteiro {
+funcao somaAte(n: inteiro): inteiro {
     var total = 0;
-    para i de 1 até n {
+    para i de 1 ate n {
         total += i;
     }
     retorna total;
 }
 
 var total = 1000;
-escreva(somaAté(4), total);
+escreva(somaAte(4), total);
 ```
 
 ```saida
@@ -232,7 +232,7 @@ Números, textos e lógicos são passados por **valor**: a função recebe uma
 cópia, e mudar o parâmetro não muda a variável de quem chamou.
 
 ```gandr
-função zerar(x: inteiro) {
+funcao zerar(x: inteiro) {
     x = 0;
     escreva("dentro:", x);
 }
@@ -256,7 +256,7 @@ Isso é **decomposição**, a técnica mais importante para escrever programas
 grandes:
 
 ```gandr
-função éPrimo(n: inteiro): lógico {
+funcao ePrimo(n: inteiro): logico {
     se n < 2 {
         retorna falso;
     }
@@ -270,10 +270,10 @@ função éPrimo(n: inteiro): lógico {
     retorna verdadeiro;
 }
 
-função contarPrimos(limite: inteiro): inteiro {
+funcao contarPrimos(limite: inteiro): inteiro {
     var quantos = 0;
-    para n de 2 até limite {
-        se éPrimo(n) {
+    para n de 2 ate limite {
+        se ePrimo(n) {
             quantos += 1;
         }
     }
@@ -290,14 +290,14 @@ escreva(contarPrimos(10), contarPrimos(100));
 ## 6.7 Módulos
 
 Funções prontas que não são de uso geral ficam em **módulos**, que precisam
-ser importados. O módulo `matemática` tem constantes e funções de cálculo:
+ser importados. O módulo `matematica` tem constantes e funções de cálculo:
 
 ```gandr
-importar matemática;
+importar matematica;
 
-escreva(formatar(matemática.pi, casas: 4));
-escreva(matemática.fatorial(5), matemática.mdc(12, 18));
-escreva(formatar(matemática.seno(matemática.pi / 2), casas: 1));
+escreva(formatar(matematica.pi, casas: 4));
+escreva(matematica.fatorial(5), matematica.mdc(12, 18));
+escreva(formatar(matematica.seno(matematica.pi / 2), casas: 1));
 ```
 
 ```saida
@@ -307,25 +307,25 @@ escreva(formatar(matemática.seno(matemática.pi / 2), casas: 1));
 ```
 
 Algumas funções de módulo devolvem um **objeto** com tipo próprio, como a
-fração de `matemática.fração`, o arquivo de `arquivos.abrir`, a data de
-`tempo.dataHora` ou a tabela de `dados.tabela`. O tipo tem nome (`Fração`,
+fração de `matematica.fracao`, o arquivo de `arquivos.abrir`, a data de
+`tempo.dataHora` ou a tabela de `dados.tabela`. O tipo tem nome (`Fracao`,
 `Arquivo`, `Data`, `Tabela`) e pode ser escrito numa declaração; o verificador
 confere os métodos chamados e os argumentos de cada um, e o editor lista os
 métodos do objeto depois do ponto.
 
 ```gandr
-importar matemática;
+importar matematica;
 
-var metade: Fração = matemática.fração(1, 2);
-var terço = matemática.fração(1, 3);
-escreva(metade.somar(terço), metade > terço);
+var metade: Fracao = matematica.fracao(1, 2);
+var terco = matematica.fracao(1, 3);
+escreva(metade.somar(terco), metade > terco);
 ```
 
 ```saida
 5/6 verdadeiro
 ```
 
-`gandr ajuda matemática` lista tudo o que o módulo tem. O apêndice H mostra
+`gandr ajuda matematica` lista tudo o que o módulo tem. O apêndice H mostra
 como dividir um programa em vários arquivos (seus próprios módulos) e como
 usar pacotes.
 
@@ -341,8 +341,8 @@ comando `gandr testar` confere:
 /// @exemplo
 /// escreva(maior(3, 8))
 /// => 8
-função maior(a: inteiro, b: inteiro): inteiro {
-    retorna se a > b { a } senão { b };
+funcao maior(a: inteiro, b: inteiro): inteiro {
+    retorna se a > b { a } senao { b };
 }
 
 escreva(maior(10, 4));
@@ -372,15 +372,15 @@ entram com `--privados`.
 **R6.1** Escreva a função `fatorial(n)` e mostre os fatoriais de 0 a 5.
 
 ```gandr
-função fatorial(n: inteiro): inteiro {
+funcao fatorial(n: inteiro): inteiro {
     var resultado = 1;
-    para i de 2 até n {
+    para i de 2 ate n {
         resultado *= i;
     }
     retorna resultado;
 }
 
-para n de 0 até 5 {
+para n de 0 ate 5 {
     escreva(n, "! =", fatorial(n));
 }
 ```
@@ -398,7 +398,7 @@ para n de 0 até 5 {
 simplificar a fração 84/36.
 
 ```gandr
-função mdc(a: inteiro, b: inteiro): inteiro {
+funcao mdc(a: inteiro, b: inteiro): inteiro {
     enquanto b != 0 {
         a, b = b, a % b;
     }
@@ -418,17 +418,17 @@ escreva("${numerador}/${denominador} = ${numerador / d}/${denominador / d}");
 perguntando de novo enquanto o valor estiver fora.
 
 ```gandr
-função lerEntre(mínimo: inteiro, máximo: inteiro): inteiro {
+funcao lerEntre(minimo: inteiro, maximo: inteiro): inteiro {
     var valor = leia.inteiro();
-    enquanto valor < mínimo ou valor > máximo {
-        escreva("Digite um valor entre", mínimo, "e", máximo);
+    enquanto valor < minimo ou valor > maximo {
+        escreva("Digite um valor entre", minimo, "e", maximo);
         valor = leia.inteiro();
     }
     retorna valor;
 }
 
-var mês = lerEntre(1, 12);
-escreva("Mês escolhido:", mês);
+var mes = lerEntre(1, 12);
+escreva("Mês escolhido:", mes);
 ```
 
 ```entrada
@@ -445,12 +445,12 @@ Mês escolhido: 4
 
 ## Exercícios propostos
 
-1. Escreva `éPar(n)` que devolve um lógico e use-a para contar os pares de 1
+1. Escreva `ePar(n)` que devolve um lógico e use-a para contar os pares de 1
    a 50.
 2. Escreva `celsiusParaFahrenheit(c)` e mostre uma tabela de 0 a 100 graus,
    de 10 em 10.
 3. Escreva `elevar(base, expoente)` com um laço, sem usar `**`. (O nome
-   `potência` já é de uma função da biblioteca: redefini-lo dá o erro E2070.)
+   `potencia` já é de uma função da biblioteca: redefini-lo dá o erro E2070.)
 4. Escreva `somaDosDivisores(n)` e use-a para achar os números perfeitos até
    1000 (um número é perfeito quando é igual à soma dos seus divisores menores
    que ele).
@@ -461,11 +461,11 @@ Exercícios com correção automática: `exercicios/algoritmos1/06_funcoes`.
 
 ## Resumo
 
-- `função nome(parâmetros) { }` declara uma função; `retorna valor` devolve
+- `funcao nome(parâmetros) { }` declara uma função; `retorna valor` devolve
   um resultado e encerra a função.
 - Tipos nos parâmetros e no retorno (`a: real): real`) documentam e deixam o
   Gandr achar erros antes de rodar.
 - Parâmetros podem ter valor padrão, e argumentos podem ser nomeados.
 - Variáveis de dentro da função são locais; números e textos são passados por
   valor.
-- `importar matemática` dá acesso às funções do módulo.
+- `importar matematica` dá acesso às funções do módulo.

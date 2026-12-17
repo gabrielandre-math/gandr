@@ -123,7 +123,7 @@ impl<'c> Verificador<'c> {
             )
             .em(span, "mudança aqui")
             .explicando("cada volta recebe uma cópia do item, então o que ela mudasse nele se perderia e a coleção original ficaria como estava")
-            .sugerindo("para mudar os itens, use o `para cada` comum; para calcular algo a partir de cada item, guarde o resultado numa variável declarada dentro do corpo")
+            .sugerindo("para mudar os itens, use o `para cada` comum; para calcular algo a partir de cada item, guarde o resultado numa variavel declarada dentro do corpo")
         } else {
             Diagnostico::erro(
                 "E2210",

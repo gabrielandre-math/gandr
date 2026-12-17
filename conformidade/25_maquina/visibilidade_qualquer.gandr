@@ -1,4 +1,4 @@
-#nível completo
+#nivel completo
 classe Conta {
     privado saldo: real = 0;
     obter saldoAtual: real { retorna isto.saldo; }

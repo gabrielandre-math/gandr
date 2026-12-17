@@ -2,7 +2,7 @@ erro[E2006]: `Livro` precisa de 1 argumento, mas recebeu 0
  --> argumentos_construtor.gandr:6:9
   |
 6 | var l = novo Livro();
-  |         ^^^^^^^^^^^^ falta `título`
+  |         ^^^^^^^^^^^^ falta `titulo`
   |
   = saiba mais: gandr explicar E2006
 

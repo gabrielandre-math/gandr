@@ -1,8 +1,8 @@
-#nível poo
-mescla Saudação {
-    olá(): texto { retorna "olá"; }
+#nivel poo
+mescla Saudacao {
+    ola(): texto { retorna "olá"; }
 }
-classe Formal mescla Saudação {
-    olá(): texto { retorna "bom dia"; }
+classe Formal mescla Saudacao {
+    ola(): texto { retorna "bom dia"; }
 }
-escreva(novo Formal().olá());
+escreva(novo Formal().ola());

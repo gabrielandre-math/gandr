@@ -1,8 +1,8 @@
-#nível poo
+#nivel poo
 tente {
     var v = [1, 2, 3];
     escreva(v[10]);
-} pegue (erro: ErroDeÍndice) {
+} pegue (erro: ErroDeIndice) {
     escreva("índice: ${erro.mensagem}");
 }
 tente {
@@ -13,11 +13,11 @@ tente {
 }
 tente {
     escreva(10 / 0);
-} pegue (erro: ErroAritmético) {
+} pegue (erro: ErroAritmetico) {
     escreva("aritmético pego");
 }
 tente {
     escreva(inteiro("12x"));
-} pegue (erro: ErroDeConversão) {
+} pegue (erro: ErroDeConversao) {
     escreva("conversão pega");
 }

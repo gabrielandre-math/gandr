@@ -22,13 +22,13 @@ impl<'c> Verificador<'c> {
             let e = Diagnostico::erro(
                 "E2039",
                 format!(
-                    "o arquivo declara `módulo {}`, mas se chama `{arquivo}`",
+                    "o arquivo declara `modulo {}`, mas se chama `{arquivo}`",
                     d.nome
                 ),
             )
             .em(d.span, "nome diferente do arquivo")
             .explicando("o nome de um módulo é o nome do arquivo, sem o `.gandr`; quem importa usa esse nome")
-            .sugerindo(format!("escreva `módulo {arquivo}` ou renomeie o arquivo"));
+            .sugerindo(format!("escreva `modulo {arquivo}` ou renomeie o arquivo"));
             self.erro(e);
         }
     }
@@ -80,7 +80,7 @@ impl<'c> Verificador<'c> {
         };
         let exportados = self.ctx.modulos.get(&chave).cloned().unwrap_or_default();
         for (n, s, d) in nomes {
-            match exportados.iter().find(|(e, _)| e == n) {
+            match achar_exportado(&exportados, n) {
                 Some(&(_, g)) => {
                     self.globais_usadas.insert(g);
                     self.a.exportados.push((d.nome.clone(), g));
@@ -163,4 +163,17 @@ impl Verificador<'_> {
             .values()
             .any(|e| e.iter().any(|(n, _)| n == nome))
     }
+}
+
+/// O nome exportado `n`, pela grafia exata ou, se não houver, sem olhar os acentos.
+pub(super) fn achar_exportado<'a>(
+    exportados: &'a [(String, u32)],
+    n: &str,
+) -> Option<&'a (String, u32)> {
+    exportados.iter().find(|(e, _)| e == n).or_else(|| {
+        let alvo = gandr_diagnosticos::sem_acentos(n);
+        exportados
+            .iter()
+            .find(|(e, _)| gandr_diagnosticos::sem_acentos(e) == alvo)
+    })
 }

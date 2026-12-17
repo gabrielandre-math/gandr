@@ -1,9 +1,9 @@
-#nível algoritmos1
+#nivel algoritmos1
 // aluno: Carla Dias
 
-função contarAcima(xs: real[], lim: real): inteiro {
+funcao contarAcima(xs: real[], lim: real): inteiro {
     var c = 0;
-    para p de 0 até tamanho(xs) - 1 {
+    para p de 0 ate tamanho(xs) - 1 {
         se xs[p] > lim {
             c += 1;
         }
@@ -11,9 +11,9 @@ função contarAcima(xs: real[], lim: real): inteiro {
     retorna c;
 }
 
-função maiorNota(xs: real[]): real {
+funcao maiorNota(xs: real[]): real {
     var mx = xs[0];
-    para p de 1 até tamanho(xs) - 1 {
+    para p de 1 ate tamanho(xs) - 1 {
         se xs[p] > mx {
             mx = xs[p];
         }
@@ -21,9 +21,9 @@ função maiorNota(xs: real[]): real {
     retorna mx;
 }
 
-função mediaDe(xs: real[]): real {
+funcao mediaDe(xs: real[]): real {
     var s = 0.0;
-    para p de 0 até tamanho(xs) - 1 {
+    para p de 0 ate tamanho(xs) - 1 {
         s += xs[p];
     }
     retorna s / tamanho(xs);
@@ -31,7 +31,7 @@ função mediaDe(xs: real[]): real {
 
 var total = leia.inteiro();
 var ns: real[] = [];
-para q de 1 até total {
+para q de 1 ate total {
     ns.adicionar(leia.real());
 }
 var media = mediaDe(ns);

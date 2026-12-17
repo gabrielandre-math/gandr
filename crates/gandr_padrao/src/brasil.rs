@@ -1295,7 +1295,7 @@ fn feminino(a: &[Valor], i: usize) -> Resultado<bool> {
 
 pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
     Some(match nome {
-        "brasil.cpfVálido" => |_, a| Ok(Valor::Logico(cpf_valido(&texto(a, 0)?))),
+        "brasil.cpfValido" => |_, a| Ok(Valor::Logico(cpf_valido(&texto(a, 0)?))),
         "brasil.formatarCpf" => |_, a| formatar_cpf(&texto(a, 0)?).map(v_texto),
         "brasil.limparCpf" => |_, a| Ok(v_texto(digitos(&texto(a, 0)?))),
         "brasil.gerarCpf" => |vm, a| {
@@ -1306,8 +1306,8 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
                 Ok(v_texto(c))
             }
         },
-        "brasil.cpfRegião" => |_, a| regiao_cpf(&texto(a, 0)?).map(v_texto),
-        "brasil.cnpjVálido" => |_, a| Ok(Valor::Logico(cnpj_valido(&texto(a, 0)?))),
+        "brasil.cpfRegiao" => |_, a| regiao_cpf(&texto(a, 0)?).map(v_texto),
+        "brasil.cnpjValido" => |_, a| Ok(Valor::Logico(cnpj_valido(&texto(a, 0)?))),
         "brasil.formatarCnpj" => |_, a| formatar_cnpj(&texto(a, 0)?).map(v_texto),
         "brasil.limparCnpj" => |_, a| Ok(v_texto(limpar_cnpj(&texto(a, 0)?))),
         "brasil.gerarCnpj" => |vm, a| {
@@ -1318,7 +1318,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
                 Ok(v_texto(c))
             }
         },
-        "brasil.cnhVálida" => |_, a| Ok(Valor::Logico(cnh_valida(&texto(a, 0)?))),
+        "brasil.cnhValida" => |_, a| Ok(Valor::Logico(cnh_valida(&texto(a, 0)?))),
         "brasil.gerarCnh" => |vm, _| loop {
             let mut b = sortear_digitos(vm, 9).into_bytes();
             if let Some((d1, d2)) = cnh_dvs(&b) {
@@ -1330,7 +1330,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
                 }
             }
         },
-        "brasil.pisVálido" => |_, a| Ok(Valor::Logico(pis_valido(&texto(a, 0)?))),
+        "brasil.pisValido" => |_, a| Ok(Valor::Logico(pis_valido(&texto(a, 0)?))),
         "brasil.formatarPis" => |_, a| {
             let t = texto(a, 0)?;
             let c = digitos(&t);
@@ -1363,8 +1363,8 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
                 c
             }));
         },
-        "brasil.tituloVálido" => |_, a| Ok(Valor::Logico(titulo_valido(&texto(a, 0)?))),
-        "brasil.formatarTítulo" => |_, a| {
+        "brasil.tituloValido" => |_, a| Ok(Valor::Logico(titulo_valido(&texto(a, 0)?))),
+        "brasil.formatarTitulo" => |_, a| {
             let t = texto(a, 0)?;
             let c = digitos(&t);
             if c.len() != 12 {
@@ -1376,7 +1376,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             }
             Ok(v_texto(format!("{} {} {}", &c[..4], &c[4..8], &c[8..])))
         },
-        "brasil.gerarTítulo" => |vm, a| {
+        "brasil.gerarTitulo" => |vm, a| {
             let uf = match arg(a, 0) {
                 None => sortear(vm, 27) + 1,
                 Some(_) => {
@@ -1399,7 +1399,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             b.push(d2);
             Ok(v_texto(String::from_utf8(b).unwrap_or_default()))
         },
-        "brasil.renavamVálido" => |_, a| Ok(Valor::Logico(renavam_valido(&texto(a, 0)?))),
+        "brasil.renavamValido" => |_, a| Ok(Valor::Logico(renavam_valido(&texto(a, 0)?))),
         "brasil.gerarRenavam" => |vm, _| loop {
             let mut b = sortear_digitos(vm, 10).into_bytes();
             let dv = renavam_dv(&b);
@@ -1409,7 +1409,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
                 return Ok(v_texto(s));
             }
         },
-        "brasil.passaporteVálido" => |_, a| {
+        "brasil.passaporteValido" => |_, a| {
             let t: String = texto(a, 0)?
                 .chars()
                 .filter(|c| !c.is_whitespace())
@@ -1422,7 +1422,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
                     && b[2..].iter().all(u8::is_ascii_digit),
             ))
         },
-        "brasil.processoVálido" => |_, a| Ok(Valor::Logico(processo_valido(&texto(a, 0)?))),
+        "brasil.processoValido" => |_, a| Ok(Valor::Logico(processo_valido(&texto(a, 0)?))),
         "brasil.formatarProcesso" => |_, a| {
             let t = texto(a, 0)?;
             let c = digitos(&t);
@@ -1472,7 +1472,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
                 &resto[7..]
             )))
         },
-        "brasil.cepVálido" => |_, a| Ok(Valor::Logico(estado_do_cep(&texto(a, 0)?).is_some())),
+        "brasil.cepValido" => |_, a| Ok(Valor::Logico(estado_do_cep(&texto(a, 0)?).is_some())),
         "brasil.formatarCep" => |_, a| formatar_cep(&texto(a, 0)?).map(v_texto),
         "brasil.limparCep" => |_, a| Ok(v_texto(digitos(&texto(a, 0)?))),
         "brasil.gerarCep" => |vm, a| {
@@ -1515,12 +1515,12 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             let c = texto(a, 0)?;
             consultar_cep(vm, &c)
         },
-        "brasil.telefoneVálido" => |_, a| {
+        "brasil.telefoneValido" => |_, a| {
             let (f, c) = tipo_telefone(&texto(a, 0)?);
             Ok(Valor::Logico(f || c))
         },
-        "brasil.celularVálido" => |_, a| Ok(Valor::Logico(tipo_telefone(&texto(a, 0)?).1)),
-        "brasil.fixoVálido" => |_, a| Ok(Valor::Logico(tipo_telefone(&texto(a, 0)?).0)),
+        "brasil.celularValido" => |_, a| Ok(Valor::Logico(tipo_telefone(&texto(a, 0)?).1)),
+        "brasil.fixoValido" => |_, a| Ok(Valor::Logico(tipo_telefone(&texto(a, 0)?).0)),
         "brasil.formatarTelefone" => |_, a| formatar_telefone(&texto(a, 0)?).map(v_texto),
         "brasil.limparTelefone" => |_, a| Ok(v_texto(limpar_telefone(&texto(a, 0)?))),
         "brasil.gerarTelefone" => |vm, a| {
@@ -1543,7 +1543,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             };
             formatar_telefone(&format!("{ddd}{numero}")).map(v_texto)
         },
-        "brasil.dddVálido" => |_, a| {
+        "brasil.dddValido" => |_, a| {
             let n = int(a, 0)?;
             Ok(Valor::Logico(
                 (0..100).contains(&n) && estado_do_ddd(n as u32).is_some(),
@@ -1566,7 +1566,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
                     .unwrap_or_default(),
             ))
         },
-        "brasil.placaVálida" => |_, a| Ok(Valor::Logico(tipo_placa(&texto(a, 0)?).is_some())),
+        "brasil.placaValida" => |_, a| Ok(Valor::Logico(tipo_placa(&texto(a, 0)?).is_some())),
         "brasil.tipoDaPlaca" => |_, a| {
             Ok(tipo_placa(&texto(a, 0)?)
                 .map(v_texto)
@@ -1597,7 +1597,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
                 format!("{letras}-{n}")
             }))
         },
-        "brasil.boletoVálido" => |_, a| Ok(Valor::Logico(boleto_valido(&texto(a, 0)?))),
+        "brasil.boletoValido" => |_, a| Ok(Valor::Logico(boleto_valido(&texto(a, 0)?))),
         "brasil.formatarBoleto" => |_, a| {
             let t = texto(a, 0)?;
             let l = digitos(&t);
@@ -1677,7 +1677,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
                 mod10(&c3) as char
             )))
         },
-        "brasil.emailVálido" => |_, a| Ok(Valor::Logico(email_valido(texto(a, 0)?.trim()))),
+        "brasil.emailValido" => |_, a| Ok(Valor::Logico(email_valido(texto(a, 0)?.trim()))),
         "brasil.moeda" => |_, a| Ok(v_texto(moeda(real(a, 0)?))),
         "brasil.lerMoeda" => |_, a| {
             let t = texto(a, 0)?;
@@ -1700,8 +1700,8 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
                 .unwrap_or(Valor::Nulo))
         },
         "brasil.siglas" => |_, _| Ok(textos(ESTADOS.iter().map(|e| e.0))),
-        "brasil.regiões" => |_, _| Ok(textos(REGIOES)),
-        "brasil.estadosDaRegião" => |_, a| {
+        "brasil.regioes" => |_, _| Ok(textos(REGIOES)),
+        "brasil.estadosDaRegiao" => |_, a| {
             let r = texto(a, 0)?;
             let alvo = gandr_diagnosticos::sem_acentos(&r.to_lowercase()).replace(' ', "-");
             let regiao = REGIOES
@@ -1716,11 +1716,11 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             ))
         },
         "brasil.capital" => |_, a| Ok(v_texto(estado_ou_erro(&texto(a, 0)?)?.2)),
-        "brasil.municípios" => |vm, a| {
+        "brasil.municipios" => |vm, a| {
             let uf = texto(a, 0)?;
             municipios(vm, &uf)
         },
-        "brasil.páscoa" => |_, a| {
+        "brasil.pascoa" => |_, a| {
             let ano = int(a, 0)?;
             ano_valido(ano)?;
             Ok(data_valor(pascoa(ano)))
@@ -1743,20 +1743,20 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
                     .collect(),
             ))
         },
-        "brasil.éFeriado" => |_, a| Ok(Valor::Logico(feriado_em(dias_arg(a, 0)?).is_some())),
+        "brasil.eFeriado" => |_, a| Ok(Valor::Logico(feriado_em(dias_arg(a, 0)?).is_some())),
         "brasil.nomeDoFeriado" => |_, a| {
             Ok(feriado_em(dias_arg(a, 0)?)
                 .map(v_texto)
                 .unwrap_or(Valor::Nulo))
         },
-        "brasil.éDiaÚtil" => |_, a| Ok(Valor::Logico(dia_util(dias_arg(a, 0)?))),
-        "brasil.diasÚteis" => {
+        "brasil.eDiaUtil" => |_, a| Ok(Valor::Logico(dia_util(dias_arg(a, 0)?))),
+        "brasil.diasUteis" => {
             |_, a| dias_uteis_entre(dias_arg(a, 0)?, dias_arg(a, 1)?).map(Valor::Inteiro)
         }
-        "brasil.somarDiasÚteis" => {
+        "brasil.somarDiasUteis" => {
             |_, a| somar_dias_uteis(dias_arg(a, 0)?, int(a, 1)?).map(data_valor)
         }
-        "brasil.próximoDiaÚtil" => |_, a| {
+        "brasil.proximoDiaUtil" => |_, a| {
             let mut dias = dias_arg(a, 0)?;
             while !dia_util(dias) {
                 dias += 1;

@@ -1,5 +1,5 @@
-#nível poo
-função maior<T: Comparável<T>>(v: T[]): T {
+#nivel poo
+funcao maior<T: Comparavel<T>>(v: T[]): T {
     var m = v[0];
     para x em v { se x > m { m = x; } }
     retorna m;

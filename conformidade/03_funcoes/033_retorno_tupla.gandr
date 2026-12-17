@@ -1,11 +1,11 @@
-função dividir(a: inteiro, b: inteiro): (inteiro, inteiro) {
+funcao dividir(a: inteiro, b: inteiro): (inteiro, inteiro) {
     retorna (a / b, a % b);
 }
 var (q, r) = dividir(17, 5);
 escreva(q, r);
 escreva(dividir(9, 3));
-função minmax(v: inteiro[]): (inteiro, inteiro) {
-    retorna (mínimo(v), máximo(v));
+funcao minmax(v: inteiro[]): (inteiro, inteiro) {
+    retorna (minimo(v), maximo(v));
 }
 var (menor, maior) = minmax([4, 9, 1, 7]);
 escreva(menor, maior);

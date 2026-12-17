@@ -1,7 +1,7 @@
 // espera: saída diferente da esperada, na linha 1: esperava "1024", veio "512"
-função elevar(base: inteiro, expoente: inteiro): inteiro {
+funcao elevar(base: inteiro, expoente: inteiro): inteiro {
     var r = 1;
-    para i de 2 até expoente {
+    para i de 2 ate expoente {
         r *= base;
     }
     retorna r;

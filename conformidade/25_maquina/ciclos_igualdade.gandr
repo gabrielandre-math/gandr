@@ -10,13 +10,13 @@ c.adicionar(c);
 escreva(a == c);
 escreva(a != c);
 
-var d1: dicionário<texto, qualquer> = {"k": 1};
+var d1: dicionario<texto, qualquer> = {"k": 1};
 d1["eu"] = d1;
-var d2: dicionário<texto, qualquer> = {"k": 1};
+var d2: dicionario<texto, qualquer> = {"k": 1};
 d2["eu"] = d2;
 escreva(d1 == d2);
 
 // contém e índice também terminam
-escreva(a.contém(b));
+escreva(a.contem(b));
 var lista: qualquer[] = [5, a];
-escreva(lista.índice(b));
+escreva(lista.indice(b));

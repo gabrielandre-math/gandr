@@ -1,10 +1,10 @@
-#nível poo
+#nivel poo
 classe Pilha<T> {
     privado itens: T[] = [];
     empilhar(x: T) { isto.itens.adicionar(x); }
     desempilhar(): T? {
         se isto.itens.vazio() { retorna nulo; }
-        retorna isto.itens.removerÚltimo();
+        retorna isto.itens.removerUltimo();
     }
     obter tamanho: inteiro { retorna isto.itens.tamanho(); }
 }

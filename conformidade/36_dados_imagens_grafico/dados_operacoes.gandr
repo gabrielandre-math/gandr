@@ -17,10 +17,10 @@ var g = t.agrupar("turma");
 escreva(g);
 escreva(g.tamanho(), g.chaves());
 escreva(g.contagem());
-escreva(g.média());
+escreva(g.media());
 escreva(g.soma());
-escreva(g.mínimo());
-escreva(g.máximo());
+escreva(g.minimo());
+escreva(g.maximo());
 escreva(g.mediana());
 escreva(g.agregar({"nota": ["média", "máximo"], "idade": "mínimo", "nome": "contagem"}));
 escreva(g.grupo("B"));
@@ -28,9 +28,9 @@ escreva(t.agrupar(["turma", "idade"]).contagem());
 
 // colunas calculadas
 var com_dobro = t.novaColuna("dobro", l => l["idade"] * 2);
-escreva(com_dobro.selecionar(["nome", "idade", "dobro"]).cabeça(2));
+escreva(com_dobro.selecionar(["nome", "idade", "dobro"]).cabeca(2));
 escreva(t.novaColuna("escola", "Central").colunas());
-escreva(t.removerColunas("idade").renomear({"nota": "média"}).cabeça(2));
+escreva(t.removerColunas("idade").renomear({"nota": "média"}).cabeca(2));
 
 // valores ausentes
 escreva(t.contarAusentes());
@@ -47,20 +47,20 @@ escreva(turmas.juntar(extra, "turma", "externa"));
 // estatísticas
 escreva(t.descrever());
 var notas = t["nota"];
-escreva(notas.contagem(), notas.soma(), notas.média(), notas.mediana());
-escreva(notas.mínimo(), notas.máximo(), notas.desvioPadrão(), notas.quantil(0.25));
-escreva(t["turma"].únicos(), t["turma"].contarValores());
+escreva(notas.contagem(), notas.soma(), notas.media(), notas.mediana());
+escreva(notas.minimo(), notas.maximo(), notas.desvioPadrao(), notas.quantil(0.25));
+escreva(t["turma"].unicos(), t["turma"].contarValores());
 escreva(notas.descrever());
 escreva(notas.removerAusentes().ordenar(verdadeiro));
 escreva(notas.preencherAusentes(0).mapear(n => n / 10).valores());
-escreva(dados.série([3, 1, 2], "x").filtrar(v => v > 1).paraVetor());
+escreva(dados.serie([3, 1, 2], "x").filtrar(v => v > 1).paraVetor());
 
 // tabela dinâmica e concatenar
 var vendas = dados.tabela({"mês": ["jan", "jan", "fev", "fev", "fev"], "loja": ["X", "Y", "X", "X", "Y"], "valor": [10, 20, 5, 7, 8]});
-escreva(vendas.dinâmica("mês", "loja", "valor"));
-escreva(vendas.dinâmica("loja", "mês", "valor", "contagem"));
+escreva(vendas.dinamica("mês", "loja", "valor"));
+escreva(vendas.dinamica("loja", "mês", "valor", "contagem"));
 escreva(dados.concatenar([turmas, extra]));
 
 // sorteio reprodutível com a semente
-aleatório.semente(42);
+aleatorio.semente(42);
 escreva(t.amostra(2).tamanho());

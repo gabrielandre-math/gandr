@@ -77,7 +77,7 @@ classe Peixe herda Animal {
 para cada a em [novo Gato(), novo Peixe()] {
     se a é Gato {
         escreva("gato:", a.ronronar());
-    } senão {
+    } senao {
         escreva("não é gato:", tipo de a);
     }
 }
@@ -105,11 +105,11 @@ classe Dinheiro {
         retorna novo Dinheiro(0, isto.centavos + outro.centavos);
     }
 
-    operador ==(outro: Dinheiro): lógico {
+    operador ==(outro: Dinheiro): logico {
         retorna isto.centavos == outro.centavos;
     }
 
-    operador <(outro: Dinheiro): lógico {
+    operador <(outro: Dinheiro): logico {
         retorna isto.centavos < outro.centavos;
     }
 
@@ -170,7 +170,7 @@ Criar objeto de classe abstrata:
 
 ```gandr erro
 classe abstrata Forma {
-    abstrato área(): real;
+    abstrato area(): real;
 }
 
 escreva(novo Forma());

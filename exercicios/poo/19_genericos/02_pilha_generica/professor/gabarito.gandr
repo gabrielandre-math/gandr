@@ -6,14 +6,14 @@ classe Pilha<T> {
     }
 
     desempilhar(): T {
-        retorna isto.itens.removerÚltimo();
+        retorna isto.itens.removerUltimo();
     }
 
     topo(): T {
         retorna isto.itens[tamanho(isto.itens) - 1];
     }
 
-    vazia(): lógico {
+    vazia(): logico {
         retorna isto.itens.vazio();
     }
 
@@ -22,12 +22,12 @@ classe Pilha<T> {
     }
 }
 
-função balanceado(s: texto): lógico {
+funcao balanceado(s: texto): logico {
     var p = novo Pilha<caractere>();
     para cada c em s {
         se c == `(` ou c == `[` ou c == `{` {
             p.empilhar(c);
-        } senão se c == `)` ou c == `]` ou c == `}` {
+        } senao se c == `)` ou c == `]` ou c == `}` {
             se p.vazia() {
                 retorna falso;
             }
@@ -41,6 +41,6 @@ função balanceado(s: texto): lógico {
 }
 
 var n = leia.inteiro();
-para i de 1 até n {
-    escreva(se balanceado(leia()) { "ok" } senão { "erro" });
+para i de 1 ate n {
+    escreva(se balanceado(leia()) { "ok" } senao { "erro" });
 }

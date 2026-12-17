@@ -3,5 +3,5 @@ var acertou = falso;
 repita {
     tentativas += 1;
     acertou = tentativas * tentativas > 50;
-} até acertou;
+} ate acertou;
 escreva(tentativas);

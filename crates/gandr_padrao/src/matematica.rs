@@ -283,13 +283,13 @@ fn operar(a: &[Valor], f: OperacaoFracao) -> Resultado<Valor> {
 
 pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
     Some(match nome {
-        "matemática.combinação" => |_, a| binomial(int(a, 0)?, int(a, 1)?).map(Valor::Inteiro),
-        "matemática.arranjo" => |_, a| arranjo(int(a, 0)?, int(a, 1)?).map(Valor::Inteiro),
-        "matemática.permutação" => |_, a| {
+        "matematica.combinacao" => |_, a| binomial(int(a, 0)?, int(a, 1)?).map(Valor::Inteiro),
+        "matematica.arranjo" => |_, a| arranjo(int(a, 0)?, int(a, 1)?).map(Valor::Inteiro),
+        "matematica.permutacao" => |_, a| {
             let n = int(a, 0)?;
             arranjo(n, n).map(Valor::Inteiro)
         },
-        "matemática.combinações" => |_, a| {
+        "matematica.combinacoes" => |_, a| {
             let itens = vetor(a, 0)?.borrow().clone();
             let k = int(a, 1)?;
             if k < 0 {
@@ -307,20 +307,20 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             combinacoes(&itens, k as usize, 0, &mut Vec::new(), &mut saida);
             Ok(Valor::vetor(saida))
         },
-        "matemática.permutações" => |_, a| {
+        "matematica.permutacoes" => |_, a| {
             let mut itens = vetor(a, 0)?.borrow().to_vec();
             if itens.len() > 9 {
                 return Err(invalida(format!(
                     "um vetor com {} elementos tem permutações demais para listar (o limite é 9 elementos)",
                     itens.len()
                 ))
-                .sugerindo("use matemática.permutação(n) para só contar"));
+                .sugerindo("use matematica.permutacao(n) para só contar"));
             }
             let mut saida = Vec::new();
             permutacoes(&mut itens, 0, &mut saida);
             Ok(Valor::vetor(saida))
         },
-        "matemática.fibonacci" => |_, a| {
+        "matematica.fibonacci" => |_, a| {
             let n = int(a, 0)?;
             if n < 0 {
                 return Err(invalida(format!(
@@ -333,8 +333,8 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             }
             Ok(Valor::Inteiro(x))
         },
-        "matemática.éPrimo" => |_, a| Ok(Valor::Logico(eh_primo(int(a, 0)?))),
-        "matemática.primos" => |_, a| {
+        "matematica.ePrimo" => |_, a| Ok(Valor::Logico(eh_primo(int(a, 0)?))),
+        "matematica.primos" => |_, a| {
             let n = int(a, 0)?;
             if n > 10_000_000 {
                 return Err(invalida(format!("primos até {n}: o limite é 10.000.000")));
@@ -355,7 +355,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             }
             Ok(Valor::vetor(r))
         },
-        "matemática.bhaskara" => |_, a| {
+        "matematica.bhaskara" => |_, a| {
             let (x, y, z) = (real(a, 0)?, real(a, 1)?, real(a, 2)?);
             if x == 0.0 {
                 return Err(
@@ -375,8 +375,8 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
                 v
             }))
         },
-        "matemática.hipotenusa" => |_, a| Ok(Valor::Real(real(a, 0)?.hypot(real(a, 1)?))),
-        "matemática.distância" => |_, a| {
+        "matematica.hipotenusa" => |_, a| Ok(Valor::Real(real(a, 0)?.hypot(real(a, 1)?))),
+        "matematica.distancia" => |_, a| {
             let (p, q) = (pontos(a, 0, "o ponto")?, pontos(a, 1, "o ponto")?);
             mesma_dimensao(&p, &q)?;
             Ok(Valor::Real(
@@ -387,14 +387,14 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
                     .sqrt(),
             ))
         },
-        "matemática.pontoMédio" => |_, a| {
+        "matematica.pontoMedio" => |_, a| {
             let (p, q) = (pontos(a, 0, "o ponto")?, pontos(a, 1, "o ponto")?);
             mesma_dimensao(&p, &q)?;
             Ok(v_reais(
                 p.iter().zip(&q).map(|(x, y)| (x + y) / 2.0).collect(),
             ))
         },
-        "matemática.inclinação" => |_, a| {
+        "matematica.inclinacao" => |_, a| {
             let (p, q) = (pontos(a, 0, "o ponto")?, pontos(a, 1, "o ponto")?);
             if p.len() != 2 || q.len() != 2 {
                 return Err(invalida(
@@ -408,7 +408,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             }
             Ok(Valor::Real((q[1] - p[1]) / (q[0] - p[0])))
         },
-        "matemática.áreaPolígono" => |_, a| {
+        "matematica.areaPoligono" => |_, a| {
             let vs = vetor(a, 0)?.borrow().clone();
             let ps: Vec<Vec<f64>> = vs
                 .iter()
@@ -427,12 +427,12 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             }
             Ok(Valor::Real(s.abs() / 2.0))
         },
-        "matemática.produtoEscalar" => |_, a| {
+        "matematica.produtoEscalar" => |_, a| {
             let (p, q) = (pontos(a, 0, "o vetor")?, pontos(a, 1, "o vetor")?);
             mesma_dimensao(&p, &q)?;
             Ok(Valor::Real(p.iter().zip(&q).map(|(x, y)| x * y).sum()))
         },
-        "matemática.produtoVetorial" => |_, a| {
+        "matematica.produtoVetorial" => |_, a| {
             let (p, q) = (pontos(a, 0, "o vetor")?, pontos(a, 1, "o vetor")?);
             if p.len() != 3 || q.len() != 3 {
                 return Err(invalida(
@@ -445,7 +445,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
                 p[0] * q[1] - p[1] * q[0],
             ]))
         },
-        "matemática.norma" => |_, a| {
+        "matematica.norma" => |_, a| {
             Ok(Valor::Real(
                 pontos(a, 0, "o vetor")?
                     .iter()
@@ -454,7 +454,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
                     .sqrt(),
             ))
         },
-        "matemática.normalizar" => |_, a| {
+        "matematica.normalizar" => |_, a| {
             let p = pontos(a, 0, "o vetor")?;
             let n = p.iter().map(|x| x * x).sum::<f64>().sqrt();
             if n == 0.0 {
@@ -462,23 +462,23 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             }
             Ok(v_reais(p.iter().map(|x| x / n).collect()))
         },
-        "matemática.somarVetores" => |_, a| {
+        "matematica.somarVetores" => |_, a| {
             let (p, q) = (pontos(a, 0, "o vetor")?, pontos(a, 1, "o vetor")?);
             mesma_dimensao(&p, &q)?;
             Ok(v_reais(p.iter().zip(&q).map(|(x, y)| x + y).collect()))
         },
-        "matemática.subtrairVetores" => |_, a| {
+        "matematica.subtrairVetores" => |_, a| {
             let (p, q) = (pontos(a, 0, "o vetor")?, pontos(a, 1, "o vetor")?);
             mesma_dimensao(&p, &q)?;
             Ok(v_reais(p.iter().zip(&q).map(|(x, y)| x - y).collect()))
         },
-        "matemática.multiplicarVetor" => |_, a| {
+        "matematica.multiplicarVetor" => |_, a| {
             let k = real(a, 1)?;
             Ok(v_reais(
                 pontos(a, 0, "o vetor")?.iter().map(|x| x * k).collect(),
             ))
         },
-        "matemática.ânguloEntre" => |_, a| {
+        "matematica.anguloEntre" => |_, a| {
             let (p, q) = (pontos(a, 0, "o vetor")?, pontos(a, 1, "o vetor")?);
             mesma_dimensao(&p, &q)?;
             let np = p.iter().map(|x| x * x).sum::<f64>().sqrt();
@@ -489,7 +489,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             let c = p.iter().zip(&q).map(|(x, y)| x * y).sum::<f64>() / (np * nq);
             Ok(Valor::Real(c.clamp(-1.0, 1.0).acos()))
         },
-        "matemática.identidade" => |_, a| {
+        "matematica.identidade" => |_, a| {
             let n = int(a, 0)?;
             if !(0..=1000).contains(&n) {
                 return Err(invalida(format!(
@@ -503,7 +503,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
                     .collect(),
             ))
         },
-        "matemática.transposta" => |_, a| {
+        "matematica.transposta" => |_, a| {
             let m = matriz(a, 0)?;
             let colunas = m.first().map_or(0, Vec::len);
             Ok(v_matriz(
@@ -512,7 +512,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
                     .collect(),
             ))
         },
-        "matemática.somarMatrizes" => |_, a| {
+        "matematica.somarMatrizes" => |_, a| {
             let (x, y) = (matriz(a, 0)?, matriz(a, 1)?);
             if x.len() != y.len() || x.first().map(Vec::len) != y.first().map(Vec::len) {
                 return Err(invalida("só dá para somar matrizes do mesmo tamanho"));
@@ -524,7 +524,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
                     .collect(),
             ))
         },
-        "matemática.multiplicarMatrizes" => |_, a| {
+        "matematica.multiplicarMatrizes" => |_, a| {
             let (x, y) = (matriz(a, 0)?, matriz(a, 1)?);
             let colunas_x = x.first().map_or(0, Vec::len);
             if colunas_x != y.len() {
@@ -544,12 +544,12 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
                     .collect(),
             ))
         },
-        "matemática.determinante" => |_, a| {
+        "matematica.determinante" => |_, a| {
             let m = matriz(a, 0)?;
             quadrada(&m, "o determinante")?;
             Ok(Valor::Real(gauss(&m, false).0))
         },
-        "matemática.inversa" => |_, a| {
+        "matematica.inversa" => |_, a| {
             let m = matriz(a, 0)?;
             quadrada(&m, "a inversa")?;
             match gauss(&m, true) {
@@ -558,7 +558,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
                     .sugerindo("isso acontece quando uma linha é combinação das outras; confira com matemática.determinante")),
             }
         },
-        "matemática.fração" => |_, a| match (arg(a, 0), arg(a, 1)) {
+        "matematica.fracao" => |_, a| match (arg(a, 0), arg(a, 1)) {
             (Some(Valor::Real(x)), None) => fracao_de_real(*x).map(valor),
             (Some(Valor::Texto(t)), None) => {
                 let (n, d) = t.split_once('/').unwrap_or((t, "1"));

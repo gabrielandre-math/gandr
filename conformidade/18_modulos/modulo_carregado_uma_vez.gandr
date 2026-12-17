@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 importar { incrementar } de "_modulos/contador";
 importar { dobrarContagem } de "_modulos/usa_contador";
 escreva(incrementar());

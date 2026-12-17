@@ -7,11 +7,11 @@ livro: 05-lacos
 
 ## Contando de um valor até outro
 
-`para i de 1 até 5` roda com `i` valendo 1, 2, 3, 4 e 5. Os dois extremos
+`para i de 1 ate 5` roda com `i` valendo 1, 2, 3, 4 e 5. Os dois extremos
 entram.
 
 ```gandr
-para i de 1 até 5 {
+para i de 1 ate 5 {
     escreva(i, "ao quadrado é", i * i);
 }
 ```
@@ -27,7 +27,7 @@ para i de 1 até 5 {
 `passo` muda o incremento, inclusive para contar para trás:
 
 ```gandr
-para i de 10 até 0 passo -2 {
+para i de 10 ate 0 passo -2 {
     escreva(i, fim: " ");
 }
 escreva();
@@ -56,7 +56,7 @@ escreva("1 + 2 + ... + 100 =", soma);
 Um corpo curto cabe numa linha só:
 
 ```gandr
-para i de 1 até 3 faça escreva("linha", i); fimpara
+para i de 1 ate 3 faca escreva("linha", i); fimpara
 ```
 
 ```saida
@@ -88,13 +88,13 @@ escreva();
 
 ## para cada
 
-`para cada x em coleção` passa por cada item de um vetor, texto, conjunto ou
+`para cada x em colecao` passa por cada item de um vetor, texto, conjunto ou
 dicionário. Quando o índice também importa, use `enumerar()`.
 
 ```gandr
 var frutas = ["maçã", "banana", "uva"];
 para cada fruta em frutas {
-    escreva(fruta.maiúsculo());
+    escreva(fruta.maiusculo());
 }
 para cada (i, fruta) em frutas.enumerar() {
     escreva(i + 1, fruta);
@@ -132,8 +132,8 @@ O laço de dentro roda inteiro a cada volta do de fora. A tabuada é o exemplo
 clássico:
 
 ```gandr
-para i de 1 até 4 {
-    para j de 1 até 4 {
+para i de 1 ate 4 {
+    para j de 1 ate 4 {
         escreva("{:>4}".formatar(i * j), fim: "");
     }
     escreva();
@@ -149,12 +149,12 @@ para i de 1 até 4 {
 
 ## Erros comuns
 
-Usar `até` com o tamanho do vetor passa do último índice. Prefira `0..tamanho(v)`
+Usar `ate` com o tamanho do vetor passa do último índice. Prefira `0..tamanho(v)`
 ou `para cada`:
 
 ```gandr erro
 var v = [10, 20, 30];
-para i de 0 até tamanho(v) {
+para i de 0 ate tamanho(v) {
     escreva(v[i]);
 }
 ```
@@ -173,7 +173,7 @@ erro[E3007]: posição 3 fora dos limites: o vetor tem 3 elementos (posições 0
 A variável do `para` só existe dentro do laço:
 
 ```gandr erro
-para i de 1 até 3 {
+para i de 1 ate 3 {
     escreva(i);
 }
 escreva(i);

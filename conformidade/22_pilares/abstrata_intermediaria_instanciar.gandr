@@ -1,7 +1,7 @@
-#nível poo
-classe abstrata Veículo { abstrato rodas(): inteiro; }
-classe abstrata Automóvel herda Veículo {
+#nivel poo
+classe abstrata Veiculo { abstrato rodas(): inteiro; }
+classe abstrata Automovel herda Veiculo {
     @sobrescreve
     rodas(): inteiro { retorna 4; }
 }
-var a = novo Automóvel();
+var a = novo Automovel();

@@ -12,11 +12,10 @@
   "função recursiva": {
     "prefix": [
       "recursiva",
-      "recursão",
       "recursao"
     ],
     "body": [
-      "função ${1:fatorial}(${2:n}: inteiro): inteiro {",
+      "funcao ${1:fatorial}(${2:n}: inteiro): inteiro {",
       "\tse ${2:n} <= 1 {",
       "\t\tretorna 1;",
       "\t}",
@@ -33,10 +32,7 @@
     "description": "Declara uma matriz (vetor de vetores)"
   },
   "dicionário": {
-    "prefix": [
-      "dicionário",
-      "dicionario"
-    ],
+    "prefix": "dicionario",
     "body": [
       "var ${1:idades} = {${2:\"Ana\"}: ${3:20}};"
     ],
@@ -45,7 +41,7 @@
   "teste": {
     "prefix": "teste",
     "body": [
-      "teste(\"${1:descrição}\", função() {",
+      "teste(\"${1:descrição}\", funcao() {",
       "\tafirmar.igual(${2:obtido}, ${3:esperado});",
       "\t${0}",
       "});"
@@ -62,8 +58,8 @@
     "body": [
       "importar { teste, grupo, afirmar } de testes;",
       "",
-      "grupo(\"${1:nome}\", função() {",
-      "\tteste(\"${2:descrição}\", função() {",
+      "grupo(\"${1:nome}\", funcao() {",
+      "\tteste(\"${2:descrição}\", funcao() {",
       "\t\tafirmar.igual(${3:obtido}, ${4:esperado});",
       "\t});",
       "\t${0}",

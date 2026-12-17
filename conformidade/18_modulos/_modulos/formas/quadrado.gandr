@@ -1,9 +1,9 @@
-#nível poo
+#nivel poo
 importar { Forma } de "forma";
 
 exportar classe Quadrado herda Forma {
     lado: real;
     construtor(l: real) { isto.lado = l; }
     @sobrescreve
-    área(): real { retorna isto.lado * isto.lado; }
+    area(): real { retorna isto.lado * isto.lado; }
 }

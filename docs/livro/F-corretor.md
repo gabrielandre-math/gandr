@@ -116,7 +116,7 @@ teste("positivos", função() { afirmar.igual(maior(4, 9), 9) })
 teste("negativos", função() { afirmar.igual(maior(-3, -8), -3) })
 ```
 
-A função precisa ser exportada na resposta (`exportar função maior(...)`);
+A função precisa ser exportada na resposta (`exportar funcao maior(...)`);
 o `arquivo_inicial` do exercício já pode trazê-la assim. O `exercicio.toml`
 aponta para o arquivo de testes com `testes_gandr`, e cada teste passado soma
 pontos como um `[[teste]]`.

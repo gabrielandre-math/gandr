@@ -1,7 +1,7 @@
 // aluno: Rafaela Campos
 var n = leia.inteiro();
 var soma = 0;
-para i de 1 até n - 1 {
+para i de 1 ate n - 1 {
     soma += leia.inteiro();
 }
 escreva(soma);

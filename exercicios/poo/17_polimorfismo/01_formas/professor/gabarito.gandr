@@ -1,8 +1,8 @@
 classe abstrata Forma {
-    abstrato área(): real;
+    abstrato area(): real;
 }
 
-classe Círculo herda Forma {
+classe Circulo herda Forma {
     r: real;
 
     construtor(r: real) {
@@ -10,12 +10,12 @@ classe Círculo herda Forma {
     }
 
     @sobrescreve
-    área(): real {
+    area(): real {
         retorna 3.14159 * isto.r * isto.r;
     }
 }
 
-classe Retângulo herda Forma {
+classe Retangulo herda Forma {
     l: real;
     a: real;
 
@@ -25,12 +25,12 @@ classe Retângulo herda Forma {
     }
 
     @sobrescreve
-    área(): real {
+    area(): real {
         retorna isto.l * isto.a;
     }
 }
 
-classe Triângulo herda Forma {
+classe Triangulo herda Forma {
     b: real;
     h: real;
 
@@ -40,26 +40,26 @@ classe Triângulo herda Forma {
     }
 
     @sobrescreve
-    área(): real {
+    area(): real {
         retorna isto.b * isto.h / 2;
     }
 }
 
 var n = leia.inteiro();
 var formas: Forma[] = [];
-para i de 1 até n {
+para i de 1 ate n {
     var p = leia().dividir(" ");
     se p[0] == "círculo" {
-        formas.adicionar(novo Círculo(real(p[1])));
-    } senão se p[0] == "retângulo" {
-        formas.adicionar(novo Retângulo(real(p[1]), real(p[2])));
-    } senão {
-        formas.adicionar(novo Triângulo(real(p[1]), real(p[2])));
+        formas.adicionar(novo Circulo(real(p[1])));
+    } senao se p[0] == "retângulo" {
+        formas.adicionar(novo Retangulo(real(p[1]), real(p[2])));
+    } senao {
+        formas.adicionar(novo Triangulo(real(p[1]), real(p[2])));
     }
 }
 var soma = 0.0;
 para cada f em formas {
-    escreva("${f.área():.2}");
-    soma += f.área();
+    escreva("${f.area():.2}");
+    soma += f.area();
 }
 escreva("soma: ${soma:.2}");

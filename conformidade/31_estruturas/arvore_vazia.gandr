@@ -1,7 +1,7 @@
-#nível estruturas
+#nivel estruturas
 // Mínimo de uma árvore vazia é o erro E3009.
-importar { ÁrvoreBináriaDeBusca } de estruturas;
+importar { ArvoreBinariaDeBusca } de estruturas;
 
-var abb = novo ÁrvoreBináriaDeBusca<inteiro>();
+var abb = novo ArvoreBinariaDeBusca<inteiro>();
 escreva(abb.vazio());
-escreva(abb.mínimo());
+escreva(abb.minimo());
