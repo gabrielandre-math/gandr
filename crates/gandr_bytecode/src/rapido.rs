@@ -164,13 +164,20 @@ pub enum Ins {
     /// `L l; OBTEM_MEMBRO k1; OBTEM_MEMBRO k2` (3): campo do campo (como
     /// `p.pos.x`), com os dois caches inline (nome e cache de cada um).
     ObtemLCC(u16, u16, u16, u16, u16),
+    /// Bloco de registradores (ver [`crate::registros`]): posição na
+    /// tabela de blocos.
+    Bloco(u32),
 }
 
 impl Ins {
     /// Quantas instruções originais esta instrução cobre.
     pub fn tamanho(&self) -> usize {
         match self {
-            Ins::Op(_) | Ins::ObtemCache(..) | Ins::GuardaCache(..) | Ins::ChamaCache(..) => 1,
+            Ins::Op(_)
+            | Ins::ObtemCache(..)
+            | Ins::GuardaCache(..)
+            | Ins::ChamaCache(..)
+            | Ins::Bloco(_) => 1,
             Ins::BinK(..)
             | Ins::BinG(..)
             | Ins::BinGG(..)
@@ -241,6 +248,13 @@ impl CacheMembro {
 pub struct Rapido {
     pub ins: Box<[Ins]>,
     pub caches: Box<[CacheMembro]>,
+    /// Blocos de registradores, apontados por [`Ins::Bloco`].
+    pub blocos: Box<[crate::registros::Bloco]>,
+    /// Onde fica cada variável de registrador dos blocos.
+    /// (o lugar e se é lógico).
+    pub variaveis: Box<[(crate::registros::Destino, bool)]>,
+    /// Maior local que algum bloco lê ou grava.
+    pub maior_local_blocos: u16,
     /// Quantas vezes a função foi chamada pelo interpretador, para o
     /// acelerador nativo decidir quando compilá-la (`u32::MAX`: desistiu).
     pub chamadas: Cell<u32>,
@@ -411,8 +425,13 @@ pub fn traduzir(p: &Proto) -> Rapido {
         })();
         ins.push(r);
     }
+    let (blocos, variaveis) = crate::registros::traduzir_blocos(p, &mut ins);
+    let maior_local_blocos = blocos.iter().map(|b| b.maior_local).max().unwrap_or(0);
     Rapido {
         ins: ins.into_boxed_slice(),
+        blocos: blocos.into_boxed_slice(),
+        maior_local_blocos,
+        variaveis: variaveis.into_boxed_slice(),
         caches: (0..ncaches).map(|_| CacheMembro::default()).collect(),
         chamadas: Cell::new(0),
         voltas: (0..p.codigo.len()).map(|_| Cell::new(0)).collect(),
@@ -450,8 +469,12 @@ mod testes {
         );
         let r = traduzir(&p);
         assert_eq!(r.ins.len(), p.codigo.len());
-        assert_eq!(r.ins[0], Ins::BinLKG(Bin::Soma, 0, 0, 0));
-        assert_eq!(r.ins[0].tamanho(), 4);
+        // o trecho inteiro (com o salto) virou um bloco de registradores, que
+        // guarda a superinstrução da posição para quando não faz o caso simples
+        assert_eq!(r.ins[0], Ins::Bloco(0));
+        let antes = r.blocos[0].antes;
+        assert_eq!(antes, Ins::BinLKG(Bin::Soma, 0, 0, 0));
+        assert_eq!(antes.tamanho(), 4);
         // as posições seguintes continuam executáveis por conta própria
         assert_eq!(r.ins[1], Ins::BinK(Bin::Soma, 0));
         assert_eq!(r.ins[2], Ins::BinG(Bin::Soma, 0));
@@ -466,7 +489,9 @@ mod testes {
             &[Constante::Real(1.5)],
         );
         let r = traduzir(&p);
+        // nem superinstrução nem bloco de registradores (que são de inteiros)
         assert_eq!(r.ins[0], Ins::Op(Op::CarregaLocal(0)));
+        assert!(r.blocos.is_empty());
     }
 
     #[test]

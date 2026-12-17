@@ -40,6 +40,10 @@ pub(crate) struct Config {
     limite_chamadas: usize,
     fabrica: Option<FabricaAcelerador>,
     limiar: u32,
+    /// A caixa da thread principal estava fechada (o app): os núcleos
+    /// fecham a deles também, para o programa não ganhar acesso ao disco,
+    /// à rede nem a processos rodando em outra thread.
+    caixa_fechada: bool,
 }
 
 /// Estado do paralelismo dentro de uma máquina.
@@ -563,7 +567,9 @@ fn executar_trabalho(t: Trabalho) -> Saida {
     let config = match &t {
         Trabalho::Tarefa { config, .. } | Trabalho::Pedaco { config, .. } => config.clone(),
     };
-    TRABALHADOR.with(|c| {
+    let caixa_antes = crate::ambiente::caixa_fechada();
+    crate::ambiente::fechar_caixa(config.caixa_fechada);
+    let saida = TRABALHADOR.with(|c| {
         let Ok(mut slot) = c.0.try_borrow_mut() else {
             // não acontece: dentro de um núcleo, tarefas rodam na própria máquina
             return Trabalhador::novo(config).rodar(t);
@@ -575,7 +581,9 @@ fn executar_trabalho(t: Trabalho) -> Saida {
             *slot = Some(Trabalhador::novo(config));
         }
         slot.as_mut().expect("trabalhador").rodar(t)
-    })
+    });
+    crate::ambiente::fechar_caixa(caixa_antes);
+    saida
 }
 
 // ----- a tarefa como valor ---------------------------------------------------------
@@ -685,8 +693,7 @@ impl Vm {
             && self.limite_passos.is_none()
             && self.limite_memoria.is_none()
             && self.limite_tempo.is_none()
-            && !self.modo_referencia
-            && !crate::ambiente::caixa_fechada();
+            && !self.modo_referencia;
         self.paralelo
             .get_or_insert_with(Default::default)
             .usar_nucleos = Some(u);
@@ -711,6 +718,7 @@ impl Vm {
             limite_chamadas: self.limite_chamadas,
             fabrica: self.fabrica_acelerador,
             limiar: self.limiar_acelerador,
+            caixa_fechada: crate::ambiente::caixa_fechada(),
         });
         self.paralelo.get_or_insert_with(Default::default).config = Some(c.clone());
         c
