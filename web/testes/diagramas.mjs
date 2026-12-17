@@ -274,8 +274,10 @@ confere(desenhos.classes.includes('fill="#f4f2ee"') && !desenhos.classes.include
     import * as Tooltip from '@radix-ui/react-tooltip';
     import { useEstado } from './estado';
     import { Diagramas } from './paineis/Diagramas';
+    import { Fluxo } from './paineis/Fluxo';
     window.__estado = useEstado;
     createRoot(document.getElementById('raiz')).render(<Tooltip.Provider><Diagramas /></Tooltip.Provider>);
+    createRoot(document.getElementById('raizFluxo')).render(<Tooltip.Provider><Fluxo /></Tooltip.Provider>);
   `;
   const pacote = await build({
     stdin: { contents: entrada, resolveDir: join(web, 'ui', 'src'), loader: 'tsx' },
@@ -292,7 +294,7 @@ confere(desenhos.classes.includes('fill="#f4f2ee"') && !desenhos.classes.include
   const vc = new VirtualConsole();
   vc.on('error', (...a) => erros.push(a.map(String).join(' ')));
   vc.on('jsdomError', (e) => { if (!/Not implemented/.test(e.message)) erros.push(e.message); });
-  const dom = new JSDOM(`<!doctype html><html data-tema="escuro"><head><style>${css}</style></head><body><div id="raiz"></div></body></html>`,
+  const dom = new JSDOM(`<!doctype html><html data-tema="escuro"><head><style>${css}</style></head><body><div id="raiz"></div><div id="raizFluxo"></div></body></html>`,
     { runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/', virtualConsole: vc });
   const w = dom.window;
   const nada = () => {};
@@ -424,6 +426,56 @@ confere(desenhos.classes.includes('fill="#f4f2ee"') && !desenhos.classes.include
   confere(vista().z > g0.z * 0.5 * 1.5, 'lousa: o Ctrl com a roda continua ampliando depois do gesto', vista());
   caixa.dispatchEvent(new w.KeyboardEvent('keydown', { key: '0', bubbles: true, cancelable: true }));
   await espera(20);
+
+  // Fluxo: o painel começa com o convite e só mostra o quadro depois da gravação. A roda e a pinça
+  // têm de ficar ligadas no quadro que aparece depois, e não só numa lousa que já existia.
+  {
+    w.__estado.setState({ rastro: null, fluxo: null });
+    await espera(80);
+    confere(!!w.document.getElementById('fluxoVazio') && !w.document.getElementById('fluxoVivo'), 'fluxo: começa com o convite, sem o quadro');
+    const svgFluxo = '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200" viewBox="0 0 300 200"><g class="fx-no" data-no="0"><rect x="10" y="10" width="120" height="40"/></g></svg>';
+    w.__estado.setState({
+      rastro: { id: 7, total: 4, gravados: 4 },
+      passo: 0,
+      passoVisto: { passo: 0, linha: 1 },
+      fluxo: { rastro: 7, passo: 0, ativa: 'a.gandr:', pilha: [], cartoes: [{ chave: 'a.gandr:', titulo: 'principal', svg: svgFluxo, nos: [1], arestas: [], atual: 0, esperando: [], erro: '' }], erro: '' },
+    });
+    await espera(120);
+    const quadro = w.document.getElementById('fluxoVivo');
+    const mundoF = () => quadro?.querySelector('.diagrama-mundo, [style*="scale("]');
+    const vistaF = () => {
+      const t = mundoF()?.style.transform || '';
+      const m = t.match(/translate\(([-\d.]+)px,\s*([-\d.]+)px\)\s*scale\(([-\d.]+)\)/);
+      return m ? { x: +m[1], y: +m[2], z: +m[3] } : null;
+    };
+    confere(!!quadro && !!vistaF(), 'fluxo: o quadro aparece depois da gravação', mundoF()?.outerHTML?.slice(0, 120));
+    if (quadro && vistaF()) {
+      const f0 = vistaF();
+      const ini = new w.Event('gesturestart', { bubbles: true, cancelable: true });
+      Object.assign(ini, { scale: 1, clientX: 100, clientY: 80 });
+      quadro.dispatchEvent(ini);
+      const mud = new w.Event('gesturechange', { bubbles: true, cancelable: true });
+      Object.assign(mud, { scale: 2, clientX: 100, clientY: 80 });
+      quadro.dispatchEvent(mud);
+      const fimG = new w.Event('gestureend', { bubbles: true, cancelable: true });
+      Object.assign(fimG, { scale: 2, clientX: 100, clientY: 80 });
+      quadro.dispatchEvent(fimG);
+      await espera(30);
+      const f1 = vistaF();
+      confere(ini.defaultPrevented && f1 && Math.abs(f1.z - f0.z * 2) < 1e-9, 'fluxo: a pinça do macOS amplia o quadro que apareceu depois', { f0, f1 });
+      const roda = new w.WheelEvent('wheel', { deltaY: -100, ctrlKey: true, clientX: 100, clientY: 80, bubbles: true, cancelable: true });
+      quadro.dispatchEvent(roda);
+      await espera(30);
+      confere(roda.defaultPrevented && vistaF().z > f1.z, 'fluxo: o Ctrl com a roda amplia o quadro que apareceu depois', vistaF());
+      const anda = new w.WheelEvent('wheel', { deltaY: 30, clientX: 100, clientY: 80, bubbles: true, cancelable: true });
+      const antes = vistaF();
+      quadro.dispatchEvent(anda);
+      await espera(30);
+      confere(anda.defaultPrevented && Math.abs(vistaF().y - (antes.y - 30)) < 0.01, 'fluxo: a roda sem Ctrl move o quadro', { antes, depois: vistaF() });
+    }
+    w.__estado.setState({ rastro: null, fluxo: null });
+    await espera(80);
+  }
 
   // Baixar SVG: no escuro, o arquivo leva as cores da tela e o fundo da lousa; no claro, é o do núcleo.
   w.document.getElementById('btBaixarSvg').click();

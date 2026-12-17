@@ -1,6 +1,6 @@
 // A lousa dos desenhos: zoom no cursor, arrastar com o mouse ou dois dedos,
 // teclas e enquadrar. Usada pelos Diagramas e pelo fluxograma vivo.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { ouvirPinca } from './pinca';
 
 const ZOOM_MIN = 0.1;
@@ -28,7 +28,20 @@ function tamanhoDo(svg: SVGSVGElement | null) {
  * quando ele não é um desenho só (o quadro do Fluxo tem vários).
  */
 export function useLousa(temDesenho: boolean, chave: string, medida?: () => { w: number; h: number } | null) {
-  const caixa = useRef<HTMLDivElement>(null);
+  // A caixa pode aparecer depois do primeiro desenho (o Fluxo começa com o convite e só mostra o
+  // quadro depois de gravar a execução). A roda e a pinça são ligadas na caixa que estiver na tela,
+  // então a referência avisa quando o elemento muda.
+  const [elCaixa, setElCaixa] = useState<HTMLDivElement | null>(null);
+  const caixa = useMemo(() => {
+    let atual: HTMLDivElement | null = null;
+    return {
+      get current() { return atual; },
+      set current(el: HTMLDivElement | null) {
+        atual = el;
+        setElCaixa(el);
+      },
+    } as MutableRefObject<HTMLDivElement | null>;
+  }, []);
   const mundo = useRef<HTMLDivElement | null>(null);
   const [vista, setVista] = useState<Vista>({ x: 0, y: 0, z: 1 });
   const [suave, setSuave] = useState(false);
@@ -135,7 +148,7 @@ export function useLousa(temDesenho: boolean, chave: string, medida?: () => { w:
   // A roda precisa de preventDefault, e o React registra onWheel como passivo.
   // A pinça chega como roda com ctrlKey no Chrome e no Firefox, e como gesto no WebKit do macOS.
   useEffect(() => {
-    const el = caixa.current;
+    const el = elCaixa;
     if (!el) return;
     const temSvg = () => !!mundo.current?.querySelector('svg');
     let partida = vistaRef.current;
@@ -170,7 +183,7 @@ export function useLousa(temDesenho: boolean, chave: string, medida?: () => { w:
       el.removeEventListener('wheel', roda);
       pinca.desligar();
     };
-  }, [zoomEm, mudar]);
+  }, [elCaixa, zoomEm, mudar]);
 
   const local = (e: { clientX: number; clientY: number }) => {
     const r = caixa.current!.getBoundingClientRect();

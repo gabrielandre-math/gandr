@@ -385,12 +385,16 @@
     confere(document.querySelectorAll('.bigo-grafico path.bigo-linha').length === 4, 'o gráfico tem uma curva por função');
     confere(document.querySelectorAll('.bigo-grafico .bigo-marca').length >= 1, 'o gráfico marca onde a inserção e a intercalação se cruzam');
     const conclusoes = $('#bigoConclusoes').textContent;
-    confere(/Até n ≈ \d+, ordenarPorInsercao faz menos operações que ordenarPorIntercalacao/.test(conclusoes), 'a conclusão diz até onde a inserção ganha', conclusoes.slice(0, 200));
+    confere(/Com n até uns \d+, ordenarPorInsercao faz menos operações que ordenarPorIntercalacao/.test(conclusoes), 'a conclusão diz até onde a inserção ganha', conclusoes.slice(0, 200));
     await capturar('20-bigo-comparar-claro');
     $('#btTema').click();
     await capturar('21-bigo-comparar-escuro');
     $('#bigoAnalise').scrollIntoView({ block: 'start' });
     await capturar('22-bigo-analise-escuro');
+    $('#bigoMetodo').open = true;
+    $('#bigoMetodo').scrollIntoView({ block: 'start' });
+    await capturar('23-bigo-como-calcula-escuro');
+    $('#bigoMetodo').open = false;
     $('#btTema').click();
     $('#bigoModo-uma').click();
   } catch (e) {
