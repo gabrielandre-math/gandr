@@ -12,6 +12,7 @@ use std::fmt::Write as _;
 use std::rc::Rc;
 
 pub mod rapido;
+pub mod registros;
 pub mod serial;
 
 #[derive(Debug, Clone, PartialEq)]
