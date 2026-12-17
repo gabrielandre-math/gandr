@@ -38,7 +38,7 @@ use cranelift_jit::{JITBuilder, JITModule};
 use cranelift_module::{FuncId, Linkage, Module};
 use gandr_bytecode::Proto;
 use gandr_vm::acelerador::{Acelerador, Resposta};
-use gandr_vm::valor::{ClasseRt, Closure, Objeto, Valor};
+use gandr_vm::valor::{ClasseRt, Closure, Iterador, Objeto, Valor};
 use gandr_vm::Vm;
 use gerar::{tipo_cl, Modo, Saida};
 use std::cell::RefCell;
@@ -147,7 +147,12 @@ pub struct Ctx {
     /// ([`anotar_solto`]): o coletor fica sabendo deles só se a execução
     /// der certo. `eventos` conta todos, repetidos inclusive.
     pub eventos: u64,
+    /// Tamanho de `soltos` (lido pelo código para desfazer uma chamada).
+    pub nsoltos: u64,
     pub soltos: Vec<usize>,
+    /// Iteradores que um laço criou (`para cada` que recomeça): vivos até a
+    /// volta ao interpretador, que fica com uma referência ao último.
+    pub iters: Vec<Rc<RefCell<Iterador>>>,
 }
 
 static SEM_PARADA: u8 = 0;
@@ -176,7 +181,9 @@ impl Ctx {
             acessos: 0,
             tmp: 0,
             eventos: 0,
+            nsoltos: 0,
             soltos: Vec::new(),
+            iters: Vec::new(),
         }
     }
 
@@ -199,6 +206,8 @@ impl Ctx {
         }
         gandr_vm::coletor::contar_eventos(self.eventos - self.soltos.len() as u64);
         self.soltos.clear();
+        self.nsoltos = 0;
+        self.eventos = 0;
     }
 
     fn somar_em(&self, vm: &mut Vm) {
@@ -311,7 +320,125 @@ pub(crate) extern "C" fn anotar_solto(ctx: *mut Ctx, obj: u64) {
     let p = obj as usize;
     if !ctx.soltos.iter().rev().take(8).any(|&q| q == p) {
         ctx.soltos.push(p);
+        ctx.nsoltos = ctx.soltos.len() as u64;
     }
+}
+
+/// Desfaz o que uma chamada que desistiu anotou para o coletor (o laço sai
+/// antes dela e o interpretador a refaz).
+pub(crate) extern "C" fn voltar_eventos(ctx: *mut Ctx, eventos: u64, nsoltos: u64) {
+    // SAFETY: `ctx` é o da execução em andamento.
+    let ctx = unsafe { &mut *ctx };
+    ctx.eventos = eventos;
+    ctx.soltos.truncate(nsoltos as usize);
+    ctx.nsoltos = ctx.soltos.len() as u64;
+}
+
+/// Número de série da classe do objeto.
+pub(crate) extern "C" fn serial_de(obj: *const Objeto) -> u64 {
+    // SAFETY: `obj` é um objeto vivo enquanto o laço roda (de um vetor, de
+    // um campo ou de uma variável que o laço não solta).
+    unsafe { (&*obj).classe.serial }
+}
+
+/// `ITER_PROXIMO` sobre um vetor: devolve 1 com o elemento em `ctx.tmp`
+/// (os bits do número, ou o endereço do objeto), 2 no fim (o iterador anda
+/// mesmo assim, como no interpretador) e 0 sem mexer em nada quando o
+/// elemento não é do tipo `tipo` (0 inteiro, 1 real, 2 lógico, 3 objeto de
+/// uma das classes de série em `tab[..n]`).
+pub(crate) extern "C" fn proximo_iter(
+    ctx: *mut Ctx,
+    it: *const RefCell<Iterador>,
+    tipo: u32,
+    tab: *const u64,
+    n: u64,
+) -> u32 {
+    // SAFETY: `it` é o iterador de uma local do laço (vivo na pilha da
+    // máquina ou em `ctx.iters`); `tab` aponta `n` números guardados com a
+    // região.
+    let (it, ctx) = unsafe { (&*it, &mut *ctx) };
+    let Ok(mut it) = it.try_borrow_mut() else {
+        return 0;
+    };
+    let Iterador::Vetor(v, i) = &mut *it else {
+        return 0;
+    };
+    let bits = {
+        let Ok(v) = v.try_borrow() else {
+            return 0;
+        };
+        match (v.get(*i), tipo) {
+            (None, _) => None,
+            (Some(Valor::Inteiro(x)), 0) => Some(*x as u64),
+            (Some(Valor::Real(x)), 1) => Some(x.to_bits()),
+            (Some(Valor::Logico(b)), 2) => Some(*b as u64),
+            (Some(Valor::Objeto(o)), 3) if o.variante.is_none() => {
+                // SAFETY: a tabela tem `n` números.
+                let tab = unsafe { std::slice::from_raw_parts(tab, n as usize) };
+                if !tab.contains(&o.classe.serial) {
+                    return 0;
+                }
+                Some(Rc::as_ptr(o) as u64)
+            }
+            _ => return 0,
+        }
+    };
+    *i += 1;
+    match bits {
+        Some(b) => {
+            ctx.tmp = b;
+            1
+        }
+        None => 2,
+    }
+}
+
+/// `ITER_INICIO` sobre um vetor: o iterador novo (o endereço). O último que
+/// o próprio laço criou para esta local (`velho`) é reaproveitado.
+pub(crate) extern "C" fn iter_novo(
+    ctx: *mut Ctx,
+    vet: *const RefCell<gandr_vm::Lista>,
+    velho: u64,
+) -> u64 {
+    // SAFETY: `vet` é o vetor de uma variável que o laço não troca, vivo; a
+    // contagem sobe antes de montar o `Rc`.
+    let (v, ctx) = unsafe {
+        Rc::increment_strong_count(vet);
+        (Rc::from_raw(vet), &mut *ctx)
+    };
+    if let Some(r) = ctx.iters.iter().find(|r| Rc::as_ptr(r) as u64 == velho) {
+        if Rc::strong_count(r) == 1 {
+            if let Ok(mut it) = r.try_borrow_mut() {
+                *it = Iterador::Vetor(v, 0);
+                return velho;
+            }
+        }
+    }
+    let r = Rc::new(RefCell::new(Iterador::Vetor(v, 0)));
+    let p = Rc::as_ptr(&r) as u64;
+    ctx.iters.push(r);
+    p
+}
+
+/// Escreve um inteiro, real ou lógico (`tipo` 0, 1, 2) no campo `k` de um
+/// objeto quando o campo já guarda um valor desse tipo; senão devolve 0 sem
+/// escrever.
+pub(crate) extern "C" fn guardar_campo(obj: *const Objeto, k: u64, tipo: u32, x: u64) -> u32 {
+    // SAFETY: como em `serial_de`.
+    let o = unsafe { &*obj };
+    let Ok(mut c) = o.campos.try_borrow_mut() else {
+        return 0;
+    };
+    let Some(lugar) = c.get_mut(k as usize) else {
+        return 0;
+    };
+    *lugar = match (&*lugar, tipo) {
+        (Valor::Inteiro(_), 0) => Valor::Inteiro(x as i64),
+        (Valor::Real(_), 1) => Valor::Real(f64::from_bits(x)),
+        (Valor::Logico(_), 2) => Valor::Logico(x != 0),
+        _ => return 0,
+    };
+    1
 }
 
 type Codigo = extern "C" fn(*mut Ctx, *mut u64) -> u32;
@@ -336,6 +463,10 @@ fn tipo_de_variavel(v: &Valor, i: usize) -> T {
     let Ok(itens) = vet.try_borrow() else {
         return T::Indef;
     };
+    tipo_de_lista(&itens, i)
+}
+
+fn tipo_de_lista(itens: &gandr_vm::Lista, i: usize) -> T {
     let el = match itens.first().map(tipo_de) {
         None => return T::Vet(i as u32, Elem::Int),
         Some(t) => match Elem::de(t) {
@@ -354,10 +485,19 @@ fn tipo_de_variavel(v: &Valor, i: usize) -> T {
 /// A variável ainda tem o tipo com que o laço foi compilado? Para um vetor,
 /// só se confere que é vetor: o tipo dos elementos é conferido a cada
 /// leitura.
-fn confere(t: T, v: &Valor) -> bool {
+fn confere(t: T, v: &Valor, serial: u64) -> bool {
     match t {
         T::Indef => true,
-        T::Vet(..) => matches!(v, Valor::Vetor(_)),
+        T::Vet(..) | T::VetObj(..) => matches!(v, Valor::Vetor(_)),
+        T::Obj(_) => {
+            matches!(v, Valor::Objeto(o) if o.variante.is_none() && o.classe.serial == serial)
+        }
+        T::IterVet(_) | T::IterObj(_) => match v {
+            Valor::Iter(it) => it
+                .try_borrow()
+                .is_ok_and(|it| matches!(*it, Iterador::Vetor(..))),
+            _ => false,
+        },
         _ => t == tipo_de(v),
     }
 }
@@ -369,6 +509,7 @@ fn codificar(v: &Valor) -> u64 {
         Valor::Logico(b) => *b as u64,
         Valor::Vetor(vet) => Rc::as_ptr(vet) as u64,
         Valor::Objeto(o) => Rc::as_ptr(o) as u64,
+        Valor::Iter(it) => Rc::as_ptr(it) as u64,
         _ => 0,
     }
 }
@@ -378,6 +519,19 @@ fn decodificar(x: u64, t: T) -> Valor {
         T::Int => Valor::Inteiro(x as i64),
         T::Real => Valor::Real(f64::from_bits(x)),
         T::Bool => Valor::Logico(x as u8 != 0),
+        // SAFETY: num laço, um objeto ou iterador no código é o de uma
+        // variável, de um vetor, de um campo ou de `ctx.iters`, vivo até
+        // aqui; a contagem sobe antes de montar o `Rc`.
+        T::Obj(_) | T::Mix(_) => unsafe {
+            let p = x as *const Objeto;
+            Rc::increment_strong_count(p);
+            Valor::Objeto(Rc::from_raw(p))
+        },
+        T::IterVet(_) | T::IterObj(_) => unsafe {
+            let p = x as *const RefCell<Iterador>;
+            Rc::increment_strong_count(p);
+            Valor::Iter(Rc::from_raw(p))
+        },
         _ => Valor::Nulo,
     }
 }
@@ -421,6 +575,11 @@ enum EstadoFuncao {
 
 struct Regiao {
     entrada: Vec<T>,
+    /// Número de série da classe de cada variável que entra com objeto.
+    seriais: Vec<u64>,
+    /// Classes aceitas em cada `ITER_PROXIMO` (o código lê daqui).
+    #[allow(dead_code)]
+    tabelas: Vec<Vec<u64>>,
     globais: Vec<u32>,
     nlocais: usize,
     altura: usize,
@@ -439,14 +598,14 @@ struct Regiao {
 impl Regiao {
     fn serve(&self, vm: &Vm, base: usize) -> bool {
         for i in 0..self.nlocais {
-            if !confere(self.entrada[i], &vm.pilha[base + i]) {
+            if !confere(self.entrada[i], &vm.pilha[base + i], self.seriais[i]) {
                 return false;
             }
         }
         for (k, &g) in self.globais.iter().enumerate() {
             let t = self.entrada[self.nlocais + k];
             match vm.globais.get(g as usize) {
-                Some(v) if confere(t, v) => {}
+                Some(v) if confere(t, v, self.seriais[self.nlocais + k]) => {}
                 None if t == T::Indef => {}
                 _ => return false,
             }
@@ -491,12 +650,14 @@ struct Sessao<'a> {
 }
 
 impl Contexto for Sessao<'_> {
-    fn tipo_global(&self, g: u32) -> T {
-        self.vm
-            .globais
-            .get(g as usize)
-            .map(|v| tipo_de_variavel(v, 0))
-            .unwrap_or(T::Indef)
+    fn tipo_global(&mut self, g: u32) -> T {
+        match self.vm.globais.get(g as usize) {
+            Some(v) => self.nat.tipo_regiao(v, 0),
+            None => T::Indef,
+        }
+    }
+    fn serial(&self, forma: u32) -> u64 {
+        self.nat.formas[forma as usize].serial
     }
     fn funcao_global(&self, g: u32) -> Option<usize> {
         funcao_da_global(self.vm, g).map(|c| Rc::as_ptr(&c.proto) as usize)
@@ -666,11 +827,17 @@ impl Nativo {
             let mut refs = HashMap::new();
             for (&ip, (g, a, _)) in &analise.chamadas {
                 let fid = ids[&(*g, a.clone())];
-                refs.insert(ip, self.modulo.declare_func_in_func(fid, &mut ctx.func));
+                refs.insert(
+                    ip,
+                    vec![self.modulo.declare_func_in_func(fid, &mut ctx.func)],
+                );
             }
             for (&ip, (p, a, _)) in &analise.metodos {
                 let fid = ids_metodos[&(*p, a.clone())];
-                refs.insert(ip, self.modulo.declare_func_in_func(fid, &mut ctx.func));
+                refs.insert(
+                    ip,
+                    vec![self.modulo.declare_func_in_func(fid, &mut ctx.func)],
+                );
             }
             let cfg = self.modulo.target_config();
             gerar::gerar(
@@ -910,6 +1077,59 @@ impl Nativo {
         Some(k)
     }
 
+    /// Tipo da variável `i` de um laço: como [`tipo_de_variavel`], mais os
+    /// objetos, os vetores de objetos e os iteradores de vetor.
+    fn tipo_regiao(&mut self, v: &Valor, i: usize) -> T {
+        match v {
+            Valor::Objeto(o) => self.forma(o, 0).map_or(T::Indef, T::Obj),
+            Valor::Vetor(vet) => match tipo_de_variavel(v, i) {
+                T::Indef => self
+                    .mascara(vet)
+                    .map_or(T::Indef, |m| T::VetObj(i as u32, m)),
+                t => t,
+            },
+            Valor::Iter(it) => {
+                let Ok(it) = it.try_borrow() else {
+                    return T::Indef;
+                };
+                let Iterador::Vetor(vet, _) = &*it else {
+                    return T::Indef;
+                };
+                let t = match vet.try_borrow() {
+                    Ok(itens) => tipo_de_lista(&itens, i),
+                    Err(_) => return T::Indef,
+                };
+                match t {
+                    T::Vet(_, el) => T::IterVet(el),
+                    _ => self.mascara(vet).map_or(T::Indef, T::IterObj),
+                }
+            }
+            _ => tipo_de_variavel(v, i),
+        }
+    }
+
+    /// Classes dos objetos de um vetor que só tem objetos comuns de até
+    /// quatro classes, em bits.
+    fn mascara(&mut self, vet: &RefCell<gandr_vm::Lista>) -> Option<u32> {
+        let itens = vet.try_borrow().ok()?;
+        let mut m = 0u32;
+        let mut ultimo = 0;
+        for x in itens.iter() {
+            let Valor::Objeto(o) = x else {
+                return None;
+            };
+            if o.classe.serial != ultimo {
+                let k = self.forma(o, 0)?;
+                if k >= 32 {
+                    return None;
+                }
+                m |= 1 << k;
+                ultimo = o.classe.serial;
+            }
+        }
+        (m != 0 && m.count_ones() <= 4).then_some(m)
+    }
+
     /// Guarda a lista de objetos soltos do `ctx` para a próxima execução.
     fn devolver(&mut self, mut ctx: Ctx) {
         ctx.soltos.clear();
@@ -937,7 +1157,7 @@ impl Nativo {
         let locais: Vec<T> = vm.pilha[base..base + nlocais]
             .iter()
             .enumerate()
-            .map(|(i, v)| tipo_de_variavel(v, i))
+            .map(|(i, v)| self.tipo_regiao(v, i))
             .collect();
         let mut s = Sessao {
             vm,
@@ -950,7 +1170,7 @@ impl Nativo {
         let ok = an.analisar(alvo, None);
         let analise = std::mem::take(&mut an.a);
         drop(an);
-        let (mut deps, ids) = (s.deps, s.ids);
+        let (mut deps, ids, ids_metodos) = (s.deps, s.ids, s.ids_metodos);
         if std::env::var_os("GANDR_NATIVO_DEPURAR").is_some() {
             let r = if ok.is_ok() {
                 "compila"
@@ -989,7 +1209,27 @@ impl Nativo {
         let mut refs = HashMap::new();
         for (&ip, (g, a, _)) in &analise.chamadas {
             let fid = ids[&(*g, a.clone())];
-            refs.insert(ip, self.modulo.declare_func_in_func(fid, &mut ctx.func));
+            refs.insert(
+                ip,
+                vec![self.modulo.declare_func_in_func(fid, &mut ctx.func)],
+            );
+        }
+        for (&ip, (p, a, _)) in &analise.metodos {
+            let fid = ids_metodos[&(*p, a.clone())];
+            refs.insert(
+                ip,
+                vec![self.modulo.declare_func_in_func(fid, &mut ctx.func)],
+            );
+        }
+        for (&ip, (alvos, _)) in &analise.despachos {
+            let v = alvos
+                .iter()
+                .map(|(_, p, a)| {
+                    let fid = ids_metodos[&(*p, a.clone())];
+                    self.modulo.declare_func_in_func(fid, &mut ctx.func)
+                })
+                .collect();
+            refs.insert(ip, v);
         }
         let cfg = self.modulo.target_config();
         let saidas = gerar::gerar(
@@ -1011,7 +1251,18 @@ impl Nativo {
         deps.sort_unstable();
         deps.dedup();
         self.vivos.push(proto.clone());
+        let seriais = analise
+            .entrada
+            .iter()
+            .map(|t| match *t {
+                T::Obj(k) => self.formas[k as usize].serial,
+                _ => 0,
+            })
+            .collect();
+        let tabelas = analise.iters.into_values().map(|(_, t)| t).collect();
         Some(Regiao {
+            seriais,
+            tabelas,
             entrada: analise.entrada.clone(),
             globais: analise.globais.clone(),
             nlocais,
@@ -1185,6 +1436,15 @@ impl Acelerador for Nativo {
                 c
             }
         };
+        // um objeto que só a variável segura sairia dela sem contar para o
+        // coletor no interpretador: esse caso fica com ele
+        for (i, t) in r.entrada[..r.nlocais].iter().enumerate() {
+            if let (T::Obj(_), Valor::Objeto(o)) = (t, &vm.pilha[base + i]) {
+                if Rc::strong_count(o) == 1 {
+                    return Resposta::Depois;
+                }
+            }
+        }
         let nvars = r.entrada.len();
         let mut buf = std::mem::take(&mut self.rascunho);
         buf.clear();
@@ -1204,6 +1464,8 @@ impl Acelerador for Nativo {
             self.rascunho = buf;
             return Resposta::Nunca;
         };
+        // os objetos que saíram das variáveis no laço, na ordem
+        ctx.aplicar_eventos();
         for &(i, t) in &saida.vars {
             // variável mista: o tipo da última escrita (0: não foi escrita)
             let t = match t {
@@ -1222,13 +1484,22 @@ impl Acelerador for Nativo {
                 &mut vm.globais[r.globais[i - r.nlocais] as usize]
             };
             let velho = std::mem::replace(lugar, v);
-            gandr_vm::memoria::soltar(velho);
+            if t.objeto() || t.iterador() {
+                // o código já anotou cada objeto que saiu da variável
+                drop(velho);
+            } else {
+                gandr_vm::memoria::soltar(velho);
+            }
         }
         for (d, &t) in saida.pilha.iter().enumerate() {
             let v = match t {
                 T::Func(g) => vm.globais[g as usize].clone(),
-                T::Vet(i, _) if (i as usize) < r.nlocais => vm.pilha[base + i as usize].clone(),
-                T::Vet(i, _) => vm.globais[r.globais[i as usize - r.nlocais] as usize].clone(),
+                T::Vet(i, _) | T::VetObj(i, _) if (i as usize) < r.nlocais => {
+                    vm.pilha[base + i as usize].clone()
+                }
+                T::Vet(i, _) | T::VetObj(i, _) => {
+                    vm.globais[r.globais[i as usize - r.nlocais] as usize].clone()
+                }
                 _ => decodificar(buf[nvars + d], t),
             };
             vm.pilha.push(v);
