@@ -15,6 +15,7 @@
 pub mod acoes;
 mod completar;
 mod estrutura;
+mod hierarquia;
 pub mod indice;
 pub mod projeto;
 mod recursos;
@@ -22,8 +23,9 @@ mod refatorar;
 pub mod sessao;
 pub mod texto;
 pub mod transporte;
+mod uso;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::io::{BufRead, Write};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
@@ -86,7 +88,47 @@ impl Opcoes {
 pub struct Estado {
     pub an: Analisado,
     pub indice: Indice,
+    /// O texto analisado (as posições do índice são dele).
+    pub texto: String,
 }
+
+/// O que é preciso para analisar um documento, sem depender do servidor.
+struct PedidoAnalise {
+    uri: String,
+    caminho: PathBuf,
+    nome: String,
+    texto: String,
+    /// Textos dos documentos abertos (no lugar dos do disco).
+    abertos: HashMap<PathBuf, String>,
+    nivel: Option<Nivel>,
+}
+
+impl PedidoAnalise {
+    fn analisar(&self) -> Estado {
+        let ler = |p: &Path| -> Option<String> {
+            self.abertos
+                .get(&crate::normalizar(p))
+                .cloned()
+                .or_else(|| crate::ler_do_disco(p))
+        };
+        let an = projeto::analisar(&self.caminho, &self.nome, &self.texto, &ler, self.nivel);
+        let indice = indice::indexar(&an);
+        Estado {
+            an,
+            indice,
+            texto: self.texto.clone(),
+        }
+    }
+}
+
+/// Uma análise feita na linha de execução de fundo, entregue à principal.
+///
+/// `Estado` tem `Rc` por dentro e por isso não é `Send`. A passagem é segura
+/// porque a análise é montada inteira na linha de fundo a partir de textos
+/// (nada nela é compartilhado com o resto daquela linha, que não guarda
+/// nenhum `Rc` do resultado) e, depois de enviada, só a linha principal a usa.
+struct Entrega(String, Option<Estado>);
+unsafe impl Send for Entrega {}
 
 /// Linguagem de um documento.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -102,6 +144,9 @@ pub struct Documento {
     pub linhas: Linhas,
     pub idioma: Idioma,
     pub estado: Option<Rc<Estado>>,
+    /// A última análise sem erro de sintaxe (o autocompletar usa enquanto o
+    /// texto está pela metade).
+    pub bom: Option<Rc<Estado>>,
 }
 
 impl Documento {
@@ -141,35 +186,251 @@ pub struct Servidor<'s> {
     desligando: bool,
     /// Pastas de trabalho que o editor abriu.
     pub raizes: Vec<PathBuf>,
+    /// Documentos mudados que ainda não foram analisados, em ordem.
+    sujos: Vec<String>,
+    /// Análises de outros arquivos da pasta (para os usos no projeto).
+    guardadas: uso::Guardadas,
 }
 
 /// Roda o servidor até a mensagem `exit` ou o fim da entrada. Devolve o código
 /// de saída do processo (0 se o editor pediu `shutdown` antes de `exit`).
+/// Lê uma mensagem por vez e analisa logo depois de cada mudança.
 pub fn servir(entrada: &mut dyn BufRead, saida: &mut dyn Write) -> i32 {
-    let mut s = Servidor {
-        saida,
-        docs: HashMap::new(),
-        opcoes: Opcoes::default(),
-        iniciado: false,
-        desligando: false,
-        raizes: Vec::new(),
+    let mut s = Servidor::novo(saida);
+    loop {
+        if let Some(codigo) = s.receber(ler_mensagem(entrada)) {
+            return codigo;
+        }
+        s.descarregar();
+    }
+}
+
+/// O servidor pela entrada e saída padrão, com a leitura numa linha de
+/// execução própria. Enquanto o editor manda mensagens, elas esperam numa
+/// fila: várias mudanças seguidas no texto viram uma análise só, feita quando
+/// a fila esvazia ou quando um pedido precisa dela; pedidos que o editor
+/// cancelou (`$/cancelRequest`) antes da vez deles não são calculados; e o
+/// autocompletar responde sobre a última análise, sem esperar a nova.
+pub fn servir_stdio() -> i32 {
+    enum Evento {
+        Msg(Lida),
+        Pronta(Box<Entrega>),
+    }
+    let (tx, rx) = std::sync::mpsc::channel::<Evento>();
+    let tx_leitura = tx.clone();
+    std::thread::spawn(move || {
+        let entrada = std::io::stdin();
+        let mut entrada = entrada.lock();
+        loop {
+            let l = ler_mensagem(&mut entrada);
+            let fim = matches!(l, Lida::Fim);
+            if tx_leitura.send(Evento::Msg(l)).is_err() || fim {
+                break;
+            }
+        }
+    });
+    // a análise roda numa linha de execução própria: o editor continua
+    // recebendo respostas (autocompletar, hover sobre a última análise)
+    // enquanto um arquivo grande é analisado
+    let (tx_analise, rx_analise) = std::sync::mpsc::channel::<PedidoAnalise>();
+    let fundo = std::thread::Builder::new()
+        .name("analise".into())
+        .stack_size(256 << 20)
+        .spawn(move || {
+            for p in rx_analise {
+                let estado = catch_unwind(AssertUnwindSafe(|| p.analisar())).ok();
+                if tx
+                    .send(Evento::Pronta(Box::new(Entrega(p.uri, estado))))
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        });
+    let mut saida = std::io::stdout();
+    let mut s = Servidor::novo(&mut saida);
+    let mut fila: VecDeque<Lida> = VecDeque::new();
+    // documento sendo analisado no fundo
+    let mut ocupado: Option<String> = None;
+    let receber_evento = |s: &mut Servidor,
+                          fila: &mut VecDeque<Lida>,
+                          ocupado: &mut Option<String>,
+                          e: Evento| match e {
+        Evento::Msg(l) => fila.push_back(l),
+        Evento::Pronta(entrega) => {
+            let Entrega(uri, estado) = *entrega;
+            *ocupado = None;
+            match estado {
+                Some(est) => s.instalar(&uri, est),
+                // a análise quebrou: tenta de novo aqui, protegida
+                None => s.marcar_sujo(&uri),
+            }
+        }
     };
     loop {
-        match ler_mensagem(entrada) {
-            Lida::Fim => return if s.desligando { 0 } else { 1 },
-            Lida::Invalida(e) => {
-                s.erro(Json::Nulo, ERRO_LEITURA, &format!("mensagem inválida: {e}"))
+        if fila.is_empty() {
+            let e = rx.recv().unwrap_or(Evento::Msg(Lida::Fim));
+            receber_evento(&mut s, &mut fila, &mut ocupado, e);
+        }
+        while let Ok(e) = rx.try_recv() {
+            receber_evento(&mut s, &mut fila, &mut ocupado, e);
+        }
+        s.cancelar_da_fila(&mut fila);
+        if let Some(l) = fila.pop_front() {
+            // pedidos que precisam da análise nova esperam a do fundo
+            if s.precisa_da_analise(&l) {
+                while ocupado.is_some() {
+                    let e = rx.recv().unwrap_or(Evento::Msg(Lida::Fim));
+                    receber_evento(&mut s, &mut fila, &mut ocupado, e);
+                }
             }
-            Lida::Mensagem(m) => {
-                if let Some(codigo) = s.tratar(&m) {
-                    return codigo;
+            if let Some(codigo) = s.receber(l) {
+                return codigo;
+            }
+        }
+        if fila.is_empty() && ocupado.is_none() {
+            while let Ok(e) = rx.try_recv() {
+                receber_evento(&mut s, &mut fila, &mut ocupado, e);
+            }
+            if fila.is_empty() && ocupado.is_none() {
+                if let Some(uri) = s.proximo_sujo() {
+                    let enviado = match s.pedido_do_sujo(&uri) {
+                        Some(p) if fundo.is_ok() => tx_analise.send(p).is_ok(),
+                        _ => false,
+                    };
+                    if enviado {
+                        ocupado = Some(uri);
+                    } else {
+                        s.analisar_e_publicar(&uri);
+                    }
                 }
             }
         }
     }
 }
 
-impl Servidor<'_> {
+/// Código do JSON-RPC para pedido cancelado pelo editor.
+const PEDIDO_CANCELADO: i64 = -32800;
+
+/// Id de um pedido (para comparar com o de um `$/cancelRequest`).
+fn id_em_texto(j: &Json) -> String {
+    j.escrever()
+}
+
+impl<'s> Servidor<'s> {
+    pub fn novo(saida: &'s mut dyn Write) -> Self {
+        Servidor {
+            saida,
+            docs: HashMap::new(),
+            opcoes: Opcoes::default(),
+            iniciado: false,
+            desligando: false,
+            raizes: Vec::new(),
+            sujos: Vec::new(),
+            guardadas: Default::default(),
+        }
+    }
+
+    /// Trata uma mensagem lida; devolve `Some(código)` quando é hora de sair.
+    fn receber(&mut self, l: Lida) -> Option<i32> {
+        match l {
+            Lida::Fim => Some(if self.desligando { 0 } else { 1 }),
+            Lida::Invalida(e) => {
+                self.erro(Json::Nulo, ERRO_LEITURA, &format!("mensagem inválida: {e}"));
+                None
+            }
+            Lida::Mensagem(m) => self.tratar(&m),
+        }
+    }
+
+    /// Tira da fila os pedidos que o editor já cancelou (e os próprios
+    /// cancelamentos), respondendo a cada um com o erro de pedido cancelado.
+    fn cancelar_da_fila(&mut self, fila: &mut VecDeque<Lida>) {
+        let cancelados: HashSet<String> = fila
+            .iter()
+            .filter_map(|l| match l {
+                Lida::Mensagem(m)
+                    if m.obter("method").and_then(Json::texto) == Some("$/cancelRequest") =>
+                {
+                    m.obter("params")
+                        .and_then(|p| p.obter("id"))
+                        .map(id_em_texto)
+                }
+                _ => None,
+            })
+            .collect();
+        if cancelados.is_empty() {
+            return;
+        }
+        let mut respostas = Vec::new();
+        fila.retain(|l| {
+            let Lida::Mensagem(m) = l else { return true };
+            if m.obter("method").and_then(Json::texto) == Some("$/cancelRequest") {
+                return false;
+            }
+            match m.obter("id") {
+                Some(id)
+                    if m.obter("method").is_some() && cancelados.contains(&id_em_texto(id)) =>
+                {
+                    respostas.push(id.clone());
+                    false
+                }
+                _ => true,
+            }
+        });
+        for id in respostas {
+            self.erro(id, PEDIDO_CANCELADO, "pedido cancelado pelo editor");
+        }
+    }
+
+    /// Analisa os documentos mudados que esperavam e publica os diagnósticos.
+    pub fn descarregar(&mut self) {
+        let sujos = std::mem::take(&mut self.sujos);
+        for u in sujos {
+            self.analisar_e_publicar(&u);
+        }
+    }
+
+    /// Pedido que precisa da análise do texto atual (todos menos o
+    /// autocompletar, que usa a última análise que houver).
+    fn precisa_da_analise(&self, l: &Lida) -> bool {
+        let Lida::Mensagem(m) = l else { return false };
+        if m.obter("id").is_none() {
+            return false;
+        }
+        match m.obter("method").and_then(Json::texto) {
+            Some("textDocument/completion") => m
+                .obter("params")
+                .and_then(uri_de)
+                .and_then(|u| self.docs.get(&u))
+                .is_some_and(|d| d.estado.is_none()),
+            Some(_) => true,
+            None => false,
+        }
+    }
+
+    /// Tira o próximo documento a analisar da lista.
+    fn proximo_sujo(&mut self) -> Option<String> {
+        if self.sujos.is_empty() {
+            None
+        } else {
+            Some(self.sujos.remove(0))
+        }
+    }
+
+    /// Pedido de análise para a linha de fundo (só arquivos do Gandr; os
+    /// de dialeto são traduzidos aqui mesmo, é rápido).
+    fn pedido_do_sujo(&self, uri: &str) -> Option<PedidoAnalise> {
+        let doc = self.docs.get(uri)?;
+        (doc.idioma == Idioma::Gandr).then(|| self.pedido_de_analise(doc, &doc.texto))
+    }
+
+    fn marcar_sujo(&mut self, uri: &str) {
+        if !self.sujos.iter().any(|u| u == uri) {
+            self.sujos.push(uri.to_string());
+        }
+    }
+
     fn enviar(&mut self, j: Json) {
         escrever_mensagem(self.saida, &j);
     }
@@ -234,6 +495,9 @@ impl Servidor<'_> {
         }
         match id {
             Some(id) => {
+                if metodo != "textDocument/completion" {
+                    self.descarregar();
+                }
                 let r = catch_unwind(AssertUnwindSafe(|| self.pedido(&metodo, &params)));
                 match r {
                     Ok(Ok(j)) => self.responder(id, j),
@@ -269,6 +533,14 @@ impl Servidor<'_> {
                 let Some(uri) = uri_de(p) else {
                     return Err((PARAMETROS_INVALIDOS, "falta textDocument.uri".into()));
                 };
+                // o autocompletar usa a última análise, mesmo de um texto um
+                // pouco mais velho; só espera se ainda não há nenhuma
+                if self.docs.get(&uri).is_some_and(|d| d.estado.is_none())
+                    && self.sujos.contains(&uri)
+                {
+                    self.sujos.retain(|u| *u != uri);
+                    self.analisar_e_publicar(&uri);
+                }
                 let Some(doc) = self.docs.get(&uri) else {
                     return Ok(Json::Nulo);
                 };
@@ -285,6 +557,13 @@ impl Servidor<'_> {
             "gandr/mudarAssinatura" => self.com_doc(p, refatorar::mudar_assinatura),
             "textDocument/inlayHint" => self.com_doc(p, acoes::dicas_no_texto),
             "textDocument/codeLens" => self.com_doc(p, acoes::lentes),
+            "textDocument/implementation" => self.com_doc(p, hierarquia::implementacao),
+            "textDocument/prepareTypeHierarchy" => self.com_doc(p, hierarquia::preparar_tipos),
+            "typeHierarchy/supertypes" => hierarquia::supertipos(self, p),
+            "typeHierarchy/subtypes" => hierarquia::subtipos(self, p),
+            "textDocument/prepareCallHierarchy" => self.com_doc(p, hierarquia::preparar_chamadas),
+            "callHierarchy/incomingCalls" => hierarquia::chamadas_que_chegam(self, p),
+            "callHierarchy/outgoingCalls" => hierarquia::chamadas_que_saem(self, p),
             "workspace/symbol" => acoes::simbolos_da_pasta(self, p),
             "workspace/willRenameFiles" => acoes::renomear_arquivos(self, p),
             _ => Err((
@@ -330,6 +609,9 @@ impl Servidor<'_> {
             .com("hoverProvider", true)
             .com("definitionProvider", true)
             .com("referencesProvider", true)
+            .com("implementationProvider", true)
+            .com("typeHierarchyProvider", true)
+            .com("callHierarchyProvider", true)
             .com(
                 "renameProvider",
                 Json::objeto().com("prepareProvider", true),
@@ -460,18 +742,19 @@ impl Servidor<'_> {
                 if let Some(v) = versao {
                     doc.versao = v;
                 }
-                self.analisar_e_publicar(&uri);
+                self.marcar_sujo(&uri);
             }
             "textDocument/didClose" => {
                 let Some(uri) = uri_de(p) else { return };
                 self.docs.remove(&uri);
+                self.sujos.retain(|u| *u != uri);
                 self.publicar(&uri, Vec::new(), None);
             }
             "textDocument/didSave" => {
                 // outros documentos abertos podem importar este
                 let uris: Vec<String> = self.docs.keys().cloned().collect();
                 for u in uris {
-                    self.analisar_e_publicar(&u);
+                    self.marcar_sujo(&u);
                 }
             }
             "workspace/didChangeConfiguration" => {
@@ -479,7 +762,7 @@ impl Servidor<'_> {
                     self.opcoes.ler(g);
                     let uris: Vec<String> = self.docs.keys().cloned().collect();
                     for u in uris {
-                        self.analisar_e_publicar(&u);
+                        self.marcar_sujo(&u);
                     }
                 }
             }
@@ -500,9 +783,10 @@ impl Servidor<'_> {
                 linhas,
                 idioma,
                 estado: None,
+                bom: None,
             },
         );
-        self.analisar_e_publicar(&uri);
+        self.marcar_sujo(&uri);
     }
 
     /// Textos dos documentos abertos, pelo caminho (para os imports).
@@ -517,8 +801,9 @@ impl Servidor<'_> {
             .collect()
     }
 
-    /// Analisa um texto como se fosse o documento (com os imports).
-    pub fn analisar_texto(&self, doc: &Documento, texto: &str) -> Estado {
+    /// Análise de outro arquivo da pasta, guardada enquanto nenhum texto
+    /// dela mudar.
+    pub(crate) fn analise_do_arquivo(&self, caminho: &Path, texto: &str) -> Rc<Estado> {
         let abertos = self.abertos();
         let ler = |p: &Path| -> Option<String> {
             abertos
@@ -526,28 +811,84 @@ impl Servidor<'_> {
                 .cloned()
                 .or_else(|| crate::ler_do_disco(p))
         };
-        let an = projeto::analisar(&doc.caminho(), &doc.nome(), texto, &ler, self.opcoes.nivel);
-        let indice = indice::indexar(&an);
-        Estado { an, indice }
+        if let Some(e) = self.guardadas.borrow().get(caminho) {
+            if e.texto == texto && uso::ainda_vale(e, &ler) {
+                return e.clone();
+            }
+        }
+        let pedido = PedidoAnalise {
+            uri: texto::uri_do_caminho(caminho),
+            caminho: caminho.to_path_buf(),
+            nome: caminho
+                .file_name()
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_default(),
+            texto: texto.to_string(),
+            abertos,
+            nivel: self.opcoes.nivel,
+        };
+        let e = Rc::new(pedido.analisar());
+        self.guardadas
+            .borrow_mut()
+            .insert(caminho.to_path_buf(), e.clone());
+        e
     }
 
-    fn analisar_e_publicar(&mut self, uri: &str) {
+    /// Analisa um texto como se fosse o documento (com os imports).
+    pub fn analisar_texto(&self, doc: &Documento, texto: &str) -> Estado {
+        self.pedido_de_analise(doc, texto).analisar()
+    }
+
+    /// Tudo o que a análise de um documento precisa, separado do servidor
+    /// (pode rodar em outra linha de execução).
+    fn pedido_de_analise(&self, doc: &Documento, texto: &str) -> PedidoAnalise {
+        PedidoAnalise {
+            uri: doc.uri.clone(),
+            caminho: doc.caminho(),
+            nome: doc.nome(),
+            texto: texto.to_string(),
+            abertos: self.abertos(),
+            nivel: self.opcoes.nivel,
+        }
+    }
+
+    pub(crate) fn analisar_e_publicar(&mut self, uri: &str) {
         let Some(doc) = self.docs.get(uri) else {
             return;
         };
-        let versao = doc.versao;
-        let diags = match doc.idioma {
+        match doc.idioma {
             Idioma::Gandr => {
-                let estado = Rc::new(self.analisar_texto(doc, &doc.texto.clone()));
-                let d = recursos::diagnosticos(doc, &estado, &self.opcoes);
-                if let Some(doc) = self.docs.get_mut(uri) {
-                    doc.estado = Some(estado);
-                }
-                d
+                let texto = doc.texto.clone();
+                let estado = self.analisar_texto(doc, &texto);
+                self.instalar(uri, estado);
             }
-            Idioma::Dialeto(dialeto) => recursos::diagnosticos_dialeto(doc, dialeto, &self.opcoes),
+            Idioma::Dialeto(dialeto) => {
+                let versao = doc.versao;
+                let diags = recursos::diagnosticos_dialeto(doc, dialeto, &self.opcoes);
+                self.publicar(uri, diags, Some(versao));
+            }
+        }
+    }
+
+    /// Guarda uma análise pronta. Se o texto do documento ainda é o
+    /// analisado, publica os diagnósticos; se mudou no meio do caminho, a
+    /// análise fica só para o autocompletar até a próxima.
+    fn instalar(&mut self, uri: &str, estado: Estado) {
+        let Some(doc) = self.docs.get_mut(uri) else {
+            return;
         };
-        self.publicar(uri, diags, Some(versao));
+        let estado = Rc::new(estado);
+        if !estado.an.erros_sintaxe {
+            doc.bom = Some(estado.clone());
+        }
+        let atual = doc.texto == estado.texto;
+        doc.estado = Some(estado.clone());
+        if atual {
+            let doc = &self.docs[uri];
+            let versao = doc.versao;
+            let diags = recursos::diagnosticos(doc, &estado, &self.opcoes);
+            self.publicar(uri, diags, Some(versao));
+        }
     }
 
     fn publicar(&mut self, uri: &str, diags: Vec<Json>, versao: Option<i64>) {

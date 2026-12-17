@@ -223,6 +223,8 @@ struct Coletor<'a> {
     a: &'a Analise,
     ctx: &'a Contexto,
     resolucao: &'a HashMap<String, String>,
+    /// Classe pelo nome, como `classe_por_nome`, montado uma vez por índice.
+    classes: &'a HashMap<&'a str, u32>,
     modulo: usize,
     fim_modulo: u32,
     decl_ids: HashMap<Id, u32>,
@@ -235,6 +237,10 @@ struct Coletor<'a> {
 }
 
 impl Coletor<'_> {
+    fn classe_id(&self, nome: &str) -> Option<u32> {
+        self.classes.get(nome).copied()
+    }
+
     fn tipo_decl(&self, id: Id) -> Option<Tipo> {
         self.a.tipos_decl.get(&id).map(|t| self.ctx.resolver(t))
     }
@@ -309,7 +315,7 @@ impl Coletor<'_> {
                 argumentos,
                 span,
             } => {
-                if let Some(c) = classe_por_nome(self.ctx, nome) {
+                if let Some(c) = self.classe_id(nome) {
                     let g = self.ctx.classes[c as usize].global;
                     self.global(*span, g);
                 }
@@ -696,7 +702,7 @@ impl Coletor<'_> {
             self.tipo_ast(t);
         }
         let dona = Some(c.nome.nome.clone());
-        let id_classe = classe_por_nome(self.ctx, &c.nome.nome);
+        let id_classe = self.classe_id(&c.nome.nome);
         for v in &c.variantes {
             self.declarar(
                 &v.nome,
@@ -822,7 +828,7 @@ impl Coletor<'_> {
                 }
                 Some(Ref::Nativa(i)) => self.usar(e.span, Alvo::Nativa(*i as usize)),
                 None => {
-                    if let Some(c) = classe_por_nome(self.ctx, n) {
+                    if let Some(c) = self.classe_id(n) {
                         let g = self.ctx.classes[c as usize].global;
                         self.global(e.span, g);
                     } else if let Some(m) = modulo_padrao(n) {
@@ -962,7 +968,7 @@ impl Coletor<'_> {
                 if let Some(g) = self.a.novos.get(&e.id) {
                     let g = *g;
                     self.global(*span_classe, g);
-                } else if let Some(c) = classe_por_nome(self.ctx, classe) {
+                } else if let Some(c) = self.classe_id(classe) {
                     let g = self.ctx.classes[c as usize].global;
                     self.global(*span_classe, g);
                 }
@@ -982,6 +988,21 @@ impl Coletor<'_> {
 
 /// Monta o índice de todos os módulos de uma análise.
 pub fn indexar(an: &Analisado) -> Indice {
+    // o mesmo critério de `classe_por_nome`: a última do usuário com o nome,
+    // ou a última embutida se não houver uma do usuário
+    let mut classes: HashMap<&str, u32> = HashMap::new();
+    for (i, c) in an.ctx.classes.iter().enumerate() {
+        if c.eh_erro {
+            continue;
+        }
+        let trocar = match classes.get(c.nome.as_str()) {
+            None => true,
+            Some(&j) => !c.embutida || an.ctx.classes[j as usize].embutida,
+        };
+        if trocar {
+            classes.insert(c.nome.as_str(), i as u32);
+        }
+    }
     let mut ocorrencias = Vec::new();
     let mut decls = HashMap::new();
     let mut receptores = HashMap::new();
@@ -994,6 +1015,7 @@ pub fn indexar(an: &Analisado) -> Indice {
             a,
             ctx: &an.ctx,
             resolucao: &m.resolucao,
+            classes: &classes,
             modulo: k,
             fim_modulo: m.base + m.fonte.texto.len() as u32,
             decl_ids: HashMap::new(),

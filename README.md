@@ -12,8 +12,8 @@
 
 <p align="center">
   <a href="https://github.com/gabrielandre-math/gandr/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/gabrielandre-math/gandr/ci.yml?branch=main&label=CI" alt="CI"></a>
-  <img src="https://img.shields.io/badge/vers%C3%A3o-0.2.0-1f5a43" alt="versão 0.2.0">
-  <img src="https://img.shields.io/badge/fase-2%20de%206%20conclu%C3%ADda-1f5a43" alt="fase 2 de 6 concluída">
+  <img src="https://img.shields.io/badge/vers%C3%A3o-1.0.0-1f5a43" alt="versão 1.0.0">
+  <img src="https://img.shields.io/badge/roteiro-fases%200%20a%204%20conclu%C3%ADdas-1f5a43" alt="fases 0 a 4 do roteiro concluídas">
   <img src="https://img.shields.io/badge/conformidade-702%20programas-1f5a43" alt="702 programas de conformidade">
   <img src="https://img.shields.io/badge/Rust-est%C3%A1vel-1f5a43?logo=rust&logoColor=white" alt="Rust estável">
   <img src="https://img.shields.io/badge/licen%C3%A7a-a%20definir-lightgrey" alt="licença a definir">
@@ -125,7 +125,7 @@ Alcance (fase 5):
 
 ## Exemplos
 
-Todos os trechos desta seção foram executados com a versão 0.2.0, e a saída mostrada é a que o Gandr produz.
+Todos os trechos desta seção foram executados com a versão 1.0.0, e a saída mostrada é a que o Gandr produz.
 
 ### Variáveis, laços e interpolação
 
@@ -236,7 +236,7 @@ erro[E2101]: `média` não foi definido
 2 | escreva(média(notas))
   |         ^^^^^ nome desconhecido
   |
-  = explicação: `média` existe, mas é um método de vetor: ele vem depois do valor e de um ponto
+  = explicação: `média` existe, mas é um método de vetor, série e agrupamento: ele vem depois do valor e de um ponto
   = sugestão: escreva o valor antes do ponto, por exemplo `notas.média()`
 ```
 
@@ -285,7 +285,7 @@ Sem a diretiva, o arquivo não tem restrição de nível.
 
 ## Instalação
 
-Ainda não há binários prontos, então o Gandr é compilado a partir do código. Você precisa do [Rust](https://www.rust-lang.org/pt-BR/tools/install) estável. A linguagem não tem dependências externas; a única é o Cranelift (gerador de código de máquina, baixado pelo Cargo), usado só pelo crate opcional `gandr_nativo` da compilação nativa. `cargo build --release -p gandr_cli --no-default-features` compila sem ele.
+Quando uma versão recebe a etiqueta, o fluxo de lançamento publica os executáveis para Linux, macOS e Windows na página de lançamentos do repositório, com as notas da versão (as mesmas de [`CHANGELOG.md`](CHANGELOG.md)). Para usar a versão da main, compile a partir do código. Você precisa do [Rust](https://www.rust-lang.org/pt-BR/tools/install) estável. A linguagem não tem dependências externas; a única é o Cranelift (gerador de código de máquina, baixado pelo Cargo), usado só pelo crate opcional `gandr_nativo` da compilação nativa. `cargo build --release -p gandr_cli --no-default-features` compila sem ele.
 
 ```sh
 git clone https://github.com/gabrielandre-math/gandr.git
@@ -372,7 +372,7 @@ Os códigos de saída seguem a convenção usual: `0` para sucesso, `1` para err
 | 0. Fundação | repositório, workspace, CI, gramática inicial, suíte de conformidade, catálogo de diagnósticos | concluída |
 | 1. Algoritmos 1 e 2 | linguagem básica, tipos, funções, coleções, máquina virtual, CLI | concluída |
 | 2. POO e módulos | orientação a objetos completa (classes, herança, interfaces, mesclas, extensões, genéricos, operadores, iteradores, decoradores, reflexão), registros, enumerações, casamento de padrões, exceções, módulos e biblioteca padrão, nível `poo`, binários para Linux, macOS e Windows | concluída |
-| 3. Ensino e editores | visualizador de memória com volta no tempo, medição de complexidade, diagramas, testes embutidos, corretor automático, LSP, depurador, VS Code, editor web em WebAssembly, formatador, ajuda, dicas pedagógicas, dialetos VisuAlg, Portugol Studio e Delégua | implementada, em revisão; marca a versão 1.0 |
+| 3. Ensino e editores | visualizador de memória com volta no tempo, medição de complexidade, diagramas, testes embutidos, corretor automático, LSP, depurador, VS Code, editor web em WebAssembly, formatador, ajuda, dicas pedagógicas, dialetos VisuAlg, Portugol Studio e Delégua | concluída na versão 1.0 |
 | 4. Estruturas de Dados | módulos `estruturas` e `algoritmos` escritos em Gandr, desenhos das estruturas (`@visualizar`, `desenhar`, `destacar`, `gandr desenhar`) ligados ao passo a passo dos algoritmos, módulos `rede`, `estatística`, `cripto`, `brasil`, `dados`, `imagens` e `gráfico`, pacotes com `pacote.toml` e trava, tradução para Python e JavaScript | concluída |
 | 5. Alcance | executável autocontido, back-end C e blocos `externo` (FFI), plataforma de turmas própria, similaridade de respostas, `gandr-script.js`, pacotes para mais seis editores, nove dialetos novos, máquina virtual mais rápida, livro-texto, banco de exercícios e framework web | em andamento: o que está na coluna ao lado já entrou; veja abaixo o que ficou de fora |
 
@@ -400,6 +400,7 @@ Onde a implementação ainda difere da especificação:
 
 ## Documentação
 
+- [Notas das versões](CHANGELOG.md): o que entrou em cada versão e o que muda para quem vem da anterior.
 - [Especificação da linguagem](docs/especificacao.md): sintaxe, tipos, biblioteca, níveis, mensagens e o que cada fase entrega.
 - [Gramática](gramatica/gandr.ebnf): o que o parser aceita hoje, em EBNF.
 - [Exemplos](exemplos): programas completos, executados pelos testes.

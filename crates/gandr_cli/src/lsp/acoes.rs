@@ -357,7 +357,7 @@ fn intervalo_em_bytes(doc: &Documento, p: &Json) -> (usize, usize) {
 }
 
 /// `textDocument/codeAction`: correções rápidas dos diagnósticos do trecho.
-pub fn acoes(_s: &Servidor, doc: &Documento, p: &Json) -> Resposta {
+pub fn acoes(s: &Servidor, doc: &Documento, p: &Json) -> Resposta {
     let Some(est) = doc.estado.as_deref() else {
         return Ok(Json::Lista(Vec::new()));
     };
@@ -423,6 +423,7 @@ pub fn acoes(_s: &Servidor, doc: &Documento, p: &Json) -> Resposta {
         }
     }
     let mut refat = super::refatorar::acoes(doc, est, a, b, &only);
+    recusar_se_usado_fora(s, doc, est, a, &mut refat);
     let n_correcoes = refat
         .iter()
         .take_while(|j| j.obter("kind").and_then(Json::texto) == Some("quickfix"))
@@ -432,6 +433,64 @@ pub fn acoes(_s: &Servidor, doc: &Documento, p: &Json) -> Resposta {
     v.extend(de_aviso);
     v.extend(resto);
     Ok(Json::Lista(v))
+}
+
+/// Refatorações que apagam uma declaração ou mudam a assinatura dela só
+/// reescrevem o arquivo aberto. Se outros arquivos da pasta usam a
+/// declaração, elas aparecem desligadas, com os arquivos no motivo.
+fn arriscada(titulo: &str) -> bool {
+    (titulo.starts_with("Embutir ") && !titulo.ends_with("nesta chamada"))
+        || (titulo.starts_with("Apagar `") && titulo.ends_with("com segurança"))
+        || titulo.starts_with("Mover parâmetro")
+        || (titulo.starts_with("Adicionar ") && titulo.contains("parâmetro"))
+        || titulo.starts_with("Mudar assinatura")
+}
+
+fn recusar_se_usado_fora(s: &Servidor, doc: &Documento, est: &Estado, a: usize, v: &mut [Json]) {
+    let titulo = |j: &Json| {
+        j.obter("title")
+            .and_then(Json::texto)
+            .unwrap_or("")
+            .to_string()
+    };
+    if !v.iter().any(|j| arriscada(&titulo(j))) {
+        return;
+    }
+    let Some(d) = super::refatorar::decl_afetada(doc, est, a) else {
+        return;
+    };
+    let fora = super::uso::outros_arquivos(s, doc, est, d);
+    if fora.is_empty() {
+        return;
+    }
+    let motivo = motivo_usado_fora(est, d, &fora);
+    for j in v.iter_mut() {
+        if arriscada(&titulo(j)) {
+            let mut n = Json::objeto()
+                .com("title", titulo(j).as_str())
+                .com("disabled", Json::objeto().com("reason", motivo.as_str()));
+            if let Some(k) = j.obter("kind").cloned() {
+                n = n.com("kind", k);
+            }
+            *j = n;
+        }
+    }
+}
+
+/// "`area` também é usada em formas.gandr e tela.gandr; ..."
+pub(super) fn motivo_usado_fora(est: &Estado, d: u32, fora: &[String]) -> String {
+    let nome = est
+        .indice
+        .decls
+        .get(&d)
+        .map(|x| x.nome.as_str())
+        .unwrap_or("");
+    let lista = match fora {
+        [um] => um.clone(),
+        [resto @ .., ultimo] => format!("{} e {ultimo}", resto.join(", ")),
+        [] => String::new(),
+    };
+    format!("`{nome}` também é usado em {lista}; esta refatoração só muda o arquivo aberto")
 }
 
 // ----- dicas no texto -------------------------------------------------------------------
@@ -899,7 +958,7 @@ fn bate(nome: &str, busca: &str) -> bool {
 
 /// Os textos para os símbolos e as importações: os documentos abertos
 /// valem mais que o disco.
-fn textos_da_pasta(s: &Servidor) -> Vec<(PathBuf, String)> {
+pub(super) fn textos_da_pasta(s: &Servidor) -> Vec<(PathBuf, String)> {
     let abertos: HashMap<PathBuf, String> = s
         .docs
         .values()
