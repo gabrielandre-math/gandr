@@ -50,7 +50,6 @@
           <a href="#ferramentas">Ferramentas</a>
           <a href="#desempenho">Desempenho</a>
           <a href="#comparacao">Comparação</a>
-          <a href="#professores">Professores</a>
         </nav>
         <div class="topo-acoes">
           <button class="tema" type="button" aria-label="Trocar entre tema claro e escuro">
@@ -517,7 +516,6 @@
                 <tr class="tab-extra"><th scope="row">Diagramas UML gerados do código</th><td class="tab-gandr"><span class="tab-sim"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Sim, os 14 da UML 2.5</span></td><td><span class="tab-nao">Não</span></td><td><span class="tab-nao">Não</span></td><td><span class="tab-nao">Não</span></td></tr>
                 <tr class="tab-extra"><th scope="row">Gera um executável</th><td class="tab-gandr"><span class="tab-sim"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Sim</span></td><td><span class="tab-nao">Não, exporta para Pascal</span></td><td><span class="tab-nao">Não</span></td><td><span class="tab-nao">Só com ferramenta de fora</span></td></tr>
                 <tr class="tab-extra"><th scope="row">Abre programas do VisuAlg e do Portugol Studio</th><td class="tab-gandr"><span class="tab-sim"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Sim</span></td><td><span class="tab-nao">Só os dele</span></td><td><span class="tab-nao">Só os dele</span></td><td><span class="tab-nao">Não</span></td></tr>
-                <tr class="tab-extra"><th scope="row">Corretor de exercícios para a turma</th><td class="tab-gandr"><span class="tab-sim"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Sim, <code>gandr corrigir</code></span></td><td><span class="tab-nao">Não</span></td><td><span class="tab-nao">Não</span></td><td><span class="tab-nao">Não</span></td></tr>
                 <tr class="tab-extra"><th scope="row">Sistemas</th><td class="tab-gandr">Windows, macOS, Linux e navegador</td><td>Windows; Linux pelo Wine</td><td>Windows, macOS e Linux</td><td>Windows, macOS e Linux</td></tr>
               </tbody>
             </table>
@@ -534,83 +532,14 @@
         </div>
       </section>
 
-      <!-- Professores -->
-      <section class="professores" id="professores">
-        <div class="largura">
-          <div class="secao-cabeca">
-            <p class="secao-indice">7.0 Professores</p>
-            <h2 class="secao-titulo" data-dividir>Corretor automático <span class="apagado">e níveis por disciplina.</span></h2>
-          </div>
-
-          <div class="prof-grade">
-            <div class="prof-bloco prof-corretor" data-surgir>
-              <h3>Corretor automático</h3>
-              <p>
-                O exercício fica num <code>exercicio.toml</code> com enunciado, nível, testes públicos e ocultos e
-                funções proibidas. <code>gandr corrigir</code> roda a turma inteira numa caixa de areia e grava as notas
-                em <code>notas.csv</code>, com um relatório por aluno. Abaixo, a saída do comando nas 40 respostas de
-                demonstração do repositório.
-              </p>
-              <pre class="terminal terminal-corretor" data-terminal="corretor"></pre>
-            </div>
-            <div class="prof-bloco prof-nivel" data-surgir>
-              <h3>Níveis por disciplina</h3>
-              <p>
-                Um arquivo com <code>#nível algoritmos1</code> recusa recursão, dicionários e funções anônimas, e diz em
-                que disciplina cada recurso entra.
-              </p>
-              <pre class="terminal" data-terminal="nivel"></pre>
-            </div>
-            <div class="prof-bloco prof-lista" data-surgir>
-              <h3>Integrações</h3>
-              <ul class="lista-fina">
-                <li><strong>Turmas próprias.</strong> <code>gandr turmas servir</code> sobe as turmas no servidor da faculdade: contas com e-mail e senha, código de entrada, atividades com prazo e tentativas, nota na hora e o painel da turma.</li>
-                <li><strong>VisuAlg e Portugol Studio.</strong> Arquivos <code>.alg</code> e <code>.por</code> rodam direto, com mais dez dialetos em português.</li>
-                <li><strong>Editores.</strong> Pacotes para VS Code, Neovim, JetBrains, Zed, Helix, Sublime Text e Emacs, pelo servidor de linguagem.</li>
-                <li><strong>Similaridade.</strong> <code>gandr similaridade</code> lista os pares de respostas parecidas, mesmo com variáveis renomeadas.</li>
-              </ul>
-            </div>
-          </div>
-
-          <div class="prof-painel">
-            <div class="prof-painel-cabeca" data-surgir>
-              <h3>Painel da turma</h3>
-              <p>
-                O professor entra na turma com e-mail e senha e abre o painel. Notas, erros e entregas ficam num SQLite no
-                servidor da faculdade. As telas abaixo são de uma turma de exemplo com dez alunos.
-              </p>
-            </div>
-            <figure class="tela prof-painel-turma" data-surgir>
-              <div class="tela-moldura"><img loading="lazy" data-claro="painel-turma-claro" data-escuro="painel-turma-escuro" alt="Painel da turma: um aluno por linha e um exercício por coluna, com nota, tentativas e tempo até a primeira entrega" width="1440" height="900" /></div>
-              <figcaption><strong>Turma.</strong> A nota de cada aluno em cada exercício, com as tentativas e o tempo até a primeira entrega. Um clique no nome abre as entregas e o teste de mesa de cada uma.</figcaption>
-            </figure>
-            <figure class="tela" data-surgir>
-              <div class="tela-moldura"><img loading="lazy" data-claro="painel-travas-claro" data-escuro="painel-travas-escuro" alt="Onde a turma trava no número primo: o erro E3007 em 3 alunos, os testes ocultos que mais falham e a dica para os alunos travados" width="1440" height="900" /></div>
-              <figcaption><strong>Onde a turma trava.</strong> Os erros mais comuns com o código do Gandr, os testes ocultos que mais falham e uma dica para quem travou, que aparece no editor de cada um.</figcaption>
-            </figure>
-            <figure class="tela" data-surgir>
-              <div class="tela-moldura"><img loading="lazy" data-claro="painel-prova-claro" data-escuro="painel-prova-escuro" alt="Prova 1 no painel: notas por questão, tentativas de colar, saídas da janela e duas respostas 100% parecidas lado a lado" width="1440" height="900" /></div>
-              <figcaption><strong>Prova.</strong> Janela de horário, sem a ajuda para entender o erro e sem colar de fora, ordem das questões sorteada e entrega quando o tempo acaba. As respostas parecidas aparecem lado a lado, e o relatório sai em CSV e PDF.</figcaption>
-            </figure>
-          </div>
-        </div>
-      </section>
-
       <!-- Roteiro -->
       <section class="roteiro" id="roteiro">
         <div class="largura">
           <div class="secao-cabeca">
-            <p class="secao-indice">8.0 Roteiro</p>
+            <p class="secao-indice">7.0 Roteiro</p>
             <h2 class="secao-titulo" data-dividir>Pronto na versão atual <span class="apagado">e o próximo passo.</span></h2>
           </div>
           <ol class="roteiro-lista">
-            <li data-surgir>
-              <span class="roteiro-estado roteiro-pronto">pronto</span>
-              <div>
-                <h3>Painel do professor</h3>
-                <p>Turma, onde ela trava, dicas para quem travou, exercícios novos conferidos pelo corretor e provas com janela de horário, aberto pela página da turma. Atividades com prazo, tentativas e desconto do atraso, com a nota na hora.</p>
-              </div>
-            </li>
             <li data-surgir>
               <span class="roteiro-estado roteiro-pronto">pronto</span>
               <div>
@@ -705,7 +634,6 @@
               <h4>Projeto</h4>
               <a href="https://github.com/gabrielandre-math/gandr">GitHub</a>
               <a href="https://github.com/gabrielandre-math/gandr/blob/main/benchmarks/RESULTADOS.md">Desempenho</a>
-              <a href="https://github.com/gabrielandre-math/gandr/blob/main/docs/turmas.md">Turmas</a>
             </div>
           </nav>
         </div>
