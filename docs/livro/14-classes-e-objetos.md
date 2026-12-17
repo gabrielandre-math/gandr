@@ -284,6 +284,174 @@ escreva(a.matrícula, b.matrícula, Aluno.quantidade);
 2025001 2025002 2
 ```
 
+## 14.8 Classes estáticas
+
+Algumas classes só agrupam funções e contadores: não faz sentido criar um
+objeto delas. Marcada com `estático`, a classe não tem construtor, não
+aceita `novo` e só tem membros estáticos, como `static class` do C#:
+
+```gandr
+estático classe Conversor {
+    estático chamadas: inteiro { obter; privado definir; } = 0;
+
+    estático paraFahrenheit(c: real): real {
+        Conversor.chamadas += 1;
+        retorna c * 9 / 5 + 32;
+    }
+}
+
+escreva(Conversor.paraFahrenheit(100.0));
+escreva(Conversor.paraFahrenheit(0.0));
+escreva(Conversor.chamadas);
+```
+
+```saida
+212.0
+32.0
+2
+```
+
+`novo Conversor()` dá o erro E2035, e um construtor dentro dela também.
+Dentro de uma classe estática todo membro já é estático, com ou sem a
+palavra; escrever `estático` em cada um deixa o código igual ao do C#, que
+exige a palavra. Uma classe estática também não herda nem é herdada (E2032).
+
+## 14.9 Classes aninhadas
+
+Uma classe pode ser declarada dentro de outra quando só faz sentido junto
+dela. O nó de uma fila é o exemplo clássico: quem usa a fila não precisa
+saber que ele existe, então ele fica `privado`:
+
+```gandr
+classe Fila {
+    privado classe No {
+        valor: inteiro;
+        proximo: No?;
+
+        construtor(valor: inteiro) {
+            isto.valor = valor;
+            isto.proximo = nulo;
+        }
+    }
+
+    privado inicio: No? = nulo;
+    privado fim: No? = nulo;
+    tamanho: inteiro { obter; privado definir; } = 0;
+
+    entrar(v: inteiro) {
+        var n = novo No(v);
+        se isto.fim == nulo {
+            isto.inicio = n;
+        } senão {
+            isto.fim!.proximo = n;
+        }
+        isto.fim = n;
+        isto.tamanho += 1;
+    }
+
+    sair(): inteiro {
+        var n = isto.inicio!;
+        isto.inicio = n.proximo;
+        se isto.inicio == nulo {
+            isto.fim = nulo;
+        }
+        isto.tamanho -= 1;
+        retorna n.valor;
+    }
+}
+
+var f = novo Fila();
+f.entrar(10);
+f.entrar(20);
+f.entrar(30);
+escreva(f.sair(), f.tamanho);
+```
+
+```saida
+10 2
+```
+
+Dentro de `Fila`, o nó se chama só `No`; a classe aninhada vê os membros
+privados da de fora e a de fora vê os dela. Fora de `Fila`, `Fila.No` dá o
+erro E2031, porque a classe é privada.
+
+Uma classe aninhada `público` é usada de fora pelo caminho completo. Também
+valem enumerações, registros e interfaces aninhados:
+
+```gandr
+classe Tabuleiro {
+    público enumeração Peca { Vazia, X, O }
+
+    público registro Casa { linha: inteiro, coluna: inteiro }
+
+    privado casas: Peca[] = [];
+
+    construtor() {
+        para i de 0 até 8 {
+            isto.casas.adicionar(Peca.Vazia);
+        }
+    }
+
+    jogar(c: Casa, p: Peca) {
+        isto.casas[c.linha * 3 + c.coluna] = p;
+    }
+
+    pecaEm(c: Casa): Peca {
+        retorna isto.casas[c.linha * 3 + c.coluna];
+    }
+}
+
+var t = novo Tabuleiro();
+var meio = Tabuleiro.Casa(linha: 1, coluna: 1);
+t.jogar(meio, Tabuleiro.Peca.X);
+escreva(t.pecaEm(meio));
+```
+
+```saida
+X
+```
+
+Um erro também pode ficar dentro da classe que o lança. Ele é capturado pelo
+caminho completo:
+
+```gandr
+classe Banco {
+    público classe SaldoInsuficiente herda Erro {
+        faltam: real;
+
+        construtor(faltam: real) {
+            super.construtor("faltam ${faltam:.2}");
+            isto.faltam = faltam;
+        }
+    }
+
+    saldo: real { obter; privado definir; } = 10.0;
+
+    sacar(v: real) {
+        se v > isto.saldo {
+            falhar novo SaldoInsuficiente(v - isto.saldo);
+        }
+        isto.saldo -= v;
+    }
+}
+
+var b = novo Banco();
+tente {
+    b.sacar(4.0);
+    b.sacar(20.0);
+} pegue (erro: Banco.SaldoInsuficiente) {
+    escreva("recusado:", erro.mensagem, erro.faltam, b.saldo);
+}
+```
+
+```saida
+recusado: faltam 14,00 14.0 6.0
+```
+
+Em Java a classe aninhada vira `static class` dentro da de fora, e em C#
+uma classe aninhada comum; o caminho `Tabuleiro.Casa` é o mesmo nas três
+linguagens.
+
 ## Exercícios resolvidos
 
 **R14.1** Uma classe `Termômetro` guarda leituras e informa a mínima, a
@@ -375,4 +543,7 @@ Exercícios com correção automática: `exercicios/poo/14_classes`.
 - `paraTexto()` define como o objeto aparece em `escreva` e `texto(...)`.
 - Variáveis de objetos guardam referências; `==` compara identidade, a menos
   que a classe defina `operador ==`.
-- `estático` marca membros da classe, não dos objetos.
+- `estático` marca membros da classe, não dos objetos; `estático classe`
+  só agrupa membros estáticos e não cria objetos.
+- Uma classe declarada dentro de outra (aninhada) pode ser `privado`, só
+  para a de fora, ou `público`, usada como `Fora.Dentro`.

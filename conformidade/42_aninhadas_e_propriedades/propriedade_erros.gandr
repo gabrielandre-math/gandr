@@ -1,0 +1,15 @@
+#nível poo
+// Quem pode mudar uma propriedade automática.
+classe Conta {
+    titular: texto { obter; }
+    saldo: real { obter; privado definir; } = 0.0;
+
+    construtor(titular: texto) { isto.titular = titular; }
+
+    renomear(n: texto) { isto.titular = n; }
+}
+
+var c = novo Conta("Ana");
+c.saldo = 10.0;
+c.titular = "Bia";
+escreva(c.saldo);

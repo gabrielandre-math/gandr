@@ -23,6 +23,15 @@ import java.util.function.*;
 import java.util.stream.Collectors;
 
 public final class Gandr {
+    /** O nome de uma classe como no Gandr: a aninhada leva o nome da de fora (Mapa.Ponto). */
+    static String nomeDe(Class<?> k) {
+        String n = k.getSimpleName();
+        for (Class<?> f = k.getEnclosingClass(); f != null && f.getEnclosingClass() != null; f = f.getEnclosingClass()) {
+            n = f.getSimpleName() + "." + n;
+        }
+        return n;
+    }
+
     private Gandr() {
     }
 
@@ -150,7 +159,7 @@ public final class Gandr {
             if (v instanceof Set) {
                 return "#{...}";
             }
-            return v.getClass().getSimpleName() + "(...)";
+            return nomeDe(v.getClass()) + "(...)";
         }
         caminho.put(v, true);
         try {
@@ -187,9 +196,9 @@ public final class Gandr {
             if (v instanceof Record r) {
                 RecordComponent[] cs = r.getClass().getRecordComponents();
                 if (cs.length == 0 && r.getClass().getInterfaces().length > 0) {
-                    return r.getClass().getSimpleName();
+                    return nomeDe(r.getClass());
                 }
-                StringJoiner j = new StringJoiner(", ", r.getClass().getSimpleName() + "(", ")");
+                StringJoiner j = new StringJoiner(", ", nomeDe(r.getClass()) + "(", ")");
                 for (RecordComponent c : cs) {
                     try {
                         c.getAccessor().setAccessible(true);
@@ -205,7 +214,7 @@ public final class Gandr {
                 return "<função anônima>";
             }
             Long n = NUMEROS.computeIfAbsent(v, k -> (long) NUMEROS.size() + 1);
-            return "<" + v.getClass().getSimpleName() + " #" + n + ">";
+            return "<" + nomeDe(v.getClass()) + " #" + n + ">";
         } finally {
             caminho.remove(v);
         }
@@ -631,7 +640,7 @@ public final class Gandr {
             throw new ErroDeTipo("não dá para usar [] em nulo");
         }
         throw new ErroDeTipo("não dá para usar [] com " + exibir(chave, true, new IdentityHashMap<>()) + " num valor "
-                + alvo.getClass().getSimpleName());
+                + nomeDe(alvo.getClass()));
     }
 
     /** `t[i]`: o caractere na posição `i`, contando letras como o aluno vê. */
@@ -10022,10 +10031,10 @@ public final class Gandr {
     private static void conferirAcesso(int mods, Class<?> dona, Class<?> quem, String nome) {
         String n = nomeDoMembro(nome);
         if (java.lang.reflect.Modifier.isPrivate(mods) && dona != quem) {
-            throw new Erro("`" + n + "` é privado em `" + dona.getSimpleName() + "`");
+            throw new Erro("`" + n + "` é privado em `" + nomeDe(dona) + "`");
         }
         if (java.lang.reflect.Modifier.isProtected(mods) && (quem == null || !dona.isAssignableFrom(quem))) {
-            throw new Erro("`" + n + "` é protegido em `" + dona.getSimpleName() + "`");
+            throw new Erro("`" + n + "` é protegido em `" + nomeDe(dona) + "`");
         }
     }
 
@@ -10033,7 +10042,7 @@ public final class Gandr {
         if (alvo instanceof Nativo n) {
             return new ErroDeTipo(n.tipoGandr() + " não tem o método `" + nomeDoMembro(nome) + "`");
         }
-        return new Erro(alvo.getClass().getSimpleName() + " não tem o membro `" + nomeDoMembro(nome) + "`");
+        return new Erro(nomeDe(alvo.getClass()) + " não tem o membro `" + nomeDoMembro(nome) + "`");
     }
 
     /** `alvo.nome` quando `alvo` é do tipo `qualquer`: confere `privado` e `protegido` na execução. */
@@ -10528,7 +10537,7 @@ public final class Gandr {
         if (ml.contains("broken pipe")) return "o outro lado já fechou a conexão";
         if (ml.contains("socket closed") || ml.contains("not connected")) return "a conexão não está aberta";
         if (ml.contains("permission denied")) return "o sistema não deu permissão (portas abaixo de 1024 pedem administrador)";
-        return m.isEmpty() ? e.getClass().getSimpleName() : m;
+        return m.isEmpty() ? nomeDe(e.getClass()) : m;
     }
 
     static Url analisarUrl(String t) {
@@ -12441,7 +12450,7 @@ public final class Gandr {
         if (v instanceof Correspondência) return "correspondência";
         if (v instanceof Function<?, ?> || v instanceof Supplier<?> || v instanceof Runnable
             || v instanceof Consumer<?> || v instanceof BiFunction<?, ?, ?>) return "função";
-        String n = v.getClass().getSimpleName();
+        String n = nomeDe(v.getClass());
         return n.isEmpty() ? "função" : n;
     }
 
@@ -12501,7 +12510,7 @@ public final class Gandr {
     public static String mensagem(Throwable e) {
         String m = e.getMessage();
         if (e instanceof Erro || m == null) {
-            return m == null ? e.getClass().getSimpleName() : m;
+            return m == null ? nomeDe(e.getClass()) : m;
         }
         if (e instanceof IndexOutOfBoundsException) {
             java.util.regex.Matcher r = FORA_DOS_LIMITES.matcher(m);
@@ -16465,8 +16474,8 @@ public final class Gandr {
         }
         if (obtido != esperado && objetoSemIgualdade(obtido) && objetoSemIgualdade(esperado)) {
             if (obtido.getClass() != esperado.getClass()) {
-                return "esperava um objeto " + esperado.getClass().getSimpleName() + ", veio um objeto "
-                    + obtido.getClass().getSimpleName();
+                return "esperava um objeto " + nomeDe(esperado.getClass()) + ", veio um objeto "
+                    + nomeDe(obtido.getClass());
             }
             Map<String, Object> ca = camposDoObjeto(obtido);
             Map<String, Object> cb = camposDoObjeto(esperado);
@@ -16609,7 +16618,7 @@ public final class Gandr {
         String nome;
         if (tipo instanceof Class<?> k) {
             ok = k.isInstance(v) && !(v instanceof String) && !(v instanceof Number);
-            nome = k.getSimpleName();
+            nome = nomeDe(k);
         } else if (tipo instanceof String t) {
             List<String> nomes = new ArrayList<>();
             nomes.add(tipoDe(v));
@@ -16617,7 +16626,7 @@ public final class Gandr {
             if (v != null && !v.getClass().getName().startsWith("java.")) {
                 for (Class<?> k = v.getClass(); k != null && k != Object.class && k != RuntimeException.class
                     && k != Exception.class && k != Throwable.class; k = k.getSuperclass()) {
-                    nomes.add(k.getSimpleName());
+                    nomes.add(nomeDe(k));
                 }
             }
             String alvo = chaveDeTipo(t);
@@ -16692,7 +16701,7 @@ public final class Gandr {
         Class<?> erro = v instanceof Class<?> k && Throwable.class.isAssignableFrom(k) ? k
             : v instanceof Throwable t ? erroDoGandr(t).getClass() : null;
         if (erro != null && Erro.class.isAssignableFrom(erro)) {
-            return new Reflexão(erro.getSimpleName(), "classe", erro == Erro.class ? null : "Erro",
+            return new Reflexão(nomeDe(erro), "classe", erro == Erro.class ? null : "Erro",
                 new ArrayList<>(List.of("mensagem", "causa", "pilha")), new ArrayList<>(), new ArrayList<>(),
                 new LinkedHashMap<>());
         }
@@ -16729,7 +16738,7 @@ public final class Gandr {
             return;
         }
         Erro e = erroDoGandr(t);
-        String classe = e.getClass().getSimpleName();
+        String classe = nomeDe(e.getClass());
         StringBuilder s = new StringBuilder(classe).append(": ").append(e.mensagem == null ? "" : e.mensagem);
         String codigo = codigoDoErro(t);
         String texto = codigo.equals("E3050") ? null : explicacaoDe(explicacoes, codigo);
@@ -16776,7 +16785,7 @@ public final class Gandr {
             erro = e;
         }
         if (erro == null) {
-            String oQue = classe instanceof Class<?> k ? k.getSimpleName() : classe instanceof String s ? s : "um erro";
+            String oQue = classe instanceof Class<?> k ? nomeDe(k) : classe instanceof String s ? s : "um erro";
             throw falhaAfirmacao("esperava que a função lançasse " + oQue + ", mas ela terminou sem erro", mensagem);
         }
         Erro valor = erroDoGandr(erro);
@@ -16789,7 +16798,7 @@ public final class Gandr {
             String alvo = chaveDeTipo(s);
             ok = false;
             for (Class<?> k = valor.getClass(); k != null && k != RuntimeException.class; k = k.getSuperclass()) {
-                if (chaveDeTipo(k.getSimpleName()).equals(alvo)) {
+                if (chaveDeTipo(nomeDe(k)).equals(alvo)) {
                     ok = true;
                     break;
                 }
@@ -16798,9 +16807,9 @@ public final class Gandr {
             throw new ErroDeTipo("afirmar.lança espera uma classe de erro, mas recebeu " + tipoDe(classe));
         }
         if (!ok) {
-            String esperado = classe instanceof Class<?> k ? k.getSimpleName() : (String) classe;
+            String esperado = classe instanceof Class<?> k ? nomeDe(k) : (String) classe;
             throw falhaAfirmacao("esperava que a função lançasse " + esperado + ", mas ela lançou "
-                + valor.getClass().getSimpleName() + ": " + mensagemDoErroTeste(erro), mensagem);
+                + nomeDe(valor.getClass()) + ": " + mensagemDoErroTeste(erro), mensagem);
         }
         return valor;
     }
@@ -17112,7 +17121,7 @@ class Erro extends RuntimeException {
 
     @Override
     public String toString() {
-        String nome = getClass().getSimpleName();
+        String nome = Gandr.nomeDe(getClass());
         return mensagem == null || mensagem.isEmpty() ? nome : nome + ": " + mensagem;
     }
 }

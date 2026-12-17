@@ -124,6 +124,9 @@ pub(crate) struct Emissor<'a> {
     /// Variáveis de laço (Python) capturadas por funções anônimas: no Gandr
     /// cada volta tem a sua, então a função recebe o valor da volta.
     pub capturas_laco: Vec<(Id, String)>,
+    /// O que vem depois de uma classe aninhada (campos estáticos, variantes):
+    /// sai depois da classe de fora inteira, com o nome completo.
+    pub depois_aninhadas: Vec<String>,
 }
 
 impl<'a> Emissor<'a> {
@@ -164,6 +167,7 @@ impl<'a> Emissor<'a> {
             extensoes: HashMap::new(),
             usa_importlib: false,
             capturas_laco: Vec::new(),
+            depois_aninhadas: Vec::new(),
         }
     }
 
@@ -715,16 +719,39 @@ fn ordenar_classes(decls: Vec<&Instr>) -> Vec<&Instr> {
         .iter()
         .map(|i| classe_de_instr(i).map(|c| c.nome.nome.clone()))
         .collect();
-    let deps = |i: &Instr| -> Vec<String> {
-        let Some(c) = classe_de_instr(i) else {
-            return Vec::new();
-        };
+    // as aninhadas saem dentro da classe de fora: o que elas herdam conta
+    // como dependência da classe do topo
+    let raiz = |n: &str| n.split('.').next().unwrap_or(n).to_string();
+    let deps_de = |c: &Classe| -> Vec<String> {
         c.pai
             .iter()
             .chain(c.interfaces.iter())
             .chain(c.mesclas.iter())
             .filter_map(nome_tipo)
             .collect()
+    };
+    let aninhadas: Vec<&Classe> = decls
+        .iter()
+        .filter_map(|i| classe_de_instr(i))
+        .filter(|c| c.externa.is_some())
+        .collect();
+    let deps = |i: &Instr| -> Vec<String> {
+        let Some(c) = classe_de_instr(i) else {
+            return Vec::new();
+        };
+        let mut v = deps_de(c);
+        for a in aninhadas
+            .iter()
+            .filter(|a| raiz(&a.nome.nome) == c.nome.nome)
+        {
+            v.extend(
+                deps_de(a)
+                    .iter()
+                    .map(|d| raiz(d))
+                    .filter(|d| *d != c.nome.nome),
+            );
+        }
+        v
     };
     let mut feitos: HashSet<usize> = HashSet::new();
     let mut ordem = Vec::new();
@@ -750,9 +777,15 @@ fn ordenar_classes(decls: Vec<&Instr>) -> Vec<&Instr> {
     }
     // funções primeiro (só definem), depois as classes em ordem de herança
     for (k, i) in decls.iter().enumerate() {
-        if classe_de_instr(i).is_none() {
-            feitos.insert(k);
-            ordem.push(*i);
+        match classe_de_instr(i) {
+            None => {
+                feitos.insert(k);
+                ordem.push(*i);
+            }
+            Some(c) if c.externa.is_some() => {
+                feitos.insert(k);
+            }
+            _ => {}
         }
     }
     for k in 0..decls.len() {

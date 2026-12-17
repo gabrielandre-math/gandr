@@ -400,6 +400,9 @@ escreva(c.saldoAtual);
 - Propriedades declaradas são as únicas que existem: atribuir propriedade não declarada é erro (evita o erro de digitação `isto.sado = 10` criar campo novo).
 - `isto` dentro de método; método que não usa `isto` recebe dica "poderia ser estático".
 - `paraTexto()`, `operador ==`, `dispersão()` e `comparar()` são os métodos especiais (protocolo de objetos).
+- **Propriedades automáticas**, como no C#: `saldo: real { obter; privado definir; } = 0;` pode ser lida por todos e mudada só dentro da classe; `nome: texto { obter; }` só é escrita no construtor (ou no valor inicial); `limite: real { obter; definir; }` é um campo público com a forma de propriedade. A visibilidade do `definir` é `privado` ou `protegido` e não pode ser mais aberta que a da propriedade (E2031); mudar uma propriedade sem `definir` fora do construtor é E2008. O editor mostra `{obter, definir privado}` ao lado do tipo. Na tradução para Java viram campo privado com `getSaldo()` e `setSaldo()` (o `set` com a visibilidade do `definir`); para C#, `{ get; private set; }`; para Python e JavaScript, um campo comum.
+- **Classe estática** (`estático classe Util { ... }`), como `static class` do C#: não tem construtor nem aceita `novo` (E2035), não herda, não é herdada e não implementa interfaces (E2032), e todo membro dela é estático, com ou sem a palavra. `estático` vale só para classes, e uma classe estática não pode ser abstrata nem final (E1010).
+- **Tipos aninhados**: classes, interfaces, registros e enumerações podem ser declarados dentro de uma classe, com visibilidade (`privado classe No { ... }`), e são usados de fora pelo caminho `Fila.No`, `Tabuleiro.Peca.X` ou `novo Banco.SaldoInsuficiente(...)`. Um tipo aninhado privado só é usado dentro da classe de fora (E2031). A aninhada não guarda um objeto da classe de fora (é o `static class` do Java), mas lê os membros privados dela, como no C#. Um membro com o nome de um tipo aninhado é E2102. Os diagramas de classes ligam as duas classes com a contenção da UML (círculo com cruz).
 
 ### 7.2 Herança, interfaces e mesclas
 ```gandr
@@ -838,14 +841,16 @@ params          = param { "," param } ;
 param           = [ "..." ] IDENT [ ":" tipo ] [ "=" expressao ] ;
 genericos       = "<" IDENT [ ":" tipo { "+" tipo } ] { "," IDENT [ ":" tipo ] } ">" ;
 
-decl_classe     = [ "exportar" ] { "abstrata" | "final" | "estrangeira" } "classe" IDENT [ genericos ]
+decl_classe     = [ "exportar" ] { "abstrata" | "final" | "estrangeira" | "estático" } "classe" IDENT [ genericos ]
                   [ "herda" tipo ] [ "implementa" tipo { "," tipo } ] [ "mescla" tipo { "," tipo } ]
                   "{" { membro } "}" ;
 membro          = [ decoradores ] [ visibilidade ] { "estático" | "abstrato" | "final" }
-                  ( propriedade | metodo | construtor | acessor | sobrecarga ) | bloco_modificador ;
+                  ( propriedade | metodo | construtor | acessor | sobrecarga | aninhada ) | bloco_modificador ;
+aninhada        = decl_classe | decl_interface | decl_registro | decl_enum ;
 visibilidade    = "público" | "privado" | "protegido" ;
 bloco_modificador = ( visibilidade | "estático" | "abstrato" ) "{" { membro } "}" ;
-propriedade     = IDENT ":" tipo [ "=" expressao ] fim ;
+propriedade     = IDENT ":" tipo [ acessores_auto ] [ "=" expressao ] fim ;
+acessores_auto  = "{" "obter" ";" [ [ visibilidade ] "definir" ";" ] "}" ;
 metodo          = IDENT [ genericos ] "(" [ params ] ")" [ ":" tipo ] ( bloco | fim ) ;
 construtor      = "construtor" "(" [ params ] ")" bloco ;
 acessor         = ( "obter" IDENT ":" tipo bloco ) | ( "definir" IDENT "(" param ")" bloco ) ;

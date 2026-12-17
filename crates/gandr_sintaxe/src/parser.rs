@@ -95,6 +95,8 @@ fn analisar_tokens(
         paralelo_pendente: None,
         aninhamento_estourou: false,
         bloco_membros: (false, false),
+        classes_abertas: Vec::new(),
+        aninhadas: Vec::new(),
         fechos_abertos: Vec::new(),
     };
     let mut programa = p.programa();
@@ -146,6 +148,13 @@ struct Parser<'a> {
     aninhamento_estourou: bool,
     /// Dentro de um bloco `estático { }` ou `abstrato { }` de uma classe.
     bloco_membros: (bool, bool),
+    /// Nomes completos das classes sendo lidas, da mais externa à atual.
+    /// Classes abertas (nome completo) e os nomes curtos das classes
+    /// aninhadas no corpo de cada uma.
+    classes_abertas: Vec<(String, Vec<String>)>,
+    /// Classes aninhadas já lidas; entram como declarações logo depois da
+    /// declaração que as contém (`Lista.No` depois de `Lista`).
+    aninhadas: Vec<Instr>,
     /// Palavras que fecham os blocos no estilo do VisuAlg abertos em volta
     /// (`fimpara`, `fimse`, `senão`, `até`...), da mais externa à mais interna.
     fechos_abertos: Vec<Tk>,
@@ -442,8 +451,7 @@ impl<'a> Parser<'a> {
                 self.pular_nls();
                 continue;
             }
-            let i = self.declaracao();
-            instrucoes.push(i);
+            self.declaracao_em(&mut instrucoes);
             self.pular_nls();
         }
         Programa {
@@ -545,6 +553,17 @@ impl<'a> Parser<'a> {
             (false, true) => cfg.desligar_todas = true,
             (true, false) => cfg.ligadas.extend(codigos),
             (false, false) => cfg.desligadas.extend(codigos),
+        }
+    }
+
+    /// Uma declaração e, depois dela, as classes aninhadas que ela trouxe.
+    pub(super) fn declaracao_em(&mut self, instrucoes: &mut Vec<Instr>) {
+        let i = self.declaracao();
+        instrucoes.push(i);
+        // dentro do corpo de um método as aninhadas da classe ainda esperam
+        // a classe de fora fechar
+        if self.classes_abertas.is_empty() {
+            instrucoes.append(&mut self.aninhadas);
         }
     }
 
@@ -1194,7 +1213,7 @@ impl<'a> Parser<'a> {
                     break;
                 }
                 _ => {
-                    instrucoes.push(self.declaracao());
+                    self.declaracao_em(&mut instrucoes);
                     self.pular_nls();
                 }
             }
@@ -1290,7 +1309,7 @@ impl<'a> Parser<'a> {
                     break true;
                 }
                 _ => {
-                    instrucoes.push(self.declaracao());
+                    self.declaracao_em(&mut instrucoes);
                     self.pular_nls();
                 }
             }
@@ -2015,7 +2034,7 @@ impl<'a> Parser<'a> {
             {
                 break;
             }
-            instrucoes.push(self.declaracao());
+            self.declaracao_em(&mut instrucoes);
             self.pular_nls();
         }
         Bloco {
@@ -2343,6 +2362,7 @@ impl<'a> Parser<'a> {
                         nome.push_str(&n);
                     }
                 }
+                let nome = self.qualificar(nome);
                 let mut argumentos = Vec::new();
                 if self.eh(&Tk::Menor) {
                     self.pular();
@@ -3052,7 +3072,7 @@ impl<'a> Parser<'a> {
                     let span = span.juntar(e.span);
                     return Ok(self.expr(ExprK::TipoDe(Box::new(e)), span));
                 }
-                ExprK::Nome(n)
+                ExprK::Nome(self.qualificar(n))
             }
             Tk::AbreParen => {
                 let (fecha, _) = self.achar_fecha_paren(self.pos);
@@ -3381,6 +3401,57 @@ mod testes {
             .iter()
             .map(|d| d.codigo)
             .collect()
+    }
+
+    #[test]
+    fn classes_aninhadas_estaticas_e_acessores() {
+        let p = ok("estático classe Util { }\n\
+                    classe Fila {\n\
+                        privado classe No { valor: inteiro = 0; }\n\
+                        público enumeração Cor { A, B }\n\
+                        saldo: real { obter; privado definir; } = 0.0;\n\
+                        nome: texto { obter; }\n\
+                    }");
+        let classes: Vec<&Classe> = p
+            .instrucoes
+            .iter()
+            .filter_map(|i| match &i.tipo {
+                InstrK::Classe(c) => Some(&**c),
+                _ => None,
+            })
+            .collect();
+        let nomes: Vec<&str> = classes.iter().map(|c| c.nome.nome.as_str()).collect();
+        assert_eq!(nomes, ["Util", "Fila", "Fila.No", "Fila.Cor"]);
+        assert!(classes[0].estatica && !classes[1].estatica);
+        assert_eq!(classes[2].externa.as_deref(), Some("Fila"));
+        assert_eq!(classes[2].nome_curto(), "No");
+        assert_eq!(classes[2].visibilidade, Visibilidade::Privado);
+        let fila = classes[1];
+        let saldo = fila.membros.iter().find(|m| m.nome() == "saldo").unwrap();
+        assert_eq!(
+            saldo.acessores.as_ref().unwrap().definir,
+            Some(Visibilidade::Privado)
+        );
+        let nome = fila.membros.iter().find(|m| m.nome() == "nome").unwrap();
+        assert_eq!(nome.acessores.as_ref().unwrap().definir, None);
+        // `estático` só em classe, e sem abstrata nem final
+        assert_eq!(codigos("estático enumeração Cor { A }"), ["E1010"]);
+        assert_eq!(codigos("estático registro P { x: real; }"), ["E1010"]);
+        assert_eq!(codigos("estático classe abstrata U { }"), ["E1010"]);
+        assert_eq!(codigos("estático classe final U { }"), ["E1010"]);
+        // o bloco de acessores: `obter` primeiro, um `definir`, não mais aberto
+        assert_eq!(
+            codigos("classe C { x: real { definir; obter; } = 0.0; }"),
+            ["E1010"]
+        );
+        assert_eq!(
+            codigos("classe C { x: real { obter; definir; definir; } = 0.0; }"),
+            ["E1010"]
+        );
+        assert_eq!(
+            codigos("classe C { privado x: real { obter; protegido definir; } = 0.0; }"),
+            ["E1010"]
+        );
     }
 
     #[test]

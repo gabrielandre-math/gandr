@@ -1,0 +1,26 @@
+#nível poo
+// Uma classe de erro dentro da classe que a lança.
+classe Banco {
+    público classe SaldoInsuficiente herda Erro {
+        falta: real;
+        construtor(falta: real) {
+            super.construtor("faltam ${falta}");
+            isto.falta = falta;
+        }
+    }
+
+    saldo: real { obter; privado definir; } = 6.0;
+
+    sacar(v: real) {
+        se v > isto.saldo { falhar novo Banco.SaldoInsuficiente(v - isto.saldo); }
+        isto.saldo -= v;
+    }
+}
+
+var b = novo Banco();
+tente {
+    b.sacar(20.0);
+} pegue (erro: Banco.SaldoInsuficiente) {
+    escreva("recusado:", erro.falta);
+}
+escreva(b.saldo);

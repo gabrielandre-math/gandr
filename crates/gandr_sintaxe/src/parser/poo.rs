@@ -37,6 +37,26 @@ impl<'a> Parser<'a> {
                     span: self.desde(inicio),
                 })
             }
+            "estatico"
+                if [
+                    "classe",
+                    "interface",
+                    "registro",
+                    "enumeracao",
+                    "mescla",
+                    "extensao",
+                    "abstrata",
+                    "abstrato",
+                ]
+                .iter()
+                .any(|t| self.eh_res_adiante(1, t)) =>
+            {
+                let c = self.classe(Vec::new())?;
+                Ok(Instr {
+                    tipo: InstrK::Classe(Rc::new(c)),
+                    span: self.desde(inicio),
+                })
+            }
             "isto" | "super" | "novo" => self.instrucao_expressao(true),
             "tente" | "tentar" => self.tente(),
             "falhar" => {
@@ -133,7 +153,15 @@ impl<'a> Parser<'a> {
             InstrK::Funcao(Rc::new(f))
         } else if matches!(
             reservada(self.olhar()).as_deref(),
-            Some("classe" | "interface" | "registro" | "enumeracao" | "abstrata" | "abstrato")
+            Some(
+                "classe"
+                    | "interface"
+                    | "registro"
+                    | "enumeracao"
+                    | "abstrata"
+                    | "abstrato"
+                    | "estatico"
+            )
         ) {
             InstrK::Classe(Rc::new(self.classe(decs)?))
         } else {
@@ -161,7 +189,15 @@ impl<'a> Parser<'a> {
             || (self.eh(&Tk::Funcao) && matches!(self.olhar_adiante(1), Tk::Nome(_)))
             || matches!(
                 reservada(self.olhar()).as_deref(),
-                Some("classe" | "interface" | "registro" | "enumeracao" | "abstrata" | "abstrato")
+                Some(
+                    "classe"
+                        | "interface"
+                        | "registro"
+                        | "enumeracao"
+                        | "abstrata"
+                        | "abstrato"
+                        | "estatico"
+                )
             );
         if !ok {
             self.erro_esperava(
@@ -170,6 +206,17 @@ impl<'a> Parser<'a> {
             return Err(());
         }
         let i = self.instrucao()?;
+        // as classes aninhadas públicas saem junto: `modulo.Lista.No`
+        for a in self.aninhadas.iter_mut() {
+            if matches!(&a.tipo, InstrK::Classe(c) if c.visibilidade == Visibilidade::Publico) {
+                let span = a.span;
+                let dentro = a.clone();
+                *a = Instr {
+                    tipo: InstrK::Exportar(Box::new(dentro)),
+                    span,
+                };
+            }
+        }
         Ok(Instr {
             tipo: InstrK::Exportar(Box::new(i)),
             span: self.desde(inicio),
@@ -369,11 +416,37 @@ impl<'a> Parser<'a> {
     pub(super) fn classe(&mut self, decoradores: Vec<Decorador>) -> R<Classe> {
         let inicio = self.olhar_span();
         let mut abstrata = false;
-        let mut final_ = false;
-        if self.eh_res("abstrata") || self.eh_res("abstrato") {
-            self.pular();
-            abstrata = true;
+        let mut estatica = false;
+        loop {
+            if self.eh_res("abstrata") || self.eh_res("abstrato") {
+                self.pular();
+                abstrata = true;
+            } else if self.eh_res("estatico") {
+                self.pular();
+                estatica = true;
+            } else {
+                break;
+            }
         }
+        self.classe_com(
+            decoradores,
+            inicio,
+            abstrata,
+            estatica,
+            Visibilidade::Publico,
+        )
+    }
+
+    /// Classe depois dos modificadores que vêm antes de `classe`.
+    fn classe_com(
+        &mut self,
+        decoradores: Vec<Decorador>,
+        inicio: Span,
+        mut abstrata: bool,
+        mut estatica: bool,
+        visibilidade: Visibilidade,
+    ) -> R<Classe> {
+        let mut final_ = false;
         let palavra = reservada(self.olhar()).unwrap_or_default();
         let tipo = match palavra.as_str() {
             "classe" => TipoClasse::Classe,
@@ -392,6 +465,9 @@ impl<'a> Parser<'a> {
             if self.eh_res("abstrata") || self.eh_res("abstrato") {
                 self.pular();
                 abstrata = true;
+            } else if self.eh_res("estatico") {
+                self.pular();
+                estatica = true;
             } else if self.eh_palavra("final") {
                 self.pular();
                 final_ = true;
@@ -401,8 +477,49 @@ impl<'a> Parser<'a> {
         }
         if abstrata && tipo != TipoClasse::Classe {
             self.diags.push(
-                Diagnostico::erro("E1010", format!("{} não pode ser abstrata", tipo.nome()))
-                    .em(self.desde(inicio), "só classes podem ser abstratas"),
+                Diagnostico::erro(
+                    "E1010",
+                    format!(
+                        "{} não pode ser {}",
+                        tipo.nome(),
+                        if tipo == TipoClasse::Registro {
+                            "abstrato"
+                        } else {
+                            "abstrata"
+                        }
+                    ),
+                )
+                .em(self.desde(inicio), "só classes podem ser abstratas"),
+            );
+        }
+        if estatica && tipo != TipoClasse::Classe {
+            self.diags.push(
+                Diagnostico::erro(
+                    "E1010",
+                    format!(
+                        "{} não pode ser {}",
+                        tipo.nome(),
+                        if tipo == TipoClasse::Registro {
+                            "estático"
+                        } else {
+                            "estática"
+                        }
+                    ),
+                )
+                .em(self.desde(inicio), "só classes podem ser estáticas"),
+            );
+        } else if estatica && (abstrata || final_) {
+            let palavra = if abstrata { "abstrata" } else { "final" };
+            self.diags.push(
+                Diagnostico::erro(
+                    "E1010",
+                    format!("uma classe estática não pode ser {palavra}"),
+                )
+                .em(
+                    self.desde(inicio),
+                    "estática já não cria objetos nem tem filhas",
+                )
+                .sugerindo(format!("tire `{palavra}`")),
             );
         }
         let mut alvo = None;
@@ -417,6 +534,11 @@ impl<'a> Parser<'a> {
             (texto, s)
         } else {
             self.esperar_nome(&format!("o nome da {}", tipo.nome()))?
+        };
+        let externa = self.classes_abertas.last().map(|(n, _)| n.clone());
+        let nome = match &externa {
+            Some(e) => format!("{e}.{nome}"),
+            None => nome,
         };
         let nome = Decl {
             id: self.novo_id(),
@@ -468,7 +590,13 @@ impl<'a> Parser<'a> {
         if tipo == TipoClasse::Enumeracao {
             self.variantes(&mut variantes)?;
         }
-        self.membros(tipo, Visibilidade::Publico, &mut membros, abre)?;
+        let internas = self.nomes_aninhados();
+        self.classes_abertas.push((nome.nome.clone(), internas));
+        let salvo_bloco = std::mem::replace(&mut self.bloco_membros, (estatica, false));
+        let r = self.membros(tipo, Visibilidade::Publico, &mut membros, abre);
+        self.bloco_membros = salvo_bloco;
+        self.classes_abertas.pop();
+        r?;
         self.ignora_nl = salvo;
         self.pular_nls();
         Ok(Classe {
@@ -486,6 +614,9 @@ impl<'a> Parser<'a> {
             variantes,
             decoradores,
             span: self.desde(inicio),
+            estatica,
+            externa,
+            visibilidade,
         })
     }
 
@@ -524,6 +655,59 @@ impl<'a> Parser<'a> {
         }
         self.fechar_generico()?;
         Ok(v)
+    }
+
+    /// Nomes curtos das classes declaradas direto no corpo que começa aqui
+    /// (logo depois do `{`), para que o corpo as cite sem o nome de fora.
+    fn nomes_aninhados(&self) -> Vec<String> {
+        let mut nomes = Vec::new();
+        let mut fundo = 0usize;
+        let mut i = self.pos;
+        while let Some(t) = self.tokens.get(i) {
+            match &t.tk {
+                Tk::AbreChave => fundo += 1,
+                Tk::FechaChave => {
+                    if fundo == 0 {
+                        break;
+                    }
+                    fundo -= 1;
+                }
+                Tk::Fim => break,
+                tk if fundo == 0 => {
+                    if let Some(p) = reservada(tk) {
+                        if matches!(
+                            p.as_str(),
+                            "classe" | "interface" | "registro" | "enumeracao"
+                        ) {
+                            if let Some(Tk::Nome(n)) = self.tokens.get(i + 1).map(|t| &t.tk) {
+                                nomes.push(n.clone());
+                            }
+                        }
+                    }
+                }
+                _ => {}
+            }
+            i += 1;
+        }
+        nomes
+    }
+
+    /// Troca o nome curto de uma classe aninhada pelo nome completo
+    /// (`No` vira `Lista.No`) quando o código está dentro da classe de fora.
+    pub(super) fn qualificar(&self, nome: String) -> String {
+        let (primeiro, resto) = match nome.split_once('.') {
+            Some((a, b)) => (a, Some(b)),
+            None => (nome.as_str(), None),
+        };
+        for (dona, internas) in self.classes_abertas.iter().rev() {
+            if internas.iter().any(|n| n == primeiro) {
+                return match resto {
+                    Some(r) => format!("{dona}.{primeiro}.{r}"),
+                    None => format!("{dona}.{primeiro}"),
+                };
+            }
+        }
+        nome
     }
 
     fn nome_qualificado(&mut self, o_que: &str) -> R<(String, Span)> {
@@ -731,6 +915,25 @@ impl<'a> Parser<'a> {
                 membros,
             );
         }
+        // classe aninhada: `classe No { ... }` dentro de outra classe
+        if matches!(
+            reservada(self.olhar()).as_deref(),
+            Some("classe" | "interface" | "registro" | "enumeracao")
+        ) {
+            let c = self.classe_com(
+                decoradores,
+                inicio,
+                abstrato,
+                estatico,
+                vis.unwrap_or(vis_bloco),
+            )?;
+            let span = c.span;
+            self.aninhadas.push(Instr {
+                tipo: InstrK::Classe(Rc::new(c)),
+                span,
+            });
+            return Ok(());
+        }
         estatico |= self.bloco_membros.0;
         abstrato |= self.bloco_membros.1;
         let visibilidade = vis.unwrap_or(vis_bloco);
@@ -817,12 +1020,33 @@ impl<'a> Parser<'a> {
             } else {
                 None
             };
+            let acessores = if t.is_some()
+                && self.eh(&Tk::AbreChave)
+                && matches!(self.olhar_adiante(1), Tk::Nome(_) | Tk::Reservada(_))
+            {
+                let a = self.acessores_automaticos(visibilidade)?;
+                if constante {
+                    self.diags.push(
+                        Diagnostico::erro("E1010", "uma propriedade não é `const`")
+                            .em(a.span, "propriedade automática")
+                            .sugerindo("para só ler, escreva `{ obter; }`, sem `definir`"),
+                    );
+                }
+                if a.definir.is_none() {
+                    constante = true;
+                }
+                Some(a)
+            } else {
+                None
+            };
             let valor = if self.veio(&Tk::Atribui) {
                 self.pular_quebras();
                 Some(self.expressao()?)
             } else {
                 None
             };
+            let tem_acessores = acessores.is_some();
+            let tem_valor = valor.is_some();
             if t.is_none() && valor.is_none() {
                 self.erro_esperava("`:` e o tipo do campo, ou `(` para um método");
                 return Err(());
@@ -841,8 +1065,15 @@ impl<'a> Parser<'a> {
                     constante,
                 },
                 span: self.desde(inicio),
+                acessores,
             });
-            self.fim_membro();
+            // `x: inteiro { obter; definir; }` fecha na chave, como no C#;
+            // com valor inicial, `{ obter; } = 0;` pede o `;`.
+            if !(tem_acessores && !tem_valor) {
+                self.fim_membro();
+            } else if self.eh(&Tk::PontoEVirgula) {
+                self.pular();
+            }
             return Ok(());
         }
         // método
@@ -926,8 +1157,95 @@ impl<'a> Parser<'a> {
                 sem_corpo,
             },
             span: self.desde(inicio),
+            acessores: None,
         });
         Ok(())
+    }
+
+    /// `{ obter; privado definir; }` depois do tipo de um campo, como as
+    /// propriedades automáticas do C#. `obter` tem a visibilidade do campo;
+    /// `definir` pode ser mais restrito; sem `definir`, só o construtor altera.
+    fn acessores_automaticos(&mut self, vis_campo: Visibilidade) -> R<Acessores> {
+        let abre = self.pular();
+        let salvo = self.ignora_nl;
+        self.ignora_nl += 1;
+        let mut obter = false;
+        let mut definir = None;
+        while !self.eh(&Tk::FechaChave) {
+            let inicio = self.olhar_span();
+            let vis = match reservada(self.olhar()).as_deref() {
+                Some("publico") => Some(Visibilidade::Publico),
+                Some("privado") => Some(Visibilidade::Privado),
+                Some("protegido") => Some(Visibilidade::Protegido),
+                _ => None,
+            };
+            if vis.is_some() {
+                self.pular();
+            }
+            if self.eh_palavra("obter") {
+                let s = self.pular();
+                if obter || definir.is_some() {
+                    self.diags.push(
+                        Diagnostico::erro("E1010", "`obter` vem uma vez só, antes de `definir`")
+                            .em(s, "fora do lugar"),
+                    );
+                }
+                if vis.is_some() {
+                    self.diags.push(
+                        Diagnostico::erro("E1010", "`obter` usa a visibilidade da propriedade")
+                            .em(self.desde(inicio), "visibilidade aqui")
+                            .sugerindo("ponha a visibilidade antes do nome da propriedade"),
+                    );
+                }
+                obter = true;
+            } else if self.eh_palavra("definir") {
+                let s = self.pular();
+                if definir.is_some() {
+                    self.diags.push(
+                        Diagnostico::erro("E1010", "`definir` repetido").em(s, "segunda vez"),
+                    );
+                }
+                let v = vis.unwrap_or(vis_campo);
+                if v < vis_campo {
+                    self.diags.push(
+                        Diagnostico::erro(
+                            "E1010",
+                            format!(
+                                "`definir` não pode ser mais aberto que a propriedade, que é {}",
+                                match vis_campo {
+                                    Visibilidade::Privado => "privada",
+                                    Visibilidade::Protegido => "protegida",
+                                    Visibilidade::Publico => "pública",
+                                }
+                            ),
+                        )
+                        .em(self.desde(inicio), "mais aberto")
+                        .sugerindo("tire a visibilidade de `definir`"),
+                    );
+                }
+                definir = Some(v);
+            } else {
+                self.erro_esperava("`obter;` ou `definir;` dentro das chaves da propriedade");
+                self.ignora_nl = salvo;
+                return Err(());
+            }
+            if !self.veio(&Tk::PontoEVirgula) && !self.eh(&Tk::FechaChave) {
+                self.erro_esperava("`;` depois do acessor");
+                self.ignora_nl = salvo;
+                return Err(());
+            }
+        }
+        let fecha = self.pular();
+        self.ignora_nl = salvo;
+        let span = abre.juntar(fecha);
+        if !obter {
+            self.diags.push(
+                Diagnostico::erro("E1010", "a propriedade precisa de `obter`")
+                    .em(span, "sem `obter`")
+                    .sugerindo("escreva `{ obter; definir; }`"),
+            );
+        }
+        Ok(Acessores { definir, span })
     }
 
     pub(super) fn conjunto(&mut self) -> R<Expr> {
@@ -957,6 +1275,7 @@ impl<'a> Parser<'a> {
     pub(super) fn novo(&mut self) -> R<Expr> {
         let inicio = self.pular();
         let (classe, span_classe) = self.nome_qualificado("o nome da classe depois de `novo`")?;
+        let classe = self.qualificar(classe);
         let mut tipos = Vec::new();
         if self.eh(&Tk::Menor) {
             self.pular();

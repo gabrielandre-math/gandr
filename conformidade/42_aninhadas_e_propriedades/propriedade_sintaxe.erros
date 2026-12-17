@@ -1,0 +1,25 @@
+erro[E1010]: `obter` vem uma vez só, antes de `definir`
+ --> propriedade_sintaxe.gandr:4:28
+  |
+4 |     saldo: real { definir; obter; } = 0.0;
+  |                            ^^^^^ fora do lugar
+  |
+  = saiba mais: gandr explicar E1010
+
+erro[E1010]: `definir` não pode ser mais aberto que a propriedade, que é privada
+ --> propriedade_sintaxe.gandr:5:36
+  |
+5 |     privado nota: inteiro { obter; protegido definir; } = 0;
+  |                                    ^^^^^^^^^^^^^^^^^ mais aberto
+  |
+  = sugestão: tire a visibilidade de `definir`
+  = saiba mais: gandr explicar E1010
+
+erro[E1010]: `definir` repetido
+ --> propriedade_sintaxe.gandr:6:36
+  |
+6 |     limite: real { obter; definir; definir; } = 0.0;
+  |                                    ^^^^^^^ segunda vez
+  |
+  = saiba mais: gandr explicar E1010
+

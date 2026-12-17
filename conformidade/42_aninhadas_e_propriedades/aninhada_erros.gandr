@@ -1,0 +1,13 @@
+#nível poo
+// Um tipo aninhado privado só existe dentro da classe de fora.
+classe Pilha {
+    privado classe No {
+        valor: inteiro = 0;
+    }
+    No: inteiro = 0;
+
+    topo(): No { retorna novo No(); }
+}
+
+var n = novo Pilha.No();
+var x = Pilha.Fantasma;

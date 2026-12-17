@@ -43,7 +43,7 @@ Se a sua versão do `gandr` ainda não tiver algum desses comandos, só o recurs
 | `algoritmos2` | `seta`, `recursiva` | função de seta `(x) => x` e função recursiva |
 | `algoritmos2` | `matriz`, `dicionário` | as declarações correspondentes |
 | `algoritmos2` | `teste`, `grupo` | testes com a biblioteca `testes` |
-| `poo` | `classe`, `herda` | classe com construtor, classe com herança |
+| `poo` | `classe`, `herda`, `estatica`, `aninhada`, `prop`, `propp` | classe com construtor, classe com herança, classe estática, classe aninhada, propriedade automática, propriedade que só a classe altera |
 | `poo` | `interface`, `registro`, `enumeração` | as declarações correspondentes |
 | `poo` | `tente` | `tente ... pegue ... finalmente` |
 | `completo` | `qualquer` | variável sem verificação de tipo |

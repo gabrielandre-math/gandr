@@ -566,6 +566,25 @@
     }
   },
   {
+    "type": "acessores_automaticos",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "acessor_automatico",
+          "named": true
+        },
+        {
+          "type": "visibilidade",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "apelido_tipo",
     "named": true,
     "fields": {
@@ -998,6 +1017,22 @@
           "named": true
         },
         {
+          "type": "declaracao_classe",
+          "named": true
+        },
+        {
+          "type": "declaracao_enumeracao",
+          "named": true
+        },
+        {
+          "type": "declaracao_interface",
+          "named": true
+        },
+        {
+          "type": "declaracao_registro",
+          "named": true
+        },
+        {
           "type": "decorador",
           "named": true
         },
@@ -1186,6 +1221,16 @@
     "type": "campo",
     "named": true,
     "fields": {
+      "acessores": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "acessores_automaticos",
+            "named": true
+          }
+        ]
+      },
       "nome": {
         "multiple": false,
         "required": true,
@@ -2307,6 +2352,22 @@
           "named": true
         },
         {
+          "type": "declaracao_classe",
+          "named": true
+        },
+        {
+          "type": "declaracao_enumeracao",
+          "named": true
+        },
+        {
+          "type": "declaracao_interface",
+          "named": true
+        },
+        {
+          "type": "declaracao_registro",
+          "named": true
+        },
+        {
           "type": "definicao_operador",
           "named": true
         },
@@ -2339,6 +2400,22 @@
         },
         {
           "type": "construtor",
+          "named": true
+        },
+        {
+          "type": "declaracao_classe",
+          "named": true
+        },
+        {
+          "type": "declaracao_enumeracao",
+          "named": true
+        },
+        {
+          "type": "declaracao_interface",
+          "named": true
+        },
+        {
+          "type": "declaracao_registro",
           "named": true
         },
         {
@@ -2414,6 +2491,10 @@
         {
           "type": "modificador",
           "named": true
+        },
+        {
+          "type": "visibilidade",
+          "named": true
         }
       ]
     }
@@ -2471,6 +2552,14 @@
         },
         {
           "type": "decorador",
+          "named": true
+        },
+        {
+          "type": "modificador",
+          "named": true
+        },
+        {
+          "type": "visibilidade",
           "named": true
         }
       ]
@@ -2648,6 +2737,14 @@
         {
           "type": "decorador",
           "named": true
+        },
+        {
+          "type": "modificador",
+          "named": true
+        },
+        {
+          "type": "visibilidade",
+          "named": true
         }
       ]
     }
@@ -2779,6 +2876,14 @@
         },
         {
           "type": "decorador",
+          "named": true
+        },
+        {
+          "type": "modificador",
+          "named": true
+        },
+        {
+          "type": "visibilidade",
           "named": true
         }
       ]
@@ -6253,6 +6358,10 @@
   {
     "type": "abstrato",
     "named": false
+  },
+  {
+    "type": "acessor_automatico",
+    "named": true
   },
   {
     "type": "asserção",

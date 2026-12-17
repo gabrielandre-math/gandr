@@ -172,6 +172,7 @@
   "operador"
   "obter"
   "definir"
+  (acessor_automatico)
 ] @keyword
 
 [
