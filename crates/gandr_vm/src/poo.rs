@@ -358,6 +358,7 @@ impl Vm {
             serial: ClasseRt::novo_serial(),
             vtabela,
             posicao_metodo,
+            molde: Default::default(),
         };
         Ok(Valor::Classe(Rc::new(classe)))
     }
@@ -463,10 +464,76 @@ impl Vm {
                 }
             }
         }
+        if c.iniciares.is_empty() {
+            return Ok(obj);
+        }
+        // Sem ninguém olhando passo a passo, os iniciares que só guardam
+        // constantes viram uma cópia do molde (o mesmo resultado, os mesmos
+        // contadores e as mesmas solturas que a volta de cada iniciar faz).
+        let livre =
+            self.observador.is_none() && !self.modo_referencia && self.limite_passos.is_none();
+        if livre {
+            let pronto = match &*c.molde.borrow() {
+                crate::valor::Molde::Pronto(m) => Some(m.clone()),
+                _ => None,
+            };
+            // a conferência do coletor cai a cada 1024 instruções: se ela
+            // cairia dentro dos iniciares, eles rodam de verdade
+            let passa = |m: &crate::valor::MoldeCampos| {
+                let n = self.contadores.passos;
+                (n | 0x3FF) >= n + m.contadores.passos
+            };
+            if let Some(m) = pronto.filter(|m| passa(m)) {
+                if let Valor::Objeto(o) = &obj {
+                    o.campos.borrow_mut().clone_from_slice(&m.campos);
+                }
+                self.somar_contadores(&m.contadores);
+                if m.eventos > 0 {
+                    crate::coletor::candidato(&obj);
+                    crate::coletor::contar_eventos(m.eventos as u64 - 1);
+                }
+                return Ok(obj);
+            }
+        }
+        let antes = self.contadores;
+        let (eventos_antes, coletas_antes) = crate::coletor::marca_eventos();
         for f in c.iniciares.clone() {
             self.chamar(&f, std::slice::from_ref(&obj))?;
         }
+        let (eventos_depois, coletas_depois) = crate::coletor::marca_eventos();
+        // uma coleta no meio zera a conta: a medida não serve, fica para o próximo
+        if livre
+            && coletas_antes == coletas_depois
+            && matches!(*c.molde.borrow(), crate::valor::Molde::Desconhecido)
+        {
+            let molde = if iniciares_constantes(c) {
+                let campos = match &obj {
+                    Valor::Objeto(o) => o.campos.borrow().clone(),
+                    _ => Vec::new(),
+                };
+                crate::valor::Molde::Pronto(Rc::new(crate::valor::MoldeCampos {
+                    campos,
+                    contadores: self.contadores.desde(&antes),
+                    eventos: eventos_depois - eventos_antes,
+                }))
+            } else {
+                crate::valor::Molde::Nao
+            };
+            *c.molde.borrow_mut() = molde;
+        }
         Ok(obj)
+    }
+
+    /// Soma aos contadores o que um trecho já medido somaria.
+    fn somar_contadores(&mut self, d: &crate::observar::Contadores) {
+        let c = &mut self.contadores;
+        c.passos += d.passos;
+        c.comparacoes += d.comparacoes;
+        c.atribuicoes += d.atribuicoes;
+        c.acessos += d.acessos;
+        c.chamadas += d.chamadas;
+        c.alocacoes += d.alocacoes;
+        c.trocas += d.trocas;
     }
 
     /// `super.nome(args)`: a pilha tem [classe mãe, isto, args...].
@@ -1148,6 +1215,7 @@ pub(crate) fn classe_vazia(
         serial: ClasseRt::novo_serial(),
         vtabela: Vec::new(),
         posicao_metodo: HashMap::new(),
+        molde: Default::default(),
     }
 }
 
@@ -1156,4 +1224,41 @@ pub(crate) fn memorizar(f: Valor) -> Valor {
         funcao: f,
         cache: RefCell::new(Default::default()),
     }))
+}
+
+/// Os iniciares da classe só guardam constantes nos campos do objeto
+/// (`isto.campo = constante` em seguida, e a volta)? Então o resultado e os
+/// contadores são sempre os mesmos e podem virar um molde.
+fn iniciares_constantes(c: &ClasseRt) -> bool {
+    if c.eh_erro || c.tipo != 0 || !c.definir.is_empty() {
+        return false;
+    }
+    c.iniciares.iter().all(|f| match f {
+        Valor::Funcao(f) if f.capturas.is_empty() => codigo_constante(&f.proto),
+        _ => false,
+    })
+}
+
+fn codigo_constante(p: &gandr_bytecode::Proto) -> bool {
+    use gandr_bytecode::Op;
+    if p.aridade != 1 || p.variadico {
+        return false;
+    }
+    let cod = &p.codigo;
+    let mut i = 0;
+    while i + 2 < cod.len() {
+        let constante = matches!(
+            cod[i + 1],
+            Op::Const(_) | Op::Nulo | Op::Verdadeiro | Op::Falso
+        );
+        if matches!(cod[i], Op::CarregaLocal(0))
+            && constante
+            && matches!(cod[i + 2], Op::GuardaNome(_))
+        {
+            i += 3;
+        } else {
+            break;
+        }
+    }
+    i + 1 == cod.len() && matches!(cod[i], Op::RetornaNulo)
 }

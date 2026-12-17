@@ -720,6 +720,7 @@ impl Decodificador<'_> {
                     serial: ClasseRt::novo_serial(),
                     vtabela,
                     posicao_metodo,
+                    molde: Default::default(),
                 };
                 if self.modo.lembrar_origem {
                     self.caches.origem.insert(rt.serial, c.serial);
