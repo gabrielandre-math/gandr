@@ -21,6 +21,7 @@ import java.text.Normalizer;
 import java.util.*;
 import java.util.function.*;
 import java.util.stream.Collectors;
+import java.util.concurrent.SynchronousQueue;
 
 public final class Gandr {
     /** O nome de uma classe como no Gandr: a aninhada leva o nome da de fora (Mapa.Ponto). */
@@ -17099,6 +17100,156 @@ interface Iterável<T> extends Iterable<T> {
     @Override
     default Iterator<T> iterator() {
         return iterador();
+    }
+}
+
+/**
+ * O que uma função com `produzir` devolve. O corpo roda numa linha de execução
+ * leve própria: cada `produzir` entrega um item e espera o próximo pedido, como a
+ * máquina do Gandr pausa a função. Um erro no corpo volta para quem pediu o item.
+ */
+final class Gerador<T> implements Iterador<T>, Iterável<T> {
+    /** O corpo da função; `saida.produzir(x)` entrega `x`. */
+    @FunctionalInterface
+    interface Corpo<T> {
+        void rodar(Saida<T> saida);
+    }
+
+    /** O lado de quem produz. */
+    static final class Saida<T> {
+        private final SynchronousQueue<Object> entregas = new SynchronousQueue<>();
+        private final SynchronousQueue<Boolean> pedidos = new SynchronousQueue<>();
+
+        public void produzir(T valor) {
+            entregar(new Item(valor));
+            esperar();
+        }
+
+        void entregar(Object o) {
+            try {
+                entregas.put(o);
+            } catch (InterruptedException e) {
+                throw new Parada();
+            }
+        }
+
+        void esperar() {
+            try {
+                pedidos.take();
+            } catch (InterruptedException e) {
+                throw new Parada();
+            }
+        }
+    }
+
+    private record Item(Object valor) {
+    }
+
+    private record Falha(Throwable erro) {
+    }
+
+    private static final Object FIM = new Object();
+
+    /** Encerra o corpo de um gerador que ninguém mais percorre. */
+    private static final class Parada extends RuntimeException {
+        Parada() {
+            super(null, null, false, false);
+        }
+    }
+
+    private static final java.lang.ref.Cleaner LIMPEZA = java.lang.ref.Cleaner.create();
+
+    private final Corpo<T> corpo;
+    private final Saida<T> saida = new Saida<>();
+    private boolean iniciado;
+    private boolean fim;
+    private Item espiado;
+
+    Gerador(Corpo<T> corpo) {
+        this.corpo = corpo;
+    }
+
+    private void pedir() {
+        if (fim || espiado != null) {
+            return;
+        }
+        if (!iniciado) {
+            iniciado = true;
+            Saida<T> s = saida;
+            Corpo<T> c = corpo;
+            Thread fio = Thread.ofVirtual().unstarted(() -> {
+                try {
+                    s.esperar();
+                    c.rodar(s);
+                    s.entregar(FIM);
+                } catch (Parada p) {
+                    // ninguém mais pede itens
+                } catch (Throwable e) {
+                    try {
+                        s.entregas.put(new Falha(e));
+                    } catch (InterruptedException i) {
+                        // ninguém mais pede itens
+                    }
+                }
+            });
+            fio.start();
+            LIMPEZA.register(this, fio::interrupt);
+        }
+        Object r;
+        try {
+            saida.pedidos.put(Boolean.TRUE);
+            r = saida.entregas.take();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new Erro("o gerador foi interrompido");
+        }
+        if (r instanceof Item i) {
+            espiado = i;
+            return;
+        }
+        fim = true;
+        if (r instanceof Falha f) {
+            if (f.erro() instanceof RuntimeException x) {
+                throw x;
+            }
+            if (f.erro() instanceof Error x) {
+                throw x;
+            }
+            throw new RuntimeException(f.erro());
+        }
+    }
+
+    @Override
+    public boolean temPróximo() {
+        pedir();
+        return espiado != null;
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public T próximo() {
+        pedir();
+        if (espiado == null) {
+            throw new Erro("o gerador já entregou todos os itens");
+        }
+        T v = (T) espiado.valor();
+        espiado = null;
+        return v;
+    }
+
+    @Override
+    public Iterador<T> iterador() {
+        return this;
+    }
+
+    @Override
+    public Iterator<T> iterator() {
+        return this;
+    }
+
+    @Override
+    public String toString() {
+        return "<Gerador>";
     }
 }
 

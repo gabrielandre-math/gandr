@@ -322,6 +322,7 @@ module.exports = grammar({
       $.instrucao_repita,
       alias($._laco_rotulado_simples, $.laco_rotulado),
       $.instrucao_retorna,
+      $.instrucao_produzir,
       $.instrucao_sustar,
       $.instrucao_continua,
       $.instrucao_assercao,
@@ -637,6 +638,12 @@ module.exports = grammar({
     instrucao_retorna: ($) => seq(
       P.retorna(),
       optional(field('valor', $._valor_atribuido)),
+    ),
+
+    // produzir x   (numa função que devolve Iterável<T>: entrega um item e pausa)
+    instrucao_produzir: ($) => seq(
+      'produzir',
+      field('valor', $._expressao),
     ),
 
     // sustar   sustar x   sustar externo (a, b)

@@ -30,6 +30,21 @@ impl<'a> Emissor<'a> {
         }
     }
 
+    /// `produzir x;`: `yield return x;` no C#; no Java, entrega o item à
+    /// saída do gerador (veja `Gandr.gerador`).
+    fn produzir(&mut self, x: &Expr) {
+        let item = match self.abertas.last().map(|f| f.retorno.clone()) {
+            Some(Tipo::Objeto(r)) if r.args.len() == 1 => r.args[0].clone(),
+            _ => Tipo::Qualquer,
+        };
+        let s = self.elemento(x, &item);
+        if self.java() {
+            self.linha(format!("_saida.produzir({s});"));
+        } else {
+            self.linha(format!("yield return {s};"));
+        }
+    }
+
     /// A instrução sempre sai do bloco.
     pub fn termina(&self, i: &Instr) -> bool {
         match &i.tipo {
@@ -431,6 +446,25 @@ impl<'a> Emissor<'a> {
                 let _ = n;
             }
         }
+        // função com `produzir` no Java: o corpo roda num `Gerador`, que o
+        // pausa a cada `_saida.produzir(...)` até o próximo pedido
+        let gerador = self.java() && gandr_semantica::dicas::tem_produzir(f);
+        let mut trocados = Vec::new();
+        if gerador {
+            self.abrir("return new Gerador<>(_saida ->");
+            // o corpo vira uma função anônima, que só lê parâmetros que não
+            // mudam: o que o corpo muda ganha uma cópia própria
+            for p in &f.params {
+                if self.mudadas.contains(&p.decl.id) {
+                    let n = self.nome_decl(&p.decl);
+                    let t = self.tjc(&self.tipo_decl(p.decl.id));
+                    let copia = format!("{n}Aqui");
+                    self.linha(format!("{t} {copia} = {n};"));
+                    self.troca.insert(p.decl.id, copia);
+                    trocados.push(p.decl.id);
+                }
+            }
+        }
         match &f.corpo {
             CorpoFuncao::Bloco(b) => self.bloco(b),
             CorpoFuncao::Expr(x) => {
@@ -441,6 +475,13 @@ impl<'a> Emissor<'a> {
                     let s = self.para(x, &ret);
                     self.linha(format!("return {s};"));
                 }
+            }
+        }
+        if gerador {
+            self.ind = self.ind.saturating_sub(1);
+            self.linha("});");
+            for id in trocados {
+                self.troca.remove(&id);
             }
         }
         self.abertas.pop();
@@ -673,6 +714,7 @@ impl<'a> Emissor<'a> {
                 };
                 self.linha(format!("return {s};"));
             }
+            InstrK::Produzir(x) => self.produzir(x),
             InstrK::Sustar(r) => {
                 // `sustar` do laço usado como valor: o valor é nulo
                 let do_valor = self.lacos_valor.last().is_some_and(|(base, rot)| match r {

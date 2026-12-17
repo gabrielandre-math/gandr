@@ -204,6 +204,7 @@
 
 [
   "retorna"
+  "produzir"
 ] @keyword.return
 
 [

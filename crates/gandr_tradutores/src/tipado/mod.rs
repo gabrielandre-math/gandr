@@ -137,6 +137,8 @@ pub(crate) struct Emissor<'a> {
     pub estaticos: HashSet<Id>,
     /// Variáveis locais que funções anônimas capturam e mudam (Java: `Ref<T>`).
     pub em_ref: HashSet<Id>,
+    /// Variáveis e parâmetros que o programa muda depois de declarar.
+    pub mudadas: HashSet<Id>,
     /// Variáveis de `para` numérico capturadas: cada volta usa uma cópia.
     pub copias_laco: HashSet<Id>,
     /// Valores espalhados numa chamada da biblioteca (`v.adicionar(...lista)`),
@@ -370,6 +372,7 @@ impl<'a> Emissor<'a> {
             global_decl,
             estaticos: HashSet::new(),
             em_ref: HashSet::new(),
+            mudadas: HashSet::new(),
             copias_laco: HashSet::new(),
             espalhados: HashMap::new(),
             troca: HashMap::new(),
@@ -540,6 +543,7 @@ impl<'a> Emissor<'a> {
                 self.estaticos.insert(*d);
             }
         }
+        self.mudadas = mudadas.clone();
         for (d, nivel) in usos {
             let Some(nd) = nivel_decl.get(&d) else {
                 continue;

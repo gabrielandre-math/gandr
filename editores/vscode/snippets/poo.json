@@ -156,5 +156,16 @@
       "\tescreva(1);",
       "}"
     ]
+  },
+  "gerador": {
+    "prefix": "gerador",
+    "body": [
+      "função ${1:pares}(${2:n}: ${3:inteiro}): Iterável<${4:inteiro}> {",
+      "\tpara i de 0 até ${2:n} {",
+      "\t\tproduzir ${0:i};",
+      "\t}",
+      "}"
+    ],
+    "description": "Função que entrega os itens um por vez com produzir, para percorrer com para cada"
   }
 }

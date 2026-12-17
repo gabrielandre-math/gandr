@@ -511,6 +511,9 @@ pub enum InstrK {
         padrao: Option<Bloco>,
     },
     Retorna(Option<Expr>),
+    /// `produzir valor;`: entrega o próximo item de um gerador e pausa a
+    /// função até alguém pedir o seguinte.
+    Produzir(Expr),
     Sustar(Option<Rotulo>),
     /// `sustar valor` (ou `sustar rótulo valor`): sai do laço usado como valor
     /// e dá esse valor a ele.
