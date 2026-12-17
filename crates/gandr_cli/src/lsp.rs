@@ -18,6 +18,7 @@ mod estrutura;
 pub mod indice;
 pub mod projeto;
 mod recursos;
+mod refatorar;
 pub mod sessao;
 pub mod texto;
 pub mod transporte;
@@ -280,6 +281,8 @@ impl Servidor<'_> {
             "textDocument/selectionRange" => self.com_doc(p, estrutura::selecao),
             "textDocument/semanticTokens/full" => self.com_doc(p, recursos::tokens_semanticos),
             "textDocument/codeAction" => self.com_doc(p, acoes::acoes),
+            "gandr/assinatura" => self.com_doc(p, refatorar::assinatura_atual),
+            "gandr/mudarAssinatura" => self.com_doc(p, refatorar::mudar_assinatura),
             "textDocument/inlayHint" => self.com_doc(p, acoes::dicas_no_texto),
             "textDocument/codeLens" => self.com_doc(p, acoes::lentes),
             "workspace/symbol" => acoes::simbolos_da_pasta(self, p),
@@ -360,7 +363,18 @@ impl Servidor<'_> {
             )
             .com(
                 "codeActionProvider",
-                Json::objeto().com("codeActionKinds", lista(&["quickfix"])),
+                Json::objeto().com(
+                    "codeActionKinds",
+                    lista(&[
+                        "quickfix",
+                        "refactor",
+                        "refactor.extract",
+                        "refactor.inline",
+                        "refactor.rewrite",
+                        "refactor.surround",
+                        "source.generate",
+                    ]),
+                ),
             )
             .com("inlayHintProvider", true)
             .com(
