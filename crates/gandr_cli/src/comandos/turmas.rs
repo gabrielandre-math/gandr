@@ -8,7 +8,8 @@
 //! - `gandr turmas senha --config turmas.toml --email E`: link de senha nova;
 //! - `gandr turmas instituicao criar|listar`: as instituições do servidor;
 //! - `gandr turmas conta excluir --email E`: exclui uma conta e os dados dela;
-//! - `gandr turmas corrigir-um`: o processo à parte que corrige uma entrega.
+//! - `gandr turmas corrigir-um`: o processo à parte que corrige uma entrega;
+//! - `gandr turmas demonstracao`: monta uma turma de demonstração cheia.
 
 use std::net::TcpListener;
 use std::path::Path;
@@ -18,12 +19,13 @@ use gandr_turmas::banco::Banco;
 use gandr_turmas::{contas, tempo, Config, Servidor};
 
 mod banco;
+mod demonstracao;
 use banco::ExerciciosDoGandr;
 
 use super::{posicionais, valor_de};
 
 const AJUDA: &str = "\
-Uso: gandr turmas <exemplo|servir|professor|senha|instituicao|conta> [opções]
+Uso: gandr turmas <exemplo|servir|professor|senha|instituicao|conta|demonstracao> [opções]
 
 A plataforma de turmas do Gandr: professores e alunos entram com e-mail e
 senha, o professor publica atividades com prazo e nota, o aluno entrega pelo
@@ -50,6 +52,10 @@ passo a passo em docs/turmas.md.
       põe o professor (novo ou já existente) na instituição de número 2
   gandr turmas conta excluir --config turmas.toml --email aluno@escola.br
       exclui a conta, as entregas, as notas e as respostas guardadas (LGPD)
+  gandr turmas demonstracao --config turmas.toml --professor ana@escola.br
+      monta uma turma de demonstração com 16 alunos fictícios, atividades,
+      entregas corrigidas, notas à mão e dicas, para ver as telas cheias;
+      rodar de novo troca pela nova; --apagar só apaga
   gandr turmas corrigir-um <exercicio.toml> <resposta.gandr>
       corrige uma resposta e escreve a nota em JSON; é o processo à parte que
       o servidor abre para cada entrega quando `[correcao] isolar = true`
@@ -79,6 +85,7 @@ pub fn cmd_turmas(args: &[String]) -> ExitCode {
         Some("corrigir-um") => cmd_corrigir_um(&args[1..]),
         Some("instituicao") => cmd_instituicao(&args[1..]),
         Some("conta") => cmd_conta(&args[1..]),
+        Some("demonstracao") => demonstracao::cmd_demonstracao(&args[1..]),
         Some("--ajuda" | "-h" | "ajuda") => {
             print!("{AJUDA}");
             ExitCode::SUCCESS
