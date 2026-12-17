@@ -148,6 +148,8 @@ pub(crate) struct Emissor<'a> {
     ind: usize,
     temp: u32,
     pub lacos: Vec<Laco>,
+    /// Laços usados como valor: (quantos laços havia antes dele, rótulo).
+    pub lacos_valor: Vec<(usize, Option<String>)>,
     pub abertas: Vec<FuncaoAberta>,
     /// Objeto de cada `?.` aberto.
     pub alvos: Vec<String>,
@@ -175,6 +177,8 @@ pub(crate) struct Emissor<'a> {
     /// Campos estáticos, métodos e classes já traduzidos.
     campos: Vec<String>,
     metodos: Vec<String>,
+    /// Métodos de extensão deste arquivo: global da função -> a função.
+    pub extensoes: HashMap<u32, &'a Funcao>,
     tipos_internos: Vec<String>,
 }
 
@@ -336,6 +340,24 @@ impl<'a> Emissor<'a> {
                 }
             }
         });
+        let mut extensoes = HashMap::new();
+        for i in &m.programa.instrucoes {
+            let i = match &i.tipo {
+                InstrK::Exportar(x) => &**x,
+                _ => i,
+            };
+            let InstrK::Classe(c) = &i.tipo else { continue };
+            if c.tipo != TipoClasse::Extensao {
+                continue;
+            }
+            for mb in &c.membros {
+                if let MembroK::Metodo { funcao, .. } = &mb.k {
+                    if let Some(g) = m.analise.extensoes.get(&funcao.id) {
+                        extensoes.insert(*g, &**funcao);
+                    }
+                }
+            }
+        }
         let principal = lista[eu].clone();
         let mut e = Emissor {
             d,
@@ -353,6 +375,7 @@ impl<'a> Emissor<'a> {
             ind: 0,
             temp: 0,
             lacos: Vec::new(),
+            lacos_valor: Vec::new(),
             abertas: Vec::new(),
             alvos: Vec::new(),
             classes,
@@ -366,6 +389,7 @@ impl<'a> Emissor<'a> {
             apelidos_modulo,
             campos: Vec::new(),
             metodos: Vec::new(),
+            extensoes,
             tipos_internos: Vec::new(),
             tipos_de_classe: HashMap::new(),
             sem_estreito: false,
@@ -882,6 +906,17 @@ impl<'a> Emissor<'a> {
                     let linhas = self.capturar(|s| s.funcao_estatica(f));
                     self.metodos.push(String::new());
                     self.metodos.extend(linhas);
+                }
+                InstrK::Classe(c) if c.tipo == TipoClasse::Extensao => {
+                    // `extensão`: cada método vira um método estático da classe
+                    // principal, com `isto` como primeiro parâmetro
+                    for mb in &c.membros {
+                        if let MembroK::Metodo { funcao, .. } = &mb.k {
+                            let linhas = self.capturar(|s| s.funcao_estatica(funcao));
+                            self.metodos.push(String::new());
+                            self.metodos.extend(linhas);
+                        }
+                    }
                 }
                 InstrK::Classe(c) => {
                     let linhas = self.capturar(|s| s.classe(c));

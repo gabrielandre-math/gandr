@@ -583,6 +583,23 @@ public final class Gandr {
         return d.get(chave);
     }
 
+    /** `alvo[chave] = valor` quando `alvo` é de tipo aberto. */
+    @SuppressWarnings("unchecked")
+    public static void definirValor(Object alvo, Object chave, Object valor) {
+        if (alvo instanceof Map<?, ?> m) {
+            ((Map<Object, Object>) m).put(chave, valor);
+            return;
+        }
+        if (alvo instanceof List<?> l && chave instanceof Number n) {
+            ((List<Object>) l).set(posicao(l.size(), n.longValue()), valor);
+            return;
+        }
+        if (alvo == null) {
+            throw new ErroDeTipo("não dá para usar [] em nulo");
+        }
+        throw new ErroDeTipo("não dá para mudar o valor de [] num valor " + tipoDe(alvo));
+    }
+
     /** `x[i]` num valor sem tipo conhecido: vetor, dicionário, texto ou tupla. */
     @SuppressWarnings("unchecked")
     public static Object emValor(Object alvo, Object chave) {
@@ -635,6 +652,89 @@ public final class Gandr {
         int a = limite(n, inicio, 0);
         int b = limite(n, fim, n);
         return a < b ? String.join("", g.subList(a, b)) : "";
+    }
+
+    /** `a + b` de vetores: um vetor novo, com os dois em ordem. */
+    public static <T> List<T> concatenar(List<? extends T> a, List<? extends T> b) {
+        List<T> r = new ArrayList<>(a.size() + b.size());
+        r.addAll(a);
+        r.addAll(b);
+        return r;
+    }
+
+    /** `para x em v` com `v` de tipo aberto: o que o valor tem para percorrer. */
+    @SuppressWarnings("unchecked")
+    public static Iterable<Object> iteravel(Object o) {
+        if (o == null) throw new ErroDeNulo("não dá para percorrer um valor nulo");
+        if (o instanceof Map<?, ?> m) return (Iterable<Object>) (Iterable<?>) new ArrayList<>(m.keySet());
+        if (o instanceof Iterable<?> i) return (Iterable<Object>) i;
+        if (o instanceof String t) return new ArrayList<>(caracteres(t));
+        if (o instanceof Tupla t) return t.itens();
+        throw new ErroDeTipo("um valor " + tipoDe(o) + " não dá para percorrer");
+    }
+
+    /** `v[i:j:p]`: as posições que a fatia com passo visita, na ordem. */
+    static int[] posicoesFatia(int n, Long inicio, Long fim, Long passo) {
+        long p = passo == null ? 1 : passo;
+        if (p == 0) {
+            throw new ErroDeValor("passo zero na fatia");
+        }
+        List<Integer> saida = new ArrayList<>();
+        if (p > 0) {
+            long i = inicio == null ? 0 : ajustarFatia(n, inicio, 0, n);
+            long j = fim == null ? n : ajustarFatia(n, fim, 0, n);
+            for (long k = i; k < j; k += p) {
+                saida.add((int) k);
+            }
+        } else {
+            long i = inicio == null ? n - 1 : ajustarFatia(n, inicio, -1, n - 1);
+            long j = fim == null ? -1 : ajustarFatia(n, fim, -1, n - 1);
+            for (long k = i; k > j; k += p) {
+                saida.add((int) k);
+            }
+        }
+        int[] r = new int[saida.size()];
+        for (int k = 0; k < r.length; k++) {
+            r[k] = saida.get(k);
+        }
+        return r;
+    }
+
+    private static long ajustarFatia(int n, long p, long baixo, long alto) {
+        long q = p < 0 ? p + n : p;
+        return Math.max(baixo, Math.min(alto, q));
+    }
+
+    public static <T> List<T> fatia(List<T> v, Long inicio, Long fim, Long passo) {
+        List<T> r = new ArrayList<>();
+        for (int k : posicoesFatia(v.size(), inicio, fim, passo)) {
+            r.add(v.get(k));
+        }
+        return r;
+    }
+
+    public static String fatia(String t, Long inicio, Long fim, Long passo) {
+        List<String> g = simples(t) ? null : graf(t);
+        int n = g == null ? t.length() : g.size();
+        StringBuilder r = new StringBuilder();
+        for (int k : posicoesFatia(n, inicio, fim, passo)) {
+            if (g == null) {
+                r.append(t.charAt(k));
+            } else {
+                r.append(g.get(k));
+            }
+        }
+        return r.toString();
+    }
+
+    /** Fatia de tupla: o tipo da tupla que sai vem de quem recebe. */
+    public static Tupla fatia(Tupla t, Long inicio, Long fim, Long passo) {
+        List<Object> itens = t.itens();
+        List<Object> r = new ArrayList<>();
+        for (int k : posicoesFatia(itens.size(), inicio, fim, passo)) {
+            r.add(itens.get(k));
+        }
+        return tupla(r);
     }
 
     private static int limite(int n, Long i, int padrao) {
@@ -764,25 +864,44 @@ public final class Gandr {
         return s;
     }
 
-    /** Uma cópia funda: vetores, dicionários e conjuntos de dentro também são copiados. */
-    @SuppressWarnings("unchecked")
+    /**
+     * Uma cópia funda: vetores, dicionários e conjuntos de dentro também são
+     * copiados. Uma parte que aparece duas vezes vira uma cópia só, e um ciclo
+     * da original vira um ciclo da cópia.
+     */
     public static <T> T clonar(T v) {
+        return clonar(v, new IdentityHashMap<>());
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> T clonar(T v, IdentityHashMap<Object, Object> feitas) {
+        if (v == null) {
+            return null;
+        }
+        Object pronta = feitas.get(v);
+        if (pronta != null) {
+            return (T) pronta;
+        }
         if (v instanceof List<?> l) {
             List<Object> r = new ArrayList<>();
+            feitas.put(v, r);
             for (Object x : l) {
-                r.add(clonar(x));
+                r.add(clonar(x, feitas));
             }
             return (T) r;
         }
         if (v instanceof Map<?, ?> m) {
             Map<Object, Object> r = new LinkedHashMap<>();
+            feitas.put(v, r);
             for (Map.Entry<?, ?> e : m.entrySet()) {
-                r.put(e.getKey(), clonar(e.getValue()));
+                r.put(e.getKey(), clonar(e.getValue(), feitas));
             }
             return (T) r;
         }
         if (v instanceof Set<?> s) {
-            return (T) new LinkedHashSet<>(s);
+            Set<Object> r = new LinkedHashSet<>(s);
+            feitas.put(v, r);
+            return (T) r;
         }
         return v;
     }
@@ -2100,6 +2219,10 @@ public final class Gandr {
         return t.replace(antigo, novo);
     }
 
+    public static String texto_substituirTodos(String t, Object expressao, Function<Object, Object> novo) {
+        return texto_substituirTodos(t, expressao, (Object) novo);
+    }
+
     public static String texto_substituirTodos(String t, Object expressao, Object novo) {
         if (expressao instanceof Regex r) {
             return regex_substituirTodos(r, t, novo);
@@ -3074,44 +3197,95 @@ public final class Gandr {
     }
 
     private static Regex comoRegex(Object e) {
-        return e instanceof Regex r ? r : new Regex(java.util.regex.Pattern.quote((String) e), "");
+        return e instanceof Regex r ? r : new Regex((String) e, "");
     }
 
     public static boolean regex_corresponde(Regex r, String alvo) {
-        return r.p.matcher(alvo).find();
+        return r.p.matcher(alvo).matches();
     }
 
     public static Correspondência regex_buscar(Regex r, String alvo) {
         java.util.regex.Matcher m = r.p.matcher(alvo);
-        return m.find() ? new Correspondência(m, r) : null;
+        return m.find() ? new Correspondência(m, r, alvo) : null;
     }
 
     public static List<Correspondência> regex_buscarTodos(Regex r, String alvo) {
         List<Correspondência> v = new ArrayList<>();
         java.util.regex.Matcher m = r.p.matcher(alvo);
         while (m.find()) {
-            v.add(new Correspondência(m, r));
+            v.add(new Correspondência(m, r, alvo));
         }
         return v;
     }
 
     @SuppressWarnings("unchecked")
+    /** A troca feita por uma função, que recebe cada correspondência. */
+    public static String regex_substituirTodos(Regex r, String alvo, Function<Object, Object> novo) {
+        return regex_substituirTodos(r, alvo, (Object) novo);
+    }
+
     public static String regex_substituirTodos(Regex r, String alvo, Object novo) {
         java.util.regex.Matcher m = r.p.matcher(alvo);
         StringBuilder s = new StringBuilder();
         while (m.find()) {
-            String troca = novo instanceof String t ? m.group().replaceAll(r.p.pattern(), t.replaceAll("\\$(\\d)", "\\$$1"))
-                    : texto(((Function<Object, Object>) novo).apply(new Correspondência(m, r)));
-            if (novo instanceof String t) {
-                StringBuilder sb = new StringBuilder();
-                java.util.regex.Matcher m2 = r.p.matcher(m.group());
-                m2.find();
-                m2.appendReplacement(sb, t);
-                troca = sb.toString();
-            }
+            String troca = novo instanceof String t ? expandir(r, m, t)
+                    : texto(((Function<Object, Object>) novo).apply(m.group()));
             m.appendReplacement(s, java.util.regex.Matcher.quoteReplacement(troca));
         }
         m.appendTail(s);
+        return s.toString();
+    }
+
+    /** O modelo da troca com `$0`, `$1`, `${nome}` e `$<nome>` no lugar dos grupos; `$$` é um cifrão. */
+    private static String expandir(Regex r, java.util.regex.Matcher m, String modelo) {
+        StringBuilder s = new StringBuilder();
+        int n = m.groupCount();
+        int i = 0;
+        while (i < modelo.length()) {
+            char c = modelo.charAt(i);
+            if (c == '$' && i + 1 < modelo.length()) {
+                char d = modelo.charAt(i + 1);
+                if (d == '$') {
+                    s.append('$');
+                    i += 2;
+                    continue;
+                }
+                if (d >= '0' && d <= '9') {
+                    int j = i + 1;
+                    int g = 0;
+                    while (j < modelo.length() && Character.isDigit(modelo.charAt(j))
+                        && g * 10 + (modelo.charAt(j) - '0') <= n) {
+                        g = g * 10 + (modelo.charAt(j) - '0');
+                        j++;
+                    }
+                    if (j == i + 1) throw new ErroDeValor("$" + d + " se refere a um grupo que não existe");
+                    String v = m.group(g);
+                    s.append(v == null ? "" : v);
+                    i = j;
+                    continue;
+                }
+                if (d == '{' || d == '<') {
+                    int f = modelo.indexOf(d == '{' ? '}' : '>', i + 2);
+                    if (f >= 0) {
+                        String nome = modelo.substring(i + 2, f);
+                        String v;
+                        if (nome.matches("\\d+") && Integer.parseInt(nome) <= n) {
+                            v = m.group(Integer.parseInt(nome));
+                        } else if (regex_nomes(r).contains(nome)) {
+                            v = m.group(nome);
+                        } else {
+                            throw new ErroDeValor("não existe grupo chamado `" + nome + "` para $" + d + nome
+                                + (d == '{' ? '}' : '>'));
+                        }
+                        s.append(v == null ? "" : v);
+                        i = f + 1;
+                        continue;
+                    }
+                }
+            }
+            s.append(c);
+            i++;
+        }
         return s.toString();
     }
 
@@ -3698,6 +3872,31 @@ public final class Gandr {
         }
     }
 
+    /**
+     * Método da biblioteca num valor de tipo aberto (`qualquer`, `T`): o
+     * tipo que o valor tem agora escolhe a função `tipo_método` daqui.
+     */
+    public static Object metodoAberto(Object alvo, String nome, Object... args) {
+        if (alvo == null) throw new ErroDeNulo("chamada de `" + nome + "` num valor nulo");
+        String quero = tipoDe(alvo) + "_" + nome;
+        for (Method m : Gandr.class.getMethods()) {
+            if (!m.getName().equals(quero) || !java.lang.reflect.Modifier.isStatic(m.getModifiers())) continue;
+            Object[] todos = new Object[args.length + 1];
+            todos[0] = alvo;
+            System.arraycopy(args, 0, todos, 1, args.length);
+            if (!aceita(m.getParameterTypes(), m.isVarArgs(), todos)) continue;
+            try {
+                return m.invoke(null, ajustar(m.getParameterTypes(), m.isVarArgs(), todos));
+            } catch (IllegalAccessException e) {
+                throw new Erro(e.getMessage());
+            } catch (java.lang.reflect.InvocationTargetException e) {
+                throw relancar(e);
+            }
+        }
+        // um objeto de classe: o método dele mesmo
+        return chamar(alvo, nome, Gandr.class, args);
+    }
+
     /** Chama um valor de função guardado num `qualquer`. */
     @SuppressWarnings("unchecked")
     public static Object chamarValor(Object f, Object... args) {
@@ -3903,6 +4102,8 @@ public final class Gandr {
         if (v instanceof Set<?>) return "conjunto";
         if (v instanceof Tupla) return "tupla";
         if (v instanceof Intervalo) return "intervalo";
+        if (v instanceof Regex) return "regex";
+        if (v instanceof Correspondência) return "correspondência";
         if (v instanceof Function<?, ?> || v instanceof Supplier<?> || v instanceof Runnable
             || v instanceof Consumer<?> || v instanceof BiFunction<?, ?, ?>) return "função";
         String n = v.getClass().getSimpleName();
@@ -4071,8 +4272,16 @@ final class Regex {
 
     Regex(String padrao, String opcoes) {
         this.padrao = padrao;
-        this.opcoes = opcoes;
-        int f = 0;
+        for (int k = 0; k < opcoes.length(); k++) {
+            char c = opcoes.charAt(k);
+            if (c != 'i' && c != 'm' && c != 's') {
+                throw new ErroDeValor("expressão regular inválida: opção desconhecida `" + c + "`: as opções são i, m e s"
+                    + (c == 'g' ? " (não existe `g`: use buscarTodos para achar todas as ocorrências)" : ""));
+            }
+        }
+        // as opções sempre na mesma ordem, como o Gandr mostra
+        this.opcoes = (opcoes.contains("i") ? "i" : "") + (opcoes.contains("m") ? "m" : "") + (opcoes.contains("s") ? "s" : "");
+        int f = java.util.regex.Pattern.UNICODE_CHARACTER_CLASS;
         if (opcoes.contains("i")) {
             f |= java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.UNICODE_CASE;
         }
@@ -4082,15 +4291,22 @@ final class Regex {
         if (opcoes.contains("s")) {
             f |= java.util.regex.Pattern.DOTALL;
         }
-        if (opcoes.contains("x")) {
-            f |= java.util.regex.Pattern.COMMENTS;
-        }
         this.p = java.util.regex.Pattern.compile(padrao, f);
     }
 
     @Override
     public String toString() {
-        return "/" + padrao + "/" + opcoes;
+        return "r/" + padrao.replace("/", "\\/") + "/" + opcoes;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        return o instanceof Regex r && r.padrao.equals(padrao) && r.opcoes.equals(opcoes);
+    }
+
+    @Override
+    public int hashCode() {
+        return padrao.hashCode() * 31 + opcoes.hashCode();
     }
 }
 
@@ -4102,10 +4318,11 @@ final class Correspondência {
     final List<String> grupos = new ArrayList<>();
     final Map<String, String> nomeados = new LinkedHashMap<>();
 
-    Correspondência(java.util.regex.Matcher m, Regex r) {
+    Correspondência(java.util.regex.Matcher m, Regex r, String alvo) {
         texto = m.group();
-        inicio = m.start();
-        fim = m.end();
+        // posições em grafemas, como o aluno conta as letras
+        inicio = Gandr.texto_grafemas(alvo.substring(0, m.start())).size();
+        fim = inicio + Gandr.texto_grafemas(texto).size();
         for (int i = 1; i <= m.groupCount(); i++) {
             grupos.add(m.group(i));
         }
@@ -4116,7 +4333,7 @@ final class Correspondência {
 
     @Override
     public String toString() {
-        return texto;
+        return "<correspondência \"" + texto.replace("\\", "\\\\").replace("\"", "\\\"") + "\" em " + inicio + ".." + fim + ">";
     }
 }
 

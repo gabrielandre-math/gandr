@@ -26,6 +26,7 @@ pub fn metodo_operador(simbolo: &str) -> &'static str {
         "^" => "xouBit",
         "<<" => "deslocarEsquerda",
         ">>" => "deslocarDireita",
+        "chamar" => "chamar",
         _ => "operar",
     }
 }
@@ -72,13 +73,15 @@ impl<'a> Emissor<'a> {
             TipoClasse::Registro => self.registro(c, &nome),
             TipoClasse::Interface => self.interface(c, &nome),
             TipoClasse::Classe => self.classe_comum(c, &nome),
-            TipoClasse::Mescla | TipoClasse::Extensao => {
-                let o_que = if c.tipo == TipoClasse::Mescla {
-                    "a `mescla`"
-                } else {
-                    "a `extensão`"
-                };
-                let cod = self.ainda_nao(o_que, c.span);
+            TipoClasse::Mescla => {
+                // não vira tipo: cada classe que a usa recebe uma cópia dos membros
+                self.linha(format!(
+                    "// mescla {}: os membros entram em cada classe que a usa",
+                    c.nome.nome
+                ));
+            }
+            TipoClasse::Extensao => {
+                let cod = self.ainda_nao("a `extensão`", c.span);
                 self.linha(format!("// {}", cod.s));
             }
         }
@@ -495,6 +498,27 @@ impl<'a> Emissor<'a> {
             }
             primeiro = false;
             self.membro_classe(c, nome, m);
+        }
+        // `mescla`: os campos e métodos dela entram na classe, como se fossem
+        // escritos ali; o que a classe declara com o mesmo nome vale mais
+        let mut vistos: HashSet<String> = c.membros.iter().map(nome_do_membro).collect();
+        for t in &c.mesclas {
+            let Some(n) = nome_tipo_ast(t) else { continue };
+            let Some(info) = self.classes.get(n.as_str()) else {
+                continue;
+            };
+            let mescla = info.classe;
+            for m in &mescla.membros {
+                let chave = nome_do_membro(m);
+                if matches!(m.k, MembroK::Metodo { .. }) && !vistos.insert(chave) {
+                    continue;
+                }
+                if !primeiro && matches!(m.k, MembroK::Metodo { .. }) {
+                    self.linha("");
+                }
+                primeiro = false;
+                self.membro_classe(c, nome, m);
+            }
         }
         self.construtores_herdados(c, nome);
         // Comparável: a ponte para `compareTo`
@@ -941,5 +965,17 @@ impl<'a> Emissor<'a> {
             }
         }
         (String::new(), None)
+    }
+}
+
+/// O nome de um membro, para saber se a classe já declara o que a mescla traz.
+fn nome_do_membro(m: &Membro) -> String {
+    match &m.k {
+        MembroK::Campo { decl, .. } => decl.nome.clone(),
+        MembroK::Metodo { funcao, tipo, .. } => format!(
+            "{:?} {}",
+            tipo,
+            funcao.nome.as_ref().map(|n| n.nome.as_str()).unwrap_or("")
+        ),
     }
 }

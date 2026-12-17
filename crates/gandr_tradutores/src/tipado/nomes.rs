@@ -586,6 +586,20 @@ impl Nomeador {
     }
 
     fn classe(&mut self, c: &Classe) {
+        if c.tipo == TipoClasse::Extensao {
+            // os métodos viram funções do topo: `Texto_gritar(isto)`
+            let alvo = c.alvo.as_ref().map(nome_alvo).unwrap_or_default();
+            for m in &c.membros {
+                if let MembroK::Metodo { funcao, .. } = &m.k {
+                    if let Some(n) = &funcao.nome {
+                        let nome = format!("{alvo}_{}", n.nome);
+                        self.nomes.insert(n.id, seguro(&nome, self.d));
+                    }
+                    self.quadro(|s| s.funcao(funcao, false));
+                }
+            }
+            return;
+        }
         for m in &c.membros {
             match &m.k {
                 MembroK::Campo { valor: Some(v), .. } => self.quadro(|s| s.expr(v)),
@@ -706,5 +720,22 @@ impl Nomeador {
                 }
             }
         }
+    }
+}
+
+/// O tipo estendido, para o nome das funções: `Texto`, `InteiroVetor`.
+fn nome_alvo(t: &TipoAst) -> String {
+    match t {
+        TipoAst::Nome { nome, .. } => {
+            let n = gandr_diagnosticos::sem_acentos(nome);
+            let mut c = n.chars();
+            match c.next() {
+                Some(p) => p.to_uppercase().chain(c).collect(),
+                None => String::new(),
+            }
+        }
+        TipoAst::Vetor(x, _) => format!("{}Vetor", nome_alvo(x)),
+        TipoAst::Opcional(x, _) => format!("{}Opcional", nome_alvo(x)),
+        _ => "Tipo".into(),
     }
 }
