@@ -23,6 +23,7 @@ pub mod desestruturar;
 pub mod exatos;
 pub mod extra;
 pub mod fatia;
+mod gerador;
 pub mod grande;
 pub mod modulos;
 pub mod observar;
@@ -525,6 +526,11 @@ pub struct Vm {
     /// Quando a máquina foi criada (para `tempo.milissegundos`).
     pub inicio: relogio::Instante,
     embutidas: Vec<Rc<ClasseRt>>,
+    /// Classe dos objetos que uma chamada de gerador devolve (criada no
+    /// primeiro gerador).
+    classe_gerador: Option<Rc<ClasseRt>>,
+    /// Onde o gerador que acabou de `produzir` parou.
+    pausa: Option<gerador::Pausa>,
     proximo_id: u64,
     /// Erros da máquina que viraram objetos (para `relançar` mostrar o erro original).
     erros_originais: Vec<(Rc<Objeto>, ErroExec)>,
@@ -638,6 +644,8 @@ impl Vm {
             permitir_ffi: false,
             inicio: relogio::Instante::now(),
             embutidas: Vec::new(),
+            classe_gerador: None,
+            pausa: None,
             proximo_id: 0,
             erros_originais: Vec::new(),
             observador: None,
@@ -883,7 +891,9 @@ impl Vm {
                 self.pilha.extend_from_slice(args);
                 let profundidade = self.quadros.len();
                 self.entrar(c, args.len())?;
-                self.laco(profundidade)?;
+                if self.quadros.len() > profundidade {
+                    self.laco(profundidade)?;
+                }
                 Ok(self.pilha.pop().unwrap_or(Valor::Nulo))
             }
             Valor::Memo(m) => {
@@ -958,6 +968,13 @@ impl Vm {
             self.pilha.push(Valor::Nulo);
         }
         self.contadores.chamadas += 1;
+        if matches!(c.proto.codigo.first(), Some(Op::Gerador)) {
+            let locais = self.pilha.split_off(base);
+            self.pilha.pop();
+            let g = self.novo_gerador(c, locais);
+            self.pilha.push(g);
+            return Ok(());
+        }
         self.quadros.push(Quadro {
             closure: c,
             ip: 0,
@@ -2260,6 +2277,12 @@ impl Vm {
                         return Ok(());
                     }
                     restaurar!();
+                }
+                Op::Gerador => {}
+                Op::Produzir => {
+                    let v = self.pop();
+                    self.pausar_gerador(ip, v);
+                    return Ok(());
                 }
                 Op::SePadrao(slot, d) => {
                     if !matches!(self.pilha[base + slot as usize], Valor::Ausente) {

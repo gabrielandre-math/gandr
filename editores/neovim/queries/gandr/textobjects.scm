@@ -175,6 +175,9 @@
 (instrucao_retorna
   valor: (_)? @return.inner) @return.outer
 
+(instrucao_produzir
+  valor: (_) @return.inner) @return.outer
+
 (comentario) @comment.outer
 
 ; Testes (arquivos *.teste.gandr): funções marcadas com @teste.

@@ -38,6 +38,7 @@ Nomes com acento continuam iguais (`média`, `ação`), porque Python 3 e JavaSc
 | `escolha` com valores, faixas, tuplas, registros, variantes e guardas | cadeia de `if` com `gandr.é_variante` e testes de tipo | cadeia de `if` |
 | funções com parâmetros padrão, nomeados e variádicos | `def f(a, b=10, *resto)`; nomeados viram argumentos por nome | parâmetros na ordem certa; nomeados são reordenados na chamada |
 | argumentos espalhados `f(...v)` | `f(*v)` | `f(...v)` |
+| gerador com `produzir` | `yield`, com `@gandr.gerador` na função (dá `temPróximo()`, `próximo()` e `iterador()`) | `return gandr.gerador(function* () { ... yield ... }.call(this))` |
 | funções anônimas e closures | `lambda` ou função interna com `nonlocal` | funções de seta |
 | `memorizar` | `gandr.memorizar` | `gandr.memorizar` |
 | vetores, dicionários, conjuntos, tuplas | `list`, `gandr.Dicionario`, `gandr.Conjunto`, `tuple` | `Array`, `gandr.Dicionario`, `gandr.Conjunto`, `gandr.Tupla` |
@@ -84,6 +85,7 @@ Os nomes com acento continuam iguais nos arquivos traduzidos (`média`, `Termôm
 | `escolha` com valores, faixas, registros e variantes | cadeia de `if` com `instanceof` e os campos tirados do registro |
 | funções, parâmetros padrão, nomeados e variádicos | métodos `static`; a chamada recebe os argumentos na ordem dos parâmetros, com o valor padrão no lugar do que faltou; o variádico vira `List` |
 | argumentos espalhados `f(...v)` | uma cópia da lista vai no lugar do variádico (`new ArrayList<>(v)`); para as funções da biblioteca, um vetor (`v.toArray(...)`) |
+| gerador com `produzir` | `return new Gerador<>(_saida -> { ... _saida.produzir(x); ... })`: o corpo roda numa linha de execução virtual (Java 21) que entrega um item por pedido; erros voltam para quem pediu; o parâmetro que o corpo muda ganha uma cópia (`nAqui`) |
 | funções anônimas e closures | lambdas (`Function`, `BiFunction`, `Supplier`... e `Funcao3`, `Funcao4` do apoio) |
 | `memorizar` | a função guarda os resultados num `HashMap` |
 | vetores, dicionários, conjuntos, tuplas | `ArrayList`, `LinkedHashMap`, `LinkedHashSet` (a ordem de inserção continua), `Tupla2`... `Tupla6` |

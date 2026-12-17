@@ -248,6 +248,67 @@ escreva("decolar!");
 5 4 3 2 1 decolar!
 ```
 
+**Geradores.** Escrever a classe do iterador só para contar de 5 a 1 dá
+trabalho. Uma função com `produzir` faz o mesmo: cada `produzir` entrega um
+item ao `para cada` e pausa a função ali; o laço pede o próximo e a função
+continua de onde parou, com as variáveis como estavam. O tipo de retorno é
+`Iterável<T>`:
+
+```gandr
+função contagemRegressiva(início: inteiro): Iterável<inteiro> {
+    var atual = início;
+    enquanto atual > 0 {
+        produzir atual;
+        atual -= 1;
+    }
+}
+
+para cada n em contagemRegressiva(5) {
+    escreva(n, fim: " ");
+}
+escreva("decolar!");
+```
+
+```saida
+5 4 3 2 1 decolar!
+```
+
+A função só roda quando alguém pede um item, então um gerador pode não ter
+fim: o laço que o percorre decide quando parar. Fora do `para cada`, o
+`iterador()` do gerador dá `temPróximo()` e `próximo()`:
+
+```gandr
+função naturais(): Iterável<inteiro> {
+    var n = 1;
+    enquanto n > 0 {
+        produzir n;
+        n += 1;
+    }
+}
+
+var soma = 0;
+para cada n em naturais() {
+    se n > 100 { sustar; }
+    soma += n;
+}
+escreva(soma);
+
+var it = naturais().iterador();
+escreva(it.próximo(), it.próximo(), it.temPróximo());
+```
+
+```saida
+5050
+1 2 verdadeiro
+```
+
+Dentro de um gerador, `retorna;` encerra os itens (sem valor), e um erro no
+meio sai no `para cada` que pediu o item. Um método também pode produzir: o
+capítulo 26 percorre uma árvore assim, sem montar um vetor no meio do
+caminho. Pedir `próximo()` depois do último
+item é o erro `E3091`. Geradores fazem parte do nível POO. Na tradução, eles
+viram `yield` no Python, `function*` no JavaScript e um `Gerador<T>` no Java.
+
 ## 18.5 Interface ou classe abstrata
 
 | | Interface | Classe abstrata |

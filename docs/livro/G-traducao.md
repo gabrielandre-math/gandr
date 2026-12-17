@@ -278,6 +278,11 @@ antes de traduzir.
   erro que o Gandr mostraria antes de rodar só aparece quando a linha
   executa (ou nunca). O Java verifica, como o Gandr: os tipos que você
   escreveu (e os que o Gandr deduziu) aparecem no código traduzido.
+- **Geradores.** A função com `produzir` vira `yield` no Python e
+  `function*` no JavaScript, os geradores das duas linguagens. O Java não
+  tem gerador: o corpo vira uma função anônima dentro de um `Gerador<T>`,
+  que roda numa linha de execução virtual e para a cada `_saida.produzir(x)`
+  até o próximo pedido. A saída é a mesma; o custo de cada item é maior.
 - **Caractere.** No Java, `caractere` vira `char`, que guarda uma unidade
   de 16 bits: um emoji não cabe num `char`.
 - **Recursos do ambiente de ensino** (`medir`, `contar operações`,

@@ -384,6 +384,10 @@
         },
         {
           "type": "SYMBOL",
+          "name": "instrucao_produzir"
+        },
+        {
+          "type": "SYMBOL",
           "name": "instrucao_sustar"
         },
         {
@@ -2942,6 +2946,23 @@
               "type": "BLANK"
             }
           ]
+        }
+      ]
+    },
+    "instrucao_produzir": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "STRING",
+          "value": "produzir"
+        },
+        {
+          "type": "FIELD",
+          "name": "valor",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_expressao"
+          }
         }
       ]
     },

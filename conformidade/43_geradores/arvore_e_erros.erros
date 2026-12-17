@@ -1,0 +1,9 @@
+erro[E3091]: o gerador já entregou todos os itens
+  --> arvore_e_erros.gandr:46:9
+   |
+46 | escreva(g.próximo());
+   |         ^^^^^^^^^^^ o erro aconteceu aqui
+   |
+   = sugestão: confira com `temPróximo()` antes de pedir `próximo()`, ou percorra com `para cada`
+   = saiba mais: gandr explicar E3091
+

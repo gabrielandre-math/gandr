@@ -259,6 +259,7 @@
 
 [
   "retorna"
+  "produzir"
 ] @keyword
 
 "função" @keyword

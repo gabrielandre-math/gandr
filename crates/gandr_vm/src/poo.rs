@@ -826,6 +826,11 @@ impl Vm {
         nome: &str,
         args: Vec<Valor>,
     ) -> Resultado<Valor> {
+        if let Some(n) = self.gerador_de(o) {
+            if let Some(r) = self.metodo_gerador(o, &n, nome) {
+                return r;
+            }
+        }
         let c = &o.classe;
         Ok(match nome {
             "com" if c.tipo == 2 => {
@@ -974,6 +979,9 @@ impl Vm {
     /// Iterador para `para cada` sobre um objeto.
     pub(crate) fn iterador_objeto(&mut self, v: Valor) -> Resultado<Iterador> {
         let Valor::Objeto(o) = &v else { unreachable!() };
+        if self.gerador_de(o).is_some() {
+            return Ok(Iterador::Objeto(v.clone()));
+        }
         if let Some(f) = metodo_flex(o, "iterador") {
             let it = self.chamar(&f, std::slice::from_ref(&v))?;
             return match &it {
@@ -998,6 +1006,9 @@ impl Vm {
         let Valor::Objeto(o) = it else {
             return Ok(None);
         };
+        if let Some(n) = self.gerador_de(o) {
+            return self.gerador_proximo(&n);
+        }
         let tem = metodo_flex(o, "temPróximo")
             .ok_or_else(|| erro_membro(&o.classe.nome, "temPróximo"))?;
         let prox =

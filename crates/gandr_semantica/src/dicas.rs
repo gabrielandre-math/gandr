@@ -211,6 +211,7 @@ fn partes(i: &Instr) -> (Vec<&Expr>, Vec<&[Instr]>) {
             (es, bs)
         }
         InstrK::Retorna(e) => (e.iter().collect(), vec![]),
+        InstrK::Produzir(e) => (vec![e], vec![]),
         InstrK::SustarValor { valor, .. } => (vec![valor], vec![]),
         InstrK::Assercao { cond, mensagem } => {
             let mut es = vec![cond];
@@ -333,6 +334,19 @@ pub(crate) fn sem_retorno_com_valor(f: &Funcao) -> bool {
         && !algum_expr(&b.instrucoes, false, |e| {
             matches!(e.tipo, ExprK::Laco { .. })
         })
+}
+
+/// O corpo da função (sem contar as funções de dentro) tem `produzir`: a
+/// função é um gerador.
+pub fn tem_produzir(f: &Funcao) -> bool {
+    let CorpoFuncao::Bloco(b) = &f.corpo else {
+        return false;
+    };
+    let mut achou = false;
+    cada_instr(&b.instrucoes, &mut |i| {
+        achou |= matches!(i.tipo, InstrK::Produzir(_))
+    });
+    achou
 }
 
 fn algum_expr(b: &[Instr], funcoes: bool, mut p: impl FnMut(&Expr) -> bool) -> bool {

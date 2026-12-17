@@ -369,6 +369,7 @@ impl Achador {
                     self.expr(e);
                 }
             }
+            InstrK::Produzir(e) => self.expr(e),
             InstrK::Assercao { cond, mensagem } => {
                 self.expr(cond);
                 if let Some(m) = mensagem {

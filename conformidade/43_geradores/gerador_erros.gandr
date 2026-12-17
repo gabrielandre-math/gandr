@@ -1,0 +1,15 @@
+#nível poo
+função a(): inteiro {
+    produzir 1;
+}
+
+função b(): Iterável<texto> {
+    produzir 2;
+}
+
+função c(): Iterável<inteiro> {
+    produzir 1;
+    retorna 5;
+}
+
+escreva(a());

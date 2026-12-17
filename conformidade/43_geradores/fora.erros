@@ -1,0 +1,9 @@
+erro[E1006]: `produzir` fora de uma função
+ --> fora.gandr:1:1
+  |
+1 | produzir 1;
+  | ^^^^^^^^ só uma função ou um método pode produzir itens
+  |
+  = sugestão: escreva uma função que devolve `Iterável<T>` e use `produzir` dentro dela
+  = saiba mais: gandr explicar E1006
+

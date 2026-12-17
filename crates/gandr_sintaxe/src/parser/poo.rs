@@ -37,6 +37,22 @@ impl<'a> Parser<'a> {
                     span: self.desde(inicio),
                 })
             }
+            "produzir" => {
+                let s = self.pular();
+                if self.em_medir > 0 || self.em_funcao == 0 {
+                    self.diags.push(
+                        Diagnostico::erro("E1006", "`produzir` fora de uma função")
+                            .em(s, "só uma função ou um método pode produzir itens")
+                            .sugerindo("escreva uma função que devolve `Iterável<T>` e use `produzir` dentro dela"),
+                    );
+                }
+                let valor = self.expressao()?;
+                self.fim_instrucao()?;
+                Ok(Instr {
+                    tipo: InstrK::Produzir(valor),
+                    span: self.desde(inicio),
+                })
+            }
             "estatico"
                 if [
                     "classe",

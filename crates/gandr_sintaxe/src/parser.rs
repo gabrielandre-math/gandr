@@ -3595,7 +3595,9 @@ mod testes {
 
     #[test]
     fn reservadas_futuras() {
-        assert_eq!(codigos("x = produzir"), vec!["E1008"]);
+        assert_eq!(codigos("x = assincrona"), vec!["E1008"]);
+        assert_eq!(codigos("produzir 1;"), vec!["E1006"]);
+        assert!(codigos("função f(): Iterável<inteiro> { produzir 1; }").is_empty());
         assert!(codigos("var t = tarefa f(1);\nvar r = aguardar t;").is_empty());
         assert!(codigos("paralelo para cada x em v { escreva(x); }").is_empty());
         assert!(codigos("var x = rot: paralelo para cada y em v { sustar y; };").is_empty());

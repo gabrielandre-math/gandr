@@ -259,6 +259,7 @@
 
 [
   "retorna"
+  "produzir"
 ] @keyword.return
 
 "função" @keyword.function

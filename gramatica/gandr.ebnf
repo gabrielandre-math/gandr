@@ -24,6 +24,7 @@ param           = IDENT [ ":" tipo ] [ "=" expressao ] ;
 
 instrucao       = se | enquanto | fazer | repita | para | escolha | rotulado
                 | "retorna" [ expressao ] fim
+                | "produzir" expressao fim
                 | "sustar" [ IDENT ] fim
                 | ( "continua" | "continuar" ) [ IDENT ] fim
                 | "asserção" expressao [ "," expressao ] fim

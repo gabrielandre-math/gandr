@@ -27,7 +27,7 @@ pub const MAGICA: &[u8; 4] = b"GDRB";
 
 /// Versão do formato. Suba sempre que a tabela de instruções ou os campos
 /// gravados mudarem.
-pub const VERSAO_FORMATO: u32 = 3;
+pub const VERSAO_FORMATO: u32 = 4;
 
 /// Problema ao ler bytes que deveriam ser bytecode.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -448,6 +448,8 @@ codec_ops! {
     97 => ChamaConstrutor(a: u32, b: u8);
     98 => ConfereFaixa(a: u8, b: u8);
     99 => Espalha;
+    100 => Gerador;
+    101 => Produzir;
 }
 
 fn gravar_constante(e: &mut Escritor, c: &Constante) {

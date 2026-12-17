@@ -153,6 +153,7 @@ pub enum TipoSintaxe {
     ComandoPara,
     ComandoEscolha,
     ComandoRetorna,
+    ComandoProduzir,
     ComandoSustar,
     ComandoContinua,
     ComandoAssercao,
@@ -397,6 +398,7 @@ impl TipoSintaxe {
             }
             InstrK::Escolha { .. } => T::ComandoEscolha,
             InstrK::Retorna(_) => T::ComandoRetorna,
+            InstrK::Produzir(_) => T::ComandoProduzir,
             InstrK::Sustar(_) | InstrK::SustarValor { .. } => T::ComandoSustar,
             InstrK::ApelidoTipo { .. } => T::DeclApelido,
             InstrK::Externo(_) => T::DeclExterno,
