@@ -50,6 +50,19 @@ impl<'c> Verificador<'c> {
             .map(|x| metodo_subst(x, &m))
     }
 
+    /// Todas as versões do método (sobrecarga), já com os tipos de `r`.
+    pub(super) fn achar_versoes(&self, r: &RefClasse, nome: &str) -> Vec<InfoMetodo> {
+        let Some(info) = self.ctx.classes.get(r.id as usize) else {
+            return Vec::new();
+        };
+        let m = mapa(&info.genericos, &r.args);
+        info.metodos
+            .iter()
+            .filter(|x| x.nome == nome)
+            .map(|x| metodo_subst(x, &m))
+            .collect()
+    }
+
     fn achar_campo(&self, r: &RefClasse, nome: &str) -> Option<InfoCampo> {
         let info = self.ctx.classes.get(r.id as usize)?;
         let m = mapa(&info.genericos, &r.args);
@@ -455,7 +468,24 @@ impl<'c> Verificador<'c> {
     ) -> Tipo {
         let info = self.ctx.classes[c as usize].clone();
         let nome = info.nome.clone();
-        match &info.construtor {
+        let versoes: Vec<InfoMetodo> = info
+            .construtor
+            .iter()
+            .chain(info.outros_construtores.iter())
+            .cloned()
+            .collect();
+        let escolhido = if versoes.len() > 1 {
+            match self.escolher_versao(e, versoes, args, &nome, span) {
+                Some(v) => Some(v),
+                None => {
+                    self.checar_restricoes(&m, span);
+                    return Tipo::Erro;
+                }
+            }
+        } else {
+            info.construtor.clone()
+        };
+        match &escolhido {
             Some(ctor) => {
                 if !self.pode_ver(ctor.dona, ctor.vis) {
                     let d = Diagnostico::erro(
@@ -686,7 +716,22 @@ impl<'c> Verificador<'c> {
                 .em(span, "fora do construtor");
                 self.erro(d);
             }
-            let s = match &pai_info.construtor {
+            let versoes: Vec<InfoMetodo> = pai_info
+                .construtor
+                .iter()
+                .chain(pai_info.outros_construtores.iter())
+                .cloned()
+                .collect();
+            let exibido = format!("{}.construtor", pai_info.nome);
+            let escolhido = if versoes.len() > 1 {
+                match self.escolher_versao(e, versoes, args, &exibido, span) {
+                    Some(v) => Some(v),
+                    None => return Tipo::Vazio,
+                }
+            } else {
+                pai_info.construtor.clone()
+            };
+            let s = match &escolhido {
                 Some(c) => sig_subst(&c.sig, &m),
                 None => Assinatura {
                     params: Vec::new(),
@@ -697,7 +742,16 @@ impl<'c> Verificador<'c> {
             self.verificar_args(e, &s, args, &format!("{}.construtor", pai_info.nome));
             return Tipo::Vazio;
         }
-        match self.achar_metodo(&r, nome) {
+        let versoes = self.achar_versoes(&r, nome);
+        let escolhido = if versoes.len() > 1 {
+            match self.escolher_versao(e, versoes, args, nome, span) {
+                Some(v) => Some(v),
+                None => return Tipo::Erro,
+            }
+        } else {
+            versoes.into_iter().next()
+        };
+        match escolhido {
             Some(mt) => {
                 if mt.abstrato {
                     let d = Diagnostico::erro(
@@ -836,7 +890,11 @@ impl<'c> Verificador<'c> {
         args: &[Arg],
     ) -> Tipo {
         let info = self.ctx.classes[r.id as usize].clone();
-        if let Some(mt) = self.achar_metodo(r, nome) {
+        let versoes = self.achar_versoes(r, nome);
+        if !versoes.is_empty() {
+            let Some(mt) = self.escolher_versao(e, versoes, args, nome, span) else {
+                return Tipo::Erro;
+            };
             if !self.pode_ver(mt.dona, mt.vis) {
                 self.erro_visibilidade(nome, mt.dona, mt.vis, span);
             }
@@ -976,12 +1034,16 @@ impl<'c> Verificador<'c> {
         args: &[Arg],
     ) -> Tipo {
         let info = self.ctx.classes[r.id as usize].clone();
-        if let Some(mt) = info
+        let versoes: Vec<InfoMetodo> = info
             .metodos_estaticos
             .iter()
-            .find(|m| m.nome == nome)
+            .filter(|m| m.nome == nome)
             .cloned()
-        {
+            .collect();
+        if !versoes.is_empty() {
+            let Some(mt) = self.escolher_versao(e, versoes, args, nome, span) else {
+                return Tipo::Erro;
+            };
             if !self.pode_ver(mt.dona, mt.vis) {
                 self.erro_visibilidade(nome, mt.dona, mt.vis, span);
             }

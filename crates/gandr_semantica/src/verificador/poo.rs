@@ -42,6 +42,9 @@ pub struct InfoMetodo {
     pub span: Span,
     /// Parâmetros de tipo do próprio método.
     pub genericos: Vec<u32>,
+    /// Nome do método na máquina: o próprio nome, ou o nome com os tipos dos
+    /// parâmetros (`area(real)`) nas outras versões de um método sobrecarregado.
+    pub interno: String,
 }
 
 #[derive(Debug, Clone)]
@@ -84,6 +87,8 @@ pub struct InfoClasse {
     pub metodos: Vec<InfoMetodo>,
     pub metodos_estaticos: Vec<InfoMetodo>,
     pub construtor: Option<InfoMetodo>,
+    /// Outras versões do construtor (sobrecarga), com o nome interno de cada uma.
+    pub outros_construtores: Vec<InfoMetodo>,
     pub obter: Vec<InfoMetodo>,
     pub definir: Vec<InfoMetodo>,
     pub variantes: Vec<InfoVariante>,
@@ -304,6 +309,7 @@ impl Contexto {
             metodos: Vec::new(),
             metodos_estaticos: Vec::new(),
             construtor: None,
+            outros_construtores: Vec::new(),
             obter: Vec::new(),
             definir: Vec::new(),
             variantes: Vec::new(),
@@ -326,6 +332,7 @@ impl Contexto {
             obsoleto: None,
             span: sem_span(),
             genericos: Vec::new(),
+            interno: nome.into(),
         }
     }
 
@@ -969,6 +976,7 @@ impl<'c> Verificador<'c> {
                 metodos: Vec::new(),
                 metodos_estaticos: Vec::new(),
                 construtor: None,
+                outros_construtores: Vec::new(),
                 obter: Vec::new(),
                 definir: Vec::new(),
                 variantes: Vec::new(),
@@ -1156,6 +1164,11 @@ impl<'c> Verificador<'c> {
                     info.obter = pai.obter.iter().map(|x| metodo_subst(x, &m)).collect();
                     info.definir = pai.definir.iter().map(|x| metodo_subst(x, &m)).collect();
                     info.construtor = pai.construtor.as_ref().map(|x| metodo_subst(x, &m));
+                    info.outros_construtores = pai
+                        .outros_construtores
+                        .iter()
+                        .map(|x| metodo_subst(x, &m))
+                        .collect();
                     info.eh_erro = pai.eh_erro;
                     // membros estáticos herdados (continuam pertencendo à mãe)
                     info.estaticos = pai.estaticos.clone();
@@ -1302,7 +1315,12 @@ impl<'c> Verificador<'c> {
                 let m = mapa(&iinfo.genericos, &conv.args);
                 for mt in &iinfo.metodos {
                     let mt = metodo_subst(mt, &m);
-                    match info.metodos.iter().find(|x| x.nome == mt.nome) {
+                    let achado = info
+                        .metodos
+                        .iter()
+                        .find(|x| x.nome == mt.nome && mesmos_tipos(&x.sig, &mt.sig))
+                        .or_else(|| info.metodos.iter().find(|x| x.nome == mt.nome));
+                    match achado {
                         Some(proprio) => {
                             let (pd, md) = (proprio.dona, mt.dona);
                             let duas_interfaces = pd != idx
@@ -1400,21 +1418,29 @@ impl<'c> Verificador<'c> {
             ));
         }
         // ---- construtor e super
-        if let (Some(r), Some(f)) = (
-            &info.pai,
-            c.membros.iter().find_map(|m| match &m.k {
+        let construtores: Vec<Rc<Funcao>> = c
+            .membros
+            .iter()
+            .filter_map(|m| match &m.k {
                 MembroK::Metodo {
                     tipo: TipoMetodo::Construtor,
                     funcao,
                     ..
                 } => Some(funcao.clone()),
                 _ => None,
-            }),
-        ) {
+            })
+            .collect();
+        for f in construtores {
+            let Some(r) = &info.pai else { break };
             let pai = &self.ctx.classes[r.id as usize];
             let pai_nome = pai.nome.clone();
             let pai_global = pai.global;
             let pai_ctor = pai.construtor.clone();
+            // com sobrecarga, a versão sem parâmetros obrigatórios é a chamada sozinha
+            let sem_obrigatorios = std::iter::once(pai.construtor.clone())
+                .flatten()
+                .chain(pai.outros_construtores.iter().cloned())
+                .find(|m| m.sig.params.iter().all(|p| p.opcional));
             let chama_super = match &f.corpo {
                 CorpoFuncao::Bloco(b) => b.instrucoes.iter().any(chama_super_construtor),
                 _ => false,
@@ -1428,7 +1454,12 @@ impl<'c> Verificador<'c> {
                         .filter(|p| !p.opcional)
                         .map(|p| p.nome.clone())
                         .collect();
-                    if obrigatorios.is_empty() {
+                    if let Some(m) = sem_obrigatorios {
+                        if m.interno != "construtor" {
+                            self.a.super_implicito_nome.insert(f.id, m.interno.clone());
+                        }
+                        self.a.super_implicito.insert(f.id, pai_global);
+                    } else if obrigatorios.is_empty() {
                         self.a.super_implicito.insert(f.id, pai_global);
                     } else {
                         let d = Diagnostico::erro(
@@ -1708,7 +1739,7 @@ impl<'c> Verificador<'c> {
         }
         let interface = info.tipo == TipoClasse::Interface;
         let abstrato = mb.abstrato || (interface && sem_corpo);
-        let im = InfoMetodo {
+        let mut im = InfoMetodo {
             nome: nome.clone(),
             sig: publica,
             vis: mb.visibilidade,
@@ -1718,6 +1749,7 @@ impl<'c> Verificador<'c> {
             obsoleto,
             span,
             genericos: self.ids_genericos(f.id),
+            interno: nome.clone(),
         };
         if abstrato && !interface && !info.abstrata {
             let d = Diagnostico::erro(
@@ -1760,12 +1792,32 @@ impl<'c> Verificador<'c> {
                     self.erro(d);
                 }
                 if info.construtor.as_ref().map(|c| c.dona) == Some(idx) {
-                    let d = Diagnostico::erro("E2102", "a classe já tem um construtor")
+                    // sobrecarga: outra versão do construtor da própria classe
+                    let igual = info
+                        .construtor
+                        .iter()
+                        .chain(info.outros_construtores.iter())
+                        .find(|c| c.dona == idx && mesmos_tipos(&c.sig, &im.sig))
+                        .map(|c| c.span);
+                    if let Some(sp) = igual {
+                        let d = Diagnostico::erro(
+                            "E2102",
+                            "a classe já tem um construtor com esses tipos de parâmetro",
+                        )
                         .em(span, "segundo construtor")
-                        .explicando("o Gandr não tem sobrecarga: use parâmetros com valor padrão");
-                    self.erro(d);
+                        .tambem(sp, "primeiro construtor")
+                        .explicando("as versões de um construtor precisam diferir na quantidade ou nos tipos dos parâmetros");
+                        self.erro(d);
+                    } else {
+                        im.interno = interno_sobrecarga("construtor", &im.sig);
+                        self.a.metodos_internos.insert(f.id, im.interno.clone());
+                        info.outros_construtores.push(im);
+                    }
+                } else {
+                    // o primeiro construtor próprio esconde os herdados
+                    info.construtor = Some(im);
+                    info.outros_construtores.clear();
                 }
-                info.construtor = Some(im);
             }
             TipoMetodo::Obter => {
                 info.obter.retain(|x| x.nome != nome);
@@ -1785,37 +1837,56 @@ impl<'c> Verificador<'c> {
             }
             TipoMetodo::Normal | TipoMetodo::Operador => {
                 if mb.estatico {
-                    if info
+                    let proprios: Vec<InfoMetodo> = info
                         .metodos_estaticos
                         .iter()
-                        .any(|x| x.nome == nome && x.dona == idx)
-                    {
-                        let d = Diagnostico::erro("E2102", format!("o método `{nome}` já foi declarado"))
-                            .em(span, "de novo")
-                            .explicando("o Gandr não tem sobrecarga de métodos: use outro nome ou parâmetros com valor padrão");
-                        self.erro(d);
+                        .filter(|x| x.nome == nome && x.dona == idx)
+                        .cloned()
+                        .collect();
+                    if let Some(p) = proprios.iter().find(|x| mesmos_tipos(&x.sig, &im.sig)) {
+                        self.erro(repetido(&nome, span, p.span));
+                        return;
                     }
-                    // um estático com o mesmo nome esconde o da mãe
-                    info.metodos_estaticos.retain(|x| x.nome != nome);
+                    if proprios.is_empty() {
+                        // um estático com o mesmo nome esconde o da mãe
+                        info.metodos_estaticos.retain(|x| x.nome != nome);
+                    } else {
+                        im.interno = interno_sobrecarga(&nome, &im.sig);
+                        self.a.metodos_internos.insert(f.id, im.interno.clone());
+                    }
                     info.metodos_estaticos.push(im);
                     return;
                 }
-                if let Some(proprio) = info
+                let proprios: Vec<InfoMetodo> = info
                     .metodos
                     .iter()
-                    .find(|x| x.nome == nome && x.dona == idx)
-                {
-                    let d = Diagnostico::erro("E2102", format!("o método `{nome}` já foi declarado"))
-                        .em(span, "de novo")
-                        .tambem(proprio.span, "primeira declaração")
-                        .explicando("o Gandr não tem sobrecarga de métodos: use outro nome ou parâmetros com valor padrão");
-                    self.erro(d);
+                    .filter(|x| x.nome == nome && x.dona == idx)
+                    .cloned()
+                    .collect();
+                if let Some(p) = proprios.iter().find(|x| mesmos_tipos(&x.sig, &im.sig)) {
+                    self.erro(repetido(&nome, span, p.span));
                     return;
                 }
                 if tipo == TipoMetodo::Operador {
                     self.conferir_operador(&nome, &im, span);
                 }
-                let herdado = herdados.iter().find(|x| x.nome == nome).cloned();
+                let herdados_nome: Vec<InfoMetodo> = herdados
+                    .iter()
+                    .filter(|x| x.nome == nome)
+                    .cloned()
+                    .collect();
+                let das_interfaces = self.metodos_das_interfaces(info, &nome);
+                // a versão herdada com os mesmos tipos é redefinida; com tipos
+                // diferentes, o método novo é outra versão (sobrecarga), salvo
+                // quando `@sobrescreve` pede a redefinição da única versão herdada
+                let herdado = herdados_nome
+                    .iter()
+                    .find(|x| mesmos_tipos(&x.sig, &im.sig))
+                    .cloned()
+                    .or_else(|| {
+                        (proprios.is_empty() && herdados_nome.len() == 1 && sobrescreve.is_some())
+                            .then(|| herdados_nome[0].clone())
+                    });
                 match herdado {
                     Some(h) => {
                         let de_classe =
@@ -1843,10 +1914,33 @@ impl<'c> Verificador<'c> {
                         }
                         let dona = self.ctx.classes[h.dona as usize].nome.clone();
                         self.compatibilidade(&im, &h, &dona);
-                        info.metodos.retain(|x| x.nome != nome);
+                        im.interno = h.interno.clone();
+                        info.metodos
+                            .retain(|x| !(x.nome == nome && x.interno == h.interno));
                     }
                     None => {
-                        if let Some(sp) = sobrescreve {
+                        if let Some(i) = das_interfaces
+                            .iter()
+                            .find(|x| mesmos_tipos(&x.sig, &im.sig))
+                        {
+                            im.interno = i.interno.clone();
+                        } else if proprios
+                            .iter()
+                            .chain(herdados_nome.iter())
+                            .chain(das_interfaces.iter())
+                            .any(|x| x.interno == nome)
+                        {
+                            im.interno = interno_sobrecarga(&nome, &im.sig);
+                        }
+                        if let (Some(sp), false) = (sobrescreve, herdados_nome.is_empty()) {
+                            let d = Diagnostico::erro(
+                                "E2034",
+                                format!("`@sobrescreve` em `{nome}`, mas nenhuma versão herdada tem esses tipos de parâmetro"),
+                            )
+                            .em(sp, "nada para sobrescrever")
+                            .explicando("sem `@sobrescreve`, o método vira mais uma versão (sobrecarga)");
+                            self.erro(d);
+                        } else if let Some(sp) = sobrescreve {
                             let nas_interfaces = info.interfaces.iter().any(|r| {
                                 self.ctx.ancestrais(r.id).iter().any(|a| {
                                     self.ctx.classes[*a as usize]
@@ -1875,9 +1969,28 @@ impl<'c> Verificador<'c> {
                         }
                     }
                 }
+                if im.interno != nome {
+                    self.a.metodos_internos.insert(f.id, im.interno.clone());
+                }
                 info.metodos.push(im);
             }
         }
+    }
+
+    /// Métodos com esse nome nas interfaces da classe (com os genéricos trocados).
+    fn metodos_das_interfaces(&self, info: &InfoClasse, nome: &str) -> Vec<InfoMetodo> {
+        let mut v = Vec::new();
+        for r in &info.interfaces {
+            for anc in self.ctx.ancestrais(r.id) {
+                let conv = self.ctx.converter(r, anc).unwrap_or(r.clone());
+                let iinfo = &self.ctx.classes[anc as usize];
+                let m = mapa(&iinfo.genericos, &conv.args);
+                for mt in iinfo.metodos.iter().filter(|x| x.nome == nome) {
+                    v.push(metodo_subst(mt, &m));
+                }
+            }
+        }
+        v
     }
 
     fn conferir_operador(&mut self, nome: &str, im: &InfoMetodo, span: Span) {
@@ -2085,6 +2198,7 @@ impl<'c> Verificador<'c> {
                     obsoleto: None,
                     span: nome.span,
                     genericos: self.ids_genericos(f.id),
+                    interno: nome.nome.clone(),
                 },
                 global: g,
                 modulo: self.ctx.modulo_atual.clone(),
@@ -2810,4 +2924,31 @@ pub(super) fn chama_super_construtor(i: &Instr) -> bool {
         ),
         _ => false,
     }
+}
+
+/// Os parâmetros das duas assinaturas têm os mesmos tipos, na mesma ordem.
+pub(super) fn mesmos_tipos(a: &Assinatura, b: &Assinatura) -> bool {
+    a.params.len() == b.params.len()
+        && a.params
+            .iter()
+            .zip(&b.params)
+            .all(|(x, y)| x.tipo == y.tipo)
+}
+
+/// Nome de uma versão extra de um método sobrecarregado na máquina: `area(real)`.
+pub(super) fn interno_sobrecarga(nome: &str, sig: &Assinatura) -> String {
+    let tipos: Vec<String> = sig.params.iter().map(|p| p.tipo.to_string()).collect();
+    format!("{nome}({})", tipos.join(", "))
+}
+
+fn repetido(nome: &str, span: Span, primeiro: Span) -> Diagnostico {
+    Diagnostico::erro(
+        "E2102",
+        format!("o método `{nome}` já foi declarado com esses tipos de parâmetro"),
+    )
+    .em(span, "de novo")
+    .tambem(primeiro, "primeira declaração")
+    .explicando(
+        "as versões de um método precisam diferir na quantidade ou nos tipos dos parâmetros",
+    )
 }

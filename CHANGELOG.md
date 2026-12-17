@@ -2,6 +2,17 @@
 
 Cada versão também tem as suas notas em `docs/lancamentos/`, que viram o texto do lançamento no GitHub quando a etiqueta é enviada.
 
+## Próxima versão
+
+### Linguagem
+
+- **Ponto e vírgula obrigatório** no fim das instruções, como em C# e Java. Sem ele o erro é E1011, e a lâmpada do editor põe o `;` no lugar. `gandr migrar` acrescenta os que faltam em todos os arquivos de uma vez (`--verificar` para a CI, `--mostrar` para ver antes). O modo interativo continua aceitando sem.
+- **Sobrecarga de métodos e construtores.** Uma classe pode ter várias versões de um método, de um método estático ou do construtor, com tipos de parâmetro diferentes. A versão é escolhida na verificação pela que pede menos conversões, como em C#; a chamada ambígua dá E2103, a que nenhuma versão aceita dá E2104, e duas versões com os mesmos tipos dão E2102. `@sobrescreve` sobrescreve a versão de mesmos tipos, e as interfaces podem exigir várias versões.
+
+### IDE
+
+- A ajuda de assinatura mostra todas as versões de um método ou construtor sobrecarregado e destaca a que serve para o que já foi digitado; o completar mostra um item por nome com a contagem de versões; ir para a definição e ir para a implementação levam à versão escolhida.
+
 ## 1.0.0 (17 de dezembro de 2026)
 
 A versão 1.0 fecha a fase 3 do roteiro, que o plano marcou como a 1.0, e traz junto tudo o que entrou depois da 0.2.0: as ferramentas de ensino, a IDE, o editor no navegador, as Estruturas de Dados, a plataforma de turmas, a compilação nativa e o site. A 0.2.0 tinha só a linguagem e o terminal (`executar`, `verificar`, `repl` e `explicar`).

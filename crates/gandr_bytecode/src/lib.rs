@@ -145,6 +145,9 @@ pub enum Op {
     ChamaMetodoNome(u32, u8),
     /// classe mãe, isto, args... -> resultado da versão da mãe.
     ChamaSuper(u32, u8),
+    /// classe, args... -> objeto criado pela versão do construtor com o nome
+    /// da constante (construtor sobrecarregado: `construtor(real)`).
+    ChamaConstrutor(u32, u8),
     /// objeto -> campo pela posição (campos de variantes no `escolha`).
     CampoObjeto(u16),
     /// valor -> lógico: é a variante de número `n`?
@@ -396,6 +399,7 @@ fn nome_op(op: &Op) -> (&'static str, String) {
         GuardaNome(c) => ("GUARDA_MEMBRO", format!("#{c}")),
         ChamaMetodoNome(c, n) => ("CHAMA_METODO_NOME", format!("#{c} {n}")),
         ChamaSuper(c, n) => ("CHAMA_SUPER", format!("#{c} {n}")),
+        ChamaConstrutor(c, n) => ("CHAMA_CONSTRUTOR", format!("#{c} {n}")),
         CampoObjeto(i) => ("CAMPO_OBJETO", format!("{i}")),
         TestaVariante(i) => ("TESTA_VARIANTE", format!("{i}")),
         EClasse(g) => ("E_CLASSE", format!("{g}")),
@@ -465,7 +469,8 @@ fn desmontar_em(s: &mut String, p: &Proto, nn: &dyn Fn(u32) -> String, nm: &dyn 
             Op::ObtemNome(c)
             | Op::GuardaNome(c)
             | Op::ChamaMetodoNome(c, _)
-            | Op::ChamaSuper(c, _) => match &p.constantes[c as usize] {
+            | Op::ChamaSuper(c, _)
+            | Op::ChamaConstrutor(c, _) => match &p.constantes[c as usize] {
                 Constante::Texto(t) => t.to_string(),
                 _ => String::new(),
             },

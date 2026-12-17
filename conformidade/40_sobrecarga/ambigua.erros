@@ -1,0 +1,10 @@
+erro[E2103]: a chamada serve tanto a `somar(a: inteiro, b: real)` quanto a `somar(a: real, b: inteiro)`, e nenhuma é melhor
+  --> ambigua.gandr:10:22
+   |
+10 | escreva(novo Conta().somar(1, 2));
+   |                      ^^^^^ chamada ambígua
+   |
+   = explicação: os argumentos são (inteiro, inteiro) e casam igualmente bem com as duas versões
+   = sugestão: converta um argumento para o tipo da versão desejada, como `real(x)`
+   = saiba mais: gandr explicar E2103
+

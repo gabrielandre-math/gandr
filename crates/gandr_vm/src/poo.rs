@@ -366,6 +366,17 @@ impl Vm {
 
     /// `Classe(args)`: a pilha tem [classe, args...]. Pode entrar no construtor.
     pub(crate) fn construir(&mut self, c: Rc<ClasseRt>, n: usize) -> Resultado<()> {
+        self.construir_com(c, n, "construtor")
+    }
+
+    /// Como [`Self::construir`], com a versão do construtor pelo nome
+    /// (`construtor(real)` quando ele é sobrecarregado).
+    pub(crate) fn construir_com(
+        &mut self,
+        c: Rc<ClasseRt>,
+        n: usize,
+        construtor: &str,
+    ) -> Resultado<()> {
         let inicio = self.pilha.len() - n - 1;
         match c.tipo {
             1 | 4 => {
@@ -410,7 +421,7 @@ impl Vm {
             self.pilha.push(obj);
             return Ok(());
         }
-        match c.metodos.get("construtor").cloned() {
+        match c.metodos.get(construtor).cloned() {
             Some(Valor::Funcao(f)) => {
                 self.pilha.push(Valor::Funcao(f.clone()));
                 self.pilha.push(obj.clone());

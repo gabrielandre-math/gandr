@@ -946,6 +946,27 @@ function projetoDaPasta(principal) {
   confere(typeof erro.erro === 'string', 'arquivo que não está no projeto responde com erro', erro);
 }
 
+// ----- sobrecarga no servidor de linguagem ---------------------------------------------------
+
+{
+  const p = 'classe Calc {\n    construtor() { }\n    construtor(x: inteiro) { }\n    soma(a: inteiro): inteiro { retorna a; }\n    soma(a: inteiro, b: inteiro): inteiro { retorna a + b; }\n}\nvar c = novo Calc(1);\nescreva(c.soma(1, 2));\nc.soma(2);\n';
+  const proj = { principal: 'p.gandr', arquivos: { 'p.gandr': p } };
+  const em = (linha, coluna) => ({ position: { line: linha, character: coluna } });
+  const met = g.lsp(proj, 'p.gandr', 'textDocument/signatureHelp', em(7, 18)).resultado;
+  igual((met?.signatures || []).map((s) => s.label).join(' | '), 'soma(a: inteiro): inteiro | soma(a: inteiro, b: inteiro): inteiro', 'a ajuda de assinatura lista as duas versões');
+  igual(met?.activeSignature, 1, 'com dois argumentos, a versão ativa é a de dois parâmetros');
+  const cons = g.lsp(proj, 'p.gandr', 'textDocument/signatureHelp', em(6, 18)).resultado;
+  igual(cons?.signatures?.length, 2, 'a ajuda de assinatura de novo Calc( lista os dois construtores');
+  const itens = (g.lsp(proj, 'p.gandr', 'textDocument/completion', em(8, 2)).resultado?.items || []).filter((i) => i.label === 'soma');
+  igual(itens.length, 1, 'o completar traz um item só para as duas versões');
+  confere((itens[0]?.detail || '').includes('+1 versão'), 'o detalhe do item conta as versões', itens[0]);
+  const linhaDef = (r) => (Array.isArray(r) ? r[0] : r)?.range?.start?.line;
+  igual(linhaDef(g.lsp(proj, 'p.gandr', 'textDocument/definition', em(7, 11)).resultado), 4, 'soma(1, 2) leva à versão de dois parâmetros');
+  igual(linhaDef(g.lsp(proj, 'p.gandr', 'textDocument/definition', em(8, 3)).resultado), 3, 'soma(2) leva à versão de um parâmetro');
+  const r = g.executar(p, '');
+  igual(r.saida, '3\n', 'o programa com sobrecarga roda no .wasm');
+}
+
 // ----- desempenho ----------------------------------------------------------------------------
 
 {
