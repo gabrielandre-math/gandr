@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { GrupoDeExemplos } from './legado';
+import type { Flutuante } from './editor/selecao';
 
 export type Severidade = 'erro' | 'aviso' | 'dica';
 export interface Posicao {
@@ -79,6 +80,14 @@ export interface Preferencias {
   iaNivel: NivelIa;
   /** Provedores e destinos cujo aviso de envio o aluno já aceitou ("anthropic api.anthropic.com"). */
   iaAvisados: string[];
+  /** Trechos do usuário: o gatilho aparece no autocompletar e expande o corpo com campos. */
+  trechos: TrechoUsuario[];
+}
+
+export interface TrechoUsuario {
+  gatilho: string;
+  corpo: string;
+  descricao?: string;
 }
 
 export type NivelIa = 'pistas' | 'medio' | 'completo';
@@ -112,7 +121,7 @@ export interface RespostaIa {
   tipo: 'erro' | 'trecho' | 'dica';
   titulo: string;
   /** Em que painel a resposta aparece. */
-  lugar: 'Problemas' | 'Exercicio';
+  lugar: 'Problemas' | 'Exercicio' | 'Editor';
   estado: 'pensando' | 'pronto' | 'erro';
   texto: string;
   /** Quem respondeu, para o rodapé da resposta ("Ollama, qwen2.5-coder:7b"). */
@@ -435,6 +444,8 @@ export interface Estado {
   /** Os últimos quatro caracteres da chave guardada, por provedor (null: nenhuma). */
   iaFinais: Record<string, string | null>;
   iaResposta: RespostaIa | null;
+  /** Onde ficam o botão Explicar da seleção e o balão da explicação (o editor mede). */
+  flutuante: Flutuante | null;
   /** Modo prova: a IA não existe até o app fechar (ou a aba recarregar, no navegador). */
   iaProva: boolean;
   /** Os modelos que o provedor listou (Preferências). */
@@ -470,6 +481,10 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   iaModelo: '',
   iaNivel: 'medio',
   iaAvisados: [],
+  trechos: [
+    { gatilho: 'leia', corpo: 'var ${1:nome} = leia("${2:Digite}: ")\n$0', descricao: 'ler um valor' },
+    { gatilho: 'esc', corpo: 'escreva(${1:valor})$0', descricao: 'escrever na saída' },
+  ],
 };
 
 export const useEstado = create<Estado>(() => ({
@@ -547,6 +562,7 @@ export const useEstado = create<Estado>(() => ({
   iaProvedores: [],
   iaFinais: {},
   iaResposta: null,
+  flutuante: null,
   iaProva: false,
   iaModelos: { provedor: '', lista: [], erro: '', buscando: false },
   iaContas: { chatgpt: null, claude: null, entrando: false, nota: '' },

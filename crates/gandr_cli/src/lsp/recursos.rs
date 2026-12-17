@@ -50,12 +50,12 @@ fn localizacao(est: &Estado, doc: &Documento, s: Span) -> Option<Json> {
     )
 }
 
-fn eh_letra(c: char) -> bool {
+pub(super) fn eh_letra(c: char) -> bool {
     c.is_alphanumeric() || c == '_'
 }
 
 /// Junta espaços repetidos (para mostrar um cabeçalho de declaração numa linha).
-fn numa_linha(s: &str) -> String {
+pub(super) fn numa_linha(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
@@ -668,7 +668,7 @@ const TIPOS_BASICOS: &[&str] = &[
     "qualquer",
 ];
 
-fn item(rotulo: &str, tipo: i64, detalhe: Option<String>, doc: Option<String>) -> Json {
+pub(super) fn item(rotulo: &str, tipo: i64, detalhe: Option<String>, doc: Option<String>) -> Json {
     let mut j = Json::objeto().com("label", rotulo).com("kind", tipo);
     if let Some(d) = detalhe {
         j = j.com("detail", d);
@@ -813,7 +813,7 @@ fn exportados(est: &Estado, chave: &str) -> Vec<Json> {
 }
 
 /// Início da palavra que termina em `pos`.
-fn inicio_da_palavra(texto: &str, pos: usize) -> usize {
+pub(super) fn inicio_da_palavra(texto: &str, pos: usize) -> usize {
     let mut i = pos.min(texto.len());
     while i > 0 && !texto.is_char_boundary(i) {
         i -= 1;
@@ -834,7 +834,7 @@ fn resposta_lista(itens: Vec<Json>) -> Json {
 }
 
 /// Arquivos `.gandr` da pasta do documento (para `importar ... de`).
-fn arquivos_vizinhos(doc: &Documento) -> Vec<String> {
+pub(super) fn arquivos_vizinhos(doc: &Documento) -> Vec<String> {
     let caminho = doc.caminho();
     let Some(pasta) = caminho.parent() else {
         return Vec::new();
@@ -868,7 +868,9 @@ fn arquivos_vizinhos(doc: &Documento) -> Vec<String> {
     v
 }
 
-pub fn completar(s: &Servidor, doc: &Documento, p: &Json, _opcoes: &Opcoes) -> Json {
+pub fn completar(s: &Servidor, doc: &Documento, p: &Json, opcoes: &Opcoes) -> Json {
+    use super::completar as c;
+    let snippets = opcoes.snippets;
     if doc.idioma != super::Idioma::Gandr {
         return Json::Nulo;
     }
@@ -944,7 +946,17 @@ pub fn completar(s: &Servidor, doc: &Documento, p: &Json, _opcoes: &Opcoes) -> J
 
     // objeto.|
     if antes_palavra.ends_with('.') && !antes_palavra.ends_with("..") {
-        return resposta_lista(completar_membro(s, doc, palavra, pos));
+        let (membros, tipo) = completar_membro(s, doc, palavra, pos);
+        let mut v: Vec<Json> = membros
+            .into_iter()
+            .enumerate()
+            .map(|(i, j)| c::ordenado(j, c::DO_ARQUIVO, i))
+            .collect();
+        v.extend(c::posfixos(doc, palavra - 1, pos, tipo.as_ref(), snippets));
+        let ini_expr = c::inicio_da_expressao(texto, palavra - 1);
+        let esperado = c::tipo_esperado(s, doc, p, estado(doc), ini_expr);
+        c::pelo_tipo(&mut v, esperado.as_deref());
+        return resposta_lista(v);
     }
 
     // nomes
@@ -952,7 +964,12 @@ pub fn completar(s: &Servidor, doc: &Documento, p: &Json, _opcoes: &Opcoes) -> J
     let mut vistos = HashSet::new();
     let depois_de_novo = antes_palavra.trim_end().ends_with("novo");
     let depois_de_dois_pontos = antes_palavra.trim_end().ends_with(':');
-    if let Some(est) = estado(doc) {
+    let est = estado(doc);
+    if !depois_de_novo && !depois_de_dois_pontos {
+        v.extend(c::membros_a_gerar(doc, est, palavra, snippets));
+        v.extend(c::argumentos_nomeados(s, doc, p, palavra));
+    }
+    if let Some(est) = est {
         let principal = est.an.principal();
         for d in est.indice.visiveis(principal, palavra as u32) {
             if d.span.inicio as usize >= palavra && d.span.inicio as usize <= pos {
@@ -962,17 +979,23 @@ pub fn completar(s: &Servidor, doc: &Documento, p: &Json, _opcoes: &Opcoes) -> J
                 continue;
             }
             if vistos.insert(d.nome.clone()) {
-                v.push(item(
-                    &d.nome,
-                    tipo_item(d.especie),
-                    tipo_util(&d.tipo),
-                    None,
-                ));
+                let ini = d.span.inicio as usize;
+                let (cat, dist) = match d.especie {
+                    Especie::Variavel | Especie::Constante | Especie::Parametro
+                        if ini < palavra && d.escopo.inicio > 0 =>
+                    {
+                        (c::LOCAL, palavra - ini)
+                    }
+                    _ => (c::DO_ARQUIVO, 0),
+                };
+                let j = item(&d.nome, tipo_item(d.especie), tipo_util(&d.tipo), None);
+                v.push(c::ordenado(j, cat, dist));
             }
         }
-        for c in &est.an.ctx.classes {
-            if !c.eh_erro && c.embutida && vistos.insert(c.nome.clone()) {
-                v.push(item(&c.nome, 7, Some("classe embutida".into()), None));
+        for cl in &est.an.ctx.classes {
+            if !cl.eh_erro && cl.embutida && vistos.insert(cl.nome.clone()) {
+                let j = item(&cl.nome, 7, Some("classe embutida".into()), None);
+                v.push(c::ordenado(j, c::BIBLIOTECA, 0));
             }
         }
     }
@@ -982,7 +1005,8 @@ pub fn completar(s: &Servidor, doc: &Documento, p: &Json, _opcoes: &Opcoes) -> J
     if depois_de_dois_pontos {
         for t in TIPOS_BASICOS {
             if vistos.insert(t.to_string()) {
-                v.push(item(t, 25, Some("tipo".into()), None));
+                let j = item(t, 25, Some("tipo".into()), None);
+                v.push(c::ordenado(j, c::DO_ARQUIVO, 0));
             }
         }
     }
@@ -993,23 +1017,36 @@ pub fn completar(s: &Servidor, doc: &Documento, p: &Json, _opcoes: &Opcoes) -> J
             } else {
                 (3, format!("{}{}", n.nome, n.assinatura))
             };
-            v.push(item(n.nome, k, Some(det), Some(n.descricao.to_string())));
+            let j = item(n.nome, k, Some(det), Some(n.descricao.to_string()));
+            v.push(c::ordenado(j, c::BIBLIOTECA, 0));
         }
     }
     for e in gandr_semantica::nativas::ESPACOS {
         if vistos.insert(e.to_string()) {
-            v.push(item(e, 9, Some("espaço de nomes".into()), None));
+            let j = item(e, 9, Some("espaço de nomes".into()), None);
+            v.push(c::ordenado(j, c::QUALIFICADO, 0));
         }
+    }
+    for m in MODULOS_PADRAO {
+        vistos.insert(m.to_string());
     }
     for pl in PALAVRAS {
         if vistos.insert(pl.to_string()) {
-            v.push(item(pl, 14, None, None));
+            v.push(c::ordenado(item(pl, 14, None, None), c::PALAVRA, 0));
         }
     }
+    v.extend(c::importaveis(s, doc, palavra, pos, &vistos));
+    let esperado = c::tipo_esperado(s, doc, p, est, palavra);
+    c::pelo_tipo(&mut v, esperado.as_deref());
     resposta_lista(v)
 }
 
-fn completar_membro(s: &Servidor, doc: &Documento, palavra: usize, pos: usize) -> Vec<Json> {
+fn completar_membro(
+    s: &Servidor,
+    doc: &Documento,
+    palavra: usize,
+    pos: usize,
+) -> (Vec<Json>, Option<Tipo>) {
     let texto = &doc.texto;
     let ponto = palavra - 1;
     // nome simples antes do ponto
@@ -1025,7 +1062,7 @@ fn completar_membro(s: &Servidor, doc: &Documento, palavra: usize, pos: usize) -
                     .any(|d| d.nome == nome)
             });
             if !eh_variavel {
-                return nativas_do_espaco(m);
+                return (nativas_do_espaco(m), None);
             }
         }
     }
@@ -1035,11 +1072,13 @@ fn completar_membro(s: &Servidor, doc: &Documento, palavra: usize, pos: usize) -
     t2.push_str("__completar");
     t2.push_str(&texto[pos..]);
     let est2 = s.analisar_texto(doc, &t2);
+    let mut visto: Option<Tipo> = None;
     if let Some(t) = est2.indice.receptores.get(&(palavra as u32)) {
         if !matches!(t, Tipo::Erro) {
+            visto = Some(t.clone());
             let v = membros_do_tipo(&est2, t);
             if !v.is_empty() {
-                return v;
+                return (v, visto);
             }
         }
     }
@@ -1054,24 +1093,31 @@ fn completar_membro(s: &Servidor, doc: &Documento, palavra: usize, pos: usize) -
         {
             if d.especie == Especie::Modulo {
                 if let Some(chave) = est.indice.apelidos.get(&d.span.inicio) {
-                    return exportados(est, chave);
+                    return (exportados(est, chave), None);
                 }
             }
             if let Some(t) = &d.tipo {
                 let v = membros_do_tipo(est, t);
                 if !v.is_empty() {
-                    return v;
+                    return (v, Some(t.clone()));
                 }
             }
         }
     }
-    Vec::new()
+    (Vec::new(), visto)
 }
 
 // ----- ajuda de assinatura ---------------------------------------------------------------
 
 /// Chamada aberta na posição: (posição do `(`, número de vírgulas antes do cursor).
 fn chamada_aberta(texto: &str, pos: usize) -> Option<(usize, usize)> {
+    let (c, p, virgulas) = *pilha_aberta(texto, pos).last()?;
+    (c == b'(').then_some((p, virgulas))
+}
+
+/// Parênteses, colchetes e chaves abertos antes da posição, fora de textos e
+/// comentários: (caractere, posição, vírgulas dentro dele).
+pub(super) fn pilha_aberta(texto: &str, pos: usize) -> Vec<(u8, usize, usize)> {
     let b = texto.as_bytes();
     let pos = pos.min(b.len());
     let mut pilha: Vec<(u8, usize, usize)> = Vec::new();
@@ -1133,8 +1179,7 @@ fn chamada_aberta(texto: &str, pos: usize) -> Option<(usize, usize)> {
         }
         i += 1;
     }
-    let (c, p, virgulas) = *pilha.last()?;
-    (c == b'(').then_some((p, virgulas))
+    pilha
 }
 
 /// Divide `(a: T, b: U = nulo): R` em parâmetros e retorno.
