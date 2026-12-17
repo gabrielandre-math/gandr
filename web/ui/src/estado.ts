@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { GrupoDeExemplos } from './legado';
+import type { Flutuante } from './editor/selecao';
 
 export type Severidade = 'erro' | 'aviso' | 'dica';
 export interface Posicao {
@@ -112,7 +113,7 @@ export interface RespostaIa {
   tipo: 'erro' | 'trecho' | 'dica';
   titulo: string;
   /** Em que painel a resposta aparece. */
-  lugar: 'Problemas' | 'Exercicio';
+  lugar: 'Problemas' | 'Exercicio' | 'Editor';
   estado: 'pensando' | 'pronto' | 'erro';
   texto: string;
   /** Quem respondeu, para o rodapé da resposta ("Ollama, qwen2.5-coder:7b"). */
@@ -435,6 +436,8 @@ export interface Estado {
   /** Os últimos quatro caracteres da chave guardada, por provedor (null: nenhuma). */
   iaFinais: Record<string, string | null>;
   iaResposta: RespostaIa | null;
+  /** Onde ficam o botão Explicar da seleção e o balão da explicação (o editor mede). */
+  flutuante: Flutuante | null;
   /** Modo prova: a IA não existe até o app fechar (ou a aba recarregar, no navegador). */
   iaProva: boolean;
   /** Os modelos que o provedor listou (Preferências). */
@@ -547,6 +550,7 @@ export const useEstado = create<Estado>(() => ({
   iaProvedores: [],
   iaFinais: {},
   iaResposta: null,
+  flutuante: null,
   iaProva: false,
   iaModelos: { provedor: '', lista: [], erro: '', buscando: false },
   iaContas: { chatgpt: null, claude: null, entrando: false, nota: '' },
