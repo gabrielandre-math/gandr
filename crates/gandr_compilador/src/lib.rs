@@ -845,17 +845,20 @@ impl<'a> Compilador<'a> {
                             self.expr(ix);
                             self.emitir(Op::CarregaLocal(tmp), a.span);
                             self.emitir(Op::CampoTupla(i as u32), a.span);
+                            self.conferir_alvo(a);
                             self.emitir(Op::GuardaIndice, a.span);
                         }
                         ExprK::Membro { objeto, nome, .. } if !self.a.refs.contains_key(&a.id) => {
                             self.expr(objeto);
                             self.emitir(Op::CarregaLocal(tmp), a.span);
                             self.emitir(Op::CampoTupla(i as u32), a.span);
+                            self.conferir_alvo(a);
                             self.guarda_nome(nome, a.span);
                         }
                         _ => {
                             self.emitir(Op::CarregaLocal(tmp), a.span);
                             self.emitir(Op::CampoTupla(i as u32), a.span);
+                            self.conferir_alvo(a);
                             match self.a.refs.get(&a.id) {
                                 Some(Ref::Local(d)) => self.guardar_local(*d, a.span),
                                 Some(Ref::Global(g)) => {
@@ -882,6 +885,7 @@ impl<'a> Compilador<'a> {
                 } else {
                     self.expr(valor);
                 }
+                self.conferir_alvo(alvo);
                 self.emitir(Op::GuardaIndice, alvo.span);
             }
             ExprK::Membro { objeto, nome, .. } => {
@@ -894,6 +898,7 @@ impl<'a> Compilador<'a> {
                 } else {
                     self.expr(valor);
                 }
+                self.conferir_alvo(alvo);
                 match self.a.refs.get(&alvo.id) {
                     Some(Ref::Local(d)) => self.guardar_local(*d, alvo.span),
                     Some(Ref::Global(g)) => {
@@ -948,6 +953,20 @@ impl<'a> Compilador<'a> {
                 self.expr(padrao);
                 self.emitir(Op::GuardaLocal(s), padrao.span);
                 self.remendar(pulo);
+            }
+        }
+        // Parâmetros com tamanho (`b: byte`): o argumento pode vir de
+        // qualquer lugar (uma função guardada numa variável, por exemplo),
+        // então a conferência fica na entrada da função. Vetores não são
+        // percorridos aqui, para a chamada continuar O(1).
+        for p in &f.params {
+            if let Some(fx) = self.a.faixas_decl.get(&p.decl.id).copied() {
+                if fx.largura.confere() && fx.profundidade == 0 && !p.variadico {
+                    let s = self.slot_de(&p.decl);
+                    self.emitir(Op::CarregaLocal(s), p.decl.span);
+                    self.emitir(Op::ConfereFaixa(fx.largura.codigo(), 0), p.decl.span);
+                    self.emitir(Op::Pop, p.decl.span);
+                }
             }
         }
         for p in &f.params {
@@ -1067,6 +1086,20 @@ impl<'a> Compilador<'a> {
         if self.a.para_real.contains(&e.id) {
             self.emitir(Op::ParaReal, e.span);
         }
+        if let Some(f) = self.a.faixas_valor.get(&e.id).copied() {
+            self.emitir(Op::ConfereFaixa(f.largura.codigo(), f.profundidade), e.span);
+        }
+    }
+
+    /// Confere a faixa do valor no topo da pilha antes de guardá-lo num alvo
+    /// com tipo com tamanho (`b += 1`, `b++`, `a, b = ...`).
+    fn conferir_alvo(&mut self, alvo: &Expr) {
+        if let Some(f) = self.a.faixas_alvo.get(&alvo.id).copied() {
+            self.emitir(
+                Op::ConfereFaixa(f.largura.codigo(), f.profundidade),
+                alvo.span,
+            );
+        }
     }
 
     fn nativa(&mut self, i: u32, span: Span) {
@@ -1076,6 +1109,10 @@ impl<'a> Compilador<'a> {
             "matemática.pi" => self.constante(Constante::Real(std::f64::consts::PI), span),
             "matemática.e" => self.constante(Constante::Real(std::f64::consts::E), span),
             "matemática.infinito" => self.constante(Constante::Real(f64::INFINITY), span),
+            nome if limite_de_tipo(nome).is_some() => {
+                let c = limite_de_tipo(nome).expect("conferido acima");
+                self.constante(c, span)
+            }
             _ => {
                 self.emitir(Op::Nativa(i), span);
             }
@@ -1446,4 +1483,30 @@ fn indice_nativa(nome: &str) -> u32 {
         .iter()
         .position(|n| n.nome == nome)
         .unwrap_or_else(|| panic!("nativa {nome}")) as u32
+}
+
+/// `int.máximo`, `byte.mínimo`, `float.máximo`...: os limites dos tipos com
+/// tamanho viram constantes na compilação.
+fn limite_de_tipo(nome: &str) -> Option<Constante> {
+    use gandr_diagnosticos::numeros::Largura;
+    let (tipo, ponta) = nome.split_once('.')?;
+    let l = Largura::do_nome(tipo)?;
+    let maximo = match ponta {
+        "máximo" => true,
+        "mínimo" => false,
+        _ => return None,
+    };
+    Some(match l {
+        Largura::Long => Constante::Inteiro(if maximo { i64::MAX } else { i64::MIN }),
+        Largura::Float => Constante::Real(if maximo {
+            f32::MAX as f64
+        } else {
+            f32::MIN as f64
+        }),
+        Largura::Double => Constante::Real(if maximo { f64::MAX } else { f64::MIN }),
+        _ => {
+            let (a, b) = l.faixa()?;
+            Constante::Inteiro(if maximo { b } else { a })
+        }
+    })
 }

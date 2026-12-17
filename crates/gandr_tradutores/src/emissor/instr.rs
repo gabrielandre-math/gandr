@@ -412,20 +412,56 @@ impl Emissor<'_> {
     }
 
     fn atribuicao(&mut self, alvo: &Expr, op: Option<OpBin>, valor: &Expr) {
+        // `b += v` num alvo com tamanho: confere a faixa antes de guardar
+        if let (Some(op), Some(f)) = (op, self.a.faixas_alvo.get(&alvo.id).copied()) {
+            if op != OpBin::Coalescencia {
+                let novo = if self.py {
+                    let a = self.ler_alvo(alvo);
+                    let op = if op == OpBin::Div && self.eh_inteiro(alvo) && self.eh_inteiro(valor)
+                    {
+                        OpBin::DivInt
+                    } else {
+                        op
+                    };
+                    match op {
+                        OpBin::Div | OpBin::DivInt | OpBin::Resto => {
+                            let v = self.e(valor);
+                            let f = match op {
+                                OpBin::Div => "div",
+                                OpBin::DivInt => "divint",
+                                _ => "resto",
+                            };
+                            format!("gandr.{f}({a}, {v})")
+                        }
+                        _ => {
+                            let v = self.exp(valor, super::expr::P_UN);
+                            format!("{a} {} {v}", op_py(op))
+                        }
+                    }
+                } else {
+                    let t = self.tipo(alvo);
+                    self.binaria_js(op, alvo, valor, &t)
+                };
+                let novo = self.com_faixa(f, novo);
+                self.atribuir(alvo, novo);
+                return;
+            }
+        }
+        if let (None, ExprK::Tupla(alvos)) = (op, &alvo.tipo) {
+            self.atribuicao_simples(alvo, valor);
+            // `a, b = ...` com alvos de tamanho: confere cada um depois
+            for a in alvos {
+                if let Some(f) = self.a.faixas_alvo.get(&a.id).copied() {
+                    let v = self.ler_alvo(a);
+                    let v = self.com_faixa(f, v);
+                    self.atribuir(a, v);
+                }
+            }
+            return;
+        }
         let Some(op) = op else {
-            let v = match (&alvo.tipo, &valor.tipo, self.py) {
-                // `a, b = b, a`: no JavaScript o lado direito vira um vetor comum
-                (ExprK::Tupla(_), ExprK::Tupla(itens), false) => {
-                    let p: Vec<String> = itens.iter().map(|x| self.e(x)).collect();
-                    format!("[{}]", p.join(", "))
-                }
-                (ExprK::Tupla(_), ExprK::Tupla(itens), true) => {
-                    let p: Vec<String> = itens.iter().map(|x| self.e(x)).collect();
-                    p.join(", ")
-                }
-                _ => self.e(valor),
-            };
-            self.atribuir(alvo, v);
+            // `a, b = b, a`: no JavaScript o lado direito vira um vetor comum
+            self.atribuicao_simples(alvo, valor);
             return;
         };
         if op == OpBin::Coalescencia {
@@ -501,7 +537,38 @@ impl Emissor<'_> {
         self.atribuir(alvo, novo);
     }
 
+    fn atribuicao_simples(&mut self, alvo: &Expr, valor: &Expr) {
+        let v = match (&alvo.tipo, &valor.tipo, self.py) {
+            (ExprK::Tupla(_), ExprK::Tupla(itens), false) => {
+                let p: Vec<String> = itens.iter().map(|x| self.e(x)).collect();
+                format!("[{}]", p.join(", "))
+            }
+            (ExprK::Tupla(_), ExprK::Tupla(itens), true) => {
+                let p: Vec<String> = itens.iter().map(|x| self.e(x)).collect();
+                p.join(", ")
+            }
+            _ => self.e(valor),
+        };
+        self.atribuir(alvo, v);
+    }
+
     fn incremento(&mut self, alvo: &Expr, delta: i64) {
+        if let Some(f) = self.a.faixas_alvo.get(&alvo.id).copied() {
+            let a = self.ler_alvo(alvo);
+            let (o, n) = if delta >= 0 {
+                ("+", delta)
+            } else {
+                ("-", -delta)
+            };
+            let n = if self.py || !self.eh_inteiro(alvo) {
+                n.to_string()
+            } else {
+                format!("{n}n")
+            };
+            let novo = self.com_faixa(f, format!("{a} {o} {n}"));
+            self.atribuir(alvo, novo);
+            return;
+        }
         if self.py {
             let a = self.alvo_escrita_py(alvo);
             let (o, n) = if delta >= 0 {

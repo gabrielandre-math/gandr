@@ -200,3 +200,93 @@ fn verificacoes_seguidas_nao_herdam_marcas() {
     assert!(!c.iter().any(|x| x == "E2017"), "{c:?}");
     tem(incompleto, "E2017");
 }
+
+fn analise(fonte: &str) -> gandr_semantica::Analise {
+    let r = gandr_sintaxe::analisar(fonte);
+    assert!(r.diagnosticos.is_empty(), "{:?}", r.diagnosticos);
+    let mut ctx = Contexto::new();
+    verificar(&r.programa, &mut ctx)
+}
+
+#[test]
+fn tipos_com_tamanho_sao_apelidos() {
+    assert_eq!(
+        tipo_global("var b: byte = 1;\nescreva(b);", "b"),
+        Tipo::Inteiro
+    );
+    assert_eq!(
+        tipo_global("var f: float = 1.5;\nescreva(f);", "f"),
+        Tipo::Real
+    );
+    assert_eq!(
+        tipo_global("var v: short[] = [1, 2];\nescreva(v);", "v"),
+        Tipo::Vetor(Box::new(Tipo::Inteiro))
+    );
+    // inteiro e int se misturam como no C# (com a faixa conferida na execução)
+    sem_erros("var i: inteiro = 5;\nvar n: int = i;\nvar b: byte = n;\nescreva(b + i);");
+    sem_erros("var r: real = 0.5;\nvar f: float = r;\nvar d: double = f;\nescreva(d);");
+}
+
+#[test]
+fn constante_fora_da_faixa_e_e2105() {
+    for fonte in [
+        "var b: byte = 256;\nescreva(b);",
+        "var b: byte = -1;\nescreva(b);",
+        "var s: sbyte = 128;\nescreva(s);",
+        "var s: short = -32769;\nescreva(s);",
+        "var u: ushort = 65536;\nescreva(u);",
+        "var i: int = 2147483648;\nescreva(i);",
+        "var u: uint = -1;\nescreva(u);",
+        "var f: float = 1e39;\nescreva(f);",
+        "var v: byte[] = [1, 2, 300];\nescreva(v);",
+        "função f(b: byte) { escreva(b); }\nf(999);",
+        "função g(): short { retorna 40000; }\nescreva(g());",
+        "classe P { x: byte = 300; }\nescreva(novo P().x);",
+        "escreva(int(3000000000));",
+    ] {
+        tem(fonte, "E2105");
+    }
+    // nos limites, nada
+    sem_erros(
+        "var a: byte = 255;\nvar b: sbyte = -128;\nvar c: uint = 4294967295;\nescreva(a, b, c);",
+    );
+    // long e double não têm faixa menor que inteiro e real
+    sem_erros("var l: long = 9223372036854775807;\nvar d: double = 1e300;\nescreva(l, d);");
+}
+
+#[test]
+fn float_com_casas_demais_e_w0114() {
+    tem("var f: float = 3.14159265358979;\nescreva(f);", "W0114");
+    sem_erros("var f: float = 0.5;\nvar g: float = 1.25;\nescreva(f, g);");
+}
+
+#[test]
+fn valores_calculados_ficam_para_a_execucao() {
+    // contas, incremento e atribuição composta são marcados para conferir
+    let a = analise("var b: byte = 0;\nvar n = 300;\nb = n;\nb += 1;\nb++;\nescreva(b);");
+    assert!(
+        a.diagnosticos.iter().all(|d| !d.eh_erro()),
+        "{:?}",
+        a.diagnosticos
+    );
+    assert!(!a.faixas_alvo.is_empty());
+    // um valor que já vem de um byte não é conferido de novo
+    let a = analise("var a: byte = 1;\nvar b: byte = a;\nescreva(b);");
+    assert!(a.faixas_valor.is_empty(), "{:?}", a.faixas_valor);
+    // um byte cabe num int sem conferir
+    let a = analise("var a: byte = 1;\nvar b: int = a;\nescreva(b);");
+    assert!(a.faixas_valor.is_empty(), "{:?}", a.faixas_valor);
+}
+
+#[test]
+fn limites_dos_tipos_com_tamanho() {
+    assert_eq!(
+        tipo_global("var m = int.máximo;\nescreva(m);", "m"),
+        Tipo::Inteiro
+    );
+    assert_eq!(
+        tipo_global("var m = float.mínimo;\nescreva(m);", "m"),
+        Tipo::Real
+    );
+    tem("var x: Byte = 1;\nescreva(x);", "E2013");
+}

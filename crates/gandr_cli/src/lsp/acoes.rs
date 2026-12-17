@@ -341,6 +341,45 @@ pub fn correcoes(d: &Diagnostico, texto: &str) -> Vec<(String, Vec<Troca>)> {
         }
     } else if let Some(resto) = sug.strip_prefix("para texto use aspas: ") {
         v.push((format!("Escrever {resto}"), vec![trocar(resto.to_string())]));
+    } else if d.codigo == "E2105" || d.codigo == "W0114" {
+        // `var b: byte = 300;`: troca o tipo escrito na mesma linha pelo maior;
+        // `var pi: float = 3.14159265;`: troca float por double
+        let maior = if d.codigo == "W0114" {
+            Some("double")
+        } else {
+            sug.strip_prefix("use um tipo maior, como ")
+                .and_then(|r| r.split_whitespace().next())
+                .or_else(|| {
+                    sug.strip_prefix("use ")
+                        .and_then(|r| r.split_whitespace().next())
+                })
+        };
+        let atual_tipo = if d.codigo == "W0114" {
+            Some("float")
+        } else {
+            d.mensagem
+                .split_once(" não cabe em ")
+                .and_then(|(_, r)| r.split_whitespace().next())
+        };
+        if let (Some(maior), Some(tipo)) = (maior, atual_tipo) {
+            let linha = texto[..ini].rfind('\n').map_or(0, |p| p + 1);
+            let antes = &texto[linha..ini];
+            let achado = antes.rmatch_indices(tipo).find(|(p, _)| {
+                let antes_ok = antes[..*p].trim_end().ends_with(':');
+                let depois = antes[p + tipo.len()..].chars().next();
+                antes_ok && !depois.is_some_and(|c| c.is_alphanumeric() || c == '_')
+            });
+            if let Some((p, _)) = achado {
+                v.push((
+                    format!("Trocar `{tipo}` por `{maior}`"),
+                    vec![Troca {
+                        ini: linha + p,
+                        fim: linha + p + tipo.len(),
+                        novo: maior.to_string(),
+                    }],
+                ));
+            }
+        }
     }
     v
 }
@@ -1263,6 +1302,66 @@ mod testes {
         }
         let (d, t) = diag("x", "x", "use uma condição que mude");
         assert!(correcoes(&d, &t).is_empty());
+    }
+
+    #[test]
+    fn tipo_maior_para_constante_fora_da_faixa() {
+        let caso = |texto: &str, trecho: &str, msg: &str, sug: &str| {
+            let ini = texto.find(trecho).unwrap() as u32;
+            let d = Diagnostico::erro("E2105", msg)
+                .em(
+                    Span {
+                        inicio: ini,
+                        fim: ini + trecho.len() as u32,
+                    },
+                    "aqui",
+                )
+                .sugerindo(sug);
+            correcoes(&d, texto).first().map(|c| aplicar(texto, &c.1))
+        };
+        assert_eq!(
+            caso(
+                "var b: byte = 300;\n",
+                "300",
+                "300 não cabe em byte (0 a 255)",
+                "use um tipo maior, como short (ou inteiro)"
+            )
+            .as_deref(),
+            Some("var b: short = 300;\n")
+        );
+        assert_eq!(
+            caso(
+                "var x: float = 1e39;\n",
+                "1e39",
+                "1e39 não cabe em float (cerca de -3.4e38 a 3.4e38, com uns 7 dígitos)",
+                "use double ou real"
+            )
+            .as_deref(),
+            Some("var x: double = 1e39;\n")
+        );
+        let ini = 16;
+        let d = Diagnostico::aviso("W0114", "float guarda cerca de 7 dígitos")
+            .em(
+                Span {
+                    inicio: ini,
+                    fim: ini + 10,
+                },
+                "aqui",
+            )
+            .sugerindo("use double (ou real) quando precisar de todas as casas");
+        let texto = "var pi: float = 3.14159265;\n";
+        let c = correcoes(&d, texto);
+        assert_eq!(aplicar(texto, &c[0].1), "var pi: double = 3.14159265;\n");
+        // o tipo está na declaração da função, não na linha da chamada
+        assert_eq!(
+            caso(
+                "f(300);\n",
+                "300",
+                "300 não cabe em byte (0 a 255)",
+                "use um tipo maior, como short (ou inteiro)"
+            ),
+            None
+        );
     }
 
     #[test]

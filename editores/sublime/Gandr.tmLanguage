@@ -716,7 +716,7 @@
 					<key>name</key>
 					<string>support.type.primitive.gandr</string>
 					<key>match</key>
-					<string>(?&lt;![\p{L}\p{M}\p{N}_])(?:inteiro|inteiroGrande|longo|real|número|numero|decimal|lógico|logico|caractere|texto|vetor|dicionário|dicionario|conjunto|intervalo|qualquer|vazio|nunca)(?![\p{L}\p{M}\p{N}_])</string>
+					<string>(?&lt;![\p{L}\p{M}\p{N}_])(?:inteiro|inteiroGrande|longo|real|número|numero|decimal|lógico|logico|caractere|texto|vetor|dicionário|dicionario|conjunto|intervalo|qualquer|vazio|nunca|int|long|short|byte|sbyte|ushort|uint|float|double)(?![\p{L}\p{M}\p{N}_])</string>
 				</dict>
 				<dict>
 					<key>name</key>

@@ -418,6 +418,7 @@ impl<'a> Compilador<'a> {
             } else {
                 self.expr(valor);
             }
+            self.conferir_alvo(alvo);
             self.emitir(Op::GuardaGlobal(g), alvo.span);
             return;
         }
@@ -430,6 +431,7 @@ impl<'a> Compilador<'a> {
         } else {
             self.expr(valor);
         }
+        self.conferir_alvo(alvo);
         self.guarda_nome(nome, alvo.span);
         self.marcar_dinamico(objeto);
     }

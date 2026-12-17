@@ -622,6 +622,7 @@ impl<'c> Verificador<'c> {
                     nome: n.clone(),
                     tipo: t.clone(),
                     opcional: false,
+                    faixa: None,
                 })
                 .collect(),
             retorno: Tipo::Vazio,
@@ -805,6 +806,7 @@ impl<'c> Verificador<'c> {
                     nome: n.into(),
                     tipo: t,
                     opcional: o,
+                    faixa: None,
                 })
                 .collect(),
             retorno,
@@ -914,6 +916,7 @@ impl<'c> Verificador<'c> {
                         nome: f.nome.clone(),
                         tipo: subst(&f.tipo, &m),
                         opcional: true,
+                        faixa: None,
                     })
                     .collect(),
                 retorno: Tipo::Objeto(r.clone()),
@@ -958,6 +961,7 @@ impl<'c> Verificador<'c> {
                             nome: format!("#{i}"),
                             tipo: t.clone(),
                             opcional: false,
+                            faixa: None,
                         })
                         .collect(),
                     retorno: *ret,

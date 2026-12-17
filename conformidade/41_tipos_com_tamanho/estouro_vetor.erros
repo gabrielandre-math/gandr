@@ -1,0 +1,10 @@
+erro[E3026]: estouro: 500 não cabe em byte (0 a 255)
+ --> estouro_vetor.gandr:3:17
+  |
+3 |     v.adicionar(v[k] * 5);
+  |                 ^^^^^^^^ o erro aconteceu aqui
+  |
+  = explicação: byte é um inteiro de 8 bits; o Gandr para em vez de guardar um valor errado, como o C# num bloco `checked`. Sem `checked`, o C# guardaria 244 em silêncio
+  = sugestão: use um tipo maior (short, int ou inteiro) ou confira o valor antes de guardar
+  = saiba mais: gandr explicar E3026
+

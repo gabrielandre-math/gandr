@@ -862,6 +862,42 @@ inteiro.mínimo = -9223372036854775808
 longo = inteiro
 inteiroGrande = inteiro
 
+# Tipos com tamanho do C# (int, short, byte...): a faixa de cada um e a
+# conferência antes de guardar, como a máquina do Gandr (erro E3026).
+_FAIXAS = {
+    "int": (-2147483648, 2147483647),
+    "short": (-32768, 32767),
+    "byte": (0, 255),
+    "sbyte": (-128, 127),
+    "ushort": (0, 65535),
+    "uint": (0, 4294967295),
+}
+_FLOAT_MAXIMO = 3.4028234663852886e38
+
+
+def confere_faixa(tipo, v, profundidade=0):
+    if v is None:
+        return v
+    if profundidade > 0:
+        if isinstance(v, list):
+            for x in v:
+                confere_faixa(tipo, x, profundidade - 1)
+        return v
+    if tipo == "float":
+        if isinstance(v, float) and math.isfinite(v) and abs(v) > _FLOAT_MAXIMO:
+            raise ErroAritmético(f"estouro: {_real(v)} não cabe em float (até cerca de 3.4e38)")
+        return v
+    f = _FAIXAS.get(tipo)
+    if f is None or isinstance(v, bool) or not isinstance(v, int):
+        return v
+    if v < f[0] or v > f[1]:
+        raise ErroAritmético(f"estouro: {v} não cabe em {tipo} ({f[0]} a {f[1]})")
+    return v
+
+
+def com_tamanho(tipo, v):
+    return confere_faixa(tipo, real(v) if tipo in ("float", "double") else inteiro(v))
+
 
 def real(v):
     if isinstance(v, bool):

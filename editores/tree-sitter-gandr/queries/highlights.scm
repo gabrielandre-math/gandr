@@ -35,7 +35,8 @@
   funcao: (identificador) @type.builtin)
   (#any-of? @type.builtin
     "inteiro" "real" "texto" "lógico" "logico" "caractere" "vetor"
-    "conjunto" "dicionário" "dicionario" "decimal" "inteiroGrande"))
+    "conjunto" "dicionário" "dicionario" "decimal" "inteiroGrande"
+    "int" "long" "short" "byte" "sbyte" "ushort" "uint" "float" "double"))
 
 (chamada
   funcao: (identificador) @function.call)
@@ -82,7 +83,8 @@
   (#any-of? @type.builtin
     "inteiro" "inteiroGrande" "longo" "real" "número" "numero" "decimal"
     "lógico" "logico" "caractere" "texto" "vetor" "dicionário"
-    "dicionario" "conjunto" "intervalo" "qualquer" "vazio" "nunca"))
+    "dicionario" "conjunto" "intervalo" "qualquer" "vazio" "nunca"
+    "int" "long" "short" "byte" "sbyte" "ushort" "uint" "float" "double"))
 
 (tipo_simples
   nome: (identificador) @type)
@@ -138,7 +140,8 @@
   tipo: (identificador) @type.builtin)
   (#any-of? @type.builtin
     "inteiro" "inteiroGrande" "real" "decimal" "lógico" "logico"
-    "caractere" "texto" "vetor" "dicionário" "dicionario" "conjunto"))
+    "caractere" "texto" "vetor" "dicionário" "dicionario" "conjunto"
+    "int" "long" "short" "byte" "sbyte" "ushort" "uint" "float" "double"))
 
 (padrao_tipo
   tipo: (_) @type)

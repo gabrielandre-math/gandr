@@ -1,0 +1,70 @@
+erro[E2105]: 300 não cabe em byte (0 a 255)
+ --> constante_fora.gandr:1:15
+  |
+1 | var b: byte = 300;
+  |               ^^^ fora da faixa de byte
+  |
+  = explicação: byte é um inteiro de 8 bits; o C# também recusa esta constante (CS0031)
+  = sugestão: use um tipo maior, como short (ou inteiro)
+  = saiba mais: gandr explicar E2105
+
+erro[E2105]: -129 não cabe em sbyte (-128 a 127)
+ --> constante_fora.gandr:2:16
+  |
+2 | var s: sbyte = -129;
+  |                ^^^^ fora da faixa de sbyte
+  |
+  = explicação: sbyte é um inteiro de 8 bits; o C# também recusa esta constante (CS0031)
+  = sugestão: use um tipo maior, como short (ou inteiro)
+  = saiba mais: gandr explicar E2105
+
+erro[E2105]: -1 não cabe em uint (0 a 4294967295)
+ --> constante_fora.gandr:3:15
+  |
+3 | var u: uint = -1;
+  |               ^^ fora da faixa de uint
+  |
+  = explicação: uint é um inteiro de 32 bits; o C# também recusa esta constante (CS0031)
+  = sugestão: use um tipo maior, como short (ou inteiro)
+  = saiba mais: gandr explicar E2105
+
+erro[E2105]: 1e39 não cabe em float (cerca de -3.4e38 a 3.4e38, com uns 7 dígitos)
+ --> constante_fora.gandr:4:16
+  |
+4 | var f: float = 1e39;
+  |                ^^^^ fora da faixa de float
+  |
+  = explicação: float é um real de 32 bits; o C# também recusa esta constante
+  = sugestão: use double ou real
+  = saiba mais: gandr explicar E2105
+
+erro[E2105]: 256 não cabe em byte (0 a 255)
+ --> constante_fora.gandr:8:5
+  |
+8 | cor(256);
+  |     ^^^ fora da faixa de byte
+  |
+  = explicação: byte é um inteiro de 8 bits; o C# também recusa esta constante (CS0031)
+  = sugestão: use um tipo maior, como short (ou inteiro)
+  = saiba mais: gandr explicar E2105
+
+erro[E2105]: 40000 não cabe em short (-32768 a 32767)
+ --> constante_fora.gandr:9:22
+  |
+9 | var v: short[] = [1, 40000];
+  |                      ^^^^^ fora da faixa de short
+  |
+  = explicação: short é um inteiro de 16 bits; o C# também recusa esta constante (CS0031)
+  = sugestão: use um tipo maior, como ushort (ou inteiro)
+  = saiba mais: gandr explicar E2105
+
+erro[E2105]: 5000000000 não cabe em int (-2147483648 a 2147483647)
+  --> constante_fora.gandr:11:13
+   |
+11 | escreva(int(5000000000));
+   |             ^^^^^^^^^^ fora da faixa de int
+   |
+   = explicação: int é um inteiro de 32 bits; o C# também recusa esta constante (CS0031)
+   = sugestão: use long ou inteiro, que têm 64 bits
+   = saiba mais: gandr explicar E2105
+

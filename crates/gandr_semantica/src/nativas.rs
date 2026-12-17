@@ -150,6 +150,16 @@ pub static ESPACOS: &[&str] = &[
     "leia",
     "inteiro",
     "real",
+    // tipos com tamanho do C#: `int.máximo`, `byte.mínimo`...
+    "int",
+    "long",
+    "short",
+    "byte",
+    "sbyte",
+    "ushort",
+    "uint",
+    "float",
+    "double",
     "aleatório",
     "texto",
     "matemática",
@@ -675,6 +685,44 @@ nativas! {
         "O mesmo que inteiroGrande(valor), com o nome usado na Delégua.";
     "decimal" => "(valor: qualquer): decimal",
         "Converte para decimal, o número exato de até 28 dígitos (bom para dinheiro): decimal(\"19.90\"), decimal(5), decimal(0.1). De real, usa o texto mais curto do número, então decimal(0.1) é exatamente 0.1.";
+
+    // Tipos com tamanho do C#: conversões e limites.
+    "int" => "(valor: qualquer): inteiro",
+        "Converte para int, o inteiro de 32 bits do C# (-2147483648 a 2147483647): converte como inteiro(valor) e para com E3026 se o resultado não couber.";
+    "long" => "(valor: qualquer): inteiro",
+        "Converte para long, o inteiro de 64 bits do C# (a mesma faixa do inteiro): o mesmo que inteiro(valor).";
+    "short" => "(valor: qualquer): inteiro",
+        "Converte para short, o inteiro de 16 bits do C# (-32768 a 32767): converte como inteiro(valor) e para com E3026 se o resultado não couber.";
+    "byte" => "(valor: qualquer): inteiro",
+        "Converte para byte, o inteiro de 8 bits sem sinal do C# (0 a 255): converte como inteiro(valor) e para com E3026 se o resultado não couber.";
+    "sbyte" => "(valor: qualquer): inteiro",
+        "Converte para sbyte, o inteiro de 8 bits com sinal do C# (-128 a 127): converte como inteiro(valor) e para com E3026 se o resultado não couber.";
+    "ushort" => "(valor: qualquer): inteiro",
+        "Converte para ushort, o inteiro de 16 bits sem sinal do C# (0 a 65535): converte como inteiro(valor) e para com E3026 se o resultado não couber.";
+    "uint" => "(valor: qualquer): inteiro",
+        "Converte para uint, o inteiro de 32 bits sem sinal do C# (0 a 4294967295): converte como inteiro(valor) e para com E3026 se o resultado não couber.";
+    "float" => "(valor: qualquer): real",
+        "Converte para float, o real de 32 bits do C# (até cerca de 3.4e38): converte como real(valor) e para com E3026 se o resultado não couber.";
+    "double" => "(valor: qualquer): real",
+        "Converte para double, o real de 64 bits do C# (a mesma faixa do real): o mesmo que real(valor).";
+    "int.máximo" => ": inteiro", "Maior int: 2147483647 (int.MaxValue no C#).";
+    "int.mínimo" => ": inteiro", "Menor int: -2147483648 (int.MinValue no C#).";
+    "long.máximo" => ": inteiro", "Maior long: 9223372036854775807 (long.MaxValue no C#).";
+    "long.mínimo" => ": inteiro", "Menor long: -9223372036854775808 (long.MinValue no C#).";
+    "short.máximo" => ": inteiro", "Maior short: 32767 (short.MaxValue no C#).";
+    "short.mínimo" => ": inteiro", "Menor short: -32768 (short.MinValue no C#).";
+    "byte.máximo" => ": inteiro", "Maior byte: 255 (byte.MaxValue no C#).";
+    "byte.mínimo" => ": inteiro", "Menor byte: 0 (byte.MinValue no C#).";
+    "sbyte.máximo" => ": inteiro", "Maior sbyte: 127 (sbyte.MaxValue no C#).";
+    "sbyte.mínimo" => ": inteiro", "Menor sbyte: -128 (sbyte.MinValue no C#).";
+    "ushort.máximo" => ": inteiro", "Maior ushort: 65535 (ushort.MaxValue no C#).";
+    "ushort.mínimo" => ": inteiro", "Menor ushort: 0 (ushort.MinValue no C#).";
+    "uint.máximo" => ": inteiro", "Maior uint: 4294967295 (uint.MaxValue no C#).";
+    "uint.mínimo" => ": inteiro", "Menor uint: 0 (uint.MinValue no C#).";
+    "float.máximo" => ": real", "Maior float: cerca de 3.4028235e38 (float.MaxValue no C#).";
+    "float.mínimo" => ": real", "Menor float: cerca de -3.4028235e38 (float.MinValue no C#).";
+    "double.máximo" => ": real", "Maior double: cerca de 1.7976931348623157e308 (double.MaxValue no C#).";
+    "double.mínimo" => ": real", "Menor double: cerca de -1.7976931348623157e308 (double.MinValue no C#).";
 
     // Recursos de ensino (seções 12.2, 12.3 e 12.6 da especificação).
     "medir" => "(bloco: função(): T): Medição",

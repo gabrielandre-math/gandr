@@ -1,0 +1,3 @@
+var s: short = 32000;
+s += 800;
+escreva(s);

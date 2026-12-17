@@ -148,6 +148,11 @@ pub enum Op {
     /// classe, args... -> objeto criado pela versão do construtor com o nome
     /// da constante (construtor sobrecarregado: `construtor(real)`).
     ChamaConstrutor(u32, u8),
+    /// valor -> o mesmo valor, depois de conferir que ele cabe no tipo com
+    /// tamanho (`int`, `byte`, `float`...) de código `a` (ver
+    /// `gandr_diagnosticos::numeros::Largura`). Com profundidade `b` maior que
+    /// zero o valor é um vetor e todos os elementos são conferidos.
+    ConfereFaixa(u8, u8),
     /// objeto -> campo pela posição (campos de variantes no `escolha`).
     CampoObjeto(u16),
     /// valor -> lógico: é a variante de número `n`?
@@ -400,6 +405,14 @@ fn nome_op(op: &Op) -> (&'static str, String) {
         ChamaMetodoNome(c, n) => ("CHAMA_METODO_NOME", format!("#{c} {n}")),
         ChamaSuper(c, n) => ("CHAMA_SUPER", format!("#{c} {n}")),
         ChamaConstrutor(c, n) => ("CHAMA_CONSTRUTOR", format!("#{c} {n}")),
+        ConfereFaixa(l, p) => (
+            "CONFERE_FAIXA",
+            format!(
+                "{}{}",
+                gandr_diagnosticos::numeros::Largura::do_codigo(l).map_or("?", |l| l.nome()),
+                "[]".repeat(p as usize)
+            ),
+        ),
         CampoObjeto(i) => ("CAMPO_OBJETO", format!("{i}")),
         TestaVariante(i) => ("TESTA_VARIANTE", format!("{i}")),
         EClasse(g) => ("E_CLASSE", format!("{g}")),

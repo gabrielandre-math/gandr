@@ -248,3 +248,65 @@ fn bloco_externo_nao_tem_traducao() {
         );
     }
 }
+
+/// Os programas que param com E3026 (estouro de `byte`, `short`, `int`,
+/// `float`...) param do mesmo jeito em Python e JavaScript: a mesma saída
+/// até o erro e a mesma mensagem no fim.
+#[test]
+fn estouro_de_tipo_com_tamanho_para_igual() {
+    let pasta =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformidade/41_tipos_com_tamanho");
+    let mut lista: Vec<PathBuf> = std::fs::read_dir(&pasta)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| {
+            p.file_name()
+                .is_some_and(|n| n.to_string_lossy().starts_with("estouro_"))
+                && p.extension().is_some_and(|e| e == "gandr")
+        })
+        .collect();
+    lista.sort();
+    assert!(lista.len() >= 8, "{lista:?}");
+    for (alvo, cmd) in [("python", "python3"), ("javascript", "node")] {
+        if !tem_interpretador(cmd) {
+            eprintln!("aviso: `{cmd}` não está instalado; {alvo} não foi testado");
+            continue;
+        }
+        let t = tradutor(alvo).unwrap();
+        let base =
+            std::env::temp_dir().join(format!("gandr_estouro_{}_{alvo}", std::process::id()));
+        for (n, p) in lista.iter().enumerate() {
+            let tr = gandr_cli::traducao::traduzir_arquivo(
+                p,
+                t.as_ref(),
+                &Opcoes::default(),
+                &|c: &Path| ler(c),
+            );
+            assert!(
+                !tr.traducao.tem_erros(),
+                "{} não traduziu para {alvo}",
+                p.display()
+            );
+            let dir = base.join(format!("p{n}"));
+            for a in &tr.traducao.arquivos {
+                let c = dir.join(&a.caminho);
+                std::fs::create_dir_all(c.parent().unwrap()).unwrap();
+                std::fs::write(&c, &a.conteudo).unwrap();
+            }
+            let principal = tr.traducao.principal().unwrap().caminho.clone();
+            let esperado = ler(&p.with_extension("saida")).unwrap_or_default();
+            let erro = match rodar(cmd, &dir, &principal, "") {
+                Ok(s) => panic!("{} ({alvo}) não parou:\n{s}", p.display()),
+                Err(e) => e,
+            };
+            let (ultima, saida) = erro.split_once("\n--- saída ---\n").unwrap();
+            assert!(
+                ultima.contains("não cabe em"),
+                "{} ({alvo}): {ultima}",
+                p.display()
+            );
+            assert_eq!(saida, esperado, "{} ({alvo})", p.display());
+        }
+        let _ = std::fs::remove_dir_all(&base);
+    }
+}

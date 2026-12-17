@@ -48,6 +48,37 @@ impl Emissor<'_> {
     /// Começo do corpo: valores padrão que não cabem na assinatura do Python
     /// e o vetor dos parâmetros variádicos.
     pub fn preambulo_params(&mut self, f: &Funcao) {
+        self.preambulo_padroes_py(f);
+        // parâmetros com tamanho (`b: byte`): conferidos na entrada, como na
+        // máquina do Gandr
+        for p in &f.params {
+            if p.variadico {
+                continue;
+            }
+            if let Some(fx) = self.a.faixas_decl.get(&p.decl.id).copied() {
+                if fx.largura.confere() && fx.profundidade == 0 {
+                    let n = self.nome_decl(&p.decl);
+                    let v = self.com_faixa(fx, n.clone());
+                    let fim = self.fim_instr();
+                    self.linha(format!("{n} = {v}{fim}"));
+                }
+            }
+        }
+    }
+
+    /// Algum parâmetro com tamanho que precisa de conferência na entrada?
+    pub fn tem_param_com_faixa(&self, f: &Funcao) -> bool {
+        f.params.iter().any(|p| {
+            !p.variadico
+                && self
+                    .a
+                    .faixas_decl
+                    .get(&p.decl.id)
+                    .is_some_and(|fx| fx.largura.confere() && fx.profundidade == 0)
+        })
+    }
+
+    fn preambulo_padroes_py(&mut self, f: &Funcao) {
         if !self.py {
             return;
         }

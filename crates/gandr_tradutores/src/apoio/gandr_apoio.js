@@ -1061,6 +1061,43 @@ inteiro.mínimo = -9223372036854775808n;
 export const longo = inteiro;
 export const inteiroGrande = inteiro;
 
+// Tipos com tamanho do C# (int, short, byte...): a faixa de cada um e a
+// conferência antes de guardar, como a máquina do Gandr (erro E3026).
+const _FAIXAS = {
+  int: [-2147483648n, 2147483647n, 32],
+  short: [-32768n, 32767n, 16],
+  byte: [0n, 255n, 8],
+  sbyte: [-128n, 127n, 8],
+  ushort: [0n, 65535n, 16],
+  uint: [0n, 4294967295n, 32],
+};
+const _FLOAT_MAXIMO = 3.4028234663852886e38;
+
+export function confere_faixa(tipo, v, profundidade = 0) {
+  if (v === null || v === undefined) return v;
+  if (profundidade > 0) {
+    if (Array.isArray(v)) for (const x of v) confere_faixa(tipo, x, profundidade - 1);
+    return v;
+  }
+  if (tipo === "float") {
+    if (typeof v === "number" && Number.isFinite(v) && Math.abs(v) > _FLOAT_MAXIMO) {
+      throw new ErroAritmético(`estouro: ${_real(v)} não cabe em float (até cerca de 3.4e38)`);
+    }
+    return v;
+  }
+  const f = _FAIXAS[tipo];
+  if (!f || typeof v !== "bigint") return v;
+  if (v < f[0] || v > f[1]) {
+    throw new ErroAritmético(`estouro: ${v} não cabe em ${tipo} (${f[0]} a ${f[1]})`);
+  }
+  return v;
+}
+
+export function com_tamanho(tipo, v) {
+  const real_ = tipo === "float" || tipo === "double";
+  return confere_faixa(tipo, real_ ? real(v) : inteiro(v));
+}
+
 export function real(v) {
   if (typeof v === "boolean") return v ? 1 : 0;
   if (typeof v === "bigint") return Number(v);

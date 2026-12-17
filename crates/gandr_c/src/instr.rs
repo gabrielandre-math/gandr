@@ -309,6 +309,10 @@ impl Gerador<'_> {
             let tc = self.tipo_c(&t, a.span);
             let x = self.expr(v);
             let x = self.converter(v, x, Some(&t));
+            let x = match self.a.faixas_alvo.get(&a.id) {
+                Some(&f) => self.com_faixa(f, &x, a.span),
+                None => x,
+            };
             let tmp = self.temporario("valor");
             self.linha(&format!("{} {tmp} = {x};", junto(&tc)));
             temps.push(tmp);
@@ -366,6 +370,10 @@ impl Gerador<'_> {
                 let tv = if tv == Tipo::Erro { Tipo::Inteiro } else { tv };
                 self.conta(op, &lugar, &t, &v, &tv, &t, valor.span)
             }
+        };
+        let novo = match self.a.faixas_alvo.get(&alvo.id) {
+            Some(&f) => self.com_faixa(f, &novo, alvo.span),
+            None => novo,
         };
         self.linha(&format!("{lugar} = {novo};"));
     }
