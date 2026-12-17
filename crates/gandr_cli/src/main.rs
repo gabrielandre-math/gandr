@@ -55,6 +55,8 @@ Uso:
         --verificar                  só diz quais arquivos precisam de formatação
         --mostrar                    escreve o resultado na tela em vez de gravar
         --largura <n>                largura máxima da linha (padrão 100)
+  gandr migrar <arquivos ou pastas>    põe `;` no fim das instruções (código anterior à regra)
+        --verificar                  só diz quais arquivos precisam de `;`
   gandr diagrama classes <arquivo>   diagrama de classes UML
   gandr diagrama fluxo <arquivo> [função]  fluxograma do programa ou de uma função
   gandr diagrama chamadas <arquivo>  árvore de chamadas de uma execução (recursão)
@@ -620,6 +622,7 @@ fn principal() -> ExitCode {
         Some("explicar") => cmd_explicar(&args[1..]),
         Some("traduzir") => comandos::cmd_traduzir(&args[1..]),
         Some("formatar") => comandos::cmd_formatar(&args[1..]),
+        Some("migrar") => comandos::migrar::cmd_migrar(&args[1..]),
         Some("diagrama") => comandos::cmd_diagrama(&args[1..]),
         Some("rastrear") => comandos::cmd_rastrear(&args[1..]),
         Some("desenhar") => comandos::desenhar::cmd_desenhar(&args[1..]),

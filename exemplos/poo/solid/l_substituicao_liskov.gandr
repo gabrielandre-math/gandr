@@ -4,34 +4,34 @@
 #nível poo
 
 classe abstrata Forma {
-    abstrato área(): real
-    descrever(): texto { retorna "${refletir(isto).nome} com área ${isto.área()}" }
+    abstrato área(): real;
+    descrever(): texto { retorna "${refletir(isto).nome} com área ${isto.área()}"; }
 }
 
 classe Retângulo herda Forma {
-    largura: real
-    altura: real
-    construtor(l: real, a: real) { isto.largura = l; isto.altura = a }
+    largura: real;
+    altura: real;
+    construtor(l: real, a: real) { isto.largura = l; isto.altura = a; }
     @sobrescreve
-    área(): real { retorna isto.largura * isto.altura }
-    redimensionado(l: real, a: real): Retângulo { retorna novo Retângulo(l, a) }
+    área(): real { retorna isto.largura * isto.altura; }
+    redimensionado(l: real, a: real): Retângulo { retorna novo Retângulo(l, a); }
 }
 
 classe Quadrado herda Forma {
-    lado: real
-    construtor(lado: real) { isto.lado = lado }
+    lado: real;
+    construtor(lado: real) { isto.lado = lado; }
     @sobrescreve
-    área(): real { retorna isto.lado * isto.lado }
+    área(): real { retorna isto.lado * isto.lado; }
 }
 
 função somarÁreas(formas: Forma[]): real {
-    var s = 0.0
-    para f em formas { s += f.área() }
-    retorna s
+    var s = 0.0;
+    para f em formas { s += f.área(); }
+    retorna s;
 }
 
-var formas: Forma[] = [novo Retângulo(2, 3), novo Quadrado(4)]
-para f em formas { escreva(f.descrever()) }
-escreva("Soma: ${somarÁreas(formas)}")
-var r = novo Retângulo(2, 3).redimensionado(5, 3)
-escreva("Retângulo redimensionado: ${r.área()} (a altura continua ${r.altura})")
+var formas: Forma[] = [novo Retângulo(2, 3), novo Quadrado(4)];
+para f em formas { escreva(f.descrever()); }
+escreva("Soma: ${somarÁreas(formas)}");
+var r = novo Retângulo(2, 3).redimensionado(5, 3);
+escreva("Retângulo redimensionado: ${r.área()} (a altura continua ${r.altura})");

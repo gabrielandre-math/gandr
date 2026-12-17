@@ -1,37 +1,37 @@
 // blocos estático { } e abstrato { } dão o modificador a todos os membros de dentro
 classe Matemática {
     estático {
-        PI2: real = 6.28
-        dobro(x: inteiro): inteiro { retorna x * 2 }
-        triplo(x: inteiro): inteiro { retorna x * 3 }
+        PI2: real = 6.28;
+        dobro(x: inteiro): inteiro { retorna x * 2; }
+        triplo(x: inteiro): inteiro { retorna x * 3; }
     }
 }
-escreva(Matemática.dobro(4), Matemática.triplo(2), Matemática.PI2)
+escreva(Matemática.dobro(4), Matemática.triplo(2), Matemática.PI2);
 
 abstrata classe Forma {
     abstrato {
-        área(): real
-        nome(): texto
+        área(): real;
+        nome(): texto;
     }
-    descrever(): texto { retorna "${isto.nome()} com área ${isto.área()}" }
+    descrever(): texto { retorna "${isto.nome()} com área ${isto.área()}"; }
 }
 classe Quadrado herda Forma {
-    lado: real
-    construtor(l: real) { isto.lado = l }
-    área(): real { retorna isto.lado * isto.lado }
-    nome(): texto { retorna "quadrado" }
+    lado: real;
+    construtor(l: real) { isto.lado = l; }
+    área(): real { retorna isto.lado * isto.lado; }
+    nome(): texto { retorna "quadrado"; }
 }
-escreva(novo Quadrado(2.0).descrever())
+escreva(novo Quadrado(2.0).descrever());
 
 classe Contador {
     privado estático {
-        total: inteiro = 0
+        total: inteiro = 0;
     }
     estático {
-        incrementar() { Contador.total += 1 }
-        valor(): inteiro { retorna Contador.total }
+        incrementar() { Contador.total += 1; }
+        valor(): inteiro { retorna Contador.total; }
     }
 }
-Contador.incrementar()
-Contador.incrementar()
-escreva(Contador.valor())
+Contador.incrementar();
+Contador.incrementar();
+escreva(Contador.valor());

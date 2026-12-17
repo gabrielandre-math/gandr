@@ -1,15 +1,15 @@
 // espera: saída diferente da esperada, na linha 1: esperava "5 5 5 3", veio "5 5 5 5"
-importar { Heap } de estruturas
+importar { Heap } de estruturas;
 
-var baixo = novo Heap<inteiro>("máximo")
-var cima = novo Heap<inteiro>("mínimo")
-var r: texto[] = []
+var baixo = novo Heap<inteiro>("máximo");
+var cima = novo Heap<inteiro>("mínimo");
+var r: texto[] = [];
 para cada x em leia().dividir(" ").mapear(s => inteiro(s)) {
     se baixo.vazio() ou x <= baixo.topo() {
-        baixo.inserir(x)
+        baixo.inserir(x);
     } senão {
-        cima.inserir(x)
+        cima.inserir(x);
     }
-    r.adicionar(texto(baixo.topo()))
+    r.adicionar(texto(baixo.topo()));
 }
-escreva(r.juntar(" "))
+escreva(r.juntar(" "));

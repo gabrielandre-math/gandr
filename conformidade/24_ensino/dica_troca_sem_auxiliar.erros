@@ -1,9 +1,9 @@
 dica[D0003]: troca sem variável auxiliar
  --> dica_troca_sem_auxiliar.gandr:4:1
   |
-3 | a = b
+3 | a = b;
   | ----- o valor antigo de `a` se perde aqui
-4 | b = a
+4 | b = a;
   | ^^^^^ aqui `a` já tem o valor de `b`
   |
   = explicação: depois da primeira atribuição, `a` e `b` têm o mesmo valor; a segunda não desfaz isso

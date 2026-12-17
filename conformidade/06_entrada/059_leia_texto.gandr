@@ -1,2 +1,2 @@
-var nome = leia("Seu nome: ")
-escreva("Olá, ${nome}!")
+var nome = leia("Seu nome: ");
+escreva("Olá, ${nome}!");

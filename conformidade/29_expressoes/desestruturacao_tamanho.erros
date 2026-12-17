@@ -1,7 +1,7 @@
 erro[E3015]: o vetor tem 3 elemento(s), mas a desestruturação pede 2
  --> desestruturacao_tamanho.gandr:3:5
   |
-3 | var [x, y] = [1, 2, 3]
+3 | var [x, y] = [1, 2, 3];
   |     ^^^^^^ o erro aconteceu aqui
   |
   = explicação: sem `...resto`, o vetor precisa ter um elemento para cada nome; com `...resto`, pelo menos um para cada nome antes dele

@@ -11,12 +11,12 @@ O `enquanto` testa a condição antes de cada volta. Se ela começar falsa, o
 corpo não roda nenhuma vez.
 
 ```gandr diagrama=fluxo
-var i = 1
+var i = 1;
 enquanto i <= 5 {
-    escreva("volta", i)
-    i += 1
+    escreva("volta", i);
+    i += 1;
 }
-escreva("depois do laço, i vale", i)
+escreva("depois do laço, i vale", i);
 ```
 
 ```saida
@@ -37,17 +37,17 @@ Com palavras, `faça` abre o corpo e `fimenquanto` fecha. `faca` sem cedilha
 também vale.
 
 ```gandr
-var n = 37
-var passos = 0
+var n = 37;
+var passos = 0;
 enquanto n != 1 faça
     se n % 2 == 0 {
-        n = n / 2
+        n = n / 2;
     } senão {
-        n = 3 * n + 1
+        n = 3 * n + 1;
     }
-    passos += 1
+    passos += 1;
 fimenquanto
-escreva("Collatz de 37 chega a 1 em", passos, "passos")
+escreva("Collatz de 37 chega a 1 em", passos, "passos");
 ```
 
 ```saida
@@ -59,18 +59,18 @@ Collatz de 37 chega a 1 em 21 passos
 Um uso comum: ler valores até aparecer um que avisa o fim, como `-1`.
 
 ```gandr
-var soma = 0.0
-var quantidade = 0
-var nota = leia.real()
+var soma = 0.0;
+var quantidade = 0;
+var nota = leia.real();
 enquanto nota >= 0 {
-    soma += nota
-    quantidade += 1
-    nota = leia.real()
+    soma += nota;
+    quantidade += 1;
+    nota = leia.real();
 }
 se quantidade > 0 {
-    escreva("média de", quantidade, "notas:", formatar(soma / quantidade, casas: 2))
+    escreva("média de", quantidade, "notas:", formatar(soma / quantidade, casas: 2));
 } senão {
-    escreva("nenhuma nota")
+    escreva("nenhuma nota");
 }
 ```
 
@@ -92,14 +92,14 @@ vez. Ele **para** quando a condição fica verdadeira, o contrário do
 `enquanto`.
 
 ```gandr
-var segredo = 7
-var tentativas = 0
-var palpite = 0
+var segredo = 7;
+var tentativas = 0;
+var palpite = 0;
 repita
-    palpite = leia.inteiro()
-    tentativas += 1
-até palpite == segredo
-escreva("acertou em", tentativas, "tentativas")
+    palpite = leia.inteiro();
+    tentativas += 1;
+até palpite == segredo;
+escreva("acertou em", tentativas, "tentativas");
 ```
 
 ```entrada
@@ -121,12 +121,12 @@ a condição vale. É o `do while` de C e Java. Serve bem para validar uma
 resposta:
 
 ```gandr
-var idade = 0
+var idade = 0;
 fazer {
-    idade = leia.inteiro("Idade (0 a 120): ")
-    escreva()
-} enquanto idade < 0 ou idade > 120
-escreva("idade aceita:", idade)
+    idade = leia.inteiro("Idade (0 a 120): ");
+    escreva();
+} enquanto idade < 0 ou idade > 120;
+escreva("idade aceita:", idade);
 ```
 
 ```entrada
@@ -162,9 +162,9 @@ de passos para o laço com uma mensagem.
 Misturar as palavras de fechamento é apontado com a palavra que faltou:
 
 ```gandr erro
-var i = 0
+var i = 0;
 enquanto i < 3 faça
-    i += 1
+    i += 1;
 fimpara
 ```
 

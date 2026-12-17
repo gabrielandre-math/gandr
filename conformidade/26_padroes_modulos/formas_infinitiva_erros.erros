@@ -1,7 +1,7 @@
 erro[E1023]: `retorna` está no imperativo, mas o arquivo pede a forma infinitiva
  --> formas_infinitiva_erros.gandr:3:5
   |
-3 |     retorna x * 2
+3 |     retorna x * 2;
   |     ^^^^^^^ escreva `retornar`
   |
   = explicação: a diretiva `#formas infinitiva` no topo do arquivo aceita só uma das formas de cada palavra

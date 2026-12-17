@@ -1,21 +1,21 @@
 // espera: laço infinito ou lento demais em 1 teste
 função primeiroÚnico(s: texto): texto {
     para i em 0..tamanho(s) {
-        var vezes = 0
+        var vezes = 0;
         para j em 0..tamanho(s) {
             se s[j] == s[i] {
-                vezes += 1
+                vezes += 1;
             }
         }
         se vezes == 1 {
-            retorna texto(s[i])
+            retorna texto(s[i]);
         }
     }
-    retorna "nenhum"
+    retorna "nenhum";
 }
 
-var linha = leia()
+var linha = leia();
 enquanto linha != "fim" {
-    escreva(primeiroÚnico(linha))
-    linha = leia()
+    escreva(primeiroÚnico(linha));
+    linha = leia();
 }

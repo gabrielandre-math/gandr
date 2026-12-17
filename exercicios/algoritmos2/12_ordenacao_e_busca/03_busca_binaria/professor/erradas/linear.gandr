@@ -1,15 +1,15 @@
 // espera: laço infinito ou lento demais em 1 teste
-var v = leia().dividir(" ").mapear(x => inteiro(x))
-var q = leia.inteiro()
+var v = leia().dividir(" ").mapear(x => inteiro(x));
+var q = leia.inteiro();
 para k de 1 até q {
-    var alvo = leia.inteiro()
-    var ini = 0
-    var fim = tamanho(v) - 1
-    var pos = -1
+    var alvo = leia.inteiro();
+    var ini = 0;
+    var fim = tamanho(v) - 1;
+    var pos = -1;
     para i em 0..tamanho(v) {
         se v[i] == alvo e pos == -1 {
-            pos = i
+            pos = i;
         }
     }
-    escreva(pos)
+    escreva(pos);
 }

@@ -1,7 +1,7 @@
 aviso[W0111]: `substituir` sem função da biblioteca chamada `limite`
   --> redefinir_biblioteca.gandr:15:16
    |
-15 | substituir var limite = 3
+15 | substituir var limite = 3;
    |                ^^^^^^ nada a substituir
    |
    = sugestão: tire o `substituir`; ele só serve para redefinir funções da biblioteca

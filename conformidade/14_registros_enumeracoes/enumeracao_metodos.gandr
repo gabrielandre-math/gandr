@@ -3,10 +3,10 @@ enumeração Moeda {
     Real, Dólar, Euro
     símbolo(): texto {
         escolha isto {
-            caso Real: retorna "R$"
-            caso Dólar: retorna "US$"
-            caso Euro: retorna "€"
+            caso Real: retorna "R$";
+            caso Dólar: retorna "US$";
+            caso Euro: retorna "€";
         }
     }
 }
-para m em Moeda.valores() { escreva("${m}: ${m.símbolo()}") }
+para m em Moeda.valores() { escreva("${m}: ${m.símbolo()}"); }

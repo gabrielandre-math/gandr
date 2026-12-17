@@ -1,8 +1,8 @@
 #nível poo
 classe Animal {
-    falar(): texto { retorna "..." }
+    falar(): texto { retorna "..."; }
 }
 classe Cão herda Animal {
-    falar(): texto { retorna "au" }
+    falar(): texto { retorna "au"; }
 }
-escreva(novo Cão().falar())
+escreva(novo Cão().falar());

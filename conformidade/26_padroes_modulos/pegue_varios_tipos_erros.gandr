@@ -3,11 +3,11 @@ classe ErroDeEntrada herda Erro { }
 classe ErroDeFormato herda ErroDeEntrada { }
 
 tente {
-    falhar ErroDeFormato("x")
+    falhar ErroDeFormato("x");
 } pegue (erro: ErroDeEntrada | ErroDeFormato) {
-    escreva(erro.mensagem)
+    escreva(erro.mensagem);
 } pegue (erro: ErroDeValor | ErroDeFormato) {
-    escreva(erro.mensagem)
+    escreva(erro.mensagem);
 } pegue (erro: ErroDeValor | inteiro) {
-    escreva(erro.mensagem)
+    escreva(erro.mensagem);
 }

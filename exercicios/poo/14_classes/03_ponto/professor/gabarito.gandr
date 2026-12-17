@@ -1,27 +1,27 @@
 classe Ponto {
-    x: real
-    y: real
+    x: real;
+    y: real;
 
     construtor(x: real, y: real) {
-        isto.x = x
-        isto.y = y
+        isto.x = x;
+        isto.y = y;
     }
 
     distânciaAté(outro: Ponto): real {
-        var dx = isto.x - outro.x
-        var dy = isto.y - outro.y
-        retorna raiz(dx * dx + dy * dy)
+        var dx = isto.x - outro.x;
+        var dy = isto.y - outro.y;
+        retorna raiz(dx * dx + dy * dy);
     }
 }
 
-var n = leia.inteiro()
-var pontos: Ponto[] = []
+var n = leia.inteiro();
+var pontos: Ponto[] = [];
 para i de 1 até n {
-    var p = leia().dividir(" ")
-    pontos.adicionar(novo Ponto(real(p[0]), real(p[1])))
+    var p = leia().dividir(" ");
+    pontos.adicionar(novo Ponto(real(p[0]), real(p[1])));
 }
-var total = 0.0
+var total = 0.0;
 para i em 1..n {
-    total += pontos[i - 1].distânciaAté(pontos[i])
+    total += pontos[i - 1].distânciaAté(pontos[i]);
 }
-escreva("${total:.2}")
+escreva("${total:.2}");

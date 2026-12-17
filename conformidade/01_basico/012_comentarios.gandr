@@ -1,4 +1,4 @@
 // comentário de linha
-var x = 1 /* comentário /* aninhado */ no meio */ + 2
+var x = 1 /* comentário /* aninhado */ no meio */ + 2;
 /** documentação */
-escreva(x) // depois do código
+escreva(x); // depois do código

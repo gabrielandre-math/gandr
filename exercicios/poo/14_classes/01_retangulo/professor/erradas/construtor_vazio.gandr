@@ -1,20 +1,20 @@
 // espera: saída diferente da esperada, na linha 1: esperava "12,00", veio "0,00"
 classe Retângulo {
-    largura: real
-    altura: real
+    largura: real;
+    altura: real;
 
     construtor(largura: real, altura: real) {
     }
 
     área(): real {
-        retorna isto.largura * isto.altura
+        retorna isto.largura * isto.altura;
     }
 
     perímetro(): real {
-        retorna 2 * (isto.largura + isto.altura)
+        retorna 2 * (isto.largura + isto.altura);
     }
 }
 
-var r = novo Retângulo(leia.real(), leia.real())
-escreva("${r.área():.2}")
-escreva("${r.perímetro():.2}")
+var r = novo Retângulo(leia.real(), leia.real());
+escreva("${r.área():.2}");
+escreva("${r.perímetro():.2}");

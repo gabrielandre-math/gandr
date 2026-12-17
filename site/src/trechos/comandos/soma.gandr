@@ -1,5 +1,5 @@
-var total = 0
+var total = 0;
 para i de 1 ate 3 {
-    total += i
+    total += i;
 }
-escreva(total)
+escreva(total);

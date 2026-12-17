@@ -1,8 +1,8 @@
-var frase = "o rato roeu a roupa do rei de roma o rato fugiu"
-var contagem: dicionário<texto, inteiro> = {:}
+var frase = "o rato roeu a roupa do rei de roma o rato fugiu";
+var contagem: dicionário<texto, inteiro> = {:};
 para cada palavra em frase.dividir(" ") {
-    contagem[palavra] = contagem.obter(palavra, 0) + 1
+    contagem[palavra] = contagem.obter(palavra, 0) + 1;
 }
-escreva(contagem["o"], contagem["rato"], contagem["rei"])
-var maisFrequentes = contagem.chaves().filtrar(p => contagem[p] == 2)
-escreva(ordenado(maisFrequentes))
+escreva(contagem["o"], contagem["rato"], contagem["rei"]);
+var maisFrequentes = contagem.chaves().filtrar(p => contagem[p] == 2);
+escreva(ordenado(maisFrequentes));

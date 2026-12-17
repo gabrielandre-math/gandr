@@ -31,27 +31,27 @@ fn ler_exemplo(caminho: &str) -> String {
     std::fs::read_to_string(raiz.join(caminho)).expect("exemplo existe")
 }
 
-const CONTAS: &str = "exportar função dobro(x: inteiro): inteiro {\n    retorna x * 2\n}\n";
+const CONTAS: &str = "exportar função dobro(x: inteiro): inteiro {\n    retorna x * 2;\n}\n";
 
-const TESTES: &str = r#"importar { teste, grupo, afirmar } de testes
-importar { dobro } de "../contas"
+const TESTES: &str = r#"importar { teste, grupo, afirmar } de testes;
+importar { dobro } de "../contas";
 
 grupo("dobro", função() {
     teste("de 2", função() {
-        afirmar.igual(dobro(2), 4)
-    })
+        afirmar.igual(dobro(2), 4);
+    });
     teste("errado", função() {
-        afirmar.igual(dobro(3), 7)
-    })
-})
+        afirmar.igual(dobro(3), 7);
+    });
+});
 
 teste.pular("ainda não", função() {
-    afirmar.verdadeiro(falso)
-})
+    afirmar.verdadeiro(falso);
+});
 
 @teste
 função dobroDeZero() {
-    afirmar.igual(dobro(0), 0)
+    afirmar.igual(dobro(0), 0);
 }
 "#;
 
@@ -60,7 +60,7 @@ fn roda_os_arquivos_de_teste_do_projeto() {
     let p = projeto(&[
         ("contas.gandr", CONTAS),
         ("testes/contas.teste.gandr", TESTES),
-        ("programa.gandr", "escreva(1)\n"),
+        ("programa.gandr", "escreva(1);\n"),
     ]);
     let r = testar_projeto(&p, None, None, None);
     assert_eq!(arquivos(&r).len(), 1, "{}", r.escrever());
@@ -97,7 +97,7 @@ fn filtro_e_um_arquivo_so() {
         ("testes/contas.teste.gandr", TESTES),
         (
             "outro.teste.gandr",
-            "importar { teste } de testes\nteste(\"nada\", função() {})\n",
+            "importar { teste } de testes;\nteste(\"nada\", função() {});\n",
         ),
     ]);
     let todos = testar_projeto(&p, None, None, None);
@@ -115,11 +115,11 @@ fn arquivo_que_nao_compila_ou_para_fora_de_um_teste() {
     let p = projeto(&[
         (
             "ruim.teste.gandr",
-            "importar { teste } de testes\nvar x: inteiro = \"a\"\n",
+            "importar { teste } de testes;\nvar x: inteiro = \"a\";\n",
         ),
         (
             "para.teste.gandr",
-            "importar { teste } de testes\nvar v = [1]\nescreva(v[5])\n",
+            "importar { teste } de testes;\nvar v = [1];\nescreva(v[5]);\n",
         ),
     ]);
     let r = testar_projeto(&p, None, None, None);
@@ -142,7 +142,7 @@ fn arquivo_que_nao_compila_ou_para_fora_de_um_teste() {
 fn laco_infinito_num_teste_para_pelo_limite() {
     let p = projeto(&[(
         "laco.teste.gandr",
-        "importar { teste } de testes\nteste(\"gira\", função() {\n    enquanto verdadeiro {}\n})\nteste(\"ok\", função() {})\n",
+        "importar { teste } de testes;\nteste(\"gira\", função() {\n    enquanto verdadeiro {}\n});\nteste(\"ok\", função() {});\n",
     )]);
     let r = testar_projeto(&p, None, None, Some(10_000));
     assert_eq!(numero(&r, "falhou"), 1, "{}", r.escrever());
@@ -192,7 +192,7 @@ fn exemplo_da_calculadora_e_afirmar_saida() {
 
 #[test]
 fn abi_de_testar_projeto() {
-    let p = r#"{"arquivos": {"a.teste.gandr": "importar { teste, afirmar } de testes\nteste(\"um\", função() { afirmar.igual(1, 1) })\n"}}"#;
+    let p = r#"{"arquivos": {"a.teste.gandr": "importar { teste, afirmar } de testes;\nteste(\"um\", função() { afirmar.igual(1, 1); });\n"}}"#;
     let vazio = "";
     // SAFETY: os ponteiros apontam para textos válidos durante a chamada.
     let r = unsafe {

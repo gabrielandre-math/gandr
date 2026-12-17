@@ -1,9 +1,9 @@
 // Combinatória do módulo matemática.
-importar matemática
-escreva(matemática.combinação(5, 2), matemática.combinação(52, 5), matemática.combinação(3, 5))
-escreva(matemática.arranjo(5, 2), matemática.permutação(5))
-escreva(matemática.combinações(["a", "b", "c", "d"], 2))
-escreva(matemática.permutações([1, 2, 3]))
-escreva(matemática.fibonacci(0), matemática.fibonacci(10), matemática.fibonacci(90))
-escreva(matemática.éPrimo(97), matemática.éPrimo(91), matemática.primos(30))
-escreva(matemática.combinação(66, 33))
+importar matemática;
+escreva(matemática.combinação(5, 2), matemática.combinação(52, 5), matemática.combinação(3, 5));
+escreva(matemática.arranjo(5, 2), matemática.permutação(5));
+escreva(matemática.combinações(["a", "b", "c", "d"], 2));
+escreva(matemática.permutações([1, 2, 3]));
+escreva(matemática.fibonacci(0), matemática.fibonacci(10), matemática.fibonacci(90));
+escreva(matemática.éPrimo(97), matemática.éPrimo(91), matemática.primos(30));
+escreva(matemática.combinação(66, 33));

@@ -1,20 +1,20 @@
 // Textos: concatenação, interpolação, métodos de texto e percurso por caracteres.
-var partes: texto[] = []
+var partes: texto[] = [];
 para i de 1 até 200000 {
-    partes.adicionar("item ${i}")
+    partes.adicionar("item ${i}");
 }
-var junto = partes.juntar(",")
-var pedacos = junto.dividir(",")
-var vogais = 0
+var junto = partes.juntar(",");
+var pedacos = junto.dividir(",");
+var vogais = 0;
 para cada c em "o rato roeu a roupa do rei de roma".repetir(20000) {
-    se c em "aeiou" { vogais += 1 }
+    se c em "aeiou" { vogais += 1; }
 }
-var s = ""
+var s = "";
 para i de 1 até 20000 {
-    s = s + "${i % 10}"
+    s = s + "${i % 10}";
 }
-var maiusc = 0
+var maiusc = 0;
 para cada p em pedacos {
-    se p.maiúsculo().começaCom("ITEM 1") { maiusc += 1 }
+    se p.maiúsculo().começaCom("ITEM 1") { maiusc += 1; }
 }
-escreva(tamanho(junto), tamanho(pedacos), vogais, tamanho(s), maiusc)
+escreva(tamanho(junto), tamanho(pedacos), vogais, tamanho(s), maiusc);

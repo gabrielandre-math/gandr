@@ -1,5 +1,5 @@
-var tamanho = 3
+var tamanho = 3;
 função raiz(x: real): real {
-    retorna x / 2
+    retorna x / 2;
 }
-escreva(tamanho, raiz(9.0))
+escreva(tamanho, raiz(9.0));

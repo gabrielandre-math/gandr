@@ -21,7 +21,7 @@ fn ida_e_volta(j: &Json) -> Json {
 
 #[test]
 fn posicao_conta_utf16() {
-    let t = "var a = 1\nescreva(\"é😀\", x)";
+    let t = "var a = 1;\nescreva(\"é😀\", x);";
     let byte = t.find(", x").unwrap() as u32 + 2;
     // "escreva(\"é😀\", " : 9 + é(1) + 😀(2) + aspas(1) + vírgula e espaço(2) = 15
     assert_eq!(posicao(t, byte), (2, 16));
@@ -33,13 +33,15 @@ fn posicao_conta_utf16() {
 
 #[test]
 fn verificar_sem_erros_da_lista_vazia() {
-    let j = ida_e_volta(&verificar("var x = 2\nescreva(x + 1)\n"));
+    let j = ida_e_volta(&verificar("var x = 2;\nescreva(x + 1);\n"));
     assert_eq!(j.lista().unwrap().len(), 0);
 }
 
 #[test]
 fn verificar_aponta_linha_e_coluna() {
-    let j = ida_e_volta(&verificar("var total = 3\nescreva(\"Total: \" + total)\n"));
+    let j = ida_e_volta(&verificar(
+        "var total = 3;\nescreva(\"Total: \" + total);\n",
+    ));
     let ds = j.lista().unwrap();
     assert_eq!(ds.len(), 1);
     let d = &ds[0];
@@ -60,7 +62,7 @@ fn verificar_aponta_linha_e_coluna() {
 fn verificar_mostra_avisos() {
     // variável declarada e nunca usada costuma gerar aviso; o importante é
     // que avisos não impeçam a execução e venham com severidade.
-    let j = verificar("var x = 1\nx = 2\nescreva(\"oi\")\n");
+    let j = verificar("var x = 1;\nx = 2;\nescreva(\"oi\");\n");
     for d in j.lista().unwrap() {
         assert_ne!(texto_de(d, "severidade"), "erro");
     }
@@ -68,7 +70,7 @@ fn verificar_mostra_avisos() {
 
 #[test]
 fn executar_ola() {
-    let j = ida_e_volta(&executar("escreva(\"Olá, mundo!\")\n", "", None));
+    let j = ida_e_volta(&executar("escreva(\"Olá, mundo!\");\n", "", None));
     assert_eq!(texto_de(&j, "saida"), "Olá, mundo!\n");
     assert!(j.obter("erro").unwrap().eh_nulo());
     assert_eq!(j.obter("compilou").and_then(Json::logico), Some(true));
@@ -76,14 +78,14 @@ fn executar_ola() {
 
 #[test]
 fn executar_le_a_entrada_linha_a_linha() {
-    let codigo = "var a = inteiro(leia())\nvar b = inteiro(leia())\nescreva(a + b)\n";
+    let codigo = "var a = inteiro(leia());\nvar b = inteiro(leia());\nescreva(a + b);\n";
     let j = executar(codigo, "2\n3\n", None);
     assert_eq!(texto_de(&j, "saida"), "5\n");
 }
 
 #[test]
 fn executar_erro_de_execucao_tem_linha() {
-    let codigo = "var a = 10\nvar b = 0\nescreva(\"antes\")\nescreva(a / b)\n";
+    let codigo = "var a = 10;\nvar b = 0;\nescreva(\"antes\");\nescreva(a / b);\n";
     let j = ida_e_volta(&executar(codigo, "", None));
     assert_eq!(texto_de(&j, "saida"), "antes\n");
     let e = j.obter("erro").unwrap();
@@ -95,7 +97,7 @@ fn executar_erro_de_execucao_tem_linha() {
 
 #[test]
 fn executar_erro_de_compilacao_nao_roda() {
-    let j = executar("escreva(naoExiste)\n", "", None);
+    let j = executar("escreva(naoExiste);\n", "", None);
     assert_eq!(j.obter("compilou").and_then(Json::logico), Some(false));
     assert_eq!(texto_de(&j, "saida"), "");
     let ds = lista_de(&j, "diagnosticos");
@@ -106,7 +108,7 @@ fn executar_erro_de_compilacao_nao_roda() {
 #[test]
 fn executar_respeita_o_limite_de_instrucoes() {
     let j = executar(
-        "var i = 0\nenquanto verdadeiro { i += 1 }\n",
+        "var i = 0;\nenquanto verdadeiro { i += 1; }\n",
         "",
         Some(10_000),
     );
@@ -115,14 +117,14 @@ fn executar_respeita_o_limite_de_instrucoes() {
 
 #[test]
 fn executar_entrada_acabou() {
-    let j = executar("var x = leia()\nvar y = leia()\n", "só uma\n", None);
+    let j = executar("var x = leia();\nvar y = leia();\n", "só uma\n", None);
     assert_eq!(texto_de(j.obter("erro").unwrap(), "codigo"), "E3030");
 }
 
 #[test]
 fn rastrear_grava_passos_e_memoria() {
     let codigo =
-        "var v = [3, 1, 2]\nvar soma = 0\npara cada x em v {\n    soma += x\n}\nescreva(soma)\n";
+        "var v = [3, 1, 2];\nvar soma = 0;\npara cada x em v {\n    soma += x;\n}\nescreva(soma);\n";
     let j = ida_e_volta(&rastrear(codigo, "", 0));
     assert_eq!(j.obter("compilou").and_then(Json::logico), Some(true));
     assert_eq!(texto_de(&j, "saida"), "6\n");
@@ -158,7 +160,7 @@ fn rastrear_grava_passos_e_memoria() {
 
 #[test]
 fn rastrear_limita_passos() {
-    let j = rastrear("var i = 0\nenquanto i < 1000 { i += 1 }\n", "", 50);
+    let j = rastrear("var i = 0;\nenquanto i < 1000 { i += 1; }\n", "", 50);
     assert_eq!(lista_de(&j, "passos").len(), 50);
     assert_eq!(j.obter("truncado").and_then(Json::logico), Some(true));
 }
@@ -173,7 +175,7 @@ fn rastrear_com_erro_de_compilacao() {
 
 #[test]
 fn rastrear_erro_de_execucao() {
-    let j = rastrear("var v = [1]\nescreva(v[3])\n", "", 0);
+    let j = rastrear("var v = [1];\nescreva(v[3]);\n", "", 0);
     let e = j.obter("erro").unwrap();
     assert_eq!(texto_de(e, "codigo"), "E3007");
     assert_eq!(numero_de(e, "linha"), 2);
@@ -181,10 +183,10 @@ fn rastrear_erro_de_execucao() {
 
 #[test]
 fn formatar_arruma_o_recuo() {
-    let j = formatar("se verdadeiro {\nescreva(1)\n}\n");
+    let j = formatar("se verdadeiro {\nescreva(1);\n}\n");
     assert_eq!(
         texto_de(&j, "codigo"),
-        "se verdadeiro {\n    escreva(1)\n}\n"
+        "se verdadeiro {\n    escreva(1);\n}\n"
     );
     let j = formatar("se {\n");
     assert!(j.obter("codigo").unwrap().eh_nulo());
@@ -193,19 +195,19 @@ fn formatar_arruma_o_recuo() {
 
 #[test]
 fn diagramas_em_svg() {
-    let codigo = "classe Animal {\n    nome: texto = \"\"\n    falar() { escreva(isto.nome) }\n}\nclasse Cão herda Animal {\n}\n";
+    let codigo = "classe Animal {\n    nome: texto = \"\";\n    falar() { escreva(isto.nome); }\n}\nclasse Cão herda Animal {\n}\n";
     let j = ida_e_volta(&diagrama_classes(codigo));
     let svg = texto_de(&j, "svg");
     assert!(svg.starts_with("<svg"), "{svg}");
     assert!(svg.contains("Animal"));
     let f = fluxograma(
-        "função f(n: inteiro): inteiro {\n    se n < 2 { retorna 1 }\n    retorna n * f(n - 1)\n}\nescreva(f(3))\n",
+        "função f(n: inteiro): inteiro {\n    se n < 2 { retorna 1; }\n    retorna n * f(n - 1);\n}\nescreva(f(3));\n",
         "f",
     );
     assert!(texto_de(&f, "svg").starts_with("<svg"));
-    let principal = fluxograma("escreva(1)\n", "");
+    let principal = fluxograma("escreva(1);\n", "");
     assert!(texto_de(&principal, "svg").starts_with("<svg"));
-    let inexistente = fluxograma("escreva(1)\n", "naoTem");
+    let inexistente = fluxograma("escreva(1);\n", "naoTem");
     assert!(inexistente.obter("svg").unwrap().eh_nulo());
     assert!(!texto_de(&inexistente, "erro").is_empty());
     let quebrado = diagrama_classes("classe {");
@@ -234,7 +236,7 @@ fn traduz_visualg() {
 
 #[test]
 fn traduz_para_python_e_javascript() {
-    let p = ProjetoWeb::de_um("var nome = \"Ana\"\nescreva(\"oi, ${nome}\")\n");
+    let p = ProjetoWeb::de_um("var nome = \"Ana\";\nescreva(\"oi, ${nome}\");\n");
     for alvo in ["python", "javascript"] {
         let j = ida_e_volta(&traduzir_para(&p, alvo));
         assert!(j.obter("erro").unwrap().eh_nulo(), "{}", j.escrever());
@@ -261,7 +263,7 @@ fn explica_codigos() {
 
 #[test]
 fn acha_funcoes_proibidas() {
-    let codigo = "var v = [3, 1]\nordenar(v)\nv.ordenar()\nvar ordenar2 = 1\nescreva(\"${ordenar(v)}\")\n// ordenar(v) no comentário não conta\nescreva(\"ordenar(v)\")\n";
+    let codigo = "var v = [3, 1];\nordenar(v);\nv.ordenar();\nvar ordenar2 = 1;\nescreva(\"${ordenar(v)}\");\n// ordenar(v) no comentário não conta\nescreva(\"ordenar(v)\");\n";
     let j = usos_proibidos(codigo, &["ordenar".to_string()]);
     let linhas: Vec<i64> = j
         .lista()
@@ -278,7 +280,7 @@ fn acha_funcoes_proibidas() {
 fn abi_ida_e_volta() {
     // O protocolo também funciona no computador: texto entra por (ptr, n)
     // e a resposta vem com 4 bytes de tamanho na frente.
-    let codigo = "escreva(\"oi\")";
+    let codigo = "escreva(\"oi\");";
     let entrada = "";
     unsafe {
         let r = abi::executar(codigo.as_ptr(), codigo.len(), entrada.as_ptr(), 0, 0.0);

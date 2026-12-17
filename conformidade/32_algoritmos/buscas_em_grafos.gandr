@@ -1,28 +1,28 @@
 #nível estruturas
 // BFS e DFS, caminho com menos arestas, componentes conexos e ciclos.
-importar { Grafo } de estruturas
-importar tudo como alg de algoritmos
+importar { Grafo } de estruturas;
+importar tudo como alg de algoritmos;
 
-var g = novo Grafo<texto>()
+var g = novo Grafo<texto>();
 para (u, w) em [("A", "B"), ("A", "C"), ("B", "D"), ("C", "D"), ("D", "E"), ("F", "G")] {
-    g.adicionarAresta(u, w)
+    g.adicionarAresta(u, w);
 }
-escreva(alg.buscaEmLargura(g, "A"))
-escreva(alg.buscaEmProfundidade(g, "A"))
-escreva(alg.caminhoEmLargura(g, "A", "E"), alg.caminhoEmLargura(g, "A", "G"), alg.caminhoEmLargura(g, "E", "E"))
-escreva(alg.componentesConexos(g))
-escreva(alg.temCiclo(g))
+escreva(alg.buscaEmLargura(g, "A"));
+escreva(alg.buscaEmProfundidade(g, "A"));
+escreva(alg.caminhoEmLargura(g, "A", "E"), alg.caminhoEmLargura(g, "A", "G"), alg.caminhoEmLargura(g, "E", "E"));
+escreva(alg.componentesConexos(g));
+escreva(alg.temCiclo(g));
 
-var árvore = novo Grafo<inteiro>()
-árvore.adicionarAresta(1, 2)
-árvore.adicionarAresta(2, 3)
-árvore.adicionarAresta(2, 4)
-escreva(alg.temCiclo(árvore), alg.buscaEmProfundidade(árvore, 1))
+var árvore = novo Grafo<inteiro>();
+árvore.adicionarAresta(1, 2);
+árvore.adicionarAresta(2, 3);
+árvore.adicionarAresta(2, 4);
+escreva(alg.temCiclo(árvore), alg.buscaEmProfundidade(árvore, 1));
 
-var d = novo Grafo<texto>(dirigido: verdadeiro)
-d.adicionarAresta("x", "y")
-d.adicionarAresta("y", "z")
-d.adicionarAresta("w", "z")
-escreva(alg.buscaEmLargura(d, "x"), alg.componentesConexos(d), alg.temCiclo(d))
-d.adicionarAresta("z", "x")
-escreva(alg.temCiclo(d))
+var d = novo Grafo<texto>(dirigido: verdadeiro);
+d.adicionarAresta("x", "y");
+d.adicionarAresta("y", "z");
+d.adicionarAresta("w", "z");
+escreva(alg.buscaEmLargura(d, "x"), alg.componentesConexos(d), alg.temCiclo(d));
+d.adicionarAresta("z", "x");
+escreva(alg.temCiclo(d));

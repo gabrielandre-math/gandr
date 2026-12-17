@@ -2,74 +2,74 @@
 // em Gandr, mais a ordenação da biblioteca. Os números vêm de um gerador
 // congruente linear, então a entrada é sempre a mesma.
 função gerar(n: inteiro): inteiro[] {
-    var v: inteiro[] = []
-    var x = 12345
+    var v: inteiro[] = [];
+    var x = 12345;
     para i de 1 até n {
-        x = (x * 1103515245 + 12345) % 2147483648
-        v.adicionar(x % 1000000)
+        x = (x * 1103515245 + 12345) % 2147483648;
+        v.adicionar(x % 1000000);
     }
-    retorna v
+    retorna v;
 }
 
 função rapida(v: inteiro[], ini: inteiro, fim: inteiro): vazio {
-    var i = ini
-    var j = fim
-    var pivo = v[(ini + fim) / 2]
+    var i = ini;
+    var j = fim;
+    var pivo = v[(ini + fim) / 2];
     enquanto i <= j {
-        enquanto v[i] < pivo { i += 1 }
-        enquanto v[j] > pivo { j -= 1 }
+        enquanto v[i] < pivo { i += 1; }
+        enquanto v[j] > pivo { j -= 1; }
         se i <= j {
-            var t = v[i]
-            v[i] = v[j]
-            v[j] = t
-            i += 1
-            j -= 1
+            var t = v[i];
+            v[i] = v[j];
+            v[j] = t;
+            i += 1;
+            j -= 1;
         }
     }
-    se ini < j { rapida(v, ini, j) }
-    se i < fim { rapida(v, i, fim) }
+    se ini < j { rapida(v, ini, j); }
+    se i < fim { rapida(v, i, fim); }
 }
 
 função intercalar(v: inteiro[], aux: inteiro[], ini: inteiro, meio: inteiro, fim: inteiro) {
-    var i = ini
-    var j = meio
-    var k = ini
+    var i = ini;
+    var j = meio;
+    var k = ini;
     enquanto i < meio e j < fim {
         se v[i] <= v[j] {
-            aux[k] = v[i]
-            i += 1
+            aux[k] = v[i];
+            i += 1;
         } senão {
-            aux[k] = v[j]
-            j += 1
+            aux[k] = v[j];
+            j += 1;
         }
-        k += 1
+        k += 1;
     }
-    enquanto i < meio { aux[k] = v[i]; i += 1; k += 1 }
-    enquanto j < fim { aux[k] = v[j]; j += 1; k += 1 }
-    para p de ini até fim - 1 { v[p] = aux[p] }
+    enquanto i < meio { aux[k] = v[i]; i += 1; k += 1; }
+    enquanto j < fim { aux[k] = v[j]; j += 1; k += 1; }
+    para p de ini até fim - 1 { v[p] = aux[p]; }
 }
 
 função porIntercalacao(v: inteiro[], aux: inteiro[], ini: inteiro, fim: inteiro): vazio {
-    se fim - ini < 2 { retorna }
-    var meio = (ini + fim) / 2
-    porIntercalacao(v, aux, ini, meio)
-    porIntercalacao(v, aux, meio, fim)
-    intercalar(v, aux, ini, meio, fim)
+    se fim - ini < 2 { retorna; }
+    var meio = (ini + fim) / 2;
+    porIntercalacao(v, aux, ini, meio);
+    porIntercalacao(v, aux, meio, fim);
+    intercalar(v, aux, ini, meio, fim);
 }
 
 função estaOrdenado(v: inteiro[]): lógico {
     para i de 1 até tamanho(v) - 1 {
-        se v[i - 1] > v[i] { retorna falso }
+        se v[i - 1] > v[i] { retorna falso; }
     }
-    retorna verdadeiro
+    retorna verdadeiro;
 }
 
-var n = 100000
-var a = gerar(n)
-rapida(a, 0, n - 1)
-var b = gerar(n)
-var aux = gerar(n)
-porIntercalacao(b, aux, 0, n)
-var c = gerar(n)
-c.ordenar()
-escreva(estaOrdenado(a), estaOrdenado(b), estaOrdenado(c), a[0], a[n - 1], b[n / 2], c[n / 3])
+var n = 100000;
+var a = gerar(n);
+rapida(a, 0, n - 1);
+var b = gerar(n);
+var aux = gerar(n);
+porIntercalacao(b, aux, 0, n);
+var c = gerar(n);
+c.ordenar();
+escreva(estaOrdenado(a), estaOrdenado(b), estaOrdenado(c), a[0], a[n - 1], b[n / 2], c[n / 3]);

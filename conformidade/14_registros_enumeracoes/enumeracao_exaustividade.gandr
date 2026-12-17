@@ -2,8 +2,8 @@
 enumeração Cor { Vermelho, Verde, Azul }
 função nome(c: Cor): texto {
     escolha c {
-        caso Vermelho: retorna "vermelho"
-        caso Verde: retorna "verde"
+        caso Vermelho: retorna "vermelho";
+        caso Verde: retorna "verde";
     }
 }
-escreva(nome(Cor.Azul))
+escreva(nome(Cor.Azul));

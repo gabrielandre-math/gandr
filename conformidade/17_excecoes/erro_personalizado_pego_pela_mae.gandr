@@ -2,7 +2,7 @@
 classe ErroDeValidação herda Erro { }
 classe CampoVazio herda ErroDeValidação { }
 tente {
-    falhar novo CampoVazio("nome vazio")
+    falhar novo CampoVazio("nome vazio");
 } pegue (erro: ErroDeValidação) {
-    escreva("validação: ${erro.mensagem}")
+    escreva("validação: ${erro.mensagem}");
 }

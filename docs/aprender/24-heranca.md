@@ -11,36 +11,36 @@ os seus.
 
 ```gandr diagrama=classes
 classe Pessoa {
-    nome: texto
-    idade: inteiro
+    nome: texto;
+    idade: inteiro;
 
     construtor(nome: texto, idade: inteiro) {
-        isto.nome = nome
-        isto.idade = idade
+        isto.nome = nome;
+        isto.idade = idade;
     }
 
     apresentar(): texto {
-        retorna "Sou ${isto.nome}, tenho ${isto.idade} anos"
+        retorna "Sou ${isto.nome}, tenho ${isto.idade} anos";
     }
 }
 
 classe Estudante herda Pessoa {
-    curso: texto
+    curso: texto;
 
     construtor(nome: texto, idade: inteiro, curso: texto) {
-        super.construtor(nome, idade)
-        isto.curso = curso
+        super.construtor(nome, idade);
+        isto.curso = curso;
     }
 
     estudar(): texto {
-        retorna isto.nome + " está estudando " + isto.curso
+        retorna isto.nome + " está estudando " + isto.curso;
     }
 }
 
-var ana = novo Estudante("Ana", 19, "Computação")
-escreva(ana.apresentar())
-escreva(ana.estudar())
-escreva(ana é Pessoa, ana é Estudante)
+var ana = novo Estudante("Ana", 19, "Computação");
+escreva(ana.apresentar());
+escreva(ana.estudar());
+escreva(ana é Pessoa, ana é Estudante);
 ```
 
 ```saida
@@ -61,33 +61,33 @@ avisa se o nome não bater com nenhum método da mãe. Dentro da versão nova,
 
 ```gandr
 classe Pessoa {
-    nome: texto
+    nome: texto;
 
     construtor(nome: texto) {
-        isto.nome = nome
+        isto.nome = nome;
     }
 
     apresentar(): texto {
-        retorna "Sou " + isto.nome
+        retorna "Sou " + isto.nome;
     }
 }
 
 classe Professor herda Pessoa {
-    disciplina: texto
+    disciplina: texto;
 
     construtor(nome: texto, disciplina: texto) {
-        super.construtor(nome)
-        isto.disciplina = disciplina
+        super.construtor(nome);
+        isto.disciplina = disciplina;
     }
 
     @sobrescreve
     apresentar(): texto {
-        retorna super.apresentar() + " e ensino " + isto.disciplina
+        retorna super.apresentar() + " e ensino " + isto.disciplina;
     }
 }
 
-escreva(novo Pessoa("Bia").apresentar())
-escreva(novo Professor("Carlos", "Algoritmos").apresentar())
+escreva(novo Pessoa("Bia").apresentar());
+escreva(novo Professor("Carlos", "Algoritmos").apresentar());
 ```
 
 ```saida
@@ -108,17 +108,17 @@ Trocar um método herdado sem `@sobrescreve`:
 ```gandr erro
 classe A {
     falar(): texto {
-        retorna "A"
+        retorna "A";
     }
 }
 
 classe B herda A {
     falar(): texto {
-        retorna "B"
+        retorna "B";
     }
 }
 
-escreva(novo B().falar())
+escreva(novo B().falar());
 ```
 
 ```erro
@@ -140,18 +140,18 @@ Marcar `@sobrescreve` num nome que a mãe não tem, por erro de digitação:
 ```gandr erro
 classe A {
     falar(): texto {
-        retorna "A"
+        retorna "A";
     }
 }
 
 classe B herda A {
     @sobrescreve
     fala(): texto {
-        retorna "B"
+        retorna "B";
     }
 }
 
-escreva(novo B().fala())
+escreva(novo B().fala());
 ```
 
 ```erro

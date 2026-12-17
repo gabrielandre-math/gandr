@@ -1,11 +1,11 @@
 substituir função somar(a: inteiro, b: inteiro = 0): inteiro {
-    retorna a + b
+    retorna a + b;
 }
-escreva(somar(5))
-escreva(somar(5, 3))
-escreva(somar(b: 3, a: 2))
+escreva(somar(5));
+escreva(somar(5, 3));
+escreva(somar(b: 3, a: 2));
 função apresentar(nome: texto, cumprimento: texto = "Olá", pontuação: texto = "!"): texto {
-    retorna cumprimento + ", " + nome + pontuação
+    retorna cumprimento + ", " + nome + pontuação;
 }
-escreva(apresentar("Duda"))
-escreva(apresentar("Duda", pontuação: "."))
+escreva(apresentar("Duda"));
+escreva(apresentar("Duda", pontuação: "."));

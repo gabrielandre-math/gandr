@@ -1,6 +1,6 @@
 #nível algoritmos2
 tente {
-    escreva(1)
+    escreva(1);
 } pegue (erro) {
-    escreva(2)
+    escreva(2);
 }

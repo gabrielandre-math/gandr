@@ -1,2 +1,2 @@
 // A opção g não existe: buscarTodos já pega todas as ocorrências.
-escreva(regex("a", "g"))
+escreva(regex("a", "g"));

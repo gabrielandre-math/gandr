@@ -13,40 +13,40 @@ topo: o último que entra é o primeiro que sai, como pratos empilhados. Na
 
 ```gandr
 classe Pilha<T> {
-    privado itens: T[] = []
+    privado itens: T[] = [];
 
     empilhar(x: T) {
-        isto.itens.adicionar(x)
+        isto.itens.adicionar(x);
     }
 
     desempilhar(): T {
         se isto.itens.vazio() {
-            falhar ErroDeValor("pilha vazia")
+            falhar ErroDeValor("pilha vazia");
         }
-        retorna isto.itens.removerÚltimo()
+        retorna isto.itens.removerÚltimo();
     }
 
     vazia(): lógico {
-        retorna isto.itens.vazio()
+        retorna isto.itens.vazio();
     }
 }
 
 função balanceado(expressão: texto): lógico {
-    var abertos = novo Pilha<caractere>()
-    var par = {`)`: `(`, `]`: `[`, `}`: `{`}
+    var abertos = novo Pilha<caractere>();
+    var par = {`)`: `(`, `]`: `[`, `}`: `{`};
     para cada c em expressão {
         se c == `(` ou c == `[` ou c == `{` {
-            abertos.empilhar(c)
+            abertos.empilhar(c);
         } senão se c em par {
             se abertos.vazia() ou abertos.desempilhar() != par[c] {
-                retorna falso
+                retorna falso;
             }
         }
     }
-    retorna abertos.vazia()
+    retorna abertos.vazia();
 }
 
-escreva(balanceado("(a + b) * [c - {d}]"), balanceado("(a + b]"), balanceado("(("))
+escreva(balanceado("(a + b) * [c - {d}]"), balanceado("(a + b]"), balanceado("(("));
 ```
 
 ```saida
@@ -60,27 +60,27 @@ cada fecha precisa casar com o último que abriu.
 
 ```gandr
 classe Fila<T> {
-    privado itens: T[] = []
+    privado itens: T[] = [];
 
     entrar(x: T) {
-        isto.itens.adicionar(x)
+        isto.itens.adicionar(x);
     }
 
     sair(): T {
-        retorna isto.itens.remover(0)
+        retorna isto.itens.remover(0);
     }
 
     vazia(): lógico {
-        retorna isto.itens.vazio()
+        retorna isto.itens.vazio();
     }
 }
 
-var atendimento = novo Fila<texto>()
+var atendimento = novo Fila<texto>();
 para cada nome em ["Ana", "Bia", "Caio"] {
-    atendimento.entrar(nome)
+    atendimento.entrar(nome);
 }
 enquanto não atendimento.vazia() {
-    escreva("atendendo", atendimento.sair())
+    escreva("atendendo", atendimento.sair());
 }
 ```
 
@@ -101,20 +101,20 @@ e `FilaCircular`, genéricas e desenháveis.
 
 ```gandr
 #nível estruturas
-importar { Pilha, Fila } de estruturas
+importar { Pilha, Fila } de estruturas;
 
-var p = novo Pilha<inteiro>()
-p.empilhar(1)
-p.empilhar(2)
-p.empilhar(3)
-desenhar(p)
-escreva(p.desempilhar(), p.tamanho())
+var p = novo Pilha<inteiro>();
+p.empilhar(1);
+p.empilhar(2);
+p.empilhar(3);
+desenhar(p);
+escreva(p.desempilhar(), p.tamanho());
 
-var f = novo Fila<texto>()
-f.enfileirar("Ana")
-f.enfileirar("Bia")
-desenhar(f)
-escreva(f.desenfileirar(), f.tamanho())
+var f = novo Fila<texto>();
+f.enfileirar("Ana");
+f.enfileirar("Bia");
+desenhar(f);
+escreva(f.desenfileirar(), f.tamanho());
 ```
 
 ```saida
@@ -138,17 +138,17 @@ Tirar de uma estrutura vazia:
 
 ```gandr erro
 #nível estruturas
-importar { Pilha } de estruturas
+importar { Pilha } de estruturas;
 
-var p = novo Pilha<inteiro>()
-escreva(p.desempilhar())
+var p = novo Pilha<inteiro>();
+escreva(p.desempilhar());
 ```
 
 ```erro
 erro[E3009]: ErroDeEstrutura: desempilhar de uma pilha vazia
  --> programa.gandr:5:9
   |
-5 | escreva(p.desempilhar())
+5 | escreva(p.desempilhar());
   |         ^^^^^^^^^^^^^^^ o erro aconteceu aqui
   |
   = pilha de chamadas (a mais recente primeiro):

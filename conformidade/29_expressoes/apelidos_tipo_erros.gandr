@@ -1,8 +1,8 @@
-tipo inteiro = real
-tipo Lista = inteiro[]
-tipo Lista = texto[]
+tipo inteiro = real;
+tipo Lista = inteiro[];
+tipo Lista = texto[];
 se verdadeiro {
-    tipo Local = inteiro
+    tipo Local = inteiro;
 }
-var t: Lista = ["a"]
-escreva(t)
+var t: Lista = ["a"];
+escreva(t);

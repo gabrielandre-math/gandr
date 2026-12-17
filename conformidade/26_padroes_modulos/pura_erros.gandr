@@ -1,26 +1,26 @@
-var contador = 0
+var contador = 0;
 
 função registrar(x: inteiro) {
-    contador += x
+    contador += x;
 }
 
 @pura
 função errada(v: inteiro[], x: inteiro): inteiro {
-    contador += 1
-    v[0] = 5
-    v.adicionar(3)
-    escreva("oi")
-    registrar(x)
-    retorna aleatório.inteiro(1, 6) + x
+    contador += 1;
+    v[0] = 5;
+    v.adicionar(3);
+    escreva("oi");
+    registrar(x);
+    retorna aleatório.inteiro(1, 6) + x;
 }
 
 classe Conta {
-    privado saldo: real = 0.0
+    privado saldo: real = 0.0;
 
     @pura
     depositar(valor: real) {
-        isto.saldo += valor
+        isto.saldo += valor;
     }
 }
 
-escreva(errada([1], 2))
+escreva(errada([1], 2));

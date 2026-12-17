@@ -1066,7 +1066,7 @@ mod testes {
             usuario: "u1",
             exercicio: "soma",
             quando: 160,
-            codigo: "escreva(1)",
+            codigo: "escreva(1);",
             nota: 10.0,
             maximo: 10.0,
             resumo: "ok",

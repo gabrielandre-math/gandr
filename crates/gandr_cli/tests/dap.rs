@@ -201,20 +201,20 @@ fn linha(n: i64) -> Json {
 const FATORIAL: &str = "\
 função fatorial(n: inteiro): inteiro {
     se n <= 1 {
-        retorna 1
+        retorna 1;
     }
-    retorna n * fatorial(n - 1)
+    retorna n * fatorial(n - 1);
 }
 
-var nomes = [\"Ana\", \"Bruno\"]
-var idade = leia.inteiro()
-var total = 0
+var nomes = [\"Ana\", \"Bruno\"];
+var idade = leia.inteiro();
+var total = 0;
 para i em 1..4 {
-    total += i
+    total += i;
 }
-escreva(\"olá\", idade, total)
-var f = fatorial(3)
-escreva(f)
+escreva(\"olá\", idade, total);
+var f = fatorial(3);
+escreva(f);
 ";
 
 #[test]
@@ -322,7 +322,7 @@ fn sessao_com_pontos_de_parada_passos_e_variaveis() {
 fn erro_de_execucao_para_com_excecao() {
     let p = programa(
         "erro",
-        "var v = [1, 2, 3]\nvar i = 5\nescreva(\"antes\")\nescreva(v[i])\n",
+        "var v = [1, 2, 3];\nvar i = 5;\nescreva(\"antes\");\nescreva(v[i]);\n",
     );
     let mut e = Editor::novo();
     e.iniciar(&p, Json::objeto().com("stopOnEntry", true));
@@ -361,7 +361,7 @@ fn erro_de_execucao_para_com_excecao() {
 fn condicao_contagem_e_registro() {
     let p = programa(
         "laco",
-        "var soma = 0\npara i em 0..10 {\n    soma += i\n}\nescreva(soma)\n",
+        "var soma = 0;\npara i em 0..10 {\n    soma += i;\n}\nescreva(soma);\n",
     );
     let mut e = Editor::novo();
     e.iniciar(&p, Json::objeto());
@@ -395,7 +395,7 @@ fn condicao_contagem_e_registro() {
 
 #[test]
 fn erro_de_compilacao_e_pausa() {
-    let p = programa("ruim", "var x: inteiro = \"texto\"\n");
+    let p = programa("ruim", "var x: inteiro = \"texto\";\n");
     let mut e = Editor::novo();
     e.corpo("initialize", Json::objeto());
     let r = e.pedir(
@@ -408,7 +408,10 @@ fn erro_de_compilacao_e_pausa() {
     e.fim();
 
     // um laço longo, pausado pelo editor
-    let p = programa("longo", "var n = 0\nenquanto verdadeiro {\n    n += 1\n}\n");
+    let p = programa(
+        "longo",
+        "var n = 0;\nenquanto verdadeiro {\n    n += 1;\n}\n",
+    );
     let mut e = Editor::novo();
     e.iniciar(&p, Json::objeto());
     e.corpo("configurationDone", Json::objeto());
@@ -436,7 +439,7 @@ fn razao(s: &Json) -> String {
 fn voltar_no_tempo_e_mudar_variavel() {
     let p = programa(
         "volta",
-        "var soma = 0\npara i em 1..6 {\n    soma += i\n}\nescreva(soma)\n",
+        "var soma = 0;\npara i em 1..6 {\n    soma += i;\n}\nescreva(soma);\n",
     );
     let mut e = Editor::novo();
     let cap = e.corpo("initialize", Json::objeto().com("adapterID", "gandr"));
@@ -540,15 +543,15 @@ fn voltar_no_tempo_e_mudar_variavel() {
 
 const ERROS: &str = "\
 função dividir(a: inteiro, b: inteiro): inteiro {
-    falhar Erro(\"divisão por zero\")
+    falhar Erro(\"divisão por zero\");
 }
 tente {
-    escreva(dividir(1, 0))
+    escreva(dividir(1, 0));
 } pegue (falha) {
-    escreva(\"pegou\")
+    escreva(\"pegou\");
 }
-var v = [1]
-escreva(v[3])
+var v = [1];
+escreva(v[3]);
 ";
 
 #[test]
@@ -619,11 +622,11 @@ fn objeto_com_visualizar_tem_a_variavel_desenho() {
         "desenho",
         "@visualizar(como: \"pilha\")
 classe Pilha {
-    itens: inteiro[] = []
+    itens: inteiro[] = [];
 }
-var p = novo Pilha()
-p.itens.adicionar(7)
-escreva(\"fim\")
+var p = novo Pilha();
+p.itens.adicionar(7);
+escreva(\"fim\");
 ",
     );
     let mut e = Editor::novo();

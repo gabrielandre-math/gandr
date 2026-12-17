@@ -30,22 +30,22 @@ algoritmo que faz `n²` operações vai perder, para `n` grande, de um que faz
 
 ```gandr
 função somaDosPares(v: inteiro[]): inteiro {
-    var soma = 0
+    var soma = 0;
     para i em 0..tamanho(v) {
         se v[i] % 2 == 0 {
-            soma += v[i]
+            soma += v[i];
         }
     }
-    retorna soma
+    retorna soma;
 }
 
-var v = [3, 8, 2, 7, 6]
+var v = [3, 8, 2, 7, 6];
 var r = medir {
-    escreva(somaDosPares(v))
-}
-escreva("comparações:", r.comparações)
-escreva("acessos:", r.acessos)
-escreva("chamadas:", r.chamadas)
+    escreva(somaDosPares(v));
+};
+escreva("comparações:", r.comparações);
+escreva("acessos:", r.acessos);
+escreva("chamadas:", r.chamadas);
 ```
 
 ```saida
@@ -67,16 +67,16 @@ tabela com um gráfico de barras e estima a ordem de crescimento.
 
 ```gandr
 função somarVetor(v: inteiro[]): inteiro {
-    var s = 0
+    var s = 0;
     para i em 0..tamanho(v) {
-        s += v[i]
+        s += v[i];
     }
-    retorna s
+    retorna s;
 }
 
-var vetores = {10: vetor(10, 1), 100: vetor(100, 1), 1000: vetor(1000, 1)}
+var vetores = {10: vetor(10, 1), 100: vetor(100, 1), 1000: vetor(1000, 1)};
 contar operações(n) para n em [10, 100, 1000] {
-    somarVetor(vetores[n])
+    somarVetor(vetores[n]);
 }
 ```
 
@@ -98,16 +98,16 @@ função temRepetido(v: inteiro[]): lógico {
     para i em 0..tamanho(v) {
         para j em i + 1..tamanho(v) {
             se v[i] == v[j] {
-                retorna verdadeiro
+                retorna verdadeiro;
             }
         }
     }
-    retorna falso
+    retorna falso;
 }
 
-var vetores = {10: [i para cada i em 0..10], 100: [i para cada i em 0..100], 1000: [i para cada i em 0..1000]}
+var vetores = {10: [i para cada i em 0..10], 100: [i para cada i em 0..100], 1000: [i para cada i em 0..1000]};
 contar operações(n) para n em [10, 100, 1000] {
-    temRepetido(vetores[n])
+    temRepetido(vetores[n]);
 }
 ```
 
@@ -126,9 +126,9 @@ binária:
 
 ```gandr
 contar operações(n) para n em [16, 256, 4096] {
-    var k = n
+    var k = n;
     enquanto k > 1 {
-        k = k / 2
+        k = k / 2;
     }
 }
 ```
@@ -152,26 +152,26 @@ função temRepetido(v: inteiro[]): lógico {
     para i em 0..tamanho(v) {
         para j em i + 1..tamanho(v) {
             se v[i] == v[j] {
-                retorna verdadeiro
+                retorna verdadeiro;
             }
         }
     }
-    retorna falso
+    retorna falso;
 }
 
 função comConjunto(v: inteiro[]): lógico {
-    var vistos: conjunto<inteiro> = conjunto([])
+    var vistos: conjunto<inteiro> = conjunto([]);
     para cada x em v {
         se vistos.contém(x) {
-            retorna verdadeiro
+            retorna verdadeiro;
         }
-        vistos.adicionar(x)
+        vistos.adicionar(x);
     }
-    retorna falso
+    retorna falso;
 }
 
-escreva(complexidade((n: inteiro) => temRepetido([i para cada i em 0..n]), [10, 100, 1000]))
-escreva(complexidade((n: inteiro) => comConjunto([i para cada i em 0..n]), [10, 100, 1000]))
+escreva(complexidade((n: inteiro) => temRepetido([i para cada i em 0..n]), [10, 100, 1000]));
+escreva(complexidade((n: inteiro) => comConjunto([i para cada i em 0..n]), [10, 100, 1000]));
 ```
 
 ```saida
@@ -233,26 +233,26 @@ cerca de `n²`:
 ```gandr
 função inserção(v: inteiro[]) {
     para i em 1..tamanho(v) {
-        var atual = v[i]
-        var j = i - 1
+        var atual = v[i];
+        var j = i - 1;
         enquanto j >= 0 e v[j] > atual {
-            v[j + 1] = v[j]
-            j -= 1
+            v[j + 1] = v[j];
+            j -= 1;
         }
-        v[j + 1] = atual
+        v[j + 1] = atual;
     }
 }
 
-var crescente = [i para cada i em 0..100]
-var invertido = [100 - i para cada i em 0..100]
+var crescente = [i para cada i em 0..100];
+var invertido = [100 - i para cada i em 0..100];
 var melhor = medir {
-    inserção(crescente)
-}
+    inserção(crescente);
+};
 var pior = medir {
-    inserção(invertido)
-}
-escreva("já ordenado:", melhor.comparações, "comparações")
-escreva("invertido:  ", pior.comparações, "comparações")
+    inserção(invertido);
+};
+escreva("já ordenado:", melhor.comparações, "comparações");
+escreva("invertido:  ", pior.comparações, "comparações");
 ```
 
 ```saida
@@ -276,27 +276,27 @@ resultado:
 
 ```gandr
 função éPrimo(n: inteiro): lógico {
-    se n < 2 { retorna falso }
-    var d = 2
+    se n < 2 { retorna falso; }
+    var d = 2;
     enquanto d * d <= n {
-        se n % d == 0 { retorna falso }
-        d += 1
+        se n % d == 0 { retorna falso; }
+        d += 1;
     }
-    retorna verdadeiro
+    retorna verdadeiro;
 }
 
 função contarPrimos(início: inteiro, fim: inteiro): inteiro {
-    var total = 0
+    var total = 0;
     para n em início..fim {
-        se éPrimo(n) { total += 1 }
+        se éPrimo(n) { total += 1; }
     }
-    retorna total
+    retorna total;
 }
 
-var a = tarefa contarPrimos(0, 50000)
-var b = tarefa contarPrimos(50000, 100000)
-escreva("as duas metades estão rodando")
-escreva("primos abaixo de 100000:", aguardar a + aguardar b)
+var a = tarefa contarPrimos(0, 50000);
+var b = tarefa contarPrimos(50000, 100000);
+escreva("as duas metades estão rodando");
+escreva("primos abaixo de 100000:", aguardar a + aguardar b);
 ```
 
 ```saida
@@ -310,11 +310,11 @@ escreve o mesmo com 1 núcleo ou com 16:
 
 ```gandr
 função quadrado(n: inteiro): inteiro {
-    retorna n * n
+    retorna n * n;
 }
 
 paralelo para cada x em 1..6 {
-    escreva(x, "ao quadrado é", quadrado(x))
+    escreva(x, "ao quadrado é", quadrado(x));
 }
 ```
 
@@ -330,11 +330,11 @@ Usado como valor, o laço devolve o que o `sustar` levar. Vale o primeiro
 na ordem do laço, mesmo que outro núcleo ache um item depois dele antes:
 
 ```gandr
-var nomes = ["Ana", "Bruno", "Carla", "Davi", "Elisa"]
+var nomes = ["Ana", "Bruno", "Carla", "Davi", "Elisa"];
 var primeiro = paralelo para cada nome em nomes {
-    se tamanho(nome) == 5 { sustar nome }
-} senão { "nenhum" }
-escreva(primeiro)
+    se tamanho(nome) == 5 { sustar nome; }
+} senão { "nenhum" };
+escreva(primeiro);
 ```
 
 ```saida
@@ -347,11 +347,11 @@ cópia, e o resultado dependeria de qual terminou primeiro. O compilador
 recusa (E2210):
 
 ```gandr erro
-var soma = 0
+var soma = 0;
 paralelo para cada x em 1..101 {
-    soma += x
+    soma += x;
 }
-escreva(soma)
+escreva(soma);
 ```
 
 Para juntar resultados, divida o trabalho em tarefas e some o que cada uma
@@ -366,18 +366,18 @@ algoritmo que soma todos os elementos de uma matriz `n × n`.
 
 ```gandr
 função somaMatriz(m: inteiro[][]): inteiro {
-    var s = 0
+    var s = 0;
     para cada linha em m {
         para cada x em linha {
-            s += x
+            s += x;
         }
     }
-    retorna s
+    retorna s;
 }
 
-var matrizes = {10: vetor(10, vetor(10, 1)), 50: vetor(50, vetor(50, 1)), 200: vetor(200, vetor(200, 1))}
+var matrizes = {10: vetor(10, vetor(10, 1)), 50: vetor(50, vetor(50, 1)), 200: vetor(200, vetor(200, 1))};
 contar operações(n) para n em [10, 50, 200] {
-    somaMatriz(matrizes[n])
+    somaMatriz(matrizes[n]);
 }
 ```
 
@@ -398,20 +398,20 @@ com a fórmula de Gauss, `n(n + 1)/2`.
 
 ```gandr
 função comLaço(n: inteiro): inteiro {
-    var s = 0
+    var s = 0;
     para i de 1 até n {
-        s += i
+        s += i;
     }
-    retorna s
+    retorna s;
 }
 
 função comFórmula(n: inteiro): inteiro {
-    retorna n * (n + 1) / 2
+    retorna n * (n + 1) / 2;
 }
 
-escreva(comLaço(1000), comFórmula(1000))
-escreva(complexidade((n: inteiro) => comLaço(n), [10, 100, 1000]))
-escreva(complexidade((n: inteiro) => comFórmula(n), [10, 100, 1000]))
+escreva(comLaço(1000), comFórmula(1000));
+escreva(complexidade((n: inteiro) => comLaço(n), [10, 100, 1000]));
+escreva(complexidade((n: inteiro) => comFórmula(n), [10, 100, 1000]));
 ```
 
 ```saida

@@ -1,5 +1,5 @@
-var a = 5g + 1.5
-var b: inteiro = 5g
-var d = 5g & 1
-var e1 = 7g == 7.0
-escreva(a, b, d, e1)
+var a = 5g + 1.5;
+var b: inteiro = 5g;
+var d = 5g & 1;
+var e1 = 7g == 7.0;
+escreva(a, b, d, e1);

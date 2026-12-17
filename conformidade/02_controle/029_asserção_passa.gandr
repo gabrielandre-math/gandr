@@ -1,4 +1,4 @@
-var x = 5
-asserção x > 0, "x deve ser positivo"
-asserção x == 5
-escreva("asserções ok")
+var x = 5;
+asserção x > 0, "x deve ser positivo";
+asserção x == 5;
+escreva("asserções ok");

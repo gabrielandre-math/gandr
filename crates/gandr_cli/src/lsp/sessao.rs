@@ -206,12 +206,12 @@ mod testes {
             .collect()
     }
 
-    const CONTA: &str = "classe Conta {\n    saldo: real = 0.0\n    depositar(valor: real) {\n        isto.saldo = isto.saldo + valor\n    }\n    extrato(): texto {\n        retorna \"saldo\"\n    }\n}\n";
+    const CONTA: &str = "classe Conta {\n    saldo: real = 0.0;\n    depositar(valor: real) {\n        isto.saldo = isto.saldo + valor;\n    }\n    extrato(): texto {\n        retorna \"saldo\";\n    }\n}\n";
 
     #[test]
     fn completa_os_membros_de_uma_classe_do_programa_depois_do_ponto() {
         reiniciar();
-        let texto = format!("{CONTA}var c = novo Conta()\nc.\n");
+        let texto = format!("{CONTA}var c = novo Conta();\nc.\n");
         let arqs = projeto(&[("p.gandr", &texto)]);
         let r = consultar(
             &arqs,
@@ -252,8 +252,8 @@ mod testes {
     #[test]
     fn completa_o_que_um_modulo_do_projeto_exporta() {
         reiniciar();
-        let util = "exportar função dobro(x: inteiro): inteiro {\n    retorna x * 2\n}\n";
-        let p = "importar tudo como u de \"util\"\nu.\n";
+        let util = "exportar função dobro(x: inteiro): inteiro {\n    retorna x * 2;\n}\n";
+        let p = "importar tudo como u de \"util\";\nu.\n";
         let arqs = projeto(&[("p.gandr", p), ("util.gandr", util)]);
         let r = consultar(
             &arqs,
@@ -267,8 +267,8 @@ mod testes {
     #[test]
     fn mostra_a_assinatura_o_hover_e_a_definicao_em_outro_arquivo() {
         reiniciar();
-        let util = "exportar função dobro(x: inteiro): inteiro {\n    retorna x * 2\n}\n";
-        let p = "importar { dobro } de \"util\"\nescreva(dobro(3))\n";
+        let util = "exportar função dobro(x: inteiro): inteiro {\n    retorna x * 2;\n}\n";
+        let p = "importar { dobro } de \"util\";\nescreva(dobro(3));\n";
         let arqs = projeto(&[("p.gandr", p), ("util.gandr", util)]);
         let r = consultar(
             &arqs,
@@ -307,8 +307,8 @@ mod testes {
     #[test]
     fn renomeia_nos_dois_arquivos_com_os_nomes_do_projeto() {
         reiniciar();
-        let util = "exportar função dobro(x: inteiro): inteiro {\n    retorna x * 2\n}\n";
-        let p = "importar { dobro } de \"util\"\nescreva(dobro(3))\n";
+        let util = "exportar função dobro(x: inteiro): inteiro {\n    retorna x * 2;\n}\n";
+        let p = "importar { dobro } de \"util\";\nescreva(dobro(3));\n";
         let arqs = projeto(&[("p.gandr", p), ("util.gandr", util)]);
         let mut q = depois_de(p, "escreva(dob");
         q.inserir("newName", "triplo");
@@ -325,7 +325,7 @@ mod testes {
     fn so_analisa_de_novo_quando_o_projeto_muda_e_segue_depois_de_um_arquivo_sair() {
         reiniciar();
         let a = "var nome = \"ana\"\nnome.\n";
-        let arqs = projeto(&[("p.gandr", a), ("b.gandr", "var z = 1\n")]);
+        let arqs = projeto(&[("p.gandr", a), ("b.gandr", "var z = 1;\n")]);
         consultar(
             &arqs,
             "p.gandr",
@@ -351,8 +351,8 @@ mod testes {
     #[test]
     fn hierarquia_de_tipos_vai_e_volta_com_os_nomes_dos_arquivos() {
         reiniciar();
-        let formas = "exportar interface Forma {\n    area(): real\n}\n";
-        let quadrado = "importar { Forma } de \"formas\"\nexportar classe Quadrado implementa Forma {\n    area(): real {\n        retorna 1.0\n    }\n}\n";
+        let formas = "exportar interface Forma {\n    area(): real;\n}\n";
+        let quadrado = "importar { Forma } de \"formas\";\nexportar classe Quadrado implementa Forma {\n    area(): real {\n        retorna 1.0;\n    }\n}\n";
         let arqs = projeto(&[("formas.gandr", formas), ("quadrado.gandr", quadrado)]);
         let r = consultar(
             &arqs,

@@ -2,47 +2,47 @@
 // aluno: Davi Souza
 
 função media(v: real[]): real {
-    var acc = 0.0
-    var i = 0
+    var acc = 0.0;
+    var i = 0;
     enquanto i <= tamanho(v) - 1 {
-        acc = acc + v[i]
-        i++
+        acc = acc + v[i];
+        i++;
     }
-    retorna acc / tamanho(v)
+    retorna acc / tamanho(v);
 }
 
 função maior(v: real[]): real {
-    var big = v[0]
-    var i = 1
+    var big = v[0];
+    var i = 1;
     enquanto i <= tamanho(v) - 1 {
         se v[i] > big {
-            big = v[i]
+            big = v[i];
         }
-        i++
+        i++;
     }
-    retorna big
+    retorna big;
 }
 
 função acima(v: real[], x: real): inteiro {
-    var cont = 0
-    var i = 0
+    var cont = 0;
+    var i = 0;
     enquanto i <= tamanho(v) - 1 {
         se v[i] > x {
-            cont = cont + 1
+            cont = cont + 1;
         }
-        i++
+        i++;
     }
-    retorna cont
+    retorna cont;
 }
 
-var qt = leia.inteiro()
-var vs: real[] = []
-var j = 1
+var qt = leia.inteiro();
+var vs: real[] = [];
+var j = 1;
 enquanto j <= qt {
-    vs.adicionar(leia.real())
-    j++
+    vs.adicionar(leia.real());
+    j++;
 }
-var md = media(vs)
-escreva("média: ${md}")
-escreva("maior: ${maior(vs)}")
-escreva("acima da média: ${acima(vs, md)}")
+var md = media(vs);
+escreva("média: ${md}");
+escreva("maior: ${maior(vs)}");
+escreva("acima da média: ${acima(vs, md)}");

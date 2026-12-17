@@ -1,7 +1,7 @@
 erro[E3012]: estatística.variância amostral precisa de pelo menos 2 valores (divide por n - 1)
  --> estatistica_erro_vazio.gandr:4:9
   |
-4 | escreva(estatística.variância([5]))
+4 | escreva(estatística.variância([5]));
   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
   |
   = sugestão: com um valor só, use população: verdadeiro

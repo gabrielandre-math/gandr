@@ -1,7 +1,7 @@
 erro[E2031]: `x` é privado em `Base`
  --> privado_nao_herda_acesso.gandr:6:35
   |
-6 |     ler(): inteiro { retorna isto.x }
+6 |     ler(): inteiro { retorna isto.x; }
   |                                   ^ membro privado
   |
   = explicação: só os métodos de `Base` podem usá-lo

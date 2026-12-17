@@ -6,7 +6,7 @@
     ],
     "body": [
       "função ${1:nome}(${2:parametro}: ${3:inteiro}): ${4:inteiro} {",
-      "\t${0:retorna ${2:parametro}}",
+      "\t${0:retorna ${2:parametro}};",
       "}"
     ],
     "description": "Declara uma função"
@@ -20,7 +20,7 @@
     ],
     "description": "Instrução se",
     "contexto": [
-      "var condição = verdadeiro"
+      "var condição = verdadeiro;"
     ]
   },
   "se senão": {
@@ -38,7 +38,7 @@
     ],
     "description": "Instrução se com senão",
     "contexto": [
-      "var condição = verdadeiro"
+      "var condição = verdadeiro;"
     ]
   },
   "para": {
@@ -62,7 +62,7 @@
     ],
     "description": "Laço para cada",
     "contexto": [
-      "var lista = [1, 2, 3]"
+      "var lista = [1, 2, 3];"
     ]
   },
   "enquanto": {
@@ -74,7 +74,7 @@
     ],
     "description": "Laço enquanto",
     "contexto": [
-      "var condição = falso"
+      "var condição = falso;"
     ]
   },
   "fazer enquanto": {
@@ -85,11 +85,11 @@
     "body": [
       "fazer {",
       "\t${0}",
-      "} enquanto ${1:condição}"
+      "} enquanto ${1:condição};"
     ],
     "description": "Laço fazer ... enquanto",
     "contexto": [
-      "var condição = falso"
+      "var condição = falso;"
     ]
   },
   "repita até": {
@@ -97,31 +97,31 @@
     "body": [
       "repita {",
       "\t${0}",
-      "} até ${1:condição}"
+      "} até ${1:condição};"
     ],
     "description": "Laço repita ... até",
     "contexto": [
-      "var condição = verdadeiro"
+      "var condição = verdadeiro;"
     ]
   },
   "escolha": {
     "prefix": "escolha",
     "body": [
       "escolha ${1:valor} {",
-      "\tcaso ${2:1}: ${3:escreva(\"um\")}",
-      "\tcaso ${4:2}: ${5:escreva(\"dois\")}",
-      "\tpadrão: ${0:escreva(\"outro\")}",
+      "\tcaso ${2:1}: ${3:escreva(\"um\")};",
+      "\tcaso ${4:2}: ${5:escreva(\"dois\")};",
+      "\tpadrão: ${0:escreva(\"outro\")};",
       "}"
     ],
     "description": "Instrução escolha",
     "contexto": [
-      "var valor = 1"
+      "var valor = 1;"
     ]
   },
   "escreva": {
     "prefix": "escreva",
     "body": [
-      "escreva(${1:\"texto\"})"
+      "escreva(${1:\"texto\"});"
     ],
     "description": "Escreve na saída"
   },
@@ -131,7 +131,7 @@
       "ler"
     ],
     "body": [
-      "var ${1:idade} = leia.${2|inteiro,real|}()"
+      "var ${1:idade} = leia.${2|inteiro,real|}();"
     ],
     "description": "Lê um número digitado"
   },
@@ -141,14 +141,14 @@
       "lista"
     ],
     "body": [
-      "var ${1:notas}: ${2:real}[] = [${0}]"
+      "var ${1:notas}: ${2:real}[] = [${0}];"
     ],
     "description": "Declara um vetor"
   },
   "importar": {
     "prefix": "importar",
     "body": [
-      "importar { ${2:raiz} } de ${1:matemática}"
+      "importar { ${2:raiz} } de ${1:matemática};"
     ],
     "description": "Importa nomes de um módulo"
   },
@@ -159,13 +159,13 @@
     "body": [
       "@teste",
       "função ${1:testa_algo}() {",
-      "\tafirmar.${2:igual}(${3:obtido}, ${4:esperado})",
+      "\tafirmar.${2:igual}(${3:obtido}, ${4:esperado});",
       "}"
     ],
     "description": "Função marcada com o decorador @teste",
     "contexto": [
-      "var obtido = 1",
-      "var esperado = 1"
+      "var obtido = 1;",
+      "var esperado = 1;"
     ]
   },
   "nível": {

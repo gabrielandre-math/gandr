@@ -1,11 +1,11 @@
 // aluno: Carla Dias
-var n = leia.inteiro()
-var numeros: inteiro[] = []
+var n = leia.inteiro();
+var numeros: inteiro[] = [];
 para i de 1 até n {
-    numeros.adicionar(leia.inteiro())
+    numeros.adicionar(leia.inteiro());
 }
-var total = 0
+var total = 0;
 para cada x em numeros {
-    total += x
+    total += x;
 }
-escreva(total)
+escreva(total);

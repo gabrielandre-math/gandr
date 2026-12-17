@@ -3,19 +3,19 @@ função ordenarBolha(v: inteiro[]) {
     para i de 0 até v.tamanho() - 2 {
         para j de 0 até v.tamanho() - 2 - i {
             se v[j] > v[j + 1] {
-                v[j], v[j + 1] = v[j + 1], v[j]
+                v[j], v[j + 1] = v[j + 1], v[j];
             }
         }
     }
 }
-var v = [5, 3, 8, 1]
+var v = [5, 3, 8, 1];
 var r = medir {
-    ordenarBolha(v)
-}
-escreva(v)
-escreva("comparações:", r.comparações)
-escreva("trocas:", r.trocas)
-escreva("chamadas:", r.chamadas)
-escreva(tipo de r, r.tempo >= 0)
-var vazio = medir { }
-escreva(vazio.comparações, vazio.trocas, vazio.atribuições, vazio.acessos, vazio.chamadas, vazio.alocações, vazio.passos)
+    ordenarBolha(v);
+};
+escreva(v);
+escreva("comparações:", r.comparações);
+escreva("trocas:", r.trocas);
+escreva("chamadas:", r.chamadas);
+escreva(tipo de r, r.tempo >= 0);
+var vazio = medir { };
+escreva(vazio.comparações, vazio.trocas, vazio.atribuições, vazio.acessos, vazio.chamadas, vazio.alocações, vazio.passos);

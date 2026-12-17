@@ -1,3 +1,3 @@
 // `base` é dependência de `cores`, não deste projeto
-importar { entre_colchetes } de "base"
-escreva(entre_colchetes("x"))
+importar { entre_colchetes } de "base";
+escreva(entre_colchetes("x"));

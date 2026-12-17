@@ -1,141 +1,141 @@
 // Testes do pacote web, sem rede: `app.simular` passa pelas mesmas rotas,
 // intermediários e sessões que uma requisição de verdade.
 // Rode com `gandr testar` na pasta pacotes/web.
-importar { teste, grupo } de testes
-importar { Aplicação, Requisição, Resposta, html, json, textoSimples, redirecionar, lerPares, lerCookies } de "../principal"
-importar { modelo, escaparHtml } de "../modelos"
+importar { teste, grupo } de testes;
+importar { Aplicação, Requisição, Resposta, html, json, textoSimples, redirecionar, lerPares, lerCookies } de "../principal";
+importar { modelo, escaparHtml } de "../modelos";
 
 função nova(): Aplicação {
-    var app = novo Aplicação()
-    app.obter("/", req => textoSimples("início"))
-    app.obter("/olá/:nome", req => html("<p>Olá, ${escaparHtml(req.parâmetro("nome"))}</p>"))
-    app.obter("/arquivos/*", req => textoSimples(req.parâmetro("*")))
-    app.enviar("/eco", req => json(req.formulário()))
+    var app = novo Aplicação();
+    app.obter("/", req => textoSimples("início"));
+    app.obter("/olá/:nome", req => html("<p>Olá, ${escaparHtml(req.parâmetro("nome"))}</p>"));
+    app.obter("/arquivos/*", req => textoSimples(req.parâmetro("*")));
+    app.enviar("/eco", req => json(req.formulário()));
     app.enviar("/json", função(req: Requisição): Resposta {
-        var d: qualquer = req.json()
-        retorna json({"dobro": d["n"] * 2}, 201)
-    })
+        var d: qualquer = req.json();
+        retorna json({"dobro": d["n"] * 2}, 201);
+    });
     app.obter("/quebra", função(req: Requisição): Resposta {
-        falhar ErroDeValor("deu errado de propósito")
-    })
-    retorna app
+        falhar ErroDeValor("deu errado de propósito");
+    });
+    retorna app;
 }
 
 grupo("rotas", função() {
     teste("rota simples", função() {
-        var r = nova().simular("GET", "/")
-        afirmar.igual(r.estado, 200)
-        afirmar.igual(r.corpo, "início")
-        afirmar.igual(r.cabeçalhos["Content-Type"], "text/plain; charset=utf-8")
-    })
+        var r = nova().simular("GET", "/");
+        afirmar.igual(r.estado, 200);
+        afirmar.igual(r.corpo, "início");
+        afirmar.igual(r.cabeçalhos["Content-Type"], "text/plain; charset=utf-8");
+    });
     teste("parâmetro na rota, decodificado e escapado", função() {
-        var r = nova().simular("GET", "/ol%C3%A1/%3Cb%3EAna")
-        afirmar.igual(r.corpo, "<p>Olá, &lt;b&gt;Ana</p>")
-    })
+        var r = nova().simular("GET", "/ol%C3%A1/%3Cb%3EAna");
+        afirmar.igual(r.corpo, "<p>Olá, &lt;b&gt;Ana</p>");
+    });
     teste("curinga no fim", função() {
-        afirmar.igual(nova().simular("GET", "/arquivos/a/b.txt").corpo, "a/b.txt")
-    })
+        afirmar.igual(nova().simular("GET", "/arquivos/a/b.txt").corpo, "a/b.txt");
+    });
     teste("404 e 405", função() {
-        var app = nova()
-        afirmar.igual(app.simular("GET", "/nada").estado, 404)
-        afirmar.igual(app.simular("DELETE", "/").estado, 405)
-    })
+        var app = nova();
+        afirmar.igual(app.simular("GET", "/nada").estado, 404);
+        afirmar.igual(app.simular("DELETE", "/").estado, 405);
+    });
     teste("HEAD usa a rota GET sem corpo", função() {
-        var r = nova().simular("HEAD", "/")
-        afirmar.igual(r.estado, 200)
-        afirmar.igual(r.corpo, "")
-    })
+        var r = nova().simular("HEAD", "/");
+        afirmar.igual(r.estado, 200);
+        afirmar.igual(r.corpo, "");
+    });
     teste("erro no tratador vira 500 com a mensagem", função() {
-        var r = nova().simular("GET", "/quebra")
-        afirmar.igual(r.estado, 500)
-        afirmar.contém(r.texto(), "deu errado de propósito")
-    })
-})
+        var r = nova().simular("GET", "/quebra");
+        afirmar.igual(r.estado, 500);
+        afirmar.contém(r.texto(), "deu errado de propósito");
+    });
+});
 
 grupo("corpo", função() {
     teste("formulário", função() {
-        var r = nova().simular("POST", "/eco", "nome=Ana+Maria&cidade=S%C3%A3o+Paulo")
-        afirmar.igual(r.corpo, "{\"nome\": \"Ana Maria\", \"cidade\": \"São Paulo\"}")
-    })
+        var r = nova().simular("POST", "/eco", "nome=Ana+Maria&cidade=S%C3%A3o+Paulo");
+        afirmar.igual(r.corpo, "{\"nome\": \"Ana Maria\", \"cidade\": \"São Paulo\"}");
+    });
     teste("JSON na ida e na volta", função() {
-        var r = nova().simular("POST", "/json", "{\"n\": 21}")
-        afirmar.igual(r.estado, 201)
-        afirmar.igual(r.corpo, "{\"dobro\": 42}")
-        afirmar.igual(r.cabeçalhos["Content-Type"], "application/json")
-    })
+        var r = nova().simular("POST", "/json", "{\"n\": 21}");
+        afirmar.igual(r.estado, 201);
+        afirmar.igual(r.corpo, "{\"dobro\": 42}");
+        afirmar.igual(r.cabeçalhos["Content-Type"], "application/json");
+    });
     teste("consulta", função() {
-        var app = novo Aplicação()
-        app.obter("/busca", req => textoSimples(req.valorDaConsulta("q", "?")))
-        afirmar.igual(app.simular("GET", "/busca?q=gandr+web").corpo, "gandr web")
-        afirmar.igual(app.simular("GET", "/busca").corpo, "?")
-    })
+        var app = novo Aplicação();
+        app.obter("/busca", req => textoSimples(req.valorDaConsulta("q", "?")));
+        afirmar.igual(app.simular("GET", "/busca?q=gandr+web").corpo, "gandr web");
+        afirmar.igual(app.simular("GET", "/busca").corpo, "?");
+    });
     teste("redirecionar", função() {
-        var r = redirecionar("/fim")
-        afirmar.igual(r.estado, 303)
-        afirmar.igual(r.cabeçalhos["Location"], "/fim")
-    })
+        var r = redirecionar("/fim");
+        afirmar.igual(r.estado, 303);
+        afirmar.igual(r.cabeçalhos["Location"], "/fim");
+    });
     teste("lerPares e lerCookies", função() {
-        afirmar.igual(lerPares("a=1&b=&c"), {"a": "1", "b": "", "c": ""})
-        afirmar.igual(lerCookies("x=1; y=dois%20tres"), {"x": "1", "y": "dois tres"})
-    })
-})
+        afirmar.igual(lerPares("a=1&b=&c"), {"a": "1", "b": "", "c": ""});
+        afirmar.igual(lerCookies("x=1; y=dois%20tres"), {"x": "1", "y": "dois tres"});
+    });
+});
 
 grupo("intermediários e sessões", função() {
     teste("intermediários rodam em ordem e podem responder sozinhos", função() {
-        var app = nova()
-        var ordem: texto[] = []
+        var app = nova();
+        var ordem: texto[] = [];
         app.usar(função(req: Requisição, próximo: função(): Resposta): Resposta {
-            ordem.adicionar("a")
-            retorna próximo().comCabeçalho("X-A", "1")
-        })
+            ordem.adicionar("a");
+            retorna próximo().comCabeçalho("X-A", "1");
+        });
         app.usar(função(req: Requisição, próximo: função(): Resposta): Resposta {
-            ordem.adicionar("b")
+            ordem.adicionar("b");
             se req.cabeçalho("Authorization") == "" {
-                retorna textoSimples("entre primeiro", 401)
+                retorna textoSimples("entre primeiro", 401);
             }
-            retorna próximo()
-        })
-        var r = app.simular("GET", "/")
-        afirmar.igual(r.estado, 401)
-        afirmar.igual(r.cabeçalhos["X-A"], "1")
-        afirmar.igual(ordem, ["a", "b"])
-        afirmar.igual(app.simular("GET", "/", "", {"Authorization": "sim"}).corpo, "início")
-    })
+            retorna próximo();
+        });
+        var r = app.simular("GET", "/");
+        afirmar.igual(r.estado, 401);
+        afirmar.igual(r.cabeçalhos["X-A"], "1");
+        afirmar.igual(ordem, ["a", "b"]);
+        afirmar.igual(app.simular("GET", "/", "", {"Authorization": "sim"}).corpo, "início");
+    });
     teste("sessão guarda dados entre requisições pelo cookie", função() {
-        var app = novo Aplicação()
-        app.usarSessões()
+        var app = novo Aplicação();
+        app.usarSessões();
         app.obter("/conta", função(req: Requisição): Resposta {
-            var n: inteiro = req.sessão.obter("n", 0)
-            req.sessão["n"] = n + 1
-            retorna textoSimples(texto(n + 1))
-        })
-        app.obter("/nada", req => textoSimples("sem sessão"))
-        var semCookie = app.simular("GET", "/nada")
-        afirmar.falso(semCookie.cabeçalhos.contém("Set-Cookie"))
-        afirmar.igual(app.quantasSessões(), 0)
-        var r = app.simular("GET", "/conta")
-        var cookie = r.cabeçalhos["Set-Cookie"].partição(";").0
-        afirmar.verdadeiro(cookie.começaCom("gandr_sessao="))
-        afirmar.igual(app.simular("GET", "/conta", "", {"Cookie": cookie}).corpo, "2")
-        afirmar.igual(app.simular("GET", "/conta", "", {"Cookie": cookie}).corpo, "3")
-        afirmar.igual(app.simular("GET", "/conta").corpo, "1")
-        afirmar.igual(app.quantasSessões(), 2)
-    })
-})
+            var n: inteiro = req.sessão.obter("n", 0);
+            req.sessão["n"] = n + 1;
+            retorna textoSimples(texto(n + 1));
+        });
+        app.obter("/nada", req => textoSimples("sem sessão"));
+        var semCookie = app.simular("GET", "/nada");
+        afirmar.falso(semCookie.cabeçalhos.contém("Set-Cookie"));
+        afirmar.igual(app.quantasSessões(), 0);
+        var r = app.simular("GET", "/conta");
+        var cookie = r.cabeçalhos["Set-Cookie"].partição(";").0;
+        afirmar.verdadeiro(cookie.começaCom("gandr_sessao="));
+        afirmar.igual(app.simular("GET", "/conta", "", {"Cookie": cookie}).corpo, "2");
+        afirmar.igual(app.simular("GET", "/conta", "", {"Cookie": cookie}).corpo, "3");
+        afirmar.igual(app.simular("GET", "/conta").corpo, "1");
+        afirmar.igual(app.quantasSessões(), 2);
+    });
+});
 
 grupo("modelos", função() {
     teste("interpolação escapada e crua", função() {
-        afirmar.igual(modelo("{{ a }} {{{ a }}}", {"a": "<i>"}), "&lt;i&gt; <i>")
-    })
+        afirmar.igual(modelo("{{ a }} {{{ a }}}", {"a": "<i>"}), "&lt;i&gt; <i>");
+    });
     teste("campos aninhados e comentário", função() {
-        afirmar.igual(modelo("{{! nada }}{{ p.nome }}", {"p": {"nome": "Bia"}}), "Bia")
-    })
+        afirmar.igual(modelo("{{! nada }}{{ p.nome }}", {"p": {"nome": "Bia"}}), "Bia");
+    });
     teste("seções com listas, lógicos e vazio", função() {
-        var m = "{{# itens }}[{{ . }}]{{/ itens }}{{^ itens }}nenhum{{/ itens }}{{# ok }}!{{/ ok }}"
-        afirmar.igual(modelo(m, {"itens": [1, 2], "ok": verdadeiro}), "[1][2]!")
-        afirmar.igual(modelo(m, {"itens": [], "ok": falso}), "nenhum")
-    })
+        var m = "{{# itens }}[{{ . }}]{{/ itens }}{{^ itens }}nenhum{{/ itens }}{{# ok }}!{{/ ok }}";
+        afirmar.igual(modelo(m, {"itens": [1, 2], "ok": verdadeiro}), "[1][2]!");
+        afirmar.igual(modelo(m, {"itens": [], "ok": falso}), "nenhum");
+    });
     teste("seção sem fechamento é erro", função() {
-        afirmar.lança(função() { modelo("{{# a }}x", {:}) }, ErroDeValor)
-    })
-})
+        afirmar.lança(função() { modelo("{{# a }}x", {:}); }, ErroDeValor);
+    });
+});

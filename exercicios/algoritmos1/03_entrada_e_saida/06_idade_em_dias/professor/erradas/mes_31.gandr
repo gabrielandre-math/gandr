@@ -1,5 +1,5 @@
 // espera: saída diferente da esperada, na linha 1: esperava "7405", veio "7408"
-var anos = leia.inteiro()
-var meses = leia.inteiro()
-var dias = leia.inteiro()
-escreva(anos * 365 + meses * 31 + dias)
+var anos = leia.inteiro();
+var meses = leia.inteiro();
+var dias = leia.inteiro();
+escreva(anos * 365 + meses * 31 + dias);

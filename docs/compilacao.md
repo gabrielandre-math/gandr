@@ -115,17 +115,17 @@ Um bloco `externo` declara funções de uma biblioteca nativa com os tipos do Ga
 
 ```gandr
 externo "m" {
-    função cos(x: real): real
-    função pow(base: real, expoente: real): real
+    função cos(x: real): real;
+    função pow(base: real, expoente: real): real;
 }
 externo "c" {
-    função strlen(s: texto): inteiro
-    função abs(x: inteiro32): inteiro32
+    função strlen(s: texto): inteiro;
+    função abs(x: inteiro32): inteiro32;
 }
 
-escreva(cos(0.0), pow(2.0, 10.0))   // 1.0 1024.0
-escreva(strlen("olá, mundo"))       // 11 (bytes em UTF-8)
-escreva(abs(-42))                   // 42
+escreva(cos(0.0), pow(2.0, 10.0));   // 1.0 1024.0
+escreva(strlen("olá, mundo"));       // 11 (bytes em UTF-8)
+escreva(abs(-42));                   // 42
 ```
 
 ```

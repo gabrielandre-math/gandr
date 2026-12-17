@@ -1,7 +1,7 @@
 erro[E2050]: o uso de módulos não faz parte de Algoritmos 1
  --> modulo_usuario_em_algoritmos1.gandr:2:29
   |
-2 | importar { áreaCírculo } de "_modulos/geometria"
+2 | importar { áreaCírculo } de "_modulos/geometria";
   |                             ^^^^^^^^^^^^^^^^^^^^ recurso de Algoritmos 2
   |
   = explicação: o arquivo declara `#nível algoritmos1`; o uso de módulos existe no Gandr e faz parte de Algoritmos 2

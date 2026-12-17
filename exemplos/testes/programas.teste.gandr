@@ -1,16 +1,16 @@
 // Testes de entrada e saída de programas inteiros e funções marcadas com @teste.
 // Rode com: gandr testar exemplos/testes
-importar { teste, afirmar } de testes
+importar { teste, afirmar } de testes;
 
 teste("a média do exemplo", função() {
     afirmar.saída(
         "../media.gandr",
         "3\n7\n8\n9\n",
         "Quantos números? Número 1: Número 2: Número 3: Média: 8,00\n"
-    )
-})
+    );
+});
 
 @teste
 função tabuadaTemDezLinhas() {
-    afirmar.verdadeiro(10 > 9)
+    afirmar.verdadeiro(10 > 9);
 }

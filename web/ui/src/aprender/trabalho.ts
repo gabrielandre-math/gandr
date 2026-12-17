@@ -85,7 +85,7 @@ export async function retratoFinal(t: Trecho): Promise<Retrato> {
   const w = trabalhador();
   const ok = await w.carregado;
   if (!ok.ok) throw new Error(ok.erro || 'o Gandr não carregou');
-  const r = await w.chamar('rastrear', `${t.codigo}\nescreva("")\n`, t.entrada ?? '', 0, SEMENTE);
+  const r = await w.chamar('rastrear', `${t.codigo}\nescreva("");\n`, t.entrada ?? '', 0, SEMENTE);
   const ultimo = r.passos?.[r.passos.length - 1];
   if (!ultimo) throw new Error(r.erro?.mensagem || 'o programa não rodou');
   return { globais: ultimo.globais ?? [], quadros: ultimo.quadros ?? [], montao: ultimo.montao ?? {} };

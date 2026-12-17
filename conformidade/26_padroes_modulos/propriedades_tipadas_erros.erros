@@ -1,7 +1,7 @@
 erro[E2013]: a propriedade `saldo` precisa de tipo
  --> propriedades_tipadas_erros.gandr:3:5
   |
-3 |     saldo = 0.0
+3 |     saldo = 0.0;
   |     ^^^^^ sem tipo
   |
   = explicação: a partir do nível poo, propriedades de classe sempre têm o tipo escrito
@@ -11,7 +11,7 @@ erro[E2013]: a propriedade `saldo` precisa de tipo
 erro[E2013]: a propriedade `titular` precisa de tipo
  --> propriedades_tipadas_erros.gandr:4:5
   |
-4 |     titular = "Ana"
+4 |     titular = "Ana";
   |     ^^^^^^^ sem tipo
   |
   = explicação: a partir do nível poo, propriedades de classe sempre têm o tipo escrito
@@ -21,7 +21,7 @@ erro[E2013]: a propriedade `titular` precisa de tipo
 erro[E2013]: a propriedade `total` precisa de tipo
  --> propriedades_tipadas_erros.gandr:5:14
   |
-5 |     estático total = 0
+5 |     estático total = 0;
   |              ^^^^^ sem tipo
   |
   = explicação: a partir do nível poo, propriedades de classe sempre têm o tipo escrito

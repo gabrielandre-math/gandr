@@ -1,19 +1,19 @@
-importar { Heap } de estruturas
+importar { Heap } de estruturas;
 
-var baixo = novo Heap<inteiro>("máximo")
-var cima = novo Heap<inteiro>("mínimo")
-var r: texto[] = []
+var baixo = novo Heap<inteiro>("máximo");
+var cima = novo Heap<inteiro>("mínimo");
+var r: texto[] = [];
 para cada x em leia().dividir(" ").mapear(s => inteiro(s)) {
     se baixo.vazio() ou x <= baixo.topo() {
-        baixo.inserir(x)
+        baixo.inserir(x);
     } senão {
-        cima.inserir(x)
+        cima.inserir(x);
     }
     se baixo.tamanho() > cima.tamanho() + 1 {
-        cima.inserir(baixo.removerTopo())
+        cima.inserir(baixo.removerTopo());
     } senão se cima.tamanho() > baixo.tamanho() {
-        baixo.inserir(cima.removerTopo())
+        baixo.inserir(cima.removerTopo());
     }
-    r.adicionar(texto(baixo.topo()))
+    r.adicionar(texto(baixo.topo()));
 }
-escreva(r.juntar(" "))
+escreva(r.juntar(" "));

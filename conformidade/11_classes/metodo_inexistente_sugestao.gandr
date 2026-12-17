@@ -1,9 +1,9 @@
 #nível poo
 classe Pilha {
-    privado itens: inteiro[] = []
-    empilhar(x: inteiro) { isto.itens.adicionar(x) }
-    tamanho(): inteiro { retorna isto.itens.tamanho() }
+    privado itens: inteiro[] = [];
+    empilhar(x: inteiro) { isto.itens.adicionar(x); }
+    tamanho(): inteiro { retorna isto.itens.tamanho(); }
 }
-var p = novo Pilha()
-p.empilhar(1)
-p.empilar(2)
+var p = novo Pilha();
+p.empilhar(1);
+p.empilar(2);

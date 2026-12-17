@@ -1,7 +1,7 @@
 erro[E0003]: número inválido
  --> inteiro_grande_fracao.gandr:1:14
   |
-1 | var metade = 1.5g
+1 | var metade = 1.5g;
   |              ^^^^ letras grudadas no número
   |
   = explicação: o sufixo `g` faz um inteiroGrande, que não tem parte fracionária nem expoente

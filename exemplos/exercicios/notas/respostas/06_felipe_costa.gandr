@@ -1,13 +1,13 @@
 #nível algoritmos2
 // aluno: Felipe Costa
 
-var n = leia.inteiro()
-var notas = vetor(n, 0.0)
+var n = leia.inteiro();
+var notas = vetor(n, 0.0);
 para i de 0 até n - 1 {
-    notas[i] = leia.real()
+    notas[i] = leia.real();
 }
-var media = somar(notas) / n
-var acima = filtrar(notas, (x) => x > media)
-escreva("média: ${media}")
-escreva("maior: ${máximo(notas)}")
-escreva("acima da média: ${tamanho(acima)}")
+var media = somar(notas) / n;
+var acima = filtrar(notas, (x) => x > media);
+escreva("média: ${media}");
+escreva("maior: ${máximo(notas)}");
+escreva("acima da média: ${tamanho(acima)}");

@@ -1,4 +1,4 @@
 #nível completo
-var nome = "_modulos/saudacao"
-var _a = importar(nome)
-var _b = importar("matemática")
+var nome = "_modulos/saudacao";
+var _a = importar(nome);
+var _b = importar("matemática");

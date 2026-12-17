@@ -1,13 +1,13 @@
 // espera: usa função proibida: `ordenar` (linha 6)
-importar { Heap } de estruturas
+importar { Heap } de estruturas;
 
-var k = leia.inteiro()
-var v = leia().dividir(" ").mapear(x => inteiro(x))
-v.ordenar()
-var r: texto[] = []
+var k = leia.inteiro();
+var v = leia().dividir(" ").mapear(x => inteiro(x));
+v.ordenar();
+var r: texto[] = [];
 para cada x em v {
     se tamanho(r) < k {
-        r.adicionar(texto(x))
+        r.adicionar(texto(x));
     }
 }
-escreva(r.juntar(" "))
+escreva(r.juntar(" "));

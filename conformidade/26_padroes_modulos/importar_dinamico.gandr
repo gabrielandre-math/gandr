@@ -1,20 +1,20 @@
 #nível completo
 // importar("nome") carrega o módulo só quando a expressão é avaliada
-escreva("antes da importação")
-var m = importar("_modulos/saudacao")
-escreva(m.saudar("Ana"))
+escreva("antes da importação");
+var m = importar("_modulos/saudacao");
+escreva(m.saudar("Ana"));
 
 // a segunda importação devolve o mesmo módulo, sem rodar o topo de novo
-var de_novo = importar("_modulos/saudacao")
-escreva(de_novo.SAUDACAO)
+var de_novo = importar("_modulos/saudacao");
+escreva(de_novo.SAUDACAO);
 
 função quando_precisar(usar: lógico) {
     se usar {
-        var f = importar("_modulos/formas_base")
-        escreva(f.área(1.5))
+        var f = importar("_modulos/formas_base");
+        escreva(f.área(1.5));
     } senão {
-        escreva("não importou")
+        escreva("não importou");
     }
 }
-quando_precisar(falso)
-quando_precisar(verdadeiro)
+quando_precisar(falso);
+quando_precisar(verdadeiro);

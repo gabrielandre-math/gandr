@@ -83,17 +83,17 @@ fn ida_e_volta_sem_perdas() {
         "\"texto não fechado\nvar x = 1",
         "var x = 1 § 2",
         "var é = \u{201c}x\u{201d}",
-        "\u{feff}var x = 1\r\nescreva(x)\r\n",
+        "\u{feff}var x = 1;\r\nescreva(x);\r\n",
         "escreva(\"${\")",
         "escreva(\"${1 +}\")",
         "função f(a, {",
         "classe A {",
         "}}} var",
         "se x { senão }",
-        "var x: Lista<Lista<inteiro>>= []",
+        "var x: Lista<Lista<inteiro>>= [];",
         "a?.b.c()?.d",
-        "x => x * 2\n(a, b) => { retorna a }\n",
-        "medir { var x = 1 }\ncontar operações(n) para n em [10] { }\n",
+        "x => x * 2;\n(a, b) => { retorna a; };\n",
+        "medir { var x = 1; };\ncontar operações(n) para n em [10] { }\n",
         AMOSTRA,
     ] {
         cst(fonte);
@@ -215,7 +215,7 @@ fn erros_viram_nos_de_erro_sem_perder_texto() {
 
 #[test]
 fn navegacao_pai_filhos_e_tokens() {
-    let fonte = "função f(a: inteiro) {\n    retorna a + 1\n}\n";
+    let fonte = "função f(a: inteiro) {\n    retorna a + 1;\n}\n";
     let c = cst(fonte);
     let f = c.raiz().filho(TipoSintaxe::DeclFuncao).unwrap();
     assert_eq!(f.pai(), Some(c.raiz()));

@@ -1,7 +1,7 @@
 erro[E2009]: `Cor` não tem o membro estático `Roxo`
  --> enumeracao_variante_inexistente.gandr:3:13
   |
-3 | var c = Cor.Roxo
+3 | var c = Cor.Roxo;
   |             ^^^^ membro desconhecido
   |
   = saiba mais: gandr explicar E2009

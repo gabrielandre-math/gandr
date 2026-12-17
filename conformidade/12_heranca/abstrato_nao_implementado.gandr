@@ -1,10 +1,10 @@
 #nível poo
 classe abstrata Forma {
-    abstrato área(): real
-    abstrato perímetro(): real
+    abstrato área(): real;
+    abstrato perímetro(): real;
 }
 classe Círculo herda Forma {
     @sobrescreve
-    área(): real { retorna 3.14 }
+    área(): real { retorna 3.14; }
 }
-escreva(novo Círculo().área())
+escreva(novo Círculo().área());

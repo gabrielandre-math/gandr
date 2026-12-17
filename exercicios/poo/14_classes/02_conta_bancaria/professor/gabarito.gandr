@@ -1,34 +1,34 @@
 classe Conta {
-    titular: texto
-    saldo: real = 0.0
+    titular: texto;
+    saldo: real = 0.0;
 
     construtor(titular: texto) {
-        isto.titular = titular
+        isto.titular = titular;
     }
 
     depositar(valor: real) {
-        isto.saldo += valor
+        isto.saldo += valor;
     }
 
     sacar(valor: real): lógico {
         se valor > isto.saldo {
-            retorna falso
+            retorna falso;
         }
-        isto.saldo -= valor
-        retorna verdadeiro
+        isto.saldo -= valor;
+        retorna verdadeiro;
     }
 }
 
-var c = novo Conta(leia())
-var linha = leia()
+var c = novo Conta(leia());
+var linha = leia();
 enquanto linha != "fim" {
-    var partes = linha.dividir(" ")
-    var valor = real(partes[1])
+    var partes = linha.dividir(" ");
+    var valor = real(partes[1]);
     se partes[0] == "D" {
-        c.depositar(valor)
+        c.depositar(valor);
     } senão se não c.sacar(valor) {
-        escreva("saque recusado")
+        escreva("saque recusado");
     }
-    linha = leia()
+    linha = leia();
 }
-escreva("${c.titular}: ${c.saldo:.2}")
+escreva("${c.titular}: ${c.saldo:.2}");

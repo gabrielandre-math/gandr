@@ -1,4 +1,4 @@
-importar { tons } de "cores/paleta"
+importar { tons } de "cores/paleta";
 para t em tons("azul") {
-    escreva(t)
+    escreva(t);
 }

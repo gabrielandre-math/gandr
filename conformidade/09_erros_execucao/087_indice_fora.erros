@@ -1,7 +1,7 @@
 erro[E3007]: posição 3 fora dos limites: o vetor tem 3 elementos (posições 0 a 2)
  --> 087_indice_fora.gandr:3:13
   |
-3 |     escreva(notas[i])
+3 |     escreva(notas[i]);
   |             ^^^^^^^^ o erro aconteceu aqui
   |
   = sugestão: a última posição é 2, porque a contagem começa em 0

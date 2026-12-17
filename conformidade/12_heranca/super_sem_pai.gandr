@@ -1,4 +1,4 @@
 #nível poo
 classe Só {
-    construtor() { super.construtor() }
+    construtor() { super.construtor(); }
 }

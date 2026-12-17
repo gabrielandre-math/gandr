@@ -1,9 +1,9 @@
 #nível estruturas
 // Dijkstra recusa peso negativo e sugere Bellman-Ford (E3081).
-importar { Grafo } de estruturas
-importar { dijkstra } de algoritmos
+importar { Grafo } de estruturas;
+importar { dijkstra } de algoritmos;
 
-var g = novo Grafo<texto>(dirigido: verdadeiro)
-g.adicionarAresta("a", "b", 2)
-g.adicionarAresta("b", "c", -1)
-escreva(dijkstra(g, "a"))
+var g = novo Grafo<texto>(dirigido: verdadeiro);
+g.adicionarAresta("a", "b", 2);
+g.adicionarAresta("b", "c", -1);
+escreva(dijkstra(g, "a"));
