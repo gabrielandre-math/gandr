@@ -1,5 +1,5 @@
-#nível poo
+#nivel poo
 importar tudo como geo de "_modulos/geometria";
 escreva(geo.PI_APROX);
 var p = novo geo.Ponto(1, 1);
-escreva(p.distância(novo geo.Ponto(1, 3)));
+escreva(p.distancia(novo geo.Ponto(1, 3)));

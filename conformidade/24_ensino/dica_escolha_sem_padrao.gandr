@@ -1,9 +1,9 @@
-var opção = 3;
-escolha opção {
+var opcao = 3;
+escolha opcao {
     caso 1: escreva("novo jogo");
     caso 2: escreva("sair");
 }
-escolha opção {
+escolha opcao {
     caso 1: escreva("novo jogo");
-    padrão: escreva("opção inválida");
+    padrao: escreva("opção inválida");
 }

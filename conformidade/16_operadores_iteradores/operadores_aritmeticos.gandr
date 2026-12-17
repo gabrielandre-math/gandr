@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 classe Vetor2 {
     x: real;
     y: real;

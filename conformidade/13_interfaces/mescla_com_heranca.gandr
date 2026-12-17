@@ -1,13 +1,13 @@
-#nível poo
-mescla Imprimível {
+#nivel poo
+mescla Imprimivel {
     imprimir(): texto { retorna "imprimindo ${isto.paraTexto()}"; }
 }
 classe Documento {
-    título: texto;
-    construtor(t: texto) { isto.título = t; }
-    paraTexto(): texto { retorna isto.título; }
+    titulo: texto;
+    construtor(t: texto) { isto.titulo = t; }
+    paraTexto(): texto { retorna isto.titulo; }
 }
-classe Contrato herda Documento mescla Imprimível {
+classe Contrato herda Documento mescla Imprimivel {
     construtor(t: texto) { super.construtor(t); }
 }
 escreva(novo Contrato("aluguel").imprimir());

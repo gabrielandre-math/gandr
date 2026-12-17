@@ -1,10 +1,10 @@
 var n = leia.inteiro();
-para i de 1 até n {
+para i de 1 ate n {
     var linha = "";
-    para j de 1 até n {
+    para j de 1 ate n {
         se i == 1 ou i == n ou j == 1 ou j == n {
             linha += "*";
-        } senão {
+        } senao {
             linha += " ";
         }
     }

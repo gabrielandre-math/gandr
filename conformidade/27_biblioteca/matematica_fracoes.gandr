@@ -1,11 +1,11 @@
 // Frações exatas, sempre simplificadas.
-importar matemática;
-var meio = matemática.fração(1, 2);
-var terço = matemática.fração(1, 3);
-escreva(meio, terço, matemática.fração(6, -8), matemática.fração(4, 2));
-escreva(meio.somar(terço), meio.subtrair(terço), meio.multiplicar(terço), meio.dividir(terço));
-escreva(meio.somar(1), terço.inverso(), terço.paraReal());
-escreva(matemática.fração(7, 4).misto(), matemática.fração(-7, 4).misto(), matemática.fração(8, 4).misto());
-escreva(matemática.fração(0.75), matemática.fração("10/4"), matemática.fração(0.1));
-escreva(meio.numerador(), meio.denominador(), meio.comparar(terço), meio.comparar(matemática.fração(2, 4)));
-escreva(meio == matemática.fração(2, 4), meio > terço, meio.paraTexto());
+importar matematica;
+var meio = matematica.fracao(1, 2);
+var terco = matematica.fracao(1, 3);
+escreva(meio, terco, matematica.fracao(6, -8), matematica.fracao(4, 2));
+escreva(meio.somar(terco), meio.subtrair(terco), meio.multiplicar(terco), meio.dividir(terco));
+escreva(meio.somar(1), terco.inverso(), terco.paraReal());
+escreva(matematica.fracao(7, 4).misto(), matematica.fracao(-7, 4).misto(), matematica.fracao(8, 4).misto());
+escreva(matematica.fracao(0.75), matematica.fracao("10/4"), matematica.fracao(0.1));
+escreva(meio.numerador(), meio.denominador(), meio.comparar(terco), meio.comparar(matematica.fracao(2, 4)));
+escreva(meio == matematica.fracao(2, 4), meio > terco, meio.paraTexto());

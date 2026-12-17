@@ -9,5 +9,5 @@ escolha op {
     caso "/": {
         escreva(a / b);
     }
-    padrão: escreva("operador inválido");
+    padrao: escreva("operador inválido");
 }

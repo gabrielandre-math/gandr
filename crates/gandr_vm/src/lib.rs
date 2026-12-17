@@ -1860,7 +1860,7 @@ impl Vm {
                     match a {
                         Valor::Logico(b) => self.pilha.push(Valor::Logico(!b)),
                         v => erro!(ErroExec::new_tipo(format!(
-                            "`não` precisa de lógico, mas recebeu {}",
+                            "`nao` precisa de lógico, mas recebeu {}",
                             v.nome_tipo()
                         ))),
                     }
@@ -2442,7 +2442,7 @@ impl Vm {
                     if matches!(self.pilha.last(), Some(Valor::Nulo)) {
                         erro!(ErroExec::novo("E3010", "o valor é nulo")
                             .explicando("`!` afirma que o valor não é nulo, mas aqui ele era")
-                            .sugerindo("confira com `!= nulo` antes, ou use `valor ?? padrão`"));
+                            .sugerindo("confira com `!= nulo` antes, ou use `valor ?? padrao`"));
                     }
                 }
                 Op::Assercao(com_msg) => {
@@ -2941,7 +2941,7 @@ pub fn indice_fora(i: i64, n: usize, o_que: &str) -> ErroExec {
     };
     let mut e = ErroExec::novo("E3007", format!("posição {i} fora dos limites: {faixa}"));
     if i < 0 {
-        e = e.sugerindo("posições começam em 0; para o último elemento use `v[v.tamanho() - 1]` ou `v.último()`");
+        e = e.sugerindo("posições começam em 0; para o último elemento use `v[v.tamanho() - 1]` ou `v.ultimo()`");
     } else if i as usize == n && n > 0 {
         e = e.sugerindo(format!(
             "a última posição é {}, porque a contagem começa em 0",
@@ -2956,7 +2956,7 @@ fn chave_ausente(k: &Valor) -> ErroExec {
         "E3008",
         format!("a chave {} não existe no dicionário", k.exibir_literal(&[])),
     )
-    .sugerindo("confira antes com `chave em d`, ou use `d.obter(chave, padrão)`")
+    .sugerindo("confira antes com `chave em d`, ou use `d.obter(chave, padrao)`")
 }
 
 /// Um grafema como valor: caractere se for um escalar só, texto se juntar vários

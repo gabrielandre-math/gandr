@@ -7,5 +7,5 @@ v.inserir(0, 5);
 escreva(v);
 var removido = v.remover(1);
 escreva(removido, v);
-escreva(v.removerÚltimo(), v.removerPrimeiro(), v);
+escreva(v.removerUltimo(), v.removerPrimeiro(), v);
 escreva(v.vazio(), [].vazio());

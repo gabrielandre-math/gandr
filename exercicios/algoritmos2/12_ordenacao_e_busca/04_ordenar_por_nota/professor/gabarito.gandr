@@ -1,10 +1,10 @@
 var alunos: (texto, inteiro)[] = [];
 var n = leia.inteiro();
-para i de 1 até n {
+para i de 1 ate n {
     var p = leia().dividir(" ");
     alunos.adicionar((p[0], inteiro(p[1])));
 }
-alunos.ordenar((a, b) => se a.1 != b.1 { b.1 - a.1 } senão { a.0.comparar(b.0) });
+alunos.ordenar((a, b) => se a.1 != b.1 { b.1 - a.1 } senao { a.0.comparar(b.0) });
 para cada a em alunos {
     escreva(a.0, a.1);
 }

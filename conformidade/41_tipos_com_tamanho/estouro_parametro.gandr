@@ -1,4 +1,4 @@
-função pintar(nivel: byte) {
+funcao pintar(nivel: byte) {
     escreva("nível", nivel);
 }
 var n = 100;

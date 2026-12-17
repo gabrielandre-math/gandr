@@ -1,25 +1,25 @@
 // espera: saída diferente da esperada, na linha 1: esperava "caneta 1,50", veio "lápis 1,50"
-classe Produto implementa Comparável<Produto> {
+classe Produto implementa Comparavel<Produto> {
     nome: texto;
-    preço: real;
+    preco: real;
 
-    construtor(nome: texto, preço: real) {
+    construtor(nome: texto, preco: real) {
         isto.nome = nome;
-        isto.preço = preço;
+        isto.preco = preco;
     }
 
     comparar(outro: Produto): inteiro {
-        se isto.preço < outro.preço {
+        se isto.preco < outro.preco {
             retorna -1;
         }
-        se isto.preço > outro.preço {
+        se isto.preco > outro.preco {
             retorna 1;
         }
         retorna 0;
     }
 }
 
-função ordenarProdutos(v: Produto[]) {
+funcao ordenarProdutos(v: Produto[]) {
     para i em 0..tamanho(v) {
         var menor = i;
         para j em i + 1..tamanho(v) {
@@ -33,12 +33,12 @@ função ordenarProdutos(v: Produto[]) {
 
 var n = leia.inteiro();
 var produtos: Produto[] = [];
-para i de 1 até n {
+para i de 1 ate n {
     var p = leia().dividir(" ");
     produtos.adicionar(novo Produto(p[0], real(p[1])));
 }
 ordenarProdutos(produtos);
 para cada p em produtos {
-    escreva("${p.nome} ${p.preço:.2}");
+    escreva("${p.nome} ${p.preco:.2}");
 }
-escreva("mais caro: ${máximo(produtos).nome}");
+escreva("mais caro: ${maximo(produtos).nome}");

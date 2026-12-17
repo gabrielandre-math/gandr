@@ -1,6 +1,6 @@
-#nível estruturas
+#nivel estruturas
 // Grafo (sem pesos, com pesos e dirigido) e união-busca do módulo estruturas.
-importar { Grafo, UniãoBusca } de estruturas;
+importar { Grafo, UniaoBusca } de estruturas;
 
 var g = novo Grafo<texto>();
 g.adicionarAresta("A", "B");
@@ -18,7 +18,7 @@ tarefas.adicionarAresta("acordar", "café");
 tarefas.adicionarAresta("café", "aula");
 desenhar(tarefas);
 
-var u = novo UniãoBusca(6);
+var u = novo UniaoBusca(6);
 u.unir(0, 1);
 u.unir(1, 2);
 u.unir(4, 5);

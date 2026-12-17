@@ -18,22 +18,22 @@ classe Pilha<T> {
     }
 
     desempilhar(): T {
-        retorna isto.itens.removerÚltimo();
+        retorna isto.itens.removerUltimo();
     }
 
-    vazia(): lógico {
+    vazia(): logico {
         retorna isto.itens.vazio();
     }
 }
 
-var números = novo Pilha<inteiro>();
-números.empilhar(10);
-números.empilhar(20);
-escreva(números.desempilhar() + 1);
+var numeros = novo Pilha<inteiro>();
+numeros.empilhar(10);
+numeros.empilhar(20);
+escreva(numeros.desempilhar() + 1);
 
 var palavras = novo Pilha<texto>();
 palavras.empilhar("gandr");
-escreva(palavras.desempilhar().maiúsculo(), palavras.vazia());
+escreva(palavras.desempilhar().maiusculo(), palavras.vazia());
 ```
 
 ```saida
@@ -41,7 +41,7 @@ escreva(palavras.desempilhar().maiúsculo(), palavras.vazia());
 GANDR verdadeiro
 ```
 
-Como `números` é uma `Pilha<inteiro>`, `desempilhar()` devolve `inteiro`, e a
+Como `numeros` é uma `Pilha<inteiro>`, `desempilhar()` devolve `inteiro`, e a
 conta `+ 1` é aceita sem conversão.
 
 ## Tipo deduzido
@@ -79,11 +79,11 @@ escreva(p, p.trocado());
 ## Funções genéricas
 
 ```gandr
-função primeiro<T>(v: T[]): T {
+funcao primeiro<T>(v: T[]): T {
     retorna v[0];
 }
 
-função replicar<T>(x: T, vezes: inteiro): T[] {
+funcao replicar<T>(x: T, vezes: inteiro): T[] {
     var r: T[] = [];
     para i em 0..vezes {
         r.adicionar(x);
@@ -102,12 +102,12 @@ escreva(replicar("ha", 3), replicar(0, 4));
 
 ## Restrições
 
-`T: Comparável<T>` diz que só servem tipos que sabem se comparar. Assim o
+`T: Comparavel<T>` diz que só servem tipos que sabem se comparar. Assim o
 `>` dentro da função é permitido.
 
 ```gandr
-função maior<T: Comparável<T>>(a: T, b: T): T {
-    retorna se a > b { a } senão { b };
+funcao maior<T: Comparavel<T>>(a: T, b: T): T {
+    retorna se a > b { a } senao { b };
 }
 
 escreva(maior(3, 9), maior("abacate", "banana"), maior(2.5, 1.0));
@@ -130,8 +130,8 @@ classe Pilha<T> {
     }
 }
 
-var números = novo Pilha<inteiro>();
-números.empilhar("dez");
+var numeros = novo Pilha<inteiro>();
+numeros.empilhar("dez");
 ```
 
 ```erro

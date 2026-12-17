@@ -1,2 +1,2 @@
-#nível poo
-importar { áreaQuadrado } de "_modulos/geometria";
+#nivel poo
+importar { areaQuadrado } de "_modulos/geometria";

@@ -1,11 +1,11 @@
-função contar(n: inteiro): Iterável<inteiro> {
-    para i de 1 até n {
+funcao contar(n: inteiro): Iteravel<inteiro> {
+    para i de 1 ate n {
         escreva("  produz ", i);
         produzir i;
     }
 }
 
-função pares(): Iterável<inteiro> {
+funcao pares(): Iteravel<inteiro> {
     var x = 0;
     enquanto x < 1000 {
         produzir x;
@@ -13,7 +13,7 @@ função pares(): Iterável<inteiro> {
     }
 }
 
-função fib(limite: inteiro): Iterável<inteiro> {
+funcao fib(limite: inteiro): Iteravel<inteiro> {
     var a = 0;
     var b = 1;
     enquanto a <= limite {
@@ -24,7 +24,7 @@ função fib(limite: inteiro): Iterável<inteiro> {
     }
 }
 
-função so_paridade(fonte: Iterável<inteiro>, impar: lógico): Iterável<inteiro> {
+funcao so_paridade(fonte: Iteravel<inteiro>, impar: logico): Iteravel<inteiro> {
     para cada x em fonte {
         se (x % 2 == 1) == impar {
             produzir x;
@@ -32,7 +32,7 @@ função so_paridade(fonte: Iterável<inteiro>, impar: lógico): Iterável<intei
     }
 }
 
-função seguro(): Iterável<texto> {
+funcao seguro(): Iteravel<texto> {
     tente {
         produzir "a";
         falhar Erro("dentro");
@@ -57,6 +57,6 @@ para cada f em fib(50) { escreva(f); }
 para cada x em so_paridade(fib(100), verdadeiro) { escreva("ímpar ", x); }
 para cada s em seguro() { escreva(s); }
 var it = contar(2).iterador();
-enquanto it.temPróximo() {
-    escreva("manual ", it.próximo());
+enquanto it.temProximo() {
+    escreva("manual ", it.proximo());
 }

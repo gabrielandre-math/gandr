@@ -1,5 +1,5 @@
 // `...` só espalha vetores; um valor de tipo aberto é conferido ao executar.
-função soma(...n: inteiro[]): inteiro {
+funcao soma(...n: inteiro[]): inteiro {
     retorna n.tamanho();
 }
 var x: qualquer = [1, 2];

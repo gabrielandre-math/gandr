@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 classe Animal { }
 classe Gato herda Animal { }
 var a: Animal = novo Gato();

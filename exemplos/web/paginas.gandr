@@ -1,6 +1,6 @@
 // Os modelos das páginas da lista de tarefas (veja `modelo` no pacote web).
 
-exportar const PÁGINA_INICIAL = """
+exportar const PAGINA_INICIAL = """
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>

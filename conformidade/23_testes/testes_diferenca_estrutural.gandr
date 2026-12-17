@@ -10,34 +10,34 @@ classe Ponto {
     }
 }
 
-teste("vetores iguais", função() {
+teste("vetores iguais", funcao() {
     afirmar.igual([[1, 2], [3, 4]], [[1, 2], [3, 4]]);
 });
 
-teste("vetor com uma posição diferente", função() {
+teste("vetor com uma posição diferente", funcao() {
     afirmar.igual([1, 2, 3, 4], [1, 2, 5, 4]);
 });
 
-teste("vetor com elementos a mais", função() {
+teste("vetor com elementos a mais", funcao() {
     afirmar.igual([1, 2, 3], [1, 2]);
 });
 
-teste("dicionários", função() {
+teste("dicionários", funcao() {
     afirmar.igual({"ana": 9, "bia": 7}, {"ana": 9, "bia": 8, "caio": 5});
 });
 
-teste("tuplas", função() {
+teste("tuplas", funcao() {
     afirmar.igual((1, "dois"), (1, "três"));
 });
 
-teste("textos de várias linhas", função() {
+teste("textos de várias linhas", funcao() {
     afirmar.igual("um\ndois\ntrês", "um\nDois\ntrês");
 });
 
-teste("objetos campo a campo", função() {
+teste("objetos campo a campo", funcao() {
     afirmar.igual(novo Ponto(1, 2), novo Ponto(1, 3));
 });
 
-teste("objetos iguais", função() {
+teste("objetos iguais", funcao() {
     afirmar.igual(novo Ponto(1, 2), novo Ponto(1, 2));
 });

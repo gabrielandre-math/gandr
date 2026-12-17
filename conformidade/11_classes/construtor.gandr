@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 classe Aluno {
     nome: texto;
     nota: real;
@@ -6,7 +6,7 @@ classe Aluno {
         isto.nome = nome;
         isto.nota = nota;
     }
-    aprovado(): lógico { retorna isto.nota >= 6; }
+    aprovado(): logico { retorna isto.nota >= 6; }
 }
 var a = novo Aluno("Bia", 7.5);
 var b = novo Aluno("Caio", 4);

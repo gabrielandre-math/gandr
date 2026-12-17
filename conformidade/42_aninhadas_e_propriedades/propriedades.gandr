@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 // Propriedades automáticas com definir privado e protegido.
 classe Conta {
     titular: texto { obter; }

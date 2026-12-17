@@ -1,7 +1,7 @@
 erro[E2067]: o parâmetro variádico `valores` precisa ser um vetor, mas é real
  --> variadico_tipo.gandr:2:17
   |
-2 | função média(...valores: real): real {
+2 | funcao media(...valores: real): real {
   |                 ^^^^^^^ declarado como real
   |
   = explicação: os argumentos que sobram chegam juntos num vetor

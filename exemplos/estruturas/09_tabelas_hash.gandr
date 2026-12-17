@@ -1,4 +1,4 @@
-#nível estruturas
+#nivel estruturas
 // Aula 9: tabelas hash.
 // A função de espalhamento leva cada chave a um balde. Com encadeamento, o
 // balde é uma lista; com endereçamento aberto, a chave procura o próximo balde
@@ -20,7 +20,7 @@ escreva("estoque de régua:", estoque.obterOu("régua", 0));
 
 var aberta = novo TabelaHashAberta<inteiro, texto>(8);
 para x em [1, 9, 17] { aberta[x] = "v${x}"; }
-escreva(aberta, "| colisões:", aberta.colisões);
+escreva(aberta, "| colisões:", aberta.colisoes);
 aberta.remover(9);
 escreva("depois de remover o 9:", aberta);
 escreva("o 17 ainda é achado:", aberta[17]);

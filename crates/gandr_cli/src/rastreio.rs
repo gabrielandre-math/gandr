@@ -382,7 +382,7 @@ pub fn retrato_json(p: &Projeto, r: &Retrato) -> (Json, Json, Json) {
             Caixa::Conjunto(xs) => Json::objeto()
                 .com("tipo", "conjunto")
                 .com("itens", lista(xs)),
-            Caixa::Dicionario(xs) => Json::objeto().com("tipo", "dicionário").com(
+            Caixa::Dicionario(xs) => Json::objeto().com("tipo", "dicionario").com(
                 "entradas",
                 Json::Lista(
                     xs.iter()
@@ -400,7 +400,7 @@ pub fn retrato_json(p: &Projeto, r: &Retrato) -> (Json, Json, Json) {
                     .com("classe", &**classe)
                     .com("campos", cs)
             }
-            Caixa::Funcao(n) => Json::objeto().com("tipo", "função").com("nome", &**n),
+            Caixa::Funcao(n) => Json::objeto().com("tipo", "funcao").com("nome", &**n),
         };
         montao.inserir(&id.to_string(), caixa);
     }

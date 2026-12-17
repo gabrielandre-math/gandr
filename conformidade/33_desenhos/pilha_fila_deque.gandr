@@ -3,7 +3,7 @@
 classe Pilha {
     itens: inteiro[] = [];
     empilhar(x: inteiro) { isto.itens.adicionar(x); }
-    desempilhar(): inteiro { retorna isto.itens.removerÚltimo(); }
+    desempilhar(): inteiro { retorna isto.itens.removerUltimo(); }
 }
 
 @visualizar(como: "fila")

@@ -1,44 +1,44 @@
 // espera: saída diferente da esperada, na linha 1: esperava "6: profundidade 2", veio "6: não está"
-classe Nó {
+classe No {
     valor: inteiro;
-    esquerda: Nó? = nulo;
-    direita: Nó? = nulo;
+    esquerda: No? = nulo;
+    direita: No? = nulo;
 
     construtor(valor: inteiro) {
         isto.valor = valor;
     }
 }
 
-função inserir(n: Nó?, x: inteiro): Nó {
-    se var nó = n {
-        se x < nó.valor {
-            nó.esquerda = inserir(nó.esquerda, x);
-        } senão se x > nó.valor {
-            nó.direita = inserir(nó.direita, x);
+funcao inserir(n: No?, x: inteiro): No {
+    se var no = n {
+        se x < no.valor {
+            no.esquerda = inserir(no.esquerda, x);
+        } senao se x > no.valor {
+            no.direita = inserir(no.direita, x);
         }
-        retorna nó;
+        retorna no;
     }
-    retorna novo Nó(x);
+    retorna novo No(x);
 }
 
-função profundidade(n: Nó?, x: inteiro): inteiro {
+funcao profundidade(n: No?, x: inteiro): inteiro {
     var atual = n;
     var p = 0;
-    enquanto var nó = atual {
-        se x == nó.valor {
+    enquanto var no = atual {
+        se x == no.valor {
             retorna p;
         }
-        atual = se x > nó.valor { nó.esquerda } senão { nó.direita };
+        atual = se x > no.valor { no.esquerda } senao { no.direita };
         p += 1;
     }
     retorna -1;
 }
 
-var árvore: Nó? = nulo;
+var arvore: No? = nulo;
 para cada x em leia().dividir(" ").mapear(s => inteiro(s)) {
-    árvore = inserir(árvore, x);
+    arvore = inserir(arvore, x);
 }
 para cada x em leia().dividir(" ").mapear(s => inteiro(s)) {
-    var p = profundidade(árvore, x);
-    escreva(se p < 0 { "${x}: não está" } senão { "${x}: profundidade ${p}" });
+    var p = profundidade(arvore, x);
+    escreva(se p < 0 { "${x}: não está" } senao { "${x}: profundidade ${p}" });
 }

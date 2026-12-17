@@ -1,8 +1,8 @@
-#nível poo
+#nivel poo
 classe Base {
-    estático versão: texto = "1.0";
-    estático saudação(): texto { retorna "olá da base"; }
+    estatico versao: texto = "1.0";
+    estatico saudacao(): texto { retorna "olá da base"; }
 }
 classe Filha herda Base { }
-escreva(Filha.versão);
-escreva(Filha.saudação());
+escreva(Filha.versao);
+escreva(Filha.saudacao());

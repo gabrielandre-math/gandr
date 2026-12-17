@@ -7,14 +7,14 @@ classe Pilha {
     }
 
     desempilhar(): inteiro {
-        retorna isto.itens.removerÚltimo();
+        retorna isto.itens.removerUltimo();
     }
 
     topo(): inteiro {
         retorna isto.itens[tamanho(isto.itens) - 1];
     }
 
-    vazia(): lógico {
+    vazia(): logico {
         retorna isto.itens.vazio();
     }
 }
@@ -23,7 +23,7 @@ var v = leia().dividir(" ").mapear(x => inteiro(x));
 var resposta = vetor(tamanho(v), -1);
 var p = novo Pilha();
 para i em 0..tamanho(v) {
-    enquanto não p.vazia() e v[p.topo()] <= v[i] {
+    enquanto nao p.vazia() e v[p.topo()] <= v[i] {
         resposta[p.desempilhar()] = v[i];
     }
     p.empilhar(i);

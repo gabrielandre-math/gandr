@@ -1,21 +1,21 @@
 // espera: saída diferente da esperada, na linha 2: esperava "bia: 1200,00", veio "bia: 1000,00"
-classe Funcionário {
+classe Funcionario {
     nome: texto;
-    salário: real;
+    salario: real;
 
-    construtor(nome: texto, salário: real) {
+    construtor(nome: texto, salario: real) {
         isto.nome = nome;
-        isto.salário = salário;
+        isto.salario = salario;
     }
 
     pagamento(): real {
-        retorna isto.salário;
+        retorna isto.salario;
     }
 }
 
-classe Gerente herda Funcionário {
-    construtor(nome: texto, salário: real) {
-        super.construtor(nome, salário);
+classe Gerente herda Funcionario {
+    construtor(nome: texto, salario: real) {
+        super.construtor(nome, salario);
     }
 
     @sobrescreve
@@ -25,13 +25,13 @@ classe Gerente herda Funcionário {
 }
 
 var n = leia.inteiro();
-var equipe: Funcionário[] = [];
-para i de 1 até n {
+var equipe: Funcionario[] = [];
+para i de 1 ate n {
     var p = leia().dividir(" ");
     se p[0] == "G" {
         equipe.adicionar(novo Gerente(p[1], real(p[2])));
-    } senão {
-        equipe.adicionar(novo Funcionário(p[1], real(p[2])));
+    } senao {
+        equipe.adicionar(novo Funcionario(p[1], real(p[2])));
     }
 }
 var total = 0.0;

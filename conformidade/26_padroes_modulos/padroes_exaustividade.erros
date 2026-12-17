@@ -4,7 +4,7 @@ aviso[W0105]: o `escolha` não cobre: vetores com 2 ou mais elementos
 23 | escolha v {
    | ^^^^^^^^^^^ valores sem caso
    |
-   = sugestão: acrescente os casos que faltam, um `caso _:` ou um `padrão { }`
+   = sugestão: acrescente os casos que faltam, um `caso _:` ou um `padrao { }`
    = saiba mais: gandr explicar W0105
 
 aviso[W0104]: este caso nunca é alcançado
@@ -22,7 +22,7 @@ aviso[W0105]: o `escolha` não cobre: nulo
 40 | escolha talvez {
    | ^^^^^^^^^^^^^^^^ valores sem caso
    |
-   = sugestão: acrescente os casos que faltam, um `caso _:` ou um `padrão { }`
+   = sugestão: acrescente os casos que faltam, um `caso _:` ou um `padrao { }`
    = saiba mais: gandr explicar W0105
 
 aviso[W0104]: este caso nunca é alcançado
@@ -40,6 +40,6 @@ aviso[W0105]: o `escolha` não cobre: verdadeiro
 53 | escolha ligado {
    | ^^^^^^^^^^^^^^^^ valores sem caso
    |
-   = sugestão: acrescente os casos que faltam, um `caso _:` ou um `padrão { }`
+   = sugestão: acrescente os casos que faltam, um `caso _:` ou um `padrao { }`
    = saiba mais: gandr explicar W0105
 

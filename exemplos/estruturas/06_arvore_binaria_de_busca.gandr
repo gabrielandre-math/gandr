@@ -1,15 +1,15 @@
-#nível estruturas
+#nivel estruturas
 // Aula 6: árvore binária de busca (ABB).
 // Menores à esquerda, maiores à direita: buscar desce um único caminho, então
 // custa O(h). Inserir em ordem crescente faz a árvore virar uma lista.
-importar { ÁrvoreBináriaDeBusca } de estruturas;
+importar { ArvoreBinariaDeBusca } de estruturas;
 
-var abb = novo ÁrvoreBináriaDeBusca<inteiro>();
+var abb = novo ArvoreBinariaDeBusca<inteiro>();
 para x em [50, 30, 70, 20, 40, 60, 80] { abb.inserir(x); }
 escreva(abb);
 escreva("em ordem (sai ordenado):", abb.emOrdem());
-escreva("mínimo:", abb.mínimo(), "| máximo:", abb.máximo());
-escreva("tem 60?", abb.contém(60), "| tem 65?", abb.contém(65));
+escreva("mínimo:", abb.minimo(), "| máximo:", abb.maximo());
+escreva("tem 60?", abb.contem(60), "| tem 65?", abb.contem(65));
 
 // remover um nó com dois filhos: o sucessor ocupa o lugar dele
 abb.remover(50);
@@ -17,8 +17,8 @@ escreva("sem o 50:", abb);
 desenhar(abb);
 
 // a forma depende da ordem de inserção
-var torta = novo ÁrvoreBináriaDeBusca<inteiro>();
+var torta = novo ArvoreBinariaDeBusca<inteiro>();
 para x em [10, 20, 30, 40, 50, 60, 70] { torta.inserir(x); }
 escreva(torta, "altura", torta.altura(), "contra", abb.altura());
-var busca = medir { torta.contém(70); };
-escreva("buscar 70 na árvore torta:", busca.comparações, "comparações");
+var busca = medir { torta.contem(70); };
+escreva("buscar 70 na árvore torta:", busca.comparacoes, "comparações");

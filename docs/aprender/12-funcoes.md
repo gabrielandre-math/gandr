@@ -6,11 +6,11 @@ livro: 06-funcoes
 ---
 
 Uma função dá nome a um trecho de código que se repete ou que merece ser
-pensado separado. Ela é declarada com `função` (ou `funcao`) e chamada pelo
+pensado separado. Ela é declarada com `funcao` (ou `funcao`) e chamada pelo
 nome.
 
 ```gandr
-função saudar(nome) {
+funcao saudar(nome) {
     escreva("Olá,", nome + "!");
 }
 
@@ -28,12 +28,12 @@ Olá, Bruno!
 `retorna` devolve um valor e encerra a função na hora.
 
 ```gandr
-função área(largura, altura) {
+funcao area(largura, altura) {
     retorna largura * altura;
 }
 
-var a = área(3, 4);
-escreva(a, área(2, 5) + área(1, 1));
+var a = area(3, 4);
+escreva(a, area(2, 5) + area(1, 1));
 ```
 
 ```saida
@@ -46,15 +46,15 @@ Os tipos são opcionais, mas ajudam: o compilador recusa uma chamada com o
 tipo errado e confere se todos os caminhos retornam.
 
 ```gandr
-função média(a: real, b: real): real {
+funcao media(a: real, b: real): real {
     retorna (a + b) / 2;
 }
 
-função éPar(n: inteiro): lógico {
+funcao ePar(n: inteiro): logico {
     retorna n % 2 == 0;
 }
 
-escreva(média(7, 8.5), éPar(10));
+escreva(media(7, 8.5), ePar(10));
 ```
 
 ```saida
@@ -67,14 +67,14 @@ Um parâmetro com `= valor` pode ser omitido na chamada. Na chamada, dá para
 dizer o nome do parâmetro, o que permite pular os do meio e trocar a ordem.
 
 ```gandr
-função preçoFinal(preço: real, desconto: real = 0, frete: real = 10): real {
-    retorna preço - preço * desconto / 100 + frete;
+funcao precoFinal(preco: real, desconto: real = 0, frete: real = 10): real {
+    retorna preco - preco * desconto / 100 + frete;
 }
 
-escreva(preçoFinal(100));
-escreva(preçoFinal(100, 20));
-escreva(preçoFinal(100, frete: 0));
-escreva(preçoFinal(frete: 5, preço: 50, desconto: 10));
+escreva(precoFinal(100));
+escreva(precoFinal(100, 20));
+escreva(precoFinal(100, frete: 0));
+escreva(precoFinal(frete: 5, preco: 50, desconto: 10));
 ```
 
 ```saida
@@ -91,7 +91,7 @@ cópia do valor para números, textos e lógicos: mudar o parâmetro não muda a
 variável de quem chamou.
 
 ```gandr
-função zerar(x: inteiro) {
+funcao zerar(x: inteiro) {
     x = 0;
     escreva("dentro:", x);
 }
@@ -115,7 +115,7 @@ Funções pequenas, cada uma com uma tarefa, deixam o programa mais fácil de
 testar e de ler.
 
 ```gandr
-função éPrimo(n: inteiro): lógico {
+funcao ePrimo(n: inteiro): logico {
     se n < 2 {
         retorna falso;
     }
@@ -129,10 +129,10 @@ função éPrimo(n: inteiro): lógico {
     retorna verdadeiro;
 }
 
-função contarPrimos(limite: inteiro): inteiro {
+funcao contarPrimos(limite: inteiro): inteiro {
     var quantos = 0;
-    para n de 2 até limite {
-        se éPrimo(n) {
+    para n de 2 ate limite {
+        se ePrimo(n) {
             quantos += 1;
         }
     }
@@ -157,8 +157,8 @@ mouse sobre o nome). As linhas `=>` de um `@exemplo` viram teste no
 /// @exemplo
 /// escreva(maior(3, 8))
 /// => 8
-função maior(a: inteiro, b: inteiro): inteiro {
-    retorna se a > b { a } senão { b };
+funcao maior(a: inteiro, b: inteiro): inteiro {
+    retorna se a > b { a } senao { b };
 }
 
 escreva(maior(10, 4));
@@ -173,7 +173,7 @@ escreva(maior(10, 4));
 Chamar com um argumento do tipo errado:
 
 ```gandr erro
-função dobro(n: inteiro): inteiro {
+funcao dobro(n: inteiro): inteiro {
     retorna n * 2;
 }
 
@@ -196,10 +196,10 @@ erro[E2002]: o parâmetro `n` de `dobro` espera inteiro, mas recebeu texto
 Uma função com tipo de retorno precisa retornar em todos os caminhos:
 
 ```gandr erro
-função classificar(nota: real): texto {
+funcao classificar(nota: real): texto {
     se nota >= 7 {
         retorna "aprovado";
-    } senão se nota >= 5 {
+    } senao se nota >= 5 {
         retorna "final";
     }
 }
@@ -224,11 +224,11 @@ erro[E2017]: a função `classificar` pode terminar sem devolver texto
 Chamar com argumentos a menos:
 
 ```gandr erro
-função área(largura: real, altura: real): real {
+funcao area(largura: real, altura: real): real {
     retorna largura * altura;
 }
 
-escreva(área(3));
+escreva(area(3));
 ```
 
 ```erro

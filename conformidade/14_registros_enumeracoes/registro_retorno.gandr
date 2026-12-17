@@ -1,8 +1,8 @@
-#nível poo
-registro Estatística { mínimo: inteiro, máximo: inteiro, média: real; }
-função resumir(v: inteiro[]): Estatística {
-    retorna Estatística(mínimo: v.mínimo(), máximo: v.máximo(), média: v.média());
+#nivel poo
+registro Estatistica { minimo: inteiro, maximo: inteiro, media: real; }
+funcao resumir(v: inteiro[]): Estatistica {
+    retorna Estatistica(minimo: v.minimo(), maximo: v.maximo(), media: v.media());
 }
 var s = resumir([4, 8, 15, 16, 23, 42]);
 escreva(s);
-escreva(s.máximo - s.mínimo);
+escreva(s.maximo - s.minimo);

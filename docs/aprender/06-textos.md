@@ -11,7 +11,7 @@ um texto novo e deixam o original como estava.
 ```gandr
 var palavra = "Gandr";
 escreva(palavra[0], palavra[4], tamanho(palavra));
-escreva(palavra.maiúsculo(), palavra.minúsculo(), palavra);
+escreva(palavra.maiusculo(), palavra.minusculo(), palavra);
 ```
 
 ```saida
@@ -27,11 +27,11 @@ que o til ocupe mais bytes.
 ```gandr
 var t = "  Programação em Gandr  ".aparar();
 escreva("[" + t + "]");
-escreva(t.contém("Gandr"), t.começaCom("Pro"), t.terminaCom("!"));
+escreva(t.contem("Gandr"), t.comecaCom("Pro"), t.terminaCom("!"));
 escreva(t.encontrar("em"), t.encontrar("Java"));
 escreva(t.fatiar(0, 11), t.semAcentos());
 escreva("banana".contar("a"), "banana".substituir("a", "o"));
-escreva("roma".inverter(), "ab".repetir(3), "42".éNúmero());
+escreva("roma".inverter(), "ab".repetir(3), "42".eNumero());
 ```
 
 ```saida
@@ -44,7 +44,7 @@ amor ababab verdadeiro
 ```
 
 `encontrar` devolve a posição, ou `nulo` quando não acha (veja **Valores
-ausentes**). `fatiar(início, fim)`
+ausentes**). `fatiar(inicio, fim)`
 inclui o início e para antes do fim.
 
 ## Dividir e juntar
@@ -87,24 +87,24 @@ escreva("vogais:", vogais);
 vogais: 5
 ```
 
-`código()` dá o número Unicode de um caractere, e `caractere(n)` faz o
+`codigo()` dá o número Unicode de um caractere, e `caractere(n)` faz o
 contrário. Com isso dá para fazer a cifra de César:
 
 ```gandr
-função césar(mensagem: texto, k: inteiro): texto {
+funcao cesar(mensagem: texto, k: inteiro): texto {
     var resultado = "";
     para cada c em mensagem {
         se `a` <= c <= `z` {
-            var posição = (c.código() - `a`.código() + k) % 26;
-            resultado += texto(caractere(`a`.código() + posição));
-        } senão {
+            var posicao = (c.codigo() - `a`.codigo() + k) % 26;
+            resultado += texto(caractere(`a`.codigo() + posicao));
+        } senao {
             resultado += texto(c);
         }
     }
     retorna resultado;
 }
 
-escreva(césar("ataque ao amanhecer", 3));
+escreva(cesar("ataque ao amanhecer", 3));
 ```
 
 ```saida

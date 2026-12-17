@@ -3,7 +3,7 @@
 > **Objetivos.** Declarar contratos com `interface`; implementar várias
 > interfaces numa classe; usar métodos padrão; programar para a interface em
 > vez da implementação; e conhecer as interfaces da biblioteca, como
-> `Comparável` e `Iterável`.
+> `Comparavel` e `Iteravel`.
 
 ## 18.1 Contratos
 
@@ -13,15 +13,15 @@ responde "o que este objeto é?". Uma classe herda de uma única mãe, mas pode
 **implementar** quantas interfaces quiser.
 
 ```gandr
-interface Desenhável {
+interface Desenhavel {
     desenhar(): texto;
 }
 
-interface Redimensionável {
+interface Redimensionavel {
     redimensionar(fator: real);
 }
 
-classe Quadrado implementa Desenhável, Redimensionável {
+classe Quadrado implementa Desenhavel, Redimensionavel {
     lado: real;
 
     construtor(lado: real) {
@@ -37,21 +37,21 @@ classe Quadrado implementa Desenhável, Redimensionável {
     }
 }
 
-classe Texto implementa Desenhável {
-    conteúdo: texto;
+classe Texto implementa Desenhavel {
+    conteudo: texto;
 
-    construtor(conteúdo: texto) {
-        isto.conteúdo = conteúdo;
+    construtor(conteudo: texto) {
+        isto.conteudo = conteudo;
     }
 
     desenhar(): texto {
-        retorna "\"" + isto.conteúdo + "\"";
+        retorna "\"" + isto.conteudo + "\"";
     }
 }
 
 var q = novo Quadrado(2);
 q.redimensionar(1.5);
-var tela: Desenhável[] = [q, novo Texto("olá")];
+var tela: Desenhavel[] = [q, novo Texto("olá")];
 para cada d em tela {
     escreva(d.desenhar());
 }
@@ -63,31 +63,31 @@ quadrado de lado 3.0
 ```
 
 `Quadrado` e `Texto` não têm nada em comum na herança, mas os dois são
-`Desenhável`, e o vetor `tela` aceita os dois.
+`Desenhavel`, e o vetor `tela` aceita os dois.
 
 Se a classe esquecer um método prometido, o Gandr acusa antes de rodar:
 
 ```gandr erro
-interface Desenhável {
+interface Desenhavel {
     desenhar(): texto;
 }
 
-classe Círculo implementa Desenhável {
+classe Circulo implementa Desenhavel {
     raio: real = 1;
 }
 
-escreva(novo Círculo().raio);
+escreva(novo Circulo().raio);
 ```
 
 ```erro
-erro[E2033]: a classe `Círculo` não implementa: `desenhar` (de Desenhável)
+erro[E2033]: a classe `Circulo` não implementa: `desenhar` (de Desenhavel)
  --> programa.gandr:5:8
   |
-5 | classe Círculo implementa Desenhável {
+5 | classe Circulo implementa Desenhavel {
   |        ^^^^^^^ métodos sem implementação
   |
   = explicação: uma classe concreta precisa implementar os métodos abstratos herdados e os das interfaces
-  = sugestão: implemente os métodos, ou declare `classe abstrata Círculo`
+  = sugestão: implemente os métodos, ou declare `classe abstrata Circulo`
   = saiba mais: gandr explicar E2033
 
 1 erro encontrado; o programa não foi executado.
@@ -103,7 +103,7 @@ graça e pode sobrescrevê-los:
 interface Nomeado {
     nome(): texto;
 
-    saudação(): texto {
+    saudacao(): texto {
         retorna "Olá, " + isto.nome() + "!";
     }
 }
@@ -120,7 +120,7 @@ classe Cliente implementa Nomeado {
     }
 }
 
-escreva(novo Cliente("Dona Maria").saudação());
+escreva(novo Cliente("Dona Maria").saudacao());
 ```
 
 ```saida
@@ -150,7 +150,7 @@ classe PorSMS implementa Notificador {
     }
 }
 
-função avisarAtraso(n: Notificador, aluno: texto) {
+funcao avisarAtraso(n: Notificador, aluno: texto) {
     escreva(n.enviar(aluno, "o prazo do trabalho termina hoje"));
 }
 
@@ -172,12 +172,12 @@ mais uma classe `NotificadorFalso` que só guarda o que receberia. O capítulo
 Algumas interfaces fazem parte da linguagem e ligam as suas classes aos
 recursos prontos.
 
-**`Comparável<T>`**: com o método `comparar(outro)`, que devolve um número
+**`Comparavel<T>`**: com o método `comparar(outro)`, que devolve um número
 negativo, zero ou positivo, os objetos passam a funcionar com `ordenado`,
-`máximo`, `mínimo` e os operadores `<`, `>`:
+`maximo`, `minimo` e os operadores `<`, `>`:
 
 ```gandr
-classe Versão implementa Comparável<Versão> {
+classe Versao implementa Comparavel<Versao> {
     maior: inteiro;
     menor: inteiro;
 
@@ -186,7 +186,7 @@ classe Versão implementa Comparável<Versão> {
         isto.menor = menor;
     }
 
-    comparar(outra: Versão): inteiro {
+    comparar(outra: Versao): inteiro {
         se isto.maior != outra.maior {
             retorna isto.maior - outra.maior;
         }
@@ -198,9 +198,9 @@ classe Versão implementa Comparável<Versão> {
     }
 }
 
-var versões = [novo Versão(1, 10), novo Versão(1, 2), novo Versão(0, 9)];
-escreva(ordenado(versões));
-escreva(máximo(versões), novo Versão(1, 2) < novo Versão(1, 10));
+var versoes = [novo Versao(1, 10), novo Versao(1, 2), novo Versao(0, 9)];
+escreva(ordenado(versoes));
+escreva(maximo(versoes), novo Versao(1, 2) < novo Versao(1, 10));
 ```
 
 ```saida
@@ -211,28 +211,28 @@ escreva(máximo(versões), novo Versão(1, 2) < novo Versão(1, 10));
 Repare que `1.10` ficou depois de `1.2`: comparando como números, e não como
 textos, a ordem é a certa.
 
-**`Iterável<T>`**: com o método `iterador()`, que devolve um objeto com
-`temPróximo()` e `próximo()`, os objetos da classe funcionam no `para cada`:
+**`Iteravel<T>`**: com o método `iterador()`, que devolve um objeto com
+`temProximo()` e `proximo()`, os objetos da classe funcionam no `para cada`:
 
 ```gandr
 classe ContagemRegressiva implementa Iterador<inteiro> {
     atual: inteiro;
 
-    construtor(início: inteiro) {
-        isto.atual = início;
+    construtor(inicio: inteiro) {
+        isto.atual = inicio;
     }
 
-    temPróximo(): lógico {
+    temProximo(): logico {
         retorna isto.atual > 0;
     }
 
-    próximo(): inteiro {
+    proximo(): inteiro {
         isto.atual -= 1;
         retorna isto.atual + 1;
     }
 }
 
-classe Foguete implementa Iterável<inteiro> {
+classe Foguete implementa Iteravel<inteiro> {
     iterador(): Iterador<inteiro> {
         retorna novo ContagemRegressiva(5);
     }
@@ -252,11 +252,11 @@ escreva("decolar!");
 trabalho. Uma função com `produzir` faz o mesmo: cada `produzir` entrega um
 item ao `para cada` e pausa a função ali; o laço pede o próximo e a função
 continua de onde parou, com as variáveis como estavam. O tipo de retorno é
-`Iterável<T>`:
+`Iteravel<T>`:
 
 ```gandr
-função contagemRegressiva(início: inteiro): Iterável<inteiro> {
-    var atual = início;
+funcao contagemRegressiva(inicio: inteiro): Iteravel<inteiro> {
+    var atual = inicio;
     enquanto atual > 0 {
         produzir atual;
         atual -= 1;
@@ -275,10 +275,10 @@ escreva("decolar!");
 
 A função só roda quando alguém pede um item, então um gerador pode não ter
 fim: o laço que o percorre decide quando parar. Fora do `para cada`, o
-`iterador()` do gerador dá `temPróximo()` e `próximo()`:
+`iterador()` do gerador dá `temProximo()` e `proximo()`:
 
 ```gandr
-função naturais(): Iterável<inteiro> {
+funcao naturais(): Iteravel<inteiro> {
     var n = 1;
     enquanto n > 0 {
         produzir n;
@@ -294,7 +294,7 @@ para cada n em naturais() {
 escreva(soma);
 
 var it = naturais().iterador();
-escreva(it.próximo(), it.próximo(), it.temPróximo());
+escreva(it.proximo(), it.proximo(), it.temProximo());
 ```
 
 ```saida
@@ -305,7 +305,7 @@ escreva(it.próximo(), it.próximo(), it.temPróximo());
 Dentro de um gerador, `retorna;` encerra os itens (sem valor), e um erro no
 meio sai no `para cada` que pediu o item. Um método também pode produzir: o
 capítulo 26 percorre uma árvore assim, sem montar um vetor no meio do
-caminho. Pedir `próximo()` depois do último
+caminho. Pedir `proximo()` depois do último
 item é o erro `E3091`. Geradores fazem parte do nível POO. Na tradução, eles
 viram `yield` no Python, `function*` no JavaScript e um `Gerador<T>` no Java.
 
@@ -323,15 +323,15 @@ Na dúvida, comece com uma interface: ela prende menos.
 
 ## Exercícios resolvidos
 
-**R18.1** Uma interface `Tributável` para itens que pagam imposto, usada por
+**R18.1** Uma interface `Tributavel` para itens que pagam imposto, usada por
 classes sem relação entre si.
 
 ```gandr
-interface Tributável {
+interface Tributavel {
     valorDoImposto(): real;
 }
 
-classe Imóvel implementa Tributável {
+classe Imovel implementa Tributavel {
     valorVenal: real;
 
     construtor(v: real) {
@@ -343,7 +343,7 @@ classe Imóvel implementa Tributável {
     }
 }
 
-classe Salário implementa Tributável {
+classe Salario implementa Tributavel {
     bruto: real;
 
     construtor(b: real) {
@@ -351,11 +351,11 @@ classe Salário implementa Tributável {
     }
 
     valorDoImposto(): real {
-        retorna se isto.bruto > 5000 { (isto.bruto - 5000) * 0.275 } senão { 0.0 };
+        retorna se isto.bruto > 5000 { (isto.bruto - 5000) * 0.275 } senao { 0.0 };
     }
 }
 
-var itens: Tributável[] = [novo Imóvel(300000), novo Salário(8000), novo Salário(3000)];
+var itens: Tributavel[] = [novo Imovel(300000), novo Salario(8000), novo Salario(3000)];
 var total = 0.0;
 para cada i em itens {
     total += i.valorDoImposto();
@@ -371,8 +371,8 @@ imposto total: R$ 3825,00
 
 1. Crie a interface `Forma` com `área()` e `perímetro()` e três classes que
    a implementam.
-2. Faça `Aluno` implementar `Comparável<Aluno>` pela média, e mostre o
-   melhor aluno com `máximo`.
+2. Faça `Aluno` implementar `Comparavel<Aluno>` pela média, e mostre o
+   melhor aluno com `maximo`.
 3. Crie uma classe `Intervalo` iterável que percorre os números de `a` até
    `b` de `passo` em `passo`.
 4. Crie a interface `Pagamento` com `pagar(valor)` e as classes `Pix`,
@@ -388,5 +388,5 @@ Exercícios com correção automática: `exercicios/poo/18_interfaces`.
   várias.
 - Métodos com corpo numa interface são padrão e podem ser sobrescritos.
 - Funções que recebem interfaces funcionam com qualquer implementação.
-- `Comparável<T>` liga a classe a `ordenado`, `máximo` e aos operadores;
-  `Iterável<T>` e `Iterador<T>` ligam ao `para cada`.
+- `Comparavel<T>` liga a classe a `ordenado`, `maximo` e aos operadores;
+  `Iteravel<T>` e `Iterador<T>` ligam ao `para cada`.

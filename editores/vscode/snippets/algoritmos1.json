@@ -1,11 +1,8 @@
 {
   "função": {
-    "prefix": [
-      "função",
-      "funcao"
-    ],
+    "prefix": "funcao",
     "body": [
-      "função ${1:nome}(${2:parametro}: ${3:inteiro}): ${4:inteiro} {",
+      "funcao ${1:nome}(${2:parametro}: ${3:inteiro}): ${4:inteiro} {",
       "\t${0:retorna ${2:parametro}};",
       "}"
     ],
@@ -14,37 +11,36 @@
   "se": {
     "prefix": "se",
     "body": [
-      "se ${1:condição} {",
+      "se ${1:condicao} {",
       "\t${0}",
       "}"
     ],
     "description": "Instrução se",
     "contexto": [
-      "var condição = verdadeiro;"
+      "var condicao = verdadeiro;"
     ]
   },
   "se senão": {
     "prefix": [
-      "sesenão",
-      "se senão",
-      "sesenao"
+      "sesenao",
+      "se senao"
     ],
     "body": [
-      "se ${1:condição} {",
+      "se ${1:condicao} {",
       "\t${2}",
-      "} senão {",
+      "} senao {",
       "\t${0}",
       "}"
     ],
     "description": "Instrução se com senão",
     "contexto": [
-      "var condição = verdadeiro;"
+      "var condicao = verdadeiro;"
     ]
   },
   "para": {
     "prefix": "para",
     "body": [
-      "para ${1:i} de ${2:1} até ${3:10} {",
+      "para ${1:i} de ${2:1} ate ${3:10} {",
       "\t${0}",
       "}"
     ],
@@ -68,28 +64,28 @@
   "enquanto": {
     "prefix": "enquanto",
     "body": [
-      "enquanto ${1:condição} {",
+      "enquanto ${1:condicao} {",
       "\t${0}",
       "}"
     ],
     "description": "Laço enquanto",
     "contexto": [
-      "var condição = falso;"
+      "var condicao = falso;"
     ]
   },
   "fazer enquanto": {
     "prefix": [
       "fazer",
-      "faça"
+      "faca"
     ],
     "body": [
       "fazer {",
       "\t${0}",
-      "} enquanto ${1:condição};"
+      "} enquanto ${1:condicao};"
     ],
     "description": "Laço fazer ... enquanto",
     "contexto": [
-      "var condição = falso;"
+      "var condicao = falso;"
     ]
   },
   "repita até": {
@@ -97,11 +93,11 @@
     "body": [
       "repita {",
       "\t${0}",
-      "} até ${1:condição};"
+      "} ate ${1:condicao};"
     ],
     "description": "Laço repita ... até",
     "contexto": [
-      "var condição = verdadeiro;"
+      "var condicao = verdadeiro;"
     ]
   },
   "escolha": {
@@ -110,7 +106,7 @@
       "escolha ${1:valor} {",
       "\tcaso ${2:1}: ${3:escreva(\"um\")};",
       "\tcaso ${4:2}: ${5:escreva(\"dois\")};",
-      "\tpadrão: ${0:escreva(\"outro\")};",
+      "\tpadrao: ${0:escreva(\"outro\")};",
       "}"
     ],
     "description": "Instrução escolha",
@@ -148,17 +144,15 @@
   "importar": {
     "prefix": "importar",
     "body": [
-      "importar { ${2:raiz} } de ${1:matemática};"
+      "importar { ${2:raiz} } de ${1:matematica};"
     ],
     "description": "Importa nomes de um módulo"
   },
   "função de teste": {
-    "prefix": [
-      "@teste"
-    ],
+    "prefix": "@teste",
     "body": [
       "@teste",
-      "função ${1:testa_algo}() {",
+      "funcao ${1:testa_algo}() {",
       "\tafirmar.${2:igual}(${3:obtido}, ${4:esperado});",
       "}"
     ],
@@ -170,11 +164,11 @@
   },
   "nível": {
     "prefix": [
-      "#nível",
+      "#nivel",
       "nivel"
     ],
     "body": [
-      "#nível ${1|algoritmos1,algoritmos2,poo,estruturas,completo|}"
+      "#nivel ${1|algoritmos1,algoritmos2,poo,estruturas,completo|}"
     ],
     "description": "Diretiva de nível da linguagem"
   }

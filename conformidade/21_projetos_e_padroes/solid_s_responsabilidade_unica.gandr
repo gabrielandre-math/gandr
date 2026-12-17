@@ -1,6 +1,6 @@
 // S (Responsabilidade Única): cada classe tem um só motivo para mudar.
 // Calcular a nota, formatar o boletim e guardar o resultado ficam em classes separadas.
-#nível poo
+#nivel poo
 
 classe Aluno {
     nome: texto;
@@ -8,8 +8,8 @@ classe Aluno {
     construtor(nome: texto, notas: real[]) { isto.nome = nome; isto.notas = notas; }
 }
 
-classe CalculadoraDeMédia {
-    média(a: Aluno): real {
+classe CalculadoraDeMedia {
+    media(a: Aluno): real {
         var s = 0.0;
         para n em a.notas { s += n; }
         retorna s / a.notas.tamanho();
@@ -17,9 +17,9 @@ classe CalculadoraDeMédia {
 }
 
 classe FormatadorDeBoletim {
-    formatar(a: Aluno, média: real): texto {
-        var situação = se média >= 6 { "aprovado" } senão { "reprovado" };
-        retorna "${a.nome}: média ${média} (${situação})";
+    formatar(a: Aluno, media: real): texto {
+        var situacao = se media >= 6 { "aprovado" } senao { "reprovado" };
+        retorna "${a.nome}: média ${media} (${situacao})";
     }
 }
 
@@ -29,11 +29,11 @@ classe ArquivoDeBoletins {
     quantos(): inteiro { retorna isto.linhas.tamanho(); }
 }
 
-var calc = novo CalculadoraDeMédia();
+var calc = novo CalculadoraDeMedia();
 var fmt = novo FormatadorDeBoletim();
 var arquivo = novo ArquivoDeBoletins();
 para a em [novo Aluno("Ana", [8, 9, 7]), novo Aluno("Caio", [5, 4, 6])] {
-    var linha = fmt.formatar(a, calc.média(a));
+    var linha = fmt.formatar(a, calc.media(a));
     arquivo.guardar(linha);
     escreva(linha);
 }

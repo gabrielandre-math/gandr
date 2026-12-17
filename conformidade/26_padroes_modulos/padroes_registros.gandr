@@ -1,7 +1,7 @@
 // padrões de registro: campos na ordem ou pelo nome
 registro Ponto { x: inteiro, y: inteiro; }
 
-função onde(p: Ponto): texto {
+funcao onde(p: Ponto): texto {
     escolha p {
         caso Ponto(0, 0):
             retorna "origem";
@@ -21,7 +21,7 @@ escreva(onde(Ponto(x: 1, y: 2)));
 
 registro Segmento { inicio: Ponto, fim: Ponto; }
 
-função tipo_segmento(s: Segmento): texto {
+funcao tipo_segmento(s: Segmento): texto {
     escolha s {
         caso Segmento(Ponto(x: a), Ponto(x: b)) se a == b:
             retorna "vertical";

@@ -127,7 +127,7 @@ impl<'c> Verificador<'c> {
                         )
                         .em(span, "valores sem caso")
                         .sugerindo(
-                            "acrescente os casos que faltam, um `caso _:` ou um `padrão { }`",
+                            "acrescente os casos que faltam, um `caso _:` ou um `padrao { }`",
                         );
                         self.erro(d);
                     }
@@ -496,7 +496,7 @@ impl<'c> Verificador<'c> {
                     "E2037",
                     format!("`{nome}` é uma enumeração; o padrão usa uma das variantes dela"),
                 )
-                .em(span_nome, "enumeração")
+                .em(span_nome, "enumeracao")
                 .sugerindo(format!(
                     "por exemplo `{nome}.{}(...)`",
                     info.variantes
@@ -637,7 +637,7 @@ impl<'c> Verificador<'c> {
                 )
                 .em(c.padrao.span(), "campo sem nome")
                 .sugerindo(format!(
-                    "escreva `campo: padrão`; os campos de `{nome}` são {}",
+                    "escreva `campo: padrao`; os campos de `{nome}` são {}",
                     nomes.join(", ")
                 ));
                 self.erro(d);

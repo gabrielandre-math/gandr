@@ -170,16 +170,16 @@ erro[E2031]: `energia` é protegido em `Animal`
 Uma propriedade só com `obter` não aceita escrita:
 
 ```gandr erro
-classe Círculo {
+classe Circulo {
     raio: real = 1;
 
-    obter área: real {
+    obter area: real {
         retorna 3.14159 * isto.raio * isto.raio;
     }
 }
 
-var c = novo Círculo();
-c.área = 10;
+var c = novo Circulo();
+c.area = 10;
 ```
 
 ```erro

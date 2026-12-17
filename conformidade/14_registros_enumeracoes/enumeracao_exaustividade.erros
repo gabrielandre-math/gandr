@@ -4,7 +4,7 @@ aviso[W0105]: o `escolha` não cobre: Azul
 4 |     escolha c {
   |     ^^^^^^^^^^^ variantes sem caso
   |
-  = sugestão: acrescente os casos que faltam ou um `padrão { }`
+  = sugestão: acrescente os casos que faltam ou um `padrao { }`
   = saiba mais: gandr explicar W0105
 
 erro[E2017]: a função `nome` pode terminar sem devolver texto
@@ -14,6 +14,6 @@ erro[E2017]: a função `nome` pode terminar sem devolver texto
   | ^ a função pode chegar aqui sem `retorna`
   |
   = explicação: todo caminho de uma função que devolve valor precisa terminar num `retorna`
-  = sugestão: acrescente um `retorna` no fim ou um `senão` que também retorne
+  = sugestão: acrescente um `retorna` no fim ou um `senao` que também retorne
   = saiba mais: gandr explicar E2017
 

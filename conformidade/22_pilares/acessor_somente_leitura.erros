@@ -1,9 +1,9 @@
-erro[E2008]: `diâmetro` só pode ser lido
+erro[E2008]: `diametro` só pode ser lido
  --> acessor_somente_leitura.gandr:8:3
   |
-8 | c.diâmetro = 10;
+8 | c.diametro = 10;
   |   ^^^^^^^^ tem `obter` mas não tem `definir`
   |
-  = sugestão: acrescente `definir diâmetro(valor: Tipo) { ... }` na classe
+  = sugestão: acrescente `definir diametro(valor: Tipo) { ... }` na classe
   = saiba mais: gandr explicar E2008
 

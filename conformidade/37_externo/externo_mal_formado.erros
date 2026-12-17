@@ -10,7 +10,7 @@ erro[E2191]: falta o nome da biblioteca
 erro[E2191]: a função externa `muitos` tem 7 parâmetros; o máximo é 6
  --> externo_mal_formado.gandr:6:93
   |
-6 |     função muitos(a: inteiro, b: inteiro, c: inteiro, d: inteiro, e2: inteiro, f2: inteiro, g: inteiro): inteiro;
+6 |     funcao muitos(a: inteiro, b: inteiro, c: inteiro, d: inteiro, e2: inteiro, f2: inteiro, g: inteiro): inteiro;
   |                                                                                             ^ parâmetro a mais
   |
   = explicação: a chamada às bibliotecas nativas usa uma tabela fixa de formas de função, que vai até 6 argumentos
@@ -20,7 +20,7 @@ erro[E2191]: a função externa `muitos` tem 7 parâmetros; o máximo é 6
 erro[E2191]: parâmetro de função externa não pode ter valor padrão
  --> externo_mal_formado.gandr:7:22
   |
-7 |     função comPadrao(x: inteiro = 1): inteiro;
+7 |     funcao comPadrao(x: inteiro = 1): inteiro;
   |                      ^ `x`
   |
   = explicação: a função em C não conhece valores padrão: ela recebe sempre todos os argumentos, um por um

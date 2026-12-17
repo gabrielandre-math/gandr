@@ -1,19 +1,19 @@
 // O módulo testes: um teste que passa, um que falha e o resumo.
 importar { teste, afirmar, resumo } de testes;
 
-função dobro(n: inteiro): inteiro {
+funcao dobro(n: inteiro): inteiro {
     retorna n * 2;
 }
 
-teste("dobro de 2", função() {
+teste("dobro de 2", funcao() {
     afirmar.igual(dobro(2), 4);
 });
 
-teste("dobro de 3 (errado de propósito)", função() {
+teste("dobro de 3 (errado de propósito)", funcao() {
     afirmar.igual(dobro(3), 7, "o dobro de 3");
 });
 
-teste("sem afirmações também passa", função() {
+teste("sem afirmações também passa", funcao() {
     dobro(10);
 });
 

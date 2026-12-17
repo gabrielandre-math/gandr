@@ -100,17 +100,17 @@ Um `E3` traz a pilha de chamadas: em que função o erro aconteceu e quem a
 chamou.
 
 ```gandr erro
-função média(v: real[]): real {
+funcao media(v: real[]): real {
     retorna somar(v) / tamanho(v);
 }
 
-função relatório(turmas: real[][]) {
+funcao relatorio(turmas: real[][]) {
     para cada t em turmas {
-        escreva(formatar(média(t), casas: 1));
+        escreva(formatar(media(t), casas: 1));
     }
 }
 
-relatório([[7.0, 8.0], []]);
+relatorio([[7.0, 8.0], []]);
 ```
 
 ```erro

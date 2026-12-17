@@ -4,6 +4,6 @@ erro[E2050]: `se var` não faz parte de Algoritmos 1
 3 | se var [primeiro] = nomes {
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ recurso de Algoritmos 2
   |
-  = explicação: o arquivo declara `#nível algoritmos1`; `se var` existe no Gandr e faz parte de Algoritmos 2
+  = explicação: o arquivo declara `#nivel algoritmos1`; `se var` existe no Gandr e faz parte de Algoritmos 2
   = saiba mais: gandr explicar E2050
 

@@ -1,10 +1,10 @@
-erro[E2008]: o campo `código` é constante
+erro[E2008]: o campo `codigo` é constante
   --> campo_constante.gandr:10:3
    |
- 3 |     const código: texto;
+ 3 |     const codigo: texto;
    |           ------ declarado com `constante`
 ...
-10 | p.código = "B2";
+10 | p.codigo = "B2";
    |   ^^^^^^ não pode mudar
    |
    = explicação: campos constantes recebem valor só na declaração ou no construtor

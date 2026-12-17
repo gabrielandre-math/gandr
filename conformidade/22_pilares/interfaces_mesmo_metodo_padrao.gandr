@@ -1,4 +1,4 @@
-#nível poo
-interface Saudação { saudar(): texto { retorna "olá"; } }
+#nivel poo
+interface Saudacao { saudar(): texto { retorna "olá"; } }
 interface Cumprimento { saudar(): texto { retorna "bom dia"; } }
-classe Pessoa implementa Saudação, Cumprimento { }
+classe Pessoa implementa Saudacao, Cumprimento { }

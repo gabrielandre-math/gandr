@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 classe SaldoInsuficiente herda ErroDeValor {
     falta: real;
     construtor(falta: real) {

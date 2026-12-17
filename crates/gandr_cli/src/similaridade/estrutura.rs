@@ -86,7 +86,7 @@ fn topo(i: &Instr, a: &mut Arvore, solto: &mut Vec<&'static str>) {
                         }
                     }
                     MembroK::Metodo { funcao: f, .. } => {
-                        let mut um = vec!["método"];
+                        let mut um = vec!["metodo"];
                         funcao(f, &mut um);
                         a.unidades.push(um);
                     }
@@ -105,7 +105,7 @@ fn topo(i: &Instr, a: &mut Arvore, solto: &mut Vec<&'static str>) {
 }
 
 fn funcao(f: &Funcao, s: &mut Vec<&'static str>) {
-    s.push("função");
+    s.push("funcao");
     for p in &f.params {
         s.push("parâmetro");
         if let Some(v) = &p.padrao {
@@ -176,7 +176,7 @@ fn op_cmp(o: &OpCmp) -> &'static str {
         OpCmp::Diferente => "!=",
         OpCmp::Menor | OpCmp::MenorIgual | OpCmp::Maior | OpCmp::MaiorIgual => "ordem",
         OpCmp::Em | OpCmp::NaoEm => "em",
-        OpCmp::Contem | OpCmp::NaoContem => "contém",
+        OpCmp::Contem | OpCmp::NaoContem => "contem",
     }
 }
 
@@ -225,7 +225,7 @@ fn instr(i: &Instr, s: &mut Vec<&'static str>) {
             expr(cond, s);
             bloco(entao, s);
             if let Some(x) = senao {
-                s.push("senão");
+                s.push("senao");
                 instr(x, s);
             }
         }
@@ -311,7 +311,7 @@ fn instr(i: &Instr, s: &mut Vec<&'static str>) {
                             expr(inicio, s);
                             expr(fim, s);
                         }
-                        PadraoCaso::Variante { .. } | PadraoCaso::Completo(_) => s.push("padrão"),
+                        PadraoCaso::Variante { .. } | PadraoCaso::Completo(_) => s.push("padrao"),
                     }
                 }
                 if let Some(g) = &c.guarda {
@@ -321,7 +321,7 @@ fn instr(i: &Instr, s: &mut Vec<&'static str>) {
                 bloco(&c.corpo, s);
             }
             if let Some(b) = padrao {
-                s.push("padrão");
+                s.push("padrao");
                 bloco(b, s);
             }
         }
@@ -342,7 +342,7 @@ fn instr(i: &Instr, s: &mut Vec<&'static str>) {
         }
         InstrK::Continua(_) => s.push("continua"),
         InstrK::Assercao { cond, mensagem } => {
-            s.push("asserção");
+            s.push("assercao");
             expr(cond, s);
             if let Some(m) = mensagem {
                 expr(m, s);
@@ -376,7 +376,7 @@ fn instr(i: &Instr, s: &mut Vec<&'static str>) {
                 bloco(&p.corpo, s);
             }
             if let Some(b) = senao {
-                s.push("senão");
+                s.push("senao");
                 bloco(b, s);
             }
             if let Some(b) = finalmente {
@@ -402,24 +402,24 @@ fn instr(i: &Instr, s: &mut Vec<&'static str>) {
             ..
         } => {
             s.push("se");
-            s.push("padrão");
+            s.push("padrao");
             expr(valor, s);
             bloco(entao, s);
             if let Some(x) = senao {
-                s.push("senão");
+                s.push("senao");
                 instr(x, s);
             }
         }
         InstrK::EnquantoVar { valor, corpo, .. } => {
             s.push("laço");
-            s.push("padrão");
+            s.push("padrao");
             expr(valor, s);
             bloco(corpo, s);
         }
         InstrK::Externo(e) => {
             s.push("externo");
             for _ in &e.funcoes {
-                s.push("função");
+                s.push("funcao");
             }
         }
         InstrK::ApelidoTipo { .. } | InstrK::Modulo(_) | InstrK::Invalida => {}
@@ -452,13 +452,13 @@ fn expr(e: &Expr, s: &mut Vec<&'static str>) {
         }
         ExprK::Nome(_) | ExprK::Alvo => s.push("nome"),
         ExprK::Vetor(v) | ExprK::Tupla(v) | ExprK::Conjunto(v) => {
-            s.push("coleção");
+            s.push("colecao");
             for x in v {
                 expr(x, s);
             }
         }
         ExprK::Dicionario(pares) => {
-            s.push("dicionário");
+            s.push("dicionario");
             for (k, v) in pares {
                 expr(k, s);
                 expr(v, s);
@@ -476,7 +476,7 @@ fn expr(e: &Expr, s: &mut Vec<&'static str>) {
             s.push(match o {
                 OpUn::Neg => "neg",
                 OpUn::Pos => "pos",
-                OpUn::Nao => "não",
+                OpUn::Nao => "nao",
                 OpUn::BitNao => "~",
             });
             expr(x, s);
@@ -523,7 +523,7 @@ fn expr(e: &Expr, s: &mut Vec<&'static str>) {
             expr(objeto, s);
         }
         ExprK::Indice(a, b) => {
-            s.push("índice");
+            s.push("indice");
             expr(a, s);
             expr(b, s);
         }
@@ -582,7 +582,7 @@ fn expr(e: &Expr, s: &mut Vec<&'static str>) {
         ExprK::Laco { laco, senao } => {
             instr(laco, s);
             if let Some(x) = senao {
-                s.push("senão");
+                s.push("senao");
                 expr(x, s);
             }
         }

@@ -1,13 +1,13 @@
-função buscaBinaria(v: inteiro[], alvo: inteiro): inteiro {
+funcao buscaBinaria(v: inteiro[], alvo: inteiro): inteiro {
     var inicio = 0;
     var fim = tamanho(v) - 1;
     enquanto inicio <= fim {
         var meio = (inicio + fim) / 2;
         se v[meio] == alvo {
             retorna meio;
-        } senão se v[meio] < alvo {
+        } senao se v[meio] < alvo {
             inicio = meio + 1;
-        } senão {
+        } senao {
             fim = meio - 1;
         }
     }

@@ -7,7 +7,7 @@
 ## 14.1 Da função à classe
 
 Até aqui, dados e funções viviam separados: um vetor de notas aqui, uma
-função `média(notas)` ali. Quando o programa cresce, fica difícil saber que
+função `media(notas)` ali. Quando o programa cresce, fica difícil saber que
 funções servem para que dados. A **orientação a objetos** junta as duas
 coisas: uma **classe** descreve um tipo de coisa, com os dados que ela guarda
 (os **campos**, ou atributos) e as operações que ela sabe fazer (os
@@ -15,7 +15,7 @@ coisas: uma **classe** descreve um tipo de coisa, com os dados que ela guarda
 valores.
 
 ```gandr
-classe Retângulo {
+classe Retangulo {
     largura: real;
     altura: real;
 
@@ -24,19 +24,19 @@ classe Retângulo {
         isto.altura = altura;
     }
 
-    área(): real {
+    area(): real {
         retorna isto.largura * isto.altura;
     }
 
-    perímetro(): real {
+    perimetro(): real {
         retorna 2 * (isto.largura + isto.altura);
     }
 }
 
-var r = novo Retângulo(3, 4);
-var q = novo Retângulo(5, 5);
-escreva(r.área(), r.perímetro());
-escreva(q.área(), q.largura);
+var r = novo Retangulo(3, 4);
+var q = novo Retangulo(5, 5);
+escreva(r.area(), r.perimetro());
+escreva(q.area(), q.largura);
 ```
 
 ```saida
@@ -44,14 +44,14 @@ escreva(q.área(), q.largura);
 25.0 5.0
 ```
 
-- `classe Retângulo { ... }` declara a classe, sempre no topo do arquivo.
+- `classe Retangulo { ... }` declara a classe, sempre no topo do arquivo.
 - `largura: real` declara um campo com o seu tipo.
 - O `construtor` roda quando o objeto é criado e prepara os campos.
 - `isto` é o objeto que está sendo criado ou cujo método foi chamado:
   `isto.largura` é a largura **deste** retângulo.
-- `novo Retângulo(3, 4)` cria um objeto e chama o construtor com os
+- `novo Retangulo(3, 4)` cria um objeto e chama o construtor com os
   argumentos.
-- `r.área()` chama o método `área` do objeto `r`.
+- `r.area()` chama o método `area` do objeto `r`.
 
 Por costume, nomes de classe começam com maiúscula.
 
@@ -138,7 +138,7 @@ classe Ponto {
         isto.y = y;
     }
 
-    distânciaAté(outro: Ponto): real {
+    distanciaAte(outro: Ponto): real {
         var dx = isto.x - outro.x;
         var dy = isto.y - outro.y;
         retorna raiz(dx * dx + dy * dy);
@@ -152,7 +152,7 @@ classe Ponto {
 var a = novo Ponto(0, 0);
 var b = novo Ponto(3, 4);
 escreva(a, b);
-escreva("distância:", a.distânciaAté(b));
+escreva("distância:", a.distanciaAte(b));
 escreva("de " + texto(a) + " até " + texto(b));
 ```
 
@@ -162,7 +162,7 @@ distância: 5.0
 de (0.0, 0.0) até (3.0, 4.0)
 ```
 
-Repare que `distânciaAté` recebe outro `Ponto`: objetos podem ser
+Repare que `distanciaAte` recebe outro `Ponto`: objetos podem ser
 parâmetros, campos e valores de retorno como qualquer outro valor.
 
 ## 14.5 Objetos são referências
@@ -172,16 +172,16 @@ funções. Duas variáveis podem apontar para o mesmo objeto:
 
 ```gandr
 classe Caixa {
-    conteúdo: texto = "vazia";
+    conteudo: texto = "vazia";
 }
 
 var a = novo Caixa();
 var b = a;
-b.conteúdo = "livros";
-escreva(a.conteúdo);
+b.conteudo = "livros";
+escreva(a.conteudo);
 var c = novo Caixa();
 escreva(a == b, a == c);
-memória();
+memoria();
 ```
 
 ```saida
@@ -195,8 +195,8 @@ Globais
   b = → #1
   c = → #2
 Montão
-  #1 Caixa {conteúdo: "livros"}
-  #2 Caixa {conteúdo: "vazia"}
+  #1 Caixa {conteudo: "livros"}
+  #2 Caixa {conteudo: "vazia"}
 ```
 
 `a == b` é verdadeiro porque as duas variáveis apontam para o mesmo objeto;
@@ -212,17 +212,17 @@ modelam coisas compostas de partes:
 ```gandr
 classe Item {
     nome: texto;
-    preço: real;
+    preco: real;
     quantidade: inteiro;
 
-    construtor(nome: texto, preço: real, quantidade: inteiro) {
+    construtor(nome: texto, preco: real, quantidade: inteiro) {
         isto.nome = nome;
-        isto.preço = preço;
+        isto.preco = preco;
         isto.quantidade = quantidade;
     }
 
     subtotal(): real {
-        retorna isto.preço * isto.quantidade;
+        retorna isto.preco * isto.quantidade;
     }
 }
 
@@ -246,7 +246,7 @@ var carrinho = novo Carrinho();
 carrinho.adicionar(novo Item("caderno", 12.5, 3));
 carrinho.adicionar(novo Item("caneta", 2.0, 10));
 para cada item em carrinho.itens {
-    escreva("{:<8} {:>3} x {:>6.2} = {:>7.2}".formatar(item.nome, item.quantidade, item.preço, item.subtotal()));
+    escreva("{:<8} {:>3} x {:>6.2} = {:>7.2}".formatar(item.nome, item.quantidade, item.preco, item.subtotal()));
 }
 escreva("Total: R$ ${carrinho.total():.2}");
 ```
@@ -264,20 +264,20 @@ nome da classe:
 
 ```gandr
 classe Aluno {
-    estático quantidade: inteiro = 0;
+    estatico quantidade: inteiro = 0;
     nome: texto;
-    matrícula: inteiro;
+    matricula: inteiro;
 
     construtor(nome: texto) {
         Aluno.quantidade += 1;
         isto.nome = nome;
-        isto.matrícula = 2025000 + Aluno.quantidade;
+        isto.matricula = 2025000 + Aluno.quantidade;
     }
 }
 
 var a = novo Aluno("Ana");
 var b = novo Aluno("Bruno");
-escreva(a.matrícula, b.matrícula, Aluno.quantidade);
+escreva(a.matricula, b.matricula, Aluno.quantidade);
 ```
 
 ```saida
@@ -287,14 +287,14 @@ escreva(a.matrícula, b.matrícula, Aluno.quantidade);
 ## 14.8 Classes estáticas
 
 Algumas classes só agrupam funções e contadores: não faz sentido criar um
-objeto delas. Marcada com `estático`, a classe não tem construtor, não
+objeto delas. Marcada com `estatico`, a classe não tem construtor, não
 aceita `novo` e só tem membros estáticos, como `static class` do C#:
 
 ```gandr
-estático classe Conversor {
-    estático chamadas: inteiro { obter; privado definir; } = 0;
+estatico classe Conversor {
+    estatico chamadas: inteiro { obter; privado definir; } = 0;
 
-    estático paraFahrenheit(c: real): real {
+    estatico paraFahrenheit(c: real): real {
         Conversor.chamadas += 1;
         retorna c * 9 / 5 + 32;
     }
@@ -313,7 +313,7 @@ escreva(Conversor.chamadas);
 
 `novo Conversor()` dá o erro E2035, e um construtor dentro dela também.
 Dentro de uma classe estática todo membro já é estático, com ou sem a
-palavra; escrever `estático` em cada um deixa o código igual ao do C#, que
+palavra; escrever `estatico` em cada um deixa o código igual ao do C#, que
 exige a palavra. Uma classe estática também não herda nem é herdada (E2032).
 
 ## 14.9 Classes aninhadas
@@ -342,7 +342,7 @@ classe Fila {
         var n = novo No(v);
         se isto.fim == nulo {
             isto.inicio = n;
-        } senão {
+        } senao {
             isto.fim!.proximo = n;
         }
         isto.fim = n;
@@ -375,19 +375,19 @@ Dentro de `Fila`, o nó se chama só `No`; a classe aninhada vê os membros
 privados da de fora e a de fora vê os dela. Fora de `Fila`, `Fila.No` dá o
 erro E2031, porque a classe é privada.
 
-Uma classe aninhada `público` é usada de fora pelo caminho completo. Também
+Uma classe aninhada `publico` é usada de fora pelo caminho completo. Também
 valem enumerações, registros e interfaces aninhados:
 
 ```gandr
 classe Tabuleiro {
-    público enumeração Peca { Vazia, X, O }
+    publico enumeracao Peca { Vazia, X, O }
 
-    público registro Casa { linha: inteiro, coluna: inteiro }
+    publico registro Casa { linha: inteiro, coluna: inteiro }
 
     privado casas: Peca[] = [];
 
     construtor() {
-        para i de 0 até 8 {
+        para i de 0 ate 8 {
             isto.casas.adicionar(Peca.Vazia);
         }
     }
@@ -416,7 +416,7 @@ caminho completo:
 
 ```gandr
 classe Banco {
-    público classe SaldoInsuficiente herda Erro {
+    publico classe SaldoInsuficiente herda Erro {
         faltam: real;
 
         construtor(faltam: real) {
@@ -454,45 +454,45 @@ linguagens.
 
 ## Exercícios resolvidos
 
-**R14.1** Uma classe `Termômetro` guarda leituras e informa a mínima, a
+**R14.1** Uma classe `Termometro` guarda leituras e informa a mínima, a
 máxima e a média.
 
 ```gandr
-classe Termômetro {
+classe Termometro {
     leituras: real[] = [];
 
     registrar(t: real) {
         isto.leituras.adicionar(t);
     }
 
-    mínima(): real {
-        retorna isto.leituras.mínimo();
+    minima(): real {
+        retorna isto.leituras.minimo();
     }
 
-    máxima(): real {
-        retorna isto.leituras.máximo();
+    maxima(): real {
+        retorna isto.leituras.maximo();
     }
 
-    média(): real {
-        retorna isto.leituras.média();
+    media(): real {
+        retorna isto.leituras.media();
     }
 }
 
-var t = novo Termômetro();
+var t = novo Termometro();
 para cada x em [22.5, 25.0, 19.0, 27.5] {
     t.registrar(x);
 }
-escreva(t.mínima(), t.máxima(), t.média());
+escreva(t.minima(), t.maxima(), t.media());
 ```
 
 ```saida
 19.0 27.5 23.5
 ```
 
-**R14.2** Uma classe `Fração` com soma e simplificação.
+**R14.2** Uma classe `Fracao` com soma e simplificação.
 
 ```gandr
-classe Fração {
+classe Fracao {
     num: inteiro;
     den: inteiro;
 
@@ -505,8 +505,8 @@ classe Fração {
         isto.den = den / a;
     }
 
-    somar(outra: Fração): Fração {
-        retorna novo Fração(isto.num * outra.den + outra.num * isto.den, isto.den * outra.den);
+    somar(outra: Fracao): Fracao {
+        retorna novo Fracao(isto.num * outra.den + outra.num * isto.den, isto.den * outra.den);
     }
 
     paraTexto(): texto {
@@ -514,9 +514,9 @@ classe Fração {
     }
 }
 
-var meio = novo Fração(1, 2);
-var terço = novo Fração(1, 3);
-escreva(meio.somar(terço), novo Fração(6, 8));
+var meio = novo Fracao(1, 2);
+var terco = novo Fracao(1, 3);
+escreva(meio.somar(terco), novo Fracao(6, 8));
 ```
 
 ```saida
@@ -531,7 +531,7 @@ escreva(meio.somar(terço), novo Fração(6, 8));
    vetor de livros e um método que lista os livros de um autor.
 4. Crie a classe `Data` (dia, mês, ano) com um método que diz se o ano é
    bissexto e um `paraTexto` no formato `dd/mm/aaaa`.
-5. Acrescente à `Fração` os métodos `multiplicar` e `éMenorQue`.
+5. Acrescente à `Fracao` os métodos `multiplicar` e `éMenorQue`.
 
 Exercícios com correção automática: `exercicios/poo/14_classes`.
 
@@ -543,7 +543,7 @@ Exercícios com correção automática: `exercicios/poo/14_classes`.
 - `paraTexto()` define como o objeto aparece em `escreva` e `texto(...)`.
 - Variáveis de objetos guardam referências; `==` compara identidade, a menos
   que a classe defina `operador ==`.
-- `estático` marca membros da classe, não dos objetos; `estático classe`
+- `estatico` marca membros da classe, não dos objetos; `estatico classe`
   só agrupa membros estáticos e não cria objetos.
 - Uma classe declarada dentro de outra (aninhada) pode ser `privado`, só
-  para a de fora, ou `público`, usada como `Fora.Dentro`.
+  para a de fora, ou `publico`, usada como `Fora.Dentro`.

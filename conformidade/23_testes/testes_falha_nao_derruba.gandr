@@ -1,18 +1,18 @@
 // Um erro inesperado dentro do teste vira falha; o programa segue.
 importar { teste, afirmar, resumo } de testes;
 
-teste("índice fora do vetor", função() {
+teste("índice fora do vetor", funcao() {
     var v = [1, 2, 3];
     escreva(v[10]);
 });
 
-teste("divisão por zero", função() {
+teste("divisão por zero", funcao() {
     var zero = 0;
     escreva(10 / zero);
 });
 
-teste("depois dos erros os testes continuam", função() {
-    afirmar.igual("gandr".maiúsculo(), "GANDR");
+teste("depois dos erros os testes continuam", funcao() {
+    afirmar.igual("gandr".maiusculo(), "GANDR");
 });
 
 resumo();

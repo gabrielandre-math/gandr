@@ -100,7 +100,7 @@ impl Compilador<'_> {
         if self.a.para_chaves.contains(&iteravel.id) {
             let m =
                 gandr_semantica::metodo_por_nome(gandr_semantica::Receptor::Dicionario, "chaves")
-                    .expect("dicionário.chaves") as u32;
+                    .expect("dicionario.chaves") as u32;
             self.emitir(Op::ChamaMetodo(m, 0), iteravel.span);
         }
         let rot = rotulo.map(|r| r.nome.clone());

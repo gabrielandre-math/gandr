@@ -89,7 +89,7 @@ impl Toml {
             Toml::Texto(_) => "texto",
             Toml::Inteiro(_) => "inteiro",
             Toml::Real(_) => "real",
-            Toml::Logico(_) => "lógico",
+            Toml::Logico(_) => "logico",
             Toml::Lista(_) => "lista",
             Toml::Tabela(_) => "tabela",
         }

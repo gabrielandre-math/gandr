@@ -1,4 +1,4 @@
-#nível algoritmos1
+#nivel algoritmos1
 
 funcao fatorial(n: inteiro): inteiro {
     se n <= 1 { retorna 1; }

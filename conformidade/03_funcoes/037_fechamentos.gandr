@@ -1,4 +1,4 @@
-função criarContador(): () => inteiro {
+funcao criarContador(): () => inteiro {
     var c = 0;
     retorna () => {
         c += 1;
@@ -10,7 +10,7 @@ var b = criarContador();
 a();
 a();
 escreva(a(), b());
-função somador(base: inteiro): (inteiro) => inteiro {
+funcao somador(base: inteiro): (inteiro) => inteiro {
     retorna x => x + base;
 }
 var mais10 = somador(10);

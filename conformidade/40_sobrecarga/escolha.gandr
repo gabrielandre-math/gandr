@@ -6,7 +6,7 @@ classe Cachorro herda Animal {
 classe Filhote herda Cachorro {
 }
 
-classe Veterinário {
+classe Veterinario {
     atender(a: Animal): texto {
         retorna "animal";
     }
@@ -24,7 +24,7 @@ classe Veterinário {
     }
 }
 
-var v = novo Veterinário();
+var v = novo Veterinario();
 escreva(v.atender(novo Animal()));
 escreva(v.atender(novo Cachorro()));
 escreva(v.atender(novo Filhote()));

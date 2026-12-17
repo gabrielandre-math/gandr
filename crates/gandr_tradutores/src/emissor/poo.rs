@@ -258,7 +258,7 @@ impl Emissor<'_> {
         };
         let base_apoio = match c.tipo {
             TipoClasse::Registro => "gandr.Registro",
-            TipoClasse::Enumeracao => "gandr.Enumeração",
+            TipoClasse::Enumeracao => "gandr.Enumeracao",
             _ => "gandr.Objeto",
         };
         let bases = self.bases(c);
@@ -278,7 +278,7 @@ impl Emissor<'_> {
         self.classe_atual.push((nome.clone(), tem_pai));
         if self.py {
             if tem_menor {
-                self.linha("@gandr.ordenável");
+                self.linha("@gandr.ordenavel");
             }
             let mut b = Vec::new();
             if c.tipo == TipoClasse::Registro || c.tipo == TipoClasse::Enumeracao {
@@ -393,7 +393,7 @@ impl Emissor<'_> {
                     })
                     .collect();
                 let f = self.fim_instr();
-                self.linha(format!("gandr.enumeração({nome}, [{}]){f}", vs.join(", ")));
+                self.linha(format!("gandr.enumeracao({nome}, [{}]){f}", vs.join(", ")));
             }
             _ if !self.py => {
                 let mut extras = Vec::new();
@@ -414,7 +414,7 @@ impl Emissor<'_> {
                     ));
                 }
                 if tem_menor {
-                    self.linha(format!("gandr.ordenável({nome});"));
+                    self.linha(format!("gandr.ordenavel({nome});"));
                 }
             }
             _ => {}
@@ -615,7 +615,7 @@ impl Emissor<'_> {
             let marca = self.abrir(format!("def {nome_def}({})", params.join(", ")));
             if sem_corpo {
                 self.linha(format!(
-                    "raise gandr.ErroNãoImplementado({})",
+                    "raise gandr.ErroNaoImplementado({})",
                     literal_texto(&format!("`{nome_g}` não foi implementado"))
                 ));
             } else {
@@ -650,7 +650,7 @@ impl Emissor<'_> {
         let marca = self.abrir(format!("{prefixo}{nome}({})", params.join(", ")));
         if sem_corpo {
             self.linha(format!(
-                "throw new gandr.ErroNãoImplementado({});",
+                "throw new gandr.ErroNaoImplementado({});",
                 literal_texto(&format!("`{nome_g}` não foi implementado"))
             ));
         } else {

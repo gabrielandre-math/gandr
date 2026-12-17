@@ -6,5 +6,5 @@ classe Pilha {
 
 @visualizar(como: "grafo")
 classe Grafo {
-    adjacência: inteiro[] = [];
+    adjacencia: inteiro[] = [];
 }

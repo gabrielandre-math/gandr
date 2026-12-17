@@ -1,5 +1,5 @@
-#nível poo
-função f(): inteiro {
+#nivel poo
+funcao f(): inteiro {
     tente {
         retorna 1;
     } finalmente {

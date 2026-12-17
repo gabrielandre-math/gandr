@@ -1,6 +1,6 @@
 // D (Inversão de Dependência): o serviço depende de uma abstração (Notificador),
 // não de uma classe concreta. Assim dá para trocar o envio, e testar, sem mudar o serviço.
-#nível poo
+#nivel poo
 
 interface Notificador {
     enviar(para_: texto, mensagem: texto);
@@ -15,7 +15,7 @@ classe NotificadorFalso implementa Notificador {
     enviar(para_: texto, mensagem: texto) { isto.enviados.adicionar(para_); }
 }
 
-classe ServiçoDeMatrícula {
+classe ServicoDeMatricula {
     privado notificador: Notificador;
     construtor(n: Notificador) { isto.notificador = n; }
     matricular(aluno: texto, disciplina: texto) {
@@ -23,10 +23,10 @@ classe ServiçoDeMatrícula {
     }
 }
 
-novo ServiçoDeMatrícula(novo NotificadorPorEmail()).matricular("ana", "POO");
+novo ServicoDeMatricula(novo NotificadorPorEmail()).matricular("ana", "POO");
 
 var simulado = novo NotificadorFalso();
-var serviço = novo ServiçoDeMatrícula(simulado);
-serviço.matricular("bia", "Algoritmos");
-serviço.matricular("caio", "Estruturas de Dados");
+var servico = novo ServicoDeMatricula(simulado);
+servico.matricular("bia", "Algoritmos");
+servico.matricular("caio", "Estruturas de Dados");
 escreva("Teste: ${simulado.enviados.tamanho()} avisos, para ${simulado.enviados}");

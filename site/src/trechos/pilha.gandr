@@ -1,4 +1,4 @@
-#nível estruturas
+#nivel estruturas
 importar { Pilha } de estruturas;
 
 var p = novo Pilha<inteiro>();

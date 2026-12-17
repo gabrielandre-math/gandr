@@ -2,9 +2,9 @@
 classe Contador {
     valor = 0;
     passo = 2;
-    avançar() { isto.valor += isto.passo; }
+    avancar() { isto.valor += isto.passo; }
 }
 var c = novo Contador();
-c.avançar();
-c.avançar();
+c.avancar();
+c.avancar();
 escreva(c.valor);

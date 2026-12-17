@@ -25,7 +25,7 @@ fn codigo_tipo(t: TipoClasse) -> u8 {
 }
 
 fn nome_metodo(tipo: TipoMetodo, f: &Funcao) -> String {
-    let nome = f.nome.as_ref().map(|d| d.nome.as_str()).unwrap_or("método");
+    let nome = f.nome.as_ref().map(|d| d.nome.as_str()).unwrap_or("metodo");
     match tipo {
         TipoMetodo::Obter => format!("obter {nome}"),
         TipoMetodo::Definir => format!("definir {nome}"),

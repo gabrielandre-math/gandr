@@ -1,4 +1,4 @@
-#nível estruturas
+#nivel estruturas
 // Dijkstra recusa peso negativo e sugere Bellman-Ford (E3081).
 importar { Grafo } de estruturas;
 importar { dijkstra } de algoritmos;

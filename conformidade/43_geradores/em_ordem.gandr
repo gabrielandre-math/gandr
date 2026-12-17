@@ -1,38 +1,38 @@
-classe Nó {
+classe No {
     valor: inteiro;
-    esquerda: Nó? = nulo;
-    direita: Nó? = nulo;
+    esquerda: No? = nulo;
+    direita: No? = nulo;
 
     construtor(valor: inteiro) {
         isto.valor = valor;
     }
 }
 
-função inserir(n: Nó?, x: inteiro): Nó {
-    se var nó = n {
-        se x < nó.valor {
-            nó.esquerda = inserir(nó.esquerda, x);
-        } senão {
-            nó.direita = inserir(nó.direita, x);
+funcao inserir(n: No?, x: inteiro): No {
+    se var no = n {
+        se x < no.valor {
+            no.esquerda = inserir(no.esquerda, x);
+        } senao {
+            no.direita = inserir(no.direita, x);
         }
-        retorna nó;
+        retorna no;
     }
-    retorna novo Nó(x);
+    retorna novo No(x);
 }
 
-função emOrdem(n: Nó?): Iterável<inteiro> {
-    se var nó = n {
-        para cada x em emOrdem(nó.esquerda) { produzir x; }
-        produzir nó.valor;
-        para cada x em emOrdem(nó.direita) { produzir x; }
+funcao emOrdem(n: No?): Iteravel<inteiro> {
+    se var no = n {
+        para cada x em emOrdem(no.esquerda) { produzir x; }
+        produzir no.valor;
+        para cada x em emOrdem(no.direita) { produzir x; }
     }
 }
 
-var árvore: Nó? = nulo;
+var arvore: No? = nulo;
 para cada x em [50, 30, 70, 20, 40, 60, 80, 35] {
-    árvore = inserir(árvore, x);
+    arvore = inserir(arvore, x);
 }
-para cada x em emOrdem(árvore) {
+para cada x em emOrdem(arvore) {
     se x > 50 { sustar; }
     escreva(x, fim: " ");
 }

@@ -1,45 +1,45 @@
 // espera: saída diferente da esperada, na linha 2: esperava "3 10", veio "10 3"
-classe Nó {
+classe No {
     valor: inteiro;
-    esquerda: Nó? = nulo;
-    direita: Nó? = nulo;
+    esquerda: No? = nulo;
+    direita: No? = nulo;
 
     construtor(valor: inteiro) {
         isto.valor = valor;
     }
 }
 
-função inserir(n: Nó?, x: inteiro): Nó {
-    se var nó = n {
-        se x < nó.valor {
-            nó.esquerda = inserir(nó.esquerda, x);
-        } senão se x > nó.valor {
-            nó.direita = inserir(nó.direita, x);
+funcao inserir(n: No?, x: inteiro): No {
+    se var no = n {
+        se x < no.valor {
+            no.esquerda = inserir(no.esquerda, x);
+        } senao se x > no.valor {
+            no.direita = inserir(no.direita, x);
         }
-        retorna nó;
+        retorna no;
     }
-    retorna novo Nó(x);
+    retorna novo No(x);
 }
 
-var árvore: Nó? = nulo;
+var arvore: No? = nulo;
 para cada x em leia().dividir(" ").mapear(s => inteiro(s)) {
-    árvore = inserir(árvore, x);
+    arvore = inserir(arvore, x);
 }
-se var r = árvore {
-    var nível: Nó[] = [r];
-    enquanto não nível.vazio() {
-        var próximo: Nó[] = [];
+se var r = arvore {
+    var nivel: No[] = [r];
+    enquanto nao nivel.vazio() {
+        var proximo: No[] = [];
         var valores: texto[] = [];
-        para cada nó em nível {
-            valores.adicionar(texto(nó.valor));
-            se var dir = nó.direita {
-                próximo.adicionar(dir);
+        para cada no em nivel {
+            valores.adicionar(texto(no.valor));
+            se var dir = no.direita {
+                proximo.adicionar(dir);
             }
-            se var esq = nó.esquerda {
-                próximo.adicionar(esq);
+            se var esq = no.esquerda {
+                proximo.adicionar(esq);
             }
         }
         escreva(valores.juntar(" "));
-        nível = próximo;
+        nivel = proximo;
     }
 }

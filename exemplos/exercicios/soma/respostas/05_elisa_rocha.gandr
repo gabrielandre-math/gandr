@@ -1,5 +1,5 @@
 // aluno: Elisa Rocha
-função somaRestante(k: inteiro): inteiro {
+funcao somaRestante(k: inteiro): inteiro {
     se k == 0 {
         retorna 0;
     }

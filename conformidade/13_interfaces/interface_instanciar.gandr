@@ -1,4 +1,4 @@
-#nível poo
-interface Tocável { tocar(); }
-var t = novo Tocável();
+#nivel poo
+interface Tocavel { tocar(); }
+var t = novo Tocavel();
 escreva(t);

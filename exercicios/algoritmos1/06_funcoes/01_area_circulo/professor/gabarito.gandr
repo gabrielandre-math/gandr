@@ -1,6 +1,6 @@
-função área(raio: real): real {
+funcao area(raio: real): real {
     retorna 3.14159 * raio * raio;
 }
 
 var r = leia.real();
-escreva("${área(r):.2}");
+escreva("${area(r):.2}");

@@ -28,7 +28,7 @@ O(1), mas a matriz ocupa O(V²), mesmo que haja poucas arestas.
 var nomes = ["Ana", "Bia", "Caio", "Davi"];
 var m = vetor(4, vetor(4, 0));
 
-função ligar(i: inteiro, j: inteiro) {
+funcao ligar(i: inteiro, j: inteiro) {
     m[i][j] = 1;
     m[j][i] = 1;
 }
@@ -67,13 +67,13 @@ a representação usual para grafos esparsos (com bem menos arestas que V²).
 Um dicionário de vetores resolve:
 
 ```gandr
-var g: dicionário<texto, texto[]> = {};
+var g: dicionario<texto, texto[]> = {};
 
-função aresta(u: texto, v: texto) {
-    se não g.contém(u) {
+funcao aresta(u: texto, v: texto) {
+    se nao g.contem(u) {
         g[u] = [];
     }
-    se não g.contém(v) {
+    se nao g.contem(v) {
         g[v] = [];
     }
     g[u].adicionar(v);
@@ -100,7 +100,7 @@ A classe `Grafo` do módulo `estruturas` usa lista de adjacência, aceita
 pesos e é desenhada por `desenhar`:
 
 ```gandr
-#nível estruturas
+#nivel estruturas
 importar { Grafo } de estruturas;
 
 var g = novo Grafo<texto>();
@@ -109,7 +109,7 @@ g.adicionarAresta("A", "C", 1);
 g.adicionarAresta("C", "B", 2);
 g.adicionarAresta("B", "D", 5);
 desenhar(g);
-escreva(g.númeroDeVértices(), "vértices e", g.númeroDeArestas(), "arestas");
+escreva(g.numeroDeVertices(), "vértices e", g.numeroDeArestas(), "arestas");
 escreva("vizinhos de B:", g.vizinhos("B"), "peso C-B:", g.peso("C", "B"));
 ```
 
@@ -143,15 +143,15 @@ var mapa = [
     ".##...#F",
 ];
 
-função distância(): inteiro {
+funcao distancia(): inteiro {
     var linhas, colunas = tamanho(mapa), tamanho(mapa[0]);
     var dist = vetor(linhas, vetor(colunas, -1));
     var fila = [(0, 0)];
     dist[0][0] = 0;
-    var início = 0;
-    enquanto início < tamanho(fila) {
-        var atual = fila[início];
-        início += 1;
+    var inicio = 0;
+    enquanto inicio < tamanho(fila) {
+        var atual = fila[inicio];
+        inicio += 1;
         var l, c = atual.0, atual.1;
         se mapa[l][c] == `F` {
             retorna dist[l][c];
@@ -169,14 +169,14 @@ função distância(): inteiro {
     retorna -1;
 }
 
-escreva("menor caminho:", distância(), "passos");
+escreva("menor caminho:", distancia(), "passos");
 ```
 
 ```saida
 menor caminho: 12 passos
 ```
 
-O vetor `fila` com o índice `início` funciona como fila: entra no fim, sai do
+O vetor `fila` com o índice `inicio` funciona como fila: entra no fim, sai do
 começo, sem custo de remover.
 
 ## 29.4 Busca em profundidade
@@ -198,11 +198,11 @@ var g = {
 var visitados: conjunto<texto> = conjunto([]);
 var ordem: texto[] = [];
 
-função visitar(v: texto) {
+funcao visitar(v: texto) {
     visitados.adicionar(v);
     ordem.adicionar(v);
     para cada w em g[v] {
-        se não visitados.contém(w) {
+        se nao visitados.contem(w) {
             visitar(w);
         }
     }
@@ -230,22 +230,22 @@ um vizinho, atualiza o vizinho. Com uma fila de prioridade, custa
 O((V + E) log V).
 
 ```gandr
-#nível estruturas
-importar matemática;
+#nivel estruturas
+importar matematica;
 importar { Grafo, FilaDePrioridade } de estruturas;
 
-função menoresDistâncias(g: Grafo<texto>, origem: texto): dicionário<texto, real> {
-    var dist: dicionário<texto, real> = {};
-    para cada v em g.vértices() {
-        dist[v] = matemática.infinito;
+funcao menoresDistancias(g: Grafo<texto>, origem: texto): dicionario<texto, real> {
+    var dist: dicionario<texto, real> = {};
+    para cada v em g.vertices() {
+        dist[v] = matematica.infinito;
     }
     dist[origem] = 0;
     var fila = novo FilaDePrioridade<texto>();
     fila.enfileirar(origem, 0);
     var fechados: conjunto<texto> = conjunto([]);
-    enquanto não fila.vazio() {
+    enquanto nao fila.vazio() {
         var u = fila.desenfileirar();
-        se fechados.contém(u) {
+        se fechados.contem(u) {
             continua;
         }
         fechados.adicionar(u);
@@ -266,7 +266,7 @@ mapa.adicionarAresta("Goiana", "João Pessoa", 60);
 mapa.adicionarAresta("Caruaru", "Campina Grande", 150);
 mapa.adicionarAresta("João Pessoa", "Campina Grande", 125);
 mapa.adicionarAresta("Recife", "João Pessoa", 120);
-para cada (cidade, d) em menoresDistâncias(mapa, "Recife") {
+para cada (cidade, d) em menoresDistancias(mapa, "Recife") {
     escreva(cidade, d);
 }
 ```
@@ -279,7 +279,7 @@ João Pessoa 120.0
 Campina Grande 245.0
 ```
 
-O módulo `algoritmos` traz `dijkstra`, `caminhoMínimo` (que devolve o
+O módulo `algoritmos` traz `dijkstra`, `caminhoMinimo` (que devolve o
 caminho), `bellmanFord` (aceita pesos negativos) e `floydWarshall` (todas as
 distâncias de uma vez).
 
@@ -295,9 +295,9 @@ que conecta todos os prédios. O algoritmo de **Kruskal** percorre as arestas
 da mais leve para a mais pesada e aceita cada uma que não fecha ciclo.
 
 ```gandr
-#nível estruturas
+#nivel estruturas
 importar { Grafo } de estruturas;
-importar { ordenaçãoTopológica, kruskal, pesoTotal, caminhoMínimo } de algoritmos;
+importar { ordenacaoTopologica, kruskal, pesoTotal, caminhoMinimo } de algoritmos;
 
 var curso = novo Grafo<texto>(verdadeiro);
 curso.adicionarAresta("Algoritmos 1", "Algoritmos 2");
@@ -305,7 +305,7 @@ curso.adicionarAresta("Algoritmos 2", "Estruturas de Dados");
 curso.adicionarAresta("Algoritmos 1", "POO");
 curso.adicionarAresta("POO", "Estruturas de Dados");
 curso.adicionarAresta("Matemática Discreta", "Estruturas de Dados");
-escreva(ordenaçãoTopológica(curso));
+escreva(ordenacaoTopologica(curso));
 
 var rede = novo Grafo<texto>();
 rede.adicionarAresta("A", "B", 4);
@@ -313,9 +313,9 @@ rede.adicionarAresta("A", "C", 1);
 rede.adicionarAresta("B", "C", 2);
 rede.adicionarAresta("B", "D", 5);
 rede.adicionarAresta("C", "D", 8);
-var árvore = kruskal(rede);
-escreva(árvore, "custo", pesoTotal(árvore));
-escreva(caminhoMínimo(rede, "A", "D"));
+var arvore = kruskal(rede);
+escreva(arvore, "custo", pesoTotal(arvore));
+escreva(caminhoMinimo(rede, "A", "D"));
 ```
 
 ```saida
@@ -338,7 +338,7 @@ var mapa = [
     "....#",
 ].mapear((linha) => linha.caracteres());
 
-função apagar(l: inteiro, c: inteiro) {
+funcao apagar(l: inteiro, c: inteiro) {
     se l < 0 ou l >= tamanho(mapa) ou c < 0 ou c >= tamanho(mapa[0]) {
         retorna;
     }

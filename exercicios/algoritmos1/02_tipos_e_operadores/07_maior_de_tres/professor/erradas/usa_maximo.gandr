@@ -1,6 +1,6 @@
-// espera: usa função proibida: `máximo` (linha 5)
+// espera: usa função proibida: `maximo` (linha 5)
 var a = leia.inteiro();
 var b = leia.inteiro();
 var c = leia.inteiro();
-var maior = máximo(a, b, c);
+var maior = maximo(a, b, c);
 escreva(maior);

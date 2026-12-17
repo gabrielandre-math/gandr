@@ -230,7 +230,7 @@ desenho na página (`desenhos.js`).
 um trecho da saída que também existe como imagem. O texto continua na saída
 (para copiar, para leitores de tela e para os testes de exercício, que
 comparam só o texto), e a página mostra a imagem no lugar dele. Produzem
-figuras o `desenhar` e o `mostrar()` dos módulos `gráfico` (tartaruga, tela e
+figuras o `desenhar` e o `mostrar()` dos módulos `grafico` (tartaruga, tela e
 gráficos de dados) e `imagens`; qualquer saída gráfica nova usa o mesmo
 formato:
 
@@ -258,7 +258,7 @@ titulo, forma, texto, cena}]`, com a `cena` já disposta em pixels (`largura`,
 `legenda`). O painel mostra as estruturas acima do montão, em cores do tema,
 destaca a que mudou desde o passo anterior e troca para o desenho em texto
 com um clique. Os destaques de `destacar` aparecem no rastro; os do método
-`destaques()` só nos desenhos de `desenhar` e de `memória()`, porque o rastro
+`destaques()` só nos desenhos de `desenhar` e de `memoria()`, porque o rastro
 não roda código do aluno.
 
 ## Exemplos
@@ -268,8 +268,8 @@ agrupados por nível. O catálogo, com títulos, entrada pronta e exemplos de
 vários arquivos (que abrem como projeto), fica em `web/exemplos.js`. O
 `montar.sh` copia todos os `.gandr` de `exemplos/` (menos os exercícios e os
 que usam pacotes, em `exemplos/pacotes` e `exemplos/web`, que o editor ainda
-não resolve) com as subpastas e gera `dist/exemplos/indice.txt`, uma linha `caminho<TAB>nível` por
-programa, lida da diretiva `#nível`. Um programa novo que o catálogo não cita
+não resolve) com as subpastas e gera `dist/exemplos/indice.txt`, uma linha `caminho<TAB>nivel` por
+programa, lida da diretiva `#nivel`. Um programa novo que o catálogo não cita
 entra no grupo do seu nível com o nome do arquivo como título (é assim que
 as doze aulas de `exemplos/estruturas` formam o grupo Estruturas de dados);
 sem diretiva, vai para Outros. Os testes em `web/testes`
@@ -340,7 +340,7 @@ arquivo, com o nome completo de cada teste (grupos incluídos), a mensagem de
 quem falhou, um link para a linha e o que o teste escreveu. Dá para rodar
 todos, só o arquivo de testes aberto e filtrar pelo nome do teste.
 
-- `afirmar.saída("outro.gandr", entrada, esperado)` roda outro arquivo do
+- `afirmar.saida("outro.gandr", entrada, esperado)` roda outro arquivo do
   projeto; o caminho é relativo à pasta do arquivo de testes, como no disco.
 - Cada teste tem limite de 10 milhões de instruções; o botão Parar interrompe
   tudo (os testes rodam no mesmo trabalhador da execução).
@@ -378,7 +378,7 @@ seção rola até ela, e a seção visível fica marcada enquanto você rola. "V
 ao padrão" e "Pronto" ficam num rodapé fixo. Abaixo de 720 px as seções viram
 uma linha em cima do conteúdo. A janela traz o tamanho da letra (do código, da
 saída e do terminal, de 11 a 24 px), o nível dos arquivos e projetos novos (a
-diretiva `#nível` que eles já trazem), se o programa pergunta na Saída quando o
+diretiva `#nivel` que eles já trazem), se o programa pergunta na Saída quando o
 campo de entrada acaba, se o campo de entrada aparece embaixo do editor e se o
 editor abre no último painel usado. As mudanças valem na hora e ficam em
 `localStorage` na chave `gandr.preferencias`, junto com o último painel usado e
@@ -420,7 +420,7 @@ Um exercício é um arquivo JSON neste formato:
 ```
 
 - `enunciado` aceita um Markdown simples: títulos com `#`, parágrafos, listas,
-  blocos de código, citações, `código`, **negrito** e *itálico*. HTML escrito no
+  blocos de código, citações, `codigo`, **negrito** e *itálico*. HTML escrito no
   enunciado aparece como texto, nunca é interpretado.
 - `arquivo_inicial` é o código que o aluno recebe no editor.
 - `funcoes_proibidas` lista nomes de funções que o aluno não deve chamar. O
@@ -474,7 +474,7 @@ que o aluno não conhece, rode a resposta recebida com os seus próprios testes.
 
 Quando o editor é aberto por uma atividade das turmas do Gandr (`gandr turmas
 servir`, guia em [`docs/turmas.md`](../docs/turmas.md)), o endereço traz
-`?atividade=<número>` e o botão "Baixar resposta" vira **Entregar**: a
+`?atividade=<numero>` e o botão "Baixar resposta" vira **Entregar**: a
 resposta vai direto para o servidor, que corrige e mostra na aba Exercício a
 nota, os testes ocultos que passaram, a melhor nota e as tentativas que
 restam. A aba também mostra a turma, o prazo e a nota máxima.
@@ -535,7 +535,7 @@ de graça: autocompletar, várias seleções, minimapa e busca com substituiçã
   Exporte como `.zip` ou `.json` para guardar uma cópia.
 - O módulo `arquivos` sempre falha com `ErroDeArquivo` (não há disco), e
   `sistema` informa a plataforma do WebAssembly. Pelo mesmo motivo, `salvar` e
-  `ler` dos módulos `imagens`, `gráfico` e `dados` falham; use `mostrar()` ou
+  `ler` dos módulos `imagens`, `grafico` e `dados` falham; use `mostrar()` ou
   `paraSvg()` para ver os desenhos.
 - O módulo `rede` é recusado com E3064, como no ambiente isolado do corretor, e
   `importar` de um pacote (`importar { x } de "pacote"`) ainda não funciona no

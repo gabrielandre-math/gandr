@@ -7,7 +7,7 @@
 
 Ordenar e buscar são os problemas mais estudados da computação, e cada
 algoritmo ensina uma ideia diferente. Nos exercícios deste capítulo o
-professor costuma proibir `ordenar` e `buscaBinária` prontos, porque o
+professor costuma proibir `ordenar` e `buscaBinaria` prontos, porque o
 objetivo é escrever os seus.
 
 ## 12.1 Busca linear
@@ -16,7 +16,7 @@ Percorrer o vetor do começo ao fim até achar o valor. Funciona com qualquer
 vetor, ordenado ou não, e no pior caso olha todos os `n` elementos.
 
 ```gandr
-função buscaLinear(v: inteiro[], alvo: inteiro): inteiro {
+funcao buscaLinear(v: inteiro[], alvo: inteiro): inteiro {
     para i em 0..tamanho(v) {
         se v[i] == alvo {
             retorna i;
@@ -35,7 +35,7 @@ escreva(buscaLinear(v, 88), buscaLinear(v, 5));
 
 Devolver `-1` é uma convenção para "não achei". Outra opção, que o Gandr
 oferece, é devolver `inteiro?` (um inteiro **opcional**) e `nulo` quando não
-acha; os métodos `v.índice(x)` e `t.encontrar(x)` funcionam assim.
+acha; os métodos `v.indice(x)` e `t.encontrar(x)` funcionam assim.
 
 ## 12.2 Busca binária
 
@@ -46,15 +46,15 @@ elementos precisa de no máximo 20 comparações. O capítulo 11 mostrou a vers�
 recursiva; esta é a iterativa:
 
 ```gandr
-função buscaBinária(v: inteiro[], alvo: inteiro): inteiro {
+funcao buscaBinaria(v: inteiro[], alvo: inteiro): inteiro {
     var ini, fim = 0, tamanho(v) - 1;
     enquanto ini <= fim {
         var meio = (ini + fim) / 2;
         se v[meio] == alvo {
             retorna meio;
-        } senão se v[meio] < alvo {
+        } senao se v[meio] < alvo {
             ini = meio + 1;
-        } senão {
+        } senao {
             fim = meio - 1;
         }
     }
@@ -62,7 +62,7 @@ função buscaBinária(v: inteiro[], alvo: inteiro): inteiro {
 }
 
 var v = [3, 7, 19, 25, 42, 88, 91, 99];
-escreva(buscaBinária(v, 42), buscaBinária(v, 4));
+escreva(buscaBinaria(v, 42), buscaBinaria(v, 4));
 ```
 
 ```saida
@@ -73,7 +73,7 @@ escreva(buscaBinária(v, 42), buscaBinária(v, 4));
 vetor de 1000 elementos, procurando o último:
 
 ```gandr
-função buscaLinear(v: inteiro[], alvo: inteiro): inteiro {
+funcao buscaLinear(v: inteiro[], alvo: inteiro): inteiro {
     para i em 0..tamanho(v) {
         se v[i] == alvo {
             retorna i;
@@ -82,15 +82,15 @@ função buscaLinear(v: inteiro[], alvo: inteiro): inteiro {
     retorna -1;
 }
 
-função buscaBinária(v: inteiro[], alvo: inteiro): inteiro {
+funcao buscaBinaria(v: inteiro[], alvo: inteiro): inteiro {
     var ini, fim = 0, tamanho(v) - 1;
     enquanto ini <= fim {
         var meio = (ini + fim) / 2;
         se v[meio] == alvo {
             retorna meio;
-        } senão se v[meio] < alvo {
+        } senao se v[meio] < alvo {
             ini = meio + 1;
-        } senão {
+        } senao {
             fim = meio - 1;
         }
     }
@@ -101,11 +101,11 @@ var v = [2 * i para cada i em 0..1000];
 var linear = medir {
     buscaLinear(v, 1998);
 };
-var binária = medir {
-    buscaBinária(v, 1998);
+var binaria = medir {
+    buscaBinaria(v, 1998);
 };
-escreva("linear:", linear.comparações, "comparações");
-escreva("binária:", binária.comparações, "comparações");
+escreva("linear:", linear.comparacoes, "comparações");
+escreva("binária:", binaria.comparacoes, "comparações");
 ```
 
 ```saida
@@ -120,7 +120,7 @@ Depois da primeira passada, o maior elemento "borbulhou" até o fim; depois da
 segunda, o segundo maior; e assim por diante.
 
 ```gandr
-função bolha(v: inteiro[]) {
+funcao bolha(v: inteiro[]) {
     var n = tamanho(v);
     para i em 0..n - 1 {
         var trocou = falso;
@@ -131,7 +131,7 @@ função bolha(v: inteiro[]) {
             }
         }
         escreva("passada", i + 1, ":", v);
-        se não trocou {
+        se nao trocou {
             sustar;
         }
     }
@@ -157,7 +157,7 @@ troque com o da posição 1; e assim por diante. Faz sempre o mesmo número de
 comparações, mas no máximo `n - 1` trocas.
 
 ```gandr
-função seleção(v: inteiro[]) {
+funcao selecao(v: inteiro[]) {
     var n = tamanho(v);
     para i em 0..n - 1 {
         var menor = i;
@@ -173,7 +173,7 @@ função seleção(v: inteiro[]) {
 }
 
 var v = [29, 10, 14, 37, 13];
-seleção(v);
+selecao(v);
 escreva(v);
 ```
 
@@ -188,7 +188,7 @@ esquerda até o lugar dele entre os já ordenados. É rápida para vetores
 pequenos ou quase ordenados.
 
 ```gandr
-função inserção(v: inteiro[]) {
+funcao insercao(v: inteiro[]) {
     para i em 1..tamanho(v) {
         var atual = v[i];
         var j = i - 1;
@@ -201,7 +201,7 @@ função inserção(v: inteiro[]) {
 }
 
 var v = [12, 11, 13, 5, 6];
-inserção(v);
+insercao(v);
 escreva(v);
 ```
 
@@ -214,7 +214,7 @@ escreva(v);
 Com `medir`, cada método é rodado sobre uma cópia do mesmo vetor:
 
 ```gandr
-função bolha(v: inteiro[]) {
+funcao bolha(v: inteiro[]) {
     var n = tamanho(v);
     para i em 0..n - 1 {
         para j em 0..n - 1 - i {
@@ -225,7 +225,7 @@ função bolha(v: inteiro[]) {
     }
 }
 
-função seleção(v: inteiro[]) {
+funcao selecao(v: inteiro[]) {
     var n = tamanho(v);
     para i em 0..n - 1 {
         var menor = i;
@@ -240,7 +240,7 @@ função seleção(v: inteiro[]) {
     }
 }
 
-função inserção(v: inteiro[]) {
+funcao insercao(v: inteiro[]) {
     para i em 1..tamanho(v) {
         var atual = v[i];
         var j = i - 1;
@@ -258,14 +258,14 @@ var rb = medir {
     bolha(a);
 };
 var rs = medir {
-    seleção(b);
+    selecao(b);
 };
 var ri = medir {
-    inserção(c);
+    insercao(c);
 };
-escreva("bolha:   ", rb.comparações, "comparações,", rb.trocas, "trocas");
-escreva("seleção: ", rs.comparações, "comparações,", rs.trocas, "trocas");
-escreva("inserção:", ri.comparações, "comparações,", ri.atribuições, "atribuições");
+escreva("bolha:   ", rb.comparacoes, "comparações,", rb.trocas, "trocas");
+escreva("seleção: ", rs.comparacoes, "comparações,", rs.trocas, "trocas");
+escreva("inserção:", ri.comparacoes, "comparações,", ri.atribuicoes, "atribuições");
 ```
 
 ```saida
@@ -285,14 +285,14 @@ duas metades ordenadas, sempre pegando o menor dos dois primeiros. O custo
 cai para `n log n`.
 
 ```gandr
-função intercalar(a: inteiro[], b: inteiro[]): inteiro[] {
+funcao intercalar(a: inteiro[], b: inteiro[]): inteiro[] {
     var r: inteiro[] = [];
     var i, j = 0, 0;
     enquanto i < tamanho(a) e j < tamanho(b) {
         se a[i] <= b[j] {
             r.adicionar(a[i]);
             i += 1;
-        } senão {
+        } senao {
             r.adicionar(b[j]);
             j += 1;
         }
@@ -308,17 +308,17 @@ função intercalar(a: inteiro[], b: inteiro[]): inteiro[] {
     retorna r;
 }
 
-função ordenarPorIntercalação(v: inteiro[]): inteiro[] {
+funcao ordenarPorIntercalacao(v: inteiro[]): inteiro[] {
     se tamanho(v) <= 1 {
         retorna v;
     }
     var meio = tamanho(v) / 2;
-    var esquerda = ordenarPorIntercalação(v.fatiar(0, meio));
-    var direita = ordenarPorIntercalação(v.fatiar(meio, tamanho(v)));
+    var esquerda = ordenarPorIntercalacao(v.fatiar(0, meio));
+    var direita = ordenarPorIntercalacao(v.fatiar(meio, tamanho(v)));
     retorna intercalar(esquerda, direita);
 }
 
-escreva(ordenarPorIntercalação([38, 27, 43, 3, 9, 82, 10]));
+escreva(ordenarPorIntercalacao([38, 27, 43, 3, 9, 82, 10]));
 ```
 
 ```saida
@@ -334,11 +334,11 @@ escolhido (sempre o menor elemento, por exemplo, num vetor já ordenado) leva
 ao pior caso de `n²`.
 
 ```gandr
-função partição(v: inteiro[], ini: inteiro, fim: inteiro): inteiro {
-    var pivô = v[fim];
+funcao particao(v: inteiro[], ini: inteiro, fim: inteiro): inteiro {
+    var pivo = v[fim];
     var i = ini - 1;
     para j em ini..fim {
-        se v[j] <= pivô {
+        se v[j] <= pivo {
             i += 1;
             v[i], v[j] = v[j], v[i];
         }
@@ -347,16 +347,16 @@ função partição(v: inteiro[], ini: inteiro, fim: inteiro): inteiro {
     retorna i + 1;
 }
 
-função rápida(v: inteiro[], ini: inteiro, fim: inteiro) {
+funcao rapida(v: inteiro[], ini: inteiro, fim: inteiro) {
     se ini < fim {
-        var p = partição(v, ini, fim);
-        rápida(v, ini, p - 1);
-        rápida(v, p + 1, fim);
+        var p = particao(v, ini, fim);
+        rapida(v, ini, p - 1);
+        rapida(v, p + 1, fim);
     }
 }
 
 var v = [10, 80, 30, 90, 40, 50, 70];
-rápida(v, 0, tamanho(v) - 1);
+rapida(v, 0, tamanho(v) - 1);
 escreva(v);
 ```
 
@@ -373,7 +373,7 @@ diz o que comparar:
 ```gandr
 var nomes = ["Bruna", "ana", "Carlos", "bia"];
 escreva(ordenado(nomes));
-escreva(ordenado(nomes, chave: (n: texto) => n.minúsculo()));
+escreva(ordenado(nomes, chave: (n: texto) => n.minusculo()));
 var alunos = [("Ana", 8.5), ("Bia", 9.5), ("Caio", 7.0)];
 var porNota = ordenado(alunos, chave: (a: (texto, real)) => -a.1);
 escreva(porNota);
@@ -385,7 +385,7 @@ escreva(porNota);
 [("Bia", 9.5), ("Ana", 8.5), ("Caio", 7.0)]
 ```
 
-`(n: texto) => n.minúsculo()` é uma **função anônima**: uma função sem nome,
+`(n: texto) => n.minusculo()` é uma **função anônima**: uma função sem nome,
 escrita no lugar em que é usada. O capítulo 17 volta a elas.
 
 ## 12.10 Qual usar
@@ -400,7 +400,7 @@ escrita no lugar em que é usada. O capítulo 17 volta a elas.
 
 Um método é **estável** quando mantém a ordem original dos elementos iguais,
 o que importa ao ordenar por uma chave depois de outra. A partir de
-`#nível estruturas`, o módulo `algoritmos` traz todos esses métodos prontos e
+`#nivel estruturas`, o módulo `algoritmos` traz todos esses métodos prontos e
 instrumentados, com passo a passo desenhado (capítulo 29).
 
 ## Exercícios resolvidos
@@ -409,7 +409,7 @@ instrumentados, com passo a passo desenhado (capítulo 29).
 com inserção.
 
 ```gandr
-função inserçãoPorTamanho(v: texto[]) {
+funcao insercaoPorTamanho(v: texto[]) {
     para i em 1..tamanho(v) {
         var atual = v[i];
         var j = i - 1;
@@ -422,7 +422,7 @@ função inserçãoPorTamanho(v: texto[]) {
 }
 
 var palavras = ["algoritmo", "e", "dados", "de", "estrutura"];
-inserçãoPorTamanho(palavras);
+insercaoPorTamanho(palavras);
 escreva(palavras);
 ```
 
@@ -434,7 +434,7 @@ escreva(palavras);
 dos valores de um vetor de 15 elementos, e mostre o máximo.
 
 ```gandr
-função comparaçõesBinária(v: inteiro[], alvo: inteiro): inteiro {
+funcao comparacoesBinaria(v: inteiro[], alvo: inteiro): inteiro {
     var ini, fim = 0, tamanho(v) - 1;
     var contagem = 0;
     enquanto ini <= fim {
@@ -442,9 +442,9 @@ função comparaçõesBinária(v: inteiro[], alvo: inteiro): inteiro {
         contagem += 1;
         se v[meio] == alvo {
             retorna contagem;
-        } senão se v[meio] < alvo {
+        } senao se v[meio] < alvo {
             ini = meio + 1;
-        } senão {
+        } senao {
             fim = meio - 1;
         }
     }
@@ -452,9 +452,9 @@ função comparaçõesBinária(v: inteiro[], alvo: inteiro): inteiro {
 }
 
 var v = [i * 10 para cada i em 0..15];
-var custos = [comparaçõesBinária(v, x) para cada x em v];
+var custos = [comparacoesBinaria(v, x) para cada x em v];
 escreva(custos);
-escreva("máximo:", custos.máximo());
+escreva("máximo:", custos.maximo());
 ```
 
 ```saida

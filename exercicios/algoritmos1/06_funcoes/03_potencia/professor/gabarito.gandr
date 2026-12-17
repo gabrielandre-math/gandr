@@ -1,6 +1,6 @@
-função elevar(base: inteiro, expoente: inteiro): inteiro {
+funcao elevar(base: inteiro, expoente: inteiro): inteiro {
     var r = 1;
-    para i de 1 até expoente {
+    para i de 1 ate expoente {
         r *= base;
     }
     retorna r;

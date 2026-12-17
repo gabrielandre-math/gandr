@@ -1,11 +1,11 @@
-#nível poo
-módulo formas_base;
+#nivel poo
+modulo formas_base;
 
-exportar função área(lado: real): real {
+exportar funcao area(lado: real): real {
     retorna lado * lado;
 }
 
-exportar função perímetro(lado: real): real {
+exportar funcao perimetro(lado: real): real {
     retorna 4 * lado;
 }
 

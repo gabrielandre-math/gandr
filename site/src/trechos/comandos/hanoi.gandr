@@ -1,11 +1,11 @@
 // Torres de Hanói: cada chamada move n - 1 discos para fora do caminho.
-função hanói(n: inteiro, origem: texto, destino: texto, auxiliar: texto) {
+funcao hanoi(n: inteiro, origem: texto, destino: texto, auxiliar: texto) {
     se n == 0 {
         retorna;
     }
-    hanói(n - 1, origem, auxiliar, destino);
+    hanoi(n - 1, origem, auxiliar, destino);
     escreva("disco ${n}: ${origem} -> ${destino}");
-    hanói(n - 1, auxiliar, destino, origem);
+    hanoi(n - 1, auxiliar, destino, origem);
 }
 
-hanói(3, "A", "C", "B");
+hanoi(3, "A", "C", "B");

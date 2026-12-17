@@ -33,7 +33,7 @@ Uso:
                                      (comparações, trocas, acessos, passos, tempo)
         --semente <n>                números aleatórios repetíveis (mesma semente,
                                      mesma sequência)
-        --grafico <arquivo.svg>      grava o gráfico de cada `contar operações` em SVG
+        --grafico <arquivo.svg>      grava o gráfico de cada `contar operacoes` em SVG
         --permitir-ffi               deixa o programa chamar bibliotecas nativas
                                      (blocos `externo`; veja docs/compilacao.md)
         --sem-nativo                 tudo no interpretador, sem compilar as funções
@@ -444,7 +444,7 @@ fn cmd_executar(args: &[String]) -> ExitCode {
     if let Some(base) = &o.grafico {
         let contagens = gandr_cli::grafico::contagens_da_saida(&copia.borrow());
         if contagens.is_empty() {
-            eprintln!("aviso: o programa não usou `contar operações`; nenhum gráfico gravado");
+            eprintln!("aviso: o programa não usou `contar operacoes`; nenhum gráfico gravado");
         }
         for (k, c) in contagens.iter().enumerate() {
             let destino = gandr_cli::grafico::nome_do_arquivo(base, k);

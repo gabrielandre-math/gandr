@@ -250,7 +250,7 @@ impl Verificador<'_> {
                     ),
                 )
                 .em(d.span, "a árvore lê os filhos de cada nó")
-                .sugerindo("declare `esquerda` e `direita` (árvore binária) ou `filhos: Nó[]` (n-ária), ou diga os nomes com as opções `esquerda:`, `direita:` e `filhos:`");
+                .sugerindo("declare `esquerda` e `direita` (árvore binária) ou `filhos: No[]` (n-ária), ou diga os nomes com as opções `esquerda:`, `direita:` e `filhos:`");
                 self.erro(dd);
             }
         }

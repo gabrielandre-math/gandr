@@ -1,47 +1,47 @@
 // espera: saída diferente da esperada, na linha 1: esperava "3", veio "2"
-classe Nó {
+classe No {
     valor: inteiro;
-    próximo: Nó? = nulo;
+    proximo: No? = nulo;
 
     construtor(valor: inteiro) {
         isto.valor = valor;
     }
 }
 
-função daLinha(v: inteiro[]): Nó? {
-    var cabeça: Nó? = nulo;
+funcao daLinha(v: inteiro[]): No? {
+    var cabeca: No? = nulo;
     var i = tamanho(v) - 1;
     enquanto i >= 0 {
-        var n = novo Nó(v[i]);
-        n.próximo = cabeça;
-        cabeça = n;
+        var n = novo No(v[i]);
+        n.proximo = cabeca;
+        cabeca = n;
         i -= 1;
     }
-    retorna cabeça;
+    retorna cabeca;
 }
 
-função mostrar(cabeça: Nó?) {
+funcao mostrar(cabeca: No?) {
     var partes: texto[] = [];
-    var atual = cabeça;
-    enquanto var nó = atual {
-        partes.adicionar(texto(nó.valor));
-        atual = nó.próximo;
+    var atual = cabeca;
+    enquanto var no = atual {
+        partes.adicionar(texto(no.valor));
+        atual = no.proximo;
     }
     partes.adicionar("nulo");
     escreva(partes.juntar(" -> "));
 }
 
-função meio(cabeça: Nó): inteiro {
-    var lento = cabeça;
-    var rápido: Nó? = cabeça;
-    enquanto var r = rápido {
-        se var r2 = r.próximo {
-            rápido = r2.próximo;
-            se rápido == nulo {
+funcao meio(cabeca: No): inteiro {
+    var lento = cabeca;
+    var rapido: No? = cabeca;
+    enquanto var r = rapido {
+        se var r2 = r.proximo {
+            rapido = r2.proximo;
+            se rapido == nulo {
                 sustar;
             }
-            lento = lento.próximo!;
-        } senão {
+            lento = lento.proximo!;
+        } senao {
             sustar;
         }
     }

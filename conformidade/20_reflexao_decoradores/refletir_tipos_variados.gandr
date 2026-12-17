@@ -1,9 +1,9 @@
-#nível poo
+#nivel poo
 interface Voador { voar(); }
-enumeração Naipe { Copas, Espadas }
+enumeracao Naipe { Copas, Espadas }
 registro Carta { valor: inteiro, naipe: Naipe; }
-classe Pássaro implementa Voador { voar() { } }
-escreva(refletir(novo Pássaro()).tipo);
+classe Passaro implementa Voador { voar() { } }
+escreva(refletir(novo Passaro()).tipo);
 escreva(refletir(Carta(valor: 1, naipe: Naipe.Copas)).tipo);
 escreva(refletir(Naipe.Espadas).tipo);
-escreva(refletir(novo Pássaro()).pai);
+escreva(refletir(novo Passaro()).pai);

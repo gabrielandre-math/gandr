@@ -1,6 +1,6 @@
-#nível poo
+#nivel poo
 
-função dobro(x) {
+funcao dobro(x) {
     retorna x * 2;
 }
 escreva(dobro(2));

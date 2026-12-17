@@ -48,7 +48,7 @@ A **multiplicidade** fica na ponta da linha: `1`, `0..1` (um campo opcional,
 Este programa tem uma interface, uma classe abstrata e uma classe concreta:
 
 ```gandr
-interface Pagável {
+interface Pagavel {
     valor(): real;
 }
 
@@ -59,30 +59,30 @@ classe abstrata Pessoa {
         isto.nome = nome;
     }
 
-    abstrato descrição(): texto;
+    abstrato descricao(): texto;
 }
 
-classe Funcionário herda Pessoa implementa Pagável {
-    privado salário: real;
+classe Funcionario herda Pessoa implementa Pagavel {
+    privado salario: real;
     dependentes: Pessoa[] = [];
 
-    construtor(nome: texto, salário: real) {
+    construtor(nome: texto, salario: real) {
         super.construtor(nome);
-        isto.salário = salário;
+        isto.salario = salario;
     }
 
     @sobrescreve
-    descrição(): texto {
+    descricao(): texto {
         retorna isto.nome + " (funcionário)";
     }
 
     valor(): real {
-        retorna isto.salário;
+        retorna isto.salario;
     }
 }
 
-var f = novo Funcionário("Ana", 5000);
-escreva(f.descrição(), f.valor());
+var f = novo Funcionario("Ana", 5000);
+escreva(f.descricao(), f.valor());
 ```
 
 ```saida
@@ -122,9 +122,9 @@ classDiagram
     Funcionario o-- "*" Pessoa : dependentes
 ```
 
-Repare no que o Gandr deduziu sozinho: `nome` é protegido (`#`), `salário` é
-privado (`-`), `descrição` é abstrato na mãe, `Funcionário` herda de `Pessoa`
-e implementa `Pagável`, e o campo `dependentes: Pessoa[]` virou uma agregação
+Repare no que o Gandr deduziu sozinho: `nome` é protegido (`#`), `salario` é
+privado (`-`), `descricao` é abstrato na mãe, `Funcionario` herda de `Pessoa`
+e implementa `Pagavel`, e o campo `dependentes: Pessoa[]` virou uma agregação
 com multiplicidade `*`. Outros formatos:
 
 ```
@@ -141,7 +141,7 @@ O caminho inverso é um bom exercício de projeto: desenhe as classes no papel,
 com as relações, e só depois escreva o código. Algumas traduções diretas:
 
 - uma linha com `*` na ponta vira um campo vetor (`itens: Item[] = []`);
-- `0..1` vira um campo opcional (`gerente: Funcionário? = nulo`);
+- `0..1` vira um campo opcional (`gerente: Funcionario? = nulo`);
 - composição costuma significar que o todo cria as partes no construtor e
   não as entrega para fora;
 - um estereótipo `<<interface>>` vira `interface`, e o triângulo tracejado,
@@ -149,14 +149,14 @@ com as relações, e só depois escreva o código. Algumas traduções diretas:
 
 ## 23.6 Fluxogramas
 
-`gandr diagrama fluxo programa.gandr função` desenha o fluxograma de uma
+`gandr diagrama fluxo programa.gandr funcao` desenha o fluxograma de uma
 função, com decisões em losangos e caminhos rotulados:
 
 ```gandr
-função classificar(nota: real): texto {
+funcao classificar(nota: real): texto {
     se nota >= 7 {
         retorna "aprovado";
-    } senão se nota >= 5 {
+    } senao se nota >= 5 {
         retorna "final";
     }
     retorna "reprovado";
@@ -294,11 +294,11 @@ autor; um `Exemplar` é de um livro e pode estar emprestado a um `Leitor`; a
 
 ```gandr
 classe Livro {
-    título: texto;
+    titulo: texto;
     autor: texto;
 
-    construtor(título: texto, autor: texto) {
-        isto.título = título;
+    construtor(titulo: texto, autor: texto) {
+        isto.titulo = titulo;
         isto.autor = autor;
     }
 }
@@ -319,7 +319,7 @@ classe Exemplar {
         isto.livro = livro;
     }
 
-    disponível(): lógico {
+    disponivel(): logico {
         retorna isto.emprestadoA == nulo;
     }
 }
@@ -327,16 +327,16 @@ classe Exemplar {
 classe Biblioteca {
     exemplares: Exemplar[] = [];
 
-    adicionar(livro: Livro, cópias: inteiro) {
-        para i em 0..cópias {
+    adicionar(livro: Livro, copias: inteiro) {
+        para i em 0..copias {
             isto.exemplares.adicionar(novo Exemplar(livro));
         }
     }
 
-    disponíveis(título: texto): inteiro {
+    disponiveis(titulo: texto): inteiro {
         var n = 0;
         para cada ex em isto.exemplares {
-            se ex.livro.título == título e ex.disponível() {
+            se ex.livro.titulo == titulo e ex.disponivel() {
                 n += 1;
             }
         }
@@ -347,7 +347,7 @@ classe Biblioteca {
 var b = novo Biblioteca();
 b.adicionar(novo Livro("Dom Casmurro", "Machado de Assis"), 2);
 b.exemplares[0].emprestadoA = novo Leitor("Ana");
-escreva(b.disponíveis("Dom Casmurro"));
+escreva(b.disponiveis("Dom Casmurro"));
 ```
 
 ```saida

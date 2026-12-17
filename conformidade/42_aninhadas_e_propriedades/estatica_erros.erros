@@ -5,13 +5,13 @@ erro[E2035]: a classe estática `Util` não tem construtor
   |     ^^^^^^^^^^ construtor numa classe estática
   |
   = explicação: uma classe estática não cria objetos; prepare os campos com valores iniciais
-  = sugestão: tire o construtor, ou tire `estático` da classe
+  = sugestão: tire o construtor, ou tire `estatico` da classe
   = saiba mais: gandr explicar E2035
 
 erro[E2032]: a classe estática `Rotulo` não implementa interfaces
   --> estatica_erros.gandr:10:35
    |
-10 | estático classe Rotulo implementa Nomeado {
+10 | estatico classe Rotulo implementa Nomeado {
    |                                   ^^^^^^^ interface numa classe estática
    |
    = explicação: interfaces descrevem objetos, e uma classe estática não cria objetos
@@ -20,7 +20,7 @@ erro[E2032]: a classe estática `Rotulo` não implementa interfaces
 erro[E2032]: `Util` é estática e não pode ser herdada
   --> estatica_erros.gandr:14:20
    |
- 5 | estático classe Util {
+ 5 | estatico classe Util {
    |                 ---- declarada aqui
 ...
 14 | classe Filha herda Util { }

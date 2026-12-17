@@ -42,9 +42,9 @@ Uma enumeração lista os valores possíveis de um tipo. Nada fora da lista é
 aceito.
 
 ```gandr
-enumeração Naipe { Copas, Espadas, Ouros, Paus }
+enumeracao Naipe { Copas, Espadas, Ouros, Paus }
 
-função cor(n: Naipe): texto {
+funcao cor(n: Naipe): texto {
     escolha n {
         caso Naipe.Copas, Naipe.Ouros: retorna "vermelho";
         caso Naipe.Espadas, Naipe.Paus: retorna "preto";
@@ -64,23 +64,23 @@ Cada variante pode carregar os seus próprios campos. O `escolha` separa as
 variantes e já dá nome aos campos.
 
 ```gandr
-enumeração Forma {
-    Círculo(raio: real),
-    Retângulo(largura: real, altura: real),
+enumeracao Forma {
+    Circulo(raio: real),
+    Retangulo(largura: real, altura: real),
     Ponto
 }
 
-função área(f: Forma): real {
+funcao area(f: Forma): real {
     escolha f {
-        caso Círculo(r): retorna 3.14159 * r * r;
-        caso Retângulo(l, a): retorna l * a;
+        caso Circulo(r): retorna 3.14159 * r * r;
+        caso Retangulo(l, a): retorna l * a;
         caso Ponto: retorna 0;
     }
 }
 
-var formas = [Forma.Círculo(raio: 1), Forma.Retângulo(largura: 2, altura: 3), Forma.Ponto];
+var formas = [Forma.Circulo(raio: 1), Forma.Retangulo(largura: 2, altura: 3), Forma.Ponto];
 para cada f em formas {
-    escreva(f, "->", área(f));
+    escreva(f, "->", area(f));
 }
 ```
 
@@ -123,16 +123,16 @@ erro[E2008]: os campos de um registro não mudam (`x`)
 Esquecer uma variante no `escolha`:
 
 ```gandr erro
-enumeração Sinal { Verde, Amarelo, Vermelho }
+enumeracao Sinal { Verde, Amarelo, Vermelho }
 
-função ação(s: Sinal): texto {
+funcao acao(s: Sinal): texto {
     escolha s {
         caso Sinal.Verde: retorna "siga";
         caso Sinal.Vermelho: retorna "pare";
     }
 }
 
-escreva(ação(Sinal.Verde));
+escreva(acao(Sinal.Verde));
 ```
 
 ```erro

@@ -27,10 +27,10 @@ inteiro entre 0 e `m - 1`, onde `m` é o número de posições (os **baldes**).
 Para textos, a escolha clássica trata a palavra como um número na base 31:
 
 ```gandr
-função espalhar(s: texto, m: inteiro): inteiro {
+funcao espalhar(s: texto, m: inteiro): inteiro {
     var h = 0;
     para cada c em s {
-        h = (h * 31 + c.código()) % m;
+        h = (h * 31 + c.codigo()) % m;
     }
     retorna h;
 }
@@ -76,7 +76,7 @@ classe Tabela {
     balde(chave: texto): inteiro {
         var h = 0;
         para cada c em chave {
-            h = (h * 31 + c.código()) % tamanho(isto.baldes);
+            h = (h * 31 + c.codigo()) % tamanho(isto.baldes);
         }
         retorna h;
     }
@@ -153,7 +153,7 @@ O módulo `estruturas` traz as duas versões, `TabelaHash` e
 `TabelaHashAberta`, com a mesma interface e com um contador de colisões:
 
 ```gandr
-#nível estruturas
+#nivel estruturas
 importar { TabelaHash, TabelaHashAberta } de estruturas;
 
 var enc = novo TabelaHash<texto, inteiro>(5);
@@ -163,9 +163,9 @@ para cada (i, nome) em ["ana", "bia", "caio", "davi", "eva", "fábio"].enumerar(
     abe[nome] = i;
 }
 desenhar(enc);
-escreva("encadeamento:", enc.colisões, "colisões");
-escreva("aberto:", abe.colisões, "colisões");
-escreva(abe["eva"], abe.contém("gil"));
+escreva("encadeamento:", enc.colisoes, "colisões");
+escreva("aberto:", abe.colisoes, "colisões");
+escreva(abe["eva"], abe.contem("gil"));
 ```
 
 ```saida
@@ -197,24 +197,24 @@ aberto: 4 colisões
 
 ## 28.6 O dicionário da linguagem
 
-O `dicionário` de Gandr já é uma tabela hash, com chaves de texto, números,
+O `dicionario` de Gandr já é uma tabela hash, com chaves de texto, números,
 lógicos e tuplas. No dia a dia, use-o; escrever a sua tabela serve para
 entender o que acontece por dentro e por que `d[chave]` não fica mais lento
 quando o dicionário cresce:
 
 ```gandr
 var vetores = {100: [0], 1000: [0], 10000: [0]};
-var dicionários: dicionário<inteiro, dicionário<inteiro, lógico>> = {};
+var dicionarios: dicionario<inteiro, dicionario<inteiro, logico>> = {};
 para cada n em [100, 1000, 10000] {
     vetores[n] = [i para cada i em 0..n];
-    var d: dicionário<inteiro, lógico> = {};
+    var d: dicionario<inteiro, logico> = {};
     para i em 0..n {
         d[i] = verdadeiro;
     }
-    dicionários[n] = d;
+    dicionarios[n] = d;
 }
 
-função buscaLinear(v: inteiro[], x: inteiro): lógico {
+funcao buscaLinear(v: inteiro[], x: inteiro): logico {
     para cada y em v {
         se y == x {
             retorna verdadeiro;
@@ -223,11 +223,11 @@ função buscaLinear(v: inteiro[], x: inteiro): lógico {
     retorna falso;
 }
 
-contar operações(n) para n em [100, 1000, 10000] {
+contar operacoes(n) para n em [100, 1000, 10000] {
     buscaLinear(vetores[n], n - 1);
 }
-contar operações(n) para n em [100, 1000, 10000] {
-    dicionários[n].contém(n - 1);
+contar operacoes(n) para n em [100, 1000, 10000] {
+    dicionarios[n].contem(n - 1);
 }
 ```
 
@@ -253,7 +253,7 @@ frequentes.
 
 ```gandr
 var frase = "o rato roeu a roupa do rei de roma e o rei riu do rato";
-var freq: dicionário<texto, inteiro> = {};
+var freq: dicionario<texto, inteiro> = {};
 para cada p em frase.dividir(" ") {
     freq[p] = freq.obter(p, 0) + 1;
 }
@@ -277,10 +277,10 @@ entre empatados vale a ordem da primeira aparição.
 um conjunto dos números já vistos.
 
 ```gandr
-função doisSomam(v: inteiro[], alvo: inteiro): lógico {
+funcao doisSomam(v: inteiro[], alvo: inteiro): logico {
     var vistos: conjunto<inteiro> = conjunto([]);
     para cada x em v {
-        se vistos.contém(alvo - x) {
+        se vistos.contem(alvo - x) {
             retorna verdadeiro;
         }
         vistos.adicionar(x);
@@ -319,4 +319,4 @@ Exercícios com correção automática: `exercicios/estruturas/28_tabelas_hash`.
   endereçamento aberto (sondar o próximo balde).
 - O fator de carga α = n / m precisa ficar limitado; a tabela dobra quando ele
   passa do limite, com custo amortizado O(1).
-- O `dicionário` e o `conjunto` da linguagem já são tabelas hash.
+- O `dicionario` e o `conjunto` da linguagem já são tabelas hash.

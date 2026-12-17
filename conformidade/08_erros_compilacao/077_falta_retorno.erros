@@ -5,6 +5,6 @@ erro[E2017]: a função `sinal` pode terminar sem devolver texto
   | ^ a função pode chegar aqui sem `retorna`
   |
   = explicação: todo caminho de uma função que devolve valor precisa terminar num `retorna`
-  = sugestão: acrescente um `retorna` no fim ou um `senão` que também retorne
+  = sugestão: acrescente um `retorna` no fim ou um `senao` que também retorne
   = saiba mais: gandr explicar E2017
 

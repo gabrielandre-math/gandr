@@ -1,18 +1,18 @@
 aviso[W0101]: a variável `a` nunca é usada
  --> abstrata_intermediaria_instanciar.gandr:7:5
   |
-7 | var a = novo Automóvel();
+7 | var a = novo Automovel();
   |     ^ declarada aqui
   |
   = sugestão: se for proposital, comece o nome com _
   = saiba mais: gandr explicar W0101
 
-erro[E2035]: a classe `Automóvel` é abstrata e não cria objetos
+erro[E2035]: a classe `Automovel` é abstrata e não cria objetos
  --> abstrata_intermediaria_instanciar.gandr:7:14
   |
-7 | var a = novo Automóvel();
+7 | var a = novo Automovel();
   |              ^^^^^^^^^ criação inválida
   |
-  = sugestão: crie um objeto de uma classe que herda de `Automóvel`
+  = sugestão: crie um objeto de uma classe que herda de `Automovel`
   = saiba mais: gandr explicar E2035
 

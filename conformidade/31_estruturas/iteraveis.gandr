@@ -1,22 +1,22 @@
-#nível estruturas
+#nivel estruturas
 // Toda estrutura se percorre com `para` e tem `tamanho()`, `vazio()` e `paraTexto()`.
-importar { Pilha, Fila, Deque, ListaLigada, Heap, ÁrvoreAVL, TabelaHash, Trie } de estruturas;
+importar { Pilha, Fila, Deque, ListaLigada, Heap, ArvoreAVL, TabelaHash, Trie } de estruturas;
 
 var p = novo Pilha<inteiro>();
 var f = novo Fila<inteiro>();
 var d = novo Deque<inteiro>();
 var l = novo ListaLigada<inteiro>();
 var h = novo Heap<inteiro>();
-var a = novo ÁrvoreAVL<inteiro>();
+var a = novo ArvoreAVL<inteiro>();
 para x em [3, 1, 2] {
     p.empilhar(x);
     f.enfileirar(x);
-    d.inserirNoInício(x);
+    d.inserirNoInicio(x);
     l.adicionar(x);
     h.inserir(x);
     a.inserir(x);
 }
-função juntar(it: Iterável<inteiro>): texto {
+funcao juntar(it: Iteravel<inteiro>): texto {
     var s = "";
     para x em it { s += texto(x); }
     retorna s;

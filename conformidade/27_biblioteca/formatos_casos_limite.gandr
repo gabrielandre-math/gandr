@@ -1,22 +1,22 @@
 // CSV, YAML e TOML: casos de borda e as mensagens de erro de cada formato.
 importar formatos;
-função yaml(t: texto) {
+funcao yaml(t: texto) {
     tente {
         escreva(formatos.lerYaml(t));
     } pegue (erro: Erro) {
         escreva(erro.mensagem);
     }
 }
-função toml(t: texto) {
+funcao toml(t: texto) {
     tente {
         escreva(formatos.lerToml(t));
     } pegue (erro: Erro) {
         escreva(erro.mensagem);
     }
 }
-função csv(t: texto) {
+funcao csv(t: texto) {
     tente {
-        escreva(formatos.lerCsv(t, cabeçalho: verdadeiro, números: verdadeiro));
+        escreva(formatos.lerCsv(t, cabecalho: verdadeiro, numeros: verdadeiro));
     } pegue (erro: Erro) {
         escreva(erro.mensagem);
     }
@@ -51,7 +51,7 @@ csv("a,b\n\"x\ny\",2.5\n");
 csv("a\n\"aberta");
 csv("x;y\r\n1;2\r\n");
 escreva(formatos.lerCsv("x;y\r\n1;2\r\n", separador: ";"));
-escreva(formatos.lerCsv("a,b\n\n1,2", números: verdadeiro));
+escreva(formatos.lerCsv("a,b\n\n1,2", numeros: verdadeiro));
 escreva(formatos.csv([{"a": 1, "b": nulo}, {"a": " x", "c": 3}]));
 escreva(formatos.csv([[1.5, verdadeiro, nulo, [1, 2], {"k": "v"}]]));
 tente {
@@ -64,7 +64,7 @@ tente {
 } pegue (erro: Erro) {
     escreva(erro.mensagem);
 }
-var d: dicionário<texto, qualquer> = {"nome": "a: b", "n": "1", "v": "sim", "vazio": "", "lista": [], "mapa": {}, "x-y": 1.0, "ç": [{"a": 1}, {"b": [1, 2]}], "q": "linha\num", "ctrl": "a\u{1}b"};
+var d: dicionario<texto, qualquer> = {"nome": "a: b", "n": "1", "v": "sim", "vazio": "", "lista": [], "mapa": {}, "x-y": 1.0, "ç": [{"a": 1}, {"b": [1, 2]}], "q": "linha\num", "ctrl": "a\u{1}b"};
 escreva(formatos.yaml(d));
 escreva(formatos.json(d));
 tente {
@@ -72,10 +72,10 @@ tente {
 } pegue (erro: Erro) {
     escreva(erro.mensagem);
 }
-var d2: dicionário<texto, qualquer> = {"nulo": nulo, "t": {"a": 1, "b": {"c": "d"}}, "ts": [{"x": 1}, {"x": 2}], "e": 1.0};
+var d2: dicionario<texto, qualquer> = {"nulo": nulo, "t": {"a": 1, "b": {"c": "d"}}, "ts": [{"x": 1}, {"x": 2}], "e": 1.0};
 escreva(formatos.toml(d2));
 tente {
-    var d3: dicionário<texto, qualquer> = {"l": [1, nulo]};
+    var d3: dicionario<texto, qualquer> = {"l": [1, nulo]};
     escreva(formatos.toml(d3));
 } pegue (erro: Erro) {
     escreva(erro.mensagem);

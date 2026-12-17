@@ -7,7 +7,7 @@ var r: texto[] = [];
 para cada x em leia().dividir(" ").mapear(s => inteiro(s)) {
     se baixo.vazio() ou x <= baixo.topo() {
         baixo.inserir(x);
-    } senão {
+    } senao {
         cima.inserir(x);
     }
     r.adicionar(texto(baixo.topo()));

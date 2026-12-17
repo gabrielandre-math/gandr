@@ -31,7 +31,7 @@ arquivo_inicial = '''
 // escreva o seu programa aqui
 '''
 
-funcoes_proibidas = ["buscaBinária", "posição", "encontrar"]
+funcoes_proibidas = ["buscaBinaria", "posicao", "encontrar"]
 limite_passos = 300000
 
 [[teste]]

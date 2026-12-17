@@ -1,7 +1,7 @@
-classe Nó {
+classe No {
     valor: inteiro;
-    esquerda: Nó? = nulo;
-    direita: Nó? = nulo;
+    esquerda: No? = nulo;
+    direita: No? = nulo;
 
     construtor(valor: inteiro) {
         isto.valor = valor;
@@ -9,39 +9,39 @@ classe Nó {
 }
 
 classe Leitor {
-    privado símbolos: texto[];
+    privado simbolos: texto[];
     privado pos: inteiro = 0;
 
     construtor(linha: texto) {
-        isto.símbolos = linha.dividir(" ");
+        isto.simbolos = linha.dividir(" ");
     }
 
-    árvore(): Nó? {
-        var s = isto.símbolos[isto.pos];
+    arvore(): No? {
+        var s = isto.simbolos[isto.pos];
         isto.pos += 1;
         se s == "." {
             retorna nulo;
         }
-        var nó = novo Nó(inteiro(s));
-        nó.esquerda = isto.árvore();
-        nó.direita = isto.árvore();
-        retorna nó;
+        var no = novo No(inteiro(s));
+        no.esquerda = isto.arvore();
+        no.direita = isto.arvore();
+        retorna no;
     }
 }
 
-função éBusca(n: Nó?, mínimo: inteiro, máximo: inteiro): lógico {
-    se var nó = n {
-        se nó.valor <= mínimo ou nó.valor >= máximo {
+funcao eBusca(n: No?, minimo: inteiro, maximo: inteiro): logico {
+    se var no = n {
+        se no.valor <= minimo ou no.valor >= maximo {
             retorna falso;
         }
-        retorna éBusca(nó.esquerda, mínimo, nó.valor) e éBusca(nó.direita, nó.valor, máximo);
+        retorna eBusca(no.esquerda, minimo, no.valor) e eBusca(no.direita, no.valor, maximo);
     }
     retorna verdadeiro;
 }
 
 var linha = leia();
 enquanto linha != "fim" {
-    var árvore = novo Leitor(linha).árvore();
-    escreva(se éBusca(árvore, -1000000000, 1000000000) { "sim" } senão { "não" });
+    var arvore = novo Leitor(linha).arvore();
+    escreva(se eBusca(arvore, -1000000000, 1000000000) { "sim" } senao { "não" });
     linha = leia();
 }

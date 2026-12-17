@@ -1,18 +1,18 @@
-#nível estruturas
+#nivel estruturas
 // Lista ligada simples: nós com `valor` e `próximo`, a partir da `cabeça`.
 importar { ListaLigada } de estruturas;
 
 var l = novo ListaLigada<inteiro>();
-para i de 1 até 4 { l.inserirNoFim(i); }
-l.inserirNoInício(0);
+para i de 1 ate 4 { l.inserirNoFim(i); }
+l.inserirNoInicio(0);
 l.inserirEm(2, 9);
-escreva(l, l.tamanho(), l[2], l.obter(5), l.índiceDe(3), l.índiceDe(42));
-escreva(l.cabeça!.valor, l.cabeça!.próximo!.valor, l.cauda!.valor);
+escreva(l, l.tamanho(), l[2], l.obter(5), l.indiceDe(3), l.indiceDe(42));
+escreva(l.cabeca!.valor, l.cabeca!.proximo!.valor, l.cauda!.valor);
 l.inverter();
 escreva(l);
-escreva(l.removerDoInício(), l.removerDoFim(), l.removerEm(1), l.remover(9), l.remover(42), l);
+escreva(l.removerDoInicio(), l.removerDoFim(), l.removerEm(1), l.remover(9), l.remover(42), l);
 l[0] = 7;
-escreva(l.paraVetor(), l.primeiro(), l.último(), l.contém(7));
+escreva(l.paraVetor(), l.primeiro(), l.ultimo(), l.contem(7));
 var soma = 0;
 para x em l { soma += x; }
 escreva(soma);

@@ -6,7 +6,7 @@ cada um para o cache e grava a `pacote.trava` com as versões escolhidas, e
 o programa importa o pacote pelo nome:
 
 ```gandr
-importar { média, situação } de "boletim";
+importar { media, situacao } de "boletim";
 importar { conceito } de "boletim/conceitos";
 ```
 
@@ -41,8 +41,8 @@ texto-util = "^1.0"
 apoio = { caminho = "../apoio" }
 ```
 
-As chaves também valem com acento (`versão`, `descrição`, `licença`,
-`nível`, `dependências`), e `ponto_de_entrada` é sinônimo de `entrada`.
+As chaves também valem com acento (`versao`, `descricao`, `licença`,
+`nivel`, `dependências`), e `ponto_de_entrada` é sinônimo de `entrada`.
 O mesmo arquivo continua aceitando as seções da turma (`[turma]`,
 `[niveis.nome]`, `[testes]`): um `pacote.toml` pode ser ao mesmo tempo o da
 turma e o de um projeto com dependências.
@@ -100,17 +100,17 @@ a trava precisar mudar (para a integração contínua).
 | Comando | O que faz |
 |---|---|
 | `gandr pacote novo <nome>` | cria a pasta de um pacote |
-| `gandr pacote adicionar <nome>[@versão]` | declara e instala (`--git url` com `--etiqueta`, `--commit` ou `--ramo`; `--caminho pasta`; `--dev`) |
+| `gandr pacote adicionar <nome>[@versao]` | declara e instala (`--git url` com `--etiqueta`, `--commit` ou `--ramo`; `--caminho pasta`; `--dev`) |
 | `gandr pacote remover <nome>` | tira do `pacote.toml` e da trava |
 | `gandr pacote instalar [--congelado]` | baixa o que falta e grava a trava |
 | `gandr pacote atualizar [nomes]` | passa para as versões mais novas aceitas |
-| `gandr pacote árvore` | mostra as dependências em árvore |
+| `gandr pacote arvore` | mostra as dependências em árvore |
 | `gandr pacote buscar <termo>` | procura no registro pelo nome e pela descrição |
-| `gandr pacote empacotar` | confere o pacote e gera `alvo/pacote/<nome>-<versão>.tar.gz` e a entrada do índice |
-| `gandr pacote publicar [--registro endereço]` | publica a versão (veja abaixo) |
+| `gandr pacote empacotar` | confere o pacote e gera `alvo/pacote/<nome>-<versao>.tar.gz` e a entrada do índice |
+| `gandr pacote publicar [--registro endereco]` | publica a versão (veja abaixo) |
 
 `gandr pacotes ...` e os nomes sem acento (`arvore`) também valem. Sem
-versão, `adicionar` escolhe a mais nova do registro e grava `^versão`;
+versão, `adicionar` escolhe a mais nova do registro e grava `^versao`;
 `nome@1.2.0` também grava `^1.2.0`, e `nome@~1.2` grava o requisito como
 foi escrito.
 
@@ -152,7 +152,7 @@ arquivo = "arquivos/cores/cores-1.2.0.tar.gz"
 - `soma` é o SHA-256 do conteúdo do pacote: um tar sem compressão com os
   arquivos em ordem, sem dono, data nem permissões. Assim a soma não depende
   de quem empacotou nem de quando. `gandr pacote empacotar` calcula a soma e
-  escreve a entrada pronta em `alvo/pacote/<nome>-<versão>.indice.toml`.
+  escreve a entrada pronta em `alvo/pacote/<nome>-<versao>.indice.toml`.
 - `arquivo` aponta para o `.tar.gz` ou para uma pasta com os arquivos do
   pacote (útil para montar um registro à mão).
 - No lugar de `arquivo`, `git = "url"` e `etiqueta = "v1.2.0"` apontam para
@@ -194,7 +194,7 @@ e Git não podem ser publicadas) e que elas existem nele.
 
 ## O cache
 
-Os pacotes baixados ficam em `~/.gandr/pacotes/<nome>/<versão>/` (no
+Os pacotes baixados ficam em `~/.gandr/pacotes/<nome>/<versao>/` (no
 Windows, `%USERPROFILE%\.gandr\pacotes`), os repositórios Git em
 `~/.gandr/git/` e as cópias de registros Git em `~/.gandr/registros/`.
 `GANDR_CASA=/outra/pasta` troca a pasta inteira. O cache pode ser apagado a

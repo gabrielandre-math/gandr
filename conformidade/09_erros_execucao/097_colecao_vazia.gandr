@@ -1,2 +1,2 @@
 var notas: real[] = [];
-escreva("maior nota:", notas.máximo());
+escreva("maior nota:", notas.maximo());

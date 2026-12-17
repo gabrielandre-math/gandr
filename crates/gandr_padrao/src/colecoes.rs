@@ -94,7 +94,7 @@ pub(crate) fn extremo_com_chave(
     chave: &Valor,
     maior: bool,
 ) -> Resultado<Valor> {
-    let nome = if maior { "máximo" } else { "mínimo" };
+    let nome = if maior { "maximo" } else { "minimo" };
     let Some(primeiro) = itens.first() else {
         return Err(vazia(nome));
     };
@@ -307,7 +307,7 @@ fn real_na_base(x: f64, base: u32) -> String {
 
 pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
     Some(match nome {
-        "lógico" => |_, a| match arg(a, 0) {
+        "logico" => |_, a| match arg(a, 0) {
             Some(Valor::Logico(b)) => Ok(Valor::Logico(*b)),
             Some(Valor::Inteiro(n)) => Ok(Valor::Logico(*n != 0)),
             Some(Valor::Texto(t)) => {
@@ -336,7 +336,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             Some(v) => Err(tipo_errado("tupla() recebe um vetor", v)),
             None => Ok(Valor::tupla(Vec::new())),
         },
-        "dicionário" => |_, a| {
+        "dicionario" => |_, a| {
             let mut d = Dic::default();
             match arg(a, 0) {
                 None => {}
@@ -380,14 +380,12 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             *v.borrow_mut() = itens;
             r.map(|_| Valor::Vetor(v))
         },
-        "encontrar" | "primeiroEmCondição" => {
+        "encontrar" | "primeiroEmCondicao" => {
             |vm, a| encontrar(vm, &funcao(a, 0), &funcao(a, 1), false, false)
         }
-        "encontrarÍndice" => |vm, a| encontrar(vm, &funcao(a, 0), &funcao(a, 1), false, true),
-        "encontrarÚltimo" => |vm, a| encontrar(vm, &funcao(a, 0), &funcao(a, 1), true, false),
-        "encontrarÚltimoÍndice" => {
-            |vm, a| encontrar(vm, &funcao(a, 0), &funcao(a, 1), true, true)
-        }
+        "encontrarIndice" => |vm, a| encontrar(vm, &funcao(a, 0), &funcao(a, 1), false, true),
+        "encontrarUltimo" => |vm, a| encontrar(vm, &funcao(a, 0), &funcao(a, 1), true, false),
+        "encontrarUltimoIndice" => |vm, a| encontrar(vm, &funcao(a, 0), &funcao(a, 1), true, true),
         "paraCada" => |vm, a| para_cada(vm, &funcao(a, 0), &funcao(a, 1)),
         "inverter" => |_, a| match arg(a, 0) {
             Some(Valor::Vetor(v)) => Ok(Valor::vetor(v.borrow().iter().rev().cloned().collect())),
@@ -407,7 +405,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             }
             Ok(Valor::vetor(r))
         },
-        "todosEmCondição" => |vm, a| {
+        "todosEmCondicao" => |vm, a| {
             let itens = vetor(a, 0)?.borrow().to_vec();
             let f = funcao(a, 1);
             for x in &itens {
@@ -417,7 +415,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             }
             Ok(Valor::Logico(true))
         },
-        "incluído" => |vm, a| {
+        "incluido" => |vm, a| {
             let x = funcao(a, 1);
             let itens = vetor(a, 0)?.borrow().to_vec();
             for y in &itens {
@@ -427,7 +425,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             }
             Ok(Valor::Logico(false))
         },
-        "aleatórioEntre" => |vm, a| {
+        "aleatorioEntre" => |vm, a| {
             let (x, y) = (int(a, 0)?, int(a, 1)?);
             if x > y {
                 return Err(invalida(format!(
@@ -439,8 +437,8 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             Ok(Valor::Inteiro(r as i64))
         },
         "longo" => |vm, a| crate::nativa("inteiro").expect("inteiro existe")(vm, a),
-        "número" => |vm, a| crate::nativa("real").expect("real existe")(vm, a),
-        "aleatório.amostra" => |vm, a| {
+        "numero" => |vm, a| crate::nativa("real").expect("real existe")(vm, a),
+        "aleatorio.amostra" => |vm, a| {
             let mut itens = vetor(a, 0)?.borrow().to_vec();
             let k = int(a, 1)?;
             if k < 0 || k as usize > itens.len() {
@@ -561,7 +559,7 @@ pub(crate) fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             }
             Ok(Valor::Nulo)
         },
-        (Vetor, "buscaBinária") => |vm, a| {
+        (Vetor, "buscaBinaria") => |vm, a| {
             let itens = vetor(a, 0)?.borrow().to_vec();
             let x = funcao(a, 1);
             let (mut lo, mut hi) = (0usize, itens.len());
@@ -575,7 +573,7 @@ pub(crate) fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             }
             Ok(Valor::Nulo)
         },
-        (Vetor, "únicos") | (Vetor, "distintos") => |vm, a| {
+        (Vetor, "unicos") | (Vetor, "distintos") => |vm, a| {
             let itens = vetor(a, 0)?.borrow().to_vec();
             let mut r: Vec<Valor> = Vec::new();
             let mut vistos = std::collections::HashSet::new();
@@ -607,12 +605,12 @@ pub(crate) fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             let f = funcao(a, 1);
             Ok(Valor::vetor(distintos(vm, itens, Some(&f))?))
         },
-        (Vetor, "união") => |vm, a| {
+        (Vetor, "uniao") => |vm, a| {
             let mut itens = vetor(a, 0)?.borrow().to_vec();
             itens.extend(vetor(a, 1)?.borrow().iter().cloned());
             Ok(Valor::vetor(distintos(vm, itens, None)?))
         },
-        (Vetor, "interseção") => |vm, a| filtrar_por_outro(vm, a, true),
+        (Vetor, "intersecao") => |vm, a| filtrar_por_outro(vm, a, true),
         (Vetor, "exceto") => |vm, a| filtrar_por_outro(vm, a, false),
         (Vetor, "ordenadoPor") => |vm, a| ordenado_por(vm, a, false),
         (Vetor, "ordenadoPorDecrescente") => |vm, a| ordenado_por(vm, a, true),
@@ -636,11 +634,11 @@ pub(crate) fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             let n = prefixo(vm, &itens, &funcao(a, 1))?;
             Ok(Valor::vetor(itens[n..].to_vec()))
         },
-        (Vetor, "máximoPor") => |vm, a| {
+        (Vetor, "maximoPor") => |vm, a| {
             let itens = vetor(a, 0)?.borrow().to_vec();
             extremo_com_chave(vm, &itens, &funcao(a, 1), true)
         },
-        (Vetor, "mínimoPor") => |vm, a| {
+        (Vetor, "minimoPor") => |vm, a| {
             let itens = vetor(a, 0)?.borrow().to_vec();
             extremo_com_chave(vm, &itens, &funcao(a, 1), false)
         },
@@ -683,7 +681,7 @@ pub(crate) fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             }
             Ok(Valor::vetor(r))
         },
-        (Vetor, "paraDicionário") => |vm, a| {
+        (Vetor, "paraDicionario") => |vm, a| {
             let itens = vetor(a, 0)?.borrow().to_vec();
             let fk = funcao(a, 1);
             let fv = funcao(a, 2);
@@ -730,7 +728,7 @@ pub(crate) fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
                 itens.windows(k).map(|w| Valor::vetor(w.to_vec())).collect(),
             ))
         },
-        (Vetor, "pedaços") => |_, a| {
+        (Vetor, "pedacos") => |_, a| {
             let itens = vetor(a, 0)?.borrow().to_vec();
             let k = positivo(int(a, 1)?, "o tamanho do pedaço")?;
             Ok(Valor::vetor(
@@ -749,13 +747,13 @@ pub(crate) fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             Ok(Valor::vetor(r))
         },
         (Vetor, "encontrar") => |vm, a| encontrar(vm, &funcao(a, 0), &funcao(a, 1), false, false),
-        (Vetor, "encontrarÍndice") => {
+        (Vetor, "encontrarIndice") => {
             |vm, a| encontrar(vm, &funcao(a, 0), &funcao(a, 1), false, true)
         }
-        (Vetor, "encontrarÚltimo") => {
+        (Vetor, "encontrarUltimo") => {
             |vm, a| encontrar(vm, &funcao(a, 0), &funcao(a, 1), true, false)
         }
-        (Vetor, "encontrarÚltimoÍndice") => {
+        (Vetor, "encontrarUltimoIndice") => {
             |vm, a| encontrar(vm, &funcao(a, 0), &funcao(a, 1), true, true)
         }
         (Vetor, "paraCada") => |vm, a| para_cada(vm, &funcao(a, 0), &funcao(a, 1)),
@@ -834,21 +832,21 @@ pub(crate) fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             }
             Ok(Valor::Real(x.sqrt()))
         },
-        (Inteiro, "potência") => |_, a| {
+        (Inteiro, "potencia") => |_, a| {
             let (b, e) = (int(a, 0)?, int(a, 1)?);
             if e < 0 {
                 return Err(ErroExec::novo(
                     "E3004",
-                    format!("expoente negativo em potência de inteiros: {b}.potência({e})"),
+                    format!("expoente negativo em potência de inteiros: {b}.potencia({e})"),
                 )
-                .sugerindo("use real(b).potência(e) para ter um resultado real"));
+                .sugerindo("use real(b).potencia(e) para ter um resultado real"));
             }
             let e = u32::try_from(e).map_err(|_| gandr_vm::estouro())?;
             b.checked_pow(e)
                 .map(Valor::Inteiro)
                 .ok_or_else(gandr_vm::estouro)
         },
-        (Real, "potência") => |_, a| Ok(Valor::Real(real(a, 0)?.powf(real(a, 1)?))),
+        (Real, "potencia") => |_, a| Ok(Valor::Real(real(a, 0)?.powf(real(a, 1)?))),
         (Inteiro, "mdc") => |_, a| Ok(Valor::Inteiro(mdc(int(a, 0)?, int(a, 1)?))),
         (Inteiro, "mmc") => |_, a| {
             let (x, y) = (int(a, 0)?, int(a, 1)?);
@@ -861,10 +859,10 @@ pub(crate) fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
                 .map(Valor::Inteiro)
                 .ok_or_else(gandr_vm::estouro)
         },
-        (Inteiro, "éFinito") => |_, _| Ok(Valor::Logico(true)),
-        (Inteiro, "éNaN") => |_, _| Ok(Valor::Logico(false)),
-        (Real, "éFinito") => |_, a| Ok(Valor::Logico(real(a, 0)?.is_finite())),
-        (Real, "éNaN") => |_, a| Ok(Valor::Logico(real(a, 0)?.is_nan())),
+        (Inteiro, "eFinito") => |_, _| Ok(Valor::Logico(true)),
+        (Inteiro, "eNaN") => |_, _| Ok(Valor::Logico(false)),
+        (Real, "eFinito") => |_, a| Ok(Valor::Logico(real(a, 0)?.is_finite())),
+        (Real, "eNaN") => |_, a| Ok(Valor::Logico(real(a, 0)?.is_nan())),
         (Inteiro, "limitar") => |_, a| {
             let (x, lo, hi) = (int(a, 0)?, int(a, 1)?, int(a, 2)?);
             if lo > hi {
@@ -885,7 +883,7 @@ pub(crate) fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             }
             Ok(Valor::Real(x.clamp(lo, hi)))
         },
-        (Real, "paraBinário") => |_, a| Ok(v_texto(real_na_base(real(a, 0)?, 2))),
+        (Real, "paraBinario") => |_, a| Ok(v_texto(real_na_base(real(a, 0)?, 2))),
         (Real, "paraHexadecimal") => |_, a| Ok(v_texto(real_na_base(real(a, 0)?, 16))),
         _ => return None,
     })

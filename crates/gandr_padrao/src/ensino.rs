@@ -39,7 +39,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
                 .sugerindo("use, por exemplo, complexidade(f, [100, 1000, 10000])")),
             }
         },
-        "contarOperações" => |vm, a| {
+        "contarOperacoes" => |vm, a| {
             let valores = match a.first() {
                 Some(Valor::Vetor(v)) => v.borrow().to_vec(),
                 Some(v) => {
@@ -77,7 +77,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             vm.escrever(&texto);
             Ok(Valor::Nulo)
         },
-        "memória" => |vm, _| {
+        "memoria" => |vm, _| {
             let t = vm
                 .retrato_com_destaques(&mut Numeracao::default())?
                 .em_texto();

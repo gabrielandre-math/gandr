@@ -27,9 +27,9 @@ escreva(aprovados);
 var porTurma = alunos.agruparPor(a => a.turma);
 para cada turma em porTurma.chaves() {
     var notas = porTurma[turma].mapear(a => a.nota);
-    escreva(turma, notas.média());
+    escreva(turma, notas.media());
 }
 
-escreva(alunos.máximoPor(a => a.nota).nome);
+escreva(alunos.maximoPor(a => a.nota).nome);
 escreva(alunos.contarQuando(a => a.nota < 7), "abaixo de 7");
 escreva(alunos.mapear(a => a.turma).distintos());

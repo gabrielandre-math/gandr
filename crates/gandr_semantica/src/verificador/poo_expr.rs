@@ -62,7 +62,7 @@ impl<'c> Verificador<'c> {
         .em(span, format!("classe {palavra}"))
         .explicando(explica)
         .sugerindo(format!(
-            "declare `público classe` dentro de `{de_fora}` para usá-la fora"
+            "declare `publico classe` dentro de `{de_fora}` para usá-la fora"
         ));
         self.erro(d);
     }
@@ -119,7 +119,7 @@ impl<'c> Verificador<'c> {
         let m = mapa(&info.genericos, &r.args);
         info.metodos
             .iter()
-            .find(|x| x.nome == nome)
+            .find(|x| gandr_diagnosticos::mesmo_nome(&x.nome, nome))
             .map(|x| metodo_subst(x, &m))
     }
 
@@ -131,7 +131,7 @@ impl<'c> Verificador<'c> {
         let m = mapa(&info.genericos, &r.args);
         info.metodos
             .iter()
-            .filter(|x| x.nome == nome)
+            .filter(|x| gandr_diagnosticos::mesmo_nome(&x.nome, nome))
             .map(|x| metodo_subst(x, &m))
             .collect()
     }
@@ -141,7 +141,7 @@ impl<'c> Verificador<'c> {
         let m = mapa(&info.genericos, &r.args);
         info.campos
             .iter()
-            .find(|x| x.nome == nome)
+            .find(|x| gandr_diagnosticos::mesmo_nome(&x.nome, nome))
             .map(|x| InfoCampo {
                 tipo: subst(&x.tipo, &m),
                 ..x.clone()
@@ -154,7 +154,7 @@ impl<'c> Verificador<'c> {
         let lista = if definir { &info.definir } else { &info.obter };
         lista
             .iter()
-            .find(|x| x.nome == nome)
+            .find(|x| gandr_diagnosticos::mesmo_nome(&x.nome, nome))
             .map(|x| metodo_subst(x, &m))
     }
 
@@ -192,7 +192,12 @@ impl<'c> Verificador<'c> {
                     return Some(f.tipo);
                 }
                 let info = &self.ctx.classes[r.id as usize];
-                if info.metodos.iter().any(|m| m.nome == nome) || nome == "paraTexto" {
+                if info
+                    .metodos
+                    .iter()
+                    .any(|m| gandr_diagnosticos::mesmo_nome(&m.nome, nome))
+                    || nome == "paraTexto"
+                {
                     let d = Diagnostico::erro(
                         "E2009",
                         format!("`{nome}` é um método e precisa de parênteses"),
@@ -215,7 +220,7 @@ impl<'c> Verificador<'c> {
                         ),
                     )
                     .em(span, "campo de variante")
-                    .sugerindo("por exemplo `escolha forma { caso Círculo(r): ... }`, ou teste antes com `se forma é Círculo { ... }`");
+                    .sugerindo("por exemplo `escolha forma { caso Circulo(r): ... }`, ou teste antes com `se forma é Circulo { ... }`");
                     self.erro(d);
                     return Some(Tipo::Erro);
                 }
@@ -231,13 +236,21 @@ impl<'c> Verificador<'c> {
             }
             Tipo::Classe(r) => {
                 let info = self.ctx.classes[r.id as usize].clone();
-                if let Some(f) = info.estaticos.iter().find(|f| f.nome == nome) {
+                if let Some(f) = info
+                    .estaticos
+                    .iter()
+                    .find(|f| gandr_diagnosticos::mesmo_nome(&f.nome, nome))
+                {
                     if !self.pode_ver(f.dona, f.vis) {
                         self.erro_visibilidade(nome, f.dona, f.vis, span);
                     }
                     return Some(f.tipo.clone());
                 }
-                if let Some(v) = info.variantes.iter().find(|v| v.nome == nome) {
+                if let Some(v) = info
+                    .variantes
+                    .iter()
+                    .find(|v| gandr_diagnosticos::mesmo_nome(&v.nome, nome))
+                {
                     if v.campos.is_empty() {
                         return Some(self.ctx.tipo_objeto(r.id));
                     }
@@ -256,7 +269,11 @@ impl<'c> Verificador<'c> {
                     self.erro(d);
                     return Some(Tipo::Erro);
                 }
-                if info.campos.iter().any(|f| f.nome == nome) {
+                if info
+                    .campos
+                    .iter()
+                    .any(|f| gandr_diagnosticos::mesmo_nome(&f.nome, nome))
+                {
                     let d = Diagnostico::erro(
                         "E2009",
                         format!(
@@ -266,7 +283,7 @@ impl<'c> Verificador<'c> {
                     )
                     .em(span, "campo de instância")
                     .explicando(
-                        "só campos `estático` pertencem à classe; os outros existem em cada objeto",
+                        "só campos `estatico` pertencem à classe; os outros existem em cada objeto",
                     )
                     .sugerindo(format!(
                         "crie um objeto com `novo {}(...)` e use `objeto.{nome}`",
@@ -382,7 +399,11 @@ impl<'c> Verificador<'c> {
                         f.tipo
                     }
                     None => {
-                        if info.obter.iter().any(|o| o.nome == nome) {
+                        if info
+                            .obter
+                            .iter()
+                            .any(|o| gandr_diagnosticos::mesmo_nome(&o.nome, nome))
+                        {
                             let d =
                                 Diagnostico::erro("E2008", format!("`{nome}` só pode ser lido"))
                                     .em(span, "tem `obter` mas não tem `definir`")
@@ -399,7 +420,11 @@ impl<'c> Verificador<'c> {
             }
             Tipo::Classe(r) => {
                 let info = self.ctx.classes[r.id as usize].clone();
-                match info.estaticos.iter().find(|f| f.nome == nome) {
+                match info
+                    .estaticos
+                    .iter()
+                    .find(|f| gandr_diagnosticos::mesmo_nome(&f.nome, nome))
+                {
                     Some(f) => {
                         if !self.pode_ver(f.dona, f.vis) {
                             self.erro_visibilidade(nome, f.dona, f.vis, span);
@@ -457,7 +482,11 @@ impl<'c> Verificador<'c> {
         for &c in self.ctx.classes_por_nome.values() {
             let info = &self.ctx.classes[c as usize];
             if info.tipo == TipoClasse::Enumeracao {
-                if let Some(v) = info.variantes.iter().position(|v| v.nome == nome) {
+                if let Some(v) = info
+                    .variantes
+                    .iter()
+                    .position(|v| gandr_diagnosticos::mesmo_nome(&v.nome, nome))
+                {
                     achadas.push((c, v));
                 }
             }
@@ -497,10 +526,22 @@ impl<'c> Verificador<'c> {
         // campo usado sem `isto`
         if let Some(&c) = self.classe_atual.last() {
             let info = &self.ctx.classes[c as usize];
-            let eh_campo = info.campos.iter().any(|f| f.nome == nome)
-                || info.obter.iter().any(|f| f.nome == nome);
-            let eh_estatico = info.estaticos.iter().any(|f| f.nome == nome);
-            let eh_metodo = info.metodos.iter().any(|f| f.nome == nome);
+            let eh_campo = info
+                .campos
+                .iter()
+                .any(|f| gandr_diagnosticos::mesmo_nome(&f.nome, nome))
+                || info
+                    .obter
+                    .iter()
+                    .any(|f| gandr_diagnosticos::mesmo_nome(&f.nome, nome));
+            let eh_estatico = info
+                .estaticos
+                .iter()
+                .any(|f| gandr_diagnosticos::mesmo_nome(&f.nome, nome));
+            let eh_metodo = info
+                .metodos
+                .iter()
+                .any(|f| gandr_diagnosticos::mesmo_nome(&f.nome, nome));
             let classe = info.nome.clone();
             if eh_campo || eh_metodo {
                 let d = Diagnostico::erro("E2101", format!("`{nome}` não foi definido"))
@@ -1100,12 +1141,20 @@ impl<'c> Verificador<'c> {
         .em(span, "método desconhecido");
         if let Some(s) = mais_parecido(nome, opcoes.iter().map(|s| s.as_str())) {
             d = d.sugerindo(format!("você quis dizer `{s}`?"));
-        } else if info.campos.iter().any(|f| f.nome == nome) {
+        } else if info
+            .campos
+            .iter()
+            .any(|f| gandr_diagnosticos::mesmo_nome(&f.nome, nome))
+        {
             d = d.sugerindo(format!(
                 "`{nome}` é um campo: use `{}.{nome}` sem parênteses",
                 objeto_nome(objeto)
             ));
-        } else if info.metodos_estaticos.iter().any(|m| m.nome == nome) {
+        } else if info
+            .metodos_estaticos
+            .iter()
+            .any(|m| gandr_diagnosticos::mesmo_nome(&m.nome, nome))
+        {
             d = d.sugerindo(format!(
                 "`{nome}` é estático: chame `{}.{nome}(...)`",
                 info.nome
@@ -1118,7 +1167,7 @@ impl<'c> Verificador<'c> {
                     self.ctx.classes[c as usize]
                         .metodos
                         .iter()
-                        .any(|m| m.nome == nome)
+                        .any(|m| gandr_diagnosticos::mesmo_nome(&m.nome, nome))
                 })
                 .map(|c| self.ctx.classes[c as usize].nome.clone())
                 .collect();
@@ -1153,7 +1202,7 @@ impl<'c> Verificador<'c> {
         let versoes: Vec<InfoMetodo> = info
             .metodos_estaticos
             .iter()
-            .filter(|m| m.nome == nome)
+            .filter(|m| gandr_diagnosticos::mesmo_nome(&m.nome, nome))
             .cloned()
             .collect();
         if !versoes.is_empty() {
@@ -1168,7 +1217,11 @@ impl<'c> Verificador<'c> {
             }
             return self.chamada_generica(e, &mt.sig, &mt.genericos, args, nome);
         }
-        if info.variantes.iter().any(|v| v.nome == nome) {
+        if info
+            .variantes
+            .iter()
+            .any(|v| gandr_diagnosticos::mesmo_nome(&v.nome, nome))
+        {
             return self.criar_variante(e, r.id, nome, args, span);
         }
         if info.tipo == TipoClasse::Enumeracao && nome == "valores" {
@@ -1180,7 +1233,11 @@ impl<'c> Verificador<'c> {
             format!("`{}` não tem o método estático `{nome}`", info.nome),
         )
         .em(span, "método desconhecido");
-        if info.metodos.iter().any(|m| m.nome == nome) {
+        if info
+            .metodos
+            .iter()
+            .any(|m| gandr_diagnosticos::mesmo_nome(&m.nome, nome))
+        {
             d = d
                 .explicando(format!(
                     "`{nome}` é um método de cada objeto, não da classe"
@@ -1459,22 +1516,22 @@ impl<'c> Verificador<'c> {
     pub(super) fn elemento_iteravel(&mut self, r: &RefClasse, span: Span) -> Tipo {
         if let Some(it) = self.achar_metodo(r, "iterador") {
             if let Tipo::Objeto(ri) = self.res(&it.sig.retorno) {
-                if let Some(p) = self.achar_metodo(&ri, "próximo") {
+                if let Some(p) = self.achar_metodo(&ri, "proximo") {
                     return p.sig.retorno.clone();
                 }
             }
         }
         if let (Some(_), Some(p)) = (
-            self.achar_metodo(r, "temPróximo"),
-            self.achar_metodo(r, "próximo"),
+            self.achar_metodo(r, "temProximo"),
+            self.achar_metodo(r, "proximo"),
         ) {
             return p.sig.retorno.clone();
         }
         let nome = self.ctx.classes[r.id as usize].nome.clone();
         let d = Diagnostico::erro("E2014", format!("objetos de `{nome}` não podem ser percorridos com `para cada`"))
             .em(span, "não é iterável")
-            .explicando("para percorrer um objeto, a classe implementa `Iterável<T>` (método `iterador()`) ou `Iterador<T>` (métodos `temPróximo()` e `próximo()`)")
-            .sugerindo(format!("declare `classe {nome} implementa Iterável<Tipo>`"));
+            .explicando("para percorrer um objeto, a classe implementa `Iteravel<T>` (método `iterador()`) ou `Iterador<T>` (métodos `temProximo()` e `proximo()`)")
+            .sugerindo(format!("declare `classe {nome} implementa Iteravel<Tipo>`"));
         self.erro(d);
         Tipo::Erro
     }
@@ -1584,8 +1641,8 @@ impl<'c> Verificador<'c> {
                     let nome = r.nome.to_string();
                     let d = Diagnostico::erro("E2005", format!("objetos de `{nome}` não podem ser comparados com < e >"))
                         .em(sa, format!("isto é {nome}"))
-                        .explicando("para ordenar objetos, a classe implementa `Comparável<T>` ou define `operador <`")
-                        .sugerindo(format!("declare `classe {nome} implementa Comparável<{nome}>` com `comparar(outro: {nome}): inteiro`"));
+                        .explicando("para ordenar objetos, a classe implementa `Comparavel<T>` ou define `operador <`")
+                        .sugerindo(format!("declare `classe {nome} implementa Comparavel<{nome}>` com `comparar(outro: {nome}): inteiro`"));
                     self.erro(d);
                     return true;
                 }

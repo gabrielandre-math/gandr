@@ -1,9 +1,9 @@
 // Erro no meio de uma chamada com lista espalhada: a pilha volta limpa para o pegue.
-#nível poo
-função falha(): texto {
+#nivel poo
+funcao falha(): texto {
     falhar novo ErroDeValor("ruim");
 }
-função junta(...p: inteiro[]): inteiro {
+funcao junta(...p: inteiro[]): inteiro {
     retorna p.tamanho();
 }
 para cada i em 1..3 {

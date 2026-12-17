@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 interface Voador { voar(): texto; }
 interface Nadador { nadar(): texto; }
 classe Pato implementa Voador, Nadador {

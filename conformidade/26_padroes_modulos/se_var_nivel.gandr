@@ -1,4 +1,4 @@
-#nível algoritmos1
+#nivel algoritmos1
 var nomes = ["ana"];
 se var [primeiro] = nomes {
     escreva(primeiro);

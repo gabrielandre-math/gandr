@@ -734,7 +734,7 @@ fn preparar(ex: &Exercicio, caminho: &Path, original: &str) -> Preparo {
                         nivel_ex.disciplina()
                     ))
                     .sugerindo(format!(
-                        "apague esta linha ou escreva `#nível {}`",
+                        "apague esta linha ou escreva `#nivel {}`",
                         nivel_ex.nome()
                     )),
                 );
@@ -756,7 +756,7 @@ fn preparar(ex: &Exercicio, caminho: &Path, original: &str) -> Preparo {
                         nivel_ex.disciplina()
                     ))
                     .sugerindo(format!(
-                        "apague esta linha ou escreva `#nível {}`",
+                        "apague esta linha ou escreva `#nivel {}`",
                         nivel_ex.nome()
                     )),
                 );

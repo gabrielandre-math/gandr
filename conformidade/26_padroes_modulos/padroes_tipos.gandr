@@ -7,15 +7,15 @@ classe Gato herda Animal {
     construtor(n: texto) { super.construtor(n); }
     miar(): texto { retorna "${isto.nome}: miau"; }
 }
-classe Cão herda Animal {
+classe Cao herda Animal {
     construtor(n: texto) { super.construtor(n); }
 }
 
-função som(a: Animal): texto {
+funcao som(a: Animal): texto {
     escolha a {
         caso Gato g:
             retorna g.miar();
-        caso Cão:
+        caso Cao:
             retorna "${a.nome}: au";
         caso _:
             retorna "${a.nome}: ...";
@@ -23,10 +23,10 @@ função som(a: Animal): texto {
 }
 
 escreva(som(novo Gato("Mimi")));
-escreva(som(novo Cão("Rex")));
+escreva(som(novo Cao("Rex")));
 escreva(som(novo Animal("Bicho")));
 
-função descreva(x: qualquer): texto {
+funcao descreva(x: qualquer): texto {
     escolha x {
         caso texto t:
             retorna "texto com ${t.tamanho()} letras";

@@ -203,7 +203,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
                     .unwrap_or_default(),
             ))
         },
-        "arquivos.extensão" => |_, a| {
+        "arquivos.extensao" => |_, a| {
             let c = texto(a, 0)?;
             Ok(v_texto(
                 Path::new(&*c)
@@ -212,7 +212,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
                     .unwrap_or_default(),
             ))
         },
-        "arquivos.semExtensão" => |_, a| {
+        "arquivos.semExtensao" => |_, a| {
             let c = texto(a, 0)?;
             Ok(v_texto(
                 Path::new(&*c)
@@ -248,8 +248,8 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             }
             Ok(v_texto(texto_de(&limpo)))
         },
-        "arquivos.éPasta" => |vm, a| Ok(Valor::Logico(vm.ambiente.e_pasta(&texto(a, 0)?)?)),
-        "arquivos.éArquivo" => |vm, a| Ok(Valor::Logico(vm.ambiente.e_arquivo(&texto(a, 0)?)?)),
+        "arquivos.ePasta" => |vm, a| Ok(Valor::Logico(vm.ambiente.e_pasta(&texto(a, 0)?)?)),
+        "arquivos.eArquivo" => |vm, a| Ok(Valor::Logico(vm.ambiente.e_arquivo(&texto(a, 0)?)?)),
         "arquivos.criarPasta" => |vm, a| {
             vm.ambiente.criar_pasta(&texto(a, 0)?)?;
             Ok(Valor::Nulo)
@@ -311,7 +311,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
                 .map(|(_, v)| v_texto(v))
                 .unwrap_or_else(|| a.get(1).cloned().unwrap_or(Valor::Nulo)))
         },
-        "sistema.variáveis" => |vm, _| {
+        "sistema.variaveis" => |vm, _| {
             let vs = vm.ambiente.variaveis();
             Ok(dicionario(vs.into_iter().map(|(k, v)| (k, v_texto(v)))))
         },

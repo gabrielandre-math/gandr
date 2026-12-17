@@ -40,7 +40,7 @@ erro[E2069]: `r` é usada antes de receber um valor
 erro[E2069]: `dobrar` é usada antes de receber um valor
   --> antes_de_atribuir_erros.gandr:34:9
    |
-33 | var dobrar: função(inteiro): inteiro;
+33 | var dobrar: funcao(inteiro): inteiro;
    |     ------ declarada sem valor
 34 | escreva(dobrar(2), so_no_se(verdadeiro), so_no_laco([1]), so_no_tente("1"));
    |         ^^^^^^ usada aqui

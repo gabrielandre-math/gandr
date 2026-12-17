@@ -1,22 +1,22 @@
 classe Livro {
-    título: texto;
-    emprestado: lógico = falso;
+    titulo: texto;
+    emprestado: logico = falso;
 
-    construtor(título: texto) {
-        isto.título = título;
+    construtor(titulo: texto) {
+        isto.titulo = titulo;
     }
 }
 
 classe Biblioteca {
     privado livros: Livro[] = [];
 
-    cadastrar(título: texto) {
-        isto.livros.adicionar(novo Livro(título));
+    cadastrar(titulo: texto) {
+        isto.livros.adicionar(novo Livro(titulo));
     }
 
-    emprestar(título: texto): lógico {
+    emprestar(titulo: texto): logico {
         para cada l em isto.livros {
-            se l.título == título e não l.emprestado {
+            se l.titulo == titulo e nao l.emprestado {
                 l.emprestado = verdadeiro;
                 retorna verdadeiro;
             }
@@ -24,19 +24,19 @@ classe Biblioteca {
         retorna falso;
     }
 
-    devolver(título: texto) {
+    devolver(titulo: texto) {
         para cada l em isto.livros {
-            se l.título == título {
+            se l.titulo == titulo {
                 l.emprestado = falso;
             }
         }
     }
 
-    disponíveis(): texto[] {
+    disponiveis(): texto[] {
         var r: texto[] = [];
         para cada l em isto.livros {
-            se não l.emprestado {
-                r.adicionar(l.título);
+            se nao l.emprestado {
+                r.adicionar(l.titulo);
             }
         }
         retorna r;
@@ -49,11 +49,11 @@ enquanto linha != "fim" {
     var p = linha.dividir(" ");
     escolha p[0] {
         caso "cadastrar": b.cadastrar(p[1]);
-        caso "emprestar": escreva(se b.emprestar(p[1]) { "ok" } senão { "indisponível" });
+        caso "emprestar": escreva(se b.emprestar(p[1]) { "ok" } senao { "indisponível" });
         caso "devolver": b.devolver(p[1]);
-        padrão: {
-            var d = b.disponíveis();
-            escreva(se d.vazio() { "nenhum" } senão { d.juntar(", ") });
+        padrao: {
+            var d = b.disponiveis();
+            escreva(se d.vazio() { "nenhum" } senao { d.juntar(", ") });
         }
     }
     linha = leia();

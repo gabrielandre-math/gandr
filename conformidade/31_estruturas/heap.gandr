@@ -1,4 +1,4 @@
-#nível estruturas
+#nivel estruturas
 // Heap mínimo, heap máximo, heapify com `construir` e heap com comparador.
 importar { Heap } de estruturas;
 
@@ -9,12 +9,12 @@ escreva(h, h.topo(), h.tamanho());
 escreva(h.emOrdem(), h);
 escreva(h.removerTopo(), h.removerTopo(), h);
 
-var máx = novo Heap<inteiro>("máximo");
-máx.construir([5, 3, 8, 1, 9, 2]);
-escreva(máx, máx.tipo);
-var saída: inteiro[] = [];
-enquanto não máx.vazio() { saída.adicionar(máx.removerTopo()); }
-escreva(saída);
+var max = novo Heap<inteiro>("máximo");
+max.construir([5, 3, 8, 1, 9, 2]);
+escreva(max, max.tipo);
+var saida: inteiro[] = [];
+enquanto nao max.vazio() { saida.adicionar(max.removerTopo()); }
+escreva(saida);
 
 classe Tarefa {
     nome: texto;

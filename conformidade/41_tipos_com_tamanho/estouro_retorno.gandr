@@ -1,4 +1,4 @@
-função dobro(x: int): int {
+funcao dobro(x: int): int {
     retorna x * 2;
 }
 escreva(dobro(1000000000));

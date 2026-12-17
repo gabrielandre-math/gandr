@@ -1527,7 +1527,7 @@ fn tipo_do_valor(v: &Val) -> &'static str {
         Val::Real(_) => "real",
         Val::Texto(_) => "texto",
         Val::Caractere(_) => "caractere",
-        Val::Logico(_) => "lógico",
+        Val::Logico(_) => "logico",
         Val::Nulo => "nulo",
         Val::Ref(_) | Val::Outro(..) => "",
     }

@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 @obsoleto
-função velha(): inteiro { retorna 1; }
+funcao velha(): inteiro { retorna 1; }
 escreva(velha());

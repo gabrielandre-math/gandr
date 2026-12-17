@@ -8,8 +8,9 @@
 //! `Reflexao`, os campos de `Medição`) e tudo o que os módulos `estruturas` e
 //! `algoritmos` declaram (`ArvoreBinariaDeBusca`, `buscaBinaria`, `minimo`).
 //!
-//! Este passo troca, nos tokens, a grafia sem acento pela canônica, antes da
-//! análise. O texto do arquivo não muda: o formatador imprime o que o aluno
+//! A grafia canônica é a sem acento e sem cedilha (`ErroDeIndice`,
+//! `buscaBinaria`), a forma oficial da linguagem; este passo troca, nos tokens,
+//! a grafia com acento pela canônica, antes da análise. O texto do arquivo não muda: o formatador imprime o que o aluno
 //! escreveu, e só as mensagens mostram a grafia canônica.
 //!
 //! Para não mexer nos nomes do próprio aluno, uma grafia que o arquivo declara
@@ -39,7 +40,7 @@ struct Entrada {
 }
 
 /// Métodos das interfaces embutidas, trocados até nas declarações do aluno.
-const DA_INTERFACE: &[&str] = &["temPróximo", "próximo"];
+const DA_INTERFACE: &[&str] = &["temProximo", "proximo", "dispersao"];
 
 /// Os nomes que valem em todo arquivo (classes de erro, interfaces e
 /// registros embutidos). O primeiro que aparece fica.
@@ -56,7 +57,7 @@ fn tabela() -> &'static HashMap<String, Entrada> {
             .chain(DA_INTERFACE.iter().copied());
         for nome in nomes {
             let chave = sem_acentos(nome);
-            if chave == nome || t.contains_key(&chave) {
+            if t.contains_key(&chave) {
                 continue;
             }
             t.insert(
@@ -90,9 +91,7 @@ fn do_modulo(i: usize) -> &'static HashMap<String, String> {
         for tk in tokens {
             if let Tk::Nome(n) = tk.tk {
                 let chave = sem_acentos(&n);
-                if chave != n {
-                    t.entry(chave).or_insert(n);
-                }
+                t.entry(chave).or_insert(n);
             }
         }
         t
@@ -254,8 +253,8 @@ mod testes {
     #[test]
     fn classes_de_erro_e_interfaces_valem_sem_acento() {
         let n = nomes("pegue (e: ErroDeIndice) { }\nclasse A implementa Comparavel<A> { }");
-        assert!(n.contains(&"ErroDeÍndice".to_string()));
-        assert!(n.contains(&"Comparável".to_string()));
+        assert!(n.contains(&"ErroDeIndice".to_string()));
+        assert!(n.contains(&"Comparavel".to_string()));
     }
 
     #[test]
@@ -265,28 +264,28 @@ mod testes {
         let com = nomes(
             "importar estruturas;\nvar a = novo estruturas.ArvoreBinariaDeBusca();\na.minimo();",
         );
-        assert!(com.contains(&"ÁrvoreBináriaDeBusca".to_string()));
-        assert!(com.contains(&"mínimo".to_string()));
+        assert!(com.contains(&"ArvoreBinariaDeBusca".to_string()));
+        assert!(com.contains(&"minimo".to_string()));
         let lista = nomes("importar { buscaBinaria } de algoritmos;\nbuscaBinaria([1], 1);");
-        assert_eq!(lista.iter().filter(|n| *n == "buscaBinária").count(), 2);
+        assert_eq!(lista.iter().filter(|n| *n == "buscaBinaria").count(), 2);
     }
 
     #[test]
     fn nomes_declarados_pelo_aluno_ficam_como_estao() {
-        let n = nomes("importar estruturas;\nvar minimo = 1;\nfunção inicio(ultimo: inteiro) { }\nescreva(minimo);");
-        assert!(n.contains(&"minimo".to_string()));
-        assert!(n.contains(&"inicio".to_string()));
-        assert!(n.contains(&"ultimo".to_string()));
+        let n = nomes("importar estruturas;\nvar mínimo = 1;\nfunção início(último: inteiro) { }\nescreva(mínimo);");
+        assert!(n.contains(&"mínimo".to_string()));
+        assert!(n.contains(&"início".to_string()));
+        assert!(n.contains(&"último".to_string()));
         assert!(!n
             .iter()
-            .any(|x| x == "mínimo" || x == "início" || x == "último"));
+            .any(|x| x == "minimo" || x == "inicio" || x == "ultimo"));
     }
 
     #[test]
     fn metodos_do_iterador_seguem_a_interface() {
         let n = nomes("classe C implementa Iterador<inteiro> {\n    temProximo(): logico { retorna falso; }\n    proximo(): inteiro { retorna 0; }\n}");
-        assert!(n.contains(&"temPróximo".to_string()));
-        assert!(n.contains(&"próximo".to_string()));
+        assert!(n.contains(&"temProximo".to_string()));
+        assert!(n.contains(&"proximo".to_string()));
         assert!(n.contains(&"Iterador".to_string()));
     }
 }

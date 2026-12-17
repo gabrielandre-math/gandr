@@ -1,7 +1,7 @@
 // espera: saída diferente da esperada em 1 teste
 var alunos: (texto, inteiro)[] = [];
 var n = leia.inteiro();
-para i de 1 até n {
+para i de 1 ate n {
     var p = leia().dividir(" ");
     alunos.adicionar((p[0], inteiro(p[1])));
 }

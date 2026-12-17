@@ -1,4 +1,4 @@
-#nível estruturas
+#nivel estruturas
 // Heap (como árvore e como vetor) e tabela hash com encadeamento do módulo estruturas.
 importar { Heap, TabelaHash } de estruturas;
 

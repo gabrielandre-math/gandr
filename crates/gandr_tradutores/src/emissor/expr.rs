@@ -133,10 +133,10 @@ impl Emissor<'_> {
                     let v: Vec<String> = v.iter().map(|(k, x)| format!("{k}: {x}")).collect();
                     (format!("{{{}}}", v.join(", ")), P_PRIM)
                 } else if v.is_empty() {
-                    ("gandr.dicionário()".into(), P_PRIM)
+                    ("gandr.dicionario()".into(), P_PRIM)
                 } else {
                     let v: Vec<String> = v.iter().map(|(k, x)| format!("[{k}, {x}]")).collect();
-                    (format!("gandr.dicionário([{}])", v.join(", ")), P_PRIM)
+                    (format!("gandr.dicionario([{}])", v.join(", ")), P_PRIM)
                 }
             }
             ExprK::Tupla(itens) => {
@@ -311,7 +311,7 @@ impl Emissor<'_> {
                     "carrega um módulo do Gandr pelo nome durante a execução",
                     e.span,
                 );
-                (format!("gandr.sem_tradução({})", literal_texto(&c)), P_PRIM)
+                (format!("gandr.sem_traducao({})", literal_texto(&c)), P_PRIM)
             }
             ExprK::Eh {
                 valor,
@@ -421,7 +421,7 @@ impl Emissor<'_> {
         }
         if let Some((_, motivo)) = SEM_TRADUCAO.iter().find(|(n, _)| *n == nome) {
             let c = self.sem_traducao(nome, motivo, span);
-            return format!("gandr.sem_tradução({})", literal_texto(&c));
+            return format!("gandr.sem_traducao({})", literal_texto(&c));
         }
         if nome.starts_with("testes.") || nome.starts_with("teste.") || nome.starts_with("afirmar.")
         {
@@ -430,7 +430,7 @@ impl Emissor<'_> {
                 "faz parte do executor de testes do Gandr (`gandr testar`)",
                 span,
             );
-            return format!("gandr.sem_tradução({})", literal_texto(&c));
+            return format!("gandr.sem_traducao({})", literal_texto(&c));
         }
         if !crate::biblioteca::implementada(nome) {
             let alvo = if self.py { "Python" } else { "JavaScript" };
@@ -998,10 +998,10 @@ impl Emissor<'_> {
         match self.tipo(obj) {
             Tipo::Texto => (format!("gandr.car_em({o}, {k})"), P_PRIM),
             Tipo::Dicionario(..) if !self.py => (format!("{o}.get({k})"), P_PRIM),
-            Tipo::Objeto(_) if !self.py => (format!("{o}.$índice({k})"), P_PRIM),
+            Tipo::Objeto(_) if !self.py => (format!("{o}.$indice({k})"), P_PRIM),
             Tipo::Dicionario(..) | Tipo::Objeto(_) => (format!("{o}[{k}]"), P_PRIM),
             // vetores e tuplas passam pela leitura conferida: no Python, `v[-1]` não daria erro
-            _ => (format!("gandr.índice({o}, {k})"), P_PRIM),
+            _ => (format!("gandr.indice({o}, {k})"), P_PRIM),
         }
     }
 
@@ -1085,7 +1085,7 @@ impl Emissor<'_> {
                 return (format!("lambda {}: {s}", params.join(", ")), P_LAMBDA);
             }
             // função com corpo de várias instruções: vira uma função com nome antes
-            let nome = self.novo_temp("função");
+            let nome = self.novo_temp("funcao");
             let linhas = self.capturar(|s| s.funcao_corpo_py(&nome, f, &params, &[]));
             self.antes(linhas);
             return (nome, P_PRIM);
@@ -1201,7 +1201,7 @@ impl Emissor<'_> {
         let corpo = self.bloco_inline(|s| {
             let ini = match c.colecao {
                 TipoColecao::Vetor => "[]",
-                TipoColecao::Dicionario => "gandr.dicionário()",
+                TipoColecao::Dicionario => "gandr.dicionario()",
                 TipoColecao::Conjunto => "gandr.conjunto()",
             };
             s.linha(format!("const {r} = {ini};"));
@@ -1239,7 +1239,7 @@ impl Emissor<'_> {
 
     fn laco_expr(&mut self, e: &Expr, laco: &Instr, senao: Option<&Expr>) -> String {
         if self.py {
-            let nome = self.novo_temp("laço");
+            let nome = self.novo_temp("laco");
             let linhas = self.capturar(|s| {
                 let m = s.abrir(format!("def {nome}()"));
                 s.funcoes.push(e.id);
@@ -1488,8 +1488,8 @@ impl Emissor<'_> {
         let (tipo, ponta) = nome.split_once('.')?;
         let l = Largura::do_nome(tipo)?;
         let maximo = match ponta {
-            "máximo" => true,
-            "mínimo" => false,
+            "maximo" => true,
+            "minimo" => false,
             _ => return None,
         };
         Some(match l {
@@ -1543,7 +1543,7 @@ impl Emissor<'_> {
             // o tipo só se sabe ao rodar: o apoio escolhe o método pelo valor
             let mut todos = vec![o, format!("\"{}\"", def.nome)];
             todos.extend(a);
-            return (format!("gandr.método({})", todos.join(", ")), P_PRIM);
+            return (format!("gandr.metodo({})", todos.join(", ")), P_PRIM);
         }
         if let Some(s) = self.metodo_idiomatico(&chave, &o, &a) {
             return (s, P_PRIM);
@@ -1576,13 +1576,13 @@ impl Emissor<'_> {
     fn metodo_idiomatico(&self, chave: &str, o: &str, a: &[String]) -> Option<String> {
         let py = self.py;
         let s = match (chave, a.len()) {
-            ("vetor.tamanho" | "tupla.tamanho" | "dicionário.tamanho" | "conjunto.tamanho", 0)
+            ("vetor.tamanho" | "tupla.tamanho" | "dicionario.tamanho" | "conjunto.tamanho", 0)
                 if py =>
             {
                 format!("len({o})")
             }
             ("vetor.tamanho" | "tupla.tamanho", 0) => format!("BigInt({o}.length)"),
-            ("dicionário.tamanho" | "conjunto.tamanho", 0) => format!("BigInt({o}.size)"),
+            ("dicionario.tamanho" | "conjunto.tamanho", 0) => format!("BigInt({o}.size)"),
             ("vetor.vazio", 0) => {
                 if py {
                     format!("(len({o}) == 0)")
@@ -1590,28 +1590,28 @@ impl Emissor<'_> {
                     format!("({o}.length === 0)")
                 }
             }
-            ("dicionário.chaves", 0) => {
+            ("dicionario.chaves", 0) => {
                 if py {
                     format!("list({o}.keys())")
                 } else {
                     format!("[...{o}.keys()]")
                 }
             }
-            ("dicionário.valores", 0) => {
+            ("dicionario.valores", 0) => {
                 if py {
                     format!("list({o}.values())")
                 } else {
                     format!("[...{o}.values()]")
                 }
             }
-            ("dicionário.contém", 1) | ("conjunto.contém", 1) if py => {
+            ("dicionario.contem", 1) | ("conjunto.contem", 1) if py => {
                 format!("({} in {o})", a[0])
             }
-            ("dicionário.contém", 1) => format!("{o}.has({})", a[0]),
-            ("texto.maiúsculo" | "texto.tudoMaiúsculo", 0) if py => format!("{o}.upper()"),
-            ("texto.minúsculo" | "texto.tudoMinúsculo", 0) if py => format!("{o}.lower()"),
-            ("texto.maiúsculo" | "texto.tudoMaiúsculo", 0) => format!("{o}.toUpperCase()"),
-            ("texto.minúsculo" | "texto.tudoMinúsculo", 0) => format!("{o}.toLowerCase()"),
+            ("dicionario.contem", 1) => format!("{o}.has({})", a[0]),
+            ("texto.maiusculo" | "texto.tudoMaiusculo", 0) if py => format!("{o}.upper()"),
+            ("texto.minusculo" | "texto.tudoMinusculo", 0) if py => format!("{o}.lower()"),
+            ("texto.maiusculo" | "texto.tudoMaiusculo", 0) => format!("{o}.toUpperCase()"),
+            ("texto.minusculo" | "texto.tudoMinusculo", 0) => format!("{o}.toLowerCase()"),
             _ => return None,
         };
         Some(s)
@@ -1626,11 +1626,11 @@ impl Emissor<'_> {
             let nome = super::nome_tipo(tipo).unwrap_or_default();
             let nome = nome.rsplit('.').next().unwrap_or(&nome).to_string();
             let en = self.enum_da_variante(&nome);
-            return format!("gandr.é_variante({v}, {en}, {})", literal_texto(&nome));
+            return format!("gandr.e_variante({v}, {en}, {})", literal_texto(&nome));
         }
         match self.a.eh.get(&e.id) {
             Some(gandr_semantica::TesteTipo::Primitivo(k)) => {
-                format!("gandr.é_tipo({v}, {})", literal_texto(nome_primitivo(*k)))
+                format!("gandr.e_tipo({v}, {})", literal_texto(nome_primitivo(*k)))
             }
             _ => {
                 let nome = super::nome_tipo(tipo).unwrap_or_default();
@@ -1638,7 +1638,7 @@ impl Emissor<'_> {
                 if self.py {
                     format!("isinstance({v}, {c})")
                 } else {
-                    format!("gandr.é({v}, {c})")
+                    format!("gandr.e({v}, {c})")
                 }
             }
         }
@@ -1655,14 +1655,14 @@ pub fn nome_primitivo(k: u8) -> &'static str {
         0 => "inteiro",
         1 => "real",
         2 => "texto",
-        3 => "lógico",
+        3 => "logico",
         4 => "caractere",
         5 => "vetor",
-        6 => "dicionário",
+        6 => "dicionario",
         7 => "tupla",
         8 => "conjunto",
         9 => "nulo",
-        _ => "função",
+        _ => "funcao",
     }
 }
 
@@ -1739,8 +1739,8 @@ pub fn metodo_operador(op: &str, py: bool) -> &'static str {
         ("**", false) => "$pot",
         ("==", false) => "$igual",
         ("<", false) => "$menor",
-        ("[]", false) => "$índice",
-        ("[]=", false) => "$definirÍndice",
+        ("[]", false) => "$indice",
+        ("[]=", false) => "$definirIndice",
         ("chamar", false) => "$chamar",
         ("neg", false) => "$neg",
         (_, true) => "__operador__",

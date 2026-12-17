@@ -1,22 +1,22 @@
-#nível poo
-classe abstrata Expressão {
+#nivel poo
+classe abstrata Expressao {
     abstrato valor(): inteiro;
-    operador +(o: Expressão): Expressão { retorna novo Soma(isto, o); }
+    operador +(o: Expressao): Expressao { retorna novo Soma(isto, o); }
 }
-classe Número herda Expressão {
+classe Numero herda Expressao {
     n: inteiro;
     construtor(n: inteiro) { isto.n = n; }
     @sobrescreve
     valor(): inteiro { retorna isto.n; }
     paraTexto(): texto { retorna texto(isto.n); }
 }
-classe Soma herda Expressão {
-    a: Expressão;
-    b: Expressão;
-    construtor(a: Expressão, b: Expressão) { isto.a = a; isto.b = b; }
+classe Soma herda Expressao {
+    a: Expressao;
+    b: Expressao;
+    construtor(a: Expressao, b: Expressao) { isto.a = a; isto.b = b; }
     @sobrescreve
     valor(): inteiro { retorna isto.a.valor() + isto.b.valor(); }
     paraTexto(): texto { retorna "(${isto.a} + ${isto.b})"; }
 }
-var ex = novo Número(1) + novo Número(2) + novo Número(3);
+var ex = novo Numero(1) + novo Numero(2) + novo Numero(3);
 escreva("${ex} = ${ex.valor()}");

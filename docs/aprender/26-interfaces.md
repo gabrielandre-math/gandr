@@ -10,15 +10,15 @@ Classes sem nenhum parentesco podem cumprir a mesma interface, e uma classe
 pode cumprir várias.
 
 ```gandr diagrama=classes
-interface Desenhável {
+interface Desenhavel {
     desenhar(): texto;
 }
 
-interface Redimensionável {
+interface Redimensionavel {
     redimensionar(fator: real);
 }
 
-classe Quadrado implementa Desenhável, Redimensionável {
+classe Quadrado implementa Desenhavel, Redimensionavel {
     lado: real;
 
     construtor(lado: real) {
@@ -34,21 +34,21 @@ classe Quadrado implementa Desenhável, Redimensionável {
     }
 }
 
-classe Rótulo implementa Desenhável {
-    conteúdo: texto;
+classe Rotulo implementa Desenhavel {
+    conteudo: texto;
 
-    construtor(conteúdo: texto) {
-        isto.conteúdo = conteúdo;
+    construtor(conteudo: texto) {
+        isto.conteudo = conteudo;
     }
 
     desenhar(): texto {
-        retorna "\"" + isto.conteúdo + "\"";
+        retorna "\"" + isto.conteudo + "\"";
     }
 }
 
 var q = novo Quadrado(2);
 q.redimensionar(1.5);
-var tela: Desenhável[] = [q, novo Rótulo("olá")];
+var tela: Desenhavel[] = [q, novo Rotulo("olá")];
 para cada d em tela {
     escreva(d.desenhar());
 }
@@ -81,7 +81,7 @@ classe PorSMS implementa Notificador {
     }
 }
 
-função avisarPrazo(n: Notificador, aluno: texto) {
+funcao avisarPrazo(n: Notificador, aluno: texto) {
     escreva(n.enviar(aluno, "o prazo do trabalho termina hoje"));
 }
 
@@ -103,7 +103,7 @@ A classe só escreve o que falta.
 interface Nomeado {
     nome(): texto;
 
-    saudação(): texto {
+    saudacao(): texto {
         retorna "Olá, " + isto.nome() + "!";
     }
 }
@@ -120,7 +120,7 @@ classe Cliente implementa Nomeado {
     }
 }
 
-escreva(novo Cliente("Dona Maria").saudação());
+escreva(novo Cliente("Dona Maria").saudacao());
 ```
 
 ```saida
@@ -129,11 +129,11 @@ Olá, Dona Maria!
 
 ## Interfaces prontas
 
-`Comparável<T>` pede um método `comparar` que devolve negativo, zero ou
-positivo. Com ele, `<`, `>`, `ordenado` e `máximo` passam a funcionar.
+`Comparavel<T>` pede um método `comparar` que devolve negativo, zero ou
+positivo. Com ele, `<`, `>`, `ordenado` e `maximo` passam a funcionar.
 
 ```gandr
-classe Versão implementa Comparável<Versão> {
+classe Versao implementa Comparavel<Versao> {
     maior: inteiro;
     menor: inteiro;
 
@@ -142,7 +142,7 @@ classe Versão implementa Comparável<Versão> {
         isto.menor = menor;
     }
 
-    comparar(outra: Versão): inteiro {
+    comparar(outra: Versao): inteiro {
         se isto.maior != outra.maior {
             retorna isto.maior - outra.maior;
         }
@@ -154,9 +154,9 @@ classe Versão implementa Comparável<Versão> {
     }
 }
 
-var versões = [novo Versão(1, 10), novo Versão(1, 2), novo Versão(0, 9)];
-escreva(ordenado(versões));
-escreva(máximo(versões), novo Versão(1, 2) < novo Versão(1, 10));
+var versoes = [novo Versao(1, 10), novo Versao(1, 2), novo Versao(0, 9)];
+escreva(ordenado(versoes));
+escreva(maximo(versoes), novo Versao(1, 2) < novo Versao(1, 10));
 ```
 
 ```saida
@@ -164,27 +164,27 @@ escreva(máximo(versões), novo Versão(1, 2) < novo Versão(1, 10));
 1.10 verdadeiro
 ```
 
-`Iterável<T>` faz o objeto funcionar num `para cada`:
+`Iteravel<T>` faz o objeto funcionar num `para cada`:
 
 ```gandr
 classe ContagemRegressiva implementa Iterador<inteiro> {
     atual: inteiro;
 
-    construtor(início: inteiro) {
-        isto.atual = início;
+    construtor(inicio: inteiro) {
+        isto.atual = inicio;
     }
 
-    temPróximo(): lógico {
+    temProximo(): logico {
         retorna isto.atual > 0;
     }
 
-    próximo(): inteiro {
+    proximo(): inteiro {
         isto.atual -= 1;
         retorna isto.atual + 1;
     }
 }
 
-classe Foguete implementa Iterável<inteiro> {
+classe Foguete implementa Iteravel<inteiro> {
     iterador(): Iterador<inteiro> {
         retorna novo ContagemRegressiva(5);
     }
@@ -213,15 +213,15 @@ escreva("decolar!");
 Prometer a interface e esquecer um método:
 
 ```gandr erro
-interface Desenhável {
+interface Desenhavel {
     desenhar(): texto;
 }
 
-classe Círculo implementa Desenhável {
+classe Circulo implementa Desenhavel {
     raio: real = 1;
 }
 
-escreva(novo Círculo().raio);
+escreva(novo Circulo().raio);
 ```
 
 ```erro

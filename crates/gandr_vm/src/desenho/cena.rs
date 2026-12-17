@@ -529,7 +529,7 @@ fn fila(m: &mut Montagem, x: f64, y: f64, itens: &[Elemento], deque: bool) {
             .caixa_tipo(x + FOLGA + i as f64 * passo, y + FOLGA, w, ALTURA, e, tipo);
     }
     let (a, b) = if deque {
-        ("início", "fim")
+        ("inicio", "fim")
     } else {
         ("frente", "fim")
     };

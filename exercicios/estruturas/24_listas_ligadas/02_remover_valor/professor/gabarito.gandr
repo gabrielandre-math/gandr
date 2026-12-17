@@ -1,54 +1,54 @@
-classe Nó {
+classe No {
     valor: inteiro;
-    próximo: Nó? = nulo;
+    proximo: No? = nulo;
 
     construtor(valor: inteiro) {
         isto.valor = valor;
     }
 }
 
-função daLinha(v: inteiro[]): Nó? {
-    var cabeça: Nó? = nulo;
+funcao daLinha(v: inteiro[]): No? {
+    var cabeca: No? = nulo;
     var i = tamanho(v) - 1;
     enquanto i >= 0 {
-        var n = novo Nó(v[i]);
-        n.próximo = cabeça;
-        cabeça = n;
+        var n = novo No(v[i]);
+        n.proximo = cabeca;
+        cabeca = n;
         i -= 1;
     }
-    retorna cabeça;
+    retorna cabeca;
 }
 
-função mostrar(cabeça: Nó?) {
+funcao mostrar(cabeca: No?) {
     var partes: texto[] = [];
-    var atual = cabeça;
-    enquanto var nó = atual {
-        partes.adicionar(texto(nó.valor));
-        atual = nó.próximo;
+    var atual = cabeca;
+    enquanto var no = atual {
+        partes.adicionar(texto(no.valor));
+        atual = no.proximo;
     }
     partes.adicionar("nulo");
     escreva(partes.juntar(" -> "));
 }
 
-função removerTodos(cabeça: Nó?, x: inteiro): Nó? {
-    var início = cabeça;
-    enquanto var nó = início {
-        se nó.valor != x {
+funcao removerTodos(cabeca: No?, x: inteiro): No? {
+    var inicio = cabeca;
+    enquanto var no = inicio {
+        se no.valor != x {
             sustar;
         }
-        início = nó.próximo;
+        inicio = no.proximo;
     }
-    var atual = início;
-    enquanto var nó = atual {
-        enquanto var próx = nó.próximo {
-            se próx.valor != x {
+    var atual = inicio;
+    enquanto var no = atual {
+        enquanto var prox = no.proximo {
+            se prox.valor != x {
                 sustar;
             }
-            nó.próximo = próx.próximo;
+            no.proximo = prox.proximo;
         }
-        atual = nó.próximo;
+        atual = no.proximo;
     }
-    retorna início;
+    retorna inicio;
 }
 
 var v = leia().dividir(" ").mapear(x => inteiro(x));

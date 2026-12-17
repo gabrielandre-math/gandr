@@ -11,7 +11,7 @@ classe Conta {
         isto.saldo += valor;
     }
 
-    sacar(valor: real): lógico {
+    sacar(valor: real): logico {
         isto.saldo -= valor;
         retorna verdadeiro;
     }
@@ -24,7 +24,7 @@ enquanto linha != "fim" {
     var valor = real(partes[1]);
     se partes[0] == "D" {
         c.depositar(valor);
-    } senão se não c.sacar(valor) {
+    } senao se nao c.sacar(valor) {
         escreva("saque recusado");
     }
     linha = leia();

@@ -1,4 +1,4 @@
-#nível estruturas
+#nivel estruturas
 // Pesos e valores de tamanhos diferentes são o erro E3081.
 importar { mochila } de algoritmos;
 

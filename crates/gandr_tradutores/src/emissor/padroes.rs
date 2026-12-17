@@ -114,7 +114,7 @@ impl Emissor<'_> {
                     .classe_do_global(*classe)
                     .unwrap_or_else(|| self.enum_da_variante(&nome));
                 c.conds.push(format!(
-                    "gandr.é_variante({alvo}, {en}, {})",
+                    "gandr.e_variante({alvo}, {en}, {})",
                     literal_texto(&nome)
                 ));
             }
@@ -132,12 +132,12 @@ impl Emissor<'_> {
                 c.conds.push(if self.py {
                     format!("isinstance({alvo}, {cl})")
                 } else {
-                    format!("gandr.é({alvo}, {cl})")
+                    format!("gandr.e({alvo}, {cl})")
                 });
             }
             (InfoPadrao::Tupla { testar: true }, Padrao::Tupla(itens, _)) => {
                 c.conds.push(format!(
-                    "gandr.é_tupla({alvo}, {})",
+                    "gandr.e_tupla({alvo}, {})",
                     self.inteiro_lit(itens.len())
                 ));
             }
@@ -254,7 +254,7 @@ impl Emissor<'_> {
         match t {
             TesteTipo::Primitivo(k) => {
                 format!(
-                    "gandr.é_tipo({alvo}, {})",
+                    "gandr.e_tipo({alvo}, {})",
                     literal_texto(nome_primitivo(*k))
                 )
             }
@@ -263,7 +263,7 @@ impl Emissor<'_> {
                 if self.py {
                     format!("isinstance({alvo}, {cl})")
                 } else {
-                    format!("gandr.é({alvo}, {cl})")
+                    format!("gandr.e({alvo}, {cl})")
                 }
             }
         }
@@ -316,7 +316,7 @@ impl Emissor<'_> {
             PadraoCaso::Variante { nome, ligacoes, .. } => {
                 let en = self.enum_da_variante(nome);
                 c.conds.push(format!(
-                    "gandr.é_variante({alvo}, {en}, {})",
+                    "gandr.e_variante({alvo}, {en}, {})",
                     literal_texto(nome)
                 ));
                 for (k, d) in ligacoes.iter().enumerate() {
@@ -335,7 +335,7 @@ impl Emissor<'_> {
                 };
                 let en = self.enum_da_variante(&nome);
                 c.conds.push(format!(
-                    "gandr.é_variante({alvo}, {en}, {})",
+                    "gandr.e_variante({alvo}, {en}, {})",
                     literal_texto(&nome)
                 ));
             }

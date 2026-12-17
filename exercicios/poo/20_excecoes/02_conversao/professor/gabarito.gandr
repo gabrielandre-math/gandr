@@ -3,7 +3,7 @@ var linha = leia();
 enquanto linha != "fim" {
     tente {
         soma += inteiro(linha);
-    } pegue (erro: ErroDeConversão) {
+    } pegue (erro: ErroDeConversao) {
         escreva("ignorado: ${linha}");
     }
     linha = leia();

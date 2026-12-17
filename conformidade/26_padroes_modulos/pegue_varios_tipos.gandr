@@ -3,7 +3,7 @@ classe ErroDeEntrada herda Erro { }
 classe ErroDeFormato herda ErroDeEntrada { }
 classe ErroDeLimite herda ErroDeEntrada { }
 
-função ler_idade(texto_idade: texto): inteiro {
+funcao ler_idade(texto_idade: texto): inteiro {
     se texto_idade == "" {
         falhar ErroDeValor("vazio");
     }

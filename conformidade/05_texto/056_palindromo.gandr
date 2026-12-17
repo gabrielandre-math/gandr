@@ -1,10 +1,10 @@
-função éPalíndromo(frase: texto): lógico {
+funcao ePalindromo(frase: texto): logico {
     var limpo = "";
-    para cada c em frase.minúsculo().semAcentos() {
-        se c.éLetra() { limpo += texto(c); }
+    para cada c em frase.minusculo().semAcentos() {
+        se c.eLetra() { limpo += texto(c); }
     }
     retorna limpo == limpo.inverter();
 }
-escreva(éPalíndromo("Socorram-me, subi no ônibus em Marrocos"));
-escreva(éPalíndromo("A base do teto desaba"));
-escreva(éPalíndromo("Gandr"));
+escreva(ePalindromo("Socorram-me, subi no ônibus em Marrocos"));
+escreva(ePalindromo("A base do teto desaba"));
+escreva(ePalindromo("Gandr"));

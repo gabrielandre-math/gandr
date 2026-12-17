@@ -31,11 +31,11 @@ fn dispersao_invalida(classe: &str, r: &Valor) -> ErroExec {
     ErroExec::novo(
         "E3014",
         format!(
-            "`dispersão()` de {classe} devolveu {} e devia devolver inteiro",
+            "`dispersao()` de {classe} devolveu {} e devia devolver inteiro",
             r.nome_tipo()
         ),
     )
-    .explicando("conjuntos e dicionários usam o inteiro de `dispersão()` para achar o objeto e o `operador ==` para confirmar")
+    .explicando("conjuntos e dicionários usam o inteiro de `dispersao()` para achar o objeto e o `operador ==` para confirmar")
     .sugerindo("devolva um inteiro calculado com os mesmos campos que o `operador ==` compara")
 }
 

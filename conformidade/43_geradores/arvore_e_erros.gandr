@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 classe Arvore {
     valor: inteiro;
     privado esq: Arvore? = nulo;
@@ -6,23 +6,23 @@ classe Arvore {
     construtor(v: inteiro) { isto.valor = v; }
     inserir(v: inteiro) {
         se v < isto.valor {
-            se isto.esq == nulo { isto.esq = novo Arvore(v); } senão { isto.esq!.inserir(v); }
-        } senão {
-            se isto.dir == nulo { isto.dir = novo Arvore(v); } senão { isto.dir!.inserir(v); }
+            se isto.esq == nulo { isto.esq = novo Arvore(v); } senao { isto.esq!.inserir(v); }
+        } senao {
+            se isto.dir == nulo { isto.dir = novo Arvore(v); } senao { isto.dir!.inserir(v); }
         }
     }
-    emOrdem(): Iterável<inteiro> {
+    emOrdem(): Iteravel<inteiro> {
         se isto.esq != nulo { para cada x em isto.esq!.emOrdem() { produzir x; } }
         produzir isto.valor;
         se isto.dir != nulo { para cada x em isto.dir!.emOrdem() { produzir x; } }
     }
 }
-função quebra(): Iterável<inteiro> {
+funcao quebra(): Iteravel<inteiro> {
     produzir 1;
     falhar Erro("no meio");
 }
-função quadrados(n: inteiro): Iterável<inteiro> {
-    para i de 1 até n { produzir i * i; }
+funcao quadrados(n: inteiro): Iteravel<inteiro> {
+    para i de 1 ate n { produzir i * i; }
 }
 var a = novo Arvore(50);
 para cada v em [30, 70, 20, 40, 60, 80] { a.inserir(v); }
@@ -35,12 +35,12 @@ tente {
     escreva("fora: ", erro.mensagem);
 }
 var total = 0;
-para i de 1 até 20000 {
+para i de 1 ate 20000 {
     para cada q em quadrados(5) { total += q; }
 }
 escreva(total);
 var g = quadrados(1).iterador();
-escreva(g.próximo());
-escreva(g.temPróximo());
-escreva(quadrados(1) é Iterável);
-escreva(g.próximo());
+escreva(g.proximo());
+escreva(g.temProximo());
+escreva(quadrados(1) é Iteravel);
+escreva(g.proximo());

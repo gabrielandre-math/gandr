@@ -10,7 +10,7 @@ escrito com `?` no fim: `inteiro?`, `texto?`, `Aluno?`. Um `inteiro` comum
 nunca é nulo, e o compilador garante isso.
 
 ```gandr
-função procurar(nomes: texto[], alvo: texto): inteiro? {
+funcao procurar(nomes: texto[], alvo: texto): inteiro? {
     para i em 0..tamanho(nomes) {
         se nomes[i] == alvo {
             retorna i;
@@ -31,7 +31,7 @@ escreva(procurar(nomes, "Bia"), procurar(nomes, "Caio"));
 
 ```gandr
 var nomes = ["Ana", "Bia"];
-var pos = nomes.índice("Caio") ?? -1;
+var pos = nomes.indice("Caio") ?? -1;
 escreva(pos);
 
 var apelido: texto? = nulo;
@@ -50,7 +50,7 @@ Dentro do bloco, a variável já é do tipo sem `?`.
 ```gandr
 var notas = {"Ana": 8.5, "Bia": 9.0};
 
-função notaDe(nome: texto): real? {
+funcao notaDe(nome: texto): real? {
     se nome em notas {
         retorna notas[nome];
     }
@@ -60,7 +60,7 @@ função notaDe(nome: texto): real? {
 para cada nome em ["Ana", "Caio"] {
     se var n = notaDe(nome) {
         escreva(nome, "tirou", n);
-    } senão {
+    } senao {
         escreva(nome, "não fez a prova");
     }
 }
@@ -76,7 +76,7 @@ Caio não fez a prova
 `a?.b` dá `nulo` quando `a` é nulo, em vez de parar o programa.
 
 ```gandr
-classe Endereço {
+classe Endereco {
     cidade: texto;
 
     construtor(cidade: texto) {
@@ -86,7 +86,7 @@ classe Endereço {
 
 classe Pessoa {
     nome: texto;
-    endereço: Endereço? = nulo;
+    endereco: Endereco? = nulo;
 
     construtor(nome: texto) {
         isto.nome = nome;
@@ -94,11 +94,11 @@ classe Pessoa {
 }
 
 var ana = novo Pessoa("Ana");
-ana.endereço = novo Endereço("Recife");
+ana.endereco = novo Endereco("Recife");
 var bia = novo Pessoa("Bia");
 
-escreva(ana.endereço?.cidade, bia.endereço?.cidade);
-escreva(bia.endereço?.cidade ?? "sem endereço");
+escreva(ana.endereco?.cidade, bia.endereco?.cidade);
+escreva(bia.endereco?.cidade ?? "sem endereço");
 ```
 
 ```saida
@@ -113,8 +113,8 @@ clara. Use só quando o nulo seria um erro de lógica.
 
 ```gandr erro
 var v = [3, 5, 8];
-var posição = v.índice(4);
-escreva(posição! * 10);
+var posicao = v.indice(4);
+escreva(posicao! * 10);
 ```
 
 ```erro
@@ -134,7 +134,7 @@ erro[E3010]: o valor é nulo
 Usar um opcional como se sempre tivesse valor:
 
 ```gandr erro
-função metade(v: inteiro[]): inteiro? {
+funcao metade(v: inteiro[]): inteiro? {
     se tamanho(v) == 0 {
         retorna nulo;
     }

@@ -1,4 +1,4 @@
 var notas = leia.reais("Notas: ");
-escreva("Média: ${formatar(notas.média(), casas: 1)}");
+escreva("Média: ${formatar(notas.media(), casas: 1)}");
 var ns = leia.inteiros();
 escreva(ns.somar(), ns);

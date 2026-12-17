@@ -1,4 +1,4 @@
-#nível estruturas
+#nivel estruturas
 // Grafo por lista de adjacência: não dirigido, dirigido e com pesos.
 importar { Grafo } de estruturas;
 
@@ -6,14 +6,14 @@ var g = novo Grafo<texto>();
 g.adicionarAresta("A", "B");
 g.adicionarAresta("A", "C");
 g.adicionarAresta("B", "D");
-g.adicionarVértice("E");
+g.adicionarVertice("E");
 escreva(g);
-escreva(g.vértices(), g.vizinhos("A"), g.grau("A"), g.grau("E"));
-escreva(g.temAresta("B", "A"), g.temAresta("C", "D"), g.temVértice("E"), g.temVértice("Z"));
-escreva(g.arestas(), g.númeroDeArestas(), g.númeroDeVértices(), g.ponderado());
+escreva(g.vertices(), g.vizinhos("A"), g.grau("A"), g.grau("E"));
+escreva(g.temAresta("B", "A"), g.temAresta("C", "D"), g.temVertice("E"), g.temVertice("Z"));
+escreva(g.arestas(), g.numeroDeArestas(), g.numeroDeVertices(), g.ponderado());
 escreva(g.removerAresta("A", "B"), g.removerAresta("A", "B"), g);
-g.removerVértice("D");
-escreva(g, g.adjacência);
+g.removerVertice("D");
+escreva(g, g.adjacencia);
 
 var d = novo Grafo<inteiro>(dirigido: verdadeiro);
 d.adicionarAresta(1, 2, 4);
@@ -22,4 +22,4 @@ d.adicionarAresta(3, 2, 2);
 d.adicionarAresta(3, 2, 7);
 escreva(d, d.dirigido, d.ponderado());
 escreva(d.peso(1, 3), d.peso(3, 2), d.arestasDe(1), d.grau(1), d.grauDeEntrada(2));
-escreva(d.temAresta(2, 1), d.arestas(), d.númeroDeArestas());
+escreva(d.temAresta(2, 1), d.arestas(), d.numeroDeArestas());

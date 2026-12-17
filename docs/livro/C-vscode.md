@@ -28,7 +28,7 @@ caminho do sistema; se não estiver, informe o caminho na configuração
   a mensagem; a ação rápida **Explicar erro** abre a explicação longa.
 - **Completar e navegar**: sugestões de nomes, métodos e módulos, ir para a
   definição, achar referências, renomear, documentação ao passar o mouse.
-- **Trechos prontos** por nível: digite `se`, `para`, `função`, `classe` e
+- **Trechos prontos** por nível: digite `se`, `para`, `funcao`, `classe` e
   aperte Tab.
 - **Executar** (Ctrl+Alt+R, ou Cmd+Alt+R no macOS) e **depurar** (F5) com
   pontos de parada (com condição, contagem de passagens e mensagem de
@@ -41,7 +41,7 @@ caminho do sistema; se não estiver, informe o caminho na configuração
   rodar um teste, um grupo ou tudo, repetir os que falharam, ir até o teste e
   ver a mensagem da falha na linha onde ela aconteceu.
 
-O nível da disciplina vale pela diretiva `#nível` no topo do arquivo; a
+O nível da disciplina vale pela diretiva `#nivel` no topo do arquivo; a
 configuração `gandr.nivel` dá o nível padrão dos arquivos sem diretiva, e
 `gandr.dicas.ativas` liga ou desliga as dicas pedagógicas.
 

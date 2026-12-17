@@ -32,11 +32,11 @@
 O Gandr é uma linguagem de programação em português para as disciplinas de Algoritmos, Orientação a Objetos e Estruturas de Dados. O compilador confere os tipos antes de rodar, as mensagens de erro explicam o que fazer, e a sintaxe é próxima da de C# e Java, para a troca de linguagem depois ser fácil. Foi escrito do zero em Rust.
 
 ```gandr
-#nível algoritmos1
+#nivel algoritmos1
 
 var n = leia.inteiro("Quantos números? ");
 var soma = 0;
-para i de 1 até n {
+para i de 1 ate n {
     var x = leia.inteiro("Número ${i}: ");
     soma += x;
 }
@@ -50,7 +50,7 @@ Se o aluno digitar `8,5` onde o programa pede um inteiro, o Gandr avisa e pergun
 | | |
 |---|---|
 | **Aluno** | escreve em português, vê a memória linha por linha, confere o teste de mesa e recebe erros com a correção sugerida |
-| **Professor** | escolhe o que a turma pode usar (`#nível algoritmos1`), corrige a turma com um comando e acompanha as notas na plataforma de turmas |
+| **Professor** | escolhe o que a turma pode usar (`#nivel algoritmos1`), corrige a turma com um comando e acompanha as notas na plataforma de turmas |
 | **Quem já programa** | tem classes, genéricos, exceções, módulos e testes, e pode traduzir o programa para Python, JavaScript ou Java |
 
 ## Em números
@@ -82,10 +82,10 @@ Para ter o comando `gandr` no terminal, use `cargo install --path crates/gandr_c
 ```gandr
 var nome = "Ana";
 var notas = [8.5, 7.0, 9.0];
-escreva("${nome} tirou média ${formatar(notas.média(), casas: 1)}");
+escreva("${nome} tirou média ${formatar(notas.media(), casas: 1)}");
 // Ana tirou média 8,2
 
-para i de 10 até 0 passo -2 {
+para i de 10 ate 0 passo -2 {
     escreva(i, fim: " ");
 }
 // 10 8 6 4 2 0
@@ -94,19 +94,19 @@ para i de 10 até 0 passo -2 {
 Um algoritmo fica como no quadro da sala:
 
 ```gandr
-função buscaBinaria(v: inteiro[], alvo: inteiro): inteiro {
+funcao buscaBinaria(v: inteiro[], alvo: inteiro): inteiro {
     var inicio = 0;
     var fim = tamanho(v) - 1;
     enquanto inicio <= fim {
         var meio = (inicio + fim) / 2;
         se v[meio] == alvo { retorna meio; }
-        senão se v[meio] < alvo { inicio = meio + 1; }
-        senão { fim = meio - 1; }
+        senao se v[meio] < alvo { inicio = meio + 1; }
+        senao { fim = meio - 1; }
     }
     retorna -1;
 }
 
-função mdc(a: inteiro, b: inteiro): inteiro {
+funcao mdc(a: inteiro, b: inteiro): inteiro {
     enquanto b != 0 {
         a, b = b, a % b;
     }

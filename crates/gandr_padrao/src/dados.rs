@@ -779,15 +779,15 @@ fn extremo(vm: &mut Vm, vals: &[Valor], maior: bool) -> Resultado<Valor> {
 
 const AGREGACOES: &[&str] = &[
     "soma",
-    "média",
+    "media",
     "mediana",
-    "mínimo",
-    "máximo",
+    "minimo",
+    "maximo",
     "contagem",
-    "desvioPadrão",
-    "variância",
+    "desvioPadrao",
+    "variancia",
     "primeiro",
-    "último",
+    "ultimo",
 ];
 
 /// Aplica uma agregação (pelo nome, ou uma função que recebe o vetor).
@@ -1075,7 +1075,7 @@ fn separador(a: &[Valor], i: usize) -> Resultado<char> {
 pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
     Some(match nome {
         "dados.tabela" => |_, a| tab_de(arg(a, 0), nomes_de(arg(a, 1))?).map(valor_tabela),
-        "dados.série" => |_, a| {
+        "dados.serie" => |_, a| {
             let v = a.first().unwrap_or(&Valor::Nulo);
             let vals = valores_de(v).ok_or_else(|| {
                 ErroExec::new_tipo(format!(
@@ -1465,7 +1465,7 @@ fn metodo_tabela(nome: &str) -> Option<FnNativa> {
         },
         "tipos" => |_, a| com_tab(a, |t| Ok(tipos(t))),
         "info" => |_, a| com_tab(a, |t| Ok(v_texto(info(t)))),
-        "cabeça" => |_, a| {
+        "cabeca" => |_, a| {
             let n = n_opcional(a, 1, 5)?;
             com_tab(a, |t| {
                 let idx: Vec<usize> = (0..t.n.min(n)).collect();
@@ -1492,7 +1492,7 @@ fn metodo_tabela(nome: &str) -> Option<FnNativa> {
                 Ok(Valor::vetor((0..t.n).map(|i| t.linha(i)).collect()))
             })
         },
-        "paraDicionário" => |_, a| {
+        "paraDicionario" => |_, a| {
             com_tab(a, |t| {
                 Ok(novo_dic(
                     t.nomes
@@ -1647,7 +1647,7 @@ fn metodo_tabela(nome: &str) -> Option<FnNativa> {
             })
         },
         "descrever" => |_, a| com_tab(a, descrever).map(valor_tabela),
-        "dinâmica" => |vm, a| {
+        "dinamica" => |vm, a| {
             let (i, c, v) = (texto(a, 1)?, texto(a, 2)?, texto(a, 3)?);
             let regra = arg(a, 4).cloned().unwrap_or_else(|| v_texto("soma"));
             let t = tab(a)?;
@@ -1762,10 +1762,10 @@ fn metodo_serie(nome: &str) -> Option<FnNativa> {
             let presentes: Vec<Valor> = s.vals.into_iter().filter(|v| !ausente(v)).collect();
             somar_valores(&presentes)
         },
-        "média" => |_, a| estatistica(a, "a média", media),
+        "media" => |_, a| estatistica(a, "a média", media),
         "mediana" => |_, a| estatistica(a, "a mediana", |x| quantil(x, 0.5)),
-        "variância" => |_, a| estatistica(a, "a variância", variancia),
-        "desvioPadrão" => {
+        "variancia" => |_, a| estatistica(a, "a variância", variancia),
+        "desvioPadrao" => {
             |_, a| estatistica(a, "o desvio padrão", |x| variancia(x).map(f64::sqrt))
         }
         "quantil" => |_, a| {
@@ -1778,15 +1778,15 @@ fn metodo_serie(nome: &str) -> Option<FnNativa> {
             }
             estatistica(a, "o quantil", |x| quantil(x, q))
         },
-        "mínimo" => |vm, a| {
+        "minimo" => |vm, a| {
             let s = serie(a)?;
             extremo(vm, &s.vals, false)
         },
-        "máximo" => |vm, a| {
+        "maximo" => |vm, a| {
             let s = serie(a)?;
             extremo(vm, &s.vals, true)
         },
-        "únicos" => |_, a| {
+        "unicos" => |_, a| {
             let s = serie(a)?;
             let mut vistos = Vec::new();
             let mut r = Vec::new();
@@ -1876,7 +1876,7 @@ fn metodo_serie(nome: &str) -> Option<FnNativa> {
             })?;
             Ok(nova_serie(&s, vals))
         },
-        "cabeça" => |_, a| {
+        "cabeca" => |_, a| {
             let s = serie(a)?;
             let n = n_opcional(a, 1, 5)?.min(s.vals.len());
             Ok(nova_serie(&s, s.vals[..n].to_vec()))
@@ -1914,10 +1914,10 @@ fn agregacao_simples(vm: &mut Vm, a: &[Valor], nome: &str, so_numericas: bool) -
 fn metodo_agrupamento(nome: &str) -> Option<FnNativa> {
     Some(match nome {
         "soma" => |vm, a| agregacao_simples(vm, a, "soma", true),
-        "média" => |vm, a| agregacao_simples(vm, a, "média", true),
+        "media" => |vm, a| agregacao_simples(vm, a, "media", true),
         "mediana" => |vm, a| agregacao_simples(vm, a, "mediana", true),
-        "mínimo" => |vm, a| agregacao_simples(vm, a, "mínimo", false),
-        "máximo" => |vm, a| agregacao_simples(vm, a, "máximo", false),
+        "minimo" => |vm, a| agregacao_simples(vm, a, "minimo", false),
+        "maximo" => |vm, a| agregacao_simples(vm, a, "maximo", false),
         "contagem" => |_, a| {
             com_grupo(a, |g| {
                 let mut t = g.base();

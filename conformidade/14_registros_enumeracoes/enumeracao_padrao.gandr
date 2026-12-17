@@ -1,9 +1,9 @@
-#nível poo
-enumeração Cor { Vermelho, Verde, Azul, Amarelo }
-função quente(c: Cor): lógico {
+#nivel poo
+enumeracao Cor { Vermelho, Verde, Azul, Amarelo }
+funcao quente(c: Cor): logico {
     escolha c {
         caso Vermelho, Amarelo: retorna verdadeiro;
-        padrão: retorna falso;
+        padrao: retorna falso;
     }
 }
 escreva(quente(Cor.Amarelo));

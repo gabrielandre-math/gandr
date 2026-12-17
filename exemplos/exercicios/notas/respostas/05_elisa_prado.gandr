@@ -1,4 +1,4 @@
-#nível algoritmos1
+#nivel algoritmos1
 // aluno: Elisa Prado
 
 var quantos = leia.inteiro();
@@ -10,7 +10,7 @@ repita {
     notas.adicionar(nota);
     soma += nota;
     se nota > maior { maior = nota; }
-} até tamanho(notas) == quantos;
+} ate tamanho(notas) == quantos;
 var media = soma / quantos;
 var acima = 0;
 para cada nota em notas {

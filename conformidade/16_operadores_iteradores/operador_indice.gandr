@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 classe Matriz {
     privado dados: real[];
     privado colunas: inteiro;

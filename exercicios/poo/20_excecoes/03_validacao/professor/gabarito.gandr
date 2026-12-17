@@ -1,26 +1,26 @@
-classe DadoInválido herda Erro {
+classe DadoInvalido herda Erro {
     construtor(mensagem: texto) {
         super.construtor(mensagem);
     }
 }
 
-função cadastrar(nome: texto, idade: inteiro): texto {
+funcao cadastrar(nome: texto, idade: inteiro): texto {
     se nome.aparar().vazio() {
-        falhar DadoInválido("nome vazio");
+        falhar DadoInvalido("nome vazio");
     }
     se idade < 0 ou idade > 130 {
-        falhar DadoInválido("idade fora de 0 a 130");
+        falhar DadoInvalido("idade fora de 0 a 130");
     }
     retorna "cadastrado: ${nome}";
 }
 
 var n = leia.inteiro();
-para i de 1 até n {
+para i de 1 ate n {
     var nome = leia();
     var idade = leia.inteiro();
     tente {
         escreva(cadastrar(nome, idade));
-    } pegue (erro: DadoInválido) {
+    } pegue (erro: DadoInvalido) {
         escreva("erro: ${erro.mensagem}");
     }
 }

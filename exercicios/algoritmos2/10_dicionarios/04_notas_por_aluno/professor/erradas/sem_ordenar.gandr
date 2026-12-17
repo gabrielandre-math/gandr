@@ -1,8 +1,8 @@
 // espera: saída diferente da esperada, na linha 1: esperava "ana: 8,5", veio "bia: 7,0"
-var soma: dicionário<texto, real> = {};
-var qtd: dicionário<texto, inteiro> = {};
+var soma: dicionario<texto, real> = {};
+var qtd: dicionario<texto, inteiro> = {};
 var n = leia.inteiro();
-para i de 1 até n {
+para i de 1 ate n {
     var partes = leia().dividir(" ");
     var nome = partes[0];
     soma[nome] = soma.obter(nome, 0.0) + real(partes[1]);

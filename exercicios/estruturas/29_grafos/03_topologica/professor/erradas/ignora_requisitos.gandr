@@ -3,21 +3,21 @@ var cab = leia().dividir(" ");
 var n = inteiro(cab[0]);
 var m = inteiro(cab[1]);
 var depois: inteiro[][] = [];
-para i de 1 até n {
+para i de 1 ate n {
     depois.adicionar([]);
 }
 var faltam = vetor(n, 0);
-para i de 1 até m {
+para i de 1 ate m {
     var a = leia().dividir(" ");
     depois[inteiro(a[0])].adicionar(inteiro(a[1]));
     faltam[inteiro(a[1])] += 1;
 }
 var feito = vetor(n, falso);
 var ordem: texto[] = [];
-para passo de 1 até n {
+para passo de 1 ate n {
     var escolhida = -1;
     para v em 0..n {
-        se não feito[v] {
+        se nao feito[v] {
             escolhida = v;
             sustar;
         }
@@ -31,4 +31,4 @@ para passo de 1 até n {
         faltam[w] -= 1;
     }
 }
-escreva(se tamanho(ordem) == n { ordem.juntar(" ") } senão { "impossível" });
+escreva(se tamanho(ordem) == n { ordem.juntar(" ") } senao { "impossível" });

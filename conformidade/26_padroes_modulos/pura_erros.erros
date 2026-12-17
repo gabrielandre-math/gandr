@@ -51,10 +51,10 @@ erro[E2065]: a função `errada` é @pura, mas chama `registrar`, que tem efeito
    = sugestão: devolva o valor calculado e deixe a mudança para quem chama, ou tire o @pura
    = saiba mais: gandr explicar E2065
 
-erro[E2065]: a função `errada` é @pura, mas chama `aleatório.inteiro`
+erro[E2065]: a função `errada` é @pura, mas chama `aleatorio.inteiro`
   --> pura_erros.gandr:14:13
    |
-14 |     retorna aleatório.inteiro(1, 6) + x;
+14 |     retorna aleatorio.inteiro(1, 6) + x;
    |             ^^^^^^^^^^^^^^^^^ depende de sorteio
    |
    = explicação: uma função @pura só calcula o resultado a partir dos parâmetros: não muda variáveis de fora dela, não altera os valores recebidos, não escreve, não lê e não depende do relógio nem de sorteio

@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 // O bloco de acessores tem `obter` primeiro e no máximo um `definir`.
 classe Conta {
     saldo: real { definir; obter; } = 0.0;

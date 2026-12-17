@@ -529,7 +529,7 @@ fn nativa(nome: &str) -> Option<FnNativa> {
                 .map(|d| Valor::Inteiro(d as i64))
                 .ok_or_else(|| {
                     ErroExec::novo("E3003", format!("o caractere `{c}` não é um dígito"))
-                        .sugerindo("para o código Unicode use c.código()")
+                        .sugerindo("para o código Unicode use c.codigo()")
                 }),
             Some(Valor::Texto(t)) => ler_texto_inteiro(t).map(Valor::Inteiro).ok_or_else(|| {
                 let mut e = ErroExec::novo(
@@ -555,8 +555,8 @@ fn nativa(nome: &str) -> Option<FnNativa> {
                 .map(Valor::Inteiro)
                 .unwrap_or(Valor::Nulo))
         },
-        "inteiro.máximo" => |_, _| Ok(Valor::Inteiro(i64::MAX)),
-        "inteiro.mínimo" => |_, _| Ok(Valor::Inteiro(i64::MIN)),
+        "inteiro.maximo" => |_, _| Ok(Valor::Inteiro(i64::MAX)),
+        "inteiro.minimo" => |_, _| Ok(Valor::Inteiro(i64::MIN)),
         "real" => |_, args| match arg(args, 0) {
             Some(Valor::Inteiro(n)) => Ok(Valor::Real(*n as f64)),
             Some(Valor::Real(x)) => Ok(Valor::Real(*x)),
@@ -589,8 +589,8 @@ fn nativa(nome: &str) -> Option<FnNativa> {
             let largura = arg(args, 2).map(|_| int(args, 2)).transpose()?;
             Ok(v_texto(formatar_valor(x, casas, largura)))
         },
-        "máximo" | "mínimo" => {
-            if nome == "máximo" {
+        "maximo" | "minimo" => {
+            if nome == "maximo" {
                 |vm, args| extremos(vm, args, true)
             } else {
                 |vm, args| extremos(vm, args, false)
@@ -620,7 +620,7 @@ fn nativa(nome: &str) -> Option<FnNativa> {
             }
             Ok(Valor::Real(x.sqrt()))
         },
-        "potência" => |_, args| Ok(Valor::Real(real(args, 0)?.powf(real(args, 1)?))),
+        "potencia" => |_, args| Ok(Valor::Real(real(args, 0)?.powf(real(args, 1)?))),
         "vetor" => |vm, args| {
             let n = int(args, 0)?;
             if n < 0 {
@@ -708,7 +708,7 @@ fn nativa(nome: &str) -> Option<FnNativa> {
                 _ => a.igual(b),
             }))
         },
-        "aleatório.inteiro" => |vm, args| {
+        "aleatorio.inteiro" => |vm, args| {
             let (a, b) = (int(args, 0)?, int(args, 1)?);
             if a > b {
                 return Err(invalida(format!(
@@ -719,22 +719,22 @@ fn nativa(nome: &str) -> Option<FnNativa> {
             let r = (vm.proximo_aleatorio() as u128 % faixa) as i128 + a as i128;
             Ok(Valor::Inteiro(r as i64))
         },
-        "aleatório.real" => |vm, _| {
+        "aleatorio.real" => |vm, _| {
             Ok(Valor::Real(
                 (vm.proximo_aleatorio() >> 11) as f64 / (1u64 << 53) as f64,
             ))
         },
-        "aleatório.escolher" => |vm, args| {
+        "aleatorio.escolher" => |vm, args| {
             let v = vetor(args, 0)?;
             let n = v.borrow().len();
             if n == 0 {
-                return Err(vazia("aleatório.escolher"));
+                return Err(vazia("aleatorio.escolher"));
             }
             let i = (vm.proximo_aleatorio() % n as u64) as usize;
             let r = v.borrow()[i].clone();
             Ok(r)
         },
-        "aleatório.semente" => |vm, args| {
+        "aleatorio.semente" => |vm, args| {
             let s = int(args, 0)? as u64;
             vm.aleatorio = s.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
             ok_vazio()
@@ -757,7 +757,7 @@ fn tamanho_intervalo(a: i64, b: i64, inc: bool) -> i64 {
 }
 
 fn extremos(vm: &mut Vm, args: &[Valor], maior: bool) -> Resultado<Valor> {
-    let nome = if maior { "máximo" } else { "mínimo" };
+    let nome = if maior { "maximo" } else { "minimo" };
     if let [Valor::Vetor(v), f @ (Valor::Funcao(_) | Valor::Nativa(_))] = args {
         let itens = v.borrow().clone();
         return colecoes::extremo_com_chave(vm, &itens, f, maior);
@@ -810,8 +810,8 @@ fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             ))
         },
         (Texto, "vazio") => |_, a| Ok(Valor::Logico(texto(a, 0)?.is_empty())),
-        (Texto, "maiúsculo") => |_, a| Ok(v_texto(texto(a, 0)?.to_uppercase())),
-        (Texto, "minúsculo") => |_, a| Ok(v_texto(texto(a, 0)?.to_lowercase())),
+        (Texto, "maiusculo") => |_, a| Ok(v_texto(texto(a, 0)?.to_uppercase())),
+        (Texto, "minusculo") => |_, a| Ok(v_texto(texto(a, 0)?.to_lowercase())),
         (Texto, "aparar") => |_, a| Ok(v_texto(texto(a, 0)?.trim())),
         (Texto, "dividir") => |_, a| {
             let t = texto(a, 0)?;
@@ -832,10 +832,10 @@ fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             };
             Ok(Valor::vetor(partes))
         },
-        (Texto, "inclui") | (Texto, "contém") => {
+        (Texto, "inclui") | (Texto, "contem") => {
             |_, a| Ok(Valor::Logico(texto(a, 0)?.contains(&*texto(a, 1)?)))
         }
-        (Texto, "começaCom") => |_, a| Ok(Valor::Logico(texto(a, 0)?.starts_with(&*texto(a, 1)?))),
+        (Texto, "comecaCom") => |_, a| Ok(Valor::Logico(texto(a, 0)?.starts_with(&*texto(a, 1)?))),
         (Texto, "terminaCom") => |_, a| Ok(Valor::Logico(texto(a, 0)?.ends_with(&*texto(a, 1)?))),
         (Texto, "substituir") => |_, a| {
             let antigo = texto(a, 1)?;
@@ -886,32 +886,32 @@ fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             Ok(Valor::Inteiro(texto(a, 0)?.matches(&*p).count() as i64))
         },
         (Texto, "linhas") => |_, a| Ok(Valor::vetor(texto(a, 0)?.lines().map(v_texto).collect())),
-        (Texto, "éNúmero") => |_, a| Ok(Valor::Logico(ler_texto_real(&texto(a, 0)?).is_some())),
+        (Texto, "eNumero") => |_, a| Ok(Valor::Logico(ler_texto_real(&texto(a, 0)?).is_some())),
         (Texto, "semAcentos") => |_, a| Ok(v_texto(texto::sem_acentos(&texto(a, 0)?))),
         // caractere
-        (Caractere, "éLetra") => |_, a| Ok(Valor::Logico(caractere(a, 0)?.is_alphabetic())),
-        (Caractere, "éDígito") => |_, a| Ok(Valor::Logico(caractere(a, 0)?.is_ascii_digit())),
-        (Caractere, "éEspaço") => |_, a| Ok(Valor::Logico(caractere(a, 0)?.is_whitespace())),
-        (Caractere, "maiúsculo") => |_, a| {
+        (Caractere, "eLetra") => |_, a| Ok(Valor::Logico(caractere(a, 0)?.is_alphabetic())),
+        (Caractere, "eDigito") => |_, a| Ok(Valor::Logico(caractere(a, 0)?.is_ascii_digit())),
+        (Caractere, "eEspaco") => |_, a| Ok(Valor::Logico(caractere(a, 0)?.is_whitespace())),
+        (Caractere, "maiusculo") => |_, a| {
             let c = caractere(a, 0)?;
             Ok(Valor::Caractere(c.to_uppercase().next().unwrap_or(c)))
         },
-        (Caractere, "minúsculo") => |_, a| {
+        (Caractere, "minusculo") => |_, a| {
             let c = caractere(a, 0)?;
             Ok(Valor::Caractere(c.to_lowercase().next().unwrap_or(c)))
         },
-        (Caractere, "código") => |_, a| Ok(Valor::Inteiro(caractere(a, 0)? as i64)),
+        (Caractere, "codigo") => |_, a| Ok(Valor::Inteiro(caractere(a, 0)? as i64)),
         // inteiro
-        (Inteiro, "éPar") => |_, a| Ok(Valor::Logico(int(a, 0)? % 2 == 0)),
-        (Inteiro, "éÍmpar") => |_, a| Ok(Valor::Logico(int(a, 0)? % 2 != 0)),
-        (Inteiro, "éPrimo") => |_, a| Ok(Valor::Logico(eh_primo(int(a, 0)?))),
+        (Inteiro, "ePar") => |_, a| Ok(Valor::Logico(int(a, 0)? % 2 == 0)),
+        (Inteiro, "eImpar") => |_, a| Ok(Valor::Logico(int(a, 0)? % 2 != 0)),
+        (Inteiro, "ePrimo") => |_, a| Ok(Valor::Logico(eh_primo(int(a, 0)?))),
         (Inteiro, "absoluto") => |_, a| {
             int(a, 0)?
                 .checked_abs()
                 .map(Valor::Inteiro)
                 .ok_or_else(gandr_vm::estouro)
         },
-        (Inteiro, "paraBinário") => |_, a| {
+        (Inteiro, "paraBinario") => |_, a| {
             let n = int(a, 0)?;
             Ok(v_texto(if n < 0 {
                 format!("-{:b}", n.unsigned_abs())
@@ -988,11 +988,11 @@ fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             let r = v.borrow_mut().remove(p as usize);
             Ok(r)
         },
-        (Vetor, "removerÚltimo") => |_, a| {
+        (Vetor, "removerUltimo") => |_, a| {
             vetor(a, 0)?
                 .borrow_mut()
                 .pop()
-                .ok_or_else(|| vazia("removerÚltimo"))
+                .ok_or_else(|| vazia("removerUltimo"))
         },
         (Vetor, "removerPrimeiro") => |_, a| {
             let v = vetor(a, 0)?;
@@ -1002,7 +1002,7 @@ fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             let r = v.borrow_mut().remove(0);
             Ok(r)
         },
-        (Vetor, "inclui") | (Vetor, "contém") => |vm, a| {
+        (Vetor, "inclui") | (Vetor, "contem") => |vm, a| {
             let x = a.get(1).cloned().unwrap_or(Valor::Nulo);
             let itens = vetor(a, 0)?.borrow().clone();
             for y in &itens {
@@ -1012,7 +1012,7 @@ fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             }
             Ok(Valor::Logico(false))
         },
-        (Vetor, "índice") => |vm, a| {
+        (Vetor, "indice") => |vm, a| {
             let x = a.get(1).cloned().unwrap_or(Valor::Nulo);
             let itens = vetor(a, 0)?.borrow().clone();
             for (i, y) in itens.iter().enumerate() {
@@ -1082,12 +1082,12 @@ fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
                 .cloned()
                 .ok_or_else(|| vazia("primeiro"))
         },
-        (Vetor, "último") => |_, a| {
+        (Vetor, "ultimo") => |_, a| {
             vetor(a, 0)?
                 .borrow()
                 .last()
                 .cloned()
-                .ok_or_else(|| vazia("último"))
+                .ok_or_else(|| vazia("ultimo"))
         },
         (Vetor, "copiar") => |_, a| Ok(Valor::vetor(vetor(a, 0)?.borrow().to_vec())),
         (Vetor, "limpar") => |_, a| {
@@ -1113,19 +1113,19 @@ fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             )
         },
         (Vetor, "somar") => |_, a| somar_valores(&vetor(a, 0)?.borrow()),
-        (Vetor, "máximo") => |vm, a| {
+        (Vetor, "maximo") => |vm, a| {
             let itens = vetor(a, 0)?.borrow().clone();
-            extremo(vm, &itens, true, "máximo")
+            extremo(vm, &itens, true, "maximo")
         },
-        (Vetor, "mínimo") => |vm, a| {
+        (Vetor, "minimo") => |vm, a| {
             let itens = vetor(a, 0)?.borrow().clone();
-            extremo(vm, &itens, false, "mínimo")
+            extremo(vm, &itens, false, "minimo")
         },
-        (Vetor, "média") => |_, a| {
+        (Vetor, "media") => |_, a| {
             let v = vetor(a, 0)?;
             let v = v.borrow();
             if v.is_empty() {
-                return Err(vazia("média"));
+                return Err(vazia("media"));
             }
             let s = somar_valores(&v)?.como_real().unwrap_or(0.0);
             Ok(Valor::Real(s / v.len() as f64))
@@ -1191,7 +1191,7 @@ fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
                     .collect(),
             ))
         },
-        (Dicionario, "contém") => |vm, a| {
+        (Dicionario, "contem") => |vm, a| {
             let k = a.get(1).cloned().unwrap_or(Valor::Nulo);
             let d = dic(a, 0)?;
             Ok(Valor::Logico(vm.dic_contem(&d, &k)?))

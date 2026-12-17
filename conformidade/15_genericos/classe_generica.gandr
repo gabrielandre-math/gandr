@@ -1,12 +1,12 @@
-#nível poo
+#nivel poo
 classe Caixa<T> {
-    privado conteúdo: T;
-    construtor(c: T) { isto.conteúdo = c; }
-    abrir(): T { retorna isto.conteúdo; }
-    trocar(novoValor: T) { isto.conteúdo = novoValor; }
+    privado conteudo: T;
+    construtor(c: T) { isto.conteudo = c; }
+    abrir(): T { retorna isto.conteudo; }
+    trocar(novoValor: T) { isto.conteudo = novoValor; }
 }
 var a = novo Caixa<inteiro>(10);
 var b = novo Caixa<texto>("livro");
 a.trocar(a.abrir() * 2);
 escreva(a.abrir());
-escreva(b.abrir().maiúsculo());
+escreva(b.abrir().maiusculo());

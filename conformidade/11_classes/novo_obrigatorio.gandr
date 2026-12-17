@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 classe Ponto3 {
     x: inteiro = 0;
 }

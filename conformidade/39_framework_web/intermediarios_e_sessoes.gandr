@@ -1,38 +1,38 @@
 // O identificador da sessão é aleatório (cripto.textoAleatório), por isso o
 // programa só mostra se o cookie começa com o nome certo.
-importar { Aplicação, Requisição, Resposta, textoSimples, redirecionar } de "web";
+importar { Aplicacao, Requisicao, Resposta, textoSimples, redirecionar } de "web";
 
-var app = novo Aplicação();
-app.usarSessões();
-var diário: texto[] = [];
-app.usar(função(req: Requisição, próximo: função(): Resposta): Resposta {
-    diário.adicionar("entrou ${req}");
-    var r = próximo();
-    diário.adicionar("saiu ${r.estado}");
+var app = novo Aplicacao();
+app.usarSessoes();
+var diario: texto[] = [];
+app.usar(funcao(req: Requisicao, proximo: funcao(): Resposta): Resposta {
+    diario.adicionar("entrou ${req}");
+    var r = proximo();
+    diario.adicionar("saiu ${r.estado}");
     retorna r;
 });
-app.usar(função(req: Requisição, próximo: função(): Resposta): Resposta {
-    se req.caminho.começaCom("/admin") e req.sessão.obter("usuário", nulo) == nulo {
+app.usar(funcao(req: Requisicao, proximo: funcao(): Resposta): Resposta {
+    se req.caminho.comecaCom("/admin") e req.sessao.obter("usuário", nulo) == nulo {
         retorna redirecionar("/entrar");
     }
-    retorna próximo();
+    retorna proximo();
 });
-app.enviar("/entrar", função(req: Requisição): Resposta {
-    req.sessão["usuário"] = req.formulário()["nome"];
+app.enviar("/entrar", funcao(req: Requisicao): Resposta {
+    req.sessao["usuário"] = req.formulario()["nome"];
     retorna redirecionar("/admin");
 });
-app.obter("/admin", função(req: Requisição): Resposta {
-    var nome: texto = req.sessão["usuário"];
+app.obter("/admin", funcao(req: Requisicao): Resposta {
+    var nome: texto = req.sessao["usuário"];
     retorna textoSimples("painel de ${nome}");
 });
 
 var r = app.simular("GET", "/admin");
-escreva(r, r.cabeçalhos["Location"]);
+escreva(r, r.cabecalhos["Location"]);
 r = app.simular("POST", "/entrar", "nome=Carla");
-var cookie = r.cabeçalhos["Set-Cookie"].partição(";").0;
-escreva(r, cookie.começaCom("gandr_sessao="), app.quantasSessões());
+var cookie = r.cabecalhos["Set-Cookie"].particao(";").0;
+escreva(r, cookie.comecaCom("gandr_sessao="), app.quantasSessoes());
 r = app.simular("GET", "/admin", "", {"Cookie": cookie});
 escreva(r, r.corpo);
-para linha em diário {
+para linha em diario {
     escreva(linha);
 }

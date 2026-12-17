@@ -1,54 +1,54 @@
 // Padrão Estratégia: o algoritmo de frete muda sem mudar o carrinho.
-#nível poo
+#nivel poo
 
-interface EstratégiaDeFrete {
+interface EstrategiaDeFrete {
     nome(): texto;
-    calcular(pesoKg: real, distânciaKm: real): real;
+    calcular(pesoKg: real, distanciaKm: real): real;
 }
 
-classe FretePadrão implementa EstratégiaDeFrete {
+classe FretePadrao implementa EstrategiaDeFrete {
     nome(): texto { retorna "padrão"; }
-    calcular(pesoKg: real, distânciaKm: real): real { retorna 10 + pesoKg * 2; }
+    calcular(pesoKg: real, distanciaKm: real): real { retorna 10 + pesoKg * 2; }
 }
 
-classe FreteExpresso implementa EstratégiaDeFrete {
+classe FreteExpresso implementa EstrategiaDeFrete {
     nome(): texto { retorna "expresso"; }
-    calcular(pesoKg: real, distânciaKm: real): real { retorna 25 + pesoKg * 2 + distânciaKm * 0.5; }
+    calcular(pesoKg: real, distanciaKm: real): real { retorna 25 + pesoKg * 2 + distanciaKm * 0.5; }
 }
 
-classe RetiradaNaLoja implementa EstratégiaDeFrete {
+classe RetiradaNaLoja implementa EstrategiaDeFrete {
     nome(): texto { retorna "retirada"; }
-    calcular(pesoKg: real, distânciaKm: real): real { retorna 0; }
+    calcular(pesoKg: real, distanciaKm: real): real { retorna 0; }
 }
 
 classe Carrinho {
     privado pesos: real[] = [];
-    estratégia: EstratégiaDeFrete = novo FretePadrão();
+    estrategia: EstrategiaDeFrete = novo FretePadrao();
 
     adicionar(pesoKg: real) { isto.pesos.adicionar(pesoKg); }
 
-    frete(distânciaKm: real): real {
+    frete(distanciaKm: real): real {
         var total = 0.0;
         para p em isto.pesos { total += p; }
-        retorna isto.estratégia.calcular(total, distânciaKm);
+        retorna isto.estrategia.calcular(total, distanciaKm);
     }
 }
 
 var c = novo Carrinho();
 c.adicionar(1.5);
 c.adicionar(3);
-var opções: EstratégiaDeFrete[] = [novo FretePadrão(), novo FreteExpresso(), novo RetiradaNaLoja()];
-para opção em opções {
-    c.estratégia = opção;
-    escreva("Frete ${opção.nome()}: R$ ${c.frete(40)}");
+var opcoes: EstrategiaDeFrete[] = [novo FretePadrao(), novo FreteExpresso(), novo RetiradaNaLoja()];
+para opcao em opcoes {
+    c.estrategia = opcao;
+    escreva("Frete ${opcao.nome()}: R$ ${c.frete(40)}");
 }
 
 // Uma estratégia também pode ser uma função anônima
-classe FreteDeFunção implementa EstratégiaDeFrete {
+classe FreteDeFuncao implementa EstrategiaDeFrete {
     privado f: (real, real) => real;
     construtor(f: (real, real) => real) { isto.f = f; }
     nome(): texto { retorna "promoção"; }
-    calcular(pesoKg: real, distânciaKm: real): real { retorna isto.f(pesoKg, distânciaKm); }
+    calcular(pesoKg: real, distanciaKm: real): real { retorna isto.f(pesoKg, distanciaKm); }
 }
-c.estratégia = novo FreteDeFunção(função(p: real, d: real): real { retorna p; });
-escreva("Frete ${c.estratégia.nome()}: R$ ${c.frete(40)}");
+c.estrategia = novo FreteDeFuncao(funcao(p: real, d: real): real { retorna p; });
+escreva("Frete ${c.estrategia.nome()}: R$ ${c.frete(40)}");

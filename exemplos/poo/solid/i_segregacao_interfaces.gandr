@@ -1,9 +1,9 @@
 // I (Segregação de Interfaces): interfaces pequenas; ninguém implementa o que não usa.
-#nível poo
+#nivel poo
 
 interface Imprime { imprimir(doc: texto): texto; }
 interface Digitaliza { digitalizar(): texto; }
-interface EnviaFax { enviarFax(número: texto): texto; }
+interface EnviaFax { enviarFax(numero: texto): texto; }
 
 classe ImpressoraSimples implementa Imprime {
     imprimir(doc: texto): texto { retorna "imprimindo ${doc}"; }
@@ -12,10 +12,10 @@ classe ImpressoraSimples implementa Imprime {
 classe Multifuncional implementa Imprime, Digitaliza, EnviaFax {
     imprimir(doc: texto): texto { retorna "multifuncional imprime ${doc}"; }
     digitalizar(): texto { retorna "página digitalizada"; }
-    enviarFax(número: texto): texto { retorna "fax para ${número}"; }
+    enviarFax(numero: texto): texto { retorna "fax para ${numero}"; }
 }
 
-função imprimirTudo(aparelhos: Imprime[]) {
+funcao imprimirTudo(aparelhos: Imprime[]) {
     para a em aparelhos { escreva(a.imprimir("contrato.pdf")); }
 }
 
