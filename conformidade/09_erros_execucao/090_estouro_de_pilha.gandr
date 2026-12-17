@@ -1,4 +1,4 @@
-função contar(n: inteiro): inteiro {
+funcao contar(n: inteiro): inteiro {
     retorna contar(n + 1);
 }
 escreva(contar(0));

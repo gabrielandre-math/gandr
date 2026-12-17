@@ -4,10 +4,10 @@ var cab = leia().dividir(" ");
 var n = inteiro(cab[0]);
 var m = inteiro(cab[1]);
 var adj: inteiro[][][] = [];
-para i de 1 até n {
+para i de 1 ate n {
     adj.adicionar([]);
 }
-para i de 1 até m {
+para i de 1 ate m {
     var a = leia().dividir(" ").mapear(x => inteiro(x));
     adj[a[0]].adicionar([a[1], a[2]]);
     adj[a[1]].adicionar([a[0], a[2]]);
@@ -19,7 +19,7 @@ var anterior = vetor(n, -1);
 dist[st[0]] = 0;
 var fila = novo FilaDePrioridade<inteiro>();
 fila.enfileirar(st[0], 0);
-enquanto não fila.vazio() {
+enquanto nao fila.vazio() {
     var u = fila.desenfileirar();
     para cada aresta em adj[u] {
         var w = aresta[0];
@@ -32,7 +32,7 @@ enquanto não fila.vazio() {
 }
 se dist[st[1]] == infinito {
     escreva("inalcançável");
-} senão {
+} senao {
     escreva(dist[st[1]]);
     var caminho: texto[] = [];
     var v = st[1];

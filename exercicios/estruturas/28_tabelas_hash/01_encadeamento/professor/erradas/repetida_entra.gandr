@@ -1,11 +1,11 @@
 // espera: saída diferente da esperada, na linha 1: esperava "0: x y", veio "0: x y x"
 classe TabelaDeTextos {
     privado baldes: texto[][];
-    colisões: inteiro = 0;
+    colisoes: inteiro = 0;
 
     construtor(m: inteiro) {
         isto.baldes = [];
-        para i de 1 até m {
+        para i de 1 ate m {
             isto.baldes.adicionar([]);
         }
     }
@@ -13,15 +13,15 @@ classe TabelaDeTextos {
     privado espalhar(s: texto): inteiro {
         var h = 0;
         para cada c em s {
-            h = (h * 31 + c.código()) % tamanho(isto.baldes);
+            h = (h * 31 + c.codigo()) % tamanho(isto.baldes);
         }
         retorna h;
     }
 
     inserir(s: texto) {
         var b = isto.baldes[isto.espalhar(s)];
-        se não b.vazio() {
-            isto.colisões += 1;
+        se nao b.vazio() {
+            isto.colisoes += 1;
         }
         b.adicionar(s);
     }
@@ -38,4 +38,4 @@ para cada p em leia().dividir(" ") {
     t.inserir(p);
 }
 t.mostrar();
-escreva("colisões: ${t.colisões}");
+escreva("colisões: ${t.colisoes}");

@@ -102,8 +102,8 @@ impl Emissor<'_> {
             InstrK::Assercao { cond, mensagem } => {
                 let c = self.e(cond);
                 let s = match mensagem {
-                    Some(m) => format!("gandr.asserção({c}, {})", self.e(m)),
-                    None => format!("gandr.asserção({c})"),
+                    Some(m) => format!("gandr.assercao({c}, {})", self.e(m)),
+                    None => format!("gandr.assercao({c})"),
                 };
                 let f = self.fim_instr();
                 self.linha(format!("{s}{f}"));
@@ -391,9 +391,9 @@ impl Emissor<'_> {
                     Tipo::Vetor(_) => self.linha(format!("{o}[{k}] = {valor};")),
                     Tipo::Dicionario(..) => self.linha(format!("{o}.set({k}, {valor});")),
                     Tipo::Objeto(_) => {
-                        self.linha(format!("{o}.$definirÍndice({k}, {valor});"));
+                        self.linha(format!("{o}.$definirIndice({k}, {valor});"));
                     }
-                    _ => self.linha(format!("gandr.definirÍndice({o}, {k}, {valor});")),
+                    _ => self.linha(format!("gandr.definirIndice({o}, {k}, {valor});")),
                 }
             }
             ExprK::Tupla(itens) | ExprK::Vetor(itens) => {
@@ -851,7 +851,7 @@ impl Emissor<'_> {
                 (Some(p), _) => {
                     let f = self.e(fim);
                     let ps = self.e(p);
-                    format!("for {n} in gandr.de_até({ini}, {f}, {ps})")
+                    format!("for {n} in gandr.de_ate({ini}, {f}, {ps})")
                 }
             };
             self.abrir_laco(rotulo, corpo, Continua::Simples, valor);
@@ -882,7 +882,7 @@ impl Emissor<'_> {
             }
             (Some(p), _) => {
                 let ps = self.e(p);
-                format!("{rot}for (const {n} of gandr.de_até({ini}, {fim_s}, {ps}))")
+                format!("{rot}for (const {n} of gandr.de_ate({ini}, {fim_s}, {ps}))")
             }
         };
         self.abrir_laco(rotulo, corpo, Continua::Simples, valor);
@@ -1219,8 +1219,8 @@ impl Emissor<'_> {
         // do Gandr antes de escolher o `pegue`
         let nativos = [
             "Erro",
-            "ErroAritmético",
-            "ErroDeÍndice",
+            "ErroAritmetico",
+            "ErroDeIndice",
             "ErroDeChave",
             "ErroDeTipo",
             "ErroDeNulo",

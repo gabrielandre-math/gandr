@@ -12,7 +12,7 @@ escreva(t.info());
 registro Cidade { nome: texto, estado: texto, habitantes: inteiro; }
 var cidades = dados.tabela([Cidade("Recife", "PE", 1488920), Cidade("Natal", "RN", 751300), Cidade("Belém", "PA", 1303403)]);
 escreva(cidades);
-var soltos: dicionário<texto, qualquer>[] = [{"x": 1, "y": "um"}, {"x": 2, "z": verdadeiro}];
+var soltos: dicionario<texto, qualquer>[] = [{"x": 1, "y": "um"}, {"x": 2, "z": verdadeiro}];
 escreva(dados.tabela(soltos));
 
 // linhas com os nomes das colunas
@@ -20,7 +20,7 @@ var pontos = dados.tabela([(0, 0.5), (1, 1.5), (2, 4.0)], ["x", "y"]);
 escreva(pontos);
 
 // cabeça, cauda, colunas, linhas e fatias
-escreva(t.cabeça(2));
+escreva(t.cabeca(2));
 escreva(t.cauda(1));
 escreva(t["nome"]);
 escreva(t.coluna("faltas").soma());
@@ -30,7 +30,7 @@ escreva(t.selecionar(["nota", "nome"]));
 escreva(t[["turma"]]);
 escreva(t.fatiar(1, 3));
 escreva(t.registros()[0]);
-escreva(t.paraDicionário()["faltas"]);
+escreva(t.paraDicionario()["faltas"]);
 
 // percorrer as linhas
 para cada linha em t {

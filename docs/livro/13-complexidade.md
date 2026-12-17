@@ -1,7 +1,7 @@
 # Capítulo 13. Complexidade de algoritmos
 
 > **Objetivos.** Medir o trabalho de um algoritmo contando operações em vez
-> de segundos; usar `medir`, `contar operações` e `complexidade`; entender a
+> de segundos; usar `medir`, `contar operacoes` e `complexidade`; entender a
 > notação O e as ordens de crescimento mais comuns; e prever o custo de um
 > algoritmo lendo o código.
 
@@ -19,17 +19,17 @@ algoritmo que faz `n²` operações vai perder, para `n` grande, de um que faz
 
 | Campo | O que conta |
 |---|---|
-| `comparações` | `==`, `<`, `>=` e companhia |
-| `atribuições` | `x = ...`, `x += ...`, `v[i] = ...` |
+| `comparacoes` | `==`, `<`, `>=` e companhia |
+| `atribuicoes` | `x = ...`, `x += ...`, `v[i] = ...` |
 | `acessos` | leituras e escritas em posições de vetor |
 | `trocas` | `v[i], v[j] = v[j], v[i]` e `v.trocar(i, j)` |
 | `chamadas` | chamadas de função |
-| `alocações` | vetores, dicionários e objetos criados |
+| `alocacoes` | vetores, dicionários e objetos criados |
 | `passos` | instruções da máquina virtual |
 | `tempo` | milissegundos (varia de uma execução para outra) |
 
 ```gandr
-função somaDosPares(v: inteiro[]): inteiro {
+funcao somaDosPares(v: inteiro[]): inteiro {
     var soma = 0;
     para i em 0..tamanho(v) {
         se v[i] % 2 == 0 {
@@ -43,7 +43,7 @@ var v = [3, 8, 2, 7, 6];
 var r = medir {
     escreva(somaDosPares(v));
 };
-escreva("comparações:", r.comparações);
+escreva("comparações:", r.comparacoes);
 escreva("acessos:", r.acessos);
 escreva("chamadas:", r.chamadas);
 ```
@@ -58,15 +58,15 @@ chamadas: 1
 `escreva(r)` mostra todos os campos de uma vez, mas inclui o tempo, que muda a
 cada execução; por isso os exemplos deste livro escrevem os campos um a um.
 
-## 13.3 `contar operações`
+## 13.3 `contar operacoes`
 
 Para ver o **crescimento**, é preciso rodar o mesmo algoritmo com tamanhos
-diferentes. `contar operações(n) para n em LISTA { bloco }` faz isso: roda o
+diferentes. `contar operacoes(n) para n em LISTA { bloco }` faz isso: roda o
 bloco para cada `n`, conta comparações, atribuições e acessos, escreve uma
 tabela com um gráfico de barras e estima a ordem de crescimento.
 
 ```gandr
-função somarVetor(v: inteiro[]): inteiro {
+funcao somarVetor(v: inteiro[]): inteiro {
     var s = 0;
     para i em 0..tamanho(v) {
         s += v[i];
@@ -75,7 +75,7 @@ função somarVetor(v: inteiro[]): inteiro {
 }
 
 var vetores = {10: vetor(10, 1), 100: vetor(100, 1), 1000: vetor(1000, 1)};
-contar operações(n) para n em [10, 100, 1000] {
+contar operacoes(n) para n em [10, 100, 1000] {
     somarVetor(vetores[n]);
 }
 ```
@@ -94,7 +94,7 @@ contada. Agora um algoritmo com dois laços aninhados, que compara todos os
 pares de um vetor:
 
 ```gandr
-função temRepetido(v: inteiro[]): lógico {
+funcao temRepetido(v: inteiro[]): logico {
     para i em 0..tamanho(v) {
         para j em i + 1..tamanho(v) {
             se v[i] == v[j] {
@@ -106,7 +106,7 @@ função temRepetido(v: inteiro[]): lógico {
 }
 
 var vetores = {10: [i para cada i em 0..10], 100: [i para cada i em 0..100], 1000: [i para cada i em 0..1000]};
-contar operações(n) para n em [10, 100, 1000] {
+contar operacoes(n) para n em [10, 100, 1000] {
     temRepetido(vetores[n]);
 }
 ```
@@ -125,7 +125,7 @@ quadrático. E um laço que divide `n` por 2 a cada volta, como a busca
 binária:
 
 ```gandr
-contar operações(n) para n em [16, 256, 4096] {
+contar operacoes(n) para n em [16, 256, 4096] {
     var k = n;
     enquanto k > 1 {
         k = k / 2;
@@ -148,7 +148,7 @@ Multiplicar `n` por 16 só somou 8 operações: crescimento logarítmico.
 devolve o texto da ordem:
 
 ```gandr
-função temRepetido(v: inteiro[]): lógico {
+funcao temRepetido(v: inteiro[]): logico {
     para i em 0..tamanho(v) {
         para j em i + 1..tamanho(v) {
             se v[i] == v[j] {
@@ -159,10 +159,10 @@ função temRepetido(v: inteiro[]): lógico {
     retorna falso;
 }
 
-função comConjunto(v: inteiro[]): lógico {
+funcao comConjunto(v: inteiro[]): logico {
     var vistos: conjunto<inteiro> = conjunto([]);
     para cada x em v {
-        se vistos.contém(x) {
+        se vistos.contem(x) {
             retorna verdadeiro;
         }
         vistos.adicionar(x);
@@ -217,9 +217,9 @@ Algumas regras resolvem a maioria dos casos:
   para juntar (a intercalação) custa O(n log n).
 
 Cuidado com operações que **parecem** O(1) mas não são: `v.inclui(x)` e
-`v.índice(x)` percorrem o vetor (O(n)); `t1 + t2` copia os dois textos;
+`v.indice(x)` percorrem o vetor (O(n)); `t1 + t2` copia os dois textos;
 `v.inserir(0, x)` desloca todos os elementos. Um `inclui` dentro de um laço
-transforma um algoritmo linear em quadrático. Já `conjunto.contém` e o acesso
+transforma um algoritmo linear em quadrático. Já `conjunto.contem` e o acesso
 a dicionário custam O(1) em média (capítulo 28).
 
 ## 13.6 Melhor, pior e caso médio
@@ -231,7 +231,7 @@ conta). Num vetor em ordem inversa, cada elemento desliza até o começo, e são
 cerca de `n²`:
 
 ```gandr
-função inserção(v: inteiro[]) {
+funcao insercao(v: inteiro[]) {
     para i em 1..tamanho(v) {
         var atual = v[i];
         var j = i - 1;
@@ -246,13 +246,13 @@ função inserção(v: inteiro[]) {
 var crescente = [i para cada i em 0..100];
 var invertido = [100 - i para cada i em 0..100];
 var melhor = medir {
-    inserção(crescente);
+    insercao(crescente);
 };
 var pior = medir {
-    inserção(invertido);
+    insercao(invertido);
 };
-escreva("já ordenado:", melhor.comparações, "comparações");
-escreva("invertido:  ", pior.comparações, "comparações");
+escreva("já ordenado:", melhor.comparacoes, "comparações");
+escreva("invertido:  ", pior.comparacoes, "comparações");
 ```
 
 ```saida
@@ -275,7 +275,7 @@ segue sem esperar. `aguardar` espera a tarefa terminar e devolve o
 resultado:
 
 ```gandr
-função éPrimo(n: inteiro): lógico {
+funcao ePrimo(n: inteiro): logico {
     se n < 2 { retorna falso; }
     var d = 2;
     enquanto d * d <= n {
@@ -285,10 +285,10 @@ função éPrimo(n: inteiro): lógico {
     retorna verdadeiro;
 }
 
-função contarPrimos(início: inteiro, fim: inteiro): inteiro {
+funcao contarPrimos(inicio: inteiro, fim: inteiro): inteiro {
     var total = 0;
-    para n em início..fim {
-        se éPrimo(n) { total += 1; }
+    para n em inicio..fim {
+        se ePrimo(n) { total += 1; }
     }
     retorna total;
 }
@@ -309,7 +309,7 @@ voltas escrevem aparece na mesma ordem do laço comum, então o programa
 escreve o mesmo com 1 núcleo ou com 16:
 
 ```gandr
-função quadrado(n: inteiro): inteiro {
+funcao quadrado(n: inteiro): inteiro {
     retorna n * n;
 }
 
@@ -333,7 +333,7 @@ na ordem do laço, mesmo que outro núcleo ache um item depois dele antes:
 var nomes = ["Ana", "Bruno", "Carla", "Davi", "Elisa"];
 var primeiro = paralelo para cada nome em nomes {
     se tamanho(nome) == 5 { sustar nome; }
-} senão { "nenhum" };
+} senao { "nenhum" };
 escreva(primeiro);
 ```
 
@@ -361,11 +361,11 @@ copiar os dados entre os núcleos pode ser maior que o da conta.
 
 ## Exercícios resolvidos
 
-**R13.1** Use `contar operações` para descobrir a ordem de crescimento de um
+**R13.1** Use `contar operacoes` para descobrir a ordem de crescimento de um
 algoritmo que soma todos os elementos de uma matriz `n × n`.
 
 ```gandr
-função somaMatriz(m: inteiro[][]): inteiro {
+funcao somaMatriz(m: inteiro[][]): inteiro {
     var s = 0;
     para cada linha em m {
         para cada x em linha {
@@ -376,7 +376,7 @@ função somaMatriz(m: inteiro[][]): inteiro {
 }
 
 var matrizes = {10: vetor(10, vetor(10, 1)), 50: vetor(50, vetor(50, 1)), 200: vetor(200, vetor(200, 1))};
-contar operações(n) para n em [10, 50, 200] {
+contar operacoes(n) para n em [10, 50, 200] {
     somaMatriz(matrizes[n]);
 }
 ```
@@ -397,21 +397,21 @@ Em relação a `n` (o lado) é quadrático; em relação ao número de elementos
 com a fórmula de Gauss, `n(n + 1)/2`.
 
 ```gandr
-função comLaço(n: inteiro): inteiro {
+funcao comLaco(n: inteiro): inteiro {
     var s = 0;
-    para i de 1 até n {
+    para i de 1 ate n {
         s += i;
     }
     retorna s;
 }
 
-função comFórmula(n: inteiro): inteiro {
+funcao comFormula(n: inteiro): inteiro {
     retorna n * (n + 1) / 2;
 }
 
-escreva(comLaço(1000), comFórmula(1000));
-escreva(complexidade((n: inteiro) => comLaço(n), [10, 100, 1000]));
-escreva(complexidade((n: inteiro) => comFórmula(n), [10, 100, 1000]));
+escreva(comLaco(1000), comFormula(1000));
+escreva(complexidade((n: inteiro) => comLaco(n), [10, 100, 1000]));
+escreva(complexidade((n: inteiro) => comFormula(n), [10, 100, 1000]));
 ```
 
 ```saida
@@ -424,10 +424,10 @@ O(1)
 
 1. Escreva duas funções que digam se um número é primo: uma testando todos os
    divisores até `n - 1` e outra até a raiz. Compare com `complexidade`.
-2. Meça a busca linear e a binária com `contar operações` para tamanhos 100,
+2. Meça a busca linear e a binária com `contar operacoes` para tamanhos 100,
    1000 e 10000.
-3. Qual a ordem de crescimento de um laço `para i de 1 até n` com um laço
-   interno `para j de 1 até i`? Confirme com `contar operações`.
+3. Qual a ordem de crescimento de um laço `para i de 1 ate n` com um laço
+   interno `para j de 1 ate i`? Confirme com `contar operacoes`.
 4. Meça a diferença entre montar um texto grande com `+` dentro de um laço e
    com `juntar` no fim.
 5. Descubra, sem rodar, a ordem de crescimento de cada algoritmo dos
@@ -441,7 +441,7 @@ Exercícios com correção automática: `exercicios/algoritmos2/13_complexidade`
   crescimento.
 - `medir { }` conta comparações, atribuições, acessos, trocas, chamadas e
   passos de um bloco.
-- `contar operações(n) para n em [...] { }` mostra a tabela e estima a
+- `contar operacoes(n) para n em [...] { }` mostra a tabela e estima a
   ordem; `complexidade(f, tamanhos)` devolve só a ordem.
 - O(1) < O(log n) < O(n) < O(n log n) < O(n²) < O(2ⁿ).
 - Laços aninhados multiplicam; em sequência, vale o maior.

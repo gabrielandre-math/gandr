@@ -1,7 +1,7 @@
 # Capítulo 5. Laços de repetição
 
 > **Objetivos.** Repetir instruções com `enquanto`, `fazer ... enquanto`,
-> `repita ... até` e `para`; usar contadores, acumuladores e sentinelas;
+> `repita ... ate` e `para`; usar contadores, acumuladores e sentinelas;
 > interromper laços com `sustar` e `continua`; e evitar laços infinitos.
 
 ## 5.1 `enquanto`
@@ -36,14 +36,14 @@ prova e no corretor há um limite de passos que interrompe o programa. Fora
 disso o programa roda até o fim, então o melhor é conferir as três partes
 sempre.
 
-### O estilo `enquanto ... faça ... fimenquanto`
+### O estilo `enquanto ... faca ... fimenquanto`
 
-Com palavras, como no VisuAlg: `faça` abre o corpo e `fimenquanto` fecha.
+Com palavras, como no VisuAlg: `faca` abre o corpo e `fimenquanto` fecha.
 `faca` sem cedilha também vale.
 
 ```gandr
 var i = 1;
-enquanto i <= 3 faça
+enquanto i <= 3 faca
     escreva("volta", i);
     i += 1;
 fimenquanto
@@ -95,7 +95,7 @@ enquanto nota >= 0 {
 }
 se quantidade > 0 {
     escreva("média de", quantidade, "notas:", formatar(soma / quantidade, casas: 2));
-} senão {
+} senao {
     escreva("nenhuma nota");
 }
 ```
@@ -114,10 +114,10 @@ média de 3 notas: 7,83
 Repare na leitura antes do laço e no fim do corpo: assim a sentinela nunca
 entra na soma.
 
-## 5.2 `fazer ... enquanto` e `repita ... até`
+## 5.2 `fazer ... enquanto` e `repita ... ate`
 
 Às vezes o bloco precisa rodar pelo menos uma vez, como ao pedir um valor até
-ele ser válido. `fazer { } enquanto condição` testa a condição **depois** do
+ele ser válido. `fazer { } enquanto condicao` testa a condição **depois** do
 bloco:
 
 ```gandr
@@ -142,7 +142,7 @@ Idade (0 a 120):
 Idade aceita: 42
 ```
 
-`repita { } até condição` é a forma do VisuAlg e do Portugol: repete **até**
+`repita { } ate condicao` é a forma do VisuAlg e do Portugol: repete **até**
 a condição ficar verdadeira (é o contrário do `enquanto`).
 
 ```gandr
@@ -152,7 +152,7 @@ var palpite = 0;
 repita {
     palpite = leia.inteiro();
     tentativas += 1;
-} até palpite == segredo;
+} ate palpite == segredo;
 escreva("Acertou em", tentativas, "tentativas");
 ```
 
@@ -169,11 +169,11 @@ Acertou em 3 tentativas
 ## 5.3 `para`
 
 Quando o número de voltas é conhecido, o `para` junta as três partes do laço
-numa linha só. `para i de 1 até 5` conta de 1 a 5, **incluindo** o 5, como no
+numa linha só. `para i de 1 ate 5` conta de 1 a 5, **incluindo** o 5, como no
 pseudocódigo:
 
 ```gandr
-para i de 1 até 5 {
+para i de 1 ate 5 {
     escreva(i, "ao quadrado é", i * i);
 }
 ```
@@ -187,11 +187,11 @@ para i de 1 até 5 {
 ```
 
 `passo` muda o incremento, inclusive para contar de trás para frente. O
-`para ... de ... até` conta com inteiros; para avançar de 0,25 em 0,25, use
+`para ... de ... ate` conta com inteiros; para avançar de 0,25 em 0,25, use
 um `enquanto`.
 
 ```gandr
-para i de 10 até 0 passo -2 {
+para i de 10 ate 0 passo -2 {
     escreva(i, fim: " ");
 }
 escreva();
@@ -239,9 +239,9 @@ i = 1
 i = 2
 ```
 
-### O estilo `para ... faça ... fimpara`
+### O estilo `para ... faca ... fimpara`
 
-O `para` com `de ... até` também tem a forma com palavras. `ate` e `faca`
+O `para` com `de ... ate` também tem a forma com palavras. `ate` e `faca`
 sem acento valem.
 
 ```gandr
@@ -291,7 +291,7 @@ enquanto verdadeiro {
 escreva(n);
 
 // os números de 1 a 10 que não são múltiplos de 3
-para i de 1 até 10 {
+para i de 1 ate 10 {
     se i % 3 == 0 {
         continua;
     }
@@ -311,8 +311,8 @@ Um laço dentro de outro roda o de dentro inteiro a cada volta do de fora.
 A tabuada é o exemplo clássico:
 
 ```gandr
-para i de 1 até 4 {
-    para j de 1 até 4 {
+para i de 1 ate 4 {
+    para j de 1 ate 4 {
         escreva("{:>4}".formatar(i * j), fim: "");
     }
     escreva();
@@ -330,8 +330,8 @@ Com laços aninhados, `sustar` sai só do laço mais interno. Para sair dos dois
 de uma vez, dê um **rótulo** ao laço de fora:
 
 ```gandr
-externo: para i de 1 até 9 {
-    para j de 1 até 9 {
+externo: para i de 1 ate 9 {
+    para j de 1 ate 9 {
         se i * j == 42 {
             escreva("achei:", i, "x", j);
             sustar externo;
@@ -387,7 +387,7 @@ enquanto primo e d * d <= n {
 }
 se primo {
     escreva(n, "é primo");
-} senão {
+} senao {
     escreva(n, "não é primo");
 }
 ```
@@ -407,7 +407,7 @@ Basta testar divisores até a raiz de `n`: se `n = a × b` com `a <= b`, então
 
 ```gandr
 var a, b = 0, 1;
-para i de 1 até 10 {
+para i de 1 ate 10 {
     escreva(a, fim: " ");
     a, b = b, a + b;
 }
@@ -442,7 +442,7 @@ escreva(invertido);
 
 ```gandr
 var altura = leia.inteiro();
-para linha de 1 até altura {
+para linha de 1 ate altura {
     escreva("*".repetir(linha));
 }
 ```
@@ -472,11 +472,11 @@ Exercícios com correção automática: `exercicios/algoritmos1/05_lacos`.
 
 ## Resumo
 
-- `enquanto c { }` testa antes; `fazer { } enquanto c` e `repita { } até c`
+- `enquanto c { }` testa antes; `fazer { } enquanto c` e `repita { } ate c`
   testam depois e rodam pelo menos uma vez.
-- `para i de 1 até n` inclui o `n`; `para i em 0..n` não inclui; `passo`
+- `para i de 1 ate n` inclui o `n`; `para i em 0..n` não inclui; `passo`
   muda o incremento.
-- `para cada x em coleção` percorre os elementos.
+- `para cada x em colecao` percorre os elementos.
 - `sustar` sai do laço, `continua` pula para a próxima volta; rótulos
   permitem sair de laços aninhados.
 - Contador, acumulador e sentinela são os padrões mais usados.

@@ -1,4 +1,4 @@
-#nível estruturas
+#nivel estruturas
 // Dijkstra, Bellman-Ford (com peso negativo) e Floyd-Warshall.
 importar { Grafo, GrafoMatriz } de estruturas;
 importar tudo como alg de algoritmos;
@@ -10,10 +10,10 @@ g.adicionarAresta("B", "C", 1);
 g.adicionarAresta("B", "D", 5);
 g.adicionarAresta("C", "D", 8);
 g.adicionarAresta("D", "E", 3);
-g.adicionarVértice("F");
+g.adicionarVertice("F");
 var dist = alg.dijkstra(g, "A");
 escreva(dist);
-escreva(alg.caminhoMínimo(g, "A", "E"), alg.caminhoMínimo(g, "A", "F"), alg.caminhoMínimo(g, "A", "A"));
+escreva(alg.caminhoMinimo(g, "A", "E"), alg.caminhoMinimo(g, "A", "F"), alg.caminhoMinimo(g, "A", "A"));
 escreva(alg.bellmanFord(g, "A") == dist);
 
 var n = novo Grafo<inteiro>(dirigido: verdadeiro);

@@ -28,7 +28,7 @@ arquivo_inicial = '''
 // escreva o seu programa aqui
 '''
 
-funcoes_proibidas = ["potência"]
+funcoes_proibidas = ["potencia"]
 limite_passos = 20000
 
 [[teste]]

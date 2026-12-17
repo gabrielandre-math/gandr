@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 classe Idade {
     anos: inteiro = 0;
 }

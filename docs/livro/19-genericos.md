@@ -3,7 +3,7 @@
 > **Objetivos.** Escrever classes e funções que funcionam com qualquer tipo,
 > sem perder a verificação de tipos; usar parâmetros de tipo como `<T>`;
 > restringir esses parâmetros com interfaces; e entender os tipos genéricos da
-> biblioteca, como `T[]` e `dicionário<K, V>`.
+> biblioteca, como `T[]` e `dicionario<K, V>`.
 
 ## 19.1 O problema
 
@@ -24,10 +24,10 @@ classe Pilha<T> {
     }
 
     desempilhar(): T {
-        retorna isto.itens.removerÚltimo();
+        retorna isto.itens.removerUltimo();
     }
 
-    vazia(): lógico {
+    vazia(): logico {
         retorna isto.itens.vazio();
     }
 
@@ -36,14 +36,14 @@ classe Pilha<T> {
     }
 }
 
-var números = novo Pilha<inteiro>();
-números.empilhar(10);
-números.empilhar(20);
-escreva(números.desempilhar() + 1);
+var numeros = novo Pilha<inteiro>();
+numeros.empilhar(10);
+numeros.empilhar(20);
+escreva(numeros.desempilhar() + 1);
 
 var palavras = novo Pilha<texto>();
 palavras.empilhar("gandr");
-escreva(palavras.desempilhar().maiúsculo(), palavras.vazia());
+escreva(palavras.desempilhar().maiusculo(), palavras.vazia());
 ```
 
 ```saida
@@ -65,15 +65,15 @@ classe Pilha<T> {
     }
 }
 
-var números = novo Pilha<inteiro>();
-números.empilhar("dez");
+var numeros = novo Pilha<inteiro>();
+numeros.empilhar("dez");
 ```
 
 ```erro
 erro[E2002]: o parâmetro `x` de `empilhar` espera inteiro, mas recebeu texto
   --> programa.gandr:10:18
    |
-10 | números.empilhar("dez");
+10 | numeros.empilhar("dez");
    |                  ^^^^^ isto é texto
    |
    = sugestão: para converter texto em número use inteiro(valor)
@@ -136,11 +136,11 @@ escreva(p, p.trocado());
 Funções também podem ter parâmetros de tipo:
 
 ```gandr
-função primeiro<T>(v: T[]): T {
+funcao primeiro<T>(v: T[]): T {
     retorna v[0];
 }
 
-função replicar<T>(x: T, vezes: inteiro): T[] {
+funcao replicar<T>(x: T, vezes: inteiro): T[] {
     var r: T[] = [];
     para i em 0..vezes {
         r.adicionar(x);
@@ -161,14 +161,14 @@ escreva(replicar("ha", 3), replicar(0, 4));
 
 Às vezes o código genérico precisa que o tipo saiba fazer alguma coisa: para
 achar o maior de dois valores, eles precisam ser comparáveis. A **restrição**
-`T: Comparável<T>` diz isso, e o Gandr recusa tipos que não a cumprem:
+`T: Comparavel<T>` diz isso, e o Gandr recusa tipos que não a cumprem:
 
 ```gandr
-função maior<T: Comparável<T>>(a: T, b: T): T {
-    retorna se a > b { a } senão { b };
+funcao maior<T: Comparavel<T>>(a: T, b: T): T {
+    retorna se a > b { a } senao { b };
 }
 
-função máximoDe<T: Comparável<T>>(v: T[]): T {
+funcao maximoDe<T: Comparavel<T>>(v: T[]): T {
     var m = v[0];
     para cada x em v {
         se x > m {
@@ -179,7 +179,7 @@ função máximoDe<T: Comparável<T>>(v: T[]): T {
 }
 
 escreva(maior(3, 9), maior("abacate", "banana"));
-escreva(máximoDe([4.5, 9.25, 1.0]));
+escreva(maximoDe([4.5, 9.25, 1.0]));
 ```
 
 ```saida
@@ -227,9 +227,9 @@ miau miau
 ## 19.6 Genéricos que você já usa
 
 Vetores, dicionários e conjuntos são genéricos da biblioteca: `inteiro[]`,
-`dicionário<texto, real>`, `conjunto<caractere>`. A partir de
-`#nível estruturas`, o módulo `estruturas` oferece `Pilha<T>`, `Fila<T>`,
-`ListaLigada<T>`, `ÁrvoreBináriaDeBusca<T>` e outras, todas genéricas,
+`dicionario<texto, real>`, `conjunto<caractere>`. A partir de
+`#nivel estruturas`, o módulo `estruturas` oferece `Pilha<T>`, `Fila<T>`,
+`ListaLigada<T>`, `ArvoreBinariaDeBusca<T>` e outras, todas genéricas,
 estudadas na parte IV.
 
 ## Exercícios resolvidos
@@ -248,7 +248,7 @@ classe Fila<T> {
         retorna isto.itens.remover(0);
     }
 
-    vazia(): lógico {
+    vazia(): logico {
         retorna isto.itens.vazio();
     }
 }
@@ -257,7 +257,7 @@ var atendimento = novo Fila<texto>();
 para cada nome em ["Ana", "Bia", "Caio"] {
     atendimento.entrar(nome);
 }
-enquanto não atendimento.vazia() {
+enquanto nao atendimento.vazia() {
     escreva("atendendo", atendimento.sair());
 }
 var senhas = novo Fila<inteiro>();
@@ -277,10 +277,10 @@ atendendo Caio
 
 ## Exercícios propostos
 
-1. Escreva `Opcional<T>` com `temValor()`, `valor()` e `ouSenão(padrão)`.
+1. Escreva `Opcional<T>` com `temValor()`, `valor()` e `ouSenão(padrao)`.
 2. Escreva a função genérica `contar<T>(v: T[], x: T): inteiro`.
 3. Escreva `inverterPar<A, B>(p: Par<A, B>): Par<B, A>`.
-4. Escreva `ordenarGenérico<T: Comparável<T>>(v: T[])` pelo método da
+4. Escreva `ordenarGenérico<T: Comparavel<T>>(v: T[])` pelo método da
    inserção.
 5. Escreva `Cache<K, V>` com um dicionário interno e um limite de tamanho.
 
@@ -288,9 +288,9 @@ Exercícios com correção automática: `exercicios/poo/19_genericos`.
 
 ## Resumo
 
-- `classe Nome<T>` e `função nome<T>(...)` recebem tipos como parâmetros.
+- `classe Nome<T>` e `funcao nome<T>(...)` recebem tipos como parâmetros.
 - O tipo é escolhido na criação (`novo Pilha<inteiro>()`) ou deduzido dos
   argumentos.
-- Restrições (`T: Comparável<T>`, `T: Animal`) dizem o que o tipo precisa
+- Restrições (`T: Comparavel<T>`, `T: Animal`) dizem o que o tipo precisa
   saber fazer.
 - Os genéricos mantêm a verificação de tipos sem copiar código.

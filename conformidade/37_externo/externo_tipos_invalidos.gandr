@@ -1,6 +1,6 @@
 externo "m" {
-    função cos(x): real;
-    função soma(v: real[]): real;
-    função nada(x: vazio);
-    função lista(x: inteiro): inteiro[];
+    funcao cos(x): real;
+    funcao soma(v: real[]): real;
+    funcao nada(x: vazio);
+    funcao lista(x: inteiro): inteiro[];
 }

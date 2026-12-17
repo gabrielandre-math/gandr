@@ -20,7 +20,7 @@ erro[E2020]: `LIMITE` não pode receber outro valor
 erro[E2020]: `i` não pode receber outro valor
  --> 081_constante_e_variavel_de_laco.gandr:4:5
   |
-3 | para i de 1 até 3 {
+3 | para i de 1 ate 3 {
   |      - variável controlada pelo laço
 4 |     i = 5;
   |     ^ atribuição aqui

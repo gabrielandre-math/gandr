@@ -1,4 +1,4 @@
-#nível estruturas
+#nivel estruturas
 // `mostrarPassos` liga o passo a passo: cada troca desenha o vetor com o índice destacado.
 importar tudo como alg de algoritmos;
 

@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 classe X {
-    operador e(o: X): lógico { retorna verdadeiro }
+    operador e(o: X): logico { retorna verdadeiro }
 }

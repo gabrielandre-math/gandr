@@ -1,5 +1,5 @@
 // espera: saída diferente da esperada, na linha 1: esperava "o: 2", veio "o: 1"
-var freq: dicionário<texto, inteiro> = {};
+var freq: dicionario<texto, inteiro> = {};
 para cada p em leia().dividir(" ") {
     freq[p] = 1;
 }

@@ -98,7 +98,7 @@ inteiro[]
 ```
 
 Os comandos começados por dois-pontos são do próprio modo interativo:
-`:tipo`, `:memória`, `:erro` (explica o último erro), `:ajuda nome`,
+`:tipo`, `:memoria`, `:erro` (explica o último erro), `:ajuda nome`,
 `:limpar` e `:sair`.
 
 ## A.5 O livro no terminal

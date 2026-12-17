@@ -109,21 +109,21 @@ escreva(pontos);
 
 Um nome começa com uma letra (com ou sem acento) ou `_` e continua com letras,
 algarismos e `_`. Maiúsculas e minúsculas são diferentes: `Nota` e `nota` são
-duas variáveis. Escolha nomes que digam o que a variável guarda: `média` é
+duas variáveis. Escolha nomes que digam o que a variável guarda: `media` é
 melhor que `m`, e `totalDeAlunos` é melhor que `t`. O costume no Gandr é
 começar com minúscula e marcar as palavras seguintes com maiúscula.
 
-Acentos são permitidos e o Gandr os trata com cuidado: `média` digitado com o
+Acentos são permitidos e o Gandr os trata com cuidado: `media` digitado com o
 acento já pronto ou com o acento "combinado" (como alguns teclados fazem) é o
-mesmo nome. Um nome com acento e outro sem são nomes diferentes: `média` e
+mesmo nome. Um nome com acento e outro sem são nomes diferentes: `media` e
 `media` são duas variáveis.
 
 As palavras da linguagem são outra história: cada uma tem também a forma sem
 acento e sem cedilha, para quem digita num teclado sem esses sinais. `funcao`
-vale `função`, `senao` vale `senão`, `ate` vale `até` e `faca` vale `faça`.
+vale `funcao`, `senao` vale `senao`, `ate` vale `ate` e `faca` vale `faça`.
 
 Algumas palavras são **reservadas** e não podem ser nomes, porque fazem parte
-da linguagem: `var`, `se`, `enquanto`, `para`, `função`, `classe`,
+da linguagem: `var`, `se`, `enquanto`, `para`, `funcao`, `classe`,
 `retorna` e outras. Se você tentar, o Gandr explica:
 
 ```gandr erro
@@ -231,12 +231,12 @@ um exemplo do erro e da correção, use `gandr explicar E2101` no terminal.
 ## 1.7 Níveis
 
 O professor pode declarar, na primeira linha do arquivo, em que disciplina a
-turma está. Com `#nível algoritmos1`, o Gandr recusa recursos que só serão
+turma está. Com `#nivel algoritmos1`, o Gandr recusa recursos que só serão
 vistos mais tarde (como recursão e dicionários) e diz em que disciplina eles
 aparecem. Os programas deste capítulo funcionam em qualquer nível:
 
 ```gandr
-#nível algoritmos1
+#nivel algoritmos1
 var mensagem = "Bem-vindo a Algoritmos 1";
 escreva(mensagem);
 ```
@@ -253,9 +253,9 @@ O apêndice E lista o que cada nível libera.
 comprada e mostre o total.
 
 ```gandr
-var preço = 12.5;
+var preco = 12.5;
 var quantidade = 4;
-var total = preço * quantidade;
+var total = preco * quantidade;
 escreva("Total a pagar:", total);
 ```
 

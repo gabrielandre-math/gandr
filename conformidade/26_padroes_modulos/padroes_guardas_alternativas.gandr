@@ -1,5 +1,5 @@
 // alternativas, intervalos, guardas e curinga num escolha sobre inteiros
-função classificar(n: inteiro): texto {
+funcao classificar(n: inteiro): texto {
     escolha n {
         caso 0:
             retorna "zero";
@@ -20,7 +20,7 @@ para cada n em [0, 2, 5, -3, 100, 101] {
     escreva(n, "->", classificar(n));
 }
 
-função dia(nome: texto): texto {
+funcao dia(nome: texto): texto {
     escolha nome {
         caso "sábado" | "domingo":
             retorna "fim de semana";

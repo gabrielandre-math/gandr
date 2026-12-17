@@ -1,7 +1,7 @@
 // Submódulo do pacote: importar { conceito } de "boletim/conceitos"
 
 /// O conceito de A a E de uma nota de 0 a 10.
-exportar função conceito(nota: real): texto {
+exportar funcao conceito(nota: real): texto {
     se nota >= 9.0 {
         retorna "A";
     }

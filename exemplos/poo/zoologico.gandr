@@ -1,5 +1,5 @@
 // Zoológico: abstração, polimorfismo, interfaces com métodos padrão, mesclas e genéricos.
-#nível poo
+#nivel poo
 
 interface Nadador {
     velocidadeNado(): real;
@@ -7,17 +7,17 @@ interface Nadador {
 }
 
 interface Voador {
-    altitudeMáxima(): inteiro;
-    voar(): texto { retorna "voa até ${isto.altitudeMáxima()} m"; }
+    altitudeMaxima(): inteiro;
+    voar(): texto { retorna "voa até ${isto.altitudeMaxima()} m"; }
 }
 
-mescla Registrável {
-    privado ocorrências: texto[] = [];
-    registrar(fato: texto) { isto.ocorrências.adicionar(fato); }
-    histórico(): texto { retorna isto.ocorrências.juntar("; "); }
+mescla Registravel {
+    privado ocorrencias: texto[] = [];
+    registrar(fato: texto) { isto.ocorrencias.adicionar(fato); }
+    historico(): texto { retorna isto.ocorrencias.juntar("; "); }
 }
 
-classe abstrata Animal mescla Registrável {
+classe abstrata Animal mescla Registravel {
     nome: texto;
     protegido kgDeComidaPorDia: real;
 
@@ -27,22 +27,22 @@ classe abstrata Animal mescla Registrável {
     }
 
     abstrato som(): texto;
-    abstrato espécie(): texto;
+    abstrato especie(): texto;
 
     alimentar(): real {
         isto.registrar("comeu ${isto.kgDeComidaPorDia} kg");
         retorna isto.kgDeComidaPorDia;
     }
 
-    paraTexto(): texto { retorna "${isto.nome} (${isto.espécie()})"; }
+    paraTexto(): texto { retorna "${isto.nome} (${isto.especie()})"; }
 }
 
-classe Leão herda Animal {
+classe Leao herda Animal {
     construtor(nome: texto) { super.construtor(nome, 7.5); }
     @sobrescreve
     som(): texto { retorna "ROAR"; }
     @sobrescreve
-    espécie(): texto { retorna "leão"; }
+    especie(): texto { retorna "leão"; }
 }
 
 classe Pinguim herda Animal implementa Nadador {
@@ -50,7 +50,7 @@ classe Pinguim herda Animal implementa Nadador {
     @sobrescreve
     som(): texto { retorna "quá"; }
     @sobrescreve
-    espécie(): texto { retorna "pinguim"; }
+    especie(): texto { retorna "pinguim"; }
     velocidadeNado(): real { retorna 9.5; }
 }
 
@@ -59,11 +59,11 @@ classe Pato herda Animal implementa Nadador, Voador {
     @sobrescreve
     som(): texto { retorna "quack"; }
     @sobrescreve
-    espécie(): texto { retorna "pato"; }
+    especie(): texto { retorna "pato"; }
     velocidadeNado(): real { retorna 2.0; }
-    altitudeMáxima(): inteiro { retorna 1200; }
+    altitudeMaxima(): inteiro { retorna 1200; }
     @sobrescreve
-    voar(): texto { retorna "bate as asas e " + "voa até ${isto.altitudeMáxima()} m"; }
+    voar(): texto { retorna "bate as asas e " + "voa até ${isto.altitudeMaxima()} m"; }
 }
 
 classe Recinto<T: Animal> {
@@ -76,12 +76,12 @@ classe Recinto<T: Animal> {
         para a em isto.moradores { total += a.alimentar(); }
         retorna total;
     }
-    lotação(): inteiro { retorna isto.moradores.tamanho(); }
+    lotacao(): inteiro { retorna isto.moradores.tamanho(); }
 }
 
-var savana = novo Recinto<Leão>("Savana");
-savana.abrigar(novo Leão("Simba"));
-savana.abrigar(novo Leão("Nala"));
+var savana = novo Recinto<Leao>("Savana");
+savana.abrigar(novo Leao("Simba"));
+savana.abrigar(novo Leao("Nala"));
 
 var lago = novo Recinto<Animal>("Lago");
 var pingu = novo Pinguim("Pingu");
@@ -89,7 +89,7 @@ var donald = novo Pato("Donald");
 lago.abrigar(pingu);
 lago.abrigar(donald);
 
-substituir var todos: Animal[] = [novo Leão("Mufasa"), pingu, donald];
+substituir var todos: Animal[] = [novo Leao("Mufasa"), pingu, donald];
 para a em todos {
     var linha = "${a} faz ${a.som()}";
     se a é Nadador { linha += ", ${a.nadar()}"; }
@@ -98,5 +98,5 @@ para a em todos {
 }
 
 var comida = savana.alimentarTodos() + lago.alimentarTodos();
-escreva("Comida do dia: ${comida} kg para ${savana.lotação() + lago.lotação()} animais");
-escreva("Histórico de ${donald.nome}: ${donald.histórico()}");
+escreva("Comida do dia: ${comida} kg para ${savana.lotacao() + lago.lotacao()} animais");
+escreva("Histórico de ${donald.nome}: ${donald.historico()}");

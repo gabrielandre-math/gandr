@@ -66,7 +66,7 @@ fn limite(v: &Valor, o_que: &str) -> Resultado<Option<i64>> {
 /// `colecao[inicio:fim:passo]`; limites ausentes chegam como nulo.
 pub fn fatiar(colecao: &Valor, inicio: &Valor, fim: &Valor, passo: &Valor) -> Resultado<Valor> {
     let (i, j, k) = (
-        limite(inicio, "início")?,
+        limite(inicio, "inicio")?,
         limite(fim, "fim")?,
         limite(passo, "passo")?,
     );

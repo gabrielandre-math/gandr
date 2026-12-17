@@ -1,19 +1,19 @@
-#nível estruturas
+#nivel estruturas
 // Fila (FIFO), deque (duas pontas) e fila circular de capacidade fixa.
 importar { Fila, Deque, FilaCircular } de estruturas;
 
 var f = novo Fila<texto>();
 para nome em ["Ana", "Bia", "Caio"] { f.enfileirar(nome); }
 escreva(f, f.frente(), f.tamanho());
-escreva(f.desenfileirar(), f, f.contém("Caio"));
+escreva(f.desenfileirar(), f, f.contem("Caio"));
 para x em f { escreva(x); }
 
 var d = novo Deque<inteiro>();
-d.inserirNoInício(2);
+d.inserirNoInicio(2);
 d.inserirNoFim(3);
-d.inserirNoInício(1);
-escreva(d, d.primeiro(), d.último(), d.tamanho());
-escreva(d.removerDoInício(), d.removerDoFim(), d);
+d.inserirNoInicio(1);
+escreva(d, d.primeiro(), d.ultimo(), d.tamanho());
+escreva(d.removerDoInicio(), d.removerDoFim(), d);
 
 var c = novo FilaCircular<inteiro>(3);
 c.enfileirar(1);
@@ -23,5 +23,5 @@ escreva(c, c.cheia(), c.capacidade());
 escreva(c.desenfileirar(), c.cheia());
 c.enfileirar(4);
 // o 4 ocupou a posição 0, que o 1 deixou livre
-escreva(c, c.itens, c.início, c.frente());
+escreva(c, c.itens, c.inicio, c.frente());
 para x em c { escreva(x); }

@@ -3,7 +3,7 @@
 var externo = 3;
 escreva(externo + 1);
 
-função externoDuplo(x: inteiro): inteiro {
+funcao externoDuplo(x: inteiro): inteiro {
     retorna x * 2;
 }
 escreva(externoDuplo(externo));

@@ -12,7 +12,7 @@ t.salvarCsv("produtos.csv");
 var lida = dados.lerCsv("produtos.csv");
 escreva(lida.formato(), lida["estoque"].contarAusentes());
 
-escreva(t.cabeça(1).paraJson());
+escreva(t.cabeca(1).paraJson());
 t.salvarJson("produtos.json");
 escreva(dados.lerJson("produtos.json")["produto"].valores());
 arquivos.remover("produtos.csv");

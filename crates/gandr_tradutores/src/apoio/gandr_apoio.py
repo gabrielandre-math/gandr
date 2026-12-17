@@ -56,7 +56,7 @@ class Objeto:
         pass
 
     def __hash__(self):
-        dispersao = getattr(type(self), "dispersão", None)
+        dispersao = getattr(type(self), "dispersao", None)
         if dispersao is not None:
             return hash(dispersao(self))
         return object.__hash__(self)
@@ -84,8 +84,8 @@ class Objeto:
 
     def __iter__(self):
         it = self.iterador() if hasattr(self, "iterador") else self
-        while it.temPróximo():
-            yield it.próximo()
+        while it.temProximo():
+            yield it.proximo()
 
     def __str__(self):
         return texto(self)
@@ -93,7 +93,7 @@ class Objeto:
     __repr__ = __str__
 
 
-class Comparável(Objeto):
+class Comparavel(Objeto):
     pass
 
 
@@ -101,14 +101,14 @@ class Iterador(Objeto):
     pass
 
 
-class Iterável(Objeto):
+class Iteravel(Objeto):
     pass
 
 
 _FIM = object()
 
 
-class Gerador(Iterador, Iterável):
+class Gerador(Iterador, Iteravel):
     """O que uma função com `produzir` devolve: percorre com `para cada` ou
     com `temPróximo()` e `próximo()`, como na máquina do Gandr."""
 
@@ -116,13 +116,13 @@ class Gerador(Iterador, Iterável):
         self._passos = passos
         self._espiado = _FIM
 
-    def temPróximo(self):
+    def temProximo(self):
         if self._espiado is _FIM:
             self._espiado = next(self._passos, _FIM)
         return self._espiado is not _FIM
 
-    def próximo(self):
-        if not self.temPróximo():
+    def proximo(self):
+        if not self.temProximo():
             raise Erro("o gerador já entregou todos os itens")
         v, self._espiado = self._espiado, _FIM
         return v
@@ -131,8 +131,8 @@ class Gerador(Iterador, Iterável):
         return self
 
     def __iter__(self):
-        while self.temPróximo():
-            yield self.próximo()
+        while self.temProximo():
+            yield self.proximo()
 
 
 def gerador(f):
@@ -146,7 +146,7 @@ def gerador(f):
     return novo
 
 
-def ordenável(cls):
+def ordenavel(cls):
     """Completa `>`, `<=` e `>=` a partir de `<` (como o Gandr faz)."""
     cls.__gt__ = lambda a, b: b < a
     cls.__le__ = lambda a, b: not (b < a)
@@ -183,7 +183,7 @@ class Registro(Objeto):
         return type(self)(**valores)
 
 
-class Enumeração(Objeto):
+class Enumeracao(Objeto):
     """Base das enumerações: cada variante é um objeto com `_variante` e `_valores`."""
 
     _variante = ""
@@ -192,7 +192,7 @@ class Enumeração(Objeto):
 
     def __eq__(self, outro):
         return (
-            isinstance(outro, Enumeração)
+            isinstance(outro, Enumeracao)
             and type(self) is type(outro)
             and self._variante == outro._variante
             and self._valores == outro._valores
@@ -208,7 +208,7 @@ class Enumeração(Objeto):
         return self._ordinal
 
 
-def enumeração(cls, variantes):
+def enumeracao(cls, variantes):
     """Cria as variantes da enumeração `cls`: [("Círculo", ["raio"]), ("Ponto", [])]."""
     todas = []
     for ordem, (nome, campos) in enumerate(variantes):
@@ -238,7 +238,7 @@ def enumeração(cls, variantes):
     return cls
 
 
-def é_variante(x, enum, nome):
+def e_variante(x, enum, nome):
     return isinstance(x, enum) and x._variante == nome
 
 
@@ -276,7 +276,7 @@ class ErroDeTipo(Erro):
     pass
 
 
-class ErroDeÍndice(Erro):
+class ErroDeIndice(Erro):
     pass
 
 
@@ -284,11 +284,11 @@ class ErroDeChave(Erro):
     pass
 
 
-class ErroDeConversão(Erro):
+class ErroDeConversao(Erro):
     pass
 
 
-class ErroAritmético(Erro):
+class ErroAritmetico(Erro):
     pass
 
 
@@ -300,7 +300,7 @@ class ErroDeArquivo(Erro):
     pass
 
 
-class ErroDeAsserção(Erro):
+class ErroDeAssercao(Erro):
     pass
 
 
@@ -308,7 +308,7 @@ class ErroDeEstouroDePilha(Erro):
     pass
 
 
-class ErroNãoImplementado(Erro):
+class ErroNaoImplementado(Erro):
     pass
 
 
@@ -317,9 +317,9 @@ def erro_de(e):
     if isinstance(e, Erro):
         return e
     if isinstance(e, ZeroDivisionError):
-        return ErroAritmético("divisão por zero")
+        return ErroAritmetico("divisão por zero")
     if isinstance(e, IndexError):
-        return ErroDeÍndice("posição fora dos limites")
+        return ErroDeIndice("posição fora dos limites")
     if isinstance(e, KeyError):
         chave = texto(e.args[0] if e.args else None, True)
         return ErroDeChave(f"a chave {chave} não existe no dicionário")
@@ -330,17 +330,17 @@ def erro_de(e):
     if isinstance(e, TypeError):
         return ErroDeTipo(str(e))
     if isinstance(e, OverflowError):
-        return ErroAritmético(str(e))
+        return ErroAritmetico(str(e))
     if isinstance(e, ValueError):
         return ErroDeValor(str(e))
     return Erro(str(e))
 
 
-def asserção(cond, mensagem=None):
+def assercao(cond, mensagem=None):
     if not cond:
         if mensagem is None:
-            raise ErroDeAsserção("asserção falhou")
-        raise ErroDeAsserção("asserção falhou: " + texto(mensagem))
+            raise ErroDeAssercao("asserção falhou")
+        raise ErroDeAssercao("asserção falhou: " + texto(mensagem))
 
 
 def desembrulhar(x):
@@ -367,35 +367,35 @@ def aguardar(t):
 class Regex:
     """O valor regex do Gandr: guarda o padrão e as opções como foram escritos."""
 
-    def __init__(self, padrão, opções=""):
+    def __init__(self, padrao, opcoes=""):
         import re
 
-        opções = _p(opções, "")
-        for c in opções:
+        opcoes = _p(opcoes, "")
+        for c in opcoes:
             if c not in "ims":
                 raise ErroDeValor(f"opção desconhecida `{c}`: as opções são i, m e s")
-        self.padrão = padrão
-        self.opções = "".join(c for c in "ims" if c in opções)
+        self.padrao = padrao
+        self.opcoes = "".join(c for c in "ims" if c in opcoes)
         flags = 0
-        if "i" in opções:
+        if "i" in opcoes:
             flags |= re.IGNORECASE
-        if "m" in opções:
+        if "m" in opcoes:
             flags |= re.MULTILINE
-        if "s" in opções:
+        if "s" in opcoes:
             flags |= re.DOTALL
         try:
-            self.re = re.compile(_padrao_python(padrão, "m" in opções), flags)
+            self.re = re.compile(_padrao_python(padrao, "m" in opcoes), flags)
         except re.error as e:
             raise ErroDeValor(f"expressão regular inválida: {e}")
         self.nomes = list(self.re.groupindex.keys())
 
     def __eq__(self, outro):
-        return isinstance(outro, Regex) and (self.padrão, self.opções) == (outro.padrão, outro.opções)
+        return isinstance(outro, Regex) and (self.padrao, self.opcoes) == (outro.padrao, outro.opcoes)
 
     __hash__ = None
 
     def __str__(self):
-        return "r/" + self.padrão.replace("/", "\\/") + "/" + self.opções
+        return "r/" + self.padrao.replace("/", "\\/") + "/" + self.opcoes
 
 
 def _padrao_python(p, multilinha):
@@ -437,7 +437,7 @@ def _padrao_python(p, multilinha):
     return "".join(r)
 
 
-class Correspondência:
+class Correspondencia:
     def __init__(self, re_, m, alvo):
         self._m = m
         self._nomes = re_.re.groupindex
@@ -473,11 +473,11 @@ def regex_corresponde(r, alvo):
 
 def regex_buscar(r, alvo):
     m = r.re.search(alvo)
-    return Correspondência(r, m, alvo) if m else None
+    return Correspondencia(r, m, alvo) if m else None
 
 
 def regex_buscarTodos(r, alvo):
-    return [Correspondência(r, m, alvo) for m in r.re.finditer(alvo)]
+    return [Correspondencia(r, m, alvo) for m in r.re.finditer(alvo)]
 
 
 def _expandir(r, m, modelo):
@@ -542,31 +542,31 @@ def regex_dividir(r, alvo):
     return partes
 
 
-def regex_padrão(r):
-    return r.padrão
+def regex_padrao(r):
+    return r.padrao
 
 
-def regex_opções(r):
-    return r.opções
+def regex_opcoes(r):
+    return r.opcoes
 
 
 def regex_nomes(r):
     return list(r.nomes)
 
 
-def correspondência_texto(m):
+def correspondencia_texto(m):
     return m._m.group(0)
 
 
-def correspondência_início(m):
+def correspondencia_inicio(m):
     return m._ini
 
 
-def correspondência_fim(m):
+def correspondencia_fim(m):
     return m._fim
 
 
-def correspondência_grupo(m, qual=None):
+def correspondencia_grupo(m, qual=None):
     if qual is None or qual is AUSENTE:
         return m._m.group(0)
     if isinstance(qual, str):
@@ -575,32 +575,32 @@ def correspondência_grupo(m, qual=None):
         return m._m.group(qual)
     n = m._m.re.groups
     if not 0 <= qual <= n:
-        raise ErroDeÍndice(f"a expressão tem {n} grupo{'' if n == 1 else 's'}; o grupo {qual} não existe")
+        raise ErroDeIndice(f"a expressão tem {n} grupo{'' if n == 1 else 's'}; o grupo {qual} não existe")
     return m._m.group(qual)
 
 
-def correspondência_grupos(m):
+def correspondencia_grupos(m):
     return list(m._m.groups())
 
 
-def correspondência_nomeados(m):
+def correspondencia_nomeados(m):
     return dict(m._m.groupdict())
 
 
-def texto_corresponde(t, expressão):
-    return regex_corresponde(_como_regex(expressão), t)
+def texto_corresponde(t, expressao):
+    return regex_corresponde(_como_regex(expressao), t)
 
 
-def texto_buscar(t, expressão):
-    return regex_buscar(_como_regex(expressão), t)
+def texto_buscar(t, expressao):
+    return regex_buscar(_como_regex(expressao), t)
 
 
-def texto_buscarTodos(t, expressão):
-    return [m.group(0) for m in _como_regex(expressão).re.finditer(t)]
+def texto_buscarTodos(t, expressao):
+    return [m.group(0) for m in _como_regex(expressao).re.finditer(t)]
 
 
-def sem_tradução(nome):
-    raise ErroNãoImplementado(nome + " não tem tradução para Python")
+def sem_traducao(nome):
+    raise ErroNaoImplementado(nome + " não tem tradução para Python")
 
 
 # ----- texto dos valores --------------------------------------------------------------
@@ -694,7 +694,7 @@ def _exibir(v, dentro, caminho):
         return "#{" + ", ".join(_exibir(x, True, caminho) for x in v) + "}"
     if isinstance(v, Intervalo):
         passo = f" passo {v.passo}" if v.passo != 1 else ""
-        return f"{_exibir(v.início, False, caminho)}..{'=' if v.inclusivo else ''}{_exibir(v.fim, False, caminho)}{passo}"
+        return f"{_exibir(v.inicio, False, caminho)}..{'=' if v.inclusivo else ''}{_exibir(v.fim, False, caminho)}{passo}"
     if isinstance(v, Objeto):
         f = getattr(v, "paraTexto", None)
         if f is not None and callable(f):
@@ -703,7 +703,7 @@ def _exibir(v, dentro, caminho):
             m = getattr(v, "mensagem", "")
             nome = type(v).__qualname__
             return nome + ": " + m if isinstance(m, str) and m else nome
-        if isinstance(v, Enumeração):
+        if isinstance(v, Enumeracao):
             if not v._valores:
                 return v._variante
             partes = (
@@ -717,7 +717,7 @@ def _exibir(v, dentro, caminho):
     if isinstance(v, type):
         return f"<classe {v.__qualname__}>"
     if callable(v):
-        return f"<função {getattr(v, '__name__', 'anônima')}>"
+        return f"<função {getattr(v, '__name__', 'anonima')}>"
     return str(v)
 
 
@@ -838,7 +838,7 @@ def div(a, b):
     if isinstance(a, int) and isinstance(b, int) and not isinstance(a, bool) and not isinstance(b, bool):
         return divint(a, b)
     if isinstance(b, (int, float)) and b == 0:
-        raise ErroAritmético("divisão por zero")
+        raise ErroAritmetico("divisão por zero")
     return a / b
 
 
@@ -846,11 +846,11 @@ def divint(a, b):
     """`a \\ b` do Gandr: divisão inteira que corta a parte fracionária (rumo ao zero)."""
     if isinstance(a, int) and isinstance(b, int):
         if b == 0:
-            raise ErroAritmético("divisão por zero")
+            raise ErroAritmetico("divisão por zero")
         q = abs(a) // abs(b)
         return q if (a >= 0) == (b >= 0) else -q
     if b == 0:
-        raise ErroAritmético("divisão por zero")
+        raise ErroAritmetico("divisão por zero")
     return float(math.trunc(a / b))
 
 
@@ -858,7 +858,7 @@ def resto(a, b):
     """`a % b` do Gandr: o resto tem o sinal de `a` (como em C e em Rust)."""
     if isinstance(a, int) and isinstance(b, int):
         if b == 0:
-            raise ErroAritmético("divisão por zero")
+            raise ErroAritmetico("divisão por zero")
         return a - b * divint(a, b)
     if b == 0:
         return math.nan
@@ -881,16 +881,16 @@ def inteiro(v):
         return v
     if isinstance(v, float):
         if math.isnan(v) or math.isinf(v):
-            raise ErroDeConversão(f"não dá para converter {_real(v)} em inteiro")
+            raise ErroDeConversao(f"não dá para converter {_real(v)} em inteiro")
         return int(v)
     if isinstance(v, Caractere):
         if v.isdigit():
             return int(v)
-        raise ErroDeConversão(f"o caractere `{v}` não é um dígito")
+        raise ErroDeConversao(f"o caractere `{v}` não é um dígito")
     if isinstance(v, str):
         n = _ler_inteiro(v)
         if n is None:
-            raise ErroDeConversão(f"não dá para converter {_debug(v)} em inteiro")
+            raise ErroDeConversao(f"não dá para converter {_debug(v)} em inteiro")
         return n
     if v is None:
         raise ErroDeNulo("inteiro() de um valor nulo")
@@ -898,8 +898,8 @@ def inteiro(v):
 
 
 inteiro.de = lambda t: _ler_inteiro(t) if isinstance(t, str) else None
-inteiro.máximo = 9223372036854775807
-inteiro.mínimo = -9223372036854775808
+inteiro.maximo = 9223372036854775807
+inteiro.minimo = -9223372036854775808
 longo = inteiro
 inteiroGrande = inteiro
 
@@ -926,13 +926,13 @@ def confere_faixa(tipo, v, profundidade=0):
         return v
     if tipo == "float":
         if isinstance(v, float) and math.isfinite(v) and abs(v) > _FLOAT_MAXIMO:
-            raise ErroAritmético(f"estouro: {_real(v)} não cabe em float (até cerca de 3.4e38)")
+            raise ErroAritmetico(f"estouro: {_real(v)} não cabe em float (até cerca de 3.4e38)")
         return v
     f = _FAIXAS.get(tipo)
     if f is None or isinstance(v, bool) or not isinstance(v, int):
         return v
     if v < f[0] or v > f[1]:
-        raise ErroAritmético(f"estouro: {v} não cabe em {tipo} ({f[0]} a {f[1]})")
+        raise ErroAritmetico(f"estouro: {v} não cabe em {tipo} ({f[0]} a {f[1]})")
     return v
 
 
@@ -948,7 +948,7 @@ def real(v):
     if isinstance(v, str):
         x = _ler_real(v)
         if x is None:
-            raise ErroDeConversão(f"não dá para converter {_debug(v)} em real")
+            raise ErroDeConversao(f"não dá para converter {_debug(v)} em real")
         return x
     if v is None:
         raise ErroDeNulo("real() de um valor nulo")
@@ -956,14 +956,14 @@ def real(v):
 
 
 real.de = lambda t: _ler_real(t) if isinstance(t, str) else None
-número = real
+numero = real
 
 
 def caractere(codigo):
     return Caractere(chr(codigo))
 
 
-def lógico(v):
+def logico(v):
     if isinstance(v, bool):
         return v
     if isinstance(v, (int, float)):
@@ -974,7 +974,7 @@ def lógico(v):
             return True
         if t in ("falso", "não", "nao", "n", "f", "0", "false", ""):
             return False
-        raise ErroDeConversão(f"não dá para converter {_debug(v)} em lógico")
+        raise ErroDeConversao(f"não dá para converter {_debug(v)} em lógico")
     return v is not None
 
 
@@ -1003,7 +1003,7 @@ def raiz(x):
     return math.sqrt(x)
 
 
-def potência(base, expoente):
+def potencia(base, expoente):
     return float(base) ** float(expoente)
 
 
@@ -1041,11 +1041,11 @@ def _extremo(valores, chave, maior):
     return melhor
 
 
-def máximo(*valores, chave=None):
+def maximo(*valores, chave=None):
     return _extremo(valores, chave, True)
 
 
-def mínimo(*valores, chave=None):
+def minimo(*valores, chave=None):
     return _extremo(valores, chave, False)
 
 
@@ -1095,21 +1095,21 @@ def conjunto(itens=()):
 
 
 class Intervalo:
-    def __init__(self, início, fim, inclusivo=False, passo=None):
-        self.início = início
+    def __init__(self, inicio, fim, inclusivo=False, passo=None):
+        self.inicio = inicio
         self.fim = fim
         self.inclusivo = inclusivo
         self.passo = passo if passo is not None else 1
         if self.passo == 0:
-            raise ErroAritmético("passo zero no intervalo")
+            raise ErroAritmetico("passo zero no intervalo")
 
     def _range(self):
         if self.passo > 0:
-            return range(self.início, self.fim + (1 if self.inclusivo else 0), self.passo)
-        return range(self.início, self.fim - (1 if self.inclusivo else 0), self.passo)
+            return range(self.inicio, self.fim + (1 if self.inclusivo else 0), self.passo)
+        return range(self.inicio, self.fim - (1 if self.inclusivo else 0), self.passo)
 
     def __iter__(self):
-        if isinstance(self.início, int) and isinstance(self.fim, int):
+        if isinstance(self.inicio, int) and isinstance(self.fim, int):
             return iter(self._range())
         return iter(_intervalo_geral(self))
 
@@ -1117,13 +1117,13 @@ class Intervalo:
         return len(self._range())
 
     def __contains__(self, x):
-        if self.passo == 1 and not isinstance(self.início, int):
-            return self.início <= x <= self.fim if self.inclusivo else self.início <= x < self.fim
+        if self.passo == 1 and not isinstance(self.inicio, int):
+            return self.inicio <= x <= self.fim if self.inclusivo else self.inicio <= x < self.fim
         return x in self._range()
 
     def __eq__(self, outro):
-        return isinstance(outro, Intervalo) and (self.início, self.fim, self.inclusivo, self.passo) == (
-            outro.início,
+        return isinstance(outro, Intervalo) and (self.inicio, self.fim, self.inclusivo, self.passo) == (
+            outro.inicio,
             outro.fim,
             outro.inclusivo,
             outro.passo,
@@ -1133,12 +1133,12 @@ class Intervalo:
 
 
 def _intervalo_geral(iv):
-    if isinstance(iv.início, str):
-        a, b = ord(iv.início), ord(iv.fim)
+    if isinstance(iv.inicio, str):
+        a, b = ord(iv.inicio), ord(iv.fim)
         for c in range(a, b + (1 if iv.inclusivo else 0), iv.passo):
             yield Caractere(chr(c))
         return
-    x = iv.início
+    x = iv.inicio
     while (x <= iv.fim if iv.inclusivo else x < iv.fim) if iv.passo > 0 else (
         x >= iv.fim if iv.inclusivo else x > iv.fim
     ):
@@ -1146,17 +1146,17 @@ def _intervalo_geral(iv):
         x = x + iv.passo
 
 
-def intervalo(início, fim):
-    return Intervalo(início, fim, False)
+def intervalo(inicio, fim):
+    return Intervalo(inicio, fim, False)
 
 
-def de_até(início, fim, passo):
+def de_ate(inicio, fim, passo):
     """`para i de a até b passo p` com passo que só se sabe na execução."""
     if passo == 0:
-        raise ErroAritmético("passo zero no laço")
+        raise ErroAritmetico("passo zero no laço")
     if passo > 0:
-        return range(início, fim + 1, passo)
-    return range(início, fim - 1, passo)
+        return range(inicio, fim + 1, passo)
+    return range(inicio, fim - 1, passo)
 
 
 def _letra(g):
@@ -1178,7 +1178,7 @@ def car_em(t, i):
     return _letra(g[i])
 
 
-def índice(o, i):
+def indice(o, i):
     """`o[i]` com a mesma conferência de limites do Gandr."""
     if o is None:
         raise ErroDeNulo("acesso com [ ] num valor nulo")
@@ -1213,7 +1213,7 @@ def tupla(valores=None):
     return tuple(_p(valores, ()))
 
 
-def dicionário(pares=None):
+def dicionario(pares=None):
     return dict(_p(pares, ()))
 
 
@@ -1264,7 +1264,7 @@ def todos(valores, f):
     return all(f(x) for x in valores)
 
 
-todosEmCondição = todos
+todosEmCondicao = todos
 
 
 def enumerar(valores):
@@ -1340,24 +1340,24 @@ def encontrar(valores, f):
     return None
 
 
-primeiroEmCondição = encontrar
+primeiroEmCondicao = encontrar
 
 
-def encontrarÍndice(valores, f):
+def encontrarIndice(valores, f):
     for i, x in enumerate(valores):
         if f(x):
             return i
     return None
 
 
-def encontrarÚltimo(valores, f):
+def encontrarUltimo(valores, f):
     for x in reversed(valores):
         if f(x):
             return x
     return None
 
 
-def encontrarÚltimoÍndice(valores, f):
+def encontrarUltimoIndice(valores, f):
     for i in range(len(valores) - 1, -1, -1):
         if f(valores[i]):
             return i
@@ -1377,13 +1377,13 @@ def inverter(valores):
     return list(reversed(valores))
 
 
-def incluído(valores, item):
+def incluido(valores, item):
     return item in valores
 
 
-def método(o, nome, *args, **nomeados):
+def metodo(o, nome, *args, **nomeados):
     """Chama o método `nome` da biblioteca escolhido pelo tipo do valor (para `qualquer`)."""
-    f = globals().get(tipo_de(o) + "_" + nome)
+    f = globals().get(texto_semAcentos(tipo_de(o)) + "_" + texto_semAcentos(nome))
     if f is not None:
         return f(o, *args, **nomeados)
     if isinstance(o, Objeto) or not callable(globals().get(nome)):
@@ -1418,7 +1418,7 @@ def tipo_de(v, estatico=None):
         return "intervalo"
     if isinstance(v, Regex):
         return "regex"
-    if isinstance(v, Correspondência):
+    if isinstance(v, Correspondencia):
         return "correspondência"
     if isinstance(v, Objeto):
         return type(v).__qualname__
@@ -1427,11 +1427,11 @@ def tipo_de(v, estatico=None):
     return type(v).__name__
 
 
-def é_tipo(v, nome):
+def e_tipo(v, nome):
     return tipo_de(v) == nome
 
 
-def é_tupla(v, n):
+def e_tupla(v, n):
     return isinstance(v, tuple) and len(v) == n
 
 
@@ -1457,18 +1457,18 @@ def memorizar(f):
 # ----- aleatório ----------------------------------------------------------------------
 
 
-class _Espaço:
+class _Espaco:
     pass
 
 
-aleatório = _Espaço()
-aleatório.inteiro = lambda mínimo, máximo: _random.randint(mínimo, máximo)
-aleatório.real = lambda: _random.random()
-aleatório.escolher = lambda valores: _random.choice(valores)
-aleatório.semente = lambda semente: _random.seed(semente)
-aleatório.embaralhar = lambda valores: _random.shuffle(valores)
-aleatório.amostra = lambda valores, quantidade: _random.sample(list(valores), quantidade)
-aleatórioEntre = aleatório.inteiro
+aleatorio = _Espaco()
+aleatorio.inteiro = lambda minimo, maximo: _random.randint(minimo, maximo)
+aleatorio.real = lambda: _random.random()
+aleatorio.escolher = lambda valores: _random.choice(valores)
+aleatorio.semente = lambda semente: _random.seed(semente)
+aleatorio.embaralhar = lambda valores: _random.shuffle(valores)
+aleatorio.amostra = lambda valores, quantidade: _random.sample(list(valores), quantidade)
+aleatorioEntre = aleatorio.inteiro
 
 
 # ----- matemática ---------------------------------------------------------------------
@@ -1480,7 +1480,7 @@ def _fatorial(n):
     return math.factorial(n)
 
 
-def _é_primo(n):
+def _e_primo(n):
     if n < 2:
         return False
     if n < 4:
@@ -1525,67 +1525,67 @@ def _bhaskara(a, b, c):
     return sorted([r1, r2])
 
 
-matemática = _Espaço()
-matemática.pi = math.pi
-matemática.e = math.e
-matemática.infinito = math.inf
-matemática.raiz = raiz
-matemática.potência = potência
-matemática.seno = math.sin
-matemática.cosseno = math.cos
-matemática.tangente = math.tan
-matemática.arcoSeno = math.asin
-matemática.arcoCosseno = math.acos
-matemática.arcoTangente = math.atan
-matemática.arcoTangente2 = math.atan2
-matemática.log = math.log
-matemática.log10 = math.log10
-matemática.log2 = math.log2
-matemática.exp = math.exp
-matemática.piso = lambda x: math.floor(x)
-matemática.teto = lambda x: math.ceil(x)
-matemática.arredondar = arredondar
-matemática.absoluto = lambda x: abs(float(x))
-matemática.radianos = math.radians
-matemática.graus = math.degrees
-matemática.mdc = lambda a, b: math.gcd(a, b)
-matemática.mmc = lambda a, b: abs(a * b) // math.gcd(a, b) if a and b else 0
-matemática.fatorial = _fatorial
-matemática.combinação = lambda n, k: math.comb(n, k)
-matemática.arranjo = lambda n, k: math.perm(n, k)
-matemática.permutação = _fatorial
-matemática.fibonacci = _fibonacci
-matemática.éPrimo = _é_primo
-matemática.primos = _primos
-matemática.bhaskara = _bhaskara
-matemática.hipotenusa = lambda a, b: math.hypot(a, b)
+matematica = _Espaco()
+matematica.pi = math.pi
+matematica.e = math.e
+matematica.infinito = math.inf
+matematica.raiz = raiz
+matematica.potencia = potencia
+matematica.seno = math.sin
+matematica.cosseno = math.cos
+matematica.tangente = math.tan
+matematica.arcoSeno = math.asin
+matematica.arcoCosseno = math.acos
+matematica.arcoTangente = math.atan
+matematica.arcoTangente2 = math.atan2
+matematica.log = math.log
+matematica.log10 = math.log10
+matematica.log2 = math.log2
+matematica.exp = math.exp
+matematica.piso = lambda x: math.floor(x)
+matematica.teto = lambda x: math.ceil(x)
+matematica.arredondar = arredondar
+matematica.absoluto = lambda x: abs(float(x))
+matematica.radianos = math.radians
+matematica.graus = math.degrees
+matematica.mdc = lambda a, b: math.gcd(a, b)
+matematica.mmc = lambda a, b: abs(a * b) // math.gcd(a, b) if a and b else 0
+matematica.fatorial = _fatorial
+matematica.combinacao = lambda n, k: math.comb(n, k)
+matematica.arranjo = lambda n, k: math.perm(n, k)
+matematica.permutacao = _fatorial
+matematica.fibonacci = _fibonacci
+matematica.ePrimo = _e_primo
+matematica.primos = _primos
+matematica.bhaskara = _bhaskara
+matematica.hipotenusa = lambda a, b: math.hypot(a, b)
 
 
-def _combinações(valores, k):
+def _combinacoes(valores, k):
     import itertools
 
     return [list(c) for c in itertools.combinations(valores, k)]
 
 
-def _permutações(valores):
+def _permutacoes(valores):
     import itertools
 
     return [list(c) for c in itertools.permutations(valores)]
 
 
-matemática.combinações = _combinações
-matemática.permutações = _permutações
+matematica.combinacoes = _combinacoes
+matematica.permutacoes = _permutacoes
 
 
 # ----- tempo e sistema ----------------------------------------------------------------
 
 _inicio = _time.monotonic()
-tempo = _Espaço()
+tempo = _Espaco()
 tempo.agora = lambda: _time.time()
 tempo.milissegundos = lambda: int((_time.monotonic() - _inicio) * 1000)
 tempo.dormir = lambda ms: _time.sleep(ms / 1000)
 
-sistema = _Espaço()
+sistema = _Espaco()
 sistema.argumentos = lambda: list(sys.argv[1:])
 sistema.sair = lambda codigo=0: sys.exit(_p(codigo, 0))
 sistema.plataforma = lambda: sys.platform
@@ -1631,23 +1631,23 @@ def texto_vazio(t):
     return len(t) == 0
 
 
-def texto_maiúsculo(t):
+def texto_maiusculo(t):
     return t.upper()
 
 
-def texto_minúsculo(t):
+def texto_minusculo(t):
     return t.lower()
 
 
-texto_tudoMaiúsculo = texto_maiúsculo
-texto_tudoMinúsculo = texto_minúsculo
+texto_tudoMaiusculo = texto_maiusculo
+texto_tudoMinusculo = texto_minusculo
 
 
 def texto_aparar(t):
     return t.strip()
 
 
-def texto_apararInício(t):
+def texto_apararInicio(t):
     return t.lstrip()
 
 
@@ -1670,10 +1670,10 @@ def texto_inclui(t, parte):
     return parte in t
 
 
-texto_contém = texto_inclui
+texto_contem = texto_inclui
 
 
-def texto_começaCom(t, prefixo):
+def texto_comecaCom(t, prefixo):
     return t.startswith(prefixo)
 
 
@@ -1685,33 +1685,33 @@ def texto_substituir(t, antigo, novo_texto):
     return t.replace(antigo, novo_texto)
 
 
-def texto_substituirTodos(t, expressão, novo_texto):
-    if isinstance(expressão, Regex):
-        return regex_substituirTodos(expressão, t, novo_texto)
-    if expressão == "":
+def texto_substituirTodos(t, expressao, novo_texto):
+    if isinstance(expressao, Regex):
+        return regex_substituirTodos(expressao, t, novo_texto)
+    if expressao == "":
         raise ErroDeValor("substituirTodos: o texto a procurar está vazio")
     if isinstance(novo_texto, str):
-        return t.replace(expressão, novo_texto)
+        return t.replace(expressao, novo_texto)
     import re
 
-    return re.sub(re.escape(expressão), lambda m: texto(novo_texto(m.group(0))), t)
+    return re.sub(re.escape(expressao), lambda m: texto(novo_texto(m.group(0))), t)
 
 
-def _limites(n, início, fim):
-    início = _p(início, 0)
+def _limites(n, inicio, fim):
+    inicio = _p(inicio, 0)
     fim = _p(fim, n)
-    if início < 0:
-        início += n
+    if inicio < 0:
+        inicio += n
     if fim < 0:
         fim += n
-    início = max(0, min(n, início))
+    inicio = max(0, min(n, inicio))
     fim = max(0, min(n, fim))
-    return início, fim
+    return inicio, fim
 
 
-def texto_fatiar(t, início, fim=None):
+def texto_fatiar(t, inicio, fim=None):
     g = _graf(t)
-    a, b = _limites(len(g), início, fim)
+    a, b = _limites(len(g), inicio, fim)
     return "".join(g[a:b])
 
 
@@ -1739,7 +1739,7 @@ def texto_encontrar(t, parte):
     return None if i < 0 else len(_graf(t[:i]))
 
 
-def texto_encontrarÚltimo(t, parte):
+def texto_encontrarUltimo(t, parte):
     i = t.rfind(parte)
     return None if i < 0 else len(_graf(t[:i]))
 
@@ -1752,7 +1752,7 @@ def texto_linhas(t):
     return t.splitlines()
 
 
-def texto_éNúmero(t):
+def texto_eNumero(t):
     return _ler_real(t) is not None
 
 
@@ -1770,7 +1770,7 @@ def texto_concatenar(t, *partes):
     return t + "".join(texto(p) for p in partes)
 
 
-def texto_partição(t, separador):
+def texto_particao(t, separador):
     a, s, b = t.partition(separador)
     return (a, s, b)
 
@@ -1793,39 +1793,39 @@ def texto_preencherDireita(t, largura, preenchimento=None):
     return t
 
 
-def texto_éLetra(t):
+def texto_eLetra(t):
     return len(t) > 0 and t.isalpha()
 
 
-def texto_éDígito(t):
+def texto_eDigito(t):
     return len(t) > 0 and all("0" <= c <= "9" for c in t)
 
 
-def texto_éEspaço(t):
+def texto_eEspaco(t):
     return len(t) > 0 and t.isspace()
 
 
-def caractere_éLetra(c):
+def caractere_eLetra(c):
     return c.isalpha()
 
 
-def caractere_éDígito(c):
+def caractere_eDigito(c):
     return "0" <= c <= "9"
 
 
-def caractere_éEspaço(c):
+def caractere_eEspaco(c):
     return c.isspace()
 
 
-def caractere_maiúsculo(c):
+def caractere_maiusculo(c):
     return Caractere(c.upper())
 
 
-def caractere_minúsculo(c):
+def caractere_minusculo(c):
     return Caractere(c.lower())
 
 
-def caractere_código(c):
+def caractere_codigo(c):
     return ord(c)
 
 
@@ -1840,22 +1840,22 @@ def inteiro_comparar(n, outro):
 real_comparar = inteiro_comparar
 
 
-def inteiro_éPar(n):
+def inteiro_ePar(n):
     return n % 2 == 0
 
 
-def inteiro_éÍmpar(n):
+def inteiro_eImpar(n):
     return n % 2 != 0
 
 
-inteiro_éPrimo = _é_primo
+inteiro_ePrimo = _e_primo
 
 
 def inteiro_absoluto(n):
     return abs(n)
 
 
-def inteiro_paraBinário(n):
+def inteiro_paraBinario(n):
     return format(n, "b")
 
 
@@ -1873,7 +1873,7 @@ def inteiro_raiz(n):
     return raiz(n)
 
 
-def inteiro_potência(n, e):
+def inteiro_potencia(n, e):
     return n**e
 
 
@@ -1885,8 +1885,8 @@ def inteiro_mmc(a, b):
     return abs(a * b) // math.gcd(a, b) if a and b else 0
 
 
-def inteiro_limitar(n, mínimo, máximo):
-    return max(mínimo, min(máximo, n))
+def inteiro_limitar(n, minimo, maximo):
+    return max(minimo, min(maximo, n))
 
 
 real_limitar = inteiro_limitar
@@ -1920,15 +1920,15 @@ def real_raiz(x):
     return raiz(x)
 
 
-def real_potência(x, e):
+def real_potencia(x, e):
     return x**e
 
 
-def real_éFinito(x):
+def real_eFinito(x):
     return math.isfinite(x)
 
 
-def real_éNaN(x):
+def real_eNaN(x):
     return math.isnan(x)
 
 
@@ -1948,8 +1948,8 @@ def vetor_adicionar(v, *itens):
 vetor_empilhar = vetor_adicionar
 
 
-def vetor_inserir(v, posição, item):
-    v.insert(posição, item)
+def vetor_inserir(v, posicao, item):
+    v.insert(posicao, item)
 
 
 def _fora(i, n, oque):
@@ -1957,7 +1957,7 @@ def _fora(i, n, oque):
         faixa = f"o {oque} está vazio"
     else:
         faixa = f"o {oque} tem {n} elemento{'' if n == 1 else 's'} (posições 0 a {n - 1})"
-    return ErroDeÍndice(f"posição {i} fora dos limites: {faixa}")
+    return ErroDeIndice(f"posição {i} fora dos limites: {faixa}")
 
 
 def _checar(v, i):
@@ -1965,20 +1965,20 @@ def _checar(v, i):
         raise _fora(i, len(v), "vetor")
 
 
-def vetor_remover(v, posição):
-    _checar(v, posição)
-    return v.pop(posição)
+def vetor_remover(v, posicao):
+    _checar(v, posicao)
+    return v.pop(posicao)
 
 
-def vetor_removerÚltimo(v):
+def vetor_removerUltimo(v):
     if not v:
-        raise ErroDeÍndice("removerÚltimo de um vetor vazio")
+        raise ErroDeIndice("removerÚltimo de um vetor vazio")
     return v.pop()
 
 
 def vetor_removerPrimeiro(v):
     if not v:
-        raise ErroDeÍndice("removerPrimeiro de um vetor vazio")
+        raise ErroDeIndice("removerPrimeiro de um vetor vazio")
     return v.pop(0)
 
 
@@ -1986,10 +1986,10 @@ def vetor_inclui(v, item):
     return any(igual(x, item) for x in v)
 
 
-vetor_contém = vetor_inclui
+vetor_contem = vetor_inclui
 
 
-def vetor_índice(v, item):
+def vetor_indice(v, item):
     for i, x in enumerate(v):
         if igual(x, item):
             return i
@@ -2018,13 +2018,13 @@ def vetor_juntar(v, separador=None):
 
 def vetor_primeiro(v):
     if not v:
-        raise ErroDeÍndice("primeiro de um vetor vazio")
+        raise ErroDeIndice("primeiro de um vetor vazio")
     return v[0]
 
 
-def vetor_último(v):
+def vetor_ultimo(v):
     if not v:
-        raise ErroDeÍndice("último de um vetor vazio")
+        raise ErroDeIndice("último de um vetor vazio")
     return v[-1]
 
 
@@ -2036,8 +2036,8 @@ def vetor_limpar(v):
     v.clear()
 
 
-def vetor_fatiar(v, início, fim=None):
-    a, b = _limites(len(v), início, fim)
+def vetor_fatiar(v, inicio, fim=None):
+    a, b = _limites(len(v), inicio, fim)
     return v[a:b]
 
 
@@ -2060,17 +2060,17 @@ def vetor_somar(v):
     return somar(v)
 
 
-def vetor_máximo(v):
+def vetor_maximo(v):
     return _extremo([v], None, True)
 
 
-def vetor_mínimo(v):
+def vetor_minimo(v):
     return _extremo([v], None, False)
 
 
-def vetor_média(v):
+def vetor_media(v):
     if not v:
-        raise ErroAritmético("média de um vetor vazio")
+        raise ErroAritmetico("média de um vetor vazio")
     return somar(v) / len(v)
 
 
@@ -2108,7 +2108,7 @@ def vetor_embaralhar(v, semente=None):
         _random.Random(semente).shuffle(v)
 
 
-def vetor_buscaBinária(v, item):
+def vetor_buscaBinaria(v, item):
     a, b = 0, len(v) - 1
     while a <= b:
         m = (a + b) // 2
@@ -2121,7 +2121,7 @@ def vetor_buscaBinária(v, item):
     return None
 
 
-def vetor_únicos(v):
+def vetor_unicos(v):
     r = []
     for x in v:
         if x not in r:
@@ -2141,7 +2141,7 @@ def vetor_agruparPor(v, chave):
 
 
 def vetor_distintos(v):
-    return vetor_únicos(v)
+    return vetor_unicos(v)
 
 
 def vetor_distintosPor(v, chave):
@@ -2154,16 +2154,16 @@ def vetor_distintosPor(v, chave):
     return r
 
 
-def vetor_união(v, outro):
-    return vetor_únicos(list(v) + list(outro))
+def vetor_uniao(v, outro):
+    return vetor_unicos(list(v) + list(outro))
 
 
-def vetor_interseção(v, outro):
-    return vetor_únicos([x for x in v if x in outro])
+def vetor_intersecao(v, outro):
+    return vetor_unicos([x for x in v if x in outro])
 
 
 def vetor_exceto(v, outro):
-    return vetor_únicos([x for x in v if x not in outro])
+    return vetor_unicos([x for x in v if x not in outro])
 
 
 def vetor_ordenadoPor(v, chave):
@@ -2203,11 +2203,11 @@ def vetor_pularEnquanto(v, f):
     return v[_prefixo(v, f) :]
 
 
-def vetor_máximoPor(v, chave):
+def vetor_maximoPor(v, chave):
     return _extremo([v], chave, True)
 
 
-def vetor_mínimoPor(v, chave):
+def vetor_minimoPor(v, chave):
     return _extremo([v], chave, False)
 
 
@@ -2235,7 +2235,7 @@ def vetor_mapearEAchatar(v, f):
     return r
 
 
-def vetor_paraDicionário(v, chave, valor=None):
+def vetor_paraDicionario(v, chave, valor=None):
     d = {}
     for x in v:
         k = chave(x)
@@ -2249,7 +2249,7 @@ def vetor_janelas(v, n):
     return [v[i : i + n] for i in range(len(v) - n + 1)]
 
 
-def vetor_pedaços(v, n):
+def vetor_pedacos(v, n):
     return [v[i : i + n] for i in range(0, len(v), n)]
 
 
@@ -2258,65 +2258,65 @@ def vetor_zipar(v, outro):
 
 
 vetor_encontrar = encontrar
-vetor_encontrarÍndice = encontrarÍndice
-vetor_encontrarÚltimo = encontrarÚltimo
-vetor_encontrarÚltimoÍndice = encontrarÚltimoÍndice
+vetor_encontrarIndice = encontrarIndice
+vetor_encontrarUltimo = encontrarUltimo
+vetor_encontrarUltimoIndice = encontrarUltimoIndice
 vetor_paraCada = paraCada
 
 
-def dicionário_tamanho(d):
+def dicionario_tamanho(d):
     return len(d)
 
 
-def dicionário_vazio(d):
+def dicionario_vazio(d):
     return len(d) == 0
 
 
-def dicionário_chaves(d):
+def dicionario_chaves(d):
     return list(d.keys())
 
 
-def dicionário_valores(d):
+def dicionario_valores(d):
     return list(d.values())
 
 
-def dicionário_itens(d):
+def dicionario_itens(d):
     return list(d.items())
 
 
-def dicionário_contém(d, chave):
+def dicionario_contem(d, chave):
     return chave in d
 
 
-def dicionário_obter(d, chave, se_ausente=None):
+def dicionario_obter(d, chave, se_ausente=None):
     return d.get(chave, _p(se_ausente))
 
 
-def dicionário_remover(d, chave):
+def dicionario_remover(d, chave):
     if chave in d:
         del d[chave]
         return True
     return False
 
 
-def dicionário_limpar(d):
+def dicionario_limpar(d):
     d.clear()
 
 
-def dicionário_mesclar(d, outro):
+def dicionario_mesclar(d, outro):
     r = dict(d)
     r.update(outro)
     return r
 
 
-dicionário_concatenar = dicionário_mesclar
+dicionario_concatenar = dicionario_mesclar
 
 
-def dicionário_definirSeAusente(d, chave, valor):
+def dicionario_definirSeAusente(d, chave, valor):
     return d.setdefault(chave, valor)
 
 
-def dicionário_contar(d, valor):
+def dicionario_contar(d, valor):
     return sum(1 for x in d.values() if x == valor)
 
 
@@ -2359,27 +2359,27 @@ def conjunto_remover(c, item):
     return False
 
 
-def conjunto_contém(c, item):
+def conjunto_contem(c, item):
     return item in c
 
 
-def conjunto_união(c, outro):
+def conjunto_uniao(c, outro):
     return Conjunto(list(c) + list(outro))
 
 
-def conjunto_interseção(c, outro):
+def conjunto_intersecao(c, outro):
     return Conjunto(x for x in c if x in outro)
 
 
-def conjunto_diferença(c, outro):
+def conjunto_diferenca(c, outro):
     return Conjunto(x for x in c if x not in outro)
 
 
-def conjunto_diferençaSimétrica(c, outro):
+def conjunto_diferencaSimetrica(c, outro):
     return Conjunto([x for x in c if x not in outro] + [x for x in outro if x not in c])
 
 
-def conjunto_éSubconjunto(c, outro):
+def conjunto_eSubconjunto(c, outro):
     return all(x in outro for x in c)
 
 
@@ -2411,11 +2411,11 @@ inteiro_arredondarParaCima = inteiro_arredondarParaBaixo
 inteiro_truncar = inteiro_arredondarParaBaixo
 
 
-def inteiro_éFinito(n):
+def inteiro_eFinito(n):
     return True
 
 
-def inteiro_éNaN(n):
+def inteiro_eNaN(n):
     return False
 
 
@@ -2441,7 +2441,7 @@ def _real_na_base(x, base):
     return "-" + s if neg else s
 
 
-def real_paraBinário(x):
+def real_paraBinario(x):
     return _real_na_base(x, 2)
 
 
@@ -2540,22 +2540,22 @@ def texto_formatar(modelo, *valores):
     return "".join(s)
 
 
-def vetor_encaixar(v, início, quantidade, *novos):
+def vetor_encaixar(v, inicio, quantidade, *novos):
     n = len(v)
-    if início < 0:
-        início = max(n + início, 0)
-    início = min(início, n)
+    if inicio < 0:
+        inicio = max(n + inicio, 0)
+    inicio = min(inicio, n)
     if quantidade < 0:
         raise ErroDeValor(f"encaixar: quantidade negativa ({quantidade})")
-    fim = min(início + quantidade, n)
-    removidos = v[início:fim]
-    v[início:fim] = list(novos)
+    fim = min(inicio + quantidade, n)
+    removidos = v[inicio:fim]
+    v[inicio:fim] = list(novos)
     return removidos
 
 
 # ----- formatos -----------------------------------------------------------------------
 
-formatos = _Espaço()
+formatos = _Espaco()
 
 
 def _milhares(n):
@@ -2622,7 +2622,7 @@ def _arvore_json(v, caminho):
             "mapa",
             [(k if isinstance(k, str) else _exibir(k, False, ()), _arvore_json(x, caminho)) for k, x in v.items()],
         )
-    if isinstance(v, Enumeração) and not getattr(v, "_valores", None):
+    if isinstance(v, Enumeracao) and not getattr(v, "_valores", None):
         return ("texto", v._variante)
     if isinstance(v, Registro):
         return ("mapa", [(n, _arvore_json(getattr(v, n), caminho)) for n in type(v)._nomes])
@@ -2868,7 +2868,7 @@ def _variavel(nome):
     return os.environ.get(nome)
 
 
-sistema.variável = _variavel
+sistema.variavel = _variavel
 
 
 def _agora_utc():
@@ -3080,21 +3080,21 @@ def _inversa(m):
     return inv
 
 
-matemática.distância = _distancia
-matemática.pontoMédio = _ponto_medio
-matemática.inclinação = _inclinacao
-matemática.áreaPolígono = _area_poligono
-matemática.produtoEscalar = _produto_escalar
-matemática.produtoVetorial = _produto_vetorial
-matemática.norma = _norma
-matemática.normalizar = _normalizar
-matemática.somarVetores = _somar_vetores
-matemática.subtrairVetores = _subtrair_vetores
-matemática.multiplicarVetor = _multiplicar_vetor
-matemática.ânguloEntre = _angulo_entre
-matemática.identidade = _identidade
-matemática.transposta = _transposta
-matemática.somarMatrizes = _somar_matrizes
-matemática.multiplicarMatrizes = _multiplicar_matrizes
-matemática.determinante = _determinante
-matemática.inversa = _inversa
+matematica.distancia = _distancia
+matematica.pontoMedio = _ponto_medio
+matematica.inclinacao = _inclinacao
+matematica.areaPoligono = _area_poligono
+matematica.produtoEscalar = _produto_escalar
+matematica.produtoVetorial = _produto_vetorial
+matematica.norma = _norma
+matematica.normalizar = _normalizar
+matematica.somarVetores = _somar_vetores
+matematica.subtrairVetores = _subtrair_vetores
+matematica.multiplicarVetor = _multiplicar_vetor
+matematica.anguloEntre = _angulo_entre
+matematica.identidade = _identidade
+matematica.transposta = _transposta
+matematica.somarMatrizes = _somar_matrizes
+matematica.multiplicarMatrizes = _multiplicar_matrizes
+matematica.determinante = _determinante
+matematica.inversa = _inversa

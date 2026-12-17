@@ -1,2 +1,2 @@
-importar { círculo } de "geometria";
-escreva(círculo(1));
+importar { circulo } de "geometria";
+escreva(circulo(1));

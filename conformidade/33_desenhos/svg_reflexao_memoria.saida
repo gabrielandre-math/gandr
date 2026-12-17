@@ -18,7 +18,7 @@ Globais
   r = → #2
 Montão
   #1 Pilha {itens: → #7}
-  #2 Reflexão {nome: "Pilha", tipo: "classe", pai: nulo, campos: → #3, métodos: → #4, decoradores: → #5, decoradoresDe: → #6}
+  #2 Reflexao {nome: "Pilha", tipo: "classe", pai: nulo, campos: → #3, metodos: → #4, decoradores: → #5, decoradoresDe: → #6}
   #3 vetor ["itens"]
   #4 vetor []
   #5 vetor ["@visualizar(como = \"pilha\")"]

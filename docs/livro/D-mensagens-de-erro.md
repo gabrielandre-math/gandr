@@ -167,18 +167,18 @@ erro[E2005]: comparação entre tipos diferentes: caractere e texto
 **Chamar uma função com o número errado de argumentos:**
 
 ```gandr erro
-função área(base: real, altura: real): real {
+funcao area(base: real, altura: real): real {
     retorna base * altura / 2;
 }
 
-escreva(área(3));
+escreva(area(3));
 ```
 
 ```erro
-erro[E2006]: `área` precisa de 2 argumentos, mas recebeu 1
+erro[E2006]: `area` precisa de 2 argumentos, mas recebeu 1
  --> programa.gandr:5:9
   |
-5 | escreva(área(3));
+5 | escreva(area(3));
   |         ^^^^^^^ falta `altura`
   |
   = saiba mais: gandr explicar E2006
@@ -190,10 +190,10 @@ erro[E2006]: `área` precisa de 2 argumentos, mas recebeu 1
 retornar em todos os caminhos:
 
 ```gandr erro
-função sinal(n: inteiro): texto {
+funcao sinal(n: inteiro): texto {
     se n > 0 {
         retorna "positivo";
-    } senão se n < 0 {
+    } senao se n < 0 {
         retorna "negativo";
     }
 }
@@ -209,7 +209,7 @@ erro[E2017]: a função `sinal` pode terminar sem devolver texto
   | ^ a função pode chegar aqui sem `retorna`
   |
   = explicação: todo caminho de uma função que devolve valor precisa terminar num `retorna`
-  = sugestão: acrescente um `retorna` no fim ou um `senão` que também retorne
+  = sugestão: acrescente um `retorna` no fim ou um `senao` que também retorne
   = saiba mais: gandr explicar E2017
 
 1 erro encontrado; o programa não foi executado.
@@ -219,11 +219,11 @@ erro[E2017]: a função `sinal` pode terminar sem devolver texto
 de chamadas até ali:
 
 ```gandr erro
-função último(v: inteiro[]): inteiro {
+funcao ultimo(v: inteiro[]): inteiro {
     retorna v[tamanho(v)];
 }
 
-escreva(último([4, 8, 15]));
+escreva(ultimo([4, 8, 15]));
 ```
 
 ```erro
@@ -234,7 +234,7 @@ erro[E3007]: posição 3 fora dos limites: o vetor tem 3 elementos (posições 0
   |             ^^^^^^^^^^^^^ o erro aconteceu aqui
   |
   = pilha de chamadas (a mais recente primeiro):
-      em último (programa.gandr:2:13)
+      em ultimo (programa.gandr:2:13)
       em principal (programa.gandr:5:9)
   = sugestão: a última posição é 2, porque a contagem começa em 0
   = saiba mais: gandr explicar E3007
@@ -244,28 +244,28 @@ erro[E3007]: posição 3 fora dos limites: o vetor tem 3 elementos (posições 0
 
 ```gandr erro
 var notas: real[] = [];
-var média = notas.somar() / tamanho(notas);
-escreva(média);
+var media = notas.somar() / tamanho(notas);
+escreva(media);
 ```
 
 ```erro
 erro[E3002]: divisão por zero
  --> programa.gandr:2:13
   |
-2 | var média = notas.somar() / tamanho(notas);
+2 | var media = notas.somar() / tamanho(notas);
   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
   |
   = sugestão: confira se o divisor é diferente de zero antes de dividir
   = saiba mais: gandr explicar E3002
 ```
 
-**Recurso de outro nível.** Com `#nível`, o professor limita a linguagem ao
+**Recurso de outro nível.** Com `#nivel`, o professor limita a linguagem ao
 que a disciplina já viu (apêndice E):
 
 ```gandr erro
-#nível algoritmos1
+#nivel algoritmos1
 
-função fatorial(n: inteiro): inteiro {
+funcao fatorial(n: inteiro): inteiro {
     se n <= 1 {
         retorna 1;
     }
@@ -282,7 +282,7 @@ erro[E2050]: recursão não faz parte de Algoritmos 1
 7 |     retorna n * fatorial(n - 1);
   |                 ^^^^^^^^ recurso de Algoritmos 2
   |
-  = explicação: o arquivo declara `#nível algoritmos1`; recursão existe no Gandr e faz parte de Algoritmos 2
+  = explicação: o arquivo declara `#nivel algoritmos1`; recursão existe no Gandr e faz parte de Algoritmos 2
   = saiba mais: gandr explicar E2050
 
 1 erro encontrado; o programa não foi executado.
@@ -317,7 +317,7 @@ aviso[W0101]: a variável `altura` nunca é usada
 var total = 0.1 + 0.2;
 se total == 0.3 {
     escreva("igual");
-} senão {
+} senao {
     escreva("diferente");
 }
 ```

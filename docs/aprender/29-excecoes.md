@@ -34,7 +34,7 @@ Cada `pegue` pode dizer que tipo de erro trata. Com `|`, um mesmo `pegue`
 aceita mais de um tipo.
 
 ```gandr
-função testar(i: inteiro) {
+funcao testar(i: inteiro) {
     var v = [10, 20, 30];
     var d = {"a": 1};
     tente {
@@ -42,11 +42,11 @@ função testar(i: inteiro) {
             caso 0: escreva(v[5]);
             caso 1: escreva(10 / (i - 1));
             caso 2: escreva(d["z"]);
-            padrão: escreva("tudo certo");
+            padrao: escreva("tudo certo");
         }
-    } pegue (erro: ErroDeÍndice | ErroDeChave) {
+    } pegue (erro: ErroDeIndice | ErroDeChave) {
         escreva("busca falhou:", tipo de erro);
-    } pegue (erro: ErroAritmético) {
+    } pegue (erro: ErroAritmetico) {
         escreva("conta falhou:", erro.mensagem);
     }
 }
@@ -63,18 +63,18 @@ busca falhou: ErroDeChave
 tudo certo
 ```
 
-## `senão` e `finalmente`
+## `senao` e `finalmente`
 
-O `senão` roda só quando nada falhou. O `finalmente` roda sempre, com erro ou
+O `senao` roda só quando nada falhou. O `finalmente` roda sempre, com erro ou
 sem, e é o lugar de fechar o que foi aberto.
 
 ```gandr
-função dividir(a: inteiro, b: inteiro) {
+funcao dividir(a: inteiro, b: inteiro) {
     tente {
         escreva("resultado:", a / b);
-    } pegue (erro: ErroAritmético) {
+    } pegue (erro: ErroAritmetico) {
         escreva("erro:", erro.mensagem);
-    } senão {
+    } senao {
         escreva("conta feita sem problemas");
     } finalmente {
         escreva("fim da tentativa");
@@ -99,7 +99,7 @@ Uma função que recebe um valor que não faz sentido avisa quem chamou com
 `falhar`. Quem chamou decide se trata ou deixa o programa parar.
 
 ```gandr
-função raizQuadrada(x: real): real {
+funcao raizQuadrada(x: real): real {
     se x < 0 {
         falhar ErroDeValor("não existe raiz real de número negativo");
     }
@@ -163,9 +163,9 @@ dá para sacar até 70
 
 | Tipo | Quando aparece |
 |---|---|
-| `ErroDeÍndice` | posição fora do vetor ou do texto |
+| `ErroDeIndice` | posição fora do vetor ou do texto |
 | `ErroDeChave` | chave que não existe no dicionário |
-| `ErroAritmético` | divisão inteira por zero e parecidos |
+| `ErroAritmetico` | divisão inteira por zero e parecidos |
 | `ErroDeValor` | valor que não serve, como `inteiro("abc")` |
 | `Erro` | a mãe de todos; `pegue (erro)` sem tipo pega qualquer um |
 
@@ -175,13 +175,13 @@ Um erro que ninguém trata para o programa e mostra onde nasceu e por onde
 passou:
 
 ```gandr erro
-função validarIdade(idade: inteiro) {
+funcao validarIdade(idade: inteiro) {
     se idade < 0 {
         falhar ErroDeValor("idade negativa: ${idade}");
     }
 }
 
-função cadastrar(nome: texto, idade: inteiro) {
+funcao cadastrar(nome: texto, idade: inteiro) {
     validarIdade(idade);
     escreva("cadastrado:", nome);
 }

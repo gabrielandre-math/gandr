@@ -2,7 +2,7 @@
 
 > **Objetivos.** Conhecer os tipos básicos do Gandr (inteiro, real, texto,
 > caractere, lógico e nulo), fazer contas com os operadores aritméticos,
-> comparar valores, combinar condições com `e`, `ou` e `não`, e converter um
+> comparar valores, combinar condições com `e`, `ou` e `nao`, e converter um
 > tipo em outro de forma explícita.
 
 ## 2.1 Todo valor tem um tipo
@@ -35,7 +35,7 @@ nulo
 | `real` | `3.14`, `-0.5`, `1e3` | medidas, médias, dinheiro aproximado |
 | `texto` | `"Ana"`, `""` | nomes, frases, qualquer sequência de caracteres |
 | `caractere` | `` `a` ``, `` `7` `` | um único símbolo |
-| `lógico` | `verdadeiro`, `falso` | respostas de sim ou não |
+| `logico` | `verdadeiro`, `falso` | respostas de sim ou não |
 | `nulo` | `nulo` | a ausência de valor |
 
 Repare que o real se escreve com **ponto** no código (`3.5`), como em quase
@@ -141,9 +141,9 @@ Numa conta entre inteiro e real, o inteiro vira real e o resultado é real.
 Essa é a única conversão automática do Gandr:
 
 ```gandr
-var preço = 2.5;
+var preco = 2.5;
 var quantidade = 4;
-escreva(preço * quantidade, 1 + 2.5);
+escreva(preco * quantidade, 1 + 2.5);
 ```
 
 ```saida
@@ -157,7 +157,7 @@ uma conta passar disso, o Gandr para com uma mensagem, em vez de dar um
 resultado errado em silêncio, como fazem C e Java:
 
 ```gandr erro
-var grande = inteiro.máximo;
+var grande = inteiro.maximo;
 escreva(grande + 1);
 ```
 
@@ -190,8 +190,8 @@ comparar com uma tolerância:
 
 ```gandr
 escreva(0.1 + 0.2);
-var diferença = absoluto((0.1 + 0.2) - 0.3);
-escreva(diferença < 0.000001);
+var diferenca = absoluto((0.1 + 0.2) - 0.3);
+escreva(diferenca < 0.000001);
 ```
 
 ```saida
@@ -242,7 +242,7 @@ var cor: byte = 200;
 var temperatura: float = 21.5;
 var passos: int = 1500;
 escreva(cor, temperatura, passos);
-escreva(byte.máximo, short.mínimo, int.máximo);
+escreva(byte.maximo, short.minimo, int.maximo);
 ```
 
 ```saida
@@ -332,9 +332,9 @@ Algumas funções de uso comum estão sempre disponíveis, e os números também
 têm métodos, chamados com ponto:
 
 ```gandr
-escreva(absoluto(-3), mínimo(3, 8), máximo(3, 8));
+escreva(absoluto(-3), minimo(3, 8), maximo(3, 8));
 escreva(raiz(16), arredondar(2.567, 2), arredondar(2.5));
-escreva((3.9).truncar(), (17).éPrimo(), (12).éPar());
+escreva((3.9).truncar(), (17).ePrimo(), (12).ePar());
 ```
 
 ```saida
@@ -343,7 +343,7 @@ escreva((3.9).truncar(), (17).éPrimo(), (12).éPar());
 3 verdadeiro verdadeiro
 ```
 
-O módulo `matemática` (capítulo 6 mostra como importar módulos) tem
+O módulo `matematica` (capítulo 6 mostra como importar módulos) tem
 trigonometria, logaritmos, combinatória e muito mais.
 
 ## 2.4 Comparações
@@ -377,9 +377,9 @@ encadeadas funcionam como na matemática, `0 <= nota <= 10` quer dizer
 
 ## 2.5 Operadores lógicos
 
-`e`, `ou` e `não` combinam valores lógicos:
+`e`, `ou` e `nao` combinam valores lógicos:
 
-| `a` | `b` | `a e b` | `a ou b` | `não a` |
+| `a` | `b` | `a e b` | `a ou b` | `nao a` |
 |---|---|---|---|---|
 | verdadeiro | verdadeiro | verdadeiro | verdadeiro | falso |
 | verdadeiro | falso | falso | verdadeiro | falso |
@@ -391,7 +391,7 @@ var idade = 20;
 var temIngresso = falso;
 escreva(idade >= 18 e temIngresso);
 escreva(idade >= 18 ou temIngresso);
-escreva(não temIngresso);
+escreva(nao temIngresso);
 ```
 
 ```saida
@@ -402,7 +402,7 @@ verdadeiro
 
 `e` e `ou` são avaliados em **curto-circuito**: se o lado esquerdo de `e` é
 falso, o direito nem é calculado, porque o resultado já é falso. Isso permite
-escrever `b != 0 e a / b > 2` sem medo de dividir por zero. A ordem é `não`,
+escrever `b != 0 e a / b > 2` sem medo de dividir por zero. A ordem é `nao`,
 depois `e`, depois `ou`.
 
 ## 2.6 Textos
@@ -411,9 +411,9 @@ Textos se juntam com `+`, e `tamanho` conta os caracteres:
 
 ```gandr
 var nome = "Gandr";
-var saudação = "Olá, " + nome + "!";
-escreva(saudação, tamanho(saudação));
-escreva(nome.maiúsculo(), nome.minúsculo());
+var saudacao = "Olá, " + nome + "!";
+escreva(saudacao, tamanho(saudacao));
+escreva(nome.maiusculo(), nome.minusculo());
 ```
 
 ```saida
@@ -426,8 +426,8 @@ prática do que muitos `+`:
 
 ```gandr
 var produto = "caderno";
-var preço = 12.5;
-escreva("O ${produto} custa R$ ${preço:.2}");
+var preco = 12.5;
+escreva("O ${produto} custa R$ ${preco:.2}");
 escreva("Dois mais dois é ${2 + 2}");
 ```
 
@@ -537,17 +537,17 @@ verdadeiro
    de 10 a 20.
 4. Calcule o valor de uma prestação com juros simples: `total = capital × (1 +
    taxa × meses)`, dividido pelo número de meses.
-5. Mostre quanto dá `inteiro.máximo / 2` e explique por que `inteiro.máximo *
+5. Mostre quanto dá `inteiro.maximo / 2` e explique por que `inteiro.máximo *
    2` é um erro.
 
 Exercícios com correção automática: `exercicios/algoritmos1/02_tipos_e_operadores`.
 
 ## Resumo
 
-- Tipos básicos: `inteiro`, `real`, `texto`, `caractere`, `lógico` e `nulo`.
+- Tipos básicos: `inteiro`, `real`, `texto`, `caractere`, `logico` e `nulo`.
 - `/` entre dois inteiros é a divisão inteira, como em C# e Java; com um lado real, dá real. `%` é o resto.
 - Comparações dão lógico e podem ser encadeadas: `0 <= x <= 10`.
-- `e`, `ou` e `não` combinam condições, com curto-circuito.
+- `e`, `ou` e `nao` combinam condições, com curto-circuito.
 - Conversões são explícitas: `inteiro(...)`, `real(...)`, `texto(...)`.
 - Estouro de inteiro e divisão por zero param o programa com explicação.
 - `int`, `long`, `short`, `byte`, `float` e `double` são os nomes de C#: guardam `inteiro` ou `real` e conferem a faixa do tipo.

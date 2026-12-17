@@ -216,7 +216,7 @@ impl Gerador<'_> {
                 let o_que = match c.tipo {
                     TipoClasse::Registro => "`registro`",
                     TipoClasse::Interface => "`interface`",
-                    TipoClasse::Enumeracao => "`enumeração`",
+                    TipoClasse::Enumeracao => "`enumeracao`",
                     _ => "`classe`",
                 };
                 self.fora(i.span, o_que)

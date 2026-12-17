@@ -1,5 +1,5 @@
-#nível poo
-@serializável
+#nivel poo
+@serializavel
 classe Conta {
     @obsoleto("use taxaNova")
     taxa(n: inteiro): inteiro { retorna n * 2; }
@@ -11,4 +11,4 @@ var r = refletir(novo Conta());
 escreva(r.decoradores);
 escreva(r.decoradoresDe["taxa"]);
 escreva(r.decoradoresDe["sacar"]);
-escreva(r.decoradoresDe.contém("depositar"));
+escreva(r.decoradoresDe.contem("depositar"));

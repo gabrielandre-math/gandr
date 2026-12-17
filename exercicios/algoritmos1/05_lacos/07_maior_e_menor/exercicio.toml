@@ -32,7 +32,7 @@ arquivo_inicial = '''
 // escreva o seu programa aqui
 '''
 
-funcoes_proibidas = ["máximo", "mínimo"]
+funcoes_proibidas = ["maximo", "minimo"]
 limite_passos = 1000000
 
 [[teste]]

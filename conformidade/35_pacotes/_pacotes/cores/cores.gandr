@@ -3,7 +3,7 @@ importar { entre_colchetes } de "base";
 
 exportar const PRIMARIAS = ["vermelho", "amarelo", "azul"];
 
-exportar função misturar(a: texto, b: texto): texto {
+exportar funcao misturar(a: texto, b: texto): texto {
     se a == "azul" e b == "amarelo" ou a == "amarelo" e b == "azul" {
         retorna entre_colchetes("verde");
     }

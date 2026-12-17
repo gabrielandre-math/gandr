@@ -2,6 +2,6 @@ var v = [3, 8, 12];
 para cada x em v {
     se x > 10 { sustar x; }
 }
-var a = para cada x em v { se x > 10 { sustar x; } } senão { "nenhum" };
+var a = para cada x em v { se x > 10 { sustar x; } } senao { "nenhum" };
 var b = para cada x em v { se x > 10 { sustar x; } };
 escreva(a, b + 1);

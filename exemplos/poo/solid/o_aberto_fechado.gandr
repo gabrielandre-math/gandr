@@ -1,6 +1,6 @@
 // O (Aberto/Fechado): para um desconto novo criamos uma classe nova,
 // sem mexer no caixa que já funciona.
-#nível poo
+#nivel poo
 
 interface Desconto {
     aplicar(valor: real): real;
@@ -19,12 +19,12 @@ classe DescontoPercentual implementa Desconto {
 classe DescontoFixo implementa Desconto {
     privado valor: real;
     construtor(valor: real) { isto.valor = valor; }
-    aplicar(v: real): real { retorna se v > isto.valor { v - isto.valor } senão { 0.0 }; }
+    aplicar(v: real): real { retorna se v > isto.valor { v - isto.valor } senao { 0.0 }; }
 }
 
 // Classe nova, acrescentada depois: o Caixa não muda.
 classe DescontoProgressivo implementa Desconto {
-    aplicar(valor: real): real { retorna se valor > 100 { valor * 0.8 } senão { valor * 0.95 }; }
+    aplicar(valor: real): real { retorna se valor > 100 { valor * 0.8 } senao { valor * 0.95 }; }
 }
 
 classe Caixa {

@@ -500,7 +500,7 @@ impl<'a> Ctx<'a> {
 
     fn lista(&self, f: &Visualizar, c: &'a Caixa) -> Corpo {
         let dupla = f.forma.nome == "lista_dupla";
-        let inicio = f.campo("inicio").unwrap_or("cabeça").to_string();
+        let inicio = f.campo("inicio").unwrap_or("cabeca").to_string();
         let mut nos = Vec::new();
         let mut indice: HashMap<u64, usize> = HashMap::new();
         let mut volta = None;
@@ -720,7 +720,7 @@ impl<'a> Ctx<'a> {
                         id: Some(id),
                         ..Default::default()
                     });
-                    atual = self.campo(no, "próximo").cloned();
+                    atual = self.campo(no, "proximo").cloned();
                 }
             }
             _ => saida.push(Elemento {

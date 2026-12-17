@@ -25,24 +25,24 @@ e ajustar uma referência (O(1)), mas chegar à posição `i` exige andar `i` n�
 ## 24.2 O nó
 
 ```gandr
-classe Nó {
+classe No {
     valor: inteiro;
-    próximo: Nó? = nulo;
+    proximo: No? = nulo;
 
     construtor(valor: inteiro) {
         isto.valor = valor;
     }
 }
 
-var a = novo Nó(1);
-var b = novo Nó(2);
-var c = novo Nó(3);
-a.próximo = b;
-b.próximo = c;
-var atual: Nó? = a;
-enquanto var nó = atual {
-    escreva(nó.valor, fim: " -> ");
-    atual = nó.próximo;
+var a = novo No(1);
+var b = novo No(2);
+var c = novo No(3);
+a.proximo = b;
+b.proximo = c;
+var atual: No? = a;
+enquanto var no = atual {
+    escreva(no.valor, fim: " -> ");
+    atual = no.proximo;
 }
 escreva("nulo");
 ```
@@ -51,32 +51,32 @@ escreva("nulo");
 1 -> 2 -> 3 -> nulo
 ```
 
-`próximo: Nó?` é uma referência **opcional**: pode apontar para outro nó ou
-ser `nulo`, que marca o fim da lista. O laço `enquanto var nó = atual` repete
-enquanto `atual` não for nulo, e dentro dele `nó` já é um `Nó` (sem o `?`),
-então `nó.valor` pode ser lido sem medo. Esquecer de tratar o nulo é o erro
+`proximo: No?` é uma referência **opcional**: pode apontar para outro nó ou
+ser `nulo`, que marca o fim da lista. O laço `enquanto var no = atual` repete
+enquanto `atual` não for nulo, e dentro dele `no` já é um `No` (sem o `?`),
+então `no.valor` pode ser lido sem medo. Esquecer de tratar o nulo é o erro
 mais comum com listas, e o Gandr o pega antes de rodar:
 
 ```gandr erro
-classe Nó {
+classe No {
     valor: inteiro;
-    próximo: Nó? = nulo;
+    proximo: No? = nulo;
 
     construtor(valor: inteiro) {
         isto.valor = valor;
     }
 }
 
-var a = novo Nó(1);
-escreva(a.próximo.valor);
+var a = novo No(1);
+escreva(a.proximo.valor);
 ```
 
 ```erro
-erro[E2009]: o valor pode ser nulo (Nó?)
+erro[E2009]: o valor pode ser nulo (No?)
   --> programa.gandr:11:9
    |
-11 | escreva(a.próximo.valor);
-   |         ^^^^^^^^^ isto é Nó?
+11 | escreva(a.proximo.valor);
+   |         ^^^^^^^^^ isto é No?
    |
    = explicação: antes de ler `.valor`, é preciso saber que o valor não é nulo
    = sugestão: confira com `se x != nulo { ... }`, use `x?.valor` ou desembrulhe com `x!.valor`
@@ -89,12 +89,12 @@ erro[E2009]: o valor pode ser nulo (Nó?)
 
 A classe `Lista` guarda a referência para o primeiro nó (a **cabeça**). A
 marca `@visualizar(como: "lista")` diz ao `desenhar` como mostrar a classe:
-ele procura os campos `cabeça`, `valor` e `próximo`.
+ele procura os campos `cabeca`, `valor` e `proximo`.
 
 ```gandr
-classe Nó {
+classe No {
     valor: inteiro;
-    próximo: Nó? = nulo;
+    proximo: No? = nulo;
 
     construtor(valor: inteiro) {
         isto.valor = valor;
@@ -103,56 +103,56 @@ classe Nó {
 
 @visualizar(como: "lista")
 classe Lista {
-    cabeça: Nó? = nulo;
+    cabeca: No? = nulo;
     tamanho: inteiro = 0;
 
-    inserirNoInício(x: inteiro) {
-        var n = novo Nó(x);
-        n.próximo = isto.cabeça;
-        isto.cabeça = n;
+    inserirNoInicio(x: inteiro) {
+        var n = novo No(x);
+        n.proximo = isto.cabeca;
+        isto.cabeca = n;
         isto.tamanho += 1;
     }
 
     inserirNoFim(x: inteiro) {
-        var n = novo Nó(x);
-        se isto.cabeça == nulo {
-            isto.cabeça = n;
-        } senão {
-            var atual = isto.cabeça!;
-            enquanto var próx = atual.próximo {
-                atual = próx;
+        var n = novo No(x);
+        se isto.cabeca == nulo {
+            isto.cabeca = n;
+        } senao {
+            var atual = isto.cabeca!;
+            enquanto var prox = atual.proximo {
+                atual = prox;
             }
-            atual.próximo = n;
+            atual.proximo = n;
         }
         isto.tamanho += 1;
     }
 
-    contém(x: inteiro): lógico {
-        var atual = isto.cabeça;
-        enquanto var nó = atual {
-            se nó.valor == x {
+    contem(x: inteiro): logico {
+        var atual = isto.cabeca;
+        enquanto var no = atual {
+            se no.valor == x {
                 retorna verdadeiro;
             }
-            atual = nó.próximo;
+            atual = no.proximo;
         }
         retorna falso;
     }
 
-    remover(x: inteiro): lógico {
-        se var c = isto.cabeça {
+    remover(x: inteiro): logico {
+        se var c = isto.cabeca {
             se c.valor == x {
-                isto.cabeça = c.próximo;
+                isto.cabeca = c.proximo;
                 isto.tamanho -= 1;
                 retorna verdadeiro;
             }
             var anterior = c;
-            enquanto var nó = anterior.próximo {
-                se nó.valor == x {
-                    anterior.próximo = nó.próximo;
+            enquanto var no = anterior.proximo {
+                se no.valor == x {
+                    anterior.proximo = no.proximo;
                     isto.tamanho -= 1;
                     retorna verdadeiro;
                 }
-                anterior = nó;
+                anterior = no;
             }
         }
         retorna falso;
@@ -162,23 +162,23 @@ classe Lista {
 var l = novo Lista();
 l.inserirNoFim(2);
 l.inserirNoFim(3);
-l.inserirNoInício(1);
+l.inserirNoInicio(1);
 l.inserirNoFim(4);
 desenhar(l);
-escreva(l.contém(3), l.contém(9), l.tamanho);
+escreva(l.contem(3), l.contem(9), l.tamanho);
 l.remover(3);
 l.remover(1);
 desenhar(l);
 ```
 
 ```saida
-cabeça
+cabeca
   ↓
 ┌───┐   ┌───┐   ┌───┐   ┌───┐
 │ 1 │──▶│ 2 │──▶│ 3 │──▶│ 4 │──▶ nulo
 └───┘   └───┘   └───┘   └───┘
 verdadeiro falso 4
-cabeça
+cabeca
   ↓
 ┌───┐   ┌───┐
 │ 2 │──▶│ 4 │──▶ nulo
@@ -186,16 +186,16 @@ cabeça
 ```
 
 Para remover um nó do meio, basta fazer o anterior "pular" o nó removido:
-`anterior.próximo = nó.próximo`. O nó que ficou sem nenhuma referência é
+`anterior.proximo = no.proximo`. O nó que ficou sem nenhuma referência é
 recolhido automaticamente pela máquina.
 
-`destacar(estrutura, rótulo, valor)` marca um nó no próximo desenho, útil
+`destacar(estrutura, rotulo, valor)` marca um nó no próximo desenho, útil
 para mostrar onde um algoritmo está:
 
 ```gandr
-classe Nó {
+classe No {
     valor: inteiro;
-    próximo: Nó? = nulo;
+    proximo: No? = nulo;
 
     construtor(valor: inteiro) {
         isto.valor = valor;
@@ -204,21 +204,21 @@ classe Nó {
 
 @visualizar(como: "lista")
 classe Lista {
-    cabeça: Nó? = nulo;
+    cabeca: No? = nulo;
 }
 
 var l = novo Lista();
 para cada x em [30, 20, 10] {
-    var n = novo Nó(x);
-    n.próximo = l.cabeça;
-    l.cabeça = n;
+    var n = novo No(x);
+    n.proximo = l.cabeca;
+    l.cabeca = n;
 }
-destacar(l, "atual", l.cabeça!.próximo);
+destacar(l, "atual", l.cabeca!.proximo);
 desenhar(l);
 ```
 
 ```saida
-cabeça
+cabeca
    ↓
 ┌────┐   ┌─────┐   ┌────┐
 │ 10 │──▶│ ●20 │──▶│ 30 │──▶ nulo
@@ -229,12 +229,12 @@ cabeça
 ## 24.4 Invertendo uma lista
 
 Um exercício clássico: inverter a lista no lugar, sem criar nós novos, com
-três referências (`anterior`, `atual` e `próximo`).
+três referências (`anterior`, `atual` e `proximo`).
 
 ```gandr
-classe Nó {
+classe No {
     valor: inteiro;
-    próximo: Nó? = nulo;
+    proximo: No? = nulo;
 
     construtor(valor: inteiro) {
         isto.valor = valor;
@@ -243,26 +243,26 @@ classe Nó {
 
 @visualizar(como: "lista")
 classe Lista {
-    cabeça: Nó? = nulo;
+    cabeca: No? = nulo;
 
     inverter() {
-        var anterior: Nó? = nulo;
-        var atual = isto.cabeça;
-        enquanto var nó = atual {
-            var seguinte = nó.próximo;
-            nó.próximo = anterior;
-            anterior = nó;
+        var anterior: No? = nulo;
+        var atual = isto.cabeca;
+        enquanto var no = atual {
+            var seguinte = no.proximo;
+            no.proximo = anterior;
+            anterior = no;
             atual = seguinte;
         }
-        isto.cabeça = anterior;
+        isto.cabeca = anterior;
     }
 }
 
 var l = novo Lista();
 para cada x em [4, 3, 2, 1] {
-    var n = novo Nó(x);
-    n.próximo = l.cabeça;
-    l.cabeça = n;
+    var n = novo No(x);
+    n.proximo = l.cabeca;
+    l.cabeca = n;
 }
 desenhar(l);
 l.inverter();
@@ -270,12 +270,12 @@ desenhar(l);
 ```
 
 ```saida
-cabeça
+cabeca
   ↓
 ┌───┐   ┌───┐   ┌───┐   ┌───┐
 │ 1 │──▶│ 2 │──▶│ 3 │──▶│ 4 │──▶ nulo
 └───┘   └───┘   └───┘   └───┘
-cabeça
+cabeca
   ↓
 ┌───┐   ┌───┐   ┌───┐   ┌───┐
 │ 4 │──▶│ 3 │──▶│ 2 │──▶│ 1 │──▶ nulo
@@ -289,18 +289,18 @@ e a lista guarda a **cauda**. Isso permite andar nos dois sentidos e remover
 um nó conhecido em O(1), ao custo de uma referência a mais por nó. Numa lista
 **circular**, o último nó aponta de volta para o primeiro.
 
-Em `#nível estruturas`, o módulo `estruturas` traz `ListaLigada`,
+Em `#nivel estruturas`, o módulo `estruturas` traz `ListaLigada`,
 `ListaDuplamenteLigada` e `ListaCircular` prontas, genéricas e desenháveis:
 
 ```gandr
-#nível estruturas
+#nivel estruturas
 importar { ListaLigada, ListaDuplamenteLigada } de estruturas;
 
 var l = novo ListaLigada<inteiro>();
 para cada x em [1, 2, 3] {
     l.inserirNoFim(x);
 }
-l.inserirNoInício(0);
+l.inserirNoInicio(0);
 escreva(l, "tamanho", l.tamanho(), "l[2] =", l[2]);
 desenhar(l);
 
@@ -314,12 +314,12 @@ escreva(d.paraVetorInvertido());
 
 ```saida
 0 -> 1 -> 2 -> 3 -> nulo tamanho 4 l[2] = 2
-cabeça
+cabeca
   ↓
 ┌───┐   ┌───┐   ┌───┐   ┌───┐
 │ 0 │──▶│ 1 │──▶│ 2 │──▶│ 3 │──▶ nulo
 └───┘   └───┘   └───┘   └───┘
-        cabeça                   cauda
+        cabeca                   cauda
            ↓                       ↓
        ┌───────┐   ┌───────┐   ┌───────┐
 nulo ◀─│ "seg" │◀─▶│ "ter" │◀─▶│ "qua" │─▶ nulo
@@ -337,33 +337,33 @@ em Gandr.
 ponteiros: um anda de um em um, o outro de dois em dois.
 
 ```gandr
-classe Nó {
+classe No {
     valor: inteiro;
-    próximo: Nó? = nulo;
+    proximo: No? = nulo;
 
     construtor(valor: inteiro) {
         isto.valor = valor;
     }
 }
 
-função criar(valores: inteiro[]): Nó? {
-    var cabeça: Nó? = nulo;
-    para i de tamanho(valores) - 1 até 0 passo -1 {
-        var n = novo Nó(valores[i]);
-        n.próximo = cabeça;
-        cabeça = n;
+funcao criar(valores: inteiro[]): No? {
+    var cabeca: No? = nulo;
+    para i de tamanho(valores) - 1 ate 0 passo -1 {
+        var n = novo No(valores[i]);
+        n.proximo = cabeca;
+        cabeca = n;
     }
-    retorna cabeça;
+    retorna cabeca;
 }
 
-função meio(cabeça: Nó): inteiro {
-    var lento = cabeça;
-    var rápido = cabeça;
-    enquanto var r1 = rápido.próximo {
-        se var r2 = r1.próximo {
-            rápido = r2;
-            lento = lento.próximo!;
-        } senão {
+funcao meio(cabeca: No): inteiro {
+    var lento = cabeca;
+    var rapido = cabeca;
+    enquanto var r1 = rapido.proximo {
+        se var r2 = r1.proximo {
+            rapido = r2;
+            lento = lento.proximo!;
+        } senao {
             sustar;
         }
     }
@@ -395,7 +395,7 @@ Exercícios com correção automática: `exercicios/estruturas/24_listas_ligadas
 
 - Uma lista ligada encadeia nós por referências; inserir no início é O(1),
   acessar a posição `i` é O(n).
-- `próximo: Nó?` é opcional; `enquanto var nó = atual` percorre com
+- `proximo: No?` é opcional; `enquanto var no = atual` percorre com
   segurança.
 - `@visualizar(como: "lista")` e `desenhar` mostram caixas e setas;
   `destacar` marca um nó.

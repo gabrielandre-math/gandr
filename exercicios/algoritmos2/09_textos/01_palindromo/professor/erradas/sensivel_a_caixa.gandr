@@ -7,4 +7,4 @@ para i em 0..n / 2 {
         ok = falso;
     }
 }
-escreva(se ok { "sim" } senão { "não" });
+escreva(se ok { "sim" } senao { "não" });

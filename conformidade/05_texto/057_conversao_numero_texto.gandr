@@ -1,6 +1,6 @@
 escreva(texto(3.0), texto(-0.5), texto([1.5, 2.0]));
 escreva(formatar(3.14159, casas: 2), formatar(10, casas: 1));
 escreva(formatar(42.0, largura: 8) + "|");
-escreva(255.paraBinário(), 255.paraHexadecimal(), (-5).paraBinário());
+escreva(255.paraBinario(), 255.paraHexadecimal(), (-5).paraBinario());
 escreva(3.7.arredondarParaBaixo(), 3.2.arredondarParaCima(), (-3.7).truncar());
 escreva(2.0.formatar(casas: 3));

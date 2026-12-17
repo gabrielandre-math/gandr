@@ -7,5 +7,5 @@ escolha d {
     caso 5: escreva("quinta");
     caso 6: escreva("sexta");
     caso 7: escreva("sábado");
-    padrão: escreva("inválido");
+    padrao: escreva("inválido");
 }

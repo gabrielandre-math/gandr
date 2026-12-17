@@ -710,7 +710,7 @@ fn metodo_tartaruga(nome: &str) -> Option<FnNativa> {
                 Ok(())
             })
         },
-        "trás" => |_, a| {
+        "tras" => |_, a| {
             let d = real(a, 1)?;
             tart_vazio(a, |t| {
                 t.frente(-d);
@@ -778,7 +778,7 @@ fn metodo_tartaruga(nome: &str) -> Option<FnNativa> {
                 Ok(())
             })
         },
-        "círculo" => |_, a| {
+        "circulo" => |_, a| {
             let r = real(a, 1)?;
             let ext = arg(a, 2).map(|_| real(a, 2)).transpose()?.unwrap_or(360.0);
             tart_vazio(a, |t| {
@@ -786,7 +786,7 @@ fn metodo_tartaruga(nome: &str) -> Option<FnNativa> {
                 Ok(())
             })
         },
-        "começarPreenchimento" => |_, a| {
+        "comecarPreenchimento" => |_, a| {
             let c = cor_opcional(a, 1)?;
             tart_vazio(a, |t| {
                 let c = c.unwrap_or(t.cor);
@@ -848,7 +848,7 @@ fn metodo_tartaruga(nome: &str) -> Option<FnNativa> {
                 Ok(())
             })
         },
-        "posição" => |_, a| {
+        "posicao" => |_, a| {
             com_tart(a, |t| {
                 Ok(Valor::tupla(vec![
                     Valor::Real(arredondar(t.x)),
@@ -856,7 +856,7 @@ fn metodo_tartaruga(nome: &str) -> Option<FnNativa> {
                 ]))
             })
         },
-        "direção" => |_, a| com_tart(a, |t| Ok(Valor::Real(arredondar(t.ang)))),
+        "direcao" => |_, a| com_tart(a, |t| Ok(Valor::Real(arredondar(t.ang)))),
         "velocidade" => |_, _| Ok(Valor::Nulo),
         "fundo" => |_, a| {
             let c = cor_de(a.get(1).unwrap_or(&Valor::Nulo))?;
@@ -963,7 +963,7 @@ fn metodo_tela(nome: &str) -> Option<FnNativa> {
                 },
             )
         },
-        "retângulo" => |_, a| {
+        "retangulo" => |_, a| {
             let (x, y, l, h) = (real(a, 1)?, real(a, 2)?, real(a, 3)?, real(a, 4)?);
             let traco = cor_arg(a, 5, PRETO)?;
             let fundo = cor_opcional(a, 6)?;
@@ -977,7 +977,7 @@ fn metodo_tela(nome: &str) -> Option<FnNativa> {
                 },
             )
         },
-        "círculo" => |_, a| {
+        "circulo" => |_, a| {
             let (cx, cy, r) = (real(a, 1)?, real(a, 2)?, real(a, 3)?);
             let traco = cor_arg(a, 4, PRETO)?;
             let fundo = cor_opcional(a, 5)?;
@@ -1009,7 +1009,7 @@ fn metodo_tela(nome: &str) -> Option<FnNativa> {
                 },
             )
         },
-        "polígono" => |_, a| {
+        "poligono" => |_, a| {
             let pts = pontos_de(a.get(1).unwrap_or(&Valor::Nulo))?;
             let traco = cor_arg(a, 2, PRETO)?;
             let fundo = cor_opcional(a, 3)?;
@@ -1836,12 +1836,12 @@ fn histograma(vals: &[f64], faixas: usize) -> (Vec<f64>, Vec<f64>) {
 
 pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
     Some(match nome {
-        "gráfico.Tartaruga" => |_, a| {
+        "grafico.Tartaruga" => |_, a| {
             let l = tamanho(a, 0, 400.0, "a largura")?;
             let h = tamanho(a, 1, 400.0, "a altura")?;
             Ok(Valor::nativo(TartarugaV(RefCell::new(Tart::nova(l, h)))))
         },
-        "gráfico.Tela" => |_, a| {
+        "grafico.Tela" => |_, a| {
             let l = tamanho(a, 0, 400.0, "a largura")?;
             let h = tamanho(a, 1, 300.0, "a altura")?;
             let fundo = cor_arg(a, 2, [255, 255, 255, 255])?;
@@ -1851,7 +1851,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
                 Some(fundo),
             )))))
         },
-        "gráfico.barras" => |_, a| {
+        "grafico.barras" => |_, a| {
             let (rot, vals) = rotulos_valores(a)?;
             let mut f = Fig::nova(Tipo::Barras);
             f.series.push(SerieG {
@@ -1862,7 +1862,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             f.rotulos = rot;
             Ok(valor_fig(f))
         },
-        "gráfico.pizza" => |_, a| {
+        "grafico.pizza" => |_, a| {
             let (rot, vals) = rotulos_valores(a)?;
             if vals.iter().any(|v| *v < 0.0) || vals.iter().sum::<f64>() <= 0.0 {
                 return Err(erro_grafico(
@@ -1878,7 +1878,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             f.rotulos = rot;
             Ok(valor_fig(f))
         },
-        "gráfico.linhas" => |_, a| {
+        "grafico.linhas" => |_, a| {
             let (x, y) = match arg(a, 1) {
                 Some(_) => (
                     numeros(arg(a, 0), "os valores de x")?,
@@ -1898,7 +1898,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             });
             Ok(valor_fig(f))
         },
-        "gráfico.dispersão" => |_, a| {
+        "grafico.dispersao" => |_, a| {
             let x = numeros(arg(a, 0), "os valores de x")?;
             let y = numeros(arg(a, 1), "os valores de y")?;
             mesmo_tamanho(x.len(), y.len(), "x e y")?;
@@ -1910,7 +1910,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             });
             Ok(valor_fig(f))
         },
-        "gráfico.histograma" => |_, a| {
+        "grafico.histograma" => |_, a| {
             let vals = numeros(arg(a, 0), "os valores")?;
             if vals.is_empty() {
                 return Err(erro_grafico("o histograma precisa de pelo menos um valor"));
@@ -1939,7 +1939,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
 }
 
 fn com_fig<R>(a: &[Valor], f: impl FnOnce(&mut Fig) -> Resultado<R>) -> Resultado<R> {
-    com::<FiguraV, _>(a, 0, "gráfico", |g| f(&mut g.0.borrow_mut()))
+    com::<FiguraV, _>(a, 0, "grafico", |g| f(&mut g.0.borrow_mut()))
 }
 
 /// Muda a figura e devolve ela mesma (para encadear).
@@ -1950,7 +1950,7 @@ fn encadear(a: &[Valor], f: impl FnOnce(&mut Fig) -> Resultado<()>) -> Resultado
 
 fn metodo_figura(nome: &str) -> Option<FnNativa> {
     Some(match nome {
-        "título" => |_, a| {
+        "titulo" => |_, a| {
             let t = texto(a, 1)?;
             encadear(a, |f| {
                 f.titulo = t.to_string();
@@ -1992,7 +1992,7 @@ fn metodo_figura(nome: &str) -> Option<FnNativa> {
                 Ok(())
             })
         },
-        "série" => |_, a| {
+        "serie" => |_, a| {
             let nome = texto(a, 1)?.to_string();
             let (va, vb) = (arg(a, 2).cloned(), arg(a, 3).cloned());
             encadear(a, |f| {

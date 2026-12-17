@@ -11,7 +11,7 @@ erro[E2070]: `tamanho` é uma função da biblioteca
 erro[E2070]: `raiz` é uma função da biblioteca
  --> redefinir_biblioteca_erros.gandr:2:8
   |
-2 | função raiz(x: real): real {
+2 | funcao raiz(x: real): real {
   |        ^^^^ redefine a função da biblioteca
   |
   = explicação: depois desta declaração, `raiz(...)` deixaria de chamar a função da biblioteca em todo o arquivo

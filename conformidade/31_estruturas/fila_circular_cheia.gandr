@@ -1,4 +1,4 @@
-#nível estruturas
+#nivel estruturas
 // Enfileirar numa fila circular cheia é o erro E3080 (estouro).
 importar { FilaCircular } de estruturas;
 

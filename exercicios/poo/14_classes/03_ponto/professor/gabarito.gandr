@@ -7,7 +7,7 @@ classe Ponto {
         isto.y = y;
     }
 
-    distânciaAté(outro: Ponto): real {
+    distanciaAte(outro: Ponto): real {
         var dx = isto.x - outro.x;
         var dy = isto.y - outro.y;
         retorna raiz(dx * dx + dy * dy);
@@ -16,12 +16,12 @@ classe Ponto {
 
 var n = leia.inteiro();
 var pontos: Ponto[] = [];
-para i de 1 até n {
+para i de 1 ate n {
     var p = leia().dividir(" ");
     pontos.adicionar(novo Ponto(real(p[0]), real(p[1])));
 }
 var total = 0.0;
 para i em 1..n {
-    total += pontos[i - 1].distânciaAté(pontos[i]);
+    total += pontos[i - 1].distanciaAte(pontos[i]);
 }
 escreva("${total:.2}");

@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 @tabela("alunos")
 classe Aluno {
     @coluna("nome_completo")

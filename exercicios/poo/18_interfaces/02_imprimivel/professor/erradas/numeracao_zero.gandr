@@ -1,50 +1,50 @@
 // espera: saída diferente da esperada, na linha 1: esperava "1. Livro: Dom Casmurro, de Machado de Assis", veio "0. Livro: Dom Casmurro, de Machado de Assis"
-interface Imprimível {
+interface Imprimivel {
     linha(): texto;
 }
 
-classe Livro implementa Imprimível {
-    título: texto;
+classe Livro implementa Imprimivel {
+    titulo: texto;
     autor: texto;
 
-    construtor(título: texto, autor: texto) {
-        isto.título = título;
+    construtor(titulo: texto, autor: texto) {
+        isto.titulo = titulo;
         isto.autor = autor;
     }
 
     linha(): texto {
-        retorna "Livro: ${isto.título}, de ${isto.autor}";
+        retorna "Livro: ${isto.titulo}, de ${isto.autor}";
     }
 }
 
-classe Revista implementa Imprimível {
-    título: texto;
-    número: inteiro;
+classe Revista implementa Imprimivel {
+    titulo: texto;
+    numero: inteiro;
 
-    construtor(título: texto, número: inteiro) {
-        isto.título = título;
-        isto.número = número;
+    construtor(titulo: texto, numero: inteiro) {
+        isto.titulo = titulo;
+        isto.numero = numero;
     }
 
     linha(): texto {
-        retorna "Revista: ${isto.título} nº ${isto.número}";
+        retorna "Revista: ${isto.titulo} nº ${isto.numero}";
     }
 }
 
-função relatório(itens: Imprimível[]) {
+funcao relatorio(itens: Imprimivel[]) {
     para cada (i, item) em itens.enumerar() {
         escreva("${i}. ${item.linha()}");
     }
 }
 
 var n = leia.inteiro();
-var itens: Imprimível[] = [];
-para i de 1 até n {
+var itens: Imprimivel[] = [];
+para i de 1 ate n {
     var p = leia().dividir(";");
     se p[0] == "livro" {
         itens.adicionar(novo Livro(p[1], p[2]));
-    } senão {
+    } senao {
         itens.adicionar(novo Revista(p[1], inteiro(p[2])));
     }
 }
-relatório(itens);
+relatorio(itens);

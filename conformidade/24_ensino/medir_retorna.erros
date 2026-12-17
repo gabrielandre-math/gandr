@@ -2,7 +2,7 @@ erro[E1006]: `retorna` dentro de um bloco medido
  --> medir_retorna.gandr:3:9
   |
 3 |         retorna 1;
-  |         ^^^^^^^ o bloco de `medir` ou `contar operações` não é uma função
+  |         ^^^^^^^ o bloco de `medir` ou `contar operacoes` não é uma função
   |
   = explicação: o bloco roda como parte do código em volta; `retorna` aqui não teria para onde voltar
   = sugestão: guarde o resultado numa variável declarada fora do bloco

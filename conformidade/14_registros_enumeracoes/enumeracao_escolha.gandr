@@ -1,14 +1,14 @@
-#nível poo
-enumeração Semáforo { Verde, Amarelo, Vermelho }
-função próximo(s: Semáforo): Semáforo {
+#nivel poo
+enumeracao Semaforo { Verde, Amarelo, Vermelho }
+funcao proximo(s: Semaforo): Semaforo {
     escolha s {
-        caso Verde: retorna Semáforo.Amarelo;
-        caso Amarelo: retorna Semáforo.Vermelho;
-        caso Vermelho: retorna Semáforo.Verde;
+        caso Verde: retorna Semaforo.Amarelo;
+        caso Amarelo: retorna Semaforo.Vermelho;
+        caso Vermelho: retorna Semaforo.Verde;
     }
 }
-var s = Semáforo.Verde;
+var s = Semaforo.Verde;
 para i em 1..4 {
     escreva(s);
-    s = próximo(s);
+    s = proximo(s);
 }

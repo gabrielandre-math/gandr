@@ -477,7 +477,7 @@ impl<'a> Parser<'a> {
         }
         let ok = self.eh_palavra("nivel");
         if !ok {
-            self.erro_esperava("`nível`, `dicas` ou `formas` depois de #");
+            self.erro_esperava("`nivel`, `dicas` ou `formas` depois de #");
             self.sincronizar();
             return None;
         }
@@ -702,7 +702,7 @@ impl<'a> Parser<'a> {
                 if self.em_medir > 0 {
                     self.diags.push(
                         Diagnostico::erro("E1006", "`retorna` dentro de um bloco medido")
-                            .em(s, "o bloco de `medir` ou `contar operações` não é uma função")
+                            .em(s, "o bloco de `medir` ou `contar operacoes` não é uma função")
                             .explicando("o bloco roda como parte do código em volta; `retorna` aqui não teria para onde voltar")
                             .sugerindo("guarde o resultado numa variável declarada fora do bloco"),
                     );
@@ -1326,7 +1326,7 @@ impl<'a> Parser<'a> {
     fn corpo_laco_ou_palavras(&mut self, fecho: Tk, dono: (&str, Span)) -> R<Bloco> {
         if !self.eh(&Tk::Fazer) {
             if !self.eh(&Tk::AbreChave) {
-                self.erro_esperava("`{` ou `faça` para abrir o corpo do laço");
+                self.erro_esperava("`{` ou `faca` para abrir o corpo do laço");
                 return Err(());
             }
             return self.corpo_laco();
@@ -1455,12 +1455,12 @@ impl<'a> Parser<'a> {
             self.pos = salvo;
             let s = self.desde(inicio);
             self.diags.push(
-                Diagnostico::erro("E1001", "`se` usado como valor precisa de `senão`")
+                Diagnostico::erro("E1001", "`se` usado como valor precisa de `senao`")
                     .em(
                         s,
-                        "sem `senão`, qual seria o valor quando a condição for falsa?",
+                        "sem `senao`, qual seria o valor quando a condição for falsa?",
                     )
-                    .sugerindo("acrescente `senão { outro_valor }`"),
+                    .sugerindo("acrescente `senao { outro_valor }`"),
             );
             return Err(());
         }
@@ -1670,7 +1670,7 @@ impl<'a> Parser<'a> {
         let corpo = if self.eh(&Tk::AbreChave) {
             let corpo = self.corpo_laco()?;
             self.pular_quebras();
-            self.esperar(Tk::Ate, "`até` depois do bloco de `repita`")?;
+            self.esperar(Tk::Ate, "`ate` depois do bloco de `repita`")?;
             corpo
         } else {
             // estilo do VisuAlg: `repita` sozinho na linha, `até cond` no fim
@@ -1859,7 +1859,7 @@ impl<'a> Parser<'a> {
         }
         self.pular();
         let ini = self.expressao()?;
-        self.esperar(Tk::Ate, "`até` (para i de 1 até 10)")?;
+        self.esperar(Tk::Ate, "`ate` (para i de 1 até 10)")?;
         let fim = self.expressao()?;
         let passo = if self.eh_palavra("passo") {
             self.pular();
@@ -1992,7 +1992,7 @@ impl<'a> Parser<'a> {
                     if palavras {
                         self.erro_esperava("`caso`, `outrocaso` ou `fimescolha`");
                     } else {
-                        self.erro_esperava("`caso`, `padrão` ou `}`");
+                        self.erro_esperava("`caso`, `padrao` ou `}`");
                     }
                     self.sincronizar();
                 }
@@ -2242,7 +2242,7 @@ impl<'a> Parser<'a> {
                 espalhar: None,
             });
         }
-        let funcao = self.expr(ExprK::Nome("contarOperações".into()), span_nome);
+        let funcao = self.expr(ExprK::Nome("contarOperacoes".into()), span_nome);
         let span = self.desde(inicio);
         let chamada = self.expr(
             ExprK::Chamada {
@@ -2845,10 +2845,12 @@ impl<'a> Parser<'a> {
                             e = self.expr(ExprK::CampoTupla(Box::new(e), i as usize), span);
                             continue;
                         }
-                        ref tk if tk.eh_palavra_reservada() => crate::nfc::nfc(
-                            &self.fonte[(t.span.inicio - self.base) as usize
-                                ..(t.span.fim - self.base) as usize],
-                        ),
+                        ref tk if tk.eh_palavra_reservada() => {
+                            gandr_diagnosticos::sem_acentos(&crate::nfc::nfc(
+                                &self.fonte[(t.span.inicio - self.base) as usize
+                                    ..(t.span.fim - self.base) as usize],
+                            ))
+                        }
                         _ => {
                             self.pos -= 1;
                             self.erro_esperava("o nome de um método depois do ponto");
@@ -3292,7 +3294,7 @@ impl<'a> Parser<'a> {
 /// Sugestão para um fecho que faltou (`até` precisa da condição).
 fn acrescente(fecho: &Tk, onde: &str) -> String {
     if *fecho == Tk::Ate {
-        format!("acrescente `até` com a condição de parada {onde}")
+        format!("acrescente `ate` com a condição de parada {onde}")
     } else {
         format!("acrescente `{}` {onde}", fecho.simbolo())
     }

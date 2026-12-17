@@ -1,4 +1,4 @@
-#nível estruturas
+#nivel estruturas
 // Desempilhar de uma pilha vazia é o erro didático E3009, apontado na linha do aluno.
 importar { Pilha } de estruturas;
 

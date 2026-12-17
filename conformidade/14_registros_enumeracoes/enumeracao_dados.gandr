@@ -1,15 +1,15 @@
-#nível poo
-enumeração Forma {
-    Círculo(raio: real),
-    Retângulo(largura: real, altura: real),
+#nivel poo
+enumeracao Forma {
+    Circulo(raio: real),
+    Retangulo(largura: real, altura: real),
     Ponto
 }
-função área(f: Forma): real {
+funcao area(f: Forma): real {
     escolha f {
-        caso Círculo(r): retorna 3.14 * r * r;
-        caso Retângulo(l, a): retorna l * a;
+        caso Circulo(r): retorna 3.14 * r * r;
+        caso Retangulo(l, a): retorna l * a;
         caso Ponto: retorna 0;
     }
 }
-var formas = [Forma.Círculo(1), Forma.Retângulo(2, 3), Forma.Ponto];
-para f em formas { escreva("${f}: ${área(f)}"); }
+var formas = [Forma.Circulo(1), Forma.Retangulo(2, 3), Forma.Ponto];
+para f em formas { escreva("${f}: ${area(f)}"); }

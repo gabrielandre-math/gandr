@@ -348,7 +348,7 @@ fn tipo_fixo(t: &TipoAst) -> Tipo {
                     Box::new(tipo_fixo(&argumentos[1])),
                 ),
                 None if nome == "conjunto" => Tipo::Conjunto(Box::new(tipo_fixo(&argumentos[0]))),
-                None if nome == "Medição" => Tipo::Objeto(crate::tipos::RefClasse {
+                None if nome == "Medicao" => Tipo::Objeto(crate::tipos::RefClasse {
                     id: poo::MEDICAO,
                     nome: nome.as_str().into(),
                     args: Vec::new(),
@@ -845,7 +845,7 @@ impl<'c> Verificador<'c> {
                 )
                 .em(span, format!("recurso de {}", minimo.disciplina()))
                 .explicando(format!(
-                    "o arquivo declara `#nível {}`; {recurso} existe no Gandr e faz parte de {}",
+                    "o arquivo declara `#nivel {}`; {recurso} existe no Gandr e faz parte de {}",
                     n.nome(),
                     minimo.disciplina()
                 ));
@@ -942,7 +942,7 @@ impl<'c> Verificador<'c> {
                         .em(d.span, "declarado de novo aqui")
                         .tambem(anterior, "primeira declaração")
                         .sugerindo(
-                            "para mudar o valor, tire o `var`; para outra variável, use outro nome",
+                            "para mudar o valor, tire o `var`; para outra variavel, use outro nome",
                         );
                     self.erro(dd);
                     self.a.globais_decl.insert(d.id, g);
@@ -1027,7 +1027,7 @@ impl<'c> Verificador<'c> {
             } => {
                 let base = sem_acentos(nome);
                 if base == "dicionario" {
-                    self.exigir_nivel(Nivel::Algoritmos2, *span, "dicionário");
+                    self.exigir_nivel(Nivel::Algoritmos2, *span, "dicionario");
                     if argumentos.len() != 2 {
                         if argumentos.is_empty() {
                             let k = self.nova_var();
@@ -1103,13 +1103,13 @@ impl<'c> Verificador<'c> {
                         let candidatos = [
                             "inteiro",
                             "real",
-                            "lógico",
+                            "logico",
                             "caractere",
                             "texto",
                             "vazio",
                             "qualquer",
                             "intervalo",
-                            "dicionário",
+                            "dicionario",
                             "inteiroGrande",
                             "decimal",
                             "int",
@@ -1240,7 +1240,7 @@ impl<'c> Verificador<'c> {
             .em(e.span, format!("isto é {t}"));
             d = match t {
                 Tipo::Vetor(_) | Tipo::Texto | Tipo::Dicionario(..) => {
-                    d.sugerindo("para testar se tem elementos use `não x.vazio()`")
+                    d.sugerindo("para testar se tem elementos use `nao x.vazio()`")
                 }
                 Tipo::Inteiro | Tipo::Real => {
                     d.sugerindo("compare explicitamente, por exemplo `x != 0`")
@@ -1377,7 +1377,7 @@ impl<'c> Verificador<'c> {
                     if t != Tipo::Inteiro && !t.eh_aberto() {
                         let d = Diagnostico::erro(
                             "E2001",
-                            format!("o `para ... de ... até` conta com inteiros, mas isto é {t}"),
+                            format!("o `para ... de ... ate` conta com inteiros, mas isto é {t}"),
                         )
                         .em(e.span, format!("isto é {t}"))
                         .sugerindo(
@@ -1594,7 +1594,7 @@ impl<'c> Verificador<'c> {
                 }
             }
             InstrK::Assercao { cond, mensagem } => {
-                self.condicao(cond, "asserção");
+                self.condicao(cond, "assercao");
                 if let Some(m) = mensagem {
                     self.valor(m, Some(&Tipo::Texto));
                 }
@@ -1785,7 +1785,7 @@ impl<'c> Verificador<'c> {
             (Tipo::Vetor(a), Tipo::Vetor(b)) if **a == Tipo::Inteiro && **b == Tipo::Real => d.explicando(
                 "vetores não trocam de tipo: se um inteiro[] pudesse ser usado como real[], alguém poderia guardar 2.5 num vetor que deveria ter só inteiros",
             ),
-            (Tipo::Opcional(_), _) => d.explicando("o valor pode ser nulo").sugerindo("use `valor ?? padrão` ou desembrulhe com `valor!`"),
+            (Tipo::Opcional(_), _) => d.explicando("o valor pode ser nulo").sugerindo("use `valor ?? padrao` ou desembrulhe com `valor!`"),
             _ => d,
         }
     }
@@ -2013,7 +2013,7 @@ impl<'c> Verificador<'c> {
     fn tipo_iteravel(&self, t: Tipo) -> Tipo {
         Tipo::Objeto(crate::tipos::RefClasse {
             id: poo::ITERAVEL,
-            nome: "Iterável".into(),
+            nome: "Iteravel".into(),
             args: vec![t],
         })
     }
@@ -2037,11 +2037,11 @@ impl<'c> Verificador<'c> {
                     .unwrap_or_default();
                 let d = Diagnostico::erro(
                     "E2213",
-                    format!("`{nome}` tem `produzir`, então devolve `Iterável<T>`, não {r}"),
+                    format!("`{nome}` tem `produzir`, então devolve `Iteravel<T>`, não {r}"),
                 )
                 .em(span, "tipo de retorno de um gerador")
                 .explicando("uma função com `produzir` entrega os itens um de cada vez para quem a percorre com `para cada`")
-                .sugerindo("declare o retorno como `Iterável<inteiro>` (com o tipo dos itens)");
+                .sugerindo("declare o retorno como `Iteravel<inteiro>` (com o tipo dos itens)");
                 self.erro(d);
                 Tipo::Erro
             }
@@ -2098,7 +2098,7 @@ impl<'c> Verificador<'c> {
             )
             .em(span, "aqui")
             .explicando("as voltas de um `paralelo para cada` rodam ao mesmo tempo em outros núcleos, então nenhuma delas pode encerrar a função de fora")
-            .sugerindo("use `sustar valor` com o laço usado como valor: `var achou = paralelo para cada x em v { se ok(x) { sustar x } } senão { -1 }`");
+            .sugerindo("use `sustar valor` com o laço usado como valor: `var achou = paralelo para cada x em v { se ok(x) { sustar x } } senao { -1 }`");
             self.erro(d);
             if let Some(v) = valor {
                 self.valor(v, None);
@@ -2138,7 +2138,7 @@ impl<'c> Verificador<'c> {
                         format!("a função `{nome}` não devolve valor, mas este `retorna` tem um"),
                     )
                     .em(v.span, "valor devolvido")
-                    .sugerindo("declare o tipo de retorno, por exemplo `função f(): inteiro`");
+                    .sugerindo("declare o tipo de retorno, por exemplo `funcao f(): inteiro`");
                     self.erro(d);
                 } else if declarado || !matches!(r, Tipo::Var(_)) {
                     if declarado {
@@ -2426,7 +2426,7 @@ impl<'c> Verificador<'c> {
                     let d = Diagnostico::erro("E2017", format!("a função `{nome}` pode terminar sem devolver {r}"))
                         .em(span_fim, "a função pode chegar aqui sem `retorna`")
                         .explicando("todo caminho de uma função que devolve valor precisa terminar num `retorna`")
-                        .sugerindo("acrescente um `retorna` no fim ou um `senão` que também retorne");
+                        .sugerindo("acrescente um `retorna` no fim ou um `senao` que também retorne");
                     self.erro(d);
                 }
             }
@@ -2552,7 +2552,7 @@ impl<'c> Verificador<'c> {
                 Tipo::vetor(elem)
             }
             ExprK::Dicionario(pares) => {
-                self.exigir_nivel(Nivel::Algoritmos2, e.span, "dicionário");
+                self.exigir_nivel(Nivel::Algoritmos2, e.span, "dicionario");
                 let (ke, ve) = match esperado.map(|t| self.res(t)) {
                     Some(Tipo::Dicionario(k, v)) => (Some(*k), Some(*v)),
                     // onde se espera `qualquer`, os valores podem ter tipos
@@ -2657,7 +2657,7 @@ impl<'c> Verificador<'c> {
                         if tr != Tipo::Logico && !tr.eh_aberto() {
                             let d = Diagnostico::erro(
                                 "E2011",
-                                format!("`não` funciona com lógicos, mas isto é {tr}"),
+                                format!("`nao` funciona com lógicos, mas isto é {tr}"),
                             )
                             .em(x.span, format!("isto é {tr}"));
                             self.erro(d);
@@ -3127,7 +3127,7 @@ impl<'c> Verificador<'c> {
                 .sugerindo(format!("escreva o valor antes do ponto, por exemplo `{}.{metodo}()`", match donos[0] {
                     "vetor" => "notas",
                     "texto" => "nome",
-                    "dicionário" => "agenda",
+                    "dicionario" => "agenda",
                     "caractere" => "letra",
                     _ => "x",
                 }));
@@ -3571,7 +3571,7 @@ impl<'c> Verificador<'c> {
                         {
                             let d = Diagnostico::erro("E2023", format!("`{nome}` chama a si mesma antes de o Gandr saber o que ela devolve"))
                                 .em(funcao.span, "chamada recursiva")
-                                .sugerindo(format!("declare o tipo de retorno: `função {nome}(...): inteiro`"));
+                                .sugerindo(format!("declare o tipo de retorno: `funcao {nome}(...): inteiro`"));
                             self.erro(d);
                             self.verificar_args(e, &sig, args, nome);
                             return Tipo::Erro;
@@ -3601,7 +3601,7 @@ impl<'c> Verificador<'c> {
                 };
                 let nome = match &funcao.tipo {
                     ExprK::Nome(n) => n.clone(),
-                    _ => "função".into(),
+                    _ => "funcao".into(),
                 };
                 self.verificar_args(e, &sig, args, &nome)
             }
@@ -3673,10 +3673,10 @@ impl<'c> Verificador<'c> {
                 self.verificar_args(e, &inst, args, nome);
                 return self.ctx.tipo_objeto(poo::REFLEXAO);
             }
-            "máximo" | "mínimo" => {
+            "maximo" | "minimo" => {
                 if args.iter().any(|a| a.nome.is_some()) {
                     // máximo(vetor, chave: f): compara pelo resultado de f
-                    let sig = ler_assinatura("(valores: T[], chave: função(T): U): T", None);
+                    let sig = ler_assinatura("(valores: T[], chave: funcao(T): U): T", None);
                     let mut ligados = HashMap::new();
                     let inst = self.instanciar_sig(&sig, &mut ligados);
                     return self.verificar_args(e, &inst, args, nome);
@@ -3972,10 +3972,10 @@ impl<'c> Verificador<'c> {
                 return *t;
             }
         }
-        if matches!(METODOS[idx].nome, "somar" | "média" | "máximo" | "mínimo") {
+        if matches!(METODOS[idx].nome, "somar" | "media" | "maximo" | "minimo") {
             if let Tipo::Vetor(t) = &to {
                 let t = self.res(t);
-                let ok = if METODOS[idx].nome == "máximo" || METODOS[idx].nome == "mínimo" {
+                let ok = if METODOS[idx].nome == "maximo" || METODOS[idx].nome == "minimo" {
                     t.eh_numerico() || matches!(t, Tipo::Texto | Tipo::Caractere) || t.eh_aberto()
                 } else {
                     t.eh_numerico() || t.eh_aberto()
@@ -4259,7 +4259,7 @@ impl<'c> Verificador<'c> {
                         "E2007",
                         format!("`{nome_funcao}` não tem parâmetro com `...` para receber `...{lista}`"),
                     ))
-                    .explicando("`...` numa chamada só serve para o parâmetro que recebe vários valores, como `função soma(...numeros: inteiro[])`");
+                    .explicando("`...` numa chamada só serve para o parâmetro que recebe vários valores, como `funcao soma(...numeros: inteiro[])`");
                     let um_vetor = matches!(sig.params.as_slice(), [p] if matches!(self.res(&p.tipo), Tipo::Vetor(_)));
                     Some(if um_vetor {
                         d.sugerindo(format!(
@@ -4369,7 +4369,7 @@ fn op_un_simbolo(op: OpUn) -> &'static str {
     match op {
         OpUn::Neg => "-",
         OpUn::Pos => "+",
-        OpUn::Nao => "não",
+        OpUn::Nao => "nao",
         OpUn::BitNao => "~",
     }
 }

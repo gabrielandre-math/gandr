@@ -144,7 +144,7 @@ impl Vm {
             "proximo" => match self.gerador_proximo(n) {
                 Ok(Some(v)) => Ok(v),
                 Ok(None) => Err(ErroExec::novo("E3091", "o gerador já entregou todos os itens")
-                    .sugerindo("confira com `temPróximo()` antes de pedir `próximo()`, ou percorra com `para cada`")),
+                    .sugerindo("confira com `temProximo()` antes de pedir `proximo()`, ou percorra com `para cada`")),
                 Err(e) => Err(e),
             },
             "iterador" => Ok(Valor::Objeto(obj.clone())),

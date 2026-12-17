@@ -10,13 +10,13 @@ O resto da biblioteca fica em **módulos**, que o programa importa. Há três
 formas de importar:
 
 ```gandr
-importar matemática;
-importar { mdc, éPrimo } de matemática;
-importar estatística como est;
+importar matematica;
+importar { mdc, ePrimo } de matematica;
+importar estatistica como est;
 
-escreva(matemática.raiz(2.0));
-escreva(mdc(84, 36), éPrimo(97));
-escreva(est.média([7.0, 8.0, 9.5]), est.mediana([3.0, 1.0, 2.0]));
+escreva(matematica.raiz(2.0));
+escreva(mdc(84, 36), ePrimo(97));
+escreva(est.media([7.0, 8.0, 9.5]), est.mediana([3.0, 1.0, 2.0]));
 ```
 
 ```saida
@@ -25,17 +25,17 @@ escreva(est.média([7.0, 8.0, 9.5]), est.mediana([3.0, 1.0, 2.0]));
 8.166666666666666 2.0
 ```
 
-- `importar matemática` traz o módulo inteiro; os nomes são usados com o
-  prefixo (`matemática.raiz`).
-- `importar { mdc, éPrimo } de matemática` traz só os nomes listados, sem
+- `importar matematica` traz o módulo inteiro; os nomes são usados com o
+  prefixo (`matematica.raiz`).
+- `importar { mdc, ePrimo } de matematica` traz só os nomes listados, sem
   prefixo.
-- `importar estatística como est` dá um apelido ao módulo.
+- `importar estatistica como est` dá um apelido ao módulo.
 
-`gandr ajuda matemática` lista o conteúdo de um módulo, e `gandr ajuda
-matemática.mdc` explica uma função. Entre os módulos estão `matemática`,
-`tempo`, `aleatório`, `arquivos`, `sistema`, `formatos`,
-`estatística`, `brasil`, `dados`, `imagens`, `gráfico`, `rede`, `cripto`,
-`testes` e, a partir de `#nível estruturas`, `estruturas` e `algoritmos`.
+`gandr ajuda matematica` lista o conteúdo de um módulo, e `gandr ajuda
+matemática.mdc` explica uma funcao. Entre os módulos estão `matemática`,
+`tempo`, `aleatorio`, `arquivos`, `sistema`, `formatos`,
+`estatistica`, `brasil`, `dados`, `imagens`, `grafico`, `rede`, `cripto`,
+`testes` e, a partir de `#nivel estruturas`, `estruturas` e `algoritmos`.
 
 ## H.2 Dividindo o seu programa em arquivos
 
@@ -70,7 +70,7 @@ escreva(geo.PI)
 `gandr principal.gandr` carrega `geometria.gandr` uma vez só, mesmo que vários
 arquivos o importem. Um nome não exportado não pode ser importado: o erro (E2039)
 diz que o módulo não o exporta e lista o que ele exporta. Subpastas entram no caminho:
-`importar { média } de "util/estatisticas"`.
+`importar { media } de "util/estatisticas"`.
 
 Os testes de um módulo ficam num arquivo `geometria.teste.gandr`, que importa
 o módulo e usa o módulo `testes`; `gandr testar` roda todos.
@@ -111,7 +111,7 @@ graficos = { git = "https://github.com/ana/graficos", etiqueta = "v0.3.0" }
 de 2.0.0), baixa o que falta para o cache e grava a `pacote.trava`, com a
 versão exata e a soma SHA-256 de cada pacote, para que todos da equipe usem o
 mesmo código. Os outros comandos: `gandr pacote adicionar nome`, `remover`,
-`atualizar`, `árvore` (quem depende de quem) e `buscar`.
+`atualizar`, `arvore` (quem depende de quem) e `buscar`.
 
 ## H.5 O pacote `web`
 

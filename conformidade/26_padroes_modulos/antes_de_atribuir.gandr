@@ -1,21 +1,21 @@
-#nível poo
+#nivel poo
 // variáveis sem valor inicial atribuídas em todos os caminhos antes do uso
 classe Ponto {
     x: inteiro;
     construtor(x: inteiro) { isto.x = x; }
 }
 
-função sinal(positivo: lógico): inteiro {
+funcao sinal(positivo: logico): inteiro {
     var p: Ponto;
     se positivo {
         p = novo Ponto(1);
-    } senão {
+    } senao {
         p = novo Ponto(-1);
     }
     retorna p.x;
 }
 
-função primeiro_par(v: inteiro[]): inteiro {
+funcao primeiro_par(v: inteiro[]): inteiro {
     var achado: Ponto;
     var i = 0;
     enquanto verdadeiro {
@@ -28,7 +28,7 @@ função primeiro_par(v: inteiro[]): inteiro {
     retorna achado.x;
 }
 
-função ler_seguro(t: texto): inteiro {
+funcao ler_seguro(t: texto): inteiro {
     var r: Ponto;
     tente {
         r = novo Ponto(inteiro(t));

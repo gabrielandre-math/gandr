@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 // Tipos dentro de uma classe, usados pelo caminho.
 classe Fila {
     privado classe No {
@@ -15,7 +15,7 @@ classe Fila {
         var n = novo No(v);
         se isto.ultimo == nulo {
             isto.primeiro = n;
-        } senão {
+        } senao {
             isto.ultimo!.proximo = n;
         }
         isto.ultimo = n;
@@ -32,9 +32,9 @@ classe Fila {
 }
 
 classe Tabuleiro {
-    público enumeração Peca { X, O, Vazio }
-    público registro Casa { linha: inteiro, coluna: inteiro; }
-    público interface Jogador { jogar(): Tabuleiro.Casa; }
+    publico enumeracao Peca { X, O, Vazio }
+    publico registro Casa { linha: inteiro, coluna: inteiro; }
+    publico interface Jogador { jogar(): Tabuleiro.Casa; }
 
     privado casas: Peca[] = [Peca.Vazio, Peca.Vazio, Peca.Vazio];
 

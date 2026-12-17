@@ -1,56 +1,56 @@
-classe Nó {
+classe No {
     valor: inteiro;
-    próximo: Nó? = nulo;
+    proximo: No? = nulo;
 
     construtor(valor: inteiro) {
         isto.valor = valor;
     }
 }
 
-função daLinha(v: inteiro[]): Nó? {
-    var cabeça: Nó? = nulo;
+funcao daLinha(v: inteiro[]): No? {
+    var cabeca: No? = nulo;
     var i = tamanho(v) - 1;
     enquanto i >= 0 {
-        var n = novo Nó(v[i]);
-        n.próximo = cabeça;
-        cabeça = n;
+        var n = novo No(v[i]);
+        n.proximo = cabeca;
+        cabeca = n;
         i -= 1;
     }
-    retorna cabeça;
+    retorna cabeca;
 }
 
-função mostrar(cabeça: Nó?) {
+funcao mostrar(cabeca: No?) {
     var partes: texto[] = [];
-    var atual = cabeça;
-    enquanto var nó = atual {
-        partes.adicionar(texto(nó.valor));
-        atual = nó.próximo;
+    var atual = cabeca;
+    enquanto var no = atual {
+        partes.adicionar(texto(no.valor));
+        atual = no.proximo;
     }
     partes.adicionar("nulo");
     escreva(partes.juntar(" -> "));
 }
 
-função intercalar(a: Nó?, b: Nó?): Nó? {
-    var guarda = novo Nó(0);
+funcao intercalar(a: No?, b: No?): No? {
+    var guarda = novo No(0);
     var fim = guarda;
     var x = a;
     var y = b;
     enquanto x != nulo e y != nulo {
         se x!.valor <= y!.valor {
-            fim.próximo = x;
+            fim.proximo = x;
             fim = x!;
-            x = x!.próximo;
-        } senão {
-            fim.próximo = y;
+            x = x!.proximo;
+        } senao {
+            fim.proximo = y;
             fim = y!;
-            y = y!.próximo;
+            y = y!.proximo;
         }
     }
-    fim.próximo = se x != nulo { x } senão { y };
-    retorna guarda.próximo;
+    fim.proximo = se x != nulo { x } senao { y };
+    retorna guarda.proximo;
 }
 
-função lerLista(): Nó? {
+funcao lerLista(): No? {
     var linha = leia();
     se linha == "-" {
         retorna nulo;

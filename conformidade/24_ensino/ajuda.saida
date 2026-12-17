@@ -1,32 +1,32 @@
 para (palavra-chave)
   Repete para cada número de um intervalo ou para cada elemento de uma coleção.
   Exemplo:
-    para i de 1 até 10 passo 2 { escreva(i); }
+    para i de 1 ate 10 passo 2 { escreva(i); }
     para cada nome em nomes { escreva(nome); }
-vetor.ordenar(comparador: função(T, T): inteiro = nulo): vazio (método de vetor)
+vetor.ordenar(comparador: funcao(T, T): inteiro = nulo): vazio (método de vetor)
   Ordena o próprio vetor (merge sort, estável, O(n log n)). O comparador devolve negativo, zero ou positivo.
 texto.dividir(separador: qualquer = nulo): texto[] (método de texto)
   Partes do texto. Sem separador, divide nos espaços; com separador vazio, em grafemas; com uma regex, onde ela corresponder.
 tamanho(valor: qualquer): inteiro (função)
   Quantidade de elementos de um texto, vetor, dicionário, conjunto, tupla ou intervalo. Num texto, conta grafemas (o que a pessoa vê como uma letra): tamanho("👍🏽") é 1.
 Não há ajuda para `enquato`. Você quis dizer `enquanto`? Escreva ajuda() para ver os assuntos.
-matemática (módulo padrão)
-  Use depois de importar: importar { pi } de matemática, ou importar matemática e escreva matemática.pi.
-  Conteúdo: pi, e, infinito, raiz, potência, seno, cosseno, tangente, arcoSeno, arcoCosseno, arcoTangente, arcoTangente2, log, log10, log2, exp, piso, teto, arredondar, absoluto, radianos, graus, mdc, mmc, fatorial, combinação, arranjo, permutação, combinações, permutações, fibonacci, éPrimo, primos, bhaskara, hipotenusa, distância, pontoMédio, inclinação, áreaPolígono, produtoEscalar, produtoVetorial, norma, normalizar, somarVetores, subtrairVetores, multiplicarVetor, ânguloEntre, identidade, transposta, somarMatrizes, multiplicarMatrizes, determinante, inversa, fração
+matematica (módulo padrão)
+  Use depois de importar: importar { pi } de matematica, ou importar matematica e escreva matematica.pi.
+  Conteúdo: pi, e, infinito, raiz, potencia, seno, cosseno, tangente, arcoSeno, arcoCosseno, arcoTangente, arcoTangente2, log, log10, log2, exp, piso, teto, arredondar, absoluto, radianos, graus, mdc, mmc, fatorial, combinacao, arranjo, permutacao, combinacoes, permutacoes, fibonacci, ePrimo, primos, bhaskara, hipotenusa, distancia, pontoMedio, inclinacao, areaPoligono, produtoEscalar, produtoVetorial, norma, normalizar, somarVetores, subtrairVetores, multiplicarVetor, anguloEntre, identidade, transposta, somarMatrizes, multiplicarMatrizes, determinante, inversa, fracao
 ErroDeValor (classe de erro embutida)
   Herda de Erro.
   Campos: mensagem, causa, pilha
   Exemplo:
     falhar ErroDeValor("mensagem");
     tente { ... } pegue (e: ErroDeValor) { escreva(e.mensagem); }
-Medição (embutido)
+Medicao (embutido)
   Registro devolvido por `medir { }`. Os contadores são inteiros e `tempo` é em milissegundos (real).
-  Membros: comparações, trocas, atribuições, acessos, chamadas, alocações, passos, tempo
+  Membros: comparacoes, trocas, atribuicoes, acessos, chamadas, alocacoes, passos, tempo
 vetor (tipo)
   Lista de elementos do mesmo tipo, com posições a partir de 0. Escrito `T[]` nas anotações. Também é a função vetor(tamanho, valor).
   Exemplo:
     var v: inteiro[] = [5, 3, 8];
     v.adicionar(1);
     escreva(v[0], v.tamanho());
-  Métodos: tamanho, vazio, adicionar, inserir, remover, removerÚltimo, removerPrimeiro, inclui, contém, índice, contar, inverter, ordenar, juntar, primeiro, último, copiar, limpar, fatiar, mapear, filtrar, reduzir, somar, máximo, mínimo, média, enumerar, algum, todos, trocar, empilhar, concatenar, encaixar, filtrarPor, paraTupla, ordenarPor, embaralhar, buscaBinária, únicos, agrupar, agruparPor, distintos, distintosPor, união, interseção, exceto, ordenadoPor, ordenadoPorDecrescente, pegar, pular, pegarEnquanto, pularEnquanto, máximoPor, mínimoPor, contarQuando, achatar, mapearEAchatar, paraDicionário, janelas, pedaços, zipar, encontrar, encontrarÍndice, encontrarÚltimo, encontrarÚltimoÍndice, paraCada
+  Métodos: tamanho, vazio, adicionar, inserir, remover, removerUltimo, removerPrimeiro, inclui, contem, indice, contar, inverter, ordenar, juntar, primeiro, ultimo, copiar, limpar, fatiar, mapear, filtrar, reduzir, somar, maximo, minimo, media, enumerar, algum, todos, trocar, empilhar, concatenar, encaixar, filtrarPor, paraTupla, ordenarPor, embaralhar, buscaBinaria, unicos, agrupar, agruparPor, distintos, distintosPor, uniao, intersecao, exceto, ordenadoPor, ordenadoPorDecrescente, pegar, pular, pegarEnquanto, pularEnquanto, maximoPor, minimoPor, contarQuando, achatar, mapearEAchatar, paraDicionario, janelas, pedacos, zipar, encontrar, encontrarIndice, encontrarUltimo, encontrarUltimoIndice, paraCada
   Veja um deles com ajuda("vetor.tamanho").

@@ -4,6 +4,6 @@ erro[E2050]: casamento de padrões não faz parte de Algoritmos 1
 3 | escolha n {
   | ^^^^^^^^^^^ recurso de Algoritmos 2
   |
-  = explicação: o arquivo declara `#nível algoritmos1`; casamento de padrões existe no Gandr e faz parte de Algoritmos 2
+  = explicação: o arquivo declara `#nivel algoritmos1`; casamento de padrões existe no Gandr e faz parte de Algoritmos 2
   = saiba mais: gandr explicar E2050
 

@@ -1,7 +1,7 @@
-#nível algoritmos1
+#nivel algoritmos1
 // aluno: Davi Souza
 
-função media(v: real[]): real {
+funcao media(v: real[]): real {
     var acc = 0.0;
     var i = 0;
     enquanto i <= tamanho(v) - 1 {
@@ -11,7 +11,7 @@ função media(v: real[]): real {
     retorna acc / tamanho(v);
 }
 
-função maior(v: real[]): real {
+funcao maior(v: real[]): real {
     var big = v[0];
     var i = 1;
     enquanto i <= tamanho(v) - 1 {
@@ -23,7 +23,7 @@ função maior(v: real[]): real {
     retorna big;
 }
 
-função acima(v: real[], x: real): inteiro {
+funcao acima(v: real[], x: real): inteiro {
     var cont = 0;
     var i = 0;
     enquanto i <= tamanho(v) - 1 {

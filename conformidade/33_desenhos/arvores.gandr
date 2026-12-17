@@ -1,33 +1,33 @@
 // Árvores: binária de busca (com destaques e rótulo), n-ária e rubro-negra.
-classe NóÁrvore {
+classe NoArvore {
     valor: inteiro;
-    esquerda: NóÁrvore? = nulo;
-    direita: NóÁrvore? = nulo;
+    esquerda: NoArvore? = nulo;
+    direita: NoArvore? = nulo;
     altura: inteiro = 1;
     construtor(v: inteiro) { isto.valor = v; }
 }
 
 @visualizar(como: "árvore")
-classe ÁrvoreDeBusca {
-    raiz: NóÁrvore? = nulo;
-    visitados: NóÁrvore[] = [];
+classe ArvoreDeBusca {
+    raiz: NoArvore? = nulo;
+    visitados: NoArvore[] = [];
 
     inserir(v: inteiro) { isto.raiz = isto.inserirEm(isto.raiz, v); }
 
-    inserirEm(n: NóÁrvore?, v: inteiro): NóÁrvore {
+    inserirEm(n: NoArvore?, v: inteiro): NoArvore {
         se n == nulo {
-            retorna novo NóÁrvore(v);
+            retorna novo NoArvore(v);
         }
         var m = n!;
         se v < m.valor {
             m.esquerda = isto.inserirEm(m.esquerda, v);
-        } senão {
+        } senao {
             m.direita = isto.inserirEm(m.direita, v);
         }
         retorna m;
     }
 
-    buscar(v: inteiro): lógico {
+    buscar(v: inteiro): logico {
         isto.visitados = [];
         var n = isto.raiz;
         enquanto n != nulo {
@@ -38,7 +38,7 @@ classe ÁrvoreDeBusca {
             }
             se v < m.valor {
                 n = m.esquerda;
-            } senão {
+            } senao {
                 n = m.direita;
             }
         }
@@ -46,12 +46,12 @@ classe ÁrvoreDeBusca {
     }
 
     // Os destaques entram em todo desenho da árvore.
-    destaques(): dicionário<texto, NóÁrvore[]> {
+    destaques(): dicionario<texto, NoArvore[]> {
         retorna {"visitados": isto.visitados};
     }
 }
 
-var a = novo ÁrvoreDeBusca();
+var a = novo ArvoreDeBusca();
 desenhar(a);
 para x em [50, 30, 70, 20, 40, 60, 80, 35] {
     a.inserir(x);
@@ -62,14 +62,14 @@ desenhar(a);
 
 // O rótulo mostra outro campo do nó ao lado do valor.
 @visualizar(como: "árvore", rotulo: "altura")
-classe ÁrvoreAVL {
-    raiz: NóÁrvore? = nulo;
+classe ArvoreAVL {
+    raiz: NoArvore? = nulo;
 }
-var avl = novo ÁrvoreAVL();
-avl.raiz = novo NóÁrvore(2);
+var avl = novo ArvoreAVL();
+avl.raiz = novo NoArvore(2);
 avl.raiz!.altura = 2;
-avl.raiz!.esquerda = novo NóÁrvore(1);
-avl.raiz!.direita = novo NóÁrvore(3);
+avl.raiz!.esquerda = novo NoArvore(1);
+avl.raiz!.direita = novo NoArvore(3);
 desenhar(avl);
 
 // Árvore n-ária: os filhos num vetor.
@@ -90,11 +90,11 @@ s.raiz.filhos = [novo Pasta("bin"), casa, novo Pasta("tmp")];
 desenhar(s);
 
 // Rubro-negra: o campo `cor` pinta o nó (V vermelho, P preto).
-classe NóRN {
+classe NoRN {
     valor: inteiro;
     cor: texto = "vermelho";
-    esquerda: NóRN? = nulo;
-    direita: NóRN? = nulo;
+    esquerda: NoRN? = nulo;
+    direita: NoRN? = nulo;
     construtor(v: inteiro, c: texto) {
         isto.valor = v;
         isto.cor = c;
@@ -103,10 +103,10 @@ classe NóRN {
 
 @visualizar(como: "árvore", rotulo: "cor")
 classe RubroNegra {
-    raiz: NóRN? = nulo;
+    raiz: NoRN? = nulo;
 }
 var rn = novo RubroNegra();
-rn.raiz = novo NóRN(10, "preto");
-rn.raiz!.esquerda = novo NóRN(5, "vermelho");
-rn.raiz!.direita = novo NóRN(15, "vermelho");
+rn.raiz = novo NoRN(10, "preto");
+rn.raiz!.esquerda = novo NoRN(5, "vermelho");
+rn.raiz!.direita = novo NoRN(15, "vermelho");
 desenhar(rn);

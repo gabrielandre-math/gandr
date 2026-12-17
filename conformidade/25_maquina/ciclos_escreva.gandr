@@ -5,7 +5,7 @@ escreva(a);
 escreva(texto(a));
 escreva("interpolado: ${a}");
 
-var d: dicionário<texto, qualquer> = {"nome": "raiz"};
+var d: dicionario<texto, qualquer> = {"nome": "raiz"};
 d["eu"] = d;
 escreva(d);
 

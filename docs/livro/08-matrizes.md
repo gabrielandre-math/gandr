@@ -130,10 +130,10 @@ O formato mais comum: a primeira linha diz as dimensões, e cada linha
 seguinte traz uma linha da matriz.
 
 ```gandr
-var dimensões = leia.inteiros();
-var linhas = dimensões[0];
+var dimensoes = leia.inteiros();
+var linhas = dimensoes[0];
 var m: inteiro[][] = [];
-para i de 1 até linhas {
+para i de 1 ate linhas {
     m.adicionar(leia.inteiros());
 }
 desenhar(m);
@@ -163,12 +163,12 @@ a linha é igual à coluna (`m[i][i]`), e a **secundária** aqueles em que
 ```gandr
 var m = [[1, 2, 3], [4, 5, 6], [7, 8, 9]];
 var n = tamanho(m);
-var principal, secundária = 0, 0;
+var principal, secundaria = 0, 0;
 para i em 0..n {
     principal += m[i][i];
-    secundária += m[i][n - 1 - i];
+    secundaria += m[i][n - 1 - i];
 }
-escreva("principal:", principal, "secundária:", secundária);
+escreva("principal:", principal, "secundária:", secundaria);
 ```
 
 ```saida
@@ -181,7 +181,7 @@ A **transposta** troca linhas por colunas: o elemento `(i, j)` vai para
 `(j, i)`.
 
 ```gandr
-função transposta(m: inteiro[][]): inteiro[][] {
+funcao transposta(m: inteiro[][]): inteiro[][] {
     var linhas, colunas = tamanho(m), tamanho(m[0]);
     var t = [vetor(linhas, 0) para cada j em 0..colunas];
     para i em 0..linhas {
@@ -212,7 +212,7 @@ coluna de `b`. São três laços aninhados, então o custo cresce com o cubo do
 tamanho (capítulo 13):
 
 ```gandr
-função produto(a: inteiro[][], b: inteiro[][]): inteiro[][] {
+funcao produto(a: inteiro[][], b: inteiro[][]): inteiro[][] {
     var l, k, c = tamanho(a), tamanho(b), tamanho(b[0]);
     var r = [vetor(c, 0) para cada i em 0..l];
     para i em 0..l {
@@ -239,18 +239,18 @@ transposta).
 
 ```gandr
 var m: inteiro[][] = [];
-para i de 1 até 3 {
+para i de 1 ate 3 {
     m.adicionar(leia.inteiros());
 }
-var simétrica = verdadeiro;
+var simetrica = verdadeiro;
 para i em 0..3 {
     para j em 0..3 {
         se m[i][j] != m[j][i] {
-            simétrica = falso;
+            simetrica = falso;
         }
     }
 }
-escreva(se simétrica { "simétrica" } senão { "não simétrica" });
+escreva(se simetrica { "simétrica" } senao { "não simétrica" });
 ```
 
 ```entrada

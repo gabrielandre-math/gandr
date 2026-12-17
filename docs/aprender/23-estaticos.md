@@ -5,25 +5,25 @@ resumo: Campos e métodos que pertencem à classe e não a cada objeto, como con
 livro: 14-classes-e-objetos
 ---
 
-Um campo comum existe uma vez em cada objeto. Um campo `estático` existe uma
+Um campo comum existe uma vez em cada objeto. Um campo `estatico` existe uma
 vez só, na classe, e é lido pelo nome dela: `Aluno.quantidade`.
 
 ```gandr
 classe Aluno {
-    estático quantidade: inteiro = 0;
+    estatico quantidade: inteiro = 0;
     nome: texto;
-    matrícula: inteiro;
+    matricula: inteiro;
 
     construtor(nome: texto) {
         Aluno.quantidade += 1;
         isto.nome = nome;
-        isto.matrícula = 2025000 + Aluno.quantidade;
+        isto.matricula = 2025000 + Aluno.quantidade;
     }
 }
 
 var a = novo Aluno("Ana");
 var b = novo Aluno("Bruno");
-escreva(a.matrícula, b.matrícula, Aluno.quantidade);
+escreva(a.matricula, b.matricula, Aluno.quantidade);
 ```
 
 ```saida
@@ -32,7 +32,7 @@ escreva(a.matrícula, b.matrícula, Aluno.quantidade);
 
 ## Métodos estáticos
 
-Um método `estático` não tem `isto`: ele não age sobre um objeto. Serve para
+Um método `estatico` não tem `isto`: ele não age sobre um objeto. Serve para
 funções que fazem sentido junto da classe, como conversões e formas
 alternativas de criar objetos.
 
@@ -44,17 +44,17 @@ classe Temperatura {
         isto.celsius = celsius;
     }
 
-    estático deFahrenheit(f: real): Temperatura {
+    estatico deFahrenheit(f: real): Temperatura {
         retorna novo Temperatura((f - 32) * 5 / 9);
     }
 
-    estático média(lista: Temperatura[]): real {
+    estatico media(lista: Temperatura[]): real {
         retorna somar([t.celsius para cada t em lista]) / tamanho(lista);
     }
 }
 
 var dia = [novo Temperatura(20), novo Temperatura(30), Temperatura.deFahrenheit(77)];
-escreva(dia[2].celsius, Temperatura.média(dia));
+escreva(dia[2].celsius, Temperatura.media(dia));
 ```
 
 ```saida
@@ -67,20 +67,20 @@ Um valor que nunca muda e vale para todos os objetos fica bem como estático
 constante.
 
 ```gandr
-classe Círculo {
-    estático const PI_APROX: real = 3.14;
+classe Circulo {
+    estatico const PI_APROX: real = 3.14;
     raio: real;
 
     construtor(raio: real) {
         isto.raio = raio;
     }
 
-    área(): real {
-        retorna Círculo.PI_APROX * isto.raio * isto.raio;
+    area(): real {
+        retorna Circulo.PI_APROX * isto.raio * isto.raio;
     }
 }
 
-escreva(novo Círculo(10).área());
+escreva(novo Circulo(10).area());
 ```
 
 ```saida
@@ -95,7 +95,7 @@ Um método estático não tem objeto, então `isto` não existe ali:
 classe Contador {
     valor: inteiro = 0;
 
-    estático zerar() {
+    estatico zerar() {
         isto.valor = 0;
     }
 }

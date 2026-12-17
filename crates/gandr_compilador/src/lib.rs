@@ -563,7 +563,7 @@ impl<'a> Compilador<'a> {
                         gandr_semantica::Receptor::Dicionario,
                         "chaves",
                     )
-                    .expect("dicionário.chaves") as u32;
+                    .expect("dicionario.chaves") as u32;
                     self.emitir(Op::ChamaMetodo(m, 0), iteravel.span);
                 }
                 self.emitir(Op::IterInicio(it), iteravel.span);
@@ -1111,11 +1111,11 @@ impl<'a> Compilador<'a> {
 
     fn nativa(&mut self, i: u32, span: Span) {
         match NATIVAS[i as usize].nome {
-            "inteiro.máximo" => self.constante(Constante::Inteiro(i64::MAX), span),
-            "inteiro.mínimo" => self.constante(Constante::Inteiro(i64::MIN), span),
-            "matemática.pi" => self.constante(Constante::Real(std::f64::consts::PI), span),
-            "matemática.e" => self.constante(Constante::Real(std::f64::consts::E), span),
-            "matemática.infinito" => self.constante(Constante::Real(f64::INFINITY), span),
+            "inteiro.maximo" => self.constante(Constante::Inteiro(i64::MAX), span),
+            "inteiro.minimo" => self.constante(Constante::Inteiro(i64::MIN), span),
+            "matematica.pi" => self.constante(Constante::Real(std::f64::consts::PI), span),
+            "matematica.e" => self.constante(Constante::Real(std::f64::consts::E), span),
+            "matematica.infinito" => self.constante(Constante::Real(f64::INFINITY), span),
             nome if limite_de_tipo(nome).is_some() => {
                 let c = limite_de_tipo(nome).expect("conferido acima");
                 self.constante(c, span)
@@ -1516,8 +1516,8 @@ fn limite_de_tipo(nome: &str) -> Option<Constante> {
     let (tipo, ponta) = nome.split_once('.')?;
     let l = Largura::do_nome(tipo)?;
     let maximo = match ponta {
-        "máximo" => true,
-        "mínimo" => false,
+        "maximo" => true,
+        "minimo" => false,
         _ => return None,
     };
     Some(match l {

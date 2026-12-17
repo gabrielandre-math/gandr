@@ -1,7 +1,7 @@
 erro[E1009]: este operador não pode ser redefinido
  --> operador_invalido.gandr:3:14
   |
-3 |     operador e(o: X): lógico { retorna verdadeiro }
+3 |     operador e(o: X): logico { retorna verdadeiro }
   |              ^ operador
   |
   = explicação: podem ser redefinidos: + - * / \ % ** == < [] []= e chamar; `!=`, `>`, `<=` e `>=` vêm de graça a partir de `==` e `<`

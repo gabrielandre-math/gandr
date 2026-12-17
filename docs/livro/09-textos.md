@@ -52,14 +52,14 @@ escreva("letras r:", erres);
 letras r: 3
 ```
 
-Cada caractere tem um código numérico (o código Unicode). `c.código()` dá o
+Cada caractere tem um código numérico (o código Unicode). `c.codigo()` dá o
 número e `caractere(n)` faz o caminho inverso. As letras de `a` a `z` têm
 códigos seguidos, o que permite fazer contas com elas:
 
 ```gandr
-escreva(`a`.código(), `b`.código(), caractere(65));
+escreva(`a`.codigo(), `b`.codigo(), caractere(65));
 var c = `e`;
-escreva("posição no alfabeto:", c.código() - `a`.código() + 1);
+escreva("posição no alfabeto:", c.codigo() - `a`.codigo() + 1);
 escreva(inteiro(`7`) + 1);
 ```
 
@@ -75,10 +75,10 @@ posição no alfabeto: 5
 
 | Método | O que faz |
 |---|---|
-| `t.maiúsculo()`, `t.minúsculo()` | troca maiúsculas e minúsculas |
+| `t.maiusculo()`, `t.minusculo()` | troca maiúsculas e minúsculas |
 | `t.aparar()` | tira os espaços do começo e do fim |
-| `t.contém(parte)` | diz se `parte` aparece em `t` |
-| `t.começaCom(p)`, `t.terminaCom(p)` | testa o começo e o fim |
+| `t.contem(parte)` | diz se `parte` aparece em `t` |
+| `t.comecaCom(p)`, `t.terminaCom(p)` | testa o começo e o fim |
 | `t.encontrar(parte)` | posição da primeira ocorrência, ou nulo |
 | `t.contar(parte)` | quantas vezes `parte` aparece |
 | `t.fatiar(i, j)` | o pedaço das posições `i` a `j - 1` |
@@ -86,19 +86,19 @@ posição no alfabeto: 5
 | `t.substituir(a, b)` | troca todas as ocorrências de `a` por `b` |
 | `t.inverter()` | o texto de trás para frente |
 | `t.repetir(n)` | o texto repetido `n` vezes |
-| `t.éNúmero()` | diz se o texto é um número |
+| `t.eNumero()` | diz se o texto é um número |
 | `t.semAcentos()` | tira os acentos |
 
 ```gandr
 var s = "  Programação em Gandr  ";
 escreva("[" + s.aparar() + "]");
 var t = s.aparar();
-escreva(t.maiúsculo(), t.minúsculo());
-escreva(t.contém("Gandr"), t.começaCom("Pro"), t.terminaCom("!"));
+escreva(t.maiusculo(), t.minusculo());
+escreva(t.contem("Gandr"), t.comecaCom("Pro"), t.terminaCom("!"));
 escreva(t.encontrar("em"), t.encontrar("Java"));
 escreva(t.fatiar(0, 11), t.semAcentos());
 escreva("banana".contar("a"), "banana".substituir("a", "o"));
-escreva("roma".inverter(), "ab".repetir(3), "42".éNúmero());
+escreva("roma".inverter(), "ab".repetir(3), "42".eNumero());
 ```
 
 ```saida
@@ -111,7 +111,7 @@ Programação Programacao em Gandr
 amor ababab verdadeiro
 ```
 
-Em `#nível algoritmos1` só os métodos básicos (tamanho, maiúsculas, aparar,
+Em `#nivel algoritmos1` só os métodos básicos (tamanho, maiúsculas, aparar,
 contém, começa e termina) estão liberados; os demais entram em Algoritmos 2.
 
 ### Dividir e juntar
@@ -144,13 +144,13 @@ Juntar textos com `+` dentro de um laço funciona, e para textos pequenos é a
 forma mais clara:
 
 ```gandr
-var binário = "";
+var binario = "";
 var n = 13;
 enquanto n > 0 {
-    binário = texto(n % 2) + binário;
+    binario = texto(n % 2) + binario;
     n = n / 2;
 }
-escreva(binário);
+escreva(binario);
 ```
 
 ```saida
@@ -169,7 +169,7 @@ sem ligar para maiúsculas, compare as versões em minúsculas:
 
 ```gandr
 escreva("Zebra" < "abacate", "zebra" < "abacate");
-escreva("Ana".minúsculo() == "ANA".minúsculo());
+escreva("Ana".minusculo() == "ANA".minusculo());
 ```
 
 ```saida
@@ -194,7 +194,7 @@ escreva("2025-12-15".corresponde(regex("^\\d{4}-\\d{2}-\\d{2}$")));
 verdadeiro
 ```
 
-`buscar` procura só a primeira ocorrência e devolve uma `Correspondência?`:
+`buscar` procura só a primeira ocorrência e devolve uma `Correspondencia?`:
 o texto achado, a posição e os grupos, ou `nulo` quando o padrão não aparece.
 Como pode ser nulo, o verificador pede a conferência antes de usar, do mesmo
 jeito que em qualquer outro tipo opcional.
@@ -218,14 +218,14 @@ nulo
 maiúsculas.
 
 ```gandr
-função éPalíndromo(frase: texto): lógico {
-    var limpo = frase.semAcentos().minúsculo().substituir(" ", "");
+funcao ePalindromo(frase: texto): logico {
+    var limpo = frase.semAcentos().minusculo().substituir(" ", "");
     retorna limpo == limpo.inverter();
 }
 
-escreva(éPalíndromo("Socorram-me subi no ônibus em Marrocos"));
-escreva(éPalíndromo("A grama é amarga"));
-escreva(éPalíndromo("Gandr"));
+escreva(ePalindromo("Socorram-me subi no ônibus em Marrocos"));
+escreva(ePalindromo("A grama é amarga"));
+escreva(ePalindromo("Gandr"));
 ```
 
 ```saida
@@ -270,22 +270,22 @@ Espaços repetidos geram pedaços vazios na divisão, por isso o teste
 posições adiante no alfabeto, voltando ao início depois do `z`.
 
 ```gandr
-função césar(mensagem: texto, k: inteiro): texto {
+funcao cesar(mensagem: texto, k: inteiro): texto {
     var resultado = "";
     para cada c em mensagem {
         se c >= `a` e c <= `z` {
-            var posição = (c.código() - `a`.código() + k) % 26;
-            resultado += texto(caractere(`a`.código() + posição));
-        } senão {
+            var posicao = (c.codigo() - `a`.codigo() + k) % 26;
+            resultado += texto(caractere(`a`.codigo() + posicao));
+        } senao {
             resultado += texto(c);
         }
     }
     retorna resultado;
 }
 
-var secreto = césar("ataque ao amanhecer", 3);
+var secreto = cesar("ataque ao amanhecer", 3);
 escreva(secreto);
-escreva(césar(secreto, 23));
+escreva(cesar(secreto, 23));
 ```
 
 ```saida
@@ -309,7 +309,7 @@ Exercícios com correção automática: `exercicios/algoritmos2/09_textos`.
 ## Resumo
 
 - Texto é uma sequência imutável de caracteres; `t[i]` é um `caractere`.
-- `c.código()` e `caractere(n)` convertem entre caractere e código.
+- `c.codigo()` e `caractere(n)` convertem entre caractere e código.
 - `dividir` e `juntar` quebram e montam textos; `fatiar`, `encontrar`,
   `substituir` e `contar` resolvem a maioria dos problemas.
 - Comparações de texto são por código: maiúsculas vêm antes.

@@ -1,7 +1,7 @@
 erro[E2039]: módulo `geometria` não encontrado
  --> pacote_desconhecido.gandr:1:25
   |
-1 | importar { círculo } de "geometria";
+1 | importar { circulo } de "geometria";
   |                         ^^^^^^^^^^^ arquivo não encontrado
   |
   = explicação: procurei o arquivo geometria.gandr

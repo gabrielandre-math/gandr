@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 classe Coisa { }
 tente {
     escreva(1);

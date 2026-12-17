@@ -1,26 +1,26 @@
-#nível poo
-classe Nó<T> {
+#nivel poo
+classe No<T> {
     valor: T;
-    próximo: Nó<T>? = nulo;
+    proximo: No<T>? = nulo;
     construtor(v: T) { isto.valor = v; }
 }
-classe ListaLigada<T> implementa Iterável<T> {
-    privado início: Nó<T>? = nulo;
-    privado fim: Nó<T>? = nulo;
+classe ListaLigada<T> implementa Iteravel<T> {
+    privado inicio: No<T>? = nulo;
+    privado fim: No<T>? = nulo;
     adicionar(v: T) {
-        var n = novo Nó<T>(v);
-        se isto.fim == nulo { isto.início = n; } senão { isto.fim!.próximo = n; }
+        var n = novo No<T>(v);
+        se isto.fim == nulo { isto.inicio = n; } senao { isto.fim!.proximo = n; }
         isto.fim = n;
     }
-    iterador(): Iterador<T> { retorna novo IteradorLista<T>(isto.início); }
+    iterador(): Iterador<T> { retorna novo IteradorLista<T>(isto.inicio); }
 }
 classe IteradorLista<T> implementa Iterador<T> {
-    privado atual: Nó<T>?;
-    construtor(n: Nó<T>?) { isto.atual = n; }
-    temPróximo(): lógico { retorna isto.atual != nulo; }
-    próximo(): T {
+    privado atual: No<T>?;
+    construtor(n: No<T>?) { isto.atual = n; }
+    temProximo(): logico { retorna isto.atual != nulo; }
+    proximo(): T {
         var v = isto.atual!.valor;
-        isto.atual = isto.atual!.próximo;
+        isto.atual = isto.atual!.proximo;
         retorna v;
     }
 }

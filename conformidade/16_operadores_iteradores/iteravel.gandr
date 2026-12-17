@@ -1,5 +1,5 @@
-#nível poo
-classe Contagem implementa Iterável<inteiro> {
+#nivel poo
+classe Contagem implementa Iteravel<inteiro> {
     privado de: inteiro;
     privado fim: inteiro;
     construtor(de: inteiro, fim: inteiro) { isto.de = de; isto.fim = fim; }
@@ -9,8 +9,8 @@ classe PassoAPasso implementa Iterador<inteiro> {
     privado atual: inteiro;
     privado fim: inteiro;
     construtor(de: inteiro, fim: inteiro) { isto.atual = de; isto.fim = fim; }
-    temPróximo(): lógico { retorna isto.atual <= isto.fim; }
-    próximo(): inteiro {
+    temProximo(): logico { retorna isto.atual <= isto.fim; }
+    proximo(): inteiro {
         var v = isto.atual;
         isto.atual += 1;
         retorna v;

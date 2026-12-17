@@ -1,9 +1,9 @@
-#nível poo
-enumeração Resultado {
+#nivel poo
+enumeracao Resultado {
     Ok(valor: inteiro),
     Falha(motivo: texto)
 }
-função dividir(a: inteiro, b: inteiro): Resultado {
+funcao dividir(a: inteiro, b: inteiro): Resultado {
     se b == 0 { retorna Resultado.Falha("divisão por zero"); }
     retorna Resultado.Ok(a / b);
 }

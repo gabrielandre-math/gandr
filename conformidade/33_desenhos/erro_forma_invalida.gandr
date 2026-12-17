@@ -20,5 +20,5 @@ classe D {
 }
 
 @visualizar(como: "fila")
-função f() {
+funcao f() {
 }

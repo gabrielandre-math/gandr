@@ -131,8 +131,8 @@ fn trechos_coincidentes_apontam_os_dois_codigos() {
     }
     let a = &t[0].codigo[p.trechos[0].inicio_a..p.trechos[0].fim_a];
     let b = &t[1].codigo[p.trechos[0].inicio_b..p.trechos[0].fim_b];
-    assert!(a.starts_with("função média"), "{a}");
-    assert!(b.starts_with("função calcularMedia"), "{b}");
+    assert!(a.starts_with("funcao media"), "{a}");
+    assert!(b.starts_with("funcao calcularMedia"), "{b}");
 }
 
 #[test]

@@ -1,6 +1,6 @@
 // @limiteTempo só vale no gandr testar, em funções @teste.
 @limiteTempo("1s")
-função calcular(): inteiro {
+funcao calcular(): inteiro {
     retorna 42;
 }
 

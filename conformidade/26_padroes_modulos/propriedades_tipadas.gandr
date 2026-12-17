@@ -1,9 +1,9 @@
-#nível poo
+#nivel poo
 // no nível poo as propriedades têm tipo escrito
 classe Conta {
     saldo: real = 0.0;
     titular: texto;
-    estático total: inteiro = 0;
+    estatico total: inteiro = 0;
     construtor(titular: texto) {
         isto.titular = titular;
         Conta.total += 1;

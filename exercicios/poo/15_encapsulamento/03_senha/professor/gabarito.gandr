@@ -1,4 +1,4 @@
-classe Usuário {
+classe Usuario {
     nome: texto;
     privado senha: texto;
 
@@ -11,32 +11,32 @@ classe Usuário {
         se tamanho(nova) < 8 {
             retorna "curta";
         }
-        var temDígito = falso;
+        var temDigito = falso;
         para cada c em nova {
             se c >= `0` e c <= `9` {
-                temDígito = verdadeiro;
+                temDigito = verdadeiro;
             }
         }
-        se não temDígito {
+        se nao temDigito {
             retorna "sem dígito";
         }
         isto.senha = nova;
         retorna "ok";
     }
 
-    confere(tentativa: texto): lógico {
+    confere(tentativa: texto): logico {
         retorna tentativa == isto.senha;
     }
 }
 
-var u = novo Usuário(leia(), leia());
+var u = novo Usuario(leia(), leia());
 var linha = leia();
 enquanto linha != "fim" {
     var p = linha.dividir(" ");
     se p[0] == "trocar" {
         escreva(u.trocarSenha(p[1]));
-    } senão {
-        escreva(se u.confere(p[1]) { "bem-vindo" } senão { "senha errada" });
+    } senao {
+        escreva(se u.confere(p[1]) { "bem-vindo" } senao { "senha errada" });
     }
     linha = leia();
 }

@@ -2,7 +2,7 @@
 // para ver como o Gandr explica o problema e sugere a correção.
 
 var total = 0;
-para i de 1 até 5 {
+para i de 1 ate 5 {
     totl += i;
 }
 escreva(total);

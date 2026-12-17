@@ -1,32 +1,32 @@
 // Todas as afirmações, primeiro passando e depois falhando.
 importar { teste, afirmar } de testes;
 
-teste("todas passam", função() {
+teste("todas passam", funcao() {
     afirmar.igual(1 + 1, 2);
     afirmar.diferente("a", "b");
     afirmar.verdadeiro(3 > 2);
     afirmar.falso(3 < 2);
     afirmar.nulo(nulo);
-    afirmar.nãoNulo(0);
+    afirmar.naoNulo(0);
     afirmar.aproximado(0.1 + 0.2, 0.3);
-    afirmar.aproximado(raiz(2), 1.41421, tolerância: 0.00001);
-    afirmar.contém([1, 2, 3], 2);
-    afirmar.contém("banana", "nan");
-    afirmar.contém({"a": 1}, "a");
+    afirmar.aproximado(raiz(2), 1.41421, tolerancia: 0.00001);
+    afirmar.contem([1, 2, 3], 2);
+    afirmar.contem("banana", "nan");
+    afirmar.contem({"a": 1}, "a");
     afirmar.tipo(3, "inteiro");
     afirmar.tipo([1], "vetor");
     afirmar.maiorQue(5, 3);
     afirmar.menorQue("abacate", "banana");
 });
 
-teste("diferente", função() { afirmar.diferente([1, 2], [1, 2]); });
-teste("verdadeiro", função() { afirmar.verdadeiro(1 > 2); });
-teste("falso", função() { afirmar.falso(verdadeiro, "deveria ser falso"); });
-teste("nulo", função() { afirmar.nulo(42); });
-teste("nãoNulo", função() { afirmar.nãoNulo(nulo); });
-teste("aproximado", função() { afirmar.aproximado(3.14, 3.15, tolerância: 0.001); });
-teste("contém", função() { afirmar.contém([1, 2, 3], 9); });
-teste("tipo", função() { afirmar.tipo(3, "texto"); });
-teste("maiorQue", função() { afirmar.maiorQue(2, 5); });
-teste("menorQue", função() { afirmar.menorQue(5, 2); });
-teste("erro", função() { afirmar.erro("chegou onde não devia"); });
+teste("diferente", funcao() { afirmar.diferente([1, 2], [1, 2]); });
+teste("verdadeiro", funcao() { afirmar.verdadeiro(1 > 2); });
+teste("falso", funcao() { afirmar.falso(verdadeiro, "deveria ser falso"); });
+teste("nulo", funcao() { afirmar.nulo(42); });
+teste("nãoNulo", funcao() { afirmar.naoNulo(nulo); });
+teste("aproximado", funcao() { afirmar.aproximado(3.14, 3.15, tolerancia: 0.001); });
+teste("contém", funcao() { afirmar.contem([1, 2, 3], 9); });
+teste("tipo", funcao() { afirmar.tipo(3, "texto"); });
+teste("maiorQue", funcao() { afirmar.maiorQue(2, 5); });
+teste("menorQue", funcao() { afirmar.menorQue(5, 2); });
+teste("erro", funcao() { afirmar.erro("chegou onde não devia"); });

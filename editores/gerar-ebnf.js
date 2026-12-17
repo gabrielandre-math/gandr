@@ -218,8 +218,9 @@ ${[...nivelDe.entries()]
 
    Espaços e comentários (// linha, /* bloco */, /// e /** */ de
    documentação) podem aparecer entre quaisquer dois tokens.
-   Palavras reservadas: identificador não casa com nenhuma delas; acentos
-   são opcionais na escrita (funcao e função são a mesma palavra). *)
+   Palavras reservadas: identificador não casa com nenhuma delas. A forma
+   oficial é sem acento e sem cedilha (funcao, senao); a forma com acento
+   continua aceita (função e funcao são a mesma palavra). *)
 `;
 
 function gerar() {

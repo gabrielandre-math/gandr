@@ -1,5 +1,5 @@
 // espera: laço infinito ou lento demais em 1 teste
-função primeiroÚnico(s: texto): texto {
+funcao primeiroUnico(s: texto): texto {
     para i em 0..tamanho(s) {
         var vezes = 0;
         para j em 0..tamanho(s) {
@@ -16,6 +16,6 @@ função primeiroÚnico(s: texto): texto {
 
 var linha = leia();
 enquanto linha != "fim" {
-    escreva(primeiroÚnico(linha));
+    escreva(primeiroUnico(linha));
     linha = leia();
 }

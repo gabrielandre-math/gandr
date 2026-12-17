@@ -59,7 +59,7 @@ impl Valor {
 pub fn estouro_decimal() -> ErroExec {
     ErroExec::novo("E3016", "estouro de decimal: o resultado passa de 28 dígitos")
         .explicando("um decimal guarda até 28 dígitos exatos; as casas depois da vírgula são arredondadas, mas a parte inteira não pode ser cortada")
-        .sugerindo("para números inteiros maiores use inteiroGrande; para valores aproximados use real")
+        .sugerindo("para numeros inteiros maiores use inteiroGrande; para valores aproximados use real")
 }
 
 fn potencia_grande_demais() -> ErroExec {

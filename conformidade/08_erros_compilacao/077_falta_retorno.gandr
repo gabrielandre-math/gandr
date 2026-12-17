@@ -1,7 +1,7 @@
-função sinal(n: inteiro): texto {
+funcao sinal(n: inteiro): texto {
     se n > 0 {
         retorna "positivo";
-    } senão se n < 0 {
+    } senao se n < 0 {
         retorna "negativo";
     }
 }

@@ -62,7 +62,7 @@ menor dos filhos enquanto for maior que ele.
 
 ```gandr
 @visualizar(como: "heap")
-classe HeapMínimo {
+classe HeapMinimo {
     itens: inteiro[] = [];
 
     inserir(x: inteiro) {
@@ -80,9 +80,9 @@ classe HeapMínimo {
 
     removerTopo(): inteiro {
         var topo = isto.itens[0];
-        var último = isto.itens.removerÚltimo();
-        se não isto.itens.vazio() {
-            isto.itens[0] = último;
+        var ultimo = isto.itens.removerUltimo();
+        se nao isto.itens.vazio() {
+            isto.itens[0] = ultimo;
             var i = 0;
             var n = tamanho(isto.itens);
             enquanto verdadeiro {
@@ -104,21 +104,21 @@ classe HeapMínimo {
         retorna topo;
     }
 
-    vazio(): lógico {
+    vazio(): logico {
         retorna isto.itens.vazio();
     }
 }
 
-var h = novo HeapMínimo();
+var h = novo HeapMinimo();
 para cada x em [5, 3, 8, 1, 9, 2] {
     h.inserir(x);
 }
 desenhar(h);
-var saída: inteiro[] = [];
-enquanto não h.vazio() {
-    saída.adicionar(h.removerTopo());
+var saida: inteiro[] = [];
+enquanto nao h.vazio() {
+    saida.adicionar(h.removerTopo());
 }
-escreva(saída);
+escreva(saida);
 ```
 
 ```saida
@@ -148,12 +148,12 @@ O(n). O método `construir` da biblioteca faz isso.
 
 ## 27.5 Filas de prioridade prontas
 
-Em `#nível estruturas`, o módulo `estruturas` traz `Heap` (mínimo ou máximo,
+Em `#nivel estruturas`, o módulo `estruturas` traz `Heap` (mínimo ou máximo,
 com comparador opcional) e `FilaDePrioridade`, em que cada valor entra com
 uma prioridade:
 
 ```gandr
-#nível estruturas
+#nivel estruturas
 importar { Heap, FilaDePrioridade } de estruturas;
 
 var h = novo Heap<inteiro>("máximo");
@@ -166,7 +166,7 @@ pronto.enfileirar("torção no tornozelo", 3);
 pronto.enfileirar("parada cardíaca", 1);
 pronto.enfileirar("febre alta", 2);
 pronto.enfileirar("corte pequeno", 4);
-enquanto não pronto.vazio() {
+enquanto nao pronto.vazio() {
     escreva("atendendo:", pronto.desenfileirar());
 }
 ```
@@ -198,15 +198,15 @@ Na `FilaDePrioridade`, sai primeiro a **menor** prioridade (como "prioridade
 mínimo de tamanho `k`: quem não for maior que o topo não entra.
 
 ```gandr
-#nível estruturas
+#nivel estruturas
 importar { Heap } de estruturas;
 
-função maiores(v: inteiro[], k: inteiro): inteiro[] {
+funcao maiores(v: inteiro[], k: inteiro): inteiro[] {
     var h = novo Heap<inteiro>();
     para cada x em v {
         se h.tamanho() < k {
             h.inserir(x);
-        } senão se x > h.topo() {
+        } senao se x > h.topo() {
             h.removerTopo();
             h.inserir(x);
         }
@@ -226,7 +226,7 @@ pequeno.
 
 ## Exercícios propostos
 
-1. Transforme o `HeapMínimo` deste capítulo num heap máximo trocando só as
+1. Transforme o `HeapMinimo` deste capítulo num heap máximo trocando só as
    comparações.
 2. Implemente o heapsort no próprio vetor, sem criar outro vetor.
 3. Intercale `k` vetores ordenados usando um heap com o primeiro de cada um.

@@ -1,5 +1,5 @@
-ÁrvoreBinária() 0 verdadeiro
-ÁrvoreBinária(A(B(D, E), C(F, -)))
+ArvoreBinaria() 0 verdadeiro
+ArvoreBinaria(A(B(D, E), C(F, -)))
 pré: ["A", "B", "D", "E", "C", "F"]
 em: ["D", "B", "E", "A", "F", "C"]
 pós: ["D", "E", "B", "F", "C", "A"]

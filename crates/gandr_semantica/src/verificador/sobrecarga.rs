@@ -53,7 +53,7 @@ impl<'c> Verificador<'c> {
             .iter()
             .map(|a| {
                 if a.lambda {
-                    "função".to_string()
+                    "funcao".to_string()
                 } else {
                     self.res(&a.tipo).to_string()
                 }

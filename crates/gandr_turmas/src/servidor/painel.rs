@@ -1064,7 +1064,7 @@ fn relatorio_pdf(pv: &Prova, turma: &str, linhas: &[LinhaDaProva]) -> Vec<u8> {
     let colunas = [
         (MARGEM, "Aluno"),
         (250.0, "Nota"),
-        (300.0, "Duração"),
+        (300.0, "Duracao"),
         (360.0, "Colagens"),
         (420.0, "Saídas"),
         (470.0, "Semelhança"),

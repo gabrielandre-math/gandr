@@ -1,18 +1,18 @@
 // O bloco medido lê e muda variáveis de fora.
 var total = 0;
 var r = medir {
-    para i de 1 até 5 {
+    para i de 1 ate 5 {
         total += i;
     }
 };
 escreva(total);
-escreva(r.atribuições > 0, r.comparações);
+escreva(r.atribuicoes > 0, r.comparacoes);
 var nomes = ["Rui", "Ana", "Bia"];
 var t = medir { nomes.trocar(0, 1); };
-escreva(nomes, t.trocas, t.acessos, t.atribuições);
+escreva(nomes, t.trocas, t.acessos, t.atribuicoes);
 var lista = [1, 2];
 var s = medir {
     var nova = [0, 0, 0];
     nova[0] = lista[1];
 };
-escreva(s.alocações, s.acessos);
+escreva(s.alocacoes, s.acessos);

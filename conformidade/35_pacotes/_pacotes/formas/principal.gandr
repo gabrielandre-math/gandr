@@ -9,11 +9,11 @@ classe Retangulo {
         isto.altura = altura;
     }
 
-    área(): inteiro {
+    area(): inteiro {
         retorna isto.largura * isto.altura;
     }
 }
 
-exportar função área_do_retângulo(l: inteiro, a: inteiro): inteiro {
-    retorna novo Retangulo(l, a).área();
+exportar funcao area_do_retangulo(l: inteiro, a: inteiro): inteiro {
+    retorna novo Retangulo(l, a).area();
 }

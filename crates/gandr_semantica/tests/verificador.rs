@@ -74,7 +74,7 @@ fn inferencia_basica() {
     );
     assert_eq!(
         tipo_global("var d = {\"a\": 1};\nescreva(d);", "d").to_string(),
-        "dicionário<texto, inteiro>"
+        "dicionario<texto, inteiro>"
     );
 }
 

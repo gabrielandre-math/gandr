@@ -10,7 +10,7 @@ Conta (classe do programa)
     depositar(valor: real): vazio
       Põe dinheiro na conta.
     saldoAtual(): real
-Poupança (classe do programa)
+Poupanca (classe do programa)
   Herda de Conta.
   Campos:
     titular: texto (de Conta)

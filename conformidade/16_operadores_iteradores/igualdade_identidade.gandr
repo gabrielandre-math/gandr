@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 classe Ponto {
     x: inteiro;
     construtor(x: inteiro) { isto.x = x; }

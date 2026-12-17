@@ -10,7 +10,7 @@ Uma classe junta dados (os **campos**) e as operações sobre eles (os
 com esse molde, com os seus próprios valores.
 
 ```gandr diagrama=classes
-classe Retângulo {
+classe Retangulo {
     largura: real;
     altura: real;
 
@@ -19,19 +19,19 @@ classe Retângulo {
         isto.altura = altura;
     }
 
-    área(): real {
+    area(): real {
         retorna isto.largura * isto.altura;
     }
 
-    perímetro(): real {
+    perimetro(): real {
         retorna 2 * (isto.largura + isto.altura);
     }
 }
 
-var r = novo Retângulo(3, 4);
-var q = novo Retângulo(5, 5);
-escreva(r.área(), r.perímetro());
-escreva(q.área(), q.largura);
+var r = novo Retangulo(3, 4);
+var q = novo Retangulo(5, 5);
+escreva(r.area(), r.perimetro());
+escreva(q.area(), q.largura);
 ```
 
 ```saida
@@ -40,7 +40,7 @@ escreva(q.área(), q.largura);
 ```
 
 Dentro de um método, `isto` é o objeto que recebeu a chamada. Em
-`r.área()`, `isto` é `r`; em `q.área()`, é `q`.
+`r.area()`, `isto` é `r`; em `q.area()`, é `q`.
 
 ## Campos com valor inicial
 
@@ -80,17 +80,17 @@ compras tem itens; cada item sabe o próprio subtotal.
 ```gandr diagrama=classes
 classe Item {
     nome: texto;
-    preço: real;
+    preco: real;
     quantidade: inteiro;
 
-    construtor(nome: texto, preço: real, quantidade: inteiro) {
+    construtor(nome: texto, preco: real, quantidade: inteiro) {
         isto.nome = nome;
-        isto.preço = preço;
+        isto.preco = preco;
         isto.quantidade = quantidade;
     }
 
     subtotal(): real {
-        retorna isto.preço * isto.quantidade;
+        retorna isto.preco * isto.quantidade;
     }
 }
 
@@ -127,14 +127,14 @@ variáveis apontam para o mesmo objeto, e `==` compara se é o mesmo objeto.
 
 ```gandr diagrama=memoria
 classe Caixa {
-    conteúdo: texto = "vazia";
+    conteudo: texto = "vazia";
 }
 
 var a = novo Caixa();
 var b = a;
-b.conteúdo = "livros";
+b.conteudo = "livros";
 var c = novo Caixa();
-escreva(a.conteúdo, a == b, a == c);
+escreva(a.conteudo, a == b, a == c);
 ```
 
 ```saida

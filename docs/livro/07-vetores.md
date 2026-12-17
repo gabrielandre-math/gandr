@@ -148,7 +148,7 @@ por linha. Ou, com `leia.inteiros()`, todos de uma linha.
 ```gandr
 var n = leia.inteiro();
 var valores: inteiro[] = [];
-para i de 1 até n {
+para i de 1 ate n {
     valores.adicionar(leia.inteiro());
 }
 escreva("lidos:", valores);
@@ -178,22 +178,22 @@ Vetores trazem muitas operações prontas. As mais usadas:
 | `v.adicionar(x)` | acrescenta no fim |
 | `v.inserir(i, x)` | insere na posição `i` |
 | `v.remover(i)` | remove a posição `i` e devolve o valor |
-| `v.removerÚltimo()` | remove e devolve o último |
+| `v.removerUltimo()` | remove e devolve o último |
 | `v.inclui(x)` | diz se `x` está no vetor |
-| `v.índice(x)` | posição da primeira ocorrência (ou nulo) |
+| `v.indice(x)` | posição da primeira ocorrência (ou nulo) |
 | `v.contar(x)` | quantas vezes `x` aparece |
 | `v.fatiar(i, j)` | novo vetor com as posições de `i` a `j - 1` |
 | `v.ordenar()` | ordena o próprio vetor |
 | `v.inverter()` | inverte o próprio vetor |
 | `v.juntar(sep)` | texto com os elementos separados por `sep` |
-| `v.primeiro()`, `v.último()` | o primeiro e o último |
-| `v.mínimo()`, `v.máximo()`, `v.média()` | estatísticas simples |
+| `v.primeiro()`, `v.ultimo()` | o primeiro e o último |
+| `v.minimo()`, `v.maximo()`, `v.media()` | estatísticas simples |
 
 ```gandr
 var v = [3, 1, 4, 1, 5, 9, 2, 6];
-escreva(v.inclui(9), v.índice(4), v.contar(1));
-escreva(v.fatiar(2, 5), v.primeiro(), v.último());
-escreva(v.mínimo(), v.máximo(), v.média(), somar(v));
+escreva(v.inclui(9), v.indice(4), v.contar(1));
+escreva(v.fatiar(2, 5), v.primeiro(), v.ultimo());
+escreva(v.minimo(), v.maximo(), v.media(), somar(v));
 v.inserir(0, 100);
 var removido = v.remover(1);
 escreva(v, "removido:", removido);
@@ -230,7 +230,7 @@ var b = a;
 b[0] = 99;
 escreva(a, b);
 
-função dobrarTodos(v: inteiro[]) {
+funcao dobrarTodos(v: inteiro[]) {
     para i em 0..tamanho(v) {
         v[i] *= 2;
     }
@@ -250,22 +250,22 @@ que copia também o que estiver dentro):
 
 ```gandr
 var original = [1, 2, 3];
-var cópia = original.copiar();
-cópia[0] = 99;
-escreva(original, cópia);
+var copia = original.copiar();
+copia[0] = 99;
+escreva(original, copia);
 ```
 
 ```saida
 [1, 2, 3] [99, 2, 3]
 ```
 
-`memória()` mostra a situação por dentro: as duas variáveis com uma seta para
+`memoria()` mostra a situação por dentro: as duas variáveis com uma seta para
 o mesmo objeto.
 
 ```gandr
 var a = [1, 2];
 var b = a;
-memória();
+memoria();
 ```
 
 ```saida
@@ -301,10 +301,10 @@ escreva(quadrados, pares);
 
 ```gandr
 var v = leia.reais();
-var média = v.média();
-escreva("média:", média);
+var media = v.media();
+escreva("média:", media);
 para cada x em v {
-    se x > média {
+    se x > media {
         escreva(x);
     }
 }
@@ -344,12 +344,12 @@ escreva(v);
 contadores indexado pela face.
 
 ```gandr
-var lançamentos = [3, 6, 1, 3, 3, 5, 6, 2, 3, 1];
+var lancamentos = [3, 6, 1, 3, 3, 5, 6, 2, 3, 1];
 var contagem = vetor(7, 0);
-para cada face em lançamentos {
+para cada face em lancamentos {
     contagem[face] += 1;
 }
-para face de 1 até 6 {
+para face de 1 ate 6 {
     escreva(face, ":", "*".repetir(contagem[face]));
 }
 ```
@@ -385,4 +385,4 @@ Exercícios com correção automática: `exercicios/algoritmos2/07_vetores`.
   `ordenar` e muitos outros.
 - Atribuir ou passar um vetor não copia: as variáveis compartilham o mesmo
   vetor. Use `copiar()` para ter uma cópia.
-- `desenhar(v)` e `memória()` mostram o que está acontecendo.
+- `desenhar(v)` e `memoria()` mostram o que está acontecendo.

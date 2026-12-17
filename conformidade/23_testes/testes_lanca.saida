@@ -5,4 +5,4 @@
 ✗ não lançou (falha)
     esperava que a função lançasse um erro, mas ela terminou sem erro
 ✗ lançou outro erro (falha)
-    esperava que a função lançasse ErroDeSaldo, mas ela lançou ErroAritmético: divisão por zero
+    esperava que a função lançasse ErroDeSaldo, mas ela lançou ErroAritmetico: divisão por zero

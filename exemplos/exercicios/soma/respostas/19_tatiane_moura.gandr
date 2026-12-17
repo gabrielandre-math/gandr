@@ -1,7 +1,7 @@
 // aluno: Tatiane Moura
 var quantidade = leia.inteiro();
 var acumulado = 0;
-para i de 1 até quantidade {
+para i de 1 ate quantidade {
     var valor = leia.inteiro();
     acumulado += valor;
 }

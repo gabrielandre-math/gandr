@@ -2,6 +2,6 @@
 var ano = leia.inteiro();
 se ano % 4 == 0 {
     escreva("bissexto");
-} senão {
+} senao {
     escreva("comum");
 }

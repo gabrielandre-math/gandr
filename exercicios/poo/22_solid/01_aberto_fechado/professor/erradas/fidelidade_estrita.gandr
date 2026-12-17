@@ -5,14 +5,14 @@ interface Regra {
 
 classe Compra {
     valor: real;
-    mês: inteiro;
-    mêsAniversário: inteiro;
+    mes: inteiro;
+    mesAniversario: inteiro;
     compras: inteiro;
 
-    construtor(valor: real, mês: inteiro, mêsAniversário: inteiro, compras: inteiro) {
+    construtor(valor: real, mes: inteiro, mesAniversario: inteiro, compras: inteiro) {
         isto.valor = valor;
-        isto.mês = mês;
-        isto.mêsAniversário = mêsAniversário;
+        isto.mes = mes;
+        isto.mesAniversario = mesAniversario;
         isto.compras = compras;
     }
 }
@@ -29,13 +29,13 @@ classe Calculadora {
         para cada r em isto.regras {
             d += r.desconto(c);
         }
-        retorna máximo(0.0, c.valor - d);
+        retorna maximo(0.0, c.valor - d);
     }
 }
 
 classe Aniversariante implementa Regra {
     desconto(c: Compra): real {
-        se c.mês == c.mêsAniversário {
+        se c.mes == c.mesAniversario {
             retorna c.valor * 0.1;
         }
         retorna 0.0;

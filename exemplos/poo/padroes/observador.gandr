@@ -1,5 +1,5 @@
 // Padrão Observador: a estação avisa quem se inscreveu quando a temperatura muda.
-#nível poo
+#nivel poo
 
 interface Observador<T> {
     atualizar(valor: T);
@@ -11,7 +11,7 @@ classe Assunto<T> {
     cancelar(o: Observador<T>) {
         var restantes: Observador<T>[] = [];
         para x em isto.observadores {
-            se não mesmo(x, o) { restantes.adicionar(x); }
+            se nao mesmo(x, o) { restantes.adicionar(x); }
         }
         isto.observadores = restantes;
     }
@@ -20,7 +20,7 @@ classe Assunto<T> {
     }
 }
 
-classe EstaçãoMeteorológica herda Assunto<real> {
+classe EstacaoMeteorologica herda Assunto<real> {
     privado _temperatura: real = 0;
     obter temperatura: real { retorna isto._temperatura; }
     definir temperatura(v: real) {
@@ -43,20 +43,20 @@ classe AlertaDeCalor implementa Observador<real> {
     }
 }
 
-classe Histórico implementa Observador<real> {
+classe Historico implementa Observador<real> {
     leituras: real[] = [];
     atualizar(valor: real) { isto.leituras.adicionar(valor); }
 }
 
-var estação = novo EstaçãoMeteorológica();
+var estacao = novo EstacaoMeteorologica();
 var painel = novo Painel("sala");
-var histórico = novo Histórico();
-estação.inscrever(painel);
-estação.inscrever(novo AlertaDeCalor(35));
-estação.inscrever(histórico);
+var historico = novo Historico();
+estacao.inscrever(painel);
+estacao.inscrever(novo AlertaDeCalor(35));
+estacao.inscrever(historico);
 
-estação.temperatura = 28;
-estação.temperatura = 37.5;
-estação.cancelar(painel);
-estação.temperatura = 31;
-escreva("Leituras guardadas: ${histórico.leituras}");
+estacao.temperatura = 28;
+estacao.temperatura = 37.5;
+estacao.cancelar(painel);
+estacao.temperatura = 31;
+escreva("Leituras guardadas: ${historico.leituras}");

@@ -43,7 +43,7 @@ impl<'a> Parser<'a> {
                     self.diags.push(
                         Diagnostico::erro("E1006", "`produzir` fora de uma função")
                             .em(s, "só uma função ou um método pode produzir itens")
-                            .sugerindo("escreva uma função que devolve `Iterável<T>` e use `produzir` dentro dela"),
+                            .sugerindo("escreva uma função que devolve `Iteravel<T>` e use `produzir` dentro dela"),
                     );
                 }
                 let valor = self.expressao()?;
@@ -516,9 +516,9 @@ impl<'a> Parser<'a> {
                         "{} não pode ser {}",
                         tipo.nome(),
                         if tipo == TipoClasse::Registro {
-                            "estático"
+                            "estatico"
                         } else {
-                            "estática"
+                            "estatica"
                         }
                     ),
                 )
@@ -1014,7 +1014,7 @@ impl<'a> Parser<'a> {
         } else if self.eh(&Tk::Contem) && matches!(self.olhar_adiante(1), Tk::AbreParen) {
             // `contém(x)` como nome de método, como em `vetor.contém(x)`
             let s = self.pular();
-            ("contém".to_string(), s)
+            ("contem".to_string(), s)
         } else {
             self.esperar_nome("o nome de um campo ou método")?
         };
@@ -1045,7 +1045,7 @@ impl<'a> Parser<'a> {
                     self.diags.push(
                         Diagnostico::erro("E1010", "uma propriedade não é `const`")
                             .em(a.span, "propriedade automática")
-                            .sugerindo("para só ler, escreva `{ obter; }`, sem `definir`"),
+                            .sugerindo("para so ler, escreva `{ obter; }`, sem `definir`"),
                     );
                 }
                 if a.definir.is_none() {
@@ -1231,7 +1231,7 @@ impl<'a> Parser<'a> {
                                 match vis_campo {
                                     Visibilidade::Privado => "privada",
                                     Visibilidade::Protegido => "protegida",
-                                    Visibilidade::Publico => "pública",
+                                    Visibilidade::Publico => "publica",
                                 }
                             ),
                         )

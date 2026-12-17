@@ -5,11 +5,11 @@ escreva(formatos.csv([Linha("Ana", 7.5), Linha("Silva, Bia", 9.0), Linha("Caio \
 escreva(formatos.csv([["x", "y"], ["1", "2"]], separador: ";"));
 var csv = "nome,nota\nAna,7.5\n\"Silva, Bia\",9\n";
 escreva(formatos.lerCsv(csv));
-var tabela = formatos.lerCsv(csv, cabeçalho: verdadeiro, números: verdadeiro);
+var tabela = formatos.lerCsv(csv, cabecalho: verdadeiro, numeros: verdadeiro);
 escreva(tabela, tabela[1]["nota"] + 1);
 
-var web: dicionário<texto, qualquer> = {"porta": 8080, "ativo": verdadeiro};
-var config: dicionário<texto, qualquer> = {"nome": "Gandr", "versão": 1, "autores": ["Ana", "Bia"], "web": web};
+var web: dicionario<texto, qualquer> = {"porta": 8080, "ativo": verdadeiro};
+var config: dicionario<texto, qualquer> = {"nome": "Gandr", "versão": 1, "autores": ["Ana", "Bia"], "web": web};
 var y = formatos.yaml(config);
 escreva(y);
 escreva(formatos.lerYaml(y) == formatos.lerJson(formatos.json(config)));

@@ -19,8 +19,8 @@ classes sem querer, e o professor sabe o que cada exercício pode usar.
 | `completo` | | tudo; é o padrão quando o arquivo não declara nível |
 
 ```gandr erro
-#nível algoritmos1
-função soma(n: inteiro): inteiro {
+#nivel algoritmos1
+funcao soma(n: inteiro): inteiro {
     se n == 0 {
         retorna 0;
     }
@@ -43,11 +43,11 @@ erro[E2050]: recursão não faz parte de Algoritmos 1
 1 erro encontrado; o programa não foi executado.
 ```
 
-A recusa diz em que disciplina o recurso entra. Sem o `#nível`, o mesmo
+A recusa diz em que disciplina o recurso entra. Sem o `#nivel`, o mesmo
 programa roda:
 
 ```gandr
-função soma(n: inteiro): inteiro {
+funcao soma(n: inteiro): inteiro {
     se n == 0 {
         retorna 0;
     }
@@ -64,7 +64,7 @@ escreva(soma(4));
 ## Classes antes de POO
 
 ```gandr erro
-#nível algoritmos2
+#nivel algoritmos2
 classe Ponto {
     x: inteiro = 0;
 }

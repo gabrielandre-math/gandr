@@ -1,7 +1,7 @@
-função lerMatriz(): inteiro[][] {
+funcao lerMatriz(): inteiro[][] {
     var n = leia.inteiro();
     var m: inteiro[][] = [];
-    para i de 1 até n {
+    para i de 1 ate n {
         m.adicionar(leia().dividir(" ").mapear(x => inteiro(x)));
     }
     retorna m;

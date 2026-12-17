@@ -1,4 +1,4 @@
-#nível poo
-classe Só {
+#nivel poo
+classe So {
     construtor() { super.construtor(); }
 }

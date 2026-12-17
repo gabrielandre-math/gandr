@@ -1,11 +1,11 @@
-importar { Aplicação, Requisição, Resposta, textoSimples, html } de "web";
+importar { Aplicacao, Requisicao, Resposta, textoSimples, html } de "web";
 
-var app = novo Aplicação();
+var app = novo Aplicacao();
 app.obter("/", req => textoSimples("início"));
-app.obter("/alunos/:id/notas/:disciplina", função(req: Requisição): Resposta {
-    retorna textoSimples("aluno ${req.parâmetro("id")}, ${req.parâmetro("disciplina")}");
+app.obter("/alunos/:id/notas/:disciplina", funcao(req: Requisicao): Resposta {
+    retorna textoSimples("aluno ${req.parametro("id")}, ${req.parametro("disciplina")}");
 });
-app.obter("/estatico/*", req => textoSimples("arquivo " + req.parâmetro("*")));
+app.obter("/estatico/*", req => textoSimples("arquivo " + req.parametro("*")));
 app.enviar("/", req => textoSimples("recebi ${req.corpo.tamanho()} caracteres", 201));
 
 para (m, c) em [("GET", "/"), ("GET", "/alunos/7/notas/algoritmos"), ("GET", "/estatico/css/a.css"),

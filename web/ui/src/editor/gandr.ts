@@ -23,17 +23,17 @@ const PALAVRAS = new Set([
 const LITERAIS = new Set(['verdadeiro', 'falso', 'nulo']);
 const TIPOS = new Set(['inteiro', 'real', 'texto', 'logico', 'caractere', 'vazio', 'qualquer', 'numero']);
 
-/** Formas escritas que o autocompletar oferece (com acento, como no manual). */
+/** Formas escritas que o autocompletar oferece (sem acento, a forma oficial). */
 const PALAVRAS_ESCRITAS = [
-  'var', 'const', 'função', 'retorna', 'produzir', 'se', 'senão', 'enquanto', 'faça', 'repita', 'até', 'para', 'em', 'cada', 'de',
-  'passo', 'escolha', 'caso', 'padrão', 'sustar', 'continua', 'tarefa', 'aguardar', 'paralelo', 'e', 'ou', 'não', 'contém', 'asserção', 'classe',
-  'interface', 'enumeração', 'registro', 'extensão', 'módulo', 'novo', 'isto', 'super', 'herda', 'implementa',
-  'construtor', 'público', 'privado', 'protegido', 'estático', 'abstrata', 'operador', 'tente', 'pegue',
-  'finalmente', 'falhar', 'importar', 'exportar', 'como', 'tudo', 'lança', 'final', 'obter', 'definir',
-  'então', 'fimse', 'fimpara', 'fimenquanto', 'fimescolha', 'outrocaso',
+  'var', 'const', 'funcao', 'retorna', 'produzir', 'se', 'senao', 'enquanto', 'faca', 'repita', 'ate', 'para', 'em', 'cada', 'de',
+  'passo', 'escolha', 'caso', 'padrao', 'sustar', 'continua', 'tarefa', 'aguardar', 'paralelo', 'e', 'ou', 'nao', 'contem', 'assercao', 'classe',
+  'interface', 'enumeracao', 'registro', 'extensao', 'modulo', 'novo', 'isto', 'super', 'herda', 'implementa',
+  'construtor', 'publico', 'privado', 'protegido', 'estatico', 'abstrata', 'operador', 'tente', 'pegue',
+  'finalmente', 'falhar', 'importar', 'exportar', 'como', 'tudo', 'lanca', 'final', 'obter', 'definir',
+  'entao', 'fimse', 'fimpara', 'fimenquanto', 'fimescolha', 'outrocaso',
 ];
 const LITERAIS_ESCRITOS = ['verdadeiro', 'falso', 'nulo'];
-const TIPOS_ESCRITOS = ['inteiro', 'real', 'texto', 'lógico', 'caractere', 'vazio', 'qualquer', 'número', 'int', 'long', 'short', 'byte', 'sbyte', 'ushort', 'uint', 'float', 'double'];
+const TIPOS_ESCRITOS = ['inteiro', 'real', 'texto', 'logico', 'caractere', 'vazio', 'qualquer', 'numero', 'int', 'long', 'short', 'byte', 'sbyte', 'ushort', 'uint', 'float', 'double'];
 
 export const interpolacao = Tag.define();
 
@@ -246,15 +246,15 @@ const dobraDeChaves = foldService.of((estado, inicioLinha, fimLinha) => {
 // ----- autocompletar -------------------------------------------------------------------
 
 export const TRECHOS: Completion[] = [
-  snippetCompletion('se ${condição} {\n\t${}\n}', { label: 'se', detail: 'bloco', type: 'keyword', boost: 3 }),
-  snippetCompletion('se ${condição} {\n\t${}\n} senão {\n\t\n}', { label: 'se senão', detail: 'bloco', type: 'keyword', boost: 2 }),
-  snippetCompletion('enquanto ${condição} {\n\t${}\n}', { label: 'enquanto', detail: 'repetição', type: 'keyword', boost: 3 }),
+  snippetCompletion('se ${condicao} {\n\t${}\n}', { label: 'se', detail: 'bloco', type: 'keyword', boost: 3 }),
+  snippetCompletion('se ${condicao} {\n\t${}\n} senao {\n\t\n}', { label: 'se senao', detail: 'bloco', type: 'keyword', boost: 2 }),
+  snippetCompletion('enquanto ${condicao} {\n\t${}\n}', { label: 'enquanto', detail: 'repetição', type: 'keyword', boost: 3 }),
   snippetCompletion('para cada ${item} em ${lista} {\n\t${}\n}', { label: 'para cada', detail: 'repetição', type: 'keyword', boost: 3 }),
-  snippetCompletion('para ${i} de ${0} até ${10} {\n\t${}\n}', { label: 'para de até', detail: 'repetição com contador', type: 'keyword', boost: 2 }),
-  snippetCompletion('função ${nome}(${}) {\n\t\n}', { label: 'função', detail: 'declaração', type: 'keyword', boost: 3 }),
+  snippetCompletion('para ${i} de ${0} ate ${10} {\n\t${}\n}', { label: 'para de ate', detail: 'repetição com contador', type: 'keyword', boost: 2 }),
+  snippetCompletion('funcao ${nome}(${}) {\n\t\n}', { label: 'funcao', detail: 'declaração', type: 'keyword', boost: 3 }),
   snippetCompletion('classe ${Nome} {\n\tconstrutor(${}) {\n\t\t\n\t}\n}', { label: 'classe', detail: 'declaração', type: 'keyword', boost: 3 }),
   snippetCompletion('tente {\n\t${}\n} pegue (${erro}) {\n\t\n}', { label: 'tente pegue', detail: 'tratar erro', type: 'keyword', boost: 2 }),
-  snippetCompletion('escolha ${valor} {\n\tcaso ${1}: ${}\n\tpadrão: \n}', { label: 'escolha', detail: 'vários casos', type: 'keyword', boost: 2 }),
+  snippetCompletion('escolha ${valor} {\n\tcaso ${1}: ${}\n\tpadrao: \n}', { label: 'escolha', detail: 'vários casos', type: 'keyword', boost: 2 }),
   snippetCompletion('importar ${nome};', { label: 'importar', detail: 'módulo', type: 'keyword', boost: 2 }),
 ];
 

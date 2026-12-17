@@ -28,7 +28,7 @@ pub const SEM_TRADUCAO: &[(&str, &str)] = &[
         "conta operações da máquina do Gandr, que não existe no alvo",
     ),
     (
-        "contarOperações",
+        "contarOperacoes",
         "conta operações da máquina do Gandr, que não existe no alvo",
     ),
     (
@@ -36,7 +36,7 @@ pub const SEM_TRADUCAO: &[(&str, &str)] = &[
         "mede operações da máquina do Gandr, que não existe no alvo",
     ),
     (
-        "memória",
+        "memoria",
         "mostra a memória da máquina do Gandr, que não existe no alvo",
     ),
     (
@@ -337,7 +337,7 @@ impl<'a> Emissor<'a> {
             .em(span, "sem tradução fiel")
             .explicando(format!("`{nome}` {motivo}"))
             .sugerindo(
-                "tire esta parte antes de traduzir, ou use `--forçar` para traduzir com um comentário no lugar",
+                "tire esta parte antes de traduzir, ou use `--forcar` para traduzir com um comentário no lugar",
             );
         self.diags.push(d);
         format!("sem tradução: {nome}")
@@ -448,7 +448,7 @@ impl<'a> Emissor<'a> {
                 if py {
                     "{}".into()
                 } else {
-                    "gandr.dicionário()".into()
+                    "gandr.dicionario()".into()
                 }
             }
             Some(Tipo::Conjunto(_)) => "gandr.conjunto()".into(),
@@ -593,7 +593,7 @@ impl<'a> Emissor<'a> {
             .explicando(format!(
                 "o módulo `{nome}` da biblioteca do Gandr não tem equivalente no apoio da tradução"
             ))
-            .sugerindo("escreva as classes e funções que o programa usa no próprio programa, ou use `--forçar` para traduzir com um comentário no lugar");
+            .sugerindo("escreva as classes e funções que o programa usa no próprio programa, ou use `--forcar` para traduzir com um comentário no lugar");
             self.diags.push(d);
             self.comentario(format!("sem tradução: importar de {nome}"));
             return None;

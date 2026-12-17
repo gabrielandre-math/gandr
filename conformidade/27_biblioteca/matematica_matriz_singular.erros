@@ -1,7 +1,7 @@
 erro[E3012]: a matriz não tem inversa (o determinante é zero)
  --> matematica_matriz_singular.gandr:3:9
   |
-3 | escreva(matemática.inversa([[1, 2], [2, 4]]));
+3 | escreva(matematica.inversa([[1, 2], [2, 4]]));
   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
   |
   = sugestão: isso acontece quando uma linha é combinação das outras; confira com matemática.determinante

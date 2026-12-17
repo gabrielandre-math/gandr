@@ -1,7 +1,7 @@
 // espera: saída diferente da esperada, na linha 2: esperava "221", veio "110"
 var n = leia.inteiro();
 var t: texto[] = [];
-para i de 1 até n {
+para i de 1 ate n {
     t.adicionar(leia());
 }
 para i em 0..n {
@@ -9,7 +9,7 @@ para i em 0..n {
     para j em 0..tamanho(t[i]) {
         se t[i][j] == `*` {
             linha += "*";
-        } senão {
+        } senao {
             var minas = 0;
             para di em -1..=1 {
                 para dj em -1..=1 {

@@ -1,15 +1,15 @@
 // Geometria analítica, vetores e matrizes (como vetores de números).
-importar matemática;
-escreva(matemática.bhaskara(1, -3, 2), matemática.bhaskara(1, 2, 1), matemática.bhaskara(1, 0, 1));
-escreva(matemática.hipotenusa(3, 4), matemática.distância([1, 1], [4, 5]), matemática.distância([0, 0, 0], [1, 2, 2]));
-escreva(matemática.pontoMédio([0, 0], [4, 6]), matemática.inclinação([0, 1], [2, 5]));
-escreva(matemática.áreaPolígono([[0, 0], [4, 0], [4, 3]]), matemática.áreaPolígono([[0, 0], [2, 0], [2, 2], [0, 2]]));
-escreva(matemática.produtoEscalar([1, 2, 3], [4, 5, 6]), matemática.produtoVetorial([1, 0, 0], [0, 1, 0]));
-escreva(matemática.norma([3, 4]), matemática.normalizar([3, 4]));
-escreva(matemática.somarVetores([1, 2], [3, 4]), matemática.subtrairVetores([1, 2], [3, 4]), matemática.multiplicarVetor([1, 2], 3));
-escreva(matemática.arredondar(matemática.graus(matemática.ânguloEntre([1, 0], [0, 1])), 2));
+importar matematica;
+escreva(matematica.bhaskara(1, -3, 2), matematica.bhaskara(1, 2, 1), matematica.bhaskara(1, 0, 1));
+escreva(matematica.hipotenusa(3, 4), matematica.distancia([1, 1], [4, 5]), matematica.distancia([0, 0, 0], [1, 2, 2]));
+escreva(matematica.pontoMedio([0, 0], [4, 6]), matematica.inclinacao([0, 1], [2, 5]));
+escreva(matematica.areaPoligono([[0, 0], [4, 0], [4, 3]]), matematica.areaPoligono([[0, 0], [2, 0], [2, 2], [0, 2]]));
+escreva(matematica.produtoEscalar([1, 2, 3], [4, 5, 6]), matematica.produtoVetorial([1, 0, 0], [0, 1, 0]));
+escreva(matematica.norma([3, 4]), matematica.normalizar([3, 4]));
+escreva(matematica.somarVetores([1, 2], [3, 4]), matematica.subtrairVetores([1, 2], [3, 4]), matematica.multiplicarVetor([1, 2], 3));
+escreva(matematica.arredondar(matematica.graus(matematica.anguloEntre([1, 0], [0, 1])), 2));
 var a = [[2, 1], [5, 3]];
-escreva(matemática.identidade(2), matemática.transposta([[1, 2, 3], [4, 5, 6]]));
-escreva(matemática.somarMatrizes(a, a), matemática.multiplicarMatrizes(a, [[1], [2]]));
-escreva(matemática.determinante(a), matemática.determinante([[1, 2], [2, 4]]), matemática.inversa(a));
-escreva(matemática.multiplicarMatrizes(a, matemática.inversa(a)));
+escreva(matematica.identidade(2), matematica.transposta([[1, 2, 3], [4, 5, 6]]));
+escreva(matematica.somarMatrizes(a, a), matematica.multiplicarMatrizes(a, [[1], [2]]));
+escreva(matematica.determinante(a), matematica.determinante([[1, 2], [2, 4]]), matematica.inversa(a));
+escreva(matematica.multiplicarMatrizes(a, matematica.inversa(a)));

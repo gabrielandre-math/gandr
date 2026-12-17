@@ -988,7 +988,7 @@ impl Dicas<'_> {
                     .em(span, "não lê nem muda nada do objeto")
                     .explicando("um método que não usa o objeto não precisa de um objeto para ser chamado")
                     .sugerindo(format!(
-                        "marque-o como `estático` e chame com {}.{nome}(...), ou mova-o para uma função fora da classe",
+                        "marque-o como `estatico` e chame com {}.{nome}(...), ou mova-o para uma função fora da classe",
                         c.nome.nome
                     ));
                     self.dica(d);
@@ -1126,10 +1126,10 @@ impl Dicas<'_> {
             Some(Tipo::Caractere) => "caractere",
             _ => return,
         };
-        let d = Diagnostico::dica("D0010", "`escolha` sem `padrão`")
+        let d = Diagnostico::dica("D0010", "`escolha` sem `padrao`")
             .em(valor.span, format!("um {tipo} pode ter valores que nenhum caso cobre; para eles, nada acontece"))
             .explicando("com valores fora dos casos, o `escolha` não faz nada, e isso costuma passar despercebido")
-            .sugerindo("acrescente `padrão: ...` para tratar (ou avisar sobre) os outros valores");
+            .sugerindo("acrescente `padrao: ...` para tratar (ou avisar sobre) os outros valores");
         self.dica(d);
     }
 }
@@ -1140,15 +1140,15 @@ enum Chave {
     Global(u32),
 }
 
-const PRIMITIVOS: &[&str] = &["inteiro", "real", "texto", "lógico", "caractere"];
+const PRIMITIVOS: &[&str] = &["inteiro", "real", "texto", "logico", "caractere"];
 
 /// Métodos que a linguagem chama sozinha (não faz sentido torná-los estáticos).
 const METODOS_ESPECIAIS: &[&str] = &[
     "paraTexto",
     "comparar",
     "iterador",
-    "temPróximo",
-    "próximo",
+    "temProximo",
+    "proximo",
     "finalizar",
     "igual",
     "hash",

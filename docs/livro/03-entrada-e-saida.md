@@ -136,9 +136,9 @@ Um real é escrito com todas as casas necessárias, e com ponto. Para mostrar
 dinheiro ou médias, use `formatar`, que arredonda e usa vírgula:
 
 ```gandr
-var média = 20.0 / 3;
-escreva(média);
-escreva(formatar(média, casas: 2));
+var media = 20.0 / 3;
+escreva(media);
+escreva(formatar(media, casas: 2));
 escreva(formatar(1234567.891, casas: 2));
 ```
 
@@ -150,14 +150,14 @@ escreva(formatar(1234567.891, casas: 2));
 
 ### Interpolação
 
-Dentro de um texto, `${expressão}` é trocado pelo valor da expressão. Depois
+Dentro de um texto, `${expressao}` é trocado pelo valor da expressão. Depois
 de dois pontos vem o formato: `.2` pede duas casas decimais.
 
 ```gandr
 var item = "café";
 var quantidade = 3;
-var preço = 4.5;
-escreva("${quantidade} x ${item} = R$ ${quantidade * preço:.2}");
+var preco = 4.5;
+escreva("${quantidade} x ${item} = R$ ${quantidade * preco:.2}");
 ```
 
 ```saida
@@ -205,8 +205,8 @@ textos a mais.
 ```gandr
 var n1 = leia.real();
 var n2 = leia.real();
-var média = (n1 + n2) / 2;
-escreva("Média: ${média:.1}");
+var media = (n1 + n2) / 2;
+escreva("Média: ${media:.1}");
 ```
 
 ```entrada
@@ -222,11 +222,11 @@ Média: 7,8
 valor do desconto e o preço final.
 
 ```gandr
-var preço = leia.real();
+var preco = leia.real();
 var percentual = leia.real();
-var desconto = preço * percentual / 100;
+var desconto = preco * percentual / 100;
 escreva("Desconto: R$ ${desconto:.2}");
-escreva("A pagar: R$ ${preço - desconto:.2}");
+escreva("A pagar: R$ ${preco - desconto:.2}");
 ```
 
 ```entrada

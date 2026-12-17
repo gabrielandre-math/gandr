@@ -1,5 +1,5 @@
 var soma: inteiro;
-para i de 1 até 3 {
+para i de 1 ate 3 {
     soma = soma + i;
 }
 escreva(soma);

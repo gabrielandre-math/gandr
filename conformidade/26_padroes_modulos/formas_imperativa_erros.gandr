@@ -1,5 +1,5 @@
 #formas imperativa
-função dobro(x: inteiro): inteiro {
+funcao dobro(x: inteiro): inteiro {
     retornar x * 2;
 }
 
@@ -12,4 +12,4 @@ tentar {
 var n = 0;
 repetir {
     n += 1;
-} até n == 2;
+} ate n == 2;

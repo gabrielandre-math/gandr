@@ -1,4 +1,4 @@
-var freq: dicionário<texto, inteiro> = {};
+var freq: dicionario<texto, inteiro> = {};
 para cada p em leia().dividir(" ") {
     freq[p] = freq.obter(p, 0) + 1;
 }

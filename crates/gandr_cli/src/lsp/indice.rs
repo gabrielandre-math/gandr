@@ -53,16 +53,16 @@ pub enum Especie {
 impl Especie {
     pub fn nome(self) -> &'static str {
         match self {
-            Especie::Variavel => "variável",
+            Especie::Variavel => "variavel",
             Especie::Constante => "constante",
             Especie::Parametro => "parâmetro",
-            Especie::Funcao => "função",
+            Especie::Funcao => "funcao",
             Especie::Classe(t) => t.nome(),
             Especie::Campo => "campo",
-            Especie::Metodo => "método",
+            Especie::Metodo => "metodo",
             Especie::Construtor => "construtor",
             Especie::Variante => "variante",
-            Especie::Modulo => "módulo",
+            Especie::Modulo => "modulo",
         }
     }
 }

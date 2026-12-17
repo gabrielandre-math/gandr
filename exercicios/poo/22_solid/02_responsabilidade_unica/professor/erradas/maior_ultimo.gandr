@@ -9,8 +9,8 @@ classe Turma {
     }
 }
 
-classe Estatística {
-    média(v: real[]): real {
+classe Estatistica {
+    media(v: real[]): real {
         var s = 0.0;
         para cada x em v {
             s += x;
@@ -18,7 +18,7 @@ classe Estatística {
         retorna s / tamanho(v);
     }
 
-    posiçãoDoMaior(v: real[]): inteiro {
+    posicaoDoMaior(v: real[]): inteiro {
         var p = 0;
         para i em 1..tamanho(v) {
             se v[i] >= v[p] {
@@ -29,11 +29,11 @@ classe Estatística {
     }
 }
 
-classe Relatório {
-    linhas(t: Turma, est: Estatística): texto[] {
+classe Relatorio {
+    linhas(t: Turma, est: Estatistica): texto[] {
         var r: texto[] = [];
-        var m = est.média(t.notas);
-        var p = est.posiçãoDoMaior(t.notas);
+        var m = est.media(t.notas);
+        var p = est.posicaoDoMaior(t.notas);
         r.adicionar("média: ${m:.1}");
         r.adicionar("melhor: ${t.nomes[p]} (${t.notas[p]:.1})");
         para i em 0..tamanho(t.notas) {
@@ -47,10 +47,10 @@ classe Relatório {
 
 var t = novo Turma();
 var n = leia.inteiro();
-para i de 1 até n {
+para i de 1 ate n {
     var p = leia().dividir(" ");
     t.adicionar(p[0], real(p[1]));
 }
-para cada l em novo Relatório().linhas(t, novo Estatística()) {
+para cada l em novo Relatorio().linhas(t, novo Estatistica()) {
     escreva(l);
 }

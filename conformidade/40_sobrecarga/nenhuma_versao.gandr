@@ -1,11 +1,11 @@
-#nível poo
+#nivel poo
 classe Forma {
-    área(): real {
+    area(): real {
         retorna 0.0;
     }
-    área(escala: real): real {
+    area(escala: real): real {
         retorna escala;
     }
 }
-escreva(novo Forma().área("grande"));
-escreva(novo Forma().área(1.0, 2.0));
+escreva(novo Forma().area("grande"));
+escreva(novo Forma().area(1.0, 2.0));

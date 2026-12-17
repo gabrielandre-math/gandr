@@ -1,6 +1,6 @@
 // JSON: escrever (com recuo opcional) e ler de volta.
 importar formatos;
-registro Aluno { nome: texto, notas: real[], ativo: lógico; }
+registro Aluno { nome: texto, notas: real[], ativo: logico; }
 var a = Aluno("Ana \"Bia\"", [7.5, 9.0], verdadeiro);
 escreva(formatos.json(a));
 escreva(formatos.json([1, 2], recuo: 2));

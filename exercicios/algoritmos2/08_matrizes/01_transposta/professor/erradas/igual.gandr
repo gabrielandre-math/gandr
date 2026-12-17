@@ -1,7 +1,7 @@
 // espera: erro de execução em 2 testes (E3007)
 var linhas = leia.inteiro();
 var m: inteiro[][] = [];
-para i de 1 até linhas {
+para i de 1 ate linhas {
     m.adicionar(leia().dividir(" ").mapear(x => inteiro(x)));
 }
 var colunas = tamanho(m[0]);

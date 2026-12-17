@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 // Campos de classe com tipo de tamanho.
 classe Pixel {
     r: byte = 0;

@@ -1,6 +1,6 @@
 var v = leia().dividir(" ").mapear(x => inteiro(x));
 var q = leia.inteiro();
-para k de 1 até q {
+para k de 1 ate q {
     var alvo = leia.inteiro();
     var ini = 0;
     var fim = tamanho(v) - 1;
@@ -9,9 +9,9 @@ para k de 1 até q {
         var meio = (ini + fim) / 2;
         se v[meio] == alvo {
             pos = meio;
-        } senão se v[meio] < alvo {
+        } senao se v[meio] < alvo {
             ini = meio + 1;
-        } senão {
+        } senao {
             fim = meio - 1;
         }
     }

@@ -5,7 +5,7 @@ A lista completa do que a versão atual faz. O [README](../README.md) tem o resu
 ## Linguagem
 
 - **Mensagens de erro com código, trecho, explicação e sugestão.** Cada erro tem um código fixo (`E2001`, `E3007`...) e `gandr explicar E2001` mostra a explicação longa, com exemplo do erro e da correção. São 189 códigos catalogados, entre erros, avisos e dicas.
-- **Níveis por disciplina.** Um arquivo com `#nível algoritmos1` recusa recursão, dicionários e funções anônimas, e diz em que disciplina cada um deles entra.
+- **Níveis por disciplina.** Um arquivo com `#nivel algoritmos1` recusa recursão, dicionários e funções anônimas, e diz em que disciplina cada um deles entra.
 - **Tipos com inferência local.** O aluno pode omitir os tipos no começo (`var x = 3`), e o compilador ainda encontra `"Idade: " + idade` antes de rodar. Há apelidos de tipo (`tipo Matriz = real[][]`), o tipo `nunca` para funções que não voltam e o literal de regex `r/[0-9]+/i`.
 - **Todos os erros de uma vez.** O parser se recupera de erros de sintaxe, e o verificador mostra todos os problemas do programa numa só execução.
 - **Erros de execução com linha e pilha de chamadas**, com dicas como "a última posição é 2, porque a contagem começa em 0".
@@ -13,7 +13,7 @@ A lista completa do que a versão atual faz. O [README](../README.md) tem o resu
 - **Números exatos.** `inteiroGrande` (literal `10g`, sem limite de tamanho; `longo` é apelido) e `decimal` (28 dígitos, para dinheiro: `0.1 + 0.2` dá exatamente `0.3`), que aceitam inteiros mas não se misturam com `real` sem uma conversão à vista.
 - **Tipos com tamanho de C#.** `int`, `long`, `short`, `byte`, `sbyte`, `ushort`, `uint`, `float` e `double` são apelidos de `inteiro` e `real` que conferem a faixa: `var cor: byte = 300;` não compila (E2105, como o CS0031 do C#), e um `byte` que passa de 255 ao rodar para o programa (E3026) mostrando o número que o C# guardaria em silêncio.
 - **Formato brasileiro onde importa.** `leia.real()` aceita `3,5` e `3.5`, e `formatar(x, casas: 2)` escreve `8,00`.
-- **Controle de fluxo completo.** `se` como valor, `escolha`, `enquanto`, `fazer ... enquanto`, `repita ... até`, `para de ... até ... passo`, `para cada`, `para` no estilo C, rótulos, `sustar` e `continua`, intervalos com passo (`10..1 passo -1`) e laços como valor (`sustar valor` com `senão`).
+- **Controle de fluxo completo.** `se` como valor, `escolha`, `enquanto`, `fazer ... enquanto`, `repita ... ate`, `para de ... ate ... passo`, `para cada`, `para` no estilo C, rótulos, `sustar` e `continua`, intervalos com passo (`10..1 passo -1`) e laços como valor (`sustar valor` com `senao`).
 - **Coleções de verdade.** Vetores, matrizes, dicionários, tuplas e intervalos, com fatias (`v[i:j:k]`), compreensões (`[x * x para cada x em v se x > 0]`), desestruturação de tupla, vetor (`var [a, ...resto] = v`) e registro (`var {nome} = p`) e atribuição múltipla.
 - **Funções** com parâmetros padrão, nomeados e variádicos (`...valores: real[]`), funções anônimas, fechamentos e recursão.
 - **Máquina virtual de bytecode** sem dependências externas, com superinstruções e caches inline que não mudam a contagem de passos, e **compilação nativa** das partes quentes: no `gandr executar`, as funções numéricas chamadas muitas vezes e os laços que dão muitas voltas viram código de máquina (Cranelift) com os mesmos resultados, erros e contadores do interpretador. Um laço de 10 milhões de iterações roda em cerca de 25 ms, umas 35 vezes mais rápido que o Python 3.13 e o dobro da velocidade do Java 21, e o `fibonacci` recursivo dos benchmarks em 14 ms, contra 130 ms no Python e 44 ms no Java (build de release, Linux x86-64, o Java contando subir a JVM). Por dentro, a máquina usa registradores nos laços numéricos e valores de 16 bytes; nos 11 programas de [`benchmarks/`](../benchmarks/RESULTADOS.md) o Gandr ganha do Python em 6 e do Java em 4 (`fibonacci`, os dois laços e `textos`); `--sem-nativo` roda tudo no interpretador e `gandr medir-desempenho` mede os programas de [`benchmarks/`](../benchmarks/RESULTADOS.md).
@@ -23,25 +23,25 @@ A lista completa do que a versão atual faz. O [README](../README.md) tem o resu
 ## Orientação a objetos, no nível `poo`
 
 - **Classes** com `novo`, construtores, `isto`, campos com valor inicial, membros `estático`, visibilidade `público`, `privado` e `protegido`, e propriedades com `obter` e `definir`.
-- **Herança** simples com `herda`, `super.construtor(...)` e `super.método(...)`, classes e métodos `abstrato` e `final`, e `@sobrescreve` obrigatório ao redefinir um método.
+- **Herança** simples com `herda`, `super.construtor(...)` e `super.metodo(...)`, classes e métodos `abstrato` e `final`, e `@sobrescreve` obrigatório ao redefinir um método.
 - **Interfaces** com métodos padrão, várias por classe e herança entre elas; o conflito entre dois métodos padrão com o mesmo nome é apontado e a classe decide.
-- **Mesclas** (`mescla`) para reaproveitar comportamento sem herança, e **extensões** (`extensão texto { ... }`) para acrescentar métodos a tipos que já existem.
-- **Genéricos** em classes, interfaces e funções, com restrições (`<T: Comparável<T>>`) e inferência dos argumentos de tipo.
+- **Mesclas** (`mescla`) para reaproveitar comportamento sem herança, e **extensões** (`extensao texto { ... }`) para acrescentar métodos a tipos que já existem.
+- **Genéricos** em classes, interfaces e funções, com restrições (`<T: Comparavel<T>>`) e inferência dos argumentos de tipo.
 - **Polimorfismo** com teste de tipo (`x é Gato`) que estreita a variável, e uma dica quando o método só existe numa classe filha.
-- **Operadores redefiníveis** (`+ - * / \ % ** == <`, `[]`, `[]=` e `chamar`), `paraTexto()` para a exibição e `Comparável<T>` para ordenar.
-- **Iteradores**: uma classe que implementa `Iterável<T>` ou `Iterador<T>` funciona em `para x em objeto`.
+- **Operadores redefiníveis** (`+ - * / \ % ** == <`, `[]`, `[]=` e `chamar`), `paraTexto()` para a exibição e `Comparavel<T>` para ordenar.
+- **Iteradores**: uma classe que implementa `Iteravel<T>` ou `Iterador<T>` funciona em `para x em objeto`.
 - **Registros** imutáveis com `.com(...)`, **enumerações** com dados e métodos, e `escolha` com casamento de padrões (guardas, alternativas, intervalos, tipos, tuplas, vetores com `...resto`, campos por nome, padrões aninhados) que avisa quando falta um caso.
 - **Opcionais** (`T?`) com `?.`, `??` e `!`, e estreitamento depois de `se x != nulo`.
-- **Exceções** com `tente`, `pegue` por tipo, `senão`, `finalmente` e `falhar`, a hierarquia `Erro`, `ErroDeValor`, `ErroDeÍndice` e outras com `mensagem`, `causa` e `pilha`, erros próprios por herança, e `tendo objeto como x { }`, que sempre chama `finalizar()`.
-- **Módulos**: `exportar`, `importar { a, b como c } de "arquivo"`, `importar tudo como m de "arquivo"`, reexportação com `exportar { x como y } de m`, declaração `módulo nome` e importação dinâmica `importar("nome")` no nível completo, com aviso de importação circular e de nome não exportado; biblioteca padrão com `matemática`, `aleatório`, `tempo`, `arquivos`, `sistema`, `formatos` (JSON, CSV, YAML e TOML), `estatística` (descritiva, correlação, regressão e distribuições), `rede` (cliente HTTP, TCP e servidor HTTP didático), `cripto` (hashes, HMAC, AES e cifras didáticas) e `brasil` (CPF, CNPJ alfanumérico, CEP, telefone, placas, boleto, extenso, estados, feriados e dias úteis), expressões regulares com motor próprio (`regex("padrão", "opções")` ou o literal `r/padrão/opções`) e textos medidos por grafemas.
-- **Dados, imagens e gráficos**: `dados` (tabela no estilo pandas, com CSV e JSON, filtros, ordenação, agrupamentos, junções, ausentes, `descrever` e tabela dinâmica), `imagens` (pixels e cores, Netpbm e PNG lidos e gravados com deflate próprio, filtros, convolução e desenho) e `gráfico` (tartaruga, tela 2D e gráficos de barras, linhas, dispersão, pizza e histograma), em SVG, PNG ou texto no terminal; no editor web, `mostrar()` desenha a figura na saída.
+- **Exceções** com `tente`, `pegue` por tipo, `senao`, `finalmente` e `falhar`, a hierarquia `Erro`, `ErroDeValor`, `ErroDeIndice` e outras com `mensagem`, `causa` e `pilha`, erros próprios por herança, e `tendo objeto como x { }`, que sempre chama `finalizar()`.
+- **Módulos**: `exportar`, `importar { a, b como c } de "arquivo"`, `importar tudo como m de "arquivo"`, reexportação com `exportar { x como y } de m`, declaração `módulo nome` e importação dinâmica `importar("nome")` no nível completo, com aviso de importação circular e de nome não exportado; biblioteca padrão com `matematica`, `aleatorio`, `tempo`, `arquivos`, `sistema`, `formatos` (JSON, CSV, YAML e TOML), `estatistica` (descritiva, correlação, regressão e distribuições), `rede` (cliente HTTP, TCP e servidor HTTP didático), `cripto` (hashes, HMAC, AES e cifras didáticas) e `brasil` (CPF, CNPJ alfanumérico, CEP, telefone, placas, boleto, extenso, estados, feriados e dias úteis), expressões regulares com motor próprio (`regex("padrão", "opções")` ou o literal `r/padrao/opcoes`) e textos medidos por grafemas.
+- **Dados, imagens e gráficos**: `dados` (tabela no estilo pandas, com CSV e JSON, filtros, ordenação, agrupamentos, junções, ausentes, `descrever` e tabela dinâmica), `imagens` (pixels e cores, Netpbm e PNG lidos e gravados com deflate próprio, filtros, convolução e desenho) e `grafico` (tartaruga, tela 2D e gráficos de barras, linhas, dispersão, pizza e histograma), em SVG, PNG ou texto no terminal; no editor web, `mostrar()` desenha a figura na saída.
 - **Decoradores** `@obsoleto`, `@memorizar`, `@pura` (o verificador recusa efeitos colaterais), `@complexidade("O(n)")` (mostrada na `ajuda`), `@limiteTempo("2s")` (vale no `gandr testar`) e anotações próprias, e **reflexão** com `refletir(objeto)`, que mostra classe, mãe, campos, métodos e decoradores.
 
 A pasta [`exemplos/poo`](../exemplos/poo) tem projetos completos (biblioteca, banco, zoológico e uma escola dividida em módulos), oito padrões de projeto (estratégia, observador, fábrica, decorador, singleton, adaptador, comando e método template) e um exemplo para cada princípio SOLID.
 
 ## Ensino: memória, complexidade, diagramas, editores
 
-- **Memória visível e volta no tempo.** `gandr executar --passo-a-passo` mostra, a cada linha, a pilha com as variáveis, as globais e os objetos do montão com setas, e deixa voltar e avançar. `gandr rastrear` escreve a explicação de cada passo em texto ("linha 5: a variável `i` passou de 2 para 3"), ou o rastro inteiro em JSON para editores. Dentro do programa, `memória()` escreve o estado atual e `pausar()` é um ponto de parada.
+- **Memória visível e volta no tempo.** `gandr executar --passo-a-passo` mostra, a cada linha, a pilha com as variáveis, as globais e os objetos do montão com setas, e deixa voltar e avançar. `gandr rastrear` escreve a explicação de cada passo em texto ("linha 5: a variável `i` passou de 2 para 3"), ou o rastro inteiro em JSON para editores. Dentro do programa, `memoria()` escreve o estado atual e `pausar()` é um ponto de parada.
 - **Medição de complexidade.** `medir { ... }` devolve comparações, trocas, atribuições, acessos, chamadas, alocações, passos e tempo do bloco; `contar operações(n) para n em [100, 1000, 10000] { ... }` escreve a tabela, um gráfico em texto e a ordem de crescimento estimada; `complexidade(f)` devolve só a estimativa.
 - **Diagramas a partir do código.** `gandr diagrama classes`, `fluxo` e `chamadas` geram diagrama de classes, fluxograma e árvore de recursão em Mermaid, SVG e, conforme o diagrama, PlantUML ou texto. Os 14 diagramas da UML 2.5 saem do código (classes, pacotes, componentes, estrutura composta, implantação, perfil, casos de uso, atividade, visão geral da interação) ou de uma execução (objetos, máquina de estados, sequência, comunicação, tempo), em SVG e JSON: `gandr diagrama sequencia banco.gandr sacar` desenha cada chamada de um saque, até a exceção. A aba Diagramas da IDE gera e edita os mesmos diagramas, com peças, ligações, inspetor e desfazer, e guarda cada um no projeto ([`docs/livro/23-diagramas.md`](livro/23-diagramas.md)).
 - **Testes embutidos.** O módulo `testes` traz `teste`, `grupo`, ganchos, testes parametrizados e afirmações com a diferença destacada ("na posição 2: esperava 5, veio 3"). `gandr testar` roda os arquivos `*.teste.gandr`, mede a cobertura de linhas, funções e ramos (LCOV) e gera TAP, JUnit e JSON.
@@ -55,14 +55,14 @@ A pasta [`exemplos/poo`](../exemplos/poo) tem projetos completos (biblioteca, ba
 
 ## Estruturas de Dados, pacotes e tradução
 
-- **Módulos `estruturas` e `algoritmos`.** A partir de `#nível estruturas`, `importar { Pilha, Fila } de estruturas` traz pilhas, filas, listas ligadas, heaps, árvores (de busca, AVL, rubro-negra, B), trie, tabelas hash, grafos e união-busca, e `importar tudo como alg de algoritmos` traz ordenações, buscas, BFS, DFS, caminhos mínimos, árvores geradoras, programação dinâmica e backtracking. Os dois são escritos em Gandr legível (`gandr fonte estruturas.Pilha`), com `@complexidade` em cada operação; `medir` conta o trabalho deles como o do código do aluno, e `alg.mostrarPassos(verdadeiro)` desenha cada passo. O curso em [`exemplos/estruturas`](../exemplos/estruturas) tem doze aulas.
-- **Desenhos das estruturas.** Uma classe marcada com `@visualizar(como: "lista")` (ou pilha, fila, deque, lista dupla, árvore, heap, tabela hash, grafo, união-busca, matriz) aparece desenhada: `desenhar(valor)` escreve caixas e setas em texto, `desenhar(valor, formato: "svg")` devolve o SVG, `destacar(v, "atual", nó)` e o método `destaques()` pintam elementos, e os desenhos entram em `memória()`, no passo a passo, no rastro JSON, no depurador e no painel Memória do editor web. Vetores, matrizes e dicionários também se desenham, e listas circulares não travam o desenho.
+- **Módulos `estruturas` e `algoritmos`.** A partir de `#nivel estruturas`, `importar { Pilha, Fila } de estruturas` traz pilhas, filas, listas ligadas, heaps, árvores (de busca, AVL, rubro-negra, B), trie, tabelas hash, grafos e união-busca, e `importar tudo como alg de algoritmos` traz ordenações, buscas, BFS, DFS, caminhos mínimos, árvores geradoras, programação dinâmica e backtracking. Os dois são escritos em Gandr legível (`gandr fonte estruturas.Pilha`), com `@complexidade` em cada operação; `medir` conta o trabalho deles como o do código do aluno, e `alg.mostrarPassos(verdadeiro)` desenha cada passo. O curso em [`exemplos/estruturas`](../exemplos/estruturas) tem doze aulas.
+- **Desenhos das estruturas.** Uma classe marcada com `@visualizar(como: "lista")` (ou pilha, fila, deque, lista dupla, árvore, heap, tabela hash, grafo, união-busca, matriz) aparece desenhada: `desenhar(valor)` escreve caixas e setas em texto, `desenhar(valor, formato: "svg")` devolve o SVG, `destacar(v, "atual", no)` e o método `destaques()` pintam elementos, e os desenhos entram em `memoria()`, no passo a passo, no rastro JSON, no depurador e no painel Memória do editor web. Vetores, matrizes e dicionários também se desenham, e listas circulares não travam o desenho.
 - **Pacotes.** O `pacote.toml` declara as dependências (versões semânticas, pastas ou repositórios Git), `gandr pacote instalar` resolve as versões com retrocesso e grava a `pacote.trava` com a soma SHA-256 de cada pacote, e o programa usa `importar { x } de "pacote"`. O registro é uma pasta ou um repositório Git de índice; publicar num registro remoto só prepara os arquivos do pedido de junção. Veja [`docs/pacotes.md`](pacotes.md).
 - **Tradução para Python, JavaScript e Java.** `gandr traduzir programa.gandr --para python` (ou `javascript`, ou `java`) gera código equivalente, com um módulo de apoio que tem a biblioteca do Gandr com os mesmos nomes; 316 dos 317 programas de conformidade traduzidos dão a mesma saída em Python e em JavaScript. No Java o código sai com tipos, classes, `record` e `enum`, e leva junto os módulos `estruturas` e `algoritmos`; 320 dos 321 programas traduzidos dão a mesma saída com `javac` e `java`. O editor web mostra a tradução no botão Ver em Python/JS.
 
 ## Para a turma: compilação, turmas, livro e mais editores
 
-- **Executável, C e bibliotecas nativas.** `gandr compilar programa.gandr` gera um executável autocontido (o runtime com o bytecode anexado), também para outro sistema com `--runtime`; `--para c` traduz um subconjunto (tipos básicos, controle de fluxo, funções, vetores e textos) para C legível, com uma função de C por função do Gandr; e blocos `externo "m" { função cos(x: real): real }` chamam a libc, a libm ou uma biblioteca sua sem libffi, só com permissão (`--permitir-ffi`). Guia em [`docs/compilacao.md`](compilacao.md).
+- **Executável, C e bibliotecas nativas.** `gandr compilar programa.gandr` gera um executável autocontido (o runtime com o bytecode anexado), também para outro sistema com `--runtime`; `--para c` traduz um subconjunto (tipos básicos, controle de fluxo, funções, vetores e textos) para C legível, com uma função de C por função do Gandr; e blocos `externo "m" { funcao cos(x: real): real }` chamam a libc, a libm ou uma biblioteca sua sem libffi, só com permissão (`--permitir-ffi`). Guia em [`docs/compilacao.md`](compilacao.md).
 - **Turmas do próprio Gandr.** `gandr turmas servir --config turmas.toml` abre a plataforma de turmas: professor e alunos entram com e-mail e senha (Argon2id, sessão em cookie `HttpOnly`, convites por link), com os dados num SQLite que não sai da faculdade. `gandr turmas professor` cria a primeira conta. O professor cria turmas, passa um código de 6 letras ou importa o CSV da secretaria e publica atividades: um exercício com prazo, nota máxima, limite de tentativas e desconto para entrega atrasada, ou uma prova com janela de horário. O aluno abre a atividade no editor web, clica em Entregar e o corretor dá a nota na hora, pelos testes ocultos. O painel da turma mostra as notas de cada aluno, onde a turma trava, dicas para quem travou, exercícios novos conferidos pelo corretor e provas com relatório de respostas parecidas ([`docs/painel-do-professor.md`](painel-do-professor.md)). Guia em [`docs/turmas.md`](turmas.md).
 - **Gandr em qualquer página.** Com o [`gandr-script.js`](../web/gandr-script.js), um `<script type="text/gandr">` numa página HTML roda no navegador e mostra a saída no lugar, com entrada, botão Executar e erros didáticos ([exemplo](../web/exemplos/script.html)).
 - **Livro-texto e banco de exercícios.** [`docs/livro`](livro/LEIA-ME.md) é um livro em português para as quatro disciplinas (Algoritmos 1 e 2, POO e Estruturas de Dados), com 29 capítulos e 8 apêndices; cada exemplo do livro roda nos testes, e `gandr livro` mostra e busca os capítulos no terminal. [`exercicios/`](../exercicios/LEIA-ME.md) tem 120 exercícios no formato do corretor, cada um com gabarito e respostas erradas típicas que os testes corrigem a cada mudança.
@@ -75,14 +75,14 @@ A pasta [`exemplos/poo`](../exemplos/poo) tem projetos completos (biblioteca, ba
 ### Funções, recursão e tuplas
 
 ```gandr
-#nível algoritmos2
+#nivel algoritmos2
 
-função fib(n: inteiro): inteiro {
+funcao fib(n: inteiro): inteiro {
     se n < 2 { retorna n; }
     retorna fib(n - 1) + fib(n - 2);
 }
 
-função dividir(a: inteiro, b: inteiro): (inteiro, inteiro) {
+funcao dividir(a: inteiro, b: inteiro): (inteiro, inteiro) {
     retorna (a / b, a % b);
 }
 
@@ -94,10 +94,10 @@ escreva(fib(20), quociente, resto);
 ### Dicionários e funções de ordem superior
 
 ```gandr
-#nível algoritmos2
+#nivel algoritmos2
 
 var frase = "o tempo perguntou ao tempo quanto tempo o tempo tem";
-var contagem: dicionário<texto, inteiro> = {:};
+var contagem: dicionario<texto, inteiro> = {:};
 para cada palavra em frase.dividir() {
     contagem[palavra] = contagem.obter(palavra, 0) + 1;
 }
@@ -159,7 +159,7 @@ erro[E3007]: posição 3 fora dos limites: o vetor tem 3 elementos (posições 0
   = saiba mais: gandr explicar E3007
 ```
 
-Há também avisos didáticos: variável declarada e nunca usada, nome que esconde outro, código que nunca será alcançado e um `para i de 5 até 1` que nunca executa, com a dica de usar `passo -1`. Um `se x = 5` vira erro com a sugestão de usar `==`.
+Há também avisos didáticos: variável declarada e nunca usada, nome que esconde outro, código que nunca será alcançado e um `para i de 5 ate 1` que nunca executa, com a dica de usar `passo -1`. Um `se x = 5` vira erro com a sugestão de usar `==`.
 
 ## O que cada fase entregou
 
@@ -169,7 +169,7 @@ A fase 2 trouxe a orientação a objetos inteira, que antes estava dividida com 
 
 A fase 3 trouxe as ferramentas de ensino e os editores; ao fim dela a suíte tinha 517 programas de conformidade e 373 testes em Rust. O critério de pronto do plano é um professor criar um exercício, distribuí-lo pelo editor web e corrigir 40 respostas com um comando: o exemplo em [`exemplos/exercicios/soma`](../exemplos/exercicios/soma) faz exatamente isso, e o guia [`docs/testes-e-corretor.md`](testes-e-corretor.md) mostra o caminho.
 
-A fase 4 trouxe a disciplina de Estruturas de Dados: os módulos `estruturas` e `algoritmos`, escritos em Gandr e com um curso de doze aulas em [`exemplos/estruturas`](../exemplos/estruturas); os desenhos das estruturas, que aparecem no terminal, no passo a passo e no editor web, e o passo a passo dos algoritmos (`algoritmos.mostrarPassos(verdadeiro)`) desenha cada troca ou visita; os módulos `rede`, `estatística`, `cripto`, `brasil`, `dados`, `imagens` e `gráfico`, cujas figuras saem no editor web pelo mesmo caminho dos desenhos; os pacotes; e a tradução para Python e JavaScript.
+A fase 4 trouxe a disciplina de Estruturas de Dados: os módulos `estruturas` e `algoritmos`, escritos em Gandr e com um curso de doze aulas em [`exemplos/estruturas`](../exemplos/estruturas); os desenhos das estruturas, que aparecem no terminal, no passo a passo e no editor web, e o passo a passo dos algoritmos (`algoritmos.mostrarPassos(verdadeiro)`) desenha cada troca ou visita; os módulos `rede`, `estatistica`, `cripto`, `brasil`, `dados`, `imagens` e `grafico`, cujas figuras saem no editor web pelo mesmo caminho dos desenhos; os pacotes; e a tradução para Python e JavaScript.
 
 A fase 5 levou o Gandr para fora do terminal do aluno: `gandr compilar` gera um executável autocontido (o runtime com o bytecode serializado anexado) e, com `--para c`, C legível para um subconjunto da linguagem; blocos `externo` chamam bibliotecas em C sem libffi, só com permissão; `gandr turmas servir` é a plataforma de turmas do próprio Gandr, com contas, atividades, notas e o painel do professor; `gandr similaridade` aponta respostas parecidas; há pacotes para mais seis editores, nove dialetos novos, uma máquina virtual de 1,2 a 3,7 vezes mais rápida nos programas de [`benchmarks/`](../benchmarks/RESULTADOS.md), o livro-texto em [`docs/livro`](livro/LEIA-ME.md), 120 exercícios em [`exercicios/`](../exercicios/LEIA-ME.md) e o pacote [`web`](../pacotes/web/LEIA-ME.md). Hoje a suíte tem 702 programas de conformidade (639 em Gandr e 63 nos dialetos), `cargo test --workspace` roda 618 testes em Rust (a suíte de conformidade inteira conta como um deles, e o livro roda os seus 319 exemplos num só teste), o editor web passa nas suas 453 verificações e roda 609 programas de conformidade pelo `.wasm`, o `gandr-script.js` passa nas suas 26, e o catálogo tem 189 códigos.
 

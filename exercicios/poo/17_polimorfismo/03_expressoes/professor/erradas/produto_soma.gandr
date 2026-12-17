@@ -63,11 +63,11 @@ classe Produto herda Expr {
     }
 }
 
-var símbolos = leia().dividir(" ");
+var simbolos = leia().dividir(" ");
 var pos = 0;
 
-função ler(): Expr {
-    var s = símbolos[pos];
+funcao ler(): Expr {
+    var s = simbolos[pos];
     pos += 1;
     se s == "+" {
         var a = ler();

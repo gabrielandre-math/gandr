@@ -76,9 +76,9 @@ const ESCRITAS_PELO_DESENHO: &[&str] = &[
     "ListaDuplamenteLigada",
     "ListaCircular",
     "Heap",
-    "ÁrvoreBinária",
-    "ÁrvoreBináriaDeBusca",
-    "ÁrvoreAVL",
+    "ArvoreBinaria",
+    "ArvoreBinariaDeBusca",
+    "ArvoreAVL",
 ];
 
 /// O montão de um retrato, com o texto curto das estruturas da biblioteca.

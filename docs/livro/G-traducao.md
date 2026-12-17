@@ -23,7 +23,7 @@ No editor web, o botão **Ver em Python/JS** faz o mesmo com o arquivo aberto.
 ## G.2 Um programa, quatro linguagens
 
 ```gandr
-função média(notas: real[]): real {
+funcao media(notas: real[]): real {
     var soma = 0.0;
     para cada n em notas {
         soma += n;
@@ -33,10 +33,10 @@ função média(notas: real[]): real {
 
 var turma = {"Ana": [8.5, 9.0], "Bia": [6.0, 7.5]};
 para cada (nome, notas) em turma {
-    var m = média(notas);
+    var m = media(notas);
     se m >= 7 {
         escreva("${nome}: ${m:.1} aprovada");
-    } senão {
+    } senao {
         escreva("${nome}: ${m:.1} em recuperação");
     }
 }
@@ -147,12 +147,12 @@ e põe o programa dentro de uma classe com `main`.
 | `const PI = 3.14` | `PI = 3.14` (por convenção) | `const PI = 3.14` | `final double PI = 3.14;` |
 | `escreva(a, b)` | `print(a, b)` | `console.log(a, b)` | `System.out.println(a + " " + b)` |
 | `leia()` | `input()` | `prompt()` no navegador | `new Scanner(System.in).nextLine()` |
-| `se ... senão se ... senão` | `if ... elif ... else` | `if ... else if ... else` | `if ... else if ... else` |
-| `e`, `ou`, `não` | `and`, `or`, `not` | `&&`, `\|\|`, `!` | `&&`, `\|\|`, `!` |
+| `se ... senao se ... senao` | `if ... elif ... else` | `if ... else if ... else` | `if ... else if ... else` |
+| `e`, `ou`, `nao` | `and`, `or`, `not` | `&&`, `\|\|`, `!` | `&&`, `\|\|`, `!` |
 | `enquanto c { }` | `while c:` | `while (c) { }` | `while (c) { }` |
-| `para i de 1 até n` | `for i in range(1, n + 1):` | `for (let i = 1; i <= n; i++)` | `for (long i = 1; i <= n; i++)` |
+| `para i de 1 ate n` | `for i in range(1, n + 1):` | `for (let i = 1; i <= n; i++)` | `for (long i = 1; i <= n; i++)` |
 | `para cada x em v` | `for x in v:` | `for (const x of v)` | `for (T x : v)` |
-| `função f(a: inteiro): inteiro` | `def f(a: int) -> int:` | `function f(a)` | `static long f(long a)` |
+| `funcao f(a: inteiro): inteiro` | `def f(a: int) -> int:` | `function f(a)` | `static long f(long a)` |
 | `retorna x` | `return x` | `return x` | `return x;` |
 | `[1, 2, 3]`, `v.adicionar(4)` | `[1, 2, 3]`, `v.append(4)` | `[1, 2, 3]`, `v.push(4)` | `new ArrayList<>(List.of(1L, 2L, 3L))`, `v.add(4L)` |
 | `{"a": 1}` | `{"a": 1}` | `new Map([["a", 1]])` | `new LinkedHashMap<>(Map.of("a", 1L))` |
@@ -295,10 +295,10 @@ antes de traduzir.
   no Python e no JavaScript. Com `--forçar`, cada uso vira um comentário e o resto é
   traduzido.
 - **Biblioteca no Java.** O `Gandr.java` leva junto os módulos `rede`,
-  `arquivos`, `sistema`, `tempo`, `estatística`, `cripto`, `brasil`, a
-  `matemática.fração`, o `formatos` inteiro (JSON, CSV, YAML e TOML) e o
+  `arquivos`, `sistema`, `tempo`, `estatistica`, `cripto`, `brasil`, a
+  `matematica.fracao`, o `formatos` inteiro (JSON, CSV, YAML e TOML) e o
   `dados` (tabela, série e agrupamento, com o mesmo desenho das tabelas), o
-  `imagens` (PNG e Netpbm, cores, filtros e desenho) e o `gráfico`
+  `imagens` (PNG e Netpbm, cores, filtros e desenho) e o `grafico`
   (tartaruga, tela e gráficos de dados, com o mesmo SVG, PNG e texto), com as
   mesmas mensagens de erro. No Python e no JavaScript esses módulos ainda dão
   E4002.

@@ -2,5 +2,5 @@ var v = [1, 2, 3];
 var i = 5;
 escreva(i < tamanho(v) e v[i] > 0);
 escreva(i >= tamanho(v) ou v[i] > 0);
-escreva(não (i == 5));
-escreva(verdadeiro e não falso);
+escreva(nao (i == 5));
+escreva(verdadeiro e nao falso);

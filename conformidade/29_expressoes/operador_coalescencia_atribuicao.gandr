@@ -6,7 +6,7 @@ nome ??= "Bia";
 escreva(nome);
 
 var chamadas = 0;
-função calcular(): inteiro {
+funcao calcular(): inteiro {
     chamadas += 1;
     retorna 42;
 }
@@ -14,7 +14,7 @@ var n: inteiro? = 7;
 n ??= calcular();
 escreva(n, chamadas);
 
-var cache: dicionário<texto, inteiro?> = {"x": nulo, "y": 2};
+var cache: dicionario<texto, inteiro?> = {"x": nulo, "y": 2};
 cache["x"] ??= 10;
 cache["y"] ??= 20;
 escreva(cache);

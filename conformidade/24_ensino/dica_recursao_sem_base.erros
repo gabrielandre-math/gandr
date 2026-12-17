@@ -1,7 +1,7 @@
 dica[D0006]: a recursão em `fatorial` não tem caso base
  --> dica_recursao_sem_base.gandr:2:17
   |
-1 | função fatorial(n: inteiro): inteiro {
+1 | funcao fatorial(n: inteiro): inteiro {
   |        -------- não há `se` que pare a recursão
 2 |     retorna n * fatorial(n - 1);
   |                 ^^^^^^^^^^^^^^^ chama a si mesma sempre

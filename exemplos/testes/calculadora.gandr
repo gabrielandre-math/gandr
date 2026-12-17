@@ -1,13 +1,13 @@
 // Módulo testado por calculadora.teste.gandr (rode: gandr testar exemplos/testes).
 
-exportar função fatorial(n: inteiro): inteiro {
+exportar funcao fatorial(n: inteiro): inteiro {
     se n <= 1 {
         retorna 1;
     }
     retorna n * fatorial(n - 1);
 }
 
-exportar função média(notas: real[]): real {
+exportar funcao media(notas: real[]): real {
     se notas.tamanho() == 0 {
         falhar novo ErroDeValor("não há notas para tirar a média");
     }
@@ -18,16 +18,16 @@ exportar função média(notas: real[]): real {
     retorna soma / notas.tamanho();
 }
 
-exportar função situação(nota: real): texto {
+exportar funcao situacao(nota: real): texto {
     se nota >= 7.0 {
         retorna "aprovado";
-    } senão se nota >= 5.0 {
+    } senao se nota >= 5.0 {
         retorna "recuperação";
     }
     retorna "reprovado";
 }
 
-exportar função pares(v: inteiro[]): inteiro[] {
+exportar funcao pares(v: inteiro[]): inteiro[] {
     var r: inteiro[] = [];
     para cada x em v {
         se x % 2 == 0 {

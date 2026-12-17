@@ -1,11 +1,11 @@
-função éPar(n: inteiro): lógico {
+funcao ePar(n: inteiro): logico {
     retorna n % 2 == 0;
 }
 
 var n = leia.inteiro();
 var pares = 0;
-para i de 1 até n {
-    se éPar(leia.inteiro()) {
+para i de 1 ate n {
+    se ePar(leia.inteiro()) {
         pares += 1;
     }
 }

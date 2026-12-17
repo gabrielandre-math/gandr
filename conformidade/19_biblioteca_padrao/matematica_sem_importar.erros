@@ -1,9 +1,9 @@
-erro[E2039]: o módulo `matemática` precisa ser importado
+erro[E2039]: o módulo `matematica` precisa ser importado
  --> matematica_sem_importar.gandr:1:9
   |
-1 | escreva(matemática.raiz(9));
+1 | escreva(matematica.raiz(9));
   |         ^^^^^^^^^^ módulo não importado
   |
-  = sugestão: escreva `importar matemática` no começo do arquivo
+  = sugestão: escreva `importar matematica` no começo do arquivo
   = saiba mais: gandr explicar E2039
 

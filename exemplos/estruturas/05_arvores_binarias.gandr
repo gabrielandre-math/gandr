@@ -1,22 +1,22 @@
-#nível estruturas
+#nivel estruturas
 // Aula 5: árvores binárias.
 // Cada nó tem até dois filhos. Os percursos visitam os nós em ordens
 // diferentes; a altura conta os níveis.
-importar { ÁrvoreBinária, NóBinário } de estruturas;
+importar { ArvoreBinaria, NoBinario } de estruturas;
 
-var a = novo ÁrvoreBinária<texto>();
+var a = novo ArvoreBinaria<texto>();
 para x em ["+", "*", "-", "2", "3", "7", "1"] { a.inserir(x); }
 escreva(a);
 desenhar(a);
 escreva("pré-ordem:", a.preOrdem());
 escreva("em ordem:", a.emOrdem());
-escreva("pós-ordem:", a.pósOrdem());
+escreva("pós-ordem:", a.posOrdem());
 escreva("em largura:", a.emLargura());
 escreva("altura:", a.altura(), "| folhas:", a.folhas());
 
 // percorrer a árvore à mão, pelos campos `raiz`, `esquerda` e `direita`
-função contar(nó: NóBinário<texto>?): inteiro {
-    se nó == nulo { retorna 0; }
-    retorna 1 + contar(nó!.esquerda) + contar(nó!.direita);
+funcao contar(no: NoBinario<texto>?): inteiro {
+    se no == nulo { retorna 0; }
+    retorna 1 + contar(no!.esquerda) + contar(no!.direita);
 }
 escreva("nós:", contar(a.raiz));

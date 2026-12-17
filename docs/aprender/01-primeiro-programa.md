@@ -74,10 +74,10 @@ escreva(3 * 4);   // largura vezes altura
 
 ## Acentos são opcionais
 
-As palavras do gandr. têm acento, como em `função`, `senão` e `até`, mas a
+As palavras do gandr. têm acento, como em `funcao`, `senao` e `ate`, mas a
 forma sem acento e sem cedilha também vale: `funcao`, `senao`, `ate`,
 `faca`. Os nomes da biblioteca seguem a mesma regra (`maiusculo()` e
-`maiúsculo()` são o mesmo método). As duas formas podem se misturar no mesmo
+`maiusculo()` são o mesmo método). As duas formas podem se misturar no mesmo
 arquivo, e o formatador não troca uma pela outra.
 
 ```gandr
@@ -98,7 +98,7 @@ Texto precisa de aspas. Sem elas, o gandr. procura uma variável com aquele
 nome e avisa que ela não existe:
 
 ```gandr erro
-escreva(Olá);
+escreva(Ola);
 ```
 
 ```erro

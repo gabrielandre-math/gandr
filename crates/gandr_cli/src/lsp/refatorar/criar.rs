@@ -153,11 +153,11 @@ fn retorno_pelo_uso(c: &Ctx, p: &[No], e: &Expr) -> Option<String> {
             InstrK::Var {
                 anotacao: Some(t), ..
             } => Some(c.trecho(t.span()).to_string()),
-            InstrK::Se { .. } | InstrK::Enquanto { .. } => Some("lógico".into()),
+            InstrK::Se { .. } | InstrK::Enquanto { .. } => Some("logico".into()),
             _ => qualquer(),
         },
         No::E(x) => match &x.tipo {
-            ExprK::Logica(..) | ExprK::Unaria(OpUn::Nao, _) => Some("lógico".into()),
+            ExprK::Logica(..) | ExprK::Unaria(OpUn::Nao, _) => Some("logico".into()),
             ExprK::Interpolacao(_) => Some("texto".into()),
             ExprK::Binaria(op, a, b) if !matches!(op, OpBin::Coalescencia) => {
                 let outro = if a.span == e.span { b } else { a };

@@ -4,7 +4,7 @@ erro[E2050]: matriz (vetor de vetores) não faz parte de Algoritmos 1
 3 | var m = [[1, 2], [3, 4]];
   |         ^^^^^^^^^^^^^^^^ recurso de Algoritmos 2
   |
-  = explicação: o arquivo declara `#nível algoritmos1`; matriz (vetor de vetores) existe no Gandr e faz parte de Algoritmos 2
+  = explicação: o arquivo declara `#nivel algoritmos1`; matriz (vetor de vetores) existe no Gandr e faz parte de Algoritmos 2
   = saiba mais: gandr explicar E2050
 
 erro[E2050]: função anônima não faz parte de Algoritmos 1
@@ -13,6 +13,6 @@ erro[E2050]: função anônima não faz parte de Algoritmos 1
 4 | var dobro = (x: inteiro) => x * 2;
   |             ^^^^^^^^^^^^^^^^^^^^^ recurso de Algoritmos 2
   |
-  = explicação: o arquivo declara `#nível algoritmos1`; função anônima existe no Gandr e faz parte de Algoritmos 2
+  = explicação: o arquivo declara `#nivel algoritmos1`; função anônima existe no Gandr e faz parte de Algoritmos 2
   = saiba mais: gandr explicar E2050
 

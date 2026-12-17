@@ -1,7 +1,7 @@
 aviso[W0103]: o laço não executa nenhuma vez
  --> 021_para_de_ate.gandr:9:11
   |
-9 | para i de 5 até 1 {
+9 | para i de 5 ate 1 {
   |           ^^^^^^^ 5 é maior que 1 e o passo é 1
   |
   = sugestão: para contar para baixo, escreva `passo -1`

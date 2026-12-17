@@ -180,6 +180,11 @@ pub fn ordinal(nome: &str) -> Option<usize> {
     ORDINAIS.iter().position(|o| *o == n)
 }
 
+/// O mesmo nome, com ou sem acento (`parametro` e `parâmetro`).
+pub fn mesmo_nome(a: &str, b: &str) -> bool {
+    a == b || ((!a.is_ascii() || !b.is_ascii()) && sem_acentos(a) == sem_acentos(b))
+}
+
 /// Remove acentos de letras latinas comuns, para comparar `media` com `média`.
 pub fn sem_acentos(texto: &str) -> String {
     texto
@@ -233,15 +238,15 @@ pub const CLASSES_ERRO: &[(&str, &str)] = &[
     ("Erro", ""),
     ("ErroDeValor", "Erro"),
     ("ErroDeTipo", "Erro"),
-    ("ErroDeÍndice", "Erro"),
+    ("ErroDeIndice", "Erro"),
     ("ErroDeChave", "Erro"),
-    ("ErroDeConversão", "Erro"),
-    ("ErroAritmético", "Erro"),
+    ("ErroDeConversao", "Erro"),
+    ("ErroAritmetico", "Erro"),
     ("ErroDeNulo", "Erro"),
     ("ErroDeArquivo", "Erro"),
-    ("ErroDeAsserção", "Erro"),
+    ("ErroDeAssercao", "Erro"),
     ("ErroDeEstouroDePilha", "Erro"),
-    ("ErroNãoImplementado", "Erro"),
+    ("ErroNaoImplementado", "Erro"),
 ];
 
 /// Campos de todo objeto de erro, nesta ordem.
@@ -249,7 +254,7 @@ pub const CAMPOS_ERRO: &[&str] = &["mensagem", "causa", "pilha"];
 
 /// Interfaces e registros embutidos, que vêm logo depois das classes de erro
 /// entre as globais (a mesma ordem no verificador e na máquina virtual).
-pub const CLASSES_EXTRAS: &[&str] = &["Comparável", "Iterador", "Iterável", "Reflexão", "Medição"];
+pub const CLASSES_EXTRAS: &[&str] = &["Comparavel", "Iterador", "Iteravel", "Reflexao", "Medicao"];
 
 /// Campos do registro `Reflexão` devolvido por `refletir`, nesta ordem.
 pub const CAMPOS_REFLEXAO: &[&str] = &[
@@ -257,7 +262,7 @@ pub const CAMPOS_REFLEXAO: &[&str] = &[
     "tipo",
     "pai",
     "campos",
-    "métodos",
+    "metodos",
     "decoradores",
     "decoradoresDe",
 ];
@@ -265,12 +270,12 @@ pub const CAMPOS_REFLEXAO: &[&str] = &[
 /// Campos do registro `Medição` devolvido por `medir { }`, nesta ordem.
 /// Todos são inteiros, menos `tempo` (milissegundos, real).
 pub const CAMPOS_MEDICAO: &[&str] = &[
-    "comparações",
+    "comparacoes",
     "trocas",
-    "atribuições",
+    "atribuicoes",
     "acessos",
     "chamadas",
-    "alocações",
+    "alocacoes",
     "passos",
     "tempo",
 ];

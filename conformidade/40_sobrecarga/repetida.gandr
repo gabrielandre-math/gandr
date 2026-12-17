@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 classe Ponto {
     x: real = 0.0;
     construtor(x: real) {

@@ -8,9 +8,9 @@ escolha op {
     caso "/": {
         se b == 0 {
             escreva("divisão por zero");
-        } senão {
+        } senao {
             escreva(a / b);
         }
     }
-    padrão: escreva("operador inválido");
+    padrao: escreva("operador inválido");
 }

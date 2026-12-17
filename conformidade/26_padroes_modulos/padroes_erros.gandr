@@ -1,13 +1,13 @@
 // padrões que não combinam com o valor
-enumeração Forma {
-    Círculo(raio: real)
-    Retângulo(largura: real, altura: real)
+enumeracao Forma {
+    Circulo(raio: real)
+    Retangulo(largura: real, altura: real)
 }
 registro Par { a: inteiro, b: inteiro; }
 
-var f = Forma.Círculo(1.0);
+var f = Forma.Circulo(1.0);
 escolha f {
-    caso Retângulo(l):
+    caso Retangulo(l):
         escreva(l);
     caso Triangulo(x):
         escreva(x);

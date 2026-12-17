@@ -1,5 +1,5 @@
-#nível poo
-função infinita(n: inteiro): inteiro { retorna infinita(n + 1); }
+#nivel poo
+funcao infinita(n: inteiro): inteiro { retorna infinita(n + 1); }
 tente {
     infinita(0);
 } pegue (erro: ErroDeEstouroDePilha) {

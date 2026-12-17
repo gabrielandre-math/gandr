@@ -1,8 +1,8 @@
 // espera: saída diferente da esperada, na linha 1: esperava "não", veio "sim"
-classe Nó {
+classe No {
     valor: inteiro;
-    esquerda: Nó? = nulo;
-    direita: Nó? = nulo;
+    esquerda: No? = nulo;
+    direita: No? = nulo;
 
     construtor(valor: inteiro) {
         isto.valor = valor;
@@ -10,49 +10,49 @@ classe Nó {
 }
 
 classe Leitor {
-    privado símbolos: texto[];
+    privado simbolos: texto[];
     privado pos: inteiro = 0;
 
     construtor(linha: texto) {
-        isto.símbolos = linha.dividir(" ");
+        isto.simbolos = linha.dividir(" ");
     }
 
-    árvore(): Nó? {
-        var s = isto.símbolos[isto.pos];
+    arvore(): No? {
+        var s = isto.simbolos[isto.pos];
         isto.pos += 1;
         se s == "." {
             retorna nulo;
         }
-        var nó = novo Nó(inteiro(s));
-        nó.esquerda = isto.árvore();
-        nó.direita = isto.árvore();
-        retorna nó;
+        var no = novo No(inteiro(s));
+        no.esquerda = isto.arvore();
+        no.direita = isto.arvore();
+        retorna no;
     }
 }
 
-função éBusca(n: Nó?, mínimo: inteiro, máximo: inteiro): lógico {
-    se var nó = n {
-        se nó.valor <= mínimo ou nó.valor >= máximo {
+funcao eBusca(n: No?, minimo: inteiro, maximo: inteiro): logico {
+    se var no = n {
+        se no.valor <= minimo ou no.valor >= maximo {
             retorna falso;
         }
-        se var e1 = nó.esquerda {
-            se e1.valor >= nó.valor {
+        se var e1 = no.esquerda {
+            se e1.valor >= no.valor {
                 retorna falso;
             }
         }
-        se var d1 = nó.direita {
-            se d1.valor <= nó.valor {
+        se var d1 = no.direita {
+            se d1.valor <= no.valor {
                 retorna falso;
             }
         }
-        retorna éBusca(nó.esquerda, mínimo, máximo) e éBusca(nó.direita, mínimo, máximo);
+        retorna eBusca(no.esquerda, minimo, maximo) e eBusca(no.direita, minimo, maximo);
     }
     retorna verdadeiro;
 }
 
 var linha = leia();
 enquanto linha != "fim" {
-    var árvore = novo Leitor(linha).árvore();
-    escreva(se éBusca(árvore, -1000000000, 1000000000) { "sim" } senão { "não" });
+    var arvore = novo Leitor(linha).arvore();
+    escreva(se eBusca(arvore, -1000000000, 1000000000) { "sim" } senao { "não" });
     linha = leia();
 }

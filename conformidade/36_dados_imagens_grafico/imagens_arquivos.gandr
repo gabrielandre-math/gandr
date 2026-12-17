@@ -3,7 +3,7 @@ importar imagens;
 importar arquivos;
 
 var img = imagens.Imagem(5, 4, "azul");
-img.retângulo(1, 1, 3, 2, (255, 200, 0, 128), verdadeiro);
+img.retangulo(1, 1, 3, 2, (255, 200, 0, 128), verdadeiro);
 img.definir(4, 3, "transparente");
 
 img.salvar("figura.png");

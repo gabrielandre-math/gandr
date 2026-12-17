@@ -1,9 +1,9 @@
-função aplicarDuasVezes(f: (inteiro) => inteiro, x: inteiro): inteiro {
+funcao aplicarDuasVezes(f: (inteiro) => inteiro, x: inteiro): inteiro {
     retorna f(f(x));
 }
 escreva(aplicarDuasVezes(x => x * 3, 2));
-var números = [5, 2, 8, 1, 9, 3];
-escreva(filtrar(números, n => n > 4));
-escreva(reduzir(números, (acc, n) => acc + n, 0));
-escreva(algum(números, n => n > 8), todos(números, n => n > 0));
-escreva(números.mapear(n => n % 2 == 0));
+var numeros = [5, 2, 8, 1, 9, 3];
+escreva(filtrar(numeros, n => n > 4));
+escreva(reduzir(numeros, (acc, n) => acc + n, 0));
+escreva(algum(numeros, n => n > 8), todos(numeros, n => n > 0));
+escreva(numeros.mapear(n => n % 2 == 0));

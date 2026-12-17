@@ -1,7 +1,7 @@
-#nível poo
-função c() { falhar novo ErroDeValor("no fundo"); }
-função b() { c(); }
-função a() { b(); }
+#nivel poo
+funcao c() { falhar novo ErroDeValor("no fundo"); }
+funcao b() { c(); }
+funcao a() { b(); }
 tente {
     a();
 } pegue (erro: ErroDeValor) {

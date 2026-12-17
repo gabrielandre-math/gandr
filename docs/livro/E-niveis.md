@@ -1,6 +1,6 @@
 # Apêndice E. Níveis por disciplina
 
-> **Objetivos.** Entender a diretiva `#nível`; saber o que cada nível libera;
+> **Objetivos.** Entender a diretiva `#nivel`; saber o que cada nível libera;
 > e, para o professor, criar níveis próprios para uma turma.
 
 ## E.1 Para que servem
@@ -8,12 +8,12 @@
 Uma linguagem completa tem recursos que o estudante de primeiro período ainda
 não viu e que, usados sem entender, atrapalham mais do que ajudam: uma
 função anônima copiada da internet, uma classe numa lista de laços. A
-diretiva `#nível`, na primeira linha do arquivo, diz até onde o programa pode
+diretiva `#nivel`, na primeira linha do arquivo, diz até onde o programa pode
 ir. O compilador **não esconde** o recurso: diz que ele existe e em que
 disciplina será visto.
 
 ```gandr erro
-#nível algoritmos1
+#nivel algoritmos1
 var v = [3, 1, 2];
 escreva(v.mapear(x => x * 2));
 ```
@@ -25,7 +25,7 @@ erro[E2050]: função anônima não faz parte de Algoritmos 1
 3 | escreva(v.mapear(x => x * 2));
   |                  ^^^^^^^^^^ recurso de Algoritmos 2
   |
-  = explicação: o arquivo declara `#nível algoritmos1`; função anônima existe no Gandr e faz parte de Algoritmos 2
+  = explicação: o arquivo declara `#nivel algoritmos1`; função anônima existe no Gandr e faz parte de Algoritmos 2
   = saiba mais: gandr explicar E2050
 
 1 erro encontrado; o programa não foi executado.
@@ -52,8 +52,8 @@ As quatro partes deste livro seguem a mesma divisão: Algoritmos 1 (capítulos
 Recursão é de Algoritmos 2:
 
 ```gandr erro
-#nível algoritmos1
-função soma(n: inteiro): inteiro {
+#nivel algoritmos1
+funcao soma(n: inteiro): inteiro {
     se n == 0 {
         retorna 0;
     }
@@ -70,7 +70,7 @@ erro[E2050]: recursão não faz parte de Algoritmos 1
 6 |     retorna n + soma(n - 1);
   |                 ^^^^ recurso de Algoritmos 2
   |
-  = explicação: o arquivo declara `#nível algoritmos1`; recursão existe no Gandr e faz parte de Algoritmos 2
+  = explicação: o arquivo declara `#nivel algoritmos1`; recursão existe no Gandr e faz parte de Algoritmos 2
   = saiba mais: gandr explicar E2050
 
 1 erro encontrado; o programa não foi executado.
@@ -79,7 +79,7 @@ erro[E2050]: recursão não faz parte de Algoritmos 1
 Texto avançado também:
 
 ```gandr erro
-#nível algoritmos1
+#nivel algoritmos1
 var s = "maçã,banana,uva";
 escreva(s.dividir(","));
 ```
@@ -91,7 +91,7 @@ erro[E2050]: o método de texto `dividir` não faz parte de Algoritmos 1
 3 | escreva(s.dividir(","));
   |           ^^^^^^^ recurso de Algoritmos 2
   |
-  = explicação: o arquivo declara `#nível algoritmos1`; o método de texto `dividir` existe no Gandr e faz parte de Algoritmos 2
+  = explicação: o arquivo declara `#nivel algoritmos1`; o método de texto `dividir` existe no Gandr e faz parte de Algoritmos 2
   = saiba mais: gandr explicar E2050
 
 1 erro encontrado; o programa não foi executado.
@@ -100,7 +100,7 @@ erro[E2050]: o método de texto `dividir` não faz parte de Algoritmos 1
 Classes são de POO:
 
 ```gandr erro
-#nível algoritmos2
+#nivel algoritmos2
 classe Ponto {
     x: inteiro = 0;
     y: inteiro = 0;
@@ -117,7 +117,7 @@ erro[E2050]: classe não faz parte de Algoritmos 2
 2 | classe Ponto {
   |        ^^^^^ recurso de Programação Orientada a Objetos
   |
-  = explicação: o arquivo declara `#nível algoritmos2`; classe existe no Gandr e faz parte de Programação Orientada a Objetos
+  = explicação: o arquivo declara `#nivel algoritmos2`; classe existe no Gandr e faz parte de Programação Orientada a Objetos
   = saiba mais: gandr explicar E2050
 
 erro[E2050]: `novo` não faz parte de Algoritmos 2
@@ -126,7 +126,7 @@ erro[E2050]: `novo` não faz parte de Algoritmos 2
 7 | var p = novo Ponto();
   |              ^^^^^ recurso de Programação Orientada a Objetos
   |
-  = explicação: o arquivo declara `#nível algoritmos2`; `novo` existe no Gandr e faz parte de Programação Orientada a Objetos
+  = explicação: o arquivo declara `#nivel algoritmos2`; `novo` existe no Gandr e faz parte de Programação Orientada a Objetos
   = saiba mais: gandr explicar E2050
 
 2 erros encontrados; o programa não foi executado.
@@ -136,8 +136,8 @@ A partir de `poo`, parâmetros precisam do tipo escrito, como a disciplina
 cobra:
 
 ```gandr erro
-#nível poo
-função dobro(n) {
+#nivel poo
+funcao dobro(n) {
     retorna n * 2;
 }
 
@@ -148,7 +148,7 @@ escreva(dobro(4));
 erro[E2013]: o parâmetro `n` precisa de tipo
  --> programa.gandr:2:14
   |
-2 | função dobro(n) {
+2 | funcao dobro(n) {
   |              ^ sem tipo
   |
   = explicação: a partir do nível poo, parâmetros sempre têm o tipo escrito
@@ -162,7 +162,7 @@ E os módulos de estruturas prontas só entram em Estruturas de Dados, para que
 o aluno escreva a sua própria pilha antes de usar a da biblioteca:
 
 ```gandr erro
-#nível poo
+#nivel poo
 importar { Pilha } de estruturas;
 
 var p = novo Pilha<inteiro>();
@@ -177,8 +177,8 @@ erro[E2050]: o módulo `estruturas` não faz parte de Programação Orientada a 
 2 | importar { Pilha } de estruturas;
   |                       ^^^^^^^^^^ recurso de Estruturas de Dados
   |
-  = explicação: o arquivo declara `#nível poo`; o módulo `estruturas` existe no Gandr e entra na disciplina de Estruturas de Dados, depois que a turma já implementou essas estruturas à mão
-  = sugestão: escreva a sua própria classe (é o exercício deste nível) ou declare `#nível estruturas` no topo do arquivo
+  = explicação: o arquivo declara `#nivel poo`; o módulo `estruturas` existe no Gandr e entra na disciplina de Estruturas de Dados, depois que a turma já implementou essas estruturas à mão
+  = sugestão: escreva a sua própria classe (é o exercício deste nível) ou declare `#nivel estruturas` no topo do arquivo
   = saiba mais: gandr explicar E2050
 
 1 erro encontrado; o programa não foi executado.
@@ -187,7 +187,7 @@ erro[E2050]: o módulo `estruturas` não faz parte de Programação Orientada a 
 O mesmo programa, no nível certo:
 
 ```gandr
-#nível estruturas
+#nivel estruturas
 importar { Pilha } de estruturas;
 
 var p = novo Pilha<inteiro>();
@@ -221,11 +221,11 @@ descricao = "Algoritmos 1 com recursão liberada."
 permitidos = ["recursão"]
 ```
 
-- `nivel` vale para os programas que não declaram `#nível`.
+- `nivel` vale para os programas que não declaram `#nivel`.
 - Cada nível próprio parte de uma `base`, libera recursos em `permitidos`
   (com os nomes das mensagens E2050, como `"recursão"`) e recusa funções e
   métodos em `proibidos` (erro E2150).
-- O programa escolhe com `#nível sem-ordenar`, e `gandr executar --nível
+- O programa escolhe com `#nivel sem-ordenar`, e `gandr executar --nível
   sem-ordenar programa.gandr` impõe o nível a todos os arquivos.
 
 O verificador, o servidor de linguagem do editor, o depurador e o corretor
@@ -234,7 +234,7 @@ as respostas (apêndice F).
 
 ## Resumo
 
-- `#nível` limita a linguagem ao que a disciplina já viu, sem esconder o que
+- `#nivel` limita a linguagem ao que a disciplina já viu, sem esconder o que
   existe.
 - `algoritmos1`, `algoritmos2`, `poo`, `estruturas` e `completo` são
   cumulativos.

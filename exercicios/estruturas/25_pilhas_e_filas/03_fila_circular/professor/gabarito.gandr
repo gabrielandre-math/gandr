@@ -1,28 +1,28 @@
 classe FilaCircular {
     privado dados: inteiro[];
-    privado início: inteiro = 0;
+    privado inicio: inteiro = 0;
     privado quantidade: inteiro = 0;
 
     construtor(capacidade: inteiro) {
         isto.dados = vetor(capacidade, 0);
     }
 
-    entrar(x: inteiro): lógico {
+    entrar(x: inteiro): logico {
         se isto.quantidade == tamanho(isto.dados) {
             retorna falso;
         }
-        isto.dados[(isto.início + isto.quantidade) % tamanho(isto.dados)] = x;
+        isto.dados[(isto.inicio + isto.quantidade) % tamanho(isto.dados)] = x;
         isto.quantidade += 1;
         retorna verdadeiro;
     }
 
-    vazia(): lógico {
+    vazia(): logico {
         retorna isto.quantidade == 0;
     }
 
     sair(): inteiro {
-        var x = isto.dados[isto.início];
-        isto.início = (isto.início + 1) % tamanho(isto.dados);
+        var x = isto.dados[isto.inicio];
+        isto.inicio = (isto.inicio + 1) % tamanho(isto.dados);
         isto.quantidade -= 1;
         retorna x;
     }
@@ -30,7 +30,7 @@ classe FilaCircular {
     paraTexto(): texto {
         var partes: texto[] = [];
         para i em 0..isto.quantidade {
-            partes.adicionar(texto(isto.dados[(isto.início + i) % tamanho(isto.dados)]));
+            partes.adicionar(texto(isto.dados[(isto.inicio + i) % tamanho(isto.dados)]));
         }
         retorna partes.juntar(" ");
     }
@@ -41,14 +41,14 @@ var linha = leia();
 enquanto linha != "fim" {
     var p = linha.dividir(" ");
     se p[0] == "entra" {
-        se não f.entrar(inteiro(p[1])) {
+        se nao f.entrar(inteiro(p[1])) {
             escreva("cheia");
         }
-    } senão se f.vazia() {
+    } senao se f.vazia() {
         escreva("vazia");
-    } senão se p[0] == "sai" {
+    } senao se p[0] == "sai" {
         escreva(f.sair());
-    } senão {
+    } senao {
         escreva(f);
     }
     linha = leia();

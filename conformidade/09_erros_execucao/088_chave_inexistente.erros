@@ -4,6 +4,6 @@ erro[E3008]: a chave "uva" não existe no dicionário
 2 | escreva(estoque["uva"]);
   |         ^^^^^^^^^^^^^^ o erro aconteceu aqui
   |
-  = sugestão: confira antes com `chave em d`, ou use `d.obter(chave, padrão)`
+  = sugestão: confira antes com `chave em d`, ou use `d.obter(chave, padrao)`
   = saiba mais: gandr explicar E3008
 

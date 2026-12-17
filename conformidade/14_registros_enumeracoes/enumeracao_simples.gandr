@@ -1,5 +1,5 @@
-#nível poo
-enumeração Dia { Segunda, Terça, Quarta, Quinta, Sexta, Sábado, Domingo }
+#nivel poo
+enumeracao Dia { Segunda, Terca, Quarta, Quinta, Sexta, Sabado, Domingo }
 var d = Dia.Quarta;
 escreva(d);
 escreva(d == Dia.Quarta);

@@ -1,20 +1,20 @@
-erro[E2104]: nenhuma versão de `área` recebe (texto)
+erro[E2104]: nenhuma versão de `area` recebe (texto)
   --> nenhuma_versao.gandr:10:22
    |
-10 | escreva(novo Forma().área("grande"));
+10 | escreva(novo Forma().area("grande"));
    |                      ^^^^ argumentos sem versão
    |
-   = nota: versões: área(), área(escala: real)
+   = nota: versões: area(), area(escala: real)
    = sugestão: confira a quantidade e os tipos dos argumentos
    = saiba mais: gandr explicar E2104
 
-erro[E2104]: nenhuma versão de `área` recebe (real, real)
+erro[E2104]: nenhuma versão de `area` recebe (real, real)
   --> nenhuma_versao.gandr:11:22
    |
-11 | escreva(novo Forma().área(1.0, 2.0));
+11 | escreva(novo Forma().area(1.0, 2.0));
    |                      ^^^^ argumentos sem versão
    |
-   = nota: versões: área(), área(escala: real)
+   = nota: versões: area(), area(escala: real)
    = sugestão: confira a quantidade e os tipos dos argumentos
    = saiba mais: gandr explicar E2104
 

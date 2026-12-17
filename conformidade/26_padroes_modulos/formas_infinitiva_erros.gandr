@@ -1,9 +1,9 @@
 #formas infinitiva
-função dobro(x: inteiro): inteiro {
+funcao dobro(x: inteiro): inteiro {
     retorna x * 2;
 }
 
 escolha dobro(4) {
     caso 2: escreva("dois");
-    padrão: escreva("outro");
+    padrao: escreva("outro");
 }

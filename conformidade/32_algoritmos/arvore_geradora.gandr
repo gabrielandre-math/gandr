@@ -1,4 +1,4 @@
-#nível estruturas
+#nivel estruturas
 // Prim e Kruskal chegam ao mesmo peso total por caminhos diferentes.
 importar { Grafo } de estruturas;
 importar tudo como alg de algoritmos;

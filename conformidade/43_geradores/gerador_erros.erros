@@ -1,11 +1,11 @@
-erro[E2213]: `a` tem `produzir`, então devolve `Iterável<T>`, não inteiro
+erro[E2213]: `a` tem `produzir`, então devolve `Iteravel<T>`, não inteiro
  --> gerador_erros.gandr:2:13
   |
-2 | função a(): inteiro {
+2 | funcao a(): inteiro {
   |             ^^^^^^^ tipo de retorno de um gerador
   |
   = explicação: uma função com `produzir` entrega os itens um de cada vez para quem a percorre com `para cada`
-  = sugestão: declare o retorno como `Iterável<inteiro>` (com o tipo dos itens)
+  = sugestão: declare o retorno como `Iteravel<inteiro>` (com o tipo dos itens)
   = saiba mais: gandr explicar E2213
 
 erro[E2004]: o gerador `b` produz texto, mas este valor é inteiro

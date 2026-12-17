@@ -1,9 +1,9 @@
-ÁrvoreBináriaDeBusca(50(30(20, 40), 70(60, 80))) 7 3
+ArvoreBinariaDeBusca(50(30(20, 40), 70(60, 80))) 7 3
 [20, 30, 40, 50, 60, 70, 80] 20 80
 verdadeiro falso 40 nulo
-verdadeiro ÁrvoreBináriaDeBusca(50(30(-, 40), 70(60, 80)))
-verdadeiro ÁrvoreBináriaDeBusca(50(40, 70(60, 80)))
-verdadeiro ÁrvoreBináriaDeBusca(60(40, 70(-, 80)))
+verdadeiro ArvoreBinariaDeBusca(50(30(-, 40), 70(60, 80)))
+verdadeiro ArvoreBinariaDeBusca(50(40, 70(60, 80)))
+verdadeiro ArvoreBinariaDeBusca(60(40, 70(-, 80)))
 falso 4
-ÁrvoreBináriaDeBusca(1(-, 2(-, 3(-, 4(-, 5))))) 5
+ArvoreBinariaDeBusca(1(-, 2(-, 3(-, 4(-, 5))))) 5
 ["ave", "casa", "luz", "mar", "sol"] ave

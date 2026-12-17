@@ -1,6 +1,6 @@
 // Heap (árvore e vetor com índices) e tabela hash (baldes).
 @visualizar(como: "heap")
-classe HeapMínimo {
+classe HeapMinimo {
     itens: inteiro[] = [];
 
     inserir(x: inteiro) {
@@ -16,7 +16,7 @@ classe HeapMínimo {
     }
 }
 
-var h = novo HeapMínimo();
+var h = novo HeapMinimo();
 para x em [5, 3, 8, 1, 9, 2] {
     h.inserir(x);
 }
@@ -30,17 +30,17 @@ desenhar(h);
 classe Tabela {
     baldes: (texto, inteiro)[][] = [[], [], [], []];
 
-    pôr(chave: texto, valor: inteiro) {
+    por(chave: texto, valor: inteiro) {
         var b = tamanho(chave) % tamanho(isto.baldes);
         isto.baldes[b].adicionar((chave, valor));
     }
 }
 
 var t = novo Tabela();
-t.pôr("ana", 30);
-t.pôr("bia", 25);
-t.pôr("caio", 41);
-t.pôr("davi", 19);
+t.por("ana", 30);
+t.por("bia", 25);
+t.por("caio", 41);
+t.por("davi", 19);
 desenhar(t);
 destacar(t, "balde", 0);
 desenhar(t);
@@ -49,7 +49,7 @@ desenhar(t);
 classe Entrada {
     chave: texto;
     valor: inteiro;
-    próximo: Entrada? = nulo;
+    proximo: Entrada? = nulo;
     construtor(c: texto, v: inteiro) {
         isto.chave = c;
         isto.valor = v;
@@ -63,7 +63,7 @@ classe Encadeamento {
 
 var enc = novo Encadeamento();
 var x = novo Entrada("um", 1);
-x.próximo = novo Entrada("dois", 2);
+x.proximo = novo Entrada("dois", 2);
 enc.baldes[1] = x;
 enc.baldes[2] = novo Entrada("três", 3);
 desenhar(enc);

@@ -1014,7 +1014,7 @@ fn nucleo_de(v: &Valor) -> Resultado<Vec<Vec<f64>>> {
         erro_imagem(
             "o núcleo precisa ser uma matriz de números com lados ímpares (3 x 3, 5 x 5...)",
         )
-        .sugerindo("veja os prontos em imagens.núcleo(\"desfoque\")")
+        .sugerindo("veja os prontos em imagens.nucleo(\"desfoque\")")
     };
     let Valor::Vetor(linhas) = v else {
         return Err(ruim());
@@ -1129,7 +1129,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             Ok(valor_cor([c(0)?, c(1)?, c(2)?, alfa]))
         },
         "imagens.cores" => |_, _| Ok(Valor::vetor(CORES.iter().map(|c| v_texto(c.0)).collect())),
-        "imagens.núcleo" => |_, a| {
+        "imagens.nucleo" => |_, a| {
             let n = texto(a, 0)?;
             nucleo(&n).map(|k| matriz_reais(&k)).ok_or_else(|| {
                 erro_imagem(format!("não conheço o núcleo \"{n}\"")).sugerindo(
@@ -1146,7 +1146,7 @@ fn metodo_imagem(nome: &str) -> Option<FnNativa> {
         "largura" => |_, a| com_img(a, |i| Ok(Valor::Inteiro(i.l as i64))),
         "altura" => |_, a| com_img(a, |i| Ok(Valor::Inteiro(i.a as i64))),
         "formato" => |_, a| com_img(a, |i| Ok(v_texto(i.formato))),
-        "valorMáximo" => |_, a| com_img(a, |i| Ok(Valor::Inteiro(i.maximo as i64))),
+        "valorMaximo" => |_, a| com_img(a, |i| Ok(Valor::Inteiro(i.maximo as i64))),
         "obter" => |_, a| {
             com_img(a, |i| {
                 let (x, y) = pixel(i, a, 1)?;
@@ -1361,7 +1361,7 @@ fn metodo_imagem(nome: &str) -> Option<FnNativa> {
                 Ok(Valor::Nulo)
             })
         },
-        "polígono" => |_, a| {
+        "poligono" => |_, a| {
             let pts = pontos_poligono(a.get(1).unwrap_or(&Valor::Nulo))?;
             let c = cor_de(a.get(2).unwrap_or(&Valor::Nulo))?;
             let cheio = logico_arg(a, 3);
@@ -1389,7 +1389,7 @@ fn metodo_imagem(nome: &str) -> Option<FnNativa> {
                 Ok(Valor::Nulo)
             })
         },
-        "retângulo" => |_, a| {
+        "retangulo" => |_, a| {
             let (x, y, l, h) = (int(a, 1)?, int(a, 2)?, int(a, 3)?, int(a, 4)?);
             let c = cor_de(a.get(5).unwrap_or(&Valor::Nulo))?;
             let cheio = logico_arg(a, 6);
@@ -1412,7 +1412,7 @@ fn metodo_imagem(nome: &str) -> Option<FnNativa> {
                 Ok(Valor::Nulo)
             })
         },
-        "círculo" => |_, a| {
+        "circulo" => |_, a| {
             let (cx, cy, r) = (int(a, 1)?, int(a, 2)?, int(a, 3)?);
             let c = cor_de(a.get(4).unwrap_or(&Valor::Nulo))?;
             let cheio = logico_arg(a, 5);

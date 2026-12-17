@@ -5,14 +5,14 @@ resumo: Decidir o que rodar com se, senão e senão se, com chaves ou no estilo 
 livro: 04-condicionais
 ---
 
-O `se` roda um bloco só quando a condição é verdadeira. O `senão` é o
+O `se` roda um bloco só quando a condição é verdadeira. O `senao` é o
 caminho contrário. A condição não precisa de parênteses.
 
 ```gandr
 var nota = 6.5;
 se nota >= 7 {
     escreva("aprovado");
-} senão {
+} senao {
     escreva("não passou direto");
 }
 ```
@@ -23,16 +23,16 @@ não passou direto
 
 ## senão se
 
-Para mais de dois caminhos, encadeie com `senão se`. As condições são
+Para mais de dois caminhos, encadeie com `senao se`. As condições são
 testadas de cima para baixo, e só o primeiro bloco verdadeiro roda.
 
 ```gandr diagrama=fluxo
 var nota = 5.5;
 se nota >= 7 {
     escreva("aprovado");
-} senão se nota >= 5 {
+} senao se nota >= 5 {
     escreva("prova final");
-} senão {
+} senao {
     escreva("reprovado");
 }
 ```
@@ -47,14 +47,14 @@ chegou ali, a primeira já deu falso.
 ## Estilo se ... então ... fimse
 
 O mesmo `se` pode ser escrito com palavras, como no VisuAlg e no Portugol.
-`então` abre o bloco e `fimse` fecha. As formas sem acento (`entao`,
+`entao` abre o bloco e `fimse` fecha. As formas sem acento (`entao`,
 `senao`) também valem, e os dois estilos convivem no mesmo arquivo.
 
 ```gandr
 var idade = 17;
-se idade >= 18 então
+se idade >= 18 entao
     escreva("pode votar e dirigir");
-senão
+senao
     escreva("faltam", 18 - idade, "ano(s)");
 fimse
 ```
@@ -63,7 +63,7 @@ fimse
 faltam 1 ano(s)
 ```
 
-Nesse estilo o `senão` não encadeia: um `se` dentro do `senão` tem o próprio
+Nesse estilo o `senao` não encadeia: um `se` dentro do `senao` tem o próprio
 `fimse`.
 
 ```gandr
@@ -90,10 +90,10 @@ Quando cada caminho só produz um valor, o `se` pode ficar do lado direito do
 
 ```gandr
 var n = -4;
-var sinal = se n > 0 { "positivo" } senão se n < 0 { "negativo" } senão { "zero" };
+var sinal = se n > 0 { "positivo" } senao se n < 0 { "negativo" } senao { "zero" };
 escreva(n, "é", sinal);
 
-var desconto = se n < 0 { 0.1 } senão { 0.0 };
+var desconto = se n < 0 { 0.1 } senao { 0.0 };
 escreva(desconto);
 ```
 
@@ -104,15 +104,15 @@ escreva(desconto);
 
 ## Condições compostas
 
-Junte condições com `e`, `ou` e `não`. A comparação encadeada deixa faixas
+Junte condições com `e`, `ou` e `nao`. A comparação encadeada deixa faixas
 mais legíveis.
 
 ```gandr
 var hora = 14;
 var feriado = falso;
-se 8 <= hora < 18 e não feriado {
+se 8 <= hora < 18 e nao feriado {
     escreva("aberto");
-} senão {
+} senao {
     escreva("fechado");
 }
 ```
@@ -123,7 +123,7 @@ aberto
 
 ## Erros comuns
 
-A condição precisa ser `lógico`. Um número sozinho não vale como condição,
+A condição precisa ser `logico`. Um número sozinho não vale como condição,
 como em C:
 
 ```gandr erro
@@ -174,7 +174,7 @@ abriu:
 
 ```gandr erro
 var x = 2;
-se x > 1 então
+se x > 1 entao
     escreva("maior");
 escreva("fim");
 ```

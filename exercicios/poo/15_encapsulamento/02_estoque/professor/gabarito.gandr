@@ -10,7 +10,7 @@ classe Item {
         isto.qtd += n;
     }
 
-    saída(n: inteiro): lógico {
+    saida(n: inteiro): logico {
         se n > isto.qtd {
             retorna falso;
         }
@@ -30,7 +30,7 @@ enquanto linha != "fim" {
     var n = inteiro(p[1]);
     se p[0] == "+" {
         item.entrada(n);
-    } senão se não item.saída(n) {
+    } senao se nao item.saida(n) {
         escreva("sem estoque");
     }
     linha = leia();

@@ -1,11 +1,11 @@
-#nível completo
-módulo saudacao;
+#nivel completo
+modulo saudacao;
 
 // este topo roda só na primeira importação
 escreva("carregando saudacao");
 
 exportar const SAUDACAO = "olá";
 
-exportar função saudar(nome: texto): texto {
+exportar funcao saudar(nome: texto): texto {
     retorna SAUDACAO + ", " + nome;
 }

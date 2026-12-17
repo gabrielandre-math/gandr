@@ -1,4 +1,4 @@
-#nível algoritmos2
-função a(): Iterável<inteiro> {
+#nivel algoritmos2
+funcao a(): Iteravel<inteiro> {
     produzir 1;
 }

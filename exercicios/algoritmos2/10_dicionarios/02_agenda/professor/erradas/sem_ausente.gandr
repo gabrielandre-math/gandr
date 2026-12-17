@@ -1,12 +1,12 @@
 // espera: erro de execução em 2 testes (E3008)
-var agenda: dicionário<texto, texto> = {};
+var agenda: dicionario<texto, texto> = {};
 var n = leia.inteiro();
-para i de 1 até n {
+para i de 1 ate n {
     var partes = leia().dividir(" ");
     agenda[partes[0]] = partes[1];
 }
 var m = leia.inteiro();
-para i de 1 até m {
+para i de 1 ate m {
     var nome = leia();
     escreva(agenda[nome]);
 }

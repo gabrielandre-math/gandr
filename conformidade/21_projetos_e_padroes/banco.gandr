@@ -1,49 +1,49 @@
 // Banco: encapsulamento, classes abstratas, acessores, operadores, exceções próprias.
-#nível poo
+#nivel poo
 
-registro Dinheiro implementa Comparável<Dinheiro> {
+registro Dinheiro implementa Comparavel<Dinheiro> {
     centavos: inteiro;
 
-    estático reais(valor: real): Dinheiro {
+    estatico reais(valor: real): Dinheiro {
         retorna Dinheiro(centavos: inteiro(valor * 100 + 0.5));
     }
     operador +(o: Dinheiro): Dinheiro { retorna Dinheiro(centavos: isto.centavos + o.centavos); }
     operador -(o: Dinheiro): Dinheiro { retorna Dinheiro(centavos: isto.centavos - o.centavos); }
     comparar(o: Dinheiro): inteiro { retorna isto.centavos - o.centavos; }
     paraTexto(): texto {
-        var sinal = se isto.centavos < 0 { "-" } senão { "" };
-        var v = se isto.centavos < 0 { -isto.centavos } senão { isto.centavos };
+        var sinal = se isto.centavos < 0 { "-" } senao { "" };
+        var v = se isto.centavos < 0 { -isto.centavos } senao { isto.centavos };
         var c = v % 100;
-        retorna "${sinal}R$ ${v / 100},${se c < 10 { "0" } senão { "" }}${c}";
+        retorna "${sinal}R$ ${v / 100},${se c < 10 { "0" } senao { "" }}${c}";
     }
 }
 
 classe SaldoInsuficiente herda ErroDeValor {
-    construtor(pedido: Dinheiro, disponível: Dinheiro) {
-        super.construtor("saque de ${pedido} recusado: disponível ${disponível}");
+    construtor(pedido: Dinheiro, disponivel: Dinheiro) {
+        super.construtor("saque de ${pedido} recusado: disponível ${disponivel}");
     }
 }
 
 classe abstrata Conta {
-    privado estático total: inteiro = 0;
-    número: inteiro;
+    privado estatico total: inteiro = 0;
+    numero: inteiro;
     titular: texto;
     privado _saldo: Dinheiro = Dinheiro(centavos: 0);
     protegido extrato: texto[] = [];
 
     construtor(titular: texto) {
         Conta.total += 1;
-        isto.número = 1000 + Conta.total;
+        isto.numero = 1000 + Conta.total;
         isto.titular = titular;
     }
 
-    estático quantidade(): inteiro { retorna Conta.total; }
+    estatico quantidade(): inteiro { retorna Conta.total; }
 
     obter saldo: Dinheiro { retorna isto._saldo; }
 
-    protegido mover(valor: Dinheiro, descrição: texto) {
+    protegido mover(valor: Dinheiro, descricao: texto) {
         isto._saldo = isto._saldo + valor;
-        isto.extrato.adicionar(descrição);
+        isto.extrato.adicionar(descricao);
     }
 
     depositar(valor: Dinheiro) {
@@ -57,7 +57,7 @@ classe abstrata Conta {
     }
 
     abstrato limiteDeSaque(): Dinheiro;
-    abstrato fecharMês();
+    abstrato fecharMes();
 
     transferir(valor: Dinheiro, destino: Conta) {
         isto.sacar(valor);
@@ -65,7 +65,7 @@ classe abstrata Conta {
     }
 
     imprimirExtrato() {
-        escreva("Conta ${isto.número} (${isto.titular}): saldo ${isto.saldo}");
+        escreva("Conta ${isto.numero} (${isto.titular}): saldo ${isto.saldo}");
         para linha em isto.extrato { escreva("  - ${linha}"); }
     }
 }
@@ -79,22 +79,22 @@ classe ContaCorrente herda Conta {
     @sobrescreve
     limiteDeSaque(): Dinheiro { retorna isto.saldo + isto.limite; }
     @sobrescreve
-    fecharMês() { var tarifa = Dinheiro.reais(12.9);
+    fecharMes() { var tarifa = Dinheiro.reais(12.9);
         isto.mover(Dinheiro(centavos: 0) - tarifa, "tarifa mensal ${tarifa}"); }
 }
 
-classe final Poupança herda Conta {
+classe final Poupanca herda Conta {
     @sobrescreve
     limiteDeSaque(): Dinheiro { retorna isto.saldo; }
     @sobrescreve
-    fecharMês() {
+    fecharMes() {
         var rendimento = Dinheiro(centavos: isto.saldo.centavos / 200);
         isto.mover(rendimento, "rendimento ${rendimento}");
     }
 }
 
 var ana = novo ContaCorrente("Ana", Dinheiro.reais(500));
-var bia = novo Poupança("Bia");
+var bia = novo Poupanca("Bia");
 ana.depositar(Dinheiro.reais(1200));
 bia.depositar(Dinheiro.reais(3000));
 ana.transferir(Dinheiro.reais(1500), bia);
@@ -106,9 +106,9 @@ para c em contas {
     } pegue (erro: SaldoInsuficiente) {
         escreva("Recusado: ${erro.mensagem}");
     }
-    c.fecharMês();
+    c.fecharMes();
 }
 para c em contas { c.imprimirExtrato(); }
 escreva("Contas abertas: ${Conta.quantidade()}");
-var maior = se ana.saldo > bia.saldo { ana } senão { bia };
+var maior = se ana.saldo > bia.saldo { ana } senao { bia };
 escreva("Maior saldo: ${maior.titular}");

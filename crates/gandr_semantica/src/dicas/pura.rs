@@ -13,7 +13,7 @@ const MUTADORES: &[&str] = &[
     "adicionar",
     "inserir",
     "remover",
-    "removerÚltimo",
+    "removerUltimo",
     "removerPrimeiro",
     "ordenar",
     "limpar",
@@ -367,13 +367,13 @@ fn efeito_nativo(nome: &str) -> Option<&'static str> {
         Some("escreve")
     } else if prefixo("leia") {
         Some("lê da entrada")
-    } else if prefixo("aleatório") {
+    } else if prefixo("aleatorio") {
         Some("depende de sorteio")
     } else if prefixo("tempo") {
         Some("depende do relógio")
     } else if prefixo("arquivos") || prefixo("sistema") {
         Some("mexe com arquivos ou com o sistema")
-    } else if nome == "memória" || nome == "pausar" {
+    } else if nome == "memoria" || nome == "pausar" {
         Some("mostra a memória ou para a execução")
     } else {
         None

@@ -1,4 +1,4 @@
-#nível estruturas
+#nivel estruturas
 // Aula 8: heaps e filas de prioridade.
 // O heap é uma árvore completa guardada num vetor: os filhos de i ficam em
 // 2i + 1 e 2i + 2. O topo é sempre o menor (ou o maior), e inserir ou tirar
@@ -16,16 +16,16 @@ desenhar(h);
 escreva("tirando em ordem:", h.emOrdem());
 
 // construir de baixo para cima é O(n)
-var máx = novo Heap<inteiro>("máximo");
-máx.construir([7, 2, 9, 4, 1, 8]);
-escreva("heap máximo:", máx);
+var max = novo Heap<inteiro>("máximo");
+max.construir([7, 2, 9, 4, 1, 8]);
+escreva("heap máximo:", max);
 
 // fila de prioridade: pronto-socorro
 var pronto = novo FilaDePrioridade<texto>();
 pronto.enfileirar("corte leve", 4);
 pronto.enfileirar("febre alta", 1);
 pronto.enfileirar("fratura", 2);
-enquanto não pronto.vazio() {
+enquanto nao pronto.vazio() {
     escreva("atender:", pronto.desenfileirar());
 }
 

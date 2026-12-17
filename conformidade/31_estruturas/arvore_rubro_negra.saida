@@ -1,10 +1,10 @@
-ÁrvoreRubroNegra(10P)
-ÁrvoreRubroNegra(10P(-, 20V))
-ÁrvoreRubroNegra(20P(10V, 30V))
-ÁrvoreRubroNegra(20P(10P(-, 15V), 30P))
-ÁrvoreRubroNegra(20P(10P(-, 15V), 30P(25V, -)))
-ÁrvoreRubroNegra(20P(10P(5V, 15V), 30P(25V, -)))
-ÁrvoreRubroNegra(20P(10V(5P(1V, -), 15P), 30P(25V, -)))
+ArvoreRubroNegra(10P)
+ArvoreRubroNegra(10P(-, 20V))
+ArvoreRubroNegra(20P(10V, 30V))
+ArvoreRubroNegra(20P(10P(-, 15V), 30P))
+ArvoreRubroNegra(20P(10P(-, 15V), 30P(25V, -)))
+ArvoreRubroNegra(20P(10P(5V, 15V), 30P(25V, -)))
+ArvoreRubroNegra(20P(10V(5P(1V, -), 15P), 30P(25V, -)))
 verdadeiro 2 4 1
 preto vermelho nulo preto
 [1, 5, 10, 15, 20, 25, 30] verdadeiro 1 30 7

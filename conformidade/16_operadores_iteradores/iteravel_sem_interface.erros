@@ -4,7 +4,7 @@ erro[E2014]: objetos de `Bolsa` não podem ser percorridos com `para cada`
 5 | para i em novo Bolsa() { escreva(i); }
   |           ^^^^^^^^^^^^ não é iterável
   |
-  = explicação: para percorrer um objeto, a classe implementa `Iterável<T>` (método `iterador()`) ou `Iterador<T>` (métodos `temPróximo()` e `próximo()`)
-  = sugestão: declare `classe Bolsa implementa Iterável<Tipo>`
+  = explicação: para percorrer um objeto, a classe implementa `Iteravel<T>` (método `iterador()`) ou `Iterador<T>` (métodos `temProximo()` e `proximo()`)
+  = sugestão: declare `classe Bolsa implementa Iteravel<Tipo>`
   = saiba mais: gandr explicar E2014
 

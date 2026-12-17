@@ -1,8 +1,8 @@
-#nível poo
+#nivel poo
 // a fachada reexporta nomes de formas_base; quem importa não precisa saber disso
-importar { área, Quadrado, contorno, versão, autoria } de "_modulos/fachada";
+importar { area, Quadrado, contorno, versao, autoria } de "_modulos/fachada";
 importar tudo como fachada de "_modulos/fachada";
 
 var q = novo Quadrado(3.0);
-escreva(área(q.lado), contorno(q.lado));
-escreva(fachada.área(2.0), fachada.versão(), autoria);
+escreva(area(q.lado), contorno(q.lado));
+escreva(fachada.area(2.0), fachada.versao(), autoria);

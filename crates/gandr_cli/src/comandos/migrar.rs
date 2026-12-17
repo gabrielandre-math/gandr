@@ -1,7 +1,8 @@
 //! `gandr migrar`: passa arquivos escritos antes do `;` obrigatório para a forma
 //! atual. Mexe em arquivos `.gandr` e nos blocos ```gandr de arquivos Markdown;
 //! arquivos de outros dialetos (VisuAlg, Portugol...) seguem as regras deles e
-//! ficam como estão.
+//! ficam como estão. Com `--sem-acento`, em vez do `;`, as palavras reservadas e
+//! os nomes do código passam para a forma oficial, sem acento e sem cedilha.
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -9,7 +10,7 @@ use std::process::ExitCode;
 use gandr_sintaxe::com_pontos_e_virgulas;
 
 /// Os blocos ```gandr de um texto Markdown migrados, o resto igual.
-pub fn migrar_markdown(texto: &str) -> String {
+pub fn migrar_markdown(texto: &str, sem_acento: bool) -> String {
     let mut saida = String::with_capacity(texto.len());
     let mut bloco: Option<String> = None;
     for linha in texto.split_inclusive('\n') {
@@ -24,7 +25,7 @@ pub fn migrar_markdown(texto: &str) -> String {
             }
             Some(b) => {
                 if limpa.starts_with("```") {
-                    saida.push_str(&migrar_texto(b));
+                    saida.push_str(&migrar_texto(b, sem_acento));
                     saida.push_str(linha);
                     bloco = None;
                 } else {
@@ -40,11 +41,15 @@ pub fn migrar_markdown(texto: &str) -> String {
 }
 
 /// Um programa Gandr migrado; código de outro dialeto volta igual.
-pub fn migrar_texto(texto: &str) -> String {
+pub fn migrar_texto(texto: &str, sem_acento: bool) -> String {
     if gandr_dialetos::dialeto_da_diretiva(texto).is_some() {
         return texto.to_string();
     }
-    com_pontos_e_virgulas(texto)
+    if sem_acento {
+        gandr_sintaxe::sem_acento(texto)
+    } else {
+        com_pontos_e_virgulas(texto)
+    }
 }
 
 fn coletar(p: &Path, saida: &mut Vec<PathBuf>) {
@@ -70,11 +75,13 @@ fn coletar(p: &Path, saida: &mut Vec<PathBuf>) {
 pub fn cmd_migrar(args: &[String]) -> ExitCode {
     let verificar = args.iter().any(|a| a == "--verificar");
     let mostrar = args.iter().any(|a| a == "--mostrar" || a == "-");
+    let sem_acento = args.iter().any(|a| a == "--sem-acento");
     let alvos: Vec<&String> = args.iter().filter(|a| !a.starts_with('-')).collect();
     if alvos.is_empty() {
         eprintln!(
             "erro: diga quais arquivos ou pastas migrar, por exemplo: gandr migrar .\n\
-             O comando põe `;` no fim de cada instrução dos arquivos .gandr e dos blocos ```gandr dos .md."
+             O comando põe `;` no fim de cada instrução dos arquivos .gandr e dos blocos ```gandr dos .md.\n\
+             Com --sem-acento, em vez disso escreve as palavras e os nomes sem acento e sem cedilha (funcao, senao)."
         );
         return ExitCode::from(64);
     }
@@ -94,9 +101,9 @@ pub fn cmd_migrar(args: &[String]) -> ExitCode {
             continue;
         }
         let novo = if markdown {
-            migrar_markdown(&texto)
+            migrar_markdown(&texto, sem_acento)
         } else {
-            migrar_texto(&texto)
+            migrar_texto(&texto, sem_acento)
         };
         if mostrar {
             print!("{novo}");
@@ -144,7 +151,7 @@ mod testes {
     fn migra_so_os_blocos_gandr_do_markdown() {
         let md = "# Título\n\n```gandr\nvar x = 1\nescreva(x)\n```\n\n```python\nx = 1\n```\n";
         assert_eq!(
-            migrar_markdown(md),
+            migrar_markdown(md, false),
             "# Título\n\n```gandr\nvar x = 1;\nescreva(x);\n```\n\n```python\nx = 1\n```\n"
         );
     }
@@ -152,6 +159,6 @@ mod testes {
     #[test]
     fn deixa_outros_dialetos_como_estao() {
         let t = "#dialeto visualg\nalgoritmo \"a\"\ninicio\nescreval(1)\nfimalgoritmo\n";
-        assert_eq!(migrar_texto(t), t);
+        assert_eq!(migrar_texto(t, true), t);
     }
 }

@@ -2277,7 +2277,7 @@ export function pararTerminal() {
 function comandoDoTerminal(t: string) {
   if (t === ':ajuda') {
     linhaTerminal('info', [
-      'Escreva declarações (var, const, função, classe...) e expressões; o valor de uma expressão aparece logo abaixo.',
+      'Escreva declarações (var, const, funcao, classe...) e expressões; o valor de uma expressão aparece logo abaixo.',
       'Blocos com { continuam na linha seguinte até fechar.',
       ':limpar   esquece tudo o que foi declarado',
       ':tela     limpa a tela',
@@ -2499,7 +2499,7 @@ export function criarArquivoDeTeste() {
   const texto =
     'importar { teste, afirmar } de testes;\n' +
     `// importar { minhaFunção } de "${modulo}"\n\n` +
-    'teste("um exemplo", função() {\n    afirmar.igual(1 + 1, 2);\n});\n';
+    'teste("um exemplo", funcao() {\n    afirmar.igual(1 + 1, 2);\n});\n';
   guardarEstadoAba();
   GP().criarArquivo(projeto, nome, texto);
   delete projeto.temporario;

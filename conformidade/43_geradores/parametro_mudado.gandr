@@ -1,4 +1,4 @@
-função contagem(n: inteiro): Iterável<inteiro> {
+funcao contagem(n: inteiro): Iteravel<inteiro> {
     enquanto n > 0 {
         produzir n;
         n -= 1;

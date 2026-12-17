@@ -1,7 +1,7 @@
 # Capítulo 4. Condicionais
 
-> **Objetivos.** Fazer o programa tomar decisões com `se`, `senão se` e
-> `senão`, escolher entre muitos casos com `escolha`, usar o `se` como
+> **Objetivos.** Fazer o programa tomar decisões com `se`, `senao se` e
+> `senao`, escolher entre muitos casos com `escolha`, usar o `se` como
 > expressão e reconhecer os erros mais comuns em condições.
 
 ## 4.1 O `se`
@@ -30,18 +30,18 @@ A condição é qualquer expressão lógica, e o bloco fica entre chaves `{ }`.
 As chaves são obrigatórias, mesmo para uma linha só: assim não existe a
 dúvida de onde o bloco termina.
 
-## 4.2 `senão` e `senão se`
+## 4.2 `senao` e `senao se`
 
-`senão` dá o caminho para quando a condição é falsa, e `senão se` encadeia
+`senao` dá o caminho para quando a condição é falsa, e `senao se` encadeia
 novas condições. Só o primeiro bloco cuja condição é verdadeira roda:
 
 ```gandr
 var nota = leia.real();
 se nota >= 7 {
     escreva("Aprovado");
-} senão se nota >= 5 {
+} senao se nota >= 5 {
     escreva("Prova final");
-} senão {
+} senao {
     escreva("Reprovado");
 }
 ```
@@ -65,7 +65,7 @@ var idade = 70;
 var estudante = falso;
 se idade < 12 ou idade >= 65 ou estudante {
     escreva("Meia entrada");
-} senão {
+} senao {
     escreva("Inteira");
 }
 ```
@@ -78,20 +78,20 @@ Meia entrada
 
 Blocos podem conter outros blocos. Use com moderação: muitos níveis deixam o
 código difícil de ler, e quase sempre dá para reescrever com `e` ou com
-`senão se`.
+`senao se`.
 
 ```gandr
 var a, b, c = 3, 9, 5;
 se a >= b {
     se a >= c {
         escreva("maior:", a);
-    } senão {
+    } senao {
         escreva("maior:", c);
     }
-} senão {
+} senao {
     se b >= c {
         escreva("maior:", b);
-    } senão {
+    } senao {
         escreva("maior:", c);
     }
 }
@@ -101,18 +101,18 @@ se a >= b {
 maior: 9
 ```
 
-### O estilo `se ... então ... fimse`
+### O estilo `se ... entao ... fimse`
 
 O mesmo `se` pode ser escrito com palavras, como no VisuAlg e no Portugol:
-`então` abre o bloco, `senão` troca de caminho e `fimse` fecha. As formas sem
+`entao` abre o bloco, `senao` troca de caminho e `fimse` fecha. As formas sem
 acento (`entao`, `senao`) também valem, e os dois estilos convivem no mesmo
 arquivo.
 
 ```gandr
 var idade = 17;
-se idade >= 18 então
+se idade >= 18 entao
     escreva("pode votar e dirigir");
-senão
+senao
     escreva("faltam", 18 - idade, "ano(s)");
 fimse
 ```
@@ -121,8 +121,8 @@ fimse
 faltam 1 ano(s)
 ```
 
-Nesse estilo o `senão` não encadeia: um `se` dentro do `senão` tem o próprio
-`fimse`. Para muitos caminhos, as chaves com `senão se` ficam mais curtas.
+Nesse estilo o `senao` não encadeia: um `se` dentro do `senao` tem o próprio
+`fimse`. Para muitos caminhos, as chaves com `senao se` ficam mais curtas.
 
 ## 4.3 O `se` como expressão
 
@@ -131,8 +131,8 @@ expressão: o valor é a última expressão do bloco escolhido.
 
 ```gandr
 var x = -4;
-var valorAbsoluto = se x >= 0 { x } senão { -x };
-var paridade = se x % 2 == 0 { "par" } senão { "ímpar" };
+var valorAbsoluto = se x >= 0 { x } senao { -x };
+var paridade = se x % 2 == 0 { "par" } senao { "ímpar" };
 escreva(valorAbsoluto, paridade);
 ```
 
@@ -143,8 +143,8 @@ escreva(valorAbsoluto, paridade);
 ## 4.4 `escolha`
 
 Quando uma mesma variável é comparada com vários valores fixos, `escolha` é
-mais claro do que uma fila de `senão se`. Cada `caso` pode ter vários valores
-separados por vírgula, e `padrão` pega todo o resto. Só um caso roda; não
+mais claro do que uma fila de `senao se`. Cada `caso` pode ter vários valores
+separados por vírgula, e `padrao` pega todo o resto. Só um caso roda; não
 existe a "queda" para o caso seguinte que pega tanta gente em C e Java.
 
 ```gandr
@@ -152,7 +152,7 @@ var dia = leia.inteiro();
 escolha dia {
     caso 1, 7: escreva("Fim de semana");
     caso 2, 3, 4, 5, 6: escreva("Dia útil");
-    padrão: escreva("Dia inválido");
+    padrao: escreva("Dia inválido");
 }
 ```
 
@@ -171,7 +171,7 @@ var comando = "sair";
 escolha comando {
     caso "ajuda": escreva("Comandos: ajuda, sair");
     caso "sair", "fim": escreva("Até logo");
-    padrão: escreva("Comando desconhecido");
+    padrao: escreva("Comando desconhecido");
 }
 ```
 
@@ -182,8 +182,8 @@ Até logo
 Um caso com mais de uma linha usa chaves:
 
 ```gandr
-var opção = 2;
-escolha opção {
+var opcao = 2;
+escolha opcao {
     caso 1: {
         escreva("Cadastrar");
         escreva("Digite os dados");
@@ -192,7 +192,7 @@ escolha opção {
         escreva("Listar");
         escreva("Nenhum registro");
     }
-    padrão: escreva("Opção inválida");
+    padrao: escreva("Opção inválida");
 }
 ```
 
@@ -278,11 +278,11 @@ var lados = leia.inteiros();
 var a, b, c = lados[0], lados[1], lados[2];
 se a + b <= c ou a + c <= b ou b + c <= a {
     escreva("não forma triângulo");
-} senão se a == b e b == c {
+} senao se a == b e b == c {
     escreva("equilátero");
-} senão se a == b ou a == c ou b == c {
+} senao se a == b ou a == c ou b == c {
     escreva("isósceles");
-} senão {
+} senao {
     escreva("escaleno");
 }
 ```
@@ -305,11 +305,11 @@ var altura = leia.real();
 var imc = peso / (altura * altura);
 var categoria = se imc < 18.5 {
     "abaixo do peso"
-} senão se imc < 25 {
+} senao se imc < 25 {
     "normal"
-} senão se imc < 30 {
+} senao se imc < 30 {
     "sobrepeso"
-} senão {
+} senao {
     "obesidade"
 };
 escreva("IMC ${imc:.1}: ${categoria}");
@@ -338,11 +338,11 @@ escolha op {
     caso "/": {
         se b == 0 {
             escreva("divisão por zero");
-        } senão {
+        } senao {
             escreva(a / b);
         }
     }
-    padrão: escreva("operador inválido");
+    padrao: escreva("operador inválido");
 }
 ```
 
@@ -370,9 +370,9 @@ Exercícios com correção automática: `exercicios/algoritmos1/04_condicionais`
 
 ## Resumo
 
-- `se condição { } senão se outra { } senão { }`: só o primeiro bloco
+- `se condicao { } senao se outra { } senao { }`: só o primeiro bloco
   verdadeiro roda; as chaves são obrigatórias.
-- `var x = se c { a } senão { b }` escolhe um valor.
-- `escolha valor { caso 1, 2: ... padrão: ... }` compara com valores fixos,
+- `var x = se c { a } senao { b }` escolhe um valor.
+- `escolha valor { caso 1, 2: ... padrao: ... }` compara com valores fixos,
   sem queda para o caso seguinte.
 - A condição precisa ser lógica; `=` não serve para comparar.

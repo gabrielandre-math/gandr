@@ -1,7 +1,7 @@
 // Três clássicos de Algoritmos e Estruturas de Dados.
 
-função ordenarPorInsercao(v: inteiro[]) {
-    para i de 1 até tamanho(v) - 1 {
+funcao ordenarPorInsercao(v: inteiro[]) {
+    para i de 1 ate tamanho(v) - 1 {
         var chave = v[i];
         var j = i - 1;
         enquanto j >= 0 e v[j] > chave {
@@ -12,19 +12,19 @@ função ordenarPorInsercao(v: inteiro[]) {
     }
 }
 
-função buscaBinaria(v: inteiro[], alvo: inteiro): inteiro {
+funcao buscaBinaria(v: inteiro[], alvo: inteiro): inteiro {
     var inicio = 0;
     var fim = tamanho(v) - 1;
     enquanto inicio <= fim {
         var meio = (inicio + fim) / 2;
         se v[meio] == alvo { retorna meio; }
-        senão se v[meio] < alvo { inicio = meio + 1; }
-        senão { fim = meio - 1; }
+        senao se v[meio] < alvo { inicio = meio + 1; }
+        senao { fim = meio - 1; }
     }
     retorna -1;
 }
 
-função mdc(a: inteiro, b: inteiro): inteiro {
+funcao mdc(a: inteiro, b: inteiro): inteiro {
     enquanto b != 0 {
         a, b = b, a % b;
     }

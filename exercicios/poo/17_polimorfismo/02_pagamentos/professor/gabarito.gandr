@@ -19,7 +19,7 @@ classe Pix herda Pagamento {
     }
 }
 
-classe Cartão herda Pagamento {
+classe Cartao herda Pagamento {
     parcelas: inteiro;
 
     construtor(valor: real, parcelas: inteiro) {
@@ -48,13 +48,13 @@ classe Boleto herda Pagamento {
 }
 
 var n = leia.inteiro();
-para i de 1 até n {
+para i de 1 ate n {
     var p = leia().dividir(" ");
     var pg: Pagamento = novo Boleto(real(p[1]));
     se p[0] == "pix" {
         pg = novo Pix(real(p[1]));
-    } senão se p[0] == "cartão" {
-        pg = novo Cartão(real(p[1]), inteiro(p[2]));
+    } senao se p[0] == "cartão" {
+        pg = novo Cartao(real(p[1]), inteiro(p[2]));
     }
     escreva("${pg.total():.2}");
 }

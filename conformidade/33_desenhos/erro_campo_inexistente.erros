@@ -7,12 +7,12 @@ erro[E2161]: `Pilha` não tem o campo `itens` que o desenho "pilha" usa
   = sugestão: você quis dizer `item`? Diga o nome com a opção `itens: "item"`
   = saiba mais: gandr explicar E2161
 
-erro[E2161]: `Nó` não tem o campo `próximo` que o desenho "lista" usa
+erro[E2161]: `No` não tem o campo `próximo` que o desenho "lista" usa
   --> erro_campo_inexistente.gandr:12:1
    |
 12 | @visualizar(como: "lista")
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^ a forma "lista" lê o campo `próximo`
    |
-   = sugestão: declare o campo `próximo` (um nó (objeto) ou nulo) em `Nó`, ou diga o nome do campo com a opção `proximo: "..."`
+   = sugestão: declare o campo `próximo` (um nó (objeto) ou nulo) em `No`, ou diga o nome do campo com a opção `proximo: "..."`
    = saiba mais: gandr explicar E2161
 
