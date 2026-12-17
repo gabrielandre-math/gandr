@@ -54,6 +54,12 @@ export interface Preferencias {
   guiaVisto: boolean;
   /** Troca as animações por mudanças diretas, mesmo sem o pedido do sistema. */
   reduzirAnimacoes: boolean;
+  /** As letras novas surgem com um fade curto e o cursor desliza. */
+  animarDigitacao: boolean;
+  /** Som de teclado bem baixo ao digitar (mudo no modo prova). */
+  somDigitacao: boolean;
+  /** Volume do som de teclado, de 0 a 100. */
+  volumeDigitacao: number;
   /** Passos por segundo do botão Reproduzir. */
   velocidade: number;
   /** Ajuda da IA: desligada até o aluno ligar e escolher um provedor. */
@@ -424,6 +430,9 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   barraSoIcones: false, // barra de cima só com ícones
   guiaVisto: false, // o guia de primeiros passos já foi visto ou pulado
   reduzirAnimacoes: false, // sem movimento nas trocas de estrutura e de painel
+  animarDigitacao: true, // letras novas com fade curto e cursor que desliza
+  somDigitacao: false, // som de teclado: opcional, começa desligado
+  volumeDigitacao: 35, // de 0 a 100; a curva é quadrática, então 35 já é baixo
   velocidade: 2, // passos por segundo do Reproduzir
   iaLigada: false, // a ajuda da IA é opcional e começa desligada
   iaProvedor: 'ollama', // local por padrão: nada sai do computador

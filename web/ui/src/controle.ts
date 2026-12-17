@@ -93,6 +93,10 @@ export function mudarPreferencias(mudanca: Partial<Preferencias>) {
   const v = Number(p.velocidade);
   p.velocidade = (VELOCIDADES as readonly number[]).includes(v) ? v : PREFERENCIAS_PADRAO.velocidade;
   p.reduzirAnimacoes = !!p.reduzirAnimacoes;
+  p.animarDigitacao = p.animarDigitacao !== false;
+  p.somDigitacao = !!p.somDigitacao;
+  const vol = Math.round(Number(p.volumeDigitacao));
+  p.volumeDigitacao = Number.isFinite(vol) ? Math.min(100, Math.max(0, vol)) : PREFERENCIAS_PADRAO.volumeDigitacao;
   p.iaLigada = !!p.iaLigada;
   if (!['pistas', 'medio', 'completo'].includes(p.iaNivel)) p.iaNivel = 'medio';
   p.iaProvedor = String(p.iaProvedor || 'ollama');
@@ -102,6 +106,7 @@ export function mudarPreferencias(mudanca: Partial<Preferencias>) {
   const mudouVelocidade = p.velocidade !== ler().preferencias.velocidade;
   definir({ preferencias: p });
   document.documentElement.dataset.movimento = p.reduzirAnimacoes ? 'reduzido' : '';
+  document.documentElement.dataset.digitar = p.animarDigitacao ? 'animado' : '';
   if (mudouVelocidade && ler().tocando) {
     pararReproducao();
     alternarReproducao();

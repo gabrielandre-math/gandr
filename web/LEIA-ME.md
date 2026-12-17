@@ -377,6 +377,17 @@ editor abre no último painel usado. As mudanças valem na hora e ficam em
 o id do último projeto aberto, que é o que o editor reabre ao começar.
 "Voltar ao padrão" desfaz tudo menos o último projeto.
 
+Em **Ao digitar** ficam duas chaves. "Animar o que você digita" (ligada por
+padrão): cada letra nova surge com um fade de 240 ms e sobe 1,5 px, os símbolos
+só aparecem (para não desfazer as ligaduras como `=>`), e o cursor desliza até
+a posição nova e pisca suave. Colar, desfazer e trocar de arquivo não animam, e
+a animação para com "Reduzir animações" ou quando o sistema pede menos
+movimento. "Som de teclado" (desligado por padrão): um estalo bem baixo a cada
+tecla, gerado na hora pelo Web Audio, sem arquivo de áudio, com volume de 0 a
+100; no modo prova ele fica mudo. As duas também ligam e desligam pela paleta
+de comandos (Ctrl+K). O código está em `web/ui/src/editor/digitacao.ts`, e o
+teste em `web/testes/digitacao.mjs`.
+
 ## Exercícios
 
 Um exercício é um arquivo JSON neste formato:
