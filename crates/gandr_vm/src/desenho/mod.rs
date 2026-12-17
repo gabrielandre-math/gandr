@@ -27,7 +27,7 @@ use crate::observar::{desembrulhar, endereco_de};
 use crate::valor::{ClasseRt, Valor};
 use crate::{Caixa, ErroExec, Numeracao, Resultado, Retrato, Visto, Vm};
 
-pub use extrair::desenhos_do_retrato;
+pub use extrair::{desenho_do_objeto, desenhos_do_retrato};
 
 /// Marcas dos rótulos de destaque no desenho em texto, na ordem da legenda.
 pub const MARCAS: &[char] = &['●', '◆', '■', '▲', '★', '◉', '✚', '✦'];
@@ -285,6 +285,83 @@ impl Desenho {
     /// O desenho em SVG.
     pub fn em_svg(&self) -> String {
         cena::montar(self).em_svg()
+    }
+
+    /// O desenho numa linha, como o `paraTexto` das estruturas da biblioteca
+    /// escreve (`Pilha[1, 2]`, `1 -> 2 -> nulo`, `ÁrvoreBinária(4(2, 6))`).
+    /// `None` nas formas que não cabem numa linha (grafo, tabela hash...).
+    pub fn em_linha(&self, classe: &str) -> Option<String> {
+        let juntar = |xs: &mut dyn Iterator<Item = &Elemento>, sep: &str| -> String {
+            xs.map(|e| {
+                if e.resto {
+                    "...".to_string()
+                } else {
+                    e.texto.clone()
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(sep)
+        };
+        match &self.corpo {
+            Corpo::Pilha(xs) | Corpo::Heap(xs) | Corpo::Fila { itens: xs, .. } => {
+                Some(format!("{classe}[{}]", juntar(&mut xs.iter(), ", ")))
+            }
+            Corpo::FilaCircular {
+                itens,
+                inicio,
+                quantidade,
+            } => {
+                let cap = itens.len();
+                let ordem = (0..(*quantidade).min(cap)).map(|k| &itens[(inicio + k) % cap.max(1)]);
+                Some(format!(
+                    "{classe}[{}]",
+                    juntar(&mut ordem.into_iter(), ", ")
+                ))
+            }
+            Corpo::Lista {
+                nos, dupla, volta, ..
+            } => Some(if *dupla {
+                if nos.is_empty() {
+                    "(lista vazia)".to_string()
+                } else {
+                    juntar(&mut nos.iter(), " <-> ")
+                }
+            } else if let Some(v) = volta {
+                if nos.is_empty() {
+                    "(lista circular vazia)".to_string()
+                } else {
+                    let alvo = nos.get(*v).map(|e| e.texto.as_str()).unwrap_or("");
+                    format!("{} -> (volta ao {alvo})", juntar(&mut nos.iter(), " -> "))
+                }
+            } else {
+                let mut t = juntar(&mut nos.iter(), " -> ");
+                if !t.is_empty() {
+                    t.push_str(" -> ");
+                }
+                t + "nulo"
+            }),
+            Corpo::Arvore(a) if a.binaria => {
+                fn par(a: &Arvore, i: usize) -> String {
+                    let no = &a.nos[i];
+                    let valor = if no.el.resto {
+                        "...".to_string()
+                    } else {
+                        no.el.texto.clone()
+                    };
+                    if no.filhos.iter().all(Option::is_none) {
+                        return valor;
+                    }
+                    let lado = |k: usize| match no.filhos.get(k).copied().flatten() {
+                        Some(f) => par(a, f),
+                        None => "-".to_string(),
+                    };
+                    format!("{valor}({}, {})", lado(0), lado(1))
+                }
+                let dentro = a.raizes.first().map(|&r| par(a, r)).unwrap_or_default();
+                Some(format!("{classe}({dentro})"))
+            }
+            _ => None,
+        }
     }
 }
 

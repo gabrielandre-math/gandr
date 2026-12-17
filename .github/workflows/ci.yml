@@ -49,6 +49,8 @@ jobs:
         run: node web/testes/diagramas.mjs
       - name: Conferir o balão de aviso, erro e dica do editor
         run: node web/testes/avisos.mjs
+      - name: Conferir que o aviso de parada não empilha com F8 rápido
+        run: node web/testes/paradas.mjs
       - name: Conferir a troca de tema em círculo
         run: node web/testes/tema.mjs
       - name: Conferir a aparência, a logo e o guia de primeiros passos

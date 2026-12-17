@@ -3,6 +3,7 @@
 // leem o estado (estado.ts) e chamam as funções daqui.
 import type { EditorState } from '@codemirror/state';
 import { toast } from 'sonner';
+import { avisoDeParada } from './avisoDeParada';
 import { flushSync } from 'react-dom';
 import { Trabalhador, ENTRADA_BLOQUEANTE, type ErroParado } from './nucleo';
 import { NATIVO, abrirPasta, lerPasta, gravarPasta, arquivosIniciais, aoAbrirDoSistema, type PastaAberta } from './nativo';
@@ -1251,7 +1252,7 @@ export function alternarReproducao() {
     andarPasso(1);
     if (parada && ler().passo >= parada.passo) {
       pararReproducao();
-      aviso(FRASES_DE_PARADA[parada.motivo], 2500);
+      avisoDeParada(FRASES_DE_PARADA[parada.motivo]);
     }
   }, Math.round(1000 / ler().preferencias.velocidade));
 }
@@ -1312,7 +1313,7 @@ export async function irParaParada(paraTras: boolean) {
       ? 'Nenhuma parada até o fim do programa.'
       : 'Fim do programa. Para parar no meio, marque linhas clicando ao lado do número (ou com F9).';
     const frase = p.motivo === 'fim' ? fim : FRASES_DE_PARADA[p.motivo];
-    if (frase) aviso(frase, p.motivo === 'fim' ? 5000 : 2500);
+    if (frase) avisoDeParada(frase, p.motivo === 'fim' ? 5000 : 2500);
   } catch {
     if (ler().rastro?.id === r.id) gravacaoPerdida();
   } finally {
