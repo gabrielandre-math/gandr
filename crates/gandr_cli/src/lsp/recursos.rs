@@ -469,7 +469,7 @@ pub fn definicao(_s: &Servidor, doc: &Documento, p: &Json) -> Resposta {
     Ok(localizacao(est, doc, info.span).unwrap_or(Json::Nulo))
 }
 
-pub fn referencias(_s: &Servidor, doc: &Documento, p: &Json) -> Resposta {
+pub fn referencias(s: &Servidor, doc: &Documento, p: &Json) -> Resposta {
     let Some(est) = estado(doc) else {
         return Ok(Json::Nulo);
     };
@@ -486,11 +486,10 @@ pub fn referencias(_s: &Servidor, doc: &Documento, p: &Json) -> Resposta {
     if matches!(alvo, Alvo::SoTipo(_)) {
         return Ok(Json::Lista(Vec::new()));
     }
-    let v: Vec<Json> = est
-        .indice
-        .do_alvo(&alvo)
-        .filter(|o| com_decl || !o.eh_decl)
-        .filter_map(|o| localizacao(est, doc, o.span))
+    let v: Vec<Json> = super::uso::usos_no_projeto(s, doc, est, &alvo)
+        .into_iter()
+        .filter(|u| com_decl || !u.eh_decl)
+        .map(|u| Json::objeto().com("uri", u.uri).com("range", u.range))
         .collect();
     Ok(Json::Lista(v))
 }
@@ -546,7 +545,7 @@ fn nome_valido(n: &str) -> bool {
     cs.all(eh_letra) && gandr_sintaxe::token::palavra_reservada(n).is_none()
 }
 
-pub fn renomear(_s: &Servidor, doc: &Documento, p: &Json) -> Resposta {
+pub fn renomear(s: &Servidor, doc: &Documento, p: &Json) -> Resposta {
     let Some(est) = estado(doc) else {
         return Ok(Json::Nulo);
     };
@@ -561,21 +560,11 @@ pub fn renomear(_s: &Servidor, doc: &Documento, p: &Json) -> Resposta {
     let alvo = o.alvo.clone();
     let mut mudancas = Json::objeto();
     let mut por_uri: Vec<(String, Vec<Json>)> = Vec::new();
-    for oc in est.indice.do_alvo(&alvo) {
-        let Some(l) = localizacao(est, doc, oc.span) else {
-            continue;
-        };
-        let uri = l
-            .obter("uri")
-            .and_then(Json::texto)
-            .unwrap_or("")
-            .to_string();
-        let edicao = Json::objeto()
-            .com("range", l.obter("range").cloned().unwrap_or(Json::Nulo))
-            .com("newText", novo);
-        match por_uri.iter_mut().find(|(u, _)| *u == uri) {
+    for u in super::uso::usos_no_projeto(s, doc, est, &alvo) {
+        let edicao = Json::objeto().com("range", u.range).com("newText", novo);
+        match por_uri.iter_mut().find(|(x, _)| *x == u.uri) {
             Some((_, v)) => v.push(edicao),
-            None => por_uri.push((uri, vec![edicao])),
+            None => por_uri.push((u.uri, vec![edicao])),
         }
     }
     for (u, v) in por_uri {
@@ -827,6 +816,17 @@ pub(super) fn inicio_da_palavra(texto: &str, pos: usize) -> usize {
     0
 }
 
+/// As letras de `digitado` aparecem em `rotulo` nessa ordem (sem olhar
+/// maiúsculas nem acentos)?
+pub(super) fn letras_em_ordem(rotulo: &str, digitado: &str) -> bool {
+    let r = sem_acentos(rotulo).to_lowercase();
+    let mut r = r.chars();
+    sem_acentos(digitado)
+        .to_lowercase()
+        .chars()
+        .all(|c| r.any(|x| x == c))
+}
+
 fn resposta_lista(itens: Vec<Json>) -> Json {
     Json::objeto()
         .com("isIncomplete", false)
@@ -954,7 +954,8 @@ pub fn completar(s: &Servidor, doc: &Documento, p: &Json, opcoes: &Opcoes) -> Js
             .collect();
         v.extend(c::posfixos(doc, palavra - 1, pos, tipo.as_ref(), snippets));
         let ini_expr = c::inicio_da_expressao(texto, palavra - 1);
-        let esperado = c::tipo_esperado(s, doc, p, estado(doc), ini_expr);
+        let ini_e = estado(doc).map_or(ini_expr, |e| no_estado(e, texto, ini_expr));
+        let esperado = c::tipo_esperado(s, doc, p, estado(doc), ini_expr, ini_e);
         c::pelo_tipo(&mut v, esperado.as_deref());
         return resposta_lista(v);
     }
@@ -965,14 +966,18 @@ pub fn completar(s: &Servidor, doc: &Documento, p: &Json, opcoes: &Opcoes) -> Js
     let depois_de_novo = antes_palavra.trim_end().ends_with("novo");
     let depois_de_dois_pontos = antes_palavra.trim_end().ends_with(':');
     let est = estado(doc);
+    // a análise pode ser de um texto um pouco mais velho (o servidor não
+    // espera a nova para completar): as posições dela vêm de `no_estado`
+    let palavra_e = est.map_or(palavra, |e| no_estado(e, texto, palavra));
+    let pos_e = est.map_or(pos, |e| no_estado(e, texto, pos));
     if !depois_de_novo && !depois_de_dois_pontos {
         v.extend(c::membros_a_gerar(doc, est, palavra, snippets));
         v.extend(c::argumentos_nomeados(s, doc, p, palavra));
     }
     if let Some(est) = est {
         let principal = est.an.principal();
-        for d in est.indice.visiveis(principal, palavra as u32) {
-            if d.span.inicio as usize >= palavra && d.span.inicio as usize <= pos {
+        for d in est.indice.visiveis(principal, palavra_e as u32) {
+            if d.span.inicio as usize >= palavra_e && d.span.inicio as usize <= pos_e {
                 continue; // a própria palavra sendo digitada
             }
             if depois_de_novo && !matches!(d.especie, Especie::Classe(_)) {
@@ -982,9 +987,9 @@ pub fn completar(s: &Servidor, doc: &Documento, p: &Json, opcoes: &Opcoes) -> Js
                 let ini = d.span.inicio as usize;
                 let (cat, dist) = match d.especie {
                     Especie::Variavel | Especie::Constante | Especie::Parametro
-                        if ini < palavra && d.escopo.inicio > 0 =>
+                        if ini < palavra_e && d.escopo.inicio > 0 =>
                     {
-                        (c::LOCAL, palavra - ini)
+                        (c::LOCAL, palavra_e - ini)
                     }
                     _ => (c::DO_ARQUIVO, 0),
                 };
@@ -1036,7 +1041,21 @@ pub fn completar(s: &Servidor, doc: &Documento, p: &Json, opcoes: &Opcoes) -> Js
         }
     }
     v.extend(c::importaveis(s, doc, palavra, pos, &vistos));
-    let esperado = c::tipo_esperado(s, doc, p, est, palavra);
+    // só o que pode combinar com o que já foi digitado (as letras em ordem):
+    // num projeto grande a lista inteira tem milhares de nomes, e o editor
+    // filtra o resto sozinho conforme a palavra cresce
+    let digitado = &texto[palavra..pos];
+    if !digitado.is_empty() {
+        v.retain(|j| {
+            let r = j
+                .obter("filterText")
+                .or_else(|| j.obter("label"))
+                .and_then(Json::texto)
+                .unwrap_or("");
+            letras_em_ordem(r, digitado)
+        });
+    }
+    let esperado = c::tipo_esperado(s, doc, p, est, palavra, palavra_e);
     c::pelo_tipo(&mut v, esperado.as_deref());
     resposta_lista(v)
 }
@@ -1057,13 +1076,24 @@ fn completar_membro(
         if let Some(m) = modulo_padrao(nome) {
             let eh_variavel = estado(doc).is_some_and(|e| {
                 e.indice
-                    .visiveis(e.an.principal(), palavra as u32)
+                    .visiveis(e.an.principal(), no_estado(e, texto, palavra) as u32)
                     .iter()
                     .any(|d| d.nome == nome)
             });
             if !eh_variavel {
                 return (nativas_do_espaco(m), None);
             }
+        }
+    }
+    // o tipo do objeto pelos nomes da análise que já existe (a mais nova,
+    // mesmo que de um texto um pouco mais velho, e a última sem erro de
+    // sintaxe): responde sem analisar o arquivo de novo
+    for est in [doc.estado.as_deref(), doc.bom.as_deref()]
+        .into_iter()
+        .flatten()
+    {
+        if let Some(r) = membros_pela_analise(est, texto, ponto) {
+            return r;
         }
     }
     // análise com um nome de mentira no lugar da palavra: dá o tipo exato do objeto
@@ -1087,7 +1117,7 @@ fn completar_membro(
         let principal = est.an.principal();
         if let Some(d) = est
             .indice
-            .visiveis(principal, palavra as u32)
+            .visiveis(principal, no_estado(est, texto, palavra) as u32)
             .into_iter()
             .find(|d| d.nome == nome)
         {
@@ -1105,6 +1135,179 @@ fn completar_membro(
         }
     }
     (Vec::new(), visto)
+}
+
+/// Posição no texto que a análise `est` viu correspondente a `pos` no texto
+/// atual: igual antes do trecho mudado, deslocada depois dele e o começo do
+/// trecho dentro dele.
+pub(super) fn no_estado(est: &Estado, atual: &str, pos: usize) -> usize {
+    let velho = est.texto.as_bytes();
+    let novo = atual.as_bytes();
+    if velho.len() == novo.len() && velho == novo {
+        return pos;
+    }
+    let prefixo = velho.iter().zip(novo).take_while(|(a, b)| a == b).count();
+    if pos <= prefixo {
+        return pos;
+    }
+    let max_sufixo = velho.len().min(novo.len()) - prefixo;
+    let sufixo = velho
+        .iter()
+        .rev()
+        .zip(novo.iter().rev())
+        .take(max_sufixo)
+        .take_while(|(a, b)| a == b)
+        .count();
+    if pos >= novo.len() - sufixo {
+        pos + velho.len() - novo.len()
+    } else {
+        prefixo
+    }
+}
+
+/// Os pedaços de `a.b(x)[i].c`: o nome de cada um e os `(` e `[` depois dele.
+fn pedacos_da_expressao(expr: &str) -> Option<Vec<(&str, Vec<u8>)>> {
+    let b = expr.as_bytes();
+    let mut v = Vec::new();
+    let mut i = 0;
+    loop {
+        let ini = i;
+        while i < b.len() && (b[i] == b'_' || b[i].is_ascii_alphanumeric() || b[i] >= 0x80) {
+            i += 1;
+        }
+        if i == ini {
+            return None;
+        }
+        let nome = &expr[ini..i];
+        let mut sufixos = Vec::new();
+        while i < b.len() && matches!(b[i], b'(' | b'[') {
+            sufixos.push(b[i]);
+            let mut nivel = 0i32;
+            loop {
+                match b.get(i)? {
+                    b'(' | b'[' => nivel += 1,
+                    b')' | b']' => nivel -= 1,
+                    b'"' => {
+                        i += 1;
+                        while *b.get(i)? != b'"' {
+                            i += 1;
+                        }
+                    }
+                    _ => {}
+                }
+                i += 1;
+                if nivel == 0 {
+                    break;
+                }
+            }
+        }
+        v.push((nome, sufixos));
+        if i < b.len() && b[i] == b'?' {
+            i += 1;
+        }
+        if i == b.len() {
+            return Some(v);
+        }
+        if b[i] != b'.' {
+            return None;
+        }
+        i += 1;
+    }
+}
+
+fn tem_generico(t: &Tipo) -> bool {
+    match t {
+        Tipo::Generico(..) | Tipo::Var(_) => true,
+        Tipo::Vetor(a) | Tipo::Opcional(a) | Tipo::Conjunto(a) | Tipo::Tarefa(a) => tem_generico(a),
+        Tipo::Dicionario(a, b) => tem_generico(a) || tem_generico(b),
+        Tipo::Tupla(v) => v.iter().any(tem_generico),
+        Tipo::Funcao(p, r) => p.iter().any(tem_generico) || tem_generico(r),
+        Tipo::Objeto(rc) | Tipo::Classe(rc) => rc.args.iter().any(tem_generico),
+        _ => false,
+    }
+}
+
+/// O tipo depois de chamar (`(`) ou indexar (`[`).
+fn depois_do_sufixo(t: Tipo, s: u8) -> Option<Tipo> {
+    let t = match t {
+        Tipo::Opcional(t) => *t,
+        t => t,
+    };
+    match (s, t) {
+        (b'(', Tipo::Funcao(_, r)) => Some(*r),
+        (b'(', Tipo::Classe(rc)) => Some(Tipo::Objeto(rc)),
+        (b'[', Tipo::Vetor(e)) => Some(*e),
+        (b'[', Tipo::Dicionario(_, v)) => Some(*v),
+        (b'[', Tipo::Texto) => Some(Tipo::Caractere),
+        _ => None,
+    }
+}
+
+/// Membros para `expressão.` a partir dos nomes que a análise conhece, sem
+/// analisar de novo. `None` quando a expressão foge do que dá para seguir
+/// assim (o autocompletar então analisa o texto de verdade).
+fn membros_pela_analise(
+    est: &Estado,
+    texto: &str,
+    ponto: usize,
+) -> Option<(Vec<Json>, Option<Tipo>)> {
+    use super::completar as c;
+    let ini = c::inicio_da_expressao(texto, ponto);
+    let pedacos = pedacos_da_expressao(texto.get(ini..ponto)?)?;
+    let pos_e = no_estado(est, texto, ini) as u32;
+    let principal = est.an.principal();
+    let ctx = &est.an.ctx;
+    let (primeiro, sufixos) = pedacos.first()?;
+    let mut t = if *primeiro == "isto" {
+        let classe = est
+            .indice
+            .decls
+            .values()
+            .filter(|d| matches!(d.especie, Especie::Classe(_)) && d.modulo == principal)
+            .filter(|d| d.inteiro.inicio <= pos_e && pos_e <= d.inteiro.fim)
+            .min_by_key(|d| d.inteiro.fim - d.inteiro.inicio)?;
+        match classe.tipo.clone()? {
+            Tipo::Classe(rc) | Tipo::Objeto(rc) => Tipo::Objeto(rc),
+            _ => return None,
+        }
+    } else {
+        let d = est
+            .indice
+            .visiveis(principal, pos_e)
+            .into_iter()
+            .find(|d| d.nome == *primeiro)?;
+        if d.especie == Especie::Modulo {
+            if pedacos.len() == 1 && sufixos.is_empty() {
+                let chave = est.indice.apelidos.get(&d.span.inicio)?;
+                return Some((exportados(est, chave), None));
+            }
+            return None;
+        }
+        d.tipo.clone()?
+    };
+    for s in sufixos {
+        t = depois_do_sufixo(t, *s)?;
+    }
+    for (nome, sufixos) in &pedacos[1..] {
+        let base = match t {
+            Tipo::Opcional(t) => *t,
+            t => t,
+        };
+        let (_, _, tm, _, _) = membro_do_tipo(ctx, &base, nome)?;
+        t = tm;
+        for s in sufixos {
+            t = depois_do_sufixo(t, *s)?;
+        }
+    }
+    let t = ctx.resolver(&t);
+    if tem_generico(&t) || matches!(t, Tipo::Erro | Tipo::Qualquer | Tipo::Nulo | Tipo::Nunca) {
+        return None;
+    }
+    let v = membros_do_tipo(est, &t);
+    if v.is_empty() {
+        return None;
+    }
+    Some((v, Some(t)))
 }
 
 // ----- ajuda de assinatura ---------------------------------------------------------------

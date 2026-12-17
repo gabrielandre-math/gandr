@@ -34,6 +34,8 @@ export interface Semantica {
   editarArquivo(nome: string, trocas: TrocaLsp[]): void;
   /** Texto de outro arquivo do projeto (para mostrar a linha de um uso). */
   textoDe(nome: string): string | null;
+  /** Nomes de todos os arquivos do projeto (para buscar em arquivos). */
+  arquivos?(): string[];
 }
 
 let fonte: Semantica | null = null;
