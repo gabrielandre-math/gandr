@@ -221,10 +221,17 @@ fn descrever(est: &Estado, alvo: &Alvo) -> Option<String> {
                 Especie::Classe(_) => cabecalho(trecho),
                 Especie::Campo => {
                     let dono = d.classe.as_deref().unwrap_or("?");
+                    let acessores = est_ctx_acessores(&est.an.ctx, dono, &d.nome);
                     let est = if d.estatico { "estático " } else { "" };
+                    let palavra = if acessores.is_some() {
+                        "propriedade"
+                    } else {
+                        "campo"
+                    };
+                    let fim = acessores.map(|a| format!(" {a}")).unwrap_or_default();
                     match &tipo {
-                        Some(t) => format!("// campo {est}de {dono}\n{}: {t}", d.nome),
-                        None => format!("// campo {est}de {dono}\n{}", d.nome),
+                        Some(t) => format!("// {palavra} {est}de {dono}\n{}: {t}{fim}", d.nome),
+                        None => format!("// {palavra} {est}de {dono}\n{}{fim}", d.nome),
                     }
                 }
                 Especie::Variante => {
@@ -753,6 +760,25 @@ fn tipo_item(e: Especie) -> i64 {
     }
 }
 
+/// Os acessores de uma propriedade automática da classe `dono`, para o flutuante.
+fn est_ctx_acessores(ctx: &gandr_semantica::Contexto, dono: &str, nome: &str) -> Option<String> {
+    let c = ctx.classes.iter().find(|c| c.nome == dono)?;
+    c.campos
+        .iter()
+        .chain(&c.estaticos)
+        .find(|f| f.nome == nome)?
+        .acessores()
+}
+
+/// O tipo de um campo e, numa propriedade automática, os acessores: `real {obter, definir privado}`.
+fn detalhe_campo(ctx: &gandr_semantica::Contexto, c: &gandr_semantica::InfoCampo) -> String {
+    let t = ctx.resolver(&c.tipo).to_string();
+    match c.acessores() {
+        Some(a) => format!("{t} {a}"),
+        None => t,
+    }
+}
+
 /// Itens para `objeto.` conforme o tipo do objeto.
 fn membros_do_tipo(est: &Estado, t: &Tipo) -> Vec<Json> {
     let ctx = &est.an.ctx;
@@ -765,8 +791,8 @@ fn membros_do_tipo(est: &Estado, t: &Tipo) -> Vec<Json> {
                     if vistos.insert(c.nome.clone()) {
                         v.push(item(
                             &c.nome,
-                            5,
-                            Some(ctx.resolver(&c.tipo).to_string()),
+                            if c.escrita.is_some() { 10 } else { 5 },
+                            Some(detalhe_campo(ctx, c)),
                             None,
                         ));
                     }
@@ -781,8 +807,8 @@ fn membros_do_tipo(est: &Estado, t: &Tipo) -> Vec<Json> {
                     if vistos.insert(c.nome.clone()) {
                         v.push(item(
                             &c.nome,
-                            5,
-                            Some(ctx.resolver(&c.tipo).to_string()),
+                            if c.escrita.is_some() { 10 } else { 5 },
+                            Some(detalhe_campo(ctx, c)),
                             None,
                         ));
                     }
@@ -791,6 +817,21 @@ fn membros_do_tipo(est: &Estado, t: &Tipo) -> Vec<Json> {
                 metodos_com_versoes(ctx, &ms, &mut vistos, &mut v);
                 for va in &info.variantes {
                     v.push(item(&va.nome, 20, None, None));
+                }
+                // as classes aninhadas que se veem de fora: `Mapa.Ponto`, `Mapa.Direcao`
+                for a in &ctx.classes {
+                    if a.externa == Some(rc.id) && a.vis == Visibilidade::Publico {
+                        let curto = a.nome.rsplit('.').next().unwrap_or(&a.nome);
+                        if vistos.insert(curto.to_string()) {
+                            let especie = match a.tipo {
+                                TipoClasse::Interface => 8,
+                                TipoClasse::Enumeracao => 13,
+                                TipoClasse::Registro => 22,
+                                _ => 7,
+                            };
+                            v.push(item(curto, especie, Some(a.nome.clone()), None));
+                        }
+                    }
                 }
             }
         }
@@ -2045,76 +2086,111 @@ pub fn simbolos(_s: &Servidor, doc: &Documento, _p: &Json) -> Resposta {
                     ));
                 }
             }
-            InstrK::Classe(c) => {
-                let mut filhos = Vec::new();
-                for va in &c.variantes {
-                    filhos.push(simbolo(
-                        doc,
-                        &va.nome.nome,
-                        None,
-                        22,
-                        va.nome.span,
-                        va.nome.span,
-                        Vec::new(),
-                    ));
-                }
-                for mb in &c.membros {
-                    match &mb.k {
-                        MembroK::Campo { decl, .. } => {
-                            filhos.push(simbolo(
-                                doc,
-                                &decl.nome,
-                                tipo_de(decl.id),
-                                8,
-                                mb.span,
-                                decl.span,
-                                Vec::new(),
-                            ));
-                        }
-                        MembroK::Metodo { tipo, funcao, .. } => {
-                            if let Some(n) = &funcao.nome {
-                                let k = if *tipo == TipoMetodo::Construtor {
-                                    9
-                                } else {
-                                    6
-                                };
-                                let det = doc
-                                    .texto
-                                    .get(funcao.span.inicio as usize..funcao.span.fim as usize)
-                                    .map(cabecalho);
-                                filhos.push(simbolo(
-                                    doc,
-                                    &n.nome,
-                                    det,
-                                    k,
-                                    mb.span,
-                                    n.span,
-                                    Vec::new(),
-                                ));
-                            }
-                        }
-                    }
-                }
-                let k = match c.tipo {
-                    TipoClasse::Interface => 11,
-                    TipoClasse::Enumeracao => 10,
-                    TipoClasse::Registro => 23,
-                    _ => 5,
-                };
-                v.push(simbolo(
-                    doc,
-                    &c.nome.nome,
-                    Some(c.tipo.nome().to_string()),
-                    k,
-                    i.span,
-                    c.nome.span,
-                    filhos,
-                ));
+            InstrK::Classe(c) if c.externa.is_none() => {
+                let todas = classes_do_modulo(&m.arvore.instrucoes);
+                v.push(simbolo_classe(doc, &todas, c, i.span, &tipo_de));
             }
             _ => {}
         }
     }
     Ok(Json::Lista(v))
+}
+
+/// As classes do módulo com o trecho da declaração (a aninhada fica no nível de cima da árvore,
+/// com `externa` apontando a de fora).
+fn classes_do_modulo(instrucoes: &[Instr]) -> Vec<(&Classe, Span)> {
+    let mut v = Vec::new();
+    for i in instrucoes {
+        let mut i = i;
+        while let InstrK::Exportar(d) = &i.tipo {
+            i = d;
+        }
+        if let InstrK::Classe(c) = &i.tipo {
+            v.push((&**c, i.span));
+        }
+    }
+    v
+}
+
+/// O símbolo de uma classe com os membros e as classes aninhadas como filhos.
+fn simbolo_classe(
+    doc: &Documento,
+    todas: &[(&Classe, Span)],
+    c: &Classe,
+    span: Span,
+    tipo_de: &dyn Fn(Id) -> Option<String>,
+) -> Json {
+    let mut filhos = Vec::new();
+    for va in &c.variantes {
+        filhos.push(simbolo(
+            doc,
+            &va.nome.nome,
+            None,
+            22,
+            va.nome.span,
+            va.nome.span,
+            Vec::new(),
+        ));
+    }
+    for mb in &c.membros {
+        match &mb.k {
+            MembroK::Campo { decl, .. } => {
+                let det = match &mb.acessores {
+                    Some(a) => {
+                        let t = tipo_de(decl.id).unwrap_or_default();
+                        let d = match a.definir {
+                            None => "obter".to_string(),
+                            Some(Visibilidade::Publico) => "obter, definir".to_string(),
+                            Some(w) => format!("obter, definir {}", w.nome()),
+                        };
+                        Some(format!("{t} {{{d}}}").trim_start().to_string())
+                    }
+                    None => tipo_de(decl.id),
+                };
+                let k = if mb.acessores.is_some() { 7 } else { 8 };
+                filhos.push(simbolo(
+                    doc,
+                    &decl.nome,
+                    det,
+                    k,
+                    mb.span,
+                    decl.span,
+                    Vec::new(),
+                ));
+            }
+            MembroK::Metodo { tipo, funcao, .. } => {
+                if let Some(n) = &funcao.nome {
+                    let k = if *tipo == TipoMetodo::Construtor {
+                        9
+                    } else {
+                        6
+                    };
+                    let det = doc
+                        .texto
+                        .get(funcao.span.inicio as usize..funcao.span.fim as usize)
+                        .map(cabecalho);
+                    filhos.push(simbolo(doc, &n.nome, det, k, mb.span, n.span, Vec::new()));
+                }
+            }
+        }
+    }
+    for (a, sp) in todas {
+        if a.externa.as_deref() == Some(c.nome.nome.as_str()) {
+            filhos.push(simbolo_classe(doc, todas, a, *sp, tipo_de));
+        }
+    }
+    let k = match c.tipo {
+        TipoClasse::Interface => 11,
+        TipoClasse::Enumeracao => 10,
+        TipoClasse::Registro => 23,
+        _ => 5,
+    };
+    let det = if c.estatica {
+        format!("estática {}", c.tipo.nome())
+    } else {
+        c.tipo.nome().to_string()
+    };
+    simbolo(doc, c.nome_curto(), Some(det), k, span, c.nome.span, filhos)
 }
 
 impl Estado {

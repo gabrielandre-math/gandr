@@ -200,8 +200,50 @@ impl Emissor<'_> {
         v
     }
 
+    /// Classes declaradas direto dentro de `c`, na ordem do arquivo, com as
+    /// mães antes das filhas.
+    fn aninhadas_de(&self, c: &Classe) -> Vec<std::rc::Rc<Classe>> {
+        let mut v: Vec<std::rc::Rc<Classe>> = Vec::new();
+        for i in &self.m.programa.instrucoes {
+            let x = match &i.tipo {
+                InstrK::Classe(x) => x,
+                InstrK::Exportar(d) => match &d.tipo {
+                    InstrK::Classe(x) => x,
+                    _ => continue,
+                },
+                _ => continue,
+            };
+            if x.externa.as_deref() == Some(c.nome.nome.as_str()) {
+                v.push(x.clone());
+            }
+        }
+        // mães antes das filhas
+        let mut ordem: Vec<std::rc::Rc<Classe>> = Vec::new();
+        while !v.is_empty() {
+            let k = v
+                .iter()
+                .position(|x| {
+                    !x.pai
+                        .iter()
+                        .chain(x.interfaces.iter())
+                        .filter_map(nome_tipo)
+                        .any(|d| v.iter().any(|o| o.nome.nome == d))
+                })
+                .unwrap_or(0);
+            ordem.push(v.remove(k));
+        }
+        ordem
+    }
+
     fn classe_comum(&mut self, c: &Classe, exportar: bool) {
         let nome = self.nome_decl(&c.nome);
+        let aninhada = c.externa.is_some();
+        // o nome na declaração: `Ponto` dentro de `Mapa`
+        let nome_decl = if aninhada {
+            crate::comum::seguro(c.nome_curto(), self.py)
+        } else {
+            nome.clone()
+        };
         let base_apoio = match c.tipo {
             TipoClasse::Registro => "gandr.Registro",
             TipoClasse::Enumeracao => "gandr.Enumeração",
@@ -245,7 +287,7 @@ impl Emissor<'_> {
             } else {
                 b.extend(bases.clone());
             }
-            let m = self.abrir(format!("class {nome}({})", b.join(", ")));
+            let m = self.abrir(format!("class {nome_decl}({})", b.join(", ")));
             if c.tipo == TipoClasse::Registro {
                 self.registro_py(c);
             } else if !campos.is_empty() {
@@ -259,6 +301,9 @@ impl Emissor<'_> {
                 self.linha("__hash__ = gandr.Objeto.__hash__");
             }
             self.metodos(c);
+            for a in self.aninhadas_de(c) {
+                self.classe(&a, false);
+            }
             self.fechar(m);
         } else {
             let ex = if exportar { "export " } else { "" };
@@ -268,7 +313,19 @@ impl Emissor<'_> {
                 }
                 _ => base_apoio.to_string(),
             };
-            let m = self.abrir(format!("{ex}class {nome} extends {pai}"));
+            let m = if aninhada {
+                // campo estático da classe de fora; a classe anônima ganha o
+                // nome do campo
+                self.abrir(format!("static {nome_decl} = class extends {pai}"))
+            } else {
+                self.abrir(format!("{ex}class {nome} extends {pai}"))
+            };
+            if aninhada {
+                self.linha(format!(
+                    "static _nomeGandr = {};",
+                    literal_texto(&c.nome.nome)
+                ));
+            }
             if c.tipo == TipoClasse::Registro {
                 self.registro_js(c);
             } else if !campos.is_empty() {
@@ -279,8 +336,17 @@ impl Emissor<'_> {
                 self.fechar(mm);
             }
             self.metodos(c);
+            for a in self.aninhadas_de(c) {
+                self.classe(&a, false);
+            }
             self.fechar(m);
+            if aninhada {
+                if let Some(l) = self.linhas.last_mut() {
+                    l.push(';');
+                }
+            }
         }
+        let linhas_corpo = self.linhas.len();
         // campos estáticos depois da classe (podem usar a própria classe)
         for cp in &estaticos {
             if let MembroK::Campo { decl, valor, .. } = &cp.k {
@@ -340,6 +406,21 @@ impl Emissor<'_> {
                 }
             }
             _ => {}
+        }
+        // o que veio depois da classe aninhada sai depois da de fora
+        if aninhada {
+            let ind = "    ".repeat(self.ind);
+            let extra: Vec<String> = self
+                .linhas
+                .drain(linhas_corpo..)
+                .map(|l| l.strip_prefix(&ind).unwrap_or(&l).to_string())
+                .collect();
+            self.depois_aninhadas.extend(extra);
+        } else {
+            let extra = std::mem::take(&mut self.depois_aninhadas);
+            for l in extra {
+                self.linha(l);
+            }
         }
         self.classe_atual.pop();
     }

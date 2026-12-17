@@ -41,6 +41,8 @@ pub enum TipoRelacao {
     Composicao,
     Agregacao,
     Associacao,
+    /// Classe declarada dentro de outra: `de` é a de fora, `para` a de dentro.
+    Aninhamento,
 }
 
 impl TipoRelacao {
@@ -124,6 +126,7 @@ fn titulo_classe(c: &Classe) -> String {
 fn estereotipo(c: &Classe) -> Option<&'static str> {
     match c.tipo {
         TipoClasse::Classe if c.abstrata => Some("abstrata"),
+        TipoClasse::Classe if c.estatica => Some("estática"),
         TipoClasse::Classe => None,
         TipoClasse::Interface => Some("interface"),
         TipoClasse::Registro => Some("registro"),
@@ -183,7 +186,7 @@ fn membros(c: &Classe) -> (Vec<MembroM>, Vec<MembroM>) {
                 constante,
             } => {
                 let mut texto = String::new();
-                if *constante {
+                if *constante && m.acessores.is_none() {
                     texto.push_str("const ");
                 }
                 texto.push_str(&decl.nome);
@@ -193,6 +196,15 @@ fn membros(c: &Classe) -> (Vec<MembroM>, Vec<MembroM>) {
                     .or_else(|| valor.as_ref().and_then(tipo_do_valor))
                 {
                     texto.push_str(&format!(": {t}"));
+                }
+                // propriedade automática: quem pode mudar fica escrito
+                if let Some(a) = &m.acessores {
+                    texto.push_str(match a.definir {
+                        None => " {obter}",
+                        Some(Visibilidade::Publico) => " {obter, definir}",
+                        Some(Visibilidade::Protegido) => " {obter, definir protegido}",
+                        Some(Visibilidade::Privado) => " {obter, definir privado}",
+                    });
                 }
                 campos.push(MembroM {
                     visibilidade: vis,
@@ -463,6 +475,19 @@ impl Modelo {
             }
         }
 
+        // aninhamento: a de fora contém a de dentro
+        for (i, c) in decls.iter().enumerate() {
+            if let Some(&dona) = c.externa.as_ref().and_then(|e| nomes.get(e)) {
+                m.relacoes.push(Relacao {
+                    de: dona,
+                    para: i,
+                    tipo: TipoRelacao::Aninhamento,
+                    rotulo: None,
+                    multiplicidade: None,
+                });
+            }
+        }
+
         // composição, agregação e associação pelos campos
         for (i, c) in decls.iter().enumerate() {
             let atrib = atribuicoes_do_construtor(c);
@@ -552,7 +577,10 @@ impl Modelo {
 /// Texto para dentro de um diagrama de classes do Mermaid: os sinais de
 /// genérico viram `~`, como o Mermaid pede.
 fn mermaid_membro(s: &str) -> String {
-    s.replace(['<', '>'], "~").replace('"', "'")
+    s.replace(['<', '>'], "~")
+        .replace('"', "'")
+        .replace('{', "[")
+        .replace('}', "]")
 }
 
 fn mermaid_rotulo(s: &str) -> String {
@@ -616,6 +644,8 @@ pub fn mermaid(m: &Modelo) -> String {
             TipoRelacao::Heranca => format!("{b} <|-- {a}"),
             TipoRelacao::Implementacao => format!("{b} <|.. {a}"),
             TipoRelacao::Mescla => format!("{a} ..> {b} : «mescla»"),
+            // o Mermaid não tem a âncora de aninhamento: linha com o nome
+            TipoRelacao::Aninhamento => format!("{a} -- {b} : «aninhada»"),
             TipoRelacao::Composicao | TipoRelacao::Agregacao | TipoRelacao::Associacao => {
                 let seta = match r.tipo {
                     TipoRelacao::Composicao => "*--",
@@ -696,6 +726,7 @@ pub fn plantuml(m: &Modelo) -> String {
             TipoRelacao::Heranca => format!("{b} <|-- {a}"),
             TipoRelacao::Implementacao => format!("{b} <|.. {a}"),
             TipoRelacao::Mescla => format!("{a} ..> {b} : <<mescla>>"),
+            TipoRelacao::Aninhamento => format!("{a} +-- {b}"),
             _ => {
                 let seta = match r.tipo {
                     TipoRelacao::Composicao => "*--",

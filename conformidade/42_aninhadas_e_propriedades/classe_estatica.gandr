@@ -1,0 +1,20 @@
+#nível poo
+// Classe estática: só membros estáticos, sem objetos.
+estático classe Conversor {
+    estático chamadas: inteiro { obter; privado definir; } = 0;
+    fator: real = 1.8;
+
+    estático paraFahrenheit(c: real): real {
+        Conversor.chamadas += 1;
+        retorna c * Conversor.fator + 32;
+    }
+
+    paraCelsius(f: real): real {
+        Conversor.chamadas += 1;
+        retorna (f - 32) / Conversor.fator;
+    }
+}
+
+escreva(Conversor.paraFahrenheit(100.0));
+escreva(Conversor.paraCelsius(212.0));
+escreva(Conversor.chamadas);

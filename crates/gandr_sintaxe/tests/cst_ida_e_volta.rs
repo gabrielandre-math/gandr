@@ -74,7 +74,13 @@ fn ida_e_volta_em_conformidade_e_exemplos() {
                 .programa
                 .instrucoes
                 .iter()
-                .filter(|i| !matches!(i.tipo, gandr_sintaxe::ast::InstrK::Bloco(_)))
+                .filter(|i| match &i.tipo {
+                    gandr_sintaxe::ast::InstrK::Bloco(_) => false,
+                    // as classes aninhadas sobem para o topo da árvore, mas
+                    // continuam dentro do nó da classe de fora
+                    gandr_sintaxe::ast::InstrK::Classe(c) => c.externa.is_none(),
+                    _ => true,
+                })
                 .count();
             assert!(
                 nos >= instrucoes,

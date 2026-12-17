@@ -632,7 +632,7 @@ def _exibir(v, dentro, caminho):
             return "#{...}"
         if isinstance(v, tuple):
             return "(...)"
-        return type(v).__name__ + "(...)"
+        return type(v).__qualname__ + "(...)"
     caminho = caminho + (id(v),)
     if isinstance(v, list):
         return "[" + ", ".join(_exibir(x, True, caminho) for x in v) + "]"
@@ -660,7 +660,7 @@ def _exibir(v, dentro, caminho):
             return f()
         if isinstance(v, Erro):
             m = getattr(v, "mensagem", "")
-            nome = type(v).__name__
+            nome = type(v).__qualname__
             return nome + ": " + m if isinstance(m, str) and m else nome
         if isinstance(v, Enumeração):
             if not v._valores:
@@ -671,10 +671,10 @@ def _exibir(v, dentro, caminho):
             return v._variante + "(" + ", ".join(partes) + ")"
         if isinstance(v, Registro):
             partes = (n + ": " + _exibir(getattr(v, n), True, caminho) for n in v._nomes)
-            return type(v).__name__ + "(" + ", ".join(partes) + ")"
-        return f"<{type(v).__name__} #{v._id}>"
+            return type(v).__qualname__ + "(" + ", ".join(partes) + ")"
+        return f"<{type(v).__qualname__} #{v._id}>"
     if isinstance(v, type):
-        return f"<classe {v.__name__}>"
+        return f"<classe {v.__qualname__}>"
     if callable(v):
         return f"<função {getattr(v, '__name__', 'anônima')}>"
     return str(v)
@@ -1380,7 +1380,7 @@ def tipo_de(v, estatico=None):
     if isinstance(v, Correspondência):
         return "correspondência"
     if isinstance(v, Objeto):
-        return type(v).__name__
+        return type(v).__qualname__
     if callable(v):
         return "função"
     return type(v).__name__

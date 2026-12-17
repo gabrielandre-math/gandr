@@ -149,6 +149,14 @@ fn marcadores() -> String {
         "M1,6 L10,1 L19,6 L10,11 Z",
         "uml-cheio",
     ));
+    s.push_str(&m(
+        "uml-contencao",
+        14.0,
+        14.0,
+        0.0,
+        "M1,7 A6,6 0 1,1 13,7 A6,6 0 1,1 1,7 Z M7,1 L7,13 M1,7 L13,7",
+        "uml-vazado",
+    ));
     s.push_str("</defs>");
     s
 }
@@ -796,6 +804,7 @@ fn estilo_ligacao(tipo: &str) -> (&'static str, &'static str, &'static str) {
         "realizacao" => ("uml-ligacao uml-tracejado", "", "uml-triangulo"),
         "composicao" => ("uml-ligacao", "uml-losango-cheio", ""),
         "agregacao" => ("uml-ligacao", "uml-losango", ""),
+        "aninhamento" => ("uml-ligacao", "uml-contencao", ""),
         "associacao_dirigida" | "transicao" | "fluxo" | "assincrona" => {
             ("uml-ligacao", "", "uml-seta-aberta")
         }

@@ -47,6 +47,9 @@ Nomes com acento continuam iguais (`média`, `ação`), porque Python 3 e JavaSc
 | interfaces, mesclas | classes base (herança múltipla do Python) | `gandr.implementar` copia os métodos e registra o tipo para `é` |
 | genéricos | apagados (só existem na verificação) | apagados |
 | propriedades (`obter`/`definir`), estáticos | `property` e atributos da classe | `get`/`set` e `static` |
+| propriedades automáticas (`saldo: real { obter; privado definir; }`) | atributo comum (o `definir` privado só é conferido no Gandr) | campo comum |
+| classes, registros, enumerações e interfaces aninhados | `class` dentro da classe, usada como `Fora.Dentro` | `static Dentro = class ...` dentro da classe |
+| classe estática | classe só com atributos e métodos da classe | classe só com membros `static` |
 | sobrecarga de operadores | métodos especiais (`__add__`, `__eq__`, `__lt__`, `__getitem__`...) | métodos `$soma`, `$igual`, `$índice`... chamados pelo tradutor |
 | registros | classe com `gandr.Registro` (igualdade por valor, exibição `P(x: 1)`) | idem |
 | enumerações com dados | classe com `gandr.Enumeração` e uma instância por variante | idem |
@@ -88,6 +91,9 @@ Os nomes com acento continuam iguais nos arquivos traduzidos (`média`, `Termôm
 | opcionais, `?.`, `??` | `null`, `Optional.ofNullable(...).map(...)` e `Objects.requireNonNullElse` |
 | classes, herança, `super`, visibilidade | `static class` com `public`, `private` e `protected` |
 | propriedades (`obter`/`definir`) | `getX()` e `setX(...)` |
+| propriedades automáticas | campo `private` com `getSaldo()` público e `setSaldo(...)` com a visibilidade do `definir` (sem `set` quando só há `obter`) |
+| classes, registros, enumerações e interfaces aninhados | `static class`, `record`, `enum` e `interface` dentro da classe de fora, com a mesma visibilidade (`private static class No`) |
+| classe estática | `static class` sem construtor público e só com membros `static` |
 | interfaces, genéricos | `interface` com métodos `default`; genéricos do Java |
 | sobrecarga de métodos e de operadores | sobrecarga do Java; operadores viram métodos (`somar`, `igual`, `comparar`, `noIndice`...) |
 | registros | `record` |

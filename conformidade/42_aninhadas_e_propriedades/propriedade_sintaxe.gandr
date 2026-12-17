@@ -1,0 +1,7 @@
+#nível poo
+// O bloco de acessores tem `obter` primeiro e no máximo um `definir`.
+classe Conta {
+    saldo: real { definir; obter; } = 0.0;
+    privado nota: inteiro { obter; protegido definir; } = 0;
+    limite: real { obter; definir; definir; } = 0.0;
+}

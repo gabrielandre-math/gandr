@@ -351,6 +351,11 @@ let _proximo_id = 0;
 const _SEM_CONSTRUTOR = Symbol("sem construtor");
 
 /** Base das classes do programa: numera os objetos, inicia os campos e chama `construtor`. */
+/** Nome da classe como no Gandr: `Mapa.Ponto` para uma classe aninhada. */
+function nomeDaClasse(k) {
+  return Object.hasOwn(k, "_nomeGandr") ? k._nomeGandr : k.name;
+}
+
 export class Objeto {
   constructor(...args) {
     this._id = ++_proximo_id;
@@ -866,7 +871,7 @@ function _exibir(v, dentro, caminho) {
   if (typeof v === "string") return dentro ? _debug(v) : v;
   if (v instanceof Caractere) return dentro ? "`" + v.c + "`" : v.c;
   if (typeof v === "function") {
-    if (/^class\s/.test(Function.prototype.toString.call(v))) return `<classe ${v.name}>`;
+    if (/^class\s/.test(Function.prototype.toString.call(v))) return `<classe ${nomeDaClasse(v)}>`;
     return `<função ${v.name || "anônima"}>`;
   }
   if (caminho.includes(v)) {
@@ -874,7 +879,7 @@ function _exibir(v, dentro, caminho) {
     if (Array.isArray(v)) return "[...]";
     if (v instanceof Dicionario) return "{...}";
     if (v instanceof Conjunto) return "#{...}";
-    return v.constructor.name + "(...)";
+    return nomeDaClasse(v.constructor) + "(...)";
   }
   const c = caminho.concat([v]);
   if (v instanceof Tupla) {
@@ -896,7 +901,7 @@ function _exibir(v, dentro, caminho) {
   if (v instanceof Objeto) {
     if (typeof v.paraTexto === "function") return v.paraTexto();
     if (v instanceof Erro) {
-      const nome = v.constructor.name;
+      const nome = nomeDaClasse(v.constructor);
       return typeof v.mensagem === "string" && v.mensagem ? nome + ": " + v.mensagem : nome;
     }
     if (v instanceof Enumeração) {
@@ -906,9 +911,9 @@ function _exibir(v, dentro, caminho) {
     }
     if (v instanceof Registro) {
       const partes = v.constructor._nomes.map((n) => n + ": " + _exibir(v[n], true, c));
-      return v.constructor.name + "(" + partes.join(", ") + ")";
+      return nomeDaClasse(v.constructor) + "(" + partes.join(", ") + ")";
     }
-    return `<${v.constructor.name} #${v._id}>`;
+    return `<${nomeDaClasse(v.constructor)} #${v._id}>`;
   }
   return String(v);
 }
@@ -1353,7 +1358,7 @@ export function tipo_de(v, estatico = null) {
   if (v instanceof Regex) return "regex";
   if (v instanceof Correspondência) return "correspondência";
   if (typeof v === "function") return "função";
-  if (v instanceof Objeto) return v.constructor.name;
+  if (v instanceof Objeto) return nomeDaClasse(v.constructor);
   return typeof v;
 }
 
