@@ -11,8 +11,8 @@ está pronto:
 | Fase | O que entra | Situação |
 |---|---|---|
 | 1 | contas, entrar e sair, senha, convites e a tela de entrada | pronta |
-| 2 | turmas, alunos e convite com código para a turma | a seguir |
-| 3 | atividades e entregas; a ligação com Moodle e LTI sai | depois |
+| 2 | turmas, alunos, código de entrada e importação da lista | pronta |
+| 3 | atividades e entregas; a ligação com Moodle e LTI sai | a seguir |
 | 4 | painel por turma, notas e área do aluno | depois |
 | 5 | e-mail (SMTP), cópia de segurança, saúde do servidor e LGPD | depois |
 
@@ -54,11 +54,39 @@ por uma hora (o envio por e-mail entra na fase 5):
 gandr turmas senha --config turmas.toml --email ana@faculdade.br
 ```
 
-## Convites
+## Turmas
 
-Dentro da tela, o professor gera links de convite para outro professor ou para
-um aluno. Cada link vale por 7 dias e cria uma conta só: quem abre informa
-nome, e-mail e senha. A lista de convites abertos fica na mesma tela.
+O professor cria a turma com nome, disciplina e período. Ela já sai com um
+código de 6 letras (sem I nem O, para não confundir com 1 e 0) que vale por
+14 dias. Na página da turma ele:
+
+- copia o link `.../turmas.html#turma=KQ7X2M` ou só o código, escolhe a
+  validade do próximo (7 a 180 dias), desliga as entradas sem trocar o código
+  ou gera outro, o que derruba o anterior na hora;
+- importa a lista da secretaria: um CSV com nome, e-mail e matrícula
+  (vírgula ou ponto e vírgula, cabeçalho opcional, até 500 linhas). Quem já
+  tem conta entra direto; os outros ganham um convite de 30 dias preso ao
+  e-mail da lista, e a tela mostra os links para copiar um a um ou todos de
+  uma vez;
+- edita a matrícula de cada aluno, vê o último acesso, tira alunos da turma
+  e gera para quem esqueceu a senha um link de senha nova de uma hora;
+- convida outro professor para dar aula junto (link de 7 dias, que serve para
+  conta nova ou para a que a pessoa já tem);
+- gera a chave do app, que liga o app do Gandr do computador do professor ao
+  painel desta turma. A chave aparece uma vez; o banco guarda só o resumo;
+- muda nome, disciplina e período e arquiva a turma no fim do período. Na
+  turma arquivada ninguém entra, o código e as chaves param e nada se apaga.
+
+O aluno entra de três jeitos: pelo link ou código da turma, criando a conta
+ali mesmo ou entrando com a que já tem; pelo convite da lista; ou digitando o
+código em Minhas turmas. O código só faz aluno: uma conta de professor que
+tenta usá-lo recebe a orientação de pedir um convite de professor.
+
+## Convites para o servidor
+
+Fora das turmas, o professor ainda gera convites que criam uma conta de
+professor sem turma. Cada link vale por 7 dias e cria uma conta só. A lista
+de convites abertos fica na página da conta.
 
 ## Segurança
 
@@ -73,6 +101,15 @@ nome, e-mail e senha. A lista de convites abertos fica na mesma tela.
   bloqueiam novas tentativas por 15 minutos. A resposta para e-mail
   inexistente leva o mesmo tempo da resposta para senha errada.
 - Trocar a senha fecha as outras sessões da conta.
+- 30 códigos de turma errados do mesmo endereço de rede bloqueiam novas
+  tentativas por 15 minutos, para ninguém varrer os códigos.
+- Só professores da turma mexem nela; o servidor confere o papel em cada
+  pedido. Tirar um aluno nunca tira um professor, e entrar pelo código nunca
+  rebaixa quem já é professor.
+- Convite da lista só vale para o e-mail da lista. Um convite novo para o
+  mesmo e-mail derruba o anterior.
+- A chave do app deixa de valer quando a turma é arquivada ou quando o
+  professor que a gerou sai da turma.
 - As respostas da API vão com `Cache-Control: no-store`, `X-Frame-Options:
   DENY` e `Referrer-Policy: no-referrer`; a tela tira o código do link da
   barra de endereço assim que o lê.
@@ -95,7 +132,18 @@ A tela usa a API em `/conta/api/`, em JSON:
 | `POST convite/aceitar` `{codigo, nome, email, senha}` | cria a conta do convite |
 | `GET convites`, `POST convites` `{papel}` | convites do professor |
 | `GET senha/link?codigo=`, `POST senha/link` `{codigo, senha}` | primeiro acesso e senha nova |
-| `GET turmas` | turmas da conta (vazio até a fase 2) |
+| `GET turmas`, `POST turmas` `{titulo, disciplina, periodo}` | turmas da conta; cria uma turma |
+| `GET turmas/{id}` | detalhes: o professor recebe membros, código, convites e chaves |
+| `POST turmas/{id}/dados` | muda nome, disciplina e período |
+| `POST turmas/{id}/codigo` `{dias}`, `POST turmas/{id}/codigo/ativo` `{ativo}` | gera outro código; liga ou desliga |
+| `POST turmas/{id}/alunos/importar` `{csv}` | importa a lista |
+| `POST turmas/{id}/alunos/matricula` `{conta, matricula}`, `.../remover` `{conta}`, `.../senha` `{conta}` | matrícula, tirar da turma, link de senha |
+| `POST turmas/{id}/convite-professor` | convite de professor da turma |
+| `POST turmas/{id}/chave-app`, `.../chave-app/apagar` `{id}` | chave do app |
+| `POST turmas/{id}/arquivar` `{arquivada}` | arquiva ou desarquiva |
+| `GET turma/codigo?codigo=` | confere um código (429 depois de muitos errados) |
+| `POST turma/entrar` `{codigo}`, `POST turma/criar-conta` `{codigo, nome, email, senha}` | entra com a conta aberta; cria a conta de aluno |
+| `POST convite/usar` `{codigo}` | usa um convite de turma com a conta aberta |
 
 ## O `lti.toml` antigo
 

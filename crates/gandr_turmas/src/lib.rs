@@ -6,6 +6,7 @@
 //! Argon2id das senhas (`argon2`):
 //!
 //! - [`contas`]: contas, sessões, convites e links de senha;
+//! - [`turmas`]: turmas da plataforma, código de entrada, lista de alunos;
 //! - [`inteiro`] e [`rsa`]: inteiros grandes, geração de chaves RSA e
 //!   assinaturas RS256 (o SHA-256 vem de `gandr_pacotes::soma`);
 //! - [`jwt`]: JSON Web Tokens assinados e conferidos;
@@ -32,6 +33,7 @@ pub mod jwt;
 pub mod rsa;
 pub mod servidor;
 pub mod tempo;
+pub mod turmas;
 
 pub use config::Config;
 pub use servidor::{Exercicios, InfoExercicio, Nota, Servidor};
