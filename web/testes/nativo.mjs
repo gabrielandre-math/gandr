@@ -171,6 +171,8 @@ await igualNosDois('viagemMesa', [20, 5], 'teste de mesa do meio');
 await igualNosDois('viagemCsv', []);
 await igualNosDois('viagemFluxo', [30, '', ''], 'fluxograma vivo');
 await igualNosDois('viagemFluxo', [30, 'o.gandr:ordenar', ''], 'fluxograma vivo de uma função fixada');
+await igualNosDois('viagemFluxos', [30, []], 'quadro de fluxogramas');
+await igualNosDois('viagemFluxos', [30, ['o.gandr:', 'o.gandr:ordenar']], 'quadro de fluxogramas sem os desenhos que a página tem');
 await igualNosDois('viagemProcurar', [0, false, [{ linha: 3, arquivo: 'o.gandr' }]], 'próxima linha marcada');
 await igualNosDois('viagemProcurar', [40, true, []], 'próxima parada para trás');
 await igualNosDois('viagemFechar', []);

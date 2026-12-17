@@ -13,7 +13,7 @@ use std::cell::RefCell;
 use std::collections::HashSet;
 use std::rc::Rc;
 
-use gandr_cli::fluxo_vivo::Fluxos;
+use gandr_cli::fluxo_vivo::{Contador, Fluxos};
 use gandr_cli::json::Json;
 use gandr_cli::mesa::{self, Celula, Grade, LinhaMesa};
 use gandr_cli::rastreio::{localizar, passo_json};
@@ -39,6 +39,10 @@ struct Sessao {
     viagem: Viagem<Rc<Projeto>>,
     /// Os fluxogramas vivos já montados, um por função.
     fluxos: RefCell<Fluxos>,
+    /// As contagens do quadro com todos os fluxogramas (um contador só).
+    contador: RefCell<Contador>,
+    /// As funções do quadro, na ordem em que a execução entra nelas.
+    ordem: RefCell<Option<Vec<String>>>,
 }
 
 thread_local! {
@@ -122,6 +126,8 @@ pub fn viagem_gravar(p: &ProjetoWeb, entrada: &str, max_passos: usize) -> Json {
         *s.borrow_mut() = Some(Sessao {
             viagem: v,
             fluxos: RefCell::new(Fluxos::default()),
+            contador: RefCell::new(Contador::default()),
+            ordem: RefCell::new(None),
         })
     });
     j
@@ -319,6 +325,156 @@ pub fn viagem_fluxo(passo: usize, funcao: &str, tenho: &str) -> Json {
         j.com("nos", lista_de_contagens(&c.nos))
             .com("arestas", lista_de_contagens(&c.arestas))
             .com("atual", c.atual.map(Json::from).unwrap_or(Json::Nulo))
+    })
+}
+
+/// O nome da função de uma chave `"<arquivo>:<função>"` (vazio: o programa
+/// principal).
+fn funcao_da_chave(chave: &str) -> &str {
+    chave.rsplit_once(':').map_or("", |(_, f)| f)
+}
+
+/// O quadro de um quadro da pilha é desta chave? O primeiro é o programa
+/// principal; os outros, pelo nome (`método` ou `Classe.método`).
+fn quadro_e_da_chave(i: usize, nome: &str, chave: &str) -> bool {
+    let f = funcao_da_chave(chave);
+    if i == 0 {
+        return f.is_empty();
+    }
+    !f.is_empty()
+        && (f == nome || f.ends_with(&format!(".{nome}")) || nome.ends_with(&format!(".{f}")))
+}
+
+/// Todos os fluxogramas da gravação no passo `passo`, para o quadro que
+/// mostra as funções lado a lado. Responde
+/// `{"passo", "ativa", "pilha", "fluxos"}`: `ativa` é a chave da função
+/// que está rodando; `pilha`, do programa principal à função ativa, traz
+/// `{"chave", "no", "vezes"}` (o nó em que cada quadro está e quantos
+/// quadros seguidos da mesma função, na recursão); `fluxos`, na ordem em
+/// que a execução entra em cada função, traz `{"chave", "titulo", "svg",
+/// "nos", "arestas", "atual", "esperando", "quadro"}` (ou `"erro"`).
+/// `esperando` são os nós das chamadas que ainda não voltaram; `quadro`, o
+/// índice do quadro mais alto da pilha desta função (`null`: fora da pilha).
+/// O `svg` só vem para as chaves que não estão em `tenho` (uma por linha).
+pub fn viagem_fluxos(passo: usize, tenho: &str) -> Json {
+    com_sessao(|s| {
+        let v = &s.viagem;
+        let p = v.projeto();
+        let total = v.marcos.len();
+        if total == 0 {
+            return Json::objeto().com("erro", "a execução não deu nenhum passo");
+        }
+        let k = passo.min(total - 1);
+        let final_ = passo >= total;
+        let mut fluxos = s.fluxos.borrow_mut();
+        let mut cont = s.contador.borrow_mut();
+        let ordem = s
+            .ordem
+            .borrow_mut()
+            .get_or_insert_with(|| fluxos.ordem(p, &v.marcos))
+            .clone();
+        let ativa = fluxos
+            .chave_de(p, v.marcos[k].trecho.inicio)
+            .unwrap_or_default();
+        // A pilha do passo: (chave, posição, nome do quadro). No passo final
+        // só sobra o programa principal.
+        let mut quadros: Vec<(String, u32, String)> = Vec::new();
+        if !final_ {
+            if let Some(r) = v.retrato(k) {
+                for q in &r.quadros {
+                    if let Some(c) = fluxos.chave_de(p, q.trecho.inicio) {
+                        quadros.push((c, q.trecho.inicio, q.funcao.to_string()));
+                    }
+                }
+            }
+        }
+        if quadros.is_empty() {
+            quadros.push((ativa.clone(), v.marcos[k].trecho.inicio, String::new()));
+        }
+        let tem: HashSet<&str> = tenho.lines().filter(|l| !l.is_empty()).collect();
+        let n = quadros.len();
+        let mut pilha: Vec<Json> = Vec::new();
+        let mut lista: Vec<Json> = Vec::new();
+        for chave in &ordem {
+            let f = match fluxos.de(p, 0, Some(chave)) {
+                Ok(f) => f,
+                Err(e) => {
+                    lista.push(Json::objeto().com("chave", chave.as_str()).com("erro", e));
+                    continue;
+                }
+            };
+            let mut c = f.contar_com(&mut cont, &v.marcos, k);
+            if final_ && f.principal() && v.erro.is_none() && !v.truncado {
+                c.atual = f.fim();
+            }
+            if *chave != ativa {
+                c.atual = None;
+            }
+            let mut esperando: Vec<usize> = Vec::new();
+            let mut quadro = Json::Nulo;
+            for (i, (qc, pos, nome)) in quadros.iter().enumerate() {
+                if qc != chave {
+                    continue;
+                }
+                if i + 1 < n {
+                    if let Some(no) = f.no_em(*pos) {
+                        if !esperando.contains(&no) {
+                            esperando.push(no);
+                        }
+                    }
+                }
+                if quadro_e_da_chave(i, nome, chave) || (i == 0 && n == 1) {
+                    quadro = Json::from(i);
+                }
+            }
+            let mut j = Json::objeto()
+                .com("chave", chave.as_str())
+                .com("titulo", f.titulo.as_str());
+            if !tem.contains(chave.as_str()) {
+                j.inserir("svg", f.svg.as_str());
+            }
+            lista.push(
+                j.com("nos", lista_de_contagens(&c.nos))
+                    .com("arestas", lista_de_contagens(&c.arestas))
+                    .com("atual", c.atual.map(Json::from).unwrap_or(Json::Nulo))
+                    .com(
+                        "esperando",
+                        Json::Lista(esperando.into_iter().map(Json::from).collect()),
+                    )
+                    .com("quadro", quadro),
+            );
+        }
+        // a pilha com as recursões juntas (fat, fat, fat: uma entrada, 3 vezes)
+        let mut i = 0;
+        while i < n {
+            let c = &quadros[i].0;
+            let mut fim = i + 1;
+            while fim < n && quadros[fim].0 == *c {
+                fim += 1;
+            }
+            // o nó da entrada mais funda: a chamada que ainda não voltou, ou a atual
+            let ultimo = fim - 1;
+            let no = if ultimo + 1 < n {
+                fluxos
+                    .de(p, 0, Some(c))
+                    .ok()
+                    .and_then(|f| f.no_em(quadros[ultimo].1))
+            } else {
+                None
+            };
+            pilha.push(
+                Json::objeto()
+                    .com("chave", c.as_str())
+                    .com("no", no.map(Json::from).unwrap_or(Json::Nulo))
+                    .com("vezes", fim - i),
+            );
+            i = fim;
+        }
+        Json::objeto()
+            .com("passo", k)
+            .com("ativa", ativa.as_str())
+            .com("pilha", Json::Lista(pilha))
+            .com("fluxos", Json::Lista(lista))
     })
 }
 

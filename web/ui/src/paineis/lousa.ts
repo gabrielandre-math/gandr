@@ -23,9 +23,10 @@ function tamanhoDo(svg: SVGSVGElement | null) {
 /**
  * `temDesenho`: a lousa tem o que mostrar (sem isso, não pega a roda nem o
  * arrasto). `chave`: quando muda, o desenho novo é enquadrado; com a mesma
- * chave, a vista em que a pessoa estava fica.
+ * chave, a vista em que a pessoa estava fica. `medida`: o tamanho do mundo,
+ * quando ele não é um desenho só (o quadro do Fluxo tem vários).
  */
-export function useLousa(temDesenho: boolean, chave: string) {
+export function useLousa(temDesenho: boolean, chave: string, medida?: () => { w: number; h: number } | null) {
   const caixa = useRef<HTMLDivElement>(null);
   const mundo = useRef<HTMLDivElement | null>(null);
   const [vista, setVista] = useState<Vista>({ x: 0, y: 0, z: 1 });
@@ -39,6 +40,8 @@ export function useLousa(temDesenho: boolean, chave: string) {
   const pendente = useRef(false);
   /** A pessoa mexeu na vista desde o último enquadramento. */
   const mexeu = useRef(false);
+  const medidaRef = useRef(medida);
+  medidaRef.current = medida;
 
   const mudar = useCallback((v: Vista, animar = false) => {
     setSuave(animar);
@@ -63,7 +66,7 @@ export function useLousa(temDesenho: boolean, chave: string) {
   /** Enquadra o desenho no centro, sem ampliar além de 100%. */
   const caber = useCallback((animar = true) => {
     const el = caixa.current;
-    const t = tamanhoDo(mundo.current?.querySelector('svg') ?? null);
+    const t = medidaRef.current?.() ?? tamanhoDo(mundo.current?.querySelector('svg') ?? null);
     if (!el || !t || !el.clientWidth || !el.clientHeight) return;
     const z = limitar(Math.min((el.clientWidth - MARGEM * 2) / t.w, (el.clientHeight - MARGEM * 2) / t.h, 1));
     mexeu.current = false;
@@ -90,6 +93,17 @@ export function useLousa(temDesenho: boolean, chave: string) {
     if (topo < folga) dy = folga - topo;
     else if (baixo > el.clientHeight - folga) dy = el.clientHeight - folga - baixo;
     if (dx || dy) mudar({ ...v, x: v.x + dx, y: v.y + dy }, animar);
+  }, [mudar]);
+
+  /**
+   * Põe o retângulo (em pixels do desenho) no meio do painel, no zoom `z`
+   * (sem ele, o zoom de agora). Não conta como mexer da pessoa.
+   */
+  const irPara = useCallback((r: { x: number; y: number; w: number; h: number }, animar = true, z?: number) => {
+    const el = caixa.current;
+    if (!el || !el.clientWidth) return;
+    const zz = limitar(z ?? vistaRef.current.z);
+    mudar({ x: el.clientWidth / 2 - (r.x + r.w / 2) * zz, y: el.clientHeight / 2 - (r.y + r.h / 2) * zz, z: zz }, animar);
   }, [mudar]);
 
   // Desenho novo: enquadra. Se a lousa monta depois deste efeito, quem enquadra é o ref.
@@ -228,5 +242,5 @@ export function useLousa(temDesenho: boolean, chave: string) {
     onKeyDown: aoTeclar,
   };
 
-  return { caixa, refMundo, vista, suave, arrastando, fundo, eventos, zoomEm, caber, centro, mostrar, mexeu };
+  return { caixa, refMundo, vista, suave, arrastando, fundo, eventos, zoomEm, caber, centro, mostrar, irPara, mexeu };
 }
