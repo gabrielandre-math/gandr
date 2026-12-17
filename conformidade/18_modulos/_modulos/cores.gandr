@@ -3,11 +3,11 @@ exportar enumeração Cor {
     Vermelho, Verde, Azul
     nome(): texto {
         escolha isto {
-            caso Cor.Vermelho: retorna "vermelho"
-            caso Cor.Verde: retorna "verde"
-            caso Cor.Azul: retorna "azul"
+            caso Cor.Vermelho: retorna "vermelho";
+            caso Cor.Verde: retorna "verde";
+            caso Cor.Azul: retorna "azul";
         }
     }
 }
-exportar registro Pixel { x: inteiro, y: inteiro, cor: Cor }
-exportar interface Pintável { pintar(): texto }
+exportar registro Pixel { x: inteiro, y: inteiro, cor: Cor; }
+exportar interface Pintável { pintar(): texto; }

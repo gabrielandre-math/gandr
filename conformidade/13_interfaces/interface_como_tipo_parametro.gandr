@@ -1,12 +1,12 @@
 #nível poo
-interface Notificador { enviar(msg: texto): texto }
+interface Notificador { enviar(msg: texto): texto; }
 classe Email implementa Notificador {
-    enviar(msg: texto): texto { retorna "email: ${msg}" }
+    enviar(msg: texto): texto { retorna "email: ${msg}"; }
 }
 classe Sms implementa Notificador {
-    enviar(msg: texto): texto { retorna "sms: ${msg}" }
+    enviar(msg: texto): texto { retorna "sms: ${msg}"; }
 }
 função avisar(canais: Notificador[], msg: texto) {
-    para c em canais { escreva(c.enviar(msg)) }
+    para c em canais { escreva(c.enviar(msg)); }
 }
-avisar([novo Email(), novo Sms()], "pedido enviado")
+avisar([novo Email(), novo Sms()], "pedido enviado");

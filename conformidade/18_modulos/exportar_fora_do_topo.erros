@@ -1,7 +1,7 @@
 erro[E2039]: `exportar` só vale no topo do arquivo
  --> exportar_fora_do_topo.gandr:3:5
   |
-3 |     exportar const X = 1
+3 |     exportar const X = 1;
   |     ^^^^^^^^^^^^^^^^^^^^ dentro de um bloco
   |
   = saiba mais: gandr explicar E2039
@@ -9,7 +9,7 @@ erro[E2039]: `exportar` só vale no topo do arquivo
 aviso[W0101]: a variável `X` nunca é usada
  --> exportar_fora_do_topo.gandr:3:20
   |
-3 |     exportar const X = 1
+3 |     exportar const X = 1;
   |                    ^ declarada aqui
   |
   = sugestão: se for proposital, comece o nome com _

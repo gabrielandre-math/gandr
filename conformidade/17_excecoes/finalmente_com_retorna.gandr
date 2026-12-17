@@ -1,9 +1,9 @@
 #nível poo
 função f(): inteiro {
     tente {
-        retorna 1
+        retorna 1;
     } finalmente {
-        escreva("limpando antes de retornar")
+        escreva("limpando antes de retornar");
     }
 }
-escreva(f())
+escreva(f());

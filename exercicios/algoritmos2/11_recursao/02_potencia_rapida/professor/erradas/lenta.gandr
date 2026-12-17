@@ -1,11 +1,11 @@
 // espera: laço infinito ou lento demais em 2 testes
 função potênciaRápida(b: inteiro, ex: inteiro): inteiro {
     se ex == 0 {
-        retorna 1
+        retorna 1;
     }
-    retorna b * potênciaRápida(b, ex - 1)
+    retorna b * potênciaRápida(b, ex - 1);
 }
 
-var b = leia.inteiro()
-var ex = leia.inteiro()
-escreva(potênciaRápida(b, ex))
+var b = leia.inteiro();
+var ex = leia.inteiro();
+escreva(potênciaRápida(b, ex));

@@ -1,9 +1,9 @@
 #nível poo
 função primeiro<T>(v: T[]): T? {
-    se v.vazio() { retorna nulo }
-    retorna v[0]
+    se v.vazio() { retorna nulo; }
+    retorna v[0];
 }
-escreva(primeiro([3, 2, 1]))
-escreva(primeiro(["x", "y"]))
-var vazio: inteiro[] = []
-escreva(primeiro(vazio))
+escreva(primeiro([3, 2, 1]));
+escreva(primeiro(["x", "y"]));
+var vazio: inteiro[] = [];
+escreva(primeiro(vazio));

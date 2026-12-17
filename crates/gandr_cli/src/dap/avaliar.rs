@@ -599,6 +599,6 @@ mod testes {
         assert_eq!(avaliar("v.tamanho", &e), Ok(Val::Inteiro(2)));
         assert_eq!(avaliar("nome == \"Ana\"", &e), Ok(Val::Logico(true)));
         assert!(avaliar("x + 1", &e).is_err());
-        assert!(avaliar("escreva(1)", &e).is_err());
+        assert!(avaliar("escreva(1);", &e).is_err());
     }
 }

@@ -96,7 +96,7 @@ fn cadeia(sel: &Json) -> Vec<(i64, i64, i64, i64)> {
 
 #[test]
 fn selecao_cresce_do_nome_ao_arquivo() {
-    let texto = "função f(a: inteiro) {\n    retorna a + 10\n}\n";
+    let texto = "função f(a: inteiro) {\n    retorna a + 10;\n}\n";
     let r = pedir(
         texto,
         "textDocument/selectionRange",
@@ -109,7 +109,7 @@ fn selecao_cresce_do_nome_ao_arquivo() {
         [
             (1, 16, 1, 18), // 10
             (1, 12, 1, 18), // a + 10
-            (1, 4, 1, 18),  // retorna a + 10 (e o conteúdo do bloco, sem repetir)
+            (1, 4, 1, 19),  // retorna a + 10; (e o conteúdo do bloco, sem repetir)
             (0, 21, 2, 1),  // { ... }
             (0, 0, 2, 1),   // a função
             (0, 0, 3, 0),   // o arquivo
@@ -138,16 +138,16 @@ fn selecao_com_erro_de_sintaxe_nao_quebra() {
 #[test]
 fn dobras_de_blocos_comentarios_regioes_e_importacoes() {
     let texto = "\
-importar matemática
-importar util
+importar matemática;
+importar util;
 // região contas
 /* um comentário
    de duas linhas */
 // linha um
 // linha dois
 função f() {
-    escreva(\"/* não é comentário\")
-    retorna 1
+    escreva(\"/* não é comentário\");
+    retorna 1;
 }
 // fim região
 ";

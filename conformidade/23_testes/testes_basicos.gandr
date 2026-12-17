@@ -1,22 +1,22 @@
 // O módulo testes: um teste que passa, um que falha e o resumo.
-importar { teste, afirmar, resumo } de testes
+importar { teste, afirmar, resumo } de testes;
 
 função dobro(n: inteiro): inteiro {
-    retorna n * 2
+    retorna n * 2;
 }
 
 teste("dobro de 2", função() {
-    afirmar.igual(dobro(2), 4)
-})
+    afirmar.igual(dobro(2), 4);
+});
 
 teste("dobro de 3 (errado de propósito)", função() {
-    afirmar.igual(dobro(3), 7, "o dobro de 3")
-})
+    afirmar.igual(dobro(3), 7, "o dobro de 3");
+});
 
 teste("sem afirmações também passa", função() {
-    dobro(10)
-})
+    dobro(10);
+});
 
-escreva("o programa continua depois das falhas")
-var falhas = resumo()
-escreva("falhas: ${falhas}")
+escreva("o programa continua depois das falhas");
+var falhas = resumo();
+escreva("falhas: ${falhas}");

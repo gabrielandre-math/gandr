@@ -1,4 +1,4 @@
-var anos = leia.inteiro()
-var meses = leia.inteiro()
-var dias = leia.inteiro()
-escreva(anos * 365 + meses * 30 + dias)
+var anos = leia.inteiro();
+var meses = leia.inteiro();
+var dias = leia.inteiro();
+escreva(anos * 365 + meses * 30 + dias);

@@ -1726,7 +1726,7 @@ mod testes {
                 .com("provedor", provedor)
                 .com("modelo", "modelo-x")
                 .com("arquivo", "principal.gandr")
-                .com("codigo", "var x = 1\nescreva(y)\n")
+                .com("codigo", "var x = 1;\nescreva(y);\n")
                 .com(
                     "erro",
                     Json::objeto()
@@ -1734,7 +1734,7 @@ mod testes {
                         .com("mensagem", "nome `y` não declarado")
                         .com("linha", 2),
                 )
-                .com("trecho", "escreva(y)")
+                .com("trecho", "escreva(y);")
                 .escrever(),
         )
         .unwrap()
@@ -1815,7 +1815,7 @@ mod testes {
         let p = pedido("ollama", "erro", "pistas");
         let m = mensagem(&p);
         assert!(m.contains("Erro E2001: nome `y` não declarado (linha 2)"));
-        assert!(m.contains("  2 | escreva(y)"));
+        assert!(m.contains("  2 | escreva(y);"));
         // sem explicação do editor, vai a do gandr explicar
         assert!(m.contains("O que o Gandr já explicou"));
         let s = instrucao(&p);
@@ -1933,11 +1933,11 @@ mod testes {
 
     #[test]
     fn o_nivel_corta_o_codigo() {
-        let t = "Falta declarar.\n\n```gandr\nvar y = 0\nescreva(y)\n```\n\nE depois:\n```gandr\nvar z = 1\n```";
+        let t = "Falta declarar.\n\n```gandr\nvar y = 0;\nescreva(y);\n```\n\nE depois:\n```gandr\nvar z = 1;\n```";
         let p = filtrar_pelo_nivel(t, Nivel::Pistas);
         assert!(!p.contains("```") && p.contains("Falta declarar.") && p.contains("Pistas"));
         let m = filtrar_pelo_nivel(t, Nivel::Medio);
-        assert!(!m.contains("escreva(y)") && m.contains("var z = 1") && m.contains("Médio"));
+        assert!(!m.contains("escreva(y);") && m.contains("var z = 1;") && m.contains("Médio"));
         assert_eq!(filtrar_pelo_nivel(t, Nivel::Completo), t);
         assert_eq!(filtrar_pelo_nivel("Só texto.", Nivel::Pistas), "Só texto.");
     }

@@ -1,17 +1,17 @@
 #nível poo
 interface Saudável {
-    nome(): texto
-    padrão saudar(): texto { retorna "Olá, ${isto.nome()}!" }
+    nome(): texto;
+    padrão saudar(): texto { retorna "Olá, ${isto.nome()}!"; }
 }
 classe Pessoa implementa Saudável {
-    privado n: texto
-    construtor(n: texto) { isto.n = n }
-    nome(): texto { retorna isto.n }
+    privado n: texto;
+    construtor(n: texto) { isto.n = n; }
+    nome(): texto { retorna isto.n; }
 }
 classe Robô implementa Saudável {
-    nome(): texto { retorna "R2" }
+    nome(): texto { retorna "R2"; }
     @sobrescreve
-    saudar(): texto { retorna "BIP. ${isto.nome()}." }
+    saudar(): texto { retorna "BIP. ${isto.nome()}."; }
 }
-escreva(novo Pessoa("Duda").saudar())
-escreva(novo Robô().saudar())
+escreva(novo Pessoa("Duda").saudar());
+escreva(novo Robô().saudar());

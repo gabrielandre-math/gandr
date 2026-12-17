@@ -1,45 +1,45 @@
 // espera: saída diferente da esperada, na linha 2: esperava "3 10", veio "10 3"
 classe Nó {
-    valor: inteiro
-    esquerda: Nó? = nulo
-    direita: Nó? = nulo
+    valor: inteiro;
+    esquerda: Nó? = nulo;
+    direita: Nó? = nulo;
 
     construtor(valor: inteiro) {
-        isto.valor = valor
+        isto.valor = valor;
     }
 }
 
 função inserir(n: Nó?, x: inteiro): Nó {
     se var nó = n {
         se x < nó.valor {
-            nó.esquerda = inserir(nó.esquerda, x)
+            nó.esquerda = inserir(nó.esquerda, x);
         } senão se x > nó.valor {
-            nó.direita = inserir(nó.direita, x)
+            nó.direita = inserir(nó.direita, x);
         }
-        retorna nó
+        retorna nó;
     }
-    retorna novo Nó(x)
+    retorna novo Nó(x);
 }
 
-var árvore: Nó? = nulo
+var árvore: Nó? = nulo;
 para cada x em leia().dividir(" ").mapear(s => inteiro(s)) {
-    árvore = inserir(árvore, x)
+    árvore = inserir(árvore, x);
 }
 se var r = árvore {
-    var nível: Nó[] = [r]
+    var nível: Nó[] = [r];
     enquanto não nível.vazio() {
-        var próximo: Nó[] = []
-        var valores: texto[] = []
+        var próximo: Nó[] = [];
+        var valores: texto[] = [];
         para cada nó em nível {
-            valores.adicionar(texto(nó.valor))
+            valores.adicionar(texto(nó.valor));
             se var dir = nó.direita {
-                próximo.adicionar(dir)
+                próximo.adicionar(dir);
             }
             se var esq = nó.esquerda {
-                próximo.adicionar(esq)
+                próximo.adicionar(esq);
             }
         }
-        escreva(valores.juntar(" "))
-        nível = próximo
+        escreva(valores.juntar(" "));
+        nível = próximo;
     }
 }

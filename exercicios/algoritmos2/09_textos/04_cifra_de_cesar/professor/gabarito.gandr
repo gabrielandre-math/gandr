@@ -1,11 +1,11 @@
-var t = leia()
-var k = leia.inteiro()
-var r = ""
+var t = leia();
+var k = leia.inteiro();
+var r = "";
 para cada c em t {
     se c >= `a` e c <= `z` {
-        r += texto(caractere((c.código() - `a`.código() + k) % 26 + `a`.código()))
+        r += texto(caractere((c.código() - `a`.código() + k) % 26 + `a`.código()));
     } senão {
-        r += texto(c)
+        r += texto(c);
     }
 }
-escreva(r)
+escreva(r);

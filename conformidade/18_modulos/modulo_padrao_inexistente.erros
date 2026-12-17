@@ -1,7 +1,7 @@
 erro[E2039]: módulo `fantasia` não encontrado
  --> modulo_padrao_inexistente.gandr:2:10
   |
-2 | importar fantasia
+2 | importar fantasia;
   |          ^^^^^^^^ arquivo não encontrado
   |
   = explicação: procurei o arquivo fantasia.gandr

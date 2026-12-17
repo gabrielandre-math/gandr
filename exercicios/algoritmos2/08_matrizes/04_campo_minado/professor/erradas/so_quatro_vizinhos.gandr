@@ -1,27 +1,27 @@
 // espera: saída diferente da esperada, na linha 2: esperava "221", veio "110"
-var n = leia.inteiro()
-var t: texto[] = []
+var n = leia.inteiro();
+var t: texto[] = [];
 para i de 1 até n {
-    t.adicionar(leia())
+    t.adicionar(leia());
 }
 para i em 0..n {
-    var linha = ""
+    var linha = "";
     para j em 0..tamanho(t[i]) {
         se t[i][j] == `*` {
-            linha += "*"
+            linha += "*";
         } senão {
-            var minas = 0
+            var minas = 0;
             para di em -1..=1 {
                 para dj em -1..=1 {
-                    var l = i + di
-                    var c = j + dj
+                    var l = i + di;
+                    var c = j + dj;
                     se (di == 0 ou dj == 0) e l >= 0 e l < n e c >= 0 e c < tamanho(t[i]) e t[l][c] == `*` {
-                        minas += 1
+                        minas += 1;
                     }
                 }
             }
-            linha += texto(minas)
+            linha += texto(minas);
         }
     }
-    escreva(linha)
+    escreva(linha);
 }

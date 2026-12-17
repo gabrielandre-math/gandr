@@ -1,44 +1,44 @@
 // Os laços também aceitam o estilo do VisuAlg, com ou sem acento.
-var soma = 0
+var soma = 0;
 para i de 1 até 10 passo 3 faça
-    soma = soma + i
+    soma = soma + i;
 fimpara
-escreva("soma: ${soma}")
+escreva("soma: ${soma}");
 
 para i de 3 ate 1 passo -1 faca
-    escreva(i)
+    escreva(i);
 fimpara
 
-var n = 3
+var n = 3;
 enquanto n > 0 faça
-    escreva("n = ${n}")
-    n--
+    escreva("n = ${n}");
+    n--;
 fimenquanto
 
-var tentativas = 0
+var tentativas = 0;
 repita
-    tentativas++
-até tentativas == 2
-escreva("tentativas: ${tentativas}")
+    tentativas++;
+até tentativas == 2;
+escreva("tentativas: ${tentativas}");
 
 // chaves e palavras podem conviver no mesmo programa
 para x em [10, 20] {
-    var resto = x
+    var resto = x;
     enquanto resto > 15 faca
-        escreva("grande: ${resto}")
-        resto = 0
+        escreva("grande: ${resto}");
+        resto = 0;
     fimenquanto
 }
 
 // o laço inteiro numa linha só
-para x em ["a", "b"] faca escreva(x) fimpara
+para x em ["a", "b"] faca escreva(x); fimpara
 
 para i de 1 ate 5 faca
     se i == 2 entao
-        continua
+        continua;
     fimse
     se i == 4 entao
-        sustar
+        sustar;
     fimse
-    escreva("i = ${i}")
+    escreva("i = ${i}");
 fimpara

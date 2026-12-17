@@ -1,5 +1,5 @@
 // Uma requisição sem tratamento num ambiente sem rede: E3064.
-importar rede
-escreva("antes")
-var r = rede.obter("http://localhost:8080/alunos")
-escreva(r.estado)
+importar rede;
+escreva("antes");
+var r = rede.obter("http://localhost:8080/alunos");
+escreva(r.estado);

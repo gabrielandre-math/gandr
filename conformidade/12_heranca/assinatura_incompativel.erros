@@ -1,7 +1,7 @@
 erro[E2034]: `idade` não tem a mesma forma que em `Animal`
  --> assinatura_incompativel.gandr:7:5
   |
-7 |     idade(): texto { retorna "um" }
+7 |     idade(): texto { retorna "um"; }
   |     ^^^^^ aqui: idade(): texto
   |
   = explicação: quem usa o tipo da mãe espera os mesmos parâmetros e o mesmo retorno

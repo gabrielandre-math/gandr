@@ -1,4 +1,4 @@
 #nível algoritmos1
 // Compreensões são de Algoritmos 2.
-var quadrados = [x * x para cada x em 0..3]
-escreva(quadrados)
+var quadrados = [x * x para cada x em 0..3];
+escreva(quadrados);

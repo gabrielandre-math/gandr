@@ -1,4 +1,4 @@
 // Hexadecimal com número ímpar de algarismos dá E3086.
-importar cripto
-escreva(cripto.deHex("4f69"))
-escreva(cripto.deHex("4f6"))
+importar cripto;
+escreva(cripto.deHex("4f69"));
+escreva(cripto.deHex("4f6"));

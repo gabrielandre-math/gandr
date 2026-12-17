@@ -3,27 +3,27 @@
 /// O saldo nunca fica negativo.
 classe Conta {
     /// Nome de quem é dono da conta.
-    titular: texto
-    privado saldo: real = 0
-    construtor(titular: texto) { isto.titular = titular }
+    titular: texto;
+    privado saldo: real = 0;
+    construtor(titular: texto) { isto.titular = titular; }
     /// Põe dinheiro na conta.
-    depositar(valor: real) { isto.saldo += valor }
-    saldoAtual(): real { retorna isto.saldo }
+    depositar(valor: real) { isto.saldo += valor; }
+    saldoAtual(): real { retorna isto.saldo; }
 }
 
 classe Poupança herda Conta {
-    taxa: real = 0.005
+    taxa: real = 0.005;
 }
 
 /// Soma os elementos do vetor.
 função total(v: real[]): real {
-    retorna v.somar()
+    retorna v.somar();
 }
 
-ajuda(Conta)
-ajuda("Poupança")
-ajuda(total)
-var c = novo Conta("Ana")
-ajuda(c)
-c.depositar(10)
-escreva(c.saldoAtual(), c.titular)
+ajuda(Conta);
+ajuda("Poupança");
+ajuda(total);
+var c = novo Conta("Ana");
+ajuda(c);
+c.depositar(10);
+escreva(c.saldoAtual(), c.titular);

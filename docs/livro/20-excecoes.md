@@ -14,16 +14,16 @@ Com **exceções**, o ponto onde o problema é descoberto **lança** um erro, e 
 ponto mais acima, que sabe o que fazer, o **captura**.
 
 ```gandr
-var entradas = ["42", "abc", "7"]
+var entradas = ["42", "abc", "7"];
 para cada t em entradas {
     tente {
-        var n = inteiro(t)
-        escreva("o dobro de", n, "é", n * 2)
+        var n = inteiro(t);
+        escreva("o dobro de", n, "é", n * 2);
     } pegue (erro) {
-        escreva("não consegui converter", t, ":", erro.mensagem)
+        escreva("não consegui converter", t, ":", erro.mensagem);
     }
 }
-escreva("o programa continua")
+escreva("o programa continua");
 ```
 
 ```saida
@@ -55,24 +55,24 @@ primeiro compatível trata o erro:
 
 ```gandr
 função testar(i: inteiro) {
-    var v = [10, 20, 30]
-    var d = {"a": 1}
+    var v = [10, 20, 30];
+    var d = {"a": 1};
     tente {
         escolha i {
-            caso 0: escreva(v[5])
-            caso 1: escreva(10 / (i - 1))
-            caso 2: escreva(d["z"])
-            padrão: escreva("tudo certo")
+            caso 0: escreva(v[5]);
+            caso 1: escreva(10 / (i - 1));
+            caso 2: escreva(d["z"]);
+            padrão: escreva("tudo certo");
         }
     } pegue (erro: ErroDeÍndice | ErroDeChave) {
-        escreva("busca falhou:", tipo de erro)
+        escreva("busca falhou:", tipo de erro);
     } pegue (erro: ErroAritmético) {
-        escreva("conta falhou:", erro.mensagem)
+        escreva("conta falhou:", erro.mensagem);
     }
 }
 
 para i em 0..4 {
-    testar(i)
+    testar(i);
 }
 ```
 
@@ -94,19 +94,19 @@ arquivo, por exemplo).
 ```gandr
 função dividir(a: inteiro, b: inteiro) {
     tente {
-        var r = a / b
-        escreva("resultado:", r)
+        var r = a / b;
+        escreva("resultado:", r);
     } pegue (erro: ErroAritmético) {
-        escreva("erro:", erro.mensagem)
+        escreva("erro:", erro.mensagem);
     } senão {
-        escreva("conta feita sem problemas")
+        escreva("conta feita sem problemas");
     } finalmente {
-        escreva("fim da tentativa")
+        escreva("fim da tentativa");
     }
 }
 
-dividir(10, 2)
-dividir(1, 0)
+dividir(10, 2);
+dividir(1, 0);
 ```
 
 ```saida
@@ -126,16 +126,16 @@ chamou pode esquecer de conferir:
 ```gandr
 função raizQuadrada(x: real): real {
     se x < 0 {
-        falhar ErroDeValor("não existe raiz real de número negativo")
+        falhar ErroDeValor("não existe raiz real de número negativo");
     }
-    retorna raiz(x)
+    retorna raiz(x);
 }
 
-escreva(raizQuadrada(16))
+escreva(raizQuadrada(16));
 tente {
-    escreva(raizQuadrada(-4))
+    escreva(raizQuadrada(-4));
 } pegue (erro: ErroDeValor) {
-    escreva("valor recusado:", erro.mensagem)
+    escreva("valor recusado:", erro.mensagem);
 }
 ```
 
@@ -150,17 +150,17 @@ encerra o programa, com a mensagem e a pilha de chamadas:
 ```gandr erro
 função validarIdade(idade: inteiro) {
     se idade < 0 {
-        falhar ErroDeValor("idade negativa: ${idade}")
+        falhar ErroDeValor("idade negativa: ${idade}");
     }
 }
 
 função cadastrar(nome: texto, idade: inteiro) {
-    validarIdade(idade)
-    escreva("cadastrado:", nome)
+    validarIdade(idade);
+    escreva("cadastrado:", nome);
 }
 
-cadastrar("Ana", 20)
-cadastrar("Bia", -3)
+cadastrar("Ana", 20);
+cadastrar("Bia", -3);
 ```
 
 ```saida
@@ -171,7 +171,7 @@ cadastrado: Ana
 erro[E3050]: ErroDeValor: idade negativa: -3
  --> programa.gandr:3:9
   |
-3 |         falhar ErroDeValor("idade negativa: ${idade}")
+3 |         falhar ErroDeValor("idade negativa: ${idade}");
   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
   |
   = pilha de chamadas (a mais recente primeiro):
@@ -190,32 +190,32 @@ específico do seu programa, que pode carregar informações extras:
 
 ```gandr
 classe SaldoInsuficiente herda Erro {
-    faltam: real
+    faltam: real;
 
     construtor(faltam: real) {
-        super.construtor("saldo insuficiente: faltam R$ ${faltam:.2}")
-        isto.faltam = faltam
+        super.construtor("saldo insuficiente: faltam R$ ${faltam:.2}");
+        isto.faltam = faltam;
     }
 }
 
 classe Conta {
-    privado saldo: real = 100
+    privado saldo: real = 100;
 
     sacar(valor: real) {
         se valor > isto.saldo {
-            falhar novo SaldoInsuficiente(valor - isto.saldo)
+            falhar novo SaldoInsuficiente(valor - isto.saldo);
         }
-        isto.saldo -= valor
+        isto.saldo -= valor;
     }
 }
 
-var c = novo Conta()
+var c = novo Conta();
 tente {
-    c.sacar(30)
-    c.sacar(100)
+    c.sacar(30);
+    c.sacar(100);
 } pegue (erro: SaldoInsuficiente) {
-    escreva(erro.mensagem)
-    escreva("sugestão: sacar até", 100 - 30, "ou depositar", erro.faltam)
+    escreva(erro.mensagem);
+    escreva("sugestão: sacar até", 100 - 30, "ou depositar", erro.faltam);
 }
 ```
 
@@ -232,12 +232,12 @@ e o programa para:
 
 ```gandr erro
 função média(v: real[]): real {
-    asserção tamanho(v) > 0, "média de vetor vazio"
-    retorna somar(v) / tamanho(v)
+    asserção tamanho(v) > 0, "média de vetor vazio";
+    retorna somar(v) / tamanho(v);
 }
 
-escreva(média([7.0, 8.0]))
-escreva(média([]))
+escreva(média([7.0, 8.0]));
+escreva(média([]));
 ```
 
 ```saida
@@ -248,7 +248,7 @@ escreva(média([]))
 erro[E3040]: asserção falhou: média de vetor vazio
  --> programa.gandr:2:5
   |
-2 |     asserção tamanho(v) > 0, "média de vetor vazio"
+2 |     asserção tamanho(v) > 0, "média de vetor vazio";
   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
   |
   = pilha de chamadas (a mais recente primeiro):
@@ -271,17 +271,17 @@ ser mais claro:
 função procurar(nomes: texto[], alvo: texto): inteiro? {
     para i em 0..tamanho(nomes) {
         se nomes[i] == alvo {
-            retorna i
+            retorna i;
         }
     }
-    retorna nulo
+    retorna nulo;
 }
 
-var nomes = ["Ana", "Bia"]
-var pos = procurar(nomes, "Caio")
-escreva(pos ?? -1)
+var nomes = ["Ana", "Bia"];
+var pos = procurar(nomes, "Caio");
+escreva(pos ?? -1);
 se var p = procurar(nomes, "Bia") {
-    escreva("Bia está na posição", p)
+    escreva("Bia está na posição", p);
 }
 ```
 
@@ -299,18 +299,18 @@ quando o valor não é nulo, já com `p` do tipo `inteiro`.
 soma e quantas linhas foram ignoradas.
 
 ```gandr
-var soma = 0
-var ignoradas = 0
-var linha = leia()
+var soma = 0;
+var ignoradas = 0;
+var linha = leia();
 enquanto linha != "fim" {
     tente {
-        soma += inteiro(linha)
+        soma += inteiro(linha);
     } pegue (erro: ErroDeConversão) {
-        ignoradas += 1
+        ignoradas += 1;
     }
-    linha = leia()
+    linha = leia();
 }
-escreva("soma:", soma, "ignoradas:", ignoradas)
+escreva("soma:", soma, "ignoradas:", ignoradas);
 ```
 
 ```entrada

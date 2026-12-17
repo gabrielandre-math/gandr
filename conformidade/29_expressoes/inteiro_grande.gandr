@@ -1,30 +1,30 @@
 // `inteiroGrande`: inteiro sem limite de tamanho, com o literal `g`.
-var fatorial: inteiroGrande = 1
+var fatorial: inteiroGrande = 1;
 para i em 1..=30 {
-    fatorial = fatorial * i
+    fatorial = fatorial * i;
 }
-escreva(fatorial)
-escreva(2g ** 100, tipo de 2g)
-escreva(123_456_789_012_345_678_901_234_567_890g)
+escreva(fatorial);
+escreva(2g ** 100, tipo de 2g);
+escreva(123_456_789_012_345_678_901_234_567_890g);
 
 // inteiro entra sozinho; `/` e `%` ficam inteiros
-var x: longo = 17
-escreva(x + 3, x - 20, -x, x / 5, x % 5, real(x) / 4)
-escreva(-7g / 2, -7g % 2)
-x += 1
-x++
-escreva(x)
+var x: longo = 17;
+escreva(x + 3, x - 20, -x, x / 5, x % 5, real(x) / 4);
+escreva(-7g / 2, -7g % 2);
+x += 1;
+x++;
+escreva(x);
 
 // comparação com inteiros e entre si
-escreva(10g == 10, 99999999999999999999g > 5, 3g <= 3g)
+escreva(10g == 10, 99999999999999999999g > 5, 3g <= 3g);
 
 // parâmetro e retorno
 função quadrado(n: inteiroGrande): inteiroGrande {
-    retorna n * n
+    retorna n * n;
 }
-escreva(quadrado(9999999999))
+escreva(quadrado(9999999999));
 
 // conversões
-escreva(inteiroGrande("-12345678901234567890") - 1, longo(3.9), inteiroGrande(7))
-escreva(inteiro(42g), real(2g ** 70), texto(5g) + "!")
-escreva(absoluto(-8g), máximo(3g, 10g, 7g), somar([1g, 2g, 3g]))
+escreva(inteiroGrande("-12345678901234567890") - 1, longo(3.9), inteiroGrande(7));
+escreva(inteiro(42g), real(2g ** 70), texto(5g) + "!");
+escreva(absoluto(-8g), máximo(3g, 10g, 7g), somar([1g, 2g, 3g]));

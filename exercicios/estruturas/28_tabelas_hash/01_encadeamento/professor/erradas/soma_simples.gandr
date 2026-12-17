@@ -1,44 +1,44 @@
 // espera: saída diferente da esperada em 1 teste
 classe TabelaDeTextos {
-    privado baldes: texto[][]
-    colisões: inteiro = 0
+    privado baldes: texto[][];
+    colisões: inteiro = 0;
 
     construtor(m: inteiro) {
-        isto.baldes = []
+        isto.baldes = [];
         para i de 1 até m {
-            isto.baldes.adicionar([])
+            isto.baldes.adicionar([]);
         }
     }
 
     privado espalhar(s: texto): inteiro {
-        var h = 0
+        var h = 0;
         para cada c em s {
-            h = (h + c.código()) % tamanho(isto.baldes)
+            h = (h + c.código()) % tamanho(isto.baldes);
         }
-        retorna h
+        retorna h;
     }
 
     inserir(s: texto) {
-        var b = isto.baldes[isto.espalhar(s)]
+        var b = isto.baldes[isto.espalhar(s)];
         se b.contém(s) {
-            retorna
+            retorna;
         }
         se não b.vazio() {
-            isto.colisões += 1
+            isto.colisões += 1;
         }
-        b.adicionar(s)
+        b.adicionar(s);
     }
 
     mostrar() {
         para cada (i, b) em isto.baldes.enumerar() {
-            escreva("${i}: ${b.juntar(" ")}")
+            escreva("${i}: ${b.juntar(" ")}");
         }
     }
 }
 
-var t = novo TabelaDeTextos(leia.inteiro())
+var t = novo TabelaDeTextos(leia.inteiro());
 para cada p em leia().dividir(" ") {
-    t.inserir(p)
+    t.inserir(p);
 }
-t.mostrar()
-escreva("colisões: ${t.colisões}")
+t.mostrar();
+escreva("colisões: ${t.colisões}");

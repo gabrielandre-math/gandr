@@ -3,30 +3,30 @@
 // Um grafo guarda vértices e arestas. A busca em largura (fila) visita por
 // camadas e acha o caminho com menos arestas; a busca em profundidade
 // (recursão) segue um caminho até o fim antes de voltar.
-importar { Grafo, GrafoMatriz } de estruturas
-importar tudo como alg de algoritmos
+importar { Grafo, GrafoMatriz } de estruturas;
+importar tudo como alg de algoritmos;
 
-var metrô = novo Grafo<texto>()
+var metrô = novo Grafo<texto>();
 para (a, b) em [("Sé", "Liberdade"), ("Sé", "República"), ("República", "Luz"), ("Luz", "Tiradentes"), ("Liberdade", "Paraíso"), ("Paraíso", "Ana Rosa")] {
-    metrô.adicionarAresta(a, b)
+    metrô.adicionarAresta(a, b);
 }
-escreva(metrô)
-desenhar(metrô)
-escreva("largura a partir da Sé:", alg.buscaEmLargura(metrô, "Sé"))
-escreva("profundidade a partir da Sé:", alg.buscaEmProfundidade(metrô, "Sé"))
-escreva("menos paradas de Ana Rosa a Luz:", alg.caminhoEmLargura(metrô, "Ana Rosa", "Luz"))
+escreva(metrô);
+desenhar(metrô);
+escreva("largura a partir da Sé:", alg.buscaEmLargura(metrô, "Sé"));
+escreva("profundidade a partir da Sé:", alg.buscaEmProfundidade(metrô, "Sé"));
+escreva("menos paradas de Ana Rosa a Luz:", alg.caminhoEmLargura(metrô, "Ana Rosa", "Luz"));
 
 // dependências entre disciplinas: ordem topológica
-var grade = novo Grafo<texto>(dirigido: verdadeiro)
-grade.adicionarAresta("Algoritmos 1", "Algoritmos 2")
-grade.adicionarAresta("Algoritmos 2", "POO")
-grade.adicionarAresta("Algoritmos 2", "Estruturas de Dados")
-grade.adicionarAresta("POO", "Estruturas de Dados")
-escreva("ordem para cursar:", alg.ordenaçãoTopológica(grade))
-escreva("tem ciclo?", alg.temCiclo(grade))
+var grade = novo Grafo<texto>(dirigido: verdadeiro);
+grade.adicionarAresta("Algoritmos 1", "Algoritmos 2");
+grade.adicionarAresta("Algoritmos 2", "POO");
+grade.adicionarAresta("Algoritmos 2", "Estruturas de Dados");
+grade.adicionarAresta("POO", "Estruturas de Dados");
+escreva("ordem para cursar:", alg.ordenaçãoTopológica(grade));
+escreva("tem ciclo?", alg.temCiclo(grade));
 
 // a mesma ideia em matriz de adjacência
-var m = novo GrafoMatriz(["A", "B", "C"])
-m.adicionarAresta("A", "B")
-m.adicionarAresta("B", "C")
-escreva(m)
+var m = novo GrafoMatriz(["A", "B", "C"]);
+m.adicionarAresta("A", "B");
+m.adicionarAresta("B", "C");
+escreva(m);

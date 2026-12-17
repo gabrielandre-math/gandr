@@ -1,6 +1,6 @@
 // espera: usa função proibida: `máximo` (linha 5)
-var a = leia.inteiro()
-var b = leia.inteiro()
-var c = leia.inteiro()
-var maior = máximo(a, b, c)
-escreva(maior)
+var a = leia.inteiro();
+var b = leia.inteiro();
+var c = leia.inteiro();
+var maior = máximo(a, b, c);
+escreva(maior);

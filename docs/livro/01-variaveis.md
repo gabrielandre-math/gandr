@@ -11,7 +11,7 @@ Um programa é uma sequência de instruções que o computador executa de cima
 para baixo. O menor programa útil escreve uma mensagem na tela:
 
 ```gandr
-escreva("Olá, mundo!")
+escreva("Olá, mundo!");
 ```
 
 ```saida
@@ -27,8 +27,8 @@ apêndice A.
 separados por um espaço, terminando a linha:
 
 ```gandr
-escreva("Hoje é dia", 15, "de dezembro")
-escreva(2 + 3, "é a soma de", 2, "e", 3)
+escreva("Hoje é dia", 15, "de dezembro");
+escreva(2 + 3, "é a soma de", 2, "e", 3);
 ```
 
 ```saida
@@ -49,7 +49,7 @@ você, daqui a um mês). Comentários de várias linhas ficam entre `/*` e `*/`.
 // Este programa calcula a área de um retângulo.
 /* As medidas estão em metros
    e a área sai em metros quadrados. */
-escreva(3 * 4)   // largura vezes altura
+escreva(3 * 4);   // largura vezes altura
 ```
 
 ```saida
@@ -62,11 +62,11 @@ Uma **variável** é um nome para um lugar da memória que guarda um valor. Ela
 é criada com `var`, recebe um valor com `=` e pode mudar depois:
 
 ```gandr
-var nome = "Ana"
-var idade = 19
-escreva(nome, "tem", idade, "anos")
-idade = idade + 1
-escreva("No ano que vem,", nome, "terá", idade)
+var nome = "Ana";
+var idade = 19;
+escreva(nome, "tem", idade, "anos");
+idade = idade + 1;
+escreva("No ano que vem,", nome, "terá", idade);
 ```
 
 ```saida
@@ -80,9 +80,9 @@ O `=` não é a igualdade da matemática; é a **atribuição**. Quem vem do
 pseudocódigo pode escrever `<-` no lugar de `=`, com o mesmo efeito:
 
 ```gandr
-var contador <- 0
-contador <- contador + 1
-escreva(contador)
+var contador <- 0;
+contador <- contador + 1;
+escreva(contador);
 ```
 
 ```saida
@@ -94,11 +94,11 @@ Para as contas mais comuns há formas curtas: `x += 3` é o mesmo que
 `x--` subtrai 1.
 
 ```gandr
-var pontos = 10
-pontos += 5
-pontos *= 2
-pontos--
-escreva(pontos)
+var pontos = 10;
+pontos += 5;
+pontos *= 2;
+pontos--;
+escreva(pontos);
 ```
 
 ```saida
@@ -148,9 +148,9 @@ Um valor que não deve mudar é declarado com `const` (ou `fixo`, que é
 sinônimo). Por costume, constantes têm o nome todo em maiúsculas.
 
 ```gandr
-const PI = 3.14159
-var raio = 2.0
-escreva("Área do círculo:", PI * raio * raio)
+const PI = 3.14159;
+var raio = 2.0;
+escreva("Área do círculo:", PI * raio * raio);
 ```
 
 ```saida
@@ -160,18 +160,18 @@ escreva("Área do círculo:", PI * raio * raio)
 Tentar mudar uma constante é um erro que aparece antes de o programa rodar:
 
 ```gandr erro
-const LIMITE = 100
-LIMITE = 200
-escreva(LIMITE)
+const LIMITE = 100;
+LIMITE = 200;
+escreva(LIMITE);
 ```
 
 ```erro
 erro[E2020]: `LIMITE` não pode receber outro valor
  --> programa.gandr:2:1
   |
-1 | const LIMITE = 100
+1 | const LIMITE = 100;
   |       ------ declarado como constante
-2 | LIMITE = 200
+2 | LIMITE = 200;
   | ^^^^^^ atribuição aqui
   |
   = saiba mais: gandr explicar E2020
@@ -186,10 +186,10 @@ da direita são calculados primeiro, todos, e só depois guardados. Por isso
 trocar o valor de duas variáveis não precisa de uma terceira:
 
 ```gandr
-var a, b = 1, 2
-escreva(a, b)
-a, b = b, a
-escreva(a, b)
+var a, b = 1, 2;
+escreva(a, b);
+a, b = b, a;
+escreva(a, b);
 ```
 
 ```saida
@@ -205,16 +205,16 @@ o trecho do código com a parte problemática sublinhada e, quando dá, uma
 sugestão. Um erro comum é usar uma variável com o nome digitado errado:
 
 ```gandr erro
-var quantidade = 3
-escreva(quantidade)
-escreva(quantidad * 2)
+var quantidade = 3;
+escreva(quantidade);
+escreva(quantidad * 2);
 ```
 
 ```erro
 erro[E2101]: `quantidad` não foi definido
  --> programa.gandr:3:9
   |
-3 | escreva(quantidad * 2)
+3 | escreva(quantidad * 2);
   |         ^^^^^^^^^ nome desconhecido
   |
   = sugestão: você quis dizer `quantidade`?
@@ -237,8 +237,8 @@ aparecem. Os programas deste capítulo funcionam em qualquer nível:
 
 ```gandr
 #nível algoritmos1
-var mensagem = "Bem-vindo a Algoritmos 1"
-escreva(mensagem)
+var mensagem = "Bem-vindo a Algoritmos 1";
+escreva(mensagem);
 ```
 
 ```saida
@@ -253,10 +253,10 @@ O apêndice E lista o que cada nível libera.
 comprada e mostre o total.
 
 ```gandr
-var preço = 12.5
-var quantidade = 4
-var total = preço * quantidade
-escreva("Total a pagar:", total)
+var preço = 12.5;
+var quantidade = 4;
+var total = preço * quantidade;
+escreva("Total a pagar:", total);
 ```
 
 ```saida
@@ -268,12 +268,12 @@ e segundos isso dá. Use `/` (entre dois inteiros é a divisão inteira, que
 descarta a parte fracionária) e `%` (o resto da divisão), que o capítulo 2 explica em detalhe.
 
 ```gandr
-var segundos = 3725
-var horas = segundos / 3600
-var resto = segundos % 3600
-var minutos = resto / 60
-resto = resto % 60
-escreva(horas, "h", minutos, "min", resto, "s")
+var segundos = 3725;
+var horas = segundos / 3600;
+var resto = segundos % 3600;
+var minutos = resto / 60;
+resto = resto % 60;
+escreva(horas, "h", minutos, "min", resto, "s");
 ```
 
 ```saida

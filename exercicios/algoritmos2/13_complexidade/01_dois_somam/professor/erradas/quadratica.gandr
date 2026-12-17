@@ -1,12 +1,12 @@
 // espera: laço infinito ou lento demais em 2 testes
-var v = leia().dividir(" ").mapear(x => inteiro(x))
-var alvo = leia.inteiro()
-var achou = falso
+var v = leia().dividir(" ").mapear(x => inteiro(x));
+var alvo = leia.inteiro();
+var achou = falso;
 para i em 0..tamanho(v) {
     para j em i + 1..tamanho(v) {
         se v[i] + v[j] == alvo {
-            achou = verdadeiro
+            achou = verdadeiro;
         }
     }
 }
-escreva(se achou { "sim" } senão { "não" })
+escreva(se achou { "sim" } senão { "não" });

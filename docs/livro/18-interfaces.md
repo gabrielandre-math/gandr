@@ -14,46 +14,46 @@ responde "o que este objeto é?". Uma classe herda de uma única mãe, mas pode
 
 ```gandr
 interface Desenhável {
-    desenhar(): texto
+    desenhar(): texto;
 }
 
 interface Redimensionável {
-    redimensionar(fator: real)
+    redimensionar(fator: real);
 }
 
 classe Quadrado implementa Desenhável, Redimensionável {
-    lado: real
+    lado: real;
 
     construtor(lado: real) {
-        isto.lado = lado
+        isto.lado = lado;
     }
 
     desenhar(): texto {
-        retorna "quadrado de lado ${isto.lado}"
+        retorna "quadrado de lado ${isto.lado}";
     }
 
     redimensionar(fator: real) {
-        isto.lado *= fator
+        isto.lado *= fator;
     }
 }
 
 classe Texto implementa Desenhável {
-    conteúdo: texto
+    conteúdo: texto;
 
     construtor(conteúdo: texto) {
-        isto.conteúdo = conteúdo
+        isto.conteúdo = conteúdo;
     }
 
     desenhar(): texto {
-        retorna "\"" + isto.conteúdo + "\""
+        retorna "\"" + isto.conteúdo + "\"";
     }
 }
 
-var q = novo Quadrado(2)
-q.redimensionar(1.5)
-var tela: Desenhável[] = [q, novo Texto("olá")]
+var q = novo Quadrado(2);
+q.redimensionar(1.5);
+var tela: Desenhável[] = [q, novo Texto("olá")];
 para cada d em tela {
-    escreva(d.desenhar())
+    escreva(d.desenhar());
 }
 ```
 
@@ -69,14 +69,14 @@ Se a classe esquecer um método prometido, o Gandr acusa antes de rodar:
 
 ```gandr erro
 interface Desenhável {
-    desenhar(): texto
+    desenhar(): texto;
 }
 
 classe Círculo implementa Desenhável {
-    raio: real = 1
+    raio: real = 1;
 }
 
-escreva(novo Círculo().raio)
+escreva(novo Círculo().raio);
 ```
 
 ```erro
@@ -101,26 +101,26 @@ graça e pode sobrescrevê-los:
 
 ```gandr
 interface Nomeado {
-    nome(): texto
+    nome(): texto;
 
     saudação(): texto {
-        retorna "Olá, " + isto.nome() + "!"
+        retorna "Olá, " + isto.nome() + "!";
     }
 }
 
 classe Cliente implementa Nomeado {
-    nomeCompleto: texto
+    nomeCompleto: texto;
 
     construtor(n: texto) {
-        isto.nomeCompleto = n
+        isto.nomeCompleto = n;
     }
 
     nome(): texto {
-        retorna isto.nomeCompleto
+        retorna isto.nomeCompleto;
     }
 }
 
-escreva(novo Cliente("Dona Maria").saudação())
+escreva(novo Cliente("Dona Maria").saudação());
 ```
 
 ```saida
@@ -135,27 +135,27 @@ mais importantes de projeto: dependa do contrato, não da implementação.
 
 ```gandr
 interface Notificador {
-    enviar(destino: texto, mensagem: texto): texto
+    enviar(destino: texto, mensagem: texto): texto;
 }
 
 classe PorEmail implementa Notificador {
     enviar(destino: texto, mensagem: texto): texto {
-        retorna "e-mail para ${destino}: ${mensagem}"
+        retorna "e-mail para ${destino}: ${mensagem}";
     }
 }
 
 classe PorSMS implementa Notificador {
     enviar(destino: texto, mensagem: texto): texto {
-        retorna "SMS para ${destino}: ${mensagem.fatiar(0, 10)}..."
+        retorna "SMS para ${destino}: ${mensagem.fatiar(0, 10)}...";
     }
 }
 
 função avisarAtraso(n: Notificador, aluno: texto) {
-    escreva(n.enviar(aluno, "o prazo do trabalho termina hoje"))
+    escreva(n.enviar(aluno, "o prazo do trabalho termina hoje"));
 }
 
-avisarAtraso(novo PorEmail(), "ana@exemplo.br")
-avisarAtraso(novo PorSMS(), "(81) 99999-0000")
+avisarAtraso(novo PorEmail(), "ana@exemplo.br");
+avisarAtraso(novo PorSMS(), "(81) 99999-0000");
 ```
 
 ```saida
@@ -178,29 +178,29 @@ negativo, zero ou positivo, os objetos passam a funcionar com `ordenado`,
 
 ```gandr
 classe Versão implementa Comparável<Versão> {
-    maior: inteiro
-    menor: inteiro
+    maior: inteiro;
+    menor: inteiro;
 
     construtor(maior: inteiro, menor: inteiro) {
-        isto.maior = maior
-        isto.menor = menor
+        isto.maior = maior;
+        isto.menor = menor;
     }
 
     comparar(outra: Versão): inteiro {
         se isto.maior != outra.maior {
-            retorna isto.maior - outra.maior
+            retorna isto.maior - outra.maior;
         }
-        retorna isto.menor - outra.menor
+        retorna isto.menor - outra.menor;
     }
 
     paraTexto(): texto {
-        retorna "${isto.maior}.${isto.menor}"
+        retorna "${isto.maior}.${isto.menor}";
     }
 }
 
-var versões = [novo Versão(1, 10), novo Versão(1, 2), novo Versão(0, 9)]
-escreva(ordenado(versões))
-escreva(máximo(versões), novo Versão(1, 2) < novo Versão(1, 10))
+var versões = [novo Versão(1, 10), novo Versão(1, 2), novo Versão(0, 9)];
+escreva(ordenado(versões));
+escreva(máximo(versões), novo Versão(1, 2) < novo Versão(1, 10));
 ```
 
 ```saida
@@ -216,32 +216,32 @@ textos, a ordem é a certa.
 
 ```gandr
 classe ContagemRegressiva implementa Iterador<inteiro> {
-    atual: inteiro
+    atual: inteiro;
 
     construtor(início: inteiro) {
-        isto.atual = início
+        isto.atual = início;
     }
 
     temPróximo(): lógico {
-        retorna isto.atual > 0
+        retorna isto.atual > 0;
     }
 
     próximo(): inteiro {
-        isto.atual -= 1
-        retorna isto.atual + 1
+        isto.atual -= 1;
+        retorna isto.atual + 1;
     }
 }
 
 classe Foguete implementa Iterável<inteiro> {
     iterador(): Iterador<inteiro> {
-        retorna novo ContagemRegressiva(5)
+        retorna novo ContagemRegressiva(5);
     }
 }
 
 para cada n em novo Foguete() {
-    escreva(n, fim: " ")
+    escreva(n, fim: " ");
 }
-escreva("decolar!")
+escreva("decolar!");
 ```
 
 ```saida
@@ -267,39 +267,39 @@ classes sem relação entre si.
 
 ```gandr
 interface Tributável {
-    valorDoImposto(): real
+    valorDoImposto(): real;
 }
 
 classe Imóvel implementa Tributável {
-    valorVenal: real
+    valorVenal: real;
 
     construtor(v: real) {
-        isto.valorVenal = v
+        isto.valorVenal = v;
     }
 
     valorDoImposto(): real {
-        retorna isto.valorVenal * 0.01
+        retorna isto.valorVenal * 0.01;
     }
 }
 
 classe Salário implementa Tributável {
-    bruto: real
+    bruto: real;
 
     construtor(b: real) {
-        isto.bruto = b
+        isto.bruto = b;
     }
 
     valorDoImposto(): real {
-        retorna se isto.bruto > 5000 { (isto.bruto - 5000) * 0.275 } senão { 0.0 }
+        retorna se isto.bruto > 5000 { (isto.bruto - 5000) * 0.275 } senão { 0.0 };
     }
 }
 
-var itens: Tributável[] = [novo Imóvel(300000), novo Salário(8000), novo Salário(3000)]
-var total = 0.0
+var itens: Tributável[] = [novo Imóvel(300000), novo Salário(8000), novo Salário(3000)];
+var total = 0.0;
 para cada i em itens {
-    total += i.valorDoImposto()
+    total += i.valorDoImposto();
 }
-escreva("imposto total: R$ ${total:.2}")
+escreva("imposto total: R$ ${total:.2}");
 ```
 
 ```saida

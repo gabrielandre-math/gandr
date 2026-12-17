@@ -15,11 +15,11 @@ contagens começando em 0.
 var m = [
     [1, 2, 3],
     [4, 5, 6],
-]
-escreva(m)
-escreva(m[1][2], m[0][0])
-escreva("linhas:", tamanho(m), "colunas:", tamanho(m[0]))
-desenhar(m)
+];
+escreva(m);
+escreva(m[1][2], m[0][0]);
+escreva("linhas:", tamanho(m), "colunas:", tamanho(m[0]));
+desenhar(m);
 ```
 
 ```saida
@@ -42,10 +42,10 @@ Para criar uma matriz de `l` linhas e `c` colunas cheia de zeros, crie cada
 linha separadamente. A compreensão de lista faz isso numa linha:
 
 ```gandr
-var l, c = 3, 4
-var zeros = [vetor(c, 0) para cada i em 0..l]
-zeros[1][2] = 7
-desenhar(zeros)
+var l, c = 3, 4;
+var zeros = [vetor(c, 0) para cada i em 0..l];
+zeros[1][2] = 7;
+desenhar(zeros);
 ```
 
 ```saida
@@ -66,9 +66,9 @@ todas, um erro clássico que vale conhecer se você for traduzir programas
 (apêndice G).
 
 ```gandr
-var tabela = vetor(2, vetor(3, 0))
-tabela[0][0] = 9
-escreva(tabela)
+var tabela = vetor(2, vetor(3, 0));
+tabela[0][0] = 9;
+escreva(tabela);
 ```
 
 ```saida
@@ -80,20 +80,20 @@ escreva(tabela)
 Dois laços aninhados: o de fora percorre as linhas, o de dentro as colunas.
 
 ```gandr
-var m = [[3, 8, 1], [6, 2, 9], [4, 7, 5]]
+var m = [[3, 8, 1], [6, 2, 9], [4, 7, 5]];
 para i em 0..tamanho(m) {
-    var somaLinha = 0
+    var somaLinha = 0;
     para j em 0..tamanho(m[i]) {
-        somaLinha += m[i][j]
+        somaLinha += m[i][j];
     }
-    escreva("linha", i, "soma", somaLinha)
+    escreva("linha", i, "soma", somaLinha);
 }
 para j em 0..tamanho(m[0]) {
-    var somaColuna = 0
+    var somaColuna = 0;
     para i em 0..tamanho(m) {
-        somaColuna += m[i][j]
+        somaColuna += m[i][j];
     }
-    escreva("coluna", j, "soma", somaColuna)
+    escreva("coluna", j, "soma", somaColuna);
 }
 ```
 
@@ -110,12 +110,12 @@ Para mostrar a matriz como tabela, escreva cada linha com os valores
 alinhados:
 
 ```gandr
-var m = [[1, 20, 3], [400, 5, 60]]
+var m = [[1, 20, 3], [400, 5, 60]];
 para cada linha em m {
     para cada x em linha {
-        escreva("{:>5}".formatar(x), fim: "")
+        escreva("{:>5}".formatar(x), fim: "");
     }
-    escreva()
+    escreva();
 }
 ```
 
@@ -130,13 +130,13 @@ O formato mais comum: a primeira linha diz as dimensões, e cada linha
 seguinte traz uma linha da matriz.
 
 ```gandr
-var dimensões = leia.inteiros()
-var linhas = dimensões[0]
-var m: inteiro[][] = []
+var dimensões = leia.inteiros();
+var linhas = dimensões[0];
+var m: inteiro[][] = [];
 para i de 1 até linhas {
-    m.adicionar(leia.inteiros())
+    m.adicionar(leia.inteiros());
 }
-desenhar(m)
+desenhar(m);
 ```
 
 ```entrada
@@ -161,14 +161,14 @@ a linha é igual à coluna (`m[i][i]`), e a **secundária** aqueles em que
 `i + j == n - 1`.
 
 ```gandr
-var m = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
-var n = tamanho(m)
-var principal, secundária = 0, 0
+var m = [[1, 2, 3], [4, 5, 6], [7, 8, 9]];
+var n = tamanho(m);
+var principal, secundária = 0, 0;
 para i em 0..n {
-    principal += m[i][i]
-    secundária += m[i][n - 1 - i]
+    principal += m[i][i];
+    secundária += m[i][n - 1 - i];
 }
-escreva("principal:", principal, "secundária:", secundária)
+escreva("principal:", principal, "secundária:", secundária);
 ```
 
 ```saida
@@ -182,17 +182,17 @@ A **transposta** troca linhas por colunas: o elemento `(i, j)` vai para
 
 ```gandr
 função transposta(m: inteiro[][]): inteiro[][] {
-    var linhas, colunas = tamanho(m), tamanho(m[0])
-    var t = [vetor(linhas, 0) para cada j em 0..colunas]
+    var linhas, colunas = tamanho(m), tamanho(m[0]);
+    var t = [vetor(linhas, 0) para cada j em 0..colunas];
     para i em 0..linhas {
         para j em 0..colunas {
-            t[j][i] = m[i][j]
+            t[j][i] = m[i][j];
         }
     }
-    retorna t
+    retorna t;
 }
 
-desenhar(transposta([[1, 2, 3], [4, 5, 6]]))
+desenhar(transposta([[1, 2, 3], [4, 5, 6]]));
 ```
 
 ```saida
@@ -213,19 +213,19 @@ tamanho (capítulo 13):
 
 ```gandr
 função produto(a: inteiro[][], b: inteiro[][]): inteiro[][] {
-    var l, k, c = tamanho(a), tamanho(b), tamanho(b[0])
-    var r = [vetor(c, 0) para cada i em 0..l]
+    var l, k, c = tamanho(a), tamanho(b), tamanho(b[0]);
+    var r = [vetor(c, 0) para cada i em 0..l];
     para i em 0..l {
         para j em 0..c {
             para x em 0..k {
-                r[i][j] += a[i][x] * b[x][j]
+                r[i][j] += a[i][x] * b[x][j];
             }
         }
     }
-    retorna r
+    retorna r;
 }
 
-escreva(produto([[1, 2], [3, 4]], [[5, 6], [7, 8]]))
+escreva(produto([[1, 2], [3, 4]], [[5, 6], [7, 8]]));
 ```
 
 ```saida
@@ -238,19 +238,19 @@ escreva(produto([[1, 2], [3, 4]], [[5, 6], [7, 8]]))
 transposta).
 
 ```gandr
-var m: inteiro[][] = []
+var m: inteiro[][] = [];
 para i de 1 até 3 {
-    m.adicionar(leia.inteiros())
+    m.adicionar(leia.inteiros());
 }
-var simétrica = verdadeiro
+var simétrica = verdadeiro;
 para i em 0..3 {
     para j em 0..3 {
         se m[i][j] != m[j][i] {
-            simétrica = falso
+            simétrica = falso;
         }
     }
 }
-escreva(se simétrica { "simétrica" } senão { "não simétrica" })
+escreva(se simétrica { "simétrica" } senão { "não simétrica" });
 ```
 
 ```entrada
@@ -267,16 +267,16 @@ simétrica
 numa matriz.
 
 ```gandr
-var pascal: inteiro[][] = []
+var pascal: inteiro[][] = [];
 para i em 0..6 {
-    var linha = vetor(i + 1, 1)
+    var linha = vetor(i + 1, 1);
     para j em 1..i {
-        linha[j] = pascal[i - 1][j - 1] + pascal[i - 1][j]
+        linha[j] = pascal[i - 1][j - 1] + pascal[i - 1][j];
     }
-    pascal.adicionar(linha)
+    pascal.adicionar(linha);
 }
 para cada linha em pascal {
-    escreva(linha.juntar(" "))
+    escreva(linha.juntar(" "));
 }
 ```
 
@@ -297,23 +297,23 @@ var t = [
     ["X", "O", "X"],
     ["O", "X", "O"],
     ["O", "X", "X"],
-]
-var venceu = falso
+];
+var venceu = falso;
 para i em 0..3 {
     se t[i][0] == "X" e t[i][1] == "X" e t[i][2] == "X" {
-        venceu = verdadeiro
+        venceu = verdadeiro;
     }
     se t[0][i] == "X" e t[1][i] == "X" e t[2][i] == "X" {
-        venceu = verdadeiro
+        venceu = verdadeiro;
     }
 }
 se t[0][0] == "X" e t[1][1] == "X" e t[2][2] == "X" {
-    venceu = verdadeiro
+    venceu = verdadeiro;
 }
 se t[0][2] == "X" e t[1][1] == "X" e t[2][0] == "X" {
-    venceu = verdadeiro
+    venceu = verdadeiro;
 }
-escreva("X venceu?", venceu)
+escreva("X venceu?", venceu);
 ```
 
 ```saida

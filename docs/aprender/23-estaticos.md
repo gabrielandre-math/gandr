@@ -10,20 +10,20 @@ vez só, na classe, e é lido pelo nome dela: `Aluno.quantidade`.
 
 ```gandr
 classe Aluno {
-    estático quantidade: inteiro = 0
-    nome: texto
-    matrícula: inteiro
+    estático quantidade: inteiro = 0;
+    nome: texto;
+    matrícula: inteiro;
 
     construtor(nome: texto) {
-        Aluno.quantidade += 1
-        isto.nome = nome
-        isto.matrícula = 2025000 + Aluno.quantidade
+        Aluno.quantidade += 1;
+        isto.nome = nome;
+        isto.matrícula = 2025000 + Aluno.quantidade;
     }
 }
 
-var a = novo Aluno("Ana")
-var b = novo Aluno("Bruno")
-escreva(a.matrícula, b.matrícula, Aluno.quantidade)
+var a = novo Aluno("Ana");
+var b = novo Aluno("Bruno");
+escreva(a.matrícula, b.matrícula, Aluno.quantidade);
 ```
 
 ```saida
@@ -38,23 +38,23 @@ alternativas de criar objetos.
 
 ```gandr
 classe Temperatura {
-    celsius: real
+    celsius: real;
 
     construtor(celsius: real) {
-        isto.celsius = celsius
+        isto.celsius = celsius;
     }
 
     estático deFahrenheit(f: real): Temperatura {
-        retorna novo Temperatura((f - 32) * 5 / 9)
+        retorna novo Temperatura((f - 32) * 5 / 9);
     }
 
     estático média(lista: Temperatura[]): real {
-        retorna somar([t.celsius para cada t em lista]) / tamanho(lista)
+        retorna somar([t.celsius para cada t em lista]) / tamanho(lista);
     }
 }
 
-var dia = [novo Temperatura(20), novo Temperatura(30), Temperatura.deFahrenheit(77)]
-escreva(dia[2].celsius, Temperatura.média(dia))
+var dia = [novo Temperatura(20), novo Temperatura(30), Temperatura.deFahrenheit(77)];
+escreva(dia[2].celsius, Temperatura.média(dia));
 ```
 
 ```saida
@@ -68,19 +68,19 @@ constante.
 
 ```gandr
 classe Círculo {
-    estático const PI_APROX: real = 3.14
-    raio: real
+    estático const PI_APROX: real = 3.14;
+    raio: real;
 
     construtor(raio: real) {
-        isto.raio = raio
+        isto.raio = raio;
     }
 
     área(): real {
-        retorna Círculo.PI_APROX * isto.raio * isto.raio
+        retorna Círculo.PI_APROX * isto.raio * isto.raio;
     }
 }
 
-escreva(novo Círculo(10).área())
+escreva(novo Círculo(10).área());
 ```
 
 ```saida
@@ -93,21 +93,21 @@ Um método estático não tem objeto, então `isto` não existe ali:
 
 ```gandr erro
 classe Contador {
-    valor: inteiro = 0
+    valor: inteiro = 0;
 
     estático zerar() {
-        isto.valor = 0
+        isto.valor = 0;
     }
 }
 
-Contador.zerar()
+Contador.zerar();
 ```
 
 ```erro
 erro[E2041]: métodos estáticos não têm `isto`
  --> programa.gandr:5:9
   |
-5 |         isto.valor = 0
+5 |         isto.valor = 0;
   |         ^^^^ aqui não há objeto
   |
   = explicação: `isto` é o objeto cujo método está rodando

@@ -1,2 +1,2 @@
-var metade = 1.5g
-escreva(metade)
+var metade = 1.5g;
+escreva(metade);

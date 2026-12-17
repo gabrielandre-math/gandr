@@ -28,15 +28,15 @@ Para textos, a escolha clássica trata a palavra como um número na base 31:
 
 ```gandr
 função espalhar(s: texto, m: inteiro): inteiro {
-    var h = 0
+    var h = 0;
     para cada c em s {
-        h = (h * 31 + c.código()) % m
+        h = (h * 31 + c.código()) % m;
     }
-    retorna h
+    retorna h;
 }
 
 para cada nome em ["ana", "bia", "caio", "davi", "eva", "nan"] {
-    escreva(nome, "->", espalhar(nome, 7))
+    escreva(nome, "->", espalhar(nome, 7));
 }
 ```
 
@@ -67,49 +67,49 @@ os baldes:
 ```gandr
 @visualizar(como: "tabela_hash")
 classe Tabela {
-    baldes: (texto, inteiro)[][] = []
+    baldes: (texto, inteiro)[][] = [];
 
     construtor(m: inteiro) {
-        isto.baldes = vetor(m, [])
+        isto.baldes = vetor(m, []);
     }
 
     balde(chave: texto): inteiro {
-        var h = 0
+        var h = 0;
         para cada c em chave {
-            h = (h * 31 + c.código()) % tamanho(isto.baldes)
+            h = (h * 31 + c.código()) % tamanho(isto.baldes);
         }
-        retorna h
+        retorna h;
     }
 
     inserir(chave: texto, valor: inteiro) {
-        var b = isto.baldes[isto.balde(chave)]
+        var b = isto.baldes[isto.balde(chave)];
         para i em 0..tamanho(b) {
             se b[i].0 == chave {
-                b[i] = (chave, valor)
-                retorna
+                b[i] = (chave, valor);
+                retorna;
             }
         }
-        b.adicionar((chave, valor))
+        b.adicionar((chave, valor));
     }
 
     obter(chave: texto): inteiro? {
         para cada par em isto.baldes[isto.balde(chave)] {
             se par.0 == chave {
-                retorna par.1
+                retorna par.1;
             }
         }
-        retorna nulo
+        retorna nulo;
     }
 }
 
-var t = novo Tabela(5)
-t.inserir("ana", 31)
-t.inserir("bia", 22)
-t.inserir("caio", 45)
-t.inserir("davi", 19)
-t.inserir("ana", 32)
-desenhar(t)
-escreva(t.obter("caio"), t.obter("zeca"))
+var t = novo Tabela(5);
+t.inserir("ana", 31);
+t.inserir("bia", 22);
+t.inserir("caio", 45);
+t.inserir("davi", 19);
+t.inserir("ana", 32);
+desenhar(t);
+escreva(t.obter("caio"), t.obter("zeca"));
 ```
 
 ```saida
@@ -154,18 +154,18 @@ O módulo `estruturas` traz as duas versões, `TabelaHash` e
 
 ```gandr
 #nível estruturas
-importar { TabelaHash, TabelaHashAberta } de estruturas
+importar { TabelaHash, TabelaHashAberta } de estruturas;
 
-var enc = novo TabelaHash<texto, inteiro>(5)
-var abe = novo TabelaHashAberta<texto, inteiro>(16)
+var enc = novo TabelaHash<texto, inteiro>(5);
+var abe = novo TabelaHashAberta<texto, inteiro>(16);
 para cada (i, nome) em ["ana", "bia", "caio", "davi", "eva", "fábio"].enumerar() {
-    enc[nome] = i
-    abe[nome] = i
+    enc[nome] = i;
+    abe[nome] = i;
 }
-desenhar(enc)
-escreva("encadeamento:", enc.colisões, "colisões")
-escreva("aberto:", abe.colisões, "colisões")
-escreva(abe["eva"], abe.contém("gil"))
+desenhar(enc);
+escreva("encadeamento:", enc.colisões, "colisões");
+escreva("aberto:", abe.colisões, "colisões");
+escreva(abe["eva"], abe.contém("gil"));
 ```
 
 ```saida
@@ -203,31 +203,31 @@ entender o que acontece por dentro e por que `d[chave]` não fica mais lento
 quando o dicionário cresce:
 
 ```gandr
-var vetores = {100: [0], 1000: [0], 10000: [0]}
-var dicionários: dicionário<inteiro, dicionário<inteiro, lógico>> = {}
+var vetores = {100: [0], 1000: [0], 10000: [0]};
+var dicionários: dicionário<inteiro, dicionário<inteiro, lógico>> = {};
 para cada n em [100, 1000, 10000] {
-    vetores[n] = [i para cada i em 0..n]
-    var d: dicionário<inteiro, lógico> = {}
+    vetores[n] = [i para cada i em 0..n];
+    var d: dicionário<inteiro, lógico> = {};
     para i em 0..n {
-        d[i] = verdadeiro
+        d[i] = verdadeiro;
     }
-    dicionários[n] = d
+    dicionários[n] = d;
 }
 
 função buscaLinear(v: inteiro[], x: inteiro): lógico {
     para cada y em v {
         se y == x {
-            retorna verdadeiro
+            retorna verdadeiro;
         }
     }
-    retorna falso
+    retorna falso;
 }
 
 contar operações(n) para n em [100, 1000, 10000] {
-    buscaLinear(vetores[n], n - 1)
+    buscaLinear(vetores[n], n - 1);
 }
 contar operações(n) para n em [100, 1000, 10000] {
-    dicionários[n].contém(n - 1)
+    dicionários[n].contém(n - 1);
 }
 ```
 
@@ -252,15 +252,15 @@ ordem de crescimento estimada: O(1), constante
 frequentes.
 
 ```gandr
-var frase = "o rato roeu a roupa do rei de roma e o rei riu do rato"
-var freq: dicionário<texto, inteiro> = {}
+var frase = "o rato roeu a roupa do rei de roma e o rei riu do rato";
+var freq: dicionário<texto, inteiro> = {};
 para cada p em frase.dividir(" ") {
-    freq[p] = freq.obter(p, 0) + 1
+    freq[p] = freq.obter(p, 0) + 1;
 }
-var pares = [(p, n) para cada (p, n) em freq]
-pares.ordenar((a, b) => b.1 - a.1)
+var pares = [(p, n) para cada (p, n) em freq];
+pares.ordenar((a, b) => b.1 - a.1);
 para cada par em pares.fatiar(0, 3) {
-    escreva(par.0, par.1)
+    escreva(par.0, par.1);
 }
 ```
 
@@ -278,18 +278,18 @@ um conjunto dos números já vistos.
 
 ```gandr
 função doisSomam(v: inteiro[], alvo: inteiro): lógico {
-    var vistos: conjunto<inteiro> = conjunto([])
+    var vistos: conjunto<inteiro> = conjunto([]);
     para cada x em v {
         se vistos.contém(alvo - x) {
-            retorna verdadeiro
+            retorna verdadeiro;
         }
-        vistos.adicionar(x)
+        vistos.adicionar(x);
     }
-    retorna falso
+    retorna falso;
 }
 
-escreva(doisSomam([8, 3, 11, 5, 2], 13))
-escreva(doisSomam([8, 3, 11, 5, 2], 4))
+escreva(doisSomam([8, 3, 11, 5, 2], 13));
+escreva(doisSomam([8, 3, 11, 5, 2], 4));
 ```
 
 ```saida

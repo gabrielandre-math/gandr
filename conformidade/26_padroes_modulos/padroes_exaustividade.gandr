@@ -8,51 +8,51 @@ enumeração Sinal {
 função acao(s: Sinal): texto {
     escolha s {
         caso Verde:
-            retorna "siga"
+            retorna "siga";
         caso Vermelho(t) se t > 30:
-            retorna "desligue o motor"
+            retorna "desligue o motor";
         caso Vermelho(_):
-            retorna "pare"
+            retorna "pare";
         caso Amarelo:
-            retorna "atenção"
+            retorna "atenção";
     }
 }
-escreva(acao(Sinal.Vermelho(60)))
+escreva(acao(Sinal.Vermelho(60)));
 
-var v = [1, 2]
+var v = [1, 2];
 escolha v {
     caso []:
-        escreva("vazio")
+        escreva("vazio");
     caso [x]:
-        escreva("um")
+        escreva("um");
 }
 
 escolha v {
     caso []:
-        escreva("vazio")
+        escreva("vazio");
     caso [x, ..._]:
-        escreva("começa com ${x}")
+        escreva("começa com ${x}");
     caso [_, _]:
-        escreva("dois")
+        escreva("dois");
 }
 
-var talvez: texto? = nulo
+var talvez: texto? = nulo;
 escolha talvez {
     caso texto t:
-        escreva(t)
+        escreva(t);
 }
 
 escolha 5 {
     caso _:
-        escreva("qualquer")
+        escreva("qualquer");
     caso 1:
-        escreva("um")
+        escreva("um");
 }
 
-var ligado = falso
+var ligado = falso;
 escolha ligado {
     caso verdadeiro se 1 > 0:
-        escreva("sim")
+        escreva("sim");
     caso falso:
-        escreva("não")
+        escreva("não");
 }

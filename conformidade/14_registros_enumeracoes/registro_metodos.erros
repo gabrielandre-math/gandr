@@ -1,7 +1,7 @@
 dica[D0001]: comparação exata de reais
  --> registro_metodos.gandr:6:47
   |
-6 |     quadrado(): lógico { retorna isto.largura == isto.altura }
+6 |     quadrado(): lógico { retorna isto.largura == isto.altura; }
   |                                               ^^ reais são aproximados
   |
   = explicação: 0.1 + 0.2 == 0.3 dá falso

@@ -136,9 +136,9 @@ fn git(pasta: &Path, args: &[&str]) {
     assert!(s.status.success(), "git {args:?}: {}", texto(&s.stderr));
 }
 
-const CORES_1_0: &str = "exportar função vermelho(): texto {\n    retorna \"vermelho\"\n}\n";
-const CORES_1_1: &str = "exportar função vermelho(): texto {\n    retorna \"vermelho vivo\"\n}\n";
-const GRAF: &str = "importar { vermelho } de \"cores\"\n\nexportar função pintar(x: texto): texto {\n    retorna \"${x} em ${vermelho()}\"\n}\n";
+const CORES_1_0: &str = "exportar função vermelho(): texto {\n    retorna \"vermelho\";\n}\n";
+const CORES_1_1: &str = "exportar função vermelho(): texto {\n    retorna \"vermelho vivo\";\n}\n";
+const GRAF: &str = "importar { vermelho } de \"cores\";\n\nexportar função pintar(x: texto): texto {\n    retorna \"${x} em ${vermelho()}\";\n}\n";
 
 #[test]
 fn novo_cria_um_pacote_que_empacota() {
@@ -200,7 +200,7 @@ fn registro_local_dependencias_cruzadas_e_trava() {
 
     std::fs::write(
         app.join("principal.gandr"),
-        "importar { pintar } de \"graf\"\nescreva(pintar(\"casa\"))\n",
+        "importar { pintar } de \"graf\";\nescreva(pintar(\"casa\"));\n",
     )
     .unwrap();
     let s = ok(&a.gandr(&app, &["principal.gandr"]));
@@ -209,7 +209,7 @@ fn registro_local_dependencias_cruzadas_e_trava() {
     // cores não foi declarado pelo app: só o graf pode importá-lo
     std::fs::write(
         app.join("direto.gandr"),
-        "importar { vermelho } de \"cores\"\nescreva(vermelho())\n",
+        "importar { vermelho } de \"cores\";\nescreva(vermelho());\n",
     )
     .unwrap();
     let s = a.gandr(&app, &["direto.gandr"]);
@@ -257,15 +257,20 @@ fn registro_local_dependencias_cruzadas_e_trava() {
 #[test]
 fn conflito_tem_mensagem_clara_e_nao_estraga_o_projeto() {
     let a = Ambiente::novo("conflito");
-    a.publicar("base", "1.0.0", "", "exportar const N = 1\n");
-    a.publicar("base", "2.0.0", "", "exportar const N = 2\n");
+    a.publicar("base", "1.0.0", "", "exportar const N = 1;\n");
+    a.publicar("base", "2.0.0", "", "exportar const N = 2;\n");
     a.publicar(
         "velho",
         "1.0.0",
         "base = \"^1\"\n",
-        "exportar const V = 1\n",
+        "exportar const V = 1;\n",
     );
-    a.publicar("novo", "1.0.0", "base = \"^2\"\n", "exportar const W = 1\n");
+    a.publicar(
+        "novo",
+        "1.0.0",
+        "base = \"^2\"\n",
+        "exportar const W = 1;\n",
+    );
     let app = a.projeto("app");
     ok(&a.gandr(&app, &["pacote", "adicionar", "velho"]));
     let antes = (
@@ -336,7 +341,7 @@ fn dependencia_de_caminho_sem_registro() {
     assert!(s.contains("caminho = \"../fontes/cores-1.0.0\""), "{s}");
     std::fs::write(
         app.join("principal.gandr"),
-        "importar { vermelho } de \"cores\"\nescreva(vermelho())\n",
+        "importar { vermelho } de \"cores\";\nescreva(vermelho());\n",
     )
     .unwrap();
     assert_eq!(
@@ -346,7 +351,7 @@ fn dependencia_de_caminho_sem_registro() {
     let s = ok(&a.gandr_com(&app, "/nao/existe", &["pacote", "árvore"]));
     assert!(s.contains("(caminho ../fontes/cores-1.0.0)"), "{s}");
     // com --dev vai para [dependencias-dev]
-    a.pacote("ajuda", "0.1.0", "", "exportar const X = 1\n");
+    a.pacote("ajuda", "0.1.0", "", "exportar const X = 1;\n");
     let s = ok(&a.gandr_com(
         &app,
         "/nao/existe",
@@ -408,7 +413,7 @@ fn dependencia_git_com_repositorio_local() {
     assert!(trava.contains("commit = \""), "{trava}");
     std::fs::write(
         app.join("principal.gandr"),
-        "importar { vermelho } de \"cores\"\nescreva(vermelho())\n",
+        "importar { vermelho } de \"cores\";\nescreva(vermelho());\n",
     )
     .unwrap();
     assert_eq!(ok(&a.gandr(&app, &["principal.gandr"])), "vermelho\n");
@@ -420,7 +425,7 @@ fn dependencia_git_com_repositorio_local() {
     ok(&a.gandr(&app2, &["pacote", "adicionar", "cores", "--git", &url]));
     std::fs::write(
         app2.join("principal.gandr"),
-        "importar { vermelho } de \"cores\"\nescreva(vermelho())\n",
+        "importar { vermelho } de \"cores\";\nescreva(vermelho());\n",
     )
     .unwrap();
     assert_eq!(ok(&a.gandr(&app2, &["principal.gandr"])), "vermelho vivo\n");
@@ -444,7 +449,7 @@ fn registro_git_le_os_pacotes_e_publicar_so_prepara() {
     ok(&a.gandr_com(&app, &url, &["pacote", "adicionar", "cores"]));
     std::fs::write(
         app.join("principal.gandr"),
-        "importar { vermelho } de \"cores\"\nescreva(vermelho())\n",
+        "importar { vermelho } de \"cores\";\nescreva(vermelho());\n",
     )
     .unwrap();
     assert_eq!(
@@ -492,7 +497,7 @@ fn registro_feito_a_mao_com_uma_pasta_por_versao() {
     ok(&a.gandr(&app, &["pacote", "adicionar", "cores"]));
     std::fs::write(
         app.join("principal.gandr"),
-        "importar { vermelho } de \"cores\"\nescreva(vermelho())\n",
+        "importar { vermelho } de \"cores\";\nescreva(vermelho());\n",
     )
     .unwrap();
     assert_eq!(ok(&a.gandr(&app, &["principal.gandr"])), "vermelho\n");

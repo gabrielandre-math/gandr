@@ -3,10 +3,10 @@
     "prefix": "classe",
     "body": [
       "classe ${1:Nome} {",
-      "\t${2:nome}: ${3:texto}",
+      "\t${2:nome}: ${3:texto};",
       "",
       "\tconstrutor(${2:nome}: ${3:texto}) {",
-      "\t\tisto.${2:nome} = ${2:nome}",
+      "\t\tisto.${2:nome} = ${2:nome};",
       "\t}",
       "",
       "\t${0}",
@@ -22,7 +22,7 @@
     "body": [
       "classe ${1:Filha} herda ${2:Mae} {",
       "\tconstrutor(${3}) {",
-      "\t\tsuper.construtor(${4})",
+      "\t\tsuper.construtor(${4});",
       "\t}",
       "",
       "\t${0}",
@@ -38,7 +38,7 @@
     "prefix": "interface",
     "body": [
       "interface ${1:Nome} {",
-      "\t${2:metodo}(): ${3:texto}",
+      "\t${2:metodo}(): ${3:texto};",
       "}"
     ],
     "description": "Declara uma interface"
@@ -68,7 +68,7 @@
       "tente {",
       "\t${1}",
       "} pegue (${2:erro}) {",
-      "\t${3:escreva(${2:erro})}",
+      "\t${3:escreva(${2:erro})};",
       "} finalmente {",
       "\t${0}",
       "}"

@@ -1,7 +1,7 @@
 #dicas desligar D0003, W0101
-var a = 1
-var b = 2
-var sobra = 0
-a = b
-b = a
-escreva(a, b)
+var a = 1;
+var b = 2;
+var sobra = 0;
+a = b;
+b = a;
+escreva(a, b);

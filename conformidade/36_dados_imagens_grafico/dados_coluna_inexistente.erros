@@ -1,7 +1,7 @@
 erro[E3008]: a tabela não tem a coluna "notas"
   --> dados_coluna_inexistente.gandr:24:9
    |
-24 | escreva(t["notas"])
+24 | escreva(t["notas"]);
    |         ^^^^^^^^^^ o erro aconteceu aqui
    |
    = sugestão: você quis dizer "nota"? As colunas são "nome", "nota"

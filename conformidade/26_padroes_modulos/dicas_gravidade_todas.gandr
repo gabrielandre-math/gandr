@@ -1,4 +1,4 @@
 #dicas erro
 // sem códigos, todas as dicas viram erros (inclusive D0009, que estava desligada)
-var x = 3
-escreva(x)
+var x = 3;
+escreva(x);

@@ -1,2 +1,2 @@
-var notas = [7.5, 8.0, 6.5]
-escreva(média(notas))
+var notas = [7.5, 8.0, 6.5];
+escreva(média(notas));

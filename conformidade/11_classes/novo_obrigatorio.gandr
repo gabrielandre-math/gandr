@@ -1,6 +1,6 @@
 #nível poo
 classe Ponto3 {
-    x: inteiro = 0
+    x: inteiro = 0;
 }
-var p = Ponto3()
-escreva(p)
+var p = Ponto3();
+escreva(p);

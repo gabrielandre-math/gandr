@@ -83,7 +83,7 @@ fn erro_de_execucao_aponta_para_o_original() {
     // a linha traduzida difere da original: a nota mostra as duas
     let s = gandr(&dir, &["c.alg"]);
     assert!(
-        texto(&s.stderr).contains("no código traduzido para Gandr: `c = a / b`"),
+        texto(&s.stderr).contains("no código traduzido para Gandr: `c = a / b;`"),
         "{}",
         texto(&s.stderr)
     );

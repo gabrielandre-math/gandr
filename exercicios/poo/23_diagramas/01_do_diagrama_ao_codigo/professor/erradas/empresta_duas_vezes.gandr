@@ -1,61 +1,61 @@
 // espera: saída diferente da esperada, na linha 2: esperava "indisponível", veio "ok"
 classe Livro {
-    título: texto
-    emprestado: lógico = falso
+    título: texto;
+    emprestado: lógico = falso;
 
     construtor(título: texto) {
-        isto.título = título
+        isto.título = título;
     }
 }
 
 classe Biblioteca {
-    privado livros: Livro[] = []
+    privado livros: Livro[] = [];
 
     cadastrar(título: texto) {
-        isto.livros.adicionar(novo Livro(título))
+        isto.livros.adicionar(novo Livro(título));
     }
 
     emprestar(título: texto): lógico {
         para cada l em isto.livros {
             se l.título == título {
-                l.emprestado = verdadeiro
-                retorna verdadeiro
+                l.emprestado = verdadeiro;
+                retorna verdadeiro;
             }
         }
-        retorna falso
+        retorna falso;
     }
 
     devolver(título: texto) {
         para cada l em isto.livros {
             se l.título == título {
-                l.emprestado = falso
+                l.emprestado = falso;
             }
         }
     }
 
     disponíveis(): texto[] {
-        var r: texto[] = []
+        var r: texto[] = [];
         para cada l em isto.livros {
             se não l.emprestado {
-                r.adicionar(l.título)
+                r.adicionar(l.título);
             }
         }
-        retorna r
+        retorna r;
     }
 }
 
-var b = novo Biblioteca()
-var linha = leia()
+var b = novo Biblioteca();
+var linha = leia();
 enquanto linha != "fim" {
-    var p = linha.dividir(" ")
+    var p = linha.dividir(" ");
     escolha p[0] {
-        caso "cadastrar": b.cadastrar(p[1])
-        caso "emprestar": escreva(se b.emprestar(p[1]) { "ok" } senão { "indisponível" })
-        caso "devolver": b.devolver(p[1])
+        caso "cadastrar": b.cadastrar(p[1]);
+        caso "emprestar": escreva(se b.emprestar(p[1]) { "ok" } senão { "indisponível" });
+        caso "devolver": b.devolver(p[1]);
         padrão: {
-            var d = b.disponíveis()
-            escreva(se d.vazio() { "nenhum" } senão { d.juntar(", ") })
+            var d = b.disponíveis();
+            escreva(se d.vazio() { "nenhum" } senão { d.juntar(", ") });
         }
     }
-    linha = leia()
+    linha = leia();
 }

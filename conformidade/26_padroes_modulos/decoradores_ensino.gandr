@@ -4,44 +4,44 @@
 @pura
 @complexidade("O(n)")
 função somar_tudo(v: inteiro[]): inteiro {
-    var total = 0
+    var total = 0;
     para cada x em v {
-        total += x
+        total += x;
     }
-    retorna total
+    retorna total;
 }
 
 @teste
 @limiteTempo("1,5s")
 função soma_pequena() {
-    afirmar.igual(somar_tudo([1, 2, 3]), 6)
+    afirmar.igual(somar_tudo([1, 2, 3]), 6);
 }
 
 @teste
 @limiteTempo(0.25)
 função soma_vazia() {
-    afirmar.igual(somar_tudo([]), 0)
+    afirmar.igual(somar_tudo([]), 0);
 }
 
 classe Pilha {
-    privado itens: inteiro[] = []
+    privado itens: inteiro[] = [];
 
     @complexidade("O(1)")
     empilhar(x: inteiro) {
-        isto.itens.adicionar(x)
+        isto.itens.adicionar(x);
     }
 
     @pura
     @complexidade("Θ(1)")
     tamanho(): inteiro {
-        retorna isto.itens.tamanho()
+        retorna isto.itens.tamanho();
     }
 }
 
-var p = novo Pilha()
-p.empilhar(somar_tudo([4, 5]))
-escreva(p.tamanho())
-ajuda(somar_tudo)
-ajuda(soma_pequena)
-ajuda(soma_vazia)
-ajuda(Pilha)
+var p = novo Pilha();
+p.empilhar(somar_tudo([4, 5]));
+escreva(p.tamanho());
+ajuda(somar_tudo);
+ajuda(soma_pequena);
+ajuda(soma_vazia);
+ajuda(Pilha);

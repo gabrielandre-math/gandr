@@ -1,9 +1,9 @@
 #nível poo
 classe Aluno {
-    nome: texto
-    construtor(n: texto) { isto.nome = n }
-    operador ==(o: Aluno): lógico { retorna isto.nome == o.nome }
-    dispersão(): texto { retorna isto.nome }
+    nome: texto;
+    construtor(n: texto) { isto.nome = n; }
+    operador ==(o: Aluno): lógico { retorna isto.nome == o.nome; }
+    dispersão(): texto { retorna isto.nome; }
 }
-var turma = conjunto([novo Aluno("Ana")])
-escreva(turma.tamanho())
+var turma = conjunto([novo Aluno("Ana")]);
+escreva(turma.tamanho());

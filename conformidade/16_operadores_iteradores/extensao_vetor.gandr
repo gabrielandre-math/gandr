@@ -1,20 +1,20 @@
 #nível poo
 extensão inteiro[] {
     segundoMaior(): inteiro {
-        var maior = isto[0]
-        var segundo = isto[1]
-        se segundo > maior { maior = isto[1]; segundo = isto[0] }
+        var maior = isto[0];
+        var segundo = isto[1];
+        se segundo > maior { maior = isto[1]; segundo = isto[0]; }
         para i em 2..isto.tamanho() {
-            se isto[i] > maior { segundo = maior; maior = isto[i] }
-            senão se isto[i] > segundo { segundo = isto[i] }
+            se isto[i] > maior { segundo = maior; maior = isto[i]; }
+            senão se isto[i] > segundo { segundo = isto[i]; }
         }
-        retorna segundo
+        retorna segundo;
     }
     soma(): inteiro {
-        var s = 0
-        para x em isto { s += x }
-        retorna s
+        var s = 0;
+        para x em isto { s += x; }
+        retorna s;
     }
 }
-escreva([5, 1, 9, 7].segundoMaior())
-escreva([1, 2, 3].soma())
+escreva([5, 1, 9, 7].segundoMaior());
+escreva([1, 2, 3].soma());

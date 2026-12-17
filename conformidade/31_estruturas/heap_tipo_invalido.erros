@@ -1,7 +1,7 @@
 erro[E3050]: ErroDeValor: o tipo do heap é "mínimo" ou "máximo", mas veio "maior"
  --> heap_tipo_invalido.gandr:5:9
   |
-5 | escreva(novo Heap<inteiro>("maior"))
+5 | escreva(novo Heap<inteiro>("maior"));
   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
   |
   = pilha de chamadas (a mais recente primeiro):

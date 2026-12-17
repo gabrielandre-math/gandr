@@ -1,7 +1,7 @@
 erro[E2050]: o módulo `estruturas` não faz parte de Programação Orientada a Objetos
  --> nivel_poo.gandr:3:23
   |
-3 | importar { Pilha } de estruturas
+3 | importar { Pilha } de estruturas;
   |                       ^^^^^^^^^^ recurso de Estruturas de Dados
   |
   = explicação: o arquivo declara `#nível poo`; o módulo `estruturas` existe no Gandr e entra na disciplina de Estruturas de Dados, depois que a turma já implementou essas estruturas à mão
@@ -11,7 +11,7 @@ erro[E2050]: o módulo `estruturas` não faz parte de Programação Orientada a 
 erro[E2050]: o módulo `algoritmos` não faz parte de Programação Orientada a Objetos
  --> nivel_poo.gandr:4:27
   |
-4 | importar tudo como alg de algoritmos
+4 | importar tudo como alg de algoritmos;
   |                           ^^^^^^^^^^ recurso de Estruturas de Dados
   |
   = explicação: o arquivo declara `#nível poo`; o módulo `algoritmos` existe no Gandr e entra na disciplina de Estruturas de Dados, depois que a turma já implementou essas estruturas à mão

@@ -81,21 +81,21 @@ fn conferir(texto: &str) {
 fn contas_com_locais_e_constantes() {
     conferir(
         "função f(n: inteiro): inteiro {
-            var a = 0
-            var b = 1
-            var i = 0
+            var a = 0;
+            var b = 1;
+            var i = 0;
             enquanto i < n {
-                var t = a + b
-                a = b
-                b = t % 1000003
-                i += 1
+                var t = a + b;
+                a = b;
+                b = t % 1000003;
+                i += 1;
             }
-            var x = n * 3 - 7
-            x = x / 2
-            x = x & 255 | 16 ^ 3
-            retorna a + b + x
+            var x = n * 3 - 7;
+            x = x / 2;
+            x = x & 255 | 16 ^ 3;
+            retorna a + b + x;
         }
-        escreva(f(50), f(0), f(1))",
+        escreva(f(50), f(0), f(1));",
     );
 }
 
@@ -103,20 +103,20 @@ fn contas_com_locais_e_constantes() {
 fn reais_e_mistos() {
     conferir(
         "função g(r: real, n: inteiro): real {
-            var s = 0.0
-            var i = 0
+            var s = 0.0;
+            var i = 0;
             enquanto i < n {
-                s = s + r * 2
-                s = s - i
-                s = s / 1.5
-                i += 1
+                s = s + r * 2;
+                s = s - i;
+                s = s / 1.5;
+                i += 1;
             }
-            retorna s
+            retorna s;
         }
-        escreva(g(1.25, 20))
-        var h = 3.5
-        h = h * 2
-        escreva(h, 7 / 2, 1.0 / 3)",
+        escreva(g(1.25, 20));
+        var h = 3.5;
+        h = h * 2;
+        escreva(h, 7 / 2, 1.0 / 3);",
     );
 }
 
@@ -124,36 +124,36 @@ fn reais_e_mistos() {
 fn estouro_e_divisao_por_zero_dentro_do_grupo() {
     conferir(
         "função f(a: inteiro, b: inteiro): inteiro {
-            var c = a * b
-            retorna c
+            var c = a * b;
+            retorna c;
         }
-        escreva(f(3, 4))
-        escreva(f(9223372036854775807, 2))",
+        escreva(f(3, 4));
+        escreva(f(9223372036854775807, 2));",
     );
     conferir(
-        "var z = 0
+        "var z = 0;
         para i de 1 até 5 {
-            escreva(10 % (z + i - 3))
+            escreva(10 % (z + i - 3));
         }",
     );
     conferir(
         "função f(): inteiro {
-            var i = 9223372036854775806
-            enquanto verdadeiro { i += 1 }
-            retorna i
+            var i = 9223372036854775806;
+            enquanto verdadeiro { i += 1; }
+            retorna i;
         }
-        escreva(f())",
+        escreva(f());",
     );
     conferir(
-        "var t = 0
+        "var t = 0;
         tente {
-            var x = 1
-            var y = 0
-            t = x / y
+            var x = 1;
+            var y = 0;
+            t = x / y;
         } pegue (erro: Erro) {
-            escreva(\"pegou:\", erro.mensagem)
+            escreva(\"pegou:\", erro.mensagem);
         }
-        escreva(t)",
+        escreva(t);",
     );
 }
 
@@ -161,18 +161,18 @@ fn estouro_e_divisao_por_zero_dentro_do_grupo() {
 fn comparacoes_e_saltos_com_outros_tipos() {
     conferir(
         "função f(a: qualquer, b: qualquer): texto {
-            se a < b { retorna \"menor\" }
-            se a == b { retorna \"igual\" }
-            retorna \"maior\"
+            se a < b { retorna \"menor\"; }
+            se a == b { retorna \"igual\"; }
+            retorna \"maior\";
         }
-        escreva(f(1, 2), f(2, 2), f(3, 2), f(\"a\", \"b\"), f(1.5, 1), f(2, 2.0))
-        var n = 0
+        escreva(f(1, 2), f(2, 2), f(3, 2), f(\"a\", \"b\"), f(1.5, 1), f(2, 2.0));
+        var n = 0;
         para i de 1 até 30 {
-            se i % 3 == 0 e i != 9 { n += i }
-            se i >= 25 { n -= 1 }
+            se i % 3 == 0 e i != 9 { n += i; }
+            se i >= 25 { n -= 1; }
         }
-        escreva(n)
-        escreva(f(nulo, 1))",
+        escreva(n);
+        escreva(f(nulo, 1));",
     );
 }
 
@@ -180,21 +180,21 @@ fn comparacoes_e_saltos_com_outros_tipos() {
 fn indices_de_vetor() {
     conferir(
         "função soma(v: inteiro[]): inteiro {
-            var s = 0
-            var i = 0
+            var s = 0;
+            var i = 0;
             enquanto i <= tamanho(v) {
-                s = s + v[i]
-                i += 1
+                s = s + v[i];
+                i += 1;
             }
-            retorna s
+            retorna s;
         }
-        escreva(soma([1, 2, 3]))",
+        escreva(soma([1, 2, 3]));",
     );
     conferir(
         "função f(v: qualquer, i: qualquer): qualquer {
-            retorna v[i]
+            retorna v[i];
         }
-        escreva(f([10, 20, 30], 1), f({\"a\": 1}, \"a\"), f(\"olá\", 2), f([1], -1))",
+        escreva(f([10, 20, 30], 1), f({\"a\": 1}, \"a\"), f(\"olá\", 2), f([1], -1));",
     );
 }
 
@@ -202,42 +202,42 @@ fn indices_de_vetor() {
 fn guardar_em_vetor_e_dicionario() {
     conferir(
         "função f(v: qualquer, i: qualquer, x: qualquer) {
-            v[i] = x
+            v[i] = x;
         }
-        var v = [1, 2, 3]
-        f(v, 0, [9])
-        f(v, 2, \"a\")
-        var d: dicionário<texto, inteiro> = {}
-        f(d, \"k\", 5)
-        escreva(v, d)
+        var v = [1, 2, 3];
+        f(v, 0, [9]);
+        f(v, 2, \"a\");
+        var d: dicionário<texto, inteiro> = {};
+        f(d, \"k\", 5);
+        escreva(v, d);
         tente {
-            f(v, -1, 0)
+            f(v, -1, 0);
         } pegue (erro: Erro) {
-            escreva(erro.mensagem)
+            escreva(erro.mensagem);
         }
-        f(v, 3, 0)",
+        f(v, 3, 0);",
     );
 }
 
 #[test]
 fn lacos_numericos() {
     conferir(
-        "var s = 0
-        para i de 1 até 100 { s = s + i }
-        para i de 10 até 1 passo -3 { s = s - i }
-        para i de 9223372036854775800 até 9223372036854775807 { s = s + 1 }
-        para i de 1 até 0 { s = s + 1000 }
-        escreva(s)",
+        "var s = 0;
+        para i de 1 até 100 { s = s + i; }
+        para i de 10 até 1 passo -3 { s = s - i; }
+        para i de 9223372036854775800 até 9223372036854775807 { s = s + 1; }
+        para i de 1 até 0 { s = s + 1000; }
+        escreva(s);",
     );
     conferir(
         "função f(n: inteiro): inteiro {
-            var t = 0
+            var t = 0;
             para i de 0 até n {
-                para j de i até n passo 2 { t = t + j - i }
+                para j de i até n passo 2 { t = t + j - i; }
             }
-            retorna t
+            retorna t;
         }
-        escreva(f(30))",
+        escreva(f(30));",
     );
 }
 
@@ -246,19 +246,19 @@ fn coletor_de_ciclos_no_mesmo_momento() {
     conferir(
         "#nível poo
         classe Nó {
-            valor: inteiro
-            próximo: Nó? = nulo
-            construtor(v: inteiro) { isto.valor = v }
+            valor: inteiro;
+            próximo: Nó? = nulo;
+            construtor(v: inteiro) { isto.valor = v; }
         }
-        var soma = 0
+        var soma = 0;
         para i de 1 até 6000 {
-            var a = novo Nó(i)
-            var b = novo Nó(-i)
-            a.próximo = b
-            b.próximo = a
-            soma = soma + a.valor
+            var a = novo Nó(i);
+            var b = novo Nó(-i);
+            a.próximo = b;
+            b.próximo = a;
+            soma = soma + a.valor;
         }
-        escreva(soma, coletarCiclos())",
+        escreva(soma, coletarCiclos());",
     );
 }
 
@@ -266,22 +266,22 @@ fn coletor_de_ciclos_no_mesmo_momento() {
 fn contar_operacoes_igual() {
     conferir(
         "função bolha(v: inteiro[]) {
-            var n = tamanho(v)
+            var n = tamanho(v);
             para i de 0 até n - 2 {
                 para j de 0 até n - 2 - i {
                     se v[j] > v[j + 1] {
-                        v[j], v[j + 1] = v[j + 1], v[j]
+                        v[j], v[j + 1] = v[j + 1], v[j];
                     }
                 }
             }
         }
         contar operações(n) para n em [4, 8, 12] {
-            var v: inteiro[] = []
-            para k de 0 até n - 1 { v.adicionar((k * 7) % n) }
-            bolha(v)
+            var v: inteiro[] = [];
+            para k de 0 até n - 1 { v.adicionar((k * 7) % n); }
+            bolha(v);
         }
-        var m = medir { bolha([9, 3, 7, 1, 8, 2, 6, 4, 5, 0]) }
-        escreva(m)",
+        var m = medir { bolha([9, 3, 7, 1, 8, 2, 6, 4, 5, 0]); };
+        escreva(m);",
     );
 }
 
@@ -362,33 +362,33 @@ fn cache_de_campo_com_posicoes_diferentes_no_mesmo_ponto() {
     conferir(
         "#nível poo
         mescla Nomeável {
-            nome: texto = \"sem nome\"
-            renomear(n: texto) { isto.nome = n }
-            lerNome(): texto { retorna isto.nome }
+            nome: texto = \"sem nome\";
+            renomear(n: texto) { isto.nome = n; }
+            lerNome(): texto { retorna isto.nome; }
         }
         mescla Contável {
-            vezes: inteiro = 0
-            contar(): inteiro { isto.vezes += 1; retorna isto.vezes }
+            vezes: inteiro = 0;
+            contar(): inteiro { isto.vezes += 1; retorna isto.vezes; }
         }
-        classe Base { a: inteiro = 1
-                      b: inteiro = 2 }
+        classe Base { a: inteiro = 1;
+                      b: inteiro = 2; }
         classe Item mescla Nomeável, Contável { }
-        classe Peça herda Base mescla Contável, Nomeável { c: real = 0.5 }
+        classe Peça herda Base mescla Contável, Nomeável { c: real = 0.5; }
         classe Caixa herda Base mescla Nomeável { }
         classe Pacote mescla Contável { }
-        var item = novo Item()
-        var peça = novo Peça()
-        var caixa = novo Caixa()
-        var pacote = novo Pacote()
-        var t = 0
+        var item = novo Item();
+        var peça = novo Peça();
+        var caixa = novo Caixa();
+        var pacote = novo Pacote();
+        var t = 0;
         para i de 1 até 4 {
-            item.renomear(\"item ${i}\")
-            peça.renomear(\"peça ${i}\")
-            caixa.renomear(\"caixa ${i}\")
-            t = t + item.contar() + peça.contar() + pacote.contar()
-            escreva(item.lerNome(), peça.lerNome(), caixa.lerNome(), peça.a, caixa.b)
+            item.renomear(\"item ${i}\");
+            peça.renomear(\"peça ${i}\");
+            caixa.renomear(\"caixa ${i}\");
+            t = t + item.contar() + peça.contar() + pacote.contar();
+            escreva(item.lerNome(), peça.lerNome(), caixa.lerNome(), peça.a, caixa.b);
         }
-        escreva(t, item.nome, peça.vezes, pacote.vezes)",
+        escreva(t, item.nome, peça.vezes, pacote.vezes);",
     );
 }
 
@@ -397,33 +397,33 @@ fn cache_de_campo_com_heranca_e_campo_opcional() {
     conferir(
         "#nível poo
         classe Animal {
-            nome: texto
-            dono: texto? = nulo
-            construtor(n: texto) { isto.nome = n }
-            falar(): texto { retorna isto.nome + \" faz barulho\" }
+            nome: texto;
+            dono: texto? = nulo;
+            construtor(n: texto) { isto.nome = n; }
+            falar(): texto { retorna isto.nome + \" faz barulho\"; }
         }
         classe Cão herda Animal {
-            raça: texto = \"vira-lata\"
-            construtor(n: texto) { super.construtor(n) }
+            raça: texto = \"vira-lata\";
+            construtor(n: texto) { super.construtor(n); }
             @sobrescreve
-            falar(): texto { retorna isto.nome + \" late\" }
+            falar(): texto { retorna isto.nome + \" late\"; }
         }
         classe Filhote herda Cão {
-            construtor(n: texto) { super.construtor(n) }
-            obter idade: inteiro { retorna 1 }
+            construtor(n: texto) { super.construtor(n); }
+            obter idade: inteiro { retorna 1; }
         }
-        var bichos: Animal[] = [novo Animal(\"gato\"), novo Cão(\"rex\"), novo Filhote(\"bob\")]
+        var bichos: Animal[] = [novo Animal(\"gato\"), novo Cão(\"rex\"), novo Filhote(\"bob\")];
         para volta de 1 até 3 {
             para b em bichos {
-                escreva(b.falar(), b.nome, b.dono ?? \"sem dono\")
-                b.dono = \"ana\"
-                escreva(b.dono)
-                b.dono = nulo
-                escreva(b.dono == nulo)
+                escreva(b.falar(), b.nome, b.dono ?? \"sem dono\");
+                b.dono = \"ana\";
+                escreva(b.dono);
+                b.dono = nulo;
+                escreva(b.dono == nulo);
             }
         }
-        var f: Filhote = novo Filhote(\"lili\")
-        escreva(f.idade, f.raça)",
+        var f: Filhote = novo Filhote(\"lili\");
+        escreva(f.idade, f.raça);",
     );
 }
 
@@ -432,36 +432,36 @@ fn cache_nao_passa_por_cima_de_acessores_e_variantes() {
     conferir(
         "#nível poo
         classe Temperatura {
-            privado _c: real = 0
-            obter celsius: real { retorna isto._c }
+            privado _c: real = 0;
+            obter celsius: real { retorna isto._c; }
             definir celsius(v: real) {
-                se v < -273.15 { falhar novo ErroDeValor(\"abaixo do zero absoluto\") }
-                isto._c = v
+                se v < -273.15 { falhar novo ErroDeValor(\"abaixo do zero absoluto\"); }
+                isto._c = v;
             }
         }
         // a filha troca o campo da mãe por acessores: o mesmo ponto vê
         // um campo e um acessor
-        classe Base { v: inteiro = 1 }
+        classe Base { v: inteiro = 1; }
         classe Sub herda Base {
-            obter v: inteiro { retorna 100 }
-            definir v(x: inteiro) { escreva(\"definir\", x) }
+            obter v: inteiro { retorna 100; }
+            definir v(x: inteiro) { escreva(\"definir\", x); }
         }
-        função ler(b: Base): inteiro { retorna b.v }
-        função pôr(b: Base, x: inteiro) { b.v = x }
+        função ler(b: Base): inteiro { retorna b.v; }
+        função pôr(b: Base, x: inteiro) { b.v = x; }
         para b em [novo Base(), novo Sub(), novo Base(), novo Sub()] {
-            pôr(b, 5)
-            escreva(ler(b))
+            pôr(b, 5);
+            escreva(ler(b));
         }
         função raio(f: Forma): real {
-            se f é Círculo { retorna f.raio }
-            se f é Quadrado { retorna f.raio + f.lado }
-            retorna 0
+            se f é Círculo { retorna f.raio; }
+            se f é Quadrado { retorna f.raio + f.lado; }
+            retorna 0;
         }
-        para f em [Forma.Quadrado(2, 3), Forma.Círculo(7), Forma.Ponto] { escreva(raio(f)) }
-        var t = novo Temperatura()
+        para f em [Forma.Quadrado(2, 3), Forma.Círculo(7), Forma.Ponto] { escreva(raio(f)); }
+        var t = novo Temperatura();
         para i de 1 até 5 {
-            t.celsius = i * 10
-            escreva(t.celsius)
+            t.celsius = i * 10;
+            escreva(t.celsius);
         }
         enumeração Forma {
             Círculo(raio: real),
@@ -470,15 +470,15 @@ fn cache_nao_passa_por_cima_de_acessores_e_variantes() {
         }
         função descrever(f: Forma): texto {
             escolha f {
-                caso Círculo(r): retorna \"círculo ${r}\"
-                caso Quadrado(l, r): retorna \"quadrado ${l} ${r}\"
-                caso Ponto: retorna \"ponto\"
+                caso Círculo(r): retorna \"círculo ${r}\";
+                caso Quadrado(l, r): retorna \"quadrado ${l} ${r}\";
+                caso Ponto: retorna \"ponto\";
             }
         }
         para f em [Forma.Círculo(2), Forma.Quadrado(9, 3), Forma.Ponto, Forma.Círculo(5)] {
-            escreva(descrever(f))
+            escreva(descrever(f));
         }
-        t.celsius = -300",
+        t.celsius = -300;",
     );
 }
 
@@ -487,28 +487,28 @@ fn acessos_por_qualquer_continuam_iguais() {
     // pontos com tipo `qualquer` conferem a visibilidade e não têm cache;
     // o resultado é o mesmo, inclusive o erro do acessor e o do nulo
     conferir(
-        "classe A { x: inteiro = 1 }
-        classe B { y: inteiro = 5
-                   x: inteiro = 2 }
+        "classe A { x: inteiro = 1; }
+        classe B { y: inteiro = 5;
+                   x: inteiro = 2; }
         classe C {
-            privado _x: inteiro = 3
-            obter x: inteiro { retorna isto._x }
+            privado _x: inteiro = 3;
+            obter x: inteiro { retorna isto._x; }
             definir x(v: inteiro) {
-                se v > 15 { falhar novo ErroDeValor(\"grande demais\") }
-                isto._x = v
+                se v > 15 { falhar novo ErroDeValor(\"grande demais\"); }
+                isto._x = v;
             }
         }
-        função ler(p: qualquer): inteiro { retorna p.x }
-        função mudar(p: qualquer, v: inteiro) { p.x = v }
-        var s = 0
-        var ps: qualquer[] = [novo A(), novo B(), novo C(), novo A()]
+        função ler(p: qualquer): inteiro { retorna p.x; }
+        função mudar(p: qualquer, v: inteiro) { p.x = v; }
+        var s = 0;
+        var ps: qualquer[] = [novo A(), novo B(), novo C(), novo A()];
         para i de 1 até 20 {
             para p em ps {
-                mudar(p, i)
-                s = s + ler(p)
+                mudar(p, i);
+                s = s + ler(p);
             }
         }
-        escreva(s)",
+        escreva(s);",
     );
 }
 
@@ -516,33 +516,33 @@ fn acessos_por_qualquer_continuam_iguais() {
 fn cache_de_metodo_polimorfico() {
     conferir(
         "#nível poo
-        interface Forma { área(): real }
+        interface Forma { área(): real; }
         classe Q implementa Forma {
-            l: real
-            construtor(l: real) { isto.l = l }
-            área(): real { retorna isto.l * isto.l }
+            l: real;
+            construtor(l: real) { isto.l = l; }
+            área(): real { retorna isto.l * isto.l; }
         }
         classe R implementa Forma {
-            a: real
-            b: real
+            a: real;
+            b: real;
             construtor(a: real, b: real) {
-                isto.a = a
-                isto.b = b
+                isto.a = a;
+                isto.b = b;
             }
-            área(): real { retorna isto.a * isto.b }
-            dobro(): real { retorna 2 * isto.área() }
+            área(): real { retorna isto.a * isto.b; }
+            dobro(): real { retorna 2 * isto.área(); }
         }
         classe T implementa Forma {
-            área(): real { retorna 0.5 }
+            área(): real { retorna 0.5; }
         }
-        var fs: Forma[] = [novo Q(2), novo R(2, 3), novo T(), novo Q(1), novo R(1, 1)]
-        var s = 0.0
+        var fs: Forma[] = [novo Q(2), novo R(2, 3), novo T(), novo Q(1), novo R(1, 1)];
+        var s = 0.0;
         para i de 1 até 10 {
-            para f em fs { s = s + f.área() }
+            para f em fs { s = s + f.área(); }
         }
-        escreva(s, (novo R(1, 5)).dobro())
-        var nada: Q? = nulo
-        escreva(nada!.área())",
+        escreva(s, (novo R(1, 5)).dobro());
+        var nada: Q? = nulo;
+        escreva(nada!.área());",
     );
 }
 
@@ -551,21 +551,21 @@ fn cache_de_metodo_com_erro_dentro() {
     conferir(
         "#nível poo
         classe Conta {
-            saldo: inteiro = 0
+            saldo: inteiro = 0;
             depositar(v: inteiro) {
-                se v <= 0 { falhar novo ErroDeValor(\"depósito inválido\") }
-                isto.saldo = isto.saldo + v
+                se v <= 0 { falhar novo ErroDeValor(\"depósito inválido\"); }
+                isto.saldo = isto.saldo + v;
             }
         }
-        var c = novo Conta()
-        para i de 1 até 50 { c.depositar(i) }
-        escreva(c.saldo)
+        var c = novo Conta();
+        para i de 1 até 50 { c.depositar(i); }
+        escreva(c.saldo);
         tente {
-            c.depositar(-1)
+            c.depositar(-1);
         } pegue (erro: Erro) {
-            escreva(erro.mensagem)
+            escreva(erro.mensagem);
         }
-        c.depositar(0)",
+        c.depositar(0);",
     );
 }
 
@@ -576,12 +576,12 @@ fn caches_preenchidos_nos_pontos_com_tipo() {
     let c = compilar(
         "#nível poo
         classe P {
-            x: inteiro = 1
-            dobro(): inteiro { retorna 2 * isto.x }
+            x: inteiro = 1;
+            dobro(): inteiro { retorna 2 * isto.x; }
         }
-        var p = novo P()
-        p.x = 4
-        escreva(p.dobro())",
+        var p = novo P();
+        p.x = 4;
+        escreva(p.dobro());",
     )
     .unwrap();
     let mut vm = nova_vm(Box::new(Captura::default()));
@@ -609,13 +609,13 @@ fn caches_preenchidos_nos_pontos_com_tipo() {
 fn cache_com_classes_criadas_de_novo() {
     let texto = "#nível poo
         classe P {
-            a: inteiro = 1
-            x: inteiro = 2
-            soma(): inteiro { retorna isto.a + isto.x }
+            a: inteiro = 1;
+            x: inteiro = 2;
+            soma(): inteiro { retorna isto.a + isto.x; }
         }
-        var p = novo P()
-        para i de 1 até 5 { p.x = p.x + i }
-        escreva(p.soma(), p.x)";
+        var p = novo P();
+        para i de 1 até 5 { p.x = p.x + i; }
+        escreva(p.soma(), p.x);";
     let c = compilar(texto).unwrap();
     let mut saidas = Vec::new();
     for referencia in [false, false, true] {

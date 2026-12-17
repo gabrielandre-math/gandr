@@ -1,9 +1,9 @@
 #dicas desligar
-var a = 1
-var b = 2
-a = b
-b = a
-var opção = 1
+var a = 1;
+var b = 2;
+a = b;
+b = a;
+var opção = 1;
 escolha opção {
-    caso 1: escreva(a, b)
+    caso 1: escreva(a, b);
 }

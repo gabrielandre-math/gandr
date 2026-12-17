@@ -356,12 +356,12 @@ fn exercicio_com_tentativas_guarda_a_melhor_nota() {
 
     // sem o token da sessão, a entrega não passa
     let csrf = c.bruno.csrf.take();
-    let (st, _) = c.bruno.entregar(&c.s, id, "", "escreva(1)");
+    let (st, _) = c.bruno.entregar(&c.s, id, "", "escreva(1);");
     assert_eq!(st, 403);
     c.bruno.csrf = csrf;
 
     // primeira tentativa: um de quatro casos
-    let (st, j) = c.bruno.entregar(&c.s, id, "", "escreva(1)");
+    let (st, j) = c.bruno.entregar(&c.s, id, "", "escreva(1);");
     assert_eq!(st, 200, "{}", j.escrever());
     assert_eq!(j.obter("guardada").and_then(Json::logico), Some(true));
     assert_eq!(numero(&j, &["nota"]), 2.5);
@@ -375,7 +375,7 @@ fn exercicio_com_tentativas_guarda_a_melhor_nota() {
     assert_eq!(inteiro(&j, &["ocultos", "passaram"]), 0);
 
     // segunda: tudo certo; vale a melhor
-    let (st, j) = c.bruno.entregar(&c.s, id, "", "// certo\nescreva(5)");
+    let (st, j) = c.bruno.entregar(&c.s, id, "", "// certo\nescreva(5);");
     assert_eq!(st, 200, "{}", j.escrever());
     assert_eq!(numero(&j, &["nota"]), 10.0);
     assert_eq!(numero(&j, &["melhor"]), 10.0);
@@ -409,7 +409,7 @@ fn exercicio_com_tentativas_guarda_a_melhor_nota() {
     assert_eq!(st, 200);
     assert_eq!(texto(&info, &["papel"]), "professor");
     for _ in 0..3 {
-        let (st, j) = c.ana.entregar(&c.s, id, "", "escreva(1)");
+        let (st, j) = c.ana.entregar(&c.s, id, "", "escreva(1);");
         assert_eq!(st, 200, "{}", j.escrever());
         assert_eq!(j.obter("guardada").and_then(Json::logico), Some(false));
         assert!(texto(&j, &["mensagem"]).contains("professor"));

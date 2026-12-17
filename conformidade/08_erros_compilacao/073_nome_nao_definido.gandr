@@ -1,3 +1,3 @@
-var contador = 0
-contadr += 1
-escreva(contador)
+var contador = 0;
+contadr += 1;
+escreva(contador);

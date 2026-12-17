@@ -1,3 +1,3 @@
 #nível poo
-importar tudo como m de matemática
-escreva(m.mdc(12, 18))
+importar tudo como m de matemática;
+escreva(m.mdc(12, 18));

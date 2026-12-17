@@ -37,7 +37,7 @@ const modulo = await WebAssembly.compile(readFileSync(join(web, 'dist', 'gandr.w
 const { criarGandr } = require(join(web, 'nucleo.js'));
 const g = criarGandr(modulo);
 const banco = readFileSync(join(web, 'dist', 'exemplos', 'poo', 'banco.gandr'), 'utf8');
-const fib = 'função fib(n: inteiro): inteiro {\n    se n < 2 { retorna n }\n    retorna fib(n - 1) + fib(n - 2)\n}\nescreva(fib(4))\n';
+const fib = 'função fib(n: inteiro): inteiro {\n    se n < 2 { retorna n; }\n    retorna fib(n - 1) + fib(n - 2);\n}\nescreva(fib(4));\n';
 const desenhos = {
   classes: g.diagramaClasses(banco).svg,
   fluxograma: g.fluxograma(fib, 'fib').svg,
@@ -503,7 +503,7 @@ confere(desenhos.classes.includes('fill="#f4f2ee"') && !desenhos.classes.include
 // estruturas (o mesmo da Memória e do Teste de mesa): o valor que entrou fica marcado,
 // a frase diz o que o passo fez e as peças que ficam mantêm a chave para deslizar.
 {
-  const codigo = '#nível estruturas\nimportar { Pilha, Fila } de estruturas\nvar p = novo Pilha<inteiro>()\np.empilhar(3)\np.empilhar(7)\np.desempilhar()\nvar f = novo Fila<texto>()\nf.enfileirar("Ana")\nf.enfileirar("Bia")\nf.desenfileirar()\nescreva(f.tamanho())\n';
+  const codigo = '#nível estruturas\nimportar { Pilha, Fila } de estruturas;\nvar p = novo Pilha<inteiro>();\np.empilhar(3);\np.empilhar(7);\np.desempilhar();\nvar f = novo Fila<texto>();\nf.enfileirar("Ana");\nf.enfileirar("Bia");\nf.desenfileirar();\nescreva(f.tamanho());\n';
   const r = g.rastrear(codigo, '', 0);
   confere(r.erro === null && r.passos.length > 8, 'passo a passo: o rastro da pilha e da fila', r.erro);
   const entrada = `

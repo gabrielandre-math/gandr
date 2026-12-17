@@ -1,7 +1,7 @@
 // aluno: Ulisses Prado
-var n = leia.inteiro()
-var r = 1
+var n = leia.inteiro();
+var r = 1;
 para i de 1 até n {
-    r = r * leia.inteiro()
+    r = r * leia.inteiro();
 }
-escreva(r)
+escreva(r);

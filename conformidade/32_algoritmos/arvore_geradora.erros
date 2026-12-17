@@ -1,7 +1,7 @@
 erro[E3081]: ErroDeEstrutura: o algoritmo de Kruskal precisa de um grafo não dirigido
   --> arvore_geradora.gandr:24:9
    |
-24 | escreva(alg.kruskal(d))
+24 | escreva(alg.kruskal(d));
    |         ^^^^^^^^^^^^^^ o erro aconteceu aqui
    |
    = pilha de chamadas (a mais recente primeiro):

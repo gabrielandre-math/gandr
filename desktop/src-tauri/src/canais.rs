@@ -218,8 +218,8 @@ mod testes {
     #[test]
     fn faz_as_chamadas_na_ordem() {
         let c = Canal::novo("teste", sem_aviso());
-        let a = c.enviar(chamada("executar", &["escreva(1)\n", ""], &[0.0]), false);
-        let b = c.enviar(chamada("executar", &["escreva(2)\n", ""], &[0.0]), false);
+        let a = c.enviar(chamada("executar", &["escreva(1);\n", ""], &[0.0]), false);
+        let b = c.enviar(chamada("executar", &["escreva(2);\n", ""], &[0.0]), false);
         assert!(a.recv().unwrap().unwrap().contains("\"saida\":\"1\\n\""));
         assert!(b.recv().unwrap().unwrap().contains("\"saida\":\"2\\n\""));
     }
@@ -235,7 +235,7 @@ mod testes {
                 p.lock().unwrap().push((canal.into(), tipo, texto.into()))
             }),
         );
-        let fonte = r#"{"principal":"p.gandr","arquivos":{"p.gandr":"para i de 1 ate 3000 {\n  escreva(i)\n}\n"}}"#;
+        let fonte = r#"{"principal":"p.gandr","arquivos":{"p.gandr":"para i de 1 ate 3000 {\n  escreva(i);\n}\n"}}"#;
         let r = c
             .enviar_transmitindo(
                 chamada("executar_interativo", &[fonte, "", "[]"], &[0.0, 0.0]),
@@ -282,7 +282,7 @@ mod testes {
             chamada("executar", &["enquanto verdadeiro {\n}\n", ""], &[1e15]),
             false,
         );
-        let depois = c.enviar(chamada("executar", &["escreva(1)\n", ""], &[0.0]), false);
+        let depois = c.enviar(chamada("executar", &["escreva(1);\n", ""], &[0.0]), false);
         std::thread::sleep(Duration::from_millis(100));
         let inicio = Instant::now();
         c.parar();
@@ -291,14 +291,14 @@ mod testes {
         assert!(inicio.elapsed() < Duration::from_secs(2));
         assert_eq!(depois.recv().unwrap(), Err(PARADO.to_string()));
         // a geração nova roda normalmente
-        let nova = c.enviar(chamada("executar", &["escreva(3)\n", ""], &[0.0]), false);
+        let nova = c.enviar(chamada("executar", &["escreva(3);\n", ""], &[0.0]), false);
         assert!(nova.recv().unwrap().unwrap().contains("\"saida\":\"3\\n\""));
     }
 
     #[test]
     fn parar_recomeca_o_terminal() {
         let c = Canal::novo("terminal", sem_aviso());
-        c.enviar(chamada("repl_avaliar", &["var x = 7"], &[0.0]), false)
+        c.enviar(chamada("repl_avaliar", &["var x = 7;"], &[0.0]), false)
             .recv()
             .unwrap()
             .unwrap();
@@ -329,7 +329,7 @@ mod testes {
             }),
         ));
         let projeto =
-            r#"{"arquivos":{"p.gandr":"var a = leia(\"nome? \")\nescreva(\"oi, ${a}\")\n"}}"#;
+            r#"{"arquivos":{"p.gandr":"var a = leia(\"nome? \");\nescreva(\"oi, ${a}\");\n"}}"#;
         let r = c.enviar(
             chamada("executar_interativo", &[projeto, "", "[]"], &[1.0, 0.0]),
             true,
@@ -353,7 +353,7 @@ mod testes {
     #[test]
     fn parar_destrava_um_leia_esperando() {
         let c = Arc::new(Canal::novo("execução", sem_aviso()));
-        let projeto = r#"{"arquivos":{"p.gandr":"var a = leia()\nescreva(a)\n"}}"#;
+        let projeto = r#"{"arquivos":{"p.gandr":"var a = leia();\nescreva(a);\n"}}"#;
         let r = c.enviar(
             chamada("executar_interativo", &[projeto, "", "[]"], &[1.0, 0.0]),
             true,

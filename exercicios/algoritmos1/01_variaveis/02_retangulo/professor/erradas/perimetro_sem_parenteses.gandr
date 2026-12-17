@@ -1,5 +1,5 @@
 // espera: saída diferente da esperada, na linha 2: esperava "14", veio "10"
-var base = leia.inteiro()
-var altura = leia.inteiro()
-escreva(base * altura)
-escreva(2 * base + altura)
+var base = leia.inteiro();
+var altura = leia.inteiro();
+escreva(base * altura);
+escreva(2 * base + altura);

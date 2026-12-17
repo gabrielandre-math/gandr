@@ -1,14 +1,14 @@
 #nível poo
 classe Pedido {
-    estático total: inteiro = 0
-    número: inteiro
+    estático total: inteiro = 0;
+    número: inteiro;
     construtor() {
-        Pedido.total += 1
-        isto.número = Pedido.total
+        Pedido.total += 1;
+        isto.número = Pedido.total;
     }
 }
-var a = novo Pedido()
-var b = novo Pedido()
-var c = novo Pedido()
-escreva("${a.número} ${b.número} ${c.número}")
-escreva(Pedido.total)
+var a = novo Pedido();
+var b = novo Pedido();
+var c = novo Pedido();
+escreva("${a.número} ${b.número} ${c.número}");
+escreva(Pedido.total);

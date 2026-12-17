@@ -124,7 +124,7 @@ mod testes {
         let dir = std::env::temp_dir().join(format!("gandr-iniciais-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(dir.join("proj")).unwrap();
-        fs::write(dir.join("proj/principal.gandr"), "escreva(1)\n").unwrap();
+        fs::write(dir.join("proj/principal.gandr"), "escreva(1);\n").unwrap();
         fs::write(dir.join("conta.alg"), b"escreval(\"n\xe3o\")\r\n").unwrap();
         fs::write(dir.join("foto.png"), [137u8, 80, 0, 1]).unwrap();
         let mut p = Permitidas::carregar(None);
@@ -141,7 +141,7 @@ mod testes {
             r[0],
             Inicial::Arquivo {
                 nome: "conta.alg".into(),
-                texto: "escreval(\"não\")\n".into()
+                texto: "escreval(\"não\");\n".into()
             }
         );
         match &r[1] {

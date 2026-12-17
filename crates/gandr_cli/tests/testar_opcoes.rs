@@ -28,62 +28,62 @@ fn texto(v: &[u8]) -> String {
 
 const CALC: &str = r#"exportar função sinal(x: inteiro): texto {
     se x > 0 {
-        retorna "positivo"
+        retorna "positivo";
     } senão se x < 0 {
-        retorna "negativo"
+        retorna "negativo";
     }
-    retorna "zero"
+    retorna "zero";
 }
 
 exportar função soma(n: inteiro): inteiro {
-    var s = 0
+    var s = 0;
     para i de 1 até n {
-        s = s + i
+        s = s + i;
     }
-    var k = 0
+    var k = 0;
     enquanto k < 3 {
-        k = k + 1
+        k = k + 1;
     }
-    retorna s
+    retorna s;
 }
 
 exportar função nunca(): inteiro {
-    retorna 1
+    retorna 1;
 }
 
 exportar função dia(d: inteiro): texto {
     escolha d {
-        caso 1: retorna "dom"
-        caso 2: retorna "seg"
-        padrão: retorna "?"
+        caso 1: retorna "dom";
+        caso 2: retorna "seg";
+        padrão: retorna "?";
     }
 }
 "#;
 
-const TESTES: &str = r#"importar { sinal, soma, dia } de "calc"
-importar testes
+const TESTES: &str = r#"importar { sinal, soma, dia } de "calc";
+importar testes;
 
 testes.teste("sinal", função() {
-    afirmar.igual(sinal(5), "positivo")
-    afirmar.igual(sinal(0), "zero")
-})
+    afirmar.igual(sinal(5), "positivo");
+    afirmar.igual(sinal(0), "zero");
+});
 testes.teste("soma", função() {
-    afirmar.igual(soma(3), 6)
-})
+    afirmar.igual(soma(3), 6);
+});
 testes.teste("dia", função() {
-    afirmar.igual(dia(1), "dom")
-})
+    afirmar.igual(dia(1), "dom");
+});
 "#;
 
-const INFINITO: &str = r#"importar testes
+const INFINITO: &str = r#"importar testes;
 
 testes.teste("laço infinito", função() {
-    var i = 0
-    enquanto verdadeiro { i = i + 1 }
-})
+    var i = 0;
+    enquanto verdadeiro { i = i + 1; }
+});
 testes.teste("depois do infinito", função() {
-    afirmar.igual(1 + 1, 2)
-})
+    afirmar.igual(1 + 1, 2);
+});
 "#;
 
 #[test]
@@ -120,7 +120,7 @@ fn secao_testes_do_pacote() {
     // Fora das pastas do pacote: não roda.
     std::fs::write(
         dir.join("outros/quebrado.teste.gandr"),
-        "importar testes\ntestes.teste(\"x\", função() { afirmar.igual(1, 2) })\n",
+        "importar testes;\ntestes.teste(\"x\", função() { afirmar.igual(1, 2); });\n",
     )
     .unwrap();
     let s = gandr_em(&dir, &["testar"]);

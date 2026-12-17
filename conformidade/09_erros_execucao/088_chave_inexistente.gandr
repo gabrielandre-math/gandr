@@ -1,2 +1,2 @@
-var estoque = {"maçã": 3, "pera": 0}
-escreva(estoque["uva"])
+var estoque = {"maçã": 3, "pera": 0};
+escreva(estoque["uva"]);

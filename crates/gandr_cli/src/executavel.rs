@@ -384,8 +384,9 @@ mod testes {
 
     #[test]
     fn carga_vai_e_volta() {
-        let p =
-            projeto("var x = 2\nfunção f(n: inteiro): inteiro { retorna n * x }\nescreva(f(21))\n");
+        let p = projeto(
+            "var x = 2;\nfunção f(n: inteiro): inteiro { retorna n * x; }\nescreva(f(21));\n",
+        );
         let opcoes = OpcoesCarga { permitir_ffi: true };
         let b = empacotar(&p, &opcoes);
         let q = desempacotar(&b).unwrap();
@@ -413,7 +414,7 @@ mod testes {
 
     #[test]
     fn carga_estragada_e_recusada() {
-        let p = projeto("escreva(1)\n");
+        let p = projeto("escreva(1);\n");
         let mut b = empacotar(&p, &OpcoesCarga::default());
         assert!(desempacotar(&b[..b.len() - 2]).is_err());
         b[20] ^= 0x55;
