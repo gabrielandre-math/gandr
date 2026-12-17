@@ -6,11 +6,12 @@
 import { Fragment, useEffect, useMemo } from 'react';
 import * as Select from '@radix-ui/react-select';
 import { ChevronDown, Check, Gauge, ChartSpline, TriangleAlert } from 'lucide-react';
-import { useEstado, type CasoBigO, type FuncaoBigO, type MedidaBigO } from '../estado';
+import { useEstado, type BigO, type CasoBigO, type FuncaoBigO, type MedidaBigO } from '../estado';
 import * as c from '../controle';
 import { Botao } from '../componentes/ui';
 import { Vazio, LinkLinha } from './comum';
 import { GraficoBigO } from './GraficoBigO';
+import { AnaliseBigO, marcasDosCruzamentos, type SerieBigO } from './AnaliseBigO';
 
 /** Cor de cada caso no gráfico e nos títulos (variáveis do tema). */
 const COR: Record<string, string> = {
@@ -20,6 +21,16 @@ const COR: Record<string, string> = {
   n: 'var(--verde)',
   gerada: 'var(--verde)',
 };
+
+/** Cores das funções na comparação, na ordem em que aparecem no arquivo. */
+const PALETA = ['var(--verde)', 'var(--c-num)', 'var(--c-txt)', 'var(--c-fun)', 'var(--c-lit)', 'var(--c-tip)'];
+
+/** Os casos de vetor, na ordem em que aparecem para escolher na comparação. */
+const CASOS_VETOR: CasoBigO[] = [
+  { chave: 'aleatoria', rotulo: 'aleatória' },
+  { chave: 'ordenada', rotulo: 'ordenada' },
+  { chave: 'invertida', rotulo: 'invertida' },
+];
 
 /** O que cada caso é para o algoritmo, quando a entrada é um vetor. */
 const PAPEL: Record<string, string> = {
@@ -262,6 +273,145 @@ function Entradas({ f }: { f: FuncaoBigO }) {
   );
 }
 
+function Modo({ modo }: { modo: BigO['modo'] }) {
+  return (
+    <div className="bigo-escalas bigo-modo" role="radiogroup" aria-label="O que medir">
+      {(['uma', 'comparar'] as const).map((k) => (
+        <button key={k} type="button" role="radio" aria-checked={modo === k} className={modo === k ? 'ativo' : ''} id={`bigoModo-${k}`} onClick={() => c.escolherModoBigO(k)}>
+          {k === 'uma' ? 'Uma função' : 'Comparar funções'}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Uma amostra da cor da curva: um traço curto, como no gráfico. */
+function Traco({ cor }: { cor: string }) {
+  return (
+    <svg className="bigo-traco" width="18" height="8" aria-hidden="true" style={{ color: cor }}>
+      <line x1="1" y1="4" x2="17" y2="4" />
+    </svg>
+  );
+}
+
+/** Várias funções medidas com a mesma entrada, no mesmo gráfico, com a análise lado a lado. */
+function Comparar({ bigO, rodando }: { bigO: BigO; rodando: boolean }) {
+  const cmp = bigO.comparar;
+  const mediveis = bigO.funcoes.filter((f) => f.casos.length);
+  const marcadas = mediveis.filter((f) => cmp.nomes.includes(f.nome));
+  const cor = (nome: string) => PALETA[Math.max(0, cmp.nomes.indexOf(nome)) % PALETA.length];
+  const comVetor = marcadas.some((f) => f.casos.some((k) => k.chave === 'aleatoria'));
+  const outrasEntradas = marcadas.filter((f) => !f.casos.some((k) => k.chave === cmp.caso));
+  const lotado = cmp.nomes.length >= c.MAXIMO_COMPARAR;
+
+  // as medidas viram curvas: a chave de cada uma é o nome da função
+  const medidas: MedidaBigO[] = [];
+  const series: SerieBigO[] = [];
+  for (const nome of cmp.nomes) {
+    const m = cmp.medidas[nome];
+    if (!m) continue;
+    const comoCurva = { ...m, caso: { chave: nome, rotulo: nome } };
+    medidas.push(comoCurva);
+    series.push({ chave: nome, nome, cor: cor(nome), medida: comoCurva, codigo: true });
+  }
+  const cores = Object.fromEntries(cmp.nomes.map((n) => [n, cor(n)]));
+  const casoUsado = CASOS_VETOR.find((k) => k.chave === cmp.caso);
+
+  return (
+    <div className="bigo-corpo" id="bigoComparar">
+      <fieldset className="bigo-escolha" id="bigoEscolha">
+        <legend>
+          Funções <span>{cmp.nomes.length} de no máximo {c.MAXIMO_COMPARAR}</span>
+        </legend>
+        <ul>
+          {bigO.funcoes.map((f) => {
+            const marcada = cmp.nomes.includes(f.nome);
+            const pode = f.casos.length > 0;
+            return (
+              <li key={f.nome} className={pode ? '' : 'bigo-escolha-fora'}>
+                <label title={pode ? undefined : `Não dá para medir: ${f.motivo}`}>
+                  <input
+                    type="checkbox"
+                    checked={marcada}
+                    disabled={!pode || rodando || (!marcada && lotado)}
+                    onChange={() => c.alternarComparacaoBigO(f.nome)}
+                    data-funcao={f.nome}
+                  />
+                  {marcada ? <Traco cor={cor(f.nome)} /> : <span className="bigo-traco" />}
+                  <code>{f.nome}</code>
+                  <span className="bigo-escolha-palpite">{pode ? `pela leitura ${f.palpite.notacao}` : 'sem entrada gerada'}</span>
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+      </fieldset>
+
+      {comVetor && (
+        <div className="bigo-entrada-comum">
+          <span className="bigo-rotulo-texto">Entrada dos vetores</span>
+          <div className="bigo-escalas" role="radiogroup" aria-label="Entrada dos vetores">
+            {CASOS_VETOR.map((k) => (
+              <button key={k.chave} type="button" role="radio" aria-checked={cmp.caso === k.chave} className={cmp.caso === k.chave ? 'ativo' : ''} id={`bigoEntrada-${k.chave}`} disabled={rodando} onClick={() => c.escolherCasoComparacao(k.chave)}>
+                {k.rotulo}
+              </button>
+            ))}
+          </div>
+          <span className="bigo-caso-papel">{PAPEL[cmp.caso]}</span>
+        </div>
+      )}
+      {comVetor && outrasEntradas.length > 0 && (
+        <p className="nota">
+          {outrasEntradas.map((f, i) => (
+            <span key={f.nome}>
+              {i > 0 && (i === outrasEntradas.length - 1 ? ' e ' : ', ')}
+              <code>{f.nome}</code>
+            </span>
+          ))}{' '}
+          {outrasEntradas.length > 1 ? 'recebem' : 'recebe'} outra entrada e {outrasEntradas.length > 1 ? 'são medidas' : 'é medida'} com {outrasEntradas.length > 1 ? 'as suas' : 'a sua'}.
+        </p>
+      )}
+
+      <div className="bigo-acao">
+        <Botao variante="primario" tamanho="p" id="btCompararBigO" icone={<Gauge size={14} />} onClick={c.medirComparacao} disabled={rodando || marcadas.length < 1}>
+          {cmp.medindo ? 'Medindo...' : marcadas.length > 1 ? `Medir e comparar ${marcadas.length}` : 'Medir'}
+        </Botao>
+        {cmp.medindo && <span className="bigo-medindo">medindo <code>{cmp.medindo}</code></span>}
+      </div>
+
+      {cmp.erro && (
+        <p className="bigo-erro" role="alert"><TriangleAlert size={14} /> {cmp.erro}</p>
+      )}
+      {cmp.desatualizado && <p className="nota" id="bigoCompararDesatualizado">O código mudou depois desta comparação. Clique em Medir de novo para ver a versão atual.</p>}
+
+      {medidas.length > 0 ? (
+        <>
+          <GraficoBigO
+            medidas={medidas}
+            ordem={cmp.nomes}
+            cores={cores}
+            chave={`comparar:${Object.keys(cmp.casos).join(',')}:${cmp.caso}`}
+            marcas={marcasDosCruzamentos(series)}
+          />
+          <p className="nota bigo-escala">
+            Cada curva é uma função{casoUsado && comVetor ? `, com vetores na ordem ${casoUsado.rotulo}` : ''}. Os pontos são as medidas e a curva forte é a ordem ajustada a eles; as finas são as
+            referências. Na escala logarítmica a inclinação de cada curva é o seu expoente: quanto mais inclinada, mais rápido cresce. Onde duas curvas se cruzam, a que era mais
+            barata passa a ser a mais cara.
+          </p>
+          <AnaliseBigO series={series} ladoALado />
+        </>
+      ) : (
+        !cmp.medindo && (
+          <p className="nota" id="bigoCompararVazio">
+            Marque as funções e clique em Medir. Cada uma roda com n de 10 a 100.000 e a mesma entrada; depois o gráfico põe as curvas juntas e a análise diz qual cresce mais
+            rápido e a partir de que n.
+          </p>
+        )
+      )}
+    </div>
+  );
+}
+
 export function Complexidade() {
   const bigO = useEstado((s) => s.bigO);
   const rodando = useEstado((s) => s.rodando);
@@ -290,9 +440,21 @@ export function Complexidade() {
   }
 
   const ordem = f ? f.casos.map((k) => k.chave) : [];
+  if (bigO.modo === 'comparar') {
+    return (
+      <div className="painel-bigo">
+        <div className="cabeca-painel">
+          <Modo modo={bigO.modo} />
+        </div>
+        <Comparar bigO={bigO} rodando={rodando} />
+      </div>
+    );
+  }
+  const series: SerieBigO[] = medidas.map((m) => ({ chave: m.caso.chave, nome: m.caso.rotulo, prefixo: 'a entrada ', cor: COR[m.caso.chave] || 'var(--verde)', medida: m }));
   return (
     <div className="painel-bigo">
       <div className="cabeca-painel">
+        <Modo modo={bigO.modo} />
         <Select.Root value={bigO.escolha} onValueChange={c.escolherFuncaoBigO}>
           <Select.Trigger className="seletor" id="selFuncaoBigO" aria-label="Função">
             <Select.Value />
@@ -343,7 +505,7 @@ export function Complexidade() {
 
           {daEscolha && (medidas.length > 0 || bigO.medindo) && (
             <>
-              <GraficoBigO medidas={medidas} ordem={ordem} cores={COR} chave={f.nome} />
+              <GraficoBigO medidas={medidas} ordem={ordem} cores={COR} chave={f.nome} marcas={marcasDosCruzamentos(series)} />
               <p className="nota bigo-escala">
                 Os pontos são as medidas e a curva forte é a ordem ajustada a eles. As curvas finas, O(1), O(log n), O(n), O(n log n) e O(n²), saem do primeiro ponto medido para comparar. Na escala logarítmica cada potência de n vira uma reta, mais inclinada quanto maior a potência; na linear dá para ver o quanto cada uma cresce.
               </p>
@@ -353,6 +515,7 @@ export function Complexidade() {
                 ))}
               </div>
               <Tabela casos={f.casos} medidas={daEscolha ? bigO.medidas : {}} />
+              {!bigO.medindo && <AnaliseBigO series={series} ladoALado={false} />}
               {medidas[0] && <PorFuncao medida={medidas[0]} />}
               <Notas f={f} medidas={medidas} />
             </>

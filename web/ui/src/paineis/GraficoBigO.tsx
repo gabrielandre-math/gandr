@@ -10,6 +10,7 @@ import { RotateCcw } from 'lucide-react';
 import type { MedidaBigO } from '../estado';
 import { useMovimentoReduzido } from '../movimento';
 import { BotaoIcone } from '../componentes/ui';
+import { valorDaOrdem } from './contasBigO';
 
 const milhar = (n: number) => Math.round(n).toLocaleString('pt-BR');
 
@@ -20,11 +21,7 @@ function rotuloEixo(v: number) {
   return milhar(v);
 }
 
-/** f(n) de cada ordem, na mesma numeração do núcleo. */
-export function valorDaOrdem(k: number, n: number) {
-  const lg = Math.max(1, Math.log2(n));
-  return [1, lg, n, n * Math.log2(Math.max(2, n)), n * n, n * n * n, 2 ** n][k] ?? n;
-}
+export { valorDaOrdem };
 
 /** As curvas de referência, da mais lenta para a mais rápida. */
 const GUIAS = [
@@ -112,7 +109,29 @@ const caminho = (pts: [number, number][]) => pts.map(([x, y], i) => `${i ? 'L' :
 
 export type Escala = 'log' | 'linear';
 
-export function GraficoBigO({ medidas, ordem, cores, chave }: { medidas: MedidaBigO[]; ordem: string[]; cores: Record<string, string>; chave: string }) {
+/** Um ponto marcado no gráfico, como o n em que duas curvas se cruzam. */
+export interface MarcaBigO {
+  n: number;
+  operacoes: number;
+  texto: string;
+}
+
+export function GraficoBigO({
+  medidas,
+  ordem,
+  cores,
+  chave,
+  marcas = [],
+  rotuloSerie,
+}: {
+  medidas: MedidaBigO[];
+  ordem: string[];
+  cores: Record<string, string>;
+  chave: string;
+  marcas?: MarcaBigO[];
+  /** O nome de cada curva no gráfico (padrão: o rótulo do caso). */
+  rotuloSerie?: (m: MedidaBigO) => string;
+}) {
   const [ref, largura] = useLargura<HTMLDivElement>();
   const reduzido = useMovimentoReduzido();
   const [escala, setEscala] = useState<Escala>('log');
@@ -128,8 +147,12 @@ export function GraficoBigO({ medidas, ordem, cores, chave }: { medidas: MedidaB
   }, [chave, rodada]);
   const atraso = (s: number) => (reduzido ? 0 : Math.max(0, s - (performance.now() - inicio.current) / 1000));
 
+  const nomeDe = (x: MedidaBigO) => (rotuloSerie ? rotuloSerie(x) : x.caso.rotulo);
+  const textoRotulo = (x: MedidaBigO) => `${nomeDe(x)}${x.ajuste ? `, ${x.ajuste.notacao}` : ''}`;
+  // a margem da direita cabe o rótulo mais comprido (nomes de função podem ser longos)
+  const maiorRotulo = Math.max(10, ...ordem.map((k) => medidas.find((x) => x.caso.chave === k)).filter((x): x is MedidaBigO => !!x).map((x) => textoRotulo(x).length));
   const altura = 300;
-  const m = { esq: 62, dir: 132, cima: 26, baixo: 34 };
+  const m = { esq: 62, dir: Math.round(Math.min(Math.max(132, maiorRotulo * 6.9 + 20), largura * 0.38)), cima: 26, baixo: 34 };
   const w = largura - m.esq - m.dir;
   const h = altura - m.cima - m.baixo;
 
@@ -202,7 +225,7 @@ export function GraficoBigO({ medidas, ordem, cores, chave }: { medidas: MedidaB
     [
       ...ordenadas.map((x) => {
         const u = x.pontos[x.pontos.length - 1];
-        return { chave: `caso-${x.caso.chave}`, x: m.esq + w + 10, y: Y(u.operacoes) + 4, texto: `${x.caso.rotulo}${x.ajuste ? `, ${x.ajuste.notacao}` : ''}`, cor: cores[x.caso.chave] || 'var(--verde)', forte: true, ref: -1 };
+        return { chave: `caso-${x.caso.chave}`, x: m.esq + w + 10, y: Y(u.operacoes) + 4, texto: textoRotulo(x), cor: cores[x.caso.chave] || 'var(--verde)', forte: true, ref: -1 };
       }),
       ...guias.filter((g) => !g.saiPeloTopo).map((g) => ({ chave: `guia-${g.k}`, x: m.esq + w + 10, y: g.fim[1] + 4, texto: g.nome, cor: '', forte: false, ref: g.i })),
     ],
@@ -243,7 +266,7 @@ export function GraficoBigO({ medidas, ordem, cores, chave }: { medidas: MedidaB
                 const p = x.pontos.find((q) => q.n === foco);
                 return p ? (
                   <span key={x.caso.chave} style={{ color: cores[x.caso.chave] }}>
-                    {x.caso.rotulo} <strong>{milhar(p.operacoes)}</strong>
+                    {nomeDe(x)} <strong>{milhar(p.operacoes)}</strong>
                   </span>
                 ) : null;
               })}
@@ -351,6 +374,25 @@ export function GraficoBigO({ medidas, ordem, cores, chave }: { medidas: MedidaB
             );
           })}
         </g>
+
+        {/* marcas: onde as curvas se cruzam */}
+        {marcas
+          .filter((k) => X(k.n) >= m.esq && X(k.n) <= m.esq + w && Y(k.operacoes) >= m.cima && Y(k.operacoes) <= m.cima + h)
+          .map((k, i) => {
+            const quando = atraso(base + ordenadas.length * 0.45 + 0.9 + i * 0.25);
+            const cx = X(k.n);
+            const cy = Y(k.operacoes);
+            const direita = cx < m.esq + w - 150;
+            return (
+              <motion.g key={`m${i}`} className="bigo-marca" initial={animar ? { opacity: 0 } : false} animate={{ opacity: 1 }} transition={{ duration: 0.45, delay: quando }}>
+                <line className="bigo-marca-linha" x1={cx} x2={cx} y1={cy + 6} y2={m.cima + h} />
+                <circle className="bigo-marca-anel" cx={cx} cy={cy} r={6} />
+                <text className="bigo-marca-texto" x={direita ? cx + 10 : cx - 10} y={cy - 9} textAnchor={direita ? 'start' : 'end'}>
+                  {k.texto}
+                </text>
+              </motion.g>
+            );
+          })}
 
         {/* rótulos das referências que saem pelo topo */}
         {guias

@@ -37,6 +37,10 @@ export type CaixaDeErro =
 export const ABAS = ['Saida', 'Problemas', 'Memoria', 'Fluxo', 'Mesa', 'Complexidade', 'Diagramas', 'Terminal', 'Testes', 'Exercicio'] as const;
 export type Aba = (typeof ABAS)[number];
 
+/** Os sons de teclado que dá para escolher (nomes e receitas em editor/digitacao.ts). */
+export const TIMBRES_DIGITACAO = ['suave', 'mecanico', 'madeira', 'maquina', 'gota'] as const;
+export type TimbreDigitacao = (typeof TIMBRES_DIGITACAO)[number];
+
 export interface Preferencias {
   ultimoProjeto: string | null;
   nivelPadrao: string;
@@ -49,6 +53,8 @@ export interface Preferencias {
   fonteInterface: string;
   fonteCodigo: string;
   ligaduras: boolean;
+  /** Tipo depois de `var` e nome do parâmetro no meio do código, em cinza. */
+  dicasNoCodigo: boolean;
   densidade: 'confortavel' | 'compacta';
   barraSoIcones: boolean;
   guiaVisto: boolean;
@@ -60,6 +66,8 @@ export interface Preferencias {
   somDigitacao: boolean;
   /** Volume do som de teclado, de 0 a 100. */
   volumeDigitacao: number;
+  /** Qual som de teclado toca (Suave, Mecânico, Madeira, Máquina de escrever, Gota). */
+  timbreDigitacao: TimbreDigitacao;
   /** Passos por segundo do botão Reproduzir. */
   velocidade: number;
   /** Ajuda da IA: desligada até o aluno ligar e escolher um provedor. */
@@ -248,6 +256,24 @@ export interface BigO {
   erro: string;
   /** O código mudou depois da medida. */
   desatualizado: boolean;
+  /** Uma função com os seus casos, ou várias funções lado a lado. */
+  modo: 'uma' | 'comparar';
+  comparar: ComparacaoBigO;
+}
+
+/** Várias funções medidas com a mesma entrada, para ver qual cresce mais rápido. */
+export interface ComparacaoBigO {
+  /** As funções marcadas, na ordem da lista. */
+  nomes: string[];
+  /** A entrada usada nas funções que recebem vetor. */
+  caso: string;
+  /** Medida de cada função (chave: o nome da função). */
+  medidas: Record<string, MedidaBigO>;
+  /** O caso usado em cada função medida. */
+  casos: Record<string, string>;
+  medindo: string | null;
+  erro: string;
+  desatualizado: boolean;
 }
 
 export interface LinhaTerminal {
@@ -400,6 +426,8 @@ export interface Estado {
   dialogo: Dialogo;
   confirmacao: Confirmacao | null;
   paleta: boolean;
+  /** Estrutura do arquivo ou símbolos do projeto (null: fechado). */
+  simbolos: 'arquivo' | 'projeto' | null;
   /** Guia de primeiros passos: null fechado, -1 convite, 0 a 4 o passo atual. */
   guia: number | null;
 
@@ -426,6 +454,7 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   fonteInterface: 'onest',
   fonteCodigo: 'jetbrains',
   ligaduras: true, // => e != juntos nas fontes que têm ligaduras
+  dicasNoCodigo: true, // tipo de var e nome do parâmetro em cinza no código
   densidade: 'confortavel',
   barraSoIcones: false, // barra de cima só com ícones
   guiaVisto: false, // o guia de primeiros passos já foi visto ou pulado
@@ -433,6 +462,7 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   animarDigitacao: true, // letras novas com fade curto e cursor que desliza
   somDigitacao: false, // som de teclado: opcional, começa desligado
   volumeDigitacao: 35, // de 0 a 100; a curva é quadrática, então 35 já é baixo
+  timbreDigitacao: 'suave', // o estalo abafado; os outros sons ficam nas Preferências
   velocidade: 2, // passos por segundo do Reproduzir
   iaLigada: false, // a ajuda da IA é opcional e começa desligada
   iaProvedor: 'ollama', // local por padrão: nada sai do computador
@@ -473,7 +503,17 @@ export const useEstado = create<Estado>(() => ({
   tocando: false,
   paradas: 0,
   fluxo: null,
-  bigO: { funcoes: [], escolha: '', medidaDe: '', medidas: {}, medindo: null, erro: '', desatualizado: false },
+  bigO: {
+    funcoes: [],
+    escolha: '',
+    medidaDe: '',
+    medidas: {},
+    medindo: null,
+    erro: '',
+    desatualizado: false,
+    modo: 'uma',
+    comparar: { nomes: [], caso: 'aleatoria', medidas: {}, casos: {}, medindo: null, erro: '', desatualizado: false },
+  },
   diagramaOpcoes: [],
   diagramaEscolha: 'uml:classes',
   umlRevisao: 0,
@@ -502,6 +542,7 @@ export const useEstado = create<Estado>(() => ({
   dialogo: null,
   confirmacao: null,
   paleta: false,
+  simbolos: null,
   guia: null,
   iaProvedores: [],
   iaFinais: {},
