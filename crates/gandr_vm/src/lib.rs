@@ -2445,6 +2445,17 @@ impl Vm {
                     tentar!(self.chamar_super(&nome, n as usize));
                     restaurar!();
                 }
+                Op::ChamaConstrutor(c, n) => {
+                    let nome = texto_constante(&proto, c);
+                    let n = n as usize;
+                    salvar!();
+                    self.span_atual = proto.spans[ip - 1];
+                    match self.pilha[self.pilha.len() - n - 1].clone() {
+                        Valor::Classe(cl) => tentar!(self.construir_com(cl, n, &nome)),
+                        outro => tentar!(self.chamar_valor(outro, n)),
+                    }
+                    restaurar!();
+                }
                 Op::CampoObjeto(i) => {
                     let v = self.pop();
                     match &v {

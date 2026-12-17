@@ -1,0 +1,16 @@
+#nível poo
+classe Ponto {
+    x: real = 0.0;
+    construtor(x: real) {
+        isto.x = x;
+    }
+    construtor(valor: real) {
+        isto.x = valor * 2;
+    }
+    mover(dx: real) {
+        isto.x = isto.x + dx;
+    }
+    mover(passo: real): real {
+        retorna isto.x + passo;
+    }
+}

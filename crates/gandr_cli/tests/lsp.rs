@@ -1049,3 +1049,74 @@ fn usos_renomear_e_hierarquias_no_projeto_inteiro() {
         "{motivo}"
     );
 }
+
+#[test]
+fn assinatura_mostra_todas_as_versoes() {
+    let fonte = "classe Calc {\n    construtor() { }\n    construtor(x: inteiro) { }\n    soma(a: inteiro): inteiro { retorna a; }\n    soma(a: inteiro, b: inteiro): inteiro { retorna a + b; }\n}\nvar c = novo Calc(1);\nescreva(c.soma(1, 2));\nc.soma(2);\n";
+    let dir = pasta("sobrecarga", &[("principal.gandr", fonte)]);
+    let uri = uri_de(&dir.join("principal.gandr"));
+    let mut c = Conversa::nova(Json::objeto());
+    c.abrir(&uri, fonte);
+    let met = c.em("textDocument/signatureHelp", &uri, 7, 18);
+    let cons = c.em("textDocument/signatureHelp", &uri, 6, 18);
+    let comp = c.em("textDocument/completion", &uri, 8, 2);
+    let def1 = c.em("textDocument/definition", &uri, 7, 11);
+    let def2 = c.em("textDocument/definition", &uri, 8, 3);
+    let (_, r) = c.terminar();
+    let linha_def = |id| {
+        let d = r.resultado(id);
+        let d = d.lista().map(|l| l[0].clone()).unwrap_or_else(|| d.clone());
+        d.obter("range")
+            .and_then(|x| x.obter("start"))
+            .and_then(|x| x.obter("line"))
+            .and_then(Json::inteiro)
+    };
+    assert_eq!(
+        linha_def(def1),
+        Some(4),
+        "soma(1, 2) vai à versão de dois parâmetros"
+    );
+    assert_eq!(
+        linha_def(def2),
+        Some(3),
+        "soma(2) vai à versão de um parâmetro"
+    );
+    let itens = r.resultado(comp);
+    let itens = itens
+        .obter("items")
+        .and_then(Json::lista)
+        .or_else(|| itens.lista())
+        .unwrap();
+    let somas: Vec<&Json> = itens
+        .iter()
+        .filter(|i| texto_de(i, &["label"]) == "soma")
+        .collect();
+    assert_eq!(somas.len(), 1, "um item só para as duas versões");
+    assert!(
+        texto_de(somas[0], &["detail"]).contains("+1 versão"),
+        "{:?}",
+        somas[0]
+    );
+    let m = r.resultado(met);
+    let rot: Vec<String> = m
+        .obter("signatures")
+        .and_then(Json::lista)
+        .unwrap()
+        .iter()
+        .map(|s| texto_de(s, &["label"]))
+        .collect();
+    assert_eq!(
+        rot,
+        [
+            "soma(a: inteiro): inteiro",
+            "soma(a: inteiro, b: inteiro): inteiro"
+        ]
+    );
+    assert_eq!(m.obter("activeSignature").and_then(Json::inteiro), Some(1));
+    let k = r.resultado(cons);
+    assert_eq!(
+        k.obter("signatures").and_then(Json::lista).unwrap().len(),
+        2,
+        "{k:?}"
+    );
+}

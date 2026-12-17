@@ -2,8 +2,8 @@
 
 > **Objetivos.** Tratar objetos de classes diferentes pela interface comum;
 > entender a escolha do método em tempo de execução; testar e estreitar tipos
-> com `é`; sobrecarregar operadores; e usar funções como valores, que são
-> outra forma de polimorfismo.
+> com `é`; sobrecarregar operadores, métodos e construtores; e usar funções
+> como valores, que são outra forma de polimorfismo.
 
 ## 17.1 Uma chamada, vários comportamentos
 
@@ -191,7 +191,87 @@ Guardar o dinheiro em centavos inteiros evita os erros de arredondamento dos
 reais, um cuidado que todo sistema financeiro toma. E `ordenado` funcionou
 sozinho, porque usa o `operador <` da classe.
 
-## 17.4 Funções como valores
+## 17.4 Sobrecarga de métodos
+
+Uma classe pode ter vários métodos com o mesmo nome, desde que os tipos dos
+parâmetros sejam diferentes. Os construtores também: é assim que se cria um
+quadrado com um lado só e um retângulo com dois, como em C# e Java.
+
+```gandr
+classe Retângulo {
+    largura: real;
+    altura: real;
+
+    construtor(lado: real) {
+        isto.largura = lado;
+        isto.altura = lado;
+    }
+
+    construtor(largura: real, altura: real) {
+        isto.largura = largura;
+        isto.altura = altura;
+    }
+
+    área(): real {
+        retorna isto.largura * isto.altura;
+    }
+
+    escalar(fator: real): Retângulo {
+        retorna novo Retângulo(isto.largura * fator, isto.altura * fator);
+    }
+
+    escalar(fx: real, fy: real): Retângulo {
+        retorna novo Retângulo(isto.largura * fx, isto.altura * fy);
+    }
+}
+
+var q = novo Retângulo(3.0);
+var r = novo Retângulo(2.0, 5.0);
+escreva(q.área(), r.área());
+escreva(q.escalar(2.0).área(), r.escalar(2.0, 0.5).área());
+```
+
+```saida
+9.0 10.0
+36.0 10.0
+```
+
+Quem escolhe a versão é o verificador, antes de o programa rodar, olhando os
+tipos dos argumentos. Quando mais de uma versão serve, ganha a que pede menos
+conversões: um `inteiro` vai direto para a versão de `inteiro`, e só vai para
+a de `real` se não houver outra.
+
+```gandr
+classe Impressora {
+    mostrar(x: inteiro) { escreva("inteiro: ${x}"); }
+    mostrar(x: real) { escreva("real: ${x}"); }
+    mostrar(x: texto) { escreva("texto: ${x}"); }
+}
+
+var p = novo Impressora();
+p.mostrar(7);
+p.mostrar(7.5);
+p.mostrar("sete");
+```
+
+```saida
+inteiro: 7
+real: 7.5
+texto: sete
+```
+
+Duas situações dão erro, ambas antes de rodar. Se nenhuma versão aceita os
+argumentos, o erro E2104 lista as versões que existem. Se duas servem igualmente
+bem, como `f(real, inteiro)` e `f(inteiro, real)` chamadas com `f(1, 2)`, a
+chamada é ambígua (E2103), e basta converter um argumento, como em `f(real(1), 2)`,
+para dizer qual versão você quer. Declarar duas versões com os mesmos tipos é
+o erro E2102.
+
+O tipo do retorno não conta: dois métodos que só diferem no retorno são a mesma
+versão. Uma classe filha pode sobrescrever uma das versões da mãe com
+`@sobrescreve`, e a versão sobrescrita é a que tem os mesmos tipos.
+
+## 17.5 Funções como valores
 
 Funções também são valores: podem ser guardadas em variáveis, passadas como
 argumento e devolvidas por outras funções. Isso dá outro tipo de
@@ -357,5 +437,8 @@ Exercícios com correção automática: `exercicios/poo/17_polimorfismo`.
 - `x é Classe` testa o tipo e estreita a variável dentro do `se`.
 - `operador +`, `operador ==` e `operador <` dão significado aos operadores;
   `ordenado` usa o `<` da classe.
+- Métodos e construtores podem ter várias versões com tipos de parâmetro
+  diferentes; o verificador escolhe a que pede menos conversões e acusa a
+  chamada ambígua (E2103) ou sem versão (E2104).
 - Funções são valores: lambdas, `mapear`, `filtrar`, `reduzir` e
   fechamentos.

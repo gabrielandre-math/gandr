@@ -991,11 +991,12 @@ pub fn membros_a_gerar(
         .metodos
         .iter()
         .filter(|m| m.dona == id)
-        .map(|m| m.nome.clone())
+        .map(|m| m.interno.clone())
         .collect();
 
+    // cada versão de um método sobrecarregado é oferecida à parte (o nome interno distingue)
     let mut gerar = |m: &gandr_semantica::InfoMetodo, implementar: bool, v: &mut Vec<Json>| {
-        if !feitos.insert(m.nome.clone()) || m.final_ || !m.genericos.is_empty() {
+        if !feitos.insert(m.interno.clone()) || m.final_ || !m.genericos.is_empty() {
             return;
         }
         if m.vis == Visibilidade::Privado {

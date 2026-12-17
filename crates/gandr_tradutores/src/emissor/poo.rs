@@ -451,8 +451,7 @@ impl Emissor<'_> {
 
     fn metodo(&mut self, f: &Funcao, m: &Membro, sem_corpo: bool, acessor: Acessor) {
         let nome_g = f.nome.as_ref().map(|d| d.nome.clone()).unwrap_or_default();
-        let nome = self.nome_metodo(&nome_g);
-        let params = self.params(f);
+        let nome = self.nome_metodo_de(f, &nome_g);
         let construtor = matches!(
             &m.k,
             MembroK::Metodo {
@@ -460,6 +459,16 @@ impl Emissor<'_> {
                 ..
             }
         );
+        if construtor && self.a.metodos_internos.contains_key(&f.id) {
+            let c = self.sem_traducao(
+                "construtor sobrecarregado",
+                "tem mais de uma versão, e uma classe do alvo tem um construtor só",
+                f.span,
+            );
+            self.comentario(&c);
+            return;
+        }
+        let params = self.params(f);
         let super_impl = construtor && self.a.super_implicito.contains_key(&f.id);
         if self.py {
             match acessor {

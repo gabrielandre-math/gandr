@@ -274,8 +274,11 @@ impl<'a> Compilador<'a> {
             });
             self.funcao(funcao);
             self.isto.pop();
-            desc.metodos
-                .push((Txt::from(nome_metodo(*tipo, funcao).as_str()), mb.estatico));
+            let nome = match self.a.metodos_internos.get(&funcao.id) {
+                Some(interno) => interno.clone(),
+                None => nome_metodo(*tipo, funcao),
+            };
+            desc.metodos.push((Txt::from(nome.as_str()), mb.estatico));
         }
         self.classe_atual = classe_fora;
         let p = &mut self.f().proto;
@@ -457,7 +460,8 @@ impl<'a> Compilador<'a> {
                     }
                 }
                 let n = self.argumentos(e.id, args);
-                let c = self.texto_const(nome);
+                let nome = self.a.sobrecargas.get(&e.id).unwrap_or(nome).clone();
+                let c = self.texto_const(&nome);
                 self.emitir(Op::ChamaSuper(c, n as u8), span);
                 true
             }
@@ -476,7 +480,8 @@ impl<'a> Compilador<'a> {
                 }
                 self.expr(objeto);
                 let n = self.argumentos(e.id, args);
-                self.chama_metodo_nome(nome, n, span);
+                let nome = self.a.sobrecargas.get(&e.id).unwrap_or(nome).clone();
+                self.chama_metodo_nome(&nome, n, span);
                 self.marcar_dinamico(objeto);
                 true
             }
@@ -497,7 +502,15 @@ impl<'a> Compilador<'a> {
                 let g = self.a.novos.get(&e.id).copied().unwrap_or(0);
                 self.emitir(Op::CarregaGlobal(g), span);
                 let n = self.argumentos(e.id, args);
-                self.emitir(Op::Chama(n as u8), span);
+                match self.a.sobrecargas.get(&e.id).cloned() {
+                    Some(nome) if nome != "construtor" => {
+                        let c = self.texto_const(&nome);
+                        self.emitir(Op::ChamaConstrutor(c, n as u8), span);
+                    }
+                    _ => {
+                        self.emitir(Op::Chama(n as u8), span);
+                    }
+                }
             }
             ExprK::Super { .. } => {
                 self.emitir(Op::Nulo, span);

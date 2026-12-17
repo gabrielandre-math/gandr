@@ -843,20 +843,29 @@ impl Dicas<'_> {
         let b = corpo(f);
         let mut chamada: Option<Span> = None;
         let eh_metodo = f.params.first().is_some_and(|p| p.decl.nome == "isto");
+        // numa sobrecarga, a chamada de outra versão com o mesmo nome não é recursão
+        let interno = self
+            .a
+            .metodos_internos
+            .get(&f.id)
+            .map(|s| s.as_str())
+            .unwrap_or(nome.nome.as_str());
         for i in b {
             cada_expr_instr(i, false, &mut |e| {
                 if let ExprK::Chamada { funcao, .. } = &e.tipo {
-                    let propria = match &funcao.tipo {
-                        ExprK::Nome(n) => !eh_metodo && n == &nome.nome,
-                        ExprK::Membro {
-                            objeto, nome: m, ..
-                        } => {
-                            eh_metodo
-                                && m == &nome.nome
-                                && matches!(&objeto.tipo, ExprK::Nome(n) if n == "isto")
-                        }
-                        _ => false,
-                    };
+                    let outra_versao = self.a.sobrecargas.get(&e.id).is_some_and(|v| v != interno);
+                    let propria = !outra_versao
+                        && match &funcao.tipo {
+                            ExprK::Nome(n) => !eh_metodo && n == &nome.nome,
+                            ExprK::Membro {
+                                objeto, nome: m, ..
+                            } => {
+                                eh_metodo
+                                    && m == &nome.nome
+                                    && matches!(&objeto.tipo, ExprK::Nome(n) if n == "isto")
+                            }
+                            _ => false,
+                        };
                     if propria && chamada.is_none() {
                         chamada = Some(e.span);
                     }

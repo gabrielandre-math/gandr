@@ -495,10 +495,15 @@ const campoAssinatura = StateField.define<Tooltip | null>({
   provide: (f) => showTooltip.from(f),
 });
 
-function corpoAssinatura(r: any): HTMLElement | null {
+// última resposta e a versão mostrada; Alt+seta para cima e para baixo passa pelas versões
+// de um método sobrecarregado, como no Rider e no VS Code
+let ultimaAssinatura: { r: any; pos: number; versao: number | null } | null = null;
+
+function corpoAssinatura(r: any, versao: number | null = null): HTMLElement | null {
   const sigs: any[] = r?.signatures || [];
   if (!sigs.length) return null;
-  const s = sigs[Math.min(r.activeSignature ?? 0, sigs.length - 1)] || sigs[0];
+  const mostrada = Math.min(versao ?? r.activeSignature ?? 0, sigs.length - 1);
+  const s = sigs[mostrada] || sigs[0];
   const ativo = s.activeParameter ?? r.activeParameter ?? 0;
   const dom = document.createElement('div');
   dom.className = 'sem-assinatura';
@@ -534,7 +539,8 @@ function corpoAssinatura(r: any): HTMLElement | null {
   if (sigs.length > 1) {
     const n = document.createElement('span');
     n.className = 'sem-assinatura-n';
-    n.textContent = `${(r.activeSignature ?? 0) + 1} de ${sigs.length}`;
+    n.textContent = `${mostrada + 1} de ${sigs.length}`;
+    n.title = 'Alt+seta para cima e para baixo mostram as outras versões';
     dom.append(n);
   }
   const doc = textoDoHover(p?.documentation) || textoDoHover(s.documentation);
@@ -568,7 +574,11 @@ const pedirAssinatura = ViewPlugin.fromClass(
       const pos = v.state.selection.main.head;
       const r = await consultar(v.state.doc.toString(), 'textDocument/signatureHelp', { position: paraLsp(v.state.doc, pos) });
       if (n !== this.pedido || v.state.selection.main.head !== pos) return;
-      const dom = corpoAssinatura(r);
+      // a versão escolhida à mão continua enquanto a ajuda está aberta
+      const aberta = !!v.state.field(campoAssinatura, false);
+      const versao = aberta && ultimaAssinatura ? ultimaAssinatura.versao : null;
+      ultimaAssinatura = r?.signatures?.length ? { r, pos, versao } : null;
+      const dom = corpoAssinatura(r, versao);
       v.dispatch({ effects: assinaturaEfeito.of(dom ? { pos, above: true, create: () => ({ dom }) } : null) });
     }
     destroy() {
@@ -579,7 +589,20 @@ const pedirAssinatura = ViewPlugin.fromClass(
 
 function fecharAssinatura(v: EditorView) {
   if (!v.state.field(campoAssinatura, false)) return false;
+  ultimaAssinatura = null;
   v.dispatch({ effects: assinaturaEfeito.of(null) });
+  return true;
+}
+
+function trocarVersao(v: EditorView, passo: number) {
+  const aberta = v.state.field(campoAssinatura, false);
+  const u = ultimaAssinatura;
+  const total = u?.r?.signatures?.length ?? 0;
+  if (!aberta || !u || total < 2) return false;
+  const atual = u.versao ?? Math.min(u.r.activeSignature ?? 0, total - 1);
+  u.versao = (atual + passo + total) % total;
+  const dom = corpoAssinatura(u.r, u.versao);
+  if (dom) v.dispatch({ effects: assinaturaEfeito.of({ pos: aberta.pos, above: true, create: () => ({ dom }) }) });
   return true;
 }
 
@@ -774,6 +797,8 @@ export function semantica(): Extension[] {
       keymap.of([
         { key: 'Tab', run: acceptCompletion },
         { key: 'Escape', run: fecharAssinatura },
+        { key: 'Alt-ArrowUp', run: (v) => trocarVersao(v, -1) },
+        { key: 'Alt-ArrowDown', run: (v) => trocarVersao(v, 1) },
         { key: 'F12', run: (v) => (fonte ? (void irParaDefinicao(v), true) : false) },
         { key: 'F2', run: (v) => (fonte ? (void comecarRenomear(v), true) : false) },
         { key: 'Mod-Shift-Space', run: (v) => (fonte ? (void pedirAssinaturaAgora(v), true) : false) },
