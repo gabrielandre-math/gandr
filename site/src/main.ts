@@ -26,8 +26,6 @@ import pilhaGandr from './trechos/pilha.gandr?raw';
 import pilhaSaida from './trechos/pilha.saida?raw';
 import idadeGandr from './trechos/idade.gandr?raw';
 import idadeSaida from './trechos/idade.saida?raw';
-import nivelSaida from './trechos/nivel.saida?raw';
-import corretorSaida from './trechos/corretor.saida?raw';
 import exemploAnimais from './trechos/exemplos/animais.gandr?raw';
 import exemploNotas from './trechos/exemplos/notas.gandr?raw';
 import exemploHanoi from './trechos/exemplos/hanoi.gandr?raw';
@@ -276,24 +274,6 @@ function colorirDiagnostico(texto: string): string {
     .join('\n');
 }
 
-function colorirCorretor(texto: string): string {
-  const linhas = linhasDe(texto);
-  return linhas
-    .map((bruta, i) => {
-      if (i === 0) return `<span class="te-sec">${escapar(bruta)}</span>`;
-      const m = /^(.{20})(\s*)(\d+,\d)(\s+\d\/\d)(.*)$/u.exec(bruta);
-      if (m) {
-        const nota = parseFloat(m[3].replace(',', '.'));
-        const cls = nota >= 7 ? 'te-dica' : 'te-erro';
-        return `<span class="te-forte">${escapar(m[1])}</span>${m[2]}<span class="${cls}">${m[3]}</span>${escapar(m[4])}<span class="te-sec">${escapar(m[5])}</span>`;
-      }
-      return `<span class="te-forte">${escapar(bruta)}</span>`;
-    })
-    .join('\n');
-}
-
-$('[data-terminal="corretor"]').innerHTML = colorirCorretor(corretorSaida);
-$('[data-terminal="nivel"]').innerHTML = colorirDiagnostico(nivelSaida);
 
 // ------------------------------------------------------------------ herói: a classe sendo escrita
 
