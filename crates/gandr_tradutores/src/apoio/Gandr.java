@@ -587,6 +587,10 @@ public final class Gandr {
     /** `alvo[chave] = valor` quando `alvo` é de tipo aberto. */
     @SuppressWarnings("unchecked")
     public static void definirValor(Object alvo, Object chave, Object valor) {
+        if (alvo instanceof Tabela t) {
+            t.guardar(chave, valor);
+            return;
+        }
         if (alvo instanceof Map<?, ?> m) {
             ((Map<Object, Object>) m).put(chave, valor);
             return;
@@ -604,6 +608,12 @@ public final class Gandr {
     /** `x[i]` num valor sem tipo conhecido: vetor, dicionário, texto ou tupla. */
     @SuppressWarnings("unchecked")
     public static Object emValor(Object alvo, Object chave) {
+        if (alvo instanceof Tabela t) {
+            return t.indice(chave);
+        }
+        if (alvo instanceof Série t) {
+            return t.indice(chave);
+        }
         if (alvo instanceof Map<?, ?> m) {
             return em((Map<Object, Object>) m, chave);
         }
@@ -667,6 +677,8 @@ public final class Gandr {
     @SuppressWarnings("unchecked")
     public static Iterable<Object> iteravel(Object o) {
         if (o == null) throw new ErroDeNulo("não dá para percorrer um valor nulo");
+        if (o instanceof Tabela t) return (Iterable<Object>) (Iterable<?>) tabela_registros(t);
+        if (o instanceof Série t) return new ArrayList<>(t.vals);
         if (o instanceof Map<?, ?> m) return (Iterable<Object>) (Iterable<?>) new ArrayList<>(m.keySet());
         if (o instanceof Iterable<?> i) return (Iterable<Object>) i;
         if (o instanceof String t) return new ArrayList<>(caracteres(t));
@@ -2243,6 +2255,1919 @@ public final class Gandr {
     }
 
     /** A data de hoje como dd/mm/aaaa (horário UTC), como no Gandr. */
+    // ----- dados: tabela, série e agrupamento -----
+
+    /** Uma tabela de colunas com nome, todas do mesmo tamanho. */
+    static final class Tabela implements Nativo {
+        List<String> nomes = new ArrayList<>();
+        List<List<Object>> cols = new ArrayList<>();
+        int n;
+
+        public String tipoGandr() {
+            return "tabela";
+        }
+
+        @Override
+        public String toString() {
+            return renderizarTab(this, false);
+        }
+
+        static Tabela comNomes(List<String> nomes) {
+            Tabela t = new Tabela();
+            t.nomes = new ArrayList<>(nomes);
+            for (int i = 0; i < nomes.size(); i++) {
+                t.cols.add(new ArrayList<>());
+            }
+            return t;
+        }
+
+        Tabela copia() {
+            Tabela t = new Tabela();
+            t.nomes = new ArrayList<>(nomes);
+            for (List<Object> c : cols) {
+                t.cols.add(new ArrayList<>(c));
+            }
+            t.n = n;
+            return t;
+        }
+
+        int posicao(String nome) {
+            return nomes.indexOf(nome);
+        }
+
+        int pos(String nome) {
+            int p = nomes.indexOf(nome);
+            if (p < 0) {
+                throw new ErroDeChave("a tabela não tem a coluna \"" + nome + "\"");
+            }
+            return p;
+        }
+
+        Map<String, Object> linha(int i) {
+            Map<String, Object> d = new LinkedHashMap<>();
+            for (int c = 0; c < nomes.size(); c++) {
+                d.put(nomes.get(c), cols.get(c).get(i));
+            }
+            return d;
+        }
+
+        int posicaoLinha(long i) {
+            long j = i < 0 ? i + n : i;
+            if (j < 0 || j >= n) {
+                throw foraDados(i, n, "a tabela", "linha");
+            }
+            return (int) j;
+        }
+
+        Tabela tomar(List<Integer> idx) {
+            Tabela t = new Tabela();
+            t.nomes = new ArrayList<>(nomes);
+            for (List<Object> c : cols) {
+                List<Object> nova = new ArrayList<>(idx.size());
+                for (int i : idx) {
+                    nova.add(c.get(i));
+                }
+                t.cols.add(nova);
+            }
+            t.n = idx.size();
+            return t;
+        }
+
+        void porColuna(String nome, List<Object> vals) {
+            vals = normalizarDados(vals);
+            if (nomes.isEmpty()) {
+                n = vals.size();
+            }
+            int p = posicao(nome);
+            if (p >= 0) {
+                cols.set(p, vals);
+            } else {
+                nomes.add(nome);
+                cols.add(vals);
+            }
+        }
+
+        Tabela selecionar(List<String> quais) {
+            Tabela t = new Tabela();
+            t.n = n;
+            for (String q : quais) {
+                int p = pos(q);
+                t.nomes.add(q);
+                t.cols.add(new ArrayList<>(cols.get(p)));
+            }
+            return t;
+        }
+
+        void acrescentarLinha(List<Object> vals) {
+            for (int c = 0; c < cols.size() && c < vals.size(); c++) {
+                cols.get(c).add(vals.get(c));
+            }
+            n++;
+        }
+
+        Tabela normalizarTodas() {
+            cols.replaceAll(Gandr::normalizarDados);
+            return this;
+        }
+
+        Object indice(Object i) {
+            i = numDados(i);
+            if (i instanceof String nome) {
+                return new Série(nome, cols.get(pos(nome)));
+            }
+            if (i instanceof Long k) {
+                return linha(posicaoLinha(k));
+            }
+            List<Object> vals = valoresDe(i);
+            if (vals != null && vals.stream().allMatch(x -> x instanceof Boolean)) {
+                if (vals.size() != n) {
+                    throw new Erro("o filtro tem " + vals.size() + " lógicos, mas a tabela tem " + n + " linhas");
+                }
+                List<Integer> idx = new ArrayList<>();
+                for (int k = 0; k < n; k++) {
+                    if ((Boolean) vals.get(k)) {
+                        idx.add(k);
+                    }
+                }
+                return tomar(idx);
+            }
+            List<String> q = nomesDe(i);
+            return selecionar(q == null ? List.of() : q);
+        }
+
+        void guardar(Object i, Object v) {
+            if (!(i instanceof String nome)) {
+                throw new ErroDeTipo("para pôr uma coluna use tabela[\"nome\"] = valores (recebeu " + tipoDe(i)
+                        + " entre os colchetes)");
+            }
+            porColuna(nome, valoresColuna(this, v));
+        }
+    }
+
+    /** Uma coluna solta: valores com um nome. */
+    static final class Série implements Nativo {
+        final String nome;
+        final List<Object> vals;
+
+        Série(String nome, List<Object> vals) {
+            this.nome = nome;
+            this.vals = normalizarDados(vals);
+        }
+
+        public String tipoGandr() {
+            return "série";
+        }
+
+        @Override
+        public String toString() {
+            return renderizarSerie(this, false);
+        }
+
+        int posicao(long i) {
+            int k = vals.size();
+            long j = i < 0 ? i + k : i;
+            if (j < 0 || j >= k) {
+                throw foraDados(i, k, "a série", "valor");
+            }
+            return (int) j;
+        }
+
+        Object indice(Object i) {
+            i = numDados(i);
+            if (i instanceof Long k) {
+                return vals.get(posicao(k));
+            }
+            throw new ErroDeTipo("a posição numa série é um inteiro, mas recebeu " + tipoDe(i));
+        }
+    }
+
+    /** As linhas de uma tabela separadas pelos valores de algumas colunas. */
+    static final class Agrupamento implements Nativo {
+        final Tabela tab;
+        final List<String> chaves;
+        final List<List<Object>> chavesGrupo = new ArrayList<>();
+        final List<List<Integer>> linhasGrupo = new ArrayList<>();
+
+        Agrupamento(Tabela t, List<String> chaves) {
+            this.tab = t.copia();
+            this.chaves = chaves;
+            List<Integer> pos = new ArrayList<>();
+            for (String c : chaves) {
+                pos.add(t.pos(c));
+            }
+            Map<String, Integer> indice = new HashMap<>();
+            for (int i = 0; i < t.n; i++) {
+                List<Object> k = new ArrayList<>();
+                for (int p : pos) {
+                    k.add(t.cols.get(p).get(i));
+                }
+                String ck = chaveComposta(k);
+                Integer g = indice.get(ck);
+                if (g != null) {
+                    linhasGrupo.get(g).add(i);
+                } else {
+                    indice.put(ck, chavesGrupo.size());
+                    chavesGrupo.add(k);
+                    linhasGrupo.add(new ArrayList<>(List.of(i)));
+                }
+            }
+        }
+
+        public String tipoGandr() {
+            return "agrupamento";
+        }
+
+        @Override
+        public String toString() {
+            int g = chavesGrupo.size();
+            return "<agrupamento por " + String.join(", ", chaves) + ": " + g + " grupo" + (g == 1 ? "" : "s") + ">";
+        }
+
+        Tabela base() {
+            Tabela t = Tabela.comNomes(chaves);
+            for (List<Object> k : chavesGrupo) {
+                t.acrescentarLinha(k);
+            }
+            return t;
+        }
+
+        Tabela aplicar(List<Object[]> regras) {
+            Tabela r = base();
+            for (Object[] regra : regras) {
+                int c = (Integer) regra[0];
+                List<Object> vals = new ArrayList<>();
+                for (List<Integer> linhas : linhasGrupo) {
+                    List<Object> grupo = new ArrayList<>();
+                    for (int i : linhas) {
+                        grupo.add(tab.cols.get(c).get(i));
+                    }
+                    vals.add(agregarDados(regra[1], grupo));
+                }
+                r.porColuna((String) regra[2], vals);
+            }
+            return r.normalizarTodas();
+        }
+
+        Tabela emTodas(String nome, boolean soNumericas) {
+            List<Object[]> regras = new ArrayList<>();
+            for (int i = 0; i < tab.nomes.size(); i++) {
+                String n = tab.nomes.get(i);
+                if (chaves.contains(n)) {
+                    continue;
+                }
+                List<Object> c = tab.cols.get(i);
+                boolean entra = soNumericas ? numericaDados(c)
+                        : !tipoColuna(c).equals("qualquer") && c.stream().anyMatch(v -> v != null);
+                if (entra) {
+                    regras.add(new Object[] { i, nome, n });
+                }
+            }
+            return aplicar(regras);
+        }
+    }
+
+    record ColunaTexto(String cab, List<String> cels, boolean direita) {
+    }
+
+    /** Inteiros e reais pequenos do Java viram os do Gandr (long e double). */
+    static Object numDados(Object v) {
+        if (v instanceof Integer || v instanceof Short || v instanceof Byte) {
+            return ((Number) v).longValue();
+        }
+        if (v instanceof Float f) {
+            return (double) f;
+        }
+        return v;
+    }
+
+    /** Uma coluna que mistura inteiros e reais vira toda real. */
+    static List<Object> normalizarDados(List<Object> vals) {
+        List<Object> r = new ArrayList<>(vals.size());
+        boolean temReal = false;
+        boolean soNumeros = true;
+        for (Object v : vals) {
+            Object x = numDados(v);
+            r.add(x);
+            if (x instanceof Double) {
+                temReal = true;
+            } else if (x != null && !(x instanceof Long)) {
+                soNumeros = false;
+            }
+        }
+        if (temReal && soNumeros) {
+            r.replaceAll(x -> x instanceof Long l ? (Object) (double) l : x);
+        }
+        return r;
+    }
+
+    static String tipoColuna(List<Object> vals) {
+        String tipo = null;
+        for (Object v : vals) {
+            if (v == null) {
+                continue;
+            }
+            String t;
+            if (v instanceof Long || v instanceof Integer) {
+                t = "inteiro";
+            } else if (v instanceof Double) {
+                t = "real";
+            } else if (v instanceof String || v instanceof Character) {
+                t = "texto";
+            } else if (v instanceof Boolean) {
+                t = "lógico";
+            } else {
+                return "qualquer";
+            }
+            if (tipo == null || tipo.equals(t)) {
+                tipo = t;
+            } else if ((tipo.equals("inteiro") && t.equals("real")) || (tipo.equals("real") && t.equals("inteiro"))) {
+                tipo = "real";
+            } else {
+                return "qualquer";
+            }
+        }
+        return tipo == null ? "qualquer" : tipo;
+    }
+
+    static boolean numericaDados(List<Object> vals) {
+        String t = tipoColuna(vals);
+        return (t.equals("inteiro") || t.equals("real")) && vals.stream().anyMatch(v -> v != null);
+    }
+
+    /** Uma chave para comparar valores de grupos e junções (1 e 1.0 casam). */
+    static String chaveDados(Object v) {
+        v = numDados(v);
+        if (v == null) {
+            return "0";
+        }
+        if (v instanceof Long n) {
+            return "n" + n;
+        }
+        if (v instanceof Double r) {
+            if (r == Math.rint(r) && Math.abs(r) < 9e15) {
+                return "n" + (long) (double) r;
+            }
+            return "r" + Double.doubleToRawLongBits(r);
+        }
+        if (v instanceof String t) {
+            return "t" + t;
+        }
+        if (v instanceof Character c) {
+            return "t" + c;
+        }
+        if (v instanceof Boolean b) {
+            return "l" + b;
+        }
+        return "o" + exibir(v, true, new IdentityHashMap<>());
+    }
+
+    static String chaveComposta(List<Object> vs) {
+        StringBuilder s = new StringBuilder();
+        for (int i = 0; i < vs.size(); i++) {
+            if (i > 0) {
+                s.append('\u0001');
+            }
+            s.append(chaveDados(vs.get(i)));
+        }
+        return s.toString();
+    }
+
+    static ErroDeÍndice foraDados(long i, int n, String quem, String item) {
+        String faixa;
+        if (n == 0) {
+            faixa = quem + " está vazia";
+        } else if (n == 1) {
+            faixa = quem + " tem 1 " + item + " (posição 0)";
+        } else {
+            faixa = quem + " tem " + n + " " + item + (item.equals("valor") ? "es" : "s") + " (posições 0 a " + (n - 1)
+                    + ")";
+        }
+        return new ErroDeÍndice("posição " + i + " fora dos limites: " + faixa);
+    }
+
+    /** Os valores de um vetor, tupla, intervalo ou série (`null` se não for nenhum). */
+    static List<Object> valoresDe(Object v) {
+        if (v instanceof List<?> l) {
+            List<Object> r = new ArrayList<>(l.size());
+            for (Object x : l) {
+                r.add(numDados(x));
+            }
+            return r;
+        }
+        if (v instanceof Tupla t) {
+            List<Object> r = new ArrayList<>();
+            for (Object x : t.itens()) {
+                r.add(numDados(x));
+            }
+            return r;
+        }
+        if (v instanceof Intervalo f) {
+            List<Object> r = new ArrayList<>();
+            for (long x : f) {
+                r.add(x);
+            }
+            return r;
+        }
+        if (v instanceof Série s) {
+            return new ArrayList<>(s.vals);
+        }
+        return null;
+    }
+
+    static String nomeChave(Object k) {
+        return k instanceof String t ? t : texto(k);
+    }
+
+    /** Os campos de um registro: dicionário ou objeto (`null` se não for registro). */
+    static List<Map.Entry<String, Object>> camposDados(Object v) {
+        List<Map.Entry<String, Object>> r = new ArrayList<>();
+        if (v instanceof Map<?, ?> m) {
+            for (Map.Entry<?, ?> e : m.entrySet()) {
+                r.add(new AbstractMap.SimpleEntry<>(nomeChave(e.getKey()), numDados(e.getValue())));
+            }
+            return r;
+        }
+        if (v == null || v instanceof Nativo || v instanceof Tupla || v instanceof Collection<?>) {
+            return null;
+        }
+        Map<String, Object> c = camposDoObjeto(v);
+        if (c == null) {
+            return null;
+        }
+        for (Map.Entry<String, Object> e : c.entrySet()) {
+            r.add(new AbstractMap.SimpleEntry<>(e.getKey(), numDados(e.getValue())));
+        }
+        return r;
+    }
+
+    static Tabela deRegistros(List<Object> regs) {
+        Tabela t = new Tabela();
+        List<List<Map.Entry<String, Object>>> lidos = new ArrayList<>();
+        for (int i = 0; i < regs.size(); i++) {
+            Object r = regs.get(i);
+            List<Map.Entry<String, Object>> c = camposDados(r);
+            if (c == null) {
+                throw new Erro("o elemento " + i + " é " + tipoDe(r)
+                        + ", mas os outros são registros (dicionários ou objetos)");
+            }
+            for (Map.Entry<String, Object> e : c) {
+                if (t.posicao(e.getKey()) < 0) {
+                    t.nomes.add(e.getKey());
+                    t.cols.add(new ArrayList<>());
+                }
+            }
+            lidos.add(c);
+        }
+        for (List<Map.Entry<String, Object>> c : lidos) {
+            List<Object> linha = new ArrayList<>(Collections.nCopies(t.nomes.size(), null));
+            for (Map.Entry<String, Object> e : c) {
+                linha.set(t.posicao(e.getKey()), e.getValue());
+            }
+            t.acrescentarLinha(linha);
+        }
+        return t.normalizarTodas();
+    }
+
+    static Tabela deLinhas(List<Object> linhas, List<String> nomes) {
+        List<Object> primeira = valoresDe(linhas.get(0));
+        int largura = primeira == null ? 0 : primeira.size();
+        if (nomes == null) {
+            nomes = new ArrayList<>();
+            for (int i = 0; i < largura; i++) {
+                nomes.add(String.valueOf(i));
+            }
+        }
+        Tabela t = Tabela.comNomes(nomes);
+        for (int i = 0; i < linhas.size(); i++) {
+            Object l = linhas.get(i);
+            if (!(l instanceof List<?> || l instanceof Tupla)) {
+                throw new Erro("a linha " + i + " é " + tipoDe(l) + ", mas a primeira é um vetor");
+            }
+            List<Object> vals = valoresDe(l);
+            if (vals.size() != t.nomes.size()) {
+                throw new Erro("a linha " + i + " tem " + vals.size() + " valores, mas a tabela tem " + t.nomes.size()
+                        + " colunas");
+            }
+            t.acrescentarLinha(vals);
+        }
+        return t.normalizarTodas();
+    }
+
+    static Tabela deColunas(Map<?, ?> d) {
+        Integer n = null;
+        for (Object v : d.values()) {
+            List<Object> vals = valoresDe(v);
+            if (vals != null) {
+                if (n == null) {
+                    n = vals.size();
+                } else if (n != vals.size()) {
+                    throw new Erro("as colunas têm tamanhos diferentes: " + n + " e " + vals.size());
+                }
+            }
+        }
+        int k = n == null ? 1 : n;
+        Tabela t = new Tabela();
+        t.n = k;
+        for (Map.Entry<?, ?> e : d.entrySet()) {
+            List<Object> vals = valoresDe(e.getValue());
+            if (vals == null) {
+                vals = new ArrayList<>(Collections.nCopies(k, numDados(e.getValue())));
+            }
+            t.nomes.add(nomeChave(e.getKey()));
+            t.cols.add(normalizarDados(vals));
+        }
+        return t;
+    }
+
+    static List<String> nomesDe(Object v) {
+        if (v == null) {
+            return null;
+        }
+        if (v instanceof String t) {
+            return new ArrayList<>(List.of(t));
+        }
+        List<Object> vals = valoresDe(v);
+        if (vals == null) {
+            throw new ErroDeTipo("esperava o nome de uma coluna ou um vetor de nomes, mas recebeu " + tipoDe(v));
+        }
+        List<String> r = new ArrayList<>();
+        for (Object x : vals) {
+            if (!(x instanceof String t)) {
+                throw new ErroDeTipo("os nomes de colunas precisam ser textos, mas recebeu " + tipoDe(x));
+            }
+            r.add(t);
+        }
+        return r;
+    }
+
+    static Tabela tabDe(Object origem, List<String> nomes) {
+        Tabela t;
+        if (origem == null) {
+            return Tabela.comNomes(nomes == null ? List.of() : nomes);
+        } else if (origem instanceof Map<?, ?> d) {
+            t = deColunas(d);
+        } else if (origem instanceof List<?> l) {
+            List<Object> itens = new ArrayList<>(l);
+            if (itens.isEmpty()) {
+                return Tabela.comNomes(nomes == null ? List.of() : nomes);
+            }
+            if (itens.get(0) instanceof List<?> || itens.get(0) instanceof Tupla) {
+                return deLinhas(itens, nomes);
+            }
+            t = deRegistros(itens);
+        } else if (origem instanceof Tabela o) {
+            t = o.copia();
+        } else if (origem instanceof Série s) {
+            t = new Tabela();
+            t.porColuna(s.nome.isEmpty() ? "valores" : s.nome, new ArrayList<>(s.vals));
+        } else {
+            throw new Erro("não sei fazer uma tabela de " + tipoDe(origem));
+        }
+        return nomes == null ? t : t.selecionar(nomes);
+    }
+
+    /** Uma célula de CSV: vazia vira nulo, números viram números, verdadeiro e falso viram lógicos. */
+    static Object celulaDados(String s) {
+        String t = apara(s);
+        if (t.isEmpty()) {
+            return null;
+        }
+        Object n = numeroFmt(t);
+        if (n != null) {
+            return n;
+        }
+        if (t.equals("verdadeiro")) {
+            return true;
+        }
+        if (t.equals("falso")) {
+            return false;
+        }
+        return s;
+    }
+
+    static Tabela deCsvDados(String texto, String sep) {
+        List<List<String>> linhas = new ArrayList<>(lerCsvFmt(texto, sep));
+        while (!linhas.isEmpty() && linhas.get(linhas.size() - 1).size() == 1
+                && linhas.get(linhas.size() - 1).get(0).isEmpty()) {
+            linhas.remove(linhas.size() - 1);
+        }
+        if (linhas.isEmpty()) {
+            return new Tabela();
+        }
+        Tabela tab = Tabela.comNomes(linhas.remove(0));
+        for (int i = 0; i < linhas.size(); i++) {
+            List<String> l = linhas.get(i);
+            if (l.size() == 1 && l.get(0).isEmpty()) {
+                continue;
+            }
+            if (l.size() > tab.nomes.size()) {
+                throw new Erro("a linha " + (i + 2) + " do CSV tem " + l.size() + " células, mas o cabeçalho tem "
+                        + tab.nomes.size());
+            }
+            List<Object> vals = new ArrayList<>();
+            for (String c : l) {
+                vals.add(celulaDados(c));
+            }
+            while (vals.size() < tab.nomes.size()) {
+                vals.add(null);
+            }
+            tab.acrescentarLinha(vals);
+        }
+        return tab.normalizarTodas();
+    }
+
+    static String paraCsvDados(Tabela t, String sep) {
+        StringBuilder s = new StringBuilder();
+        List<String> cab = new ArrayList<>();
+        for (String n : t.nomes) {
+            cab.add(celulaCsv(n, sep));
+        }
+        s.append(String.join(sep, cab)).append('\n');
+        for (int i = 0; i < t.n; i++) {
+            List<String> cel = new ArrayList<>();
+            for (List<Object> c : t.cols) {
+                cel.add(celulaCsv(c.get(i), sep));
+            }
+            s.append(String.join(sep, cel)).append('\n');
+        }
+        return s.toString();
+    }
+
+    static String paraJsonDados(Tabela t) {
+        List<Object> linhas = new ArrayList<>();
+        for (int i = 0; i < t.n; i++) {
+            linhas.add(t.linha(i));
+        }
+        return formatos_json(linhas, 2L);
+    }
+
+    static Tabela deJsonDados(String texto) {
+        Object v = formatos_lerJson(texto);
+        if (v instanceof List<?> || v instanceof Map<?, ?>) {
+            return tabDe(v, null);
+        }
+        throw new Erro("o JSON tem " + tipoDe(v)
+                + ", mas a tabela precisa de uma lista de objetos ou de um objeto de colunas");
+    }
+
+    // exibição
+
+    static boolean faixaNormal(double r) {
+        return Double.isFinite(r) && Math.abs(r) < 1e15 && (r == 0.0 || Math.abs(r) >= 1e-6);
+    }
+
+    static String casasFixas(double r, int casas) {
+        return new BigDecimal(r).setScale(casas, RoundingMode.HALF_EVEN).toPlainString();
+    }
+
+    static int casasColuna(List<Object> vals) {
+        int casas = 1;
+        for (Object v : vals) {
+            if (v instanceof Double r && faixaNormal(r)) {
+                String s = casasFixas(r, 6);
+                int fim = s.length();
+                while (fim > 0 && s.charAt(fim - 1) == '0') {
+                    fim--;
+                }
+                s = s.substring(0, fim);
+                int p = s.indexOf('.');
+                casas = Math.max(casas, p < 0 ? 0 : s.length() - p - 1);
+            }
+        }
+        return casas;
+    }
+
+    static String textoCelula(Object v, int casas) {
+        if (v == null) {
+            return "nulo";
+        }
+        if (v instanceof Double r) {
+            if (!faixaNormal(r)) {
+                return texto((double) r);
+            }
+            String s = casasFixas(r, casas);
+            if (s.startsWith("-") && s.substring(1).chars().allMatch(c -> c == '0' || c == '.')) {
+                return s.substring(1);
+            }
+            return s;
+        }
+        return texto(v);
+    }
+
+    static int larguraDados(String s) {
+        return s.codePointCount(0, s.length());
+    }
+
+    static String alinhar(List<ColunaTexto> colunas) {
+        List<Integer> larguras = new ArrayList<>();
+        for (ColunaTexto c : colunas) {
+            int l = larguraDados(c.cab());
+            for (String s : c.cels()) {
+                l = Math.max(l, larguraDados(s));
+            }
+            larguras.add(l);
+        }
+        int n = colunas.isEmpty() ? 0 : colunas.get(0).cels().size();
+        List<String> linhas = new ArrayList<>();
+        for (int i = -1; i < n; i++) {
+            List<String> cels = new ArrayList<>();
+            for (int c = 0; c < colunas.size(); c++) {
+                ColunaTexto col = colunas.get(c);
+                String s = i < 0 ? col.cab() : col.cels().get(i);
+                String pad = " ".repeat(Math.max(0, larguras.get(c) - larguraDados(s)));
+                cels.add(col.direita() ? pad + s : s + pad);
+            }
+            linhas.add(aparaFim(String.join("  ", cels)));
+        }
+        return String.join("\n", linhas);
+    }
+
+    /** As posições a mostrar: todas, ou o começo e o fim (-1 é a linha "..."). */
+    static List<Integer> posicoesDados(int n, boolean inteira) {
+        List<Integer> r = new ArrayList<>();
+        if (inteira || n <= 20) {
+            for (int i = 0; i < n; i++) {
+                r.add(i);
+            }
+        } else {
+            for (int i = 0; i < 5; i++) {
+                r.add(i);
+            }
+            r.add(-1);
+            for (int i = n - 5; i < n; i++) {
+                r.add(i);
+            }
+        }
+        return r;
+    }
+
+    static String renderizarTab(Tabela t, boolean inteira) {
+        if (t.nomes.isEmpty()) {
+            return "tabela vazia (" + t.n + " linhas, nenhuma coluna)";
+        }
+        List<Integer> pos = posicoesDados(t.n, inteira);
+        List<ColunaTexto> colunas = new ArrayList<>();
+        List<String> idx = new ArrayList<>();
+        for (int p : pos) {
+            idx.add(p < 0 ? "..." : String.valueOf(p));
+        }
+        colunas.add(new ColunaTexto("", idx, true));
+        for (int c = 0; c < t.nomes.size(); c++) {
+            List<Object> col = t.cols.get(c);
+            int casas = casasColuna(col);
+            List<String> cels = new ArrayList<>();
+            for (int p : pos) {
+                cels.add(p < 0 ? "..." : textoCelula(col.get(p), casas));
+            }
+            String tipo = tipoColuna(col);
+            colunas.add(new ColunaTexto(t.nomes.get(c), cels, tipo.equals("inteiro") || tipo.equals("real")));
+        }
+        String s = alinhar(colunas);
+        if (t.n == 0) {
+            s += "\n(nenhuma linha)";
+        } else if (pos.size() < t.n) {
+            s += "\n[" + t.n + " linhas x " + t.nomes.size() + " colunas]";
+        }
+        return s;
+    }
+
+    static String renderizarSerie(Série s, boolean inteira) {
+        List<Integer> pos = posicoesDados(s.vals.size(), inteira);
+        int casas = casasColuna(s.vals);
+        String tipo = tipoColuna(s.vals);
+        List<String> idx = new ArrayList<>();
+        List<String> cels = new ArrayList<>();
+        for (int p : pos) {
+            idx.add(p < 0 ? "..." : String.valueOf(p));
+            cels.add(p < 0 ? "..." : textoCelula(s.vals.get(p), casas));
+        }
+        String corpo = alinhar(List.of(new ColunaTexto("", idx, true),
+                new ColunaTexto("", cels, tipo.equals("inteiro") || tipo.equals("real"))));
+        int q = corpo.indexOf('\n');
+        corpo = q < 0 ? "" : corpo.substring(q + 1);
+        List<String> rodape = new ArrayList<>();
+        if (!s.nome.isEmpty()) {
+            rodape.add("nome: " + s.nome);
+        }
+        if (pos.size() < s.vals.size() || s.vals.isEmpty()) {
+            rodape.add("tamanho: " + s.vals.size());
+        }
+        rodape.add("tipo: " + tipo);
+        return corpo.isEmpty() ? String.join(", ", rodape) : corpo + "\n" + String.join(", ", rodape);
+    }
+
+    // estatística
+
+    static List<Double> numerosDados(List<Object> vals, String oQue) {
+        List<Double> r = new ArrayList<>();
+        for (Object v : vals) {
+            if (v == null) {
+                continue;
+            }
+            if (v instanceof Long l) {
+                r.add((double) l);
+            } else if (v instanceof Double d) {
+                r.add(d);
+            } else {
+                throw new ErroDeTipo(oQue + " precisa de números, mas achou " + tipoDe(v));
+            }
+        }
+        return r;
+    }
+
+    static Double mediaDados(List<Double> x) {
+        if (x.isEmpty()) {
+            return null;
+        }
+        double s = 0;
+        for (double v : x) {
+            s += v;
+        }
+        return s / x.size();
+    }
+
+    static Double varianciaDados(List<Double> x) {
+        if (x.size() < 2) {
+            return null;
+        }
+        double m = mediaDados(x);
+        double s = 0;
+        for (double v : x) {
+            s += (v - m) * (v - m);
+        }
+        return s / (x.size() - 1);
+    }
+
+    static Double desvioDados(List<Double> x) {
+        Double v = varianciaDados(x);
+        return v == null ? null : Math.sqrt(v);
+    }
+
+    /** Quantil com interpolação linear (o mesmo do pandas e do numpy). */
+    static Double quantilDados(List<Double> x, double q) {
+        if (x.isEmpty()) {
+            return null;
+        }
+        List<Double> v = new ArrayList<>(x);
+        v.sort(Double::compare);
+        double p = q * (v.size() - 1);
+        int i = (int) Math.floor(p);
+        double f = p - Math.floor(p);
+        return i + 1 < v.size() ? v.get(i) + (v.get(i + 1) - v.get(i)) * f : v.get(i);
+    }
+
+    static Object extremoDados(List<Object> vals, boolean maior) {
+        Object melhor = null;
+        for (Object v : vals) {
+            if (v == null) {
+                continue;
+            }
+            if (melhor == null) {
+                melhor = v;
+            } else {
+                int o = comparar(v, melhor);
+                if ((maior && o > 0) || (!maior && o < 0)) {
+                    melhor = v;
+                }
+            }
+        }
+        return melhor;
+    }
+
+    static Object somarDados(List<Object> itens) {
+        long n = 0;
+        double r = 0;
+        boolean real = false;
+        for (Object x : itens) {
+            if (x instanceof Long l) {
+                if (real) {
+                    r += l;
+                } else {
+                    n = Math.addExact(n, l);
+                }
+            } else if (x instanceof Double d) {
+                if (!real) {
+                    real = true;
+                    r = n;
+                }
+                r += d;
+            } else {
+                throw new ErroDeTipo("somar precisa de números, mas recebeu " + tipoDe(x));
+            }
+        }
+        return real ? (Object) r : (Object) n;
+    }
+
+    static List<Object> presentes(List<Object> vals) {
+        List<Object> r = new ArrayList<>();
+        for (Object v : vals) {
+            if (v != null) {
+                r.add(v);
+            }
+        }
+        return r;
+    }
+
+    /** Aplica uma agregação (pelo nome, ou uma função que recebe o vetor). */
+    static Object agregarDados(Object regra, List<Object> vals) {
+        if (!(regra instanceof String nome)) {
+            return numDados(chamarValor(regra, new ArrayList<>(vals)));
+        }
+        List<Object> pres = presentes(vals);
+        switch (texto_semAcentos(nome).toLowerCase(Locale.ROOT)) {
+            case "soma":
+                return somarDados(pres);
+            case "media":
+                return mediaDados(numerosDados(vals, "a média"));
+            case "mediana":
+                return quantilDados(numerosDados(vals, "a mediana"), 0.5);
+            case "minimo":
+                return extremoDados(vals, false);
+            case "maximo":
+                return extremoDados(vals, true);
+            case "contagem":
+                return (long) pres.size();
+            case "desviopadrao":
+                return desvioDados(numerosDados(vals, "o desvio padrão"));
+            case "variancia":
+                return varianciaDados(numerosDados(vals, "a variância"));
+            case "primeiro":
+                return pres.isEmpty() ? null : pres.get(0);
+            case "ultimo":
+                return pres.isEmpty() ? null : pres.get(pres.size() - 1);
+            default:
+                throw new Erro("não conheço a agregação \"" + nome + "\"");
+        }
+    }
+
+    static String nomeRegra(Object regra) {
+        return regra instanceof String t ? t : "função";
+    }
+
+    static boolean ehFuncaoDados(Object v) {
+        if (v == null) {
+            return false;
+        }
+        if (v instanceof Function<?, ?> || v instanceof Supplier<?> || v instanceof BiFunction<?, ?, ?>
+                || v instanceof Consumer<?> || v instanceof Runnable) {
+            return true;
+        }
+        Class<?> c = v.getClass();
+        return c.isSynthetic() || c.getName().contains("$$Lambda");
+    }
+
+    static boolean chamarLogico(Object f, Object x) {
+        Object r = chamarValor(f, x);
+        if (r instanceof Boolean b) {
+            return b;
+        }
+        throw new ErroDeTipo("a função precisa devolver um lógico, mas devolveu " + tipoDe(r));
+    }
+
+    static List<Object> valoresColuna(Tabela t, Object v) {
+        List<Object> vals = valoresDe(v);
+        if (vals != null) {
+            if (!t.nomes.isEmpty() && vals.size() != t.n) {
+                throw new Erro("a coluna nova tem " + vals.size() + " valores, mas a tabela tem " + t.n + " linhas");
+            }
+            return vals;
+        }
+        return new ArrayList<>(Collections.nCopies(Math.max(t.n, t.nomes.isEmpty() ? 1 : 0), numDados(v)));
+    }
+
+    static int nOpcional(Object[] a, int i, long padrao) {
+        Object x = argumento(a, i);
+        long n = x == null ? padrao : inteiroArg(x);
+        return (int) Math.max(0, n);
+    }
+
+    static Tabela tabArg(Object v) {
+        if (v instanceof Tabela t) {
+            return t;
+        }
+        throw new ErroDeTipo("esperava tabela, mas recebeu " + tipoDe(v));
+    }
+
+    static List<Integer> faixaIdx(int a, int b) {
+        List<Integer> r = new ArrayList<>();
+        for (int i = a; i < b; i++) {
+            r.add(i);
+        }
+        return r;
+    }
+
+    static List<Object> ordenarDados(List<Object> vals, Comparator<Object> cmp) {
+        List<Object> r = new ArrayList<>(vals);
+        r.sort(cmp);
+        return r;
+    }
+
+    /** Compara pondo os ausentes sempre no fim. */
+    static int compararAusentes(Object a, Object b, boolean dec) {
+        if (a == null && b == null) {
+            return 0;
+        }
+        if (a == null) {
+            return 1;
+        }
+        if (b == null) {
+            return -1;
+        }
+        int o = comparar(a, b);
+        return dec ? -o : o;
+    }
+
+    // funções do módulo
+
+    public static Tabela dados_tabela(Object... a) {
+        return tabDe(argumento(a, 0), nomesDe(argumento(a, 1)));
+    }
+
+    public static Série dados_série(Object... a) {
+        Object v = argumento(a, 0);
+        List<Object> vals = valoresDe(v);
+        if (vals == null) {
+            throw new ErroDeTipo("a série precisa de um vetor de valores, mas recebeu " + tipoDe(v));
+        }
+        String nome;
+        if (argumento(a, 1) != null) {
+            nome = textoArg(a[1]);
+        } else {
+            nome = v instanceof Série s ? s.nome : "";
+        }
+        return new Série(nome, vals);
+    }
+
+    public static Tabela dados_lerCsv(Object... a) {
+        return deCsvDados(lerArquivo(textoArg(argumento(a, 0))), separadorFmt(a, 1));
+    }
+
+    public static Tabela dados_deCsv(Object... a) {
+        return deCsvDados(textoArg(argumento(a, 0)), separadorFmt(a, 1));
+    }
+
+    public static Tabela dados_lerJson(Object... a) {
+        return deJsonDados(lerArquivo(textoArg(argumento(a, 0))));
+    }
+
+    public static Tabela dados_deJson(Object... a) {
+        return deJsonDados(textoArg(argumento(a, 0)));
+    }
+
+    public static Tabela dados_concatenar(Object... a) {
+        Object x = argumento(a, 0);
+        if (!(x instanceof List<?> lista)) {
+            throw new ErroDeTipo("esperava vetor, mas recebeu " + tipoDe(x));
+        }
+        Tabela r = new Tabela();
+        for (int i = 0; i < lista.size(); i++) {
+            if (!(lista.get(i) instanceof Tabela t)) {
+                throw new ErroDeTipo("o elemento " + i + " é " + tipoDe(lista.get(i)) + ", mas concatenar junta tabelas");
+            }
+            for (String n : t.nomes) {
+                if (r.posicao(n) < 0) {
+                    r.nomes.add(n);
+                    r.cols.add(new ArrayList<>(Collections.nCopies(r.n, null)));
+                }
+            }
+            for (int k = 0; k < t.n; k++) {
+                List<Object> linha = new ArrayList<>();
+                for (String n : r.nomes) {
+                    int p = t.posicao(n);
+                    linha.add(p < 0 ? null : t.cols.get(p).get(k));
+                }
+                r.acrescentarLinha(linha);
+            }
+        }
+        return r.normalizarTodas();
+    }
+
+    // métodos da tabela
+
+    public static Tupla tabela_formato(Object t, Object... a) {
+        Tabela x = tabArg(t);
+        return tupla((long) x.n, (long) x.nomes.size());
+    }
+
+    public static Tupla tabela_forma(Object t, Object... a) {
+        return tabela_formato(t, a);
+    }
+
+    public static long tabela_tamanho(Object t, Object... a) {
+        return tabArg(t).n;
+    }
+
+    public static List<String> tabela_colunas(Object t, Object... a) {
+        return new ArrayList<>(tabArg(t).nomes);
+    }
+
+    public static Map<String, Object> tabela_tipos(Object t, Object... a) {
+        Tabela x = tabArg(t);
+        Map<String, Object> d = new LinkedHashMap<>();
+        for (int c = 0; c < x.nomes.size(); c++) {
+            d.put(x.nomes.get(c), tipoColuna(x.cols.get(c)));
+        }
+        return d;
+    }
+
+    public static String tabela_info(Object t, Object... a) {
+        Tabela x = tabArg(t);
+        List<String> tipos = new ArrayList<>();
+        List<String> cheios = new ArrayList<>();
+        for (List<Object> c : x.cols) {
+            tipos.add(tipoColuna(c));
+            cheios.add(String.valueOf(presentes(c).size()));
+        }
+        int k = x.nomes.size();
+        return "tabela com " + x.n + " linha" + (x.n == 1 ? "" : "s") + " e " + k + " coluna" + (k == 1 ? "" : "s")
+                + "\n" + alinhar(List.of(new ColunaTexto("coluna", x.nomes, false), new ColunaTexto("tipo", tipos, false),
+                        new ColunaTexto("não ausentes", cheios, true)));
+    }
+
+    public static Tabela tabela_cabeça(Object t, Object... a) {
+        Tabela x = tabArg(t);
+        return x.tomar(faixaIdx(0, Math.min(x.n, nOpcional(a, 0, 5))));
+    }
+
+    public static Tabela tabela_cauda(Object t, Object... a) {
+        Tabela x = tabArg(t);
+        return x.tomar(faixaIdx(Math.max(0, x.n - nOpcional(a, 0, 5)), x.n));
+    }
+
+    public static Série tabela_coluna(Object t, Object... a) {
+        Tabela x = tabArg(t);
+        String n = textoArg(argumento(a, 0));
+        return new Série(n, x.cols.get(x.pos(n)));
+    }
+
+    public static Série tabela_obter(Object t, Object... a) {
+        return tabela_coluna(t, a);
+    }
+
+    public static Map<String, Object> tabela_linha(Object t, Object... a) {
+        Tabela x = tabArg(t);
+        return x.linha(x.posicaoLinha(inteiroArg(argumento(a, 0))));
+    }
+
+    public static Map<String, Object> tabela_obterLinha(Object t, Object... a) {
+        return tabela_linha(t, a);
+    }
+
+    public static List<Object> tabela_registros(Object t, Object... a) {
+        Tabela x = tabArg(t);
+        List<Object> r = new ArrayList<>();
+        for (int i = 0; i < x.n; i++) {
+            r.add(x.linha(i));
+        }
+        return r;
+    }
+
+    public static Map<String, Object> tabela_paraDicionário(Object t, Object... a) {
+        Tabela x = tabArg(t);
+        Map<String, Object> d = new LinkedHashMap<>();
+        for (int c = 0; c < x.nomes.size(); c++) {
+            d.put(x.nomes.get(c), new ArrayList<>(x.cols.get(c)));
+        }
+        return d;
+    }
+
+    public static Tabela tabela_selecionar(Object t, Object... a) {
+        List<String> n = nomesDe(argumento(a, 0));
+        return tabArg(t).selecionar(n == null ? List.of() : n);
+    }
+
+    public static Tabela tabela_fatiar(Object t, Object... a) {
+        Tabela x = tabArg(t);
+        long n = x.n;
+        long ini = inteiroArg(argumento(a, 0));
+        Object f = argumento(a, 1);
+        ini = ini < 0 ? ini + n : ini;
+        long ia = Math.max(0, Math.min(n, ini));
+        long ib = n;
+        if (f != null) {
+            long fim = inteiroArg(f);
+            fim = fim < 0 ? fim + n : fim;
+            ib = Math.max(0, Math.min(n, fim));
+        }
+        if (ia > ib) {
+            ib = ia;
+        }
+        return x.tomar(faixaIdx((int) ia, (int) ib));
+    }
+
+    public static Tabela tabela_filtrar(Object t, Object... a) {
+        Tabela x = tabArg(t).copia();
+        Object f = argumento(a, 0);
+        List<Integer> idx = new ArrayList<>();
+        for (int i = 0; i < x.n; i++) {
+            if (chamarLogico(f, x.linha(i))) {
+                idx.add(i);
+            }
+        }
+        return x.tomar(idx);
+    }
+
+    public static Tabela tabela_ordenar(Object t, Object... a) {
+        List<String> nomes = nomesDe(argumento(a, 0));
+        if (nomes == null) {
+            nomes = List.of();
+        }
+        Object d = argumento(a, 1);
+        boolean[] dec = new boolean[nomes.size()];
+        if (d instanceof Boolean b) {
+            Arrays.fill(dec, b);
+        } else if (d != null) {
+            List<Object> vals = valoresDe(d);
+            if (vals == null || vals.size() != nomes.size() || !vals.stream().allMatch(v -> v instanceof Boolean)) {
+                throw new ErroDeTipo("decrescente precisa ser um lógico ou um vetor com " + nomes.size()
+                        + " lógicos (um por coluna)");
+            }
+            for (int k = 0; k < dec.length; k++) {
+                dec[k] = (Boolean) vals.get(k);
+            }
+        }
+        Tabela x = tabArg(t);
+        List<Integer> pos = new ArrayList<>();
+        for (String n : nomes) {
+            pos.add(x.pos(n));
+        }
+        List<Integer> idx = faixaIdx(0, x.n);
+        idx.sort((i, j) -> {
+            for (int k = 0; k < pos.size(); k++) {
+                List<Object> c = x.cols.get(pos.get(k));
+                int o = compararAusentes(c.get(i), c.get(j), dec[k]);
+                if (o != 0) {
+                    return o;
+                }
+            }
+            return 0;
+        });
+        return x.tomar(idx);
+    }
+
+    public static Agrupamento tabela_agrupar(Object t, Object... a) {
+        List<String> nomes = nomesDe(argumento(a, 0));
+        return new Agrupamento(tabArg(t), nomes == null ? List.of() : nomes);
+    }
+
+    public static Tabela tabela_juntar(Object t, Object... a) {
+        Tabela e = tabArg(t);
+        Tabela o = tabArg(argumento(a, 0));
+        List<String> chaves = nomesDe(argumento(a, 1));
+        if (chaves == null) {
+            chaves = List.of();
+        }
+        String como = argumento(a, 2) == null ? "interna" : textoArg(a[2]);
+        List<Integer> pe = new ArrayList<>();
+        List<Integer> pd = new ArrayList<>();
+        for (String c : chaves) {
+            pe.add(e.pos(c));
+        }
+        for (String c : chaves) {
+            pd.add(o.pos(c));
+        }
+        boolean manterEsq;
+        boolean manterDir;
+        switch (texto_semAcentos(como).toLowerCase(Locale.ROOT)) {
+            case "interna", "inner" -> {
+                manterEsq = false;
+                manterDir = false;
+            }
+            case "esquerda", "left" -> {
+                manterEsq = true;
+                manterDir = false;
+            }
+            case "direita", "right" -> {
+                manterEsq = false;
+                manterDir = true;
+            }
+            case "externa", "outer" -> {
+                manterEsq = true;
+                manterDir = true;
+            }
+            default -> throw new Erro("não conheço a junção \"" + como + "\"");
+        }
+        Map<String, List<Integer>> indice = new HashMap<>();
+        for (int j = 0; j < o.n; j++) {
+            String k = chaveLinhaDados(o, pd, j);
+            if (k != null) {
+                indice.computeIfAbsent(k, z -> new ArrayList<>()).add(j);
+            }
+        }
+        List<Integer> restoE = new ArrayList<>();
+        for (int i = 0; i < e.nomes.size(); i++) {
+            if (!pe.contains(i)) {
+                restoE.add(i);
+            }
+        }
+        List<Integer> restoD = new ArrayList<>();
+        for (int i = 0; i < o.nomes.size(); i++) {
+            if (!pd.contains(i)) {
+                restoD.add(i);
+            }
+        }
+        List<String> nomes = new ArrayList<>(chaves);
+        for (int i : restoE) {
+            String n = e.nomes.get(i);
+            nomes.add(o.posicao(n) >= 0 && !chaves.contains(n) ? n + "_x" : n);
+        }
+        for (int i : restoD) {
+            String n = o.nomes.get(i);
+            nomes.add(e.posicao(n) >= 0 && !chaves.contains(n) ? n + "_y" : n);
+        }
+        Tabela r = Tabela.comNomes(nomes);
+        boolean[] usadas = new boolean[o.n];
+        for (int i = 0; i < e.n; i++) {
+            String k = chaveLinhaDados(e, pe, i);
+            List<Integer> js = k == null ? null : indice.get(k);
+            if (js != null) {
+                for (int j : js) {
+                    usadas[j] = true;
+                    r.acrescentarLinha(montarJuncao(e, o, pe, pd, restoE, restoD, i, j));
+                }
+            } else if (manterEsq) {
+                r.acrescentarLinha(montarJuncao(e, o, pe, pd, restoE, restoD, i, -1));
+            }
+        }
+        if (manterDir) {
+            for (int j = 0; j < o.n; j++) {
+                if (!usadas[j]) {
+                    r.acrescentarLinha(montarJuncao(e, o, pe, pd, restoE, restoD, -1, j));
+                }
+            }
+        }
+        return r.normalizarTodas();
+    }
+
+    static String chaveLinhaDados(Tabela t, List<Integer> pos, int i) {
+        List<Object> k = new ArrayList<>();
+        for (int p : pos) {
+            Object v = t.cols.get(p).get(i);
+            if (v == null) {
+                return null;
+            }
+            k.add(v);
+        }
+        return chaveComposta(k);
+    }
+
+    static List<Object> montarJuncao(Tabela e, Tabela o, List<Integer> pe, List<Integer> pd, List<Integer> restoE,
+            List<Integer> restoD, int i, int j) {
+        List<Object> l = new ArrayList<>();
+        for (int k = 0; k < pe.size(); k++) {
+            l.add(i >= 0 ? e.cols.get(pe.get(k)).get(i) : j >= 0 ? o.cols.get(pd.get(k)).get(j) : null);
+        }
+        for (int c : restoE) {
+            l.add(i >= 0 ? e.cols.get(c).get(i) : null);
+        }
+        for (int c : restoD) {
+            l.add(j >= 0 ? o.cols.get(c).get(j) : null);
+        }
+        return l;
+    }
+
+    public static Tabela tabela_novaColuna(Object t, Object... a) {
+        String nome = textoArg(argumento(a, 0));
+        Object v = argumento(a, 1);
+        Tabela x = tabArg(t).copia();
+        List<Object> vals;
+        if (ehFuncaoDados(v)) {
+            vals = new ArrayList<>();
+            for (int i = 0; i < x.n; i++) {
+                vals.add(chamarValor(v, x.linha(i)));
+            }
+        } else {
+            vals = valoresColuna(x, v);
+        }
+        x.porColuna(nome, vals);
+        return x;
+    }
+
+    public static Tabela tabela_removerColunas(Object t, Object... a) {
+        Tabela x = tabArg(t);
+        List<String> nomes = nomesDe(argumento(a, 0));
+        if (nomes == null) {
+            nomes = List.of();
+        }
+        for (String n : nomes) {
+            x.pos(n);
+        }
+        List<String> ficam = new ArrayList<>();
+        for (String n : x.nomes) {
+            if (!nomes.contains(n)) {
+                ficam.add(n);
+            }
+        }
+        return x.selecionar(ficam);
+    }
+
+    public static Tabela tabela_renomear(Object t, Object... a) {
+        Tabela x = tabArg(t);
+        Object d = argumento(a, 0);
+        if (!(d instanceof Map<?, ?> m)) {
+            throw new ErroDeTipo("esperava dicionário, mas recebeu " + tipoDe(d));
+        }
+        Tabela r = x.copia();
+        for (Map.Entry<?, ?> e : m.entrySet()) {
+            r.nomes.set(x.pos(nomeChave(e.getKey())), nomeChave(e.getValue()));
+        }
+        return r;
+    }
+
+    public static Map<String, Object> tabela_contarAusentes(Object t, Object... a) {
+        Tabela x = tabArg(t);
+        Map<String, Object> d = new LinkedHashMap<>();
+        for (int c = 0; c < x.nomes.size(); c++) {
+            d.put(x.nomes.get(c), (long) (x.n - presentes(x.cols.get(c)).size()));
+        }
+        return d;
+    }
+
+    public static Tabela tabela_removerAusentes(Object t, Object... a) {
+        Tabela x = tabArg(t);
+        List<String> nomes = nomesDe(argumento(a, 0));
+        List<Integer> pos = new ArrayList<>();
+        if (nomes == null) {
+            pos = faixaIdx(0, x.nomes.size());
+        } else {
+            for (String n : nomes) {
+                pos.add(x.pos(n));
+            }
+        }
+        List<Integer> idx = new ArrayList<>();
+        for (int i = 0; i < x.n; i++) {
+            boolean falta = false;
+            for (int p : pos) {
+                falta |= x.cols.get(p).get(i) == null;
+            }
+            if (!falta) {
+                idx.add(i);
+            }
+        }
+        return x.tomar(idx);
+    }
+
+    public static Tabela tabela_preencherAusentes(Object t, Object... a) {
+        Tabela x = tabArg(t);
+        Object v = numDados(argumento(a, 0));
+        Tabela r = x.copia();
+        if (v instanceof Map<?, ?> m) {
+            for (Map.Entry<?, ?> e : m.entrySet()) {
+                List<Object> c = r.cols.get(x.pos(nomeChave(e.getKey())));
+                Object novo = numDados(e.getValue());
+                c.replaceAll(z -> z == null ? novo : z);
+            }
+        } else {
+            for (List<Object> c : r.cols) {
+                c.replaceAll(z -> z == null ? v : z);
+            }
+        }
+        return r.normalizarTodas();
+    }
+
+    public static Tabela tabela_descrever(Object t, Object... a) {
+        Tabela x = tabArg(t);
+        List<Integer> numericas = new ArrayList<>();
+        for (int i = 0; i < x.nomes.size(); i++) {
+            if (numericaDados(x.cols.get(i))) {
+                numericas.add(i);
+            }
+        }
+        Tabela r = new Tabela();
+        if (numericas.isEmpty()) {
+            r.porColuna("estatística", new ArrayList<>(List.of("contagem", "distintos", "mais comum", "frequência")));
+            for (int c = 0; c < x.nomes.size(); c++) {
+                List<Object> pres = presentes(x.cols.get(c));
+                List<String> ks = new ArrayList<>();
+                List<Object> vs = new ArrayList<>();
+                List<Long> ns = new ArrayList<>();
+                for (Object v : pres) {
+                    String k = chaveDados(v);
+                    int p = ks.indexOf(k);
+                    if (p >= 0) {
+                        ns.set(p, ns.get(p) + 1);
+                    } else {
+                        ks.add(k);
+                        vs.add(v);
+                        ns.add(1L);
+                    }
+                }
+                Object mais = null;
+                Object freq = null;
+                if (!ns.isEmpty()) {
+                    long m = Collections.max(ns);
+                    mais = vs.get(ns.indexOf(m));
+                    freq = m;
+                }
+                List<Object> col = new ArrayList<>();
+                col.add((long) pres.size());
+                col.add((long) ks.size());
+                col.add(mais);
+                col.add(freq);
+                r.porColuna(x.nomes.get(c), col);
+            }
+            return r;
+        }
+        r.porColuna("estatística", new ArrayList<>(
+                List.of("contagem", "média", "desvio padrão", "mínimo", "25%", "50%", "75%", "máximo")));
+        for (int i : numericas) {
+            List<Double> v = numerosDados(x.cols.get(i), "descrever");
+            List<Object> col = new ArrayList<>();
+            col.add((double) v.size());
+            col.add(mediaDados(v));
+            col.add(desvioDados(v));
+            col.add(quantilDados(v, 0.0));
+            col.add(quantilDados(v, 0.25));
+            col.add(quantilDados(v, 0.5));
+            col.add(quantilDados(v, 0.75));
+            col.add(quantilDados(v, 1.0));
+            r.porColuna(x.nomes.get(i), col);
+        }
+        return r;
+    }
+
+    public static Tabela tabela_dinâmica(Object t, Object... a) {
+        Tabela x = tabArg(t);
+        String indice = textoArg(argumento(a, 0));
+        String colunas = textoArg(argumento(a, 1));
+        String valores = textoArg(argumento(a, 2));
+        Object regra = argumento(a, 3) == null ? "soma" : a[3];
+        int pi = x.pos(indice);
+        int pc = x.pos(colunas);
+        int pv = x.pos(valores);
+        List<String> kl = new ArrayList<>();
+        List<Object> vl = new ArrayList<>();
+        for (Object v : x.cols.get(pi)) {
+            if (!kl.contains(chaveDados(v))) {
+                kl.add(chaveDados(v));
+                vl.add(v);
+            }
+        }
+        List<String> kc = new ArrayList<>();
+        List<Object> vc = new ArrayList<>();
+        for (Object v : x.cols.get(pc)) {
+            if (!kc.contains(chaveDados(v))) {
+                kc.add(chaveDados(v));
+                vc.add(v);
+            }
+        }
+        boolean contagem = regra instanceof String s && texto_semAcentos(s).toLowerCase(Locale.ROOT).equals("contagem");
+        Tabela r = new Tabela();
+        r.porColuna(indice, vl);
+        for (int c = 0; c < kc.size(); c++) {
+            List<Object> vals = new ArrayList<>();
+            for (String l : kl) {
+                List<Object> grupo = new ArrayList<>();
+                for (int i = 0; i < x.n; i++) {
+                    if (chaveDados(x.cols.get(pi).get(i)).equals(l) && chaveDados(x.cols.get(pc).get(i)).equals(kc.get(c))) {
+                        grupo.add(x.cols.get(pv).get(i));
+                    }
+                }
+                vals.add(grupo.isEmpty() && !contagem ? null : agregarDados(regra, grupo));
+            }
+            r.porColuna(nomeChave(vc.get(c)), vals);
+        }
+        return r;
+    }
+
+    public static Tabela tabela_amostra(Object t, Object... a) {
+        Tabela x = tabArg(t);
+        long n = inteiroArg(argumento(a, 0));
+        if (n < 0 || n > x.n) {
+            throw new Erro("não dá para sortear " + n + " linhas de uma tabela com " + x.n);
+        }
+        List<Integer> idx = faixaIdx(0, x.n);
+        for (int i = 0; i < n; i++) {
+            int j = i + sorteio.nextInt(x.n - i);
+            Collections.swap(idx, i, j);
+        }
+        return x.tomar(new ArrayList<>(idx.subList(0, (int) n)));
+    }
+
+    public static Tabela tabela_copiar(Object t, Object... a) {
+        return tabArg(t).copia();
+    }
+
+    public static String tabela_paraTexto(Object t, Object... a) {
+        return renderizarTab(tabArg(t), true);
+    }
+
+    public static void tabela_mostrar(Object t, Object... a) {
+        System.out.print(renderizarTab(tabArg(t), true) + "\n");
+    }
+
+    public static String tabela_paraCsv(Object t, Object... a) {
+        return paraCsvDados(tabArg(t), separadorFmt(a, 0));
+    }
+
+    public static void tabela_salvarCsv(Object t, Object... a) {
+        String c = textoArg(argumento(a, 0));
+        gravarArquivo(c, paraCsvDados(tabArg(t), separadorFmt(a, 1)), false);
+    }
+
+    public static String tabela_paraJson(Object t, Object... a) {
+        return paraJsonDados(tabArg(t));
+    }
+
+    public static void tabela_salvarJson(Object t, Object... a) {
+        String c = textoArg(argumento(a, 0));
+        gravarArquivo(c, paraJsonDados(tabArg(t)), false);
+    }
+
+    // métodos da série
+
+    static Série serieArg(Object v) {
+        if (v instanceof Série s) {
+            return s;
+        }
+        throw new ErroDeTipo("esperava série, mas recebeu " + tipoDe(v));
+    }
+
+    public static String série_nome(Object s, Object... a) {
+        return serieArg(s).nome;
+    }
+
+    public static String série_tipo(Object s, Object... a) {
+        return tipoColuna(serieArg(s).vals);
+    }
+
+    public static long série_tamanho(Object s, Object... a) {
+        return serieArg(s).vals.size();
+    }
+
+    public static List<Object> série_valores(Object s, Object... a) {
+        return new ArrayList<>(serieArg(s).vals);
+    }
+
+    public static List<Object> série_paraVetor(Object s, Object... a) {
+        return série_valores(s, a);
+    }
+
+    public static Object série_obter(Object s, Object... a) {
+        Série x = serieArg(s);
+        return x.vals.get(x.posicao(inteiroArg(argumento(a, 0))));
+    }
+
+    public static long série_contagem(Object s, Object... a) {
+        return presentes(serieArg(s).vals).size();
+    }
+
+    public static Object série_soma(Object s, Object... a) {
+        Série x = serieArg(s);
+        numerosDados(x.vals, "a soma");
+        return somarDados(presentes(x.vals));
+    }
+
+    public static Double série_média(Object s, Object... a) {
+        return mediaDados(numerosDados(serieArg(s).vals, "a média"));
+    }
+
+    public static Double série_mediana(Object s, Object... a) {
+        return quantilDados(numerosDados(serieArg(s).vals, "a mediana"), 0.5);
+    }
+
+    public static Double série_variância(Object s, Object... a) {
+        return varianciaDados(numerosDados(serieArg(s).vals, "a variância"));
+    }
+
+    public static Double série_desvioPadrão(Object s, Object... a) {
+        return desvioDados(numerosDados(serieArg(s).vals, "o desvio padrão"));
+    }
+
+    public static Double série_quantil(Object s, Object... a) {
+        Object qv = numDados(argumento(a, 0));
+        double q;
+        if (qv instanceof Double d) {
+            q = d;
+        } else if (qv instanceof Long l) {
+            q = l;
+        } else {
+            throw new ErroDeTipo("esperava real, mas recebeu " + tipoDe(qv));
+        }
+        if (!(q >= 0.0 && q <= 1.0)) {
+            throw new Erro("o quantil vai de 0 a 1 (recebeu " + texto(q) + ")");
+        }
+        return quantilDados(numerosDados(serieArg(s).vals, "o quantil"), q);
+    }
+
+    public static Object série_mínimo(Object s, Object... a) {
+        return extremoDados(serieArg(s).vals, false);
+    }
+
+    public static Object série_máximo(Object s, Object... a) {
+        return extremoDados(serieArg(s).vals, true);
+    }
+
+    public static List<Object> série_únicos(Object s, Object... a) {
+        List<String> vistos = new ArrayList<>();
+        List<Object> r = new ArrayList<>();
+        for (Object v : serieArg(s).vals) {
+            String k = chaveDados(v);
+            if (!vistos.contains(k)) {
+                vistos.add(k);
+                r.add(v);
+            }
+        }
+        return r;
+    }
+
+    public static List<Object> série_contarValores(Object s, Object... a) {
+        List<String> ks = new ArrayList<>();
+        List<Object> vs = new ArrayList<>();
+        List<Long> ns = new ArrayList<>();
+        for (Object v : presentes(serieArg(s).vals)) {
+            String k = chaveDados(v);
+            int p = ks.indexOf(k);
+            if (p >= 0) {
+                ns.set(p, ns.get(p) + 1);
+            } else {
+                ks.add(k);
+                vs.add(v);
+                ns.add(1L);
+            }
+        }
+        List<Integer> ordem = faixaIdx(0, ks.size());
+        ordem.sort((i, j) -> Long.compare(ns.get(j), ns.get(i)));
+        List<Object> r = new ArrayList<>();
+        for (int i : ordem) {
+            r.add(tupla(vs.get(i), ns.get(i)));
+        }
+        return r;
+    }
+
+    public static long série_contarAusentes(Object s, Object... a) {
+        Série x = serieArg(s);
+        return x.vals.size() - presentes(x.vals).size();
+    }
+
+    public static Série série_removerAusentes(Object s, Object... a) {
+        Série x = serieArg(s);
+        return new Série(x.nome, presentes(x.vals));
+    }
+
+    public static Série série_preencherAusentes(Object s, Object... a) {
+        Série x = serieArg(s);
+        Object v = numDados(argumento(a, 0));
+        List<Object> r = new ArrayList<>(x.vals);
+        r.replaceAll(z -> z == null ? v : z);
+        return new Série(x.nome, r);
+    }
+
+    public static Série série_mapear(Object s, Object... a) {
+        Série x = serieArg(s);
+        Object f = argumento(a, 0);
+        List<Object> r = new ArrayList<>();
+        for (Object v : x.vals) {
+            r.add(chamarValor(f, v));
+        }
+        return new Série(x.nome, r);
+    }
+
+    public static Série série_filtrar(Object s, Object... a) {
+        Série x = serieArg(s);
+        Object f = argumento(a, 0);
+        List<Object> r = new ArrayList<>();
+        for (Object v : x.vals) {
+            if (chamarLogico(f, v)) {
+                r.add(v);
+            }
+        }
+        return new Série(x.nome, r);
+    }
+
+    public static Série série_ordenar(Object s, Object... a) {
+        Série x = serieArg(s);
+        boolean dec = Boolean.TRUE.equals(argumento(a, 0));
+        return new Série(x.nome, ordenarDados(x.vals, (p, q) -> compararAusentes(p, q, dec)));
+    }
+
+    public static Série série_cabeça(Object s, Object... a) {
+        Série x = serieArg(s);
+        int n = Math.min(nOpcional(a, 0, 5), x.vals.size());
+        return new Série(x.nome, new ArrayList<>(x.vals.subList(0, n)));
+    }
+
+    public static Série série_cauda(Object s, Object... a) {
+        Série x = serieArg(s);
+        int n = Math.min(nOpcional(a, 0, 5), x.vals.size());
+        return new Série(x.nome, new ArrayList<>(x.vals.subList(x.vals.size() - n, x.vals.size())));
+    }
+
+    public static Map<String, Object> série_descrever(Object s, Object... a) {
+        Série x = serieArg(s);
+        Map<String, Object> d = new LinkedHashMap<>();
+        if (!numericaDados(x.vals)) {
+            d.put("contagem", (long) presentes(x.vals).size());
+            d.put("mínimo", extremoDados(x.vals, false));
+            d.put("máximo", extremoDados(x.vals, true));
+            return d;
+        }
+        List<Double> v = numerosDados(x.vals, "descrever");
+        d.put("contagem", (long) v.size());
+        d.put("média", mediaDados(v));
+        d.put("desvio padrão", desvioDados(v));
+        d.put("mínimo", quantilDados(v, 0.0));
+        d.put("25%", quantilDados(v, 0.25));
+        d.put("50%", quantilDados(v, 0.5));
+        d.put("75%", quantilDados(v, 0.75));
+        d.put("máximo", quantilDados(v, 1.0));
+        return d;
+    }
+
+    public static String série_paraTexto(Object s, Object... a) {
+        return renderizarSerie(serieArg(s), true);
+    }
+
+    // métodos do agrupamento
+
+    static Agrupamento grupoArg(Object v) {
+        if (v instanceof Agrupamento g) {
+            return g;
+        }
+        throw new ErroDeTipo("esperava agrupamento, mas recebeu " + tipoDe(v));
+    }
+
+    public static Tabela agrupamento_soma(Object g, Object... a) {
+        return grupoArg(g).emTodas("soma", true);
+    }
+
+    public static Tabela agrupamento_média(Object g, Object... a) {
+        return grupoArg(g).emTodas("média", true);
+    }
+
+    public static Tabela agrupamento_mediana(Object g, Object... a) {
+        return grupoArg(g).emTodas("mediana", true);
+    }
+
+    public static Tabela agrupamento_mínimo(Object g, Object... a) {
+        return grupoArg(g).emTodas("mínimo", false);
+    }
+
+    public static Tabela agrupamento_máximo(Object g, Object... a) {
+        return grupoArg(g).emTodas("máximo", false);
+    }
+
+    public static Tabela agrupamento_contagem(Object g, Object... a) {
+        Agrupamento x = grupoArg(g);
+        Tabela t = x.base();
+        List<Object> ns = new ArrayList<>();
+        for (List<Integer> l : x.linhasGrupo) {
+            ns.add((long) l.size());
+        }
+        t.porColuna("contagem", ns);
+        return t;
+    }
+
+    public static Tabela agrupamento_agregar(Object g, Object... a) {
+        Agrupamento x = grupoArg(g);
+        Object d = argumento(a, 0);
+        if (!(d instanceof Map<?, ?> m)) {
+            throw new ErroDeTipo("esperava dicionário, mas recebeu " + tipoDe(d));
+        }
+        List<Object[]> regras = new ArrayList<>();
+        for (Map.Entry<?, ?> e : m.entrySet()) {
+            String col = nomeChave(e.getKey());
+            int p = x.tab.pos(col);
+            Object v = e.getValue();
+            if (v instanceof List<?> || v instanceof Tupla) {
+                List<Object> lista = valoresDe(v);
+                boolean varias = lista.size() > 1;
+                for (Object r : lista) {
+                    regras.add(new Object[] { p, r, varias ? col + "_" + nomeRegra(r) : col });
+                }
+            } else {
+                regras.add(new Object[] { p, v, col });
+            }
+        }
+        return x.aplicar(regras);
+    }
+
+    public static long agrupamento_tamanho(Object g, Object... a) {
+        return grupoArg(g).chavesGrupo.size();
+    }
+
+    public static List<Object> agrupamento_chaves(Object g, Object... a) {
+        List<Object> r = new ArrayList<>();
+        for (List<Object> k : grupoArg(g).chavesGrupo) {
+            r.add(k.size() == 1 ? k.get(0) : tupla(k));
+        }
+        return r;
+    }
+
+    public static Tabela agrupamento_grupo(Object g, Object... a) {
+        Agrupamento x = grupoArg(g);
+        Object k = numDados(argumento(a, 0));
+        String alvo = k instanceof Tupla t && x.chaves.size() > 1 ? chaveComposta(valoresDe(t))
+                : chaveComposta(Collections.singletonList(k));
+        for (int i = 0; i < x.chavesGrupo.size(); i++) {
+            if (chaveComposta(x.chavesGrupo.get(i)).equals(alvo)) {
+                return x.tab.tomar(x.linhasGrupo.get(i));
+            }
+        }
+        throw new ErroDeChave("não há o grupo " + exibir(k, true, new IdentityHashMap<>()));
+    }
+
+
     public static String tempo_data() {
         return formatarData(new Data(System.currentTimeMillis(), 0), "dd/mm/aaaa");
     }

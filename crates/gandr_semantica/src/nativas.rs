@@ -1052,7 +1052,7 @@ metodos! {
     Serie."paraVetor" => "(): qualquer[]", "Os valores num vetor.";
     Serie."obter" => "(posição: inteiro): qualquer", "O valor na posição. O mesmo que série[posição].";
     Serie."contagem" => "(): inteiro", "Quantos valores não ausentes.";
-    Serie."soma" => "(): real", "A soma dos valores (ausentes ficam de fora). Inteira se todos forem inteiros.";
+    Serie."soma" => "(): qualquer", "A soma dos valores (ausentes ficam de fora): inteira se todos forem inteiros, real se não.";
     Serie."média" => "(): real", "A média dos valores não ausentes.";
     Serie."mediana" => "(): real", "O valor do meio dos valores ordenados (a média dos dois do meio, se forem pares).";
     Serie."mínimo" => "(): qualquer", "O menor valor.";
