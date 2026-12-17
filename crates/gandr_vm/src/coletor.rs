@@ -91,6 +91,15 @@ thread_local! {
     /// Ligado enquanto o coletor solta o lixo: o que sai dali já é lixo e não
     /// precisa voltar para a lista.
     static SOLTANDO: Cell<bool> = const { Cell::new(false) };
+    /// Coletas feitas nesta thread (para saber se uma medida passou por uma).
+    static COLETAS: Cell<u64> = const { Cell::new(0) };
+}
+
+/// A conta da hora da coleta e o número de coletas feitas até agora: um
+/// trecho medido entre duas leituras com o mesmo número de coletas somou à
+/// conta a diferença das duas.
+pub(crate) fn marca_eventos() -> (usize, u64) {
+    (EVENTOS.with(|e| e.get()), COLETAS.with(|c| c.get()))
 }
 
 /// Uma referência a `v` acabou de sumir e a contagem dele continua maior que
@@ -359,6 +368,7 @@ impl std::hash::Hasher for HashEndereco {
 /// Coleta os ciclos que os candidatos alcançam. Devolve o que foi feito.
 pub(crate) fn coletar() -> Coleta {
     EVENTOS.with(|e| e.set(0));
+    COLETAS.with(|c| c.set(c.get() + 1));
     let fracas: Vec<Fraca> = CANDIDATOS
         .try_with(|c| {
             c.try_borrow_mut()
@@ -367,9 +377,13 @@ pub(crate) fn coletar() -> Coleta {
         })
         .unwrap_or_default();
     // Os nós: uma referência forte a cada valor alcançado, sem repetição.
+    // Os endereços dos filhos de cada nó ficam guardados em seguida numa
+    // lista só (`filhos_de[comeco[i]..comeco[i + 1]]`), olhados uma vez.
     let mut nos: Vec<Valor> = Vec::new();
     let mut indice: HashMap<usize, usize, DispersaoEndereco> = HashMap::default();
     let mut opacos: Vec<bool> = Vec::new();
+    let mut comeco: Vec<usize> = vec![0];
+    let mut filhos_de: Vec<usize> = Vec::new();
     let mut fila: Vec<Valor> = Vec::new();
     let mut fs = Vec::new();
     OLHADOS.with(|o| o.set(0));
@@ -387,10 +401,14 @@ pub(crate) fn coletar() -> Coleta {
             }
             indice.insert(e, nos.len());
             opacos.push(!filhos(&v, &mut fs));
+            filhos_de.extend(fs.iter().map(endereco));
+            comeco.push(filhos_de.len());
             nos.push(v);
             fila.append(&mut fs);
         }
     }
+    drop(fila);
+    drop(fs);
     let olhados = OLHADOS.with(|o| o.replace(0));
     let n = nos.len();
     if n == 0 {
@@ -398,20 +416,17 @@ pub(crate) fn coletar() -> Coleta {
     }
     // Referências internas: quantas setas de dentro do pedaço chegam em cada nó.
     let mut internas = vec![0usize; n];
-    let mut arestas: Vec<Vec<usize>> = Vec::with_capacity(n);
-    for v in &nos {
-        fs.clear();
-        filhos(v, &mut fs);
-        let alvos: Vec<usize> = fs
-            .iter()
-            .filter_map(|x| indice.get(&endereco(x)).copied())
-            .collect();
-        for &a in &alvos {
+    let alvos: Vec<usize> = filhos_de
+        .iter()
+        .map(|e| indice.get(e).copied().unwrap_or(usize::MAX))
+        .collect();
+    drop(filhos_de);
+    drop(indice);
+    for &a in &alvos {
+        if a != usize::MAX {
             internas[a] += 1;
         }
-        arestas.push(alvos);
     }
-    drop(fs);
     // Vivos: segurados de fora (a lista `nos` segura uma referência a cada um)
     // e tudo o que eles alcançam.
     let mut vivo = vec![false; n];
@@ -424,8 +439,8 @@ pub(crate) fn coletar() -> Coleta {
         }
     }
     while let Some(i) = pendentes.pop() {
-        for &a in &arestas[i] {
-            if !vivo[a] {
+        for &a in &alvos[comeco[i]..comeco[i + 1]] {
+            if a != usize::MAX && !vivo[a] {
                 vivo[a] = true;
                 pendentes.push(a);
             }

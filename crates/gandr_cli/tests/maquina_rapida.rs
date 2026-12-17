@@ -633,3 +633,36 @@ fn cache_com_classes_criadas_de_novo() {
     assert_eq!(saidas[0], saidas[2]);
     assert_eq!(saidas[0].0, "18 17\n");
 }
+
+#[test]
+fn molde_dos_campos_iniciais_igual_aos_iniciares() {
+    // muitos objetos de classes com campos constantes (com herança e em
+    // ciclo), passando por várias conferências do coletor, e uma classe com
+    // um campo que não é constante (fica sem molde)
+    conferir(
+        "classe Base { a: inteiro = 3; t: texto = \"x\"; }
+        classe Nó herda Base {
+            v: inteiro;
+            p: Nó? = nulo;
+            ok: lógico = verdadeiro;
+            construtor(v: inteiro) { isto.v = v; }
+        }
+        classe Lista { itens: inteiro[] = []; }
+        var soma = 0;
+        para r de 1 até 40 {
+            var primeiro = novo Nó(0);
+            var atual = primeiro;
+            para i de 1 até 30 {
+                var n = novo Nó(i);
+                atual.p = n;
+                atual = n;
+                soma = soma + n.a + n.v;
+            }
+            atual.p = primeiro;
+            var l = novo Lista();
+            l.itens.adicionar(r);
+            soma = soma + tamanho(l.itens);
+        }
+        escreva(soma, coletarCiclos());",
+    );
+}
