@@ -17,10 +17,16 @@
 //! - `GET provas`, `POST prova`, `GET prova?id=`;
 //! - `GET prova/relatorio.csv?id=` e `GET prova/relatorio.pdf?id=`;
 //! - `GET similaridade?exercicio=[&prova=]`;
-//! - `POST chave-app`: chave para o app de computador mandar exercícios.
+//! - `POST chave-app`: chave para o app de computador mandar exercícios;
+//! - `GET notas`, `POST nota`, `GET notas.csv|notas.xlsx|notas.pdf`,
+//!   `GET backup` e `GET entrega?id=`: veja `servidor/notas.rs`;
+//! - `GET detalhes`, `GET atividades`, `GET catalogo`, `POST atividades...`
+//!   e `POST alunos/...`: as mesmas rotas da tela da turma (veja
+//!   `servidor/conta/turma.rs`), também pela chave do app.
 
 use super::*;
 use crate::banco::Prova;
+use crate::notas::{campo_csv, numero_br};
 
 /// Quem está no painel.
 struct Professor {
@@ -187,6 +193,25 @@ impl Servidor {
             }
             ("GET", "similaridade") => json(self.p_similaridade(p, prof)?),
             ("POST", "chave-app") => json(self.p_chave_app(prof)?),
+            ("GET", "notas") => json(self.n_notas(self.banco(), &prof.turma)),
+            ("POST", "nota") => {
+                json(self.n_dar_nota(self.banco(), &prof.turma, &prof.nome, &corpo_json(p)?)?)
+            }
+            ("GET", "notas.csv") => Ok(self.n_exportar(self.banco(), &prof.turma, "csv")),
+            ("GET", "notas.xlsx") => Ok(self.n_exportar(self.banco(), &prof.turma, "xlsx")),
+            ("GET", "notas.pdf") => Ok(self.n_exportar(self.banco(), &prof.turma, "pdf")),
+            ("GET", "backup") => self.n_backup(self.banco(), &prof.turma),
+            ("GET", "entrega") => json(self.n_entrega(
+                self.banco(),
+                &prof.turma,
+                &p.parametro("id").unwrap_or_default(),
+            )?),
+            ("GET", "detalhes" | "atividades" | "catalogo") => {
+                self.turma_pelo_painel(p, rota, &prof.turma, &prof.usuario)
+            }
+            ("POST", r) if r.starts_with("atividades") || r.starts_with("alunos/") => {
+                self.turma_pelo_painel(p, rota, &prof.turma, &prof.usuario)
+            }
             _ => Err(nao_achei(format!(
                 "rota do painel desconhecida: {} {rota}",
                 p.metodo
@@ -556,6 +581,7 @@ impl Servidor {
                 tentativas: 0,
                 aceita_atraso: false,
                 desconto: 0,
+                peso: 1.0,
                 criada: agora,
             };
             let criador = prof
@@ -844,12 +870,6 @@ impl LinhaDaProva {
     }
 }
 
-fn numero_br(x: f64) -> String {
-    let t = format!("{:.2}", x);
-    let t = t.trim_end_matches('0').trim_end_matches('.');
-    t.replace('.', ",")
-}
-
 fn hora(t: Option<i64>) -> String {
     t.map(|t| {
         tempo::iso8601(t)
@@ -864,14 +884,6 @@ fn duracao(linha: &LinhaDaProva) -> String {
     match (linha.comecou, linha.terminou) {
         (Some(a), Some(b)) if b >= a => format!("{} min", (b - a + 59) / 60),
         _ => String::new(),
-    }
-}
-
-fn campo_csv(t: &str) -> String {
-    if t.contains([';', '"', '\n']) {
-        format!("\"{}\"", t.replace('"', "\"\""))
-    } else {
-        t.to_string()
     }
 }
 
@@ -942,7 +954,7 @@ fn largura(t: &str, corpo: f64) -> f64 {
         * corpo
 }
 
-fn cortar(t: &str, max: f64, corpo: f64) -> String {
+pub(super) fn cortar(t: &str, max: f64, corpo: f64) -> String {
     if largura(t, corpo) <= max {
         return t.to_string();
     }
@@ -959,25 +971,36 @@ fn cortar(t: &str, max: f64, corpo: f64) -> String {
 /// Escreve um texto na página: (página, x, y, tamanho, negrito, texto, cinza).
 type Escrita<'a> = dyn FnMut(&mut String, f64, f64, f64, bool, &str, bool) + 'a;
 
+/// Escreve um texto na página, em Helvetica (ou negrito), na cor da tinta ou
+/// em cinza.
+pub(super) fn escrever_pdf(
+    pagina: &mut String,
+    x: f64,
+    y: f64,
+    corpo: f64,
+    negrito: bool,
+    t: &str,
+    cinza: bool,
+) {
+    let cor = if cinza {
+        "0.42 0.42 0.4 rg"
+    } else {
+        "0.086 0.086 0.078 rg"
+    };
+    pagina.push_str(&format!(
+        "BT {cor} /{} {corpo} Tf {x:.1} {y:.1} Td ({}) Tj ET\n",
+        if negrito { "F2" } else { "F1" },
+        texto_pdf(t)
+    ));
+}
+
 fn relatorio_pdf(pv: &Prova, turma: &str, linhas: &[LinhaDaProva]) -> Vec<u8> {
     const ALTURA: f64 = 842.0;
     const MARGEM: f64 = 40.0;
     let mut paginas: Vec<String> = Vec::new();
     let mut atual = String::new();
     let mut y = ALTURA - MARGEM;
-    let mut escrever =
-        |atual: &mut String, x: f64, y: f64, corpo: f64, negrito: bool, t: &str, cinza: bool| {
-            let cor = if cinza {
-                "0.42 0.42 0.4 rg"
-            } else {
-                "0.086 0.086 0.078 rg"
-            };
-            atual.push_str(&format!(
-                "BT {cor} /{} {corpo} Tf {x:.1} {y:.1} Td ({}) Tj ET\n",
-                if negrito { "F2" } else { "F1" },
-                texto_pdf(t)
-            ));
-        };
+    let mut escrever = escrever_pdf;
     escrever(&mut atual, MARGEM, y, 18.0, true, &pv.titulo, false);
     y -= 20.0;
     let janela = format!(
@@ -1087,10 +1110,12 @@ fn relatorio_pdf(pv: &Prova, turma: &str, linhas: &[LinhaDaProva]) -> Vec<u8> {
         y -= 16.0;
     }
     paginas.push(atual);
-    montar_pdf(&paginas)
+    montar_pdf(&paginas, 595.0, ALTURA)
 }
 
-fn montar_pdf(paginas: &[String]) -> Vec<u8> {
+/// Junta as páginas num PDF com as duas fontes; `largura` e `altura` em
+/// pontos (A4 em pé: 595 x 842; deitado: 842 x 595).
+pub(super) fn montar_pdf(paginas: &[String], largura: f64, altura: f64) -> Vec<u8> {
     let mut objetos: Vec<String> = Vec::new();
     // 1 catálogo, 2 páginas, 3 fonte normal, 4 fonte negrito, depois (página, conteúdo) por página
     let n = paginas.len();
@@ -1109,7 +1134,7 @@ fn montar_pdf(paginas: &[String]) -> Vec<u8> {
     );
     for (i, conteudo) in paginas.iter().enumerate() {
         objetos.push(format!(
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents {} 0 R >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {largura} {altura}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents {} 0 R >>",
             6 + 2 * i
         ));
         objetos.push(format!(

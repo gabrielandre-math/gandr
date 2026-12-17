@@ -15,6 +15,7 @@
 
 mod atividade;
 mod conta;
+mod notas;
 mod painel;
 
 use crate::banco::{Banco, NovaEntrega, Prova};

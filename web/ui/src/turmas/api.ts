@@ -91,6 +91,8 @@ export interface Atividade {
   aceita_atraso: boolean;
   /** Desconto da entrega atrasada, em porcentagem. */
   desconto: number;
+  /** Peso na média da turma; 0 deixa a atividade fora da média. */
+  peso: number;
   criada: number;
   exercicio: string | null;
   prova: number | null;
@@ -128,6 +130,78 @@ export interface TurmaDoCodigo {
   turma: Turma;
   professor: string;
   conta: Conta | null;
+}
+
+/** Uma chamada à turma com a rota relativa a ela (`atividades`, `alunos/senha`...).
+ *  Na página de turmas vai para `turmas/{id}/...`; no painel, para a API do painel. */
+export type ChamarTurma = <T = unknown>(metodo: 'GET' | 'POST', rota: string, corpo?: unknown) => Promise<T>;
+
+/** Uma linha de `GET turmas/{id}/minhas`: a nota do aluno numa atividade. */
+export interface MinhaNota {
+  atividade: number;
+  titulo: string;
+  tipo: 'exercicio' | 'prova';
+  nota_maxima: number;
+  peso: number;
+  prazo: number | null;
+  momento: Atividade['momento'];
+  nota: number | null;
+  calculada: number | null;
+  /** Quando o professor mudou a nota à mão, o motivo que ele escreveu. */
+  motivo: string | null;
+  tentativas: number;
+  na_media: boolean;
+}
+
+export interface MinhaEntrega {
+  id: number;
+  exercicio: string;
+  titulo_do_exercicio: string;
+  quando: number;
+  nota: number | null;
+  maximo: number | null;
+  resumo: string | null;
+  atividade: number | null;
+  nota_final: number | null;
+  /** O título e a nota máxima da atividade, quando a entrega foi por uma. */
+  titulo: string | null;
+  nota_maxima: number | null;
+  prova: number | null;
+}
+
+export interface DicaRecebida {
+  id: number;
+  exercicio: string;
+  texto: string;
+  autor: string;
+  quando: number;
+  lida: number | null;
+}
+
+/** `GET turmas/{id}/minhas`. */
+export interface MinhasNotas {
+  media: number | null;
+  notas: MinhaNota[];
+  entregas: MinhaEntrega[];
+  dicas: DicaRecebida[];
+}
+
+/** `GET turmas/{id}/entregas/{n}`: a entrega com o código. */
+export interface EntregaComCodigo {
+  id: number;
+  exercicio: string;
+  quando: number;
+  codigo: string;
+  nota: number | null;
+  maximo: number | null;
+  resumo: string | null;
+  atividade: number | null;
+}
+
+/** Uma linha de `GET prazos`. */
+export interface Prazo extends Atividade {
+  turma: string;
+  turma_titulo: string;
 }
 
 export interface Importacao {
