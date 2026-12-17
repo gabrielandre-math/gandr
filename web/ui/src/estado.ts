@@ -256,6 +256,24 @@ export interface BigO {
   erro: string;
   /** O código mudou depois da medida. */
   desatualizado: boolean;
+  /** Uma função com os seus casos, ou várias funções lado a lado. */
+  modo: 'uma' | 'comparar';
+  comparar: ComparacaoBigO;
+}
+
+/** Várias funções medidas com a mesma entrada, para ver qual cresce mais rápido. */
+export interface ComparacaoBigO {
+  /** As funções marcadas, na ordem da lista. */
+  nomes: string[];
+  /** A entrada usada nas funções que recebem vetor. */
+  caso: string;
+  /** Medida de cada função (chave: o nome da função). */
+  medidas: Record<string, MedidaBigO>;
+  /** O caso usado em cada função medida. */
+  casos: Record<string, string>;
+  medindo: string | null;
+  erro: string;
+  desatualizado: boolean;
 }
 
 export interface LinhaTerminal {
@@ -485,7 +503,17 @@ export const useEstado = create<Estado>(() => ({
   tocando: false,
   paradas: 0,
   fluxo: null,
-  bigO: { funcoes: [], escolha: '', medidaDe: '', medidas: {}, medindo: null, erro: '', desatualizado: false },
+  bigO: {
+    funcoes: [],
+    escolha: '',
+    medidaDe: '',
+    medidas: {},
+    medindo: null,
+    erro: '',
+    desatualizado: false,
+    modo: 'uma',
+    comparar: { nomes: [], caso: 'aleatoria', medidas: {}, casos: {}, medindo: null, erro: '', desatualizado: false },
+  },
   diagramaOpcoes: [],
   diagramaEscolha: 'uml:classes',
   umlRevisao: 0,
