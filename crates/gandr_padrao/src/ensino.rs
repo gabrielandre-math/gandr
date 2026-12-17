@@ -41,7 +41,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
         },
         "contarOperações" => |vm, a| {
             let valores = match a.first() {
-                Some(Valor::Vetor(v)) => v.borrow().clone(),
+                Some(Valor::Vetor(v)) => v.borrow().to_vec(),
                 Some(v) => {
                     return Err(ErroExec::new_tipo(format!(
                         "contar operações: esperava um vetor de tamanhos, mas recebeu {}",

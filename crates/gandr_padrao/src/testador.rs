@@ -761,7 +761,7 @@ fn teste_simples(vm: &mut Vm, a: &[Valor], modo: Modo) -> Resultado<Valor> {
 fn teste_parametrizado(vm: &mut Vm, a: &[Valor]) -> Resultado<Valor> {
     let nome = nome_arg(a, 0)?;
     let casos = match a.get(1) {
-        Some(Valor::Vetor(v)) => v.borrow().clone(),
+        Some(Valor::Vetor(v)) => v.borrow().to_vec(),
         Some(Valor::Tupla(t)) => t.to_vec(),
         Some(v) => {
             return Err(ErroExec::new_tipo(format!(
@@ -1070,7 +1070,7 @@ fn diferenca(
 
 fn itens(v: &Valor) -> Vec<Valor> {
     match v {
-        Valor::Vetor(x) => x.borrow().clone(),
+        Valor::Vetor(x) => x.borrow().to_vec(),
         Valor::Tupla(t) => t.to_vec(),
         _ => Vec::new(),
     }

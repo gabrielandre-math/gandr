@@ -992,7 +992,7 @@ fn pontos_poligono(v: &Valor) -> Resultado<Vec<(i64, i64)>> {
     };
     let itens = |v: &Valor| match v {
         Valor::Tupla(t) => Some(t.to_vec()),
-        Valor::Vetor(x) => Some(x.borrow().clone()),
+        Valor::Vetor(x) => Some(x.borrow().to_vec()),
         _ => None,
     };
     let lista = itens(v).ok_or_else(ruim)?;

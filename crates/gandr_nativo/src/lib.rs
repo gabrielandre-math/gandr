@@ -215,7 +215,7 @@ impl Ctx {
 /// ([`Elem`]); senão devolve 0 e o laço sai para o interpretador.
 pub(crate) extern "C" fn ler_elemento(
     ctx: *mut Ctx,
-    vet: *const RefCell<Vec<Valor>>,
+    vet: *const RefCell<gandr_vm::Lista>,
     k: i64,
     tipo: u32,
 ) -> u32 {
@@ -241,7 +241,7 @@ pub(crate) extern "C" fn ler_elemento(
 /// Escreve `vet[k] = x` para o código nativo de um laço (`x` com os bits do
 /// tipo `tipo`): devolve 1, ou 0 sem escrever nada se a posição não existe.
 pub(crate) extern "C" fn guardar_elemento(
-    vet: *const RefCell<Vec<Valor>>,
+    vet: *const RefCell<gandr_vm::Lista>,
     k: i64,
     x: u64,
     tipo: u32,

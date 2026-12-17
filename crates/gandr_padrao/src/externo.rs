@@ -189,7 +189,7 @@ fn carregar(vm: &mut Vm, a: &[Valor]) -> Resultado<Valor> {
     conferir_permissao(vm)?;
     let biblioteca = texto_arg(a, 0);
     let nomes: Vec<Valor> = match a.get(1) {
-        Some(Valor::Vetor(v)) => v.borrow().clone(),
+        Some(Valor::Vetor(v)) => v.borrow().to_vec(),
         _ => Vec::new(),
     };
     for n in &nomes {

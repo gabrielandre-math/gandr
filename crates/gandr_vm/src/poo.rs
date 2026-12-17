@@ -1154,6 +1154,6 @@ pub(crate) fn classe_vazia(
 pub(crate) fn memorizar(f: Valor) -> Valor {
     Valor::Memo(Rc::new(Memo {
         funcao: f,
-        cache: RefCell::new(HashMap::new()),
+        cache: RefCell::new(Default::default()),
     }))
 }
