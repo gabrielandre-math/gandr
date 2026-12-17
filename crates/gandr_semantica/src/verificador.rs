@@ -353,6 +353,9 @@ fn tipo_fixo(t: &TipoAst) -> Tipo {
                     nome: nome.as_str().into(),
                     args: Vec::new(),
                 }),
+                None if Receptor::por_nome_tipo(nome).is_some() => {
+                    Tipo::Nativo(Receptor::por_nome_tipo(nome).unwrap())
+                }
                 None => panic!("tipo desconhecido na assinatura: {nome}"),
             }
         }
@@ -423,6 +426,7 @@ fn receptor_de(t: &Tipo) -> Option<Receptor> {
         Tipo::Tupla(_) => Receptor::Tupla,
         Tipo::Intervalo => Receptor::Intervalo,
         Tipo::Conjunto(_) => Receptor::Conjunto,
+        Tipo::Nativo(r) => *r,
         _ => return None,
     })
 }
@@ -1061,6 +1065,13 @@ impl<'c> Verificador<'c> {
                     };
                     return Tipo::Tarefa(Box::new(t));
                 }
+                // objetos da biblioteca (`Arquivo`, `Data`, `Tabela`...); uma
+                // classe do programa com o mesmo nome vem antes, acima.
+                if argumentos.is_empty() {
+                    if let Some(r) = Receptor::por_nome_tipo(nome) {
+                        return Tipo::Nativo(r);
+                    }
+                }
                 if !argumentos.is_empty() {
                     self.erro(
                         Diagnostico::erro("E2013", format!("`{nome}` não recebe tipos entre < >"))
@@ -1099,7 +1110,9 @@ impl<'c> Verificador<'c> {
                         let mut d =
                             Diagnostico::erro("E2013", format!("tipo desconhecido `{nome}`"))
                                 .em(*span, "tipo desconhecido");
-                        if let Some(s) = mais_parecido(nome, candidatos) {
+                        let nativos = Receptor::TODOS[9..].iter().map(|r| r.nome_tipo());
+                        if let Some(s) = mais_parecido(nome, candidatos.into_iter().chain(nativos))
+                        {
                             d = d.sugerindo(format!("você quis dizer `{s}`?"));
                         } else if matches!(
                             base.as_str(),
@@ -1401,6 +1414,10 @@ impl<'c> Verificador<'c> {
                     Tipo::Intervalo => Tipo::Inteiro,
                     Tipo::Conjunto(e) => (**e).clone(),
                     Tipo::Objeto(r) => self.elemento_iteravel(r, iteravel.span),
+                    Tipo::Nativo(Receptor::Tabela) => {
+                        Tipo::Dicionario(Box::new(Tipo::Texto), Box::new(Tipo::Qualquer))
+                    }
+                    Tipo::Nativo(Receptor::Serie) => Tipo::Qualquer,
                     Tipo::Dicionario(k, _) if matches!(alvo, Alvo::Nome(_)) => {
                         self.a.para_chaves.insert(iteravel.id);
                         (**k).clone()
@@ -1844,6 +1861,21 @@ impl<'c> Verificador<'c> {
                         Tipo::Erro
                     }
                     Tipo::Objeto(r) => self.indice_objeto_atribuir(r, idx, obj.span),
+                    Tipo::Nativo(Receptor::Tabela) => {
+                        // tabela["coluna"] = valores cria ou troca a coluna.
+                        let ti = self.valor(idx, Some(&Tipo::Texto));
+                        let ti = self.res(&ti);
+                        if !ti.eh_aberto() && ti != Tipo::Texto {
+                            let d = Diagnostico::erro(
+                                "E2012",
+                                "numa tabela, só se atribui uma coluna inteira pelo nome",
+                            )
+                            .em(idx.span, format!("isto é {ti}"))
+                            .sugerindo("escreva `tabela[\"coluna\"] = [valores]`");
+                            self.erro(d);
+                        }
+                        Tipo::Qualquer
+                    }
                     _ => self.tipo_indice(&to, idx, obj.span),
                 };
                 self.a.tipos.insert(alvo.id, t.clone());
@@ -2338,8 +2370,8 @@ impl<'c> Verificador<'c> {
             ExprK::Real(_) => Tipo::Real,
             ExprK::Texto(_) => Tipo::Texto,
             ExprK::Caractere(_) => Tipo::Caractere,
-            // o mesmo valor de `regex(...)`: opaco, com os métodos vistos na execução
-            ExprK::Regex { .. } => Tipo::Qualquer,
+            // o mesmo valor de `regex(...)`
+            ExprK::Regex { .. } => Tipo::Nativo(Receptor::Regex),
             ExprK::Grande(_) => Tipo::Grande,
             ExprK::Logico(_) => Tipo::Logico,
             ExprK::Nulo => Tipo::Nulo,
@@ -2673,6 +2705,11 @@ impl<'c> Verificador<'c> {
                 if let Some(t) = self.membro_poo(&to, objeto, nome, *span_nome) {
                     self.notar_faixa_membro(e, objeto, nome);
                     return t;
+                }
+                if let Tipo::Nativo(r) = &to {
+                    if let Some(t) = crate::nativas::campo_nativo(*r, nome) {
+                        return t;
+                    }
                 }
                 if let (Tipo::Tupla(v), Some(i)) = (&to, gandr_diagnosticos::ordinal(nome)) {
                     if let Some(t) = v.get(i) {
@@ -3009,6 +3046,22 @@ impl<'c> Verificador<'c> {
                 Tipo::Qualquer
             }
             Tipo::Objeto(r) => self.indice_objeto(r, idx, span_obj),
+            Tipo::Nativo(Receptor::Tabela) => {
+                // tabela["coluna"] é a série; tabela[i] é a linha; um vetor
+                // de nomes ou de lógicos escolhe colunas ou filtra linhas.
+                let ti = self.valor(idx, None);
+                match self.res(&ti) {
+                    Tipo::Texto => Tipo::Nativo(Receptor::Serie),
+                    Tipo::Inteiro => {
+                        Tipo::Dicionario(Box::new(Tipo::Texto), Box::new(Tipo::Qualquer))
+                    }
+                    _ => Tipo::Nativo(Receptor::Tabela),
+                }
+            }
+            Tipo::Nativo(Receptor::Serie) => {
+                self.indice_inteiro(idx);
+                Tipo::Qualquer
+            }
             t => {
                 self.valor(idx, None);
                 let d = Diagnostico::erro("E2012", format!("{t} não pode ser acessado com [ ]"))
@@ -3244,7 +3297,12 @@ impl<'c> Verificador<'c> {
                 if aberto || self.ordenaveis_poo(&a, &b, sa) {
                     return;
                 }
-                if !ordenaveis(&a, &b) {
+                let nativos_ordenaveis = matches!(
+                    (&a, &b),
+                    (Tipo::Nativo(x), Tipo::Nativo(y))
+                        if x == y && matches!(x, Receptor::Data | Receptor::Duracao | Receptor::Fracao)
+                );
+                if !nativos_ordenaveis && !ordenaveis(&a, &b) {
                     let d = Diagnostico::erro("E2005", format!("o operador `{}` não compara {a} com {b}", op.simbolo()))
                         .em(sa, format!("isto é {a}"))
                         .tambem(sb, format!("isto é {b}"))
@@ -3690,9 +3748,14 @@ impl<'c> Verificador<'c> {
                 let mut d = Diagnostico::erro("E2009", format!("{to} não tem métodos"))
                     .em(objeto.span, format!("isto é {to}"));
                 if let Tipo::Opcional(_) = to {
-                    d = d
-                        .explicando("o valor pode ser nulo")
-                        .sugerindo("desembrulhe antes: `valor!.metodo()` ou use `??`");
+                    d = Diagnostico::erro("E2009", format!("o valor pode ser nulo ({to})"))
+                        .em(objeto.span, format!("isto é {to}"))
+                        .explicando(format!(
+                            "antes de chamar `.{nome}()`, é preciso saber que o valor não é nulo"
+                        ))
+                        .sugerindo(format!(
+                            "confira com `se x != nulo {{ ... }}`, use `x?.{nome}()` ou desembrulhe com `x!.{nome}()`"
+                        ));
                 }
                 self.erro(d);
                 for a in args {

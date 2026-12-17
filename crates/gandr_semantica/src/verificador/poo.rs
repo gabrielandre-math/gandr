@@ -2418,6 +2418,7 @@ impl<'c> Verificador<'c> {
         let t = self.res(&t);
         let tem = match &t {
             Tipo::Objeto(r) => self.achar_metodo(r, "finalizar").is_some(),
+            Tipo::Nativo(r) => crate::nativas::metodo_por_nome(*r, "finalizar").is_some(),
             t => t.eh_aberto(),
         };
         if !tem {

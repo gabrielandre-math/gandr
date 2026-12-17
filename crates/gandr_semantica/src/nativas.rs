@@ -76,6 +76,44 @@ impl Receptor {
         }
     }
 
+    /// Nome do tipo dos objetos da biblioteca, como o aluno escreve numa
+    /// anotação (`var f: Arquivo`). Os receptores dos tipos da linguagem
+    /// (texto, vetor...) não têm nome de tipo próprio.
+    pub fn nome_tipo(self) -> &'static str {
+        match self {
+            Receptor::Regex => "Regex",
+            Receptor::Correspondencia => "Correspondência",
+            Receptor::Arquivo => "Arquivo",
+            Receptor::Data => "Data",
+            Receptor::Duracao => "Duração",
+            Receptor::Cronometro => "Cronômetro",
+            Receptor::Fracao => "Fração",
+            Receptor::Resposta => "Resposta",
+            Receptor::Conexao => "Conexão",
+            Receptor::Servidor => "Servidor",
+            Receptor::ClienteHttp => "ClienteHttp",
+            Receptor::Tabela => "Tabela",
+            Receptor::Serie => "Série",
+            Receptor::Agrupamento => "Agrupamento",
+            Receptor::Imagem => "Imagem",
+            Receptor::Cor => "Cor",
+            Receptor::Tartaruga => "Tartaruga",
+            Receptor::Tela => "Tela",
+            Receptor::Figura => "Figura",
+            r => r.nome(),
+        }
+    }
+
+    /// O receptor de um objeto da biblioteca pelo nome do tipo, sem diferença
+    /// de acentos (`Conexao` e `Conexão`).
+    pub fn por_nome_tipo(nome: &str) -> Option<Receptor> {
+        let alvo = gandr_diagnosticos::sem_acentos(nome);
+        Receptor::TODOS[9..]
+            .iter()
+            .copied()
+            .find(|r| gandr_diagnosticos::sem_acentos(r.nome_tipo()) == alvo)
+    }
+
     /// Todos os receptores, na ordem dos códigos usados pela máquina virtual.
     pub const TODOS: [Receptor; 28] = [
         Receptor::Texto,
@@ -282,7 +320,7 @@ nativas! {
         "Inteiro sorteado entre mínimo e máximo, incluindo os dois (nome da Delégua para aleatório.inteiro).";
     "longo" => "(valor: qualquer): inteiro", "O mesmo que inteiro (nome da Delégua).";
     "número" => "(valor: qualquer): real", "O mesmo que real (nome da Delégua).";
-    "regex" => "(expressão: texto, opções: texto = nulo): qualquer",
+    "regex" => "(expressão: texto, opções: texto = nulo): Regex",
         "Expressão regular. Opções: i (ignora maiúsculas), m (^ e $ em cada linha), s (o ponto pega quebra de linha). Aceita classes [a-z], \\d \\w \\s \\b, quantificadores gulosos e preguiçosos (*?), grupos (...), grupos nomeados (?<nome>...) e alternativas a|b. regex(\"a+\", \"i\") é o mesmo valor que o literal r/a+/i.";
     "aleatório.amostra" => "(valores: T[], quantidade: inteiro): T[]", "Sorteia `quantidade` elementos diferentes do vetor (sem repetir posições).";
 
@@ -339,7 +377,7 @@ nativas! {
     "matemática.multiplicarMatrizes" => "(a: T[][], b: U[][]): real[][]", "Produto de matrizes (colunas de a = linhas de b).";
     "matemática.determinante" => "(m: T[][]): real", "Determinante de uma matriz quadrada (eliminação de Gauss).";
     "matemática.inversa" => "(m: T[][]): real[][]", "A matriz inversa (falha se o determinante for zero).";
-    "matemática.fração" => "(numerador: qualquer, denominador: inteiro = nulo): qualquer",
+    "matemática.fração" => "(numerador: qualquer, denominador: inteiro = nulo): Fração",
         "Fração exata, sempre simplificada: fração(6, 8) é 3/4. Também aceita um real (fração(0.75)) ou um texto (fração(\"3/4\")).";
 
     "tempo.agora" => "(): real", "Segundos desde 1/1/1970, com fração.";
@@ -347,15 +385,15 @@ nativas! {
     "tempo.dormir" => "(milissegundos: inteiro): vazio", "Espera o tempo pedido antes de continuar.";
     "tempo.data" => "(): texto", "A data de hoje no formato dd/mm/aaaa (horário UTC).";
     "tempo.hora" => "(): texto", "A hora atual no formato hh:mm:ss (horário UTC).";
-    "tempo.dataHora" => "(fuso: qualquer = nulo): qualquer",
+    "tempo.dataHora" => "(fuso: qualquer = nulo): Data",
         "A data e a hora de agora, no fuso pedido (Brasília, UTC-3, se omitido). O fuso pode ser horas (-4), um texto (\"UTC+1\") ou uma capital (\"Manaus\").";
-    "tempo.criarData" => "(ano: inteiro, mês: inteiro, dia: inteiro, hora: inteiro = nulo, minuto: inteiro = nulo, segundo: inteiro = nulo, fuso: qualquer = nulo): qualquer",
+    "tempo.criarData" => "(ano: inteiro, mês: inteiro, dia: inteiro, hora: inteiro = nulo, minuto: inteiro = nulo, segundo: inteiro = nulo, fuso: qualquer = nulo): Data",
         "Uma data do calendário (horário de Brasília se o fuso for omitido). Falha com E3012 para datas que não existem, como 30/02.";
-    "tempo.lerData" => "(texto_data: texto, fuso: qualquer = nulo): qualquer",
+    "tempo.lerData" => "(texto_data: texto, fuso: qualquer = nulo): Data",
         "Lê uma data escrita como \"15/12/2026\", \"15/12/2026 14:30\" ou \"2026-12-15T14:30:00-03:00\".";
-    "tempo.duração" => "(dias: real = nulo, horas: real = nulo, minutos: real = nulo, segundos: real = nulo, milissegundos: real = nulo): qualquer",
+    "tempo.duração" => "(dias: real = nulo, horas: real = nulo, minutos: real = nulo, segundos: real = nulo, milissegundos: real = nulo): Duração",
         "Uma duração: tempo.duração(horas: 1, minutos: 30). Some a uma data com data.somar(d).";
-    "tempo.cronômetro" => "(): qualquer", "Um cronômetro já rodando; use parar(), continuar(), zerar() e decorrido().";
+    "tempo.cronômetro" => "(): Cronômetro", "Um cronômetro já rodando; use parar(), continuar(), zerar() e decorrido().";
     "tempo.fusos" => "(): texto[]", "Os nomes de fuso horário conhecidos (capitais brasileiras e UTC).";
     "tempo.nomeDoMês" => "(mês: inteiro): texto", "O nome do mês em português: 1 é janeiro.";
     "tempo.nomeDoDia" => "(dia: inteiro): texto", "O nome do dia da semana: 0 é domingo, 6 é sábado.";
@@ -372,7 +410,7 @@ nativas! {
     "arquivos.remover" => "(caminho: texto): vazio", "Apaga o arquivo.";
     "arquivos.apagar" => "(caminho: texto): vazio", "Apaga o arquivo ou a pasta vazia.";
     "arquivos.listar" => "(pasta: texto = nulo): texto[]", "Os nomes dentro da pasta (a atual se omitida), em ordem alfabética.";
-    "arquivos.abrir" => "(caminho: texto, modo: texto = nulo): qualquer",
+    "arquivos.abrir" => "(caminho: texto, modo: texto = nulo): Arquivo",
         "Abre o arquivo para ler (\"l\", o padrão), escrever do zero (\"e\") ou acrescentar (\"a\"). Use com `tendo arquivos.abrir(c) como arq { ... }` para fechar sozinho.";
     "arquivos.caminho", variadico 0 => "(partes: qualquer): texto", "Junta as partes de um caminho com a barra do sistema: arquivos.caminho(\"dados\", \"notas.csv\").";
     "arquivos.nome" => "(caminho: texto): texto", "O nome do arquivo, sem as pastas: \"notas.csv\".";
@@ -418,23 +456,23 @@ nativas! {
     "formatos.lerToml" => "(texto_toml: texto): qualquer", "Lê TOML: chaves, [tabelas], [[listas de tabelas]], textos, números, lógicos, listas e tabelas em linha.";
 
     // ----- módulo `rede`: cliente HTTP/1.1, TCP e servidor HTTP didático -----
-    "rede.obter" => "(url: texto, cabeçalhos: qualquer = nulo, tempoLimite: inteiro = nulo, redirecionamentos: inteiro = nulo): qualquer",
+    "rede.obter" => "(url: texto, cabeçalhos: qualquer = nulo, tempoLimite: inteiro = nulo, redirecionamentos: inteiro = nulo): Resposta",
         "Faz um GET e devolve a resposta: r.estado (200, 404...), r.mensagem, r.cabeçalhos, r.url, r.ok, r.texto() e r.json(). O tempo limite é em milissegundos (30000 se omitido) e segue até 5 redirecionamentos (0 desliga). Endereços https usam o programa curl, se existir.";
-    "rede.enviar" => "(url: texto, corpo: qualquer = nulo, cabeçalhos: qualquer = nulo, tempoLimite: inteiro = nulo, redirecionamentos: inteiro = nulo): qualquer",
+    "rede.enviar" => "(url: texto, corpo: qualquer = nulo, cabeçalhos: qualquer = nulo, tempoLimite: inteiro = nulo, redirecionamentos: inteiro = nulo): Resposta",
         "Faz um POST. Um corpo de texto vai como está; um dicionário ou vetor vai em JSON, com Content-Type: application/json.";
-    "rede.atualizar" => "(url: texto, corpo: qualquer = nulo, cabeçalhos: qualquer = nulo, tempoLimite: inteiro = nulo, redirecionamentos: inteiro = nulo): qualquer",
+    "rede.atualizar" => "(url: texto, corpo: qualquer = nulo, cabeçalhos: qualquer = nulo, tempoLimite: inteiro = nulo, redirecionamentos: inteiro = nulo): Resposta",
         "Faz um PUT (troca o recurso inteiro), com o corpo como em rede.enviar.";
-    "rede.modificar" => "(url: texto, corpo: qualquer = nulo, cabeçalhos: qualquer = nulo, tempoLimite: inteiro = nulo, redirecionamentos: inteiro = nulo): qualquer",
+    "rede.modificar" => "(url: texto, corpo: qualquer = nulo, cabeçalhos: qualquer = nulo, tempoLimite: inteiro = nulo, redirecionamentos: inteiro = nulo): Resposta",
         "Faz um PATCH (muda parte do recurso), com o corpo como em rede.enviar.";
-    "rede.remover" => "(url: texto, cabeçalhos: qualquer = nulo, tempoLimite: inteiro = nulo, redirecionamentos: inteiro = nulo): qualquer",
+    "rede.remover" => "(url: texto, cabeçalhos: qualquer = nulo, tempoLimite: inteiro = nulo, redirecionamentos: inteiro = nulo): Resposta",
         "Faz um DELETE.";
-    "rede.requisição" => "(método: texto, url: texto, corpo: qualquer = nulo, cabeçalhos: qualquer = nulo, tempoLimite: inteiro = nulo, redirecionamentos: inteiro = nulo): qualquer",
+    "rede.requisição" => "(método: texto, url: texto, corpo: qualquer = nulo, cabeçalhos: qualquer = nulo, tempoLimite: inteiro = nulo, redirecionamentos: inteiro = nulo): Resposta",
         "Faz uma requisição HTTP com qualquer método (GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS).";
-    "rede.cliente" => "(urlBase: texto = nulo, cabeçalhos: qualquer = nulo, tempoLimite: inteiro = nulo): qualquer",
+    "rede.cliente" => "(urlBase: texto = nulo, cabeçalhos: qualquer = nulo, tempoLimite: inteiro = nulo): ClienteHttp",
         "Um cliente HTTP que guarda a URL base, cabeçalhos e tempo limite: c.obter(\"/alunos\"), c.enviar(\"/alunos\", dados), c.cabeçalho(\"Authorization\", \"...\").";
-    "rede.conectar" => "(host: texto, porta: inteiro, tempoLimite: inteiro = nulo): qualquer",
+    "rede.conectar" => "(host: texto, porta: inteiro, tempoLimite: inteiro = nulo): Conexão",
         "Abre uma conexão TCP: escreva com escrever(t) ou escreverLinha(t), leia com lerLinha(), ler() ou lerTudo() e feche com fechar() (o `tendo` fecha sozinho).";
-    "rede.ouvir" => "(porta: inteiro, endereço: texto = nulo): qualquer",
+    "rede.ouvir" => "(porta: inteiro, endereço: texto = nulo): Servidor",
         "Abre um servidor TCP na porta (só para esta máquina, 127.0.0.1, se o endereço for omitido; \"0.0.0.0\" aceita de fora). Use aceitar() para esperar cada conexão; a porta 0 deixa o sistema escolher, e porta() diz qual foi.";
     "rede.servirHttp" => "(porta: qualquer, tratador: qualquer, máximo: inteiro = nulo, endereço: texto = nulo): inteiro",
         "Servidor HTTP mínimo, para aprender: para cada requisição chama tratador(req), com req[\"método\"], req[\"caminho\"], req[\"consulta\"], req[\"cabeçalhos\"] e req[\"corpo\"]. O tratador devolve um texto (resposta 200), um dicionário com \"estado\", \"cabeçalhos\" e \"corpo\", ou um vetor ou dicionário que vira JSON. Para depois de `máximo` requisições (sem fim se omitido) e devolve quantas atendeu. A porta pode ser um número ou um servidor de rede.ouvir.";
@@ -622,61 +660,61 @@ nativas! {
     "brasil.estadosDaRegião" => "(região: texto): texto[]", "As siglas dos estados da região.";
     "brasil.capital" => "(uf: texto): texto", "A capital do estado.";
     "brasil.municípios" => "(uf: texto): texto[]", "Os nomes dos municípios do estado, consultados no serviço do IBGE (precisa de rede e do curl).";
-    "brasil.páscoa" => "(ano: inteiro): qualquer", "A data do domingo de Páscoa no ano (algoritmo de Meeus/Jones/Butcher, calendário gregoriano).";
+    "brasil.páscoa" => "(ano: inteiro): Data", "A data do domingo de Páscoa no ano (algoritmo de Meeus/Jones/Butcher, calendário gregoriano).";
     "brasil.feriados" => "(ano: inteiro, facultativos: lógico = nulo): dicionário<texto, qualquer>[]",
         "Os feriados nacionais do ano em ordem: dicionários com data, nome e tipo (\"feriado\" ou \"facultativo\"). Carnaval (47 dias antes da Páscoa), Sexta-feira Santa (2 antes) e Corpus Christi (60 depois) são calculados a partir da Páscoa. Carnaval (segunda e terça) e Corpus Christi vêm com o tipo \"facultativo\", por serem pontos facultativos na lei federal; com facultativos: falso, ficam de fora.";
     "brasil.éFeriado" => "(data: qualquer): lógico", "Verdadeiro se a data (uma data do módulo tempo ou um texto \"25/12/2026\") é feriado nacional ou ponto facultativo nacional (Carnaval, Corpus Christi).";
     "brasil.nomeDoFeriado" => "(data: qualquer): texto?", "O nome do feriado nacional na data, ou nulo.";
     "brasil.éDiaÚtil" => "(data: qualquer): lógico", "Verdadeiro se não é sábado, domingo, feriado nacional nem ponto facultativo nacional (os feriados estaduais e municipais não entram).";
     "brasil.diasÚteis" => "(início: qualquer, fim: qualquer): inteiro", "Quantos dias úteis há de início a fim, os dois incluídos (negativo se fim vier antes).";
-    "brasil.somarDiasÚteis" => "(data: qualquer, dias: inteiro): qualquer", "A data depois de tantos dias úteis (ou antes, com número negativo).";
-    "brasil.próximoDiaÚtil" => "(data: qualquer): qualquer", "A própria data, se for dia útil, ou o próximo dia útil.";
+    "brasil.somarDiasÚteis" => "(data: qualquer, dias: inteiro): Data", "A data depois de tantos dias úteis (ou antes, com número negativo).";
+    "brasil.próximoDiaÚtil" => "(data: qualquer): Data", "A própria data, se for dia útil, ou o próximo dia útil.";
 
     // ----- dados: tabela de dados no estilo pandas -----
-    "dados.tabela" => "(origem: qualquer = nulo, colunas: texto[] = nulo): qualquer",
+    "dados.tabela" => "(origem: qualquer = nulo, colunas: texto[] = nulo): Tabela",
         "Tabela de dados com colunas tipadas. A origem é um dicionário de colunas ({\"nome\": [\"Ana\", \"Bia\"], \"nota\": [8.5, 7]}), um vetor de registros (dicionários, registros ou objetos) ou um vetor de linhas (vetores) com `colunas`. Sem origem, uma tabela vazia.";
-    "dados.série" => "(valores: qualquer, nome: texto = nulo): qualquer",
+    "dados.série" => "(valores: qualquer, nome: texto = nulo): Série",
         "Uma série: uma coluna solta, com nome e tipo, e as estatísticas soma, média, mediana, mínimo, máximo e desvioPadrão.";
-    "dados.lerCsv" => "(caminho: texto, separador: texto = nulo): qualquer",
+    "dados.lerCsv" => "(caminho: texto, separador: texto = nulo): Tabela",
         "Lê um arquivo CSV com cabeçalho e devolve a tabela. Números viram inteiros ou reais, verdadeiro e falso viram lógicos e células vazias ficam ausentes (nulo).";
-    "dados.deCsv" => "(texto_csv: texto, separador: texto = nulo): qualquer",
+    "dados.deCsv" => "(texto_csv: texto, separador: texto = nulo): Tabela",
         "Como dados.lerCsv, a partir do texto CSV.";
-    "dados.lerJson" => "(caminho: texto): qualquer",
+    "dados.lerJson" => "(caminho: texto): Tabela",
         "Lê um arquivo JSON com uma lista de objetos (uma linha cada) ou um objeto de colunas e devolve a tabela.";
-    "dados.deJson" => "(texto_json: texto): qualquer",
+    "dados.deJson" => "(texto_json: texto): Tabela",
         "Como dados.lerJson, a partir do texto JSON.";
-    "dados.concatenar" => "(tabelas: qualquer[]): qualquer",
+    "dados.concatenar" => "(tabelas: qualquer[]): Tabela",
         "Uma tabela com as linhas de todas, uma embaixo da outra. Colunas que faltam numa delas ficam ausentes.";
 
     // ----- imagens: pixels, Netpbm e PNG -----
-    "imagens.Imagem" => "(largura: inteiro, altura: inteiro, cor: qualquer = nulo): qualquer",
+    "imagens.Imagem" => "(largura: inteiro, altura: inteiro, cor: qualquer = nulo): Imagem",
         "Imagem nova, toda da cor dada (preto se omitida). A cor é um nome (\"azul\"), um texto \"#rrggbb\", uma tupla (r, g, b) ou (r, g, b, a), um inteiro de 0 a 255 (cinza) ou uma cor de imagens.cor.";
-    "imagens.ler" => "(caminho: texto): qualquer",
+    "imagens.ler" => "(caminho: texto): Imagem",
         "Lê uma imagem PNG ou Netpbm (PBM, PGM, PPM, em texto ou binário), reconhecida pelo conteúdo. Arquivo inválido dá E3088.";
-    "imagens.deTexto" => "(texto_netpbm: texto): qualquer",
+    "imagens.deTexto" => "(texto_netpbm: texto): Imagem",
         "A imagem descrita num texto Netpbm (P1, P2 ou P3): imagens.deTexto(\"P1 2 1 1 0\") é uma imagem 2x1 preta e branca.";
-    "imagens.deMatriz" => "(matriz: qualquer[]): qualquer",
+    "imagens.deMatriz" => "(matriz: qualquer[]): Imagem",
         "Imagem a partir de uma matriz (vetor de linhas). Cada elemento é um tom de cinza (0 a 255) ou uma cor.";
-    "imagens.cor" => "(r: qualquer, g: inteiro = nulo, b: inteiro = nulo, a: inteiro = nulo): qualquer",
+    "imagens.cor" => "(r: qualquer, g: inteiro = nulo, b: inteiro = nulo, a: inteiro = nulo): Cor",
         "Uma cor: imagens.cor(255, 128, 0), imagens.cor(255, 0, 0, 128) com transparência, imagens.cor(\"laranja\") ou imagens.cor(\"#ff8000\").";
     "imagens.cores" => "(): texto[]", "Os nomes de cores conhecidos (preto, branco, vermelho, verde, azul, amarelo, laranja, roxo...).";
     "imagens.núcleo" => "(nome: texto): real[][]",
         "Um núcleo de convolução pronto: \"desfoque\", \"gaussiano\", \"nitidez\", \"bordas\", \"sobelX\", \"sobelY\" ou \"relevo\".";
 
     // ----- gráfico: tartaruga, desenho 2D e gráficos de dados -----
-    "gráfico.Tartaruga" => "(largura: inteiro = nulo, altura: inteiro = nulo): qualquer",
+    "gráfico.Tartaruga" => "(largura: inteiro = nulo, altura: inteiro = nulo): Tartaruga",
         "Uma tartaruga no meio de uma tela (400 x 400 se omitida), virada para a direita e com a caneta abaixada. Ela anda com frente(passos), vira com esquerda(graus) e direita(graus) e desenha por onde passa.";
-    "gráfico.Tela" => "(largura: inteiro = nulo, altura: inteiro = nulo, fundo: qualquer = nulo): qualquer",
+    "gráfico.Tela" => "(largura: inteiro = nulo, altura: inteiro = nulo, fundo: qualquer = nulo): Tela",
         "Uma tela de desenho (400 x 300 se omitida) com origem no canto de cima à esquerda e y crescendo para baixo: linha, retângulo, círculo, elipse, polígono e texto.";
-    "gráfico.barras" => "(rótulos: qualquer, valores: qualquer = nulo): qualquer",
+    "gráfico.barras" => "(rótulos: qualquer, valores: qualquer = nulo): Figura",
         "Gráfico de barras: gráfico.barras([\"jan\", \"fev\"], [10, 12]) ou gráfico.barras({\"jan\": 10, \"fev\": 12}). Mais séries com série(nome, valores).";
-    "gráfico.linhas" => "(x: qualquer, y: qualquer = nulo): qualquer",
+    "gráfico.linhas" => "(x: qualquer, y: qualquer = nulo): Figura",
         "Gráfico de linhas: gráfico.linhas([1, 2, 3], [2, 4, 3]), ou só os valores (x vira 0, 1, 2...). Mais séries com série(nome, y).";
-    "gráfico.dispersão" => "(x: qualquer, y: qualquer): qualquer",
+    "gráfico.dispersão" => "(x: qualquer, y: qualquer): Figura",
         "Gráfico de dispersão (pontos soltos) dos pares (x, y). Mais séries com série(nome, x, y).";
-    "gráfico.pizza" => "(rótulos: qualquer, valores: qualquer = nulo): qualquer",
+    "gráfico.pizza" => "(rótulos: qualquer, valores: qualquer = nulo): Figura",
         "Gráfico de pizza: cada fatia é proporcional ao valor, com a porcentagem na legenda.";
-    "gráfico.histograma" => "(valores: qualquer, faixas: inteiro = nulo): qualquer",
+    "gráfico.histograma" => "(valores: qualquer, faixas: inteiro = nulo): Figura",
         "Histograma: conta quantos valores caem em cada faixa (10 se omitido) de mesma largura.";
 
     "inteiroGrande" => "(valor: qualquer): inteiroGrande",
@@ -914,7 +952,7 @@ metodos! {
     Texto."escalares" => "(): caractere[]", "Os escalares Unicode do texto, um por um (um acento combinado é separado da letra).";
     Texto."grafemas" => "(): texto[]", "Os grafemas do texto como textos.";
     Texto."corresponde" => "(expressão: qualquer): lógico", "Verdadeiro se o texto inteiro corresponde ao padrão (texto da regex ou regex).";
-    Texto."buscar" => "(expressão: qualquer): qualquer", "A primeira correspondência do padrão (com início, fim e grupos), ou nulo.";
+    Texto."buscar" => "(expressão: qualquer): Correspondência?", "A primeira correspondência do padrão (com início, fim e grupos), ou nulo.";
     Texto."buscarTodos" => "(expressão: qualquer): texto[]", "Todos os trechos que correspondem ao padrão.";
     Texto."formatar", variadico 0 => "(valores: qualquer): texto",
         "Preenche o modelo: {} pega o próximo valor, {0} pela posição, {:.2} fixa as casas, {:>8} alinha numa largura.";
@@ -975,30 +1013,30 @@ metodos! {
     Tabela."colunas" => "(): texto[]", "Os nomes das colunas, na ordem.";
     Tabela."tipos" => "(): dicionário<texto, texto>", "O tipo de cada coluna: inteiro, real, texto, lógico ou qualquer (misturada).";
     Tabela."info" => "(): texto", "Resumo da tabela: linhas, colunas, tipo de cada coluna e quantos valores não ausentes ela tem.";
-    Tabela."cabeça" => "(n: inteiro = nulo): qualquer", "As n primeiras linhas (5 se omitido), numa tabela nova.";
-    Tabela."cauda" => "(n: inteiro = nulo): qualquer", "As n últimas linhas (5 se omitido), numa tabela nova.";
-    Tabela."coluna" => "(nome: texto): qualquer", "A coluna como série. O mesmo que tabela[\"nome\"].";
-    Tabela."obter" => "(nome: texto): qualquer", "O mesmo que coluna(nome) (nome da Delégua).";
+    Tabela."cabeça" => "(n: inteiro = nulo): Tabela", "As n primeiras linhas (5 se omitido), numa tabela nova.";
+    Tabela."cauda" => "(n: inteiro = nulo): Tabela", "As n últimas linhas (5 se omitido), numa tabela nova.";
+    Tabela."coluna" => "(nome: texto): Série", "A coluna como série. O mesmo que tabela[\"nome\"].";
+    Tabela."obter" => "(nome: texto): Série", "O mesmo que coluna(nome) (nome da Delégua).";
     Tabela."linha" => "(posição: inteiro): dicionário<texto, qualquer>", "A linha como dicionário coluna: valor. O mesmo que tabela[posição].";
     Tabela."obterLinha" => "(posição: inteiro): dicionário<texto, qualquer>", "O mesmo que linha(posição) (nome da Delégua).";
     Tabela."registros" => "(): dicionário<texto, qualquer>[]", "Todas as linhas, cada uma como dicionário.";
     Tabela."paraDicionário" => "(): dicionário<texto, qualquer[]>", "Um dicionário de colunas: nome da coluna para o vetor de valores.";
-    Tabela."selecionar" => "(colunas: qualquer): qualquer", "Tabela só com as colunas pedidas (um nome ou um vetor de nomes), na ordem pedida.";
-    Tabela."fatiar" => "(início: inteiro, fim: inteiro = nulo): qualquer", "As linhas de início até fim (sem incluir o fim), numa tabela nova.";
-    Tabela."filtrar" => "(condição: qualquer): qualquer", "As linhas para as quais a função devolve verdadeiro. A função recebe a linha como dicionário: t.filtrar(l => l[\"nota\"] >= 7).";
-    Tabela."ordenar" => "(colunas: qualquer, decrescente: qualquer = nulo): qualquer", "Tabela ordenada por uma coluna ou por várias (vetor de nomes), em ordem estável. `decrescente` é um lógico ou um vetor de lógicos, um por coluna. Ausentes vão para o fim.";
-    Tabela."agrupar" => "(colunas: qualquer): qualquer", "Agrupa as linhas pelo valor de uma coluna (ou de várias). Depois use soma(), média(), contagem(), mínimo(), máximo(), mediana() ou agregar(regras).";
-    Tabela."juntar" => "(outra: qualquer, chave: qualquer, como: texto = nulo): qualquer", "Junta duas tabelas pelas linhas com o mesmo valor na coluna chave (ou colunas). `como` é \"interna\" (padrão, só as linhas que casam), \"esquerda\" (todas as linhas desta, com ausentes onde a outra não tem par), \"direita\" ou \"externa\" (todas as linhas das duas). Colunas repetidas ganham _x e _y.";
-    Tabela."novaColuna" => "(nome: texto, valores: qualquer): qualquer", "Tabela nova com mais uma coluna (ou a coluna trocada). Os valores são um vetor, uma série, um valor só (repetido) ou uma função que recebe a linha: t.novaColuna(\"dobro\", l => l[\"nota\"] * 2).";
-    Tabela."removerColunas" => "(colunas: qualquer): qualquer", "Tabela nova sem as colunas pedidas.";
-    Tabela."renomear" => "(nomes: dicionário<texto, texto>): qualquer", "Tabela nova com as colunas renomeadas: t.renomear({\"nota\": \"média\"}).";
+    Tabela."selecionar" => "(colunas: qualquer): Tabela", "Tabela só com as colunas pedidas (um nome ou um vetor de nomes), na ordem pedida.";
+    Tabela."fatiar" => "(início: inteiro, fim: inteiro = nulo): Tabela", "As linhas de início até fim (sem incluir o fim), numa tabela nova.";
+    Tabela."filtrar" => "(condição: qualquer): Tabela", "As linhas para as quais a função devolve verdadeiro. A função recebe a linha como dicionário: t.filtrar(l => l[\"nota\"] >= 7).";
+    Tabela."ordenar" => "(colunas: qualquer, decrescente: qualquer = nulo): Tabela", "Tabela ordenada por uma coluna ou por várias (vetor de nomes), em ordem estável. `decrescente` é um lógico ou um vetor de lógicos, um por coluna. Ausentes vão para o fim.";
+    Tabela."agrupar" => "(colunas: qualquer): Agrupamento", "Agrupa as linhas pelo valor de uma coluna (ou de várias). Depois use soma(), média(), contagem(), mínimo(), máximo(), mediana() ou agregar(regras).";
+    Tabela."juntar" => "(outra: qualquer, chave: qualquer, como: texto = nulo): Tabela", "Junta duas tabelas pelas linhas com o mesmo valor na coluna chave (ou colunas). `como` é \"interna\" (padrão, só as linhas que casam), \"esquerda\" (todas as linhas desta, com ausentes onde a outra não tem par), \"direita\" ou \"externa\" (todas as linhas das duas). Colunas repetidas ganham _x e _y.";
+    Tabela."novaColuna" => "(nome: texto, valores: qualquer): Tabela", "Tabela nova com mais uma coluna (ou a coluna trocada). Os valores são um vetor, uma série, um valor só (repetido) ou uma função que recebe a linha: t.novaColuna(\"dobro\", l => l[\"nota\"] * 2).";
+    Tabela."removerColunas" => "(colunas: qualquer): Tabela", "Tabela nova sem as colunas pedidas.";
+    Tabela."renomear" => "(nomes: dicionário<texto, texto>): Tabela", "Tabela nova com as colunas renomeadas: t.renomear({\"nota\": \"média\"}).";
     Tabela."contarAusentes" => "(): dicionário<texto, inteiro>", "Quantos valores ausentes (nulo) há em cada coluna.";
-    Tabela."removerAusentes" => "(colunas: qualquer = nulo): qualquer", "Tabela sem as linhas que têm algum valor ausente (só nas colunas pedidas, se dadas).";
-    Tabela."preencherAusentes" => "(valor: qualquer): qualquer", "Tabela com os ausentes trocados pelo valor, ou por coluna com um dicionário: {\"nota\": 0, \"nome\": \"?\"}.";
-    Tabela."descrever" => "(): qualquer", "Estatísticas de cada coluna numérica numa tabela: contagem, média, desvio padrão, mínimo, quartis (25%, 50%, 75%) e máximo.";
-    Tabela."dinâmica" => "(índice: texto, colunas: texto, valores: texto, agregação: texto = nulo): qualquer", "Tabela dinâmica: uma linha por valor de `índice`, uma coluna por valor de `colunas`, e nas células a agregação (\"soma\" se omitida; também média, contagem, mínimo, máximo, mediana) da coluna `valores`.";
-    Tabela."amostra" => "(n: inteiro): qualquer", "n linhas sorteadas, sem repetição (respeita aleatório.semente).";
-    Tabela."copiar" => "(): qualquer", "Uma cópia da tabela.";
+    Tabela."removerAusentes" => "(colunas: qualquer = nulo): Tabela", "Tabela sem as linhas que têm algum valor ausente (só nas colunas pedidas, se dadas).";
+    Tabela."preencherAusentes" => "(valor: qualquer): Tabela", "Tabela com os ausentes trocados pelo valor, ou por coluna com um dicionário: {\"nota\": 0, \"nome\": \"?\"}.";
+    Tabela."descrever" => "(): Tabela", "Estatísticas de cada coluna numérica numa tabela: contagem, média, desvio padrão, mínimo, quartis (25%, 50%, 75%) e máximo.";
+    Tabela."dinâmica" => "(índice: texto, colunas: texto, valores: texto, agregação: texto = nulo): Tabela", "Tabela dinâmica: uma linha por valor de `índice`, uma coluna por valor de `colunas`, e nas células a agregação (\"soma\" se omitida; também média, contagem, mínimo, máximo, mediana) da coluna `valores`.";
+    Tabela."amostra" => "(n: inteiro): Tabela", "n linhas sorteadas, sem repetição (respeita aleatório.semente).";
+    Tabela."copiar" => "(): Tabela", "Uma cópia da tabela.";
     Tabela."paraTexto" => "(): texto", "A tabela inteira em texto, com as colunas alinhadas.";
     Tabela."mostrar" => "(): vazio", "Escreve a tabela inteira com as colunas alinhadas (escreva mostra só o começo e o fim de tabelas grandes).";
     Tabela."paraCsv" => "(separador: texto = nulo): texto", "A tabela em CSV, com cabeçalho.";
@@ -1025,52 +1063,52 @@ metodos! {
     Serie."únicos" => "(): qualquer[]", "Os valores sem repetição, na ordem em que aparecem.";
     Serie."contarValores" => "(): (qualquer, inteiro)[]", "Pares (valor, quantas vezes ele aparece), do mais frequente para o menos.";
     Serie."contarAusentes" => "(): inteiro", "Quantos valores ausentes (nulo).";
-    Serie."removerAusentes" => "(): qualquer", "A série sem os ausentes.";
-    Serie."preencherAusentes" => "(valor: qualquer): qualquer", "A série com os ausentes trocados pelo valor.";
-    Serie."mapear" => "(f: qualquer): qualquer", "Série nova com a função aplicada a cada valor.";
-    Serie."filtrar" => "(condição: qualquer): qualquer", "Série só com os valores para os quais a função devolve verdadeiro.";
-    Serie."ordenar" => "(decrescente: lógico = nulo): qualquer", "Série ordenada (ausentes no fim).";
-    Serie."cabeça" => "(n: inteiro = nulo): qualquer", "Os n primeiros valores (5 se omitido).";
-    Serie."cauda" => "(n: inteiro = nulo): qualquer", "Os n últimos valores (5 se omitido).";
+    Serie."removerAusentes" => "(): Série", "A série sem os ausentes.";
+    Serie."preencherAusentes" => "(valor: qualquer): Série", "A série com os ausentes trocados pelo valor.";
+    Serie."mapear" => "(f: qualquer): Série", "Série nova com a função aplicada a cada valor.";
+    Serie."filtrar" => "(condição: qualquer): Série", "Série só com os valores para os quais a função devolve verdadeiro.";
+    Serie."ordenar" => "(decrescente: lógico = nulo): Série", "Série ordenada (ausentes no fim).";
+    Serie."cabeça" => "(n: inteiro = nulo): Série", "Os n primeiros valores (5 se omitido).";
+    Serie."cauda" => "(n: inteiro = nulo): Série", "Os n últimos valores (5 se omitido).";
     Serie."descrever" => "(): dicionário<texto, qualquer>", "Contagem, média, desvio padrão, mínimo, quartis e máximo num dicionário.";
     Serie."paraTexto" => "(): texto", "A série em texto, um valor por linha com a posição.";
 
     // ----- dados: agrupamento -----
-    Agrupamento."soma" => "(): qualquer", "Tabela com uma linha por grupo e a soma de cada coluna numérica.";
-    Agrupamento."média" => "(): qualquer", "Tabela com uma linha por grupo e a média de cada coluna numérica.";
-    Agrupamento."mediana" => "(): qualquer", "Tabela com uma linha por grupo e a mediana de cada coluna numérica.";
-    Agrupamento."mínimo" => "(): qualquer", "Tabela com uma linha por grupo e o mínimo de cada coluna.";
-    Agrupamento."máximo" => "(): qualquer", "Tabela com uma linha por grupo e o máximo de cada coluna.";
-    Agrupamento."contagem" => "(): qualquer", "Tabela com uma linha por grupo e quantas linhas ele tem (coluna contagem).";
-    Agrupamento."agregar" => "(regras: dicionário<texto, qualquer>): qualquer", "Tabela com uma linha por grupo e as agregações pedidas por coluna: agregar({\"nota\": \"média\", \"idade\": [\"mínimo\", \"máximo\"]}). Com mais de uma por coluna, o nome vira coluna_agregação.";
+    Agrupamento."soma" => "(): Tabela", "Tabela com uma linha por grupo e a soma de cada coluna numérica.";
+    Agrupamento."média" => "(): Tabela", "Tabela com uma linha por grupo e a média de cada coluna numérica.";
+    Agrupamento."mediana" => "(): Tabela", "Tabela com uma linha por grupo e a mediana de cada coluna numérica.";
+    Agrupamento."mínimo" => "(): Tabela", "Tabela com uma linha por grupo e o mínimo de cada coluna.";
+    Agrupamento."máximo" => "(): Tabela", "Tabela com uma linha por grupo e o máximo de cada coluna.";
+    Agrupamento."contagem" => "(): Tabela", "Tabela com uma linha por grupo e quantas linhas ele tem (coluna contagem).";
+    Agrupamento."agregar" => "(regras: dicionário<texto, qualquer>): Tabela", "Tabela com uma linha por grupo e as agregações pedidas por coluna: agregar({\"nota\": \"média\", \"idade\": [\"mínimo\", \"máximo\"]}). Com mais de uma por coluna, o nome vira coluna_agregação.";
     Agrupamento."tamanho" => "(): inteiro", "Quantos grupos há.";
     Agrupamento."chaves" => "(): qualquer[]", "O valor de cada grupo (tupla, se agrupou por várias colunas), na ordem em que aparecem.";
-    Agrupamento."grupo" => "(chave: qualquer): qualquer", "As linhas de um grupo, numa tabela.";
+    Agrupamento."grupo" => "(chave: qualquer): Tabela", "As linhas de um grupo, numa tabela.";
 
     // ----- imagens: imagem -----
     Imagem."largura" => "(): inteiro", "A largura em pixels.";
     Imagem."altura" => "(): inteiro", "A altura em pixels.";
     Imagem."formato" => "(): texto", "De onde a imagem veio: \"pbm\", \"pgm\", \"ppm\", \"png\" ou \"nova\".";
     Imagem."valorMáximo" => "(): inteiro", "O maior valor de um canal no arquivo Netpbm lido (255 nas outras).";
-    Imagem."obter" => "(x: inteiro, y: inteiro): qualquer", "A cor do pixel na coluna x e na linha y (0, 0 é o canto de cima à esquerda).";
+    Imagem."obter" => "(x: inteiro, y: inteiro): Cor", "A cor do pixel na coluna x e na linha y (0, 0 é o canto de cima à esquerda).";
     Imagem."definir" => "(x: inteiro, y: inteiro, cor: qualquer): vazio", "Pinta o pixel da coluna x e da linha y.";
     Imagem."pixels" => "(): qualquer[][]", "A matriz de cores: pixels()[y][x] é o pixel da linha y e coluna x.";
     Imagem."cinzas" => "(): inteiro[][]", "A matriz de tons de cinza (0 a 255, pela luminância), boa para exercícios de matrizes.";
-    Imagem."copiar" => "(): qualquer", "Uma cópia da imagem.";
-    Imagem."tonsDeCinza" => "(): qualquer", "Imagem nova em tons de cinza (luminância 0,299 R + 0,587 G + 0,114 B).";
-    Imagem."negativo" => "(): qualquer", "Imagem nova com as cores invertidas (255 menos cada canal).";
-    Imagem."brilho" => "(quanto: inteiro): qualquer", "Imagem nova com quanto somado a cada canal (negativo escurece), limitado a 0..255.";
-    Imagem."contraste" => "(fator: real): qualquer", "Imagem nova com o contraste multiplicado pelo fator em volta do cinza médio (128).";
-    Imagem."limiarizar" => "(limite: inteiro = nulo): qualquer", "Imagem preto e branco: branco onde a luminância passa do limite (128 se omitido), preto no resto.";
-    Imagem."espelharHorizontal" => "(): qualquer", "Imagem nova espelhada da esquerda para a direita.";
-    Imagem."espelharVertical" => "(): qualquer", "Imagem nova de cabeça para baixo.";
-    Imagem."girar90" => "(vezes: inteiro = nulo): qualquer", "Imagem nova girada 90 graus no sentido horário (vezes negativo gira no anti-horário).";
-    Imagem."recortar" => "(x: inteiro, y: inteiro, largura: inteiro, altura: inteiro): qualquer", "O pedaço da imagem que começa em (x, y).";
-    Imagem."redimensionar" => "(largura: inteiro, altura: inteiro, modo: texto = nulo): qualquer", "Imagem nova no tamanho pedido. `modo` é \"vizinho\" (padrão, o pixel mais próximo) ou \"bilinear\" (média ponderada dos quatro vizinhos).";
-    Imagem."convoluir" => "(núcleo: real[][]): qualquer", "Imagem nova com a convolução pelo núcleo (matriz de lado ímpar); as bordas repetem o pixel da beira.";
-    Imagem."desfocar" => "(): qualquer", "Imagem nova desfocada (núcleo gaussiano 3 x 3).";
-    Imagem."nitidez" => "(): qualquer", "Imagem nova com mais nitidez.";
-    Imagem."bordas" => "(): qualquer", "Imagem nova em tons de cinza com as bordas pelo filtro de Sobel (claro onde a cor muda muito).";
+    Imagem."copiar" => "(): Imagem", "Uma cópia da imagem.";
+    Imagem."tonsDeCinza" => "(): Imagem", "Imagem nova em tons de cinza (luminância 0,299 R + 0,587 G + 0,114 B).";
+    Imagem."negativo" => "(): Imagem", "Imagem nova com as cores invertidas (255 menos cada canal).";
+    Imagem."brilho" => "(quanto: inteiro): Imagem", "Imagem nova com quanto somado a cada canal (negativo escurece), limitado a 0..255.";
+    Imagem."contraste" => "(fator: real): Imagem", "Imagem nova com o contraste multiplicado pelo fator em volta do cinza médio (128).";
+    Imagem."limiarizar" => "(limite: inteiro = nulo): Imagem", "Imagem preto e branco: branco onde a luminância passa do limite (128 se omitido), preto no resto.";
+    Imagem."espelharHorizontal" => "(): Imagem", "Imagem nova espelhada da esquerda para a direita.";
+    Imagem."espelharVertical" => "(): Imagem", "Imagem nova de cabeça para baixo.";
+    Imagem."girar90" => "(vezes: inteiro = nulo): Imagem", "Imagem nova girada 90 graus no sentido horário (vezes negativo gira no anti-horário).";
+    Imagem."recortar" => "(x: inteiro, y: inteiro, largura: inteiro, altura: inteiro): Imagem", "O pedaço da imagem que começa em (x, y).";
+    Imagem."redimensionar" => "(largura: inteiro, altura: inteiro, modo: texto = nulo): Imagem", "Imagem nova no tamanho pedido. `modo` é \"vizinho\" (padrão, o pixel mais próximo) ou \"bilinear\" (média ponderada dos quatro vizinhos).";
+    Imagem."convoluir" => "(núcleo: real[][]): Imagem", "Imagem nova com a convolução pelo núcleo (matriz de lado ímpar); as bordas repetem o pixel da beira.";
+    Imagem."desfocar" => "(): Imagem", "Imagem nova desfocada (núcleo gaussiano 3 x 3).";
+    Imagem."nitidez" => "(): Imagem", "Imagem nova com mais nitidez.";
+    Imagem."bordas" => "(): Imagem", "Imagem nova em tons de cinza com as bordas pelo filtro de Sobel (claro onde a cor muda muito).";
     Imagem."histograma" => "(canal: texto = nulo): inteiro[]", "Quantos pixels há de cada tom de 0 a 255 (vetor de 256). `canal` é \"cinza\" (padrão), \"vermelho\", \"verde\" ou \"azul\".";
     Imagem."linha" => "(x0: inteiro, y0: inteiro, x1: inteiro, y1: inteiro, cor: qualquer, espessura: inteiro = nulo): vazio", "Desenha um segmento de reta (algoritmo de Bresenham; com espessura maior que 1, um traço dessa largura).";
     Imagem."polígono" => "(pontos: qualquer, cor: qualquer, preenchido: lógico = nulo): vazio", "Desenha o polígono de vértices dados, um vetor de pares (x, y), fechando o último no primeiro. Com preenchido = verdadeiro, pinta o interior (compondo cores com transparência).";
@@ -1091,9 +1129,9 @@ metodos! {
     Cor."paraHex" => "(): texto", "A cor no formato \"#rrggbb\" (ou \"#rrggbbaa\" se não for opaca).";
     Cor."paraTupla" => "(): (inteiro, inteiro, inteiro, inteiro)", "Os canais (r, g, b, a).";
     Cor."nome" => "(): texto?", "O nome da cor, se ela for uma das conhecidas, ou nulo.";
-    Cor."misturar" => "(outra: qualquer, proporção: real = nulo): qualquer", "A mistura com outra cor: proporção 0 é esta, 1 é a outra (0,5 se omitida).";
-    Cor."clarear" => "(fator: real = nulo): qualquer", "A cor mais clara (mistura com branco, 0,2 se omitido).";
-    Cor."escurecer" => "(fator: real = nulo): qualquer", "A cor mais escura (mistura com preto, 0,2 se omitido).";
+    Cor."misturar" => "(outra: qualquer, proporção: real = nulo): Cor", "A mistura com outra cor: proporção 0 é esta, 1 é a outra (0,5 se omitida).";
+    Cor."clarear" => "(fator: real = nulo): Cor", "A cor mais clara (mistura com branco, 0,2 se omitido).";
+    Cor."escurecer" => "(fator: real = nulo): Cor", "A cor mais escura (mistura com preto, 0,2 se omitido).";
 
     // ----- gráfico: tartaruga -----
     Tartaruga."frente" => "(passos: real): vazio", "Anda para a frente, desenhando se a caneta estiver abaixada.";
@@ -1120,7 +1158,7 @@ metodos! {
     Tartaruga."limpar" => "(): vazio", "Apaga os desenhos (a tartaruga fica onde está).";
     Tartaruga."paraSvg" => "(): texto", "O desenho em SVG.";
     Tartaruga."paraTexto" => "(): texto", "O desenho em texto, com pontos braille.";
-    Tartaruga."paraImagem" => "(): qualquer", "O desenho como imagem do módulo imagens.";
+    Tartaruga."paraImagem" => "(): Imagem", "O desenho como imagem do módulo imagens.";
     Tartaruga."salvar" => "(caminho: texto): vazio", "Grava o desenho em .svg ou .png.";
     Tartaruga."mostrar" => "(): vazio", "Mostra o desenho: no terminal, em pontos braille; no editor web, como figura.";
 
@@ -1138,26 +1176,26 @@ metodos! {
     Tela."altura" => "(): inteiro", "A altura da tela.";
     Tela."paraSvg" => "(): texto", "O desenho em SVG.";
     Tela."paraTexto" => "(): texto", "O desenho em texto, com pontos braille.";
-    Tela."paraImagem" => "(): qualquer", "O desenho como imagem do módulo imagens.";
+    Tela."paraImagem" => "(): Imagem", "O desenho como imagem do módulo imagens.";
     Tela."salvar" => "(caminho: texto): vazio", "Grava o desenho em .svg ou .png.";
     Tela."mostrar" => "(): vazio", "Mostra o desenho: no terminal, em pontos braille; no editor web, como figura.";
 
     // ----- gráfico: gráficos de dados -----
-    Figura."título" => "(t: texto): qualquer", "Põe o título e devolve o próprio gráfico (para encadear).";
-    Figura."eixos" => "(x: texto, y: texto = nulo): qualquer", "Os nomes dos eixos x e y.";
-    Figura."legenda" => "(mostrar: qualquer = nulo): qualquer", "Liga (padrão) ou desliga a legenda, ou dá os nomes das séries num vetor.";
-    Figura."série" => "(nome: texto, a: qualquer, b: qualquer = nulo): qualquer", "Mais uma série: série(nome, valores) nas barras e linhas, série(nome, x, y) nas linhas e na dispersão.";
-    Figura."cores" => "(cores: qualquer): qualquer", "As cores das séries (ou das fatias da pizza), em ordem.";
-    Figura."tamanho" => "(largura: inteiro, altura: inteiro): qualquer", "O tamanho da figura SVG e PNG (640 x 400 se omitido).";
+    Figura."título" => "(t: texto): Figura", "Põe o título e devolve o próprio gráfico (para encadear).";
+    Figura."eixos" => "(x: texto, y: texto = nulo): Figura", "Os nomes dos eixos x e y.";
+    Figura."legenda" => "(mostrar: qualquer = nulo): Figura", "Liga (padrão) ou desliga a legenda, ou dá os nomes das séries num vetor.";
+    Figura."série" => "(nome: texto, a: qualquer, b: qualquer = nulo): Figura", "Mais uma série: série(nome, valores) nas barras e linhas, série(nome, x, y) nas linhas e na dispersão.";
+    Figura."cores" => "(cores: qualquer): Figura", "As cores das séries (ou das fatias da pizza), em ordem.";
+    Figura."tamanho" => "(largura: inteiro, altura: inteiro): Figura", "O tamanho da figura SVG e PNG (640 x 400 se omitido).";
     Figura."paraSvg" => "(): texto", "O gráfico em SVG, com título, eixos, marcas e legenda.";
     Figura."paraTexto" => "(): texto", "O gráfico em texto: barras com blocos e linhas e pontos em braille.";
-    Figura."paraImagem" => "(): qualquer", "O gráfico como imagem do módulo imagens (os textos ficam de fora).";
+    Figura."paraImagem" => "(): Imagem", "O gráfico como imagem do módulo imagens (os textos ficam de fora).";
     Figura."salvar" => "(caminho: texto): vazio", "Grava o gráfico em .svg ou .png.";
     Figura."mostrar" => "(): vazio", "Mostra o gráfico: no terminal, em texto; no editor web, como figura SVG.";
 
     Regex."corresponde" => "(alvo: texto): lógico", "Verdadeiro se o texto inteiro corresponde à expressão.";
-    Regex."buscar" => "(alvo: texto): qualquer", "A primeira correspondência no texto, ou nulo.";
-    Regex."buscarTodos" => "(alvo: texto): qualquer[]", "Todas as correspondências no texto (com posições e grupos).";
+    Regex."buscar" => "(alvo: texto): Correspondência?", "A primeira correspondência no texto, ou nulo.";
+    Regex."buscarTodos" => "(alvo: texto): Correspondência[]", "Todas as correspondências no texto (com posições e grupos).";
     Regex."substituirTodos" => "(alvo: texto, novo_texto: qualquer): texto", "O texto com cada correspondência trocada ($1 e $<nome> no novo texto, ou uma função).";
     Regex."dividir" => "(alvo: texto): texto[]", "O texto dividido onde a expressão corresponde.";
     Regex."padrão" => "(): texto", "O texto do padrão.";
@@ -1194,16 +1232,16 @@ metodos! {
     Data."nomeDoDia" => "(): texto", "O nome do dia da semana: \"segunda-feira\".";
     Data."nomeDoMês" => "(): texto", "O nome do mês: \"dezembro\".";
     Data."fuso" => "(): texto", "O fuso da data: \"UTC-3\".";
-    Data."noFuso" => "(fuso: qualquer): qualquer", "O mesmo instante visto em outro fuso.";
+    Data."noFuso" => "(fuso: qualquer): Data", "O mesmo instante visto em outro fuso.";
     Data."formatar" => "(modelo: texto = nulo): texto",
         "A data no modelo: dd, mm, aaaa, aa, hh, mi, ss, mmmm (nome do mês), mmm, dddd (nome do dia), ddd. Padrão \"dd/mm/aaaa hh:mi:ss\".";
     Data."porExtenso" => "(): texto", "A data por extenso: \"terça-feira, 15 de dezembro de 2026\".";
     Data."paraISO" => "(): texto", "A data no formato ISO 8601: \"2026-12-15T09:30:00-03:00\".";
     Data."paraTexto" => "(): texto", "A data como dd/mm/aaaa hh:mi:ss.";
     Data."timestamp" => "(): inteiro", "Segundos desde 1/1/1970 (UTC).";
-    Data."somar" => "(d: qualquer): qualquer", "A data depois da duração.";
-    Data."somarDias" => "(dias: inteiro): qualquer", "A data alguns dias depois (ou antes, com número negativo).";
-    Data."somarMeses" => "(meses: inteiro): qualquer", "A data alguns meses depois; 31/01 mais um mês dá o último dia de fevereiro.";
+    Data."somar" => "(d: Duração): Data", "A data depois da duração.";
+    Data."somarDias" => "(dias: inteiro): Data", "A data alguns dias depois (ou antes, com número negativo).";
+    Data."somarMeses" => "(meses: inteiro): Data", "A data alguns meses depois; 31/01 mais um mês dá o último dia de fevereiro.";
     Data."subtrair" => "(outro: qualquer): qualquer", "Com uma data, a duração entre as duas; com uma duração, a data antes dela.";
     Data."comparar" => "(outra: qualquer): inteiro", "Negativo se for antes da outra, zero se for o mesmo instante, positivo se depois.";
     Data."éBissexto" => "(): lógico", "Verdadeiro se o ano da data é bissexto.";
@@ -1213,27 +1251,27 @@ metodos! {
     Duracao."emMinutos" => "(): real", "A duração em minutos.";
     Duracao."emSegundos" => "(): real", "A duração em segundos.";
     Duracao."emMilissegundos" => "(): inteiro", "A duração em milissegundos.";
-    Duracao."somar" => "(outra: qualquer): qualquer", "A soma de duas durações.";
-    Duracao."subtrair" => "(outra: qualquer): qualquer", "A diferença entre duas durações.";
-    Duracao."multiplicar" => "(fator: real): qualquer", "A duração multiplicada pelo número.";
+    Duracao."somar" => "(outra: Duração): Duração", "A soma de duas durações.";
+    Duracao."subtrair" => "(outra: Duração): Duração", "A diferença entre duas durações.";
+    Duracao."multiplicar" => "(fator: real): Duração", "A duração multiplicada pelo número.";
     Duracao."formatar" => "(): texto", "A duração como relógio: \"01:30:00\" (com dias: \"2d 01:30:00\").";
     Duracao."paraTexto" => "(): texto", "A duração por extenso: \"1 hora e 30 minutos\".";
 
     Cronometro."parar" => "(): vazio", "Pausa o cronômetro.";
     Cronometro."continuar" => "(): vazio", "Volta a contar depois de parar.";
     Cronometro."zerar" => "(): vazio", "Volta o tempo para zero.";
-    Cronometro."decorrido" => "(): qualquer", "O tempo contado, como duração.";
+    Cronometro."decorrido" => "(): Duração", "O tempo contado, como duração.";
     Cronometro."milissegundos" => "(): inteiro", "O tempo contado em milissegundos.";
     Cronometro."segundos" => "(): real", "O tempo contado em segundos.";
     Cronometro."rodando" => "(): lógico", "Verdadeiro se está contando.";
 
     Fracao."numerador" => "(): inteiro", "O numerador (com o sinal da fração).";
     Fracao."denominador" => "(): inteiro", "O denominador (sempre positivo).";
-    Fracao."somar" => "(outra: qualquer): qualquer", "A soma com outra fração ou inteiro, simplificada.";
-    Fracao."subtrair" => "(outra: qualquer): qualquer", "A diferença com outra fração ou inteiro.";
-    Fracao."multiplicar" => "(outra: qualquer): qualquer", "O produto com outra fração ou inteiro.";
-    Fracao."dividir" => "(outra: qualquer): qualquer", "O quociente por outra fração ou inteiro.";
-    Fracao."inverso" => "(): qualquer", "A fração de cabeça para baixo.";
+    Fracao."somar" => "(outra: qualquer): Fração", "A soma com outra fração ou inteiro, simplificada.";
+    Fracao."subtrair" => "(outra: qualquer): Fração", "A diferença com outra fração ou inteiro.";
+    Fracao."multiplicar" => "(outra: qualquer): Fração", "O produto com outra fração ou inteiro.";
+    Fracao."dividir" => "(outra: qualquer): Fração", "O quociente por outra fração ou inteiro.";
+    Fracao."inverso" => "(): Fração", "A fração de cabeça para baixo.";
     Fracao."paraReal" => "(): real", "O valor como real: 3/4 dá 0.75.";
     Fracao."paraTexto" => "(): texto", "A fração em texto: \"3/4\".";
     Fracao."misto" => "(): texto", "Como número misto: 7/4 dá \"1 3/4\".";
@@ -1255,16 +1293,16 @@ metodos! {
     Conexao."finalizar" => "(): vazio", "O mesmo que fechar (o `tendo` chama sozinho no fim do bloco).";
     Conexao."fechada" => "(): lógico", "Verdadeiro se a conexão já foi fechada.";
 
-    Servidor."aceitar" => "(): qualquer", "Espera alguém conectar e devolve a conexão.";
+    Servidor."aceitar" => "(): Conexão", "Espera alguém conectar e devolve a conexão.";
     Servidor."porta" => "(): inteiro", "A porta ouvida.";
     Servidor."fechar" => "(): vazio", "Para de ouvir a porta.";
     Servidor."finalizar" => "(): vazio", "O mesmo que fechar (para o `tendo`).";
 
-    ClienteHttp."obter" => "(caminho: texto = nulo, cabeçalhos: qualquer = nulo): qualquer", "GET na URL base mais o caminho.";
-    ClienteHttp."enviar" => "(caminho: texto = nulo, corpo: qualquer = nulo, cabeçalhos: qualquer = nulo): qualquer", "POST na URL base mais o caminho.";
-    ClienteHttp."atualizar" => "(caminho: texto = nulo, corpo: qualquer = nulo, cabeçalhos: qualquer = nulo): qualquer", "PUT na URL base mais o caminho.";
-    ClienteHttp."modificar" => "(caminho: texto = nulo, corpo: qualquer = nulo, cabeçalhos: qualquer = nulo): qualquer", "PATCH na URL base mais o caminho.";
-    ClienteHttp."remover" => "(caminho: texto = nulo, cabeçalhos: qualquer = nulo): qualquer", "DELETE na URL base mais o caminho.";
+    ClienteHttp."obter" => "(caminho: texto = nulo, cabeçalhos: qualquer = nulo): Resposta", "GET na URL base mais o caminho.";
+    ClienteHttp."enviar" => "(caminho: texto = nulo, corpo: qualquer = nulo, cabeçalhos: qualquer = nulo): Resposta", "POST na URL base mais o caminho.";
+    ClienteHttp."atualizar" => "(caminho: texto = nulo, corpo: qualquer = nulo, cabeçalhos: qualquer = nulo): Resposta", "PUT na URL base mais o caminho.";
+    ClienteHttp."modificar" => "(caminho: texto = nulo, corpo: qualquer = nulo, cabeçalhos: qualquer = nulo): Resposta", "PATCH na URL base mais o caminho.";
+    ClienteHttp."remover" => "(caminho: texto = nulo, cabeçalhos: qualquer = nulo): Resposta", "DELETE na URL base mais o caminho.";
     ClienteHttp."cabeçalho" => "(nome: texto, valor: texto): vazio", "Acrescenta um cabeçalho mandado em todas as requisições do cliente.";
 }
 
@@ -1286,4 +1324,32 @@ pub fn metodo_por_nome(receptor: Receptor, nome: &str) -> Option<usize> {
 
 pub fn metodos_de(receptor: Receptor) -> impl Iterator<Item = &'static DefMetodo> {
     METODOS.iter().filter(move |m| m.receptor == receptor)
+}
+
+/// Campos que um objeto nativo expõe sem parênteses (`resposta.estado`),
+/// com o tipo de cada um, na ordem em que o autocompletar os mostra.
+pub fn campos_nativos(receptor: Receptor) -> Vec<(&'static str, crate::tipos::Tipo)> {
+    use crate::tipos::Tipo;
+    match receptor {
+        Receptor::Resposta => vec![
+            ("estado", Tipo::Inteiro),
+            ("mensagem", Tipo::Texto),
+            ("ok", Tipo::Logico),
+            ("url", Tipo::Texto),
+            ("corpo", Tipo::Texto),
+            (
+                "cabeçalhos",
+                Tipo::Dicionario(Box::new(Tipo::Texto), Box::new(Tipo::Texto)),
+            ),
+        ],
+        _ => Vec::new(),
+    }
+}
+
+/// O tipo do campo `nome` de um objeto nativo, se ele existir.
+pub fn campo_nativo(receptor: Receptor, nome: &str) -> Option<crate::tipos::Tipo> {
+    campos_nativos(receptor)
+        .into_iter()
+        .find(|(n, _)| *n == nome)
+        .map(|(_, t)| t)
 }

@@ -1,5 +1,6 @@
 //! Tipos do Gandr.
 
+use crate::nativas::Receptor;
 use std::fmt;
 use std::rc::Rc;
 
@@ -55,6 +56,9 @@ pub enum Tipo {
     Decimal,
     /// Resultado de `tarefa f(x)`: o valor sai com `aguardar`.
     Tarefa(Box<Tipo>),
+    /// Objeto da biblioteca padrão (`Arquivo`, `Conexão`, `Data`...): os
+    /// métodos vêm das assinaturas nativas do receptor.
+    Nativo(Receptor),
 }
 
 impl Tipo {
@@ -80,6 +84,36 @@ impl Tipo {
     /// Nome do tipo como o aluno escreve no código.
     pub fn nome(&self) -> String {
         self.to_string()
+    }
+
+    /// O mesmo tipo com cada objeto da biblioteca trocado por `qualquer`:
+    /// os tradutores escolhem o método desses objetos pelo valor ao rodar.
+    pub fn sem_nativos(&self) -> Tipo {
+        let b = |t: &Tipo| Box::new(t.sem_nativos());
+        match self {
+            Tipo::Nativo(_) => Tipo::Qualquer,
+            Tipo::Vetor(t) => Tipo::Vetor(b(t)),
+            Tipo::Opcional(t) => match t.sem_nativos() {
+                Tipo::Qualquer => Tipo::Qualquer,
+                t => Tipo::Opcional(Box::new(t)),
+            },
+            Tipo::Conjunto(t) => Tipo::Conjunto(b(t)),
+            Tipo::Tarefa(t) => Tipo::Tarefa(b(t)),
+            Tipo::Dicionario(k, v) => Tipo::Dicionario(b(k), b(v)),
+            Tipo::Tupla(v) => Tipo::Tupla(v.iter().map(Tipo::sem_nativos).collect()),
+            Tipo::Funcao(p, r) => Tipo::Funcao(p.iter().map(Tipo::sem_nativos).collect(), b(r)),
+            Tipo::Objeto(c) if !c.args.is_empty() => Tipo::Objeto(RefClasse {
+                id: c.id,
+                nome: c.nome.clone(),
+                args: c.args.iter().map(Tipo::sem_nativos).collect(),
+            }),
+            Tipo::Classe(c) if !c.args.is_empty() => Tipo::Classe(RefClasse {
+                id: c.id,
+                nome: c.nome.clone(),
+                args: c.args.iter().map(Tipo::sem_nativos).collect(),
+            }),
+            t => t.clone(),
+        }
     }
 
     pub fn contem_var(&self) -> bool {
@@ -172,6 +206,7 @@ impl fmt::Display for Tipo {
                 Tipo::Var(_) => write!(f, "Tarefa"),
                 _ => write!(f, "Tarefa<{t}>"),
             },
+            Tipo::Nativo(r) => write!(f, "{}", r.nome_tipo()),
             Tipo::Var(_) => write!(f, "qualquer"),
             Tipo::Erro => write!(f, "?"),
         }

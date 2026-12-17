@@ -1,24 +1,24 @@
 dados (módulo padrão)
   Use depois de importar: importar { tabela } de dados, ou importar dados e escreva dados.tabela.
   Conteúdo: tabela, série, lerCsv, deCsv, lerJson, deJson, concatenar
-dados.tabela(origem: qualquer = nulo, colunas: texto[] = nulo): qualquer (função)
+dados.tabela(origem: qualquer = nulo, colunas: texto[] = nulo): Tabela (função)
   Tabela de dados com colunas tipadas. A origem é um dicionário de colunas ({"nome": ["Ana", "Bia"], "nota": [8.5, 7]}), um vetor de registros (dicionários, registros ou objetos) ou um vetor de linhas (vetores) com `colunas`. Sem origem, uma tabela vazia.
   Do módulo `dados`: importar { tabela } de dados
-tabela.agrupar(colunas: qualquer): qualquer (método de tabela)
+tabela.agrupar(colunas: qualquer): Agrupamento (método de tabela)
   Agrupa as linhas pelo valor de uma coluna (ou de várias). Depois use soma(), média(), contagem(), mínimo(), máximo(), mediana() ou agregar(regras).
-agrupamento.agregar(regras: dicionário<texto, qualquer>): qualquer (método de agrupamento)
+agrupamento.agregar(regras: dicionário<texto, qualquer>): Tabela (método de agrupamento)
   Tabela com uma linha por grupo e as agregações pedidas por coluna: agregar({"nota": "média", "idade": ["mínimo", "máximo"]}). Com mais de uma por coluna, o nome vira coluna_agregação.
 série.média(): real (método de série)
   A média dos valores não ausentes.
 imagens (módulo padrão)
   Use depois de importar: importar { Imagem } de imagens, ou importar imagens e escreva imagens.Imagem.
   Conteúdo: Imagem, ler, deTexto, deMatriz, cor, cores, núcleo
-imagens.Imagem(largura: inteiro, altura: inteiro, cor: qualquer = nulo): qualquer (função)
+imagens.Imagem(largura: inteiro, altura: inteiro, cor: qualquer = nulo): Imagem (função)
   Imagem nova, toda da cor dada (preto se omitida). A cor é um nome ("azul"), um texto "#rrggbb", uma tupla (r, g, b) ou (r, g, b, a), um inteiro de 0 a 255 (cinza) ou uma cor de imagens.cor.
   Do módulo `imagens`: importar { Imagem } de imagens
-imagem.convoluir(núcleo: real[][]): qualquer (método de imagem)
+imagem.convoluir(núcleo: real[][]): Imagem (método de imagem)
   Imagem nova com a convolução pelo núcleo (matriz de lado ímpar); as bordas repetem o pixel da beira.
-cor.misturar(outra: qualquer, proporção: real = nulo): qualquer (método de cor)
+cor.misturar(outra: qualquer, proporção: real = nulo): Cor (método de cor)
   A mistura com outra cor: proporção 0 é esta, 1 é a outra (0,5 se omitida).
 gráfico (módulo padrão)
   Use depois de importar: importar { Tartaruga } de gráfico, ou importar gráfico e escreva gráfico.Tartaruga.
@@ -27,5 +27,5 @@ tartaruga.preencher(cor: qualquer, desenho: qualquer): vazio (método de tartaru
   Executa a função `desenho` e preenche com a cor o caminho que ela fez: t.preencher("amarelo", () => { t.círculo(50) }).
 tela.polígono(pontos: qualquer, cor: qualquer = nulo, preenchimento: qualquer = nulo): vazio (método de tela)
   Um polígono fechado pelos pontos, um vetor de tuplas (x, y).
-figura.série(nome: texto, a: qualquer, b: qualquer = nulo): qualquer (método de figura)
+figura.série(nome: texto, a: qualquer, b: qualquer = nulo): Figura (método de figura)
   Mais uma série: série(nome, valores) nas barras e linhas, série(nome, x, y) nas linhas e na dispersão.

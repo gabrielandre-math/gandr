@@ -654,25 +654,25 @@ impl<'a> Emissor<'a> {
 
     pub fn tipo(&self, e: &Expr) -> Tipo {
         if let Some(t) = self.a.tipos.get(&e.id) {
-            return t.clone();
+            return t.sem_nativos();
         }
         // expressões de outro arquivo (o padrão de um parâmetro importado)
         self.outras
             .iter()
             .find_map(|a| a.tipos.get(&e.id))
-            .cloned()
+            .map(Tipo::sem_nativos)
             .unwrap_or(Tipo::Qualquer)
     }
 
     pub fn tipo_decl(&self, id: Id) -> Tipo {
         if let Some(t) = self.a.tipos_decl.get(&id) {
-            return t.clone();
+            return t.sem_nativos();
         }
         // parâmetros das funções importadas de outro arquivo
         self.outras
             .iter()
             .find_map(|a| a.tipos_decl.get(&id))
-            .cloned()
+            .map(Tipo::sem_nativos)
             .unwrap_or(Tipo::Qualquer)
     }
 
@@ -724,7 +724,12 @@ impl<'a> Emissor<'a> {
                     "void".into()
                 }
             }
-            Tipo::Nulo | Tipo::Qualquer | Tipo::Erro | Tipo::Var(_) | Tipo::Nunca => {
+            Tipo::Nulo
+            | Tipo::Qualquer
+            | Tipo::Erro
+            | Tipo::Var(_)
+            | Tipo::Nunca
+            | Tipo::Nativo(_) => {
                 if java {
                     "Object".into()
                 } else {

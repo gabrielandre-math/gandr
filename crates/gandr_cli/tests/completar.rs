@@ -293,3 +293,54 @@ fn posfixos_pelo_tipo() {
     let e = achar(&v, "var").obter("textEdit").unwrap();
     assert_eq!(txt(e, "newText"), "var ${1:nome} = obterNome();");
 }
+
+#[test]
+fn objetos_da_biblioteca_completam_pelo_tipo() {
+    // o retorno de arquivos.abrir é um Arquivo: o ponto lista os métodos dele
+    let v = completar(
+        &[],
+        "p.gandr",
+        "importar arquivos;\nvar f = arquivos.abrir(\"a.txt\");\nf.‸\n",
+    );
+    for m in ["lerLinha", "lerTudo", "escrever", "escreverLinha", "fechar"] {
+        let i = achar(&v, m);
+        assert!(txt(i, "detail").contains('('), "{}", i.escrever());
+    }
+    assert!(
+        !v.iter().any(|j| txt(j, "label") == "maiúsculas"),
+        "métodos de texto num arquivo"
+    );
+    // o tipo passa adiante: dados.tabela(...).coluna(...) é uma Série
+    let v = completar(
+        &[],
+        "p.gandr",
+        "importar dados;\nvar t = dados.tabela({\"a\": [1, 2]});\nt.coluna(\"a\").‸\n",
+    );
+    assert!(txt(achar(&v, "soma"), "detail").contains("soma("));
+    // campos da resposta da rede, com o tipo de cada um
+    let v = completar(
+        &[],
+        "p.gandr",
+        "importar rede;\nfunção f(r: Resposta) {\n    escreva(r.‸);\n}\n",
+    );
+    assert_eq!(txt(achar(&v, "estado"), "detail"), "inteiro");
+    assert_eq!(txt(achar(&v, "corpo"), "detail"), "texto");
+    assert!(txt(achar(&v, "json"), "detail").contains("json("));
+}
+
+#[test]
+fn hover_mostra_o_tipo_do_objeto_da_biblioteca() {
+    let texto = "importar arquivos;\nvar f = arquivos.abrir(\"a.txt\");\nf.fechar();\n";
+    reiniciar();
+    let r = consultar(
+        &[("p.gandr".to_string(), texto.to_string())],
+        "p.gandr",
+        "textDocument/hover",
+        Json::objeto().com(
+            "position",
+            Json::objeto().com("line", 1i64).com("character", 4i64),
+        ),
+    );
+    let s = r.escrever();
+    assert!(s.contains("Arquivo"), "{s}");
+}

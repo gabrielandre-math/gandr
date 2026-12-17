@@ -194,6 +194,24 @@ escreva("2025-12-15".corresponde(regex("^\\d{4}-\\d{2}-\\d{2}$")));
 verdadeiro
 ```
 
+`buscar` procura só a primeira ocorrência e devolve uma `Correspondência?`:
+o texto achado, a posição e os grupos, ou `nulo` quando o padrão não aparece.
+Como pode ser nulo, o verificador pede a conferência antes de usar, do mesmo
+jeito que em qualquer outro tipo opcional.
+
+```gandr
+var data = "Entrega em 15/12/2026".buscar(regex("(\\d+)/(\\d+)/(\\d+)"));
+se data != nulo {
+    escreva(data.texto(), data.grupo(3));
+}
+escreva("sem data".buscar(regex("\\d+")));
+```
+
+```saida
+15/12/2026 2026
+nulo
+```
+
 ## Exercícios resolvidos
 
 **R9.1** Diga se uma frase é um palíndromo, ignorando espaços, acentos e
