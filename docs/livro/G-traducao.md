@@ -1,7 +1,7 @@
-# Apêndice G. Do Gandr para Python e JavaScript
+# Apêndice G. Do Gandr para Python, JavaScript e Java
 
-> **Objetivos.** Traduzir um programa Gandr para Python 3 ou JavaScript;
-> comparar as construções das três linguagens; e saber o que muda na
+> **Objetivos.** Traduzir um programa Gandr para Python 3, JavaScript ou
+> Java; comparar as construções das quatro linguagens; e saber o que muda na
 > passagem.
 
 ## G.1 Por que traduzir
@@ -9,17 +9,18 @@
 O Gandr foi feito para aprender: palavras em português, mensagens que
 explicam, níveis por disciplina. Depois do curso, você vai trabalhar com
 outras linguagens. O comando `gandr traduzir` mostra o **mesmo algoritmo**
-escrito em Python ou em JavaScript, com a mesma saída, para que a passagem
+escrito em Python, em JavaScript ou em Java, com a mesma saída, para que a passagem
 seja uma questão de vocabulário, não de raciocínio.
 
 ```sh
 gandr traduzir programa.gandr --para python                 # grava programa.py
 gandr traduzir programa.gandr --para javascript --saida js  # grava na pasta js/
+gandr traduzir programa.gandr --para java --saida java      # grava Programa.java e Gandr.java
 ```
 
 No editor web, o botão **Ver em Python/JS** faz o mesmo com o arquivo aberto.
 
-## G.2 Um programa, três linguagens
+## G.2 Um programa, quatro linguagens
 
 ```gandr
 função média(notas: real[]): real {
@@ -97,37 +98,71 @@ for (const [nome, notas] of turma) {
 }
 ```
 
+Em Java:
+
+```java
+// Traduzido do Gandr. Para rodar: javac -encoding UTF-8 *.java && java Notas
+// Diferença: o long do Java dá a volta ao passar de 64 bits (no Gandr, é o erro E3001).
+import java.util.*;
+
+public class Notas {
+    public static void main(String[] args) {
+        Map<String, List<Double>> turma = Gandr.mapa(Map.entry("Ana", new ArrayList<>(List.of(8.5, 9.0))), Map.entry("Bia", new ArrayList<>(List.of(6.0, 7.5))));
+        for (Map.Entry<String, List<Double>> par_1 : turma.entrySet()) {
+            String nome = par_1.getKey();
+            List<Double> notas = par_1.getValue();
+            double m = média(notas);
+            if (m >= 7) {
+                System.out.println(nome + ": " + Gandr.casas(m, 1) + " aprovada");
+            } else {
+                System.out.println(nome + ": " + Gandr.casas(m, 1) + " em recuperação");
+            }
+        }
+    }
+
+    static double média(List<Double> notas) {
+        double soma = 0.0;
+        for (double n : notas) {
+            soma += n;
+        }
+        return soma / Gandr.tamanho(notas);
+    }
+}
+```
+
 As funções da biblioteca do Gandr (`escreva`, `tamanho`, a formatação com
-vírgula decimal) ficam num módulo de apoio, `gandr_apoio.py` ou
-`gandr_apoio.js`, gravado junto com o programa. É ele que garante a mesma
-saída. Repare nas diferenças de cada linguagem: o Python marca blocos pelo
-recuo e não tem chaves; o JavaScript separa inteiros (`BigInt`, `7n`) de
-reais (`Number`), como o Gandr.
+vírgula decimal) ficam num módulo de apoio, `gandr_apoio.py`,
+`gandr_apoio.js` ou `Gandr.java`, gravado junto com o programa. É ele que
+garante a mesma saída. Repare nas diferenças de cada linguagem: o Python
+marca blocos pelo recuo e não tem chaves; o JavaScript separa inteiros
+(`BigInt`, `7n`) de reais (`Number`), como o Gandr; o Java mantém os tipos
+que o Gandr verificou (`double`, `List<Double>`, `Map<String, List<Double>>`)
+e põe o programa dentro de uma classe com `main`.
 
 ## G.3 Tabela de equivalências
 
-| Gandr | Python | JavaScript |
-|---|---|---|
-| `var x = 1` | `x = 1` | `let x = 1n` |
-| `const PI = 3.14` | `PI = 3.14` (por convenção) | `const PI = 3.14` |
-| `escreva(a, b)` | `print(a, b)` | `console.log(a, b)` |
-| `leia()` | `input()` | `prompt()` no navegador |
-| `se ... senão se ... senão` | `if ... elif ... else` | `if ... else if ... else` |
-| `e`, `ou`, `não` | `and`, `or`, `not` | `&&`, `\|\|`, `!` |
-| `enquanto c { }` | `while c:` | `while (c) { }` |
-| `para i de 1 até n` | `for i in range(1, n + 1):` | `for (let i = 1; i <= n; i++)` |
-| `para cada x em v` | `for x in v:` | `for (const x of v)` |
-| `função f(a: inteiro): inteiro` | `def f(a: int) -> int:` | `function f(a)` |
-| `retorna x` | `return x` | `return x` |
-| `[1, 2, 3]`, `v.adicionar(4)` | `[1, 2, 3]`, `v.append(4)` | `[1, 2, 3]`, `v.push(4)` |
-| `{"a": 1}` | `{"a": 1}` | `new Map([["a", 1]])` |
-| `x => x * 2` | `lambda x: x * 2` | `x => x * 2` |
-| `classe A herda B` | `class A(B):` | `class A extends B` |
-| `novo A()` | `A()` | `new A()` |
-| `isto` | `self` | `this` |
-| `tente { } pegue (erro) { }` | `try: ... except Exception as erro:` | `try { } catch (erro) { }` |
-| `falhar ErroDeValor("...")` | `raise ValueError("...")` | `throw new Error("...")` |
-| `nulo` | `None` | `null` |
+| Gandr | Python | JavaScript | Java |
+|---|---|---|---|
+| `var x = 1` | `x = 1` | `let x = 1n` | `long x = 1;` |
+| `const PI = 3.14` | `PI = 3.14` (por convenção) | `const PI = 3.14` | `final double PI = 3.14;` |
+| `escreva(a, b)` | `print(a, b)` | `console.log(a, b)` | `System.out.println(a + " " + b)` |
+| `leia()` | `input()` | `prompt()` no navegador | `new Scanner(System.in).nextLine()` |
+| `se ... senão se ... senão` | `if ... elif ... else` | `if ... else if ... else` | `if ... else if ... else` |
+| `e`, `ou`, `não` | `and`, `or`, `not` | `&&`, `\|\|`, `!` | `&&`, `\|\|`, `!` |
+| `enquanto c { }` | `while c:` | `while (c) { }` | `while (c) { }` |
+| `para i de 1 até n` | `for i in range(1, n + 1):` | `for (let i = 1; i <= n; i++)` | `for (long i = 1; i <= n; i++)` |
+| `para cada x em v` | `for x in v:` | `for (const x of v)` | `for (T x : v)` |
+| `função f(a: inteiro): inteiro` | `def f(a: int) -> int:` | `function f(a)` | `static long f(long a)` |
+| `retorna x` | `return x` | `return x` | `return x;` |
+| `[1, 2, 3]`, `v.adicionar(4)` | `[1, 2, 3]`, `v.append(4)` | `[1, 2, 3]`, `v.push(4)` | `new ArrayList<>(List.of(1L, 2L, 3L))`, `v.add(4L)` |
+| `{"a": 1}` | `{"a": 1}` | `new Map([["a", 1]])` | `new LinkedHashMap<>(Map.of("a", 1L))` |
+| `x => x * 2` | `lambda x: x * 2` | `x => x * 2` | `x -> x * 2` |
+| `classe A herda B` | `class A(B):` | `class A extends B` | `class A extends B` |
+| `novo A()` | `A()` | `new A()` | `new A()` |
+| `isto` | `self` | `this` | `this` |
+| `tente { } pegue (erro) { }` | `try: ... except Exception as erro:` | `try { } catch (erro) { }` | `try { } catch (RuntimeException erro) { }` |
+| `falhar ErroDeValor("...")` | `raise ValueError("...")` | `throw new Error("...")` | `throw new IllegalArgumentException("...")` |
+| `nulo` | `None` | `null` | `null` |
 
 ## G.4 Classes e exceções
 
@@ -185,24 +220,66 @@ except Exception as _erro:
 gandr.escreva("saldo:", c.obterSaldo())
 ```
 
-Note que `privado` não tem equivalente direto: o Gandr confere a
-visibilidade antes da tradução, mas o Python e o JavaScript traduzidos não a
-impõem durante a execução.
+Em Java, a mesma classe fica assim (o programa vira `ContaPrograma`, porque a
+classe `Conta` já usa o nome do arquivo):
+
+```java
+public class ContaPrograma {
+    public static void main(String[] args) {
+        Conta c = new Conta();
+        c.depositar(150.0);
+        try {
+            c.depositar(-5.0);
+        } catch (RuntimeException erro) {
+            System.out.println("recusado:" + " " + Gandr.mensagem(erro));
+        }
+        System.out.println("saldo:" + " " + Gandr.texto(c.obterSaldo()));
+    }
+
+    static class Conta {
+        private double saldo = 0.0;
+
+        public void depositar(double valor) {
+            if (valor <= 0) {
+                throw new ErroDeValor("depósito precisa ser positivo");
+            }
+            this.saldo += valor;
+        }
+
+        public double obterSaldo() {
+            return this.saldo;
+        }
+    }
+}
+```
+
+Note que `privado` não tem equivalente direto no Python e no JavaScript: o
+Gandr confere a visibilidade antes da tradução, mas o código traduzido não a
+impõe durante a execução. No Java, `privado` vira `private`, mas as classes
+traduzidas ficam aninhadas na classe do programa, e o Java deixa a classe de
+fora ler os campos privados das aninhadas; quem confere o acesso é o Gandr,
+antes de traduzir.
 
 ## G.5 O que muda na passagem
 
 - **Inteiros sem limite.** No Gandr, passar de 64 bits é o erro E3001; em
-  Python e no `BigInt` do JavaScript, o número só cresce.
+  Python e no `BigInt` do JavaScript, o número só cresce. No Java é o
+  contrário: o `long` dá a volta em silêncio, e `9223372036854775807 + 1`
+  vira `-9223372036854775808`.
 - **Índices negativos.** `v[-1]` é erro no Gandr; em Python é o último
   elemento. As leituras traduzidas passam pelo apoio e dão o mesmo erro, mas
   quem escreve Python à mão precisa lembrar da diferença.
 - **Tipos.** Python e JavaScript não verificam tipos antes de executar; um
   erro que o Gandr mostraria antes de rodar só aparece quando a linha
-  executa (ou nunca).
+  executa (ou nunca). O Java verifica, como o Gandr: os tipos que você
+  escreveu (e os que o Gandr deduziu) aparecem no código traduzido.
+- **Caractere.** No Java, `caractere` vira `char`, que guarda uma unidade
+  de 16 bits: um emoji não cabe num `char`.
 - **Recursos do ambiente de ensino** (`medir`, `contar operações`,
-  `desenhar`, o módulo `testes`, os módulos `estruturas` e `algoritmos`)
-  não existem nas outras linguagens: a tradução recusa com E4001 ou E4002,
-  explicando o motivo. Com `--forçar`, cada uso vira um comentário e o resto é
+  `desenhar`, o módulo `testes`) não existem nas outras linguagens: a
+  tradução recusa com E4001, explicando o motivo. Os módulos `estruturas` e
+  `algoritmos` são traduzidos junto para Java (sem os desenhos) e dão E4002
+  no Python e no JavaScript. Com `--forçar`, cada uso vira um comentário e o resto é
   traduzido.
 
 O documento `docs/traducao.md` do repositório tem a lista completa.
@@ -215,11 +292,15 @@ O documento `docs/traducao.md` do repositório tem a lista completa.
    apoio, e compare com a tradução automática.
 3. Traduza uma classe do capítulo 16 para JavaScript e explique como a
    herança aparece.
+4. Traduza para Java um programa do capítulo 25 que use a `Pilha` do módulo
+   `estruturas`, compile com `javac -encoding UTF-8 *.java` e compare a
+   classe `Pilha` traduzida com a `ArrayDeque` do Java.
 
 ## Resumo
 
-- `gandr traduzir --para python|javascript` gera o mesmo programa com a
-  mesma saída, com um módulo de apoio.
+- `gandr traduzir --para python|javascript|java` gera o mesmo programa com
+  a mesma saída, com um módulo de apoio.
 - As estruturas de controle, funções e classes têm equivalentes diretos; as
-  diferenças estão nos tipos, nos inteiros e nos índices negativos.
+  diferenças estão nos tipos, nos inteiros e nos índices negativos. O Java
+  é o destino mais próximo: mantém os tipos, as classes e os registros.
 - Os recursos de ensino do Gandr não têm tradução.

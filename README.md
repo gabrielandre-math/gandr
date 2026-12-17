@@ -112,7 +112,7 @@ Estruturas de Dados, pacotes e tradução (fase 4):
 - **Módulos `estruturas` e `algoritmos`.** A partir de `#nível estruturas`, `importar { Pilha, Fila } de estruturas` traz pilhas, filas, listas ligadas, heaps, árvores (de busca, AVL, rubro-negra, B), trie, tabelas hash, grafos e união-busca, e `importar tudo como alg de algoritmos` traz ordenações, buscas, BFS, DFS, caminhos mínimos, árvores geradoras, programação dinâmica e backtracking. Os dois são escritos em Gandr legível (`gandr fonte estruturas.Pilha`), com `@complexidade` em cada operação; `medir` conta o trabalho deles como o do código do aluno, e `alg.mostrarPassos(verdadeiro)` desenha cada passo. O curso em [`exemplos/estruturas`](exemplos/estruturas) tem doze aulas.
 - **Desenhos das estruturas.** Uma classe marcada com `@visualizar(como: "lista")` (ou pilha, fila, deque, lista dupla, árvore, heap, tabela hash, grafo, união-busca, matriz) aparece desenhada: `desenhar(valor)` escreve caixas e setas em texto, `desenhar(valor, formato: "svg")` devolve o SVG, `destacar(v, "atual", nó)` e o método `destaques()` pintam elementos, e os desenhos entram em `memória()`, no passo a passo, no rastro JSON, no depurador e no painel Memória do editor web. Vetores, matrizes e dicionários também se desenham, e listas circulares não travam o desenho.
 - **Pacotes.** O `pacote.toml` declara as dependências (versões semânticas, pastas ou repositórios Git), `gandr pacote instalar` resolve as versões com retrocesso e grava a `pacote.trava` com a soma SHA-256 de cada pacote, e o programa usa `importar { x } de "pacote"`. O registro é uma pasta ou um repositório Git de índice; publicar num registro remoto só prepara os arquivos do pedido de junção. Veja [`docs/pacotes.md`](docs/pacotes.md).
-- **Tradução para Python e JavaScript.** `gandr traduzir programa.gandr --para python` (ou `javascript`) gera código equivalente, com um módulo de apoio que tem a biblioteca do Gandr com os mesmos nomes; 307 dos 308 programas de conformidade traduzidos dão a mesma saída nas duas linguagens. O editor web mostra a tradução no botão Ver em Python/JS.
+- **Tradução para Python, JavaScript e Java.** `gandr traduzir programa.gandr --para python` (ou `javascript`, ou `java`) gera código equivalente, com um módulo de apoio que tem a biblioteca do Gandr com os mesmos nomes; 316 dos 317 programas de conformidade traduzidos dão a mesma saída em Python e em JavaScript. No Java o código sai com tipos, classes, `record` e `enum`, e leva junto os módulos `estruturas` e `algoritmos`; 320 dos 321 programas traduzidos dão a mesma saída com `javac` e `java`. O editor web mostra a tradução no botão Ver em Python/JS.
 
 Alcance (fase 5):
 
@@ -408,7 +408,7 @@ Onde a implementação ainda difere da especificação:
 - [Turmas](docs/turmas.md): a plataforma de turmas do Gandr, contas, atividades, notas e segurança.
 - [Painel do professor](docs/painel-do-professor.md): a turma, onde ela trava, os exercícios e as provas.
 - [Pacotes](docs/pacotes.md): `pacote.toml`, requisitos de versão, `pacote.trava`, comandos `gandr pacote` e o formato do registro.
-- [Tradução para Python e JavaScript](docs/traducao.md): o que é traduzido, diferenças de comportamento e exemplos lado a lado.
+- [Tradução para Python, JavaScript e Java](docs/traducao.md): o que é traduzido, diferenças de comportamento e exemplos lado a lado.
 - [Compilação](docs/compilacao.md): executável autocontido, back-end C e blocos `externo`.
 - [Dialetos](docs/dialetos.md): como o dialeto é escolhido e os nove dialetos da fase 5, cada um com a sua tabela de equivalência.
 - [Desempenho](benchmarks/RESULTADOS.md): os programas de `benchmarks/`, antes e depois das otimizações da máquina virtual.
@@ -433,7 +433,7 @@ gandr/
 │  ├─ gandr_vm/             máquina virtual de pilha
 │  ├─ gandr_padrao/         funções e métodos embutidos, módulos padrão e o módulo testes
 │  ├─ gandr_dialetos/       tradução de VisuAlg, Portugol Studio, Delégua e mais nove dialetos
-│  ├─ gandr_tradutores/     tradução do Gandr para Python e JavaScript
+│  ├─ gandr_tradutores/     tradução do Gandr para Python, JavaScript e Java
 │  ├─ gandr_formatador/     o formatador
 │  ├─ gandr_diagramas/      diagramas de classes, fluxogramas e UML 2.5
 │  ├─ gandr_pacotes/        manifesto, versões, resolução, trava, registro e tar.gz dos pacotes
