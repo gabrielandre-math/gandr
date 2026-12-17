@@ -12,6 +12,7 @@ import { Botao } from '../componentes/ui';
 import { Vazio, LinkLinha } from './comum';
 import { GraficoBigO } from './GraficoBigO';
 import { AnaliseBigO, marcasDosCruzamentos, type SerieBigO } from './AnaliseBigO';
+import { geradorDeExemplo } from './contasBigO';
 
 /** Cor de cada caso no gráfico e nos títulos (variáveis do tema). */
 const COR: Record<string, string> = {
@@ -294,6 +295,38 @@ function Traco({ cor }: { cor: string }) {
   );
 }
 
+/** As funções que o editor não sabe medir sozinho: o motivo de cada uma e um gerador de exemplo para a primeira. */
+function ForaDaMedida({ funcoes }: { funcoes: FuncaoBigO[] }) {
+  const fora = funcoes.filter((f) => !f.casos.length);
+  if (!fora.length) return null;
+  const exemplo = fora.find((f) => f.parametros.length > 0);
+  return (
+    <div className="bigo-sem-entrada bigo-fora" id="bigoForaDaMedida">
+      <p>
+        {fora.length > 1 ? 'Estas funções não entram' : 'Esta função não entra'} porque o editor não sabe montar a entrada para cada n. Ele monta sozinho
+        um vetor de inteiros e um inteiro n; para o resto, você escreve a função que monta.
+      </p>
+      <ul>
+        {fora.map((f) => (
+          <li key={f.nome}>
+            <code>{f.nome}</code>: {f.motivo}.
+          </li>
+        ))}
+      </ul>
+      {exemplo && (
+        <>
+          <p>
+            Para medir <code>{exemplo.nome}</code>, cole esta função no arquivo. A lista atualiza sozinha.
+          </p>
+          <pre>
+            <code>{geradorDeExemplo(exemplo.nome, exemplo.parametros)}</code>
+          </pre>
+        </>
+      )}
+    </div>
+  );
+}
+
 /** Várias funções medidas com a mesma entrada, no mesmo gráfico, com a análise lado a lado. */
 function Comparar({ bigO, rodando }: { bigO: BigO; rodando: boolean }) {
   const cmp = bigO.comparar;
@@ -339,13 +372,15 @@ function Comparar({ bigO, rodando }: { bigO: BigO; rodando: boolean }) {
                   />
                   {marcada ? <Traco cor={cor(f.nome)} /> : <span className="bigo-traco" />}
                   <code>{f.nome}</code>
-                  <span className="bigo-escolha-palpite">{pode ? `pela leitura ${f.palpite.notacao}` : 'sem entrada gerada'}</span>
+                  <span className="bigo-escolha-palpite">{pode ? `pela leitura ${f.palpite.notacao}` : 'não dá para medir'}</span>
                 </label>
               </li>
             );
           })}
         </ul>
       </fieldset>
+
+      <ForaDaMedida funcoes={bigO.funcoes} />
 
       {comVetor && (
         <div className="bigo-entrada-comum">
@@ -490,9 +525,14 @@ export function Complexidade() {
           {f.casos.length ? <Entradas f={f} /> : (
             <div className="bigo-sem-entrada" id="bigoSemEntrada">
               <p>Não dá para medir esta função ainda: {f.motivo}.</p>
-              <pre>
-                <code>{`função entrada${f.nome[0].toUpperCase()}${f.nome.slice(1)}(n: inteiro, ordem: texto) {\n    // ordem é "aleatória", "ordenada" ou "invertida"\n    retorna ...\n}`}</code>
-              </pre>
+              {f.parametros.length > 0 && (
+                <>
+                  <p>Cole no arquivo uma função que monta a entrada de tamanho n, como esta. A lista atualiza sozinha e a função passa a ter o que medir.</p>
+                  <pre>
+                    <code>{geradorDeExemplo(f.nome, f.parametros)}</code>
+                  </pre>
+                </>
+              )}
             </div>
           )}
 
