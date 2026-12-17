@@ -385,6 +385,38 @@ export class Comparável extends Objeto {}
 export class Iterador extends Objeto {}
 export class Iterável extends Objeto {}
 
+const _FIM = Symbol("fim");
+
+/** O que uma função com `produzir` devolve: percorre com `para cada` ou com `temPróximo()` e `próximo()`. */
+export class Gerador extends Iterador {
+  construtor(passos) {
+    this._passos = passos;
+    this._espiado = _FIM;
+  }
+  temPróximo() {
+    if (this._espiado === _FIM) {
+      const r = this._passos.next();
+      if (!r.done) this._espiado = r.value;
+    }
+    return this._espiado !== _FIM;
+  }
+  próximo() {
+    if (!this.temPróximo()) throw new Erro("o gerador já entregou todos os itens");
+    const v = this._espiado;
+    this._espiado = _FIM;
+    return v;
+  }
+  iterador() {
+    return this;
+  }
+}
+
+/** Corpo de uma função com `produzir`: `return gandr.gerador(function* () { ... }.call(this))`. */
+export function gerador(passos) {
+  return new Gerador(passos);
+}
+implementar(Gerador, [Iterável]);
+
 /** Interfaces e mesclas: copia os métodos que a classe não tem e anota a ligação. */
 export function implementar(cls, extras) {
   cls._interfaces = (cls._interfaces || []).concat(extras);

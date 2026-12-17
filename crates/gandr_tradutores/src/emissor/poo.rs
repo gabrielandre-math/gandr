@@ -107,6 +107,11 @@ impl Emissor<'_> {
         self.funcoes.push(f.id);
         self.declaracoes_escopo(f.id);
         self.preambulo_params(f);
+        // função com `produzir`: no JavaScript o corpo vira um `function*`
+        // embrulhado; no Python o `yield` já faz dela um gerador, e o
+        // decorador `@gandr.gerador` (posto na declaração) embrulha o resultado.
+        let gerador_js = !self.py && gandr_semantica::dicas::tem_produzir(f);
+        let marca_gerador = gerador_js.then(|| self.abrir("return gandr.gerador(function* ()"));
         match &f.corpo {
             CorpoFuncao::Bloco(b) => self.instrs(&b.instrucoes),
             CorpoFuncao::Expr(e) => {
@@ -114,6 +119,10 @@ impl Emissor<'_> {
                 let fim = self.fim_instr();
                 self.linha(format!("return {s}{fim}"));
             }
+        }
+        if marca_gerador.is_some() {
+            self.ind -= 1;
+            self.linha("}.call(this));");
         }
         self.funcoes.pop();
         self.lacos = lacos;
@@ -139,11 +148,14 @@ impl Emissor<'_> {
             self.a.memorizar.contains(&f.id) || f.decoradores.iter().any(|d| d.nome == "memorizar");
         let params = self.params(f);
         if self.py {
-            let antes = if memorizar {
+            let mut antes = if memorizar {
                 vec!["@gandr.memorizar".to_string()]
             } else {
                 Vec::new()
             };
+            if gandr_semantica::dicas::tem_produzir(f) {
+                antes.push("@gandr.gerador".to_string());
+            }
             self.funcao_corpo_py(&nome, f, &params, &antes);
             return;
         }
@@ -590,6 +602,9 @@ impl Emissor<'_> {
                 Acessor::Nao => {
                     if m.estatico {
                         self.linha("@staticmethod");
+                    }
+                    if gandr_semantica::dicas::tem_produzir(f) {
+                        self.linha("@gandr.gerador");
                     }
                 }
             }

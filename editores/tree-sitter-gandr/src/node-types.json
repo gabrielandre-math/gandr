@@ -962,6 +962,10 @@
           "named": true
         },
         {
+          "type": "instrucao_produzir",
+          "named": true
+        },
+        {
           "type": "instrucao_repita",
           "named": true
         },
@@ -1169,6 +1173,10 @@
         },
         {
           "type": "instrucao_para_cada",
+          "named": true
+        },
+        {
+          "type": "instrucao_produzir",
           "named": true
         },
         {
@@ -1611,6 +1619,10 @@
           "named": true
         },
         {
+          "type": "instrucao_produzir",
+          "named": true
+        },
+        {
           "type": "instrucao_repita",
           "named": true
         },
@@ -1755,6 +1767,10 @@
         },
         {
           "type": "instrucao_para_cada",
+          "named": true
+        },
+        {
+          "type": "instrucao_produzir",
           "named": true
         },
         {
@@ -4438,6 +4454,22 @@
     }
   },
   {
+    "type": "instrucao_produzir",
+    "named": true,
+    "fields": {
+      "valor": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_expressao",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "instrucao_repita",
     "named": true,
     "fields": {
@@ -5772,6 +5804,10 @@
           "named": true
         },
         {
+          "type": "instrucao_produzir",
+          "named": true
+        },
+        {
           "type": "instrucao_repita",
           "named": true
         },
@@ -6626,6 +6662,10 @@
   },
   {
     "type": "privado",
+    "named": false
+  },
+  {
+    "type": "produzir",
     "named": false
   },
   {

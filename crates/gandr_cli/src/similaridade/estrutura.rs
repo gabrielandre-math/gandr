@@ -325,6 +325,10 @@ fn instr(i: &Instr, s: &mut Vec<&'static str>) {
                 bloco(b, s);
             }
         }
+        InstrK::Produzir(e) => {
+            s.push("produzir");
+            expr(e, s);
+        }
         InstrK::Retorna(e) => {
             s.push("retorna");
             if let Some(e) = e {

@@ -652,6 +652,7 @@ const PALAVRAS: &[&str] = &[
     "const",
     "função",
     "retorna",
+    "produzir",
     "se",
     "senão",
     "então",

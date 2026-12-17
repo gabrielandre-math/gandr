@@ -1,0 +1,29 @@
+erro[E2213]: `a` tem `produzir`, então devolve `Iterável<T>`, não inteiro
+ --> gerador_erros.gandr:2:13
+  |
+2 | função a(): inteiro {
+  |             ^^^^^^^ tipo de retorno de um gerador
+  |
+  = explicação: uma função com `produzir` entrega os itens um de cada vez para quem a percorre com `para cada`
+  = sugestão: declare o retorno como `Iterável<inteiro>` (com o tipo dos itens)
+  = saiba mais: gandr explicar E2213
+
+erro[E2004]: o gerador `b` produz texto, mas este valor é inteiro
+ --> gerador_erros.gandr:7:14
+  |
+7 |     produzir 2;
+  |              ^ isto é inteiro
+  |
+  = sugestão: para converter em texto use texto(valor)
+  = saiba mais: gandr explicar E2004
+
+erro[E2213]: `c` é um gerador: `retorna` encerra sem valor
+  --> gerador_erros.gandr:12:13
+   |
+12 |     retorna 5;
+   |             ^ um gerador não devolve valor com `retorna`
+   |
+   = explicação: quem usa o gerador recebe os itens de cada `produzir`; `retorna;` só avisa que acabaram
+   = sugestão: troque por `produzir valor;` e, se quiser parar ali, escreva `retorna;` na linha seguinte
+   = saiba mais: gandr explicar E2213
+

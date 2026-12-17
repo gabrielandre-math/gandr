@@ -388,6 +388,7 @@ impl Construtor {
         match &i.tipo {
             InstrK::Var { .. }
             | InstrK::Expr(_)
+            | InstrK::Produzir(_)
             | InstrK::Atribuicao { .. }
             | InstrK::Incremento { .. } => Some(forma_simples(i)),
             InstrK::Exportar(dentro) if matches!(dentro.tipo, InstrK::Var { .. }) => {
@@ -798,6 +799,7 @@ impl Construtor {
             | InstrK::Invalida => entrada,
             InstrK::Var { .. }
             | InstrK::Expr(_)
+            | InstrK::Produzir(_)
             | InstrK::Atribuicao { .. }
             | InstrK::Incremento { .. } => {
                 self.marcar_grupo(vec![inicio_marcado(i)]);

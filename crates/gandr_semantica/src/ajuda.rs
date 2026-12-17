@@ -42,6 +42,8 @@ palavras! {
         "função dobro(x: inteiro): inteiro {\n    retorna x * 2;\n}\nvar triplo = (x) => x * 3;";
     "retorna" ["retornar"] => "Termina a função e devolve um valor para quem chamou.",
         "função maior(a: inteiro, b: inteiro): inteiro {\n    se a > b { retorna a; }\n    retorna b;\n}";
+    "produzir" => "Num gerador, entrega um item e pausa a função até `para cada` pedir o próximo. A função devolve `Iterável<T>`.",
+        "função pares(n: inteiro): Iterável<inteiro> {\n    para i de 0 até n { produzir i * 2; }\n}\npara cada p em pares(3) { escreva(p); }";
     "se" => "Executa o bloco só se a condição for verdadeira. Pode ter `senão` e `senão se`.",
         "se nota >= 7 {\n    escreva(\"aprovado\");\n} senão {\n    escreva(\"reprovado\");\n}";
     "senão" ["senao"] => "Parte do `se` que executa quando a condição é falsa.",
