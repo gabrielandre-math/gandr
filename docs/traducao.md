@@ -99,6 +99,12 @@ No Java, o desenho que os módulos `estruturas` e `algoritmos` fazem para o edit
 
 O tradutor do C# usa o mesmo código e entra quando o apoio `Gandr.cs` estiver completo.
 
+### Os módulos da biblioteca no Java
+
+O `Gandr.java` traz os módulos da biblioteca escritos em Java, com as mesmas mensagens de erro da máquina do Gandr. O `rede` é o primeiro inteiro: `obter`, `enviar`, `atualizar`, `modificar`, `remover`, `requisição`, `cliente`, `conectar`, `ouvir`, `servirHttp`, `analisarUrl`, `codificarUrl`, `decodificarUrl`, `codificarFormulário`, `mensagemDoEstado`, `disponível` e `httpsDisponível`, com a resposta (`estado`, `mensagem`, `ok`, `url`, `corpo`, `cabeçalhos`, `texto()`, `json()`, `cabeçalho(nome)`), a conexão TCP e o servidor. O HTTP/1.1 é o mesmo escrito à mão sobre sockets (corpo em pedaços, `Content-Length`, redirecionamentos, tempo limite); a única diferença é o `https`, que no Java usa o TLS da própria plataforma em vez do programa `curl`, por isso `rede.httpsDisponível()` é verdadeiro sempre que a rede estiver.
+
+Com a variável de ambiente `GANDR_ISOLADO=1` (ou `java -Dgandr.isolado=true`), o programa traduzido roda como no corretor, nos testes e no editor web: a rede é recusada com a mesma mensagem ("este ambiente não deixa usar a rede"). Os testes de conformidade rodam o Java assim, para dar a mesma saída do Gandr.
+
 ## O que não é traduzido
 
 Algumas construções só fazem sentido dentro do Gandr, porque dependem do contador de operações, do depurador ou da própria máquina. Elas dão o erro **E4001** e o programa não é traduzido:
@@ -120,7 +126,8 @@ Algumas partes da biblioteca ainda não têm versão no módulo de apoio e dão 
 - `sistema.argumento`, `argumentosNomeados`, `arquitetura`, `executar`, `variáveis`;
 - `decimal`, no Python e no JavaScript (no Java ele vira `BigDecimal` com os 28 dígitos e o arredondamento do Gandr);
 - no Python e no JavaScript, os módulos `estruturas` e `algoritmos`, escritos em Gandr (o programa que os importa não é traduzido; escreva as classes no próprio programa, ou traduza para Java, que leva os dois módulos junto);
-- as funções de `rede`, `estatística`, `cripto`, `brasil`, `dados`, `imagens` e `gráfico` que ainda não estão no apoio.
+- as funções de `rede` no Python e no JavaScript (no Java o módulo está inteiro, veja acima);
+- as funções de `estatística`, `cripto`, `brasil`, `dados`, `imagens` e `gráfico` que ainda não estão no apoio.
 
 A lista exata do que tem tradução fica em `crates/gandr_tradutores/src/biblioteca.rs` (`IMPLEMENTADAS`), e um teste confere que cada nome da lista existe nos dois módulos de apoio. No Java, a lista é a das funções de `Gandr.java`; uma função da biblioteca que não está nele dá E4002 com o nome da função.
 
@@ -283,7 +290,7 @@ Resultado atual, dos 441 programas sem erro esperado:
 |---|---|---|---|
 | Python 3 | 317 | 316 | 99,7% |
 | JavaScript (Node) | 317 | 316 | 99,7% |
-| Java 21 | 344 | 343 | 99,7% |
+| Java 21 | 346 | 345 | 99,7% |
 
 O programa que falha no Python e no JavaScript é `25_maquina/visibilidade.gandr`: ele acessa um campo privado por um valor `qualquer` e espera o erro de execução do Gandr, que o código traduzido não confere (veja "Visibilidade" acima). No Java ele dá a mesma saída do Gandr, porque o acesso por `qualquer` passa pelo apoio, que confere a visibilidade. O que falha no Java é `27_biblioteca/grafemas.gandr`, que percorre um texto com emoji caractere a caractere (veja "Grafemas" acima).
 
@@ -292,5 +299,5 @@ O Java traduz mais programas que os outros dois porque leva junto os módulos `e
 Programas recusados, por motivo:
 
 - E4001 (sem tradução fiel), nos três destinos: `refletir` em `17_excecoes/hierarquia_embutida`, nos seis de `20_reflexao_decoradores` e em dois de `21_projetos_e_padroes`; o corretor (`testes`, `teste`, `afirmar`) nos nove de `23_testes` e em `26_padroes_modulos/decoradores_ensino`; `ajuda` em `24_ensino/ajuda`, `24_ensino/ajuda_classe`, `27_biblioteca/ajuda_biblioteca` e nos dois de `30_ajuda_de_erros`; `complexidade`, `contarOperações`, `medir`, `memória`/`pausar` nos programas de `24_ensino` com esses nomes; `coletarCiclos` em `25_maquina/coletor_ciclos`; `importar(...)` em `26_padroes_modulos/importar_dinamico`; `medir` e `contarOperações` em seis programas de `32_algoritmos`; `mostrarPassos` em dois de `32_algoritmos` (só no Java, que traduz o resto do módulo); `desenhar` nos programas de `33_desenhos` que desenham; `ajuda` em `36_dados_imagens_grafico/ajuda_modulos`.
-- E4002 (biblioteca ainda sem apoio): arquivos, `formatos.csv`, `yaml` e `toml`, `matemática.fração`, `sistema.executar`, datas e cronômetro, `decimal` (só no Python e no JavaScript), `rede`, `estatística`, `cripto`, `brasil`, `dados`, `imagens` e `gráfico`, nos programas de `19_biblioteca_padrao`, `27_biblioteca`, `29_expressoes`, `34_modulos_rede_estatistica_cripto_brasil` e `36_dados_imagens_grafico` que os usam; no Python e no JavaScript, também os módulos `estruturas` e `algoritmos`.
+- E4002 (biblioteca ainda sem apoio): arquivos, `formatos.csv`, `yaml` e `toml`, `matemática.fração`, `sistema.executar`, datas e cronômetro, `decimal` e `rede` (só no Python e no JavaScript), `estatística`, `cripto`, `brasil`, `dados`, `imagens` e `gráfico`, nos programas de `19_biblioteca_padrao`, `27_biblioteca`, `29_expressoes`, `34_modulos_rede_estatistica_cripto_brasil` e `36_dados_imagens_grafico` que os usam; no Python e no JavaScript, também os módulos `estruturas` e `algoritmos`.
 - No Java, `tendo`, mesclas, extensões, o `senão` do `tente`, fatias com passo, compreensões com vários `para`, desestruturação ou dicionário, `operador chamar`, o literal `r/.../`, métodos da biblioteca num valor de tipo aberto (o apoio procura o método pelo tipo do valor na hora) e laços que devolvem valor já têm tradução. Ainda dão E4002 com o nome da construção: a tarefa assíncrona (`tarefa`, `aguardar`), o `importar` dinâmico, uma classe declarada dentro de uma função e o método de extensão de outro arquivo.
