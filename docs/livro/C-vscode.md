@@ -36,7 +36,10 @@ caminho do sistema; se não estiver, informe o caminho na configuração
   e o valor de um nome ao passar o mouse.
 - **Painel de memória**: o mesmo desenho de pilha, objetos e referências do
   passo a passo do editor web, ao lado do código.
-- **Testes**: roda os arquivos `*.teste.gandr` da pasta.
+- **Testes**: roda os arquivos `*.teste.gandr` da pasta. Eles também
+  aparecem no Gerenciador de Testes do VS Code, em árvore por arquivo e grupo:
+  rodar um teste, um grupo ou tudo, repetir os que falharam, ir até o teste e
+  ver a mensagem da falha na linha onde ela aconteceu.
 
 O nível da disciplina vale pela diretiva `#nível` no topo do arquivo; a
 configuração `gandr.nivel` dá o nível padrão dos arquivos sem diretiva, e

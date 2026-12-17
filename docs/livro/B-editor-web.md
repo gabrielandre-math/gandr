@@ -46,7 +46,11 @@ detalhes e como hospedar.
   `@visualizar` aparecem desenhadas no painel de memória a cada passo, o que
   ajuda muito nos capítulos de estruturas de dados.
 - **Terminal**: o modo interativo, como `gandr repl`.
-- **Testes**: roda os arquivos `*.teste.gandr` do projeto.
+- **Testes**: roda os arquivos `*.teste.gandr` do projeto e mostra a árvore
+  arquivo, grupo e teste, com o tempo de cada um. Clicar no nome vai até o
+  teste; a seta ao lado roda só aquele teste, grupo ou arquivo, e o resto da
+  árvore fica como estava. **Repetir falhas** roda de novo só o que falhou, e
+  **Só falhas** esconde o que passou.
 - **Ver em Python/JS**: mostra o arquivo traduzido (apêndice G).
 - **Formatar**, **Diagrama de classes**, **Fluxograma** e **Árvore de
   chamadas**: as mesmas ferramentas da linha de comando.

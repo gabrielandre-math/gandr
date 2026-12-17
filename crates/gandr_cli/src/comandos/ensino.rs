@@ -50,7 +50,8 @@ Roda os arquivos *.teste.gandr (sem argumentos, procura nas pastas da seção
 [testes] do pacote.toml, ou na pasta atual) e os blocos @exemplo dos
 comentários de documentação dos outros arquivos .gandr.
 
-  --filtro <texto>       só os testes cujo nome contém o texto
+  --filtro <texto>       só os testes cujo nome contém o texto; pode repetir,
+                         e =nome exige o nome completo
   --formato <f>          texto (padrão), tap, junit ou json
   --saida <arquivo>      grava o resultado num arquivo em vez da tela
   --cobertura            mostra a cobertura por linha e grava cobertura.lcov
@@ -75,6 +76,16 @@ struct ConfigTestar {
     com_cobertura: bool,
     alvos: Vec<String>,
     opcoes: OpcoesTestes,
+}
+
+/// Junta os `--filtro` repetidos, um por linha (basta um aceitar o teste).
+fn filtros_de(args: &[String]) -> Option<String> {
+    let v: Vec<&str> = args
+        .windows(2)
+        .filter(|w| w[0] == "--filtro")
+        .map(|w| w[1].as_str())
+        .collect();
+    (!v.is_empty()).then(|| v.join("\n"))
 }
 
 /// `gandr testar [arquivos ou pastas]`.
@@ -167,7 +178,7 @@ pub fn cmd_testar(args: &[String]) -> ExitCode {
         com_cobertura,
         alvos,
         opcoes: OpcoesTestes {
-            filtro: valor_de(args, &["--filtro"]),
+            filtro: filtros_de(args),
             passos_por_teste: passos.or(config.passos),
             estilo: Some(estilo()),
             limite_tempo: limite_tempo
