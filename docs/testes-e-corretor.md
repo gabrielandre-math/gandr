@@ -85,6 +85,8 @@ de passos e `sistema.sair` param tudo quando o arquivo roda direto com `gandr`.
 gandr testar                               # procura *.teste.gandr na pasta atual
 gandr testar exemplos/testes               # arquivos ou pastas
 gandr testar --filtro fatorial             # só testes cujo nome contém o texto
+gandr testar --filtro "=fatorial > de 0 e de 1" --filtro "=média > de três notas"
+                                           # = exige o nome completo; repetir soma
 gandr testar --formato junit --saida relatorio.xml
 gandr testar --formato tap                 # também: json
 gandr testar --cobertura                   # resumo por arquivo e cobertura.lcov
@@ -103,6 +105,11 @@ pastas = ["testes"]
 limite_tempo_ms = 2000
 passos = 1000000
 ```
+
+No formato `json`, cada teste traz `local_arquivo` e `local_linha`, a linha
+onde ele está escrito; `arquivo` e `linha` dizem onde falhou. É o que o
+editor e o VS Code usam para ir até o teste e para repetir só os que falharam
+(um `--filtro =nome` por teste).
 
 O teste que passa do tempo falha com "o teste passou do limite de tempo de
 2000 ms" e os seguintes continuam. O modo observar confere a data dos

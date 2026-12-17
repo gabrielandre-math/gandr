@@ -204,6 +204,7 @@ fn resultado(nome: String) -> ResultadoTeste {
         trecho: None,
         duracao: Duration::ZERO,
         saida: String::new(),
+        local: None,
     }
 }
 
@@ -283,6 +284,7 @@ pub fn testar_arquivo(caminho: &Path, opcoes: &OpcoesTestes) -> ResultadoArquivo
         testes.push(TesteRodado {
             resultado: r,
             local: Some((visivel.clone(), ex.linha)),
+            declaracao: Some((visivel.clone(), ex.linha)),
         });
     }
     ResultadoArquivo {
