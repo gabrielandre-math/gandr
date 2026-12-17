@@ -2242,12 +2242,14 @@ public final class Gandr {
         }
     }
 
+    /** A data de hoje como dd/mm/aaaa (horário UTC), como no Gandr. */
     public static String tempo_data() {
-        return java.time.LocalDate.now().toString();
+        return formatarData(new Data(System.currentTimeMillis(), 0), "dd/mm/aaaa");
     }
 
+    /** A hora atual como hh:mm:ss (horário UTC), como no Gandr. */
     public static String tempo_hora() {
-        return java.time.LocalTime.now().withNano(0).toString();
+        return formatarData(new Data(System.currentTimeMillis(), 0), "hh:mi:ss");
     }
 
     public static List<String> ARGUMENTOS = new ArrayList<>();
@@ -3583,7 +3585,13 @@ public final class Gandr {
                     case '\n' -> s.append("\\n");
                     case '\t' -> s.append("\\t");
                     case '\r' -> s.append("\\r");
-                    default -> s.append(c);
+                    default -> {
+                        if (c < 0x20) {
+                            s.append(String.format("\\u%04x", (int) c));
+                        } else {
+                            s.append(c);
+                        }
+                    }
                 }
             }
             s.append('"');
@@ -3913,6 +3921,1179 @@ public final class Gandr {
             }
             throw erro("número inválido: " + s);
         }
+    }
+
+    // ----- formatos: CSV, YAML e TOML, com as mesmas regras e mensagens do Gandr -----
+
+    /** O valor como árvore de dados: nulo, lógico, inteiro, real, texto, lista e dicionário. */
+    private static Object arvDe(Object v) {
+        if (v == null || v instanceof Boolean || v instanceof Long || v instanceof String) {
+            return v;
+        }
+        if (v instanceof Integer || v instanceof Short || v instanceof Byte) {
+            return ((Number) v).longValue();
+        }
+        if (v instanceof BigInteger b) {
+            return b.bitLength() < 64 ? (Object) b.longValue() : b.toString();
+        }
+        if (v instanceof Double || v instanceof Float) {
+            double d = ((Number) v).doubleValue();
+            return Double.isFinite(d) ? (Object) d : null;
+        }
+        if (v instanceof Character c) {
+            return String.valueOf(c);
+        }
+        if (v instanceof Enum<?> e) {
+            return e.name();
+        }
+        if (v instanceof Map<?, ?> m) {
+            Map<String, Object> r = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> e : m.entrySet()) {
+                Object k = e.getKey();
+                r.put(k instanceof String s ? s : texto(k), arvDe(e.getValue()));
+            }
+            return r;
+        }
+        if (v instanceof Collection<?> || v instanceof Tupla) {
+            Collection<?> c = v instanceof Tupla t ? tupla_paraVetor(t) : (Collection<?>) v;
+            List<Object> r = new ArrayList<>(c.size());
+            for (Object x : c) {
+                r.add(arvDe(x));
+            }
+            return r;
+        }
+        if (v instanceof Object[] arr) {
+            List<Object> r = new ArrayList<>(arr.length);
+            for (Object x : arr) {
+                r.add(arvDe(x));
+            }
+            return r;
+        }
+        if (v instanceof Record reg) {
+            Map<String, Object> r = new LinkedHashMap<>();
+            for (RecordComponent c : reg.getClass().getRecordComponents()) {
+                Object x;
+                try {
+                    c.getAccessor().setAccessible(true);
+                    x = c.getAccessor().invoke(reg);
+                } catch (ReflectiveOperationException ex) {
+                    x = null;
+                }
+                r.put(c.getName(), arvDe(x));
+            }
+            return r;
+        }
+        Map<String, Object> campos = camposDoObjeto(v);
+        if (campos != null) {
+            Map<String, Object> r = new LinkedHashMap<>();
+            for (Map.Entry<String, Object> e : campos.entrySet()) {
+                r.put(e.getKey(), arvDe(e.getValue()));
+            }
+            return r;
+        }
+        return texto(v);
+    }
+
+    private static Erro erroFormato(String formato, int linha, String msg) {
+        return new Erro(formato + " mal formatado na linha " + linha + ": " + msg, null);
+    }
+
+    private static final java.util.regex.Pattern NUMERO_FMT =
+        java.util.regex.Pattern.compile("[+-]?(\\d+\\.?\\d*|\\.\\d+)([eE][+-]?\\d+)?");
+
+    /** Um número escrito em texto: inteiro sem ponto nem expoente, senão real finito; nulo se não for número. */
+    private static Object numeroFmt(String s) {
+        if (!NUMERO_FMT.matcher(s).matches()) {
+            return null;
+        }
+        if (s.indexOf('.') < 0 && s.indexOf('e') < 0 && s.indexOf('E') < 0) {
+            try {
+                return Long.parseLong(s);
+            } catch (NumberFormatException ex) {
+                // grande demais para inteiro: vira real
+            }
+        }
+        double d = Double.parseDouble(s);
+        return Double.isFinite(d) ? (Object) d : null;
+    }
+
+    private static void textoJsonFmt(String t, StringBuilder s) {
+        s.append('"');
+        for (int k = 0; k < t.length(); k++) {
+            char c = t.charAt(k);
+            switch (c) {
+                case '"' -> s.append("\\\"");
+                case '\\' -> s.append("\\\\");
+                case '\n' -> s.append("\\n");
+                case '\t' -> s.append("\\t");
+                case '\r' -> s.append("\\r");
+                default -> {
+                    if (c < 0x20) {
+                        s.append(String.format("\\u%04x", (int) c));
+                    } else {
+                        s.append(c);
+                    }
+                }
+            }
+        }
+        s.append('"');
+    }
+
+    private static String textoJsonFmt(String t) {
+        StringBuilder s = new StringBuilder();
+        textoJsonFmt(t, s);
+        return s.toString();
+    }
+
+    private static String realTextoFmt(double r) {
+        String s = texto(r);
+        return s.indexOf('.') >= 0 || s.indexOf('e') >= 0 || s.indexOf('E') >= 0 ? s : s + ".0";
+    }
+
+    private static boolean espacoFmt(int c) {
+        return LeitorJson.espaco(c);
+    }
+
+    private static String aparaInicio(String t) {
+        int i = 0;
+        while (i < t.length()) {
+            int c = t.codePointAt(i);
+            if (!espacoFmt(c)) {
+                break;
+            }
+            i += Character.charCount(c);
+        }
+        return t.substring(i);
+    }
+
+    private static String aparaFim(String t) {
+        int f = t.length();
+        while (f > 0) {
+            int c = t.codePointBefore(f);
+            if (!espacoFmt(c)) {
+                break;
+            }
+            f -= Character.charCount(c);
+        }
+        return t.substring(0, f);
+    }
+
+    private static String apara(String t) {
+        return aparaInicio(aparaFim(t));
+    }
+
+    // ----- CSV -----
+
+    private static String celulaCsv(Object a, String sep) {
+        String s;
+        if (a == null) {
+            s = "";
+        } else if (a instanceof Boolean b) {
+            s = b ? "verdadeiro" : "falso";
+        } else if (a instanceof Long n) {
+            s = n.toString();
+        } else if (a instanceof Double r) {
+            s = texto((double) r);
+        } else if (a instanceof String t) {
+            s = t;
+        } else {
+            s = formatos_json(a);
+        }
+        if (s.contains(sep) || s.indexOf('"') >= 0 || s.indexOf('\n') >= 0 || s.indexOf('\r') >= 0
+                || s.startsWith(" ") || s.endsWith(" ")) {
+            return "\"" + s.replace("\"", "\"\"") + "\"";
+        }
+        return s;
+    }
+
+    private static String separadorFmt(Object[] a, int i) {
+        Object x = argumento(a, i);
+        if (x == null) {
+            return ",";
+        }
+        if (x instanceof Character c) {
+            return String.valueOf(c);
+        }
+        if (x instanceof String t && t.codePointCount(0, t.length()) == 1) {
+            return t;
+        }
+        throw new ErroDeTipo("o separador precisa ser um único caractere, mas recebeu " + tipoDe(x));
+    }
+
+    private static boolean logicoOpcionalFmt(Object[] a, int i, boolean padrao) {
+        return argumento(a, i) instanceof Boolean b ? b : padrao;
+    }
+
+    public static String formatos_csv(Object... a) {
+        String sep = separadorFmt(a, 1);
+        if (!(arvDe(argumento(a, 0)) instanceof List<?> linhas)) {
+            throw new ErroDeTipo("csv recebe um vetor de linhas (vetores ou dicionários)");
+        }
+        StringBuilder s = new StringBuilder();
+        if (!linhas.isEmpty() && linhas.get(0) instanceof Map<?, ?> primeira) {
+            List<String> cab = new ArrayList<>();
+            for (Object k : primeira.keySet()) {
+                cab.add((String) k);
+            }
+            List<String> cels = new ArrayList<>();
+            for (String k : cab) {
+                cels.add(celulaCsv(k, sep));
+            }
+            s.append(String.join(sep, cels)).append('\n');
+            for (int i = 0; i < linhas.size(); i++) {
+                if (!(linhas.get(i) instanceof Map<?, ?> m)) {
+                    throw new ErroDeTipo("a linha " + i + " não é um dicionário como a primeira");
+                }
+                cels.clear();
+                for (String k : cab) {
+                    cels.add(celulaCsv(m.get(k), sep));
+                }
+                s.append(String.join(sep, cels)).append('\n');
+            }
+        } else {
+            for (int i = 0; i < linhas.size(); i++) {
+                if (!(linhas.get(i) instanceof List<?> c)) {
+                    throw new ErroDeTipo("a linha " + i + " não é um vetor");
+                }
+                List<String> cels = new ArrayList<>();
+                for (Object x : c) {
+                    cels.add(celulaCsv(x, sep));
+                }
+                s.append(String.join(sep, cels)).append('\n');
+            }
+        }
+        return s.toString();
+    }
+
+    private static List<List<String>> lerCsvFmt(String t, String sep) {
+        int sepC = sep.codePointAt(0);
+        List<List<String>> linhas = new ArrayList<>();
+        List<String> linha = new ArrayList<>();
+        StringBuilder cel = new StringBuilder();
+        boolean aspas = false;
+        boolean alguma = false;
+        int nLinha = 1;
+        int i = 0;
+        while (i < t.length()) {
+            int c = t.codePointAt(i);
+            i += Character.charCount(c);
+            int prox = i < t.length() ? t.codePointAt(i) : -1;
+            alguma = true;
+            if (aspas) {
+                if (c == '"' && prox == '"') {
+                    i++;
+                    cel.append('"');
+                } else if (c == '"') {
+                    aspas = false;
+                } else {
+                    if (c == '\n') {
+                        nLinha++;
+                    }
+                    cel.appendCodePoint(c);
+                }
+                continue;
+            }
+            if (c == '"' && cel.length() == 0) {
+                aspas = true;
+            } else if (c == '\r' && prox == '\n') {
+                // o \n que vem a seguir fecha a linha
+            } else if (c == '\n' || c == '\r') {
+                linha.add(cel.toString());
+                cel.setLength(0);
+                linhas.add(linha);
+                linha = new ArrayList<>();
+                nLinha++;
+                alguma = false;
+            } else if (c == sepC) {
+                linha.add(cel.toString());
+                cel.setLength(0);
+            } else {
+                cel.appendCodePoint(c);
+            }
+        }
+        if (aspas) {
+            throw erroFormato("CSV", nLinha, "aspas abertas e não fechadas");
+        }
+        if (alguma) {
+            linha.add(cel.toString());
+            linhas.add(linha);
+        }
+        return linhas;
+    }
+
+    private static Object celulaLidaFmt(String s, boolean converter) {
+        if (converter) {
+            Object n = numeroFmt(apara(s));
+            if (n != null) {
+                return n;
+            }
+        }
+        return s;
+    }
+
+    public static Object formatos_lerCsv(Object... a) {
+        String t = textoArg(argumento(a, 0));
+        String sep = separadorFmt(a, 1);
+        boolean cabecalho = logicoOpcionalFmt(a, 2, false);
+        boolean converter = logicoOpcionalFmt(a, 3, false);
+        List<List<String>> linhas = lerCsvFmt(t, sep);
+        List<Object> r = new ArrayList<>();
+        if (!cabecalho) {
+            for (List<String> l : linhas) {
+                List<Object> v = new ArrayList<>(l.size());
+                for (String c : l) {
+                    v.add(celulaLidaFmt(c, converter));
+                }
+                r.add(v);
+            }
+            return r;
+        }
+        if (linhas.isEmpty()) {
+            return r;
+        }
+        List<String> cab = linhas.get(0);
+        for (int n = 1; n < linhas.size(); n++) {
+            List<String> l = linhas.get(n);
+            if (l.size() != cab.size()) {
+                throw erroFormato("CSV", n + 1,
+                    "a linha tem " + l.size() + " colunas, mas o cabeçalho tem " + cab.size());
+            }
+            Map<String, Object> d = new LinkedHashMap<>();
+            for (int k = 0; k < cab.size(); k++) {
+                d.put(cab.get(k), celulaLidaFmt(l.get(k), converter));
+            }
+            r.add(d);
+        }
+        return r;
+    }
+
+    // ----- YAML -----
+
+    private static boolean precisaAspasYaml(String t) {
+        if (t.isEmpty() || !apara(t).equals(t) || t.contains(": ") || t.contains(" #") || t.endsWith(":")
+                || t.contains("\n")) {
+            return true;
+        }
+        if ("-[]{}#&*!|>'\"%@`?,".indexOf(t.charAt(0)) >= 0) {
+            return true;
+        }
+        return !(escalarYaml(t) instanceof String);
+    }
+
+    private static String escalarTextoYaml(Object a) {
+        if (a == null) {
+            return "null";
+        }
+        if (a instanceof Boolean b) {
+            return b ? "true" : "false";
+        }
+        if (a instanceof Double r) {
+            return realTextoFmt(r);
+        }
+        if (a instanceof String t) {
+            return precisaAspasYaml(t) ? textoJsonFmt(t) : t;
+        }
+        return a.toString();
+    }
+
+    private static void escreverYaml(Object a, int nivel, StringBuilder s) {
+        String ind = "  ".repeat(nivel);
+        if (a instanceof List<?> l && l.isEmpty()) {
+            s.append(" []\n");
+        } else if (a instanceof Map<?, ?> m && m.isEmpty()) {
+            s.append(" {}\n");
+        } else if (a instanceof List<?> l) {
+            if (s.length() > 0 && s.charAt(s.length() - 1) != '\n') {
+                s.append('\n');
+            }
+            for (Object x : l) {
+                s.append(ind).append('-');
+                if (x instanceof Map<?, ?> m && !m.isEmpty()) {
+                    StringBuilder sub = new StringBuilder();
+                    escreverYaml(x, nivel + 1, sub);
+                    s.append(' ').append(aparaInicio(sub.toString()));
+                } else {
+                    escreverYaml(x, nivel + 1, s);
+                }
+            }
+        } else if (a instanceof Map<?, ?> m) {
+            if (s.length() > 0 && s.charAt(s.length() - 1) != '\n') {
+                s.append('\n');
+            }
+            for (Map.Entry<?, ?> e : m.entrySet()) {
+                s.append(ind).append(escalarTextoYaml(e.getKey())).append(':');
+                escreverYaml(e.getValue(), nivel + 1, s);
+            }
+        } else {
+            s.append(' ').append(escalarTextoYaml(a)).append('\n');
+        }
+    }
+
+    public static String formatos_yaml(Object... a) {
+        StringBuilder s = new StringBuilder();
+        escreverYaml(arvDe(argumento(a, 0)), 0, s);
+        return aparaInicio(s.toString());
+    }
+
+    private static Object escalarYaml(String t0) {
+        String t = apara(t0);
+        switch (t) {
+            case "", "~", "null", "Null", "NULL", "nulo" -> {
+                return null;
+            }
+            case "true", "True", "TRUE", "verdadeiro", "sim" -> {
+                return true;
+            }
+            case "false", "False", "FALSE", "falso", "não" -> {
+                return false;
+            }
+            default -> {
+            }
+        }
+        if (t.length() >= 2 && t.startsWith("\"") && t.endsWith("\"")) {
+            try {
+                if (formatos_lerJson(t) instanceof String s) {
+                    return s;
+                }
+            } catch (Erro ex) {
+                // não é um texto JSON válido: segue como texto cru
+            }
+        }
+        if (t.length() >= 2 && t.startsWith("'") && t.endsWith("'")) {
+            return t.substring(1, t.length() - 1).replace("''", "'");
+        }
+        if (!t.startsWith("_")) {
+            Object n = numeroFmt(t.replace("_", ""));
+            if (n != null) {
+                return n;
+            }
+        }
+        return t;
+    }
+
+    private static String semComentarioYaml(String l) {
+        int aspas = 0;
+        int ant = ' ';
+        int i = 0;
+        while (i < l.length()) {
+            int c = l.codePointAt(i);
+            if (aspas != 0) {
+                if (c == aspas) {
+                    aspas = 0;
+                }
+            } else if (c == '"' || c == '\'') {
+                aspas = c;
+            } else if (c == '#' && (i == 0 || espacoFmt(ant))) {
+                return l.substring(0, i);
+            }
+            ant = c;
+            i += Character.charCount(c);
+        }
+        return l;
+    }
+
+    /** `chave: valor` da linha; nulo se a linha não for um par. */
+    private static String[] chaveValorYaml(String t) {
+        if (t.startsWith("\"") || t.startsWith("'")) {
+            char q = t.charAt(0);
+            int fim = t.indexOf(q, 1);
+            if (fim < 0) {
+                return null;
+            }
+            String resto = aparaInicio(t.substring(fim + 1));
+            if (!resto.startsWith(":")) {
+                return null;
+            }
+            if (!(escalarYaml(t.substring(0, fim + 1)) instanceof String k)) {
+                return null;
+            }
+            return new String[] {k, resto.substring(1)};
+        }
+        int i = t.indexOf(": ");
+        if (i < 0) {
+            if (!t.endsWith(":")) {
+                return null;
+            }
+            i = t.length() - 1;
+        }
+        return new String[] {apara(t.substring(0, i)), t.substring(i + 1)};
+    }
+
+    private static boolean itemYaml(String t) {
+        return t.equals("-") || t.startsWith("- ");
+    }
+
+    private static List<String> dividirFluxoYaml(String t) {
+        List<String> partes = new ArrayList<>();
+        StringBuilder atual = new StringBuilder();
+        int aspas = 0;
+        int i = 0;
+        while (i < t.length()) {
+            int c = t.codePointAt(i);
+            i += Character.charCount(c);
+            if (aspas != 0) {
+                if (c == aspas) {
+                    aspas = 0;
+                }
+                atual.appendCodePoint(c);
+            } else if (c == '"' || c == '\'') {
+                aspas = c;
+                atual.appendCodePoint(c);
+            } else if (c == ',') {
+                partes.add(atual.toString());
+                atual.setLength(0);
+            } else {
+                atual.appendCodePoint(c);
+            }
+        }
+        partes.add(atual.toString());
+        return partes;
+    }
+
+    private record LinhaYaml(int n, int recuo, String t) {
+    }
+
+    private static final class LeitorYaml {
+        final List<LinhaYaml> linhas;
+        int i;
+
+        LeitorYaml(List<LinhaYaml> linhas) {
+            this.linhas = linhas;
+        }
+
+        Erro erro(String msg) {
+            int n = i < linhas.size() ? linhas.get(i).n() : linhas.isEmpty() ? 1 : linhas.get(linhas.size() - 1).n();
+            return erroFormato("YAML", n, msg);
+        }
+
+        Object bloco(int recuo) {
+            if (i >= linhas.size()) {
+                return null;
+            }
+            LinhaYaml l = linhas.get(i);
+            if (l.recuo() < recuo) {
+                return null;
+            }
+            if (itemYaml(l.t())) {
+                return lista(l.recuo());
+            }
+            if (chaveValorYaml(l.t()) != null) {
+                return mapa(l.recuo());
+            }
+            i++;
+            return fluxo(l.t());
+        }
+
+        Object fluxo(String t0) {
+            String t = apara(t0);
+            if (t.startsWith("[") || t.startsWith("{")) {
+                try {
+                    return formatos_lerJson(t);
+                } catch (Erro ex) {
+                    // segue com as regras do YAML em linha
+                }
+                String dentro = t.length() >= 2 ? t.substring(1, t.length() - 1) : "";
+                if (t.startsWith("[") && t.endsWith("]")) {
+                    List<Object> l = new ArrayList<>();
+                    for (String x : dividirFluxoYaml(dentro)) {
+                        if (!apara(x).isEmpty()) {
+                            l.add(escalarYaml(x));
+                        }
+                    }
+                    return l;
+                }
+                if (t.endsWith("}")) {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    for (String p : dividirFluxoYaml(dentro)) {
+                        if (apara(p).isEmpty()) {
+                            continue;
+                        }
+                        int dp = p.indexOf(':');
+                        if (dp < 0) {
+                            throw erro("esperava `chave: valor` em " + aspas(p));
+                        }
+                        String k = apara(p.substring(0, dp));
+                        int a = 0;
+                        int b = k.length();
+                        while (a < b && k.charAt(a) == '"') {
+                            a++;
+                        }
+                        while (b > a && k.charAt(b - 1) == '"') {
+                            b--;
+                        }
+                        m.put(k.substring(a, b), escalarYaml(p.substring(dp + 1)));
+                    }
+                    return m;
+                }
+                throw erro("colchete ou chave sem fechamento");
+            }
+            return escalarYaml(t);
+        }
+
+        Object lista(int recuo) {
+            List<Object> l = new ArrayList<>();
+            while (i < linhas.size()) {
+                LinhaYaml li = linhas.get(i);
+                if (li.recuo() < recuo) {
+                    break;
+                }
+                if (li.recuo() > recuo) {
+                    throw erro("recuo inesperado");
+                }
+                if (!itemYaml(li.t())) {
+                    break;
+                }
+                String resto = aparaInicio(li.t().substring(1));
+                if (resto.isEmpty()) {
+                    i++;
+                    l.add(bloco(recuo + 1));
+                } else {
+                    int novo = li.recuo() + (li.t().length() - resto.length());
+                    linhas.set(i, new LinhaYaml(li.n(), novo, resto));
+                    l.add(bloco(novo));
+                }
+            }
+            return l;
+        }
+
+        Object mapa(int recuo) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            while (i < linhas.size()) {
+                LinhaYaml li = linhas.get(i);
+                if (li.recuo() < recuo) {
+                    break;
+                }
+                if (li.recuo() > recuo) {
+                    throw erro("recuo inesperado");
+                }
+                String[] kv = chaveValorYaml(li.t());
+                if (kv == null) {
+                    throw erro("esperava `chave: valor`, mas achou " + aspas(li.t()));
+                }
+                i++;
+                String v = apara(kv[1]);
+                Object x;
+                if (v.isEmpty()) {
+                    if (i < linhas.size()) {
+                        LinhaYaml prox = linhas.get(i);
+                        if (prox.recuo() > recuo || (prox.recuo() == recuo && itemYaml(prox.t()))) {
+                            x = bloco(prox.recuo());
+                        } else {
+                            x = null;
+                        }
+                    } else {
+                        x = null;
+                    }
+                } else if (v.equals("|") || v.equals(">")) {
+                    x = textoEmBloco(recuo, v.equals(">"));
+                } else {
+                    x = fluxo(v);
+                }
+                m.put(kv[0], x);
+            }
+            return m;
+        }
+
+        String textoEmBloco(int recuo, boolean dobrar) {
+            List<String> partes = new ArrayList<>();
+            while (i < linhas.size() && linhas.get(i).recuo() > recuo) {
+                partes.add(linhas.get(i).t());
+                i++;
+            }
+            return String.join(dobrar ? " " : "\n", partes) + "\n";
+        }
+    }
+
+    /** As linhas como `str::lines` do Rust: sem a última vazia e sem o \r do fim. */
+    private static List<String> linhasFmt(String t) {
+        List<String> r = new ArrayList<>();
+        int ini = 0;
+        while (ini < t.length()) {
+            int fim = t.indexOf('\n', ini);
+            String l = fim < 0 ? t.substring(ini) : t.substring(ini, fim);
+            if (l.endsWith("\r")) {
+                l = l.substring(0, l.length() - 1);
+            }
+            r.add(l);
+            if (fim < 0) {
+                break;
+            }
+            ini = fim + 1;
+        }
+        return r;
+    }
+
+    public static Object formatos_lerYaml(Object... a) {
+        String t = textoArg(argumento(a, 0));
+        List<LinhaYaml> linhas = new ArrayList<>();
+        List<String> ls = linhasFmt(t);
+        for (int n = 0; n < ls.size(); n++) {
+            String l = ls.get(n);
+            String ap = apara(l);
+            if (ap.equals("---") || ap.equals("...")) {
+                continue;
+            }
+            if (l.startsWith("\t")) {
+                throw erroFormato("YAML", n + 1, "o recuo em YAML usa espaços, não tabulação");
+            }
+            String sem = aparaFim(semComentarioYaml(l));
+            if (apara(sem).isEmpty()) {
+                continue;
+            }
+            String semInicio = aparaInicio(sem);
+            linhas.add(new LinhaYaml(n + 1, sem.length() - semInicio.length(), semInicio));
+        }
+        LeitorYaml l = new LeitorYaml(linhas);
+        Object r = l.bloco(0);
+        if (l.i < l.linhas.size()) {
+            throw l.erro("conteúdo fora do lugar (confira o recuo)");
+        }
+        return r;
+    }
+
+    // ----- TOML -----
+
+    /** Falha da montagem das tabelas do TOML; vira erro com a linha atual. */
+    private static final class FalhaToml extends RuntimeException {
+        FalhaToml(String msg) {
+            super(msg, null, false, false);
+        }
+    }
+
+    private static String chaveToml(String k) {
+        boolean crua = !k.isEmpty();
+        for (int i = 0; i < k.length() && crua; i++) {
+            char c = k.charAt(i);
+            crua = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-';
+        }
+        return crua ? k : textoJsonFmt(k);
+    }
+
+    private static String valorTomlEmLinha(Object a) {
+        if (a == null) {
+            throw new FalhaToml("TOML não tem valor nulo");
+        }
+        if (a instanceof Boolean b) {
+            return b ? "true" : "false";
+        }
+        if (a instanceof Long n) {
+            return n.toString();
+        }
+        if (a instanceof Double r) {
+            return realTextoFmt(r);
+        }
+        if (a instanceof String t) {
+            return textoJsonFmt(t);
+        }
+        if (a instanceof List<?> l) {
+            List<String> itens = new ArrayList<>();
+            for (Object x : l) {
+                itens.add(valorTomlEmLinha(x));
+            }
+            return "[" + String.join(", ", itens) + "]";
+        }
+        Map<?, ?> m = (Map<?, ?>) a;
+        List<String> itens = new ArrayList<>();
+        for (Map.Entry<?, ?> e : m.entrySet()) {
+            if (e.getValue() != null) {
+                itens.add(chaveToml((String) e.getKey()) + " = " + valorTomlEmLinha(e.getValue()));
+            }
+        }
+        return "{ " + String.join(", ", itens) + " }";
+    }
+
+    private static boolean tabelaDeTabelasToml(Object a) {
+        if (!(a instanceof List<?> l) || l.isEmpty()) {
+            return false;
+        }
+        for (Object x : l) {
+            if (!(x instanceof Map)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static void escreverToml(Map<?, ?> m, String caminho, StringBuilder s) {
+        for (Map.Entry<?, ?> e : m.entrySet()) {
+            Object x = e.getValue();
+            if (x == null || x instanceof Map || tabelaDeTabelasToml(x)) {
+                continue;
+            }
+            s.append(chaveToml((String) e.getKey())).append(" = ").append(valorTomlEmLinha(x)).append('\n');
+        }
+        for (Map.Entry<?, ?> e : m.entrySet()) {
+            String k = chaveToml((String) e.getKey());
+            String nome = caminho.isEmpty() ? k : caminho + "." + k;
+            Object x = e.getValue();
+            if (x instanceof Map<?, ?> sub) {
+                if (s.length() > 0) {
+                    s.append('\n');
+                }
+                s.append('[').append(nome).append("]\n");
+                escreverToml(sub, nome, s);
+            } else if (tabelaDeTabelasToml(x)) {
+                for (Object t : (List<?>) x) {
+                    if (s.length() > 0) {
+                        s.append('\n');
+                    }
+                    s.append("[[").append(nome).append("]]\n");
+                    escreverToml((Map<?, ?>) t, nome, s);
+                }
+            }
+        }
+    }
+
+    public static String formatos_toml(Object... a) {
+        if (!(arvDe(argumento(a, 0)) instanceof Map<?, ?> m)) {
+            throw new ErroDeTipo("toml recebe um dicionário (ou registro) com as chaves do topo");
+        }
+        StringBuilder s = new StringBuilder();
+        try {
+            escreverToml(m, "", s);
+        } catch (FalhaToml f) {
+            throw new ErroAritmético(f.getMessage());
+        }
+        return s.toString();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void inserirToml(Map<String, Object> m, List<String> k, int de, Object v) {
+        String primeira = k.get(de);
+        if (de == k.size() - 1) {
+            if (m.containsKey(primeira)) {
+                throw new FalhaToml("a chave `" + primeira + "` aparece duas vezes");
+            }
+            m.put(primeira, v);
+            return;
+        }
+        Object alvo = m.computeIfAbsent(primeira, x -> new LinkedHashMap<String, Object>());
+        if (alvo instanceof Map<?, ?> sub) {
+            inserirToml((Map<String, Object>) sub, k, de + 1, v);
+        } else if (alvo instanceof List<?> l) {
+            if (!l.isEmpty() && l.get(l.size() - 1) instanceof Map<?, ?> sub) {
+                inserirToml((Map<String, Object>) sub, k, de + 1, v);
+            } else {
+                throw new FalhaToml("`" + primeira + "` não é uma tabela");
+            }
+        } else {
+            throw new FalhaToml("`" + primeira + "` já tem um valor e não pode virar tabela");
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> tabelaToml(Map<String, Object> m, List<String> k, int de, boolean novaDaLista) {
+        String primeira = k.get(de);
+        boolean ultima = de == k.size() - 1;
+        Object alvo = m.get(primeira);
+        if (alvo == null && !m.containsKey(primeira)) {
+            alvo = ultima && novaDaLista ? new ArrayList<Object>() : new LinkedHashMap<String, Object>();
+            m.put(primeira, alvo);
+        }
+        if (ultima && novaDaLista) {
+            if (!(alvo instanceof List<?> l)) {
+                throw new FalhaToml("`" + primeira + "` já existe e não é uma lista de tabelas");
+            }
+            Map<String, Object> t = new LinkedHashMap<>();
+            ((List<Object>) l).add(t);
+            return t;
+        }
+        Map<String, Object> sub;
+        if (alvo instanceof Map<?, ?> mm) {
+            sub = (Map<String, Object>) mm;
+        } else if (alvo instanceof List<?> l) {
+            if (!l.isEmpty() && l.get(l.size() - 1) instanceof Map<?, ?> mm) {
+                sub = (Map<String, Object>) mm;
+            } else {
+                throw new FalhaToml("`" + primeira + "` não é uma tabela");
+            }
+        } else {
+            throw new FalhaToml("`" + primeira + "` já tem um valor e não pode virar tabela");
+        }
+        return ultima ? sub : tabelaToml(sub, k, de + 1, novaDaLista);
+    }
+
+    private static final class LeitorToml {
+        final int[] c;
+        int i;
+        int linha = 1;
+
+        LeitorToml(String t) {
+            c = t.codePoints().toArray();
+        }
+
+        int em(int k) {
+            return k < c.length ? c[k] : -1;
+        }
+
+        Erro erro(String msg) {
+            return erroFormato("TOML", linha, msg);
+        }
+
+        void espacos(boolean quebras) {
+            while (i < c.length) {
+                int x = c[i];
+                if (x == ' ' || x == '\t' || x == '\r') {
+                    i++;
+                } else if (x == '\n' && quebras) {
+                    i++;
+                    linha++;
+                } else if (x == '#') {
+                    while (i < c.length && c[i] != '\n') {
+                        i++;
+                    }
+                } else {
+                    break;
+                }
+            }
+        }
+
+        static boolean letraDeChave(int x) {
+            if (Character.isAlphabetic(x)) {
+                return true;
+            }
+            int tipo = Character.getType(x);
+            return tipo == Character.DECIMAL_DIGIT_NUMBER || tipo == Character.LETTER_NUMBER
+                || tipo == Character.OTHER_NUMBER || x == '_' || x == '-';
+        }
+
+        String trecho(int de, int ate) {
+            return new String(c, de, ate - de);
+        }
+
+        List<String> chave() {
+            List<String> partes = new ArrayList<>();
+            while (true) {
+                espacos(false);
+                int x = em(i);
+                if (x == '"') {
+                    partes.add(texto());
+                } else if (x == '\'') {
+                    partes.add(textoLiteral());
+                } else {
+                    int ini = i;
+                    while (i < c.length && letraDeChave(c[i])) {
+                        i++;
+                    }
+                    if (ini == i) {
+                        throw erro("esperava o nome de uma chave");
+                    }
+                    partes.add(trecho(ini, i));
+                }
+                espacos(false);
+                if (em(i) == '.') {
+                    i++;
+                } else {
+                    return partes;
+                }
+            }
+        }
+
+        String texto() {
+            int ini = i;
+            i++;
+            while (i < c.length) {
+                int x = c[i];
+                if (x == '\\') {
+                    i += 2;
+                } else if (x == '"') {
+                    break;
+                } else if (x == '\n') {
+                    throw erro("texto sem as aspas de fechamento");
+                } else {
+                    i++;
+                }
+            }
+            if (i >= c.length) {
+                throw erro("texto sem as aspas de fechamento");
+            }
+            i++;
+            try {
+                if (formatos_lerJson(trecho(ini, i)) instanceof String s) {
+                    return s;
+                }
+            } catch (Erro ex) {
+                // cai no erro abaixo
+            }
+            throw erro("escape inválido dentro do texto");
+        }
+
+        String textoLiteral() {
+            i++;
+            int ini = i;
+            while (i < c.length && c[i] != '\'' && c[i] != '\n') {
+                i++;
+            }
+            if (em(i) != '\'') {
+                throw erro("texto sem o apóstrofo de fechamento");
+            }
+            String s = trecho(ini, i);
+            i++;
+            return s;
+        }
+
+        Object valor() {
+            espacos(false);
+            int x = em(i);
+            if (x == '"') {
+                if (em(i + 1) == '"' && em(i + 2) == '"') {
+                    i += 3;
+                    if (em(i) == '\n') {
+                        i++;
+                        linha++;
+                    }
+                    int ini = i;
+                    while (i + 2 < c.length && !(c[i] == '"' && c[i + 1] == '"' && c[i + 2] == '"')) {
+                        if (c[i] == '\n') {
+                            linha++;
+                        }
+                        i++;
+                    }
+                    if (i + 2 >= c.length) {
+                        throw erro("texto de várias linhas sem as aspas triplas de fechamento");
+                    }
+                    String s = trecho(ini, i);
+                    i += 3;
+                    return s;
+                }
+                return texto();
+            }
+            if (x == '\'') {
+                return textoLiteral();
+            }
+            if (x == '[') {
+                i++;
+                List<Object> l = new ArrayList<>();
+                while (true) {
+                    espacos(true);
+                    if (em(i) == ']') {
+                        i++;
+                        return l;
+                    }
+                    l.add(valor());
+                    espacos(true);
+                    int y = em(i);
+                    if (y == ',') {
+                        i++;
+                    } else if (y != ']') {
+                        throw erro("esperava ',' ou ']' na lista");
+                    }
+                }
+            }
+            if (x == '{') {
+                i++;
+                Map<String, Object> m = new LinkedHashMap<>();
+                while (true) {
+                    espacos(false);
+                    if (em(i) == '}') {
+                        i++;
+                        return m;
+                    }
+                    List<String> k = chave();
+                    espacos(false);
+                    if (em(i) != '=') {
+                        throw erro("esperava '=' depois da chave");
+                    }
+                    i++;
+                    Object v = valor();
+                    try {
+                        inserirToml(m, k, 0, v);
+                    } catch (FalhaToml f) {
+                        throw erro(f.getMessage());
+                    }
+                    espacos(false);
+                    int y = em(i);
+                    if (y == ',') {
+                        i++;
+                    } else if (y != '}') {
+                        throw erro("esperava ',' ou '}' na tabela em linha");
+                    }
+                }
+            }
+            if (x < 0) {
+                throw erro("faltou o valor depois do '='");
+            }
+            int ini = i;
+            while (i < c.length && ",]}\n#\r".indexOf(c[i]) < 0) {
+                i++;
+            }
+            String t = apara(trecho(ini, i));
+            switch (t) {
+                case "true" -> {
+                    return true;
+                }
+                case "false" -> {
+                    return false;
+                }
+                case "inf", "+inf", "-inf", "nan" -> throw erro("infinito e NaN não são aceitos");
+                default -> {
+                }
+            }
+            Object n = numeroFmt(t.replace("_", ""));
+            if (n != null) {
+                return n;
+            }
+            byte[] b = t.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            if (b.length >= 10 && b[4] == '-') {
+                return t;
+            }
+            throw erro("valor desconhecido: " + aspas(t) + " (textos ficam entre aspas)");
+        }
+    }
+
+    public static Object formatos_lerToml(Object... a) {
+        LeitorToml l = new LeitorToml(textoArg(argumento(a, 0)));
+        Map<String, Object> raiz = new LinkedHashMap<>();
+        List<String> atual = new ArrayList<>();
+        while (true) {
+            l.espacos(true);
+            if (l.i >= l.c.length) {
+                break;
+            }
+            if (l.c[l.i] == '[') {
+                l.i++;
+                boolean dupla = l.em(l.i) == '[';
+                if (dupla) {
+                    l.i++;
+                }
+                List<String> k = l.chave();
+                String fecha = dupla ? "]]" : "]";
+                for (int q = 0; q < fecha.length(); q++) {
+                    if (l.em(l.i) != fecha.charAt(q)) {
+                        throw l.erro("esperava '" + fecha + "' fechando o nome da tabela");
+                    }
+                    l.i++;
+                }
+                try {
+                    tabelaToml(raiz, k, 0, dupla);
+                } catch (FalhaToml f) {
+                    throw l.erro(f.getMessage());
+                }
+                atual = k;
+            } else {
+                List<String> k = l.chave();
+                l.espacos(false);
+                if (l.em(l.i) != '=') {
+                    throw l.erro("esperava '=' depois da chave");
+                }
+                l.i++;
+                Object v = l.valor();
+                try {
+                    Map<String, Object> destino = atual.isEmpty() ? raiz : tabelaToml(raiz, atual, 0, false);
+                    inserirToml(destino, k, 0, v);
+                } catch (FalhaToml f) {
+                    throw l.erro(f.getMessage());
+                }
+            }
+            l.espacos(false);
+            if (l.i >= l.c.length) {
+                break;
+            }
+            if (l.c[l.i] != '\n') {
+                throw l.erro("sobrou texto na linha: '" + new String(Character.toChars(l.c[l.i])) + "'");
+            }
+        }
+        return raiz;
     }
 
     public static String formatos_milhares(long n) {
@@ -6454,6 +7635,3482 @@ public final class Gandr {
 
     /** Aleatório com semente, como `aleatório.semente(n)`. */
     public static Random sorteio = new Random();
+
+    // ----- tempo: datas, durações e cronômetro ---------------------------------------
+
+    static final String[] MESES = {"janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho",
+        "agosto", "setembro", "outubro", "novembro", "dezembro"};
+    static final String[] DIAS_DA_SEMANA = {"domingo", "segunda-feira", "terça-feira", "quarta-feira",
+        "quinta-feira", "sexta-feira", "sábado"};
+    /** Fusos com nome (minutos a leste de UTC); o Brasil não tem horário de verão desde 2019. */
+    static final String[] FUSOS_NOMES = {"UTC", "Brasília", "São Paulo", "Rio de Janeiro", "Salvador", "Recife",
+        "Belém", "Fernando de Noronha", "Manaus", "Cuiabá", "Porto Velho", "Rio Branco"};
+    static final int[] FUSOS_MIN = {0, -180, -180, -180, -180, -180, -180, -120, -240, -240, -240, -300};
+    static final int BRASILIA = -180;
+
+    /** Dias desde 1/1/1970 para uma data civil (algoritmo de Howard Hinnant). */
+    static long diasDeData(long a, long m, long d) {
+        if (m <= 2) a -= 1;
+        long era = Math.floorDiv(a, 400);
+        long yoe = a - era * 400;
+        long mp = (m + 9) % 12;
+        long doy = (153 * mp + 2) / 5 + d - 1;
+        long doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+        return era * 146_097 + doe - 719_468;
+    }
+
+    /** Data civil (ano, mês, dia) para dias desde 1/1/1970. */
+    static long[] dataDeDias(long dias) {
+        long z = dias + 719_468;
+        long era = Math.floorDiv(z, 146_097);
+        long doe = z - era * 146_097;
+        long yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+        long y = yoe + era * 400;
+        long doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+        long mp = (5 * doy + 2) / 153;
+        long d = doy - (153 * mp + 2) / 5 + 1;
+        long m = mp < 10 ? mp + 3 : mp - 9;
+        return new long[] {m <= 2 ? y + 1 : y, m, d};
+    }
+
+    static boolean bissexto(long a) {
+        return (a % 4 == 0 && a % 100 != 0) || a % 400 == 0;
+    }
+
+    static long diasNoMes(long a, long m) {
+        if (m == 2) return bissexto(a) ? 29 : 28;
+        return m == 4 || m == 6 || m == 9 || m == 11 ? 30 : 31;
+    }
+
+    static String doisDigitos(long n) {
+        return n < 10 && n >= 0 ? "0" + n : Long.toString(n);
+    }
+
+    static String textoFuso(int min) {
+        if (min == 0) return "UTC";
+        char s = min < 0 ? '-' : '+';
+        int h = Math.abs(min) / 60, m = Math.abs(min) % 60;
+        return m == 0 ? "UTC" + s + h : "UTC" + s + h + ":" + doisDigitos(m);
+    }
+
+    /** "+3", "-03:00", "+0530", "-3:30" em minutos (ou nulo se não der para ler). */
+    static Long lerDeslocamento(String r) {
+        if (r.isEmpty()) return null;
+        int sinal;
+        if (r.charAt(0) == '+') sinal = 1;
+        else if (r.charAt(0) == '-') sinal = -1;
+        else return null;
+        r = r.substring(1);
+        String h, m;
+        int i = r.indexOf(':');
+        if (i >= 0) {
+            h = r.substring(0, i);
+            m = r.substring(i + 1);
+        } else if (r.length() == 4) {
+            h = r.substring(0, 2);
+            m = r.substring(2);
+        } else {
+            h = r;
+            m = "0";
+        }
+        try {
+            long hh = Long.parseLong(h), mm = Long.parseLong(m);
+            if (hh < 0 || mm < 0 || mm >= 60) return null;
+            return sinal * (hh * 60 + mm);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /** Um fuso: horas (inteiro ou real), o nome de uma capital ou um texto como "UTC-3". */
+    static int lerFuso(Object v) {
+        long min;
+        if (v == null) return BRASILIA;
+        if (v instanceof Long || v instanceof Integer || v instanceof Short || v instanceof Byte) {
+            long h = ((Number) v).longValue();
+            min = Math.abs(h) > Long.MAX_VALUE / 60 ? Long.MAX_VALUE : h * 60;
+        } else if (v instanceof Double || v instanceof Float) {
+            min = Math.round(((Number) v).doubleValue() * 60);
+        } else if (v instanceof String || v instanceof Character) {
+            String t = v.toString();
+            String alvo = texto_semAcentos(t.trim()).toLowerCase(Locale.ROOT);
+            Integer achado = null;
+            for (int i = 0; i < FUSOS_NOMES.length; i++) {
+                if (texto_semAcentos(FUSOS_NOMES[i]).toLowerCase(Locale.ROOT).equals(alvo)) {
+                    achado = FUSOS_MIN[i];
+                    break;
+                }
+            }
+            if (achado != null) {
+                min = achado;
+            } else {
+                String r = alvo.startsWith("utc") || alvo.startsWith("gmt") ? alvo.substring(3).trim() : alvo;
+                if (r.isEmpty() || r.equals("z")) {
+                    min = 0;
+                } else {
+                    Long d = lerDeslocamento(r);
+                    if (d == null) throw new ErroDeValor("não conheço o fuso horário " + aspas(t));
+                    min = d;
+                }
+            }
+        } else {
+            throw new ErroDeTipo("o fuso precisa ser um número de horas ou um texto, mas recebeu " + tipoDe(v));
+        }
+        if (Math.abs(min) > 14 * 60) {
+            throw new ErroDeValor("o fuso " + textoFuso((int) Math.max(-100_000, Math.min(100_000, min)))
+                + " está fora da faixa de UTC-14 a UTC+14");
+        }
+        return (int) min;
+    }
+
+    /** Um instante (milissegundos desde 1/1/1970 em UTC) visto num fuso (minutos a leste de UTC). */
+    static final class Data implements Nativo, Comparable<Object> {
+        final long ms;
+        final int fuso;
+
+        Data(long ms, int fuso) {
+            this.ms = ms;
+            this.fuso = fuso;
+        }
+
+        public String tipoGandr() {
+            return "data";
+        }
+
+        /** ano, mês, dia, hora, minuto, segundo, milissegundo e dia da semana (0 é domingo). */
+        long[] campos() {
+            long local = ms + fuso * 60_000L;
+            long dias = Math.floorDiv(local, 86_400_000L);
+            long resto = Math.floorMod(local, 86_400_000L);
+            long[] d = dataDeDias(dias);
+            return new long[] {d[0], d[1], d[2], resto / 3_600_000, resto / 60_000 % 60, resto / 1000 % 60,
+                resto % 1000, Math.floorMod(dias + 4, 7)};
+        }
+
+        @Override
+        public String toString() {
+            return formatarData(this, "dd/mm/aaaa hh:mi:ss");
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof Data d && d.ms == ms;
+        }
+
+        @Override
+        public int hashCode() {
+            return Long.hashCode(ms);
+        }
+
+        public int compareTo(Object o) {
+            if (o instanceof Data d) return Long.compare(ms, d.ms);
+            throw new ErroDeTipo("não dá para comparar data com " + tipoDe(o));
+        }
+    }
+
+    /** Uma duração em milissegundos. */
+    static final class Duração implements Nativo, Comparable<Object> {
+        final long ms;
+
+        Duração(long ms) {
+            this.ms = ms;
+        }
+
+        public String tipoGandr() {
+            return "duração";
+        }
+
+        @Override
+        public String toString() {
+            return duracaoPorExtenso(ms);
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof Duração d && d.ms == ms;
+        }
+
+        @Override
+        public int hashCode() {
+            return Long.hashCode(ms);
+        }
+
+        public int compareTo(Object o) {
+            if (o instanceof Duração d) return Long.compare(ms, d.ms);
+            throw new ErroDeTipo("não dá para comparar duração com " + tipoDe(o));
+        }
+    }
+
+    /** Um cronômetro: conta o tempo enquanto roda, em nanossegundos do relógio do sistema. */
+    static final class Cronômetro implements Nativo {
+        Long inicio = System.nanoTime();
+        long acumuladoUs;
+
+        public String tipoGandr() {
+            return "cronômetro";
+        }
+
+        long decorridoUs() {
+            return acumuladoUs + (inicio == null ? 0 : (System.nanoTime() - inicio) / 1000);
+        }
+
+        @Override
+        public String toString() {
+            return "<cronômetro " + duracaoPorExtenso(decorridoUs() / 1000) + (inicio != null ? ", rodando>" : ", parado>");
+        }
+    }
+
+    static String formatarData(Data d, String modelo) {
+        long[] c = d.campos();
+        String mes = MESES[(int) c[1] - 1];
+        String dia = DIAS_DA_SEMANA[(int) c[7]];
+        String[][] tokens = {
+            {"aaaa", String.format(Locale.ROOT, "%04d", c[0])},
+            {"aa", doisDigitos(Math.floorMod(c[0], 100))},
+            {"mmmm", mes},
+            {"mmm", mes.substring(0, 3)},
+            {"mm", doisDigitos(c[1])},
+            {"dddd", dia},
+            {"ddd", dia.substring(0, 3)},
+            {"dd", doisDigitos(c[2])},
+            {"hh", doisDigitos(c[3])},
+            {"mi", doisDigitos(c[4])},
+            {"ss", doisDigitos(c[5])},
+        };
+        StringBuilder s = new StringBuilder();
+        int i = 0;
+        fora:
+        while (i < modelo.length()) {
+            for (String[] t : tokens) {
+                if (modelo.startsWith(t[0], i)) {
+                    s.append(t[1]);
+                    i += t[0].length();
+                    continue fora;
+                }
+            }
+            int cp = modelo.codePointAt(i);
+            s.appendCodePoint(cp);
+            i += Character.charCount(cp);
+        }
+        return s.toString();
+    }
+
+    static String plural(long n, String um, String varios) {
+        return n + " " + (n == 1 ? um : varios);
+    }
+
+    static String duracaoPorExtenso(long ms) {
+        boolean neg = ms < 0;
+        ms = Math.abs(ms);
+        long[] ns = {ms / 86_400_000, ms / 3_600_000 % 24, ms / 60_000 % 60, ms / 1000 % 60, ms % 1000};
+        String[][] nomes = {{"dia", "dias"}, {"hora", "horas"}, {"minuto", "minutos"}, {"segundo", "segundos"},
+            {"milissegundo", "milissegundos"}};
+        List<String> partes = new ArrayList<>();
+        for (int i = 0; i < ns.length; i++) {
+            if (ns[i] > 0) partes.add(plural(ns[i], nomes[i][0], nomes[i][1]));
+        }
+        String s;
+        if (partes.isEmpty()) s = "0 segundos";
+        else if (partes.size() == 1) s = partes.get(0);
+        else s = String.join(", ", partes.subList(0, partes.size() - 1)) + " e " + partes.get(partes.size() - 1);
+        return neg ? "menos " + s : s;
+    }
+
+    static String duracaoRelogio(long ms) {
+        String neg = ms < 0 ? "-" : "";
+        ms = Math.abs(ms);
+        long dias = ms / 86_400_000;
+        String base = doisDigitos(ms / 3_600_000 % 24) + ":" + doisDigitos(ms / 60_000 % 60) + ":"
+            + doisDigitos(ms / 1000 % 60);
+        if (ms % 1000 != 0) base += "." + String.format(Locale.ROOT, "%03d", ms % 1000);
+        return dias > 0 ? neg + dias + "d " + base : neg + base;
+    }
+
+    static Data criarData(long ano, long mes, long dia, long h, long mi, long s, int fuso) {
+        if (mes < 1 || mes > 12) throw new ErroDeValor("mês " + mes + " não existe (vai de 1 a 12)");
+        if (ano < -9999 || ano > 9999) {
+            throw new ErroDeValor("ano " + ano + " fora da faixa aceita (de -9999 a 9999)");
+        }
+        if (dia < 1 || dia > diasNoMes(ano, mes)) {
+            throw new ErroDeValor("o dia " + dia + " não existe em " + MESES[(int) mes - 1] + " de " + ano);
+        }
+        if (h < 0 || h >= 24 || mi < 0 || mi >= 60 || s < 0 || s >= 60) {
+            throw new ErroDeValor("horário inválido: " + doisDigitos(h) + ":" + doisDigitos(mi) + ":" + doisDigitos(s));
+        }
+        long local = ((diasDeData(ano, mes, dia) * 24 + h) * 60 + mi) * 60 + s;
+        return new Data((local - fuso * 60L) * 1000, fuso);
+    }
+
+    static Long numeroData(String s) {
+        try {
+            return Long.parseLong(s.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /** "15/12/2026", "15/12/2026 14:30[:00]" ou "2026-12-15[T14:30:00][Z|-03:00]". */
+    static Data lerDataTexto(String t, int fusoPadrao) {
+        t = t.trim();
+        int sep = -1;
+        for (int i = 0; i < t.length(); i++) {
+            if (t.charAt(i) == 'T' || t.charAt(i) == ' ') {
+                sep = i;
+                break;
+            }
+        }
+        String data = sep < 0 ? t : t.substring(0, sep);
+        String resto = sep < 0 ? "" : t.substring(sep + 1).trim();
+        String[] p = data.contains("/") ? data.split("/", -1) : data.split("-", -1);
+        if (p.length != 3) return null;
+        Long ano, mes, dia;
+        if (data.contains("/")) {
+            ano = numeroData(p[2]);
+            mes = numeroData(p[1]);
+            dia = numeroData(p[0]);
+        } else {
+            ano = numeroData(p[0]);
+            mes = numeroData(p[1]);
+            dia = numeroData(p[2]);
+        }
+        if (ano == null || mes == null || dia == null) return null;
+        int fuso = fusoPadrao;
+        String hora = resto;
+        if (resto.endsWith("Z")) {
+            fuso = 0;
+            hora = resto.substring(0, resto.length() - 1);
+        } else {
+            int i = Math.max(resto.lastIndexOf('+'), resto.lastIndexOf('-'));
+            if (i >= 0) {
+                Long d = lerDeslocamento(resto.substring(i));
+                if (d == null) return null;
+                fuso = (int) (long) d;
+                hora = resto.substring(0, i);
+            }
+        }
+        long h = 0, mi = 0, s = 0;
+        if (!hora.isEmpty()) {
+            String[] q = hora.split(":", -1);
+            Long a, b, c = 0L;
+            if (q.length == 2) {
+                a = numeroData(q[0]);
+                b = numeroData(q[1]);
+            } else if (q.length == 3) {
+                a = numeroData(q[0]);
+                b = numeroData(q[1]);
+                int ponto = q[2].indexOf('.');
+                c = numeroData(ponto < 0 ? q[2] : q[2].substring(0, ponto));
+            } else {
+                return null;
+            }
+            if (a == null || b == null || c == null) return null;
+            h = a;
+            mi = b;
+            s = c;
+        }
+        try {
+            return criarData(ano, mes, dia, h, mi, s, fuso);
+        } catch (ErroDeValor e) {
+            return null;
+        }
+    }
+
+    static Data dataDe(Object d) {
+        if (d instanceof Data x) return x;
+        throw new ErroDeTipo("esperava uma data, mas recebeu " + tipoDe(d));
+    }
+
+    static Duração duracaoDe(Object d) {
+        if (d instanceof Duração x) return x;
+        throw new ErroDeTipo("esperava uma duração, mas recebeu " + tipoDe(d));
+    }
+
+    static Cronômetro cronometroDe(Object c) {
+        if (c instanceof Cronômetro x) return x;
+        throw new ErroDeTipo("esperava um cronômetro, mas recebeu " + tipoDe(c));
+    }
+
+    static Data somarMs(Data d, long ms) {
+        return new Data(Math.addExact(d.ms, ms), d.fuso);
+    }
+
+    static long msDeReal(double ms) {
+        if (!Double.isFinite(ms) || Math.abs(ms) > 9.0e15) throw new ErroAritmético("estouro: o número ficou grande demais");
+        return Math.round(ms);
+    }
+
+    public static Data tempo_dataHora(Object... a) {
+        return new Data((long) Math.floor(System.currentTimeMillis()), lerFuso(argumento(a, 0)));
+    }
+
+    public static Data tempo_criarData(Object... a) {
+        Object h = argumento(a, 3), mi = argumento(a, 4), s = argumento(a, 5);
+        return criarData(inteiroArg(argumento(a, 0)), inteiroArg(argumento(a, 1)), inteiroArg(argumento(a, 2)),
+            h == null ? 0 : inteiroArg(h), mi == null ? 0 : inteiroArg(mi), s == null ? 0 : inteiroArg(s),
+            lerFuso(argumento(a, 6)));
+    }
+
+    public static Data tempo_lerData(Object... a) {
+        String t = textoArg(argumento(a, 0));
+        Data d = lerDataTexto(t, lerFuso(argumento(a, 1)));
+        if (d == null) throw new ErroDeConversão("não consegui ler a data " + aspas(t));
+        return d;
+    }
+
+    public static Duração tempo_duração(Object... a) {
+        double[] fatores = {86_400_000.0, 3_600_000.0, 60_000.0, 1000.0, 1.0};
+        double ms = 0;
+        for (int i = 0; i < fatores.length; i++) {
+            Object v = argumento(a, i);
+            if (v != null) ms += real(v) * fatores[i];
+        }
+        return new Duração(msDeReal(ms));
+    }
+
+    public static Cronômetro tempo_cronômetro(Object... a) {
+        return new Cronômetro();
+    }
+
+    public static List<String> tempo_fusos(Object... a) {
+        return new ArrayList<>(Arrays.asList(FUSOS_NOMES));
+    }
+
+    public static String tempo_nomeDoMês(Object... a) {
+        long m = inteiroArg(argumento(a, 0));
+        if (m < 1 || m > 12) throw new ErroDeValor("mês " + m + " não existe (vai de 1 a 12)");
+        return MESES[(int) m - 1];
+    }
+
+    public static String tempo_nomeDoDia(Object... a) {
+        long d = inteiroArg(argumento(a, 0));
+        if (d < 0 || d > 6) {
+            throw new ErroDeValor("dia da semana " + d + " não existe (vai de 0, domingo, a 6, sábado)");
+        }
+        return DIAS_DA_SEMANA[(int) d];
+    }
+
+    public static List<String> tempo_meses(Object... a) {
+        return new ArrayList<>(Arrays.asList(MESES));
+    }
+
+    public static List<String> tempo_diasDaSemana(Object... a) {
+        return new ArrayList<>(Arrays.asList(DIAS_DA_SEMANA));
+    }
+
+    public static boolean tempo_éBissexto(Object... a) {
+        return bissexto(inteiroArg(argumento(a, 0)));
+    }
+
+    public static long tempo_diasNoMês(Object... a) {
+        long ano = inteiroArg(argumento(a, 0)), m = inteiroArg(argumento(a, 1));
+        if (m < 1 || m > 12) throw new ErroDeValor("mês " + m + " não existe (vai de 1 a 12)");
+        return diasNoMes(ano, m);
+    }
+
+    public static long data_ano(Object d, Object... a) {
+        return dataDe(d).campos()[0];
+    }
+
+    public static long data_mês(Object d, Object... a) {
+        return dataDe(d).campos()[1];
+    }
+
+    public static long data_dia(Object d, Object... a) {
+        return dataDe(d).campos()[2];
+    }
+
+    public static long data_hora(Object d, Object... a) {
+        return dataDe(d).campos()[3];
+    }
+
+    public static long data_minuto(Object d, Object... a) {
+        return dataDe(d).campos()[4];
+    }
+
+    public static long data_segundo(Object d, Object... a) {
+        return dataDe(d).campos()[5];
+    }
+
+    public static long data_milissegundo(Object d, Object... a) {
+        return dataDe(d).campos()[6];
+    }
+
+    public static long data_diaDaSemana(Object d, Object... a) {
+        return dataDe(d).campos()[7];
+    }
+
+    public static long data_diaDoAno(Object d, Object... a) {
+        long[] c = dataDe(d).campos();
+        return diasDeData(c[0], c[1], c[2]) - diasDeData(c[0], 1, 1) + 1;
+    }
+
+    public static String data_nomeDoDia(Object d, Object... a) {
+        return DIAS_DA_SEMANA[(int) dataDe(d).campos()[7]];
+    }
+
+    public static String data_nomeDoMês(Object d, Object... a) {
+        return MESES[(int) dataDe(d).campos()[1] - 1];
+    }
+
+    public static String data_fuso(Object d, Object... a) {
+        return textoFuso(dataDe(d).fuso);
+    }
+
+    public static Data data_noFuso(Object d, Object... a) {
+        Data x = dataDe(d);
+        return new Data(x.ms, lerFuso(argumento(a, 0)));
+    }
+
+    public static String data_formatar(Object d, Object... a) {
+        Object m = argumento(a, 0);
+        return formatarData(dataDe(d), m == null ? "dd/mm/aaaa hh:mi:ss" : textoArg(m));
+    }
+
+    public static String data_porExtenso(Object d, Object... a) {
+        long[] c = dataDe(d).campos();
+        return DIAS_DA_SEMANA[(int) c[7]] + ", " + c[2] + " de " + MESES[(int) c[1] - 1] + " de " + c[0];
+    }
+
+    public static String data_paraISO(Object d, Object... a) {
+        Data x = dataDe(d);
+        long[] c = x.campos();
+        String fuso;
+        if (x.fuso == 0) {
+            fuso = "Z";
+        } else {
+            int m = Math.abs(x.fuso);
+            fuso = (x.fuso < 0 ? "-" : "+") + doisDigitos(m / 60) + ":" + doisDigitos(m % 60);
+        }
+        return String.format(Locale.ROOT, "%04d", c[0]) + "-" + doisDigitos(c[1]) + "-" + doisDigitos(c[2]) + "T"
+            + doisDigitos(c[3]) + ":" + doisDigitos(c[4]) + ":" + doisDigitos(c[5]) + fuso;
+    }
+
+    public static String data_paraTexto(Object d, Object... a) {
+        return formatarData(dataDe(d), "dd/mm/aaaa hh:mi:ss");
+    }
+
+    public static long data_timestamp(Object d, Object... a) {
+        return Math.floorDiv(dataDe(d).ms, 1000);
+    }
+
+    public static Data data_somar(Object d, Object... a) {
+        return somarMs(dataDe(d), duracaoDe(argumento(a, 0)).ms);
+    }
+
+    public static Data data_somarDias(Object d, Object... a) {
+        return somarMs(dataDe(d), Math.multiplyExact(inteiroArg(argumento(a, 0)), 86_400_000L));
+    }
+
+    public static Data data_somarMeses(Object d, Object... a) {
+        // mantém o dia, ou o último dia do mês quando ele não existe (31/01 + 1 mês = 28/02)
+        Data x = dataDe(d);
+        long[] c = x.campos();
+        long total = c[0] * 12 + (c[1] - 1) + inteiroArg(argumento(a, 0));
+        long ano = Math.floorDiv(total, 12), mes = Math.floorMod(total, 12) + 1;
+        long dia = Math.min(c[2], diasNoMes(ano, mes));
+        Data r = criarData(ano, mes, dia, c[3], c[4], c[5], x.fuso);
+        return new Data(r.ms + c[6], r.fuso);
+    }
+
+    public static Object data_subtrair(Object d, Object... a) {
+        Data x = dataDe(d);
+        Object o = argumento(a, 0);
+        if (o instanceof Data y) return new Duração(x.ms - y.ms);
+        return somarMs(x, -duracaoDe(o).ms);
+    }
+
+    public static long data_comparar(Object d, Object... a) {
+        return Long.signum(Long.compare(dataDe(d).ms, dataDe(argumento(a, 0)).ms));
+    }
+
+    public static boolean data_éBissexto(Object d, Object... a) {
+        return bissexto(dataDe(d).campos()[0]);
+    }
+
+    public static double duração_emDias(Object d, Object... a) {
+        return duracaoDe(d).ms / 86_400_000.0;
+    }
+
+    public static double duração_emHoras(Object d, Object... a) {
+        return duracaoDe(d).ms / 3_600_000.0;
+    }
+
+    public static double duração_emMinutos(Object d, Object... a) {
+        return duracaoDe(d).ms / 60_000.0;
+    }
+
+    public static double duração_emSegundos(Object d, Object... a) {
+        return duracaoDe(d).ms / 1000.0;
+    }
+
+    public static long duração_emMilissegundos(Object d, Object... a) {
+        return duracaoDe(d).ms;
+    }
+
+    public static Duração duração_somar(Object d, Object... a) {
+        return new Duração(Math.addExact(duracaoDe(d).ms, duracaoDe(argumento(a, 0)).ms));
+    }
+
+    public static Duração duração_subtrair(Object d, Object... a) {
+        return new Duração(Math.subtractExact(duracaoDe(d).ms, duracaoDe(argumento(a, 0)).ms));
+    }
+
+    public static Duração duração_multiplicar(Object d, Object... a) {
+        return new Duração(msDeReal(duracaoDe(d).ms * real(argumento(a, 0))));
+    }
+
+    public static String duração_formatar(Object d, Object... a) {
+        return duracaoRelogio(duracaoDe(d).ms);
+    }
+
+    public static String duração_paraTexto(Object d, Object... a) {
+        return duracaoPorExtenso(duracaoDe(d).ms);
+    }
+
+    public static void cronômetro_parar(Object c, Object... a) {
+        Cronômetro x = cronometroDe(c);
+        if (x.inicio != null) {
+            x.acumuladoUs += (System.nanoTime() - x.inicio) / 1000;
+            x.inicio = null;
+        }
+    }
+
+    public static void cronômetro_continuar(Object c, Object... a) {
+        Cronômetro x = cronometroDe(c);
+        if (x.inicio == null) x.inicio = System.nanoTime();
+    }
+
+    public static void cronômetro_zerar(Object c, Object... a) {
+        Cronômetro x = cronometroDe(c);
+        x.acumuladoUs = 0;
+        if (x.inicio != null) x.inicio = System.nanoTime();
+    }
+
+    public static Duração cronômetro_decorrido(Object c, Object... a) {
+        return new Duração(cronometroDe(c).decorridoUs() / 1000);
+    }
+
+    public static long cronômetro_milissegundos(Object c, Object... a) {
+        return cronometroDe(c).decorridoUs() / 1000;
+    }
+
+    public static double cronômetro_segundos(Object c, Object... a) {
+        return cronometroDe(c).decorridoUs() / 1e6;
+    }
+
+    public static boolean cronômetro_rodando(Object c, Object... a) {
+        return cronometroDe(c).inicio != null;
+    }
+
+    // ----- matemática.fração ----------------------------------------------------------
+
+    /** Fração sempre simplificada, com o sinal no numerador. */
+    static final class Fração implements Nativo, Comparable<Object> {
+        final long num;
+        final long den;
+
+        Fração(long num, long den) {
+            this.num = num;
+            this.den = den;
+        }
+
+        public String tipoGandr() {
+            return "fração";
+        }
+
+        @Override
+        public String toString() {
+            return den == 1 ? Long.toString(num) : num + "/" + den;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof Fração f && f.num == num && f.den == den;
+        }
+
+        @Override
+        public int hashCode() {
+            return Long.hashCode(num) * 31 + Long.hashCode(den);
+        }
+
+        public int compareTo(Object o) {
+            Fração f = fracaoDe(o);
+            return BigInteger.valueOf(num).multiply(BigInteger.valueOf(f.den))
+                .compareTo(BigInteger.valueOf(f.num).multiply(BigInteger.valueOf(den)));
+        }
+    }
+
+    static Fração novaFracao(BigInteger num, BigInteger den) {
+        if (den.signum() == 0) throw new ErroAritmético("fração com denominador zero");
+        BigInteger g = num.gcd(den);
+        if (g.signum() == 0) g = BigInteger.ONE;
+        BigInteger n = num.divide(g), d = den.divide(g);
+        if (d.signum() < 0) {
+            n = n.negate();
+            d = d.negate();
+        }
+        if (n.bitLength() > 63 || d.bitLength() > 63) throw new ErroAritmético("estouro: a fração ficou grande demais");
+        return new Fração(n.longValue(), d.longValue());
+    }
+
+    static Fração novaFracao(long num, long den) {
+        return novaFracao(BigInteger.valueOf(num), BigInteger.valueOf(den));
+    }
+
+    /** Aproxima um real por uma fração (frações contínuas, denominador até 10^9). */
+    static Fração fracaoDeReal(double x) {
+        if (!Double.isFinite(x)) throw new ErroDeValor("não dá para escrever " + texto(x) + " como fração");
+        long h0 = 0, h1 = 1, k0 = 1, k1 = 0;
+        double r = x;
+        for (int i = 0; i < 64; i++) {
+            double a = Math.floor(r);
+            if (Math.abs(a) > 1e15) break;
+            long ai = (long) a;
+            long h2 = ai * h1 + h0, k2 = ai * k1 + k0;
+            if (k2 > 1_000_000_000L) break;
+            h0 = h1;
+            h1 = h2;
+            k0 = k1;
+            k1 = k2;
+            double resto = r - ai;
+            if (Math.abs(resto) < 1e-12 || Math.abs((double) h1 / k1 - x) < 1e-12) break;
+            r = 1.0 / resto;
+        }
+        return novaFracao(h1, k1);
+    }
+
+    /** Uma fração ou um inteiro como fração. */
+    static Fração fracaoDe(Object v) {
+        if (v instanceof Fração f) return f;
+        if (v instanceof Long || v instanceof Integer || v instanceof Short || v instanceof Byte) {
+            return new Fração(((Number) v).longValue(), 1);
+        }
+        if (v == null) throw new ErroDeTipo("faltou uma fração");
+        throw new ErroDeTipo("esperava uma fração ou um inteiro, mas recebeu " + tipoDe(v));
+    }
+
+    public static Fração matemática_fração(Object... a) {
+        Object x = argumento(a, 0), y = argumento(a, 1);
+        if (y == null && (x instanceof Double || x instanceof Float)) return fracaoDeReal(((Number) x).doubleValue());
+        if (y == null && x instanceof String t) {
+            int i = t.indexOf('/');
+            String n = i < 0 ? t : t.substring(0, i), d = i < 0 ? "1" : t.substring(i + 1);
+            Long ln = lerInteiroFracao(n), ld = lerInteiroFracao(d);
+            if (ln == null || ld == null) throw new ErroDeConversão("não dá para ler " + aspas(t) + " como fração");
+            return novaFracao(ln, ld);
+        }
+        return novaFracao(inteiroArg(x), y == null ? 1 : inteiroArg(y));
+    }
+
+    static Long lerInteiroFracao(String t) {
+        t = t.trim().replace("_", "");
+        if (t.startsWith("+")) t = t.substring(1);
+        try {
+            return Long.parseLong(t);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    static BigInteger grande(long n) {
+        return BigInteger.valueOf(n);
+    }
+
+    public static long fração_numerador(Object f, Object... a) {
+        return fracaoDe(f).num;
+    }
+
+    public static long fração_denominador(Object f, Object... a) {
+        return fracaoDe(f).den;
+    }
+
+    public static Fração fração_somar(Object f, Object... a) {
+        Fração x = fracaoDe(f), y = fracaoDe(argumento(a, 0));
+        return novaFracao(grande(x.num).multiply(grande(y.den)).add(grande(y.num).multiply(grande(x.den))),
+            grande(x.den).multiply(grande(y.den)));
+    }
+
+    public static Fração fração_subtrair(Object f, Object... a) {
+        Fração x = fracaoDe(f), y = fracaoDe(argumento(a, 0));
+        return novaFracao(grande(x.num).multiply(grande(y.den)).subtract(grande(y.num).multiply(grande(x.den))),
+            grande(x.den).multiply(grande(y.den)));
+    }
+
+    public static Fração fração_multiplicar(Object f, Object... a) {
+        Fração x = fracaoDe(f), y = fracaoDe(argumento(a, 0));
+        return novaFracao(grande(x.num).multiply(grande(y.num)), grande(x.den).multiply(grande(y.den)));
+    }
+
+    public static Fração fração_dividir(Object f, Object... a) {
+        Fração x = fracaoDe(f), y = fracaoDe(argumento(a, 0));
+        if (y.num == 0) throw new ErroAritmético("divisão de fração por zero");
+        return novaFracao(grande(x.num).multiply(grande(y.den)), grande(x.den).multiply(grande(y.num)));
+    }
+
+    public static Fração fração_inverso(Object f, Object... a) {
+        Fração x = fracaoDe(f);
+        if (x.num == 0) throw new ErroAritmético("a fração 0 não tem inverso");
+        return novaFracao(x.den, x.num);
+    }
+
+    public static double fração_paraReal(Object f, Object... a) {
+        Fração x = fracaoDe(f);
+        return (double) x.num / x.den;
+    }
+
+    public static String fração_paraTexto(Object f, Object... a) {
+        return fracaoDe(f).toString();
+    }
+
+    public static String fração_misto(Object f, Object... a) {
+        Fração x = fracaoDe(f);
+        long q = x.num / x.den, r = Math.abs(x.num % x.den);
+        if (r == 0) return Long.toString(q);
+        if (q == 0) return x.num + "/" + x.den;
+        return q + " " + r + "/" + x.den;
+    }
+
+    public static long fração_comparar(Object f, Object... a) {
+        return Integer.signum(fracaoDe(f).compareTo(fracaoDe(argumento(a, 0))));
+    }
+
+    // ----- estatística ----------------------------------------------------------------
+    // As fórmulas seguem as das planilhas (PERCENTIL.INC, DISTORÇÃO, CURT).
+
+    /** Os itens de um vetor (ou tupla), de qualquer tipo. */
+    static List<Object> itensQuaisquer(Object v) {
+        if (v instanceof List<?> l) return new ArrayList<>(l);
+        if (v instanceof Tupla t) return new ArrayList<>(t.itens());
+        if (v == null) throw new ErroDeTipo("faltou o vetor de valores");
+        throw new ErroDeTipo("os valores precisam vir num vetor, mas recebeu " + tipoDe(v));
+    }
+
+    static boolean ehNumeroEstat(Object x) {
+        return x instanceof Long || x instanceof Integer || x instanceof Short || x instanceof Byte
+            || x instanceof Double || x instanceof Float;
+    }
+
+    /** Os itens de um vetor (ou tupla) de números. */
+    static List<Object> itensNumeros(Object v, String oQue) {
+        List<Object> r;
+        if (v instanceof List<?> l) r = new ArrayList<>(l);
+        else if (v instanceof Tupla t) r = new ArrayList<>(t.itens());
+        else if (v == null) throw new ErroDeTipo("faltou " + oQue);
+        else throw new ErroDeTipo(oQue + " precisa ser um vetor de números, mas recebeu " + tipoDe(v));
+        for (Object x : r) {
+            if (!ehNumeroEstat(x)) throw new ErroDeTipo(oQue + " precisam ser só números, mas recebeu " + tipoDe(x));
+        }
+        return r;
+    }
+
+    static double[] numerosEstat(Object v, String oQue) {
+        List<Object> l = itensNumeros(v, oQue);
+        double[] r = new double[l.size()];
+        for (int i = 0; i < r.length; i++) r[i] = ((Number) l.get(i)).doubleValue();
+        return r;
+    }
+
+    static double[] dadosEstat(Object v, int minimo, String funcao) {
+        double[] r = numerosEstat(v, "os valores");
+        if (r.length == 0) throw new ErroDeValor("estatística." + funcao + ": a coleção está vazia");
+        if (r.length < minimo) {
+            throw new ErroDeValor("estatística." + funcao + " precisa de pelo menos " + minimo + " valores, mas recebeu "
+                + r.length);
+        }
+        return r;
+    }
+
+    static double[][] parEstat(Object[] a, int minimo, String funcao) {
+        double[] x = numerosEstat(argumento(a, 0), "x"), y = numerosEstat(argumento(a, 1), "y");
+        if (x.length != y.length) {
+            throw new ErroDeValor("estatística." + funcao + ": x tem " + x.length + " valores e y tem " + y.length
+                + "; precisam ter o mesmo tamanho");
+        }
+        if (x.length < minimo) {
+            throw new ErroDeValor("estatística." + funcao + " precisa de pelo menos " + minimo
+                + " pares de valores, mas recebeu " + x.length);
+        }
+        return new double[][] {x, y};
+    }
+
+    static double mediaEstat(double[] v) {
+        double s = 0;
+        for (double x : v) s += x;
+        return s / v.length;
+    }
+
+    static double[] ordenadosEstat(double[] v) {
+        double[] s = v.clone();
+        Arrays.sort(s);
+        return s;
+    }
+
+    /** Percentil com interpolação linear sobre dados já ordenados. */
+    static double percentilEstat(double[] s, double p) {
+        double h = (s.length - 1) * p / 100.0;
+        int lo = (int) Math.floor(h);
+        int hi = Math.min(lo + 1, s.length - 1);
+        return s[lo] + (h - lo) * (s[hi] - s[lo]);
+    }
+
+    static double somaQuadrados(double[] v) {
+        double m = mediaEstat(v), s = 0;
+        for (double x : v) s += (x - m) * (x - m);
+        return s;
+    }
+
+    static double varianciaEstat(double[] v, boolean populacao, String funcao) {
+        if (!populacao && v.length < 2) {
+            throw new ErroDeValor("estatística." + funcao + " amostral precisa de pelo menos 2 valores (divide por n - 1)");
+        }
+        return somaQuadrados(v) / (populacao ? v.length : v.length - 1);
+    }
+
+    static boolean populacaoEstat(Object v) {
+        if (v == null) return false;
+        if (v instanceof Boolean b) return b;
+        throw new ErroDeTipo("população precisa ser lógico, mas recebeu " + tipoDe(v));
+    }
+
+    static double somaProdutos(double[] x, double[] y) {
+        double mx = mediaEstat(x), my = mediaEstat(y), s = 0;
+        for (int i = 0; i < x.length; i++) s += (x[i] - mx) * (y[i] - my);
+        return s;
+    }
+
+    static double pearson(double[] x, double[] y) {
+        double sx = somaQuadrados(x), sy = somaQuadrados(y);
+        if (sx == 0 || sy == 0) {
+            throw new ErroDeValor("a correlação não existe quando um dos vetores tem todos os valores iguais");
+        }
+        return Math.max(-1.0, Math.min(1.0, somaProdutos(x, y) / Math.sqrt(sx * sy)));
+    }
+
+    /** Postos (1 para o menor), com a média dos postos nos empates. */
+    static double[] postosEstat(double[] v) {
+        Integer[] idx = new Integer[v.length];
+        for (int i = 0; i < idx.length; i++) idx[i] = i;
+        Arrays.sort(idx, (a, b) -> Double.compare(v[a], v[b]));
+        double[] r = new double[v.length];
+        int i = 0;
+        while (i < idx.length) {
+            int j = i;
+            while (j + 1 < idx.length && v[idx[j + 1]] == v[idx[i]]) j++;
+            double posto = (i + j) / 2.0 + 1.0;
+            for (int k = i; k <= j; k++) r[idx[k]] = posto;
+            i = j + 1;
+        }
+        return r;
+    }
+
+    /** (inclinação, intercepto, r²) da reta de mínimos quadrados. */
+    static double[] regressaoEstat(double[] x, double[] y) {
+        double sxx = somaQuadrados(x);
+        if (sxx == 0) throw new ErroDeValor("a regressão precisa de pelo menos dois valores diferentes de x");
+        double sxy = somaProdutos(x, y), syy = somaQuadrados(y);
+        double b = sxy / sxx;
+        double r2 = syy == 0 ? 1.0 : Math.min(sxy * sxy / (sxx * syy), 1.0);
+        return new double[] {b, mediaEstat(y) - b * mediaEstat(x), r2};
+    }
+
+    static List<Double> listaReais(double[] v) {
+        List<Double> r = new ArrayList<>(v.length);
+        for (double x : v) r.add(x);
+        return r;
+    }
+
+    /** Função erro complementar: série de Taylor perto de zero e fração contínua longe dele. */
+    static double erfc(double x) {
+        if (x < 0) return 2.0 - erfc(-x);
+        if (x < 2.5) {
+            double termo = x, soma = x, x2 = x * x, n = 0;
+            while (true) {
+                n += 1;
+                termo *= -x2 / n;
+                double t = termo / (2 * n + 1);
+                soma += t;
+                if (Math.abs(t) <= 1e-17 * Math.abs(soma) || n > 200) break;
+            }
+            return 1.0 - 2.0 / Math.sqrt(Math.PI) * soma;
+        }
+        double f = x;
+        for (int k = 80; k >= 1; k--) f = x + (k / 2.0) / f;
+        return Math.exp(-x * x) / Math.sqrt(Math.PI) / f;
+    }
+
+    static double normalAcumulada(double z) {
+        return 0.5 * erfc(-z / Math.sqrt(2.0));
+    }
+
+    static double normalDensidade(double z) {
+        return Math.exp(-0.5 * z * z) / Math.sqrt(2 * Math.PI);
+    }
+
+    /** Inversa da normal padrão: aproximação de Acklam e um passo de Halley. */
+    static double normalInversa(double p) {
+        double[] A = {-3.969683028665376e1, 2.209460984245205e2, -2.759285104469687e2, 1.38357751867269e2,
+            -3.066479806614716e1, 2.506628277459239};
+        double[] B = {-5.447609879822406e1, 1.615858368580409e2, -1.556989798598866e2, 6.680131188771972e1,
+            -1.328068155288572e1};
+        double[] C = {-7.784894002430293e-3, -3.223964580411365e-1, -2.400758277161838, -2.549732539343734,
+            4.374664141464968, 2.938163982698783};
+        double[] D = {7.784695709041462e-3, 3.224671290700398e-1, 2.445134137142996, 3.754408661907416};
+        double baixo = 0.02425, x;
+        if (p < baixo) {
+            double q = Math.sqrt(-2 * Math.log(p));
+            x = (((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q + C[5])
+                / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1);
+        } else if (p <= 1 - baixo) {
+            double q = p - 0.5, r = q * q;
+            x = (((((A[0] * r + A[1]) * r + A[2]) * r + A[3]) * r + A[4]) * r + A[5]) * q
+                / (((((B[0] * r + B[1]) * r + B[2]) * r + B[3]) * r + B[4]) * r + 1);
+        } else {
+            double q = Math.sqrt(-2 * Math.log(1 - p));
+            x = -(((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q + C[5])
+                / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1);
+        }
+        double e = normalAcumulada(x) - p;
+        double u = e * Math.sqrt(2 * Math.PI) * Math.exp(x * x / 2);
+        return x - u / (1 + x * u / 2);
+    }
+
+    static double[] mediaDesvio(Object[] a, int i) {
+        Object m = argumento(a, i), s = argumento(a, i + 1);
+        double mm = m == null ? 0.0 : real(m), ss = s == null ? 1.0 : real(s);
+        if (ss <= 0 || !Double.isFinite(ss)) {
+            throw new ErroDeValor("o desvio padrão precisa ser positivo, mas é " + texto(ss));
+        }
+        return new double[] {mm, ss};
+    }
+
+    static double probEstat(double p) {
+        if (!(p >= 0 && p <= 1)) throw new ErroDeValor("a probabilidade precisa estar entre 0 e 1, mas é " + texto(p));
+        return p;
+    }
+
+    static double lnFatorial(long n) {
+        double s = 0;
+        for (long i = 2; i <= n; i++) s += Math.log(i);
+        return s;
+    }
+
+    static double binomialEstat(long k, long n, double p) {
+        if (k < 0 || k > n) return 0.0;
+        if (p == 0) return k == 0 ? 1.0 : 0.0;
+        if (p == 1) return k == n ? 1.0 : 0.0;
+        long k2 = Math.min(k, n - k);
+        if (n <= 1000) {
+            double c = 1.0;
+            for (long i = 1; i <= k2; i++) c = c * (n - k2 + i) / i;
+            return Math.rint(c) * potenciaInteira(p, k) * potenciaInteira(1 - p, n - k);
+        }
+        double lnC = 0;
+        for (long i = 1; i <= k2; i++) lnC += Math.log((double) (n - k2 + i) / i);
+        return Math.exp(lnC + k * Math.log(p) + (n - k) * Math.log(1 - p));
+    }
+
+    /** x^n com n inteiro, multiplicando como o `powi` do Rust. */
+    static double potenciaInteira(double x, long n) {
+        return Math.pow(x, n);
+    }
+
+    static double poissonEstat(long k, double l) {
+        if (k < 0) return 0.0;
+        if (l == 0) return k == 0 ? 1.0 : 0.0;
+        if (k <= 170) {
+            double fatorial = 1;
+            for (long i = 2; i <= k; i++) fatorial *= i;
+            double r = potenciaInteira(l, k) * Math.exp(-l) / fatorial;
+            if (Double.isFinite(r) && r > 0) return r;
+        }
+        return Math.exp(k * Math.log(l) - l - lnFatorial(k));
+    }
+
+    static void limiteContagem(long k, String oQue) {
+        if (k > 10_000_000) throw new ErroDeValor(oQue + " grande demais (" + k + ")");
+    }
+
+    /** Ordem para contar: números pelo valor, depois textos, depois o resto pelo texto que `escreva` mostra. */
+    static int ordemContagem(Object a, Object b) {
+        int ga = ehNumeroEstat(a) ? 0 : a instanceof String ? 1 : 2;
+        int gb = ehNumeroEstat(b) ? 0 : b instanceof String ? 1 : 2;
+        if (ga == 1 && gb == 1) return compararCodigos((String) a, (String) b);
+        if (ga == 0 && gb == 0) return Double.compare(((Number) a).doubleValue(), ((Number) b).doubleValue()) ;
+        if (ga != gb) return Integer.compare(ga, gb);
+        return compararCodigos(texto(a), texto(b));
+    }
+
+    /** Os valores distintos em ordem crescente, com a contagem de cada um. */
+    static List<Object[]> contagensEstat(List<Object> v) {
+        List<Object> s = new ArrayList<>(v);
+        s.sort(Gandr::ordemContagem);
+        List<Object[]> r = new ArrayList<>();
+        for (Object x : s) {
+            if (!r.isEmpty() && ordemContagem(r.get(r.size() - 1)[0], x) == 0) {
+                r.get(r.size() - 1)[1] = (Long) r.get(r.size() - 1)[1] + 1;
+            } else {
+                r.add(new Object[] {x, 1L});
+            }
+        }
+        return r;
+    }
+
+    static String porCento(double x) {
+        return String.format(Locale.ROOT, "%.1f%%", x * 100.0).replace('.', ',');
+    }
+
+    static int largura(String s) {
+        return s.codePointCount(0, s.length());
+    }
+
+    static String tabelaFrequencias(List<Object> v) {
+        double n = v.size();
+        List<String[]> linhas = new ArrayList<>();
+        linhas.add(new String[] {"valor", "fi", "fr", "Fi", "Fr"});
+        long acum = 0;
+        for (Object[] xc : contagensEstat(v)) {
+            long c = (Long) xc[1];
+            acum += c;
+            linhas.add(new String[] {texto(xc[0]), Long.toString(c), porCento(c / n), Long.toString(acum), porCento(acum / n)});
+        }
+        linhas.add(new String[] {"total", Integer.toString(v.size()), porCento(1.0), "", ""});
+        int[] larg = new int[5];
+        for (String[] l : linhas) {
+            for (int i = 0; i < 5; i++) larg[i] = Math.max(larg[i], largura(l[i]));
+        }
+        StringBuilder s = new StringBuilder();
+        for (String[] l : linhas) {
+            StringBuilder linha = new StringBuilder();
+            for (int i = 0; i < 5; i++) {
+                if (i > 0) linha.append("  ");
+                String falta = " ".repeat(larg[i] - largura(l[i]));
+                if (i == 0) linha.append(l[i]).append(falta);
+                else linha.append(falta).append(l[i]);
+            }
+            if (s.length() > 0) s.append('\n');
+            s.append(linha.toString().replaceAll("\\s+$", ""));
+        }
+        return s.toString();
+    }
+
+    static String curtoEstat(double x) {
+        double r = Math.round(x * 100.0) / 100.0;
+        return texto(r == 0 ? 0.0 : r);
+    }
+
+    static String histogramaEstat(double[] v, Long classes, long largura) {
+        int n = v.length;
+        int k;
+        if (classes != null) {
+            if (classes < 1 || classes > 100) {
+                throw new ErroDeValor("o histograma aceita de 1 a 100 classes, mas foram pedidas " + classes);
+            }
+            k = (int) (long) classes;
+        } else {
+            k = (int) Math.ceil(1.0 + Math.log(n) / Math.log(2));
+        }
+        if (largura < 1 || largura > 200) {
+            throw new ErroDeValor("a largura do histograma precisa ficar entre 1 e 200, mas é " + largura);
+        }
+        double[] s = ordenadosEstat(v);
+        double min = s[0], max = s[n - 1];
+        if (max == min) k = 1;
+        double h = max == min ? 1.0 : (max - min) / k;
+        int[] cont = new int[k];
+        for (double x : v) cont[Math.min((int) Math.floor((x - min) / h), k - 1)]++;
+        int maior = 1;
+        for (int c : cont) maior = Math.max(maior, c);
+        String[] rotulos = new String[k];
+        int lr = 0;
+        for (int i = 0; i < k; i++) {
+            double a = min + h * i;
+            double b = i + 1 == k ? Math.max(max, a + h * (max == min ? 1 : 0)) : min + h * (i + 1);
+            rotulos[i] = "[" + curtoEstat(a) + ", " + curtoEstat(b) + (i + 1 == k ? "]" : ")");
+            lr = Math.max(lr, largura(rotulos[i]));
+        }
+        StringBuilder saida = new StringBuilder();
+        for (int i = 0; i < k; i++) {
+            int c = cont[i];
+            int barras = c == 0 ? 0 : (int) Math.max(1, Math.round((double) c * largura / maior));
+            String barra = barras > 0 ? "#".repeat(barras) + " " : "";
+            if (saida.length() > 0) saida.append('\n');
+            saida.append(rotulos[i]).append(" ".repeat(lr - largura(rotulos[i]))).append(' ').append(barra).append(c);
+        }
+        return saida.toString();
+    }
+
+    public static double estatística_média(Object... a) {
+        return mediaEstat(dadosEstat(argumento(a, 0), 1, "média"));
+    }
+
+    public static double estatística_médiaPonderada(Object... a) {
+        double[] v = dadosEstat(argumento(a, 0), 1, "médiaPonderada");
+        double[] p = numerosEstat(argumento(a, 1), "os pesos");
+        if (p.length != v.length) {
+            throw new ErroDeValor("há " + v.length + " valores e " + p.length + " pesos; precisam ser a mesma quantidade");
+        }
+        double total = 0, s = 0;
+        for (int i = 0; i < v.length; i++) {
+            total += p[i];
+            s += v[i] * p[i];
+        }
+        if (total == 0) throw new ErroDeValor("a soma dos pesos é zero");
+        return s / total;
+    }
+
+    public static double estatística_médiaGeométrica(Object... a) {
+        double[] v = dadosEstat(argumento(a, 0), 1, "médiaGeométrica");
+        double s = 0;
+        for (double x : v) {
+            if (x <= 0) throw new ErroDeValor("a média geométrica só vale para valores positivos");
+            s += Math.log(x);
+        }
+        return Math.exp(s / v.length);
+    }
+
+    public static double estatística_médiaHarmônica(Object... a) {
+        double[] v = dadosEstat(argumento(a, 0), 1, "médiaHarmônica");
+        double s = 0;
+        for (double x : v) {
+            if (x <= 0) throw new ErroDeValor("a média harmônica só vale para valores positivos");
+            s += 1.0 / x;
+        }
+        return v.length / s;
+    }
+
+    public static double estatística_mediana(Object... a) {
+        return percentilEstat(ordenadosEstat(dadosEstat(argumento(a, 0), 1, "mediana")), 50.0);
+    }
+
+    public static List<Object> estatística_moda(Object... a) {
+        List<Object> v = itensQuaisquer(argumento(a, 0));
+        if (v.isEmpty()) throw new ErroDeValor("estatística.moda: a coleção está vazia");
+        List<Object[]> c = contagensEstat(v);
+        long maior = 0;
+        for (Object[] x : c) maior = Math.max(maior, (Long) x[1]);
+        List<Object> r = new ArrayList<>();
+        for (Object[] x : c) {
+            if ((Long) x[1] == maior) r.add(x[0]);
+        }
+        return r;
+    }
+
+    public static double estatística_amplitude(Object... a) {
+        double[] s = ordenadosEstat(dadosEstat(argumento(a, 0), 1, "amplitude"));
+        return s[s.length - 1] - s[0];
+    }
+
+    public static double estatística_mínimo(Object... a) {
+        return ordenadosEstat(dadosEstat(argumento(a, 0), 1, "mínimo"))[0];
+    }
+
+    public static double estatística_máximo(Object... a) {
+        double[] s = ordenadosEstat(dadosEstat(argumento(a, 0), 1, "máximo"));
+        return s[s.length - 1];
+    }
+
+    public static double estatística_soma(Object... a) {
+        double s = 0;
+        for (double x : numerosEstat(argumento(a, 0), "os valores")) s += x;
+        return s;
+    }
+
+    public static double estatística_variância(Object... a) {
+        return varianciaEstat(dadosEstat(argumento(a, 0), 1, "variância"), populacaoEstat(argumento(a, 1)), "variância");
+    }
+
+    public static double estatística_desvioPadrão(Object... a) {
+        return Math.sqrt(varianciaEstat(dadosEstat(argumento(a, 0), 1, "desvioPadrão"), populacaoEstat(argumento(a, 1)),
+            "desvioPadrão"));
+    }
+
+    public static double estatística_variânciaPopulacional(Object... a) {
+        return varianciaEstat(dadosEstat(argumento(a, 0), 1, "variânciaPopulacional"), true, "variânciaPopulacional");
+    }
+
+    public static double estatística_desvioPadrãoPopulacional(Object... a) {
+        return Math.sqrt(varianciaEstat(dadosEstat(argumento(a, 0), 1, "desvioPadrãoPopulacional"), true,
+            "desvioPadrãoPopulacional"));
+    }
+
+    public static double estatística_coeficienteDeVariação(Object... a) {
+        double[] v = dadosEstat(argumento(a, 0), 2, "coeficienteDeVariação");
+        double m = mediaEstat(v);
+        if (m == 0) throw new ErroDeValor("o coeficiente de variação não existe com média zero");
+        return Math.sqrt(varianciaEstat(v, false, "coeficienteDeVariação")) / m;
+    }
+
+    public static double estatística_erroPadrão(Object... a) {
+        double[] v = dadosEstat(argumento(a, 0), 2, "erroPadrão");
+        return Math.sqrt(varianciaEstat(v, false, "erroPadrão") / v.length);
+    }
+
+    public static double estatística_percentil(Object... a) {
+        double[] v = dadosEstat(argumento(a, 0), 1, "percentil");
+        double p = real(argumento(a, 1));
+        if (!(p >= 0 && p <= 100)) throw new ErroDeValor("o percentil precisa estar entre 0 e 100, mas é " + texto(p));
+        return percentilEstat(ordenadosEstat(v), p);
+    }
+
+    public static List<Double> estatística_quartis(Object... a) {
+        double[] s = ordenadosEstat(dadosEstat(argumento(a, 0), 1, "quartis"));
+        return listaReais(new double[] {percentilEstat(s, 25), percentilEstat(s, 50), percentilEstat(s, 75)});
+    }
+
+    public static double estatística_intervaloInterquartil(Object... a) {
+        double[] s = ordenadosEstat(dadosEstat(argumento(a, 0), 1, "intervaloInterquartil"));
+        return percentilEstat(s, 75) - percentilEstat(s, 25);
+    }
+
+    public static List<Object> estatística_discrepantes(Object... a) {
+        List<Object> v = itensNumeros(argumento(a, 0), "os valores");
+        if (v.isEmpty()) throw new ErroDeValor("estatística.discrepantes: a coleção está vazia");
+        double[] s = new double[v.size()];
+        for (int i = 0; i < s.length; i++) s[i] = ((Number) v.get(i)).doubleValue();
+        s = ordenadosEstat(s);
+        double q1 = percentilEstat(s, 25), q3 = percentilEstat(s, 75), iiq = q3 - q1;
+        double lo = q1 - 1.5 * iiq, hi = q3 + 1.5 * iiq;
+        List<Object> r = new ArrayList<>();
+        for (Object x : v) {
+            double d = ((Number) x).doubleValue();
+            if (d < lo || d > hi) r.add(x);
+        }
+        return r;
+    }
+
+    public static Map<String, Object> estatística_resumo(Object... a) {
+        double[] v = dadosEstat(argumento(a, 0), 1, "resumo");
+        double[] s = ordenadosEstat(v);
+        Map<String, Object> r = new LinkedHashMap<>();
+        r.put("n", (long) v.length);
+        r.put("mínimo", s[0]);
+        r.put("q1", percentilEstat(s, 25));
+        r.put("mediana", percentilEstat(s, 50));
+        r.put("q3", percentilEstat(s, 75));
+        r.put("máximo", s[s.length - 1]);
+        r.put("média", mediaEstat(v));
+        r.put("desvioPadrão", v.length > 1 ? Math.sqrt(varianciaEstat(v, false, "resumo")) : null);
+        return r;
+    }
+
+    public static double estatística_assimetria(Object... a) {
+        double[] v = dadosEstat(argumento(a, 0), 3, "assimetria");
+        double n = v.length, s = Math.sqrt(varianciaEstat(v, false, "assimetria"));
+        if (s == 0) throw new ErroDeValor("a assimetria não existe quando todos os valores são iguais");
+        double m = mediaEstat(v), soma = 0;
+        for (double x : v) soma += potenciaInteira((x - m) / s, 3);
+        return n / ((n - 1) * (n - 2)) * soma;
+    }
+
+    public static double estatística_curtose(Object... a) {
+        double[] v = dadosEstat(argumento(a, 0), 4, "curtose");
+        double n = v.length, s = Math.sqrt(varianciaEstat(v, false, "curtose"));
+        if (s == 0) throw new ErroDeValor("a curtose não existe quando todos os valores são iguais");
+        double m = mediaEstat(v), soma = 0;
+        for (double x : v) soma += potenciaInteira((x - m) / s, 4);
+        return n * (n + 1) / ((n - 1) * (n - 2) * (n - 3)) * soma - 3 * (n - 1) * (n - 1) / ((n - 2) * (n - 3));
+    }
+
+    public static double estatística_covariância(Object... a) {
+        boolean pop = populacaoEstat(argumento(a, 2));
+        double[][] p = parEstat(a, pop ? 1 : 2, "covariância");
+        return somaProdutos(p[0], p[1]) / (pop ? p[0].length : p[0].length - 1);
+    }
+
+    public static double estatística_correlação(Object... a) {
+        double[][] p = parEstat(a, 2, "correlação");
+        return pearson(p[0], p[1]);
+    }
+
+    public static double estatística_spearman(Object... a) {
+        double[][] p = parEstat(a, 2, "spearman");
+        return pearson(postosEstat(p[0]), postosEstat(p[1]));
+    }
+
+    public static List<Double> estatística_postos(Object... a) {
+        return listaReais(postosEstat(numerosEstat(argumento(a, 0), "os valores")));
+    }
+
+    public static Map<String, Double> estatística_regressão(Object... a) {
+        double[][] p = parEstat(a, 2, "regressão");
+        double[] r = regressaoEstat(p[0], p[1]);
+        Map<String, Double> d = new LinkedHashMap<>();
+        d.put("inclinação", r[0]);
+        d.put("intercepto", r[1]);
+        d.put("r2", r[2]);
+        return d;
+    }
+
+    public static double estatística_inclinação(Object... a) {
+        double[][] p = parEstat(a, 2, "inclinação");
+        return regressaoEstat(p[0], p[1])[0];
+    }
+
+    public static double estatística_intercepto(Object... a) {
+        double[][] p = parEstat(a, 2, "intercepto");
+        return regressaoEstat(p[0], p[1])[1];
+    }
+
+    public static double estatística_determinação(Object... a) {
+        double[][] p = parEstat(a, 2, "determinação");
+        return regressaoEstat(p[0], p[1])[2];
+    }
+
+    public static double estatística_prever(Object... a) {
+        double[][] p = parEstat(a, 2, "prever");
+        double[] r = regressaoEstat(p[0], p[1]);
+        return r[1] + r[0] * real(argumento(a, 2));
+    }
+
+    public static double estatística_zEscore(Object... a) {
+        double d = real(argumento(a, 2));
+        if (d <= 0) throw new ErroDeValor("o desvio padrão precisa ser positivo, mas é " + texto(d));
+        return (real(argumento(a, 0)) - real(argumento(a, 1))) / d;
+    }
+
+    public static List<Double> estatística_zEscores(Object... a) {
+        double[] v = dadosEstat(argumento(a, 0), 2, "zEscores");
+        double m = mediaEstat(v), s = Math.sqrt(varianciaEstat(v, false, "zEscores"));
+        if (s == 0) throw new ErroDeValor("não dá para padronizar quando todos os valores são iguais (desvio zero)");
+        double[] r = new double[v.length];
+        for (int i = 0; i < v.length; i++) r[i] = (v[i] - m) / s;
+        return listaReais(r);
+    }
+
+    public static List<Double> estatística_padronizar(Object... a) {
+        return estatística_zEscores(a);
+    }
+
+    public static List<Double> estatística_normalizar(Object... a) {
+        double[] v = numerosEstat(argumento(a, 0), "os valores");
+        if (v.length == 0) return new ArrayList<>();
+        double[] s = ordenadosEstat(v);
+        double min = s[0], max = s[s.length - 1];
+        double[] r = new double[v.length];
+        for (int i = 0; i < v.length; i++) r[i] = max == min ? 0.0 : (v[i] - min) / (max - min);
+        return listaReais(r);
+    }
+
+    public static double estatística_normal(Object... a) {
+        double[] md = mediaDesvio(a, 1);
+        return normalDensidade((real(argumento(a, 0)) - md[0]) / md[1]) / md[1];
+    }
+
+    public static double estatística_normalAcumulada(Object... a) {
+        double[] md = mediaDesvio(a, 1);
+        return normalAcumulada((real(argumento(a, 0)) - md[0]) / md[1]);
+    }
+
+    public static double estatística_normalInversa(Object... a) {
+        double p = real(argumento(a, 0));
+        if (!(p > 0 && p < 1)) {
+            throw new ErroDeValor("normalInversa precisa de p entre 0 e 1 (sem os extremos), mas recebeu " + texto(p));
+        }
+        double[] md = mediaDesvio(a, 1);
+        return md[0] + md[1] * normalInversa(p);
+    }
+
+    public static double estatística_binomial(Object... a) {
+        long k = inteiroArg(argumento(a, 0)), n = inteiroArg(argumento(a, 1));
+        double p = probEstat(real(argumento(a, 2)));
+        if (n < 0) throw new ErroDeValor("o número de tentativas não pode ser negativo");
+        limiteContagem(n, "número de tentativas");
+        return binomialEstat(k, n, p);
+    }
+
+    public static double estatística_binomialAcumulada(Object... a) {
+        long k = inteiroArg(argumento(a, 0)), n = inteiroArg(argumento(a, 1));
+        double p = probEstat(real(argumento(a, 2)));
+        if (n < 0) throw new ErroDeValor("o número de tentativas não pode ser negativo");
+        limiteContagem(n, "número de tentativas");
+        double s = 0;
+        for (long i = 0; i <= Math.min(k, n); i++) s += binomialEstat(i, n, p);
+        return Math.min(s, 1.0);
+    }
+
+    public static double estatística_poisson(Object... a) {
+        long k = inteiroArg(argumento(a, 0));
+        double l = real(argumento(a, 1));
+        if (l < 0) throw new ErroDeValor("a média lambda não pode ser negativa");
+        limiteContagem(k, "k");
+        return poissonEstat(k, l);
+    }
+
+    public static double estatística_poissonAcumulada(Object... a) {
+        long k = inteiroArg(argumento(a, 0));
+        double l = real(argumento(a, 1));
+        if (l < 0) throw new ErroDeValor("a média lambda não pode ser negativa");
+        limiteContagem(k, "k");
+        double s = 0;
+        for (long i = 0; i <= k; i++) s += poissonEstat(i, l);
+        return Math.min(s, 1.0);
+    }
+
+    public static Map<Object, Long> estatística_frequências(Object... a) {
+        Map<Object, Long> d = new LinkedHashMap<>();
+        for (Object[] xc : contagensEstat(itensQuaisquer(argumento(a, 0)))) d.put(xc[0], (Long) xc[1]);
+        return d;
+    }
+
+    public static String estatística_tabelaDeFrequências(Object... a) {
+        List<Object> v = itensQuaisquer(argumento(a, 0));
+        if (v.isEmpty()) throw new ErroDeValor("estatística.tabelaDeFrequências: a coleção está vazia");
+        return tabelaFrequencias(v);
+    }
+
+    public static String estatística_histograma(Object... a) {
+        double[] v = dadosEstat(argumento(a, 0), 1, "histograma");
+        Object c = argumento(a, 1), l = argumento(a, 2);
+        return histogramaEstat(v, c == null ? null : inteiroArg(c), l == null ? 40 : inteiroArg(l));
+    }
+
+    // ----- cripto -----------------------------------------------------------------------
+    // Resumos, HMAC e PBKDF2 escritos sobre MessageDigest (aceitam chave vazia, como no
+    // Gandr), AES-256-GCM do próprio Java e as cifras clássicas letra a letra.
+
+    static ErroDeValor erroCripto(String msg) {
+        return new ErroDeValor(msg);
+    }
+
+    static String algoritmoJava(Object nome) {
+        if (nome == null) return "SHA-256";
+        String n = textoArg(nome).replace("-", "").replace("_", "").toLowerCase(Locale.ROOT);
+        return switch (n) {
+            case "md5" -> "MD5";
+            case "sha1" -> "SHA-1";
+            case "sha256" -> "SHA-256";
+            case "sha512" -> "SHA-512";
+            default -> throw erroCripto("algoritmo de resumo desconhecido: " + aspas(textoArg(nome)));
+        };
+    }
+
+    static byte[] resumo(String alg, byte[] dados) {
+        try {
+            return java.security.MessageDigest.getInstance(alg).digest(dados);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new Erro("o Java desta máquina não tem " + alg, e);
+        }
+    }
+
+    static byte[] hmacBytes(String alg, byte[] chave, byte[] msg) {
+        int bloco = alg.equals("SHA-512") ? 128 : 64;
+        byte[] k = chave.length > bloco ? resumo(alg, chave) : chave;
+        byte[] ipad = new byte[bloco + msg.length], opad = new byte[bloco];
+        for (int i = 0; i < bloco; i++) {
+            byte b = i < k.length ? k[i] : 0;
+            ipad[i] = (byte) (b ^ 0x36);
+            opad[i] = (byte) (b ^ 0x5c);
+        }
+        System.arraycopy(msg, 0, ipad, bloco, msg.length);
+        byte[] interno = resumo(alg, ipad);
+        byte[] externo = new byte[bloco + interno.length];
+        System.arraycopy(opad, 0, externo, 0, bloco);
+        System.arraycopy(interno, 0, externo, bloco, interno.length);
+        return resumo(alg, externo);
+    }
+
+    static byte[] pbkdf2Bytes(String alg, byte[] senha, byte[] sal, int iteracoes, int tamanho) {
+        byte[] r = new byte[tamanho];
+        int pos = 0;
+        for (int bloco = 1; pos < tamanho; bloco++) {
+            byte[] s = new byte[sal.length + 4];
+            System.arraycopy(sal, 0, s, 0, sal.length);
+            s[sal.length] = (byte) (bloco >>> 24);
+            s[sal.length + 1] = (byte) (bloco >>> 16);
+            s[sal.length + 2] = (byte) (bloco >>> 8);
+            s[sal.length + 3] = (byte) bloco;
+            byte[] u = hmacBytes(alg, senha, s), t = u.clone();
+            for (int i = 1; i < iteracoes; i++) {
+                u = hmacBytes(alg, senha, u);
+                for (int j = 0; j < t.length; j++) t[j] ^= u[j];
+            }
+            int n = Math.min(t.length, tamanho - pos);
+            System.arraycopy(t, 0, r, pos, n);
+            pos += n;
+        }
+        return r;
+    }
+
+    static byte[] utf8Bytes(Object t) {
+        return textoArg(t).getBytes(StandardCharsets.UTF_8);
+    }
+
+    static String hexDeBytes(byte[] b) {
+        StringBuilder s = new StringBuilder(b.length * 2);
+        for (byte x : b) s.append(Character.forDigit((x >> 4) & 15, 16)).append(Character.forDigit(x & 15, 16));
+        return s.toString();
+    }
+
+    static byte[] bytesDeHex(String t) {
+        StringBuilder d = new StringBuilder();
+        for (int i = 0; i < t.length(); i++) {
+            char c = t.charAt(i);
+            if (c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f') continue;
+            if (Character.digit(c, 16) < 0 || c > 'f') return null;
+            d.append(c);
+        }
+        if (d.length() % 2 != 0) return null;
+        byte[] r = new byte[d.length() / 2];
+        for (int i = 0; i < r.length; i++) {
+            r[i] = (byte) (Character.digit(d.charAt(2 * i), 16) << 4 | Character.digit(d.charAt(2 * i + 1), 16));
+        }
+        return r;
+    }
+
+    static byte[] bytesDeBase64(String t) {
+        java.io.ByteArrayOutputStream r = new java.io.ByteArrayOutputStream();
+        int bits = 0, n = 0;
+        boolean fim = false;
+        for (int i = 0; i < t.length(); i++) {
+            char c = t.charAt(i);
+            if (c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f') continue;
+            if (c == '=') {
+                fim = true;
+                continue;
+            }
+            if (fim) return null;
+            int v;
+            if (c >= 'A' && c <= 'Z') v = c - 'A';
+            else if (c >= 'a' && c <= 'z') v = c - 'a' + 26;
+            else if (c >= '0' && c <= '9') v = c - '0' + 52;
+            else if (c == '+' || c == '-') v = 62;
+            else if (c == '/' || c == '_') v = 63;
+            else return null;
+            bits = bits << 6 | v;
+            n += 6;
+            if (n >= 8) {
+                n -= 8;
+                r.write((bits >> n) & 0xff);
+                bits &= (1 << n) - 1;
+            }
+        }
+        if (n >= 6) return null;
+        return r.toByteArray();
+    }
+
+    /** Os bytes como texto UTF-8, ou o erro de quando eles não formam um texto. */
+    static String textoDeBytes(byte[] b, String oQue) {
+        try {
+            return StandardCharsets.UTF_8.newDecoder()
+                .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                .decode(java.nio.ByteBuffer.wrap(b)).toString();
+        } catch (java.nio.charset.CharacterCodingException e) {
+            throw erroCripto(oQue + ": os bytes decodificados não formam um texto (UTF-8)");
+        }
+    }
+
+    static long opcionalInt(Object[] a, int i, long padrao) {
+        Object v = argumento(a, i);
+        return v == null ? padrao : inteiroArg(v);
+    }
+
+    /** A letra sem acento (á vira a, Ç vira C), ou -1 se não for letra. */
+    static int letraBase(int c) {
+        String s = texto_semAcentos(new String(Character.toChars(c)));
+        if (s.length() != 1) return -1;
+        char b = s.charAt(0);
+        return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') ? b : -1;
+    }
+
+    static int deslocarLetra(int c, long k) {
+        int b = letraBase(c);
+        if (b < 0) return c;
+        int base = b <= 'Z' ? 'A' : 'a';
+        return base + (int) Math.floorMod((b - base) + k, 26L);
+    }
+
+    static String cesarTexto(String t, long k) {
+        StringBuilder s = new StringBuilder();
+        t.codePoints().forEach(c -> s.appendCodePoint(deslocarLetra(c, k)));
+        return s.toString();
+    }
+
+    static String vigenereTexto(String t, String chave, int sinal) {
+        List<Integer> k = new ArrayList<>();
+        chave.codePoints().forEach(c -> {
+            int b = letraBase(c);
+            if (b >= 0) k.add(Character.toLowerCase(b) - 'a');
+        });
+        if (k.isEmpty()) throw erroCripto("a chave da cifra de Vigenère precisa ter pelo menos uma letra");
+        StringBuilder s = new StringBuilder();
+        int[] i = {0};
+        t.codePoints().forEach(c -> {
+            if (letraBase(c) >= 0) {
+                s.appendCodePoint(deslocarLetra(c, (long) sinal * k.get(i[0] % k.size())));
+                i[0]++;
+            } else {
+                s.appendCodePoint(c);
+            }
+        });
+        return s.toString();
+    }
+
+    static String atbashTexto(String t) {
+        StringBuilder s = new StringBuilder();
+        t.codePoints().forEach(c -> {
+            int b = letraBase(c);
+            if (b < 0) {
+                s.appendCodePoint(c);
+            } else {
+                int base = b <= 'Z' ? 'A' : 'a';
+                s.appendCodePoint(base + 25 - (b - base));
+            }
+        });
+        return s.toString();
+    }
+
+    static Integer[] ordemColunas(String chave) {
+        List<String> letras = new ArrayList<>();
+        chave.codePoints().filter(c -> !Character.isWhitespace(c))
+            .forEach(c -> letras.add(texto_semAcentos(new String(Character.toChars(c)).toLowerCase(Locale.ROOT))));
+        if (letras.isEmpty()) throw erroCripto("a chave da transposição não pode ser vazia");
+        Integer[] idx = new Integer[letras.size()];
+        for (int i = 0; i < idx.length; i++) idx[i] = i;
+        Arrays.sort(idx, (x, y) -> compararCodigos(letras.get(x), letras.get(y)));
+        return idx;
+    }
+
+    static String transporTexto(String t, String chave) {
+        Integer[] ordem = ordemColunas(chave);
+        int w = ordem.length;
+        int[] cs = t.codePoints().toArray();
+        StringBuilder s = new StringBuilder();
+        for (int col : ordem) {
+            for (int i = col; i < cs.length; i += w) s.appendCodePoint(cs[i]);
+        }
+        return s.toString();
+    }
+
+    static String destransporTexto(String t, String chave) {
+        Integer[] ordem = ordemColunas(chave);
+        int w = ordem.length;
+        int[] cs = t.codePoints().toArray();
+        int n = cs.length;
+        int[] r = new int[n];
+        int pos = 0;
+        for (int col : ordem) {
+            int altura = n / w + (col < n % w ? 1 : 0);
+            for (int linha = 0; linha < altura; linha++) r[linha * w + col] = cs[pos++];
+        }
+        return new String(r, 0, n);
+    }
+
+    static byte[] xorBytes(byte[] dados, String chave) {
+        byte[] k = chave.getBytes(StandardCharsets.UTF_8);
+        if (k.length == 0) throw erroCripto("a chave do XOR não pode ser vazia");
+        byte[] r = new byte[dados.length];
+        for (int i = 0; i < r.length; i++) r[i] = (byte) (dados[i] ^ k[i % k.length]);
+        return r;
+    }
+
+    static int temaCripto(Object v) {
+        if (v == null) return 0;
+        String t = textoArg(v);
+        return switch (texto_semAcentos(t.toLowerCase(Locale.ROOT))) {
+            case "runico" -> 0;
+            case "alquimico" -> 1;
+            case "hibrido" -> 2;
+            default -> throw erroCripto("tema desconhecido: " + aspas(t));
+        };
+    }
+
+    static String meninoDoAcre(String t, int tema) {
+        StringBuilder s = new StringBuilder();
+        t.codePoints().forEach(c -> {
+            int m = c < 128 ? Character.toLowerCase(c) : c;
+            if (m < 'a' || m > 'z') {
+                s.appendCodePoint(c);
+                return;
+            }
+            int i = m - 'a';
+            boolean vogal = "aeiou".indexOf(m) >= 0;
+            boolean runa = tema == 0 || (tema == 2 && vogal);
+            s.appendCodePoint(runa ? 0x16A0 + i : 0x1F701 + i);
+        });
+        return s.toString();
+    }
+
+    static String deMeninoDoAcre(String t) {
+        StringBuilder s = new StringBuilder();
+        t.codePoints().forEach(c -> {
+            if (c >= 0x16A0 && c < 0x16A0 + 26) s.append((char) ('a' + c - 0x16A0));
+            else if (c >= 0x1F701 && c < 0x1F701 + 26) s.append((char) ('a' + c - 0x1F701));
+            else s.appendCodePoint(c);
+        });
+        return s.toString();
+    }
+
+    // aritmética modular e RSA de brinquedo
+
+    static long mulmod(long a, long b, long m) {
+        return BigInteger.valueOf(a).multiply(BigInteger.valueOf(b)).mod(BigInteger.valueOf(m)).longValue();
+    }
+
+    static long powmod(long b, long e, long m) {
+        if (m == 1) return 0;
+        long r = 1;
+        b %= m;
+        while (e > 0) {
+            if ((e & 1) == 1) r = mulmod(r, b, m);
+            b = mulmod(b, b, m);
+            e >>>= 1;
+        }
+        return r;
+    }
+
+    /** Miller-Rabin com as 12 primeiras bases primas: exato para qualquer número que cabe em int. */
+    static boolean millerRabin(long n) {
+        if (n < 2) return false;
+        long[] bases = {2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37};
+        for (long p : bases) {
+            if (n % p == 0) return n == p;
+        }
+        long d = n - 1;
+        int s = 0;
+        while (d % 2 == 0) {
+            d /= 2;
+            s++;
+        }
+        proxima:
+        for (long a : bases) {
+            long x = powmod(a, d, n);
+            if (x == 1 || x == n - 1) continue;
+            for (int i = 1; i < s; i++) {
+                x = mulmod(x, x, n);
+                if (x == n - 1) continue proxima;
+            }
+            return false;
+        }
+        return true;
+    }
+
+    /** Euclides estendido: (g, x, y) com a*x + b*y = g. */
+    static BigInteger[] mdcEstendido(BigInteger a, BigInteger b) {
+        BigInteger r0 = a, r1 = b, s0 = BigInteger.ONE, s1 = BigInteger.ZERO, t0 = BigInteger.ZERO, t1 = BigInteger.ONE;
+        while (r1.signum() != 0) {
+            BigInteger[] qr = r0.divideAndRemainder(r1);
+            BigInteger q = qr[0];
+            if (qr[1].signum() < 0) q = r1.signum() > 0 ? q.subtract(BigInteger.ONE) : q.add(BigInteger.ONE);
+            BigInteger r = r0.subtract(q.multiply(r1));
+            r0 = r1;
+            r1 = r;
+            BigInteger s = s0.subtract(q.multiply(s1));
+            s0 = s1;
+            s1 = s;
+            BigInteger u = t0.subtract(q.multiply(t1));
+            t0 = t1;
+            t1 = u;
+        }
+        if (r0.signum() < 0) return new BigInteger[] {r0.negate(), s0.negate(), t0.negate()};
+        return new BigInteger[] {r0, s0, t0};
+    }
+
+    static long inversoModular(long a, long m) {
+        if (m <= 0) throw erroCripto("o módulo precisa ser positivo, mas é " + m);
+        BigInteger[] g = mdcEstendido(BigInteger.valueOf(a), BigInteger.valueOf(m));
+        if (!g[0].equals(BigInteger.ONE)) {
+            throw erroCripto(a + " não tem inverso módulo " + m + ": o mdc dos dois é " + g[0] + ", não 1");
+        }
+        return g[1].mod(BigInteger.valueOf(m)).longValue();
+    }
+
+    static void moduloRsa(long m, long n, String oQue) {
+        if (n < 2) throw erroCripto("o módulo n do RSA precisa ser maior que 1, mas é " + n);
+        if (m < 0 || m >= n) throw erroCripto(oQue + " precisa estar entre 0 e n - 1 (" + (n - 1) + "), mas é " + m);
+    }
+
+    static long rsaExp(long m, long e, long n, String oQue) {
+        moduloRsa(m, n, oQue);
+        if (e < 0) throw erroCripto("o expoente do RSA não pode ser negativo (" + e + ")");
+        return powmod(m, e, n);
+    }
+
+    static long aleatorioLong() {
+        byte[] b = bytesAleatorios(8);
+        long r = 0;
+        for (int i = 7; i >= 0; i--) r = r << 8 | (b[i] & 0xff);
+        return r;
+    }
+
+    static long primoDeBits(int bits) {
+        while (true) {
+            long p = aleatorioLong() & ((1L << bits) - 1);
+            p |= 3L << (bits - 2);
+            p |= 1;
+            if (millerRabin(p)) return p;
+        }
+    }
+
+    static int bytesValidos(Object[] a, int i, long padrao) {
+        long n = opcionalInt(a, i, padrao);
+        if (n < 1 || n > 65_536) throw erroCripto("a quantidade de bytes precisa ficar entre 1 e 65536, mas é " + n);
+        return (int) n;
+    }
+
+    // AES-256-GCM no formato da Delégua: chave = SHA-256 da chave; nonce = 12 primeiros
+    // bytes do MD5 do iv (ou zeros); saída = texto cifrado seguido da etiqueta, em hexadecimal.
+
+    static byte[] aesGcm(boolean cifrar, byte[] dados, String chave, Object iv) throws Exception {
+        byte[] nonce = new byte[12];
+        if (iv != null && !textoArg(iv).isEmpty()) {
+            System.arraycopy(resumo("MD5", utf8Bytes(iv)), 0, nonce, 0, 12);
+        }
+        javax.crypto.Cipher c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+        c.init(cifrar ? javax.crypto.Cipher.ENCRYPT_MODE : javax.crypto.Cipher.DECRYPT_MODE,
+            new javax.crypto.spec.SecretKeySpec(resumo("SHA-256", chave.getBytes(StandardCharsets.UTF_8)), "AES"),
+            new javax.crypto.spec.GCMParameterSpec(128, nonce));
+        return c.doFinal(dados);
+    }
+
+    public static String cripto_md5(Object... a) {
+        return hexDeBytes(resumo("MD5", utf8Bytes(argumento(a, 0))));
+    }
+
+    public static String cripto_sha1(Object... a) {
+        return hexDeBytes(resumo("SHA-1", utf8Bytes(argumento(a, 0))));
+    }
+
+    public static String cripto_sha256(Object... a) {
+        return hexDeBytes(resumo("SHA-256", utf8Bytes(argumento(a, 0))));
+    }
+
+    public static String cripto_sha512(Object... a) {
+        return hexDeBytes(resumo("SHA-512", utf8Bytes(argumento(a, 0))));
+    }
+
+    public static String cripto_hash(Object... a) {
+        return hexDeBytes(resumo(algoritmoJava(argumento(a, 1)), utf8Bytes(argumento(a, 0))));
+    }
+
+    public static String cripto_hmac(Object... a) {
+        String alg = algoritmoJava(argumento(a, 2));
+        return hexDeBytes(hmacBytes(alg, utf8Bytes(argumento(a, 0)), utf8Bytes(argumento(a, 1))));
+    }
+
+    public static String cripto_hmacSha256(Object... a) {
+        return hexDeBytes(hmacBytes("SHA-256", utf8Bytes(argumento(a, 1)), utf8Bytes(argumento(a, 0))));
+    }
+
+    public static String cripto_hmacSha512(Object... a) {
+        return hexDeBytes(hmacBytes("SHA-512", utf8Bytes(argumento(a, 1)), utf8Bytes(argumento(a, 0))));
+    }
+
+    public static String cripto_pbkdf2(Object... a) {
+        long iter = opcionalInt(a, 2, 100_000), tam = opcionalInt(a, 3, 32);
+        if (iter < 1 || iter > 10_000_000) {
+            throw erroCripto("as iterações do PBKDF2 precisam ficar entre 1 e 10000000, mas são " + iter);
+        }
+        if (tam < 1 || tam > 1024) {
+            throw erroCripto("o tamanho da chave do PBKDF2 precisa ficar entre 1 e 1024 bytes, mas é " + tam);
+        }
+        String alg = algoritmoJava(argumento(a, 4));
+        return hexDeBytes(pbkdf2Bytes(alg, utf8Bytes(argumento(a, 0)), utf8Bytes(argumento(a, 1)), (int) iter, (int) tam));
+    }
+
+    public static String cripto_base64(Object... a) {
+        return java.util.Base64.getEncoder().encodeToString(utf8Bytes(argumento(a, 0)));
+    }
+
+    public static String cripto_base64Url(Object... a) {
+        return java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(utf8Bytes(argumento(a, 0)));
+    }
+
+    public static String cripto_deBase64(Object... a) {
+        String t = textoArg(argumento(a, 0));
+        byte[] b = bytesDeBase64(t);
+        if (b == null) throw erroCripto(aspas(t) + " não é Base64 válido");
+        return textoDeBytes(b, "deBase64");
+    }
+
+    public static String cripto_deBase64Url(Object... a) {
+        return cripto_deBase64(a);
+    }
+
+    public static String cripto_hex(Object... a) {
+        return hexDeBytes(utf8Bytes(argumento(a, 0)));
+    }
+
+    public static String cripto_deHex(Object... a) {
+        String t = textoArg(argumento(a, 0));
+        byte[] b = bytesDeHex(t);
+        if (b == null) throw erroCripto(aspas(t) + " não é hexadecimal válido");
+        return textoDeBytes(b, "deHex");
+    }
+
+    public static String cripto_césar(Object... a) {
+        return cesarTexto(textoArg(argumento(a, 0)), opcionalInt(a, 1, 3));
+    }
+
+    public static String cripto_decifrarCésar(Object... a) {
+        return cesarTexto(textoArg(argumento(a, 0)), -opcionalInt(a, 1, 3));
+    }
+
+    public static String cripto_rot13(Object... a) {
+        return cesarTexto(textoArg(argumento(a, 0)), 13);
+    }
+
+    public static String cripto_vigenère(Object... a) {
+        return vigenereTexto(textoArg(argumento(a, 0)), textoArg(argumento(a, 1)), 1);
+    }
+
+    public static String cripto_decifrarVigenère(Object... a) {
+        return vigenereTexto(textoArg(argumento(a, 0)), textoArg(argumento(a, 1)), -1);
+    }
+
+    public static String cripto_atbash(Object... a) {
+        return atbashTexto(textoArg(argumento(a, 0)));
+    }
+
+    public static String cripto_transposição(Object... a) {
+        return transporTexto(textoArg(argumento(a, 0)), textoArg(argumento(a, 1)));
+    }
+
+    public static String cripto_decifrarTransposição(Object... a) {
+        return destransporTexto(textoArg(argumento(a, 0)), textoArg(argumento(a, 1)));
+    }
+
+    public static String cripto_xor(Object... a) {
+        return hexDeBytes(xorBytes(utf8Bytes(argumento(a, 0)), textoArg(argumento(a, 1))));
+    }
+
+    public static String cripto_deXor(Object... a) {
+        String t = textoArg(argumento(a, 0));
+        byte[] b = bytesDeHex(t);
+        if (b == null) throw erroCripto(aspas(t) + " não é hexadecimal válido");
+        return textoDeBytes(xorBytes(b, textoArg(argumento(a, 1))), "deXor");
+    }
+
+    public static String cripto_meninoDoAcre(Object... a) {
+        return meninoDoAcre(textoArg(argumento(a, 0)), temaCripto(argumento(a, 1)));
+    }
+
+    public static String cripto_deMeninoDoAcre(Object... a) {
+        temaCripto(argumento(a, 1));
+        return deMeninoDoAcre(textoArg(argumento(a, 0)));
+    }
+
+    public static String cripto_aes256(Object... a) {
+        try {
+            return hexDeBytes(aesGcm(true, utf8Bytes(argumento(a, 0)), textoArg(argumento(a, 1)), argumento(a, 2)));
+        } catch (Erro e) {
+            throw e;
+        } catch (Exception e) {
+            throw new Erro("o AES do Java falhou: " + e.getMessage(), e);
+        }
+    }
+
+    public static String cripto_deAes256(Object... a) {
+        String chave = textoArg(argumento(a, 1));
+        Object iv = argumento(a, 2);
+        if (iv != null) textoArg(iv);
+        byte[] b = bytesDeHex(textoArg(argumento(a, 0)));
+        if (b == null || b.length < 16) return null;
+        try {
+            byte[] r = aesGcm(false, b, chave, iv);
+            return textoDeBytes(r, "deAes256");
+        } catch (Erro e) {
+            return null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    public static Map<String, Long> cripto_rsaGerarChaves(Object... a) {
+        long bits = opcionalInt(a, 0, 32);
+        if (bits < 16 || bits > 62) {
+            throw erroCripto("o RSA de brinquedo usa n de 16 a 62 bits, mas foram pedidos " + bits);
+        }
+        int metade = (int) (bits / 2), outra = (int) bits - metade;
+        while (true) {
+            long p = primoDeBits(metade), q = primoDeBits(outra);
+            if (p == q) continue;
+            long n = p * q, phi = (p - 1) * (q - 1);
+            long e = 0;
+            for (long c : new long[] {65537, 257, 17, 5, 3}) {
+                if (c < phi && mdcEstendido(BigInteger.valueOf(c), BigInteger.valueOf(phi))[0].equals(BigInteger.ONE)) {
+                    e = c;
+                    break;
+                }
+            }
+            if (e == 0) continue;
+            long d = mdcEstendido(BigInteger.valueOf(e), BigInteger.valueOf(phi))[1].mod(BigInteger.valueOf(phi)).longValue();
+            Map<String, Long> r = new LinkedHashMap<>();
+            r.put("p", p);
+            r.put("q", q);
+            r.put("n", n);
+            r.put("phi", phi);
+            r.put("e", e);
+            r.put("d", d);
+            return r;
+        }
+    }
+
+    public static long cripto_rsaCifrar(Object... a) {
+        return rsaExp(inteiroArg(argumento(a, 0)), inteiroArg(argumento(a, 1)), inteiroArg(argumento(a, 2)), "o número");
+    }
+
+    public static long cripto_rsaDecifrar(Object... a) {
+        return cripto_rsaCifrar(a);
+    }
+
+    public static long cripto_rsaAssinar(Object... a) {
+        return cripto_rsaCifrar(a);
+    }
+
+    public static boolean cripto_rsaVerificar(Object... a) {
+        long m = inteiroArg(argumento(a, 0)), s = inteiroArg(argumento(a, 1));
+        long e = inteiroArg(argumento(a, 2)), n = inteiroArg(argumento(a, 3));
+        moduloRsa(m, n, "a mensagem");
+        return rsaExp(s, e, n, "a assinatura") == m;
+    }
+
+    public static List<Object> cripto_rsaCifrarTexto(Object... a) {
+        byte[] t = utf8Bytes(argumento(a, 0));
+        long e = inteiroArg(argumento(a, 1)), n = inteiroArg(argumento(a, 2));
+        if (n <= 255) throw erroCripto("para cifrar bytes o módulo n precisa ser maior que 255, mas é " + n);
+        List<Object> r = new ArrayList<>(t.length);
+        for (byte b : t) r.add(rsaExp(b & 0xff, e, n, "o byte"));
+        return r;
+    }
+
+    public static String cripto_rsaDecifrarTexto(Object... a) {
+        List<Object> v = itensQuaisquer(argumento(a, 0));
+        long d = inteiroArg(argumento(a, 1)), n = inteiroArg(argumento(a, 2));
+        byte[] bytes = new byte[v.size()];
+        for (int i = 0; i < bytes.length; i++) {
+            if (!(v.get(i) instanceof Long c)) {
+                throw new ErroDeTipo("o texto cifrado precisa ter só inteiros, mas recebeu " + tipoDe(v.get(i)));
+            }
+            long b = rsaExp(c, d, n, "o número cifrado");
+            if (b < 0 || b > 255) {
+                throw erroCripto("um número decifrado não é um byte: a chave não é a par da que cifrou");
+            }
+            bytes[i] = (byte) b;
+        }
+        return textoDeBytes(bytes, "rsaDecifrarTexto");
+    }
+
+    public static Tupla3<Long, Long, Long> cripto_mdcEstendido(Object... a) {
+        BigInteger[] g = mdcEstendido(BigInteger.valueOf(inteiroArg(argumento(a, 0))),
+            BigInteger.valueOf(inteiroArg(argumento(a, 1))));
+        for (BigInteger x : g) {
+            if (x.bitLength() > 63) throw new ErroAritmético("estouro: o resultado não cabe em int");
+        }
+        return new Tupla3<>(g[0].longValue(), g[1].longValue(), g[2].longValue());
+    }
+
+    public static long cripto_inversoModular(Object... a) {
+        return inversoModular(inteiroArg(argumento(a, 0)), inteiroArg(argumento(a, 1)));
+    }
+
+    public static long cripto_potênciaModular(Object... a) {
+        long b = inteiroArg(argumento(a, 0)), e = inteiroArg(argumento(a, 1)), m = inteiroArg(argumento(a, 2));
+        if (m <= 0) throw erroCripto("o módulo precisa ser positivo, mas é " + m);
+        long base = Math.floorMod(b, m);
+        if (e < 0) {
+            long inv = inversoModular(base, m);
+            return powmod(inv, e == Long.MIN_VALUE ? Long.MAX_VALUE : -e, m);
+        }
+        return powmod(base, e, m);
+    }
+
+    public static boolean cripto_éPrimo(Object... a) {
+        long n = inteiroArg(argumento(a, 0));
+        return n > 1 && millerRabin(n);
+    }
+
+    public static long cripto_próximoPrimo(Object... a) {
+        long n = Math.max(inteiroArg(argumento(a, 0)), 1);
+        if (n == Long.MAX_VALUE) throw new ErroAritmético("estouro: o próximo primo não cabe em int");
+        n++;
+        while (!millerRabin(n)) {
+            if (n == Long.MAX_VALUE) throw new ErroAritmético("estouro: o próximo primo não cabe em int");
+            n++;
+        }
+        return n;
+    }
+
+    public static List<Object> cripto_bytesAleatórios(Object... a) {
+        byte[] b = bytesAleatorios(bytesValidos(a, 0, 16));
+        List<Object> r = new ArrayList<>(b.length);
+        for (byte x : b) r.add((long) (x & 0xff));
+        return r;
+    }
+
+    public static String cripto_textoAleatório(Object... a) {
+        return hexDeBytes(bytesAleatorios(bytesValidos(a, 0, 16)));
+    }
+
+    public static String cripto_sal(Object... a) {
+        return cripto_textoAleatório(a);
+    }
+
+    public static long cripto_inteiroAleatório(Object... a) {
+        long min = inteiroArg(argumento(a, 0)), max = inteiroArg(argumento(a, 1));
+        if (min > max) throw erroCripto("o mínimo (" + min + ") não pode ser maior que o máximo (" + max + ")");
+        BigInteger faixa = BigInteger.valueOf(max).subtract(BigInteger.valueOf(min)).add(BigInteger.ONE);
+        BigInteger total = BigInteger.ONE.shiftLeft(64);
+        BigInteger limite = total.divide(faixa).multiply(faixa);
+        while (true) {
+            BigInteger x = new BigInteger(Long.toUnsignedString(aleatorioLong()));
+            if (x.compareTo(limite) < 0) return BigInteger.valueOf(min).add(x.mod(faixa)).longValue();
+        }
+    }
+
+    public static String cripto_uuid(Object... a) {
+        byte[] b = bytesAleatorios(16);
+        b[6] = (byte) ((b[6] & 0x0f) | 0x40);
+        b[8] = (byte) ((b[8] & 0x3f) | 0x80);
+        String h = hexDeBytes(b);
+        return h.substring(0, 8) + "-" + h.substring(8, 12) + "-" + h.substring(12, 16) + "-" + h.substring(16, 20)
+            + "-" + h.substring(20, 32);
+    }
+
+    public static boolean cripto_iguais(Object... a) {
+        return java.security.MessageDigest.isEqual(utf8Bytes(argumento(a, 0)), utf8Bytes(argumento(a, 1)));
+    }
+
+    // ------------------------------------------------------------------
+    // brasil: documentos, CEP, telefone, placa, boleto, moeda, extenso,
+    // estados e feriados (o mesmo cálculo de crates/gandr_padrao/src/brasil.rs).
+    // ------------------------------------------------------------------
+
+    static final String DICA_DOC = "confira se o valor veio inteiro; para só testar, use a função de validação (como brasil.cpfVálido), que devolve falso em vez de dar erro";
+
+    static ErroDeValor erroDoc(String msg) {
+        return new ErroDeValor(msg);
+    }
+
+    static String digitosBr(String t) {
+        StringBuilder s = new StringBuilder();
+        for (int i = 0; i < t.length(); i++) {
+            char c = t.charAt(i);
+            if (c >= '0' && c <= '9') s.append(c);
+        }
+        return s.toString();
+    }
+
+    static boolean alfanumAscii(char c) {
+        return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+    }
+
+    static boolean maiusculaAscii(char c) {
+        return c >= 'A' && c <= 'Z';
+    }
+
+    static boolean digitoAscii(char c) {
+        return c >= '0' && c <= '9';
+    }
+
+    static String alfanumMaiusculo(String t) {
+        StringBuilder s = new StringBuilder();
+        for (int i = 0; i < t.length(); i++) {
+            char c = t.charAt(i);
+            if (alfanumAscii(c)) s.append(Character.toUpperCase(c));
+        }
+        return s.toString();
+    }
+
+    static int dBr(char c) {
+        return c - '0';
+    }
+
+    static boolean todosIguaisBr(String s) {
+        for (int i = 1; i < s.length(); i++) if (s.charAt(i) != s.charAt(0)) return false;
+        return true;
+    }
+
+    static long sortearBr(long n) {
+        return Math.floorMod(sorteio.nextLong(), n);
+    }
+
+    static String sortearDigitos(int n) {
+        StringBuilder s = new StringBuilder();
+        for (int i = 0; i < n; i++) s.append((char) ('0' + sortearBr(10)));
+        return s.toString();
+    }
+
+    static boolean opcionalLogicoBr(Object[] a, int i, boolean padrao) {
+        Object v = argumento(a, i);
+        if (v == null) return padrao;
+        if (v instanceof Boolean b) return b;
+        throw new ErroDeTipo("esperava lógico, mas recebeu " + tipoDe(v));
+    }
+
+    static String textoBr(Object[] a, int i) {
+        return textoArg(argumento(a, i));
+    }
+
+    // CPF
+
+    static char cpfDv(String base) {
+        int n = base.length() + 1;
+        int s = 0;
+        for (int i = 0; i < base.length(); i++) s += dBr(base.charAt(i)) * (n - i);
+        int r = s * 10 % 11;
+        return r == 10 ? '0' : (char) ('0' + r);
+    }
+
+    static boolean cpfValidoBr(String t) {
+        String c = digitosBr(t);
+        return c.length() == 11 && !todosIguaisBr(c) && cpfDv(c.substring(0, 9)) == c.charAt(9)
+            && cpfDv(c.substring(0, 10)) == c.charAt(10);
+    }
+
+    static String cpfDigitos(String t) {
+        String c = digitosBr(t);
+        if (c.length() != 11) {
+            throw erroDoc("o CPF precisa de 11 dígitos, mas " + aspas(t) + " tem " + c.length());
+        }
+        return c;
+    }
+
+    static String gerarCpfBr() {
+        while (true) {
+            String b = sortearDigitos(9);
+            b += cpfDv(b);
+            b += cpfDv(b);
+            if (!todosIguaisBr(b)) return b;
+        }
+    }
+
+    public static boolean brasil_cpfVálido(Object... a) {
+        return cpfValidoBr(textoBr(a, 0));
+    }
+
+    public static String brasil_formatarCpf(Object... a) {
+        String c = cpfDigitos(textoBr(a, 0));
+        return c.substring(0, 3) + "." + c.substring(3, 6) + "." + c.substring(6, 9) + "-" + c.substring(9);
+    }
+
+    public static String brasil_limparCpf(Object... a) {
+        return digitosBr(textoBr(a, 0));
+    }
+
+    public static String brasil_gerarCpf(Object... a) {
+        String c = gerarCpfBr();
+        return opcionalLogicoBr(a, 0, false) ? brasil_formatarCpf(c) : c;
+    }
+
+    public static String brasil_cpfRegião(Object... a) {
+        String c = cpfDigitos(textoBr(a, 0));
+        switch (c.charAt(8)) {
+            case '0': return "RS";
+            case '1': return "DF, GO, MS, MT, TO";
+            case '2': return "AC, AM, AP, PA, RO, RR";
+            case '3': return "CE, MA, PI";
+            case '4': return "AL, PB, PE, RN";
+            case '5': return "BA, SE";
+            case '6': return "MG";
+            case '7': return "ES, RJ";
+            case '8': return "SP";
+            default: return "PR, SC";
+        }
+    }
+
+    // CNPJ (também o alfanumérico)
+
+    static char cnpjDv(String base) {
+        int s = 0;
+        int n = base.length();
+        for (int i = 0; i < n; i++) s += (base.charAt(n - 1 - i) - 48) * (2 + i % 8);
+        int r = s % 11;
+        return r < 2 ? '0' : (char) ('0' + (11 - r));
+    }
+
+    static boolean cnpjValidoBr(String t) {
+        String c = alfanumMaiusculo(t);
+        return c.length() == 14 && digitoAscii(c.charAt(12)) && digitoAscii(c.charAt(13)) && !todosIguaisBr(c)
+            && cnpjDv(c.substring(0, 12)) == c.charAt(12) && cnpjDv(c.substring(0, 13)) == c.charAt(13);
+    }
+
+    public static boolean brasil_cnpjVálido(Object... a) {
+        return cnpjValidoBr(textoBr(a, 0));
+    }
+
+    public static String brasil_formatarCnpj(Object... a) {
+        String t = textoBr(a, 0);
+        String c = alfanumMaiusculo(t);
+        if (c.length() != 14) {
+            throw erroDoc("o CNPJ precisa de 14 caracteres, mas " + aspas(t) + " tem " + c.length());
+        }
+        return c.substring(0, 2) + "." + c.substring(2, 5) + "." + c.substring(5, 8) + "/" + c.substring(8, 12) + "-"
+            + c.substring(12);
+    }
+
+    public static String brasil_limparCnpj(Object... a) {
+        return alfanumMaiusculo(textoBr(a, 0));
+    }
+
+    public static String brasil_gerarCnpj(Object... a) {
+        boolean formatado = opcionalLogicoBr(a, 0, false);
+        boolean alfa = opcionalLogicoBr(a, 1, false);
+        String simbolos = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        while (true) {
+            StringBuilder b = new StringBuilder();
+            if (alfa) {
+                for (int i = 0; i < 12; i++) b.append(simbolos.charAt((int) sortearBr(simbolos.length())));
+            } else {
+                b.append(sortearDigitos(8)).append("0001");
+            }
+            String s = b.toString();
+            s += cnpjDv(s);
+            s += cnpjDv(s);
+            boolean temLetra = false;
+            for (int i = 0; i < s.length(); i++) if (maiusculaAscii(s.charAt(i))) temLetra = true;
+            if (!todosIguaisBr(s) && (!alfa || temLetra)) return formatado ? brasil_formatarCnpj(s) : s;
+        }
+    }
+
+    // CNH, PIS, título de eleitor, RENAVAM, passaporte e processo
+
+    static int[] cnhDvs(String b) {
+        int s1 = 0;
+        for (int i = 0; i < 9; i++) s1 += dBr(b.charAt(i)) * (9 - i);
+        int dv1 = s1 % 11;
+        int desconto = 0;
+        if (dv1 >= 10) {
+            dv1 = 0;
+            desconto = 2;
+        }
+        int s2 = 0;
+        for (int i = 0; i < 9; i++) s2 += dBr(b.charAt(i)) * (1 + i);
+        int x = s2 % 11;
+        int dv2 = x >= 10 ? 0 : x - desconto;
+        if (dv2 < 0) return null;
+        return new int[] {'0' + dv1, '0' + dv2};
+    }
+
+    static boolean cnhValidaBr(String t) {
+        String c = digitosBr(t);
+        if (c.length() != 11 || todosIguaisBr(c)) return false;
+        int[] dv = cnhDvs(c);
+        return dv != null && dv[0] == c.charAt(9) && dv[1] == c.charAt(10);
+    }
+
+    public static boolean brasil_cnhVálida(Object... a) {
+        return cnhValidaBr(textoBr(a, 0));
+    }
+
+    public static String brasil_gerarCnh(Object... a) {
+        while (true) {
+            String b = sortearDigitos(9);
+            int[] dv = cnhDvs(b);
+            if (dv == null) continue;
+            String s = b + (char) dv[0] + (char) dv[1];
+            if (!todosIguaisBr(s)) return s;
+        }
+    }
+
+    static final int[] PESOS_PIS = {3, 2, 9, 8, 7, 6, 5, 4, 3, 2};
+
+    static char pisDv(String b) {
+        int s = 0;
+        for (int i = 0; i < 10; i++) s += dBr(b.charAt(i)) * PESOS_PIS[i];
+        int r = 11 - s % 11;
+        return r >= 10 ? '0' : (char) ('0' + r);
+    }
+
+    static boolean pisValidoBr(String t) {
+        String c = digitosBr(t);
+        return c.length() == 11 && !todosIguaisBr(c) && pisDv(c) == c.charAt(10);
+    }
+
+    public static boolean brasil_pisVálido(Object... a) {
+        return pisValidoBr(textoBr(a, 0));
+    }
+
+    static String pisFormatado(String c) {
+        return c.substring(0, 3) + "." + c.substring(3, 8) + "." + c.substring(8, 10) + "-" + c.substring(10);
+    }
+
+    public static String brasil_formatarPis(Object... a) {
+        String t = textoBr(a, 0);
+        String c = digitosBr(t);
+        if (c.length() != 11) throw erroDoc("o PIS precisa de 11 dígitos, mas " + aspas(t) + " tem " + c.length());
+        return pisFormatado(c);
+    }
+
+    public static String brasil_gerarPis(Object... a) {
+        while (true) {
+            String b = sortearDigitos(10);
+            String c = b + pisDv(b);
+            if (todosIguaisBr(c)) continue;
+            return opcionalLogicoBr(a, 0, false) ? pisFormatado(c) : c;
+        }
+    }
+
+    static final String[] UF_TITULO = {"SP", "MG", "RJ", "RS", "BA", "PR", "CE", "PE", "SC", "GO", "MA", "PB", "PA",
+        "ES", "PI", "RN", "AL", "MT", "MS", "DF", "SE", "AM", "RO", "AC", "AP", "RR", "TO", "ZZ"};
+
+    static char regraTitulo(int r, int uf) {
+        int v = r == 10 ? 0 : (r == 0 && (uf == 1 || uf == 2) ? 1 : r);
+        return (char) ('0' + v);
+    }
+
+    static char[] tituloDvs(String b) {
+        int uf = dBr(b.charAt(8)) * 10 + dBr(b.charAt(9));
+        int s1 = 0;
+        for (int i = 0; i < 8; i++) s1 += dBr(b.charAt(i)) * (i + 2);
+        char dv1 = regraTitulo(s1 % 11, uf);
+        int s2 = dBr(b.charAt(8)) * 7 + dBr(b.charAt(9)) * 8 + dBr(dv1) * 9;
+        return new char[] {dv1, regraTitulo(s2 % 11, uf)};
+    }
+
+    public static boolean brasil_tituloVálido(Object... a) {
+        String c = digitosBr(textoBr(a, 0));
+        if (c.length() != 12) return false;
+        int uf = dBr(c.charAt(8)) * 10 + dBr(c.charAt(9));
+        char[] dv = tituloDvs(c);
+        return uf >= 1 && uf <= 28 && dv[0] == c.charAt(10) && dv[1] == c.charAt(11);
+    }
+
+    public static String brasil_formatarTítulo(Object... a) {
+        String t = textoBr(a, 0);
+        String c = digitosBr(t);
+        if (c.length() != 12) {
+            throw erroDoc("o título de eleitor precisa de 12 dígitos, mas " + aspas(t) + " tem " + c.length());
+        }
+        return c.substring(0, 4) + " " + c.substring(4, 8) + " " + c.substring(8);
+    }
+
+    public static String brasil_gerarTítulo(Object... a) {
+        long uf;
+        if (argumento(a, 0) == null) {
+            uf = sortearBr(27) + 1;
+        } else {
+            String t = textoBr(a, 0).toUpperCase(Locale.ROOT);
+            int i = java.util.Arrays.asList(UF_TITULO).indexOf(t);
+            if (i < 0) throw new ErroDeValor(aspas(t) + " não é a sigla de um estado (ou ZZ, exterior)");
+            uf = i + 1;
+        }
+        String b = sortearDigitos(8) + doisDigitos(uf);
+        char[] dv = tituloDvs(b);
+        return b + dv[0] + dv[1];
+    }
+
+    static char renavamDv(String b) {
+        int s = 0;
+        for (int i = 0; i < 10; i++) s += dBr(b.charAt(i)) * PESOS_PIS[i];
+        int r = s * 10 % 11;
+        return (char) ('0' + (r == 10 ? 0 : r));
+    }
+
+    public static boolean brasil_renavamVálido(Object... a) {
+        String c = digitosBr(textoBr(a, 0));
+        if (c.length() != 9 && c.length() != 11) return false;
+        if (c.length() == 9) c = "00" + c;
+        return !todosIguaisBr(c) && renavamDv(c) == c.charAt(10);
+    }
+
+    public static String brasil_gerarRenavam(Object... a) {
+        while (true) {
+            String b = sortearDigitos(10);
+            String s = b + renavamDv(b);
+            if (!todosIguaisBr(s)) return s;
+        }
+    }
+
+    public static boolean brasil_passaporteVálido(Object... a) {
+        String t = textoBr(a, 0);
+        StringBuilder s = new StringBuilder();
+        t.codePoints().filter(c -> !Character.isWhitespace(c)).forEach(s::appendCodePoint);
+        String p = s.toString().toUpperCase(Locale.ROOT);
+        if (p.length() != 8) return false;
+        for (int i = 0; i < 2; i++) if (!maiusculaAscii(p.charAt(i))) return false;
+        for (int i = 2; i < 8; i++) if (!digitoAscii(p.charAt(i))) return false;
+        return true;
+    }
+
+    static int mod97(String s) {
+        int r = 0;
+        for (int i = 0; i < s.length(); i++) r = (r * 10 + dBr(s.charAt(i))) % 97;
+        return r;
+    }
+
+    public static boolean brasil_processoVálido(Object... a) {
+        String c = digitosBr(textoBr(a, 0));
+        if (c.length() != 20) return false;
+        return mod97(c.substring(0, 7) + c.substring(9) + c.substring(7, 9)) == 1;
+    }
+
+    public static String brasil_formatarProcesso(Object... a) {
+        String t = textoBr(a, 0);
+        String c = digitosBr(t);
+        if (c.length() != 20) {
+            throw erroDoc("o número de processo CNJ precisa de 20 dígitos, mas " + aspas(t) + " tem " + c.length());
+        }
+        return c.substring(0, 7) + "-" + c.substring(7, 9) + "." + c.substring(9, 13) + "." + c.substring(13, 14) + "."
+            + c.substring(14, 16) + "." + c.substring(16);
+    }
+
+    public static String brasil_gerarProcesso(Object... a) {
+        long ano = opcionalInt(a, 0, 2026);
+        long j = opcionalInt(a, 1, 8);
+        long tr = opcionalInt(a, 2, 19);
+        long o = opcionalInt(a, 3, 1);
+        if (ano < 0 || ano > 9999 || j < 1 || j > 9 || tr < 0 || tr > 99 || o < 0 || o > 9999) {
+            throw new ErroDeValor("ano (até 4 dígitos), justiça (1 a 9), tribunal (até 2 dígitos) e origem (até 4 dígitos) fora da faixa");
+        }
+        String n = sortearDigitos(7);
+        String resto = String.format(Locale.ROOT, "%04d%d%02d%04d", ano, j, tr, o);
+        String dv = String.format(Locale.ROOT, "%02d", 98 - mod97(n + resto + "00"));
+        return n + "-" + dv + "." + resto.substring(0, 4) + "." + resto.substring(4, 5) + "." + resto.substring(5, 7) + "."
+            + resto.substring(7);
+    }
+
+    // CEP
+
+    static final String[] CEP_UF = {"SP", "RJ", "ES", "MG", "BA", "SE", "PE", "AL", "PB", "RN", "CE", "PI", "MA", "PA",
+        "AP", "AM", "RR", "AM", "AC", "DF", "GO", "DF", "GO", "RO", "TO", "MT", "MS", "PR", "SC", "RS"};
+    static final int[][] CEP_FAIXA = {{1000, 19999}, {20000, 28999}, {29000, 29999}, {30000, 39999}, {40000, 48999},
+        {49000, 49999}, {50000, 56999}, {57000, 57999}, {58000, 58999}, {59000, 59999}, {60000, 63999}, {64000, 64999},
+        {65000, 65999}, {66000, 68899}, {68900, 68999}, {69000, 69299}, {69300, 69399}, {69400, 69899}, {69900, 69999},
+        {70000, 72799}, {72800, 72999}, {73000, 73699}, {73700, 76799}, {76800, 76999}, {77000, 77999}, {78000, 78899},
+        {79000, 79999}, {80000, 87999}, {88000, 89999}, {90000, 99999}};
+
+    static String estadoDoCepBr(String t) {
+        String c = digitosBr(t);
+        if (c.length() != 8) return null;
+        int p = Integer.parseInt(c.substring(0, 5));
+        for (int i = 0; i < CEP_UF.length; i++) if (p >= CEP_FAIXA[i][0] && p <= CEP_FAIXA[i][1]) return CEP_UF[i];
+        return null;
+    }
+
+    static String cepDigitos(String t) {
+        String c = digitosBr(t);
+        if (c.length() != 8) throw erroDoc("o CEP precisa de 8 dígitos, mas " + aspas(t) + " tem " + c.length());
+        return c;
+    }
+
+    public static boolean brasil_cepVálido(Object... a) {
+        return estadoDoCepBr(textoBr(a, 0)) != null;
+    }
+
+    public static String brasil_formatarCep(Object... a) {
+        String c = cepDigitos(textoBr(a, 0));
+        return c.substring(0, 5) + "-" + c.substring(5);
+    }
+
+    public static String brasil_limparCep(Object... a) {
+        return digitosBr(textoBr(a, 0));
+    }
+
+    public static String brasil_gerarCep(Object... a) {
+        List<int[]> faixas = new ArrayList<>();
+        String uf = argumento(a, 0) == null ? null : estadoOuErro(textoBr(a, 0))[0];
+        for (int i = 0; i < CEP_UF.length; i++) if (uf == null || CEP_UF[i].equals(uf)) faixas.add(CEP_FAIXA[i]);
+        int[] f = faixas.get((int) sortearBr(faixas.size()));
+        long p = f[0] + sortearBr(f[1] - f[0] + 1);
+        long s = sortearBr(1000);
+        return String.format(Locale.ROOT, "%05d-%03d", p, s);
+    }
+
+    public static String brasil_estadoDoCep(Object... a) {
+        return estadoDoCepBr(textoBr(a, 0));
+    }
+
+    public static List<String> brasil_faixasDeCep(Object... a) {
+        String uf = estadoOuErro(textoBr(a, 0))[0];
+        List<String> r = new ArrayList<>();
+        for (int i = 0; i < CEP_UF.length; i++) {
+            if (CEP_UF[i].equals(uf)) {
+                r.add(String.format(Locale.ROOT, "%05d-000 a %05d-999", CEP_FAIXA[i][0], CEP_FAIXA[i][1]));
+            }
+        }
+        return r;
+    }
+
+    @SuppressWarnings("unchecked")
+    public static Map<String, Object> brasil_consultarCep(Object... a) {
+        String cep = textoBr(a, 0);
+        String c = cepDigitos(cep);
+        Resposta r = obterTexto("https://viacep.com.br/ws/" + c + "/json/");
+        if (r.estado == 400) return null;
+        if (r.estado != 200) throw new ErroDeValor("o ViaCEP respondeu com o estado " + r.estado);
+        Object v = formatos_lerJson(r.corpo());
+        if (v instanceof Map<?, ?> m) {
+            if (m.containsKey("erro")) return null;
+            return (Map<String, Object>) m;
+        }
+        throw new ErroDeValor("o ViaCEP respondeu com algo que não é um dicionário");
+    }
+
+    // telefone e DDD
+
+    static final String[] DDD_UF = {"AC", "AL", "AM", "AP", "BA", "CE", "DF", "ES", "GO", "MA", "MG", "MS", "MT", "PA",
+        "PB", "PE", "PI", "PR", "RJ", "RN", "RO", "RR", "RS", "SC", "SE", "SP", "TO"};
+    static final long[][] DDD_LISTA = {{68}, {82}, {92, 97}, {96}, {71, 73, 74, 75, 77}, {85, 88}, {61}, {27, 28},
+        {62, 64}, {98, 99}, {31, 32, 33, 34, 35, 37, 38}, {67}, {65, 66}, {91, 93, 94}, {83}, {81, 87}, {86, 89},
+        {41, 42, 43, 44, 45, 46}, {21, 22, 24}, {84}, {69}, {95}, {51, 53, 54, 55}, {47, 48, 49}, {79},
+        {11, 12, 13, 14, 15, 16, 17, 18, 19}, {63}};
+
+    static String estadoDoDddBr(long ddd) {
+        for (int i = 0; i < DDD_UF.length; i++) for (long d : DDD_LISTA[i]) if (d == ddd) return DDD_UF[i];
+        return null;
+    }
+
+    static String limparTelefoneBr(String t) {
+        String c = digitosBr(t);
+        if ((c.length() == 12 || c.length() == 13) && c.startsWith("55")) return c.substring(2);
+        return c;
+    }
+
+    static boolean[] tipoTelefoneBr(String t) {
+        String c = limparTelefoneBr(t);
+        if (c.length() < 10) return new boolean[] {false, false};
+        int ddd = dBr(c.charAt(0)) * 10 + dBr(c.charAt(1));
+        if (estadoDoDddBr(ddd) == null) return new boolean[] {false, false};
+        char x = c.charAt(2);
+        return new boolean[] {c.length() == 10 && x >= '2' && x <= '5', c.length() == 11 && x == '9'};
+    }
+
+    static String formatarTelefoneBr(String t) {
+        String c = limparTelefoneBr(t);
+        if (c.length() == 10) return "(" + c.substring(0, 2) + ") " + c.substring(2, 6) + "-" + c.substring(6);
+        if (c.length() == 11) return "(" + c.substring(0, 2) + ") " + c.substring(2, 7) + "-" + c.substring(7);
+        throw erroDoc("o telefone precisa de 10 ou 11 dígitos com o DDD, mas " + aspas(t) + " tem " + c.length());
+    }
+
+    public static boolean brasil_telefoneVálido(Object... a) {
+        boolean[] t = tipoTelefoneBr(textoBr(a, 0));
+        return t[0] || t[1];
+    }
+
+    public static boolean brasil_celularVálido(Object... a) {
+        return tipoTelefoneBr(textoBr(a, 0))[1];
+    }
+
+    public static boolean brasil_fixoVálido(Object... a) {
+        return tipoTelefoneBr(textoBr(a, 0))[0];
+    }
+
+    public static String brasil_formatarTelefone(Object... a) {
+        return formatarTelefoneBr(textoBr(a, 0));
+    }
+
+    public static String brasil_limparTelefone(Object... a) {
+        return limparTelefoneBr(textoBr(a, 0));
+    }
+
+    public static String brasil_gerarTelefone(Object... a) {
+        boolean celular = opcionalLogicoBr(a, 0, false);
+        List<Long> ddds = new ArrayList<>();
+        String uf = argumento(a, 1) == null ? null : estadoOuErro(textoBr(a, 1))[0];
+        for (int i = 0; i < DDD_UF.length; i++) {
+            if (uf == null || DDD_UF[i].equals(uf)) for (long d : DDD_LISTA[i]) ddds.add(d);
+        }
+        long ddd = ddds.get((int) sortearBr(ddds.size()));
+        String numero = celular ? "9" + sortearDigitos(8) : (2 + sortearBr(4)) + sortearDigitos(7);
+        return formatarTelefoneBr(ddd + numero);
+    }
+
+    public static boolean brasil_dddVálido(Object... a) {
+        long n = inteiroArg(argumento(a, 0));
+        return n >= 0 && n < 100 && estadoDoDddBr(n) != null;
+    }
+
+    public static String brasil_estadoDoDdd(Object... a) {
+        long n = inteiroArg(argumento(a, 0));
+        return n >= 0 && n < 100 ? estadoDoDddBr(n) : null;
+    }
+
+    public static List<Long> brasil_ddds(Object... a) {
+        String uf = estadoOuErro(textoBr(a, 0))[0];
+        List<Long> r = new ArrayList<>();
+        for (int i = 0; i < DDD_UF.length; i++) if (DDD_UF[i].equals(uf)) for (long d : DDD_LISTA[i]) r.add(d);
+        return r;
+    }
+
+    // placa
+
+    static String tipoPlacaBr(String t) {
+        String p = alfanumMaiusculo(t);
+        if (p.length() != 7) return null;
+        for (int i = 0; i < 3; i++) if (!maiusculaAscii(p.charAt(i))) return null;
+        if (!digitoAscii(p.charAt(3)) || !digitoAscii(p.charAt(5)) || !digitoAscii(p.charAt(6))) return null;
+        if (digitoAscii(p.charAt(4))) return "antiga";
+        if (maiusculaAscii(p.charAt(4))) return "mercosul";
+        return null;
+    }
+
+    static String formatarPlacaBr(String t) {
+        String p = alfanumMaiusculo(t);
+        String tipo = tipoPlacaBr(p);
+        if (tipo == null) throw erroDoc(aspas(t) + " não é uma placa (antiga ABC-1234 ou Mercosul ABC1D23)");
+        return tipo.equals("antiga") ? p.substring(0, 3) + "-" + p.substring(3) : p;
+    }
+
+    public static boolean brasil_placaVálida(Object... a) {
+        return tipoPlacaBr(textoBr(a, 0)) != null;
+    }
+
+    public static String brasil_tipoDaPlaca(Object... a) {
+        return tipoPlacaBr(textoBr(a, 0));
+    }
+
+    public static String brasil_formatarPlaca(Object... a) {
+        return formatarPlacaBr(textoBr(a, 0));
+    }
+
+    public static String brasil_placaParaMercosul(Object... a) {
+        String t = textoBr(a, 0);
+        String p = alfanumMaiusculo(t);
+        String tipo = tipoPlacaBr(t);
+        if (tipo == null) return formatarPlacaBr(t);
+        if (tipo.equals("antiga")) return p.substring(0, 4) + (char) ('A' + (p.charAt(4) - '0')) + p.substring(5);
+        return p;
+    }
+
+    public static String brasil_gerarPlaca(Object... a) {
+        StringBuilder letras = new StringBuilder();
+        for (int i = 0; i < 3; i++) letras.append((char) ('A' + sortearBr(26)));
+        String n = sortearDigitos(4);
+        if (opcionalLogicoBr(a, 0, false)) {
+            char l = (char) ('A' + sortearBr(26));
+            return letras + n.substring(0, 1) + l + n.substring(2);
+        }
+        return letras + "-" + n;
+    }
+
+    // boleto
+
+    static char mod10Br(String s) {
+        int soma = 0;
+        int n = s.length();
+        for (int i = 0; i < n; i++) {
+            int p = dBr(s.charAt(n - 1 - i)) * (i % 2 == 0 ? 2 : 1);
+            soma += p / 10 + p % 10;
+        }
+        return (char) ('0' + (10 - soma % 10) % 10);
+    }
+
+    static char mod11Boleto(String s) {
+        int soma = 0;
+        int n = s.length();
+        for (int i = 0; i < n; i++) soma += dBr(s.charAt(n - 1 - i)) * (2 + i % 8);
+        int dv = 11 - soma % 11;
+        return (char) ('0' + (dv == 0 || dv >= 10 ? 1 : dv));
+    }
+
+    static String codigoDeBarrasBr(String l) {
+        return l.substring(0, 4) + l.substring(32, 33) + l.substring(33, 47) + l.substring(4, 9) + l.substring(10, 20)
+            + l.substring(21, 31);
+    }
+
+    static boolean boletoValidoBr(String t) {
+        String l = digitosBr(t);
+        if (l.length() != 47) return false;
+        if (mod10Br(l.substring(0, 9)) != l.charAt(9) || mod10Br(l.substring(10, 20)) != l.charAt(20)
+            || mod10Br(l.substring(21, 31)) != l.charAt(31)) {
+            return false;
+        }
+        String cb = codigoDeBarrasBr(l);
+        return mod11Boleto(cb.substring(0, 4) + cb.substring(5)) == l.charAt(32);
+    }
+
+    static final long BASE_FATOR = 10_141;
+    static final long RECOMECO_FATOR = 20_141;
+
+    static long hojeBrasilia() {
+        return Math.floorDiv(System.currentTimeMillis() + BRASILIA * 60_000L, 86_400_000L);
+    }
+
+    static Data dataDeDiasBr(long dias) {
+        return new Data(dias * 86_400_000L - BRASILIA * 60_000L, BRASILIA);
+    }
+
+    public static boolean brasil_boletoVálido(Object... a) {
+        return boletoValidoBr(textoBr(a, 0));
+    }
+
+    public static String brasil_formatarBoleto(Object... a) {
+        String t = textoBr(a, 0);
+        String l = digitosBr(t);
+        if (l.length() != 47) {
+            throw erroDoc("a linha digitável do boleto precisa de 47 dígitos, mas " + aspas(t) + " tem " + l.length());
+        }
+        return l.substring(0, 5) + "." + l.substring(5, 10) + " " + l.substring(10, 15) + "." + l.substring(15, 21) + " "
+            + l.substring(21, 26) + "." + l.substring(26, 32) + " " + l.substring(32, 33) + " " + l.substring(33);
+    }
+
+    public static Map<String, Object> brasil_infoBoleto(Object... a) {
+        String t = textoBr(a, 0);
+        if (!boletoValidoBr(t)) throw erroDoc(aspas(t) + " não é uma linha digitável de boleto válida");
+        String l = digitosBr(t);
+        long fator = Long.parseLong(l.substring(33, 37));
+        long centavos = Long.parseLong(l.substring(37, 47));
+        Data venc = null;
+        if (fator != 0) {
+            long hoje = hojeBrasilia();
+            long antigo = BASE_FATOR + fator;
+            long novo = RECOMECO_FATOR + fator - 1000;
+            venc = dataDeDiasBr(fator >= 1000 && Math.abs(novo - hoje) < Math.abs(antigo - hoje) ? novo : antigo);
+        }
+        Map<String, Object> d = new LinkedHashMap<>();
+        d.put("banco", l.substring(0, 3));
+        d.put("moeda", l.charAt(3) == '9' ? "real" : "outra");
+        d.put("valor", centavos / 100.0);
+        d.put("vencimento", venc);
+        d.put("códigoDeBarras", codigoDeBarrasBr(l));
+        return d;
+    }
+
+    public static String brasil_gerarBoleto(Object... a) {
+        long centavos = 0;
+        if (argumento(a, 0) != null) {
+            double v = real(argumento(a, 0));
+            if (!(v >= 0.0 && v < 1e8)) throw new ErroDeValor("o valor do boleto vai de 0 a 99.999.999,99");
+            centavos = Math.round(v * 100.0);
+        }
+        long banco = opcionalInt(a, 1, 1);
+        if (banco < 0 || banco > 999) throw new ErroDeValor("o código do banco tem até 3 dígitos");
+        long fator = 0;
+        if (argumento(a, 2) != null) {
+            long dias = diasArgBr(a, 2);
+            fator = dias >= RECOMECO_FATOR ? dias - RECOMECO_FATOR + 1000 : dias - BASE_FATOR;
+            if (fator < 1 || fator > 9999) throw new ErroDeValor("o vencimento do boleto precisa ser depois de 7/10/1997");
+        }
+        String livre = sortearDigitos(25);
+        String fim = String.format(Locale.ROOT, "%04d%010d", fator, centavos);
+        String semDv = String.format(Locale.ROOT, "%03d9", banco) + fim + livre;
+        char dv = mod11Boleto(semDv);
+        String c1 = String.format(Locale.ROOT, "%03d9", banco) + livre.substring(0, 5);
+        String c2 = livre.substring(5, 15);
+        String c3 = livre.substring(15);
+        return c1 + mod10Br(c1) + c2 + mod10Br(c2) + c3 + mod10Br(c3) + dv + fim;
+    }
+
+    // e-mail e moeda
+
+    static boolean emailValidoBr(String t) {
+        int arroba = t.indexOf('@');
+        if (arroba < 0) return false;
+        String nome = t.substring(0, arroba);
+        String dominio = t.substring(arroba + 1);
+        boolean nomeOk = !nome.isEmpty() && nome.getBytes(StandardCharsets.UTF_8).length <= 64 && !nome.startsWith(".")
+            && !nome.endsWith(".") && !nome.contains("..");
+        for (int i = 0; nomeOk && i < nome.length(); i++) {
+            char c = nome.charAt(i);
+            if (!alfanumAscii(c) && "._%+-".indexOf(c) < 0) nomeOk = false;
+        }
+        String[] partes = dominio.split("\\.", -1);
+        boolean dominioOk = partes.length >= 2;
+        for (String p : partes) {
+            if (!dominioOk) break;
+            if (p.isEmpty() || p.startsWith("-") || p.endsWith("-")) dominioOk = false;
+            for (int i = 0; dominioOk && i < p.length(); i++) {
+                char c = p.charAt(i);
+                if (!alfanumAscii(c) && c != '-') dominioOk = false;
+            }
+        }
+        if (dominioOk) {
+            String tld = partes[partes.length - 1];
+            if (tld.length() < 2) dominioOk = false;
+            for (int i = 0; dominioOk && i < tld.length(); i++) {
+                char c = tld.charAt(i);
+                if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'))) dominioOk = false;
+            }
+        }
+        return nomeOk && dominioOk;
+    }
+
+    public static boolean brasil_emailVálido(Object... a) {
+        return emailValidoBr(textoBr(a, 0).strip());
+    }
+
+    static String milharesBr(long n) {
+        String s = Long.toUnsignedString(n);
+        StringBuilder r = new StringBuilder();
+        for (int i = 0; i < s.length(); i++) {
+            if (i > 0 && (s.length() - i) % 3 == 0) r.append('.');
+            r.append(s.charAt(i));
+        }
+        return r.toString();
+    }
+
+    public static String brasil_moeda(Object... a) {
+        double x = real(argumento(a, 0));
+        long centavos = Math.round(Math.abs(x) * 100.0);
+        String s = "R$ " + milharesBr(centavos / 100) + "," + doisDigitos(centavos % 100);
+        return x < 0.0 && centavos > 0 ? "-" + s : s;
+    }
+
+    public static double brasil_lerMoeda(Object... a) {
+        String t = textoBr(a, 0);
+        boolean neg = t.contains("-");
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < t.length(); i++) {
+            char c = t.charAt(i);
+            if (digitoAscii(c) || c == ',' || c == '.') b.append(c);
+        }
+        String limpo = b.toString();
+        if (limpo.contains(",")) {
+            limpo = limpo.replace(".", "").replace(',', '.');
+        } else {
+            int p = limpo.lastIndexOf('.');
+            boolean umPonto = p >= 0 && limpo.indexOf('.') == p;
+            if (!(umPonto && limpo.length() - p - 1 <= 2)) limpo = limpo.replace(".", "");
+        }
+        boolean temDigito = false;
+        for (int i = 0; i < limpo.length(); i++) if (digitoAscii(limpo.charAt(i))) temDigito = true;
+        if (!temDigito || limpo.indexOf('.') != limpo.lastIndexOf('.')) {
+            throw new ErroDeValor("não consegui ler o valor em reais " + aspas(t));
+        }
+        double v = Double.parseDouble(limpo);
+        return neg ? -v : v;
+    }
+
+    // por extenso
+
+    static final String[] UNIDADES_BR = {"zero", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito",
+        "nove", "dez", "onze", "doze", "treze", "quatorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove"};
+    static final String[] DEZENAS_BR = {"", "", "vinte", "trinta", "quarenta", "cinquenta", "sessenta", "setenta",
+        "oitenta", "noventa"};
+    static final String[] CENTENAS_BR = {"", "cento", "duzentos", "trezentos", "quatrocentos", "quinhentos",
+        "seiscentos", "setecentos", "oitocentos", "novecentos"};
+
+    static String femininoPalavra(String p) {
+        if (p.equals("um")) return "uma";
+        if (p.equals("dois")) return "duas";
+        if (p.endsWith("entos")) return p.substring(0, p.length() - 2) + "as";
+        return p;
+    }
+
+    static String grupoBr(int n, boolean feminino) {
+        if (n == 100) return "cem";
+        List<String> partes = new ArrayList<>();
+        int c = n / 100;
+        int r = n % 100;
+        if (c > 0) partes.add(CENTENAS_BR[c]);
+        if (r > 0) {
+            if (r < 20) {
+                partes.add(UNIDADES_BR[r]);
+            } else {
+                partes.add(DEZENAS_BR[r / 10]);
+                if (r % 10 > 0) partes.add(UNIDADES_BR[r % 10]);
+            }
+        }
+        if (feminino) partes.replaceAll(Gandr::femininoPalavra);
+        return String.join(" e ", partes);
+    }
+
+    /** O número por extenso; `n` é lido sem sinal (vai até 18.446.744.073.709.551.615). */
+    static String cardinalBr(long n, boolean feminino) {
+        if (n == 0) return "zero";
+        String[][] escalas = {{"", ""}, {"mil", "mil"}, {"milhão", "milhões"}, {"bilhão", "bilhões"},
+            {"trilhão", "trilhões"}, {"quatrilhão", "quatrilhões"}};
+        List<Integer> grupos = new ArrayList<>();
+        long m = n;
+        while (m != 0) {
+            grupos.add((int) Long.remainderUnsigned(m, 1000));
+            m = Long.divideUnsigned(m, 1000);
+        }
+        List<String> textos = new ArrayList<>();
+        List<Integer> valores = new ArrayList<>();
+        for (int i = grupos.size() - 1; i >= 0; i--) {
+            int g = grupos.get(i);
+            if (g == 0) continue;
+            boolean fem = feminino && i <= 1;
+            String t;
+            if (i == 0) {
+                t = grupoBr(g, fem);
+            } else if (i == 1) {
+                t = g == 1 ? "mil" : grupoBr(g, fem) + " mil";
+            } else if (i < escalas.length) {
+                t = grupoBr(g, false) + " " + (g == 1 ? escalas[i][0] : escalas[i][1]);
+            } else {
+                t = grupoBr(g, false) + " " + (g == 1 ? "quintilhão" : "quintilhões");
+            }
+            textos.add(t);
+            valores.add(g);
+        }
+        StringBuilder s = new StringBuilder();
+        int total = textos.size();
+        for (int i = 0; i < total; i++) {
+            int g = valores.get(i);
+            if (i > 0) s.append(i == total - 1 && (g < 100 || g % 100 == 0) ? " e " : " ");
+            s.append(textos.get(i));
+        }
+        return s.toString();
+    }
+
+    static boolean femininoBr(Object[] a, int i) {
+        if (argumento(a, i) == null) return false;
+        String g = textoBr(a, i).toLowerCase(Locale.ROOT);
+        switch (g) {
+            case "f":
+            case "feminino":
+                return true;
+            case "m":
+            case "masculino":
+                return false;
+            default:
+                throw new ErroDeValor("gênero desconhecido: " + aspas(g));
+        }
+    }
+
+    static String tirarZerosEsquerda(String f) {
+        int i = 0;
+        while (i < f.length() && f.charAt(i) == '0') i++;
+        return f.substring(i);
+    }
+
+    public static String brasil_porExtenso(Object... a) {
+        Object v = argumento(a, 0);
+        boolean fem = femininoBr(a, 1);
+        if (v instanceof Long n) {
+            String c = cardinalBr(Math.abs(n), fem);
+            return n < 0 ? "menos " + c : c;
+        }
+        if (v instanceof Integer n) return brasil_porExtenso((long) n, argumento(a, 1));
+        if (v instanceof Double x) {
+            if (x.isInfinite() || x.isNaN()) throw new ErroDeValor("número infinito não tem extenso");
+            String t = texto(Math.abs(x));
+            int p = t.indexOf('.');
+            String i = p < 0 ? t : t.substring(0, p);
+            String f = p < 0 ? "" : t.substring(p + 1);
+            long inteiro;
+            try {
+                if (i.isEmpty() || !i.chars().allMatch(ch -> ch >= '0' && ch <= '9')) throw new NumberFormatException();
+                inteiro = Long.parseUnsignedLong(i);
+            } catch (NumberFormatException e) {
+                throw new ErroDeValor(t + " é grande demais para escrever por extenso");
+            }
+            StringBuilder s = new StringBuilder(cardinalBr(inteiro, fem));
+            if (!f.isEmpty() && !f.equals("0")) {
+                String resto = tirarZerosEsquerda(f);
+                int zeros = f.length() - resto.length();
+                s.append(" vírgula");
+                for (int k = 0; k < zeros; k++) s.append(" zero");
+                try {
+                    long r = Long.parseUnsignedLong(resto);
+                    s.append(' ').append(cardinalBr(r, false));
+                } catch (NumberFormatException e) {
+                    // como no Gandr: sem a parte decimal se ela não couber
+                }
+            }
+            return x < 0.0 ? "menos " + s : s.toString();
+        }
+        throw new ErroDeTipo("esperava um número, mas recebeu " + tipoDe(v));
+    }
+
+    public static String brasil_moedaPorExtenso(Object... a) {
+        double x = real(argumento(a, 0));
+        if (Double.isInfinite(x) || Double.isNaN(x) || Math.abs(x) >= 1e15) {
+            throw new ErroDeValor("valor grande demais para escrever por extenso");
+        }
+        long total = Math.round(Math.abs(x) * 100.0);
+        long reais = total / 100;
+        long centavos = total % 100;
+        List<String> partes = new ArrayList<>();
+        if (reais > 0) {
+            String de = reais % 1_000_000 == 0 ? " de" : "";
+            partes.add(cardinalBr(reais, false) + de + " " + (reais == 1 ? "real" : "reais"));
+        }
+        if (centavos > 0) partes.add(cardinalBr(centavos, false) + " " + (centavos == 1 ? "centavo" : "centavos"));
+        String s = partes.isEmpty() ? "zero reais" : String.join(" e ", partes);
+        return x < 0.0 && total > 0 ? "menos " + s : s;
+    }
+
+    public static String brasil_ordinal(Object... a) {
+        long n = inteiroArg(argumento(a, 0));
+        boolean fem = femininoBr(a, 1);
+        if (n < 1 || n > 9999) throw new ErroDeValor("o ordinal por extenso vai de 1 a 9999, mas recebeu " + n);
+        String[] u = {"", "primeiro", "segundo", "terceiro", "quarto", "quinto", "sexto", "sétimo", "oitavo", "nono"};
+        String[] d = {"", "décimo", "vigésimo", "trigésimo", "quadragésimo", "quinquagésimo", "sexagésimo",
+            "septuagésimo", "octogésimo", "nonagésimo"};
+        String[] c = {"", "centésimo", "ducentésimo", "trecentésimo", "quadringentésimo", "quingentésimo",
+            "sexcentésimo", "septingentésimo", "octingentésimo", "nongentésimo"};
+        List<String> partes = new ArrayList<>();
+        long m = n / 1000;
+        if (m == 1) partes.add("milésimo");
+        else if (m > 1) partes.add(u[(int) m] + " milésimo");
+        if ((n / 100) % 10 > 0) partes.add(c[(int) ((n / 100) % 10)]);
+        if ((n / 10) % 10 > 0) partes.add(d[(int) ((n / 10) % 10)]);
+        if (n % 10 > 0) partes.add(u[(int) (n % 10)]);
+        String s = String.join(" ", partes);
+        if (!fem) return s;
+        String[] ps = s.split(" ", -1);
+        for (int i = 0; i < ps.length; i++) {
+            String p = ps[i];
+            if (p.endsWith("imo") || p.endsWith("eiro") || p.endsWith("undo") || p.endsWith("arto") || p.endsWith("into")
+                || p.endsWith("exto") || p.endsWith("avo") || p.endsWith("ono")) {
+                ps[i] = p.substring(0, p.length() - 1) + "a";
+            }
+        }
+        return String.join(" ", ps);
+    }
+
+    public static String brasil_capitalizar(Object... a) {
+        String[] ps = textoBr(a, 0).split(" ", -1);
+        List<String> particulas = List.of("de", "da", "do", "das", "dos", "e");
+        for (int i = 0; i < ps.length; i++) {
+            String m = ps[i].toLowerCase(Locale.ROOT);
+            if (i > 0 && particulas.contains(m)) {
+                ps[i] = m;
+            } else if (m.isEmpty()) {
+                ps[i] = "";
+            } else {
+                int cp = m.codePointAt(0);
+                ps[i] = new String(Character.toChars(cp)).toUpperCase(Locale.ROOT) + m.substring(Character.charCount(cp));
+            }
+        }
+        return String.join(" ", ps);
+    }
+
+    // estados e regiões
+
+    static final String[][] ESTADOS_BR = {
+        {"AC", "Acre", "Rio Branco", "Norte", "12"}, {"AL", "Alagoas", "Maceió", "Nordeste", "27"},
+        {"AM", "Amazonas", "Manaus", "Norte", "13"}, {"AP", "Amapá", "Macapá", "Norte", "16"},
+        {"BA", "Bahia", "Salvador", "Nordeste", "29"}, {"CE", "Ceará", "Fortaleza", "Nordeste", "23"},
+        {"DF", "Distrito Federal", "Brasília", "Centro-Oeste", "53"},
+        {"ES", "Espírito Santo", "Vitória", "Sudeste", "32"}, {"GO", "Goiás", "Goiânia", "Centro-Oeste", "52"},
+        {"MA", "Maranhão", "São Luís", "Nordeste", "21"}, {"MG", "Minas Gerais", "Belo Horizonte", "Sudeste", "31"},
+        {"MS", "Mato Grosso do Sul", "Campo Grande", "Centro-Oeste", "50"},
+        {"MT", "Mato Grosso", "Cuiabá", "Centro-Oeste", "51"}, {"PA", "Pará", "Belém", "Norte", "15"},
+        {"PB", "Paraíba", "João Pessoa", "Nordeste", "25"}, {"PE", "Pernambuco", "Recife", "Nordeste", "26"},
+        {"PI", "Piauí", "Teresina", "Nordeste", "22"}, {"PR", "Paraná", "Curitiba", "Sul", "41"},
+        {"RJ", "Rio de Janeiro", "Rio de Janeiro", "Sudeste", "33"},
+        {"RN", "Rio Grande do Norte", "Natal", "Nordeste", "24"}, {"RO", "Rondônia", "Porto Velho", "Norte", "11"},
+        {"RR", "Roraima", "Boa Vista", "Norte", "14"}, {"RS", "Rio Grande do Sul", "Porto Alegre", "Sul", "43"},
+        {"SC", "Santa Catarina", "Florianópolis", "Sul", "42"}, {"SE", "Sergipe", "Aracaju", "Nordeste", "28"},
+        {"SP", "São Paulo", "São Paulo", "Sudeste", "35"}, {"TO", "Tocantins", "Palmas", "Norte", "17"}};
+
+    static final String[] REGIOES_BR = {"Norte", "Nordeste", "Centro-Oeste", "Sudeste", "Sul"};
+
+    static String[] acharEstado(String t) {
+        String alvo = texto_semAcentos(t.strip()).toLowerCase(Locale.ROOT);
+        for (String[] e : ESTADOS_BR) {
+            if (e[0].toLowerCase(Locale.ROOT).equals(alvo) || texto_semAcentos(e[1]).toLowerCase(Locale.ROOT).equals(alvo)) {
+                return e;
+            }
+        }
+        return null;
+    }
+
+    static String[] estadoOuErro(String t) {
+        String[] e = acharEstado(t);
+        if (e == null) throw new ErroDeValor(aspas(t) + " não é a sigla nem o nome de um estado");
+        return e;
+    }
+
+    static Map<String, Object> dicEstado(String[] e) {
+        Map<String, Object> d = new LinkedHashMap<>();
+        d.put("sigla", e[0]);
+        d.put("nome", e[1]);
+        d.put("capital", e[2]);
+        d.put("região", e[3]);
+        d.put("código", Long.parseLong(e[4]));
+        return d;
+    }
+
+    public static List<Map<String, Object>> brasil_estados(Object... a) {
+        List<Map<String, Object>> r = new ArrayList<>();
+        for (String[] e : ESTADOS_BR) r.add(dicEstado(e));
+        return r;
+    }
+
+    public static Map<String, Object> brasil_estado(Object... a) {
+        String[] e = acharEstado(textoBr(a, 0));
+        return e == null ? null : dicEstado(e);
+    }
+
+    public static List<String> brasil_siglas(Object... a) {
+        List<String> r = new ArrayList<>();
+        for (String[] e : ESTADOS_BR) r.add(e[0]);
+        return r;
+    }
+
+    public static List<String> brasil_regiões(Object... a) {
+        return new ArrayList<>(List.of(REGIOES_BR));
+    }
+
+    public static List<String> brasil_estadosDaRegião(Object... a) {
+        String r = textoBr(a, 0);
+        String alvo = texto_semAcentos(r.toLowerCase(Locale.ROOT)).replace(' ', '-');
+        String regiao = null;
+        for (String x : REGIOES_BR) if (texto_semAcentos(x.toLowerCase(Locale.ROOT)).equals(alvo)) regiao = x;
+        if (regiao == null) throw new ErroDeValor(aspas(r) + " não é uma região do Brasil");
+        List<String> l = new ArrayList<>();
+        for (String[] e : ESTADOS_BR) if (e[3].equals(regiao)) l.add(e[0]);
+        return l;
+    }
+
+    public static String brasil_capital(Object... a) {
+        return estadoOuErro(textoBr(a, 0))[2];
+    }
+
+    public static List<String> brasil_municípios(Object... a) {
+        String[] e = estadoOuErro(textoBr(a, 0));
+        Resposta r = obterTexto("https://servicodados.ibge.gov.br/api/v1/localidades/estados/" + e[0] + "/municipios");
+        if (r.estado != 200) throw new ErroDeValor("o serviço do IBGE respondeu com o estado " + r.estado);
+        List<String> nomes = new ArrayList<>();
+        if (formatos_lerJson(r.corpo()) instanceof List<?> l) {
+            for (Object m : l) {
+                if (m instanceof Map<?, ?> d && d.get("nome") != null) nomes.add(String.valueOf(d.get("nome")));
+            }
+        }
+        return nomes;
+    }
+
+    // datas, Páscoa, feriados e dias úteis (dias contados desde 1/1/1970, em Brasília)
+
+    static Long lerTextoDataBr(String t) {
+        String[] partes = t.strip().split("[/-]", -1);
+        if (partes.length != 3) return null;
+        long[] n = new long[3];
+        try {
+            for (int i = 0; i < 3; i++) n[i] = Long.parseLong(partes[i].strip());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+        long ano, mes, dia;
+        if (partes[0].length() == 4) {
+            ano = n[0];
+            mes = n[1];
+            dia = n[2];
+        } else {
+            ano = n[2];
+            mes = n[1];
+            dia = n[0];
+        }
+        if (mes < 1 || mes > 12 || dia < 1 || dia > diasNoMes(ano, mes)) return null;
+        return diasDeData(ano, mes, dia);
+    }
+
+    static long diasArgBr(Object[] a, int i) {
+        Object v = argumento(a, i);
+        if (v instanceof String t) {
+            Long d = lerTextoDataBr(t);
+            if (d == null) throw new ErroDeValor("não consegui ler a data " + aspas(t));
+            return d;
+        }
+        if (v instanceof Data dt) return Math.floorDiv(dt.ms + dt.fuso * 60_000L, 86_400_000L);
+        if (v == null) throw new ErroDeTipo("faltou a data");
+        throw new ErroDeTipo("esperava uma data (do módulo tempo) ou um texto como \"25/12/2026\", mas recebeu " + tipoDe(v));
+    }
+
+    static long pascoaBr(long ano) {
+        long a = ano % 19, b = ano / 100, c = ano % 100, d = b / 4, e = b % 4, f = (b + 8) / 25;
+        long g = (b - f + 1) / 3;
+        long h = (19 * a + b - d - g + 15) % 30;
+        long i = c / 4, k = c % 4;
+        long l = (32 + 2 * e + 2 * i - h - k) % 7;
+        long m = (a + 11 * h + 22 * l) / 451;
+        long mes = (h + l - 7 * m + 114) / 31;
+        long dia = (h + l - 7 * m + 114) % 31 + 1;
+        return diasDeData(ano, mes, dia);
+    }
+
+    static void anoValidoBr(long ano) {
+        if (ano < 1583 || ano > 9999) {
+            throw new ErroDeValor("o calendário gregoriano dos feriados vale de 1583 a 9999, mas o ano é " + ano);
+        }
+    }
+
+    record FeriadoBr(long dias, String nome, boolean facultativo) {}
+
+    static List<FeriadoBr> feriadosBr(long ano) {
+        long p = pascoaBr(ano);
+        List<FeriadoBr> v = new ArrayList<>(List.of(
+            new FeriadoBr(diasDeData(ano, 1, 1), "Confraternização Universal", false),
+            new FeriadoBr(p - 48, "Carnaval", true),
+            new FeriadoBr(p - 47, "Carnaval", true),
+            new FeriadoBr(p - 2, "Sexta-feira Santa", false),
+            new FeriadoBr(p, "Páscoa", false),
+            new FeriadoBr(diasDeData(ano, 4, 21), "Tiradentes", false),
+            new FeriadoBr(diasDeData(ano, 5, 1), "Dia do Trabalho", false),
+            new FeriadoBr(p + 60, "Corpus Christi", true),
+            new FeriadoBr(diasDeData(ano, 9, 7), "Independência do Brasil", false),
+            new FeriadoBr(diasDeData(ano, 11, 2), "Finados", false),
+            new FeriadoBr(diasDeData(ano, 11, 15), "Proclamação da República", false),
+            new FeriadoBr(diasDeData(ano, 12, 25), "Natal", false)));
+        if (ano >= 1980) v.add(new FeriadoBr(diasDeData(ano, 10, 12), "Nossa Senhora Aparecida", false));
+        if (ano >= 2024) {
+            v.add(new FeriadoBr(diasDeData(ano, 11, 20), "Dia Nacional de Zumbi e da Consciência Negra", false));
+        }
+        v.sort(java.util.Comparator.comparingLong(FeriadoBr::dias));
+        return v;
+    }
+
+    static String feriadoEmBr(long dias) {
+        long ano = dataDeDias(dias)[0];
+        if (ano < 1583 || ano > 9999) return null;
+        for (FeriadoBr f : feriadosBr(ano)) if (f.dias() == dias) return f.nome();
+        return null;
+    }
+
+    static boolean diaUtilBr(long dias) {
+        long semana = Math.floorMod(dias + 4, 7L);
+        return semana != 0 && semana != 6 && feriadoEmBr(dias) == null;
+    }
+
+    public static Data brasil_páscoa(Object... a) {
+        long ano = inteiroArg(argumento(a, 0));
+        anoValidoBr(ano);
+        return dataDeDiasBr(pascoaBr(ano));
+    }
+
+    public static List<Map<String, Object>> brasil_feriados(Object... a) {
+        long ano = inteiroArg(argumento(a, 0));
+        anoValidoBr(ano);
+        boolean facultativos = opcionalLogicoBr(a, 1, true);
+        List<Map<String, Object>> r = new ArrayList<>();
+        for (FeriadoBr f : feriadosBr(ano)) {
+            if (!facultativos && f.facultativo()) continue;
+            Map<String, Object> d = new LinkedHashMap<>();
+            d.put("data", dataDeDiasBr(f.dias()));
+            d.put("nome", f.nome());
+            d.put("tipo", f.facultativo() ? "facultativo" : "feriado");
+            r.add(d);
+        }
+        return r;
+    }
+
+    public static boolean brasil_éFeriado(Object... a) {
+        return feriadoEmBr(diasArgBr(a, 0)) != null;
+    }
+
+    public static String brasil_nomeDoFeriado(Object... a) {
+        return feriadoEmBr(diasArgBr(a, 0));
+    }
+
+    public static boolean brasil_éDiaÚtil(Object... a) {
+        return diaUtilBr(diasArgBr(a, 0));
+    }
+
+    public static long brasil_diasÚteis(Object... a) {
+        long x = diasArgBr(a, 0);
+        long y = diasArgBr(a, 1);
+        if (Math.abs(y - x) > 3_660_000) {
+            throw new ErroDeValor("o intervalo entre as datas é grande demais (mais de 10 mil anos)");
+        }
+        long ini = Math.min(x, y), fim = Math.max(x, y), n = 0;
+        for (long d = ini; d <= fim; d++) if (diaUtilBr(d)) n++;
+        return x <= y ? n : -n;
+    }
+
+    public static Data brasil_somarDiasÚteis(Object... a) {
+        long dias = diasArgBr(a, 0);
+        long n = inteiroArg(argumento(a, 1));
+        if (Math.abs(n) > 2_600_000) throw new ErroDeValor("quantidade de dias úteis grande demais");
+        long passo = Long.signum(n);
+        long falta = Math.abs(n);
+        while (falta > 0) {
+            dias += passo;
+            if (diaUtilBr(dias)) falta--;
+        }
+        return dataDeDiasBr(dias);
+    }
+
+    public static Data brasil_próximoDiaÚtil(Object... a) {
+        long dias = diasArgBr(a, 0);
+        while (!diaUtilBr(dias)) dias++;
+        return dataDeDiasBr(dias);
+    }
 }
 
 /** Uma tupla do Gandr: `(1, "a")`. */

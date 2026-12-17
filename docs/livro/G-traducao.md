@@ -281,6 +281,11 @@ antes de traduzir.
   `algoritmos` são traduzidos junto para Java (sem os desenhos) e dão E4002
   no Python e no JavaScript. Com `--forçar`, cada uso vira um comentário e o resto é
   traduzido.
+- **Biblioteca no Java.** O `Gandr.java` leva junto os módulos `rede`,
+  `arquivos`, `sistema`, `tempo`, `estatística`, `cripto`, `brasil`, a
+  `matemática.fração` e o `formatos` inteiro (JSON, CSV, YAML e TOML), com as
+  mesmas mensagens de erro. No Python e no JavaScript esses módulos ainda dão
+  E4002.
 
 O documento `docs/traducao.md` do repositório tem a lista completa.
 

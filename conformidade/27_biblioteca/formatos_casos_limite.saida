@@ -1,0 +1,88 @@
+{"a": 1, "b": ["x", {"y": 2, "z": [1, "dois", "três"]}, {"w": nulo}], "c": "linha um\nlinha dois\n", "d": "dobra aqui\n"}
+[1, 2.5, verdadeiro, falso, "1_000", 1000, "_9", 3, 0.5, 1000.0, "a\tb"]
+{"{a": "1, \"b\": dois, c: [x]}"}
+YAML mal formatado na linha 1: esperava `chave: valor` em "a 1"
+YAML mal formatado na linha 1: colchete ou chave sem fechamento
+YAML mal formatado na linha 1: o recuo em YAML usa espaços, não tabulação
+YAML mal formatado na linha 2: esperava `chave: valor`, mas achou "b"
+{"chave": "valor", "com espaço": 3, "x": 4}
+nulo
+YAML mal formatado na linha 2: recuo inesperado
+{"a": 1, "b": 1000, "c": 2500.0, "d": "lit", "e": "multi\nlinha", "f": "2026-01-02", "g": {"x": 1, "y": {"z": 2}}, "h": [1, 2]}
+TOML mal formatado na linha 2: a chave `a` aparece duas vezes
+TOML mal formatado na linha 1: infinito e NaN não são aceitos
+TOML mal formatado na linha 1: valor desconhecido: "coisa" (textos ficam entre aspas)
+TOML mal formatado na linha 1: texto sem as aspas de fechamento
+TOML mal formatado na linha 1: texto sem o apóstrofo de fechamento
+{"t": {"x": 1, "u": {"y": 2}}, "l": [{"n": 1}, {"n": 2, "s": {"k": 3}}]}
+TOML mal formatado na linha 1: valor desconhecido: "1 b" (textos ficam entre aspas)
+TOML mal formatado na linha 1: valor desconhecido: "1 2" (textos ficam entre aspas)
+TOML mal formatado na linha 1: esperava ']' fechando o nome da tabela
+TOML mal formatado na linha 2: `a` já tem um valor e não pode virar tabela
+TOML mal formatado na linha 1: esperava o nome de uma chave
+TOML mal formatado na linha 1: faltou o valor depois do '='
+{"chave com espaço": "é\n"}
+TOML mal formatado na linha 1: escape inválido dentro do texto
+CSV mal formatado na linha 3: a linha tem 1 colunas, mas o cabeçalho tem 2
+[{"a": "x\ny", "b": 2.5}]
+CSV mal formatado na linha 2: aspas abertas e não fechadas
+[{"x;y": "1;2"}]
+[["x", "y"], ["1", "2"]]
+[["a", "b"], [""], [1, 2]]
+a,b
+1,
+" x",
+
+1.5,verdadeiro,,"[1, 2]","{""k"": ""v""}"
+
+a linha 1 não é um vetor
+csv recebe um vetor de linhas (vetores ou dicionários)
+nome: "a: b"
+n: "1"
+v: "sim"
+vazio: ""
+lista: []
+mapa: {}
+x-y: 1.0
+ç:
+  - a: 1
+  - b:
+      - 1
+      - 2
+q: "linha\num"
+ctrl: ab
+
+{"nome": "a: b", "n": "1", "v": "sim", "vazio": "", "lista": [], "mapa": {}, "x-y": 1.0, "ç": [{"a": 1}, {"b": [1, 2]}], "q": "linha\num", "ctrl": "a\u0001b"}
+nome = "a: b"
+n = "1"
+v = "sim"
+vazio = ""
+lista = []
+x-y = 1.0
+q = "linha\num"
+ctrl = "a\u0001b"
+
+[mapa]
+
+[["ç"]]
+a = 1
+
+[["ç"]]
+b = [1, 2]
+
+e = 1.0
+
+[t]
+a = 1
+
+[t.b]
+c = "d"
+
+[[ts]]
+x = 1
+
+[[ts]]
+x = 2
+
+TOML não tem valor nulo
+toml recebe um dicionário (ou registro) com as chaves do topo
