@@ -17,6 +17,11 @@
 //! - `codigo_turma`: o código de entrada de cada turma da plataforma (as
 //!   turmas e quem está nelas ficam em `turma` e `pessoa`; ver o módulo
 //!   `turmas`);
+//! - `email`: a fila das mensagens (ver o módulo `email`) e `aviso_prazo`,
+//!   quem já recebeu o aviso de cada atividade;
+//! - `instituicao`: as faculdades que dividem o servidor; contas e turmas
+//!   sem instituição são da principal (o `nome` do turmas.toml);
+//! - `acao`: o registro do que cada professor fez nas turmas;
 //! - `chave_app`: as chaves que ligam o app de computador do professor ao
 //!   painel (só o resumo SHA-256 fica guardado).
 
@@ -185,6 +190,40 @@ CREATE TABLE IF NOT EXISTS nota_alterada (
     quando INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS nota_alterada_atividade ON nota_alterada (atividade);
+CREATE TABLE IF NOT EXISTS email (
+    id INTEGER PRIMARY KEY,
+    para TEXT NOT NULL,
+    assunto TEXT NOT NULL,
+    corpo TEXT NOT NULL,
+    tipo TEXT NOT NULL,
+    criado INTEGER NOT NULL,
+    enviado INTEGER,
+    tentativas INTEGER NOT NULL DEFAULT 0,
+    erro TEXT,
+    proxima INTEGER
+);
+CREATE INDEX IF NOT EXISTS email_vez ON email (enviado, proxima);
+CREATE TABLE IF NOT EXISTS aviso_prazo (
+    atividade INTEGER NOT NULL,
+    usuario TEXT NOT NULL,
+    quando INTEGER NOT NULL,
+    PRIMARY KEY (atividade, usuario)
+);
+CREATE TABLE IF NOT EXISTS instituicao (
+    id INTEGER PRIMARY KEY,
+    nome TEXT NOT NULL UNIQUE,
+    criada INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS acao (
+    id INTEGER PRIMARY KEY,
+    quando INTEGER NOT NULL,
+    conta INTEGER NOT NULL,
+    nome TEXT NOT NULL,
+    turma TEXT,
+    acao TEXT NOT NULL,
+    detalhe TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS acao_turma ON acao (turma, quando);
 CREATE TABLE IF NOT EXISTS chave_app (
     resumo TEXT PRIMARY KEY,
     turma TEXT NOT NULL,
@@ -279,6 +318,10 @@ const COLUNAS_NOVAS: &[(&str, &str, &str)] = &[
     ("entrega", "atividade", "INTEGER"),
     ("entrega", "nota_final", "REAL"),
     ("atividade", "peso", "REAL NOT NULL DEFAULT 1"),
+    ("conta", "instituicao", "INTEGER"),
+    ("conta", "termos_versao", "TEXT"),
+    ("conta", "termos_quando", "INTEGER"),
+    ("turma", "instituicao", "INTEGER"),
 ];
 
 /// Colunas que saíram: a `enviada` da entrega dizia se a nota tinha ido ao

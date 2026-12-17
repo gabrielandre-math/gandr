@@ -14,7 +14,7 @@ está pronto:
 | 2 | turmas, alunos, código de entrada e importação da lista | pronta |
 | 3 | atividades e entregas, painel aberto pela turma; o LTI saiu | pronta |
 | 4 | livro de notas com pesos, nota à mão, exportação, backup e área do aluno | pronta |
-| 5 | e-mail (SMTP), cópia de segurança, saúde do servidor e LGPD | depois |
+| 5 | e-mail, instituições, cópia diária, saúde do servidor, correção em processo à parte e LGPD | pronta |
 
 ## Começar
 
@@ -47,8 +47,9 @@ está pronto:
 
    A raiz (`/`) leva para a tela de turmas, em `/editor/turmas.html`.
 
-Quem esqueceu a senha recebe um link novo pelo terminal do servidor, que vale
-por uma hora (o envio por e-mail entra na fase 5):
+Quem esqueceu a senha pede um link novo na tela de entrar, quando o servidor
+tem `[email]` (veja [E-mail](#e-mail)). Sem e-mail, o link sai pelo terminal
+do servidor e vale por uma hora:
 
 ```sh
 gandr turmas senha --config turmas.toml --email ana@faculdade.br
@@ -172,6 +173,147 @@ Fora das turmas, o professor ainda gera convites que criam uma conta de
 professor sem turma. Cada link vale por 7 dias e cria uma conta só. A lista
 de convites abertos fica na página da conta.
 
+## E-mail
+
+Com a seção `[email]` em `turmas.toml`, o servidor manda por e-mail:
+
+- o convite de cada pessoa da lista importada (ou o aviso de que ela entrou,
+  quando já tinha conta), se o professor deixar ligado "Mandar por e-mail";
+- o link de senha nova que o professor gera para um aluno;
+- o convite de professor da turma, quando o professor escreve o e-mail;
+- o link de senha nova pedido em "Esqueci a senha" na tela de entrar;
+- o aviso de prazo, `aviso_de_prazo_horas` antes do fim (24 por padrão), só
+  para quem ainda não entregou. Cada aluno recebe um aviso por atividade.
+
+```toml
+[email]
+servidor = "smtp.escola.edu.br"
+porta = 587
+seguranca = "starttls"        # starttls, tls ou nenhuma
+usuario = "turmas@escola.edu.br"
+senha_ambiente = "GANDR_SMTP_SENHA"
+remetente = "Turmas do Gandr <turmas@escola.edu.br>"
+```
+
+O envio usa o `curl` da máquina. A senha do SMTP nunca fica no arquivo: o
+servidor lê a variável de ambiente que `senha_ambiente` nomeia. Os e-mails
+entram numa fila no banco e saem em segundo plano; quem falha tenta de novo
+mais tarde, e a última falha aparece em `/saude`.
+
+Para testar sem SMTP, `modo = "arquivo"` com `pasta = "saida"` grava cada
+e-mail como um arquivo `.eml` nessa pasta.
+
+"Esqueci a senha" responde sempre a mesma coisa, exista a conta ou não. São
+no máximo 3 pedidos por e-mail e 20 por endereço de rede em 15 minutos.
+
+## Instituições
+
+Um servidor pode atender mais de uma faculdade. Cada professor pertence a uma
+instituição, e cada turma fica na instituição de quem a criou. Um convite de
+professor da turma não vale para um professor de outra instituição. Sem
+nenhuma instituição criada, tudo funciona como antes.
+
+```sh
+gandr turmas instituicao criar --config turmas.toml --nome "UERJ"
+gandr turmas instituicao listar --config turmas.toml
+gandr turmas professor --config turmas.toml --nome "Ana Souza" --email ana@uerj.br --instituicao 1
+```
+
+Para um professor que já existe, `--instituicao` só troca a instituição dele.
+
+## Cópia diária
+
+```toml
+[backup]
+pasta = "dados/backups"
+hora_utc = 6
+manter = 14
+```
+
+Uma vez por dia, depois de `hora_utc`, o servidor copia o banco e os
+exercícios criados pelo painel para uma pasta `gandr-AAAA-MM-DD` dentro de
+`pasta`, e apaga as cópias mais antigas que passam de `manter`. A cópia do
+banco é feita com o servidor no ar, sem travar ninguém.
+
+Para voltar uma cópia:
+
+1. pare o servidor;
+2. copie `gandr-AAAA-MM-DD/turmas.sqlite` para `dados/turmas.sqlite` e a
+   pasta `gandr-AAAA-MM-DD/exercicios` para `dados/exercicios`;
+3. suba o servidor de novo.
+
+## Saúde do servidor
+
+`GET /saude` responde em JSON, sem precisar de sessão, para um monitor externo
+ou para quem cuida da máquina:
+
+```json
+{
+  "ok": true,
+  "versao": "1.0.0",
+  "no_ar_ha_segundos": 5400,
+  "banco": true,
+  "correcoes": {"ocupadas": 1, "limite": 4, "processo_a_parte": true},
+  "emails": {"pendentes": 0, "falhas": 0, "enviados": 37, "ultimo_erro": null},
+  "backup": {"nome": "gandr-2027-03-02", "bytes": 1843200, "copias": 14}
+}
+```
+
+Com o banco fora do ar, `ok` vem `false` e o código é 503. `emails` e
+`backup` vêm `null` quando a seção não está ligada.
+
+## Correção em processo à parte
+
+Cada entrega é corrigida num processo próprio (`gandr turmas corrigir-um`),
+com limite de processador, de memória (no Linux) e de tempo. Um programa de
+aluno que trava ou come a memória derruba só o próprio processo, nunca o
+servidor. Os limites ficam em `[correcao]`:
+
+```toml
+[correcao]
+isolar = true
+cpu_segundos = 20
+memoria_mb = 2048
+tempo_segundos = 30
+```
+
+Passou do tempo, a entrega volta com a nota zero e o motivo.
+
+## Privacidade e LGPD
+
+Quem cria conta aceita os termos de uso e a política de privacidade na mesma
+tela, com o texto ao alcance de um clique. O aceite fica guardado com a versão
+e a data.
+
+```toml
+[privacidade]
+termos = "termos.md"
+politica = "privacidade.md"
+contato = "privacidade@escola.edu.br"
+versao = "2027-1"
+```
+
+Sem os arquivos, valem os textos que vêm com o Gandr. Ao trocar a `versao`,
+todos veem os termos novos na próxima entrada e aceitam de novo.
+
+Em Minhas turmas, o botão "Meus dados" baixa tudo o que o servidor guarda da
+conta num arquivo JSON (`meus-dados.json`): a conta, as turmas, as entregas
+com o código, as notas do professor, os eventos do editor e as dicas. O aluno também exclui a própria conta
+ali, confirmando a senha; somem a conta, as entregas, as notas, os eventos, as
+dicas, as sessões e as respostas guardadas. A conta de professor só sai pelo terminal, porque as
+turmas dela têm outros alunos:
+
+```sh
+gandr turmas conta excluir --config turmas.toml --email ana@faculdade.br
+```
+
+## Registro da turma
+
+A aba Registro do painel mostra quem mudou o que na turma e quando: atividades
+publicadas, mudadas ou apagadas, alunos importados ou tirados, código novo,
+chave do app, notas à mão e arquivamento. A lista guarda as 300 ações mais
+recentes.
+
 ## Segurança
 
 - Senhas guardadas com Argon2id, com sal aleatório por conta; mínimo de 8 e
@@ -215,9 +357,14 @@ A tela usa a API em `/conta/api/`, em JSON:
 | `POST entrar` `{email, senha}` | abre a sessão (429 quando bloqueado) |
 | `POST sair` | fecha a sessão |
 | `POST senha` `{atual, nova}` | troca a senha |
+| `POST senha/esqueci` `{email}` | manda o link de senha nova por e-mail (503 sem `[email]`) |
+| `GET servidor` | nome do servidor, se tem e-mail, versão dos termos e contato |
+| `GET termos`, `POST termos/aceitar` | termos e política; aceita a versão atual |
+| `GET dados` | baixa os dados da conta (`meus-dados.json`) |
+| `POST excluir` `{senha}` | exclui a conta de aluno (403 para professor) |
 | `GET convite?codigo=` | confere um convite |
-| `POST convite/aceitar` `{codigo, nome, email, senha}` | cria a conta do convite |
-| `GET convites`, `POST convites` `{papel}` | convites do professor |
+| `POST convite/aceitar` `{codigo, nome, email, senha, aceito}` | cria a conta do convite |
+| `GET convites`, `POST convites` `{papel, email}` | convites do professor; com `email`, manda o convite |
 | `GET senha/link?codigo=`, `POST senha/link` `{codigo, senha}` | primeiro acesso e senha nova |
 | `GET turmas`, `POST turmas` `{titulo, disciplina, periodo}` | turmas da conta; cria uma turma |
 | `GET turmas/{id}` | detalhes e atividades: o professor recebe membros, código, convites e chaves |
@@ -230,13 +377,13 @@ A tela usa a API em `/conta/api/`, em JSON:
 | `POST turmas/{id}/atividades/{n}/editar`, `.../apagar` | muda ou apaga a atividade |
 | `POST turmas/{id}/dados` | muda nome, disciplina e período |
 | `POST turmas/{id}/codigo` `{dias}`, `POST turmas/{id}/codigo/ativo` `{ativo}` | gera outro código; liga ou desliga |
-| `POST turmas/{id}/alunos/importar` `{csv}` | importa a lista |
-| `POST turmas/{id}/alunos/matricula` `{conta, matricula}`, `.../remover` `{conta}`, `.../senha` `{conta}` | matrícula, tirar da turma, link de senha |
-| `POST turmas/{id}/convite-professor` | convite de professor da turma |
+| `POST turmas/{id}/alunos/importar` `{csv, enviar}` | importa a lista; com `enviar`, manda os convites por e-mail |
+| `POST turmas/{id}/alunos/matricula` `{conta, matricula}`, `.../remover` `{conta}`, `.../senha` `{conta, enviar}` | matrícula, tirar da turma, link de senha |
+| `POST turmas/{id}/convite-professor` `{email}` | convite de professor da turma; com `email`, manda por e-mail |
 | `POST turmas/{id}/chave-app`, `.../chave-app/apagar` `{id}` | chave do app |
 | `POST turmas/{id}/arquivar` `{arquivada}` | arquiva ou desarquiva |
 | `GET turma/codigo?codigo=` | confere um código (429 depois de muitos errados) |
-| `POST turma/entrar` `{codigo}`, `POST turma/criar-conta` `{codigo, nome, email, senha}` | entra com a conta aberta; cria a conta de aluno |
+| `POST turma/entrar` `{codigo}`, `POST turma/criar-conta` `{codigo, nome, email, senha, aceito}` | entra com a conta aberta; cria a conta de aluno |
 | `POST convite/usar` `{codigo}` | usa um convite de turma com a conta aberta |
 
 O editor fala com `/atividade/api/`, com a mesma sessão; os `POST` levam
@@ -252,7 +399,10 @@ O editor fala com `/atividade/api/`, com a mesma sessão; os `POST` levam
 | `GET prova?atividade=`, `POST prova/terminar?atividade=` | questões da prova; termina a prova |
 
 O painel usa `/painel/api/` com a turma em `?turma=` (veja
-[painel-do-professor.md](painel-do-professor.md)).
+[painel-do-professor.md](painel-do-professor.md)); `GET registro` devolve as
+ações da turma.
+
+`GET /saude` fica fora das APIs e não pede sessão.
 
 ## O `lti.toml` antigo
 

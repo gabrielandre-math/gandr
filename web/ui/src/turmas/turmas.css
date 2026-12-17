@@ -940,3 +940,101 @@
   padding-top: 4px;
   border-bottom: 0;
 }
+
+/* ----- fase 5: termos, senha esquecida, meus dados, envio por e-mail ----- */
+.tm-aceite {
+  margin: 6px 0 16px;
+}
+.tm-aceite-linha {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--texto-2);
+  font-size: 13.5px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+.tm-aceite-linha input {
+  flex: none;
+  margin-top: 2px;
+}
+.tm-aceite-ler,
+.tm-link-texto {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--texto);
+  font: inherit;
+  font-weight: 550;
+  text-decoration: underline;
+  text-decoration-color: var(--borda-forte);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.tm-aceite-ler {
+  margin: 6px 0 0 26px;
+  font-size: 13px;
+}
+.tm-aceite-ler:hover,
+.tm-link-texto:hover {
+  text-decoration-color: currentColor;
+}
+.tm-termos {
+  overflow: hidden;
+}
+.tm-termos-texto {
+  max-height: 260px;
+  margin-top: 10px;
+  padding: 14px 16px;
+  overflow-y: auto;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  background: var(--superficie);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.tm-termos-texto h3 {
+  margin: 0 0 6px;
+  font-size: 13.5px;
+  font-weight: 650;
+}
+.tm-termos-texto p {
+  margin: 0 0 16px;
+  white-space: pre-wrap;
+}
+.tm-termos-texto p:last-child {
+  margin-bottom: 0;
+}
+.tm-termos-novos {
+  margin-bottom: 28px;
+}
+.tm-excluir {
+  margin-top: 20px;
+  max-width: 460px;
+}
+.tm-excluir .tm-aceite-linha {
+  margin: 4px 0 14px;
+}
+.tm-por-email {
+  margin: 12px 0 14px;
+}
+.tm-convidar {
+  display: flex;
+  gap: 8px;
+}
+.tm-convidar input {
+  width: 240px;
+  height: 32px;
+  font-size: 13px;
+}
+a.bt {
+  text-decoration: none;
+}
+@media (max-width: 640px) {
+  .tm-convidar {
+    flex-direction: column;
+  }
+  .tm-convidar input {
+    width: 100%;
+  }
+}

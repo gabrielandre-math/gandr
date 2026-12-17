@@ -105,6 +105,112 @@ fn exemplo_professor_senha_e_servidor() {
 }
 
 #[test]
+fn corrigir_um_escreve_a_nota_em_json() {
+    let p = pasta("corrigir-um");
+    let soma = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../exemplos/exercicios/soma/exercicio.toml");
+    let resposta = p.join("ana.gandr");
+    std::fs::write(
+        &resposta,
+        "var n = leia.inteiro()\nvar soma = 0\npara i de 1 até n {\n    soma += leia.inteiro()\n}\nescreva(soma)\n",
+    )
+    .unwrap();
+    let saida = gandr()
+        .args(["turmas", "corrigir-um"])
+        .arg(&soma)
+        .arg(&resposta)
+        .output()
+        .unwrap();
+    assert!(saida.status.success(), "{}", texto(&saida));
+    let j = gandr_turmas::json::Json::ler(String::from_utf8_lossy(&saida.stdout).trim()).unwrap();
+    assert_eq!(j.obter("nota").and_then(|n| n.numero()), Some(10.0));
+    assert!(j.obter("detalhes").and_then(|d| d.obter("casos")).is_some());
+    let errado = gandr()
+        .args(["turmas", "corrigir-um", "nao-existe.toml"])
+        .arg(&resposta)
+        .output()
+        .unwrap();
+    assert_eq!(errado.status.code(), Some(1));
+    let uso = gandr().args(["turmas", "corrigir-um"]).output().unwrap();
+    assert_eq!(uso.status.code(), Some(64));
+    let _ = std::fs::remove_dir_all(&p);
+}
+
+#[test]
+fn instituicoes_e_exclusao_de_conta() {
+    let p = pasta("instituicoes");
+    let exemplo = gandr().args(["turmas", "exemplo"]).output().unwrap();
+    let config = p.join("turmas.toml");
+    std::fs::write(&config, exemplo.stdout).unwrap();
+    let rodar = |args: &[&str]| {
+        gandr()
+            .arg("turmas")
+            .args(&args[..2])
+            .arg("--config")
+            .arg(&config)
+            .args(&args[2..])
+            .output()
+            .unwrap()
+    };
+    let r = rodar(&["instituicao", "listar"]);
+    assert!(r.status.success(), "{}", texto(&r));
+    assert!(texto(&r).contains("nenhuma instituição"));
+    let r = rodar(&["instituicao", "criar", "--nome", "UERJ"]);
+    assert!(
+        texto(&r).contains("instituição 1 criada: UERJ"),
+        "{}",
+        texto(&r)
+    );
+    let r = rodar(&["instituicao", "criar", "--nome", "UERJ"]);
+    assert!(!r.status.success());
+
+    let r = gandr()
+        .args(["turmas", "professor", "--config"])
+        .arg(&config)
+        .args([
+            "--nome",
+            "Ana Lima",
+            "--email",
+            "ana@escola.br",
+            "--instituicao",
+            "1",
+        ])
+        .output()
+        .unwrap();
+    assert!(r.status.success(), "{}", texto(&r));
+    let r = gandr()
+        .args(["turmas", "professor", "--config"])
+        .arg(&config)
+        .args(["--email", "ana@escola.br", "--instituicao", "7"])
+        .output()
+        .unwrap();
+    assert!(
+        texto(&r).contains("não existe instituição de número 7"),
+        "{}",
+        texto(&r)
+    );
+    let r = rodar(&["instituicao", "listar"]);
+    assert!(
+        texto(&r).contains("UERJ  (1 contas, 0 turmas)"),
+        "{}",
+        texto(&r)
+    );
+
+    let r = rodar(&["conta", "excluir", "--email", "ana@escola.br"]);
+    assert!(r.status.success(), "{}", texto(&r));
+    assert!(texto(&r).contains("conta de ana@escola.br excluída"));
+    let r = rodar(&["conta", "excluir", "--email", "ana@escola.br"]);
+    assert!(texto(&r).contains("não há conta"), "{}", texto(&r));
+    let r = rodar(&["instituicao", "listar"]);
+    assert!(
+        texto(&r).contains("UERJ  (0 contas, 0 turmas)"),
+        "{}",
+        texto(&r)
+    );
+    let _ = std::fs::remove_dir_all(&p);
+}
+
+#[test]
 fn turmas_sem_comando_mostra_a_ajuda() {
     let saida = gandr().args(["turmas"]).output().unwrap();
     assert_eq!(saida.status.code(), Some(64));

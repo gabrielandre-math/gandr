@@ -206,12 +206,15 @@ fn aluno_cria_a_conta_pelo_codigo_e_entra_na_turma() {
         &s,
         "POST",
         "turma/criar-conta",
-        Some(obj(&[
-            ("codigo", &codigo),
-            ("nome", "Bruno Rocha"),
-            ("email", "bruno@aluno.br"),
-            ("senha", "senha do bruno 123"),
-        ])),
+        Some(
+            obj(&[
+                ("codigo", &codigo),
+                ("nome", "Bruno Rocha"),
+                ("email", "bruno@aluno.br"),
+                ("senha", "senha do bruno 123"),
+            ])
+            .com("aceito", true),
+        ),
     );
     assert_eq!(st, 200, "{}", j.escrever());
     assert_eq!(texto(&j, &["conta", "papel"]), "aluno");
@@ -246,12 +249,15 @@ fn aluno_cria_a_conta_pelo_codigo_e_entra_na_turma() {
         &s,
         "POST",
         "turma/criar-conta",
-        Some(obj(&[
-            ("codigo", &codigo),
-            ("nome", "Bruno Rocha"),
-            ("email", "BRUNO@aluno.br"),
-            ("senha", "outra senha qualquer"),
-        ])),
+        Some(
+            obj(&[
+                ("codigo", &codigo),
+                ("nome", "Bruno Rocha"),
+                ("email", "BRUNO@aluno.br"),
+                ("senha", "outra senha qualquer"),
+            ])
+            .com("aceito", true),
+        ),
     );
     assert_eq!(st, 409);
 
@@ -318,12 +324,15 @@ fn lista_de_alunos_convites_matricula_e_senha() {
         &s,
         "POST",
         "turma/criar-conta",
-        Some(obj(&[
-            ("codigo", &codigo),
-            ("nome", "Bruno Rocha"),
-            ("email", "bruno@aluno.br"),
-            ("senha", "senha do bruno 123"),
-        ])),
+        Some(
+            obj(&[
+                ("codigo", &codigo),
+                ("nome", "Bruno Rocha"),
+                ("email", "bruno@aluno.br"),
+                ("senha", "senha do bruno 123"),
+            ])
+            .com("aceito", true),
+        ),
     );
     assert_eq!(st, 200);
     let (st, _) = ana.pedir(
@@ -370,6 +379,7 @@ fn lista_de_alunos_convites_matricula_e_senha() {
             ("email", email),
             ("senha", "senha da carla 456"),
         ])
+        .com("aceito", true)
     };
     let (st, _) = carla.pedir(
         &s,
@@ -455,12 +465,15 @@ fn lista_de_alunos_convites_matricula_e_senha() {
         &s,
         "POST",
         "turma/criar-conta",
-        Some(obj(&[
-            ("codigo", &codigo),
-            ("nome", "Eva Prado"),
-            ("email", "eva@aluno.br"),
-            ("senha", "senha da eva 789"),
-        ])),
+        Some(
+            obj(&[
+                ("codigo", &codigo),
+                ("nome", "Eva Prado"),
+                ("email", "eva@aluno.br"),
+                ("senha", "senha da eva 789"),
+            ])
+            .com("aceito", true),
+        ),
     );
     assert_eq!(st, 200);
     let (_, t) = ana.pedir(&s, "GET", &format!("turmas/{id}"), None);
@@ -500,12 +513,15 @@ fn segundo_professor_e_chave_do_app() {
         &s,
         "POST",
         "convite/aceitar",
-        Some(obj(&[
-            ("codigo", &convite),
-            ("nome", "Caio Neves"),
-            ("email", "caio@escola.br"),
-            ("senha", "senha do caio 321"),
-        ])),
+        Some(
+            obj(&[
+                ("codigo", &convite),
+                ("nome", "Caio Neves"),
+                ("email", "caio@escola.br"),
+                ("senha", "senha do caio 321"),
+            ])
+            .com("aceito", true),
+        ),
     );
     assert_eq!(st, 200, "{}", j.escrever());
     assert_eq!(texto(&j, &["conta", "papel"]), "professor");
@@ -521,12 +537,15 @@ fn segundo_professor_e_chave_do_app() {
         &s,
         "POST",
         "turma/criar-conta",
-        Some(obj(&[
-            ("codigo", &codigo),
-            ("nome", "Bruno Rocha"),
-            ("email", "bruno@aluno.br"),
-            ("senha", "senha do bruno 123"),
-        ])),
+        Some(
+            obj(&[
+                ("codigo", &codigo),
+                ("nome", "Bruno Rocha"),
+                ("email", "bruno@aluno.br"),
+                ("senha", "senha do bruno 123"),
+            ])
+            .com("aceito", true),
+        ),
     );
     let (_, j) = ana.pedir(
         &s,

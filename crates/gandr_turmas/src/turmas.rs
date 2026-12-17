@@ -161,6 +161,13 @@ pub(crate) fn por_na_turma(
     agora: i64,
 ) -> Result<bool, String> {
     let usuario = usuario_da_conta(conta);
+    // quem ainda não tem instituição passa à da turma
+    t.execute(
+        "UPDATE conta SET instituicao = (SELECT instituicao FROM turma WHERE id = ?2)
+         WHERE id = ?1 AND instituicao IS NULL",
+        params![conta, turma],
+    )
+    .map_err(erro)?;
     let antes: Option<String> = t
         .query_row(
             "SELECT papel FROM pessoa WHERE turma = ?1 AND usuario = ?2",
@@ -221,9 +228,9 @@ impl Banco {
             let mut c = self.c();
             let t = c.transaction().map_err(erro)?;
             t.execute(
-                "INSERT INTO turma (id, plataforma, titulo, disciplina, periodo, criada)
-                 VALUES (?1, 'gandr', ?2, ?3, ?4, ?5)",
-                params![id, titulo, disciplina, periodo, agora],
+                "INSERT INTO turma (id, plataforma, titulo, disciplina, periodo, criada, instituicao)
+                 VALUES (?1, 'gandr', ?2, ?3, ?4, ?5, (SELECT instituicao FROM conta WHERE id = ?6))",
+                params![id, titulo, disciplina, periodo, agora, professor.id],
             )
             .map_err(erro)?;
             por_na_turma(
@@ -548,6 +555,9 @@ impl Banco {
                     conta.email
                 ));
             }
+        }
+        if conta.professor() && !self.professor_pode_entrar(conta.id, &turma) {
+            return Err("esta turma é de outra instituição".into());
         }
         if convite.papel != conta.papel {
             return Err(if conta.professor() {

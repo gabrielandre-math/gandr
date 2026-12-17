@@ -20,7 +20,7 @@ import {
   type TurmaDaConta,
   type TurmaDoCodigo,
 } from './api';
-import { BotaoTema, CampoSenha, Erro, SENHA_MINIMA, useEnvio } from './comum';
+import { AceiteDosTermos, BotaoTema, CampoSenha, Erro, SENHA_MINIMA, useEnvio, useServidor } from './comum';
 import { PaginaDaTurma, Fato } from './Turma';
 import { quando } from '../painel/comum';
 
@@ -160,7 +160,10 @@ function Vitrine() {
 function Entrar({ aviso, entrou }: { aviso?: string; entrou: (s: Sessao) => void }) {
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
+  const [esqueci, setEsqueci] = useState(false);
+  const servidor = useServidor();
   const { indo, erro, enviar } = useEnvio();
+  if (esqueci) return <EsqueciASenha emailInicial={email} voltar={() => setEsqueci(false)} />;
   return (
     <Fora titulo="Entrar" texto="Suas turmas, os exercícios e o painel do professor, com o e-mail e a senha da sua conta no Gandr.">
       {aviso && <p className="tm-aviso">{aviso}</p>}
@@ -171,9 +174,61 @@ function Entrar({ aviso, entrou }: { aviso?: string; entrou: (s: Sessao) => void
           {indo ? 'Entrando...' : 'Entrar'}
         </button>
       </form>
-      <p className="tm-ajuda">
-        Esqueceu a senha? Alunos pedem ao professor da turma um link de senha nova; professores, a quem cuida do servidor da faculdade. Para entrar numa turma, use o link ou o código de 6 letras que o professor passou.
-      </p>
+      {servidor?.email ? (
+        <p className="tm-ajuda">
+          <button type="button" className="tm-link-texto" onClick={() => setEsqueci(true)}>
+            Esqueci a senha
+          </button>
+          . Para entrar numa turma, use o link ou o código de 6 letras que o professor passou.
+        </p>
+      ) : (
+        <p className="tm-ajuda">
+          Esqueceu a senha? Alunos pedem ao professor da turma um link de senha nova; professores, a quem cuida do servidor da faculdade. Para entrar numa turma, use o link ou o código de 6 letras que o professor passou.
+        </p>
+      )}
+    </Fora>
+  );
+}
+
+/** Pede o link de senha nova por e-mail. A resposta é a mesma com ou sem
+ *  conta no e-mail, para a tela não dizer quem tem conta. */
+function EsqueciASenha({ emailInicial, voltar }: { emailInicial: string; voltar: () => void }) {
+  const [email, setEmail] = useState(emailInicial);
+  const [pedido, setPedido] = useState(false);
+  const { indo, erro, enviar } = useEnvio();
+  return (
+    <Fora titulo="Senha nova" texto="Diga o e-mail da conta. Mandamos para ele um link que vale 1 hora para você escolher outra senha.">
+      {pedido ? (
+        <>
+          <p className="tm-quem">
+            Se <strong>{email.trim()}</strong> tiver conta aqui, o link chega em alguns minutos. Confira também a caixa de spam.
+          </p>
+          <button type="button" className="bt bt-secundario tm-enviar" onClick={voltar}>
+            Voltar para a entrada
+          </button>
+        </>
+      ) : (
+        <form
+          onSubmit={enviar(async () => {
+            await conta('POST', 'senha/esqueci', { email });
+            setPedido(true);
+          })}
+        >
+          <label className="pn-campo">
+            <span>E-mail</span>
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" inputMode="email" required autoFocus />
+          </label>
+          <Erro texto={erro} />
+          <button type="submit" className="bt bt-primario tm-enviar" disabled={indo}>
+            {indo ? 'Pedindo...' : 'Mandar o link'}
+          </button>
+          <p className="tm-ajuda">
+            <button type="button" className="tm-link-texto" onClick={voltar}>
+              Voltar para a entrada
+            </button>
+          </p>
+        </form>
+      )}
     </Fora>
   );
 }
@@ -263,6 +318,7 @@ function AceitarConvite({ codigo, convite, eu, entrou }: { codigo: string; convi
   const [nome, setNome] = useState(convite.nome ?? '');
   const [email, setEmail] = useState(convite.email ?? '');
   const [senha, setSenha] = useState('');
+  const [aceito, setAceito] = useState(false);
   const { indo, erro, enviar } = useEnvio();
   const papel = convite.papel === 'professor' ? 'professor' : 'aluno';
   const turma = convite.turma ?? undefined;
@@ -308,8 +364,9 @@ function AceitarConvite({ codigo, convite, eu, entrou }: { codigo: string; convi
     <Fora titulo={convite.turma_titulo ?? 'Criar sua conta'} texto={texto}>
       {turma && <DuasFormas forma={forma} mudar={setForma} />}
       {forma === 'criar' ? (
-        <form onSubmit={enviar(async () => entrou(await conta<Sessao>('POST', 'convite/aceitar', { codigo, nome, email, senha }), turma))}>
+        <form onSubmit={enviar(async () => entrou(await conta<Sessao>('POST', 'convite/aceitar', { codigo, nome, email, senha, aceito }), turma))}>
           <CamposDeConta nome={nome} setNome={setNome} email={email} setEmail={setEmail} senha={senha} setSenha={setSenha} emailFixo={!!convite.email} />
+          <AceiteDosTermos aceito={aceito} mudar={setAceito} />
           <Erro texto={erro} />
           <button type="submit" className="bt bt-primario tm-enviar" disabled={indo}>
             {indo ? 'Criando...' : turma ? 'Criar a conta e entrar na turma' : 'Criar a conta'}
@@ -338,6 +395,7 @@ function EntrarPeloCodigo({ codigo, info, entrou }: { codigo: string; info: Turm
   const [nome, setNome] = useState('');
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
+  const [aceito, setAceito] = useState(false);
   const { indo, erro, enviar } = useEnvio();
   const t = info.turma;
   const entrarComSessao = async () => {
@@ -376,8 +434,9 @@ function EntrarPeloCodigo({ codigo, info, entrou }: { codigo: string; info: Turm
     <Fora titulo={t.titulo} texto={texto}>
       <DuasFormas forma={forma} mudar={setForma} />
       {forma === 'criar' ? (
-        <form onSubmit={enviar(async () => entrou(await conta<Sessao>('POST', 'turma/criar-conta', { codigo, nome, email, senha }), t.id))}>
+        <form onSubmit={enviar(async () => entrou(await conta<Sessao>('POST', 'turma/criar-conta', { codigo, nome, email, senha, aceito }), t.id))}>
           <CamposDeConta nome={nome} setNome={setNome} email={email} setEmail={setEmail} senha={senha} setSenha={setSenha} />
+          <AceiteDosTermos aceito={aceito} mudar={setAceito} />
           <Erro texto={erro} />
           <button type="submit" className="bt bt-primario tm-enviar" disabled={indo}>
             {indo ? 'Criando...' : 'Criar a conta de aluno e entrar'}
@@ -415,8 +474,13 @@ function LinkVencido({ mensagem, voltar }: { mensagem: string; voltar: () => voi
 // ----- dentro da conta --------------------------------------------------------------------
 
 function Dentro({ conta: eu, turmaInicial, saiu }: { conta: Conta; turmaInicial?: string; saiu: (aviso?: string) => void }) {
-  const [senhaAberta, setSenhaAberta] = useState(false);
+  const [aberto, setAberto] = useState<'senha' | 'dados' | null>(null);
   const [turma, setTurma] = useState<string | null>(turmaInicial ?? null);
+  const [sessao, setSessao] = useState<Sessao | null>(null);
+  useEffect(() => {
+    conta<Sessao>('GET', 'eu').then(setSessao, () => {});
+  }, []);
+  const abrirOuFechar = (q: 'senha' | 'dados') => setAberto((a) => (a === q ? null : q));
   const sair = async () => {
     try {
       await conta('POST', 'sair', {});
@@ -436,13 +500,17 @@ function Dentro({ conta: eu, turmaInicial, saiu }: { conta: Conta; turmaInicial?
           <div className="pn-titulo">
             <strong>{eu.nome}</strong>
             <span>
-              {eu.papel === 'professor' ? 'Professor' : 'Aluno'}, {eu.email}
+              {eu.papel === 'professor' ? 'Professor' : 'Aluno'}
+              {sessao?.instituicao ? `, ${sessao.instituicao}` : ''}, {eu.email}
             </span>
           </div>
         </div>
         <div className="pn-acoes">
-          <button type="button" className="bt bt-fantasma bt-p" aria-expanded={senhaAberta} onClick={() => setSenhaAberta((a) => !a)}>
+          <button type="button" className="bt bt-fantasma bt-p" aria-expanded={aberto === 'senha'} onClick={() => abrirOuFechar('senha')}>
             Trocar a senha
+          </button>
+          <button type="button" className="bt bt-fantasma bt-p" aria-expanded={aberto === 'dados'} onClick={() => abrirOuFechar('dados')}>
+            Meus dados
           </button>
           <button type="button" className="bt bt-fantasma bt-p" onClick={sair}>
             Sair
@@ -451,7 +519,11 @@ function Dentro({ conta: eu, turmaInicial, saiu }: { conta: Conta; turmaInicial?
         </div>
       </header>
       <main className="pn-conteudo tm-dentro">
-        <AnimatePresence>{senhaAberta && <TrocarSenha email={eu.email} fechar={() => setSenhaAberta(false)} />}</AnimatePresence>
+        {sessao?.termos_pendentes && <TermosNovos aceitou={() => setSessao({ ...sessao, termos_pendentes: false })} />}
+        <AnimatePresence>
+          {aberto === 'senha' && <TrocarSenha email={eu.email} fechar={() => setAberto(null)} />}
+          {aberto === 'dados' && <MeusDados eu={eu} fechar={() => setAberto(null)} saiu={saiu} />}
+        </AnimatePresence>
         <AnimatePresence mode="wait">
           <motion.div key={turma ?? 'lista'} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.16 }}>
             {turma ? (
@@ -466,6 +538,95 @@ function Dentro({ conta: eu, turmaInicial, saiu }: { conta: Conta; turmaInicial?
         </AnimatePresence>
       </main>
     </div>
+  );
+}
+
+/** Os termos mudaram desde o último aceite: a conta continua funcionando, e o
+ *  aviso fica no topo até a pessoa ler e aceitar. */
+function TermosNovos({ aceitou }: { aceitou: () => void }) {
+  const [aceito, setAceito] = useState(false);
+  const { indo, erro, enviar } = useEnvio();
+  return (
+    <section className="tm-secao-dentro tm-termos-novos">
+      <h2 className="tm-h2">Os termos de uso mudaram</h2>
+      <p className="pn-texto-2">Leia a versão nova dos termos e da política de privacidade. Suas turmas e entregas continuam como estão.</p>
+      <form
+        className="tm-form-curto"
+        onSubmit={enviar(async () => {
+          await conta('POST', 'termos/aceitar', { aceito });
+          aceitou();
+        })}
+      >
+        <AceiteDosTermos aceito={aceito} mudar={setAceito} />
+        <Erro texto={erro} />
+        <button type="submit" className="bt bt-primario" disabled={indo || !aceito}>
+          {indo ? 'Gravando...' : 'Aceitar'}
+        </button>
+      </form>
+    </section>
+  );
+}
+
+/** Baixar tudo o que o servidor guarda da conta e, para alunos, excluir a
+ *  conta com a senha. Contas de professor saem pela linha de comando. */
+function MeusDados({ eu, fechar, saiu }: { eu: Conta; fechar: () => void; saiu: (aviso?: string) => void }) {
+  const [excluir, setExcluir] = useState(false);
+  const [senha, setSenha] = useState('');
+  const [certeza, setCerteza] = useState(false);
+  const { indo, erro, enviar } = useEnvio();
+  const professor = eu.papel === 'professor';
+  return (
+    <motion.section className="tm-secao" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}>
+      <div className="tm-secao-dentro">
+        <h2 className="tm-h2">Meus dados</h2>
+        <p className="pn-texto-2 tm-explica">
+          O arquivo traz a conta, as turmas, as entregas com o código, as notas, as dicas e os acessos, em JSON. A senha não vai: o servidor guarda só um resumo dela.
+        </p>
+        <div className="tm-linha">
+          <a className="bt bt-p" href="/conta/api/dados" download="meus-dados.json">
+            Baixar meus dados
+          </a>
+          {!professor && !excluir && (
+            <button type="button" className="bt bt-p bt-perigo" onClick={() => setExcluir(true)}>
+              Excluir a conta
+            </button>
+          )}
+          <button type="button" className="bt bt-fantasma bt-p" onClick={fechar}>
+            Fechar
+          </button>
+        </div>
+        {professor && <p className="tm-dica">Contas de professor são excluídas por quem cuida do servidor, com gandr turmas conta excluir, para as turmas não ficarem sem dono.</p>}
+        {excluir && (
+          <form
+            className="tm-form-curto tm-excluir"
+            onSubmit={enviar(async () => {
+              await conta('POST', 'excluir', { senha });
+              esquecerSessao();
+              saiu('Sua conta foi excluída, com as entregas e as notas.');
+            })}
+          >
+            <p className="pn-texto-2">
+              Saem a conta de <strong>{eu.email}</strong>, as matrículas, as entregas, as notas e as respostas guardadas. Não dá para desfazer.
+            </p>
+            <input type="email" value={eu.email} autoComplete="username" readOnly hidden />
+            <CampoSenha id="excluir" rotulo="Senha da conta" valor={senha} mudar={setSenha} />
+            <label className="tm-aceite-linha">
+              <input type="checkbox" checked={certeza} onChange={(e) => setCerteza(e.target.checked)} />
+              <span>Entendo que a conta e tudo o que ela entregou somem de vez.</span>
+            </label>
+            <Erro texto={erro} />
+            <div className="tm-linha">
+              <button type="submit" className="bt bt-perigo" disabled={indo || !certeza || !senha}>
+                {indo ? 'Excluindo...' : 'Excluir de vez'}
+              </button>
+              <button type="button" className="bt bt-fantasma" onClick={() => setExcluir(false)}>
+                Cancelar
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+    </motion.section>
   );
 }
 
