@@ -9,6 +9,7 @@
 mod catalogo;
 mod fonte;
 pub mod grafemas;
+pub mod numeros;
 pub mod regex;
 mod render;
 mod sistema;

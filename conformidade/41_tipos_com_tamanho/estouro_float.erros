@@ -1,0 +1,10 @@
+erro[E3026]: estouro: 9.999999999999999e39 não cabe em float (até cerca de 3.4e38)
+ --> estouro_float.gandr:4:5
+  |
+4 | f = f * 1e5;
+  |     ^^^^^^^ o erro aconteceu aqui
+  |
+  = explicação: float é um real de 32 bits; o C# guardaria infinito em silêncio, e o Gandr para antes
+  = sugestão: use double ou real, que vão até cerca de 1.8e308
+  = saiba mais: gandr explicar E3026
+

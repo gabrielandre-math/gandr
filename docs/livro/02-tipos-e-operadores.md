@@ -218,6 +218,114 @@ erro[E3002]: divisão por zero
   = saiba mais: gandr explicar E3002
 ```
 
+### Tipos com tamanho, como em C#
+
+Quem vai seguir para C# ou Java encontra `int`, `long`, `byte`, `float` e
+`double`. O Gandr aceita esses nomes para você escrever como lá. Eles não são
+tipos novos: os inteiros continuam `inteiro` e os reais continuam `real`, só
+que com a faixa do tipo de C# conferida.
+
+| Tipo | Bits | Faixa | Guardado como |
+|---|---|---|---|
+| `byte` | 8 | 0 a 255 | `inteiro` |
+| `sbyte` | 8 | -128 a 127 | `inteiro` |
+| `short` | 16 | -32768 a 32767 | `inteiro` |
+| `ushort` | 16 | 0 a 65535 | `inteiro` |
+| `int` | 32 | -2147483648 a 2147483647 | `inteiro` |
+| `uint` | 32 | 0 a 4294967295 | `inteiro` |
+| `long` | 64 | a mesma do `inteiro` | `inteiro` |
+| `float` | 32 | até 3.4e38, cerca de 7 dígitos | `real` |
+| `double` | 64 | a mesma do `real` | `real` |
+
+```gandr
+var cor: byte = 200;
+var temperatura: float = 21.5;
+var passos: int = 1500;
+escreva(cor, temperatura, passos);
+escreva(byte.máximo, short.mínimo, int.máximo);
+```
+
+```saida
+200 21.5 1500
+255 -32768 2147483647
+```
+
+Uma constante que não cabe no tipo é erro antes de rodar, como no C#:
+
+```gandr erro
+var cor: byte = 300;
+escreva(cor);
+```
+
+```erro
+erro[E2105]: 300 não cabe em byte (0 a 255)
+ --> programa.gandr:1:17
+  |
+1 | var cor: byte = 300;
+  |                 ^^^ fora da faixa de byte
+  |
+  = explicação: byte é um inteiro de 8 bits; o C# também recusa esta constante (CS0031)
+  = sugestão: use um tipo maior, como short (ou inteiro)
+  = saiba mais: gandr explicar E2105
+
+1 erro encontrado; o programa não foi executado.
+```
+
+Um valor calculado ao rodar é conferido quando é guardado. O C# daria a volta
+na faixa em silêncio (200 + 100 num `byte` vira 44); o Gandr para e mostra o
+número que o C# guardaria:
+
+```gandr erro
+var cor: byte = 200;
+cor = cor + 100;
+escreva(cor);
+```
+
+```erro
+erro[E3026]: estouro: 300 não cabe em byte (0 a 255)
+ --> programa.gandr:2:7
+  |
+2 | cor = cor + 100;
+  |       ^^^^^^^^^ o erro aconteceu aqui
+  |
+  = explicação: byte é um inteiro de 8 bits; o Gandr para em vez de guardar um valor errado, como o C# num bloco `checked`. Sem `checked`, o C# guardaria 44 em silêncio
+  = sugestão: use um tipo maior (short, int ou inteiro) ou confira o valor antes de guardar
+  = saiba mais: gandr explicar E3026
+```
+
+A conferência vale para variáveis, parâmetros, campos, retornos e elementos de
+vetor. As contas no meio do caminho são feitas com os 64 bits do `inteiro`: só o valor
+guardado precisa caber. Um `byte` guardado num `int` não é conferido de novo,
+porque sempre cabe.
+
+O `float` do Gandr guarda o número com a precisão do `real`, mas o C# e o Java
+guardariam só cerca de 7 dígitos. Por isso um literal com casas demais dá o
+aviso W0114, que lembra o que o programa traduzido perderia:
+
+```gandr
+var pi: float = 3.14159265358979;
+escreva(pi);
+```
+
+```saida
+3.14159265358979
+```
+
+Para converter, use o nome do tipo como função. A conversão corta a fração,
+como `inteiro(...)`, e confere a faixa:
+
+```gandr
+escreva(byte(65.9), int(7.2), float(3));
+```
+
+```saida
+65 7 3.0
+```
+
+No editor, o hover de uma variável `byte` mostra a faixa, o completar depois
+de `:` lista os tipos com tamanho, e a lâmpada de uma constante fora da faixa
+troca o tipo pelo próximo maior.
+
 ## 2.3 Funções matemáticas
 
 Algumas funções de uso comum estão sempre disponíveis, e os números também
@@ -442,3 +550,4 @@ Exercícios com correção automática: `exercicios/algoritmos1/02_tipos_e_opera
 - `e`, `ou` e `não` combinam condições, com curto-circuito.
 - Conversões são explícitas: `inteiro(...)`, `real(...)`, `texto(...)`.
 - Estouro de inteiro e divisão por zero param o programa com explicação.
+- `int`, `long`, `short`, `byte`, `float` e `double` são os nomes de C#: guardam `inteiro` ou `real` e conferem a faixa do tipo.

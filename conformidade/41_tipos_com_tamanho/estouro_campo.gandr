@@ -1,0 +1,9 @@
+classe Ponto {
+    x: short = 0;
+}
+var p = novo Ponto();
+var n = 20000;
+p.x = n;
+escreva(p.x);
+p.x = n * 2;
+escreva(p.x);

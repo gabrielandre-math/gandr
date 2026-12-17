@@ -54,6 +54,11 @@ function itens(texto) {
   confere(nomes.includes('frete:'), 'argumento nomeado na chamada', nomes.slice(0, 8));
   const sob = itens('classe A {\n    falar(): texto {\n        retorna "a"\n    }\n}\nclasse B herda A {\n    ‸\n}\n').find((i) => /^falar/.test(i.label));
   confere(sob && /@sobrescreve/.test(sob.insertText || sob.textEdit?.newText || ''), 'dentro da classe filha aparece sobrescrever falar', sob);
+  const by = itens('var cor: by‸\n').find((i) => i.label === 'byte');
+  confere(by && /0 a 255/.test(JSON.stringify(by.documentation ?? '') + (by.detail ?? '')), 'depois de : o completar oferece byte com a faixa', by);
+  const hov = lsp('var cor: byte = 200;\nescreva(cor);\n', 'textDocument/hover', { position: { line: 1, character: 9 } });
+  const textoHov = JSON.stringify(hov?.resultado ?? '');
+  confere(/var cor: byte/.test(textoHov) && /0 a 255/.test(textoHov), 'o hover de uma variável byte mostra o tipo escrito e a faixa', textoHov);
 }
 
 const css = readFileSync(join(web, 'dist', 'estilo.css'), 'utf8');

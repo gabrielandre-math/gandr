@@ -1,0 +1,10 @@
+aviso[W0114]: float guarda cerca de 7 dígitos; em C#, 3.14159265358979 vira 3.1415927
+ --> float_casas.gandr:1:17
+  |
+1 | var pi: float = 3.14159265358979;
+  |                 ^^^^^^^^^^^^^^^^ em C# seria 3.1415927
+  |
+  = explicação: o Gandr guarda o float com a precisão do real, mas o programa traduzido para C# ou Java perde as últimas casas
+  = sugestão: use double (ou real) quando precisar de todas as casas
+  = saiba mais: gandr explicar W0114
+

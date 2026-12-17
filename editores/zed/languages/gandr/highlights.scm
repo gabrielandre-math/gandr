@@ -312,7 +312,8 @@
   tipo: (identificador) @type)
   (#any-of? @type
     "inteiro" "inteiroGrande" "real" "decimal" "lógico" "logico"
-    "caractere" "texto" "vetor" "dicionário" "dicionario" "conjunto"))
+    "caractere" "texto" "vetor" "dicionário" "dicionario" "conjunto"
+    "int" "long" "short" "byte" "sbyte" "ushort" "uint" "float" "double"))
 
 (campo_padrao_registro
   campo: (identificador) @property)
@@ -367,7 +368,8 @@
   (#any-of? @type
     "inteiro" "inteiroGrande" "longo" "real" "número" "numero" "decimal"
     "lógico" "logico" "caractere" "texto" "vetor" "dicionário"
-    "dicionario" "conjunto" "intervalo" "qualquer" "vazio" "nunca"))
+    "dicionario" "conjunto" "intervalo" "qualquer" "vazio" "nunca"
+    "int" "long" "short" "byte" "sbyte" "ushort" "uint" "float" "double"))
 
 (par
   chave: (identificador) @property)
@@ -407,7 +409,8 @@
   funcao: (identificador) @type)
   (#any-of? @type
     "inteiro" "real" "texto" "lógico" "logico" "caractere" "vetor"
-    "conjunto" "dicionário" "dicionario" "decimal" "inteiroGrande"))
+    "conjunto" "dicionário" "dicionario" "decimal" "inteiroGrande"
+    "int" "long" "short" "byte" "sbyte" "ushort" "uint" "float" "double"))
 
 ((chamada
   funcao: (identificador) @function)

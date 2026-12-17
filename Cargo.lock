@@ -551,6 +551,7 @@ dependencies = [
  "cranelift-module",
  "cranelift-native",
  "gandr_bytecode",
+ "gandr_diagnosticos",
  "gandr_vm",
 ]
 

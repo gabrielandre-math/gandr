@@ -216,3 +216,64 @@ fn gera_c_legivel_e_constroi() {
     assert!(erro.contains("conta.gandr:3:"), "{erro}");
     let _ = std::fs::remove_dir_all(&pasta);
 }
+
+/// Os programas que param com E3026 (estouro de `byte`, `short`, `int`,
+/// `float`...) param do mesmo jeito em C: a mesma saída até o erro, o
+/// código E3026 e o mesmo texto do estouro.
+#[test]
+fn estouro_de_tipo_com_tamanho_para_igual_em_c() {
+    let pasta =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformidade/41_tipos_com_tamanho");
+    let mut lista = Vec::new();
+    programas(&pasta, &mut lista);
+    lista.retain(|p| {
+        p.file_name()
+            .is_some_and(|n| n.to_string_lossy().starts_with("estouro_"))
+    });
+    let Some(cc) = compilador() else {
+        eprintln!("aviso: nenhum compilador de C encontrado; o teste de estouro foi pulado");
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("gandr_c_estouro_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut rodados = 0;
+    for p in &lista {
+        let nome = p.file_stem().unwrap().to_string_lossy().to_string();
+        let r = gerar_c(p, &ler_do_disco);
+        // classes ficam fora do back-end C
+        let Some(c) = r.c else { continue };
+        let arquivo_c = dir.join(format!("{nome}.c"));
+        let exe = dir.join(&nome);
+        std::fs::write(&arquivo_c, &c).unwrap();
+        let s = Command::new(&cc)
+            .args(["-std=c99", "-O0", "-w", "-o"])
+            .arg(&exe)
+            .arg(&arquivo_c)
+            .arg("-lm")
+            .output()
+            .unwrap();
+        assert!(s.status.success(), "{nome}: {}", texto(&s.stderr));
+        let saida = Command::new(&exe).output().unwrap();
+        assert_eq!(saida.status.code(), Some(2), "{nome}");
+        let esperado = ler_do_disco(&p.with_extension("saida")).unwrap_or_default();
+        assert_eq!(texto(&saida.stdout), esperado, "{nome}");
+        let erro = texto(&saida.stderr);
+        let erros_vm = ler_do_disco(&p.with_extension("erros")).unwrap_or_default();
+        let primeira_vm = erros_vm.lines().next().unwrap_or_default();
+        assert!(erro.starts_with("erro[E3026]: estouro: "), "{nome}: {erro}");
+        if !nome.contains("float") {
+            // o texto do estouro de inteiro é o mesmo da máquina
+            assert_eq!(
+                erro.lines().next().unwrap_or_default(),
+                primeira_vm,
+                "{nome}"
+            );
+        }
+        rodados += 1;
+    }
+    assert!(
+        rodados >= 6,
+        "só {rodados} programas de estouro couberam no C"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

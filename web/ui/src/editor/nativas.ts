@@ -251,6 +251,51 @@ export const NATIVAS: { nome: string; assinatura: string; doc: string }[] = [
   "doc": "Converte para decimal, o número exato de até 28 dígitos (bom para dinheiro): decimal(\"19.90\"), decimal(5), decimal(0.1). De real, usa o texto mais curto do número, então decimal(0.1) é exatamente 0.1."
  },
  {
+  "nome": "int",
+  "assinatura": "(valor: qualquer): inteiro",
+  "doc": "Converte para int, o inteiro de 32 bits do C# (-2147483648 a 2147483647): converte como inteiro(valor) e para com E3026 se o resultado não couber."
+ },
+ {
+  "nome": "long",
+  "assinatura": "(valor: qualquer): inteiro",
+  "doc": "Converte para long, o inteiro de 64 bits do C# (a mesma faixa do inteiro): o mesmo que inteiro(valor)."
+ },
+ {
+  "nome": "short",
+  "assinatura": "(valor: qualquer): inteiro",
+  "doc": "Converte para short, o inteiro de 16 bits do C# (-32768 a 32767): converte como inteiro(valor) e para com E3026 se o resultado não couber."
+ },
+ {
+  "nome": "byte",
+  "assinatura": "(valor: qualquer): inteiro",
+  "doc": "Converte para byte, o inteiro de 8 bits sem sinal do C# (0 a 255): converte como inteiro(valor) e para com E3026 se o resultado não couber."
+ },
+ {
+  "nome": "sbyte",
+  "assinatura": "(valor: qualquer): inteiro",
+  "doc": "Converte para sbyte, o inteiro de 8 bits com sinal do C# (-128 a 127): converte como inteiro(valor) e para com E3026 se o resultado não couber."
+ },
+ {
+  "nome": "ushort",
+  "assinatura": "(valor: qualquer): inteiro",
+  "doc": "Converte para ushort, o inteiro de 16 bits sem sinal do C# (0 a 65535): converte como inteiro(valor) e para com E3026 se o resultado não couber."
+ },
+ {
+  "nome": "uint",
+  "assinatura": "(valor: qualquer): inteiro",
+  "doc": "Converte para uint, o inteiro de 32 bits sem sinal do C# (0 a 4294967295): converte como inteiro(valor) e para com E3026 se o resultado não couber."
+ },
+ {
+  "nome": "float",
+  "assinatura": "(valor: qualquer): real",
+  "doc": "Converte para float, o real de 32 bits do C# (até cerca de 3.4e38): converte como real(valor) e para com E3026 se o resultado não couber."
+ },
+ {
+  "nome": "double",
+  "assinatura": "(valor: qualquer): real",
+  "doc": "Converte para double, o real de 64 bits do C# (a mesma faixa do real): o mesmo que real(valor)."
+ },
+ {
   "nome": "medir",
   "assinatura": "(bloco: função(): T): Medição",
   "doc": "Roda o bloco e conta o que ele fez: comparações, trocas, atribuições, acessos, chamadas, alocações, passos e tempo (ms). A forma `medir { ... }` é o mesmo que medir(função() { ... })."

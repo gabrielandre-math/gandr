@@ -183,6 +183,39 @@ GD_APOIO int64_t gd_real_para_inteiro(double x, const char *onde) {
     return (int64_t)x;
 }
 
+/* ----- tipos com tamanho (int, short, byte, float...) ----- */
+
+GD_APOIO int64_t gd_faixa_i(int64_t v, int64_t lo, int64_t hi, const char *tipo, const char *onde) {
+    if (v < lo || v > hi) {
+        gd_falhar("E3026", onde, "estouro: %lld não cabe em %s (%lld a %lld)", (long long)v, tipo,
+                  (long long)lo, (long long)hi);
+    }
+    return v;
+}
+
+GD_APOIO double gd_faixa_f(double v, const char *onde) {
+    if (isfinite(v) && fabs(v) > 3.4028234663852886e38) {
+        gd_falhar("E3026", onde, "estouro: %g não cabe em float (até cerca de 3.4e38)", v);
+    }
+    return v;
+}
+
+/* Confere cada elemento de um vetor (e dos vetores dentro dele). */
+GD_APOIO gd_vetor *gd_faixa_v(gd_vetor *v, int profundidade, int real, int64_t lo, int64_t hi,
+                              const char *tipo, const char *onde) {
+    int64_t k;
+    for (k = 0; k < v->n; k++) {
+        if (profundidade > 1) {
+            gd_faixa_v(v->d[k].v, profundidade - 1, real, lo, hi, tipo, onde);
+        } else if (real) {
+            gd_faixa_f(v->d[k].r, onde);
+        } else {
+            gd_faixa_i(v->d[k].i, lo, hi, tipo, onde);
+        }
+    }
+    return v;
+}
+
 /* ----- textos ----- */
 
 typedef struct {

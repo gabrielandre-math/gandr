@@ -1,0 +1,5 @@
+var v: byte[] = [10, 20];
+para (var k = 0; k < 4; k++) {
+    v.adicionar(v[k] * 5);
+    escreva(v);
+}

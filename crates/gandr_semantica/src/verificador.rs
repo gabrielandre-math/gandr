@@ -7,6 +7,7 @@
 
 use crate::nativas::{metodo_por_nome, metodos_de, Receptor, ESPACOS, METODOS, NATIVAS};
 use crate::tipos::Tipo;
+use gandr_diagnosticos::numeros::{Faixa, Largura};
 use gandr_diagnosticos::{mais_parecido, sem_acentos, Diagnostico, Span};
 use gandr_sintaxe::ast::*;
 use std::cell::OnceCell;
@@ -20,6 +21,7 @@ mod desestruturacao;
 mod ensino;
 mod exatos;
 mod externo;
+mod faixas;
 mod laco_valor;
 mod modulos;
 mod padroes;
@@ -58,6 +60,9 @@ pub struct ParamSig {
     pub nome: String,
     pub tipo: Tipo,
     pub opcional: bool,
+    /// Faixa do tipo com tamanho do parâmetro (`b: byte`), para conferir
+    /// as constantes passadas como argumento.
+    pub faixa: Option<Faixa>,
 }
 
 #[derive(Debug, Clone)]
@@ -127,6 +132,10 @@ pub struct Contexto {
     /// projeto inteiro), para `ajuda(Pilha)` mostrar a documentação de uma
     /// classe importada.
     pub docs_modulos: Vec<gandr_sintaxe::ast::Documentacao>,
+    /// Globais declaradas com um tipo de tamanho (`int`, `byte`...), pela global.
+    pub faixas_global: HashMap<u32, Faixa>,
+    /// Campos declarados com um tipo de tamanho: (classe dona, nome do campo).
+    pub faixas_campo: HashMap<(u32, String), Faixa>,
 }
 
 #[derive(Debug, Default)]
@@ -190,6 +199,19 @@ pub struct Analise {
     /// Nome interno de cada método declarado que é uma versão extra de uma
     /// sobrecarga, pelo id da função.
     pub metodos_internos: HashMap<Id, String>,
+    /// Declarações (variáveis, parâmetros e campos) com um tipo de tamanho
+    /// (`int`, `byte`, `float`...), pelo id da declaração.
+    pub faixas_decl: HashMap<Id, Faixa>,
+    /// Valores que a máquina confere antes de guardar num lugar com tamanho,
+    /// pelo id da expressão do valor.
+    pub faixas_valor: HashMap<Id, Faixa>,
+    /// Alvos de `x += v`, `x++` e de tuplas com tamanho: a máquina confere o
+    /// valor novo antes de guardar, pelo id do alvo.
+    pub faixas_alvo: HashMap<Id, Faixa>,
+    /// Campo com tamanho lido ou alterado, pelo id da expressão `obj.campo`.
+    pub faixas_membro: HashMap<Id, Faixa>,
+    /// Tipo de retorno com tamanho, pelo id da função.
+    pub faixas_retorno: HashMap<Id, Faixa>,
     /// Métodos de extensão declarados: global da função, pelo id da função.
     pub extensoes: HashMap<Id, u32>,
     /// Chamadas de métodos de extensão: global da função, pelo id da chamada.
@@ -228,6 +250,8 @@ impl Contexto {
             modulo_atual: String::new(),
             anotacoes: HashMap::new(),
             docs_modulos: Vec::new(),
+            faixas_global: HashMap::new(),
+            faixas_campo: HashMap::new(),
         };
         ctx.registrar_erros();
         ctx.nativas.resize_with(NATIVAS.len(), OnceCell::new);
@@ -288,6 +312,7 @@ fn ler_assinatura(texto: &str, variadico: Option<usize>) -> Assinatura {
                 nome: p.decl.nome.clone(),
                 tipo: tipo_fixo(p.tipo.as_ref().expect("parâmetro nativo sem tipo")),
                 opcional: p.padrao.is_some(),
+                faixa: None,
             })
             .collect(),
         retorno: f.retorno.as_ref().map(tipo_fixo).unwrap_or(Tipo::Vazio),
@@ -353,6 +378,8 @@ fn tipo_primitivo(nome: &str) -> Option<Tipo> {
         "nunca" => Tipo::Nunca,
         "inteiroGrande" | "longo" => Tipo::Grande,
         "decimal" => Tipo::Decimal,
+        "int" | "long" | "short" | "byte" | "sbyte" | "ushort" | "uint" => Tipo::Inteiro,
+        "float" | "double" => Tipo::Real,
         _ => return None,
     })
 }
@@ -423,6 +450,8 @@ struct Local {
 
 struct CtxFuncao {
     retorno: Tipo,
+    /// Tipo de retorno escrito com tamanho (`int`, `byte`...).
+    faixa_retorno: Option<Faixa>,
     declarado: bool,
     teve_retorno: bool,
     decl: Option<Id>,
@@ -760,6 +789,7 @@ impl<'c> Verificador<'c> {
                     nome: p.nome.clone(),
                     tipo: self.instanciar(&p.tipo, ligados),
                     opcional: p.opcional,
+                    faixa: p.faixa,
                 })
                 .collect(),
             retorno: self.instanciar(&s.retorno, ligados),
@@ -1056,6 +1086,15 @@ impl<'c> Verificador<'c> {
                             "dicionário",
                             "inteiroGrande",
                             "decimal",
+                            "int",
+                            "long",
+                            "short",
+                            "byte",
+                            "sbyte",
+                            "ushort",
+                            "uint",
+                            "float",
+                            "double",
                         ];
                         let mut d =
                             Diagnostico::erro("E2013", format!("tipo desconhecido `{nome}`"))
@@ -1064,16 +1103,9 @@ impl<'c> Verificador<'c> {
                             d = d.sugerindo(format!("você quis dizer `{s}`?"));
                         } else if matches!(
                             base.as_str(),
-                            "int"
-                                | "integer"
-                                | "float"
-                                | "double"
-                                | "string"
-                                | "bool"
-                                | "boolean"
-                                | "char"
+                            "integer" | "string" | "bool" | "boolean" | "char" | "ulong"
                         ) {
-                            d = d.explicando("os tipos do Gandr têm nomes em português: inteiro, real, texto, lógico, caractere");
+                            d = d.explicando("os tipos do Gandr têm nomes em português: inteiro, real, texto, lógico, caractere; dos nomes do C#, só os numéricos com tamanho existem como apelidos (int, long, short, byte, sbyte, ushort, uint, float e double)");
                         }
                         self.erro(d);
                         Tipo::Erro
@@ -1223,6 +1255,11 @@ impl<'c> Verificador<'c> {
             InstrK::Incremento { alvo, .. } => {
                 let t = self.alvo_atribuicao(alvo);
                 let t = self.res(&t);
+                if let Some(f) = self.faixa_de_expr(alvo) {
+                    if f.largura.confere() {
+                        self.a.faixas_alvo.insert(alvo.id, f);
+                    }
+                }
                 if !t.eh_numerico() && !t.eh_aberto() && !exatos::eh_exato(&t) {
                     let d = Diagnostico::erro(
                         "E2001",
@@ -1639,6 +1676,7 @@ impl<'c> Verificador<'c> {
         span: Span,
     ) {
         let mut t_anot = anotacao.map(|t| self.tipo_de_ast(t));
+        let faixa = anotacao.and_then(faixas::faixa_de_ast);
         if let (Some(Tipo::Nunca), Some(a)) = (&t_anot, anotacao) {
             self.erro_nunca_fora_do_retorno(a.span());
             t_anot = Some(Tipo::Erro);
@@ -1656,6 +1694,9 @@ impl<'c> Verificador<'c> {
                     self.erro(d);
                 } else {
                     self.coagir(e, &v, &a);
+                    if let Some(f) = faixa {
+                        self.conferir_faixa(e, f);
+                    }
                 }
                 a
             }
@@ -1684,6 +1725,9 @@ impl<'c> Verificador<'c> {
             }
         };
         self.declarar_alvo(alvo, tipo, constante, false);
+        if let Alvo::Nome(d) = alvo {
+            self.registrar_faixa(d, faixa);
+        }
     }
 
     fn sugestao_conversao(&self, d: Diagnostico, de: &Tipo, para: &Tipo) -> Diagnostico {
@@ -1812,6 +1856,7 @@ impl<'c> Verificador<'c> {
             } => {
                 let t = self.alvo_membro(objeto, nome, *span_nome);
                 self.a.tipos.insert(alvo.id, t.clone());
+                self.notar_faixa_membro(alvo, objeto, nome);
                 t
             }
             _ => Tipo::Erro,
@@ -1847,6 +1892,22 @@ impl<'c> Verificador<'c> {
             self.erro(d);
         } else if op.is_none() {
             self.coagir(valor, &tv, &ta);
+            if let Some(f) = self.faixa_de_expr(alvo) {
+                self.conferir_faixa(valor, f);
+            }
+        } else if let Some(f) = self.faixa_de_expr(alvo) {
+            if f.largura.confere() {
+                self.a.faixas_alvo.insert(alvo.id, f);
+            }
+        }
+        if let ExprK::Tupla(alvos) = &alvo.tipo {
+            for a in alvos {
+                if let Some(f) = self.faixa_de_expr(a) {
+                    if f.largura.confere() {
+                        self.a.faixas_alvo.insert(a.id, f);
+                    }
+                }
+            }
         }
     }
 
@@ -1877,6 +1938,9 @@ impl<'c> Verificador<'c> {
         let tv = self.valor(valor, Some(&ta));
         if self.atribuivel(&tv, &dentro) {
             self.coagir(valor, &tv, &dentro);
+            if let Some(f) = self.faixa_de_expr(alvo) {
+                self.conferir_faixa(valor, f);
+            }
         } else if !self.atribuivel(&tv, &ta) {
             let rv = self.res(&tv);
             let mut d = Diagnostico::erro("E2003", "tipo incompatível na atribuição")
@@ -1952,6 +2016,7 @@ impl<'c> Verificador<'c> {
                             self.erro(d);
                         } else {
                             self.coagir(v, &tv, &retorno);
+                            self.conferir_faixa_retorno(v);
                         }
                     } else if let Some(u) = self.unir(&retorno, &tv) {
                         // o tipo inferido se alarga (inteiro com real vira real)
@@ -2030,6 +2095,7 @@ impl<'c> Verificador<'c> {
                         nome: "isto".into(),
                         tipo: t.clone(),
                         opcional: false,
+                        faixa: None,
                     });
                     continue;
                 }
@@ -2038,6 +2104,7 @@ impl<'c> Verificador<'c> {
                         nome: "isto".into(),
                         tipo: self.ctx.tipo_objeto(c),
                         opcional: false,
+                        faixa: None,
                     });
                     continue;
                 }
@@ -2076,6 +2143,7 @@ impl<'c> Verificador<'c> {
                 nome: p.decl.nome.clone(),
                 tipo,
                 opcional: p.padrao.is_some(),
+                faixa: p.tipo.as_ref().and_then(faixas::faixa_de_ast),
             });
         }
         let retorno = match &f.retorno {
@@ -2124,6 +2192,11 @@ impl<'c> Verificador<'c> {
             nome: p.decl.nome.clone(),
             tipo: elemento,
             opcional: true,
+            faixa: p
+                .tipo
+                .as_ref()
+                .and_then(faixas::faixa_de_ast)
+                .and_then(|f| f.dentro()),
         }
     }
 
@@ -2154,12 +2227,20 @@ impl<'c> Verificador<'c> {
                     self.erro(d);
                 } else {
                     self.coagir(padrao, &t, &ps.tipo);
+                    if let Some(f) = p.tipo.as_ref().and_then(faixas::faixa_de_ast) {
+                        self.conferir_constantes(padrao, f);
+                    }
                 }
             }
         }
         let declarado = f.retorno.is_some();
+        let faixa_retorno = f.retorno.as_ref().and_then(faixas::faixa_de_ast);
+        if let Some(fr) = faixa_retorno {
+            self.a.faixas_retorno.insert(f.id, fr);
+        }
         self.funcoes.push(CtxFuncao {
             retorno: sig.retorno.clone(),
+            faixa_retorno,
             declarado,
             teve_retorno: false,
             decl: f.nome.as_ref().map(|d| d.id),
@@ -2181,6 +2262,7 @@ impl<'c> Verificador<'c> {
                 ps.tipo.clone()
             };
             self.declarar(&p.decl, t, false, false, true, None);
+            self.registrar_faixa(&p.decl, p.tipo.as_ref().and_then(faixas::faixa_de_ast));
         }
         match &f.corpo {
             CorpoFuncao::Bloco(b) => {
@@ -2218,6 +2300,7 @@ impl<'c> Verificador<'c> {
                     self.erro(d);
                 } else {
                     self.coagir(e, &t, &sig.retorno);
+                    self.conferir_faixa_retorno(e);
                 }
             }
         }
@@ -2588,6 +2671,7 @@ impl<'c> Verificador<'c> {
                     return Tipo::Qualquer;
                 }
                 if let Some(t) = self.membro_poo(&to, objeto, nome, *span_nome) {
+                    self.notar_faixa_membro(e, objeto, nome);
                     return t;
                 }
                 if let (Tipo::Tupla(v), Some(i)) = (&to, gandr_diagnosticos::ordinal(nome)) {
@@ -3314,6 +3398,7 @@ impl<'c> Verificador<'c> {
                             nome: format!("#{i}"),
                             tipo: t.clone(),
                             opcional: false,
+                            faixa: None,
                         })
                         .collect(),
                     retorno: *ret,
@@ -3489,12 +3574,30 @@ impl<'c> Verificador<'c> {
                 }
                 return r;
             }
-            "inteiro" | "real" | "texto" | "inteiroGrande" | "longo" | "decimal" => {
+            "inteiro" | "real" | "texto" | "inteiroGrande" | "longo" | "decimal" | "int"
+            | "long" | "short" | "byte" | "sbyte" | "ushort" | "uint" | "float" | "double" => {
                 let r = self.verificar_args(e, &inst, args, nome);
+                // `byte(300)`: a constante não cabe, como o CS0221 do C#.
+                if let (Some(l), Some(a)) = (Largura::do_nome(nome), args.first()) {
+                    if l.confere() {
+                        self.conferir_constantes(
+                            &a.valor,
+                            Faixa {
+                                largura: l,
+                                profundidade: 0,
+                            },
+                        );
+                    }
+                }
+                let nome_base = match Largura::do_nome(nome) {
+                    Some(l) if l.eh_real() => "real",
+                    Some(_) => "inteiro",
+                    None => nome,
+                };
                 if let Some(a) = args.first() {
                     let t = self.a.tipos.get(&a.valor.id).cloned().unwrap_or(Tipo::Erro);
                     let t = self.res(&t);
-                    let aceita = match nome {
+                    let aceita = match nome_base {
                         "texto" => true,
                         "inteiro" => matches!(
                             t,
@@ -3636,6 +3739,9 @@ impl<'c> Verificador<'c> {
         let inst = self.instanciar_sig(&sig, &mut ligados);
         let nome_completo = format!("{}.{}", rec.nome(), METODOS[idx].nome);
         let r = self.verificar_args(e, &inst, args, &nome_completo);
+        if rec == Receptor::Vetor {
+            self.conferir_faixa_metodo(objeto, METODOS[idx].nome, args);
+        }
         if rec == Receptor::Dicionario && METODOS[idx].nome == "obter" && args.len() == 2 {
             // com valor para chave ausente, o resultado nunca é nulo
             if let Tipo::Opcional(t) = self.res(&r) {
@@ -3761,14 +3867,21 @@ impl<'c> Verificador<'c> {
                     let lambda = matches!(args[*i].valor.tipo, ExprK::Lambda(_));
                     if lambda == rodada {
                         self.argumento(&args[*i].valor, &p.tipo, &p.nome, nome_funcao);
+                        if let Some(f) = p.faixa {
+                            self.conferir_constantes(&args[*i].valor, f);
+                        }
                     }
                 }
             }
         }
         if let Some(v) = sig.variadico {
             let tipo = sig.params[v].tipo.clone();
+            let faixa = sig.params[v].faixa;
             for i in &extras {
                 self.argumento(&args[*i].valor, &tipo, &sig.params[v].nome, nome_funcao);
+                if let Some(f) = faixa {
+                    self.conferir_constantes(&args[*i].valor, f);
+                }
             }
         }
         // faltando
