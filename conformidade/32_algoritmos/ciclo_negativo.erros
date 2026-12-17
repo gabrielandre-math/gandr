@@ -1,7 +1,7 @@
 erro[E3081]: ErroDeEstrutura: o grafo tem um ciclo de peso negativo alcançável a partir de 1
   --> ciclo_negativo.gandr:10:9
    |
-10 | escreva(bellmanFord(g, 1))
+10 | escreva(bellmanFord(g, 1));
    |         ^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
    |
    = pilha de chamadas (a mais recente primeiro):

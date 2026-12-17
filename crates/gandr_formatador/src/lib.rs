@@ -19,7 +19,7 @@
 //!
 //! ```
 //! let saida = gandr_formatador::formatar("se x>1{escreva( x )}").unwrap();
-//! assert_eq!(saida, "se x > 1 { escreva(x) }\n");
+//! assert_eq!(saida, "se x > 1 { escreva(x); }\n");
 //! ```
 
 mod disposicao;
@@ -129,6 +129,9 @@ pub(crate) fn formatar_interno(
     texto: &str,
     opcoes: &Opcoes,
 ) -> Result<Resultado, Vec<Diagnostico>> {
+    // código de antes do `;` obrigatório sai com o `;` no fim das instruções
+    let migrado = gandr_sintaxe::com_pontos_e_virgulas(texto);
+    let texto = migrado.as_str();
     let (analise, cst) = gandr_sintaxe::analisar_com_cst(texto);
     if analise.diagnosticos.iter().any(|d| d.eh_erro()) {
         return Err(analise.diagnosticos);

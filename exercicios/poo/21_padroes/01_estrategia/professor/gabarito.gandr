@@ -1,45 +1,45 @@
 interface Frete {
-    custo(peso: real): real
+    custo(peso: real): real;
 }
 
 classe Econômico implementa Frete {
     custo(peso: real): real {
-        retorna 2 * peso
+        retorna 2 * peso;
     }
 }
 
 classe Expresso implementa Frete {
     custo(peso: real): real {
-        retorna 10 + 3 * peso
+        retorna 10 + 3 * peso;
     }
 }
 
 classe Retirada implementa Frete {
     custo(peso: real): real {
-        retorna 0.0
+        retorna 0.0;
     }
 }
 
 classe Pedido {
-    frete: Frete
+    frete: Frete;
 
     construtor(frete: Frete) {
-        isto.frete = frete
+        isto.frete = frete;
     }
 
     total(valor: real, peso: real): real {
-        retorna valor + isto.frete.custo(peso)
+        retorna valor + isto.frete.custo(peso);
     }
 }
 
-var n = leia.inteiro()
+var n = leia.inteiro();
 para i de 1 até n {
-    var p = leia().dividir(" ")
-    var f: Frete = novo Retirada()
+    var p = leia().dividir(" ");
+    var f: Frete = novo Retirada();
     se p[0] == "econômico" {
-        f = novo Econômico()
+        f = novo Econômico();
     } senão se p[0] == "expresso" {
-        f = novo Expresso()
+        f = novo Expresso();
     }
-    escreva("${novo Pedido(f).total(real(p[1]), real(p[2])):.2}")
+    escreva("${novo Pedido(f).total(real(p[1]), real(p[2])):.2}");
 }

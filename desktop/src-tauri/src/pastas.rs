@@ -276,7 +276,7 @@ mod testes {
         fs::create_dir_all(raiz.join("modelos")).unwrap();
         fs::create_dir_all(raiz.join(".git")).unwrap();
         fs::create_dir_all(raiz.join("target")).unwrap();
-        fs::write(raiz.join("main.gandr"), "escreva(1)\r\n").unwrap();
+        fs::write(raiz.join("main.gandr"), "escreva(1);\r\n").unwrap();
         fs::write(raiz.join("modelos/conta.gandr"), "classe Conta {}\n").unwrap();
         fs::write(raiz.join("velho.alg"), "algoritmo \"a\"\n").unwrap();
         fs::write(raiz.join(".git/config"), "x").unwrap();
@@ -286,7 +286,7 @@ mod testes {
         let p = ler_pasta(&raiz).unwrap();
         let nomes: Vec<_> = p.arquivos.iter().map(|a| a.caminho.as_str()).collect();
         assert_eq!(nomes, ["main.gandr", "modelos/conta.gandr", "velho.alg"]);
-        assert_eq!(p.arquivos[0].texto, "escreva(1)\n");
+        assert_eq!(p.arquivos[0].texto, "escreva(1);\n");
         assert_eq!(p.ignorados, 1);
         let _ = fs::remove_dir_all(&raiz);
     }

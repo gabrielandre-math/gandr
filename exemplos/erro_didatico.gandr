@@ -1,8 +1,8 @@
 // Este programa tem um erro de propósito. Rode `gandr verificar` nele
 // para ver como o Gandr explica o problema e sugere a correção.
 
-var total = 0
+var total = 0;
 para i de 1 até 5 {
-    totl += i
+    totl += i;
 }
-escreva(total)
+escreva(total);

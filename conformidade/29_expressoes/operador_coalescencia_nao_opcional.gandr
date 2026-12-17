@@ -1,4 +1,4 @@
-var total = 10
-total ??= 5
-var nomes = ["a"]
-nomes &= 1
+var total = 10;
+total ??= 5;
+var nomes = ["a"];
+nomes &= 1;

@@ -510,8 +510,8 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   iaNivel: 'medio',
   iaAvisados: [],
   trechos: [
-    { gatilho: 'leia', corpo: 'var ${1:nome} = leia("${2:Digite}: ")\n$0', descricao: 'ler um valor' },
-    { gatilho: 'esc', corpo: 'escreva(${1:valor})$0', descricao: 'escrever na saída' },
+    { gatilho: 'leia', corpo: 'var ${1:nome} = leia("${2:Digite}: ");\n$0', descricao: 'ler um valor' },
+    { gatilho: 'esc', corpo: 'escreva(${1:valor});$0', descricao: 'escrever na saída' },
   ],
 };
 

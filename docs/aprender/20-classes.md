@@ -11,27 +11,27 @@ com esse molde, com os seus próprios valores.
 
 ```gandr diagrama=classes
 classe Retângulo {
-    largura: real
-    altura: real
+    largura: real;
+    altura: real;
 
     construtor(largura: real, altura: real) {
-        isto.largura = largura
-        isto.altura = altura
+        isto.largura = largura;
+        isto.altura = altura;
     }
 
     área(): real {
-        retorna isto.largura * isto.altura
+        retorna isto.largura * isto.altura;
     }
 
     perímetro(): real {
-        retorna 2 * (isto.largura + isto.altura)
+        retorna 2 * (isto.largura + isto.altura);
     }
 }
 
-var r = novo Retângulo(3, 4)
-var q = novo Retângulo(5, 5)
-escreva(r.área(), r.perímetro())
-escreva(q.área(), q.largura)
+var r = novo Retângulo(3, 4);
+var q = novo Retângulo(5, 5);
+escreva(r.área(), r.perímetro());
+escreva(q.área(), q.largura);
 ```
 
 ```saida
@@ -48,23 +48,23 @@ Um campo pode nascer com valor. Aí a classe nem precisa de construtor.
 
 ```gandr
 classe Contador {
-    valor: inteiro = 0
+    valor: inteiro = 0;
 
     incrementar() {
-        isto.valor += 1
+        isto.valor += 1;
     }
 
     zerar() {
-        isto.valor = 0
+        isto.valor = 0;
     }
 }
 
-var c = novo Contador()
-c.incrementar()
-c.incrementar()
-escreva(c.valor)
-c.zerar()
-escreva(c.valor)
+var c = novo Contador();
+c.incrementar();
+c.incrementar();
+escreva(c.valor);
+c.zerar();
+escreva(c.valor);
 ```
 
 ```saida
@@ -79,41 +79,41 @@ compras tem itens; cada item sabe o próprio subtotal.
 
 ```gandr diagrama=classes
 classe Item {
-    nome: texto
-    preço: real
-    quantidade: inteiro
+    nome: texto;
+    preço: real;
+    quantidade: inteiro;
 
     construtor(nome: texto, preço: real, quantidade: inteiro) {
-        isto.nome = nome
-        isto.preço = preço
-        isto.quantidade = quantidade
+        isto.nome = nome;
+        isto.preço = preço;
+        isto.quantidade = quantidade;
     }
 
     subtotal(): real {
-        retorna isto.preço * isto.quantidade
+        retorna isto.preço * isto.quantidade;
     }
 }
 
 classe Carrinho {
-    itens: Item[] = []
+    itens: Item[] = [];
 
     adicionar(item: Item) {
-        isto.itens.adicionar(item)
+        isto.itens.adicionar(item);
     }
 
     total(): real {
-        var soma = 0.0
+        var soma = 0.0;
         para cada item em isto.itens {
-            soma += item.subtotal()
+            soma += item.subtotal();
         }
-        retorna soma
+        retorna soma;
     }
 }
 
-var carrinho = novo Carrinho()
-carrinho.adicionar(novo Item("caderno", 12.5, 3))
-carrinho.adicionar(novo Item("caneta", 2.0, 10))
-escreva("Total: R$ ${carrinho.total():.2}")
+var carrinho = novo Carrinho();
+carrinho.adicionar(novo Item("caderno", 12.5, 3));
+carrinho.adicionar(novo Item("caneta", 2.0, 10));
+escreva("Total: R$ ${carrinho.total():.2}");
 ```
 
 ```saida
@@ -127,14 +127,14 @@ variáveis apontam para o mesmo objeto, e `==` compara se é o mesmo objeto.
 
 ```gandr diagrama=memoria
 classe Caixa {
-    conteúdo: texto = "vazia"
+    conteúdo: texto = "vazia";
 }
 
-var a = novo Caixa()
-var b = a
-b.conteúdo = "livros"
-var c = novo Caixa()
-escreva(a.conteúdo, a == b, a == c)
+var a = novo Caixa();
+var b = a;
+b.conteúdo = "livros";
+var c = novo Caixa();
+escreva(a.conteúdo, a == b, a == c);
 ```
 
 ```saida
@@ -147,22 +147,22 @@ Um campo escrito errado é apontado antes de rodar, com sugestão:
 
 ```gandr erro
 classe Conta {
-    saldo: real = 0
+    saldo: real = 0;
 
     depositar(valor: real) {
-        isto.sado += valor
+        isto.sado += valor;
     }
 }
 
-var c = novo Conta()
-c.depositar(10)
+var c = novo Conta();
+c.depositar(10);
 ```
 
 ```erro
 erro[E2009]: `Conta` não tem o campo `sado`
  --> programa.gandr:5:14
   |
-5 |         isto.sado += valor
+5 |         isto.sado += valor;
   |              ^^^^ campo desconhecido
   |
   = sugestão: você quis dizer `saldo`?
@@ -175,18 +175,18 @@ Esquecer o `novo` faz o nome da classe ser usado como função:
 
 ```gandr erro
 classe Ponto {
-    x: real = 0
+    x: real = 0;
 }
 
-var p = Ponto()
-escreva(p.x)
+var p = Ponto();
+escreva(p.x);
 ```
 
 ```erro
 erro[E2035]: objetos de `Ponto` são criados com `novo`
  --> programa.gandr:5:9
   |
-5 | var p = Ponto()
+5 | var p = Ponto();
   |         ^^^^^ criação inválida
   |
   = sugestão: escreva `novo Ponto(...)`

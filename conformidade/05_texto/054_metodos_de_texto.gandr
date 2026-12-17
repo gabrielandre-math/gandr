@@ -1,10 +1,10 @@
-var s = "  Olá, Mundo!  "
-escreva("[" + s.aparar() + "]")
-var t = s.aparar()
-escreva(t.maiúsculo(), t.minúsculo())
-escreva(t.contém("Mundo"), t.começaCom("Olá"), t.terminaCom("?"))
-escreva(t.substituir("Mundo", "Gandr"))
-escreva(t.fatiar(0, 3), t.fatiar(5))
-escreva(t.inverter())
-escreva(t.encontrar("Mundo"), t.encontrar("xyz"))
-escreva("banana".contar("a"), "a-b-c".dividir("-"), "um dois  três".dividir())
+var s = "  Olá, Mundo!  ";
+escreva("[" + s.aparar() + "]");
+var t = s.aparar();
+escreva(t.maiúsculo(), t.minúsculo());
+escreva(t.contém("Mundo"), t.começaCom("Olá"), t.terminaCom("?"));
+escreva(t.substituir("Mundo", "Gandr"));
+escreva(t.fatiar(0, 3), t.fatiar(5));
+escreva(t.inverter());
+escreva(t.encontrar("Mundo"), t.encontrar("xyz"));
+escreva("banana".contar("a"), "a-b-c".dividir("-"), "um dois  três".dividir());

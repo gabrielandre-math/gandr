@@ -22,26 +22,26 @@ fn pasta_com(nome: &str, arquivos: &[(&str, &str)]) -> PathBuf {
     p
 }
 
-const COM_FALHAS: &str = r#"importar { teste, grupo, afirmar } de testes
+const COM_FALHAS: &str = r#"importar { teste, grupo, afirmar } de testes;
 
-teste("passa", função() { afirmar.igual(1 + 1, 2) })
+teste("passa", função() { afirmar.igual(1 + 1, 2); });
 
 grupo("vetores", função() {
     teste("estrutural", função() {
-        escreva("olhando o vetor")
-        afirmar.igual([1, 2, 3], [1, 2, 5])
-    })
-    teste.pular("depois", função() { afirmar.erro("não roda") })
-})
+        escreva("olhando o vetor");
+        afirmar.igual([1, 2, 3], [1, 2, 5]);
+    });
+    teste.pular("depois", função() { afirmar.erro("não roda"); });
+});
 
 teste("laço infinito", função() {
-    var i = 0
-    enquanto i < 1 { i = i * 1 }
-})
+    var i = 0;
+    enquanto i < 1 { i = i * 1; }
+});
 
 @teste
 função anotada() {
-    afirmar.falso(verdadeiro, "com mensagem")
+    afirmar.falso(verdadeiro, "com mensagem");
 }
 "#;
 
@@ -166,7 +166,7 @@ fn arquivo_que_nao_compila() {
         "erro",
         &[(
             "b.teste.gandr",
-            "importar { teste } de testes\nteste(\"x\", função() { var a: inteiro = \"t\" })\n",
+            "importar { teste } de testes;\nteste(\"x\", função() { var a: inteiro = \"t\"; });\n",
         )],
     );
     let r = testes::testar_arquivo(&p.join("b.teste.gandr"), &OpcoesTestes::default(), None);
@@ -183,11 +183,11 @@ fn cobertura_por_linha_e_lcov() {
         &[
             (
                 "conta.gandr",
-                "exportar função sinal(n: inteiro): texto {\n    se n > 0 {\n        retorna \"positivo\"\n    }\n    retorna \"outro\"\n}\n",
+                "exportar função sinal(n: inteiro): texto {\n    se n > 0 {\n        retorna \"positivo\";\n    }\n    retorna \"outro\";\n}\n",
             ),
             (
                 "conta.teste.gandr",
-                "importar { teste, afirmar } de testes\nimportar { sinal } de \"conta\"\nteste(\"positivo\", função() { afirmar.igual(sinal(3), \"positivo\") })\n",
+                "importar { teste, afirmar } de testes;\nimportar { sinal } de \"conta\";\nteste(\"positivo\", função() { afirmar.igual(sinal(3), \"positivo\"); });\n",
             ),
         ],
     );
@@ -250,7 +250,7 @@ fn comando_testar_codigo_de_saida() {
     let _ = std::fs::remove_dir_all(&p);
 }
 
-const COM_EXEMPLOS: &str = r#"escreva("carregando")
+const COM_EXEMPLOS: &str = r#"escreva("carregando");
 
 /// Dobra um número.
 /// @exemplo
@@ -260,7 +260,7 @@ const COM_EXEMPLOS: &str = r#"escreva("carregando")
 /// escreva(dobro(-1))
 /// => -3
 função dobro(n: inteiro): inteiro {
-    retorna n * 2
+    retorna n * 2;
 }
 
 /**
@@ -272,13 +272,13 @@ função dobro(n: inteiro): inteiro {
  * => 3
  * => fim
  */
-registro Ponto { x: inteiro, y: inteiro }
+registro Ponto { x: inteiro, y: inteiro; }
 
 /// Divide sem cuidado.
 /// @exemplo
 /// dividir(1.0, 0.0)
 função dividir(a: real, b: real): real {
-    retorna a / b
+    retorna a / b;
 }
 "#;
 
@@ -288,8 +288,11 @@ fn exemplos_da_documentacao() {
         "doctest",
         &[
             ("lib.gandr", COM_EXEMPLOS),
-            ("sem.gandr", "escreva(1)\n"),
-            ("a.teste.gandr", "/// @exemplo\n/// escreva(1)\nvar x = 1\n"),
+            ("sem.gandr", "escreva(1);\n"),
+            (
+                "a.teste.gandr",
+                "/// @exemplo\n/// escreva(1)\nvar x = 1;\n",
+            ),
         ],
     );
     let achados = gandr_cli::doctest::achar_arquivos(&[p.to_string_lossy().to_string()]);
@@ -347,7 +350,7 @@ fn exemplos_da_documentacao() {
         "doctest-erro",
         &[(
             "x.gandr",
-            "/// @exemplo\n/// escreva(1)\nvar x: inteiro = \"a\"\n",
+            "/// @exemplo\n/// escreva(1)\nvar x: inteiro = \"a\";\n",
         )],
     );
     let r = gandr_cli::doctest::testar_arquivo(&q.join("x.gandr"), &OpcoesTestes::default());
@@ -358,23 +361,23 @@ fn exemplos_da_documentacao() {
 #[test]
 fn limite_de_tempo() {
     let fonte = r#"função contar(n: inteiro): inteiro {
-    var s = 0
+    var s = 0;
     para i de 1 até n {
-        s += i % 7
+        s += i % 7;
     }
-    retorna s
+    retorna s;
 }
 
 @teste
 @limiteTempo("10s")
 função folgado() {
-    afirmar.igual(contar(10), 27)
+    afirmar.igual(contar(10), 27);
 }
 
 @teste
 @limiteTempo("1ms")
 função apertado() {
-    afirmar.verdadeiro(contar(200000) > 0)
+    afirmar.verdadeiro(contar(200000) > 0);
 }
 "#;
     let p = pasta_com("limite", &[("a.teste.gandr", fonte)]);

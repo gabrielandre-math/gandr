@@ -1,7 +1,7 @@
 erro[E3002]: divisão por zero
  --> 086_divisao_por_zero.gandr:4:9
   |
-4 | escreva(a / b)
+4 | escreva(a / b);
   |         ^^^^^ o erro aconteceu aqui
   |
   = sugestão: confira se o divisor é diferente de zero antes de dividir

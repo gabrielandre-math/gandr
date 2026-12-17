@@ -102,21 +102,21 @@ Gandr:
 ```gandr
 #nível poo
 classe Ponto {
-    x: inteiro
-    y: inteiro
-    construtor(x: inteiro, y: inteiro) { isto.x = x; isto.y = y }
-    operador +(o: Ponto): Ponto { retorna novo Ponto(isto.x + o.x, isto.y + o.y) }
-    paraTexto(): texto { retorna "(${isto.x}, ${isto.y})" }
+    x: inteiro;
+    y: inteiro;
+    construtor(x: inteiro, y: inteiro) { isto.x = x; isto.y = y; }
+    operador +(o: Ponto): Ponto { retorna novo Ponto(isto.x + o.x, isto.y + o.y); }
+    paraTexto(): texto { retorna "(${isto.x}, ${isto.y})"; }
 }
 
 função média(...valores: inteiro[]): real {
-    retorna real(valores.somar()) / tamanho(valores)
+    retorna real(valores.somar()) / tamanho(valores);
 }
 
-var p = novo Ponto(1, 2) + novo Ponto(3, 4)
-escreva(p)
-escreva(7 / 2, " ", formatar(média(1, 2, 4), 2))
-escreva([n * n para cada n em 1..=5 se n % 2 == 1])
+var p = novo Ponto(1, 2) + novo Ponto(3, 4);
+escreva(p);
+escreva(7 / 2, " ", formatar(média(1, 2, 4), 2));
+escreva([n * n para cada n em 1..=5 se n % 2 == 1]);
 ```
 
 Python (`gandr traduzir exemplo.gandr --para python`):

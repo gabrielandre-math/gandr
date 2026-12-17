@@ -1,39 +1,39 @@
 // espera: não compilou (E2031 na linha 39: `qtd` é privado em `Item`)
 classe Item {
-    nome: texto
-    privado qtd: inteiro = 0
+    nome: texto;
+    privado qtd: inteiro = 0;
 
     construtor(nome: texto) {
-        isto.nome = nome
+        isto.nome = nome;
     }
 
     entrada(n: inteiro) {
-        isto.qtd += n
+        isto.qtd += n;
     }
 
     saída(n: inteiro): lógico {
         se n > isto.qtd {
-            retorna falso
+            retorna falso;
         }
-        isto.qtd -= n
-        retorna verdadeiro
+        isto.qtd -= n;
+        retorna verdadeiro;
     }
 
     quantidade(): inteiro {
-        retorna isto.qtd
+        retorna isto.qtd;
     }
 }
 
-var item = novo Item(leia())
-var linha = leia()
+var item = novo Item(leia());
+var linha = leia();
 enquanto linha != "fim" {
-    var p = linha.dividir(" ")
-    var n = inteiro(p[1])
+    var p = linha.dividir(" ");
+    var n = inteiro(p[1]);
     se p[0] == "+" {
-        item.entrada(n)
+        item.entrada(n);
     } senão se não item.saída(n) {
-        escreva("sem estoque")
+        escreva("sem estoque");
     }
-    linha = leia()
+    linha = leia();
 }
-escreva("${item.nome}: ${item.qtd}")
+escreva("${item.nome}: ${item.qtd}");

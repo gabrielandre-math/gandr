@@ -1,12 +1,12 @@
 #nível poo
 classe Pagamento {
-    taxa(valor: real): real { retorna 0 }
+    taxa(valor: real): real { retorna 0; }
 }
 classe Cartão herda Pagamento {
     @sobrescreve
-    taxa(valor: real): real { retorna valor * 0.03 }
+    taxa(valor: real): real { retorna valor * 0.03; }
 }
 classe Pix herda Pagamento { }
-função total(p: Pagamento, valor: real): real { retorna valor + p.taxa(valor) }
-escreva(total(novo Cartão(), 100))
-escreva(total(novo Pix(), 100))
+função total(p: Pagamento, valor: real): real { retorna valor + p.taxa(valor); }
+escreva(total(novo Cartão(), 100));
+escreva(total(novo Pix(), 100));

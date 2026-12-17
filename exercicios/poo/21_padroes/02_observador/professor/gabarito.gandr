@@ -1,47 +1,47 @@
 interface Observador {
-    notificar(t: real)
+    notificar(t: real);
 }
 
 classe Sensor {
-    privado observadores: Observador[] = []
+    privado observadores: Observador[] = [];
 
     registrar(o: Observador) {
-        isto.observadores.adicionar(o)
+        isto.observadores.adicionar(o);
     }
 
     mudar(t: real) {
         para cada o em isto.observadores {
-            o.notificar(t)
+            o.notificar(t);
         }
     }
 }
 
 classe Painel implementa Observador {
     notificar(t: real) {
-        escreva("painel: ${t:.1}")
+        escreva("painel: ${t:.1}");
     }
 }
 
 classe Alarme implementa Observador {
-    limite: real
+    limite: real;
 
     construtor(limite: real) {
-        isto.limite = limite
+        isto.limite = limite;
     }
 
     notificar(t: real) {
         se t > isto.limite {
-            escreva("ALARME: ${t:.1}")
+            escreva("ALARME: ${t:.1}");
         }
     }
 }
 
-var limite = leia.real()
-var s = novo Sensor()
-s.registrar(novo Painel())
-s.registrar(novo Alarme(limite))
-var linha = leia()
+var limite = leia.real();
+var s = novo Sensor();
+s.registrar(novo Painel());
+s.registrar(novo Alarme(limite));
+var linha = leia();
 enquanto linha != "fim" {
-    s.mudar(real(linha))
-    linha = leia()
+    s.mudar(real(linha));
+    linha = leia();
 }

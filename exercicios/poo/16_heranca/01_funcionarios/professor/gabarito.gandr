@@ -1,41 +1,41 @@
 classe Funcionário {
-    nome: texto
-    salário: real
+    nome: texto;
+    salário: real;
 
     construtor(nome: texto, salário: real) {
-        isto.nome = nome
-        isto.salário = salário
+        isto.nome = nome;
+        isto.salário = salário;
     }
 
     pagamento(): real {
-        retorna isto.salário
+        retorna isto.salário;
     }
 }
 
 classe Gerente herda Funcionário {
     construtor(nome: texto, salário: real) {
-        super.construtor(nome, salário)
+        super.construtor(nome, salário);
     }
 
     @sobrescreve
     pagamento(): real {
-        retorna super.pagamento() * 1.2
+        retorna super.pagamento() * 1.2;
     }
 }
 
-var n = leia.inteiro()
-var equipe: Funcionário[] = []
+var n = leia.inteiro();
+var equipe: Funcionário[] = [];
 para i de 1 até n {
-    var p = leia().dividir(" ")
+    var p = leia().dividir(" ");
     se p[0] == "G" {
-        equipe.adicionar(novo Gerente(p[1], real(p[2])))
+        equipe.adicionar(novo Gerente(p[1], real(p[2])));
     } senão {
-        equipe.adicionar(novo Funcionário(p[1], real(p[2])))
+        equipe.adicionar(novo Funcionário(p[1], real(p[2])));
     }
 }
-var total = 0.0
+var total = 0.0;
 para cada f em equipe {
-    escreva("${f.nome}: ${f.pagamento():.2}")
-    total += f.pagamento()
+    escreva("${f.nome}: ${f.pagamento():.2}");
+    total += f.pagamento();
 }
-escreva("total: ${total:.2}")
+escreva("total: ${total:.2}");

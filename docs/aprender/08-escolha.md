@@ -10,12 +10,12 @@ combina. É o `switch` de C e Java, sem a necessidade de `break`: cada caso
 termina sozinho.
 
 ```gandr
-var dia = 3
+var dia = 3;
 escolha dia {
-    caso 1: escreva("domingo")
-    caso 2, 3, 4, 5, 6: escreva("dia de aula")
-    caso 7: escreva("sábado")
-    padrão: escreva("dia inválido")
+    caso 1: escreva("domingo");
+    caso 2, 3, 4, 5, 6: escreva("dia de aula");
+    caso 7: escreva("sábado");
+    padrão: escreva("dia inválido");
 }
 ```
 
@@ -26,14 +26,14 @@ dia de aula
 Um caso pode ter várias linhas, entre chaves:
 
 ```gandr
-var opção = "s"
+var opção = "s";
 escolha opção {
     caso "s", "S": {
-        escreva("salvando...")
-        escreva("pronto")
+        escreva("salvando...");
+        escreva("pronto");
     }
-    caso "n", "N": escreva("nada foi salvo")
-    padrão: escreva("responda s ou n")
+    caso "n", "N": escreva("nada foi salvo");
+    padrão: escreva("responda s ou n");
 }
 ```
 
@@ -50,15 +50,15 @@ Um caso pode ser um intervalo (`9..=10` inclui o 10) ou ter uma guarda com
 ```gandr
 função conceito(nota: inteiro): texto {
     escolha nota {
-        caso 9..=10: retorna "A"
-        caso 7..=8: retorna "B"
-        caso 5..=6: retorna "C"
-        caso n se n < 0 ou n > 10: retorna "inválida"
-        padrão: retorna "D"
+        caso 9..=10: retorna "A";
+        caso 7..=8: retorna "B";
+        caso 5..=6: retorna "C";
+        caso n se n < 0 ou n > 10: retorna "inválida";
+        padrão: retorna "D";
     }
 }
 
-escreva(conceito(10), conceito(7), conceito(3), conceito(12))
+escreva(conceito(10), conceito(7), conceito(3), conceito(12));
 ```
 
 ```saida
@@ -71,16 +71,16 @@ Sem chaves, os casos ficam em linhas próprias, `outrocaso` faz o papel de
 `padrão` e `fimescolha` fecha. Os dois pontos depois do caso são opcionais.
 
 ```gandr
-var mês = 2
+var mês = 2;
 escolha mês
     caso 12, 1, 2
-        escreva("verão")
+        escreva("verão");
     caso 3, 4, 5
-        escreva("outono")
+        escreva("outono");
     caso 6, 7, 8
-        escreva("inverno")
+        escreva("inverno");
     outrocaso
-        escreva("primavera")
+        escreva("primavera");
 fimescolha
 ```
 
@@ -93,10 +93,10 @@ verão
 Os casos precisam ter o mesmo tipo do valor escolhido:
 
 ```gandr erro
-var x = 1
+var x = 1;
 escolha x {
-    caso "um": escreva("um")
-    padrão: escreva("outro")
+    caso "um": escreva("um");
+    padrão: escreva("outro");
 }
 ```
 
@@ -104,7 +104,7 @@ escolha x {
 erro[E2005]: o `escolha` compara inteiro, mas este caso é texto
  --> programa.gandr:3:10
   |
-3 |     caso "um": escreva("um")
+3 |     caso "um": escreva("um");
   |          ^^^^ isto é texto
   |
   = saiba mais: gandr explicar E2005

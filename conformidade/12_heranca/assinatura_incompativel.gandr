@@ -1,8 +1,8 @@
 #nível poo
 classe Animal {
-    idade(): inteiro { retorna 1 }
+    idade(): inteiro { retorna 1; }
 }
 classe Cão herda Animal {
     @sobrescreve
-    idade(): texto { retorna "um" }
+    idade(): texto { retorna "um"; }
 }

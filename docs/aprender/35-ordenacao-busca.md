@@ -13,14 +13,14 @@ Olha um por um até achar. Funciona em qualquer vetor, ordenado ou não.
 função buscaLinear(v: inteiro[], alvo: inteiro): inteiro {
     para i em 0..tamanho(v) {
         se v[i] == alvo {
-            retorna i
+            retorna i;
         }
     }
-    retorna -1
+    retorna -1;
 }
 
-var v = [42, 7, 19, 3, 88, 25]
-escreva(buscaLinear(v, 88), buscaLinear(v, 5))
+var v = [42, 7, 19, 3, 88, 25];
+escreva(buscaLinear(v, 88), buscaLinear(v, 5));
 ```
 
 ```saida
@@ -34,22 +34,22 @@ descarta a metade onde o alvo não pode estar.
 
 ```gandr diagrama=fluxo:buscaBinária
 função buscaBinária(v: inteiro[], alvo: inteiro): inteiro {
-    var ini, fim = 0, tamanho(v) - 1
+    var ini, fim = 0, tamanho(v) - 1;
     enquanto ini <= fim {
-        var meio = (ini + fim) / 2
+        var meio = (ini + fim) / 2;
         se v[meio] == alvo {
-            retorna meio
+            retorna meio;
         } senão se v[meio] < alvo {
-            ini = meio + 1
+            ini = meio + 1;
         } senão {
-            fim = meio - 1
+            fim = meio - 1;
         }
     }
-    retorna -1
+    retorna -1;
 }
 
-var v = [3, 7, 19, 25, 42, 88, 91, 99]
-escreva(buscaBinária(v, 42), buscaBinária(v, 4))
+var v = [3, 7, 19, 25, 42, 88, 91, 99];
+escreva(buscaBinária(v, 42), buscaBinária(v, 4));
 ```
 
 ```saida
@@ -65,36 +65,36 @@ chamadas. Com 1000 elementos, a diferença entre as duas buscas aparece:
 função buscaLinear(v: inteiro[], alvo: inteiro): inteiro {
     para i em 0..tamanho(v) {
         se v[i] == alvo {
-            retorna i
+            retorna i;
         }
     }
-    retorna -1
+    retorna -1;
 }
 
 função buscaBinária(v: inteiro[], alvo: inteiro): inteiro {
-    var ini, fim = 0, tamanho(v) - 1
+    var ini, fim = 0, tamanho(v) - 1;
     enquanto ini <= fim {
-        var meio = (ini + fim) / 2
+        var meio = (ini + fim) / 2;
         se v[meio] == alvo {
-            retorna meio
+            retorna meio;
         } senão se v[meio] < alvo {
-            ini = meio + 1
+            ini = meio + 1;
         } senão {
-            fim = meio - 1
+            fim = meio - 1;
         }
     }
-    retorna -1
+    retorna -1;
 }
 
-var v = [2 * i para cada i em 0..1000]
+var v = [2 * i para cada i em 0..1000];
 var linear = medir {
-    buscaLinear(v, 1998)
-}
+    buscaLinear(v, 1998);
+};
 var binária = medir {
-    buscaBinária(v, 1998)
-}
-escreva("linear:", linear.comparações, "comparações")
-escreva("binária:", binária.comparações, "comparações")
+    buscaBinária(v, 1998);
+};
+escreva("linear:", linear.comparações, "comparações");
+escreva("binária:", binária.comparações, "comparações");
 ```
 
 ```saida
@@ -110,23 +110,23 @@ ordenado.
 
 ```gandr
 função bolha(v: inteiro[]) {
-    var n = tamanho(v)
+    var n = tamanho(v);
     para i em 0..n - 1 {
-        var trocou = falso
+        var trocou = falso;
         para j em 0..n - 1 - i {
             se v[j] > v[j + 1] {
-                v[j], v[j + 1] = v[j + 1], v[j]
-                trocou = verdadeiro
+                v[j], v[j + 1] = v[j + 1], v[j];
+                trocou = verdadeiro;
             }
         }
-        escreva("passada", i + 1, ":", v)
+        escreva("passada", i + 1, ":", v);
         se não trocou {
-            sustar
+            sustar;
         }
     }
 }
 
-bolha([5, 1, 4, 2, 8])
+bolha([5, 1, 4, 2, 8]);
 ```
 
 ```saida
@@ -141,23 +141,23 @@ Acha o menor do que falta e coloca na próxima posição.
 
 ```gandr
 função seleção(v: inteiro[]) {
-    var n = tamanho(v)
+    var n = tamanho(v);
     para i em 0..n - 1 {
-        var menor = i
+        var menor = i;
         para j em i + 1..n {
             se v[j] < v[menor] {
-                menor = j
+                menor = j;
             }
         }
         se menor != i {
-            v[i], v[menor] = v[menor], v[i]
+            v[i], v[menor] = v[menor], v[i];
         }
     }
 }
 
-var v = [29, 10, 14, 37, 13]
-seleção(v)
-escreva(v)
+var v = [29, 10, 14, 37, 13];
+seleção(v);
+escreva(v);
 ```
 
 ```saida
@@ -172,19 +172,19 @@ maiores para a direita. É como ordenar cartas na mão.
 ```gandr
 função inserção(v: inteiro[]) {
     para i em 1..tamanho(v) {
-        var atual = v[i]
-        var j = i - 1
+        var atual = v[i];
+        var j = i - 1;
         enquanto j >= 0 e v[j] > atual {
-            v[j + 1] = v[j]
-            j -= 1
+            v[j + 1] = v[j];
+            j -= 1;
         }
-        v[j + 1] = atual
+        v[j + 1] = atual;
     }
 }
 
-var v = [12, 11, 13, 5, 6]
-inserção(v)
-escreva(v)
+var v = [12, 11, 13, 5, 6];
+inserção(v);
+escreva(v);
 ```
 
 ```saida
@@ -199,31 +199,31 @@ vetores grandes.
 
 ```gandr diagrama=chamadas
 função intercalar(a: inteiro[], b: inteiro[]): inteiro[] {
-    var r: inteiro[] = []
-    var i, j = 0, 0
+    var r: inteiro[] = [];
+    var i, j = 0, 0;
     enquanto i < tamanho(a) e j < tamanho(b) {
         se a[i] <= b[j] {
-            r.adicionar(a[i])
-            i += 1
+            r.adicionar(a[i]);
+            i += 1;
         } senão {
-            r.adicionar(b[j])
-            j += 1
+            r.adicionar(b[j]);
+            j += 1;
         }
     }
-    retorna r + a.fatiar(i, tamanho(a)) + b.fatiar(j, tamanho(b))
+    retorna r + a.fatiar(i, tamanho(a)) + b.fatiar(j, tamanho(b));
 }
 
 função ordenarPorIntercalação(v: inteiro[]): inteiro[] {
     se tamanho(v) <= 1 {
-        retorna v
+        retorna v;
     }
-    var meio = tamanho(v) / 2
-    var esquerda = ordenarPorIntercalação(v.fatiar(0, meio))
-    var direita = ordenarPorIntercalação(v.fatiar(meio, tamanho(v)))
-    retorna intercalar(esquerda, direita)
+    var meio = tamanho(v) / 2;
+    var esquerda = ordenarPorIntercalação(v.fatiar(0, meio));
+    var direita = ordenarPorIntercalação(v.fatiar(meio, tamanho(v)));
+    retorna intercalar(esquerda, direita);
 }
 
-escreva(ordenarPorIntercalação([38, 27, 43, 3, 9, 82, 10]))
+escreva(ordenarPorIntercalação([38, 27, 43, 3, 9, 82, 10]));
 ```
 
 ```saida

@@ -1,7 +1,7 @@
 erro[E2039]: o arquivo declara `módulo outro_nome`, mas se chama `nome_errado`
  --> _modulos/nome_errado.gandr:1:8
   |
-1 | módulo outro_nome
+1 | módulo outro_nome;
   |        ^^^^^^^^^^ nome diferente do arquivo
   |
   = explicação: o nome de um módulo é o nome do arquivo, sem o `.gandr`; quem importa usa esse nome

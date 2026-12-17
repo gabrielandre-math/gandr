@@ -1,48 +1,48 @@
 #nível poo
 // variáveis sem valor inicial atribuídas em todos os caminhos antes do uso
 classe Ponto {
-    x: inteiro
-    construtor(x: inteiro) { isto.x = x }
+    x: inteiro;
+    construtor(x: inteiro) { isto.x = x; }
 }
 
 função sinal(positivo: lógico): inteiro {
-    var p: Ponto
+    var p: Ponto;
     se positivo {
-        p = novo Ponto(1)
+        p = novo Ponto(1);
     } senão {
-        p = novo Ponto(-1)
+        p = novo Ponto(-1);
     }
-    retorna p.x
+    retorna p.x;
 }
 
 função primeiro_par(v: inteiro[]): inteiro {
-    var achado: Ponto
-    var i = 0
+    var achado: Ponto;
+    var i = 0;
     enquanto verdadeiro {
         se v[i] % 2 == 0 {
-            achado = novo Ponto(v[i])
-            sustar
+            achado = novo Ponto(v[i]);
+            sustar;
         }
-        i += 1
+        i += 1;
     }
-    retorna achado.x
+    retorna achado.x;
 }
 
 função ler_seguro(t: texto): inteiro {
-    var r: Ponto
+    var r: Ponto;
     tente {
-        r = novo Ponto(inteiro(t))
+        r = novo Ponto(inteiro(t));
     } pegue (falha: Erro) {
-        retorna 0
+        retorna 0;
     }
-    retorna r.x
+    retorna r.x;
 }
 
-escreva(sinal(verdadeiro), sinal(falso))
-escreva(primeiro_par([3, 5, 8, 9]))
-escreva(ler_seguro("42"), ler_seguro("abc"))
+escreva(sinal(verdadeiro), sinal(falso));
+escreva(primeiro_par([3, 5, 8, 9]));
+escreva(ler_seguro("42"), ler_seguro("abc"));
 
 // tipos com valor padrão continuam valendo (com a dica D0002)
-var soma: inteiro
-soma = soma + 1
-escreva(soma)
+var soma: inteiro;
+soma = soma + 1;
+escreva(soma);

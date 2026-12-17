@@ -37,7 +37,7 @@ fn texto<'a>(j: &'a Json, campo: &str) -> &'a str {
     j.obter(campo).and_then(Json::texto).unwrap_or("")
 }
 
-const TROCA: &str = "var a = 3\nvar b = 5\nvar t = a\na = b\nb = t\nescreva(a, b)\n";
+const TROCA: &str = "var a = 3;\nvar b = 5;\nvar t = a;\na = b;\nb = t;\nescreva(a, b);\n";
 
 #[test]
 fn grava_e_devolve_os_passos_no_formato_da_memoria() {
@@ -93,7 +93,7 @@ fn teste_de_mesa_da_troca() {
 
 #[test]
 fn teste_de_mesa_mostra_vetor_e_matriz_como_grade() {
-    gravar("var v = [1, 2, 3]\nv[1] = 9\nvar m = [[1, 2], [3, 4]]\nm[0][1] = 7\n");
+    gravar("var v = [1, 2, 3];\nv[1] = 9;\nvar m = [[1, 2], [3, 4]];\nm[0][1] = 7;\n");
     let m = viagem_mesa(0, 0);
     let linhas = lista(&m, "linhas");
     let valor = |i: usize| lista(&linhas[i], "valores")[0].clone();
@@ -111,7 +111,7 @@ fn teste_de_mesa_mostra_vetor_e_matriz_como_grade() {
 
 #[test]
 fn teste_de_mesa_aos_pedacos_da_o_mesmo_que_inteiro() {
-    gravar("var s = 0\npara i de 1 até 30 {\n    s = s + i\n}\nescreva(s)\n");
+    gravar("var s = 0;\npara i de 1 até 30 {\n    s = s + i;\n}\nescreva(s);\n");
     let inteiro = lista(&viagem_mesa(0, 0), "linhas").to_vec();
     let mut aos_pedacos = Vec::new();
     let mut de = 0;
@@ -129,7 +129,7 @@ fn teste_de_mesa_aos_pedacos_da_o_mesmo_que_inteiro() {
 
 #[test]
 fn csv_do_teste_de_mesa() {
-    gravar("var nome = \"Ana, B\"\nvar n = 2\nn = n * 3\nescreva(nome, n)\n");
+    gravar("var nome = \"Ana, B\";\nvar n = 2;\nn = n * 3;\nescreva(nome, n);\n");
     let r = viagem_csv();
     let csv = texto(&r, "csv");
     let linhas: Vec<&str> = csv.lines().collect();
@@ -147,7 +147,7 @@ fn csv_do_teste_de_mesa() {
 /// execução inteira guardada na página.
 #[test]
 fn um_milhao_de_passos_anda_para_tras() {
-    let r = gravar("var s = 0\npara i de 1 até 500000 {\n    s = s + 1\n}\nescreva(s)\n");
+    let r = gravar("var s = 0;\npara i de 1 até 500000 {\n    s = s + 1;\n}\nescreva(s);\n");
     let total = numero(&r, "total");
     assert!(total >= 1_000_000, "total {total}");
     assert_eq!(logico(&r, "truncado"), Some(false));
@@ -184,7 +184,7 @@ fn um_milhao_de_passos_anda_para_tras() {
     assert!(pior < Duration::from_secs(20), "pior pedido: {pior:?}");
 }
 
-const LACO: &str = "função soma(n: inteiro): inteiro {\n    var t = 0\n    para i de 1 até n {\n        t += i\n    }\n    retorna t\n}\nvar a = soma(3)\npausar()\nvar b = soma(2)\nescreva(a + b)\n";
+const LACO: &str = "função soma(n: inteiro): inteiro {\n    var t = 0;\n    para i de 1 até n {\n        t += i;\n    }\n    retorna t;\n}\nvar a = soma(3);\npausar();\nvar b = soma(2);\nescreva(a + b);\n";
 
 fn contagens(j: &Json, campo: &str) -> Vec<Option<u64>> {
     lista(j, campo)
@@ -227,7 +227,7 @@ fn fluxograma_vivo_segue_a_funcao_e_so_manda_o_desenho_quando_muda() {
         .is_some());
 }
 
-const RECURSAO: &str = "função fat(n: inteiro): inteiro {\n    se n <= 1 { retorna 1 }\n    retorna n * fat(n - 1)\n}\nfunção dobro(x: inteiro): inteiro {\n    retorna 2 * x\n}\nvar a = dobro(2)\nvar b = fat(3)\nescreva(a + b)\n";
+const RECURSAO: &str = "função fat(n: inteiro): inteiro {\n    se n <= 1 { retorna 1; }\n    retorna n * fat(n - 1);\n}\nfunção dobro(x: inteiro): inteiro {\n    retorna 2 * x;\n}\nvar a = dobro(2);\nvar b = fat(3);\nescreva(a + b);\n";
 
 #[test]
 fn quadro_traz_todas_as_funcoes_com_a_pilha() {
@@ -376,7 +376,7 @@ fn resumo_da_mesa(linhas: &[Json]) -> Vec<String> {
         .collect()
 }
 
-const PILHA: &str = "#nível estruturas\nimportar { Pilha } de estruturas\nvar p = novo Pilha<inteiro>()\np.empilhar(3)\np.empilhar(5)\nvar t = p.desempilhar()\nescreva(t)\n";
+const PILHA: &str = "#nível estruturas\nimportar { Pilha } de estruturas;\nvar p = novo Pilha<inteiro>();\np.empilhar(3);\np.empilhar(5);\nvar t = p.desempilhar();\nescreva(t);\n";
 
 #[test]
 fn teste_de_mesa_mostra_o_efeito_da_biblioteca_na_linha_do_aluno() {
@@ -397,7 +397,7 @@ fn teste_de_mesa_mostra_o_efeito_da_biblioteca_na_linha_do_aluno() {
 #[test]
 fn teste_de_mesa_com_biblioteca_aos_pedacos_da_o_mesmo_que_inteiro() {
     gravar(
-        "#nível estruturas\nimportar { Fila, FilaCircular } de estruturas\nvar f = novo Fila<inteiro>()\nvar c = novo FilaCircular<inteiro>(3)\npara i de 1 até 6 {\n    f.enfileirar(i)\n    c.enfileirar(i)\n    se i % 2 == 0 { escreva(f.desenfileirar(), c.desenfileirar()) }\n}\n",
+        "#nível estruturas\nimportar { Fila, FilaCircular } de estruturas;\nvar f = novo Fila<inteiro>();\nvar c = novo FilaCircular<inteiro>(3);\npara i de 1 até 6 {\n    f.enfileirar(i);\n    c.enfileirar(i);\n    se i % 2 == 0 { escreva(f.desenfileirar(), c.desenfileirar()); }\n}\n",
     );
     let inteiro = lista(&viagem_mesa(0, 0), "linhas").to_vec();
     assert!(
@@ -430,7 +430,7 @@ fn teste_de_mesa_com_biblioteca_aos_pedacos_da_o_mesmo_que_inteiro() {
 #[test]
 fn teste_de_mesa_mostra_a_funcao_do_aluno_chamada_pela_biblioteca() {
     gravar(
-        "#nível estruturas\nimportar { Heap } de estruturas\nfunção maior(a: inteiro, b: inteiro): inteiro {\n    var d = b - a\n    retorna d\n}\nvar h = novo Heap<inteiro>(comparador: maior)\nh.inserir(2)\nh.inserir(7)\nescreva(h.removerTopo())\n",
+        "#nível estruturas\nimportar { Heap } de estruturas;\nfunção maior(a: inteiro, b: inteiro): inteiro {\n    var d = b - a;\n    retorna d;\n}\nvar h = novo Heap<inteiro>(comparador: maior);\nh.inserir(2);\nh.inserir(7);\nescreva(h.removerTopo());\n",
     );
     let resumo = resumo_da_mesa(lista(&viagem_mesa(0, 0), "linhas"));
     assert!(
@@ -453,7 +453,7 @@ fn teste_de_mesa_mostra_a_funcao_do_aluno_chamada_pela_biblioteca() {
 }
 #[test]
 fn teste_de_mesa_escreve_as_estruturas_como_o_aluno_as_ve() {
-    gravar("#nível estruturas\nimportar { ListaLigada } de estruturas\nvar l = novo ListaLigada<inteiro>()\npara x em [1, 2, 3] { l.inserirNoFim(x) }\nl.inserirNoInício(0)\nl.inverter()\nescreva(l)\n");
+    gravar("#nível estruturas\nimportar { ListaLigada } de estruturas;\nvar l = novo ListaLigada<inteiro>();\npara x em [1, 2, 3] { l.inserirNoFim(x); }\nl.inserirNoInício(0);\nl.inverter();\nescreva(l);\n");
     let linhas = resumo_da_mesa(lista(&viagem_mesa(0, 0), "linhas"));
     assert_eq!(
         linhas.first().map(String::as_str),
@@ -477,44 +477,44 @@ fn teste_de_mesa_escreve_as_estruturas_como_o_aluno_as_ve() {
 #[test]
 fn teste_de_mesa_escreve_cada_estrutura_como_o_escreva() {
     let casos: &[(&str, &str, &str)] = &[
-        ("Pilha", "()", "x.empilhar(1)\nx.empilhar(2)"),
+        ("Pilha", "()", "x.empilhar(1);\nx.empilhar(2);"),
         (
             "Fila",
             "()",
-            "x.enfileirar(1)\nx.enfileirar(2)\nx.desenfileirar()",
+            "x.enfileirar(1);\nx.enfileirar(2);\nx.desenfileirar();",
         ),
-        ("Deque", "()", "x.inserirNoFim(1)\nx.inserirNoInício(0)"),
+        ("Deque", "()", "x.inserirNoFim(1);\nx.inserirNoInício(0);"),
         (
             "FilaCircular",
             "(3)",
-            "x.enfileirar(1)\nx.enfileirar(2)\nx.enfileirar(3)\nx.desenfileirar()\nx.enfileirar(4)",
+            "x.enfileirar(1);\nx.enfileirar(2);\nx.enfileirar(3);\nx.desenfileirar();\nx.enfileirar(4);",
         ),
-        ("ListaLigada", "()", "x.inserirNoFim(1)\nx.inserirNoFim(2)"),
+        ("ListaLigada", "()", "x.inserirNoFim(1);\nx.inserirNoFim(2);"),
         (
             "ListaDuplamenteLigada",
             "()",
-            "x.inserirNoFim(1)\nx.inserirNoFim(2)",
+            "x.inserirNoFim(1);\nx.inserirNoFim(2);",
         ),
         (
             "ListaCircular",
             "()",
-            "x.inserirNoFim(1)\nx.inserirNoFim(2)\nx.girar()",
+            "x.inserirNoFim(1);\nx.inserirNoFim(2);\nx.girar();",
         ),
-        ("Heap", "()", "x.inserir(5)\nx.inserir(2)\nx.inserir(8)"),
+        ("Heap", "()", "x.inserir(5);\nx.inserir(2);\nx.inserir(8);"),
         (
             "ÁrvoreBinária",
             "()",
-            "x.inserir(4)\nx.inserir(2)\nx.inserir(6)\nx.inserir(1)",
+            "x.inserir(4);\nx.inserir(2);\nx.inserir(6);\nx.inserir(1);",
         ),
         (
             "ÁrvoreBináriaDeBusca",
             "()",
-            "x.inserir(4)\nx.inserir(2)\nx.inserir(6)\nx.inserir(5)",
+            "x.inserir(4);\nx.inserir(2);\nx.inserir(6);\nx.inserir(5);",
         ),
     ];
     for (classe, args, passos) in casos {
         let codigo = format!(
-            "#nível estruturas\nimportar {{ {classe} }} de estruturas\nvar x = novo {classe}<inteiro>{args}\n{passos}\nescreva(x)\n"
+            "#nível estruturas\nimportar {{ {classe} }} de estruturas;\nvar x = novo {classe}<inteiro>{args};\n{passos}\nescreva(x);\n"
         );
         gravar(&codigo);
         let mesa = viagem_mesa(0, 0);
@@ -530,7 +530,7 @@ fn teste_de_mesa_escreve_cada_estrutura_como_o_escreva() {
         assert_eq!(format!("{celula}\n"), escrito, "{classe}");
     }
     // As que o desenho não escreve igual seguem com os campos de dentro.
-    gravar("#nível estruturas\nimportar { FilaDePrioridade } de estruturas\nvar x = novo FilaDePrioridade<inteiro>()\nx.enfileirar(5, 2.0)\n");
+    gravar("#nível estruturas\nimportar { FilaDePrioridade } de estruturas;\nvar x = novo FilaDePrioridade<inteiro>();\nx.enfileirar(5, 2.0);\n");
     let mesa = viagem_mesa(0, 0);
     let ultima = resumo_da_mesa(lista(&mesa, "linhas"))
         .pop()
@@ -540,7 +540,7 @@ fn teste_de_mesa_escreve_cada_estrutura_como_o_escreva() {
 
 #[test]
 fn passo_a_passo_desenha_a_fila_circular_com_frente_fim_e_volta() {
-    gravar("#nível estruturas\nimportar { FilaCircular } de estruturas\nvar c = novo FilaCircular<inteiro>(3)\npara x em [1, 2, 3] { c.enfileirar(x) }\nc.desenfileirar()\nc.enfileirar(4)\nescreva(c)\n");
+    gravar("#nível estruturas\nimportar { FilaCircular } de estruturas;\nvar c = novo FilaCircular<inteiro>(3);\npara x em [1, 2, 3] { c.enfileirar(x); }\nc.desenfileirar();\nc.enfileirar(4);\nescreva(c);\n");
     let j = viagem_passos(0, 10000);
     let ultimo = lista(&j, "passos").last().cloned().unwrap_or(Json::Nulo);
     let desenhos = lista(&ultimo, "desenhos");

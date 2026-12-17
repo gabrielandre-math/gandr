@@ -1,4 +1,4 @@
 #nível poo
-registro Opções { tamanho: inteiro = 10, cor: texto = "azul" }
-escreva(Opções())
-escreva(Opções(cor: "verde"))
+registro Opções { tamanho: inteiro = 10, cor: texto = "azul"; }
+escreva(Opções());
+escreva(Opções(cor: "verde"));

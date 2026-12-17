@@ -114,12 +114,12 @@ fn executavel_roda_sem_o_gandr() {
     std::fs::create_dir_all(pasta.join("lib")).unwrap();
     std::fs::write(
         pasta.join("lib/conta.gandr"),
-        "exportar função triplo(n: inteiro): inteiro { retorna n * 3 }\n",
+        "exportar função triplo(n: inteiro): inteiro { retorna n * 3; }\n",
     )
     .unwrap();
     std::fs::write(
         pasta.join("prog.gandr"),
-        "importar sistema\nimportar { triplo } de \"lib/conta\"\nvar n = leia.inteiro()\nescreva(triplo(n), sistema.argumentos())\nvar v = [1]\nescreva(v[n])\n",
+        "importar sistema;\nimportar { triplo } de \"lib/conta\";\nvar n = leia.inteiro();\nescreva(triplo(n), sistema.argumentos());\nvar v = [1];\nescreva(v[n]);\n",
     )
     .unwrap();
     let exe = pasta.join(if cfg!(windows) { "prog.exe" } else { "prog" });

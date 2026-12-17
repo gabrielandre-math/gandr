@@ -11,280 +11,280 @@
 //
 // O guia completo está no LEIA-ME.md desta pasta.
 
-importar rede
-importar formatos
-importar arquivos
-importar cripto
-importar { modelo, escaparHtml } de "modelos"
+importar rede;
+importar formatos;
+importar arquivos;
+importar cripto;
+importar { modelo, escaparHtml } de "modelos";
 
-exportar { modelo, escaparHtml } de "modelos"
+exportar { modelo, escaparHtml } de "modelos";
 
 /// Nome do cookie que guarda o identificador da sessão.
-exportar const COOKIE_DA_SESSÃO = "gandr_sessao"
+exportar const COOKIE_DA_SESSÃO = "gandr_sessao";
 
 /// Uma requisição que chegou ao servidor.
 exportar classe Requisição {
     /// GET, POST, PUT, PATCH, DELETE...
-    método: texto
+    método: texto;
     /// O caminho, sem a consulta: "/tarefas/3".
-    caminho: texto
+    caminho: texto;
     /// Os pares depois do "?" (já decodificados).
-    consulta: dicionário<texto, texto> = {:}
+    consulta: dicionário<texto, texto> = {:};
     /// Os pedaços da rota marcados com ":" ("/tarefas/:id" dá {"id": "3"}).
-    parâmetros: dicionário<texto, texto> = {:}
+    parâmetros: dicionário<texto, texto> = {:};
     /// Os cabeçalhos, com o nome em minúsculas.
-    cabeçalhos: dicionário<texto, texto> = {:}
+    cabeçalhos: dicionário<texto, texto> = {:};
     /// O corpo, como texto.
-    corpo: texto = ""
+    corpo: texto = "";
     /// Os cookies que o navegador mandou.
-    cookies: dicionário<texto, texto> = {:}
+    cookies: dicionário<texto, texto> = {:};
     /// A sessão do visitante, quando a aplicação usa sessões (`app.usarSessões()`).
-    sessão: dicionário<texto, qualquer> = {:}
+    sessão: dicionário<texto, qualquer> = {:};
     /// Um lugar para os intermediários (middleware) deixarem dados para os tratadores.
-    dados: dicionário<texto, qualquer> = {:}
+    dados: dicionário<texto, qualquer> = {:};
 
     construtor(método: texto, caminho: texto) {
-        isto.método = método.maiúsculo()
-        isto.caminho = caminho
+        isto.método = método.maiúsculo();
+        isto.caminho = caminho;
     }
 
     /// O parâmetro da rota, ou `seAusente` se ele não existir.
     parâmetro(nome: texto, seAusente: texto = ""): texto {
-        retorna isto.parâmetros.obter(nome, seAusente)
+        retorna isto.parâmetros.obter(nome, seAusente);
     }
 
     /// Um valor da consulta (?nome=valor), ou `seAusente`.
     valorDaConsulta(nome: texto, seAusente: texto = ""): texto {
-        retorna isto.consulta.obter(nome, seAusente)
+        retorna isto.consulta.obter(nome, seAusente);
     }
 
     /// Um cabeçalho (o nome não diferencia maiúsculas de minúsculas), ou `seAusente`.
     cabeçalho(nome: texto, seAusente: texto = ""): texto {
-        retorna isto.cabeçalhos.obter(nome.minúsculo(), seAusente)
+        retorna isto.cabeçalhos.obter(nome.minúsculo(), seAusente);
     }
 
     /// Os campos de um formulário HTML (corpo application/x-www-form-urlencoded).
     formulário(): dicionário<texto, texto> {
-        retorna lerPares(isto.corpo)
+        retorna lerPares(isto.corpo);
     }
 
     /// O corpo lido como JSON (dicionário, vetor, texto, número...).
     json(): qualquer {
-        retorna formatos.lerJson(isto.corpo)
+        retorna formatos.lerJson(isto.corpo);
     }
 
     paraTexto(): texto {
-        retorna "${isto.método} ${isto.caminho}"
+        retorna "${isto.método} ${isto.caminho}";
     }
 }
 
 /// A resposta que a aplicação devolve ao navegador.
 exportar classe Resposta {
     /// O código de estado HTTP: 200, 201, 302, 404...
-    estado: inteiro = 200
-    cabeçalhos: dicionário<texto, texto> = {:}
+    estado: inteiro = 200;
+    cabeçalhos: dicionário<texto, texto> = {:};
     /// Um texto, ou um dicionário ou vetor (que vira JSON).
-    corpo: qualquer = ""
+    corpo: qualquer = "";
 
     construtor(corpo: qualquer, estado: inteiro = 200) {
-        isto.corpo = corpo
-        isto.estado = estado
+        isto.corpo = corpo;
+        isto.estado = estado;
     }
 
     /// Acrescenta um cabeçalho e devolve a própria resposta, para encadear.
     comCabeçalho(nome: texto, valor: texto): Resposta {
-        isto.cabeçalhos[nome] = valor
-        retorna isto
+        isto.cabeçalhos[nome] = valor;
+        retorna isto;
     }
 
     /// Pede ao navegador que guarde um cookie (só um por resposta).
     definirCookie(nome: texto, valor: texto, idadeMáxima: inteiro = -1): Resposta {
-        var c = "${nome}=${rede.codificarUrl(valor)}; Path=/; HttpOnly; SameSite=Lax"
+        var c = "${nome}=${rede.codificarUrl(valor)}; Path=/; HttpOnly; SameSite=Lax";
         se idadeMáxima >= 0 {
-            c += "; Max-Age=${idadeMáxima}"
+            c += "; Max-Age=${idadeMáxima}";
         }
-        isto.cabeçalhos["Set-Cookie"] = c
-        retorna isto
+        isto.cabeçalhos["Set-Cookie"] = c;
+        retorna isto;
     }
 
     /// O corpo como texto (JSON para dicionários e vetores).
     texto(): texto {
         se tipo de isto.corpo == "texto" {
-            retorna isto.corpo
+            retorna isto.corpo;
         }
-        retorna formatos.json(isto.corpo)
+        retorna formatos.json(isto.corpo);
     }
 
     paraTexto(): texto {
-        retorna "${isto.estado} ${rede.mensagemDoEstado(isto.estado)}"
+        retorna "${isto.estado} ${rede.mensagemDoEstado(isto.estado)}";
     }
 }
 
 /// Resposta com texto simples.
 exportar função textoSimples(conteúdo: texto, estado: inteiro = 200): Resposta {
-    retorna novo Resposta(conteúdo, estado).comCabeçalho("Content-Type", "text/plain; charset=utf-8")
+    retorna novo Resposta(conteúdo, estado).comCabeçalho("Content-Type", "text/plain; charset=utf-8");
 }
 
 /// Resposta com uma página HTML.
 exportar função html(conteúdo: texto, estado: inteiro = 200): Resposta {
-    retorna novo Resposta(conteúdo, estado).comCabeçalho("Content-Type", "text/html; charset=utf-8")
+    retorna novo Resposta(conteúdo, estado).comCabeçalho("Content-Type", "text/html; charset=utf-8");
 }
 
 /// Resposta em JSON: um dicionário, um vetor ou outro valor.
 exportar função json(valor: qualquer, estado: inteiro = 200): Resposta {
-    retorna novo Resposta(formatos.json(valor), estado).comCabeçalho("Content-Type", "application/json")
+    retorna novo Resposta(formatos.json(valor), estado).comCabeçalho("Content-Type", "application/json");
 }
 
 /// Manda o navegador para outro endereço (303, que vira GET depois de um formulário).
 exportar função redirecionar(para_onde: texto, estado: inteiro = 303): Resposta {
-    retorna novo Resposta("", estado).comCabeçalho("Location", para_onde)
+    retorna novo Resposta("", estado).comCabeçalho("Location", para_onde);
 }
 
 /// Uma página de erro simples, em HTML.
 exportar função páginaDeErro(estado: inteiro, mensagem: texto = ""): Resposta {
-    var título = "${estado} ${rede.mensagemDoEstado(estado)}"
-    var corpo = "<h1>${escaparHtml(título)}</h1>"
+    var título = "${estado} ${rede.mensagemDoEstado(estado)}";
+    var corpo = "<h1>${escaparHtml(título)}</h1>";
     se mensagem != "" {
-        corpo += "<p>${escaparHtml(mensagem)}</p>"
+        corpo += "<p>${escaparHtml(mensagem)}</p>";
     }
-    retorna html("<!DOCTYPE html><title>${escaparHtml(título)}</title>${corpo}", estado)
+    retorna html("<!DOCTYPE html><title>${escaparHtml(título)}</title>${corpo}", estado);
 }
 
 /// Pares nome=valor separados por & (consulta e formulário), decodificados.
 exportar função lerPares(t: texto): dicionário<texto, texto> {
-    var d: dicionário<texto, texto> = {:}
+    var d: dicionário<texto, texto> = {:};
     se t.aparar() == "" {
-        retorna d
+        retorna d;
     }
     para par em t.aparar().dividir("&") {
         se par == "" {
-            continua
+            continua;
         }
-        var (nome, _, valor) = par.partição("=")
-        d[rede.decodificarUrl(nome)] = rede.decodificarUrl(valor)
+        var (nome, _, valor) = par.partição("=");
+        d[rede.decodificarUrl(nome)] = rede.decodificarUrl(valor);
     }
-    retorna d
+    retorna d;
 }
 
 /// Os cookies do cabeçalho Cookie: "a=1; b=2".
 exportar função lerCookies(cabeçalho: texto): dicionário<texto, texto> {
-    var d: dicionário<texto, texto> = {:}
+    var d: dicionário<texto, texto> = {:};
     para pedaço em cabeçalho.dividir(";") {
-        var (nome, igual, valor) = pedaço.aparar().partição("=")
+        var (nome, igual, valor) = pedaço.aparar().partição("=");
         se igual != "" e nome != "" {
-            d[nome] = rede.decodificarUrl(valor)
+            d[nome] = rede.decodificarUrl(valor);
         }
     }
-    retorna d
+    retorna d;
 }
 
 /// O tipo de conteúdo de um arquivo pela extensão.
 exportar função tipoDoArquivo(caminho: texto): texto {
     escolha arquivos.extensão(caminho).minúsculo() {
-        caso "html", "htm": retorna "text/html; charset=utf-8"
-        caso "css": retorna "text/css; charset=utf-8"
-        caso "js": retorna "text/javascript; charset=utf-8"
-        caso "json": retorna "application/json"
-        caso "svg": retorna "image/svg+xml"
-        caso "txt", "md": retorna "text/plain; charset=utf-8"
-        padrão: retorna "application/octet-stream"
+        caso "html", "htm": retorna "text/html; charset=utf-8";
+        caso "css": retorna "text/css; charset=utf-8";
+        caso "js": retorna "text/javascript; charset=utf-8";
+        caso "json": retorna "application/json";
+        caso "svg": retorna "image/svg+xml";
+        caso "txt", "md": retorna "text/plain; charset=utf-8";
+        padrão: retorna "application/octet-stream";
     }
 }
 
 // Um intermediário (veja Aplicação.usar).
-tipo Intermediário = função(Requisição, função(): Resposta): Resposta
+tipo Intermediário = função(Requisição, função(): Resposta): Resposta;
 
 // Uma rota: o método, os pedaços do caminho e o tratador.
 classe Rota {
-    método: texto
-    molde: texto
-    pedaços: texto[]
-    tratador: função(Requisição): Resposta
+    método: texto;
+    molde: texto;
+    pedaços: texto[];
+    tratador: função(Requisição): Resposta;
 
     construtor(método: texto, molde: texto, tratador: função(Requisição): Resposta) {
-        isto.método = método.maiúsculo()
-        isto.molde = molde
-        isto.pedaços = pedaçosDoCaminho(molde)
-        isto.tratador = tratador
+        isto.método = método.maiúsculo();
+        isto.molde = molde;
+        isto.pedaços = pedaçosDoCaminho(molde);
+        isto.tratador = tratador;
     }
 
     // Os parâmetros, se o caminho casa com a rota; nulo se não casa.
     casar(caminho: texto): dicionário<texto, texto>? {
-        var partes = pedaçosDoCaminho(caminho)
-        var achados: dicionário<texto, texto> = {:}
-        var n = isto.pedaços.tamanho()
+        var partes = pedaçosDoCaminho(caminho);
+        var achados: dicionário<texto, texto> = {:};
+        var n = isto.pedaços.tamanho();
         se n > 0 e isto.pedaços[n - 1] == "*" {
             se partes.tamanho() < n - 1 {
-                retorna nulo
+                retorna nulo;
             }
         } senão se partes.tamanho() != n {
-            retorna nulo
+            retorna nulo;
         }
         para i de 0 até n - 1 {
-            var p = isto.pedaços[i]
+            var p = isto.pedaços[i];
             se p == "*" {
-                achados["*"] = partes.fatiar(i).juntar("/")
-                retorna achados
+                achados["*"] = partes.fatiar(i).juntar("/");
+                retorna achados;
             }
             se p.começaCom(":") {
-                achados[p.subtexto(1)] = partes[i]
+                achados[p.subtexto(1)] = partes[i];
             } senão se p != partes[i] {
-                retorna nulo
+                retorna nulo;
             }
         }
-        retorna achados
+        retorna achados;
     }
 }
 
 função pedaçosDoCaminho(caminho: texto): texto[] {
-    retorna caminho.dividir("/").filtrar(p => p != "")
+    retorna caminho.dividir("/").filtrar(p => p != "");
 }
 
 /// A aplicação: as rotas, os intermediários, os arquivos estáticos e as sessões.
 exportar classe Aplicação {
-    privado rotas: Rota[] = []
-    privado intermediários: Intermediário[] = []
-    privado estáticos: (texto, texto)[] = []
-    privado sessões: dicionário<texto, dicionário<texto, qualquer>> = {:}
-    privado comSessões: lógico = falso
+    privado rotas: Rota[] = [];
+    privado intermediários: Intermediário[] = [];
+    privado estáticos: (texto, texto)[] = [];
+    privado sessões: dicionário<texto, dicionário<texto, qualquer>> = {:};
+    privado comSessões: lógico = falso;
     /// O tratador das páginas que não existem (404).
-    nãoEncontrado: função(Requisição): Resposta
+    nãoEncontrado: função(Requisição): Resposta;
     /// Escreve uma linha por requisição atendida (método, caminho e estado).
-    registrar: lógico = falso
+    registrar: lógico = falso;
 
     construtor() {
-        isto.nãoEncontrado = req => páginaDeErro(404, "não há nada em ${req.caminho}")
+        isto.nãoEncontrado = req => páginaDeErro(404, "não há nada em ${req.caminho}");
     }
 
     /// Uma rota para qualquer método.
     rota(método: texto, molde: texto, tratador: função(Requisição): Resposta): Aplicação {
-        isto.rotas.adicionar(novo Rota(método, molde, tratador))
-        retorna isto
+        isto.rotas.adicionar(novo Rota(método, molde, tratador));
+        retorna isto;
     }
 
     /// Rota GET.
     obter(molde: texto, tratador: função(Requisição): Resposta): Aplicação {
-        retorna isto.rota("GET", molde, tratador)
+        retorna isto.rota("GET", molde, tratador);
     }
 
     /// Rota POST.
     enviar(molde: texto, tratador: função(Requisição): Resposta): Aplicação {
-        retorna isto.rota("POST", molde, tratador)
+        retorna isto.rota("POST", molde, tratador);
     }
 
     /// Rota PUT.
     atualizar(molde: texto, tratador: função(Requisição): Resposta): Aplicação {
-        retorna isto.rota("PUT", molde, tratador)
+        retorna isto.rota("PUT", molde, tratador);
     }
 
     /// Rota PATCH.
     modificar(molde: texto, tratador: função(Requisição): Resposta): Aplicação {
-        retorna isto.rota("PATCH", molde, tratador)
+        retorna isto.rota("PATCH", molde, tratador);
     }
 
     /// Rota DELETE.
     remover(molde: texto, tratador: função(Requisição): Resposta): Aplicação {
-        retorna isto.rota("DELETE", molde, tratador)
+        retorna isto.rota("DELETE", molde, tratador);
     }
 
     /// Acrescenta um intermediário (middleware): uma função que recebe a
@@ -292,16 +292,16 @@ exportar classe Aplicação {
     /// mudar a requisição antes, a resposta depois, ou responder sozinho sem
     /// chamar o próximo. Os intermediários rodam na ordem em que foram acrescentados.
     usar(m: Intermediário): Aplicação {
-        isto.intermediários.adicionar(m)
-        retorna isto
+        isto.intermediários.adicionar(m);
+        retorna isto;
     }
 
     /// Serve os arquivos da pasta nos endereços que começam com o prefixo:
     /// `app.servirEstáticos("/estatico", "publico")` responde /estatico/estilo.css
     /// com o arquivo publico/estilo.css (a pasta é relativa a onde o programa roda).
     servirEstáticos(prefixo: texto, pasta: texto): Aplicação {
-        isto.estáticos.adicionar(("/" + pedaçosDoCaminho(prefixo).juntar("/"), pasta))
-        retorna isto
+        isto.estáticos.adicionar(("/" + pedaçosDoCaminho(prefixo).juntar("/"), pasta));
+        retorna isto;
     }
 
     /// Liga as sessões: `req.sessão` guarda os dados de cada visitante entre uma
@@ -309,144 +309,144 @@ exportar classe Aplicação {
     /// `gandr_sessao` na primeira resposta em que algo for guardado na sessão.
     /// As sessões somem quando o servidor para.
     usarSessões(): Aplicação {
-        isto.comSessões = verdadeiro
-        retorna isto
+        isto.comSessões = verdadeiro;
+        retorna isto;
     }
 
     /// Quantas sessões estão abertas.
     quantasSessões(): inteiro {
-        retorna isto.sessões.tamanho()
+        retorna isto.sessões.tamanho();
     }
 
     privado arquivoEstático(req: Requisição): Resposta? {
         se req.método != "GET" e req.método != "HEAD" {
-            retorna nulo
+            retorna nulo;
         }
         para (prefixo, pasta) em isto.estáticos {
             se req.caminho == prefixo ou req.caminho.começaCom(prefixo + "/") {
-                var resto = pedaçosDoCaminho(req.caminho.subtexto(prefixo.tamanho()))
+                var resto = pedaçosDoCaminho(req.caminho.subtexto(prefixo.tamanho()));
                 se resto.algum(p => p == ".." ou p.começaCom(".")) {
-                    retorna páginaDeErro(403, "caminho recusado")
+                    retorna páginaDeErro(403, "caminho recusado");
                 }
-                var caminho = arquivos.caminho(pasta, resto.juntar("/"))
+                var caminho = arquivos.caminho(pasta, resto.juntar("/"));
                 se arquivos.éArquivo(caminho) {
-                    retorna novo Resposta(arquivos.ler(caminho)).comCabeçalho("Content-Type", tipoDoArquivo(caminho))
+                    retorna novo Resposta(arquivos.ler(caminho)).comCabeçalho("Content-Type", tipoDoArquivo(caminho));
                 }
             }
         }
-        retorna nulo
+        retorna nulo;
     }
 
     privado despachar(req: Requisição): Resposta {
-        var métodoErrado = falso
+        var métodoErrado = falso;
         para r em isto.rotas {
             se var achados = r.casar(req.caminho) {
                 se r.método == req.método ou (r.método == "GET" e req.método == "HEAD") {
-                    req.parâmetros = achados
-                    retorna r.tratador(req)
+                    req.parâmetros = achados;
+                    retorna r.tratador(req);
                 }
-                métodoErrado = verdadeiro
+                métodoErrado = verdadeiro;
             }
         }
         se var arquivo = isto.arquivoEstático(req) {
-            retorna arquivo
+            retorna arquivo;
         }
         se métodoErrado {
-            retorna páginaDeErro(405, "o endereço ${req.caminho} não aceita ${req.método}")
+            retorna páginaDeErro(405, "o endereço ${req.caminho} não aceita ${req.método}");
         }
-        retorna isto.nãoEncontrado(req)
+        retorna isto.nãoEncontrado(req);
     }
 
     // Roda os intermediários a partir da posição i e, no fim, a rota.
     privado cadeia(req: Requisição, i: inteiro): Resposta {
         se i >= isto.intermediários.tamanho() {
-            retorna isto.despachar(req)
+            retorna isto.despachar(req);
         }
-        var m = isto.intermediários[i]
-        retorna m(req, () => isto.cadeia(req, i + 1))
+        var m = isto.intermediários[i];
+        retorna m(req, () => isto.cadeia(req, i + 1));
     }
 
     // Um identificador que ninguém adivinha: 16 bytes aleatórios seguros.
     privado novaSessão(): texto {
-        var id = cripto.textoAleatório(16)
+        var id = cripto.textoAleatório(16);
         enquanto isto.sessões.contém(id) {
-            id = cripto.textoAleatório(16)
+            id = cripto.textoAleatório(16);
         }
-        retorna id
+        retorna id;
     }
 
     /// Atende uma requisição: sessão, intermediários, rotas e arquivos estáticos.
     /// Um erro dentro do tratador vira a página 500, com a mensagem.
     atender(req: Requisição): Resposta {
-        req.cookies = lerCookies(req.cabeçalho("cookie"))
-        var idSessão = ""
-        var sessãoNova = falso
+        req.cookies = lerCookies(req.cabeçalho("cookie"));
+        var idSessão = "";
+        var sessãoNova = falso;
         se isto.comSessões {
-            idSessão = req.cookies.obter(COOKIE_DA_SESSÃO, "")
+            idSessão = req.cookies.obter(COOKIE_DA_SESSÃO, "");
             se não isto.sessões.contém(idSessão) {
-                idSessão = isto.novaSessão()
-                isto.sessões[idSessão] = {:}
-                sessãoNova = verdadeiro
+                idSessão = isto.novaSessão();
+                isto.sessões[idSessão] = {:};
+                sessãoNova = verdadeiro;
             }
-            req.sessão = isto.sessões[idSessão]
+            req.sessão = isto.sessões[idSessão];
         }
-        var resposta: Resposta
+        var resposta: Resposta;
         tente {
-            resposta = isto.cadeia(req, 0)
+            resposta = isto.cadeia(req, 0);
         } pegue (problema) {
-            resposta = páginaDeErro(500, problema.mensagem)
+            resposta = páginaDeErro(500, problema.mensagem);
         }
         // a sessão nova só fica (e só ganha cookie) se o tratador guardou algo nela
         se sessãoNova {
             se req.sessão.vazio() {
-                isto.sessões.remover(idSessão)
+                isto.sessões.remover(idSessão);
             } senão {
-                resposta.definirCookie(COOKIE_DA_SESSÃO, idSessão)
+                resposta.definirCookie(COOKIE_DA_SESSÃO, idSessão);
             }
         }
         se req.método == "HEAD" {
-            resposta.corpo = ""
+            resposta.corpo = "";
         }
         se isto.registrar {
-            escreva("${req.método} ${req.caminho} ${resposta.estado}")
+            escreva("${req.método} ${req.caminho} ${resposta.estado}");
         }
-        retorna resposta
+        retorna resposta;
     }
 
     /// Atende uma requisição feita à mão, sem rede: ótimo para testes e para
     /// ver a aplicação funcionando no corretor e no editor web.
     simular(método: texto, endereço: texto, corpo: texto = "", cabeçalhos: dicionário<texto, texto>? = nulo): Resposta {
-        var (caminho, _, consulta) = endereço.partição("?")
-        var req = novo Requisição(método, rede.decodificarUrl(caminho))
-        req.consulta = lerPares(consulta)
-        req.corpo = corpo
+        var (caminho, _, consulta) = endereço.partição("?");
+        var req = novo Requisição(método, rede.decodificarUrl(caminho));
+        req.consulta = lerPares(consulta);
+        req.corpo = corpo;
         se var cs = cabeçalhos {
             para (k, v) em cs {
-                req.cabeçalhos[k.minúsculo()] = v
+                req.cabeçalhos[k.minúsculo()] = v;
             }
         }
-        retorna isto.atender(req)
+        retorna isto.atender(req);
     }
 
     /// Sobe o servidor na porta (no endereço 127.0.0.1) e atende as
     /// requisições; com `máximo`, para depois de tantas. Devolve quantas atendeu.
     ouvir(porta: inteiro, máximo: inteiro = -1, endereço: texto = "127.0.0.1"): inteiro {
         var tratador = função(bruta: dicionário<texto, qualquer>): qualquer {
-            var req = novo Requisição(bruta["método"], bruta["caminho"])
+            var req = novo Requisição(bruta["método"], bruta["caminho"]);
             para (k, v) em bruta["parâmetros"] {
-                req.consulta[k] = texto(v)
+                req.consulta[k] = texto(v);
             }
             para (k, v) em bruta["cabeçalhos"] {
-                req.cabeçalhos[k] = texto(v)
+                req.cabeçalhos[k] = texto(v);
             }
-            req.corpo = bruta["corpo"]
-            var r = isto.atender(req)
-            var d: dicionário<texto, qualquer> = {"estado": r.estado, "cabeçalhos": r.cabeçalhos, "corpo": r.texto()}
-            retorna d
-        }
+            req.corpo = bruta["corpo"];
+            var r = isto.atender(req);
+            var d: dicionário<texto, qualquer> = {"estado": r.estado, "cabeçalhos": r.cabeçalhos, "corpo": r.texto()};
+            retorna d;
+        };
         se máximo < 0 {
-            retorna rede.servirHttp(porta, tratador, endereço: endereço)
+            retorna rede.servirHttp(porta, tratador, endereço: endereço);
         }
-        retorna rede.servirHttp(porta, tratador, máximo, endereço)
+        retorna rede.servirHttp(porta, tratador, máximo, endereço);
     }
 }

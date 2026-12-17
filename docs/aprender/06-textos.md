@@ -9,9 +9,9 @@ Um `texto` é uma sequência de caracteres. Ele não muda: os métodos devolvem
 um texto novo e deixam o original como estava.
 
 ```gandr
-var palavra = "Gandr"
-escreva(palavra[0], palavra[4], tamanho(palavra))
-escreva(palavra.maiúsculo(), palavra.minúsculo(), palavra)
+var palavra = "Gandr";
+escreva(palavra[0], palavra[4], tamanho(palavra));
+escreva(palavra.maiúsculo(), palavra.minúsculo(), palavra);
 ```
 
 ```saida
@@ -25,13 +25,13 @@ que o til ocupe mais bytes.
 ## Métodos mais usados
 
 ```gandr
-var t = "  Programação em Gandr  ".aparar()
-escreva("[" + t + "]")
-escreva(t.contém("Gandr"), t.começaCom("Pro"), t.terminaCom("!"))
-escreva(t.encontrar("em"), t.encontrar("Java"))
-escreva(t.fatiar(0, 11), t.semAcentos())
-escreva("banana".contar("a"), "banana".substituir("a", "o"))
-escreva("roma".inverter(), "ab".repetir(3), "42".éNúmero())
+var t = "  Programação em Gandr  ".aparar();
+escreva("[" + t + "]");
+escreva(t.contém("Gandr"), t.começaCom("Pro"), t.terminaCom("!"));
+escreva(t.encontrar("em"), t.encontrar("Java"));
+escreva(t.fatiar(0, 11), t.semAcentos());
+escreva("banana".contar("a"), "banana".substituir("a", "o"));
+escreva("roma".inverter(), "ab".repetir(3), "42".éNúmero());
 ```
 
 ```saida
@@ -53,14 +53,14 @@ inclui o início e para antes do fim.
 par usado para ler linhas como `Ana;8.5;7.0`.
 
 ```gandr
-var partes = "Ana;8.5;7.0;9.5".dividir(";")
-escreva(partes)
-var soma = 0.0
+var partes = "Ana;8.5;7.0;9.5".dividir(";");
+escreva(partes);
+var soma = 0.0;
 para cada nota em partes.fatiar(1, tamanho(partes)) {
-    soma += real(nota)
+    soma += real(nota);
 }
-escreva(partes[0], "média", formatar(soma / 3, casas: 2))
-escreva(["2026", "12", "16"].juntar("-"))
+escreva(partes[0], "média", formatar(soma / 3, casas: 2));
+escreva(["2026", "12", "16"].juntar("-"));
 ```
 
 ```saida
@@ -74,13 +74,13 @@ Ana média 8,33
 `para cada` passa por cada caractere. Um caractere é escrito entre crases.
 
 ```gandr
-var vogais = 0
+var vogais = 0;
 para cada letra em "programação".semAcentos() {
     se letra em "aeiou" {
-        vogais += 1
+        vogais += 1;
     }
 }
-escreva("vogais:", vogais)
+escreva("vogais:", vogais);
 ```
 
 ```saida
@@ -92,19 +92,19 @@ contrário. Com isso dá para fazer a cifra de César:
 
 ```gandr
 função césar(mensagem: texto, k: inteiro): texto {
-    var resultado = ""
+    var resultado = "";
     para cada c em mensagem {
         se `a` <= c <= `z` {
-            var posição = (c.código() - `a`.código() + k) % 26
-            resultado += texto(caractere(`a`.código() + posição))
+            var posição = (c.código() - `a`.código() + k) % 26;
+            resultado += texto(caractere(`a`.código() + posição));
         } senão {
-            resultado += texto(c)
+            resultado += texto(c);
         }
     }
-    retorna resultado
+    retorna resultado;
 }
 
-escreva(césar("ataque ao amanhecer", 3))
+escreva(césar("ataque ao amanhecer", 3));
 ```
 
 ```saida
@@ -116,15 +116,15 @@ dwdtxh dr dpdqkhfhu
 Texto não muda. Atribuir a uma posição é recusado:
 
 ```gandr erro
-var nome = "gandr"
-nome[0] = `G`
+var nome = "gandr";
+nome[0] = `G`;
 ```
 
 ```erro
 erro[E2012]: textos não podem ser alterados por posição
  --> programa.gandr:2:1
   |
-2 | nome[0] = `G`
+2 | nome[0] = `G`;
   | ^^^^^^^ texto é imutável
   |
   = sugestão: monte um texto novo, por exemplo com fatiar() e +
@@ -139,15 +139,15 @@ Aspas simples fazem texto, e não caractere. Para comparar com um
 caractere, use crases:
 
 ```gandr erro
-var c = "gandr"[0]
-escreva(c == "g")
+var c = "gandr"[0];
+escreva(c == "g");
 ```
 
 ```erro
 erro[E2005]: comparação entre tipos diferentes: caractere e texto
  --> programa.gandr:2:9
   |
-2 | escreva(c == "g")
+2 | escreva(c == "g");
   |         ^    --- isto é texto
   |         |
   |         isto é caractere

@@ -12,12 +12,12 @@ ele. Somar dois números faz sentido; somar um número e um nome, não. O
 operador `tipo de` mostra o tipo de qualquer valor:
 
 ```gandr
-escreva(tipo de 42)
-escreva(tipo de 3.5)
-escreva(tipo de "Gandr")
-escreva(tipo de `a`)
-escreva(tipo de verdadeiro)
-escreva(tipo de nulo)
+escreva(tipo de 42);
+escreva(tipo de 3.5);
+escreva(tipo de "Gandr");
+escreva(tipo de `a`);
+escreva(tipo de verdadeiro);
+escreva(tipo de nulo);
 ```
 
 ```saida
@@ -47,16 +47,16 @@ para escrever o tipo, depois de dois pontos. Uma vez definido, o tipo não
 muda: uma variável inteira não passa a guardar um texto.
 
 ```gandr erro
-var idade: inteiro = 19
-idade = "dezenove"
-escreva(idade)
+var idade: inteiro = 19;
+idade = "dezenove";
+escreva(idade);
 ```
 
 ```erro
 erro[E2003]: tipo incompatível na atribuição
  --> programa.gandr:2:9
   |
-2 | idade = "dezenove"
+2 | idade = "dezenove";
   | -----   ^^^^^^^^^^ este valor é texto
   | |
   | isto é inteiro
@@ -80,8 +80,8 @@ erro[E2003]: tipo incompatível na atribuição
 | `**` | potência | `2 ** 10` | `1024` |
 
 ```gandr
-escreva(10 / 2, 7 / 2, 7.0 / 2, 7 % 2, 2 ** 10)
-escreva(-7 / 2, -7 % 2)
+escreva(10 / 2, 7 / 2, 7.0 / 2, 7 % 2, 2 ** 10);
+escreva(-7 / 2, -7 % 2);
 ```
 
 ```saida
@@ -102,10 +102,10 @@ O resto é muito usado: `n % 2 == 0` diz se `n` é par, `n % 10` é o último
 algarismo de `n` e `n / 10` é `n` sem o último algarismo.
 
 ```gandr
-var n = 4721
-escreva("último algarismo:", n % 10)
-escreva("sem o último:", n / 10)
-escreva("é par?", n % 2 == 0)
+var n = 4721;
+escreva("último algarismo:", n % 10);
+escreva("sem o último:", n / 10);
+escreva("é par?", n % 2 == 0);
 ```
 
 ```saida
@@ -121,9 +121,9 @@ vêm antes da soma e da subtração. Na dúvida, use parênteses: eles deixam o
 código mais claro e não custam nada.
 
 ```gandr
-escreva(2 + 3 * 4, (2 + 3) * 4)
-escreva(2 ** 3 ** 2, (2 ** 3) ** 2)
-escreva(10 - 4 - 3)
+escreva(2 + 3 * 4, (2 + 3) * 4);
+escreva(2 ** 3 ** 2, (2 ** 3) ** 2);
+escreva(10 - 4 - 3);
 ```
 
 ```saida
@@ -141,9 +141,9 @@ Numa conta entre inteiro e real, o inteiro vira real e o resultado é real.
 Essa é a única conversão automática do Gandr:
 
 ```gandr
-var preço = 2.5
-var quantidade = 4
-escreva(preço * quantidade, 1 + 2.5)
+var preço = 2.5;
+var quantidade = 4;
+escreva(preço * quantidade, 1 + 2.5);
 ```
 
 ```saida
@@ -157,15 +157,15 @@ uma conta passar disso, o Gandr para com uma mensagem, em vez de dar um
 resultado errado em silêncio, como fazem C e Java:
 
 ```gandr erro
-var grande = inteiro.máximo
-escreva(grande + 1)
+var grande = inteiro.máximo;
+escreva(grande + 1);
 ```
 
 ```erro
 erro[E3001]: estouro de inteiro: o resultado não cabe em 64 bits
  --> programa.gandr:2:9
   |
-2 | escreva(grande + 1)
+2 | escreva(grande + 1);
   |         ^^^^^^^^^^ o erro aconteceu aqui
   |
   = explicação: inteiros do Gandr vão de -9223372036854775808 a 9223372036854775807; o Gandr para em vez de dar um resultado errado
@@ -177,7 +177,7 @@ Para números maiores existe o `inteiroGrande`, escrito com o sufixo `g`, que
 não tem limite:
 
 ```gandr
-escreva(2g ** 100)
+escreva(2g ** 100);
 ```
 
 ```saida
@@ -189,9 +189,9 @@ exatamente `0.3`. O Gandr avisa quando você compara reais com `==` e sugere
 comparar com uma tolerância:
 
 ```gandr
-escreva(0.1 + 0.2)
-var diferença = absoluto((0.1 + 0.2) - 0.3)
-escreva(diferença < 0.000001)
+escreva(0.1 + 0.2);
+var diferença = absoluto((0.1 + 0.2) - 0.3);
+escreva(diferença < 0.000001);
 ```
 
 ```saida
@@ -202,16 +202,16 @@ verdadeiro
 Dividir por zero é erro. Com inteiros a mensagem é esta:
 
 ```gandr erro
-var a = 10
-var b = 0
-escreva(a / b)
+var a = 10;
+var b = 0;
+escreva(a / b);
 ```
 
 ```erro
 erro[E3002]: divisão por zero
  --> programa.gandr:3:9
   |
-3 | escreva(a / b)
+3 | escreva(a / b);
   |         ^^^^^ o erro aconteceu aqui
   |
   = sugestão: confira se o divisor é diferente de zero antes de dividir
@@ -224,9 +224,9 @@ Algumas funções de uso comum estão sempre disponíveis, e os números também
 têm métodos, chamados com ponto:
 
 ```gandr
-escreva(absoluto(-3), mínimo(3, 8), máximo(3, 8))
-escreva(raiz(16), arredondar(2.567, 2), arredondar(2.5))
-escreva((3.9).truncar(), (17).éPrimo(), (12).éPar())
+escreva(absoluto(-3), mínimo(3, 8), máximo(3, 8));
+escreva(raiz(16), arredondar(2.567, 2), arredondar(2.5));
+escreva((3.9).truncar(), (17).éPrimo(), (12).éPar());
 ```
 
 ```saida
@@ -250,10 +250,10 @@ As comparações dão um valor lógico:
 | `>` `>=` | maior, maior ou igual |
 
 ```gandr
-var nota = 7.5
-escreva(nota >= 7, nota == 10, nota != 0)
-escreva("abacate" < "banana", "Ana" == "ana")
-escreva(0 <= nota <= 10)
+var nota = 7.5;
+escreva(nota >= 7, nota == 10, nota != 0);
+escreva("abacate" < "banana", "Ana" == "ana");
+escreva(0 <= nota <= 10);
 ```
 
 ```saida
@@ -279,11 +279,11 @@ encadeadas funcionam como na matemática, `0 <= nota <= 10` quer dizer
 | falso | falso | falso | falso | verdadeiro |
 
 ```gandr
-var idade = 20
-var temIngresso = falso
-escreva(idade >= 18 e temIngresso)
-escreva(idade >= 18 ou temIngresso)
-escreva(não temIngresso)
+var idade = 20;
+var temIngresso = falso;
+escreva(idade >= 18 e temIngresso);
+escreva(idade >= 18 ou temIngresso);
+escreva(não temIngresso);
 ```
 
 ```saida
@@ -302,10 +302,10 @@ depois `e`, depois `ou`.
 Textos se juntam com `+`, e `tamanho` conta os caracteres:
 
 ```gandr
-var nome = "Gandr"
-var saudação = "Olá, " + nome + "!"
-escreva(saudação, tamanho(saudação))
-escreva(nome.maiúsculo(), nome.minúsculo())
+var nome = "Gandr";
+var saudação = "Olá, " + nome + "!";
+escreva(saudação, tamanho(saudação));
+escreva(nome.maiúsculo(), nome.minúsculo());
 ```
 
 ```saida
@@ -317,10 +317,10 @@ Para colocar valores no meio de um texto, a interpolação com `${ }` é mais
 prática do que muitos `+`:
 
 ```gandr
-var produto = "caderno"
-var preço = 12.5
-escreva("O ${produto} custa R$ ${preço:.2}")
-escreva("Dois mais dois é ${2 + 2}")
+var produto = "caderno";
+var preço = 12.5;
+escreva("O ${produto} custa R$ ${preço:.2}");
+escreva("Dois mais dois é ${2 + 2}");
 ```
 
 ```saida
@@ -337,10 +337,10 @@ O Gandr não converte tipos escondido (fora o inteiro que vira real numa
 conta mista). Para converter, chame a função com o nome do tipo:
 
 ```gandr
-escreva(inteiro("12") + 1)
-escreva(real("3,5") * 2)
-escreva(texto(42) + "!")
-escreva(inteiro(3.9), inteiro(arredondar(3.9)))
+escreva(inteiro("12") + 1);
+escreva(real("3,5") * 2);
+escreva(texto(42) + "!");
+escreva(inteiro(3.9), inteiro(arredondar(3.9)));
 ```
 
 ```saida
@@ -355,15 +355,15 @@ escreva(inteiro(3.9), inteiro(arredondar(3.9)))
 erro, e a mensagem diz as duas saídas possíveis:
 
 ```gandr erro
-var total: inteiro = 7.0 / 2
-escreva(total)
+var total: inteiro = 7.0 / 2;
+escreva(total);
 ```
 
 ```erro
 erro[E2003]: tipo incompatível na atribuição
  --> programa.gandr:1:22
   |
-1 | var total: inteiro = 7.0 / 2
+1 | var total: inteiro = 7.0 / 2;
   |            -------   ^^^^^^^ este valor é real
   |            |
   |            a variável é inteiro
@@ -381,9 +381,9 @@ erro[E2003]: tipo incompatível na atribuição
 (`F = C × 9 / 5 + 32`).
 
 ```gandr
-var celsius = 25.0
-var fahrenheit = celsius * 9 / 5 + 32
-escreva(celsius, "°C =", fahrenheit, "°F")
+var celsius = 25.0;
+var fahrenheit = celsius * 9 / 5 + 32;
+escreva(celsius, "°C =", fahrenheit, "°F");
 ```
 
 ```saida
@@ -393,11 +393,11 @@ escreva(celsius, "°C =", fahrenheit, "°F")
 **R2.2** Some os algarismos de um número de três algarismos.
 
 ```gandr
-var n = 583
-var centenas = n / 100
-var dezenas = (n / 10) % 10
-var unidades = n % 10
-escreva("soma dos algarismos:", centenas + dezenas + unidades)
+var n = 583;
+var centenas = n / 100;
+var dezenas = (n / 10) % 10;
+var unidades = n % 10;
+escreva("soma dos algarismos:", centenas + dezenas + unidades);
 ```
 
 ```saida
@@ -408,10 +408,10 @@ soma dos algarismos: 16
 divisível por 400. Escreva a condição para 2024, 1900 e 2000.
 
 ```gandr
-var a1, a2, a3 = 2024, 1900, 2000
-escreva(a1 % 4 == 0 e a1 % 100 != 0 ou a1 % 400 == 0)
-escreva(a2 % 4 == 0 e a2 % 100 != 0 ou a2 % 400 == 0)
-escreva(a3 % 4 == 0 e a3 % 100 != 0 ou a3 % 400 == 0)
+var a1, a2, a3 = 2024, 1900, 2000;
+escreva(a1 % 4 == 0 e a1 % 100 != 0 ou a1 % 400 == 0);
+escreva(a2 % 4 == 0 e a2 % 100 != 0 ou a2 % 400 == 0);
+escreva(a3 % 4 == 0 e a3 % 100 != 0 ou a3 % 400 == 0);
 ```
 
 ```saida

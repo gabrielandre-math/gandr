@@ -46,18 +46,18 @@ confere(
 );
 confere(provedores.filter((p) => p.conta).map((p) => p.id).join() === 'chatgpt,claude-plano', 'só o ChatGPT e o Claude Code entram pela conta do plano');
 {
-  const r = g.iaRequisicao({ tipo: 'erro', nivel: 'medio', arquivo: 'a.gandr', codigo: 'escreva(y)\n', erro: { codigo: 'E2001', mensagem: 'x', linha: 1 }, provedor: 'chatgpt', endereco: '', modelo: 'gpt-teste' });
+  const r = g.iaRequisicao({ tipo: 'erro', nivel: 'medio', arquivo: 'a.gandr', codigo: 'escreva(y);\n', erro: { codigo: 'E2001', mensagem: 'x', linha: 1 }, provedor: 'chatgpt', endereco: '', modelo: 'gpt-teste' });
   const corpo = JSON.parse(r.corpo);
   confere(r.url === 'https://api.openai.com/v1/responses' && corpo.store === false && corpo.stream === true && corpo.instructions, 'ChatGPT pelo plano: API Responses com store false e stream true', r.url);
   const fluxo = 'data: {"type":"response.output_text.delta","delta":"A variável y não foi declarada antes da linha 1. "}\n\ndata: {"type":"response.output_text.delta","delta":"Declare com var antes de usar."}\n\ndata: {"type":"response.completed","response":{}}\n\n';
   const lido = g.iaResposta('chatgpt', 'medio', fluxo, 200, false);
   confere(lido.texto === 'A variável y não foi declarada antes da linha 1. Declare com var antes de usar.', 'ChatGPT pelo plano: o texto sai do fluxo de eventos', lido);
-  const cc = g.iaRequisicao({ tipo: 'erro', nivel: 'medio', arquivo: 'a.gandr', codigo: 'escreva(y)\n', erro: { codigo: 'E2001', mensagem: 'x', linha: 1 }, provedor: 'claude-plano', endereco: '', modelo: 'sonnet' });
+  const cc = g.iaRequisicao({ tipo: 'erro', nivel: 'medio', arquivo: 'a.gandr', codigo: 'escreva(y);\n', erro: { codigo: 'E2001', mensagem: 'x', linha: 1 }, provedor: 'claude-plano', endereco: '', modelo: 'sonnet' });
   confere(cc.erro && cc.erro.codigo === 'so_no_app', 'o Claude Code pelo plano não monta requisição HTTP: só o app roda o programa', cc);
 }
 confere(provedores.find((p) => p.id === 'ollama').local === true && provedores.find((p) => p.id === 'openai').local === false, 'só o Ollama é local por padrão');
 
-const programa = 'var total = 3\nescreva("Total: " + total)\n';
+const programa = 'var total = 3;\nescreva("Total: " + total);\n';
 const base = { tipo: 'erro', nivel: 'medio', arquivo: 'principal.gandr', codigo: programa, erro: { codigo: 'E2001', mensagem: 'tipos diferentes', linha: 2 } };
 {
   const r = g.iaRequisicao({ ...base, provedor: 'openai', endereco: '', modelo: 'gpt-teste' });
@@ -86,7 +86,7 @@ const base = { tipo: 'erro', nivel: 'medio', arquivo: 'principal.gandr', codigo:
   confere(sem.erro, 'sem modelo não monta a requisição', sem);
 }
 {
-  const dica = g.iaRequisicao({ tipo: 'dica', nivel: 'pistas', provedor: 'openai', endereco: '', modelo: 'm', arquivo: 'a.gandr', codigo: 'escreva(1)\n', enunciado: 'Some dois números' });
+  const dica = g.iaRequisicao({ tipo: 'dica', nivel: 'pistas', provedor: 'openai', endereco: '', modelo: 'm', arquivo: 'a.gandr', codigo: 'escreva(1);\n', enunciado: 'Some dois números' });
   const [sistema, aluno] = JSON.parse(dica.corpo).messages;
   confere(/exercício avaliado: nunca escreva a solução/.test(sistema.content), 'no exercício a instrução proíbe a solução em qualquer nível', sistema.content.slice(0, 400));
   confere(/sem a resposta/.test(aluno.content) && /Some dois números/.test(aluno.content), 'a dica pede o próximo passo sem a resposta e leva o enunciado', aluno.content.slice(0, 400));
@@ -247,7 +247,7 @@ const ligarIa = (w) => w.__c.mudarPreferencias({ iaLigada: true, iaProvedor: 'op
 
   // Ollama em 127.0.0.1: nada de aviso, nada de chave.
   w.__c.mudarPreferencias({ iaProvedor: 'ollama', iaModelo: 'qwen2.5-coder' });
-  await w.__ia.pedirAjuda('trecho', 'Trecho', 'Problemas', { arquivo: 'principal.gandr', codigo: programa, trecho: 'var total = 3' });
+  await w.__ia.pedirAjuda('trecho', 'Trecho', 'Problemas', { arquivo: 'principal.gandr', codigo: programa, trecho: 'var total = 3;' });
   confere(rede.chamadas[2] && rede.chamadas[2].url === 'http://127.0.0.1:11434/api/chat' && avisos.length === 1, 'o Ollama local não pede confirmação', rede.chamadas[2]);
 }
 
@@ -443,7 +443,7 @@ const ligarIa = (w) => w.__c.mudarPreferencias({ iaLigada: true, iaProvedor: 'op
   const est = w.__estado;
   await espera(20);
   d.body.insertAdjacentHTML('beforeend', '<div id="ed"></div><div id="camada"></div>');
-  const v = w.__montarEditor(d.getElementById('ed'), d.getElementById('camada'), 'var total = 3\nescreva("Total: " + total)\nvar   a = 1\n');
+  const v = w.__montarEditor(d.getElementById('ed'), d.getElementById('camada'), 'var total = 3;\nescreva("Total: " + total);\nvar   a = 1;\n');
   v.focus();
   const botao = () => d.getElementById('btExplicarSelecao');
   const selecionar = (anchor, head) => v.dispatch({ selection: { anchor, head }, userEvent: 'select.pointer' });
@@ -468,9 +468,9 @@ const ligarIa = (w) => w.__c.mudarPreferencias({ iaLigada: true, iaProvedor: 'op
   selecionar(4, 6);
   await assentar();
   confere(!botao(), 'duas letras são seleção acidental: nada aparece');
-  selecionar(43, 46);
+  selecionar(46, 49);
   await assentar();
-  confere(!botao(), 'só espaços também não contam', JSON.stringify(v.state.sliceDoc(43, 46)));
+  confere(!botao(), 'só espaços também não contam', JSON.stringify(v.state.sliceDoc(46, 49)));
   const EditorSelection = v.state.selection.constructor;
   v.dispatch({ selection: EditorSelection.create([EditorSelection.range(0, 3), EditorSelection.range(14, 21)]) });
   await assentar();
@@ -506,7 +506,7 @@ const ligarIa = (w) => w.__c.mudarPreferencias({ iaLigada: true, iaProvedor: 'op
   const r = est.getState().iaResposta;
   confere(rede.chamadas.length === antes + 1, 'o clique em Explicar faz um pedido', rede.chamadas.length - antes);
   confere(r && r.lugar === 'Editor' && r.tipo === 'trecho' && r.estado === 'pronto', 'a explicação vem para o editor, não para Problemas', r);
-  confere(JSON.parse(rede.chamadas.at(-1).op.body).messages[1].content.includes('var total = 3'), 'o pedido leva o trecho selecionado');
+  confere(JSON.parse(rede.chamadas.at(-1).op.body).messages[1].content.includes('var total = 3;'), 'o pedido leva o trecho selecionado');
   confere(d.getElementById('balaoExplicacao')?.querySelector('#respostaIa') && /Qual função/.test(d.getElementById('balaoExplicacao').textContent), 'a resposta abre no balão junto do trecho', d.getElementById('camada').innerHTML.slice(0, 400));
   confere(est.getState().flutuante?.ancora && !botao(), 'o balão fica preso ao trecho e o botão sai da frente', est.getState().flutuante);
   confere(v.state.selection.main.from === 0 && v.state.selection.main.to === 13, 'a seleção continua a mesma depois do clique');

@@ -1,15 +1,15 @@
 #nível poo
 classe Animal {
-    som(): texto { retorna "..." }
+    som(): texto { retorna "..."; }
 }
 classe Gato herda Animal {
     @sobrescreve
-    som(): texto { retorna "miau" }
+    som(): texto { retorna "miau"; }
 }
 classe Vaca herda Animal {
     @sobrescreve
-    som(): texto { retorna "muu" }
+    som(): texto { retorna "muu"; }
 }
 classe Peixe herda Animal { }
-var bichos: Animal[] = [novo Gato(), novo Vaca(), novo Peixe()]
-para b em bichos { escreva(b.som()) }
+var bichos: Animal[] = [novo Gato(), novo Vaca(), novo Peixe()];
+para b em bichos { escreva(b.som()); }

@@ -214,86 +214,86 @@ fn mesma_saida(antes: &str, depois: &str) {
 
 #[test]
 fn extrair_variavel() {
-    let antes = "var preco = 10\nescreva(«preco * 2 + 1»)\n";
+    let antes = "var preco = 10;\nescreva(«preco * 2 + 1»);\n";
     let depois = aplicar(antes, "Extrair variável");
     assert_eq!(
         depois,
-        "var preco = 10\nvar valor = preco * 2 + 1\nescreva(valor)\n"
+        "var preco = 10;\nvar valor = preco * 2 + 1;\nescreva(valor);\n"
     );
     mesma_saida(antes, &depois);
 }
 
 #[test]
 fn extrair_variavel_dentro_do_bloco_e_das_ocorrencias() {
-    let antes = "função f(n: inteiro): inteiro {\n    se n > 0 {\n        escreva(«n * 3»)\n        retorna n * 3 + 1\n    }\n    retorna 0\n}\nescreva(f(2))\n";
+    let antes = "função f(n: inteiro): inteiro {\n    se n > 0 {\n        escreva(«n * 3»);\n        retorna n * 3 + 1;\n    }\n    retorna 0;\n}\nescreva(f(2));\n";
     let depois = aplicar(antes, "Extrair variável");
-    assert_eq!(depois, "função f(n: inteiro): inteiro {\n    se n > 0 {\n        var valor = n * 3\n        escreva(valor)\n        retorna n * 3 + 1\n    }\n    retorna 0\n}\nescreva(f(2))\n");
+    assert_eq!(depois, "função f(n: inteiro): inteiro {\n    se n > 0 {\n        var valor = n * 3;\n        escreva(valor);\n        retorna n * 3 + 1;\n    }\n    retorna 0;\n}\nescreva(f(2));\n");
     let todas = aplicar(antes, "Extrair variável das 2 ocorrências");
-    assert_eq!(todas, "função f(n: inteiro): inteiro {\n    se n > 0 {\n        var valor = n * 3\n        escreva(valor)\n        retorna valor + 1\n    }\n    retorna 0\n}\nescreva(f(2))\n");
+    assert_eq!(todas, "função f(n: inteiro): inteiro {\n    se n > 0 {\n        var valor = n * 3;\n        escreva(valor);\n        retorna valor + 1;\n    }\n    retorna 0;\n}\nescreva(f(2));\n");
     mesma_saida(antes, &todas);
 }
 
 #[test]
 fn extrair_variavel_nao_sobe_da_condicao_do_laco() {
     assert!(!tem(
-        "var i = 0\nenquanto «i + 1» < 3 {\n    i += 1\n}\n",
+        "var i = 0;\nenquanto «i + 1» < 3 {\n    i += 1;\n}\n",
         "Extrair variável"
     ));
     assert!(tem(
-        "var i = 0\nenquanto «i + 1» < 3 {\n    i += 1\n}\n",
+        "var i = 0;\nenquanto «i + 1» < 3 {\n    i += 1;\n}\n",
         "Extrair função"
     ));
 }
 
 #[test]
 fn extrair_constante() {
-    let antes = "função area(r: real): real {\n    retorna «3.14159» * r * r\n}\nescreva(area(2.0))\nescreva(3.14159)\n";
+    let antes = "função area(r: real): real {\n    retorna «3.14159» * r * r;\n}\nescreva(area(2.0));\nescreva(3.14159);\n";
     let depois = aplicar(antes, "Extrair constante");
-    assert_eq!(depois, "const VALOR = 3.14159\n\nfunção area(r: real): real {\n    retorna VALOR * r * r\n}\nescreva(area(2.0))\nescreva(3.14159)\n");
+    assert_eq!(depois, "const VALOR = 3.14159;\n\nfunção area(r: real): real {\n    retorna VALOR * r * r;\n}\nescreva(area(2.0));\nescreva(3.14159);\n");
     let todas = aplicar(antes, "Extrair constante das 2 ocorrências");
-    assert_eq!(todas, "const VALOR = 3.14159\n\nfunção area(r: real): real {\n    retorna VALOR * r * r\n}\nescreva(area(2.0))\nescreva(VALOR)\n");
+    assert_eq!(todas, "const VALOR = 3.14159;\n\nfunção area(r: real): real {\n    retorna VALOR * r * r;\n}\nescreva(area(2.0));\nescreva(VALOR);\n");
     mesma_saida(antes, &todas);
-    let t = aplicar("escreva(«\"Digite a nota\"»)\n", "Extrair constante");
+    let t = aplicar("escreva(«\"Digite a nota\"»);\n", "Extrair constante");
     assert_eq!(
         t,
-        "const DIGITE_A_NOTA = \"Digite a nota\"\n\nescreva(DIGITE_A_NOTA)\n"
+        "const DIGITE_A_NOTA = \"Digite a nota\";\n\nescreva(DIGITE_A_NOTA);\n"
     );
 }
 
 #[test]
 fn extrair_funcao_de_instrucoes_com_entrada_e_saida() {
-    let antes = "var notas = [7, 8, 10]\n«var soma = 0\npara cada n em notas {\n    soma += n\n}»\nescreva(soma)\n";
+    let antes = "var notas = [7, 8, 10];\n«var soma = 0;\npara cada n em notas {\n    soma += n;\n}»\nescreva(soma);\n";
     let depois = aplicar(antes, "Extrair função");
-    assert_eq!(depois, "var notas = [7, 8, 10]\nfunção novaFunção(notas: inteiro[]): inteiro {\n    var soma = 0\n    para cada n em notas {\n        soma += n\n    }\n    retorna soma\n}\n\nvar soma = novaFunção(notas)\nescreva(soma)\n");
+    assert_eq!(depois, "var notas = [7, 8, 10];\nfunção novaFunção(notas: inteiro[]): inteiro {\n    var soma = 0;\n    para cada n em notas {\n        soma += n;\n    }\n    retorna soma;\n}\n\nvar soma = novaFunção(notas);\nescreva(soma);\n");
     mesma_saida(antes, &depois);
 }
 
 #[test]
 fn extrair_funcao_que_altera_uma_variavel() {
-    let antes = "função main() {\n    var total = 1\n    «total = total * 5\n    total += 2»\n    escreva(total)\n}\nmain()\n";
+    let antes = "função main() {\n    var total = 1;\n    «total = total * 5;\n    total += 2;»\n    escreva(total);\n}\nmain();\n";
     let depois = aplicar(antes, "Extrair função");
-    assert_eq!(depois, "função main() {\n    var total = 1\n    total = novaFunção(total)\n    escreva(total)\n}\n\nfunção novaFunção(total: inteiro): inteiro {\n    total = total * 5\n    total += 2\n    retorna total\n}\nmain()\n");
+    assert_eq!(depois, "função main() {\n    var total = 1;\n    total = novaFunção(total);\n    escreva(total);\n}\n\nfunção novaFunção(total: inteiro): inteiro {\n    total = total * 5;\n    total += 2;\n    retorna total;\n}\nmain();\n");
     mesma_saida(antes, &depois);
 }
 
 #[test]
 fn extrair_funcao_recusa_retorna_no_meio() {
-    assert!(!tem("função f(n: inteiro): inteiro {\n    «se n > 1 {\n        retorna 1\n    }»\n    retorna 0\n}\n", "Extrair função"));
+    assert!(!tem("função f(n: inteiro): inteiro {\n    «se n > 1 {\n        retorna 1;\n    }»\n    retorna 0;\n}\n", "Extrair função"));
 }
 
 #[test]
 fn extrair_metodo_numa_classe() {
-    let antes = "classe Conta {\n    saldo: real = 0.0\n    depositar(v: real) {\n        «isto.saldo = isto.saldo + v»\n    }\n}\nvar c = novo Conta()\nc.depositar(5.0)\nescreva(c.saldo)\n";
+    let antes = "classe Conta {\n    saldo: real = 0.0;\n    depositar(v: real) {\n        «isto.saldo = isto.saldo + v;»\n    }\n}\nvar c = novo Conta();\nc.depositar(5.0);\nescreva(c.saldo);\n";
     let depois = aplicar(antes, "Extrair método");
-    assert_eq!(depois, "classe Conta {\n    saldo: real = 0.0\n    depositar(v: real) {\n        isto.novoMétodo(v)\n    }\n\n    novoMétodo(v: real) {\n        isto.saldo = isto.saldo + v\n    }\n}\nvar c = novo Conta()\nc.depositar(5.0)\nescreva(c.saldo)\n");
+    assert_eq!(depois, "classe Conta {\n    saldo: real = 0.0;\n    depositar(v: real) {\n        isto.novoMétodo(v);\n    }\n\n    novoMétodo(v: real) {\n        isto.saldo = isto.saldo + v;\n    }\n}\nvar c = novo Conta();\nc.depositar(5.0);\nescreva(c.saldo);\n");
     mesma_saida(antes, &depois);
 }
 
 #[test]
 fn extrair_funcao_de_uma_expressao() {
-    let antes = "var a = 3\nvar b = 4\nescreva(«a * a + b * b»)\n";
+    let antes = "var a = 3;\nvar b = 4;\nescreva(«a * a + b * b»);\n";
     let depois = aplicar(antes, "Extrair função");
-    assert_eq!(depois, "var a = 3\nvar b = 4\nfunção novaFunção(a: inteiro, b: inteiro): inteiro {\n    retorna a * a + b * b\n}\n\nescreva(novaFunção(a, b))\n");
+    assert_eq!(depois, "var a = 3;\nvar b = 4;\nfunção novaFunção(a: inteiro, b: inteiro): inteiro {\n    retorna a * a + b * b;\n}\n\nescreva(novaFunção(a, b));\n");
     mesma_saida(antes, &depois);
 }
 
@@ -301,45 +301,48 @@ fn extrair_funcao_de_uma_expressao() {
 
 #[test]
 fn embutir_variavel_poe_parenteses_quando_precisa() {
-    let antes = "var a = 2\nvar so‸ma = a + 1\nescreva(soma * 3)\nescreva(soma)\n";
+    let antes = "var a = 2;\nvar so‸ma = a + 1;\nescreva(soma * 3);\nescreva(soma);\n";
     let depois = aplicar(antes, "Embutir variável `soma`");
-    assert_eq!(depois, "var a = 2\nescreva((a + 1) * 3)\nescreva(a + 1)\n");
+    assert_eq!(
+        depois,
+        "var a = 2;\nescreva((a + 1) * 3);\nescreva(a + 1);\n"
+    );
     mesma_saida(antes, &depois);
 }
 
 #[test]
 fn embutir_variavel_recusa_quando_muda() {
     assert!(!tem(
-        "var x‸ = 1\nx = 2\nescreva(x)\n",
+        "var x‸ = 1;\nx = 2;\nescreva(x);\n",
         "Embutir variável `x`"
     ));
     assert!(!tem(
-        "var a = 1\nvar x‸ = a\na = 5\nescreva(x)\n",
+        "var a = 1;\nvar x‸ = a;\na = 5;\nescreva(x);\n",
         "Embutir variável `x`"
     ));
 }
 
 #[test]
 fn embutir_funcao_numa_chamada_e_em_todas() {
-    let antes = "função dobro(n: inteiro): inteiro {\n    retorna n * 2\n}\nescreva(dob‸ro(3) + 1)\nescreva(dobro(4 + 1))\n";
+    let antes = "função dobro(n: inteiro): inteiro {\n    retorna n * 2;\n}\nescreva(dob‸ro(3) + 1);\nescreva(dobro(4 + 1));\n";
     let uma = aplicar(antes, "Embutir função `dobro` nesta chamada");
-    assert_eq!(uma, "função dobro(n: inteiro): inteiro {\n    retorna n * 2\n}\nescreva(3 * 2 + 1)\nescreva(dobro(4 + 1))\n");
+    assert_eq!(uma, "função dobro(n: inteiro): inteiro {\n    retorna n * 2;\n}\nescreva(3 * 2 + 1);\nescreva(dobro(4 + 1));\n");
     let todas = aplicar(
         antes,
         "Embutir função `dobro` em todas as chamadas e apagar",
     );
-    assert_eq!(todas, "escreva(3 * 2 + 1)\nescreva((4 + 1) * 2)\n");
+    assert_eq!(todas, "escreva(3 * 2 + 1);\nescreva((4 + 1) * 2);\n");
     mesma_saida(antes, &todas);
 }
 
 #[test]
 fn embutir_metodo_troca_isto_pelo_objeto() {
-    let antes = "classe P {\n    x: inteiro = 1\n    dobroX(): inteiro {\n        retorna isto.x * 2\n    }\n    mostrar() {\n        escreva(isto.dob‸roX())\n    }\n}\nnovo P().mostrar()\n";
+    let antes = "classe P {\n    x: inteiro = 1;\n    dobroX(): inteiro {\n        retorna isto.x * 2;\n    }\n    mostrar() {\n        escreva(isto.dob‸roX());\n    }\n}\nnovo P().mostrar();\n";
     let depois = aplicar(
         antes,
         "Embutir método `dobroX` em todas as chamadas e apagar",
     );
-    assert_eq!(depois, "classe P {\n    x: inteiro = 1\n    mostrar() {\n        escreva(isto.x * 2)\n    }\n}\nnovo P().mostrar()\n");
+    assert_eq!(depois, "classe P {\n    x: inteiro = 1;\n    mostrar() {\n        escreva(isto.x * 2);\n    }\n}\nnovo P().mostrar();\n");
     mesma_saida(antes, &depois);
 }
 
@@ -348,33 +351,33 @@ fn embutir_metodo_troca_isto_pelo_objeto() {
 #[test]
 fn apagar_com_seguranca_variavel_funcao_e_parametro() {
     let v = aplicar(
-        "var so‸bra = 3\nescreva(1)\n",
+        "var so‸bra = 3;\nescreva(1);\n",
         "Apagar `sobra` com segurança",
     );
-    assert_eq!(v, "escreva(1)\n");
+    assert_eq!(v, "escreva(1);\n");
     assert!(!tem(
-        "var us‸ada = 3\nescreva(usada)\n",
+        "var us‸ada = 3;\nescreva(usada);\n",
         "Apagar `usada` com segurança"
     ));
     let f = aplicar(
-        "/// Nunca chamada.\nfunção ve‸lha() {\n    escreva(0)\n}\nescreva(1)\n",
+        "/// Nunca chamada.\nfunção ve‸lha() {\n    escreva(0);\n}\nescreva(1);\n",
         "Apagar `velha` com segurança",
     );
-    assert_eq!(f, "escreva(1)\n");
-    let antes = "função f(a: inteiro, so‸bra: texto, b: inteiro): inteiro {\n    retorna a + b\n}\nescreva(f(1, \"x\", 2))\n";
+    assert_eq!(f, "escreva(1);\n");
+    let antes = "função f(a: inteiro, so‸bra: texto, b: inteiro): inteiro {\n    retorna a + b;\n}\nescreva(f(1, \"x\", 2));\n";
     let p = aplicar(antes, "Apagar `sobra` com segurança");
     assert_eq!(
         p,
-        "função f(a: inteiro, b: inteiro): inteiro {\n    retorna a + b\n}\nescreva(f(1, 2))\n"
+        "função f(a: inteiro, b: inteiro): inteiro {\n    retorna a + b;\n}\nescreva(f(1, 2));\n"
     );
     mesma_saida(antes, &p);
     let efeito = aplicar(
-        "função g(): inteiro {\n    escreva(\"oi\")\n    retorna 1\n}\nvar nu‸nca = g()\n",
+        "função g(): inteiro {\n    escreva(\"oi\");\n    retorna 1;\n}\nvar nu‸nca = g();\n",
         "Apagar `nunca` com segurança",
     );
     assert_eq!(
         efeito,
-        "função g(): inteiro {\n    escreva(\"oi\")\n    retorna 1\n}\ng()\n"
+        "função g(): inteiro {\n    escreva(\"oi\");\n    retorna 1;\n}\ng();\n"
     );
 }
 
@@ -382,37 +385,37 @@ fn apagar_com_seguranca_variavel_funcao_e_parametro() {
 
 #[test]
 fn envolver_com_se_para_e_tente() {
-    let antes = "var n = 3\n«escreva(n)\nescreva(n * 2)»\n";
+    let antes = "var n = 3;\n«escreva(n);\nescreva(n * 2);»\n";
     assert_eq!(
         aplicar_so(antes, "Envolver com se", &["refactor.surround"]),
-        "var n = 3\nse condição {\n    escreva(n)\n    escreva(n * 2)\n}\n"
+        "var n = 3;\nse condição {\n    escreva(n);\n    escreva(n * 2);\n}\n"
     );
     assert_eq!(
         aplicar(antes, "Envolver com para"),
-        "var n = 3\npara i de 1 até n {\n    escreva(n)\n    escreva(n * 2)\n}\n"
+        "var n = 3;\npara i de 1 até n {\n    escreva(n);\n    escreva(n * 2);\n}\n"
     );
     assert_eq!(
         aplicar(antes, "Envolver com tente / pegue"),
-        "var n = 3\ntente {\n    escreva(n)\n    escreva(n * 2)\n} pegue (erro) {\n    \n}\n"
+        "var n = 3;\ntente {\n    escreva(n);\n    escreva(n * 2);\n} pegue (erro) {\n    \n}\n"
     );
     // Só o cursor: a linha dele.
     let linha = aplicar_so(
-        "função f() {\n    escre‸va(1)\n}\n",
+        "função f() {\n    escre‸va(1);\n}\n",
         "Envolver com enquanto",
         &["refactor.surround"],
     );
     assert_eq!(
         linha,
-        "função f() {\n    enquanto condição {\n        escreva(1)\n    }\n}\n"
+        "função f() {\n    enquanto condição {\n        escreva(1);\n    }\n}\n"
     );
-    let pc = aplicar("var v = [1, 2]\n«escreva(v)»\n", "Envolver com para cada");
+    let pc = aplicar("var v = [1, 2];\n«escreva(v);»\n", "Envolver com para cada");
     assert_eq!(
         pc,
-        "var v = [1, 2]\npara cada item em lista {\n    escreva(v)\n}\n"
+        "var v = [1, 2];\npara cada item em lista {\n    escreva(v);\n}\n"
     );
-    rodar("tente {\n    escreva(1)\n} pegue (erro) {\n    \n}\n");
+    rodar("tente {\n    escreva(1);\n} pegue (erro) {\n    \n}\n");
     // Variável usada depois não pode ficar presa dentro do bloco.
-    assert!(!tem("«var x = 1»\nescreva(x)\n", "Envolver com se"));
+    assert!(!tem("«var x = 1;»\nescreva(x);\n", "Envolver com se"));
 }
 
 #[test]
@@ -420,7 +423,7 @@ fn a_selecao_do_marcador_vem_junto() {
     let (_, v) = acoes(
         &[],
         "principal.gd",
-        "«escreva(1)»\n",
+        "«escreva(1);»\n",
         &["refactor.surround"],
     );
     let se = v
@@ -443,13 +446,14 @@ fn a_selecao_do_marcador_vem_junto() {
 
 #[test]
 fn gerar_construtor_paratexto_igualdade_e_dispersao() {
-    let antes = "classe Ponto {\n    x: inteiro\n    y: inteiro\n    nome: texto = \"p\"\n‸\n}\n";
+    let antes =
+        "classe Ponto {\n    x: inteiro;\n    y: inteiro;\n    nome: texto = \"p\";\n‸\n}\n";
     let k = aplicar(antes, "Gerar construtor");
-    assert_eq!(k, "classe Ponto {\n    x: inteiro\n    y: inteiro\n    nome: texto = \"p\"\n\n    construtor(x: inteiro, y: inteiro) {\n        isto.x = x\n        isto.y = y\n    }\n}\n");
+    assert_eq!(k, "classe Ponto {\n    x: inteiro;\n    y: inteiro;\n    nome: texto = \"p\";\n\n    construtor(x: inteiro, y: inteiro) {\n        isto.x = x;\n        isto.y = y;\n    }\n}\n");
     let t = aplicar(antes, "Gerar paraTexto()");
-    assert!(t.contains("    paraTexto(): texto {\n        retorna \"Ponto(x: ${isto.x}, y: ${isto.y}, nome: ${isto.nome})\"\n    }\n"), "{t}");
+    assert!(t.contains("    paraTexto(): texto {\n        retorna \"Ponto(x: ${isto.x}, y: ${isto.y}, nome: ${isto.nome})\";\n    }\n"), "{t}");
     let ig = aplicar(antes, "Gerar igualdade e dispersão");
-    assert!(ig.contains("    operador ==(outro: Ponto): lógico {\n        retorna isto.x == outro.x e isto.y == outro.y e isto.nome == outro.nome\n    }\n\n    dispersão(): inteiro {\n        var h = 17\n"), "{ig}");
+    assert!(ig.contains("    operador ==(outro: Ponto): lógico {\n        retorna isto.x == outro.x e isto.y == outro.y e isto.nome == outro.nome;\n    }\n\n    dispersão(): inteiro {\n        var h = 17;\n"), "{ig}");
     // Tudo junto roda e funciona.
     let mut tudo = k.clone();
     for titulo in ["Gerar paraTexto()", "Gerar igualdade e dispersão"] {
@@ -457,7 +461,7 @@ fn gerar_construtor_paratexto_igualdade_e_dispersao() {
         let marcado = format!("{}‸{}", &tudo[..pos], &tudo[pos..]);
         tudo = aplicar(&marcado, titulo);
     }
-    tudo.push_str("var a = novo Ponto(1, 2)\nvar b = novo Ponto(1, 2)\nescreva(a)\nescreva(a == b)\nescreva(a.dispersão() == b.dispersão())\nvar s = #{a, b}\nescreva(s.tamanho())\n");
+    tudo.push_str("var a = novo Ponto(1, 2);\nvar b = novo Ponto(1, 2);\nescreva(a);\nescreva(a == b);\nescreva(a.dispersão() == b.dispersão());\nvar s = #{a, b};\nescreva(s.tamanho());\n");
     assert_eq!(
         rodar(&tudo),
         "Ponto(x: 1, y: 2, nome: p)\nverdadeiro\nverdadeiro\n1\n"
@@ -466,53 +470,54 @@ fn gerar_construtor_paratexto_igualdade_e_dispersao() {
 
 #[test]
 fn gerar_construtor_chama_o_da_mae_e_sobrescreve() {
-    let antes = "classe Base {\n    nome: texto\n    construtor(nome: texto) {\n        isto.nome = nome\n    }\n    paraTexto(): texto {\n        retorna isto.nome\n    }\n}\nclasse Filha herda Base {\n    idade: inteiro\n‸\n}\n";
+    let antes = "classe Base {\n    nome: texto;\n    construtor(nome: texto) {\n        isto.nome = nome;\n    }\n    paraTexto(): texto {\n        retorna isto.nome;\n    }\n}\nclasse Filha herda Base {\n    idade: inteiro;\n‸\n}\n";
     let k = aplicar(antes, "Gerar construtor");
-    assert!(k.contains("    construtor(nome: texto, idade: inteiro) {\n        super.construtor(nome)\n        isto.idade = idade\n    }\n"), "{k}");
+    assert!(k.contains("    construtor(nome: texto, idade: inteiro) {\n        super.construtor(nome);\n        isto.idade = idade;\n    }\n"), "{k}");
     let t = aplicar(antes, "Gerar paraTexto()");
     assert!(
         t.contains("    @sobrescreve\n    paraTexto(): texto {\n"),
         "{t}"
     );
     assert!(!tem(
-        "classe A {\n    construtor() {\n        escreva(‸1)\n    }\n}\n",
+        "classe A {\n    construtor() {\n        escreva(‸1);\n    }\n}\n",
         "Gerar paraTexto()"
     ));
 }
 
 #[test]
 fn adicionar_os_casos_que_faltam_no_escolha() {
-    let antes = "enumeração Forma {\n    Circulo(raio: real)\n    Quadrado(lado: real)\n    Ponto\n}\nvar f = Forma.Ponto\nesc‸olha f {\n    caso Forma.Circulo(r):\n        escreva(r)\n}\n";
+    let antes = "enumeração Forma {\n    Circulo(raio: real)\n    Quadrado(lado: real)\n    Ponto\n}\nvar f = Forma.Ponto;\nesc‸olha f {\n    caso Forma.Circulo(r):\n        escreva(r);\n}\n";
     let depois = aplicar(antes, "Adicionar os 2 casos que faltam");
-    assert_eq!(depois, "enumeração Forma {\n    Circulo(raio: real)\n    Quadrado(lado: real)\n    Ponto\n}\nvar f = Forma.Ponto\nescolha f {\n    caso Forma.Circulo(r):\n        escreva(r)\n    caso Forma.Quadrado(lado):\n    caso Forma.Ponto:\n}\n");
+    assert_eq!(depois, "enumeração Forma {\n    Circulo(raio: real)\n    Quadrado(lado: real)\n    Ponto\n}\nvar f = Forma.Ponto;\nescolha f {\n    caso Forma.Circulo(r):\n        escreva(r);\n    caso Forma.Quadrado(lado):\n    caso Forma.Ponto:\n}\n");
     rodar(&depois);
 }
 
 #[test]
 fn criar_funcao_e_classe_a_partir_do_uso() {
-    let antes = "var n = 4\nescreva(do‸bro(n, \"x\"))\n";
+    let antes = "var n = 4;\nescreva(do‸bro(n, \"x\"));\n";
     let depois = aplicar(antes, "Criar função `dobro`");
-    assert_eq!(depois, "var n = 4\nescreva(dobro(n, \"x\"))\n\nfunção dobro(n: inteiro, mensagem: texto): qualquer {\n    falhar novo Erro(\"ainda não implementado\")\n}\n");
+    assert_eq!(depois, "var n = 4;\nescreva(dobro(n, \"x\"));\n\nfunção dobro(n: inteiro, mensagem: texto): qualquer {\n    falhar novo Erro(\"ainda não implementado\");\n}\n");
     // Chamada sozinha não ganha tipo de retorno; dentro de uma função, entra logo depois dela.
-    let antes = "função f() {\n    av‸isar(3 * 2)\n}\nf()\n";
+    let antes = "função f() {\n    av‸isar(3 * 2);\n}\nf();\n";
     let depois = aplicar(antes, "Criar função `avisar`");
-    assert_eq!(depois, "função f() {\n    avisar(3 * 2)\n}\n\nfunção avisar(valor: inteiro) {\n    falhar novo Erro(\"ainda não implementado\")\n}\nf()\n");
-    let antes = "var c = novo Cai‸xa(3, \"a\")\nescreva(c.valor)\n";
+    assert_eq!(depois, "função f() {\n    avisar(3 * 2);\n}\n\nfunção avisar(valor: inteiro) {\n    falhar novo Erro(\"ainda não implementado\");\n}\nf();\n");
+    let antes = "var c = novo Cai‸xa(3, \"a\");\nescreva(c.valor);\n";
     let depois = aplicar(antes, "Criar classe `Caixa`");
-    assert_eq!(depois, "var c = novo Caixa(3, \"a\")\nescreva(c.valor)\n\nclasse Caixa {\n    valor: inteiro\n    mensagem: texto\n\n    construtor(valor: inteiro, mensagem: texto) {\n        isto.valor = valor\n        isto.mensagem = mensagem\n    }\n}\n");
+    assert_eq!(depois, "var c = novo Caixa(3, \"a\");\nescreva(c.valor);\n\nclasse Caixa {\n    valor: inteiro;\n    mensagem: texto;\n\n    construtor(valor: inteiro, mensagem: texto) {\n        isto.valor = valor;\n        isto.mensagem = mensagem;\n    }\n}\n");
     assert_eq!(rodar(&depois), "3\n");
 }
 
 #[test]
 fn criar_metodo_e_campo_a_partir_do_uso() {
-    let classe = "classe Conta {\n    saldo: real\n\n    construtor(saldo: real) {\n        isto.saldo = saldo\n    }\n}\n";
-    let antes = format!("{classe}var c = novo Conta(10.0)\nvar ok: lógico = c.saq‸ue(2.5)\n");
+    let classe = "classe Conta {\n    saldo: real;\n\n    construtor(saldo: real) {\n        isto.saldo = saldo;\n    }\n}\n";
+    let antes = format!("{classe}var c = novo Conta(10.0);\nvar ok: lógico = c.saq‸ue(2.5);\n");
     let depois = aplicar(&antes, "Criar método `saque` em Conta");
-    assert!(depois.contains("        isto.saldo = saldo\n    }\n\n    saque(valor: real): lógico {\n        falhar novo Erro(\"ainda não implementado\")\n    }\n}\n"), "{depois}");
-    let antes = format!("{classe}var c = novo Conta(10.0)\nc.do‸no = \"Ana\"\nescreva(c.dono)\n");
+    assert!(depois.contains("        isto.saldo = saldo;\n    }\n\n    saque(valor: real): lógico {\n        falhar novo Erro(\"ainda não implementado\");\n    }\n}\n"), "{depois}");
+    let antes =
+        format!("{classe}var c = novo Conta(10.0);\nc.do‸no = \"Ana\";\nescreva(c.dono);\n");
     let depois = aplicar(&antes, "Criar campo `dono` em Conta");
     assert!(
-        depois.starts_with("classe Conta {\n    saldo: real\n    dono: texto\n\n"),
+        depois.starts_with("classe Conta {\n    saldo: real;\n    dono: texto;\n\n"),
         "{depois}"
     );
     assert_eq!(rodar(&depois), "Ana\n");
@@ -520,7 +525,7 @@ fn criar_metodo_e_campo_a_partir_do_uso() {
     let mudou = aplicar_projeto(
         &[("conta.gandr", &format!("exportar {classe}"))],
         "main.gandr",
-        "importar { Conta } de \"conta\"\nvar c = novo Conta(1.0)\nc.fe‸char()\n",
+        "importar { Conta } de \"conta\";\nvar c = novo Conta(1.0);\nc.fe‸char();\n",
         "Criar método `fechar` em Conta",
         &[],
     );
@@ -602,7 +607,7 @@ fn mudar_um(texto: &str, params: &[ParamTeste], retorno: Option<&str>) -> Result
 
 #[test]
 fn mudar_assinatura_reordena_renomeia_acrescenta_e_tira() {
-    let antes = "função pre‸ço(base: real, taxa: real, extra: real): real {\n    retorna base * (1 + taxa) + 0 * extra\n}\nescreva(preço(100.0, 0.1, 5.0))\nescreva(preço(taxa: 0.2, base: 10.0, extra: 1.0))\nvar f = preço(preço(1.0, 0.0, 0.0), 0.5, 0.0)\nescreva(f)\n";
+    let antes = "função pre‸ço(base: real, taxa: real, extra: real): real {\n    retorna base * (1 + taxa) + 0 * extra;\n}\nescreva(preço(100.0, 0.1, 5.0));\nescreva(preço(taxa: 0.2, base: 10.0, extra: 1.0));\nvar f = preço(preço(1.0, 0.0, 0.0), 0.5, 0.0);\nescreva(f);\n";
     // Troca a ordem, renomeia `taxa`, tira `extra` (só usado como 0 * extra: recusa) e acrescenta `desconto`.
     let e = mudar_um(
         antes,
@@ -625,7 +630,7 @@ fn mudar_assinatura_reordena_renomeia_acrescenta_e_tira() {
         None,
     )
     .unwrap();
-    assert_eq!(depois, "função preço(juros: real, base: real, desconto: real = 0.0): real {\n    retorna base * (1 + juros)\n}\nescreva(preço(0.1, 100.0))\nescreva(preço(0.2, 10.0))\nvar f = preço(0.5, preço(0.0, 1.0))\nescreva(f)\n");
+    assert_eq!(depois, "função preço(juros: real, base: real, desconto: real = 0.0): real {\n    retorna base * (1 + juros);\n}\nescreva(preço(0.1, 100.0));\nescreva(preço(0.2, 10.0));\nvar f = preço(0.5, preço(0.0, 1.0));\nescreva(f);\n");
     assert_eq!(rodar(&depois), rodar(&marcas(&antes).0));
     // Parâmetro novo sem padrão: as chamadas recebem o valor dado.
     let depois = mudar_um(
@@ -644,7 +649,7 @@ fn mudar_assinatura_reordena_renomeia_acrescenta_e_tira() {
         "{depois}"
     );
     assert!(
-        depois.contains("escreva(preço(100.0, 0.1, 5.0, \"BRL\"))"),
+        depois.contains("escreva(preço(100.0, 0.1, 5.0, \"BRL\"));"),
         "{depois}"
     );
     rodar(&depois);
@@ -677,8 +682,8 @@ fn mudar_assinatura_reordena_renomeia_acrescenta_e_tira() {
 
 #[test]
 fn mudar_assinatura_de_metodo_com_versoes_e_de_construtor_em_outro_arquivo() {
-    let lib = "exportar classe Animal {\n    nome: texto\n\n    construtor(nome: texto) {\n        isto.nome = nome\n    }\n\n    som(vezes: inteiro): texto {\n        retorna \"...\"\n    }\n}\n\nexportar classe Gato herda Animal {\n    construtor(nome: texto) {\n        super.construtor(nome)\n    }\n\n    @sobrescreve\n    som(vezes: inteiro): texto {\n        retorna \"miau\" * vezes\n    }\n}\n";
-    let main = "importar { Animal, Gato } de \"bichos\"\nvar g: Animal = novo Gato(\"Tom\")\nescreva(g.s‸om(2))\n";
+    let lib = "exportar classe Animal {\n    nome: texto;\n\n    construtor(nome: texto) {\n        isto.nome = nome;\n    }\n\n    som(vezes: inteiro): texto {\n        retorna \"...\";\n    }\n}\n\nexportar classe Gato herda Animal {\n    construtor(nome: texto) {\n        super.construtor(nome);\n    }\n\n    @sobrescreve\n    som(vezes: inteiro): texto {\n        retorna \"miau\" * vezes;\n    }\n}\n";
+    let main = "importar { Animal, Gato } de \"bichos\";\nvar g: Animal = novo Gato(\"Tom\");\nescreva(g.s‸om(2));\n";
     let r = mudar_assinatura(
         &[("bichos.gandr", lib)],
         "main.gandr",
@@ -709,7 +714,7 @@ fn mudar_assinatura_de_metodo_com_versoes_e_de_construtor_em_outro_arquivo() {
     );
     // Construtor: `novo` e `super.construtor` mudam juntos.
     let main =
-        "importar { Animal, Gato } de \"bichos\"\nvar g = novo Ani‸mal(\"Rex\")\nescreva(g.nome)\n";
+        "importar { Animal, Gato } de \"bichos\";\nvar g = novo Ani‸mal(\"Rex\");\nescreva(g.nome);\n";
     let r = mudar_assinatura(
         &[("bichos.gandr", lib)],
         "main.gandr",
@@ -728,23 +733,26 @@ fn mudar_assinatura_de_metodo_com_versoes_e_de_construtor_em_outro_arquivo() {
         "{bichos}"
     );
     assert!(bichos.contains("super.construtor(nome, 0)"), "{bichos}");
-    assert!(m.contains("novo Animal(\"Rex\", 0)"), "{m}");
+    assert!(m.contains("novo Animal(\"Rex\", 0);"), "{m}");
 }
 
 #[test]
 fn mover_parametro_e_adicionar_o_que_sobra() {
-    let antes = "função f(a: inteiro, b‸: texto) {\n    escreva(b, a)\n}\nf(1, \"x\")\n";
+    let antes = "função f(a: inteiro, b‸: texto) {\n    escreva(b, a);\n}\nf(1, \"x\");\n";
     let depois = aplicar(antes, "Mover parâmetro `b` para a esquerda");
     assert_eq!(
         depois,
-        "função f(b: texto, a: inteiro) {\n    escreva(b, a)\n}\nf(\"x\", 1)\n"
+        "função f(b: texto, a: inteiro) {\n    escreva(b, a);\n}\nf(\"x\", 1);\n"
     );
     assert!(!tem(antes, "Mover parâmetro `b` para a direita"));
     assert_eq!(rodar(&depois), rodar(&marcas(antes).0));
     // Chamada com argumento a mais: o parâmetro entra com o tipo dele, as outras chamadas recebem o neutro.
-    let antes = "função soma(a: inteiro): inteiro {\n    retorna a\n}\nescreva(soma(1))\nescreva(so‸ma(2, 3))\n";
+    let antes = "função soma(a: inteiro): inteiro {\n    retorna a;\n}\nescreva(soma(1));\nescreva(so‸ma(2, 3));\n";
     let depois = aplicar(antes, "Adicionar o parâmetro `valor` em `soma`");
-    assert_eq!(depois, "função soma(a: inteiro, valor: inteiro): inteiro {\n    retorna a\n}\nescreva(soma(1, 0))\nescreva(soma(2, 3))\n");
+    assert_eq!(depois, "função soma(a: inteiro, valor: inteiro): inteiro {\n    retorna a;\n}\nescreva(soma(1, 0));\nescreva(soma(2, 3));\n");
     // O diálogo é oferecido no nome da função.
-    assert!(tem("função ‸g() {\n}\ng()\n", "Mudar assinatura de `g`..."));
+    assert!(tem(
+        "função ‸g() {\n}\ng();\n",
+        "Mudar assinatura de `g`..."
+    ));
 }

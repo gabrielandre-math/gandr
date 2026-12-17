@@ -1,5 +1,5 @@
-var bloco = "um\ndois\ntrês"
-var linhas = bloco.linhas()
-escreva(tamanho(linhas), linhas)
-escreva(linhas.juntar(" + "))
-escreva("12".éNúmero(), "1,5".éNúmero(), "abc".éNúmero())
+var bloco = "um\ndois\ntrês";
+var linhas = bloco.linhas();
+escreva(tamanho(linhas), linhas);
+escreva(linhas.juntar(" + "));
+escreva("12".éNúmero(), "1,5".éNúmero(), "abc".éNúmero());

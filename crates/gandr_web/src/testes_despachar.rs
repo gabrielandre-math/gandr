@@ -19,7 +19,7 @@ fn ler(s: &str) -> Json {
 
 #[test]
 fn responde_o_mesmo_json_das_funcoes() {
-    let codigo = "var x = 2\nescreva(x * 3)\n";
+    let codigo = "var x = 2;\nescreva(x * 3);\n";
     assert_eq!(
         despachar("verificar", &textos(&[codigo]), &[]),
         crate::verificar(codigo).escrever()
@@ -35,7 +35,7 @@ fn responde_o_mesmo_json_das_funcoes() {
 
 #[test]
 fn projeto_e_entrada_interativa() {
-    let p = r#"{"principal":"programa.gandr","arquivos":{"programa.gandr":"var n = leia()\nescreva(\"oi, ${n}\")\n"}}"#;
+    let p = r#"{"principal":"programa.gandr","arquivos":{"programa.gandr":"var n = leia();\nescreva(\"oi, ${n}\");\n"}}"#;
     let r = ler(&despachar(
         "executar_interativo",
         &textos(&[p, "", r#"["Ana"]"#]),
@@ -74,7 +74,7 @@ fn parar_interrompe_um_laco_infinito() {
         let inicio = Instant::now();
         let r = despachar(
             "executar",
-            &textos(&["var i = 0\nenquanto verdadeiro {\n    i = i + 1\n}\n", ""]),
+            &textos(&["var i = 0;\nenquanto verdadeiro {\n    i = i + 1;\n}\n", ""]),
             &[1e15],
         );
         (r, inicio.elapsed())
@@ -96,7 +96,7 @@ fn parar_interrompe_um_dormir_longo() {
         let r = despachar(
             "executar",
             &textos(&[
-                "importar tempo\nescreva(\"vai\")\ntempo.dormir(600000)\nescreva(\"não\")\n",
+                "importar tempo;\nescreva(\"vai\");\ntempo.dormir(600000);\nescreva(\"não\");\n",
                 "",
             ]),
             &[1e15],
@@ -113,7 +113,7 @@ fn parar_interrompe_um_dormir_longo() {
 
 #[test]
 fn a_mesma_semente_da_os_mesmos_numeros() {
-    let codigo = "escreva(aleatórioEntre(1, 1000000))\n";
+    let codigo = "escreva(aleatórioEntre(1, 1000000));\n";
     let rodar = || {
         let r = crate::despachar::com_semente(Some(12345.0), || {
             despachar("executar", &textos(&[codigo, ""]), &[0.0])
@@ -145,16 +145,19 @@ fn no_app_a_caixa_fica_fechada_como_no_navegador() {
             .map(String::from)
     };
     let disco = chamar(
-        &c("importar arquivos\nescreva(arquivos.ler(\"Cargo.toml\"))\n"),
+        &c("importar arquivos;\nescreva(arquivos.ler(\"Cargo.toml\"));\n"),
         None,
     );
     assert_eq!(codigo_do_erro(&disco).as_deref(), Some("E3064"), "{disco}");
     let rede = chamar(
-        &c("importar rede\nrede.obter(\"http://localhost:9/\")\n"),
+        &c("importar rede;\nrede.obter(\"http://localhost:9/\");\n"),
         None,
     );
     assert_eq!(codigo_do_erro(&rede).as_deref(), Some("E3064"), "{rede}");
-    let processo = chamar(&c("importar sistema\nsistema.executar(\"ls\", [])\n"), None);
+    let processo = chamar(
+        &c("importar sistema;\nsistema.executar(\"ls\", []);\n"),
+        None,
+    );
     assert_eq!(
         codigo_do_erro(&processo).as_deref(),
         Some("E3064"),
@@ -183,17 +186,17 @@ fn no_app_os_nucleos_tambem_ficam_com_a_caixa_fechada() {
         semente: None,
     };
     let laco = chamar(
-        &c("importar arquivos\nparalelo para cada i em 0..8 {\n    escreva(arquivos.ler(\"Cargo.toml\"))\n}\n"),
+        &c("importar arquivos;\nparalelo para cada i em 0..8 {\n    escreva(arquivos.ler(\"Cargo.toml\"));\n}\n"),
         None,
     );
     assert!(laco.contains("E3064"), "{laco}");
     let tarefa = chamar(
-        &c("importar sistema\nvar t = tarefa sistema.executar(\"ls\", [])\nescreva(aguardar t)\n"),
+        &c("importar sistema;\nvar t = tarefa sistema.executar(\"ls\", []);\nescreva(aguardar t);\n"),
         None,
     );
     assert!(tarefa.contains("E3064"), "{tarefa}");
     let soma = chamar(
-        &c("paralelo para cada i em 0..1000 {\n    var x = i * 2\n}\nescreva(\"ok\")\n"),
+        &c("paralelo para cada i em 0..1000 {\n    var x = i * 2;\n}\nescreva(\"ok\");\n"),
         None,
     );
     assert!(soma.contains("ok"), "{soma}");
@@ -205,7 +208,7 @@ fn panico_vira_erro_interno() {
     use crate::despachar::{chamar, Chamada};
     let c = Chamada {
         nome: "executar_interativo".into(),
-        textos: textos(&[r#"{"arquivos":{"p.gandr":"var a = leia()\n"}}"#, "", "[]"]),
+        textos: textos(&[r#"{"arquivos":{"p.gandr":"var a = leia();\n"}}"#, "", "[]"]),
         numeros: vec![1.0, 0.0],
         semente: None,
     };
@@ -219,7 +222,7 @@ fn panico_vira_erro_interno() {
 
 #[test]
 fn aba_big_o_lista_e_mede() {
-    let codigo = "função buscaLinear(v: inteiro[], alvo: inteiro): inteiro {\n    para i de 0 até tamanho(v) - 1 {\n        se v[i] == alvo { retorna i }\n    }\n    retorna -1\n}\n";
+    let codigo = "função buscaLinear(v: inteiro[], alvo: inteiro): inteiro {\n    para i de 0 até tamanho(v) - 1 {\n        se v[i] == alvo { retorna i; }\n    }\n    retorna -1;\n}\n";
     let p = Json::objeto()
         .com("principal", "p.gandr")
         .com("arquivos", Json::objeto().com("p.gandr", codigo))

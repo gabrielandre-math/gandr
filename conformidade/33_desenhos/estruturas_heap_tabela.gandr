@@ -1,16 +1,16 @@
 #nível estruturas
 // Heap (como árvore e como vetor) e tabela hash com encadeamento do módulo estruturas.
-importar { Heap, TabelaHash } de estruturas
+importar { Heap, TabelaHash } de estruturas;
 
-var h = novo Heap<inteiro>()
-para x em [5, 3, 8, 1, 9] { h.inserir(x) }
-desenhar(h)
-escreva(h.removerTopo())
-desenhar(h)
+var h = novo Heap<inteiro>();
+para x em [5, 3, 8, 1, 9] { h.inserir(x); }
+desenhar(h);
+escreva(h.removerTopo());
+desenhar(h);
 
-var t = novo TabelaHash<texto, inteiro>(4)
-t.inserir("um", 1)
-t.inserir("dois", 2)
-t.inserir("três", 3)
-t.inserir("quatro", 4)
-desenhar(t)
+var t = novo TabelaHash<texto, inteiro>(4);
+t.inserir("um", 1);
+t.inserir("dois", 2);
+t.inserir("três", 3);
+t.inserir("quatro", 4);
+desenhar(t);

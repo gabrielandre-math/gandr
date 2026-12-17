@@ -1,9 +1,9 @@
-var a = 1
-var b = 2
-a = b
-b = a
-escreva(a, b)
-var x = 1
-var y = 2
-x, y = y, x
-escreva(x, y)
+var a = 1;
+var b = 2;
+a = b;
+b = a;
+escreva(a, b);
+var x = 1;
+var y = 2;
+x, y = y, x;
+escreva(x, y);

@@ -1,10 +1,10 @@
 #nível poo
 registro Retângulo {
-    largura: real
-    altura: real
-    área(): real { retorna isto.largura * isto.altura }
-    quadrado(): lógico { retorna isto.largura == isto.altura }
+    largura: real;
+    altura: real;
+    área(): real { retorna isto.largura * isto.altura; }
+    quadrado(): lógico { retorna isto.largura == isto.altura; }
 }
-var r = Retângulo(largura: 2, altura: 3)
-escreva(r.área())
-escreva(r.quadrado())
+var r = Retângulo(largura: 2, altura: 3);
+escreva(r.área());
+escreva(r.quadrado());

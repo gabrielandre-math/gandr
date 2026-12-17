@@ -49,40 +49,40 @@ Este programa tem uma interface, uma classe abstrata e uma classe concreta:
 
 ```gandr
 interface Pagável {
-    valor(): real
+    valor(): real;
 }
 
 classe abstrata Pessoa {
-    protegido nome: texto
+    protegido nome: texto;
 
     construtor(nome: texto) {
-        isto.nome = nome
+        isto.nome = nome;
     }
 
-    abstrato descrição(): texto
+    abstrato descrição(): texto;
 }
 
 classe Funcionário herda Pessoa implementa Pagável {
-    privado salário: real
-    dependentes: Pessoa[] = []
+    privado salário: real;
+    dependentes: Pessoa[] = [];
 
     construtor(nome: texto, salário: real) {
-        super.construtor(nome)
-        isto.salário = salário
+        super.construtor(nome);
+        isto.salário = salário;
     }
 
     @sobrescreve
     descrição(): texto {
-        retorna isto.nome + " (funcionário)"
+        retorna isto.nome + " (funcionário)";
     }
 
     valor(): real {
-        retorna isto.salário
+        retorna isto.salário;
     }
 }
 
-var f = novo Funcionário("Ana", 5000)
-escreva(f.descrição(), f.valor())
+var f = novo Funcionário("Ana", 5000);
+escreva(f.descrição(), f.valor());
 ```
 
 ```saida
@@ -155,14 +155,14 @@ função, com decisões em losangos e caminhos rotulados:
 ```gandr
 função classificar(nota: real): texto {
     se nota >= 7 {
-        retorna "aprovado"
+        retorna "aprovado";
     } senão se nota >= 5 {
-        retorna "final"
+        retorna "final";
     }
-    retorna "reprovado"
+    retorna "reprovado";
 }
 
-escreva(classificar(6))
+escreva(classificar(6));
 ```
 
 ```saida
@@ -286,60 +286,60 @@ autor; um `Exemplar` é de um livro e pode estar emprestado a um `Leitor`; a
 
 ```gandr
 classe Livro {
-    título: texto
-    autor: texto
+    título: texto;
+    autor: texto;
 
     construtor(título: texto, autor: texto) {
-        isto.título = título
-        isto.autor = autor
+        isto.título = título;
+        isto.autor = autor;
     }
 }
 
 classe Leitor {
-    nome: texto
+    nome: texto;
 
     construtor(nome: texto) {
-        isto.nome = nome
+        isto.nome = nome;
     }
 }
 
 classe Exemplar {
-    livro: Livro
-    emprestadoA: Leitor? = nulo
+    livro: Livro;
+    emprestadoA: Leitor? = nulo;
 
     construtor(livro: Livro) {
-        isto.livro = livro
+        isto.livro = livro;
     }
 
     disponível(): lógico {
-        retorna isto.emprestadoA == nulo
+        retorna isto.emprestadoA == nulo;
     }
 }
 
 classe Biblioteca {
-    exemplares: Exemplar[] = []
+    exemplares: Exemplar[] = [];
 
     adicionar(livro: Livro, cópias: inteiro) {
         para i em 0..cópias {
-            isto.exemplares.adicionar(novo Exemplar(livro))
+            isto.exemplares.adicionar(novo Exemplar(livro));
         }
     }
 
     disponíveis(título: texto): inteiro {
-        var n = 0
+        var n = 0;
         para cada ex em isto.exemplares {
             se ex.livro.título == título e ex.disponível() {
-                n += 1
+                n += 1;
             }
         }
-        retorna n
+        retorna n;
     }
 }
 
-var b = novo Biblioteca()
-b.adicionar(novo Livro("Dom Casmurro", "Machado de Assis"), 2)
-b.exemplares[0].emprestadoA = novo Leitor("Ana")
-escreva(b.disponíveis("Dom Casmurro"))
+var b = novo Biblioteca();
+b.adicionar(novo Livro("Dom Casmurro", "Machado de Assis"), 2);
+b.exemplares[0].emprestadoA = novo Leitor("Ana");
+escreva(b.disponíveis("Dom Casmurro"));
 ```
 
 ```saida

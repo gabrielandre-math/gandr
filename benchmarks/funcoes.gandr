@@ -1,19 +1,19 @@
 // Funções de ordem superior e closures: mapear, filtrar e reduzir sobre
 // vetores, e um contador guardado numa closure.
 função criarContador(): () => inteiro {
-    var n = 0
+    var n = 0;
     retorna () => {
-        n += 1
-        retorna n
-    }
+        n += 1;
+        retorna n;
+    };
 }
-var próximo = criarContador()
-var v: inteiro[] = []
-para i de 1 até 200000 { v.adicionar(próximo()) }
-var total = 0
+var próximo = criarContador();
+var v: inteiro[] = [];
+para i de 1 até 200000 { v.adicionar(próximo()); }
+var total = 0;
 para rodada de 1 até 5 {
-    var dobrados = v.mapear((x: inteiro) => x * 2)
-    var pares = dobrados.filtrar((x: inteiro) => x % 4 == 0)
-    total = total + pares.reduzir((a: inteiro, b: inteiro) => a + b, 0)
+    var dobrados = v.mapear((x: inteiro) => x * 2);
+    var pares = dobrados.filtrar((x: inteiro) => x % 4 == 0);
+    total = total + pares.reduzir((a: inteiro, b: inteiro) => a + b, 0);
 }
-escreva(total, próximo())
+escreva(total, próximo());

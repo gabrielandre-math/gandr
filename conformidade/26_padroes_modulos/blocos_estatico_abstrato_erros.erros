@@ -11,7 +11,7 @@ erro[E2033]: a classe `Incompleto` não implementa: `nome` (de Forma)
 erro[E2031]: `total` é privado em `Contador`
   --> blocos_estatico_abstrato_erros.gandr:16:18
    |
-16 | escreva(Contador.total)
+16 | escreva(Contador.total);
    |                  ^^^^^ membro privado
    |
    = explicação: só os métodos de `Contador` podem usá-lo

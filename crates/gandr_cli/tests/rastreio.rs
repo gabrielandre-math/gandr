@@ -78,7 +78,7 @@ fn observar_nao_muda_a_saida() {
 
 #[test]
 fn retrato_e_explicacao() {
-    let codigo = "var v = [3, 1]\nvar i = 0\ni = i + 1\nv[0] = 9\nescreva(v)\n";
+    let codigo = "var v = [3, 1];\nvar i = 0;\ni = i + 1;\nv[0] = 9;\nescreva(v);\n";
     let proj = compilar_projeto(Path::new("t.gandr"), "t.gandr", codigo, &ler_do_disco)
         .ok()
         .unwrap();
@@ -109,7 +109,7 @@ fn retrato_e_explicacao() {
 
 #[test]
 fn locais_so_no_escopo_e_chamadas() {
-    let codigo = "função dobro(n: inteiro): inteiro {\n    var r = n * 2\n    retorna r\n}\nvar x = dobro(4)\nescreva(x)\n";
+    let codigo = "função dobro(n: inteiro): inteiro {\n    var r = n * 2;\n    retorna r;\n}\nvar x = dobro(4);\nescreva(x);\n";
     let proj = compilar_projeto(Path::new("t.gandr"), "t.gandr", codigo, &ler_do_disco)
         .ok()
         .unwrap();
@@ -234,7 +234,7 @@ fn sem_numeros(t: &str) -> String {
 #[test]
 fn viagem_sem_teto_de_passos() {
     use gandr_cli::viagem::{gravar, OpcoesViagem};
-    let codigo = "var s = 0\npara i de 1 até 30000 {\n    s = s + i\n}\nescreva(s)\n";
+    let codigo = "var s = 0;\npara i de 1 até 30000 {\n    s = s + i;\n}\nescreva(s);\n";
     let proj = compilar_projeto(
         Path::new("longo.gandr"),
         "longo.gandr",
@@ -264,7 +264,7 @@ fn viagem_sem_teto_de_passos() {
 fn viagem_repete_os_numeros_aleatorios() {
     use gandr_cli::viagem::{gravar, OpcoesViagem};
     let codigo =
-        "var x = 0\npara i de 1 até 50 {\n    x = aleatório.inteiro(1, 1000)\n}\nescreva(x)\n";
+        "var x = 0;\npara i de 1 até 50 {\n    x = aleatório.inteiro(1, 1000);\n}\nescreva(x);\n";
     let proj = compilar_projeto(Path::new("a.gandr"), "a.gandr", codigo, &ler_do_disco)
         .ok()
         .unwrap();
@@ -289,7 +289,7 @@ fn viagem_repete_os_numeros_aleatorios() {
 #[test]
 fn rastro_json_leva_os_desenhos() {
     let codigo = String::from(
-        "classe Nó {\n    valor: inteiro\n    próximo: Nó? = nulo\n    construtor(v: inteiro) { isto.valor = v }\n}\n@visualizar(como: \"lista\")\nclasse Lista {\n    cabeça: Nó? = nulo\n}\nvar l = novo Lista()\nl.cabeça = novo Nó(4)\ndestacar(l, \"atual\", l.cabeça)\nescreva(1)\n",
+        "classe Nó {\n    valor: inteiro;\n    próximo: Nó? = nulo;\n    construtor(v: inteiro) { isto.valor = v; }\n}\n@visualizar(como: \"lista\")\nclasse Lista {\n    cabeça: Nó? = nulo;\n}\nvar l = novo Lista();\nl.cabeça = novo Nó(4);\ndestacar(l, \"atual\", l.cabeça);\nescreva(1);\n",
     );
     let proj = compilar_projeto(Path::new("t.gandr"), "t.gandr", &codigo, &ler_do_disco)
         .ok()

@@ -1,11 +1,11 @@
 // aluno: Xavier Gomes
 // a função somar é minha, não a da biblioteca
 substituir função somar(n: inteiro): inteiro {
-    var s = 0
+    var s = 0;
     para i de 1 até n {
-        s += leia.inteiro()
+        s += leia.inteiro();
     }
-    retorna s
+    retorna s;
 }
 
-escreva(somar(leia.inteiro()))
+escreva(somar(leia.inteiro()));

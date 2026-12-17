@@ -1,15 +1,15 @@
 #formas imperativa
 função dobro(x: inteiro): inteiro {
-    retornar x * 2
+    retornar x * 2;
 }
 
 tentar {
-    escreva(dobro(2))
+    escreva(dobro(2));
 } pegar (falha: Erro) {
-    escreva(falha.mensagem)
+    escreva(falha.mensagem);
 }
 
-var n = 0
+var n = 0;
 repetir {
-    n += 1
-} até n == 2
+    n += 1;
+} até n == 2;

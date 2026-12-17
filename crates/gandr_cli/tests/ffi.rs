@@ -12,26 +12,26 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 const PROGRAMA: &str = r#"externo "c" {
-    função strlen(s: texto): inteiro
-    função abs(x: inteiro32): inteiro32
-    função labs(x: inteiro): inteiro
-    função getenv(nome: texto): texto
+    função strlen(s: texto): inteiro;
+    função abs(x: inteiro32): inteiro32;
+    função labs(x: inteiro): inteiro;
+    função getenv(nome: texto): texto;
 }
 
 externo "m" {
-    função cos(x: real): real
-    função pow(base: real, expoente: real): real
-    função fmax(a: real, b: real): real
-    função ldexp(x: real, e2: inteiro32): real
+    função cos(x: real): real;
+    função pow(base: real, expoente: real): real;
+    função fmax(a: real, b: real): real;
+    função ldexp(x: real, e2: inteiro32): real;
 }
 
 // strlen conta bytes: o "á" ocupa dois em UTF-8
-escreva(strlen("olá, mundo"))
-escreva(abs(-42), labs(-5000000000))
-escreva(cos(0.0), pow(2.0, 10.0), fmax(1.5, -3.0))
-escreva(ldexp(0.75, 4))
-escreva(getenv("GANDR_TESTE_FFI"))
-escreva(strlen(getenv("GANDR_TESTE_FFI_NAO_EXISTE")))
+escreva(strlen("olá, mundo"));
+escreva(abs(-42), labs(-5000000000));
+escreva(cos(0.0), pow(2.0, 10.0), fmax(1.5, -3.0));
+escreva(ldexp(0.75, 4));
+escreva(getenv("GANDR_TESTE_FFI"));
+escreva(strlen(getenv("GANDR_TESTE_FFI_NAO_EXISTE")));
 "#;
 
 const SAIDA: &str = "11\n42 5000000000\n1.0 1024.0 1.5\n12.0\nvalor de teste\n0\n";
@@ -111,7 +111,7 @@ fn erros_da_biblioteca_apontam_para_o_bloco() {
     let p = gravar(
         &d,
         "prog.gandr",
-        "escreva(\"antes\")\nexterno \"m\" {\n    função cosseno(x: real): real\n}\nescreva(\"depois\")\n",
+        "escreva(\"antes\");\nexterno \"m\" {\n    função cosseno(x: real): real;\n}\nescreva(\"depois\");\n",
     );
     let s = gandr(&[
         "executar".as_ref(),
@@ -129,7 +129,7 @@ fn erros_da_biblioteca_apontam_para_o_bloco() {
     let p = gravar(
         &d,
         "prog2.gandr",
-        "externo \"biblioteca_que_nao_existe\" {\n    função f(x: inteiro): inteiro\n}\n",
+        "externo \"biblioteca_que_nao_existe\" {\n    função f(x: inteiro): inteiro;\n}\n",
     );
     let s = gandr(&[
         "executar".as_ref(),
@@ -145,7 +145,7 @@ fn erros_da_biblioteca_apontam_para_o_bloco() {
     let p = gravar(
         &d,
         "prog3.gandr",
-        "externo \"c\" {\n    função abs(x: inteiro32): inteiro32\n    função strlen(s: texto): inteiro\n}\nescreva(strlen(\"a\\0b\"))\n",
+        "externo \"c\" {\n    função abs(x: inteiro32): inteiro32;\n    função strlen(s: texto): inteiro;\n}\nescreva(strlen(\"a\\0b\"));\n",
     );
     let s = gandr(&[
         "executar".as_ref(),

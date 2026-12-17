@@ -19,7 +19,7 @@ Objetivo: uma linguagem em português para ensinar Algoritmos, Programação Ori
 ### 2.1 Arquivo e codificação
 - Código-fonte em UTF-8. Fim de linha `\n` ou `\r\n`.
 - Identificadores: letras Unicode (inclui acentuadas e `ç`), dígitos e `_`, sem começar por dígito. Normalização NFC antes de comparar, para que `ação` digitado de formas diferentes seja o mesmo nome.
-- `;` é opcional no fim de linha. Uma expressão continua na linha seguinte quando a linha termina em operador binário, vírgula ou parêntese, colchete ou chave aberta. Regra única e documentada (na Delégua `(` na linha seguinte vira chamada mas `++` não vira pós-fixo).
+- `;` fecha cada instrução simples, como em C# e Java: declaração (`var`, `const`), expressão, atribuição, `retorna`, `pare`, `continua`, `falhar`, `importar`, `exportar` de valor, `++`/`--`, asserções e campos de classe. Blocos (`se`, `enquanto`, `para`, funções, classes) não levam `;` depois da `}`. Sem `;` o analisador dá E1011 apontando o fim da instrução; a correção rápida e `gandr migrar` põem o `;` (o REPL e os exemplos dos comentários de documentação aceitam uma linha sem `;`). Os dialetos mantêm as próprias regras. Uma expressão continua na linha seguinte quando a linha termina em operador binário, vírgula ou parêntese, colchete ou chave aberta. Regra única e documentada (na Delégua `(` na linha seguinte vira chamada mas `++` não vira pós-fixo).
 
 ### 2.2 Comentários
 ```gandr
@@ -171,14 +171,14 @@ Estado da implementação: o servidor de linguagem (`gandr lsp`) mostra o tipo i
 ## 4. Declarações e escopo
 
 ```gandr
-var idade: inteiro = 20
-var nome = "Ana"            // tipo inferido: texto
-const PI = 3.14159
-fixo LIMITE = 100           // sinônimo de const, como na Delégua
-var a, b = 1, 2             // atribuição múltipla
-var (q, r) = divmod(17, 5)  // desestruturação de tupla
-var [primeiro, ...resto] = lista   // desestruturação de vetor (a Delégua não tem)
-var {nome, idade} = pessoa  // desestruturação de registro ou objeto, cada nome com o seu tipo
+var idade: inteiro = 20;
+var nome = "Ana";            // tipo inferido: texto
+const PI = 3.14159;
+fixo LIMITE = 100;           // sinônimo de const, como na Delégua
+var a, b = 1, 2;             // atribuição múltipla
+var (q, r) = divmod(17, 5);  // desestruturação de tupla
+var [primeiro, ...resto] = lista;   // desestruturação de vetor (a Delégua não tem)
+var {nome, idade} = pessoa;  // desestruturação de registro ou objeto, cada nome com o seu tipo
 ```
 
 - Escopo de bloco. A variável de controle do `para` e do `para cada` pertence ao laço e **não vaza** (na Delégua vaza).
@@ -192,52 +192,52 @@ var {nome, idade} = pessoa  // desestruturação de registro ou objeto, cada nom
 
 ```gandr
 se nota >= 7 {
-    escreva("aprovado")
+    escreva("aprovado");
 } senão se nota >= 5 {
-    escreva("prova final")
+    escreva("prova final");
 } senão {
-    escreva("reprovado")
+    escreva("reprovado");
 }
 
-enquanto i < n { i += 1 }
+enquanto i < n { i += 1; }
 
-fazer { x = leia.inteiro("valor: ") } enquanto x < 0
+fazer { x = leia.inteiro("valor: "); } enquanto x < 0;
 
-repita { tentativas += 1 } até acertou      // estilo VisuAlg, novo na Delégua padrão
+repita { tentativas += 1; } até acertou;      // estilo VisuAlg, novo na Delégua padrão
 
-para i de 1 até 10 { escreva(i) }            // inclusivo, estilo pseudocódigo
-para i de 10 até 1 passo -2 { escreva(i) }
-para i em 0..n { escreva(i) }                // intervalo
-para (var i = 0; i < n; i++) { escreva(i) }  // forma C, coberta como na Delégua
-para cada x em lista { escreva(x) }
-para cada (i, x) em lista.enumerar() { escreva(i, x) }
-para cada (chave, valor) em dicionario { escreva(chave, valor) }
+para i de 1 até 10 { escreva(i); }            // inclusivo, estilo pseudocódigo
+para i de 10 até 1 passo -2 { escreva(i); }
+para i em 0..n { escreva(i); }                // intervalo
+para (var i = 0; i < n; i++) { escreva(i); }  // forma C, coberta como na Delégua
+para cada x em lista { escreva(x); }
+para cada (i, x) em lista.enumerar() { escreva(i, x); }
+para cada (chave, valor) em dicionario { escreva(chave, valor); }
 
 escolha comando {
-    caso "sair", "fim": sustar
-    caso texto t se t.começaCom("ir "): mover(t.fatiar(3))
-    padrão: escreva("comando desconhecido")
+    caso "sair", "fim": sustar;
+    caso texto t se t.começaCom("ir "): mover(t.fatiar(3));
+    padrão: escreva("comando desconhecido");
 }
 
 tente {
-    var n = inteiro.converter(leia())
+    var n = inteiro.converter(leia());
 } pegue (erro: ErroDeConversão) {      // `e` é o operador lógico, por isso o nome é `erro`
-    escreva("Digite um número: ", erro.mensagem)
+    escreva("Digite um número: ", erro.mensagem);
 } pegue (erro) {
-    escreva("Outro erro: ", erro)
+    escreva("Outro erro: ", erro);
 } senão {
-    escreva("sem erro")           // como na Delégua
+    escreva("sem erro");           // como na Delégua
 } finalmente {
-    escreva("fim")
+    escreva("fim");
 }
 
-falhar ErroDeValor("saldo insuficiente")
+falhar ErroDeValor("saldo insuficiente");
 
 tendo arquivo = abrir("dados.txt") como f {    // gerenciador de contexto; finalizar() SEMPRE roda, inclusive com erro
-    escreva(f.lerTudo())
+    escreva(f.lerTudo());
 }
 
-asserção x > 0, "x deve ser positivo"
+asserção x > 0, "x deve ser positivo";
 ```
 
 ### 5.1 Blocos no estilo do VisuAlg
@@ -246,33 +246,33 @@ Os blocos também podem ser escritos com palavras, como no VisuAlg, e as chaves 
 
 ```gandr
 para i de 1 até 10 passo 2 faça
-    escreva(i)
+    escreva(i);
 fimpara
 
 enquanto n > 0 faça
-    n -= 1
+    n -= 1;
 fimenquanto
 
 repita
-    tentativas += 1
-até acertou
+    tentativas += 1;
+até acertou;
 
 se nota >= 7 então
-    escreva("aprovado")
+    escreva("aprovado");
 senão
-    escreva("reprovado")
+    escreva("reprovado");
 fimse
 
 escolha dia
     caso 1
-        escreva("domingo")
+        escreva("domingo");
     caso 2, 3
-        escreva("dia de aula")
+        escreva("dia de aula");
     outrocaso
-        escreva("outro dia")
+        escreva("outro dia");
 fimescolha
 
-para x em v faça escreva(x) fimpara      // numa linha só também vale
+para x em v faça escreva(x); fimpara      // numa linha só também vale
 ```
 
 - `faça` abre o corpo de todos os `para` (contado, `em`, `cada` e a forma C) e do `enquanto`; o corpo fecha com `fimpara` ou `fimenquanto`. Todas as palavras aceitam a forma sem acento (`faca`, `ate`, `entao`, `senao`).
@@ -304,21 +304,21 @@ Estado da implementação do casamento de padrões (`conformidade/26_padroes_mod
 
 ```gandr
 função somar(a: inteiro, b: inteiro = 0): inteiro {
-    retorna a + b
+    retorna a + b;
 }
 
 função média(...valores: real[]): real {         // variádica
-    retorna valores.somar() / valores.tamanho()
+    retorna valores.somar() / valores.tamanho();
 }
 
 função dividir(a: inteiro, b: inteiro): (inteiro, inteiro) {   // vários retornos via tupla
-    retorna (a / b, a % b)
+    retorna (a / b, a % b);
 }
 
-var dobro = (x: inteiro) => x * 2
-var contador = criarContador()      // fechamentos com captura por referência, iguais ao depurar ou não
+var dobro = (x: inteiro) => x * 2;
+var contador = criarContador();      // fechamentos com captura por referência, iguais ao depurar ou não
 
-escreva(somar(b: 3, a: 2))          // argumentos nomeados
+escreva(somar(b: 3, a: 2));          // argumentos nomeados
 ```
 
 - Recursão com limite de profundidade configurável (padrão 10.000 quadros); estouro gera E3020 "estouro de pilha" mostrando os últimos quadros e a sugestão de conferir o caso base.
@@ -336,17 +336,17 @@ O Gandr usa todos os núcleos do processador com duas formas, sem fios, travas n
 ```gandr
 função contarPrimos(início: inteiro, fim: inteiro): inteiro { ... }
 
-var a = tarefa contarPrimos(0, 2000000)        // roda em outro núcleo; o programa segue
-var b = tarefa contarPrimos(2000000, 4000000)
-escreva(aguardar a + aguardar b)               // espera cada uma e usa o resultado
+var a = tarefa contarPrimos(0, 2000000);        // roda em outro núcleo; o programa segue
+var b = tarefa contarPrimos(2000000, 4000000);
+escreva(aguardar a + aguardar b);               // espera cada uma e usa o resultado
 
 paralelo para cada bloco em 0..16 {            // as voltas se dividem entre os núcleos
-    escreva("bloco", bloco, ":", contarPrimos(bloco * 250000, (bloco + 1) * 250000))
+    escreva("bloco", bloco, ":", contarPrimos(bloco * 250000, (bloco + 1) * 250000));
 }
 
 var achou = paralelo para cada n em 0..10000000 {
-    se éQuádrupla(n) { sustar n }              // o primeiro na ordem do laço, não o mais rápido
-} senão { -1 }
+    se éQuádrupla(n) { sustar n; }              // o primeiro na ordem do laço, não o mais rápido
+} senão { -1 };
 ```
 
 - **Tarefa:** `tarefa f(args)` só vale antes de uma chamada de função ou método e tem o tipo `Tarefa<T>`, em que `T` é o retorno da função. `aguardar t` espera e devolve o resultado; pode ser repetido e devolve o mesmo valor.
@@ -364,29 +364,29 @@ var achou = paralelo para cada n em 0..10000000 {
 ### 7.1 Classes
 ```gandr
 classe Conta {
-    privado saldo: decimal = 0          // valor inicial na declaração (a Delégua não aceita)
-    público titular: texto
-    estático total: inteiro = 0
+    privado saldo: decimal = 0;          // valor inicial na declaração (a Delégua não aceita)
+    público titular: texto;
+    estático total: inteiro = 0;
 
     construtor(titular: texto) {
-        isto.titular = titular
-        Conta.total += 1
+        isto.titular = titular;
+        Conta.total += 1;
     }
 
     público depositar(valor: decimal) {
-        se valor <= 0 { falhar ErroDeValor("depósito precisa ser positivo") }
-        isto.saldo += valor
+        se valor <= 0 { falhar ErroDeValor("depósito precisa ser positivo"); }
+        isto.saldo += valor;
     }
 
-    público obter saldoAtual: decimal { retorna isto.saldo }      // acessor
+    público obter saldoAtual: decimal { retorna isto.saldo; }      // acessor
     público definir limite(v: decimal) { ... }
 
-    paraTexto(): texto { retorna "Conta de ${isto.titular}" }
+    paraTexto(): texto { retorna "Conta de ${isto.titular}"; }
 }
 
-var c = novo Conta("Ana")
-c.depositar(100)
-escreva(c.saldoAtual)
+var c = novo Conta("Ana");
+c.depositar(100);
+escreva(c.saldoAtual);
 ```
 
 - **`novo` obrigatório** para criar objeto. A Delégua cria objeto chamando a classe como função, o que esconde do aluno a diferença entre chamar função e instanciar. O dialeto de compatibilidade Delégua aceita sem `novo`.
@@ -399,26 +399,26 @@ escreva(c.saldoAtual)
 ### 7.2 Herança, interfaces e mesclas
 ```gandr
 classe abstrata Forma {
-    abstrato área(): real
-    descrever(): texto { retorna "forma de área ${isto.área()}" }
+    abstrato área(): real;
+    descrever(): texto { retorna "forma de área ${isto.área()}"; }
 }
 
 classe Círculo herda Forma implementa Desenhável, Comparável<Círculo> {
-    raio: real
-    construtor(raio: real) { super.construtor(); isto.raio = raio }
-    área(): real { retorna PI * isto.raio ** 2 }
+    raio: real;
+    construtor(raio: real) { super.construtor(); isto.raio = raio; }
+    área(): real { retorna PI * isto.raio ** 2; }
     desenhar(t: Tela) { ... }
-    comparar(outro: Círculo): inteiro { retorna isto.raio.comparar(outro.raio) }
+    comparar(outro: Círculo): inteiro { retorna isto.raio.comparar(outro.raio); }
 }
 
 interface Desenhável {
-    desenhar(t: Tela)
-    padrão contorno(): texto { retorna "linha" }    // método padrão
+    desenhar(t: Tela);
+    padrão contorno(): texto { retorna "linha"; }    // método padrão
 }
 
 mescla Registrável {                 // mixin com estado e métodos
-    log: texto[] = []
-    registrar(m: texto) { isto.log.adicionar(m) }
+    log: texto[] = [];
+    registrar(m: texto) { isto.log.adicionar(m); }
 }
 classe Serviço herda Base mescla Registrável { ... }
 ```
@@ -438,9 +438,9 @@ classe Serviço herda Base mescla Registrável { ... }
 
 ### 7.3 Registros e enumerações
 ```gandr
-registro Ponto { x: real, y: real }                   // valor imutável com igualdade estrutural
-var p = Ponto(x: 1, y: 2)
-var q = p.com(y: 5)                                    // cópia alterada
+registro Ponto { x: real, y: real; }                   // valor imutável com igualdade estrutural
+var p = Ponto(x: 1, y: 2);
+var q = p.com(y: 5);                                    // cópia alterada
 
 enumeração Cor { Vermelho, Verde, Azul }
 
@@ -452,9 +452,9 @@ enumeração Forma {
 
 função área(f: Forma): real {
     escolha f {
-        caso Círculo(r): retorna PI * r * r
-        caso Retângulo(l, a): retorna l * a
-        caso Ponto: retorna 0
+        caso Círculo(r): retorna PI * r * r;
+        caso Retângulo(l, a): retorna l * a;
+        caso Ponto: retorna 0;
     }   // o compilador avisa se faltar um caso (exaustividade)
 }
 ```
@@ -481,16 +481,16 @@ Tudo o que está nesta seção roda na versão atual e está coberto pela suíte
 
 ```gandr
 // arquivo geometria.gandr
-exportar função área(r: real): real { retorna PI * r * r }
+exportar função área(r: real): real { retorna PI * r * r; }
 exportar classe Círculo { ... }
 função auxiliar() { }        // não exportada
 
 // arquivo principal.gandr
-importar geometria                        // usa geometria.área(...)
-importar { área, Círculo } de geometria
-importar tudo como g de "pasta/geometria.gandr"
-importar { área como a } de geometria
-exportar { área } de geometria             // reexportação (cobre "para reexportação" da Delégua)
+importar geometria;                        // usa geometria.área(...)
+importar { área, Círculo } de geometria;
+importar tudo como g de "pasta/geometria.gandr";
+importar { área como a } de geometria;
+exportar { área } de geometria;             // reexportação (cobre "para reexportação" da Delégua)
 ```
 
 - **Exportação explícita** com `exportar` (na Delégua tudo é exportado, o que dificulta ensinar encapsulamento). O dialeto de compatibilidade exporta tudo.
@@ -506,15 +506,15 @@ exportar { área } de geometria             // reexportação (cobre "para reexp
 ## 9. Entrada e saída
 
 ```gandr
-escreva("Olá", nome)                  // separa por espaço e quebra linha
-escreva("sem quebra", fim: "")        // cobre escrevaMesmaLinha
-escreva("a", "b", separador: ", ")
-escreva(formatar(3.14159, casas: 2))  // "3,14"; também formatar(x, largura: 8)
-escreva("${preço:.2} reais")          // formato dentro da interpolação
-escreva("{:>6}|{:05}".formatar(nome, 42))  // modelo: alinhamento, largura, zeros ("00042")
-var nome = leia("Seu nome: ")         // texto
-var idade = leia.inteiro("Idade: ")   // repete a pergunta com mensagem amigável se não for inteiro
-var notas = leia.reais("Notas: ")     // vetor a partir de uma linha
+escreva("Olá", nome);                  // separa por espaço e quebra linha
+escreva("sem quebra", fim: "");        // cobre escrevaMesmaLinha
+escreva("a", "b", separador: ", ");
+escreva(formatar(3.14159, casas: 2));  // "3,14"; também formatar(x, largura: 8)
+escreva("${preço:.2} reais");          // formato dentro da interpolação
+escreva("{:>6}|{:05}".formatar(nome, 42));  // modelo: alinhamento, largura, zeros ("00042")
+var nome = leia("Seu nome: ");         // texto
+var idade = leia.inteiro("Idade: ");   // repete a pergunta com mensagem amigável se não for inteiro
+var notas = leia.reais("Notas: ");     // vetor a partir de uma linha
 ```
 `escreva` e `leia` são funções comuns (a Delégua trata `escreva` como declaração, então não dá para usá-lo como valor). `leia` funciona igual no terminal, no editor web (campo de entrada no painel, não um diálogo; quando ele acaba, o programa pergunta na própria saída) e no corretor automático (entrada pré-definida).
 
@@ -693,15 +693,15 @@ Estado dos desenhos: `@visualizar(como: "forma", opções)` marca uma classe com
 ### 12.3 Complexidade e medição
 ```gandr
 var r = medir {
-    ordenarPorInserção(v)
-}
-escreva(r.comparações, r.trocas, r.passos, r.tempo)
+    ordenarPorInserção(v);
+};
+escreva(r.comparações, r.trocas, r.passos, r.tempo);
 
 contar operações(n) para n em [100, 1000, 10000] {
-    buscaLinear(gerarVetor(n), -1)
+    buscaLinear(gerarVetor(n), -1);
 }   // escreve a tabela n x operações, um gráfico de barras e a ordem de crescimento estimada
 
-escreva(complexidade(função(n) { buscaLinear(gerarVetor(n), -1) }, [100, 1000, 10000]))   // O(n)
+escreva(complexidade(função(n) { buscaLinear(gerarVetor(n), -1); }, [100, 1000, 10000]));   // O(n)
 ```
 Contadores de comparações, atribuições, acessos a vetor, chamadas e alocações, além de tempo. Gráfico gerado no editor web e em SVG pela CLI.
 
@@ -744,12 +744,12 @@ Estado da implementação (fase 5):
 `ajuda` (como na Delégua) para palavra-chave, tipo, função, método, módulo e classe do usuário, gerada da mesma documentação que o editor usa. `ajuda(erro)` explica a última mensagem de erro.
 
 ```gandr
-ajuda()                  // lista os assuntos
-ajuda("para")            // palavra-chave, com exemplo
-ajuda("vetor.ordenar")   // método de um tipo
-ajuda(tamanho)           // função da biblioteca (pelo valor ou pelo nome)
-ajuda("matemática")      // módulo padrão
-ajuda(Conta)             // classe do programa: campos, métodos, tipos e comentários ///
+ajuda();                  // lista os assuntos
+ajuda("para");            // palavra-chave, com exemplo
+ajuda("vetor.ordenar");   // método de um tipo
+ajuda(tamanho);           // função da biblioteca (pelo valor ou pelo nome)
+ajuda("matemática");      // módulo padrão
+ajuda(Conta);             // classe do programa: campos, métodos, tipos e comentários ///
 ```
 
 Na linha de comando: `gandr ajuda texto.dividir`, `gandr ajuda "contar operações"` ou `gandr ajuda Conta programa.gandr` (classes e funções do arquivo); `gandr ajuda` sem nome mostra a ajuda da linha de comando. Para um nome desconhecido a ajuda sugere o mais parecido ("Você quis dizer `enquanto`?"). O texto vem das descrições da biblioteca padrão e de um catálogo curto de palavras-chave, com um exemplo cada.
@@ -758,25 +758,25 @@ Estado da implementação: `ajuda("E3007")` e `gandr ajuda E3007` explicam um c�
 
 ## 13. Testes embutidos
 ```gandr
-importar { teste, grupo, afirmar } de testes
+importar { teste, grupo, afirmar } de testes;
 
 grupo("Pilha", função() {
-    var p: Pilha<inteiro>
-    antesDeCada(função() { p = novo Pilha() })
+    var p: Pilha<inteiro>;
+    antesDeCada(função() { p = novo Pilha(); });
 
     teste("empilhar aumenta o tamanho", função() {
-        p.empilhar(1)
-        afirmar.igual(p.tamanho(), 1)
-    })
+        p.empilhar(1);
+        afirmar.igual(p.tamanho(), 1);
+    });
 
     teste.parametrizado("soma", [(1, 2, 3), (2, 2, 4)], função(a, b, esperado) {
-        afirmar.igual(a + b, esperado)
-    })
-})
+        afirmar.igual(a + b, esperado);
+    });
+});
 
 @teste
 função testeRaiz() {
-    afirmar.aproximado(raiz(2), 1.41421, tolerância: 1e-5)
+    afirmar.aproximado(raiz(2), 1.41421, tolerância: 1e-5);
 }
 ```
 Cobre tudo da Delégua (`teste`, `grupo`, `pular`, `apenas`, quatro ganchos, `igual`, `diferente`, `verdadeiro`, `falso`, `nulo`, `erro`, arquivos `*.teste.gandr`, cobertura LCOV) e acrescenta igualdade estrutural com diferença destacada, `aproximado`, `contém`, `tipo`, `maiorQue`, `menorQue`, `lança(TipoDeErro)`, mensagem personalizada, testes parametrizados, limite de tempo por teste, testes de entrada e saída (`afirmar.saída(programa, entrada, esperado)`), modo observação, relatórios JUnit, TAP e JSON.
@@ -854,9 +854,9 @@ campo           = IDENT ":" tipo [ "=" expressao ] ;
 decl_extensao   = "extensão" tipo "{" { metodo } "}" ;
 decl_tipo       = "tipo" IDENT [ genericos ] "=" tipo fim ;
 
-importar        = "importar" ( nome_pontuado | TEXTO )
+importar        = ( "importar" ( nome_pontuado | TEXTO )
                 | "importar" "{" item_imp { "," item_imp } "}" "de" ( nome_pontuado | TEXTO )
-                | "importar" "tudo" "como" IDENT "de" ( nome_pontuado | TEXTO ) ;
+                | "importar" "tudo" "como" IDENT "de" ( nome_pontuado | TEXTO ) ) fim ;
 item_imp        = IDENT [ "como" IDENT ] ;
 exportar        = "exportar" ( declaracao | "{" item_imp { "," item_imp } "}" [ "de" ( nome_pontuado | TEXTO ) ] ) ;
 
@@ -895,7 +895,7 @@ expressao       = atribuicao ;
 primario        = literal | IDENT | "isto" | "super" | "(" expressao ")" | tupla | vetor | dicionario
                 | conjunto | compreensao | lambda | "novo" tipo "(" [ args ] ")" | "tipo" "de" unario
                 | se_expr | "leia" [ "(" [ args ] ")" ] ;
-fim             = ";" | NOVA_LINHA ;
+fim             = ";" ;   (* obrigatório, como em C# e Java; sem ele, E1011 *)
 ```
 
 A gramática completa (com todos os níveis de expressão e as regras de continuação de linha) mora no repositório como `gramatica/gandr.ebnf`; o parser é testado contra o corpus de programas em `conformidade/`.
@@ -910,13 +910,13 @@ Estado da implementação (editores): fora do compilador, a gramática tree-sitt
 ```gandr
 #nível algoritmos1
 
-var n = leia.inteiro("Quantos números? ")
-var soma = 0
+var n = leia.inteiro("Quantos números? ");
+var soma = 0;
 para i de 1 até n {
-    var x = leia.inteiro("Número ${i}: ")
-    soma += x
+    var x = leia.inteiro("Número ${i}: ");
+    soma += x;
 }
-escreva("Média: ${formatar(real(soma) / n, casas: 2)}")
+escreva("Média: ${formatar(real(soma) / n, casas: 2)}");
 ```
 
 ### 16.2 POO
@@ -924,28 +924,28 @@ escreva("Média: ${formatar(real(soma) / n, casas: 2)}")
 #nível poo
 
 interface Animal {
-    nome(): texto
-    som(): texto
+    nome(): texto;
+    som(): texto;
 }
 
 classe abstrata AnimalBase implementa Animal {
-    protegido apelido: texto
-    construtor(apelido: texto) { isto.apelido = apelido }
-    nome(): texto { retorna isto.apelido }
-    abstrato som(): texto
+    protegido apelido: texto;
+    construtor(apelido: texto) { isto.apelido = apelido; }
+    nome(): texto { retorna isto.apelido; }
+    abstrato som(): texto;
 }
 
 classe Cachorro herda AnimalBase {
-    @sobrescreve som(): texto { retorna "au au" }
+    @sobrescreve som(): texto { retorna "au au"; }
 }
 
 classe Gato herda AnimalBase {
-    @sobrescreve som(): texto { retorna "miau" }
+    @sobrescreve som(): texto { retorna "miau"; }
 }
 
-var bichos: Animal[] = [novo Cachorro("Rex"), novo Gato("Mimi")]
+var bichos: Animal[] = [novo Cachorro("Rex"), novo Gato("Mimi")];
 para cada b em bichos {
-    escreva("${b.nome()} faz ${b.som()}")
+    escreva("${b.nome()} faz ${b.som()}");
 }
 ```
 
@@ -954,53 +954,53 @@ para cada b em bichos {
 #nível estruturas
 
 classe Nó<T> {
-    valor: T
-    próximo: Nó<T>? = nulo
-    construtor(valor: T) { isto.valor = valor }
+    valor: T;
+    próximo: Nó<T>? = nulo;
+    construtor(valor: T) { isto.valor = valor; }
 }
 
 @visualizar(como: "lista", início: "início")
 classe ListaLigada<T> {
-    privado início: Nó<T>? = nulo
-    privado qtd: inteiro = 0
+    privado início: Nó<T>? = nulo;
+    privado qtd: inteiro = 0;
 
     inserirNoInício(v: T) {
-        var novoNó = novo Nó(v)
-        novoNó.próximo = isto.início
-        isto.início = novoNó
-        isto.qtd += 1
+        var novoNó = novo Nó(v);
+        novoNó.próximo = isto.início;
+        isto.início = novoNó;
+        isto.qtd += 1;
     }
 
     @complexidade("O(n)")
     contém(v: T): lógico {
-        var atual = isto.início
+        var atual = isto.início;
         enquanto var nó = atual {
-            se nó.valor == v { retorna verdadeiro }
-            atual = nó.próximo
+            se nó.valor == v { retorna verdadeiro; }
+            atual = nó.próximo;
         }
-        retorna falso
+        retorna falso;
     }
 
-    tamanho(): inteiro { retorna isto.qtd }
+    tamanho(): inteiro { retorna isto.qtd; }
 }
 
-var l = novo ListaLigada<inteiro>()
-para i de 1 até 5 { l.inserirNoInício(i) }
-pausar()            // abre o painel de memória e mostra as caixas e setas da lista
-escreva(l.contém(3))
+var l = novo ListaLigada<inteiro>();
+para i de 1 até 5 { l.inserirNoInício(i); }
+pausar();            // abre o painel de memória e mostra as caixas e setas da lista
+escreva(l.contém(3));
 ```
 
 ### 16.4 Teste usado pelo corretor
 ```gandr
 // testes/media.teste.gandr
-importar { teste, afirmar } de testes
-importar { media } de "../resposta.gandr"
+importar { teste, afirmar } de testes;
+importar { media } de "../resposta.gandr";
 
 teste("média de três notas", função() {
-    afirmar.aproximado(media([7.0, 8.0, 9.0]), 8.0)
-})
+    afirmar.aproximado(media([7.0, 8.0, 9.0]), 8.0);
+});
 
 teste("vetor vazio falha com ErroDeValor", função() {
-    afirmar.lança(ErroDeValor, função() { media([]) })
-})
+    afirmar.lança(ErroDeValor, função() { media([]); });
+});
 ```

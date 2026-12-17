@@ -251,24 +251,24 @@ saida = "9\n"
     .unwrap();
     std::fs::write(
         pasta.join("testes_resposta.gandr"),
-        r#"importar { teste, afirmar } de testes
-importar { maior } de "resposta.gandr"
-teste("positivos", função() { afirmar.igual(maior(4, 9), 9) })
-teste("negativos", função() { afirmar.igual(maior(-3, -8), -3) })
+        r#"importar { teste, afirmar } de testes;
+importar { maior } de "resposta.gandr";
+teste("positivos", função() { afirmar.igual(maior(4, 9), 9); });
+teste("negativos", função() { afirmar.igual(maior(-3, -8), -3); });
 "#,
     )
     .unwrap();
     std::fs::write(
         pasta.join("respostas/certa.gandr"),
-        "exportar função maior(a: inteiro, b: inteiro): inteiro {\n    se a > b { retorna a }\n    retorna b\n}\nescreva(maior(leia.inteiro(), leia.inteiro()))\n",
+        "exportar função maior(a: inteiro, b: inteiro): inteiro {\n    se a > b { retorna a; }\n    retorna b;\n}\nescreva(maior(leia.inteiro(), leia.inteiro()));\n",
     )
     .unwrap();
     std::fs::write(
         pasta.join("respostas/errada.gandr"),
-        "exportar função maior(a: inteiro, b: inteiro): inteiro {\n    retorna b\n}\nescreva(maior(leia.inteiro(), leia.inteiro()))\n",
+        "exportar função maior(a: inteiro, b: inteiro): inteiro {\n    retorna b;\n}\nescreva(maior(leia.inteiro(), leia.inteiro()));\n",
     )
     .unwrap();
-    std::fs::write(pasta.join("respostas/sem_funcao.gandr"), "escreva(9)\n").unwrap();
+    std::fs::write(pasta.join("respostas/sem_funcao.gandr"), "escreva(9);\n").unwrap();
     let ex = Exercicio::ler(&pasta.join("exercicio.toml")).unwrap();
     let respostas = corretor::respostas_da_pasta(&pasta.join("respostas")).unwrap();
     let c = corretor::corrigir_todas(&ex, &respostas);
@@ -295,7 +295,7 @@ fn erro_de_sintaxe_da_zero_com_o_diagnostico() {
     let arquivo = pasta.join("sem_chave.gandr");
     std::fs::write(
         &arquivo,
-        "// aluno: Sem Chave\nvar n = leia.inteiro()\npara i de 1 até n {\n    escreva(i)\n",
+        "// aluno: Sem Chave\nvar n = leia.inteiro();\npara i de 1 até n {\n    escreva(i);\n",
     )
     .unwrap();
     let ex = Exercicio::ler(&pasta_soma().join("exercicio.toml")).unwrap();
@@ -365,15 +365,15 @@ fn dormir_e_laco_infinito_nao_travam_a_turma() {
         &[
             (
                 "dorme.gandr",
-                "importar tempo\ntempo.dormir(100000)\nescreva(leia.inteiro() + leia.inteiro())\n",
+                "importar tempo;\ntempo.dormir(100000);\nescreva(leia.inteiro() + leia.inteiro());\n",
             ),
             (
                 "gulosa.gandr",
-                "var v: texto[] = []\nenquanto verdadeiro { v.adicionar(\"x\".repetir(1000)) }\n",
+                "var v: texto[] = [];\nenquanto verdadeiro { v.adicionar(\"x\".repetir(1000)); }\n",
             ),
             (
                 "certa.gandr",
-                "importar tempo\ntempo.dormir(50)\nescreva(leia.inteiro() + leia.inteiro())\n",
+                "importar tempo;\ntempo.dormir(50);\nescreva(leia.inteiro() + leia.inteiro());\n",
             ),
         ],
     );
@@ -399,7 +399,7 @@ fn dormir_e_laco_infinito_nao_travam_a_turma() {
 
 #[test]
 fn modulo_de_rede_ou_desconhecido_e_recusado() {
-    let pasta = pasta_com("rede", &[("rede.gandr", "importar rede\nescreva(5)\n")]);
+    let pasta = pasta_com("rede", &[("rede.gandr", "importar rede;\nescreva(5);\n")]);
     let ex = Exercicio::de_texto(SOMA_DOIS, &pasta).unwrap();
     let c = corretor::corrigir_resposta(&ex, &pasta.join("rede.gandr"));
     assert_eq!(c.nota, 0.0);
@@ -611,7 +611,7 @@ fn pasta_com_pacotes(nome: &str, permitidos: &str) -> PathBuf {
     );
     escrever(
         "pacotes/somador/principal.gandr",
-        "exportar função somar(a: inteiro, b: inteiro): inteiro {\n    retorna a + b\n}\n",
+        "exportar função somar(a: inteiro, b: inteiro): inteiro {\n    retorna a + b;\n}\n",
     );
     escrever(
         "pacotes/outro/pacote.toml",
@@ -619,15 +619,15 @@ fn pasta_com_pacotes(nome: &str, permitidos: &str) -> PathBuf {
     );
     escrever(
         "pacotes/outro/principal.gandr",
-        "exportar função dobro(a: inteiro): inteiro {\n    retorna 2 * a\n}\n",
+        "exportar função dobro(a: inteiro): inteiro {\n    retorna 2 * a;\n}\n",
     );
     escrever(
         "respostas/usa_somador.gandr",
-        "importar { somar } de \"somador\"\nescreva(somar(leia.inteiro(), leia.inteiro()))\n",
+        "importar { somar } de \"somador\";\nescreva(somar(leia.inteiro(), leia.inteiro()));\n",
     );
     escrever(
         "respostas/usa_outro.gandr",
-        "importar { dobro } de \"outro\"\nescreva(dobro(leia.inteiro()))\n",
+        "importar { dobro } de \"outro\";\nescreva(dobro(leia.inteiro()));\n",
     );
     escrever(
         "exercicio.toml",
@@ -732,7 +732,7 @@ fn comando_similaridade_em_texto_html_e_json() {
 
 #[test]
 fn comando_similaridade_precisa_de_duas_respostas() {
-    let pasta = pasta_com("sim-uma", &[("a.gandr", "escreva(1)\n")]);
+    let pasta = pasta_com("sim-uma", &[("a.gandr", "escreva(1);\n")]);
     let s = std::process::Command::new(env!("CARGO_BIN_EXE_gandr"))
         .args(["similaridade"])
         .arg(&pasta)
@@ -758,10 +758,10 @@ fn pasta_estruturas(nome: &str, modulos: &str) -> PathBuf {
     .unwrap();
     std::fs::write(
         pasta.join("resposta.gandr"),
-        "importar { Heap } de estruturas\n\
-         var h = novo Heap<inteiro>(\"mínimo\")\n\
-         h.construir(leia().dividir(\" \").mapear(x => inteiro(x)))\n\
-         escreva(h.topo())\n",
+        "importar { Heap } de estruturas;\n\
+         var h = novo Heap<inteiro>(\"mínimo\");\n\
+         h.construir(leia().dividir(\" \").mapear(x => inteiro(x)));\n\
+         escreva(h.topo());\n",
     )
     .unwrap();
     pasta

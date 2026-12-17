@@ -2,19 +2,19 @@
 // decorador; memória() desenha as estruturas marcadas.
 @visualizar(como: "pilha")
 classe Pilha {
-    itens: inteiro[] = []
+    itens: inteiro[] = [];
 }
 
-var p = novo Pilha()
-p.itens.adicionar(1)
-p.itens.adicionar(2)
+var p = novo Pilha();
+p.itens.adicionar(1);
+p.itens.adicionar(2);
 
 função mostrarSvg(pilha: Pilha) {
-    escreva(desenhar(pilha, formato: "svg"))
+    escreva(desenhar(pilha, formato: "svg"));
 }
-mostrarSvg(p)
+mostrarSvg(p);
 
-var r = refletir(Pilha)
-escreva(r.decoradores)
+var r = refletir(Pilha);
+escreva(r.decoradores);
 
-memória()
+memória();

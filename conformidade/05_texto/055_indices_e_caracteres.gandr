@@ -1,10 +1,10 @@
-var p = "ação"
-escreva(tamanho(p), p[0], p[1], p[3])
+var p = "ação";
+escreva(tamanho(p), p[0], p[1], p[3]);
 para i em 0..tamanho(p) {
-    escreva(p[i], fim: ".")
+    escreva(p[i], fim: ".");
 }
-escreva()
-var c = `b`
-escreva(c.éLetra(), `7`.éDígito(), ` `.éEspaço(), c.maiúsculo(), `Q`.minúsculo())
-escreva(p.caracteres())
-escreva("José".semAcentos(), "AÇÃO".semAcentos())
+escreva();
+var c = `b`;
+escreva(c.éLetra(), `7`.éDígito(), ` `.éEspaço(), c.maiúsculo(), `Q`.minúsculo());
+escreva(p.caracteres());
+escreva("José".semAcentos(), "AÇÃO".semAcentos());

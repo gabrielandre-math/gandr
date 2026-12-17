@@ -1,9 +1,9 @@
 // aluno: Larissa Queiroz
-var n = leia.inteiro()
-var soma = 0
-var contador = n
+var n = leia.inteiro();
+var soma = 0;
+var contador = n;
 enquanto contador > 0 {
-    soma += leia.inteiro()
-    contador--
+    soma += leia.inteiro();
+    contador--;
 }
-escreva(soma)
+escreva(soma);

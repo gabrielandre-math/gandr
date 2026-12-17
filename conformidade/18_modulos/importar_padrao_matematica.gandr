@@ -1,6 +1,6 @@
 #nível poo
-importar matemática
-escreva(matemática.raiz(81))
-escreva(matemática.piso(3.7))
-escreva(matemática.teto(3.2))
-escreva(matemática.absoluto(-5))
+importar matemática;
+escreva(matemática.raiz(81));
+escreva(matemática.piso(3.7));
+escreva(matemática.teto(3.2));
+escreva(matemática.absoluto(-5));

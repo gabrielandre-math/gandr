@@ -1,10 +1,10 @@
 #nível poo
 classe Retângulo {
-    largura: real
-    altura: real
-    construtor(l: real, a: real) { isto.largura = l; isto.altura = a }
-    área(): real { retorna isto.largura * isto.altura }
-    perímetro(): real { retorna 2 * (isto.largura + isto.altura) }
-    resumo(): texto { retorna "área ${isto.área()}, perímetro ${isto.perímetro()}" }
+    largura: real;
+    altura: real;
+    construtor(l: real, a: real) { isto.largura = l; isto.altura = a; }
+    área(): real { retorna isto.largura * isto.altura; }
+    perímetro(): real { retorna 2 * (isto.largura + isto.altura); }
+    resumo(): texto { retorna "área ${isto.área()}, perímetro ${isto.perímetro()}"; }
 }
-escreva(novo Retângulo(3, 4).resumo())
+escreva(novo Retângulo(3, 4).resumo());

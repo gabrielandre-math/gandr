@@ -1,2 +1,2 @@
-var idade = leia.inteiro("Idade: ")
-escreva("Você tem ${idade} anos.")
+var idade = leia.inteiro("Idade: ");
+escreva("Você tem ${idade} anos.");

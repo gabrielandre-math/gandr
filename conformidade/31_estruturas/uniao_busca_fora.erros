@@ -1,7 +1,7 @@
 erro[E3007]: ErroDeEstrutura: elemento 3 fora da união-busca, que tem os elementos de 0 a 2
  --> uniao_busca_fora.gandr:7:1
   |
-7 | u.unir(1, 3)
+7 | u.unir(1, 3);
   | ^^^^^^^^^^^^ o erro aconteceu aqui
   |
   = pilha de chamadas (a mais recente primeiro):

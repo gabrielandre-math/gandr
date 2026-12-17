@@ -149,7 +149,7 @@ fn fora_do_subconjunto_da_diagnostico_com_codigo() {
     let prog = pasta.join("p.gandr");
     std::fs::write(
         &prog,
-        "var d = {\"a\": 1}\nvar f = (x: inteiro) => x * 2\nescreva(d, f(2))\n",
+        "var d = {\"a\": 1};\nvar f = (x: inteiro) => x * 2;\nescreva(d, f(2));\n",
     )
     .unwrap();
     let s = gandr(&["compilar", "--para", "c", prog.to_str().unwrap()]);
@@ -173,7 +173,7 @@ fn gera_c_legivel_e_constroi() {
     let prog = pasta.join("conta.gandr");
     std::fs::write(
         &prog,
-        "função fatorial(n: inteiro): inteiro {\n    se n <= 1 { retorna 1 }\n    retorna n * fatorial(n - 1)\n}\nescreva(fatorial(20))\nescreva(fatorial(21))\n",
+        "função fatorial(n: inteiro): inteiro {\n    se n <= 1 { retorna 1; }\n    retorna n * fatorial(n - 1);\n}\nescreva(fatorial(20));\nescreva(fatorial(21));\n",
     )
     .unwrap();
     let saida_c = pasta.join("conta.c");
@@ -189,7 +189,7 @@ fn gera_c_legivel_e_constroi() {
     let c = std::fs::read_to_string(&saida_c).unwrap();
     // uma função de C por função do Gandr, com a linha do fonte em comentário
     assert!(c.contains("static int64_t fatorial(int64_t n)"), "{c}");
-    assert!(c.contains("/* 3: retorna n * fatorial(n - 1) */"), "{c}");
+    assert!(c.contains("/* 3: retorna n * fatorial(n - 1); */"), "{c}");
     assert!(c.contains("int main("), "{c}");
     if compilador().is_none() {
         eprintln!("aviso: nenhum compilador de C encontrado; --construir não foi testado");

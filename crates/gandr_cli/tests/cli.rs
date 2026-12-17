@@ -37,11 +37,11 @@ fn texto(v: &[u8]) -> String {
 
 #[test]
 fn codigo_na_linha_de_comando() {
-    let s = gandr(&["-c", "escreva(1 + 2)"]);
+    let s = gandr(&["-c", "escreva(1 + 2);"]);
     assert!(s.status.success(), "{}", texto(&s.stderr));
     assert_eq!(texto(&s.stdout), "3\n");
     // os erros apontam para -c
-    let s = gandr(&["-c", "escreva(x)"]);
+    let s = gandr(&["-c", "escreva(x);"]);
     assert_eq!(s.status.code(), Some(1));
     assert!(
         texto(&s.stderr).contains("--> -c:1:9"),
@@ -52,14 +52,14 @@ fn codigo_na_linha_de_comando() {
 
 #[test]
 fn programa_pela_entrada_padrao() {
-    let s = gandr_com_entrada(&["-"], "var n = 6\nescreva(n * 7)\n");
+    let s = gandr_com_entrada(&["-"], "var n = 6;\nescreva(n * 7);\n");
     assert!(s.status.success(), "{}", texto(&s.stderr));
     assert_eq!(texto(&s.stdout), "42\n");
 }
 
 #[test]
 fn separador_de_argumentos() {
-    let prog = "importar sistema\nescreva(sistema.argumentos())";
+    let prog = "importar sistema;\nescreva(sistema.argumentos());";
     let s = gandr(&["-c", prog, "a", "--", "b"]);
     assert_eq!(texto(&s.stdout), "[\"a\", \"b\"]\n");
     // depois de --, até as opções do gandr vão para o programa
@@ -74,7 +74,7 @@ fn nivel_imposto() {
         "--nível",
         "algoritmos1",
         "-c",
-        "var d = {\"a\": 1}\nescreva(d)",
+        "var d = {\"a\": 1};\nescreva(d);",
     ]);
     assert_eq!(s.status.code(), Some(1));
     assert!(texto(&s.stderr).contains("E2050"), "{}", texto(&s.stderr));
@@ -83,19 +83,19 @@ fn nivel_imposto() {
         "--nivel",
         "algoritmos1",
         "-c",
-        "#nível completo\nvar d = {\"a\": 1}\nescreva(d)",
+        "#nível completo\nvar d = {\"a\": 1};\nescreva(d);",
     ]);
     assert_eq!(s.status.code(), Some(1));
-    let s = gandr(&["--nível", "poo", "-c", "var d = {\"a\": 1}\nescreva(d)"]);
+    let s = gandr(&["--nível", "poo", "-c", "var d = {\"a\": 1};\nescreva(d);"]);
     assert!(s.status.success(), "{}", texto(&s.stderr));
-    let s = gandr(&["--nível", "doutorado", "-c", "escreva(1)"]);
+    let s = gandr(&["--nível", "doutorado", "-c", "escreva(1);"]);
     assert_eq!(s.status.code(), Some(64));
     assert!(texto(&s.stderr).contains("nível desconhecido"));
 }
 
 #[test]
 fn medicao_do_programa_inteiro() {
-    let prog = "var v = [3, 1, 2]\nse v[0] > v[1] { v[0], v[1] = v[1], v[0] }\nescreva(v)";
+    let prog = "var v = [3, 1, 2];\nse v[0] > v[1] { v[0], v[1] = v[1], v[0]; }\nescreva(v);";
     let s = gandr(&["--medir", "-c", prog]);
     assert!(s.status.success(), "{}", texto(&s.stderr));
     assert_eq!(texto(&s.stdout), "[1, 3, 2]\n");
@@ -106,7 +106,7 @@ fn medicao_do_programa_inteiro() {
 
 #[test]
 fn semente_repete_a_sequencia() {
-    let prog = "escreva(aleatório.inteiro(1, 1000000), aleatório.inteiro(1, 1000000))";
+    let prog = "escreva(aleatório.inteiro(1, 1000000), aleatório.inteiro(1, 1000000));";
     let a = gandr(&["--semente", "42", "-c", prog]);
     let b = gandr(&["--semente", "42", "-c", prog]);
     let c = gandr(&["--semente", "43", "-c", prog]);
@@ -114,7 +114,7 @@ fn semente_repete_a_sequencia() {
     assert_eq!(a.stdout, b.stdout);
     assert_ne!(a.stdout, c.stdout);
     // a mesma sequência de aleatório.semente(42)
-    let d = gandr(&["-c", &format!("aleatório.semente(42)\n{prog}")]);
+    let d = gandr(&["-c", &format!("aleatório.semente(42);\n{prog}")]);
     assert_eq!(a.stdout, d.stdout);
     let s = gandr(&["--semente", "x", "-c", prog]);
     assert_eq!(s.status.code(), Some(64));
@@ -181,13 +181,13 @@ fn modo_interativo_com_comandos_e_historico() {
 }
 
 const PROGRAMA_DEPURAR: &str = "função dobro(x: inteiro): inteiro {
-    var r = x * 2
-    retorna r
+    var r = x * 2;
+    retorna r;
 }
-var a = 5
-var b = dobro(a)
-escreva(b)
-escreva(\"fim\")
+var a = 5;
+var b = dobro(a);
+escreva(b);
+escreva(\"fim\");
 ";
 
 fn pasta(nome: &str) -> std::path::PathBuf {
@@ -236,7 +236,7 @@ fn depurar_em_texto_volta_no_tempo_e_muda_variavel() {
     let arquivo = p.join("v.gandr");
     std::fs::write(
         &arquivo,
-        "var soma = 0\npara i em 1..6 {\n    soma += i\n}\nescreva(soma)\n",
+        "var soma = 0;\npara i em 1..6 {\n    soma += i;\n}\nescreva(soma);\n",
     )
     .unwrap();
     let s = gandr_com_entrada(
@@ -343,7 +343,7 @@ fn novo_projeto_e_nova_turma() {
     // o nível da turma recusa `ordenar` e o padrão é algoritmos1
     std::fs::write(
         turma.join("exemplos/atalho.gandr"),
-        "#nível sem-ordenar\nvar v = [2, 1]\nv.ordenar()\nescreva(v)\n",
+        "#nível sem-ordenar\nvar v = [2, 1];\nv.ordenar();\nescreva(v);\n",
     )
     .unwrap();
     let s = rodar("exemplos/atalho.gandr", "");
@@ -351,7 +351,7 @@ fn novo_projeto_e_nova_turma() {
     assert!(texto(&s.stderr).contains("E2150"), "{}", texto(&s.stderr));
     std::fs::write(
         turma.join("exemplos/dic.gandr"),
-        "var d = {\"a\": 1}\nescreva(d)\n",
+        "var d = {\"a\": 1};\nescreva(d);\n",
     )
     .unwrap();
     let s = rodar("exemplos/dic.gandr", "");
@@ -390,7 +390,7 @@ fn grafico_de_contar_operacoes_em_svg() {
     let programa = dir.join("conta.gandr");
     std::fs::write(
         &programa,
-        "contar operações(n) para n em [10, 100] {\n    var s = 0\n    para i de 1 até n { s = s + i }\n}\n",
+        "contar operações(n) para n em [10, 100] {\n    var s = 0;\n    para i de 1 até n { s = s + i; }\n}\n",
     )
     .unwrap();
     let destino = dir.join("g.svg");
@@ -409,7 +409,7 @@ fn grafico_de_contar_operacoes_em_svg() {
 
     // Sem `contar operações` só avisa.
     let sem = dir.join("sem.gandr");
-    std::fs::write(&sem, "escreva(1)\n").unwrap();
+    std::fs::write(&sem, "escreva(1);\n").unwrap();
     let s = gandr(&[
         "--grafico",
         dir.join("nada.svg").to_str().unwrap(),
@@ -440,7 +440,7 @@ fn desenhar_grava_um_svg_por_mudanca() {
     let arquivo = dir.join("pilha.gandr");
     std::fs::write(
         &arquivo,
-        "@visualizar(como: \"pilha\")\nclasse Pilha {\n    itens: inteiro[] = []\n}\nvar p = novo Pilha()\np.itens.adicionar(1)\np.itens.adicionar(2)\n",
+        "@visualizar(como: \"pilha\")\nclasse Pilha {\n    itens: inteiro[] = [];\n}\nvar p = novo Pilha();\np.itens.adicionar(1);\np.itens.adicionar(2);\n",
     )
     .unwrap();
     let saida = dir.join("figuras");

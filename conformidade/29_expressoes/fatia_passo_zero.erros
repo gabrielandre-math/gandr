@@ -1,7 +1,7 @@
 erro[E3006]: passo zero na fatia
  --> fatia_passo_zero.gandr:4:9
   |
-4 | escreva(v[::passo])
+4 | escreva(v[::passo]);
   |         ^^^^^^^^^^ o erro aconteceu aqui
   |
   = explicação: com passo 0 a fatia nunca andaria; o passo diz de quantas em quantas posições pular

@@ -1,2 +1,2 @@
-importar { x } de "cores/nada"
-escreva(x)
+importar { x } de "cores/nada";
+escreva(x);

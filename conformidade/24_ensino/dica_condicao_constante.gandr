@@ -1,13 +1,13 @@
 // passos: 2000
-var n = 0
+var n = 0;
 enquanto falso {
-    n += 1
+    n += 1;
 }
 enquanto verdadeiro {
-    n += 1
-    se n == 3 { sustar }
+    n += 1;
+    se n == 3 { sustar; }
 }
-escreva(n)
+escreva(n);
 enquanto verdadeiro {
-    n += 1
+    n += 1;
 }

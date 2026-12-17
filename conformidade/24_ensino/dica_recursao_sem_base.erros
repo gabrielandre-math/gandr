@@ -3,7 +3,7 @@ dica[D0006]: a recursão em `fatorial` não tem caso base
   |
 1 | função fatorial(n: inteiro): inteiro {
   |        -------- não há `se` que pare a recursão
-2 |     retorna n * fatorial(n - 1)
+2 |     retorna n * fatorial(n - 1);
   |                 ^^^^^^^^^^^^^^^ chama a si mesma sempre
   |
   = explicação: toda chamada faz outra chamada, até a pilha estourar (E3020)

@@ -605,6 +605,21 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Fim de um campo ou de um método sem corpo: `;`, como em C# e Java.
+    /// Uma vírgula também separa (`x: real, y: real`).
+    fn fim_membro(&mut self) {
+        match self.tokens[self.pos].tk {
+            Tk::PontoEVirgula => {
+                self.pular();
+            }
+            Tk::Virgula => {}
+            // `registro Ponto { x: real, y: real }`: a lista com vírgulas fecha sem `;`.
+            Tk::FechaChave if self.membro_apos_virgula => {}
+            Tk::NovaLinha | Tk::FechaChave | Tk::Fim => self.falta_ponto_e_virgula(),
+            _ => {}
+        }
+    }
+
     /// Membros até `}`. `vis` é a visibilidade de um bloco `privado { ... }`.
     fn membros(
         &mut self,
@@ -614,6 +629,7 @@ impl<'a> Parser<'a> {
         abre: Span,
     ) -> R<()> {
         self.pular_nls();
+        self.membro_apos_virgula = false;
         loop {
             match self.tokens[self.pos].tk {
                 Tk::FechaChave => {
@@ -651,7 +667,7 @@ impl<'a> Parser<'a> {
                 }
             };
             self.fechar(marca, no);
-            self.veio(&Tk::Virgula);
+            self.membro_apos_virgula = self.veio(&Tk::Virgula);
             self.pular_nls();
         }
     }
@@ -817,6 +833,7 @@ impl<'a> Parser<'a> {
                 },
                 span: self.desde(inicio),
             });
+            self.fim_membro();
             return Ok(());
         }
         // método
@@ -849,10 +866,14 @@ impl<'a> Parser<'a> {
         }
         let sem_corpo = !self.eh(&Tk::AbreChave);
         let corpo = if sem_corpo {
-            Bloco {
+            let b = Bloco {
                 instrucoes: Vec::new(),
                 span: self.anterior,
+            };
+            if abstrato || tipo == TipoClasse::Interface {
+                self.fim_membro();
             }
+            b
         } else {
             self.corpo_funcao()?
         };

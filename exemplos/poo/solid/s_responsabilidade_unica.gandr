@@ -3,38 +3,38 @@
 #nível poo
 
 classe Aluno {
-    nome: texto
-    notas: real[]
-    construtor(nome: texto, notas: real[]) { isto.nome = nome; isto.notas = notas }
+    nome: texto;
+    notas: real[];
+    construtor(nome: texto, notas: real[]) { isto.nome = nome; isto.notas = notas; }
 }
 
 classe CalculadoraDeMédia {
     média(a: Aluno): real {
-        var s = 0.0
-        para n em a.notas { s += n }
-        retorna s / a.notas.tamanho()
+        var s = 0.0;
+        para n em a.notas { s += n; }
+        retorna s / a.notas.tamanho();
     }
 }
 
 classe FormatadorDeBoletim {
     formatar(a: Aluno, média: real): texto {
-        var situação = se média >= 6 { "aprovado" } senão { "reprovado" }
-        retorna "${a.nome}: média ${média} (${situação})"
+        var situação = se média >= 6 { "aprovado" } senão { "reprovado" };
+        retorna "${a.nome}: média ${média} (${situação})";
     }
 }
 
 classe ArquivoDeBoletins {
-    privado linhas: texto[] = []
-    guardar(linha: texto) { isto.linhas.adicionar(linha) }
-    quantos(): inteiro { retorna isto.linhas.tamanho() }
+    privado linhas: texto[] = [];
+    guardar(linha: texto) { isto.linhas.adicionar(linha); }
+    quantos(): inteiro { retorna isto.linhas.tamanho(); }
 }
 
-var calc = novo CalculadoraDeMédia()
-var fmt = novo FormatadorDeBoletim()
-var arquivo = novo ArquivoDeBoletins()
+var calc = novo CalculadoraDeMédia();
+var fmt = novo FormatadorDeBoletim();
+var arquivo = novo ArquivoDeBoletins();
 para a em [novo Aluno("Ana", [8, 9, 7]), novo Aluno("Caio", [5, 4, 6])] {
-    var linha = fmt.formatar(a, calc.média(a))
-    arquivo.guardar(linha)
-    escreva(linha)
+    var linha = fmt.formatar(a, calc.média(a));
+    arquivo.guardar(linha);
+    escreva(linha);
 }
-escreva("${arquivo.quantos()} boletins guardados")
+escreva("${arquivo.quantos()} boletins guardados");

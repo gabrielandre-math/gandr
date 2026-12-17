@@ -1,8 +1,8 @@
 // Nomes com acento combinante (e + U+0301) são o mesmo nome escrito com é
-var média = 7.5
-escreva(média)
-var ação = "correr"
-ação = ação + "!"
-escreva(ação)
-função dobro(n: inteiro): inteiro { retorna n * 2 }
-escreva(dobro(21))
+var média = 7.5;
+escreva(média);
+var ação = "correr";
+ação = ação + "!";
+escreva(ação);
+função dobro(n: inteiro): inteiro { retorna n * 2; }
+escreva(dobro(21));

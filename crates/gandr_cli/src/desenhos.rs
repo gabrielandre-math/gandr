@@ -343,13 +343,13 @@ mod testes {
 
     const PILHA: &str = "@visualizar(como: \"pilha\")
 classe Pilha {
-    itens: inteiro[] = []
-    empilhar(x: inteiro) { isto.itens.adicionar(x) }
+    itens: inteiro[] = [];
+    empilhar(x: inteiro) { isto.itens.adicionar(x); }
 }
-var p = novo Pilha()
-p.empilhar(1)
-p.empilhar(2)
-p.empilhar(2 + 1)
+var p = novo Pilha();
+p.empilhar(1);
+p.empilhar(2);
+p.empilhar(2 + 1);
 ";
 
     #[test]
@@ -369,7 +369,7 @@ p.empilhar(2 + 1)
 
     #[test]
     fn chamadas_de_desenhar_tem_prioridade() {
-        let p = projeto(&format!("{PILHA}desenhar(p)\n"));
+        let p = projeto(&format!("{PILHA}desenhar(p);\n"));
         let d = gravar_desenhos(&p, "", 10_000, None);
         let e = d.escolhidos();
         assert_eq!(e.len(), 1);
@@ -379,7 +379,7 @@ p.empilhar(2 + 1)
 
     #[test]
     fn json_do_desenho() {
-        let p = projeto(&format!("{PILHA}desenhar(p)\n"));
+        let p = projeto(&format!("{PILHA}desenhar(p);\n"));
         let d = gravar_desenhos(&p, "", 10_000, None);
         let j = desenho_json(&d.escolhidos()[0].desenho);
         assert_eq!(j.obter("forma").and_then(Json::texto), Some("pilha"));

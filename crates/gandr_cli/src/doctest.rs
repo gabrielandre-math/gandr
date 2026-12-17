@@ -258,7 +258,9 @@ pub fn testar_arquivo(caminho: &Path, opcoes: &OpcoesTestes) -> ResultadoArquivo
         }
         let comeco = Instant::now();
         let mut r = resultado(nome);
-        let programa = format!("{texto}\n{}\n", ex.codigo);
+        // O exemplo do comentário é como uma linha do REPL: o `;` é opcional.
+        let codigo = gandr_sintaxe::com_pontos_e_virgulas(&ex.codigo);
+        let programa = format!("{texto}\n{codigo}\n");
         let (saida, erro) = rodar(&abs, &programa, limite);
         let obtida = saida.strip_prefix(saida_base.as_str()).unwrap_or(&saida);
         if let Some((codigo, msg)) = erro {
@@ -297,7 +299,7 @@ mod testes {
 
     #[test]
     fn extrai_codigo_e_saida() {
-        let texto = "/// Dobra.\n/// @exemplo\n/// escreva(dobro(4))\n/// => 8\n/// @retorna o dobro\nfunção dobro(n: inteiro): inteiro { retorna n * 2 }\n";
+        let texto = "/// Dobra.\n/// @exemplo\n/// escreva(dobro(4))\n/// => 8\n/// @retorna o dobro\nfunção dobro(n: inteiro): inteiro { retorna n * 2; }\n";
         let ex = extrair(texto);
         assert_eq!(ex.len(), 1);
         assert_eq!(ex[0].alvo, "dobro");

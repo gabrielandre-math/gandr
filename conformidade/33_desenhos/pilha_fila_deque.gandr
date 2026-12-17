@@ -1,38 +1,38 @@
 // Pilha, fila e deque: o campo `itens` desenhado como caixas.
 @visualizar(como: "pilha")
 classe Pilha {
-    itens: inteiro[] = []
-    empilhar(x: inteiro) { isto.itens.adicionar(x) }
-    desempilhar(): inteiro { retorna isto.itens.removerÚltimo() }
+    itens: inteiro[] = [];
+    empilhar(x: inteiro) { isto.itens.adicionar(x); }
+    desempilhar(): inteiro { retorna isto.itens.removerÚltimo(); }
 }
 
 @visualizar(como: "fila")
 classe Fila {
-    itens: texto[] = []
-    enfileirar(x: texto) { isto.itens.adicionar(x) }
+    itens: texto[] = [];
+    enfileirar(x: texto) { isto.itens.adicionar(x); }
 }
 
 // O campo pode ter outro nome: a opção `itens` diz qual é.
 @visualizar(como: "deque", itens: "elementos")
 classe Deque {
-    elementos: inteiro[] = []
+    elementos: inteiro[] = [];
 }
 
-var p = novo Pilha()
-desenhar(p)
+var p = novo Pilha();
+desenhar(p);
 para x em [10, 20, 30] {
-    p.empilhar(x)
+    p.empilhar(x);
 }
-desenhar(p)
-p.desempilhar()
-desenhar(p)
+desenhar(p);
+p.desempilhar();
+desenhar(p);
 
-var f = novo Fila()
-f.enfileirar("Ana")
-f.enfileirar("Bia")
-f.enfileirar("Caio")
-desenhar(f)
+var f = novo Fila();
+f.enfileirar("Ana");
+f.enfileirar("Bia");
+f.enfileirar("Caio");
+desenhar(f);
 
-var d = novo Deque()
-d.elementos = [1, 2, 3, 4]
-desenhar(d)
+var d = novo Deque();
+d.elementos = [1, 2, 3, 4];
+desenhar(d);

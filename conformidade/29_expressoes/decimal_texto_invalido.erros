@@ -1,7 +1,7 @@
 erro[E3003]: não dá para converter "doze" em decimal
  --> decimal_texto_invalido.gandr:2:9
   |
-2 | escreva(decimal("doze"))
+2 | escreva(decimal("doze"));
   |         ^^^^^^^^^^^^^^^ o erro aconteceu aqui
   |
   = sugestão: escreva o número com ponto ou vírgula: "19.90" ou "19,90"

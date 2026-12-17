@@ -9,11 +9,11 @@ O `se` roda um bloco só quando a condição é verdadeira. O `senão` é o
 caminho contrário. A condição não precisa de parênteses.
 
 ```gandr
-var nota = 6.5
+var nota = 6.5;
 se nota >= 7 {
-    escreva("aprovado")
+    escreva("aprovado");
 } senão {
-    escreva("não passou direto")
+    escreva("não passou direto");
 }
 ```
 
@@ -27,13 +27,13 @@ Para mais de dois caminhos, encadeie com `senão se`. As condições são
 testadas de cima para baixo, e só o primeiro bloco verdadeiro roda.
 
 ```gandr diagrama=fluxo
-var nota = 5.5
+var nota = 5.5;
 se nota >= 7 {
-    escreva("aprovado")
+    escreva("aprovado");
 } senão se nota >= 5 {
-    escreva("prova final")
+    escreva("prova final");
 } senão {
-    escreva("reprovado")
+    escreva("reprovado");
 }
 ```
 
@@ -51,11 +51,11 @@ O mesmo `se` pode ser escrito com palavras, como no VisuAlg e no Portugol.
 `senao`) também valem, e os dois estilos convivem no mesmo arquivo.
 
 ```gandr
-var idade = 17
+var idade = 17;
 se idade >= 18 então
-    escreva("pode votar e dirigir")
+    escreva("pode votar e dirigir");
 senão
-    escreva("faltam", 18 - idade, "ano(s)")
+    escreva("faltam", 18 - idade, "ano(s)");
 fimse
 ```
 
@@ -67,14 +67,14 @@ Nesse estilo o `senão` não encadeia: um `se` dentro do `senão` tem o próprio
 `fimse`.
 
 ```gandr
-var temperatura = 31
+var temperatura = 31;
 se temperatura < 15 entao
-    escreva("frio")
+    escreva("frio");
 senao
     se temperatura < 28 entao
-        escreva("agradável")
+        escreva("agradável");
     senao
-        escreva("quente")
+        escreva("quente");
     fimse
 fimse
 ```
@@ -89,12 +89,12 @@ Quando cada caminho só produz um valor, o `se` pode ficar do lado direito do
 `=`. Cada bloco termina com o valor, sem `retorna`.
 
 ```gandr
-var n = -4
-var sinal = se n > 0 { "positivo" } senão se n < 0 { "negativo" } senão { "zero" }
-escreva(n, "é", sinal)
+var n = -4;
+var sinal = se n > 0 { "positivo" } senão se n < 0 { "negativo" } senão { "zero" };
+escreva(n, "é", sinal);
 
-var desconto = se n < 0 { 0.1 } senão { 0.0 }
-escreva(desconto)
+var desconto = se n < 0 { 0.1 } senão { 0.0 };
+escreva(desconto);
 ```
 
 ```saida
@@ -108,12 +108,12 @@ Junte condições com `e`, `ou` e `não`. A comparação encadeada deixa faixas
 mais legíveis.
 
 ```gandr
-var hora = 14
-var feriado = falso
+var hora = 14;
+var feriado = falso;
 se 8 <= hora < 18 e não feriado {
-    escreva("aberto")
+    escreva("aberto");
 } senão {
-    escreva("fechado")
+    escreva("fechado");
 }
 ```
 
@@ -127,9 +127,9 @@ A condição precisa ser `lógico`. Um número sozinho não vale como condição
 como em C:
 
 ```gandr erro
-var quantidade = 3
+var quantidade = 3;
 se quantidade {
-    escreva("tem itens")
+    escreva("tem itens");
 }
 ```
 
@@ -150,7 +150,7 @@ erro[E2010]: a condição do `se` precisa ser lógica, mas é inteiro
 `=` é atribuição, e não comparação. Para comparar, use `==`:
 
 ```gandr erro
-var x = 2
+var x = 2;
 se x = 2 {
     escreva("dois")
 }
@@ -173,10 +173,10 @@ No estilo de palavras, esquecer o `fimse` é apontado no lugar onde o bloco
 abriu:
 
 ```gandr erro
-var x = 2
+var x = 2;
 se x > 1 então
-    escreva("maior")
-escreva("fim")
+    escreva("maior");
+escreva("fim");
 ```
 
 ```erro

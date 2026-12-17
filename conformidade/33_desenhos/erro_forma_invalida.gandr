@@ -1,22 +1,22 @@
 // Formas e opções do @visualizar são conferidas antes de rodar.
 @visualizar(como: "arvore_b")
 classe A {
-    raiz: inteiro = 0
+    raiz: inteiro = 0;
 }
 
 @visualizar(como: "pilha", topo: "itens")
 classe B {
-    itens: inteiro[] = []
+    itens: inteiro[] = [];
 }
 
 @visualizar(como: 3)
 classe C {
-    itens: inteiro[] = []
+    itens: inteiro[] = [];
 }
 
 @visualizar
 classe D {
-    itens: inteiro[] = []
+    itens: inteiro[] = [];
 }
 
 @visualizar(como: "fila")

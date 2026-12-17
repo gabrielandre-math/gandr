@@ -1,7 +1,7 @@
 erro[E2004]: a função `quebrada` devolve inteiro, mas este valor é texto
  --> _modulos/com_erro.gandr:3:13
   |
-3 |     retorna "texto"
+3 |     retorna "texto";
   |             ^^^^^^^ isto é texto
   |
   = sugestão: para converter texto em número use inteiro(valor)

@@ -1,7 +1,7 @@
-var v = [3, 8, 12]
+var v = [3, 8, 12];
 para cada x em v {
-    se x > 10 { sustar x }
+    se x > 10 { sustar x; }
 }
-var a = para cada x em v { se x > 10 { sustar x } } senão { "nenhum" }
-var b = para cada x em v { se x > 10 { sustar x } }
-escreva(a, b + 1)
+var a = para cada x em v { se x > 10 { sustar x; } } senão { "nenhum" };
+var b = para cada x em v { se x > 10 { sustar x; } };
+escreva(a, b + 1);

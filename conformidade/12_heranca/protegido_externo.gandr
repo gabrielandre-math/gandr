@@ -1,7 +1,7 @@
 #nível poo
 classe Base {
-    protegido segredo: inteiro = 42
+    protegido segredo: inteiro = 42;
 }
 classe Derivada herda Base { }
-var d = novo Derivada()
-escreva(d.segredo)
+var d = novo Derivada();
+escreva(d.segredo);

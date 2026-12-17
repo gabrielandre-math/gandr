@@ -2,32 +2,32 @@
 #nível poo
 
 classe abstrata Documento {
-    protegido título: texto
-    construtor(título: texto) { isto.título = título }
-    abstrato sufixo(): texto
-    abstrato renderizar(conteúdo: texto): texto
-    salvarComo(): texto { retorna "${isto.título}.${isto.sufixo()}" }
+    protegido título: texto;
+    construtor(título: texto) { isto.título = título; }
+    abstrato sufixo(): texto;
+    abstrato renderizar(conteúdo: texto): texto;
+    salvarComo(): texto { retorna "${isto.título}.${isto.sufixo()}"; }
 }
 
 classe DocumentoTexto herda Documento {
     @sobrescreve
-    sufixo(): texto { retorna "txt" }
+    sufixo(): texto { retorna "txt"; }
     @sobrescreve
-    renderizar(conteúdo: texto): texto { retorna "${isto.título.maiúsculo()}\n${conteúdo}" }
+    renderizar(conteúdo: texto): texto { retorna "${isto.título.maiúsculo()}\n${conteúdo}"; }
 }
 
 classe DocumentoHtml herda Documento {
     @sobrescreve
-    sufixo(): texto { retorna "html" }
+    sufixo(): texto { retorna "html"; }
     @sobrescreve
-    renderizar(conteúdo: texto): texto { retorna "<h1>${isto.título}</h1><p>${conteúdo}</p>" }
+    renderizar(conteúdo: texto): texto { retorna "<h1>${isto.título}</h1><p>${conteúdo}</p>"; }
 }
 
 classe DocumentoMarkdown herda Documento {
     @sobrescreve
-    sufixo(): texto { retorna "md" }
+    sufixo(): texto { retorna "md"; }
     @sobrescreve
-    renderizar(conteúdo: texto): texto { retorna "# ${isto.título}\n\n${conteúdo}" }
+    renderizar(conteúdo: texto): texto { retorna "# ${isto.título}\n\n${conteúdo}"; }
 }
 
 classe FormatoDesconhecido herda ErroDeValor { }
@@ -35,20 +35,20 @@ classe FormatoDesconhecido herda ErroDeValor { }
 classe FábricaDeDocumentos {
     estático criar(formato: texto, título: texto): Documento {
         escolha formato.minúsculo() {
-            caso "txt", "texto": retorna novo DocumentoTexto(título)
-            caso "html": retorna novo DocumentoHtml(título)
-            caso "md", "markdown": retorna novo DocumentoMarkdown(título)
-            padrão: falhar novo FormatoDesconhecido("formato `${formato}` não suportado")
+            caso "txt", "texto": retorna novo DocumentoTexto(título);
+            caso "html": retorna novo DocumentoHtml(título);
+            caso "md", "markdown": retorna novo DocumentoMarkdown(título);
+            padrão: falhar novo FormatoDesconhecido("formato `${formato}` não suportado");
         }
     }
 }
 
 para formato em ["html", "Markdown", "txt", "pdf"] {
     tente {
-        var doc = FábricaDeDocumentos.criar(formato, "Relatório")
-        escreva("${doc.salvarComo()}:")
-        escreva(doc.renderizar("Tudo certo."))
+        var doc = FábricaDeDocumentos.criar(formato, "Relatório");
+        escreva("${doc.salvarComo()}:");
+        escreva(doc.renderizar("Tudo certo."));
     } pegue (erro: FormatoDesconhecido) {
-        escreva("Não deu: ${erro.mensagem}")
+        escreva("Não deu: ${erro.mensagem}");
     }
 }

@@ -1,7 +1,7 @@
 erro[E2015]: elementos de tipos diferentes no mesmo vetor
  --> 083_vetor_misturado_e_e_ou.gandr:1:13
   |
-1 | var v = [1, "dois", 3]
+1 | var v = [1, "dois", 3];
   |          -  ^^^^^^ isto é texto
   |          |
   |          os anteriores são inteiro
@@ -13,7 +13,7 @@ erro[E2015]: elementos de tipos diferentes no mesmo vetor
 erro[E2011]: `e` liga condições lógicas, mas isto é inteiro
  --> 083_vetor_misturado_e_e_ou.gandr:2:9
   |
-2 | var a = 1 e 2
+2 | var a = 1 e 2;
   |         ^ isto é inteiro
   |
   = explicação: no Gandr, `e` e `ou` sempre produzem verdadeiro ou falso; não devolvem um dos operandos
@@ -22,7 +22,7 @@ erro[E2011]: `e` liga condições lógicas, mas isto é inteiro
 erro[E2011]: `e` liga condições lógicas, mas isto é inteiro
  --> 083_vetor_misturado_e_e_ou.gandr:2:13
   |
-2 | var a = 1 e 2
+2 | var a = 1 e 2;
   |             ^ isto é inteiro
   |
   = explicação: no Gandr, `e` e `ou` sempre produzem verdadeiro ou falso; não devolvem um dos operandos

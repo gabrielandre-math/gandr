@@ -1,5 +1,5 @@
 // Funções de apoio que o pacote `cores` usa.
 
 exportar função entre_colchetes(t: texto): texto {
-    retorna "[" + t + "]"
+    retorna "[" + t + "]";
 }

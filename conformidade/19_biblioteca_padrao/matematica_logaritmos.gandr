@@ -1,6 +1,6 @@
-importar matemática
-escreva(matemática.log2(1024))
-escreva(matemática.log10(1000))
-escreva(matemática.arredondar(matemática.log(matemática.e), 3))
-escreva(matemática.arredondar(matemática.exp(0), 1))
-escreva(matemática.potência(3, 4))
+importar matemática;
+escreva(matemática.log2(1024));
+escreva(matemática.log10(1000));
+escreva(matemática.arredondar(matemática.log(matemática.e), 3));
+escreva(matemática.arredondar(matemática.exp(0), 1));
+escreva(matemática.potência(3, 4));

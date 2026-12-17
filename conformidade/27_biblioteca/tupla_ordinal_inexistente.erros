@@ -1,7 +1,7 @@
 erro[E2012]: a tupla tem 2 elementos; não existe o terceiro
  --> tupla_ordinal_inexistente.gandr:3:11
   |
-3 | escreva(t.terceiro)
+3 | escreva(t.terceiro);
   |           ^^^^^^^^ posição inexistente
   |
   = saiba mais: gandr explicar E2012

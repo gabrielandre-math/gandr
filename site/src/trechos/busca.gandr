@@ -1,13 +1,13 @@
 funcao buscaBinaria(v: inteiro[], alvo: inteiro): inteiro {
-    var inicio = 0
-    var fim = tamanho(v) - 1
+    var inicio = 0;
+    var fim = tamanho(v) - 1;
     enquanto inicio <= fim {
-        var meio = (inicio + fim) / 2
-        se v[meio] == alvo { retorna meio }
-        senao se v[meio] < alvo { inicio = meio + 1 }
-        senao { fim = meio - 1 }
+        var meio = (inicio + fim) / 2;
+        se v[meio] == alvo { retorna meio; }
+        senao se v[meio] < alvo { inicio = meio + 1; }
+        senao { fim = meio - 1; }
     }
-    retorna -1
+    retorna -1;
 }
 
-escreva(buscaBinaria([2, 5, 8, 12, 16, 23, 38], 23))
+escreva(buscaBinaria([2, 5, 8, 12, 16, 23, 38], 23));

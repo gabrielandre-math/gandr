@@ -1,16 +1,16 @@
 #nível estruturas
 // algoritmos.mostrarPassos(verdadeiro): cada troca da ordenação e cada vértice da BFS são desenhados.
-importar { Grafo } de estruturas
-importar tudo como alg de algoritmos
+importar { Grafo } de estruturas;
+importar tudo como alg de algoritmos;
 
-alg.mostrarPassos(verdadeiro)
-var v = [4, 2, 3, 1]
-alg.ordenarPorInserção(v)
-escreva(v)
+alg.mostrarPassos(verdadeiro);
+var v = [4, 2, 3, 1];
+alg.ordenarPorInserção(v);
+escreva(v);
 
-var g = novo Grafo<texto>()
-g.adicionarAresta("A", "B")
-g.adicionarAresta("A", "C")
-g.adicionarAresta("B", "D")
-escreva(alg.buscaEmLargura(g, "A"))
-alg.mostrarPassos(falso)
+var g = novo Grafo<texto>();
+g.adicionarAresta("A", "B");
+g.adicionarAresta("A", "C");
+g.adicionarAresta("B", "D");
+escreva(alg.buscaEmLargura(g, "A"));
+alg.mostrarPassos(falso);

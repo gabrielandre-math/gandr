@@ -1,9 +1,9 @@
 #nível poo
 tente {
-    escreva("antes")
-    falhar novo Erro("algo deu errado")
-    escreva("nunca")
+    escreva("antes");
+    falhar novo Erro("algo deu errado");
+    escreva("nunca");
 } pegue (erro) {
-    escreva("peguei: ${erro.mensagem}")
+    escreva("peguei: ${erro.mensagem}");
 }
-escreva("depois")
+escreva("depois");

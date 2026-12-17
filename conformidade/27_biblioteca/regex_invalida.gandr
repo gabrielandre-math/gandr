@@ -1,3 +1,3 @@
 // Um padrão mal escrito para o programa com E3070.
-escreva("começo")
-escreva("a(b".corresponde("(abc"))
+escreva("começo");
+escreva("a(b".corresponde("(abc"));

@@ -1,26 +1,26 @@
 // CEP pelas faixas dos Correios, telefone e DDD, placas antigas e Mercosul.
 // gerarCep, gerarTelefone e gerarPlaca sorteiam (números aleatórios) valores válidos.
-importar brasil
+importar brasil;
 
-escreva(brasil.cepVálido("01310-100"), brasil.cepVálido("00000-000"), brasil.cepVálido("1234"))
-escreva(brasil.formatarCep("01310100"), brasil.limparCep("20040-020"))
+escreva(brasil.cepVálido("01310-100"), brasil.cepVálido("00000-000"), brasil.cepVálido("1234"));
+escreva(brasil.formatarCep("01310100"), brasil.limparCep("20040-020"));
 para cep em ["01310-100", "20040-020", "70040-010", "69300-000", "69900-000", "88015-200", "96010-000"] {
-    escreva(cep, brasil.estadoDoCep(cep))
+    escreva(cep, brasil.estadoDoCep(cep));
 }
-escreva(brasil.faixasDeCep("GO"))
-escreva(brasil.estadoDoCep(brasil.gerarCep("BA")), brasil.cepVálido(brasil.gerarCep()))
+escreva(brasil.faixasDeCep("GO"));
+escreva(brasil.estadoDoCep(brasil.gerarCep("BA")), brasil.cepVálido(brasil.gerarCep()));
 
-escreva(brasil.telefoneVálido("(11) 98765-4321"), brasil.celularVálido("+55 11 98765-4321"), brasil.fixoVálido("(11) 3333-4444"))
-escreva(brasil.celularVálido("(11) 3333-4444"), brasil.telefoneVálido("(20) 98765-4321"), brasil.telefoneVálido("98765-4321"))
-escreva(brasil.formatarTelefone("11987654321"), brasil.formatarTelefone("+55 (61) 3333-4444"), brasil.limparTelefone("+55 (11) 98765-4321"))
-escreva(brasil.dddVálido(21), brasil.dddVálido(20), brasil.estadoDoDdd(92), brasil.estadoDoDdd(10))
-escreva(brasil.ddds("MG"), brasil.ddds("Rio Grande do Sul"))
-var tel = brasil.gerarTelefone(verdadeiro, "PE")
-escreva(brasil.celularVálido(tel), brasil.estadoDoDdd(inteiro(tel.fatiar(1, 3))))
+escreva(brasil.telefoneVálido("(11) 98765-4321"), brasil.celularVálido("+55 11 98765-4321"), brasil.fixoVálido("(11) 3333-4444"));
+escreva(brasil.celularVálido("(11) 3333-4444"), brasil.telefoneVálido("(20) 98765-4321"), brasil.telefoneVálido("98765-4321"));
+escreva(brasil.formatarTelefone("11987654321"), brasil.formatarTelefone("+55 (61) 3333-4444"), brasil.limparTelefone("+55 (11) 98765-4321"));
+escreva(brasil.dddVálido(21), brasil.dddVálido(20), brasil.estadoDoDdd(92), brasil.estadoDoDdd(10));
+escreva(brasil.ddds("MG"), brasil.ddds("Rio Grande do Sul"));
+var tel = brasil.gerarTelefone(verdadeiro, "PE");
+escreva(brasil.celularVálido(tel), brasil.estadoDoDdd(inteiro(tel.fatiar(1, 3))));
 
-escreva(brasil.placaVálida("ABC-1234"), brasil.placaVálida("abc1d23"), brasil.placaVálida("AB-12345"))
-escreva(brasil.tipoDaPlaca("ABC1234"), brasil.tipoDaPlaca("BRA2E19"), brasil.tipoDaPlaca("1234ABC"))
-escreva(brasil.formatarPlaca("abc1234"), brasil.formatarPlaca("bra2e19"))
+escreva(brasil.placaVálida("ABC-1234"), brasil.placaVálida("abc1d23"), brasil.placaVálida("AB-12345"));
+escreva(brasil.tipoDaPlaca("ABC1234"), brasil.tipoDaPlaca("BRA2E19"), brasil.tipoDaPlaca("1234ABC"));
+escreva(brasil.formatarPlaca("abc1234"), brasil.formatarPlaca("bra2e19"));
 // na troca para a Mercosul, o segundo algarismo vira letra: 0 = A, 1 = B...
-escreva(brasil.placaParaMercosul("ABC-1234"), brasil.placaParaMercosul("XYZ-9090"))
-escreva(brasil.placaVálida(brasil.gerarPlaca()), brasil.tipoDaPlaca(brasil.gerarPlaca(verdadeiro)))
+escreva(brasil.placaParaMercosul("ABC-1234"), brasil.placaParaMercosul("XYZ-9090"));
+escreva(brasil.placaVálida(brasil.gerarPlaca()), brasil.tipoDaPlaca(brasil.gerarPlaca(verdadeiro)));

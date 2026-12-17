@@ -1,7 +1,7 @@
 dica[D0006]: a recursão em `infinita` não tem caso base
  --> estouro_de_pilha_pego.gandr:2:48
   |
-2 | função infinita(n: inteiro): inteiro { retorna infinita(n + 1) }
+2 | função infinita(n: inteiro): inteiro { retorna infinita(n + 1); }
   |        --------                                ^^^^^^^^^^^^^^^ chama a si mesma sempre
   |        |
   |        não há `se` que pare a recursão

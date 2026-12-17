@@ -9,11 +9,11 @@ Uma variável é um nome para um valor que o programa guarda. Ela é criada
 com `var`, recebe um valor com `=` e pode mudar depois.
 
 ```gandr
-var nome = "Ana"
-var idade = 19
-escreva(nome, "tem", idade, "anos")
-idade = idade + 1
-escreva("No ano que vem,", nome, "terá", idade)
+var nome = "Ana";
+var idade = 19;
+escreva(nome, "tem", idade, "anos");
+idade = idade + 1;
+escreva("No ano que vem,", nome, "terá", idade);
 ```
 
 ```saida
@@ -24,9 +24,9 @@ No ano que vem, Ana terá 20
 A seta `<-`, comum em pseudocódigo e no VisuAlg, é o mesmo que `=`:
 
 ```gandr
-var contador <- 0
-contador <- contador + 1
-escreva(contador)
+var contador <- 0;
+contador <- contador + 1;
+escreva(contador);
 ```
 
 ```saida
@@ -40,10 +40,10 @@ Quando você escreve `var idade = 19`, o gandr. deduz que `idade` é um
 quem lê e faz o compilador recusar um valor de outro tipo:
 
 ```gandr
-var altura: real = 1.72
-var curso: texto = "Computação"
-var matriculado: lógico = verdadeiro
-escreva(curso, altura, matriculado)
+var altura: real = 1.72;
+var curso: texto = "Computação";
+var matriculado: lógico = verdadeiro;
+escreva(curso, altura, matriculado);
 ```
 
 ```saida
@@ -55,10 +55,10 @@ depois. Se ela for lida antes disso, vale o padrão do tipo (`0`, `""` ou
 `falso`), e o editor mostra uma dica, porque quase sempre é esquecimento.
 
 ```gandr
-var média: real
-var nota1, nota2 = 7.0, 9.0
-média = (nota1 + nota2) / 2
-escreva("média:", média)
+var média: real;
+var nota1, nota2 = 7.0, 9.0;
+média = (nota1 + nota2) / 2;
+escreva("média:", média);
 ```
 
 ```saida
@@ -68,11 +68,11 @@ média: 8.0
 ## Atalhos de atribuição
 
 ```gandr
-var pontos = 10
-pontos += 5    // pontos = pontos + 5
-pontos *= 2    // pontos = pontos * 2
-pontos--       // pontos = pontos - 1
-escreva(pontos)
+var pontos = 10;
+pontos += 5;    // pontos = pontos + 5
+pontos *= 2;    // pontos = pontos * 2
+pontos--;       // pontos = pontos - 1
+escreva(pontos);
 ```
 
 ```saida
@@ -85,10 +85,10 @@ mas `v[i++]` não.
 ## Várias variáveis de uma vez
 
 ```gandr
-var a, b = 1, 2
-escreva(a, b)
-a, b = b, a      // troca os valores sem variável auxiliar
-escreva(a, b)
+var a, b = 1, 2;
+escreva(a, b);
+a, b = b, a;      // troca os valores sem variável auxiliar
+escreva(a, b);
 ```
 
 ```saida
@@ -102,9 +102,9 @@ Um valor que não deve mudar é declarado com `const`. Por costume, o nome vai
 em maiúsculas.
 
 ```gandr
-const PI = 3.14159
-var raio = 2.0
-escreva("Área do círculo:", PI * raio * raio)
+const PI = 3.14159;
+var raio = 2.0;
+escreva("Área do círculo:", PI * raio * raio);
 ```
 
 ```saida
@@ -124,18 +124,18 @@ valem (`preço`, `ação`). Maiúsculas e minúsculas são diferentes: `nota` e
 Mudar uma constante é recusado antes de o programa rodar:
 
 ```gandr erro
-const LIMITE = 100
-LIMITE = 200
-escreva(LIMITE)
+const LIMITE = 100;
+LIMITE = 200;
+escreva(LIMITE);
 ```
 
 ```erro
 erro[E2020]: `LIMITE` não pode receber outro valor
  --> programa.gandr:2:1
   |
-1 | const LIMITE = 100
+1 | const LIMITE = 100;
   |       ------ declarado como constante
-2 | LIMITE = 200
+2 | LIMITE = 200;
   | ^^^^^^ atribuição aqui
   |
   = saiba mais: gandr explicar E2020
@@ -146,16 +146,16 @@ erro[E2020]: `LIMITE` não pode receber outro valor
 Um valor de outro tipo numa variável com tipo também:
 
 ```gandr erro
-var idade: inteiro = 19
-idade = "dezenove"
-escreva(idade)
+var idade: inteiro = 19;
+idade = "dezenove";
+escreva(idade);
 ```
 
 ```erro
 erro[E2003]: tipo incompatível na atribuição
  --> programa.gandr:2:9
   |
-2 | idade = "dezenove"
+2 | idade = "dezenove";
   | -----   ^^^^^^^^^^ este valor é texto
   | |
   | isto é inteiro
@@ -169,15 +169,15 @@ erro[E2003]: tipo incompatível na atribuição
 Usar uma variável com o nome digitado errado traz a sugestão do nome certo:
 
 ```gandr erro
-var quantidade = 3
-escreva(quantidad * 2)
+var quantidade = 3;
+escreva(quantidad * 2);
 ```
 
 ```erro
 aviso[W0101]: a variável `quantidade` nunca é usada
  --> programa.gandr:1:5
   |
-1 | var quantidade = 3
+1 | var quantidade = 3;
   |     ^^^^^^^^^^ declarada aqui
   |
   = sugestão: se for proposital, comece o nome com _
@@ -186,7 +186,7 @@ aviso[W0101]: a variável `quantidade` nunca é usada
 erro[E2101]: `quantidad` não foi definido
  --> programa.gandr:2:9
   |
-2 | escreva(quantidad * 2)
+2 | escreva(quantidad * 2);
   |         ^^^^^^^^^ nome desconhecido
   |
   = sugestão: você quis dizer `quantidade`?

@@ -1,4 +1,4 @@
 #nível poo
-classe A { falar(): texto { retorna "a" } }
-classe B herda A { falar(): texto { retorna "b" } }
-escreva(novo B().falar())
+classe A { falar(): texto { retorna "a"; } }
+classe B herda A { falar(): texto { retorna "b"; } }
+escreva(novo B().falar());

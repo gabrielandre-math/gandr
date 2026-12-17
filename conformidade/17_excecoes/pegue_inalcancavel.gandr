@@ -1,8 +1,8 @@
 #nível poo
 tente {
-    falhar novo ErroDeValor("x")
+    falhar novo ErroDeValor("x");
 } pegue (erro: Erro) {
-    escreva("geral")
+    escreva("geral");
 } pegue (erro: ErroDeValor) {
-    escreva("nunca chega aqui")
+    escreva("nunca chega aqui");
 }

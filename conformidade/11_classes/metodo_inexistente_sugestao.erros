@@ -1,7 +1,7 @@
 erro[E2009]: `Pilha` não tem o método `empilar`
  --> metodo_inexistente_sugestao.gandr:9:3
   |
-9 | p.empilar(2)
+9 | p.empilar(2);
   |   ^^^^^^^ método desconhecido
   |
   = sugestão: você quis dizer `empilhar`?

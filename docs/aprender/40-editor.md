@@ -31,11 +31,11 @@ entender referências: duas setas para a mesma caixa querem dizer o mesmo
 objeto.
 
 ```gandr diagrama=memoria
-var a = [1, 2]
-var b = a
-var c = a.copiar()
-b.adicionar(3)
-escreva(a, b, c)
+var a = [1, 2];
+var b = a;
+var c = a.copiar();
+b.adicionar(3);
+escreva(a, b, c);
 ```
 
 ```saida
@@ -52,11 +52,11 @@ escreva(a, b, c)
 | Complexidade | a ordem de crescimento estimada de cada função |
 
 ```gandr diagrama=fluxo
-var n = 7
+var n = 7;
 se n % 2 == 0 {
-    escreva(n, "é par")
+    escreva(n, "é par");
 } senão {
-    escreva(n, "é ímpar")
+    escreva(n, "é ímpar");
 }
 ```
 

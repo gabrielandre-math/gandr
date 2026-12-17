@@ -1,15 +1,15 @@
-importar { Aplicação, Requisição, Resposta, textoSimples, html } de "web"
+importar { Aplicação, Requisição, Resposta, textoSimples, html } de "web";
 
-var app = novo Aplicação()
-app.obter("/", req => textoSimples("início"))
+var app = novo Aplicação();
+app.obter("/", req => textoSimples("início"));
 app.obter("/alunos/:id/notas/:disciplina", função(req: Requisição): Resposta {
-    retorna textoSimples("aluno ${req.parâmetro("id")}, ${req.parâmetro("disciplina")}")
-})
-app.obter("/estatico/*", req => textoSimples("arquivo " + req.parâmetro("*")))
-app.enviar("/", req => textoSimples("recebi ${req.corpo.tamanho()} caracteres", 201))
+    retorna textoSimples("aluno ${req.parâmetro("id")}, ${req.parâmetro("disciplina")}");
+});
+app.obter("/estatico/*", req => textoSimples("arquivo " + req.parâmetro("*")));
+app.enviar("/", req => textoSimples("recebi ${req.corpo.tamanho()} caracteres", 201));
 
 para (m, c) em [("GET", "/"), ("GET", "/alunos/7/notas/algoritmos"), ("GET", "/estatico/css/a.css"),
     ("POST", "/"), ("GET", "/alunos/7"), ("PUT", "/"), ("HEAD", "/")] {
-        var r = app.simular(m, c, "abc")
-        escreva("${m} ${c} -> ${r.estado} [${r.texto()}]")
+        var r = app.simular(m, c, "abc");
+        escreva("${m} ${c} -> ${r.estado} [${r.texto()}]");
     }
