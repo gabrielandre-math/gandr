@@ -239,7 +239,7 @@ fn fora(i: i64, n: usize, quem: &str, item: &str) -> ErroExec {
 /// Os valores de um vetor, tupla ou série.
 pub(crate) fn valores_de(v: &Valor) -> Option<Vec<Valor>> {
     match v {
-        Valor::Vetor(x) => Some(x.borrow().clone()),
+        Valor::Vetor(x) => Some(x.borrow().to_vec()),
         Valor::Tupla(t) => Some(t.to_vec()),
         Valor::Intervalo(f) => {
             let (a, b, inclusivo) = **f;

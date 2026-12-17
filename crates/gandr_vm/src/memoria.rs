@@ -168,7 +168,7 @@ fn desmontar(v: Valor) {
     }
     let filhos: Vec<Valor> = match &v {
         Valor::Vetor(x) if Rc::strong_count(x) == 1 => match x.try_borrow_mut() {
-            Ok(mut b) => std::mem::take(&mut *b),
+            Ok(mut b) => std::mem::take(&mut *b).into_vec(),
             Err(_) => Vec::new(),
         },
         Valor::Dicionario(x) | Valor::Conjunto(x) if Rc::strong_count(x) == 1 => {

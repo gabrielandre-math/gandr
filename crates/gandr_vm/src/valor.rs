@@ -1,6 +1,6 @@
 //! Valores em tempo de execução.
 
-use crate::{Fina, Txt};
+use crate::{Fina, Lista, Txt};
 use gandr_bytecode::Proto;
 use std::cell::RefCell;
 use std::cmp::Ordering;
@@ -21,7 +21,7 @@ pub struct ClasseRt {
     pub ancestrais: Vec<u32>,
     /// Todos os campos de instância, os herdados primeiro.
     pub campos: Vec<Txt>,
-    pub indice: HashMap<Txt, usize>,
+    pub indice: crate::rapida::MapaRapido<Txt, usize>,
     /// Closures que dão os valores iniciais dos campos, da mãe mais distante à própria classe.
     pub iniciares: Vec<Valor>,
     /// Métodos de instância, inclusive os herdados.
@@ -175,7 +175,7 @@ impl Objeto {
 #[derive(Debug)]
 pub struct Memo {
     pub funcao: Valor,
-    pub cache: RefCell<HashMap<Chave, Valor>>,
+    pub cache: RefCell<crate::rapida::MapaRapido<Chave, Valor>>,
 }
 
 #[derive(Debug)]
@@ -194,7 +194,7 @@ pub enum Valor {
     Real(f64),
     Caractere(char),
     Texto(Txt),
-    Vetor(Rc<RefCell<Vec<Valor>>>),
+    Vetor(Rc<RefCell<Lista>>),
     Dicionario(Rc<RefCell<Dic>>),
     Tupla(Fina<Valor>),
     Funcao(Rc<Closure>),
@@ -217,7 +217,7 @@ pub enum Valor {
 
 #[derive(Debug)]
 pub enum Iterador {
-    Vetor(Rc<RefCell<Vec<Valor>>>, usize),
+    Vetor(Rc<RefCell<Lista>>, usize),
     Lista(Vec<Valor>, usize),
     Intervalo(i64, i64, bool),
     /// Intervalo com passo e quantos números já saíram.
@@ -330,7 +330,7 @@ impl Chave {
 #[derive(Debug, Default, Clone)]
 pub struct Dic {
     pub entradas: Vec<(Valor, Valor)>,
-    indice: HashMap<Chave, usize>,
+    indice: crate::rapida::MapaRapido<Chave, usize>,
 }
 
 impl Dic {
@@ -406,7 +406,7 @@ impl Valor {
     }
 
     pub fn vetor(v: Vec<Valor>) -> Valor {
-        Valor::Vetor(Rc::new(RefCell::new(v)))
+        Valor::Vetor(Rc::new(RefCell::new(Lista::from(v))))
     }
 
     pub fn tupla(v: Vec<Valor>) -> Valor {
@@ -769,7 +769,7 @@ fn clonar_profundo(v: &Valor) -> Valor {
                 let filhos: Vec<Valor> = match &x {
                     Valor::Vetor(a) => {
                         copias.insert(e, Valor::vetor(Vec::new()));
-                        a.borrow().clone()
+                        a.borrow().to_vec()
                     }
                     Valor::Dicionario(d) => {
                         copias.insert(e, Valor::Dicionario(Rc::default()));
@@ -795,7 +795,7 @@ fn clonar_profundo(v: &Valor) -> Valor {
                     Valor::Vetor(a) => {
                         let itens: Vec<Valor> = a.borrow().iter().map(mapear).collect();
                         if let Some(Valor::Vetor(n)) = copias.get(&e) {
-                            *n.borrow_mut() = itens;
+                            *n.borrow_mut() = itens.into();
                         }
                     }
                     Valor::Dicionario(d) => {

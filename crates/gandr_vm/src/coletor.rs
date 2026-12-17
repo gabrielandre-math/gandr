@@ -36,7 +36,7 @@ use std::rc::{Rc, Weak};
 /// Referência fraca a um valor que pode estar num ciclo.
 #[derive(Debug)]
 pub(crate) enum Fraca {
-    Vetor(Weak<RefCell<Vec<Valor>>>),
+    Vetor(Weak<RefCell<crate::Lista>>),
     Dicionario(Weak<RefCell<Dic>>),
     Conjunto(Weak<RefCell<Dic>>),
     Objeto(Weak<Objeto>),
@@ -278,7 +278,7 @@ fn esvaziar(v: &Valor, sacola: &mut Vec<Valor>) {
     match v {
         Valor::Vetor(x) => {
             if let Ok(mut b) = x.try_borrow_mut() {
-                sacola.append(&mut b);
+                sacola.append(b.como_vec());
             }
         }
         Valor::Dicionario(x) | Valor::Conjunto(x) => {

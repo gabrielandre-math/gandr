@@ -545,9 +545,9 @@ impl Decodificador<'_> {
     fn cascas(&mut self) -> Resultado<()> {
         for (i, no) in self.pacote.nos.iter().enumerate() {
             let v = match no {
-                No::Vetor(itens) => {
-                    Valor::Vetor(Rc::new(RefCell::new(Vec::with_capacity(itens.len()))))
-                }
+                No::Vetor(itens) => Valor::Vetor(Rc::new(RefCell::new(
+                    crate::Lista::with_capacity(itens.len()),
+                ))),
                 No::Dic { conjunto, .. } => {
                     let d = Rc::new(RefCell::new(Dic::default()));
                     if *conjunto {
@@ -634,7 +634,7 @@ impl Decodificador<'_> {
             No::Tupla(v) => Valor::tupla(v.iter().map(|r| self.valor(r)).collect()),
             No::Memo(f) => Valor::Memo(Rc::new(Memo {
                 funcao: self.valor(f),
-                cache: RefCell::new(HashMap::new()),
+                cache: RefCell::new(Default::default()),
             })),
             No::Extra(e) => Valor::Extra(Rc::new(e.clone())),
             No::Funcao { proto, capturas } => {
@@ -736,7 +736,7 @@ impl Decodificador<'_> {
             match (no, &self.valores[i]) {
                 (No::Vetor(itens), Some(Valor::Vetor(r))) => {
                     let vs: Vec<Valor> = itens.iter().map(|x| self.valor(x)).collect();
-                    *r.borrow_mut() = vs;
+                    *r.borrow_mut() = vs.into();
                 }
                 (No::Celula(x), Some(Valor::Celula(c))) => {
                     let v = self.valor(x);
