@@ -465,8 +465,12 @@ fn completar_nomes_metodos_modulos_e_importacoes() {
         "{m:?}"
     );
     let n = rotulos(r.resultado(nomes));
-    for esperado in ["somar", "ação", "p", "escreva", "enquanto", "função"] {
+    // só o que tem as letras digitadas, na ordem (funções, nativas, palavras)
+    for esperado in ["somar", "seno", "senão", "isto"] {
         assert!(n.contains(&esperado.into()), "faltou {esperado} em {n:?}");
+    }
+    for fora in ["escreva", "enquanto", "ação"] {
+        assert!(!n.contains(&fora.into()), "sobrou {fora} em {n:?}");
     }
     let i = rotulos(r.resultado(importar));
     assert!(
@@ -838,4 +842,207 @@ fn definicao_dentro_de_um_pacote_e_erro_de_pacote_nao_declarado() {
     let ruim = r.diagnosticos(&uri_ruim);
     assert_eq!(texto_de(&ruim[0], &["code"]), "E2170", "{ruim:?}");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+const FORMAS: &str = "\
+exportar interface Forma {
+    area(): real
+}
+
+exportar função dobro(x: real): real {
+    retorna x * 2.0
+}
+";
+
+const QUADRADO: &str = "\
+importar { Forma, dobro } de \"formas\"
+
+exportar classe Quadrado implementa Forma {
+    lado: real
+
+    construtor(lado: real) {
+        isto.lado = lado
+    }
+
+    area(): real {
+        retorna dobro(isto.lado) * isto.lado / 2.0
+    }
+}
+";
+
+const USA_FORMAS: &str = "\
+importar { Forma, dobro } de \"formas\"
+importar { Quadrado } de \"quadrado\"
+
+função mostrar(f: Forma) {
+    escreva(f.area())
+}
+
+mostrar(novo Quadrado(2.0))
+escreva(dobro(3.0))
+";
+
+/// Item de hierarquia apontando para um nome de um arquivo da pasta.
+fn item_de(dir: &std::path::Path, arquivo: &str, texto: &str, nome: &str) -> Json {
+    let caminho = dir.join(arquivo);
+    Json::objeto().com(
+        "item",
+        Json::objeto()
+            .com("name", nome)
+            .com("uri", uri_de(&caminho))
+            .com(
+                "data",
+                Json::objeto()
+                    .com("chave", caminho.to_string_lossy().as_ref())
+                    .com("d", texto.find(nome).unwrap() as i64),
+            ),
+    )
+}
+
+fn uris(j: &Json) -> Vec<String> {
+    let mut v: Vec<String> = j
+        .lista()
+        .unwrap()
+        .iter()
+        .map(|l| texto_de(l, &["uri"]))
+        .map(|u| u.rsplit('/').next().unwrap().to_string())
+        .collect();
+    v.sort();
+    v
+}
+
+#[test]
+fn usos_renomear_e_hierarquias_no_projeto_inteiro() {
+    let dir = pasta(
+        "projeto",
+        &[
+            ("formas.gandr", FORMAS),
+            ("quadrado.gandr", QUADRADO),
+            ("principal.gandr", USA_FORMAS),
+        ],
+    );
+    let uri = uri_de(&dir.join("principal.gandr"));
+    let uri_formas = uri_de(&dir.join("formas.gandr"));
+    let mut c = conversa_na_pasta(&dir);
+    c.abrir(&uri, USA_FORMAS);
+    c.abrir(&uri_formas, FORMAS);
+    // `dobro` no fim do arquivo principal
+    let refs = c.em("textDocument/references", &uri, 8, 9);
+    let mut ren = posicao(&uri, 8, 9);
+    ren.inserir("newName", Json::from("duplo"));
+    let ren = c.pedido("textDocument/rename", ren);
+    // `Forma` no parâmetro e `area` em `f.area()`
+    let imp_classe = c.em("textDocument/implementation", &uri, 3, 18);
+    let imp_metodo = c.em("textDocument/implementation", &uri, 4, 15);
+    let prep_tipos = c.em("textDocument/prepareTypeHierarchy", &uri, 3, 18);
+    let subtipos = c.pedido(
+        "typeHierarchy/subtypes",
+        item_de(&dir, "formas.gandr", FORMAS, "Forma"),
+    );
+    let supertipos = c.pedido(
+        "typeHierarchy/supertypes",
+        item_de(&dir, "quadrado.gandr", QUADRADO, "Quadrado"),
+    );
+    let prep_chamadas = c.em("textDocument/prepareCallHierarchy", &uri, 8, 9);
+    let chegam = c.pedido(
+        "callHierarchy/incomingCalls",
+        item_de(&dir, "formas.gandr", FORMAS, "dobro"),
+    );
+    let saem = c.pedido(
+        "callHierarchy/outgoingCalls",
+        item_de(&dir, "quadrado.gandr", QUADRADO, "area"),
+    );
+    // mudar a assinatura de `dobro` mexeria nos outros dois arquivos
+    let mut mudar = posicao(&uri_formas, 4, 18);
+    mudar.inserir("parametros", Json::Lista(Vec::new()));
+    let mudar = c.pedido("gandr/mudarAssinatura", mudar);
+    let p = posicao(&uri_formas, 4, 18);
+    let ponto = p.obter("position").cloned().unwrap();
+    let acoes = c.pedido(
+        "textDocument/codeAction",
+        Json::objeto()
+            .com(
+                "textDocument",
+                Json::objeto().com("uri", uri_formas.as_str()),
+            )
+            .com(
+                "range",
+                Json::objeto().com("start", ponto.clone()).com("end", ponto),
+            ),
+    );
+    let (_, r) = c.terminar();
+
+    let cap = r.resultado(1).obter("capabilities").unwrap();
+    for k in [
+        "implementationProvider",
+        "typeHierarchyProvider",
+        "callHierarchyProvider",
+    ] {
+        assert!(cap.obter(k).is_some(), "faltou {k}");
+    }
+    assert_eq!(
+        uris(r.resultado(refs)),
+        [
+            "formas.gandr",
+            "principal.gandr",
+            "principal.gandr",
+            "quadrado.gandr",
+            "quadrado.gandr"
+        ]
+    );
+    let mudancas = r.resultado(ren).obter("changes").unwrap();
+    for arquivo in ["formas.gandr", "principal.gandr", "quadrado.gandr"] {
+        assert!(
+            mudancas.obter(&uri_de(&dir.join(arquivo))).is_some(),
+            "renomear não mexeu em {arquivo}: {}",
+            mudancas.escrever()
+        );
+    }
+    assert_eq!(uris(r.resultado(imp_classe)), ["quadrado.gandr"]);
+    let m = r.resultado(imp_metodo).lista().unwrap();
+    assert_eq!(m.len(), 1);
+    assert_eq!(faixa(m[0].obter("range").unwrap()).0, 9, "{m:?}");
+    let t = r.resultado(prep_tipos).lista().unwrap();
+    assert_eq!(texto_de(&t[0], &["name"]), "Forma");
+    assert_eq!(texto_de(&t[0], &["detail"]), "formas.gandr");
+    let sub = r.resultado(subtipos).lista().unwrap();
+    assert_eq!(sub.len(), 1);
+    assert_eq!(texto_de(&sub[0], &["name"]), "Quadrado");
+    let sup = r.resultado(supertipos).lista().unwrap();
+    assert_eq!(texto_de(&sup[0], &["name"]), "Forma");
+    let ch = r.resultado(prep_chamadas).lista().unwrap();
+    assert_eq!(texto_de(&ch[0], &["name"]), "dobro");
+    let mut quem: Vec<String> = r
+        .resultado(chegam)
+        .lista()
+        .unwrap()
+        .iter()
+        .map(|x| texto_de(x, &["from", "name"]))
+        .collect();
+    quem.sort();
+    assert_eq!(quem, ["area", "principal.gandr"]);
+    let para: Vec<String> = r
+        .resultado(saem)
+        .lista()
+        .unwrap()
+        .iter()
+        .map(|x| texto_de(x, &["to", "name"]))
+        .collect();
+    assert_eq!(para, ["dobro"]);
+    assert_eq!(r.erro(mudar), -32803);
+    // apagar `dobro` com segurança quebraria os outros arquivos
+    let apagar = r
+        .resultado(acoes)
+        .lista()
+        .unwrap()
+        .iter()
+        .find(|a| texto_de(a, &["title"]).starts_with("Apagar `dobro`"))
+        .expect("faltou a ação de apagar")
+        .clone();
+    assert!(apagar.obter("edit").is_none());
+    let motivo = texto_de(&apagar, &["disabled", "reason"]);
+    assert!(
+        motivo.contains("principal.gandr") && motivo.contains("quadrado.gandr"),
+        "{motivo}"
+    );
 }

@@ -28,8 +28,8 @@ use super::texto::{uri_do_caminho, Linhas};
 use super::{Documento, Estado};
 use crate::json::Json;
 
-pub use arvore::No;
-pub use assinatura::{assinatura_atual, mudar_assinatura};
+pub use arvore::{visitar, No};
+pub use assinatura::{assinatura_atual, decl_afetada, mudar_assinatura};
 
 /// Fim de uma instrução gerada (o ponto e vírgula entra aqui quando ficar obrigatório).
 pub const FIM: &str = "";

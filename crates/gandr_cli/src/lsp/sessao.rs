@@ -39,6 +39,8 @@ fn nova() -> Servidor<'static> {
         iniciado: true,
         desligando: false,
         raizes: Vec::new(),
+        sujos: Vec::new(),
+        guardadas: Default::default(),
     }
 }
 
@@ -67,6 +69,27 @@ fn com_nomes(j: Json) -> Json {
     }
 }
 
+/// O caminho inverso de [`com_nomes`]: nos pedidos que trazem itens de volta
+/// (hierarquias), o campo `uri` com o nome de um arquivo do projeto volta a
+/// ser o endereço.
+fn com_uris(j: Json, nomes: &HashSet<&str>) -> Json {
+    match j {
+        Json::Lista(v) => Json::Lista(v.into_iter().map(|x| com_uris(x, nomes)).collect()),
+        Json::Objeto(v) => Json::Objeto(
+            v.into_iter()
+                .map(|(k, x)| match x {
+                    Json::Texto(t) if k == "uri" && nomes.contains(t.as_str()) => {
+                        let u = uri_do_arquivo(&t);
+                        (k, Json::Texto(u))
+                    }
+                    x => (k, com_uris(x, nomes)),
+                })
+                .collect(),
+        ),
+        x => x,
+    }
+}
+
 /// Deixa na sessão exatamente estes arquivos. Devolve se algum mudou.
 fn sincronizar(s: &mut Servidor, arquivos: &[(String, String)]) -> bool {
     let uris: HashSet<String> = arquivos.iter().map(|(n, _)| uri_do_arquivo(n)).collect();
@@ -76,10 +99,10 @@ fn sincronizar(s: &mut Servidor, arquivos: &[(String, String)]) -> bool {
     for (nome, texto) in arquivos {
         let uri = uri_do_arquivo(nome);
         let texto = texto.replace("\r\n", "\n");
-        let versao = match s.docs.get(&uri) {
+        let (versao, bom) = match s.docs.get(&uri) {
             Some(d) if d.texto == texto => continue,
-            Some(d) => d.versao + 1,
-            None => 1,
+            Some(d) => (d.versao + 1, d.bom.clone()),
+            None => (1, None),
         };
         let linhas = Linhas::new(&texto);
         let idioma = idioma_de(&uri, "");
@@ -92,6 +115,7 @@ fn sincronizar(s: &mut Servidor, arquivos: &[(String, String)]) -> bool {
                 linhas,
                 idioma,
                 estado: None,
+                bom,
             },
         );
         mudou = true;
@@ -106,8 +130,9 @@ fn sincronizar(s: &mut Servidor, arquivos: &[(String, String)]) -> bool {
 /// endereços nela viram os nomes dos arquivos do projeto.
 pub fn consultar(arquivos: &[(String, String)], ativo: &str, metodo: &str, params: Json) -> Json {
     let uri = uri_do_arquivo(ativo);
+    let nomes: HashSet<&str> = arquivos.iter().map(|(n, _)| n.as_str()).collect();
     let mut params = if matches!(params, Json::Objeto(_)) {
-        params
+        com_uris(params, &nomes)
     } else {
         Json::objeto()
     };
@@ -321,5 +346,35 @@ mod testes {
         assert_eq!(n, Some(1));
         let r = consultar(&arqs, "falta.gandr", "textDocument/hover", Json::objeto());
         assert!(r.obter("erro").is_some(), "{r:?}");
+    }
+
+    #[test]
+    fn hierarquia_de_tipos_vai_e_volta_com_os_nomes_dos_arquivos() {
+        reiniciar();
+        let formas = "exportar interface Forma {\n    area(): real\n}\n";
+        let quadrado = "importar { Forma } de \"formas\"\nexportar classe Quadrado implementa Forma {\n    area(): real {\n        retorna 1.0\n    }\n}\n";
+        let arqs = projeto(&[("formas.gandr", formas), ("quadrado.gandr", quadrado)]);
+        let r = consultar(
+            &arqs,
+            "formas.gandr",
+            "textDocument/prepareTypeHierarchy",
+            depois_de(formas, "interface For"),
+        );
+        let item = r
+            .obter("resultado")
+            .and_then(Json::lista)
+            .and_then(|v| v.first())
+            .cloned()
+            .expect("item");
+        assert_eq!(
+            item.obter("uri").and_then(Json::texto),
+            Some("formas.gandr")
+        );
+        let q = Json::objeto().com("item", item);
+        let r = consultar(&arqs, "formas.gandr", "typeHierarchy/subtypes", q);
+        let texto = r.escrever();
+        assert!(texto.contains("\"Quadrado\""), "{texto}");
+        assert!(texto.contains("\"quadrado.gandr\""), "{texto}");
+        assert!(!texto.contains("file://"), "{texto}");
     }
 }
