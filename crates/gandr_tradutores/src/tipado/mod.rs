@@ -1059,6 +1059,10 @@ impl<'a> Emissor<'a> {
         if eh_modulo_padrao(imp) {
             return;
         }
+        // `exportar { a, b como c }` sem `de`: só dá nomes ao que já está neste arquivo
+        if imp.modulo.is_empty() {
+            return;
+        }
         let Some(alvo) = self.m.importacoes.get(&imp.modulo).cloned() else {
             self.ainda_nao("`importar`", span);
             return;
