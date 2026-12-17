@@ -327,6 +327,6 @@ Blackboard costuma ser `https://blackboard.com`).
   na plataforma, quem colou a chave PEM precisa colar a nova.
 
 O fluxo inteiro é testado sem internet em
-[`crates/gandr_lti/tests/plataforma_falsa.rs`](../crates/gandr_lti/tests/plataforma_falsa.rs):
+[`crates/gandr_turmas/tests/plataforma_falsa.rs`](../crates/gandr_turmas/tests/plataforma_falsa.rs):
 uma plataforma falsa gera as próprias chaves, assina os id_tokens, confere o
 JWT com que a ferramenta pede o token e guarda a nota recebida.

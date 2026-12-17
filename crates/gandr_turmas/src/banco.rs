@@ -8,6 +8,8 @@
 //! - `evento`: cada execução no editor, com o código do erro e a linha;
 //! - `dica`: o recado que o professor mandou para quem está travado;
 //! - `prova` e `prova_aluno`: a janela, as regras e o que cada aluno fez;
+//! - `conta`, `sessao`, `convite` e `link_senha`: as contas da plataforma
+//!   (ver o módulo `contas`);
 //! - `chave_app`: as chaves que ligam o app de computador do professor ao
 //!   painel (só o resumo SHA-256 fica guardado).
 
@@ -96,6 +98,39 @@ CREATE TABLE IF NOT EXISTS prova_aluno (
     colagens INTEGER NOT NULL DEFAULT 0,
     saidas INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (prova, usuario)
+);
+CREATE TABLE IF NOT EXISTS conta (
+    id INTEGER PRIMARY KEY,
+    nome TEXT NOT NULL,
+    email TEXT NOT NULL UNIQUE,
+    senha TEXT,
+    papel TEXT NOT NULL,
+    criada INTEGER NOT NULL,
+    senha_trocada INTEGER
+);
+CREATE TABLE IF NOT EXISTS sessao (
+    resumo TEXT PRIMARY KEY,
+    conta INTEGER NOT NULL REFERENCES conta (id) ON DELETE CASCADE,
+    csrf TEXT NOT NULL,
+    criada INTEGER NOT NULL,
+    visto INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS sessao_conta ON sessao (conta);
+CREATE TABLE IF NOT EXISTS convite (
+    resumo TEXT PRIMARY KEY,
+    papel TEXT NOT NULL,
+    criado_por INTEGER NOT NULL REFERENCES conta (id) ON DELETE CASCADE,
+    criado INTEGER NOT NULL,
+    expira INTEGER NOT NULL,
+    usado INTEGER
+);
+CREATE TABLE IF NOT EXISTS link_senha (
+    resumo TEXT PRIMARY KEY,
+    conta INTEGER NOT NULL REFERENCES conta (id) ON DELETE CASCADE,
+    motivo TEXT NOT NULL,
+    criado INTEGER NOT NULL,
+    expira INTEGER NOT NULL,
+    usado INTEGER
 );
 CREATE TABLE IF NOT EXISTS chave_app (
     resumo TEXT PRIMARY KEY,
@@ -193,6 +228,29 @@ impl Banco {
         Banco::preparar(c)
     }
 
+    /// O banco da pasta `dados` do servidor (`turmas.sqlite`). O
+    /// `painel.sqlite` de antes, do tempo do LTI, muda de nome na primeira vez.
+    pub fn abrir_dados(pasta: &Path) -> Result<Banco, String> {
+        let novo = pasta.join("turmas.sqlite");
+        let velho = pasta.join("painel.sqlite");
+        if !novo.exists() && velho.exists() {
+            for fim in ["", "-wal", "-shm"] {
+                let de = pasta.join(format!("painel.sqlite{fim}"));
+                if de.exists() {
+                    std::fs::rename(&de, pasta.join(format!("turmas.sqlite{fim}"))).map_err(
+                        |e| {
+                            format!(
+                                "não consegui renomear {} para turmas.sqlite: {e}",
+                                de.display()
+                            )
+                        },
+                    )?;
+                }
+            }
+        }
+        Banco::abrir(&novo)
+    }
+
     /// Um banco só na memória (testes).
     pub fn em_memoria() -> Result<Banco, String> {
         Banco::preparar(Connection::open_in_memory().map_err(erro)?)
@@ -207,7 +265,7 @@ impl Banco {
         })
     }
 
-    fn c(&self) -> std::sync::MutexGuard<'_, Connection> {
+    pub(crate) fn c(&self) -> std::sync::MutexGuard<'_, Connection> {
         self.conexao.lock().unwrap_or_else(|e| e.into_inner())
     }
 

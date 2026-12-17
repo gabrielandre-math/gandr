@@ -29,7 +29,7 @@ gandr_c = { path = "../gandr_c" }
 # Fora do WebAssembly: o servidor LTI (o SQLite dele compila C, e o clang da
 # Apple não tem o alvo wasm32) e o acelerador nativo (Cranelift) do `gandr executar`.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-gandr_lti = { path = "../gandr_lti" }
+gandr_turmas = { path = "../gandr_turmas" }
 gandr_nativo = { path = "../gandr_nativo", optional = true }
 
 [features]

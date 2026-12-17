@@ -1,5 +1,5 @@
 //! `gandr lti chaves`, `gandr lti exemplo` e `gandr lti servir` de ponta a
-//! ponta (o fluxo LTI completo é testado em crates/gandr_lti/tests).
+//! ponta (o fluxo LTI completo é testado em crates/gandr_turmas/tests).
 
 use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
@@ -96,8 +96,8 @@ fn chaves_exemplo_e_servidor() {
         .and_then(|r| r.split_whitespace().next())
         .unwrap_or_else(|| panic!("saída inesperada: {linha:?}"))
         .to_string();
-    let pagina = gandr_lti::http::requisitar("GET", &format!("http://{endereco}/"), &[], &[]);
-    let jwks_servido = gandr_lti::http::requisitar(
+    let pagina = gandr_turmas::http::requisitar("GET", &format!("http://{endereco}/lti"), &[], &[]);
+    let jwks_servido = gandr_turmas::http::requisitar(
         "GET",
         &format!("http://{endereco}/.well-known/jwks.json"),
         &[],
@@ -118,7 +118,7 @@ fn servir_com_lti_toml_errado() {
     let p = pasta("errado");
     std::fs::write(
         p.join("lti.toml"),
-        "[ferramenta]\nendereco = \"https://x\"\n",
+        "[ferramenta]\nchave = \"chaves/ferramenta.json\"\n",
     )
     .unwrap();
     let saida = gandr()
@@ -129,7 +129,7 @@ fn servir_com_lti_toml_errado() {
     assert!(!saida.status.success());
     let erro = String::from_utf8_lossy(&saida.stderr);
     assert!(
-        erro.contains("erro[E2200]") && erro.contains("[[plataforma]]"),
+        erro.contains("erro[E2200]") && erro.contains("endereco"),
         "{erro}"
     );
     let saida = gandr().args(["lti"]).output().unwrap();
