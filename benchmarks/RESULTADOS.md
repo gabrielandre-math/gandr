@@ -375,6 +375,56 @@ Os programas de `benchmarks/_paralelo/` no app, com saída igual:
 No editor web os núcleos ainda não entram: o WebAssembly precisa de Web
 Workers e de uma página isolada para dividir a memória entre eles.
 
+## Coleções e objetos mais baratos (17/12/2026)
+
+Quatro mudanças, com saída, rastro e contadores iguais (os 11 programas
+conferidos com `--medir` antes e depois, e o teste
+`molde_dos_campos_iniciais_igual_aos_iniciares` em `maquina_rapida.rs`):
+
+- **Vetor com folga na frente** (`gandr_vm/src/lista.rs`): tirar o primeiro
+  elemento anda um índice em vez de copiar o vetor; a memória é reaproveitada
+  quando a folga passa da metade. A contagem de operações que o aluno vê
+  continua a do livro.
+- **Dispersão rápida** (`gandr_vm/src/rapida.rs`) no índice dos
+  dicionários, das memorizações e dos membros de cada classe.
+- **Molde dos campos iniciais:** a primeira vez que uma classe cria um
+  objeto, a máquina guarda os valores que os `iniciar` deram, quando eles são
+  só constantes. Os objetos seguintes copiam o molde e somam os mesmos
+  contadores e eventos do coletor; se a cópia cruzasse a conferência do
+  coletor (a cada 1024 passos), roda o `iniciar` de verdade.
+- **Coletor:** os filhos de cada objeto são lidos uma vez só, num vetor
+  plano.
+
+Mesma máquina, menor tempo de 5 rodadas, em ms:
+
+| programa | Gandr antes | Gandr agora | Python | Java |
+|---|---:|---:|---:|---:|
+| coletor | 678 | 461 | 301 | 104 |
+| dicionarios | 828 | 757 | 559 | 245 |
+| estruturas | 1474 | 452 | 643 | 146 |
+| fibonacci | 14 | 14 | 130 | 44 |
+| funcoes | 258 | 239 | 192 | 136 |
+| laco_enquanto | 27 | 25 | 895 | 58 |
+| laco_numerico | 38 | 26 | 956 | 51 |
+| ordenacao | 350 | 353 | 645 | 143 |
+| poo_campos | 237 | 252 | 209 | 62 |
+| poo_metodos | 165 | 174 | 202 | 56 |
+| textos | 229 | 224 | 155 | 384 |
+
+A máquina estava com carga de outros processos nesta medição: `poo_campos`,
+`poo_metodos` e `ordenacao` variaram até 10% entre rodadas, então "antes" e
+"agora" ficam no ruído nesses três.
+
+O Gandr ganha do Python em 6 dos 11 e do Java em 4 (`fibonacci`, os dois
+laços e `textos`). Nos outros sete o Java leva de 1,8 a 4,5 vezes menos.
+Ali o tempo do Gandr fica no interpretador: os laços que percorrem vetores
+de objetos (`para cada p em ps`), leem e escrevem campos e chamam métodos
+sobrescritos ainda não viram código nativo, porque a compilação nativa de
+laços só conhece números, lógicos e vetores de números. Esse é o próximo
+passo para passar o Java nesses programas: compilar o iterador de vetor, as
+variáveis com objetos e os campos dentro do laço, contando os mesmos eventos
+do coletor que o interpretador conta.
+
 ## Histórico da máquina virtual
 
 Medido com `gandr medir-desempenho --rodadas 5` (compilação em modo
