@@ -761,3 +761,106 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ===== atividades ========================================================== */
+
+.tm-atividades td {
+  vertical-align: top;
+}
+.tm-atividades td + td,
+.tm-atividades th + th {
+  padding-left: 16px;
+}
+.tm-atv-titulo {
+  display: block;
+  font-weight: 600;
+}
+.tm-atv-sub {
+  display: block;
+  margin-top: 2px;
+  color: var(--texto-3);
+  font-size: 12.5px;
+}
+.tm-atv-form {
+  margin: 0 0 22px;
+  padding: 18px 18px 16px;
+  border: 1px solid var(--borda-forte);
+  border-radius: 14px;
+  background: var(--superficie-2);
+}
+.tm-atv-form-cabeca {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.tm-atv-form-cabeca strong {
+  font-weight: 650;
+  font-size: 15px;
+}
+.tm-atv-escolha {
+  margin-bottom: 8px;
+}
+.tm-atv-escolha .pn-campo {
+  max-width: 420px;
+  margin-bottom: 8px;
+}
+.tm-atv-lista {
+  max-height: 232px;
+  margin: 0 0 14px;
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  background: var(--superficie);
+  list-style: none;
+}
+.tm-atv-lista label {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 9px;
+  border-radius: 5px;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.tm-atv-lista label:hover {
+  background: var(--superficie-2);
+}
+.tm-atv-lista label.marcado {
+  background: var(--verde-suave);
+}
+.tm-atv-lista .tm-mono {
+  font-size: 12px;
+}
+.tm-atv-lista .tm-vazio-curto {
+  padding: 8px 9px;
+}
+.tm-atv-grade {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 220px)) repeat(2, minmax(0, 150px));
+  gap: 0 14px;
+}
+.tm-atv-atraso {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 28px;
+  margin: 2px 0 12px;
+}
+.tm-atv-atraso .pn-campo {
+  margin: 0;
+}
+.tm-atv-pequeno {
+  width: 76px !important;
+}
+.tm-atv-form .tm-dica {
+  margin: 0 0 12px;
+}
+@media (max-width: 760px) {
+  .tm-atv-grade {
+    grid-template-columns: 1fr 1fr;
+  }
+}

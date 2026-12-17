@@ -93,7 +93,7 @@ export function AbaExercicios({ inicio, recarregar }: { inicio: Inicio; recarreg
       });
       setValidacao(r.validacao);
       if (r.salvo && r.id) {
-        setEstado(`Salvo no banco da turma como ${r.id}. Ele já aparece na escolha de atividade do Moodle.`);
+        setEstado(`Salvo no banco da turma como ${r.id}. Ele já aparece na lista de exercícios ao criar uma atividade na turma.`);
         setSel(r.id);
         setForm((f) => ({ ...f, id: r.id, editavel: true }));
         recarregar();
@@ -482,7 +482,7 @@ function ComIa({ inicio, base, receber }: { inicio: Inicio; base: Rascunho | nul
             {!disponivel ? (
               <p className="pn-texto-2">
                 Para usar a sua conta do ChatGPT ou do Claude, abra este painel no app do Gandr no seu computador (botão Ligar o app do computador, no alto). No servidor,
-                a TI liga a IA na parte [ia] do lti.toml, com uma chave de API ou um Ollama da faculdade.
+                a TI liga a IA na parte [ia] do turmas.toml, com uma chave de API ou um Ollama da faculdade.
               </p>
             ) : (
               <>

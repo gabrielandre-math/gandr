@@ -1,4 +1,4 @@
-//! O banco de exercícios do servidor LTI: os exercícios do `lti.toml`, as
+//! O banco de exercícios do servidor das turmas: os exercícios do `turmas.toml`, as
 //! pastas de `bancos` e os criados pelo painel do professor (em
 //! `dados/exercicios/turma-xxxx/`). Corrige com o corretor do Gandr, confere
 //! rascunhos, grava exercícios novos e pede rascunhos à IA do servidor.
@@ -92,7 +92,7 @@ impl ExerciciosDoGandr {
                 }
             }
         }
-        let temporaria = std::env::temp_dir().join(format!("gandr-lti-{}", std::process::id()));
+        let temporaria = std::env::temp_dir().join(format!("gandr-turmas-{}", std::process::id()));
         Ok(ExerciciosDoGandr {
             lista: RwLock::new(lista),
             criados,
@@ -510,7 +510,7 @@ impl Exercicios for ExerciciosDoGandr {
         let c = self
             .ia
             .as_ref()
-            .ok_or("a IA não está ligada neste servidor (veja [ia] no lti.toml)")?;
+            .ok_or("a IA não está ligada neste servidor (veja [ia] no turmas.toml)")?;
         let prov = ia::provedor(&c.provedor)
             .ok_or_else(|| format!("provedor de IA desconhecido: {:?}", c.provedor))?;
         if matches!(
@@ -551,7 +551,7 @@ impl Exercicios for ExerciciosDoGandr {
                     Some(k) => cab.push((nome.to_string(), format!("{}{}", req.chave_prefixo, k.trim()))),
                     None if prov.chave => {
                         return Err(format!(
-                            "{} precisa de chave: diga em `chave_ambiente` ([ia] do lti.toml) a variável que a guarda",
+                            "{} precisa de chave: diga em `chave_ambiente` ([ia] do turmas.toml) a variável que a guarda",
                             prov.nome
                         ))
                     }
@@ -932,7 +932,7 @@ mod testes {
     fn config(dados: &Path) -> Config {
         let raiz = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let toml = format!(
-            "[ferramenta]\nendereco = \"https://gandr.exemplo.edu\"\ndados = \"{}\"\n\n[[plataforma]]\nemissor = \"https://moodle.exemplo.edu\"\ncliente = \"c\"\nautorizacao = \"https://moodle.exemplo.edu/a\"\ntoken = \"https://moodle.exemplo.edu/t\"\njwks = \"https://moodle.exemplo.edu/j\"\n\n[[exercicio]]\nid = \"soma\"\narquivo = \"{}\"\n",
+            "[servidor]\nendereco = \"https://gandr.exemplo.edu\"\ndados = \"{}\"\n\n[[exercicio]]\nid = \"soma\"\narquivo = \"{}\"\n",
             dados.display(),
             raiz.join("exemplos/exercicios/soma/exercicio.toml").display()
         );
@@ -1058,7 +1058,7 @@ mod testes {
         // com a solução de referência (a do currículo de Algoritmos 1)
         let raiz = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let toml = format!(
-            "[ferramenta]\nendereco = \"https://gandr.exemplo.edu\"\ndados = \"{}\"\n\n[[plataforma]]\nemissor = \"https://moodle.exemplo.edu\"\ncliente = \"c\"\nautorizacao = \"https://moodle.exemplo.edu/a\"\ntoken = \"https://moodle.exemplo.edu/t\"\njwks = \"https://moodle.exemplo.edu/j\"\n\n[[exercicio]]\nid = \"soma\"\narquivo = \"{}\"\n",
+            "[servidor]\nendereco = \"https://gandr.exemplo.edu\"\ndados = \"{}\"\n\n[[exercicio]]\nid = \"soma\"\narquivo = \"{}\"\n",
             std::env::temp_dir().join("gandr-sem-dados").display(),
             raiz.join("exercicios/algoritmos1/05_lacos/01_soma_1_a_n/exercicio.toml").display()
         );

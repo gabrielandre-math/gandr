@@ -1,6 +1,6 @@
 [package]
 name = "gandr_turmas"
-description = "Turmas do Gandr: contas, sessões e o painel do professor num servidor HTTP sobre a biblioteca padrão (e, até sair, o LTI 1.3)"
+description = "Turmas do Gandr: contas, sessões e o painel do professor num servidor HTTP sobre a biblioteca padrão"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true

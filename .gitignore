@@ -3,7 +3,3 @@
 /web/dist
 /pacotes/*/alvo
 /web/ui/node_modules
-
-# Moodle de teste (senhas sorteadas e dados)
-testes-moodle/.trabalho/
-testes-moodle/node_modules/

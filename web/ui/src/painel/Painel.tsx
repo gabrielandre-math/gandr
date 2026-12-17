@@ -1,10 +1,10 @@
 // O painel do professor: a turma, onde ela trava, o banco de exercícios e as
-// provas. Abre pela plataforma (Moodle e outras) com a sessão do lançamento,
-// ou no app de computador ligado ao servidor pela chave do app.
+// provas. Abre pela página da turma (`painel.html?turma=ID`) com a sessão da
+// conta, ou no app de computador ligado ao servidor pela chave do app.
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { Moon, Sun } from 'lucide-react';
-import { ABRIR, api, desligarApp, ESCOLHA, estadoDoApp, ligarApp, PELO_APP, SESSAO, type Inicio } from './api';
+import { ABRIR, api, desligarApp, estadoDoApp, ligarApp, PELO_APP, TURMA, type Inicio } from './api';
 import { Situacao, useDados } from './comum';
 import { AbaTurma } from './Turma';
 import { AbaTravas } from './Travas';
@@ -41,12 +41,32 @@ export function Painel() {
   }, []);
   return (
     <MotionConfig reducedMotion="user">
-      {ligado === null ? null : ligado ? (
+      {!PELO_APP && !TURMA ? (
+        <SemTurma />
+      ) : ligado === null ? null : ligado ? (
         <Conectado sair={PELO_APP ? () => desligarApp().then(() => setLigado(false)) : undefined} />
       ) : (
         <LigarOApp ligou={() => setLigado(true)} />
       )}
     </MotionConfig>
+  );
+}
+
+/** No navegador sem turma no endereço: o painel abre pela página da turma. */
+function SemTurma() {
+  return (
+    <div className="pn">
+      <Topo />
+      <main className="pn-conteudo pn-sem-turma">
+        <h1>Abra o painel pela turma</h1>
+        <p>
+          Na tela de turmas, entre na turma e use Painel da turma. O painel mostra só as turmas em que você é professor.
+        </p>
+        <a className="bt bt-primario" href="turmas.html">
+          Ir para as turmas
+        </a>
+      </main>
+    </div>
   );
 }
 
@@ -66,9 +86,9 @@ function Topo({ inicio, sair, chave }: { inicio?: Inicio | null; sair?: () => vo
         </div>
       </div>
       <div className="pn-acoes">
-        {ESCOLHA && (
-          <a className="bt bt-primario bt-p" href={`../lti/escolha?sessao=${encodeURIComponent(ESCOLHA)}`}>
-            Voltar à escolha da atividade
+        {TURMA && (
+          <a className="bt bt-fantasma bt-p" href="turmas.html">
+            Voltar às turmas
           </a>
         )}
         {chave && (
@@ -99,13 +119,13 @@ function Topo({ inicio, sair, chave }: { inicio?: Inicio | null; sair?: () => vo
 
 function Conectado({ sair }: { sair?: () => void }) {
   const inicio = useDados(() => api<Inicio>('GET', 'inicio'), []);
-  const [aba, setAba] = useState<Aba>(ABRIR.startsWith('prova:') ? 'provas' : ESCOLHA ? 'exercicios' : 'turma');
+  const [aba, setAba] = useState<Aba>(ABRIR.startsWith('prova:') ? 'provas' : 'turma');
   const [chave, setChave] = useState<{
     chave: string;
     endereco: string;
   } | null>(null);
   const [erroChave, setErroChave] = useState('');
-  const gerarChave = SESSAO
+  const gerarChave = TURMA
     ? async () => {
         setErroChave('');
         try {
@@ -178,7 +198,7 @@ function Conectado({ sair }: { sair?: () => void }) {
   );
 }
 
-/** No app: liga ao servidor da faculdade com a chave gerada no painel web. */
+/** No app: liga ao servidor da faculdade com a chave gerada na turma. */
 function LigarOApp({ ligou }: { ligou: () => void }) {
   const [endereco, setEndereco] = useState('');
   const [chave, setChave] = useState('');
@@ -190,8 +210,8 @@ function LigarOApp({ ligou }: { ligou: () => void }) {
       <main className="pn-conteudo pn-ligar">
         <h1>Ligar ao servidor da turma</h1>
         <p className="pn-texto-2">
-          O painel do app fala com o mesmo servidor que a plataforma da faculdade usa. Abra o painel pela plataforma, escolha Ligar o app do computador e cole aqui o
-          endereço e a chave. A chave fica no cofre do sistema.
+          O painel do app fala com o mesmo servidor das turmas da faculdade. No navegador, abra a turma, gere a chave em Chave do app (ou no painel da turma,
+          em Ligar o app do computador) e cole aqui o endereço e a chave. A chave fica no cofre do sistema.
         </p>
         <form
           onSubmit={async (e) => {

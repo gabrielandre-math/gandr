@@ -1,6 +1,7 @@
-// A página de uma turma. O professor cuida do código de entrada, da lista de
-// alunos (com importação de planilha), dos convites, dos outros professores,
-// das chaves do app e dos dados da turma; o aluno vê a turma em que está.
+// A página de uma turma. O professor publica as atividades e cuida do código
+// de entrada, da lista de alunos (com importação de planilha), dos convites,
+// dos outros professores, das chaves do app e dos dados da turma; o aluno vê
+// a turma em que está e as atividades para fazer.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -14,7 +15,8 @@ import {
   type Importacao,
   type Membro,
 } from './api';
-import { BotaoCopiar, Erro, useEnvio } from './comum';
+import { BotaoCopiar, Erro, Secao, useEnvio } from './comum';
+import { AtividadesDoAluno, AtividadesDoProfessor } from './Atividades';
 import { Interruptor, quando } from '../painel/comum';
 
 export function Fato({ rotulo, valor }: { rotulo: string; valor: ReactNode }) {
@@ -58,21 +60,6 @@ export function PaginaDaTurma({ id, eu, voltar }: { id: string; eu: Conta; volta
   );
 }
 
-function Secao({ titulo, texto, acao, children }: { titulo: string; texto?: ReactNode; acao?: ReactNode; children: ReactNode }) {
-  return (
-    <section className="tm-bloco">
-      <div className="tm-bloco-cabeca">
-        <div>
-          <h2 className="tm-h2">{titulo}</h2>
-          {texto && <p className="pn-texto-2">{texto}</p>}
-        </div>
-        {acao}
-      </div>
-      {children}
-    </section>
-  );
-}
-
 // ----- aluno ---------------------------------------------------------------------------------
 
 function DoAluno({ t }: { t: DetalhesDaTurma }) {
@@ -84,9 +71,7 @@ function DoAluno({ t }: { t: DetalhesDaTurma }) {
         <Fato rotulo="Matrícula" valor={t.matricula || 'Não informada'} />
         <Fato rotulo="Turma criada em" valor={data(t.criada)} />
       </div>
-      <Secao titulo="Atividades" texto="As listas de exercícios e as entregas desta turma aparecem aqui quando o professor publicar a primeira.">
-        <p className="tm-vazio-curto">Nenhuma atividade publicada.</p>
-      </Secao>
+      <AtividadesDoAluno t={t} />
     </>
   );
 }
@@ -106,6 +91,7 @@ function DoProfessor({ t, recarregar, voltar }: { t: DetalhesDaTurma; recarregar
         <Fato rotulo="Professores" valor={String(professores.length)} />
         <Fato rotulo="Criada em" valor={data(t.criada)} />
       </div>
+      <AtividadesDoProfessor t={t} recarregar={recarregar} />
       {!arquivada && <CodigoDeEntrada id={t.id} codigo={t.codigo ?? null} />}
       <Alunos id={t.id} alunos={alunos} arquivada={arquivada} recarregar={recarregar} />
       {(t.convites?.length ?? 0) > 0 && (

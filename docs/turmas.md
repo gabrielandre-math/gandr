@@ -12,7 +12,7 @@ está pronto:
 |---|---|---|
 | 1 | contas, entrar e sair, senha, convites e a tela de entrada | pronta |
 | 2 | turmas, alunos, código de entrada e importação da lista | pronta |
-| 3 | atividades e entregas; a ligação com Moodle e LTI sai | a seguir |
+| 3 | atividades e entregas, painel aberto pela turma; o LTI saiu | pronta |
 | 4 | painel por turma, notas e área do aluno | depois |
 | 5 | e-mail (SMTP), cópia de segurança, saúde do servidor e LGPD | depois |
 
@@ -77,6 +77,47 @@ código de 6 letras (sem I nem O, para não confundir com 1 e 0) que vale por
 - muda nome, disciplina e período e arquiva a turma no fim do período. Na
   turma arquivada ninguém entra, o código e as chaves param e nada se apaga.
 
+## Atividades
+
+Na seção Atividades da turma, o professor publica:
+
+- **Exercício**: um exercício do banco da turma (os `[[exercicio]]` do
+  `turmas.toml` e os que o professor cria no painel), com título, abertura,
+  prazo, nota máxima (até 1000) e limite de tentativas (0 é sem limite, até
+  100). Depois do prazo, a atividade fecha ou aceita entrega atrasada com um
+  desconto de 0 a 100% da nota. Vale a melhor tentativa: a nota é a fração
+  dos testes ocultos que passaram vezes a nota máxima, menos o desconto
+  quando a entrega veio atrasada.
+- **Prova**: questões escolhidas do banco, com início e fim, ordem diferente
+  para cada aluno e bloqueio de colar código de fora. Vale a última entrega
+  de cada questão; a nota é a média das questões vezes a nota máxima. O aluno
+  termina a prova quando quiser, e depois dela não entrega mais.
+
+O título, as datas, a nota, as tentativas e o atraso mudam depois de
+publicada; trocar o exercício pede outra atividade. Apagar a atividade apaga
+as entregas dela. Abrir como aluno mostra a atividade como o aluno vê; o que
+o professor entrega ali corrige, mas não fica guardado.
+
+O aluno vê as atividades na página da turma, com a situação (abre em, aberta
+até, prazo passou, encerrada), as tentativas feitas e a nota, e abre cada uma
+no editor (`/editor/index.html?atividade=ID`). Lá ele roda os testes públicos
+quantas vezes quiser e usa Entregar: a nota sai na hora, com os testes
+ocultos que passaram, a melhor nota e as tentativas que restam.
+
+As correções entram numa fila com `corretores` vagas ao mesmo tempo (seção
+`[servidor]`, de 1 a 256; sem a linha, os núcleos do computador menos um). Quem chega com a fila
+cheia espera a vez, sem derrubar o servidor.
+
+## Painel da turma
+
+O botão Painel da turma abre `/editor/painel.html?turma=ID` com a sessão da
+conta: notas por aluno e por atividade, onde os alunos travam, dicas, banco
+de exercícios, provas, relatórios e similaridade entre respostas. Só
+professores da turma entram; o app do Gandr no computador continua entrando
+pela chave do app.
+
+## Entrar na turma
+
 O aluno entra de três jeitos: pelo link ou código da turma, criando a conta
 ali mesmo ou entrando com a que já tem; pelo convite da lista; ou digitando o
 código em Minhas turmas. O código só faz aluno: uma conta de professor que
@@ -108,6 +149,9 @@ de convites abertos fica na página da conta.
   rebaixa quem já é professor.
 - Convite da lista só vale para o e-mail da lista. Um convite novo para o
   mesmo e-mail derruba o anterior.
+- Atividade só abre para quem está na turma; fora do horário, sem
+  tentativas ou com a prova terminada, a entrega volta recusada com o código
+  E2203 e o motivo.
 - A chave do app deixa de valer quando a turma é arquivada ou quando o
   professor que a gerou sai da turma.
 - As respostas da API vão com `Cache-Control: no-store`, `X-Frame-Options:
@@ -133,7 +177,11 @@ A tela usa a API em `/conta/api/`, em JSON:
 | `GET convites`, `POST convites` `{papel}` | convites do professor |
 | `GET senha/link?codigo=`, `POST senha/link` `{codigo, senha}` | primeiro acesso e senha nova |
 | `GET turmas`, `POST turmas` `{titulo, disciplina, periodo}` | turmas da conta; cria uma turma |
-| `GET turmas/{id}` | detalhes: o professor recebe membros, código, convites e chaves |
+| `GET turmas/{id}` | detalhes e atividades: o professor recebe membros, código, convites e chaves |
+| `GET turmas/{id}/atividades` | atividades; para o aluno, tentativas e nota |
+| `GET turmas/{id}/catalogo` | exercícios que a turma pode usar (professor) |
+| `POST turmas/{id}/atividades` `{tipo, exercicio, titulo, abre, prazo, nota_maxima, tentativas, aceita_atraso, desconto}` | publica; na prova, `{questoes, inicio, fim, aleatoria, bloquear_colar}` |
+| `POST turmas/{id}/atividades/{n}/editar`, `.../apagar` | muda ou apaga a atividade |
 | `POST turmas/{id}/dados` | muda nome, disciplina e período |
 | `POST turmas/{id}/codigo` `{dias}`, `POST turmas/{id}/codigo/ativo` `{ativo}` | gera outro código; liga ou desliga |
 | `POST turmas/{id}/alunos/importar` `{csv}` | importa a lista |
@@ -145,8 +193,25 @@ A tela usa a API em `/conta/api/`, em JSON:
 | `POST turma/entrar` `{codigo}`, `POST turma/criar-conta` `{codigo, nome, email, senha}` | entra com a conta aberta; cria a conta de aluno |
 | `POST convite/usar` `{codigo}` | usa um convite de turma com a conta aberta |
 
+O editor fala com `/atividade/api/`, com a mesma sessão; os `POST` levam
+`X-Gandr-Csrf`:
+
+| Pedido | Para quê |
+|---|---|
+| `GET info?atividade=` | atividade, papel, turma, tentativas e melhor nota |
+| `GET exercicio?atividade=[&questao=]` | exercício no formato do editor |
+| `POST entregar?atividade=[&questao=]` | corrige o código e guarda a entrega com a nota |
+| `POST evento?atividade=[&questao=]` | execução, teste, erro, colagem ou saída da janela |
+| `GET dicas?atividade=` | dicas novas do professor |
+| `GET prova?atividade=`, `POST prova/terminar?atividade=` | questões da prova; termina a prova |
+
+O painel usa `/painel/api/` com a turma em `?turma=` (veja
+[painel-do-professor.md](painel-do-professor.md)).
+
 ## O `lti.toml` antigo
 
-Até a fase 3, o mesmo servidor ainda aceita o `lti.toml` com `[ferramenta]` e
-as plataformas LTI 1.3 ([lti.md](lti.md)); o lançamento passou de `/` para
-`/lti`. `gandr lti servir` continua funcionando com o mesmo código.
+O Gandr deixou o LTI: `gandr lti` não existe mais e o servidor recusa a
+configuração antiga com `[ferramenta]` e `[[plataforma]]`, explicando a troca
+(erro E2200). Troque `[ferramenta]` por `[servidor]` e apague as
+`[[plataforma]]`. O banco antigo continua valendo: as turmas e as notas que
+vieram do Moodle ficam no arquivo, só para consulta.

@@ -1,11 +1,11 @@
-// A faixa da prova aberta pelo Moodle: o relógio até o fim, as questões na ordem sorteada para este
+// A faixa da prova de uma atividade da turma: o relógio até o fim, as questões na ordem sorteada para este
 // aluno (com as já entregues marcadas) e o botão de terminar.
 import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { Check } from 'lucide-react';
 import { useEstado } from '../estado';
 import * as c from '../controle';
-import { abrirQuestao, terminarProva } from '../lti';
+import { abrirQuestao, terminarProva } from '../turma';
 import { Botao } from './ui';
 
 function falta(segundos: number) {
