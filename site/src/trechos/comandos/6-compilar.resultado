@@ -1,5 +1,5 @@
 $ gandr compilar hanoi.gandr
-executável gravado em hanoi (19092 KiB, ELF (Linux); o programa ocupa 2 KiB)
+executável gravado em hanoi (24874 KiB, ELF (Linux); o programa ocupa 2 KiB)
 
 $ ./hanoi
 disco 1: A -> C
