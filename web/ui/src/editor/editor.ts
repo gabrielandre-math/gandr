@@ -17,6 +17,7 @@ import { setDiagnostics, lintGutter, lintKeymap, type Diagnostic as DiagCM } fro
 import { gandr } from './gandr';
 import { completarSemantico, semantica } from './semantica';
 import { digitacao } from './digitacao';
+import { acoesDoEditor, calhaDasCorrecoes, recursos } from './recursos';
 import type { Diagnostico } from '../estado';
 
 export interface Ganchos {
@@ -28,6 +29,8 @@ export interface Ganchos {
 }
 
 const PESO: Record<string, number> = { dica: 1, aviso: 2, erro: 3 };
+/** Variável sem uso e código que nunca roda ficam apagados; o obsoleto fica riscado. */
+const CLASSE_DO_CODIGO: Record<string, string> = { W0101: 'cm-desnecessario', W0104: 'cm-desnecessario', W0106: 'cm-desnecessario', W0107: 'cm-obsoleto' };
 
 // ----- posições ---------------------------------------------------------------------------
 
@@ -257,6 +260,7 @@ function extensoes(): Extension[] {
     lineNumbers(),
     foldGutter({ markerDOM: marcadorDobra }),
     lintGutter(),
+    calhaDasCorrecoes(),
     highlightActiveLineGutter(),
     highlightSpecialChars(),
     history(),
@@ -276,6 +280,7 @@ function extensoes(): Extension[] {
     keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...foldKeymap, ...completionKeymap, ...lintKeymap, indentWithTab]),
     gandr(completarSemantico),
     semantica(),
+    recursos(),
     campoPasso,
     campoMarcas,
     campoParadas,
@@ -429,6 +434,7 @@ export function mostrarDiagnosticos(ds: Diagnostico[]) {
       ? [{ name: 'Explicar', apply: () => ganchos?.explicar(d.codigo) }]
       : undefined;
     cm.push({
+      markClass: CLASSE_DO_CODIGO[d.codigo],
       from,
       to: Math.max(from, to),
       severity: sev,
@@ -447,5 +453,17 @@ export function mostrarDiagnosticos(ds: Diagnostico[]) {
 export function focar() {
   view?.focus();
 }
+
+/** Shift+F12: todos os usos do nome sob o cursor, no painel de baixo. */
+export function encontrarUsos() {
+  if (view) acoesDoEditor.encontrarUsos(view);
+}
+
+/** Alt+Enter: as correções da linha do cursor. */
+export function corrigirAqui() {
+  if (view) acoesDoEditor.corrigir(view);
+}
+
+export { ligarDicasNoCodigo } from './recursos';
 
 export { ligarSemantica, mudancasDe, type Semantica, type TrocaLsp, type IntervaloLsp } from './semantica';

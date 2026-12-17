@@ -706,6 +706,9 @@ function DialogoPreferencias() {
         <Chave id="prefLembrarPainel" marcado={p.lembrarPainel} aoMudar={(v) => c.mudarPreferencias({ lembrarPainel: v })}>
           Abrir no último painel usado (Saída, Memória, Terminal...)
         </Chave>
+        <Chave id="prefDicasNoCodigo" marcado={p.dicasNoCodigo} aoMudar={(v) => c.mudarPreferencias({ dicasNoCodigo: v })}>
+          Dicas no código: o tipo depois de var e o nome do parâmetro, em cinza
+        </Chave>
         <Chave id="prefReduzirAnimacoes" marcado={p.reduzirAnimacoes} aoMudar={(v) => c.mudarPreferencias({ reduzirAnimacoes: v })}>
           Reduzir animações: as estruturas e os painéis mudam sem deslizar
         </Chave>

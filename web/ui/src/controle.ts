@@ -89,6 +89,7 @@ export function mudarPreferencias(mudanca: Partial<Preferencias>) {
   if (!FONTES_CODIGO.some((f) => f.valor === p.fonteCodigo)) p.fonteCodigo = 'jetbrains';
   if (p.densidade !== 'compacta') p.densidade = 'confortavel';
   p.ligaduras = !!p.ligaduras;
+  p.dicasNoCodigo = p.dicasNoCodigo !== false;
   p.barraSoIcones = !!p.barraSoIcones;
   const v = Number(p.velocidade);
   p.velocidade = (VELOCIDADES as readonly number[]).includes(v) ? v : PREFERENCIAS_PADRAO.velocidade;
@@ -115,6 +116,7 @@ export function mudarPreferencias(mudanca: Partial<Preferencias>) {
   css.setProperty('--tam-codigo', `${p.tamanhoFonte}px`);
   css.setProperty('--altura-linha', `${Math.round(p.tamanhoFonte * 1.5)}px`);
   aplicarAparencia(p);
+  ed.ligarDicasNoCodigo(p.dicasNoCodigo);
   guardarPreferencias();
 }
 
@@ -601,7 +603,7 @@ export const ganchosDoEditor: ed.Ganchos = {
 
 // O servidor de linguagem do núcleo (o mesmo do `gandr lsp`) no trabalhador
 // auxiliar: sugestões pelo tipo, assinatura, explicação, definição e renomear.
-ed.ligarSemantica({
+const fonteDoEditor: ed.Semantica = {
   async consultar(metodo, params, texto) {
     const p = atual();
     const a = arquivoAtivo();
@@ -627,7 +629,36 @@ ed.ligarSemantica({
     arq.texto = st.doc.toString();
     aoMudarCodigo({ mudou: true });
   },
-});
+  textoDe(nome) {
+    const p = atual();
+    return (p && GP().acharArquivo(p, nome)?.texto) ?? null;
+  },
+};
+ed.ligarSemantica(fonteDoEditor);
+
+/** Um pedido ao servidor de linguagem sobre o arquivo aberto (null: sem resposta). */
+export async function consultarLsp(metodo: string, params: object): Promise<any> {
+  try {
+    return await fonteDoEditor.consultar(metodo, params, ed.texto());
+  } catch {
+    return null;
+  }
+}
+
+/** Abre o arquivo do projeto no trecho (o de agora ou outro). */
+export function irParaTrecho(nome: string, trecho: ed.IntervaloLsp) {
+  fonteDoEditor.abrirEm(nome, trecho);
+}
+
+/** Shift+F12 e Alt+Enter do editor, para a paleta. */
+export const encontrarUsos = () => ed.encontrarUsos();
+export const corrigirAqui = () => ed.corrigirAqui();
+
+/** Estrutura do arquivo (Ctrl+F12) ou símbolos do projeto (Shift duas vezes). */
+export function abrirSimbolos(modo: 'arquivo' | 'projeto') {
+  if (ler().carga !== 'pronto') return;
+  definir({ simbolos: modo, paleta: false });
+}
 
 function aoMudarCodigo(o: { troca?: boolean; mudou?: boolean }) {
   versaoCodigo++;
