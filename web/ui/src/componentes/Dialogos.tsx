@@ -16,6 +16,7 @@ import { Botao, BotaoIcone } from './ui';
 import { NIVEIS_IA, guardarChave, apagarChave, buscarModelos, entrarChatGpt, cancelarEntrada, sairChatGpt, abrirUsoDoChatGpt, conferirClaudeCode } from '../ia';
 import { NATIVO } from '../nativo';
 import { marcaDoProvedor } from '../marcas/ia';
+import { tocarTecla } from '../editor/digitacao';
 
 /** Guarda o último valor não nulo para a janela continuar desenhada enquanto fecha. */
 function useUltimo<T>(v: T | null | undefined): T | null {
@@ -709,6 +710,8 @@ function DialogoPreferencias() {
           Reduzir animações: as estruturas e os painéis mudam sem deslizar
         </Chave>
       </div>
+      <h3 className="titulo-grupo-pref">Ao digitar</h3>
+      <GrupoDigitacao />
       <h3 className="titulo-grupo-pref">Ajuda da IA</h3>
       <GrupoIa />
       <footer className="acoes-janela">
@@ -716,6 +719,63 @@ function DialogoPreferencias() {
         <Botao variante="primario" onClick={fechar}>Pronto</Botao>
       </footer>
     </Janela>
+  );
+}
+
+// ----- ao digitar ---------------------------------------------------------------------------
+
+/** Animação das letras e som de teclado, cada um com a sua chave, e o volume do som. */
+function GrupoDigitacao() {
+  const p = useEstado((s) => s.preferencias);
+  const prova = useEstado((s) => s.iaProva);
+  const [movimentoDoSistema, setMovimento] = useState(false);
+  useEffect(() => {
+    if (typeof matchMedia !== 'function') return;
+    const m = matchMedia('(prefers-reduced-motion: reduce)');
+    setMovimento(m.matches);
+    const mudou = () => setMovimento(m.matches);
+    m.addEventListener?.('change', mudou);
+    return () => m.removeEventListener?.('change', mudou);
+  }, []);
+  const parada = p.reduzirAnimacoes || movimentoDoSistema;
+  return (
+    <div className="grupo-pref grupo-chaves" id="grupoDigitacao">
+      <Chave id="prefAnimarDigitacao" marcado={p.animarDigitacao} aoMudar={(v) => c.mudarPreferencias({ animarDigitacao: v })}>
+        Animar o que você digita: cada letra surge suave e o cursor desliza até o lugar
+      </Chave>
+      {p.animarDigitacao && parada && (
+        <p className="nota nota-pref" id="notaDigitacaoParada">
+          {p.reduzirAnimacoes ? 'Parada enquanto Reduzir animações estiver ligado.' : 'Parada porque o sistema pede menos movimento.'}
+        </p>
+      )}
+      <Chave id="prefSomDigitacao" marcado={p.somDigitacao} aoMudar={(v) => {
+        c.mudarPreferencias({ somDigitacao: v });
+        if (v) tocarTecla('letra', true);
+      }}>
+        Som de teclado bem baixo enquanto você digita
+      </Chave>
+      {p.somDigitacao && (
+        <div className="volume-digitacao">
+          <div className="linha-pref">
+            <span>Volume do teclado</span>
+            <strong className="valor-pref" id="valorVolumeDigitacao">{p.volumeDigitacao}%</strong>
+          </div>
+          <Slider.Root
+            className="trilha-tempo trilha-pref"
+            min={0}
+            max={100}
+            step={5}
+            value={[p.volumeDigitacao]}
+            onValueChange={([v]) => c.mudarPreferencias({ volumeDigitacao: v })}
+            onValueCommit={() => tocarTecla('letra', true)}
+          >
+            <Slider.Track className="trilha-fundo"><Slider.Range className="trilha-feita" /></Slider.Track>
+            <Slider.Thumb className="trilha-pegador" id="prefVolumeDigitacao" aria-label="Volume do som de teclado" />
+          </Slider.Root>
+          <p className="nota nota-pref">{prova ? 'Mudo agora: no modo prova o teclado não faz som.' : 'No modo prova o teclado fica mudo.'}</p>
+        </div>
+      )}
+    </div>
   );
 }
 

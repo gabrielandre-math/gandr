@@ -16,6 +16,7 @@ import { autocompletion, completionKeymap, closeBrackets, closeBracketsKeymap } 
 import { setDiagnostics, lintGutter, lintKeymap, type Diagnostic as DiagCM } from '@codemirror/lint';
 import { gandr } from './gandr';
 import { completarSemantico, semantica } from './semantica';
+import { digitacao } from './digitacao';
 import type { Diagnostico } from '../estado';
 
 export interface Ganchos {
@@ -280,6 +281,7 @@ function extensoes(): Extension[] {
     campoParadas,
     keymap.of([{ key: 'F9', run: (v) => { alternarNaLinha(v, v.state.selection.main.head); return true; } }]),
     regua,
+    digitacao(),
     frases,
     EditorView.contentAttributes.of({ 'aria-label': 'Código do programa', spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off' }),
     EditorView.updateListener.of((u) => {
