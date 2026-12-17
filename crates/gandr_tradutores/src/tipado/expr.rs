@@ -1473,6 +1473,208 @@ impl<'a> Emissor<'a> {
         c
     }
 
+    /// `refletir` no Java: a descrição de cada classe do programa sai pronta
+    /// da tradução e fica registrada no apoio quando a classe principal carrega.
+    fn registrar_reflexoes(&mut self) {
+        let campo = "REFLEXOES";
+        if self.campos.iter().any(|l| l.contains(campo)) {
+            return;
+        }
+        let mut vistas: Vec<*const Classe> = Vec::new();
+        let mut nomes: Vec<String> = self.classes.keys().cloned().collect();
+        nomes.sort();
+        let mut itens = Vec::new();
+        for n in nomes {
+            let c = self.classes[&n].classe;
+            if c.tipo == TipoClasse::Extensao || vistas.contains(&(c as *const Classe)) {
+                continue;
+            }
+            vistas.push(c as *const Classe);
+            let textos = |v: &[String]| {
+                let xs: Vec<String> = v.iter().map(|x| literal_texto(x)).collect();
+                format!("new String[] {{ {} }}", xs.join(", "))
+            };
+            let (decs, decs_membros) = self.decoradores_da_classe(c);
+            let membros: Vec<String> = decs_membros
+                .iter()
+                .map(|(m, ds)| {
+                    let mut v = vec![m.clone()];
+                    v.extend(ds.iter().cloned());
+                    textos(&v)
+                })
+                .collect();
+            let pai = c
+                .pai
+                .as_ref()
+                .and_then(nome_tipo_ast)
+                .map(|p| literal_texto(p.split('<').next().unwrap_or(&p).trim()))
+                .unwrap_or_else(|| "null".into());
+            itens.push(format!(
+                "{}.class, {}, {}, {pai}, {}, {}, {}, new String[][] {{ {} }}",
+                self.nome_classe(&n),
+                literal_texto(&c.nome.nome),
+                literal_texto(c.tipo.nome()),
+                textos(&self.campos_da_classe(c, 0)),
+                textos(&metodos_da_classe(c, |id| self.metodo_interno(id))),
+                textos(&decs),
+                membros.join(", ")
+            ));
+        }
+        self.campo_estatico(format!(
+            "static final boolean {campo} = Gandr.registrarReflexões(new Object[] {{ {} }});",
+            itens.join(", ")
+        ));
+    }
+
+    /// A classe do programa com este nome, já compilada pelo verificador.
+    fn compilada(&self, c: &Classe) -> Option<&'a gandr_semantica::ClasseCompilada> {
+        let a: &'a Analise = self.a;
+        std::iter::once(a)
+            .chain(self.outras.iter().copied())
+            .find_map(|an| an.classes.get(&c.id).filter(|cc| cc.nome == c.nome.nome))
+    }
+
+    fn metodo_interno(&self, id: Id) -> Option<String> {
+        let a: &'a Analise = self.a;
+        std::iter::once(a)
+            .chain(self.outras.iter().copied())
+            .find_map(|an| an.metodos_internos.get(&id).cloned())
+    }
+
+    fn decoradores_da_classe(&self, c: &Classe) -> (Vec<String>, Vec<(String, Vec<String>)>) {
+        match self.compilada(c) {
+            Some(cc) => (cc.decoradores.clone(), cc.decoradores_membros.clone()),
+            None => (Vec::new(), Vec::new()),
+        }
+    }
+
+    /// Os campos como a máquina os guarda: os da mãe, os das mesclas, os da
+    /// própria classe e, por fim, os estáticos.
+    fn campos_da_classe(&self, c: &Classe, fundo: usize) -> Vec<String> {
+        let mut r: Vec<String> = Vec::new();
+        let herdados = |nome: &str, r: &mut Vec<String>| {
+            let nome = nome.split('<').next().unwrap_or(nome).trim();
+            if gandr_diagnosticos::CLASSES_ERRO
+                .iter()
+                .any(|(n, _)| *n == nome)
+            {
+                for x in gandr_diagnosticos::CAMPOS_ERRO {
+                    if !r.iter().any(|y| y == x) {
+                        r.push(x.to_string());
+                    }
+                }
+            } else if let Some(i) = self.classes.get(nome) {
+                if fundo < 32 {
+                    for x in self.campos_da_classe(i.classe, fundo + 1) {
+                        if !r.contains(&x) {
+                            r.push(x);
+                        }
+                    }
+                }
+            }
+        };
+        if let Some(p) = c.pai.as_ref().and_then(nome_tipo_ast) {
+            herdados(&p, &mut r);
+        }
+        for m in &c.mesclas {
+            if let Some(n) = nome_tipo_ast(m) {
+                herdados(&n, &mut r);
+            }
+        }
+        let (proprios, estaticos) = match self.compilada(c) {
+            Some(cc) => (cc.campos.clone(), cc.estaticos.clone()),
+            None => (Vec::new(), Vec::new()),
+        };
+        for x in proprios {
+            if !r.contains(&x) {
+                r.push(x);
+            }
+        }
+        if fundo == 0 {
+            for x in estaticos {
+                if !r.contains(&x) {
+                    r.push(x);
+                }
+            }
+        }
+        r
+    }
+
+    /// `ajuda(...)` no Java: o texto sai pronto da tradução quando o assunto é
+    /// conhecido (um texto literal, uma função da biblioteca, uma classe ou
+    /// função do programa, o tipo do valor); de um erro pego num `pegue`, o
+    /// apoio monta a mensagem e escolhe a explicação pelo código do erro.
+    fn ajuda_java(&mut self, e: &Expr, args: &[Arg]) -> Option<Cod> {
+        use gandr_semantica::ajuda;
+        let imprime = |t: &str| Cod::prim(format!("System.out.println({})", literal_texto(t)));
+        if let Some(t) = self.a.ajudas.get(&e.id) {
+            return Some(imprime(t));
+        }
+        let x = match args {
+            [] => return Some(imprime(&ajuda::geral())),
+            [a] if a.nome.is_none() => &a.valor,
+            _ => return None,
+        };
+        match &x.tipo {
+            ExprK::Texto(t) => return Some(imprime(&ajuda::explicar_ou_sugerir(t))),
+            ExprK::Nulo => return Some(imprime(&ajuda::geral())),
+            ExprK::Nome(_) => {
+                if let Some(Ref::Nativa(i)) = self.a.refs.get(&x.id) {
+                    let n = NATIVAS[*i as usize].nome;
+                    return Some(imprime(&ajuda::explicar_ou_sugerir(n)));
+                }
+            }
+            _ => {}
+        }
+        let t = self.tipo(x);
+        if self.eh_erro(&t) {
+            let campo = "AJUDA_ERROS";
+            if !self.campos.iter().any(|l| l.contains(campo)) {
+                let mut pares = Vec::new();
+                for c in CODIGOS_DE_ERRO_JAVA {
+                    if let Some(t) = ajuda::explicar_codigo(c) {
+                        pares.push(literal_texto(c));
+                        pares.push(literal_texto(&t));
+                    }
+                }
+                for c in CLASSES_DE_ERRO_JAVA {
+                    if let Ok(t) = ajuda::explicar(c) {
+                        pares.push(literal_texto(&format!("#{c}")));
+                        pares.push(literal_texto(&t));
+                    }
+                }
+                self.campo_estatico(format!(
+                    "static final String[] {campo} = {{ {} }};",
+                    pares.join(", ")
+                ));
+            }
+            let v = self.exp(x, 0);
+            return Some(Cod::prim(format!(
+                "Gandr.ajudaDoErro({v}, {}.{campo})",
+                self.principal
+            )));
+        }
+        let n = match &t {
+            Tipo::Inteiro => "inteiro",
+            Tipo::Real => "real",
+            Tipo::Logico => "lógico",
+            Tipo::Caractere => "caractere",
+            Tipo::Vetor(_) => "vetor",
+            Tipo::Dicionario(..) => "dicionário",
+            Tipo::Tupla(_) => "tupla",
+            Tipo::Conjunto(_) => "conjunto",
+            Tipo::Intervalo => "intervalo",
+            Tipo::Grande => "inteiroGrande",
+            Tipo::Decimal => "decimal",
+            Tipo::Nativo(r) => r.nome_tipo(),
+            Tipo::Classe(c) | Tipo::Objeto(c) => {
+                return ajuda::explicar(&c.nome).ok().map(|s| imprime(&s));
+            }
+            _ => return None,
+        };
+        Some(imprime(&ajuda::explicar_ou_sugerir(n)))
+    }
+
     pub fn eh_erro(&self, t: &Tipo) -> bool {
         match t {
             Tipo::Objeto(c) => {
@@ -2743,6 +2945,20 @@ impl<'a> Emissor<'a> {
         let def = &NATIVAS[i as usize];
         let java = self.java();
         let nome = def.nome;
+        if java && nome == "refletir" {
+            if let [a] = args {
+                if a.nome.is_none() {
+                    self.registrar_reflexoes();
+                    let v = self.arg_apoio(&a.valor);
+                    return Cod::prim(format!("Gandr.refletir({v})"));
+                }
+            }
+        }
+        if java && nome == "ajuda" {
+            if let Some(c) = self.ajuda_java(e, args) {
+                return c;
+            }
+        }
         if let Some((_, motivo)) = crate::emissor::SEM_TRADUCAO
             .iter()
             .find(|(n, _)| *n == nome)
@@ -2804,14 +3020,28 @@ impl<'a> Emissor<'a> {
                 }
             }
             _ => {
-                // variádica: os posicionais na ordem; os nomeados ficam de fora
-                if args.iter().any(|a| a.nome.is_some()) && nome != "escreva" {
+                // variádica: os posicionais na ordem; os nomeados ficam de fora,
+                // salvo a `chave:` de `máximo` e `mínimo`, que vem depois do vetor
+                let com_chave = matches!(nome, "máximo" | "mínimo")
+                    && args.iter().filter(|a| a.nome.is_none()).count() == 1
+                    && args
+                        .iter()
+                        .filter_map(|a| a.nome.as_ref())
+                        .all(|(n, _)| n == "chave");
+                if args.iter().any(|a| a.nome.is_some()) && nome != "escreva" && !com_chave {
                     return self.ainda_nao(&format!("`{nome}` com argumentos nomeados"), e.span);
                 }
                 for a in args {
                     if a.nome.is_none() {
                         v.push(Some(&a.valor));
                     }
+                }
+                if com_chave {
+                    v.extend(
+                        args.iter()
+                            .filter(|a| a.nome.is_some())
+                            .map(|a| Some(&a.valor)),
+                    );
                 }
             }
         }
@@ -3002,4 +3232,59 @@ pub fn sem_efeito(e: &Expr) -> bool {
         ExprK::Unaria(_, x) => sem_efeito(x),
         _ => false,
     }
+}
+
+/// Os códigos que o apoio do Java reconhece num erro pego (`codigoDoErro`).
+const CODIGOS_DE_ERRO_JAVA: &[&str] = &[
+    "E3001", "E3002", "E3003", "E3004", "E3006", "E3007", "E3008", "E3010", "E3011", "E3012",
+    "E3020", "E3040", "E3060",
+];
+
+/// As classes de erro do apoio do Java.
+const CLASSES_DE_ERRO_JAVA: &[&str] = &[
+    "Erro",
+    "ErroDeValor",
+    "ErroDeTipo",
+    "ErroDeÍndice",
+    "ErroDeChave",
+    "ErroDeConversão",
+    "ErroAritmético",
+    "ErroDeNulo",
+    "ErroDeArquivo",
+    "ErroDeAsserção",
+    "ErroNãoImplementado",
+];
+
+/// Os métodos que a própria classe declara, na ordem da máquina: os de
+/// instância (com o construtor) e depois os estáticos.
+fn metodos_da_classe(c: &Classe, interno: impl Fn(Id) -> Option<String>) -> Vec<String> {
+    let mut inst = Vec::new();
+    let mut est = Vec::new();
+    for mb in &c.membros {
+        let MembroK::Metodo {
+            tipo,
+            funcao,
+            sem_corpo,
+        } = &mb.k
+        else {
+            continue;
+        };
+        if *sem_corpo || matches!(tipo, TipoMetodo::Obter | TipoMetodo::Definir) {
+            continue;
+        }
+        let nome = interno(funcao.id).unwrap_or_else(|| {
+            funcao
+                .nome
+                .as_ref()
+                .map(|d| d.nome.clone())
+                .unwrap_or_else(|| "método".into())
+        });
+        if mb.estatico {
+            est.push(nome);
+        } else {
+            inst.push(nome);
+        }
+    }
+    inst.extend(est);
+    inst
 }

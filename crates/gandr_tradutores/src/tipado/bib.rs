@@ -41,7 +41,7 @@ impl<'a> Emissor<'a> {
     }
 
     /// Um argumento para um parâmetro do apoio (sempre em caixa: o apoio é genérico).
-    fn arg_apoio(&mut self, x: &Expr) -> String {
+    pub(crate) fn arg_apoio(&mut self, x: &Expr) -> String {
         // uma classe usada como valor (como em `afirmar.lança(f, ErroDeSaldo)`)
         if self.java() {
             if let ExprK::Nome(n) = &x.tipo {

@@ -278,7 +278,9 @@ antes de traduzir.
 - **Recursos do ambiente de ensino** (`medir`, `contar operações`,
   `desenhar`) não existem nas outras linguagens: a tradução recusa com
   E4001, explicando o motivo. O módulo `testes` vai junto para o Java, com
-  a mesma saída; no Python e no JavaScript ele também dá E4001. Os módulos `estruturas` e
+  a mesma saída; no Python e no JavaScript ele também dá E4001. `ajuda` e
+  `refletir` também vão para o Java com a mesma saída e dão E4001 nos outros
+  dois. Os módulos `estruturas` e
   `algoritmos` são traduzidos junto para Java (sem os desenhos) e dão E4002
   no Python e no JavaScript. Com `--forçar`, cada uso vira um comentário e o resto é
   traduzido.

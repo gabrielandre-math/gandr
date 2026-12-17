@@ -761,14 +761,14 @@ public final class Gandr {
     /** `máximo(v)` e `mínimo(v)` de uma coleção. */
     public static <T extends Comparable<? super T>> T máximo(Collection<T> v) {
         if (v.isEmpty()) {
-            throw new ErroDeValor("máximo de um vetor vazio");
+            throw new ErroDeValor("máximo: a coleção está vazia");
         }
         return Collections.max(v);
     }
 
     public static <T extends Comparable<? super T>> T mínimo(Collection<T> v) {
         if (v.isEmpty()) {
-            throw new ErroDeValor("mínimo de um vetor vazio");
+            throw new ErroDeValor("mínimo: a coleção está vazia");
         }
         return Collections.min(v);
     }
@@ -1593,6 +1593,34 @@ public final class Gandr {
         return r;
     }
 
+    /** `máximo(v, chave: f)` e `mínimo(v, chave: f)`: o primeiro com a maior (ou menor) chave. */
+    public static <T> T máximo(Collection<T> v, Function<? super T, ?> chave) {
+        return extremoPorChave(v, chave, true);
+    }
+
+    public static <T> T mínimo(Collection<T> v, Function<? super T, ?> chave) {
+        return extremoPorChave(v, chave, false);
+    }
+
+    static <T> T extremoPorChave(Collection<T> v, Function<? super T, ?> chave, boolean maior) {
+        if (v.isEmpty()) {
+            throw new ErroDeValor((maior ? "máximo" : "mínimo") + ": a coleção está vazia");
+        }
+        Iterator<T> it = v.iterator();
+        T melhor = it.next();
+        Object km = chave.apply(melhor);
+        while (it.hasNext()) {
+            T x = it.next();
+            Object k = chave.apply(x);
+            int o = ORDEM.compare(k, km);
+            if (maior ? o > 0 : o < 0) {
+                melhor = x;
+                km = k;
+            }
+        }
+        return melhor;
+    }
+
     public static <T> List<T> ordenar(List<T> v) {
         v.sort(ORDEM::compare);
         return v;
@@ -1706,6 +1734,13 @@ public final class Gandr {
         for (T x : v) {
             f.accept(x);
         }
+    }
+
+    /** `inverter((1, "a"))`: a tupla com os itens na ordem contrária. */
+    public static Tupla inverter(Tupla t) {
+        List<Object> r = new ArrayList<>(t.itens());
+        Collections.reverse(r);
+        return tupla(r);
     }
 
     public static <T> List<T> inverter(List<T> v) {
@@ -16616,6 +16651,93 @@ public final class Gandr {
         afirmarOrdem(a, -1);
     }
 
+    // ----- reflexão --------------------------------------------------------------------
+
+    /** Descrição de cada classe do programa, que a tradução registra. */
+    private static final Map<Class<?>, Object[]> REFLEXOES = new HashMap<>();
+
+    /**
+     * Registra as classes do programa: para cada uma, a classe do Java, o nome,
+     * o tipo, a mãe, os campos, os métodos, os decoradores e os decoradores de
+     * cada membro (o primeiro texto de cada linha é o membro).
+     */
+    public static boolean registrarReflexões(Object[] itens) {
+        for (int i = 0; i + 7 < itens.length; i += 8) {
+            REFLEXOES.put((Class<?>) itens[i], Arrays.copyOfRange(itens, i + 1, i + 8));
+        }
+        return true;
+    }
+
+    /** `refletir(valor)`: a descrição da classe do valor (ou da própria classe). */
+    public static Reflexão refletir(Object v) {
+        Class<?> c = v instanceof Class<?> k ? k : v == null ? null : v.getClass();
+        Object[] d = c == null ? null : reflexãoDe(c);
+        if (d != null) {
+            Map<String, List<String>> de = new LinkedHashMap<>();
+            for (String[] linha : (String[][]) d[6]) {
+                de.put(linha[0], new ArrayList<>(Arrays.asList(linha).subList(1, linha.length)));
+            }
+            return new Reflexão((String) d[0], (String) d[1], (String) d[2],
+                new ArrayList<>(Arrays.asList((String[]) d[3])),
+                new ArrayList<>(Arrays.asList((String[]) d[4])),
+                new ArrayList<>(Arrays.asList((String[]) d[5])), de);
+        }
+        Class<?> erro = v instanceof Class<?> k && Throwable.class.isAssignableFrom(k) ? k
+            : v instanceof Throwable t ? erroDoGandr(t).getClass() : null;
+        if (erro != null && Erro.class.isAssignableFrom(erro)) {
+            return new Reflexão(erro.getSimpleName(), "classe", erro == Erro.class ? null : "Erro",
+                new ArrayList<>(List.of("mensagem", "causa", "pilha")), new ArrayList<>(), new ArrayList<>(),
+                new LinkedHashMap<>());
+        }
+        return new Reflexão(tipoDe(v), "primitivo", null, new ArrayList<>(), new ArrayList<>(), new ArrayList<>(),
+            new LinkedHashMap<>());
+    }
+
+    /** A descrição registrada da classe ou da mais próxima entre as mães e as interfaces. */
+    private static Object[] reflexãoDe(Class<?> c) {
+        for (Class<?> k = c; k != null && k != Object.class; k = k.getSuperclass()) {
+            Object[] d = REFLEXOES.get(k);
+            if (d != null) return d;
+            for (Class<?> i : k.getInterfaces()) {
+                d = REFLEXOES.get(i);
+                if (d != null) return d;
+            }
+        }
+        return null;
+    }
+
+    /** Um valor como aparece dentro de uma coleção ou de um registro. */
+    static String exibirDentro(Object v) {
+        return exibir(v, true, new IdentityHashMap<>());
+    }
+
+    /**
+     * `ajuda(erro)` dentro de um `pegue`: a mensagem do erro e a explicação do
+     * código dele (ou da classe, para um erro criado pelo programa). `explicacoes`
+     * alterna chave e texto; a tradução põe ali os códigos e as classes de erro.
+     */
+    public static void ajudaDoErro(Object v, String[] explicacoes) {
+        if (!(v instanceof Throwable t)) {
+            escreva(v);
+            return;
+        }
+        Erro e = erroDoGandr(t);
+        String classe = e.getClass().getSimpleName();
+        StringBuilder s = new StringBuilder(classe).append(": ").append(e.mensagem == null ? "" : e.mensagem);
+        String codigo = codigoDoErro(t);
+        String texto = codigo.equals("E3050") ? null : explicacaoDe(explicacoes, codigo);
+        if (texto == null) texto = explicacaoDe(explicacoes, "#" + classe);
+        if (texto != null) s.append("\n\n").append(texto);
+        System.out.println(s);
+    }
+
+    private static String explicacaoDe(String[] pares, String chave) {
+        for (int i = 0; i + 1 < pares.length; i += 2) {
+            if (pares[i].equals(chave)) return pares[i + 1];
+        }
+        return null;
+    }
+
     /** O erro do Gandr que corresponde a uma exceção do Java. */
     private static Erro erroDoGandr(Throwable t) {
         if (t instanceof Erro e) return e;
@@ -16727,13 +16849,13 @@ record Tupla6<A, B, C, D, E, F>(A item1, B item2, C item3, D item4, E item5, F i
     }
 }
 
-/** Funções de três e quatro parâmetros (o Java só tem até `BiFunction`). */
-@FunctionalInterface
 /** Um valor da biblioteca com nome de tipo do Gandr (`resposta`, `conexão`). */
 interface Nativo {
     String tipoGandr();
 }
 
+/** Funções de três e quatro parâmetros (o Java só tem até `BiFunction`). */
+@FunctionalInterface
 interface Funcao3<A, B, C, R> {
     R apply(A a, B b, C c);
 }
@@ -16985,6 +17107,36 @@ class Erro extends RuntimeException {
     public String toString() {
         String nome = getClass().getSimpleName();
         return mensagem == null || mensagem.isEmpty() ? nome : nome + ": " + mensagem;
+    }
+}
+
+/** O registro `Reflexão` que `refletir` devolve. */
+final class Reflexão {
+    public final String nome;
+    public final String tipo;
+    public final String pai;
+    public final List<String> campos;
+    public final List<String> métodos;
+    public final List<String> decoradores;
+    public final Map<String, List<String>> decoradoresDe;
+
+    Reflexão(String nome, String tipo, String pai, List<String> campos, List<String> métodos,
+            List<String> decoradores, Map<String, List<String>> decoradoresDe) {
+        this.nome = nome;
+        this.tipo = tipo;
+        this.pai = pai;
+        this.campos = campos;
+        this.métodos = métodos;
+        this.decoradores = decoradores;
+        this.decoradoresDe = decoradoresDe;
+    }
+
+    @Override
+    public String toString() {
+        return "Reflexão(nome: " + Gandr.exibirDentro(nome) + ", tipo: " + Gandr.exibirDentro(tipo)
+            + ", pai: " + Gandr.exibirDentro(pai) + ", campos: " + Gandr.exibirDentro(campos)
+            + ", métodos: " + Gandr.exibirDentro(métodos) + ", decoradores: " + Gandr.exibirDentro(decoradores)
+            + ", decoradoresDe: " + Gandr.exibirDentro(decoradoresDe) + ")";
     }
 }
 
