@@ -132,7 +132,7 @@ fn dic_arg(a: &[Valor], i: usize) -> Resultado<Rc<RefCell<Dic>>> {
     }
 }
 
-fn tupla_arg(a: &[Valor]) -> Resultado<Rc<[Valor]>> {
+fn tupla_arg(a: &[Valor]) -> Resultado<gandr_vm::Fina<Valor>> {
     match a.first() {
         Some(Valor::Tupla(t)) => Ok(t.clone()),
         Some(v) => Err(tipo_errado("esperava tupla", v)),

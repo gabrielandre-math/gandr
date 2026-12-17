@@ -179,7 +179,7 @@ mod testes {
     #[test]
     fn copia_e_simples() {
         assert!(matches!(copia(&Valor::Inteiro(3)), Valor::Inteiro(3)));
-        assert!(simples(&Valor::Intervalo(1, 2, true)));
+        assert!(simples(&Valor::intervalo(1, 2, true)));
         assert!(!simples(&Valor::texto("a")));
         let t = Valor::texto("oi");
         assert!(matches!(copia(&t), Valor::Texto(ref s) if &**s == "oi"));

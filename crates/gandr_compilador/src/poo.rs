@@ -52,7 +52,7 @@ fn classes_do_topo(instrs: &[Instr]) -> Vec<&Rc<Classe>> {
 
 impl<'a> Compilador<'a> {
     fn texto_const(&mut self, t: &str) -> u32 {
-        self.f().proto.constante(Constante::Texto(Rc::from(t)))
+        self.f().proto.constante(Constante::Texto(Txt::from(t)))
     }
 
     pub(crate) fn obtem_nome(&mut self, nome: &str, span: Span) {
@@ -163,21 +163,21 @@ impl<'a> Compilador<'a> {
 
     fn definir_classe(&mut self, c: &Classe, cc: &ClasseCompilada) {
         let mut desc = ClasseDesc {
-            nome: Rc::from(cc.nome.as_str()),
+            nome: Txt::from(cc.nome.as_str()),
             global: cc.global,
             tipo: codigo_tipo(c.tipo),
             pai: cc.pai,
             interfaces: cc.interfaces.clone(),
             mesclas: cc.mesclas.clone(),
-            campos: cc.campos.iter().map(|s| Rc::from(s.as_str())).collect(),
-            estaticos: cc.estaticos.iter().map(|s| Rc::from(s.as_str())).collect(),
+            campos: cc.campos.iter().map(|s| Txt::from(s.as_str())).collect(),
+            estaticos: cc.estaticos.iter().map(|s| Txt::from(s.as_str())).collect(),
             variantes: cc
                 .variantes
                 .iter()
                 .map(|(n, cs)| {
                     (
-                        Rc::from(n.as_str()),
-                        cs.iter().map(|s| Rc::from(s.as_str())).collect(),
+                        Txt::from(n.as_str()),
+                        cs.iter().map(|s| Txt::from(s.as_str())).collect(),
                     )
                 })
                 .collect(),
@@ -186,15 +186,15 @@ impl<'a> Compilador<'a> {
             decoradores: cc
                 .decoradores
                 .iter()
-                .map(|s| Rc::from(s.as_str()))
+                .map(|s| Txt::from(s.as_str()))
                 .collect(),
             decoradores_membros: cc
                 .decoradores_membros
                 .iter()
                 .map(|(n, ds)| {
                     (
-                        Rc::from(n.as_str()),
-                        ds.iter().map(|s| Rc::from(s.as_str())).collect(),
+                        Txt::from(n.as_str()),
+                        ds.iter().map(|s| Txt::from(s.as_str())).collect(),
                     )
                 })
                 .collect(),
@@ -209,7 +209,7 @@ impl<'a> Compilador<'a> {
                         Visibilidade::Protegido => 1,
                         Visibilidade::Privado => 2,
                     };
-                    Some((Rc::from(m.nome()), n))
+                    Some((Txt::from(m.nome()), n))
                 })
                 .collect(),
         };
@@ -275,7 +275,7 @@ impl<'a> Compilador<'a> {
             self.funcao(funcao);
             self.isto.pop();
             desc.metodos
-                .push((Rc::from(nome_metodo(*tipo, funcao).as_str()), mb.estatico));
+                .push((Txt::from(nome_metodo(*tipo, funcao).as_str()), mb.estatico));
         }
         self.classe_atual = classe_fora;
         let p = &mut self.f().proto;

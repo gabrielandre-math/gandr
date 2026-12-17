@@ -835,11 +835,11 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
         "cripto.mdcEstendido" => |_, a| {
             let (g, x, y) = mdc_estendido(int(a, 0)? as i128, int(a, 1)? as i128);
             let caber = |n: i128| i64::try_from(n).map_err(|_| gandr_vm::estouro());
-            Ok(Valor::Tupla(Rc::from(vec![
+            Ok(Valor::tupla(vec![
                 Valor::Inteiro(caber(g)?),
                 Valor::Inteiro(caber(x)?),
                 Valor::Inteiro(caber(y)?),
-            ])))
+            ]))
         },
         "cripto.inversoModular" => |_, a| inverso(int(a, 0)?, int(a, 1)?).map(Valor::Inteiro),
         "cripto.potênciaModular" => {

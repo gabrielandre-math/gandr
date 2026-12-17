@@ -1,5 +1,6 @@
 //! Valores em tempo de execução.
 
+use crate::{Fina, Txt};
 use gandr_bytecode::Proto;
 use std::cell::RefCell;
 use std::cmp::Ordering;
@@ -11,7 +12,7 @@ pub type Celula = Rc<RefCell<Valor>>;
 
 /// Uma classe (ou interface, registro, enumeração, mescla) em tempo de execução.
 pub struct ClasseRt {
-    pub nome: Rc<str>,
+    pub nome: Txt,
     pub global: u32,
     /// 0 classe, 1 interface, 2 registro, 3 enumeração, 4 mescla.
     pub tipo: u8,
@@ -19,30 +20,30 @@ pub struct ClasseRt {
     /// Globais desta classe e de tudo de que ela herda (mães, interfaces, mesclas).
     pub ancestrais: Vec<u32>,
     /// Todos os campos de instância, os herdados primeiro.
-    pub campos: Vec<Rc<str>>,
-    pub indice: HashMap<Rc<str>, usize>,
+    pub campos: Vec<Txt>,
+    pub indice: HashMap<Txt, usize>,
     /// Closures que dão os valores iniciais dos campos, da mãe mais distante à própria classe.
     pub iniciares: Vec<Valor>,
     /// Métodos de instância, inclusive os herdados.
-    pub metodos: HashMap<Rc<str>, Valor>,
+    pub metodos: HashMap<Txt, Valor>,
     /// Acessores `obter` e `definir`, pelo nome do campo.
-    pub obter: HashMap<Rc<str>, Valor>,
-    pub definir: HashMap<Rc<str>, Valor>,
-    pub estaticos: RefCell<HashMap<Rc<str>, Valor>>,
-    pub metodos_estaticos: HashMap<Rc<str>, Valor>,
-    pub variantes: Vec<(Rc<str>, Vec<Rc<str>>)>,
+    pub obter: HashMap<Txt, Valor>,
+    pub definir: HashMap<Txt, Valor>,
+    pub estaticos: RefCell<HashMap<Txt, Valor>>,
+    pub metodos_estaticos: HashMap<Txt, Valor>,
+    pub variantes: Vec<(Txt, Vec<Txt>)>,
     /// Valores das variantes sem campos (criados uma vez).
     pub unitarias: RefCell<Vec<Option<Valor>>>,
     pub abstrata: bool,
     pub eh_erro: bool,
-    pub decoradores: Vec<Rc<str>>,
-    pub decoradores_membros: Vec<(Rc<str>, Vec<Rc<str>>)>,
+    pub decoradores: Vec<Txt>,
+    pub decoradores_membros: Vec<(Txt, Vec<Txt>)>,
     /// Nomes dos métodos declarados na própria classe (para `refletir`).
-    pub nomes_metodos: Vec<Rc<str>>,
-    pub nomes_estaticos: Vec<Rc<str>>,
+    pub nomes_metodos: Vec<Txt>,
+    pub nomes_estaticos: Vec<Txt>,
     /// Membros que não são públicos, inclusive os herdados: nome ->
     /// (global da classe dona, 1 protegido ou 2 privado).
-    pub restritos: HashMap<Rc<str>, (u32, u8)>,
+    pub restritos: HashMap<Txt, (u32, u8)>,
     /// Número de série desta classe, único na execução e nunca repetido:
     /// é a chave dos caches inline da máquina (o endereço da classe poderia
     /// voltar a ser usado por outra depois de liberado).
@@ -50,7 +51,7 @@ pub struct ClasseRt {
     /// Os mesmos métodos de `metodos`, por posição, para os caches inline;
     /// `posicao_metodo` dá a posição pelo nome.
     pub vtabela: Vec<Valor>,
-    pub posicao_metodo: HashMap<Rc<str>, u32>,
+    pub posicao_metodo: HashMap<Txt, u32>,
 }
 
 static SERIAL_CLASSE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
@@ -62,9 +63,7 @@ impl ClasseRt {
     }
 
     /// A tabela de métodos por posição, montada a partir de `metodos`.
-    pub fn montar_vtabela(
-        metodos: &HashMap<Rc<str>, Valor>,
-    ) -> (Vec<Valor>, HashMap<Rc<str>, u32>) {
+    pub fn montar_vtabela(metodos: &HashMap<Txt, Valor>) -> (Vec<Valor>, HashMap<Txt, u32>) {
         let mut tabela = Vec::with_capacity(metodos.len());
         let mut posicao = HashMap::with_capacity(metodos.len());
         for (nome, f) in metodos {
@@ -103,7 +102,7 @@ impl ClasseRt {
     /// Guarda num campo estático (da classe que o declarou).
     pub fn guardar_estatico(&self, nome: &str, v: Valor) -> bool {
         if self.estaticos.borrow().contains_key(nome) {
-            self.estaticos.borrow_mut().insert(Rc::from(nome), v);
+            self.estaticos.borrow_mut().insert(Txt::from(nome), v);
             return true;
         }
         match &self.pai {
@@ -149,7 +148,7 @@ impl Drop for Objeto {
 
 impl Objeto {
     /// Nomes dos campos deste objeto (os da variante, numa enumeração).
-    pub fn nomes_campos(&self) -> Vec<Rc<str>> {
+    pub fn nomes_campos(&self) -> Vec<Txt> {
         match self.variante {
             Some(v) => self.classe.variantes[v as usize].1.clone(),
             None => self.classe.campos.clone(),
@@ -194,13 +193,15 @@ pub enum Valor {
     Inteiro(i64),
     Real(f64),
     Caractere(char),
-    Texto(Rc<str>),
+    Texto(Txt),
     Vetor(Rc<RefCell<Vec<Valor>>>),
     Dicionario(Rc<RefCell<Dic>>),
-    Tupla(Rc<[Valor]>),
+    Tupla(Fina<Valor>),
     Funcao(Rc<Closure>),
     Nativa(u32),
-    Intervalo(i64, i64, bool),
+    /// Início, fim e se o fim entra; numa caixa, para o `Valor` caber em
+    /// 16 bytes.
+    Intervalo(Rc<(i64, i64, bool)>),
     Celula(Celula),
     Iter(Rc<RefCell<Iterador>>),
     Objeto(Rc<Objeto>),
@@ -209,7 +210,7 @@ pub enum Valor {
     Conjunto(Rc<RefCell<Dic>>),
     Memo(Rc<Memo>),
     /// Valor opaco da biblioteca padrão (regex, arquivo aberto, data...).
-    Nativo(Rc<dyn crate::nativo::ValorNativo>),
+    Nativo(Rc<Box<dyn crate::nativo::ValorNativo>>),
     /// Valores menos comuns (intervalo com passo, inteiro grande, decimal).
     Extra(Rc<crate::extra::Extra>),
 }
@@ -273,7 +274,7 @@ pub enum Chave {
     Logico(bool),
     Inteiro(i64),
     Caractere(char),
-    Texto(Rc<str>),
+    Texto(Txt),
     Tupla(Vec<Chave>),
     /// Registro ou variante: igualdade pelo conteúdo.
     Valor(usize, Option<u16>, Vec<Chave>),
@@ -395,22 +396,13 @@ impl Dic {
 
 impl Valor {
     pub fn texto(s: &str) -> Valor {
-        Valor::Texto(Rc::from(s))
+        Valor::Texto(Txt::from(s))
     }
 
     /// `a` seguido de `b`, copiando cada um uma vez só, direto para o texto
     /// novo (sem passar por um `String` intermediário).
     pub fn texto_concatenado(a: &str, b: &str) -> Valor {
-        let mut r = Rc::<[u8]>::new_uninit_slice(a.len() + b.len());
-        let lugar = Rc::get_mut(&mut r).expect("acabou de ser criado");
-        let (inicio, fim) = lugar.split_at_mut(a.len());
-        inicio.write_copy_of_slice(a.as_bytes());
-        fim.write_copy_of_slice(b.as_bytes());
-        // SEGURANÇA: os dois trechos foram escritos acima, e dois textos
-        // UTF-8 seguidos formam um texto UTF-8; `str` e `[u8]` têm o mesmo
-        // formato na memória.
-        let bytes = unsafe { r.assume_init() };
-        Valor::Texto(unsafe { Rc::from_raw(Rc::into_raw(bytes) as *const str) })
+        Valor::Texto(Txt::de_partes(&[a, b]))
     }
 
     pub fn vetor(v: Vec<Valor>) -> Valor {
@@ -418,7 +410,16 @@ impl Valor {
     }
 
     pub fn tupla(v: Vec<Valor>) -> Valor {
-        Valor::Tupla(Rc::from(v))
+        Valor::Tupla(Fina::from(v))
+    }
+
+    pub fn intervalo(inicio: i64, fim: i64, inclusivo: bool) -> Valor {
+        Valor::Intervalo(Rc::new((inicio, fim, inclusivo)))
+    }
+
+    /// Um valor opaco da biblioteca padrão.
+    pub fn nativo(n: impl crate::nativo::ValorNativo + 'static) -> Valor {
+        Valor::Nativo(Rc::new(Box::new(n)))
     }
 
     pub fn nome_tipo(&self) -> &'static str {
@@ -504,7 +505,7 @@ impl Valor {
         Some(match self {
             Valor::Vetor(x) => e(x),
             Valor::Dicionario(x) | Valor::Conjunto(x) => e(x),
-            Valor::Tupla(x) => e(x),
+            Valor::Tupla(x) => Fina::endereco(x),
             Valor::Objeto(x) => e(x),
             Valor::Funcao(x) => e(x),
             Valor::Celula(x) => e(x),
@@ -542,7 +543,7 @@ impl Valor {
                 }
                 Some(a.len().cmp(&b.len()))
             }
-            (Valor::Nativo(a), Valor::Nativo(b)) => a.comparar(&**b),
+            (Valor::Nativo(a), Valor::Nativo(b)) => a.comparar(&***b),
             _ => None,
         }
     }
@@ -622,7 +623,7 @@ fn igual_raso(a: &Valor, b: &Valor) -> Raso {
             }
         }
         (Valor::Tupla(x), Valor::Tupla(y)) => {
-            if Rc::ptr_eq(x, y) {
+            if Fina::ptr_eq(x, y) {
                 Raso::Sim
             } else if x.len() != y.len() {
                 Raso::Nao
@@ -639,7 +640,7 @@ fn igual_raso(a: &Valor, b: &Valor) -> Raso {
         }
         (Valor::Funcao(x), Valor::Funcao(y)) => r(Rc::ptr_eq(x, y)),
         (Valor::Nativa(x), Valor::Nativa(y)) => r(x == y),
-        (Valor::Intervalo(x, y, z), Valor::Intervalo(u, v, w)) => r((x, y, z) == (u, v, w)),
+        (Valor::Intervalo(x), Valor::Intervalo(y)) => r(x == y),
         (Valor::Objeto(x), Valor::Objeto(y)) => {
             if Rc::ptr_eq(x, y) {
                 Raso::Sim
@@ -654,7 +655,7 @@ fn igual_raso(a: &Valor, b: &Valor) -> Raso {
         }
         (Valor::Classe(x), Valor::Classe(y)) => r(Rc::ptr_eq(x, y)),
         (Valor::Memo(x), Valor::Memo(y)) => r(Rc::ptr_eq(x, y)),
-        (Valor::Nativo(x), Valor::Nativo(y)) => r(Rc::ptr_eq(x, y) || x.igual(&**y)),
+        (Valor::Nativo(x), Valor::Nativo(y)) => r(Rc::ptr_eq(x, y) || x.igual(&***y)),
         (Valor::Extra(x), Valor::Extra(y))
             if matches!(
                 (&**x, &**y),
@@ -1007,8 +1008,9 @@ fn exibir_dentro(
                 nn.get(*i as usize).copied().unwrap_or("nativa")
             );
         }
-        Valor::Intervalo(a, b, inc) => {
-            let _ = write!(s, "{a}..{}{b}", if *inc { "=" } else { "" });
+        Valor::Intervalo(f) => {
+            let (a, b, inc) = **f;
+            let _ = write!(s, "{a}..{}{b}", if inc { "=" } else { "" });
         }
         Valor::Extra(e) => match &**e {
             crate::extra::Extra::Passo(p) => s.push_str(&p.exibir()),
@@ -1041,7 +1043,7 @@ fn exibir_dentro(
                 s.push_str(&texto_medicao(&o.campos.borrow()));
                 return;
             }
-            let (nome, nomes): (Rc<str>, Vec<Rc<str>>) = match (c.tipo, o.variante) {
+            let (nome, nomes): (Txt, Vec<Txt>) = match (c.tipo, o.variante) {
                 (3, Some(i)) => (
                     c.variantes[i as usize].0.clone(),
                     c.variantes[i as usize].1.clone(),
@@ -1182,5 +1184,18 @@ mod testes {
             &Valor::vetor(vec![Valor::Inteiro(1)])
         ));
         assert!(s.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod testes_tamanho {
+    use super::*;
+
+    /// Dois valores por linha de cache: a pilha, os vetores e as tuplas
+    /// copiam um terço a menos que com 24 bytes.
+    #[test]
+    fn o_valor_cabe_em_16_bytes() {
+        assert_eq!(std::mem::size_of::<Valor>(), 16);
+        assert_eq!(std::mem::size_of::<Option<Valor>>(), 16);
     }
 }

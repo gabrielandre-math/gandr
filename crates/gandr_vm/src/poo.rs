@@ -1,6 +1,7 @@
 //! Classes, objetos e exceções em tempo de execução.
 
 use crate::valor::{ClasseRt, Memo, Objeto};
+use crate::Txt;
 use crate::{Chave, Dic, Iterador, Valor};
 use crate::{ErroExec, Resultado, Tratador, Vm};
 use gandr_bytecode::ClasseDesc;
@@ -74,7 +75,7 @@ impl Vm {
                 } else {
                     Some(lista[ERRO].clone())
                 };
-                let campos: Vec<Rc<str>> = CAMPOS_ERRO.iter().map(|c| Rc::from(*c)).collect();
+                let campos: Vec<Txt> = CAMPOS_ERRO.iter().map(|c| Txt::from(*c)).collect();
                 let mut ancestrais = vec![i as u32];
                 if let Some(p) = &pai {
                     ancestrais.extend(p.ancestrais.iter().copied());
@@ -86,9 +87,9 @@ impl Vm {
             for (k, nome) in CLASSES_EXTRAS.iter().enumerate() {
                 let g = (CLASSES_ERRO.len() + k) as u32;
                 let (tipo, campos) = if *nome == "Reflexão" {
-                    (2, CAMPOS_REFLEXAO.iter().map(|c| Rc::from(*c)).collect())
+                    (2, CAMPOS_REFLEXAO.iter().map(|c| Txt::from(*c)).collect())
                 } else if *nome == "Medição" {
-                    (2, CAMPOS_MEDICAO.iter().map(|c| Rc::from(*c)).collect())
+                    (2, CAMPOS_MEDICAO.iter().map(|c| Txt::from(*c)).collect())
                 } else {
                     (1, Vec::new())
                 };
@@ -254,12 +255,12 @@ impl Vm {
             .filter_map(|g| classe_de(self, *g))
             .collect();
         let mut ancestrais = vec![d.global];
-        let mut campos: Vec<Rc<str>> = Vec::new();
+        let mut campos: Vec<Txt> = Vec::new();
         let mut iniciares = Vec::new();
-        let mut metodos: HashMap<Rc<str>, Valor> = HashMap::new();
+        let mut metodos: HashMap<Txt, Valor> = HashMap::new();
         let mut obter = HashMap::new();
         let mut definir = HashMap::new();
-        let mut restritos: HashMap<Rc<str>, (u32, u8)> = HashMap::new();
+        let mut restritos: HashMap<Txt, (u32, u8)> = HashMap::new();
         for i in &interfaces {
             ancestrais.extend(i.ancestrais.iter().copied());
             for (k, v) in &i.metodos {
@@ -311,9 +312,9 @@ impl Vm {
                 nomes_estaticos.push(nome.clone());
                 metodos_estaticos.insert(nome.clone(), f);
             } else if let Some(campo) = nome.strip_prefix("obter ") {
-                obter.insert(Rc::from(campo), f);
+                obter.insert(Txt::from(campo), f);
             } else if let Some(campo) = nome.strip_prefix("definir ") {
-                definir.insert(Rc::from(campo), f);
+                definir.insert(Txt::from(campo), f);
             } else {
                 nomes_metodos.push(nome.clone());
                 metodos.insert(nome.clone(), f);
@@ -983,10 +984,10 @@ impl Vm {
             _ => None,
         };
         let textos =
-            |xs: &[Rc<str>]| Valor::vetor(xs.iter().map(|x| Valor::Texto(x.clone())).collect());
+            |xs: &[Txt]| Valor::vetor(xs.iter().map(|x| Valor::Texto(x.clone())).collect());
         let campos = match &c {
             Some(c) => {
-                let mut ms: Vec<Rc<str>> = c.nomes_metodos.clone();
+                let mut ms: Vec<Txt> = c.nomes_metodos.clone();
                 ms.extend(c.nomes_estaticos.iter().cloned());
                 let mut d = Dic::default();
                 for (n, ds) in &c.decoradores_membros {
@@ -1102,7 +1103,7 @@ pub(crate) fn classe_vazia(
     tipo: u8,
     pai: Option<Rc<ClasseRt>>,
     ancestrais: Vec<u32>,
-    campos: Vec<Rc<str>>,
+    campos: Vec<Txt>,
     eh_erro: bool,
 ) -> ClasseRt {
     let indice = campos
@@ -1111,7 +1112,7 @@ pub(crate) fn classe_vazia(
         .map(|(i, c)| (c.clone(), i))
         .collect();
     ClasseRt {
-        nome: Rc::from(nome),
+        nome: Txt::from(nome),
         global,
         tipo,
         pai,

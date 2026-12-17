@@ -12,6 +12,7 @@ mod dados;
 mod desenhos;
 mod ensino;
 pub use ensino::{ajustar, estimar, ordens, valor_da_ordem, Ajuste, Ordem};
+use gandr_vm::Txt;
 mod estatistica;
 mod exatos;
 mod externo;
@@ -142,7 +143,7 @@ fn real(args: &[Valor], i: usize) -> Resultado<f64> {
     }
 }
 
-fn texto(args: &[Valor], i: usize) -> Resultado<Rc<str>> {
+fn texto(args: &[Valor], i: usize) -> Resultado<Txt> {
     match arg(args, i) {
         Some(Valor::Texto(t)) => Ok(t.clone()),
         Some(v) => Err(tipo_errado("esperava texto", v)),
@@ -510,7 +511,7 @@ fn nativa(nome: &str) -> Option<FnNativa> {
                 Some(Valor::Vetor(v)) => v.borrow().len() as i64,
                 Some(Valor::Dicionario(d)) | Some(Valor::Conjunto(d)) => d.borrow().len() as i64,
                 Some(Valor::Tupla(t)) => t.len() as i64,
-                Some(Valor::Intervalo(a, b, inc)) => tamanho_intervalo(*a, *b, *inc),
+                Some(Valor::Intervalo(f)) => tamanho_intervalo(f.0, f.1, f.2),
                 Some(Valor::Extra(e)) if passo_de(e).is_some() => passo_de(e).unwrap().tamanho(),
                 Some(v) => return Err(tipo_errado("tamanho mede textos e coleções", v)),
                 None => return Err(ErroExec::novo("E3010", "tamanho de um valor nulo")),
@@ -630,7 +631,7 @@ fn nativa(nome: &str) -> Option<FnNativa> {
             let v = args.get(1).cloned().unwrap_or(Valor::Nulo);
             Ok(Valor::vetor((0..n).map(|_| clonar_profundo(&v)).collect()))
         },
-        "intervalo" => |_, args| Ok(Valor::Intervalo(int(args, 0)?, int(args, 1)?, false)),
+        "intervalo" => |_, args| Ok(Valor::intervalo(int(args, 0)?, int(args, 1)?, false)),
         "ordenado" => |vm, args| {
             let mut v = vetor(args, 0)?.borrow().clone();
             match arg(args, 1).cloned() {
@@ -700,7 +701,7 @@ fn nativa(nome: &str) -> Option<FnNativa> {
             Ok(Valor::Logico(match (a, b) {
                 (Valor::Vetor(x), Valor::Vetor(y)) => Rc::ptr_eq(x, y),
                 (Valor::Dicionario(x), Valor::Dicionario(y)) => Rc::ptr_eq(x, y),
-                (Valor::Tupla(x), Valor::Tupla(y)) => Rc::ptr_eq(x, y),
+                (Valor::Tupla(x), Valor::Tupla(y)) => gandr_vm::Fina::ptr_eq(x, y),
                 (Valor::Funcao(x), Valor::Funcao(y)) => Rc::ptr_eq(x, y),
                 _ => a.igual(b),
             }))
@@ -1228,8 +1229,9 @@ fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             _ => Err(ErroExec::new_tipo("esperava tupla")),
         },
         (Intervalo, "paraVetor") => |_, a| match a.first() {
-            Some(Valor::Intervalo(x, y, inc)) => {
-                let n = tamanho_intervalo(*x, *y, *inc);
+            Some(Valor::Intervalo(f)) => {
+                let (x, y, inc) = **f;
+                let n = tamanho_intervalo(x, y, inc);
                 if n > 100_000_000 {
                     return Err(invalida("intervalo grande demais para virar vetor"));
                 }
@@ -1250,9 +1252,7 @@ fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             _ => Err(ErroExec::new_tipo("esperava intervalo")),
         },
         (Intervalo, "tamanho") => |_, a| match a.first() {
-            Some(Valor::Intervalo(x, y, inc)) => {
-                Ok(Valor::Inteiro(tamanho_intervalo(*x, *y, *inc)))
-            }
+            Some(Valor::Intervalo(f)) => Ok(Valor::Inteiro(tamanho_intervalo(f.0, f.1, f.2))),
             Some(Valor::Extra(e)) if passo_de(e).is_some() => {
                 Ok(Valor::Inteiro(passo_de(e).unwrap().tamanho()))
             }

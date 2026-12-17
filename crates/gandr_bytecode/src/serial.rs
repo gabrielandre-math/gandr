@@ -16,6 +16,7 @@
 //! mudar a tabela e subir [`VERSAO_FORMATO`]: as duas funções da tabela casam
 //! todas as variantes, então o compilador do Rust avisa o que faltou.
 
+use crate::Txt;
 use crate::{Captura, ClasseDesc, Constante, Op, Proto};
 use gandr_diagnosticos::Span;
 use std::fmt;
@@ -138,7 +139,7 @@ impl Escritor {
         }
     }
 
-    pub fn textos(&mut self, v: &[Rc<str>]) {
+    pub fn textos(&mut self, v: &[Txt]) {
         self.usize(v.len());
         for t in v {
             self.texto(t);
@@ -271,12 +272,12 @@ impl<'a> Leitor<'a> {
         self.fatia(n)
     }
 
-    pub fn texto(&mut self) -> R<Rc<str>> {
+    pub fn texto(&mut self) -> R<Txt> {
         let n = self.tamanho()?;
         let inicio = self.pos;
         let b = self.fatia(n)?;
         match std::str::from_utf8(b) {
-            Ok(t) => Ok(Rc::from(t)),
+            Ok(t) => Ok(Txt::from(t)),
             Err(_) => Err(ErroLeitura {
                 mensagem: "texto com UTF-8 inválido".into(),
                 posicao: inicio,
@@ -309,7 +310,7 @@ impl<'a> Leitor<'a> {
         })
     }
 
-    pub fn textos(&mut self) -> R<Vec<Rc<str>>> {
+    pub fn textos(&mut self) -> R<Vec<Txt>> {
         let n = self.tamanho()?;
         (0..n).map(|_| self.texto()).collect()
     }
@@ -484,7 +485,7 @@ fn ler_constante(l: &mut Leitor) -> R<Constante> {
 }
 
 /// Pares de um nome com uma lista de nomes (variantes, decoradores dos membros).
-type Pares = Vec<(Rc<str>, Vec<Rc<str>>)>;
+type Pares = Vec<(Txt, Vec<Txt>)>;
 
 fn gravar_pares_textos(e: &mut Escritor, v: &Pares) {
     e.usize(v.len());
