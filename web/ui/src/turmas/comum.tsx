@@ -1,0 +1,111 @@
+// Peças comuns das telas de turmas: o tema, o campo de senha, o envio de
+// formulário com o erro do servidor e o botão de copiar.
+import { useState, type FormEvent } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { Moon, Sun } from 'lucide-react';
+
+export const SENHA_MINIMA = 8;
+
+function trocarTema() {
+  const el = document.documentElement;
+  const novo = el.dataset.tema === 'escuro' ? 'claro' : 'escuro';
+  el.dataset.tema = novo;
+  try {
+    localStorage.setItem('gandr.tema', novo);
+  } catch {
+    /* sem armazenamento */
+  }
+}
+
+export function BotaoTema() {
+  const [, setVez] = useState(0);
+  const escuro = document.documentElement.dataset.tema === 'escuro';
+  return (
+    <button
+      type="button"
+      className="bt bt-fantasma bt-p pn-tema"
+      aria-label={escuro ? 'Usar o tema claro' : 'Usar o tema escuro'}
+      onClick={() => {
+        trocarTema();
+        setVez((x) => x + 1);
+      }}
+    >
+      {escuro ? <Sun size={15} /> : <Moon size={15} />}
+    </button>
+  );
+}
+
+export function CampoSenha({ rotulo, valor, mudar, nova, id }: { rotulo: string; valor: string; mudar: (v: string) => void; nova?: boolean; id: string }) {
+  const [ver, setVer] = useState(false);
+  return (
+    <label className="pn-campo" htmlFor={id}>
+      <span>{rotulo}</span>
+      <span className="tm-senha">
+        <input
+          id={id}
+          type={ver ? 'text' : 'password'}
+          value={valor}
+          onChange={(e) => mudar(e.target.value)}
+          autoComplete={nova ? 'new-password' : 'current-password'}
+          minLength={nova ? SENHA_MINIMA : undefined}
+          maxLength={256}
+          required
+        />
+        <button type="button" className="tm-ver" onClick={() => setVer((v) => !v)} aria-pressed={ver}>
+          {ver ? 'Esconder' : 'Mostrar'}
+        </button>
+      </span>
+    </label>
+  );
+}
+
+/** Envia o formulário mostrando "indo" e o erro do servidor. */
+export function useEnvio() {
+  const [indo, setIndo] = useState(false);
+  const [erro, setErro] = useState('');
+  const enviar = (f: () => Promise<void>) => async (e: FormEvent) => {
+    e.preventDefault();
+    setIndo(true);
+    setErro('');
+    try {
+      await f();
+    } catch (x) {
+      setErro((x as Error).message);
+    } finally {
+      setIndo(false);
+    }
+  };
+  return { indo, erro, setErro, enviar };
+}
+
+export function Erro({ texto }: { texto: string }) {
+  return (
+    <AnimatePresence>
+      {texto && (
+        <motion.p className="pn-erro tm-erro" role="alert" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+          {texto}
+        </motion.p>
+      )}
+    </AnimatePresence>
+  );
+}
+
+
+/** Copia um texto; o rótulo vira "Copiado" por 2 segundos. */
+export function BotaoCopiar({ texto, rotulo = 'Copiar', primario }: { texto: string; rotulo?: string; primario?: boolean }) {
+  const [copiado, setCopiado] = useState(false);
+  return (
+    <button
+      type="button"
+      className={`bt bt-p${primario ? ' bt-primario' : ''}`}
+      onClick={() =>
+        navigator.clipboard?.writeText(texto).then(() => {
+          setCopiado(true);
+          setTimeout(() => setCopiado(false), 2000);
+        })
+      }
+    >
+      {copiado ? 'Copiado' : rotulo}
+    </button>
+  );
+}

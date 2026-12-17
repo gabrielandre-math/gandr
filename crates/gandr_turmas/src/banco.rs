@@ -1,8 +1,10 @@
-//! Os dados do painel do professor, num arquivo SQLite no servidor da
-//! faculdade (`dados/painel.sqlite`). Nada sai da máquina.
+//! Os dados da plataforma de turmas, num arquivo SQLite no servidor da
+//! faculdade (`dados/turmas.sqlite`). Nada sai da máquina.
 //!
-//! - `turma`: um curso da plataforma (o `context` do LTI);
-//! - `pessoa`: quem abriu alguma atividade, com o papel (aluno ou professor);
+//! - `turma`: uma turma da plataforma do Gandr ou um curso de uma plataforma
+//!   LTI (o `context`);
+//! - `pessoa`: quem está na turma, com o papel (aluno ou professor); nas
+//!   turmas do Gandr o usuário é `conta:<id>`;
 //! - `abertura`: a primeira e a última vez que cada aluno abriu cada exercício;
 //! - `entrega`: cada resposta entregue, com o código, a nota e os testes;
 //! - `evento`: cada execução no editor, com o código do erro e a linha;
@@ -10,6 +12,9 @@
 //! - `prova` e `prova_aluno`: a janela, as regras e o que cada aluno fez;
 //! - `conta`, `sessao`, `convite` e `link_senha`: as contas da plataforma
 //!   (ver o módulo `contas`);
+//! - `codigo_turma`: o código de entrada de cada turma da plataforma (as
+//!   turmas e quem está nelas ficam em `turma` e `pessoa`; ver o módulo
+//!   `turmas`);
 //! - `chave_app`: as chaves que ligam o app de computador do professor ao
 //!   painel (só o resumo SHA-256 fica guardado).
 
@@ -132,6 +137,14 @@ CREATE TABLE IF NOT EXISTS link_senha (
     expira INTEGER NOT NULL,
     usado INTEGER
 );
+CREATE TABLE IF NOT EXISTS codigo_turma (
+    turma TEXT PRIMARY KEY,
+    codigo TEXT NOT NULL UNIQUE,
+    criado_por INTEGER NOT NULL,
+    criado INTEGER NOT NULL,
+    expira INTEGER NOT NULL,
+    ativo INTEGER NOT NULL DEFAULT 1
+);
 CREATE TABLE IF NOT EXISTS chave_app (
     resumo TEXT PRIMARY KEY,
     turma TEXT NOT NULL,
@@ -208,7 +221,38 @@ fn linha_json(r: &rusqlite::Row, colunas: &[&str]) -> rusqlite::Result<Json> {
     Ok(j)
 }
 
-fn erro(e: rusqlite::Error) -> String {
+/// Colunas que entraram depois da primeira versão do banco: quem já tinha o
+/// arquivo ganha as colunas na primeira vez que o servidor abre.
+const COLUNAS_NOVAS: &[(&str, &str, &str)] = &[
+    ("turma", "disciplina", "TEXT"),
+    ("turma", "periodo", "TEXT"),
+    ("turma", "criada", "INTEGER"),
+    ("turma", "arquivada", "INTEGER"),
+    ("pessoa", "matricula", "TEXT"),
+    ("convite", "turma", "TEXT"),
+    ("convite", "email", "TEXT"),
+    ("convite", "nome", "TEXT"),
+    ("convite", "matricula", "TEXT"),
+];
+
+fn migrar(c: &Connection) -> Result<(), String> {
+    for (tabela, coluna, tipo) in COLUNAS_NOVAS {
+        let existe = c
+            .prepare(&format!("PRAGMA table_info({tabela})"))
+            .and_then(|mut q| {
+                let nomes = q.query_map([], |r| r.get::<_, String>(1))?;
+                Ok(nomes.filter_map(Result::ok).any(|n| n == *coluna))
+            })
+            .map_err(erro)?;
+        if !existe {
+            c.execute_batch(&format!("ALTER TABLE {tabela} ADD COLUMN {coluna} {tipo}"))
+                .map_err(erro)?;
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn erro(e: rusqlite::Error) -> String {
     format!("banco do painel: {e}")
 }
 
@@ -260,6 +304,7 @@ impl Banco {
         c.busy_timeout(std::time::Duration::from_secs(5))
             .map_err(erro)?;
         c.execute_batch(ESQUEMA).map_err(erro)?;
+        migrar(&c)?;
         Ok(Banco {
             conexao: Mutex::new(c),
         })
@@ -962,5 +1007,37 @@ mod testes {
         assert!(b.terminou_prova(p.id, "u1"));
         let a = b.alunos_da_prova(p.id).unwrap();
         assert_eq!(a[0].obter("colagens").unwrap().inteiro(), Some(1));
+    }
+
+    #[test]
+    fn banco_antigo_ganha_as_colunas_novas() {
+        let arquivo =
+            std::env::temp_dir().join(format!("gandr-migrar-{}.sqlite", std::process::id()));
+        let _ = std::fs::remove_file(&arquivo);
+        {
+            let c = Connection::open(&arquivo).unwrap();
+            c.execute_batch(
+                "CREATE TABLE turma (id TEXT PRIMARY KEY, plataforma TEXT NOT NULL, titulo TEXT NOT NULL);
+                 CREATE TABLE pessoa (turma TEXT NOT NULL, usuario TEXT NOT NULL, nome TEXT NOT NULL,
+                     papel TEXT NOT NULL, visto INTEGER NOT NULL, PRIMARY KEY (turma, usuario));
+                 INSERT INTO turma VALUES ('t1', 'moodle', 'Turma antiga');",
+            )
+            .unwrap();
+        }
+        let b = Banco::abrir(&arquivo).unwrap();
+        assert_eq!(b.titulo_da_turma("t1").as_deref(), Some("Turma antiga"));
+        let colunas: Vec<String> = b
+            .c()
+            .prepare("PRAGMA table_info(pessoa)")
+            .unwrap()
+            .query_map([], |r| r.get(1))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        assert!(colunas.contains(&"matricula".to_string()));
+        drop(b);
+        // abrir de novo não tenta criar as colunas outra vez
+        Banco::abrir(&arquivo).unwrap();
+        let _ = std::fs::remove_file(&arquivo);
     }
 }

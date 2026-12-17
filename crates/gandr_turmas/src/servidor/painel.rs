@@ -57,7 +57,7 @@ fn corpo_json(p: &Pedido) -> Result<Json, Falha> {
         .map_err(|e| pedido_ruim(format!("JSON inválido: {e}")))
 }
 
-fn resumo_da_chave(chave: &str) -> String {
+pub(super) fn resumo_da_chave(chave: &str) -> String {
     gandr_pacotes::soma::sha256_bytes(chave.as_bytes())
         .iter()
         .map(|b| format!("{b:02x}"))
@@ -111,6 +111,11 @@ impl Servidor {
             let (turma, usuario, nome) = b
                 .dono_da_chave(&resumo_da_chave(chave.trim()))
                 .ok_or_else(|| recusa("chave do app desconhecida; gere outra no painel"))?;
+            if !b.chave_vale(&turma, &usuario) {
+                return Err(recusa(
+                    "esta chave não vale mais: a turma foi arquivada ou você saiu dela",
+                ));
+            }
             return Ok(Professor {
                 turma,
                 usuario,
