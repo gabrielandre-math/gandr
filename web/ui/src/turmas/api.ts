@@ -17,6 +17,81 @@ export interface Convite {
   papel: string;
   convidado_por: string;
   expira: number;
+  /** Convite de turma: a turma em que a pessoa entra. */
+  turma: string | null;
+  turma_titulo: string | null;
+  /** Convite da lista de alunos: o e-mail e o nome da lista. */
+  email: string | null;
+  nome: string | null;
+}
+
+export interface Turma {
+  id: string;
+  titulo: string;
+  disciplina: string | null;
+  periodo: string | null;
+  criada: number;
+  arquivada: number | null;
+}
+
+/** Uma linha de `GET turmas`. */
+export interface TurmaDaConta extends Turma {
+  papel: 'professor' | 'aluno';
+  alunos: number;
+}
+
+export interface Membro {
+  conta: number;
+  nome: string;
+  email: string;
+  papel: 'professor' | 'aluno';
+  matricula: string | null;
+  visto: number;
+}
+
+export interface CodigoDaTurma {
+  codigo: string;
+  expira: number;
+  ativo: boolean;
+  link: string;
+}
+
+export interface ConviteDaTurma {
+  papel: 'professor' | 'aluno';
+  email: string | null;
+  nome: string | null;
+  matricula: string | null;
+  criado: number;
+  expira: number;
+}
+
+export interface ChaveDoApp {
+  id: string;
+  criada: number;
+}
+
+/** `GET turmas/{id}`: o professor recebe tudo, o aluno só o básico. */
+export interface DetalhesDaTurma extends Turma {
+  papel: 'professor' | 'aluno';
+  membros?: Membro[];
+  codigo?: CodigoDaTurma | null;
+  convites?: ConviteDaTurma[];
+  chaves?: ChaveDoApp[];
+  professores?: string[];
+  alunos?: number;
+  matricula?: string | null;
+}
+
+/** `GET turma/codigo`: a turma de um código de entrada. */
+export interface TurmaDoCodigo {
+  turma: Turma;
+  professor: string;
+  conta: Conta | null;
+}
+
+export interface Importacao {
+  pessoas: { linha: number; nome: string; email: string; situacao: 'convite' | 'entrou' | 'ja_estava'; link: string | null }[];
+  erros: { linha: number; erro: string }[];
 }
 
 export interface LinkDeSenha {
@@ -70,11 +145,13 @@ export const esquecerSessao = () => {
   csrf = '';
 };
 
-/** O código do link (`#senha=...` ou `#convite=...`), tirado do endereço
- *  para não ficar no histórico nem ir parar numa captura de tela. */
-export function codigoDoLink(): { tipo: 'senha' | 'convite'; codigo: string } | null {
+export type TipoDeLink = 'senha' | 'convite' | 'turma';
+
+/** O código do link (`#senha=...`, `#convite=...` ou `#turma=...`), tirado do
+ *  endereço para não ficar no histórico nem ir parar numa captura de tela. */
+export function codigoDoLink(): { tipo: TipoDeLink; codigo: string } | null {
   const h = new URLSearchParams(location.hash.slice(1));
-  for (const tipo of ['senha', 'convite'] as const) {
+  for (const tipo of ['senha', 'convite', 'turma'] as const) {
     const codigo = h.get(tipo);
     if (codigo) {
       history.replaceState(null, '', location.pathname + location.search);
@@ -83,3 +160,13 @@ export function codigoDoLink(): { tipo: 'senha' | 'convite'; codigo: string } | 
   }
   return null;
 }
+
+/** O código de entrada como o aluno digita: maiúsculas, sem espaço nem traço. */
+export const limparCodigo = (t: string) =>
+  t
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+    .slice(0, 6);
+
+export const data = (s: number) => new Date(s * 1000).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long' });
+export const dataHora = (s: number) => new Date(s * 1000).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
