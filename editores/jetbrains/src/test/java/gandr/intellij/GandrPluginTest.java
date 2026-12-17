@@ -35,7 +35,7 @@ public class GandrPluginTest extends BasePlatformTestCase {
     public void testPacoteTextMateCompleto() {
         List<TextMateBundleProvider.PluginBundle> pacotes = new GandrPacoteTextMate().getBundles();
         assertEquals(1, pacotes.size());
-        Path pasta = pacotes.get(0).path();
+        Path pasta = pacotes.get(0).getPath();
         for (String nome : ARQUIVOS) {
             assertTrue("falta " + nome + " no pacote", Files.isRegularFile(pasta.resolve(nome)));
         }

@@ -90,7 +90,7 @@ intellijPlatform {
 // para não haver duas cópias no repositório.
 val vscode = layout.projectDirectory.dir("../vscode")
 
-val pacoteTextMate by tasks.registering(Sync::class) {
+val pacoteTextMate = tasks.register<Sync>("pacoteTextMate") {
     description = "Monta o pacote TextMate a partir da extensão do VS Code."
     into(layout.buildDirectory.dir("textmate/gandr"))
     from(vscode.dir("syntaxes")) {
