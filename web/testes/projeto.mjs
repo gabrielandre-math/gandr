@@ -61,62 +61,62 @@ const esperar = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 const formas = [
   'exportar interface Forma {',
-  '    area(): real',
+  '    area(): real;',
   '}',
   '',
   'exportar função dobro(x: real): real {',
-  '    retorna x * 2.0',
+  '    retorna x * 2.0;',
   '}',
   '',
 ].join('\n');
 const quadrado = [
-  'importar { Forma, dobro } de "formas"',
+  'importar { Forma, dobro } de "formas";',
   '',
   'exportar classe Quadrado implementa Forma {',
-  '    lado: real',
+  '    lado: real;',
   '    construtor(lado: real) {',
-  '        isto.lado = lado',
+  '        isto.lado = lado;',
   '    }',
   '    area(): real {',
-  '        retorna dobro(isto.lado) * isto.lado / 2.0',
+  '        retorna dobro(isto.lado) * isto.lado / 2.0;',
   '    }',
   '}',
   '',
 ].join('\n');
 const circulo = [
-  'importar { Forma } de "formas"',
+  'importar { Forma } de "formas";',
   '',
   'exportar classe Circulo implementa Forma {',
-  '    raio: real',
+  '    raio: real;',
   '    construtor(raio: real) {',
-  '        isto.raio = raio',
+  '        isto.raio = raio;',
   '    }',
   '    area(): real {',
-  '        retorna 3.14 * isto.raio * isto.raio',
+  '        retorna 3.14 * isto.raio * isto.raio;',
   '    }',
   '}',
   '',
 ].join('\n');
 const programa = [
-  'importar { Forma, dobro } de "formas"',
-  'importar { Quadrado } de "quadrado"',
-  'importar { Circulo } de "circulo"',
+  'importar { Forma, dobro } de "formas";',
+  'importar { Quadrado } de "quadrado";',
+  'importar { Circulo } de "circulo";',
   '',
   'função mostrar(f: Forma) {',
-  '    escreva(f.area())',
+  '    escreva(f.area());',
   '}',
   '',
-  'mostrar(novo Quadrado(2.0))',
-  'mostrar(novo Circulo(1.0))',
-  'escreva(dobro(3.0))',
+  'mostrar(novo Quadrado(2.0));',
+  'mostrar(novo Circulo(1.0));',
+  'escreva(dobro(3.0));',
   '',
 ].join('\n');
 const cubo = [
-  'importar { Quadrado } de "quadrado"',
+  'importar { Quadrado } de "quadrado";',
   '',
   'exportar classe Cubo herda Quadrado {',
   '    faces(): inteiro {',
-  '        retorna 6',
+  '        retorna 6;',
   '    }',
   '}',
   '',
@@ -127,14 +127,14 @@ const lsp = (texto, metodo, params) => g.lsp({ principal: 'p.gandr', arquivos: {
 
 // ----- partes puras da busca ---------------------------------------------------------------------
 {
-  const arqs = [{ nome: 'a.gandr', texto: 'var nome = 1\nnomes = nome + Nome\n' }, { nome: 'b.gandr', texto: 'escreva(nome)\n' }];
+  const arqs = [{ nome: 'a.gandr', texto: 'var nome = 1;\nnomes = nome + Nome;\n' }, { nome: 'b.gandr', texto: 'escreva(nome);\n' }];
   const op = { maiusculas: false, palavra: false, regex: false };
   const r = T.buscarNosArquivos(arqs, 'nome', op);
   confere(Array.isArray(r) && r.length === 5, 'sem opções, a busca acha nome dentro de nomes e Nome', r);
   const so = T.buscarNosArquivos(arqs, 'nome', { ...op, palavra: true, maiusculas: true });
   confere(so.length === 3 && so.every((a) => a.achado === 'nome'), 'palavra inteira e maiúsculas deixam só nome', so);
   confere(so[1].linha === 2 && so[1].coluna === 9 && so[1].trecho.start.line === 1 && so[1].trecho.start.character === 8, 'o achado traz linha, coluna e o trecho do protocolo', so[1]);
-  confere(so[2].arquivo === 'b.gandr' && so[2].antes === 'escreva(' && so[2].depois === ')', 'o achado traz o que vem antes e depois na linha', so[2]);
+  confere(so[2].arquivo === 'b.gandr' && so[2].antes === 'escreva(' && so[2].depois === ');', 'o achado traz o que vem antes e depois na linha', so[2]);
   const erro = T.buscarNosArquivos(arqs, '(', { ...op, regex: true });
   confere(typeof erro === 'string' && erro.length > 0, 'uma expressão regular inválida volta como mensagem', erro);
   confere(T.buscarNosArquivos(arqs, '(', op).length === 1, 'sem expressão regular, o parêntese é só texto');
@@ -282,7 +282,7 @@ campos[1].dispatchEvent(new w.Event('input', { bubbles: true }));
 [...painel.querySelectorAll('.sem-busca-acao')].find((b) => b.textContent === 'Substituir tudo').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
 await esperar(50);
 confere(!v.state.doc.toString().includes('dobro') && v.state.doc.toString().includes('função metade('), 'substituir tudo troca no arquivo aberto', v.state.doc.toString());
-confere(!arquivos['quadrado.gandr'].includes('dobro') && arquivos['p.gandr'].includes('escreva(metade(3.0))'), 'e nos outros arquivos do projeto', [arquivos['quadrado.gandr'], arquivos['p.gandr']]);
+confere(!arquivos['quadrado.gandr'].includes('dobro') && arquivos['p.gandr'].includes('escreva(metade(3.0));'), 'e nos outros arquivos do projeto', [arquivos['quadrado.gandr'], arquivos['p.gandr']]);
 confere(/Nada encontrado/.test(resumo()), 'depois de trocar, a busca não acha mais nada', resumo());
 campos[0].value = 'raio';
 campos[0].dispatchEvent(new w.Event('input', { bubbles: true }));

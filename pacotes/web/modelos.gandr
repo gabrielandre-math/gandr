@@ -22,136 +22,136 @@ exportar função escaparHtml(t: texto): texto {
         .substituir("<", "&lt;")
         .substituir(">", "&gt;")
         .substituir("\"", "&quot;")
-        .substituir("'", "&#39;")
+        .substituir("'", "&#39;");
 }
 
 // Procura um nome nos contextos, do mais interno para o mais externo.
 função procurar(nome: texto, contextos: qualquer[]): qualquer {
     se nome == "." {
-        retorna contextos[contextos.tamanho() - 1]
+        retorna contextos[contextos.tamanho() - 1];
     }
-    var partes = nome.dividir(".")
-    var i = contextos.tamanho() - 1
+    var partes = nome.dividir(".");
+    var i = contextos.tamanho() - 1;
     enquanto i >= 0 {
-        var ctx: qualquer = contextos[i]
+        var ctx: qualquer = contextos[i];
         se tipo de ctx == "dicionário" e ctx.contém(partes[0]) {
-            var v: qualquer = ctx[partes[0]]
+            var v: qualquer = ctx[partes[0]];
             para k de 1 até partes.tamanho() - 1 {
                 se tipo de v == "dicionário" e v.contém(partes[k]) {
-                    v = v[partes[k]]
+                    v = v[partes[k]];
                 } senão {
-                    retorna nulo
+                    retorna nulo;
                 }
             }
-            retorna v
+            retorna v;
         }
-        i -= 1
+        i -= 1;
     }
-    retorna nulo
+    retorna nulo;
 }
 
 função comoTexto(v: qualquer): texto {
     se v == nulo {
-        retorna ""
+        retorna "";
     }
     se tipo de v == "texto" {
-        retorna v
+        retorna v;
     }
-    retorna texto(v)
+    retorna texto(v);
 }
 
 // Verdadeiro se o trecho de uma seção {{# }} deve aparecer.
 função presente(v: qualquer): lógico {
     se v == nulo {
-        retorna falso
+        retorna falso;
     }
     se tipo de v == "lógico" {
-        retorna v
+        retorna v;
     }
     se tipo de v == "vetor" ou tipo de v == "texto" ou tipo de v == "dicionário" {
-        retorna v.tamanho() > 0
+        retorna v.tamanho() > 0;
     }
-    retorna verdadeiro
+    retorna verdadeiro;
 }
 
 // Acha o {{/ nome }} que fecha a seção aberta: devolve o trecho de dentro e o
 // que vem depois do fechamento, pulando seções internas com o mesmo nome.
 função fechamento(m: texto, nome: texto): (texto, texto) {
-    var profundidade = 1
-    var consumido = ""
-    var resto = m
+    var profundidade = 1;
+    var consumido = "";
+    var resto = m;
     enquanto verdadeiro {
-        var (antes, abre, depois) = resto.partição("{{")
+        var (antes, abre, depois) = resto.partição("{{");
         se abre == "" {
-            falhar ErroDeValor("a seção {{# ${nome} }} do modelo não foi fechada com {{/ ${nome} }}")
+            falhar ErroDeValor("a seção {{# ${nome} }} do modelo não foi fechada com {{/ ${nome} }}");
         }
-        var (dentro, fecha, depoisDaMarca) = depois.partição("}}")
+        var (dentro, fecha, depoisDaMarca) = depois.partição("}}");
         se fecha == "" {
-            falhar ErroDeValor("marca {{ sem }} no modelo")
+            falhar ErroDeValor("marca {{ sem }} no modelo");
         }
-        var d = dentro.aparar()
+        var d = dentro.aparar();
         se (d.começaCom("#") ou d.começaCom("^")) e d.subtexto(1).aparar() == nome {
-            profundidade += 1
+            profundidade += 1;
         } senão se d.começaCom("/") e d.subtexto(1).aparar() == nome {
-            profundidade -= 1
+            profundidade -= 1;
             se profundidade == 0 {
-                retorna (consumido + antes, depoisDaMarca)
+                retorna (consumido + antes, depoisDaMarca);
             }
         }
-        consumido += antes + "{{" + dentro + "}}"
-        resto = depoisDaMarca
+        consumido += antes + "{{" + dentro + "}}";
+        resto = depoisDaMarca;
     }
-    retorna ("", "")
+    retorna ("", "");
 }
 
 função preencher(m: texto, contextos: qualquer[]): texto {
-    var r = ""
-    var resto = m
+    var r = "";
+    var resto = m;
     enquanto verdadeiro {
-        var (antes, abre, depois) = resto.partição("{{")
-        r += antes
+        var (antes, abre, depois) = resto.partição("{{");
+        r += antes;
         se abre == "" {
-            sustar
+            sustar;
         }
         se depois.começaCom("{") {
-            var (nome, fecha, depoisDaMarca) = depois.subtexto(1).partição("}}}")
+            var (nome, fecha, depoisDaMarca) = depois.subtexto(1).partição("}}}");
             se fecha == "" {
-                falhar ErroDeValor("marca {{{ sem }}} no modelo")
+                falhar ErroDeValor("marca {{{ sem }}} no modelo");
             }
-            r += comoTexto(procurar(nome.aparar(), contextos))
-            resto = depoisDaMarca
-            continua
+            r += comoTexto(procurar(nome.aparar(), contextos));
+            resto = depoisDaMarca;
+            continua;
         }
-        var (bruto, fecha, depoisDaMarca) = depois.partição("}}")
+        var (bruto, fecha, depoisDaMarca) = depois.partição("}}");
         se fecha == "" {
-            falhar ErroDeValor("marca {{ sem }} no modelo")
+            falhar ErroDeValor("marca {{ sem }} no modelo");
         }
-        var dentro = bruto.aparar()
-        resto = depoisDaMarca
+        var dentro = bruto.aparar();
+        resto = depoisDaMarca;
         se dentro.começaCom("#") ou dentro.começaCom("^") {
-            var nome = dentro.subtexto(1).aparar()
-            var (trecho, depoisDaSeção) = fechamento(resto, nome)
-            var v: qualquer = procurar(nome, contextos)
+            var nome = dentro.subtexto(1).aparar();
+            var (trecho, depoisDaSeção) = fechamento(resto, nome);
+            var v: qualquer = procurar(nome, contextos);
             se dentro.começaCom("^") {
                 se não presente(v) {
-                    r += preencher(trecho, contextos)
+                    r += preencher(trecho, contextos);
                 }
             } senão se tipo de v == "vetor" {
                 para item em v {
-                    r += preencher(trecho, contextos + [item])
+                    r += preencher(trecho, contextos + [item]);
                 }
             } senão se presente(v) {
-                r += preencher(trecho, contextos + [v])
+                r += preencher(trecho, contextos + [v]);
             }
-            resto = depoisDaSeção
+            resto = depoisDaSeção;
         } senão se dentro.começaCom("/") {
-            falhar ErroDeValor("{{${dentro}}} fecha uma seção que não foi aberta")
+            falhar ErroDeValor("{{${dentro}}} fecha uma seção que não foi aberta");
         } senão se não dentro.começaCom("!") {
             // {{! ... }} é comentário do modelo e não aparece na página
-            r += escaparHtml(comoTexto(procurar(dentro, contextos)))
+            r += escaparHtml(comoTexto(procurar(dentro, contextos)));
         }
     }
-    retorna r
+    retorna r;
 }
 
 /// Preenche o modelo com os dados (veja as marcas no começo deste arquivo).
@@ -159,6 +159,6 @@ função preencher(m: texto, contextos: qualquer[]): texto {
 /// escreva(modelo("Olá, {{ nome }}!", {"nome": "Ana"}))
 /// => Olá, Ana!
 exportar função modelo(m: texto, dados: dicionário<texto, qualquer>): texto {
-    var contextos: qualquer[] = [dados]
-    retorna preencher(m, contextos)
+    var contextos: qualquer[] = [dados];
+    retorna preencher(m, contextos);
 }

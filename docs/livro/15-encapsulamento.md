@@ -18,23 +18,23 @@ pelos métodos da própria classe:
 
 ```gandr erro
 classe Conta {
-    privado saldo: real = 0
+    privado saldo: real = 0;
 
     depositar(valor: real) {
-        isto.saldo += valor
+        isto.saldo += valor;
     }
 }
 
-var c = novo Conta()
-c.depositar(50)
-c.saldo = 1000
+var c = novo Conta();
+c.depositar(50);
+c.saldo = 1000;
 ```
 
 ```erro
 erro[E2031]: `saldo` é privado em `Conta`
   --> programa.gandr:11:3
    |
-11 | c.saldo = 1000
+11 | c.saldo = 1000;
    |   ^^^^^ membro privado
    |
    = explicação: só os métodos de `Conta` podem usá-lo
@@ -56,42 +56,42 @@ método **falha** com um erro (capítulo 20 detalha as exceções):
 
 ```gandr
 classe Conta {
-    privado saldo: real = 0
-    titular: texto
+    privado saldo: real = 0;
+    titular: texto;
 
     construtor(titular: texto) {
-        isto.titular = titular
+        isto.titular = titular;
     }
 
     depositar(valor: real) {
         se valor <= 0 {
-            falhar ErroDeValor("o depósito precisa ser positivo")
+            falhar ErroDeValor("o depósito precisa ser positivo");
         }
-        isto.saldo += valor
+        isto.saldo += valor;
     }
 
     sacar(valor: real) {
         se valor > isto.saldo {
-            falhar ErroDeValor("saldo insuficiente")
+            falhar ErroDeValor("saldo insuficiente");
         }
-        isto.saldo -= valor
+        isto.saldo -= valor;
     }
 
     obter saldoAtual: real {
-        retorna isto.saldo
+        retorna isto.saldo;
     }
 }
 
-var c = novo Conta("Ana")
-c.depositar(100)
-c.sacar(30)
-escreva(c.titular, c.saldoAtual)
+var c = novo Conta("Ana");
+c.depositar(100);
+c.sacar(30);
+escreva(c.titular, c.saldoAtual);
 tente {
-    c.sacar(500)
+    c.sacar(500);
 } pegue (erro) {
-    escreva("não foi possível:", erro.mensagem)
+    escreva("não foi possível:", erro.mensagem);
 }
-escreva(c.saldoAtual)
+escreva(c.saldoAtual);
 ```
 
 ```saida
@@ -109,24 +109,24 @@ como a temperatura é guardada por dentro:
 
 ```gandr
 classe Temperatura {
-    privado celsius: real = 0
+    privado celsius: real = 0;
 
     obter graus: real {
-        retorna isto.celsius
+        retorna isto.celsius;
     }
 
     obter fahrenheit: real {
-        retorna isto.celsius * 9 / 5 + 32
+        retorna isto.celsius * 9 / 5 + 32;
     }
 
     definir fahrenheit(f: real) {
-        isto.celsius = (f - 32) * 5 / 9
+        isto.celsius = (f - 32) * 5 / 9;
     }
 }
 
-var t = novo Temperatura()
-t.fahrenheit = 212
-escreva(t.graus, t.fahrenheit)
+var t = novo Temperatura();
+t.fahrenheit = 212;
+escreva(t.graus, t.fahrenheit);
 ```
 
 ```saida
@@ -143,25 +143,25 @@ que herdam dela (capítulo 16), mas não fora delas.
 
 ```gandr erro
 classe Animal {
-    protegido energia: inteiro = 10
+    protegido energia: inteiro = 10;
 }
 
 classe Cachorro herda Animal {
     brincar() {
-        isto.energia -= 3
+        isto.energia -= 3;
     }
 }
 
-var rex = novo Cachorro()
-rex.brincar()
-escreva(rex.energia)
+var rex = novo Cachorro();
+rex.brincar();
+escreva(rex.energia);
 ```
 
 ```erro
 erro[E2031]: `energia` é protegido em `Animal`
   --> programa.gandr:13:13
    |
-13 | escreva(rex.energia)
+13 | escreva(rex.energia);
    |             ^^^^^^^ membro protegido
    |
    = explicação: só `Animal` e as classes que herdam dela podem usá-lo
@@ -179,16 +179,16 @@ por valor e um `paraTexto` pronto. Os campos são passados pelo nome:
 
 ```gandr
 registro Ponto {
-    x: real
-    y: real
+    x: real;
+    y: real;
 }
 
-var p = Ponto(x: 1, y: 2)
-var q = Ponto(x: 1, y: 2)
-escreva(p, p.x)
-escreva(p == q)
-var r = p.com(y: 5)
-escreva(r, p)
+var p = Ponto(x: 1, y: 2);
+var q = Ponto(x: 1, y: 2);
+escreva(p, p.x);
+escreva(p == q);
+var r = p.com(y: 5);
+escreva(r, p);
 ```
 
 ```saida
@@ -202,19 +202,19 @@ Tentar mudar um campo é erro:
 
 ```gandr erro
 registro Ponto {
-    x: real
-    y: real
+    x: real;
+    y: real;
 }
 
-var p = Ponto(x: 1, y: 2)
-p.x = 10
+var p = Ponto(x: 1, y: 2);
+p.x = 10;
 ```
 
 ```erro
 erro[E2008]: os campos de um registro não mudam (`x`)
  --> programa.gandr:7:3
   |
-7 | p.x = 10
+7 | p.x = 10;
   |   ^ registro é imutável
   |
   = sugestão: crie uma cópia alterada: `p.com(x: novoValor)`
@@ -237,44 +237,44 @@ válidos e avança minuto a minuto.
 
 ```gandr
 classe Relógio {
-    privado horas: inteiro = 0
-    privado minutos: inteiro = 0
+    privado horas: inteiro = 0;
+    privado minutos: inteiro = 0;
 
     construtor(horas: inteiro, minutos: inteiro) {
         se horas < 0 ou horas > 23 ou minutos < 0 ou minutos > 59 {
-            falhar ErroDeValor("hora inválida")
+            falhar ErroDeValor("hora inválida");
         }
-        isto.horas = horas
-        isto.minutos = minutos
+        isto.horas = horas;
+        isto.minutos = minutos;
     }
 
     avançar(minutos: inteiro) {
-        var total = (isto.horas * 60 + isto.minutos + minutos) % (24 * 60)
-        isto.horas = total / 60
-        isto.minutos = total % 60
+        var total = (isto.horas * 60 + isto.minutos + minutos) % (24 * 60);
+        isto.horas = total / 60;
+        isto.minutos = total % 60;
     }
 
     paraTexto(): texto {
-        var h = "${isto.horas}"
-        var m = "${isto.minutos}"
+        var h = "${isto.horas}";
+        var m = "${isto.minutos}";
         se tamanho(h) == 1 {
-            h = "0" + h
+            h = "0" + h;
         }
         se tamanho(m) == 1 {
-            m = "0" + m
+            m = "0" + m;
         }
-        retorna h + ":" + m
+        retorna h + ":" + m;
     }
 }
 
-var r = novo Relógio(23, 45)
-r.avançar(30)
-escreva(r)
+var r = novo Relógio(23, 45);
+r.avançar(30);
+escreva(r);
 tente {
-    var inválido = novo Relógio(25, 0)
-    escreva(inválido)
+    var inválido = novo Relógio(25, 0);
+    escreva(inválido);
 } pegue (erro) {
-    escreva(erro.mensagem)
+    escreva(erro.mensagem);
 }
 ```
 
@@ -288,34 +288,34 @@ desempilhar e consultar o topo.
 
 ```gandr
 classe PilhaDeTextos {
-    privado itens: texto[] = []
+    privado itens: texto[] = [];
 
     empilhar(x: texto) {
-        isto.itens.adicionar(x)
+        isto.itens.adicionar(x);
     }
 
     desempilhar(): texto {
         se isto.itens.vazio() {
-            falhar ErroDeValor("pilha vazia")
+            falhar ErroDeValor("pilha vazia");
         }
-        retorna isto.itens.removerÚltimo()
+        retorna isto.itens.removerÚltimo();
     }
 
     obter topo: texto {
-        retorna isto.itens.último()
+        retorna isto.itens.último();
     }
 
     obter tamanho: inteiro {
-        retorna isto.itens.tamanho()
+        retorna isto.itens.tamanho();
     }
 }
 
-var p = novo PilhaDeTextos()
-p.empilhar("a")
-p.empilhar("b")
-p.empilhar("c")
-escreva(p.topo, p.tamanho)
-escreva(p.desempilhar(), p.desempilhar(), p.tamanho)
+var p = novo PilhaDeTextos();
+p.empilhar("a");
+p.empilhar("b");
+p.empilhar("c");
+escreva(p.topo, p.tamanho);
+escreva(p.desempilhar(), p.desempilhar(), p.tamanho);
 ```
 
 ```saida

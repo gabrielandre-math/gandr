@@ -1,13 +1,13 @@
 #nível poo
 classe Mensagem {
-    texto(): texto { retorna "olá" }
+    texto(): texto { retorna "olá"; }
 }
 classe MensagemEducada herda Mensagem {
     @sobrescreve
-    texto(): texto { retorna super.texto() + ", por favor" }
+    texto(): texto { retorna super.texto() + ", por favor"; }
 }
 classe MensagemMuitoEducada herda MensagemEducada {
     @sobrescreve
-    texto(): texto { retorna super.texto() + " e obrigado" }
+    texto(): texto { retorna super.texto() + " e obrigado"; }
 }
-escreva(novo MensagemMuitoEducada().texto())
+escreva(novo MensagemMuitoEducada().texto());

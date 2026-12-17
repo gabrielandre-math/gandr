@@ -1,5 +1,5 @@
 #nível estruturas
 // O tipo do heap é "mínimo" ou "máximo".
-importar { Heap } de estruturas
+importar { Heap } de estruturas;
 
-escreva(novo Heap<inteiro>("maior"))
+escreva(novo Heap<inteiro>("maior"));

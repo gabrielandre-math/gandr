@@ -1,7 +1,7 @@
 // espera: laço infinito ou lento demais em 1 teste
-var n = leia.inteiro()
-var invertido = 0
+var n = leia.inteiro();
+var invertido = 0;
 enquanto n > 0 {
-    invertido = invertido * 10 + n % 10
+    invertido = invertido * 10 + n % 10;
 }
-escreva(invertido)
+escreva(invertido);

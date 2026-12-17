@@ -25,22 +25,22 @@ diz se há aresta de i a j (ou guarda o peso). Saber se uma aresta existe é
 O(1), mas a matriz ocupa O(V²), mesmo que haja poucas arestas.
 
 ```gandr
-var nomes = ["Ana", "Bia", "Caio", "Davi"]
-var m = vetor(4, vetor(4, 0))
+var nomes = ["Ana", "Bia", "Caio", "Davi"];
+var m = vetor(4, vetor(4, 0));
 
 função ligar(i: inteiro, j: inteiro) {
-    m[i][j] = 1
-    m[j][i] = 1
+    m[i][j] = 1;
+    m[j][i] = 1;
 }
 
-ligar(0, 1)
-ligar(0, 2)
-ligar(1, 2)
-ligar(2, 3)
-desenhar(m)
+ligar(0, 1);
+ligar(0, 2);
+ligar(1, 2);
+ligar(2, 3);
+desenhar(m);
 para i em 0..4 {
-    var amigos = [nomes[j] para cada j em 0..4 se m[i][j] == 1]
-    escreva(nomes[i], "conhece", amigos)
+    var amigos = [nomes[j] para cada j em 0..4 se m[i][j] == 1];
+    escreva(nomes[i], "conhece", amigos);
 }
 ```
 
@@ -67,25 +67,25 @@ a representação usual para grafos esparsos (com bem menos arestas que V²).
 Um dicionário de vetores resolve:
 
 ```gandr
-var g: dicionário<texto, texto[]> = {}
+var g: dicionário<texto, texto[]> = {};
 
 função aresta(u: texto, v: texto) {
     se não g.contém(u) {
-        g[u] = []
+        g[u] = [];
     }
     se não g.contém(v) {
-        g[v] = []
+        g[v] = [];
     }
-    g[u].adicionar(v)
-    g[v].adicionar(u)
+    g[u].adicionar(v);
+    g[v].adicionar(u);
 }
 
-aresta("Ana", "Bia")
-aresta("Ana", "Caio")
-aresta("Bia", "Caio")
-aresta("Caio", "Davi")
+aresta("Ana", "Bia");
+aresta("Ana", "Caio");
+aresta("Bia", "Caio");
+aresta("Caio", "Davi");
 para cada (pessoa, vizinhos) em g {
-    escreva(pessoa, "grau", tamanho(vizinhos), vizinhos)
+    escreva(pessoa, "grau", tamanho(vizinhos), vizinhos);
 }
 ```
 
@@ -101,16 +101,16 @@ pesos e é desenhada por `desenhar`:
 
 ```gandr
 #nível estruturas
-importar { Grafo } de estruturas
+importar { Grafo } de estruturas;
 
-var g = novo Grafo<texto>()
-g.adicionarAresta("A", "B", 4)
-g.adicionarAresta("A", "C", 1)
-g.adicionarAresta("C", "B", 2)
-g.adicionarAresta("B", "D", 5)
-desenhar(g)
-escreva(g.númeroDeVértices(), "vértices e", g.númeroDeArestas(), "arestas")
-escreva("vizinhos de B:", g.vizinhos("B"), "peso C-B:", g.peso("C", "B"))
+var g = novo Grafo<texto>();
+g.adicionarAresta("A", "B", 4);
+g.adicionarAresta("A", "C", 1);
+g.adicionarAresta("C", "B", 2);
+g.adicionarAresta("B", "D", 5);
+desenhar(g);
+escreva(g.númeroDeVértices(), "vértices e", g.númeroDeArestas(), "arestas");
+escreva("vizinhos de B:", g.vizinhos("B"), "peso C-B:", g.peso("C", "B"));
 ```
 
 ```saida
@@ -141,35 +141,35 @@ var mapa = [
     ".##.###.",
     "....#...",
     ".##...#F",
-]
+];
 
 função distância(): inteiro {
-    var linhas, colunas = tamanho(mapa), tamanho(mapa[0])
-    var dist = vetor(linhas, vetor(colunas, -1))
-    var fila = [(0, 0)]
-    dist[0][0] = 0
-    var início = 0
+    var linhas, colunas = tamanho(mapa), tamanho(mapa[0]);
+    var dist = vetor(linhas, vetor(colunas, -1));
+    var fila = [(0, 0)];
+    dist[0][0] = 0;
+    var início = 0;
     enquanto início < tamanho(fila) {
-        var atual = fila[início]
-        início += 1
-        var l, c = atual.0, atual.1
+        var atual = fila[início];
+        início += 1;
+        var l, c = atual.0, atual.1;
         se mapa[l][c] == `F` {
-            retorna dist[l][c]
+            retorna dist[l][c];
         }
         para cada passo em [(-1, 0), (1, 0), (0, -1), (0, 1)] {
-            var nl, nc = l + passo.0, c + passo.1
+            var nl, nc = l + passo.0, c + passo.1;
             se nl >= 0 e nl < linhas e nc >= 0 e nc < colunas {
                 se mapa[nl][nc] != `#` e dist[nl][nc] == -1 {
-                    dist[nl][nc] = dist[l][c] + 1
-                    fila.adicionar((nl, nc))
+                    dist[nl][nc] = dist[l][c] + 1;
+                    fila.adicionar((nl, nc));
                 }
             }
         }
     }
-    retorna -1
+    retorna -1;
 }
 
-escreva("menor caminho:", distância(), "passos")
+escreva("menor caminho:", distância(), "passos");
 ```
 
 ```saida
@@ -194,22 +194,22 @@ var g = {
     "D": ["B"],
     "E": ["B", "F"],
     "F": ["C", "E"],
-}
-var visitados: conjunto<texto> = conjunto([])
-var ordem: texto[] = []
+};
+var visitados: conjunto<texto> = conjunto([]);
+var ordem: texto[] = [];
 
 função visitar(v: texto) {
-    visitados.adicionar(v)
-    ordem.adicionar(v)
+    visitados.adicionar(v);
+    ordem.adicionar(v);
     para cada w em g[v] {
         se não visitados.contém(w) {
-            visitar(w)
+            visitar(w);
         }
     }
 }
 
-visitar("A")
-escreva("profundidade:", ordem)
+visitar("A");
+escreva("profundidade:", ordem);
 ```
 
 ```saida
@@ -231,43 +231,43 @@ O((V + E) log V).
 
 ```gandr
 #nível estruturas
-importar matemática
-importar { Grafo, FilaDePrioridade } de estruturas
+importar matemática;
+importar { Grafo, FilaDePrioridade } de estruturas;
 
 função menoresDistâncias(g: Grafo<texto>, origem: texto): dicionário<texto, real> {
-    var dist: dicionário<texto, real> = {}
+    var dist: dicionário<texto, real> = {};
     para cada v em g.vértices() {
-        dist[v] = matemática.infinito
+        dist[v] = matemática.infinito;
     }
-    dist[origem] = 0
-    var fila = novo FilaDePrioridade<texto>()
-    fila.enfileirar(origem, 0)
-    var fechados: conjunto<texto> = conjunto([])
+    dist[origem] = 0;
+    var fila = novo FilaDePrioridade<texto>();
+    fila.enfileirar(origem, 0);
+    var fechados: conjunto<texto> = conjunto([]);
     enquanto não fila.vazio() {
-        var u = fila.desenfileirar()
+        var u = fila.desenfileirar();
         se fechados.contém(u) {
-            continua
+            continua;
         }
-        fechados.adicionar(u)
+        fechados.adicionar(u);
         para cada (v, peso) em g.arestasDe(u) {
             se dist[u] + peso < dist[v] {
-                dist[v] = dist[u] + peso
-                fila.enfileirar(v, dist[v])
+                dist[v] = dist[u] + peso;
+                fila.enfileirar(v, dist[v]);
             }
         }
     }
-    retorna dist
+    retorna dist;
 }
 
-var mapa = novo Grafo<texto>()
-mapa.adicionarAresta("Recife", "Caruaru", 130)
-mapa.adicionarAresta("Recife", "Goiana", 60)
-mapa.adicionarAresta("Goiana", "João Pessoa", 60)
-mapa.adicionarAresta("Caruaru", "Campina Grande", 150)
-mapa.adicionarAresta("João Pessoa", "Campina Grande", 125)
-mapa.adicionarAresta("Recife", "João Pessoa", 120)
+var mapa = novo Grafo<texto>();
+mapa.adicionarAresta("Recife", "Caruaru", 130);
+mapa.adicionarAresta("Recife", "Goiana", 60);
+mapa.adicionarAresta("Goiana", "João Pessoa", 60);
+mapa.adicionarAresta("Caruaru", "Campina Grande", 150);
+mapa.adicionarAresta("João Pessoa", "Campina Grande", 125);
+mapa.adicionarAresta("Recife", "João Pessoa", 120);
 para cada (cidade, d) em menoresDistâncias(mapa, "Recife") {
-    escreva(cidade, d)
+    escreva(cidade, d);
 }
 ```
 
@@ -296,26 +296,26 @@ da mais leve para a mais pesada e aceita cada uma que não fecha ciclo.
 
 ```gandr
 #nível estruturas
-importar { Grafo } de estruturas
-importar { ordenaçãoTopológica, kruskal, pesoTotal, caminhoMínimo } de algoritmos
+importar { Grafo } de estruturas;
+importar { ordenaçãoTopológica, kruskal, pesoTotal, caminhoMínimo } de algoritmos;
 
-var curso = novo Grafo<texto>(verdadeiro)
-curso.adicionarAresta("Algoritmos 1", "Algoritmos 2")
-curso.adicionarAresta("Algoritmos 2", "Estruturas de Dados")
-curso.adicionarAresta("Algoritmos 1", "POO")
-curso.adicionarAresta("POO", "Estruturas de Dados")
-curso.adicionarAresta("Matemática Discreta", "Estruturas de Dados")
-escreva(ordenaçãoTopológica(curso))
+var curso = novo Grafo<texto>(verdadeiro);
+curso.adicionarAresta("Algoritmos 1", "Algoritmos 2");
+curso.adicionarAresta("Algoritmos 2", "Estruturas de Dados");
+curso.adicionarAresta("Algoritmos 1", "POO");
+curso.adicionarAresta("POO", "Estruturas de Dados");
+curso.adicionarAresta("Matemática Discreta", "Estruturas de Dados");
+escreva(ordenaçãoTopológica(curso));
 
-var rede = novo Grafo<texto>()
-rede.adicionarAresta("A", "B", 4)
-rede.adicionarAresta("A", "C", 1)
-rede.adicionarAresta("B", "C", 2)
-rede.adicionarAresta("B", "D", 5)
-rede.adicionarAresta("C", "D", 8)
-var árvore = kruskal(rede)
-escreva(árvore, "custo", pesoTotal(árvore))
-escreva(caminhoMínimo(rede, "A", "D"))
+var rede = novo Grafo<texto>();
+rede.adicionarAresta("A", "B", 4);
+rede.adicionarAresta("A", "C", 1);
+rede.adicionarAresta("B", "C", 2);
+rede.adicionarAresta("B", "D", 5);
+rede.adicionarAresta("C", "D", 8);
+var árvore = kruskal(rede);
+escreva(árvore, "custo", pesoTotal(árvore));
+escreva(caminhoMínimo(rede, "A", "D"));
 ```
 
 ```saida
@@ -336,32 +336,32 @@ var mapa = [
     "#...#",
     "..#..",
     "....#",
-].mapear((linha) => linha.caracteres())
+].mapear((linha) => linha.caracteres());
 
 função apagar(l: inteiro, c: inteiro) {
     se l < 0 ou l >= tamanho(mapa) ou c < 0 ou c >= tamanho(mapa[0]) {
-        retorna
+        retorna;
     }
     se mapa[l][c] != `#` {
-        retorna
+        retorna;
     }
-    mapa[l][c] = `.`
-    apagar(l - 1, c)
-    apagar(l + 1, c)
-    apagar(l, c - 1)
-    apagar(l, c + 1)
+    mapa[l][c] = `.`;
+    apagar(l - 1, c);
+    apagar(l + 1, c);
+    apagar(l, c - 1);
+    apagar(l, c + 1);
 }
 
-var ilhas = 0
+var ilhas = 0;
 para l em 0..tamanho(mapa) {
     para c em 0..tamanho(mapa[0]) {
         se mapa[l][c] == `#` {
-            ilhas += 1
-            apagar(l, c)
+            ilhas += 1;
+            apagar(l, c);
         }
     }
 }
-escreva(ilhas, "ilhas")
+escreva(ilhas, "ilhas");
 ```
 
 ```saida

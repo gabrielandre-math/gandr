@@ -51,12 +51,12 @@ export function Testes() {
         <div id="testesVazio">
           <Vazio icone={<FlaskConical size={22} />} titulo="Escreva testes para as suas funções">
             <p>Os testes ficam em arquivos terminados em <code>.teste.gandr</code> e usam o módulo <code>testes</code>:</p>
-            <pre className="bloco-codigo">{`importar { teste, afirmar } de testes
-importar { dobro } de "contas"
+            <pre className="bloco-codigo">{`importar { teste, afirmar } de testes;
+importar { dobro } de "contas";
 
 teste("o dobro de 21", função() {
-    afirmar.igual(dobro(21), 42)
-})`}</pre>
+    afirmar.igual(dobro(21), 42);
+});`}</pre>
             <Botao id="btCriarTeste" variante="secundario" disabled={emExercicio} onClick={c.criarArquivoDeTeste}>
               Criar arquivo de testes
             </Botao>

@@ -96,10 +96,10 @@ mod testes {
     #[test]
     fn iguais_disfarcados_dao_um() {
         let a = impressoes(&tokens(
-            "var s = 0\npara i de 1 até 10 {\n    s += i\n}\nescreva(s)\nescreva(s * 2)\n",
+            "var s = 0;\npara i de 1 até 10 {\n    s += i;\n}\nescreva(s);\nescreva(s * 2);\n",
         ));
         let b = impressoes(&tokens(
-            "var total = 0 // soma\npara k de 1 até 10 { total += k }\nescreva(total)\nescreva(total * 3)\n",
+            "var total = 0; // soma\npara k de 1 até 10 { total += k; }\nescreva(total);\nescreva(total * 3);\n",
         ));
         assert!(a.tamanho() > 0);
         assert!((semelhanca(&a, &b) - 1.0).abs() < 1e-9);
@@ -107,9 +107,9 @@ mod testes {
 
     #[test]
     fn sem_base_tira_o_comum() {
-        let base = impressoes(&tokens("escreva(\"início\")\nescreva(\"meio\")\n"));
+        let base = impressoes(&tokens("escreva(\"início\");\nescreva(\"meio\");\n"));
         let mut a = impressoes(&tokens(
-            "escreva(\"início\")\nescreva(\"meio\")\nvar x = leia.inteiro()\nse x > 0 { escreva(x) }\n",
+            "escreva(\"início\");\nescreva(\"meio\");\nvar x = leia.inteiro();\nse x > 0 { escreva(x); }\n",
         ));
         let antes = a.tamanho();
         a.sem(&base);

@@ -1,14 +1,14 @@
 #nível sem-ordenar
 // Neste nível `ordenar` é proibido: a ordenação é escrita à mão.
-var v = [5, 2, 9, 1, 7]
-var n = tamanho(v)
+var v = [5, 2, 9, 1, 7];
+var n = tamanho(v);
 para i de 0 até n - 2 {
     para j de 0 até n - 2 - i {
         se v[j] > v[j + 1] {
-            var aux = v[j]
-            v[j] = v[j + 1]
-            v[j + 1] = aux
+            var aux = v[j];
+            v[j] = v[j + 1];
+            v[j + 1] = aux;
         }
     }
 }
-escreva(v)
+escreva(v);

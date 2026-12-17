@@ -9,13 +9,13 @@ Um vetor associa posições a valores. Um dicionário associa chaves a valores:
 nomes a telefones, palavras a contagens, códigos a produtos.
 
 ```gandr
-var idades = {"Ana": 19, "Bia": 22}
-idades["Caio"] = 20
-escreva(idades)
-escreva(idades["Ana"], tamanho(idades))
+var idades = {"Ana": 19, "Bia": 22};
+idades["Caio"] = 20;
+escreva(idades);
+escreva(idades["Ana"], tamanho(idades));
 
-idades["Ana"] = 20
-escreva(idades["Ana"])
+idades["Ana"] = 20;
+escreva(idades["Ana"]);
 ```
 
 ```saida
@@ -33,9 +33,9 @@ Ler uma chave que não existe para o programa. Há duas formas de se prevenir:
 perguntar antes com `em` (ou `contém`), ou usar `obter` com um valor padrão.
 
 ```gandr
-var estoque = {"caneta": 10, "caderno": 4}
-escreva("lápis" em estoque, estoque.contém("caneta"))
-escreva(estoque.obter("lápis", 0))
+var estoque = {"caneta": 10, "caderno": 4};
+escreva("lápis" em estoque, estoque.contém("caneta"));
+escreva(estoque.obter("lápis", 0));
 ```
 
 ```saida
@@ -49,15 +49,15 @@ falso verdadeiro
 devolvem vetores.
 
 ```gandr
-var preços = {"arroz": 23.9, "feijão": 8.5, "café": 17.25}
+var preços = {"arroz": 23.9, "feijão": 8.5, "café": 17.25};
 para cada (produto, preço) em preços {
-    escreva("{:<8}{:>7.2}".formatar(produto, preço))
+    escreva("{:<8}{:>7.2}".formatar(produto, preço));
 }
-escreva(preços.chaves())
-escreva("total:", formatar(somar(preços.valores()), casas: 2))
+escreva(preços.chaves());
+escreva("total:", formatar(somar(preços.valores()), casas: 2));
 
-preços.remover("café")
-escreva(preços)
+preços.remover("café");
+escreva(preços);
 ```
 
 ```saida
@@ -75,12 +75,12 @@ total: 49,65
 `dicionário<texto, inteiro>`, pelo mesmo motivo do vetor vazio.
 
 ```gandr
-var frase = "o gato e o rato e o pato"
-var contagem: dicionário<texto, inteiro> = {}
+var frase = "o gato e o rato e o pato";
+var contagem: dicionário<texto, inteiro> = {};
 para cada palavra em frase.dividir(" ") {
-    contagem[palavra] = contagem.obter(palavra, 0) + 1
+    contagem[palavra] = contagem.obter(palavra, 0) + 1;
 }
-escreva(contagem)
+escreva(contagem);
 ```
 
 ```saida
@@ -92,15 +92,15 @@ escreva(contagem)
 O valor pode ser um vetor. Assim se agrupam itens por uma característica.
 
 ```gandr
-var alunos = [("Ana", "Noite"), ("Bia", "Manhã"), ("Caio", "Noite"), ("Davi", "Manhã")]
-var porTurno: dicionário<texto, texto[]> = {}
+var alunos = [("Ana", "Noite"), ("Bia", "Manhã"), ("Caio", "Noite"), ("Davi", "Manhã")];
+var porTurno: dicionário<texto, texto[]> = {};
 para cada (nome, turno) em alunos {
     se não (turno em porTurno) {
-        porTurno[turno] = []
+        porTurno[turno] = [];
     }
-    porTurno[turno].adicionar(nome)
+    porTurno[turno].adicionar(nome);
 }
-escreva(porTurno)
+escreva(porTurno);
 ```
 
 ```saida
@@ -112,15 +112,15 @@ escreva(porTurno)
 Ler uma chave que não existe:
 
 ```gandr erro
-var estoque = {"caneta": 10}
-escreva(estoque["lápis"])
+var estoque = {"caneta": 10};
+escreva(estoque["lápis"]);
 ```
 
 ```erro
 erro[E3008]: a chave "lápis" não existe no dicionário
  --> programa.gandr:2:9
   |
-2 | escreva(estoque["lápis"])
+2 | escreva(estoque["lápis"]);
   |         ^^^^^^^^^^^^^^^^ o erro aconteceu aqui
   |
   = sugestão: confira antes com `chave em d`, ou use `d.obter(chave, padrão)`

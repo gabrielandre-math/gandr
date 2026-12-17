@@ -9,15 +9,15 @@ O Gandr confere o programa inteiro antes de rodar. Quando acha um problema,
 a mensagem tem sempre as mesmas partes, na mesma ordem.
 
 ```gandr erro
-var idade = 20
-escreva("Ano que vem: " + idade + 1)
+var idade = 20;
+escreva("Ano que vem: " + idade + 1);
 ```
 
 ```erro
 erro[E2001]: o operador `+` não funciona entre texto e inteiro
  --> programa.gandr:2:9
   |
-2 | escreva("Ano que vem: " + idade + 1)
+2 | escreva("Ano que vem: " + idade + 1);
   |         ^^^^^^^^^^^^^^^   ----- isto é inteiro
   |         |
   |         isto é texto
@@ -40,8 +40,8 @@ erro[E2001]: o operador `+` não funciona entre texto e inteiro
 A correção aqui é a interpolação, que converte o número sozinha:
 
 ```gandr
-var idade = 20
-escreva("Ano que vem: ${idade + 1}")
+var idade = 20;
+escreva("Ano que vem: ${idade + 1}");
 ```
 
 ```saida
@@ -69,15 +69,15 @@ Todos aparecem, na ordem do arquivo. Corrija sempre o primeiro antes: às
 vezes ele causa os outros.
 
 ```gandr erro
-total = 10
-escreva(total)
+total = 10;
+escreva(total);
 ```
 
 ```erro
 erro[E2101]: `total` não foi definido
  --> programa.gandr:1:1
   |
-1 | total = 10
+1 | total = 10;
   | ^^^^^ nome desconhecido
   |
   = sugestão: para criar a variável, escreva `var total = ...`
@@ -86,7 +86,7 @@ erro[E2101]: `total` não foi definido
 erro[E2101]: `total` não foi definido
  --> programa.gandr:2:9
   |
-2 | escreva(total)
+2 | escreva(total);
   |         ^^^^^ nome desconhecido
   |
   = saiba mais: gandr explicar E2101
@@ -101,23 +101,23 @@ chamou.
 
 ```gandr erro
 função média(v: real[]): real {
-    retorna somar(v) / tamanho(v)
+    retorna somar(v) / tamanho(v);
 }
 
 função relatório(turmas: real[][]) {
     para cada t em turmas {
-        escreva(formatar(média(t), casas: 1))
+        escreva(formatar(média(t), casas: 1));
     }
 }
 
-relatório([[7.0, 8.0], []])
+relatório([[7.0, 8.0], []]);
 ```
 
 ```erro
 erro[E3002]: divisão por zero
  --> programa.gandr:2:13
   |
-2 |     retorna somar(v) / tamanho(v)
+2 |     retorna somar(v) / tamanho(v);
   |             ^^^^^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
   |
   = pilha de chamadas (a mais recente primeiro):

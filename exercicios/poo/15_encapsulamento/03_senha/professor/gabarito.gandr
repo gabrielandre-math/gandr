@@ -1,42 +1,42 @@
 classe Usuário {
-    nome: texto
-    privado senha: texto
+    nome: texto;
+    privado senha: texto;
 
     construtor(nome: texto, senha: texto) {
-        isto.nome = nome
-        isto.senha = senha
+        isto.nome = nome;
+        isto.senha = senha;
     }
 
     trocarSenha(nova: texto): texto {
         se tamanho(nova) < 8 {
-            retorna "curta"
+            retorna "curta";
         }
-        var temDígito = falso
+        var temDígito = falso;
         para cada c em nova {
             se c >= `0` e c <= `9` {
-                temDígito = verdadeiro
+                temDígito = verdadeiro;
             }
         }
         se não temDígito {
-            retorna "sem dígito"
+            retorna "sem dígito";
         }
-        isto.senha = nova
-        retorna "ok"
+        isto.senha = nova;
+        retorna "ok";
     }
 
     confere(tentativa: texto): lógico {
-        retorna tentativa == isto.senha
+        retorna tentativa == isto.senha;
     }
 }
 
-var u = novo Usuário(leia(), leia())
-var linha = leia()
+var u = novo Usuário(leia(), leia());
+var linha = leia();
 enquanto linha != "fim" {
-    var p = linha.dividir(" ")
+    var p = linha.dividir(" ");
     se p[0] == "trocar" {
-        escreva(u.trocarSenha(p[1]))
+        escreva(u.trocarSenha(p[1]));
     } senão {
-        escreva(se u.confere(p[1]) { "bem-vindo" } senão { "senha errada" })
+        escreva(se u.confere(p[1]) { "bem-vindo" } senão { "senha errada" });
     }
-    linha = leia()
+    linha = leia();
 }

@@ -1,7 +1,7 @@
 #dicas aviso D0003, D0001
 // as dicas viram avisos: o programa roda e mostra os dois
-var a = 1
-var b = 2
-a = b
-b = a
-escreva(a, b, 0.5 + 0.25 == 0.75)
+var a = 1;
+var b = 2;
+a = b;
+b = a;
+escreva(a, b, 0.5 + 0.25 == 0.75);

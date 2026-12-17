@@ -1,7 +1,7 @@
 erro[E3070]: expressão regular inválida: o parêntese aberto aqui não foi fechado (posição 0 do padrão)
  --> regex_invalida.gandr:3:9
   |
-3 | escreva("a(b".corresponde("(abc"))
+3 | escreva("a(b".corresponde("(abc"));
   |         ^^^^^^^^^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
   |
   = sugestão: símbolos especiais como . ( [ + * ? precisam de barra invertida para valer ao pé da letra

@@ -2,30 +2,30 @@
 função procurar(nomes: vetor<texto>, inicial: caractere): texto? {
     para cada n em nomes {
         se n[0] == inicial {
-            retorna n
+            retorna n;
         }
     }
-    retorna nulo
+    retorna nulo;
 }
 
-var nomes = ["Ana", "Bruno", "Carla"]
+var nomes = ["Ana", "Bruno", "Carla"];
 para cada letra em [`B`, `Z`] {
     se var achado = procurar(nomes, letra) {
-        escreva("achei", achado, "com", achado.tamanho(), "letras")
+        escreva("achei", achado, "com", achado.tamanho(), "letras");
     } senão {
-        escreva("ninguém começa com", letra)
+        escreva("ninguém começa com", letra);
     }
 }
 
-var fila = ["a", "b", "c"]
+var fila = ["a", "b", "c"];
 função tirar(): texto? {
     se fila.vazio() {
-        retorna nulo
+        retorna nulo;
     }
-    retorna fila.removerPrimeiro()
+    retorna fila.removerPrimeiro();
 }
 enquanto var item = tirar() {
-    escreva("processando", item)
+    escreva("processando", item);
 }
 
 // com padrões: só entra quando o padrão casa
@@ -35,22 +35,22 @@ enumeração Resultado {
 }
 para cada r em [Resultado.Ok(10), Resultado.Falha("sem rede")] {
     se var Ok(v) = r {
-        escreva("valor", v)
+        escreva("valor", v);
     } senão se var Falha(m) = r {
-        escreva("falhou:", m)
+        escreva("falhou:", m);
     }
 }
 
-var pares = [(0, 2), (3, 3), (0, 5)]
+var pares = [(0, 2), (3, 3), (0, 5)];
 para cada p em pares {
     se var (0, b) = p {
-        escreva("começa com zero e termina com", b)
+        escreva("começa com zero e termina com", b);
     }
 }
 
-var pilha = [[1, 2], [3], []]
-var i = 0
+var pilha = [[1, 2], [3], []];
+var i = 0;
 enquanto var [primeiro, ..._] = pilha[i] {
-    escreva("começa com", primeiro)
-    i += 1
+    escreva("começa com", primeiro);
+    i += 1;
 }

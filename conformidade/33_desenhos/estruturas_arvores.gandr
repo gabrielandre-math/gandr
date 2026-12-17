@@ -1,15 +1,15 @@
 #nível estruturas
 // Árvore binária de busca e árvore AVL do módulo estruturas (a AVL mostra a altura de cada nó).
-importar { ÁrvoreBináriaDeBusca, ÁrvoreAVL } de estruturas
+importar { ÁrvoreBináriaDeBusca, ÁrvoreAVL } de estruturas;
 
-var abb = novo ÁrvoreBináriaDeBusca<inteiro>()
-para x em [50, 30, 70, 20, 40, 60] { abb.inserir(x) }
-desenhar(abb)
-abb.remover(30)
-desenhar(abb)
+var abb = novo ÁrvoreBináriaDeBusca<inteiro>();
+para x em [50, 30, 70, 20, 40, 60] { abb.inserir(x); }
+desenhar(abb);
+abb.remover(30);
+desenhar(abb);
 
 // inserir em ordem crescente desequilibraria uma árvore comum; a AVL gira
-var avl = novo ÁrvoreAVL<inteiro>()
-para x em [1, 2, 3, 4, 5, 6, 7] { avl.inserir(x) }
-desenhar(avl)
-escreva(avl.altura())
+var avl = novo ÁrvoreAVL<inteiro>();
+para x em [1, 2, 3, 4, 5, 6, 7] { avl.inserir(x); }
+desenhar(avl);
+escreva(avl.altura());

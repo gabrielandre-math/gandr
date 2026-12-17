@@ -10,23 +10,23 @@ para a próxima. Valem em todos os laços.
 
 ```gandr
 // o primeiro múltiplo de 7 maior que 50
-var n = 51
+var n = 51;
 enquanto verdadeiro {
     se n % 7 == 0 {
-        sustar
+        sustar;
     }
-    n += 1
+    n += 1;
 }
-escreva(n)
+escreva(n);
 
 // de 1 a 10, sem os múltiplos de 3
 para i de 1 até 10 {
     se i % 3 == 0 {
-        continua
+        continua;
     }
-    escreva(i, fim: " ")
+    escreva(i, fim: " ");
 }
-escreva()
+escreva();
 ```
 
 ```saida
@@ -43,8 +43,8 @@ nome ao laço de fora e use `sustar nome`:
 externo: para i de 1 até 9 {
     para j de 1 até 9 {
         se i * j == 42 {
-            escreva("achei:", i, "x", j)
-            sustar externo
+            escreva("achei:", i, "x", j);
+            sustar externo;
         }
     }
 }
@@ -66,9 +66,9 @@ que só se sabe no meio da volta, como achar um item numa busca.
 `sustar` fora de um laço não tem de onde sair:
 
 ```gandr erro
-var x = 3
+var x = 3;
 se x > 2 {
-    sustar
+    sustar;
 }
 ```
 
@@ -76,7 +76,7 @@ se x > 2 {
 erro[E1006]: `sustar` fora de um laço
  --> programa.gandr:3:5
   |
-3 |     sustar
+3 |     sustar;
   |     ^^^^^^ não há laço para interromper
   |
   = saiba mais: gandr explicar E1006
@@ -89,7 +89,7 @@ certa:
 
 ```gandr erro
 para i de 1 até 3 {
-    break
+    break;
 }
 ```
 
@@ -97,7 +97,7 @@ para i de 1 até 3 {
 erro[E2101]: `break` não foi definido
  --> programa.gandr:2:5
   |
-2 |     break
+2 |     break;
   |     ^^^^^ nome desconhecido
   |
   = sugestão: em Gandr o laço é interrompido com `sustar`

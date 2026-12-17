@@ -1,55 +1,55 @@
 #nível estruturas
 // O mesmo programa com acentos: as duas grafias valem.
-importar estruturas
-importar { buscaBinária, ordenarPorInserção } de algoritmos
+importar estruturas;
+importar { buscaBinária, ordenarPorInserção } de algoritmos;
 
 enumeração Cor { Vermelho, Azul }
 
 interface Forma {
-    área(): real
+    área(): real;
 }
 
 classe Quadrado implementa Forma, Comparável<Quadrado> {
-    var lado: real
-    construtor(lado: real) { isto.lado = lado }
-    área(): real { retorna isto.lado * isto.lado }
+    var lado: real;
+    construtor(lado: real) { isto.lado = lado; }
+    área(): real { retorna isto.lado * isto.lado; }
     comparar(outro: Quadrado): inteiro {
-        retorna inteiro(isto.área() - outro.área())
+        retorna inteiro(isto.área() - outro.área());
     }
 }
 
 função dobro(x: inteiro): inteiro {
-    retorna x * 2
+    retorna x * 2;
 }
 
-constante LIMITE = 3
-variável ok: lógico = não falso
-var nomes: texto[] = ["Ana", "Bia"]
-escreva(dobro(LIMITE), ok, Cor.Azul)
-escreva("algoritmo".começaCom("algo"), nomes.contém("Bia"))
-escreva(novo Quadrado(2).área())
+constante LIMITE = 3;
+variável ok: lógico = não falso;
+var nomes: texto[] = ["Ana", "Bia"];
+escreva(dobro(LIMITE), ok, Cor.Azul);
+escreva("algoritmo".começaCom("algo"), nomes.contém("Bia"));
+escreva(novo Quadrado(2).área());
 
-var arvore = novo estruturas.ÁrvoreBináriaDeBusca<inteiro>()
+var arvore = novo estruturas.ÁrvoreBináriaDeBusca<inteiro>();
 para cada x em [5, 2, 8] faça
-    arvore.inserir(x)
+    arvore.inserir(x);
 fimpara
-escreva(arvore.mínimo(), arvore.máximo())
+escreva(arvore.mínimo(), arvore.máximo());
 
-var v = [4, 1, 3]
-ordenarPorInserção(v)
-escreva(v, buscaBinária(v, 3))
+var v = [4, 1, 3];
+ordenarPorInserção(v);
+escreva(v, buscaBinária(v, 3));
 
 tente {
-    escreva(nomes[5])
+    escreva(nomes[5]);
 } pegue (erro: ErroDeÍndice) {
-    escreva("posição inválida")
+    escreva("posição inválida");
 }
 
 var r = medir {
-    var soma = 0
+    var soma = 0;
     para i de 1 até 3 faça
-        soma += i
+        soma += i;
     fimpara
-}
-escreva(r.comparações >= 0, r.atribuições > 0)
-escreva(refletir(novo Quadrado(1)).métodos.tamanho() > 0)
+};
+escreva(r.comparações >= 0, r.atribuições > 0);
+escreva(refletir(novo Quadrado(1)).métodos.tamanho() > 0);

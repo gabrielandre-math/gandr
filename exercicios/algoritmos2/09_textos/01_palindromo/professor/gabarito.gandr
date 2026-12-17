@@ -1,9 +1,9 @@
-var frase = leia().minúsculo().substituir(" ", "")
-var ok = verdadeiro
-var n = tamanho(frase)
+var frase = leia().minúsculo().substituir(" ", "");
+var ok = verdadeiro;
+var n = tamanho(frase);
 para i em 0..n / 2 {
     se frase[i] != frase[n - 1 - i] {
-        ok = falso
+        ok = falso;
     }
 }
-escreva(se ok { "sim" } senão { "não" })
+escreva(se ok { "sim" } senão { "não" });

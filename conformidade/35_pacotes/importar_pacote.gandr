@@ -1,5 +1,5 @@
 // `cores` vem do pacote.toml desta pasta; o ponto de entrada é cores.gandr
-importar { PRIMARIAS, misturar } de "cores"
-escreva(PRIMARIAS)
-escreva(misturar("azul", "amarelo"))
-escreva(misturar("vermelho", "branco"))
+importar { PRIMARIAS, misturar } de "cores";
+escreva(PRIMARIAS);
+escreva(misturar("azul", "amarelo"));
+escreva(misturar("vermelho", "branco"));

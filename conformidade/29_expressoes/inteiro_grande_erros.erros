@@ -1,7 +1,7 @@
 erro[E2001]: o operador `+` não funciona entre inteiroGrande e real
  --> inteiro_grande_erros.gandr:1:9
   |
-1 | var a = 5g + 1.5
+1 | var a = 5g + 1.5;
   |         ^^   --- isto é real
   |         |
   |         isto é inteiroGrande
@@ -13,7 +13,7 @@ erro[E2001]: o operador `+` não funciona entre inteiroGrande e real
 erro[E2003]: tipo incompatível na atribuição
  --> inteiro_grande_erros.gandr:2:18
   |
-2 | var b: inteiro = 5g
+2 | var b: inteiro = 5g;
   |        -------   ^^ este valor é inteiroGrande
   |        |
   |        a variável é inteiro
@@ -25,7 +25,7 @@ erro[E2003]: tipo incompatível na atribuição
 erro[E2001]: o operador `&` não funciona entre inteiroGrande e inteiro
  --> inteiro_grande_erros.gandr:3:9
   |
-3 | var d = 5g & 1
+3 | var d = 5g & 1;
   |         ^^   - isto é inteiro
   |         |
   |         isto é inteiroGrande
@@ -36,7 +36,7 @@ erro[E2001]: o operador `&` não funciona entre inteiroGrande e inteiro
 erro[E2005]: comparação entre tipos diferentes: inteiroGrande e real
  --> inteiro_grande_erros.gandr:4:10
   |
-4 | var e1 = 7g == 7.0
+4 | var e1 = 7g == 7.0;
   |          ^^    --- isto é real
   |          |
   |          isto é inteiroGrande

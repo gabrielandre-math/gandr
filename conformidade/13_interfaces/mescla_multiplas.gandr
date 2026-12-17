@@ -1,14 +1,14 @@
 #nível poo
 mescla Nomeável {
-    nome: texto = "sem nome"
-    renomear(n: texto) { isto.nome = n }
+    nome: texto = "sem nome";
+    renomear(n: texto) { isto.nome = n; }
 }
 mescla Contável {
-    vezes: inteiro = 0
-    contar(): inteiro { isto.vezes += 1; retorna isto.vezes }
+    vezes: inteiro = 0;
+    contar(): inteiro { isto.vezes += 1; retorna isto.vezes; }
 }
 classe Item mescla Nomeável, Contável { }
-var i = novo Item()
-i.renomear("caneta")
-i.contar()
-escreva("${i.nome} ${i.contar()}")
+var i = novo Item();
+i.renomear("caneta");
+i.contar();
+escreva("${i.nome} ${i.contar()}");

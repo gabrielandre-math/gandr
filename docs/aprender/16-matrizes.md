@@ -12,10 +12,10 @@ primeiro índice escolhe a linha, o segundo a coluna.
 var m = [
     [1, 2, 3],
     [4, 5, 6],
-]
-escreva(m[0][2], m[1][0])
-m[1][1] = 50
-desenhar(m)
+];
+escreva(m[0][2], m[1][0]);
+m[1][1] = 50;
+desenhar(m);
 ```
 
 ```saida
@@ -34,10 +34,10 @@ desenhar(m)
 independente, então mudar uma posição não afeta as outras linhas.
 
 ```gandr
-var l, c = 3, 4
-var grade = vetor(l, vetor(c, 0))
-grade[1][2] = 7
-escreva(grade)
+var l, c = 3, 4;
+var grade = vetor(l, vetor(c, 0));
+grade[1][2] = 7;
+escreva(grade);
 ```
 
 ```saida
@@ -54,14 +54,14 @@ var notas = [
     [7.0, 8.5, 6.0],
     [9.0, 9.5, 10.0],
     [5.0, 6.5, 7.5],
-]
+];
 
 para i em 0..tamanho(notas) {
-    var soma = 0.0
+    var soma = 0.0;
     para j em 0..tamanho(notas[i]) {
-        soma += notas[i][j]
+        soma += notas[i][j];
     }
-    escreva("aluno", i + 1, "média", formatar(soma / tamanho(notas[i]), casas: 2))
+    escreva("aluno", i + 1, "média", formatar(soma / tamanho(notas[i]), casas: 2));
 }
 ```
 
@@ -74,9 +74,9 @@ aluno 3 média 6,33
 Com `para cada` dá para pegar a linha inteira de uma vez:
 
 ```gandr
-var m = [[1, 2], [3, 4], [5, 6]]
+var m = [[1, 2], [3, 4], [5, 6]];
 para cada linha em m {
-    escreva(linha.juntar(" "), "| soma", somar(linha))
+    escreva(linha.juntar(" "), "| soma", somar(linha));
 }
 ```
 
@@ -91,12 +91,12 @@ para cada linha em m {
 Primeiro as dimensões, depois uma linha da matriz por linha da entrada.
 
 ```gandr
-var (l, c) = (leia.inteiro(), leia.inteiro())
-var m: inteiro[][] = []
+var (l, c) = (leia.inteiro(), leia.inteiro());
+var m: inteiro[][] = [];
 para i em 0..l {
-    m.adicionar(leia.inteiros())
+    m.adicionar(leia.inteiros());
 }
-escreva(l, "x", c, "->", m)
+escreva(l, "x", c, "->", m);
 ```
 
 ```entrada
@@ -120,23 +120,23 @@ var m = [
     [1, 2, 3],
     [4, 5, 6],
     [7, 8, 9],
-]
+];
 
-var principal = 0
-var secundária = 0
+var principal = 0;
+var secundária = 0;
 para i em 0..3 {
-    principal += m[i][i]
-    secundária += m[i][2 - i]
+    principal += m[i][i];
+    secundária += m[i][2 - i];
 }
-escreva("diagonais:", principal, secundária)
+escreva("diagonais:", principal, secundária);
 
-var t = vetor(3, vetor(3, 0))
+var t = vetor(3, vetor(3, 0));
 para i em 0..3 {
     para j em 0..3 {
-        t[j][i] = m[i][j]
+        t[j][i] = m[i][j];
     }
 }
-escreva(t)
+escreva(t);
 ```
 
 ```saida
@@ -149,15 +149,15 @@ diagonais: 15 15
 Trocar a ordem dos índices em matriz que não é quadrada sai da grade:
 
 ```gandr erro
-var m = [[1, 2, 3], [4, 5, 6]]
-escreva(m[2][0])
+var m = [[1, 2, 3], [4, 5, 6]];
+escreva(m[2][0]);
 ```
 
 ```erro
 erro[E3007]: posição 2 fora dos limites: o vetor tem 2 elementos (posições 0 a 1)
  --> programa.gandr:2:9
   |
-2 | escreva(m[2][0])
+2 | escreva(m[2][0]);
   |         ^^^^ o erro aconteceu aqui
   |
   = sugestão: a última posição é 1, porque a contagem começa em 0

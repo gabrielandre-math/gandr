@@ -1,5 +1,5 @@
 #nível poo
 classe Caneca { }
 tendo novo Caneca() como c {
-    escreva(c)
+    escreva(c);
 }

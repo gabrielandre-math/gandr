@@ -1,7 +1,7 @@
 erro[E3088]: Netpbm inválido: faltam pixels: o arquivo acabou antes
   --> imagens_arquivo_invalido.gandr:33:1
    |
-33 | imagens.deTexto("P5 2 2 255 ab")
+33 | imagens.deTexto("P5 2 2 255 ab");
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
    |
    = sugestão: o arquivo começa com P1 a P6, a largura, a altura, o valor máximo (menos no P1 e no P4) e então um valor por pixel

@@ -2,31 +2,31 @@
 #nível poo
 
 interface Bebida {
-    descrição(): texto
-    preço(): real
+    descrição(): texto;
+    preço(): real;
 }
 
 classe Café implementa Bebida {
-    descrição(): texto { retorna "café" }
-    preço(): real { retorna 5 }
+    descrição(): texto { retorna "café"; }
+    preço(): real { retorna 5; }
 }
 
 classe abstrata Adicional implementa Bebida {
-    protegido base: Bebida
-    construtor(base: Bebida) { isto.base = base }
+    protegido base: Bebida;
+    construtor(base: Bebida) { isto.base = base; }
 }
 
 classe Leite herda Adicional {
-    descrição(): texto { retorna isto.base.descrição() + " com leite" }
-    preço(): real { retorna isto.base.preço() + 1.5 }
+    descrição(): texto { retorna isto.base.descrição() + " com leite"; }
+    preço(): real { retorna isto.base.preço() + 1.5; }
 }
 
 classe Chantilly herda Adicional {
-    descrição(): texto { retorna isto.base.descrição() + " e chantilly" }
-    preço(): real { retorna isto.base.preço() + 2.25 }
+    descrição(): texto { retorna isto.base.descrição() + " e chantilly"; }
+    preço(): real { retorna isto.base.preço() + 2.25; }
 }
 
-var pedido: Bebida = novo Chantilly(novo Leite(novo Café()))
-escreva("${pedido.descrição()}: R$ ${pedido.preço()}")
-var duplo: Bebida = novo Leite(novo Leite(novo Café()))
-escreva("${duplo.descrição()}: R$ ${duplo.preço()}")
+var pedido: Bebida = novo Chantilly(novo Leite(novo Café()));
+escreva("${pedido.descrição()}: R$ ${pedido.preço()}");
+var duplo: Bebida = novo Leite(novo Leite(novo Café()));
+escreva("${duplo.descrição()}: R$ ${duplo.preço()}");

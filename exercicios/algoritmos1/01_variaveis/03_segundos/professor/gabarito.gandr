@@ -1,5 +1,5 @@
-var total = leia.inteiro()
-var h = total / 3600
-var m = total % 3600 / 60
-var s = total % 60
-escreva("${h}:${m}:${s}")
+var total = leia.inteiro();
+var h = total / 3600;
+var m = total % 3600 / 60;
+var s = total % 60;
+escreva("${h}:${m}:${s}");

@@ -9,12 +9,12 @@ Um vetor guarda uma sequência de valores, acessados pela posição. A primeira
 posição é 0 e a última é `tamanho(v) - 1`.
 
 ```gandr
-var notas = [7.5, 9.0, 6.0, 8.5]
-escreva(notas[0], notas[3])
-escreva("quantidade:", tamanho(notas))
+var notas = [7.5, 9.0, 6.0, 8.5];
+escreva(notas[0], notas[3]);
+escreva("quantidade:", tamanho(notas));
 
-notas[2] = 6.5
-escreva(notas)
+notas[2] = 6.5;
+escreva(notas);
 ```
 
 ```saida
@@ -27,8 +27,8 @@ quantidade: 4
 sempre que bater a dúvida sobre o que tem dentro.
 
 ```gandr
-var v = [3, 1, 4, 1, 5]
-desenhar(v)
+var v = [3, 1, 4, 1, 5];
+desenhar(v);
 ```
 
 ```saida
@@ -45,14 +45,14 @@ escrito, porque não há elemento de onde deduzir. `vetor(n, valor)` cria um
 vetor com `n` posições iguais.
 
 ```gandr
-var nomes: texto[] = []
-nomes.adicionar("Ana")
-nomes.adicionar("Bia")
+var nomes: texto[] = [];
+nomes.adicionar("Ana");
+nomes.adicionar("Bia");
 
-var contagem = vetor(5, 0)
-contagem[2] += 1
+var contagem = vetor(5, 0);
+contagem[2] += 1;
 
-escreva(nomes, contagem)
+escreva(nomes, contagem);
 ```
 
 ```saida
@@ -65,24 +65,24 @@ Quando só os valores interessam, `para cada`. Quando a posição também
 importa, percorra os índices ou use `enumerar`.
 
 ```gandr
-var temperaturas = [22.5, 25.0, 19.5, 28.0]
+var temperaturas = [22.5, 25.0, 19.5, 28.0];
 
-var soma = 0.0
+var soma = 0.0;
 para cada t em temperaturas {
-    soma += t
+    soma += t;
 }
-escreva("média:", soma / tamanho(temperaturas))
+escreva("média:", soma / tamanho(temperaturas));
 
-var posMaior = 0
+var posMaior = 0;
 para i em 1..tamanho(temperaturas) {
     se temperaturas[i] > temperaturas[posMaior] {
-        posMaior = i
+        posMaior = i;
     }
 }
-escreva("mais quente na posição", posMaior)
+escreva("mais quente na posição", posMaior);
 
 para cada (i, t) em temperaturas.enumerar() {
-    escreva("dia", i + 1, "->", t)
+    escreva("dia", i + 1, "->", t);
 }
 ```
 
@@ -101,15 +101,15 @@ O formato mais comum de exercício: a quantidade numa linha e depois os
 valores. Ou todos os valores numa linha só, com `leia.inteiros()`.
 
 ```gandr
-var n = leia.inteiro()
-var valores: inteiro[] = []
+var n = leia.inteiro();
+var valores: inteiro[] = [];
 para i de 1 até n {
-    valores.adicionar(leia.inteiro())
+    valores.adicionar(leia.inteiro());
 }
-escreva("lidos:", valores)
+escreva("lidos:", valores);
 
-var outros = leia.inteiros()
-escreva("da mesma linha:", outros)
+var outros = leia.inteiros();
+escreva("da mesma linha:", outros);
 ```
 
 ```entrada
@@ -142,16 +142,16 @@ da mesma linha: [5, 6, 7]
 | `v.mínimo()`, `v.máximo()`, `v.média()` | estatísticas simples |
 
 ```gandr
-var v = [3, 1, 4, 1, 5, 9, 2, 6]
-escreva(v.inclui(9), v.índice(4), v.contar(1))
-escreva(v.fatiar(2, 5), v.mínimo(), v.máximo(), somar(v))
+var v = [3, 1, 4, 1, 5, 9, 2, 6];
+escreva(v.inclui(9), v.índice(4), v.contar(1));
+escreva(v.fatiar(2, 5), v.mínimo(), v.máximo(), somar(v));
 
-v.inserir(0, 100)
-var removido = v.remover(1)
-escreva(v, "removido:", removido)
+v.inserir(0, 100);
+var removido = v.remover(1);
+escreva(v, "removido:", removido);
 
-escreva(ordenado(v))
-escreva(v)
+escreva(ordenado(v));
+escreva(v);
 ```
 
 ```saida
@@ -172,10 +172,10 @@ variáveis passam a apontar para o mesmo vetor, guardado no montão. Mudar por
 uma muda o que a outra vê, e o mesmo vale ao passar o vetor para uma função.
 
 ```gandr diagrama=memoria
-var a = [1, 2, 3]
-var b = a
-b[0] = 99
-escreva(a, b)
+var a = [1, 2, 3];
+var b = a;
+b[0] = 99;
+escreva(a, b);
 ```
 
 ```saida
@@ -185,10 +185,10 @@ escreva(a, b)
 Para ter um vetor independente, copie com `v.copiar()`.
 
 ```gandr diagrama=memoria
-var original = [1, 2, 3]
-var cópia = original.copiar()
-cópia[0] = 99
-escreva(original, cópia)
+var original = [1, 2, 3];
+var cópia = original.copiar();
+cópia[0] = 99;
+escreva(original, cópia);
 ```
 
 ```saida
@@ -200,13 +200,13 @@ Uma função que recebe um vetor pode mudá-lo de verdade:
 ```gandr
 função dobrarTodos(v: inteiro[]) {
     para i em 0..tamanho(v) {
-        v[i] *= 2
+        v[i] *= 2;
     }
 }
 
-var números = [1, 2, 3]
-dobrarTodos(números)
-escreva(números)
+var números = [1, 2, 3];
+dobrarTodos(números);
+escreva(números);
 ```
 
 ```saida
@@ -219,15 +219,15 @@ A última posição é `tamanho - 1`. Pedir a posição seguinte para o programa
 a mensagem diz quais posições existem.
 
 ```gandr erro
-var v = [10, 20, 30]
-escreva(v[3])
+var v = [10, 20, 30];
+escreva(v[3]);
 ```
 
 ```erro
 erro[E3007]: posição 3 fora dos limites: o vetor tem 3 elementos (posições 0 a 2)
  --> programa.gandr:2:9
   |
-2 | escreva(v[3])
+2 | escreva(v[3]);
   |         ^^^^ o erro aconteceu aqui
   |
   = sugestão: a última posição é 2, porque a contagem começa em 0
@@ -237,15 +237,15 @@ erro[E3007]: posição 3 fora dos limites: o vetor tem 3 elementos (posições 0
 Um vetor guarda valores de um tipo só. Misturar é recusado antes de rodar:
 
 ```gandr erro
-var idades = [19, 22]
-idades.adicionar("vinte")
+var idades = [19, 22];
+idades.adicionar("vinte");
 ```
 
 ```erro
 erro[E2002]: o parâmetro `itens` de `vetor.adicionar` espera inteiro, mas recebeu texto
  --> programa.gandr:2:18
   |
-2 | idades.adicionar("vinte")
+2 | idades.adicionar("vinte");
   |                  ^^^^^^^ isto é texto
   |
   = sugestão: para converter texto em número use inteiro(valor)

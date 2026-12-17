@@ -1,6 +1,6 @@
 #nível estruturas
 // Escolha de pivô desconhecida é o erro E3081.
-importar { ordenarRápido } de algoritmos
+importar { ordenarRápido } de algoritmos;
 
-var v = [3, 1, 2]
-ordenarRápido(v, pivô: "aleatório")
+var v = [3, 1, 2];
+ordenarRápido(v, pivô: "aleatório");

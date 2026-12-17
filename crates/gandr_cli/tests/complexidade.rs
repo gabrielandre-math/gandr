@@ -138,7 +138,7 @@ fn vetores_dos_casos() {
 
 #[test]
 fn so_inteiros_e_exponencial_com_n_pequeno() {
-    let t = "função fib(n: inteiro): inteiro {\n    se n < 2 { retorna n }\n    retorna fib(n - 1) + fib(n - 2)\n}\n\nfunção soma(n: inteiro): inteiro {\n    var s = 0\n    para i de 1 até n { s += i }\n    retorna s\n}\n";
+    let t = "função fib(n: inteiro): inteiro {\n    se n < 2 { retorna n; }\n    retorna fib(n - 1) + fib(n - 2);\n}\n\nfunção soma(n: inteiro): inteiro {\n    var s = 0;\n    para i de 1 até n { s += i; }\n    retorna s;\n}\n";
     let fs = complexidade::funcoes(t);
     let fib = fs.iter().find(|f| f.nome == "fib").unwrap();
     assert_eq!(fib.casos, vec![Caso::Unico]);
@@ -156,7 +156,7 @@ fn so_inteiros_e_exponencial_com_n_pequeno() {
 
 #[test]
 fn gerador_escrito_pelo_aluno() {
-    let t = "classe Pilha {\n    itens: inteiro[] = []\n}\n\nfunção somaPilha(p: Pilha): inteiro {\n    var s = 0\n    para x em p.itens { s += x }\n    retorna s\n}\n\nfunção entradaSomaPilha(n: inteiro, ordem: texto): Pilha {\n    var p = novo Pilha()\n    para i de 1 até n { p.itens.adicionar(i) }\n    retorna p\n}\n";
+    let t = "classe Pilha {\n    itens: inteiro[] = [];\n}\n\nfunção somaPilha(p: Pilha): inteiro {\n    var s = 0;\n    para x em p.itens { s += x; }\n    retorna s;\n}\n\nfunção entradaSomaPilha(n: inteiro, ordem: texto): Pilha {\n    var p = novo Pilha();\n    para i de 1 até n { p.itens.adicionar(i); }\n    retorna p;\n}\n";
     let fs = complexidade::funcoes(t);
     assert_eq!(fs.len(), 1, "o gerador não aparece sozinho");
     assert_eq!(fs[0].gerador.as_deref(), Some("entradaSomaPilha"));
@@ -166,7 +166,7 @@ fn gerador_escrito_pelo_aluno() {
 
 #[test]
 fn erro_na_funcao_diz_o_tamanho() {
-    let t = "função primeiro(v: inteiro[]): inteiro {\n    retorna v[tamanho(v) * 0 + 50]\n}\n";
+    let t = "função primeiro(v: inteiro[]): inteiro {\n    retorna v[tamanho(v) * 0 + 50];\n}\n";
     let p = projeto(t);
     let m = complexidade::medir(
         &p,

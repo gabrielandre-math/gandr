@@ -16,27 +16,27 @@ valores.
 
 ```gandr
 classe Retângulo {
-    largura: real
-    altura: real
+    largura: real;
+    altura: real;
 
     construtor(largura: real, altura: real) {
-        isto.largura = largura
-        isto.altura = altura
+        isto.largura = largura;
+        isto.altura = altura;
     }
 
     área(): real {
-        retorna isto.largura * isto.altura
+        retorna isto.largura * isto.altura;
     }
 
     perímetro(): real {
-        retorna 2 * (isto.largura + isto.altura)
+        retorna 2 * (isto.largura + isto.altura);
     }
 }
 
-var r = novo Retângulo(3, 4)
-var q = novo Retângulo(5, 5)
-escreva(r.área(), r.perímetro())
-escreva(q.área(), q.largura)
+var r = novo Retângulo(3, 4);
+var q = novo Retângulo(5, 5);
+escreva(r.área(), r.perímetro());
+escreva(q.área(), q.largura);
 ```
 
 ```saida
@@ -63,23 +63,23 @@ vazio:
 
 ```gandr
 classe Contador {
-    valor: inteiro = 0
+    valor: inteiro = 0;
 
     incrementar() {
-        isto.valor += 1
+        isto.valor += 1;
     }
 
     zerar() {
-        isto.valor = 0
+        isto.valor = 0;
     }
 }
 
-var c = novo Contador()
-c.incrementar()
-c.incrementar()
-escreva(c.valor)
-c.zerar()
-escreva(c.valor)
+var c = novo Contador();
+c.incrementar();
+c.incrementar();
+escreva(c.valor);
+c.zerar();
+escreva(c.valor);
 ```
 
 ```saida
@@ -99,22 +99,22 @@ um campo novo em silêncio. No Gandr, só existem os campos declarados:
 
 ```gandr erro
 classe Conta {
-    saldo: real = 0
+    saldo: real = 0;
 
     depositar(valor: real) {
-        isto.sado += valor
+        isto.sado += valor;
     }
 }
 
-var c = novo Conta()
-c.depositar(10)
+var c = novo Conta();
+c.depositar(10);
 ```
 
 ```erro
 erro[E2009]: `Conta` não tem o campo `sado`
  --> programa.gandr:5:14
   |
-5 |         isto.sado += valor
+5 |         isto.sado += valor;
   |              ^^^^ campo desconhecido
   |
   = sugestão: você quis dizer `saldo`?
@@ -130,30 +130,30 @@ que aparece:
 
 ```gandr
 classe Ponto {
-    x: real
-    y: real
+    x: real;
+    y: real;
 
     construtor(x: real, y: real) {
-        isto.x = x
-        isto.y = y
+        isto.x = x;
+        isto.y = y;
     }
 
     distânciaAté(outro: Ponto): real {
-        var dx = isto.x - outro.x
-        var dy = isto.y - outro.y
-        retorna raiz(dx * dx + dy * dy)
+        var dx = isto.x - outro.x;
+        var dy = isto.y - outro.y;
+        retorna raiz(dx * dx + dy * dy);
     }
 
     paraTexto(): texto {
-        retorna "(${isto.x}, ${isto.y})"
+        retorna "(${isto.x}, ${isto.y})";
     }
 }
 
-var a = novo Ponto(0, 0)
-var b = novo Ponto(3, 4)
-escreva(a, b)
-escreva("distância:", a.distânciaAté(b))
-escreva("de " + texto(a) + " até " + texto(b))
+var a = novo Ponto(0, 0);
+var b = novo Ponto(3, 4);
+escreva(a, b);
+escreva("distância:", a.distânciaAté(b));
+escreva("de " + texto(a) + " até " + texto(b));
 ```
 
 ```saida
@@ -172,16 +172,16 @@ funções. Duas variáveis podem apontar para o mesmo objeto:
 
 ```gandr
 classe Caixa {
-    conteúdo: texto = "vazia"
+    conteúdo: texto = "vazia";
 }
 
-var a = novo Caixa()
-var b = a
-b.conteúdo = "livros"
-escreva(a.conteúdo)
-var c = novo Caixa()
-escreva(a == b, a == c)
-memória()
+var a = novo Caixa();
+var b = a;
+b.conteúdo = "livros";
+escreva(a.conteúdo);
+var c = novo Caixa();
+escreva(a == b, a == c);
+memória();
 ```
 
 ```saida
@@ -211,44 +211,44 @@ modelam coisas compostas de partes:
 
 ```gandr
 classe Item {
-    nome: texto
-    preço: real
-    quantidade: inteiro
+    nome: texto;
+    preço: real;
+    quantidade: inteiro;
 
     construtor(nome: texto, preço: real, quantidade: inteiro) {
-        isto.nome = nome
-        isto.preço = preço
-        isto.quantidade = quantidade
+        isto.nome = nome;
+        isto.preço = preço;
+        isto.quantidade = quantidade;
     }
 
     subtotal(): real {
-        retorna isto.preço * isto.quantidade
+        retorna isto.preço * isto.quantidade;
     }
 }
 
 classe Carrinho {
-    itens: Item[] = []
+    itens: Item[] = [];
 
     adicionar(item: Item) {
-        isto.itens.adicionar(item)
+        isto.itens.adicionar(item);
     }
 
     total(): real {
-        var soma = 0.0
+        var soma = 0.0;
         para cada item em isto.itens {
-            soma += item.subtotal()
+            soma += item.subtotal();
         }
-        retorna soma
+        retorna soma;
     }
 }
 
-var carrinho = novo Carrinho()
-carrinho.adicionar(novo Item("caderno", 12.5, 3))
-carrinho.adicionar(novo Item("caneta", 2.0, 10))
+var carrinho = novo Carrinho();
+carrinho.adicionar(novo Item("caderno", 12.5, 3));
+carrinho.adicionar(novo Item("caneta", 2.0, 10));
 para cada item em carrinho.itens {
-    escreva("{:<8} {:>3} x {:>6.2} = {:>7.2}".formatar(item.nome, item.quantidade, item.preço, item.subtotal()))
+    escreva("{:<8} {:>3} x {:>6.2} = {:>7.2}".formatar(item.nome, item.quantidade, item.preço, item.subtotal()));
 }
-escreva("Total: R$ ${carrinho.total():.2}")
+escreva("Total: R$ ${carrinho.total():.2}");
 ```
 
 ```saida
@@ -264,20 +264,20 @@ nome da classe:
 
 ```gandr
 classe Aluno {
-    estático quantidade: inteiro = 0
-    nome: texto
-    matrícula: inteiro
+    estático quantidade: inteiro = 0;
+    nome: texto;
+    matrícula: inteiro;
 
     construtor(nome: texto) {
-        Aluno.quantidade += 1
-        isto.nome = nome
-        isto.matrícula = 2025000 + Aluno.quantidade
+        Aluno.quantidade += 1;
+        isto.nome = nome;
+        isto.matrícula = 2025000 + Aluno.quantidade;
     }
 }
 
-var a = novo Aluno("Ana")
-var b = novo Aluno("Bruno")
-escreva(a.matrícula, b.matrícula, Aluno.quantidade)
+var a = novo Aluno("Ana");
+var b = novo Aluno("Bruno");
+escreva(a.matrícula, b.matrícula, Aluno.quantidade);
 ```
 
 ```saida
@@ -291,30 +291,30 @@ máxima e a média.
 
 ```gandr
 classe Termômetro {
-    leituras: real[] = []
+    leituras: real[] = [];
 
     registrar(t: real) {
-        isto.leituras.adicionar(t)
+        isto.leituras.adicionar(t);
     }
 
     mínima(): real {
-        retorna isto.leituras.mínimo()
+        retorna isto.leituras.mínimo();
     }
 
     máxima(): real {
-        retorna isto.leituras.máximo()
+        retorna isto.leituras.máximo();
     }
 
     média(): real {
-        retorna isto.leituras.média()
+        retorna isto.leituras.média();
     }
 }
 
-var t = novo Termômetro()
+var t = novo Termômetro();
 para cada x em [22.5, 25.0, 19.0, 27.5] {
-    t.registrar(x)
+    t.registrar(x);
 }
-escreva(t.mínima(), t.máxima(), t.média())
+escreva(t.mínima(), t.máxima(), t.média());
 ```
 
 ```saida
@@ -325,30 +325,30 @@ escreva(t.mínima(), t.máxima(), t.média())
 
 ```gandr
 classe Fração {
-    num: inteiro
-    den: inteiro
+    num: inteiro;
+    den: inteiro;
 
     construtor(num: inteiro, den: inteiro) {
-        var a, b = absoluto(num), absoluto(den)
+        var a, b = absoluto(num), absoluto(den);
         enquanto b != 0 {
-            a, b = b, a % b
+            a, b = b, a % b;
         }
-        isto.num = num / a
-        isto.den = den / a
+        isto.num = num / a;
+        isto.den = den / a;
     }
 
     somar(outra: Fração): Fração {
-        retorna novo Fração(isto.num * outra.den + outra.num * isto.den, isto.den * outra.den)
+        retorna novo Fração(isto.num * outra.den + outra.num * isto.den, isto.den * outra.den);
     }
 
     paraTexto(): texto {
-        retorna "${isto.num}/${isto.den}"
+        retorna "${isto.num}/${isto.den}";
     }
 }
 
-var meio = novo Fração(1, 2)
-var terço = novo Fração(1, 3)
-escreva(meio.somar(terço), novo Fração(6, 8))
+var meio = novo Fração(1, 2);
+var terço = novo Fração(1, 3);
+escreva(meio.somar(terço), novo Fração(6, 8));
 ```
 
 ```saida

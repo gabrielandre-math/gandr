@@ -1,7 +1,7 @@
 // aluno: Gabriela Sá
-var n = leia.inteiro()
-var valores: inteiro[] = []
+var n = leia.inteiro();
+var valores: inteiro[] = [];
 para i de 1 até n {
-    valores.adicionar(leia.inteiro())
+    valores.adicionar(leia.inteiro());
 }
-escreva(valores.máximo())
+escreva(valores.máximo());

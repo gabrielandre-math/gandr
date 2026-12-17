@@ -1,7 +1,7 @@
 erro[E1022]: nada pode vir depois do resto
  --> desestruturacao_resto.gandr:1:18
   |
-1 | var [c, ...meio, d] = [1, 2, 3]
+1 | var [c, ...meio, d] = [1, 2, 3];
   |            ----  ^ depois de `...` não vem mais nada
   |            |
   |            o resto
@@ -12,7 +12,7 @@ erro[E1022]: nada pode vir depois do resto
 erro[E1022]: `...` não separa campos de um registro
  --> desestruturacao_resto.gandr:2:12
   |
-2 | var {nome, ...outros} = 1
+2 | var {nome, ...outros} = 1;
   |            ^^^ resto só existe em `[ ]`
   |
   = nota: nomeie cada campo que quer separar: `var {nome, idade} = pessoa`

@@ -1,3 +1,3 @@
 #nível poo
-mescla Voo { voar(): texto { retorna "voa" } }
-var v: Voo = nulo
+mescla Voo { voar(): texto { retorna "voa"; } }
+var v: Voo = nulo;

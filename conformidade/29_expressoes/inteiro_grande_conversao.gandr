@@ -1,2 +1,2 @@
-escreva(inteiro(9999999999g))
-escreva(inteiro(99999999999999999999g))
+escreva(inteiro(9999999999g));
+escreva(inteiro(99999999999999999999g));

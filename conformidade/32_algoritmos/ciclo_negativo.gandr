@@ -1,10 +1,10 @@
 #nível estruturas
 // Um ciclo de peso negativo não tem caminho mínimo (E3081).
-importar { Grafo } de estruturas
-importar { bellmanFord } de algoritmos
+importar { Grafo } de estruturas;
+importar { bellmanFord } de algoritmos;
 
-var g = novo Grafo<inteiro>(dirigido: verdadeiro)
-g.adicionarAresta(1, 2, 1)
-g.adicionarAresta(2, 3, -2)
-g.adicionarAresta(3, 1, -1)
-escreva(bellmanFord(g, 1))
+var g = novo Grafo<inteiro>(dirigido: verdadeiro);
+g.adicionarAresta(1, 2, 1);
+g.adicionarAresta(2, 3, -2);
+g.adicionarAresta(3, 1, -1);
+escreva(bellmanFord(g, 1));

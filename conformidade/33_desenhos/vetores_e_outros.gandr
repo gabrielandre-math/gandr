@@ -1,47 +1,47 @@
 // Vetores, matrizes e dicionários comuns também se desenham, sem decorador.
-var v = [7, 3, 9, 1]
-desenhar(v)
-destacar(v, "i", 1)
-destacar(v, "j", 2)
-desenhar(v)
+var v = [7, 3, 9, 1];
+desenhar(v);
+destacar(v, "i", 1);
+destacar(v, "j", 2);
+desenhar(v);
 // Os destaques valem só para o próximo desenho.
-desenhar(v)
-var vazio: inteiro[] = []
-desenhar(vazio)
+desenhar(v);
+var vazio: inteiro[] = [];
+desenhar(vazio);
 
-var grade = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
-destacar(grade, "diagonal", [(0, 0), (1, 1), (2, 2)])
-desenhar(grade)
+var grade = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+destacar(grade, "diagonal", [(0, 0), (1, 1), (2, 2)]);
+desenhar(grade);
 
-desenhar({"ana": 9.5, "bia": 7.0})
+desenhar({"ana": 9.5, "bia": 7.0});
 
 // União-busca: a floresta dos pais e o vetor `pai`.
 @visualizar(como: "união_busca")
 classe Conjuntos {
-    pai: inteiro[] = []
+    pai: inteiro[] = [];
     construtor(n: inteiro) {
         para i de 0 até n - 1 {
-            isto.pai.adicionar(i)
+            isto.pai.adicionar(i);
         }
     }
     raiz(x: inteiro): inteiro {
         enquanto isto.pai[x] != x {
-            x = isto.pai[x]
+            x = isto.pai[x];
         }
-        retorna x
+        retorna x;
     }
-    unir(a: inteiro, b: inteiro) { isto.pai[isto.raiz(b)] = isto.raiz(a) }
+    unir(a: inteiro, b: inteiro) { isto.pai[isto.raiz(b)] = isto.raiz(a); }
 }
 
-var u = novo Conjuntos(6)
-u.unir(0, 1)
-u.unir(1, 2)
-u.unir(3, 4)
-desenhar(u)
+var u = novo Conjuntos(6);
+u.unir(0, 1);
+u.unir(1, 2);
+u.unir(3, 4);
+desenhar(u);
 
 // Matriz marcada: o campo `dados`.
 @visualizar(como: "matriz", dados: "celulas")
 classe Tabuleiro {
-    celulas: texto[][] = [[".", "X", "."], ["O", "X", "."], [".", ".", "O"]]
+    celulas: texto[][] = [[".", "X", "."], ["O", "X", "."], [".", ".", "O"]];
 }
-desenhar(novo Tabuleiro())
+desenhar(novo Tabuleiro());

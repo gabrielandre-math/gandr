@@ -14,12 +14,12 @@ vira código quase sem mudar:
 ```gandr
 função fatorial(n: inteiro): inteiro {
     se n == 0 {
-        retorna 1
+        retorna 1;
     }
-    retorna n * fatorial(n - 1)
+    retorna n * fatorial(n - 1);
 }
 
-escreva(fatorial(5), fatorial(10))
+escreva(fatorial(5), fatorial(10));
 ```
 
 ```saida
@@ -40,10 +40,10 @@ pilha estoura:
 
 ```gandr erro
 função fatorial(n: inteiro): inteiro {
-    retorna n * fatorial(n - 1)
+    retorna n * fatorial(n - 1);
 }
 
-escreva(fatorial(5))
+escreva(fatorial(5));
 ```
 
 ```erro
@@ -52,7 +52,7 @@ dica[D0006]: a recursão em `fatorial` não tem caso base
   |
 1 | função fatorial(n: inteiro): inteiro {
   |        -------- não há `se` que pare a recursão
-2 |     retorna n * fatorial(n - 1)
+2 |     retorna n * fatorial(n - 1);
   |                 ^^^^^^^^^^^^^^^ chama a si mesma sempre
   |
   = explicação: toda chamada faz outra chamada, até a pilha estourar (E3020)
@@ -62,7 +62,7 @@ dica[D0006]: a recursão em `fatorial` não tem caso base
 erro[E3020]: estouro de pilha: mais de 10000 chamadas aninhadas
  --> programa.gandr:2:17
   |
-2 |     retorna n * fatorial(n - 1)
+2 |     retorna n * fatorial(n - 1);
   |                 ^^^^^^^^^^^^^^^ o erro aconteceu aqui
   |
   = pilha de chamadas (a mais recente primeiro):
@@ -96,17 +96,17 @@ deixa isso visível:
 
 ```gandr
 função fatorial(n: inteiro, nível: inteiro = 0): inteiro {
-    var recuo = "  ".repetir(nível)
-    escreva(recuo + "fatorial(" + texto(n) + ")")
-    var resultado = 1
+    var recuo = "  ".repetir(nível);
+    escreva(recuo + "fatorial(" + texto(n) + ")");
+    var resultado = 1;
     se n > 0 {
-        resultado = n * fatorial(n - 1, nível + 1)
+        resultado = n * fatorial(n - 1, nível + 1);
     }
-    escreva(recuo + "devolve " + texto(resultado))
-    retorna resultado
+    escreva(recuo + "devolve " + texto(resultado));
+    retorna resultado;
 }
 
-fatorial(3)
+fatorial(3);
 ```
 
 ```saida
@@ -141,13 +141,13 @@ fib(4) = 3
 ```gandr
 função contagem(n: inteiro) {
     se n == 0 {
-        memória()
-        retorna
+        memória();
+        retorna;
     }
-    contagem(n - 1)
+    contagem(n - 1);
 }
 
-contagem(2)
+contagem(2);
 ```
 
 ```saida
@@ -171,34 +171,34 @@ menor, e só pensar em como usar a resposta dela. Alguns exemplos:
 // soma dos elementos: o primeiro mais a soma do resto
 função somaVetor(v: inteiro[], início: inteiro = 0): inteiro {
     se início == tamanho(v) {
-        retorna 0
+        retorna 0;
     }
-    retorna v[início] + somaVetor(v, início + 1)
+    retorna v[início] + somaVetor(v, início + 1);
 }
 
 // potência rápida: x^n = (x^(n/2))^2, vezes x se n for ímpar
 função potênciaRápida(x: inteiro, n: inteiro): inteiro {
     se n == 0 {
-        retorna 1
+        retorna 1;
     }
-    var metade = potênciaRápida(x, n / 2)
+    var metade = potênciaRápida(x, n / 2);
     se n % 2 == 0 {
-        retorna metade * metade
+        retorna metade * metade;
     }
-    retorna metade * metade * x
+    retorna metade * metade * x;
 }
 
 // texto invertido: o último caractere seguido do resto invertido
 função inverterTexto(t: texto): texto {
     se tamanho(t) <= 1 {
-        retorna t
+        retorna t;
     }
-    retorna inverterTexto(t.fatiar(1, tamanho(t))) + texto(t[0])
+    retorna inverterTexto(t.fatiar(1, tamanho(t))) + texto(t[0]);
 }
 
-escreva(somaVetor([4, 8, 15, 16, 23, 42]))
-escreva(potênciaRápida(2, 30), potênciaRápida(3, 5))
-escreva(inverterTexto("recursão"))
+escreva(somaVetor([4, 8, 15, 16, 23, 42]));
+escreva(potênciaRápida(2, 30), potênciaRápida(3, 5));
+escreva(inverterTexto("recursão"));
 ```
 
 ```saida
@@ -218,20 +218,20 @@ mas recalcula os mesmos valores muitas vezes, como o diagrama da seção 11.2
 mostra (`fib(2)` aparece duas vezes já para `n = 4`). Contando as chamadas:
 
 ```gandr
-var chamadas = 0
+var chamadas = 0;
 
 função fib(n: inteiro): inteiro {
-    chamadas += 1
+    chamadas += 1;
     se n < 2 {
-        retorna n
+        retorna n;
     }
-    retorna fib(n - 1) + fib(n - 2)
+    retorna fib(n - 1) + fib(n - 2);
 }
 
 para cada n em [10, 15, 20] {
-    chamadas = 0
-    var resultado = fib(n)
-    escreva("fib(${n}) = ${resultado} com ${chamadas} chamadas")
+    chamadas = 0;
+    var resultado = fib(n);
+    escreva("fib(${n}) = ${resultado} com ${chamadas} chamadas");
 }
 ```
 
@@ -245,21 +245,21 @@ O número de chamadas cresce exponencialmente. A correção é guardar os valore
 já calculados (**memorização**) num dicionário:
 
 ```gandr
-var memo: dicionário<inteiro, inteiro> = {}
+var memo: dicionário<inteiro, inteiro> = {};
 
 função fib(n: inteiro): inteiro {
     se n < 2 {
-        retorna n
+        retorna n;
     }
     se memo.contém(n) {
-        retorna memo[n]
+        retorna memo[n];
     }
-    var resultado = fib(n - 1) + fib(n - 2)
-    memo[n] = resultado
-    retorna resultado
+    var resultado = fib(n - 1) + fib(n - 2);
+    memo[n] = resultado;
+    retorna resultado;
 }
 
-escreva(fib(50), fib(90))
+escreva(fib(50), fib(90));
 ```
 
 ```saida
@@ -279,14 +279,14 @@ C, e mova os `n - 1` de B para C.
 ```gandr
 função hanói(n: inteiro, origem: texto, destino: texto, apoio: texto) {
     se n == 0 {
-        retorna
+        retorna;
     }
-    hanói(n - 1, origem, apoio, destino)
-    escreva("mova o disco", n, "de", origem, "para", destino)
-    hanói(n - 1, apoio, destino, origem)
+    hanói(n - 1, origem, apoio, destino);
+    escreva("mova o disco", n, "de", origem, "para", destino);
+    hanói(n - 1, apoio, destino, origem);
 }
 
-hanói(3, "A", "C", "B")
+hanói(3, "A", "C", "B");
 ```
 
 ```saida
@@ -310,21 +310,21 @@ descarta metade do vetor.
 ```gandr
 função buscaBinária(v: inteiro[], alvo: inteiro, ini: inteiro, fim: inteiro): inteiro {
     se ini > fim {
-        retorna -1
+        retorna -1;
     }
-    var meio = (ini + fim) / 2
+    var meio = (ini + fim) / 2;
     se v[meio] == alvo {
-        retorna meio
+        retorna meio;
     }
     se alvo < v[meio] {
-        retorna buscaBinária(v, alvo, ini, meio - 1)
+        retorna buscaBinária(v, alvo, ini, meio - 1);
     }
-    retorna buscaBinária(v, alvo, meio + 1, fim)
+    retorna buscaBinária(v, alvo, meio + 1, fim);
 }
 
-var v = [2, 5, 8, 12, 16, 23, 38, 56, 72, 91]
-escreva(buscaBinária(v, 23, 0, tamanho(v) - 1))
-escreva(buscaBinária(v, 7, 0, tamanho(v) - 1))
+var v = [2, 5, 8, 12, 16, 23, 38, 56, 72, 91];
+escreva(buscaBinária(v, 23, 0, tamanho(v) - 1));
+escreva(buscaBinária(v, 7, 0, tamanho(v) - 1));
 ```
 
 ```saida
@@ -339,19 +339,19 @@ escreva(buscaBinária(v, 7, 0, tamanho(v) - 1))
 ```gandr
 função permutações(t: texto): texto[] {
     se tamanho(t) <= 1 {
-        retorna [t]
+        retorna [t];
     }
-    var resultado: texto[] = []
+    var resultado: texto[] = [];
     para i em 0..tamanho(t) {
-        var resto = t.fatiar(0, i) + t.fatiar(i + 1, tamanho(t))
+        var resto = t.fatiar(0, i) + t.fatiar(i + 1, tamanho(t));
         para cada p em permutações(resto) {
-            resultado.adicionar(texto(t[i]) + p)
+            resultado.adicionar(texto(t[i]) + p);
         }
     }
-    retorna resultado
+    retorna resultado;
 }
 
-escreva(permutações("abc"))
+escreva(permutações("abc"));
 ```
 
 ```saida
@@ -363,12 +363,12 @@ escreva(permutações("abc"))
 ```gandr
 função somaAlgarismos(n: inteiro): inteiro {
     se n < 10 {
-        retorna n
+        retorna n;
     }
-    retorna n % 10 + somaAlgarismos(n / 10)
+    retorna n % 10 + somaAlgarismos(n / 10);
 }
 
-escreva(somaAlgarismos(98765))
+escreva(somaAlgarismos(98765));
 ```
 
 ```saida
@@ -379,20 +379,20 @@ escreva(somaAlgarismos(98765))
 dando passos de 1 ou 2 degraus.
 
 ```gandr
-var memo: dicionário<inteiro, inteiro> = {}
+var memo: dicionário<inteiro, inteiro> = {};
 
 função maneiras(n: inteiro): inteiro {
     se n <= 1 {
-        retorna 1
+        retorna 1;
     }
     se não memo.contém(n) {
-        memo[n] = maneiras(n - 1) + maneiras(n - 2)
+        memo[n] = maneiras(n - 1) + maneiras(n - 2);
     }
-    retorna memo[n]
+    retorna memo[n];
 }
 
 para cada n em [1, 2, 3, 4, 10, 40] {
-    escreva(n, "degraus:", maneiras(n))
+    escreva(n, "degraus:", maneiras(n));
 }
 ```
 

@@ -12,10 +12,10 @@ e `leia.real()`, que já convertem. Todos aceitam uma mensagem, que aparece
 antes da resposta.
 
 ```gandr
-var nome = leia("Seu nome: ")
-var idade = leia.inteiro("Sua idade: ")
-escreva()
-escreva("Olá,", nome + "!", "Daqui a 10 anos você terá", idade + 10)
+var nome = leia("Seu nome: ");
+var idade = leia.inteiro("Sua idade: ");
+escreva();
+escreva("Olá,", nome + "!", "Daqui a 10 anos você terá", idade + 10);
 ```
 
 ```entrada
@@ -36,8 +36,8 @@ Para ler vários números de uma linha só, como `7 8.5 9`, use `leia.inteiros()
 ou `leia.reais()`, que devolvem um vetor:
 
 ```gandr
-var notas = leia.reais()
-escreva("quantidade:", tamanho(notas), "soma:", somar(notas))
+var notas = leia.reais();
+escreva("quantidade:", tamanho(notas), "soma:", somar(notas));
 ```
 
 ```entrada
@@ -54,10 +54,10 @@ Dentro de um texto, `${expressão}` é trocado pelo valor da expressão. É o
 jeito mais legível de montar frases.
 
 ```gandr
-var produto = "caderno"
-var preço = 12.5
-escreva("O ${produto} custa R$ ${preço}")
-escreva("Dois mais dois é ${2 + 2}")
+var produto = "caderno";
+var preço = 12.5;
+escreva("O ${produto} custa R$ ${preço}");
+escreva("Dois mais dois é ${2 + 2}");
 ```
 
 ```saida
@@ -73,13 +73,13 @@ texto, e o método `"...".formatar(...)` aceita larguras para montar tabelas:
 casas.
 
 ```gandr
-var média = 23.0 / 3
-escreva("média: ${média:.2}")
-escreva(formatar(média, casas: 1))
+var média = 23.0 / 3;
+escreva("média: ${média:.2}");
+escreva(formatar(média, casas: 1));
 
-escreva("{:<10}{:>8}".formatar("produto", "preço"))
-escreva("{:<10}{:>8.2}".formatar("arroz", 23.9))
-escreva("{:<10}{:>8.2}".formatar("café", 17.25))
+escreva("{:<10}{:>8}".formatar("produto", "preço"));
+escreva("{:<10}{:>8.2}".formatar("arroz", 23.9));
+escreva("{:<10}{:>8.2}".formatar("café", 17.25));
 ```
 
 ```saida
@@ -96,9 +96,9 @@ café         17,25
 de novo, até vir um número.
 
 ```gandr
-var n = leia.inteiro("Um número: ")
-escreva()
-escreva("o dobro é", n * 2)
+var n = leia.inteiro("Um número: ");
+escreva();
+escreva("o dobro é", n * 2);
 ```
 
 ```entrada
@@ -119,9 +119,9 @@ com um erro. Nos exercícios com correção automática, confira se o programa
 lê exatamente o que o enunciado manda, nem mais, nem menos.
 
 ```gandr erro
-var a = leia.inteiro()
-var b = leia.inteiro()
-escreva(a + b)
+var a = leia.inteiro();
+var b = leia.inteiro();
+escreva(a + b);
 ```
 
 ```entrada
@@ -132,7 +132,7 @@ escreva(a + b)
 erro[E3030]: a entrada acabou: o programa pediu um valor, mas não há mais nada para ler
  --> programa.gandr:2:9
   |
-2 | var b = leia.inteiro()
+2 | var b = leia.inteiro();
   |         ^^^^^^^^^^^^^^ o erro aconteceu aqui
   |
   = sugestão: se estiver rodando com entrada de arquivo, confira se ele tem uma linha para cada leitura

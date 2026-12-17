@@ -1,7 +1,7 @@
 erro[E3002]: divisão por zero
   --> divisao_inteira.gandr:13:9
    |
-13 | escreva(1 / 0)
+13 | escreva(1 / 0);
    |         ^^^^^ o erro aconteceu aqui
    |
    = sugestão: confira se o divisor é diferente de zero antes de dividir

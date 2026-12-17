@@ -1,7 +1,7 @@
 erro[E2065]: a função `errada` é @pura, mas muda `contador`, que é de fora dela
  --> pura_erros.gandr:9:5
   |
-9 |     contador += 1
+9 |     contador += 1;
   |     ^^^^^^^^ muda uma variável de fora da função
   |
   = explicação: uma função @pura só calcula o resultado a partir dos parâmetros: não muda variáveis de fora dela, não altera os valores recebidos, não escreve, não lê e não depende do relógio nem de sorteio
@@ -11,7 +11,7 @@ erro[E2065]: a função `errada` é @pura, mas muda `contador`, que é de fora d
 erro[E2065]: a função `errada` é @pura, mas altera o conteúdo do parâmetro `v`
   --> pura_erros.gandr:10:5
    |
-10 |     v[0] = 5
+10 |     v[0] = 5;
    |     ^^^^ muda o valor que quem chamou passou
    |
    = explicação: uma função @pura só calcula o resultado a partir dos parâmetros: não muda variáveis de fora dela, não altera os valores recebidos, não escreve, não lê e não depende do relógio nem de sorteio
@@ -21,7 +21,7 @@ erro[E2065]: a função `errada` é @pura, mas altera o conteúdo do parâmetro 
 erro[E2065]: a função `errada` é @pura, mas chama `v.adicionar`, que muda um valor de fora dela
   --> pura_erros.gandr:11:5
    |
-11 |     v.adicionar(3)
+11 |     v.adicionar(3);
    |     ^^^^^^^^^^^ muda um valor que não foi criado na função
    |
    = explicação: uma função @pura só calcula o resultado a partir dos parâmetros: não muda variáveis de fora dela, não altera os valores recebidos, não escreve, não lê e não depende do relógio nem de sorteio
@@ -31,7 +31,7 @@ erro[E2065]: a função `errada` é @pura, mas chama `v.adicionar`, que muda um 
 erro[E2065]: a função `errada` é @pura, mas chama `escreva`
   --> pura_erros.gandr:12:5
    |
-12 |     escreva("oi")
+12 |     escreva("oi");
    |     ^^^^^^^ escreve
    |
    = explicação: uma função @pura só calcula o resultado a partir dos parâmetros: não muda variáveis de fora dela, não altera os valores recebidos, não escreve, não lê e não depende do relógio nem de sorteio
@@ -41,10 +41,10 @@ erro[E2065]: a função `errada` é @pura, mas chama `escreva`
 erro[E2065]: a função `errada` é @pura, mas chama `registrar`, que tem efeitos
   --> pura_erros.gandr:13:5
    |
- 4 |     contador += x
+ 4 |     contador += x;
    |     -------- o efeito está aqui
 ...
-13 |     registrar(x)
+13 |     registrar(x);
    |     ^^^^^^^^^ chama uma função com efeitos
    |
    = explicação: uma função @pura só calcula o resultado a partir dos parâmetros: não muda variáveis de fora dela, não altera os valores recebidos, não escreve, não lê e não depende do relógio nem de sorteio
@@ -54,7 +54,7 @@ erro[E2065]: a função `errada` é @pura, mas chama `registrar`, que tem efeito
 erro[E2065]: a função `errada` é @pura, mas chama `aleatório.inteiro`
   --> pura_erros.gandr:14:13
    |
-14 |     retorna aleatório.inteiro(1, 6) + x
+14 |     retorna aleatório.inteiro(1, 6) + x;
    |             ^^^^^^^^^^^^^^^^^ depende de sorteio
    |
    = explicação: uma função @pura só calcula o resultado a partir dos parâmetros: não muda variáveis de fora dela, não altera os valores recebidos, não escreve, não lê e não depende do relógio nem de sorteio
@@ -64,7 +64,7 @@ erro[E2065]: a função `errada` é @pura, mas chama `aleatório.inteiro`
 erro[E2065]: o método `depositar` é @pura, mas muda o próprio objeto
   --> pura_erros.gandr:22:9
    |
-22 |         isto.saldo += valor
+22 |         isto.saldo += valor;
    |         ^^^^^^^^^^ altera um campo do objeto
    |
    = explicação: uma função @pura só calcula o resultado a partir dos parâmetros: não muda variáveis de fora dela, não altera os valores recebidos, não escreve, não lê e não depende do relógio nem de sorteio

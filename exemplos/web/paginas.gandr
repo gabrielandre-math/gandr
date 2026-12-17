@@ -27,4 +27,4 @@ exportar const PÁGINA_INICIAL = """
 <p>{{ pendentes }} pendente(s) de {{ total }}.</p>
 </body>
 </html>
-"""
+""";

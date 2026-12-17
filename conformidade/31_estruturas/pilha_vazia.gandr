@@ -1,8 +1,8 @@
 #nível estruturas
 // Desempilhar de uma pilha vazia é o erro didático E3009, apontado na linha do aluno.
-importar { Pilha } de estruturas
+importar { Pilha } de estruturas;
 
-var p = novo Pilha<inteiro>()
-p.empilhar(1)
-escreva(p.desempilhar())
-escreva(p.desempilhar())
+var p = novo Pilha<inteiro>();
+p.empilhar(1);
+escreva(p.desempilhar());
+escreva(p.desempilhar());

@@ -775,7 +775,7 @@ function DialogoPreferencias() {
           <Slider.Track className="trilha-fundo"><Slider.Range className="trilha-feita" /></Slider.Track>
           <Slider.Thumb className="trilha-pegador" id="prefTamanho" aria-label="Tamanho da letra do código" />
         </Slider.Root>
-        <pre className="previa-fonte" style={{ fontSize: p.tamanhoFonte }}>{'escreva("olá, ${nome}")'}</pre>
+        <pre className="previa-fonte" style={{ fontSize: p.tamanhoFonte }}>{'escreva("olá, ${nome}");'}</pre>
       </div>
       <div className="grupo-pref">
         <div className="linha-pref">

@@ -1,32 +1,32 @@
 #nível estruturas
 // Heap mínimo, heap máximo, heapify com `construir` e heap com comparador.
-importar { Heap } de estruturas
+importar { Heap } de estruturas;
 
-var h = novo Heap<inteiro>()
-para x em [5, 3, 8, 1, 9, 2] { h.inserir(x) }
+var h = novo Heap<inteiro>();
+para x em [5, 3, 8, 1, 9, 2] { h.inserir(x); }
 // os filhos da posição i ficam em 2i + 1 e 2i + 2
-escreva(h, h.topo(), h.tamanho())
-escreva(h.emOrdem(), h)
-escreva(h.removerTopo(), h.removerTopo(), h)
+escreva(h, h.topo(), h.tamanho());
+escreva(h.emOrdem(), h);
+escreva(h.removerTopo(), h.removerTopo(), h);
 
-var máx = novo Heap<inteiro>("máximo")
-máx.construir([5, 3, 8, 1, 9, 2])
-escreva(máx, máx.tipo)
-var saída: inteiro[] = []
-enquanto não máx.vazio() { saída.adicionar(máx.removerTopo()) }
-escreva(saída)
+var máx = novo Heap<inteiro>("máximo");
+máx.construir([5, 3, 8, 1, 9, 2]);
+escreva(máx, máx.tipo);
+var saída: inteiro[] = [];
+enquanto não máx.vazio() { saída.adicionar(máx.removerTopo()); }
+escreva(saída);
 
 classe Tarefa {
-    nome: texto
-    prazo: inteiro
+    nome: texto;
+    prazo: inteiro;
     construtor(nome: texto, prazo: inteiro) {
-        isto.nome = nome
-        isto.prazo = prazo
+        isto.nome = nome;
+        isto.prazo = prazo;
     }
-    paraTexto(): texto { retorna "${isto.nome}@${isto.prazo}" }
+    paraTexto(): texto { retorna "${isto.nome}@${isto.prazo}"; }
 }
-var t = novo Heap<Tarefa>(comparador: (a: Tarefa, b: Tarefa) => a.prazo - b.prazo)
-t.inserir(novo Tarefa("prova", 5))
-t.inserir(novo Tarefa("lista", 2))
-t.inserir(novo Tarefa("leitura", 9))
-escreva(t.topo(), t.emOrdem())
+var t = novo Heap<Tarefa>(comparador: (a: Tarefa, b: Tarefa) => a.prazo - b.prazo);
+t.inserir(novo Tarefa("prova", 5));
+t.inserir(novo Tarefa("lista", 2));
+t.inserir(novo Tarefa("leitura", 9));
+escreva(t.topo(), t.emOrdem());

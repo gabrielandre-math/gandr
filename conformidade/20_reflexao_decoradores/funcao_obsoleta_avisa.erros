@@ -1,7 +1,7 @@
 aviso[W0107]: `velha` está obsoleto
  --> funcao_obsoleta_avisa.gandr:4:9
   |
-4 | escreva(velha())
+4 | escreva(velha());
   |         ^^^^^ uso de algo obsoleto
   |
   = saiba mais: gandr explicar W0107

@@ -1,6 +1,6 @@
 função f(): inteiro {
     var r = medir {
-        retorna 1
-    }
-    retorna 0
+        retorna 1;
+    };
+    retorna 0;
 }

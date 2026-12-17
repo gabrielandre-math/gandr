@@ -1,7 +1,7 @@
 erro[E2039]: o nome do módulo em `importar(...)` precisa vir escrito entre aspas
  --> importar_dinamico_erros.gandr:3:19
   |
-3 | var _a = importar(nome)
+3 | var _a = importar(nome);
   |                   ^^^^ nome calculado na execução
   |
   = explicação: o módulo é procurado e verificado antes de o programa rodar; para isso o nome precisa estar no código
@@ -11,7 +11,7 @@ erro[E2039]: o nome do módulo em `importar(...)` precisa vir escrito entre aspa
 erro[E2039]: `matemática` é da biblioteca padrão e não se importa com `importar(...)`
  --> importar_dinamico_erros.gandr:4:19
   |
-4 | var _b = importar("matemática")
+4 | var _b = importar("matemática");
   |                   ^^^^^^^^^^^^ módulo da biblioteca padrão
   |
   = explicação: a importação dinâmica carrega arquivos do projeto; a biblioteca padrão já está sempre disponível

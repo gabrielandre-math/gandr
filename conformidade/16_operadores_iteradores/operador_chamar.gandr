@@ -1,10 +1,10 @@
 #nível poo
 classe Multiplicador {
-    fator: inteiro
-    construtor(f: inteiro) { isto.fator = f }
-    operador chamar(x: inteiro): inteiro { retorna x * isto.fator }
+    fator: inteiro;
+    construtor(f: inteiro) { isto.fator = f; }
+    operador chamar(x: inteiro): inteiro { retorna x * isto.fator; }
 }
-var dobro = novo Multiplicador(2)
-var triplo = novo Multiplicador(3)
-escreva(dobro(21))
-escreva(triplo(dobro(5)))
+var dobro = novo Multiplicador(2);
+var triplo = novo Multiplicador(3);
+escreva(dobro(21));
+escreva(triplo(dobro(5)));

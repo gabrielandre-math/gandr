@@ -6,11 +6,13 @@ livro: 01-variaveis
 ---
 
 Um programa em gandr. é um arquivo de texto com a extensão `.gandr`. As
-instruções rodam de cima para baixo, uma por linha. Não existe função
-`principal` nem ponto e vírgula: o arquivo já é o programa.
+instruções rodam de cima para baixo. Não existe função `principal`: o
+arquivo já é o programa. Cada instrução termina com `;`, como em C# e
+Java. Se faltar, o editor sublinha o lugar e a lâmpada (`Alt Enter`) põe o
+`;` para você.
 
 ```gandr
-escreva("Olá, mundo!")
+escreva("Olá, mundo!");
 ```
 
 ```saida
@@ -26,10 +28,10 @@ O `escreva` aceita quantos valores você quiser, separados por vírgula. Ele
 põe um espaço entre eles e pula de linha no fim.
 
 ```gandr
-escreva("Hoje é dia", 16, "de dezembro")
-escreva(2 + 3, "é a soma de", 2, "e", 3)
-escreva()
-escreva("a linha de cima ficou em branco")
+escreva("Hoje é dia", 16, "de dezembro");
+escreva(2 + 3, "é a soma de", 2, "e", 3);
+escreva();
+escreva("a linha de cima ficou em branco");
 ```
 
 ```saida
@@ -43,9 +45,9 @@ Dois parâmetros nomeados mudam esse comportamento: `separador` troca o espaço
 e `fim` troca a quebra de linha.
 
 ```gandr
-escreva("10", "12", "2026", separador: "/")
-escreva("carregando", fim: "")
-escreva("...")
+escreva("10", "12", "2026", separador: "/");
+escreva("carregando", fim: "");
+escreva("...");
 ```
 
 ```saida
@@ -63,7 +65,7 @@ linhas.
 // Calcula a área de um retângulo de 3 por 4 metros.
 /* A largura e a altura estão em metros,
    e a área sai em metros quadrados. */
-escreva(3 * 4)   // largura vezes altura
+escreva(3 * 4);   // largura vezes altura
 ```
 
 ```saida
@@ -80,10 +82,10 @@ arquivo, e o formatador não troca uma pela outra.
 
 ```gandr
 funcao gritar(frase) {
-    retorna frase.maiusculo() + "!"
+    retorna frase.maiusculo() + "!";
 }
 
-escreva(gritar("sem acento também vale"))
+escreva(gritar("sem acento também vale"));
 ```
 
 ```saida
@@ -96,14 +98,14 @@ Texto precisa de aspas. Sem elas, o gandr. procura uma variável com aquele
 nome e avisa que ela não existe:
 
 ```gandr erro
-escreva(Olá)
+escreva(Olá);
 ```
 
 ```erro
 erro[E2101]: `Olá` não foi definido
  --> programa.gandr:1:9
   |
-1 | escreva(Olá)
+1 | escreva(Olá);
   |         ^^^ nome desconhecido
   |
   = saiba mais: gandr explicar E2101

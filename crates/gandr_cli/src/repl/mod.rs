@@ -160,7 +160,10 @@ pub fn explicar_erro(d: &Diagnostico) -> String {
 /// Tipo de uma expressão, verificada no contexto do modo interativo, sem executar.
 fn tipo_da_expressao(texto: &str, ctx: &mut Contexto, id: u32) -> Result<String, Vec<Diagnostico>> {
     let r = gandr_sintaxe::analisar_a_partir(texto, id);
-    if r.diagnosticos.iter().any(|d| d.eh_erro()) {
+    if r.diagnosticos
+        .iter()
+        .any(|d| d.eh_erro() && d.codigo != gandr_sintaxe::E_PONTO_E_VIRGULA)
+    {
         return Err(r.diagnosticos);
     }
     let Some(InstrK::Expr(e)) = r.programa.instrucoes.first().map(|i| &i.tipo) else {
@@ -386,7 +389,7 @@ mod testes {
             tipo_da_expressao("[1, 2]", &mut ctx, 1_000_000).unwrap(),
             "inteiro[]"
         );
-        assert!(tipo_da_expressao("var x = 1", &mut ctx, 2_000_000).is_err());
+        assert!(tipo_da_expressao("var x = 1;", &mut ctx, 2_000_000).is_err());
         assert!(tipo_da_expressao("nada + 1", &mut ctx, 3_000_000).is_err());
     }
 
@@ -410,6 +413,6 @@ mod testes {
     #[test]
     fn conta_aberturas() {
         assert_eq!(aberturas("se x {"), 1);
-        assert_eq!(aberturas("escreva(\"{\") // {"), 0);
+        assert_eq!(aberturas("escreva(\"{\"); // {"), 0);
     }
 }

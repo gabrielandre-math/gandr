@@ -1,7 +1,7 @@
 erro[E2034]: `olá` redefine o método de `Saudação` e precisa de `@sobrescreve`
  --> mescla_classe_sobrescreve.gandr:6:5
   |
-6 |     olá(): texto { retorna "bom dia" }
+6 |     olá(): texto { retorna "bom dia"; }
   |     ^^^ redefinição sem @sobrescreve
   |
   = explicação: a marca deixa claro que a redefinição é proposital e protege contra erros de digitação

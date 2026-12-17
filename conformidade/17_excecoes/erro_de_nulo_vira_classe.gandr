@@ -1,8 +1,8 @@
 #nível poo
-classe Nó { valor: inteiro = 1 }
-var n: Nó? = nulo
+classe Nó { valor: inteiro = 1; }
+var n: Nó? = nulo;
 tente {
-    escreva(n!.valor)
+    escreva(n!.valor);
 } pegue (erro: ErroDeNulo) {
-    escreva("nulo pego")
+    escreva("nulo pego");
 }

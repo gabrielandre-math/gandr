@@ -22,19 +22,19 @@ classes sem querer, e o professor sabe o que cada exercício pode usar.
 #nível algoritmos1
 função soma(n: inteiro): inteiro {
     se n == 0 {
-        retorna 0
+        retorna 0;
     }
-    retorna n + soma(n - 1)
+    retorna n + soma(n - 1);
 }
 
-escreva(soma(4))
+escreva(soma(4));
 ```
 
 ```erro
 erro[E2050]: recursão não faz parte de Algoritmos 1
  --> programa.gandr:6:17
   |
-6 |     retorna n + soma(n - 1)
+6 |     retorna n + soma(n - 1);
   |                 ^^^^ recurso de Algoritmos 2
   |
   = explicação: o arquivo declara `#nível algoritmos1`; recursão existe no Gandr e faz parte de Algoritmos 2
@@ -49,12 +49,12 @@ programa roda:
 ```gandr
 função soma(n: inteiro): inteiro {
     se n == 0 {
-        retorna 0
+        retorna 0;
     }
-    retorna n + soma(n - 1)
+    retorna n + soma(n - 1);
 }
 
-escreva(soma(4))
+escreva(soma(4));
 ```
 
 ```saida
@@ -66,10 +66,10 @@ escreva(soma(4))
 ```gandr erro
 #nível algoritmos2
 classe Ponto {
-    x: inteiro = 0
+    x: inteiro = 0;
 }
 
-escreva(novo Ponto().x)
+escreva(novo Ponto().x);
 ```
 
 ```erro
@@ -85,7 +85,7 @@ erro[E2050]: classe não faz parte de Algoritmos 2
 erro[E2050]: `novo` não faz parte de Algoritmos 2
  --> programa.gandr:6:14
   |
-6 | escreva(novo Ponto().x)
+6 | escreva(novo Ponto().x);
   |              ^^^^^ recurso de Programação Orientada a Objetos
   |
   = explicação: o arquivo declara `#nível algoritmos2`; `novo` existe no Gandr e faz parte de Programação Orientada a Objetos

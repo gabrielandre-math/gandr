@@ -28,7 +28,7 @@ erro[E2037]: o padrão é um vetor, mas o valor é inteiro
 erro[E2009]: a variante `Círculo` não tem o campo `lado`
   --> se_var_erros.gandr:18:15
    |
-18 |     escreva(f.lado)
+18 |     escreva(f.lado);
    |               ^^^^ campo desconhecido
    |
    = nota: campos de `Círculo`: raio
@@ -37,7 +37,7 @@ erro[E2009]: a variante `Círculo` não tem o campo `lado`
 erro[E2009]: os campos de uma variante de `Forma` são lidos com `escolha`
   --> se_var_erros.gandr:20:11
    |
-20 | escreva(f.raio)
+20 | escreva(f.raio);
    |           ^^^^ campo de variante
    |
    = sugestão: por exemplo `escolha forma { caso Círculo(r): ... }`, ou teste antes com `se forma é Círculo { ... }`

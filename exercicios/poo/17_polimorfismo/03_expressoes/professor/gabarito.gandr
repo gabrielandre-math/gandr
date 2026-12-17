@@ -1,84 +1,84 @@
 classe abstrata Expr {
-    abstrato valor(): inteiro
+    abstrato valor(): inteiro;
 
-    abstrato paraTexto(): texto
+    abstrato paraTexto(): texto;
 }
 
 classe Num herda Expr {
-    n: inteiro
+    n: inteiro;
 
     construtor(n: inteiro) {
-        isto.n = n
+        isto.n = n;
     }
 
     @sobrescreve
     valor(): inteiro {
-        retorna isto.n
+        retorna isto.n;
     }
 
     @sobrescreve
     paraTexto(): texto {
-        retorna texto(isto.n)
+        retorna texto(isto.n);
     }
 }
 
 classe Soma herda Expr {
-    a: Expr
-    b: Expr
+    a: Expr;
+    b: Expr;
 
     construtor(a: Expr, b: Expr) {
-        isto.a = a
-        isto.b = b
+        isto.a = a;
+        isto.b = b;
     }
 
     @sobrescreve
     valor(): inteiro {
-        retorna isto.a.valor() + isto.b.valor()
+        retorna isto.a.valor() + isto.b.valor();
     }
 
     @sobrescreve
     paraTexto(): texto {
-        retorna "(${isto.a.paraTexto()} + ${isto.b.paraTexto()})"
+        retorna "(${isto.a.paraTexto()} + ${isto.b.paraTexto()})";
     }
 }
 
 classe Produto herda Expr {
-    a: Expr
-    b: Expr
+    a: Expr;
+    b: Expr;
 
     construtor(a: Expr, b: Expr) {
-        isto.a = a
-        isto.b = b
+        isto.a = a;
+        isto.b = b;
     }
 
     @sobrescreve
     valor(): inteiro {
-        retorna isto.a.valor() * isto.b.valor()
+        retorna isto.a.valor() * isto.b.valor();
     }
 
     @sobrescreve
     paraTexto(): texto {
-        retorna "(${isto.a.paraTexto()} * ${isto.b.paraTexto()})"
+        retorna "(${isto.a.paraTexto()} * ${isto.b.paraTexto()})";
     }
 }
 
-var símbolos = leia().dividir(" ")
-var pos = 0
+var símbolos = leia().dividir(" ");
+var pos = 0;
 
 função ler(): Expr {
-    var s = símbolos[pos]
-    pos += 1
+    var s = símbolos[pos];
+    pos += 1;
     se s == "+" {
-        var a = ler()
-        retorna novo Soma(a, ler())
+        var a = ler();
+        retorna novo Soma(a, ler());
     }
     se s == "*" {
-        var a = ler()
-        retorna novo Produto(a, ler())
+        var a = ler();
+        retorna novo Produto(a, ler());
     }
-    retorna novo Num(inteiro(s))
+    retorna novo Num(inteiro(s));
 }
 
-var e1 = ler()
-escreva(e1.paraTexto())
-escreva(e1.valor())
+var e1 = ler();
+escreva(e1.paraTexto());
+escreva(e1.valor());

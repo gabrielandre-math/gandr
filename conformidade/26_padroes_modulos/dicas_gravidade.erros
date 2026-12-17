@@ -1,9 +1,9 @@
 aviso[D0003]: troca sem variável auxiliar
  --> dicas_gravidade.gandr:6:1
   |
-5 | a = b
+5 | a = b;
   | ----- o valor antigo de `a` se perde aqui
-6 | b = a
+6 | b = a;
   | ^^^^^ aqui `a` já tem o valor de `b`
   |
   = explicação: depois da primeira atribuição, `a` e `b` têm o mesmo valor; a segunda não desfaz isso
@@ -13,7 +13,7 @@ aviso[D0003]: troca sem variável auxiliar
 aviso[D0001]: comparação exata de reais
  --> dicas_gravidade.gandr:7:26
   |
-7 | escreva(a, b, 0.5 + 0.25 == 0.75)
+7 | escreva(a, b, 0.5 + 0.25 == 0.75);
   |                          ^^ reais são aproximados
   |
   = explicação: 0.1 + 0.2 == 0.3 dá falso

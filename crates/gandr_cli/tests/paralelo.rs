@@ -50,20 +50,20 @@ fn igual_nos_tres(prog: &str) -> String {
 }
 
 const FIB: &str = "função fib(n: inteiro): inteiro {
-    se n < 2 { retorna n }
-    retorna fib(n - 1) + fib(n - 2)
+    se n < 2 { retorna n; }
+    retorna fib(n - 1) + fib(n - 2);
 }
 ";
 
 #[test]
 fn tarefas_devolvem_o_resultado_da_funcao() {
     let prog = format!(
-        "{FIB}
-var a = tarefa fib(20)
-var b = tarefa fib(21)
-escreva(\"enquanto isso\")
-escreva(aguardar a + aguardar b)
-escreva(aguardar a)
+        "{FIB};
+var a = tarefa fib(20);
+var b = tarefa fib(21);
+escreva(\"enquanto isso\");
+escreva(aguardar a + aguardar b);
+escreva(aguardar a);
 "
     );
     assert_eq!(igual_nos_tres(&prog), "enquanto isso\n17711\n6765\n");
@@ -72,16 +72,16 @@ escreva(aguardar a)
 #[test]
 fn paralelo_escreve_na_ordem_do_laco_comum() {
     let prog = format!(
-        "{FIB}
+        "{FIB};
 paralelo para cada i em 1..=40 {{
-    se i % 7 == 0 {{ continua }}
-    escreva(\"${{i}} ${{fib(i % 15)}}\")
+    se i % 7 == 0 {{ continua; }}
+    escreva(\"${{i}} ${{fib(i % 15)}}\");
 }}
-paralelo para cada p em [\"a\", \"b\", \"c\"] {{ escreva(p) }}
-paralelo para cada c em \"olá\" {{ escreva(c) }}
-paralelo para cada (k, v) em {{\"x\": 1, \"y\": 2}} {{ escreva(k, v) }}
-paralelo para cada n em conjunto([3, 1, 2]) {{ escreva(n) }}
-paralelo para cada i em 10..1 {{ escreva(\"nunca\") }}
+paralelo para cada p em [\"a\", \"b\", \"c\"] {{ escreva(p); }}
+paralelo para cada c em \"olá\" {{ escreva(c); }}
+paralelo para cada (k, v) em {{\"x\": 1, \"y\": 2}} {{ escreva(k, v); }}
+paralelo para cada n em conjunto([3, 1, 2]) {{ escreva(n); }}
+paralelo para cada i em 10..1 {{ escreva(\"nunca\"); }}
 "
     );
     let esperado = {
@@ -106,18 +106,18 @@ paralelo para cada i em 10..1 {{ escreva(\"nunca\") }}
 #[test]
 fn sustar_devolve_o_primeiro_item_na_ordem() {
     let prog = "var r = paralelo para cada i em 0..1000000 {
-    se i * i > 50000 { sustar i }
-}
-escreva(r)
+    se i * i > 50000 { sustar i; }
+};
+escreva(r);
 var nada = paralelo para cada x em [1, 2, 3] {
-    se x > 10 { sustar x }
-}
-escreva(nada)
+    se x > 10 { sustar x; }
+};
+escreva(nada);
 var rot = laço: paralelo para cada x em [4, 9, 16, 25] {
-    escreva(\"olhando ${x}\")
-    se x > 10 { sustar laço x * 2 }
-}
-escreva(rot)
+    escreva(\"olhando ${x}\");
+    se x > 10 { sustar laço x * 2; }
+};
+escreva(rot);
 ";
     assert_eq!(
         igual_nos_tres(prog),
@@ -128,8 +128,8 @@ escreva(rot)
 #[test]
 fn erros_sobem_do_nucleo_como_no_laco_comum() {
     let prog = "paralelo para cada i em 0..200 {
-    se i == 13 { escreva(\"antes do erro\") }
-    se i >= 13 { falhar ErroDeValor(\"treze\") }
+    se i == 13 { escreva(\"antes do erro\"); }
+    se i >= 13 { falhar ErroDeValor(\"treze\"); }
 }
 ";
     let (saida, erro, codigo) = terminal(prog, "4");
@@ -142,13 +142,13 @@ fn erros_sobem_do_nucleo_como_no_laco_comum() {
     );
 
     let prog = "função falha(): inteiro {
-    falhar ErroDeValor(\"deu ruim\")
+    falhar ErroDeValor(\"deu ruim\");
 }
 tente {
-    var r = aguardar tarefa falha()
-    escreva(r)
+    var r = aguardar tarefa falha();
+    escreva(r);
 } pegue (erro: ErroDeValor) {
-    escreva(\"peguei: ${erro.mensagem}\")
+    escreva(\"peguei: ${erro.mensagem}\");
 }
 ";
     assert_eq!(igual_nos_tres(prog), "peguei: deu ruim\n");
@@ -156,17 +156,17 @@ tente {
 
 #[test]
 fn a_funcao_trabalha_sobre_copias() {
-    let prog = "var dados = [1, 2, 3]
-var contador = 0
+    let prog = "var dados = [1, 2, 3];
+var contador = 0;
 função mexe(v: inteiro[]): inteiro {
-    v.adicionar(99)
-    contador = contador + 1
-    retorna v.tamanho() + contador
+    v.adicionar(99);
+    contador = contador + 1;
+    retorna v.tamanho() + contador;
 }
-var t = tarefa mexe(dados)
-dados.adicionar(4)
-escreva(aguardar t)
-escreva(dados, contador)
+var t = tarefa mexe(dados);
+dados.adicionar(4);
+escreva(aguardar t);
+escreva(dados, contador);
 ";
     assert_eq!(igual_nos_tres(prog), "5\n[1, 2, 3, 4] 0\n");
 }
@@ -174,36 +174,36 @@ escreva(dados, contador)
 #[test]
 fn classes_objetos_e_funcoes_atravessam() {
     let prog = "classe Ponto {
-    x: inteiro
-    y: inteiro
-    construtor(x: inteiro, y: inteiro) { isto.x = x; isto.y = y }
-    soma(): inteiro { retorna isto.x + isto.y }
-    operador ==(o: Ponto): lógico { retorna isto.x == o.x e isto.y == o.y }
-    dispersão(): inteiro { retorna isto.x * 31 + isto.y }
+    x: inteiro;
+    y: inteiro;
+    construtor(x: inteiro, y: inteiro) { isto.x = x; isto.y = y; }
+    soma(): inteiro { retorna isto.x + isto.y; }
+    operador ==(o: Ponto): lógico { retorna isto.x == o.x e isto.y == o.y; }
+    dispersão(): inteiro { retorna isto.x * 31 + isto.y; }
 }
 classe Ponto3 herda Ponto {
-    z: inteiro = 7
+    z: inteiro = 7;
     @sobrescreve
-    soma(): inteiro { retorna super.soma() + isto.z }
+    soma(): inteiro { retorna super.soma() + isto.z; }
 }
-const BASE = 100
+const BASE = 100;
 função criar(n: inteiro): Ponto {
-    retorna novo Ponto3(n, BASE)
+    retorna novo Ponto3(n, BASE);
 }
 função somaTudo(c: conjunto<Ponto>, f: função(inteiro): inteiro): inteiro {
-    var s = 0
-    para cada p em c { s = s + f(p.soma()) }
-    retorna s
+    var s = 0;
+    para cada p em c { s = s + f(p.soma()); }
+    retorna s;
 }
-var p = aguardar tarefa criar(5)
-escreva(p.soma(), p é Ponto, p é Ponto3)
-var c = conjunto([novo Ponto(1, 2), novo Ponto(1, 2), novo Ponto(3, 4)])
-var dobro = (x: inteiro) => x * 2
-escreva(aguardar tarefa somaTudo(c, dobro))
-var d = aguardar tarefa criar(1)
-var m: dicionário<Ponto, texto> = {}
-m[novo Ponto3(1, 100)] = \"igual\"
-escreva(m.contém(d))
+var p = aguardar tarefa criar(5);
+escreva(p.soma(), p é Ponto, p é Ponto3);
+var c = conjunto([novo Ponto(1, 2), novo Ponto(1, 2), novo Ponto(3, 4)]);
+var dobro = (x: inteiro) => x * 2;
+escreva(aguardar tarefa somaTudo(c, dobro));
+var d = aguardar tarefa criar(1);
+var m: dicionário<Ponto, texto> = {};
+m[novo Ponto3(1, 100)] = \"igual\";
+escreva(m.contém(d));
 ";
     assert_eq!(
         igual_nos_tres(prog),
@@ -214,15 +214,15 @@ escreva(m.contém(d))
 #[test]
 fn tarefas_nao_aguardadas_escrevem_no_fim() {
     let prog = "função fala(n: inteiro): inteiro {
-    escreva(\"tarefa ${n}\")
-    retorna n
+    escreva(\"tarefa ${n}\");
+    retorna n;
 }
-var _a = tarefa fala(1)
-var b = tarefa fala(2)
-escreva(\"antes\")
-escreva(aguardar b)
-var _c = tarefa fala(3)
-escreva(\"fim\")
+var _a = tarefa fala(1);
+var b = tarefa fala(2);
+escreva(\"antes\");
+escreva(aguardar b);
+var _c = tarefa fala(3);
+escreva(\"fim\");
 ";
     assert_eq!(
         igual_nos_tres(prog),
@@ -233,33 +233,33 @@ escreva(\"fim\")
 #[test]
 fn tarefa_dentro_de_tarefa_e_estrutura_longa() {
     let prog = format!(
-        "{FIB}
+        "{FIB};
 classe Nó {{
-    valor: inteiro
-    próximo: Nó? = nulo
-    construtor(v: inteiro) {{ isto.valor = v }}
+    valor: inteiro;
+    próximo: Nó? = nulo;
+    construtor(v: inteiro) {{ isto.valor = v; }}
 }}
 função dupla(n: inteiro): inteiro {{
-    var t = tarefa fib(n)
-    retorna aguardar t * 2
+    var t = tarefa fib(n);
+    retorna aguardar t * 2;
 }}
 função contar(n: Nó?): inteiro {{
-    var k = 0
-    var atual = n
+    var k = 0;
+    var atual = n;
     enquanto atual != nulo {{
-        k = k + 1
-        atual = atual.próximo
+        k = k + 1;
+        atual = atual.próximo;
     }}
-    retorna k
+    retorna k;
 }}
-escreva(aguardar tarefa dupla(15))
-var cabeça: Nó? = nulo
+escreva(aguardar tarefa dupla(15));
+var cabeça: Nó? = nulo;
 para i de 1 até 100000 {{
-    var novo_nó = novo Nó(i)
-    novo_nó.próximo = cabeça
-    cabeça = novo_nó
+    var novo_nó = novo Nó(i);
+    novo_nó.próximo = cabeça;
+    cabeça = novo_nó;
 }}
-escreva(aguardar tarefa contar(cabeça))
+escreva(aguardar tarefa contar(cabeça));
 "
     );
     assert_eq!(igual_nos_tres(&prog), "1220\n100000\n");
@@ -268,13 +268,13 @@ escreva(aguardar tarefa contar(cabeça))
 #[test]
 fn valor_sem_copia_da_erro_claro() {
     let prog = format!(
-        "{FIB}
+        "{FIB};
 função espera(t: Tarefa<inteiro>): inteiro {{
-    retorna aguardar t
+    retorna aguardar t;
 }}
-var t = tarefa fib(5)
-var u = tarefa espera(t)
-escreva(aguardar u)
+var t = tarefa fib(5);
+var u = tarefa espera(t);
+escreva(aguardar u);
 "
     );
     let (_, erro, codigo) = terminal(&prog, "4");
@@ -286,19 +286,19 @@ escreva(aguardar u)
 #[test]
 fn o_compilador_recusa_o_que_nao_paraleliza() {
     for (prog, codigo) in [
-        ("var soma = 0\nparalelo para cada x em [1, 2] {\n    soma = soma + x\n}\n", "E2210"),
-        ("var v = [1]\nparalelo para cada x em [1, 2] {\n    v.adicionar(x)\n}\n", "E2210"),
+        ("var soma = 0;\nparalelo para cada x em [1, 2] {\n    soma = soma + x;\n}\n", "E2210"),
+        ("var v = [1];\nparalelo para cada x em [1, 2] {\n    v.adicionar(x);\n}\n", "E2210"),
         (
-            "função f(): inteiro {\n    paralelo para cada x em [1, 2] {\n        retorna x\n    }\n    retorna 0\n}\nescreva(f())\n",
+            "função f(): inteiro {\n    paralelo para cada x em [1, 2] {\n        retorna x;\n    }\n    retorna 0;\n}\nescreva(f());\n",
             "E2211",
         ),
         (
-            "classe P {\n    x: inteiro = 0\n}\nvar ps = [novo P()]\nparalelo para cada p em ps {\n    p.x = 1\n}\n",
+            "classe P {\n    x: inteiro = 0;\n}\nvar ps = [novo P()];\nparalelo para cada p em ps {\n    p.x = 1;\n}\n",
             "E2210",
         ),
-        ("var m = [[1], [2]]\nparalelo para cada v em m {\n    v.adicionar(3)\n}\n", "E2210"),
-        ("var t = tarefa 2 + 3\n", "E2212"),
-        ("var r = aguardar 10\n", "E2212"),
+        ("var m = [[1], [2]];\nparalelo para cada v em m {\n    v.adicionar(3);\n}\n", "E2210"),
+        ("var t = tarefa 2 + 3;\n", "E2212"),
+        ("var r = aguardar 10;\n", "E2212"),
     ] {
         let (_, erro, codigo_saida) = terminal(prog, "4");
         assert!(erro.contains(codigo), "{prog}\n{erro}");

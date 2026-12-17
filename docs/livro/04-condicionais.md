@@ -10,11 +10,11 @@ Até agora todo programa executava todas as linhas, sempre. Com `se`, um
 bloco só roda quando a condição é verdadeira:
 
 ```gandr
-var temperatura = leia.real()
+var temperatura = leia.real();
 se temperatura > 37.5 {
-    escreva("Febre")
+    escreva("Febre");
 }
-escreva("Fim da consulta")
+escreva("Fim da consulta");
 ```
 
 ```entrada
@@ -36,13 +36,13 @@ dúvida de onde o bloco termina.
 novas condições. Só o primeiro bloco cuja condição é verdadeira roda:
 
 ```gandr
-var nota = leia.real()
+var nota = leia.real();
 se nota >= 7 {
-    escreva("Aprovado")
+    escreva("Aprovado");
 } senão se nota >= 5 {
-    escreva("Prova final")
+    escreva("Prova final");
 } senão {
-    escreva("Reprovado")
+    escreva("Reprovado");
 }
 ```
 
@@ -61,12 +61,12 @@ restrito deixa as condições curtas.
 ### Condições compostas
 
 ```gandr
-var idade = 70
-var estudante = falso
+var idade = 70;
+var estudante = falso;
 se idade < 12 ou idade >= 65 ou estudante {
-    escreva("Meia entrada")
+    escreva("Meia entrada");
 } senão {
-    escreva("Inteira")
+    escreva("Inteira");
 }
 ```
 
@@ -81,18 +81,18 @@ código difícil de ler, e quase sempre dá para reescrever com `e` ou com
 `senão se`.
 
 ```gandr
-var a, b, c = 3, 9, 5
+var a, b, c = 3, 9, 5;
 se a >= b {
     se a >= c {
-        escreva("maior:", a)
+        escreva("maior:", a);
     } senão {
-        escreva("maior:", c)
+        escreva("maior:", c);
     }
 } senão {
     se b >= c {
-        escreva("maior:", b)
+        escreva("maior:", b);
     } senão {
-        escreva("maior:", c)
+        escreva("maior:", c);
     }
 }
 ```
@@ -109,11 +109,11 @@ acento (`entao`, `senao`) também valem, e os dois estilos convivem no mesmo
 arquivo.
 
 ```gandr
-var idade = 17
+var idade = 17;
 se idade >= 18 então
-    escreva("pode votar e dirigir")
+    escreva("pode votar e dirigir");
 senão
-    escreva("faltam", 18 - idade, "ano(s)")
+    escreva("faltam", 18 - idade, "ano(s)");
 fimse
 ```
 
@@ -130,10 +130,10 @@ Quando o objetivo é só escolher um valor, o `se` pode ser usado como
 expressão: o valor é a última expressão do bloco escolhido.
 
 ```gandr
-var x = -4
-var valorAbsoluto = se x >= 0 { x } senão { -x }
-var paridade = se x % 2 == 0 { "par" } senão { "ímpar" }
-escreva(valorAbsoluto, paridade)
+var x = -4;
+var valorAbsoluto = se x >= 0 { x } senão { -x };
+var paridade = se x % 2 == 0 { "par" } senão { "ímpar" };
+escreva(valorAbsoluto, paridade);
 ```
 
 ```saida
@@ -148,11 +148,11 @@ separados por vírgula, e `padrão` pega todo o resto. Só um caso roda; não
 existe a "queda" para o caso seguinte que pega tanta gente em C e Java.
 
 ```gandr
-var dia = leia.inteiro()
+var dia = leia.inteiro();
 escolha dia {
-    caso 1, 7: escreva("Fim de semana")
-    caso 2, 3, 4, 5, 6: escreva("Dia útil")
-    padrão: escreva("Dia inválido")
+    caso 1, 7: escreva("Fim de semana");
+    caso 2, 3, 4, 5, 6: escreva("Dia útil");
+    padrão: escreva("Dia inválido");
 }
 ```
 
@@ -167,11 +167,11 @@ Fim de semana
 Funciona também com textos:
 
 ```gandr
-var comando = "sair"
+var comando = "sair";
 escolha comando {
-    caso "ajuda": escreva("Comandos: ajuda, sair")
-    caso "sair", "fim": escreva("Até logo")
-    padrão: escreva("Comando desconhecido")
+    caso "ajuda": escreva("Comandos: ajuda, sair");
+    caso "sair", "fim": escreva("Até logo");
+    padrão: escreva("Comando desconhecido");
 }
 ```
 
@@ -182,17 +182,17 @@ Até logo
 Um caso com mais de uma linha usa chaves:
 
 ```gandr
-var opção = 2
+var opção = 2;
 escolha opção {
     caso 1: {
-        escreva("Cadastrar")
-        escreva("Digite os dados")
+        escreva("Cadastrar");
+        escreva("Digite os dados");
     }
     caso 2: {
-        escreva("Listar")
-        escreva("Nenhum registro")
+        escreva("Listar");
+        escreva("Nenhum registro");
     }
-    padrão: escreva("Opção inválida")
+    padrão: escreva("Opção inválida");
 }
 ```
 
@@ -211,7 +211,7 @@ capítulo 10.
 difícil de achar. No Gandr, atribuição não é expressão, e a mensagem explica:
 
 ```gandr erro
-var x = 3
+var x = 3;
 se x = 3 {
     escreva("três")
 }
@@ -234,9 +234,9 @@ erro[E1005]: atribuição dentro de condição
 O Gandr mostra uma dica (não é erro, o programa roda):
 
 ```gandr
-var total = 0.1 + 0.2
+var total = 0.1 + 0.2;
 se absoluto(total - 0.3) < 0.000001 {
-    escreva("igual, com tolerância")
+    escreva("igual, com tolerância");
 }
 ```
 
@@ -248,9 +248,9 @@ igual, com tolerância
 zero. No Gandr a condição precisa ser lógica, e a comparação fica escrita:
 
 ```gandr erro
-var n = 5
+var n = 5;
 se n {
-    escreva("diferente de zero")
+    escreva("diferente de zero");
 }
 ```
 
@@ -274,16 +274,16 @@ erro[E2010]: a condição do `se` precisa ser lógica, mas é inteiro
 (equilátero, isósceles ou escaleno).
 
 ```gandr
-var lados = leia.inteiros()
-var a, b, c = lados[0], lados[1], lados[2]
+var lados = leia.inteiros();
+var a, b, c = lados[0], lados[1], lados[2];
 se a + b <= c ou a + c <= b ou b + c <= a {
-    escreva("não forma triângulo")
+    escreva("não forma triângulo");
 } senão se a == b e b == c {
-    escreva("equilátero")
+    escreva("equilátero");
 } senão se a == b ou a == c ou b == c {
-    escreva("isósceles")
+    escreva("isósceles");
 } senão {
-    escreva("escaleno")
+    escreva("escaleno");
 }
 ```
 
@@ -300,9 +300,9 @@ classificação: abaixo de 18,5 "abaixo do peso", até 25 "normal", até 30
 "sobrepeso" e acima disso "obesidade".
 
 ```gandr
-var peso = leia.real()
-var altura = leia.real()
-var imc = peso / (altura * altura)
+var peso = leia.real();
+var altura = leia.real();
+var imc = peso / (altura * altura);
 var categoria = se imc < 18.5 {
     "abaixo do peso"
 } senão se imc < 25 {
@@ -311,8 +311,8 @@ var categoria = se imc < 18.5 {
     "sobrepeso"
 } senão {
     "obesidade"
-}
-escreva("IMC ${imc:.1}: ${categoria}")
+};
+escreva("IMC ${imc:.1}: ${categoria}");
 ```
 
 ```entrada
@@ -328,21 +328,21 @@ IMC 26,8: sobrepeso
 resultado, recusando a divisão por zero.
 
 ```gandr
-var a = leia.real()
-var op = leia()
-var b = leia.real()
+var a = leia.real();
+var op = leia();
+var b = leia.real();
 escolha op {
-    caso "+": escreva(a + b)
-    caso "-": escreva(a - b)
-    caso "*": escreva(a * b)
+    caso "+": escreva(a + b);
+    caso "-": escreva(a - b);
+    caso "*": escreva(a * b);
     caso "/": {
         se b == 0 {
-            escreva("divisão por zero")
+            escreva("divisão por zero");
         } senão {
-            escreva(a / b)
+            escreva(a / b);
         }
     }
-    padrão: escreva("operador inválido")
+    padrão: escreva("operador inválido");
 }
 ```
 

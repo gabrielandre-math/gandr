@@ -125,7 +125,7 @@ const projeto = (codigo) => JSON.stringify({ principal: 'p.gandr', arquivos: { '
   const b = new BufferSaida();
   let pedacos = 0;
   const t0 = performance.now();
-  const r = gandr.executarInterativo(projeto('var v = []\npara i de 1 ate 1000000 {\n  v.adicionar(i)\n}\npara cada x em v {\n  escreva(x)\n}\nescreva("fim")\n'), '', Number.MAX_SAFE_INTEGER, {
+  const r = gandr.executarInterativo(projeto('var v = [];\npara i de 1 ate 1000000 {\n  v.adicionar(i);\n}\npara cada x em v {\n  escreva(x);\n}\nescreva("fim");\n'), '', Number.MAX_SAFE_INTEGER, {
     transmitir: true,
     aoPedaco: (tipo, bytes) => {
       pedacos++;
@@ -143,7 +143,7 @@ const projeto = (codigo) => JSON.stringify({ principal: 'p.gandr', arquivos: { '
 {
   // leia respondido: o eco vem do núcleo, na ordem
   const b = new BufferSaida();
-  const r = gandr.executarInterativo(projeto('escreva("Nome: ")\nvar n = leia()\nescreva("Oi, " + n)\n'), '', 0, {
+  const r = gandr.executarInterativo(projeto('escreva("Nome: ");\nvar n = leia();\nescreva("Oi, " + n);\n'), '', 0, {
     respostas: ['Ana'],
     pedirLinha: () => undefined,
     transmitir: true,
@@ -151,7 +151,7 @@ const projeto = (codigo) => JSON.stringify({ principal: 'p.gandr', arquivos: { '
   });
   confere(!r.erro && b.texto() === 'Nome: \nAna\nOi, Ana\n' && b.ehEco(1), 'eco do leia entre as linhas', b.texto());
   // sem transmitir, tudo como antes
-  const s = gandr.executarInterativo(projeto('escreva(1)\nescreva(2)\n'), '', 0, {});
+  const s = gandr.executarInterativo(projeto('escreva(1);\nescreva(2);\n'), '', 0, {});
   confere(s.saida === '1\n2\n' && !s.transmitido, 'sem transmitir a resposta traz a saída', s);
 }
 

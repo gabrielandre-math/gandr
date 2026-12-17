@@ -98,7 +98,7 @@ for (const topico of topicos) {
         else if (t.diagrama === 'fluxo') ok = /^<svg/.test(g.fluxograma(t.codigo, t.funcao ?? '').svg ?? '');
         else if (t.diagrama === 'chamadas') ok = /^<svg/.test(g.arvoreChamadas({ principal: A.PRINCIPAL, arquivos: A.arquivosDo(t) }, t.entrada ?? '', 0, SEMENTE).svg ?? '');
         else if (t.diagrama === 'memoria') {
-          const rs = g.rastrear(`${t.codigo}\nescreva("")\n`, t.entrada ?? '', 0, SEMENTE);
+          const rs = g.rastrear(`${t.codigo}\nescreva("");\n`, t.entrada ?? '', 0, SEMENTE);
           const ultimo = rs.passos?.[rs.passos.length - 1];
           ok = !!ultimo && (ultimo.globais?.length > 0 || ultimo.quadros?.some((q) => q.variaveis.length > 0));
         }

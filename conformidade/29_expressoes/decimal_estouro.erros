@@ -1,7 +1,7 @@
 erro[E3016]: estouro de decimal: o resultado passa de 28 dígitos
  --> decimal_estouro.gandr:3:9
   |
-3 | escreva(maior + 1)
+3 | escreva(maior + 1);
   |         ^^^^^^^^^ o erro aconteceu aqui
   |
   = explicação: um decimal guarda até 28 dígitos exatos; as casas depois da vírgula são arredondadas, mas a parte inteira não pode ser cortada

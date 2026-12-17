@@ -1,24 +1,24 @@
 // Estados, capitais e regiões.
-importar brasil
+importar brasil;
 
-escreva(tamanho(brasil.estados()), brasil.siglas())
-escreva(brasil.regiões())
+escreva(tamanho(brasil.estados()), brasil.siglas());
+escreva(brasil.regiões());
 para r em brasil.regiões() {
-    escreva(r, brasil.estadosDaRegião(r))
+    escreva(r, brasil.estadosDaRegião(r));
 }
 // estado() devolve nulo para o que não é estado: `se var` desembrulha
 se var rj = brasil.estado("RJ") {
-    escreva(rj["nome"], rj["capital"], rj["região"], rj["código"])
+    escreva(rj["nome"], rj["capital"], rj["região"], rj["código"]);
 }
-escreva(brasil.estado("sao paulo")!["sigla"], brasil.estado("Paraíba")!["capital"], brasil.estado("XX"))
-escreva(brasil.capital("TO"), brasil.capital("Espírito Santo"))
-var porRegião: dicionário<texto, inteiro> = {}
+escreva(brasil.estado("sao paulo")!["sigla"], brasil.estado("Paraíba")!["capital"], brasil.estado("XX"));
+escreva(brasil.capital("TO"), brasil.capital("Espírito Santo"));
+var porRegião: dicionário<texto, inteiro> = {};
 para uf em brasil.estados() {
-    porRegião[uf["região"]] = porRegião.obter(uf["região"], 0) + 1
+    porRegião[uf["região"]] = porRegião.obter(uf["região"], 0) + 1;
 }
-escreva(porRegião)
+escreva(porRegião);
 tente {
-    brasil.capital("Atlântida")
+    brasil.capital("Atlântida");
 } pegue (erro: Erro) {
-    escreva(erro.mensagem)
+    escreva(erro.mensagem);
 }

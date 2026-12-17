@@ -11,9 +11,9 @@ uma posição a partir de 0, e `tamanho` diz quantos são. Um caractere sozinho
 tem o tipo `caractere` e se escreve entre crases:
 
 ```gandr
-var palavra = "Gandr"
-escreva(palavra[0], palavra[4], tamanho(palavra))
-escreva(tipo de palavra[0], palavra[0] == `G`)
+var palavra = "Gandr";
+escreva(palavra[0], palavra[4], tamanho(palavra));
+escreva(tipo de palavra[0], palavra[0] == `G`);
 ```
 
 ```saida
@@ -28,7 +28,7 @@ O Gandr conta caracteres como uma pessoa contaria: letras acentuadas e
 emojis valem um caractere cada, mesmo quando ocupam vários bytes na memória.
 
 ```gandr
-escreva(tamanho("ação"), tamanho("👍🏽"))
+escreva(tamanho("ação"), tamanho("👍🏽"));
 ```
 
 ```saida
@@ -38,14 +38,14 @@ escreva(tamanho("ação"), tamanho("👍🏽"))
 ## 9.2 Percorrendo
 
 ```gandr
-var frase = "O rato roeu a roupa"
-var erres = 0
+var frase = "O rato roeu a roupa";
+var erres = 0;
 para cada c em frase {
     se c == `r` ou c == `R` {
-        erres += 1
+        erres += 1;
     }
 }
-escreva("letras r:", erres)
+escreva("letras r:", erres);
 ```
 
 ```saida
@@ -57,10 +57,10 @@ número e `caractere(n)` faz o caminho inverso. As letras de `a` a `z` têm
 códigos seguidos, o que permite fazer contas com elas:
 
 ```gandr
-escreva(`a`.código(), `b`.código(), caractere(65))
-var c = `e`
-escreva("posição no alfabeto:", c.código() - `a`.código() + 1)
-escreva(inteiro(`7`) + 1)
+escreva(`a`.código(), `b`.código(), caractere(65));
+var c = `e`;
+escreva("posição no alfabeto:", c.código() - `a`.código() + 1);
+escreva(inteiro(`7`) + 1);
 ```
 
 ```saida
@@ -90,15 +90,15 @@ posição no alfabeto: 5
 | `t.semAcentos()` | tira os acentos |
 
 ```gandr
-var s = "  Programação em Gandr  "
-escreva("[" + s.aparar() + "]")
-var t = s.aparar()
-escreva(t.maiúsculo(), t.minúsculo())
-escreva(t.contém("Gandr"), t.começaCom("Pro"), t.terminaCom("!"))
-escreva(t.encontrar("em"), t.encontrar("Java"))
-escreva(t.fatiar(0, 11), t.semAcentos())
-escreva("banana".contar("a"), "banana".substituir("a", "o"))
-escreva("roma".inverter(), "ab".repetir(3), "42".éNúmero())
+var s = "  Programação em Gandr  ";
+escreva("[" + s.aparar() + "]");
+var t = s.aparar();
+escreva(t.maiúsculo(), t.minúsculo());
+escreva(t.contém("Gandr"), t.começaCom("Pro"), t.terminaCom("!"));
+escreva(t.encontrar("em"), t.encontrar("Java"));
+escreva(t.fatiar(0, 11), t.semAcentos());
+escreva("banana".contar("a"), "banana".substituir("a", "o"));
+escreva("roma".inverter(), "ab".repetir(3), "42".éNúmero());
 ```
 
 ```saida
@@ -120,16 +120,16 @@ contém, começa e termina) estão liberados; os demais entram em Algoritmos 2.
 quebra o texto em pedaços, o outro cola os pedaços de volta.
 
 ```gandr
-var linha = "Ana;8.5;7.0;9.5"
-var partes = linha.dividir(";")
-escreva(partes)
-var nome = partes[0]
-var soma = 0.0
+var linha = "Ana;8.5;7.0;9.5";
+var partes = linha.dividir(";");
+escreva(partes);
+var nome = partes[0];
+var soma = 0.0;
 para cada nota em partes.fatiar(1, tamanho(partes)) {
-    soma += real(nota)
+    soma += real(nota);
 }
-escreva(nome, "média", formatar(soma / 3, casas: 2))
-escreva(["2025", "12", "15"].juntar("-"))
+escreva(nome, "média", formatar(soma / 3, casas: 2));
+escreva(["2025", "12", "15"].juntar("-"));
 ```
 
 ```saida
@@ -144,13 +144,13 @@ Juntar textos com `+` dentro de um laço funciona, e para textos pequenos é a
 forma mais clara:
 
 ```gandr
-var binário = ""
-var n = 13
+var binário = "";
+var n = 13;
 enquanto n > 0 {
-    binário = texto(n % 2) + binário
-    n = n / 2
+    binário = texto(n % 2) + binário;
+    n = n / 2;
 }
-escreva(binário)
+escreva(binário);
 ```
 
 ```saida
@@ -168,8 +168,8 @@ maiúsculas vêm antes das minúsculas, e `"Zebra" < "abacate"`. Para comparar
 sem ligar para maiúsculas, compare as versões em minúsculas:
 
 ```gandr
-escreva("Zebra" < "abacate", "zebra" < "abacate")
-escreva("Ana".minúsculo() == "ANA".minúsculo())
+escreva("Zebra" < "abacate", "zebra" < "abacate");
+escreva("Ana".minúsculo() == "ANA".minúsculo());
 ```
 
 ```saida
@@ -184,9 +184,9 @@ use `regex`. Os padrões seguem a sintaxe usual: `[0-9]+` é "um ou mais
 algarismos", `\w+` é "uma ou mais letras ou algarismos".
 
 ```gandr
-var texto1 = "Pedido 381: 3 cadernos e 12 canetas"
-escreva(texto1.buscarTodos(regex("[0-9]+")))
-escreva("2025-12-15".corresponde(regex("^\\d{4}-\\d{2}-\\d{2}$")))
+var texto1 = "Pedido 381: 3 cadernos e 12 canetas";
+escreva(texto1.buscarTodos(regex("[0-9]+")));
+escreva("2025-12-15".corresponde(regex("^\\d{4}-\\d{2}-\\d{2}$")));
 ```
 
 ```saida
@@ -201,13 +201,13 @@ maiúsculas.
 
 ```gandr
 função éPalíndromo(frase: texto): lógico {
-    var limpo = frase.semAcentos().minúsculo().substituir(" ", "")
-    retorna limpo == limpo.inverter()
+    var limpo = frase.semAcentos().minúsculo().substituir(" ", "");
+    retorna limpo == limpo.inverter();
 }
 
-escreva(éPalíndromo("Socorram-me subi no ônibus em Marrocos"))
-escreva(éPalíndromo("A grama é amarga"))
-escreva(éPalíndromo("Gandr"))
+escreva(éPalíndromo("Socorram-me subi no ônibus em Marrocos"));
+escreva(éPalíndromo("A grama é amarga"));
+escreva(éPalíndromo("Gandr"));
 ```
 
 ```saida
@@ -222,19 +222,19 @@ pontuação fica como exercício.
 **R9.2** Conte as palavras de uma frase e mostre a mais longa.
 
 ```gandr
-var frase = leia()
-var palavras = frase.aparar().dividir(" ")
-var maisLonga = ""
-var quantidade = 0
+var frase = leia();
+var palavras = frase.aparar().dividir(" ");
+var maisLonga = "";
+var quantidade = 0;
 para cada p em palavras {
     se p != "" {
-        quantidade += 1
+        quantidade += 1;
         se tamanho(p) > tamanho(maisLonga) {
-            maisLonga = p
+            maisLonga = p;
         }
     }
 }
-escreva(quantidade, "palavras; a mais longa é", maisLonga)
+escreva(quantidade, "palavras; a mais longa é", maisLonga);
 ```
 
 ```entrada
@@ -253,21 +253,21 @@ posições adiante no alfabeto, voltando ao início depois do `z`.
 
 ```gandr
 função césar(mensagem: texto, k: inteiro): texto {
-    var resultado = ""
+    var resultado = "";
     para cada c em mensagem {
         se c >= `a` e c <= `z` {
-            var posição = (c.código() - `a`.código() + k) % 26
-            resultado += texto(caractere(`a`.código() + posição))
+            var posição = (c.código() - `a`.código() + k) % 26;
+            resultado += texto(caractere(`a`.código() + posição));
         } senão {
-            resultado += texto(c)
+            resultado += texto(c);
         }
     }
-    retorna resultado
+    retorna resultado;
 }
 
-var secreto = césar("ataque ao amanhecer", 3)
-escreva(secreto)
-escreva(césar(secreto, 23))
+var secreto = césar("ataque ao amanhecer", 3);
+escreva(secreto);
+escreva(césar(secreto, 23));
 ```
 
 ```saida

@@ -1,7 +1,7 @@
 erro[E0008]: regex mal escrito
  --> regex_mal_escrito.gandr:1:9
   |
-1 | var a = r/(ab/
+1 | var a = r/(ab/;
   |         ^^^^^^ o parêntese aberto aqui não foi fechado
   |
   = sugestão: para usar um destes símbolos como caractere comum, ponha `\` antes: `\(`, `\[`, `\*`
@@ -10,7 +10,7 @@ erro[E0008]: regex mal escrito
 erro[E0008]: regex mal escrito
  --> regex_mal_escrito.gandr:2:9
   |
-2 | var b = r/[a-z/
+2 | var b = r/[a-z/;
   |         ^^^^^^^ o colchete aberto aqui não foi fechado
   |
   = sugestão: para usar um destes símbolos como caractere comum, ponha `\` antes: `\(`, `\[`, `\*`
@@ -19,7 +19,7 @@ erro[E0008]: regex mal escrito
 erro[E0008]: regex mal escrito
  --> regex_mal_escrito.gandr:3:9
   |
-3 | var c = r/+a/
+3 | var c = r/+a/;
   |         ^^^^^ o quantificador `+` não tem o que repetir; para procurar o símbolo, escreva \+
   |
   = sugestão: para usar um destes símbolos como caractere comum, ponha `\` antes: `\(`, `\[`, `\*`

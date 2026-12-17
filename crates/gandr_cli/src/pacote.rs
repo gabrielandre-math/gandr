@@ -425,23 +425,23 @@ passos = 1000
     #[test]
     fn prepara_o_texto_sem_mudar_posicoes() {
         let p = Pacote::de_texto(TURMA, Path::new(".")).unwrap();
-        let texto = "// lista 3\n#nível sem-ordenar\nescreva(1)\n";
+        let texto = "// lista 3\n#nível sem-ordenar\nescreva(1);\n";
         let (t, n) = preparar(texto, None, Some(&p));
         assert_eq!(t.len(), texto.len());
         assert!(t.starts_with("// lista 3\n "));
-        assert!(t.ends_with("\nescreva(1)\n"));
+        assert!(t.ends_with("\nescreva(1);\n"));
         assert!(matches!(n, NivelEfetivo::Proprio(ref x) if x.nome == "sem-ordenar"));
         // nível da linguagem no arquivo: o texto fica igual
         let (t, n) = preparar("#nível poo\n", None, Some(&p));
         assert_eq!(t, "#nível poo\n");
         assert_eq!(n, NivelEfetivo::DoArquivo);
         // sem #nível: o padrão da turma
-        let (_, n) = preparar("escreva(1)\n", None, Some(&p));
+        let (_, n) = preparar("escreva(1);\n", None, Some(&p));
         assert!(matches!(n, NivelEfetivo::Proprio(_)));
         // imposto de fora vale sobre o do arquivo
         let (_, n) = preparar("#nível sem-ordenar\n", Some("poo"), Some(&p));
         assert_eq!(n, NivelEfetivo::Linguagem(Nivel::Poo));
-        let (_, n) = preparar("escreva(1)\n", None, None);
+        let (_, n) = preparar("escreva(1);\n", None, None);
         assert_eq!(n, NivelEfetivo::DoArquivo);
     }
 

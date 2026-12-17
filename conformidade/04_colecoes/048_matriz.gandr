@@ -1,12 +1,12 @@
-var m = vetor(3, vetor(3, 0))
+var m = vetor(3, vetor(3, 0));
 para i em 0..3 {
     para j em 0..3 {
-        m[i][j] = i * 3 + j
+        m[i][j] = i * 3 + j;
     }
 }
-m[0][0] = 100
+m[0][0] = 100;
 para cada linha em m {
-    escreva(linha)
+    escreva(linha);
 }
-var identidade = [[1, 0], [0, 1]]
-escreva(identidade[1][1], tamanho(identidade))
+var identidade = [[1, 0], [0, 1]];
+escreva(identidade[1][1], tamanho(identidade));

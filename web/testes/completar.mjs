@@ -28,7 +28,7 @@ function confere(cond, mensagem, detalhe) {
 const { criarGandr } = require(join(web, 'nucleo.js'));
 const g = criarGandr(new WebAssembly.Module(readFileSync(join(web, 'dist', 'gandr.wasm'))));
 
-const util = 'exportar função dobro(x: inteiro): inteiro {\n    retorna x * 2\n}\n';
+const util = 'exportar função dobro(x: inteiro): inteiro {\n    retorna x * 2;\n}\n';
 let arquivos = { 'p.gandr': '', 'util.gandr': util };
 const lsp = (texto, metodo, params) => g.lsp({ principal: 'p.gandr', arquivos: { ...arquivos, 'p.gandr': texto } }, 'p.gandr', metodo, params);
 /** Itens do servidor no ponto marcado com ‸. */
@@ -44,7 +44,7 @@ function itens(texto) {
 // ----- o servidor -------------------------------------------------------------------------------
 {
   const imp = itens('var y = dob‸\n').find((i) => i.label === 'dobro');
-  confere(imp?.additionalTextEdits?.[0]?.newText === 'importar { dobro } de "util"\n', 'dobro de outro arquivo vem com o importar pronto', imp);
+  confere(imp?.additionalTextEdits?.[0]?.newText === 'importar { dobro } de "util";\n', 'dobro de outro arquivo vem com o importar pronto', imp);
   const tipo = itens('var t: texto = "a"\nvar n: inteiro = 1\nvar x: inteiro = ‸\n');
   const pos = (r) => tipo.findIndex((i) => i.label === r);
   confere(pos('n') >= 0 && pos('t') >= 0 && pos('n') < pos('t'), 'o inteiro vem antes do texto quando se espera um inteiro', tipo.slice(0, 6).map((i) => i.label));
@@ -142,7 +142,7 @@ async function completarNoEditor(texto, rotulo, explicito = true) {
 {
   const r = await completarNoEditor('var y = dob‸', 'dobro');
   confere(r.rotulos[0] === 'dobro', 'dobro é o primeiro da lista', r.rotulos.slice(0, 5));
-  confere(r.codigo === 'importar { dobro } de "util"\nvar y = dobro', 'escolher dobro escreve o importar no topo', r.codigo);
+  confere(r.codigo === 'importar { dobro } de "util";\nvar y = dobro', 'escolher dobro escreve o importar no topo', r.codigo);
 }
 {
   const r = await completarNoEditor('função mínimo(a: inteiro): inteiro { retorna a }\nvar m = minim‸', 'mínimo');
@@ -161,7 +161,7 @@ async function completarNoEditor(texto, rotulo, explicito = true) {
   const lista = (await completarNoEditor(texto, '__nenhum__')).rotulos;
   const rot = lista.find((l) => /^falar/.test(l));
   const s = rot ? await completarNoEditor(texto, rot) : { codigo: null };
-  confere(/classe B herda A \{\n {4}@sobrescreve\n {4}falar\(\): texto \{\n {8}retorna super\.falar\(\)\n {4}\}\n\}/.test(s.codigo || ''), 'sobrescrever gera o método com o recuo certo', s.codigo || lista);
+  confere(/classe B herda A \{\n {4}@sobrescreve\n {4}falar\(\): texto \{\n {8}retorna super\.falar\(\);\n {4}\}\n\}/.test(s.codigo || ''), 'sobrescrever gera o método com o recuo certo', s.codigo || lista);
 }
 {
   T.definirTrechos([{ gatilho: 'meutr', corpo: 'escreva(${1:x})$0', descricao: 'teste' }]);

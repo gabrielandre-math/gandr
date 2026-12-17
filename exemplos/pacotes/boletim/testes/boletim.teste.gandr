@@ -1,23 +1,23 @@
 // Testes do pacote. Rode com `gandr testar` na pasta boletim.
-importar { teste, afirmar } de testes
-importar { média, situação } de "../principal"
-importar { conceito } de "../conceitos"
+importar { teste, afirmar } de testes;
+importar { média, situação } de "../principal";
+importar { conceito } de "../conceitos";
 
 teste("média de três notas", função() {
-    afirmar.igual(média([6.0, 7.0, 8.0]), 7.0)
-})
+    afirmar.igual(média([6.0, 7.0, 8.0]), 7.0);
+});
 
 teste("lista vazia tem média zero", função() {
-    afirmar.igual(média([]), 0.0)
-})
+    afirmar.igual(média([]), 0.0);
+});
 
 teste("situação nas fronteiras", função() {
-    afirmar.igual(situação(7.0), "aprovado")
-    afirmar.igual(situação(5.0), "recuperação")
-    afirmar.igual(situação(4.9), "reprovado")
-})
+    afirmar.igual(situação(7.0), "aprovado");
+    afirmar.igual(situação(5.0), "recuperação");
+    afirmar.igual(situação(4.9), "reprovado");
+});
 
 teste("conceitos", função() {
-    afirmar.igual(conceito(9.5), "A")
-    afirmar.igual(conceito(2.0), "E")
-})
+    afirmar.igual(conceito(9.5), "A");
+    afirmar.igual(conceito(2.0), "E");
+});

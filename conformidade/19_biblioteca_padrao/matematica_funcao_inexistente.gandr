@@ -1,2 +1,2 @@
-importar matemática
-escreva(matemática.raizCubica(27))
+importar matemática;
+escreva(matemática.raizCubica(27));

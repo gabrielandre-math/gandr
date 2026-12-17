@@ -3,30 +3,30 @@
 #nível poo
 
 interface Notificador {
-    enviar(para_: texto, mensagem: texto)
+    enviar(para_: texto, mensagem: texto);
 }
 
 classe NotificadorPorEmail implementa Notificador {
-    enviar(para_: texto, mensagem: texto) { escreva("e-mail para ${para_}: ${mensagem}") }
+    enviar(para_: texto, mensagem: texto) { escreva("e-mail para ${para_}: ${mensagem}"); }
 }
 
 classe NotificadorFalso implementa Notificador {
-    enviados: texto[] = []
-    enviar(para_: texto, mensagem: texto) { isto.enviados.adicionar(para_) }
+    enviados: texto[] = [];
+    enviar(para_: texto, mensagem: texto) { isto.enviados.adicionar(para_); }
 }
 
 classe ServiçoDeMatrícula {
-    privado notificador: Notificador
-    construtor(n: Notificador) { isto.notificador = n }
+    privado notificador: Notificador;
+    construtor(n: Notificador) { isto.notificador = n; }
     matricular(aluno: texto, disciplina: texto) {
-        isto.notificador.enviar(aluno, "matrícula em ${disciplina} confirmada")
+        isto.notificador.enviar(aluno, "matrícula em ${disciplina} confirmada");
     }
 }
 
-novo ServiçoDeMatrícula(novo NotificadorPorEmail()).matricular("ana", "POO")
+novo ServiçoDeMatrícula(novo NotificadorPorEmail()).matricular("ana", "POO");
 
-var simulado = novo NotificadorFalso()
-var serviço = novo ServiçoDeMatrícula(simulado)
-serviço.matricular("bia", "Algoritmos")
-serviço.matricular("caio", "Estruturas de Dados")
-escreva("Teste: ${simulado.enviados.tamanho()} avisos, para ${simulado.enviados}")
+var simulado = novo NotificadorFalso();
+var serviço = novo ServiçoDeMatrícula(simulado);
+serviço.matricular("bia", "Algoritmos");
+serviço.matricular("caio", "Estruturas de Dados");
+escreva("Teste: ${simulado.enviados.tamanho()} avisos, para ${simulado.enviados}");

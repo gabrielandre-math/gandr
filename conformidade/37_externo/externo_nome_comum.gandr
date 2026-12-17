@@ -1,9 +1,9 @@
 // `externo` só é palavra reservada antes de um texto: continua valendo
 // como nome de variável e de função.
-var externo = 3
-escreva(externo + 1)
+var externo = 3;
+escreva(externo + 1);
 
 função externoDuplo(x: inteiro): inteiro {
-    retorna x * 2
+    retorna x * 2;
 }
-escreva(externoDuplo(externo))
+escreva(externoDuplo(externo));

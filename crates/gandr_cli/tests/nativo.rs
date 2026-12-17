@@ -85,16 +85,16 @@ fn conferir(texto: &str) -> Rodada {
 fn recursao_numerica() {
     let r = conferir(
         "função fib(n: inteiro): inteiro {
-            se n < 2 { retorna n }
-            retorna fib(n - 1) + fib(n - 2)
+            se n < 2 { retorna n; }
+            retorna fib(n - 1) + fib(n - 2);
         }
-        escreva(fib(22))
+        escreva(fib(22));
         função media(a: real, b: inteiro): real {
-            retorna (a + b) / 2
+            retorna (a + b) / 2;
         }
-        var s = 0.0
-        para i de 1 até 200 { s = s + media(1.5, i) }
-        escreva(s)",
+        var s = 0.0;
+        para i de 1 até 200 { s = s + media(1.5, i); }
+        escreva(s);",
     );
     assert!(r.contadores.chamadas > 20_000);
 }
@@ -102,29 +102,29 @@ fn recursao_numerica() {
 #[test]
 fn lacos_com_globais_e_locais() {
     conferir(
-        "var soma = 0
+        "var soma = 0;
         para i de 1 até 5000 {
-            se i % 3 == 0 ou i % 5 == 0 { soma = soma + i }
+            se i % 3 == 0 ou i % 5 == 0 { soma = soma + i; }
         }
-        escreva(soma)
+        escreva(soma);
         função contar(n: inteiro): inteiro {
-            var i = 0
-            var k = 0
+            var i = 0;
+            var k = 0;
             enquanto i < n {
-                k = k + (i / 7) - (i % 7)
-                i += 1
+                k = k + (i / 7) - (i % 7);
+                i += 1;
             }
-            retorna k
+            retorna k;
         }
-        escreva(contar(10000))
-        var x = 1.0
-        var passos = 0
+        escreva(contar(10000));
+        var x = 1.0;
+        var passos = 0;
         enquanto x < 1000000.0 {
-            x = x * 1.01 + 0.5
-            passos += 1
+            x = x * 1.01 + 0.5;
+            passos += 1;
         }
-        escreva(x, passos)
-        para j de 10 até 1 passo -3 { escreva(j) }",
+        escreva(x, passos);
+        para j de 10 até 1 passo -3 { escreva(j); }",
     );
 }
 
@@ -132,22 +132,22 @@ fn lacos_com_globais_e_locais() {
 fn saidas_no_meio_do_laco() {
     // escreva, vetores e textos voltam para o interpretador a cada volta
     conferir(
-        "var v = [1, 2, 3]
-        var total = 0
+        "var v = [1, 2, 3];
+        var total = 0;
         para i de 1 até 300 {
-            total = total + i * 2
-            se i % 50 == 0 { escreva(\"volta \" + texto(i), total) }
-            se i % 7 == 0 { v.adicionar(i) }
-            total = total - 1
+            total = total + i * 2;
+            se i % 50 == 0 { escreva(\"volta \" + texto(i), total); }
+            se i % 7 == 0 { v.adicionar(i); }
+            total = total - 1;
         }
-        escreva(v.tamanho(), total)
-        var t = 0
+        escreva(v.tamanho(), total);
+        var t = 0;
         para i de 0 até 100 {
-            t = t + v.tamanho()
-            var y = i * 2
-            t = t + y
+            t = t + v.tamanho();
+            var y = i * 2;
+            t = t + y;
         }
-        escreva(t)",
+        escreva(t);",
     );
 }
 
@@ -155,115 +155,115 @@ fn saidas_no_meio_do_laco() {
 fn erros_iguais_ao_interpretador() {
     // estouro no meio de um laço nativo
     let r = conferir(
-        "var x = 1
-        para i de 1 até 100 { x = x * 3 }
-        escreva(x)",
+        "var x = 1;
+        para i de 1 até 100 { x = x * 3; }
+        escreva(x);",
     );
     assert!(r.erro.is_some());
     // divisão por zero dentro de uma função nativa chamada num laço
     let r = conferir(
-        "função f(a: inteiro, b: inteiro): inteiro { retorna a / b }
-        var s = 0
-        para i de 1 até 200 { s = s + f(i, 100 - i) }
-        escreva(s)",
+        "função f(a: inteiro, b: inteiro): inteiro { retorna a / b; }
+        var s = 0;
+        para i de 1 até 200 { s = s + f(i, 100 - i); }
+        escreva(s);",
     );
     assert!(r.erro.is_some());
     let r = conferir(
-        "função f(a: inteiro, b: inteiro): inteiro { retorna a % b }
-        var s = 0
-        para i de -100 até 100 { s = s + f(1000, i) }",
+        "função f(a: inteiro, b: inteiro): inteiro { retorna a % b; }
+        var s = 0;
+        para i de -100 até 100 { s = s + f(1000, i); }",
     );
     assert!(r.erro.is_some());
     let r = conferir(
-        "var s = 0.0
-        para i de -100 até 100 { s = s + 1 / i }",
+        "var s = 0.0;
+        para i de -100 até 100 { s = s + 1 / i; }",
     );
     assert!(r.erro.is_some());
     // recursão sem fim: o mesmo E3020 com a mesma pilha
     let r = conferir(
-        "função f(n: inteiro): inteiro { retorna f(n + 1) + 1 }
-        escreva(f(0))",
+        "função f(n: inteiro): inteiro { retorna f(n + 1) + 1; }
+        escreva(f(0));",
     );
     assert_eq!(r.erro.as_ref().map(|e| e.0.as_str()), Some("E3020"));
     // erro tratado: o laço continua depois do erro
     conferir(
-        "função f(a: inteiro, b: inteiro): inteiro { retorna a / b }
-        var s = 0
+        "função f(a: inteiro, b: inteiro): inteiro { retorna a / b; }
+        var s = 0;
         para i de 1 até 300 {
-            tente { s = s + f(i, i % 10) } pegue (erro: Erro) { s = s - 1 }
+            tente { s = s + f(i, i % 10); } pegue (erro: Erro) { s = s - 1; }
         }
-        escreva(s)",
+        escreva(s);",
     );
     conferir(
-        "var m = -9223372036854775807
-        para i de 1 até 100 { m = m - 0 }
-        escreva(m, -m)
-        função neg(n: inteiro): inteiro { retorna -n }
-        escreva(neg(5))
-        escreva(neg(m - 1))",
+        "var m = -9223372036854775807;
+        para i de 1 até 100 { m = m - 0; }
+        escreva(m, -m);
+        função neg(n: inteiro): inteiro { retorna -n; }
+        escreva(neg(5));
+        escreva(neg(m - 1));",
     );
 }
 
 #[test]
 fn reais_estranhos_e_logicos() {
     conferir(
-        "var nan = 0.0
-        var inf = 1.0e308 * 10
-        nan = inf - inf
-        var c = 0
+        "var nan = 0.0;
+        var inf = 1.0e308 * 10;
+        nan = inf - inf;
+        var c = 0;
         para i de 1 até 100 {
-            se nan == nan { c += 1 }
-            se nan != nan { c += 10 }
-            se nan < 1.0 { c += 100 }
-            se nan >= 1.0 { c += 1000 }
-            se i == 50.0 { c += 7 }
+            se nan == nan { c += 1; }
+            se nan != nan { c += 10; }
+            se nan < 1.0 { c += 100; }
+            se nan >= 1.0 { c += 1000; }
+            se i == 50.0 { c += 7; }
         }
-        escreva(c)
-        função e_par(n: inteiro): lógico { retorna n % 2 == 0 }
-        var pares = 0
-        para i de 1 até 1000 { se e_par(i) e não (i == 10) { pares += 1 } }
-        escreva(pares)
-        var b = verdadeiro
-        para i de 1 até 99 { b = não b }
-        escreva(b)
-        var z = -0.0
-        escreva(1.0 / (z + 1))",
+        escreva(c);
+        função e_par(n: inteiro): lógico { retorna n % 2 == 0; }
+        var pares = 0;
+        para i de 1 até 1000 { se e_par(i) e não (i == 10) { pares += 1; } }
+        escreva(pares);
+        var b = verdadeiro;
+        para i de 1 até 99 { b = não b; }
+        escreva(b);
+        var z = -0.0;
+        escreva(1.0 / (z + 1));",
     );
 }
 
 #[test]
 fn tipos_que_mudam_no_meio() {
     conferir(
-        "var x: qualquer = 0
+        "var x: qualquer = 0;
         para i de 1 até 300 {
-            se i == 150 { x = 0.5 }
-            x = x + 1
+            se i == 150 { x = 0.5; }
+            x = x + 1;
         }
-        escreva(x)
-        função f(a) { retorna a * 2 }
-        var s = 0
+        escreva(x);
+        função f(a) { retorna a * 2; }
+        var s = 0;
         para i de 1 até 300 {
-            se i < 100 { s = s + f(i) } senão { s = s + f(1.5) }
+            se i < 100 { s = s + f(i); } senão { s = s + f(1.5); }
         }
-        escreva(s)
-        var g: qualquer = nulo
-        para i de 1 até 100 { se i > 50 { g = i } }
-        escreva(g)",
+        escreva(s);
+        var g: qualquer = nulo;
+        para i de 1 até 100 { se i > 50 { g = i; } }
+        escreva(g);",
     );
 }
 
 #[test]
 fn funcao_trocada_na_global() {
     conferir(
-        "função dobro(n: inteiro): inteiro { retorna n * 2 }
-        função triplo(n: inteiro): inteiro { retorna n * 3 }
-        var op = dobro
-        var s = 0
+        "função dobro(n: inteiro): inteiro { retorna n * 2; }
+        função triplo(n: inteiro): inteiro { retorna n * 3; }
+        var op = dobro;
+        var s = 0;
         para i de 1 até 400 {
-            se i == 200 { op = triplo }
-            s = s + op(i)
+            se i == 200 { op = triplo; }
+            s = s + op(i);
         }
-        escreva(s)",
+        escreva(s);",
     );
 }
 
@@ -271,10 +271,10 @@ fn funcao_trocada_na_global() {
 fn medir_com_nativo() {
     conferir(
         "medir {
-            var s = 0
-            para i de 1 até 10000 { se i % 2 == 0 { s += i } }
-            escreva(s)
-        }",
+            var s = 0;
+            para i de 1 até 10000 { se i % 2 == 0 { s += i; } }
+            escreva(s);
+        };",
     );
 }
 
@@ -339,49 +339,49 @@ fn conformidade_igual_com_nativo() {
 fn vetores_lidos_e_gravados_no_laco() {
     // bolha, soma de reais e marcação de lógicos, com --medir
     let r = conferir(
-        "var v = [9, 3, 7, 1, 8, 2, 6, 4, 5, 0]
+        "var v = [9, 3, 7, 1, 8, 2, 6, 4, 5, 0];
         para i de 0 até v.tamanho() - 2 {
             para j de 0 até v.tamanho() - 2 - i {
                 se v[j] > v[j + 1] {
-                    var t = v[j]
-                    v[j] = v[j + 1]
-                    v[j + 1] = t
+                    var t = v[j];
+                    v[j] = v[j + 1];
+                    v[j + 1] = t;
                 }
             }
         }
-        escreva(v)
-        var r = [0.5, 1.5, 2.25]
-        var s = 0.0
-        para k de 1 até 300 { s = s + r[k % 3]; r[k % 3] = r[k % 3] * 1.001 }
-        escreva(s, r)
-        var marcado = [falso, falso, falso, falso, falso, falso]
-        para k de 0 até 5 passo 2 { marcado[k] = verdadeiro }
-        escreva(marcado)
+        escreva(v);
+        var r = [0.5, 1.5, 2.25];
+        var s = 0.0;
+        para k de 1 até 300 { s = s + r[k % 3]; r[k % 3] = r[k % 3] * 1.001; }
+        escreva(s, r);
+        var marcado = [falso, falso, falso, falso, falso, falso];
+        para k de 0 até 5 passo 2 { marcado[k] = verdadeiro; }
+        escreva(marcado);
         medir {
-            var w = [5, 4, 3, 2, 1]
+            var w = [5, 4, 3, 2, 1];
             para a de 0 até 3 {
                 para b de 0 até 3 - a {
-                    se w[b] > w[b + 1] { var t = w[b]; w[b] = w[b + 1]; w[b + 1] = t }
+                    se w[b] > w[b + 1] { var t = w[b]; w[b] = w[b + 1]; w[b + 1] = t; }
                 }
             }
-            escreva(w)
-        }",
+            escreva(w);
+        };",
     );
     assert!(r.contadores.acessos > 100);
     // o mesmo vetor em duas variáveis e um vetor passado a uma função
     conferir(
-        "var a = [1, 2, 3, 4]
-        var b = a
-        para i de 0 até 3 { b[i] = a[i] * 10 }
-        escreva(a, b)
+        "var a = [1, 2, 3, 4];
+        var b = a;
+        para i de 0 até 3 { b[i] = a[i] * 10; }
+        escreva(a, b);
         função total(v: vetor<inteiro>): inteiro {
-            var s = 0
-            para i de 0 até v.tamanho() - 1 { s = s + v[i] }
-            retorna s
+            var s = 0;
+            para i de 0 até v.tamanho() - 1 { s = s + v[i]; }
+            retorna s;
         }
-        var t = 0
-        para k de 1 até 100 { t = t + total(a) }
-        escreva(t)",
+        var t = 0;
+        para k de 1 até 100 { t = t + total(a); }
+        escreva(t);",
     );
 }
 
@@ -389,65 +389,65 @@ fn vetores_lidos_e_gravados_no_laco() {
 fn vetores_com_erro_ou_tipo_trocado_no_meio_do_laco() {
     // índice fora do vetor na volta 6: mesmo erro, mesmos contadores
     let r = conferir(
-        "var v = [1, 2, 3, 4, 5]
-        var s = 0
-        para i de 0 até 10 { s = s + v[i]; v[i] = s }
-        escreva(s)",
+        "var v = [1, 2, 3, 4, 5];
+        var s = 0;
+        para i de 0 até 10 { s = s + v[i]; v[i] = s; }
+        escreva(s);",
     );
     assert_eq!(r.erro.as_ref().map(|e| e.0.as_str()), Some("E3007"));
     // gravação fora do vetor
     let r = conferir(
-        "var v = [1, 2, 3]
-        para i de 0 até 5 { v[i] = i }",
+        "var v = [1, 2, 3];
+        para i de 0 até 5 { v[i] = i; }",
     );
     assert!(r.erro.is_some());
     // um texto aparece no vetor no meio do laço: volta para o interpretador
     conferir(
-        "var v: qualquer[] = [1, 2, 3, 4, 5, 6]
-        var s = 0
+        "var v: qualquer[] = [1, 2, 3, 4, 5, 6];
+        var s = 0;
         para i de 0 até 5 {
-            se i == 3 { v[4] = \"x\" }
-            se i != 4 { s = s + v[i] } senão { escreva(v[i]) }
+            se i == 3 { v[4] = \"x\"; }
+            se i != 4 { s = s + v[i]; } senão { escreva(v[i]); }
         }
-        escreva(s, v)",
+        escreva(s, v);",
     );
     // o vetor cresce e encolhe dentro do laço
     conferir(
-        "var v = [1, 2, 3]
-        var s = 0
+        "var v = [1, 2, 3];
+        var s = 0;
         para i de 0 até 50 {
-            se i % 5 == 0 { v.adicionar(i) }
-            s = s + v[i % v.tamanho()]
+            se i % 5 == 0 { v.adicionar(i); }
+            s = s + v[i % v.tamanho()];
         }
-        escreva(s, v.tamanho())",
+        escreva(s, v.tamanho());",
     );
     // erro tratado no meio do laço com vetor
     conferir(
-        "var v = [10, 20, 30]
-        var s = 0
+        "var v = [10, 20, 30];
+        var s = 0;
         para i de 0 até 9 {
-            tente { s = s + v[i] } pegue (erro: Erro) { s = s - 1 }
+            tente { s = s + v[i]; } pegue (erro: Erro) { s = s - 1; }
         }
-        escreva(s)",
+        escreva(s);",
     );
 }
 
 #[test]
 fn ordenar_da_biblioteca_igual_com_e_sem_nativo() {
     conferir(
-        "var v = [5, 3, 9, 1, 5, 7, 2]
-        v.ordenar()
-        escreva(v)
-        var r = [2.5, -1.0, 3.25, 0.0]
-        r.ordenar()
-        escreva(r)
-        var t = [\"pera\", \"Uva\", \"abacaxi\", \"uva\"]
-        t.ordenar()
-        escreva(t)
-        var p = [(2, \"b\"), (1, \"z\"), (2, \"a\")]
-        p.ordenar()
-        escreva(p)
-        medir { var w = [4, 2, 8, 6, 1]; w.ordenar(); escreva(w) }",
+        "var v = [5, 3, 9, 1, 5, 7, 2];
+        v.ordenar();
+        escreva(v);
+        var r = [2.5, -1.0, 3.25, 0.0];
+        r.ordenar();
+        escreva(r);
+        var t = [\"pera\", \"Uva\", \"abacaxi\", \"uva\"];
+        t.ordenar();
+        escreva(t);
+        var p = [(2, \"b\"), (1, \"z\"), (2, \"a\")];
+        p.ordenar();
+        escreva(p);
+        medir { var w = [4, 2, 8, 6, 1]; w.ordenar(); escreva(w); };",
     );
 }
 
@@ -456,55 +456,55 @@ fn variavel_escrita_so_num_caminho() {
     // `t` só ganha valor dentro do `se`; `p` só quando o `para` dá volta
     conferir(
         "função ordenar_trocando(v: inteiro[]): vazio {
-            var i = 0
+            var i = 0;
             enquanto i < v.tamanho() - 1 {
                 se v[i] > v[i + 1] {
-                    var t = v[i]
-                    v[i] = v[i + 1]
-                    v[i + 1] = t
-                    i = 0
+                    var t = v[i];
+                    v[i] = v[i + 1];
+                    v[i + 1] = t;
+                    i = 0;
                 } senão {
-                    i += 1
+                    i += 1;
                 }
             }
         }
-        var v = [5, 1, 4, 2, 3, 9, 0, 7]
-        ordenar_trocando(v)
-        escreva(v)
+        var v = [5, 1, 4, 2, 3, 9, 0, 7];
+        ordenar_trocando(v);
+        escreva(v);
         função copiar(de: inteiro[], para_: inteiro[], ini: inteiro, fim: inteiro) {
-            var k = ini
-            enquanto k < fim { para_[k] = de[k]; k += 1 }
-            para p de ini até fim - 1 { para_[p] = para_[p] * 2 }
+            var k = ini;
+            enquanto k < fim { para_[k] = de[k]; k += 1; }
+            para p de ini até fim - 1 { para_[p] = para_[p] * 2; }
         }
-        var a = [1, 2, 3, 4, 5, 6]
-        var b = [0, 0, 0, 0, 0, 0]
-        para r de 0 até 40 { copiar(a, b, r % 6, r % 6) ; copiar(a, b, 0, r % 7) }
-        escreva(b)",
+        var a = [1, 2, 3, 4, 5, 6];
+        var b = [0, 0, 0, 0, 0, 0];
+        para r de 0 até 40 { copiar(a, b, r % 6, r % 6) ; copiar(a, b, 0, r % 7); }
+        escreva(b);",
     );
     // inteiro num caminho, real no outro, e lido depois do laço
     conferir(
-        "var x: qualquer = nulo
-        var s = 0
+        "var x: qualquer = nulo;
+        var s = 0;
         para i de 1 até 200 {
-            se i % 3 == 0 { x = i } senão se i % 3 == 1 { x = i * 0.5 } senão { s = s + 1 }
-            s = s + i
+            se i % 3 == 0 { x = i; } senão se i % 3 == 1 { x = i * 0.5; } senão { s = s + 1; }
+            s = s + i;
         }
-        escreva(x, s)
-        var y: qualquer = nulo
+        escreva(x, s);
+        var y: qualquer = nulo;
         para i de 1 até 100 {
-            se i > 1000 { y = i }
-            s = s + i
+            se i > 1000 { y = i; }
+            s = s + i;
         }
-        escreva(y, s)",
+        escreva(y, s);",
     );
     // erro depois de a variável mista mudar
     let r = conferir(
-        "var v = [3, 2, 1]
-        var t: qualquer = nulo
+        "var v = [3, 2, 1];
+        var t: qualquer = nulo;
         para i de 0 até 5 {
-            se v[i] > 1 { t = v[i] }
+            se v[i] > 1 { t = v[i]; }
         }
-        escreva(t)",
+        escreva(t);",
     );
     assert!(r.erro.is_some());
 }
@@ -514,21 +514,21 @@ fn funcoes_passadas_para_a_biblioteca() {
     // mapear, filtrar, reduzir e ordenar chamam a função do programa sem a
     // pilha do interpretador; o resultado, os erros e a contagem não mudam
     conferir(
-        "var v: inteiro[] = []
-        para i de 1 até 300 { v.adicionar(i) }
-        var dobrados = v.mapear((x: inteiro) => x * 2)
-        var pares = dobrados.filtrar((x: inteiro) => x % 4 == 0)
-        escreva(pares.reduzir((a: inteiro, b: inteiro) => a + b, 0))
-        escreva(v.mapear((x: inteiro) => x / 2.0).reduzir((a: real, b: real) => a + b, 0.0))
-        escreva(v.mapear((x: inteiro) => x > 150).filtrar((b: lógico) => b).tamanho())
-        var base = 3
-        escreva(v.mapear((x: inteiro) => x * base).reduzir((a: inteiro, b: inteiro) => a + b, 0))
-        função quadrado(x: inteiro): inteiro { retorna x * x }
-        escreva(v.mapear(quadrado).reduzir((a: inteiro, b: inteiro) => a + b, 0))
-        var misto = [1, 2, 3.5, 4]
-        escreva(misto.mapear((x) => x * 2))
-        medir { escreva(v.mapear((x: inteiro) => x + 1).filtrar((x: inteiro) => x % 3 == 0).tamanho()) }
-        escreva(v.mapear((x: inteiro) => 1000 / (200 - x)))",
+        "var v: inteiro[] = [];
+        para i de 1 até 300 { v.adicionar(i); }
+        var dobrados = v.mapear((x: inteiro) => x * 2);
+        var pares = dobrados.filtrar((x: inteiro) => x % 4 == 0);
+        escreva(pares.reduzir((a: inteiro, b: inteiro) => a + b, 0));
+        escreva(v.mapear((x: inteiro) => x / 2.0).reduzir((a: real, b: real) => a + b, 0.0));
+        escreva(v.mapear((x: inteiro) => x > 150).filtrar((b: lógico) => b).tamanho());
+        var base = 3;
+        escreva(v.mapear((x: inteiro) => x * base).reduzir((a: inteiro, b: inteiro) => a + b, 0));
+        função quadrado(x: inteiro): inteiro { retorna x * x; }
+        escreva(v.mapear(quadrado).reduzir((a: inteiro, b: inteiro) => a + b, 0));
+        var misto = [1, 2, 3.5, 4];
+        escreva(misto.mapear((x) => x * 2));
+        medir { escreva(v.mapear((x: inteiro) => x + 1).filtrar((x: inteiro) => x % 3 == 0).tamanho()); };
+        escreva(v.mapear((x: inteiro) => 1000 / (200 - x)));",
     );
 }
 
@@ -539,51 +539,51 @@ fn metodos_e_campos_de_objetos() {
     conferir(
         "#nível poo
         classe Ponto {
-            x: real
-            y: real
-            construtor(x: real, y: real) { isto.x = x; isto.y = y }
-            norma2(): real { retorna isto.x * isto.x + isto.y * isto.y }
+            x: real;
+            y: real;
+            construtor(x: real, y: real) { isto.x = x; isto.y = y; }
+            norma2(): real { retorna isto.x * isto.x + isto.y * isto.y; }
             dist2(p: Ponto): real {
-                var dx = isto.x - p.x
-                var dy = isto.y - p.y
-                retorna dx * dx + dy * dy
+                var dx = isto.x - p.x;
+                var dy = isto.y - p.y;
+                retorna dx * dx + dy * dy;
             }
         }
         classe Forma {
-            centro: Ponto
-            construtor() { isto.centro = novo Ponto(1, 2) }
-            área(): real { retorna 0.0 }
-            dobro(): real { retorna 2 * isto.área() + isto.centro.norma2() }
-            longe(p: Ponto, k: inteiro): lógico { retorna isto.centro.dist2(p) > k }
+            centro: Ponto;
+            construtor() { isto.centro = novo Ponto(1, 2); }
+            área(): real { retorna 0.0; }
+            dobro(): real { retorna 2 * isto.área() + isto.centro.norma2(); }
+            longe(p: Ponto, k: inteiro): lógico { retorna isto.centro.dist2(p) > k; }
         }
         classe Retângulo herda Forma {
-            l: real
-            a: real
-            construtor(l: real, a: real) { super.construtor(); isto.l = l; isto.a = a }
+            l: real;
+            a: real;
+            construtor(l: real, a: real) { super.construtor(); isto.l = l; isto.a = a; }
             @sobrescreve
-            área(): real { retorna isto.l * isto.a }
+            área(): real { retorna isto.l * isto.a; }
         }
         classe Círculo herda Forma {
-            r: real
-            construtor(r: real) { super.construtor(); isto.r = r }
+            r: real;
+            construtor(r: real) { super.construtor(); isto.r = r; }
             @sobrescreve
-            área(): real { retorna 3.0 * isto.r * isto.r }
+            área(): real { retorna 3.0 * isto.r * isto.r; }
         }
-        var formas: Forma[] = [novo Retângulo(2, 3), novo Círculo(1), novo Forma(), novo Círculo(2)]
-        var total = 0.0
-        var longes = 0
-        var q = novo Ponto(5, 5)
+        var formas: Forma[] = [novo Retângulo(2, 3), novo Círculo(1), novo Forma(), novo Círculo(2)];
+        var total = 0.0;
+        var longes = 0;
+        var q = novo Ponto(5, 5);
         para i de 1 até 200 {
             para cada f em formas {
-                total = total + f.dobro()
-                se f.longe(q, i % 20) { longes = longes + 1 }
+                total = total + f.dobro();
+                se f.longe(q, i % 20) { longes = longes + 1; }
             }
         }
-        escreva(total)
-        escreva(longes)
-        escreva(novo Ponto(3, 4).norma2())
-        medir { para cada f em formas { total = total + f.dobro() } }
-        escreva(total)",
+        escreva(total);
+        escreva(longes);
+        escreva(novo Ponto(3, 4).norma2());
+        medir { para cada f em formas { total = total + f.dobro(); } };
+        escreva(total);",
     );
 }
 
@@ -594,69 +594,69 @@ fn objetos_com_erro_ou_tipo_trocado_no_meio() {
     conferir(
         "#nível completo
         classe Caixa {
-            v: qualquer
-            construtor(v: qualquer) { isto.v = v }
-            dobro(): qualquer { retorna isto.v * 2 }
+            v: qualquer;
+            construtor(v: qualquer) { isto.v = v; }
+            dobro(): qualquer { retorna isto.v * 2; }
         }
-        var c = novo Caixa(1)
-        var s = 0.0
+        var c = novo Caixa(1);
+        var s = 0.0;
         para i de 1 até 100 {
-            se i == 50 { c.v = 1.5 }
-            s = s + c.dobro()
+            se i == 50 { c.v = 1.5; }
+            s = s + c.dobro();
         }
-        escreva(s)",
+        escreva(s);",
     );
     let r = conferir(
         "#nível poo
         classe D {
-            k: inteiro
-            construtor(k: inteiro) { isto.k = k }
-            div(n: inteiro): inteiro { retorna n % isto.k }
+            k: inteiro;
+            construtor(k: inteiro) { isto.k = k; }
+            div(n: inteiro): inteiro { retorna n % isto.k; }
         }
-        var d = novo D(3)
-        var s = 0
+        var d = novo D(3);
+        var s = 0;
         para i de 1 até 100 {
-            se i == 60 { d.k = 0 }
-            s = s + d.div(i)
+            se i == 60 { d.k = 0; }
+            s = s + d.div(i);
         }
-        escreva(s)",
+        escreva(s);",
     );
     assert!(r.erro.is_some());
     let r = conferir(
         "#nível poo
         classe G {
-            m: inteiro
-            construtor(m: inteiro) { isto.m = m }
-            cresce(x: inteiro): inteiro { retorna x * isto.m }
+            m: inteiro;
+            construtor(m: inteiro) { isto.m = m; }
+            cresce(x: inteiro): inteiro { retorna x * isto.m; }
         }
-        var g = novo G(1000)
-        var x = 1
-        para i de 1 até 40 { x = g.cresce(x) }
-        escreva(x)",
+        var g = novo G(1000);
+        var x = 1;
+        para i de 1 até 40 { x = g.cresce(x); }
+        escreva(x);",
     );
     assert!(r.erro.is_some());
     let r = conferir(
         "#nível poo
         classe R {
-            n: inteiro
-            construtor() { isto.n = 1 }
-            sem_fim(k: inteiro): inteiro { retorna isto.sem_fim(k + isto.n) }
+            n: inteiro;
+            construtor() { isto.n = 1; }
+            sem_fim(k: inteiro): inteiro { retorna isto.sem_fim(k + isto.n); }
         }
-        escreva(novo R().sem_fim(0))",
+        escreva(novo R().sem_fim(0));",
     );
     assert!(r.erro.is_some());
     // acessores e campos privados ficam no caminho geral
     conferir(
         "#nível poo
         classe T {
-            privado _c: real = 0
-            obter c: real { retorna isto._c }
-            definir c(v: real) { isto._c = v }
-            f(): real { retorna isto.c * 9 / 5 + 32 }
+            privado _c: real = 0;
+            obter c: real { retorna isto._c; }
+            definir c(v: real) { isto._c = v; }
+            f(): real { retorna isto.c * 9 / 5 + 32; }
         }
-        var t = novo T()
-        var s = 0.0
-        para i de 1 até 100 { t.c = i; s = s + t.f() }
-        escreva(s)",
+        var t = novo T();
+        var s = 0.0;
+        para i de 1 até 100 { t.c = i; s = s + t.f(); }
+        escreva(s);",
     );
 }

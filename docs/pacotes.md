@@ -6,8 +6,8 @@ cada um para o cache e grava a `pacote.trava` com as versões escolhidas, e
 o programa importa o pacote pelo nome:
 
 ```gandr
-importar { média, situação } de "boletim"
-importar { conceito } de "boletim/conceitos"
+importar { média, situação } de "boletim";
+importar { conceito } de "boletim/conceitos";
 ```
 
 O exemplo completo está em [`exemplos/pacotes`](../exemplos/pacotes): o

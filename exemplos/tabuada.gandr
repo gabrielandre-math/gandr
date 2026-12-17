@@ -1,7 +1,7 @@
 // Tabuada de 1 a 10 com laços aninhados e alinhamento por interpolação.
 #nível algoritmos1
 
-var n = leia.inteiro("Tabuada de qual número? ")
+var n = leia.inteiro("Tabuada de qual número? ");
 para i de 1 até 10 {
-    escreva("${n} x ${i} = ${n * i}")
+    escreva("${n} x ${i} = ${n * i}");
 }

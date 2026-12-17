@@ -11,7 +11,7 @@ dica[D0005]: o laço não altera a variável da condição
 erro[E3021]: o programa passou de 2000 passos e foi interrompido
  --> dica_laco_sem_mudanca.gandr:5:13
   |
-5 |     escreva(i)
+5 |     escreva(i);
   |             ^ o erro aconteceu aqui
   |
   = explicação: isto costuma ser um laço infinito: a condição de parada nunca fica falsa

@@ -1,28 +1,28 @@
 // x ??= v guarda v em x só quando x é nulo
-var nome: texto? = nulo
-nome ??= "Ana"
-escreva(nome)
-nome ??= "Bia"
-escreva(nome)
+var nome: texto? = nulo;
+nome ??= "Ana";
+escreva(nome);
+nome ??= "Bia";
+escreva(nome);
 
-var chamadas = 0
+var chamadas = 0;
 função calcular(): inteiro {
-    chamadas += 1
-    retorna 42
+    chamadas += 1;
+    retorna 42;
 }
-var n: inteiro? = 7
-n ??= calcular()
-escreva(n, chamadas)
+var n: inteiro? = 7;
+n ??= calcular();
+escreva(n, chamadas);
 
-var cache: dicionário<texto, inteiro?> = {"x": nulo, "y": 2}
-cache["x"] ??= 10
-cache["y"] ??= 20
-escreva(cache)
+var cache: dicionário<texto, inteiro?> = {"x": nulo, "y": 2};
+cache["x"] ??= 10;
+cache["y"] ??= 20;
+escreva(cache);
 
 classe Conta {
-    saldo: real? = nulo
+    saldo: real? = nulo;
 }
-var c = novo Conta()
-c.saldo ??= 100.0
-c.saldo ??= 5.0
-escreva(c.saldo)
+var c = novo Conta();
+c.saldo ??= 100.0;
+c.saldo ??= 5.0;
+escreva(c.saldo);

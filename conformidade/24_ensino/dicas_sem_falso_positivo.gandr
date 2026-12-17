@@ -2,41 +2,41 @@
 #nível poo
 função mdc(a: inteiro, b: inteiro): inteiro {
     enquanto b != 0 {
-        a, b = b, a % b
+        a, b = b, a % b;
     }
-    retorna a
+    retorna a;
 }
 função busca(v: inteiro[], alvo: inteiro): inteiro {
-    var i = 0
+    var i = 0;
     enquanto i < v.tamanho() e v[i] != alvo {
-        i += 1
+        i += 1;
     }
-    retorna i
+    retorna i;
 }
 função contagem(n: inteiro): inteiro {
-    retorna se n <= 0 { 0 } senão { 1 + contagem(n - 1) }
+    retorna se n <= 0 { 0 } senão { 1 + contagem(n - 1) };
 }
-var maior: inteiro
-var lido = falso
+var maior: inteiro;
+var lido = falso;
 para cada x em [3, 9, 2] {
     se não lido ou x > maior {
-        maior = x
-        lido = verdadeiro
+        maior = x;
+        lido = verdadeiro;
     }
 }
-var pilha = [1, 2, 3]
+var pilha = [1, 2, 3];
 enquanto não pilha.vazio() {
-    pilha.removerÚltimo()
+    pilha.removerÚltimo();
 }
 classe Ponto {
-    x: real
-    y: real
+    x: real;
+    y: real;
     construtor(x: real, y: real) {
-        isto.x = x
-        isto.y = y
+        isto.x = x;
+        isto.y = y;
     }
-    distância(): real { retorna raiz(isto.x * isto.x + isto.y * isto.y) }
+    distância(): real { retorna raiz(isto.x * isto.x + isto.y * isto.y); }
 }
-escreva(mdc(12, 18), busca([4, 5, 6], 5), contagem(4), maior, pilha)
-var k = 2
-escreva(novo Ponto(3, 4).distância(), k)
+escreva(mdc(12, 18), busca([4, 5, 6], 5), contagem(4), maior, pilha);
+var k = 2;
+escreva(novo Ponto(3, 4).distância(), k);

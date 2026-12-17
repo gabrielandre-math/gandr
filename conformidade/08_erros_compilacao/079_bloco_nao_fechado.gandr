@@ -1,4 +1,4 @@
 função f(): inteiro {
     retorna (1 + 2
 }
-escreva(f())
+escreva(f());
