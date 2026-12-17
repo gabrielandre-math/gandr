@@ -8,6 +8,9 @@ import com.redhat.devtools.lsp4ij.server.OSProcessStreamConnectionProvider;
 import com.redhat.devtools.lsp4ij.server.StreamConnectionProvider;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -21,8 +24,9 @@ public final class GandrServidorLinguagem implements LanguageServerFactory {
     public @NotNull StreamConnectionProvider createConnectionProvider(@NotNull Project projeto) {
         GeneralCommandLine comando = new GeneralCommandLine(GandrConfiguracao.executavel(), "lsp")
                 .withCharset(StandardCharsets.UTF_8);
-        if (projeto.getBasePath() != null) {
-            comando.withWorkDirectory(projeto.getBasePath());
+        String base = projeto.getBasePath();
+        if (base != null && Files.isDirectory(Path.of(base))) {
+            comando.withWorkDirectory(base);
         }
         return new Conexao(comando);
     }
@@ -45,8 +49,14 @@ public final class GandrServidorLinguagem implements LanguageServerFactory {
             return opcoes();
         }
 
-        private static Object opcoes() {
-            return Map.of("nivel", GandrConfiguracao.nivel(), "dicas", Map.of("ativas", true));
+        static Map<String, Object> opcoes() {
+            Map<String, Object> opcoes = new LinkedHashMap<>();
+            String nivel = GandrConfiguracao.nivel();
+            if (!nivel.isEmpty()) {
+                opcoes.put("nivel", nivel);
+            }
+            opcoes.put("dicas", Map.of("ativas", true));
+            return opcoes;
         }
     }
 }
