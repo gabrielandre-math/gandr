@@ -1124,6 +1124,18 @@ impl<'a> Emissor<'a> {
         // `x op= v` direto quando o alvo é simples
         let simples = self.eh_simples_alvo(alvo) && !self.alvo_em_caixa(alvo);
         let texto = matches!(ta, Tipo::Texto);
+        if java && matches!(ta, Tipo::Decimal) && op != OpBin::Coalescencia {
+            let a = self.exp(alvo, super::P_PRIM);
+            let novo = if op == OpBin::Pot {
+                let v = self.e(valor);
+                format!("Gandr.decPotencia({a}, {v})")
+            } else {
+                let v = self.decimal_de(valor);
+                format!("Gandr.{}({a}, {v})", super::expr::funcao_decimal(op))
+            };
+            self.atribuir(alvo, novo);
+            return;
+        }
         if java && matches!(ta, Tipo::Grande) && op != OpBin::Coalescencia {
             let a = self.exp(alvo, super::P_PRIM);
             let novo = if op == OpBin::Pot {

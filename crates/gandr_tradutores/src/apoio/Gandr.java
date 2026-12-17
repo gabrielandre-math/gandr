@@ -128,7 +128,8 @@ public final class Gandr {
             return v.toString();
         }
         if (v instanceof BigDecimal d) {
-            return d.stripTrailingZeros().toPlainString();
+            // o decimal mostra as casas que tem, como foi escrito: 19.90
+            return d.toPlainString();
         }
         if (v instanceof Character c) {
             return dentro ? "`" + c + "`" : String.valueOf(c);
@@ -1125,6 +1126,9 @@ public final class Gandr {
         if (v instanceof Long n) {
             return n;
         }
+        if (v instanceof BigDecimal d) {
+            return inteiro(d);
+        }
         if (v instanceof Number n) {
             return inteiro(n.doubleValue());
         }
@@ -1211,10 +1215,216 @@ public final class Gandr {
         if (v instanceof BigInteger b) {
             return b;
         }
+        if (v instanceof BigDecimal d) {
+            return inteiroGrande(d);
+        }
         if (v instanceof Number n) {
             return BigInteger.valueOf(n.longValue());
         }
         return new BigInteger(texto(v).trim());
+    }
+
+    // ----- decimal: até 28 dígitos exatos, como o `decimal` do C# -------------------
+
+    private static final int DIGITOS_DECIMAL = 28;
+
+    private static Erro estouroDecimal() {
+        return new Erro("estouro de decimal: o resultado passa de 28 dígitos");
+    }
+
+    private static int digitos(BigInteger m) {
+        return m.signum() == 0 ? 1 : m.abs().toString().length();
+    }
+
+    /** Arredonda tirando `k` dígitos, com o par mais próximo no empate. */
+    private static BigInteger arredondarDigitos(BigInteger m, int k, boolean restoExtra) {
+        if (k == 0) {
+            return m;
+        }
+        BigInteger p = BigInteger.TEN.pow(k);
+        BigInteger[] qr = m.divideAndRemainder(p);
+        BigInteger q = qr[0];
+        int c = qr[1].abs().multiply(BigInteger.TWO).compareTo(p);
+        boolean sobe = c > 0 || (c == 0 && (restoExtra || q.testBit(0)));
+        return sobe ? q.add(BigInteger.valueOf(m.signum() < 0 ? -1 : 1)) : q;
+    }
+
+    /** `m / 10^casas` com até 28 dígitos; estoura se a parte inteira não couber. */
+    private static BigDecimal decNovo(BigInteger m, int casas, boolean restoExtra) {
+        int excesso = Math.max(0, digitos(m) - DIGITOS_DECIMAL);
+        int corte = Math.max(excesso, Math.max(0, casas - DIGITOS_DECIMAL));
+        if (corte > casas) {
+            throw estouroDecimal();
+        }
+        if (corte > 0 || restoExtra) {
+            m = arredondarDigitos(m, corte, restoExtra);
+        }
+        casas -= corte;
+        if (digitos(m) > DIGITOS_DECIMAL) {
+            if (casas == 0) {
+                throw estouroDecimal();
+            }
+            return decNovo(m, casas, false);
+        }
+        return new BigDecimal(m, casas);
+    }
+
+    private static BigDecimal decAjustar(BigDecimal d) {
+        if (d.scale() < 0) {
+            d = d.setScale(0);
+        }
+        return decNovo(d.unscaledValue(), d.scale(), false);
+    }
+
+    /** `decimal(x)`: de inteiro, inteiro grande, real (pelo texto mais curto) ou texto. */
+    public static BigDecimal decimal(Object v) {
+        if (v == null) {
+            throw new ErroDeNulo("decimal() de um valor nulo");
+        }
+        if (v instanceof BigDecimal d) {
+            return d;
+        }
+        if (v instanceof Long || v instanceof Integer || v instanceof Short || v instanceof Byte) {
+            return BigDecimal.valueOf(((Number) v).longValue());
+        }
+        if (v instanceof BigInteger g) {
+            return decNovo(g, 0, false);
+        }
+        if (v instanceof Double || v instanceof Float) {
+            double x = ((Number) v).doubleValue();
+            if (Double.isNaN(x) || Double.isInfinite(x)) {
+                throw new ErroDeConversão(texto(x) + " não vira decimal");
+            }
+            BigDecimal d = new BigDecimal(Double.toString(x)).stripTrailingZeros();
+            return decAjustar(d);
+        }
+        if (v instanceof String t) {
+            return decimalDeTexto(t);
+        }
+        throw new ErroDeTipo("decimal() converte números e textos, mas recebeu " + tipoDe(v));
+    }
+
+    public static BigDecimal decimal(long n) {
+        return BigDecimal.valueOf(n);
+    }
+
+    public static BigDecimal decimal(double x) {
+        return decimal((Object) x);
+    }
+
+    private static BigDecimal decimalDeTexto(String texto) {
+        String t = texto.trim().replace(',', '.');
+        int ponto = t.indexOf('.');
+        String inteira = ponto < 0 ? t : t.substring(0, ponto);
+        String frac = ponto < 0 ? "" : t.substring(ponto + 1);
+        boolean ok = frac.chars().allMatch(c -> (c >= '0' && c <= '9') || c == '_');
+        String semSinal = inteira.replaceFirst("^[-+]+", "");
+        if (semSinal.isEmpty() && frac.isEmpty()) {
+            ok = false;
+        }
+        if (semSinal.isEmpty()) {
+            inteira = inteira + "0";
+        }
+        frac = frac.replace("_", "");
+        String digitosTexto = (inteira + frac).replace("_", "");
+        if (ok && !digitosTexto.matches("[-+]?[0-9]+")) {
+            ok = false;
+        }
+        if (!ok) {
+            throw new ErroDeConversão("não dá para converter " + aspas(texto) + " em decimal");
+        }
+        return decNovo(new BigInteger(digitosTexto), frac.length(), false);
+    }
+
+    public static BigDecimal decSomar(BigDecimal a, BigDecimal b) {
+        int c = Math.max(a.scale(), b.scale());
+        return decNovo(a.setScale(c).unscaledValue().add(b.setScale(c).unscaledValue()), c, false);
+    }
+
+    public static BigDecimal decSubtrair(BigDecimal a, BigDecimal b) {
+        return decSomar(a, b.negate());
+    }
+
+    public static BigDecimal decMultiplicar(BigDecimal a, BigDecimal b) {
+        return decNovo(a.unscaledValue().multiply(b.unscaledValue()), a.scale() + b.scale(), false);
+    }
+
+    /** Divisão com até 28 dígitos significativos, sem zeros à direita. */
+    public static BigDecimal decDividir(BigDecimal a, BigDecimal b) {
+        if (b.signum() == 0) {
+            throw new ErroAritmético("divisão por zero");
+        }
+        if (a.signum() == 0) {
+            return BigDecimal.ZERO;
+        }
+        int k = Math.max(0, DIGITOS_DECIMAL + 2 + digitos(b.unscaledValue()) - digitos(a.unscaledValue()));
+        int casas = a.scale() - b.scale();
+        if (casas + k < 0) {
+            k = -casas;
+        }
+        BigInteger[] qr = a.unscaledValue().multiply(BigInteger.TEN.pow(k)).divideAndRemainder(b.unscaledValue());
+        BigDecimal d = decNovo(qr[0], casas + k, qr[1].signum() != 0);
+        while (d.scale() > 0) {
+            BigInteger[] x = d.unscaledValue().divideAndRemainder(BigInteger.TEN);
+            if (x[1].signum() != 0) {
+                break;
+            }
+            d = new BigDecimal(x[0], d.scale() - 1);
+        }
+        return d;
+    }
+
+    /** Resto da divisão truncada, com o sinal do dividendo. */
+    public static BigDecimal decResto(BigDecimal a, BigDecimal b) {
+        if (b.signum() == 0) {
+            throw new ErroAritmético("divisão por zero");
+        }
+        int c = Math.max(a.scale(), b.scale());
+        return new BigDecimal(a.setScale(c).unscaledValue().remainder(b.setScale(c).unscaledValue()), c);
+    }
+
+    public static BigDecimal decPotencia(BigDecimal base, long e) {
+        BigDecimal r = BigDecimal.ONE;
+        BigDecimal b = base;
+        long n = Math.abs(e);
+        while (n > 0) {
+            if ((n & 1) == 1) {
+                r = decMultiplicar(r, b);
+            }
+            n >>= 1;
+            if (n > 0) {
+                b = decMultiplicar(b, b);
+            }
+        }
+        return e < 0 ? decDividir(BigDecimal.ONE, r) : r;
+    }
+
+    public static long inteiro(BigDecimal d) {
+        BigInteger t = d.setScale(0, RoundingMode.DOWN).toBigInteger();
+        if (t.bitLength() > 63) {
+            throw new ErroAritmético("estouro: o número não cabe em inteiro");
+        }
+        return t.longValue();
+    }
+
+    public static double real(BigDecimal d) {
+        return Double.parseDouble(d.toPlainString());
+    }
+
+    public static BigInteger inteiroGrande(BigDecimal d) {
+        return d.setScale(0, RoundingMode.DOWN).toBigInteger();
+    }
+
+    public static BigDecimal absoluto(BigDecimal d) {
+        return d.abs();
+    }
+
+    public static BigDecimal somarDecimais(Collection<BigDecimal> v) {
+        BigDecimal t = BigDecimal.ZERO;
+        for (BigDecimal x : v) {
+            t = decSomar(t, x);
+        }
+        return t;
     }
 
     public static String formatar(double x, Long casas, Long largura) {
