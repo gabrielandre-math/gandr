@@ -8,7 +8,7 @@ import { flushSync } from 'react-dom';
 import { Trabalhador, ENTRADA_BLOQUEANTE, type ErroParado } from './nucleo';
 import { NATIVO, abrirPasta, lerPasta, gravarPasta, arquivosIniciais, aoAbrirDoSistema, type PastaAberta } from './nativo';
 import { definir, ler, PREFERENCIAS_PADRAO, TIMBRES_DIGITACAO, ABAS, VELOCIDADES, type Aba, type Diagnostico, type Preferencias, type DadosExercicio, type CaixaDeErro, type LinhaTerminal, type FuncaoBigO, type MedidaBigO, type ComparacaoBigO, type CartaoFluxo } from './estado';
-import { TIPOS as TIPOS_UML, tipoDe as tipoUml } from './uml/modelo';
+import { TIPOS as TIPOS_UML, tipoDe as tipoUml, ler as lerUml, gravar as gravarUml, juntarAuto, chaveDoNo, type Diagrama } from './uml/modelo';
 import { GP, GE, GC, GD, type Projeto, type Arquivo, type Exemplo, type Trecho } from './legado';
 import * as ed from './editor/editor';
 import * as historicoLocal from './historico';
@@ -1065,6 +1065,7 @@ function marcarErroDeExecucao(r: any) {
 export async function executar() {
   if (ler().rodando) return;
   salvarAgora();
+  void atualizarClasses();
   const p = atual();
   const entrada = ler().entrada;
   mostrarAba('Saida');
@@ -1783,6 +1784,64 @@ export async function gerarUml(tipo: string, foco: string): Promise<ResultadoUml
   }
 }
 
+// ----- diagrama de classes automático ------------------------------------------------------
+// Ao executar, ao salvar e ao abrir a aba, o diagrama de classes é gerado de novo pelo código.
+// As posições ficam (juntar); o que foi desenhado à mão e nunca veio do código também fica.
+// Com erro no programa nada muda: o último diagrama válido continua na tela.
+
+/** O código da última geração e as chaves que ela pôs no diagrama (só nesta sessão). */
+let classesGeradas: { codigo: string; chaves: Set<string> } | null = null;
+let gerandoClasses = false;
+/** O editor de classes aberto recebe o diagrama novo por aqui (com desfazer e sem mexer na vista). */
+let receptorClasses: ((novo: Diagrama, gerados: Set<string>) => void) | null = null;
+
+const codigoDoProjeto = () => {
+  const p = atual();
+  return p ? p.arquivos.filter((a) => !ehArquivoUml(a.nome)).map((a) => `${a.nome}\u0000${a.texto}`).join('\u0001') : '';
+};
+
+export function receberClasses(f: typeof receptorClasses) {
+  receptorClasses = f;
+}
+
+/** O "Gerar do código" das classes conta como geração: o que veio dele não é desenho à mão. */
+export function marcarClassesGeradas(d: Diagrama) {
+  classesGeradas = { codigo: codigoDoProjeto(), chaves: new Set(d.nos.map(chaveDoNo)) };
+}
+
+export async function atualizarClasses() {
+  if (gerandoClasses || !atual()) return;
+  const codigo = codigoDoProjeto();
+  if (classesGeradas?.codigo === codigo) return;
+  gerandoClasses = true;
+  try {
+    const r = await gerarUml('classes', '');
+    if (r.erro !== undefined) return;
+    const novo = lerUml(r.diagrama);
+    const gerados = classesGeradas?.chaves ?? new Set<string>();
+    classesGeradas = { codigo, chaves: new Set(novo.nos.map(chaveDoNo)) };
+    if (receptorClasses) {
+      receptorClasses(novo, gerados);
+      return;
+    }
+    const texto = textoUml('classes');
+    let antes: Diagrama | null = null;
+    if (texto !== null) {
+      try {
+        antes = lerUml(texto);
+      } catch {
+        return; // arquivo que não se lê fica como está; o editor avisa ao abrir
+      }
+    }
+    const d = juntarAuto(antes, novo, gerados);
+    guardarUml('classes', d.nos.length || d.ligacoes.length ? gravarUml(d) : null);
+  } catch {
+    // a atualização automática nunca atrapalha: o botão Gerar do código mostra o erro
+  } finally {
+    gerandoClasses = false;
+  }
+}
+
 export function baixarArquivoUml(nome: string, conteudo: string, svg: boolean) {
   avisarSalvo(baixar(nome, conteudo, svg ? 'image/svg+xml' : 'application/json'), (onde) => `Diagrama salvo: ${onde}`);
 }
@@ -1924,6 +1983,7 @@ export function baixarCodigo() {
 
 /** Ctrl+S: no app, um projeto de pasta já grava no disco; os outros salvam onde o aluno escolher. */
 export function salvarOuBaixar() {
+  void atualizarClasses();
   if (NATIVO && !projetoExercicio && projeto?.pasta) {
     salvarAgora();
     void gravacaoNaPasta.then(() => aviso(`Gravado na pasta ${projeto.pasta!.split(/[\\/]/).pop()}`, 2000));

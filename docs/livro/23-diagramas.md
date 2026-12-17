@@ -250,7 +250,9 @@ visitou, como um estado que nenhuma troca alcançou.
 Na IDE, a aba **Diagramas** é também um editor. O seletor lista os 14
 diagramas e os fluxogramas; **Gerar do código** (ou **Gerar da execução**)
 desenha a partir do programa, e o desenho fica guardado no projeto em
-`diagramas/<tipo>.uml.json`, junto do código.
+`diagramas/<tipo>.uml.json`, junto do código. O diagrama de classes não
+precisa do botão: ele se refaz sozinho pelo código cada vez que você executa
+ou salva, e ao abrir a aba se o código mudou.
 
 - **Peças.** A barra à esquerda tem as peças do diagrama aberto: classe,
   interface e enumeração no de classes; ator, caso de uso e fronteira no de
@@ -271,6 +273,12 @@ desenha a partir do programa, e o desenho fica guardado no projeto em
 - **Gerar de novo.** Depois de mexer no código, gerar outra vez mantém as
   posições do que você arrumou à mão. O que foi desenhado e não existe no
   código sai, e o aviso diz quantos elementos saíram; Ctrl+Z traz de volta.
+- **Classes sozinhas.** A atualização automática do diagrama de classes
+  também mantém as posições. Uma classe que saiu do código sai do desenho;
+  o que você desenhou à mão e nunca veio do código fica, com as ligações.
+  Se o programa tem erro, nada muda e nenhum aviso aparece: o último
+  diagrama válido continua na tela até o erro ser corrigido. Ctrl+Z desfaz
+  a atualização como qualquer outra mudança.
 - **Arquivo.** Baixa o SVG claro (para trabalhos impressos) ou com as cores
   da tela, baixa e abre o `.uml.json`, e apaga o diagrama.
 
