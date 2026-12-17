@@ -241,7 +241,7 @@ fn ajustar_linha(l: usize, de_1: bool) -> i64 {
 }
 
 /// `n`, `>= n`, `> n`, `== n` ou `% n`: se a parada vale com `acertos` passagens.
-fn contagem_vale(c: &str, acertos: u64) -> Result<bool, String> {
+pub fn contagem_vale(c: &str, acertos: u64) -> Result<bool, String> {
     let c = c.trim();
     let (op, n) = if let Some(r) = c.strip_prefix(">=") {
         (">=", r)
@@ -1466,7 +1466,7 @@ impl Depuracao {
 }
 
 /// Troca cada `{expressão}` da mensagem de registro pelo valor dela.
-fn interpolar(m: &str, e: &Escopo) -> String {
+pub fn interpolar(m: &str, e: &Escopo) -> String {
     let mut s = String::new();
     let mut resto = m;
     while let Some(a) = resto.find('{') {

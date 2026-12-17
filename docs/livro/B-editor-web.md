@@ -30,6 +30,18 @@ detalhes e como hospedar.
 - **Passo a passo**: a execução vira uma linha do tempo. As setas do teclado
   avançam e voltam; o painel de memória mostra a pilha de chamadas, as
   variáveis, os objetos e as referências entre eles, destacando o que mudou.
+- **Paradas**: clique ao lado do número da linha (ou F9) para marcar uma
+  parada; F8 vai até a próxima e Shift+F8 volta à anterior. O botão direito
+  na marca (ou Shift+F9) abre a parada para pôr uma **condição** (`i == 3`),
+  a **passagem** em que ela vale (`3`, `>= 3`, `== 3` ou `% 2`) ou uma
+  **mensagem de registro** (`i = {i}, total = {total}`): com mensagem, a
+  parada escreve e segue sem parar, e as mensagens aparecem em Registros, no
+  painel de memória, com o passo de cada uma. Condição e passagem contam a
+  partir do começo da execução, mesmo quando você volta no tempo.
+- **Observar**: no painel de memória, escreva expressões (`total / n`,
+  `v[i]`, `conta.saldo`) e veja o valor delas em cada passo. Com o mouse
+  parado num nome do código, o valor dele no passo aparece em cima da
+  explicação; com um trecho selecionado, o valor do trecho.
 - **Desenhos**: `desenhar(valor)` vira uma figura na saída, e as classes com
   `@visualizar` aparecem desenhadas no painel de memória a cada passo, o que
   ajuda muito nos capítulos de estruturas de dados.

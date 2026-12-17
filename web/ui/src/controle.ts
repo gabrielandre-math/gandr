@@ -652,6 +652,11 @@ const fonteDoEditor: ed.Semantica = {
   arquivos: () => atual()?.arquivos.map((x) => x.nome) ?? [],
 };
 ed.ligarSemantica(fonteDoEditor);
+// no passo a passo, o mouse parado num nome mostra o valor dele naquele passo
+ed.definirAvaliador(async (e) => {
+  const v = (await avaliarNoPasso([e]))?.[0];
+  return v && v.valor !== undefined ? v.valor : null;
+});
 
 /** Um pedido ao servidor de linguagem sobre o arquivo aberto (null: sem resposta). */
 export async function consultarLsp(metodo: string, params: object): Promise<any> {
@@ -1163,7 +1168,7 @@ function limparMemoria() {
   pararReproducao();
   gravacao = null;
   guardados.clear();
-  definir({ rastro: null, passo: 0, passoVisto: null, passoAntes: null, mesa: null, avisoRastro: '', fluxo: null });
+  definir({ rastro: null, passo: 0, passoVisto: null, passoAntes: null, mesa: null, avisoRastro: '', fluxo: null, registros: [] });
   ed.destacarLinha(null);
 }
 
@@ -1238,12 +1243,14 @@ export function alternarReproducao() {
   definir({ tocando: true });
   // a próxima parada é procurada uma vez, no começo; quem marca uma linha
   // durante a reprodução vê o efeito ao apertar Reproduzir de novo
-  let parada: { passo: number; motivo: string } | null = null;
+  let parada: { passo: number; motivo: string; mensagem?: string } | null = null;
   const id = r.id;
   void execucao
     .chamar('viagemProcurar', ler().passo, false, paradasMarcadas())
     .then((p: any) => {
-      if (ler().rastro?.id === id && typeof p.passo === 'number' && (p.motivo === 'linha' || p.motivo === 'pausar')) parada = p;
+      if (ler().rastro?.id !== id) return;
+      guardarRegistros(p.registros);
+      if (typeof p.passo === 'number' && (p.motivo === 'linha' || p.motivo === 'pausar' || p.motivo === 'erro')) parada = p;
     })
     .catch(() => {});
   relogioReproducao = setInterval(() => {
@@ -1252,7 +1259,7 @@ export function alternarReproducao() {
     andarPasso(1);
     if (parada && ler().passo >= parada.passo) {
       pararReproducao();
-      avisoDeParada(FRASES_DE_PARADA[parada.motivo]);
+      avisoDeParada(parada.motivo === 'erro' ? fraseDeErro(parada) : FRASES_DE_PARADA[parada.motivo], parada.motivo === 'erro' ? 6000 : 2500);
     }
   }, Math.round(1000 / ler().preferencias.velocidade));
 }
@@ -1263,23 +1270,64 @@ const FRASES_DE_PARADA: Record<string, string> = {
   inicio: 'Nenhuma parada antes deste passo.',
 };
 
+const fraseDeErro = (p: { mensagem?: string }) => `Parou porque ${p.mensagem || 'a condição da parada não pôde ser avaliada'}.`;
+
 export function mudarVelocidade(v: number) {
   mudarPreferencias({ velocidade: v });
 }
 
 // ===== paradas (linhas marcadas) =============================================================
 
-/** As linhas marcadas para parar em todos os arquivos do projeto. */
-export function paradasMarcadas(): { linha: number; arquivo: string }[] {
+/** As paradas de todos os arquivos do projeto, com condição, passagem e registro. */
+export function paradasMarcadas(): ({ linha: number; arquivo: string } & ed.OpcoesParada)[] {
   const p = atual();
   if (!p) return [];
   const ativo = ed.editor()?.state;
-  const r: { linha: number; arquivo: string }[] = [];
+  const r: ({ linha: number; arquivo: string } & ed.OpcoesParada)[] = [];
   for (const a of p.arquivos) {
     const st = a.nome === p.ativo ? ativo : estados.get(a.nome);
-    if (st) for (const linha of ed.paradasDe(st)) r.push({ linha, arquivo: a.nome });
+    if (st) for (const parada of ed.paradasComOpcoesDe(st)) r.push({ ...parada, arquivo: a.nome });
   }
   return r;
+}
+
+/** Abre o editor da parada da linha do cursor (o mesmo que Shift+F9). */
+export function editarParadaDoCursor() {
+  ed.editarParada();
+}
+
+/**
+ * Guarda as mensagens dos pontos de registro que a procura passou (as do
+ * mesmo passo não se repetem), para a aba Saída mostrar.
+ */
+function guardarRegistros(lista: unknown) {
+  if (!Array.isArray(lista) || !lista.length) return;
+  const vistos = new Set(ler().registros.map((r) => `${r.passo}\t${r.texto}`));
+  const novos = lista
+    .filter((r: any) => typeof r?.passo === 'number' && typeof r?.texto === 'string')
+    .map((r: any) => ({ passo: r.passo as number, texto: r.texto as string }))
+    .filter((r) => !vistos.has(`${r.passo}\t${r.texto}`));
+  if (novos.length) definir({ registros: [...ler().registros, ...novos].sort((a, b) => a.passo - b.passo).slice(-2000) });
+}
+
+/** Troca as expressões do painel de observação (e guarda para a próxima vez). */
+export function mudarObservar(lista: string[]) {
+  const l = lista.slice(0, 50);
+  definir({ observar: l });
+  lembrar('gandr.observar', JSON.stringify(l));
+}
+
+/** O valor de cada expressão no passo atual (para a observação e o valor sob o mouse). */
+export async function avaliarNoPasso(expressoes: string[]): Promise<{ expressao: string; valor?: string; erro?: string }[] | null> {
+  const r = ler().rastro;
+  if (!r || !r.total || !expressoes.length) return null;
+  try {
+    const res: any = await execucao.chamar('viagemAvaliar', ler().passo, expressoes);
+    if (ler().rastro?.id !== r.id || !Array.isArray(res?.valores)) return null;
+    return res.valores;
+  } catch {
+    return null;
+  }
 }
 
 function contarParadas() {
@@ -1307,13 +1355,14 @@ export async function irParaParada(paraTras: boolean) {
     const id = r.id;
     const p: any = await execucao.chamar('viagemProcurar', ler().passo, paraTras, paradasMarcadas());
     if (ler().rastro?.id !== id || typeof p.passo !== 'number') return;
+    guardarRegistros(p.registros);
     const alvo = p.motivo === 'fim' ? r.total - 1 : p.passo;
     irParaPasso(alvo);
     const fim = paradasMarcadas().length
       ? 'Nenhuma parada até o fim do programa.'
       : 'Fim do programa. Para parar no meio, marque linhas clicando ao lado do número (ou com F9).';
-    const frase = p.motivo === 'fim' ? fim : FRASES_DE_PARADA[p.motivo];
-    if (frase) avisoDeParada(frase, p.motivo === 'fim' ? 5000 : 2500);
+    const frase = p.motivo === 'fim' ? fim : p.motivo === 'erro' ? fraseDeErro(p) : FRASES_DE_PARADA[p.motivo];
+    if (frase) avisoDeParada(frase, p.motivo === 'fim' || p.motivo === 'erro' ? 5000 : 2500);
   } catch {
     if (ler().rastro?.id === r.id) gravacaoPerdida();
   } finally {

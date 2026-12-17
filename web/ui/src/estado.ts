@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { GrupoDeExemplos } from './legado';
 import type { Flutuante } from './editor/selecao';
+import { recordar } from './util';
 
 export type Severidade = 'erro' | 'aviso' | 'dica';
 export interface Posicao {
@@ -425,6 +426,10 @@ export interface Estado {
   tocando: boolean;
   /** Linhas marcadas para parar (contagem, para os botões mostrarem o estado). */
   paradas: number;
+  /** Mensagens dos pontos de registro já passados na gravação, com o passo. */
+  registros: { passo: number; texto: string }[];
+  /** Expressões do painel de observação (ficam entre execuções). */
+  observar: string[];
   fluxo: FluxoVivo | null;
   bigO: BigO;
 
@@ -515,6 +520,16 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   ],
 };
 
+/** As expressões do painel de observação guardadas da última vez. */
+function lerObservar(): string[] {
+  try {
+    const v = JSON.parse(recordar('gandr.observar') || '[]');
+    return Array.isArray(v) ? v.filter((x) => typeof x === 'string').slice(0, 50) : [];
+  } catch {
+    return [];
+  }
+}
+
 export const useEstado = create<Estado>(() => ({
   carga: 'carregando',
   erroCarga: '',
@@ -545,6 +560,8 @@ export const useEstado = create<Estado>(() => ({
   avisoRastro: '',
   tocando: false,
   paradas: 0,
+  registros: [],
+  observar: lerObservar(),
   fluxo: null,
   bigO: {
     funcoes: [],

@@ -608,14 +608,59 @@ function trocarVersao(v: EditorView, passo: number) {
 
 // ----- explicação ao parar o mouse ------------------------------------------------------------
 
+/**
+ * Quem dá o valor de uma expressão no passo a passo (nulo: nenhuma execução
+ * gravada). O valor aparece em cima da explicação ao parar o mouse num nome,
+ * num campo (`conta.saldo`) ou num trecho selecionado.
+ */
+let avaliador: ((expressao: string) => Promise<string | null>) | null = null;
+export function definirAvaliador(f: typeof avaliador) {
+  avaliador = f;
+}
+
+/** A expressão sob o mouse: a seleção que o contém, ou o nome com os campos antes dele. */
+function expressaoEm(view: EditorView, pos: number): { de: number; ate: number; texto: string } | null {
+  const sel = view.state.selection.main;
+  if (!sel.empty && sel.from <= pos && pos <= sel.to && sel.to - sel.from <= 120) {
+    const texto = view.state.sliceDoc(sel.from, sel.to).trim();
+    if (texto && !texto.includes('\n')) return { de: sel.from, ate: sel.to, texto };
+  }
+  const linha = view.state.doc.lineAt(pos);
+  const t = linha.text;
+  const ehNome = (c: string) => /[\p{L}\p{N}_]/u.test(c);
+  let i = pos - linha.from;
+  let f = i;
+  while (i > 0 && ehNome(t[i - 1])) i--;
+  while (f < t.length && ehNome(t[f])) f++;
+  if (i === f || /\d/.test(t[i])) return null;
+  // campos antes do nome: a.b.c
+  while (i > 1 && t[i - 1] === '.' && ehNome(t[i - 2])) {
+    i--;
+    while (i > 0 && ehNome(t[i - 1])) i--;
+  }
+  return { de: linha.from + i, ate: linha.from + f, texto: t.slice(i, f) };
+}
+
+function escaparMd(s: string) {
+  return s.replace(/`/g, "'");
+}
+
 const explicacao = hoverTooltip(
   async (view, pos) => {
-    if (!fonte) return null;
-    const r = await consultar(view.state.doc.toString(), 'textDocument/hover', { position: paraLsp(view.state.doc, pos) });
-    const md = textoDoHover(r?.contents);
+    if (!fonte && !avaliador) return null;
+    const expr = avaliador ? expressaoEm(view, pos) : null;
+    const [r, valor] = await Promise.all([
+      fonte ? consultar(view.state.doc.toString(), 'textDocument/hover', { position: paraLsp(view.state.doc, pos) }) : null,
+      expr && avaliador ? avaliador(expr.texto).catch(() => null) : null,
+    ]);
+    let md = textoDoHover(r?.contents);
+    if (valor !== null && valor !== undefined && expr) {
+      const curto = valor.length > 400 ? `${valor.slice(0, 400)}…` : valor;
+      md = `\`${escaparMd(expr.texto)} = ${escaparMd(curto)}\`` + (md.trim() ? `\n\n${md}` : '');
+    }
     if (!md.trim()) return null;
-    const de = r.range ? deLsp(view.state.doc, r.range.start) : pos;
-    const ate = r.range ? deLsp(view.state.doc, r.range.end) : pos;
+    const de = r?.range ? deLsp(view.state.doc, r.range.start) : (expr?.de ?? pos);
+    const ate = r?.range ? deLsp(view.state.doc, r.range.end) : (expr?.ate ?? pos);
     return {
       pos: de,
       end: ate,

@@ -31,7 +31,9 @@ caminho do sistema; se não estiver, informe o caminho na configuração
 - **Trechos prontos** por nível: digite `se`, `para`, `função`, `classe` e
   aperte Tab.
 - **Executar** (Ctrl+Alt+R, ou Cmd+Alt+R no macOS) e **depurar** (F5) com
-  pontos de parada, execução linha a linha, pilha e variáveis.
+  pontos de parada (com condição, contagem de passagens e mensagem de
+  registro), execução linha a linha, pilha, variáveis, expressões observadas
+  e o valor de um nome ao passar o mouse.
 - **Painel de memória**: o mesmo desenho de pilha, objetos e referências do
   passo a passo do editor web, ao lado do código.
 - **Testes**: roda os arquivos `*.teste.gandr` da pasta.

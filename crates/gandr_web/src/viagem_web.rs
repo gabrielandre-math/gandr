@@ -10,7 +10,9 @@
 //! execução; no app de computador, no canal de execução.
 
 use std::cell::RefCell;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+
+use gandr_vm::Caixa;
 use std::rc::Rc;
 
 use gandr_cli::fluxo_vivo::{Contador, Fluxos};
@@ -478,71 +480,268 @@ pub fn viagem_fluxos(passo: usize, tenho: &str) -> Json {
     })
 }
 
+/// Uma linha marcada para parar, com o que o editor pediu para ela.
+struct Alvo {
+    /// Os bytes que a linha ocupa, em cada módulo com aquele nome.
+    faixas: Vec<(u32, u32)>,
+    /// Só para quando a expressão dá verdadeiro.
+    condicao: Option<String>,
+    /// Só para quando o número de passagens bate (`3`, `>= 3`, `== 3`, `% 2`).
+    contagem: Option<String>,
+    /// Ponto de registro: escreve a mensagem e não para.
+    registro: Option<String>,
+}
+
+impl Alvo {
+    fn simples(&self) -> bool {
+        self.condicao.is_none() && self.contagem.is_none() && self.registro.is_none()
+    }
+}
+
+/// Lê as linhas marcadas: `"<linha>\t<arquivo>"`, e depois, também
+/// separados por tabulação e opcionais, a condição, a contagem e a mensagem
+/// de registro.
+fn ler_alvos(p: &Projeto, alvos: &str) -> Vec<Alvo> {
+    let mut r = Vec::new();
+    for l in alvos.lines() {
+        let mut partes = l.split('\t');
+        let (Some(linha), Some(arquivo)) = (partes.next(), partes.next()) else {
+            continue;
+        };
+        let Ok(linha) = linha.trim().parse::<usize>() else {
+            continue;
+        };
+        let mut opcional = || {
+            partes
+                .next()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(String::from)
+        };
+        let (condicao, contagem, registro) = (opcional(), opcional(), opcional());
+        let mut faixas = Vec::new();
+        for m in p.modulos.iter().filter(|m| m.fonte.nome == arquivo) {
+            if linha == 0 || linha > m.fonte.total_linhas() {
+                continue;
+            }
+            let texto = &m.fonte.texto;
+            let inicio = texto
+                .split_inclusive('\n')
+                .take(linha - 1)
+                .map(str::len)
+                .sum::<usize>();
+            let fim = inicio + m.fonte.linha(linha).len();
+            faixas.push((m.base + inicio as u32, m.base + fim as u32));
+        }
+        if !faixas.is_empty() {
+            r.push(Alvo {
+                faixas,
+                condicao,
+                contagem,
+                registro,
+            });
+        }
+    }
+    r
+}
+
 /// O próximo passo depois de `de` (ou o anterior, com `para_tras`) em que a
-/// execução para: uma linha marcada em `alvos` (uma por linha do texto,
-/// `"<linha>\t<arquivo>"`) ou logo depois de um `pausar()`. Sem parada no
-/// caminho, para no último passo (ou no primeiro). Responde
-/// `{"passo", "motivo"}`, com o motivo `linha`, `pausar`, `fim` ou `inicio`.
+/// execução para: uma linha marcada em `alvos` ou logo depois de um
+/// `pausar()`. Cada linha de `alvos` é `"<linha>\t<arquivo>"`, com três
+/// campos opcionais depois: a condição (uma expressão lógica sobre as
+/// variáveis daquele passo), a contagem de passagens e a mensagem de um ponto
+/// de registro (`i = {i}`), que não para. Condição, contagem e registro valem
+/// a cada vez que a execução entra na linha.
+///
+/// Sem parada no caminho, para no último passo (ou no primeiro). Responde
+/// `{"passo", "motivo", "registros"}`, com o motivo `linha`, `pausar`,
+/// `erro` (a condição não pôde ser avaliada; o texto vem em `mensagem`),
+/// `fim` ou `inicio`. `registros` traz as mensagens dos pontos de registro
+/// entre `de` e a parada, indo para a frente: `[{"passo", "texto"}]`.
 pub fn viagem_procurar(de: usize, para_tras: bool, alvos: &str) -> Json {
+    use gandr_cli::dap::avaliar::{avaliar, verdade, Escopo};
+    use gandr_cli::dap::{contagem_vale, interpolar};
+
     com_sessao(|s| {
         let v = &s.viagem;
-        let p = v.projeto();
         let total = v.marcos.len();
         if total == 0 {
             return Json::objeto().com("passo", Json::Nulo).com("motivo", "fim");
         }
-        // Cada linha marcada vira o intervalo de bytes que ela ocupa.
-        let mut faixas: Vec<(u32, u32)> = Vec::new();
-        for l in alvos.lines() {
-            let Some((linha, arquivo)) = l.split_once('\t') else {
-                continue;
-            };
-            let Ok(linha) = linha.trim().parse::<usize>() else {
-                continue;
-            };
-            for m in p.modulos.iter().filter(|m| m.fonte.nome == arquivo) {
-                if linha == 0 || linha > m.fonte.total_linhas() {
-                    continue;
-                }
-                let texto = &m.fonte.texto;
-                let inicio = texto
-                    .split_inclusive('\n')
-                    .take(linha - 1)
-                    .map(str::len)
-                    .sum::<usize>();
-                let fim = inicio + m.fonte.linha(linha).len();
-                faixas.push((m.base + inicio as u32, m.base + fim as u32));
-            }
-        }
-        let marcada = |k: usize| {
+        let alvos = ler_alvos(v.projeto(), alvos);
+        let dentro = |a: &Alvo, k: usize| {
             let q = v.marcos[k].trecho.inicio;
-            faixas.iter().any(|&(a, b)| a <= q && q <= b)
+            a.faixas.iter().any(|&(x, y)| x <= q && q <= y)
         };
         let pausas: HashSet<usize> = v.pausas.iter().copied().collect();
-        let parada = |k: usize| {
-            if pausas.contains(&k) {
-                Some("pausar")
-            } else if marcada(k) {
-                Some("linha")
+        let mut registros = Vec::new();
+        let mut erro = None;
+        // Pontos só de linha: basta olhar os passos do caminho.
+        let achado = if alvos.iter().all(Alvo::simples) {
+            let parada = |k: usize| {
+                if pausas.contains(&k) {
+                    Some("pausar")
+                } else if alvos.iter().any(|a| dentro(a, k)) {
+                    Some("linha")
+                } else {
+                    None
+                }
+            };
+            // Voltando do passo final (o virtual, depois do último gravado),
+            // o último passo gravado também conta.
+            if para_tras {
+                (0..de.min(total))
+                    .rev()
+                    .find_map(|k| parada(k).map(|m| (k, m)))
             } else {
-                None
+                (de.saturating_add(1)..total).find_map(|k| parada(k).map(|m| (k, m)))
             }
-        };
-        // Voltando do passo final (o virtual, depois do último gravado), o
-        // último passo gravado também conta.
-        let achado = if para_tras {
-            (0..de.min(total))
-                .rev()
-                .find_map(|k| parada(k).map(|m| (k, m)))
         } else {
-            (de.saturating_add(1)..total).find_map(|k| parada(k).map(|m| (k, m)))
+            // Com condição, contagem ou registro, a execução é lida desde o
+            // começo: as passagens são contadas desde o primeiro passo, e a
+            // memória de cada passagem sai da reexecução.
+            let mut acertos = vec![0u64; alvos.len()];
+            let mut ultimo: Option<(usize, &'static str)> = None;
+            let ate = if para_tras { de.min(total) } else { total };
+            let mut achado = None;
+            for k in 0..ate {
+                let mut motivo = pausas.contains(&k).then_some("pausar");
+                let mut retrato = None;
+                for (i, a) in alvos.iter().enumerate() {
+                    if !dentro(a, k) {
+                        continue;
+                    }
+                    if a.simples() {
+                        motivo.get_or_insert("linha");
+                        continue;
+                    }
+                    // só a entrada na linha conta como passagem
+                    if k > 0 && dentro(a, k - 1) {
+                        continue;
+                    }
+                    let r = retrato.get_or_insert_with(|| v.retrato(k).unwrap_or_default());
+                    let montao: HashMap<u64, Caixa> = r.montao.iter().cloned().collect();
+                    let escopo = Escopo {
+                        locais: r
+                            .quadros
+                            .last()
+                            .map(|q| q.variaveis.as_slice())
+                            .unwrap_or(&[]),
+                        globais: r.globais.as_slice(),
+                        montao: &montao,
+                    };
+                    if let Some(c) = &a.condicao {
+                        match avaliar(c, &escopo).and_then(|x| verdade(&x)) {
+                            Ok(true) => {}
+                            Ok(false) => continue,
+                            Err(e) => {
+                                if k > de || para_tras {
+                                    erro.get_or_insert(format!("erro na condição `{c}`: {e}"));
+                                    motivo = Some("erro");
+                                }
+                                continue;
+                            }
+                        }
+                    }
+                    acertos[i] += 1;
+                    if let Some(c) = &a.contagem {
+                        match contagem_vale(c, acertos[i]) {
+                            Ok(true) => {}
+                            Ok(false) => continue,
+                            Err(e) => {
+                                erro.get_or_insert(e);
+                                motivo = Some("erro");
+                                continue;
+                            }
+                        }
+                    }
+                    match &a.registro {
+                        Some(m) => {
+                            if !para_tras && k > de {
+                                registros.push(
+                                    Json::objeto()
+                                        .com("passo", k)
+                                        .com("texto", interpolar(m, &escopo)),
+                                );
+                            }
+                        }
+                        None => {
+                            if motivo != Some("erro") {
+                                motivo = Some("linha");
+                            }
+                        }
+                    }
+                }
+                let Some(m) = motivo else { continue };
+                if para_tras {
+                    ultimo = Some((k, m));
+                } else if k > de {
+                    achado = Some((k, m));
+                    break;
+                }
+            }
+            if para_tras {
+                ultimo
+            } else {
+                achado
+            }
         };
         let (k, motivo) = achado.unwrap_or(if para_tras {
             (0, "inicio")
         } else {
             (total - 1, "fim")
         });
-        Json::objeto().com("passo", k).com("motivo", motivo)
+        let mut r = Json::objeto()
+            .com("passo", k)
+            .com("motivo", motivo)
+            .com("registros", Json::Lista(registros));
+        if motivo == "erro" {
+            if let Some(e) = erro {
+                r = r.com("mensagem", e);
+            }
+        }
+        r
+    })
+}
+
+/// O valor de cada expressão (uma por linha de `expressoes`) no passo `k`,
+/// para o painel de observação e para o valor que aparece sob o mouse. Só
+/// lê a memória: nomes, campos, índices, `tamanho`, contas, comparações e
+/// `e`, `ou`, `não`, sem chamar funções. Responde
+/// `{"passo", "valores": [{"expressao", "valor"} ou {"expressao", "erro"}]}`.
+pub fn viagem_avaliar(k: usize, expressoes: &str) -> Json {
+    use gandr_cli::dap::avaliar::{avaliar, mostrar, Escopo};
+
+    com_sessao(|s| {
+        let v = &s.viagem;
+        let total = v.marcos.len();
+        let k = k.min(total.saturating_sub(1));
+        let r = v.retrato(k).unwrap_or_default();
+        let montao: HashMap<u64, Caixa> = r.montao.iter().cloned().collect();
+        let escopo = Escopo {
+            locais: r
+                .quadros
+                .last()
+                .map(|q| q.variaveis.as_slice())
+                .unwrap_or(&[]),
+            globais: r.globais.as_slice(),
+            montao: &montao,
+        };
+        let valores = expressoes
+            .lines()
+            .map(str::trim)
+            .filter(|e| !e.is_empty())
+            .map(|e| {
+                let o = Json::objeto().com("expressao", e);
+                match avaliar(e, &escopo) {
+                    Ok(x) => o.com("valor", mostrar(&x, &montao)),
+                    Err(erro) => o.com("erro", erro),
+                }
+            })
+            .collect();
+        Json::objeto()
+            .com("passo", k)
+            .com("valores", Json::Lista(valores))
     })
 }
 
