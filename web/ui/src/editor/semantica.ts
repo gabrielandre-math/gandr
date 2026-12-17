@@ -738,7 +738,7 @@ async function consultarComErro(texto: string, metodo: string, params: object): 
   }
 }
 
-async function comecarRenomear(view: EditorView) {
+export async function comecarRenomear(view: EditorView) {
   if (!fonte) return false;
   const pos = view.state.selection.main.head;
   const res = await consultarComErro(view.state.doc.toString(), 'textDocument/prepareRename', { position: paraLsp(view.state.doc, pos) });

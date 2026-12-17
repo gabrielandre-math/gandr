@@ -8,7 +8,7 @@ import * as Switch from '@radix-ui/react-switch';
 import * as Radio from '@radix-ui/react-radio-group';
 import * as Select from '@radix-ui/react-select';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, Copy, Check, ChevronDown, FolderOpen, Trash2, Palette, SquareCode, Braces, Keyboard, MessageCircleQuestion } from 'lucide-react';
+import { X, Copy, Check, ChevronDown, FolderOpen, Trash2, Palette, SquareCode, Braces, Keyboard, MessageCircleQuestion, ArrowUp, ArrowDown, Plus } from 'lucide-react';
 import { useEstado, definir, ler, type Dialogo, type ProvedorIa, type ContasIa, type TimbreDigitacao } from '../estado';
 import * as c from '../controle';
 import { nomeDeArquivo } from '../util';
@@ -965,6 +965,200 @@ function DialogoAluno() {
   );
 }
 
+// ----- mudar assinatura (Ctrl+F6) -----------------------------------------------------------
+
+interface InfoAssinatura {
+  nome: string;
+  rotulo: string;
+  construtor: boolean;
+  retorno: string;
+  parametros: { nome: string; tipo: string; padrao?: string }[];
+  versoes: number;
+  chamadas?: number;
+  aviso?: string;
+}
+
+interface LinhaParam {
+  chave: number;
+  de: number | null;
+  nome: string;
+  tipo: string;
+  padrao: string;
+  valor: string;
+}
+
+let chaveParam = 0;
+
+/** Como a assinatura fica escrita, para a prévia. */
+function previaAssinatura(info: InfoAssinatura, linhas: LinhaParam[], retorno: string) {
+  const ps = linhas
+    .map((l) => `${l.nome.trim() || '?'}${l.tipo.trim() ? `: ${l.tipo.trim()}` : ''}${l.padrao.trim() ? ` = ${l.padrao.trim()}` : ''}`)
+    .join(', ');
+  const nome = info.construtor ? 'construtor' : info.nome;
+  return `${nome}(${ps})${!info.construtor && retorno.trim() ? `: ${retorno.trim()}` : ''}`;
+}
+
+function contagem(n: number, um: string, varios: string) {
+  return `${n} ${n === 1 ? um : varios}`;
+}
+
+function DialogoAssinatura() {
+  const atual = useEstado((s) => (s.dialogo?.tipo === 'assinatura' ? s.dialogo : null));
+  const d = useUltimo(atual) as Extract<Dialogo, { tipo: 'assinatura' }> | null;
+  const [info, setInfo] = useState<InfoAssinatura | null>(null);
+  const [linhas, setLinhas] = useState<LinhaParam[]>([]);
+  const [retorno, setRetorno] = useState('');
+  const [erro, setErro] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+
+  useEffect(() => {
+    if (!atual) return;
+    let vivo = true;
+    setInfo(null);
+    setErro('');
+    setOcupado(false);
+    void c.consultarLspComErro('gandr/assinatura', { position: atual.posicao }).then((r) => {
+      if (!vivo) return;
+      if (!r || typeof r.erro === 'string') {
+        setErro(r?.erro || 'Não consegui ler a assinatura agora.');
+        return;
+      }
+      const i = r as InfoAssinatura;
+      setInfo(i);
+      setRetorno(i.retorno || '');
+      setLinhas(i.parametros.map((p, k) => ({ chave: ++chaveParam, de: k, nome: p.nome, tipo: p.tipo, padrao: p.padrao || '', valor: '' })));
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [atual]);
+
+  const mudar = (chave: number, campo: 'nome' | 'tipo' | 'padrao' | 'valor', v: string) => {
+    setErro('');
+    setLinhas((ls) => ls.map((l) => (l.chave === chave ? { ...l, [campo]: v } : l)));
+  };
+  const mover = (i: number, passo: number) => {
+    setErro('');
+    setLinhas((ls) => {
+      const j = i + passo;
+      if (j < 0 || j >= ls.length) return ls;
+      const n = [...ls];
+      [n[i], n[j]] = [n[j], n[i]];
+      return n;
+    });
+  };
+  const tirar = (chave: number) => {
+    setErro('');
+    setLinhas((ls) => ls.filter((l) => l.chave !== chave));
+  };
+  const acrescentar = () => {
+    setErro('');
+    const usados = new Set(linhas.map((l) => l.nome));
+    let nome = 'valor';
+    for (let k = 2; usados.has(nome); k++) nome = `valor${k}`;
+    setLinhas((ls) => [...ls, { chave: ++chaveParam, de: null, nome, tipo: 'inteiro', padrao: '', valor: '' }]);
+  };
+
+  const mudou =
+    !!info &&
+    (retorno.trim() !== (info.retorno || '').trim() ||
+      linhas.length !== info.parametros.length ||
+      linhas.some((l, k) => {
+        const o = info.parametros[k];
+        return l.de !== k || l.nome.trim() !== o.nome || l.tipo.trim() !== o.tipo || l.padrao.trim() !== (o.padrao || '');
+      }));
+
+  const enviar = async () => {
+    if (!d || !info || !mudou || ocupado) return;
+    if (c.textoDoEditor() !== d.texto) {
+      setErro('O código mudou enquanto a janela estava aberta. Feche e abra de novo.');
+      return;
+    }
+    setOcupado(true);
+    const corpo = {
+      position: d.posicao,
+      parametros: linhas.map((l) => ({ de: l.de, nome: l.nome.trim(), tipo: l.tipo.trim(), padrao: l.padrao.trim(), valor: l.valor.trim() })),
+      ...(info.construtor ? {} : { retorno: retorno.trim() }),
+    };
+    const r = await c.consultarLspComErro('gandr/mudarAssinatura', corpo);
+    setOcupado(false);
+    if (!r || typeof r.erro === 'string') {
+      setErro(r?.erro || 'Não consegui mudar a assinatura agora.');
+      return;
+    }
+    fechar();
+    c.aplicarEdicao(r);
+  };
+
+  const titulo = info ? `Mudar assinatura de ${info.rotulo.replace(/`/g, '')}` : 'Mudar assinatura';
+  const alcance = info && info.chamadas !== undefined
+    ? `${contagem(info.chamadas, 'chamada muda junto', 'chamadas mudam junto')}${info.versoes > 1 ? `, e ${contagem(info.versoes - 1, 'sobrescrita', 'sobrescritas')} também` : ''}.`
+    : '';
+
+  return (
+    <Janela aberta={!!atual} aoFechar={fechar} titulo={titulo} largura="g" id="dialogoAssinatura">
+      <form className="form-janela" onSubmit={(e) => {
+        e.preventDefault();
+        void enviar();
+      }}>
+        {!info && !erro && <p className="nota">Lendo a assinatura...</p>}
+        {info && (
+          <>
+            <table className="tabela-assinatura">
+              <thead>
+                <tr>
+                  <th scope="col">Nome</th>
+                  <th scope="col">Tipo</th>
+                  <th scope="col">Padrão</th>
+                  <th scope="col">Valor nas chamadas</th>
+                  <th scope="col"><span className="so-leitor">Mover ou tirar</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {linhas.map((l, i) => (
+                  <tr key={l.chave} className={l.de === null ? 'param-novo' : ''}>
+                    <td><input className="campo campo-mono" aria-label={`Nome do parâmetro ${i + 1}`} spellCheck={false} value={l.nome} onChange={(e) => mudar(l.chave, 'nome', e.target.value)} /></td>
+                    <td><input className="campo campo-mono" aria-label={`Tipo do parâmetro ${i + 1}`} spellCheck={false} value={l.tipo} onChange={(e) => mudar(l.chave, 'tipo', e.target.value)} /></td>
+                    <td><input className="campo campo-mono" aria-label={`Padrão do parâmetro ${i + 1}`} spellCheck={false} placeholder="sem padrão" value={l.padrao} onChange={(e) => mudar(l.chave, 'padrao', e.target.value)} /></td>
+                    <td>
+                      {l.de === null
+                        ? <input className="campo campo-mono" aria-label={`Valor nas chamadas do parâmetro ${i + 1}`} spellCheck={false} placeholder={l.padrao.trim() ? 'usa o padrão' : 'obrigatório'} value={l.valor} onChange={(e) => mudar(l.chave, 'valor', e.target.value)} />
+                        : <span className="nota">mantém o das chamadas</span>}
+                    </td>
+                    <td className="botoes-param">
+                      <BotaoIcone rotulo="Subir" tamanho="p" icone={<ArrowUp size={15} />} disabled={i === 0} onClick={() => mover(i, -1)} />
+                      <BotaoIcone rotulo="Descer" tamanho="p" icone={<ArrowDown size={15} />} disabled={i === linhas.length - 1} onClick={() => mover(i, 1)} />
+                      <BotaoIcone rotulo="Tirar" tamanho="p" icone={<Trash2 size={15} />} onClick={() => tirar(l.chave)} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div className="linha-assinatura">
+              <Botao variante="fantasma" tamanho="p" icone={<Plus size={15} />} onClick={acrescentar}>Adicionar parâmetro</Botao>
+              {!info.construtor && (
+                <label className="retorno-assinatura">
+                  <span className="rotulo">Retorno</span>
+                  <input className="campo campo-mono" spellCheck={false} placeholder="nada" value={retorno} onChange={(e) => { setErro(''); setRetorno(e.target.value); }} />
+                </label>
+              )}
+            </div>
+            <p className="rotulo">Fica assim</p>
+            <pre className="previa-assinatura"><code>{previaAssinatura(info, linhas, retorno)}</code></pre>
+            {alcance && <p className="nota">{alcance}</p>}
+            {info.aviso && <p className="erro-campo" role="alert">{info.aviso}</p>}
+          </>
+        )}
+        {erro && <p className="erro-campo" role="alert">{erro}</p>}
+        <footer className="acoes-janela">
+          <Botao variante="fantasma" onClick={fechar}>Cancelar</Botao>
+          <Botao variante="primario" type="submit" carregando={ocupado} disabled={!info || !!info.aviso || !mudou || ocupado}>Mudar</Botao>
+        </footer>
+      </form>
+    </Janela>
+  );
+}
+
 export function Dialogos() {
   return (
     <>
@@ -974,6 +1168,7 @@ export function Dialogos() {
       <DialogoTraducao />
       <DialogoPreferencias />
       <DialogoAluno />
+      <DialogoAssinatura />
       <DialogoConfirmar />
     </>
   );
