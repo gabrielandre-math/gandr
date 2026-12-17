@@ -143,3 +143,84 @@ export function duracao(ms: number) {
 
 /** Posição de cada ordem, da que cresce mais devagar para a mais rápida. */
 export const ORDENS = ['O(1)', 'O(log n)', 'O(n)', 'O(n log n)', 'O(n²)', 'O(n³)', 'O(2ⁿ)'];
+
+const compactoUm = new Intl.NumberFormat('pt-BR', { notation: 'compact', compactDisplay: 'long', maximumSignificantDigits: 1 });
+
+/** Um número redondo para ler numa frase: 140; 3 mil; 300 milhões; 2 trilhões. */
+export function redondo(v: number) {
+  if (!isFinite(v)) return '';
+  if (v < 1000) return arredondar(Math.round(v)).toLocaleString('pt-BR');
+  return compactoUm.format(v);
+}
+
+/** "2 trilhões de operações", "3 mil operações", "140 operações". */
+export function operacoesRedondas(v: number) {
+  const t = redondo(v);
+  return `${t}${/ (milh|bilh|trilh|quatrilh)/.test(t) ? ' de' : ''} ${t === '1' ? 'operação' : 'operações'}`;
+}
+
+/** Uma duração por extenso, arredondada: menos de 1 milissegundo, 130 milissegundos, 10 segundos, 15 horas. */
+export function duracaoPorExtenso(ms: number) {
+  const n = (v: number, um: string, varios: string) => {
+    const r = v < 10 ? Math.round(v) : arredondar(Math.round(v));
+    return `${r.toLocaleString('pt-BR')} ${r === 1 ? um : varios}`;
+  };
+  if (!isFinite(ms)) return '';
+  if (ms < 1) return 'menos de 1 milissegundo';
+  if (ms < 1000) return n(ms, 'milissegundo', 'milissegundos');
+  const s = ms / 1000;
+  if (s < 60) return n(s, 'segundo', 'segundos');
+  if (s < 3600) return n(s / 60, 'minuto', 'minutos');
+  if (s < 86400) return n(s / 3600, 'hora', 'horas');
+  if (s < 86400 * 365) return n(s / 86400, 'dia', 'dias');
+  const anos = s / (86400 * 365);
+  if (anos < 1000) return n(anos, 'ano', 'anos');
+  const t = redondo(anos);
+  return `${t}${/ (milh|bilh|trilh|quatrilh)/.test(t) ? ' de' : ''} anos`;
+}
+
+/**
+ * Um gerador de exemplo, entradaNome(n, ordem), para uma função que o editor
+ * não sabe medir sozinho. Monta os vetores de inteiros conforme a ordem e dá
+ * aos inteiros um valor pelo nome (ini 0, meio no meio, fim n - 1, o resto n).
+ * Com parâmetros de outros tipos devolve um esqueleto para o aluno completar.
+ */
+export function geradorDeExemplo(nome: string, parametros: { nome: string; tipo: string }[]) {
+  const gerador = `entrada${nome[0].toUpperCase()}${nome.slice(1)}`;
+  const cabeca = [
+    `// Devolve a entrada de ${nome} para o tamanho n.`,
+    '// ordem vem como "aleatória", "ordenada" ou "invertida".',
+    `função ${gerador}(n: inteiro, ordem: texto) {`,
+  ];
+  const tipo = (t: string) => t.replace(/\s/g, '');
+  const conhecidos = parametros.length > 0 && parametros.every((p) => tipo(p.tipo) === 'inteiro[]' || tipo(p.tipo) === 'inteiro');
+  if (!conhecidos) {
+    return [...cabeca, '    // monte aqui os argumentos para o tamanho n', `    retorna ${parametros.length > 1 ? `(${parametros.map((p) => p.nome).join(', ')})` : parametros[0]?.nome ?? '0'}`, '}'].join('\n');
+  }
+  const corpo: string[] = [];
+  let primeiroVetor = true;
+  const valores = parametros.map((p) => {
+    if (tipo(p.tipo) === 'inteiro[]') {
+      corpo.push(`    var ${p.nome}: inteiro[] = []`);
+      if (primeiroVetor) {
+        corpo.push(
+          '    para i de 0 até n - 1 {',
+          `        se ordem == "ordenada" { ${p.nome}.adicionar(i) }`,
+          `        senão se ordem == "invertida" { ${p.nome}.adicionar(n - i) }`,
+          `        senão { ${p.nome}.adicionar((i * 7919) % n) }`,
+          '    }',
+        );
+        primeiroVetor = false;
+      } else {
+        corpo.push(`    para i de 0 até n - 1 { ${p.nome}.adicionar(0) }`);
+      }
+      return p.nome;
+    }
+    const k = p.nome.toLowerCase();
+    if (/^(ini|inicio|início|esq|esquerda|baixo|lo|de)$/.test(k)) return '0';
+    if (/^(fim|dir|direita|alto|hi|ate|até)$/.test(k)) return 'n - 1';
+    if (/^(meio|m)$/.test(k)) return '(n - 1) / 2';
+    return 'n';
+  });
+  return [...cabeca, ...corpo, `    retorna ${valores.length > 1 ? `(${valores.join(', ')})` : valores[0]}`, '}'].join('\n');
+}
