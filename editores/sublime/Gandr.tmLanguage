@@ -647,6 +647,37 @@
 					</dict>
 				</dict>
 				<dict>
+					<key>comment</key>
+					<string>filtro do pegue: pegue (erro: Tipo) quando cond</string>
+					<key>match</key>
+					<string>(?&lt;![\p{L}\p{M}\p{N}_])(pegue|pegar)\s+(quando)(?![\p{L}\p{M}\p{N}_])</string>
+					<key>captures</key>
+					<dict>
+						<key>1</key>
+						<dict>
+							<key>name</key>
+							<string>keyword.control.gandr</string>
+						</dict>
+						<key>2</key>
+						<dict>
+							<key>name</key>
+							<string>keyword.control.gandr</string>
+						</dict>
+					</dict>
+				</dict>
+				<dict>
+					<key>match</key>
+					<string>(?&lt;=\))\s*(quando)(?![\p{L}\p{M}\p{N}_])</string>
+					<key>captures</key>
+					<dict>
+						<key>1</key>
+						<dict>
+							<key>name</key>
+							<string>keyword.control.gandr</string>
+						</dict>
+					</dict>
+				</dict>
+				<dict>
 					<key>name</key>
 					<string>keyword.control.gandr</string>
 					<key>match</key>

@@ -181,6 +181,9 @@
   "como"
 ] @keyword.import
 
+(clausula_pegue
+  "quando" @keyword.exception)
+
 [
   "tente"
   "pegue"

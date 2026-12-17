@@ -74,5 +74,20 @@
       "}"
     ],
     "description": "Instrução tente ... pegue ... finalmente"
+  },
+  "Pegue com filtro": {
+    "prefix": "peguequando",
+    "body": [
+      "pegue (${1:erro}: ${2:Erro}) quando ${3:condição} {",
+      "\t${0}",
+      "}"
+    ],
+    "description": "Pegue que só trata o erro quando a condição for verdadeira",
+    "contexto": [
+      "var condição = verdadeiro;",
+      "tente {",
+      "\tescreva(1);",
+      "}"
+    ]
   }
 }

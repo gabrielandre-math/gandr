@@ -346,9 +346,16 @@ impl<'a> Compilador<'a> {
                 self.emitir(Op::CarregaLocal(tmp), d.span);
                 self.declarar(d, true);
             }
+            let filtro = p.filtro.as_ref().map(|f| {
+                self.expr(f);
+                self.emitir(Op::PuloSeFalso(0), f.span)
+            });
             self.bloco(&p.corpo);
             fins.push(self.emitir(Op::Pulo(0), p.span));
             self.remendar(prox);
+            if let Some(f) = filtro {
+                self.remendar(f);
+            }
         }
         self.emitir(Op::CarregaLocal(tmp), span);
         self.emitir(Op::Relancar, span);
