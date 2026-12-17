@@ -238,6 +238,11 @@ confere(/^\d+\.\d+\.\d+/.test(g.versao()), `versão: ${g.versao()}`);
     const tr = g.traduzirProjeto(projPy, alvo);
     confere(tr.erro === null && tr.arquivos.length >= 2 && tr.arquivos[0].conteudo.includes('gandr.escreva'), `tradução para ${alvo}`, tr);
   }
+  {
+    const tr = g.traduzirProjeto(projPy, 'java');
+    const nomes = tr.arquivos.map((a) => a.caminho).join();
+    confere(tr.erro === null && nomes === 'Programa.java,Gandr.java' && tr.arquivos[0].conteudo.includes('System.out.println(7L / 2)'), 'tradução para java', nomes);
+  }
   const recusada = g.traduzirProjeto({ principal: 'programa.gandr', arquivos: { 'programa.gandr': 'pausar()\n' } }, 'python');
   confere(recusada.erro && recusada.arquivos.length === 0, 'tradução recusada com diagnóstico', recusada);
 
