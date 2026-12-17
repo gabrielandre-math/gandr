@@ -374,6 +374,7 @@ export interface UsoProibido {
 export type Dialogo =
   | { tipo: 'nome'; titulo: string; rotulo: string; valor: string; botao: string; validar?: (t: string) => { nome?: string; erro?: string }; resolver: (v: string | null) => void }
   | { tipo: 'projetos' }
+  | { tipo: 'historico'; arquivo: string }
   | { tipo: 'compartilhar' }
   | { tipo: 'traducao' }
   | { tipo: 'preferencias'; secao?: string }

@@ -7463,3 +7463,127 @@ button.ir-teste:hover {
 .icone-teste .girando {
   animation: girar 0.9s linear infinite;
 }
+
+/* Histórico local: versões à esquerda, comparação lado a lado à direita. */
+#janelaHistorico .descricao-janela {
+  margin: 10px 22px 0;
+}
+#janelaHistorico > .nota {
+  margin: 16px 22px;
+}
+.historico {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  margin-top: 10px;
+  border-top: 1px solid var(--borda);
+}
+.historico-lista {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  overflow: auto;
+  border-right: 1px solid var(--borda);
+}
+.historico-versao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--texto);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.historico-versao:hover {
+  background: var(--superficie-2);
+}
+.historico-versao.escolhida {
+  background: color-mix(in srgb, var(--verde) 14%, transparent);
+}
+.historico-quando {
+  font-variant-numeric: tabular-nums;
+}
+.historico-rotulo {
+  font-size: 11.5px;
+  color: var(--texto-3);
+}
+.historico-conta {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+.historico-conta .posto {
+  color: var(--verde-forte);
+}
+.historico-conta .tirado {
+  color: var(--erro);
+}
+.historico-comparacao {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.historico-barra {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--borda);
+}
+.historico-barra .nota {
+  flex: 1;
+  margin: 0;
+}
+.historico-diff {
+  flex: 1;
+  overflow: auto;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.diff-linha {
+  display: grid;
+  grid-template-columns: 40px 1fr 40px 1fr;
+  min-width: 0;
+}
+.diff-n {
+  padding: 0 8px;
+  color: var(--texto-3);
+  text-align: right;
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+.diff-lado {
+  padding: 0 10px;
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.diff-lado.a {
+  border-right: 1px solid var(--borda);
+}
+.diff-linha.tirado .diff-lado.a,
+.diff-linha.mudado .diff-lado.a {
+  background: var(--erro-suave);
+}
+.diff-linha.posto .diff-lado.b,
+.diff-linha.mudado .diff-lado.b {
+  background: var(--verde-suave);
+}
+.diff-pulo {
+  padding: 3px 12px;
+  color: var(--texto-3);
+  font-family: inherit;
+  font-size: 11.5px;
+  background: var(--superficie-2);
+  border-block: 1px solid var(--borda);
+}

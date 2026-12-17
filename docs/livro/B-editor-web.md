@@ -46,6 +46,12 @@ detalhes e como hospedar.
   `@visualizar` aparecem desenhadas no painel de memória a cada passo, o que
   ajuda muito nos capítulos de estruturas de dados.
 - **Terminal**: o modo interativo, como `gandr repl`.
+- **Histórico local**: no menu de cada aba (ou na paleta, "Histórico local
+  do arquivo"), as versões que o arquivo teve enquanto você editava, uma por
+  minuto de mudança, guardadas no próprio navegador ou no app. Escolher uma
+  versão mostra lado a lado o que mudou até agora, só as mudanças ou o
+  arquivo inteiro; **Restaurar esta versão** volta o arquivo (o texto de antes
+  fica guardado como uma versão e Ctrl+Z desfaz).
 - **Testes**: roda os arquivos `*.teste.gandr` do projeto e mostra a árvore
   arquivo, grupo e teste, com o tempo de cada um. Clicar no nome vai até o
   teste; a seta ao lado roda só aquele teste, grupo ou arquivo, e o resto da
