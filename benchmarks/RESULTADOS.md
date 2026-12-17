@@ -293,6 +293,88 @@ Como funciona, em poucas linhas:
 
 Nada da biblioteca escrita em Gandr mudou de lugar nesta etapa.
 
+## Máquina de registradores, valores compactos e Java (17/12/2026)
+
+Duas mudanças na máquina, com saída, rastro e contadores iguais aos de
+antes (os testes de conformidade e de rastro passam sem alteração):
+
+- **Registradores:** os laços que só escrevem números em variáveis locais
+  viram um bloco de instruções que lê e escreve direto nos registradores,
+  sem passar pela pilha. O caminho rápido só corre enquanto não chega o
+  próximo evento (limite, observador, ponto de parada), então os contadores
+  de passos continuam exatos.
+- **Valores compactos:** o valor da máquina caiu de 24 para 16 bytes. Texto
+  e tupla guardam o tamanho junto com a contagem, num ponteiro só (`Txt` em
+  `gandr_bytecode/src/txt.rs` e `Fina` em `gandr_vm/src/fina.rs`); intervalo
+  e valor nativo ficam numa caixa. Pilha, vetores e tuplas copiam um terço a
+  menos de memória.
+
+`benchmarks/comparacao/java/` tem os 11 programas em Java, e o
+`comparar.py` mostra a coluna do Java quando acha `java` e `javac`. O tempo
+do Java inclui subir a JVM (o `javac` roda uma vez antes). Mesma máquina
+das outras medições, OpenJDK 21, Python 3.13, menor tempo de 5 rodadas, em
+ms:
+
+| programa | Gandr antes | Gandr agora | Python | Java |
+|---|---:|---:|---:|---:|
+| coletor | 744 | 678 | 315 | 125 |
+| dicionarios | 853 | 828 | 513 | 230 |
+| estruturas | 2059 | 1474 | 641 | 150 |
+| fibonacci | 18 | 14 | 134 | 48 |
+| funcoes | 327 | 258 | 220 | 153 |
+| laco_enquanto | 24 | 27 | 890 | 57 |
+| laco_numerico | 26 | 38 | 1032 | 56 |
+| ordenacao | 368 | 350 | 608 | 137 |
+| poo_campos | 255 | 237 | 202 | 50 |
+| poo_metodos | 181 | 165 | 204 | 64 |
+| textos | 252 | 229 | 147 | 340 |
+
+"Antes" é a main de 16/12, depois dos núcleos. Os laços curtos (25 a 40 ms)
+variam alguns ms entre rodadas; o tempo deles é quase todo abrir e
+compilar o programa.
+
+O Gandr ganha do Java em `fibonacci`, nos dois laços e em `textos`, e do
+Python em 6 dos 11. Onde perde, o tempo vai para as coleções e os objetos
+fora do código nativo:
+
+- `estruturas` usa `removerPrimeiro` num vetor, que copia o vetor inteiro a
+  cada chamada (custo O(n), mantido de propósito porque é o que o livro
+  ensina). Os valores compactos tiraram 28% do tempo, mas a cópia continua.
+- `coletor`, `dicionarios`, `poo_campos` e `poo_metodos` alocam objetos e
+  dicionários com `Rc` e contagem a cada acesso; o Java tem coletor por
+  geração e compilação de métodos em tempo de execução.
+
+O C# não foi medido: não há `dotnet` na máquina da medição.
+
+### No app
+
+O app de computador manda o limite de passos como `SEM_LIMITE`
+(`web/ui/src/controle.ts`). Agora `gandr_web::preparar_execucao` trata
+qualquer limite a partir de 2^52 como sem limite e liga o código nativo, e o
+app usa todos os núcleos, com a mesma caixa fechada de arquivos e
+processos (teste `no_app_os_nucleos_tambem_ficam_com_a_caixa_fechada`).
+Tempo de `executar_interativo`, em ms:
+
+| programa | antes | agora |
+|---|---:|---:|
+| fibonacci | 280 | 10 |
+| laco_enquanto | 716 | 21 |
+| laco_numerico | 548 | 29 |
+| ordenacao | 768 | 552 |
+| poo_metodos | 307 | 170 |
+| dicionarios | 939 | 773 |
+
+Os programas de `benchmarks/_paralelo/` no app, com saída igual:
+
+| programa | 1 núcleo | 4 núcleos |
+|---|---:|---:|
+| `laco` | 800 | 309 |
+| `tarefas` | 775 | 331 |
+| `busca` | 8623 | 3006 |
+
+No editor web os núcleos ainda não entram: o WebAssembly precisa de Web
+Workers e de uma página isolada para dividir a memória entre eles.
+
 ## Histórico da máquina virtual
 
 Medido com `gandr medir-desempenho --rodadas 5` (compilação em modo
