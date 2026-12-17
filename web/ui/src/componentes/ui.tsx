@@ -2,7 +2,8 @@
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import * as Menu from '@radix-ui/react-dropdown-menu';
-import { Check, ChevronRight } from 'lucide-react';
+import * as Select from '@radix-ui/react-select';
+import { Check, ChevronDown, ChevronRight } from 'lucide-react';
 
 type Variante = 'primario' | 'secundario' | 'fantasma' | 'perigo';
 
@@ -124,3 +125,32 @@ export function MenuSub({ rotulo, icone, children }: { rotulo: string; icone?: R
 
 export const MenuSeparador = () => <Menu.Separator className="menu-sep" />;
 export const MenuRotulo = ({ children }: { children: ReactNode }) => <Menu.Label className="menu-rotulo">{children}</Menu.Label>;
+
+export interface OpcaoEscolha { valor: string; rotulo: string; pilha?: string; nota?: string }
+
+/** Lista de escolha curta (Radix Select): nas preferências e no balão da IA. */
+export function Escolha({ id, rotulo, valor, opcoes, aoMudar, aoAbrir, compacta, desligada, vazio }: {
+  id: string; rotulo: string; valor: string; opcoes: OpcaoEscolha[]; aoMudar: (v: string) => void; aoAbrir?: () => void; compacta?: boolean; desligada?: boolean; vazio?: string;
+}) {
+  return (
+    <Select.Root value={valor || undefined} onValueChange={aoMudar} disabled={desligada} onOpenChange={(aberta) => { if (aberta) aoAbrir?.(); }}>
+      <Select.Trigger className={compacta ? 'seletor seletor-compacto' : 'seletor'} id={id} aria-label={rotulo}>
+        <Select.Value placeholder={vazio} />
+        <Select.Icon className="seletor-seta"><ChevronDown size={compacta ? 12 : 14} /></Select.Icon>
+      </Select.Trigger>
+      <Select.Portal>
+        <Select.Content className="menu menu-select" position="popper" sideOffset={6}>
+          <Select.Viewport>
+            {opcoes.map((o) => (
+              <Select.Item key={o.valor} value={o.valor} className="menu-item">
+                <span className="menu-icone"><Select.ItemIndicator><Check size={14} /></Select.ItemIndicator></span>
+                <Select.ItemText><span style={o.pilha ? { fontFamily: o.pilha } : undefined}>{o.rotulo}</span></Select.ItemText>
+                {o.nota && <span className="menu-nota">{o.nota}</span>}
+              </Select.Item>
+            ))}
+          </Select.Viewport>
+        </Select.Content>
+      </Select.Portal>
+    </Select.Root>
+  );
+}

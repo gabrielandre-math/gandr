@@ -77,6 +77,8 @@ export interface Preferencias {
   /** Endereço escrito pelo aluno (vazio: o padrão do provedor). */
   iaEndereco: string;
   iaModelo: string;
+  /** Esforço de raciocínio do modelo ('' fica com o padrão dele). */
+  iaEsforco: string;
   iaNivel: NivelIa;
   /** Provedores e destinos cujo aviso de envio o aluno já aceitou ("anthropic api.anthropic.com"). */
   iaAvisados: string[];
@@ -124,6 +126,8 @@ export interface RespostaIa {
   lugar: 'Problemas' | 'Exercicio' | 'Editor';
   estado: 'pensando' | 'pronto' | 'erro';
   texto: string;
+  /** No erro: o que falta se resolve em Preferências (o balão mostra o botão que abre a parte da IA). */
+  acao?: 'preferencias';
   /** Quem respondeu, para o rodapé da resposta ("Ollama, qwen2.5-coder:7b"). */
   origem: string;
   nivel: NivelIa;
@@ -349,7 +353,7 @@ export type Dialogo =
   | { tipo: 'projetos' }
   | { tipo: 'compartilhar' }
   | { tipo: 'traducao' }
-  | { tipo: 'preferencias' }
+  | { tipo: 'preferencias'; secao?: string }
   | { tipo: 'aluno' }
   | null;
 
@@ -449,7 +453,7 @@ export interface Estado {
   /** Modo prova: a IA não existe até o app fechar (ou a aba recarregar, no navegador). */
   iaProva: boolean;
   /** Os modelos que o provedor listou (Preferências). */
-  iaModelos: { provedor: string; lista: string[]; erro: string; buscando: boolean };
+  iaModelos: { provedor: string; lista: string[]; sugerido: string; erro: string; buscando: boolean };
   iaContas: ContasIa;
 }
 
@@ -479,6 +483,7 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   iaProvedor: 'ollama', // local por padrão: nada sai do computador
   iaEndereco: '',
   iaModelo: '',
+  iaEsforco: '',
   iaNivel: 'medio',
   iaAvisados: [],
   trechos: [
@@ -564,7 +569,7 @@ export const useEstado = create<Estado>(() => ({
   iaResposta: null,
   flutuante: null,
   iaProva: false,
-  iaModelos: { provedor: '', lista: [], erro: '', buscando: false },
+  iaModelos: { provedor: '', lista: [], sugerido: '', erro: '', buscando: false },
   iaContas: { chatgpt: null, claude: null, entrando: false, nota: '' },
 }));
 

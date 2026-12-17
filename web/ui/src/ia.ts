@@ -8,7 +8,7 @@
 
 import { invoke } from '@tauri-apps/api/core';
 import { NATIVO } from './nativo';
-import { definir, ler, type ContasIa, type NivelIa, type ProvedorIa, type RespostaIa } from './estado';
+import { definir, ler, type ContasIa, type NivelIa, type Preferencias, type ProvedorIa, type RespostaIa } from './estado';
 
 type ChamarNucleo = (op: string, ...args: unknown[]) => Promise<any>;
 let nucleo: ChamarNucleo | null = null;
@@ -151,7 +151,7 @@ export async function sairChatGpt() {
   } catch (e) {
     contas({ nota: String(e) });
   }
-  definir({ iaModelos: { provedor: '', lista: [], erro: '', buscando: false } });
+  definir({ iaModelos: { provedor: '', lista: [], sugerido: '', erro: '', buscando: false } });
   await lerContaChatGpt();
 }
 
@@ -225,7 +225,7 @@ let seq = 0;
 
 function pedidoBase(tipo: RespostaIa['tipo'], extra: Record<string, unknown>) {
   const p = ler().preferencias;
-  return { tipo, nivel: nivelIa(), provedor: p.iaProvedor, endereco: p.iaEndereco, modelo: p.iaModelo, insistir: false, ...extra };
+  return { tipo, nivel: nivelIa(), provedor: p.iaProvedor, endereco: p.iaEndereco, modelo: p.iaModelo, esforco: esforcoAtual(), insistir: false, ...extra };
 }
 
 /** Pede ao provedor e devolve o texto, ou lança `{erro}`. */
@@ -283,10 +283,14 @@ let mudarAvisados: (lista: string[]) => void = () => {};
 let confirmarComTela: (titulo: string, texto: string, botao: string, perigo?: boolean) => Promise<boolean> = async () => false;
 
 /** O controle passa como guardar as preferências e como pedir confirmação. */
-export function ligarTelaDaIa(o: { mudarAvisados: (lista: string[]) => void; confirmar: typeof confirmarComTela }) {
+export function ligarTelaDaIa(o: { mudarAvisados: (lista: string[]) => void; confirmar: typeof confirmarComTela; mudarPreferencias?: (m: Partial<Preferencias>) => void }) {
   mudarAvisados = o.mudarAvisados;
   confirmarComTela = o.confirmar;
+  if (o.mudarPreferencias) guardarPreferencias = o.mudarPreferencias;
 }
+
+/** O último pedido, para pedir de novo depois de trocar o modelo ou o esforço. */
+let ultimo: { tipo: RespostaIa['tipo']; titulo: string; lugar: RespostaIa['lugar']; contexto: Record<string, unknown> } | null = null;
 
 /**
  * Faz um dos três pedidos e mostra a resposta no painel `lugar`. `contexto`
@@ -294,13 +298,27 @@ export function ligarTelaDaIa(o: { mudarAvisados: (lista: string[]) => void; con
  */
 export async function pedirAjuda(tipo: RespostaIa['tipo'], titulo: string, lugar: RespostaIa['lugar'], contexto: Record<string, unknown>) {
   if (!iaDisponivel()) return;
+  ultimo = { tipo, titulo, lugar, contexto };
   const p = provedorAtual()!;
+  if (!ler().preferencias.iaModelo.trim()) {
+    // sem modelo escolhido: o do provedor conectado, sem mandar a pessoa a Preferências
+    definir({ iaResposta: { tipo, titulo, lugar, estado: 'pensando', texto: '', origem: p.nome, nivel: nivelIa(), id: ++seq } });
+    if (!(await garantirModelo())) {
+      const motivo = ler().iaModelos.erro;
+      definir({
+        iaResposta: {
+          tipo, titulo, lugar, estado: 'erro', acao: 'preferencias', origem: p.nome, nivel: nivelIa(), id: ++seq,
+          texto: motivo ? `Não consegui a lista de modelos do ${p.nome}: ${motivo}` : `O ${p.nome} não listou nenhum modelo. Escolha um em Preferências.`,
+        },
+      });
+      return;
+    }
+  }
   const pref = ler().preferencias;
-  if (!pref.iaModelo.trim()) {
-    definir({ iaResposta: { tipo, titulo, lugar, estado: 'erro', texto: 'Escolha o modelo em Preferências, na parte Ajuda da IA.', origem: p.nome, nivel: nivelIa(), id: ++seq } });
+  if (!(await avisarDestino(confirmarComTela))) {
+    if (ler().iaResposta?.estado === 'pensando') definir({ iaResposta: null });
     return;
   }
-  if (!(await avisarDestino(confirmarComTela))) return;
   const id = ++seq;
   const origem = `${p.nome}, ${pref.iaModelo.trim()}`;
   definir({ iaResposta: { tipo, titulo, lugar, estado: 'pensando', texto: '', origem, nivel: nivelIa(), id } });
@@ -308,13 +326,95 @@ export async function pedirAjuda(tipo: RespostaIa['tipo'], titulo: string, lugar
     const texto = await pedir(pedidoBase(tipo, contexto));
     if (ler().iaResposta?.id === id) definir({ iaResposta: { ...ler().iaResposta!, estado: 'pronto', texto } });
   } catch (e) {
-    const msg = (e as ErroIa)?.erro?.mensagem || (e as Error)?.message || String(e);
-    if (ler().iaResposta?.id === id) definir({ iaResposta: { ...ler().iaResposta!, estado: 'erro', texto: msg } });
+    const erro = (e as ErroIa)?.erro;
+    const msg = erro?.mensagem || (e as Error)?.message || String(e);
+    const acao = erro && /chave|modelo|conta|entrar|login|endereco|sem_provedor/.test(`${erro.codigo} ${msg}`.toLowerCase()) ? 'preferencias' as const : undefined;
+    if (ler().iaResposta?.id === id) definir({ iaResposta: { ...ler().iaResposta!, estado: 'erro', texto: msg, acao } });
   }
+}
+
+/** Pede de novo o último pedido (depois de trocar o modelo ou o esforço no balão). */
+export async function refazerPedido() {
+  if (ultimo) await pedirAjuda(ultimo.tipo, ultimo.titulo, ultimo.lugar, ultimo.contexto);
 }
 
 export function fecharResposta() {
   definir({ iaResposta: null });
+}
+
+/** Abre Preferências já na parte Ajuda da IA. */
+export function abrirPreferenciasDaIa() {
+  definir({ dialogo: { tipo: 'preferencias', secao: 'secaoIa' } });
+}
+
+/** O provedor escolhido está pronto para listar modelos (chave guardada, conta conectada, endereço). */
+export function provedorPronto(s = ler()) {
+  const p = s.iaProvedores.find((x) => x.id === s.preferencias.iaProvedor);
+  if (!p) return false;
+  if (p.id === 'chatgpt') return !!s.iaContas.chatgpt?.conectado;
+  if (p.id === 'claude-plano') return !!s.iaContas.claude?.pronto;
+  if (p.id === 'compativel') return !!s.preferencias.iaEndereco.trim();
+  if (p.chave) return !!s.iaFinais[p.id];
+  return true;
+}
+
+/**
+ * Garante um modelo escolhido: busca a lista do provedor e fica com o
+ * sugerido (o mesmo que o núcleo marca como padrão). Devolve se há modelo.
+ */
+export async function garantirModelo(): Promise<boolean> {
+  if (ler().preferencias.iaModelo.trim()) return true;
+  const sugerido = await buscarModelos();
+  const escolhido = sugerido || ler().iaModelos.lista[0];
+  if (escolhido && !ler().preferencias.iaModelo.trim()) mudarModelo(escolhido);
+  return !!ler().preferencias.iaModelo.trim();
+}
+
+/** As opções de modelo: a lista do provedor, com o recomendado marcado, e o modelo digitado à mão. */
+export function opcoesDeModelo(lista: string[], sugerido: string, atual: string) {
+  const opcoes: { valor: string; rotulo: string; nota?: string }[] = lista.map((m) => ({ valor: m, rotulo: m, nota: m === sugerido ? 'recomendado' : undefined }));
+  if (atual && !lista.includes(atual)) opcoes.unshift({ valor: atual, rotulo: atual, nota: lista.length ? 'digitado' : undefined });
+  return opcoes;
+}
+
+export const ROTULO_ESFORCO: Record<string, string> = { desligado: 'Sem pensar antes', baixo: 'Baixo', medio: 'Médio', alto: 'Alto' };
+
+/**
+ * Os esforços que o modelo aceita e o padrão, ou null. A mesma regra de
+ * `esforcos` no núcleo (crates/gandr_cli/src/ia.rs), que só manda o campo
+ * quando o modelo aceita.
+ */
+export function esforcosDoModelo(provedor: string, modelo: string): { opcoes: string[]; padrao: string } | null {
+  const m = modelo.trim().toLowerCase();
+  if (provedor === 'chatgpt' || provedor === 'openai') {
+    const raciocina = (m.startsWith('gpt-5') && !m.includes('chat')) || ['o1', 'o3', 'o4'].some((o) => m === o || m.startsWith(`${o}-`));
+    return raciocina ? { opcoes: ['baixo', 'medio', 'alto'], padrao: 'medio' } : null;
+  }
+  if (provedor === 'anthropic') {
+    const antigo = ['claude-2', 'claude-instant', 'claude-3-5', 'claude-3-opus', 'claude-3-sonnet', 'claude-3-haiku'].some((a) => m.startsWith(a));
+    return m.startsWith('claude-') && !antigo ? { opcoes: ['desligado', 'baixo', 'medio', 'alto'], padrao: 'desligado' } : null;
+  }
+  return null;
+}
+
+/** O esforço que vale para o modelo escolhido ('' quando ele não tem esse ajuste). */
+export function esforcoAtual(s = ler()) {
+  const e = esforcosDoModelo(s.preferencias.iaProvedor, s.preferencias.iaModelo);
+  if (!e) return '';
+  return e.opcoes.includes(s.preferencias.iaEsforco) ? s.preferencias.iaEsforco : e.padrao;
+}
+
+let guardarPreferencias: (mudanca: Partial<Preferencias>) => void = (m) => definir({ preferencias: { ...ler().preferencias, ...m } });
+
+/** Troca o modelo; o esforço volta ao padrão quando o novo modelo não aceita o que estava. */
+export function mudarModelo(modelo: string) {
+  const s = ler();
+  const e = esforcosDoModelo(s.preferencias.iaProvedor, modelo);
+  guardarPreferencias({ iaModelo: modelo, iaEsforco: e && e.opcoes.includes(s.preferencias.iaEsforco) ? s.preferencias.iaEsforco : '' });
+}
+
+export function mudarEsforco(esforco: string) {
+  guardarPreferencias({ iaEsforco: esforco });
 }
 
 /** Busca os modelos do provedor escolhido (Preferências). */
@@ -322,7 +422,7 @@ export async function buscarModelos() {
   const p = provedorAtual();
   if (!p || !nucleo || ler().iaProva) return;
   const endereco = ler().preferencias.iaEndereco;
-  definir({ iaModelos: { provedor: p.id, lista: [], erro: '', buscando: true } });
+  definir({ iaModelos: { provedor: p.id, lista: [], sugerido: '', erro: '', buscando: true } });
   try {
     let r: { modelos?: string[]; sugerido?: string | null } & ErroIa;
     if (NATIVO) r = JSON.parse(await invoke<string>('ia_modelos', { provedor: p.id, endereco }));
@@ -334,11 +434,11 @@ export async function buscarModelos() {
     }
     if (r.erro) throw r;
     const lista = r.modelos || [];
-    definir({ iaModelos: { provedor: p.id, lista, erro: lista.length ? '' : 'O provedor não listou nenhum modelo de conversa.', buscando: false } });
+    definir({ iaModelos: { provedor: p.id, lista, sugerido: r.sugerido || '', erro: lista.length ? '' : 'O provedor não listou nenhum modelo de conversa.', buscando: false } });
     return r.sugerido || null;
   } catch (e) {
     const msg = (e as ErroIa)?.erro?.mensagem || (e as Error)?.message || String(e);
-    definir({ iaModelos: { provedor: p.id, lista: [], erro: msg, buscando: false } });
+    definir({ iaModelos: { provedor: p.id, lista: [], sugerido: '', erro: msg, buscando: false } });
     return null;
   }
 }
