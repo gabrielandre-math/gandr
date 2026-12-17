@@ -1,5 +1,5 @@
-// O painel do professor: a turma, onde ela trava, o banco de exercícios e as
-// provas. Abre pela página da turma (`painel.html?turma=ID`) com a sessão da
+// O painel do professor: a turma, as notas, as atividades, os alunos, onde a
+// turma trava, o banco de exercícios e as provas. Abre pela página da turma (`painel.html?turma=ID`) com a sessão da
 // conta, ou no app de computador ligado ao servidor pela chave do app.
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
@@ -10,10 +10,15 @@ import { AbaTurma } from './Turma';
 import { AbaTravas } from './Travas';
 import { AbaExercicios } from './Exercicios';
 import { AbaProvas } from './Provas';
+import { AbaNotas } from './Notas';
+import { AbaAlunos, AbaAtividades } from './Gestao';
 
-type Aba = 'turma' | 'travas' | 'exercicios' | 'provas';
+type Aba = 'turma' | 'notas' | 'atividades' | 'alunos' | 'travas' | 'exercicios' | 'provas';
 const ABAS: { id: Aba; rotulo: string }[] = [
   { id: 'turma', rotulo: 'Turma' },
+  { id: 'notas', rotulo: 'Notas' },
+  { id: 'atividades', rotulo: 'Atividades' },
+  { id: 'alunos', rotulo: 'Alunos' },
   { id: 'travas', rotulo: 'Onde trava' },
   { id: 'exercicios', rotulo: 'Exercícios' },
   { id: 'provas', rotulo: 'Provas' },
@@ -186,6 +191,9 @@ function Conectado({ sair }: { sair?: () => void }) {
             <AnimatePresence mode="wait">
               <motion.div key={aba} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.18 }}>
                 {aba === 'turma' && <AbaTurma inicio={i} />}
+                {aba === 'notas' && <AbaNotas inicio={i} />}
+                {aba === 'atividades' && <AbaAtividades />}
+                {aba === 'alunos' && <AbaAlunos />}
                 {aba === 'travas' && <AbaTravas inicio={i} />}
                 {aba === 'exercicios' && <AbaExercicios inicio={i} recarregar={inicio.recarregar} />}
                 {aba === 'provas' && <AbaProvas inicio={i} recarregar={inicio.recarregar} />}
