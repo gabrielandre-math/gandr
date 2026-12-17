@@ -9,6 +9,7 @@ import * as c from '../controle';
 import { Botao } from '../componentes/ui';
 import { LinhaDoTempo } from '../componentes/LinhaDoTempo';
 import { Estruturas } from './Estruturas';
+import { Observacao } from './Observacao';
 import { Vazio } from './comum';
 
 type Valor = any;
@@ -312,6 +313,8 @@ export function Memoria() {
           <TriangleAlert size={14} /> {aviso}
         </motion.p>
       )}
+
+      <Observacao />
 
       <div className="desenho-memoria" id="mDesenho" ref={area} onMouseOver={(e) => sobre(e, true)} onMouseOut={(e) => sobre(e, false)}>
         <LayoutGroup id="memoria">
