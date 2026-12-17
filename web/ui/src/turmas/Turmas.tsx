@@ -36,25 +36,36 @@ type Tela =
 export function Turmas() {
   const [tela, setTela] = useState<Tela>({ t: 'carregando' });
   useEffect(() => {
-    const link = codigoDoLink();
-    const vencido = (e: unknown) => setTela({ t: 'link-vencido', mensagem: (e as Error).message });
-    const eu = () => conta<Sessao>('GET', 'eu').then((s) => s.conta, () => null);
-    if (link?.tipo === 'senha') {
-      conta<LinkDeSenha>('GET', `senha/link?codigo=${encodeURIComponent(link.codigo)}`).then((l) => setTela({ t: 'senha', codigo: link.codigo, link: l }), vencido);
-    } else if (link?.tipo === 'convite') {
-      Promise.all([conta<Convite>('GET', `convite?codigo=${encodeURIComponent(link.codigo)}`), eu()]).then(
-        ([c, quem]) => setTela({ t: 'convite', codigo: link.codigo, convite: c, eu: quem }),
-        vencido,
-      );
-    } else if (link?.tipo === 'turma') {
-      const codigo = limparCodigo(link.codigo);
-      conta<TurmaDoCodigo>('GET', `turma/codigo?codigo=${encodeURIComponent(codigo)}`).then((info) => setTela({ t: 'codigo', codigo, info }), vencido);
-    } else {
-      conta<Sessao>('GET', 'eu').then(
-        (s) => setTela({ t: 'dentro', conta: s.conta }),
-        () => setTela({ t: 'entrar' }),
-      );
-    }
+    // Lê o link ao abrir a página e também quando só o fragmento muda: colar
+    // o link de senha na aba que já mostra a tela de entrar não recarrega a
+    // página, só troca o #, e sem isso a tela continuaria a mesma.
+    const abrir = (primeira: boolean) => {
+      const link = codigoDoLink();
+      if (!link && !primeira) return;
+      const vencido = (e: unknown) => setTela({ t: 'link-vencido', mensagem: (e as Error).message });
+      const eu = () => conta<Sessao>('GET', 'eu').then((s) => s.conta, () => null);
+      if (link) setTela({ t: 'carregando' });
+      if (link?.tipo === 'senha') {
+        conta<LinkDeSenha>('GET', `senha/link?codigo=${encodeURIComponent(link.codigo)}`).then((l) => setTela({ t: 'senha', codigo: link.codigo, link: l }), vencido);
+      } else if (link?.tipo === 'convite') {
+        Promise.all([conta<Convite>('GET', `convite?codigo=${encodeURIComponent(link.codigo)}`), eu()]).then(
+          ([c, quem]) => setTela({ t: 'convite', codigo: link.codigo, convite: c, eu: quem }),
+          vencido,
+        );
+      } else if (link?.tipo === 'turma') {
+        const codigo = limparCodigo(link.codigo);
+        conta<TurmaDoCodigo>('GET', `turma/codigo?codigo=${encodeURIComponent(codigo)}`).then((info) => setTela({ t: 'codigo', codigo, info }), vencido);
+      } else {
+        conta<Sessao>('GET', 'eu').then(
+          (s) => setTela({ t: 'dentro', conta: s.conta }),
+          () => setTela({ t: 'entrar' }),
+        );
+      }
+    };
+    abrir(true);
+    const mudou = () => abrir(false);
+    window.addEventListener('hashchange', mudou);
+    return () => window.removeEventListener('hashchange', mudou);
   }, []);
   const entrou = (s: Sessao, turma?: string) => setTela({ t: 'dentro', conta: s.conta, turma });
   return (
