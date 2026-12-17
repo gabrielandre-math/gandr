@@ -3,8 +3,8 @@
 //! Estruturas com ciclos (lista circular, grafos) não travam: cada nó é
 //! visitado uma vez e o tamanho desenhado tem limite.
 
+use crate::Txt;
 use std::collections::HashMap;
-use std::rc::Rc;
 
 use gandr_diagnosticos::sem_acentos;
 use gandr_diagnosticos::visualizar::Visualizar;
@@ -143,7 +143,7 @@ pub fn desenho_do_objeto(r: &Retrato, id: u64) -> Option<Desenho> {
 struct Ctx<'a> {
     montao: HashMap<u64, &'a Caixa>,
     formas: HashMap<&'a str, &'a Visualizar>,
-    legenda: Vec<Rc<str>>,
+    legenda: Vec<Txt>,
     /// Valores destacados (vetores já abertos), com o índice do rótulo.
     destaques: Vec<(usize, Visto)>,
 }

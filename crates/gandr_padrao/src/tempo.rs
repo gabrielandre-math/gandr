@@ -411,7 +411,7 @@ fn somar_ms(d: DataV, ms: i64) -> Resultado<Valor> {
     Ok(valor(DataV { ms, ..d }))
 }
 
-fn cronometro(a: &[Valor]) -> Resultado<std::rc::Rc<dyn gandr_vm::ValorNativo>> {
+fn cronometro(a: &[Valor]) -> Resultado<std::rc::Rc<Box<dyn gandr_vm::ValorNativo>>> {
     crate::nativos::nativo::<CronometroV>(a, 0, "um cronômetro")
 }
 

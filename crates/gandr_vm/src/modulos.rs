@@ -6,25 +6,26 @@
 //! objeto devolvido.
 
 use crate::poo::classe_vazia;
+use crate::Txt;
 use crate::{Closure, ErroExec, Proto, Resultado, Valor, Vm};
 use std::rc::Rc;
 
 /// Um módulo que pode ser pedido por `importar("nome")`.
 pub struct ModuloDinamico {
     /// Nome mostrado ao exibir o objeto do módulo.
-    pub nome: Rc<str>,
+    pub nome: Txt,
     /// Código do topo do arquivo, ainda não executado. `None` quando ele
     /// já rodou (por um import estático ou por uma importação anterior).
     pub inicio: Option<Rc<Proto>>,
     /// Nome exportado e a global que guarda o valor.
-    pub exportados: Vec<(Rc<str>, u32)>,
+    pub exportados: Vec<(Txt, u32)>,
     /// O objeto do módulo, criado na primeira importação.
     pub valor: Option<Valor>,
 }
 
 impl Vm {
     /// Deixa um módulo disponível para `importar("nome")`.
-    pub fn registrar_modulo(&mut self, chave: Rc<str>, m: ModuloDinamico) {
+    pub fn registrar_modulo(&mut self, chave: Txt, m: ModuloDinamico) {
         self.modulos_dinamicos.insert(chave, m);
     }
 
@@ -50,7 +51,7 @@ impl Vm {
         }
         let m = &self.modulos_dinamicos[chave];
         let nome = m.nome.clone();
-        let campos: Vec<Rc<str>> = m.exportados.iter().map(|(n, _)| n.clone()).collect();
+        let campos: Vec<Txt> = m.exportados.iter().map(|(n, _)| n.clone()).collect();
         let valores: Vec<Valor> = m
             .exportados
             .iter()

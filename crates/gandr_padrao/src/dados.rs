@@ -241,9 +241,10 @@ pub(crate) fn valores_de(v: &Valor) -> Option<Vec<Valor>> {
     match v {
         Valor::Vetor(x) => Some(x.borrow().clone()),
         Valor::Tupla(t) => Some(t.to_vec()),
-        Valor::Intervalo(a, b, inclusivo) => {
-            let fim = if *inclusivo { b.saturating_add(1) } else { *b };
-            (fim.saturating_sub(*a) <= 10_000_000).then(|| (*a..fim).map(Valor::Inteiro).collect())
+        Valor::Intervalo(f) => {
+            let (a, b, inclusivo) = **f;
+            let fim = if inclusivo { b.saturating_add(1) } else { b };
+            (fim.saturating_sub(a) <= 10_000_000).then(|| (a..fim).map(Valor::Inteiro).collect())
         }
         v => como::<SerieV>(v).map(|s| s.vals.clone()),
     }
@@ -887,7 +888,7 @@ impl ValorNativo for TabelaV {
 }
 
 pub(crate) fn valor_tabela(t: Tab) -> Valor {
-    Valor::Nativo(Rc::new(TabelaV(RefCell::new(t))))
+    Valor::nativo(TabelaV(RefCell::new(t)))
 }
 
 /// Os valores de uma coluna nova: vetor ou série do tamanho certo, ou um
@@ -952,10 +953,10 @@ fn posicao_serie(s: &SerieV, i: i64) -> Resultado<usize> {
 }
 
 pub(crate) fn valor_serie(nome: &str, vals: Vec<Valor>) -> Valor {
-    Valor::Nativo(Rc::new(SerieV {
+    Valor::nativo(SerieV {
         nome: nome.to_string(),
         vals: normalizar(vals),
-    }))
+    })
 }
 
 #[derive(Debug)]
@@ -1535,7 +1536,7 @@ fn metodo_tabela(nome: &str) -> Option<FnNativa> {
         },
         "agrupar" => |_, a| {
             let nomes = nomes_de(arg(a, 1))?.unwrap_or_default();
-            com_tab(a, |t| agrupar(t, nomes)).map(|g| Valor::Nativo(Rc::new(g)))
+            com_tab(a, |t| agrupar(t, nomes)).map(Valor::nativo)
         },
         "juntar" => |_, a| {
             let outra = com::<TabelaV, _>(a, 1, "tabela", |o| Ok(o.0.borrow().clone()))?;
@@ -1900,7 +1901,7 @@ fn com_grupo<R>(a: &[Valor], f: impl FnOnce(&AgrupamentoV) -> Resultado<R>) -> R
     com::<AgrupamentoV, _>(a, 0, "agrupamento", f)
 }
 
-fn nativo_grupo(a: &[Valor]) -> Resultado<Rc<dyn ValorNativo>> {
+fn nativo_grupo(a: &[Valor]) -> Resultado<Rc<Box<dyn ValorNativo>>> {
     crate::nativos::nativo::<AgrupamentoV>(a, 0, "agrupamento")
 }
 

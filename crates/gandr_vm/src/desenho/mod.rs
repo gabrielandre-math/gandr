@@ -18,6 +18,7 @@ mod disposicao;
 mod extrair;
 pub mod texto;
 
+use crate::Txt;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -262,7 +263,7 @@ pub struct Desenho {
     pub inferida: bool,
     pub corpo: Corpo,
     /// Rótulos de destaque, na ordem das marcas e cores.
-    pub legenda: Vec<Rc<str>>,
+    pub legenda: Vec<Txt>,
 }
 
 /// Os lugares ocupados de uma fila circular com `capacidade` lugares.
@@ -367,7 +368,7 @@ impl Desenho {
 
 /// Guarda em `lista` a forma de `@visualizar` da classe (ou de uma mãe), se
 /// ainda não estiver lá.
-pub(crate) fn anotar_forma(classe: &Rc<ClasseRt>, lista: &mut Vec<(Rc<str>, Rc<Visualizar>)>) {
+pub(crate) fn anotar_forma(classe: &Rc<ClasseRt>, lista: &mut Vec<(Txt, Rc<Visualizar>)>) {
     if lista.iter().any(|(n, _)| *n == classe.nome) {
         return;
     }
@@ -419,15 +420,15 @@ impl Vm {
         if !desenhavel(&valor) {
             return Err(erro_nao_desenhavel(&valor));
         }
-        let mut extras: Vec<(Rc<str>, Valor)> = Vec::new();
+        let mut extras: Vec<(Txt, Valor)> = Vec::new();
         if let Valor::Objeto(o) = &valor {
             if let Some(f) = o.classe.metodos.get("destaques").cloned() {
                 let r = self.chamar(&f, std::slice::from_ref(&valor))?;
                 if let Valor::Dicionario(d) = desembrulhar(&r) {
                     for (k, v) in d.borrow().entradas.iter() {
-                        let rotulo: Rc<str> = match k {
+                        let rotulo: Txt = match k {
                             Valor::Texto(t) => t.clone(),
-                            outro => Rc::from(outro.exibir(&self.nomes_nativas)),
+                            outro => Txt::from(outro.exibir(&self.nomes_nativas)),
                         };
                         extras.push((rotulo, v.clone()));
                     }
@@ -483,9 +484,9 @@ impl Vm {
             let d = self.chamar(&f, std::slice::from_ref(&e))?;
             if let Valor::Dicionario(d) = desembrulhar(&d) {
                 for (k, v) in d.borrow().entradas.iter() {
-                    let rotulo: Rc<str> = match k {
+                    let rotulo: Txt = match k {
                         Valor::Texto(t) => t.clone(),
-                        outro => Rc::from(outro.exibir(&self.nomes_nativas)),
+                        outro => Txt::from(outro.exibir(&self.nomes_nativas)),
                     };
                     r.destaques
                         .push((id, rotulo, self.visto_sem_seguir(v, numeracao)));
@@ -535,7 +536,7 @@ impl Vm {
 
     /// Guarda um destaque para o próximo desenho de `estrutura`
     /// (`destacar(estrutura, rótulo, valor)`); valor nulo apaga o rótulo.
-    pub fn destacar(&mut self, estrutura: Valor, rotulo: Rc<str>, valor: Valor) {
+    pub fn destacar(&mut self, estrutura: Valor, rotulo: Txt, valor: Valor) {
         let alvo = endereco_de(&desembrulhar(&estrutura));
         self.destaques
             .retain(|(e, r, _)| !(endereco_de(&desembrulhar(e)) == alvo && *r == rotulo));

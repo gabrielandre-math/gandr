@@ -1224,7 +1224,7 @@ fn servir_http(vm: &mut Vm, a: &[Valor]) -> Resultado<Valor> {
         None => None,
         Some(_) => Some(int(a, 2)?.max(0)),
     };
-    let proprio: Option<Rc<dyn ValorNativo>> = match arg(a, 0) {
+    let proprio: Option<Rc<Box<dyn ValorNativo>>> = match arg(a, 0) {
         Some(Valor::Inteiro(p)) => {
             let porta = porta_de(*p)?;
             let endereco = match arg(a, 3) {
@@ -1233,11 +1233,11 @@ fn servir_http(vm: &mut Vm, a: &[Valor]) -> Resultado<Valor> {
             };
             let srv = vm.ambiente.ouvir_tcp(&endereco, porta)?;
             let porta = srv.porta();
-            Some(Rc::new(ServidorV(RefCell::new(Some(srv)), porta)))
+            Some(Rc::new(Box::new(ServidorV(RefCell::new(Some(srv)), porta))))
         }
         _ => None,
     };
-    let servidor: Rc<dyn ValorNativo> = match proprio {
+    let servidor: Rc<Box<dyn ValorNativo>> = match proprio {
         Some(s) => s,
         None => {
             crate::nativos::nativo::<ServidorV>(a, 0, "uma porta ou um servidor de rede.ouvir")?
