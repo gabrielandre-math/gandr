@@ -37,7 +37,6 @@ pub const OFS_ERRO: i32 = 56;
 pub const OFS_ACESSOS: i32 = 64;
 pub const OFS_TMP: i32 = 72;
 pub const OFS_EVENTOS: i32 = 80;
-pub const OFS_NSOLTOS: i32 = 88;
 
 /// Posição de cada contador no [`Ctx`](crate::Ctx), na ordem de
 /// [`custo`]: passos, comparações, atribuições, chamadas, acessos.
@@ -502,7 +501,7 @@ impl Gerador<'_, '_> {
     /// Chama uma função compilada. Num laço que não refaz do começo, se ela
     /// desistir, desfaz o que ela somou no `ctx` e sai antes da instrução.
     fn chamar_salvo(&mut self, f: FuncRef, args: &[Value]) -> Value {
-        const OFS: [i32; 8] = [
+        const OFS: [i32; 7] = [
             OFS_PASSOS,
             OFS_COMPARACOES,
             OFS_ATRIBUICOES,
@@ -510,12 +509,20 @@ impl Gerador<'_, '_> {
             OFS_ACESSOS,
             OFS_PROF,
             OFS_EVENTOS,
-            OFS_NSOLTOS,
         ];
         let salvo: Option<Vec<Value>> = self.sai_no_erro.then(|| {
-            OFS.iter()
+            let mut v: Vec<Value> = OFS
+                .iter()
                 .map(|&o| self.b.ins().load(types::I64, self.flags, self.ctx, o))
-                .collect()
+                .collect();
+            let n = self.rust(
+                crate::quantos_soltos as *const () as usize,
+                &[types::I64],
+                Some(types::I64),
+                &[self.ctx],
+            );
+            v.push(n);
+            v
         });
         let inst = self.b.ins().call(f, args);
         let res = self.b.inst_results(inst)[0];
