@@ -136,6 +136,50 @@ escreva(t.graus, t.fahrenheit);
 Um `obter` sem `definir` dá um valor só de leitura, como o `saldoAtual` da
 conta: pode ser lido de fora, mas não atribuído.
 
+### Propriedades automáticas
+
+Quando o acessor só lê e escreve um campo, sem conta nenhuma, o par `obter`
+e `definir` é repetição. A propriedade automática diz o mesmo numa linha,
+como `{ get; private set; }` do C#:
+
+```gandr
+classe Conta {
+    titular: texto { obter; }
+    saldo: real { obter; privado definir; } = 0.0;
+    limite: real { obter; definir; } = 100.0;
+
+    construtor(titular: texto) {
+        isto.titular = titular;
+    }
+
+    depositar(valor: real) {
+        se valor <= 0 {
+            falhar ErroDeValor("depósito precisa ser positivo");
+        }
+        isto.saldo += valor;
+    }
+}
+
+var c = novo Conta("Ana");
+c.depositar(50.0);
+c.limite = 200.0;
+escreva(c.titular, c.saldo, c.limite);
+```
+
+```saida
+Ana 50.0 200.0
+```
+
+- `{ obter; }`: todos leem e ninguém muda depois do construtor (E2008).
+- `{ obter; privado definir; }`: todos leem e só a própria classe muda
+  (E2031 fora dela). `protegido definir` deixa as subclasses mudarem também.
+- `{ obter; definir; }`: todos leem e mudam. Parece um campo público, mas
+  o nome já está pronto para virar acessor com regra sem mudar quem usa.
+
+Na tradução para Java cada propriedade vira um campo privado com
+`getTitular()`, `getSaldo()` e `setSaldo(...)`, com a visibilidade que o
+`definir` pede; em C# vira a propriedade automática `{ get; private set; }`.
+
 ## 15.5 `protegido`
 
 `protegido` fica entre os dois: o membro é visível na classe e nas classes
@@ -343,5 +387,6 @@ Exercícios com correção automática: `exercicios/poo/15_encapsulamento`.
   subclasses; `público` é o padrão.
 - Métodos públicos preservam as invariantes e falham quando alguém tenta
   quebrá-las.
-- `obter` e `definir` criam acessores que se usam como campos.
+- `obter` e `definir` criam acessores que se usam como campos;
+  `saldo: real { obter; privado definir; }` cria a propriedade automática.
 - `registro` cria valores imutáveis com igualdade por valor e `com(...)`.

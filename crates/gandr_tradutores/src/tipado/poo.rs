@@ -60,8 +60,49 @@ fn visibilidade(v: Visibilidade) -> &'static str {
 
 impl<'a> Emissor<'a> {
     pub fn classe(&mut self, c: &'a Classe) {
-        let nome = self.nome_classe(&c.nome.nome);
+        // classe aninhada: declarada pelo nome curto dentro da que a contém
+        let nome = if c.externa.is_some() {
+            nomes::seguro(c.nome_curto(), self.d)
+        } else {
+            self.nome_classe(&c.nome.nome)
+        };
         self.classe_atual.push(c.nome.nome.clone());
+        let antes = self.linhas.len();
+        self.classe_tipo(c, &nome);
+        let aninhadas = self.aninhadas_de(c);
+        if !aninhadas.is_empty() && self.linhas.len() > antes {
+            // as aninhadas entram antes da chave que fecha a classe
+            let fim = self.linhas.pop().unwrap_or_default();
+            self.ind += 1;
+            for a in aninhadas {
+                self.linha("");
+                self.classe(a);
+            }
+            self.ind = self.ind.saturating_sub(1);
+            self.linhas.push(fim);
+        }
+        self.classe_atual.pop();
+    }
+
+    /// As classes declaradas dentro de `c`, na ordem do programa.
+    fn aninhadas_de(&self, c: &Classe) -> Vec<&'a Classe> {
+        let mut v = Vec::new();
+        for i in &self.m.programa.instrucoes {
+            let i = match &i.tipo {
+                InstrK::Exportar(x) => &**x,
+                _ => i,
+            };
+            if let InstrK::Classe(a) = &i.tipo {
+                if a.externa.as_deref() == Some(c.nome.nome.as_str()) {
+                    v.push(&**a);
+                }
+            }
+        }
+        v
+    }
+
+    fn classe_tipo(&mut self, c: &'a Classe, nome: &str) {
+        let nome = nome.to_string();
         match c.tipo {
             TipoClasse::Enumeracao => {
                 if self.enum_com_dados(c) {
@@ -85,7 +126,6 @@ impl<'a> Emissor<'a> {
                 self.linha(format!("// {}", cod.s));
             }
         }
-        self.classe_atual.pop();
     }
 
     fn cabecalho_generico(&self, c: &Classe) -> String {
@@ -158,7 +198,19 @@ impl<'a> Emissor<'a> {
     fn classe_comum(&mut self, c: &'a Classe, nome: &str) {
         let java = self.java();
         let g = self.cabecalho_generico(c);
-        let mods = if c.abstrata {
+        // aninhada: a visibilidade dela; estática: não cria objetos
+        let vis = if c.externa.is_some() && (java || c.visibilidade != Visibilidade::Publico) {
+            format!("{} ", visibilidade(c.visibilidade))
+        } else {
+            String::new()
+        };
+        let mods = if c.estatica {
+            if java {
+                "static final class"
+            } else {
+                "public static class"
+            }
+        } else if c.abstrata {
             if java {
                 "static abstract class"
             } else {
@@ -189,7 +241,16 @@ impl<'a> Emissor<'a> {
         };
         let h = self.heranca(c, nome, &extra);
         let w = self.restricoes_cs(&c.genericos);
+        let mods = if vis.is_empty() {
+            mods.to_string()
+        } else {
+            format!("{vis}{}", mods.trim_start_matches("public "))
+        };
         self.abrir(format!("{mods} {nome}{g}{h}{w}"));
+        if c.estatica && java {
+            self.linha(format!("private {nome}() {{}}"));
+            self.linha("");
+        }
         self.membros(c, nome);
         if ordem {
             self.linha("");
@@ -727,6 +788,16 @@ impl<'a> Emissor<'a> {
                     ""
                 };
                 let n = self.nome_membro(&decl.nome);
+                if let Some(a) = &m.acessores {
+                    let inicial = valor.as_ref().map(|v| match &t {
+                        Tipo::Inteiro | Tipo::Real | Tipo::Logico | Tipo::Caractere => {
+                            self.para(v, &t)
+                        }
+                        _ => self.elemento(v, &t),
+                    });
+                    self.propriedade_automatica_decl(nome, m, &decl.nome, &tj, a, inicial);
+                    return;
+                }
                 match valor {
                     Some(v) => {
                         let s = match &t {
@@ -891,6 +962,57 @@ impl<'a> Emissor<'a> {
                     }
                 }
             }
+        }
+    }
+
+    /// `nome: tipo { obter; privado definir; }`: no Java, o campo privado com
+    /// `getNome()` e `setNome()`; no C#, a propriedade automática do próprio C#.
+    fn propriedade_automatica_decl(
+        &mut self,
+        classe: &str,
+        m: &Membro,
+        campo: &str,
+        tj: &str,
+        a: &Acessores,
+        inicial: Option<String>,
+    ) {
+        let vis = visibilidade(m.visibilidade);
+        let st = if m.estatico { " static" } else { "" };
+        let ini = inicial.map(|s| format!(" = {s}")).unwrap_or_default();
+        if self.java() {
+            let n = self.nome_membro(campo);
+            let fin = if a.definir.is_none() { " final" } else { "" };
+            let dono = if m.estatico {
+                classe.to_string()
+            } else {
+                "this".to_string()
+            };
+            self.linha(format!("private{st}{fin} {tj} {n}{ini};"));
+            self.linha("");
+            let g = self.acessor(campo, false);
+            self.abrir(format!("{vis}{st} {tj} {g}()"));
+            self.linha(format!("return {dono}.{n};"));
+            self.fechar();
+            if let Some(w) = a.definir {
+                let sn = self.acessor(campo, true);
+                self.linha("");
+                self.abrir(format!("{}{st} void {sn}({tj} valor)", visibilidade(w)));
+                self.linha(format!("{dono}.{n} = valor;"));
+                self.fechar();
+            }
+        } else {
+            let p = self.acessor(campo, false);
+            let set = match a.definir {
+                None => String::new(),
+                Some(w) if w == m.visibilidade => " set;".to_string(),
+                Some(w) => format!(" {} set;", visibilidade(w)),
+            };
+            let fim = if ini.is_empty() {
+                String::new()
+            } else {
+                format!("{ini};")
+            };
+            self.linha(format!("{vis}{st} {tj} {p} {{ get;{set} }}{fim}"));
         }
     }
 

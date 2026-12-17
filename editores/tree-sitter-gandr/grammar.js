@@ -867,9 +867,14 @@ module.exports = grammar({
     // ------------------------------------------------------------------
     // Classes e afins
 
+    // `estático classe Util { }`
     declaracao_classe: ($) => seq(
       repeat($.decorador),
-      repeat(choice(alias(P.abstrato(), $.modificador), alias(P.estrangeira(), $.modificador))),
+      repeat(choice(
+        alias(P.abstrato(), $.modificador),
+        alias(P.estatico(), $.modificador),
+        alias(P.estrangeira(), $.modificador),
+      )),
       P.classe(),
       repeat(choice(alias(P.abstrato(), $.modificador), alias('final', $.modificador))),
       field('nome', $._nome),
@@ -952,6 +957,10 @@ module.exports = grammar({
     )),
 
     _membro: ($) => choice(
+      alias($.classe_aninhada, $.declaracao_classe),
+      alias($.interface_aninhada, $.declaracao_interface),
+      alias($.registro_aninhado, $.declaracao_registro),
+      alias($.enumeracao_aninhada, $.declaracao_enumeracao),
       $.campo,
       $.metodo,
       $.construtor,
@@ -969,6 +978,44 @@ module.exports = grammar({
     visibilidade: ($) => choice(P.publico(), P.privado(), P.protegido()),
 
     modificador: ($) => choice(P.estatico(), P.abstrato(), 'final', P.padrao()),
+
+    // dentro de outra classe: `privado classe No { }`, `público enumeração Cor { }`
+    classe_aninhada: ($) => seq(
+      optional($._modificadores),
+      P.classe(),
+      repeat(choice(alias(P.abstrato(), $.modificador), alias('final', $.modificador))),
+      field('nome', $._nome),
+      optional(field('genericos', $.parametros_genericos)),
+      repeat($._clausula_classe),
+      field('corpo', $.corpo_classe),
+    ),
+
+    interface_aninhada: ($) => seq(
+      optional($._modificadores),
+      P.interface(),
+      field('nome', $._nome),
+      optional(field('genericos', $.parametros_genericos)),
+      repeat($._clausula_classe),
+      field('corpo', $.corpo_classe),
+    ),
+
+    registro_aninhado: ($) => seq(
+      optional($._modificadores),
+      P.registro(),
+      field('nome', $._nome),
+      optional(field('genericos', $.parametros_genericos)),
+      repeat($._clausula_classe),
+      field('corpo', $.corpo_classe),
+    ),
+
+    enumeracao_aninhada: ($) => seq(
+      optional($._modificadores),
+      P.enumeracao(),
+      field('nome', $._nome),
+      optional(field('genericos', $.parametros_genericos)),
+      repeat($._clausula_classe),
+      field('corpo', $.corpo_enumeracao),
+    ),
 
     // privado { ... }    estático { ... }    abstrato { ... }
     bloco_membros: ($) => seq(
@@ -990,9 +1037,23 @@ module.exports = grammar({
       optional(choice(P.var(), P.const())),
       field('nome', $._nome_membro),
       choice(
-        seq(':', field('tipo', $._tipo), optional(seq('=', field('valor', $._expressao)))),
+        seq(
+          ':',
+          field('tipo', $._tipo),
+          optional(field('acessores', $.acessores_automaticos)),
+          optional(seq('=', field('valor', $._expressao))),
+        ),
         seq('=', field('valor', $._expressao)),
       ),
+    ),
+
+    // saldo: real { obter; privado definir; }   x: inteiro { obter; }
+    acessores_automaticos: ($) => seq(
+      '{',
+      alias('obter', $.acessor_automatico),
+      ';',
+      optional(seq(optional($.visibilidade), alias('definir', $.acessor_automatico), ';')),
+      '}',
     ),
 
     metodo: ($) => seq(

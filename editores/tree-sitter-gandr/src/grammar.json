@@ -4616,6 +4616,33 @@
               {
                 "type": "ALIAS",
                 "content": {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "CHOICE",
+                    "members": [
+                      {
+                        "type": "STRING",
+                        "value": "estático"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": "estático"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": "estatico"
+                      }
+                    ]
+                  },
+                  "named": false,
+                  "value": "estático"
+                },
+                "named": true,
+                "value": "modificador"
+              },
+              {
+                "type": "ALIAS",
+                "content": {
                   "type": "STRING",
                   "value": "estrangeira"
                 },
@@ -5247,6 +5274,42 @@
       "type": "CHOICE",
       "members": [
         {
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "classe_aninhada"
+          },
+          "named": true,
+          "value": "declaracao_classe"
+        },
+        {
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "interface_aninhada"
+          },
+          "named": true,
+          "value": "declaracao_interface"
+        },
+        {
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "registro_aninhado"
+          },
+          "named": true,
+          "value": "declaracao_registro"
+        },
+        {
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "enumeracao_aninhada"
+          },
+          "named": true,
+          "value": "declaracao_enumeracao"
+        },
+        {
           "type": "SYMBOL",
           "name": "campo"
         },
@@ -5399,6 +5462,304 @@
           },
           "named": false,
           "value": "padrão"
+        }
+      ]
+    },
+    "classe_aninhada": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SYMBOL",
+              "name": "_modificadores"
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        },
+        {
+          "type": "STRING",
+          "value": "classe"
+        },
+        {
+          "type": "REPEAT",
+          "content": {
+            "type": "CHOICE",
+            "members": [
+              {
+                "type": "ALIAS",
+                "content": {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "CHOICE",
+                    "members": [
+                      {
+                        "type": "STRING",
+                        "value": "abstrato"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": "abstrata"
+                      }
+                    ]
+                  },
+                  "named": false,
+                  "value": "abstrato"
+                },
+                "named": true,
+                "value": "modificador"
+              },
+              {
+                "type": "ALIAS",
+                "content": {
+                  "type": "STRING",
+                  "value": "final"
+                },
+                "named": true,
+                "value": "modificador"
+              }
+            ]
+          }
+        },
+        {
+          "type": "FIELD",
+          "name": "nome",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_nome"
+          }
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "FIELD",
+              "name": "genericos",
+              "content": {
+                "type": "SYMBOL",
+                "name": "parametros_genericos"
+              }
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        },
+        {
+          "type": "REPEAT",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_clausula_classe"
+          }
+        },
+        {
+          "type": "FIELD",
+          "name": "corpo",
+          "content": {
+            "type": "SYMBOL",
+            "name": "corpo_classe"
+          }
+        }
+      ]
+    },
+    "interface_aninhada": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SYMBOL",
+              "name": "_modificadores"
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        },
+        {
+          "type": "STRING",
+          "value": "interface"
+        },
+        {
+          "type": "FIELD",
+          "name": "nome",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_nome"
+          }
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "FIELD",
+              "name": "genericos",
+              "content": {
+                "type": "SYMBOL",
+                "name": "parametros_genericos"
+              }
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        },
+        {
+          "type": "REPEAT",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_clausula_classe"
+          }
+        },
+        {
+          "type": "FIELD",
+          "name": "corpo",
+          "content": {
+            "type": "SYMBOL",
+            "name": "corpo_classe"
+          }
+        }
+      ]
+    },
+    "registro_aninhado": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SYMBOL",
+              "name": "_modificadores"
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        },
+        {
+          "type": "STRING",
+          "value": "registro"
+        },
+        {
+          "type": "FIELD",
+          "name": "nome",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_nome"
+          }
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "FIELD",
+              "name": "genericos",
+              "content": {
+                "type": "SYMBOL",
+                "name": "parametros_genericos"
+              }
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        },
+        {
+          "type": "REPEAT",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_clausula_classe"
+          }
+        },
+        {
+          "type": "FIELD",
+          "name": "corpo",
+          "content": {
+            "type": "SYMBOL",
+            "name": "corpo_classe"
+          }
+        }
+      ]
+    },
+    "enumeracao_aninhada": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SYMBOL",
+              "name": "_modificadores"
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        },
+        {
+          "type": "ALIAS",
+          "content": {
+            "type": "CHOICE",
+            "members": [
+              {
+                "type": "STRING",
+                "value": "enumeração"
+              },
+              {
+                "type": "STRING",
+                "value": "enumeração"
+              },
+              {
+                "type": "STRING",
+                "value": "enumeracao"
+              }
+            ]
+          },
+          "named": false,
+          "value": "enumeração"
+        },
+        {
+          "type": "FIELD",
+          "name": "nome",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_nome"
+          }
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "FIELD",
+              "name": "genericos",
+              "content": {
+                "type": "SYMBOL",
+                "name": "parametros_genericos"
+              }
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        },
+        {
+          "type": "REPEAT",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_clausula_classe"
+          }
+        },
+        {
+          "type": "FIELD",
+          "name": "corpo",
+          "content": {
+            "type": "SYMBOL",
+            "name": "corpo_enumeracao"
+          }
         }
       ]
     },
@@ -5585,6 +5946,22 @@
                   "type": "CHOICE",
                   "members": [
                     {
+                      "type": "FIELD",
+                      "name": "acessores",
+                      "content": {
+                        "type": "SYMBOL",
+                        "name": "acessores_automaticos"
+                      }
+                    },
+                    {
+                      "type": "BLANK"
+                    }
+                  ]
+                },
+                {
+                  "type": "CHOICE",
+                  "members": [
+                    {
                       "type": "SEQ",
                       "members": [
                         {
@@ -5626,6 +6003,70 @@
               ]
             }
           ]
+        }
+      ]
+    },
+    "acessores_automaticos": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "STRING",
+          "value": "{"
+        },
+        {
+          "type": "ALIAS",
+          "content": {
+            "type": "STRING",
+            "value": "obter"
+          },
+          "named": true,
+          "value": "acessor_automatico"
+        },
+        {
+          "type": "STRING",
+          "value": ";"
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "CHOICE",
+                  "members": [
+                    {
+                      "type": "SYMBOL",
+                      "name": "visibilidade"
+                    },
+                    {
+                      "type": "BLANK"
+                    }
+                  ]
+                },
+                {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "STRING",
+                    "value": "definir"
+                  },
+                  "named": true,
+                  "value": "acessor_automatico"
+                },
+                {
+                  "type": "STRING",
+                  "value": ";"
+                }
+              ]
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        },
+        {
+          "type": "STRING",
+          "value": "}"
         }
       ]
     },

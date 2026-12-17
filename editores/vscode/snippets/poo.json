@@ -34,6 +34,73 @@
       "}"
     ]
   },
+  "classe estática": {
+    "prefix": [
+      "classe estática",
+      "estatica"
+    ],
+    "body": [
+      "estático classe ${1:Util} {",
+      "\testático ${2:total}: ${3:inteiro} { obter; privado definir; } = ${4:0};",
+      "",
+      "\testático ${5:contar}() {",
+      "\t\t${1:Util}.${2:total} += 1;",
+      "\t}",
+      "}"
+    ],
+    "description": "Classe só com membros estáticos: não se cria objeto dela"
+  },
+  "classe aninhada": {
+    "prefix": [
+      "classe aninhada",
+      "aninhada"
+    ],
+    "body": [
+      "privado classe ${1:No} {",
+      "\t${2:valor}: ${3:inteiro};",
+      "\t${0}",
+      "}"
+    ],
+    "description": "Classe dentro de outra; privada, só a de fora usa",
+    "contexto": [
+      "classe Lista {"
+    ],
+    "depois": [
+      "}"
+    ]
+  },
+  "propriedade": {
+    "prefix": [
+      "prop",
+      "propriedade"
+    ],
+    "body": [
+      "${1:nome}: ${2:texto} { obter; definir; }$0"
+    ],
+    "description": "Propriedade automática que todos leem e alteram",
+    "contexto": [
+      "classe Pessoa {"
+    ],
+    "depois": [
+      "}"
+    ]
+  },
+  "propriedade só de leitura fora": {
+    "prefix": [
+      "propp",
+      "propriedade privada"
+    ],
+    "body": [
+      "${1:saldo}: ${2:real} { obter; privado definir; }$0"
+    ],
+    "description": "Propriedade que todos leem e só a própria classe altera",
+    "contexto": [
+      "classe Conta {"
+    ],
+    "depois": [
+      "}"
+    ]
+  },
   "interface": {
     "prefix": "interface",
     "body": [

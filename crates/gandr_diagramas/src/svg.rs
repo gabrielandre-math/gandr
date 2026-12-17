@@ -44,6 +44,8 @@ pub fn abrir(largura: f64, altura: f64) -> String {
          <path d=\"M0,5 L9,0 L18,5 L9,10 Z\" fill=\"{TINTA}\" stroke=\"{TINTA}\" stroke-width=\"1\"/></marker>\n\
          <marker id=\"losango-vazio\" viewBox=\"0 0 18 10\" refX=\"0\" refY=\"5\" markerWidth=\"18\" markerHeight=\"10\" markerUnits=\"userSpaceOnUse\" orient=\"auto\">\
          <path d=\"M0,5 L9,0 L18,5 L9,10 Z\" fill=\"{FUNDO}\" stroke=\"{TINTA}\" stroke-width=\"1\"/></marker>\n\
+         <marker id=\"contencao\" viewBox=\"0 0 14 14\" refX=\"0\" refY=\"7\" markerWidth=\"14\" markerHeight=\"14\" markerUnits=\"userSpaceOnUse\" orient=\"auto\">\
+         <path d=\"M1,7 A6,6 0 1,1 13,7 A6,6 0 1,1 1,7 Z M7,1 L7,13 M1,7 L13,7\" fill=\"{FUNDO}\" stroke=\"{TINTA}\" stroke-width=\"1.2\"/></marker>\n\
          <marker id=\"seta-aberta\" viewBox=\"0 0 12 12\" refX=\"12\" refY=\"6\" markerWidth=\"12\" markerHeight=\"12\" markerUnits=\"userSpaceOnUse\" orient=\"auto\">\
          <path d=\"M0,0 L12,6 L0,12\" fill=\"none\" stroke=\"{TINTA}\" stroke-width=\"1.2\"/></marker>\n\
          <marker id=\"seta\" viewBox=\"0 0 10 10\" refX=\"10\" refY=\"5\" markerWidth=\"10\" markerHeight=\"10\" markerUnits=\"userSpaceOnUse\" orient=\"auto\">\

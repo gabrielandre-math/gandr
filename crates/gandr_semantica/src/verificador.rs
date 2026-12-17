@@ -1067,6 +1067,7 @@ impl<'c> Verificador<'c> {
                     }
                 }
                 if let Some(c) = self.classe_por_nome(nome) {
+                    self.conferir_aninhada(c, *span);
                     return self.tipo_classe_args(c, argumentos, *span);
                 }
                 if nome.as_str() == "Tarefa" {
@@ -2718,6 +2719,17 @@ impl<'c> Verificador<'c> {
                 if to.eh_aberto() {
                     return Tipo::Qualquer;
                 }
+                // classe aninhada: `Mapa.Ponto`
+                if let Tipo::Classe(r) = &to {
+                    let completo = format!("{}.{nome}", r.nome);
+                    if let Some(&c) = self.ctx.classes_por_nome.get(&completo) {
+                        let g = self.ctx.classes[c as usize].global;
+                        self.globais_usadas.insert(g);
+                        self.a.refs.insert(e.id, Ref::Global(g));
+                        self.conferir_aninhada(c, *span_nome);
+                        return self.ctx.globais[g as usize].tipo.clone();
+                    }
+                }
                 if let Some(t) = self.membro_poo(&to, objeto, nome, *span_nome) {
                     self.notar_faixa_membro(e, objeto, nome);
                     return t;
@@ -3406,6 +3418,11 @@ impl<'c> Verificador<'c> {
             }
             if let Some(t) = self.chamada_modulo(e, funcao, objeto, nome, *span_nome, args) {
                 return t;
+            }
+            if self.classe_do_caminho(funcao).is_some() {
+                if let Some(t) = self.chamada_classe(e, funcao, args) {
+                    return t;
+                }
             }
             return self.chamada_metodo(e, objeto, nome, *span_nome, args);
         }

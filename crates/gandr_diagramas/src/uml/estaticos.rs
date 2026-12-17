@@ -97,6 +97,7 @@ fn ligacao_da_relacao(k: usize, r: &crate::classes::Relacao) -> Ligacao {
         TipoRelacao::Associacao => {
             Ligacao::nova(format!("r{k}"), "associacao_dirigida", &de, &para)
         }
+        TipoRelacao::Aninhamento => Ligacao::nova(format!("r{k}"), "aninhamento", &de, &para),
     };
     if !r.tipo.generalizacao() {
         let ponta = [r.rotulo.clone(), r.multiplicidade.map(str::to_string)]
@@ -484,7 +485,7 @@ pub fn estrutura_composta(programa: &Programa, classe: Option<&str>, titulo: &st
     let partes_de = |i: usize| -> Vec<&crate::classes::Relacao> {
         m.relacoes
             .iter()
-            .filter(|r| r.de == i && !r.tipo.generalizacao())
+            .filter(|r| r.de == i && !r.tipo.generalizacao() && r.tipo != TipoRelacao::Aninhamento)
             .collect()
     };
     let escolhida = match classe {

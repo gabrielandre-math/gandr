@@ -1,0 +1,39 @@
+erro[E2008]: `titular` só pode ser lido
+ --> propriedade_erros.gandr:9:31
+  |
+4 |     titular: texto { obter; }
+  |     ------- propriedade só com `obter`
+...
+9 |     renomear(n: texto) { isto.titular = n; }
+  |                               ^^^^^^^ não pode mudar
+  |
+  = explicação: uma propriedade sem `definir` recebe valor só na declaração ou no construtor
+  = sugestão: acrescente `privado definir;` para mudar dentro da classe
+  = saiba mais: gandr explicar E2008
+
+erro[E2031]: `saldo` só pode ser alterado dentro de `Conta`
+  --> propriedade_erros.gandr:13:3
+   |
+ 5 |     saldo: real { obter; privado definir; } = 0.0;
+   |     ----- `privado` definir
+...
+13 | c.saldo = 10.0;
+   |   ^^^^^ fora pode ler, mas não alterar
+   |
+   = explicação: o `definir` é privado: só os métodos de `Conta` mudam o valor
+   = sugestão: use um método público da classe que faça a mudança
+   = saiba mais: gandr explicar E2031
+
+erro[E2008]: `titular` só pode ser lido
+  --> propriedade_erros.gandr:14:3
+   |
+ 4 |     titular: texto { obter; }
+   |     ------- propriedade só com `obter`
+...
+14 | c.titular = "Bia";
+   |   ^^^^^^^ não pode mudar
+   |
+   = explicação: uma propriedade sem `definir` recebe valor só na declaração ou no construtor
+   = sugestão: acrescente `privado definir;` para mudar dentro da classe
+   = saiba mais: gandr explicar E2008
+

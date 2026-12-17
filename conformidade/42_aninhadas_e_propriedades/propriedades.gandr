@@ -1,0 +1,30 @@
+#nível poo
+// Propriedades automáticas com definir privado e protegido.
+classe Conta {
+    titular: texto { obter; }
+    saldo: real { obter; privado definir; } = 0.0;
+    limite: real { obter; definir; } = 100.0;
+    protegido movimentos: inteiro { obter; protegido definir; } = 0;
+
+    construtor(titular: texto) { isto.titular = titular; }
+
+    depositar(v: real) {
+        isto.saldo += v;
+        isto.movimentos += 1;
+    }
+}
+
+classe Poupanca herda Conta {
+    construtor(titular: texto) { super.construtor(titular); }
+    render(taxa: real) {
+        isto.depositar(isto.saldo * taxa);
+        isto.movimentos += 1;
+    }
+    contar(): inteiro { retorna isto.movimentos; }
+}
+
+var p = novo Poupanca("Ana");
+p.depositar(200.0);
+p.render(0.5);
+p.limite = 250.0;
+escreva(p.titular, p.saldo, p.limite, p.contar());

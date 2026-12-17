@@ -11,12 +11,85 @@ impl<'c> Verificador<'c> {
     pub(super) fn pode_ver(&self, dona: u32, vis: Visibilidade) -> bool {
         match vis {
             Visibilidade::Publico => true,
-            Visibilidade::Privado => self.classe_atual.contains(&dona),
+            Visibilidade::Privado => self.classe_atual.iter().any(|&c| self.dentro_de(c, dona)),
             Visibilidade::Protegido => self
                 .classe_atual
                 .iter()
-                .any(|&c| self.ctx.eh_subtipo(c, dona)),
+                .any(|&c| self.dentro_de(c, dona) || self.ctx.eh_subtipo(c, dona)),
         }
+    }
+
+    /// `c` é `dona` ou está aninhada nela (direto ou por outra aninhada):
+    /// uma classe aninhada vê os membros privados da classe de fora.
+    pub(super) fn dentro_de(&self, c: u32, dona: u32) -> bool {
+        let mut atual = Some(c);
+        while let Some(a) = atual {
+            if a == dona {
+                return true;
+            }
+            atual = self.ctx.classes.get(a as usize).and_then(|i| i.externa);
+        }
+        false
+    }
+
+    /// Uma classe aninhada privada (ou protegida) só aparece dentro da
+    /// classe de fora; fora dela, é erro citar seu nome.
+    pub(super) fn conferir_aninhada(&mut self, c: u32, span: Span) {
+        let info = &self.ctx.classes[c as usize];
+        let Some(fora) = info.externa else {
+            return;
+        };
+        let vis = info.vis;
+        if self.pode_ver(fora, vis) {
+            return;
+        }
+        let nome = info.nome.clone();
+        let de_fora = self.ctx.classes[fora as usize].nome.clone();
+        let palavra = if vis == Visibilidade::Privado {
+            "privada"
+        } else {
+            "protegida"
+        };
+        let explica = if vis == Visibilidade::Privado {
+            format!("só o código de dentro de `{de_fora}` usa essa classe")
+        } else {
+            format!("só `{de_fora}` e as classes que herdam dela usam essa classe")
+        };
+        let d = Diagnostico::erro(
+            "E2031",
+            format!("a classe `{nome}` é {palavra} em `{de_fora}`"),
+        )
+        .em(span, format!("classe {palavra}"))
+        .explicando(explica)
+        .sugerindo(format!(
+            "declare `público classe` dentro de `{de_fora}` para usá-la fora"
+        ));
+        self.erro(d);
+    }
+
+    /// `tamanho: inteiro { obter; privado definir; }`: fora da classe só lê.
+    fn conferir_escrita(&mut self, nome: &str, f: &InfoCampo, span: Span) {
+        let Some(w) = f.escrita else {
+            return;
+        };
+        if f.constante || self.pode_ver(f.dona, w) {
+            return;
+        }
+        let classe = self.ctx.classes[f.dona as usize].nome.clone();
+        let explica = if w == Visibilidade::Privado {
+            format!("o `definir` é privado: só os métodos de `{classe}` mudam o valor")
+        } else {
+            format!("o `definir` é protegido: só `{classe}` e as filhas mudam o valor")
+        };
+        let d = Diagnostico::erro(
+            "E2031",
+            format!("`{nome}` só pode ser alterado dentro de `{classe}`"),
+        )
+        .em(span, "fora pode ler, mas não alterar")
+        .tambem(f.span, format!("`{}` definir", w.nome()))
+        .explicando(explica)
+        .sugerindo("use um método público da classe que faça a mudança");
+        self.erro(d);
     }
 
     fn erro_visibilidade(&mut self, nome: &str, dona: u32, vis: Visibilidade, span: Span) {
@@ -273,6 +346,8 @@ impl<'c> Verificador<'c> {
                     Some(f) => {
                         if !self.pode_ver(f.dona, f.vis) {
                             self.erro_visibilidade(nome, f.dona, f.vis, span);
+                        } else {
+                            self.conferir_escrita(nome, &f, span);
                         }
                         if info.tipo == TipoClasse::Registro {
                             let d = Diagnostico::erro(
@@ -288,15 +363,20 @@ impl<'c> Verificador<'c> {
                         } else if f.constante
                             && !(no_construtor && self.classe_atual.last() == Some(&f.dona))
                         {
-                            let d = Diagnostico::erro(
-                                "E2008",
-                                format!("o campo `{nome}` é constante"),
-                            )
-                            .em(span, "não pode mudar")
-                            .tambem(f.span, "declarado com `constante`")
-                            .explicando(
-                                "campos constantes recebem valor só na declaração ou no construtor",
-                            );
+                            let d = if f.escrita.is_some() {
+                                Diagnostico::erro("E2008", format!("`{nome}` só pode ser lido"))
+                                    .em(span, "não pode mudar")
+                                    .tambem(f.span, "propriedade só com `obter`")
+                                    .explicando("uma propriedade sem `definir` recebe valor só na declaração ou no construtor")
+                                    .sugerindo("acrescente `privado definir;` para mudar dentro da classe")
+                            } else {
+                                Diagnostico::erro("E2008", format!("o campo `{nome}` é constante"))
+                                    .em(span, "não pode mudar")
+                                    .tambem(f.span, "declarado com `constante`")
+                                    .explicando(
+                                        "campos constantes recebem valor só na declaração ou no construtor",
+                                    )
+                            };
                             self.erro(d);
                         }
                         f.tipo
@@ -323,6 +403,8 @@ impl<'c> Verificador<'c> {
                     Some(f) => {
                         if !self.pode_ver(f.dona, f.vis) {
                             self.erro_visibilidade(nome, f.dona, f.vis, span);
+                        } else {
+                            self.conferir_escrita(nome, f, span);
                         }
                         if f.constante {
                             let d =
@@ -544,6 +626,10 @@ impl<'c> Verificador<'c> {
                 "registros são criados sem `novo`".to_string(),
                 format!("escreva `{nome}(campo: valor, ...)`"),
             ),
+            TipoClasse::Classe if info.estatica => (
+                format!("`{nome}` é uma classe estática e não cria objetos"),
+                format!("use os membros direto: `{nome}.membro`"),
+            ),
             TipoClasse::Classe if info.abstrata => (
                 format!("a classe `{nome}` é abstrata e não cria objetos"),
                 format!("crie um objeto de uma classe que herda de `{nome}`"),
@@ -574,7 +660,32 @@ impl<'c> Verificador<'c> {
         }
     }
 
+    /// A classe que um caminho de nomes cita sem ser valor: `Tabuleiro`, `Tabuleiro.Casa`.
+    pub(super) fn classe_do_caminho(&self, e: &Expr) -> Option<u32> {
+        match &e.tipo {
+            ExprK::Nome(n) => match self.procurar(n)? {
+                Simb::Global(g) => match &self.ctx.globais[g as usize].tipo {
+                    Tipo::Classe(r) => Some(r.id),
+                    _ => None,
+                },
+                Simb::Local(_) => None,
+            },
+            ExprK::Membro { objeto, nome, .. } => {
+                let fora = self.classe_do_caminho(objeto)?;
+                let completo = format!("{}.{nome}", self.ctx.classes[fora as usize].nome);
+                self.ctx.classes_por_nome.get(&completo).copied()
+            }
+            _ => None,
+        }
+    }
+
     pub(super) fn chamada_classe(&mut self, e: &Expr, funcao: &Expr, args: &[Arg]) -> Option<Tipo> {
+        if let ExprK::Membro { span_nome, .. } = &funcao.tipo {
+            // registro ou erro aninhado: `Tabuleiro.Casa(linha: 1, coluna: 1)`
+            let c = self.classe_do_caminho(funcao)?;
+            self.valor(funcao, None);
+            return Some(self.criar_por_chamada(e, c, args, *span_nome));
+        }
         let ExprK::Nome(nome) = &funcao.tipo else {
             return None;
         };
@@ -665,6 +776,7 @@ impl<'c> Verificador<'c> {
         let g = self.ctx.classes[c as usize].global;
         self.globais_usadas.insert(g);
         self.a.novos.insert(e.id, g);
+        self.conferir_aninhada(c, span);
         let ok = self.pode_criar(c, span, true);
         let (m, targs) = if tipos.is_empty() {
             self.instanciar_classe(c)

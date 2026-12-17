@@ -927,6 +927,8 @@ impl<'a> Emissor<'a> {
                         }
                     }
                 }
+                // a classe aninhada sai dentro da que a contém
+                InstrK::Classe(c) if c.externa.is_some() => {}
                 InstrK::Classe(c) => {
                     let linhas = self.capturar(|s| s.classe(c));
                     self.tipos_internos.push(String::new());

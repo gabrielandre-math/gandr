@@ -59,6 +59,7 @@ export function marcadores(): string {
     m('uml-triangulo-cheio', 16, 16, 16, 'M1,1 L16,8 L1,15 Z', 'uml-cheio') +
     m('uml-losango', 20, 12, 0, 'M1,6 L10,1 L19,6 L10,11 Z', 'uml-vazado') +
     m('uml-losango-cheio', 20, 12, 0, 'M1,6 L10,1 L19,6 L10,11 Z', 'uml-cheio') +
+    m('uml-contencao', 14, 14, 0, 'M1,7 A6,6 0 1,1 13,7 A6,6 0 1,1 1,7 Z M7,1 L7,13 M1,7 L13,7', 'uml-vazado') +
     '</defs>'
   );
 }
@@ -419,6 +420,8 @@ function estiloLigacao(tipo: string): [string, string, string] {
       return ['uml-ligacao', 'uml-losango-cheio', ''];
     case 'agregacao':
       return ['uml-ligacao', 'uml-losango', ''];
+    case 'aninhamento':
+      return ['uml-ligacao', 'uml-contencao', ''];
     case 'associacao_dirigida':
     case 'transicao':
     case 'fluxo':

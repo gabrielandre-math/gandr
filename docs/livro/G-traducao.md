@@ -159,6 +159,9 @@ e põe o programa dentro de uma classe com `main`.
 | `x => x * 2` | `lambda x: x * 2` | `x => x * 2` | `x -> x * 2` |
 | `classe A herda B` | `class A(B):` | `class A extends B` | `class A extends B` |
 | `novo A()` | `A()` | `new A()` | `new A()` |
+| `nome: texto { obter; privado definir; }` | atributo `nome` | campo `nome` | `private String nome;` com `getNome()` e `private void setNome(...)` (no C#, `string Nome { get; private set; }`) |
+| `privado classe No { }` dentro de `Fila` | `class No:` dentro de `class Fila:` | `static No = class { }` | `private static class No { }` |
+| `estático classe Util { }` | `class Util:` só com métodos da classe | classe só com `static` | `static class Util` só com `static` (no C#, `static class Util`) |
 | `isto` | `self` | `this` | `this` |
 | `tente { } pegue (erro) { }` | `try: ... except Exception as erro:` | `try { } catch (erro) { }` | `try { } catch (RuntimeException erro) { }` |
 | `f(...v)` | `f(*v)` | `f(...v)` | `f(new ArrayList<>(v))`, a cópia que vira o `List` do variádico |

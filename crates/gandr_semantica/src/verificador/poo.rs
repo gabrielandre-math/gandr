@@ -27,6 +27,24 @@ pub struct InfoCampo {
     pub dona: u32,
     pub span: Span,
     pub tem_valor: bool,
+    /// Propriedade automática (`x: T { obter; privado definir; }`): quem pode
+    /// alterar. `None` num campo comum.
+    pub escrita: Option<Visibilidade>,
+}
+
+impl InfoCampo {
+    /// Os acessores de uma propriedade automática como se escrevem no editor:
+    /// `{obter}`, `{obter, definir}` ou `{obter, definir privado}`. `None` num campo comum.
+    pub fn acessores(&self) -> Option<String> {
+        let w = self.escrita?;
+        Some(if self.constante {
+            "{obter}".to_string()
+        } else if w == Visibilidade::Publico {
+            "{obter, definir}".to_string()
+        } else {
+            format!("{{obter, definir {}}}", w.nome())
+        })
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -98,6 +116,12 @@ pub struct InfoClasse {
     pub embutida: bool,
     /// 0: só o nome; 1: montando; 2: pronta.
     pub pronta: u8,
+    /// `estático classe`: só membros estáticos, sem objetos.
+    pub estatica: bool,
+    /// Classe que contém esta (`Lista` para `Lista.No`).
+    pub externa: Option<u32>,
+    /// Visibilidade de uma classe aninhada.
+    pub vis: Visibilidade,
 }
 
 /// O que o `x é Tipo` testa.
@@ -320,6 +344,9 @@ impl Contexto {
             eh_erro: false,
             embutida: true,
             pronta: 2,
+            estatica: false,
+            externa: None,
+            vis: Visibilidade::Publico,
         }
     }
 
@@ -396,6 +423,7 @@ impl Contexto {
                     dona: ERRO,
                     span: sem_span(),
                     tem_valor: true,
+                    escrita: None,
                 });
             }
             info.construtor = Some(Self::metodo_embutido(
@@ -487,6 +515,7 @@ impl Contexto {
                 dona: REFLEXAO,
                 span: sem_span(),
                 tem_valor: false,
+                escrita: None,
             });
             params.push(param(c, t, false));
         }
@@ -514,6 +543,7 @@ impl Contexto {
                 dona: MEDICAO,
                 span: sem_span(),
                 tem_valor: false,
+                escrita: None,
             });
             params.push(param(c, t, false));
         }
@@ -739,14 +769,166 @@ impl<'c> Verificador<'c> {
     }
 
     /// Classe pelo nome escrito (aceita `modulo.Classe`).
+    /// Visibilidade efetiva de uma classe: a mais fechada entre ela e as
+    /// classes de fora.
+    fn vis_efetiva(&self, c: u32) -> Visibilidade {
+        let mut v = Visibilidade::Publico;
+        let mut atual = Some(c);
+        while let Some(a) = atual {
+            let i = &self.ctx.classes[a as usize];
+            v = v.max(i.vis);
+            atual = i.externa;
+        }
+        v
+    }
+
+    /// Um membro público não pode mostrar uma classe aninhada privada (nem um
+    /// protegido, uma privada): quem vê o membro não poderia usar o tipo.
+    fn conferir_exposicao(&mut self, c: &Classe, idx: u32) {
+        let vis_classe = self.vis_efetiva(idx);
+        let internas: Vec<(String, Span)> = self
+            .ctx
+            .classes
+            .iter()
+            .filter(|i| i.externa == Some(idx))
+            .map(|i| {
+                let curto = i.nome.rsplit('.').next().unwrap_or(&i.nome).to_string();
+                (curto, i.span)
+            })
+            .collect();
+        for mb in &c.membros {
+            let nome_mb = match &mb.k {
+                MembroK::Campo { decl, .. } => &decl.nome,
+                MembroK::Metodo { funcao, .. } => match &funcao.nome {
+                    Some(n) => &n.nome,
+                    None => continue,
+                },
+            };
+            if let Some((_, sp)) = internas.iter().find(|(n, _)| n == nome_mb) {
+                let d = Diagnostico::erro(
+                    "E2102",
+                    format!(
+                        "`{nome_mb}` já é o nome de uma classe dentro de `{}`",
+                        c.nome.nome
+                    ),
+                )
+                .em(mb.span, "nome repetido")
+                .tambem(*sp, "classe aninhada")
+                .sugerindo("use outro nome para o membro ou para a classe");
+                self.erro(d);
+            }
+        }
+        for mb in &c.membros {
+            let vis = mb.visibilidade.max(vis_classe);
+            if vis == Visibilidade::Privado {
+                continue;
+            }
+            let (nome, tipos): (String, Vec<&TipoAst>) = match &mb.k {
+                MembroK::Campo { decl, tipo, .. } => (decl.nome.clone(), tipo.iter().collect()),
+                MembroK::Metodo { funcao, .. } => (
+                    funcao
+                        .nome
+                        .as_ref()
+                        .map(|n| n.nome.clone())
+                        .unwrap_or_default(),
+                    funcao
+                        .params
+                        .iter()
+                        .filter_map(|p| p.tipo.as_ref())
+                        .chain(funcao.retorno.iter())
+                        .collect(),
+                ),
+            };
+            let mut citados = Vec::new();
+            for t in tipos {
+                nomes_de_tipo(t, &mut citados);
+            }
+            for (n, span) in citados {
+                let Some(t) = self.classe_por_nome(&n) else {
+                    continue;
+                };
+                if self.ctx.classes[t as usize].externa.is_none() {
+                    continue;
+                }
+                let vt = self.vis_efetiva(t);
+                if vt > vis {
+                    let tipo_nome = self.ctx.classes[t as usize].nome.clone();
+                    let palavra_t = if vt == Visibilidade::Privado {
+                        "privada"
+                    } else {
+                        "protegida"
+                    };
+                    let d = Diagnostico::erro(
+                        "E2031",
+                        format!(
+                            "o membro {} `{nome}` usa a classe {palavra_t} `{tipo_nome}`",
+                            vis.nome()
+                        ),
+                    )
+                    .em(span, format!("classe {palavra_t}"))
+                    .explicando("quem enxerga o membro precisa enxergar o tipo dele também")
+                    .sugerindo(format!(
+                        "deixe `{nome}` {}, ou a classe aninhada {}",
+                        vt.nome(),
+                        if vis == Visibilidade::Publico {
+                            "pública"
+                        } else {
+                            "protegida"
+                        }
+                    ));
+                    self.erro(d);
+                }
+            }
+        }
+    }
+
+    /// Uma classe estática não implementa interfaces nem tem construtor.
+    fn conferir_estatica(&mut self, c: &Classe) {
+        if let Some(i) = c.interfaces.first() {
+            let d = Diagnostico::erro(
+                "E2032",
+                format!(
+                    "a classe estática `{}` não implementa interfaces",
+                    c.nome.nome
+                ),
+            )
+            .em(i.span(), "interface numa classe estática")
+            .explicando("interfaces descrevem objetos, e uma classe estática não cria objetos");
+            self.erro(d);
+        }
+        for mb in &c.membros {
+            if let MembroK::Metodo {
+                tipo: TipoMetodo::Construtor,
+                funcao,
+                ..
+            } = &mb.k
+            {
+                let span = funcao.nome.as_ref().map(|n| n.span).unwrap_or(mb.span);
+                let d = Diagnostico::erro(
+                    "E2035",
+                    format!("a classe estática `{}` não tem construtor", c.nome.nome),
+                )
+                .em(span, "construtor numa classe estática")
+                .explicando(
+                    "uma classe estática não cria objetos; prepare os campos com valores iniciais",
+                )
+                .sugerindo("tire o construtor, ou tire `estático` da classe");
+                self.erro(d);
+            }
+        }
+    }
+
     pub(super) fn classe_por_nome(&self, nome: &str) -> Option<u32> {
         if let Some((m, n)) = nome.split_once('.') {
-            let chave = self.modulos_apelido.get(m)?;
-            let g = self.ctx.modulos.get(chave)?.iter().find(|(e, _)| e == n)?.1;
-            return match &self.ctx.globais[g as usize].tipo {
-                Tipo::Classe(r) => Some(r.id),
-                _ => None,
-            };
+            if let Some(chave) = self.modulos_apelido.get(m) {
+                let g = self.ctx.modulos.get(chave)?.iter().find(|(e, _)| e == n)?.1;
+                return match &self.ctx.globais[g as usize].tipo {
+                    Tipo::Classe(r) => Some(r.id),
+                    _ => None,
+                };
+            }
+            // classe aninhada: `Lista.No`
+            return self.ctx.classes_por_nome.get(nome).copied();
         }
         if let Some(Simb::Local(_)) = self.procurar(nome) {
             return None;
@@ -987,6 +1169,12 @@ impl<'c> Verificador<'c> {
                 eh_erro: false,
                 embutida: false,
                 pronta: 0,
+                estatica: c.estatica,
+                externa: c
+                    .externa
+                    .as_ref()
+                    .and_then(|e| self.ctx.classes_por_nome.get(e).copied()),
+                vis: c.visibilidade,
             });
             self.ctx.classes_por_nome.insert(c.nome.nome.clone(), id);
             self.ids_classe.insert(c.id, id);
@@ -1024,9 +1212,16 @@ impl<'c> Verificador<'c> {
                 por_indice.insert(i, c.clone());
             }
         }
-        for c in &classes {
-            if let Some(&i) = self.ids_classe.get(&c.id) {
-                self.construir(i, &por_indice);
+        // enumerações primeiro: o valor inicial de um campo pode usar uma
+        // variante declarada mais abaixo (ou dentro da própria classe)
+        for enumeracoes in [true, false] {
+            for c in &classes {
+                if (c.tipo == TipoClasse::Enumeracao) != enumeracoes {
+                    continue;
+                }
+                if let Some(&i) = self.ids_classe.get(&c.id) {
+                    self.construir(i, &por_indice);
+                }
             }
         }
         for c in &classes {
@@ -1109,11 +1304,34 @@ impl<'c> Verificador<'c> {
         let ng = self.abrir_genericos_existentes(&c);
         self.classe_atual.push(idx);
         let mut info = self.ctx.classes[idx as usize].clone();
+        if c.estatica {
+            self.conferir_estatica(&c);
+        }
+        self.conferir_exposicao(&c, idx);
         // ---- mãe
         if let Some(p) = &c.pai {
             if let Some(r) = self.resolver_superior(p, por_indice) {
                 let pai = self.ctx.classes[r.id as usize].clone();
                 let ok = match (c.tipo, pai.tipo) {
+                    (TipoClasse::Classe, TipoClasse::Classe) if pai.estatica || c.estatica => {
+                        let (msg, rotulo) = if pai.estatica {
+                            (
+                                format!("`{}` é estática e não pode ser herdada", pai.nome),
+                                "classe estática",
+                            )
+                        } else {
+                            (
+                                format!("a classe estática `{nome}` não herda de outra classe"),
+                                "herança numa classe estática",
+                            )
+                        };
+                        let d = Diagnostico::erro("E2032", msg)
+                            .em(p.span(), rotulo)
+                            .explicando("uma classe estática só reúne membros estáticos; não cria objetos nem entra numa hierarquia")
+                            .tambem(pai.span, "declarada aqui");
+                        self.erro(d);
+                        false
+                    }
                     (TipoClasse::Classe, TipoClasse::Classe) => {
                         if pai.final_ {
                             let d = Diagnostico::erro(
@@ -1388,7 +1606,7 @@ impl<'c> Verificador<'c> {
                     ));
                 }
             }
-            if !faltando.is_empty() {
+            if !faltando.is_empty() && !c.estatica {
                 let lista: Vec<String> = faltando
                     .iter()
                     .map(|(m, de)| format!("`{m}` (de {de})"))
@@ -1667,6 +1885,10 @@ impl<'c> Verificador<'c> {
             dona: idx,
             span: decl.span,
             tem_valor: valor.is_some(),
+            escrita: mb
+                .acessores
+                .as_ref()
+                .map(|a| a.definir.unwrap_or(Visibilidade::Privado)),
         };
         if mb.estatico {
             info.estaticos.push(campo);
@@ -1772,7 +1994,11 @@ impl<'c> Verificador<'c> {
             .sugerindo(format!("declare `classe abstrata {}`", info.nome));
             self.erro(d);
         }
-        if mb.estatico && tipo != TipoMetodo::Normal && tipo != TipoMetodo::Operador {
+        if mb.estatico
+            && tipo != TipoMetodo::Normal
+            && tipo != TipoMetodo::Operador
+            && !(info.estatica && tipo == TipoMetodo::Construtor)
+        {
             let d = Diagnostico::erro("E1010", format!("`{nome}` não pode ser estático"))
                 .em(span, "estático");
             self.erro(d);
@@ -2976,4 +3202,32 @@ fn repetido(nome: &str, span: Span, primeiro: Span) -> Diagnostico {
     .explicando(
         "as versões de um método precisam diferir na quantidade ou nos tipos dos parâmetros",
     )
+}
+
+/// Nomes de tipo citados (com o lugar), para conferir visibilidade.
+fn nomes_de_tipo(t: &TipoAst, v: &mut Vec<(String, Span)>) {
+    match t {
+        TipoAst::Nome {
+            nome,
+            argumentos,
+            span,
+        } => {
+            v.push((nome.clone(), *span));
+            for a in argumentos {
+                nomes_de_tipo(a, v);
+            }
+        }
+        TipoAst::Vetor(a, _) | TipoAst::Opcional(a, _) => nomes_de_tipo(a, v),
+        TipoAst::Tupla(xs, _) => {
+            for a in xs {
+                nomes_de_tipo(a, v);
+            }
+        }
+        TipoAst::Funcao(ps, r, _) => {
+            for a in ps {
+                nomes_de_tipo(a, v);
+            }
+            nomes_de_tipo(r, v);
+        }
+    }
 }

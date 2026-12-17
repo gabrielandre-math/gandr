@@ -1,0 +1,58 @@
+erro[E2102]: `No` já é o nome de uma classe dentro de `Pilha`
+ --> aninhada_erros.gandr:7:5
+  |
+4 |     privado classe No {
+  |                    -- classe aninhada
+...
+7 |     No: inteiro = 0;
+  |     ^^^^^^^^^^^^^^^ nome repetido
+  |
+  = sugestão: use outro nome para o membro ou para a classe
+  = saiba mais: gandr explicar E2102
+
+erro[E2031]: o membro público `topo` usa a classe privada `Pilha.No`
+ --> aninhada_erros.gandr:9:13
+  |
+9 |     topo(): No { retorna novo No(); }
+  |             ^^ classe privada
+  |
+  = explicação: quem enxerga o membro precisa enxergar o tipo dele também
+  = sugestão: deixe `topo` privado, ou a classe aninhada pública
+  = saiba mais: gandr explicar E2031
+
+aviso[W0101]: a variável `n` nunca é usada
+  --> aninhada_erros.gandr:12:5
+   |
+12 | var n = novo Pilha.No();
+   |     ^ declarada aqui
+   |
+   = sugestão: se for proposital, comece o nome com _
+   = saiba mais: gandr explicar W0101
+
+erro[E2031]: a classe `Pilha.No` é privada em `Pilha`
+  --> aninhada_erros.gandr:12:14
+   |
+12 | var n = novo Pilha.No();
+   |              ^^^^^^^^ classe privada
+   |
+   = explicação: só o código de dentro de `Pilha` usa essa classe
+   = sugestão: declare `público classe` dentro de `Pilha` para usá-la fora
+   = saiba mais: gandr explicar E2031
+
+aviso[W0101]: a variável `x` nunca é usada
+  --> aninhada_erros.gandr:13:5
+   |
+13 | var x = Pilha.Fantasma;
+   |     ^ declarada aqui
+   |
+   = sugestão: se for proposital, comece o nome com _
+   = saiba mais: gandr explicar W0101
+
+erro[E2009]: `Pilha` não tem o membro estático `Fantasma`
+  --> aninhada_erros.gandr:13:15
+   |
+13 | var x = Pilha.Fantasma;
+   |               ^^^^^^^^ membro desconhecido
+   |
+   = saiba mais: gandr explicar E2009
+

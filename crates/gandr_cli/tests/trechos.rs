@@ -143,7 +143,15 @@ fn trechos_compilam_no_proprio_nivel() {
                 .iter()
                 .map(|l| l.texto().unwrap())
                 .collect();
-            let codigo = format!("{}\n{corpo}\n", contexto.join("\n"));
+            // `depois`: o que fecha o trecho, para um membro de classe
+            let depois: Vec<&str> = t
+                .obter("depois")
+                .and_then(Json::lista)
+                .unwrap_or(&[])
+                .iter()
+                .map(|l| l.texto().unwrap())
+                .collect();
+            let codigo = format!("{}\n{corpo}\n{}\n", contexto.join("\n"), depois.join("\n"));
             let arquivo = format!("t{total}");
             let (ok, saida) = verifica(&dir, &arquivo, nivel, &codigo);
             assert!(
