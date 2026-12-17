@@ -105,6 +105,12 @@ export function mudarPreferencias(mudanca: Partial<Preferencias>) {
   p.iaEndereco = String(p.iaEndereco || '');
   p.iaModelo = String(p.iaModelo || '');
   p.iaAvisados = Array.isArray(p.iaAvisados) ? p.iaAvisados.filter((x) => typeof x === 'string') : [];
+  p.trechos = Array.isArray(p.trechos)
+    ? p.trechos
+        .filter((t) => t && typeof t.gatilho === 'string' && typeof t.corpo === 'string')
+        .map((t) => ({ gatilho: t.gatilho.slice(0, 40), corpo: t.corpo.slice(0, 4000), descricao: typeof t.descricao === 'string' ? t.descricao.slice(0, 80) : '' }))
+        .slice(0, 100)
+    : PREFERENCIAS_PADRAO.trechos;
   const mudouVelocidade = p.velocidade !== ler().preferencias.velocidade;
   definir({ preferencias: p });
   document.documentElement.dataset.movimento = p.reduzirAnimacoes ? 'reduzido' : '';
@@ -118,6 +124,7 @@ export function mudarPreferencias(mudanca: Partial<Preferencias>) {
   css.setProperty('--altura-linha', `${Math.round(p.tamanhoFonte * 1.5)}px`);
   aplicarAparencia(p);
   ed.ligarDicasNoCodigo(p.dicasNoCodigo);
+  ed.definirTrechos(p.trechos);
   guardarPreferencias();
 }
 
