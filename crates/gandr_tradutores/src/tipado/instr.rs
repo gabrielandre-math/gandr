@@ -962,8 +962,12 @@ impl<'a> Emissor<'a> {
                     Tipo::Tupla(v) => v.clone(),
                     _ => vec![Tipo::Qualquer; itens.len()],
                 };
+                // sem o tipo da tupla (um valor dinâmico), os itens saem pela interface
+                let dinamica = !matches!(t, Tipo::Tupla(_));
                 for (k, a) in itens.iter().enumerate() {
-                    let o = if java {
+                    let o = if java && dinamica {
+                        format!("((Tupla) {origem}).itens().get({k})")
+                    } else if java {
                         format!("{origem}.item{}()", k + 1)
                     } else {
                         format!("{origem}.Item{}", k + 1)

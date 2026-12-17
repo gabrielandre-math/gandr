@@ -105,6 +105,15 @@ O `Gandr.java` traz os módulos da biblioteca escritos em Java, com as mesmas me
 
 O `arquivos` também está inteiro: `ler`, `linhas`, `escrever`, `acrescentar`, `existe`, `remover`, `apagar`, `listar`, `criarPasta`, `tamanho`, `copiar`, `mover`, `éPasta`, `éArquivo`, `pastaAtual`, os caminhos (`caminho`, `nome`, `extensão`, `semExtensão`, `pasta`, `absoluto`) e `abrir`, com o arquivo aberto (`lerTudo`, `lerLinha`, `linhas`, `terminou`, `escrever`, `escreverLinha`, `fechar`, `fechado`, `caminho`) e o `tendo`, que fecha o arquivo no fim do bloco. A leitura exige UTF-8 válido, a listagem sai em ordem e as falhas viram `ErroDeArquivo` com o motivo em português ("a pasta não está vazia", "o arquivo não existe"). O `sistema` ganhou `executar` (o mesmo dicionário com `código`, `saída` e `erro`), `argumento`, `argumentosNomeados`, `arquitetura` e `variáveis`.
 
+Também estão inteiros no Java:
+
+- `tempo`: `Data` com fuso (criar, ler, somar, comparar, formatar com os nomes em português), `Duração`, `Cronômetro`, `agora`, `hoje`, `dormir` e os fusos fixos;
+- `matemática.fração`, com as frações reduzidas, a aritmética e as conversões;
+- `estatística`: média, mediana, moda, variância, desvio, quartis, percentis, correlação, regressão, normal, binomial, Poisson, testes de hipótese e o resto do módulo, com os mesmos arredondamentos;
+- `cripto`: SHA-1, SHA-256, SHA-512, MD5, HMAC, Base64, hexadecimal, UUID, sortear com segurança, César, Vigenère e o RSA de brinquedo;
+- `brasil`: CPF, CNPJ, CNH, PIS, título de eleitor, RENAVAM, passaporte, processo, CEP (com a consulta ao ViaCEP), telefone e DDD, placa, boleto, e-mail, moeda e valor por extenso, estados e regiões (com os municípios do IBGE), Páscoa, feriados e dias úteis;
+- `formatos`: além de `json` e `lerJson`, `csv`, `lerCsv` (com `cabeçalho` e `números`), `yaml`, `lerYaml`, `toml` e `lerToml`, com as mesmas mensagens de erro ("YAML mal formatado na linha 3: recuo inesperado").
+
 Com a variável de ambiente `GANDR_ISOLADO=1` (ou `java -Dgandr.isolado=true`), o programa traduzido roda como no corretor, nos testes e no editor web: a rede e os programas externos são recusados com a mesma mensagem ("este ambiente não deixa usar a rede"), os arquivos ficam na memória e somem no fim, as variáveis de ambiente aparecem vazias e o `sistema.escreverErro` sai junto com a saída. Os testes de conformidade rodam o Java assim, para dar a mesma saída do Gandr.
 
 ## O que não é traduzido
@@ -121,14 +130,12 @@ Com `--forçar`, cada uso vira um comentário (como instrução) ou uma chamada 
 
 Algumas partes da biblioteca ainda não têm versão no módulo de apoio e dão o erro **E4002**:
 
-- `formatos.csv`, `yaml`, `toml` e as leituras correspondentes;
-- `matemática.fração`;
-- `tempo.criarData`, datas, fusos, `duração` e `cronômetro`;
+- no Python e no JavaScript, `formatos.csv`, `yaml`, `toml` e as leituras correspondentes, `matemática.fração` e `tempo.criarData`, datas, fusos, `duração` e `cronômetro` (no Java estão inteiros);
 - no Python e no JavaScript, `arquivos` e as funções de `sistema` que rodam programas ou leem argumentos (no Java os dois estão inteiros);
 - `decimal`, no Python e no JavaScript (no Java ele vira `BigDecimal` com os 28 dígitos e o arredondamento do Gandr);
 - no Python e no JavaScript, os módulos `estruturas` e `algoritmos`, escritos em Gandr (o programa que os importa não é traduzido; escreva as classes no próprio programa, ou traduza para Java, que leva os dois módulos junto);
 - as funções de `rede` no Python e no JavaScript (no Java o módulo está inteiro, veja acima);
-- as funções de `estatística`, `cripto`, `brasil`, `dados`, `imagens` e `gráfico` que ainda não estão no apoio.
+- as funções de `estatística`, `cripto` e `brasil` no Python e no JavaScript (no Java estão inteiras), e as de `dados`, `imagens` e `gráfico` nos três destinos.
 
 A lista exata do que tem tradução fica em `crates/gandr_tradutores/src/biblioteca.rs` (`IMPLEMENTADAS`), e um teste confere que cada nome da lista existe nos dois módulos de apoio. No Java, a lista é a das funções de `Gandr.java`; uma função da biblioteca que não está nele dá E4002 com o nome da função.
 
@@ -285,13 +292,13 @@ Os quatro imprimem:
 
 O teste `crates/gandr_cli/tests/tradutores.rs` traduz os programas de `conformidade/` que não têm erro esperado, roda cada um com `python3` e com `node` (com a `.entrada` do programa, quando houver) e compara com a `.saida`. O teste `traducoes_para_java` faz o mesmo com `javac` e `java`: compila o `Gandr.java` uma vez, compila cada programa contra ele e roda com `LANG=C.UTF-8`, até oito programas ao mesmo tempo. Sem `python3`, `node` ou `javac` no sistema, aquela parte é pulada com um aviso. O teste falha se menos de 98% dos programas traduzidos (99% no Java) derem a mesma saída. `GANDR_TRADUCAO_FILTRO=parte_do_nome` roda só os programas cujo caminho contém o texto.
 
-Resultado atual, dos 442 programas sem erro esperado:
+Resultado atual, dos 443 programas sem erro esperado (o Python e o JavaScript ainda contam 442, antes de `27_biblioteca/formatos_casos_limite`, que dá E4002 nos dois):
 
 | Destino | Traduzidos | Mesma saída | Percentual |
 |---|---|---|---|
 | Python 3 | 317 | 316 | 99,7% |
 | JavaScript (Node) | 317 | 316 | 99,7% |
-| Java 21 | 352 | 351 | 99,7% |
+| Java 21 | 376 | 375 | 99,7% |
 
 O programa que falha no Python e no JavaScript é `25_maquina/visibilidade.gandr`: ele acessa um campo privado por um valor `qualquer` e espera o erro de execução do Gandr, que o código traduzido não confere (veja "Visibilidade" acima). No Java ele dá a mesma saída do Gandr, porque o acesso por `qualquer` passa pelo apoio, que confere a visibilidade. O que falha no Java é `27_biblioteca/grafemas.gandr`, que percorre um texto com emoji caractere a caractere (veja "Grafemas" acima).
 
@@ -300,5 +307,5 @@ O Java traduz mais programas que os outros dois porque leva junto os módulos `e
 Programas recusados, por motivo:
 
 - E4001 (sem tradução fiel), nos três destinos: `refletir` em `17_excecoes/hierarquia_embutida`, nos seis de `20_reflexao_decoradores` e em dois de `21_projetos_e_padroes`; o corretor (`testes`, `teste`, `afirmar`) nos nove de `23_testes` e em `26_padroes_modulos/decoradores_ensino`; `ajuda` em `24_ensino/ajuda`, `24_ensino/ajuda_classe`, `27_biblioteca/ajuda_biblioteca` e nos dois de `30_ajuda_de_erros`; `complexidade`, `contarOperações`, `medir`, `memória`/`pausar` nos programas de `24_ensino` com esses nomes; `coletarCiclos` em `25_maquina/coletor_ciclos`; `importar(...)` em `26_padroes_modulos/importar_dinamico`; `medir` e `contarOperações` em seis programas de `32_algoritmos`; `mostrarPassos` em dois de `32_algoritmos` (só no Java, que traduz o resto do módulo); `desenhar` nos programas de `33_desenhos` que desenham; `ajuda` em `36_dados_imagens_grafico/ajuda_modulos`.
-- E4002 (biblioteca ainda sem apoio): `formatos.csv`, `yaml` e `toml`, `matemática.fração`, datas e cronômetro, `decimal`, `rede`, `arquivos` e `sistema.executar` (esses quatro só no Python e no JavaScript), `estatística`, `cripto`, `brasil`, `dados`, `imagens` e `gráfico`, nos programas de `19_biblioteca_padrao`, `27_biblioteca`, `29_expressoes`, `34_modulos_rede_estatistica_cripto_brasil` e `36_dados_imagens_grafico` que os usam; no Python e no JavaScript, também os módulos `estruturas` e `algoritmos`.
+- E4002 (biblioteca ainda sem apoio): no Python e no JavaScript, `formatos.csv`, `yaml` e `toml`, `matemática.fração`, datas e cronômetro, `decimal`, `rede`, `arquivos`, `sistema.executar`, `estatística`, `cripto`, `brasil` e os módulos `estruturas` e `algoritmos`, nos programas de `19_biblioteca_padrao`, `27_biblioteca`, `29_expressoes` e `34_modulos_rede_estatistica_cripto_brasil` que os usam; nos três destinos, `dados`, `imagens` e `gráfico`, nos programas de `36_dados_imagens_grafico`.
 - No Java, `tendo`, mesclas, extensões, o `senão` do `tente`, fatias com passo, compreensões com vários `para`, desestruturação ou dicionário, `operador chamar`, o literal `r/.../`, métodos da biblioteca num valor de tipo aberto (o apoio procura o método pelo tipo do valor na hora) e laços que devolvem valor já têm tradução. Ainda dão E4002 com o nome da construção: a tarefa assíncrona (`tarefa`, `aguardar`), o `importar` dinâmico, uma classe declarada dentro de uma função e o método de extensão de outro arquivo.
