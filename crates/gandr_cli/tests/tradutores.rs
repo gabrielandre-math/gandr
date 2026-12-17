@@ -7,6 +7,9 @@
 //! `node` não estiverem instalados, a parte daquela linguagem é pulada com um
 //! aviso.
 //!
+//! O Java entra do mesmo jeito: cada tradução é compilada com `javac` e rodada
+//! com `java` (pulado com um aviso se o JDK não estiver instalado).
+//!
 //! `GANDR_TRADUCAO_DETALHES=1` mostra a diferença de cada programa que falhou;
 //! `GANDR_TRADUCAO_FILTRO=texto` roda só os programas cujo caminho tem o texto.
 
@@ -55,9 +58,14 @@ fn tem_interpretador(cmd: &str) -> bool {
 
 /// Roda `cmd arquivo` na pasta, com `entrada` na entrada padrão e um limite de tempo.
 fn rodar(cmd: &str, pasta: &Path, arquivo: &str, entrada: &str) -> Result<String, String> {
-    let mut filho = Command::new(cmd)
-        .arg(arquivo)
-        .current_dir(pasta)
+    let mut c = Command::new(cmd);
+    c.arg(arquivo).current_dir(pasta);
+    rodar_comando(c, entrada)
+}
+
+/// Roda o comando com `entrada` na entrada padrão e um limite de tempo.
+fn rodar_comando(mut c: Command, entrada: &str) -> Result<String, String> {
+    let mut filho = c
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -309,4 +317,184 @@ fn estouro_de_tipo_com_tamanho_para_igual() {
         }
         let _ = std::fs::remove_dir_all(&base);
     }
+}
+
+/// Compila a tradução para Java da pasta e roda a classe que tem o `main`.
+fn rodar_java(pasta: &Path, apoio: &Path, entrada: &str) -> Result<String, String> {
+    let mut fontes = Vec::new();
+    let mut principal = None;
+    for e in std::fs::read_dir(pasta)
+        .map_err(|e| e.to_string())?
+        .flatten()
+    {
+        let p = e.path();
+        if p.extension().is_none_or(|x| x != "java")
+            || p.file_name().is_some_and(|n| n == "Gandr.java")
+        {
+            continue;
+        }
+        if std::fs::read_to_string(&p).is_ok_and(|t| t.contains("public static void main(")) {
+            principal = p.file_stem().map(|s| s.to_string_lossy().into_owned());
+        }
+        fontes.push(p);
+    }
+    let principal = principal.ok_or("nenhuma classe tem o main")?;
+    let mut javac = Command::new("javac");
+    javac
+        .args(["-encoding", "UTF-8", "-nowarn", "-cp"])
+        .arg(apoio)
+        .arg("-d")
+        .arg(pasta.join("out"))
+        .args(&fontes)
+        .env("LC_ALL", "C.UTF-8")
+        .env("LANG", "C.UTF-8");
+    let c = javac.output().map_err(|e| e.to_string())?;
+    if !c.status.success() {
+        let err = String::from_utf8_lossy(&c.stderr);
+        let primeira = err.lines().find(|l| l.contains("error:")).unwrap_or("");
+        return Err(format!("não compilou: {primeira}"));
+    }
+    let sep = if cfg!(windows) { ";" } else { ":" };
+    let mut java = Command::new("java");
+    java.arg("-cp")
+        .arg(format!(
+            "{}{sep}{}",
+            pasta.join("out").display(),
+            apoio.display()
+        ))
+        .arg(&principal)
+        .current_dir(pasta)
+        .env("LC_ALL", "C.UTF-8")
+        .env("LANG", "C.UTF-8");
+    rodar_comando(java, entrada)
+}
+
+/// Traduz para Java, compila e roda os programas de conformidade sem erro, em
+/// paralelo, e compara com o `.saida` do Gandr.
+#[test]
+fn traducoes_para_java() {
+    if !tem_interpretador("javac") || !tem_interpretador("java") {
+        eprintln!("aviso: o JDK (`javac` e `java`) não está instalado; a tradução para Java não foi executada");
+        return;
+    }
+    let raiz = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformidade");
+    let mut todos = Vec::new();
+    programas(&raiz, &mut todos);
+    let filtro = std::env::var("GANDR_TRADUCAO_FILTRO").ok();
+    let lista: Vec<PathBuf> = todos
+        .into_iter()
+        .filter(|p| {
+            ler(&p.with_extension("erros")).is_none_or(|e| !e.contains("erro["))
+                && filtro
+                    .as_ref()
+                    .is_none_or(|f| p.to_string_lossy().contains(f.as_str()))
+        })
+        .collect();
+    let t = tradutor("java").unwrap();
+    let base = std::env::temp_dir().join(format!("gandr_traducao_{}_java", std::process::id()));
+    // o apoio compilado uma vez para todos
+    let apoio = base.join("apoio");
+    std::fs::create_dir_all(&apoio).unwrap();
+    let a = t.apoio();
+    std::fs::write(apoio.join(&a.caminho), &a.conteudo).unwrap();
+    let c = Command::new("javac")
+        .args(["-encoding", "UTF-8", "-nowarn", "-d"])
+        .arg(&apoio)
+        .arg(apoio.join(&a.caminho))
+        .env("LC_ALL", "C.UTF-8")
+        .env("LANG", "C.UTF-8")
+        .output()
+        .unwrap();
+    assert!(
+        c.status.success(),
+        "o Gandr.java não compilou:\n{}",
+        String::from_utf8_lossy(&c.stderr)
+    );
+    let detalhes = std::env::var_os("GANDR_TRADUCAO_DETALHES").is_some();
+    let proximo = std::sync::atomic::AtomicUsize::new(0);
+    let resultados = std::sync::Mutex::new(Vec::new());
+    let n = std::thread::available_parallelism()
+        .map_or(2, |n| n.get())
+        .min(8);
+    std::thread::scope(|s| {
+        for _ in 0..n {
+            s.spawn(|| {
+                let t = tradutor("java").unwrap();
+                loop {
+                    let k = proximo.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let Some(p) = lista.get(k) else { break };
+                    let tr = gandr_cli::traducao::traduzir_arquivo(
+                        p,
+                        t.as_ref(),
+                        &Opcoes::default(),
+                        &|c: &Path| ler(c),
+                    );
+                    if tr.traducao.tem_erros() || tr.traducao.arquivos.is_empty() {
+                        continue;
+                    }
+                    let pasta = base.join(format!("p{k}"));
+                    for a in &tr.traducao.arquivos {
+                        let c = pasta.join(&a.caminho);
+                        std::fs::create_dir_all(c.parent().unwrap()).unwrap();
+                        std::fs::write(&c, &a.conteudo).unwrap();
+                    }
+                    let entrada = ler(&p.with_extension("entrada")).unwrap_or_default();
+                    let esperado = ler(&p.with_extension("saida")).unwrap_or_default();
+                    let nome = p
+                        .strip_prefix(&raiz)
+                        .unwrap_or(p)
+                        .to_string_lossy()
+                        .to_string();
+                    let r = match rodar_java(&pasta, &apoio, &entrada) {
+                        Ok(obtido) if obtido == esperado => {
+                            let _ = std::fs::remove_dir_all(&pasta);
+                            None
+                        }
+                        Ok(obtido) => {
+                            if detalhes {
+                                eprintln!(
+                                    "--- {nome} (java)\nesperado:\n{esperado}\nveio:\n{obtido}"
+                                );
+                            }
+                            Some(diferenca(&esperado, &obtido))
+                        }
+                        Err(e) => {
+                            if detalhes {
+                                eprintln!("--- {nome} (java)\n{e}");
+                            }
+                            Some(e.lines().next().unwrap_or("").to_string())
+                        }
+                    };
+                    resultados.lock().unwrap().push((nome, r));
+                }
+            });
+        }
+    });
+    let mut r = resultados.into_inner().unwrap();
+    r.sort();
+    let traduzidos = r.len();
+    let falhas: Vec<_> = r
+        .iter()
+        .filter_map(|(n, m)| m.as_ref().map(|m| (n, m)))
+        .collect();
+    let passaram = traduzidos - falhas.len();
+    let pct = if traduzidos == 0 {
+        100.0
+    } else {
+        100.0 * passaram as f64 / traduzidos as f64
+    };
+    eprintln!(
+        "java: {} programas sem erro, {traduzidos} traduzidos, {passaram} com a mesma saída ({pct:.1}%)",
+        lista.len()
+    );
+    for (nome, motivo) in &falhas {
+        eprintln!("  falhou {nome}: {motivo}");
+    }
+    if falhas.is_empty() {
+        let _ = std::fs::remove_dir_all(&base);
+    }
+    assert!(
+        filtro.is_some() || pct >= 99.0,
+        "java: só {pct:.1}% das traduções deram a mesma saída"
+    );
 }
