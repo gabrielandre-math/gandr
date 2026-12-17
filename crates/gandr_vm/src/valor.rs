@@ -52,6 +52,33 @@ pub struct ClasseRt {
     /// `posicao_metodo` dá a posição pelo nome.
     pub vtabela: Vec<Valor>,
     pub posicao_metodo: HashMap<Txt, u32>,
+    /// Os campos de um objeto novo depois dos `iniciares`, quando eles só
+    /// guardam constantes (veja [`Molde`]).
+    pub molde: RefCell<Molde>,
+}
+
+/// Valores iniciais dos campos já calculados. Quando todos os `iniciares` da
+/// classe só guardam constantes nos campos (`isto.x = 0`), o primeiro objeto
+/// roda os iniciares de verdade e guarda o resultado e o que eles somaram
+/// nos contadores; os seguintes copiam os campos e somam o mesmo, sem
+/// entrar em cada iniciar.
+#[derive(Debug, Default)]
+pub enum Molde {
+    /// Ainda não se sabe (nenhum objeto criado).
+    #[default]
+    Desconhecido,
+    /// Os iniciares fazem mais que guardar constantes.
+    Nao,
+    Pronto(Rc<MoldeCampos>),
+}
+
+#[derive(Debug)]
+pub struct MoldeCampos {
+    pub campos: Vec<Valor>,
+    pub contadores: crate::observar::Contadores,
+    /// Quanto os iniciares somam à conta da hora da coleta (as referências
+    /// ao objeto que eles soltam).
+    pub eventos: usize,
 }
 
 static SERIAL_CLASSE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
