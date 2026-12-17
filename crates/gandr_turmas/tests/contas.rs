@@ -275,12 +275,15 @@ fn convite_cria_conta_e_vale_uma_vez() {
         &s,
         "POST",
         "convite/aceitar",
-        Some(obj(&[
-            ("codigo", &convite),
-            ("nome", "Bruno Reis"),
-            ("email", "ana@escola.br"),
-            ("senha", "melancia 2026"),
-        ])),
+        Some(
+            obj(&[
+                ("codigo", &convite),
+                ("nome", "Bruno Reis"),
+                ("email", "ana@escola.br"),
+                ("senha", "melancia 2026"),
+            ])
+            .com("aceito", true),
+        ),
     );
     assert_eq!(st, 409);
 
@@ -288,12 +291,15 @@ fn convite_cria_conta_e_vale_uma_vez() {
         &s,
         "POST",
         "convite/aceitar",
-        Some(obj(&[
-            ("codigo", &convite),
-            ("nome", "Bruno Reis"),
-            ("email", "bruno@escola.br"),
-            ("senha", "melancia 2026"),
-        ])),
+        Some(
+            obj(&[
+                ("codigo", &convite),
+                ("nome", "Bruno Reis"),
+                ("email", "bruno@escola.br"),
+                ("senha", "melancia 2026"),
+            ])
+            .com("aceito", true),
+        ),
     );
     assert_eq!(st, 200, "{}", j.escrever());
     assert_eq!(texto(&j, &["conta", "email"]), "bruno@escola.br");

@@ -10,7 +10,8 @@ use std::time::Duration;
 use gandr_cli::corretor::{self, Correcao};
 use gandr_cli::exercicio::Exercicio;
 use gandr_cli::{ia, similaridade};
-use gandr_turmas::config::IaConfig;
+use gandr_turmas::config::{CorrecaoConfig, IaConfig};
+use gandr_turmas::isolamento;
 use gandr_turmas::json::Json;
 use gandr_turmas::{Config, Exercicios, InfoExercicio, Nota};
 
@@ -23,7 +24,10 @@ const PASTAS_IGNORADAS: &[&str] = &["professor", ".git", "node_modules", "target
 
 /// Os exercícios que o servidor oferece, corrigidos pelo corretor do Gandr.
 pub(super) struct ExerciciosDoGandr {
-    lista: RwLock<Vec<(String, Exercicio)>>,
+    /// Id, exercício e o `exercicio.toml` de onde ele veio.
+    lista: RwLock<Vec<(String, Exercicio, PathBuf)>>,
+    /// O programa `gandr` e os limites, quando a correção roda num processo à parte.
+    isolado: Option<(PathBuf, CorrecaoConfig)>,
     /// Onde o painel grava os exercícios das turmas.
     criados: PathBuf,
     pub(super) temporaria: PathBuf,
@@ -34,7 +38,7 @@ pub(super) struct ExerciciosDoGandr {
 
 impl ExerciciosDoGandr {
     pub(super) fn ler(config: &Config) -> Result<ExerciciosDoGandr, String> {
-        let mut lista: Vec<(String, Exercicio)> = Vec::new();
+        let mut lista: Vec<(String, Exercicio, PathBuf)> = Vec::new();
         let mut avisos = Vec::new();
         for e in &config.exercicios {
             let ex = Exercicio::ler(&e.arquivo).map_err(|m| {
@@ -44,7 +48,7 @@ impl ExerciciosDoGandr {
                     e.arquivo.display()
                 )
             })?;
-            lista.push((e.id.clone(), ex));
+            lista.push((e.id.clone(), ex, e.arquivo.clone()));
         }
         for banco in &config.bancos {
             let nome = banco
@@ -95,6 +99,7 @@ impl ExerciciosDoGandr {
         let temporaria = std::env::temp_dir().join(format!("gandr-turmas-{}", std::process::id()));
         Ok(ExerciciosDoGandr {
             lista: RwLock::new(lista),
+            isolado: None,
             criados,
             temporaria,
             ia: config.ia.clone(),
@@ -106,9 +111,97 @@ impl ExerciciosDoGandr {
         self.lista.read().map(|l| l.len()).unwrap_or(0)
     }
 
+    /// Passa a corrigir num processo à parte (`programa turmas corrigir-um`),
+    /// com os limites de `limites`.
+    pub(super) fn isolar(&mut self, programa: PathBuf, limites: CorrecaoConfig) {
+        self.isolado = Some((programa, limites));
+    }
+
     fn achar(&self, id: &str) -> Option<Exercicio> {
+        self.achar_com_arquivo(id).map(|(e, _)| e)
+    }
+
+    fn achar_com_arquivo(&self, id: &str) -> Option<(Exercicio, PathBuf)> {
         let l = self.lista.read().ok()?;
-        l.iter().find(|(i, _)| i == id).map(|(_, e)| e.clone())
+        l.iter()
+            .find(|(i, _, _)| i == id)
+            .map(|(_, e, a)| (e.clone(), a.clone()))
+    }
+
+    /// Corrige num processo à parte: grava a resposta, roda
+    /// `gandr turmas corrigir-um` com os limites e lê o JSON que ele escreve.
+    fn correcao_isolada(
+        &self,
+        programa: &Path,
+        limites: &CorrecaoConfig,
+        toml: &Path,
+        codigo: &str,
+        aluno: &str,
+    ) -> Result<(Nota, Json), String> {
+        let pasta = self
+            .temporaria
+            .join(gandr_turmas::aleatorio::identificador(12)?);
+        std::fs::create_dir_all(&pasta).map_err(|e| e.to_string())?;
+        let arquivo = pasta.join(format!(
+            "{}.gandr",
+            gandr_turmas::servidor::nome_de_arquivo(aluno)
+        ));
+        let r = std::fs::write(&arquivo, codigo)
+            .map_err(|e| e.to_string())
+            .map(|_| {
+                isolamento::rodar(
+                    programa,
+                    &[
+                        "turmas".into(),
+                        "corrigir-um".into(),
+                        toml.into(),
+                        arquivo.clone().into(),
+                    ],
+                    limites,
+                )
+            });
+        let _ = std::fs::remove_dir_all(&pasta);
+        match r? {
+            Ok(saida) => {
+                let j = Json::ler(saida.trim())
+                    .map_err(|e| format!("a correção respondeu fora do formato: {e}"))?;
+                let nota = j
+                    .obter("nota")
+                    .and_then(Json::numero)
+                    .ok_or("a correção respondeu sem nota")?;
+                Ok((
+                    Nota {
+                        nota,
+                        maximo: j.obter("maximo").and_then(Json::numero).unwrap_or(10.0),
+                        resumo: j
+                            .obter("resumo")
+                            .and_then(Json::texto)
+                            .unwrap_or_default()
+                            .to_string(),
+                    },
+                    j.obter("detalhes").cloned().unwrap_or_else(Json::objeto),
+                ))
+            }
+            Err(parou) => {
+                let frase = parou.frase();
+                let mut resumo = frase.clone();
+                if let Some(c) = resumo.get_mut(0..1) {
+                    c.make_ascii_uppercase();
+                }
+                Ok((
+                    Nota {
+                        nota: 0.0,
+                        maximo: 10.0,
+                        resumo: format!("{resumo}."),
+                    },
+                    Json::objeto()
+                        .com("casos", Json::Lista(Vec::new()))
+                        .com("diagnosticos", Json::Lista(Vec::new()))
+                        .com("observacoes", Json::Lista(vec![Json::from(frase)]))
+                        .com("erros", Json::Lista(Vec::new())),
+                ))
+            }
+        }
     }
 
     /// Corrige `codigo` (de `aluno`) no exercício `ex`, numa pilha grande. O arquivo
@@ -270,14 +363,18 @@ impl ExerciciosDoGandr {
     }
 
     fn recarregar(&self, id: &str, pasta: &Path) -> Result<(), String> {
-        let ex = Exercicio::ler(&pasta.join("exercicio.toml"))?;
+        let toml = pasta.join("exercicio.toml");
+        let ex = Exercicio::ler(&toml)?;
         let mut l = self
             .lista
             .write()
             .map_err(|_| "lista de exercícios travada".to_string())?;
-        match l.iter_mut().find(|(i, _)| i == id) {
-            Some(x) => x.1 = ex,
-            None => l.push((id.to_string(), ex)),
+        match l.iter_mut().find(|(i, _, _)| i == id) {
+            Some(x) => {
+                x.1 = ex;
+                x.2 = toml;
+            }
+            None => l.push((id.to_string(), ex, toml)),
         }
         Ok(())
     }
@@ -289,7 +386,7 @@ impl Exercicios for ExerciciosDoGandr {
             .read()
             .map(|l| {
                 l.iter()
-                    .map(|(id, e)| InfoExercicio {
+                    .map(|(id, e, _)| InfoExercicio {
                         id: id.clone(),
                         titulo: e.titulo.clone(),
                     })
@@ -312,42 +409,14 @@ impl Exercicios for ExerciciosDoGandr {
         codigo: &str,
         aluno: &str,
     ) -> Result<(Nota, Json), String> {
-        let ex = self
-            .achar(id)
+        let (ex, toml) = self
+            .achar_com_arquivo(id)
             .ok_or_else(|| format!("exercício {id:?} desconhecido"))?;
+        if let Some((programa, limites)) = &self.isolado {
+            return self.correcao_isolada(programa, limites, &toml, codigo, aluno);
+        }
         let c = self.correcao(&ex, codigo, aluno)?;
-        let erros: Vec<Json> = erros_da_correcao(&c)
-            .into_iter()
-            .map(|(codigo, linha)| {
-                Json::objeto()
-                    .com("codigo", codigo)
-                    .com("linha", linha.map(Json::from).unwrap_or(Json::Nulo))
-            })
-            .collect();
-        let detalhes = Json::objeto()
-            .com("casos", casos_json(&c))
-            .com(
-                "diagnosticos",
-                Json::Lista(
-                    c.diagnosticos
-                        .iter()
-                        .map(|d| Json::from(cortar(d, TEXTO_MAXIMO)))
-                        .collect(),
-                ),
-            )
-            .com(
-                "observacoes",
-                Json::Lista(c.observacoes.iter().map(Json::from).collect()),
-            )
-            .com("erros", erros);
-        Ok((
-            Nota {
-                nota: c.nota,
-                maximo: 10.0,
-                resumo: resumo(&c),
-            },
-            detalhes,
-        ))
+        Ok(nota_e_detalhes(&c))
     }
 
     fn fonte(&self, id: &str) -> Option<Json> {
@@ -583,21 +652,66 @@ impl Exercicios for ExerciciosDoGandr {
     }
 }
 
+/// A nota e os detalhes (casos, diagnósticos, observações e erros) de uma correção.
+pub(super) fn nota_e_detalhes(c: &Correcao) -> (Nota, Json) {
+    let erros: Vec<Json> = erros_da_correcao(c)
+        .into_iter()
+        .map(|(codigo, linha)| {
+            Json::objeto()
+                .com("codigo", codigo)
+                .com("linha", linha.map(Json::from).unwrap_or(Json::Nulo))
+        })
+        .collect();
+    let detalhes = Json::objeto()
+        .com("casos", casos_json(c))
+        .com(
+            "diagnosticos",
+            Json::Lista(
+                c.diagnosticos
+                    .iter()
+                    .map(|d| Json::from(cortar(d, TEXTO_MAXIMO)))
+                    .collect(),
+            ),
+        )
+        .com(
+            "observacoes",
+            Json::Lista(c.observacoes.iter().map(Json::from).collect()),
+        )
+        .com("erros", erros);
+    (
+        Nota {
+            nota: c.nota,
+            maximo: 10.0,
+            resumo: resumo(c),
+        },
+        detalhes,
+    )
+}
+
+/// Corrige `resposta` no exercício de `toml`, numa pilha grande (o que o
+/// processo à parte de `gandr turmas corrigir-um` faz).
+pub(super) fn corrigir_arquivo(toml: &Path, resposta: &Path) -> Result<(Nota, Json), String> {
+    let ex = Exercicio::ler(toml)?;
+    let c = pilha_grande(|| corretor::corrigir_resposta(&ex, resposta))?;
+    Ok(nota_e_detalhes(&c))
+}
+
 /// Junta o exercício da pasta à lista (o primeiro de cada id fica).
 fn juntar(
-    lista: &mut Vec<(String, Exercicio)>,
+    lista: &mut Vec<(String, Exercicio, PathBuf)>,
     avisos: &mut Vec<String>,
     id: String,
     pasta: &Path,
 ) {
-    if lista.iter().any(|(i, _)| *i == id) {
+    if lista.iter().any(|(i, _, _)| *i == id) {
         avisos.push(format!(
             "o exercício {id:?} aparece duas vezes; fica o primeiro"
         ));
         return;
     }
-    match Exercicio::ler(&pasta.join("exercicio.toml")) {
-        Ok(ex) => lista.push((id, ex)),
+    let toml = pasta.join("exercicio.toml");
+    match Exercicio::ler(&toml) {
+        Ok(ex) => lista.push((id, ex, toml)),
         Err(m) => avisos.push(format!("{}: {m}", pasta.join("exercicio.toml").display())),
     }
 }
@@ -1032,6 +1146,52 @@ mod testes {
             .corrigir_detalhado("soma", "escreva(y)\n", "Diego")
             .unwrap();
         assert!(det.escrever().contains("E2101"), "{}", det.escrever());
+    }
+
+    #[test]
+    fn corrige_num_processo_a_parte() {
+        // o gandr de verdade fica ao lado da pasta deps dos testes
+        let Some(gandr) = std::env::current_exe()
+            .ok()
+            .and_then(|e| e.parent()?.parent().map(|p| p.join("gandr")))
+            .filter(|g| g.is_file())
+        else {
+            eprintln!("sem o binário gandr ao lado dos testes; pulei");
+            return;
+        };
+        let mut ex =
+            ExerciciosDoGandr::ler(&config(&std::env::temp_dir().join("gandr-sem-dados"))).unwrap();
+        ex.isolar(
+            gandr,
+            CorrecaoConfig {
+                isolar: true,
+                cpu_segundos: 20,
+                memoria_mb: 2048,
+                tempo_segundos: 60,
+            },
+        );
+        let certa = "var n = leia.inteiro()\nvar soma = 0\npara i de 1 até n {\n    soma += leia.inteiro()\n}\nescreva(soma)\n";
+        let (n, det) = ex.corrigir_detalhado("soma", certa, "Ana Lima").unwrap();
+        assert_eq!(n.nota, 10.0, "{}", n.resumo);
+        assert!(
+            det.escrever().contains("\"passou\":true"),
+            "{}",
+            det.escrever()
+        );
+        let (_, det) = ex
+            .corrigir_detalhado("soma", "escreva(y)\n", "Diego")
+            .unwrap();
+        assert!(det.escrever().contains("E2101"), "{}", det.escrever());
+        // um processo que passa do tempo de relógio leva zero com o motivo
+        ex.isolado.as_mut().unwrap().1.tempo_segundos = 0;
+        let (n, det) = ex.corrigir_detalhado("soma", certa, "Bruno").unwrap();
+        assert_eq!(n.nota, 0.0);
+        assert!(
+            n.resumo.starts_with("A correção passou de 0 s"),
+            "{}",
+            n.resumo
+        );
+        assert!(det.escrever().contains("encerrada"), "{}", det.escrever());
     }
 
     #[test]

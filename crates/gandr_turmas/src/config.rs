@@ -25,6 +25,91 @@ pub struct ExercicioConfig {
     pub arquivo: PathBuf,
 }
 
+/// Como o servidor manda e-mail: por SMTP (pelo `curl` da máquina) ou
+/// gravando cada mensagem como `.eml` numa pasta (para testar).
+#[derive(Debug, Clone, PartialEq)]
+pub enum ModoEmail {
+    Smtp {
+        servidor: String,
+        porta: u16,
+        /// `starttls` (porta 587), `tls` (porta 465) ou `nenhuma` (só na
+        /// rede interna).
+        seguranca: String,
+        usuario: Option<String>,
+        /// Nome da variável de ambiente com a senha do SMTP.
+        senha_ambiente: Option<String>,
+    },
+    Arquivo(PathBuf),
+}
+
+/// A seção `[email]`: convites, links de senha nova e avisos de prazo.
+#[derive(Debug, Clone, PartialEq)]
+pub struct EmailConfig {
+    pub modo: ModoEmail,
+    /// Quem aparece como remetente: `Turmas do Gandr <turmas@escola.edu.br>`.
+    pub remetente: String,
+    /// Quantas horas antes do prazo o aluno que não entregou recebe o aviso
+    /// (0 desliga o aviso).
+    pub aviso_de_prazo_horas: i64,
+}
+
+/// A seção `[backup]`: uma cópia por dia do banco e dos exercícios criados.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BackupConfig {
+    pub pasta: PathBuf,
+    /// A hora do dia, em UTC, a partir da qual sai a cópia do dia.
+    pub hora_utc: i64,
+    /// Quantas cópias guardar (as mais velhas saem).
+    pub manter: usize,
+}
+
+/// A seção `[correcao]`: cada correção roda num processo à parte, com
+/// limites que o sistema operacional impõe.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CorrecaoConfig {
+    pub isolar: bool,
+    /// Tempo de processador por correção.
+    pub cpu_segundos: u64,
+    /// Memória por correção (só onde o sistema aceita o limite: Linux).
+    pub memoria_mb: u64,
+    /// Tempo de relógio por correção; passou, o processo é encerrado.
+    pub tempo_segundos: u64,
+}
+
+impl Default for CorrecaoConfig {
+    fn default() -> Self {
+        CorrecaoConfig {
+            isolar: true,
+            cpu_segundos: 20,
+            memoria_mb: 2048,
+            tempo_segundos: 30,
+        }
+    }
+}
+
+/// A seção `[privacidade]`: termos de uso e política de privacidade.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PrivacidadeConfig {
+    /// Arquivos em Markdown que substituem os textos que vêm com o Gandr.
+    pub termos: Option<PathBuf>,
+    pub politica: Option<PathBuf>,
+    /// A quem escrever sobre os dados pessoais (o encarregado da faculdade).
+    pub contato: Option<String>,
+    /// Mudou a versão, todos aceitam de novo na próxima entrada.
+    pub versao: String,
+}
+
+impl Default for PrivacidadeConfig {
+    fn default() -> Self {
+        PrivacidadeConfig {
+            termos: None,
+            politica: None,
+            contato: None,
+            versao: "1".into(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Config {
     /// Endereço público do servidor, sem `/` no fim (o do proxy reverso).
@@ -39,6 +124,8 @@ pub struct Config {
     /// Pasta onde guardar as respostas entregues (opcional).
     pub entregas: Option<PathBuf>,
     pub nome: String,
+    /// O fuso das datas nos e-mails, em minutos (padrão -180, Brasília).
+    pub fuso_minutos: i64,
     pub exercicios: Vec<ExercicioConfig>,
     /// Pasta dos dados: `turmas.sqlite` e os exercícios criados
     /// pelo painel (em `exercicios/`). Padrão `dados`.
@@ -47,6 +134,10 @@ pub struct Config {
     /// exercício, com o caminho da pasta como id).
     pub bancos: Vec<PathBuf>,
     pub ia: Option<IaConfig>,
+    pub email: Option<EmailConfig>,
+    pub backup: Option<BackupConfig>,
+    pub correcao: CorrecaoConfig,
+    pub privacidade: PrivacidadeConfig,
 }
 
 fn texto(t: &Toml, secao: &str, chave: &str) -> Result<Option<String>, String> {
@@ -107,7 +198,19 @@ impl Config {
                     .into(),
             );
         }
-        conferir_chaves(&raiz, "raiz", &["servidor", "exercicio", "ia"])?;
+        conferir_chaves(
+            &raiz,
+            "raiz",
+            &[
+                "servidor",
+                "exercicio",
+                "ia",
+                "email",
+                "backup",
+                "correcao",
+                "privacidade",
+            ],
+        )?;
         let nome_secao = "servidor";
         let caminho = |s: String| -> PathBuf {
             let p = PathBuf::from(s);
@@ -130,6 +233,7 @@ impl Config {
                 "nome",
                 "dados",
                 "bancos",
+                "fuso",
             ],
         )?;
         let endereco = obrigatorio(f, nome_secao, "endereco")?
@@ -205,8 +309,78 @@ impl Config {
                 })
             }
         };
+        let fuso_minutos = match texto(f, nome_secao, "fuso")? {
+            None => -180,
+            Some(t) => crate::tempo::ler_fuso(&t)
+                .ok_or_else(|| format!("`fuso` em [servidor] é como \"-03:00\", não {t:?}"))?,
+        };
+        let dados = caminho(texto(f, nome_secao, "dados")?.unwrap_or_else(|| "dados".into()));
+        let email = match raiz.obter("email") {
+            None => None,
+            Some(e) => Some(ler_email(e, &caminho)?),
+        };
+        let backup = match raiz.obter("backup") {
+            None => None,
+            Some(b) => {
+                conferir_chaves(b, "backup", &["pasta", "hora_utc", "manter"])?;
+                Some(BackupConfig {
+                    pasta: texto(b, "backup", "pasta")?
+                        .map(&caminho)
+                        .unwrap_or_else(|| dados.join("backups")),
+                    hora_utc: inteiro(b, "backup", "hora_utc", 0, 23)?.unwrap_or(6),
+                    manter: inteiro(b, "backup", "manter", 1, 3650)?.unwrap_or(14) as usize,
+                })
+            }
+        };
+        let mut correcao = CorrecaoConfig::default();
+        if let Some(c) = raiz.obter("correcao") {
+            conferir_chaves(
+                c,
+                "correcao",
+                &["isolar", "cpu_segundos", "memoria_mb", "tempo_segundos"],
+            )?;
+            match c.obter("isolar") {
+                None => {}
+                Some(Toml::Logico(v)) => correcao.isolar = *v,
+                Some(_) => return Err("`isolar` em [correcao] precisa ser true ou false".into()),
+            }
+            if let Some(n) = inteiro(c, "correcao", "cpu_segundos", 1, 3600)? {
+                correcao.cpu_segundos = n as u64;
+            }
+            if let Some(n) = inteiro(c, "correcao", "memoria_mb", 64, 1_048_576)? {
+                correcao.memoria_mb = n as u64;
+            }
+            if let Some(n) = inteiro(c, "correcao", "tempo_segundos", 1, 3600)? {
+                correcao.tempo_segundos = n as u64;
+            }
+        }
+        let mut privacidade = PrivacidadeConfig::default();
+        if let Some(pv) = raiz.obter("privacidade") {
+            conferir_chaves(
+                pv,
+                "privacidade",
+                &["termos", "politica", "contato", "versao"],
+            )?;
+            privacidade.termos = texto(pv, "privacidade", "termos")?.map(&caminho);
+            privacidade.politica = texto(pv, "privacidade", "politica")?.map(&caminho);
+            privacidade.contato = texto(pv, "privacidade", "contato")?
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty());
+            if let Some(v) = texto(pv, "privacidade", "versao")? {
+                let v = v.trim().to_string();
+                if v.is_empty() || v.len() > 40 {
+                    return Err("`versao` em [privacidade] precisa ter de 1 a 40 caracteres".into());
+                }
+                privacidade.versao = v;
+            }
+        }
         Ok(Config {
-            dados: caminho(texto(f, nome_secao, "dados")?.unwrap_or_else(|| "dados".into())),
+            email,
+            fuso_minutos,
+            backup,
+            correcao,
+            privacidade,
+            dados,
             bancos,
             ia,
             endereco,
@@ -218,6 +392,85 @@ impl Config {
             exercicios,
         })
     }
+}
+
+fn inteiro(t: &Toml, secao: &str, chave: &str, min: i64, max: i64) -> Result<Option<i64>, String> {
+    match t.obter(chave) {
+        None => Ok(None),
+        Some(Toml::Inteiro(n)) if (min..=max).contains(n) => Ok(Some(*n)),
+        Some(_) => Err(format!(
+            "`{chave}` em [{secao}] precisa ser um inteiro de {min} a {max}"
+        )),
+    }
+}
+
+fn ler_email(e: &Toml, caminho: &dyn Fn(String) -> PathBuf) -> Result<EmailConfig, String> {
+    conferir_chaves(
+        e,
+        "email",
+        &[
+            "modo",
+            "servidor",
+            "porta",
+            "seguranca",
+            "usuario",
+            "senha_ambiente",
+            "remetente",
+            "pasta",
+            "aviso_de_prazo_horas",
+        ],
+    )?;
+    let remetente = obrigatorio(e, "email", "remetente")?;
+    if remetente.contains(['\r', '\n']) || !remetente.contains('@') {
+        return Err(
+            "`remetente` em [email] precisa ser um e-mail, como \"Turmas <turmas@escola.edu.br>\""
+                .into(),
+        );
+    }
+    let modo = match texto(e, "email", "modo")?.as_deref().unwrap_or("smtp") {
+        "smtp" => {
+            let seguranca = texto(e, "email", "seguranca")?.unwrap_or_else(|| "starttls".into());
+            let porta_padrao = match seguranca.as_str() {
+                "starttls" => 587,
+                "tls" => 465,
+                "nenhuma" => 25,
+                outra => {
+                    return Err(format!(
+                        "`seguranca` em [email] é starttls, tls ou nenhuma, não {outra:?}"
+                    ))
+                }
+            };
+            let servidor = obrigatorio(e, "email", "servidor")?;
+            if !servidor
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-')
+            {
+                return Err(format!(
+                    "`servidor` em [email] é só o nome da máquina, como smtp.escola.edu.br, não {servidor:?}"
+                ));
+            }
+            ModoEmail::Smtp {
+                servidor,
+                porta: inteiro(e, "email", "porta", 1, 65535)?.unwrap_or(porta_padrao) as u16,
+                seguranca,
+                usuario: texto(e, "email", "usuario")?.filter(|s| !s.trim().is_empty()),
+                senha_ambiente: texto(e, "email", "senha_ambiente")?
+                    .filter(|s| !s.trim().is_empty()),
+            }
+        }
+        "arquivo" => ModoEmail::Arquivo(caminho(obrigatorio(e, "email", "pasta")?)),
+        outro => {
+            return Err(format!(
+                "`modo` em [email] é smtp ou arquivo, não {outro:?}"
+            ))
+        }
+    };
+    Ok(EmailConfig {
+        modo,
+        remetente,
+        aviso_de_prazo_horas: inteiro(e, "email", "aviso_de_prazo_horas", 0, 24 * 14)?
+            .unwrap_or(24),
+    })
 }
 
 /// Os núcleos da máquina menos um (pelo menos um), para sobrar um para o
@@ -250,6 +503,8 @@ entregas = "entregas"
 dados = "dados"
 # bancos de exercícios inteiros (cada exercicio.toml vira um exercício)
 # bancos = ["/opt/gandr/exercicios"]
+# fuso das datas nos e-mails (padrão o de Brasília)
+# fuso = "-03:00"
 
 [[exercicio]]
 id = "soma"
@@ -263,6 +518,41 @@ arquivo = "exercicios/soma/exercicio.toml"
 # modelo = "qwen2.5-coder:14b"
 # endereco = "http://127.0.0.1:11434"
 # chave_ambiente = "GANDR_IA_CHAVE"
+
+# E-mail (opcional): convites da lista de alunos, link de senha nova pedido
+# na tela de entrar e aviso de prazo para quem ainda não entregou. Manda pelo
+# curl da máquina; a senha do SMTP fica numa variável de ambiente.
+# [email]
+# servidor = "smtp.escola.edu.br"
+# porta = 587
+# seguranca = "starttls"
+# usuario = "turmas@escola.edu.br"
+# senha_ambiente = "GANDR_SMTP_SENHA"
+# remetente = "Turmas do Gandr <turmas@escola.edu.br>"
+# aviso_de_prazo_horas = 24
+
+# Cópia diária (opcional) do banco e dos exercícios criados pelo painel,
+# numa pasta por dia (o banco em turmas.sqlite e a pasta exercicios).
+# [backup]
+# pasta = "dados/backups"
+# hora_utc = 6
+# manter = 14
+
+# Cada correção roda num processo à parte, com limite de processador, de
+# memória (Linux) e de tempo. Valores padrão:
+# [correcao]
+# isolar = true
+# cpu_segundos = 20
+# memoria_mb = 2048
+# tempo_segundos = 30
+
+# Termos de uso e política de privacidade (LGPD). Sem os arquivos, valem os
+# textos que vêm com o Gandr. Mudou a versão, todos aceitam de novo.
+# [privacidade]
+# termos = "termos.md"
+# politica = "privacidade.md"
+# contato = "privacidade@escola.edu.br"
+# versao = "2027-1"
 "#;
 
 #[cfg(test)]
@@ -281,6 +571,61 @@ mod testes {
             Config::de_texto(&tres, Path::new(".")).unwrap().corretores,
             3
         );
+    }
+
+    #[test]
+    fn secoes_opcionais() {
+        // tira o comentário das linhas de configuração depois de [email]
+        let (antes, depois) = EXEMPLO.split_at(EXEMPLO.find("# [email]").unwrap());
+        let ligadas: Vec<String> = depois
+            .lines()
+            .map(|l| match l.strip_prefix("# ") {
+                Some(t) if t.starts_with('[') || t.contains(" = ") => t.to_string(),
+                _ => l.to_string(),
+            })
+            .collect();
+        let tudo = format!("{antes}{}", ligadas.join("\n"));
+        let c = Config::de_texto(&tudo, Path::new("/srv/gandr")).unwrap();
+        let e = c.email.unwrap();
+        assert_eq!(e.aviso_de_prazo_horas, 24);
+        assert!(matches!(e.modo, ModoEmail::Smtp { porta: 587, .. }));
+        let b = c.backup.unwrap();
+        assert_eq!((b.hora_utc, b.manter), (6, 14));
+        assert_eq!(b.pasta, PathBuf::from("/srv/gandr/dados/backups"));
+        assert_eq!(c.correcao, CorrecaoConfig::default());
+        assert_eq!(c.privacidade.versao, "2027-1");
+        assert_eq!(
+            c.privacidade.termos,
+            Some(PathBuf::from("/srv/gandr/termos.md"))
+        );
+        // sem as seções, os padrões
+        let c = Config::de_texto(EXEMPLO, Path::new(".")).unwrap();
+        assert!(c.email.is_none() && c.backup.is_none());
+        assert!(c.correcao.isolar);
+        assert_eq!(c.privacidade.versao, "1");
+        let erro = |extra: &str| {
+            Config::de_texto(&format!("{EXEMPLO}\n{extra}"), Path::new(".")).unwrap_err()
+        };
+        assert!(erro("[email]\nservidor = \"x\"\n").contains("falta `remetente`"));
+        assert!(
+            erro("[email]\nservidor = \"a b\"\nremetente = \"t@x.br\"\n")
+                .contains("nome da máquina")
+        );
+        assert!(erro("[email]\nmodo = \"pombo\"\nremetente = \"t@x.br\"\n").contains("modo"));
+        assert!(erro("[correcao]\ncpu_segundos = 0\n").contains("cpu_segundos"));
+        assert!(erro("[backup]\nhora_utc = 25\n").contains("hora_utc"));
+        let arquivo = Config::de_texto(
+            &format!("{EXEMPLO}\n[email]\nmodo = \"arquivo\"\npasta = \"saida\"\nremetente = \"t@x.br\"\naviso_de_prazo_horas = 0\n"),
+            Path::new("/srv"),
+        )
+        .unwrap()
+        .email
+        .unwrap();
+        assert_eq!(
+            arquivo.modo,
+            ModoEmail::Arquivo(PathBuf::from("/srv/saida"))
+        );
+        assert_eq!(arquivo.aviso_de_prazo_horas, 0);
     }
 
     #[test]
