@@ -1,14 +1,15 @@
 // Ao digitar: as letras novas surgem com um fade curto e o cursor desliza
 // (preferência "Animar o que você digita"), e um som de teclado bem baixo
-// (preferência "Som de teclado"). O som é gerado na hora pelo Web Audio, sem
-// arquivo de áudio: um estalo de ruído filtrado e um corpo grave curto.
+// (preferência "Som de teclado", com cinco timbres para escolher). O som é
+// gerado na hora pelo Web Audio, sem arquivo de áudio: ruído filtrado para os
+// estalos e tons curtos para o corpo, a madeira, a gota e a campainha.
 //
 // Desempenho: a animação só marca os trechos digitados nos últimos 240 ms
 // (no máximo 48), mapeados a cada edição, então o custo não cresce com o
 // tamanho do arquivo. Colar, desfazer e trocar todo o texto não animam.
 import { StateEffect, RangeSetBuilder, type Transaction } from '@codemirror/state';
 import { ViewPlugin, Decoration, EditorView, type ViewUpdate, type DecorationSet } from '@codemirror/view';
-import { useEstado } from '../estado';
+import { useEstado, type TimbreDigitacao } from '../estado';
 
 /** Quanto dura a animação de cada letra (o CSS usa o mesmo valor). */
 export const DURACAO_TINTA = 240;
@@ -136,14 +137,6 @@ const tinta = ViewPlugin.fromClass(
 
 export type Tecla = 'letra' | 'espaco' | 'enter' | 'apagar';
 
-/** Cor de cada tecla: frequência do estalo, do corpo, duração e força. */
-const TIMBRE: Record<Tecla, { estalo: number; corpo: number; dura: number; forca: number }> = {
-  letra: { estalo: 2300, corpo: 210, dura: 0.045, forca: 1 },
-  espaco: { estalo: 1250, corpo: 140, dura: 0.07, forca: 0.9 },
-  enter: { estalo: 1000, corpo: 118, dura: 0.085, forca: 0.95 },
-  apagar: { estalo: 2900, corpo: 250, dura: 0.035, forca: 0.65 },
-};
-
 let contexto: AudioContext | null = null;
 let ruido: AudioBuffer | null = null;
 let ultimoSom = 0;
@@ -174,54 +167,134 @@ export function ganhoDoVolume(volume: number) {
   return 0.35 * v * v;
 }
 
-/** Toca uma tecla. `forcar` ignora a preferência (o teste do volume nas Preferências). */
-export function tocarTecla(tipo: Tecla, forcar = false) {
+const variar = (x: number, quanto: number) => x * (1 + (Math.random() * 2 - 1) * quanto);
+
+/** Ruído num filtro, com subida curta e queda exponencial: o estalo de uma tecla. */
+function estalo(ctx: AudioContext, saida: AudioNode, t: number, o: { filtro: BiquadFilterType; freq: number; q: number; pico: number; dura: number; atraso?: number }) {
+  const ini = t + (o.atraso || 0);
+  const fonte = ctx.createBufferSource();
+  fonte.buffer = ruido;
+  fonte.playbackRate.value = variar(1, 0.08);
+  const filtro = ctx.createBiquadFilter();
+  filtro.type = o.filtro;
+  filtro.frequency.value = variar(o.freq, 0.1);
+  filtro.Q.value = o.q;
+  const env = ctx.createGain();
+  env.gain.setValueAtTime(0, ini);
+  env.gain.linearRampToValueAtTime(o.pico, ini + 0.0015);
+  env.gain.exponentialRampToValueAtTime(0.0001, ini + o.dura);
+  fonte.connect(filtro).connect(env).connect(saida);
+  fonte.start(ini, Math.random() * 0.03, o.dura + 0.01);
+}
+
+/** Um tom curto que desliza de uma frequência a outra: o corpo, a madeira, a gota, a campainha. */
+function tom(ctx: AudioContext, saida: AudioNode, t: number, o: { onda: OscillatorType; de: number; ate: number; pico: number; dura: number; atraso?: number; subida?: number }) {
+  const ini = t + (o.atraso || 0);
+  const osc = ctx.createOscillator();
+  osc.type = o.onda;
+  const de = variar(o.de, 0.04);
+  osc.frequency.setValueAtTime(de, ini);
+  osc.frequency.exponentialRampToValueAtTime(de * (o.ate / o.de), ini + Math.min(o.dura, 0.05));
+  const env = ctx.createGain();
+  env.gain.setValueAtTime(0, ini);
+  env.gain.linearRampToValueAtTime(o.pico, ini + (o.subida || 0.002));
+  env.gain.exponentialRampToValueAtTime(0.0001, ini + o.dura);
+  osc.connect(env).connect(saida);
+  osc.start(ini);
+  osc.stop(ini + o.dura + 0.01);
+}
+
+type Receita = (ctx: AudioContext, saida: AudioNode, t: number, tecla: Tecla, pico: number) => void;
+
+/** A altura de cada tecla num timbre: letra, espaço, Enter e apagar. */
+const altura = (letra: number, espaco: number, enter: number, apagar: number) => ({ letra, espaco, enter, apagar });
+
+const SUAVE = {
+  estalo: altura(2300, 1250, 1000, 2900),
+  corpo: altura(210, 140, 118, 250),
+  dura: altura(0.045, 0.07, 0.085, 0.035),
+  forca: altura(1, 0.9, 0.95, 0.65),
+};
+const MECANICO = { clique: altura(4300, 3600, 3400, 4800), retorno: altura(1700, 1050, 900, 2000), forca: altura(1, 0.95, 1, 0.7) };
+const MADEIRA = { nota: altura(820, 560, 470, 980), forca: altura(1, 0.9, 0.95, 0.7) };
+const MAQUINA = { corpo: altura(1350, 820, 700, 1600), forca: altura(1, 0.9, 1, 0.7) };
+const GOTA = { nota: altura(880, 620, 520, 1100), forca: altura(1, 0.85, 0.9, 0.7) };
+
+/** Como cada timbre toca uma tecla. Nenhuma parte passa do pico, que vem do volume. */
+const RECEITAS: Record<TimbreDigitacao, Receita> = {
+  suave(ctx, saida, t, k, pico) {
+    const p = pico * SUAVE.forca[k];
+    estalo(ctx, saida, t, { filtro: 'bandpass', freq: SUAVE.estalo[k], q: 0.9, pico: p, dura: SUAVE.dura[k] });
+    tom(ctx, saida, t, { onda: 'sine', de: SUAVE.corpo[k], ate: SUAVE.corpo[k] * 0.7, pico: p * 0.45, dura: SUAVE.dura[k] * 0.8 });
+  },
+  mecanico(ctx, saida, t, k, pico) {
+    const p = pico * MECANICO.forca[k];
+    // o clique do mecanismo e, 11 ms depois, a tecla batendo no fundo
+    estalo(ctx, saida, t, { filtro: 'bandpass', freq: MECANICO.clique[k], q: 1.6, pico: p * 0.75, dura: 0.018 });
+    estalo(ctx, saida, t, { filtro: 'bandpass', freq: MECANICO.retorno[k], q: 1.2, pico: p, dura: k === 'espaco' || k === 'enter' ? 0.06 : 0.04, atraso: 0.011 });
+    tom(ctx, saida, t, { onda: 'sine', de: 170, ate: 115, pico: p * 0.3, dura: 0.035, atraso: 0.011 });
+  },
+  madeira(ctx, saida, t, k, pico) {
+    const p = pico * MADEIRA.forca[k];
+    const f = MADEIRA.nota[k];
+    tom(ctx, saida, t, { onda: 'triangle', de: f, ate: f * 0.94, pico: p * 0.8, dura: 0.075, subida: 0.001 });
+    tom(ctx, saida, t, { onda: 'sine', de: f * 2.7, ate: f * 2.6, pico: p * 0.2, dura: 0.03, subida: 0.001 });
+    estalo(ctx, saida, t, { filtro: 'bandpass', freq: f * 2.2, q: 5, pico: p * 0.5, dura: 0.022 });
+  },
+  maquina(ctx, saida, t, k, pico) {
+    const p = pico * MAQUINA.forca[k];
+    // o tipo batendo no papel: seco e agudo, com o corpo da máquina logo atrás
+    estalo(ctx, saida, t, { filtro: 'highpass', freq: 2600, q: 0.7, pico: p * 0.85, dura: 0.014 });
+    estalo(ctx, saida, t, { filtro: 'bandpass', freq: MAQUINA.corpo[k], q: 2.4, pico: p, dura: k === 'espaco' ? 0.07 : 0.05, atraso: 0.004 });
+    if (k === 'enter') {
+      // a campainha do fim da linha, baixa e curta
+      tom(ctx, saida, t, { onda: 'sine', de: 1760, ate: 1760, pico: p * 0.22, dura: 0.55, atraso: 0.06, subida: 0.003 });
+      tom(ctx, saida, t, { onda: 'sine', de: 2637, ate: 2637, pico: p * 0.1, dura: 0.35, atraso: 0.06, subida: 0.003 });
+    }
+  },
+  gota(ctx, saida, t, k, pico) {
+    const p = pico * GOTA.forca[k];
+    const f = GOTA.nota[k];
+    tom(ctx, saida, t, { onda: 'sine', de: f, ate: f * 1.7, pico: p * 0.7, dura: 0.07, subida: 0.003 });
+  },
+};
+
+/** Os sons para escolher, na ordem das Preferências. */
+export const TIMBRES: { id: TimbreDigitacao; nome: string; descricao: string }[] = [
+  { id: 'suave', nome: 'Suave', descricao: 'Estalo abafado e curto, quase só o toque.' },
+  { id: 'mecanico', nome: 'Mecânico', descricao: 'Clique e a tecla batendo no fundo, como um teclado mecânico.' },
+  { id: 'madeira', nome: 'Madeira', descricao: 'Toque oco e redondo, cada tecla numa nota.' },
+  { id: 'maquina', nome: 'Máquina de escrever', descricao: 'Batida seca no papel; o Enter toca a campainha.' },
+  { id: 'gota', nome: 'Gota', descricao: 'Um plim curto que sobe, sem estalo.' },
+];
+
+/** Toca uma tecla. `forcar` ignora a preferência (a amostra nas Preferências); `timbre` troca o som escolhido. */
+export function tocarTecla(tipo: Tecla, forcar = false, timbre?: TimbreDigitacao) {
   if (!forcar && !somLigado()) return;
   const agora = performance.now();
   if (agora - ultimoSom < 22) return; // tecla segurada: não empilha estalos
   ultimoSom = agora;
   const ctx = audio();
   if (!ctx || !ruido) return;
-  const tim = TIMBRE[tipo];
-  const pico = ganhoDoVolume(preferencias().volumeDigitacao) * tim.forca;
+  const p = preferencias();
+  const pico = ganhoDoVolume(p.volumeDigitacao);
   if (pico <= 0) return;
+  const receita = RECEITAS[timbre || p.timbreDigitacao] || RECEITAS.suave;
   const t = ctx.currentTime + 0.002;
-  const variar = (x: number, quanto: number) => x * (1 + (Math.random() * 2 - 1) * quanto);
-
-  const fim = ctx.createGain();
-  fim.gain.value = 1;
   const suave = ctx.createBiquadFilter();
   suave.type = 'lowpass';
   suave.frequency.value = 5200;
-  suave.connect(fim).connect(ctx.destination);
+  suave.connect(ctx.destination);
+  receita(ctx, suave, t, tipo, pico);
+}
 
-  // estalo: ruído num passa-faixa, com subida de 1,5 ms e queda exponencial
-  const fonte = ctx.createBufferSource();
-  fonte.buffer = ruido;
-  fonte.playbackRate.value = variar(1, 0.08);
-  const faixa = ctx.createBiquadFilter();
-  faixa.type = 'bandpass';
-  faixa.frequency.value = variar(tim.estalo, 0.12);
-  faixa.Q.value = 0.9;
-  const env = ctx.createGain();
-  env.gain.setValueAtTime(0, t);
-  env.gain.linearRampToValueAtTime(pico, t + 0.0015);
-  env.gain.exponentialRampToValueAtTime(0.0001, t + tim.dura);
-  fonte.connect(faixa).connect(env).connect(suave);
-  fonte.start(t, Math.random() * 0.03, tim.dura + 0.01);
+const AMOSTRA: [Tecla, number][] = [['letra', 0], ['letra', 120], ['letra', 215], ['espaco', 340], ['letra', 470], ['enter', 600]];
+let amostraAtual: ReturnType<typeof setTimeout>[] = [];
 
-  // corpo: um seno grave bem curto, a "batida" da tecla no fundo
-  const osc = ctx.createOscillator();
-  osc.type = 'sine';
-  osc.frequency.setValueAtTime(variar(tim.corpo, 0.06), t);
-  osc.frequency.exponentialRampToValueAtTime(tim.corpo * 0.7, t + tim.dura);
-  const envCorpo = ctx.createGain();
-  envCorpo.gain.setValueAtTime(0, t);
-  envCorpo.gain.linearRampToValueAtTime(pico * 0.45, t + 0.002);
-  envCorpo.gain.exponentialRampToValueAtTime(0.0001, t + tim.dura * 0.8);
-  osc.connect(envCorpo).connect(suave);
-  osc.start(t);
-  osc.stop(t + tim.dura + 0.01);
+/** Uma frase curta digitada com o timbre: o que toca ao escolher um som nas Preferências. */
+export function tocarAmostra(timbre: TimbreDigitacao) {
+  for (const r of amostraAtual) clearTimeout(r);
+  amostraAtual = AMOSTRA.map(([tecla, ms]) => setTimeout(() => tocarTecla(tecla, true, timbre), ms));
 }
 
 /** Que som a transação pede (null: nenhum). */

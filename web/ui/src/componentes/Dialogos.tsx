@@ -8,15 +8,15 @@ import * as Switch from '@radix-ui/react-switch';
 import * as Radio from '@radix-ui/react-radio-group';
 import * as Select from '@radix-ui/react-select';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, Copy, Check, ChevronDown, FolderOpen, Trash2 } from 'lucide-react';
-import { useEstado, definir, ler, type Dialogo, type ProvedorIa, type ContasIa } from '../estado';
+import { X, Copy, Check, ChevronDown, FolderOpen, Trash2, Palette, SquareCode, Keyboard, MessageCircleQuestion } from 'lucide-react';
+import { useEstado, definir, ler, type Dialogo, type ProvedorIa, type ContasIa, type TimbreDigitacao } from '../estado';
 import * as c from '../controle';
 import { nomeDeArquivo } from '../util';
 import { Botao, BotaoIcone } from './ui';
 import { NIVEIS_IA, guardarChave, apagarChave, buscarModelos, entrarChatGpt, cancelarEntrada, sairChatGpt, abrirUsoDoChatGpt, conferirClaudeCode } from '../ia';
 import { NATIVO } from '../nativo';
 import { marcaDoProvedor } from '../marcas/ia';
-import { tocarTecla } from '../editor/digitacao';
+import { tocarAmostra, TIMBRES } from '../editor/digitacao';
 
 /** Guarda o último valor não nulo para a janela continuar desenhada enquanto fecha. */
 function useUltimo<T>(v: T | null | undefined): T | null {
@@ -27,7 +27,7 @@ function useUltimo<T>(v: T | null | undefined): T | null {
 
 const fechar = () => definir({ dialogo: null });
 
-function Janela({ aberta, aoFechar, titulo, descricao, largura = 'm', id, children }: { aberta: boolean; aoFechar: () => void; titulo: string; descricao?: ReactNode; largura?: 'p' | 'm' | 'g'; id?: string; children: ReactNode }) {
+function Janela({ aberta, aoFechar, titulo, descricao, largura = 'm', id, children }: { aberta: boolean; aoFechar: () => void; titulo: string; descricao?: ReactNode; largura?: 'p' | 'm' | 'g' | 'xg'; id?: string; children: ReactNode }) {
   return (
     <D.Root open={aberta} onOpenChange={(v) => !v && aoFechar()}>
       <D.Portal>
@@ -616,12 +616,78 @@ function GrupoIa() {
   );
 }
 
+/** As seções das Preferências, na ordem da coluna da esquerda. */
+const SECOES_PREF = [
+  { id: 'secaoAparencia', nome: 'Aparência', icone: <Palette size={15} /> },
+  { id: 'secaoEditor', nome: 'Editor', icone: <SquareCode size={15} /> },
+  { id: 'secaoDigitar', nome: 'Ao digitar', icone: <Keyboard size={15} /> },
+  { id: 'secaoIa', nome: 'Ajuda da IA', icone: <MessageCircleQuestion size={15} /> },
+];
+
+function Secao({ id, titulo, resumo, children }: { id: string; titulo: string; resumo: string; children: ReactNode }) {
+  return (
+    <section className="secao-pref" id={id} aria-labelledby={`${id}-titulo`}>
+      <header className="cabeca-secao-pref">
+        <h3 className="titulo-secao-pref" id={`${id}-titulo`}>{titulo}</h3>
+        <p className="resumo-secao-pref">{resumo}</p>
+      </header>
+      {children}
+    </section>
+  );
+}
+
+/** Coluna das seções à esquerda e o conteúdo rolando à direita; a seção visível fica marcada. */
+function CorpoPreferencias({ children }: { children: ReactNode }) {
+  const rolo = useRef<HTMLDivElement>(null);
+  const [atual, setAtual] = useState(SECOES_PREF[0].id);
+  const acompanhar = () => {
+    const r = rolo.current;
+    if (!r) return;
+    const topo = r.getBoundingClientRect().top;
+    let vista = SECOES_PREF[0].id;
+    for (const s of SECOES_PREF) {
+      const el = r.querySelector<HTMLElement>(`#${s.id}`);
+      if (el && el.getBoundingClientRect().top - topo <= 48) vista = s.id;
+    }
+    // no fim da rolagem a última seção conta como vista, mesmo curta
+    if (r.scrollTop > 0 && r.scrollTop + r.clientHeight >= r.scrollHeight - 2) vista = SECOES_PREF[SECOES_PREF.length - 1].id;
+    setAtual(vista);
+  };
+  const ir = (id: string) => {
+    const r = rolo.current;
+    const el = r?.querySelector<HTMLElement>(`#${id}`);
+    if (!r || !el) return;
+    const parado = document.documentElement.dataset.movimento === 'reduzido'
+      || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const topo = el.getBoundingClientRect().top - r.getBoundingClientRect().top + r.scrollTop;
+    if (typeof r.scrollTo === 'function') r.scrollTo({ top: topo, behavior: parado ? 'auto' : 'smooth' });
+    else r.scrollTop = topo;
+    setAtual(id);
+  };
+  return (
+    <div className="corpo-pref">
+      <nav className="secoes-pref" aria-label="Seções das Preferências">
+        {SECOES_PREF.map((s) => (
+          <button key={s.id} type="button" className="secao-pref-link" aria-current={atual === s.id ? 'true' : undefined} onClick={() => ir(s.id)}>
+            {s.icone}
+            <span>{s.nome}</span>
+          </button>
+        ))}
+      </nav>
+      <div className="conteudo-pref" ref={rolo} onScroll={acompanhar}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 function DialogoPreferencias() {
   const aberta = useEstado((s) => s.dialogo?.tipo === 'preferencias');
   const p = useEstado((s) => s.preferencias);
   return (
-    <Janela aberta={aberta} aoFechar={fechar} titulo="Preferências" id="dialogoPreferencias" descricao="Ficam guardadas neste navegador, junto com o último projeto aberto. A chave da IA não fica aqui.">
-      <h3 className="titulo-grupo-pref">Aparência</h3>
+    <Janela aberta={aberta} aoFechar={fechar} titulo="Preferências" largura="xg" id="dialogoPreferencias">
+      <CorpoPreferencias>
+      <Secao id="secaoAparencia" titulo="Aparência" resumo="Família de cores, as duas fontes e o tamanho da barra de cima.">
       <div className="grupo-pref">
         <div className="familias" role="radiogroup" aria-label="Família de cores">
           {c.FAMILIAS.map((f) => (
@@ -661,7 +727,8 @@ function DialogoPreferencias() {
           Barra de cima só com ícones (o nome aparece ao passar o mouse)
         </Chave>
       </div>
-      <h3 className="titulo-grupo-pref">Editor</h3>
+      </Secao>
+      <Secao id="secaoEditor" titulo="Editor" resumo="Letra do código, nível dos arquivos novos, a entrada do programa e as dicas em cinza.">
       <div className="grupo-pref">
         <div className="linha-pref">
           <span>Tamanho da letra do código</span>
@@ -713,11 +780,16 @@ function DialogoPreferencias() {
           Reduzir animações: as estruturas e os painéis mudam sem deslizar
         </Chave>
       </div>
-      <h3 className="titulo-grupo-pref">Ao digitar</h3>
-      <GrupoDigitacao />
-      <h3 className="titulo-grupo-pref">Ajuda da IA</h3>
-      <GrupoIa />
-      <footer className="acoes-janela">
+      </Secao>
+      <Secao id="secaoDigitar" titulo="Ao digitar" resumo="Animação das letras e som de teclado, com cinco sons para escolher.">
+        <GrupoDigitacao />
+      </Secao>
+      <Secao id="secaoIa" titulo="Ajuda da IA" resumo="Provedor, nível de ajuda e o que sai do computador antes de cada pergunta.">
+        <GrupoIa />
+      </Secao>
+      </CorpoPreferencias>
+      <footer className="acoes-janela rodape-pref">
+        <p className="nota rodape-pref-nota">Ficam guardadas neste navegador, junto com o último projeto aberto. A chave da IA não fica aqui.</p>
         <Botao variante="fantasma" id="btPreferenciasPadrao" onClick={c.preferenciasPadrao}>Voltar ao padrão</Botao>
         <Botao variante="primario" onClick={fechar}>Pronto</Botao>
       </footer>
@@ -753,13 +825,26 @@ function GrupoDigitacao() {
       )}
       <Chave id="prefSomDigitacao" marcado={p.somDigitacao} aoMudar={(v) => {
         c.mudarPreferencias({ somDigitacao: v });
-        if (v) tocarTecla('letra', true);
+        if (v) tocarAmostra(p.timbreDigitacao);
       }}>
         Som de teclado bem baixo enquanto você digita
       </Chave>
       {p.somDigitacao && (
         <div className="volume-digitacao">
           <div className="linha-pref">
+            <span>Som das teclas</span>
+            <span className="nota">Clique num som para ouvir</span>
+          </div>
+          <Radio.Root className="timbres" id="escolhaSomDigitacao" aria-label="Som das teclas" value={p.timbreDigitacao}
+            onValueChange={(v) => c.mudarPreferencias({ timbreDigitacao: v as TimbreDigitacao })}>
+            {TIMBRES.map((t) => (
+              <Radio.Item key={t.id} value={t.id} id={`som-${t.id}`} className="timbre" onClick={() => tocarAmostra(t.id)}>
+                <span className="timbre-nome">{t.nome}</span>
+                <span className="timbre-nota">{t.descricao}</span>
+              </Radio.Item>
+            ))}
+          </Radio.Root>
+          <div className="linha-pref linha-volume">
             <span>Volume do teclado</span>
             <strong className="valor-pref" id="valorVolumeDigitacao">{p.volumeDigitacao}%</strong>
           </div>
@@ -770,7 +855,7 @@ function GrupoDigitacao() {
             step={5}
             value={[p.volumeDigitacao]}
             onValueChange={([v]) => c.mudarPreferencias({ volumeDigitacao: v })}
-            onValueCommit={() => tocarTecla('letra', true)}
+            onValueCommit={() => tocarAmostra(p.timbreDigitacao)}
           >
             <Slider.Track className="trilha-fundo"><Slider.Range className="trilha-feita" /></Slider.Track>
             <Slider.Thumb className="trilha-pegador" id="prefVolumeDigitacao" aria-label="Volume do som de teclado" />

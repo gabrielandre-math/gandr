@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { flushSync } from 'react-dom';
 import { Trabalhador, ENTRADA_BLOQUEANTE, type ErroParado } from './nucleo';
 import { NATIVO, abrirPasta, lerPasta, gravarPasta, arquivosIniciais, aoAbrirDoSistema, type PastaAberta } from './nativo';
-import { definir, ler, PREFERENCIAS_PADRAO, ABAS, VELOCIDADES, type Aba, type Diagnostico, type Preferencias, type DadosExercicio, type CaixaDeErro, type LinhaTerminal, type FuncaoBigO, type MedidaBigO, type CartaoFluxo } from './estado';
+import { definir, ler, PREFERENCIAS_PADRAO, TIMBRES_DIGITACAO, ABAS, VELOCIDADES, type Aba, type Diagnostico, type Preferencias, type DadosExercicio, type CaixaDeErro, type LinhaTerminal, type FuncaoBigO, type MedidaBigO, type CartaoFluxo } from './estado';
 import { TIPOS as TIPOS_UML, tipoDe as tipoUml } from './uml/modelo';
 import { GP, GE, GC, GD, type Projeto, type Arquivo, type Exemplo, type Trecho } from './legado';
 import * as ed from './editor/editor';
@@ -98,6 +98,7 @@ export function mudarPreferencias(mudanca: Partial<Preferencias>) {
   p.somDigitacao = !!p.somDigitacao;
   const vol = Math.round(Number(p.volumeDigitacao));
   p.volumeDigitacao = Number.isFinite(vol) ? Math.min(100, Math.max(0, vol)) : PREFERENCIAS_PADRAO.volumeDigitacao;
+  if (!(TIMBRES_DIGITACAO as readonly string[]).includes(p.timbreDigitacao)) p.timbreDigitacao = PREFERENCIAS_PADRAO.timbreDigitacao;
   p.iaLigada = !!p.iaLigada;
   if (!['pistas', 'medio', 'completo'].includes(p.iaNivel)) p.iaNivel = 'medio';
   p.iaProvedor = String(p.iaProvedor || 'ollama');
