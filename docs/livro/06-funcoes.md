@@ -274,6 +274,25 @@ escreva(formatar(matemática.seno(matemática.pi / 2), casas: 1));
 1,0
 ```
 
+Algumas funções de módulo devolvem um **objeto** com tipo próprio, como a
+fração de `matemática.fração`, o arquivo de `arquivos.abrir`, a data de
+`tempo.dataHora` ou a tabela de `dados.tabela`. O tipo tem nome (`Fração`,
+`Arquivo`, `Data`, `Tabela`) e pode ser escrito numa declaração; o verificador
+confere os métodos chamados e os argumentos de cada um, e o editor lista os
+métodos do objeto depois do ponto.
+
+```gandr
+importar matemática;
+
+var metade: Fração = matemática.fração(1, 2);
+var terço = matemática.fração(1, 3);
+escreva(metade.somar(terço), metade > terço);
+```
+
+```saida
+5/6 verdadeiro
+```
+
 `gandr ajuda matemática` lista tudo o que o módulo tem. O apêndice H mostra
 como dividir um programa em vários arquivos (seus próprios módulos) e como
 usar pacotes.

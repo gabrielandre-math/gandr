@@ -8,7 +8,7 @@ escreva("um, dois;três  quatro".dividir(regex("[,; ]+")));
 escreva("preço: 10 reais".substituirTodos(regex("\\d+"), x => texto(inteiro(x) * 2)));
 
 // grupos, grupos nomeados e posições em grafemas
-var m = "👍🏽 nasceu em 15/12/2026".buscar("(?<dia>\\d\\d)/(?<mes>\\d\\d)/(\\d{4})");
+var m = "👍🏽 nasceu em 15/12/2026".buscar("(?<dia>\\d\\d)/(?<mes>\\d\\d)/(\\d{4})")!;
 escreva(m.texto(), m.início(), m.fim());
 escreva(m.grupo(), m.grupo(3), m.grupo("dia"), m.grupos(), m.nomeados());
 escreva("nada aqui".buscar("\\d"));

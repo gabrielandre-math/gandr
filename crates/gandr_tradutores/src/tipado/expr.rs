@@ -1380,7 +1380,15 @@ impl<'a> Emissor<'a> {
             let nm = self.nome_membro(nome);
             let q = self.quem();
             let f = if java { "Gandr.campo" } else { "Gandr.Campo" };
-            return Cod::prim(format!("{f}({o}, \"{nm}\", {q})")).caixa();
+            let chamada = format!("{f}({o}, \"{nm}\", {q})");
+            // o campo de um objeto da biblioteca tem tipo (`resposta.estado`)
+            let t = self.tipo(e);
+            if t.eh_aberto() {
+                return Cod::prim(chamada).caixa();
+            }
+            let tc = self.tjc(&t);
+            let c = Cod::prim(format!("(({tc}) {chamada})"));
+            return if java { c.caixa() } else { c };
         }
         let o = self.exp(objeto, P_PRIM);
         // erro: `e.mensagem`

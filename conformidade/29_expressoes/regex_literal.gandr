@@ -32,7 +32,7 @@ escreva("a1b22c333".buscarTodos(r/\d+/));
 escreva("Ana Maria".corresponde(nome), nome.corresponde("ANA"));
 escreva("um, dois;três".dividir(r/[,;] ?/));
 escreva("2026-12-15".substituirTodos(r/(\d+)-(\d+)-(\d+)/, "$3/$2/$1"));
-escreva(r/(?<dd>\d\d)\/(?<mm>\d\d)/.buscar("hoje é 15/12").grupo("mm"));
+escreva(r/(?<dd>\d\d)\/(?<mm>\d\d)/.buscar("hoje é 15/12")!.grupo("mm"));
 
 // depois de um valor, `r/2/5` é divisão
 var q = 20;

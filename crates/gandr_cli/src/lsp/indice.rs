@@ -206,6 +206,7 @@ pub fn receptor_de(t: &Tipo) -> Option<Receptor> {
         Tipo::Tupla(_) => Receptor::Tupla,
         Tipo::Intervalo => Receptor::Intervalo,
         Tipo::Conjunto(_) => Receptor::Conjunto,
+        Tipo::Nativo(r) => *r,
         Tipo::Opcional(t) => return receptor_de(t),
         _ => return None,
     })
