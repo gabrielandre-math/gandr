@@ -10,9 +10,9 @@ use std::time::Duration;
 use gandr_cli::corretor::{self, Correcao};
 use gandr_cli::exercicio::Exercicio;
 use gandr_cli::{ia, similaridade};
-use gandr_lti::config::IaConfig;
-use gandr_lti::json::Json;
-use gandr_lti::{Config, Exercicios, InfoExercicio, Nota};
+use gandr_turmas::config::IaConfig;
+use gandr_turmas::json::Json;
+use gandr_turmas::{Config, Exercicios, InfoExercicio, Nota};
 
 /// Quanto de cada texto (entrada, saída) vai para o banco do painel.
 const TEXTO_MAXIMO: usize = 4000;
@@ -117,11 +117,11 @@ impl ExerciciosDoGandr {
     fn correcao(&self, ex: &Exercicio, codigo: &str, aluno: &str) -> Result<Correcao, String> {
         let pasta = self
             .temporaria
-            .join(gandr_lti::aleatorio::identificador(12)?);
+            .join(gandr_turmas::aleatorio::identificador(12)?);
         std::fs::create_dir_all(&pasta).map_err(|e| e.to_string())?;
         let arquivo = pasta.join(format!(
             "{}.gandr",
-            gandr_lti::servidor::nome_de_arquivo(aluno)
+            gandr_turmas::servidor::nome_de_arquivo(aluno)
         ));
         let c = std::fs::write(&arquivo, codigo)
             .map_err(|e| e.to_string())
@@ -356,7 +356,7 @@ impl Exercicios for ExerciciosDoGandr {
     }
 
     fn validar(&self, rascunho: &Json) -> Json {
-        let pasta = match gandr_lti::aleatorio::identificador(12) {
+        let pasta = match gandr_turmas::aleatorio::identificador(12) {
             Ok(n) => self.temporaria.join(format!("rascunho-{n}")),
             Err(e) => return Json::objeto().com("ok", false).com("erro", e),
         };
@@ -560,7 +560,7 @@ impl Exercicios for ExerciciosDoGandr {
             }
             let cab: Vec<(&str, &str)> =
                 cab.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
-            let r = gandr_lti::http::requisitar_com_prazo(
+            let r = gandr_turmas::http::requisitar_com_prazo(
                 req.metodo,
                 &req.url,
                 &cab,

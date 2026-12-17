@@ -116,10 +116,13 @@ Uso:
         --limite <x>                 semelhança mínima (padrão 0.8)
         --base <arquivo>             código do professor, descontado
         --saida <destino>            relatório .html, .json ou .txt
-  gandr lti chaves                   gera as chaves da ferramenta LTI 1.3
-  gandr lti servir --config lti.toml  o editor e o corretor dentro do Moodle, do
-                                     Canvas ou do Blackboard, com a nota de volta
-                                     no livro de notas (guia em docs/lti.md)
+  gandr turmas servir --config turmas.toml
+                                     a plataforma de turmas: contas com e-mail e
+                                     senha, o editor web e o painel do professor
+                                     (guia em docs/turmas.md)
+  gandr turmas professor --config turmas.toml --nome <n> --email <e>
+                                     cria um professor e mostra o link de
+                                     primeiro acesso
   gandr verificar <arquivo.gandr>    só verifica (sintaxe e tipos), sem executar
         --json                       diagnósticos em JSON, para editores
   gandr bytecode <arquivo.gandr>     mostra o bytecode que a máquina virtual executa
@@ -624,7 +627,8 @@ fn principal() -> ExitCode {
         Some("exercicio") | Some("exercício") => comandos::cmd_exercicio(&args[1..]),
         Some("corrigir") => comandos::cmd_corrigir(&args[1..]),
         Some("similaridade") => comandos::similaridade::cmd_similaridade(&args[1..]),
-        Some("lti") => comandos::lti::cmd_lti(&args[1..]),
+        Some("turmas") => comandos::turmas::cmd_turmas(&args[1..]),
+        Some("lti") => comandos::turmas::cmd_lti(&args[1..]),
         Some("lsp") => comandos::lsp::cmd_lsp(&args[1..]),
         Some("dap") => comandos::dap::cmd_dap(&args[1..]),
         Some("novo") => comandos::novo::cmd_novo(&args[1..]),
