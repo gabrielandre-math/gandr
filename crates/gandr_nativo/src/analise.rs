@@ -34,6 +34,18 @@ pub enum T {
     /// o endereço sem contar referência: o objeto continua vivo no
     /// interpretador enquanto a função roda, e a função não escreve em nada.
     Obj(u32),
+    /// Num laço: um objeto de uma entre poucas classes (os bits da máscara
+    /// são os números delas). Só para chamar um método, que escolhe a versão
+    /// compilada pela classe, e para guardar numa variável.
+    Mix(u32),
+    /// Num laço: o vetor de objetos guardado na variável, com a máscara das
+    /// classes que se espera dos elementos (conferidas a cada elemento).
+    VetObj(u32, u32),
+    /// Num laço: o iterador de `para cada` sobre um vetor de inteiros, reais
+    /// ou lógicos, guardado numa local.
+    IterVet(Elem),
+    /// Num laço: o iterador sobre um vetor de objetos (máscara das classes).
+    IterObj(u32),
     /// Tipo desconhecido ou que depende do caminho: não pode ser lido.
     Indef,
 }
@@ -67,7 +79,30 @@ impl Elem {
 impl T {
     /// Pode ser lida de uma variável (as guardáveis e os vetores)?
     pub fn legivel(self) -> bool {
-        self.guardavel() || matches!(self, T::Vet(..) | T::Obj(_))
+        self.guardavel() || matches!(self, T::Vet(..) | T::Obj(_) | T::Mix(_) | T::VetObj(..))
+    }
+    /// Objeto (de uma classe ou de uma entre algumas)?
+    pub fn objeto(self) -> bool {
+        matches!(self, T::Obj(_) | T::Mix(_))
+    }
+    pub fn iterador(self) -> bool {
+        matches!(self, T::IterVet(_) | T::IterObj(_))
+    }
+    /// Classes possíveis de um objeto, em bits (zero se não cabe).
+    pub fn mascara(self) -> u32 {
+        match self {
+            T::Obj(k) if k < 32 => 1 << k,
+            T::Mix(m) => m,
+            _ => 0,
+        }
+    }
+    /// O objeto de uma das classes da máscara.
+    pub fn de_mascara(m: u32) -> T {
+        if m.count_ones() == 1 {
+            T::Obj(m.trailing_zeros())
+        } else {
+            T::Mix(m)
+        }
     }
     /// Pode ser argumento de uma função compilada?
     pub fn argumento(self) -> bool {
@@ -94,7 +129,9 @@ pub struct Estado {
 /// O que a análise precisa saber de fora (as globais e as funções chamadas).
 pub trait Contexto {
     /// Tipo atual da global (para um laço) ou `None` se não existe.
-    fn tipo_global(&self, g: u32) -> T;
+    fn tipo_global(&mut self, g: u32) -> T;
+    /// Número de série da classe de número `forma`.
+    fn serial(&self, forma: u32) -> u64;
     /// A global guarda uma função sem capturas? Devolve um identificador
     /// estável dela (o endereço da closure).
     fn funcao_global(&self, g: u32) -> Option<usize>;
@@ -133,6 +170,16 @@ pub struct Analise {
     /// Para cada `CHAMA_METODO_NOME`: função (endereço do protótipo), tipos
     /// dos argumentos com o receptor e tipo do resultado.
     pub metodos: HashMap<usize, (usize, Vec<T>, T)>,
+    /// Para cada `CHAMA_METODO_NOME` com receptor de algumas classes: a
+    /// versão de cada uma (número de série da classe, função e tipos dos
+    /// argumentos) e o tipo do resultado, o mesmo em todas.
+    #[allow(clippy::type_complexity)]
+    pub despachos: HashMap<usize, (Vec<(u64, usize, Vec<T>)>, T)>,
+    /// Para cada escrita de campo: posição e tipo do campo.
+    pub guardas: HashMap<usize, (u32, T)>,
+    /// Para cada `ITER_PROXIMO`: o tipo dos elementos (0 inteiro, 1 real,
+    /// 2 lógico, 3 objeto) e os números de série das classes aceitas.
+    pub iters: HashMap<usize, (u32, Vec<u64>)>,
     /// Tipo devolvido (função).
     pub retorno: Option<T>,
     /// Maior altura da pilha de operandos.
@@ -157,13 +204,24 @@ pub struct Analisador<'a, C: Contexto> {
     indice_global: HashMap<u32, usize>,
 }
 
-/// Só um tipo de cada lado, senão indefinido.
-fn juntar_tipo(a: T, b: T) -> T {
+/// Só um tipo de cada lado, senão indefinido. Num laço (`mix`), objetos de
+/// classes diferentes viram um objeto de uma entre elas (até quatro).
+fn juntar_tipo(a: T, b: T, mix: bool) -> T {
     if a == b {
-        a
-    } else {
-        T::Indef
+        return a;
     }
+    if mix {
+        let m = a.mascara() | b.mascara();
+        if a.objeto() && b.objeto() && a.mascara() != 0 && b.mascara() != 0 && m.count_ones() <= 4 {
+            return T::de_mascara(m);
+        }
+        if let (T::IterObj(x), T::IterObj(y)) = (a, b) {
+            if (x | y).count_ones() <= 4 {
+                return T::IterObj(x | y);
+            }
+        }
+    }
+    T::Indef
 }
 
 impl<'a, C: Contexto> Analisador<'a, C> {
@@ -191,6 +249,7 @@ impl<'a, C: Contexto> Analisador<'a, C> {
         self.a.globais.push(g);
         let t = match self.ctx.tipo_global(g) {
             T::Vet(_, el) => T::Vet(i as u32, el),
+            T::VetObj(_, m) => T::VetObj(i as u32, m),
             t => t,
         };
         self.a.entrada.push(t);
@@ -239,7 +298,7 @@ impl<'a, C: Contexto> Analisador<'a, C> {
                 for i in 0..n {
                     let (t1, d1) = self.var(velho, i);
                     let (t2, d2) = self.var(&novo, i);
-                    vars.push((juntar_tipo(t1, t2), d1 || d2));
+                    vars.push((juntar_tipo(t1, t2, !self.funcao), d1 || d2));
                 }
                 let mudou = vars != velho.vars;
                 if mudou {
@@ -379,12 +438,16 @@ impl<'a, C: Contexto> Analisador<'a, C> {
             }
             Op::GuardaLocal(i) => {
                 let t = topo(&e, 0);
-                if !t.guardavel() || i as usize >= self.nlocais {
+                let vt = self.var(&e, i as usize).0;
+                // num laço, um objeto pode trocar por outro numa local que já
+                // guarda objeto (o código anota o que sai, para o coletor)
+                let objeto = !self.funcao && t.objeto() && vt.objeto();
+                if !(t.guardavel() || objeto) || i as usize >= self.nlocais {
                     nao!();
                 }
                 // o vetor de uma variável não troca dentro do código nativo;
                 // o objeto de um parâmetro também não (ele é solto na volta)
-                if matches!(self.var(&e, i as usize).0, T::Vet(..) | T::Obj(_)) {
+                if !objeto && (vt.legivel() && !vt.guardavel() || vt.iterador()) {
                     nao!();
                 }
                 e.pilha.pop();
@@ -416,7 +479,8 @@ impl<'a, C: Contexto> Analisador<'a, C> {
                     nao!();
                 }
                 let i = self.var_global(g);
-                if matches!(self.var(&e, i).0, T::Vet(..)) {
+                let vt = self.var(&e, i).0;
+                if vt.legivel() && !vt.guardavel() || vt.iterador() {
                     nao!();
                 }
                 e.pilha.pop();
@@ -425,7 +489,8 @@ impl<'a, C: Contexto> Analisador<'a, C> {
             }
             Op::Pop => {
                 // descartar um objeto conta para o coletor no interpretador
-                if matches!(topo(&e, 0), T::Obj(_)) {
+                let t = topo(&e, 0);
+                if t.objeto() || matches!(t, T::VetObj(..)) {
                     nao!();
                 }
                 e.pilha.pop();
@@ -446,6 +511,106 @@ impl<'a, C: Contexto> Analisador<'a, C> {
                 e.pilha[n - 1] = t;
                 self.a.campos.insert(ip, (k, t, serial));
                 segue!()
+            }
+            Op::ChamaMetodoNome(c, n)
+                if matches!(
+                    e.pilha
+                        .len()
+                        .checked_sub(n as usize + 1)
+                        .map(|k| e.pilha[k]),
+                    Some(T::Mix(_))
+                ) =>
+            {
+                // receptor de algumas classes: a versão de cada uma
+                let n = n as usize;
+                let T::Mix(m) = topo(&e, n) else { nao!() };
+                if self.dinamico(ip) {
+                    nao!();
+                }
+                let mut args: Vec<T> = e.pilha[e.pilha.len() - n - 1..].to_vec();
+                if !args[1..].iter().all(|t| t.argumento()) {
+                    nao!();
+                }
+                let Some(Constante::Texto(nome)) = self.proto.constantes.get(c as usize) else {
+                    nao!()
+                };
+                let mut alvos = Vec::new();
+                let mut r = None;
+                for k in 0..32 {
+                    if m & (1 << k) == 0 {
+                        continue;
+                    }
+                    args[0] = T::Obj(k);
+                    let Some((f, rk)) = self.ctx.metodo(k, nome, &args) else {
+                        nao!()
+                    };
+                    if r.is_some_and(|r| r != rk) {
+                        nao!();
+                    }
+                    r = Some(rk);
+                    alvos.push((self.ctx.serial(k), f, args.clone()));
+                }
+                let Some(r) = r else { nao!() };
+                e.pilha.truncate(e.pilha.len() - n - 1);
+                e.pilha.push(r);
+                self.a.despachos.insert(ip, (alvos, r));
+                segue!()
+            }
+            Op::GuardaNome(c) => {
+                // só um inteiro, real ou lógico num campo do mesmo tipo: o
+                // valor velho sai sem efeito para o coletor
+                let T::Obj(classe) = topo(&e, 1) else { nao!() };
+                let t = topo(&e, 0);
+                if self.funcao || self.dinamico(ip) || !matches!(t, T::Int | T::Real | T::Bool) {
+                    nao!();
+                }
+                let Some(Constante::Texto(nome)) = self.proto.constantes.get(c as usize) else {
+                    nao!()
+                };
+                let Some((k, tc, _)) = self.ctx.campo(classe, nome) else {
+                    nao!()
+                };
+                if tc != t {
+                    nao!();
+                }
+                e.pilha.truncate(e.pilha.len() - 2);
+                self.a.guardas.insert(ip, (k, t));
+                segue!()
+            }
+            Op::IterInicio(slot) => {
+                let s = slot as usize;
+                let novo = match topo(&e, 0) {
+                    T::Vet(_, el) => T::IterVet(el),
+                    T::VetObj(_, m) => T::IterObj(m),
+                    _ => nao!(),
+                };
+                let velho = self.var(&e, s).0;
+                if self.funcao || s >= self.nlocais || !(velho.iterador() || velho == T::Nulo) {
+                    nao!();
+                }
+                e.pilha.pop();
+                self.por(&mut e, s, (novo, true));
+                segue!()
+            }
+            Op::IterProximo(slot, d) => {
+                if self.funcao {
+                    nao!();
+                }
+                let (el, tipo, seriais) = match self.var(&e, slot as usize).0 {
+                    T::IterVet(el) => (el.tipo(), el as u32, vec![]),
+                    T::IterObj(m) => {
+                        let seriais = (0..32)
+                            .filter(|k| m & (1 << k) != 0)
+                            .map(|k| self.ctx.serial(k))
+                            .collect();
+                        (T::de_mascara(m), 3, seriais)
+                    }
+                    _ => nao!(),
+                };
+                self.a.iters.insert(ip, (tipo, seriais));
+                let fim = e.clone();
+                e.pilha.push(el);
+                Ok(Some(vec![(d as usize, fim), (prox, e)]))
             }
             Op::ChamaMetodoNome(c, n) => {
                 let n = n as usize;
@@ -673,7 +838,8 @@ pub fn alvo(op: &Op) -> Option<usize> {
         | Op::PuloSeFalsoMantem(d)
         | Op::PuloSeVerdadeiroMantem(d)
         | Op::ParaTesta(_, d)
-        | Op::SePadrao(_, d) => Some(d as usize),
+        | Op::SePadrao(_, d)
+        | Op::IterProximo(_, d) => Some(d as usize),
         _ => None,
     }
 }
@@ -686,7 +852,7 @@ pub fn custo(op: &Op) -> [u64; 5] {
         Op::Igual | Op::Diferente | Op::Menor | Op::MenorIgual | Op::Maior | Op::MaiorIgual => {
             [1, 1, 0, 0, 0]
         }
-        Op::GuardaLocal(_) | Op::GuardaGlobal(_) => [1, 0, 1, 0, 0],
+        Op::GuardaLocal(_) | Op::GuardaGlobal(_) | Op::GuardaNome(_) => [1, 0, 1, 0, 0],
         Op::Indice => [1, 0, 0, 0, 1],
         Op::GuardaIndice => [1, 0, 1, 0, 1],
         _ => [1, 0, 0, 0, 0],
