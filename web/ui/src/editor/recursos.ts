@@ -10,7 +10,7 @@ import {
   type DecorationSet, type Panel, type Tooltip, type ViewUpdate,
 } from '@codemirror/view';
 import { forEachDiagnostic } from '@codemirror/lint';
-import { avisar, consultar, deLsp, fonteSemantica, mudancasDe, paraLsp, type IntervaloLsp, type TrocaLsp } from './semantica';
+import { avisar, comecarRenomear, consultar, deLsp, fonteSemantica, mudancasDe, paraLsp, type IntervaloLsp, type TrocaLsp } from './semantica';
 
 // ----- realce pelo significado ------------------------------------------------------------------
 
@@ -454,19 +454,40 @@ async function encontrarUsos(view: EditorView) {
   return true;
 }
 
-// ----- Alt+Enter: correções rápidas e a lâmpada -------------------------------------------------
+// ----- Alt+Enter: correções rápidas, refatorações e a lâmpada ------------------------------------
 
-interface Correcao {
+export interface Correcao {
   titulo: string;
   preferida: boolean;
+  /** O tipo do protocolo: quickfix, refactor.extract, source.generate... */
+  tipo: string;
   trocas: Map<string, TrocaLsp[]>;
+  /** Ação que pede mais do que trocas (o diálogo de mudar assinatura). */
+  comando?: { command: string; arguments: any[] };
+  /** Onde o cursor fica depois de aplicar (no texto novo). */
+  selecao?: IntervaloLsp;
+  /** Depois de aplicar, já abre o renomear no nome selecionado. */
+  renomear?: boolean;
 }
+
+/** Que pedido fez o menu: muda os tipos pedidos e o texto quando não há nada. */
+export type ModoAcoes = 'correcoes' | 'envolver' | 'refatorar' | 'gerar';
+
+const MODOS: Record<ModoAcoes, { tipos: string[]; vazio: string; rotulo: string }> = {
+  correcoes: { tipos: ['quickfix', 'refactor.extract', 'refactor.inline', 'refactor.rewrite'], vazio: 'Nenhuma correção ou refatoração aqui.', rotulo: 'Correções e refatorações' },
+  envolver: { tipos: ['refactor.surround'], vazio: 'Selecione as linhas que quer envolver.', rotulo: 'Envolver com' },
+  refatorar: { tipos: ['refactor'], vazio: 'Nenhuma refatoração aqui.', rotulo: 'Refatorar' },
+  gerar: { tipos: ['source.generate'], vazio: 'Nada para gerar aqui. Ponha o cursor dentro de uma classe.', rotulo: 'Gerar' },
+};
 
 interface MenuCorrecoes {
   pos: number;
   itens: Correcao[];
   escolhido: number;
+  rotulo: string;
 }
+
+const ehCorrecao = (c: Correcao) => !c.tipo || c.tipo === 'quickfix' || c.tipo.startsWith('quickfix.');
 
 const menuEfeito = StateEffect.define<MenuCorrecoes | null>();
 const campoMenu = StateField.define<MenuCorrecoes | null>({
@@ -487,8 +508,15 @@ function tooltipMenu(m: MenuCorrecoes): Tooltip {
       const dom = document.createElement('div');
       dom.className = 'sem-correcoes';
       dom.setAttribute('role', 'menu');
-      dom.setAttribute('aria-label', 'Correções');
+      dom.setAttribute('aria-label', m.rotulo);
       m.itens.forEach((c, i) => {
+        // as correções ficam em cima; uma linha fina separa as refatorações
+        if (i > 0 && ehCorrecao(m.itens[i - 1]) && !ehCorrecao(c)) {
+          const linha = document.createElement('div');
+          linha.className = 'sem-correcoes-divisa';
+          linha.setAttribute('role', 'separator');
+          dom.append(linha);
+        }
         const el = document.createElement('div');
         el.className = 'sem-correcao';
         el.setAttribute('role', 'menuitem');
@@ -496,7 +524,7 @@ function tooltipMenu(m: MenuCorrecoes): Tooltip {
         el.textContent = c.titulo.replace(/`/g, '');
         el.addEventListener('mousedown', (e) => {
           e.preventDefault();
-          aplicarCorrecao(view, c);
+          void aplicarCorrecao(view, c);
         });
         dom.append(el);
       });
@@ -505,65 +533,121 @@ function tooltipMenu(m: MenuCorrecoes): Tooltip {
   };
 }
 
-/** As correções do protocolo agrupadas por arquivo. */
+/** As trocas de uma edição do protocolo agrupadas por arquivo. */
+export function trocasDaEdicao(edit: any): Map<string, TrocaLsp[]> {
+  const trocas = new Map<string, TrocaLsp[]>();
+  for (const [nome, t] of Object.entries(edit?.changes || {})) trocas.set(nome, t as TrocaLsp[]);
+  for (const d of edit?.documentChanges || []) {
+    if (d?.textDocument?.uri && Array.isArray(d.edits)) trocas.set(d.textDocument.uri, [...(trocas.get(d.textDocument.uri) || []), ...d.edits]);
+  }
+  return trocas;
+}
+
+/** As ações do protocolo: correções primeiro (a preferida antes), depois as refatorações na ordem do servidor. */
 export function lerCorrecoes(lista: any[]): Correcao[] {
   const v: Correcao[] = [];
   for (const a of lista) {
-    const edit = a?.edit;
-    if (!a?.title || !edit) continue;
-    const trocas = new Map<string, TrocaLsp[]>();
-    for (const [nome, t] of Object.entries(edit.changes || {})) trocas.set(nome, t as TrocaLsp[]);
-    for (const d of edit.documentChanges || []) {
-      if (d?.textDocument?.uri && Array.isArray(d.edits)) trocas.set(d.textDocument.uri, [...(trocas.get(d.textDocument.uri) || []), ...d.edits]);
-    }
-    if (trocas.size) v.push({ titulo: String(a.title), preferida: !!a.isPreferred, trocas });
+    if (!a?.title) continue;
+    const trocas = trocasDaEdicao(a.edit);
+    const comando = a.command && typeof a.command.command === 'string' ? { command: a.command.command, arguments: Array.isArray(a.command.arguments) ? a.command.arguments : [] } : undefined;
+    if (!trocas.size && !comando) continue;
+    v.push({
+      titulo: String(a.title),
+      preferida: !!a.isPreferred,
+      tipo: typeof a.kind === 'string' ? a.kind : 'quickfix',
+      trocas,
+      comando,
+      selecao: a.gandr?.selecao?.start ? a.gandr.selecao : undefined,
+      renomear: !!a.gandr?.renomear,
+    });
   }
-  // a preferida de cada diagnóstico primeiro, sem repetir o mesmo título
+  const peso = (c: Correcao) => (ehCorrecao(c) ? (c.preferida ? 0 : 1) : 2);
   const vistos = new Set<string>();
-  return v.sort((a, b) => Number(b.preferida) - Number(a.preferida)).filter((c) => !vistos.has(c.titulo) && !!vistos.add(c.titulo));
+  return v
+    .map((c, i) => [c, i] as const)
+    .sort((x, y) => peso(x[0]) - peso(y[0]) || x[1] - y[1])
+    .map(([c]) => c)
+    .filter((c) => !vistos.has(c.titulo) && !!vistos.add(c.titulo));
 }
 
-function aplicarCorrecao(view: EditorView, c: Correcao) {
+type AbrirAssinatura = (posicao: { line: number; character: number }) => void;
+let abrirAssinatura: AbrirAssinatura | null = null;
+
+/** Quem abre o diálogo de mudar assinatura (a interface liga ao montar). */
+export function ligarMudarAssinatura(f: AbrirAssinatura | null) {
+  abrirAssinatura = f;
+}
+
+/** Aplica as trocas de uma edição: o arquivo aberto no editor, os outros pela fonte. */
+export function aplicarEdicao(view: EditorView, trocas: Map<string, TrocaLsp[]>, userEvent = 'input.refatorar') {
   const f = fonteSemantica();
-  view.dispatch({ effects: menuEfeito.of(null) });
-  if (!f) return;
+  if (!f) return 0;
   const ativo = f.ativo();
-  for (const [nome, trocas] of c.trocas) {
-    if (nome === ativo) view.dispatch({ changes: mudancasDe(view.state.doc, trocas), userEvent: 'input.corrigir', scrollIntoView: true });
-    else f.editarArquivo(nome, trocas);
+  let total = 0;
+  for (const [nome, t] of trocas) {
+    total += t.length;
+    if (nome === ativo) view.dispatch({ changes: mudancasDe(view.state.doc, t), userEvent, scrollIntoView: true });
+    else f.editarArquivo(nome, t);
+  }
+  return total;
+}
+
+async function aplicarCorrecao(view: EditorView, c: Correcao) {
+  view.dispatch({ effects: menuEfeito.of(null) });
+  if (!fonteSemantica()) return;
+  if (c.comando) {
+    if (c.comando.command === 'gandr.mudarAssinatura' && abrirAssinatura) {
+      const pos = c.comando.arguments[1];
+      abrirAssinatura(pos?.line !== undefined ? pos : paraLsp(view.state.doc, view.state.selection.main.head));
+    }
+    return;
+  }
+  aplicarEdicao(view, c.trocas, ehCorrecao(c) ? 'input.corrigir' : 'input.refatorar');
+  if (c.selecao) {
+    const doc = view.state.doc;
+    const de = deLsp(doc, c.selecao.start);
+    const ate = deLsp(doc, c.selecao.end);
+    view.dispatch({ selection: { anchor: de, head: ate }, scrollIntoView: true });
   }
   view.focus();
+  if (c.renomear) await comecarRenomear(view);
 }
 
-/** O trecho que o Alt+Enter olha: a seleção ou, sem seleção, a linha do cursor. */
-function trechoDaCorrecao(st: EditorState) {
-  const s = st.selection.main;
-  if (!s.empty) return { de: s.from, ate: s.to };
-  const l = st.doc.lineAt(s.head);
-  return { de: l.from, ate: l.to };
-}
-
-async function pedirCorrecoes(view: EditorView): Promise<Correcao[] | null> {
+async function pedirAcoes(view: EditorView, tipos: string[], soCursor = false): Promise<Correcao[] | null> {
   const doc = view.state.doc;
-  const { de, ate } = trechoDaCorrecao(view.state);
+  const s = view.state.selection.main;
+  const de = soCursor ? s.head : s.from;
+  const ate = soCursor ? s.head : s.to;
   const r = await consultar(doc.toString(), 'textDocument/codeAction', {
     range: { start: paraLsp(doc, de), end: paraLsp(doc, ate) },
-    context: { diagnostics: [], triggerKind: 1 },
+    context: { diagnostics: [], only: tipos, triggerKind: 1 },
   });
   if (view.state.doc !== doc) return null;
   return Array.isArray(r) ? lerCorrecoes(r) : [];
 }
 
-async function abrirCorrecoes(view: EditorView) {
+export async function abrirAcoes(view: EditorView, modo: ModoAcoes = 'correcoes') {
   if (!fonteSemantica()) return false;
-  const pos = view.state.selection.main.head;
-  const itens = await pedirCorrecoes(view);
-  if (itens === null || view.state.selection.main.head !== pos) return true;
+  const { tipos, vazio, rotulo } = MODOS[modo];
+  const s = view.state.selection.main;
+  const pos = s.head;
+  const itens = await pedirAcoes(view, tipos);
+  const agora = view.state.selection.main;
+  if (itens === null || agora.head !== pos || agora.anchor !== s.anchor) return true;
   if (!itens.length) {
-    avisar(view, 'Nenhuma correção para esta linha.');
+    avisar(view, vazio);
     return true;
   }
-  view.dispatch({ effects: menuEfeito.of({ pos, itens, escolhido: 0 }) });
+  view.dispatch({ effects: menuEfeito.of({ pos: Math.min(s.from, s.to), itens, escolhido: 0, rotulo }) });
+  return true;
+}
+
+const abrirCorrecoes = (view: EditorView) => abrirAcoes(view, 'correcoes');
+
+/** Ctrl+F6: o diálogo de mudar assinatura da função no cursor. */
+function mudarAssinaturaAqui(view: EditorView) {
+  if (!fonteSemantica() || !abrirAssinatura) return false;
+  abrirAssinatura(paraLsp(view.state.doc, view.state.selection.main.head));
   return true;
 }
 
@@ -584,7 +668,7 @@ const teclasDoMenu = Prec.highest(
       run: (v) => {
         const m = v.state.field(campoMenu);
         if (!m) return false;
-        aplicarCorrecao(v, m.itens[m.escolhido]);
+        void aplicarCorrecao(v, m.itens[m.escolhido]);
         return true;
       },
     },
@@ -669,7 +753,7 @@ const pedirLampada = ViewPlugin.fromClass(
         if (temAgora) v.dispatch({ effects: lampadaEfeito.of(null) });
         return;
       }
-      const itens = await pedirCorrecoes(v);
+      const itens = await pedirAcoes(v, ['quickfix'], true);
       if (!this.vivo || itens === null || v.state.doc.lineAt(v.state.selection.main.head).from !== l.from) return;
       let ja = false;
       v.state.field(campoLampada).between(l.from, l.from, () => {
@@ -709,6 +793,10 @@ export function recursos(): Extension[] {
         { key: 'Alt-Enter', run: (v) => (fonteSemantica() ? (void abrirCorrecoes(v), true) : false) },
         { key: 'Shift-F12', run: (v) => (fonteSemantica() ? (void encontrarUsos(v), true) : false) },
         { key: 'Alt-F7', run: (v) => (fonteSemantica() ? (void encontrarUsos(v), true) : false) },
+        { key: 'Mod-Alt-t', run: (v) => (fonteSemantica() ? (void abrirAcoes(v, 'envolver'), true) : false) },
+        { key: 'Mod-Alt-Shift-t', run: (v) => (fonteSemantica() ? (void abrirAcoes(v, 'refatorar'), true) : false) },
+        { key: 'Alt-Insert', run: (v) => (fonteSemantica() ? (void abrirAcoes(v, 'gerar'), true) : false) },
+        { key: 'Mod-F6', run: mudarAssinaturaAqui },
       ]),
     ),
   ];
@@ -718,4 +806,6 @@ export function recursos(): Extension[] {
 export const acoesDoEditor = {
   encontrarUsos: (v: EditorView) => void encontrarUsos(v),
   corrigir: (v: EditorView) => void abrirCorrecoes(v),
+  acoes: (v: EditorView, modo: ModoAcoes) => void abrirAcoes(v, modo),
+  mudarAssinatura: (v: EditorView) => void mudarAssinaturaAqui(v),
 };

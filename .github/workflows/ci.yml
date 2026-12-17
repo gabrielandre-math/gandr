@@ -71,6 +71,8 @@ jobs:
         run: node web/testes/codigo.mjs
       - name: Autocompletar no nível do Rider
         run: node web/testes/completar.mjs
+      - name: Refatorações no editor
+        run: node web/testes/refatorar.mjs
       - name: Guardar o site como artefato
         uses: actions/upload-artifact@v4
         with:

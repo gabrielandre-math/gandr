@@ -377,6 +377,7 @@ export type Dialogo =
   | { tipo: 'traducao' }
   | { tipo: 'preferencias'; secao?: string }
   | { tipo: 'aluno' }
+  | { tipo: 'assinatura'; posicao: { line: number; character: number }; texto: string }
   | null;
 
 export interface Confirmacao {
