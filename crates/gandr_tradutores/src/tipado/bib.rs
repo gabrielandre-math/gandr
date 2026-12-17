@@ -50,6 +50,10 @@ impl<'a> Emissor<'a> {
         matches!(self.tipo(x), Tipo::Vetor(e) if matches!(*e, Tipo::Grande))
     }
 
+    fn eh_decimal_vetor(&self, x: &Expr) -> bool {
+        matches!(self.tipo(x), Tipo::Vetor(t) if matches!(*t, Tipo::Decimal))
+    }
+
     fn eh_real_vetor(&self, x: &Expr) -> bool {
         match self.tipo(x) {
             Tipo::Vetor(e) => matches!(*e, Tipo::Real),
@@ -181,6 +185,13 @@ impl<'a> Emissor<'a> {
             }
             "somar" if self.eh_real_vetor(a0?) => {
                 return Some(self.chamar_apoio("somarReais", None, v));
+            }
+            "decimal" if java => {
+                let x = a0?;
+                return Some(Cod::prim(self.decimal_de(x)));
+            }
+            "somar" if java && self.eh_decimal_vetor(a0?) => {
+                return Some(self.chamar_apoio("somarDecimais", None, v));
             }
             "tamanho" => {
                 return Some(self.chamar_apoio("tamanho", None, v));

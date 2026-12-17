@@ -36,6 +36,9 @@ impl<'a> Emissor<'a> {
         if matches!(alvo, Tipo::Grande) {
             return self.grande(e);
         }
+        if self.java() && matches!(alvo, Tipo::Decimal) {
+            return self.decimal_de(e);
+        }
         let c = self.ex(e);
         let t = self.tipo(e);
         match (alvo, &t) {
@@ -603,6 +606,9 @@ impl<'a> Emissor<'a> {
         if matches!(el, Tipo::Grande) {
             return self.grande(x);
         }
+        if self.java() && matches!(el, Tipo::Decimal) {
+            return self.decimal_de(x);
+        }
         if matches!(el, Tipo::Real) && matches!(self.tipo(x), Tipo::Inteiro) {
             return self.para(x, &Tipo::Real);
         }
@@ -695,8 +701,8 @@ impl<'a> Emissor<'a> {
     fn unaria(&mut self, op: OpUn, x: &Expr) -> Cod {
         match op {
             OpUn::Neg => {
-                if self.java() && matches!(self.tipo(x), Tipo::Grande) {
-                    let s = self.grande(x);
+                if self.java() && matches!(self.tipo(x), Tipo::Grande | Tipo::Decimal) {
+                    let s = self.exp(x, P_PRIM);
                     return Cod::prim(format!("{s}.negate()"));
                 }
                 let c = self.ex(x);
@@ -784,6 +790,9 @@ impl<'a> Emissor<'a> {
         if matches!(t, Tipo::Grande) {
             return self.binaria_grande(op, a, b);
         }
+        if java && matches!(t, Tipo::Decimal) {
+            return self.binaria_decimal(op, a, b);
+        }
         let ta = self.tipo(a);
         let tb = self.tipo(b);
         if matches!(ta, Tipo::Qualquer) || matches!(tb, Tipo::Qualquer) {
@@ -850,6 +859,29 @@ impl<'a> Emissor<'a> {
         };
         let sb = cb.em(p + 1);
         Cod::novo(format!("{sa} {o} {sb}"), p)
+    }
+
+    /// Conta entre decimais no Java: até 28 dígitos, como na máquina.
+    fn binaria_decimal(&mut self, op: OpBin, a: &Expr, b: &Expr) -> Cod {
+        let sa = self.decimal_de(a);
+        if op == OpBin::Pot {
+            let e = self.e(b);
+            return Cod::prim(format!("Gandr.decPotencia({sa}, {e})"));
+        }
+        let sb = self.decimal_de(b);
+        Cod::prim(format!("Gandr.{}({sa}, {sb})", funcao_decimal(op)))
+    }
+
+    /// Um valor como `BigDecimal` (no Java).
+    pub fn decimal_de(&mut self, e: &Expr) -> String {
+        if matches!(self.tipo(e), Tipo::Decimal) {
+            return self.exp(e, P_PRIM);
+        }
+        if let ExprK::Inteiro(n) = &e.tipo {
+            return format!("BigDecimal.valueOf({n}L)");
+        }
+        let s = self.e(e);
+        format!("Gandr.decimal({s})")
     }
 
     fn binaria_grande(&mut self, op: OpBin, a: &Expr, b: &Expr) -> Cod {
@@ -1094,6 +1126,11 @@ impl<'a> Emissor<'a> {
                     let sb = self.exp(b, P_REL + 1);
                     return Cod::novo(format!("{sa} {o} {sb}"), P_REL);
                 }
+                if java && (matches!(ta, Tipo::Decimal) || matches!(self.tipo(b), Tipo::Decimal)) {
+                    let sa = self.decimal_de(a);
+                    let sb = self.decimal_de(b);
+                    return Cod::novo(format!("{sa}.compareTo({sb}) {o} 0"), P_REL);
+                }
                 if matches!(ta, Tipo::Grande) {
                     let sa = self.grande(a);
                     let sb = self.grande(b);
@@ -1163,6 +1200,11 @@ impl<'a> Emissor<'a> {
             let sa = self.exp(a, P_IGUAL);
             let sb = self.exp(b, P_IGUAL + 1);
             return Cod::novo(format!("{sa} == {sb}"), P_IGUAL);
+        }
+        if matches!(ta, Tipo::Decimal) || matches!(tb, Tipo::Decimal) {
+            let sa = self.decimal_de(a);
+            let sb = self.decimal_de(b);
+            return Cod::novo(format!("{sa}.compareTo({sb}) == 0"), P_IGUAL);
         }
         let prim = |t: &Tipo| {
             matches!(
@@ -2905,6 +2947,17 @@ pub fn longo_literal(t: &Tipo, s: String) -> String {
 }
 
 /// O método do `BigInteger` (Java) para o operador.
+/// A função do apoio Java que faz a conta entre decimais.
+pub fn funcao_decimal(op: OpBin) -> &'static str {
+    match op {
+        OpBin::Sub => "decSubtrair",
+        OpBin::Mul => "decMultiplicar",
+        OpBin::Div | OpBin::DivInt => "decDividir",
+        OpBin::Resto => "decResto",
+        _ => "decSomar",
+    }
+}
+
 pub fn metodo_grande(op: OpBin) -> &'static str {
     match op {
         OpBin::Sub => "subtract",
