@@ -368,7 +368,11 @@ fragmento sai da barra de endereço logo depois de aberto.
 
 ## Preferências
 
-O botão **Preferências** abre um diálogo com o tamanho da letra (do código, da
+O botão **Preferências** abre uma janela larga (até 960 px) com as seções
+Aparência, Editor, Ao digitar e Ajuda da IA numa coluna à esquerda: clicar numa
+seção rola até ela, e a seção visível fica marcada enquanto você rola. "Voltar
+ao padrão" e "Pronto" ficam num rodapé fixo. Abaixo de 720 px as seções viram
+uma linha em cima do conteúdo. A janela traz o tamanho da letra (do código, da
 saída e do terminal, de 11 a 24 px), o nível dos arquivos e projetos novos (a
 diretiva `#nível` que eles já trazem), se o programa pergunta na Saída quando o
 campo de entrada acaba, se o campo de entrada aparece embaixo do editor e se o
@@ -384,8 +388,12 @@ a posição nova e pisca suave. Colar, desfazer e trocar de arquivo não animam,
 a animação para com "Reduzir animações" ou quando o sistema pede menos
 movimento. "Som de teclado" (desligado por padrão): um estalo bem baixo a cada
 tecla, gerado na hora pelo Web Audio, sem arquivo de áudio, com volume de 0 a
-100; no modo prova ele fica mudo. As duas também ligam e desligam pela paleta
-de comandos (Ctrl+K). O código está em `web/ui/src/editor/digitacao.ts`, e o
+100; no modo prova ele fica mudo. Com o som ligado dá para escolher entre cinco
+sons: Suave (o padrão, estalo abafado), Mecânico (clique e a tecla batendo no
+fundo), Madeira (toque oco, cada tecla numa nota), Máquina de escrever (batida
+seca; o Enter toca a campainha) e Gota (um plim curto, sem estalo). Clicar num
+som toca uma frase curta com ele. As duas chaves e a troca de som também estão
+na paleta de comandos (Ctrl+K). O código está em `web/ui/src/editor/digitacao.ts`, e o
 teste em `web/testes/digitacao.mjs`.
 
 ## Exercícios
