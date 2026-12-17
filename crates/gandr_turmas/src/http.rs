@@ -27,6 +27,8 @@ pub struct Pedido {
     pub consulta: String,
     pub cabecalhos: Vec<(String, String)>,
     pub corpo: Vec<u8>,
+    /// O endereço de rede de quem pediu (o servidor preenche).
+    pub remoto: Option<String>,
 }
 
 impl Pedido {
@@ -193,6 +195,7 @@ pub fn ler_pedido(conexao: &mut TcpStream) -> Result<Pedido, String> {
         consulta,
         cabecalhos,
         corpo,
+        remoto: None,
     })
 }
 

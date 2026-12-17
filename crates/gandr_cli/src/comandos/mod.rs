@@ -7,11 +7,11 @@ pub mod depurar;
 pub mod desenhar;
 pub mod livro;
 pub mod lsp;
-pub mod lti;
 pub mod novo;
 pub mod pacotes;
 pub mod similaridade;
 mod traduzir;
+pub mod turmas;
 
 use std::io::{BufRead, IsTerminal, Write};
 use std::path::Path;

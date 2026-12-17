@@ -116,6 +116,7 @@ Estruturas de Dados, pacotes e tradução (fase 4):
 Alcance (fase 5):
 
 - **Executável, C e bibliotecas nativas.** `gandr compilar programa.gandr` gera um executável autocontido (o runtime com o bytecode anexado), também para outro sistema com `--runtime`; `--para c` traduz um subconjunto (tipos básicos, controle de fluxo, funções, vetores e textos) para C legível, com uma função de C por função do Gandr; e blocos `externo "m" { função cos(x: real): real }` chamam a libc, a libm ou uma biblioteca sua sem libffi, só com permissão (`--permitir-ffi`). Guia em [`docs/compilacao.md`](docs/compilacao.md).
+- **Turmas do próprio Gandr.** `gandr turmas servir --config turmas.toml` abre a plataforma de turmas, sem Moodle: professor e alunos entram com e-mail e senha (Argon2id, sessão em cookie `HttpOnly`, convites por link), com os dados num SQLite que não sai da faculdade. `gandr turmas professor` cria a primeira conta. Guia em [`docs/turmas.md`](docs/turmas.md); turmas, atividades e notas chegam nas próximas fases.
 - **Moodle, Canvas e Blackboard (LTI 1.3).** `gandr lti servir --config lti.toml` abre o editor web dentro de uma atividade da plataforma, já com o exercício; o aluno clica em Entregar, o corretor dá a nota e ela vai para o livro de notas (Assignment and Grade Services). O professor escolhe o exercício numa lista (Deep Linking). RSA, JWT e o fluxo OIDC são escritos à mão, sem bibliotecas; o guia passo a passo está em [`docs/lti.md`](docs/lti.md). O professor que abre a mesma atividade cai no painel da turma: notas de cada aluno, onde a turma trava, dica para quem travou, exercícios novos conferidos pelo corretor e provas com relatório de respostas parecidas ([`docs/painel-do-professor.md`](docs/painel-do-professor.md)).
 - **Gandr em qualquer página.** Com o [`gandr-script.js`](web/gandr-script.js), um `<script type="text/gandr">` numa página HTML roda no navegador e mostra a saída no lugar, com entrada, botão Executar e erros didáticos ([exemplo](web/exemplos/script.html)).
 - **Livro-texto e banco de exercícios.** [`docs/livro`](docs/livro/LEIA-ME.md) é um livro em português para as quatro disciplinas (Algoritmos 1 e 2, POO e Estruturas de Dados), com 29 capítulos e 8 apêndices; cada exemplo do livro roda nos testes, e `gandr livro` mostra e busca os capítulos no terminal. [`exercicios/`](exercicios/LEIA-ME.md) tem 120 exercícios no formato do corretor, cada um com gabarito e respostas erradas típicas que os testes corrigem a cada mudança.
@@ -342,6 +343,7 @@ gandr exemplos/notas.gandr
 | `gandr exercicio empacotar exercicio.toml` | gera o `exercicio.json` que o editor web abre |
 | `gandr corrigir exercicio.toml respostas/` | corrige as respostas da turma: notas, CSV e relatórios |
 | `gandr similaridade respostas/` | pares de respostas parecidas (`--limite 0.8`, `--base modelo.gandr`, `--saida relatório.html\|json\|txt`) |
+| `gandr turmas servir --config turmas.toml`, `gandr turmas professor` e `gandr turmas senha` | plataforma de turmas do Gandr, contas e links de senha |
 | `gandr lti chaves` e `gandr lti servir --config lti.toml` | chaves da ferramenta e servidor LTI 1.3 para Moodle, Canvas e Blackboard |
 | `gandr livro` / `gandr livro 16` / `gandr livro buscar herança` | lista os capítulos do livro-texto, mostra um capítulo ou busca um termo |
 | `gandr ajuda texto.dividir` | explica uma palavra-chave, tipo, função, método ou módulo |
@@ -404,6 +406,7 @@ Onde a implementação ainda difere da especificação:
 - [Gramática](gramatica/gandr.ebnf): o que o parser aceita hoje, em EBNF.
 - [Exemplos](exemplos): programas completos, executados pelos testes.
 - [Testes e corretor](docs/testes-e-corretor.md): módulo `testes`, `gandr testar`, cobertura, formato de exercício e `gandr corrigir`.
+- [Turmas](docs/turmas.md): a plataforma de turmas do Gandr, contas, convites e segurança.
 - [Moodle, Canvas e Blackboard](docs/lti.md): a ferramenta LTI 1.3 passo a passo, com proxy reverso e envio de notas.
 - [Painel do professor](docs/painel-do-professor.md): a turma, onde ela trava, os exercícios e as provas, com imagens de um Moodle de teste.
 - [Pacotes](docs/pacotes.md): `pacote.toml`, requisitos de versão, `pacote.trava`, comandos `gandr pacote` e o formato do registro.
